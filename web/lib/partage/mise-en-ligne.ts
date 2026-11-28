@@ -10,13 +10,18 @@ export const TYPES_ACTION = ['publier', 'restaurer', 'repondeur'] as const;
  * Les envois au oui (lot 1 du CSM virtuel, B8) : lancer, programmer ou reprendre une campagne, effacer des contacts,
  * envoyer un modèle ou faire partir un scénario vers UNE personne, choisir l'appel de connecteur prévenu à chaque
  * désabonnement (B10, livraison 1c : des données partent chez un tiers), et effacer les messages d'une conversation (B10,
- * livraison 2b : rien ne les rattrape), supprimer un agent IA (B10, livraison 3b), et renvoyer une campagne à un
- * destinataire en échec (B10, livraison 5a). Ils sont préparés par LEURS outils (`prepare_campaign`, `control_campaign`,
- * `prepare_contacts_deletion`, `send_template_to_contact`, `send_scenario_to_contact`, `set_optout_push`,
- * `erase_conversation_messages`, `delete_agent`, `retry_campaign_recipient`), jamais par `propose_go_live`, et chacun est
- * SEUL dans sa mise en ligne.
+ * livraison 2b : rien ne les rattrape), supprimer un agent IA (B10, livraison 3b), renvoyer une campagne à un
+ * destinataire en échec (B10, livraison 5a), et les gestes payants de l'offre (B10, livraison 6a : un utilisateur, un pack
+ * de contacts ou un numéro de la ligne de crédit en plus ou en moins, résilier le Pro ou garder un Pro résilié, le démarrer
+ * avant la fin de l'essai : la carte est débitée dès le clic). Ils sont préparés par LEURS outils (`prepare_campaign`,
+ * `control_campaign`, `prepare_contacts_deletion`, `send_template_to_contact`, `send_scenario_to_contact`,
+ * `set_optout_push`, `erase_conversation_messages`, `delete_agent`, `retry_campaign_recipient`, `change_plan_quantity`,
+ * `set_pro_cancellation`, `start_pro_now`), jamais par `propose_go_live`, et chacun est SEUL dans sa mise en ligne.
  */
-export const TYPES_ENVOI = ['campagne', 'suppression', 'modele', 'envoi_scenario', 'poussee_optout', 'effacement_messages', 'suppression_agent', 'renvoi_destinataire'] as const;
+export const TYPES_ENVOI = [
+  'campagne', 'suppression', 'modele', 'envoi_scenario', 'poussee_optout', 'effacement_messages', 'suppression_agent', 'renvoi_destinataire',
+  'quantite_offre', 'resiliation_pro', 'demarrer_pro',
+] as const;
 export type TypeAction = (typeof TYPES_ACTION)[number] | (typeof TYPES_ENVOI)[number];
 
 /**
@@ -48,7 +53,24 @@ export type ResultatAction =
    * reprise après une coupure rend le même, sans rien renvoyer.
    */
   | { ok: true; etat: 'envoye'; envoi: string }
-  | { ok: false; code: string; message: string };
+  /**
+   * Une quantité de l'offre (B10, livraison 6a) : `quantite`, celle que Stripe applique, relue. Une reprise après une
+   * coupure la trouve déjà atteinte et ne facture rien de plus.
+   */
+  | { ok: true; etat: 'quantite_changee'; quantite: number }
+  /** Le premier pack de contacts d'un Business : la page de paiement de Stripe, que l'administrateur ouvre pour payer. */
+  | { ok: true; etat: 'paiement_a_regler'; url: string }
+  /** La formule Pro résiliée (`finPrevueLe` : elle court jusque-là), ou sa résiliation annulée. */
+  | { ok: true; etat: 'resiliation_programmee'; finPrevueLe: string | null }
+  | { ok: true; etat: 'resiliation_annulee' }
+  /** La formule Pro démarrée avant la fin de l'essai (`paye` : la facture relue payée), ou déjà payée à la reprise. */
+  | { ok: true; etat: 'pro_demarre'; paye: boolean }
+  | { ok: true; etat: 'pro_deja_demarre' }
+  /**
+   * Un refus. `url` : la facture d'un paiement qui attend (une carte qui demande une authentification), en https, que
+   * l'administrateur règle sur sa page ; redemander un bouton facturerait l'ajout une seconde fois.
+   */
+  | { ok: false; code: string; message: string; url?: string };
 
 /**
  * `proposee` : le bouton attend le clic ; `expiree` : 24 heures sont passées ; `en_cours` ; `interrompue` : une panne l'a

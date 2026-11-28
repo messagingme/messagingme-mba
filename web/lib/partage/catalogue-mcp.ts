@@ -138,6 +138,11 @@ export const CATALOGUE_MCP = {
   /** L'option ligne de crédit prise depuis Claude (plan 2026-11-13), avant la connexion du numéro. */
   take_credit_line: { scope: 'mcp:write', exigePersonne: true },
   return_number_at_plan_end: { scope: 'mcp:write', exigePersonne: true },
+  /** Les factures et le tarif réel, et les gestes payants de l'offre au oui d'un admin (B10, livraison 6a). */
+  get_billing: { scope: 'mcp:read', exigePersonne: true },
+  change_plan_quantity: { scope: 'mcp:write', exigePersonne: true },
+  set_pro_cancellation: { scope: 'mcp:write', exigePersonne: true },
+  start_pro_now: { scope: 'mcp:write', exigePersonne: true },
   get_number_subscription: { scope: 'mcp:read' },
   manage_number_subscription: { scope: 'mcp:write', exigePersonne: true },
   resubscribe_number: { scope: 'mcp:write', exigePersonne: true },

@@ -69,6 +69,12 @@ describe('le câblage de l’offre', () => {
     expect(api).toMatch(/offre: \{\s+vue: vueOffre,\s+pro: \{ ouvrir: \(tenant, periodicite, payeur, retour\) => ouvrirPro\(proDeLaConsole, tenant, periodicite, payeur, retour\) \},/);
     // L'option ligne de crédit prise par Claude : la MÊME prise que l'onglet, avec le retour sur « paiement reçu » (plan 2026-11-13).
     expect(api).toMatch(/option: \{\s+ouvrir: \(tenant, places, payeur\) => ouvrirOption\(optionDeLaConsole, tenant, places, payeur, 'claude'\),\s+etat: \(tenant\) => optionsCreditWhatsapp\.vivante\(tenant\),\s+\},\s+\},/);
+    // Les gestes payants de l'offre (B10, livraison 6a) : la console, le oui de Claude et `get_billing` passent par la MÊME
+    // constante, gardée par `satisfies` sur l'objet étalé ; le oui lit la MÊME vue et l'option de l'onglet.
+    expect(api).toMatch(/const offreDeLaConsole = \{[\s\S]*?\} satisfies Pick<OffrePaiementRouteDeps, 'sieges' \| 'packsContacts' \| 'resiliation' \| 'demarrerPro' \| 'factures' \| 'tarif'>;/);
+    expect(api).toMatch(/rendreLeNumero: \(tenant, rendre\) => abonnementsOffre\.rendreLeNumero\(tenant, rendre\),\s+\.\.\.offreDeLaConsole,\s+\},/);
+    expect(api).toMatch(/offre: \{\s+vue: vueOffre,\s+optionVivante: \(tenant\) => creditWhatsappDeLaConsole\.option\.options\.vivante\(tenant\),\s+paiements: offreDeLaConsole,\s+places: \(tenant, demande, payeur\) => changerPlaces\(creditWhatsappDeLaConsole\.option, tenant, demande, payeur\),\s+\},/);
+    expect(api.match(/gestion: offreDeLaConsole,/g)).toHaveLength(1);
     // La clé d'API créée par Claude bute sur le MÊME plafond de l'offre que la console.
     expect(api.match(/limiteCles: limiteClesDeLOffre/g)).toHaveLength(2);
     // L'exploitation vide le cache de CE process : sans quoi un espace ramené en Base garderait l'Entreprise 30 s.

@@ -1024,6 +1024,10 @@ describe('serveur MCP : cohérence du catalogue', () => {
       archive_campaign: [true, true, false],
       delete_campaign: [true, true, false],
       retry_campaign_recipient: [true, false, false],
+      // Les gestes payants de l'offre (B10, livraison 6a) : préparés au oui, comme le renvoi ; rien ne sort avant le clic.
+      change_plan_quantity: [true, false, false],
+      set_pro_cancellation: [true, false, false],
+      start_pro_now: [true, false, false],
       // La suppression en masse (2026-10-26) : l'aperçu n'efface rien et prépare un nouveau oui à chaque appel ; le clic
       // efface (B8), l'outil rend toujours le même bilan et une reprise n'efface que ce qui reste ; la purge retire les
       // contacts de la liste de l'agent de Meta, chez Meta.
@@ -1057,12 +1061,13 @@ describe('serveur MCP : cohérence du catalogue', () => {
       activate_number: [true, false, true],
       contact_support: [true, false, true],
     });
-    // Une lecture ne touche personne hors de l'espace, à CINQ exceptions nommées : `preview_site` va lire un site tiers,
+    // Une lecture ne touche personne hors de l'espace, à SIX exceptions nommées : `preview_site` va lire un site tiers,
     // `preview_shopify_customers` les clients de la boutique chez Shopify (lot 3), `preview_shopify_order_history` ses
-    // commandes (segments Shopify, lot 5), `get_account_status` relit le compte WhatsApp chez Meta (CSM, B7), et
-    // `get_contact_report` demande à Meta les tarifs qui chiffrent les envois d'une fiche (CSM, B10).
+    // commandes (segments Shopify, lot 5), `get_account_status` relit le compte WhatsApp chez Meta (CSM, B7),
+    // `get_contact_report` demande à Meta les tarifs qui chiffrent les envois d'une fiche (CSM, B10), et `get_billing` lit
+    // les factures et le tarif chez Stripe (CSM, B10, livraison 6a).
     const lecturesEnMondeOuvert = OUTILS.filter((x) => x.annotations.readOnlyHint && x.annotations.openWorldHint).map((o) => o.nom);
-    expect(lecturesEnMondeOuvert.sort()).toEqual(['get_account_status', 'get_contact_report', 'preview_shopify_customers', 'preview_shopify_order_history', 'preview_site']);
+    expect(lecturesEnMondeOuvert.sort()).toEqual(['get_account_status', 'get_billing', 'get_contact_report', 'preview_shopify_customers', 'preview_shopify_order_history', 'preview_site']);
   });
 
   it('🔴 readOnlyHint vaut exactement « le scope est mcp:read », et chaque écriture déclare destructiveHint et idempotentHint', () => {

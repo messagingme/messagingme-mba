@@ -32,7 +32,7 @@ import { AgentDeMetaGardeLeFil, type ControleDuFil, type IssueRendreLaMain } fro
 import { modeEffectif, reglagesSousLOffre } from '../repondeur/mode';
 import { OUTILS_AGENT, signataire, type DepsAgentMcp } from './outils-agent';
 import { estUuid } from '../http/scope';
-import { OUTILS_OFFRE, type DepsOffreMcp, type DepsOptionMcp } from './outils-offre';
+import { OUTILS_OFFRE, type DepsGestionOffreMcp, type DepsOffreMcp, type DepsOptionMcp } from './outils-offre';
 import { OUTILS_SCENARIOS, type DepsScenariosMcp } from './outils-scenarios';
 import { OUTILS_MISE_EN_LIGNE, type DepsMiseEnLigneMcp } from './outils-mise-en-ligne';
 import type { DepsCreationCle } from '../auth/creer-cle';
@@ -171,7 +171,8 @@ export interface DepsMcp extends DepsRepondre, DepsChampsMcp, DepsFichesMcp, Dep
    * L'offre de l'espace (lot 6) : la MÊME vue que la console (`GET /tenants/:tenantId/offre`), pour `get_plan`, et le MÊME
    * paiement du Pro que `POST /offre/paiement`, pour `subscribe_pro` (spec offres v2).
    */
-  offre: { vue(tenantId: string): Promise<VueOffre>; pro: DepsOffreMcp; option: DepsOptionMcp };
+  /** `gestion` : les factures et le tarif réel (B10, livraison 6a), les MÊMES lectures que l'onglet Facturation. */
+  offre: { vue(tenantId: string): Promise<VueOffre>; pro: DepsOffreMcp; option: DepsOptionMcp; gestion: DepsGestionOffreMcp };
   /** La création d'une clé d'API (spec offres v2) : la MÊME fonction que la route de la console, pour `create_api_key`. */
   cles: DepsCreationCle;
   /** Un message par son identifiant public (lot 13) : la MÊME lecture que `GET /v1/messages/{id}`, pour `get_message_status`. */
@@ -1142,19 +1143,21 @@ export const OUTILS: OutilMcp[] = [
       + 'contact can be created or imported; deleting that many (prepare_contacts_deletion, then delete_contacts) brings '
       + 'the workspace back within its limit, and in Free these deletions are not capped per day meanwhile. '
       + 'A Pro includes 3 users; sieges gives the extra users it pays for and prixSiege the price of one more, offered to the '
-      + 'admin when an invitation goes beyond (in the console). A Pro includes 1,000 contacts; packsContacts gives the packs '
-      + 'of 1,000 contacts it pays for and prixPackContacts the price of one more (null: not on sale), bought or removed by '
-      + 'an admin on the console Plan page; a removal is refused while the counted contacts do not fit. A Business includes '
+      + 'admin when an invitation goes beyond (in the console; change_plan_quantity prepares one more or one less). A Pro '
+      + 'includes 1,000 contacts; packsContacts gives the packs of 1,000 contacts it pays for and prixPackContacts the price '
+      + 'of one more (null: not on sale), bought or removed by an admin (change_plan_quantity prepares it, or the console '
+      + 'Plan page); a removal is refused while the counted contacts do not fit. A Business includes '
       + '5,000 contacts (or the number Messaging Me set for it); packsContacts gives its packs of 1,000 contacts too, monthly '
-      + 'only (prixPackContacts.moisCentimes), on a separate subscription paid on a Stripe page from the console Plan page, '
+      + 'only (prixPackContacts.moisCentimes), on a separate subscription paid on a Stripe page (given after the admin click), '
       + 'removed the same way. A Business includes 5 users; one more is asked from the '
       + 'Support (prixBusiness). In Pro every member is an administrator; roles exist from Business up. '
       + 'abonnement describes the Pro subscription, running or the last ended one (null if the workspace never had Pro): '
       + 'statut is termine, en_retard (a payment failed: the card must be updated, even if an end is set), '
       + 'resiliation_programmee (cancelled: Pro stays open until finPrevueLe, then the workspace goes back to Free), essai '
       + '(the free trial runs until essaiFinLe) or actif; debutLe is the start, prochaineEcheanceLe the next renewal (null '
-      + 'once an end is set, overdue or ended). Cancelling, or keeping a cancelled subscription, happens in the console, '
-      + 'Settings > Plan. '
+      + 'once an end is set, overdue or ended). set_pro_cancellation prepares cancelling it, or keeping a cancelled one, '
+      + 'and start_pro_now starting it during its trial, each at the click of an admin; get_billing gives the invoices and '
+      + 'the real price. '
       + 'It explains an action refused with plan_limit_reached or plan_feature_unavailable; '
       + 'replies within the 24-hour window are never limited.',
     annotations: lecture('Read the plan'),

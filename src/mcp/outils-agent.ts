@@ -36,8 +36,9 @@ import { OFFRES_RECHARGE, definitionOffre, type OffreRecharge } from '../stripe/
 import { OFFRES_WHATSAPP, htCentimesWhatsapp, type OffreWhatsapp } from '../stripe/offres-whatsapp';
 import { ouvrirAchatCreditWhatsapp } from '../stripe/achat-whatsapp';
 import { prixMessage } from '../credit-whatsapp/grille';
-import { arretDesLignes } from '../credit-whatsapp/etat-ligne';
-import type { CreditWhatsappRouteDeps } from '../http/credit-whatsapp';
+import { arretDesLignes, lireEtatLigne } from '../credit-whatsapp/etat-ligne';
+import { vueDeLOption, type CreditWhatsappRouteDeps } from '../http/credit-whatsapp';
+import { journaliser } from '../lib/journal';
 import { LIGNES_HISTORIQUE } from '../http/agents';
 import { estUuid } from '../http/scope';
 import { choisirRepondeur, choixDeLAncienneFormeSousLOffre, type ChoixRepondeur, type DepsReglageRepondeur } from '../repondeur/reglage';
@@ -320,6 +321,33 @@ export function descriptionBuyCredit(offres: readonly OffreRecharge[], offresWa:
       },
       required: ['offre'],
     },
+  };
+}
+
+/**
+ * La ligne de crédit telle que l'onglet et les cartes « Qui règle Meta ? » la montrent (B10, livraison 6a), par les MÊMES
+ * lectures que la console (`lireEtatLigne`, `vueDeLOption`) ; `null` pour une Free, qui n'a pas de ligne. Une Entreprise a
+ * son état (sa ligne est incluse, posée par Messaging Me) et jamais d'option à prendre.
+ */
+async function ligneDeCredit(wa: CreditWhatsappRouteDeps, tenantId: string) {
+  const offre = await wa.option.offre(tenantId);
+  if (offre === 'base') return null;
+  const [etat, option, recharge, fenetre] = await Promise.all([
+    lireEtatLigne(wa, tenantId), vueDeLOption(wa, tenantId), wa.achat.achatPermis(tenantId), wa.fenetrePartenaire(tenantId),
+  ]);
+  return {
+    etat,
+    fenetre_partenaire: fenetre,
+    en_vente: option.disponible,
+    // La règle de l'onglet (`VueCreditWhatsapp.option.prisePossible`) : la vente ouverte, aucune option vivante, et la formule
+    // qui la permet ; seule, `prisePossible` proposerait l'option à un espace qui l'a déjà.
+    prise_possible: option.disponible && option.statut === null && option.prisePossible,
+    numero_avec_carte: option.numeroAvecCarte,
+    avec_application: option.avecApplication,
+    recharge,
+    prix_ht_eur_par_numero_par_mois: option.prixHtCentimes / 100,
+    places_max: option.placesMax,
+    option: option.statut === null ? null : { statut: option.statut, places: option.places, couverts: option.couverts, fin_prevue_le: option.finPrevueLe },
   };
 }
 
@@ -1126,14 +1154,27 @@ export const OUTILS_AGENT: OutilMcp[] = [
       + 'write to Support. On the Enterprise plan both credits are unlimited and billed under the '
       + 'contract (illimite: true): no balance and nothing to buy, consommation_du_mois_eur gives what this month cost '
       + '(AI usage, WhatsApp messages). Enterprise AI stops at a monthly safety cap (plafond_atteint: true): only '
-      + 'Messaging Me raises it, the customer has nothing to buy.',
+      + 'Messaging Me raises it, the customer has nothing to buy. On the Pro, Business and Enterprise plans, ligne_de_credit '
+      + 'gives where the credit line stands, as the console shows it: etat (essai, a_prendre, en_attente, active or '
+      + 'arretee), whether the partner window is open to the workspace (fenetre_partenaire), whether the Credit line '
+      + 'option is on sale (en_vente) and can be taken now (prise_possible, take_credit_line; never on Enterprise, where '
+      + 'the line is included), whether a number is connected with its card at Meta (numero_avec_carte: the option no '
+      + 'longer applies to it) or keeps the WhatsApp Business app (avec_application), who may top up the line (recharge: '
+      + 'ok, open_bar on Enterprise, or sans_ligne without a number on it), and the option itself (statut, places, the '
+      + 'numbers it covers, its end if set); change_plan_quantity adds or removes a place. lecture_manquee: true when it '
+      + 'could not be read: the balances above stay right.',
     annotations: lecture('Read the AI credit'),
     entree: { type: 'object', properties: {} },
     async executer(deps, tenantId) {
       const credits = deps.agentIa.gestion.credits;
       const wa = deps.agentIa.creditWhatsapp;
-      const [etat, mouvements, avecWa] = await Promise.all([
+      const [etat, mouvements, avecWa, ligne] = await Promise.all([
         deps.agentIa.gestion.creditIa.etat(tenantId), credits.historique(tenantId, LIGNES_HISTORIQUE), wa.surLaLigne(tenantId),
+        // Une lecture en panne (en base) n'empêche pas de lire les soldes : elle est dite, jamais tue.
+        ligneDeCredit(wa, tenantId).catch((err: unknown) => {
+          journaliser('error', 'get_credit_ligne_illisible', { tenantId, err });
+          return { lecture_manquee: true as const };
+        }),
       ]);
       const ia = {
         // Une Entreprise (illimitée, décision du 2026-11-02) : son solde, figé, ne dit rien ; sa consommation du mois, si.
@@ -1144,6 +1185,7 @@ export const OUTILS_AGENT: OutilMcp[] = [
           }
           : { solde_eur: eurosDepuisMicro(etat.soldeMicroEur) }),
         mouvements: mouvements.map((m) => ({ at: m.at, jour: m.jour, raison: m.raison, montant_eur: eurosDepuisMicro(m.deltaMicroEur) })),
+        ...(ligne === null ? {} : { ligne_de_credit: ligne }),
       };
       if (!avecWa) return ia;
       const [soldeWa, consommationWa, historiqueWa, grille, conditions, lignes] = await Promise.all([

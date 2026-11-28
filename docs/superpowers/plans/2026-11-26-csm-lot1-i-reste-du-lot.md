@@ -91,6 +91,14 @@ dit pas encore, les détails des contacts, les rôles des membres, la progressio
 document de connaissance, l'attestation Shopify), chacune servie par un outil ou tranchée par une décision écrite. Les
 décomptes se lisent dans `tests/parite/adresses.ts` (ses `aFaire` et ses `reste`), jamais ici.
 
+**La livraison 6 en quatre temps (2026-11-28)**, chacun avec sa relecture et son déploiement : 6a l'offre (factures,
+tarif, portail, sièges, packs, résiliation, démarrage du Pro, ligne de crédit), 6b le compte (applications autorisées,
+clés d'API, préférences d'e-mails, fuseau), 6c l'équipe, 6d le numéro. Décision : un siège, un pack de contacts ou une
+place de la ligne de crédit se paient sur la carte du Pro dès le clic de la console ; depuis Claude, ils passent donc au
+oui de mise en ligne, comme résilier et démarrer la formule Pro. Le paiement reste au clic d'un administrateur, et Claude ne fait
+qu'en préparer le récapitulatif ; le premier pack d'un Business, qui ouvre une page de paiement Stripe, la rend après ce
+clic.
+
 Chaque livraison a sa relecture indépendante, ses mutations, son déploiement et la note de version du plugin.
 
 ## Tests

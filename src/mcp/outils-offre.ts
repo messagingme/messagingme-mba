@@ -2,7 +2,7 @@ import { ficheOutilMcp } from '../../web/lib/partage/catalogue-mcp';
 import { DROITS_CLE_APPLICATION, VARIABLE_CLE, type ApiScope } from '../../web/lib/partage/droits-api';
 import type { OutilMcp } from './outils';
 import { RefusOutil, texteObligatoire, valeurOuRefus } from './saisie';
-import { LOURDE, ecriture, personneRequise, plafondCouteux, signataire } from './outils-agent';
+import { LOURDE, ecriture, lecture, personneRequise, plafondCouteux, signataire } from './outils-agent';
 import { creerCleApi } from '../auth/creer-cle';
 import { PRIX_PRO_HT_CENTIMES } from '../offres/offres';
 import type { PeriodicitePro, RetourPro } from '../stripe/pro';
@@ -10,6 +10,10 @@ import { PLACES_OPTION_MAX, PRIX_OPTION_WA_HT_CENTIMES } from '../stripe/option-
 import type { StatutOption } from '../credit-whatsapp/options.pg';
 import type { Issue } from '../lib/issue';
 import { LISTES } from './ecran';
+import type { OffrePaiementRouteDeps } from '../http/offre-paiement';
+import { proposer } from '../mise-en-ligne/mise-en-ligne';
+import type { ObjetQuantite } from '../mise-en-ligne/envois';
+import { boutonDuOui } from './outils-mise-en-ligne';
 
 /**
  * CE QU'UNE FREE FAIT DEPUIS CLAUDE CODE PLUTÔT QUE DANS LA CONSOLE (spec offres v2, livraison 4) : créer la clé de son
@@ -42,6 +46,17 @@ export interface DepsOptionMcp {
 }
 
 const PERIODICITES: readonly PeriodicitePro[] = ['mois', 'an'];
+
+/**
+ * Les factures et le tarif réel du Pro (B10, livraison 6a) : les MÊMES lectures chez Stripe que l'onglet Facturation de la
+ * page Offre (`facturesDeLEspace`, `tarifDuPro`).
+ */
+export type DepsGestionOffreMcp = Pick<OffrePaiementRouteDeps, 'factures' | 'tarif'>;
+
+/** Les quantités de l'offre, sous leur nom d'argument. */
+const ARTICLES: Readonly<Record<string, ObjetQuantite>> = { seats: 'sieges', contact_packs: 'packs', credit_line_places: 'places' };
+const QUE_PREPARE = 'Nothing changes before an administrator clicks the button of go_live in the console (Claude cannot '
+  + 'click it): show the summary, then give the link. Returns the summary and go_live.';
 
 export const OUTILS_OFFRE: OutilMcp[] = [
   {
@@ -172,6 +187,127 @@ export const OUTILS_OFFRE: OutilMcp[] = [
         montant_ht_eur_par_mois: places * PRIX_OPTION_WA_HT_CENTIMES / 100,
         taxe: 'calculée par Stripe sur la page de paiement, selon le pays et le numéro de TVA saisis',
       };
+    },
+  },
+  {
+    ...ficheOutilMcp('get_billing'),
+    fonction: null,
+    description:
+      'The billing of the workspace, read at Stripe as the Billing tab of the console Plan page shows it: the latest '
+      + 'invoices, most recent first, each with its date, what it bills (objet: pro, numero for the provided number, '
+      + 'option_ligne_credit, recharge_ligne_credit, recharge_credit_ia, autre with its Stripe label), its total including tax, '
+      + 'its status (payee, a_regler, impayee, annulee) and the links of its page and its PDF; plus_sur_stripe says older '
+      + 'ones are on the Stripe portal (subscribe_pro gives it to a Pro workspace). And tarif, the real price of the running '
+      + 'Pro read on its subscription: the price excluding tax per period, that of one extra user (null without an extra '
+      + 'user paid), and remise when a promo code applies (the invoices then give the amount paid); null without a running '
+      + 'Pro, and tarif_illisible: true when Stripe could not give the price (the invoices are still given). A workspace '
+      + 'that never paid has no invoice.',
+    annotations: lecture('Read the invoices and the price', true),
+    entree: { type: 'object', properties: {} },
+    async executer(deps, tenantId, _args, personne) {
+      const payeur = signataire(personne);
+      const [f, t] = await Promise.all([deps.offre.gestion.factures(tenantId, payeur), deps.offre.gestion.tarif(tenantId, payeur)]);
+      const factures = valeurOuRefus(f);
+      // Sans Pro en cours, pas de tarif à lire ; un tarif illisible chez Stripe ne cache pas les factures.
+      const sansTarif = !t.ok && (t.details?.code === 'aucun_pro' || t.details?.code === 'tarif_impossible');
+      const tarif = sansTarif ? null : valeurOuRefus(t);
+      return {
+        factures: factures.factures.map((x) => ({
+          id: x.id, numero: x.numero, le: x.le, objet: x.objet, libelle: x.libelle, total_ttc_eur: x.totalCentimes / 100,
+          devise: x.devise, statut: x.statut, url_page: x.urlPage, url_pdf: x.urlPdf,
+        })),
+        plus_sur_stripe: factures.plusSurStripe,
+        tarif: tarif === null ? null : {
+          pro_ht_eur: tarif.proHtCentimes === null ? null : tarif.proHtCentimes / 100,
+          siege_ht_eur: tarif.siegeHtCentimes === null ? null : tarif.siegeHtCentimes / 100,
+          remise: tarif.remise,
+        },
+        ...(!t.ok && t.details?.code === 'tarif_impossible' ? { tarif_illisible: true } : {}),
+      };
+    },
+  },
+  {
+    ...ficheOutilMcp('change_plan_quantity'),
+    fonction: null,
+    description:
+      'Prepares adding or removing ONE paid unit of the plan, as the console does: an extra user of the Pro plan (seats), '
+      + 'a pack of 1,000 contacts (contact_packs, Pro or Business) or a number on the Credit line option '
+      + '(credit_line_places: on a Pro or Business whose option is paid and has no end set, up to the places maximum). An '
+      + 'addition charges the card of the subscription at the click (the prorata until the end of the period; during a Pro '
+      + 'trial, nothing is charged before it ends); the first pack of a Business gives a Stripe payment page instead, after '
+      + 'the click; a removal refunds nothing, and is refused while the active members, the counted contacts or the covered '
+      + 'numbers do not fit in what remains. get_plan gives the users and packs bought (sieges.achetes, '
+      + 'packsContacts.achetes) and their price, get_credit the places of the credit line (ligne_de_credit.option.places). '
+      + 'The click refuses if the number changed meanwhile. If a click ends on an invoice to pay (a payment waiting, for '
+      + 'instance a card asking for an authentication: the go-live gives its link), do NOT prepare the same addition '
+      + 'again: it would be charged a second time; the person pays that invoice. ' + QUE_PREPARE,
+    annotations: ecriture('Prepare a change of a paid quantity', false, false),
+    entree: {
+      type: 'object',
+      properties: {
+        item: { type: 'string', enum: Object.keys(ARTICLES), description: 'seats, contact_packs or credit_line_places.' },
+        change: { type: 'string', enum: ['add', 'remove'], description: 'add or remove one unit.' },
+      },
+      required: ['item', 'change'],
+    },
+    ecran: () => LISTES.offre,
+    async executer(deps, tenantId, args, personne) {
+      const p = personneRequise(personne);
+      const objet = typeof args.item === 'string' && Object.hasOwn(ARTICLES, args.item) ? ARTICLES[args.item]! : null;
+      if (objet === null) throw new RefusOutil('item : seats, contact_packs ou credit_line_places', 'invalid_args');
+      if (args.change !== 'add' && args.change !== 'remove') throw new RefusOutil('change : add ou remove', 'invalid_args');
+      // D'où le pas part : ce que la console affiche. Une quantité hors vente part de 0, et le relevé du oui le refuse avec sa phrase.
+      let depuis: number;
+      if (objet === 'places') {
+        depuis = (await deps.offre.option.etat(tenantId))?.places ?? 0;
+      } else {
+        const vue = await deps.offre.vue(tenantId);
+        depuis = (objet === 'sieges' ? vue.sieges?.achetes : vue.packsContacts?.achetes) ?? 0;
+      }
+      if (args.change === 'remove' && depuis === 0) throw new RefusOutil('rien à retirer : aucune unité de cette sorte n’est payée', 'conflict');
+      const cible = args.change === 'add' ? depuis + 1 : depuis - 1;
+      const oui = valeurOuRefus(await proposer(deps.misesEnLigne, tenantId, p, [{ type: 'quantite_offre', objet, depuis, cible }]));
+      return { item: args.item, depuis, cible, recapitulatif: oui.recapitulatif, go_live: boutonDuOui(oui) };
+    },
+  },
+  {
+    ...ficheOutilMcp('set_pro_cancellation'),
+    fonction: null,
+    description:
+      'Prepares cancelling the Pro plan (cancel true: it stays open until the end of the paid period or of the trial, then '
+      + 'the workspace goes back to Free; nothing is refunded), or withdrawing that cancellation while Pro still runs '
+      + '(cancel false: it goes on and renews on the same card), as the console Plan page does. get_plan tells where the '
+      + 'subscription stands (abonnement.statut, finPrevueLe). ' + QUE_PREPARE,
+    annotations: ecriture('Prepare cancelling or keeping the Pro plan', false, false),
+    entree: {
+      type: 'object',
+      properties: { cancel: { type: 'boolean', description: 'true cancels at the end of the period; false withdraws the cancellation.' } },
+      required: ['cancel'],
+    },
+    ecran: () => LISTES.offre,
+    async executer(deps, tenantId, args, personne) {
+      const p = personneRequise(personne);
+      if (typeof args.cancel !== 'boolean') throw new RefusOutil('cancel : true ou false', 'invalid_args');
+      const oui = valeurOuRefus(await proposer(deps.misesEnLigne, tenantId, p, [{ type: 'resiliation_pro', resilier: args.cancel }]));
+      return { cancel: args.cancel, recapitulatif: oui.recapitulatif, go_live: boutonDuOui(oui) };
+    },
+  },
+  {
+    ...ficheOutilMcp('start_pro_now'),
+    fonction: null,
+    description:
+      'Prepares starting the Pro plan now, during its free trial, as the console Plan page does: at the click, Stripe '
+      + 'charges at once the first payment on the card taken at the start of the trial; if it refuses, nothing changes and '
+      + 'the trial goes on. Refused outside a running trial, and while a cancellation is set (set_pro_cancellation with '
+      + 'cancel false first). The Credit line option does not need it: it is taken during the trial (take_credit_line). '
+      + QUE_PREPARE,
+    annotations: ecriture('Prepare starting the Pro plan now', false, false),
+    entree: { type: 'object', properties: {} },
+    ecran: () => LISTES.offre,
+    async executer(deps, tenantId, _args, personne) {
+      const p = personneRequise(personne);
+      const oui = valeurOuRefus(await proposer(deps.misesEnLigne, tenantId, p, [{ type: 'demarrer_pro' }]));
+      return { recapitulatif: oui.recapitulatif, go_live: boutonDuOui(oui) };
     },
   },
 ];

@@ -6605,6 +6605,14 @@ chemin pour elle. Chacun devient un outil, qui appelle la fonction du bouton de 
   exclusion ne cible jamais seule (« tous sauf » viserait presque tout l'espace), et une étiquette exclue comme un champ
   doivent exister dans l'espace : une campagne ne vise jamais plus large que demandé. Un « % » ou un « _ » saisi est
   cherché tel quel, depuis Claude comme dans la liste des contacts de la console.
+- **L'offre et la ligne de crédit depuis Claude** (2026-11-28) : les factures lues chez Stripe, avec leur page et leur
+  PDF, et le tarif réel de la formule Pro (`get_billing`) ; l'état de la ligne de crédit et de son option dans
+  `get_credit` ; et, préparés au oui d'un administrateur, un utilisateur, un pack de 1 000 contacts ou un numéro de la
+  ligne de crédit en plus ou en moins (`change_plan_quantity`), la résiliation de la formule Pro ou son annulation
+  (`set_pro_cancellation`), son démarrage pendant l'essai (`start_pro_now`). 🔴 Ces gestes débitent la carte
+  enregistrée : rien ne change avant le clic d'un administrateur, sur une page qui dit le prix et la carte, et c'est lui
+  qui paie, jamais la personne qui a préparé dans Claude. Le premier pack d'un Business ouvre la page de paiement de
+  Stripe après ce clic.
 - **Les limites d'une conversation d'un agent IA** (`set_agent_limits`, 2026-10-23) : le nombre de réponses, d'actions
   et le crédit qu'une conversation peut dépenser (sans limite par défaut), les mêmes que l'onglet Périmètre de l'agent.
   `get_agent` les rend. Claude ne les change qu'à la demande de la personne, et le changement est signé de son nom.

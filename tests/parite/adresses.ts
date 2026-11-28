@@ -198,15 +198,18 @@ export const ADRESSES: Readonly<Record<string, Decision>> = {
   // L'offre et ses paiements (offre, creditPaiement, offrePaiement)
   'GET /offre': outil('get_plan'),
   'POST /credit/paiement': outil('buy_credit'),
-  'GET /credit/factures/:sessionId': aFaire('B10', 'offre : la facture d’un achat de crédit IA'),
+  // La facture d'un achat précis, par sa session : la page « Paiement reçu » la montre au retour de Stripe (B10, livraison 6a).
+  'GET /credit/factures/:sessionId': ecran('la facture que la page « Paiement reçu » montre au retour de Stripe ; get_billing rend les dernières factures, achats de crédit compris'),
   'POST /offre/paiement': outil('subscribe_pro'),
-  'POST /offre/portail': aFaire('B10', 'offre : ouvrir le portail Stripe de l’offre (carte, factures) ; la personne y agit'),
-  'POST /offre/sieges': aFaire('B10', 'offre : ajouter un utilisateur payant ; le paiement reste à la personne'),
-  'POST /offre/packs-contacts': aFaire('B10', 'offre : ajouter ou retirer un pack de 1 000 contacts du Pro ; le paiement reste à la personne'),
-  'POST /offre/resiliation': aFaire('B10', 'offre : résilier, au clic'),
-  'POST /offre/pro/demarrer': aFaire('B10', 'offre : démarrer le Pro avant la fin de l’essai, au clic (la carte est prélevée)'),
-  'GET /offre/factures': aFaire('B10', 'offre : lister les factures'),
-  'GET /offre/tarif': aFaire('B10', 'offre : le tarif réel du Pro, lu chez Stripe'),
+  // Le portail d'un Pro : subscribe_pro le rend à un espace déjà Pro (portail: true), la personne y agit (B10, livraison 6a).
+  'POST /offre/portail': outil('subscribe_pro'),
+  // Un siège, un pack ou une place se paient sur la carte dès le clic : depuis Claude, ils passent au oui d'un admin (6a).
+  'POST /offre/sieges': outil('change_plan_quantity'),
+  'POST /offre/packs-contacts': outil('change_plan_quantity'),
+  'POST /offre/resiliation': outil('set_pro_cancellation'),
+  'POST /offre/pro/demarrer': outil('start_pro_now'),
+  'GET /offre/factures': outil('get_billing'),
+  'GET /offre/tarif': outil('get_billing'),
   'PUT /offre/numero': outil('return_number_at_plan_end'),
 
   // Les widgets (widgets)
@@ -486,9 +489,11 @@ export const ADRESSES: Readonly<Record<string, Decision>> = {
   'PUT /mcp/outils/:outilId/propose': outil('set_mcp_tool_proposed'),
 
   // La ligne de crédit WhatsApp (creditWhatsapp)
-  'GET /credit-whatsapp/etat': aFaire('B10', 'offre : l’état de la ligne de crédit (cartes chez Meta, numéros)'),
-  'GET /credit-whatsapp': aFaire('B10', 'offre : le crédit WhatsApp (solde, qui peut recharger)'),
+  // L'état des cartes « Qui règle Meta ? » et l'onglet : get_credit, son ligne_de_credit (fenêtre du partenaire et
+  // Entreprise compris) et son credit_whatsapp (B10, livraison 6a).
+  'GET /credit-whatsapp/etat': outil('get_credit'),
+  'GET /credit-whatsapp': outil('get_credit'),
   'POST /credit-whatsapp/option': outil('take_credit_line'),
-  'PATCH /credit-whatsapp/option': aFaire('B10', 'offre : les places de la ligne de crédit'),
+  'PATCH /credit-whatsapp/option': outil('change_plan_quantity'),
   'POST /credit-whatsapp/achat': outil('buy_credit'),
 };

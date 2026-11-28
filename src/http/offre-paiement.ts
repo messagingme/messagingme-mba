@@ -57,17 +57,17 @@ export const corpsSchema = z.object({ periodicite: z.enum(['mois', 'an']) }).str
  * Un siège à la fois, depuis l'état que l'écran a lu : jamais un prix ni un montant (le prix vient de la configuration et de
  * Stripe), et jamais un saut (une requête ne charge pas mille sièges sur la carte, Y7 de la relecture).
  */
-const corpsSiegesSchema = z.object({ depuis: z.number().int().min(0).max(1000), cible: z.number().int().min(0).max(1000) })
+export const corpsSiegesSchema = z.object({ depuis: z.number().int().min(0).max(1000), cible: z.number().int().min(0).max(1000) })
   .strict()
   .refine((c) => Math.abs(c.cible - c.depuis) === 1);
 /** Un pack de contacts à la fois, sur le même modèle : ni prix ni montant, jamais un saut. */
-const corpsPacksSchema = z.object({ depuis: z.number().int().min(0).max(1000), cible: z.number().int().min(0).max(1000) })
+export const corpsPacksSchema = z.object({ depuis: z.number().int().min(0).max(1000), cible: z.number().int().min(0).max(1000) })
   .strict()
   .refine((c) => Math.abs(c.cible - c.depuis) === 1);
 /** Rendre le numéro : un booléen, rien d'autre. */
 export const corpsRendreSchema = z.object({ rendre: z.boolean() }).strict();
 /** Résilier ou annuler la résiliation : un booléen, rien d'autre (ni date, ni abonnement : c'est celui de l'espace). */
-const corpsResiliationSchema = z.object({ resilier: z.boolean() }).strict();
+export const corpsResiliationSchema = z.object({ resilier: z.boolean() }).strict();
 
 export function registerOffrePaiement(app: FastifyInstance, deps: OffrePaiementRouteDeps, garde: Guard, limiteCouteuse: PreHandler): void {
   const couteux = gardeEtendue(garde, limiteCouteuse);

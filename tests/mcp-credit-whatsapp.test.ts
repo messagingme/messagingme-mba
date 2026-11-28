@@ -4,6 +4,7 @@ import type { DepsMcp, PersonneMcp } from '../src/mcp/outils';
 import type { ReponseStripe, TransportStripe } from '../src/stripe/client';
 import type { GrilleMeta } from '../src/credit-whatsapp/grille';
 import { creditWhatsappInerte, mcpAgentInerte } from './routes-inertes';
+import { PLACES_OPTION_MAX, PRIX_OPTION_WA_HT_CENTIMES } from '../src/stripe/option-credit-whatsapp';
 
 /**
  * LE CRÉDIT WHATSAPP CÔTÉ CLAUDE (plan du Crédit WhatsApp, tâche 11) : `get_credit` le montre à un espace dont un numéro
@@ -152,5 +153,78 @@ describe('buy_credit et le Crédit WhatsApp', () => {
     expect(b.description).toMatch(/wa_50/);
     expect(b.description).toMatch(/refill_5/);
     expect((b.entree as unknown as { properties: { credit: { enum: string[] } } }).properties.credit.enum).toEqual(['ia', 'whatsapp']);
+  });
+});
+
+/**
+ * LA LIGNE DE CRÉDIT D'UN PRO OU D'UN BUSINESS DANS `get_credit` (lot 1 du CSM virtuel, B10, livraison 6a) : l'état des cartes
+ * « Qui règle Meta ? » et l'option de l'onglet, par les MÊMES lectures que la console (`lireEtatLigne`, `vueDeLOption`).
+ * Hors de ces deux offres, `get_credit` n'en dit rien ; une lecture en panne est dite, et les soldes restent lus.
+ */
+describe('get_credit et la ligne de crédit (CSM, B10, livraison 6a)', () => {
+  function avecOption(o: { offre?: string; option?: { places: number; statut: string; finPrevueLe: Date | null } | null; panne?: boolean; carte?: boolean; enVente?: boolean } = {}) {
+    const { d } = deps({ surLaLigne: true });
+    const wa = (d as unknown as { agentIa: { creditWhatsapp: DepsMcp['agentIa']['creditWhatsapp'] } }).agentIa.creditWhatsapp;
+    wa.option = {
+      ...wa.option,
+      // En vente : Stripe câblé et le prix de l'option posé (`optionEnVente`).
+      stripe: o.enVente ? ({} as never) : null,
+      prixOption: o.enVente ? 'price_option' : '',
+      offre: async () => (o.offre ?? 'pro') as 'pro',
+      options: { ...wa.option.options, vivante: async () => (o.option === undefined ? { places: 2, statut: 'actif', finPrevueLe: null } : o.option) },
+      numerosCouverts: async () => 1,
+      formuleEtPrise: async () => ({ formulePayee: true, prisePossible: true }),
+      numeroAvecCarte: async () => { if (o.panne) throw new Error('Meta ne répond pas'); return o.carte === true; },
+      optionPrenable: async () => true,
+    } as typeof wa.option;
+    return d;
+  }
+
+  it('🔴 un Pro : l’état de la ligne, l’option (ses places, les numéros couverts) et qui peut recharger, comme l’onglet', async () => {
+    const r = await outil('get_credit').executer(avecOption(), T1, {}, PERSONNE) as Record<string, unknown>;
+    expect(r.ligne_de_credit).toEqual({
+      etat: 'active', fenetre_partenaire: false, en_vente: false, prise_possible: false, numero_avec_carte: false, avec_application: false, recharge: 'ok',
+      prix_ht_eur_par_numero_par_mois: PRIX_OPTION_WA_HT_CENTIMES / 100, places_max: PLACES_OPTION_MAX,
+      option: { statut: 'actif', places: 2, couverts: 1, fin_prevue_le: null },
+    });
+    // Le reste de l'outil ne bouge pas.
+    expect(r.solde_eur).toBeDefined();
+    expect(r.credit_whatsapp).toBeDefined();
+    const sans = await outil('get_credit').executer(avecOption({ option: null }), T1, {}, PERSONNE) as { ligne_de_credit: { option: unknown } };
+    expect(sans.ligne_de_credit.option).toBeNull();
+  });
+
+  it('🔴 l’option se dit prenable comme l’onglet la propose : en vente, aucune option vivante, la formule qui la permet', async () => {
+    const prenable = await outil('get_credit').executer(avecOption({ option: null, enVente: true }), T1, {}, PERSONNE) as { ligne_de_credit: Record<string, unknown> };
+    expect(prenable.ligne_de_credit).toMatchObject({ en_vente: true, prise_possible: true, option: null });
+    // Déjà prise, ou pas en vente : jamais « prenable », même si la formule la permet.
+    for (const o of [{ enVente: true }, { option: null }]) {
+      const r = await outil('get_credit').executer(avecOption(o), T1, {}, PERSONNE) as { ligne_de_credit: Record<string, unknown> };
+      expect(r.ligne_de_credit.prise_possible, JSON.stringify(o)).toBe(false);
+    }
+  });
+
+  it('🔴 un numéro connecté avec sa carte chez Meta : l’option ne s’y prend plus, même quand la formule la permet', async () => {
+    const r = await outil('get_credit').executer(avecOption({ option: null, carte: true, enVente: true }), T1, {}, PERSONNE) as { ligne_de_credit: Record<string, unknown> };
+    expect(r.ligne_de_credit).toMatchObject({ numero_avec_carte: true, prise_possible: false });
+  });
+
+  it('🔴 une Free n’a pas de ligne de crédit ; une Entreprise a son état, sans option à prendre', async () => {
+    const free = await outil('get_credit').executer(avecOption({ offre: 'base' }), T1, {}, PERSONNE) as Record<string, unknown>;
+    expect(free).not.toHaveProperty('ligne_de_credit');
+    const entreprise = await outil('get_credit').executer(avecOption({ offre: 'entreprise', option: null, enVente: true }), T1, {}, PERSONNE) as { ligne_de_credit: Record<string, unknown> };
+    expect(entreprise.ligne_de_credit).toMatchObject({ etat: 'active', en_vente: false, prise_possible: false, option: null });
+  });
+
+  it('🔴 une lecture en panne (le numéro chez Meta) est dite, jamais tue, et les soldes restent lus', async () => {
+    const r = await outil('get_credit').executer(avecOption({ panne: true }), T1, {}, PERSONNE) as Record<string, unknown>;
+    expect(r.ligne_de_credit).toEqual({ lecture_manquee: true });
+    expect(r.solde_eur).toBeDefined();
+    expect(r.credit_whatsapp).toBeDefined();
+  });
+
+  it('la description dit la ligne de crédit et l’outil qui change ses places', () => {
+    expect(outil('get_credit').description).toMatch(/ligne_de_credit/);
+    expect(outil('get_credit').description).toMatch(/change_plan_quantity/);
   });
 });

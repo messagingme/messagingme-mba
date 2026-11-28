@@ -120,8 +120,12 @@ Tools marked "OAuth connection required" act on behalf of a person: an API key d
 | get_plan | mcp:read | The workspace plan, its limits and current usage, with the link to upgrade. |
 | subscribe_pro | mcp:write OAuth connection required | Open the Pro plan payment, monthly or yearly, amount before tax; the person pays on Stripe’s page and comes back to “Payment received”. |
 | take_credit_line | mcp:write OAuth connection required | Open the credit line option payment, €30 excl. tax per number per month, before connecting the number; the person pays on Stripe’s page and comes back to “Payment received”. |
-| get_credit | mcp:read | The AI credit balance and its latest movements. |
+| get_credit | mcp:read | The AI credit balance and its latest movements; on the Pro and Business plans, where the credit line and its option stand. |
 | buy_credit | mcp:write OAuth connection required | Open a top-up payment, amount before tax; the person pays on the Stripe page themselves. |
+| get_billing | mcp:read OAuth connection required | The invoices of the workspace read at Stripe, with their page and PDF, and the real price of the running Pro plan. |
+| change_plan_quantity | mcp:write OAuth connection required | Prepare one more or one less user, pack of 1,000 contacts or credit line number; nothing changes before an admin’s click, which charges the card. |
+| set_pro_cancellation | mcp:write OAuth connection required | Prepare cancelling the Pro plan at the end of its period, or withdrawing that; nothing changes before an admin’s click. |
+| start_pro_now | mcp:write OAuth connection required | Prepare starting the Pro plan during its trial; at an admin’s click, Stripe charges the first payment at once. |
 | create_api_key | mcp:write OAuth connection required | Create your application’s API key, shown only once: it passes through the conversation, to put at once in the .env file. |
 | list_members | mcp:read | Workspace members, to assign threads to them. |
 | contact_support | mcp:write OAuth connection required | Write to Messaging Me Support, with the workspace context joined by the server. |

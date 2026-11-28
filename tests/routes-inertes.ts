@@ -665,6 +665,18 @@ export const envoisAuOuiInertes: DepsEnvoisAuOui = {
     etatDesMessages: neDevraitPasEtreAppelee('envois.effacementMessages.etatDesMessages'),
     effacerMessages: neDevraitPasEtreAppelee('envois.effacementMessages.effacerMessages'),
   },
+  // Les gestes payants de l'offre (B10, livraison 6a).
+  offre: {
+    vue: neDevraitPasEtreAppelee('envois.offre.vue'),
+    optionVivante: neDevraitPasEtreAppelee('envois.offre.optionVivante'),
+    paiements: {
+      sieges: neDevraitPasEtreAppelee('envois.offre.sieges'),
+      packsContacts: neDevraitPasEtreAppelee('envois.offre.packsContacts'),
+      resiliation: neDevraitPasEtreAppelee('envois.offre.resiliation'),
+      demarrerPro: neDevraitPasEtreAppelee('envois.offre.demarrerPro'),
+    },
+    places: neDevraitPasEtreAppelee('envois.offre.places'),
+  },
 };
 
 /**
@@ -792,6 +804,8 @@ export const mcpOffreInerte: Pick<DepsMcp, 'offre' | 'offres' | 'cles'> = {
     }),
     pro: { ouvrir: neDevraitPasEtreAppelee('offre.pro.ouvrir') },
     option: { ouvrir: neDevraitPasEtreAppelee('offre.option.ouvrir'), etat: neDevraitPasEtreAppelee('offre.option.etat') },
+    // Les factures et le tarif réel (B10, livraison 6a).
+    gestion: { factures: neDevraitPasEtreAppelee('offre.gestion.factures'), tarif: neDevraitPasEtreAppelee('offre.gestion.tarif') },
   },
 };
 

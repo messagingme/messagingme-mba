@@ -1022,8 +1022,13 @@ d'une conversation (`erase_conversation_messages`, B10 livraison 2b, action `eff
 le même `effacerMessages` que le bouton « Effacer le contenu » ; le nombre de messages montré et le plus récent, lus par
 `etatDesMessages`, entrent dans l'empreinte, et le clic comme une reprise refusent si l'un ou l'autre a changé, sans rien
 effacer, car le même nombre peut être fait d'autres messages ; une reprise qui n'en trouve plus aucun rend « déjà
-effacés » sans rien refaire ; la page du oui lie la conversation), partent sur le clic d'un admin, par le oui de mise en
-ligne (`mises_en_ligne`) :
+effacés » sans rien refaire ; la page du oui lie la conversation), et les gestes payants de l'offre (B10 livraison 6a,
+actions `quantite_offre`, `resiliation_pro`, `demarrer_pro` : un siège, un pack de contacts ou un numéro de la ligne de
+crédit en plus ou en moins, résilier ou garder la formule Pro, la démarrer pendant l'essai ; les MÊMES fonctions que la
+page Offre et l'onglet de la ligne de crédit, `offreDeLaConsole` et `changerPlaces` dans `src/index.ts`, 🔴 au nom de
+l'administrateur qui clique, jamais de la personne qui a préparé ; la quantité de départ et son prix entrent dans
+l'empreinte, et une reprise ne refacture rien, la fonction rendant la quantité déjà atteinte), partent sur le clic d'un
+admin, par le oui de mise en ligne (`mises_en_ligne`) :
 `src/mise-en-ligne/envois.ts` porte leur relevé (ce qui est gardé, montré, et relu au clic), leur bouton, leur
 récapitulatif et leur exécution, rejouable sans double effet. Un envoi est SEUL dans sa mise en ligne. `reprendre`, que
 `launch_campaign` et `delete_contacts` appellent, reprend une exécution acceptée et coupée, et n'accepte JAMAIS : seule

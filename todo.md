@@ -296,6 +296,22 @@ de `features.md`. Reste, avec le prochain lot qui touche la page :
 - `web/app/securite/consentement/page.tsx` (vers la ligne 132) : le lien `/contacts?c=` ouvre la liste, la page des
   contacts ne lisant aucun paramètre (relevé en B0b).
 
+## 🟡 CSM virtuel, lot I (B10, livraison 6a, l'offre depuis Claude) : ce qui reste de la relecture (2026-11-28, aucun rouge)
+
+Onze des quinze jaunes sont corrigés avant le push, un douzième en partie. Reste :
+- **Une reprise ne voit pas un aller-retour fait dans la console** : la résiliation écrite chez Stripe, l'exécution coupée
+  avant d'avoir noté son résultat, puis la résiliation annulée dans la console ; un « Reprendre » tardif résilie de
+  nouveau (l'état relu est celui d'avant le clic). La poussée des désabonnements a la même limite. Correction proposée :
+  un délai au-delà duquel la reprise d'un geste payant est refusée, comme les 23 heures d'un envoi à une personne.
+- **`paiementAOuvrir` vient de la vue de l'offre en cache (30 s)**, alors que la fonction lit l'offre sans cache : un
+  Business retiré dans `/ops` avec un Pro vivant, cliqué dans ces 30 secondes, débiterait la carte du Pro là où le
+  récapitulatif annonçait une page de paiement. Correction proposée : relire l'offre sans cache au relevé.
+- **Un démarrage à l'issue incertaine** (un 503 de Stripe) dit « Rechargez la page » sur la page du oui, qui ne montre que
+  l'échec. Sans danger (la relecture chez Stripe évite un second prélèvement) : la phrase est celle de la page Offre.
+- **Le bail de 120 s du oui** est plus court que le pire cas d'un geste payant (quatre appels Stripe de 30 s) : passé ce
+  délai, un « Reprendre » peut finir en « déjà en cours » alors que le premier passage a facturé, une seule fois.
+- Le payeur d'une reprise reste l'administrateur du premier clic, même si un autre clique « Reprendre ».
+
 ## 🟡 CSM virtuel, lot I (B10, livraison 5b, les critères d'audience) : ce qui reste de la relecture (2026-11-28)
 
 Les deux rouges (une étiquette d'exclusion inconnue de l'espace n'excluait personne ; une clé de champ de plus de 120

@@ -27,6 +27,7 @@ import { PgPersistanceFormulaire } from './flow/persistence.pg';
 import { PgCampaignDraftStore } from './campaign/draft-store.pg';
 import { PgConfirmations } from './campaign/confirmation.pg';
 import type { CampaignRouteDeps } from './http/campaigns';
+import type { OffrePaiementRouteDeps } from './http/offre-paiement';
 import type { ConversationMessage } from './inbox/store.pg';
 import { PgStatsStore } from './stats/store.pg';
 import { PgConversationStatsStore } from './stats/conversation-stats.pg';
@@ -66,7 +67,7 @@ import { poserLaLigne, type DepsPose } from './credit-whatsapp/pose';
 import {
   arreterLesLignesEtLeursAttaches, creerAttacheLigne, relancerLesLignesEtLeursAttaches, type DepsCycleAttache,
 } from './credit-whatsapp/attache';
-import { brancherFinDeDroit, finDeDroitOption, optionChezStripe, optionEnVente, ouvrirOption, resilierOptionChezStripe, type DepsFinDeDroitOption, type DepsOptionCredit } from './stripe/option-credit-whatsapp';
+import { brancherFinDeDroit, changerPlaces, finDeDroitOption, optionChezStripe, optionEnVente, ouvrirOption, resilierOptionChezStripe, type DepsFinDeDroitOption, type DepsOptionCredit } from './stripe/option-credit-whatsapp';
 import { signalerConversion, signalerConversionDuPro, type DepsConversion } from './credit-whatsapp/conversion';
 import { lireEtatLigne } from './credit-whatsapp/etat-ligne';
 import { changerResiliationPro, demarrerProMaintenant, type DepsDemarrerPro, facturesDeLEspace, finPrevueChezStripe, tarifDuPro, type DepsGestionPro } from './stripe/gestion-pro';
@@ -2184,6 +2185,29 @@ async function main(): Promise<void> {
   /** Les appels de connecteur de l'espace, la MÊME liste pour l'écran des paramètres et le oui de `set_optout_push`. */
   const listerRequetesConnecteur = async (tenant: string): Promise<Array<{ id: string; label: string }>> =>
     (await agentRequetes.lister(tenant)).map((r) => ({ id: r.id, label: r.label }));
+  /**
+   * Les gestes payants de la page Offre et ses lectures chez Stripe : les MÊMES fonctions pour la console
+   * (`offrePaiement`), pour le oui de Claude et pour `get_billing` (B10, livraison 6a). Le `satisfies` est posé ICI, sur
+   * l'objet étalé : le contrôle des propriétés en trop ne traverse pas un spread.
+   */
+  const offreDeLaConsole = {
+    // Les utilisateurs en plus du Pro (livraison 7).
+    sieges: (tenant, demande, payeur) => changerSieges(siegesDeLaConsole, tenant, demande, payeur),
+    // Les packs de 1 000 contacts du Pro (2026-11-24) et du Business (2026-11-26, son abonnement à part). Le Business se lit
+    // SANS cache : un espace qui vient de passer en Business ne doit pas prendre le chemin du Pro, qui le refuserait.
+    packsContacts: (tenant, demande, payeur) => changerPacksContactsDeLOffre({
+      pro: packsContactsDeLaConsole,
+      business: packsBusinessDeLaConsole,
+      businessDe: async (t) => (await offresSansCache.offreDe(t)).business ?? null,
+    }, tenant, demande, payeur),
+    // Résilier le Pro, annuler la résiliation, et les factures de l'espace (2026-10-26).
+    resiliation: (tenant, resilier, payeur) => changerResiliationPro(gestionProDeLaConsole, tenant, resilier, payeur),
+    // Démarrer la formule Pro avant la fin de l'essai (révision du Crédit WhatsApp, 2026-11-04).
+    demarrerPro: (tenant, payeur) => demarrerProMaintenant(demarrageProDeLaConsole, tenant, payeur),
+    factures: (tenant, payeur) => facturesDeLEspace(gestionProDeLaConsole, tenant, payeur),
+    tarif: (tenant, payeur) => tarifDuPro(gestionProDeLaConsole, tenant, payeur),
+  } satisfies Pick<OffrePaiementRouteDeps, 'sieges' | 'packsContacts' | 'resiliation' | 'demarrerPro' | 'factures' | 'tarif'>;
+
   const misesEnLigne: DepsMisesEnLigne = {
     store: new PgMisesEnLigne(pool),
     scenarios: workflowStore,
@@ -2212,6 +2236,14 @@ async function main(): Promise<void> {
       // La suppression d'un agent IA (B10, livraison 3b) : le MÊME dépôt que le bouton de sa page, passé entier, et le
       // répondeur de l'espace, que le récapitulatif nomme.
       suppressionAgent: { agents: agentStore, reglages: settingsStore },
+      // Les gestes payants de l'offre (B10, livraison 6a) : les MÊMES fonctions que la page Offre et l'onglet de la ligne de
+      // crédit, et la vue de l'offre que lit `get_plan`, d'où viennent les quantités et les prix montrés.
+      offre: {
+        vue: vueOffre,
+        optionVivante: (tenant) => creditWhatsappDeLaConsole.option.options.vivante(tenant),
+        paiements: offreDeLaConsole,
+        places: (tenant, demande, payeur) => changerPlaces(creditWhatsappDeLaConsole.option, tenant, demande, payeur),
+      },
     },
     audit: auditSink,
     maintenant: () => Date.now(),
@@ -2606,21 +2638,8 @@ async function main(): Promise<void> {
       portail: (tenant, payeur) => ouvrirPortailPro(proDeLaConsole, tenant, payeur),
       // Rendre le numéro fourni à la fin du Pro (lot 6, B2b).
       rendreLeNumero: (tenant, rendre) => abonnementsOffre.rendreLeNumero(tenant, rendre),
-      // Les utilisateurs en plus du Pro (livraison 7).
-      sieges: (tenant, demande, payeur) => changerSieges(siegesDeLaConsole, tenant, demande, payeur),
-      // Les packs de 1 000 contacts du Pro (2026-11-24) et du Business (2026-11-26, son abonnement à part). Le Business se lit
-      // SANS cache : un espace qui vient de passer en Business ne doit pas prendre le chemin du Pro, qui le refuserait.
-      packsContacts: (tenant, demande, payeur) => changerPacksContactsDeLOffre({
-        pro: packsContactsDeLaConsole,
-        business: packsBusinessDeLaConsole,
-        businessDe: async (t) => (await offresSansCache.offreDe(t)).business ?? null,
-      }, tenant, demande, payeur),
-      // Résilier le Pro, annuler la résiliation, et les factures de l'espace (2026-10-26).
-      resiliation: (tenant, resilier, payeur) => changerResiliationPro(gestionProDeLaConsole, tenant, resilier, payeur),
-      // Démarrer la formule Pro avant la fin de l'essai (révision du Crédit WhatsApp, 2026-11-04).
-      demarrerPro: (tenant, payeur) => demarrerProMaintenant(demarrageProDeLaConsole, tenant, payeur),
-      factures: (tenant, payeur) => facturesDeLEspace(gestionProDeLaConsole, tenant, payeur),
-      tarif: (tenant, payeur) => tarifDuPro(gestionProDeLaConsole, tenant, payeur),
+      // Sièges, packs, résiliation, démarrage, factures et tarif : les MÊMES fonctions que le oui de Claude (B10, livraison 6a).
+      ...offreDeLaConsole,
     },
     // La suppression définitive d'un espace (RC8).
     opsSuppression: suppressionEspace,
@@ -4286,6 +4305,8 @@ async function main(): Promise<void> {
         offre: {
           vue: vueOffre,
           pro: { ouvrir: (tenant, periodicite, payeur, retour) => ouvrirPro(proDeLaConsole, tenant, periodicite, payeur, retour) },
+          // Les factures et le tarif réel (`get_billing`, B10, livraison 6a) : les MÊMES lectures que l'onglet Facturation.
+          gestion: offreDeLaConsole,
           // L'option ligne de crédit prise depuis Claude (`take_credit_line`, plan 2026-11-13) : la MÊME prise que l'onglet,
           // retour sur « paiement reçu » ; son état, l'option vivante (le magasin appelé sur son objet, il lit `this.pool`).
           option: {

@@ -5,6 +5,53 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-11-28 : CSM virtuel, lot I (B10, livraison 6a) : Claude prépare les gestes payants de l'offre, un admin les paie
+
+Plan : `docs/superpowers/plans/2026-11-26-csm-lot1-i-reste-du-lot.md`, livraison 6 (l'offre, le compte, l'équipe et le
+numéro), premier de ses quatre temps (6a, l'offre). Les livraisons 5a et 5b sont en production depuis le même jour, leurs
+essais réels (302, 303) faits.
+
+**Les lectures.** `get_billing` lit chez Stripe les factures de l'espace (ce qu'elles facturent, leur total, leur statut,
+leur page et leur PDF) et le tarif réel de la formule Pro en cours, par les fonctions de l'onglet Facturation. `get_credit`
+dit, pour un Pro ou un Business, où en est la ligne de crédit et son option (son état, ses places, les numéros couverts,
+qui peut recharger), par la lecture de l'onglet, extraite de sa route (`vueDeLOption`) ; une panne de cette lecture se dit
+sans empêcher de lire les soldes. Le portail Stripe d'un Pro était déjà rendu par `subscribe_pro`, et la facture d'un achat
+de crédit IA est dans la liste.
+
+**Les gestes payants, au oui d'un admin.** Un utilisateur, un pack de 1 000 contacts ou un numéro de la ligne de crédit en
+plus ou en moins (`change_plan_quantity`), la résiliation de la formule Pro ou son annulation (`set_pro_cancellation`), son
+démarrage pendant l'essai (`start_pro_now`). Dans la console, chacun débite la carte dès le clic : depuis Claude, ce sont
+trois actions neuves du oui de mise en ligne (`quantite_offre`, `resiliation_pro`, `demarrer_pro`), que l'outil prépare et
+qu'un admin clique sur une page qui dit le prix, la carte et ce qui n'est pas remboursé, avec les mots de la page Offre.
+🔴 Le payeur est l'administrateur qui clique, jamais la personne qui a préparé ; la quantité de départ et son prix entrent
+dans l'empreinte (changée dans la console entre-temps, le clic est refusé) ; une reprise après une coupure ne refacture
+rien (les fonctions de la page Offre rendent la quantité déjà atteinte, et un démarrage déjà payé se dit « déjà payée »).
+Le premier pack d'un Business ouvre la page de paiement de Stripe après le clic, que la page du oui lie. Les fonctions de
+la console passent par une seule constante du câblage (`offreDeLaConsole`, gardée par `satisfies`), étalée dans la route.
+
+**La relecture indépendante : aucun rouge, quinze jaunes, onze corrigés avant le push et un en partie.** Le démarrage dit le
+prix de la formule, comme la confirmation de la console. Un paiement qui attend sur sa facture (une carte qui demande une
+authentification) garde le lien de cette facture, en https, que la page du oui ouvre au lieu d'inviter à redemander un
+bouton : un second bouton facturerait l'ajout une seconde fois. La résiliation dit, avec les mots de la console, ce que
+devient le numéro fourni et que rien n'est prélevé pendant l'essai ; un siège ajouté pendant l'essai n'est facturé qu'à sa
+fin. Un numéro de la ligne de crédit ne se prépare que là où l'onglet affiche ses boutons (un Pro ou un Business, une
+option payée à jour et sans fin programmée, sous le plafond de places). La page du oui dit « il reste à payer » pour le
+premier pack d'un Business. Une reprise de la résiliation ne réécrit pas ce qui est déjà fait (l'aller-retour fait dans la
+console pendant une reprise reste au `todo.md`). `get_credit` dit l'option prenable comme l'onglet (en vente, et aucune
+option vivante), la fenêtre du partenaire et l'état d'une Entreprise ; `get_billing` rend les factures même quand le tarif
+est illisible ; la consigne du bouton et `get_go_live` nomment les nouveaux outils ; le prix annuel et le câblage sont tenus
+par des tests ; la facture d'un achat précis, que la page « Paiement reçu » montre au retour de Stripe, passe pour une
+plomberie d'écran. Le reste est au `todo.md`.
+
+Onze routes de l'offre quittent les `aFaire` de la parité (dix servies, une plomberie d'écran) ; les tarifs comptent 113
+outils dans l'offre Free, 163 dans les formules Pro et Business, 164 dans l'offre Entreprise. Aucune migration.
+
+Preuves : 37 mutations nommées, toutes rouges (une restait verte au premier passage : aucun test ne tenait la règle
+« l'option ne se prend plus avec un numéro connecté à sa carte », déplacée dans la lecture partagée ; test ajouté). Dans la copie de travail : typecheck et lint, l'auto-attaque, la suite racine et celle de la console.
+L'essai réel suit le déploiement, sur la SANDBOX, qui est une Entreprise : les lectures et les refus seulement (un geste
+payant y est refusé, faute de formule Pro) ; un vrai paiement demanderait un espace Pro et une vraie carte, donc l'accord
+de Julien.
+
 ## 2026-11-28 : CSM virtuel, lot I (B10, livraison 5b) : Claude cible avec tous les critères de la liste des contacts
 
 Plan : `docs/superpowers/plans/2026-11-26-csm-lot1-i-reste-du-lot.md`, livraison 5 (les campagnes), second temps (5b, les

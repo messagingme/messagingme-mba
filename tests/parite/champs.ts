@@ -3,9 +3,9 @@ import { ajoutSchema, drapeauSchema, patchSchema } from '../../src/http/agent-to
 import {
   corpsAttestation, corpsBranchement, corpsEtiquettes, corpsImport, corpsLigne, corpsRattrapage, corpsReglage, corpsSegments, corpsSynchroEtiquettes,
 } from '../../src/http/shopify';
-import { corpsSchema, corpsRendreSchema } from '../../src/http/offre-paiement';
+import { corpsPacksSchema, corpsResiliationSchema, corpsRendreSchema, corpsSchema, corpsSiegesSchema } from '../../src/http/offre-paiement';
 import { corpsQuiRepond, corpsRepondeur } from '../../src/http/agents';
-import { CORPS_OPTION } from '../../src/http/credit-whatsapp';
+import { CORPS_OPTION, CORPS_PLACES } from '../../src/http/credit-whatsapp';
 import { saisieDeCreation as creationAgent, saisieDeModification as modificationAgent } from '../../src/agent/gestion';
 import { saisieDEssai } from '../../src/agent/essai';
 import { saisieDeDocument, saisieDeFiche, saisieDePatchDeFiche, saisieDeSite, saisieDeSuppression } from '../../src/agent/connaissance';
@@ -60,6 +60,8 @@ const CLE_ABSENTE = '🔴 la clé ne passe jamais par Claude : la personne la co
 /** Le mode d'authentification d'un serveur MCP déclaré depuis Claude (B10, livraison 4c). */
 const SERVEUR_A_CLE = '🔴 la clé ne passe jamais par Claude, et aucune route n’en ajoute une à un serveur MCP déclaré : un serveur à clé '
   + 'se déclare dans la console, sa clé avec lui ; create_mcp_server pose authKind none';
+/** Un pas d'une quantité de l'offre (B10, livraison 6a) : l'outil le calcule depuis ce que la console affiche. */
+const PAS_LU = 'l’outil lit la quantité que la console affiche et prépare un pas (change : add ou remove) ; le oui la relit au clic';
 const ADRESSE_ABSENTE = '🔴 l’adresse d’un système et celle de son jeton se posent à la déclaration, puis se changent dans la console seule, comme celle d’un webhook';
 
 export const CHAMPS: Readonly<Record<string, Corps>> = {
@@ -169,6 +171,14 @@ export const CHAMPS: Readonly<Record<string, Corps>> = {
     absents: { origine: 'la page où Stripe ramène la personne dans la console ; l’outil rend sa propre adresse' },
   },
   'POST /credit-whatsapp/achat': { schema: saisieAchatWhatsapp },
+  // Les gestes payants de l'offre (B10, livraison 6a), au oui d'un admin : la console envoie l'état qu'elle a lu (`depuis`)
+  // et le pas (`cible`) ; l'outil lit la quantité affichée et prépare le pas (`change` : add ou remove), le oui la relit au clic.
+  'POST /offre/sieges': { schema: corpsSiegesSchema, absents: { depuis: PAS_LU, cible: PAS_LU } },
+  'POST /offre/packs-contacts': { schema: corpsPacksSchema, absents: { depuis: PAS_LU, cible: PAS_LU } },
+  'PATCH /credit-whatsapp/option': { schema: CORPS_PLACES, absents: { depuis: PAS_LU, cible: PAS_LU } },
+  'POST /offre/resiliation': { schema: corpsResiliationSchema, noms: { resilier: 'cancel' } },
+  'POST /offre/pro/demarrer': SANS_CORPS,
+  'POST /offre/portail': SANS_CORPS,
 
   // Les widgets
   'POST /widgets': { schema: creationWidget, valeursAbsentes: { devenir: DEVENIR_AGENT } },

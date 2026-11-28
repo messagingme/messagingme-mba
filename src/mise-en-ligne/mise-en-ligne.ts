@@ -193,6 +193,9 @@ const demandeDe = (g: ActionGardee): DemandeAction => {
     case 'effacement_messages': return { type: 'effacement_messages', conversation: g.conversation };
     case 'suppression_agent': return { type: 'suppression_agent', agent: g.agent };
     case 'renvoi_destinataire': return { type: 'renvoi_destinataire', campagne: g.campagne, destinataireId: g.destinataireId };
+    case 'quantite_offre': return { type: 'quantite_offre', objet: g.objet, depuis: g.depuis, cible: g.cible };
+    case 'resiliation_pro': return { type: 'resiliation_pro', resilier: g.resilier };
+    case 'demarrer_pro': return { type: 'demarrer_pro' };
   }
 };
 
@@ -253,6 +256,9 @@ async function recapitulatifDe(deps: DepsMisesEnLigne, tenant: string, gardees: 
       case 'effacement_messages':
       case 'suppression_agent':
       case 'renvoi_destinataire':
+      case 'quantite_offre':
+      case 'resiliation_pro':
+      case 'demarrer_pro':
         lignes.push(...recapitulatifEnvoi(g));
         break;
     }
@@ -441,6 +447,10 @@ function fonctionDe(a: ActionGardee): Fonction | null {
     case 'poussee_optout':
     // Un agent IA se supprime dans toutes les offres, comme depuis sa page.
     case 'suppression_agent':
+    // Les gestes payants de l'offre (B10, livraison 6a) : la vue et les fonctions de la page Offre refusent hors de leur offre.
+    case 'quantite_offre':
+    case 'resiliation_pro':
+    case 'demarrer_pro':
       return null;
     case 'campagne':
     // Le renvoi à un destinataire (B10, livraison 5a) : une campagne, donc la console, comme son bouton.

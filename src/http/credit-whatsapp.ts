@@ -124,7 +124,35 @@ export interface VueCreditWhatsapp {
 
 /** `origine` (lot B) : depuis les cartes « Qui règle Meta ? », le retour de Stripe ramène sur Connecter WhatsApp. */
 export const CORPS_OPTION = z.object({ places: z.number().int(), origine: z.enum(['offre', 'connecter']).optional() }).strict();
-const CORPS_PLACES = z.object({ depuis: z.number().int(), cible: z.number().int() }).strict();
+export const CORPS_PLACES = z.object({ depuis: z.number().int(), cible: z.number().int() }).strict();
+
+/**
+ * L'option telle que l'onglet la montre (lot 4a) : la MÊME lecture pour la route et pour `get_credit` (B10, livraison 6a).
+ * La formule payée et la règle de la prise sont lues en UNE fois (relecture de V1, jaune 5) : un Pro en essai prend déjà
+ * l'option, sa formule pas encore payée. Ni Free ni Entreprise n'ont d'option : la formule ne se lit pas. Un numéro
+ * connecté avec sa carte : l'option ne s'y vend plus (décision de Julien du 2026-11-13), la prise le refuse.
+ */
+export async function vueDeLOption(deps: CreditWhatsappRouteDeps, tenant: string): Promise<VueCreditWhatsapp['option']> {
+  const [offre, option, couverts, numeros] = await Promise.all([
+    deps.option.offre(tenant), deps.option.options.vivante(tenant), deps.option.numerosCouverts(tenant), deps.vue.numeros(tenant),
+  ]);
+  const avecOption = offre === 'pro' || offre === 'business';
+  const { formulePayee, prisePossible } = avecOption ? await deps.option.formuleEtPrise(tenant) : { formulePayee: false, prisePossible: false };
+  const numeroAvecCarte = avecOption && (await deps.option.numeroAvecCarte(tenant));
+  return {
+    disponible: optionEnVente(deps.option) && avecOption,
+    prixHtCentimes: PRIX_OPTION_WA_HT_CENTIMES,
+    placesMax: PLACES_OPTION_MAX,
+    places: option?.places ?? 0,
+    couverts,
+    statut: option?.statut ?? null,
+    finPrevueLe: option?.finPrevueLe?.toISOString() ?? null,
+    formulePayee,
+    prisePossible: prisePossible && !numeroAvecCarte,
+    avecApplication: tousGardentLApplication(numeros),
+    numeroAvecCarte,
+  };
+}
 
 export function registerCreditWhatsapp(
   app: FastifyInstance, deps: CreditWhatsappRouteDeps, gardeLecture: Guard, garde: Guard, limiteCouteuse: PreHandler,
@@ -159,22 +187,15 @@ export function registerCreditWhatsapp(
   /** L'onglet : tout membre le lit (un agent y voit le solde et qui peut recharger), seul un administrateur achète. */
   app.get('/tenants/:tenantId/credit-whatsapp', { preHandler: gardeLecture }, async (req, reply) => {
     const tenant = espaceVerifie(req);
-    const [soldeMicroEur, consommationDuMoisMicroEur, historique, grille, conditions, lignes, permis, serie, offre, option, couverts, numeros] = await Promise.all([
+    const [soldeMicroEur, consommationDuMoisMicroEur, historique, grille, conditions, lignes, permis, serie, option] = await Promise.all([
       deps.vue.solde(tenant), deps.vue.consommationDuMois(tenant), deps.vue.historique(tenant), deps.vue.grille(),
       deps.vue.conditions(tenant), deps.vue.lignes(tenant), deps.achat.achatPermis(tenant), deps.vue.serie(tenant),
-      deps.option.offre(tenant), deps.option.options.vivante(tenant), deps.option.numerosCouverts(tenant), deps.vue.numeros(tenant),
+      vueDeLOption(deps, tenant),
     ]);
     const prixFrance = grille === null ? null : CATEGORIES_AFFICHEES.flatMap((categorie) => {
       const prix = prixMessage(grille, 'FR', categorie, conditions.commissionPct);
       return prix === null ? [] : [{ categorie, prixMicroEur: prix }];
     });
-    // La formule payée et la règle de la prise, lues en UNE fois (relecture de V1, jaune 5) : un Pro en essai prend déjà
-    // l'option, sa formule pas encore payée. Ni Free ni Entreprise n'ont d'option : la formule ne se lit pas.
-    const { formulePayee, prisePossible } = offre === 'pro' || offre === 'business'
-      ? await deps.option.formuleEtPrise(tenant)
-      : { formulePayee: false, prisePossible: false };
-    // Un numéro connecté avec sa carte : l'option ne s'y vend plus (décision de Julien du 2026-11-13), la prise le refuse.
-    const numeroAvecCarte = (offre === 'pro' || offre === 'business') && (await deps.option.numeroAvecCarte(tenant));
     const s = deps.achat.stripe;
     const arret = arretDesLignes(lignes);
     const vue: VueCreditWhatsapp = {
@@ -192,19 +213,7 @@ export function registerCreditWhatsapp(
       optionArretee: arret.parLOption,
       historique,
       serie,
-      option: {
-        disponible: optionEnVente(deps.option) && (offre === 'pro' || offre === 'business'),
-        prixHtCentimes: PRIX_OPTION_WA_HT_CENTIMES,
-        placesMax: PLACES_OPTION_MAX,
-        places: option?.places ?? 0,
-        couverts,
-        statut: option?.statut ?? null,
-        finPrevueLe: option?.finPrevueLe?.toISOString() ?? null,
-        formulePayee,
-        prisePossible: prisePossible && !numeroAvecCarte,
-        avecApplication: tousGardentLApplication(numeros),
-        numeroAvecCarte,
-      },
+      option,
     };
     return reply.code(200).send(vue);
   });

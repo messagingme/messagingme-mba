@@ -79,6 +79,14 @@ function MiseEnLigneInner({ session }: { session: Session }) {
     day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit',
   });
 
+  // Un paiement à faire chez Stripe : la page du premier pack d'un Business, ou la facture d'un paiement qui attend. En https
+  // seulement, comme la page Offre (`PacksContactsPro.tsx`).
+  const lienDePaiement = (r: ResultatAction | null): string | null => {
+    if (r === null) return null;
+    const url = r.ok ? (r.etat === 'paiement_a_regler' ? r.url : null) : (r.url ?? null);
+    return url !== null && url.startsWith('https://') ? url : null;
+  };
+
   const etatAction = (r: ResultatAction | null): string => {
     if (r === null) return t('pas encore fait', 'not done yet');
     if (!r.ok) return `${t('refusé', 'refused')} : ${r.message}`;
@@ -104,6 +112,17 @@ function MiseEnLigneInner({ session }: { session: Session }) {
       case 'deja_repris': return t('déjà repris : rien n’a été renvoyé de plus', 'already taken up: nothing more was sent');
       // Un modèle ou un scénario envoyé à une personne (B8, livraison 2).
       case 'envoye': return t('envoyé', 'sent');
+      // Les gestes payants de l'offre (B10, livraison 6a).
+      case 'quantite_changee': return t(`appliqué : ${r.quantite} désormais`, `applied: ${r.quantite} now`);
+      case 'paiement_a_regler': return t('à payer sur la page de Stripe, que voici', 'to be paid on the Stripe page below');
+      case 'resiliation_programmee': return r.finPrevueLe === null
+        ? t('résiliée', 'cancelled')
+        : t(`résiliée : elle s’arrête le ${date(r.finPrevueLe)}`, `cancelled: it ends on ${date(r.finPrevueLe)}`);
+      case 'resiliation_annulee': return t('résiliation annulée : la formule Pro continue', 'cancellation withdrawn: the Pro plan goes on');
+      case 'pro_demarre': return r.paye
+        ? t('démarrée : le premier paiement est fait', 'started: the first payment is made')
+        : t('démarrée : le premier paiement est en cours chez Stripe', 'started: the first payment is in progress at Stripe');
+      case 'pro_deja_demarre': return t('déjà payée : rien n’a été prélevé de plus', 'already paid: nothing more was charged');
     }
   };
 
@@ -171,25 +190,45 @@ function MiseEnLigneInner({ session }: { session: Session }) {
             </div>
           )}
 
-          {vue.etat === 'faite' && (
-            <p className="rounded-carte border border-succes-200 bg-succes-50 px-4 py-3 text-sm text-succes-700" data-testid="mise-en-ligne-faite">
-              {t('C’est fait. Claude peut maintenant vérifier le résultat.', 'Done. Claude can now check the result.')}
-            </p>
-          )}
+          {vue.etat === 'faite' && (vue.actions.some((a) => a.resultat?.ok === true && a.resultat.etat === 'paiement_a_regler')
+            ? (
+              <p className="rounded-controle bg-alerte-50 px-3 py-2 text-sm text-alerte-800" data-testid="mise-en-ligne-a-payer">
+                {t('Il reste à payer : ouvrez la page de Stripe avec le lien ci-dessous. Rien n’est payé avant.', 'Payment is still due: open the Stripe page with the link below. Nothing is paid before.')}
+              </p>
+            )
+            : (
+              <p className="rounded-carte border border-succes-200 bg-succes-50 px-4 py-3 text-sm text-succes-700" data-testid="mise-en-ligne-faite">
+                {t('C’est fait. Claude peut maintenant vérifier le résultat.', 'Done. Claude can now check the result.')}
+              </p>
+            ))}
 
           {vue.etat === 'echouee' && (
             <p className="rounded-controle bg-danger-50 px-3 py-2 text-sm text-danger-700">
-              {t('Il s’est arrêté sur un refus : ce qui suit n’a pas été fait. Demandez à Claude de corriger, puis de vous redonner un bouton.', 'It stopped on a refusal: what follows was not done. Ask Claude to fix it, then to give you a new button.')}
+              {vue.actions.some((a) => a.resultat !== null && !a.resultat.ok && lienDePaiement(a.resultat) !== null)
+                ? t('Le paiement attend sur sa facture : réglez-la avec le lien ci-dessous. Ne redemandez pas de bouton, l’ajout serait facturé une seconde fois.', 'The payment is waiting on its invoice: pay it with the link below. Do not ask for a new button, the addition would be charged a second time.')
+                : t('Il s’est arrêté sur un refus : ce qui suit n’a pas été fait. Demandez à Claude de corriger, puis de vous redonner un bouton.', 'It stopped on a refusal: what follows was not done. Ask Claude to fix it, then to give you a new button.')}
             </p>
           )}
 
           {vue.etat !== 'proposee' && vue.etat !== 'expiree' && (
             <ul className="space-y-1 text-sm text-ink-700" data-testid="mise-en-ligne-actions">
-              {vue.actions.map((a, i) => (
-                <li key={`${a.type}-${a.scenario ?? a.campagne ?? ''}-${i}`}>
-                  <span className="font-medium">{a.nom}</span> : {etatAction(a.resultat)}
-                </li>
-              ))}
+              {vue.actions.map((a, i) => {
+                // Un paiement à faire chez Stripe, que l'administrateur règle lui-même.
+                const lien = lienDePaiement(a.resultat);
+                return (
+                  <li key={`${a.type}-${a.scenario ?? a.campagne ?? ''}-${i}`}>
+                    <span className="font-medium">{a.nom}</span> : {etatAction(a.resultat)}
+                    {lien !== null && (
+                      <>
+                        {' '}
+                        <a href={lien} className="font-medium text-brand-700 underline" data-testid="mise-en-ligne-paiement">
+                          {a.resultat?.ok ? t('Payer sur Stripe', 'Pay on Stripe') : t('Régler la facture', 'Pay the invoice')}
+                        </a>
+                      </>
+                    )}
+                  </li>
+                );
+              })}
             </ul>
           )}
         </div>

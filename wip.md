@@ -72,9 +72,12 @@ plans de ses étapes vivent dans `docs/superpowers/plans/` (décision de Julien 
   46156795813, plugin 0.3.87) en production le 2026-11-28, essais réels 300 et 301 à jouer (le MCP à reconnecter).
   Livraison 5 (les campagnes) en deux temps : 5a (la gestion des campagnes, le renvoi à un destinataire au oui ; un renvoi
   ne part plus que d'une campagne en cours ou terminée, la console comprise : `f09cbd5bc`, `f7ebcabfa`, avec le correctif
-  des variables des appels `07f0c3bad`, run 46166089354, plugin 0.3.88) en production le 2026-11-28, essai réel 302 à
-  jouer ; puis 5b (les sept critères de la liste des contacts dans la cible commune, refusés plutôt que jetés), poussée,
-  essai réel 303 à jouer après son déploiement.
+  des variables des appels `07f0c3bad`, run 46166089354, plugin 0.3.88) et 5b (les sept critères de la liste des
+  contacts dans la cible commune, refusés plutôt que jetés : `adfe01926`, run 46176464771) en production le 2026-11-28,
+  essais réels 302 et 303 faits. Livraison 6 (l'offre, le compte, l'équipe et le numéro) en quatre temps : 6a (l'offre :
+  les factures et le tarif réel, la ligne de crédit dans `get_credit`, et au oui d'un admin un siège, un pack ou une place
+  en plus ou en moins, la résiliation et le démarrage de la formule Pro) poussée ; puis 6b (le compte), 6c (l'équipe),
+  6d (le numéro).
 - Lot G (plan `2026-11-26-csm-lot1-g-prerequis.md`) : B7, les prérequis (`get_account_status`, `request_number_code`,
   `activate_number`, `contact_support`), en production le 2026-11-26 (`6fa36d7a3`, run 45819186413, plugin 0.3.71),
   essai réel fait (291, `docs/prive/ESSAIS-REELS.md`).

@@ -18,11 +18,15 @@ import { numeroMasque } from '../emails-produit/alertes';
 import { estUuid } from '../http/scope';
 import { appelDeLEspace } from '../http/settings';
 import type { PgInboxStore } from '../inbox/store.pg';
-import { refus, type Issue, type StatutRefus } from '../lib/issue';
+import { refus, type Issue, type Refus, type StatutRefus } from '../lib/issue';
 import { journaliser } from '../lib/journal';
 import type { Fonction } from '../offres/offres';
 import { LimiteOffreError, corpsRefusLimite, refusFonction } from '../offres/refus';
 import type { MagasinScenariosApi } from '../workflow/scenarios-api';
+import type { OffrePaiementRouteDeps } from '../http/offre-paiement';
+import type { VueOffre } from '../offres/vue';
+import { PLACES_OPTION_MAX, PRIX_OPTION_WA_HT_CENTIMES, type DemandePlaces } from '../stripe/option-credit-whatsapp';
+import type { StatutOption } from '../credit-whatsapp/options.pg';
 
 /**
  * LES ENVOIS AU OUI (lot 1 du CSM virtuel, B8, plan `docs/superpowers/plans/2026-11-26-csm-lot1-h-envois-au-oui.md`,
@@ -97,6 +101,21 @@ export interface DepsEnvoisAuOui {
     agents: { complet(tenantId: string, id: string): Promise<{ label: string } | null>; remove(tenantId: string, id: string): Promise<boolean> };
     reglages: { get(tenantId: string): Promise<{ repondeurAgentId: string | null }> };
   };
+  /**
+   * Les gestes payants de l'offre (B10, livraison 6a) : les MÊMES fonctions que la page Offre (`paiements`) et que l'onglet
+   * de la ligne de crédit (`places`), et la vue de l'offre que lit `get_plan`, d'où viennent les quantités et les prix
+   * montrés. Le payeur est l'administrateur qui clique, jamais la personne qui a préparé.
+   */
+  offre: {
+    vue(tenantId: string): Promise<VueOffre>;
+    /**
+     * L'option Ligne de crédit vivante (ses places, son statut, sa fin programmée), `null` sans option : un pas ne se prépare
+     * que là où l'onglet affiche ses boutons.
+     */
+    optionVivante(tenantId: string): Promise<{ places: number; statut: StatutOption; finPrevueLe: Date | null } | null>;
+    paiements: Pick<OffrePaiementRouteDeps, 'sieges' | 'packsContacts' | 'resiliation' | 'demarrerPro'>;
+    places(tenantId: string, demande: DemandePlaces, payeur: string): Promise<Issue<{ places: number }>>;
+  };
   /** Les envois à une personne (livraison 2) : le cycle de `POST /v1/sends`, ses MÊMES dépendances que l'API. */
   individuels: {
     /** La cible jugée sans rien écrire (`jugerCible`) : à la préparation et au clic. */
@@ -158,6 +177,10 @@ export type DemandeEnvoi =
   | { type: 'suppression_agent'; agent: string }
   /** `destinataireId`, pas `destinataire` : la purge des envois à une personne retire cette clé-là de toutes les actions. */
   | { type: 'renvoi_destinataire'; campagne: string; destinataireId: string }
+  /** Un pas d'une quantité de l'offre (B10, livraison 6a) : `depuis`, ce que la vue disait à la préparation, `cible` à un près. */
+  | { type: 'quantite_offre'; objet: ObjetQuantite; depuis: number; cible: number }
+  | { type: 'resiliation_pro'; resilier: boolean }
+  | { type: 'demarrer_pro' }
   | DemandeIndividuelle;
 
 /** Ce qui est gardé, montré, et ce qui partira tel quel. */
@@ -186,9 +209,40 @@ export type EnvoiGarde =
    * entre dans l'empreinte : un destinataire repris ou à nouveau en échec depuis rend le clic caduc.
    */
   | { type: 'renvoi_destinataire'; campagne: string; destinataireId: string; nom: string; modele: string | null; erreur: string | null }
+  /**
+   * `prixHtCentimes` et `periodicite` : le prix d'une unité, montré ; `paiementAOuvrir` : le premier pack d'un Business, qui
+   * ouvre la page de paiement de Stripe au lieu de débiter une carte. Ils entrent dans l'empreinte : un prix ou une quantité
+   * changés depuis rendent le clic caduc.
+   */
+  | { type: 'quantite_offre'; objet: ObjetQuantite; depuis: number; cible: number; nom: string; prixHtCentimes: number; periodicite: 'mois' | 'an'; paiementAOuvrir: boolean }
+  /**
+   * `finLe` : la fin que la résiliation pose (celle de l'essai qui court, sinon la prochaine échéance), ou celle que
+   * l'annulation retire ; `enEssai` et `numero` (le numéro fourni rendu, ou facturé seul) : ce que la confirmation de la
+   * console dit aussi. Ils entrent dans l'empreinte.
+   */
+  | { type: 'resiliation_pro'; resilier: boolean; nom: string; finLe: string | null; enEssai: boolean; numero: 'rendu' | 'facture' | null }
+  /** `prixHtCentimes` : le prix de la formule pour sa période, dit avant le prélèvement comme dans la console (`null` : inconnu). */
+  | { type: 'demarrer_pro'; nom: string; essaiFinLe: string; prixHtCentimes: number | null; periodicite: 'mois' | 'an' }
   | EnvoiIndividuelGarde;
 
-const TYPES_D_ENVOI: ReadonlySet<string> = new Set(['campagne', 'suppression', 'modele', 'envoi_scenario', 'poussee_optout', 'effacement_messages', 'suppression_agent', 'renvoi_destinataire']);
+/** Les quantités de l'offre qu'un pas change (B10, livraison 6a), chacune par la fonction de son écran. */
+export const OBJETS_QUANTITE = ['sieges', 'packs', 'places'] as const;
+export type ObjetQuantite = (typeof OBJETS_QUANTITE)[number];
+/** Le nom de chaque quantité, montré sur la page, et son unité, dans le bouton et le récapitulatif. */
+const QUANTITES: Readonly<Record<ObjetQuantite, { nom: string; une: string; plusieurs: string }>> = {
+  sieges: { nom: 'les utilisateurs en plus de la formule Pro', une: 'utilisateur payé en plus', plusieurs: 'utilisateurs payés en plus' },
+  packs: { nom: 'les packs de 1 000 contacts', une: 'pack de 1 000 contacts', plusieurs: 'packs de 1 000 contacts' },
+  places: { nom: 'les numéros de la ligne de crédit', une: 'numéro sur la ligne de crédit', plusieurs: 'numéros sur la ligne de crédit' },
+};
+const unites = (n: number, objet: ObjetQuantite): string => `${n} ${n > 1 ? QUANTITES[objet].plusieurs : QUANTITES[objet].une}`;
+/** Un prix en centimes, à la française : « 9 » ou « 9,50 ». */
+const euros = (centimes: number): string =>
+  (centimes / 100).toLocaleString('fr-FR', { minimumFractionDigits: centimes % 100 === 0 ? 0 : 2, maximumFractionDigits: 2 });
+
+const TYPES_D_ENVOI: ReadonlySet<string> = new Set([
+  'campagne', 'suppression', 'modele', 'envoi_scenario', 'poussee_optout', 'effacement_messages', 'suppression_agent', 'renvoi_destinataire',
+  'quantite_offre', 'resiliation_pro', 'demarrer_pro',
+]);
 export const estDemandeEnvoi = (d: { type: string }): d is DemandeEnvoi => TYPES_D_ENVOI.has(d.type);
 export const estEnvoiGarde = (g: { type: string }): g is EnvoiGarde => TYPES_D_ENVOI.has(g.type);
 
@@ -212,6 +266,9 @@ export async function releverEnvoi(
   if (d.type === 'effacement_messages') return releverEffacement(deps, tenant, fonctions, d.conversation);
   if (d.type === 'suppression_agent') return releverSuppressionAgent(deps, tenant, d.agent);
   if (d.type === 'renvoi_destinataire') return releverRenvoi(deps, tenant, fonctions, d.campagne, d.destinataireId);
+  if (d.type === 'quantite_offre') return releverQuantite(deps, tenant, d);
+  if (d.type === 'resiliation_pro') return releverResiliation(deps, tenant, d.resilier);
+  if (d.type === 'demarrer_pro') return releverDemarrage(deps, tenant);
   if (d.type === 'campagne') {
     // Les campagnes sont une fonction de la console (Pro et au-delà), comme le bouton « Lancer » : relue au clic aussi.
     if (!fonctions.has('console')) return refusFonction('console');
@@ -425,6 +482,181 @@ async function executerRenvoi(deps: DepsEnvoisAuOui, tenant: string, g: Extract<
   return { ok: true, etat: 'deja_repris' };
 }
 
+/**
+ * Un pas d'une quantité de l'offre relu (B10, livraison 6a) : la quantité est en vente pour cet espace, elle vaut toujours
+ * `depuis` (sinon le clic montrerait un changement qui n'est plus le bon), et son prix vient de la vue, celui que la page
+ * Offre affiche. La fonction de l'écran refait ses propres contrôles au clic (les membres, les contacts, les numéros
+ * couverts qui doivent tenir dans ce qui reste).
+ */
+async function releverQuantite(deps: DepsEnvoisAuOui, tenant: string, d: Extract<DemandeEnvoi, { type: 'quantite_offre' }>): Promise<Issue<EnvoiGarde>> {
+  const { objet, depuis, cible } = d;
+  if (!(OBJETS_QUANTITE as readonly string[]).includes(objet)) return refus(400, 'quantité inconnue : sieges, packs ou places');
+  if (!Number.isInteger(depuis) || !Number.isInteger(cible) || depuis < 0 || cible < 0 || cible > 1000 || Math.abs(cible - depuis) !== 1) {
+    return refus(400, 'un pas à la fois : une unité de plus ou de moins');
+  }
+  const vue = await deps.offre.vue(tenant);
+  let actuel: number;
+  let prixHtCentimes: number;
+  let periodicite: 'mois' | 'an';
+  let paiementAOuvrir = false;
+  if (objet === 'sieges') {
+    if (vue.sieges === null || vue.prixSiege === null) {
+      return refus(409, 'Votre espace n’a pas de formule Pro en cours : les utilisateurs en plus s’ajoutent à une formule Pro.', { code: 'aucun_pro' });
+    }
+    actuel = vue.sieges.achetes;
+    periodicite = vue.sieges.periodicite;
+    prixHtCentimes = periodicite === 'an' ? vue.prixSiege.anCentimes : vue.prixSiege.moisCentimes;
+  } else if (objet === 'packs') {
+    if (vue.packsContacts === null || vue.prixPackContacts === null) {
+      return refus(409, 'Les packs de contacts s’ajoutent à une formule Pro ou Business, quand ils sont en vente.', { code: 'packs_indisponibles' });
+    }
+    actuel = vue.packsContacts.achetes;
+    periodicite = vue.packsContacts.periodicite;
+    prixHtCentimes = periodicite === 'an' ? vue.prixPackContacts.anCentimes : vue.prixPackContacts.moisCentimes;
+    // Le premier pack d'un Business : un abonnement à part, payé sur la page de Stripe (`changerPacksBusiness`).
+    paiementAOuvrir = vue.offre === 'business' && depuis === 0 && cible === 1;
+  } else {
+    // Là où l'onglet affiche « Ajouter » et « Retirer un numéro », et pas ailleurs : un Pro ou un Business, une option payée
+    // à jour et sans fin programmée, sous le plafond de places (relecture de la livraison 6a).
+    if (vue.offre !== 'pro' && vue.offre !== 'business') return refus(409, 'L’option Ligne de crédit se règle avec une formule Pro ou Business.', { code: 'option_hors_offre' });
+    const option = await deps.offre.optionVivante(tenant);
+    if (option === null) return refus(409, 'Votre espace n’a pas l’option Ligne de crédit : take_credit_line la prend.', { code: 'sans_option' });
+    if (option.statut !== 'actif') return refus(409, 'Le paiement de votre option Ligne de crédit est en attente : réglez-le, puis changez le nombre de numéros.', { code: 'option_en_retard' });
+    if (option.finPrevueLe !== null) {
+      return refus(409, `Votre option Ligne de crédit s’arrête le ${dateDeParis(option.finPrevueLe.toISOString())} : son nombre de numéros ne change plus.`, { code: 'option_finit' });
+    }
+    // Le bouton « Retirer un numéro » de l'onglet ne descend jamais sous un : arrêter l'option, c'est la résilier.
+    if (cible < 1) return refus(409, 'La ligne de crédit garde au moins un numéro : pour l’arrêter, résiliez l’option sur la page Offre de la console.', { code: 'places_invalides' });
+    if (cible > PLACES_OPTION_MAX) return refus(409, `Au-delà de ${PLACES_OPTION_MAX} numéros, contactez-nous.`, { code: 'places_max' });
+    actuel = option.places;
+    periodicite = 'mois';
+    prixHtCentimes = PRIX_OPTION_WA_HT_CENTIMES;
+  }
+  if (actuel !== depuis) {
+    return refus(409, `Le nombre a changé entre-temps (${actuel} aujourd’hui) : demandez à Claude un nouveau bouton.`, { code: 'quantite_changee' });
+  }
+  return { ok: true, valeur: { type: 'quantite_offre', objet, depuis, cible, nom: QUANTITES[objet].nom, prixHtCentimes, periodicite, paiementAOuvrir } };
+}
+
+/** La résiliation relue : un Pro en cours, et rien à refaire (déjà résilié, ou rien à annuler). */
+async function releverResiliation(deps: DepsEnvoisAuOui, tenant: string, resilier: unknown): Promise<Issue<EnvoiGarde>> {
+  if (typeof resilier !== 'boolean') return refus(400, 'resilier : true ou false');
+  const vue = await deps.offre.vue(tenant);
+  const a = vue.abonnement;
+  if (a === null || a.statut === 'termine') return refus(409, 'Cet espace n’a pas de formule Pro en cours.', { code: 'aucun_pro' });
+  // La fin posée, et non le statut : un Pro en retard de paiement garde son statut même résilié.
+  if (resilier && a.finPrevueLe !== null) {
+    return refus(409, `La formule Pro est déjà résiliée : elle s’arrête le ${dateDeParis(a.finPrevueLe)}.`, { code: 'deja_resiliee' });
+  }
+  if (!resilier && a.finPrevueLe === null) return refus(409, 'La formule Pro n’est pas résiliée : il n’y a rien à annuler.', { code: 'aucune_resiliation' });
+  // Ce que la confirmation de la page Offre dit aussi : la fin (celle de l'essai qui court, sinon la prochaine échéance),
+  // l'essai (rien n'est prélevé), et ce que devient le numéro fourni.
+  const suite = vue.suiteDuNumero;
+  return {
+    ok: true,
+    valeur: {
+      type: 'resiliation_pro', resilier, nom: 'la formule Pro', finLe: resilier ? (a.essaiFinLe ?? a.prochaineEcheanceLe) : a.finPrevueLe,
+      enEssai: a.essaiFinLe !== null, numero: suite === null ? null : suite.rendreNumero ? 'rendu' : 'facture',
+    },
+  };
+}
+
+/** Le démarrage relu : un essai qui court, et pas de résiliation programmée (le client a dit ne pas vouloir payer). */
+async function releverDemarrage(deps: DepsEnvoisAuOui, tenant: string): Promise<Issue<EnvoiGarde>> {
+  const vue = await deps.offre.vue(tenant);
+  const a = vue.abonnement;
+  if (a === null || a.statut === 'termine') return refus(409, 'Cet espace n’a pas de formule Pro en cours.', { code: 'aucun_pro' });
+  if (a.essaiFinLe === null) return refus(409, 'Votre formule Pro est déjà payée : il n’y a rien à démarrer.', { code: 'pas_en_essai' });
+  if (a.finPrevueLe !== null) {
+    return refus(409, 'Votre formule Pro est programmée pour s’arrêter à la fin de l’essai : annulez la résiliation (set_pro_cancellation) pour la démarrer maintenant.',
+      { code: 'resiliation_programmee' });
+  }
+  // Le prix de la formule pour sa période, comme la confirmation de la page Offre : jamais le montant du prélèvement, qu'un
+  // code promo rendrait faux.
+  const prixHtCentimes = vue.prixPro === null ? null : a.periodicite === 'an' ? vue.prixPro.anCentimes : vue.prixPro.moisCentimes;
+  return { ok: true, valeur: { type: 'demarrer_pro', nom: 'la formule Pro', essaiFinLe: a.essaiFinLe, prixHtCentimes, periodicite: a.periodicite } };
+}
+
+/** Le refus d'une fonction de l'offre, tel quel : sa phrase, son code, et l'adresse d'une facture à régler s'il en donne une. */
+function refusDeLOffre(r: Refus): ResultatAction {
+  const code = typeof r.details?.code === 'string' ? r.details.code : 'refuse';
+  // Une facture à régler (un paiement qui attend, une carte qui demande une authentification) : son lien, que la page ouvre
+  // au lieu d'inviter à redemander un bouton, qui facturerait l'ajout une seconde fois.
+  const url = typeof r.details?.url === 'string' && r.details.url.startsWith('https://') ? r.details.url : null;
+  return url === null ? { ok: false, code, message: r.erreur } : { ok: false, code, message: r.erreur, url };
+}
+
+/**
+ * Le pas, par la MÊME fonction que l'écran, au nom de l'administrateur qui clique. 🔴 Rejouable sans double effet : une
+ * reprise trouve la quantité déjà à `cible` et ne facture rien de plus (`changerSieges`, `changerPacksContacts`,
+ * `changerPlaces` : « déjà fait » rend la quantité relue) ; le premier pack d'un Business rend une nouvelle page de
+ * paiement, qui ne prélève rien tant qu'elle n'est pas réglée.
+ */
+async function executerQuantite(deps: DepsEnvoisAuOui, tenant: string, g: Extract<EnvoiGarde, { type: 'quantite_offre' }>, payeur: string): Promise<ResultatAction> {
+  const demande = { depuis: g.depuis, cible: g.cible };
+  const p = deps.offre.paiements;
+  if (g.objet === 'sieges') {
+    const r = await p.sieges(tenant, demande, payeur);
+    return r.ok ? { ok: true, etat: 'quantite_changee', quantite: r.valeur.sieges } : refusDeLOffre(r);
+  }
+  if (g.objet === 'packs') {
+    const r = await p.packsContacts(tenant, demande, payeur);
+    if (!r.ok) return refusDeLOffre(r);
+    return 'url' in r.valeur ? { ok: true, etat: 'paiement_a_regler', url: r.valeur.url } : { ok: true, etat: 'quantite_changee', quantite: r.valeur.packs };
+  }
+  const r = await deps.offre.places(tenant, demande, payeur);
+  return r.ok ? { ok: true, etat: 'quantite_changee', quantite: r.valeur.places } : refusDeLOffre(r);
+}
+
+/**
+ * Résilier ou garder, par la MÊME fonction que la page Offre. Déjà fait (une reprise après l'écriture chez Stripe, ou la
+ * console entre-temps), rien n'est réécrit.
+ */
+async function executerResiliation(deps: DepsEnvoisAuOui, tenant: string, g: Extract<EnvoiGarde, { type: 'resiliation_pro' }>, payeur: string): Promise<ResultatAction> {
+  const a = (await deps.offre.vue(tenant)).abonnement;
+  if (a !== null && (a.finPrevueLe !== null) === g.resilier) {
+    return g.resilier ? { ok: true, etat: 'resiliation_programmee', finPrevueLe: a.finPrevueLe } : { ok: true, etat: 'resiliation_annulee' };
+  }
+  const r = await deps.offre.paiements.resiliation(tenant, g.resilier, payeur);
+  if (!r.ok) return refusDeLOffre(r);
+  return g.resilier ? { ok: true, etat: 'resiliation_programmee', finPrevueLe: r.valeur.finPrevueLe } : { ok: true, etat: 'resiliation_annulee' };
+}
+
+/**
+ * Démarrer, par la MÊME fonction que la page Offre (son verrou garde le double clic). 🔴 Une reprise après une coupure le
+ * trouve déjà payé (`pas_en_essai`) : rien n'est prélevé une seconde fois.
+ */
+async function executerDemarrage(deps: DepsEnvoisAuOui, tenant: string, payeur: string): Promise<ResultatAction> {
+  const r = await deps.offre.paiements.demarrerPro(tenant, payeur);
+  if (r.ok) return { ok: true, etat: 'pro_demarre', paye: r.valeur.paye };
+  if (r.details?.code === 'pas_en_essai') return { ok: true, etat: 'pro_deja_demarre' };
+  return refusDeLOffre(r);
+}
+
+/** Ce que la page dit d'un pas, avec les mots de la page Offre et de l'onglet de la ligne de crédit. */
+function recapitulatifQuantite(g: Extract<EnvoiGarde, { type: 'quantite_offre' }>): string[] {
+  const prix = `${euros(g.prixHtCentimes)} € HT par ${g.periodicite === 'an' ? 'an' : 'mois'}`;
+  const passe = `de ${unites(g.depuis, g.objet)} à ${unites(g.cible, g.objet)}`;
+  const ajout = g.cible > g.depuis;
+  if (g.objet === 'sieges') {
+    return ajout
+      ? [`Votre formule Pro passe ${passe}. Un utilisateur de plus coûte ${prix} : le prorata jusqu’à la fin de votre période est facturé maintenant, sur la carte de la formule Pro (pendant un essai, rien n’est facturé avant sa fin).`]
+      : [`Votre formule Pro passe ${passe}. La période en cours n’est pas remboursée, et reprendre cet utilisateur plus tard facturera de nouveau un prorata.`,
+        'Le retrait est refusé tant que les membres actifs, invitations en attente comprises, ne tiennent pas dans les utilisateurs qui restent.'];
+  }
+  if (g.objet === 'packs') {
+    if (g.paiementAOuvrir) {
+      return [`Votre clic prépare la page de paiement de Stripe pour un pack de 1 000 contacts, à ${prix}, sur un abonnement à part : son lien s’affiche ici, et rien n’est payé avant que vous le régliez sur cette page.`];
+    }
+    return ajout
+      ? [`Votre espace passe ${passe}. Un pack de plus coûte ${prix} : le prorata jusqu’à la fin de la période en cours est facturé maintenant, sur la carte de l’abonnement qui paie vos contacts (pendant l’essai d’une formule Pro, rien n’est facturé avant sa fin).`]
+      : [`Votre espace passe ${passe}. La période en cours n’est pas remboursée. Vos contacts doivent tenir dans la limite qui reste : aucun n’est effacé pour faire de la place.`];
+  }
+  return ajout
+    ? [`La ligne de crédit passe ${passe}. Un numéro de plus coûte ${prix} : le prorata jusqu’à la fin de votre période est facturé maintenant, sur la carte de l’option. Il ne compte qu’une fois ce paiement fait.`]
+    : [`La ligne de crédit passe ${passe}. Le retrait ne passe pas sous les numéros qu’elle paie déjà.`];
+}
+
 /** La personne seule, sans le reste de l'action : un numéro, ou une fiche. */
 export const personneDe = (p: PersonneDEnvoi): PersonneDEnvoi => ('telephone' in p ? { telephone: p.telephone } : { contact: p.contact });
 
@@ -517,6 +749,12 @@ export function libelleEnvoi(g: EnvoiGarde): string {
   // le récapitulatif le nomme en entier.
   if (g.type === 'suppression_agent') return 'Supprimer l’agent';
   if (g.type === 'renvoi_destinataire') return 'Renvoyer à 1 destinataire';
+  if (g.type === 'quantite_offre') {
+    if (g.paiementAOuvrir) return 'Ouvrir le paiement d’un pack de contacts';
+    return `${g.cible > g.depuis ? 'Ajouter' : 'Retirer'} 1 ${QUANTITES[g.objet].une}`;
+  }
+  if (g.type === 'resiliation_pro') return g.resilier ? 'Résilier la formule Pro' : 'Garder la formule Pro';
+  if (g.type === 'demarrer_pro') return 'Démarrer la formule Pro maintenant';
   const n = pluriel(g.etat.recipientCount, 'contact');
   if (g.reprise) return `Reprendre l’envoi à ${n}`;
   return g.etat.prevueLe === null ? `Envoyer à ${n}` : `Programmer l’envoi à ${n}`;
@@ -585,6 +823,31 @@ export function recapitulatifEnvoi(g: EnvoiGarde): string[] {
         + 'conversation, avant de vous envoyer ici. Un message parti ne se rattrape pas.',
     ];
   }
+  if (g.type === 'quantite_offre') return recapitulatifQuantite(g);
+  if (g.type === 'resiliation_pro') {
+    if (!g.resilier) return ['La résiliation de la formule Pro est annulée : elle continue, et se renouvelle à son échéance, sur la même carte.'];
+    // Les mots de la confirmation de la page Offre (`AbonnementPro.tsx`), l'essai et le numéro fourni compris.
+    const quand = g.finLe === null ? 'jusqu’à la fin de la période en cours' : `jusqu’au ${dateDeParis(g.finLe)}`;
+    const numero = g.numero === 'rendu'
+      ? ['Votre numéro WhatsApp fourni sera alors rendu : ses envois seront coupés, puis il sera libéré 7 jours après.']
+      : g.numero === 'facture'
+        ? ['Votre numéro WhatsApp fourni passera alors à 3,50 € HT par mois, sur la même carte. Vous pouvez aussi choisir de le rendre, sur la page Offre de la console.']
+        : [];
+    return [
+      `Votre formule Pro reste ouverte ${quand} : vous gardez tout jusque-là.${g.enEssai ? ' Vous ne serez pas prélevé.' : ' Rien n’est remboursé.'} Ensuite, votre espace repasse en formule Free.`,
+      ...numero,
+      'Vous pourrez annuler cette résiliation jusqu’à cette date.',
+    ];
+  }
+  if (g.type === 'demarrer_pro') {
+    // Les mots de la confirmation de la page Offre (`DemarrerPro.tsx`) : l'essai qui s'arrête, et le prix de la formule.
+    const an = g.periodicite === 'an';
+    const formule = g.prixHtCentimes === null ? '' : ` (${an ? 'Annuel' : 'Mensuel'}, ${euros(g.prixHtCentimes)} € HT par ${an ? 'an' : 'mois'})`;
+    return [
+      `Votre essai gratuit s’arrête dès votre clic, au lieu du ${dateDeParis(g.essaiFinLe)} : votre formule Pro${formule} est prélevée tout de suite sur la carte enregistrée au début de l’essai.`,
+      'S’il refuse, rien ne change et l’essai continue.',
+    ];
+  }
   const e = g.etat;
   const modele = `le modèle « ${e.templateName} » (${e.templateLanguage}, ${e.category})`;
   const n = pluriel(e.recipientCount, 'contact');
@@ -613,6 +876,10 @@ export async function executerEnvoi(
   if (g.type === 'effacement_messages') return executerEffacement(deps, tenant, g, auteur, audit);
   if (g.type === 'suppression_agent') return executerSuppressionAgent(deps, tenant, g);
   if (g.type === 'renvoi_destinataire') return executerRenvoi(deps, tenant, g);
+  // Les gestes payants de l'offre (B10, livraison 6a) : au nom de l'administrateur qui clique.
+  if (g.type === 'quantite_offre') return executerQuantite(deps, tenant, g, auteur.auth.userId);
+  if (g.type === 'resiliation_pro') return executerResiliation(deps, tenant, g, auteur.auth.userId);
+  if (g.type === 'demarrer_pro') return executerDemarrage(deps, tenant, auteur.auth.userId);
   if (g.type === 'campagne') {
     const destinataires = g.etat.recipientCount;
     const etat = await deps.campagnes.repo.etatPourConfirmation(tenant, g.campagne);

@@ -120,8 +120,12 @@ Les outils marqués « connexion OAuth requise » agissent au nom d’une person
 | get_plan | mcp:read | L’offre de l’espace, ses limites et ce qui en est consommé, avec le lien pour passer en formule Pro. |
 | subscribe_pro | mcp:write connexion OAuth requise | Ouvrir le paiement de la formule Pro, au mois ou à l’année, montant hors taxe ; la personne paie elle-même sur la page de Stripe, et revient sur « Paiement reçu ». |
 | take_credit_line | mcp:write connexion OAuth requise | Ouvrir le paiement de l’option ligne de crédit, 30 € HT par numéro et par mois, avant de connecter le numéro ; la personne paie elle-même sur la page de Stripe, et revient sur « Paiement reçu ». |
-| get_credit | mcp:read | Le solde du crédit IA et ses derniers mouvements. |
+| get_credit | mcp:read | Le solde du crédit IA et ses derniers mouvements ; avec les formules Pro et Business, l’état de la ligne de crédit et de son option. |
 | buy_credit | mcp:write connexion OAuth requise | Ouvrir le paiement d’une recharge, montant hors taxe ; la personne paie elle-même sur la page de Stripe. |
+| get_billing | mcp:read connexion OAuth requise | Les factures de l’espace lues chez Stripe, avec leur page et leur PDF, et le tarif réel de la formule Pro en cours. |
+| change_plan_quantity | mcp:write connexion OAuth requise | Préparer un utilisateur, un pack de 1 000 contacts ou un numéro de la ligne de crédit en plus ou en moins ; rien ne change avant le clic d’un admin, qui débite la carte. |
+| set_pro_cancellation | mcp:write connexion OAuth requise | Préparer la résiliation de la formule Pro à la fin de sa période, ou l’annuler ; rien ne change avant le clic d’un admin. |
+| start_pro_now | mcp:write connexion OAuth requise | Préparer le démarrage de la formule Pro pendant l’essai ; au clic d’un admin, Stripe prélève tout de suite le premier paiement. |
 | create_api_key | mcp:write connexion OAuth requise | Créer la clé d’API de votre application, montrée une seule fois : elle passe par la conversation, à ranger aussitôt dans le fichier .env. |
 | list_members | mcp:read | Les membres de l’espace, pour pouvoir leur confier un fil. |
 | contact_support | mcp:write connexion OAuth requise | Écrire au Support de Messaging Me, avec le contexte de l’espace joint par le serveur. |

@@ -84,7 +84,8 @@ export function boutonDuOui(v: VueMiseEnLigne) {
     expire_le: v.expireLe,
     consigne: `Écris ce lien EN ENTIER à la personne, seul sur sa ligne, en texte simple : ${lien} . Elle seule peut `
       + `accepter : un administrateur de l’espace, connecté à la console, clique sur « ${v.libelle} » (24 heures pour le `
-      + 'faire). Rien ne part avant. Une fois cliqué, l’outil qui prend go_live_id rend le résultat.',
+      + 'faire). Rien ne part avant. Une fois cliqué, get_go_live (son go_live_id) rend le résultat ; pour une campagne ou '
+      + 'une suppression de contacts, launch_campaign ou delete_contacts le prennent aussi.',
   };
 }
 
@@ -180,7 +181,10 @@ export const OUTILS_MISE_EN_LIGNE: OutilMcp[] = [
     fonction: null,
     description: 'Where a go-live stands: one prepared by propose_go_live, or the button of a send prepared by '
       + 'send_template_to_contact or send_scenario_to_contact, the choice of set_optout_push, the erasure prepared by '
-      + 'erase_conversation_messages, or the deletion prepared by delete_agent (its go_live_id). etat: '
+      + 'erase_conversation_messages, the deletion prepared by delete_agent, the resend prepared by '
+      + 'retry_campaign_recipient, or the paid change prepared by change_plan_quantity, set_pro_cancellation or '
+      + 'start_pro_now (its go_live_id); a resultat paiement_a_regler, or a refusal with url, gives the Stripe page the '
+      + 'administrator pays on. etat: '
       + '"proposee" (waiting for the click), '
       + '"expiree" (the button expired: prepare it again), "en_cours", "interrompue" (an outage stopped it: an '
       + 'administrator resumes it by clicking again on the same page), "faite", "echouee" (an action was refused: its '
