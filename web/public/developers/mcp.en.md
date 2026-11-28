@@ -262,7 +262,12 @@ Tools marked "OAuth connection required" act on behalf of a person: an API key d
 | set_contact_field | mcp:write OAuth connection required | Set a field on the contacts of a target (the criteria of find_contacts) or of a list of conversations, like the console’s bulk action, without starting any automation. |
 | prepare_campaign | mcp:write OAuth connection required | Prepare a template campaign without sending anything, for a target (the criteria of find_contacts): a draft visible in the console, a summary (targeted, sent, left out and why, five names, the billable volume) and the link of the button an administrator clicks to send. |
 | launch_campaign | mcp:write OAuth connection required | What an administrator’s click did with a prepared campaign: sending, scheduled for its date or resumed; nothing leaves without that click in the console. Resumes a sending cut short without sending anything twice. |
-| control_campaign | mcp:write OAuth connection required | Pause a sending campaign, unschedule a scheduled one, or prepare to resume a paused one (a summary and the link of the button that resumes it). |
+| control_campaign | mcp:write OAuth connection required | Pause a sending campaign, unschedule a scheduled one, stop a webhook-fed one for good, or prepare to resume a paused one (a summary and the link of the button that resumes it). |
+| list_campaigns | mcp:read | The campaigns of the workspace and their status, or the archived ones. |
+| get_campaign | mcp:read | One campaign: its chain, its variables, its failed recipients and those that can be sent again. |
+| archive_campaign | mcp:write OAuth connection required | Archive a campaign, or bring it back; nothing is sent or stopped. |
+| delete_campaign | mcp:write OAuth connection required | Delete a campaign that sent nothing; a campaign that sent is archived. |
+| retry_campaign_recipient | mcp:write OAuth connection required | Prepare sending a campaign again to a failed recipient, once fixed; nothing goes before an admin clicks. |
 | list_scenarios | mcp:read | Scenarios, and which are published: a widget only starts a published scenario. |
 | get_scenario | mcp:read | A scenario as a recipe, with the fingerprint that guards its replacement, and its draft if it has one. |
 | simulate_scenario | mcp:read | Play a scenario for a fictitious contact, sending and writing nothing: the blocks passed, the branch each answer takes, the planned effects and the end. |

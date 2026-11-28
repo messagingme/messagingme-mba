@@ -99,6 +99,9 @@ function MiseEnLigneInner({ session }: { session: Session }) {
       // Un agent IA (B10, livraison 3b).
       case 'agent_supprime': return t('supprimé', 'deleted');
       case 'agent_deja_supprime': return t('déjà supprimé : rien n’a été refait', 'already deleted: nothing was done again');
+      // Un destinataire de campagne renvoyé (B10, livraison 5a).
+      case 'renvoye': return t('renvoyé', 'sent again');
+      case 'deja_repris': return t('déjà repris : rien n’a été renvoyé de plus', 'already taken up: nothing more was sent');
       // Un modèle ou un scénario envoyé à une personne (B8, livraison 2).
       case 'envoye': return t('envoyé', 'sent');
     }

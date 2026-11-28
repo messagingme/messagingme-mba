@@ -10,6 +10,7 @@ import { LONGUEUR_MAX_ETIQUETTE, nettoyerEtiquettes } from '../crm/poser-etiquet
 import { MAX_TAGS } from '../crm/contact-filters';
 import { estUuid } from '../http/scope';
 import { preparerCampagne, type PreparationCampagneDeps } from '../http/preparation-campagne';
+import { arreterCampagne, type CampagnesDep } from '../http/campaigns';
 import { createCampaignWithRecipients, type CampaignRepoLike } from '../campaign/create';
 import type { DepsLancement } from '../campaign/lancement';
 import { eurosDisponibles, eurosManquants, messageManqueCredit } from '../credit-whatsapp/estimation';
@@ -47,7 +48,7 @@ export interface DepsCampagnesMcp {
         desabonnesParmiLesDestinataires(tenantId: string, campaignId: string): Promise<number>;
         /** Les numéros WhatsApp de l'espace, comme la console les liste. */
         listPhoneNumbers(tenantId: string): Promise<PhoneNumberRow[]>;
-      };
+      } & Pick<CampagnesDep, 'listCampaignSummaries' | 'getCampaignDetail' | 'stopWebhookCampaign' | 'archiveCampaign' | 'unarchiveCampaign'>;
     };
     /** La lecture du modèle chez Meta et le numéro de l'espace, ceux de `POST /v1/sends`. */
     modeles: DepsModeleEnvoyable;
@@ -532,7 +533,9 @@ export const OUTILS_CAMPAGNES: OutilMcp[] = [
     description:
       'The brakes of a campaign, and the way back. pause: stops a campaign that is sending, within seconds; what has '
       + 'left stays sent, and the recipients not yet reached wait. unschedule: a scheduled campaign goes back to draft, '
-      + 'nothing leaves. prepare_resume: for a PAUSED campaign, returns the summary of what resuming would send (the '
+      + 'nothing leaves. stop: ends for good a campaign fed by an incoming webhook (it takes no more arrivals, its history '
+      + 'stays; refused for any other campaign, which is paused instead): it cannot be undone, and it is meant for an '
+      + 'explicit request from the person, a stop and a pause being often confused. prepare_resume: for a PAUSED campaign, returns the summary of what resuming would send (the '
       + 'recipients still waiting), why it paused (pause_message: a quality pause asks to check the number first) and '
       + 'go_live, the button of its yes: the link of the console page where an administrator clicks to resume. Refused '
       + 'for a pause that only another gesture lifts (the number unlinked, its subscription unpaid). Show the summary with '
@@ -540,14 +543,14 @@ export const OUTILS_CAMPAGNES: OutilMcp[] = [
       + 'returns what resumed. Pausing needs no yes: it is the emergency gesture of the console. Never prepare a paused '
       + 'campaign again with prepare_campaign: it would send to everyone.',
     // Rien ne part chez un tiers ; chaque `prepare_resume` prépare un nouveau oui : pas idempotente.
-    annotations: ecriture('Pause, unschedule or prepare to resume a campaign', false, false),
+    annotations: ecriture('Pause, unschedule, stop or prepare to resume a campaign', false, false),
     entree: {
       type: 'object',
       properties: {
         campaign_id: { type: 'string', format: 'uuid', description: 'The campaign id (prepare_campaign, get_campaign_stats).' },
         action: {
-          type: 'string', enum: ['pause', 'unschedule', 'prepare_resume'],
-          description: 'pause a sending campaign, unschedule a scheduled one, or prepare_resume a paused one.',
+          type: 'string', enum: ['pause', 'unschedule', 'stop', 'prepare_resume'],
+          description: 'pause a sending campaign, unschedule a scheduled one, stop a webhook-fed one for good, or prepare_resume a paused one.',
         },
       },
       required: ['campaign_id', 'action'],
@@ -559,8 +562,8 @@ export const OUTILS_CAMPAGNES: OutilMcp[] = [
       const campaignId = args.campaign_id;
       if (!estUuid(campaignId)) throw new RefusOutil('paramètre « campaign_id » : identifiant mal formé', 'invalid_args');
       const action = args.action;
-      if (action !== 'pause' && action !== 'unschedule' && action !== 'prepare_resume') {
-        throw new RefusOutil('paramètre « action » : pause, unschedule ou prepare_resume', 'invalid_args');
+      if (action !== 'pause' && action !== 'unschedule' && action !== 'stop' && action !== 'prepare_resume') {
+        throw new RefusOutil('paramètre « action » : pause, unschedule, stop ou prepare_resume', 'invalid_args');
       }
       // L'appartenance d'abord, comme la route de la console : une campagne d'ailleurs n'existe pas.
       if (!(await c.route.repo.campaignBelongsTo(campaignId, tenantId))) throw new RefusOutil('campagne inconnue dans cet espace', 'not_found');
@@ -573,6 +576,13 @@ export const OUTILS_CAMPAGNES: OutilMcp[] = [
       if (action === 'unschedule') {
         if (!(await c.route.repo.cancelSchedule(campaignId, tenantId))) throw new RefusOutil('campagne non programmée : rien à déprogrammer', 'conflict');
         return { campaign_id: campaignId, status: 'draft' };
+      }
+      // L'arrêt définitif d'une campagne au fil de l'eau (B10, livraison 5a) : la fonction de la route `POST .../stop`.
+      if (action === 'stop') {
+        const r = await arreterCampagne(c.route, tenantId, campaignId);
+        // L'appartenance est vérifiée plus haut : un refus ici dit « pas arrêtable » (déjà arrêtée, ou pas au fil de l'eau).
+        if (!r.ok) throw new RefusOutil('campagne non arrêtable : déjà arrêtée, ou pas au fil de l’eau (une autre se met en pause)', 'conflict', { action: LISTES.campagnes });
+        return { campaign_id: campaignId, status: 'completed' };
       }
       const etat = await c.route.repo.etatPourConfirmation(tenantId, campaignId);
       if (etat === null) throw new RefusOutil('campagne inconnue dans cet espace', 'not_found');

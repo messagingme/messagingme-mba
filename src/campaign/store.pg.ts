@@ -20,6 +20,7 @@ import type { EntreeDeDecision } from './bascule';
 import type { DeliveryStore, DeliveryStatus } from '../webhooks/delivery';
 import { lancementDeCampagne } from '../hubspot-workflow/ligne';
 import { lireParcoursEvenement, type ParcoursEvenementDeCampagne } from './parcours-evenement';
+import { renvoiOuvert } from './renvoi';
 
 export interface CreateCampaignInput {
   tenantId: string;
@@ -289,7 +290,19 @@ export type RetryReset =
   | { result: 'not_found' }
   | { result: 'not_retryable' }
   | { result: 'missing_var'; missing: number[] }
-  | { result: 'conflict' };
+  | { result: 'conflict' }
+  /** La campagne n'est ni en cours ni terminée (`renvoiOuvert`) : son run enverrait toute son attente, ou rien. */
+  | { result: 'campagne_fermee'; statut: CampaignStatus; webhookId: string | null };
+
+/**
+ * Ce que le renvoi d'un destinataire relit (le relevé du oui, B10, livraison 5a) : la campagne, son statut d'abord, et le
+ * destinataire, en une ligne scopée à l'espace, sans charger le détail de la campagne (plafonné à 500 destinataires).
+ * `anonyme` : la ligne d'un contact purgé (`to_e164 = 'anonyme'`).
+ */
+export interface EtatRenvoi {
+  campagne: { nom: string; modele: string | null; langue: string | null; statut: CampaignStatus; webhookId: string | null };
+  destinataire: { statut: string; erreur: string | null; code: number | null; anonyme: boolean };
+}
 export interface PhoneNumberRow {
   id: string;
   displayPhoneNumber: string | null;
@@ -788,14 +801,19 @@ export class PgCampaignRepo {
    * L'appelant enfile le run sur `queued`.
    */
   async resetRecipientForRetry(tenantId: string, campaignId: string, recipientId: string): Promise<RetryReset> {
-    const rec = await this.pool.query<{ contact_id: string; status: string; error_code: number | null; param_mapping: TemplateParam[] | null; variables: Record<string, string> | null }>(
-      `select r.contact_id, r.status, r.error_code, c.param_mapping, r.variables
+    const rec = await this.pool.query<{
+      contact_id: string; status: string; error_code: number | null; param_mapping: TemplateParam[] | null; variables: Record<string, string> | null;
+      campagne_statut: CampaignStatus; webhook_id: string | null;
+    }>(
+      `select r.contact_id, r.status, r.error_code, c.param_mapping, r.variables, c.status as campagne_statut, c.webhook_id
        from campaign_recipients r join campaigns c on c.id = r.campaign_id
        where r.id = $1 and r.campaign_id = $2 and c.tenant_id = $3`,
       [recipientId, campaignId, tenantId],
     );
     const row = rec.rows[0];
     if (!row) return { result: 'not_found' };
+    // 🔴 Le run du renvoi enverrait toute l'attente d'un brouillon, d'une campagne programmée ou échouée (`renvoi.ts`).
+    if (!renvoiOuvert(row.campagne_statut, row.webhook_id)) return { result: 'campagne_fermee', statut: row.campagne_statut, webhookId: row.webhook_id };
     if (row.status !== 'failed' || row.error_code === null || !RETRYABLE_TEMPLATE_VAR_CODES.has(row.error_code)) {
       return { result: 'not_retryable' };
     }
@@ -818,6 +836,26 @@ export class PgCampaignRepo {
     );
     if ((upd.rowCount ?? 0) === 0) return { result: 'conflict' };
     return { result: 'queued', campaignId };
+  }
+
+  /** Ce que le renvoi d'un destinataire relit, en une ligne scopée à l'espace (`EtatRenvoi`) ; `null` hors de l'espace. */
+  async lireRenvoi(tenantId: string, campaignId: string, recipientId: string): Promise<EtatRenvoi | null> {
+    const r = await this.pool.query<{
+      name: string; template_name: string | null; template_language: string | null; campagne_statut: CampaignStatus; webhook_id: string | null;
+      status: string; error: string | null; error_code: number | null; to_e164: string;
+    }>(
+      `select c.name, c.template_name, c.template_language, c.status as campagne_statut, c.webhook_id,
+              r.status, r.error, r.error_code, r.to_e164
+         from campaign_recipients r join campaigns c on c.id = r.campaign_id
+        where r.id = $1 and r.campaign_id = $2 and c.tenant_id = $3`,
+      [recipientId, campaignId, tenantId],
+    );
+    const l = r.rows[0];
+    if (!l) return null;
+    return {
+      campagne: { nom: l.name, modele: l.template_name, langue: l.template_language, statut: l.campagne_statut, webhookId: l.webhook_id },
+      destinataire: { statut: l.status, erreur: l.error, code: l.error_code, anonyme: l.to_e164 === 'anonyme' },
+    };
   }
 
   /**

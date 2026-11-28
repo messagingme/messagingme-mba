@@ -428,25 +428,29 @@ export const ADRESSES: Readonly<Record<string, Decision>> = {
   'GET /m/:fichier': exclue('le visuel servi sans séance à Meta et aux destinataires'),
 
   // Les campagnes (campaigns)
-  'GET /campaign-drafts': aFaire('B10', 'campagnes : lister les brouillons du formulaire'),
-  'POST /campaign-drafts': aFaire('B10', 'campagnes : enregistrer un brouillon du formulaire'),
-  'PUT /campaign-drafts/:draftId': aFaire('B10', 'campagnes : modifier un brouillon du formulaire'),
-  'DELETE /campaign-drafts/:draftId': aFaire('B10', 'campagnes : supprimer un brouillon du formulaire'),
-  'GET /campaigns': aFaire('B10', 'campagnes : lister avec leur statut'),
-  'GET /campaigns/:campaignId': enPartie(['get_campaign_stats'], 'les options, les destinataires et le suivi de l’envoi'),
+  // B10, livraison 5a : la gestion des campagnes. Les brouillons du formulaire sont l'état d'un écran en cours d'écriture,
+  // sans rapport avec une campagne en brouillon ; depuis Claude, prepare_campaign prépare la campagne entière.
+  'GET /campaign-drafts': ecran('les brouillons du formulaire de campagne de la console ; prepare_campaign prépare la campagne entière'),
+  'POST /campaign-drafts': ecran('les brouillons du formulaire de campagne de la console ; prepare_campaign prépare la campagne entière'),
+  'PUT /campaign-drafts/:draftId': ecran('les brouillons du formulaire de campagne de la console ; prepare_campaign prépare la campagne entière'),
+  'DELETE /campaign-drafts/:draftId': ecran('les brouillons du formulaire de campagne de la console ; prepare_campaign prépare la campagne entière'),
+  'GET /campaigns': outil('list_campaigns'),
+  // Les destinataires : leurs compteurs, et les échecs (au plus 100, ceux qui se renvoient signalés) ; les chiffres de
+  // remise sont dans get_campaign_stats.
+  'GET /campaigns/:campaignId': outil('get_campaign', 'get_campaign_stats'),
   'GET /phone-numbers': outil('get_setup_state'),
   'GET /rcs-agents': lot7('le RCS'),
   'POST /campaigns': outil('prepare_campaign'),
   'POST /campaigns/:campaignId/run': outil('launch_campaign'),
   // Avec la liste des destinataires en échec (GET /campaigns/:campaignId, en partie) : sans elle, un outil de renvoi n'a
   // rien à viser (B8, livraison 2, 2026-11-26). Au clic d'un admin, comme tout envoi.
-  'POST /campaigns/:campaignId/recipients/:recipientId/retry': aFaire('B10', 'campagnes : renvoyer à un destinataire en échec, au clic'),
+  'POST /campaigns/:campaignId/recipients/:recipientId/retry': outil('retry_campaign_recipient'),
   'POST /campaigns/:campaignId/pause': outil('control_campaign'),
   'POST /campaigns/:campaignId/cancel-schedule': outil('control_campaign'),
-  'POST /campaigns/:campaignId/stop': aFaire('B10', 'campagnes : arrêter définitivement'),
-  'POST /campaigns/:campaignId/archive': aFaire('B10', 'campagnes : archiver'),
-  'POST /campaigns/:campaignId/unarchive': aFaire('B10', 'campagnes : désarchiver'),
-  'DELETE /campaigns/:campaignId': aFaire('B10', 'campagnes : supprimer'),
+  'POST /campaigns/:campaignId/stop': outil('control_campaign'),
+  'POST /campaigns/:campaignId/archive': outil('archive_campaign'),
+  'POST /campaigns/:campaignId/unarchive': outil('archive_campaign'),
+  'DELETE /campaigns/:campaignId': outil('delete_campaign'),
 
   // Les scénarios (workflows)
   'POST /workflows/js-test': aFaire('B10', 'scénarios : éprouver une « Fonction JS » sur une valeur d’essai'),

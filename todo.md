@@ -296,6 +296,23 @@ de `features.md`. Reste, avec le prochain lot qui touche la page :
 - `web/app/securite/consentement/page.tsx` (vers la ligne 132) : le lien `/contacts?c=` ouvre la liste, la page des
   contacts ne lisant aucun paramètre (relevé en B0b).
 
+## 🟡 CSM virtuel, lot I (B10, livraison 5a, la gestion des campagnes) : ce qui reste de la relecture (2026-11-28)
+
+Le rouge (un renvoi relançait une campagne en brouillon, programmée ou échouée, qui envoyait alors toute sa file
+d'attente ; le bouton de la console compris) et six jaunes sont corrigés avant le push. Reste :
+- 🔴 **Les relances automatiques ont la même exposition, hors de ce lot** : la relance du lendemain (131049, 131026) remet
+  des destinataires en attente et enfile un run de leur campagne, que `campaignRunJob` exécute dans tout statut sauf la
+  pause et l'arrêt d'une campagne au fil de l'eau. Une campagne échouée (son numéro déconnecté, puis reconnecté) enverrait
+  alors toute son attente. Correction proposée : `campaignRunJob` refuse aussi `failed` (« elles ne partiront plus jamais
+  de ce numéro », `src/account/deconnexion-numero.pg.ts`), après avoir vérifié qu'aucun chemin légitime n'enfile le run
+  d'une campagne échouée.
+- **`list_campaigns` borne après la lecture** : le store relit toutes les campagnes de l'espace et leurs compteurs à
+  chaque appel ; un `limit` dans le SQL.
+- **`get_campaign` ne pagine pas ses échecs** : au-delà de 100 (ou des 500 lignes que lit le détail), Claude ne les voit
+  pas ; `echecs_tronques` le dit.
+- **Aucun test ne fait passer un renvoi par `terminer` ni `expurgerEchues`** : sans effet aujourd'hui (le renvoi ne porte
+  aucune donnée de contact, et son identifiant ne s'appelle plus `destinataire`, la clé que la purge retire).
+
 ## 🟡 CSM virtuel, lot I (B10, livraison 4c, les serveurs MCP des agents) : ce qui reste de la relecture (2026-11-28)
 
 Le rouge (un outil en service changeait de paramètres depuis Claude) et sept jaunes sont corrigés avant le push. Reste :

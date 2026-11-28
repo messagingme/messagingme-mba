@@ -67,8 +67,11 @@ plans de ses étapes vivent dans `docs/superpowers/plans/` (décision de Julien 
   plugin 0.3.82, essai 297) et 3b (supprimer un agent au oui, retirer l'autonomie d'un outil : `073072e09`, plugin 0.3.84,
   essai 298), en production le 2026-11-27. Livraison 4 (les connecteurs) en trois temps : 4a (les systèmes connectés,
   la clé jamais par Claude, migration 0331 : `d6f1c5f38`, run 46036736713, plugin 0.3.85, essai 299) en production le
-  2026-11-27 ; suite : 4b (les appels et leur branchement sur un agent ; depuis Claude, seul un appel qui lit s'essaie),
-  puis 4c (les serveurs MCP).
+  2026-11-27 ; 4b (les appels et leur branchement sur un agent ; depuis Claude, seul un appel qui lit s'essaie :
+  `9effd120a`, run 46083609138, plugin 0.3.86) et 4c (les serveurs MCP, sans clé depuis Claude : `4d853f09f`, run
+  46156795813, plugin 0.3.87) en production le 2026-11-28, essais réels 300 et 301 à jouer (le MCP à reconnecter).
+  Livraison 5 (les campagnes) en deux temps : 5a (la gestion des campagnes, le renvoi à un destinataire au oui ; un renvoi
+  ne part plus que d'une campagne en cours ou terminée, la console comprise), puis 5b (les critères d'audience).
 - Lot G (plan `2026-11-26-csm-lot1-g-prerequis.md`) : B7, les prérequis (`get_account_status`, `request_number_code`,
   `activate_number`, `contact_support`), en production le 2026-11-26 (`6fa36d7a3`, run 45819186413, plugin 0.3.71),
   essai réel fait (291, `docs/prive/ESSAIS-REELS.md`).

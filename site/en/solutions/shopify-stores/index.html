@@ -592,7 +592,7 @@
             <li><code>get_message_status</code><span class="bt-offre" data-etiquette="base">Free plan</span><span class="bt-quoi">The delivery status of a sent message: sent, delivered, read or failed, with Meta’s reason.</span></li>
           </ul>
         </details>
-        <details><summary>Contacts and campaigns<span class="bt-nombre">44 tools</span></summary>
+        <details><summary>Contacts and campaigns<span class="bt-nombre">49 tools</span></summary>
           <ul>
             <li><code>search_contacts</code><span class="bt-offre" data-etiquette="base">Free plan</span><span class="bt-quoi">Find a contact by name or number, with their latest analysis on the Enterprise plan.</span></li>
             <li><code>get_contact</code><span class="bt-offre" data-etiquette="base">Free plan</span><span class="bt-quoi">A contact record from its number, with their latest analysis and its summary on the Enterprise plan.</span></li>
@@ -623,7 +623,12 @@
             <li><code>set_contact_field</code><span class="bt-offre" data-etiquette="pro">Pro plan</span><span class="bt-quoi">Set a field on the contacts of a target (the criteria of find_contacts) or of a list of conversations, like the console’s bulk action, without starting any automation.</span></li>
             <li><code>prepare_campaign</code><span class="bt-offre" data-etiquette="pro">Pro plan</span><span class="bt-quoi">Prepare a template campaign without sending anything, for a target (the criteria of find_contacts): a draft visible in the console, a summary (targeted, sent, left out and why, five names, the billable volume) and the link of the button an administrator clicks to send.</span></li>
             <li><code>launch_campaign</code><span class="bt-offre" data-etiquette="pro">Pro plan</span><span class="bt-quoi">What an administrator’s click did with a prepared campaign: sending, scheduled for its date or resumed.</span></li>
-            <li><code>control_campaign</code><span class="bt-offre" data-etiquette="pro">Pro plan</span><span class="bt-quoi">Pause a sending campaign, unschedule a scheduled one, or prepare to resume a paused one (a summary and the link of the button that resumes it).</span></li>
+            <li><code>control_campaign</code><span class="bt-offre" data-etiquette="pro">Pro plan</span><span class="bt-quoi">Pause a sending campaign, unschedule a scheduled one, stop a webhook-fed one for good, or prepare to resume a paused one (a summary and the link of the button that resumes it).</span></li>
+            <li><code>list_campaigns</code><span class="bt-offre" data-etiquette="pro">Pro plan</span><span class="bt-quoi">The campaigns of the workspace and their status, or the archived ones.</span></li>
+            <li><code>get_campaign</code><span class="bt-offre" data-etiquette="pro">Pro plan</span><span class="bt-quoi">One campaign: its chain, its variables, its failed recipients and those that can be sent again.</span></li>
+            <li><code>archive_campaign</code><span class="bt-offre" data-etiquette="pro">Pro plan</span><span class="bt-quoi">Archive a campaign, or bring it back.</span></li>
+            <li><code>delete_campaign</code><span class="bt-offre" data-etiquette="pro">Pro plan</span><span class="bt-quoi">Delete a campaign that sent nothing.</span></li>
+            <li><code>retry_campaign_recipient</code><span class="bt-offre" data-etiquette="pro">Pro plan</span><span class="bt-quoi">Prepare sending a campaign again to a failed recipient, once fixed.</span></li>
             <li><code>list_scenarios</code><span class="bt-offre" data-etiquette="base">Free plan</span><span class="bt-quoi">The workspace’s scenarios, and which are published: they are built in the console, with Pro.</span></li>
             <li><code>get_scenario</code><span class="bt-offre" data-etiquette="pro">Pro plan</span><span class="bt-quoi">A scenario as a recipe, with the fingerprint that guards its replacement, and its draft if it has one.</span></li>
             <li><code>simulate_scenario</code><span class="bt-offre" data-etiquette="pro">Pro plan</span><span class="bt-quoi">Play a scenario for a fictitious contact, sending and writing nothing: the blocks passed, the branch each answer takes, the planned effects and the end.</span></li>

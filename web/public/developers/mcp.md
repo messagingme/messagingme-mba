@@ -262,7 +262,12 @@ Les outils marqués « connexion OAuth requise » agissent au nom d’une person
 | set_contact_field | mcp:write connexion OAuth requise | Remplir un champ sur les contacts d’une cible (les critères de find_contacts) ou d’une liste de conversations, comme l’action en masse de la console, sans déclencher d’automation. |
 | prepare_campaign | mcp:write connexion OAuth requise | Préparer une campagne de modèle sans rien envoyer, pour une cible (les critères de find_contacts) : un brouillon visible dans la console, un récapitulatif (ciblés, partants, écartés et pourquoi, cinq noms, le volume facturable) et le lien du bouton qu’un administrateur clique pour envoyer. |
 | launch_campaign | mcp:write connexion OAuth requise | Ce que le clic d’un administrateur a fait d’une campagne préparée : partie, programmée à sa date ou reprise ; rien ne part sans ce clic dans la console. Reprend un envoi coupé sans rien renvoyer. |
-| control_campaign | mcp:write connexion OAuth requise | Mettre en pause une campagne qui envoie, déprogrammer une campagne programmée, ou préparer la reprise d’une campagne en pause (un récapitulatif et le lien du bouton qui la reprend). |
+| control_campaign | mcp:write connexion OAuth requise | Mettre en pause une campagne qui envoie, déprogrammer une campagne programmée, arrêter pour de bon une campagne au fil de l’eau, ou préparer la reprise d’une campagne en pause (un récapitulatif et le lien du bouton qui la reprend). |
+| list_campaigns | mcp:read | Les campagnes de l’espace et leur statut, ou celles de l’archive. |
+| get_campaign | mcp:read | Une campagne : sa chaîne, ses variables, ses destinataires en échec et ceux qui se renvoient. |
+| archive_campaign | mcp:write connexion OAuth requise | Archiver une campagne, ou la sortir de l’archive ; rien ne part ni ne s’arrête. |
+| delete_campaign | mcp:write connexion OAuth requise | Supprimer une campagne qui n’a rien envoyé ; une campagne partie s’archive. |
+| retry_campaign_recipient | mcp:write connexion OAuth requise | Préparer le renvoi d’une campagne à un destinataire en échec, une fois sa fiche corrigée ; rien ne part avant le clic d’un admin. |
 | list_scenarios | mcp:read | Les scénarios, et lesquels sont publiés : un widget ne démarre qu’un scénario publié. |
 | get_scenario | mcp:read | Un scénario sous forme de recette, avec l’empreinte qui garde son remplacement, et son brouillon s’il en a un. |
 | simulate_scenario | mcp:read | Jouer un scénario pour un contact fictif, sans rien envoyer ni écrire : les blocs passés, la branche prise par chaque réponse, les effets prévus et la fin. |

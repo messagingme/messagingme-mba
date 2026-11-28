@@ -6,6 +6,9 @@ import { DUREE_CLE_IDEMPOTENCE_MS } from '../api/idempotence';
 import { makeJournal, type AuditSink } from '../audit/journal';
 import { canonique, type EtatConfirme } from '../campaign/confirmation';
 import { lancerCampagne, type DepsLancement } from '../campaign/lancement';
+import { RETRYABLE_TEMPLATE_VAR_CODES, type EtatRenvoi, type RetryReset } from '../campaign/store.pg';
+import { raisonDuRenvoiFerme, renvoiOuvert } from '../campaign/renvoi';
+import { enfilerRunDeCampagne, renvoyerDestinataire } from '../http/campaigns';
 import { PAUSES_SANS_REPRISE, messageDePause, type MotifDePause } from '../campaign/pause';
 import type { CampaignCategory } from '../campaign/types';
 import { messageManqueCredit } from '../credit-whatsapp/estimation';
@@ -40,7 +43,9 @@ import type { MagasinScenariosApi } from '../workflow/scenarios-api';
  *    bouton « Effacer le contenu » de l'Inbox (`effacerMessages`) : rien ne les rattrape, et la fenêtre de 24 heures se
  *    ferme avec eux ;
  *  - `suppression_agent` (B10, livraison 3b) : supprimer un agent IA, par la MÊME écriture que le bouton de sa page
- *    (`remove`) : ses conversations, ses outils et sa connaissance partent avec lui.
+ *    (`remove`) : ses conversations, ses outils et sa connaissance partent avec lui ;
+ *  - `renvoi_destinataire` (B10, livraison 5a) : renvoyer une campagne à UN destinataire en échec de variable de modèle,
+ *    par la MÊME fonction que le bouton « Corriger + renvoyer » de la console (`renvoyerDestinataire`) : un message part.
  * 🔴 Une campagne, une suppression et un effacement ne gardent aucune donnée de contact (0316) : des identifiants, l'état
  * d'une campagne, des compteurs. Un envoi à une personne garde, le temps du clic seulement, son numéro (ou sa fiche), les
  * valeurs de ses variables et le numéro masqué que le récapitulatif montre : ils s'effacent quand le oui se ferme
@@ -55,6 +60,10 @@ export interface DepsEnvoisAuOui {
       etatPourConfirmation(tenantId: string, campaignId: string): Promise<EtatConfirme | null>;
       /** Le motif et l'échéance d'une pause ; `null` hors de l'espace. */
       pauseDe(tenantId: string, campaignId: string): Promise<{ motif: MotifDePause | null; jusqua: Date | null } | null>;
+      /** Le renvoi relu (B10, livraison 5a) : la campagne et le destinataire, à la préparation, au clic et à la reprise. */
+      lireRenvoi(tenantId: string, campaignId: string, recipientId: string): Promise<EtatRenvoi | null>;
+      /** Le renvoi d'un destinataire (B10, livraison 5a), celui du bouton de la console. */
+      resetRecipientForRetry(tenantId: string, campaignId: string, recipientId: string): Promise<RetryReset>;
     };
   };
   suppression: {
@@ -147,6 +156,8 @@ export type DemandeEnvoi =
   | { type: 'poussee_optout'; requete: string | null }
   | { type: 'effacement_messages'; conversation: string }
   | { type: 'suppression_agent'; agent: string }
+  /** `destinataireId`, pas `destinataire` : la purge des envois à une personne retire cette clé-là de toutes les actions. */
+  | { type: 'renvoi_destinataire'; campagne: string; destinataireId: string }
   | DemandeIndividuelle;
 
 /** Ce qui est gardé, montré, et ce qui partira tel quel. */
@@ -170,9 +181,14 @@ export type EnvoiGarde =
    * aujourd'hui, ce que le récapitulatif dit (la clé étrangère lui retire ce rôle, ses messages vont à l'équipe).
    */
   | { type: 'suppression_agent'; agent: string; label: string; nom: string; repondeur: boolean }
+  /**
+   * 🔴 Aucune donnée de contact (0316) : des identifiants, le nom de la campagne, son modèle et l'erreur de Meta montrée. Elle
+   * entre dans l'empreinte : un destinataire repris ou à nouveau en échec depuis rend le clic caduc.
+   */
+  | { type: 'renvoi_destinataire'; campagne: string; destinataireId: string; nom: string; modele: string | null; erreur: string | null }
   | EnvoiIndividuelGarde;
 
-const TYPES_D_ENVOI: ReadonlySet<string> = new Set(['campagne', 'suppression', 'modele', 'envoi_scenario', 'poussee_optout', 'effacement_messages', 'suppression_agent']);
+const TYPES_D_ENVOI: ReadonlySet<string> = new Set(['campagne', 'suppression', 'modele', 'envoi_scenario', 'poussee_optout', 'effacement_messages', 'suppression_agent', 'renvoi_destinataire']);
 export const estDemandeEnvoi = (d: { type: string }): d is DemandeEnvoi => TYPES_D_ENVOI.has(d.type);
 export const estEnvoiGarde = (g: { type: string }): g is EnvoiGarde => TYPES_D_ENVOI.has(g.type);
 
@@ -195,6 +211,7 @@ export async function releverEnvoi(
   if (d.type === 'poussee_optout') return releverPoussee(deps, tenant, d.requete);
   if (d.type === 'effacement_messages') return releverEffacement(deps, tenant, fonctions, d.conversation);
   if (d.type === 'suppression_agent') return releverSuppressionAgent(deps, tenant, d.agent);
+  if (d.type === 'renvoi_destinataire') return releverRenvoi(deps, tenant, fonctions, d.campagne, d.destinataireId);
   if (d.type === 'campagne') {
     // Les campagnes sont une fonction de la console (Pro et au-delà), comme le bouton « Lancer » : relue au clic aussi.
     if (!fonctions.has('console')) return refusFonction('console');
@@ -342,6 +359,72 @@ async function executerSuppressionAgent(deps: DepsEnvoisAuOui, tenant: string, g
   return (await deps.suppressionAgent.agents.remove(tenant, g.agent)) ? { ok: true, etat: 'agent_supprime' } : { ok: true, etat: 'agent_deja_supprime' };
 }
 
+const DESTINATAIRE_INCONNU = 'destinataire introuvable dans cette campagne (get_campaign)';
+/** Une erreur de Meta montrée au récapitulatif, bornée : elle n'est qu'un repère pour l'admin. */
+const ERREUR_MONTREE_MAX = 300;
+
+/** Le modèle d'une campagne, tel que le récapitulatif le nomme ; `null` sans modèle (un scénario, un repli RCS sans nom). */
+function modeleDe(nom: string | null, langue: string | null): string | null {
+  if (nom === null || nom.trim() === '') return null;
+  return langue === null || langue.trim() === '' ? `le modèle « ${nom} »` : `le modèle « ${nom} » (${langue})`;
+}
+
+/**
+ * Le renvoi relu (B10, livraison 5a) : la campagne est DANS l'espace, 🔴 en cours ou terminée (`renvoiOuvert` : ailleurs,
+ * son run enverrait toute son attente, ou rien), et le destinataire en est un, en échec d'une variable de modèle (les seuls
+ * que le bouton de la console renvoie), pas purgé. La valeur corrigée sur la fiche ne se relit qu'au renvoi : le clic
+ * refuse si elle manque toujours, et rien ne part.
+ */
+async function releverRenvoi(
+  deps: DepsEnvoisAuOui, tenant: string, fonctions: ReadonlySet<Fonction>, campagne: string, destinataireId: string,
+): Promise<Issue<EnvoiGarde>> {
+  // Les campagnes sont une fonction de la console (Pro et au-delà), comme le bouton « Corriger + renvoyer ».
+  if (!fonctions.has('console')) return refusFonction('console');
+  if (!estUuid(campagne)) return refus(404, CAMPAGNE_INCONNUE);
+  if (!estUuid(destinataireId)) return refus(404, DESTINATAIRE_INCONNU);
+  const e = await deps.campagnes.repo.lireRenvoi(tenant, campagne, destinataireId);
+  if (!e) return refus(404, DESTINATAIRE_INCONNU);
+  if (!renvoiOuvert(e.campagne.statut, e.campagne.webhookId)) return refus(409, raisonDuRenvoiFerme(e.campagne.statut, e.campagne.webhookId));
+  const d = e.destinataire;
+  if (d.statut !== 'failed' || d.code === null || !RETRYABLE_TEMPLATE_VAR_CODES.has(d.code) || d.anonyme) {
+    return refus(409, 'destinataire non renvoyable : seul un échec de variable de modèle se renvoie, une fois corrigé (get_campaign, renvoyable)');
+  }
+  return {
+    ok: true,
+    valeur: {
+      type: 'renvoi_destinataire', campagne, destinataireId, nom: `la campagne « ${e.campagne.nom} »`,
+      modele: modeleDe(e.campagne.modele, e.campagne.langue),
+      erreur: d.erreur === null ? null : d.erreur.slice(0, ERREUR_MONTREE_MAX),
+    },
+  };
+}
+
+/**
+ * Renvoie au destinataire montré, par la MÊME fonction que le bouton de la console. 🔴 Rejouable sans double effet : un
+ * destinataire qui n'est plus en échec (repris depuis la console, ou par l'exécution qu'une coupure a interrompue) n'est pas
+ * renvoyé une seconde fois ; son run est seulement enfilé de nouveau, qu'une coupure entre la remise en attente et
+ * l'enfilement aurait perdu (le verrou d'exécution sérialise les runs d'une campagne, et un run ne prend que l'attente).
+ */
+async function executerRenvoi(deps: DepsEnvoisAuOui, tenant: string, g: Extract<EnvoiGarde, { type: 'renvoi_destinataire' }>): Promise<ResultatAction> {
+  // 🔴 Une reprise ne repasse pas par le relevé : la campagne est relue par le renvoi commun lui-même, qui refuse une
+  // campagne ni en cours ni terminée avant de regarder le destinataire (`resetRecipientForRetry`, `renvoi.ts`).
+  const r = await renvoyerDestinataire(deps.campagnes, tenant, g.campagne, g.destinataireId);
+  if (r.ok) return { ok: true, etat: 'renvoye' };
+  if (r.statut === 404) return { ok: false, code: 'not_found', message: DESTINATAIRE_INCONNU };
+  if (r.statut === 422) {
+    // Les positions des variables du modèle (`{{1}}`), celles que le bouton de la console nomme.
+    const manque = Array.isArray(r.details?.missing) ? (r.details.missing as unknown[]).map((n) => `{{${String(n)}}}`).join(', ') : '';
+    return {
+      ok: false, code: 'missing_var',
+      message: `une variable du modèle manque toujours sur la fiche (${manque}) : rien n’est parti. Corrigez la fiche, puis demandez à Claude un nouveau bouton.`,
+    };
+  }
+  if (r.details?.code === 'campagne_fermee') return { ok: false, code: 'modifiee', message: `${r.erreur} : rien n’est parti.` };
+  // Un destinataire qui n'est plus en échec, dans une campagne ouverte (la garde est passée) : son run est enfilé de nouveau.
+  await enfilerRunDeCampagne(deps.campagnes, tenant, g.campagne);
+  return { ok: true, etat: 'deja_repris' };
+}
+
 /** La personne seule, sans le reste de l'action : un numéro, ou une fiche. */
 export const personneDe = (p: PersonneDEnvoi): PersonneDEnvoi => ('telephone' in p ? { telephone: p.telephone } : { contact: p.contact });
 
@@ -433,6 +516,7 @@ export function libelleEnvoi(g: EnvoiGarde): string {
   // Le bouton nomme l'effet, pas l'agent : un nom (jusqu'à 120 caractères) dépasserait la borne du libellé (80, 0316), et
   // le récapitulatif le nomme en entier.
   if (g.type === 'suppression_agent') return 'Supprimer l’agent';
+  if (g.type === 'renvoi_destinataire') return 'Renvoyer à 1 destinataire';
   const n = pluriel(g.etat.recipientCount, 'contact');
   if (g.reprise) return `Reprendre l’envoi à ${n}`;
   return g.etat.prevueLe === null ? `Envoyer à ${n}` : `Programmer l’envoi à ${n}`;
@@ -493,6 +577,14 @@ export function recapitulatifEnvoi(g: EnvoiGarde): string[] {
       'Claude vous a montré lequel dans la conversation, avant de vous envoyer ici. La suppression ne se rattrape pas.',
     ];
   }
+  if (g.type === 'renvoi_destinataire') {
+    return [
+      `Le destinataire en échec de ${g.nom} reçoit à nouveau ${g.modele ?? 'son premier message'}, avec ses variables relues sur sa fiche, dès votre clic.`,
+      ...(g.erreur === null ? [] : [`Son échec : ${g.erreur}`]),
+      'Si une variable manque toujours sur sa fiche, rien ne part, et le clic le dit. Claude vous a montré lequel dans la '
+        + 'conversation, avant de vous envoyer ici. Un message parti ne se rattrape pas.',
+    ];
+  }
   const e = g.etat;
   const modele = `le modèle « ${e.templateName} » (${e.templateLanguage}, ${e.category})`;
   const n = pluriel(e.recipientCount, 'contact');
@@ -520,6 +612,7 @@ export async function executerEnvoi(
   if (g.type === 'poussee_optout') return executerPoussee(deps, tenant, g, auteur, audit);
   if (g.type === 'effacement_messages') return executerEffacement(deps, tenant, g, auteur, audit);
   if (g.type === 'suppression_agent') return executerSuppressionAgent(deps, tenant, g);
+  if (g.type === 'renvoi_destinataire') return executerRenvoi(deps, tenant, g);
   if (g.type === 'campagne') {
     const destinataires = g.etat.recipientCount;
     const etat = await deps.campagnes.repo.etatPourConfirmation(tenant, g.campagne);

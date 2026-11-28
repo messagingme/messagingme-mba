@@ -16,6 +16,9 @@ import type { BulkTarget } from '../crm/contact-store.pg';
 import { LimiteOffreError, STATUT_REFUS_OFFRE, corpsRefusLimite } from '../offres/refus';
 import type { SourceOffres } from '../offres/offre.pg';
 import type { AgentStore } from '../agent/agent-store';
+import { corpsDuRefus, refus, type Issue } from '../lib/issue';
+import type { DepsLancement } from '../campaign/lancement';
+import { raisonDuRenvoiFerme } from '../campaign/renvoi';
 
 /**
  * Ce que les routes lisent et écrivent des campagnes, en plus de ce que la création en a besoin
@@ -142,6 +145,84 @@ export interface CampaignRouteDeps {
   creditDuLancement(tenantId: string, campaignId: string): Promise<EstimationCredit | null>;
 }
 
+/**
+ * Les campagnes de l'espace, ou celles de l'archive (la route `GET` et `list_campaigns`, B10, livraison 5a). Les fonctions
+ * ci-dessous sont les logiques des routes, que la route et l'outil MCP appellent : jamais deux implémentations.
+ */
+export async function listerCampagnes(deps: { repo: Pick<CampagnesDep, 'listCampaignSummaries'> }, tenant: string, archived: boolean): Promise<CampaignSummary[]> {
+  return deps.repo.listCampaignSummaries(tenant, { archived });
+}
+
+/** Le détail d'une campagne : sa chaîne, ses variables, ses destinataires (la route `GET /:campaignId` et `get_campaign`). */
+export async function detailCampagne(deps: { repo: Pick<CampagnesDep, 'getCampaignDetail'> }, tenant: string, campaignId: string): Promise<Issue<CampaignDetail>> {
+  const detail = await deps.repo.getCampaignDetail(campaignId, tenant);
+  return detail ? { ok: true, valeur: detail } : refus(404, 'campagne inconnue');
+}
+
+/**
+ * Arrêter pour de bon une campagne au fil de l'eau, son seul point final (la route `POST .../stop` et l'action `stop` de
+ * `control_campaign`) : elle passe en `completed`, plus rien ne l'alimente, son historique reste. 404 sur une campagne
+ * ordinaire ou déjà arrêtée.
+ */
+export async function arreterCampagne(deps: { repo: Pick<CampagnesDep, 'stopWebhookCampaign'> }, tenant: string, campaignId: string): Promise<Issue<{ stopped: true; campaignId: string }>> {
+  return (await deps.repo.stopWebhookCampaign(campaignId, tenant)) ? { ok: true, valeur: { stopped: true, campaignId } } : refus(404, 'campagne non arrêtable');
+}
+
+/**
+ * Archiver une campagne, ou la sortir de l'archive (les routes `POST .../archive` et `.../unarchive`, et
+ * `archive_campaign`). L'appartenance est contrôlée d'abord : seule façon de distinguer « pas à toi » (404) de « pas dans
+ * le bon état ». Archiver une campagne déjà archivée n'est pas une erreur : l'état visé est atteint, et la garde
+ * `archived_at is null` du store ne réécrit pas l'horodatage.
+ */
+export async function archiverCampagne(
+  deps: { repo: Pick<CampagnesDep, 'campaignBelongsTo' | 'archiveCampaign' | 'unarchiveCampaign'> }, tenant: string, campaignId: string, archiver: boolean,
+): Promise<Issue<{ archived: boolean; campaignId: string }>> {
+  if (!(await deps.repo.campaignBelongsTo(campaignId, tenant))) return refus(404, 'campagne inconnue');
+  if (archiver) await deps.repo.archiveCampaign(campaignId, tenant);
+  else await deps.repo.unarchiveCampaign(campaignId, tenant);
+  return { ok: true, valeur: { archived: archiver, campaignId } };
+}
+
+/**
+ * 🔴 Supprimer pour de bon une campagne jamais lancée (la route `DELETE` et `delete_campaign`) : une campagne partie porte
+ * l'historique des analytics, elle s'archive. 409 quand la garde refuse, pour proposer l'archivage à la place.
+ */
+export async function supprimerCampagne(deps: { repo: Pick<CampagnesDep, 'campaignBelongsTo' | 'deleteDraftCampaign'> }, tenant: string, campaignId: string): Promise<Issue<{ deleted: true; campaignId: string }>> {
+  if (!(await deps.repo.campaignBelongsTo(campaignId, tenant))) return refus(404, 'campagne inconnue');
+  if (!(await deps.repo.deleteDraftCampaign(campaignId, tenant))) return refus(409, 'campagne déjà lancée : elle ne peut être qu\'archivée');
+  return { ok: true, valeur: { deleted: true, campaignId } };
+}
+
+/**
+ * Renvoyer à un destinataire en échec de variable de template, après correction du contact (la route `POST .../retry`, et
+ * le clic du oui que prépare `retry_campaign_recipient`) : on re-résout le paramMapping sur le contact à jour et on remet le
+ * destinataire à `pending` (même chemin d'envoi), puis on enfile un run. Gardes : famille de codes variables, statut
+ * `failed`, appartenance à l'espace. 422 si la variable manque toujours.
+ */
+export async function renvoyerDestinataire(
+  deps: DepsLancement & { repo: Pick<CampagnesDep, 'resetRecipientForRetry'> }, tenant: string, campaignId: string, recipientId: string,
+): Promise<Issue<{ enqueued: true; recipientId: string }>> {
+  const r = await deps.repo.resetRecipientForRetry(tenant, campaignId, recipientId);
+  if (r.result === 'not_found') return refus(404, 'destinataire inconnu');
+  if (r.result === 'not_retryable') return refus(409, 'destinataire non renvoyable (pas un échec de variable de template)');
+  if (r.result === 'missing_var') return refus(422, 'variable de template toujours manquante', { missing: r.missing });
+  if (r.result === 'conflict') return refus(409, 'destinataire déjà repris');
+  // 🔴 Une campagne ni en cours ni terminée : son run enverrait toute son attente, ou rien (`src/campaign/renvoi.ts`).
+  if (r.result === 'campagne_fermee') return refus(409, raisonDuRenvoiFerme(r.statut, r.webhookId), { code: 'campagne_fermee' });
+  // queued : enfile un run (le destinataire redevenu pending est renvoyé par runCampaign avec les valeurs corrigées).
+  await enfilerRunDeCampagne(deps, tenant, campaignId);
+  return { ok: true, valeur: { enqueued: true, recipientId } };
+}
+
+/**
+ * Enfile le run d'une campagne, avec son expiration (sinon un run long expiré serait rejoué en parallèle) et le groupe de
+ * son espace (un renvoi ne doit pas échapper au plafond par espace) : le renvoi, et sa reprise au oui (B10, livraison 5a).
+ */
+export async function enfilerRunDeCampagne(deps: DepsLancement, tenant: string, campaignId: string): Promise<void> {
+  const expireInSeconds = await expirationDuRun(deps, campaignId);
+  await deps.queue.enqueue('campaign-run', { campaignId }, { ...(expireInSeconds ? { expireInSeconds } : {}), groupId: tenant });
+}
+
 /** Routes de campagne : lecture (liste/détail/numéros), création et déclenchement du run. */
 export function registerCampaigns(app: FastifyInstance, deps: CampaignRouteDeps, garde: Guard, limiteCouteuse?: PreHandler): void {
   const opts = { preHandler: garde };
@@ -210,15 +291,14 @@ export function registerCampaigns(app: FastifyInstance, deps: CampaignRouteDeps,
     // les deux formes explicites, tout le reste (y compris 'false', '0', 'oui') vaut « campagnes actives ».
     const q = (req.query ?? {}) as { archived?: unknown };
     const archived = q.archived === '1' || q.archived === 'true';
-    return reply.code(200).send({ campaigns: await deps.repo.listCampaignSummaries(tenant, { archived }) });
+    return reply.code(200).send({ campaigns: await listerCampagnes(deps, tenant, archived) });
   });
 
   app.get('/tenants/:tenantId/campaigns/:campaignId', opts, async (req, reply) => {
     const tenant = espaceVerifie(req);
     const { campaignId } = req.params as { campaignId: string };
-    const detail = await deps.repo.getCampaignDetail(campaignId, tenant);
-    if (!detail) return reply.code(404).send({ error: 'campagne inconnue' });
-    return reply.code(200).send(detail);
+    const r = await detailCampagne(deps, tenant, campaignId);
+    return r.ok ? reply.code(200).send(r.valeur) : reply.code(r.statut).send(corpsDuRefus(r));
   });
 
   app.get('/tenants/:tenantId/phone-numbers', opts, async (req, reply) => {
@@ -298,16 +378,8 @@ export function registerCampaigns(app: FastifyInstance, deps: CampaignRouteDeps,
   app.post('/tenants/:tenantId/campaigns/:campaignId/recipients/:recipientId/retry', opts, async (req, reply) => {
     const authTenant = espaceVerifie(req);
     const { campaignId, recipientId } = req.params as { campaignId: string; recipientId: string };
-    const r = await deps.repo.resetRecipientForRetry(authTenant, campaignId, recipientId);
-    if (r.result === 'not_found') return reply.code(404).send({ error: 'destinataire inconnu' });
-    if (r.result === 'not_retryable') return reply.code(409).send({ error: 'destinataire non renvoyable (pas un échec de variable de template)' });
-    if (r.result === 'missing_var') return reply.code(422).send({ error: 'variable de template toujours manquante', missing: r.missing });
-    if (r.result === 'conflict') return reply.code(409).send({ error: 'destinataire déjà repris' });
-    // queued : enfile un run (le destinataire redevenu pending est renvoyé par runCampaign avec les valeurs corrigées).
-    const expireInSeconds = await expirationDuRun(deps, campaignId);
-    // Même groupe que partout ailleurs : un renvoi de destinataire ne doit pas échapper au plafond par espace.
-    await deps.queue.enqueue('campaign-run', { campaignId }, { ...(expireInSeconds ? { expireInSeconds } : {}), groupId: authTenant });
-    return reply.code(202).send({ enqueued: true, recipientId });
+    const r = await renvoyerDestinataire(deps, authTenant, campaignId, recipientId);
+    return r.ok ? reply.code(202).send(r.valeur) : reply.code(r.statut).send(corpsDuRefus(r));
   });
 
   /**
@@ -343,9 +415,8 @@ export function registerCampaigns(app: FastifyInstance, deps: CampaignRouteDeps,
   app.post('/tenants/:tenantId/campaigns/:campaignId/stop', opts, async (req, reply) => {
     const tenant = espaceVerifie(req);
     const { campaignId } = req.params as { campaignId: string };
-    const ok = await deps.repo.stopWebhookCampaign(campaignId, tenant);
-    if (!ok) return reply.code(404).send({ error: 'campagne non arrêtable' });
-    return reply.code(200).send({ stopped: true, campaignId });
+    const r = await arreterCampagne(deps, tenant, campaignId);
+    return r.ok ? reply.code(200).send(r.valeur) : reply.code(r.statut).send(corpsDuRefus(r));
   });
 
   // Archivage : masque la campagne de la liste sans rien effacer. Les trois routes ci-dessous contrôlent
@@ -353,23 +424,15 @@ export function registerCampaigns(app: FastifyInstance, deps: CampaignRouteDeps,
   app.post('/tenants/:tenantId/campaigns/:campaignId/archive', opts, async (req, reply) => {
     const tenant = espaceVerifie(req);
     const { campaignId } = req.params as { campaignId: string };
-    if (!(await deps.repo.campaignBelongsTo(campaignId, tenant))) {
-      return reply.code(404).send({ error: 'campagne inconnue' });
-    }
-    // Archiver une campagne déjà archivée n'est pas une erreur : l'état visé est atteint, on répond 200 sans
-    // réécrire l'horodatage (la garde `archived_at is null` du store s'en charge).
-    await deps.repo.archiveCampaign(campaignId, tenant);
-    return reply.code(200).send({ archived: true, campaignId });
+    const r = await archiverCampagne(deps, tenant, campaignId, true);
+    return r.ok ? reply.code(200).send(r.valeur) : reply.code(r.statut).send(corpsDuRefus(r));
   });
 
   app.post('/tenants/:tenantId/campaigns/:campaignId/unarchive', opts, async (req, reply) => {
     const tenant = espaceVerifie(req);
     const { campaignId } = req.params as { campaignId: string };
-    if (!(await deps.repo.campaignBelongsTo(campaignId, tenant))) {
-      return reply.code(404).send({ error: 'campagne inconnue' });
-    }
-    await deps.repo.unarchiveCampaign(campaignId, tenant);
-    return reply.code(200).send({ archived: false, campaignId });
+    const r = await archiverCampagne(deps, tenant, campaignId, false);
+    return r.ok ? reply.code(200).send(r.valeur) : reply.code(r.statut).send(corpsDuRefus(r));
   });
 
   // 🔴 Suppression définitive, réservée aux campagnes qui n'ont jamais rien envoyé : une campagne partie porte
@@ -377,13 +440,7 @@ export function registerCampaigns(app: FastifyInstance, deps: CampaignRouteDeps,
   app.delete('/tenants/:tenantId/campaigns/:campaignId', opts, async (req, reply) => {
     const tenant = espaceVerifie(req);
     const { campaignId } = req.params as { campaignId: string };
-    if (!(await deps.repo.campaignBelongsTo(campaignId, tenant))) {
-      return reply.code(404).send({ error: 'campagne inconnue' });
-    }
-    const deleted = await deps.repo.deleteDraftCampaign(campaignId, tenant);
-    if (!deleted) {
-      return reply.code(409).send({ error: 'campagne déjà lancée : elle ne peut être qu\'archivée' });
-    }
-    return reply.code(200).send({ deleted: true, campaignId });
+    const r = await supprimerCampagne(deps, tenant, campaignId);
+    return r.ok ? reply.code(200).send(r.valeur) : reply.code(r.statut).send(corpsDuRefus(r));
   });
 }

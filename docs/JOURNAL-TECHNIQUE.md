@@ -5,6 +5,51 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-11-28 : CSM virtuel, lot I (B10, livraison 5a) : Claude gère les campagnes et prépare le renvoi à un destinataire
+
+Plan : `docs/superpowers/plans/2026-11-26-csm-lot1-i-reste-du-lot.md`, livraison 5 (les campagnes), premier temps (5a, la
+gestion des campagnes) ; les critères d'audience que la cible MCP ne pose pas encore (5b) suivent.
+
+**Cinq outils, les offres qui ont la console** (`src/mcp/outils-campagnes-gestion.ts`) : lister les campagnes, ou celles
+de l'archive (`list_campaigns`, bornée à 50 par défaut et 200 au plus, avec leur total : chaque envoi à une personne, une
+commande Shopify comprise, est une campagne), en lire une (`get_campaign` : sa chaîne, ses variables, ses compteurs et ses
+échecs d'envoi ou de remise, cent au plus, en signalant ceux qui se renvoient), l'archiver ou la sortir de l'archive
+(`archive_campaign`), supprimer une campagne qui n'a rien envoyé (`delete_campaign`), toutes deux au nom d'une personne, et
+préparer le renvoi à un destinataire en échec d'une variable de modèle (`retry_campaign_recipient`). `control_campaign`
+arrête aussi pour de bon une campagne au fil de l'eau (`stop`). Les logiques des routes sont extraites (`listerCampagnes`,
+`detailCampagne`, `arreterCampagne`, `archiverCampagne`, `supprimerCampagne`, `renvoyerDestinataire`,
+`enfilerRunDeCampagne`), sans changement de comportement pour ces routes, hors la garde ci-dessous.
+
+**Le renvoi part au oui** : une action neuve du oui de mise en ligne (`renvoi_destinataire`, `src/mise-en-ligne/envois.ts`),
+qu'un administrateur clique sur une page qui dit ce qui part. Elle ne garde aucune donnée de contact (des identifiants, la
+campagne, son modèle, l'erreur de Meta), relit le destinataire au clic (repris depuis, ou variable toujours manquante, rien
+ne part), et une reprise après une coupure ne renvoie rien deux fois : elle enfile seulement de nouveau le run qu'une
+coupure aurait perdu, que le verrou d'exécution rend sans effet s'il n'y a rien en attente.
+
+**La relecture indépendante : un rouge, corrigé avant le push, et qui valait aussi pour la console.** Renvoyer à un
+destinataire le remet en attente puis enfile un run de SA campagne ; or un run envoie toute l'attente, et il relance une
+campagne en brouillon, programmée ou échouée (`run-job.ts` ne refuse que la pause et l'arrêt d'une campagne au fil de
+l'eau). Une campagne coupée par la déconnexion de son numéro, puis ce numéro reconnecté, aurait envoyé ses trois mille
+destinataires en attente sur un clic qui en annonçait un. La règle vit désormais dans `src/campaign/renvoi.ts` : un renvoi
+ne part que d'une campagne en cours ou terminée (hors campagne au fil de l'eau arrêtée), posée dans `resetRecipientForRetry`
+(le bouton « Corriger + renvoyer » de la console, le oui de Claude et sa reprise y passent), au relevé et à l'exécution du
+oui ; ailleurs, le refus dit pourquoi et quoi faire. Corrigés aussi : le relevé lisait le détail entier de la campagne,
+plafonné à 500 destinataires, il lit une ligne dédiée (`lireRenvoi`) ; `get_campaign` oubliait les échecs de remise et
+disait renvoyables une ligne purgée ou l'échec d'une campagne en pause ; `list_campaigns` n'avait pas de borne ; l'arrêt
+définitif était mal classé, et ses descriptions (comme celle de la suppression) ne disaient pas qu'il ne se défait pas ;
+les trois codes renvoyables sont décrits (un 132000 se corrige dans le modèle, pas sur la fiche) ; le récapitulatif ne
+montre plus de parenthèses vides ; l'identifiant du destinataire ne porte plus le nom de la clé que la purge des envois
+retire. Le reste est au `todo.md`, dont les relances automatiques, qui ont la même exposition hors de ce lot.
+
+Dix routes quittent les `aFaire` de la parité (les brouillons du formulaire de campagne sont une plomberie d'écran) ; les
+tarifs comptent 159 outils en Pro et en Business, 160 en Entreprise. Aucune migration.
+
+Preuves : 30 mutations nommées, toutes rouges (une restait verte : la relecture de la campagne à l'exécution doublait la
+garde du renvoi commun, par où la reprise passe aussi ; retirée). Le test d'intégration du renvoi joué sur le banc PGlite,
+garde comprise. Dans la copie de travail : typecheck et lint, l'auto-attaque, la suite racine et celle de la console ; sur
+l'arbre fusionné avec les pairs, avant le push : typecheck, lint, auto-attaque, les tests ciblés et la suite de la console.
+L'essai réel suit le déploiement.
+
 ## 2026-11-28 : CSM virtuel, lot I (B10, livraison 4c) : Claude déclare, importe et règle les serveurs MCP des agents
 
 Plan : `docs/superpowers/plans/2026-11-26-csm-lot1-i-reste-du-lot.md`, livraison 4 (les connecteurs), troisième temps

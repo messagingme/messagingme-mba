@@ -832,8 +832,15 @@ describe('serveur MCP : cohérence du catalogue', () => {
     const lance = OUTILS.find((o) => o.nom === 'launch_campaign')!;
     expect(lance.exigePersonne).toBe(true);
     expect(lance.entree.required).toEqual(['campaign_id', 'go_live_id']);
+    // La gestion des campagnes (lot 1 du CSM virtuel, B10, livraison 5a, plan 2026-11-26-csm-lot1-i-reste-du-lot.md) : les
+    // lister, en lire une, l'archiver, supprimer un brouillon, et préparer le renvoi à un destinataire en échec, qui part
+    // sur le clic d'un admin comme tout envoi.
     const campagnes = OUTILS.map((o) => o.nom).filter((n) => /campaign|campagne|broadcast/i.test(n)).sort();
-    expect(campagnes).toEqual(['control_campaign', 'get_campaign_stats', 'launch_campaign', 'prepare_campaign']);
+    expect(campagnes).toEqual([
+      'archive_campaign', 'control_campaign', 'delete_campaign', 'get_campaign', 'get_campaign_stats', 'launch_campaign',
+      'list_campaigns', 'prepare_campaign', 'retry_campaign_recipient',
+    ]);
+    expect(OUTILS.find((o) => o.nom === 'retry_campaign_recipient')!.exigePersonne).toBe(true);
     const freins = OUTILS.find((o) => o.nom === 'control_campaign')!;
     expect(freins.exigePersonne).toBe(true);
     expect(freins.annotations.openWorldHint).toBe(false);
@@ -1011,6 +1018,11 @@ describe('serveur MCP : cohérence du catalogue', () => {
       launch_campaign: [true, true, true],
       // Les freins et la reprise (2026-10-22) : rien ne part chez un tiers ; chaque reprise préparée fait un nouveau oui.
       control_campaign: [true, false, false],
+      // La gestion des campagnes (B10, livraison 5a) : archiver et supprimer reposent un état, rien ne sort de l'espace ;
+      // chaque renvoi préparé fait un nouveau oui, et rien ne part avant le clic.
+      archive_campaign: [true, true, false],
+      delete_campaign: [true, true, false],
+      retry_campaign_recipient: [true, false, false],
       // La suppression en masse (2026-10-26) : l'aperçu n'efface rien et prépare un nouveau oui à chaque appel ; le clic
       // efface (B8), l'outil rend toujours le même bilan et une reprise n'efface que ce qui reste ; la purge retire les
       // contacts de la liste de l'agent de Meta, chez Meta.
@@ -1219,6 +1231,9 @@ const FONCTION_DES_OUTILS: Readonly<Record<string, string>> = {
   find_contacts: 'console', tag_contacts: 'console', prepare_campaign: 'console', launch_campaign: 'console',
   // Les freins et la reprise (2026-10-22) : la même offre que le lancement, comme dans la console.
   control_campaign: 'console',
+  // La gestion des campagnes (CSM, B10, livraison 5a) : la fonction console, comme les campagnes.
+  list_campaigns: 'console', get_campaign: 'console', archive_campaign: 'console', delete_campaign: 'console',
+  retry_campaign_recipient: 'console',
   // Les champs (2026-10-20) : remplir un champ en masse est une action de la console ; lister et créer suivent l'API.
   set_contact_field: 'console',
   // Les scénarios par leur recette (2026-11-02) : la fonction qui garde les scénarios de la console.

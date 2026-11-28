@@ -192,6 +192,7 @@ const demandeDe = (g: ActionGardee): DemandeAction => {
     case 'poussee_optout': return { type: 'poussee_optout', requete: g.requete };
     case 'effacement_messages': return { type: 'effacement_messages', conversation: g.conversation };
     case 'suppression_agent': return { type: 'suppression_agent', agent: g.agent };
+    case 'renvoi_destinataire': return { type: 'renvoi_destinataire', campagne: g.campagne, destinataireId: g.destinataireId };
   }
 };
 
@@ -251,6 +252,7 @@ async function recapitulatifDe(deps: DepsMisesEnLigne, tenant: string, gardees: 
       case 'poussee_optout':
       case 'effacement_messages':
       case 'suppression_agent':
+      case 'renvoi_destinataire':
         lignes.push(...recapitulatifEnvoi(g));
         break;
     }
@@ -274,7 +276,7 @@ export function vueDe(l: LigneMiseEnLigne): VueMiseEnLigne {
       type: a.type,
       nom: a.nom,
       ...('scenario' in a ? { scenario: a.scenario } : {}),
-      ...(a.type === 'campagne' ? { campagne: a.campagne } : {}),
+      ...(a.type === 'campagne' || a.type === 'renvoi_destinataire' ? { campagne: a.campagne } : {}),
       ...(a.type === 'effacement_messages' ? { conversation: a.conversation } : {}),
       ...(a.type === 'restaurer' ? { version: a.version } : {}),
       resultat: l.resultat[i] ?? null,
@@ -441,6 +443,8 @@ function fonctionDe(a: ActionGardee): Fonction | null {
     case 'suppression_agent':
       return null;
     case 'campagne':
+    // Le renvoi à un destinataire (B10, livraison 5a) : une campagne, donc la console, comme son bouton.
+    case 'renvoi_destinataire':
       return 'console';
     case 'effacement_messages':
       return 'inbox';

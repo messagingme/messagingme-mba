@@ -42,6 +42,7 @@ import { OUTILS_NUMERO, type DepsNumeroMcp } from './outils-numero';
 import { OUTILS_PREREQUIS, type DepsPrerequisMcp } from './outils-prerequis';
 import { OUTILS_MODELES, type DepsModelesMcp } from './outils-modeles';
 import { OUTILS_CAMPAGNES, type DepsCampagnesMcp } from './outils-campagnes';
+import { OUTILS_GESTION_CAMPAGNES } from './outils-campagnes-gestion';
 import { OUTILS_CHAMPS, type DepsChampsMcp } from './outils-champs';
 import { OUTILS_FICHES, type DepsFichesMcp } from './outils-fiches';
 import { OUTILS_INBOX, type DepsInboxMcp } from './outils-inbox';
@@ -1214,6 +1215,7 @@ export const OUTILS: OutilMcp[] = [
   ...OUTILS_MODELES,
   // Les campagnes depuis l'assistant (2026-10-20) : leur fichier, `src/mcp/outils-campagnes.ts`.
   ...OUTILS_CAMPAGNES,
+  ...OUTILS_GESTION_CAMPAGNES,
   // La suppression de contacts en masse (2026-10-26) : `src/mcp/outils-suppression.ts`.
   ...OUTILS_SUPPRESSION,
   // Les champs depuis l'assistant (2026-10-20) : `src/mcp/outils-champs.ts`.

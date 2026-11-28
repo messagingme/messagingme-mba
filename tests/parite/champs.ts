@@ -243,6 +243,12 @@ export const CHAMPS: Readonly<Record<string, Corps>> = {
   'POST /campaigns/:campaignId/run': A_LA_MAIN,
   'POST /campaigns/:campaignId/pause': SANS_CORPS,
   'POST /campaigns/:campaignId/cancel-schedule': SANS_CORPS,
+  // La gestion des campagnes (B10, livraison 5a) : l'adresse dit tout.
+  'POST /campaigns/:campaignId/recipients/:recipientId/retry': SANS_CORPS,
+  'POST /campaigns/:campaignId/stop': SANS_CORPS,
+  'POST /campaigns/:campaignId/archive': SANS_CORPS,
+  'POST /campaigns/:campaignId/unarchive': SANS_CORPS,
+  'DELETE /campaigns/:campaignId': SANS_CORPS,
 
   // Les scénarios
   'POST /workflows': A_LA_MAIN,

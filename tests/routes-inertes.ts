@@ -641,6 +641,9 @@ export const envoisAuOuiInertes: DepsEnvoisAuOui = {
     repo: {
       etatPourConfirmation: neDevraitPasEtreAppelee('envois.campagnes.etatPourConfirmation'),
       pauseDe: neDevraitPasEtreAppelee('envois.campagnes.pauseDe'),
+      // Le renvoi à un destinataire (B10, livraison 5a).
+      lireRenvoi: neDevraitPasEtreAppelee('envois.campagnes.lireRenvoi'),
+      resetRecipientForRetry: neDevraitPasEtreAppelee('envois.campagnes.resetRecipientForRetry'),
     },
   } as unknown as DepsEnvoisAuOui['campagnes'],
   individuels: {
@@ -1073,6 +1076,12 @@ export const mcpCampagnesInertes: Pick<DepsMcp, 'campagnes'> = {
         createWithRecipients: neDevraitPasEtreAppelee('campagnes.createWithRecipients'),
         deleteDraftCampaign: neDevraitPasEtreAppelee('campagnes.deleteDraftCampaign'),
         cancelSchedule: neDevraitPasEtreAppelee('campagnes.cancelSchedule'),
+        // La gestion des campagnes (B10, livraison 5a).
+        listCampaignSummaries: async () => [],
+        getCampaignDetail: async () => null,
+        stopWebhookCampaign: neDevraitPasEtreAppelee('campagnes.stopWebhookCampaign'),
+        archiveCampaign: neDevraitPasEtreAppelee('campagnes.archiveCampaign'),
+        unarchiveCampaign: neDevraitPasEtreAppelee('campagnes.unarchiveCampaign'),
         etatPourConfirmation: async () => null,
         pauseDe: async () => null,
         apercuDestinataires: async () => [],

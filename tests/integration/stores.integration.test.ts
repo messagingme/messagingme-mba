@@ -1014,6 +1014,17 @@ describe.skipIf(!url)('adaptateurs Postgres (Supabase)', () => {
     const rid = (await pool.query<{ id: string }>(`select id from campaign_recipients where campaign_id = $1`, [cId])).rows[0]!.id;
     await pool.query(`update campaign_recipients set status='failed', error='131009 x', error_code=131009 where id=$1`, [rid]);
 
+    // 🔴 Une campagne en brouillon (le statut que pose `insertCampaign`) : son run enverrait toute son attente, le renvoi est
+    // refusé sans rien toucher (B10, livraison 5a, `src/campaign/renvoi.ts`). La lecture du relevé le dit ; terminée, il s'ouvre.
+    expect(await repo.resetRecipientForRetry(tenantId, cId, rid)).toEqual({ result: 'campagne_fermee', statut: 'draft', webhookId: null });
+    expect((await pool.query<{ status: string }>(`select status from campaign_recipients where id=$1`, [rid])).rows[0]!.status).toBe('failed');
+    expect(await repo.lireRenvoi(tenantId, cId, rid)).toEqual({
+      campagne: { nom: 'retry', modele: 't', langue: 'fr', statut: 'draft', webhookId: null },
+      destinataire: { statut: 'failed', erreur: '131009 x', code: 131009, anonyme: false },
+    });
+    expect(await repo.lireRenvoi('00000000-0000-0000-0000-000000000000', cId, rid)).toBeNull();
+    await pool.query(`update campaigns set status = 'completed' where id = $1`, [cId]);
+
     // Variable TOUJOURS manquante -> missing_var, aucun reset (on ne renverrait que le même 131009).
     expect(await repo.resetRecipientForRetry(tenantId, cId, rid)).toEqual({ result: 'missing_var', missing: [1] });
     expect((await pool.query<{ status: string }>(`select status from campaign_recipients where id=$1`, [rid])).rows[0]!.status).toBe('failed');

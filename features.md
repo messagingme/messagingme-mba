@@ -6584,7 +6584,20 @@ chemin pour elle. Chacun devient un outil, qui appelle la fonction du bouton de 
   aucun refus ne renvoie vers une nouvelle préparation, qui écrirait à tout le monde, pas même quand la campagne a
   repris entre-temps (par le balayage ou dans la console). Le récapitulatif de reprise dit pourquoi la campagne s'est
   arrêtée (une pause pour la qualité du numéro demande de la vérifier d'abord) ; une pause qu'un autre geste lève
-  (numéro délié, abonnement impayé) ne se reprend pas par Claude.
+  (numéro délié, abonnement impayé) ne se reprend pas par Claude. Il arrête aussi pour de bon une campagne au fil de
+  l'eau (elle ne prend plus d'arrivants, son historique reste).
+- **La gestion des campagnes** (2026-11-28, les offres qui ont la console) : lister les campagnes et leur statut, ou
+  celles de l'archive (`list_campaigns`), en lire une (`get_campaign` : sa chaîne, ses variables, ses compteurs et ses
+  destinataires en échec, en signalant ceux qui se renvoient), l'archiver ou la sortir de l'archive (`archive_campaign`),
+  supprimer une campagne qui n'a rien envoyé (`delete_campaign` ; une campagne partie s'archive), et préparer le renvoi à
+  un destinataire en échec d'une variable de modèle, une fois sa fiche corrigée (`retry_campaign_recipient`). 🔴 Le renvoi
+  fait partir un message : il part sur le clic d'un administrateur, sur une page qui dit ce qui part, comme tout envoi
+  depuis Claude ; si une variable manque toujours sur la fiche, rien ne part et le clic le dit. 🔴 Un renvoi ne part que
+  d'une campagne en cours ou terminée, depuis Claude comme par le bouton « Corriger + renvoyer » de la console : ailleurs
+  (un brouillon, une campagne programmée, en pause, échouée, ou au fil de l'eau arrêtée), il est refusé avec sa raison,
+  parce que le renvoi relance la campagne, qui aurait envoyé toute sa file d'attente ou rien. La liste des campagnes se
+  borne (50 par défaut, 200 au plus, avec leur total) : chaque envoi à une personne, une commande Shopify comprise, en
+  est une.
 - **Les limites d'une conversation d'un agent IA** (`set_agent_limits`, 2026-10-23) : le nombre de réponses, d'actions
   et le crédit qu'une conversation peut dépenser (sans limite par défaut), les mêmes que l'onglet Périmètre de l'agent.
   `get_agent` les rend. Claude ne les change qu'à la demande de la personne, et le changement est signé de son nom.
