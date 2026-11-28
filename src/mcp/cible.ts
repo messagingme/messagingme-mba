@@ -4,14 +4,18 @@ import { parseBulkTarget } from '../http/contacts';
 import { estUuid } from '../http/scope';
 import { CLES_FILTRABLES, estCleFiltrable, operateursDuChamp } from '../crm/filtre-fiche';
 import { champFiche } from '../crm/champs-fiche';
-import { FiltreContactInvalide, MAX_FIELD_FILTERS, MAX_TAGS } from '../crm/contact-filters';
+import { FiltreContactInvalide, MAX_FIELD_FILTERS, MAX_FIELD_KEY, MAX_FIELD_VALUE, MAX_TAGS } from '../crm/contact-filters';
+import { canonicalizeFieldValue } from '../crm/fields';
+import type { UserFieldType } from '../crm/types';
 import { LONGUEUR_MAX_ETIQUETTE } from '../crm/poser-etiquette';
-import { OPERATEURS_FICHE_SEULS } from '../../web/lib/partage/contact-filters';
+import { CONTACT_FIELD_OPS, OPERATEURS_FICHE_SEULS } from '../../web/lib/partage/contact-filters';
+import { NIVEAUX_RISQUE } from '../../web/lib/partage/risque';
+import { SOCLE_FIELDS } from '../../web/lib/partage/champs';
 import { corpsRefusFonction } from '../offres/refus';
 import type { Fonction } from '../offres/offres';
 import type { ProprieteEntree } from './outils';
 import { RefusOutil } from './saisie';
-import { BORNES_SEGMENTS, CLES_SEGMENT, MOTIF_ID_COLLECTION, OP_SEGMENT, type CleSegment, RAPPORTS_ANALYSE_COMMANDE,
+import { BORNES_SEGMENTS, CLES_SEGMENT, MOTIF_ID_COLLECTION, OP_SEGMENT, type CleSegment, RAPPORTS_ANALYSE_COMMANDE, estCleSegment,
 } from '../../web/lib/partage/segments';
 import type { SuiviSegments } from '../crm/segments';
 
@@ -26,6 +30,12 @@ import type { SuiviSegments } from '../crm/segments';
  *   construite dessus partirait à tout l'espace) ;
  * - ce qui dépasse un plafond est refusé, jamais tronqué (un filtre jeté élargit l'audience) ;
  * - l'analyse exige la fonction `analyse` (l'Entreprise), avec le lien de l'offre.
+ * Les critères de base du mini-CRM (B10, livraison 5b) : l'exclusion d'étiquettes, le préfixe et les chiffres du numéro,
+ * le nom, les injoignables, le risque et les champs personnalisés. 🔴 Là où `buildContactFilters` JETTE une valeur mal
+ * formée (une étiquette vide, une joignabilité inconnue, un opérateur de champ inconnu qui retombe sur `eq`), la cible la
+ * REFUSE : une exclusion jetée élargit l'audience. Une exclusion SEULE est refusée aussi (elle viserait presque tout
+ * l'espace, comme « n'a pas acheté » seul), une étiquette d'exclusion doit exister dans l'espace (mal orthographiée, elle
+ * n'exclurait personne), et un champ aussi (sur une clé inconnue, « vide » viserait tout le monde).
  */
 
 /** Identifiants par appel : de quoi étiqueter les contacts de quelques centaines de conversations par passage (spec, choix 7). */
@@ -41,8 +51,20 @@ export interface DepsCibleMcp {
     contactIdsForTarget(tenantId: string, target: BulkTarget, limite?: number): Promise<string[]>;
     /** La boutique de l'espace : sans elle, un critère de commande est refusé. */
     suiviSegments(tenantId: string): Promise<SuiviSegments>;
+    /** Parmi ces étiquettes, celles que l'espace ne connaît pas (ni déclarées, ni portées) : une exclusion inconnue est refusée. */
+    etiquettesInconnues(tenantId: string, noms: string[]): Promise<string[]>;
   };
+  /** Les champs personnalisés déclarés (B10, livraison 5b) : un filtre `fields` sur une clé inconnue est refusé, et la valeur
+   *  comparée prend la forme du stockage de son type. */
+  champs: { list(tenantId: string): Promise<ReadonlyArray<{ key: string; type: UserFieldType }>> };
 }
+
+/** Les critères qui ne font qu'exclure : seuls, ils viseraient presque tout l'espace (B10, livraison 5b). Un filtre de
+ *  `fields` en `not_contains` exclut aussi : il est retiré de la sélection de la même façon. `empty` sélectionne, lui :
+ *  « les contacts sans ville » est une cible, que le compte montre avant toute campagne. */
+const EXCLUSIONS = ['tags_exclude', 'exclude_unreachable'] as const;
+/** Les opérateurs d'un champ personnalisé qui comparent une valeur : sans elle, `contains` viserait tout le monde. */
+const OPERATEURS_A_VALEUR: ReadonlySet<string> = new Set(['eq', 'contains', 'not_contains']);
 
 const OPERATEURS_ANALYSE = [...OPERATEURS_FICHE_SEULS, 'empty', 'not_empty'];
 
@@ -278,7 +300,64 @@ export const CHAMPS_CIBLE_FILTRES: Record<string, ProprieteEntree> = {
       + `${MAX_FIELD_FILTERS} filters at most in all, the orders, spent, days_since_last_order, bought, not_bought, `
       + 'days_since_product, collections, shopify_tags, shopify_segments, wrote_without_order, clicked_without_order, order_vs_analysis, '
       + 'active_within_days, inactive_for_days, replied_within_days, clicked_within_days, clicked_without_reply_days and '
-      + 'countries criteria included.',
+      + 'countries criteria and the fields filters included.',
+  },
+  // Les critères de base du mini-CRM (B10, livraison 5b), annoncés avec les bornes que `lireCibleMcp` applique.
+  tags_exclude: {
+    type: 'array', minItems: 1, maxItems: MAX_TAGS, items: { type: 'string', minLength: 1, maxLength: LONGUEUR_MAX_ETIQUETTE, pattern: '\\S' },
+    description: 'Contacts carrying AT LEAST ONE of these Messaging Me tags are left out. Each tag must exist in the workspace '
+      + '(list_tags): a misspelled one would leave out nobody, so it is refused. An exclusion never targets alone: '
+      + 'combined with at least one criterion that selects (tags, opt_in, a segment, phone_prefix, risk, fields...).',
+  },
+  phone_prefix: {
+    type: 'string', pattern: '^\\+[1-9][0-9]{0,14}$',
+    description: 'Contacts whose number starts with this international prefix, with its +: any prefix, where countries takes '
+      + 'a whole country. One prefix per target: +336 reaches the French mobiles in 06 only, those in 07 are +337.',
+  },
+  phone_contains: {
+    type: 'string', pattern: '^[0-9]{2,15}$',
+    description: 'Contacts whose number contains these digits, combined with the other criteria (search_contacts looks them up alone).',
+  },
+  name_search: {
+    type: 'string', minLength: 1, maxLength: 100, pattern: '\\S',
+    description: 'Contacts whose WhatsApp profile name contains this text, combined with the other criteria (search_contacts '
+      + 'looks it up alone). Not the prenom and nom_de_famille fields of the record: filter them with fields. % and _ are '
+      + 'searched as such, never as wildcards.',
+  },
+  exclude_unreachable: {
+    type: 'boolean',
+    description: 'true leaves out the contacts known as unreachable on WhatsApp (a send already failed for lack of WhatsApp); '
+      + 'the unknown ones stay. An exclusion never targets alone, like tags_exclude.',
+  },
+  risk: {
+    type: 'string', enum: [...NIVEAUX_RISQUE],
+    description: 'The disengagement risk, computed each night, as the Contacts page filters it: faible, moyen or eleve; inconnu '
+      + 'is a computation that could observe nothing (nothing delivered in 90 days). A contact never computed is in no level.',
+  },
+  fields: {
+    type: 'array', minItems: 1, maxItems: MAX_FIELD_FILTERS,
+    items: {
+      type: 'object',
+      properties: {
+        field: {
+          type: 'string', minLength: 1, maxLength: MAX_FIELD_KEY, pattern: '\\S',
+          description: `The key of a field of the contact record: a custom field of the workspace (list_fields), or ${SOCLE_FIELDS.map((s) => s.key).join(', ')}.`,
+        },
+        op: {
+          type: 'string', enum: [...CONTACT_FIELD_OPS],
+          description: 'eq, contains, not_contains (they compare a value), empty or not_empty. not_contains only leaves out: never alone, like tags_exclude.',
+        },
+        value: {
+          type: 'string', minLength: 1, maxLength: MAX_FIELD_VALUE, pattern: '\\S',
+          description: 'For eq, contains and not_contains: the text compared, not empty, % and _ searched as such. A yes/no field '
+            + 'takes true or false (oui and non are read); a date field compares its stored form, 2026-11-28 or a part of it.',
+        },
+      },
+      required: ['field', 'op'],
+      additionalProperties: false,
+    },
+    description: 'Filters on the fields of the contact record (custom fields: list_fields), as the Contacts page does. '
+      + `${MAX_FIELD_FILTERS} filters at most with analysis and the segments. A field the workspace does not know is refused.`,
   },
   ...CHAMPS_CIBLE_SEGMENTS,
 };
@@ -312,7 +391,7 @@ export async function lireCibleMcp(
 ): Promise<BulkTarget> {
   const parContacts = present(args.contact_ids);
   const parConversations = present(args.conversation_ids);
-  const parFiltres = ['tags', 'tag_mode', 'opt_in', 'analysis', ...CLES_SEGMENTS].some((k) => present(args[k]));
+  const parFiltres = ['tags', 'tag_mode', 'opt_in', 'analysis', ...CLES_SEGMENTS, ...CLES_DE_BASE].some((k) => present(args[k]));
 
   if (parContacts || parConversations) {
     if (!opts.identifiants) throw new RefusOutil('cet outil cible par étiquettes, consentement ou analyse, pas par identifiants', 'invalid_args');
@@ -353,16 +432,18 @@ export async function lireCibleMcp(
   });
 
   const segments = await lireSegmentsMcp(args, deps, tenantId);
+  const base = await lireCriteresDeBase(args, deps, tenantId);
   // Jamais tronqué : un filtre jeté élargirait l'audience.
-  if (fieldFilters.length + segments.length > MAX_FIELD_FILTERS) {
-    throw new RefusOutil(`${MAX_FIELD_FILTERS} filtres au plus, analyse et critères d’achats, d’activité et de pays compris`, 'invalid_args');
+  if (fieldFilters.length + segments.length + base.champs.length > MAX_FIELD_FILTERS) {
+    throw new RefusOutil(`${MAX_FIELD_FILTERS} filtres au plus, analyse, champs personnalisés et critères d’achats, d’activité et de pays compris`, 'invalid_args');
   }
   let cible: BulkTarget | null;
   try {
     cible = parseBulkTarget({
       filters: {
         tags: Array.isArray(tags) ? tags : [], tagMode: args.tag_mode === 'any' ? 'or' : 'and', optIn: args.opt_in,
-        fieldFilters: [...fieldFilters, ...segments],
+        ...base.filtres,
+        fieldFilters: [...fieldFilters, ...segments, ...base.champs],
       },
     });
   } catch (e) {
@@ -370,11 +451,115 @@ export async function lireCibleMcp(
     if (e instanceof FiltreContactInvalide) throw new RefusOutil(e.message, 'invalid_args');
     throw e;
   }
-  // 🔴 Une cible sans critère n'est JAMAIS « tout le monde » ici, contrairement au « tout sélectionner » de la console.
-  if (cible === null || !('filters' in cible) || !filtersActive(cible.filters)) {
-    throw new RefusOutil(`précisez au moins un critère : tags, opt_in, analysis, ${CLES_SEGMENTS.join(', ')}, ou une liste de contact_ids ou de conversation_ids`, 'invalid_args');
+  // 🔴 Une cible sans critère n'est JAMAIS « tout le monde » ici, contrairement au « tout sélectionner » de la console ; et
+  // une exclusion seule (« tous sauf » : des étiquettes, les injoignables, un champ qui « ne contient pas ») non plus :
+  // elle viserait presque tout l'espace (B10, livraison 5b).
+  const selection = cible !== null && 'filters' in cible
+    ? {
+      ...cible.filters, tagsExclude: undefined, joignabiliteWhatsApp: undefined,
+      fieldFilters: cible.filters.fieldFilters?.filter((f) => f.op !== 'not_contains'),
+    }
+    : null;
+  if (cible === null || !('filters' in cible) || !filtersActive(cible.filters) || selection === null || !filtersActive(selection)) {
+    const exclusion = EXCLUSIONS.some((k) => present(args[k])) || base.champs.some((c) => c.op === 'not_contains');
+    throw new RefusOutil(`${exclusion ? 'une exclusion seule viserait presque tout l’espace : ' : ''}précisez au moins un critère qui sélectionne : tags, opt_in, analysis, `
+      + `${[...CLES_SEGMENTS, ...CLES_DE_BASE.filter((k) => !(EXCLUSIONS as readonly string[]).includes(k))].join(', ')}, ou une liste de contact_ids ou de conversation_ids`, 'invalid_args');
   }
   return cible;
+}
+
+/** Les critères de base du mini-CRM (B10, livraison 5b), sous leur nom d'argument. */
+const CLES_DE_BASE = ['tags_exclude', 'phone_prefix', 'phone_contains', 'name_search', 'exclude_unreachable', 'risk', 'fields'] as const;
+
+/**
+ * Les critères de base, lus et refusés à la porte (B10, livraison 5b). 🔴 `buildContactFilters` jetterait une valeur mal
+ * formée, et une exclusion jetée élargit l'audience : ici, rien n'est jeté. La FORME se lit d'abord, ce que l'espace
+ * connaît ensuite (rien n'est lu en base pour un argument mal formé) : une étiquette d'exclusion existe (mal orthographiée,
+ * elle n'exclurait personne), un champ aussi (sur une clé inconnue, « vide » viserait tout le monde), jamais un champ de
+ * l'analyse ni un critère de segment, qui ont leurs arguments ; un opérateur qui compare porte une valeur, dans la forme du
+ * stockage de son type.
+ */
+async function lireCriteresDeBase(
+  args: Record<string, unknown>, deps: DepsCibleMcp, tenantId: string,
+): Promise<{ filtres: Record<string, unknown>; champs: Array<{ key: string; op: string; value: string }> }> {
+  const refus = (cle: string, raison: string): never => { throw new RefusOutil(`paramètre « ${cle} » : ${raison}`, 'invalid_args'); };
+  const filtres: Record<string, unknown> = {};
+  let exclues: string[] = [];
+  if (present(args.tags_exclude)) {
+    if (!Array.isArray(args.tags_exclude) || args.tags_exclude.length === 0) refus('tags_exclude', 'une liste d’étiquettes est attendue');
+    const liste = args.tags_exclude as unknown[];
+    if (liste.length > MAX_TAGS) refus('tags_exclude', `${MAX_TAGS} étiquettes au plus`);
+    if (!liste.every((t) => typeof t === 'string' && t.trim() !== '' && t.trim().length <= LONGUEUR_MAX_ETIQUETTE)) {
+      refus('tags_exclude', `des étiquettes non vides, de ${LONGUEUR_MAX_ETIQUETTE} caractères au plus (une étiquette jetée élargirait l’audience)`);
+    }
+    exclues = [...new Set(liste.map((t) => (t as string).trim()))];
+    filtres.tagsExclude = exclues;
+  }
+  if (present(args.phone_prefix)) {
+    const p = typeof args.phone_prefix === 'string' ? args.phone_prefix.trim() : '';
+    if (!/^\+[1-9][0-9]{0,14}$/.test(p)) refus('phone_prefix', 'un préfixe international avec son +, en chiffres (+336)');
+    filtres.phonePrefix = p;
+  }
+  if (present(args.phone_contains)) {
+    const c = typeof args.phone_contains === 'string' ? args.phone_contains.trim() : '';
+    if (!/^[0-9]{2,15}$/.test(c)) refus('phone_contains', 'de 2 à 15 chiffres');
+    filtres.phoneContains = c;
+  }
+  if (present(args.name_search)) {
+    const n = typeof args.name_search === 'string' ? args.name_search.trim() : '';
+    if (n === '' || n.length > 100) refus('name_search', 'un texte de 1 à 100 caractères');
+    filtres.nameSearch = n;
+  }
+  if (present(args.exclude_unreachable)) {
+    if (typeof args.exclude_unreachable !== 'boolean') refus('exclude_unreachable', 'true ou false');
+    // Sous le nom du modèle commun (`joignabiliteWhatsApp`) : celui que lit le décodage d'un corps (`normalizeContactFilters`).
+    if (args.exclude_unreachable === true) filtres.joignabiliteWhatsApp = 'connu_injoignable';
+  }
+  if (present(args.risk)) {
+    if (!(NIVEAUX_RISQUE as readonly unknown[]).includes(args.risk)) refus('risk', `${NIVEAUX_RISQUE.join(', ')}, et rien d’autre`);
+    filtres.risque = args.risk;
+  }
+  const lus: Array<{ cle: string; op: string; texte: string }> = [];
+  if (present(args.fields)) {
+    if (!Array.isArray(args.fields) || args.fields.length === 0) refus('fields', 'une liste de filtres est attendue');
+    for (const f of args.fields as unknown[]) {
+      const { field, op, value } = (f !== null && typeof f === 'object' ? f : {}) as { field?: unknown; op?: unknown; value?: unknown };
+      if (typeof field !== 'string' || field.trim() === '') refus('fields', 'chaque filtre désigne un champ (field)');
+      const cle = (field as string).trim();
+      // 🔴 Au-delà, `normalizeFieldFilters` couperait la clé APRÈS le contrôle d'existence : le filtre viserait une autre clé,
+      // que personne ne remplit, et « vide » ou « ne contient pas » garderaient tout le monde.
+      if (cle.length > MAX_FIELD_KEY) refus('fields', `une clé de champ de ${MAX_FIELD_KEY} caractères au plus`);
+      if (estCleFiltrable(cle) || estCleSegment(cle)) refus('fields', `« ${cle} » n’est pas un champ personnalisé : un champ de l’analyse se filtre par analysis, un critère d’achats ou d’activité par son argument`);
+      if (typeof op !== 'string' || !(CONTACT_FIELD_OPS as readonly string[]).includes(op)) refus('fields', `opérateur de « ${cle} » : ${CONTACT_FIELD_OPS.join(', ')}`);
+      const texte = typeof value === 'string' ? value.trim() : '';
+      if (OPERATEURS_A_VALEUR.has(op as string) && (texte === '' || texte.length > MAX_FIELD_VALUE)) refus('fields', `« ${cle} » ${op as string} compare une valeur : un texte non vide de ${MAX_FIELD_VALUE} caractères au plus`);
+      lus.push({ cle, op: op as string, texte });
+    }
+  }
+  // Ce que l'espace connaît, une fois toute la forme lue.
+  if (exclues.length > 0) {
+    const inconnues = await deps.contacts.etiquettesInconnues(tenantId, exclues);
+    if (inconnues.length > 0) refus('tags_exclude', `étiquette inconnue dans cet espace : ${inconnues.join(', ')} (list_tags les donne) ; mal orthographiée, elle n’exclurait personne`);
+  }
+  const champs: Array<{ key: string; op: string; value: string }> = [];
+  if (lus.length > 0) {
+    // Les champs de base (prénom, nom, e-mail) existent avant d'avoir servi, comme pour les variables d'une campagne (B0d).
+    const types = new Map([...SOCLE_FIELDS, ...(await deps.champs.list(tenantId))].map((c): [string, UserFieldType] => [c.key, c.type]));
+    for (const { cle, op, texte } of lus) {
+      const type = types.get(cle);
+      if (type === undefined) { refus('fields', `champ inconnu dans cet espace : ${cle} (list_fields donne les champs de l’espace)`); continue; }
+      // La valeur dans la forme du stockage (`canonicalizeFieldValue`, celle de l'écriture) : « oui » y est `true`, une date
+      // `2026-11-28`. Sans quoi l'égalité ne trouverait personne, et « ne contient pas » garderait tout le monde.
+      const valeur = OPERATEURS_A_VALEUR.has(op) ? canonicalizeFieldValue(type, texte) : '';
+      if (type === 'boolean' && valeur !== '' && valeur !== 'true' && valeur !== 'false') refus('fields', `« ${cle} » est un champ oui/non : true ou false`);
+      // Une date se stocke en chiffres, tirets, `T`, deux-points (ISO) : un « 28/11/1990 » n'y figure jamais.
+      if ((type === 'date' || type === 'datetime') && valeur !== '' && !/^[0-9TZ:.+-]+$/.test(valeur)) {
+        refus('fields', `« ${cle} » est une date, stockée sous la forme 2026-11-28 : comparez cette forme, ou une partie d’elle`);
+      }
+      champs.push({ key: cle, op, value: valeur });
+    }
+  }
+  return { filtres, champs };
 }
 
 const CLES_SEGMENTS = [

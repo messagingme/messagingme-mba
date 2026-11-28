@@ -21,8 +21,9 @@ import {
 /** Plafonds : ils bornent une donnée cliente, pas un choix d'ergonomie. */
 export const MAX_TAGS = 50;
 export const MAX_FIELD_FILTERS = 20;
-const MAX_FIELD_KEY = 120;
-const MAX_FIELD_VALUE = 500;
+/** Les bornes d'un filtre de champ : `lireCibleMcp` refuse au-delà, avant que la coupe de `normalizeFieldFilters` ne change le filtre. */
+export const MAX_FIELD_KEY = 120;
+export const MAX_FIELD_VALUE = 500;
 
 /** Chaîne utile (non vide après trim), sinon undefined. */
 export function texteFiltre(v: unknown): string | undefined {

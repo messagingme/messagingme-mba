@@ -40,17 +40,18 @@ export const CRITERES: Readonly<Record<CleCritere, DecisionCritere>> = {
   // Les critères du modèle commun (`ContactFilters`), sauf `fieldFilters`, dont chaque famille a sa ligne.
   tags: mcp('tags'),
   tagMode: mcp('tag_mode'),
-  tagsExclude: aFaire('B10', 'exclure les contacts qui portent au moins une de ces étiquettes Messaging Me'),
+  // B10, livraison 5b : 🔴 refusés plutôt que jetés, et une exclusion ne cible jamais seule.
+  tagsExclude: mcp('tags_exclude'),
   optIn: mcp('opt_in'),
-  phonePrefix: aFaire('B10', 'un préfixe de numéro quelconque (`countries` ne pose que l’indicatif d’un pays entier)'),
-  phoneContains: aFaire('B10', 'des chiffres du numéro COMBINÉS aux autres critères (`search_contacts` les cherche seuls, sans cible)'),
-  nameSearch: aFaire('B10', 'un nom COMBINÉ aux autres critères (`search_contacts` le cherche seul, sans cible)'),
-  joignabiliteWhatsApp: aFaire('B10', 'écarter les contacts connus comme injoignables sur WhatsApp'),
-  risque: aFaire('B10', 'le niveau de risque de départ du contact'),
+  phonePrefix: mcp('phone_prefix'),
+  phoneContains: mcp('phone_contains'),
+  nameSearch: mcp('name_search'),
+  joignabiliteWhatsApp: mcp('exclude_unreachable'),
+  risque: mcp('risk'),
 
   // `fieldFilters` hors segments.
   'champ:analyse': mcp('analysis'),
-  'champ:personnalise': aFaire('B10', 'un champ personnalisé de la fiche (`user_fields`), avec les opérateurs de la console'),
+  'champ:personnalise': mcp('fields'),
 
   // Les critères de segment, sous leur clé réservée (`web/lib/partage/segments.ts`).
   [CLES_SEGMENT.commandes]: mcp('orders'),
@@ -100,4 +101,11 @@ export const EXEMPLES_MCP: Readonly<Record<string, unknown>> = {
   clicked_without_reply_days: 30,
   countries: ['FR'],
   order_vs_analysis: 'aucune_apres',
+  tags_exclude: ['client'],
+  phone_prefix: '+336',
+  phone_contains: '1234',
+  name_search: 'Dupont',
+  exclude_unreachable: true,
+  risk: 'eleve',
+  fields: [{ field: 'ville', op: 'eq', value: 'Paris' }],
 };

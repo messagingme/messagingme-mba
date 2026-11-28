@@ -84,6 +84,7 @@ function monter(o: { publicApiUrl?: string; apiParMinute?: number } = {}) {
       analysesEtResumes: async () => new Map(),
       suiviSegments: async () => ({ boutique: null }),
       produitsVus: async () => [],
+      etiquettesInconnues: async () => [],
     },
     listerMembres: async () => [],
     scenariosApi: scenariosApiInerte,

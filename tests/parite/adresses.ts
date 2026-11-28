@@ -38,11 +38,6 @@ const ecran = (quoi: string): Decision => exclue(`plomberie d’écran : ${quoi}
 const lot7 = (quoi: string): Decision => exclue(`${quoi} : offre Business ou Entreprise, au lot 7`);
 const ASSISTANT = exclue('l’assistant de construction de l’agent IA : exclu exprès du lot 1');
 const ICI_PAR_LE_LIEN = outil('start_whatsapp_connection');
-/**
- * Les critères d'audience que la console pose et que la cible MCP ne sait pas encore poser : leur liste vit dans
- * `tests/parite/criteres.ts` (ses `aFaire`), tenue par `tests/parite-criteres.test.ts`.
- */
-const CRITERES_A_FAIRE = 'les critères d’audience que la console pose et que la cible MCP ne pose pas encore : les aFaire de tests/parite/criteres.ts';
 
 export const ADRESSES: Readonly<Record<string, Decision>> = {
   // Webhooks entrants (webhooksAdmin)
@@ -273,7 +268,11 @@ export const ADRESSES: Readonly<Record<string, Decision>> = {
   'POST /conversations/:conversationId/release': outil('control_conversation'),
 
   // La liste des contacts et l'import (import)
-  'GET /contacts': enPartie(['find_contacts', 'search_contacts'], CRITERES_A_FAIRE),
+  // Chaque critère d'audience de la console a son argument (B10, livraison 5b) : `tests/parite/criteres.ts` le tient.
+  // La page suivante de la liste (`offset`) n'a pas d'outil, par décision : `find_contacts` rend le total et une page
+  // bornée, et un geste sur une cible la prend entière (`tag_contacts`, `prepare_campaign`, `set_contact_field`), sans
+  // liste d'identifiants recopiée ; `/ids` n'a d'ailleurs plus d'appelant à l'écran.
+  'GET /contacts': outil('find_contacts', 'search_contacts'),
   // La boutique (get_shopify_state), et les dates du suivi et du rattrapage dans la réponse de find_contacts.
   'GET /contacts/segments': outil('get_shopify_state', 'find_contacts'),
   'GET /contacts/segments/produits': enPartie(['get_shopify_state'], 'chercher un produit acheté par son titre ou son SKU (q), au-delà des 20 plus achetés'),
@@ -281,8 +280,8 @@ export const ADRESSES: Readonly<Record<string, Decision>> = {
   // Les étiquettes Shopify lues et l'état de leur synchronisation (lot 6b) : `get_shopify_state` les rend (shopify_tags).
   'GET /contacts/segments/etiquettes-shopify': enPartie(['get_shopify_state'], 'chercher une étiquette Shopify par son texte (q), au-delà des 50 que l’outil rend'),
   'GET /contacts/segments/segments-shopify': outil('get_shopify_state'),
-  'GET /contacts/count': enPartie(['find_contacts'], CRITERES_A_FAIRE),
-  'GET /contacts/ids': enPartie(['find_contacts'], CRITERES_A_FAIRE),
+  'GET /contacts/count': outil('find_contacts'),
+  'GET /contacts/ids': outil('find_contacts'),
   'POST /contacts/import/preview': outil('preview_contacts_import'),
   'POST /contacts/import': outil('import_contacts'),
 

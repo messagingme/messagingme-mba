@@ -5,6 +5,47 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-11-28 : CSM virtuel, lot I (B10, livraison 5b) : Claude cible avec tous les critères de la liste des contacts
+
+Plan : `docs/superpowers/plans/2026-11-26-csm-lot1-i-reste-du-lot.md`, livraison 5 (les campagnes), second temps (5b, les
+critères d'audience que la cible MCP ne posait pas encore).
+
+**Sept critères, dans la cible commune** (`src/mcp/cible.ts`, donc `find_contacts`, `tag_contacts`, `prepare_campaign` et
+`set_contact_field`) : exclure des étiquettes (`tags_exclude`), un préfixe ou des chiffres du numéro (`phone_prefix`,
+`phone_contains`), un nom de profil (`name_search`), écarter les injoignables connus (`exclude_unreachable`), le risque de
+désengagement (`risk`) et les champs de la fiche (`fields`, avec les opérateurs de la console). Ils passent par le même
+`parseBulkTarget` que l'écran. 🔴 Là où le mini-CRM JETTE une valeur mal formée (une étiquette vide, un opérateur inconnu
+ramené à `eq`), la cible la REFUSE : une exclusion jetée élargit l'audience d'une campagne. Une exclusion seule est refusée
+(des étiquettes, les injoignables, un champ qui « ne contient pas »), comme « n'a pas acheté » seul ; `empty` sélectionne,
+lui (« les contacts sans ville » est une cible). Les sept critères quittent les `aFaire` de la parité des critères, et les
+trois routes de la liste des contacts (liste, compte, identifiants) passent servies ; la page suivante de la liste n'a pas
+d'outil, par une décision écrite dans la table des adresses (un geste sur une cible la prend entière).
+
+**La relecture indépendante : deux rouges, corrigés avant le push.** (1) Une étiquette d'exclusion que personne ne porte
+n'excluait personne, sans rien dire : « VIP » pour `vip`, ou « clients » pour « client », et la campagne partait aux VIP ;
+par `set_contact_field`, qui écrit sans clic, leur valeur était écrasée aussitôt. Elle est refusée en la nommant, par la
+lecture de l'API publique (`etiquettesInconnues` : ni déclarée, ni portée), la casse comprise comme dans le SQL. (2) Une
+clé de champ déclarée de plus de 120 caractères (un import CSV la crée depuis un en-tête, sans borne) passait le contrôle
+d'existence, puis `normalizeFieldFilters` la coupait : le filtre visait une autre clé, que personne ne remplit, et « vide »
+gardait tout l'espace. Refusée au-delà de la borne, désormais exportée et annoncée (`MAX_FIELD_KEY`) ; la console garde la
+même coupe muette, hors de ce lot (`todo.md`). Corrigés aussi : un joker saisi (`%`, `_`) était un joker en SQL (« contient
+% » visait tout le monde), il est cherché tel quel dans `buildContactWhere` (`motifLike`), donc aussi dans la liste des
+contacts de la console et sa recherche, ce qui aligne enfin le SQL sur son miroir du bloc Condition des scénarios
+(`matchStringOp`, qui compare en texte) ; la valeur comparée prend la forme du stockage de son type (« oui » est `true`,
+une date se compare en ISO, une forme qu'elle n'a jamais est refusée : « ne contient pas 28/11/1990 » aurait gardé tout le
+monde) ; les champs de base (prénom, nom, e-mail) sont acceptés ; rien n'est lu en base pour un argument mal formé ; le
+motif non blanc et chaque borne appliquée sont annoncés dans le schéma, sur les quatre outils, et un test le tient ; les
+descriptions disent ce que lit le nom (le profil WhatsApp), ce que vaut le risque, et qu'un préfixe +336 ne prend pas les
+07. L'ancienne puce de `features.md` reste telle quelle : sa section porte l'empreinte de deux fiches d'aide publiques.
+
+Aucune migration.
+
+Preuves : 32 mutations nommées, toutes rouges (une restait verte : l'étiquette d'exclusion vide, que la lecture en base
+refusait aussi par un autre message ; le test lit désormais le message exact). Le test d'intégration des filtres joué sur
+le banc PGlite dans les deux sens : sans l'échappement, une recherche de nom « % » rend les trois contacts du jeu. Dans la
+copie de travail : typecheck et lint, l'auto-attaque, la suite racine et celle de la console. L'essai réel suit le
+déploiement.
+
 ## 2026-11-28 : CSM virtuel, lot I (B10, livraison 4b) : l'essai réel trouve la mauvaise syntaxe des variables
 
 L'essai réel 300 (les appels des systèmes connectés depuis Claude, sur la SANDBOX) a trouvé un défaut en production depuis

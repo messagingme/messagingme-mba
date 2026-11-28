@@ -877,6 +877,13 @@ describe.skipIf(!url)('adaptateurs Postgres (Supabase)', () => {
       expect(await names({ fieldFilters: [{ key: 'ville', op: 'contains', value: 'ari' }] })).toEqual(['Bob Durand']);
       // combinaison : vip ET à Lyon.
       expect(await names({ tags: ['vip'], fieldFilters: [{ key: 'ville', op: 'eq', value: 'Lyon' }] })).toEqual(['Alice Martin']);
+      // 🔴 Un joker saisi est cherché tel quel (B10, livraison 5b) : « % » ne vise pas tout le monde, « _ » pas n'importe
+      // quel caractère, et « ne contient pas _ » ne retire personne.
+      expect(await names({ nameSearch: '%' })).toEqual([]);
+      expect(await names({ nameSearch: 'B_b' })).toEqual([]);
+      expect(await names({ phonePrefix: '+336_1' })).toEqual([]);
+      expect(await names({ fieldFilters: [{ key: 'ville', op: 'contains', value: '%' }] })).toEqual([]);
+      expect(await names({ fieldFilters: [{ key: 'ville', op: 'not_contains', value: '_' }] })).toEqual(['Alice Martin', 'Bob Durand', 'Chloé Petit']);
 
       // count == taille ; idsForFilters cohérent.
       expect(await store.count(t, { tags: ['vip'] })).toBe(2);

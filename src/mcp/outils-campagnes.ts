@@ -197,7 +197,10 @@ export const OUTILS_CAMPAGNES: OutilMcp[] = [
       + 'ordering", activity (wrote or clicked a tracked link '
       + 'within N days, or not for N days), replies and clicks apart (wrote within N days, clicked within N days, clicked '
       + 'within N days without ever writing), country by phone calling code, and on the Enterprise plan the fields of the '
-      + 'latest conversation analysis (intent, sentiment, satisfaction, urgency, resolved...). Criteria combine: "customers '
+      + 'latest conversation analysis (intent, sentiment, satisfaction, urgency, resolved...). Every criterion of the Contacts '
+      + 'page too: tags left out (tags_exclude), a number prefix or digits (phone_prefix, phone_contains), a name '
+      + '(name_search), the known unreachable left out (exclude_unreachable), the risk level (risk) and the fields of the '
+      + 'contact record (fields); an exclusion never targets alone. Criteria combine: "customers '
       + 'with two orders in 90 days" is orders {"min":2,"within_days":90}; "Belgian customers inactive for 3 months" is '
       + 'countries ["BE"] and inactive_for_days 90. Orders are the paid orders recorded since orders_recorded_since (in '
       + 'the answer) and, after a catch-up of the order history (import_shopify_order_history), those created since '
@@ -276,7 +279,7 @@ export const OUTILS_CAMPAGNES: OutilMcp[] = [
     fonction: 'console',
     description:
       'Prepares a WhatsApp template campaign WITHOUT sending anything: it creates a draft, visible in the console '
-      + '(Campaigns), for a target (tags, consent, analysis on the Enterprise plan, or a list of contacts or '
+      + '(Campaigns), for a target (the criteria of find_contacts, analysis on the Enterprise plan, or a list of contacts or '
       + 'conversations), an APPROVED template and its variables, now or at a date. The replies go to the workspace\'s '
       + 'automatic responder, unless responder picks the Meta Business Agent or one active AI agent for them. Same checks as the console: a '
       + 'marketing template only reaches contacts who opted in, contacts who replied STOP are left out, and the '

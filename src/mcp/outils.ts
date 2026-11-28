@@ -117,6 +117,8 @@ export interface DepsMcp extends DepsRepondre, DepsChampsMcp, DepsFichesMcp, Dep
     contactIdsForTarget(tenantId: string, target: BulkTarget, limite?: number): Promise<string[]>;
     /** La boutique et ses dates de suivi : un critère de commande sans boutique est refusé (`lireCibleMcp`). */
     suiviSegments(tenantId: string): Promise<SuiviSegments>;
+    /** Les étiquettes d'une exclusion que l'espace ne connaît pas (`lireCibleMcp`) : la MÊME lecture que l'API publique. */
+    etiquettesInconnues(tenantId: string, noms: string[]): Promise<string[]>;
     /** Les produits déjà vus dans les commandes de l'espace (`get_shopify_state`, lot 3) : de quoi viser un critère produit. */
     produitsVus(tenantId: string, recherche: string | undefined, limite: number): Promise<ProduitVuVue[]>;
     /** L'action en masse du mini-CRM (`tag_contacts`) : la MÊME écriture que la route, qui n'émet rien. */

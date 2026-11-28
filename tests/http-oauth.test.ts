@@ -229,6 +229,7 @@ function monter(o: { publicApiUrl?: string; fiches?: Record<string, ClientResolu
       analysesEtResumes: async () => new Map(),
       suiviSegments: async () => ({ boutique: null }),
       produitsVus: async () => [],
+      etiquettesInconnues: async () => [],
     },
     listerMembres: async () => [],
     scenariosApi: scenariosApiInerte,

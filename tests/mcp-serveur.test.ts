@@ -118,6 +118,7 @@ function app(
       analysesEtResumes: async () => new Map(),
       suiviSegments: async () => ({ boutique: null }),
       produitsVus: async () => [],
+      etiquettesInconnues: async () => [],
       ...contacts,
     },
     // Le VRAI module de pose, sur de faux dépôts : c'est lui que l'outil appelle en production.

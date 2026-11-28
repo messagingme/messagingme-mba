@@ -41,6 +41,15 @@ describe('buildContactWhere — opérateurs de champ', () => {
     expect(params).toEqual(['t1', 'ville', 'lyon']);
   });
 
+  it('🔴 un joker saisi (%, _, \\) est cherché tel quel : « contient % » ne vise pas tout le monde (B10, livraison 5b)', () => {
+    const { params } = buildContactWhere('t1', {
+      phonePrefix: '+33_', nameSearch: '50%_x\\',
+      fieldFilters: [{ key: 'ville', op: 'contains', value: '%' }, { key: 'code', op: 'not_contains', value: 'a_b' }, { key: 'note', op: 'eq', value: '50%' }],
+    });
+    // L'égalité n'est pas un `like` : sa valeur reste telle quelle.
+    expect(params).toEqual(['t1', '+33\\_%', '50\\%\\_x\\\\', 'ville', '\\%', 'code', 'a\\_b', 'note', '50%']);
+  });
+
   it('eq : égalité stricte', () => {
     const { where, params } = buildContactWhere('t1', { fieldFilters: [{ key: 'segment', op: 'eq', value: 'vip' }] });
     expect(where).toContain('fields ->> $2 = $3');

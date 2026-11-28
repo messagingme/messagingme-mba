@@ -82,6 +82,15 @@ paiement reste un geste de la personne.
    `oauth`) : une table qui les déclare humaines, chacune avec sa raison (identité, secret, second facteur, consentement
    d'une application), ferme la liste. Le test final du lot exige alors aussi une table des lectures sans `aFaire`.
 
+**Les routes « en partie » (ajouté le 2026-11-28, à la question de Julien sur l'ordre des lots).** Le test final exige
+aussi zéro `reste`, et 24 routes en portaient un sans être rangées dans une livraison : un trou de lecture du plan. Elles
+partent avec leur domaine : les trois des contacts (liste, compte, identifiants) avec la 5b, qui pose les critères
+d'audience qu'elles attendaient ; les trois recherches Shopify (produit, collection, étiquette) avec le Shopify de la 7 ;
+les dix-huit autres en fin de livraison 7 (les réglages des outils d'un agent, les blocs de scénario que la recette ne
+dit pas encore, les détails des contacts, les rôles des membres, la progression « Bien démarrer », le fichier d'un
+document de connaissance, l'attestation Shopify), chacune servie par un outil ou tranchée par une décision écrite. Les
+décomptes se lisent dans `tests/parite/adresses.ts` (ses `aFaire` et ses `reste`), jamais ici.
+
 Chaque livraison a sa relecture indépendante, ses mutations, son déploiement et la note de version du plugin.
 
 ## Tests

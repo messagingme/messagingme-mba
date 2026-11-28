@@ -6598,6 +6598,13 @@ chemin pour elle. Chacun devient un outil, qui appelle la fonction du bouton de 
   parce que le renvoi relance la campagne, qui aurait envoyé toute sa file d'attente ou rien. La liste des campagnes se
   borne (50 par défaut, 200 au plus, avec leur total) : chaque envoi à une personne, une commande Shopify comprise, en
   est une.
+- **Tous les critères de la liste des contacts pour cibler** (2026-11-28) : `find_contacts` et `prepare_campaign`
+  excluent aussi des étiquettes (`tags_exclude`), visent un préfixe ou des chiffres du numéro (`phone_prefix`,
+  `phone_contains`), un nom (`name_search`), écartent les injoignables connus (`exclude_unreachable`), filtrent le niveau
+  de risque (`risk`) et les champs de la fiche (`fields`). 🔴 Une valeur mal formée y est refusée, jamais jetée, une
+  exclusion ne cible jamais seule (« tous sauf » viserait presque tout l'espace), et une étiquette exclue comme un champ
+  doivent exister dans l'espace : une campagne ne vise jamais plus large que demandé. Un « % » ou un « _ » saisi est
+  cherché tel quel, depuis Claude comme dans la liste des contacts de la console.
 - **Les limites d'une conversation d'un agent IA** (`set_agent_limits`, 2026-10-23) : le nombre de réponses, d'actions
   et le crédit qu'une conversation peut dépenser (sans limite par défaut), les mêmes que l'onglet Périmètre de l'agent.
   `get_agent` les rend. Claude ne les change qu'à la demande de la personne, et le changement est signé de son nom.

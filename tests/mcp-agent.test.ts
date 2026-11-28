@@ -450,6 +450,7 @@ function monter(o: Options & { usage?: GardeUsageMemoire } = {}) {
       analysesEtResumes: async () => new Map(),
       suiviSegments: async () => ({ boutique: null }),
       produitsVus: async () => [],
+      etiquettesInconnues: async () => [],
     },
     listerMembres: async () => [],
     scenariosApi: scenariosApiInerte,

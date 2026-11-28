@@ -71,14 +71,17 @@ plans de ses étapes vivent dans `docs/superpowers/plans/` (décision de Julien 
   `9effd120a`, run 46083609138, plugin 0.3.86) et 4c (les serveurs MCP, sans clé depuis Claude : `4d853f09f`, run
   46156795813, plugin 0.3.87) en production le 2026-11-28, essais réels 300 et 301 à jouer (le MCP à reconnecter).
   Livraison 5 (les campagnes) en deux temps : 5a (la gestion des campagnes, le renvoi à un destinataire au oui ; un renvoi
-  ne part plus que d'une campagne en cours ou terminée, la console comprise), puis 5b (les critères d'audience).
+  ne part plus que d'une campagne en cours ou terminée, la console comprise : `f09cbd5bc`, `f7ebcabfa`, avec le correctif
+  des variables des appels `07f0c3bad`, run 46166089354, plugin 0.3.88) en production le 2026-11-28, essai réel 302 à
+  jouer ; puis 5b (les sept critères de la liste des contacts dans la cible commune, refusés plutôt que jetés), poussée,
+  essai réel 303 à jouer après son déploiement.
 - Lot G (plan `2026-11-26-csm-lot1-g-prerequis.md`) : B7, les prérequis (`get_account_status`, `request_number_code`,
   `activate_number`, `contact_support`), en production le 2026-11-26 (`6fa36d7a3`, run 45819186413, plugin 0.3.71),
   essai réel fait (291, `docs/prive/ESSAIS-REELS.md`).
 - La parité des critères et des routes Business et Entreprise (plan `2026-11-26-csm-lot1-parite-criteres-et-offres.md`,
   demandée par Julien le 2026-11-26 : « ne rien oublier »). `tests/parite/criteres.ts` : chaque critère d'audience de la
-  console a son argument MCP ou un `aFaire` B10 (l'exclusion d'étiquette, la joignabilité, le risque, un champ
-  personnalisé, un nom ou un numéro combinés), et `GET /contacts` porte un `reste` qui y renvoie.
+  console a son argument MCP, les sept derniers (l'exclusion d'étiquette, la joignabilité, le risque, un champ de la
+  fiche, un nom ou un numéro combinés) depuis la livraison 5b de B10.
   `tests/parite/offres-superieures.ts` : les 116 routes Business et Entreprise, une par une, la liste du lot 7. Les dix
   routes Shopify « à part » sont tranchées (le chantier est fini) : deux `aFaire` B10 de plus (la pause de la boutique,
   les achats d'une fiche), des `reste` (retirer l'attestation, chercher un produit, une collection, une étiquette) et un écart de champ (`agent_id`).

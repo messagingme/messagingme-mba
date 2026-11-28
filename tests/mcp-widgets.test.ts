@@ -128,6 +128,7 @@ function monter(o: { widgets?: WidgetRow[]; liens?: string[]; scenarios?: Array<
       analysesEtResumes: jamais('analysesEtResumes'),
       suiviSegments: jamais('suiviSegments'),
       produitsVus: jamais('produitsVus'),
+      etiquettesInconnues: jamais('etiquettesInconnues'),
     },
     listerMembres: jamais('listerMembres'),
     scenariosApi: scenariosApiInerte,

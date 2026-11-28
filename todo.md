@@ -296,6 +296,21 @@ de `features.md`. Reste, avec le prochain lot qui touche la page :
 - `web/app/securite/consentement/page.tsx` (vers la ligne 132) : le lien `/contacts?c=` ouvre la liste, la page des
   contacts ne lisant aucun paramètre (relevé en B0b).
 
+## 🟡 CSM virtuel, lot I (B10, livraison 5b, les critères d'audience) : ce qui reste de la relecture (2026-11-28)
+
+Les deux rouges (une étiquette d'exclusion inconnue de l'espace n'excluait personne ; une clé de champ de plus de 120
+caractères était coupée après le contrôle d'existence) et l'essentiel des sept jaunes sont corrigés avant le push. Reste :
+- 🔴 **La console garde la même coupe muette de la clé, hors de ce lot** : `normalizeFieldFilters` coupe à
+  `MAX_FIELD_KEY` la clé d'un champ perso, et un import CSV crée une clé depuis l'en-tête sans borne de longueur
+  (`src/crm/import.ts`, `user_fields.key` sans CHECK). Un filtre « vide » de la console sur une telle clé vise tout
+  l'espace, une campagne comprise. Correction proposée : `normalizeFieldFilters` refuse une clé perso trop longue
+  (`FiltreContactInvalide`) au lieu de la couper, et l'import borne la clé qu'il crée ; lire d'abord en base si une clé
+  dépasse déjà la borne (un filtre enregistré qui la vise serait alors refusé au lieu de tout viser).
+- **L'ancienne puce de `features.md`** (« Claude prépare une campagne, et ne la lance qu'après votre oui », section
+  « API publique `/v1` ») ne cite pas les nouveaux critères : sa section porte l'empreinte de deux fiches d'aide
+  publiques, la retoucher les republie. À reprendre avec le prochain lot qui touche cette section ; la puce de la section
+  « Serveur MCP » porte la liste complète.
+
 ## 🟡 CSM virtuel, lot I (B10, livraison 5a, la gestion des campagnes) : ce qui reste de la relecture (2026-11-28)
 
 Le rouge (un renvoi relançait une campagne en brouillon, programmée ou échouée, qui envoyait alors toute sa file

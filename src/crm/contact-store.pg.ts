@@ -2384,6 +2384,15 @@ export class PgContactStore implements ContactStore {
 }
 
 /**
+ * Une saisie cherchée TELLE QUELLE dans un `like` : `%`, `_` et `\` (le caractère d'échappement par défaut de Postgres)
+ * y sont échappés. Sans quoi « % » viserait tout le monde et « ne contient pas _ » personne, dans la liste des contacts
+ * comme dans la cible d'une campagne (B10, livraison 5b).
+ */
+function motifLike(saisie: string): string {
+  return saisie.replace(/[\\%_]/g, (c) => `\\${c}`);
+}
+
+/**
  * Construit un WHERE paramétré pour requêter les contacts (« Liste de contacts » de campagne, mini-CRM). Fonction
  * pure. 🔴 `tenant_id = $1` et `deleted_at is null` toujours présents. Les valeurs de champ perso sont des
  * chaînes dans le jsonb : comparaison textuelle.
@@ -2409,15 +2418,15 @@ export function buildContactWhere(tenantId: string, f: ContactFilters): { where:
   }
   if (f.phonePrefix && f.phonePrefix.trim() !== '') {
     // Préfixe ancré, servi par `contacts_tenant_phone_prefix_idx` (`text_pattern_ops`) : un btree ordinaire suit la
-    // collation et ne sait pas borner un préfixe. `+` et chiffres saisis gardés tels quels.
-    clauses.push(`phone_e164 like ${add(f.phonePrefix.trim() + '%')}`);
+    // collation et ne sait pas borner un préfixe. `+` et chiffres saisis gardés tels quels, un joker échappé.
+    clauses.push(`phone_e164 like ${add(motifLike(f.phonePrefix.trim()) + '%')}`);
   }
   if (f.phoneContains && f.phoneContains.replace(/\D/g, '') !== '') {
     // Contenu : on compare les chiffres nus des deux côtés (le stocké est en E.164).
     clauses.push(`regexp_replace(coalesce(phone_e164,''), '[^0-9]', '', 'g') like '%' || ${add(f.phoneContains.replace(/\D/g, ''))} || '%'`);
   }
   if (f.nameSearch && f.nameSearch.trim() !== '') {
-    clauses.push(`profile_name ilike '%' || ${add(f.nameSearch.trim())} || '%'`);
+    clauses.push(`profile_name ilike '%' || ${add(motifLike(f.nameSearch.trim()))} || '%'`);
   }
   if (f.joignabiliteWhatsApp === 'connu_injoignable') {
     // Les trois termes transposent exactement `verdictWhatsApp`, dans son ordre : `null` est inconnu (gardé), une
@@ -2453,8 +2462,9 @@ export function buildContactWhere(tenantId: string, f: ContactFilters): { where:
     const val = String(ff.value ?? '');
     if (val === '') continue;
     const kr = add(key);
-    if (ff.op === 'contains') clauses.push(`coalesce(fields ->> ${kr}, '') ilike '%' || ${add(val)} || '%'`);
-    else if (ff.op === 'not_contains') clauses.push(`coalesce(fields ->> ${kr}, '') not ilike '%' || ${add(val)} || '%'`);
+    // Un joker saisi est cherché tel quel (`motifLike`) : « contient % » ne vise pas tout le monde.
+    if (ff.op === 'contains') clauses.push(`coalesce(fields ->> ${kr}, '') ilike '%' || ${add(motifLike(val))} || '%'`);
+    else if (ff.op === 'not_contains') clauses.push(`coalesce(fields ->> ${kr}, '') not ilike '%' || ${add(motifLike(val))} || '%'`);
     else clauses.push(`fields ->> ${kr} = ${add(val)}`);
   }
   return { where: clauses.join(' and '), params };

@@ -19,7 +19,8 @@ const BOUTIQUE: NonNullable<SuiviSegments['boutique']> = {
   devise: 'EUR', commandesDepuis: new Date('2026-10-01T00:00:00Z'), coupeeLe: null, collectionsLuesLe: LU, etiquettesSynchroLe: LU,
 };
 const deps = {
-  contacts: { suiviSegments: async () => ({ boutique: BOUTIQUE }) },
+  contacts: { suiviSegments: async () => ({ boutique: BOUTIQUE }), etiquettesInconnues: async () => [] },
+  champs: { list: async () => [{ key: 'ville', type: 'text' }] },
 } as unknown as DepsMcp;
 
 const attendus = (): string[] => [
@@ -33,10 +34,17 @@ const argumentsNommes = (): string[] => Object.values(CRITERES).flatMap((d) => (
 const ACCOMPAGNEMENT: Readonly<Record<string, Record<string, unknown>>> = {
   tag_mode: { tags: ['vip'] },
   not_bought: { bought: { products: [{ sku: 'SER-60' }] } },
+  // Une exclusion ne cible jamais seule (B10, livraison 5b) : elle accompagne un critère qui sélectionne.
+  tags_exclude: { opt_in: 'opted_in' },
+  exclude_unreachable: { opt_in: 'opted_in' },
 };
 
 /** Ce que la cible pose pour les critères du modèle commun quand leur exemple est donné. */
-const ATTENDU_DU_MODELE: Partial<Record<keyof ContactFilters, unknown>> = { tags: ['vip'], tagMode: 'or', optIn: 'opted_in' };
+const ATTENDU_DU_MODELE: Partial<Record<keyof ContactFilters, unknown>> = {
+  tags: ['vip'], tagMode: 'or', optIn: 'opted_in',
+  tagsExclude: ['client'], phonePrefix: '+336', phoneContains: '1234', nameSearch: 'Dupont', joignabiliteWhatsApp: 'connu_injoignable',
+  risque: 'eleve',
+};
 
 describe('la parité des critères d’audience', () => {
   it('🔴 chaque critère de la console a sa décision, et aucune décision n’est morte', () => {
@@ -71,6 +79,8 @@ describe('la parité des critères d’audience', () => {
           expect(f.fieldFilters?.map((x) => x.key), `${arg} -> ${cle}`).toContain(cle);
         } else if (cle === 'champ:analyse') {
           expect(f.fieldFilters?.some((x) => (CLES_FILTRABLES as readonly string[]).includes(x.key)), arg).toBe(true);
+        } else if (cle === 'champ:personnalise') {
+          expect(f.fieldFilters, arg).toContainEqual({ key: 'ville', op: 'eq', value: 'Paris' });
         } else {
           const k = cle as keyof ContactFilters;
           expect(ATTENDU_DU_MODELE[k], `${cle} : son attendu manque à ATTENDU_DU_MODELE`).toBeDefined();
