@@ -13,6 +13,7 @@ import { inputClsAuto } from '@/lib/ui';
 import { ListeManques } from '@/components/ListeManques';
 import { Bouton } from '@/components/Bouton';
 import { Icone } from '@/components/Icone';
+import { rangerDansLaMediatheque } from '@/lib/depot-mediatheque';
 
 /** Type d'un bouton de carte. Meta n'accepte que ces deux-là dans un carousel. */
 type CardButtonType = 'QUICK_REPLY' | 'URL';
@@ -29,6 +30,8 @@ interface Card {
   body: string;
   uploading: boolean;
   error?: string;
+  /** La cause d'un rangement refusé dans la médiathèque (l'image, elle, est bien partie chez Meta). */
+  nonRange?: string;
   /** Un contenu par bouton de la disposition, dans le même ordre. */
   buttons: CardButton[];
 }
@@ -87,11 +90,12 @@ export function CarouselForm({ tenantId, onCreated }: { tenantId: string; onCrea
 
   async function onFile(i: number, file: File | undefined) {
     if (!file) return;
-    setCard(i, { uploading: true, error: undefined });
+    setCard(i, { uploading: true, error: undefined, nonRange: undefined });
     try {
       const dataUrl = await resizeToDataUrl(file);
-      const { handle } = await uploadMedia(tenantId, dataUrl);
-      setCard(i, { headerHandle: handle, preview: dataUrl, uploading: false });
+      // L'image se range AUSSI dans la médiathèque, pour la retrouver (2026-11-28), sans jamais bloquer la carte.
+      const [{ handle }, nonRange] = await Promise.all([uploadMedia(tenantId, dataUrl), rangerDansLaMediatheque(tenantId, dataUrl, file.name)]);
+      setCard(i, { headerHandle: handle, preview: dataUrl, uploading: false, nonRange: nonRange ?? undefined });
     } catch (err) {
       setCard(i, { uploading: false, error: err instanceof Error ? err.message : t('Upload impossible', 'Upload failed') });
     }
@@ -271,6 +275,7 @@ export function CarouselForm({ tenantId, onCreated }: { tenantId: string; onCrea
                 onChange={(e) => onFile(i, e.target.files?.[0])}
               />
               {c.error && <p className="text-xs text-danger">{c.error}</p>}
+              {c.nonRange && <p className="text-xs text-ink-500">{t('Pas rangée dans la médiathèque', 'Not saved to the media library')} : {c.nonRange}</p>}
               <div>
                 <input value={c.body} onChange={(e) => setCard(i, { body: e.target.value })} maxLength={LIMITES_TEMPLATE.carteCorps} className={`${inputClsAuto} w-full`} placeholder={t('Texte de la carte (optionnel)', 'Card text (optional)')} data-testid={`carousel-carte-texte-${i}`} />
                 <CompteurCaracteres reste={caracteresRestants(c.body, LIMITES_TEMPLATE.carteCorps)} testId={`carousel-carte-reste-${i}`} />

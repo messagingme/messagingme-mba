@@ -26,6 +26,7 @@ import { Field } from '@/components/Field';
 import { Bouton } from '@/components/Bouton';
 import { Icone } from '@/components/Icone';
 import { ChoixMediatheque } from '@/components/ChoixMediatheque';
+import { rangerDansLaMediatheque } from '@/lib/depot-mediatheque';
 
 /**
  * Formulaire de creation (et d'edition) d'un template Meta.
@@ -129,6 +130,8 @@ export function TemplateForm({ tenantId, onCreated, initial, duplique, colonneEt
   const [headerUploading, setHeaderUploading] = useState(false);
   // La médiathèque ouverte pour l'en-tête (2026-11-13) : un fichier déjà déposé, au lieu d'un fichier du poste.
   const [mediathequeOuverte, setMediathequeOuverte] = useState(false);
+  // La cause d'un rangement refusé dans la médiathèque (l'en-tête, lui, est bien parti chez Meta) ; vide sinon.
+  const [headerNonRange, setHeaderNonRange] = useState<string | null>(null);
   const [footer, setFooter] = useState(initial?.footer ?? '');
   const headerFileRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
@@ -238,6 +241,7 @@ export function TemplateForm({ tenantId, onCreated, initial, duplique, colonneEt
     setHeaderPreviewUrl('');
     setHeaderHandle('');
     setHeaderFileName('');
+    setHeaderNonRange(null);
   }
   // Révoque l'object URL au démontage (pas de fuite).
   useEffect(() => () => { if (headerPreviewRef.current) URL.revokeObjectURL(headerPreviewRef.current); }, []);
@@ -246,10 +250,17 @@ export function TemplateForm({ tenantId, onCreated, initial, duplique, colonneEt
     if (!file) return;
     setHeaderUploading(true);
     setError(null);
+    setHeaderNonRange(null);
     try {
       // Image : resize canvas (léger). Vidéo : brut en base64 (pas de resize, capé côté serveur à 16 Mo).
       const dataUrl = headerType === 'VIDEO' || headerType === 'DOCUMENT' ? await fileToDataUrl(file) : await resizeToDataUrl(file, 1024, 0.85);
-      const { handle } = await uploadMedia(tenantId, dataUrl);
+      // Une image ou une vidéo se range AUSSI dans la médiathèque, pour la retrouver (2026-11-28) ; le PDF d'un en-tête
+      // Document n'est qu'un exemple pour la validation de Meta, il n'y entre pas.
+      const [{ handle }, nonRange] = await Promise.all([
+        uploadMedia(tenantId, dataUrl),
+        headerType === 'DOCUMENT' ? Promise.resolve(null) : rangerDansLaMediatheque(tenantId, dataUrl, file.name),
+      ]);
+      setHeaderNonRange(nonRange);
       setHeaderHandle(handle);
       setHeaderFileName(file.name);
       // Aperçu local (object URL, léger) : montre le vrai média dans la miniature. Révoque l'ancien d'abord.
@@ -273,6 +284,7 @@ export function TemplateForm({ tenantId, onCreated, initial, duplique, colonneEt
     if (headerType !== 'IMAGE' && headerType !== 'VIDEO' && headerType !== 'DOCUMENT') return;
     setHeaderUploading(true);
     setError(null);
+    setHeaderNonRange(null);
     try {
       const { handle, nom } = await uploadMediaDepuisMediatheque(tenantId, adresse, headerType);
       setHeaderHandle(handle);
@@ -559,6 +571,7 @@ export function TemplateForm({ tenantId, onCreated, initial, duplique, colonneEt
                     {t('Choisir dans la médiathèque', 'Pick from the media library')}
                   </Bouton>
                   {headerFileName && <span className="inline-flex max-w-[160px] items-center gap-1 text-xs text-ink-500"><span className="truncate">{headerFileName}</span><Icone nom="valide" taille="petite" className="text-succes-700" /></span>}
+                  {headerNonRange && <span className="text-xs text-ink-500" data-testid="template-entete-non-range">{t('Pas rangé dans la médiathèque', 'Not saved to the media library')} : {headerNonRange}</span>}
                   {mediathequeOuverte && (
                     <ChoixMediatheque
                       tenantId={tenantId}

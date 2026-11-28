@@ -18,3 +18,19 @@ export async function deposerDansLaMediatheque(tenantId: string, fichier: File):
   });
   return uploadRcsMedia(tenantId, dataUrl, fichier.name);
 }
+
+/**
+ * RANGER DANS LA MÉDIATHÈQUE l'en-tête d'un modèle déposé depuis le poste (demande de Julien du 2026-11-28) : sans ça, la
+ * photo partait chez Meta seule et ne se retrouvait nulle part. On range la data URL ENVOYÉE à Meta (l'image redimensionnée,
+ * sous le plafond image de la médiathèque), pas le fichier d'origine. Le rangement ne bloque JAMAIS le modèle : il rend la
+ * cause d'un refus (quota de l'offre, type) pour qu'elle se lise, ou `null` s'il a réussi. Un fichier identique déjà
+ * rangé n'est pas doublé (le serveur rend sa fiche).
+ */
+export async function rangerDansLaMediatheque(tenantId: string, dataUrl: string, nom: string): Promise<string | null> {
+  try {
+    await uploadRcsMedia(tenantId, dataUrl, nom);
+    return null;
+  } catch (err) {
+    return err instanceof Error ? err.message : 'rangement impossible';
+  }
+}
