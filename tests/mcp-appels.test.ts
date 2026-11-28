@@ -92,6 +92,14 @@ describe('les appels des systèmes connectés depuis Claude (CSM, B10, livraison
     }
   });
 
+  it('🔴 les descriptions annoncent la syntaxe que l’assemblage substitue, {{variable}}, jamais une simple accolade (essai réel 300)', () => {
+    // Les paramètres, les en-têtes et le corps ne substituent que `{{nom}}` (le motif partagé avec la console) : une
+    // simple accolade, que les descriptions annonçaient, partait en clair (`q={terme}`, essai réel 300 du 2026-11-28).
+    const texte = JSON.stringify(OUTILS.filter((o) => /connector_call/.test(o.nom)).map((o) => [o.description, o.entree]));
+    expect(texte).toMatch(/\{\{variable\}\}/);
+    expect(texte).not.toMatch(/(^|[^{])\{(variable|nom|telephone)\}/);
+  });
+
   it('list_connector_calls : les appels, les champs de l’espace et le catalogue des origines, comme la console', async () => {
     const { deps } = monter();
     const r = await outil('list_connector_calls').executer(deps, T, {}, MOI) as { requetes: unknown[]; champs: string[]; catalogue: { fiche: unknown[]; systeme: unknown[] } };
@@ -158,15 +166,16 @@ describe('les appels des systèmes connectés depuis Claude (CSM, B10, livraison
     requetes.lignes[0] = appel({
       chemin: '/commandes',
       entetes: [{ nom: 'X-Api-Key', valeur: 'sk_live_1' }, { nom: 'Accept-Language', valeur: 'fr' }],
-      parametres: [{ cle: 'key', valeur: 'abc' }, { cle: 'api_key', valeur: '{cle_client}' }, { cle: 'q', valeur: 'tout' }],
+      parametres: [{ cle: 'key', valeur: 'abc' }, { cle: 'api_key', valeur: '{{cle_client}}' }, { cle: 'token', valeur: '{cle_client}' }, { cle: 'q', valeur: 'tout' }],
       variables: [{ nom: 'secret', type: 'string', origine: { type: 'fixe', valeur: 'xyz' } }, { nom: 'cle_client', type: 'string', origine: { type: 'modele' } }],
       valeursTest: { cle_client: 'abc', secret: 'xyz' },
     } as Partial<RequeteConnecteur>);
     const liste = await outil('list_connector_calls').executer(deps, T, {}, MOI) as { requetes: Array<Record<string, unknown>> };
     expect(liste.requetes[0]).toMatchObject({
       entetes: [{ nom: 'X-Api-Key', valeur: '••••' }, { nom: 'Accept-Language', valeur: 'fr' }],
-      // Une variable ({cle_client}) n'est pas un secret : elle reste lisible.
-      parametres: [{ cle: 'key', valeur: '••••' }, { cle: 'api_key', valeur: '{cle_client}' }, { cle: 'q', valeur: 'tout' }],
+      // Une variable ({{cle_client}}) n'est pas un secret : elle reste lisible. Une simple accolade n'en est pas une hors du
+      // chemin : elle partirait telle quelle, donc se masque (essai réel 300).
+      parametres: [{ cle: 'key', valeur: '••••' }, { cle: 'api_key', valeur: '{{cle_client}}' }, { cle: 'token', valeur: '••••' }, { cle: 'q', valeur: 'tout' }],
       variables: [{ nom: 'secret', origine: { type: 'fixe', valeur: '••••' } }, { nom: 'cle_client' }],
       valeursTest: { cle_client: '••••', secret: '••••' },
     });

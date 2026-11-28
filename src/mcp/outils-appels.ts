@@ -9,6 +9,7 @@ import type { ZodError } from 'zod';
 import { brancherConnecteur, type AgentToolsRouteDeps } from '../http/agent-tools';
 import type { Issue } from '../lib/issue';
 import { adresseEcran, ECRANS, LISTES } from './ecran';
+import { MOTIF_PASTILLE } from '../../web/lib/partage/pastille';
 
 /**
  * LES APPELS DES SYSTÈMES CONNECTÉS DEPUIS CLAUDE (lot 1 du CSM virtuel, B10, livraison 4b, plan
@@ -39,12 +40,12 @@ const SYSTEME_ID: ProprieteEntree = {
 };
 const VALEUR_ESSAI: Omit<ProprieteEntree, 'description'> = { type: ['string', 'number', 'boolean'], maxLength: 2000 };
 const PAIRES: ProprieteEntree = {
-  type: 'array', maxItems: 50, description: 'The query string parameters; a value may hold {variable}.',
+  type: 'array', maxItems: 50, description: 'The query string parameters; a value may hold {{variable}}.',
   items: {
     type: 'object',
     properties: {
       cle: { type: 'string', maxLength: 200, description: 'The name.' },
-      valeur: { type: 'string', maxLength: 2000, description: 'The value, {variable} allowed.' },
+      valeur: { type: 'string', maxLength: 2000, description: 'The value, {{variable}} allowed.' },
     },
     required: ['cle', 'valeur'],
     additionalProperties: false,
@@ -57,7 +58,7 @@ const CHAMPS_APPEL: Record<string, ProprieteEntree> = {
     type: 'string', enum: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
     description: 'GET reads; POST, PUT and PATCH write in the system, DELETE removes (its tools are at least irreversible).',
   },
-  chemin: { type: 'string', minLength: 1, maxLength: 500, description: 'The path under the system address, {variable} allowed (/customers/{telephone}).' },
+  chemin: { type: 'string', minLength: 1, maxLength: 500, description: 'The path under the system address, {{variable}} allowed (/customers/{{telephone}}).' },
   parametres: PAIRES,
   entetes: {
     type: 'array', maxItems: 30,
@@ -66,7 +67,7 @@ const CHAMPS_APPEL: Record<string, ProprieteEntree> = {
       type: 'object',
       properties: {
         nom: { type: 'string', maxLength: 64, description: 'The header name.' },
-        valeur: { type: 'string', maxLength: 2000, description: 'The value, {variable} allowed.' },
+        valeur: { type: 'string', maxLength: 2000, description: 'The value, {{variable}} allowed.' },
       },
       required: ['nom', 'valeur'],
       additionalProperties: false,
@@ -74,7 +75,7 @@ const CHAMPS_APPEL: Record<string, ProprieteEntree> = {
   },
   corps: {
     type: 'object',
-    description: 'The body: mode aucun; json, with gabarit (a JSON text, {variable} allowed); champs (form fields); formulaire '
+    description: 'The body: mode aucun; json, with gabarit (a JSON text, {{variable}} allowed); champs (form fields); formulaire '
       + '(multipart: a line with fichier true sends the file received in that variable). Replaced whole.',
     properties: {
       mode: { type: 'string', enum: ['aucun', 'json', 'champs', 'formulaire'], description: 'The body mode.' },
@@ -85,7 +86,7 @@ const CHAMPS_APPEL: Record<string, ProprieteEntree> = {
           type: 'object',
           properties: {
             cle: { type: 'string', maxLength: 200, description: 'The name.' },
-            valeur: { type: 'string', maxLength: 2000, description: 'The value, {variable} allowed.' },
+            valeur: { type: 'string', maxLength: 2000, description: 'The value, {{variable}} allowed.' },
             fichier: { type: 'boolean', description: 'For formulaire: send the file received in this variable.' },
           },
           required: ['cle', 'valeur'],
@@ -103,7 +104,7 @@ const CHAMPS_APPEL: Record<string, ProprieteEntree> = {
     items: {
       type: 'object',
       properties: {
-        nom: { type: 'string', pattern: '^[\\w.-]{1,64}$', description: 'Its name, used as {nom} in the path, the parameters, the headers or the body.' },
+        nom: { type: 'string', pattern: '^[\\w.-]{1,64}$', description: 'Its name, used as {{nom}} in the path, the parameters, the headers or the body.' },
         type: { type: 'string', enum: ['string', 'number', 'integer', 'boolean', 'json'], description: 'Its type (json: from a custom field, only in a json body).' },
         origine: {
           type: 'object', description: 'Where its value comes from.',
@@ -189,8 +190,12 @@ function secretsDe(corps: Record<string, unknown>): string[] {
     .filter((n) => estNomDeSecret(n));
 }
 
-/** Un texte qui n'est qu'une variable (`{token}`) ne porte aucun secret : il est gardé. */
-const masquer = (valeur: unknown): unknown => (typeof valeur === 'string' && /^\{[\w.-]+\}$/.test(valeur) ? valeur : VALEUR_MASQUEE);
+/**
+ * Un texte qui n'est qu'une variable (`{{token}}`, le motif partagé avec la console) ne porte aucun secret : il est gardé.
+ * Une simple accolade (`{token}`) n'est pas une variable hors du chemin : elle part telle quelle, et se masque.
+ */
+const VARIABLE_SEULE = new RegExp(`^${MOTIF_PASTILLE}$`);
+const masquer = (valeur: unknown): unknown => (typeof valeur === 'string' && VARIABLE_SEULE.test(valeur) ? valeur : VALEUR_MASQUEE);
 
 /**
  * Un appel tel que Claude le lit : les valeurs au nom de secret (un en-tête `X-Api-Key`, un paramètre `api_key`, une

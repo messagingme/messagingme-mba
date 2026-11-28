@@ -5,6 +5,23 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-11-28 : CSM virtuel, lot I (B10, livraison 4b) : l'essai réel trouve la mauvaise syntaxe des variables
+
+L'essai réel 300 (les appels des systèmes connectés depuis Claude, sur la SANDBOX) a trouvé un défaut en production depuis
+la livraison 4b : les descriptions des outils d'appel annonçaient `{variable}` (« /customers/{telephone} »), alors que les
+paramètres, les en-têtes et le corps ne substituent que `{{variable}}`, le motif partagé avec la console
+(`web/lib/partage/pastille.ts`) ; seul le chemin accepte aussi l'ancienne simple accolade (`http-cible.ts`). Claude, qui
+suit la description, écrivait donc des variables qui partaient en clair : l'appel d'essai est parti avec `q={terme}`, et
+la même erreur aurait fait chercher à un agent le littéral `{terme}` chez le système du client. Rien n'avait vu l'écart :
+l'enregistrement ne signale pas une variable déclarée et jamais citée, et le test unitaire du masquage était écrit avec la
+même simple accolade que le motif qu'il vérifiait.
+
+Corrigé : les six descriptions annoncent `{{variable}}`, et le masquage d'une valeur au nom de secret ne garde lisible
+qu'une variable à double accolade (une simple accolade part telle quelle : elle se masque). Un test refuse qu'une
+description d'appel annonce de nouveau une simple accolade. Preuves : deux mutations nommées, rouges. La leçon : une
+syntaxe que l'outil ANNONCE au modèle se vérifie contre celle que le moteur SUBSTITUE, par un essai réel ou un test qui
+assemble l'appel, jamais par un test écrit avec la même hypothèse que le code.
+
 ## 2026-11-28 : CSM virtuel, lot I (B10, livraison 5a) : Claude gère les campagnes et prépare le renvoi à un destinataire
 
 Plan : `docs/superpowers/plans/2026-11-26-csm-lot1-i-reste-du-lot.md`, livraison 5 (les campagnes), premier temps (5a, la
