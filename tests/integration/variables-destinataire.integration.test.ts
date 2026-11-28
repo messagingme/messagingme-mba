@@ -51,6 +51,9 @@ describe.skipIf(!url)('variables de destinataire (Postgres)', () => {
     const r = (await pool.query<{ id: string }>(
       `update campaign_recipients set status = 'failed', error_code = 131009, resolved_params = '[""]'::jsonb
         where campaign_id = $1 and contact_id = $2 returning id`, [campaignId, c1])).rows[0]!;
+    // Un renvoi ne part que d'une campagne en cours ou terminée (B10, livraison 5a, `src/campaign/renvoi.ts`) : on renvoie
+    // après l'envoi, jamais depuis un brouillon, que son run enverrait entier.
+    await pool.query(`update campaigns set status = 'completed' where id = $1`, [campaignId]);
     const reset = await new PgCampaignRepo(pool).resetRecipientForRetry(tenantId, campaignId, r.id);
     expect(reset).toEqual({ result: 'queued', campaignId });
     const apres = (await pool.query<{ resolved_params: string[] }>('select resolved_params from campaign_recipients where id = $1', [r.id])).rows[0]!;
