@@ -26,7 +26,7 @@ const noUsers: UserAuthStore = { findIdentity: async (): Promise<EmailIdentity |
 const h = (t: string) => ({ headers: { 'content-type': 'application/json', authorization: `Bearer ${t}` } });
 
 const BILAN: BilanDeconnexion = {
-  phoneNumberId: 'pn-1', affiche: '+33 6 12 34 56 78', wabaId: 'waba-1', partage: false, jeton: 'propre',
+  phoneNumberId: 'pn-1', rattacheLe: '2026-11-01T10:00:00.000Z', affiche: '+33 6 12 34 56 78', wabaId: 'waba-1', partage: false, jeton: 'propre',
   numeroFourni: null, conversations: 3, campagnesArretees: 1, mbaAllume: false, contactsSurLaListe: 0,
 };
 const REUSSI: IssueDeconnexion = {

@@ -5,6 +5,62 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-11-29 : CSM virtuel, lot I (B10, livraison 6d) : Claude prépare délier, relier et déconnecter le numéro
+
+Plan : `docs/superpowers/plans/2026-11-26-csm-lot1-i-reste-du-lot.md`, livraison 6 (l'offre, le compte, l'équipe et le
+numéro), dernier de ses quatre temps (6d, le numéro). Les livraisons 6b et 6c sont en production depuis le même jour
+(runs 46274557688 et 46281406761, plugins 0.3.90 et 0.3.91).
+
+**La décision.** 🔴 Tout geste du numéro qui ÉCRIT passe au oui d'un admin, et pas seulement la déconnexion que la table de
+parité y mettait : délier coupe les envois et n'enregistre plus les messages que les clients écrivent (perdus pendant ce
+temps), relier fait repartir les campagnes mises en pause par le déliement, déconnecter ne se rattrape pas. Une consigne
+glissée dans un message lu par Claude couperait sinon le numéro d'un client, ou relancerait des envois arrêtés à dessein.
+Ce que la déconnexion coupera se lit (`get_disconnection_impact`), comme la confirmation de l'Accueil le montre.
+
+**Les fonctions de l'Accueil, extraites.** Délier, relier et déconnecter vivent dans des fonctions que les routes et le oui
+appellent (`delierLeNumero`, `relierLeNumero`, `deconnecterLeNumero`, `src/http/embedded-signup.ts`), la déconnexion sous
+le même verrou partagé ; les tests des routes passent sans retouche. Le oui les appelle sur `depsEmbeddedSignup`, à la
+demande (il naît plus bas dans le câblage).
+
+**Au oui.** Trois actions neuves (`delier_numero`, `relier_numero`, `deconnexion_numero`), relues à la préparation et au
+clic, exécutées au nom de l'admin qui clique. La page de la déconnexion dit, avec les mots de l'Accueil, tout ce qui
+s'arrête (les conversations effacées, les campagnes WhatsApp arrêtées, l'agent de Meta éteint, ce qui se passe chez Meta
+ou chez 360dialog, un numéro fourni perdu). 🔴 Ce qui bouge à chaque contact qui écrit n'entre pas dans l'empreinte : le
+nombre de conversations croît à chaque contact qui écrit et aurait rendu caduc tout clic sur un espace vivant (la leçon de la clé
+d'API qui sert, en 6b) ; seul compte qu'il y en ait, et celles qui arrivent pendant le geste sont effacées avec les
+autres. Le numéro visé, lui, y entre : un autre numéro connecté entre-temps rend le clic caduc. Une reprise qui trouve le
+geste fait le dit.
+
+**Remplacer et abandonner le numéro fourni.** La table les marquait à faire ; ce sont des boutons du parcours de connexion,
+que le lien de `start_whatsapp_connection` ouvre sous son jeton, comme obtenir et payer ce numéro (sans confirmation
+de plus, comme dans la console). La parité les range avec eux (`ICI_PAR_LE_LIEN`), sans outil de plus ni extraction de la logique de la réserve, et
+la description de l'outil le dit.
+
+**La relecture indépendante : un rouge, treize jaunes ; le rouge et neuf jaunes corrigés avant le push.** Le rouge : une
+reprise ne repasse pas par le relevé, et l'exécution déconnectait le numéro rattaché AU MOMENT de la reprise ; après une
+coupure dans la fenêtre courte entre le détachement et l'écriture du résultat, puis la connexion d'un autre numéro (ce
+que la déconnexion annonce), « Reprendre » aurait déconnecté ce nouveau numéro, conversations effacées et numéro fourni
+perdu, sans l'avoir montré ; la sonde du relecteur l'a reproduit. L'exécution relit désormais, SOUS le verrou, le numéro
+montré par son identifiant et sa date de rattachement (`rattacheLe`, ajoutée au bilan : une déconnexion efface la ligne,
+une reconnexion la recrée, donc le même numéro reconnecté s'en distingue aussi) ; délier et relier comparent de même le
+numéro visé. Les jaunes corrigés : les phrases du déliement sont celles de la confirmation de l'Accueil, partagées
+(`web/lib/partage/gestes-numero.ts`, dont l'agent de Meta qui continue de répondre) ; relier dit qu'une campagne dont
+l'heure est passée part dans la minute ; le résultat porte les étapes chez Meta en échec, que la page dit comme l'Accueil ;
+le verrou se relâche au mieux, une déconnexion faite ne revient jamais en panne ; le numéro affiché s'efface de la mise
+en ligne à sa fermeture ; la lecture dit un compte chez 360dialog ; `get_go_live` nomme les deux outils ; le journal est
+requis dans la fonction commune ; les phrases fausses du plan et de la doc sont corrigées. Restent au `todo.md` le bail du
+oui plus court qu'une longue déconnexion, le compte des campagnes qui repartent au retour, et les phrases d'échec.
+
+Six routes du numéro quittent les `aFaire` de la parité ; les tarifs comptent 128 outils dans l'offre Free, 178 dans les
+formules Pro et Business, 179 dans l'offre Entreprise. Aucune migration.
+
+Preuves : 33 mutations nommées, toutes rouges (23 au premier passage, toutes rouges ; puis celles du correctif du rouge,
+de la date de rattachement relue en base et de l'effacement du numéro affiché). Le bilan avec sa date de rattachement et
+l'effacement des gestes du numéro sont prouvés sur le vrai moteur (PGlite). Dans la copie de travail : typecheck et lint,
+l'auto-attaque, la suite racine et celle de la console. L'essai réel suit le déploiement, sur la SANDBOX : la lecture de
+ce que la déconnexion coupera, et la préparation du déliement, sans cliquer ; un vrai déliement couperait le numéro de
+la SANDBOX, donc il se joue avec l'accord de Julien.
+
 ## 2026-11-29 : CSM virtuel, lot I (B10, livraison 6c) : Claude gère l'équipe, et ce qui donne accès à l'espace attend un admin
 
 Plan : `docs/superpowers/plans/2026-11-26-csm-lot1-i-reste-du-lot.md`, livraison 6 (l'offre, le compte, l'équipe et le

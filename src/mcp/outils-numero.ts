@@ -206,7 +206,8 @@ export const OUTILS_NUMERO: OutilMcp[] = [
     fonction: null,
     description:
       'Returns the link that opens the connection page of the workspace\'s WhatsApp number, without going through the '
-      + 'console, valid for one hour: the person goes through Meta\'s window there. `fourni`: a dedicated number is '
+      + 'console, valid for one hour: the person goes through Meta\'s window there; the same page replaces a provided '
+      + 'number that Meta refuses, or gives it up. `fourni`: a dedicated number is '
       + 'provided (€3.50 excl. VAT a month, paid on the page before it is assigned; included, with nothing to pay, for '
       + 'a workspace on Pro, except during its trial, when it is paid and the €3.50 are deducted from the first Pro '
       + 'month), whose verification code arrives here through watch_whatsapp_connection. `apporte`: the '

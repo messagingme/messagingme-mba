@@ -6629,6 +6629,12 @@ chemin pour elle. Chacun devient un outil, qui appelle la fonction du bouton de 
   réactiver un compte, ainsi que supprimer un compte (`remove_member`), qui ne se défait pas, attendent le clic d'un
   administrateur sur une page qui nomme la personne : une consigne glissée dans un message lu par Claude ne fait entrer
   personne. Le lien d'une invitation ne passe jamais par la conversation : il se copie sur la page Compte & équipe.
+- **Le numéro depuis Claude** (2026-11-29) : ce que sa déconnexion couperait, lu comme la confirmation de l'Accueil le
+  montre (`get_disconnection_impact`) ; et, préparés au clic d'un administrateur, le délier ou le relier
+  (`set_number_link`) et le déconnecter pour de bon (`disconnect_number`). 🔴 Délier coupe les envois et n'enregistre
+  plus les messages que les clients écrivent, relier fait repartir les campagnes arrêtées par le déliement, déconnecter
+  ne se rattrape pas : rien ne change avant ce clic, sur une page qui dit tout ce qui s'arrête. Remplacer ou abandonner
+  le numéro fourni se fait sur la page de connexion que le lien de `start_whatsapp_connection` ouvre.
 - **Les limites d'une conversation d'un agent IA** (`set_agent_limits`, 2026-10-23) : le nombre de réponses, d'actions
   et le crédit qu'une conversation peut dépenser (sans limite par défaut), les mêmes que l'onglet Périmètre de l'agent.
   `get_agent` les rend. Claude ne les change qu'à la demande de la personne, et le changement est signé de son nom.

@@ -112,18 +112,20 @@ export const ADRESSES: Readonly<Record<string, Decision>> = {
   'GET /connexion-numero': outil('watch_whatsapp_connection'),
   'POST /application/relier': ICI_PAR_LE_LIEN,
   'GET /application/qr': ICI_PAR_LE_LIEN,
-  'POST /numero-fourni/remplacer': aFaire('B10', 'numéro : remplacer le numéro fourni'),
-  'POST /numero-fourni/abandonner': aFaire('B10', 'numéro : abandonner le numéro fourni'),
+  // Des boutons du parcours de connexion, que le lien de l'outil ouvre avec leurs confirmations (B10, livraison 6d).
+  'POST /numero-fourni/remplacer': ICI_PAR_LE_LIEN,
+  'POST /numero-fourni/abandonner': ICI_PAR_LE_LIEN,
 
   // La connexion du numéro (embeddedSignup)
   'GET /embedded-signup/config': ICI_PAR_LE_LIEN,
   'POST /embedded-signup/complete': humain('connexion à Meta : la personne passe la fenêtre de Meta, sur la page du lien de start_whatsapp_connection'),
   'POST /numero/code': outil('request_number_code'),
   'POST /numero/activer': outil('activate_number'),
-  'POST /numero/delier': aFaire('B10', 'numéro : délier'),
-  'POST /numero/relier': aFaire('B10', 'numéro : relier de nouveau'),
-  'GET /numero/deconnexion': aFaire('B10', 'numéro : ce que la déconnexion coupera'),
-  'POST /numero/deconnecter': aFaire('B10', 'numéro : déconnecter, au clic (ne se rattrape pas)'),
+  // Le numéro (B10, livraison 6d) : délier, relier et déconnecter, préparés au oui d'un admin.
+  'POST /numero/delier': outil('set_number_link'),
+  'POST /numero/relier': outil('set_number_link'),
+  'GET /numero/deconnexion': outil('get_disconnection_impact'),
+  'POST /numero/deconnecter': outil('disconnect_number'),
 
   // L'équipe et l'espace (admin)
   'GET /users': outil('list_members'),

@@ -133,12 +133,19 @@ export const CHAMPS: Readonly<Record<string, Corps>> = {
   'POST /numero-fourni': PAR_LA_PAGE,
   'POST /numero-fourni/destination': PAR_LA_PAGE,
   'POST /numero-fourni/abonnement': PAR_LA_PAGE,
+  // Remplacer et abandonner le numéro fourni : des boutons du même parcours (B10, livraison 6d).
+  'POST /numero-fourni/remplacer': PAR_LA_PAGE,
+  'POST /numero-fourni/abandonner': PAR_LA_PAGE,
   'POST /numero-fourni/portail': SANS_CORPS,
   // Le lien de test d'un scénario (CSM, B6b) : l'adresse dit le scénario, le jeton se pose au premier appel.
   'POST /workflows/:id/test-link': SANS_CORPS,
   // Les prérequis (CSM, B7) : trois routes qui lisent leur corps sans schéma, comme le reste de la liste de travail.
   'POST /numero/code': A_LA_MAIN,
   'POST /numero/activer': A_LA_MAIN,
+  // Le numéro (B10, livraison 6d) : délier et relier n'ont pas de corps ; la confirmation de la déconnexion est le clic du oui.
+  'POST /numero/delier': SANS_CORPS,
+  'POST /numero/relier': SANS_CORPS,
+  'POST /numero/deconnecter': { aLaMain: 'la confirmation explicite de la console ({ confirme: true }) : depuis Claude, c’est le clic du oui qui la tient' },
   'POST /support': A_LA_MAIN,
   'POST /application/relier': PAR_LA_PAGE,
 

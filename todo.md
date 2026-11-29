@@ -296,6 +296,19 @@ de `features.md`. Reste, avec le prochain lot qui touche la page :
 - `web/app/securite/consentement/page.tsx` (vers la ligne 132) : le lien `/contacts?c=` ouvre la liste, la page des
   contacts ne lisant aucun paramètre (relevé en B0b).
 
+## 🟡 CSM virtuel, lot I (B10, livraison 6d, le numéro depuis Claude) : ce qui reste de la relecture (2026-11-29, un rouge corrigé avant de pousser)
+
+Le rouge (une reprise de la déconnexion après une coupure aurait déconnecté un autre numéro, rattaché depuis) et neuf
+des treize jaunes sont corrigés avant le push. Reste :
+- **Le bail du oui (120 s) est plus court qu'une longue déconnexion** (verrou de 5 minutes, purge par lots) : au-delà de
+  deux minutes, la page dit « interrompue » alors que le geste tourne, « Reprendre » finit en échec `en_cours`, et le
+  premier passage ne peut plus écrire son résultat ; l'état final dit « échouée » alors que le numéro est parti. Rien ne
+  casse, la page se trompe. Correction proposée : prolonger le bail pendant l'action, ou lire `en_cours` comme une panne.
+- **Relier ne dit pas combien de campagnes repartent** : compter au relevé les pauses `numero_delie`, et mettre ce compte
+  dans l'empreinte.
+- **Les phrases d'échec de la déconnexion** (« Recommencez dans un instant ») contredisent la page du oui, qui invite à
+  demander un nouveau bouton : une phrase propre au oui.
+
 ## 🟡 CSM virtuel, lot I (B10, livraison 6c, l'équipe depuis Claude) : ce qui reste de la relecture (2026-11-29, aucun rouge)
 
 Huit des dix jaunes sont corrigés avant le push. Reste :

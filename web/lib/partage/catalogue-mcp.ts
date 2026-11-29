@@ -157,6 +157,10 @@ export const CATALOGUE_MCP = {
   set_member_role: { scope: 'mcp:write', exigePersonne: true },
   set_member_disabled: { scope: 'mcp:write', exigePersonne: true },
   remove_member: { scope: 'mcp:write', exigePersonne: true },
+  // Le numéro (B10, livraison 6d) : ce que la déconnexion coupera se lit ; délier, relier et déconnecter se préparent.
+  get_disconnection_impact: { scope: 'mcp:read', exigePersonne: true },
+  set_number_link: { scope: 'mcp:write', exigePersonne: true },
+  disconnect_number: { scope: 'mcp:write', exigePersonne: true },
   get_number_subscription: { scope: 'mcp:read' },
   manage_number_subscription: { scope: 'mcp:write', exigePersonne: true },
   resubscribe_number: { scope: 'mcp:write', exigePersonne: true },

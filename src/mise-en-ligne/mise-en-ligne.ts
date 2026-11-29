@@ -203,6 +203,9 @@ const demandeDe = (g: ActionGardee): DemandeAction => {
     case 'promotion_admin': return { type: 'promotion_admin', membre: g.membre };
     case 'reactivation_membre': return { type: 'reactivation_membre', membre: g.membre };
     case 'retrait_membre': return { type: 'retrait_membre', membre: g.membre };
+    case 'delier_numero': return { type: 'delier_numero' };
+    case 'relier_numero': return { type: 'relier_numero' };
+    case 'deconnexion_numero': return { type: 'deconnexion_numero' };
   }
 };
 
@@ -272,6 +275,9 @@ async function recapitulatifDe(deps: DepsMisesEnLigne, tenant: string, gardees: 
       case 'promotion_admin':
       case 'reactivation_membre':
       case 'retrait_membre':
+      case 'delier_numero':
+      case 'relier_numero':
+      case 'deconnexion_numero':
         lignes.push(...recapitulatifEnvoi(g));
         break;
     }
@@ -472,6 +478,10 @@ function fonctionDe(a: ActionGardee): Fonction | null {
     case 'promotion_admin':
     case 'reactivation_membre':
     case 'retrait_membre':
+    // Le numéro (B10, livraison 6d) : l'Accueil le délie, le relie et le déconnecte dans toutes les offres.
+    case 'delier_numero':
+    case 'relier_numero':
+    case 'deconnexion_numero':
       return null;
     case 'campagne':
     // Le renvoi à un destinataire (B10, livraison 5a) : une campagne, donc la console, comme son bouton.

@@ -30,9 +30,10 @@ export class PgDeconnexionNumeroStore {
     const objets = await objetsMetaDeLEspace(this.pool, tenantId);
     const phoneNumberId = objets.phoneNumberIds[0];
     if (phoneNumberId === undefined) return null;
-    const affiche = (await this.pool.query<{ display_phone_number: string | null }>(
-      'select display_phone_number from phone_numbers where id = $1 and tenant_id = $2', [phoneNumberId, tenantId],
-    )).rows[0]?.display_phone_number ?? null;
+    const ligne = (await this.pool.query<{ display_phone_number: string | null; created_at: Date }>(
+      'select display_phone_number, created_at from phone_numbers where id = $1 and tenant_id = $2', [phoneNumberId, tenantId],
+    )).rows[0];
+    const affiche = ligne?.display_phone_number ?? null;
 
     // Le numéro fourni n'est concerné que s'il EST le numéro connecté, chiffres ÉGAUX. 🔴 Pas « ou des chiffres
     // inconnus » comme « Abandonner » : là, la règle REFUSE (sens sûr) ; ici elle résilierait chez DIDWW un numéro que
@@ -55,6 +56,7 @@ export class PgDeconnexionNumeroStore {
 
     return {
       phoneNumberId,
+      rattacheLe: ligne ? ligne.created_at.toISOString() : '',
       affiche,
       wabaId: objets.wabasPropres[0] ?? null,
       partage: objets.partage,

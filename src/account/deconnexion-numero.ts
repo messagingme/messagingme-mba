@@ -39,6 +39,11 @@ export interface EtapeDeconnexion {
 export interface BilanDeconnexion {
   /** Le numéro que les gestes chez Meta visent (le premier créé). */
   phoneNumberId: string;
+  /**
+   * Quand ce numéro a été rattaché à l'espace (`phone_numbers.created_at`) : une déconnexion efface la ligne, une
+   * reconnexion la recrée, donc le même numéro reconnecté depuis s'en distingue (le oui de Claude le relit, B10, 6d).
+   */
+  rattacheLe: string;
   /** Le numéro tel que Meta l'affiche, que la confirmation fait retaper ; `null` s'il n'est pas connu. */
   affiche: string | null;
   /** Le compte WhatsApp de l'espace (le premier créé), `null` sans compte relié par l'inscription. */

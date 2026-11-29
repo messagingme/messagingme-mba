@@ -125,7 +125,9 @@ export class FauxMisesEnLigne {
   }
 
   async terminer(tenant: string, id: string, jeton: string, etat: 'faite' | 'echouee'): Promise<boolean> {
-    const PORTENT_UNE_PERSONNE: readonly string[] = ['modele', 'envoi_scenario', 'invitation_membre', 'promotion_admin', 'reactivation_membre', 'retrait_membre'];
+    const PORTENT_UNE_PERSONNE: readonly string[] = [
+      'modele', 'envoi_scenario', 'invitation_membre', 'promotion_admin', 'reactivation_membre', 'retrait_membre', 'delier_numero', 'relier_numero', 'deconnexion_numero',
+    ];
     const l = this.a(tenant, id);
     if (!l || l.etat !== 'acceptee' || l.jeton !== jeton) return false;
     Object.assign(l, { etat, termineeLe: this.horloge.now, jeton: null, bail: null });

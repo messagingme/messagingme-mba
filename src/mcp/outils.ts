@@ -35,6 +35,7 @@ import { estUuid } from '../http/scope';
 import { OUTILS_OFFRE, type DepsGestionOffreMcp, type DepsOffreMcp, type DepsOptionMcp } from './outils-offre';
 import { OUTILS_COMPTE, type DepsCompteMcp } from './outils-compte';
 import { OUTILS_EQUIPE } from './outils-equipe';
+import { OUTILS_GESTES_NUMERO } from './outils-numero-gestes';
 import { roleEffectif } from '../offres/membres';
 import type { UserRow } from '../user/store.pg';
 
@@ -1230,6 +1231,7 @@ export const OUTILS: OutilMcp[] = [
   ...OUTILS_AGENT,
   // La connexion du numéro depuis Claude Code (lot 3c) : leur fichier, `src/mcp/outils-numero.ts`.
   ...OUTILS_NUMERO,
+  ...OUTILS_GESTES_NUMERO,
   ...OUTILS_PREREQUIS,
   // Les webhooks sortants (lot 12) : leur fichier, `src/mcp/outils-evenements.ts`.
   ...OUTILS_EVENEMENTS,

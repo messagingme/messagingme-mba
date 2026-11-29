@@ -118,9 +118,10 @@ describe.skipIf(!url)('Déconnecter le numéro (Postgres réel)', () => {
     // Le bilan, lu sans rien écrire.
     const b = await store.bilan(tenant);
     // Trois campagnes WhatsApp vivantes ; la campagne RCS à repli WhatsApp n'en est pas.
+    // `rattacheLe` : la date de la ligne du numéro, que le oui de Claude relit pour ne viser que le numéro montré (B10, 6d).
     expect(b).toEqual({
-      phoneNumberId: PN, affiche: `+${NUMERO}`, wabaId: WABA, partage: false, numeroFourni: null,
-      conversations: 3, campagnesArretees: 3, mbaAllume: true, contactsSurLaListe: 1,
+      phoneNumberId: PN, rattacheLe: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/), affiche: `+${NUMERO}`, wabaId: WABA, partage: false,
+      numeroFourni: null, conversations: 3, campagnesArretees: 3, mbaAllume: true, contactsSurLaListe: 1,
     });
 
     // La purge par lots (2 par passage pour en faire plusieurs).
@@ -180,8 +181,12 @@ describe.skipIf(!url)('Déconnecter le numéro (Postgres réel)', () => {
     await expect(inscriptions.linkTenant({ tenantId: voisin, wabaId: WABA_VOISIN, phoneNumberId: PN_NEUF, displayPhoneNumber: null, verifiedName: null, coexistence: false }))
       .rejects.toBeInstanceOf(SecondNumeroRefuseError);
     // Après la déconnexion (premier cas), l'espace prend un numéro neuf sur un compte neuf.
+    const avant = Date.now();
     await inscriptions.linkTenant({ tenantId: tenant, wabaId: `itest-deco-waba-${PN_NEUF}`, phoneNumberId: PN_NEUF, displayPhoneNumber: '+33500000000', verifiedName: null, coexistence: false });
-    expect((await store.bilan(tenant))?.phoneNumberId).toBe(PN_NEUF);
+    const b = await store.bilan(tenant);
+    expect(b?.phoneNumberId).toBe(PN_NEUF);
+    // Rattaché MAINTENANT : la ligne est neuve, ce qui distingue un numéro reconnecté depuis un clic du oui (B10, 6d).
+    expect(Date.parse(b!.rattacheLe)).toBeGreaterThanOrEqual(avant - 5_000);
   });
 
   it('un objet nommé par un autre espace se voit dans le bilan (rien ne se fera chez Meta)', async () => {

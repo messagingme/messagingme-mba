@@ -117,6 +117,15 @@ destinataire d'un envoi à une personne. L'essai réel qui clôt 6c, sur la SAND
 test que Julien choisit, cliquer, recevoir l'e-mail ; puis nommer ce compte administrateur (au clic) et le rétrograder,
 le désactiver, le réactiver (au clic), le retirer (au clic). La SANDBOX est une Entreprise, où les rôles se règlent ; en
 formule Pro, nommer administrateur est refusé, et c'est voulu.
+Pour 6d (2026-11-29) : 🔴 tout geste du numéro qui ÉCRIT passe au oui d'un admin, et pas seulement la déconnexion que la
+table y mettait. Délier coupe les envois et n'enregistre plus les messages que les clients écrivent (perdus pendant ce
+temps) ; relier fait repartir les campagnes mises en pause par le déliement ; déconnecter ne se rattrape pas. Une consigne
+glissée dans un message lu par Claude couperait sinon le numéro d'un client, ou relancerait des envois arrêtés à dessein.
+Ce que la déconnexion coupera se LIT (`get_disconnection_impact`), comme la confirmation de la console le montre. Les
+gestes passent par les MÊMES fonctions que l'Accueil, celles du câblage de l'inscription (`depsEmbeddedSignup`).
+Remplacer et abandonner le numéro fourni sont des boutons du parcours de connexion, que le lien de
+`start_whatsapp_connection` ouvre (`/brancher`, sous le jeton du lien), comme obtenir et payer ce numéro (sans
+confirmation de plus, comme dans la console) : la parité les range avec eux (`ICI_PAR_LE_LIEN`), sans outil de plus.
 
 Chaque livraison a sa relecture indépendante, ses mutations, son déploiement et la note de version du plugin.
 

@@ -254,6 +254,7 @@ import { CompteChez360dialog, TokenInvalidError } from './meta/credentials';
 import { lireMediaRecu } from './inbox/media-entrant';
 import { TAILLE_MAX_IMAGE_MCP } from './mcp/outils-inbox';
 import { membreListe } from './mcp/outils';
+import { ETAPES_CHEZ_META } from '../web/lib/partage/gestes-numero';
 import { creerOuvertureConversationInbox } from './inbox/ouverture';
 import { PgConversationsV1 } from './api/conversations-v1.pg';
 import type { DepsRepondre } from './inbox/repondre';
@@ -2256,6 +2257,16 @@ async function main(): Promise<void> {
       // Les révocations du compte (B10, livraison 6b) : les MÊMES dépôts que les pages Clés d'API et Applications
       // autorisées, passés entiers (leurs méthodes lisent `this`).
       revocations: { cles: apiKeyStore, autorisations: oauthStore },
+      // Les gestes du numéro (B10, livraison 6d) : les MÊMES fonctions que l'Accueil, celles de l'inscription, appelées
+      // à la demande (`depsEmbeddedSignup` naît plus bas), le MÊME verrou partagé, et le numéro tel que la console le lit.
+      numero: {
+        delierNumero: (t) => depsEmbeddedSignup.delierNumero(t),
+        relierNumero: (t) => depsEmbeddedSignup.relierNumero(t),
+        bilanDeconnexion: (t) => depsEmbeddedSignup.bilanDeconnexion(t),
+        deconnecterNumero: (t, b) => depsEmbeddedSignup.deconnecterNumero(t, b),
+        verrous: verrousCourts,
+        numeroDeLEspace: (t) => phoneStatusStore.getPhoneNumber(t),
+      },
       // L'équipe (B10, livraison 6c) : le MÊME dépôt que Compte & équipe, passé entier, et la MÊME invitation.
       equipe: { users: userStore, invitation: invitationDeLaConsole },
     },
@@ -2435,7 +2446,7 @@ async function main(): Promise<void> {
         gardeNumeroSuspendu.invaliderTout();
         // 🔴 Un échec chez Meta laisse l'agent de Meta répondre, ou nos webhooks arriver, pour un numéro que la
         // console ne montre plus : plus aucun écran pour le rattraper, donc Julien est prévenu.
-        const ratees = r.etapes.filter((e) => e.etat === 'echec' && ['mba_eteint', 'mba_liste', 'waba_desabonne'].includes(e.etape));
+        const ratees = r.etapes.filter((e) => e.etat === 'echec' && ETAPES_CHEZ_META.includes(e.etape));
         if (ratees.length > 0) {
           await sendTelegram(`[mba-${NOM_API}] Numéro ${b.phoneNumberId} déconnecté (espace ${tenant}, compte ${b.wabaId ?? '?'}) avec des étapes chez Meta en échec : ${ratees.map((e) => `${e.etape} (${e.detail ?? ''})`).join(' ; ')}. À finir à la main chez Meta.`);
         }
@@ -4333,6 +4344,8 @@ async function main(): Promise<void> {
           cles: apiKeyStore, autorisations: oauthStore, emails: emailsProduit, espace: { users: userStore, audit: auditSink },
           // L'équipe (B10, livraison 6c) : ses écritures directes, par le MÊME dépôt et le MÊME journal que Compte & équipe.
           equipe: { users: userStore, audit: auditSink },
+          // Le numéro (B10, livraison 6d) : la MÊME lecture que la confirmation de l'Accueil, appelée à la demande.
+          numero: { bilanDeconnexion: (t: string) => depsEmbeddedSignup.bilanDeconnexion(t), numeroDeLEspace: (t: string) => phoneStatusStore.getPhoneNumber(t) },
         },
         // La création d'une clé d'API (spec offres v2) : la MÊME fonction que la route de la console, pour `create_api_key`.
         cles: { cles: apiKeyStore, limiteCles: limiteClesDeLOffre, audit: auditSink },

@@ -4,6 +4,7 @@ import { gardeEtendue, type Guard, type PreHandler } from '../auth/middleware';
 import { espaceVerifie, nonEmpty } from './scope';
 import { makeJournal, type AuditSink } from '../audit/journal';
 import { journaliser } from '../lib/journal';
+import { corpsDuRefus, refus, type Issue } from '../lib/issue';
 import type { VerrousCourts } from '../db/verrous-courts';
 import type { BilanDeconnexion, IssueDeconnexion } from '../account/deconnexion-numero';
 import {
@@ -107,6 +108,74 @@ const MESSAGE_ECHEC_DECONNEXION: Record<'purge' | 'detachement' | 'deja_detache'
   detachement: 'Le numéro n’a pas pu être détaché : il est toujours connecté, mais Meta a peut-être déjà été prévenu. Recommencez dans un instant.',
   deja_detache: 'Cet espace n’a plus de numéro : la déconnexion a déjà eu lieu.',
 };
+
+/** Ce que délier, relier et déconnecter demandent : les fonctions du câblage de l'inscription, et le journal. */
+export type DepsGestesNumero = Pick<EmbeddedSignupRouteDeps, 'delierNumero' | 'relierNumero' | 'bilanDeconnexion' | 'deconnecterNumero' | 'verrous'>
+  & { audit: AuditSink };
+const AUCUN_NUMERO = 'aucun numéro rattaché à cet espace';
+
+/**
+ * Délie le numéro de l'espace (interrupteur « Numéro WhatsApp » de l'Accueil, éteint), par la MÊME fonction pour l'Accueil
+ * et le oui d'un déliement préparé par Claude (B10, livraison 6d) : aucun envoi ne part (`NumeroDelieError`), les
+ * campagnes WhatsApp en cours ou programmées passent en pause `numero_delie`, et les messages reçus ne sont plus
+ * enregistrés. Rien n'est touché chez Meta ni supprimé chez nous : « Relier » se fait d'un clic.
+ */
+export async function delierLeNumero(
+  deps: Pick<DepsGestesNumero, 'delierNumero' | 'audit'>, tenant: string, auteur: { auth?: { userId: string } },
+): Promise<Issue<{ delieLe: string; campagnesEnPause: number }>> {
+  const r = await deps.delierNumero(tenant);
+  if (r === null) return refus(404, AUCUN_NUMERO);
+  // L'identifiant de l'espace en cible : délier porte sur tous ses numéros, et le numéro affiché est une donnée
+  // personnelle que ce journal, jamais purgé, n'a pas à porter.
+  await makeJournal(deps.audit)(tenant, auteur, 'numero.delie', { kind: 'tenant', id: tenant }, { campagnesEnPause: r.campagnesEnPause });
+  return { ok: true, valeur: r };
+}
+
+/**
+ * Relie le numéro, par la MÊME fonction pour l'Accueil et le oui (B10, livraison 6d). Les campagnes mises en pause par
+ * « Délier » repartent : `running` pour celles qui tournaient (reprises par le balayage), `scheduled` pour les programmées.
+ */
+export async function relierLeNumero(
+  deps: Pick<DepsGestesNumero, 'relierNumero' | 'audit'>, tenant: string, auteur: { auth?: { userId: string } },
+): Promise<Issue<{ campagnesReprises: number; campagnesReprogrammees: number }>> {
+  const r = await deps.relierNumero(tenant);
+  if (r === null) return refus(404, AUCUN_NUMERO);
+  await makeJournal(deps.audit)(tenant, auteur, 'numero.relie', { kind: 'tenant', id: tenant }, { ...r });
+  return { ok: true, valeur: r };
+}
+
+/**
+ * « Déconnecter le numéro », par la MÊME fonction pour l'Accueil et le oui (B10, livraison 6d), sous le MÊME verrou : le
+ * numéro quitte l'espace pour de bon. 🔴 Un échec rend 409 avec les étapes jouées, jamais une panne : avant le détachement,
+ * rien n'est perdu que les conversations déjà effacées, et le geste se rejoue. `attendu` : le numéro que le oui a montré ;
+ * 🔴 un AUTRE numéro rattaché depuis (une reprise après une coupure, l'espace ayant connecté un nouveau numéro) n'est JAMAIS
+ * déconnecté : celui qui a été montré est parti, la fonction le dit comme une absence de numéro.
+ */
+export async function deconnecterLeNumero(
+  deps: Pick<DepsGestesNumero, 'bilanDeconnexion' | 'deconnecterNumero' | 'verrous' | 'audit'>, tenant: string, auteur: { auth?: { userId: string } },
+  attendu?: { phoneNumberId: string; rattacheLe: string },
+): Promise<Issue<{ conversations: number; campagnesArretees: number; etapes: IssueDeconnexion['etapes'] }>> {
+  const prise = await deps.verrous.prendre([[`numero.deconnecter:${tenant}`, DUREE_VERROU_DECONNEXION_MS]]);
+  if (prise === null) return refus(409, 'Une déconnexion du numéro est déjà en cours pour cet espace.', { cause: 'en_cours' });
+  try {
+    const b = await deps.bilanDeconnexion(tenant);
+    if (b === null) return refus(404, AUCUN_NUMERO);
+    if (attendu && (b.phoneNumberId !== attendu.phoneNumberId || b.rattacheLe !== attendu.rattacheLe)) return refus(404, AUCUN_NUMERO);
+    const r = await deps.deconnecterNumero(tenant, b);
+    // Les identifiants Meta seulement : le numéro affiché est une donnée personnelle, et ce journal n'est jamais purgé.
+    await makeJournal(deps.audit)(tenant, auteur, 'numero.deconnecte', { kind: 'tenant', id: tenant }, {
+      phoneNumberId: b.phoneNumberId, wabaId: b.wabaId, fait: r.fait, etapes: r.etapes.map((e) => `${e.etape}:${e.etat}`),
+    });
+    if (!r.fait) return refus(409, MESSAGE_ECHEC_DECONNEXION[r.raison], { cause: r.raison, etapes: r.etapes });
+    return { ok: true, valeur: { conversations: r.conversations, campagnesArretees: r.campagnesArretees, etapes: r.etapes } };
+  } finally {
+    // Au mieux : un verrou qui ne se relâche pas expire seul (`DUREE_VERROU_DECONNEXION_MS`), et une déconnexion FAITE ne
+    // doit jamais revenir en panne pour lui (la route rendrait un 500, le oui une « interruption » à reprendre).
+    await deps.verrous.relacher(prise).catch((err: unknown) => {
+      journaliser('error', 'deconnexion_verrou_non_relache', { tenantId: tenant, err: err instanceof Error ? err.message : String(err) });
+    });
+  }
+}
 
 /**
  * Embedded Signup (Tech Provider), admin. Quatre routes :
@@ -268,13 +337,8 @@ export function registerEmbeddedSignup(
    * fait d'un clic. Admin seulement (`g.admin`).
    */
   app.post('/tenants/:tenantId/numero/delier', optsAdmin, async (req, reply) => {
-    const tenant = espaceVerifie(req);
-    const r = await deps.delierNumero(tenant);
-    if (r === null) return reply.code(404).send({ error: 'aucun numéro rattaché à cet espace' });
-    // L'identifiant de l'espace en cible : délier porte sur tous ses numéros, et le numéro affiché est une donnée
-    // personnelle que ce journal, jamais purgé, n'a pas à porter.
-    await journal(tenant, req, 'numero.delie', { kind: 'tenant', id: tenant }, { campagnesEnPause: r.campagnesEnPause });
-    return reply.code(200).send({ delie: true, delieLe: r.delieLe, campagnesEnPause: r.campagnesEnPause });
+    const r = await delierLeNumero(deps, espaceVerifie(req), req);
+    return r.ok ? reply.code(200).send({ delie: true, ...r.valeur }) : reply.code(r.statut).send(corpsDuRefus(r));
   });
 
   /**
@@ -283,11 +347,8 @@ export function registerEmbeddedSignup(
    * programmées.
    */
   app.post('/tenants/:tenantId/numero/relier', optsAdmin, async (req, reply) => {
-    const tenant = espaceVerifie(req);
-    const r = await deps.relierNumero(tenant);
-    if (r === null) return reply.code(404).send({ error: 'aucun numéro rattaché à cet espace' });
-    await journal(tenant, req, 'numero.relie', { kind: 'tenant', id: tenant }, { ...r });
-    return reply.code(200).send({ relie: true, ...r });
+    const r = await relierLeNumero(deps, espaceVerifie(req), req);
+    return r.ok ? reply.code(200).send({ relie: true, ...r.valeur }) : reply.code(r.statut).send(corpsDuRefus(r));
   });
 
   /**
@@ -296,7 +357,7 @@ export function registerEmbeddedSignup(
   app.get('/tenants/:tenantId/numero/deconnexion', optsAdmin, async (req, reply) => {
     const tenant = espaceVerifie(req);
     const b = await deps.bilanDeconnexion(tenant);
-    if (b === null) return reply.code(404).send({ error: 'aucun numéro rattaché à cet espace' });
+    if (b === null) return reply.code(404).send({ error: AUCUN_NUMERO });
     return reply.code(200).send(b);
   });
 
@@ -315,22 +376,7 @@ export function registerEmbeddedSignup(
     if (!CORPS_DECONNEXION.safeParse(req.body).success) {
       return reply.code(400).send({ error: 'confirmation requise : { "confirme": true }' });
     }
-    const prise = await deps.verrous.prendre([[`numero.deconnecter:${tenant}`, DUREE_VERROU_DECONNEXION_MS]]);
-    if (prise === null) return reply.code(409).send({ error: 'Une déconnexion du numéro est déjà en cours pour cet espace.', cause: 'en_cours' });
-    try {
-      const b = await deps.bilanDeconnexion(tenant);
-      if (b === null) return reply.code(404).send({ error: 'aucun numéro rattaché à cet espace' });
-      const r = await deps.deconnecterNumero(tenant, b);
-      // Les identifiants Meta seulement : le numéro affiché est une donnée personnelle, et ce journal n'est jamais purgé.
-      await journal(tenant, req, 'numero.deconnecte', { kind: 'tenant', id: tenant }, {
-        phoneNumberId: b.phoneNumberId, wabaId: b.wabaId, fait: r.fait, etapes: r.etapes.map((e) => `${e.etape}:${e.etat}`),
-      });
-      if (!r.fait) {
-        return reply.code(409).send({ error: MESSAGE_ECHEC_DECONNEXION[r.raison], cause: r.raison, etapes: r.etapes });
-      }
-      return reply.code(200).send({ deconnecte: true, conversations: r.conversations, campagnesArretees: r.campagnesArretees, etapes: r.etapes });
-    } finally {
-      await deps.verrous.relacher(prise);
-    }
+    const r = await deconnecterLeNumero(deps, tenant, req);
+    return r.ok ? reply.code(200).send({ deconnecte: true, ...r.valeur }) : reply.code(r.statut).send(corpsDuRefus(r));
   });
 }

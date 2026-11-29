@@ -1,6 +1,7 @@
 'use client';
 
 import { ValidationConnexion } from '@/components/ValidationConnexion';
+import { ETAPES_CHEZ_META, META_N_A_PAS_TOUT_ACCEPTE } from '@/lib/partage/gestes-numero';
 import { AideErreurMeta } from '@/components/AideErreurMeta';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
@@ -578,10 +579,7 @@ function AccueilInner({ session }: { session: Session }) {
           )}
           {numeroDeconnecte && numeroDeconnecte.echecsMeta > 0 && (
             <p data-testid="numero-deconnecte-meta" className="mb-3 rounded-controle bg-alerte-50 px-3 py-2 text-xs text-alerte-700">
-              {t(
-                'Meta n’a pas tout accepté : l’agent de Meta peut encore répondre sur ce numéro, ou Messaging Me rester abonné à votre compte. Notre équipe est prévenue et termine chez Meta ; vous pouvez aussi retirer l’app dans le Business Manager de Meta.',
-                'Meta did not accept everything: Meta’s agent may still answer on this number, or Messaging Me may stay subscribed to your account. Our team is notified and will finish at Meta; you can also remove the app in Meta’s Business Manager.',
-              )}
+              {t(...META_N_A_PAS_TOUT_ACCEPTE)}
             </p>
           )}
           <ReprendreMiseEnService isAdmin={isAdmin} />
@@ -1251,7 +1249,7 @@ function ConfirmationDeconnexion({ tenantId, est360 = false, onAnnuler, onFait }
     try {
       const r = await deconnecterNumero(tenantId);
       // Les étapes chez Meta qui ont échoué se disent : le numéro a quitté la console, plus aucun écran ne les montrerait.
-      const echecsMeta = r.etapes.filter((e) => e.etat === 'echec' && ['mba_eteint', 'mba_liste', 'waba_desabonne'].includes(e.etape)).length;
+      const echecsMeta = r.etapes.filter((e) => e.etat === 'echec' && ETAPES_CHEZ_META.includes(e.etape)).length;
       onFait({ conversations: r.conversations, campagnesArretees: r.campagnesArretees, echecsMeta });
     } catch (err) {
       setErreur(err instanceof Error ? err.message : t('La déconnexion a échoué', 'Disconnection failed'));

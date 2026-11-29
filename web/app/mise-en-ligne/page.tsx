@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { META_N_A_PAS_TOUT_ACCEPTE } from '@/lib/partage/gestes-numero';
 import Link from 'next/link';
 import { AppShell } from '@/components/AppShell';
 import { Bouton } from '@/components/Bouton';
@@ -137,6 +138,19 @@ function MiseEnLigneInner({ session }: { session: Session }) {
       case 'deja_actif': return t('déjà actif : rien n’a été refait', 'already active: nothing was done again');
       case 'membre_retire': return t('compte supprimé', 'account deleted');
       case 'deja_retire': return t('déjà supprimé : rien n’a été refait', 'already deleted: nothing was done again');
+      // Le numéro (B10, livraison 6d).
+      case 'delie': return t(`délié : ${r.campagnesEnPause} campagne(s) en pause`, `unlinked: ${r.campagnesEnPause} campaign(s) paused`);
+      case 'relie': return t(
+        `relié : ${r.campagnesReprises} campagne(s) reprise(s), ${r.campagnesReprogrammees} reprogrammée(s)`,
+        `linked: ${r.campagnesReprises} campaign(s) resumed, ${r.campagnesReprogrammees} rescheduled`,
+      );
+      case 'deconnecte': return t(
+        `déconnecté : ${r.conversations} conversation(s) effacée(s), ${r.campagnesArretees} campagne(s) arrêtée(s)`,
+        `disconnected: ${r.conversations} conversation(s) erased, ${r.campagnesArretees} campaign(s) stopped`,
+      ) + (r.echecsMeta > 0 ? ` ${t(...META_N_A_PAS_TOUT_ACCEPTE)}` : '');
+      case 'deja_delie': return t('déjà délié : rien n’a été refait', 'already unlinked: nothing was done again');
+      case 'deja_relie': return t('déjà relié : rien n’a été refait', 'already linked: nothing was done again');
+      case 'deja_deconnecte': return t('déjà déconnecté : rien n’a été refait', 'already disconnected: nothing was done again');
     }
   };
 

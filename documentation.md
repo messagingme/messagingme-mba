@@ -1047,7 +1047,17 @@ nom ensuite, sans ce qui pourrait le déguiser ; « pas sur soi-même » se comp
 uuid ; une reprise qui trouve le geste fait le dit, sans second e-mail, et une reprise qui ne trouve plus la personne
 visée (effacée) ne s'exécute pas ; 🔴 l'adresse et le nom de la personne
 visée ne se gardent que sous `destinataire`, que la fermeture et le balayage effacent, comme ceux d'un envoi à une
-personne, `PORTE_UN_CONTACT`), partent sur le clic d'un admin, par le oui de mise en ligne (`mises_en_ligne`) :
+personne, `PORTE_UN_CONTACT`), et les gestes du numéro (B10 livraison 6d, actions `delier_numero`, `relier_numero`,
+`deconnexion_numero` : les MÊMES fonctions que l'Accueil, `delierLeNumero`, `relierLeNumero`, `deconnecterLeNumero`
+extraites de `src/http/embedded-signup.ts`, appelées sur `depsEmbeddedSignup`, la déconnexion sous le MÊME verrou
+partagé ; le relevé lit le numéro tel que la console le lit, son état délié compris, et le bilan de la confirmation de
+l'Accueil ; 🔴 ce qui bouge à chaque contact qui écrit n'entre pas dans l'empreinte, ni le nombre de conversations ni la
+liste de l'agent de Meta (seul compte qu'il y ait des conversations), et ce qui bouge rarement y entre, dans le sens sûr
+(les campagnes à arrêter, l'état de l'autorisation chez Meta) ; 🔴 l'exécution relit le numéro MONTRÉ, par son
+identifiant et sa date de rattachement (`rattacheLe`, une reconnexion recrée la ligne), sous le verrou pour la
+déconnexion : une reprise après une coupure ne touche jamais un autre numéro rattaché depuis ; le numéro affiché
+s'efface de la mise en ligne à sa fermeture ; une reprise qui trouve le geste fait le dit), partent sur le clic d'un
+admin, par le oui de mise en ligne (`mises_en_ligne`) :
 `src/mise-en-ligne/envois.ts` porte leur relevé (ce qui est gardé, montré, et relu au clic), leur bouton, leur
 récapitulatif et leur exécution, rejouable sans double effet. Un envoi est SEUL dans sa mise en ligne. `reprendre`, que
 `launch_campaign` et `delete_contacts` appellent, reprend une exécution acceptée et coupée, et n'accepte JAMAIS : seule
@@ -5564,6 +5574,11 @@ l'activer, et d'ouvrir une recharge du crédit.
   n'a pas d'outil : il se tire sur la page (`humain` dans la parité). `list_members` rend l'état de chaque membre.
   L'invitation passe par une seule constante du câblage, pour la route et pour le oui (`invitationDeLaConsole`,
   `src/index.ts`).
+- **Le numéro depuis Claude** (`src/mcp/outils-numero-gestes.ts`, B10 livraison 6d) : ce que la déconnexion coupera se
+  lit (`get_disconnection_impact`, le bilan de l'Accueil) ; 🔴 délier, relier et déconnecter se préparent au oui, tous
+  trois, et pas seulement la déconnexion : délier perd les messages que les clients écrivent pendant qu'il dure, relier
+  fait repartir des campagnes arrêtées. Remplacer et abandonner le numéro fourni n'ont pas d'outil : ce sont des boutons
+  du parcours que le lien de `start_whatsapp_connection` ouvre (`ICI_PAR_LE_LIEN` dans la parité).
 - **`take_credit_line` prend l'option ligne de crédit par la MÊME prise que l'onglet** (`ouvrirOption`, origine `claude`,
   retour sur `/paiement-recu?produit=option_credit_whatsapp`) : tous ses refus remontent avec leur code, `numero_avec_carte`
   compris. Une option déjà vivante rend `deja_prise` et son `statut` sans ouvrir de session : c'est ainsi que Claude sait

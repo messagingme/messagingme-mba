@@ -5461,6 +5461,9 @@ Tools marked "OAuth connection required" act on behalf of a person: an API key d
 | manage_number_subscription | mcp:write OAuth connection required | Open the Stripe portal for the number subscription: card, invoices, cancellation. |
 | resubscribe_number | mcp:write OAuth connection required | Renew the number subscription when it is overdue or ended: the Stripe portal, or a new payment that restores the same number. |
 | return_number_at_plan_end | mcp:write OAuth connection required | Choose to give back the provided number when Pro ends, or keep it at €3.50 excl. VAT a month on the same card. |
+| get_disconnection_impact | mcp:read OAuth connection required | What disconnecting the number would cut, as the Home confirmation shows it. |
+| set_number_link | mcp:write OAuth connection required | Prepare unlinking the number, or linking it again; nothing changes before an admin’s click. |
+| disconnect_number | mcp:write OAuth connection required | Prepare disconnecting the number; nothing changes before an admin’s click, and it cannot be undone. |
 
 ### AI agent
 

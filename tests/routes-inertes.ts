@@ -691,6 +691,12 @@ export const envoisAuOuiInertes: DepsEnvoisAuOui = {
     },
     invitation: { createInviteToken: neDevraitPasEtreAppelee('envois.equipe.createInviteToken'), appUrl: 'https://console.example' },
   },
+  numero: {
+    delierNumero: neDevraitPasEtreAppelee('envois.numero.delierNumero'), relierNumero: neDevraitPasEtreAppelee('envois.numero.relierNumero'),
+    bilanDeconnexion: neDevraitPasEtreAppelee('envois.numero.bilanDeconnexion'), deconnecterNumero: neDevraitPasEtreAppelee('envois.numero.deconnecterNumero'),
+    verrous: { prendre: neDevraitPasEtreAppelee('envois.numero.prendre'), relacher: neDevraitPasEtreAppelee('envois.numero.relacher') },
+    numeroDeLEspace: neDevraitPasEtreAppelee('envois.numero.numeroDeLEspace'),
+  },
 };
 
 /**
@@ -821,6 +827,7 @@ export const mcpOffreInerte: Pick<DepsMcp, 'offre' | 'offres' | 'cles' | 'compte
       },
       audit: neDevraitPasEtreAppelee('compte.equipe.audit'),
     },
+    numero: { bilanDeconnexion: neDevraitPasEtreAppelee('compte.numero.bilanDeconnexion'), numeroDeLEspace: neDevraitPasEtreAppelee('compte.numero.numeroDeLEspace') },
   },
   cles: {
     cles: { creerSousPlafond: neDevraitPasEtreAppelee('cles.creerSousPlafond') },

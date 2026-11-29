@@ -141,6 +141,10 @@ describe.skipIf(!url)('les mises en ligne (Postgres)', () => {
       { type: 'promotion_admin', nom: 'un membre nommé administrateur', membre, destinataire: { email: 'paul@client.fr', nom: 'Paul Durand' }, role: 'agent', desactive: false },
       { type: 'reactivation_membre', nom: 'un compte réactivé', membre, destinataire: { email: 'paul@client.fr', nom: 'Paul Durand' }, role: 'agent', desactive: true },
       { type: 'retrait_membre', nom: 'un membre retiré', membre, destinataire: { email: 'paul@client.fr', nom: 'Paul Durand' }, role: 'agent', desactive: false },
+      // Le numéro (livraison 6d) : le numéro affiché sous `destinataire`, effacé de même.
+      { type: 'delier_numero', nom: 'le numéro de l’espace', phoneNumberId: 'pn-1', destinataire: 'Paul Durand +33 6 12 34 56 78' },
+      { type: 'relier_numero', nom: 'le numéro de l’espace', phoneNumberId: 'pn-1', destinataire: 'Paul Durand +33 6 12 34 56 78' },
+      { type: 'deconnexion_numero', nom: 'le numéro de l’espace', phoneNumberId: 'pn-1', rattacheLe: '2026-11-01T10:00:00.000Z', destinataire: 'Paul Durand +33 6 12 34 56 78' },
     ];
     const preparer = (geste: (typeof GESTES)[number], expireLe = new Date(Date.now() + 3_600_000)) => store().inserer(tenantId, {
       proposeePar: csm, autorisationId: autorisation, libelle: 'Un geste de l’équipe',

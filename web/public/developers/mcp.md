@@ -155,6 +155,9 @@ Les outils marqués « connexion OAuth requise » agissent au nom d’une person
 | manage_number_subscription | mcp:write connexion OAuth requise | Ouvrir le portail de Stripe pour l’abonnement du numéro : carte, factures, résiliation. |
 | resubscribe_number | mcp:write connexion OAuth requise | Renouveler l’abonnement du numéro quand il est impayé ou terminé : le portail de Stripe, ou un nouveau paiement qui rend le même numéro. |
 | return_number_at_plan_end | mcp:write connexion OAuth requise | Choisir de rendre le numéro fourni à la fin de la formule Pro, ou de le garder à 3,50 € HT par mois sur la même carte. |
+| get_disconnection_impact | mcp:read connexion OAuth requise | Ce que la déconnexion du numéro couperait, comme la confirmation de l’Accueil le montre. |
+| set_number_link | mcp:write connexion OAuth requise | Préparer le déliement du numéro, ou son retour ; rien ne change avant le clic d’un admin. |
+| disconnect_number | mcp:write connexion OAuth requise | Préparer la déconnexion du numéro ; rien ne change avant le clic d’un admin, et elle ne se rattrape pas. |
 
 ### Agent IA
 

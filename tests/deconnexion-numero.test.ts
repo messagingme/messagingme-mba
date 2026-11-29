@@ -9,6 +9,7 @@ import type { IssueSortieNumero } from '../src/numero/liberation.pg';
  */
 const BILAN: BilanDeconnexion = {
   phoneNumberId: 'pn-1',
+  rattacheLe: '2026-11-01T10:00:00.000Z',
   affiche: '+33 6 12 34 56 78',
   wabaId: 'waba-1',
   partage: false,

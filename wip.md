@@ -80,7 +80,9 @@ plans de ses étapes vivent dans `docs/superpowers/plans/` (décision de Julien 
   production le 2026-11-28, essai réel 304 fait ; 6b (le compte : les clés d'API et les applications autorisées, leur
   révocation au oui, les préférences d'e-mails, le nom de l'espace, le fuseau seul : `93020b9ce`, run 46274557688,
   plugin 0.3.90) déployée le 2026-11-29, essai réel 305 à jouer ; 6c (l'équipe : inviter, nommer administrateur,
-  réactiver et retirer au oui, renommer, rétrograder et désactiver directs) poussée ; puis 6d (le numéro).
+  réactiver et retirer au oui, renommer, rétrograder et désactiver directs : `195be56e3`, run 46281406761, plugin
+  0.3.91) déployée le 2026-11-29, son essai réel à jouer (au plan) ; 6d (le numéro : ce que la déconnexion coupera, et
+  délier, relier et déconnecter au oui) poussée. Reste la livraison 7.
 - Lot G (plan `2026-11-26-csm-lot1-g-prerequis.md`) : B7, les prérequis (`get_account_status`, `request_number_code`,
   `activate_number`, `contact_support`), en production le 2026-11-26 (`6fa36d7a3`, run 45819186413, plugin 0.3.71),
   essai réel fait (291, `docs/prive/ESSAIS-REELS.md`).

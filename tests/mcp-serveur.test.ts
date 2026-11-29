@@ -1041,6 +1041,9 @@ describe('serveur MCP : cohérence du catalogue', () => {
       set_member_role: [true, false, true],
       set_member_disabled: [true, false, true],
       remove_member: [true, false, false],
+      // Le numéro (B10, livraison 6d) : délier, relier et déconnecter, préparés au oui ; rien ne change avant le clic.
+      set_number_link: [true, false, false],
+      disconnect_number: [true, false, false],
       // La suppression en masse (2026-10-26) : l'aperçu n'efface rien et prépare un nouveau oui à chaque appel ; le clic
       // efface (B8), l'outil rend toujours le même bilan et une reprise n'efface que ce qui reste ; la purge retire les
       // contacts de la liste de l'agent de Meta, chez Meta.

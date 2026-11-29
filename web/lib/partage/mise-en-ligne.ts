@@ -18,13 +18,15 @@ export const TYPES_ACTION = ['publier', 'restaurer', 'repondeur'] as const;
  * (`prepare_campaign`, `control_campaign`, `prepare_contacts_deletion`, `send_template_to_contact`,
  * `send_scenario_to_contact`, `set_optout_push`, `erase_conversation_messages`, `delete_agent`,
  * `retry_campaign_recipient`, `change_plan_quantity`, `set_pro_cancellation`, `start_pro_now`, `revoke_api_key`,
- * `revoke_authorized_app`, `invite_member`, `set_member_role`, `set_member_disabled`, `remove_member`), jamais par
+ * `revoke_authorized_app`, `invite_member`, `set_member_role`, `set_member_disabled`, `remove_member`, `set_number_link`,
+ * `disconnect_number`), jamais par
  * `propose_go_live`, et chacun est SEUL dans sa mise en ligne.
  */
 export const TYPES_ENVOI = [
   'campagne', 'suppression', 'modele', 'envoi_scenario', 'poussee_optout', 'effacement_messages', 'suppression_agent', 'renvoi_destinataire',
   'quantite_offre', 'resiliation_pro', 'demarrer_pro', 'revocation_cle', 'revocation_application',
   'invitation_membre', 'promotion_admin', 'reactivation_membre', 'retrait_membre',
+  'delier_numero', 'relier_numero', 'deconnexion_numero',
 ] as const;
 export type TypeAction = (typeof TYPES_ACTION)[number] | (typeof TYPES_ENVOI)[number];
 
@@ -78,6 +80,14 @@ export type ResultatAction =
    */
   | { ok: true; etat: 'invite'; emailEnvoye: boolean }
   | { ok: true; etat: 'deja_invite' | 'admin_nomme' | 'deja_admin' | 'membre_reactive' | 'deja_actif' | 'membre_retire' | 'deja_retire' }
+  /**
+   * Le numéro (B10, livraison 6d) : délié (`campagnesEnPause`, mises en pause), relié (les campagnes reprises et
+   * reprogrammées), déconnecté (ce que CETTE exécution a effacé et arrêté) ; ou déjà dans cet état (une reprise, l'Accueil).
+   */
+  | { ok: true; etat: 'delie'; campagnesEnPause: number }
+  | { ok: true; etat: 'relie'; campagnesReprises: number; campagnesReprogrammees: number }
+  | { ok: true; etat: 'deconnecte'; conversations: number; campagnesArretees: number; echecsMeta: number }
+  | { ok: true; etat: 'deja_delie' | 'deja_relie' | 'deja_deconnecte' }
   /**
    * Un refus. `url` : la facture d'un paiement qui attend (une carte qui demande une authentification), en https, que
    * l'administrateur règle sur sa page ; redemander un bouton facturerait l'ajout une seconde fois.

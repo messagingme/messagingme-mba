@@ -23,6 +23,8 @@ import { journaliser } from '../lib/journal';
 import type { Fonction } from '../offres/offres';
 import { LimiteOffreError, STATUT_REFUS_OFFRE, corpsRefusLimite, refusFonction } from '../offres/refus';
 import { roleEffectif } from '../offres/membres';
+import { deconnecterLeNumero, delierLeNumero, relierLeNumero, type DepsGestesNumero } from '../http/embedded-signup';
+import { ETAPES_CHEZ_META, LIGNES_DELIEMENT } from '../../web/lib/partage/gestes-numero';
 import type { MagasinScenariosApi } from '../workflow/scenarios-api';
 import type { OffrePaiementRouteDeps } from '../http/offre-paiement';
 import type { VueOffre } from '../offres/vue';
@@ -136,6 +138,13 @@ export interface DepsEnvoisAuOui {
     invitation: Pick<UsersRouteDeps, 'createInviteToken' | 'sendEmail' | 'appUrl'>;
   };
   /**
+   * Les gestes du numéro (B10, livraison 6d) : les MÊMES fonctions que l'Accueil (`depsEmbeddedSignup`, `src/index.ts`),
+   * le MÊME verrou de la déconnexion, et le numéro de l'espace tel que la console le lit, son état délié compris.
+   */
+  numero: Omit<DepsGestesNumero, 'audit'> & {
+    numeroDeLEspace(tenantId: string): Promise<{ id: string; displayPhoneNumber: string | null; delieLe: string | null; fournisseur?: string } | null>;
+  };
+  /**
    * Les révocations du compte (B10, livraison 6b) : les MÊMES dépôts que les pages Clés d'API et Applications autorisées
    * (`PgApiKeyStore`, `PgOauthStore`, passés entiers : leurs méthodes lisent `this`), et le MÊME journal.
    */
@@ -223,6 +232,10 @@ export type DemandeEnvoi =
   | { type: 'promotion_admin'; membre: string }
   | { type: 'reactivation_membre'; membre: string }
   | { type: 'retrait_membre'; membre: string }
+  /** Le numéro de l'espace (B10, livraison 6d) : le délier, le relier, le déconnecter pour de bon. */
+  | { type: 'delier_numero' }
+  | { type: 'relier_numero' }
+  | { type: 'deconnexion_numero' }
   | DemandeIndividuelle;
 
 /** Ce qui est gardé, montré, et ce qui partira tel quel. */
@@ -295,6 +308,26 @@ export type EnvoiGarde =
   | ({ type: 'promotion_admin' } & GardeMembre)
   | ({ type: 'reactivation_membre' } & GardeMembre)
   | ({ type: 'retrait_membre' } & GardeMembre)
+  /**
+   * Le numéro délié ou relié (B10, livraison 6d) : `phoneNumberId`, celui que le geste vise, relu à l'exécution (une
+   * reprise ne touche jamais un autre numéro) ; `destinataire`, le numéro affiché, montré, effacé à la fermeture.
+   */
+  | { type: 'delier_numero'; nom: string; phoneNumberId: string; destinataire: string | null }
+  | { type: 'relier_numero'; nom: string; phoneNumberId: string; destinataire: string | null }
+  /**
+   * Le numéro déconnecté (B10, livraison 6d) : ce que la confirmation de l'Accueil montre (`bilanDeconnexion`), et le
+   * fournisseur du compte (chez 360dialog, le numéro et sa clé restent). `phoneNumberId` et `rattacheLe` désignent le
+   * numéro montré, relus SOUS le verrou à l'exécution. 🔴 Ce qui bouge à chaque contact qui écrit n'entre pas dans
+   * l'empreinte (le nombre de conversations, la liste de l'agent de Meta), qui rendrait caduc tout clic sur un espace
+   * vivant : seul compte qu'il y ait des conversations, et celles qui arrivent pendant le geste sont effacées avec les
+   * autres. Ce qui bouge rarement (les campagnes à arrêter, l'état de l'autorisation chez Meta) y entre : changé, le clic
+   * est refusé, le sens sûr.
+   */
+  | {
+    type: 'deconnexion_numero'; nom: string; phoneNumberId: string; rattacheLe: string; destinataire: string | null; partage: boolean;
+    jeton: 'propre' | 'global' | 'invalide'; numeroFourni: boolean; desConversations: boolean; campagnesArretees: number; mbaAllume: boolean;
+    chez360: boolean;
+  }
   | EnvoiIndividuelGarde;
 
 /** Les quantités de l'offre qu'un pas change (B10, livraison 6a), chacune par la fonction de son écran. */
@@ -324,6 +357,7 @@ const TYPES_D_ENVOI: ReadonlySet<string> = new Set([
   'campagne', 'suppression', 'modele', 'envoi_scenario', 'poussee_optout', 'effacement_messages', 'suppression_agent', 'renvoi_destinataire',
   'quantite_offre', 'resiliation_pro', 'demarrer_pro', 'revocation_cle', 'revocation_application',
   'invitation_membre', 'promotion_admin', 'reactivation_membre', 'retrait_membre',
+  'delier_numero', 'relier_numero', 'deconnexion_numero',
 ]);
 export const estDemandeEnvoi = (d: { type: string }): d is DemandeEnvoi => TYPES_D_ENVOI.has(d.type);
 export const estEnvoiGarde = (g: { type: string }): g is EnvoiGarde => TYPES_D_ENVOI.has(g.type);
@@ -355,6 +389,8 @@ export async function releverEnvoi(
   if (d.type === 'revocation_application') return releverRevocationApplication(deps, tenant, d.autorisation, d.courante);
   if (d.type === 'invitation_membre') return releverInvitation(deps, tenant, d);
   if (d.type === 'promotion_admin' || d.type === 'reactivation_membre' || d.type === 'retrait_membre') return releverMembre(deps, tenant, d.type, d.membre);
+  if (d.type === 'delier_numero' || d.type === 'relier_numero') return releverLienDuNumero(deps, tenant, d.type);
+  if (d.type === 'deconnexion_numero') return releverDeconnexion(deps, tenant);
   if (d.type === 'campagne') {
     // Les campagnes sont une fonction de la console (Pro et au-delà), comme le bouton « Lancer » : relue au clic aussi.
     if (!fonctions.has('console')) return refusFonction('console');
@@ -884,6 +920,78 @@ async function executerMembre(
   }
 }
 
+const AUCUN_NUMERO = 'aucun numéro rattaché à cet espace';
+const NOM_DU_NUMERO = 'le numéro de l’espace';
+
+/** Le numéro relu (B10, livraison 6d) : il existe, et il n'est pas déjà dans l'état demandé. */
+async function releverLienDuNumero(deps: DepsEnvoisAuOui, tenant: string, type: 'delier_numero' | 'relier_numero'): Promise<Issue<EnvoiGarde>> {
+  const n = await deps.numero.numeroDeLEspace(tenant);
+  if (n === null) return refus(404, AUCUN_NUMERO);
+  if (type === 'delier_numero' && n.delieLe !== null) return refus(409, 'le numéro est déjà délié : rien ne part, rien ne s’enregistre');
+  if (type === 'relier_numero' && n.delieLe === null) return refus(409, 'le numéro est relié : rien à relier');
+  return {
+    ok: true,
+    valeur: type === 'delier_numero'
+      ? { type: 'delier_numero', nom: NOM_DU_NUMERO, phoneNumberId: n.id, destinataire: n.displayPhoneNumber }
+      : { type: 'relier_numero', nom: NOM_DU_NUMERO, phoneNumberId: n.id, destinataire: n.displayPhoneNumber },
+  };
+}
+
+/** La déconnexion relue (B10, livraison 6d) : le bilan de la confirmation de l'Accueil, et le fournisseur du compte. */
+async function releverDeconnexion(deps: DepsEnvoisAuOui, tenant: string): Promise<Issue<EnvoiGarde>> {
+  const b = await deps.numero.bilanDeconnexion(tenant);
+  if (b === null) return refus(404, AUCUN_NUMERO);
+  const n = await deps.numero.numeroDeLEspace(tenant);
+  return {
+    ok: true,
+    valeur: {
+      type: 'deconnexion_numero', nom: NOM_DU_NUMERO, phoneNumberId: b.phoneNumberId, rattacheLe: b.rattacheLe, destinataire: b.affiche,
+      partage: b.partage, jeton: b.jeton,
+      numeroFourni: b.numeroFourni !== null, desConversations: b.conversations > 0, campagnesArretees: b.campagnesArretees,
+      mbaAllume: b.mbaAllume, chez360: n?.fournisseur === '360dialog',
+    },
+  };
+}
+
+/**
+ * Délier, relier ou déconnecter, par les MÊMES fonctions que l'Accueil, au nom de l'administrateur qui clique, et la
+ * déconnexion sous le MÊME verrou. 🔴 Rejouable sans double effet : une reprise qui trouve le geste fait (par l'exécution
+ * qu'une coupure a interrompue, ou par l'Accueil) le dit, sans rien refaire ni journaliser.
+ */
+async function executerNumero(
+  deps: DepsEnvoisAuOui, tenant: string, g: Extract<EnvoiGarde, { type: 'delier_numero' | 'relier_numero' | 'deconnexion_numero' }>,
+  auteur: { auth: { userId: string } }, audit: AuditSink,
+): Promise<ResultatAction> {
+  const d = { ...deps.numero, audit };
+  if (g.type === 'deconnexion_numero') {
+    // 🔴 Le numéro MONTRÉ, relu sous le verrou : un autre rattaché depuis (une reprise après une coupure) n'est pas touché.
+    const r = await deconnecterLeNumero(d, tenant, auteur, { phoneNumberId: g.phoneNumberId, rattacheLe: g.rattacheLe });
+    if (r.ok) {
+      // Les étapes chez Meta qui ont échoué se disent, comme sur l'Accueil : plus aucun écran ne montre ce numéro.
+      const echecsMeta = r.valeur.etapes.filter((e) => e.etat === 'echec' && ETAPES_CHEZ_META.includes(e.etape)).length;
+      return { ok: true, etat: 'deconnecte', conversations: r.valeur.conversations, campagnesArretees: r.valeur.campagnesArretees, echecsMeta };
+    }
+    if (r.statut === 404 || r.details?.cause === 'deja_detache') return { ok: true, etat: 'deja_deconnecte' };
+    return { ok: false, code: typeof r.details?.cause === 'string' ? r.details.cause : 'refuse', message: r.erreur };
+  }
+  const n = await deps.numero.numeroDeLEspace(tenant);
+  if (n === null) return { ok: false, code: 'not_found', message: AUCUN_NUMERO };
+  // 🔴 Un autre numéro rattaché depuis (une reprise après une coupure) : jamais celui qui n'a pas été montré.
+  if (n.id !== g.phoneNumberId) {
+    return { ok: false, code: 'numero_change', message: 'le numéro de l’espace a changé depuis le clic : rien n’a été fait, préparez le geste à nouveau' };
+  }
+  if (g.type === 'delier_numero') {
+    if (n.delieLe !== null) return { ok: true, etat: 'deja_delie' };
+    const r = await delierLeNumero(d, tenant, auteur);
+    return r.ok ? { ok: true, etat: 'delie', campagnesEnPause: r.valeur.campagnesEnPause } : { ok: false, code: 'not_found', message: r.erreur };
+  }
+  if (n.delieLe === null) return { ok: true, etat: 'deja_relie' };
+  const r = await relierLeNumero(d, tenant, auteur);
+  return r.ok
+    ? { ok: true, etat: 'relie', campagnesReprises: r.valeur.campagnesReprises, campagnesReprogrammees: r.valeur.campagnesReprogrammees }
+    : { ok: false, code: 'not_found', message: r.erreur };
+}
+
 /** L'hôte d'une adresse de webhook, ce que la page en montre : l'adresse entière peut porter un secret. */
 function hoteDeLAdresse(url: string): string {
   try { return new URL(url).host; } catch { return 'adresse illisible'; }
@@ -1067,6 +1175,9 @@ export function libelleEnvoi(g: EnvoiGarde): string {
   if (g.type === 'promotion_admin') return 'Nommer administrateur';
   if (g.type === 'reactivation_membre') return 'Réactiver le compte';
   if (g.type === 'retrait_membre') return 'Supprimer le compte';
+  if (g.type === 'delier_numero') return 'Délier le numéro';
+  if (g.type === 'relier_numero') return 'Relier le numéro';
+  if (g.type === 'deconnexion_numero') return 'Déconnecter le numéro';
   const n = pluriel(g.etat.recipientCount, 'contact');
   if (g.reprise) return `Reprendre l’envoi à ${n}`;
   return g.etat.prevueLe === null ? `Envoyer à ${n}` : `Programmer l’envoi à ${n}`;
@@ -1209,6 +1320,36 @@ export function recapitulatifEnvoi(g: EnvoiGarde): string[] {
       'C’est irréversible : pour que la personne revienne, il faudra l’inviter de nouveau.',
     ];
   }
+  // Le numéro (B10, livraison 6d), avec les mots de l'Accueil.
+  if (g.type === 'delier_numero') {
+    // Les phrases de la confirmation de l'Accueil, une seule fois écrites (`web/lib/partage/gestes-numero.ts`).
+    return [`${g.destinataire ? `Le numéro ${g.destinataire}` : 'Le numéro de l’espace'} est délié dès votre clic.`, ...LIGNES_DELIEMENT.map(([fr]) => fr)];
+  }
+  if (g.type === 'relier_numero') {
+    return [
+      `${g.destinataire ? `Le numéro ${g.destinataire}` : 'Le numéro de l’espace'} est relié dès votre clic : les messages WhatsApp repartent, et ceux de vos clients s’enregistrent de nouveau.`,
+      'Les campagnes mises en pause par le déliement repartent : celles qui tournaient reprennent, les programmées partent à leur heure, ou dans la minute si elle est passée.',
+    ];
+  }
+  if (g.type === 'deconnexion_numero') {
+    return [
+      `Le numéro ${g.destinataire ?? ''} quitte cet espace dès votre clic : Messaging Me oublie le numéro, son compte WhatsApp et son autorisation. L’espace pourra ensuite connecter un autre numéro.`,
+      ...(g.desConversations ? ['Toutes les conversations de l’espace sont effacées définitivement, avec leurs messages (RCS compris) et leur analyse ; les fiches des contacts restent.'] : []),
+      ...(g.campagnesArretees > 0
+        ? [`${pluriel(g.campagnesArretees, 'campagne')} WhatsApp en cours, programmée${g.campagnesArretees > 1 ? 's' : ''} ou en pause s’arrête${g.campagnesArretees > 1 ? 'nt' : ''} définitivement ; une campagne RCS continue, sans son repli WhatsApp.`]
+        : []),
+      ...(g.mbaAllume ? ['L’agent de Meta est éteint, et l’équipe redevient celle qui répond.'] : []),
+      g.chez360
+        ? 'Le numéro reste à votre compte 360dialog, et sa clé y reste valable : vous pourrez le relier de nouveau, ici ou ailleurs.'
+        : g.partage
+          ? 'Ce compte WhatsApp sert aussi un autre espace : rien n’est changé chez Meta.'
+          : g.jeton !== 'propre'
+            ? 'Messaging Me ne peut pas se retirer de votre compte chez Meta (autorisation absente ou expirée) : vous pouvez retirer l’app dans le Business Manager de Meta.'
+            : 'Chez Meta, Messaging Me se retire de votre compte WhatsApp. Le numéro reste à vous : vous pouvez le connecter ailleurs.',
+      ...(g.numeroFourni ? ['Ce numéro vous a été fourni par Messaging Me : il est perdu, il ne pourra plus être connecté nulle part. Son abonnement s’arrête à la fin de la période payée, sans remboursement.'] : []),
+      'La déconnexion ne se rattrape pas.',
+    ];
+  }
   const e = g.etat;
   const modele = `le modèle « ${e.templateName} » (${e.templateLanguage}, ${e.category})`;
   const n = pluriel(e.recipientCount, 'contact');
@@ -1247,6 +1388,8 @@ export async function executerEnvoi(
   // L'équipe (B10, livraison 6c), au nom de l'administrateur qui clique.
   if (g.type === 'invitation_membre') return executerInvitation(deps, tenant, g, auteur, audit);
   if (g.type === 'promotion_admin' || g.type === 'reactivation_membre' || g.type === 'retrait_membre') return executerMembre(deps, tenant, g, auteur, audit);
+  // Le numéro (B10, livraison 6d), au nom de l'administrateur qui clique.
+  if (g.type === 'delier_numero' || g.type === 'relier_numero' || g.type === 'deconnexion_numero') return executerNumero(deps, tenant, g, auteur, audit);
   if (g.type === 'campagne') {
     const destinataires = g.etat.recipientCount;
     const etat = await deps.campagnes.repo.etatPourConfirmation(tenant, g.campagne);
