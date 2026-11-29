@@ -1028,6 +1028,11 @@ describe('serveur MCP : cohérence du catalogue', () => {
       change_plan_quantity: [true, false, false],
       set_pro_cancellation: [true, false, false],
       start_pro_now: [true, false, false],
+      // Le compte (B10, livraison 6b) : les révocations préparées au oui ; les préférences et le nom, posés tels quels.
+      revoke_api_key: [true, false, false],
+      revoke_authorized_app: [true, false, false],
+      set_email_preferences: [true, true, false],
+      rename_workspace: [true, true, false],
       // La suppression en masse (2026-10-26) : l'aperçu n'efface rien et prépare un nouveau oui à chaque appel ; le clic
       // efface (B8), l'outil rend toujours le même bilan et une reprise n'efface que ce qui reste ; la purge retire les
       // contacts de la liste de l'agent de Meta, chez Meta.

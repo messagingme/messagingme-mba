@@ -127,6 +127,13 @@ Tools marked "OAuth connection required" act on behalf of a person: an API key d
 | set_pro_cancellation | mcp:write OAuth connection required | Prepare cancelling the Pro plan at the end of its period, or withdrawing that; nothing changes before an admin’s click. |
 | start_pro_now | mcp:write OAuth connection required | Prepare starting the Pro plan during its trial; at an admin’s click, Stripe charges the first payment at once. |
 | create_api_key | mcp:write OAuth connection required | Create your application’s API key, shown only once: it passes through the conversation, to put at once in the .env file. |
+| list_api_keys | mcp:read OAuth connection required | The API keys of the workspace: name, scopes, creation, last use, revocation, and the application that created it. |
+| revoke_api_key | mcp:write OAuth connection required | Prepare revoking an API key; nothing changes before an admin’s click, and a revoked key is never restored. |
+| list_authorized_apps | mcp:read OAuth connection required | The applications authorized in the workspace, who authorized them, their last use and what they created. |
+| revoke_authorized_app | mcp:write OAuth connection required | Prepare revoking an authorized application and what it created; nothing changes before an admin’s click. |
+| get_email_preferences | mcp:read OAuth connection required | The e-mail preferences of the person connected: language, information e-mails, conversation alerts. |
+| set_email_preferences | mcp:write OAuth connection required | Set the e-mail preferences of the person connected, as their My account page does. |
+| rename_workspace | mcp:write OAuth connection required | Rename the workspace, as the Account & team page does. |
 | list_members | mcp:read | Workspace members, to assign threads to them. |
 | contact_support | mcp:write OAuth connection required | Write to Messaging Me Support, with the workspace context joined by the server. |
 

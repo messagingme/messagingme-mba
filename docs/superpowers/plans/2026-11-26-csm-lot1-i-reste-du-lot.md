@@ -97,7 +97,12 @@ clés d'API, préférences d'e-mails, fuseau), 6c l'équipe, 6d le numéro. Déc
 place de la ligne de crédit se paient sur la carte du Pro dès le clic de la console ; depuis Claude, ils passent donc au
 oui de mise en ligne, comme résilier et démarrer la formule Pro. Le paiement reste au clic d'un administrateur, et Claude ne fait
 qu'en préparer le récapitulatif ; le premier pack d'un Business, qui ouvre une page de paiement Stripe, la rend après ce
-clic.
+clic. Pour 6b (2026-11-29) : révoquer une clé d'API ou une application passe au oui, comme tout ce qui ne se rattrape
+pas (une intégration coupée, et pour une application les clés et les adresses qu'elle a créées) ; le fuseau entre dans
+`set_business_hours`, qui l'accepte seul, plutôt que dans un outil de plus ; les préférences d'e-mails sont celles de la
+personne connectée, comme sur sa page Mon compte, et s'y réabonner aux e-mails d'information reste sur cette page (un
+consentement, qu'une consigne glissée dans un message lu par Claude ne doit pas pouvoir donner à sa place, décision de la
+relecture) ; le nom de l'espace s'y ajoute (`rename_workspace`), sa lecture seule (`GET /nom`) restant à la livraison 7.
 
 Chaque livraison a sa relecture indépendante, ses mutations, son déploiement et la note de version du plugin.
 

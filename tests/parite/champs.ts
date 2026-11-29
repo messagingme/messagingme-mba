@@ -6,6 +6,8 @@ import {
 import { corpsPacksSchema, corpsResiliationSchema, corpsRendreSchema, corpsSchema, corpsSiegesSchema } from '../../src/http/offre-paiement';
 import { corpsQuiRepond, corpsRepondeur } from '../../src/http/agents';
 import { CORPS_OPTION, CORPS_PLACES } from '../../src/http/credit-whatsapp';
+import { majSchema as majEmailsSchema } from '../../src/http/emails-moi';
+import { nomEspaceSchema } from '../../src/http/users';
 import { saisieDeCreation as creationAgent, saisieDeModification as modificationAgent } from '../../src/agent/gestion';
 import { saisieDEssai } from '../../src/agent/essai';
 import { saisieDeDocument, saisieDeFiche, saisieDePatchDeFiche, saisieDeSite, saisieDeSuppression } from '../../src/agent/connaissance';
@@ -179,6 +181,12 @@ export const CHAMPS: Readonly<Record<string, Corps>> = {
   'POST /offre/resiliation': { schema: corpsResiliationSchema, noms: { resilier: 'cancel' } },
   'POST /offre/pro/demarrer': SANS_CORPS,
   'POST /offre/portail': SANS_CORPS,
+  // Le compte (B10, livraison 6b).
+  'DELETE /oauth/autorisations/:id': SANS_CORPS,
+  'DELETE /api-keys/:id': SANS_CORPS,
+  'PUT /moi/emails': { schema: majEmailsSchema, noms: { langue: 'language', commerciaux: 'information_emails', transferts: 'team_alerts' } },
+  'PATCH /nom': { schema: nomEspaceSchema, noms: { nom: 'name' } },
+  'PATCH /settings/timezone': { aLaMain: 'le fuseau seul (timezone), lu sans schéma par la route : set_business_hours le prend sans les jours' },
 
   // Les widgets
   'POST /widgets': { schema: creationWidget, valeursAbsentes: { devenir: DEVENIR_AGENT } },

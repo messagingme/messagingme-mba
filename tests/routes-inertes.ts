@@ -677,6 +677,11 @@ export const envoisAuOuiInertes: DepsEnvoisAuOui = {
     },
     places: neDevraitPasEtreAppelee('envois.offre.places'),
   },
+  // Les révocations du compte (B10, livraison 6b).
+  revocations: {
+    cles: { listByTenant: neDevraitPasEtreAppelee('envois.revocations.listByTenant'), revoke: neDevraitPasEtreAppelee('envois.revocations.revoke') },
+    autorisations: { lister: neDevraitPasEtreAppelee('envois.revocations.lister'), revoquer: neDevraitPasEtreAppelee('envois.revocations.revoquer') },
+  },
 };
 
 /**
@@ -786,7 +791,21 @@ export const mcpNumeroInerte: Pick<DepsMcp, 'numero'> = {
  * et la création d'une clé (spec offres v2) ne doivent pas y être appelés : leurs outils ont leur fichier,
  * `tests/mcp-offre.test.ts`.
  */
-export const mcpOffreInerte: Pick<DepsMcp, 'offre' | 'offres' | 'cles'> = {
+export const mcpOffreInerte: Pick<DepsMcp, 'offre' | 'offres' | 'cles' | 'compte'> = {
+  // Le compte (B10, livraison 6b) : toute lecture et toute écriture lèvent.
+  compte: {
+    cles: { listByTenant: neDevraitPasEtreAppelee('compte.cles.listByTenant') },
+    autorisations: { lister: neDevraitPasEtreAppelee('compte.autorisations.lister') },
+    emails: {
+      identiteDuCompte: neDevraitPasEtreAppelee('compte.emails.identiteDuCompte'), preferences: neDevraitPasEtreAppelee('compte.emails.preferences'),
+      poserLangue: neDevraitPasEtreAppelee('compte.emails.poserLangue'), desinscrire: neDevraitPasEtreAppelee('compte.emails.desinscrire'),
+      reabonner: neDevraitPasEtreAppelee('compte.emails.reabonner'),
+    },
+    espace: {
+      users: { getTenantName: neDevraitPasEtreAppelee('compte.espace.getTenantName'), setTenantName: neDevraitPasEtreAppelee('compte.espace.setTenantName') },
+      audit: neDevraitPasEtreAppelee('compte.espace.audit'),
+    },
+  },
   cles: {
     cles: { creerSousPlafond: neDevraitPasEtreAppelee('cles.creerSousPlafond') },
     limiteCles: neDevraitPasEtreAppelee('cles.limiteCles'),

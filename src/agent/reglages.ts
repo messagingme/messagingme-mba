@@ -236,15 +236,19 @@ export function normalizeBusinessHours(raw: unknown): BusinessHours | null {
 export async function reglerHeuresOuverture(
   reglages: { setBusinessHours(tenantId: string, hours: BusinessHours): Promise<void>; setTimezone(tenantId: string, tz: string): Promise<void> },
   tenantId: string, heures: unknown, fuseau: unknown,
-): Promise<Issue<{ hours: BusinessHours; timezone?: string }>> {
-  const hours = normalizeBusinessHours(heures);
-  if (hours === null) return refus(400, 'hours invalide (7 jours de « 0 » à « 6 », HH:MM, close après open)');
-  // Absent ou nul : le fuseau de l'espace reste (un modèle envoie volontiers `null` pour « rien »).
+): Promise<Issue<{ hours?: BusinessHours; timezone?: string }>> {
+  // Absents ou nuls : ce qui est déjà réglé reste (un modèle envoie volontiers `null` pour « rien »). Le fuseau seul
+  // change sans toucher aux jours (B10, livraison 6b : la route du fuseau de la console fait de même), mais l'un des deux
+  // est donné.
+  const avecJours = heures !== undefined && heures !== null;
   const avecFuseau = fuseau !== undefined && fuseau !== null;
+  if (!avecJours && !avecFuseau) return refus(400, 'hours ou timezone : au moins l’un des deux');
+  const hours = avecJours ? normalizeBusinessHours(heures) : null;
+  if (avecJours && hours === null) return refus(400, 'hours invalide (7 jours de « 0 » à « 6 », HH:MM, close après open)');
   if (avecFuseau && !isValidTimeZone(fuseau)) return refus(400, 'timezone IANA invalide (ex. Europe/Paris)');
-  await reglages.setBusinessHours(tenantId, hours);
+  if (hours !== null) await reglages.setBusinessHours(tenantId, hours);
   if (avecFuseau) await reglages.setTimezone(tenantId, fuseau);
-  return { ok: true, valeur: { hours, ...(avecFuseau ? { timezone: fuseau } : {}) } };
+  return { ok: true, valeur: { ...(hours !== null ? { hours } : {}), ...(avecFuseau ? { timezone: fuseau } : {}) } };
 }
 
 /** Le nom technique d'un outil (`agent_tools.name`, `^[a-z0-9_]{1,64}$`), l'alphabet que le modèle appelle. */

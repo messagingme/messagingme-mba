@@ -1,6 +1,6 @@
 import { ficheOutilMcp } from '../../web/lib/partage/catalogue-mcp';
 import type { AnnotationsMcp, OutilMcp } from './outils';
-import { BlocsMcp, RefusOutil, texteObligatoire, valeurOuRefus } from './saisie';
+import { BlocsMcp, RefusOutil, booleen, texteObligatoire, valeurOuRefus } from './saisie';
 import { ecriture, LOURDE, personneRequise, plafondCouteux, signataire } from './outils-agent';
 import { proposer } from '../mise-en-ligne/mise-en-ligne';
 import { boutonDuOui } from './outils-mise-en-ligne';
@@ -53,14 +53,6 @@ export const TAILLE_MAX_IMAGE_MCP = 750_000;
 const lecture = (title: string): AnnotationsMcp => ({ title, readOnlyHint: true, openWorldHint: false });
 const CONVERSATION = { type: 'string' as const, minLength: 1, maxLength: 100, description: 'The conversation id (list_conversations).' };
 const INCONNUE = 'conversation inconnue dans cet espace';
-
-/** Un booléen facultatif : absent, rien ne change (B0d) ; présent, un booléen et rien d'autre. */
-function booleen(args: Record<string, unknown>, cle: string): boolean | undefined {
-  const v = args[cle];
-  if (v === undefined) return undefined;
-  if (typeof v !== 'boolean') throw new RefusOutil(`${cle} : true ou false`, 'invalid_args');
-  return v;
-}
 
 export const OUTILS_INBOX: OutilMcp[] = [
   {

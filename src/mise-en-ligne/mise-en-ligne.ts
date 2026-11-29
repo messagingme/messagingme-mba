@@ -196,6 +196,8 @@ const demandeDe = (g: ActionGardee): DemandeAction => {
     case 'quantite_offre': return { type: 'quantite_offre', objet: g.objet, depuis: g.depuis, cible: g.cible };
     case 'resiliation_pro': return { type: 'resiliation_pro', resilier: g.resilier };
     case 'demarrer_pro': return { type: 'demarrer_pro' };
+    case 'revocation_cle': return { type: 'revocation_cle', cle: g.cle };
+    case 'revocation_application': return { type: 'revocation_application', autorisation: g.autorisation, courante: g.courante };
   }
 };
 
@@ -259,6 +261,8 @@ async function recapitulatifDe(deps: DepsMisesEnLigne, tenant: string, gardees: 
       case 'quantite_offre':
       case 'resiliation_pro':
       case 'demarrer_pro':
+      case 'revocation_cle':
+      case 'revocation_application':
         lignes.push(...recapitulatifEnvoi(g));
         break;
     }
@@ -451,6 +455,9 @@ function fonctionDe(a: ActionGardee): Fonction | null {
     case 'quantite_offre':
     case 'resiliation_pro':
     case 'demarrer_pro':
+    // Les révocations du compte (B10, livraison 6b) : les clés et les applications se gèrent dans toutes les offres.
+    case 'revocation_cle':
+    case 'revocation_application':
       return null;
     case 'campagne':
     // Le renvoi à un destinataire (B10, livraison 5a) : une campagne, donc la console, comme son bouton.

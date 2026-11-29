@@ -296,6 +296,20 @@ de `features.md`. Reste, avec le prochain lot qui touche la page :
 - `web/app/securite/consentement/page.tsx` (vers la ligne 132) : le lien `/contacts?c=` ouvre la liste, la page des
   contacts ne lisant aucun paramètre (relevé en B0b).
 
+## 🟡 CSM virtuel, lot I (B10, livraison 6b, le compte depuis Claude) : ce qui reste de la relecture (2026-11-29, aucun rouge)
+
+Neuf des onze jaunes sont corrigés avant le push (décisions : un `null` reste refusé par `set_email_preferences`,
+comme par tout booléen d'outil depuis B0d ; renommer l'espace et couper ses alertes restent des écritures directes,
+comme les autres réglages). Reste :
+- **La révocation de la connexion de Claude, coupée avant d'avoir noté son résultat** : la reprise trouve l'accès de celui
+  qui a préparé le bouton révoqué (`accesValide` faux), et la mise en ligne finit « échouée, rien d'autre n'a été fait »,
+  alors que la révocation a bien eu lieu. Correction proposée : une reprise d'une révocation dont la cible est la
+  connexion même qui a préparé le bouton passe outre ce contrôle, puisque c'est elle qu'on voulait couper.
+- **Une panne entre l'écriture et la ligne de journal** (`cle_api.revoquee`, `oauth.revoque`), suivie d'une reprise qui
+  rend « déjà révoquée » : la révocation n'aura jamais sa ligne, comme dans la console sur la même panne ; les lignes de
+  la mise en ligne restent. Correction proposée : journaliser la révocation avant d'écrire, ou à la reprise d'une
+  exécution coupée APRÈS son écriture (ce que seule l'empreinte de l'écriture permettrait de savoir).
+
 ## 🟡 CSM virtuel, lot I (B10, livraison 6a, l'offre depuis Claude) : ce qui reste de la relecture (2026-11-28, aucun rouge)
 
 Onze des quinze jaunes sont corrigés avant le push, un douzième en partie. Reste :

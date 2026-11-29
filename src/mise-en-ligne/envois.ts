@@ -27,6 +27,11 @@ import type { OffrePaiementRouteDeps } from '../http/offre-paiement';
 import type { VueOffre } from '../offres/vue';
 import { PLACES_OPTION_MAX, PRIX_OPTION_WA_HT_CENTIMES, type DemandePlaces } from '../stripe/option-credit-whatsapp';
 import type { StatutOption } from '../credit-whatsapp/options.pg';
+import type { ApiKeyRow } from '../auth/api-key-store.pg';
+import type { AutorisationListee, CreationsDeLApplication } from '../oauth/store.pg';
+import { clientDeLAutorisation } from '../oauth/clients';
+import { provenanceClient, type MarqueClient } from '../../web/lib/partage/provenance-client';
+import { DROIT_RELAIS } from '../../web/lib/partage/droits-api';
 
 /**
  * LES ENVOIS AU OUI (lot 1 du CSM virtuel, B8, plan `docs/superpowers/plans/2026-11-26-csm-lot1-h-envois-au-oui.md`,
@@ -116,6 +121,17 @@ export interface DepsEnvoisAuOui {
     paiements: Pick<OffrePaiementRouteDeps, 'sieges' | 'packsContacts' | 'resiliation' | 'demarrerPro'>;
     places(tenantId: string, demande: DemandePlaces, payeur: string): Promise<Issue<{ places: number }>>;
   };
+  /**
+   * Les révocations du compte (B10, livraison 6b) : les MÊMES dépôts que les pages Clés d'API et Applications autorisées
+   * (`PgApiKeyStore`, `PgOauthStore`, passés entiers : leurs méthodes lisent `this`), et le MÊME journal.
+   */
+  revocations: {
+    cles: { listByTenant(tenantId: string): Promise<ApiKeyRow[]>; revoke(tenantId: string, id: string): Promise<boolean> };
+    autorisations: {
+      lister(tenantId: string): Promise<AutorisationListee[]>;
+      revoquer(tenantId: string, id: string): Promise<CreationsDeLApplication | null>;
+    };
+  };
   /** Les envois à une personne (livraison 2) : le cycle de `POST /v1/sends`, ses MÊMES dépendances que l'API. */
   individuels: {
     /** La cible jugée sans rien écrire (`jugerCible`) : à la préparation et au clic. */
@@ -181,6 +197,10 @@ export type DemandeEnvoi =
   | { type: 'quantite_offre'; objet: ObjetQuantite; depuis: number; cible: number }
   | { type: 'resiliation_pro'; resilier: boolean }
   | { type: 'demarrer_pro' }
+  /** Une clé d'API, ou une application autorisée et ce qu'elle a créé, révoquées (B10, livraison 6b). */
+  | { type: 'revocation_cle'; cle: string }
+  /** `courante` : c'est la connexion par laquelle Claude prépare le bouton, ce que sait l'outil (la personne connectée). */
+  | { type: 'revocation_application'; autorisation: string; courante: boolean }
   | DemandeIndividuelle;
 
 /** Ce qui est gardé, montré, et ce qui partira tel quel. */
@@ -223,6 +243,27 @@ export type EnvoiGarde =
   | { type: 'resiliation_pro'; resilier: boolean; nom: string; finLe: string | null; enEssai: boolean; numero: 'rendu' | 'facture' | null }
   /** `prixHtCentimes` : le prix de la formule pour sa période, dit avant le prélèvement comme dans la console (`null` : inconnu). */
   | { type: 'demarrer_pro'; nom: string; essaiFinLe: string; prixHtCentimes: number | null; periodicite: 'mois' | 'an' }
+  /**
+   * `cleNom` : le nom de la clé, montré ; `application` : l'application connectée qui l'a créée, s'il y en a une, avec la
+   * marque de son nom (un nom déclaré se dit « non vérifié ») ; `aServi` : elle a déjà été appelée ; `relais` : c'est la
+   * clé que la publication de l'agent de Meta pose chez Meta. Ils entrent dans l'empreinte, et rien de ce qui bouge tout
+   * seul n'y entre : la date du dernier appel, réécrite à chaque appel, rendrait caduc le clic sur toute clé qui sert.
+   */
+  | {
+    type: 'revocation_cle'; cle: string; nom: string; cleNom: string;
+    application: { nom: string; marque: MarqueClient; hote: string | null } | null; aServi: boolean; relais: boolean;
+  }
+  /**
+   * `client`, `marque` et `hote` : l'application et la provenance de son nom ; `connectee` : son accès vit encore ;
+   * `courante` : c'est la connexion de Claude ; `cles` et `adresses` : ce qu'elle a créé et que la révocation coupe avec
+   * elle, NOMMÉ comme dans la boîte de la console (les clés par leur nom, les adresses par leur hôte, jamais l'adresse
+   * entière, qui peut porter un secret). Ils entrent dans l'empreinte : une clé révoquée et une autre créée depuis rendent
+   * le clic caduc. Ni l'adresse ni le nom de la personne qui l'a autorisée ne sont gardés.
+   */
+  | {
+    type: 'revocation_application'; autorisation: string; nom: string; client: string; marque: MarqueClient; hote: string | null;
+    connectee: boolean; courante: boolean; cles: Array<{ id: string; nom: string }>; adresses: Array<{ id: string; hote: string }>;
+  }
   | EnvoiIndividuelGarde;
 
 /** Les quantités de l'offre qu'un pas change (B10, livraison 6a), chacune par la fonction de son écran. */
@@ -241,7 +282,7 @@ const euros = (centimes: number): string =>
 
 const TYPES_D_ENVOI: ReadonlySet<string> = new Set([
   'campagne', 'suppression', 'modele', 'envoi_scenario', 'poussee_optout', 'effacement_messages', 'suppression_agent', 'renvoi_destinataire',
-  'quantite_offre', 'resiliation_pro', 'demarrer_pro',
+  'quantite_offre', 'resiliation_pro', 'demarrer_pro', 'revocation_cle', 'revocation_application',
 ]);
 export const estDemandeEnvoi = (d: { type: string }): d is DemandeEnvoi => TYPES_D_ENVOI.has(d.type);
 export const estEnvoiGarde = (g: { type: string }): g is EnvoiGarde => TYPES_D_ENVOI.has(g.type);
@@ -269,6 +310,8 @@ export async function releverEnvoi(
   if (d.type === 'quantite_offre') return releverQuantite(deps, tenant, d);
   if (d.type === 'resiliation_pro') return releverResiliation(deps, tenant, d.resilier);
   if (d.type === 'demarrer_pro') return releverDemarrage(deps, tenant);
+  if (d.type === 'revocation_cle') return releverRevocationCle(deps, tenant, d.cle);
+  if (d.type === 'revocation_application') return releverRevocationApplication(deps, tenant, d.autorisation, d.courante);
   if (d.type === 'campagne') {
     // Les campagnes sont une fonction de la console (Pro et au-delà), comme le bouton « Lancer » : relue au clic aussi.
     if (!fonctions.has('console')) return refusFonction('console');
@@ -633,6 +676,84 @@ async function executerDemarrage(deps: DepsEnvoisAuOui, tenant: string, payeur: 
   return refusDeLOffre(r);
 }
 
+const CLE_INCONNUE = 'clé d’API inconnue ou déjà révoquée dans cet espace (list_api_keys)';
+/** La provenance d'un client, entre parenthèses après son nom, avec les mots de la console (`provenanceClient`). */
+function provenanceEnFrancais(marque: MarqueClient, hote: string | null): string {
+  const p = provenanceClient(marque, hote, (fr) => fr);
+  return p === null ? '' : ` (${p})`;
+}
+const APPLICATION_INCONNUE = 'application inconnue ou déjà révoquée dans cet espace (list_authorized_apps)';
+
+/**
+ * La clé relue (B10, livraison 6b) : DANS l'espace, pas encore révoquée ; ce qui en est montré. Elle se cherche dans la
+ * liste de l'espace : un identifiant d'ailleurs, ou mal formé, ne s'y trouve pas.
+ */
+async function releverRevocationCle(deps: DepsEnvoisAuOui, tenant: string, cle: string): Promise<Issue<EnvoiGarde>> {
+  const k = (await deps.revocations.cles.listByTenant(tenant)).find((x) => x.id === cle);
+  if (!k || k.revokedAt !== null) return refus(404, CLE_INCONNUE);
+  const a = k.application;
+  return {
+    ok: true,
+    valeur: {
+      type: 'revocation_cle', cle, nom: `la clé d’API « ${k.name} »`, cleNom: k.name,
+      application: a ? { nom: a.nom, marque: a.marque, hote: a.hote } : null,
+      aServi: k.lastUsedAt !== null, relais: k.scopes.includes(DROIT_RELAIS),
+    },
+  };
+}
+
+/** L'hôte d'une adresse de webhook, ce que la page en montre : l'adresse entière peut porter un secret. */
+function hoteDeLAdresse(url: string): string {
+  try { return new URL(url).host; } catch { return 'adresse illisible'; }
+}
+
+/**
+ * L'application relue (B10, livraison 6b) : une autorisation DE l'espace (cherchée dans sa liste, comme une clé), vivante,
+ * ou finie mais dont une création vit encore (la liste de la console la garde pour qu'un admin la coupe) ; ce qu'elle a
+ * créé, nommé.
+ */
+async function releverRevocationApplication(
+  deps: DepsEnvoisAuOui, tenant: string, autorisation: string, courante: boolean,
+): Promise<Issue<EnvoiGarde>> {
+  const a = (await deps.revocations.autorisations.lister(tenant)).find((x) => x.id === autorisation);
+  if (!a) return refus(404, APPLICATION_INCONNUE);
+  const c = clientDeLAutorisation(a);
+  return {
+    ok: true,
+    valeur: {
+      type: 'revocation_application', autorisation, nom: `l’application « ${c.nom} »`, client: c.nom, marque: c.marque, hote: c.hote,
+      connectee: a.connectee, courante,
+      cles: a.creations.cles.map((k) => ({ id: k.id, nom: k.name })),
+      adresses: a.creations.adresses.map((w) => ({ id: w.id, hote: hoteDeLAdresse(w.url) })),
+    },
+  };
+}
+
+/** Révoquer la clé, par le MÊME dépôt que la page Clés d'API, et le MÊME journal. Déjà révoquée (une reprise, la console) : rien. */
+async function executerRevocationCle(
+  deps: DepsEnvoisAuOui, tenant: string, g: Extract<EnvoiGarde, { type: 'revocation_cle' }>, auteur: { auth: { userId: string } }, audit: AuditSink,
+): Promise<ResultatAction> {
+  if (!(await deps.revocations.cles.revoke(tenant, g.cle))) return { ok: true, etat: 'deja_revoquee' };
+  await makeJournal(audit)(tenant, auteur, 'cle_api.revoquee', { kind: 'api_key', id: g.cle });
+  return { ok: true, etat: 'revoquee' };
+}
+
+/**
+ * Révoquer l'application, par le MÊME dépôt que la page Applications autorisées : son accès, et dans la même transaction
+ * ce qu'elle a créé (lot D de l'audit) ; le journal en garde les identifiants, comme la route. Rien à couper (une reprise,
+ * la console) : rien n'est journalisé.
+ */
+async function executerRevocationApplication(
+  deps: DepsEnvoisAuOui, tenant: string, g: Extract<EnvoiGarde, { type: 'revocation_application' }>, auteur: { auth: { userId: string } }, audit: AuditSink,
+): Promise<ResultatAction> {
+  const coupees = await deps.revocations.autorisations.revoquer(tenant, g.autorisation);
+  if (coupees === null) return { ok: true, etat: 'deja_revoquee' };
+  await makeJournal(audit)(tenant, auteur, 'oauth.revoque', { kind: 'oauth_autorisation', id: g.autorisation }, {
+    cles: coupees.cles.map((c) => c.id), adresses: coupees.adresses.map((a) => a.id),
+  });
+  return { ok: true, etat: 'revoquee' };
+}
+
 /** Ce que la page dit d'un pas, avec les mots de la page Offre et de l'onglet de la ligne de crédit. */
 function recapitulatifQuantite(g: Extract<EnvoiGarde, { type: 'quantite_offre' }>): string[] {
   const prix = `${euros(g.prixHtCentimes)} € HT par ${g.periodicite === 'an' ? 'an' : 'mois'}`;
@@ -755,6 +876,10 @@ export function libelleEnvoi(g: EnvoiGarde): string {
   }
   if (g.type === 'resiliation_pro') return g.resilier ? 'Résilier la formule Pro' : 'Garder la formule Pro';
   if (g.type === 'demarrer_pro') return 'Démarrer la formule Pro maintenant';
+  // Le bouton nomme l'effet, pas la clé ni l'application (leurs noms dépasseraient la borne du libellé) : le récapitulatif
+  // les nomme en entier.
+  if (g.type === 'revocation_cle') return 'Révoquer la clé d’API';
+  if (g.type === 'revocation_application') return 'Révoquer l’application';
   const n = pluriel(g.etat.recipientCount, 'contact');
   if (g.reprise) return `Reprendre l’envoi à ${n}`;
   return g.etat.prevueLe === null ? `Envoyer à ${n}` : `Programmer l’envoi à ${n}`;
@@ -848,6 +973,30 @@ export function recapitulatifEnvoi(g: EnvoiGarde): string[] {
       'S’il refuse, rien ne change et l’essai continue.',
     ];
   }
+  if (g.type === 'revocation_cle') {
+    const usage = g.aServi ? '' : ' Elle n’a encore jamais servi.';
+    // La clé que la publication de l'agent de Meta pose chez Meta : la phrase de la console, une neuve s'y pose seule.
+    if (g.relais) {
+      return [`La clé d’API « ${g.cleNom} » est révoquée dès votre clic : l’agent de Meta ne pourra plus appeler vos outils jusqu’au prochain « Envoyer » dans ses outils, qui posera une clé neuve.${usage}`];
+    }
+    return [
+      `La clé d’API « ${g.cleNom} » est révoquée dès votre clic : l’application qui s’en sert ne peut plus appeler l’API.${usage}`,
+      ...(g.application === null ? [] : [`Elle a été créée par l’application « ${g.application.nom} »${provenanceEnFrancais(g.application.marque, g.application.hote)}.`]),
+      'Une clé révoquée ne se rétablit pas : il faudra en créer une autre et la poser dans cette application.',
+    ];
+  }
+  if (g.type === 'revocation_application') {
+    // Ce qu'elle a créé, NOMMÉ comme dans la boîte de la console : les clés par leur nom, les webhooks par leur hôte.
+    const noms = g.cles.map((k) => `« ${k.nom} »`).join(', ');
+    const hotes = g.adresses.map((w) => w.hote).join(', ');
+    return [
+      `L’application « ${g.client} »${provenanceEnFrancais(g.marque, g.hote)} perd son accès à l’espace dès votre clic${g.connectee ? '' : ' (elle était déjà déconnectée)'} : son prochain appel est refusé, et elle devra demander une nouvelle autorisation.`,
+      ...(g.cles.length === 0 ? [] : [g.cles.length === 1 ? `La clé d’API ${noms}, qu’elle a créée, est révoquée avec elle.` : `Les clés d’API ${noms}, qu’elle a créées, sont révoquées avec elle.`]),
+      ...(g.adresses.length === 0 ? [] : [g.adresses.length === 1 ? `Le webhook vers ${hotes}, qu’elle a créé, est mis en pause.` : `Les webhooks vers ${hotes}, qu’elle a créés, sont mis en pause.`]),
+      ...(g.courante ? ['C’est la connexion par laquelle Claude a préparé ce bouton : Claude devra être reconnecté, et les autres boutons qu’il a préparés et que personne n’a encore cliqués ne serviront plus.'] : []),
+      'Une révocation ne se rattrape pas.',
+    ];
+  }
   const e = g.etat;
   const modele = `le modèle « ${e.templateName} » (${e.templateLanguage}, ${e.category})`;
   const n = pluriel(e.recipientCount, 'contact');
@@ -880,6 +1029,9 @@ export async function executerEnvoi(
   if (g.type === 'quantite_offre') return executerQuantite(deps, tenant, g, auteur.auth.userId);
   if (g.type === 'resiliation_pro') return executerResiliation(deps, tenant, g, auteur.auth.userId);
   if (g.type === 'demarrer_pro') return executerDemarrage(deps, tenant, auteur.auth.userId);
+  // Les révocations du compte (B10, livraison 6b), journalisées au nom de l'administrateur qui clique.
+  if (g.type === 'revocation_cle') return executerRevocationCle(deps, tenant, g, auteur, audit);
+  if (g.type === 'revocation_application') return executerRevocationApplication(deps, tenant, g, auteur, audit);
   if (g.type === 'campagne') {
     const destinataires = g.etat.recipientCount;
     const etat = await deps.campagnes.repo.etatPourConfirmation(tenant, g.campagne);

@@ -1027,8 +1027,17 @@ actions `quantite_offre`, `resiliation_pro`, `demarrer_pro` : un siège, un pack
 crédit en plus ou en moins, résilier ou garder la formule Pro, la démarrer pendant l'essai ; les MÊMES fonctions que la
 page Offre et l'onglet de la ligne de crédit, `offreDeLaConsole` et `changerPlaces` dans `src/index.ts`, 🔴 au nom de
 l'administrateur qui clique, jamais de la personne qui a préparé ; la quantité de départ et son prix entrent dans
-l'empreinte, et une reprise ne refacture rien, la fonction rendant la quantité déjà atteinte), partent sur le clic d'un
-admin, par le oui de mise en ligne (`mises_en_ligne`) :
+l'empreinte, et une reprise ne refacture rien, la fonction rendant la quantité déjà atteinte), et les révocations du
+compte (B10 livraison 6b, actions `revocation_cle` et `revocation_application` : une clé d'API ou une application
+autorisée, par les MÊMES dépôts que la page des clés, `revoke` et `revoquer`, et le même journal ; ce qui est montré
+entre dans l'empreinte, le nom de la clé, l'application qui l'a créée, si elle a déjà servi et si c'est la clé de l'agent
+de Meta, ou le client, s'il est encore connecté, si c'est la connexion de Claude, et les clés (par leur nom) et les
+adresses de webhook (par leur hôte, jamais l'adresse entière) qu'il a créées et qui seront coupées avec lui, jamais la
+personne qui a autorisé ; 🔴 rien de ce qui bouge tout seul n'y entre : la date du dernier appel d'une clé, réécrite à
+chaque appel, rendrait caduc le clic sur toute clé qui sert ; un nom d'application déclaré se dit « non vérifié », par
+le même `provenanceClient` que la console, `web/lib/partage/provenance-client.ts` ; une reprise qui ne trouve plus rien
+à couper rend « déjà révoquée » sans rien journaliser), partent sur le clic d'un admin, par le oui de mise en ligne
+(`mises_en_ligne`) :
 `src/mise-en-ligne/envois.ts` porte leur relevé (ce qui est gardé, montré, et relu au clic), leur bouton, leur
 récapitulatif et leur exécution, rejouable sans double effet. Un envoi est SEUL dans sa mise en ligne. `reprendre`, que
 `launch_campaign` et `delete_contacts` appellent, reprend une exécution acceptée et coupée, et n'accepte JAMAIS : seule
@@ -5527,6 +5536,17 @@ l'activer, et d'ouvrir une recharge du crédit.
   `webhooks:write`, ni `contacts:admin`, pour qu'une consigne glissée dans un message lu par Claude ne fabrique pas une clé
   qui exfiltre ou efface et survit à la révocation de Claude. Le portail d'un espace déjà Pro est rendu sans montant. Ouverts à toutes les offres (`fonction: null`) : c'est la Free qui
   en a besoin.
+- **Le compte depuis Claude** (`src/mcp/outils-compte.ts`, B10 livraison 6b) : les clés d'API et les applications
+  autorisées se lisent par les MÊMES dépôts que la page des clés (`listByTenant`, `lister`, passés entiers), sans jamais
+  une clé, avec la marque et l'hôte du nom de chaque application, et `courante` signale la connexion de Claude ; leur
+  révocation passe au oui (`revocation_cle`, `revocation_application`). Les préférences d'e-mails sont celles de la
+  PERSONNE (`identiteDuCompte`), lues et réglées par les fonctions extraites de la route de Mon compte
+  (`preferencesEmails`, `reglerPreferencesEmails`), dans les noms des paramètres de l'outil ; 🔴 se réabonner aux e-mails
+  d'information est un consentement, que la personne donne sur sa page, jamais depuis Claude (`information_emails` n'y
+  accepte que `false`, comme l'autonomie d'un outil d'agent ne s'y donne pas) ; le nom de
+  l'espace par celle de Compte & équipe (`renommerEspace`), avec son journal `espace.renomme`, qui nomme l'auteur et
+  jamais les deux noms. Le fuseau seul passe par `set_business_hours` : `reglerHeuresOuverture` accepte `timezone` sans
+  `hours`, et les jours restent. Tous réservés à une personne (`exigePersonne`), ouverts à toutes les offres.
 - **`take_credit_line` prend l'option ligne de crédit par la MÊME prise que l'onglet** (`ouvrirOption`, origine `claude`,
   retour sur `/paiement-recu?produit=option_credit_whatsapp`) : tous ses refus remontent avec leur code, `numero_avec_carte`
   compris. Une option déjà vivante rend `deja_prise` et son `statut` sans ouvrir de session : c'est ainsi que Claude sait

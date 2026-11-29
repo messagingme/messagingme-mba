@@ -5434,6 +5434,13 @@ Les outils marqués « connexion OAuth requise » agissent au nom d’une person
 | set_pro_cancellation | mcp:write connexion OAuth requise | Préparer la résiliation de la formule Pro à la fin de sa période, ou l’annuler ; rien ne change avant le clic d’un admin. |
 | start_pro_now | mcp:write connexion OAuth requise | Préparer le démarrage de la formule Pro pendant l’essai ; au clic d’un admin, Stripe prélève tout de suite le premier paiement. |
 | create_api_key | mcp:write connexion OAuth requise | Créer la clé d’API de votre application, montrée une seule fois : elle passe par la conversation, à ranger aussitôt dans le fichier .env. |
+| list_api_keys | mcp:read connexion OAuth requise | Les clés d’API de l’espace : nom, droits, création, dernier usage, révocation, et l’application qui l’a créée. |
+| revoke_api_key | mcp:write connexion OAuth requise | Préparer la révocation d’une clé d’API ; rien ne change avant le clic d’un admin, et une clé révoquée ne se rétablit pas. |
+| list_authorized_apps | mcp:read connexion OAuth requise | Les applications autorisées dans l’espace, qui les a autorisées, leur dernier usage et ce qu’elles ont créé. |
+| revoke_authorized_app | mcp:write connexion OAuth requise | Préparer la révocation d’une application autorisée et de ce qu’elle a créé ; rien ne change avant le clic d’un admin. |
+| get_email_preferences | mcp:read connexion OAuth requise | Les préférences d’e-mails de la personne connectée : langue, e-mails d’information, alertes de conversation. |
+| set_email_preferences | mcp:write connexion OAuth requise | Régler les préférences d’e-mails de la personne connectée, comme sa page Mon compte. |
+| rename_workspace | mcp:write connexion OAuth requise | Renommer l’espace, comme la page Compte & équipe. |
 | list_members | mcp:read | Les membres de l’espace, pour pouvoir leur confier un fil. |
 | contact_support | mcp:write connexion OAuth requise | Écrire au Support de Messaging Me, avec le contexte de l’espace joint par le serveur. |
 

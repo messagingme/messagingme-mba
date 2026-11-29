@@ -76,8 +76,10 @@ plans de ses étapes vivent dans `docs/superpowers/plans/` (décision de Julien 
   contacts dans la cible commune, refusés plutôt que jetés : `adfe01926`, run 46176464771) en production le 2026-11-28,
   essais réels 302 et 303 faits. Livraison 6 (l'offre, le compte, l'équipe et le numéro) en quatre temps : 6a (l'offre :
   les factures et le tarif réel, la ligne de crédit dans `get_credit`, et au oui d'un admin un siège, un pack ou une place
-  en plus ou en moins, la résiliation et le démarrage de la formule Pro) poussée ; puis 6b (le compte), 6c (l'équipe),
-  6d (le numéro).
+  en plus ou en moins, la résiliation et le démarrage de la formule Pro : `ce5bc92c2`, run 46188576088, plugin 0.3.89) en
+  production le 2026-11-28, essai réel 304 fait ; 6b (le compte : les clés d'API et les applications autorisées, leur
+  révocation au oui, les préférences d'e-mails, le nom de l'espace, le fuseau seul) poussée ; puis 6c (l'équipe), 6d (le
+  numéro).
 - Lot G (plan `2026-11-26-csm-lot1-g-prerequis.md`) : B7, les prérequis (`get_account_status`, `request_number_code`,
   `activate_number`, `contact_support`), en production le 2026-11-26 (`6fa36d7a3`, run 45819186413, plugin 0.3.71),
   essai réel fait (291, `docs/prive/ESSAIS-REELS.md`).

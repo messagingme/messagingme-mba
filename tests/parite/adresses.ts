@@ -52,8 +52,9 @@ export const ADRESSES: Readonly<Record<string, Decision>> = {
 
   // Applications autorisées (oauthConsentement)
   'POST /oauth/autoriser': humain('connexion OAuth : la personne autorise elle-même une application'),
-  'GET /oauth/autorisations': aFaire('B10', 'compte : lister les applications autorisées'),
-  'DELETE /oauth/autorisations/:id': aFaire('B10', 'compte : révoquer une application autorisée'),
+  // Le compte (B10, livraison 6b) : révoquer passe au oui d'un admin, une intégration s'arrête.
+  'GET /oauth/autorisations': outil('list_authorized_apps'),
+  'DELETE /oauth/autorisations/:id': outil('revoke_authorized_app'),
 
   // Outils de l'agent IA (agentTools)
   'GET /agents/:agentId/tools': enPartie(['get_agent'], 'les réglages communs et la cible de chaque outil'),
@@ -97,8 +98,8 @@ export const ADRESSES: Readonly<Record<string, Decision>> = {
   'POST /changer-espace': ecran('changer d’espace dans la console ; un jeton MCP vaut pour un seul espace'),
 
   // Ce que reçoit la personne (emailsMoi)
-  'GET /moi/emails': aFaire('B10', 'compte : lire ses préférences d’e-mails'),
-  'PUT /moi/emails': aFaire('B10', 'compte : régler ses préférences d’e-mails'),
+  'GET /moi/emails': outil('get_email_preferences'),
+  'PUT /moi/emails': outil('set_email_preferences'),
   'GET /moi/partage-meta': ecran('l’état du partage avec Meta, que la personne règle elle-même'),
   'PUT /moi/partage-meta': humain('le partage avec Meta reste à la personne'),
 
@@ -134,7 +135,7 @@ export const ADRESSES: Readonly<Record<string, Decision>> = {
   'DELETE /users/:userId': aFaire('B10', 'équipe : retirer un membre'),
   'DELETE /users/:userId/mfa': humain('réinitialiser le second facteur d’un membre reste à la personne'),
   'GET /nom': aFaire('B10', 'aide : lire le nom et le code de l’espace'),
-  'PATCH /nom': aFaire('B10', 'compte : renommer l’espace'),
+  'PATCH /nom': outil('rename_workspace'),
   'GET /second-facteur': ecran('l’exigence du second facteur, que la personne règle elle-même'),
   'PUT /second-facteur': humain('exiger le second facteur reste à la personne'),
 
@@ -183,8 +184,8 @@ export const ADRESSES: Readonly<Record<string, Decision>> = {
 
   // Les clés d'API (apiKeys)
   'POST /api-keys': outil('create_api_key'),
-  'GET /api-keys': aFaire('B10', 'compte : lister les clés d’API'),
-  'DELETE /api-keys/:id': aFaire('B10', 'compte : révoquer une clé d’API'),
+  'GET /api-keys': outil('list_api_keys'),
+  'DELETE /api-keys/:id': outil('revoke_api_key'),
 
   // HubSpot, resté ouvert au Pro pour pouvoir débrancher (hubspotInbox, hubspotChoix, account, settings)
   'GET /hubspot/inbox': lot7('HubSpot'),
@@ -370,7 +371,8 @@ export const ADRESSES: Readonly<Record<string, Decision>> = {
   'PATCH /settings/contacts-remplacer-anciens': lot7('Contacts : le plus ancien laisse sa place'),
   'PATCH /settings/control-handback': outil('update_inbox_settings'),
   'PATCH /settings/mba-handoff': lot7('l’agent de Meta'),
-  'PATCH /settings/timezone': aFaire('B10', 'compte : le fuseau horaire'),
+  // Le fuseau seul : set_business_hours le prend sans les jours (B10, livraison 6b).
+  'PATCH /settings/timezone': outil('set_business_hours'),
   'PATCH /settings/business-hours': outil('set_business_hours'),
 
   // Les modèles WhatsApp (templates)

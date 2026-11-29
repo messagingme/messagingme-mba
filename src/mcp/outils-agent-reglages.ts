@@ -1,6 +1,6 @@
 import { ficheOutilMcp } from '../../web/lib/partage/catalogue-mcp';
 import type { OutilMcp } from './outils';
-import { RefusOutil, familleDuRefus, texteObligatoire, valeurOuRefus } from './saisie';
+import { RefusOutil, booleen, familleDuRefus, texteObligatoire, valeurOuRefus } from './saisie';
 import { AGENT_ID, ecriture, lecture, personneRequise, signataire } from './outils-agent';
 import { proposer } from '../mise-en-ligne/mise-en-ligne';
 import { boutonDuOui } from './outils-mise-en-ligne';
@@ -56,14 +56,6 @@ const vueBibliotheque = (o: OutilBibliotheque) => ({
   // Un outil de cet agent porte déjà ce nom : le rattachement sera refusé.
   nom_pris: o.nomPris,
 });
-
-/** Un booléen facultatif : absent, rien ne change (B0d) ; présent, un booléen et rien d'autre. */
-function booleen(args: Record<string, unknown>, cle: string): boolean | undefined {
-  const v = args[cle];
-  if (v === undefined) return undefined;
-  if (typeof v !== 'boolean') throw new RefusOutil(`${cle} : true ou false`, 'invalid_args');
-  return v;
-}
 
 /** L'agent, vérifié dans l'espace avant toute lecture qui le suppose (une liste vide ne dirait pas « inconnu »). */
 async function agentDeLEspace(deps: Parameters<OutilMcp['executer']>[0], tenantId: string, args: Record<string, unknown>): Promise<string> {

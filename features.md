@@ -6613,6 +6613,15 @@ chemin pour elle. Chacun devient un outil, qui appelle la fonction du bouton de 
   enregistrée : rien ne change avant le clic d'un administrateur, sur une page qui dit le prix et la carte, et c'est lui
   qui paie, jamais la personne qui a préparé dans Claude. Le premier pack d'un Business ouvre la page de paiement de
   Stripe après ce clic.
+- **Le compte depuis Claude** (2026-11-29) : les clés d'API de l'espace et les applications autorisées, lues comme sur la
+  page des clés (jamais une clé ; la connexion de Claude est signalée parmi les applications), et leur révocation
+  préparée au oui d'un administrateur (`list_api_keys`, `revoke_api_key`, `list_authorized_apps`,
+  `revoke_authorized_app`) : une intégration coupée ne se rattrape pas, et une application révoquée emporte les clés et
+  les adresses de webhook qu'elle a créées, que la page du oui nomme. Un nom d'application que l'application s'est donné
+  elle-même se dit « non vérifié », partout. Les préférences d'e-mails de la personne connectée, les siennes dans tous
+  ses espaces (`get_email_preferences`, `set_email_preferences` : couper les e-mails d'information, oui, s'y réabonner
+  reste sur sa page Mon compte, c'est un consentement), le nom de l'espace (`rename_workspace`, avec la règle de
+  Compte & équipe), et le fuseau horaire seul, sans toucher aux jours (`set_business_hours`).
 - **Les limites d'une conversation d'un agent IA** (`set_agent_limits`, 2026-10-23) : le nombre de réponses, d'actions
   et le crédit qu'une conversation peut dépenser (sans limite par défaut), les mêmes que l'onglet Périmètre de l'agent.
   `get_agent` les rend. Claude ne les change qu'à la demande de la personne, et le changement est signé de son nom.

@@ -5,6 +5,60 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-11-29 : CSM virtuel, lot I (B10, livraison 6b) : Claude lit les clés et les applications du compte, un admin les révoque
+
+Plan : `docs/superpowers/plans/2026-11-26-csm-lot1-i-reste-du-lot.md`, livraison 6 (l'offre, le compte, l'équipe et le
+numéro), deuxième de ses quatre temps (6b, le compte). La livraison 6a est en production depuis le 2026-11-28 (run
+46188576088, plugin 0.3.89), son essai réel (304) fait.
+
+**Les lectures.** `list_api_keys` lit les clés de l'espace comme la page des clés (nom, droits, création, dernier usage,
+révocation, l'application qui l'a créée), jamais une clé. `list_authorized_apps` lit les applications autorisées : le
+client et comment il est connu, qui l'a autorisé et quand, son dernier usage, si son accès vit encore, ce qu'il a créé et
+qui vit encore, et `courante` pour la connexion que Claude utilise. Les deux passent par les MÊMES dépôts que la console.
+
+**Les révocations, au oui d'un admin.** Révoquer une clé coupe l'application qui s'en sert, révoquer une application
+coupe aussi ce qu'elle a créé (ses clés, ses adresses de webhook), et rien ne se rattrape : `revoke_api_key` et
+`revoke_authorized_app` préparent deux actions neuves du oui de mise en ligne (`revocation_cle`,
+`revocation_application`), qu'un admin clique sur une page qui dit ce qui s'arrête. Ce qui est montré entre dans
+l'empreinte (les clés et les adresses coupées avec une application comprises : changées entre-temps, le clic est
+refusé), et rien de ce qui bouge tout seul ; une reprise qui ne trouve plus rien à couper le dit sans rien journaliser ;
+rien de ce qui est gardé ne nomme la personne qui avait autorisé l'application. Révoquer la connexion de Claude elle-même
+est permis : la page dit qu'il faudra le reconnecter.
+
+**Le reste du compte.** Les préférences d'e-mails de la personne connectée (la langue, les e-mails d'information, les
+alertes d'une conversation qui attend l'équipe), par la règle extraite de la route de Mon compte (`preferencesEmails`,
+`reglerPreferencesEmails`), la route gardant son ordre de contrôles (le corps d'abord, l'identité ensuite, désormais tenu
+par un test). Le nom de l'espace par la règle extraite de Compte & équipe (`renommerEspace`), avec le même journal
+`espace.renomme`, qui nomme l'auteur et jamais les deux noms. Le fuseau seul passe par `set_business_hours`, qui
+l'accepte sans les jours, comme la route du fuseau de la console.
+
+**La relecture indépendante : aucun rouge, onze jaunes, neuf corrigés avant le push.** Le plus lourd : la date du dernier
+appel d'une clé entrait dans l'empreinte, et elle se réécrit à chaque appel, donc une clé qui sert (une clé fuitée qu'on
+abuse, une intégration qui interroge l'API, la clé de l'agent de Meta) ne se serait jamais révoquée depuis Claude, chaque
+clic refusé parce que « ce qui vous a été montré a changé », ce que la sonde du relecteur a mesuré trois fois. Le relevé
+ne garde plus que « a déjà servi ». Un nom d'application que l'application s'est donné se dit « non vérifié » sur la page
+du oui et dans les lectures, par la règle de la console, partagée depuis `web/lib/partage/provenance-client.ts`. La clé
+de l'agent de Meta reçoit la phrase de la console (une neuve se pose au prochain « Envoyer »), pas un faux remède. Ce
+qu'une application coupe avec elle est nommé comme dans la boîte de la console (les clés par leur nom, les webhooks par
+leur hôte, jamais l'adresse entière, qui peut porter un secret), et entre ainsi dans l'empreinte : une clé révoquée et une
+autre créée depuis rendent le clic caduc, là où un compte serait resté égal. La page dit quand c'est la connexion de
+Claude, et que ses autres boutons pas encore cliqués ne serviront plus. Se réabonner aux e-mails d'information est un
+consentement : il se donne sur la page Mon compte, jamais depuis Claude ; les refus et la lecture des préférences parlent
+les noms de l'outil. Le journal du renommage est une clé que chaque appelant nomme ; `get_go_live` et `create_api_key`
+nomment les nouveaux outils ; un test qui ne tenait pas ce que son titre disait est renommé. Restent au `todo.md` la
+reprise d'une révocation de la connexion de Claude coupée avant d'avoir noté son résultat, et la ligne de journal perdue
+sur une panne entre l'écriture et le journal, comme dans la console.
+
+Huit routes du compte quittent les `aFaire` de la parité ; la lecture seule du nom (`GET /nom`) reste à la livraison 7.
+Les tarifs comptent 120 outils dans l'offre Free, 170 dans les formules Pro et Business, 171 dans l'offre Entreprise.
+Aucune migration.
+
+Preuves : 44 mutations nommées, toutes rouges (trois restaient vertes au fil des passages, faute d'un test pour une
+application inconnue de l'espace, pour la reprise qui dit « déjà révoquée » et pour la provenance d'une clé créée par une
+application au nom déclaré ; tests ajoutés). Dans la copie de travail : typecheck et lint, l'auto-attaque, la suite
+racine et celle de la console. L'essai réel suit le déploiement, sur la SANDBOX : les lectures, la préparation des deux
+révocations et leurs refus, les préférences d'e-mails et le nom de l'espace, chacun remis dans son état.
+
 ## 2026-11-28 : CSM virtuel, lot I (B10, livraison 6a) : Claude prépare les gestes payants de l'offre, un admin les paie
 
 Plan : `docs/superpowers/plans/2026-11-26-csm-lot1-i-reste-du-lot.md`, livraison 6 (l'offre, le compte, l'équipe et le

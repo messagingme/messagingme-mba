@@ -33,6 +33,7 @@ import { modeEffectif, reglagesSousLOffre } from '../repondeur/mode';
 import { OUTILS_AGENT, signataire, type DepsAgentMcp } from './outils-agent';
 import { estUuid } from '../http/scope';
 import { OUTILS_OFFRE, type DepsGestionOffreMcp, type DepsOffreMcp, type DepsOptionMcp } from './outils-offre';
+import { OUTILS_COMPTE, type DepsCompteMcp } from './outils-compte';
 import { OUTILS_SCENARIOS, type DepsScenariosMcp } from './outils-scenarios';
 import { OUTILS_MISE_EN_LIGNE, type DepsMiseEnLigneMcp } from './outils-mise-en-ligne';
 import type { DepsCreationCle } from '../auth/creer-cle';
@@ -173,6 +174,8 @@ export interface DepsMcp extends DepsRepondre, DepsChampsMcp, DepsFichesMcp, Dep
    */
   /** `gestion` : les factures et le tarif réel (B10, livraison 6a), les MÊMES lectures que l'onglet Facturation. */
   offre: { vue(tenantId: string): Promise<VueOffre>; pro: DepsOffreMcp; option: DepsOptionMcp; gestion: DepsGestionOffreMcp };
+  /** Le compte (B10, livraison 6b) : clés d'API, applications autorisées, préférences d'e-mails, nom de l'espace. */
+  compte: DepsCompteMcp;
   /** La création d'une clé d'API (spec offres v2) : la MÊME fonction que la route de la console, pour `create_api_key`. */
   cles: DepsCreationCle;
   /** Un message par son identifiant public (lot 13) : la MÊME lecture que `GET /v1/messages/{id}`, pour `get_message_status`. */
@@ -1238,6 +1241,7 @@ export const OUTILS: OutilMcp[] = [
   ...OUTILS_CHIFFRES,
   // La clé de l'application et le paiement du Pro, depuis Claude (spec offres v2) : leur fichier, `src/mcp/outils-offre.ts`.
   ...OUTILS_OFFRE,
+  ...OUTILS_COMPTE,
   ...OUTILS_SCENARIOS,
   // Le oui de mise en ligne et les versions de scénario (lot 1 du CSM virtuel, B2 et B3) : `src/mcp/outils-mise-en-ligne.ts`.
   ...OUTILS_MISE_EN_LIGNE,

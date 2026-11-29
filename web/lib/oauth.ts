@@ -2,6 +2,7 @@ import type { ChampPub } from './pub';
 import { ApiError, langue, request } from './http';
 import { lireNomEspace } from './api/compte';
 import type { Session } from './session';
+import { provenanceClient, type MarqueClient } from './partage/provenance-client';
 
 /**
  * CONNECTER CLAUDE À UN ESPACE, VU DE LA CONSOLE (lot 2b du plan `docs/superpowers/plans/2026-10-03-oauth-mcp.md`).
@@ -15,11 +16,9 @@ import type { Session } from './session';
  * à la console qui se trompe de compte Google en perdrait sa session, sur une page qui ne la lui a pas demandée.
  */
 
-/**
- * Comment le nom d'un client est établi (lot 15) : recopié par nous (Claude, Claude Code), prouvé par le domaine de sa
- * fiche d'identité (ChatGPT), ou déclaré par l'application qui s'est enregistrée (Cursor, VS Code).
- */
-export type MarqueClient = 'epingle' | 'domaine' | 'declaree';
+// La marque d'un client et la mention qui l'accompagne vivent dans `partage/` depuis que la page du oui de mise en ligne
+// les dit aussi, écrites par le serveur (B10, livraison 6b) : une seule règle pour tous les écrans.
+export { provenanceClient, type MarqueClient };
 
 /** Ce que la page affiche AVANT tout bouton : le client, l'hôte de retour, les droits demandés. */
 export interface DemandeAffichee {
@@ -199,17 +198,6 @@ export interface ApplicationCreatrice {
 }
 
 type Traduire = (fr: string, en: string) => string;
-
-/**
- * Ce qui se dit d'un client à côté de son nom, partout où il s'affiche (« Applications autorisées », provenance d'une
- * clé ou d'une adresse) : un nom DÉCLARÉ se dit tel, et l'hôte où il reçoit son code se montre. 🔴 Un client enregistré
- * peut se déclarer « Claude Code » : la mention « non vérifié » ne doit manquer à aucun de ces écrans. `null` : rien à dire.
- */
-export function provenanceClient(marque: MarqueClient | undefined, hote: string | null | undefined, t: Traduire): string | null {
-  const mentions = [marque === 'declaree' ? t('non vérifié', 'unverified') : null, hote ? t(`retour vers ${hote}`, `returns to ${hote}`) : null]
-    .filter((x): x is string => x !== null);
-  return mentions.length === 0 ? null : mentions.join(' · ');
-}
 
 /** « Créée par Claude Code », suivi de la provenance d'un client déclaré ; `null` pour une création de la console. */
 export function creeeParApplication(application: ApplicationCreatrice | null | undefined, t: Traduire): string | null {

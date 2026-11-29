@@ -118,6 +118,14 @@ export function texteObligatoire(args: Record<string, unknown>, cle: string, max
   return v.trim();
 }
 
+/** Un booléen facultatif : absent, rien ne change (B0d) ; présent, un booléen et rien d'autre. */
+export function booleen(args: Record<string, unknown>, cle: string): boolean | undefined {
+  const v = args[cle];
+  if (v === undefined) return undefined;
+  if (typeof v !== 'boolean') throw new RefusOutil(`${cle} : true ou false`, 'invalid_args');
+  return v;
+}
+
 /**
  * Lit un entier borné. Absent : défaut. Hors bornes : ramené dedans, jamais refusé. Le schéma de l'outil annonce
  * `minimum: mini` et `maximum: maxi` (même test que `texteObligatoire`).

@@ -123,6 +123,9 @@ function MiseEnLigneInner({ session }: { session: Session }) {
         ? t('démarrée : le premier paiement est fait', 'started: the first payment is made')
         : t('démarrée : le premier paiement est en cours chez Stripe', 'started: the first payment is in progress at Stripe');
       case 'pro_deja_demarre': return t('déjà payée : rien n’a été prélevé de plus', 'already paid: nothing more was charged');
+      // Les révocations du compte (B10, livraison 6b).
+      case 'revoquee': return t('révoquée', 'revoked');
+      case 'deja_revoquee': return t('déjà révoquée : rien n’a été refait', 'already revoked: nothing was done again');
     }
   };
 

@@ -11,6 +11,7 @@ import { espaceVerifie, estUuid } from './scope';
 import type { IssueReinitialisation } from '../auth/mfa-store.pg';
 import { makeJournal, type AuditSink } from '../audit/journal';
 import { nomEspace, MESSAGE_NOM_ESPACE_INVALIDE } from '../user/nom-espace';
+import { refus, type Issue } from '../lib/issue';
 
 export interface UsersRouteDeps {
   /**
@@ -102,7 +103,32 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
  * Le nom d'un espace, tel qu'il se choisit dans Compte & équipe. La règle est celle de `src/user/nom-espace.ts`,
  * partagée avec l'inscription : les deux écrivains publics de `tenants.name` refusent la même chose.
  */
-const nomEspaceSchema = z.object({ nom: nomEspace });
+export const nomEspaceSchema = z.object({ nom: nomEspace });
+
+/**
+ * Renommer l'espace : la MÊME règle et le MÊME journal pour Compte & équipe et pour `rename_workspace` (B10, livraison
+ * 6b). L'ancien nom est lu avant l'écriture : il dit si l'espace existe, et si le nom change vraiment ; rien n'a changé,
+ * ni écriture ni ligne de journal, qui est un registre de changements.
+ */
+export async function renommerEspace(
+  // Le journal est une clé REQUISE, que chaque appelant nomme : un oubli ne renommerait pas un espace en silence.
+  deps: { users: Pick<UsersRouteDeps['users'], 'getTenantName' | 'setTenantName'>; audit: AuditSink | undefined },
+  tenant: string, corps: unknown, auteur: { auth?: { userId: string } },
+): Promise<Issue<{ nom: string }>> {
+  const lu = nomEspaceSchema.safeParse(corps ?? {});
+  if (!lu.success) return refus(400, MESSAGE_NOM_ESPACE_INVALIDE);
+  const nom = lu.data.nom;
+  const ancien = await deps.users.getTenantName(tenant);
+  if (ancien === null) return refus(404, 'espace inconnu');
+  if (ancien === nom) return { ok: true, valeur: { nom } };
+  if (!(await deps.users.setTenantName(tenant, nom))) return refus(404, 'espace inconnu');
+  /**
+   * 🔴 Le journal dit qui a renommé et quand, jamais les deux noms : un nom d'espace peut porter le nom complet
+   * d'une personne (inscription par Google) ou un numéro, et `audit_log`, gardé deux ans, le rendrait ineffaçable.
+   */
+  await makeJournal(deps.audit)(tenant, auteur, 'espace.renomme', { kind: 'tenant', id: tenant });
+  return { ok: true, valeur: { nom } };
+}
 const secondFacteurSchema = z.object({ exigePourLesAdmins: z.boolean(), motDePasse: z.string().max(1024).optional() }).strict();
 
 /**
@@ -336,22 +362,8 @@ export function registerUsers(app: FastifyInstance, deps: UsersRouteDeps, garde:
   });
 
   app.patch('/tenants/:tenantId/nom', opts, async (req, reply) => {
-    const tenant = espaceVerifie(req);
-    const corps = nomEspaceSchema.safeParse(req.body ?? {});
-    if (!corps.success) return reply.code(400).send({ error: MESSAGE_NOM_ESPACE_INVALIDE });
-    const nom = corps.data.nom;
-    // L'ancien nom est lu avant l'écriture : il dit si l'espace existe, et si le nom change vraiment.
-    const ancien = await deps.users.getTenantName(tenant);
-    if (ancien === null) return reply.code(404).send({ error: 'espace inconnu' });
-    // Rien n'a changé : ni écriture ni ligne de journal, qui est un registre de changements.
-    if (ancien === nom) return reply.code(200).send({ nom });
-    if (!(await deps.users.setTenantName(tenant, nom))) return reply.code(404).send({ error: 'espace inconnu' });
-    /**
-     * 🔴 Le journal dit qui a renommé et quand, jamais les deux noms : un nom d'espace peut porter le nom complet
-     * d'une personne (inscription par Google) ou un numéro, et `audit_log`, gardé deux ans, le rendrait ineffaçable.
-     */
-    await journal(tenant, req, 'espace.renomme', { kind: 'tenant', id: tenant });
-    return reply.code(200).send({ nom });
+    const r = await renommerEspace({ users: deps.users, audit: deps.audit }, espaceVerifie(req), req.body, req);
+    return r.ok ? reply.code(200).send(r.valeur) : reply.code(r.statut).send({ error: r.erreur });
   });
 
   /**

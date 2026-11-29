@@ -6,6 +6,7 @@ import { LANGUES } from '../emails-produit/catalogue';
 import type { PgEmailsProduitStore } from '../emails-produit/store.pg';
 import type { PgConversionsMetaStore } from '../pub/conversions-meta.pg';
 import { navigateurDe } from '../pub/inscription';
+import { refus, type Issue } from '../lib/issue';
 
 /**
  * LES PRÉFÉRENCES D'E-MAILS DE LA PERSONNE CONNECTÉE (lot 7) : la langue de ses e-mails et ses deux abonnements
@@ -26,7 +27,7 @@ export interface EmailsMoiDeps {
   partage: Pick<PgConversionsMetaStore, 'consentement' | 'poserConsentement'>;
 }
 
-const majSchema = z.object({
+export const majSchema = z.object({
   langue: z.enum(LANGUES).optional(),
   commerciaux: z.boolean().optional(),
   transferts: z.boolean().optional(),
@@ -34,39 +35,61 @@ const majSchema = z.object({
 
 const partageSchema = z.object({ accord: z.boolean() }).strict();
 
+export type DepotEmailsMoi = EmailsMoiDeps['store'];
+
+/**
+ * Les préférences d'e-mails d'une identité (la page Mon compte, et `get_email_preferences` depuis Claude, B10 livraison
+ * 6b) : la langue, et les deux abonnements que la personne peut couper. `null` : identité inconnue.
+ */
+export async function preferencesEmails(store: DepotEmailsMoi, identityId: string) {
+  const p = await store.preferences(identityId);
+  if (p === null) return null;
+  return {
+    langue: p.langue,
+    commerciaux: !p.desinscriptions.includes('commercial'),
+    transferts: !p.desinscriptions.includes('transfert'),
+  };
+}
+
+/**
+ * Les régler, par la MÊME règle pour la page Mon compte et `set_email_preferences` (B10, livraison 6b) : chacun des trois
+ * est facultatif, et seul ce qui est donné change. Rend les préférences relues.
+ */
+export async function reglerPreferencesEmails(
+  store: DepotEmailsMoi, identityId: string, corps: unknown,
+): Promise<Issue<NonNullable<Awaited<ReturnType<typeof preferencesEmails>>>>> {
+  const lu = majSchema.safeParse(corps ?? {});
+  if (!lu.success) return refus(400, 'langue (fr ou en), commerciaux et transferts (vrai ou faux), tous facultatifs');
+  const { langue, commerciaux, transferts } = lu.data;
+  if (langue !== undefined) await store.poserLangue(identityId, langue);
+  if (commerciaux !== undefined) await (commerciaux ? store.reabonner(identityId, 'commercial') : store.desinscrire(identityId, 'commercial'));
+  if (transferts !== undefined) await (transferts ? store.reabonner(identityId, 'transfert') : store.desinscrire(identityId, 'transfert'));
+  const p = await preferencesEmails(store, identityId);
+  return p === null ? refus(404, 'compte sans identité') : { ok: true, valeur: p };
+}
+
 export function registerEmailsMoi(app: FastifyInstance, deps: EmailsMoiDeps, garde: PreHandler): void {
   const opts = { preHandler: garde };
 
   const identite = async (req: { auth?: { userId: string } }): Promise<string | null> =>
     req.auth ? deps.store.identiteDuCompte(espaceVerifie(req), req.auth.userId) : null;
 
-  const lire = async (identityId: string) => {
-    const p = await deps.store.preferences(identityId);
-    if (p === null) return null;
-    return {
-      langue: p.langue,
-      commerciaux: !p.desinscriptions.includes('commercial'),
-      transferts: !p.desinscriptions.includes('transfert'),
-    };
-  };
-
   app.get('/tenants/:tenantId/moi/emails', opts, async (req, reply) => {
     const id = await identite(req);
-    const p = id ? await lire(id) : null;
+    const p = id ? await preferencesEmails(deps.store, id) : null;
     if (p === null) return reply.code(404).send({ error: 'compte sans identité' });
     return reply.code(200).send(p);
   });
 
   app.put('/tenants/:tenantId/moi/emails', opts, async (req, reply) => {
-    const lu = majSchema.safeParse(req.body ?? {});
-    if (!lu.success) return reply.code(400).send({ error: 'langue (fr ou en), commerciaux et transferts (vrai ou faux), tous facultatifs' });
+    // L'ordre de la route d'avant : le corps d'abord (un corps faux rend 400 même sans identité), l'identité ensuite.
+    if (!majSchema.safeParse(req.body ?? {}).success) {
+      return reply.code(400).send({ error: 'langue (fr ou en), commerciaux et transferts (vrai ou faux), tous facultatifs' });
+    }
     const id = await identite(req);
     if (id === null) return reply.code(404).send({ error: 'compte sans identité' });
-    const { langue, commerciaux, transferts } = lu.data;
-    if (langue !== undefined) await deps.store.poserLangue(id, langue);
-    if (commerciaux !== undefined) await (commerciaux ? deps.store.reabonner(id, 'commercial') : deps.store.desinscrire(id, 'commercial'));
-    if (transferts !== undefined) await (transferts ? deps.store.reabonner(id, 'transfert') : deps.store.desinscrire(id, 'transfert'));
-    return reply.code(200).send(await lire(id));
+    const r = await reglerPreferencesEmails(deps.store, id, req.body);
+    return r.ok ? reply.code(200).send(r.valeur) : reply.code(r.statut).send({ error: r.erreur });
   });
 
   const lirePartage = async (identityId: string) => {

@@ -24,6 +24,10 @@ export const LISTES = {
   campagnes: '/campaigns',
   champs: '/fields',
   cles: '/developers/keys',
+  /** Mon compte : les préférences d'e-mails de la personne (B10, livraison 6b). */
+  compte: '/compte',
+  /** Compte & équipe : le nom de l'espace et ses membres (B10, livraison 6b). */
+  equipe: '/admin',
   /** Tools > Connecteurs API : les systèmes que les agents appellent, où la personne colle une clé (B10, livraison 4a). */
   connecteurs: '/connecteurs',
   /** Tools > Connecteurs MCP : les serveurs MCP des agents et leurs outils importés (B10, livraison 4c). */

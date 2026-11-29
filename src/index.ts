@@ -2244,6 +2244,9 @@ async function main(): Promise<void> {
         paiements: offreDeLaConsole,
         places: (tenant, demande, payeur) => changerPlaces(creditWhatsappDeLaConsole.option, tenant, demande, payeur),
       },
+      // Les révocations du compte (B10, livraison 6b) : les MÊMES dépôts que les pages Clés d'API et Applications
+      // autorisées, passés entiers (leurs méthodes lisent `this`).
+      revocations: { cles: apiKeyStore, autorisations: oauthStore },
     },
     audit: auditSink,
     maintenant: () => Date.now(),
@@ -4313,6 +4316,11 @@ async function main(): Promise<void> {
             ouvrir: (tenant, places, payeur) => ouvrirOption(optionDeLaConsole, tenant, places, payeur, 'claude'),
             etat: (tenant) => optionsCreditWhatsapp.vivante(tenant),
           },
+        },
+        // Le compte (B10, livraison 6b) : les MÊMES dépôts que les pages Clés d'API, Applications autorisées, Mon compte et
+        // Compte & équipe, passés entiers (leurs méthodes lisent `this`), et le MÊME journal.
+        compte: {
+          cles: apiKeyStore, autorisations: oauthStore, emails: emailsProduit, espace: { users: userStore, audit: auditSink },
         },
         // La création d'une clé d'API (spec offres v2) : la MÊME fonction que la route de la console, pour `create_api_key`.
         cles: { cles: apiKeyStore, limiteCles: limiteClesDeLOffre, audit: auditSink },

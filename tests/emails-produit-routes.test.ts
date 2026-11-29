@@ -327,6 +327,11 @@ describe('les préférences d’e-mails de la personne connectée', () => {
     // L'espace de l'adresse doit être celui de la session : un autre espace est refusé avant toute lecture.
     expect((await server.inject({ method: 'GET', url: '/tenants/t2/moi/emails', headers: h })).statusCode).toBe(403);
     expect(demandes.every((d) => d === 't1/u1')).toBe(true);
+    // L'ordre de la route, gardé quand sa règle est devenue commune avec Claude (B10, livraison 6b) : le corps d'abord
+    // (un corps faux rend 400 même sans identité), l'identité ensuite.
+    const sansIdentite = { authorization: `Bearer ${await signSession({ userId: 'u2', tenantId: 't1', role: 'agent' }, SECRET_SESSIONS)}` };
+    expect((await server.inject({ method: 'PUT', url: '/tenants/t1/moi/emails', headers: sansIdentite, payload: { langue: 'de' } })).statusCode).toBe(400);
+    expect((await server.inject({ method: 'PUT', url: '/tenants/t1/moi/emails', headers: sansIdentite, payload: { langue: 'en' } })).statusCode).toBe(404);
     await server.close();
   });
 });

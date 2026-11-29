@@ -1103,7 +1103,8 @@ export const OUTILS_AGENT: OutilMcp[] = [
     description:
       'Sets the workspace\'s opening hours: the seven days, from "0" (Sunday) to "6" (Saturday), each '
       + '{ "closed": true } or { "open": "09:00", "close": "18:00" } (one range per day, close after open), and, if '
-      + 'timezone is given, its IANA time zone (Europe/Paris...). These are the hours AI agents announce when the '
+      + 'timezone is given, its IANA time zone (Europe/Paris...); timezone alone changes the time zone without touching the '
+      + 'days. These are the hours AI agents announce when the '
       + 'handover mode is business_hours (set_transfer_mode): outside these hours, they say when the team resumes. They '
       + 'are also those of the Condition block of scenarios, of campaigns limited to business hours and of the Meta '
       + 'Business Agent handover set on hours. No tool reads the current hours: the seven days are given in full and '
@@ -1126,9 +1127,8 @@ export const OUTILS_AGENT: OutilMcp[] = [
           }])),
           required: ['0', '1', '2', '3', '4', '5', '6'],
         },
-        timezone: { type: 'string', description: 'IANA time zone, for example Europe/Paris; absent, the workspace\'s stays.' },
+        timezone: { type: 'string', description: 'IANA time zone, for example Europe/Paris; absent, the workspace\'s stays. Alone, it changes only the time zone.' },
       },
-      required: ['hours'],
     },
     ecran: () => LISTES.parametres,
     async executer(deps, tenantId, args) {

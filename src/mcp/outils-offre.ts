@@ -65,8 +65,8 @@ export const OUTILS_OFFRE: OutilMcp[] = [
     description:
       'Creates an API key for the workspace\'s application, the one its code uses to call the API. The key is shown ONCE, '
       + 'in this result, and it passes through this conversation with the assistant: put it at once in the application\'s '
-      + `.env file as ${VARIABLE_CLE} (a file git does not track), never in the code, and revoke it in the console (API keys) `
-      + `if it leaks. Without scopes, the application key's: ${DROITS_CLE_APPLICATION.join(', ')}. Only limited scopes; a key `
+      + `.env file as ${VARIABLE_CLE} (a file git does not track), never in the code, and revoke it if it leaks (revoke_api_key, `
+      + `or the console API keys page). Without scopes, the application key's: ${DROITS_CLE_APPLICATION.join(', ')}. Only limited scopes; a key `
       + 'with MCP, webhook or contact deletion scopes is created in the console. The plan caps active keys '
       + '(the refusal plan_limit_reached says so; revoking one frees a place). The key stays tied to this connection of '
       + 'the assistant: an administrator who revokes this connection in the console (Authorized applications) revokes '
