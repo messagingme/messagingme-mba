@@ -125,11 +125,12 @@ export class FauxMisesEnLigne {
   }
 
   async terminer(tenant: string, id: string, jeton: string, etat: 'faite' | 'echouee'): Promise<boolean> {
+    const PORTENT_UNE_PERSONNE: readonly string[] = ['modele', 'envoi_scenario', 'invitation_membre', 'promotion_admin', 'reactivation_membre', 'retrait_membre'];
     const l = this.a(tenant, id);
     if (!l || l.etat !== 'acceptee' || l.jeton !== jeton) return false;
     Object.assign(l, { etat, termineeLe: this.horloge.now, jeton: null, bail: null });
     // La règle de `PgMisesEnLigne.terminer` : un envoi à une personne perd ce qu'il gardait de son destinataire.
-    if (l.empreinte !== 'expurgee' && l.actions.some((a) => a.type === 'modele' || a.type === 'envoi_scenario')) {
+    if (l.empreinte !== 'expurgee' && l.actions.some((a) => PORTENT_UNE_PERSONNE.includes(a.type))) {
       l.actions = l.actions.map((a) => {
         const { telephone: _t, valeurs: _v, destinataire: _d, ...reste } = a as ActionGardee & { telephone?: string; valeurs?: string[]; destinataire?: string };
         return reste as ActionGardee;

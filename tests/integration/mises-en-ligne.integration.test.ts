@@ -134,6 +134,40 @@ describe.skipIf(!url)('les mises en ligne (Postgres)', () => {
     expect(await store().lire(tenantId, pub)).toMatchObject({ etat: 'faite', actions: ACTIONS, recapitulatif: ['Le scénario « Qualification » répond.'], empreinte: 'e1' });
   });
 
+  it('🔴 un geste de l’équipe (B10, livraison 6c) perd l’adresse et le nom de la personne visée en se fermant, ou au balayage', async () => {
+    const membre = randomUUID();
+    const GESTES = [
+      { type: 'invitation_membre', nom: 'une invitation à rejoindre l’équipe', destinataire: { email: 'paul@client.fr', nom: 'Paul Durand' }, role: 'agent', roleEffectif: 'agent' },
+      { type: 'promotion_admin', nom: 'un membre nommé administrateur', membre, destinataire: { email: 'paul@client.fr', nom: 'Paul Durand' }, role: 'agent', desactive: false },
+      { type: 'reactivation_membre', nom: 'un compte réactivé', membre, destinataire: { email: 'paul@client.fr', nom: 'Paul Durand' }, role: 'agent', desactive: true },
+      { type: 'retrait_membre', nom: 'un membre retiré', membre, destinataire: { email: 'paul@client.fr', nom: 'Paul Durand' }, role: 'agent', desactive: false },
+    ];
+    const preparer = (geste: (typeof GESTES)[number], expireLe = new Date(Date.now() + 3_600_000)) => store().inserer(tenantId, {
+      proposeePar: csm, autorisationId: autorisation, libelle: 'Un geste de l’équipe',
+      recapitulatif: ['« Paul Durand » (paul@client.fr) …'], actions: [geste] as unknown as ActionGardee[], empreinte: 'e1', expireLe,
+    });
+    const sansPersonne = (l: unknown): boolean => {
+      const a = (l as { actions: Array<Record<string, unknown>> }).actions[0]!;
+      return !('destinataire' in a) && !/paul@|Durand/.test(JSON.stringify(l));
+    };
+    for (const geste of GESTES) {
+      const { id } = await preparer(geste);
+      expect(await store().accepter(tenantId, id, admin, 'e1')).toBe('ok');
+      const j = randomUUID();
+      await store().reclamer(tenantId, id, j, 120);
+      expect(await store().terminer(tenantId, id, j, 'faite')).toBe(true);
+      const lue = await store().lire(tenantId, id);
+      expect(lue, geste.type).toMatchObject({ etat: 'faite', recapitulatif: [RECAPITULATIF_EFFACE], empreinte: 'expurgee' });
+      expect(sansPersonne(lue), geste.type).toBe(true);
+      // Ce qui ne nomme personne reste : le geste, le membre par son identifiant, son rôle d'alors.
+      expect((lue!.actions[0] as unknown as Record<string, unknown>).type).toBe(geste.type);
+    }
+    // Une invitation jamais cliquée, expirée : le balayage horaire l'efface aussi.
+    const expiree = await preparer(GESTES[0]!, new Date(Date.now() - 1000));
+    await store().expurgerEchues();
+    expect(sansPersonne(await store().lire(tenantId, expiree.id))).toBe(true);
+  });
+
   it('🔴 le balayage efface un bouton expiré et un clic trop ancien pour reprendre ; jamais un bouton vivant, un clic récent, ni une exécution en cours', async () => {
     const expire = await proposerEnvoi(new Date(Date.now() - 1000));
     const vivant = await proposerEnvoi();

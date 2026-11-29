@@ -198,6 +198,11 @@ const demandeDe = (g: ActionGardee): DemandeAction => {
     case 'demarrer_pro': return { type: 'demarrer_pro' };
     case 'revocation_cle': return { type: 'revocation_cle', cle: g.cle };
     case 'revocation_application': return { type: 'revocation_application', autorisation: g.autorisation, courante: g.courante };
+    // Une invitation effacée (trop ancienne) se relit vide : le relevé la refuse, rien n'est envoyé.
+    case 'invitation_membre': return { type: 'invitation_membre', email: g.destinataire?.email ?? '', role: g.role, nom: g.destinataire?.nom ?? '' };
+    case 'promotion_admin': return { type: 'promotion_admin', membre: g.membre };
+    case 'reactivation_membre': return { type: 'reactivation_membre', membre: g.membre };
+    case 'retrait_membre': return { type: 'retrait_membre', membre: g.membre };
   }
 };
 
@@ -263,6 +268,10 @@ async function recapitulatifDe(deps: DepsMisesEnLigne, tenant: string, gardees: 
       case 'demarrer_pro':
       case 'revocation_cle':
       case 'revocation_application':
+      case 'invitation_membre':
+      case 'promotion_admin':
+      case 'reactivation_membre':
+      case 'retrait_membre':
         lignes.push(...recapitulatifEnvoi(g));
         break;
     }
@@ -458,6 +467,11 @@ function fonctionDe(a: ActionGardee): Fonction | null {
     // Les révocations du compte (B10, livraison 6b) : les clés et les applications se gèrent dans toutes les offres.
     case 'revocation_cle':
     case 'revocation_application':
+    // L'équipe (B10, livraison 6c) : Compte & équipe est ouvert à toutes les offres ; la limite de membres refuse seule.
+    case 'invitation_membre':
+    case 'promotion_admin':
+    case 'reactivation_membre':
+    case 'retrait_membre':
       return null;
     case 'campagne':
     // Le renvoi à un destinataire (B10, livraison 5a) : une campagne, donc la console, comme son bouton.

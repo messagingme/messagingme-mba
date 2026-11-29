@@ -11,7 +11,7 @@ import { espaceVerifie, estUuid } from './scope';
 import type { IssueReinitialisation } from '../auth/mfa-store.pg';
 import { makeJournal, type AuditSink } from '../audit/journal';
 import { nomEspace, MESSAGE_NOM_ESPACE_INVALIDE } from '../user/nom-espace';
-import { refus, type Issue } from '../lib/issue';
+import { corpsDuRefus, refus, type Issue } from '../lib/issue';
 
 export interface UsersRouteDeps {
   /**
@@ -105,6 +105,160 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
  */
 export const nomEspaceSchema = z.object({ nom: nomEspace });
 
+/** Ce qu'une invitation demande : le dépôt des membres, le lien, l'e-mail, l'adresse de la console, le journal. */
+export type DepsInvitation = Pick<UsersRouteDeps, 'createInviteToken' | 'sendEmail' | 'appUrl'> & {
+  users: Pick<MembresDep, 'createPending' | 'getById' | 'getTenantName'>; audit: AuditSink | undefined;
+};
+export interface SaisieInvitation { email: string; role: string; nom: string }
+
+/**
+ * Le même compte, à la casse près : Postgres compare les uuid sans elle, un contrôle de chaînes doit faire de même, sinon
+ * un identifiant en majuscules contournerait « pas sur soi-même » (relecture de B10, livraison 6c).
+ */
+const memeCompte = (a: string | undefined, b: string): boolean => a !== undefined && a.toLowerCase() === b.toLowerCase();
+
+/** Une invitation lue comme Compte & équipe la lit (B10, livraison 6c : la même pour le oui de Claude). */
+export function lireInvitation(corps: unknown): Issue<SaisieInvitation> {
+  const b = (corps ?? {}) as Partial<{ email: unknown; role: unknown; name: unknown }>;
+  const email = typeof b.email === 'string' ? b.email.trim().toLowerCase() : '';
+  if (!EMAIL_RE.test(email)) return refus(400, 'email invalide');
+  if (typeof b.role !== 'string' || !ROLES.has(b.role)) return refus(400, 'role invalide (admin|manager|agent)');
+  if (b.name !== undefined && (typeof b.name !== 'string' || b.name.length > MAX_NOM)) {
+    return refus(400, `nom invalide (${MAX_NOM} caractères maximum)`);
+  }
+  return { ok: true, valeur: { email, role: b.role, nom: typeof b.name === 'string' ? b.name.trim() : '' } };
+}
+
+/**
+ * Inviter un membre : crée un compte en attente (sans mot de passe) et envoie un lien pour qu'il choisisse le sien. La
+ * MÊME règle pour Compte & équipe et pour le oui d'une invitation préparée par Claude (B10, livraison 6c), où l'auteur est
+ * l'administrateur qui clique. Une limite de l'offre LÈVE (`LimiteOffreError`), comme `createPending`.
+ */
+export async function inviterMembre(
+  deps: DepsInvitation, tenant: string, saisie: SaisieInvitation, auteur: { auth?: { userId: string } },
+): Promise<Issue<{ user: UserRow; emailSent: boolean }>> {
+  const { email, role, nom } = saisie;
+  try {
+    // Le compte qui invite, que la page de l'invitation affiche (lot identité C). Une session d'observation (`/ops`)
+    // n'a pas d'identifiant de compte, et n'écrit de toute façon rien.
+    const invitePar = auteur.auth?.userId && estUuid(auteur.auth.userId) ? auteur.auth.userId : null;
+    const user = await deps.users.createPending(tenant, email, role, nom, invitePar);
+    const raw = await deps.createInviteToken(user.id);
+    let emailSent = false;
+    if (deps.sendEmail && deps.appUrl) {
+      const acceptUrl = `${deps.appUrl}/invite/${raw}`;
+      // Personnalisation au mieux : le nom et l'adresse de l'invitant, et l'espace. Une panne de lecture ne bloque
+      // jamais l'invitation -> repli sur une formulation générique.
+      const inviteur = auteur.auth?.userId ? await deps.users.getById(auteur.auth.userId).catch(() => null) : null;
+      const inviterName = libelleInvitant(inviteur?.name, inviteur?.email) || null;
+      const workspaceName = await deps.users.getTenantName(tenant).catch(() => null);
+      // Le rôle ENREGISTRÉ (`user.role`) : en Pro, le store inscrit un administrateur quel que soit le rôle demandé.
+      const html = renderInvitationEmail({ inviterName: inviteur?.name, inviterEmail: inviteur?.email, workspaceName, acceptUrl, role: user.role });
+      // Repli texte brut pour les clients qui ne rendent pas le HTML (personnalisé si dispo).
+      const intro = inviterName && workspaceName
+        ? `${inviterName} vous invite à rejoindre l'espace ${workspaceName} sur Messaging Me.`
+        : workspaceName
+          ? `Vous êtes invité à rejoindre l'espace ${workspaceName} sur Messaging Me.`
+          : `Vous êtes invité à rejoindre un espace de travail sur Messaging Me.`;
+      const subject = workspaceName ? `Rejoignez ${workspaceName} sur Messaging Me` : 'Vous êtes invité sur Messaging Me';
+      try {
+        await deps.sendEmail({
+          to: email,
+          subject,
+          text: `${intro}\n\nOuvrez ce lien pour rejoindre l'espace, avec Google ou avec un mot de passe (valable 7 jours) :\n${acceptUrl}`,
+          html,
+        });
+        emailSent = true;
+      } catch {
+        // L'invitation (compte + lien) est déjà créée ; l'admin pourra ré-inviter si l'email a échoué.
+      }
+    }
+    /**
+     * Le rôle invité, pas l'adresse : l'email est une donnée personnelle que cette table ne purge jamais,
+     * l'identifiant interne suffit à retrouver qui. `emailSent` est journalisé : une invitation créée mais non
+     * envoyée est un état réel.
+     */
+    await makeJournal(deps.audit)(tenant, auteur, 'utilisateur.invite', { kind: 'user', id: user.id }, { role: user.role, emailSent });
+    return { ok: true, valeur: { user, emailSent } };
+  } catch (err) {
+    if (err instanceof DuplicateEmailError) return refus(409, 'email déjà utilisé');
+    throw err;
+  }
+}
+
+/**
+ * Le nom affiché d'un membre (tous les écrans font `name ?? email`), pour Compte & équipe et `rename_member` (B10,
+ * livraison 6c). Pas de self-block, contrairement au rôle : se renommer n'a aucune conséquence sur les droits. Le nom
+ * effectif est rendu : vide -> `null`, que l'écran affiche comme « pas de nom ».
+ */
+export async function renommerMembre(
+  users: Pick<MembresDep, 'setName'>, tenant: string, userId: string, corps: unknown,
+): Promise<Issue<{ id: string; name: string | null }>> {
+  const nom = (corps as { name?: unknown } | null)?.name;
+  if (typeof nom !== 'string' || nom.length > MAX_NOM) return refus(400, `nom invalide (${MAX_NOM} caractères maximum)`);
+  const result = await users.setName(tenant, userId, nom);
+  if (result === 'not_found') return refus(404, 'utilisateur inconnu');
+  return { ok: true, valeur: { id: userId, name: nom.trim() === '' ? null : nom.trim() } };
+}
+
+/**
+ * Changer le rôle d'un membre, pour Compte & équipe et `set_member_role` (B10, livraison 6c). Self-block : un admin ne
+ * peut pas changer son propre rôle (auto-lockout en pleine session). L'invariant « au moins un admin par espace » est
+ * garanti en base par setUserRole (refus 'last_admin'). Le rôle vit dans le JWT (TTL du token) : une rétrogradation prend
+ * pleinement effet au plus tard à l'expiration ou à la reconnexion.
+ */
+export async function changerRoleMembre(
+  deps: { users: Pick<MembresDep, 'setRole'>; audit: AuditSink | undefined }, tenant: string, userId: string, corps: unknown,
+  auteur: { auth?: { userId: string } },
+): Promise<Issue<{ id: string; role: string }>> {
+  const role = (corps as { role?: unknown } | null)?.role;
+  if (typeof role !== 'string' || !ROLES.has(role)) return refus(400, 'role invalide (admin|manager|agent)');
+  if (memeCompte(auteur.auth?.userId, userId)) return refus(400, 'vous ne pouvez pas changer votre propre rôle');
+  const result = await deps.users.setRole(tenant, userId, role);
+  if (result === 'not_found') return refus(404, 'utilisateur inconnu');
+  if (result === 'last_admin') return refus(409, 'au moins un administrateur est requis');
+  if (result === 'roles_en_business') {
+    return refus(409, 'En Pro, tous les membres sont administrateurs : les rôles se règlent en Business.', { code: 'roles_en_business' });
+  }
+  // Après le succès, jamais avant : une intention refusée (404, 409) ferait du journal un registre de tentatives.
+  await makeJournal(deps.audit)(tenant, auteur, 'utilisateur.role_change', { kind: 'user', id: userId }, { role });
+  return { ok: true, valeur: { id: userId, role } };
+}
+
+/**
+ * Révoquer (disabled=true) ou réactiver (false) un compte, pour Compte & équipe et `set_member_disabled` (B10, livraison
+ * 6c) : login bloqué sans supprimer la ligne. Self-block : ne pas se révoquer soi-même (auto-lockout).
+ */
+export async function changerEtatMembre(
+  deps: { users: Pick<MembresDep, 'setDisabled'>; audit: AuditSink | undefined }, tenant: string, userId: string, corps: unknown,
+  auteur: { auth?: { userId: string } },
+): Promise<Issue<{ id: string; disabled: boolean }>> {
+  const disabled = (corps as { disabled?: unknown } | null)?.disabled;
+  if (typeof disabled !== 'boolean') return refus(400, 'disabled (booléen) requis');
+  if (memeCompte(auteur.auth?.userId, userId)) return refus(400, 'vous ne pouvez pas désactiver votre propre compte');
+  const result = await deps.users.setDisabled(tenant, userId, disabled);
+  if (result === 'not_found') return refus(404, 'utilisateur inconnu');
+  if (result === 'last_admin') return refus(409, 'au moins un administrateur actif est requis');
+  await makeJournal(deps.audit)(tenant, auteur, 'utilisateur.desactive', { kind: 'user', id: userId }, { disabled });
+  return { ok: true, valeur: { id: userId, disabled } };
+}
+
+/**
+ * Supprimer définitivement un compte (irréversible), pour Compte & équipe et le oui d'un retrait préparé par Claude (B10,
+ * livraison 6c). Mêmes garde-fous que la révocation : pas soi-même, un administrateur actif au moins.
+ */
+export async function retirerMembre(
+  deps: { users: Pick<MembresDep, 'deleteUser'>; audit: AuditSink | undefined }, tenant: string, userId: string,
+  auteur: { auth?: { userId: string } },
+): Promise<Issue<{ id: string; deleted: true }>> {
+  if (memeCompte(auteur.auth?.userId, userId)) return refus(400, 'vous ne pouvez pas supprimer votre propre compte');
+  const result = await deps.users.deleteUser(tenant, userId);
+  if (result === 'not_found') return refus(404, 'utilisateur inconnu');
+  if (result === 'last_admin') return refus(409, 'au moins un administrateur actif est requis');
+  await makeJournal(deps.audit)(tenant, auteur, 'utilisateur.retire', { kind: 'user', id: userId });
+  return { ok: true, valeur: { id: userId, deleted: true } };
+}
+
 /**
  * Renommer l'espace : la MÊME règle et le MÊME journal pour Compte & équipe et pour `rename_workspace` (B10, livraison
  * 6b). L'ancien nom est lu avant l'écriture : il dit si l'espace existe, et si le nom change vraiment ; rien n'a changé,
@@ -171,62 +325,10 @@ export function registerUsers(app: FastifyInstance, deps: UsersRouteDeps, garde:
   // Inviter un membre : crée un compte en attente (sans mot de passe) + envoie un lien pour qu'il choisisse le sien.
   app.post('/tenants/:tenantId/invitations', opts, async (req, reply) => {
     const tenant = espaceVerifie(req);
-
-    const b = (req.body ?? {}) as Partial<{ email: unknown; role: unknown; name: unknown }>;
-    const email = typeof b.email === 'string' ? b.email.trim().toLowerCase() : '';
-    if (!EMAIL_RE.test(email)) return reply.code(400).send({ error: 'email invalide' });
-    if (typeof b.role !== 'string' || !ROLES.has(b.role)) return reply.code(400).send({ error: 'role invalide (admin|manager|agent)' });
-    if (b.name !== undefined && (typeof b.name !== 'string' || b.name.length > MAX_NOM)) {
-      return reply.code(400).send({ error: `nom invalide (${MAX_NOM} caractères maximum)` });
-    }
-    const nom = typeof b.name === 'string' ? b.name.trim() : '';
-
-    try {
-      // Le compte qui invite, que la page de l'invitation affiche (lot identité C). Une session d'observation (`/ops`)
-      // n'a pas d'identifiant de compte, et n'écrit de toute façon rien.
-      const invitePar = req.auth?.userId && estUuid(req.auth.userId) ? req.auth.userId : null;
-      const user = await deps.users.createPending(tenant, email, b.role, nom, invitePar);
-      const raw = await deps.createInviteToken(user.id);
-      let emailSent = false;
-      if (deps.sendEmail && deps.appUrl) {
-        const acceptUrl = `${deps.appUrl}/invite/${raw}`;
-        // Personnalisation au mieux : le nom et l'adresse de l'invitant, et l'espace. Une panne de lecture ne bloque
-        // jamais l'invitation -> repli sur une formulation générique.
-        const inviteur = req.auth?.userId ? await deps.users.getById(req.auth.userId).catch(() => null) : null;
-        const inviterName = libelleInvitant(inviteur?.name, inviteur?.email) || null;
-        const workspaceName = await deps.users.getTenantName(tenant).catch(() => null);
-        // Le rôle ENREGISTRÉ (`user.role`) : en Pro, le store inscrit un administrateur quel que soit le rôle demandé.
-        const html = renderInvitationEmail({ inviterName: inviteur?.name, inviterEmail: inviteur?.email, workspaceName, acceptUrl, role: user.role });
-        // Repli texte brut pour les clients qui ne rendent pas le HTML (personnalisé si dispo).
-        const intro = inviterName && workspaceName
-          ? `${inviterName} vous invite à rejoindre l'espace ${workspaceName} sur Messaging Me.`
-          : workspaceName
-            ? `Vous êtes invité à rejoindre l'espace ${workspaceName} sur Messaging Me.`
-            : `Vous êtes invité à rejoindre un espace de travail sur Messaging Me.`;
-        const subject = workspaceName ? `Rejoignez ${workspaceName} sur Messaging Me` : 'Vous êtes invité sur Messaging Me';
-        try {
-          await deps.sendEmail({
-            to: email,
-            subject,
-            text: `${intro}\n\nOuvrez ce lien pour rejoindre l'espace, avec Google ou avec un mot de passe (valable 7 jours) :\n${acceptUrl}`,
-            html,
-          });
-          emailSent = true;
-        } catch {
-          // L'invitation (compte + lien) est déjà créée ; l'admin pourra ré-inviter si l'email a échoué.
-        }
-      }
-      /**
-       * Le rôle invité, pas l'adresse : l'email est une donnée personnelle que cette table ne purge jamais,
-       * l'identifiant interne suffit à retrouver qui. `emailSent` est journalisé : une invitation créée mais non
-       * envoyée est un état réel.
-       */
-      await journal(tenant, req, 'utilisateur.invite', { kind: 'user', id: user.id }, { role: user.role, emailSent });
-      return reply.code(201).send({ user, emailSent });
-    } catch (err) {
-      if (err instanceof DuplicateEmailError) return reply.code(409).send({ error: 'email déjà utilisé' });
-      throw err;
-    }
+    const saisie = lireInvitation(req.body);
+    if (!saisie.ok) return reply.code(saisie.statut).send(corpsDuRefus(saisie));
+    const r = await inviterMembre(deps, tenant, saisie.valeur, req);
+    return r.ok ? reply.code(201).send(r.valeur) : reply.code(r.statut).send(corpsDuRefus(r));
   });
 
   /**
@@ -247,76 +349,28 @@ export function registerUsers(app: FastifyInstance, deps: UsersRouteDeps, garde:
     return reply.code(200).header('cache-control', 'no-store').send({ lien: `${deps.appUrl}/invite/${raw}` });
   });
 
-  /**
-   * Le nom affiché d'un membre (tous les écrans font `name ?? email`). Pas de self-block, contrairement au rôle :
-   * se renommer n'a aucune conséquence sur les droits.
-   */
   app.patch('/tenants/:tenantId/users/:userId/name', opts, async (req, reply) => {
-    const tenant = espaceVerifie(req);
     const { userId } = req.params as { userId: string };
-    const nom = (req.body as { name?: unknown } | null)?.name;
-    if (typeof nom !== 'string' || nom.length > MAX_NOM) {
-      return reply.code(400).send({ error: `nom invalide (${MAX_NOM} caractères maximum)` });
-    }
-    const result = await deps.users.setName(tenant, userId, nom);
-    if (result === 'not_found') return reply.code(404).send({ error: 'utilisateur inconnu' });
-    // Le nom effectif est rendu : vide -> `null`, que l'écran affiche comme « pas de nom » et non comme une
-    // chaîne vide qu'il aurait crue enregistrée.
-    return reply.code(200).send({ id: userId, name: nom.trim() === '' ? null : nom.trim() });
+    const r = await renommerMembre(deps.users, espaceVerifie(req), userId, req.body);
+    return r.ok ? reply.code(200).send(r.valeur) : reply.code(r.statut).send(corpsDuRefus(r));
   });
 
   app.patch('/tenants/:tenantId/users/:userId/role', opts, async (req, reply) => {
-    const tenant = espaceVerifie(req);
     const { userId } = req.params as { userId: string };
-
-    const role = (req.body as { role?: unknown } | null)?.role;
-    if (typeof role !== 'string' || !ROLES.has(role)) {
-      return reply.code(400).send({ error: 'role invalide (admin|manager|agent)' });
-    }
-    // Self-block : un admin ne peut pas changer son propre rôle (auto-lockout en pleine session). L'invariant
-    // « au moins un admin par espace » est garanti en base par setUserRole (refus 'last_admin').
-    if (req.auth?.userId === userId) {
-      return reply.code(400).send({ error: 'tu ne peux pas changer ton propre rôle' });
-    }
-    // NB : le rôle vit dans le JWT (TTL du token) ; une rétrogradation prend pleinement effet au
-    // plus tard à l'expiration/reconnexion. L'invariant base ci-dessus empêche néanmoins le zéro-admin.
-    const result = await deps.users.setRole(tenant, userId, role);
-    if (result === 'not_found') return reply.code(404).send({ error: 'utilisateur inconnu' });
-    if (result === 'last_admin') return reply.code(409).send({ error: 'au moins un administrateur est requis' });
-    if (result === 'roles_en_business') {
-      return reply.code(409).send({ error: 'En Pro, tous les membres sont administrateurs : les rôles se règlent en Business.', code: 'roles_en_business' });
-    }
-    // Après le succès, jamais avant : une intention refusée (404, 409) ferait du journal un registre de tentatives.
-    await journal(tenant, req, 'utilisateur.role_change', { kind: 'user', id: userId }, { role });
-    return reply.code(200).send({ id: userId, role });
+    const r = await changerRoleMembre(deps, espaceVerifie(req), userId, req.body, req);
+    return r.ok ? reply.code(200).send(r.valeur) : reply.code(r.statut).send(corpsDuRefus(r));
   });
 
-  // Révoquer (disabled=true) ou réactiver (false) un compte : login bloqué sans supprimer la ligne.
   app.patch('/tenants/:tenantId/users/:userId/disabled', opts, async (req, reply) => {
-    const tenant = espaceVerifie(req);
     const { userId } = req.params as { userId: string };
-    const disabled = (req.body as { disabled?: unknown } | null)?.disabled;
-    if (typeof disabled !== 'boolean') return reply.code(400).send({ error: 'disabled (booléen) requis' });
-    // Self-block : ne pas se révoquer soi-même (auto-lockout).
-    if (req.auth?.userId === userId) return reply.code(400).send({ error: 'tu ne peux pas révoquer ton propre compte' });
-    const result = await deps.users.setDisabled(tenant, userId, disabled);
-    if (result === 'not_found') return reply.code(404).send({ error: 'utilisateur inconnu' });
-    if (result === 'last_admin') return reply.code(409).send({ error: 'au moins un administrateur actif est requis' });
-    await journal(tenant, req, 'utilisateur.desactive', { kind: 'user', id: userId }, { disabled });
-    return reply.code(200).send({ id: userId, disabled });
+    const r = await changerEtatMembre(deps, espaceVerifie(req), userId, req.body, req);
+    return r.ok ? reply.code(200).send(r.valeur) : reply.code(r.statut).send(corpsDuRefus(r));
   });
 
-  // Supprimer définitivement un compte (irréversible). Mêmes garde-fous que la révocation.
   app.delete('/tenants/:tenantId/users/:userId', opts, async (req, reply) => {
-    const tenant = espaceVerifie(req);
     const { userId } = req.params as { userId: string };
-    // Self-block : ne pas supprimer son propre compte.
-    if (req.auth?.userId === userId) return reply.code(400).send({ error: 'tu ne peux pas supprimer ton propre compte' });
-    const result = await deps.users.deleteUser(tenant, userId);
-    if (result === 'not_found') return reply.code(404).send({ error: 'utilisateur inconnu' });
-    if (result === 'last_admin') return reply.code(409).send({ error: 'au moins un administrateur actif est requis' });
-    await journal(tenant, req, 'utilisateur.retire', { kind: 'user', id: userId });
-    return reply.code(200).send({ id: userId, deleted: true });
+    const r = await retirerMembre(deps, espaceVerifie(req), userId, req);
+    return r.ok ? reply.code(200).send(r.valeur) : reply.code(r.statut).send(corpsDuRefus(r));
   });
 
   /**

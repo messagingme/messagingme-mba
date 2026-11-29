@@ -126,6 +126,17 @@ function MiseEnLigneInner({ session }: { session: Session }) {
       // Les révocations du compte (B10, livraison 6b).
       case 'revoquee': return t('révoquée', 'revoked');
       case 'deja_revoquee': return t('déjà révoquée : rien n’a été refait', 'already revoked: nothing was done again');
+      // L'équipe (B10, livraison 6c).
+      case 'invite': return r.emailEnvoye
+        ? t('invitation envoyée', 'invitation sent')
+        : t('invitation créée, son e-mail n’est pas parti : copiez son lien dans Compte & équipe', 'invitation created, its e-mail was not sent: copy its link in Account & team');
+      case 'deja_invite': return t('invitation déjà créée : si son e-mail n’est pas arrivé, copiez son lien dans Compte & équipe', 'invitation already created: if its e-mail did not arrive, copy its link in Account & team');
+      case 'admin_nomme': return t('nommé administrateur', 'made an administrator');
+      case 'deja_admin': return t('déjà administrateur : rien n’a été refait', 'already an administrator: nothing was done again');
+      case 'membre_reactive': return t('compte réactivé', 'account reactivated');
+      case 'deja_actif': return t('déjà actif : rien n’a été refait', 'already active: nothing was done again');
+      case 'membre_retire': return t('compte supprimé', 'account deleted');
+      case 'deja_retire': return t('déjà supprimé : rien n’a été refait', 'already deleted: nothing was done again');
     }
   };
 

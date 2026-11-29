@@ -21,7 +21,8 @@ import type { PgInboxStore } from '../inbox/store.pg';
 import { refus, type Issue, type Refus, type StatutRefus } from '../lib/issue';
 import { journaliser } from '../lib/journal';
 import type { Fonction } from '../offres/offres';
-import { LimiteOffreError, corpsRefusLimite, refusFonction } from '../offres/refus';
+import { LimiteOffreError, STATUT_REFUS_OFFRE, corpsRefusLimite, refusFonction } from '../offres/refus';
+import { roleEffectif } from '../offres/membres';
 import type { MagasinScenariosApi } from '../workflow/scenarios-api';
 import type { OffrePaiementRouteDeps } from '../http/offre-paiement';
 import type { VueOffre } from '../offres/vue';
@@ -32,6 +33,9 @@ import type { AutorisationListee, CreationsDeLApplication } from '../oauth/store
 import { clientDeLAutorisation } from '../oauth/clients';
 import { provenanceClient, type MarqueClient } from '../../web/lib/partage/provenance-client';
 import { DROIT_RELAIS } from '../../web/lib/partage/droits-api';
+import {
+  changerEtatMembre, changerRoleMembre, inviterMembre, lireInvitation, retirerMembre, type MembresDep, type UsersRouteDeps,
+} from '../http/users';
 
 /**
  * LES ENVOIS AU OUI (lot 1 du CSM virtuel, B8, plan `docs/superpowers/plans/2026-11-26-csm-lot1-h-envois-au-oui.md`,
@@ -122,6 +126,16 @@ export interface DepsEnvoisAuOui {
     places(tenantId: string, demande: DemandePlaces, payeur: string): Promise<Issue<{ places: number }>>;
   };
   /**
+   * L'équipe (B10, livraison 6c) : le MÊME dépôt que Compte & équipe (`PgUserStore`, passé entier : ses méthodes lisent
+   * `this`), et le MÊME lien et le MÊME e-mail d'invitation que la route (`invitationDeLaConsole`, `src/index.ts`).
+   */
+  equipe: {
+    users: Pick<MembresDep, 'list' | 'createPending' | 'getById' | 'getTenantName' | 'setRole' | 'setDisabled' | 'deleteUser'> & {
+      roleDInvitation(tenantId: string, role: string): Promise<string>;
+    };
+    invitation: Pick<UsersRouteDeps, 'createInviteToken' | 'sendEmail' | 'appUrl'>;
+  };
+  /**
    * Les révocations du compte (B10, livraison 6b) : les MÊMES dépôts que les pages Clés d'API et Applications autorisées
    * (`PgApiKeyStore`, `PgOauthStore`, passés entiers : leurs méthodes lisent `this`), et le MÊME journal.
    */
@@ -181,7 +195,7 @@ export interface ContexteExecution {
 export const DELAI_DE_REPRISE_INDIVIDUELLE_MS = DUREE_CLE_IDEMPOTENCE_MS - 60 * 60 * 1000;
 
 /** Le récapitulatif d'un envoi à une personne une fois effacé : seul le résultat reste. */
-export const RECAPITULATIF_EFFACE = 'Le détail de cet envoi (son destinataire, ses valeurs) a été effacé.';
+export const RECAPITULATIF_EFFACE = 'Le détail de cette action (la personne visée, ses valeurs) a été effacé.';
 
 /** Ce que l'outil demande. */
 export type DemandeEnvoi =
@@ -201,6 +215,14 @@ export type DemandeEnvoi =
   | { type: 'revocation_cle'; cle: string }
   /** `courante` : c'est la connexion par laquelle Claude prépare le bouton, ce que sait l'outil (la personne connectée). */
   | { type: 'revocation_application'; autorisation: string; courante: boolean }
+  /**
+   * L'équipe (B10, livraison 6c) : ce qui DONNE accès à l'espace (inviter, nommer administrateur, réactiver un compte) et
+   * ce qui ne se défait pas (retirer un membre).
+   */
+  | { type: 'invitation_membre'; email: string; role: string; nom: string }
+  | { type: 'promotion_admin'; membre: string }
+  | { type: 'reactivation_membre'; membre: string }
+  | { type: 'retrait_membre'; membre: string }
   | DemandeIndividuelle;
 
 /** Ce qui est gardé, montré, et ce qui partira tel quel. */
@@ -264,6 +286,15 @@ export type EnvoiGarde =
     type: 'revocation_application'; autorisation: string; nom: string; client: string; marque: MarqueClient; hote: string | null;
     connectee: boolean; courante: boolean; cles: Array<{ id: string; nom: string }>; adresses: Array<{ id: string; hote: string }>;
   }
+  /**
+   * `destinataire` : l'adresse invitée et le nom saisi, montrés ; une donnée personnelle, effacée de la mise en ligne quand
+   * elle se ferme ou expire, comme le destinataire d'un envoi à une personne (`PORTE_UN_CONTACT`). `role` : le rôle demandé ;
+   * `roleEffectif` : celui que l'invitation donnera (en formule Pro, tout membre est administrateur).
+   */
+  | { type: 'invitation_membre'; nom: string; destinataire: { email: string; nom: string }; role: string; roleEffectif: string }
+  | ({ type: 'promotion_admin' } & GardeMembre)
+  | ({ type: 'reactivation_membre' } & GardeMembre)
+  | ({ type: 'retrait_membre' } & GardeMembre)
   | EnvoiIndividuelGarde;
 
 /** Les quantités de l'offre qu'un pas change (B10, livraison 6a), chacune par la fonction de son écran. */
@@ -280,9 +311,19 @@ const unites = (n: number, objet: ObjetQuantite): string => `${n} ${n > 1 ? QUAN
 const euros = (centimes: number): string =>
   (centimes / 100).toLocaleString('fr-FR', { minimumFractionDigits: centimes % 100 === 0 ? 0 : 2, maximumFractionDigits: 2 });
 
+/**
+ * Un membre de l'équipe visé par un geste (B10, livraison 6c) : son identifiant ; `destinataire`, son adresse et son nom,
+ * montrés, effacés à la fermeture comme ceux d'une invitation ; son rôle et son état au moment montré, qui entrent dans
+ * l'empreinte.
+ */
+interface GardeMembre {
+  nom: string; membre: string; destinataire: { email: string; nom: string | null }; role: string; roleEffectif: string; desactive: boolean;
+}
+
 const TYPES_D_ENVOI: ReadonlySet<string> = new Set([
   'campagne', 'suppression', 'modele', 'envoi_scenario', 'poussee_optout', 'effacement_messages', 'suppression_agent', 'renvoi_destinataire',
   'quantite_offre', 'resiliation_pro', 'demarrer_pro', 'revocation_cle', 'revocation_application',
+  'invitation_membre', 'promotion_admin', 'reactivation_membre', 'retrait_membre',
 ]);
 export const estDemandeEnvoi = (d: { type: string }): d is DemandeEnvoi => TYPES_D_ENVOI.has(d.type);
 export const estEnvoiGarde = (g: { type: string }): g is EnvoiGarde => TYPES_D_ENVOI.has(g.type);
@@ -312,6 +353,8 @@ export async function releverEnvoi(
   if (d.type === 'demarrer_pro') return releverDemarrage(deps, tenant);
   if (d.type === 'revocation_cle') return releverRevocationCle(deps, tenant, d.cle);
   if (d.type === 'revocation_application') return releverRevocationApplication(deps, tenant, d.autorisation, d.courante);
+  if (d.type === 'invitation_membre') return releverInvitation(deps, tenant, d);
+  if (d.type === 'promotion_admin' || d.type === 'reactivation_membre' || d.type === 'retrait_membre') return releverMembre(deps, tenant, d.type, d.membre);
   if (d.type === 'campagne') {
     // Les campagnes sont une fonction de la console (Pro et au-delà), comme le bouton « Lancer » : relue au clic aussi.
     if (!fonctions.has('console')) return refusFonction('console');
@@ -702,6 +745,145 @@ async function releverRevocationCle(deps: DepsEnvoisAuOui, tenant: string, cle: 
   };
 }
 
+const MEMBRE_INCONNU = 'membre introuvable dans cet espace (list_members)';
+
+/** Un refus d'une limite de l'offre (un administrateur de trop, plus de siège), avec le siège qui la lèverait s'il suffit. */
+function refusDeLimite(e: LimiteOffreError): Refus {
+  const l = corpsRefusLimite(e);
+  return refus(STATUT_REFUS_OFFRE, l.error, { code: l.code, limite: l.limite, max: l.max, upgradeUrl: l.upgradeUrl, ...(l.siege ? { siege: l.siege } : {}) });
+}
+
+/**
+ * L'invitation relue (B10, livraison 6c), par la saisie de Compte & équipe (`lireInvitation`) : une adresse qui n'a pas
+ * déjà un compte dans l'espace, et une place pour elle (sinon le refus de l'offre, avec le siège qui la lèverait) ; le rôle
+ * qu'elle donnera, relu au clic.
+ */
+async function releverInvitation(
+  deps: DepsEnvoisAuOui, tenant: string, d: Extract<DemandeEnvoi, { type: 'invitation_membre' }>,
+): Promise<Issue<EnvoiGarde>> {
+  const lu = lireInvitation({ email: d.email, role: d.role, name: d.nom });
+  if (!lu.ok) return lu;
+  const { email, role, nom } = lu.valeur;
+  if ((await deps.equipe.users.list(tenant)).some((u) => u.email.toLowerCase() === email)) {
+    return refus(409, 'cette adresse a déjà un compte dans l’espace, invitation en attente comprise (list_members)');
+  }
+  let roleEffectif: string;
+  try {
+    roleEffectif = await deps.equipe.users.roleDInvitation(tenant, role);
+  } catch (err) {
+    if (err instanceof LimiteOffreError) return refusDeLimite(err);
+    throw err;
+  }
+  return { ok: true, valeur: { type: 'invitation_membre', nom: 'une invitation à rejoindre l’équipe', destinataire: { email, nom }, role, roleEffectif } };
+}
+
+/**
+ * Le membre relu (B10, livraison 6c), DANS l'espace : pour être nommé administrateur, il ne l'est pas déjà ; pour être
+ * réactivé, son compte est désactivé.
+ */
+async function releverMembre(
+  deps: DepsEnvoisAuOui, tenant: string, type: 'promotion_admin' | 'reactivation_membre' | 'retrait_membre', membre: string,
+): Promise<Issue<EnvoiGarde>> {
+  const u = (await deps.equipe.users.list(tenant)).find((x) => x.id === membre);
+  if (!u) return refus(404, MEMBRE_INCONNU);
+  // Le rôle que le membre a VRAIMENT : en formule Pro, tout membre est administrateur (`roleEffectif`), et les rôles se
+  // règlent en Business, comme la console le refuse.
+  // La vue dit l'offre sous son nom public (« free » pour la `base`), que `roleEffectif` prend sous son nom interne.
+  const publique = (await deps.offre.vue(tenant)).offre;
+  const offre = publique === 'free' ? 'base' : publique;
+  if (type === 'promotion_admin' && offre === 'pro') {
+    return refus(409, 'En Pro, tous les membres sont administrateurs : les rôles se règlent en Business.', { code: 'roles_en_business' });
+  }
+  if (type === 'promotion_admin' && u.role === 'admin') return refus(409, 'ce membre est déjà administrateur (list_members)');
+  if (type === 'reactivation_membre' && !u.disabled) return refus(409, 'ce compte est actif : rien à réactiver (list_members)');
+  const nom = type === 'promotion_admin' ? 'un membre nommé administrateur' : type === 'reactivation_membre' ? 'un compte réactivé' : 'un membre retiré';
+  return {
+    ok: true,
+    valeur: { type, nom, membre, destinataire: { email: u.email, nom: u.name }, role: u.role, roleEffectif: roleEffectif(offre, u.role), desactive: u.disabled },
+  };
+}
+
+/** Ce que Compte & équipe dit d'un rôle. */
+const ROLE_LU: Readonly<Record<string, string>> = { admin: 'administrateur', manager: 'manager', agent: 'agent' };
+const roleLu = (role: string): string => ROLE_LU[role] ?? role;
+/**
+ * La personne visée, par son ADRESSE d'abord (le nom se change sans le oui, `rename_member`), puis le nom affiché, sans
+ * guillemets, sauts de ligne ni caractères de direction qui le feraient passer pour une autre adresse.
+ */
+const NOM_DEGUISE = /[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069«»"]/g;
+const quiEst = (p: { email: string; nom: string | null }): string => {
+  const nom = (p.nom ?? '').replace(NOM_DEGUISE, '').trim();
+  return nom === '' ? `« ${p.email} »` : `« ${p.email} » (${nom})`;
+};
+const ACCES_ADMIN = 'Un administrateur a accès à tout : l’offre et sa facturation, les clés d’API, l’équipe.';
+
+/** Une reprise qui ne trouve plus le destinataire : la mise en ligne, trop ancienne, en a été effacée. */
+const EFFACE_EQUIPE: ResultatAction = { ok: false, code: 'efface', message: 'le détail de cette action a été effacé : préparez-la à nouveau' };
+
+/**
+ * L'invitation, par la MÊME fonction que Compte & équipe, au nom de l'administrateur qui clique (celui que l'e-mail et la
+ * page de l'invitation nomment). 🔴 Rejouable sans double effet : une reprise trouve le compte en attente déjà créé et
+ * n'envoie pas un second e-mail.
+ */
+async function executerInvitation(
+  deps: DepsEnvoisAuOui, tenant: string, g: Extract<EnvoiGarde, { type: 'invitation_membre' }>, auteur: { auth: { userId: string } }, audit: AuditSink,
+): Promise<ResultatAction> {
+  if (!g.destinataire) return EFFACE_EQUIPE;
+  const email = g.destinataire.email;
+  try {
+    const r = await inviterMembre({ ...deps.equipe.invitation, users: deps.equipe.users, audit }, tenant, { email, role: g.role, nom: g.destinataire.nom }, auteur);
+    if (r.ok) return { ok: true, etat: 'invite', emailEnvoye: r.valeur.emailSent };
+    if (r.statut === 409 && (await deps.equipe.users.list(tenant)).some((u) => u.email.toLowerCase() === email)) {
+      return { ok: true, etat: 'deja_invite' };
+    }
+    return { ok: false, code: 'refuse', message: r.erreur };
+  } catch (err) {
+    if (err instanceof LimiteOffreError) {
+      const l = corpsRefusLimite(err);
+      return { ok: false, code: l.code, message: l.error };
+    }
+    throw err;
+  }
+}
+
+/**
+ * Nommer administrateur, réactiver ou retirer, par les MÊMES fonctions que Compte & équipe, au nom de l'administrateur qui
+ * clique (pas sur lui-même, un administrateur actif au moins). 🔴 Rejouable sans double effet : une reprise qui trouve le
+ * geste déjà fait le dit, sans rien refaire ni journaliser.
+ */
+async function executerMembre(
+  deps: DepsEnvoisAuOui, tenant: string, g: Extract<EnvoiGarde, { type: 'promotion_admin' | 'reactivation_membre' | 'retrait_membre' }>,
+  auteur: { auth: { userId: string } }, audit: AuditSink,
+): Promise<ResultatAction> {
+  if (!g.destinataire) return EFFACE_EQUIPE;
+  const d = { users: deps.equipe.users, audit };
+  const refuse = (r: Refus): ResultatAction => ({ ok: false, code: typeof r.details?.code === 'string' ? r.details.code : 'refuse', message: r.erreur });
+  try {
+    if (g.type === 'retrait_membre') {
+      const r = await retirerMembre(d, tenant, g.membre, auteur);
+      if (r.ok) return { ok: true, etat: 'membre_retire' };
+      // Parti depuis le relevé du clic : par l'exécution qu'une coupure a interrompue, ou par la console.
+      return r.statut === 404 ? { ok: true, etat: 'deja_retire' } : refuse(r);
+    }
+    const u = (await deps.equipe.users.list(tenant)).find((x) => x.id === g.membre);
+    if (!u) return { ok: false, code: 'not_found', message: MEMBRE_INCONNU };
+    if (g.type === 'promotion_admin') {
+      if (u.role === 'admin') return { ok: true, etat: 'deja_admin' };
+      const r = await changerRoleMembre(d, tenant, g.membre, { role: 'admin' }, auteur);
+      return r.ok ? { ok: true, etat: 'admin_nomme' } : refuse(r);
+    }
+    if (!u.disabled) return { ok: true, etat: 'deja_actif' };
+    const r = await changerEtatMembre(d, tenant, g.membre, { disabled: false }, auteur);
+    return r.ok ? { ok: true, etat: 'membre_reactive' } : refuse(r);
+  } catch (err) {
+    if (err instanceof LimiteOffreError) {
+      const l = corpsRefusLimite(err);
+      return { ok: false, code: l.code, message: l.error };
+    }
+    throw err;
+  }
+}
+
 /** L'hôte d'une adresse de webhook, ce que la page en montre : l'adresse entière peut porter un secret. */
 function hoteDeLAdresse(url: string): string {
   try { return new URL(url).host; } catch { return 'adresse illisible'; }
@@ -880,6 +1062,11 @@ export function libelleEnvoi(g: EnvoiGarde): string {
   // les nomme en entier.
   if (g.type === 'revocation_cle') return 'Révoquer la clé d’API';
   if (g.type === 'revocation_application') return 'Révoquer l’application';
+  // L'équipe (B10, livraison 6c) : le bouton nomme le geste, le récapitulatif la personne.
+  if (g.type === 'invitation_membre') return 'Inviter le membre';
+  if (g.type === 'promotion_admin') return 'Nommer administrateur';
+  if (g.type === 'reactivation_membre') return 'Réactiver le compte';
+  if (g.type === 'retrait_membre') return 'Supprimer le compte';
   const n = pluriel(g.etat.recipientCount, 'contact');
   if (g.reprise) return `Reprendre l’envoi à ${n}`;
   return g.etat.prevueLe === null ? `Envoyer à ${n}` : `Programmer l’envoi à ${n}`;
@@ -997,6 +1184,31 @@ export function recapitulatifEnvoi(g: EnvoiGarde): string[] {
       'Une révocation ne se rattrape pas.',
     ];
   }
+  if (g.type === 'invitation_membre') {
+    const qui = quiEst({ email: g.destinataire.email, nom: g.destinataire.nom === '' ? null : g.destinataire.nom });
+    return [
+      `${qui} reçoit dès votre clic un e-mail pour rejoindre l’espace, avec le rôle ${roleLu(g.roleEffectif)}.`
+        + (g.roleEffectif !== g.role ? ' En formule Pro, tout membre est administrateur.' : ''),
+      ...(g.roleEffectif === 'admin' ? [ACCES_ADMIN] : []),
+      'Le lien de l’e-mail vaut 7 jours ; tant qu’il n’est pas accepté, le compte n’ouvre rien.',
+    ];
+  }
+  if (g.type === 'promotion_admin') {
+    return [`${quiEst(g.destinataire)} reçoit le rôle d’administrateur dès votre clic, à la place du rôle ${roleLu(g.roleEffectif)}.`, ACCES_ADMIN];
+  }
+  if (g.type === 'reactivation_membre') {
+    return [
+      `Le compte de ${quiEst(g.destinataire)} est réactivé dès votre clic : la personne peut de nouveau se connecter, avec le rôle ${roleLu(g.roleEffectif)}.`
+        + (g.roleEffectif !== g.role ? ' En formule Pro, tout membre est administrateur.' : ''),
+      ...(g.roleEffectif === 'admin' ? [ACCES_ADMIN] : []),
+    ];
+  }
+  if (g.type === 'retrait_membre') {
+    return [
+      `Le compte de ${quiEst(g.destinataire)}, ${roleLu(g.roleEffectif)}, est supprimé dès votre clic.`,
+      'C’est irréversible : pour que la personne revienne, il faudra l’inviter de nouveau.',
+    ];
+  }
   const e = g.etat;
   const modele = `le modèle « ${e.templateName} » (${e.templateLanguage}, ${e.category})`;
   const n = pluriel(e.recipientCount, 'contact');
@@ -1032,6 +1244,9 @@ export async function executerEnvoi(
   // Les révocations du compte (B10, livraison 6b), journalisées au nom de l'administrateur qui clique.
   if (g.type === 'revocation_cle') return executerRevocationCle(deps, tenant, g, auteur, audit);
   if (g.type === 'revocation_application') return executerRevocationApplication(deps, tenant, g, auteur, audit);
+  // L'équipe (B10, livraison 6c), au nom de l'administrateur qui clique.
+  if (g.type === 'invitation_membre') return executerInvitation(deps, tenant, g, auteur, audit);
+  if (g.type === 'promotion_admin' || g.type === 'reactivation_membre' || g.type === 'retrait_membre') return executerMembre(deps, tenant, g, auteur, audit);
   if (g.type === 'campagne') {
     const destinataires = g.etat.recipientCount;
     const etat = await deps.campagnes.repo.etatPourConfirmation(tenant, g.campagne);

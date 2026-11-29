@@ -131,7 +131,8 @@ function app(
       declarer: async (tenant, tag) => { traces.declarees.push(`${tenant}:${tag}`); },
       emettre: async (tenant, waId, tag) => { traces.publiees.push(`${tenant}:${waId}:${tag}`); },
     }),
-    listerMembres: async () => membres ?? [{ id: 'u1', name: 'Jean', email: 'jean@test.fr', role: 'admin' }],
+    listerMembres: async () => (membres ?? [{ id: 'u1', name: 'Jean', email: 'jean@test.fr', role: 'admin' }])
+      .map((m) => ({ ...m, disabled: false, pending: false, last_login_at: null })),
     scenariosApi: scenariosApiInerte,
     // Les outils des widgets ont leur fichier (`tests/mcp-widgets.test.ts`) : ici, ils ne servent à rien.
     ...mcpWidgetsInertes,
@@ -1033,6 +1034,13 @@ describe('serveur MCP : cohérence du catalogue', () => {
       revoke_authorized_app: [true, false, false],
       set_email_preferences: [true, true, false],
       rename_workspace: [true, true, false],
+      // L'équipe (B10, livraison 6c) : l'invitation et le retrait préparés au oui ; rétrograder et désactiver, directs,
+      // retirent un accès.
+      invite_member: [true, false, false],
+      rename_member: [true, true, false],
+      set_member_role: [true, false, true],
+      set_member_disabled: [true, false, true],
+      remove_member: [true, false, false],
       // La suppression en masse (2026-10-26) : l'aperçu n'efface rien et prépare un nouveau oui à chaque appel ; le clic
       // efface (B8), l'outil rend toujours le même bilan et une reprise n'efface que ce qui reste ; la purge retire les
       // contacts de la liste de l'agent de Meta, chez Meta.

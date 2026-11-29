@@ -34,6 +34,14 @@ import { OUTILS_AGENT, signataire, type DepsAgentMcp } from './outils-agent';
 import { estUuid } from '../http/scope';
 import { OUTILS_OFFRE, type DepsGestionOffreMcp, type DepsOffreMcp, type DepsOptionMcp } from './outils-offre';
 import { OUTILS_COMPTE, type DepsCompteMcp } from './outils-compte';
+import { OUTILS_EQUIPE } from './outils-equipe';
+import { roleEffectif } from '../offres/membres';
+import type { UserRow } from '../user/store.pg';
+
+/** Ce que `list_members` rend d'un membre (B10, livraison 6c) : ce que Compte & équipe montre, état compris. */
+export function membreListe(u: Pick<UserRow, 'id' | 'name' | 'email' | 'role' | 'disabled' | 'pending' | 'lastLoginAt'>) {
+  return { id: u.id, name: u.name, email: u.email, role: u.role, disabled: u.disabled, pending: u.pending, last_login_at: u.lastLoginAt };
+}
 import { OUTILS_SCENARIOS, type DepsScenariosMcp } from './outils-scenarios';
 import { OUTILS_MISE_EN_LIGNE, type DepsMiseEnLigneMcp } from './outils-mise-en-ligne';
 import type { DepsCreationCle } from '../auth/creer-cle';
@@ -149,7 +157,9 @@ export interface DepsMcp extends DepsRepondre, DepsChampsMcp, DepsFichesMcp, Dep
    */
   fil: Pick<ControleDuFil, 'reprendreLaMain' | 'rendreLaMainSousConsentement'>;
   /** Membres de l'espace, pour qu'un agent puisse confier une conversation à quelqu'un de nommé. */
-  listerMembres(tenantId: string): Promise<Array<{ id: string; name: string | null; email: string; role: string }>>;
+  listerMembres(tenantId: string): Promise<Array<{
+    id: string; name: string | null; email: string; role: string; disabled: boolean; pending: boolean; last_login_at: string | null;
+  }>>;
   /**
    * Les widgets WhatsApp : la gestion et la mise en vue de l'écran de la console, le MÊME objet (`src/index.ts`).
    * Les outils n'y ajoutent aucun contrôle : un refus de la gestion devient un `RefusOutil`, avec sa phrase.
@@ -755,7 +765,9 @@ export const OUTILS: OutilMcp[] = [
     ...ficheOutilMcp('list_members'),
     fonction: null,
     description:
-      'The workspace members, with their id. assign_conversation takes this id, not the name.',
+      'The workspace members, as the console Account & team page lists them: their id, name, address and role, and '
+      + 'their state: disabled (the person can no longer sign in), pending (an invitation not accepted yet), last_login_at '
+      + '(null: never signed in). assign_conversation takes this id, not the name.',
     annotations: lecture('List members'),
     entree: {
       type: 'object',
@@ -770,7 +782,9 @@ export const OUTILS: OutilMcp[] = [
     async executer(deps, tenantId, args) {
       const limit = entierBorne(args, 'limit', 100, 1, 200);
       const tous = await deps.listerMembres(tenantId);
-      return { members: tous.slice(0, limit), tronque: tous.length > limit };
+      // Le rôle que le membre a VRAIMENT, comme Compte & équipe l'affiche : en formule Pro, tout membre est administrateur.
+      const offre = (await deps.offres.offreDe(tenantId)).offre;
+      return { members: tous.slice(0, limit).map((m) => ({ ...m, role: roleEffectif(offre, m.role) })), tronque: tous.length > limit };
     },
   },
   {
@@ -1242,6 +1256,7 @@ export const OUTILS: OutilMcp[] = [
   // La clé de l'application et le paiement du Pro, depuis Claude (spec offres v2) : leur fichier, `src/mcp/outils-offre.ts`.
   ...OUTILS_OFFRE,
   ...OUTILS_COMPTE,
+  ...OUTILS_EQUIPE,
   ...OUTILS_SCENARIOS,
   // Le oui de mise en ligne et les versions de scénario (lot 1 du CSM virtuel, B2 et B3) : `src/mcp/outils-mise-en-ligne.ts`.
   ...OUTILS_MISE_EN_LIGNE,

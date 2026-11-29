@@ -103,6 +103,20 @@ pas (une intégration coupée, et pour une application les clés et les adresses
 personne connectée, comme sur sa page Mon compte, et s'y réabonner aux e-mails d'information reste sur cette page (un
 consentement, qu'une consigne glissée dans un message lu par Claude ne doit pas pouvoir donner à sa place, décision de la
 relecture) ; le nom de l'espace s'y ajoute (`rename_workspace`), sa lecture seule (`GET /nom`) restant à la livraison 7.
+Pour 6c (2026-11-29) : 🔴 tout geste qui DONNE accès à l'espace passe au oui d'un admin, en plus du retrait que la table
+y mettait : inviter (une adresse du dehors reçoit un e-mail et un compte), nommer administrateur, réactiver un compte
+désactivé. Une consigne glissée dans un message qu'un contact écrit, et que Claude lit, ferait sinon entrer un inconnu,
+administrateur, ou revenir un ancien collaborateur : c'est la prise de contrôle la plus complète qu'une telle consigne
+puisse obtenir, de la famille de `DROITS_PAR_CLAUDE` et de l'autonomie d'un outil d'agent. Ce qui ne fait que retirer un
+accès (désactiver, rétrograder) ou renommer reste direct, au nom de la personne, avec les gardes de la console (pas sur
+soi-même, un administrateur actif au moins). Le lien d'une invitation est un secret au porteur (qui le tient entre dans
+l'espace) : il se tire sur la page Compte & équipe, jamais dans la conversation (`humain`). `list_members` dit l'état de
+chaque membre (désactivé, invitation en attente, dernière connexion), ce qui lève le `reste` de `GET /users`.
+L'adresse et le nom d'un membre montrés au oui s'effacent de la mise en ligne quand elle se ferme ou expire, comme le
+destinataire d'un envoi à une personne. L'essai réel qui clôt 6c, sur la SANDBOX : inviter depuis Claude une adresse de
+test que Julien choisit, cliquer, recevoir l'e-mail ; puis nommer ce compte administrateur (au clic) et le rétrograder,
+le désactiver, le réactiver (au clic), le retirer (au clic). La SANDBOX est une Entreprise, où les rôles se règlent ; en
+formule Pro, nommer administrateur est refusé, et c'est voulu.
 
 Chaque livraison a sa relecture indépendante, ses mutations, son déploiement et la note de version du plugin.
 

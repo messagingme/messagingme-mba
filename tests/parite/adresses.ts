@@ -126,13 +126,14 @@ export const ADRESSES: Readonly<Record<string, Decision>> = {
   'POST /numero/deconnecter': aFaire('B10', 'numéro : déconnecter, au clic (ne se rattrape pas)'),
 
   // L'équipe et l'espace (admin)
-  'GET /users': enPartie(['list_members'], 'le rôle, l’adresse et l’état de chaque membre'),
-  'POST /invitations': aFaire('B10', 'équipe : inviter'),
-  'POST /users/:userId/lien-invitation': aFaire('B10', 'équipe : refaire un lien d’invitation'),
-  'PATCH /users/:userId/name': aFaire('B10', 'équipe : renommer un membre'),
-  'PATCH /users/:userId/role': aFaire('B10', 'équipe : changer un rôle'),
-  'PATCH /users/:userId/disabled': aFaire('B10', 'équipe : désactiver ou réactiver un membre'),
-  'DELETE /users/:userId': aFaire('B10', 'équipe : retirer un membre'),
+  'GET /users': outil('list_members'),
+  // L'équipe (B10, livraison 6c) : ce qui donne accès à l'espace et le retrait, préparés au oui d'un admin.
+  'POST /invitations': outil('invite_member'),
+  'POST /users/:userId/lien-invitation': humain('le lien d’une invitation est un secret au porteur (qui le tient entre dans l’espace) : il se tire sur la page Compte & équipe, jamais dans la conversation'),
+  'PATCH /users/:userId/name': outil('rename_member'),
+  'PATCH /users/:userId/role': outil('set_member_role'),
+  'PATCH /users/:userId/disabled': outil('set_member_disabled'),
+  'DELETE /users/:userId': outil('remove_member'),
   'DELETE /users/:userId/mfa': humain('réinitialiser le second facteur d’un membre reste à la personne'),
   'GET /nom': aFaire('B10', 'aide : lire le nom et le code de l’espace'),
   'PATCH /nom': outil('rename_workspace'),

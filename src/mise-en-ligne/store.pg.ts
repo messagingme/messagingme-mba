@@ -67,11 +67,14 @@ interface Ligne {
 
 /**
  * 🔴 UN ENVOI À UNE PERSONNE (B8, livraison 2) GARDE SON NUMÉRO, SES VALEURS ET LE NUMÉRO MASQUÉ MONTRÉ LE TEMPS DU CLIC
- * SEULEMENT. Ils s'effacent de ses actions, avec le récapitulatif qui les montrait et l'empreinte qui les condense, quand
+ * SEULEMENT, et un geste de l'équipe (B10, livraison 6c) l'adresse et le nom du membre visé
+ * (`destinataire`). Ils s'effacent de ses actions, avec le récapitulatif qui les montrait et l'empreinte qui les condense, quand
  * le oui se ferme (`terminer`) et, au balayage horaire du worker, quand le bouton a expiré ou que le clic est trop ancien
  * pour reprendre (`expurgerEchues`). Le reste demeure : le modèle ou le scénario, la fiche visée, le résultat.
  */
-const PORTE_UN_CONTACT = `((actions @> '[{"type": "modele"}]' or actions @> '[{"type": "envoi_scenario"}]') and empreinte <> 'expurgee')`;
+const PORTE_UN_CONTACT = `((actions @> '[{"type": "modele"}]' or actions @> '[{"type": "envoi_scenario"}]'
+  or actions @> '[{"type": "invitation_membre"}]' or actions @> '[{"type": "promotion_admin"}]'
+  or actions @> '[{"type": "reactivation_membre"}]' or actions @> '[{"type": "retrait_membre"}]') and empreinte <> 'expurgee')`;
 const ACTIONS_SANS_CONTACT = `(select jsonb_agg(a - 'telephone' - 'valeurs' - 'destinataire' order by n)
   from jsonb_array_elements(actions) with ordinality as t(a, n))`;
 

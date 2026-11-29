@@ -10,6 +10,7 @@ import { preferencesEmails, reglerPreferencesEmails, type DepotEmailsMoi } from 
 import { renommerEspace, type UsersRouteDeps } from '../http/users';
 import type { AuditSink } from '../audit/journal';
 import { NOM_ESPACE_MAX } from '../user/nom-espace';
+import type { DepsEquipeMcp } from './outils-equipe';
 import { proposer } from '../mise-en-ligne/mise-en-ligne';
 import { boutonDuOui } from './outils-mise-en-ligne';
 import { adresseEcran, LISTES } from './ecran';
@@ -31,6 +32,8 @@ export interface DepsCompteMcp {
   emails: DepotEmailsMoi;
   /** Le nom de l'espace, le MÊME dépôt et le MÊME journal que Compte & équipe. */
   espace: { users: Pick<UsersRouteDeps['users'], 'getTenantName' | 'setTenantName'>; audit: AuditSink };
+  /** L'équipe (B10, livraison 6c) : le MÊME dépôt et le MÊME journal que Compte & équipe, pour ses écritures directes. */
+  equipe: DepsEquipeMcp;
 }
 
 /** Un identifiant attendu en uuid : mal formé, refusé avant toute lecture (`22P02` sinon). */

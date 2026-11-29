@@ -28,6 +28,7 @@ import { PgCampaignDraftStore } from './campaign/draft-store.pg';
 import { PgConfirmations } from './campaign/confirmation.pg';
 import type { CampaignRouteDeps } from './http/campaigns';
 import type { OffrePaiementRouteDeps } from './http/offre-paiement';
+import type { UsersRouteDeps } from './http/users';
 import type { ConversationMessage } from './inbox/store.pg';
 import { PgStatsStore } from './stats/store.pg';
 import { PgConversationStatsStore } from './stats/conversation-stats.pg';
@@ -252,6 +253,7 @@ import { PgDuplicationStore } from './ops/duplication/store.pg';
 import { CompteChez360dialog, TokenInvalidError } from './meta/credentials';
 import { lireMediaRecu } from './inbox/media-entrant';
 import { TAILLE_MAX_IMAGE_MCP } from './mcp/outils-inbox';
+import { membreListe } from './mcp/outils';
 import { creerOuvertureConversationInbox } from './inbox/ouverture';
 import { PgConversationsV1 } from './api/conversations-v1.pg';
 import type { DepsRepondre } from './inbox/repondre';
@@ -728,6 +730,13 @@ async function main(): Promise<void> {
         await envoisResend.produit({ to, subject, text, ...(html ? { html } : {}), ...(tags && tags.length > 0 ? { tags } : {}) });
       }
     : undefined;
+  // L'invitation d'un membre (B10, livraison 6c) : le MÊME lien et le MÊME e-mail pour Compte & équipe et pour le oui
+  // d'une invitation préparée par Claude.
+  const invitationDeLaConsole = {
+    createInviteToken: (userId: string) => authTokenStore.create('invite', userId, config.INVITE_TOKEN_TTL_MS),
+    appUrl: config.APP_URL,
+    ...(sendAuthEmail ? { sendEmail: sendAuthEmail } : {}),
+  } satisfies Pick<UsersRouteDeps, 'createInviteToken' | 'sendEmail' | 'appUrl'>;
   // Le défi anti-robot : la demande d'un lien d'inscription (lot identité B) et le filet plein d'un essai de mot de passe
   // (lot E de l'audit). Sans clé secrète, aucun défi, et un filet plein REFUSE la connexion du titulaire.
   const turnstile = config.TURNSTILE_SECRET_KEY ? creerVerificateurTurnstile(config.TURNSTILE_SECRET_KEY) : undefined;
@@ -2247,6 +2256,8 @@ async function main(): Promise<void> {
       // Les révocations du compte (B10, livraison 6b) : les MÊMES dépôts que les pages Clés d'API et Applications
       // autorisées, passés entiers (leurs méthodes lisent `this`).
       revocations: { cles: apiKeyStore, autorisations: oauthStore },
+      // L'équipe (B10, livraison 6c) : le MÊME dépôt que Compte & équipe, passé entier, et la MÊME invitation.
+      equipe: { users: userStore, invitation: invitationDeLaConsole },
     },
     audit: auditSink,
     maintenant: () => Date.now(),
@@ -3248,13 +3259,12 @@ async function main(): Promise<void> {
     admin: {
       audit: auditSink,
       users: userStore,
-      createInviteToken: (userId) => authTokenStore.create('invite', userId, config.INVITE_TOKEN_TTL_MS),
+      // L'invitation : le MÊME lien et le MÊME e-mail que le oui d'une invitation préparée par Claude (B10, livraison 6c).
+      ...invitationDeLaConsole,
       lienInvitation: (tenantId, userId) => authTokenStore.remplacerInvitation(tenantId, userId, config.INVITE_TOKEN_TTL_MS),
       mfa: mfaStore,
       // Un admin d'espace ne réinitialise jamais le facteur d'une adresse d'exploitation (audit du 2026-11-04).
       opsEmails,
-      appUrl: config.APP_URL,
-      ...(sendAuthEmail ? { sendEmail: sendAuthEmail } : {}),
     },
     /**
      * L'assistant du Meta Business Agent.
@@ -4321,6 +4331,8 @@ async function main(): Promise<void> {
         // Compte & équipe, passés entiers (leurs méthodes lisent `this`), et le MÊME journal.
         compte: {
           cles: apiKeyStore, autorisations: oauthStore, emails: emailsProduit, espace: { users: userStore, audit: auditSink },
+          // L'équipe (B10, livraison 6c) : ses écritures directes, par le MÊME dépôt et le MÊME journal que Compte & équipe.
+          equipe: { users: userStore, audit: auditSink },
         },
         // La création d'une clé d'API (spec offres v2) : la MÊME fonction que la route de la console, pour `create_api_key`.
         cles: { cles: apiKeyStore, limiteCles: limiteClesDeLOffre, audit: auditSink },
@@ -4383,7 +4395,8 @@ async function main(): Promise<void> {
         serveursMcpApi: depsServeursMcp,
         // La main du fil de `control_conversation` : le MÊME contrôle que les boutons « Prendre » et « Rendre la main ».
         fil,
-        listerMembres: async (tenant) => (await userStore.list(tenant)).map((u) => ({ id: u.id, name: u.name, email: u.email, role: u.role })),
+        // Ce que montre Compte & équipe, état compris (B10, livraison 6c).
+        listerMembres: async (tenant) => (await userStore.list(tenant)).map(membreListe),
         // Les scénarios par leur recette (spec 2026-11-02) : le MÊME service que `/v1/scenarios`.
         scenariosApi: depsScenariosApi,
         // Le déroulé d'un contact, les deux journaux d'erreurs et le lien de test (lot 1 du CSM virtuel, B6b) : les

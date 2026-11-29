@@ -682,6 +682,15 @@ export const envoisAuOuiInertes: DepsEnvoisAuOui = {
     cles: { listByTenant: neDevraitPasEtreAppelee('envois.revocations.listByTenant'), revoke: neDevraitPasEtreAppelee('envois.revocations.revoke') },
     autorisations: { lister: neDevraitPasEtreAppelee('envois.revocations.lister'), revoquer: neDevraitPasEtreAppelee('envois.revocations.revoquer') },
   },
+  equipe: {
+    users: {
+      list: neDevraitPasEtreAppelee('envois.equipe.list'), createPending: neDevraitPasEtreAppelee('envois.equipe.createPending'),
+      getById: neDevraitPasEtreAppelee('envois.equipe.getById'), getTenantName: neDevraitPasEtreAppelee('envois.equipe.getTenantName'),
+      setRole: neDevraitPasEtreAppelee('envois.equipe.setRole'), setDisabled: neDevraitPasEtreAppelee('envois.equipe.setDisabled'),
+      deleteUser: neDevraitPasEtreAppelee('envois.equipe.deleteUser'), roleDInvitation: neDevraitPasEtreAppelee('envois.equipe.roleDInvitation'),
+    },
+    invitation: { createInviteToken: neDevraitPasEtreAppelee('envois.equipe.createInviteToken'), appUrl: 'https://console.example' },
+  },
 };
 
 /**
@@ -804,6 +813,13 @@ export const mcpOffreInerte: Pick<DepsMcp, 'offre' | 'offres' | 'cles' | 'compte
     espace: {
       users: { getTenantName: neDevraitPasEtreAppelee('compte.espace.getTenantName'), setTenantName: neDevraitPasEtreAppelee('compte.espace.setTenantName') },
       audit: neDevraitPasEtreAppelee('compte.espace.audit'),
+    },
+    equipe: {
+      users: {
+        setName: neDevraitPasEtreAppelee('compte.equipe.setName'), setRole: neDevraitPasEtreAppelee('compte.equipe.setRole'),
+        setDisabled: neDevraitPasEtreAppelee('compte.equipe.setDisabled'),
+      },
+      audit: neDevraitPasEtreAppelee('compte.equipe.audit'),
     },
   },
   cles: {

@@ -223,6 +223,14 @@ describe('users route — révocation', () => {
     await server.close();
   });
 
+  it('PATCH disabled sur soi-même, l’identifiant en majuscules -> 400 aussi (Postgres compare les uuid sans la casse)', async () => {
+    const { server, cap } = app();
+    const res = await server.inject({ method: 'PATCH', url: '/tenants/t1/users/U1/disabled', ...h(adminTok), payload: { disabled: true } });
+    expect(res.statusCode).toBe(400);
+    expect(cap.disabledSet).toHaveLength(0);
+    await server.close();
+  });
+
   it('PATCH disabled dernier admin actif -> 409', async () => {
     const { server } = app({ users: { setDisabled: async () => 'last_admin' } });
     const res = await server.inject({ method: 'PATCH', url: '/tenants/t1/users/known/disabled', ...h(adminTok), payload: { disabled: true } });

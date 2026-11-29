@@ -134,7 +134,12 @@ Tools marked "OAuth connection required" act on behalf of a person: an API key d
 | get_email_preferences | mcp:read OAuth connection required | The e-mail preferences of the person connected: language, information e-mails, conversation alerts. |
 | set_email_preferences | mcp:write OAuth connection required | Set the e-mail preferences of the person connected, as their My account page does. |
 | rename_workspace | mcp:write OAuth connection required | Rename the workspace, as the Account & team page does. |
-| list_members | mcp:read | Workspace members, to assign threads to them. |
+| list_members | mcp:read | Workspace members, their role and state, to assign threads to them. |
+| invite_member | mcp:write OAuth connection required | Prepare inviting a member; the e-mail leaves at an admin’s click, an invitation gives access to the workspace. |
+| rename_member | mcp:write OAuth connection required | Rename a member, as the Account & team page does. |
+| set_member_role | mcp:write OAuth connection required | Change a member’s role; making an administrator is prepared, and waits for an admin’s click. |
+| set_member_disabled | mcp:write OAuth connection required | Disable an account, or prepare its reactivation, which waits for an admin’s click. |
+| remove_member | mcp:write OAuth connection required | Prepare deleting an account; nothing changes before an admin’s click, and it is irreversible. |
 | contact_support | mcp:write OAuth connection required | Write to Messaging Me Support, with the workspace context joined by the server. |
 
 ### WhatsApp number

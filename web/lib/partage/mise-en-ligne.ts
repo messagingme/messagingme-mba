@@ -18,11 +18,13 @@ export const TYPES_ACTION = ['publier', 'restaurer', 'repondeur'] as const;
  * (`prepare_campaign`, `control_campaign`, `prepare_contacts_deletion`, `send_template_to_contact`,
  * `send_scenario_to_contact`, `set_optout_push`, `erase_conversation_messages`, `delete_agent`,
  * `retry_campaign_recipient`, `change_plan_quantity`, `set_pro_cancellation`, `start_pro_now`, `revoke_api_key`,
- * `revoke_authorized_app`), jamais par `propose_go_live`, et chacun est SEUL dans sa mise en ligne.
+ * `revoke_authorized_app`, `invite_member`, `set_member_role`, `set_member_disabled`, `remove_member`), jamais par
+ * `propose_go_live`, et chacun est SEUL dans sa mise en ligne.
  */
 export const TYPES_ENVOI = [
   'campagne', 'suppression', 'modele', 'envoi_scenario', 'poussee_optout', 'effacement_messages', 'suppression_agent', 'renvoi_destinataire',
   'quantite_offre', 'resiliation_pro', 'demarrer_pro', 'revocation_cle', 'revocation_application',
+  'invitation_membre', 'promotion_admin', 'reactivation_membre', 'retrait_membre',
 ] as const;
 export type TypeAction = (typeof TYPES_ACTION)[number] | (typeof TYPES_ENVOI)[number];
 
@@ -70,6 +72,12 @@ export type ResultatAction =
   | { ok: true; etat: 'pro_deja_demarre' }
   /** Une clé d'API ou une application autorisée (B10, livraison 6b) : révoquée par CETTE exécution, ou déjà (une reprise, la console). */
   | { ok: true; etat: 'revoquee' | 'deja_revoquee' }
+  /**
+   * L'équipe (B10, livraison 6c) : une invitation faite par CETTE exécution (`emailEnvoye` : son e-mail est parti), un
+   * membre nommé administrateur, réactivé ou retiré par elle ; ou le même geste déjà fait (une reprise, la console).
+   */
+  | { ok: true; etat: 'invite'; emailEnvoye: boolean }
+  | { ok: true; etat: 'deja_invite' | 'admin_nomme' | 'deja_admin' | 'membre_reactive' | 'deja_actif' | 'membre_retire' | 'deja_retire' }
   /**
    * Un refus. `url` : la facture d'un paiement qui attend (une carte qui demande une authentification), en https, que
    * l'administrateur règle sur sa page ; redemander un bouton facturerait l'ajout une seconde fois.

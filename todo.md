@@ -296,6 +296,17 @@ de `features.md`. Reste, avec le prochain lot qui touche la page :
 - `web/app/securite/consentement/page.tsx` (vers la ligne 132) : le lien `/contacts?c=` ouvre la liste, la page des
   contacts ne lisant aucun paramètre (relevé en B0b).
 
+## 🟡 CSM virtuel, lot I (B10, livraison 6c, l'équipe depuis Claude) : ce qui reste de la relecture (2026-11-29, aucun rouge)
+
+Huit des dix jaunes sont corrigés avant le push. Reste :
+- **La place libre n'est pas relue à la préparation d'une réactivation ou d'une promotion** : la limite de l'offre se lève
+  au clic seulement (refusé avec la phrase de l'offre, rien n'est fait), quand l'invitation la relève dès la
+  préparation. Correction proposée : un contrôle en lecture seule, comme `roleDInvitation`, pour `setDisabled(false)` et
+  `setRole('admin')`.
+- **Une panne entre l'écriture et la ligne de journal**, suivie d'une reprise en « déjà administrateur » ou « déjà actif » :
+  le geste n'aura jamais sa ligne `utilisateur.*`, comme dans la console sur la même panne (la même famille que la 6b,
+  ci-dessous) ; la ligne de la mise en ligne garde qui et quand.
+
 ## 🟡 CSM virtuel, lot I (B10, livraison 6b, le compte depuis Claude) : ce qui reste de la relecture (2026-11-29, aucun rouge)
 
 Neuf des onze jaunes sont corrigés avant le push (décisions : un `null` reste refusé par `set_email_preferences`,

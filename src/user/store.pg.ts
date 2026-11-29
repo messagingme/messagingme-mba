@@ -332,6 +332,20 @@ export class PgUserStore {
   }
 
   /**
+   * Le rôle qu'une invitation donnera, sa place vérifiée SANS rien écrire : `createPending` l'appelle, et le oui d'une
+   * invitation préparée par Claude (B10, livraison 6c) refuse dès la préparation ce que la création refuserait au clic (un
+   * administrateur de trop, plus de siège libre). Lève `LimiteOffreError`.
+   */
+  async roleDInvitation(tenantId: string, role: string): Promise<string> {
+    const limites = this.limitesMembres ? await this.limitesMembres(tenantId) : null;
+    // En Pro, tout le monde est administrateur (spec du 2026-10-27) : l'invité l'est aussi en base, quel que soit le rôle
+    // demandé, et le reste s'il remonte en Business.
+    const roleEnregistre = limites?.offre === 'pro' ? 'admin' : role;
+    if (limites) await verifierPlaceMembre(this.pool, tenantId, limites, roleEnregistre, null);
+    return roleEnregistre;
+  }
+
+  /**
    * Crée un compte en attente (invitation), sans mot de passe : il n'ouvre rien avant l'acceptation sur sa page. SEULE
    * fonction qui pose `invitation_en_attente` (lot identité C) ; `invitePar`, le compte qui invite, que la page affiche.
    * DuplicateEmailError (409) si l'email est déjà pris.
@@ -341,11 +355,7 @@ export class PgUserStore {
     // que l'insertion refuserait ensuite. La même règle que l'index `users_tenant_email_unique` (espace, adresse sans casse).
     const deja = await this.pool.query(`select 1 from users where tenant_id = $1 and lower(email) = lower($2)`, [tenantId, email]);
     if (deja.rows.length > 0) throw new DuplicateEmailError();
-    const limites = this.limitesMembres ? await this.limitesMembres(tenantId) : null;
-    // En Pro, tout le monde est administrateur (spec du 2026-10-27) : l'invité l'est aussi en base, quel que soit le rôle
-    // demandé, et le reste s'il remonte en Business.
-    const roleEnregistre = limites?.offre === 'pro' ? 'admin' : role;
-    if (limites) await verifierPlaceMembre(this.pool, tenantId, limites, roleEnregistre, null);
+    const roleEnregistre = await this.roleDInvitation(tenantId, role);
     const code = makeCode('usr', await resolveTenantCode(this.pool, tenantId));
     try {
       // Identité créée si l'adresse est nouvelle, réutilisée sinon : l'invité garde le mot de passe qu'il connaît.

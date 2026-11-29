@@ -151,6 +151,12 @@ export const CATALOGUE_MCP = {
   get_email_preferences: { scope: 'mcp:read', exigePersonne: true },
   set_email_preferences: { scope: 'mcp:write', exigePersonne: true },
   rename_workspace: { scope: 'mcp:write', exigePersonne: true },
+  // L'équipe (B10, livraison 6c) : ce qui donne accès à l'espace et le retrait, préparés au oui ; le reste, direct.
+  invite_member: { scope: 'mcp:write', exigePersonne: true },
+  rename_member: { scope: 'mcp:write', exigePersonne: true },
+  set_member_role: { scope: 'mcp:write', exigePersonne: true },
+  set_member_disabled: { scope: 'mcp:write', exigePersonne: true },
+  remove_member: { scope: 'mcp:write', exigePersonne: true },
   get_number_subscription: { scope: 'mcp:read' },
   manage_number_subscription: { scope: 'mcp:write', exigePersonne: true },
   resubscribe_number: { scope: 'mcp:write', exigePersonne: true },

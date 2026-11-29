@@ -5441,7 +5441,12 @@ Les outils marqués « connexion OAuth requise » agissent au nom d’une person
 | get_email_preferences | mcp:read connexion OAuth requise | Les préférences d’e-mails de la personne connectée : langue, e-mails d’information, alertes de conversation. |
 | set_email_preferences | mcp:write connexion OAuth requise | Régler les préférences d’e-mails de la personne connectée, comme sa page Mon compte. |
 | rename_workspace | mcp:write connexion OAuth requise | Renommer l’espace, comme la page Compte & équipe. |
-| list_members | mcp:read | Les membres de l’espace, pour pouvoir leur confier un fil. |
+| list_members | mcp:read | Les membres de l’espace, leur rôle et leur état, pour pouvoir leur confier un fil. |
+| invite_member | mcp:write connexion OAuth requise | Préparer l’invitation d’un membre ; l’e-mail part au clic d’un admin, une invitation donne accès à l’espace. |
+| rename_member | mcp:write connexion OAuth requise | Renommer un membre, comme la page Compte & équipe. |
+| set_member_role | mcp:write connexion OAuth requise | Changer le rôle d’un membre ; nommer administrateur se prépare, et attend le clic d’un admin. |
+| set_member_disabled | mcp:write connexion OAuth requise | Désactiver un compte, ou préparer sa réactivation, qui attend le clic d’un admin. |
+| remove_member | mcp:write connexion OAuth requise | Préparer la suppression d’un compte ; rien ne change avant le clic d’un admin, et c’est irréversible. |
 | contact_support | mcp:write connexion OAuth requise | Écrire au Support de Messaging Me, avec le contexte de l’espace joint par le serveur. |
 
 ### Numéro WhatsApp

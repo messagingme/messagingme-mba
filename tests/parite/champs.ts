@@ -187,6 +187,13 @@ export const CHAMPS: Readonly<Record<string, Corps>> = {
   'PUT /moi/emails': { schema: majEmailsSchema, noms: { langue: 'language', commerciaux: 'information_emails', transferts: 'team_alerts' } },
   'PATCH /nom': { schema: nomEspaceSchema, noms: { nom: 'name' } },
   'PATCH /settings/timezone': { aLaMain: 'le fuseau seul (timezone), lu sans schéma par la route : set_business_hours le prend sans les jours' },
+  // L'équipe (B10, livraison 6c) : des corps lus sans schéma par les fonctions de Compte & équipe, que les outils
+  // appellent sous les mêmes noms.
+  'POST /invitations': { aLaMain: 'l’adresse, le rôle et le nom, lus sans schéma par `lireInvitation` : invite_member les prend sous les mêmes noms (email, role, name)' },
+  'PATCH /users/:userId/name': { aLaMain: 'le nom (name), lu sans schéma par `renommerMembre` : rename_member le prend sous le même nom' },
+  'PATCH /users/:userId/role': { aLaMain: 'le rôle (role), lu sans schéma par `changerRoleMembre` : set_member_role le prend sous le même nom' },
+  'PATCH /users/:userId/disabled': { aLaMain: 'l’état (disabled), lu sans schéma par `changerEtatMembre` : set_member_disabled le prend sous le même nom' },
+  'DELETE /users/:userId': SANS_CORPS,
 
   // Les widgets
   'POST /widgets': { schema: creationWidget, valeursAbsentes: { devenir: DEVENIR_AGENT } },

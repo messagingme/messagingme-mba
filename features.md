@@ -6622,6 +6622,13 @@ chemin pour elle. Chacun devient un outil, qui appelle la fonction du bouton de 
   ses espaces (`get_email_preferences`, `set_email_preferences` : couper les e-mails d'information, oui, s'y réabonner
   reste sur sa page Mon compte, c'est un consentement), le nom de l'espace (`rename_workspace`, avec la règle de
   Compte & équipe), et le fuseau horaire seul, sans toucher aux jours (`set_business_hours`).
+- **L'équipe depuis Claude** (2026-11-29) : les membres et leur état (désactivé, invitation en attente, dernière
+  connexion) dans `list_members` ; renommer un membre (`rename_member`), le rétrograder (`set_member_role`) ou désactiver
+  son compte (`set_member_disabled`), tout de suite, avec les gardes de Compte & équipe (jamais soi-même, un
+  administrateur actif au moins). 🔴 Ce qui DONNE accès à l'espace, inviter (`invite_member`), nommer administrateur et
+  réactiver un compte, ainsi que supprimer un compte (`remove_member`), qui ne se défait pas, attendent le clic d'un
+  administrateur sur une page qui nomme la personne : une consigne glissée dans un message lu par Claude ne fait entrer
+  personne. Le lien d'une invitation ne passe jamais par la conversation : il se copie sur la page Compte & équipe.
 - **Les limites d'une conversation d'un agent IA** (`set_agent_limits`, 2026-10-23) : le nombre de réponses, d'actions
   et le crédit qu'une conversation peut dépenser (sans limite par défaut), les mêmes que l'onglet Périmètre de l'agent.
   `get_agent` les rend. Claude ne les change qu'à la demande de la personne, et le changement est signé de son nom.

@@ -5,6 +5,68 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-11-29 : CSM virtuel, lot I (B10, livraison 6c) : Claude gère l'équipe, et ce qui donne accès à l'espace attend un admin
+
+Plan : `docs/superpowers/plans/2026-11-26-csm-lot1-i-reste-du-lot.md`, livraison 6 (l'offre, le compte, l'équipe et le
+numéro), troisième de ses quatre temps (6c, l'équipe). La livraison 6b est en production depuis le même jour (run
+46274557688, plugin 0.3.90).
+
+**La décision.** 🔴 Tout geste qui DONNE accès à l'espace passe au oui d'un admin, en plus du retrait que la table de
+parité y mettait : inviter (une adresse du dehors reçoit un e-mail et un compte), nommer administrateur, réactiver un
+compte désactivé. Claude lit des conversations que n'importe quel contact écrit : une consigne glissée dans un message
+ferait sinon entrer un inconnu, administrateur, ou revenir un ancien collaborateur, la prise de contrôle la plus complète
+qu'une telle consigne puisse obtenir. Ce qui ne fait que retirer un accès (désactiver, rétrograder) ou renommer reste
+direct. Le lien d'une invitation, un secret au porteur, n'a pas d'outil : il se copie sur la page Compte & équipe.
+
+**Les fonctions de Compte & équipe, extraites.** La logique des routes (inviter, renommer, changer un rôle, désactiver ou
+réactiver, retirer) vit dans des fonctions que les routes et Claude appellent (`lireInvitation`, `inviterMembre`,
+`renommerMembre`, `changerRoleMembre`, `changerEtatMembre`, `retirerMembre`, `src/http/users.ts`) ; les 163 tests des
+routes passent sans retouche. Le rôle et la place d'une invitation se lisent sans rien écrire (`roleDInvitation`), que
+`createPending` appelle à son tour, le doublon toujours AVANT la limite. Le lien et l'e-mail d'invitation passent par une
+seule constante du câblage, pour la route et pour le oui (`invitationDeLaConsole`).
+
+**Au oui.** Quatre actions neuves (`invitation_membre`, `promotion_admin`, `reactivation_membre`, `retrait_membre`),
+relues à la préparation et au clic, exécutées par les mêmes fonctions au nom de l'admin qui clique, que l'e-mail
+d'invitation nomme. L'invitation se refuse dès la préparation pour une adresse déjà là et faute de place (avec le siège
+qui la lèverait) ; la page dit le rôle qu'elle donnera (en formule Pro, administrateur) et ce qu'ouvre ce rôle. Une
+reprise après une coupure trouve le geste fait et le dit, sans second e-mail. 🔴 L'adresse et le nom de la personne visée
+ne se gardent que sous `destinataire`, que la fermeture et le balayage horaire effacent, comme le destinataire d'un envoi
+à une personne (`PORTE_UN_CONTACT`), ce qu'un test d'intégration prouve sur le vrai moteur (PGlite), dans les deux sens.
+`list_members` rend l'état de chaque membre (désactivé, invitation en attente, dernière connexion).
+
+**Un test d'intégration instable, corrigé au passage.** La CI de la 6b a été rouge une fois sur `integration` : un test
+de `stores.integration.test.ts` fabriquait un numéro à partir des quatre derniers chiffres de l'heure (`+3360000XXXX`),
+sans le retirer, et retombait, sept fois sur dix mille environ, sur un numéro qu'un autre test du fichier insère en dur
+(`+33600000010`). Son préfixe est désormais `+33699`, que personne n'y prend. Le job relancé était vert.
+
+**La relecture indépendante : aucun rouge, dix jaunes, huit corrigés avant le push.** Le plus sérieux : « pas sur
+soi-même » comparait deux chaînes, alors que Postgres compare les uuid sans la casse ; l'identifiant de l'admin en
+majuscules, glissé par une consigne, l'aurait fait se désactiver ou se rétrograder lui-même. La comparaison se fait sans
+la casse dans les fonctions communes (la route en profite), et l'outil passe l'identifiant en minuscules. En formule Pro,
+le relevé lisait le rôle enregistré : une réactivation y aurait dit « agent » pour une personne qui entre administrateur ;
+le rôle montré et gardé est désormais le rôle effectif (`roleEffectif`), avec ce qu'ouvre le rôle d'administrateur, nommer
+administrateur y est refusé comme dans la console, et `list_members` rend le rôle effectif. La personne visée se montre par
+son adresse d'abord, son nom ensuite, sans guillemets ni caractères de direction (un nom se change sans le oui). Une
+reprise d'invitation dit « invitation déjà créée : si son e-mail n'est pas arrivé, copiez son lien », y compris quand
+l'invitation a été acceptée entre-temps ; une reprise qui ne trouve plus la personne visée, effacée, ne s'exécute pas. Les
+messages des gardes passent au vouvoiement, `get_go_live` nomme les outils de l'équipe, les outils à branche préparée ne
+se disent plus idempotents, le faux magasin efface ce que le vrai efface, et l'essai réel qui clôt 6c est écrit au plan.
+Restent au `todo.md` la place libre relue dès la préparation d'une réactivation ou d'une promotion (aujourd'hui au clic),
+et la ligne de journal perdue sur une panne entre l'écriture et le journal, comme dans la console.
+
+Sept routes de l'équipe quittent la liste de la parité (six `aFaire`, et le `reste` de `GET /users`) ; les tarifs
+comptent 125 outils dans l'offre Free, 175 dans les formules Pro et Business, 176 dans l'offre Entreprise. Aucune
+migration.
+
+Preuves : 51 mutations nommées, toutes rouges. Trois restaient vertes au fil des passages : deux règles du dépôt des
+membres (« en Pro, tout invité est administrateur », la place libre), jouées d'abord sur un fichier d'intégration qui ne
+les couvre pas, puis sur les bons ; et un test de casse vide, dont les identifiants n'avaient que des chiffres, qu'une
+majuscule ne change pas (identifiants corrigés). Deux reprises sans test (nommer administrateur et réactiver après une
+coupure) ont été vues en écrivant la liste, tests ajoutés. L'effacement des gestes de l'équipe est prouvé sur le vrai
+moteur (PGlite) dans les deux sens, comme la limite de membres et les invitations avec le `createPending` refactorisé. Dans
+la copie de travail : typecheck et lint, l'auto-attaque, la suite racine et celle de la console. L'essai réel qui clôt 6c
+suit le déploiement, sur la SANDBOX (au plan).
+
 ## 2026-11-29 : CSM virtuel, lot I (B10, livraison 6b) : Claude lit les clés et les applications du compte, un admin les révoque
 
 Plan : `docs/superpowers/plans/2026-11-26-csm-lot1-i-reste-du-lot.md`, livraison 6 (l'offre, le compte, l'équipe et le

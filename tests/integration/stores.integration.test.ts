@@ -303,7 +303,8 @@ describe.skipIf(!url)('adaptateurs Postgres (Supabase)', () => {
      */
     const contactId = (await pool.query<{ id: string }>(
       `insert into contacts (tenant_id, phone_e164) values ($1, $2) returning id`,
-      [tenantId, `+3360000${String(Date.now()).slice(-4)}`],
+      // `+33699` : aucun numéro écrit en dur dans ce fichier ne le prend (`+3360000…` retombait sur `+33600000010`).
+      [tenantId, `+33699${String(Date.now()).slice(-6)}`],
     )).rows[0]!.id;
 
     const jetons = await store.jetonsPourContacts(tenantId, [contactId], fabriquerJeton);
