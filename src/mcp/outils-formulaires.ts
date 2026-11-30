@@ -14,7 +14,7 @@ import type { Issue } from '../lib/issue';
 import { proposer } from '../mise-en-ligne/mise-en-ligne';
 import { boutonDuOui } from './outils-mise-en-ligne';
 import { LISTES, adresseEcran } from './ecran';
-import { BASE_SAVE_FIELDS, PROFILE_NAME_SAVE_KEY } from '../../web/lib/flow-mapping';
+import { BASE_SAVE_FIELDS, PROFILE_NAME_SAVE_KEY } from '../../web/lib/partage/cibles-formulaire';
 
 /**
  * LES FORMULAIRES WHATSAPP DEPUIS CLAUDE (lot 1 du CSM virtuel, B10, livraison 7c) : les Flows du bloc « Formulaire », par

@@ -56,6 +56,16 @@ describe('le dossier partagé entre le serveur et la console', () => {
     expect(readFileSync(join(RACINE, 'Dockerfile'), 'utf8')).toMatch(/^COPY --chown=node:node web\/lib\/partage \.\/web\/lib\/partage$/m);
   });
 
+  it('🔴 le serveur n’importe de `web/` QUE le dossier partagé, seul copié dans l’image (incident du 2026-11-30)', () => {
+    // `src/mcp/outils-formulaires.ts` importait `web/lib/flow-mapping` : tous les tests verts (ils lisent le dépôt
+    // entier), et le worker de production en boucle de redémarrage sur « module introuvable ».
+    for (const f of lireArbre('src')) {
+      for (const spec of imports(f).filter((s) => /(^|\/)web\//.test(s))) {
+        expect(spec, `${f} importe ${spec}`).toMatch(/\/web\/lib\/partage\/[\w-]+$/);
+      }
+    }
+  });
+
   it('la console l’importe en relatif depuis `web/lib`, où le serveur, qui ne connaît pas l’alias `@/`, la lit aussi', () => {
     for (const f of lireArbre('web/lib').filter((x) => !x.startsWith('web/lib/partage/'))) {
       for (const spec of imports(f)) expect(spec, `${f} importe ${spec}`).not.toMatch(/^@\/lib\/partage\//);
