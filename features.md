@@ -1784,7 +1784,10 @@ scénario : le formulaire est celui de Contenu > Templates, sans le nom, que le 
 - ✅ **Choisir les destinataires par SOURCE** : un sélecteur de source en haut de la zone Destinataires.
   - **📇 Liste de contacts** (mini-CRM) : un vrai moteur de FILTRES combinables : par **tag(s)** (tous / au moins
     un), **opt-in**, **téléphone** (commence par / contient), **valeur de champ perso**, **nom**. Un compteur live
-    « N contact(s) correspondent » ; « Tout sélectionner (N) » cible tout le segment.
+    « N contact(s) correspondent » ; « Tout sélectionner (N) » cible tout le segment. La liste se parcourt **par
+    pages de 20, 50 ou 100**, comme celle du mini-CRM et avec le même pied de liste (2026-11-30), et la case en
+    tête de page **coche ou décoche la page affichée** sans toucher aux autres : changer de page ne remet jamais
+    en cause ce qui a été coché ou décoché avant.
   - **📄 Import fichier** : importe un CSV (même écran de mapping que l'onglet Contacts) avec un **tag obligatoire**.
     Les contacts atterrissent dans le CRM taggés, et la campagne cible aussitôt ce tag.
   - **🛍️ Shopify** (2026-11-23) : n'apparaît que si l'espace a une boutique (branchée, ou coupée avec son

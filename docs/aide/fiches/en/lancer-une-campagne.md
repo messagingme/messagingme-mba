@@ -1,7 +1,7 @@
 ---
 description: Launch a WhatsApp or RCS campaign in five steps: the name, the channel, the content, the audience, then the summary and sending.
 slug: launch-a-campaign
-traduit_de: e87bdb
+traduit_de: ab3772
 ---
 # Launch a campaign
 
@@ -75,6 +75,10 @@ only offers scenarios that start with a template, an RCS stage only those that s
 **4. The audience.** Say who to send to. Most often: pick from your contacts, with filters you combine (one or
 several tags, marketing consent, the start or part of the number, the value of a field you created, the name, the
 disengagement risk level, what the latest analysis says). A counter tells you live how many contacts match.
+
+The list is browsed in pages of 20, 50 or 100, like the mini-CRM one. The box at the top of a page ticks or
+unticks the page shown, and only it: changing page never undoes what you ticked or unticked before. “Clear”
+starts over, “Select all” targets every contact matching the filters, shown or not.
 
 The “Purchases and activity” part of the filters adds the contacts active or inactive for a number of days, in every
 workspace. The number of orders, the amount spent, the date of the last order, the products bought, the collections, the tags of your customers in Shopify and the “wrote” or

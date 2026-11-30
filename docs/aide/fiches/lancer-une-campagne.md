@@ -2,7 +2,7 @@
 description: Lancer une campagne WhatsApp ou RCS en cinq étapes : le nom, le canal, le contenu, l'audience, puis le récapitulatif et l'envoi.
 ecran: campagnes
 source_section: Campagnes
-source_empreinte: 32e670
+source_empreinte: 4dcb30
 publique: oui
 rubrique: parler-aux-clients
 rang: 5
@@ -86,6 +86,11 @@ ceux qui démarrent par un message RCS).
 combinez (un ou plusieurs tags, le consentement marketing, le début ou un morceau du numéro, la valeur d'un
 champ que vous avez créé, le nom, le niveau de risque de désengagement, ce que dit la dernière analyse). Un
 compteur vous dit en direct combien de contacts correspondent.
+
+La liste se parcourt par pages de 20, 50 ou 100, comme celle du mini-CRM. La case en tête de page coche ou
+décoche la page affichée, et elle seule : changer de page ne remet jamais en cause ce que vous avez coché ou
+décoché avant. « Vider » repart de zéro, « Tout sélectionner » vise tous les contacts qui correspondent aux
+filtres, affichés ou non.
 
 La partie « Achats et activité » des filtres ajoute les contacts actifs ou inactifs depuis un nombre de jours, dans
 tous les espaces. Le nombre de commandes, le montant dépensé, la date de la dernière commande, les produits achetés, les
