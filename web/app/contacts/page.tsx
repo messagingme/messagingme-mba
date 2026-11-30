@@ -38,10 +38,9 @@ import { ApiError, erreurDeChargement } from '@/lib/http';
 import { avisStopsGardes, quiLeveUnStop } from '@/lib/stops-gardes';
 import { colonnesExportables } from '@/lib/partage/export-contacts';
 import { downloadCsv, toCsv } from '@/lib/csv';
-
-/** Le nombre de contacts par page : 20 par défaut, 50 ou 100 au plus (demande de Julien, 2026-11-24). */
-const TAILLES_PAGE = [20, 50, 100] as const;
-type TaillePage = (typeof TAILLES_PAGE)[number];
+// Le pied de liste est PARTAGÉ avec l'audience d'une campagne (`web/components/Pagination.tsx`) : une seule
+// pagination dans la console, donc une seule échelle de tailles.
+import { Pagination, type TaillePage } from '@/components/Pagination';
 
 export default function ContactsPage() {
   return <AppShell active="contacts">{(session) => <ContactsInner session={session} />}</AppShell>;
@@ -307,6 +306,9 @@ function ContactsInner({ session }: { session: Session }) {
       )}
 
       {error && <p className="mb-3 rounded-controle bg-danger-50 px-3 py-2 text-sm text-danger-700">{error}</p>}
+      {/* ⚠️ `headerChecked` LIT `allLoadedChecked` SEUL, plus `selection.toutFiltre ||` (2026-11-30) : depuis que
+          décocher l'en-tête n'exclut QUE la page affichée, « tout ce qui correspond » et « cette page est cochée »
+          ne sont plus la même chose, et la case restait cochée au-dessus d'une page qu'on venait de retirer. */}
       <ContactsTable
         contacts={contacts}
         loading={loading}
@@ -314,7 +316,7 @@ function ContactsInner({ session }: { session: Session }) {
         isRowChecked={isRowChecked}
         onToggleRow={toggleRow}
         onToggleHeader={toggleHeader}
-        headerChecked={selection.toutFiltre || allLoadedChecked}
+        headerChecked={allLoadedChecked}
       />
       {!loading && (contacts.length > 0 || page > 0) && (
         <Pagination
@@ -724,53 +726,6 @@ function BulkActionModal({ action, tenantId, target, count, userFields, tagSugge
   );
 }
 
-
-/**
- * Le pied de la liste : combien par page (20, 50 ou 100) et les pages précédente et suivante. Total inconnu (compteur
- * en échec) : « Suivant » reste possible tant que la page est pleine.
- */
-function Pagination({ taille, page, affiches, total, onTaille, onPage }: {
-  taille: TaillePage;
-  page: number;
-  affiches: number;
-  total: number | null;
-  onTaille: (n: TaillePage) => void;
-  onPage: (p: number) => void;
-}) {
-  const t = useT();
-  const debut = page * taille;
-  const aSuivre = total != null ? debut + affiches < total : affiches === taille;
-  const bouton = 'rounded-controle border border-ink-200 px-3 py-1.5 text-sm text-ink-900 transition-colors duration-150 hover:bg-ink-50 disabled:opacity-50 disabled:hover:bg-transparent';
-  return (
-    <div className="mt-3 flex flex-wrap items-center justify-between gap-3 text-sm text-ink-500" data-testid="contacts-pagination">
-      <label className="flex items-center gap-2">
-        {t('Afficher', 'Show')}
-        <select
-          value={taille}
-          onChange={(e) => onTaille(Number(e.target.value) as TaillePage)}
-          data-testid="contacts-taille-page"
-          className="rounded-controle border border-ink-200 bg-white px-2 py-1 text-sm text-ink-900"
-        >
-          {TAILLES_PAGE.map((n) => <option key={n} value={n}>{n}</option>)}
-        </select>
-        {t('contacts par page', 'contacts per page')}
-      </label>
-      <div className="flex items-center gap-3">
-        <span className="tabular-nums">
-          {affiches === 0
-            ? t('Aucun contact sur cette page', 'No contacts on this page')
-            : t(`${debut + 1} à ${debut + affiches}`, `${debut + 1} to ${debut + affiches}`) + (total != null ? t(` sur ${total}`, ` of ${total}`) : '')}
-        </span>
-        <button onClick={() => onPage(page - 1)} disabled={page === 0} data-testid="contacts-page-precedente" className={bouton}>
-          {t('Précédent', 'Previous')}
-        </button>
-        <button onClick={() => onPage(page + 1)} disabled={!aSuivre} data-testid="contacts-page-suivante" className={bouton}>
-          {t('Suivant', 'Next')}
-        </button>
-      </div>
-    </div>
-  );
-}
 
 /** WhatsApp ID (wa_id) : la clé de routage WhatsApp = les chiffres du numéro sans « + », sinon le BSUID. */
 function waIdOf(c: Contact): string | null {

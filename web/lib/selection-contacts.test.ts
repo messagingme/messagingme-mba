@@ -25,7 +25,25 @@ describe('sélection commune aux contacts et aux campagnes', () => {
       filters: { tags: ['vip'] }, excludeIds: ['b'],
     });
     expect(cibleContacts(tous, {})).toEqual({ filters: {}, excludeIds: [] });
-    expect(basculerLignesAffichees(moinsUn, ['a', 'b'])).toEqual(selectionVide());
+    // Une page à moitié cochée se coche en entier : ici, l'exclusion de « b » est levée.
+    expect(basculerLignesAffichees(moinsUn, ['a', 'b'])).toEqual(selectionTout());
+  });
+
+  /**
+   * 🔴 EN MODE « TOUT CE QUI CORRESPOND », L'EN-TÊTE N'EXCLUT QUE SA PAGE (2026-11-30). Elle vidait TOUTE la
+   * sélection : avec des pages, décocher la page 2 rendait les pages déjà réglées à la cible, donc la campagne
+   * ou l'action en masse repartait sur plus de monde que ce que l'opérateur avait laissé à l'écran.
+   */
+  it('🔴 « tout ce qui correspond » : décocher une page l’exclut, et garde le mode', () => {
+    const sansLaPage = basculerLignesAffichees(selectionTout(), ['a', 'b']);
+    expect(sansLaPage.toutFiltre).toBe(true);
+    expect(nbRetenus(sansLaPage, 1000)).toBe(998);
+    expect(cibleContacts(sansLaPage, { tags: ['vip'] })).toEqual({ filters: { tags: ['vip'] }, excludeIds: ['a', 'b'] });
+    // Une AUTRE page décochée s'ajoute aux exclusions au lieu de les remplacer.
+    const sansDeuxPages = basculerLignesAffichees(sansLaPage, ['c', 'd']);
+    expect(cibleContacts(sansDeuxPages, {})).toEqual({ filters: {}, excludeIds: ['a', 'b', 'c', 'd'] });
+    // Et recocher la première la remet dans la cible, elle seule.
+    expect(cibleContacts(basculerLignesAffichees(sansDeuxPages, ['a', 'b']), {})).toEqual({ filters: {}, excludeIds: ['c', 'd'] });
   });
 
   it('🔴 l’en-tête d’une page ne touche pas aux lignes cochées sur une autre page', () => {

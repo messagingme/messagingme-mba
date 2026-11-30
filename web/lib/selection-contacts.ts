@@ -38,13 +38,21 @@ export function basculerContact(selection: SelectionContacts, id: string): Selec
  * L'en-tête coche les lignes affichées, ou les décoche si elles le sont déjà. 🔴 Les lignes cochées sur une AUTRE page du
  * mini-CRM restent cochées (2026-11-24, la liste passe par pages) : remplacer la sélection par la page courante faisait
  * exporter ou supprimer un autre jeu que celui que l'opérateur avait coché.
+ *
+ * 🔴 ET EN MODE « TOUT CE QUI CORRESPOND », ELLE N'EXCLUT QUE CETTE PAGE (2026-11-30, l'audience passe aux pages à son
+ * tour). Elle vidait TOUTE la sélection, ce qui était sans conséquence tant que les lignes affichées étaient
+ * l'ensemble entier ; avec des pages, c'est le défaut que la règle du dessus vient de fermer, vu de l'autre mode :
+ * décocher la page 2 rendait les pages déjà réglées à la cible. Le mode, lui, RESTE : les autres pages sont
+ * toujours visées, et c'est ce que dit le bandeau au-dessus de la liste.
  */
 export function basculerLignesAffichees(selection: SelectionContacts, ids: string[]): SelectionContacts {
-  if (selection.toutFiltre) return selectionVide();
   const toutesCochees = ids.length > 0 && ids.every((id) => estRetenu(selection, id));
-  const selected = new Set(selection.selected);
-  for (const id of ids) if (toutesCochees) selected.delete(id); else selected.add(id);
-  return { ...selection, selected };
+  // Le registre du mode : les EXCLUS quand tout est visé, les COCHÉS sinon. Décocher la page l'ajoute au premier
+  // et la retire du second, cocher fait l'inverse : deux écritures opposées sur deux registres opposés.
+  const registre = new Set(selection.toutFiltre ? selection.exclus : selection.selected);
+  const ajouter = selection.toutFiltre ? toutesCochees : !toutesCochees;
+  for (const id of ids) { if (ajouter) registre.add(id); else registre.delete(id); }
+  return selection.toutFiltre ? { ...selection, exclus: registre } : { ...selection, selected: registre };
 }
 
 /** Contrat commun des actions CRM et de la création de campagne. */

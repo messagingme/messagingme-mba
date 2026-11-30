@@ -50,6 +50,22 @@ interface Options {
   boutons?: { ecritSansCommande: number; clicSansCommande: number };
   /** L'audience d'un brouillon repris (`?brouillon=d1`), au format de l'assistant. */
   brouillon?: Record<string, unknown>;
+  /**
+   * COMBIEN DE CONTACTS L'ESPACE CONTIENT, servis PAR PAGES (`limit` et `offset` de la requete).
+   *
+   * 🔴 LE FAUX DOIT PAGINER, SINON IL NE PROUVE RIEN : un faux qui rend les memes lignes a tous les decalages
+   * laisserait passer un « Page d'apres » qui n'envoie pas son decalage. L'ecran annoncerait « 21 a 40 » en
+   * montrant les vingt premiers, et aucun test ne le verrait.
+   */
+  pages?: number;
+}
+
+/** `n` contacts nommes « Contact 1 », « Contact 2 »..., pour les cas de pagination. */
+function beaucoupDeContacts(n: number): Array<Record<string, unknown>> {
+  return Array.from({ length: n }, (_, i) => ({
+    id: `p${i + 1}`, phoneE164: `+3360000${String(i + 1).padStart(4, '0')}`, bsuid: null,
+    profileName: `Contact ${i + 1}`, optInStatus: 'opted_in', fields: {}, tags: [], createdAt: '',
+  }));
 }
 
 async function monter(page: Page, sur: Options = {}): Promise<void> {
@@ -76,8 +92,13 @@ async function monter(page: Page, sur: Options = {}): Promise<void> {
     if (chemin.endsWith('/campaign-drafts') && sur.brouillon) {
       return json({ drafts: [{ id: 'd1', name: 'Reprise', updatedAt: '2026-11-20T10:00:00.000Z', state: { assistant: 1, audience: sur.brouillon } }] });
     }
-    if (chemin.endsWith('/contacts/count')) return json({ total: sur.total ?? CONTACTS.length });
-    if (chemin.endsWith('/contacts')) return json({ contacts: CONTACTS });
+    if (chemin.endsWith('/contacts/count')) return json({ total: sur.pages ?? sur.total ?? CONTACTS.length });
+    if (chemin.endsWith('/contacts')) {
+      if (sur.pages === undefined) return json({ contacts: CONTACTS });
+      const limite = Number(url.searchParams.get('limit') ?? 20);
+      const decalage = Number(url.searchParams.get('offset') ?? 0);
+      return json({ contacts: beaucoupDeContacts(sur.pages).slice(decalage, decalage + limite), total: sur.pages });
+    }
     if (chemin.endsWith('/templates')) return json({ templates: TEMPLATES });
     if (chemin.endsWith('/user-fields')) return json({ fields: CHAMPS });
     if (chemin.endsWith('/tags')) return json({ tags: [{ tag: 'vip', count: 1 }] });
@@ -156,6 +177,92 @@ test('tout selectionner vise le total serveur, pas les lignes affichees', async 
   await page.getByRole('button', { name: /Tout sélectionner \(1200\)/ }).click();
   await expect(page.getByTestId('campagne-cible-filtre')).toContainText('1200');
   await expect(page.getByTestId('audience-compte')).toHaveText(/1\s?200 contacts retenus/);
+});
+
+/**
+ * LES PAGES DE CONTACTS DE L'AUDIENCE (demande de Julien, 2026-11-30, « comme dans le mini CRM ») : le MEME pied de
+ * liste que le mini-CRM (20, 50 ou 100), et la page se coche ou se decoche d'un geste.
+ *
+ * 🔴 CE QUE CES CAS PROTEGENT, et qu'aucun compilateur ne voit : un pas de page qui n'envoie pas son decalage
+ * (l'ecran annonce « 21 a 40 » et montre les vingt premiers), et un chargement de page qui RECOCHE tout, donc des
+ * decochages perdus et une campagne qui part a plus de monde que ce que l'operateur a regle.
+ */
+test.describe('les pages de contacts de l audience', () => {
+  test('le pied de liste est celui du mini-CRM : 20, 50 ou 100', async ({ page }) => {
+    await monter(page, { pages: 60 });
+    await expect(page.getByTestId('destinataires-liste').getByRole('checkbox')).toHaveCount(20);
+    await expect(page.getByTestId('contacts-pagination')).toContainText('1 à 20 sur 60');
+    await expect(page.getByTestId('contacts-taille-page').locator('option')).toHaveText(['20', '50', '100']);
+    await page.getByTestId('contacts-taille-page').selectOption('50');
+    await expect(page.getByTestId('destinataires-liste').getByRole('checkbox')).toHaveCount(50);
+    await expect(page.getByTestId('contacts-pagination')).toContainText('1 à 50 sur 60');
+  });
+
+  test('🔴 la page d apres envoie son decalage, et la derniere ferme le pas', async ({ page }) => {
+    await monter(page, { pages: 60 });
+    await expect(page.getByTestId('contacts-page-precedente')).toBeDisabled();
+    await page.getByTestId('contacts-page-suivante').click();
+    await expect(page.getByTestId('contacts-pagination')).toContainText('21 à 40 sur 60');
+    // La preuve que le decalage est bien PARTI : la premiere ligne est le 21e contact, pas le premier.
+    await expect(page.getByTestId('destinataires-liste')).toContainText('Contact 21');
+    await expect(page.getByTestId('destinataires-liste').getByText('Contact 1', { exact: true })).toHaveCount(0);
+    await page.getByTestId('contacts-page-suivante').click();
+    await expect(page.getByTestId('contacts-pagination')).toContainText('41 à 60 sur 60');
+    await expect(page.getByTestId('contacts-page-suivante')).toBeDisabled();
+  });
+
+  test('🔴 decocher une page tient quand on change de page et qu on revient', async ({ page }) => {
+    await monter(page, { pages: 60 });
+    await expect(page.getByTestId('audience-compte')).toHaveText(/60 contacts retenus/);
+    // La page entiere se decoche d'un geste : 60 - 20.
+    await page.getByTestId('destinataires-tout').getByRole('checkbox').uncheck();
+    await expect(page.getByTestId('audience-compte')).toHaveText(/40 contacts retenus/);
+    // 🔴 LE COEUR DU CAS : tourner une page ne recoche rien, et revenir retrouve le decochage.
+    await page.getByTestId('contacts-page-suivante').click();
+    await expect(page.getByTestId('contacts-pagination')).toContainText('21 à 40 sur 60');
+    await expect(page.getByTestId('audience-compte')).toHaveText(/40 contacts retenus/);
+    await expect(page.getByTestId('destinataires-tout').getByRole('checkbox')).toBeChecked();
+    await page.getByTestId('contacts-page-precedente').click();
+    await expect(page.getByTestId('contacts-pagination')).toContainText('1 à 20 sur 60');
+    await expect(page.getByTestId('audience-compte')).toHaveText(/40 contacts retenus/);
+    await expect(page.getByTestId('destinataires-tout').getByRole('checkbox')).not.toBeChecked();
+  });
+
+  test('🔴 ce qui part apres un decochage de page : les filtres MOINS cette page', async ({ page }) => {
+    const creations: Array<Record<string, unknown>> = [];
+    await monter(page, { etape: 'nom', creations, pages: 60 });
+    await page.getByLabel('Nom de la campagne').fill('Essai pages');
+    await page.getByRole('button', { name: 'Suivant' }).click();
+    await page.getByRole('radio', { name: 'WhatsApp', exact: true }).check();
+    await page.getByRole('button', { name: 'Suivant' }).click();
+    await page.getByRole('button', { name: /Étage 1/ }).click();
+    await page.getByTestId('modele-1').selectOption('promo_rentree');
+    await page.getByRole('button', { name: 'Suivant' }).click();
+    await expect(page.getByTestId('etape-audience')).toBeVisible();
+    await expect(page.getByTestId('audience-compte')).toHaveText(/60 contacts retenus/);
+    await page.getByTestId('destinataires-tout').getByRole('checkbox').uncheck();
+    await expect(page.getByTestId('audience-compte')).toHaveText(/40 contacts retenus/);
+    await page.getByRole('button', { name: 'Suivant' }).click();
+    await page.getByTestId('bouton-lancer').click();
+    await expect(page.getByTestId('recap-lancee')).toBeVisible();
+
+    expect(creations).toHaveLength(1);
+    // La cible reste « tout ce qui correspond », avec les vingt lignes retirees en EXCLUSIONS : surtout pas une
+    // liste de quarante identifiants (ce serait la fenetre affichee prise pour l'audience).
+    const cible = creations[0]!.contactTarget as { filters?: unknown; excludeIds?: string[] };
+    expect(cible.filters).toEqual({});
+    expect(cible.excludeIds).toHaveLength(20);
+    expect(cible.excludeIds).toContain('p1');
+    expect(creations[0]!.contactIds).toBeUndefined();
+  });
+
+  test('un filtre change ramene a la premiere page', async ({ page }) => {
+    await monter(page, { pages: 60 });
+    await page.getByTestId('contacts-page-suivante').click();
+    await expect(page.getByTestId('contacts-pagination')).toContainText('21 à 40 sur 60');
+    await page.getByTestId('filtre-joignabilite').selectOption({ index: 1 });
+    await expect(page.getByTestId('contacts-pagination')).toContainText('1 à 20 sur 60');
+  });
 });
 
 test('l import de fichier est une source de l etape', async ({ page }) => {

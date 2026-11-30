@@ -110,9 +110,9 @@ export function EtapeAudience({
    * leur(s) tag(s), et on vise « tout ce qui correspond ».
    *
    * ⚠️ `selectionTout()` PLUTÔT QUE LES LIGNES AFFICHÉES, et c'est là que cet écran s'écarte
-   * volontairement de l'ancien formulaire : la liste est plafonnée à 500, or un fichier de 2 000
-   * contacts vient d'être importé. Cocher les 500 affichées ferait partir la campagne à un quart du
-   * fichier, en affichant « 500 » comme si c'était tout. Le filtre de tag, lui, les désigne tous.
+   * volontairement de l'ancien formulaire : la liste ne montre qu'UNE PAGE (20 lignes par défaut), or un
+   * fichier de 2 000 contacts vient d'être importé. Cocher la page ferait partir la campagne à 20 personnes,
+   * en affichant « 20 » comme si c'était tout. Le filtre de tag, lui, les désigne tous.
    */
   const apresImport = (tags: string[]): void => {
     modifier({ source: 'crm', filtres: filtresDesImportes(tags), selection: selectionTout() });

@@ -7,6 +7,8 @@ import { filtersActive } from '@/lib/contact-filters';
 import { useT } from '@/lib/i18n';
 import { basculerContact, basculerLignesAffichees, estRetenu, nbRetenus, selectionTout, selectionVide, type SelectionContacts } from '@/lib/selection-contacts';
 import { Bouton } from '@/components/Bouton';
+// Le pied de liste PARTAGÉ avec le mini-CRM : même échelle de tailles, mêmes mots (cf. son docblock).
+import { Pagination, TAILLES_PAGE, type TaillePage } from '@/components/Pagination';
 
 /**
  * LA SÉLECTION DES DESTINATAIRES DANS LE MINI-CRM : les filtres, le compteur, et les cases à cocher.
@@ -30,6 +32,11 @@ export interface PageDeContacts {
   /** Le total SERVEUR, pas le nombre de lignes ramenées. `null` = inconnu (jamais « zéro »). */
   total: number | null;
   enCours: boolean;
+  /** La page affichée : son rang (0 = la première) et sa taille, comme le mini-CRM les tient. */
+  page: number;
+  taille: TaillePage;
+  changerPage: (page: number) => void;
+  changerTaille: (taille: TaillePage) => void;
 }
 
 /** La sélection restaurée d'un brouillon, à appliquer au PREMIER chargement et à lui seul. */
@@ -38,8 +45,14 @@ export interface RestaurationSelection {
   exclus: Set<string>;
 }
 
-/** Le plafond de lignes affichées. Au-delà, on vise par INTENTION (`toutFiltre`), jamais par liste. */
-const LIGNES_AFFICHEES = 500;
+/**
+ * LA TAILLE DE PAGE DE DÉPART : celle du mini-CRM, parce que c'est la même liste de contacts (demande de Julien,
+ * 2026-11-30, « comme dans le mini crm »). L'écran ramenait 500 lignes d'un bloc ; il en ramène une PAGE.
+ *
+ * ⚠️ CE QUI N'A PAS CHANGÉ : au-delà de la page, on vise par INTENTION (`toutFiltre`), jamais par une liste
+ * d'identifiants rapatriés, parce que c'est exactement ce que l'audit du 2026-09-02 a fermé.
+ */
+const TAILLE_PAR_DEFAUT: TaillePage = TAILLES_PAGE[0];
 
 /** Délai avant qu'un changement de filtre parte en requête. Une frappe ne doit pas faire une requête. */
 const DELAI_FILTRES_MS = 350;
@@ -50,6 +63,11 @@ const DELAI_FILTRES_MS = 350;
  * 🔴 LE CHARGEMENT RECOCHE, ET C'EST DÉLIBÉRÉ : des filtres qui changent désignent un AUTRE ensemble,
  * donc la sélection d'avant ne veut plus rien dire. Les exclusions partent pour la même raison. Le mode
  * « tout ce qui correspond », lui, RESTE : il suit les filtres, c'est son sens.
+ *
+ * 🔴 MAIS TOURNER UNE PAGE NE RECOCHE RIEN (2026-11-30), et c'est la moitié invisible du lot des pages. Une
+ * autre page du MÊME ensemble n'est pas un autre ensemble : y appliquer la remise à zéro effacerait les
+ * décochages de la page d'avant, donc la campagne partirait à des gens qui venaient d'en être retirés, sans
+ * que rien ne le dise. La remise à zéro est attachée à l'ENSEMBLE (espace + filtres), pas au chargement.
  *
  * ⚠️ LES RAPPELS SONT LUS DANS DES REFS, jamais mis en dépendance : `onSelection` est une fermeture
  * recréée à chaque rendu de l'appelant, et la mettre en dépendance relancerait le chargement en boucle,
@@ -80,6 +98,8 @@ export function useContactsFiltres(opts: {
    * avant d'afficher le bon nombre. Un panneau inactif, lui, repasse à `false` dans le même effet.
    */
   const [enCours, setEnCours] = useState(true);
+  const [page, setPage] = useState(0);
+  const [taille, setTaille] = useState<TaillePage>(TAILLE_PAR_DEFAUT);
 
   // Anti-course : n'appliquer qu'une réponse à jour (une plus récente peut la doubler entre-temps).
   const seqRef = useRef(0);
@@ -94,15 +114,32 @@ export function useContactsFiltres(opts: {
   const rappels = useRef(opts);
   useEffect(() => { rappels.current = opts; });
 
+  /**
+   * L'ENSEMBLE dont le chargement fait partie : l'espace et les filtres, jamais la page.
+   *
+   * ⚠️ UNE REF ET NON UN ÉTAT : elle n'est lue qu'À L'INTÉRIEUR du chargement, pour savoir s'il ouvre un
+   * ensemble neuf (la sélection se remet à zéro) ou tourne une page du même (on n'y touche pas). En état,
+   * elle provoquerait un rendu de plus, donc un second chargement, à chaque frappe dans les filtres.
+   */
+  const ensembleRef = useRef<string | null>(null);
+
+  // Des filtres neufs ramènent à la première page, comme dans le mini-CRM : sans ça, « 41 à 60 sur 12 ».
+  // Déclaré AVANT le chargement, pour que sa minuterie soit annulée plutôt que de charger deux fois.
+  useEffect(() => { setPage(0); }, [tenantId, filtres]);
+
   useEffect(() => {
     if (!actif) { setEnCours(false); return; }
     setEnCours(true);
+    const ensemble = `${tenantId}|${JSON.stringify(filtres)}`;
+    // 🔴 UNE PAGE TOURNÉE N'ATTEND PAS : le debounce existe pour qu'une FRAPPE dans les filtres ne parte pas
+    // en requête par lettre. Un clic sur « Page d'après » est déjà une intention complète.
+    const delai = ensemble === ensembleRef.current ? 0 : DELAI_FILTRES_MS;
     const timer = setTimeout(() => {
       const seq = ++seqRef.current;
       void (async () => {
         try {
           const [q, c] = await Promise.all([
-            queryContacts(tenantId, filtres, { limit: LIGNES_AFFICHEES }),
+            queryContacts(tenantId, filtres, { limit: taille, offset: page * taille }),
             countContacts(tenantId, filtres),
           ]);
           if (seq !== seqRef.current || !vivantRef.current) return; // réponse périmée ou écran quitté
@@ -113,15 +150,28 @@ export function useContactsFiltres(opts: {
           setContacts(liste);
           // `null` et NON `liste.length` : déduire un total des lignes ramenées inventerait un chiffre
           // plafonné par la limite de la requête, qu'on afficherait comme une vérité.
-          setTotal(typeof c?.total === 'number' ? c.total : null);
+          const compte = typeof c?.total === 'number' ? c.total : null;
+          setTotal(compte);
           const courant = rappels.current;
+          // Ensemble NEUF (espace ou filtres) ? Sinon c'est une page du même, et la sélection ne se touche pas.
+          const nouvelEnsemble = ensemble !== ensembleRef.current;
+          ensembleRef.current = ensemble;
           const restauree = courant.restauration?.current ?? null;
           if (restauree) {
             // Une seule fois : le prochain changement de filtres reprend le comportement « tout coché ».
             courant.restauration!.current = null;
-            // ⚠️ On BORNE la sélection restaurée à ce qui existe encore. Garder un identifiant disparu
-            // ferait mentir le compteur, et viser quelqu'un qui ne correspond plus aux filtres.
-            const vivants = new Set(liste.filter((x) => restauree.selected.has(x.id)).map((x) => x.id));
+            /**
+             * ⚠️ ON N'ÉLAGUE LA SÉLECTION REPRISE QUE SI LA PAGE MONTRE TOUT L'ENSEMBLE (2026-11-30). Borner la
+             * sélection à ce qui existe encore était sûr quand la fenêtre valait 500 lignes, donc presque
+             * toujours l'ensemble entier ; sur une page de 20, elle jetterait tout ce qui n'y figure pas,
+             * c'est-à-dire la quasi-totalité d'un brouillon. Hors de ce cas, la sélection est reprise MOT POUR
+             * MOT : un identifiant mort ne coûte qu'un compteur un peu haut, là où un élagage à l'aveugle fait
+             * partir la campagne à une poignée de personnes. Les deux erreurs ne se valent pas.
+             */
+            const toutVisible = compte !== null && page === 0 && liste.length >= compte;
+            const vivants = toutVisible
+              ? new Set(liste.filter((x) => restauree.selected.has(x.id)).map((x) => x.id))
+              : restauree.selected;
             courant.onReduite?.(restauree.selected.size > vivants.size ? restauree.selected.size - vivants.size : null);
             /**
              * 🔴 LES EXCLUSIONS SONT RENDUES TELLES QUELLES, ET SURTOUT PAS ÉLAGUÉES.
@@ -133,7 +183,7 @@ export function useContactsFiltres(opts: {
              * Les deux erreurs ne se valent pas, on garde donc tout.
              */
             courant.onSelection({ toutFiltre: courant.selection.toutFiltre, selected: vivants, exclus: restauree.exclus });
-          } else {
+          } else if (nouvelEnsemble) {
             courant.onReduite?.(null);
             courant.onSelection({
               toutFiltre: courant.selection.toutFiltre,
@@ -147,12 +197,18 @@ export function useContactsFiltres(opts: {
           setEnCours(false); // erreur silencieuse : on garde l'affichage précédent
         }
       })();
-    }, DELAI_FILTRES_MS);
+    }, delai);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tenantId, filtres, actif]);
+  }, [tenantId, filtres, actif, page, taille]);
 
-  return { contacts, total, enCours };
+  /**
+   * CHANGER DE TAILLE REPART DE LA PREMIÈRE PAGE, comme dans le mini-CRM : passer de 100 à 20 sur la page 4
+   * montrerait la dernière page en annonçant la première.
+   */
+  const changerTaille = (n: TaillePage): void => { setTaille(n); setPage(0); };
+
+  return { contacts, total, enCours, page, taille, changerPage: setPage, changerTaille };
 }
 
 /**
@@ -185,7 +241,13 @@ export function ListeDestinataires({
   const filtresPoses = filtersActive(filtres);
 
   const basculer = (id: string): void => onSelection(basculerContact(selection, id));
-  const toutesCochees = selection.toutFiltre || (contacts.length > 0 && contacts.every((c) => estRetenu(selection, c.id)));
+  /**
+   * LA CASE D'EN-TÊTE DIT L'ÉTAT DE LA PAGE AFFICHÉE, et rien d'autre.
+   *
+   * ⚠️ ELLE LISAIT `selection.toutFiltre` EN PREMIER (2026-11-30) : vrai tant que décocher l'en-tête vidait TOUT,
+   * faux depuis qu'il n'exclut que cette page. Elle restait cochée au-dessus d'une page qu'on venait de retirer.
+   */
+  const pageCochee = contacts.length > 0 && contacts.every((c) => estRetenu(selection, c.id));
 
   return (
     <div className="w-full">
@@ -212,8 +274,9 @@ export function ListeDestinataires({
         </span>
         {total !== null && total > contacts.length && (
           <>
-            <span className="text-ink-500">{t(`${contacts.length} affichés sur ${total} au total`, `${contacts.length} shown of ${total} total`)}</span>
-            {/* « Tout sélectionner » retient l'INTENTION : aucun identifiant n'est rapatrié. */}
+            {/* Le compte des lignes affichées a déménagé dans le pied de liste (« 1 à 20 sur 412 ») : le garder ici
+                aurait donné deux endroits qui disent la même chose, dont un à tenir à jour à la main.
+                « Tout sélectionner » retient l'INTENTION : aucun identifiant n'est rapatrié. */}
             <button
               type="button"
               onClick={() => onSelection(selectionTout())}
@@ -236,8 +299,8 @@ export function ListeDestinataires({
       {selection.toutFiltre && (
         <div data-testid="campagne-cible-filtre" className="mb-2 rounded-controle border border-brand-200 bg-brand-50 px-3 py-2 text-xs text-brand-800">
           {t(
-            `Les ${retenus} contacts qui correspondent aux filtres sont visés, y compris ceux qui ne sont pas affichés ci-dessous. Décocher une ligne l’exclut.`,
-            `All ${retenus} contacts matching the filters are targeted, including those not shown below. Unticking a row excludes it.`,
+            `Les ${retenus} contacts qui correspondent aux filtres sont visés, y compris ceux qui ne sont pas affichés ci-dessous. Décocher une ligne, ou une page entière, l’exclut.`,
+            `All ${retenus} contacts matching the filters are targeted, including those not shown below. Unticking a row, or a whole page, excludes it.`,
           )}
         </div>
       )}
@@ -246,19 +309,20 @@ export function ListeDestinataires({
         Liste des contacts correspondants : cocher/décocher affine la sélection.
         ⚠️ LA CASE D'EN-TÊTE EST HORS DE `destinataires-liste`, et c'est voulu : les e2e y désignent les lignes par leur
         rang (`getByRole('checkbox').first()`), une case de plus en tête les décalerait toutes. Même règle que l'en-tête
-        du mini-CRM (`basculerLignesAffichees`) : cochée, elle décoche les lignes affichées ; décochée, elle les coche,
-        « Tout sélectionner (N) » restant le seul chemin vers le total serveur.
+        du mini-CRM, et la MÊME fonction (`basculerLignesAffichees`) : cochée, elle décoche les lignes de CETTE page ;
+        décochée, elle les coche ; les autres pages ne bougent pas, « Vider » reste le geste qui remet tout à zéro et
+        « Tout sélectionner (N) » le seul chemin vers le total serveur.
       */}
       <div className="rounded-controle border border-ink-200">
         {contacts.length > 0 && (
           <label className="flex cursor-pointer items-center gap-2 border-b border-ink-200 bg-ink-50 px-2.5 py-1.5" data-testid="destinataires-tout">
             <input
               type="checkbox"
-              checked={toutesCochees}
+              checked={pageCochee}
               onChange={() => onSelection(basculerLignesAffichees(selection, contacts.map((c) => c.id)))}
               className="accent-brand-500"
             />
-            <span className="text-xs font-medium text-ink-700">{toutesCochees ? t('Tout décocher', 'Untick all') : t('Tout cocher', 'Tick all')}</span>
+            <span className="text-xs font-medium text-ink-700">{pageCochee ? t('Décocher cette page', 'Untick this page') : t('Cocher cette page', 'Tick this page')}</span>
           </label>
         )}
         <div className="max-h-[22rem] divide-y divide-ink-100 overflow-y-auto" data-testid="destinataires-liste">
@@ -282,6 +346,17 @@ export function ListeDestinataires({
           )}
         </div>
       </div>
+      {/* LE PIED DE LISTE, le MÊME que celui du mini-CRM (`@/components/Pagination`). `nommerLesPages` : ses pas
+          s'appellent ici « Page d'avant » et « Page d'après », parce que l'assistant a déjà son « Suivant ». */}
+      <Pagination
+        taille={page.taille}
+        page={page.page}
+        affiches={contacts.length}
+        total={total}
+        onTaille={page.changerTaille}
+        onPage={page.changerPage}
+        nommerLesPages
+      />
       <p className="mt-1 text-xs text-ink-500">{t('Les contacts opt-out sont ignorés automatiquement pour le marketing.', 'Opted-out contacts are automatically skipped for marketing.')}</p>
     </div>
   );
