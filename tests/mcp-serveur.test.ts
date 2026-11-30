@@ -1074,6 +1074,11 @@ describe('serveur MCP : cohérence du catalogue', () => {
       refresh_whatsapp_forms: [true, true, true],
       publish_whatsapp_form: [true, false, false],
       delete_whatsapp_form: [true, false, true],
+      // Les automations (B10, livraison 7d) : une automation de plus à chaque création ; une modification d'une automation
+      // allumée prépare un nouveau oui à chaque appel ; une suppression ne se refait pas. Rien ne sort de l'espace.
+      create_automation: [true, false, false],
+      update_automation: [true, false, false],
+      delete_automation: [true, true, false],
       // La suppression en masse (2026-10-26) : l'aperçu n'efface rien et prépare un nouveau oui à chaque appel ; le clic
       // efface (B8), l'outil rend toujours le même bilan et une reprise n'efface que ce qui reste ; la purge retire les
       // contacts de la liste de l'agent de Meta, chez Meta.
@@ -1318,6 +1323,8 @@ const FONCTION_DES_OUTILS: Readonly<Record<string, string>> = {
   // Les formulaires WhatsApp (CSM, B10, livraison 7c) : la fonction de l'écran Formulaires, celle des scénarios.
   list_whatsapp_forms: 'scenarios', get_whatsapp_form: 'scenarios', create_whatsapp_form: 'scenarios', update_whatsapp_form: 'scenarios',
   duplicate_whatsapp_form: 'scenarios', refresh_whatsapp_forms: 'scenarios', publish_whatsapp_form: 'scenarios', delete_whatsapp_form: 'scenarios',
+  // Les automations (CSM, B10, livraison 7d) : la fonction console, comme leur écran, fermé en Free.
+  list_automations: 'console', create_automation: 'console', update_automation: 'console', delete_automation: 'console',
 };
 
 describe('serveur MCP : les outils et l’offre (lot 6, B2a)', () => {

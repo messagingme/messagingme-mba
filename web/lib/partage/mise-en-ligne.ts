@@ -21,7 +21,7 @@ export const TYPES_ACTION = ['publier', 'restaurer', 'repondeur'] as const;
  * `revoke_authorized_app`, `invite_member`, `set_member_role`, `set_member_disabled`, `remove_member`, `set_number_link`,
  * `disconnect_number`, `update_incoming_webhook`, `delete_incoming_webhook`, `set_incoming_webhook_secret`,
  * `delete_email_account`, `update_email_template`, `delete_email_template`, `publish_whatsapp_form`,
- * `delete_whatsapp_form`), jamais par
+ * `delete_whatsapp_form`, `update_automation`), jamais par
  * `propose_go_live`, et chacun est SEUL dans sa mise en ligne.
  */
 export const TYPES_ENVOI = [
@@ -32,6 +32,7 @@ export const TYPES_ENVOI = [
   'configuration_webhook', 'suppression_webhook', 'retrait_secret_webhook',
   'suppression_boite_email', 'modification_modele_email', 'suppression_modele_email',
   'publication_formulaire', 'retrait_formulaire',
+  'configuration_automation',
 ] as const;
 export type TypeAction = (typeof TYPES_ACTION)[number] | (typeof TYPES_ENVOI)[number];
 
@@ -105,6 +106,8 @@ export type ResultatAction =
   }
   /** Les formulaires WhatsApp (B10, livraison 7c) : un formulaire publié ou retiré par CETTE exécution, ou déjà. */
   | { ok: true; etat: 'formulaire_publie' | 'formulaire_deja_publie' | 'formulaire_retire' | 'formulaire_deja_retire' }
+  /** Une automation allumée ou changée (B10, livraison 7d) par CETTE exécution, ou déjà dans le réglage montré. */
+  | { ok: true; etat: 'automation_modifiee' | 'automation_deja_modifiee' }
   /**
    * Un refus. `url` : la facture d'un paiement qui attend (une carte qui demande une authentification), en https, que
    * l'administrateur règle sur sa page ; redemander un bouton facturerait l'ajout une seconde fois.

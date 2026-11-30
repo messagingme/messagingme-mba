@@ -5,6 +5,59 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-11-30 : CSM virtuel, lot I (B10, livraison 7d) : les automations depuis Claude, allumées au clic d'un admin
+
+Plan : `docs/superpowers/plans/2026-11-26-csm-lot1-i-reste-du-lot.md`, livraison 7, quatrième de ses sept temps. La 7c
+(les formulaires WhatsApp) est en production depuis l'après-midi, avec son correctif `a519d72f4`, son essai réel fait sur
+la SANDBOX.
+
+**La décision.** Une automation allumée lance son scénario à chaque événement (un mot-clé, un premier message, une
+étiquette, une publicité, une date, une action de l'agent, une analyse, un risque) : elle écrit à de vrais contacts sans
+relecture, et une date la déclenche pour toute une population, que seul son plafond horaire borne. Seul l'allumage la
+fait partir. L'allumer, comme tout changement d'une automation qui reste allumée (son nom mis à part), passe donc au oui
+d'un admin ; la créer (toujours éteinte), l'éteindre, la renommer, régler une automation éteinte et la supprimer sont
+directs. La case d'accord marketing ne passe jamais par Claude, et Claude ne change ni le déclencheur ni le scénario d'une
+automation attestée : l'accord a été attesté pour eux. Fonction `console`, comme l'écran, fermé en Free.
+
+**Les gestes de l'écran, extraits.** `creerAutomation`, `jugerModificationAutomation`, `modifierAutomation`,
+`supprimerAutomation` et `lireAutomations` (`src/http/automations.ts`) servent les routes, les outils et le oui ; les
+réponses des routes ne changent pas (les 52 tests de l'écran, inchangés, passent). `src/automation/reglage.ts` dit ce que
+Claude règle d'une automation, quand un changement passe au oui (`changementAuOui`) et quand il changerait la portée
+d'une attestation (`refusPorteeAttestee`).
+
+**Au oui.** Une action neuve, `configuration_automation`. La page dit en mots ce qui déclenche l'automation, avec le
+vocabulaire de l'écran (le champ d'une date par son libellé, une action par son nom et celui de son agent, chaque filtre
+d'analyse) ; le scénario lancé, et s'il n'est pas publié ; son bloc de départ, par son nom ; le nombre de ses conditions ;
+l'anti-rebond et le plafond horaire que le moteur appliquera (le délai par défaut propre à chaque déclencheur, un rappel
+de date qui part une fois par date) ; l'attestation marketing et l'avertissement de fenêtre de l'écran ; allumée en
+changeant son réglage, ce qui change aussi. Le clic rejoue le relevé, puis écrit le réglage MONTRÉ, entier, par la
+fonction de l'écran ; une reprise qui le trouve en place ne réécrit rien ; la limite d'automations allumées de l'offre
+se dit au clic.
+
+**Hors du oui, une écriture de Claude éteint.** Allumée, seul son nom change ; sinon l'écriture porte `enabled: false` :
+composée avec un clic du oui ou un autre appel, elle ne laisse jamais allumée une automation que personne n'a jugée. Seuls
+les champs changés sont jugés, comme par l'écran.
+
+**La relecture indépendante : aucun rouge, six jaunes ; cinq corrigés avant le push.** Le plus utile : éteindre depuis
+Claude était refusé quand le champ de la date ou l'action d'agent avait disparu, l'outil réécrivant le réglage entier et
+le rejugeant, alors que le balayage des dates lit les fiches et que l'automation continuait d'envoyer ; l'écriture
+directe ne porte plus que les champs changés, et éteint. Les autres : la portée d'une attestation ne change plus depuis
+Claude ; la page nomme le bloc de départ ; deux phrases du plan disaient autre chose que le code (la fonction d'offre,
+les conditions) ; le faux dépôt des mises en ligne gardait les actions par copie d'objet, et passe désormais par un
+aller-retour JSON, comme le jsonb (les 619 tests des oui existants le tiennent). Reste au `todo.md` la bascule de la
+console, qui allume ce qui est en base sans vérifier que rien n'a changé depuis ce qu'elle a montré.
+
+Cinq routes des automations quittent les `aFaire` de la parité ; les tarifs comptent 205 outils dans les formules Pro et
+Business, 206 dans l'offre Entreprise. Aucune migration.
+
+Preuves : 42 mutations nommées, toutes rouges. Au premier passage, les 37 d'alors l'étaient toutes ; parmi celles des
+correctifs de la relecture, une s'est révélée équivalente (la relecture des formes dans l'outil, que l'écriture directe
+et le relevé du oui refont) et a été retirée. Dans la copie de travail : typecheck et lint, l'auto-attaque (2 421
+sondes), la suite racine entière et celle de la console. Le worker et l'API, démarrés dans une copie réduite au contenu
+de l'image, ne s'arrêtent qu'à la base absente. L'essai réel suit le déploiement, sur la SANDBOX : créer depuis Claude
+une automation sur un mot-clé, préparer son allumage (clic de Julien), écrire le mot-clé depuis le numéro d'essai de
+Julien et voir le scénario partir, puis l'éteindre et la supprimer depuis Claude.
+
 ## 2026-11-30 : incident, les workers bouclent au démarrage sur l'image de la 7c (un import hors de l'image)
 
 **Ce qui s'est passé.** Le déploiement de la 7c (`7e89b91d2`, run 46432370664) a échoué à son étape « Les workers passent

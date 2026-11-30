@@ -230,6 +230,18 @@ export const CHAMPS: Readonly<Record<string, Corps>> = {
   'POST /email/templates': { schema: templateCreate },
   'PATCH /email/templates/:id': { schema: templatePatch },
   'DELETE /email/templates/:id': SANS_CORPS,
+  // Les automations (B10, livraison 7d).
+  'POST /automations': {
+    aLaMain: 'le réglage, lu sans schéma par `parseBody` (`creerAutomation`) : create_automation le prend en snake_case (trigger_kind, '
+      + 'trigger_config, scenario_id, cooldown_seconds), toujours éteint (update_automation l’allume au clic d’un admin) ; ni '
+      + 'conditionGroup ni startNodeId, que l’écran ne règle pas, ni accordMarketing, la case qui atteste au nom de l’admin qui la coche dans la console',
+  },
+  'PATCH /automations/:id': {
+    aLaMain: 'le réglage partiel, lu sans schéma par `parseBody` (`modifierAutomation`) : update_automation le prend en snake_case '
+      + '(enabled, trigger_kind, trigger_config, scenario_id, cooldown_seconds), l’allumage et tout changement d’une automation allumée '
+      + 'au clic d’un admin ; ni conditionGroup, ni startNodeId, ni accordMarketing, comme create_automation',
+  },
+  'DELETE /automations/:id': SANS_CORPS,
 
   // Les widgets
   'POST /widgets': { schema: creationWidget, valeursAbsentes: { devenir: DEVENIR_AGENT } },

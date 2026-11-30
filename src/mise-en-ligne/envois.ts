@@ -36,6 +36,19 @@ import { ecransLisibles, refusDeMetaFormulaire, type ConditionLisible, type Ecra
 import { WHATSAPP_OPTIN_FIELD_KEY } from '../crm/fields';
 import { libelleDEcran, libelleFinal, type FlowFieldType } from '../meta/flow-json';
 import type { FlowRow } from '../flow/store.pg';
+import {
+  RAYON_DE_L_ECRAN, avertir, jugerModificationAutomation, lireChangementsAutomation, modifierAutomation, type AutomationRouteDeps,
+} from '../http/automations';
+import {
+  changementAuOui, memeReglage as memeReglageAutomation, reglageApres, reglageDe, refusPorteeAttestee, type ReglageAutomation,
+} from '../automation/reglage';
+import { nomDuBloc } from '../workflow/aller-a';
+import { antiRebondParDefaut, type AutomationTriggerKind } from '../automation/match';
+import { coerceConfigAvantDate } from '../automation/avant-date';
+import { champFiche } from '../crm/champs-fiche';
+import type { ActionDeLEspace } from '../agent/actions.pg';
+import type { ConditionGroup } from '../workflow/conditions';
+import type { WorkflowGraph } from '../workflow/graph';
 import { createHash } from 'node:crypto';
 import type { PgEmailAccountStore } from '../email/account-store.pg';
 import type { PgEmailTemplateStore } from '../email/template-store.pg';
@@ -195,6 +208,20 @@ export interface DepsEnvoisAuOui {
     messagesInteractifsDuFormulaire: FlowRouteDeps['messagesInteractifsDuFormulaire'];
   };
   /**
+   * Les automations (B10, livraison 7d) : les MÊMES dépendances que l'écran Automation (`AutomationRouteDeps`, son dépôt
+   * passé entier : ses méthodes lisent `this`), pour les MÊMES contrôles et la MÊME écriture (`jugerModificationAutomation`,
+   * `modifierAutomation`) ; le scénario lancé (son nom, son graphe publié, vide s'il ne l'a jamais été) et les champs de
+   * l'espace, pour nommer une date, par les MÊMES dépôts que le Builder et la fiche ; les défauts de l'instance que le moteur
+   * applique (l'anti-rebond, le plafond horaire).
+   */
+  automations: {
+    route: AutomationRouteDeps;
+    scenario(tenantId: string, id: string): Promise<{ nom: string; graphe: WorkflowGraph } | null>;
+    champs(tenantId: string): Promise<Array<{ key: string; label: string }>>;
+    antiRebondParDefautS: number;
+    plafondParHeure: number;
+  };
+  /**
    * Les révocations du compte (B10, livraison 6b) : les MÊMES dépôts que les pages Clés d'API et Applications autorisées
    * (`PgApiKeyStore`, `PgOauthStore`, passés entiers : leurs méthodes lisent `this`), et le MÊME journal.
    */
@@ -302,6 +329,11 @@ export type DemandeEnvoi =
   | { type: 'suppression_modele_email'; modele: string }
   | { type: 'publication_formulaire'; formulaire: string }
   | { type: 'retrait_formulaire'; formulaire: string }
+  /**
+   * Les automations (B10, livraison 7d) : allumer une automation, ou changer une automation qui reste allumée, son nom mis
+   * à part (`changementAuOui`). `changements` : le corps partiel, sous les noms de la route de l'écran.
+   */
+  | { type: 'configuration_automation'; automation: string; changements: Record<string, unknown> }
   | DemandeIndividuelle;
 
 /** Ce qui est gardé, montré, et ce qui partira tel quel. */
@@ -437,6 +469,19 @@ export type EnvoiGarde =
   }
   /** Un formulaire publié retiré (Meta le déprécie), et les scénarios qui l'envoient. */
   | { type: 'retrait_formulaire'; nom: string; formulaire: string; formulaireNom: string; scenarios: string[] }
+  /**
+   * Une automation allumée, ou changée en restant allumée (B10, livraison 7d) : le réglage JUGÉ entier (`reglage`, ce que le
+   * clic écrit) ; ce que la page en dit (le déclencheur en mots, le scénario lancé, l'anti-rebond et le plafond que le
+   * moteur appliquera, l'attestation marketing, l'avertissement de fenêtre de l'écran) ; et ce que Claude ne règle pas, relu
+   * (le bloc de départ, les conditions). Tout entre dans l'empreinte : une automation changée depuis rend le clic caduc.
+   */
+  | {
+    type: 'configuration_automation'; nom: string; automation: string; automationNom: string; changements: Record<string, unknown>;
+    reglage: ReglageAutomation; allumage: boolean; change: string[]; declencheur: string; scenarioNom: string; publie: boolean;
+    startNodeId: string | null; depart: string | null; conditionGroup: ConditionGroup | null;
+    antiRebond: { secondes: number; parDefaut: boolean } | null;
+    plafondParHeure: number; attestation: { email: string | null; le: string } | null; avertissement: string | null;
+  }
   | EnvoiIndividuelGarde;
 
 /** Les quantités de l'offre qu'un pas change (B10, livraison 6a), chacune par la fonction de son écran. */
@@ -470,6 +515,7 @@ const TYPES_D_ENVOI: ReadonlySet<string> = new Set([
   'configuration_webhook', 'suppression_webhook', 'retrait_secret_webhook',
   'suppression_boite_email', 'modification_modele_email', 'suppression_modele_email',
   'publication_formulaire', 'retrait_formulaire',
+  'configuration_automation',
 ]);
 export const estDemandeEnvoi = (d: { type: string }): d is DemandeEnvoi => TYPES_D_ENVOI.has(d.type);
 export const estEnvoiGarde = (g: { type: string }): g is EnvoiGarde => TYPES_D_ENVOI.has(g.type);
@@ -523,6 +569,11 @@ export async function releverEnvoi(
     return d.type === 'publication_formulaire'
       ? releverPublicationFormulaire(deps, tenant, d.formulaire)
       : releverRetraitFormulaire(deps, tenant, d.formulaire);
+  }
+  if (d.type === 'configuration_automation') {
+    // L'écran Automation est un module de la console, fermé en Free : relu au clic aussi (`fonctionDe`).
+    if (!fonctions.has('console')) return refusFonction('console');
+    return releverConfigurationAutomation(deps, tenant, d.automation, d.changements);
   }
   if (d.type === 'campagne') {
     // Les campagnes sont une fonction de la console (Pro et au-delà), comme le bouton « Lancer » : relue au clic aussi.
@@ -1417,6 +1468,210 @@ async function executerFormulaire(
   }
 }
 
+const AUTOMATION_INTROUVABLE = 'automation introuvable dans cet espace (list_automations)';
+/** Ce que la page nomme d'un réglage d'automation qui change, dans l'ordre où elle le dit (l'allumage a sa propre phrase). */
+const CHAMPS_DE_L_AUTOMATION: ReadonlyArray<readonly [keyof ReglageAutomation, string]> = [
+  ['name', 'son nom'], ['triggerKind', 'son déclencheur'], ['triggerConfig', 'le réglage de son déclencheur'],
+  ['workflowId', 'le scénario lancé'], ['cooldownSeconds', 'l’anti-rebond'],
+];
+/**
+ * Une valeur telle qu'elle reviendra de la base : un membre `undefined` n'y survit pas, et l'empreinte rejouée au clic ne
+ * reconnaîtrait plus ce qui a été montré.
+ */
+const commeEnBase = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
+
+/**
+ * Le changement relu (B10, livraison 7d) : l'automation existe DANS l'espace et dans le rayon de l'écran, le changement la
+ * laisse allumée (sinon il se fait directement) et le réglage ENTIER qu'il donne passe les MÊMES contrôles que l'écran
+ * (`jugerModificationAutomation`). Puis ce que la page en dira, relu au même moment.
+ */
+async function releverConfigurationAutomation(
+  deps: DepsEnvoisAuOui, tenant: string, automation: string, changements: Record<string, unknown>,
+): Promise<Issue<EnvoiGarde>> {
+  const d = deps.automations;
+  const actuel = estUuid(automation) ? await d.route.automations.getById(automation, tenant, RAYON_DE_L_ECRAN) : null;
+  if (!actuel) return refus(404, AUTOMATION_INTROUVABLE);
+  const lus = lireChangementsAutomation(changements);
+  if (!lus.ok) return lus;
+  const reglage = reglageApres(actuel, lus.valeur);
+  if (!changementAuOui(actuel, reglage)) return refus(409, 'ce changement ne fait rien partir : il se fait directement (update_automation)');
+  const attestee = refusPorteeAttestee(actuel, reglage);
+  if (attestee !== null) return refus(409, attestee);
+  if (!estUuid(reglage.workflowId)) return refus(400, SCENARIO_INCONNU);
+  // 🔴 Les MÊMES contrôles que l'écran, sur le réglage ENTIER que le clic écrira.
+  const juge = await jugerModificationAutomation(d.route, tenant, automation, reglage);
+  if (!juge.ok) return juge;
+  const scenario = await d.scenario(tenant, reglage.workflowId);
+  if (!scenario) return refus(400, SCENARIO_INCONNU);
+  const cfg = reglage.triggerConfig;
+  const action = reglage.triggerKind === 'agent_action'
+    ? (await d.route.actionsDeLEspace(tenant)).find((a) => a.id === cfg.actionId) ?? null
+    : null;
+  const champ = reglage.triggerKind === 'avant_date' ? (await d.champs(tenant)).find((c) => c.key === cfg.fieldKey)?.label ?? null : null;
+  const avant = reglageDe(actuel);
+  return {
+    ok: true,
+    valeur: {
+      type: 'configuration_automation', nom: actuel.enabled ? 'une automation modifiée' : 'une automation allumée', automation,
+      automationNom: actuel.name, changements, reglage, allumage: !actuel.enabled,
+      change: CHAMPS_DE_L_AUTOMATION.filter(([k]) => canonique(reglage[k]) !== canonique(avant[k])).map(([, n]) => n),
+      declencheur: declencheurEnMots(reglage.triggerKind, cfg, { action, champ }),
+      scenarioNom: scenario.nom, publie: scenario.graphe.nodes.length > 0,
+      startNodeId: actuel.startNodeId, conditionGroup: commeEnBase(actuel.conditionGroup),
+      // Le bloc de départ par son nom, dans la version publiée : celle que l'automation lance.
+      depart: departNomme(scenario.graphe, actuel.startNodeId),
+      // Le moteur n'applique pas d'anti-rebond à un rappel de date : il part une fois par date (`antiRebondParDefaut`).
+      antiRebond: reglage.triggerKind === 'avant_date'
+        ? null
+        : reglage.cooldownSeconds !== null
+          ? { secondes: reglage.cooldownSeconds, parDefaut: false }
+          : { secondes: antiRebondParDefaut(reglage.triggerKind, d.antiRebondParDefautS), parDefaut: true },
+      plafondParHeure: actuel.maxFiresPerHour ?? d.plafondParHeure,
+      attestation: actuel.accordMarketing ? { email: actuel.accordMarketing.email, le: actuel.accordMarketing.le.toISOString() } : null,
+      avertissement: avertir(reglage.triggerKind, actuel.startNodeId, scenario.graphe),
+    },
+  };
+}
+
+/**
+ * Allumer ou changer une automation, par la MÊME fonction que l'écran (`modifierAutomation`, qui rejuge le réglage). Un
+ * réglage déjà en place le dit, sans rien réécrire. 🔴 Puis le relevé REJOUÉ (une reprise ne repasse pas par celui du
+ * clic) : tout ce que la page a montré doit être encore vrai, sinon rien n'est fait ; et le réglage écrit est celui MONTRÉ,
+ * entier, jamais le corps partiel refusionné sur un état relu (la leçon de 7a).
+ */
+async function executerAutomation(
+  deps: DepsEnvoisAuOui, tenant: string, g: Extract<EnvoiGarde, { type: 'configuration_automation' }>,
+): Promise<ResultatAction> {
+  const actuel = await deps.automations.route.automations.getById(g.automation, tenant, RAYON_DE_L_ECRAN);
+  if (!actuel) return { ok: false, code: 'not_found', message: 'l’automation n’existe plus : ce bouton n’a rien fait' };
+  // Le nom à part : écrit par l'exécution coupée puis renommé depuis, le réglage montré est bien celui en place.
+  if (memeReglageAutomation(reglageDe(actuel), g.reglage)) return { ok: true, etat: 'automation_deja_modifiee' };
+  const releve = await releverConfigurationAutomation(deps, tenant, g.automation, g.changements);
+  if (!releve.ok || canonique(releve.valeur) !== canonique(g)) {
+    return { ok: false, code: 'modifiee', message: 'l’automation a changé depuis votre clic : ce bouton n’a rien fait. Demandez à Claude un nouveau bouton.' };
+  }
+  try {
+    const r = await modifierAutomation(deps.automations.route, tenant, g.automation, g.reglage, undefined);
+    return r.ok ? { ok: true, etat: 'automation_modifiee' } : { ok: false, code: r.statut === 404 ? 'not_found' : 'refuse', message: r.erreur };
+  } catch (err) {
+    // Allumée, elle compte dans la limite d'automations de l'offre (`verifierPlaceAutomation`, posée par le dépôt).
+    if (err instanceof LimiteOffreError) {
+      const l = corpsRefusLimite(err);
+      return { ok: false, code: l.code, message: l.error };
+    }
+    throw err;
+  }
+}
+
+/** Le bloc de départ d'une automation, nommé comme l'écran le montre ; `null` s'il manque à la version publiée. */
+function departNomme(graphe: WorkflowGraph, id: string | null): string | null {
+  const bloc = id === null ? undefined : graphe.nodes.find((n) => n.id === id);
+  return bloc ? nomDuBloc(bloc) : null;
+}
+
+const RESSENTI: Readonly<Record<string, string>> = { negatif: 'négatif', neutre: 'neutre', positif: 'positif' };
+
+/** Un filtre de la dernière analyse, en mots : le libellé du champ, puis ce qu'il doit dire. */
+function filtreDAnalyseEnMots(f: unknown): string {
+  const o = (f !== null && typeof f === 'object' ? f : {}) as Record<string, unknown>;
+  const cle = typeof o.cle === 'string' ? o.cle : '';
+  const champ = nomSur(champFiche(cle)?.libelle[0] ?? cle);
+  const v = typeof o.valeur === 'string' ? o.valeur : '';
+  switch (o.op) {
+    case 'in': return `${champ} est ${v.split(',').map((s) => nomSur(s.trim())).join(' ou ')}`;
+    case 'gte': return `${champ} vaut au moins ${v}`;
+    case 'lte': return `${champ} vaut au plus ${v}`;
+    case 'is_true': return `${champ} est oui`;
+    case 'is_false': return `${champ} est non`;
+    case 'empty': return `${champ} est vide`;
+    case 'not_empty': return `${champ} est renseigné`;
+    default: return `${champ} (${String(o.op)})`;
+  }
+}
+
+/**
+ * Ce qui déclenche une automation, en mots (B10, livraison 7d), avec le vocabulaire de l'écran Automation. Chaque nom saisi
+ * passe par `nomSur` : un mot-clé, une étiquette ou un nom d'action ne ferment pas la citation.
+ */
+function declencheurEnMots(
+  kind: AutomationTriggerKind, cfg: Record<string, unknown>, noms: { action: ActionDeLEspace | null; champ: string | null },
+): string {
+  switch (kind) {
+    case 'keyword': {
+      const mots = (Array.isArray(cfg.keywords) ? cfg.keywords : []).map((k) => String(k ?? '').trim()).filter((k) => k !== '');
+      const debut = cfg.mode === 'equals' ? 'un message du contact exactement égal à' : 'un message du contact qui contient';
+      return `${debut} ${mots.map(nomSur).join(' ou ')} (majuscules et accents ignorés)`;
+    }
+    case 'new_contact': return 'le premier message d’un nouveau contact';
+    case 'tag_added': return `l’étiquette ${nomSur(String(cfg.tag ?? ''))} posée sur un contact`;
+    case 'conversation_analyzed': {
+      const ressenti = typeof cfg.sentiment === 'string' && cfg.sentiment !== '' ? `, avec un ressenti ${RESSENTI[cfg.sentiment] ?? cfg.sentiment}` : '';
+      const resolue = cfg.unresolvedOnly === true ? ', quand la demande n’est pas résolue' : '';
+      const filtres = Array.isArray(cfg.filtres) && cfg.filtres.length > 0 ? `, si l’analyse dit aussi : ${cfg.filtres.map(filtreDAnalyseEnMots).join(' ; ')}` : '';
+      return `l’analyse d’une conversation${ressenti}${resolue}${filtres}`;
+    }
+    case 'analyse_devient': return `la dernière analyse d’un contact qui devient : ${filtreDAnalyseEnMots(cfg)}`;
+    case 'avant_date': {
+      const c = coerceConfigAvantDate(cfg);
+      const champ = nomSur(noms.champ ?? String(cfg.fieldKey ?? ''));
+      if (c === null) return `une date du champ ${champ}`;
+      return `${pluriel(c.delai, c.unite.replace(/s$/, ''))} ${c.sens === 'apres' ? 'après' : 'avant'} la date du champ ${champ} d’un contact`;
+    }
+    case 'ctwa_ad':
+      return typeof cfg.adId === 'string' && cfg.adId.trim() !== ''
+        ? `l’arrivée d’un contact par la publicité WhatsApp ${nomSur(cfg.adId)}`
+        : 'l’arrivée d’un contact par une publicité WhatsApp, quelle qu’elle soit';
+    case 'risque_eleve': return 'le passage d’un contact en risque élevé de désengagement';
+    case 'agent_action':
+      return noms.action ? `l’action ${nomSur(noms.action.nom)} de l’agent IA ${nomSur(noms.action.agent)}` : 'une action d’agent IA supprimée';
+    case 'hubspot_deal_stage':
+      return typeof cfg.stageLabel === 'string' && cfg.stageLabel.trim() !== ''
+        ? `un deal HubSpot qui atteint l’étape ${nomSur(cfg.stageLabel)}`
+        : 'un deal HubSpot qui atteint l’étape choisie';
+    case 'webhook': return 'un appel de son webhook entrant';
+  }
+}
+
+/** Ce que l'automation fera dès le clic (B10, livraison 7d) : ce qui la déclenche, ce qu'elle lance, ce qui la borne. */
+function recapitulatifAutomation(g: Extract<EnvoiGarde, { type: 'configuration_automation' }>): string[] {
+  const nom = nomSur(g.reglage.name);
+  const lignes = [
+    g.allumage
+      ? `L’automation ${nom} s’allume dès votre clic : elle lancera son scénario toute seule, sans autre relecture.`
+      : `L’automation ${nom} reste allumée, et change dès votre clic : ${g.change.join(', ')}.`,
+    `Ce qui la déclenche : ${g.declencheur}.`,
+    `Le scénario qu’elle lance, pour le contact concerné : ${nomSur(g.scenarioNom)}.`,
+  ];
+  // Allumée en changeant son réglage : la page dit aussi ce qui n'est plus comme avant, pas seulement l'état d'arrivée.
+  if (g.allumage && g.change.length > 0) lignes.splice(1, 0, `Ce qui change aussi : ${g.change.join(', ')}.`);
+  if (!g.publie) lignes.push('Ce scénario n’est pas publié : elle ne lance rien tant qu’il ne l’est pas.');
+  if (g.startNodeId !== null) {
+    lignes.push(g.depart !== null ? `Le scénario démarre au bloc ${nomSur(g.depart)}, pas à son début.` : 'Le scénario démarre à un bloc précis, pas à son début.');
+  }
+  if (g.conditionGroup !== null) {
+    const n = g.conditionGroup.clauses.length;
+    lignes.push(n === 1
+      ? 'Elle ne part que pour les contacts qui remplissent sa condition, posée hors de l’écran Automation.'
+      : g.conditionGroup.match === 'all'
+        ? `Elle ne part que pour les contacts qui remplissent ses ${n} conditions, posées hors de l’écran Automation.`
+        : `Elle ne part que pour les contacts qui remplissent au moins une de ses ${n} conditions, posées hors de l’écran Automation.`);
+  }
+  if (g.avertissement !== null) lignes.push(g.avertissement);
+  lignes.push(g.antiRebond === null
+    ? 'Pour un même contact, elle part une fois par date enregistrée.'
+    : g.antiRebond.secondes === 0
+      ? 'Aucun anti-rebond : chaque déclenchement relance le scénario, même pour un contact qui vient de le recevoir.'
+      : `Un même contact ne relance pas le scénario avant ${duree(g.antiRebond.secondes)}${g.antiRebond.parDefaut ? ' (le délai par défaut)' : ''}.`);
+  lignes.push(g.plafondParHeure > 0
+    ? `Au plus ${pluriel(g.plafondParHeure, 'déclenchement')} par heure : au-delà, les suivants de l’heure sont ignorés.`
+    : 'Aucun plafond horaire : rien ne borne le nombre de contacts qu’elle touche en une heure.');
+  if (g.attestation !== null) {
+    lignes.push(`Accord marketing attesté par ${g.attestation.email ?? 'un compte supprimé'} le ${dateDeParis(g.attestation.le)} : `
+      + 'chaque contact qu’elle touche est inscrit comme ayant donné son accord.');
+  }
+  return lignes;
+}
+
 /** Un texte saisi tel que la page le montre : sans saut de ligne, caractère invisible ni guillemet qui fermerait la citation. */
 const texteMontre = (t: string): string => t.replace(NOM_DEGUISE, ' ').replace(/\s{2,}/g, ' ').trim();
 const estDemiHaut = (c: number): boolean => c >= 0xd800 && c <= 0xdbff;
@@ -1748,6 +2003,7 @@ export function libelleEnvoi(g: EnvoiGarde): string {
   if (g.type === 'suppression_modele_email') return 'Supprimer le modèle';
   if (g.type === 'publication_formulaire') return 'Publier le formulaire';
   if (g.type === 'retrait_formulaire') return 'Retirer le formulaire';
+  if (g.type === 'configuration_automation') return g.allumage ? 'Allumer l’automation' : 'Modifier l’automation';
   const n = pluriel(g.etat.recipientCount, 'contact');
   if (g.reprise) return `Reprendre l’envoi à ${n}`;
   return g.etat.prevueLe === null ? `Envoyer à ${n}` : `Programmer l’envoi à ${n}`;
@@ -1992,6 +2248,7 @@ export function recapitulatifEnvoi(g: EnvoiGarde): string[] {
       'Le retrait ne se rattrape pas : un formulaire retiré ne revient pas.',
     ];
   }
+  if (g.type === 'configuration_automation') return recapitulatifAutomation(g);
   const e = g.etat;
   const modele = `le modèle « ${e.templateName} » (${e.templateLanguage}, ${e.category})`;
   const n = pluriel(e.recipientCount, 'contact');
@@ -2044,6 +2301,8 @@ export async function executerEnvoi(
   if (g.type === 'publication_formulaire' || g.type === 'retrait_formulaire') {
     return executerFormulaire(deps, tenant, g);
   }
+  // Les automations (B10, livraison 7d), par les gestes de l'écran Automation.
+  if (g.type === 'configuration_automation') return executerAutomation(deps, tenant, g);
   if (g.type === 'campagne') {
     const destinataires = g.etat.recipientCount;
     const etat = await deps.campagnes.repo.etatPourConfirmation(tenant, g.campagne);

@@ -296,6 +296,15 @@ de `features.md`. Reste, avec le prochain lot qui touche la page :
 - `web/app/securite/consentement/page.tsx` (vers la ligne 132) : le lien `/contacts?c=` ouvre la liste, la page des
   contacts ne lisant aucun paramètre (relevé en B0b).
 
+## 🟡 CSM virtuel, lot I (B10, livraison 7d, les automations depuis Claude) : ce qui reste de la relecture (2026-11-30, aucun rouge)
+
+- **La bascule de la console allume ce qui est en base, pas ce qu'elle a montré** (`web/app/automations/page.tsx`, la
+  bascule envoie `{ enabled: !a.enabled }`, optimiste, sans recharger la liste). Un changement fait entre-temps (par
+  Claude sur une automation éteinte, ou par un autre admin) part sans avoir été vu ; même fenêtre, plus courte, dans le
+  PATCH entre sa relecture et son écriture. Déjà possible entre deux admins, mais Claude, qu'une consigne glissée dans un
+  message peut atteindre, est un écrivain de plus. Correctif : la bascule envoie ce qu'elle a montré (`updatedAt` ou le
+  réglage canonique) et la route rend 409 s'il a changé.
+
 ## 🟡 CSM virtuel, lot I (B10, livraison 7c, les formulaires WhatsApp depuis Claude) : ce qui reste de la relecture (2026-11-30, aucun rouge)
 
 Huit des neuf jaunes sont corrigés avant le push (le brouillon de Meta réécrit depuis la ligne montrée avant la

@@ -25,6 +25,7 @@ import { PgDossierStore } from './dossiers/store.pg';
 import { ensureFieldByKey } from './crm/fields';
 import { PgPersistanceFormulaire } from './flow/persistence.pg';
 import type { DepsFormulairesMcp } from './mcp/outils-formulaires';
+import type { AutomationRouteDeps } from './http/automations';
 import { PgCampaignDraftStore } from './campaign/draft-store.pg';
 import { PgConfirmations } from './campaign/confirmation.pg';
 import type { CampaignRouteDeps } from './http/campaigns';
@@ -2235,6 +2236,23 @@ async function main(): Promise<void> {
       { numero: (x) => repo.getTenantPhoneNumberId(x), client: (x) => metaFactory.mbaClientForTenant(x) }, tenant, flowId),
   } satisfies DepsFormulairesMcp;
 
+  /**
+   * L'écran Automation (lot 1 du CSM virtuel, B10, livraison 7d) : UN câblage pour ses routes, les outils de Claude et le
+   * oui de mise en ligne, le dépôt passé entier (ses méthodes lisent `this`).
+   */
+  const depsAutomations = {
+    automations: automationStore,
+    // 🔴 Un tenant ne peut cibler que ses propres scénarios (même garde que la campagne workflow).
+    // Lecture par identifiant (tous rayons), puis comparaison : un scénario d'un autre rayon se refuse comme un inconnu.
+    scenarioDuRayon: async (wfId, tenant, rayon) => (await workflowStore.getById(wfId, tenant))?.rayon === rayon,
+    graphesPublies: (t, ids) => workflowStore.graphesPublies(t, ids),
+    // Le menu du déclencheur « action de l'agent IA » (plan du 2026-10-13).
+    actionsDeLEspace: (tenant) => new PgActionsAgent(pool).listerDeLEspace(tenant),
+    champsDeLEspace: (tenant) => fieldStore.list(tenant),
+    // Les déclencheurs nés d'une analyse ne se créent qu'où l'analyse tourne (spec offres v2, livraison 5).
+    analyseOuverte: async (tenant) => (await offres.offreDe(tenant)).droits.fonctions.has('analyse'),
+  } satisfies AutomationRouteDeps;
+
   const misesEnLigne: DepsMisesEnLigne = {
     store: new PgMisesEnLigne(pool),
     scenarios: workflowStore,
@@ -2292,6 +2310,18 @@ async function main(): Promise<void> {
       email: { comptes: emailAccounts, modeles: emailTemplates, resolver: emailResolver },
       // Les formulaires WhatsApp (B10, livraison 7c) : le MÊME câblage que l'écran Formulaires.
       formulaires: depsFormulaires,
+      // Les automations (B10, livraison 7d) : le MÊME câblage que l'écran Automation ; le scénario lancé, par le dépôt du
+      // Builder (son graphe publié) ; les champs, par celui de la fiche ; les défauts que le moteur applique.
+      automations: {
+        route: depsAutomations,
+        scenario: async (t, id) => {
+          const w = await workflowStore.getById(id, t);
+          return w && w.rayon === 'general' ? { nom: w.name, graphe: w.graph } : null;
+        },
+        champs: (t) => fieldStore.list(t),
+        antiRebondParDefautS: config.AUTOMATION_COOLDOWN_SECONDS,
+        plafondParHeure: config.AUTOMATION_MAX_FIRES_PER_HOUR,
+      },
     },
     audit: auditSink,
     maintenant: () => Date.now(),
@@ -3841,19 +3871,9 @@ async function main(): Promise<void> {
     },
     // Le dépôt lui-même : la route n'en appelle que `list`, `create`, `update` et `remove`, en méthodes.
     rcsMessages: rcsMessageStore,
-    // Automations : déclencher un scénario sur un événement (mot-clé, nouveau contact, tag ajouté).
-    automations: {
-      automations: automationStore,
-      // 🔴 Un tenant ne peut cibler que ses propres scénarios (même garde que la campagne workflow).
-      // Lecture par identifiant (tous rayons), puis comparaison : un scénario d'un autre rayon se refuse comme un inconnu.
-      scenarioDuRayon: async (wfId, tenant, rayon) => (await workflowStore.getById(wfId, tenant))?.rayon === rayon,
-      graphesPublies: (t, ids) => workflowStore.graphesPublies(t, ids),
-      // Le menu du déclencheur « action de l'agent IA » (plan du 2026-10-13).
-      actionsDeLEspace: (tenant) => new PgActionsAgent(pool).listerDeLEspace(tenant),
-      champsDeLEspace: (tenant) => fieldStore.list(tenant),
-      // Les déclencheurs nés d'une analyse ne se créent qu'où l'analyse tourne (spec offres v2, livraison 5).
-      analyseOuverte: async (tenant) => (await offres.offreDe(tenant)).droits.fonctions.has('analyse'),
-    },
+    // Automations : déclencher un scénario sur un événement (mot-clé, nouveau contact, tag ajouté). Le MÊME câblage que
+    // les outils de Claude et le oui (B10, livraison 7d).
+    automations: depsAutomations,
     /**
      * Automation > HubSpot (menu « Scénario », lot 6b) : les lignes d'étape, de rendez-vous et de scénarios lancés par un
      * workflow. Les magasins et l'exécuteur ENTIERS (leurs méthodes lisent `this`) ; les templates, la MÊME liste que le
@@ -4369,6 +4389,8 @@ async function main(): Promise<void> {
         email: { comptes: emailAccounts, modeles: emailTemplates, resolver: emailResolver, audit: auditSink },
         // Les formulaires WhatsApp (B10, livraison 7c) : le MÊME câblage que l'écran Formulaires et le oui.
         formulaires: depsFormulaires,
+        // Les automations (B10, livraison 7d) : le MÊME câblage que l'écran Automation et le oui.
+        automations: depsAutomations,
         // Le journal d'audit de l'espace (lot 1 du CSM virtuel, B0c) : le serveur MCP y trace chaque écriture réussie.
         journal: auditSink,
         // Les modèles (lot 13, domaine 3) : la MÊME création que `POST /v1/templates`, la MÊME liste que le catalogue. La

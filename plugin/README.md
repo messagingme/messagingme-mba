@@ -134,6 +134,7 @@ Each line leads to its page: the use case with its film and its code, or the doc
 - [The failed payment reminder, with the link to update the card.](https://app.messagingme.fr/en/use-cases/failed-payment-recovery/)
 - [A campaign to your contacts, prepared by Claude and launched with your yes.](https://app.messagingme.fr/en/developers/prepare-a-campaign/) (`find_contacts`, `prepare_campaign`, `launch_campaign`; Pro plan)
 - [A scenario described in one sentence, built by Claude from an approved template, then sent to a contact to try it.](https://console.messagingme.app/developers/mcp?lang=en#create_scenario) (`create_scenario`, `list_scenarios`, `send_scenario_to_contact`; Pro plan)
+- [Your automations: a keyword, a date or a tag starts a scenario, switched on at the click of an admin.](https://console.messagingme.app/developers/mcp?lang=en#create_automation) (`create_automation`, `update_automation`, `list_automations`; Pro plan)
 - [Your templates written by Claude and submitted to Meta, and the reason for a rejection.](https://console.messagingme.app/developers/api/templates?lang=en) (`create_template`, `get_template_status`)
 - [Your scenarios’ emails: their templates written by Claude, your mailboxes tested.](https://console.messagingme.app/developers/mcp?lang=en#create_email_template) (`create_email_template`, `update_email_template`, `test_email_account`; Pro plan)
 - [Your WhatsApp forms: built by Claude, published at the click of an admin who read every question.](https://console.messagingme.app/developers/mcp?lang=en#create_whatsapp_form) (`create_whatsapp_form`, `get_whatsapp_form`, `publish_whatsapp_form`; Pro plan)
@@ -191,6 +192,7 @@ The tools of the MCP server, by family:
 - **Webhooks**: `create_webhook_endpoint`, `list_webhook_endpoints`, `update_webhook_endpoint`, `delete_webhook_endpoint`, `send_test_event`, `get_webhook_deliveries`, `replay_webhook_delivery`, `list_incoming_webhooks`, `get_incoming_webhook`, `create_incoming_webhook`, `update_incoming_webhook`, `delete_incoming_webhook`, `set_incoming_webhook_secret`, `erase_incoming_webhook_payload`
 - **Email**: `list_email_accounts`, `update_email_account`, `delete_email_account`, `test_email_account`, `list_email_templates`, `create_email_template`, `update_email_template`, `delete_email_template`
 - **WhatsApp forms**: `list_whatsapp_forms`, `get_whatsapp_form`, `create_whatsapp_form`, `update_whatsapp_form`, `duplicate_whatsapp_form`, `refresh_whatsapp_forms`, `publish_whatsapp_form`, `delete_whatsapp_form`
+- **Automations**: `list_automations`, `create_automation`, `update_automation`, `delete_automation`
 - **Statistics**: `get_message_stats`, `get_campaign_stats`, `get_ai_stats`, `get_revenue_stats`
 <!-- outils:fin -->
 

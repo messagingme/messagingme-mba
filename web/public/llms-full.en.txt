@@ -5676,6 +5676,15 @@ Tools marked "OAuth connection required" act on behalf of a person: an API key d
 | publish_whatsapp_form | mcp:write OAuth connection required | Prepare publishing a WhatsApp form; nothing changes before an admin’s click. |
 | delete_whatsapp_form | mcp:write OAuth connection required | Delete a WhatsApp form draft; a published form is withdrawn at an admin’s click. |
 
+### Automations
+
+| Tool | Scope | What it does |
+| --- | --- | --- |
+| list_automations | mcp:read | The automations: what triggers them, the scenario they start, and the agent actions that can trigger them. |
+| create_automation | mcp:write OAuth connection required | Create an automation, always off: a trigger and the scenario it starts. |
+| update_automation | mcp:write OAuth connection required | Change an automation; turning it on, or changing one that is on, happens at the click of an admin. |
+| delete_automation | mcp:write OAuth connection required | Delete an automation; its scenario stays. |
+
 ### Statistics
 
 | Tool | Scope | What it does |

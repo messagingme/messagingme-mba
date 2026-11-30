@@ -6663,6 +6663,13 @@ chemin pour elle. Chacun devient un outil, qui appelle la fonction du bouton de 
   formulaire publié part vers un contact : sa publication (`publish_whatsapp_form`) se fait au clic d'un administrateur,
   sur une page qui montre chaque écran tel que le contact le remplira et où chaque réponse s'écrit ; le retrait d'un
   formulaire publié aussi. Une image se pose dans la console : un brouillon qui en porte s'y modifie.
+- **Les automations depuis Claude** (2026-11-30, formule Pro et au-delà, comme l'écran Automation) : les automations de
+  l'écran, ce qui déclenche chacune, le scénario qu'elle lance et les actions d'agent qui peuvent la déclencher
+  (`list_automations`) ; une automation créée, toujours éteinte (`create_automation`) ; réglée, éteinte ou renommée
+  (`update_automation`) ; supprimée (`delete_automation`). 🔴 L'allumer, comme tout changement d'une automation qui
+  reste allumée (son nom mis à part), se fait au clic d'un administrateur, sur une page qui dit en mots ce qui la
+  déclenche, le scénario lancé, l'anti-rebond, le plafond horaire et l'attestation marketing. La case d'accord marketing
+  se coche dans la console seule.
 - **Les limites d'une conversation d'un agent IA** (`set_agent_limits`, 2026-10-23) : le nombre de réponses, d'actions
   et le crédit qu'une conversation peut dépenser (sans limite par défaut), les mêmes que l'onglet Périmètre de l'agent.
   `get_agent` les rend. Claude ne les change qu'à la demande de la personne, et le changement est signé de son nom.

@@ -50,5 +50,6 @@ export const FAMILLES_OUTILS: ReadonlyArray<{ readonly titre: string; readonly t
   { titre: 'Webhooks', titreFr: 'Webhooks', outils: ['create_webhook_endpoint', 'list_webhook_endpoints', 'update_webhook_endpoint', 'delete_webhook_endpoint', 'send_test_event', 'get_webhook_deliveries', 'replay_webhook_delivery', 'list_incoming_webhooks', 'get_incoming_webhook', 'create_incoming_webhook', 'update_incoming_webhook', 'delete_incoming_webhook', 'set_incoming_webhook_secret', 'erase_incoming_webhook_payload'] },
   { titre: 'Email', titreFr: 'E-mail', outils: ['list_email_accounts', 'update_email_account', 'delete_email_account', 'test_email_account', 'list_email_templates', 'create_email_template', 'update_email_template', 'delete_email_template'] },
   { titre: 'WhatsApp forms', titreFr: 'Formulaires WhatsApp', outils: ['list_whatsapp_forms', 'get_whatsapp_form', 'create_whatsapp_form', 'update_whatsapp_form', 'duplicate_whatsapp_form', 'refresh_whatsapp_forms', 'publish_whatsapp_form', 'delete_whatsapp_form'] },
+  { titre: 'Automations', titreFr: 'Automations', outils: ['list_automations', 'create_automation', 'update_automation', 'delete_automation'] },
   { titre: 'Statistics', titreFr: 'Chiffres', outils: ['get_message_stats', 'get_campaign_stats', 'get_ai_stats', 'get_revenue_stats'] },
 ];

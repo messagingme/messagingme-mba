@@ -218,6 +218,14 @@ export const CATALOGUE_MCP = {
   refresh_whatsapp_forms: { scope: 'mcp:write', exigePersonne: true },
   publish_whatsapp_form: { scope: 'mcp:write', exigePersonne: true },
   delete_whatsapp_form: { scope: 'mcp:write', exigePersonne: true },
+  /**
+   * Les automations (lot 1 du CSM virtuel, B10, livraison 7d) : lues par toute connexion, comme les scénarios qu'elles
+   * lancent ; écrites au nom d'une personne, l'allumage et tout changement d'une automation allumée au clic d'un admin.
+   */
+  list_automations: { scope: 'mcp:read' },
+  create_automation: { scope: 'mcp:write', exigePersonne: true },
+  update_automation: { scope: 'mcp:write', exigePersonne: true },
+  delete_automation: { scope: 'mcp:write', exigePersonne: true },
   list_templates: { scope: 'mcp:read' },
   get_template_status: { scope: 'mcp:read' },
   /**

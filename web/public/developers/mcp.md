@@ -370,6 +370,15 @@ Les outils marqués « connexion OAuth requise » agissent au nom d’une person
 | publish_whatsapp_form | mcp:write connexion OAuth requise | Préparer la publication d’un formulaire WhatsApp ; rien ne change avant le clic d’un admin. |
 | delete_whatsapp_form | mcp:write connexion OAuth requise | Supprimer un brouillon de formulaire WhatsApp ; un formulaire publié se retire au clic d’un admin. |
 
+### Automations
+
+| Outil | Droit | Ce qu’il fait |
+| --- | --- | --- |
+| list_automations | mcp:read | Les automations : ce qui les déclenche, le scénario qu’elles lancent, et les actions d’agent qui peuvent les déclencher. |
+| create_automation | mcp:write connexion OAuth requise | Créer une automation, toujours éteinte : un déclencheur et le scénario qu’il lance. |
+| update_automation | mcp:write connexion OAuth requise | Modifier une automation ; l’allumer, ou changer une automation allumée, se fait au clic d’un admin. |
+| delete_automation | mcp:write connexion OAuth requise | Supprimer une automation ; son scénario reste. |
+
 ### Chiffres
 
 | Outil | Droit | Ce qu’il fait |

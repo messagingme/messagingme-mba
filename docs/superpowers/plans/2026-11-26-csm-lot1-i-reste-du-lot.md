@@ -197,6 +197,24 @@ affiche et le consentement marketing que donne toute case cochée, la suppressio
 publié entre-temps, et la cible d'une réponse doit exister (un champ de base ou de l'espace). L'essai réel, sur la SANDBOX : créer depuis Claude un
 formulaire de deux champs, le modifier, préparer sa publication (clic de Julien), l'envoyer au numéro d'essai de Julien,
 le remplir et lire la fiche, puis préparer son retrait.
+Pour 7d (2026-11-30) : une automation allumée lance un scénario sur un événement (un mot-clé, un premier message, un tag,
+une publicité, une date, une action de l'agent, une analyse, un risque), donc écrit à de vrais contacts sans relecture,
+et une date ou un tag la déclenchent en masse (seul son plafond horaire la borne). 🔴 L'allumer passe au oui d'un admin,
+comme tout changement d'une automation qui reste allumée, son nom mis à part : la page dit en mots ce qui la déclenche,
+le nombre de ses conditions et leur logique (ni l'écran ni Claude ne les règlent, et elles ne font que restreindre), le
+scénario lancé et son bloc de départ, nommé, l'anti-rebond, le plafond horaire, l'attestation marketing si
+elle est posée, et l'avertissement de fenêtre de l'écran. Le clic écrit le réglage JUGÉ, entier (la leçon de 7a).
+L'éteindre, la créer (toujours éteinte), modifier une automation éteinte, la renommer et la supprimer sont directs : ils
+ne font que retirer, ou rien ne part. 🔴 L'attestation marketing (la case « accord ») inscrit un consentement sur la fiche
+de chaque contact touché, au nom de l'admin qui coche : elle se coche et se décoche dans la console seule, jamais par
+Claude. Les actions d'agent qui peuvent déclencher se lisent avec la liste. Écritures réservées aux admins, comme
+l'écran ; la fonction `console`, comme lui (l'écran est fermé en Free ; le déclencheur d'analyse garde son refus hors
+Entreprise). 🔴 Sur une automation attestée, Claude ne change ni son déclencheur ni son scénario : l'accord a été attesté
+pour eux (relecture du 2026-11-30) ; la console le fait, en décochant puis en faisant recocher. Hors du oui, une écriture
+de Claude éteint toujours, ou ne change que le nom : jamais une automation allumée que personne n'a jugée. Les gestes passent
+par les MÊMES fonctions que les routes, extraites de `src/http/automations.ts`. L'essai réel, sur la SANDBOX : créer
+depuis Claude une automation sur un mot-clé, préparer son allumage (clic de Julien), écrire le mot-clé depuis le numéro
+d'essai de Julien et voir le scénario partir, puis l'éteindre et la supprimer depuis Claude.
 
 Chaque livraison a sa relecture indépendante, ses mutations, son déploiement et la note de version du plugin.
 

@@ -167,6 +167,8 @@ function MiseEnLigneInner({ session }: { session: Session }) {
       case 'formulaire_deja_publie': return t('déjà publié : rien n’a été refait', 'already published: nothing was done again');
       case 'formulaire_retire': return t('formulaire retiré', 'form withdrawn');
       case 'formulaire_deja_retire': return t('déjà retiré : rien n’a été refait', 'already withdrawn: nothing was done again');
+      case 'automation_modifiee': return t('automation réglée', 'automation set');
+      case 'automation_deja_modifiee': return t('déjà réglée : rien n’a été refait', 'already set: nothing was done again');
     }
   };
 

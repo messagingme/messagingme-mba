@@ -10,7 +10,8 @@ import type { AutomationInput } from '../automation/store.pg';
 import type { Rayon } from '../workflow/rayon';
 import type { ActionDeLEspace } from '../agent/actions.pg';
 import type { UserFieldDef } from '../crm/types';
-import { STATUT_REFUS_OFFRE, corpsRefusFonction } from '../offres/refus';
+import { refusFonction } from '../offres/refus';
+import { corpsDuRefus, refus, type Issue } from '../lib/issue';
 import { espaceVerifie, estUuid, nonEmpty } from './scope';
 import type { WorkflowGraph } from '../workflow/graph';
 import { avertissementDeLAutomation } from '../workflow/fenetre-moteur';
@@ -19,7 +20,7 @@ import { avertissementDeLAutomation } from '../workflow/fenetre-moteur';
  * L'avertissement de fenêtre d'une automation, qui ne fait JAMAIS tomber la liste (relecture de 2b-1) : il ne fait que
  * prévenir, et un graphe illisible ou une analyse en échec laissent la ligne sans phrase.
  */
-function avertir(...args: Parameters<typeof avertissementDeLAutomation>): string | null {
+export function avertir(...args: Parameters<typeof avertissementDeLAutomation>): string | null {
   try {
     return avertissementDeLAutomation(...args);
   } catch (err) {
@@ -47,7 +48,7 @@ export interface AutomationsDep {
  * que lui (décision 1 ; lot 6 pour les écritures par identifiant) : une ligne HubSpot ne s'y touche jamais, même par son
  * identifiant.
  */
-const RAYON_DE_L_ECRAN = 'general' satisfies Rayon;
+export const RAYON_DE_L_ECRAN = 'general' satisfies Rayon;
 
 /**
  * Lot 6 du menu « Scénario » (décision 8, spec § 2.3) : le changement d'étape d'un deal devient une ligne d'Automation >
@@ -90,7 +91,7 @@ const DECLENCHEURS_D_ANALYSE: ReadonlySet<AutomationTriggerKind> = new Set(['con
  * changement d'étape d'un deal, parti sous Automation > HubSpot (lot 6). Dérivé de `AUTOMATION_TRIGGER_KINDS`, pour que le
  * message d'erreur cite tous les types.
  */
-const TYPES_CREABLES_ICI = AUTOMATION_TRIGGER_KINDS.filter((k) => k !== 'webhook' && k !== 'hubspot_deal_stage');
+export const TYPES_CREABLES_ICI = AUTOMATION_TRIGGER_KINDS.filter((k) => k !== 'webhook' && k !== 'hubspot_deal_stage');
 
 /**
  * Borne haute de l'anti-rebond réglé : 7 jours, comme le gel de contrôle. Les défauts propres à un déclencheur
@@ -316,6 +317,162 @@ function tamponAccord(accord: boolean | undefined, userId: string | undefined): 
   return { accordMarketing: accord ? { par: userId ?? null } : null };
 }
 
+/** Une automation que l'espace n'a pas, ou d'un autre rayon : le même refus. */
+export const AUTOMATION_INCONNUE = 'automation inconnue';
+const SCENARIO_INCONNU = 'workflowId inconnu pour ce tenant';
+
+/** Une automation telle que l'écran la liste : son avertissement de fenêtre en plus. */
+export type AutomationListee = AutomationRow & { avertissementFenetre: string | null };
+
+const avecAvertissement = (a: AutomationRow, graphe: WorkflowGraph | undefined): AutomationListee =>
+  ({ ...a, avertissementFenetre: graphe ? avertir(a.triggerKind, a.startNodeId, graphe) : null });
+
+/**
+ * L'adresse de l'admin qui a coché la case d'accord marketing ne sort que pour un admin (relecture du lot 3b) : un agent lit
+ * la liste, il n'a pas à connaître l'adresse d'un collègue. Qui (son identifiant) et quand restent.
+ */
+const sansAdresse = (a: AutomationListee): AutomationListee =>
+  (a.accordMarketing ? { ...a, accordMarketing: { ...a.accordMarketing, email: null } } : a);
+
+/**
+ * LES GESTES DE L'ÉCRAN AUTOMATION (lot 1 du CSM virtuel, B10, livraison 7d) : la route de la console et les outils de
+ * Claude passent par les MÊMES fonctions, donc par les MÊMES contrôles (`src/lib/issue.ts`). Un refus est rendu, une panne
+ * lève ; la limite d'automations allumées de l'offre lève aussi (`LimiteOffreError`, posée par le dépôt), et chaque porte
+ * la traduit.
+ */
+
+/** Les automations de l'écran, chacune avec son avertissement de fenêtre. */
+export async function lireAutomations(deps: AutomationRouteDeps, tenant: string, voitLesAdresses: boolean): Promise<AutomationListee[]> {
+  const lues = await deps.automations.list(tenant, RAYON_DE_L_ECRAN);
+  const graphes = await deps.graphesPublies(tenant, [...new Set(lues.map((a) => a.workflowId))]);
+  const automations = lues.map((a) => avecAvertissement(a, graphes.get(a.workflowId)));
+  return voitLesAdresses ? automations : automations.map(sansAdresse);
+}
+
+/** Une automation de l'écran, avec son avertissement de fenêtre ; `null` hors de l'espace ou d'un autre rayon. */
+export async function lireAutomation(deps: AutomationRouteDeps, tenant: string, id: string, voitLesAdresses: boolean): Promise<AutomationListee | null> {
+  const a = await deps.automations.getById(id, tenant, RAYON_DE_L_ECRAN);
+  if (!a) return null;
+  const lue = avecAvertissement(a, (await deps.graphesPublies(tenant, [a.workflowId])).get(a.workflowId));
+  return voitLesAdresses ? lue : sansAdresse(lue);
+}
+
+/**
+ * Créer, par les contrôles de l'écran. `userId` : le compte au nom de qui la case d'accord marketing est cochée, quand le
+ * corps la coche. Rend le corps relu, et la case reçue (absente = intouchée).
+ */
+export async function creerAutomation(
+  deps: AutomationRouteDeps, tenant: string, saisie: unknown, userId: string | undefined,
+): Promise<Issue<{ id: string; input: AutomationInput; accord: boolean | undefined }>> {
+  const parsed = parseBody(saisie, false);
+  if ('error' in parsed) return refus(400, parsed.error);
+  // L'écran Automation (« Autres ») ne crée que des automations du Builder ; un `rayon` du corps n'est jamais lu.
+  const input = { ...parsed.input, rayon: RAYON_DE_L_ECRAN } as AutomationInput;
+  // Lot 6 : le changement d'étape d'un deal se crée sous Automation > HubSpot, plus ici.
+  if (input.triggerKind === 'hubspot_deal_stage') return refus(400, REFUS_ETAPE_DE_DEAL);
+  if (DECLENCHEURS_D_ANALYSE.has(input.triggerKind) && !(await deps.analyseOuverte(tenant))) return refusFonction('analyse');
+  // 🔴 Le scénario ciblé doit appartenir à l'espace, sinon une automation d'un client démarrerait le scénario
+  // d'un autre.
+  if (!(await deps.scenarioDuRayon(input.workflowId, tenant, input.rayon))) return refus(400, SCENARIO_INCONNU);
+  const reference = await validateTriggerReferences(tenant, input.triggerKind, input.triggerConfig, deps);
+  if (reference) return refus(400, reference);
+  const boucle = refuseIfLoopy(input.triggerKind, input.cooldownSeconds);
+  if (boucle) return refus(400, boucle);
+  const { id } = await deps.automations.create(tenant, { ...input, ...tamponAccord(parsed.accord, userId) });
+  return { ok: true, valeur: { id, input, accord: parsed.accord } };
+}
+
+/** Une modification jugée : le corps partiel relu, et la case d'accord reçue (absente = intouchée). */
+export interface ModificationJugee {
+  input: Partial<Omit<AutomationInput, 'rayon'>>;
+  accord: boolean | undefined;
+}
+
+/**
+ * Juger une modification sans rien écrire, par les contrôles de l'écran : ceux que le corps appelle, sur l'état EFFECTIF
+ * (le corps sur l'automation relue). La page du oui le rejoue sur le réglage qu'elle montre, à la préparation et au clic.
+ */
+export async function jugerModificationAutomation(
+  deps: AutomationRouteDeps, tenant: string, id: string, saisie: unknown,
+): Promise<Issue<ModificationJugee>> {
+  const parsed = parseBody(saisie, true);
+  if ('error' in parsed) return refus(400, parsed.error);
+  // La case seule est une modification : cocher ou décocher sans renvoyer le déclencheur.
+  if (Object.keys(parsed.input).length === 0 && parsed.accord === undefined) return refus(400, 'rien à modifier');
+  if (parsed.input.workflowId !== undefined) {
+    // Le scénario visé doit être du rayon de l'AUTOMATION, relu en base : le rayon ne se modifie pas.
+    const visee = await deps.automations.getById(id, tenant, RAYON_DE_L_ECRAN);
+    if (!visee) return refus(404, AUTOMATION_INCONNUE);
+    if (!(await deps.scenarioDuRayon(parsed.input.workflowId, tenant, visee.rayon))) return refus(400, SCENARIO_INCONNU);
+  }
+  // Relire l'état quand le corps ne suffit pas : un changement de délai peut rouvrir une boucle, et une
+  // activation seule ne doit pas ranimer une référence supprimée depuis l'enregistrement précédent.
+  const verifieBoucle = parsed.input.triggerKind !== undefined || parsed.input.cooldownSeconds !== undefined;
+  const besoinRelecture = (verifieBoucle && (parsed.input.triggerKind === undefined || parsed.input.cooldownSeconds === undefined))
+    || (parsed.input.enabled === true && parsed.input.triggerKind === undefined);
+  const courant = besoinRelecture ? await deps.automations.getById(id, tenant, RAYON_DE_L_ECRAN) : null;
+  if (besoinRelecture && !courant) return refus(404, AUTOMATION_INCONNUE);
+  // Passer à un déclencheur d'analyse est une création ; une automation qui l'a déjà (un espace descendu de
+  // l'Entreprise) reste modifiable sous lui. Le changement d'étape d'un deal de même (lot 6) : il ne se crée plus ici.
+  const kindDemande = parsed.input.triggerKind;
+  const versAnalyseFermee = kindDemande !== undefined && DECLENCHEURS_D_ANALYSE.has(kindDemande) && !(await deps.analyseOuverte(tenant));
+  if (versAnalyseFermee || kindDemande === 'hubspot_deal_stage') {
+    const avant = courant ?? await deps.automations.getById(id, tenant, RAYON_DE_L_ECRAN);
+    if (!avant) return refus(404, AUTOMATION_INCONNUE);
+    if (avant.triggerKind !== kindDemande) return versAnalyseFermee ? refusFonction('analyse') : refus(400, REFUS_ETAPE_DE_DEAL);
+  }
+  // Lot 6b (décision 8) : la bascule a éteint les automations « changement d'étape » du Builder, et rien ne les rallume :
+  // l'étape se règle sous Automation > HubSpot, où le circuit l'envoie. `courant` est relu quand le corps allume sans
+  // dire le déclencheur.
+  if (parsed.input.enabled === true && (parsed.input.triggerKind ?? courant?.triggerKind) === 'hubspot_deal_stage') {
+    return refus(400, REFUS_ETAPE_DE_DEAL);
+  }
+  if (parsed.input.triggerKind !== undefined || parsed.input.enabled === true) {
+    const reference = await validateTriggerReferences(
+      tenant,
+      (parsed.input.triggerKind ?? courant!.triggerKind),
+      (parsed.input.triggerConfig ?? courant!.triggerConfig),
+      deps,
+    );
+    if (reference) return refus(400, reference);
+  }
+  if (verifieBoucle) {
+    const kindEffectif = parsed.input.triggerKind ?? courant?.triggerKind;
+    const cooldownEffectif = parsed.input.cooldownSeconds !== undefined ? parsed.input.cooldownSeconds : courant?.cooldownSeconds;
+    const boucle = refuseIfLoopy(kindEffectif, cooldownEffectif);
+    if (boucle) return refus(400, boucle);
+  }
+  return { ok: true, valeur: { input: parsed.input, accord: parsed.accord } };
+}
+
+/** Modifier : juger (`jugerModificationAutomation`), puis écrire le corps jugé. */
+export async function modifierAutomation(
+  deps: AutomationRouteDeps, tenant: string, id: string, saisie: unknown, userId: string | undefined,
+): Promise<Issue<ModificationJugee>> {
+  const juge = await jugerModificationAutomation(deps, tenant, id, saisie);
+  if (!juge.ok) return juge;
+  const ok = await deps.automations.update(id, tenant, RAYON_DE_L_ECRAN, { ...juge.valeur.input, ...tamponAccord(juge.valeur.accord, userId) });
+  return ok ? juge : refus(404, AUTOMATION_INCONNUE);
+}
+
+export async function supprimerAutomation(deps: AutomationRouteDeps, tenant: string, id: string): Promise<Issue<true>> {
+  return (await deps.automations.remove(id, tenant, RAYON_DE_L_ECRAN)) ? { ok: true, valeur: true } : refus(404, AUTOMATION_INCONNUE);
+}
+
+/**
+ * Un corps partiel relu par la règle de l'écran (`parseBody`), sans rien lire ni écrire : les formes, et le type avec sa
+ * config ENSEMBLE. Pour Claude (B10, livraison 7d), qui ne coche jamais la case d'accord marketing : elle atteste au nom
+ * de l'admin qui la coche, dans la console.
+ */
+export function lireChangementsAutomation(saisie: unknown): Issue<Partial<Omit<AutomationInput, 'rayon'>>> {
+  const parsed = parseBody(saisie, true);
+  if ('error' in parsed) return refus(400, parsed.error);
+  if (parsed.accord !== undefined) {
+    return refus(400, 'l’accord marketing s’atteste dans la console (Automation), au nom de l’admin qui coche la case');
+  }
+  return { ok: true, valeur: parsed.input };
+}
+
 /**
  * Automations : déclencher un scénario sur un événement. Lecture ouverte à tout compte authentifié, écritures
  * admin (une automation active écrit au client sans relecture humaine : c'est un pouvoir d'envoi).
@@ -325,18 +482,7 @@ export function registerAutomations(app: FastifyInstance, deps: AutomationRouteD
 
   app.get('/tenants/:tenantId/automations', opts, async (req, reply) => {
     const tenant = espaceVerifie(req);
-    const lues = await deps.automations.list(tenant, RAYON_DE_L_ECRAN);
-    const graphes = await deps.graphesPublies(tenant, [...new Set(lues.map((a) => a.workflowId))]);
-    const automations = lues.map((a) => {
-      const graphe = graphes.get(a.workflowId);
-      return { ...a, avertissementFenetre: graphe ? avertir(a.triggerKind, a.startNodeId, graphe) : null };
-    });
-    // L'adresse de l'admin qui a coché la case d'accord marketing ne sort que pour un admin (relecture du lot 3b) : un
-    // agent lit la liste, il n'a pas à connaître l'adresse d'un collègue. Qui (son identifiant) et quand restent.
-    if (req.auth?.role === 'admin') return reply.code(200).send({ automations });
-    return reply.code(200).send({
-      automations: automations.map((a) => (a.accordMarketing ? { ...a, accordMarketing: { ...a.accordMarketing, email: null } } : a)),
-    });
+    return reply.code(200).send({ automations: await lireAutomations(deps, tenant, req.auth?.role === 'admin') });
   });
 
   // Le menu du déclencheur « action de l'agent IA » : les actions posées sur les agents de l'espace. Lecture ouverte à
@@ -349,97 +495,29 @@ export function registerAutomations(app: FastifyInstance, deps: AutomationRouteD
   app.post('/tenants/:tenantId/automations', opts, async (req, reply) => {
     const tenant = espaceVerifie(req);
     if (forbidNonAdmin(req, reply)) return;
-    const parsed = parseBody(req.body, false);
-    if ('error' in parsed) return reply.code(400).send({ error: parsed.error });
-    // L'écran Automation (« Autres ») ne crée que des automations du Builder ; un `rayon` du corps n'est jamais lu.
-    const input = { ...parsed.input, rayon: RAYON_DE_L_ECRAN } as AutomationInput;
-    // Lot 6 : le changement d'étape d'un deal se crée sous Automation > HubSpot, plus ici.
-    if (input.triggerKind === 'hubspot_deal_stage') return reply.code(400).send({ error: REFUS_ETAPE_DE_DEAL });
-    if (DECLENCHEURS_D_ANALYSE.has(input.triggerKind) && !(await deps.analyseOuverte(tenant))) {
-      return reply.code(STATUT_REFUS_OFFRE).send(corpsRefusFonction('analyse'));
-    }
-    // 🔴 Le scénario ciblé doit appartenir à l'espace, sinon une automation d'un client démarrerait le scénario
-    // d'un autre.
-    if (!(await deps.scenarioDuRayon(input.workflowId, tenant, input.rayon))) {
-      return reply.code(400).send({ error: 'workflowId inconnu pour ce tenant' });
-    }
-    const reference = await validateTriggerReferences(tenant, input.triggerKind, input.triggerConfig, deps);
-    if (reference) return reply.code(400).send({ error: reference });
-    const boucle = refuseIfLoopy(input.triggerKind, input.cooldownSeconds);
-    if (boucle) return reply.code(400).send({ error: boucle });
-    const { id } = await deps.automations.create(tenant, { ...input, ...tamponAccord(parsed.accord, req.auth?.userId) });
+    const r = await creerAutomation(deps, tenant, req.body, req.auth?.userId);
+    if (!r.ok) return reply.code(r.statut).send(corpsDuRefus(r));
+    const { id, input, accord } = r.valeur;
     // La réponse rend le booléen reçu, jamais le tampon : il se relit par la liste.
-    return reply.code(201).send({ id, ...input, ...(parsed.accord === undefined ? {} : { accordMarketing: parsed.accord }) });
+    return reply.code(201).send({ id, ...input, ...(accord === undefined ? {} : { accordMarketing: accord }) });
   });
 
   app.patch('/tenants/:tenantId/automations/:id', opts, async (req, reply) => {
     const tenant = espaceVerifie(req);
     if (forbidNonAdmin(req, reply)) return;
     const { id } = req.params as { id: string };
-    const parsed = parseBody(req.body, true);
-    if ('error' in parsed) return reply.code(400).send({ error: parsed.error });
-    // La case seule est une modification : cocher ou décocher sans renvoyer le déclencheur.
-    if (Object.keys(parsed.input).length === 0 && parsed.accord === undefined) return reply.code(400).send({ error: 'rien à modifier' });
-    if (parsed.input.workflowId !== undefined) {
-      // Le scénario visé doit être du rayon de l'AUTOMATION, relu en base : le rayon ne se modifie pas.
-      const visee = await deps.automations.getById(id, tenant, RAYON_DE_L_ECRAN);
-      if (!visee) return reply.code(404).send({ error: 'automation inconnue' });
-      if (!(await deps.scenarioDuRayon(parsed.input.workflowId, tenant, visee.rayon))) {
-        return reply.code(400).send({ error: 'workflowId inconnu pour ce tenant' });
-      }
-    }
-    // Relire l'état quand le corps ne suffit pas : un changement de délai peut rouvrir une boucle, et une
-    // activation seule ne doit pas ranimer une référence supprimée depuis l'enregistrement précédent.
-    const verifieBoucle = parsed.input.triggerKind !== undefined || parsed.input.cooldownSeconds !== undefined;
-    const besoinRelecture = (verifieBoucle && (parsed.input.triggerKind === undefined || parsed.input.cooldownSeconds === undefined))
-      || (parsed.input.enabled === true && parsed.input.triggerKind === undefined);
-    const courant = besoinRelecture ? await deps.automations.getById(id, tenant, RAYON_DE_L_ECRAN) : null;
-    if (besoinRelecture && !courant) return reply.code(404).send({ error: 'automation inconnue' });
-    // Passer à un déclencheur d'analyse est une création ; une automation qui l'a déjà (un espace descendu de
-    // l'Entreprise) reste modifiable sous lui. Le changement d'étape d'un deal de même (lot 6) : il ne se crée plus ici.
-    const kindDemande = parsed.input.triggerKind;
-    const versAnalyseFermee = kindDemande !== undefined && DECLENCHEURS_D_ANALYSE.has(kindDemande) && !(await deps.analyseOuverte(tenant));
-    if (versAnalyseFermee || kindDemande === 'hubspot_deal_stage') {
-      const avant = courant ?? await deps.automations.getById(id, tenant, RAYON_DE_L_ECRAN);
-      if (!avant) return reply.code(404).send({ error: 'automation inconnue' });
-      if (avant.triggerKind !== kindDemande) {
-        return versAnalyseFermee
-          ? reply.code(STATUT_REFUS_OFFRE).send(corpsRefusFonction('analyse'))
-          : reply.code(400).send({ error: REFUS_ETAPE_DE_DEAL });
-      }
-    }
-    // Lot 6b (décision 8) : la bascule a éteint les automations « changement d'étape » du Builder, et rien ne les rallume :
-    // l'étape se règle sous Automation > HubSpot, où le circuit l'envoie. `courant` est relu quand le corps allume sans
-    // dire le déclencheur.
-    if (parsed.input.enabled === true && (parsed.input.triggerKind ?? courant?.triggerKind) === 'hubspot_deal_stage') {
-      return reply.code(400).send({ error: REFUS_ETAPE_DE_DEAL });
-    }
-    if (parsed.input.triggerKind !== undefined || parsed.input.enabled === true) {
-      const reference = await validateTriggerReferences(
-        tenant,
-        (parsed.input.triggerKind ?? courant!.triggerKind),
-        (parsed.input.triggerConfig ?? courant!.triggerConfig),
-        deps,
-      );
-      if (reference) return reply.code(400).send({ error: reference });
-    }
-    if (verifieBoucle) {
-      const kindEffectif = parsed.input.triggerKind ?? courant?.triggerKind;
-      const cooldownEffectif = parsed.input.cooldownSeconds !== undefined ? parsed.input.cooldownSeconds : courant?.cooldownSeconds;
-      const boucle = refuseIfLoopy(kindEffectif, cooldownEffectif);
-      if (boucle) return reply.code(400).send({ error: boucle });
-    }
-    const ok = await deps.automations.update(id, tenant, RAYON_DE_L_ECRAN, { ...parsed.input, ...tamponAccord(parsed.accord, req.auth?.userId) });
-    if (!ok) return reply.code(404).send({ error: 'automation inconnue' });
-    return reply.code(200).send({ id, ...parsed.input, ...(parsed.accord === undefined ? {} : { accordMarketing: parsed.accord }) });
+    const r = await modifierAutomation(deps, tenant, id, req.body, req.auth?.userId);
+    if (!r.ok) return reply.code(r.statut).send(corpsDuRefus(r));
+    const { input, accord } = r.valeur;
+    return reply.code(200).send({ id, ...input, ...(accord === undefined ? {} : { accordMarketing: accord }) });
   });
 
   app.delete('/tenants/:tenantId/automations/:id', opts, async (req, reply) => {
     const tenant = espaceVerifie(req);
     if (forbidNonAdmin(req, reply)) return;
     const { id } = req.params as { id: string };
-    const ok = await deps.automations.remove(id, tenant, RAYON_DE_L_ECRAN);
-    if (!ok) return reply.code(404).send({ error: 'automation inconnue' });
+    const r = await supprimerAutomation(deps, tenant, id);
+    if (!r.ok) return reply.code(r.statut).send(corpsDuRefus(r));
     return reply.code(204).send();
   });
 }

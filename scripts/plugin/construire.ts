@@ -318,6 +318,15 @@ export const CONSTRUIRE: readonly FamilleCapacites[] = [
       },
       {
         texte: {
+          fr: 'Vos automations : un mot-clé, une date ou une étiquette lancent un scénario, allumé au clic d’un administrateur.',
+          en: 'Your automations: a keyword, a date or a tag starts a scenario, switched on at the click of an admin.',
+        },
+        icone: 'arrowsClockwise',
+        lien: { outil: 'create_automation' },
+        outils: ['create_automation', 'update_automation', 'list_automations'],
+      },
+      {
+        texte: {
           fr: 'Vos modèles écrits par Claude et soumis à Meta, et le motif d’un refus.',
           en: 'Your templates written by Claude and submitted to Meta, and the reason for a rejection.',
         },

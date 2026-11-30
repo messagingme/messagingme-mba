@@ -214,6 +214,10 @@ const TEXTES_MCP = {
   duplicate_whatsapp_form: ['Dupliquer un formulaire WhatsApp en un brouillon, pour changer un formulaire publié.', 'Duplicate a WhatsApp form into a draft, to change a published form.'],
   refresh_whatsapp_forms: ['Relire chez Meta les formulaires du compte WhatsApp.', 'Read the forms of the WhatsApp account at Meta again.'],
   publish_whatsapp_form: ['Préparer la publication d’un formulaire WhatsApp ; rien ne change avant le clic d’un admin.', 'Prepare publishing a WhatsApp form; nothing changes before an admin’s click.'],
+  list_automations: ['Les automations : ce qui les déclenche, le scénario qu’elles lancent, et les actions d’agent qui peuvent les déclencher.', 'The automations: what triggers them, the scenario they start, and the agent actions that can trigger them.'],
+  create_automation: ['Créer une automation, toujours éteinte : un déclencheur et le scénario qu’il lance.', 'Create an automation, always off: a trigger and the scenario it starts.'],
+  update_automation: ['Modifier une automation ; l’allumer, ou changer une automation allumée, se fait au clic d’un admin.', 'Change an automation; turning it on, or changing one that is on, happens at the click of an admin.'],
+  delete_automation: ['Supprimer une automation ; son scénario reste.', 'Delete an automation; its scenario stays.'],
   delete_whatsapp_form: ['Supprimer un brouillon de formulaire WhatsApp ; un formulaire publié se retire au clic d’un admin.', 'Delete a WhatsApp form draft; a published form is withdrawn at an admin’s click.'],
 } satisfies Record<NomOutilMcp, readonly [string, string]>;
 

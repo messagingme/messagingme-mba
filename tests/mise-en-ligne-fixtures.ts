@@ -18,6 +18,12 @@ import type { IssueAcceptation, LigneMiseEnLigne, Reclamation } from '../src/mis
 import { envoisAuOuiInertes, modelesDeBlocInertes } from './routes-inertes';
 import { RECAPITULATIF_EFFACE, type DepsEnvoisAuOui } from '../src/mise-en-ligne/envois';
 
+/**
+ * Ce que la base rend d'une colonne jsonb : un aller-retour JSON, pas une copie d'objet. Un membre `undefined` disparaît,
+ * une `Date` devient un texte : une garde qui en porterait ne se reconnaîtrait plus au clic, et la suite doit le voir.
+ */
+const commeEnBase = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
+
 export const T = 't1';
 export const AUTRE = 't2';
 export const WF = '33333333-3333-4333-8333-333333333333';
@@ -70,7 +76,7 @@ export class FauxMisesEnLigne {
   }): Promise<{ id: string }> {
     const id = randomUUID();
     this.lignes.set(id, {
-      tenant, id, libelle: m.libelle, recapitulatif: m.recapitulatif, actions: structuredClone(m.actions), empreinte: m.empreinte,
+      tenant, id, libelle: m.libelle, recapitulatif: m.recapitulatif, actions: commeEnBase(m.actions), empreinte: m.empreinte,
       etat: 'proposee', expireLe: m.expireLe.getTime(), proposeePar: m.proposeePar, autorisationId: m.autorisationId,
       accepteePar: null, accepteeLe: null, jeton: null, bail: null, resultat: [], termineeLe: null,
     });
@@ -105,7 +111,7 @@ export class FauxMisesEnLigne {
     if (!l || l.etat !== 'acceptee' || (l.bail !== null && l.bail > this.horloge.now)) return null;
     Object.assign(l, { jeton, bail: this.horloge.now + bailS * 1000 });
     return {
-      actions: structuredClone(l.actions), resultat: [...l.resultat], accepteePar: l.accepteePar!, accepteeLe: new Date(l.accepteeLe!).toISOString(),
+      actions: commeEnBase(l.actions), resultat: [...l.resultat], accepteePar: l.accepteePar!, accepteeLe: new Date(l.accepteeLe!).toISOString(),
       clicValide: this.admins.has(l.accepteePar!),
       accesValide: this.admins.has(l.proposeePar) && (l.autorisationId === null || !this.revoquees.has(l.autorisationId)),
     };

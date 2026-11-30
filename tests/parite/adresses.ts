@@ -295,11 +295,12 @@ export const ADRESSES: Readonly<Record<string, Decision>> = {
   'POST /contacts/import': outil('import_contacts'),
 
   // Les automations (automations)
-  'GET /automations': aFaire('B10', 'automations : lister'),
-  'GET /automations/actions-agent': aFaire('B10', 'automations : les actions d’agent qui peuvent déclencher'),
-  'POST /automations': aFaire('B10', 'automations : créer (mot-clé, nouveau contact, date, tag, publicité, action d’agent), allumée au clic'),
-  'PATCH /automations/:id': aFaire('B10', 'automations : modifier, allumer, éteindre'),
-  'DELETE /automations/:id': aFaire('B10', 'automations : supprimer'),
+  // B10, livraison 7d : l'allumage, et tout changement d'une automation allumée, au oui.
+  'GET /automations': outil('list_automations'),
+  'GET /automations/actions-agent': outil('list_automations'),
+  'POST /automations': outil('create_automation'),
+  'PATCH /automations/:id': outil('update_automation'),
+  'DELETE /automations/:id': outil('delete_automation'),
 
   // La fiche contact, le journal et les erreurs (contacts)
   'GET /contacts/desabonnes': outil('list_unsubscribed_contacts'),

@@ -1081,8 +1081,13 @@ seule présence), et la garde porte l'empreinte du contenu entier, images compri
 réécrit depuis la ligne d'ici, dont l'empreinte est celle de la page, puis publié (un brouillon retouché ailleurs ne part
 jamais sans avoir été vu) ; un brouillon, qui ne part vers
 personne, s'écrit directement ; les scénarios qui envoient un formulaire se lisent par la requête commune des blocs,
-`src/workflow/scenarios-du-bloc.pg.ts`, la même que pour l'e-mail ; la fonction `scenarios`), partent sur le clic d'un
-admin, par le oui de mise en ligne (`mises_en_ligne`) :
+`src/workflow/scenarios-du-bloc.pg.ts`, la même que pour l'e-mail ; la fonction `scenarios`), et les automations (B10
+livraison 7d, action `configuration_automation` : les MÊMES fonctions que l'écran Automation, extraites de
+`src/http/automations.ts` ; l'allumage, et tout changement d'une automation qui reste allumée, son nom mis à part,
+passent au oui (`changementAuOui`, `src/automation/reglage.ts`) ; la page dit en mots le déclencheur, le scénario lancé,
+l'anti-rebond et le plafond horaire que le moteur appliquera, et l'attestation marketing ; au clic, le relevé rejoué,
+puis le réglage MONTRÉ écrit entier ; la case d'accord ne passe jamais par Claude ; la fonction `console`), partent sur
+le clic d'un admin, par le oui de mise en ligne (`mises_en_ligne`) :
 `src/mise-en-ligne/envois.ts` porte leur relevé (ce qui est gardé, montré, et relu au clic), leur bouton, leur
 récapitulatif et leur exécution, rejouable sans double effet. Un envoi est SEUL dans sa mise en ligne. `reprendre`, que
 `launch_campaign` et `delete_contacts` appellent, reprend une exécution acceptée et coupée, et n'accepte JAMAIS : seule

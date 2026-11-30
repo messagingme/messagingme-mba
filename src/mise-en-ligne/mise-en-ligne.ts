@@ -214,6 +214,7 @@ const demandeDe = (g: ActionGardee): DemandeAction => {
     case 'suppression_modele_email': return { type: 'suppression_modele_email', modele: g.modele };
     case 'publication_formulaire': return { type: 'publication_formulaire', formulaire: g.formulaire };
     case 'retrait_formulaire': return { type: 'retrait_formulaire', formulaire: g.formulaire };
+    case 'configuration_automation': return { type: 'configuration_automation', automation: g.automation, changements: g.changements };
   }
 };
 
@@ -294,6 +295,7 @@ async function recapitulatifDe(deps: DepsMisesEnLigne, tenant: string, gardees: 
       case 'suppression_modele_email':
       case 'publication_formulaire':
       case 'retrait_formulaire':
+      case 'configuration_automation':
         lignes.push(...recapitulatifEnvoi(g));
         break;
     }
@@ -507,6 +509,8 @@ function fonctionDe(a: ActionGardee): Fonction | null {
     case 'configuration_webhook':
     case 'suppression_webhook':
     case 'retrait_secret_webhook':
+    // Les automations (B10, livraison 7d) : l'écran Automation est un module de la console, fermé en Free.
+    case 'configuration_automation':
       return 'console';
     // L'e-mail (B10, livraison 7b) : la fonction de ses écrans (E-mail SMTP, Modèles), à partir de la formule Pro.
     case 'suppression_boite_email':

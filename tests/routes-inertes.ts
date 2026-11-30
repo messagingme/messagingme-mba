@@ -28,6 +28,7 @@ import type { DepsGestionModeles } from '../src/templates/gestion';
 import type { MembresDep, UsersRouteDeps } from '../src/http/users';
 import type { ScenariosDep, WorkflowRouteDeps } from '../src/http/workflows';
 import type { DepsMcp } from '../src/mcp/outils';
+import type { AutomationRouteDeps } from '../src/http/automations';
 import type { DepsReglageRepondeur } from '../src/repondeur/reglage';
 import { MODELES_CHOISIS } from '../src/agent/modeles';
 import { SANS_PLAFOND } from '../src/campaign/pacing';
@@ -703,6 +704,11 @@ export const envoisAuOuiInertes: DepsEnvoisAuOui = {
   email: emailInerte('envois.email'),
   // Les formulaires WhatsApp (B10, livraison 7c).
   formulaires: formulairesInertes('envois.formulaires'),
+  // Les automations (B10, livraison 7d).
+  automations: {
+    route: automationsInertes('envois.automations'), scenario: async () => null, champs: async () => [],
+    antiRebondParDefautS: 3600, plafondParHeure: 200,
+  },
 };
 
 /**
@@ -1135,7 +1141,21 @@ function formulairesInertes(nom: string): DepsMcp['formulaires'] {
   };
 }
 
-export const mcpEvenementsInertes: Pick<DepsMcp, 'evenements' | 'webhooksEntrants' | 'email' | 'formulaires'> = {
+/** Les automations (B10, livraison 7d) : les LECTURES rendent le vide, les ÉCRITURES lèvent. */
+function automationsInertes(nom: string): AutomationRouteDeps {
+  return {
+    automations: {
+      list: async () => [], getById: async () => null,
+      create: neDevraitPasEtreAppelee(`${nom}.create`), update: neDevraitPasEtreAppelee(`${nom}.update`), remove: neDevraitPasEtreAppelee(`${nom}.remove`),
+    },
+    actionsDeLEspace: async () => [], champsDeLEspace: async () => [], scenarioDuRayon: async () => false,
+    graphesPublies: async () => new Map(), analyseOuverte: async () => false,
+  };
+}
+
+export const mcpEvenementsInertes: Pick<DepsMcp, 'evenements' | 'webhooksEntrants' | 'email' | 'formulaires' | 'automations'> = {
+  // Les automations (B10, livraison 7d), étalées avec les formulaires dans les cinq montages.
+  automations: automationsInertes('automations'),
   // Les formulaires WhatsApp (B10, livraison 7c), étalés avec l'e-mail dans les cinq montages.
   formulaires: formulairesInertes('formulaires'),
   // L'e-mail (B10, livraison 7b), étalé avec les webhooks dans les cinq montages.
