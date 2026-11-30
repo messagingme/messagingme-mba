@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { SORTIE_LIBRE, poigneeCanevas, poigneeGraphe, sansSortieEnsuite, sansSortieFichier, sansSortiePasDeReponse, uneAreteParSortie } from '../web/lib/workflow-sorties';
+import { SORTIE_LIBRE, poigneeCanevas, poigneeGraphe, sansSortieEnsuite, sansSortieFichier, sansSortiePasDeReponse, sortieEcriteANommer, uneAreteParSortie } from '../web/lib/workflow-sorties';
+import { etapeOffreUnChoix } from '../src/workflow/engine';
 
 /**
  * La SORTIE LIBRE d'un bloc, et la traduction entre le canevas et le graphe enregistré.
@@ -115,5 +116,40 @@ describe('la sortie « Pas de réponse » d’un template ou d’une Question (m
   it('elle reste elle-même entre le canevas et le graphe : ce n’est pas la sortie libre', () => {
     expect(poigneeCanevas('timeout')).toBe('timeout');
     expect(poigneeGraphe('timeout')).toBe('timeout');
+  });
+});
+
+/**
+ * 🔴 LA SORTIE ÉCRITE D'UN TEMPLATE QUI N'A QUE DES BOUTONS LIEN (Julien, 2026-11-30).
+ *
+ * Un bouton URL ne renvoie rien à WhatsApp, mais le moteur retient quand même le parcours sur le bloc dès qu'un bouton
+ * porte un libellé : la seule façon d'en repartir est que le contact ÉCRIVE, par l'arête libre. L'écran n'en montrait
+ * qu'un point muet sous le bloc, donc « il fait tout sauf appuyer sur le bouton » n'était ni visible ni prévu.
+ *
+ * ⚠️ La condition d'AFFICHAGE est DÉRIVÉE de celle du MOTEUR, jamais recopiée : deux listes écrites à la main
+ * dérivent, et une sortie nommée sur un bloc qui n'attend pas serait une branche morte.
+ */
+describe('la sortie « Toute autre réponse » d’un template sans réponse rapide', () => {
+  const tpl = (boutons: Array<{ type: string; text: string }>) =>
+    ({ kind: 'sendTemplate', templateName: 't', language: 'fr', buttons: boutons }) as const;
+
+  it('🔴 on la nomme exactement quand le MOTEUR fait attendre le bloc, et qu’aucun bouton n’est une réponse rapide', () => {
+    const cas: Array<Array<{ type: string; text: string }>> = [
+      [],
+      [{ type: 'URL', text: 'Réservez votre escapade' }],
+      [{ type: 'URL', text: '   ' }],
+      [{ type: 'FLOW', text: 'Remplir le formulaire' }],
+      [{ type: 'URL', text: 'Voir' }, { type: 'FLOW', text: 'Formulaire' }],
+      [{ type: 'QUICK_REPLY', text: 'Oui' }],
+      [{ type: 'URL', text: 'Voir' }, { type: 'QUICK_REPLY', text: 'Oui' }],
+    ];
+    for (const boutons of cas) {
+      const attendu = etapeOffreUnChoix(tpl(boutons)) && !boutons.some((b) => b.type === 'QUICK_REPLY');
+      expect(sortieEcriteANommer(boutons), JSON.stringify(boutons)).toBe(attendu);
+    }
+  });
+
+  it('un bouton lien SANS libellé ne la nomme pas : le moteur ne retient pas ce bloc', () => {
+    expect(sortieEcriteANommer([{ type: 'URL', text: '' }])).toBe(false);
   });
 });

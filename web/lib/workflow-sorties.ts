@@ -48,6 +48,23 @@ export function sansSortieEnsuite<E extends { source: string; sourceHandle?: str
   return edges.filter((e) => !(e.source === nodeId && e.sourceHandle === SORTIE_ENSUITE));
 }
 
+/**
+ * Un bloc template qui n'a QUE des boutons lien ou formulaire attend-il une réponse ÉCRITE ?
+ *
+ * 🔴 Oui, et l'écran doit le dire (Julien, 2026-11-30). Le moteur retient le parcours dès qu'un bouton porte un
+ * libellé, lien compris (`etapeOffreUnChoix`) : un bouton URL ne renvoie rien à WhatsApp, donc la seule façon d'en
+ * repartir est que le contact écrive, par l'arête libre. Cette sortie existait, mais le bloc n'en montrait qu'un point
+ * muet sous lui : le cas « il fait tout sauf appuyer sur le bouton » n'était ni visible ni prévu. Quand c'est vrai, le
+ * canevas dessine la sortie à son nom, « Toute autre réponse », comme sur un bloc à réponses rapides.
+ *
+ * ⚠️ La condition suit celle du MOTEUR, et `tests/web-workflow-sorties.test.ts` la dérive de lui : nommer la sortie
+ * quand le bloc n'attend pas promettrait une branche morte, et l'inverse rend le cas invisible.
+ */
+export function sortieEcriteANommer(boutons: ReadonlyArray<{ type?: string; text?: string }>): boolean {
+  if (boutons.some((b) => b.type === 'QUICK_REPLY')) return false; // ses sorties par bouton portent déjà « Toute autre réponse »
+  return boutons.some((b) => (b.text ?? '').trim() !== '');
+}
+
 /** La sortie « Pas de réponse » d'un template ou d'une Question : la poignée que suit l'échéance (`timeout`). */
 export const SORTIE_PAS_DE_REPONSE = 'timeout';
 

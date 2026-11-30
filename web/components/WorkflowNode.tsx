@@ -13,7 +13,7 @@ import { useLocale, useT } from '@/lib/i18n';
 import { AGENT_SORTIES_RESERVEES, nodeMetaOf } from '@/lib/nodeMeta';
 import { famillesDeCondition, nomDeFamille, poigneeDeFamille, SORTIE_SINON } from '@/lib/condition-familles';
 import { carouselOutputs } from '@/lib/carousel-outputs';
-import { SORTIE_LIBRE, SORTIE_PAS_DE_REPONSE } from '@/lib/workflow-sorties';
+import { SORTIE_LIBRE, SORTIE_PAS_DE_REPONSE, sortieEcriteANommer } from '@/lib/workflow-sorties';
 import { SORTIE_FICHIER } from '@/lib/partage/question-piece';
 import { SORTIE_FORMULAIRE_REMPLI } from '@/lib/partage/sorties-formulaire';
 import { SORTIE_ENSUITE } from '@/lib/partage/sortie-ensuite';
@@ -451,6 +451,11 @@ function WFNode({ id, data, selected }: NodeProps) {
   // tirer. Hors carousel il n'y a pas d'aperçu, donc on les garde pour le contexte.
   const outputRows = showCarousel ? buttons.filter((b) => b.type === 'QUICK_REPLY') : buttons;
 
+  // Un template dont AUCUN bouton n'est une réponse rapide (que des liens, ou un formulaire) : le moteur l'attend quand
+  // même, parce qu'il compte tous les boutons non vides. La seule façon d'en repartir est que le contact ÉCRIVE, par
+  // l'arête libre. Le bloc dessine donc cette sortie à son nom plutôt qu'un point muet sous lui.
+  const attendParEcrit = wfType === 'template' && !showCarousel && sortieEcriteANommer(buttons);
+
   // 🔴 UNE POIGNÉE QUE REACT FLOW N'A PAS MESURÉE NE SE RELIE PAS, ET RIEN NE LE DIT.
   //
   // Lu dans la source installée (@xyflow/system 0.0.79). React Flow garde les positions des poignées EN
@@ -872,6 +877,22 @@ function WFNode({ id, data, selected }: NodeProps) {
               ))}
             </div>
           )}
+          {/* 🔴 UN TEMPLATE QUI N'A QUE DES BOUTONS LIEN OU FORMULAIRE ATTEND QUAND MÊME (Julien, 2026-11-30). Le moteur
+              compte TOUS les boutons non vides (`etapeOffreUnChoix`), lien compris : le parcours s'arrête sur ce bloc
+              et n'en repart que si le contact ÉCRIT, par l'arête libre. Cette sortie-là existait donc déjà, mais elle
+              n'était qu'un point muet sous le bloc, à l'infobulle « Tirer une flèche » : rien ne disait qu'elle est la
+              réponse du contact, et le cas « il fait tout sauf appuyer sur le bouton » passait à la trappe. On la
+              nomme, comme sur un bloc à réponses rapides. ⚠️ Même poignée (`SORTIE_LIBRE`) : les flèches déjà tirées
+              du point du bas se rattachent ici sans rien changer en base. */}
+          {attendParEcrit && (
+            <div className="border-t border-ink-200">
+              <div className="relative flex items-center gap-1 px-2 py-1 text-[10px] text-ink-900">
+                <Icone nom="modifier" taille="mini" />
+                <span className="truncate">{t('Toute autre réponse', 'Any other reply')}</span>
+                <Handle type="source" id={SORTIE_LIBRE} position={Position.Right} className="!h-2.5 !w-2.5 !border-2 !border-white !bg-brand-500" title={t('Le contact écrit au lieu d’appuyer sur le bouton : reliez ce point pour prévoir ce cas', 'The contact writes instead of tapping the button: connect this dot to handle that case')} />
+              </div>
+            </div>
+          )}
           {/* Un template sans bouton, à délai : sa sortie « Pas de réponse » à droite. Celle du bas est alors la réponse du
               contact, puisque le bloc l'attend. */}
           {(delaiPose || wfType === 'template') && (
@@ -881,8 +902,11 @@ function WFNode({ id, data, selected }: NodeProps) {
             </div>
           )}
           {/* La sortie unique d'un bloc sans branche EST la sortie libre : même nom de poignée, donc une arête
-              enregistrée sans poignée s'y rattache quel que soit le type de bloc. */}
-          <Handle type="source" id={SORTIE_LIBRE} position={Position.Bottom} className="!h-2.5 !w-2.5 !border-2 !border-white !bg-brand-500" title={delaiPose ? t('Le contact a répondu dans le délai : tirez la suite d’ici', 'The contact replied within the delay: drag the next step from here') : t('Tirer une flèche', 'Drag an arrow')} />
+              enregistrée sans poignée s'y rattache quel que soit le type de bloc. Une seule poignée de ce nom par
+              bloc : quand la rangée ci-dessus la porte, celle du bas n'est pas dessinée. */}
+          {!attendParEcrit && (
+            <Handle type="source" id={SORTIE_LIBRE} position={Position.Bottom} className="!h-2.5 !w-2.5 !border-2 !border-white !bg-brand-500" title={delaiPose ? t('Le contact a répondu dans le délai : tirez la suite d’ici', 'The contact replied within the delay: drag the next step from here') : t('Tirer une flèche', 'Drag an arrow')} />
+          )}
         </>
       )}
     </div>
