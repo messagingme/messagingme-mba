@@ -208,6 +208,46 @@ export function CsvImport({ tenantId, requireTag = false, onImported, onBusyChan
     );
   }
 
+  // Étape 3 : l'import tourne. Le mapping DISPARAÎT, son bouton avec : sur un gros fichier, l'attente dure, et un
+  // bouton qui reste à l'écran se fait recliquer (demande de Julien, 2026-11-30).
+  if (busy) {
+    return (
+      <section className="rounded-carte border border-ink-200 bg-white p-6 text-center" data-testid="import-en-cours" aria-live="polite">
+        <Icone nom="attente" taille="grande" className="mx-auto text-brand-600 motion-safe:animate-spin [animation-duration:2s]" />
+        <h2 className="mt-3 text-base font-semibold text-ink-900">{t('Import en cours…', 'Import in progress…')}</h2>
+        <p className="mt-1 text-sm text-ink-500">
+          {t(
+            `${preview.estime ? 'Environ ' : ''}${preview.rowCount} ligne${preview.rowCount > 1 ? 's' : ''} à importer. Un gros fichier peut prendre quelques minutes : gardez cette page ouverte.`,
+            `${preview.estime ? 'About ' : ''}${preview.rowCount} row${preview.rowCount > 1 ? 's' : ''} to import. A large file can take a few minutes: keep this page open.`,
+          )}
+        </p>
+      </section>
+    );
+  }
+
+  // Étape 4 : l'import est fait. Le résultat, et AUCUN bouton pour le relancer : le refaire passe par
+  // « Rajouter des contacts » puis « Importer un CSV », un geste délibéré.
+  if (report) {
+    return (
+      <section className="rounded-carte border border-succes-200 bg-succes-50 p-6" data-testid="import-termine" aria-live="polite">
+        <div className="flex items-center gap-2 text-succes-800">
+          <Icone nom="valide" taille="grande" />
+          <h2 className="text-base font-semibold">{t('Votre import a été réalisé', 'Your import is complete')}</h2>
+        </div>
+        <p className="mt-3 text-sm text-succes-800">
+          <b>{report.created}</b> {t('créés,', 'created,')} <b>{report.updated}</b> {t('mis à jour,', 'updated,')} <b>{report.skipped}</b> {t('ignorés.', 'skipped.')}
+        </p>
+        {report.errors.length > 0 && (
+          <ul className="mt-2 list-inside list-disc text-xs text-succes-700">
+            {report.errors.slice(0, 5).map((e, i) => (
+              <li key={i}>{t('ligne', 'row')} {e.line} : {e.reason}</li>
+            ))}
+          </ul>
+        )}
+      </section>
+    );
+  }
+
   // Étape 2 : mapping des colonnes.
   return (
     <section className="rounded-carte border border-ink-200 bg-white p-6">
@@ -290,19 +330,6 @@ export function CsvImport({ tenantId, requireTag = false, onImported, onBusyChan
       </div>
 
       {error && <p className="mt-3 rounded-controle bg-danger-50 px-3 py-2 text-sm text-danger-700">{error}</p>}
-      {report && (
-        <div className="mt-3 rounded-controle bg-succes-50 px-3 py-2 text-sm text-succes-800">
-          <b>{report.created}</b> {t('créés,', 'created,')} <b>{report.updated}</b> {t('mis à jour,', 'updated,')} <b>{report.skipped}</b> {t('ignorés.', 'skipped.')}
-          {report.errors.length > 0 && (
-            <ul className="mt-1 list-inside list-disc text-xs text-succes-700">
-              {report.errors.slice(0, 5).map((e, i) => (
-                <li key={i}>{t('ligne', 'row')} {e.line} : {e.reason}</li>
-              ))}
-            </ul>
-          )}
-        </div>
-      )}
-
       {/* Le plus ancien laisse sa place (lot 2 du 2026-11-24) : l'espace plein efface ses plus anciens pour faire entrer le
           fichier, et le dit AVANT la confirmation. */}
       {preview.effacements !== undefined && preview.effacements > 0 && (
