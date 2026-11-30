@@ -6655,6 +6655,14 @@ chemin pour elle. Chacun devient un outil, qui appelle la fonction du bouton de 
   change, et ce modèle se supprime, au clic d'un administrateur, sur une page qui montre ce qui change du sujet et du
   corps, avant et après (un changement de plus de 3 000 caractères d'un seul tenant se fait dans la console) ; la
   suppression d'une boîte aussi.
+- **Les formulaires WhatsApp depuis Claude** (2026-11-30, formule Pro et au-delà, comme l'écran Formulaires) : les
+  formulaires, leurs champs, le champ de la fiche où chaque réponse s'écrit et les scénarios qui les envoient
+  (`list_whatsapp_forms`) ; un formulaire en entier, dans la forme que sa création accepte (`get_whatsapp_form`) ; un
+  brouillon créé, remplacé, dupliqué ou supprimé (`create_whatsapp_form`, `update_whatsapp_form`,
+  `duplicate_whatsapp_form`, `delete_whatsapp_form`) ; la liste relue chez Meta (`refresh_whatsapp_forms`). 🔴 Seul un
+  formulaire publié part vers un contact : sa publication (`publish_whatsapp_form`) se fait au clic d'un administrateur,
+  sur une page qui montre chaque écran tel que le contact le remplira et où chaque réponse s'écrit ; le retrait d'un
+  formulaire publié aussi. Une image se pose dans la console : un brouillon qui en porte s'y modifie.
 - **Les limites d'une conversation d'un agent IA** (`set_agent_limits`, 2026-10-23) : le nombre de réponses, d'actions
   et le crédit qu'une conversation peut dépenser (sans limite par défaut), les mêmes que l'onglet Périmètre de l'agent.
   `get_agent` les rend. Claude ne les change qu'à la demande de la personne, et le changement est signé de son nom.

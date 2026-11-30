@@ -206,6 +206,18 @@ export const CATALOGUE_MCP = {
   create_email_template: { scope: 'mcp:write', exigePersonne: true },
   update_email_template: { scope: 'mcp:write', exigePersonne: true },
   delete_email_template: { scope: 'mcp:write', exigePersonne: true },
+  /**
+   * Les formulaires WhatsApp (lot 1 du CSM virtuel, B10, livraison 7c) : lus par toute connexion, comme les scénarios ;
+   * écrits au nom d'une personne, la publication et le retrait d'un formulaire publié au clic d'un administrateur.
+   */
+  list_whatsapp_forms: { scope: 'mcp:read' },
+  get_whatsapp_form: { scope: 'mcp:read' },
+  create_whatsapp_form: { scope: 'mcp:write', exigePersonne: true },
+  update_whatsapp_form: { scope: 'mcp:write', exigePersonne: true },
+  duplicate_whatsapp_form: { scope: 'mcp:write', exigePersonne: true },
+  refresh_whatsapp_forms: { scope: 'mcp:write', exigePersonne: true },
+  publish_whatsapp_form: { scope: 'mcp:write', exigePersonne: true },
+  delete_whatsapp_form: { scope: 'mcp:write', exigePersonne: true },
   list_templates: { scope: 'mcp:read' },
   get_template_status: { scope: 'mcp:read' },
   /**

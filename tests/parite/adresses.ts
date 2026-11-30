@@ -224,15 +224,15 @@ export const ADRESSES: Readonly<Record<string, Decision>> = {
   'PATCH /widgets/:id': outil('update_widget'),
   'DELETE /widgets/:id': aFaire('B10', 'site : supprimer un widget'),
 
-  // Les formulaires WhatsApp (flows)
-  'POST /flows': aFaire('B10', 'formulaires WhatsApp : créer'),
-  'PATCH /flows/:flowId': aFaire('B10', 'formulaires WhatsApp : modifier'),
-  'POST /flows/:flowId/duplicate': aFaire('B10', 'formulaires WhatsApp : dupliquer'),
-  'GET /flows': aFaire('B10', 'formulaires WhatsApp : lister'),
-  'POST /flows/refresh': aFaire('B10', 'formulaires WhatsApp : relire leur état chez Meta'),
-  'GET /flows/:flowId/sorties': aFaire('B10', 'formulaires WhatsApp : les sorties d’un formulaire'),
-  'POST /flows/:flowId/publish': aFaire('B10', 'formulaires WhatsApp : publier chez Meta, au clic'),
-  'DELETE /flows/:flowId': aFaire('B10', 'formulaires WhatsApp : supprimer'),
+  // Les formulaires WhatsApp (flows) : B10, livraison 7c. La publication et le retrait d'un formulaire publié, au oui.
+  'POST /flows': outil('create_whatsapp_form'),
+  'PATCH /flows/:flowId': outil('update_whatsapp_form'),
+  'POST /flows/:flowId/duplicate': outil('duplicate_whatsapp_form'),
+  'GET /flows': outil('list_whatsapp_forms'),
+  'POST /flows/refresh': outil('refresh_whatsapp_forms'),
+  'GET /flows/:flowId/sorties': outil('get_whatsapp_form'),
+  'POST /flows/:flowId/publish': outil('publish_whatsapp_form'),
+  'DELETE /flows/:flowId': outil('delete_whatsapp_form'),
 
   // Le Support (support)
   'POST /support': outil('contact_support'),

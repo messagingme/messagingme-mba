@@ -49,6 +49,7 @@ import type { DepsCreationCle } from '../auth/creer-cle';
 import { OUTILS_EVENEMENTS, type DepsEvenementsMcp } from './outils-evenements';
 import { OUTILS_WEBHOOKS_ENTRANTS, type DepsWebhooksEntrantsMcp } from './outils-webhooks-entrants';
 import { OUTILS_EMAIL, type DepsEmailMcp } from './outils-email';
+import { OUTILS_FORMULAIRES, type DepsFormulairesMcp } from './outils-formulaires';
 import { OUTILS_CHIFFRES, type DepsChiffresMcp } from './outils-chiffres';
 import { OUTILS_NUMERO, type DepsNumeroMcp } from './outils-numero';
 import { OUTILS_PREREQUIS, type DepsPrerequisMcp } from './outils-prerequis';
@@ -183,6 +184,8 @@ export interface DepsMcp extends DepsRepondre, DepsChampsMcp, DepsFichesMcp, Dep
   webhooksEntrants: DepsWebhooksEntrantsMcp;
   /** L'e-mail (B10, livraison 7b) : les MÊMES dépôts, le MÊME résolveur et le MÊME journal que les écrans E-mail SMTP et Modèles. */
   email: DepsEmailMcp;
+  /** Les formulaires WhatsApp (B10, livraison 7c) : le câblage de l'écran Formulaires. */
+  formulaires: DepsFormulairesMcp;
   /** Les chiffres de l'espace (2026-10-13) : les MÊMES fonctions que la route des statistiques de la console. */
   chiffres: DepsChiffresMcp;
   /**
@@ -1269,6 +1272,7 @@ export const OUTILS: OutilMcp[] = [
   ...OUTILS_WEBHOOKS_ENTRANTS,
   // L'e-mail (B10, livraison 7b) : `src/mcp/outils-email.ts`.
   ...OUTILS_EMAIL,
+  ...OUTILS_FORMULAIRES,
   ...OUTILS_SCENARIOS,
   // Le oui de mise en ligne et les versions de scénario (lot 1 du CSM virtuel, B2 et B3) : `src/mcp/outils-mise-en-ligne.ts`.
   ...OUTILS_MISE_EN_LIGNE,

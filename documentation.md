@@ -1073,7 +1073,15 @@ un scénario l'envoie, `scenariosQuiEnvoient`, `src/email/usages.pg.ts`, par son
 la page montre le passage changé du sujet et du corps, avant et après, en entier dans le texte qui l'entoure, dont les
 bords ne coupent jamais un caractère (la page s'enregistre en JSON), et ne se prépare pas au-delà de 3 000 caractères
 changés d'un seul tenant ; le relevé rejoué à l'exécution, puis le contenu MONTRÉ écrit entier ; une boîte se connecte
-dans la console, son mot de passe ne passant jamais par Claude ; la fonction `email`), partent sur le clic d'un
+dans la console, son mot de passe ne passant jamais par Claude ; la fonction `email`), et les formulaires WhatsApp
+(B10 livraison 7c, actions `publication_formulaire`, `retrait_formulaire` : les MÊMES fonctions que l'écran Formulaires,
+extraites de `src/http/flows.ts` ; la page de la publication montre chaque écran dans la lecture de Claude
+(`ecransLisibles`, `src/flow/lecture.ts` : la cible de chaque réponse, une condition par son libellé, une image par sa
+seule présence), et la garde porte l'empreinte du contenu entier, images comprises ; au clic, le brouillon de Meta est
+réécrit depuis la ligne d'ici, dont l'empreinte est celle de la page, puis publié (un brouillon retouché ailleurs ne part
+jamais sans avoir été vu) ; un brouillon, qui ne part vers
+personne, s'écrit directement ; les scénarios qui envoient un formulaire se lisent par la requête commune des blocs,
+`src/workflow/scenarios-du-bloc.pg.ts`, la même que pour l'e-mail ; la fonction `scenarios`), partent sur le clic d'un
 admin, par le oui de mise en ligne (`mises_en_ligne`) :
 `src/mise-en-ligne/envois.ts` porte leur relevé (ce qui est gardé, montré, et relu au clic), leur bouton, leur
 récapitulatif et leur exécution, rejouable sans double effet. Un envoi est SEUL dans sa mise en ligne. `reprendre`, que

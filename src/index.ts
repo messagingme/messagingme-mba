@@ -24,6 +24,7 @@ import { PgTagStore } from './crm/tag-store.pg';
 import { PgDossierStore } from './dossiers/store.pg';
 import { ensureFieldByKey } from './crm/fields';
 import { PgPersistanceFormulaire } from './flow/persistence.pg';
+import type { DepsFormulairesMcp } from './mcp/outils-formulaires';
 import { PgCampaignDraftStore } from './campaign/draft-store.pg';
 import { PgConfirmations } from './campaign/confirmation.pg';
 import type { CampaignRouteDeps } from './http/campaigns';
@@ -2218,6 +2219,22 @@ async function main(): Promise<void> {
     tarif: (tenant, payeur) => tarifDuPro(gestionProDeLaConsole, tenant, payeur),
   } satisfies Pick<OffrePaiementRouteDeps, 'sieges' | 'packsContacts' | 'resiliation' | 'demarrerPro' | 'factures' | 'tarif'>;
 
+  /**
+   * L'écran Formulaires (lot 1 du CSM virtuel, B10, livraison 7c) : UN câblage pour ses routes, les outils de Claude et le
+   * oui de mise en ligne, le dépôt passé entier (ses méthodes lisent `this`).
+   */
+  const depsFormulaires = {
+    meta: metaFactory, // token par tenant, repli global
+    repo,
+    flows: flowStore,
+    persistance: new PgPersistanceFormulaire(pool),
+    champs: fieldStore,
+    insertExternalFlow: (tenant, f) => flowStore.insertExternal({ ...f, tenantId: tenant }),
+    // Supprimer un formulaire qu'un message interactif de l'agent de Meta ouvre encore est refusé (lot messages interactifs).
+    messagesInteractifsDuFormulaire: (tenant, flowId) => messagesInteractifsDuFormulaire(
+      { numero: (x) => repo.getTenantPhoneNumberId(x), client: (x) => metaFactory.mbaClientForTenant(x) }, tenant, flowId),
+  } satisfies DepsFormulairesMcp;
+
   const misesEnLigne: DepsMisesEnLigne = {
     store: new PgMisesEnLigne(pool),
     scenarios: workflowStore,
@@ -2273,6 +2290,8 @@ async function main(): Promise<void> {
       webhooks: { depot: webhookStore, baseUrl: adressesApi.avecPrefixe },
       // L'e-mail (B10, livraison 7b) : les MÊMES dépôts que les écrans E-mail SMTP et Modèles, passés entiers, et le MÊME résolveur.
       email: { comptes: emailAccounts, modeles: emailTemplates, resolver: emailResolver },
+      // Les formulaires WhatsApp (B10, livraison 7c) : le MÊME câblage que l'écran Formulaires.
+      formulaires: depsFormulaires,
     },
     audit: auditSink,
     maintenant: () => Date.now(),
@@ -3594,17 +3613,8 @@ async function main(): Promise<void> {
     // Les requêtes de connecteur : un appel mis au point une fois dans la bibliothèque, que l'outil d'un
     // agent désigne au lieu de le redécrire.
     agentRequetes: depsAppelsApi,
-    flows: {
-      meta: metaFactory, // token par tenant, repli global
-      repo,
-      flows: flowStore,
-      persistance: new PgPersistanceFormulaire(pool),
-      champs: fieldStore,
-      insertExternalFlow: (tenant, f) => flowStore.insertExternal({ ...f, tenantId: tenant }),
-      // Supprimer un formulaire qu'un message interactif de l'agent de Meta ouvre encore est refusé (lot messages interactifs).
-      messagesInteractifsDuFormulaire: (tenant, flowId) => messagesInteractifsDuFormulaire(
-        { numero: (x) => repo.getTenantPhoneNumberId(x), client: (x) => metaFactory.mbaClientForTenant(x) }, tenant, flowId),
-    },
+    // L'écran Formulaires : le câblage qu'il partage avec les outils de Claude et le oui (B10, livraison 7c).
+    flows: depsFormulaires,
     // L'en-tête d'un modèle choisi dans la médiathèque (2026-11-13) : lu dans l'espace, jamais téléchargé par son adresse.
     media: { uploadImage: enteteDeModele, lireMediatheque: (t, code) => rcsMediaStore.lireDeLEspace(t, code) },
     tags: tagStore,
@@ -4357,6 +4367,8 @@ async function main(): Promise<void> {
         webhooksEntrants: { depot: webhookStore, baseUrl: adressesApi.avecPrefixe, audit: auditSink },
         // L'e-mail (B10, livraison 7b) : les MÊMES dépôts (passés entiers), le MÊME résolveur et le MÊME journal que ses écrans.
         email: { comptes: emailAccounts, modeles: emailTemplates, resolver: emailResolver, audit: auditSink },
+        // Les formulaires WhatsApp (B10, livraison 7c) : le MÊME câblage que l'écran Formulaires et le oui.
+        formulaires: depsFormulaires,
         // Le journal d'audit de l'espace (lot 1 du CSM virtuel, B0c) : le serveur MCP y trace chaque écriture réussie.
         journal: auditSink,
         // Les modèles (lot 13, domaine 3) : la MÊME création que `POST /v1/templates`, la MÊME liste que le catalogue. La

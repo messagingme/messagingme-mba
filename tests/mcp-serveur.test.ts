@@ -1064,6 +1064,16 @@ describe('serveur MCP : cohérence du catalogue', () => {
       create_email_template: [true, false, false],
       update_email_template: [true, false, false],
       delete_email_template: [true, false, false],
+      // Les formulaires WhatsApp (B10, livraison 7c) : un brouillon de plus à chaque création ou duplication ; remplacer un
+      // brouillon par le même contenu, ou relire la liste chez Meta, ne change rien de plus ; la publication et le retrait
+      // préparent un nouveau oui à chaque appel, la suppression d'un brouillon ne se refait pas.
+      // Chacune écrit chez Meta (monde ouvert, comme les modèles WhatsApp), sauf la publication, qui ne fait que préparer.
+      create_whatsapp_form: [true, false, true],
+      update_whatsapp_form: [true, true, true],
+      duplicate_whatsapp_form: [true, false, true],
+      refresh_whatsapp_forms: [true, true, true],
+      publish_whatsapp_form: [true, false, false],
+      delete_whatsapp_form: [true, false, true],
       // La suppression en masse (2026-10-26) : l'aperçu n'efface rien et prépare un nouveau oui à chaque appel ; le clic
       // efface (B8), l'outil rend toujours le même bilan et une reprise n'efface que ce qui reste ; la purge retire les
       // contacts de la liste de l'agent de Meta, chez Meta.
@@ -1305,6 +1315,9 @@ const FONCTION_DES_OUTILS: Readonly<Record<string, string>> = {
   // L'e-mail (CSM, B10, livraison 7b) : la fonction email, comme ses écrans (E-mail SMTP, Modèles).
   list_email_accounts: 'email', update_email_account: 'email', delete_email_account: 'email', test_email_account: 'email',
   list_email_templates: 'email', create_email_template: 'email', update_email_template: 'email', delete_email_template: 'email',
+  // Les formulaires WhatsApp (CSM, B10, livraison 7c) : la fonction de l'écran Formulaires, celle des scénarios.
+  list_whatsapp_forms: 'scenarios', get_whatsapp_form: 'scenarios', create_whatsapp_form: 'scenarios', update_whatsapp_form: 'scenarios',
+  duplicate_whatsapp_form: 'scenarios', refresh_whatsapp_forms: 'scenarios', publish_whatsapp_form: 'scenarios', delete_whatsapp_form: 'scenarios',
 };
 
 describe('serveur MCP : les outils et l’offre (lot 6, B2a)', () => {

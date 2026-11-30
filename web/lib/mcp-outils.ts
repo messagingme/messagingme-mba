@@ -207,6 +207,14 @@ const TEXTES_MCP = {
   create_email_template: ['Créer un modèle d’e-mail : un sujet et un corps, en texte ou en HTML.', 'Create an email template: a subject and a body, in text or HTML.'],
   update_email_template: ['Modifier un modèle d’e-mail ; celui qu’envoie un scénario change au clic d’un admin.', 'Change an email template; one a scenario sends changes at an admin’s click.'],
   delete_email_template: ['Supprimer un modèle d’e-mail ; celui qu’envoie un scénario, au clic d’un admin.', 'Delete an email template; one a scenario sends, at an admin’s click.'],
+  list_whatsapp_forms: ['Les formulaires WhatsApp, leurs champs, où chaque réponse s’écrit, et les scénarios qui les envoient.', 'The WhatsApp forms, their fields, where each answer is saved, and the scenarios that send them.'],
+  get_whatsapp_form: ['Un formulaire WhatsApp en entier : ses écrans et ce qu’il renvoie.', 'A WhatsApp form in full: its screens and what it returns.'],
+  create_whatsapp_form: ['Créer un formulaire WhatsApp en brouillon : ses écrans, ses questions, où chaque réponse s’écrit.', 'Create a WhatsApp form as a draft: its screens, its questions, where each answer is saved.'],
+  update_whatsapp_form: ['Remplacer un brouillon de formulaire WhatsApp.', 'Replace a WhatsApp form draft.'],
+  duplicate_whatsapp_form: ['Dupliquer un formulaire WhatsApp en un brouillon, pour changer un formulaire publié.', 'Duplicate a WhatsApp form into a draft, to change a published form.'],
+  refresh_whatsapp_forms: ['Relire chez Meta les formulaires du compte WhatsApp.', 'Read the forms of the WhatsApp account at Meta again.'],
+  publish_whatsapp_form: ['Préparer la publication d’un formulaire WhatsApp ; rien ne change avant le clic d’un admin.', 'Prepare publishing a WhatsApp form; nothing changes before an admin’s click.'],
+  delete_whatsapp_form: ['Supprimer un brouillon de formulaire WhatsApp ; un formulaire publié se retire au clic d’un admin.', 'Delete a WhatsApp form draft; a published form is withdrawn at an admin’s click.'],
 } satisfies Record<NomOutilMcp, readonly [string, string]>;
 
 export const OUTILS_MCP: OutilDocumente[] = (Object.keys(TEXTES_MCP) as NomOutilMcp[]).map((nom) => {

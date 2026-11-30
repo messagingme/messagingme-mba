@@ -5663,6 +5663,19 @@ Tools marked "OAuth connection required" act on behalf of a person: an API key d
 | update_email_template | mcp:write OAuth connection required | Change an email template; one a scenario sends changes at an admin’s click. |
 | delete_email_template | mcp:write OAuth connection required | Delete an email template; one a scenario sends, at an admin’s click. |
 
+### WhatsApp forms
+
+| Tool | Scope | What it does |
+| --- | --- | --- |
+| list_whatsapp_forms | mcp:read | The WhatsApp forms, their fields, where each answer is saved, and the scenarios that send them. |
+| get_whatsapp_form | mcp:read | A WhatsApp form in full: its screens and what it returns. |
+| create_whatsapp_form | mcp:write OAuth connection required | Create a WhatsApp form as a draft: its screens, its questions, where each answer is saved. |
+| update_whatsapp_form | mcp:write OAuth connection required | Replace a WhatsApp form draft. |
+| duplicate_whatsapp_form | mcp:write OAuth connection required | Duplicate a WhatsApp form into a draft, to change a published form. |
+| refresh_whatsapp_forms | mcp:write OAuth connection required | Read the forms of the WhatsApp account at Meta again. |
+| publish_whatsapp_form | mcp:write OAuth connection required | Prepare publishing a WhatsApp form; nothing changes before an admin’s click. |
+| delete_whatsapp_form | mcp:write OAuth connection required | Delete a WhatsApp form draft; a published form is withdrawn at an admin’s click. |
+
 ### Statistics
 
 | Tool | Scope | What it does |

@@ -296,6 +296,18 @@ de `features.md`. Reste, avec le prochain lot qui touche la page :
 - `web/app/securite/consentement/page.tsx` (vers la ligne 132) : le lien `/contacts?c=` ouvre la liste, la page des
   contacts ne lisant aucun paramètre (relevé en B0b).
 
+## 🟡 CSM virtuel, lot I (B10, livraison 7c, les formulaires WhatsApp depuis Claude) : ce qui reste de la relecture (2026-11-30, aucun rouge)
+
+Huit des neuf jaunes sont corrigés avant le push (le brouillon de Meta réécrit depuis la ligne montrée avant la
+publication, le statut jugé repassé à la suppression, l'orphelin d'un flow_json refusé supprimé, la page qui dit les
+boutons et le consentement marketing de toute case, les coupes sans demi-caractère, la panne de vérification qui se
+reprend, les cibles et les objets contrôlés, le jeton refusé classé à part, l'indice « monde ouvert »). Reste :
+- **Une reprise après un geste fait chez Meta mais pas noté ici** (la base en panne au `markPublished` ou au `remove`) :
+  la reprise republie ou redéprécie, et si Meta refuse (« déjà publié »), le résultat dit « rien publié » à tort ; la
+  ligne reste DRAFT (le rafraîchissement l'aligne) ou PUBLISHED pour toujours (un formulaire DEPRECATED est ignoré au
+  rafraîchissement, `rafraichirFormulaires`). Piste : sur ce refus, lire le statut du formulaire chez Meta (une lecture
+  à ajouter à `MetaFlowClient`) et conclure « déjà fait » en alignant la ligne.
+
 ## 🟡 CSM virtuel, lot I (B10, livraison 7b, l'e-mail depuis Claude) : ce qui reste de la relecture (2026-11-30, deux rouges corrigés avant de pousser)
 
 Les deux rouges (une page du oui qui coupait le corps à 1 500 caractères, et des scénarios programmés ou en brouillon

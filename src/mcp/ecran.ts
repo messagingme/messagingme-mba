@@ -54,6 +54,8 @@ export const LISTES = {
   boitesEmail: '/settings/email',
   /** Contenu > Modèles d'e-mail (B10, livraison 7b). */
   modelesEmail: '/email-templates',
+  /** Contenu > Formulaires : les formulaires WhatsApp (B10, livraison 7c). */
+  formulaires: '/flows',
   widgets: '/widgets',
 } as const;
 

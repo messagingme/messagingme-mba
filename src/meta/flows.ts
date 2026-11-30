@@ -100,7 +100,12 @@ export class MetaFlowClient {
       body: JSON.stringify({ name: input.name, categories: ['LEAD_GENERATION'], flow_json: JSON.stringify(flowJson) }),
     })) as { id?: string; validation_errors?: Array<{ message?: string; error?: string }> };
     const errs = json.validation_errors ?? [];
-    if (errs.length > 0) throw new FlowJsonInvalidError(errs.map((e) => e.message ?? e.error ?? 'erreur'));
+    if (errs.length > 0) {
+      // Meta a créé le brouillon malgré ses erreurs : sans le supprimer, il garderait le nom (un second essai sous le même
+      // nom serait refusé) et reviendrait au rafraîchissement. Au mieux : son refus éventuel ne masque pas les erreurs.
+      if (json.id) await this.delete(json.id).catch(() => undefined);
+      throw new FlowJsonInvalidError(errs.map((e) => e.message ?? e.error ?? 'erreur'));
+    }
     return { id: json.id ?? '', status: 'DRAFT' };
   }
 

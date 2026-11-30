@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { journaliser } from '../lib/journal';
 import type { FastifyInstance } from 'fastify';
 import { fieldsOfScreens, isFlowFieldType, isChoiceFieldType, MAX_SCREENS } from '../meta/flow-json';
-import type { FlowElementInput, FlowScreenInput, FlowScreenDef, FlowFieldElInput, VisibleIfInput } from '../meta/flow-json';
+import type { FlowElementInput, FlowField, FlowScreenInput, FlowScreenDef, FlowFieldElInput, VisibleIfInput } from '../meta/flow-json';
 import type { MetaFlowClient } from '../meta/flows';
 import type { FlowRow } from '../flow/store.pg';
 import type { UserFieldDef } from '../crm/types';
@@ -12,6 +12,8 @@ import { creerFormulaire, mettreAJourFormulaire } from '../flow/lifecycle';
 import type { PersistanceFormulaire } from '../flow/lifecycle';
 import type { Guard } from '../auth/middleware';
 import { espaceVerifie, nonEmpty } from './scope';
+import { corpsDuRefus, refus, type Issue } from '../lib/issue';
+import { couperSansDemi } from '../lib/couper';
 
 /** Ce que les routes lisent et écrivent des flows enregistrés en local. */
 export interface FlowsDep {
@@ -70,6 +72,7 @@ function parseElements(v: unknown, saveTos: Array<string | undefined>): { elemen
   const elements: FlowElementInput[] = [];
   let fieldCount = 0;
   for (const raw of v) {
+    if (raw === null || typeof raw !== 'object') return null;
     const el = raw as { kind?: unknown; text?: unknown; src?: unknown; label?: unknown; type?: unknown; required?: unknown; saveTo?: unknown; visibleIf?: unknown };
     const visibleIf = parseVisibleIf(el.visibleIf);
     if (visibleIf === null) return null;
@@ -116,13 +119,14 @@ function parseFlowBody(body: { screens?: unknown; elements?: unknown }): Formula
     const screens: FlowScreenInput[] = [];
     let totalFields = 0;
     for (const raw of body.screens) {
+      if (raw === null || typeof raw !== 'object') return null;
       const s = raw as { title?: unknown; cta?: unknown; elements?: unknown };
       const parsed = parseElements(s.elements, saveTos);
       if (parsed === null) return null;
       totalFields += parsed.fieldCount;
       screens.push({
-        ...(nonEmpty(s.title) ? { title: s.title.trim().slice(0, 30) } : {}),
-        ...(nonEmpty(s.cta) ? { cta: s.cta.trim().slice(0, 30) } : {}),
+        ...(nonEmpty(s.title) ? { title: couperSansDemi(s.title.trim(), 30) } : {}),
+        ...(nonEmpty(s.cta) ? { cta: couperSansDemi(s.cta.trim(), 30) } : {}),
         elements: parsed.elements,
       });
     }
@@ -135,114 +139,273 @@ function parseFlowBody(body: { screens?: unknown; elements?: unknown }): Formula
 
 const INVALID_ELEMENTS = 'screens/elements invalide (1 à 10 écrans, chacun >= 1 élément ; au moins 1 champ au global ; texte non vide ; image base64 <= 300KB ; type de champ valide ; visibleIf {field, op eq/neq, value})';
 
+/** Ce qu'un formulaire inconnu de l'espace répond, partout : les routes, les outils de Claude et le oui. */
+export const FORMULAIRE_INCONNU = 'flow inconnu';
+const SANS_WABA = 'aucun WABA pour ce tenant';
+
+/** Ce que la création, la modification et la duplication rendent : le formulaire et ses champs, dans l'ordre. */
+export interface FormulaireEcrit { id: string; status: string; name: string; fields: FlowField[] }
+
+/** Les éléments qu'un formulaire renvoie et le champ de la fiche où chacun s'écrit (`source` : d'où vient la lecture). */
+export interface SortiesLues { source: 'messagingme' | 'meta'; sorties: Array<{ cle: string; libelle: string; cible: string }> }
+
+type DepsEcriture = Pick<FlowRouteDeps, 'meta' | 'repo' | 'persistance' | 'champs'>;
+
+/** Le nom, les écrans lus et le bouton final d'un corps de création ou de modification, ou le refus qui dit ce qui manque. */
+function lireCorps(saisie: unknown): Issue<{ name: string; parsed: FormulaireALire; cta: string | undefined }> {
+  const b = (saisie ?? {}) as { name?: unknown; screens?: unknown; elements?: unknown; cta?: unknown };
+  if (!nonEmpty(b.name)) return refus(400, 'name requis');
+  const parsed = parseFlowBody(b);
+  if (parsed === null) return refus(400, INVALID_ELEMENTS);
+  return { ok: true, valeur: { name: b.name.trim(), parsed, cta: nonEmpty(b.cta) ? b.cta.trim() : undefined } };
+}
+
+/*
+ * LES GESTES DE L'ÉCRAN FORMULAIRES (lot 1 du CSM virtuel, B10, livraison 7c) : les routes ET les outils de Claude
+ * (`src/mcp/outils-formulaires.ts`) ET le oui (`src/mise-en-ligne/envois.ts`) passent par ces fonctions. Un refus
+ * explicable est une `Issue` ; une erreur de Meta (`MetaApiError`, `FlowJsonInvalidError`) LÈVE : le gestionnaire des
+ * routes en fait un 422 lisible, l'outil et le oui la traduisent.
+ */
+
+/** Crée un formulaire : un brouillon chez Meta, puis sa ligne et les champs de la fiche qu'il range. Les clés se dérivent,
+ *  un `ref` neuf discrimine son retour. */
+export async function creerFormulaireDepuisSaisie(deps: DepsEcriture, tenant: string, saisie: unknown): Promise<Issue<FormulaireEcrit>> {
+  const corps = lireCorps(saisie);
+  if (!corps.ok) return corps;
+  const { name, parsed, cta } = corps.valeur;
+
+  const wabaId = await deps.repo.getTenantWabaId(tenant);
+  if (!wabaId) return refus(400, SANS_WABA);
+
+  const prepare = await preparerFormulaire(deps.champs, tenant, parsed); // lecture seule avant tout appel Meta
+  if ('error' in prepare) return refus(400, prepare.error);
+  const formulaire = prepare.formulaire;
+
+  const ref = randomUUID();
+  const meta = await deps.meta.flowClientForTenant(tenant);
+  const metaInput = { name, screens: formulaire.screens, ref, ...(cta ? { cta } : {}) };
+  const { id, status } = await creerFormulaire(
+    { meta, local: deps.persistance },
+    wabaId,
+    { tenantId: tenant, name, screens: formulaire.screens, ref, mapping: formulaire.mapping, ...(cta ? { cta } : {}), champsAAssurer: formulaire.champsAAssurer },
+    metaInput,
+  );
+  return { ok: true, valeur: { id, status, name, fields: formulaire.fields } };
+}
+
+/** Remplace un brouillon : son flow_json chez Meta (/assets) puis sa ligne, sous le même `ref`. Un formulaire publié est
+ *  immuable (409). */
+export async function modifierBrouillon(
+  deps: DepsEcriture & { flows: Pick<FlowsDep, 'getById'> }, tenant: string, flowId: string, saisie: unknown,
+): Promise<Issue<FormulaireEcrit>> {
+  const corps = lireCorps(saisie);
+  if (!corps.ok) return corps;
+  const { name, parsed, cta } = corps.valeur;
+
+  const existing = await deps.flows.getById(flowId, tenant);
+  if (!existing) return refus(404, FORMULAIRE_INCONNU);
+  if (existing.status === 'PUBLISHED') return refus(409, 'flow publié : immuable. Utilisez « Dupliquer pour modifier ».');
+  // Legacy (screens null) : le builder repartirait d'un formulaire vide et écraserait le contenu d'origine.
+  // Symétrique au garde-fou de la duplication (422).
+  if (!existing.screens) return refus(422, 'flow antérieur au modèle riche : à recréer plutôt qu\'à éditer');
+
+  const wabaId = await deps.repo.getTenantWabaId(tenant);
+  if (!wabaId) return refus(400, SANS_WABA);
+
+  const prepare = await preparerFormulaire(deps.champs, tenant, parsed);
+  if ('error' in prepare) return refus(400, prepare.error);
+  const formulaire = prepare.formulaire;
+
+  // On garde le même ref (le flow Meta est le même id ; findByRef du webhook ne doit pas être orphelin).
+  const ref = existing.ref ?? randomUUID();
+  const meta = await deps.meta.flowClientForTenant(tenant);
+  const metaInput = { name, screens: formulaire.screens, ref, ...(cta ? { cta } : {}) };
+  await mettreAJourFormulaire(
+    { meta, local: deps.persistance },
+    { tenantId: tenant, id: flowId, name, screens: formulaire.screens, ref, mapping: formulaire.mapping, ...(cta ? { cta } : {}), champsAAssurer: formulaire.champsAAssurer },
+    metaInput,
+  );
+  return { ok: true, valeur: { id: flowId, status: 'DRAFT', name, fields: formulaire.fields } };
+}
+
+/** « Dupliquer pour modifier » : clone un formulaire en un nouveau brouillon (ref frais). Meta avant le store. */
+export async function dupliquerFormulaire(
+  deps: Pick<FlowRouteDeps, 'meta' | 'repo' | 'persistance'> & { flows: Pick<FlowsDep, 'getById' | 'list'> }, tenant: string, flowId: string,
+): Promise<Issue<FormulaireEcrit>> {
+  const source = await deps.flows.getById(flowId, tenant);
+  if (!source) return refus(404, FORMULAIRE_INCONNU);
+  if (!source.screens) return refus(422, 'flow sans elements : duplication indisponible (flow antérieur au modèle riche)');
+
+  const wabaId = await deps.repo.getTenantWabaId(tenant);
+  if (!wabaId) return refus(400, SANS_WABA);
+
+  const ref = randomUUID(); // index unique sur ref -> jamais réutiliser celui de la source
+  // Nom de flow unique par WABA (Meta l'exige) : « X (copie) », puis « X (copie 2) »... si déjà pris.
+  const taken = new Set((await deps.flows.list(tenant)).map((f) => f.name));
+  let name = `${source.name} (copie)`;
+  for (let n = 2; taken.has(name); n += 1) name = `${source.name} (copie ${n})`;
+  const mapping = source.mapping ?? {};
+  const cta = source.cta ?? undefined;
+  const meta = await deps.meta.flowClientForTenant(tenant);
+  const { id, status } = await creerFormulaire(
+    { meta, local: deps.persistance },
+    wabaId,
+    { tenantId: tenant, name, screens: source.screens, ref, mapping, ...(cta ? { cta } : {}), champsAAssurer: [] },
+    { name, screens: source.screens, ref, ...(cta ? { cta } : {}) },
+  );
+  return { ok: true, valeur: { id, status, name, fields: fieldsOfScreens(source.screens) } };
+}
+
 /**
- * Routes Flows (constructeur de formulaire), admin via `garde`, espace du JWT. Création : dérive les clés, génère
- * un `ref` (discriminant au retour), crée chez Meta puis persiste. Édition (DRAFT seulement) : réécrit le
- * flow_json via /assets et le store, même ref. Duplication : un nouveau DRAFT avec un ref frais.
+ * « Rafraîchir » : réconcilie la liste locale (servie par notre base, Meta ne rendant pas la structure d'un
+ * flow) avec les formulaires du compte WhatsApp Manager.
+ *  - importe les flows connus de Meta et absents en local (structure inconnue : leurs réponses n'alimentent pas
+ *    les fiches) ; aligne nom et passage à PUBLISHED des flows connus ;
+ *  - `ignores` : statuts hors de notre modèle (DEPRECATED, BLOCKED, THROTTLED) et id déjà pris par un autre espace ;
+ *  - `absents` : compte les flows que Meta ne liste plus, sans rien supprimer (on perdrait le mapping d'un retour
+ *    de formulaire encore en vol) : la suppression reste le bouton « Supprimer ».
+ */
+export async function rafraichirFormulaires(
+  deps: Pick<FlowRouteDeps, 'meta' | 'repo' | 'insertExternalFlow'> & { flows: Pick<FlowsDep, 'list' | 'alignFromMeta'> }, tenant: string,
+): Promise<Issue<{ importes: number; majs: number; ignores: number; absents: number }>> {
+  const wabaId = await deps.repo.getTenantWabaId(tenant);
+  if (!wabaId) return refus(400, SANS_WABA);
+
+  const distants = await (await deps.meta.flowClientForTenant(tenant)).list(wabaId);
+  const locaux = new Set((await deps.flows.list(tenant)).map((f) => f.id));
+  const vus = new Set<string>();
+  let importes = 0;
+  let majs = 0;
+  let ignores = 0;
+
+  for (const d of distants) {
+    if (!d.id) continue; // ligne Meta inexploitable : rien à rattacher
+    vus.add(d.id);
+    const statut = d.status === 'DRAFT' || d.status === 'PUBLISHED' ? d.status : null;
+    if (statut === null) {
+      ignores += 1;
+      continue;
+    }
+    const nom = d.name.trim() || d.id; // un nom vide rendrait la carte inidentifiable
+    if (locaux.has(d.id)) {
+      if (await deps.flows.alignFromMeta(d.id, tenant, { name: nom, status: statut })) majs += 1;
+    } else if (await deps.insertExternalFlow(tenant, { id: d.id, name: nom, status: statut })) {
+      importes += 1;
+    } else {
+      ignores += 1; // id déjà pris par un autre tenant (WABA partagé) : surtout ne pas le lui prendre
+    }
+  }
+
+  const absents = [...locaux].filter((id) => !vus.has(id)).length;
+  return { ok: true, valeur: { importes, majs, ignores, absents } };
+}
+
+/**
+ * Les éléments qu'un formulaire renvoie et le champ où chacun s'enregistre : le panneau du bloc Formulaire d'un
+ * scénario (Julien, 2026-11-10), où le rangement se change pour ce scénario (`web/lib/partage/rangement-formulaire.ts`).
+ *  - formulaire construit dans Messaging Me : sa structure et son rangement sont en base, aucun appel à Meta ;
+ *  - formulaire créé dans le Business Manager (aucun `ref`) : ses éléments se lisent dans son flow_json chez Meta, et
+ *    son champ est vide, puisque rien ne le range.
+ * Lecture refusée par Meta : 422 et pas 5xx (Cloudflare remplace le corps d'un 5xx, et la raison serait perdue).
+ */
+export async function lireSortiesDuFormulaire(
+  deps: Pick<FlowRouteDeps, 'meta'> & { flows: Pick<FlowsDep, 'getById'> }, tenant: string, flowId: string,
+): Promise<Issue<SortiesLues>> {
+  const flow = await deps.flows.getById(flowId, tenant);
+  if (!flow) return refus(404, FORMULAIRE_INCONNU);
+  if (flow.ref !== null && Array.isArray(flow.fields) && flow.fields.length > 0) {
+    const mapping = flow.mapping ?? {};
+    return {
+      ok: true,
+      valeur: { source: 'messagingme', sorties: flow.fields.map((f) => ({ cle: f.key, libelle: f.label, cible: mapping[f.key] ?? '' })) },
+    };
+  }
+  try {
+    const sorties = await (await deps.meta.flowClientForTenant(tenant)).sortiesDuFormulaire(flowId);
+    return { ok: true, valeur: { source: 'meta', sorties: sorties.map((s) => ({ ...s, cible: '' })) } };
+  } catch (err) {
+    journaliser('warn', 'formulaire_sorties_illisibles', { tenantId: tenant, flowId, err });
+    return refus(422, 'Impossible de lire ce formulaire chez Meta. Réessayez dans un instant.');
+  }
+}
+
+/** Publie un formulaire chez Meta (irréversible : un formulaire publié ne se modifie plus), puis le marque publié. */
+export async function publierFormulaire(
+  deps: Pick<FlowRouteDeps, 'meta'> & { flows: Pick<FlowsDep, 'belongsTo' | 'markPublished'> }, tenant: string, flowId: string,
+): Promise<Issue<{ id: string; status: 'PUBLISHED' }>> {
+  if (!(await deps.flows.belongsTo(flowId, tenant))) return refus(404, FORMULAIRE_INCONNU);
+  await (await deps.meta.flowClientForTenant(tenant)).publish(flowId);
+  await deps.flows.markPublished(flowId, tenant);
+  return { ok: true, valeur: { id: flowId, status: 'PUBLISHED' } };
+}
+
+/**
+ * Un brouillon se supprime, un formulaire publié se déprécie. Meta avant le store : si Meta refuse (flow rattaché à un
+ * template approuvé), son message remonte et la base n'est pas touchée (pas d'orphelin vivant chez Meta). 🔴 `statutAttendu`
+ * (l'outil de Claude, qui ne supprime directement qu'un brouillon) : le statut sur lequel il a jugé ; changé depuis (un
+ * brouillon publié entre-temps), rien n'est fait, sinon un retrait irréversible partirait sans le oui (relecture de la
+ * livraison 7c). La console n'en passe pas, et le oui non plus : un formulaire publié ne redevient jamais brouillon.
+ */
+export async function supprimerFormulaire(
+  deps: Pick<FlowRouteDeps, 'meta' | 'messagesInteractifsDuFormulaire'> & { flows: Pick<FlowsDep, 'getById' | 'remove'> }, tenant: string, flowId: string,
+  statutAttendu?: FlowRow['status'],
+): Promise<Issue<{ id: string; deleted: true }>> {
+  const flow = await deps.flows.getById(flowId, tenant);
+  if (!flow) return refus(404, FORMULAIRE_INCONNU);
+  if (statutAttendu !== undefined && flow.status !== statutAttendu) {
+    return refus(409, flow.status === 'PUBLISHED'
+      ? 'ce formulaire vient d’être publié : son retrait passe par le oui d’un administrateur, rien n’a été supprimé'
+      : 'ce formulaire n’est plus publié : rien n’a été retiré');
+  }
+  // 🔴 Un message interactif de l'agent de Meta qui ouvre ce formulaire l'enverrait encore après sa suppression : on
+  // refuse en le nommant. Une panne de Meta refuse aussi, en 422 et pas en 503 : Cloudflare remplace le corps d'un 5xx
+  // par sa propre page, et le message qui dit de réessayer serait perdu.
+  let utilisateurs: string[];
+  try {
+    utilisateurs = await deps.messagesInteractifsDuFormulaire(tenant, flowId);
+  } catch (err) {
+    journaliser('warn', 'formulaire_suppression_verification_impossible', { tenantId: tenant, flowId, err });
+    return refus(422, 'Impossible de vérifier si l’agent de Meta utilise ce formulaire. Réessayez dans un instant.');
+  }
+  if (utilisateurs.length > 0) {
+    return refus(
+      409,
+      `Ce formulaire est utilisé par ${utilisateurs.length === 1 ? 'un message interactif' : `${utilisateurs.length} messages interactifs`} de l’agent de Meta (${utilisateurs.join(', ')}). Supprimez-les d’abord.`,
+      { messages: utilisateurs },
+    );
+  }
+  if (flow.status === 'PUBLISHED') await (await deps.meta.flowClientForTenant(tenant)).deprecate(flowId);
+  else await (await deps.meta.flowClientForTenant(tenant)).delete(flowId);
+  await deps.flows.remove(flowId, tenant);
+  return { ok: true, valeur: { id: flowId, deleted: true } };
+}
+
+/**
+ * Routes Flows (constructeur de formulaire), admin via `garde`, espace du JWT : chacune traduit le geste de son écran
+ * (ci-dessus) en statut HTTP. Création : un brouillon chez Meta. Édition (DRAFT seulement) : réécrit le flow_json via
+ * /assets et le store, même ref. Duplication : un nouveau DRAFT avec un ref frais.
  */
 export function registerFlows(app: FastifyInstance, deps: FlowRouteDeps, garde: Guard): void {
   // bodyLimit relevé (défaut global = 1 Mo) : un flow riche peut embarquer plusieurs images base64
   // (~400 Ko chacune) dans le body. Aligné sur la route media. S'applique aussi à GET/publish (sans effet).
   const opts = { preHandler: garde, bodyLimit: 7 * 1024 * 1024 };
+  const params = (req: { params: unknown }): string => (req.params as { flowId: string }).flowId;
 
   app.post('/tenants/:tenantId/flows', opts, async (req, reply) => {
-    const tenant = espaceVerifie(req);
-
-    const b = (req.body ?? {}) as { name?: unknown; screens?: unknown; elements?: unknown; cta?: unknown };
-    if (!nonEmpty(b.name)) return reply.code(400).send({ error: 'name requis' });
-    const parsed = parseFlowBody(b);
-    if (parsed === null) return reply.code(400).send({ error: INVALID_ELEMENTS });
-    const cta = nonEmpty(b.cta) ? b.cta.trim() : undefined;
-
-    const wabaId = await deps.repo.getTenantWabaId(tenant);
-    if (!wabaId) return reply.code(400).send({ error: 'aucun WABA pour ce tenant' });
-
-    const prepare = await preparerFormulaire(deps.champs, tenant, parsed); // lecture seule avant tout appel Meta
-    if ('error' in prepare) return reply.code(400).send({ error: prepare.error });
-    const formulaire = prepare.formulaire;
-
-    const ref = randomUUID();
-    const name = b.name.trim();
-    const meta = await deps.meta.flowClientForTenant(tenant);
-    const metaInput = { name, screens: formulaire.screens, ref, ...(cta ? { cta } : {}) };
-    const { id, status } = await creerFormulaire(
-      { meta, local: deps.persistance },
-      wabaId,
-      { tenantId: tenant, name, screens: formulaire.screens, ref, mapping: formulaire.mapping, ...(cta ? { cta } : {}), champsAAssurer: formulaire.champsAAssurer },
-      metaInput,
-    );
-    return reply.code(201).send({ id, status, name, fields: formulaire.fields });
+    const r = await creerFormulaireDepuisSaisie(deps, espaceVerifie(req), req.body);
+    return r.ok ? reply.code(201).send(r.valeur) : reply.code(r.statut).send(corpsDuRefus(r));
   });
 
   // Édition d'un flow DRAFT : réécrit le flow_json (/assets multipart) + le store. PUBLISHED -> 409 (immuable).
   app.patch('/tenants/:tenantId/flows/:flowId', opts, async (req, reply) => {
-    const tenant = espaceVerifie(req);
-    const { flowId } = req.params as { flowId: string };
-
-    const b = (req.body ?? {}) as { name?: unknown; screens?: unknown; elements?: unknown; cta?: unknown };
-    if (!nonEmpty(b.name)) return reply.code(400).send({ error: 'name requis' });
-    const parsed = parseFlowBody(b);
-    if (parsed === null) return reply.code(400).send({ error: INVALID_ELEMENTS });
-    const cta = nonEmpty(b.cta) ? b.cta.trim() : undefined;
-
-    const existing = await deps.flows.getById(flowId, tenant);
-    if (!existing) return reply.code(404).send({ error: 'flow inconnu' });
-    if (existing.status === 'PUBLISHED') return reply.code(409).send({ error: 'flow publié : immuable. Utilise « Dupliquer pour modifier ».' });
-    // Legacy (screens null) : le builder repartirait d'un formulaire vide et écraserait le contenu d'origine.
-    // Symétrique au garde-fou de la duplication (422).
-    if (!existing.screens) {
-      return reply.code(422).send({ error: 'flow antérieur au modèle riche : à recréer plutôt qu\'à éditer' });
-    }
-
-    const wabaId = await deps.repo.getTenantWabaId(tenant);
-    if (!wabaId) return reply.code(400).send({ error: 'aucun WABA pour ce tenant' });
-
-    const prepare = await preparerFormulaire(deps.champs, tenant, parsed);
-    if ('error' in prepare) return reply.code(400).send({ error: prepare.error });
-    const formulaire = prepare.formulaire;
-
-    // On garde le même ref (le flow Meta est le même id ; findByRef du webhook ne doit pas être orphelin).
-    const ref = existing.ref ?? randomUUID();
-    const name = b.name.trim();
-    const meta = await deps.meta.flowClientForTenant(tenant);
-    const metaInput = { name, screens: formulaire.screens, ref, ...(cta ? { cta } : {}) };
-    await mettreAJourFormulaire(
-      { meta, local: deps.persistance },
-      { tenantId: tenant, id: flowId, name, screens: formulaire.screens, ref, mapping: formulaire.mapping, ...(cta ? { cta } : {}), champsAAssurer: formulaire.champsAAssurer },
-      metaInput,
-    );
-    return reply.code(200).send({ id: flowId, status: 'DRAFT', name, fields: formulaire.fields });
+    const r = await modifierBrouillon(deps, espaceVerifie(req), params(req), req.body);
+    return r.ok ? reply.code(200).send(r.valeur) : reply.code(r.statut).send(corpsDuRefus(r));
   });
 
   // « Dupliquer pour modifier » : clone un flow en un nouveau DRAFT (ref frais). Meta avant le store.
   app.post('/tenants/:tenantId/flows/:flowId/duplicate', opts, async (req, reply) => {
-    const tenant = espaceVerifie(req);
-    const { flowId } = req.params as { flowId: string };
-
-    const source = await deps.flows.getById(flowId, tenant);
-    if (!source) return reply.code(404).send({ error: 'flow inconnu' });
-    if (!source.screens) {
-      return reply.code(422).send({ error: 'flow sans elements : duplication indisponible (flow antérieur au modèle riche)' });
-    }
-
-    const wabaId = await deps.repo.getTenantWabaId(tenant);
-    if (!wabaId) return reply.code(400).send({ error: 'aucun WABA pour ce tenant' });
-
-    const ref = randomUUID(); // index unique sur ref -> jamais réutiliser celui de la source
-    // Nom de flow unique par WABA (Meta l'exige) : « X (copie) », puis « X (copie 2) »... si déjà pris.
-    const taken = new Set((await deps.flows.list(tenant)).map((f) => f.name));
-    let name = `${source.name} (copie)`;
-    for (let n = 2; taken.has(name); n += 1) name = `${source.name} (copie ${n})`;
-    const mapping = source.mapping ?? {};
-    const cta = source.cta ?? undefined;
-    const meta = await deps.meta.flowClientForTenant(tenant);
-    const { id, status } = await creerFormulaire(
-      { meta, local: deps.persistance },
-      wabaId,
-      { tenantId: tenant, name, screens: source.screens, ref, mapping, ...(cta ? { cta } : {}), champsAAssurer: [] },
-      { name, screens: source.screens, ref, ...(cta ? { cta } : {}) },
-    );
-    return reply.code(201).send({ id, status, name, fields: fieldsOfScreens(source.screens) });
+    const r = await dupliquerFormulaire(deps, espaceVerifie(req), params(req));
+    return r.ok ? reply.code(201).send(r.valeur) : reply.code(r.statut).send(corpsDuRefus(r));
   });
 
   app.get('/tenants/:tenantId/flows', opts, async (req, reply) => {
@@ -250,114 +413,23 @@ export function registerFlows(app: FastifyInstance, deps: FlowRouteDeps, garde: 
     return reply.code(200).send({ flows: await deps.flows.list(tenant) });
   });
 
-  /**
-   * « Rafraîchir » : réconcilie la liste locale (servie par notre base, Meta ne rendant pas la structure d'un
-   * flow) avec les formulaires du compte WhatsApp Manager.
-   *  - importe les flows connus de Meta et absents en local (structure inconnue : leurs réponses n'alimentent pas
-   *    les fiches) ; aligne nom et passage à PUBLISHED des flows connus ;
-   *  - `ignores` : statuts hors de notre modèle (DEPRECATED, BLOCKED, THROTTLED) et id déjà pris par un autre espace ;
-   *  - `absents` : compte les flows que Meta ne liste plus, sans rien supprimer (on perdrait le mapping d'un retour
-   *    de formulaire encore en vol) : la suppression reste le bouton « Supprimer ».
-   */
   app.post('/tenants/:tenantId/flows/refresh', opts, async (req, reply) => {
-    const tenant = espaceVerifie(req);
-
-    const wabaId = await deps.repo.getTenantWabaId(tenant);
-    if (!wabaId) return reply.code(400).send({ error: 'aucun WABA pour ce tenant' });
-
-    const distants = await (await deps.meta.flowClientForTenant(tenant)).list(wabaId);
-    const locaux = new Set((await deps.flows.list(tenant)).map((f) => f.id));
-    const vus = new Set<string>();
-    let importes = 0;
-    let majs = 0;
-    let ignores = 0;
-
-    for (const d of distants) {
-      if (!d.id) continue; // ligne Meta inexploitable : rien à rattacher
-      vus.add(d.id);
-      const statut = d.status === 'DRAFT' || d.status === 'PUBLISHED' ? d.status : null;
-      if (statut === null) {
-        ignores += 1;
-        continue;
-      }
-      const nom = d.name.trim() || d.id; // un nom vide rendrait la carte inidentifiable
-      if (locaux.has(d.id)) {
-        if (await deps.flows.alignFromMeta(d.id, tenant, { name: nom, status: statut })) majs += 1;
-      } else if (await deps.insertExternalFlow(tenant, { id: d.id, name: nom, status: statut })) {
-        importes += 1;
-      } else {
-        ignores += 1; // id déjà pris par un autre tenant (WABA partagé) : surtout ne pas le lui prendre
-      }
-    }
-
-    const absents = [...locaux].filter((id) => !vus.has(id)).length;
-    return reply.code(200).send({ importes, majs, ignores, absents });
+    const r = await rafraichirFormulaires(deps, espaceVerifie(req));
+    return r.ok ? reply.code(200).send(r.valeur) : reply.code(r.statut).send(corpsDuRefus(r));
   });
 
-  /**
-   * Les éléments qu'un formulaire renvoie et le champ où chacun s'enregistre : le panneau du bloc Formulaire d'un
-   * scénario (Julien, 2026-11-10), où le rangement se change pour ce scénario (`web/lib/partage/rangement-formulaire.ts`).
-   *  - formulaire construit dans Messaging Me : sa structure et son rangement sont en base, aucun appel à Meta ;
-   *  - formulaire créé dans le Business Manager (aucun `ref`) : ses éléments se lisent dans son flow_json chez Meta, et
-   *    son champ est vide, puisque rien ne le range.
-   * Lecture refusée par Meta : 422 et pas 5xx (Cloudflare remplace le corps d'un 5xx, et la raison serait perdue).
-   */
   app.get('/tenants/:tenantId/flows/:flowId/sorties', opts, async (req, reply) => {
-    const tenant = espaceVerifie(req);
-    const { flowId } = req.params as { flowId: string };
-    const flow = await deps.flows.getById(flowId, tenant);
-    if (!flow) return reply.code(404).send({ error: 'flow inconnu' });
-    if (flow.ref !== null && Array.isArray(flow.fields) && flow.fields.length > 0) {
-      const mapping = flow.mapping ?? {};
-      return reply.code(200).send({
-        source: 'messagingme',
-        sorties: flow.fields.map((f) => ({ cle: f.key, libelle: f.label, cible: mapping[f.key] ?? '' })),
-      });
-    }
-    try {
-      const sorties = await (await deps.meta.flowClientForTenant(tenant)).sortiesDuFormulaire(flowId);
-      return reply.code(200).send({ source: 'meta', sorties: sorties.map((s) => ({ ...s, cible: '' })) });
-    } catch (err) {
-      journaliser('warn', 'formulaire_sorties_illisibles', { tenantId: tenant, flowId, err });
-      return reply.code(422).send({ error: 'Impossible de lire ce formulaire chez Meta. Réessayez dans un instant.' });
-    }
+    const r = await lireSortiesDuFormulaire(deps, espaceVerifie(req), params(req));
+    return r.ok ? reply.code(200).send(r.valeur) : reply.code(r.statut).send(corpsDuRefus(r));
   });
 
   app.post('/tenants/:tenantId/flows/:flowId/publish', opts, async (req, reply) => {
-    const tenant = espaceVerifie(req);
-    const { flowId } = req.params as { flowId: string };
-    if (!(await deps.flows.belongsTo(flowId, tenant))) return reply.code(404).send({ error: 'flow inconnu' });
-    await (await deps.meta.flowClientForTenant(tenant)).publish(flowId);
-    await deps.flows.markPublished(flowId, tenant);
-    return reply.code(200).send({ id: flowId, status: 'PUBLISHED' });
+    const r = await publierFormulaire(deps, espaceVerifie(req), params(req));
+    return r.ok ? reply.code(200).send(r.valeur) : reply.code(r.statut).send(corpsDuRefus(r));
   });
 
-  // Un DRAFT se supprime, un PUBLISHED se déprécie. Meta avant le store : si Meta refuse (flow rattaché à un
-  // template approuvé), son message remonte et la base n'est pas touchée (pas d'orphelin vivant chez Meta).
   app.delete('/tenants/:tenantId/flows/:flowId', opts, async (req, reply) => {
-    const tenant = espaceVerifie(req);
-    const { flowId } = req.params as { flowId: string };
-    const flow = await deps.flows.getById(flowId, tenant);
-    if (!flow) return reply.code(404).send({ error: 'flow inconnu' });
-    // 🔴 Un message interactif de l'agent de Meta qui ouvre ce formulaire l'enverrait encore après sa suppression : on
-    // refuse en le nommant. Une panne de Meta refuse aussi, en 422 et pas en 503 : Cloudflare remplace le corps d'un 5xx
-    // par sa propre page, et le message qui dit de réessayer serait perdu.
-    let utilisateurs: string[];
-    try {
-      utilisateurs = await deps.messagesInteractifsDuFormulaire(tenant, flowId);
-    } catch (err) {
-      journaliser('warn', 'formulaire_suppression_verification_impossible', { tenantId: tenant, flowId, err });
-      return reply.code(422).send({ error: 'Impossible de vérifier si l’agent de Meta utilise ce formulaire. Réessayez dans un instant.' });
-    }
-    if (utilisateurs.length > 0) {
-      return reply.code(409).send({
-        error: `Ce formulaire est utilisé par ${utilisateurs.length === 1 ? 'un message interactif' : `${utilisateurs.length} messages interactifs`} de l’agent de Meta (${utilisateurs.join(', ')}). Supprimez-les d’abord.`,
-        messages: utilisateurs,
-      });
-    }
-    if (flow.status === 'PUBLISHED') await (await deps.meta.flowClientForTenant(tenant)).deprecate(flowId);
-    else await (await deps.meta.flowClientForTenant(tenant)).delete(flowId);
-    await deps.flows.remove(flowId, tenant);
-    return reply.code(200).send({ id: flowId, deleted: true });
+    const r = await supprimerFormulaire(deps, espaceVerifie(req), params(req));
+    return r.ok ? reply.code(200).send(r.valeur) : reply.code(r.statut).send(corpsDuRefus(r));
   });
 }

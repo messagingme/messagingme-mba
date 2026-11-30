@@ -357,6 +357,19 @@ Les outils marqués « connexion OAuth requise » agissent au nom d’une person
 | update_email_template | mcp:write connexion OAuth requise | Modifier un modèle d’e-mail ; celui qu’envoie un scénario change au clic d’un admin. |
 | delete_email_template | mcp:write connexion OAuth requise | Supprimer un modèle d’e-mail ; celui qu’envoie un scénario, au clic d’un admin. |
 
+### Formulaires WhatsApp
+
+| Outil | Droit | Ce qu’il fait |
+| --- | --- | --- |
+| list_whatsapp_forms | mcp:read | Les formulaires WhatsApp, leurs champs, où chaque réponse s’écrit, et les scénarios qui les envoient. |
+| get_whatsapp_form | mcp:read | Un formulaire WhatsApp en entier : ses écrans et ce qu’il renvoie. |
+| create_whatsapp_form | mcp:write connexion OAuth requise | Créer un formulaire WhatsApp en brouillon : ses écrans, ses questions, où chaque réponse s’écrit. |
+| update_whatsapp_form | mcp:write connexion OAuth requise | Remplacer un brouillon de formulaire WhatsApp. |
+| duplicate_whatsapp_form | mcp:write connexion OAuth requise | Dupliquer un formulaire WhatsApp en un brouillon, pour changer un formulaire publié. |
+| refresh_whatsapp_forms | mcp:write connexion OAuth requise | Relire chez Meta les formulaires du compte WhatsApp. |
+| publish_whatsapp_form | mcp:write connexion OAuth requise | Préparer la publication d’un formulaire WhatsApp ; rien ne change avant le clic d’un admin. |
+| delete_whatsapp_form | mcp:write connexion OAuth requise | Supprimer un brouillon de formulaire WhatsApp ; un formulaire publié se retire au clic d’un admin. |
+
 ### Chiffres
 
 | Outil | Droit | Ce qu’il fait |

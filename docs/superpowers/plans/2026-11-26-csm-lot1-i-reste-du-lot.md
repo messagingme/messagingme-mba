@@ -177,6 +177,26 @@ WhatsApp, que Meta revoit. Un libellé de boîte ou un nom de modèle déjà pri
 d'une boîte est direct (un message fixe, vers l'adresse donnée), compté parmi les opérations lourdes. Fonction `email`,
 comme ses écrans. L'essai réel : la boîte de la SANDBOX, si elle en a une, lue, testée vers l'adresse de Julien, et un
 modèle créé, modifié, puis supprimé depuis Claude.
+Pour 7c (2026-11-30) : un formulaire WhatsApp (un Flow) se construit en brouillon chez Meta, et seul un formulaire PUBLIÉ
+part vers un contact : un scénario, l'agent de Meta et l'API publique l'envoient sans le mode brouillon
+(`sendFlowMessage`). 🔴 La publication passe donc au oui d'un admin, la page montrant ce que le contact remplira, écran
+par écran (chaque champ, son type, s'il est obligatoire, ses choix, la condition qui l'affiche, le champ de la fiche où
+sa réponse s'écrit, une case de consentement rangée dans « Opt-in WhatsApp » le disant), le bouton final et les scénarios
+qui l'envoient (en ligne, programmés ou en brouillon) : un formulaire publié ne se modifie plus, et ce qu'il range
+s'écrit sur la fiche de chaque contact qui le remplit. Le retrait d'un formulaire publié (Meta le déprécie, sans retour,
+et l'application d'un client qui l'envoie par l'API reçoit une erreur) passe aussi au oui, la page nommant les scénarios
+qui l'envoient ; le refus de la console quand un message interactif de l'agent de Meta l'ouvre reste le même. Créer,
+modifier (un remplacement, comme l'écran) et dupliquer un brouillon, supprimer un brouillon, relire la liste chez Meta et
+lire un formulaire sont directs : un brouillon ne touche personne. Une image se pose dans la console (son fichier ne passe
+pas par la conversation) : un brouillon qui en porte se modifie dans la console. Fonction `scenarios` pour les huit
+outils, comme l'écran Formulaires. Les gestes passent par les MÊMES fonctions que les routes, extraites de
+`src/http/flows.ts` ; la lecture des scénarios qui portent un bloc devient commune au bloc « Envoi de mail » et au bloc
+« Formulaire » (`src/workflow/scenarios-du-bloc.pg.ts`). Corrigé à la relecture : au clic, le brouillon de Meta est
+réécrit depuis la ligne montrée (son empreinte vérifiée) avant d'être publié, la page dit les boutons tels que Meta les
+affiche et le consentement marketing que donne toute case cochée, la suppression d'un brouillon s'arrête s'il a été
+publié entre-temps, et la cible d'une réponse doit exister (un champ de base ou de l'espace). L'essai réel, sur la SANDBOX : créer depuis Claude un
+formulaire de deux champs, le modifier, préparer sa publication (clic de Julien), l'envoyer au numéro d'essai de Julien,
+le remplir et lire la fiche, puis préparer son retrait.
 
 Chaque livraison a sa relecture indépendante, ses mutations, son déploiement et la note de version du plugin.
 

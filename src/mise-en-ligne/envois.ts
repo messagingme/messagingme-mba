@@ -31,6 +31,12 @@ import { CIBLE_TELEPHONE } from '../webhook-entrant/mapping';
 import type { WebhookInput } from '../webhook-entrant/modele';
 import type { PgWebhookStore } from '../webhook-entrant/store.pg';
 import { modifierModeleEmail, supprimerBoite, supprimerModeleEmail, templatePatch } from '../http/email';
+import { publierFormulaire, supprimerFormulaire, type FlowRouteDeps, type FlowsDep } from '../http/flows';
+import { ecransLisibles, refusDeMetaFormulaire, type ConditionLisible, type EcranLisible } from '../flow/lecture';
+import { WHATSAPP_OPTIN_FIELD_KEY } from '../crm/fields';
+import { libelleDEcran, libelleFinal, type FlowFieldType } from '../meta/flow-json';
+import type { FlowRow } from '../flow/store.pg';
+import { createHash } from 'node:crypto';
 import type { PgEmailAccountStore } from '../email/account-store.pg';
 import type { PgEmailTemplateStore } from '../email/template-store.pg';
 import type { EmailAccountResolver } from '../email/resolver';
@@ -177,6 +183,18 @@ export interface DepsEnvoisAuOui {
     resolver: Pick<EmailAccountResolver, 'invalidate'>;
   };
   /**
+   * Les formulaires WhatsApp (B10, livraison 7c) : le MÊME dépôt que l'écran Formulaires (passé entier : ses méthodes
+   * lisent `this`), le MÊME client Meta par espace et la MÊME vérification de l'agent de Meta, pour les MÊMES gestes
+   * (`publierFormulaire`, `supprimerFormulaire`).
+   */
+  formulaires: {
+    flows: Pick<FlowsDep, 'getById' | 'belongsTo' | 'markPublished' | 'remove'> & {
+      scenariosQuiEnvoient(tenantId: string, flowId: string): Promise<string[]>;
+    };
+    meta: FlowRouteDeps['meta'];
+    messagesInteractifsDuFormulaire: FlowRouteDeps['messagesInteractifsDuFormulaire'];
+  };
+  /**
    * Les révocations du compte (B10, livraison 6b) : les MÊMES dépôts que les pages Clés d'API et Applications autorisées
    * (`PgApiKeyStore`, `PgOauthStore`, passés entiers : leurs méthodes lisent `this`), et le MÊME journal.
    */
@@ -282,6 +300,8 @@ export type DemandeEnvoi =
   | { type: 'suppression_boite_email'; boite: string }
   | { type: 'modification_modele_email'; modele: string; changements: Record<string, unknown> }
   | { type: 'suppression_modele_email'; modele: string }
+  | { type: 'publication_formulaire'; formulaire: string }
+  | { type: 'retrait_formulaire'; formulaire: string }
   | DemandeIndividuelle;
 
 /** Ce qui est gardé, montré, et ce qui partira tel quel. */
@@ -405,6 +425,18 @@ export type EnvoiGarde =
     avant: EmailTemplateInput; apres: EmailTemplateInput; scenarios: string[];
   }
   | { type: 'suppression_modele_email'; nom: string; modele: string; modeleNom: string; scenarios: string[] }
+  /**
+   * Un formulaire publié (B10, livraison 7c) : ses écrans tels que le contact les remplira (la lecture de Claude, une image
+   * par sa seule présence), son bouton final, l'empreinte de son contenu entier (les images comprises, que la page ne
+   * montre pas) et les scénarios qui l'envoient. Tout entre dans l'empreinte : un formulaire changé depuis dans la console
+   * rend le clic caduc.
+   */
+  | {
+    type: 'publication_formulaire'; nom: string; formulaire: string; formulaireNom: string; ecrans: EcranLisible[];
+    cta: string | null; contenu: string; scenarios: string[];
+  }
+  /** Un formulaire publié retiré (Meta le déprécie), et les scénarios qui l'envoient. */
+  | { type: 'retrait_formulaire'; nom: string; formulaire: string; formulaireNom: string; scenarios: string[] }
   | EnvoiIndividuelGarde;
 
 /** Les quantités de l'offre qu'un pas change (B10, livraison 6a), chacune par la fonction de son écran. */
@@ -437,6 +469,7 @@ const TYPES_D_ENVOI: ReadonlySet<string> = new Set([
   'delier_numero', 'relier_numero', 'deconnexion_numero',
   'configuration_webhook', 'suppression_webhook', 'retrait_secret_webhook',
   'suppression_boite_email', 'modification_modele_email', 'suppression_modele_email',
+  'publication_formulaire', 'retrait_formulaire',
 ]);
 export const estDemandeEnvoi = (d: { type: string }): d is DemandeEnvoi => TYPES_D_ENVOI.has(d.type);
 export const estEnvoiGarde = (g: { type: string }): g is EnvoiGarde => TYPES_D_ENVOI.has(g.type);
@@ -483,6 +516,13 @@ export async function releverEnvoi(
     return d.type === 'suppression_boite_email'
       ? releverSuppressionBoite(deps, tenant, d.boite)
       : releverModeleEmail(deps, tenant, d.type, d.modele, d.type === 'modification_modele_email' ? d.changements : {});
+  }
+  if (d.type === 'publication_formulaire' || d.type === 'retrait_formulaire') {
+    // L'écran Formulaires est une fonction des scénarios (formule Pro et au-delà) : relue au clic aussi (`fonctionDe`).
+    if (!fonctions.has('scenarios')) return refusFonction('scenarios');
+    return d.type === 'publication_formulaire'
+      ? releverPublicationFormulaire(deps, tenant, d.formulaire)
+      : releverRetraitFormulaire(deps, tenant, d.formulaire);
   }
   if (d.type === 'campagne') {
     // Les campagnes sont une fonction de la console (Pro et au-delà), comme le bouton « Lancer » : relue au clic aussi.
@@ -1288,6 +1328,95 @@ async function executerEmail(
   return { ok: false, code: r.statut === 409 ? 'conflict' : 'not_found', message: `${r.erreur} : ce bouton n’a rien écrit` };
 }
 
+const FORMULAIRE_INTROUVABLE = 'formulaire introuvable dans cet espace (list_whatsapp_forms)';
+/** L'identifiant d'un formulaire : celui de Meta, des chiffres. */
+const estIdFormulaire = (s: string): boolean => /^[0-9]{1,40}$/.test(s);
+/** L'empreinte du contenu entier d'un formulaire : ses écrans (les images comprises), son rangement, son bouton final. */
+const empreinteDuContenu = (f: FlowRow): string =>
+  createHash('sha256').update(canonique({ screens: f.screens, mapping: f.mapping, cta: f.cta })).digest('hex');
+
+/**
+ * La publication relevée (B10, livraison 7c) : un brouillon de l'espace dont nous connaissons le contenu (un formulaire
+ * construit dans WhatsApp Manager ne se montrerait pas), lu comme Claude le lit, avec l'empreinte de son contenu entier
+ * et les scénarios qui l'envoient.
+ */
+async function releverPublicationFormulaire(deps: DepsEnvoisAuOui, tenant: string, formulaire: string): Promise<Issue<EnvoiGarde>> {
+  const f = estIdFormulaire(formulaire) ? await deps.formulaires.flows.getById(formulaire, tenant) : null;
+  if (!f) return refus(404, FORMULAIRE_INTROUVABLE);
+  if (f.status === 'PUBLISHED') return refus(409, 'ce formulaire est déjà publié');
+  if (!f.screens || !f.ref) {
+    return refus(409, 'ce formulaire a été construit hors de Messaging Me : la page du oui ne saurait montrer ce qu’il demande. Il se publie dans la console (Formulaires)');
+  }
+  return {
+    ok: true,
+    valeur: {
+      type: 'publication_formulaire', nom: 'un formulaire publié', formulaire, formulaireNom: f.name,
+      ecrans: ecransLisibles(f.screens, f.mapping ?? {}), cta: f.cta,
+      contenu: empreinteDuContenu(f),
+      scenarios: await deps.formulaires.flows.scenariosQuiEnvoient(tenant, formulaire),
+    },
+  };
+}
+
+/** Le retrait relevé (B10, livraison 7c) : un formulaire PUBLIÉ de l'espace (un brouillon se supprime directement). */
+async function releverRetraitFormulaire(deps: DepsEnvoisAuOui, tenant: string, formulaire: string): Promise<Issue<EnvoiGarde>> {
+  const f = estIdFormulaire(formulaire) ? await deps.formulaires.flows.getById(formulaire, tenant) : null;
+  if (!f) return refus(404, FORMULAIRE_INTROUVABLE);
+  if (f.status !== 'PUBLISHED') return refus(409, 'un brouillon se supprime directement (delete_whatsapp_form), sans le oui');
+  return {
+    ok: true,
+    valeur: {
+      type: 'retrait_formulaire', nom: 'un formulaire retiré', formulaire, formulaireNom: f.name,
+      scenarios: await deps.formulaires.flows.scenariosQuiEnvoient(tenant, formulaire),
+    },
+  };
+}
+
+/**
+ * Publier ou retirer un formulaire, par les MÊMES fonctions que l'écran Formulaires. Un geste déjà fait le dit, sans rien
+ * refaire. 🔴 Puis le relevé REJOUÉ : ce que la page a montré (les écrans, le rangement, l'empreinte du contenu, les
+ * scénarios touchés) doit être encore vrai, sinon rien n'est fait. Un refus de Meta se dit, jamais en panne muette.
+ */
+async function executerFormulaire(
+  deps: DepsEnvoisAuOui, tenant: string, g: Extract<EnvoiGarde, { type: 'publication_formulaire' | 'retrait_formulaire' }>,
+): Promise<ResultatAction> {
+  const publier = g.type === 'publication_formulaire';
+  const rien = publier ? 'ce bouton n’a rien publié' : 'ce bouton n’a rien retiré';
+  const modifiee: ResultatAction = {
+    ok: false, code: 'modifiee', message: 'ce que la page montrait a changé depuis votre clic : ce bouton n’a rien fait. Demandez à Claude un nouveau bouton.',
+  };
+  const f = await deps.formulaires.flows.getById(g.formulaire, tenant);
+  if (!f) return publier ? { ok: false, code: 'not_found', message: `le formulaire n’existe plus : ${rien}` } : { ok: true, etat: 'formulaire_deja_retire' };
+  if (publier && f.status === 'PUBLISHED') return { ok: true, etat: 'formulaire_deja_publie' };
+  const releve = publier ? await releverPublicationFormulaire(deps, tenant, g.formulaire) : await releverRetraitFormulaire(deps, tenant, g.formulaire);
+  if (!releve.ok || canonique(releve.valeur) !== canonique(g)) return modifiee;
+  try {
+    if (publier) {
+      // 🔴 Ce qui part est ce que la page a montré (relecture de la livraison 7c) : le brouillon de Meta est réécrit depuis
+      // la ligne d'ici, celle dont l'empreinte est celle de la page (une ligne revenue à l'identique entre deux lectures ne
+      // passe pas), puis publié. Un brouillon retouché dans WhatsApp Manager, ou une mise à jour arrivée chez Meta sans sa
+      // copie ici, ne part donc jamais sans avoir été vu.
+      if (!f.screens || !f.ref || f.name !== g.formulaireNom || empreinteDuContenu(f) !== g.contenu) return modifiee;
+      await (await deps.formulaires.meta.flowClientForTenant(tenant)).updateDraft(g.formulaire, {
+        name: f.name, screens: f.screens, ref: f.ref, ...(f.cta ? { cta: f.cta } : {}),
+      });
+      const r = await publierFormulaire(deps.formulaires, tenant, g.formulaire);
+      return r.ok ? { ok: true, etat: 'formulaire_publie' } : { ok: false, code: 'not_found', message: `${r.erreur} : ${rien}` };
+    }
+    const r = await supprimerFormulaire(deps.formulaires, tenant, g.formulaire);
+    if (r.ok) return { ok: true, etat: 'formulaire_retire' };
+    if (r.statut === 404) return { ok: true, etat: 'formulaire_deja_retire' };
+    // La vérification de l'agent de Meta n'a pas abouti (422) : une panne passagère, le geste se reprend au clic suivant.
+    if (r.statut === 422) throw new Error(r.erreur);
+    // L'agent de Meta l'ouvre encore (409) : le dire, sans rien retirer.
+    return { ok: false, code: 'conflict', message: `${r.erreur} (${rien})` };
+  } catch (err) {
+    const refusMeta = refusDeMetaFormulaire(err);
+    if (refusMeta !== null) return { ok: false, code: refusMeta.code, message: `${refusMeta.message} (${rien})` };
+    throw err;
+  }
+}
+
 /** Un texte saisi tel que la page le montre : sans saut de ligne, caractère invisible ni guillemet qui fermerait la citation. */
 const texteMontre = (t: string): string => t.replace(NOM_DEGUISE, ' ').replace(/\s{2,}/g, ' ').trim();
 const estDemiHaut = (c: number): boolean => c >= 0xd800 && c <= 0xdbff;
@@ -1351,6 +1480,44 @@ function duree(s: number): string {
   if (s % 3600 === 0) return pluriel(s / 3600, 'heure');
   if (s % 60 === 0) return pluriel(s / 60, 'minute');
   return pluriel(s, 'seconde');
+}
+
+/** Le type d'un champ de formulaire, dit en mots (B10, livraison 7c). */
+const TYPE_DE_CHAMP: Readonly<Record<FlowFieldType, string>> = {
+  text: 'texte', email: 'e-mail', phone: 'téléphone', number: 'nombre', passcode: 'code', textarea: 'texte long', date: 'date',
+  dropdown: 'liste', radio: 'choix unique', checkbox: 'cases à cocher', optin: 'case de consentement',
+};
+const TEXTE_D_ECRAN = { heading: 'le titre', subheading: 'le sous-titre', body: 'le texte', caption: 'la légende' } as const;
+
+/** Quand un élément s'affiche : son champ source et la valeur attendue. */
+function phraseDeCondition(c: ConditionLisible): string {
+  if (typeof c.value === 'boolean') return `seulement si la case ${nomSur(c.field)} ${c.value === (c.op === 'eq') ? 'est cochée' : 'n’est pas cochée'}`;
+  return `seulement si ${nomSur(c.field)} ${c.op === 'eq' ? 'vaut' : 'ne vaut pas'} ${nomSur(c.value)}`;
+}
+
+/**
+ * Un écran tel que le contact le remplira : ses éléments dans l'ordre, chaque question avec ce qu'elle range et où, puis
+ * son bouton tel que Meta l'affiche (le dernier écran porte le bouton final, dit à part). 🔴 Toute case de consentement
+ * cochée inscrit le contact aux envois marketing, quel que soit son rangement (`src/webhooks/flow-mapping.ts`) : la page le
+ * dit pour chacune.
+ */
+function ligneDEcran(e: EcranLisible, i: number, dernier: boolean): string {
+  const elements = e.elements.map((el) => {
+    const si = el.visible_if ? `, ${phraseDeCondition(el.visible_if)}` : '';
+    if (el.kind === 'image') return `une image${si}`;
+    if (el.kind === 'field') {
+      const choix = el.options ? `, choix ${el.options.map(nomSur).join(', ')}` : '';
+      const champ = `rangée dans le champ ${nomSur(el.save_to)} de la fiche`;
+      const rangement = el.type !== 'optin'
+        ? `, ${champ}`
+        : el.save_to === WHATSAPP_OPTIN_FIELD_KEY
+          ? ', cochée, elle donne le consentement WhatsApp du contact (envois marketing)'
+          : `, ${champ} ; cochée, elle donne aussi le consentement WhatsApp du contact (envois marketing)`;
+      return `la question ${nomSur(el.label)} (${TYPE_DE_CHAMP[el.type] ?? el.type}, ${el.required ? 'obligatoire' : 'facultative'}${choix})${rangement}${si}`;
+    }
+    return `${TEXTE_D_ECRAN[el.kind]} ${nomSur(el.text)}${si}`;
+  });
+  return `Écran ${i + 1}${e.title ? ` ${nomSur(e.title)}` : ''} : ${elements.join(' ; ')}${dernier ? '' : ` ; son bouton ${nomSur(libelleDEcran(e.cta))}`}.`;
 }
 
 /** Ce que chaque appel du webhook fera une fois le changement fait, et qui peut l'appeler (B10, livraison 7a). */
@@ -1579,6 +1746,8 @@ export function libelleEnvoi(g: EnvoiGarde): string {
   if (g.type === 'suppression_boite_email') return 'Supprimer la boîte';
   if (g.type === 'modification_modele_email') return 'Modifier le modèle';
   if (g.type === 'suppression_modele_email') return 'Supprimer le modèle';
+  if (g.type === 'publication_formulaire') return 'Publier le formulaire';
+  if (g.type === 'retrait_formulaire') return 'Retirer le formulaire';
   const n = pluriel(g.etat.recipientCount, 'contact');
   if (g.reprise) return `Reprendre l’envoi à ${n}`;
   return g.etat.prevueLe === null ? `Envoyer à ${n}` : `Programmer l’envoi à ${n}`;
@@ -1803,6 +1972,26 @@ export function recapitulatifEnvoi(g: EnvoiGarde): string[] {
       'La suppression ne se rattrape pas.',
     ];
   }
+  if (g.type === 'publication_formulaire') {
+    return [
+      `Le formulaire ${nomSur(g.formulaireNom)} est publié chez Meta dès votre clic : il pourra partir vers vos contacts, et il ne se modifiera plus (pour le changer, on le duplique).`,
+      ...(g.scenarios.length > 0
+        ? [`Les scénarios ${scenariosNommes(g.scenarios)} l’envoient : chaque contact qu’ils atteignent le recevra tel que décrit ici.`]
+        : []),
+      ...g.ecrans.map((e, i) => ligneDEcran(e, i, i === g.ecrans.length - 1)),
+      `Le bouton final : ${nomSur(libelleFinal(g.cta))}.`,
+      'La publication ne se rattrape pas : un formulaire publié se retire, il ne revient pas en brouillon.',
+    ];
+  }
+  if (g.type === 'retrait_formulaire') {
+    return [
+      `Le formulaire ${nomSur(g.formulaireNom)} est retiré chez Meta dès votre clic : il ne s’envoie plus, et une application qui l’envoie par l’API reçoit une erreur.`,
+      ...(g.scenarios.length > 0
+        ? [`Les scénarios ${scenariosNommes(g.scenarios)} l’envoient : leur bloc « Formulaire » échouera, sans rien envoyer, tant qu’un autre formulaire n’est pas choisi.`]
+        : []),
+      'Le retrait ne se rattrape pas : un formulaire retiré ne revient pas.',
+    ];
+  }
   const e = g.etat;
   const modele = `le modèle « ${e.templateName} » (${e.templateLanguage}, ${e.category})`;
   const n = pluriel(e.recipientCount, 'contact');
@@ -1850,6 +2039,10 @@ export async function executerEnvoi(
   // L'e-mail (B10, livraison 7b), au nom de l'administrateur qui clique.
   if (g.type === 'suppression_boite_email' || g.type === 'modification_modele_email' || g.type === 'suppression_modele_email') {
     return executerEmail(deps, tenant, g, auteur, audit);
+  }
+  // Les formulaires WhatsApp (B10, livraison 7c), par les gestes de l'écran Formulaires.
+  if (g.type === 'publication_formulaire' || g.type === 'retrait_formulaire') {
+    return executerFormulaire(deps, tenant, g);
   }
   if (g.type === 'campagne') {
     const destinataires = g.etat.recipientCount;

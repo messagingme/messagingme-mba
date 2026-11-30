@@ -5,6 +5,59 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-11-30 : CSM virtuel, lot I (B10, livraison 7c) : les formulaires WhatsApp depuis Claude, publiés au clic d'un admin
+
+Plan : `docs/superpowers/plans/2026-11-26-csm-lot1-i-reste-du-lot.md`, livraison 7, troisième de ses sept temps. La 7b
+(l'e-mail) est en production depuis le début d'après-midi (plugin 0.3.94), son essai réel fait sur la SANDBOX.
+
+**La décision.** Un formulaire WhatsApp (un Flow de Meta) se construit en brouillon, et un brouillon ne part vers
+personne : un scénario, l'agent de Meta et l'API publique envoient un formulaire sans le mode brouillon. Créer,
+remplacer, dupliquer et supprimer un brouillon, relire la liste chez Meta et lire un formulaire sont donc directs.
+🔴 La publication est la porte : un formulaire publié part vers les contacts et ne se modifie plus. Elle passe au oui
+d'un admin, comme le retrait d'un formulaire publié (Meta le déprécie, sans retour). Une image ne passe pas par la
+conversation : elle se pose dans la console, et un brouillon qui en porte s'y modifie. Fonction `scenarios`, comme
+l'écran Formulaires.
+
+**Les gestes de l'écran, extraits.** `creerFormulaireDepuisSaisie`, `modifierBrouillon`, `dupliquerFormulaire`,
+`rafraichirFormulaires`, `lireSortiesDuFormulaire`, `publierFormulaire` et `supprimerFormulaire` (`src/http/flows.ts`)
+servent les routes, les outils et le oui ; les réponses des routes ne changent pas, sauf le refus d'un formulaire
+publié, passé au vouvoiement, et un écran ou un élément qui n'est pas un objet, refusé (400) au lieu de lever. La lecture
+des scénarios qui portent un bloc devient commune au bloc « Envoi de mail » et au bloc « Formulaire »
+(`src/workflow/scenarios-du-bloc.pg.ts`), en ligne, programmé ou en brouillon. Un formulaire se lit pour Claude dans la
+forme que sa création accepte (`ecransLisibles`, `src/flow/lecture.ts`), et la page du oui montre cette lecture.
+
+**Au oui.** Deux actions neuves (`publication_formulaire`, `retrait_formulaire`). La page de la publication montre chaque
+écran tel que le contact le remplira : chaque question, son type, si elle est obligatoire, ses choix, la condition qui
+l'affiche, le champ de la fiche où sa réponse s'écrit, le consentement marketing que donne toute case cochée, les boutons
+tels que Meta les affiche, et les scénarios qui l'envoient. La garde porte l'empreinte du contenu entier, images
+comprises, que la page ne montre que par leur présence : une image remplacée avant le clic le rend caduc. Au clic, le
+brouillon de Meta est réécrit depuis la ligne d'ici, dont l'empreinte est celle de la page, puis publié.
+
+**La relecture indépendante : aucun rouge, neuf jaunes ; huit corrigés avant le push.** Le plus sérieux : le clic
+vérifiait la ligne d'ici, puis publiait le brouillon que détient Meta ; un brouillon retouché dans WhatsApp Manager, ou
+une mise à jour arrivée chez Meta sans sa copie ici, serait parti sans avoir été vu. Le clic réécrit désormais le
+brouillon depuis la ligne montrée. Les autres : un brouillon publié entre la lecture de l'outil et sa suppression ne se
+déprécie plus sans le oui ; un flow_json que Meta refuse ne laisse plus chez lui un brouillon orphelin qui garde le nom
+(la console en profite) ; la page ne montrait pas le bouton final à la place de celui du dernier écran, ni le libellé
+coupé à 30 caractères, ni le consentement marketing d'une case rangée ailleurs que dans « Opt-in WhatsApp » ; aucune coupe
+(un titre, un bouton, la phrase d'un refus de Meta) ne laisse plus une moitié de caractère, que Postgres refuserait en
+jsonb ; une vérification de l'agent de Meta en panne se reprend au lieu de consommer le bouton ; un `save_to` doit viser
+un champ de base ou de l'espace ; un jeton refusé par Meta se dit à part ; les outils qui écrivent chez Meta portent
+l'indice « monde ouvert », comme ceux des modèles. Reste au `todo.md` une reprise après un geste fait chez Meta mais pas
+noté ici.
+
+Huit routes des formulaires quittent les `aFaire` de la parité ; les tarifs comptent 201 outils dans les formules Pro et
+Business, 202 dans l'offre Entreprise. Aucune migration.
+
+Preuves : 68 mutations nommées, toutes rouges, dont 18 ajoutées pour les correctifs de la relecture. Au premier passage,
+sur 50 : deux restaient vertes (le relevé rejoué à la reprise, un identifiant qui n'est pas celui de Meta), comblées par
+des tests ; au second, une (un `save_to` égal à la clé que la question donnait d'elle-même rendait le rangement
+invisible), comblée. La lecture commune des scénarios (les trois graphes, l'espace, l'ordre, le type du bloc) est prouvée
+sur le vrai moteur (PGlite), pour l'e-mail comme pour les formulaires. Dans la copie de travail : typecheck et lint,
+l'auto-attaque, la suite racine et celle de la console. L'essai réel suit le déploiement, sur la SANDBOX : créer depuis
+Claude un formulaire de deux champs, le modifier, préparer sa publication (clic de Julien), l'envoyer au numéro d'essai
+de Julien, le remplir et lire la fiche, puis préparer son retrait.
+
 ## 2026-11-30 : CSM virtuel, lot I (B10, livraison 7b) : l'e-mail depuis Claude, ce qu'un scénario envoie au clic d'un admin
 
 Plan : `docs/superpowers/plans/2026-11-26-csm-lot1-i-reste-du-lot.md`, livraison 7, deuxième de ses sept temps. La 7a

@@ -1,4 +1,5 @@
 import type { Pool } from 'pg';
+import { scenariosQuiPortent } from '../workflow/scenarios-du-bloc.pg';
 import { fieldsOfScreens, screensOf } from '../meta/flow-json';
 import type { FlowField, FlowFieldType, FlowScreenDef } from '../meta/flow-json';
 
@@ -195,5 +196,13 @@ export class PgFlowStore {
   async remove(flowId: string, tenantId: string): Promise<boolean> {
     const res = await this.pool.query(`delete from flows where id = $1 and tenant_id = $2`, [flowId, tenantId]);
     return (res.rowCount ?? 0) > 0;
+  }
+
+  /**
+   * Les scénarios de l'espace qui envoient ce formulaire : un bloc « Formulaire » qui le désigne, en ligne, programmé ou
+   * en brouillon (B10, livraison 7c, la lecture commune des blocs). La page du oui les nomme.
+   */
+  async scenariosQuiEnvoient(tenantId: string, flowId: string): Promise<string[]> {
+    return scenariosQuiPortent(this.pool, tenantId, { type: 'flow', data: { flowId } });
   }
 }

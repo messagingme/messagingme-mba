@@ -701,6 +701,8 @@ export const envoisAuOuiInertes: DepsEnvoisAuOui = {
   webhooks: { depot: webhooksInertes('envois.webhooks'), baseUrl: 'https://api.example' },
   // L'e-mail (B10, livraison 7b).
   email: emailInerte('envois.email'),
+  // Les formulaires WhatsApp (B10, livraison 7c).
+  formulaires: formulairesInertes('envois.formulaires'),
 };
 
 /**
@@ -1116,7 +1118,26 @@ function emailInerte(nom: string): DepsMcp['email'] {
   };
 }
 
-export const mcpEvenementsInertes: Pick<DepsMcp, 'evenements' | 'webhooksEntrants' | 'email'> = {
+/** Les formulaires WhatsApp (B10, livraison 7c) : les LECTURES rendent le vide, les ÉCRITURES et Meta lèvent. */
+function formulairesInertes(nom: string): DepsMcp['formulaires'] {
+  return {
+    meta: { flowClientForTenant: neDevraitPasEtreAppelee(`${nom}.meta`) },
+    repo: { getTenantWabaId: async () => null },
+    flows: {
+      list: async () => [], getById: async () => null, belongsTo: async () => false, scenariosQuiEnvoient: async () => [],
+      markPublished: neDevraitPasEtreAppelee(`${nom}.flows.markPublished`), remove: neDevraitPasEtreAppelee(`${nom}.flows.remove`),
+      alignFromMeta: neDevraitPasEtreAppelee(`${nom}.flows.alignFromMeta`),
+    },
+    persistance: { create: neDevraitPasEtreAppelee(`${nom}.persistance.create`), update: neDevraitPasEtreAppelee(`${nom}.persistance.update`) },
+    champs: { list: async () => [] },
+    insertExternalFlow: neDevraitPasEtreAppelee(`${nom}.insertExternalFlow`),
+    messagesInteractifsDuFormulaire: async () => [],
+  };
+}
+
+export const mcpEvenementsInertes: Pick<DepsMcp, 'evenements' | 'webhooksEntrants' | 'email' | 'formulaires'> = {
+  // Les formulaires WhatsApp (B10, livraison 7c), étalés avec l'e-mail dans les cinq montages.
+  formulaires: formulairesInertes('formulaires'),
   // L'e-mail (B10, livraison 7b), étalé avec les webhooks dans les cinq montages.
   email: emailInerte('email'),
   // Les webhooks entrants (B10, livraison 7a), étalés avec les sortants dans les cinq montages.

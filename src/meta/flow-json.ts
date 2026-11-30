@@ -1,4 +1,5 @@
 import { slugify } from '../crm/fields';
+import { couperSansDemi } from '../lib/couper';
 import type { UserFieldType } from '../crm/types';
 
 /** Id de l'écran d'entrée du flow. Le bouton FLOW du template pointe cet écran via `navigate_screen`
@@ -219,6 +220,11 @@ function elementComponent(el: FlowElement): Record<string, unknown> {
  * (`\${screen.<ID>.form.<clé>}` pour les écrans précédents, `\${form.<clé>}` pour le dernier) plus la constante
  * `_ref`, discriminant du retour nfm_reply. Meta omet du payload un champ masqué ou vide : le mapping reste intact.
  */
+/** Le bouton final d'un formulaire tel que Meta l'affiche : le libellé coupé à 30 caractères, « Envoyer » sans lui. */
+export const libelleFinal = (cta?: string | null): string => couperSansDemi((cta ?? '').trim(), 30) || 'Envoyer';
+/** Le bouton d'un écran qui n'est pas le dernier, tel que Meta l'affiche : « Continuer » sans libellé. */
+export const libelleDEcran = (cta?: string | null): string => couperSansDemi((cta ?? '').trim(), 30) || 'Continuer';
+
 export function buildFlowScreens(name: string, screens: FlowScreenDef[], version: string, ref: string, cta?: string): Record<string, unknown> {
   const last = screens.length - 1;
   const payload: Record<string, string> = {};
@@ -228,16 +234,16 @@ export function buildFlowScreens(name: string, screens: FlowScreenDef[], version
     }
   });
   payload[FLOW_REF_KEY] = ref;
-  const finalLabel = (cta ?? '').trim().slice(0, 30) || 'Envoyer';
+  const finalLabel = libelleFinal(cta);
   return {
     version,
     screens: screens.map((s, i) => {
       const footer = i === last
         ? { type: 'Footer', label: finalLabel, 'on-click-action': { name: 'complete', payload } }
-        : { type: 'Footer', label: (s.cta ?? '').trim().slice(0, 30) || 'Continuer', 'on-click-action': { name: 'navigate', next: { type: 'screen', name: screenId(i + 1) }, payload: {} } };
+        : { type: 'Footer', label: libelleDEcran(s.cta), 'on-click-action': { name: 'navigate', next: { type: 'screen', name: screenId(i + 1) }, payload: {} } };
       return {
         id: screenId(i),
-        title: (s.title ?? '').trim().slice(0, 30) || name.slice(0, 30) || 'Formulaire',
+        title: couperSansDemi((s.title ?? '').trim(), 30) || couperSansDemi(name, 30) || 'Formulaire',
         ...(i === last ? { terminal: true, success: true } : {}),
         data: {},
         layout: {

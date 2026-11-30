@@ -212,6 +212,8 @@ const demandeDe = (g: ActionGardee): DemandeAction => {
     case 'suppression_boite_email': return { type: 'suppression_boite_email', boite: g.boite };
     case 'modification_modele_email': return { type: 'modification_modele_email', modele: g.modele, changements: g.changements };
     case 'suppression_modele_email': return { type: 'suppression_modele_email', modele: g.modele };
+    case 'publication_formulaire': return { type: 'publication_formulaire', formulaire: g.formulaire };
+    case 'retrait_formulaire': return { type: 'retrait_formulaire', formulaire: g.formulaire };
   }
 };
 
@@ -290,6 +292,8 @@ async function recapitulatifDe(deps: DepsMisesEnLigne, tenant: string, gardees: 
       case 'suppression_boite_email':
       case 'modification_modele_email':
       case 'suppression_modele_email':
+      case 'publication_formulaire':
+      case 'retrait_formulaire':
         lignes.push(...recapitulatifEnvoi(g));
         break;
     }
@@ -509,6 +513,10 @@ function fonctionDe(a: ActionGardee): Fonction | null {
     case 'modification_modele_email':
     case 'suppression_modele_email':
       return 'email';
+    // Les formulaires WhatsApp (B10, livraison 7c) : la fonction de l'écran Formulaires, celle des scénarios.
+    case 'publication_formulaire':
+    case 'retrait_formulaire':
+      return 'scenarios';
     case 'effacement_messages':
       return 'inbox';
     case 'publier':

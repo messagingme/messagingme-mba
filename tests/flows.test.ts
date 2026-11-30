@@ -46,10 +46,12 @@ describe('MetaFlowClient.create', () => {
     expect(fj.screens[0].layout.children[0].name).toBe('nom');
   });
 
-  it('validation_errors non vide -> FlowJsonInvalidError', async () => {
-    const { fn } = makeFetch([{ ok: true, status: 200, json: { id: 'bad', validation_errors: [{ message: 'INVALID_FLOW_JSON_VERSION' }] } }]);
+  it('validation_errors non vide -> FlowJsonInvalidError, et le brouillon que Meta a créé quand même se supprime', async () => {
+    const { fn, calls } = makeFetch([{ ok: true, status: 200, json: { id: 'bad', validation_errors: [{ message: 'INVALID_FLOW_JSON_VERSION' }] } }]);
     const client = new MetaFlowClient('tok', 'v25.0', '3.1', fn);
     await expect(client.create('waba1', { name: 'X', screens: [{ elements: ELEMENTS }], ref: 'ref1' })).rejects.toBeInstanceOf(FlowJsonInvalidError);
+    // Sans lui, l'orphelin garderait le nom (un second essai serait refusé) et reviendrait au rafraîchissement.
+    expect(calls.map((c) => `${c.init.method} ${c.url.split('?')[0]!.split('/').pop()}`)).toEqual(['POST flows', 'DELETE bad']);
   });
 
   it('HTTP non-ok -> MetaApiError', async () => {
