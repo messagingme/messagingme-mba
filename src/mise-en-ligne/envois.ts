@@ -25,6 +25,11 @@ import { LimiteOffreError, STATUT_REFUS_OFFRE, corpsRefusLimite, refusFonction }
 import { roleEffectif } from '../offres/membres';
 import { deconnecterLeNumero, delierLeNumero, relierLeNumero, type DepsGestesNumero } from '../http/embedded-signup';
 import { ETAPES_CHEZ_META, LIGNES_DELIEMENT } from '../../web/lib/partage/gestes-numero';
+import { messageCampagneVivante, modifierWebhook, retirerSecretWebhook, supprimerWebhook, type WebhooksDep } from '../http/webhooks-admin';
+import { memeReglage, preparerConfigurationWebhook, reglageAEcrire } from '../webhook-entrant/configuration';
+import { CIBLE_TELEPHONE } from '../webhook-entrant/mapping';
+import type { WebhookInput } from '../webhook-entrant/modele';
+import type { PgWebhookStore } from '../webhook-entrant/store.pg';
 import type { MagasinScenariosApi } from '../workflow/scenarios-api';
 import type { OffrePaiementRouteDeps } from '../http/offre-paiement';
 import type { VueOffre } from '../offres/vue';
@@ -67,6 +72,12 @@ import {
  * (`terminer`) et, pour un bouton expiré ou un clic trop ancien pour reprendre, au balayage horaire du worker
  * (`expurgerEchues`).
  */
+/**
+ * Le dépôt des webhooks entrants tel que le oui et les outils de Claude le lisent (B10, livraison 7a) : celui de l'écran
+ * Webhooks, plus la campagne qui se nourrit d'un webhook et le scénario qu'il peut lancer.
+ */
+export type DepotWebhooksAuOui = WebhooksDep & Pick<PgWebhookStore, 'campagneRattachee' | 'scenarioBranchable'>;
+
 export interface DepsEnvoisAuOui {
   /** Le câblage de la route des campagnes : les MÊMES objets que la console et `prepare_campaign`. */
   campagnes: DepsLancement & {
@@ -144,6 +155,12 @@ export interface DepsEnvoisAuOui {
   numero: Omit<DepsGestesNumero, 'audit'> & {
     numeroDeLEspace(tenantId: string): Promise<{ id: string; displayPhoneNumber: string | null; delieLe: string | null; fournisseur?: string } | null>;
   };
+  /**
+   * Les webhooks entrants (B10, livraison 7a) : le MÊME dépôt que l'écran Webhooks (`PgWebhookStore`, passé entier : ses
+   * méthodes lisent `this`) et la MÊME base des adresses, pour les MÊMES gestes (`modifierWebhook`, `supprimerWebhook`,
+   * `retirerSecretWebhook`).
+   */
+  webhooks: { depot: DepotWebhooksAuOui; baseUrl: string };
   /**
    * Les révocations du compte (B10, livraison 6b) : les MÊMES dépôts que les pages Clés d'API et Applications autorisées
    * (`PgApiKeyStore`, `PgOauthStore`, passés entiers : leurs méthodes lisent `this`), et le MÊME journal.
@@ -236,6 +253,13 @@ export type DemandeEnvoi =
   | { type: 'delier_numero' }
   | { type: 'relier_numero' }
   | { type: 'deconnexion_numero' }
+  /**
+   * Les webhooks entrants (B10, livraison 7a) : un changement d'un webhook qui ENVOIE (`changementAuOui`), sa suppression,
+   * le retrait de son secret. `changements` : le corps partiel, tel que l'écran l'envoie à `modifierWebhook`.
+   */
+  | { type: 'configuration_webhook'; webhook: string; changements: Record<string, unknown> }
+  | { type: 'suppression_webhook'; webhook: string }
+  | { type: 'retrait_secret_webhook'; webhook: string }
   | DemandeIndividuelle;
 
 /** Ce qui est gardé, montré, et ce qui partira tel quel. */
@@ -328,6 +352,25 @@ export type EnvoiGarde =
     jeton: 'propre' | 'global' | 'invalide'; numeroFourni: boolean; desConversations: boolean; campagnesArretees: number; mbaAllume: boolean;
     chez360: boolean;
   }
+  /**
+   * Un webhook entrant changé (B10, livraison 7a). `reglage` : l'état complet que le changement donne, montré et relu à
+   * l'exécution ; `scenarioNom` et `publie` (le scénario lancé), `campagne` (celle qui s'en nourrit) et `secret` (un secret
+   * le garde) : ce que chaque appel fera, et qui peut le faire ; `branchement` et `allumage` choisissent le bouton.
+   * 🔴 Rien de ce qui bouge à chaque appel n'y entre (le dernier contenu reçu, sa date, le compte des fiches créées), qui
+   * rendrait caduc tout clic sur un webhook vivant.
+   */
+  | {
+    type: 'configuration_webhook'; nom: string; webhook: string; webhookNom: string; changements: Record<string, unknown>;
+    reglage: WebhookInput; scenarioNom: string | null; publie: boolean; campagne: string | null; secret: boolean;
+    branchement: boolean; allumage: boolean; change: string[];
+  }
+  /** Un webhook entrant supprimé : son nom, relu à l'exécution, et le scénario que ses appels lançaient. */
+  | { type: 'suppression_webhook'; nom: string; webhook: string; webhookNom: string; scenarioNom: string | null }
+  /** Le secret d'un webhook retiré : ce que son adresse, seule, permettra (lancer un scénario, nourrir une campagne). */
+  | {
+    type: 'retrait_secret_webhook'; nom: string; webhook: string; webhookNom: string; scenarioNom: string | null; campagne: string | null;
+    actif: boolean;
+  }
   | EnvoiIndividuelGarde;
 
 /** Les quantités de l'offre qu'un pas change (B10, livraison 6a), chacune par la fonction de son écran. */
@@ -358,6 +401,7 @@ const TYPES_D_ENVOI: ReadonlySet<string> = new Set([
   'quantite_offre', 'resiliation_pro', 'demarrer_pro', 'revocation_cle', 'revocation_application',
   'invitation_membre', 'promotion_admin', 'reactivation_membre', 'retrait_membre',
   'delier_numero', 'relier_numero', 'deconnexion_numero',
+  'configuration_webhook', 'suppression_webhook', 'retrait_secret_webhook',
 ]);
 export const estDemandeEnvoi = (d: { type: string }): d is DemandeEnvoi => TYPES_D_ENVOI.has(d.type);
 export const estEnvoiGarde = (g: { type: string }): g is EnvoiGarde => TYPES_D_ENVOI.has(g.type);
@@ -391,6 +435,13 @@ export async function releverEnvoi(
   if (d.type === 'promotion_admin' || d.type === 'reactivation_membre' || d.type === 'retrait_membre') return releverMembre(deps, tenant, d.type, d.membre);
   if (d.type === 'delier_numero' || d.type === 'relier_numero') return releverLienDuNumero(deps, tenant, d.type);
   if (d.type === 'deconnexion_numero') return releverDeconnexion(deps, tenant);
+  if (d.type === 'configuration_webhook' || d.type === 'suppression_webhook' || d.type === 'retrait_secret_webhook') {
+    // L'écran Webhooks est un module de la console, fermé en Free : relu au clic aussi (`fonctionDe`).
+    if (!fonctions.has('console')) return refusFonction('console');
+    return d.type === 'configuration_webhook'
+      ? releverConfigurationWebhook(deps, tenant, d.webhook, d.changements)
+      : releverWebhook(deps, tenant, d.type, d.webhook);
+  }
   if (d.type === 'campagne') {
     // Les campagnes sont une fonction de la console (Pro et au-delà), comme le bouton « Lancer » : relue au clic aussi.
     if (!fonctions.has('console')) return refusFonction('console');
@@ -846,7 +897,7 @@ const roleLu = (role: string): string => ROLE_LU[role] ?? role;
  * La personne visée, par son ADRESSE d'abord (le nom se change sans le oui, `rename_member`), puis le nom affiché, sans
  * guillemets, sauts de ligne ni caractères de direction qui le feraient passer pour une autre adresse.
  */
-const NOM_DEGUISE = /[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069«»"]/g;
+const NOM_DEGUISE = /[\u0000-\u001f\u007f\u200b-\u200f\u2028\u2029\u202a-\u202e\u2066-\u2069«»"“”„‹›]/g;
 const quiEst = (p: { email: string; nom: string | null }): string => {
   const nom = (p.nom ?? '').replace(NOM_DEGUISE, '').trim();
   return nom === '' ? `« ${p.email} »` : `« ${p.email} » (${nom})`;
@@ -993,6 +1044,156 @@ async function executerNumero(
 }
 
 /** L'hôte d'une adresse de webhook, ce que la page en montre : l'adresse entière peut porter un secret. */
+const WEBHOOK_INTROUVABLE = 'webhook introuvable dans cet espace (list_incoming_webhooks)';
+/** Ce que la page nomme d'un réglage qui change, dans l'ordre où elle le dit. */
+const CHAMPS_DU_REGLAGE: ReadonlyArray<readonly [keyof WebhookInput, string]> = [
+  ['name', 'son nom'], ['enabled', 'son allumage'], ['workflowId', 'le scénario lancé'], ['startNodeId', 'le bloc de départ'],
+  ['cooldownSeconds', 'l’anti-rebond'], ['mapping', 'ce qu’il range'], ['createContact', 'la création des numéros inconnus'],
+  ['optIn', 'le consentement déclaré'],
+];
+
+/**
+ * Le changement relu (B10, livraison 7a) : le webhook existe DANS l'espace, le corps donne un réglage valide (les MÊMES
+ * contrôles que l'écran, `preparerConfigurationWebhook`), et le scénario qu'il lance existe, par le MÊME filtre que le
+ * dépôt (le Builder).
+ */
+async function releverConfigurationWebhook(
+  deps: DepsEnvoisAuOui, tenant: string, webhook: string, changements: Record<string, unknown>,
+): Promise<Issue<EnvoiGarde>> {
+  const actuel = estUuid(webhook) ? await deps.webhooks.depot.get(tenant, webhook) : null;
+  if (!actuel) return refus(404, WEBHOOK_INTROUVABLE);
+  const p = preparerConfigurationWebhook({ saisie: changements, actuel });
+  if (!p.ok) return refus(400, p.error);
+  const vise = p.input.workflowId;
+  const scenario = vise === null ? null : estUuid(vise) ? await deps.webhooks.depot.scenarioBranchable(tenant, vise) : null;
+  if (vise !== null && scenario === null) return refus(400, SCENARIO_INCONNU);
+  return {
+    ok: true,
+    valeur: {
+      type: 'configuration_webhook', nom: 'un webhook entrant modifié', webhook, webhookNom: actuel.name, changements, reglage: p.input,
+      scenarioNom: scenario?.nom ?? null, publie: scenario?.publie ?? false,
+      campagne: await deps.webhooks.depot.campagneRattachee(tenant, webhook), secret: actuel.hasSecret,
+      branchement: vise !== null && vise !== actuel.workflowId, allumage: p.input.enabled && !actuel.enabled,
+      change: CHAMPS_DU_REGLAGE.filter(([k]) => canonique(p.input[k]) !== canonique(actuel[k])).map(([, nom]) => nom),
+    },
+  };
+}
+
+/**
+ * La suppression ou le retrait du secret, relus : le webhook existe DANS l'espace ; aucune campagne vivante ne s'en
+ * nourrit (la règle du dépôt, dite avant le clic, qu'il redit sous verrou) ; il a un secret à retirer.
+ */
+async function releverWebhook(
+  deps: DepsEnvoisAuOui, tenant: string, type: 'suppression_webhook' | 'retrait_secret_webhook', webhook: string,
+): Promise<Issue<EnvoiGarde>> {
+  const actuel = estUuid(webhook) ? await deps.webhooks.depot.get(tenant, webhook) : null;
+  if (!actuel) return refus(404, WEBHOOK_INTROUVABLE);
+  const campagne = await deps.webhooks.depot.campagneRattachee(tenant, webhook);
+  const scenarioNom = actuel.workflowId === null ? null : (await deps.webhooks.depot.scenarioBranchable(tenant, actuel.workflowId))?.nom ?? null;
+  if (type === 'suppression_webhook') {
+    if (campagne !== null) return refus(409, messageCampagneVivante(campagne));
+    return { ok: true, valeur: { type, nom: 'un webhook entrant supprimé', webhook, webhookNom: actuel.name, scenarioNom } };
+  }
+  if (!actuel.hasSecret) return refus(409, 'ce webhook n’a pas de secret : rien à retirer');
+  return {
+    ok: true,
+    valeur: { type, nom: 'le secret d’un webhook entrant retiré', webhook, webhookNom: actuel.name, scenarioNom, campagne, actif: actuel.enabled },
+  };
+}
+
+/**
+ * Changer, supprimer ou retirer le secret d'un webhook, par les MÊMES fonctions que l'écran Webhooks, au nom de
+ * l'administrateur qui clique. Un geste déjà fait (par l'exécution qu'une coupure a interrompue, ou par l'écran) le dit,
+ * sans rien refaire ni journaliser. 🔴 Puis le relevé REJOUÉ (une reprise ne repasse pas par celui du clic) : tout ce que
+ * la page a montré (le réglage, le scénario, la campagne, le secret, le nom, l'allumage) doit être encore vrai, sinon rien
+ * n'est fait. Et le réglage écrit est celui MONTRÉ (`reglageAEcrire`), jamais le corps partiel refusionné sur un état relu.
+ */
+async function executerWebhook(
+  deps: DepsEnvoisAuOui, tenant: string,
+  g: Extract<EnvoiGarde, { type: 'configuration_webhook' | 'suppression_webhook' | 'retrait_secret_webhook' }>,
+  auteur: { auth: { userId: string } }, audit: AuditSink,
+): Promise<ResultatAction> {
+  const d = { webhooks: deps.webhooks.depot, baseUrl: deps.webhooks.baseUrl, audit };
+  const actuel = await deps.webhooks.depot.get(tenant, g.webhook);
+  if (!actuel) {
+    return g.type === 'suppression_webhook'
+      ? { ok: true, etat: 'webhook_deja_supprime' }
+      : { ok: false, code: 'not_found', message: 'le webhook n’existe plus : ce bouton n’a rien fait' };
+  }
+  if (g.type === 'retrait_secret_webhook' && !actuel.hasSecret) return { ok: true, etat: 'secret_deja_retire' };
+  // Le nom à part : écrit par l'exécution coupée puis renommé depuis, le réglage montré est bien celui en place.
+  if (g.type === 'configuration_webhook' && memeReglage(actuel, g.reglage)) return { ok: true, etat: 'webhook_deja_modifie' };
+  const releve = g.type === 'configuration_webhook'
+    ? await releverConfigurationWebhook(deps, tenant, g.webhook, g.changements)
+    : await releverWebhook(deps, tenant, g.type, g.webhook);
+  if (!releve.ok || canonique(releve.valeur) !== canonique(g)) {
+    return { ok: false, code: 'modifiee', message: 'le webhook a changé depuis votre clic : ce bouton n’a rien fait. Demandez à Claude un nouveau bouton.' };
+  }
+  if (g.type === 'suppression_webhook') {
+    const r = await supprimerWebhook(d, tenant, g.webhook, auteur);
+    if (r.ok) return { ok: true, etat: 'webhook_supprime' };
+    return r.statut === 404 ? { ok: true, etat: 'webhook_deja_supprime' } : { ok: false, code: 'refuse', message: r.erreur };
+  }
+  if (g.type === 'retrait_secret_webhook') {
+    const r = await retirerSecretWebhook(d, tenant, g.webhook, auteur);
+    return r.ok ? { ok: true, etat: 'secret_retire' } : { ok: false, code: 'not_found', message: r.erreur };
+  }
+  try {
+    const r = await modifierWebhook(d, tenant, g.webhook, reglageAEcrire(g.reglage, g.changements.mapping !== undefined), auteur);
+    return r.ok ? { ok: true, etat: 'webhook_modifie' } : { ok: false, code: r.statut === 404 ? 'not_found' : 'refuse', message: r.erreur };
+  } catch (err) {
+    // Allumé avec un scénario, il compte dans la limite d'automations de l'offre (`verifierPlaceAutomation`).
+    if (err instanceof LimiteOffreError) {
+      const l = corpsRefusLimite(err);
+      return { ok: false, code: l.code, message: l.error };
+    }
+    throw err;
+  }
+}
+
+/** Un nom saisi (un webhook, un scénario, une campagne), entre guillemets, sans ce qui le ferait passer pour autre chose. */
+const nomSur = (s: string): string => `« ${s.replace(NOM_DEGUISE, '').replace(/\s{2,}/g, ' ').trim()} »`;
+/** Une durée en secondes, dite en jours, heures, minutes ou secondes entiers. */
+function duree(s: number): string {
+  if (s % 86400 === 0) return pluriel(s / 86400, 'jour');
+  if (s % 3600 === 0) return pluriel(s / 3600, 'heure');
+  if (s % 60 === 0) return pluriel(s / 60, 'minute');
+  return pluriel(s, 'seconde');
+}
+
+/** Ce que chaque appel du webhook fera une fois le changement fait, et qui peut l'appeler (B10, livraison 7a). */
+function recapitulatifReglageWebhook(g: Extract<EnvoiGarde, { type: 'configuration_webhook' }>): string[] {
+  const r = g.reglage;
+  const nom = nomSur(g.webhookNom);
+  const lignes: string[] = g.change.length > 0 ? [`Ce qui change : ${g.change.join(', ')}.`] : [];
+  if (!r.enabled) lignes.push(`Le webhook ${nom} reste éteint : ses appels sont refusés, rien ne part.`);
+  if (r.workflowId !== null && g.scenarioNom !== null) {
+    lignes.push(`Dès votre clic, chaque appel du webhook ${nom} lance le scénario ${nomSur(g.scenarioNom)} : le contact que l’appel désigne reçoit ses messages.`);
+    if (!g.publie) lignes.push('Ce scénario n’est pas publié : il ne fait rien tant qu’il ne l’est pas.');
+    lignes.push('Le contact n’a pas forcément écrit récemment : le scénario doit commencer par un modèle approuvé, sinon il est refusé au démarrage.');
+    if (r.startNodeId !== null) lignes.push('Le scénario démarre à un bloc précis, pas à son début.');
+    lignes.push(r.cooldownSeconds === null
+      ? 'Un même contact ne relance pas le scénario avant l’anti-rebond par défaut des automations.'
+      : r.cooldownSeconds === 0
+        ? 'Aucun anti-rebond : chaque appel relance le scénario, même pour un contact qui vient de le recevoir.'
+        : `Un même contact ne relance pas le scénario avant ${duree(r.cooldownSeconds)}.`);
+  } else if (g.campagne === null) {
+    lignes.push(`Dès votre clic, le webhook ${nom} range ce que chaque appel lui envoie.`);
+  }
+  if (g.campagne !== null) {
+    lignes.push(`La campagne ${nomSur(g.campagne)} se nourrit de ce webhook : chaque contact qu’il fait entrer la reçoit, tant qu’elle tourne.`);
+  }
+  lignes.push(r.mapping.some((m) => m.cible === CIBLE_TELEPHONE)
+    ? `Il range ${pluriel(r.mapping.length, 'valeur')} du contenu reçu, dont le téléphone, qui désigne le contact.`
+    : 'Aucune valeur ne désigne le téléphone : ses appels ne touchent aucun contact.');
+  lignes.push(r.createContact ? 'Un numéro inconnu crée une fiche de contact.' : 'Un numéro inconnu ne crée rien : seuls les contacts déjà connus sont touchés.');
+  lignes.push(r.optIn
+    ? 'Les contacts qu’il touche sont déclarés consentants au marketing, sur votre attestation.'
+    : 'Il ne déclare aucun consentement : les fiches qu’il crée sont écartées des campagnes marketing.');
+  lignes.push(g.secret ? 'Seul un appel qui porte son secret (en-tête X-Webhook-Secret) est accepté.' : 'Sans secret, quiconque connaît son adresse peut l’appeler.');
+  return lignes;
+}
+
 function hoteDeLAdresse(url: string): string {
   try { return new URL(url).host; } catch { return 'adresse illisible'; }
 }
@@ -1178,6 +1379,10 @@ export function libelleEnvoi(g: EnvoiGarde): string {
   if (g.type === 'delier_numero') return 'Délier le numéro';
   if (g.type === 'relier_numero') return 'Relier le numéro';
   if (g.type === 'deconnexion_numero') return 'Déconnecter le numéro';
+  // Les webhooks entrants (B10, livraison 7a) : le bouton nomme le geste, le récapitulatif le webhook.
+  if (g.type === 'configuration_webhook') return g.branchement ? 'Brancher le scénario' : g.allumage ? 'Allumer le webhook' : 'Modifier le webhook';
+  if (g.type === 'suppression_webhook') return 'Supprimer le webhook';
+  if (g.type === 'retrait_secret_webhook') return 'Retirer le secret';
   const n = pluriel(g.etat.recipientCount, 'contact');
   if (g.reprise) return `Reprendre l’envoi à ${n}`;
   return g.etat.prevueLe === null ? `Envoyer à ${n}` : `Programmer l’envoi à ${n}`;
@@ -1350,6 +1555,25 @@ export function recapitulatifEnvoi(g: EnvoiGarde): string[] {
       'La déconnexion ne se rattrape pas.',
     ];
   }
+  if (g.type === 'configuration_webhook') return recapitulatifReglageWebhook(g);
+  if (g.type === 'suppression_webhook') {
+    return [
+      `L’adresse du webhook ${nomSur(g.webhookNom)} cesse de répondre dès votre clic, et tout outil qui l’appelle encore reçoit une erreur.`,
+      ...(g.scenarioNom === null ? [] : [`Ses appels ne lancent plus le scénario ${nomSur(g.scenarioNom)}.`]),
+      'Les fiches de contact qu’il a déjà créées restent.',
+      'La suppression ne se rattrape pas : un nouveau webhook aurait une autre adresse, à redonner à l’outil.',
+    ];
+  }
+  if (g.type === 'retrait_secret_webhook') {
+    const envoie = g.actif && (g.scenarioNom !== null || g.campagne !== null);
+    return [
+      `Le webhook ${nomSur(g.webhookNom)} accepte dès votre clic tout appel à son adresse, sans secret : quiconque la connaît peut ${envoie ? 'faire partir des messages vers les contacts que ses appels désignent' : 'créer ou modifier des fiches de contact'}.`,
+      ...(!g.actif ? ['Il est éteint : ses appels sont refusés tant qu’il le reste.'] : []),
+      ...(g.actif && g.scenarioNom !== null ? [`Chaque appel lance le scénario ${nomSur(g.scenarioNom)}.`] : []),
+      ...(g.campagne === null ? [] : [`La campagne ${nomSur(g.campagne)} se nourrit de ce webhook.`]),
+      'Un secret se repose depuis la page du webhook.',
+    ];
+  }
   const e = g.etat;
   const modele = `le modèle « ${e.templateName} » (${e.templateLanguage}, ${e.category})`;
   const n = pluriel(e.recipientCount, 'contact');
@@ -1390,6 +1614,10 @@ export async function executerEnvoi(
   if (g.type === 'promotion_admin' || g.type === 'reactivation_membre' || g.type === 'retrait_membre') return executerMembre(deps, tenant, g, auteur, audit);
   // Le numéro (B10, livraison 6d), au nom de l'administrateur qui clique.
   if (g.type === 'delier_numero' || g.type === 'relier_numero' || g.type === 'deconnexion_numero') return executerNumero(deps, tenant, g, auteur, audit);
+  // Les webhooks entrants (B10, livraison 7a), au nom de l'administrateur qui clique.
+  if (g.type === 'configuration_webhook' || g.type === 'suppression_webhook' || g.type === 'retrait_secret_webhook') {
+    return executerWebhook(deps, tenant, g, auteur, audit);
+  }
   if (g.type === 'campagne') {
     const destinataires = g.etat.recipientCount;
     const etat = await deps.campagnes.repo.etatPourConfirmation(tenant, g.campagne);

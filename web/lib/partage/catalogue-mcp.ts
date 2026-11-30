@@ -183,6 +183,17 @@ export const CATALOGUE_MCP = {
   /** Modifier et supprimer une adresse (2026-10-22) : la Free n'a qu'une adresse, et plus de console pour la changer. */
   update_webhook_endpoint: { scope: 'mcp:write', exigePersonne: true },
   delete_webhook_endpoint: { scope: 'mcp:write', exigePersonne: true },
+  /**
+   * Les webhooks ENTRANTS (lot 1 du CSM virtuel, B10, livraison 7a), tous au nom d'une personne, comme l'écran qui les
+   * réserve aux admins : l'adresse porte le code qui ouvre la porte, et le dernier contenu reçu des données de contact.
+   */
+  list_incoming_webhooks: { scope: 'mcp:read', exigePersonne: true },
+  get_incoming_webhook: { scope: 'mcp:read', exigePersonne: true },
+  create_incoming_webhook: { scope: 'mcp:write', exigePersonne: true },
+  update_incoming_webhook: { scope: 'mcp:write', exigePersonne: true },
+  delete_incoming_webhook: { scope: 'mcp:write', exigePersonne: true },
+  set_incoming_webhook_secret: { scope: 'mcp:write', exigePersonne: true },
+  erase_incoming_webhook_payload: { scope: 'mcp:write', exigePersonne: true },
   list_templates: { scope: 'mcp:read' },
   get_template_status: { scope: 'mcp:read' },
   /**

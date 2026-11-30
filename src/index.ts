@@ -2269,6 +2269,8 @@ async function main(): Promise<void> {
       },
       // L'équipe (B10, livraison 6c) : le MÊME dépôt que Compte & équipe, passé entier, et la MÊME invitation.
       equipe: { users: userStore, invitation: invitationDeLaConsole },
+      // Les webhooks entrants (B10, livraison 7a) : le MÊME dépôt que l'écran Webhooks, passé entier, et la MÊME base des adresses.
+      webhooks: { depot: webhookStore, baseUrl: adressesApi.avecPrefixe },
     },
     audit: auditSink,
     maintenant: () => Date.now(),
@@ -4349,6 +4351,8 @@ async function main(): Promise<void> {
         },
         // La création d'une clé d'API (spec offres v2) : la MÊME fonction que la route de la console, pour `create_api_key`.
         cles: { cles: apiKeyStore, limiteCles: limiteClesDeLOffre, audit: auditSink },
+        // Les webhooks entrants (B10, livraison 7a) : le MÊME dépôt (passé entier), la MÊME base et le MÊME journal que l'écran Webhooks.
+        webhooksEntrants: { depot: webhookStore, baseUrl: adressesApi.avecPrefixe, audit: auditSink },
         // Le journal d'audit de l'espace (lot 1 du CSM virtuel, B0c) : le serveur MCP y trace chaque écriture réussie.
         journal: auditSink,
         // Les modèles (lot 13, domaine 3) : la MÊME création que `POST /v1/templates`, la MÊME liste que le catalogue. La

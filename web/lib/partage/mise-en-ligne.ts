@@ -19,7 +19,7 @@ export const TYPES_ACTION = ['publier', 'restaurer', 'repondeur'] as const;
  * `send_scenario_to_contact`, `set_optout_push`, `erase_conversation_messages`, `delete_agent`,
  * `retry_campaign_recipient`, `change_plan_quantity`, `set_pro_cancellation`, `start_pro_now`, `revoke_api_key`,
  * `revoke_authorized_app`, `invite_member`, `set_member_role`, `set_member_disabled`, `remove_member`, `set_number_link`,
- * `disconnect_number`), jamais par
+ * `disconnect_number`, `update_incoming_webhook`, `delete_incoming_webhook`, `set_incoming_webhook_secret`), jamais par
  * `propose_go_live`, et chacun est SEUL dans sa mise en ligne.
  */
 export const TYPES_ENVOI = [
@@ -27,6 +27,7 @@ export const TYPES_ENVOI = [
   'quantite_offre', 'resiliation_pro', 'demarrer_pro', 'revocation_cle', 'revocation_application',
   'invitation_membre', 'promotion_admin', 'reactivation_membre', 'retrait_membre',
   'delier_numero', 'relier_numero', 'deconnexion_numero',
+  'configuration_webhook', 'suppression_webhook', 'retrait_secret_webhook',
 ] as const;
 export type TypeAction = (typeof TYPES_ACTION)[number] | (typeof TYPES_ENVOI)[number];
 
@@ -88,6 +89,11 @@ export type ResultatAction =
   | { ok: true; etat: 'relie'; campagnesReprises: number; campagnesReprogrammees: number }
   | { ok: true; etat: 'deconnecte'; conversations: number; campagnesArretees: number; echecsMeta: number }
   | { ok: true; etat: 'deja_delie' | 'deja_relie' | 'deja_deconnecte' }
+  /**
+   * Un webhook entrant (B10, livraison 7a) : modifié, supprimé ou privé de son secret par CETTE exécution, ou déjà (une
+   * reprise, l'écran Webhooks).
+   */
+  | { ok: true; etat: 'webhook_modifie' | 'webhook_deja_modifie' | 'webhook_supprime' | 'webhook_deja_supprime' | 'secret_retire' | 'secret_deja_retire' }
   /**
    * Un refus. `url` : la facture d'un paiement qui attend (une carte qui demande une authentification), en https, que
    * l'administrateur règle sur sa page ; redemander un bouton facturerait l'ajout une seconde fois.

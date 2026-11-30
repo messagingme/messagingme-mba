@@ -697,6 +697,8 @@ export const envoisAuOuiInertes: DepsEnvoisAuOui = {
     verrous: { prendre: neDevraitPasEtreAppelee('envois.numero.prendre'), relacher: neDevraitPasEtreAppelee('envois.numero.relacher') },
     numeroDeLEspace: neDevraitPasEtreAppelee('envois.numero.numeroDeLEspace'),
   },
+  // Les webhooks entrants (B10, livraison 7a).
+  webhooks: { depot: webhooksInertes('envois.webhooks'), baseUrl: 'https://api.example' },
 };
 
 /**
@@ -1084,7 +1086,19 @@ export const mcpChiffresInertes: Pick<DepsMcp, 'chiffres'> = {
  * Les webhooks sortants du MCP (lot 12), pour les montages qui n'en parlent pas : toute ÉCRITURE lève, et les lectures
  * rendent un espace sans adresse.
  */
-export const mcpEvenementsInertes: Pick<DepsMcp, 'evenements'> = {
+/** Le dépôt des webhooks entrants (B10, livraison 7a) : les LECTURES rendent le vide, les ÉCRITURES lèvent. */
+function webhooksInertes(nom: string): DepsEnvoisAuOui['webhooks']['depot'] {
+  return {
+    list: async () => [], get: async () => null, campagneRattachee: async () => null, scenarioBranchable: async () => null,
+    create: neDevraitPasEtreAppelee(`${nom}.create`), update: neDevraitPasEtreAppelee(`${nom}.update`), remove: neDevraitPasEtreAppelee(`${nom}.remove`),
+    rotateSecret: neDevraitPasEtreAppelee(`${nom}.rotateSecret`), clearSecret: neDevraitPasEtreAppelee(`${nom}.clearSecret`),
+    forgetPayload: neDevraitPasEtreAppelee(`${nom}.forgetPayload`),
+  };
+}
+
+export const mcpEvenementsInertes: Pick<DepsMcp, 'evenements' | 'webhooksEntrants'> = {
+  // Les webhooks entrants (B10, livraison 7a), étalés avec les sortants dans les cinq montages.
+  webhooksEntrants: { depot: webhooksInertes('webhooksEntrants'), baseUrl: 'https://api.example', audit: async () => {} },
   evenements: {
     gestion: {
       adresses: {

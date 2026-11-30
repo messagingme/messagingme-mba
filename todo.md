@@ -296,6 +296,16 @@ de `features.md`. Reste, avec le prochain lot qui touche la page :
 - `web/app/securite/consentement/page.tsx` (vers la ligne 132) : le lien `/contacts?c=` ouvre la liste, la page des
   contacts ne lisant aucun paramètre (relevé en B0b).
 
+## 🟡 CSM virtuel, lot I (B10, livraison 7a, les webhooks entrants depuis Claude) : ce qui reste de la relecture (2026-11-30, un rouge corrigé avant de pousser)
+
+Le rouge (deux appels directs en parallèle composaient un webhook qui envoie sans le clic) et six des sept jaunes sont
+corrigés avant le push. Reste une décision assumée, à revoir si un client s'y fait prendre :
+- **Poser un secret sur un webhook qui reçoit déjà des appels coupe l'outil qui l'appelle** (l'ancien secret est perdu,
+  les appels sans le nouveau sont refusés) : c'est direct depuis Claude, comme le bouton de l'écran, et le secret neuf
+  passe par la conversation, comme une clé d'API. Une consigne glissée dans un message lu par Claude peut donc couper une
+  arrivée de prospects jusqu'à ce que l'outil reçoive le secret. Pistes : refuser depuis Claude sur un webhook qui a déjà
+  reçu un appel, ou passer la pose au oui avec un secret montré sur la page du clic.
+
 ## 🟡 CSM virtuel, lot I (B10, livraison 6d, le numéro depuis Claude) : ce qui reste de la relecture (2026-11-29, un rouge corrigé avant de pousser)
 
 Le rouge (une reprise de la déconnexion après une coupure aurait déconnecté un autre numéro, rattaché depuis) et neuf

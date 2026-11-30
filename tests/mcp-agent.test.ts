@@ -16,6 +16,7 @@ import { OUTILS_OFFRE } from '../src/mcp/outils-offre';
 import { OUTILS_COMPTE } from '../src/mcp/outils-compte';
 import { OUTILS_EQUIPE } from '../src/mcp/outils-equipe';
 import { OUTILS_GESTES_NUMERO } from '../src/mcp/outils-numero-gestes';
+import { OUTILS_WEBHOOKS_ENTRANTS } from '../src/mcp/outils-webhooks-entrants';
 import { OUTILS_CAMPAGNES } from '../src/mcp/outils-campagnes';
 import { OUTILS_GESTION_CAMPAGNES } from '../src/mcp/outils-campagnes-gestion';
 import { OUTILS_CHAMPS } from '../src/mcp/outils-champs';
@@ -507,12 +508,14 @@ async function lister(server: Serveur, bearer: string): Promise<string[]> {
  * `tests/mcp-offre.test.ts`, `tests/mcp-tag-contacts.test.ts` (et ses voisins), `tests/mcp-block-contact.test.ts`,
  * `tests/mcp-suppression.test.ts`, `tests/mcp-mise-en-ligne.test.ts` (le oui de mise en ligne) et
  * `tests/mcp-outils-prerequis.test.ts` (les prérequis d’une mise en service, CSM B7) et `tests/mcp-fiches.test.ts` (les
- * étiquettes et la création d'un contact, CSM B10).
+ * étiquettes et la création d'un contact, CSM B10), et `tests/mcp-webhooks-entrants.test.ts` (les webhooks entrants, CSM
+ * B10, livraison 7a).
  */
 const OUTILS_DU_NUMERO = new Set([
   ...[
     ...OUTILS_NUMERO, ...OUTILS_EVENEMENTS, ...OUTILS_MODELES, ...OUTILS_OFFRE, ...OUTILS_COMPTE, ...OUTILS_EQUIPE, ...OUTILS_GESTES_NUMERO, ...OUTILS_CAMPAGNES, ...OUTILS_GESTION_CAMPAGNES, ...OUTILS_CHAMPS, ...OUTILS_SHOPIFY,
     ...OUTILS_SUPPRESSION, ...OUTILS_SCENARIOS, ...OUTILS_MISE_EN_LIGNE, ...OUTILS_PREREQUIS, ...OUTILS_FICHES, ...OUTILS_INBOX,
+    ...OUTILS_WEBHOOKS_ENTRANTS,
   ].map((o) => o.nom),
   'block_contact',
 ]);

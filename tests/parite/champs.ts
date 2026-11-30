@@ -201,6 +201,19 @@ export const CHAMPS: Readonly<Record<string, Corps>> = {
   'PATCH /users/:userId/role': { aLaMain: 'le rôle (role), lu sans schéma par `changerRoleMembre` : set_member_role le prend sous le même nom' },
   'PATCH /users/:userId/disabled': { aLaMain: 'l’état (disabled), lu sans schéma par `changerEtatMembre` : set_member_disabled le prend sous le même nom' },
   'DELETE /users/:userId': SANS_CORPS,
+  // Les webhooks entrants (B10, livraison 7a).
+  'POST /webhooks': {
+    aLaMain: 'le réglage, lu sans schéma par `preparerConfigurationWebhook` : create_incoming_webhook le prend en snake_case '
+      + '(creates_contacts, opt_in, requis), ses règles en { path, target }, et sans scénario, que update_incoming_webhook branche au clic d’un admin',
+  },
+  'PATCH /webhooks/:id': {
+    aLaMain: 'le réglage partiel, lu sans schéma par `preparerConfigurationWebhook` : update_incoming_webhook le prend en snake_case '
+      + '(creates_contacts, opt_in, scenario_id, start_node_id, cooldown_seconds), ses règles en { path, target }',
+  },
+  'DELETE /webhooks/:id': SANS_CORPS,
+  'POST /webhooks/:id/secret': SANS_CORPS,
+  'DELETE /webhooks/:id/secret': SANS_CORPS,
+  'DELETE /webhooks/:id/payload': SANS_CORPS,
 
   // Les widgets
   'POST /widgets': { schema: creationWidget, valeursAbsentes: { devenir: DEVENIR_AGENT } },

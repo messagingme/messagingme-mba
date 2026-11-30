@@ -47,6 +47,7 @@ import { OUTILS_SCENARIOS, type DepsScenariosMcp } from './outils-scenarios';
 import { OUTILS_MISE_EN_LIGNE, type DepsMiseEnLigneMcp } from './outils-mise-en-ligne';
 import type { DepsCreationCle } from '../auth/creer-cle';
 import { OUTILS_EVENEMENTS, type DepsEvenementsMcp } from './outils-evenements';
+import { OUTILS_WEBHOOKS_ENTRANTS, type DepsWebhooksEntrantsMcp } from './outils-webhooks-entrants';
 import { OUTILS_CHIFFRES, type DepsChiffresMcp } from './outils-chiffres';
 import { OUTILS_NUMERO, type DepsNumeroMcp } from './outils-numero';
 import { OUTILS_PREREQUIS, type DepsPrerequisMcp } from './outils-prerequis';
@@ -177,6 +178,8 @@ export interface DepsMcp extends DepsRepondre, DepsChampsMcp, DepsFichesMcp, Dep
   numero: DepsNumeroMcp;
   /** Les webhooks sortants (lot 12) : la MÊME gestion que la route de la console (`src/index.ts`), et son audit. */
   evenements: DepsEvenementsMcp;
+  /** Les webhooks entrants (B10, livraison 7a) : le MÊME dépôt, la MÊME base des adresses et le MÊME journal que l'écran Webhooks. */
+  webhooksEntrants: DepsWebhooksEntrantsMcp;
   /** Les chiffres de l'espace (2026-10-13) : les MÊMES fonctions que la route des statistiques de la console. */
   chiffres: DepsChiffresMcp;
   /**
@@ -1259,6 +1262,8 @@ export const OUTILS: OutilMcp[] = [
   ...OUTILS_OFFRE,
   ...OUTILS_COMPTE,
   ...OUTILS_EQUIPE,
+  // Les webhooks entrants (B10, livraison 7a) : `src/mcp/outils-webhooks-entrants.ts`.
+  ...OUTILS_WEBHOOKS_ENTRANTS,
   ...OUTILS_SCENARIOS,
   // Le oui de mise en ligne et les versions de scénario (lot 1 du CSM virtuel, B2 et B3) : `src/mcp/outils-mise-en-ligne.ts`.
   ...OUTILS_MISE_EN_LIGNE,

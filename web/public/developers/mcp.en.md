@@ -336,6 +336,13 @@ Tools marked "OAuth connection required" act on behalf of a person: an API key d
 | send_test_event | mcp:write OAuth connection required | Send a signed test event to an address right away, and read what the app answered. |
 | get_webhook_deliveries | mcp:read OAuth connection required | An endpoint’s log: each delivery, its status, the app’s answer and the body sent. |
 | replay_webhook_delivery | mcp:write OAuth connection required | Replay a finished delivery: same body, same event id. |
+| list_incoming_webhooks | mcp:read OAuth connection required | The incoming webhooks: their address, their secret, what they file and the contacts they created. |
+| get_incoming_webhook | mcp:read OAuth connection required | An incoming webhook and the last content it received, on which what it files is set. |
+| create_incoming_webhook | mcp:write OAuth connection required | Create an incoming webhook, the address a form, an automation tool or an app calls to write contacts. |
+| update_incoming_webhook | mcp:write OAuth connection required | Change an incoming webhook; what changes what an active webhook sends goes through an admin’s click. |
+| delete_incoming_webhook | mcp:write OAuth connection required | Prepare deleting an incoming webhook; nothing changes before an admin’s click, and it cannot be undone. |
+| set_incoming_webhook_secret | mcp:write OAuth connection required | Set a new secret on an incoming webhook, shown only once, or prepare removing it at an admin’s click. |
+| erase_incoming_webhook_payload | mcp:write OAuth connection required | Erase the last content an incoming webhook received. |
 
 ### Statistics
 

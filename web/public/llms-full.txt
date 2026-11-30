@@ -5643,6 +5643,13 @@ Les outils marqués « connexion OAuth requise » agissent au nom d’une person
 | send_test_event | mcp:write connexion OAuth requise | Envoyer tout de suite un événement d’essai signé à une adresse, et lire ce que l’application a répondu. |
 | get_webhook_deliveries | mcp:read connexion OAuth requise | Le journal d’une adresse : chaque envoi, son statut, la réponse de l’application et le corps envoyé. |
 | replay_webhook_delivery | mcp:write connexion OAuth requise | Rejouer un envoi terminé : même corps, même identifiant d’événement. |
+| list_incoming_webhooks | mcp:read connexion OAuth requise | Les webhooks entrants : leur adresse, leur secret, ce qu’ils rangent et les contacts qu’ils ont créés. |
+| get_incoming_webhook | mcp:read connexion OAuth requise | Un webhook entrant et le dernier contenu qu’il a reçu, sur lequel se règle ce qu’il range. |
+| create_incoming_webhook | mcp:write connexion OAuth requise | Créer un webhook entrant, l’adresse qu’un formulaire, un outil d’automatisation ou une application appelle pour écrire des contacts. |
+| update_incoming_webhook | mcp:write connexion OAuth requise | Modifier un webhook entrant ; ce qui change ce qu’envoie un webhook actif passe au clic d’un admin. |
+| delete_incoming_webhook | mcp:write connexion OAuth requise | Préparer la suppression d’un webhook entrant ; rien ne change avant le clic d’un admin, et elle ne se rattrape pas. |
+| set_incoming_webhook_secret | mcp:write connexion OAuth requise | Poser un secret neuf sur un webhook entrant, montré une seule fois, ou préparer son retrait au clic d’un admin. |
+| erase_incoming_webhook_payload | mcp:write connexion OAuth requise | Effacer le dernier contenu reçu par un webhook entrant. |
 
 ### Chiffres
 

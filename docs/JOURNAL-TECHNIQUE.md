@@ -5,6 +5,64 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-11-30 : CSM virtuel, lot I (B10, livraison 7a) : les webhooks entrants depuis Claude, ce qui envoie au clic d'un admin
+
+Plan : `docs/superpowers/plans/2026-11-26-csm-lot1-i-reste-du-lot.md`, livraison 7 (les écrans de configuration restants),
+premier de ses sept temps. La livraison 6 est en production depuis la veille (plugins 0.3.89 à 0.3.92).
+
+**La décision.** L'adresse d'un webhook entrant est un pouvoir d'écriture sur les contacts (créer des fiches, les déclarer
+consentantes) et, quand il lance un scénario ou nourrit une campagne au fil de l'eau, un pouvoir d'ENVOI à quiconque
+l'appelle. 🔴 Tant qu'un webhook actif envoie APRÈS le changement, tout réglage autre que son nom passe au oui d'un admin
+(`changementAuOui`, `src/webhook-entrant/configuration.ts`) : brancher ou changer le scénario, son bloc de départ,
+l'allumer, ce qu'il range, s'il crée des contacts, le consentement, l'anti-rebond. Le clic tombe au moment où la porte
+s'ouvre : un webhook éteint se règle directement, et c'est son allumage avec un scénario qui attend le clic. L'éteindre,
+le débrancher et le renommer restent directs, comme tout réglage d'un webhook qui n'envoie rien : il écrit des fiches, ce
+que `create_contact` et `import_contacts` font déjà. La suppression (l'adresse ne revient jamais) et le retrait du secret
+(l'adresse seule suffit alors) passent au oui. Poser un secret est direct et le rend une fois, comme `create_api_key` :
+il restreint l'accès. La création ne lit jamais de scénario, quoi que porte l'appel, et exige que le consentement soit
+déclaré, comme `import_contacts`.
+
+**Les gestes de l'écran, extraits.** `creerWebhook`, `modifierWebhook`, `supprimerWebhook`, `poserSecretWebhook`,
+`retirerSecretWebhook` et `oublierContenuWebhook` (`src/http/webhooks-admin.ts`) servent les routes, les outils et le oui ;
+les réponses des routes ne changent pas, sauf le refus d'une suppression, passé au vouvoiement. Le dépôt gagne deux
+lectures : la campagne vivante qui se nourrit d'un webhook (la MÊME requête que celle qui interdit sa suppression) et le
+scénario qu'il peut lancer (le MÊME filtre du Builder que l'écriture, et s'il est publié).
+
+**Au oui.** Trois actions neuves (`configuration_webhook`, `suppression_webhook`, `retrait_secret_webhook`). Le
+récapitulatif dit ce que chaque appel fera, à qui, et qui peut appeler : le scénario (non publié, il ne fait rien), son bloc
+de départ, l'anti-rebond, la campagne nourrie, la valeur qui désigne le téléphone (sans elle, aucun contact n'est
+touché), les numéros inconnus, le consentement déclaré, le secret. 🔴 Ce qui bouge à chaque appel (le dernier contenu, sa
+date, le compte des fiches créées) n'entre pas dans l'empreinte. L'exécution rejoue le relevé entier et n'écrit rien si
+ce que la page a montré n'est plus vrai, puis écrit le réglage montré ; une reprise qui trouve le geste fait le dit, sans
+rien refaire ni journaliser.
+
+**La relecture indépendante : un rouge, sept jaunes ; le rouge et six jaunes corrigés avant le push.** Le rouge : l'outil
+jugeait « le webhook enverra-t-il ? » sur l'état qu'il avait lu, puis `modifierWebhook` relisait le webhook et y
+refusionnait le corps partiel. Deux appels directs en parallèle (Claude Code en envoie couramment), l'un branchant un
+scénario sur un webhook éteint, l'autre allumant un webhook sans scénario, composaient un webhook allumé avec un scénario,
+sans aucun clic. L'écriture porte désormais le réglage JUGÉ (`reglageAEcrire`), à l'outil comme au clic : la dernière
+écriture gagne, entre deux états jugés. Les jaunes corrigés : l'écran Webhooks est un module de la console, fermé en Free,
+et les outils l'ouvraient à la Free (fonction `console`, relue au relevé et à l'exécution) ; l'adresse d'un webhook ne se
+rend plus qu'à sa création (Claude répond directement dans une conversation ouverte, et une consigne glissée dans un
+message ne doit pas pouvoir la faire sortir) ; l'exécution rejoue le relevé entier (une reprise montrait « éteint, des
+fiches » et retirait le secret d'un webhook rallumé depuis) ; la campagne nommée est toujours la plus ancienne ;
+l'anti-rebond d'un webhook sans scénario, écrit nulle part, ne prépare plus de oui pour rien ; une reprise qui trouve le
+réglage écrit puis le webhook renommé dit « déjà modifié » ; la page dit d'abord ce qui change, et un nom n'y glisse plus
+de saut de ligne forcé ni de guillemets anglais. Reste au `todo.md` la pose directe d'un secret sur un webhook qui reçoit
+des appels : elle coupe l'outil qui l'appelle, comme le bouton de l'écran.
+
+Huit routes des webhooks entrants quittent les `aFaire` de la parité ; les tarifs comptent 185 outils dans les formules Pro
+et Business, 186 dans l'offre Entreprise, l'offre Free gardant les siens. Aucune migration.
+
+Preuves : 69 mutations nommées, toutes rouges. Au premier passage, sur 58 : trois restaient vertes (un mapping changé de
+même longueur, et deux tests de casse sur des identifiants sans lettre, qui ne prouvaient rien), comblées par des tests ;
+quatre semblaient rouges sans qu'aucun test ait tourné (le banc appelé avec un chemin relatif), rejouées. Puis onze pour
+les correctifs de la relecture, dont le rouge, vérifié dans les deux sens. Les deux lectures du dépôt et l'ordre de la
+campagne nommée sont prouvés sur le vrai moteur (PGlite). Dans la copie de travail : typecheck et lint, l'auto-attaque, la
+suite racine et celle de la console. L'essai réel suit le déploiement, sur la SANDBOX : créer un webhook depuis Claude,
+l'appeler, régler son mapping sur ce qu'il a reçu, poser un secret, préparer le branchement d'un scénario (clic de
+Julien), l'appeler avec le numéro d'essai de Julien, puis préparer sa suppression.
+
 ## 2026-11-29 : CSM virtuel, lot I (B10, livraison 6d) : Claude prépare délier, relier et déconnecter le numéro
 
 Plan : `docs/superpowers/plans/2026-11-26-csm-lot1-i-reste-du-lot.md`, livraison 6 (l'offre, le compte, l'équipe et le

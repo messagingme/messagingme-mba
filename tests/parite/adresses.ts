@@ -40,15 +40,16 @@ const ASSISTANT = exclue('l’assistant de construction de l’agent IA : exclu 
 const ICI_PAR_LE_LIEN = outil('start_whatsapp_connection');
 
 export const ADRESSES: Readonly<Record<string, Decision>> = {
-  // Webhooks entrants (webhooksAdmin)
-  'GET /webhooks': aFaire('B10', 'webhooks entrants : lister'),
-  'GET /webhooks/:id': aFaire('B10', 'webhooks entrants : lire, dernier contenu reçu compris'),
-  'POST /webhooks': aFaire('B10', 'webhooks entrants : créer (valeurs reliées aux champs, scénario lancé, contacts créés)'),
-  'PATCH /webhooks/:id': aFaire('B10', 'webhooks entrants : modifier ; brancher un scénario sur un webhook se fait au clic'),
-  'DELETE /webhooks/:id': aFaire('B10', 'webhooks entrants : supprimer'),
-  'POST /webhooks/:id/secret': aFaire('B10', 'webhooks entrants : poser un secret neuf, montré une seule fois'),
-  'DELETE /webhooks/:id/secret': aFaire('B10', 'webhooks entrants : retirer le secret'),
-  'DELETE /webhooks/:id/payload': aFaire('B10', 'webhooks entrants : effacer le dernier contenu reçu'),
+  // Webhooks entrants (webhooksAdmin) : B10, livraison 7a. Ce qui change ce qu'envoie un webhook actif, sa suppression et le
+  // retrait de son secret passent au oui d'un admin.
+  'GET /webhooks': outil('list_incoming_webhooks'),
+  'GET /webhooks/:id': outil('get_incoming_webhook'),
+  'POST /webhooks': outil('create_incoming_webhook'),
+  'PATCH /webhooks/:id': outil('update_incoming_webhook'),
+  'DELETE /webhooks/:id': outil('delete_incoming_webhook'),
+  'POST /webhooks/:id/secret': outil('set_incoming_webhook_secret'),
+  'DELETE /webhooks/:id/secret': outil('set_incoming_webhook_secret'),
+  'DELETE /webhooks/:id/payload': outil('erase_incoming_webhook_payload'),
 
   // Applications autorisées (oauthConsentement)
   'POST /oauth/autoriser': humain('connexion OAuth : la personne autorise elle-même une application'),

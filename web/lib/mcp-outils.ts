@@ -192,6 +192,13 @@ const TEXTES_MCP = {
   update_webhook_endpoint: ['Modifier une adresse : ses types d’événements, sa pause, ou un nouveau secret, montré une fois.', 'Edit an endpoint: its event types, a pause, or a new secret, shown once.'],
   delete_webhook_endpoint: ['Supprimer une adresse et son journal ; pour changer d’URL, la supprimer puis la recréer.', 'Delete an endpoint and its log; to change its URL, delete it and create it again.'],
   send_test_event: ['Envoyer tout de suite un événement d’essai signé à une adresse, et lire ce que l’application a répondu.', 'Send a signed test event to an address right away, and read what the app answered.'],
+  list_incoming_webhooks: ['Les webhooks entrants : leur adresse, leur secret, ce qu’ils rangent et les contacts qu’ils ont créés.', 'The incoming webhooks: their address, their secret, what they file and the contacts they created.'],
+  get_incoming_webhook: ['Un webhook entrant et le dernier contenu qu’il a reçu, sur lequel se règle ce qu’il range.', 'An incoming webhook and the last content it received, on which what it files is set.'],
+  create_incoming_webhook: ['Créer un webhook entrant, l’adresse qu’un formulaire, un outil d’automatisation ou une application appelle pour écrire des contacts.', 'Create an incoming webhook, the address a form, an automation tool or an app calls to write contacts.'],
+  update_incoming_webhook: ['Modifier un webhook entrant ; ce qui change ce qu’envoie un webhook actif passe au clic d’un admin.', 'Change an incoming webhook; what changes what an active webhook sends goes through an admin’s click.'],
+  delete_incoming_webhook: ['Préparer la suppression d’un webhook entrant ; rien ne change avant le clic d’un admin, et elle ne se rattrape pas.', 'Prepare deleting an incoming webhook; nothing changes before an admin’s click, and it cannot be undone.'],
+  set_incoming_webhook_secret: ['Poser un secret neuf sur un webhook entrant, montré une seule fois, ou préparer son retrait au clic d’un admin.', 'Set a new secret on an incoming webhook, shown only once, or prepare removing it at an admin’s click.'],
+  erase_incoming_webhook_payload: ['Effacer le dernier contenu reçu par un webhook entrant.', 'Erase the last content an incoming webhook received.'],
 } satisfies Record<NomOutilMcp, readonly [string, string]>;
 
 export const OUTILS_MCP: OutilDocumente[] = (Object.keys(TEXTES_MCP) as NomOutilMcp[]).map((nom) => {

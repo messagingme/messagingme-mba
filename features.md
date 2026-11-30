@@ -6635,6 +6635,16 @@ chemin pour elle. Chacun devient un outil, qui appelle la fonction du bouton de 
   plus les messages que les clients écrivent, relier fait repartir les campagnes arrêtées par le déliement, déconnecter
   ne se rattrape pas : rien ne change avant ce clic, sur une page qui dit tout ce qui s'arrête. Remplacer ou abandonner
   le numéro fourni se fait sur la page de connexion que le lien de `start_whatsapp_connection` ouvre.
+- **Les webhooks entrants depuis Claude** (2026-11-30, formule Pro et au-delà, comme l'écran Webhooks) : les lire, avec
+  leur secret et le dernier contenu reçu (`list_incoming_webhooks`, `get_incoming_webhook` ; leur adresse ouvre la porte,
+  elle ne se donne qu'à la création, puis un administrateur la copie dans la console), en créer
+  (`create_incoming_webhook`, le consentement déclaré, jamais supposé), les régler (`update_incoming_webhook`), leur poser un secret neuf, montré une seule fois
+  (`set_incoming_webhook_secret`), effacer le dernier contenu reçu (`erase_incoming_webhook_payload`). 🔴 Un webhook qui
+  lance un scénario ou nourrit une campagne envoie des messages à chaque appel : tant qu'il est actif, tout changement
+  autre que son nom attend le clic d'un administrateur, sur une page qui dit ce que chaque appel fera, à qui, et si un
+  secret le garde. Sa suppression (`delete_incoming_webhook`) et le retrait de son secret aussi : l'adresse ne revient
+  jamais, et sans secret elle suffit à l'appeler. Un webhook créé depuis Claude ne lance aucun scénario : le brancher
+  passe par ce clic. L'éteindre ou le débrancher reste immédiat.
 - **Les limites d'une conversation d'un agent IA** (`set_agent_limits`, 2026-10-23) : le nombre de réponses, d'actions
   et le crédit qu'une conversation peut dépenser (sans limite par défaut), les mêmes que l'onglet Périmètre de l'agent.
   `get_agent` les rend. Claude ne les change qu'à la demande de la personne, et le changement est signé de son nom.

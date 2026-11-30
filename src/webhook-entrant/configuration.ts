@@ -4,6 +4,39 @@ import type { WebhookInput, WebhookRow } from './modele';
 /** Même borne que l'anti-rebond d'une automation : au-delà de 7 jours, ce n'est plus un anti-rebond. */
 const MAX_COOLDOWN = 7 * 24 * 3600;
 
+/** Le même réglage, nom mis à part (renommer reste direct) : tout ce qui décide de ce qu'un appel fait. */
+export function memeReglage(a: Omit<WebhookInput, 'name'>, b: Omit<WebhookInput, 'name'>): boolean {
+  return a.enabled === b.enabled && a.createContact === b.createContact && a.optIn === b.optIn
+    && a.workflowId === b.workflowId && a.startNodeId === b.startNodeId && a.cooldownSeconds === b.cooldownSeconds
+    && a.mapping.length === b.mapping.length
+    && a.mapping.every((r, i) => r.chemin === b.mapping[i]!.chemin && r.cible === b.mapping[i]!.cible);
+}
+
+/**
+ * 🔴 UN WEBHOOK QUI ENVOIE (lot 1 du CSM virtuel, B10, livraison 7a) : actif, il lance un scénario ou nourrit une campagne
+ * au fil de l'eau, donc chaque appel fait partir des messages vers les contacts qu'il désigne, sans autre clic. Depuis
+ * Claude, tout changement d'un webhook qui ENVOIE APRÈS ce changement, son nom mis à part, passe au oui d'un admin :
+ * brancher un scénario, l'allumer, changer ce qu'il range ou qui il crée. L'éteindre, le débrancher ou le renommer restent
+ * directs (ils ne font que retirer), comme tout réglage d'un webhook qui n'envoie pas.
+ */
+export function changementAuOui(actuel: WebhookRow, resultat: WebhookInput, nourritUneCampagne: boolean): boolean {
+  if (!resultat.enabled || (resultat.workflowId === null && !nourritUneCampagne)) return false;
+  return !memeReglage(actuel, resultat);
+}
+
+/**
+ * 🔴 CE QU'UNE ÉCRITURE DEPUIS CLAUDE PORTE : LE RÉGLAGE JUGÉ, PAS LE CORPS PARTIEL (B10, livraison 7a, le rouge de la
+ * relecture). `modifierWebhook` relit le webhook et y refusionne ce qu'on lui donne : un corps partiel jugé sur un état
+ * puis écrit sur un autre composerait un webhook qui envoie sans que personne l'ait jugé, deux appels directs en
+ * parallèle branchant l'un le scénario d'un webhook éteint, l'autre l'allumage d'un webhook sans scénario. Écrire le
+ * réglage jugé ferme la composition : la dernière écriture gagne, entre deux états jugés. Le mapping reste partiel quand il
+ * ne change pas : il ne fait jamais envoyer, et le réécrire le revaliderait contre un contenu reçu depuis.
+ */
+export function reglageAEcrire(reglage: WebhookInput, changeLeMapping: boolean): Record<string, unknown> {
+  const { mapping, ...reste } = reglage;
+  return changeLeMapping ? { ...reste, mapping } : reste;
+}
+
 export type PreparationConfigurationWebhook =
   | { ok: true; input: WebhookInput }
   | { ok: false; error: string };
@@ -82,6 +115,9 @@ export function preparerConfigurationWebhook(args: {
   if (workflowId === null && startNodeId !== null) {
     return { ok: false, error: 'startNodeId n’a de sens qu’avec un scénario' };
   }
+  // L'anti-rebond vit sur l'automation compagnon, qui n'existe qu'avec un scénario : sans scénario, il n'est écrit nulle
+  // part, et le garder ici ferait croire à un réglage qu'aucune relecture ne retrouve (B10, livraison 7a).
+  if (workflowId === null) cooldownSeconds = null;
 
   return {
     ok: true,

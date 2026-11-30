@@ -1044,6 +1044,14 @@ describe('serveur MCP : cohérence du catalogue', () => {
       // Le numéro (B10, livraison 6d) : délier, relier et déconnecter, préparés au oui ; rien ne change avant le clic.
       set_number_link: [true, false, false],
       disconnect_number: [true, false, false],
+      // Les webhooks entrants (B10, livraison 7a) : un webhook de plus à chaque création ; un réglage qui touche un webhook
+      // qui envoie, sa suppression et le retrait de son secret préparent un nouveau oui à chaque appel ; un secret neuf à
+      // chaque pose ; effacer le dernier contenu deux fois n'efface rien de plus. Rien ne part chez un tiers.
+      create_incoming_webhook: [true, false, false],
+      update_incoming_webhook: [true, false, false],
+      delete_incoming_webhook: [true, false, false],
+      set_incoming_webhook_secret: [true, false, false],
+      erase_incoming_webhook_payload: [true, true, false],
       // La suppression en masse (2026-10-26) : l'aperçu n'efface rien et prépare un nouveau oui à chaque appel ; le clic
       // efface (B8), l'outil rend toujours le même bilan et une reprise n'efface que ce qui reste ; la purge retire les
       // contacts de la liste de l'agent de Meta, chez Meta.
@@ -1278,6 +1286,10 @@ const FONCTION_DES_OUTILS: Readonly<Record<string, string>> = {
   // Les serveurs MCP des agents (CSM, B10, livraison 4c) : la fonction console, comme leurs routes.
   list_mcp_servers: 'console', create_mcp_server: 'console', delete_mcp_server: 'console', list_mcp_server_tools: 'console',
   preview_mcp_import: 'console', import_mcp_tools: 'console', update_mcp_tool: 'console', set_mcp_tool_proposed: 'console',
+  // Les webhooks entrants (CSM, B10, livraison 7a) : la fonction console, comme leur écran, fermé en Free.
+  list_incoming_webhooks: 'console', get_incoming_webhook: 'console', create_incoming_webhook: 'console',
+  update_incoming_webhook: 'console', delete_incoming_webhook: 'console', set_incoming_webhook_secret: 'console',
+  erase_incoming_webhook_payload: 'console',
 };
 
 describe('serveur MCP : les outils et l’offre (lot 6, B2a)', () => {

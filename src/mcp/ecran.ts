@@ -48,6 +48,8 @@ export const LISTES = {
   /** Sécurité > Consentement, où vit l'appel prévenu à chaque désabonnement (`set_optout_push`). */
   consentement: '/securite/consentement',
   webhooks: '/developers/evenements',
+  /** Tools > Webhooks : les webhooks ENTRANTS, qu'un outil tiers appelle (B10, livraison 7a). */
+  webhooksEntrants: '/webhooks',
   widgets: '/widgets',
 } as const;
 

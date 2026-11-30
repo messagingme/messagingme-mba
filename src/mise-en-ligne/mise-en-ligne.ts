@@ -206,6 +206,9 @@ const demandeDe = (g: ActionGardee): DemandeAction => {
     case 'delier_numero': return { type: 'delier_numero' };
     case 'relier_numero': return { type: 'relier_numero' };
     case 'deconnexion_numero': return { type: 'deconnexion_numero' };
+    case 'configuration_webhook': return { type: 'configuration_webhook', webhook: g.webhook, changements: g.changements };
+    case 'suppression_webhook': return { type: 'suppression_webhook', webhook: g.webhook };
+    case 'retrait_secret_webhook': return { type: 'retrait_secret_webhook', webhook: g.webhook };
   }
 };
 
@@ -278,6 +281,9 @@ async function recapitulatifDe(deps: DepsMisesEnLigne, tenant: string, gardees: 
       case 'delier_numero':
       case 'relier_numero':
       case 'deconnexion_numero':
+      case 'configuration_webhook':
+      case 'suppression_webhook':
+      case 'retrait_secret_webhook':
         lignes.push(...recapitulatifEnvoi(g));
         break;
     }
@@ -486,6 +492,11 @@ function fonctionDe(a: ActionGardee): Fonction | null {
     case 'campagne':
     // Le renvoi à un destinataire (B10, livraison 5a) : une campagne, donc la console, comme son bouton.
     case 'renvoi_destinataire':
+    // Les webhooks entrants (B10, livraison 7a) : l'écran Webhooks est un module de la console, fermé en Free
+    // (`MODULES_OUVERTS_AU_FREE` ne l'ouvre pas).
+    case 'configuration_webhook':
+    case 'suppression_webhook':
+    case 'retrait_secret_webhook':
       return 'console';
     case 'effacement_messages':
       return 'inbox';

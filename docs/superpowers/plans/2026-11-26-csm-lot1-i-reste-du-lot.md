@@ -127,6 +127,39 @@ Remplacer et abandonner le numéro fourni sont des boutons du parcours de connex
 `start_whatsapp_connection` ouvre (`/brancher`, sous le jeton du lien), comme obtenir et payer ce numéro (sans
 confirmation de plus, comme dans la console) : la parité les range avec eux (`ICI_PAR_LE_LIEN`), sans outil de plus.
 
+**La livraison 7 en sept temps (2026-11-30)**, chacun avec sa relecture et son déploiement, dans l'ordre où le risque
+décroît le moins vite : 7a les webhooks entrants (lister, lire, créer, modifier, supprimer, leur secret, effacer le
+dernier contenu reçu ; brancher un scénario au oui) ; 7b l'e-mail (les boîtes d'envoi, dont le mot de passe se saisit
+sur une page de la console, le test d'une boîte, les modèles d'e-mail) ; 7c les formulaires WhatsApp (publier chez Meta
+au oui) ; 7d les automations (allumer au oui) ; 7e les scénarios et les médias (dupliquer, éprouver une Fonction JS, le
+modèle d'un bloc et l'état des modèles, annuler une programmation, la médiathèque, le média d'en-tête, supprimer un
+widget, le nom de l'espace, les réglages lus, le rattachement des variables d'un modèle, le rejeu des échecs des
+webhooks sortants) ; 7f les chiffres et Shopify (le journal d'audit, les statistiques par modèle, les échecs par code et
+leurs contacts, la performance, le ROI, la joignabilité ; la pause de la boutique, les achats d'une fiche, l'attestation,
+les recherches de produit, de collection et d'étiquette) ; 7g les routes « en partie » restantes. Chaque temps dit en
+tête ce qui y passe au oui et pourquoi, sur la règle des livraisons 6 : ce qui touche de vrais contacts, donne un accès
+ou ne se rattrape pas.
+Pour 7a (2026-11-30) : l'adresse d'un webhook entrant est un pouvoir d'écriture sur les contacts (créer des fiches, les
+déclarer consentantes) et, quand il lance un scénario ou alimente une campagne au fil de l'eau, un pouvoir d'ENVOI à qui
+l'appelle. 🔴 Tant qu'un webhook actif envoie (après le changement), tout changement autre que son nom passe au oui d'un
+admin : brancher ou changer le scénario, son bloc de départ, l'allumer, changer ce qu'il range, s'il crée des contacts,
+le consentement déclaré, l'anti-rebond. Le récapitulatif dit ce que chaque appel fera, à qui, et si un secret le garde.
+L'éteindre, le débrancher et le renommer restent directs (ils ne font que retirer), comme tout réglage d'un webhook qui
+n'envoie pas : il écrit des fiches, ce que `create_contact` et `import_contacts` font déjà directement, et le clic tombe à
+son allumage avec un scénario. La suppression passe au oui (l'adresse ne revient jamais, l'outil qui l'appelle reçoit une
+erreur, ce que dit la confirmation de la console), et retirer le secret aussi (l'adresse seule suffit alors : un accès
+donné). Poser ou renouveler le secret est direct et le rend dans la réponse, une seule fois, comme `create_api_key` et
+`create_webhook_endpoint` : il restreint l'accès, et l'application qui appelle doit le porter ; la réponse dit qu'un appel
+sans lui est refusé dès maintenant. Comme pour `import_contacts`, la création exige que le consentement soit déclaré
+(`opt_in`), jamais supposé. L'adresse (son code est le secret de la porte) et le dernier contenu reçu (des données de
+contact, peut-être) ne se lisent que par une personne ; la connexion de Claude est réservée aux admins, comme l'écran.
+Corrigé à la relecture : l'adresse ne se rend qu'à la création (Claude peut répondre directement dans une conversation
+ouverte, une consigne glissée dans un message ne doit pas pouvoir la faire sortir), et les sept outils ont la fonction
+`console`, l'écran Webhooks étant fermé en Free. Effacer le dernier contenu reçu est direct. Les gestes passent par les MÊMES
+fonctions que les routes de l'écran, extraites de `webhooks-admin.ts`. L'essai réel qui clôt 7a, sur la SANDBOX : créer un
+webhook depuis Claude, l'appeler avec un contenu d'essai, régler son mapping sur ce contenu, poser un secret, préparer le
+branchement d'un scénario (clic de Julien), l'appeler avec le numéro d'essai de Julien, puis préparer sa suppression.
+
 Chaque livraison a sa relecture indépendante, ses mutations, son déploiement et la note de version du plugin.
 
 ## Tests

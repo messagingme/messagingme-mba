@@ -56,6 +56,15 @@ export function toRow(r: RawAdmin): WebhookRow {
   };
 }
 
+/**
+ * La campagne vivante (brouillon, programmée, en cours, en pause) qui se nourrit d'un webhook : la MÊME liste de statuts
+ * pour la suppression qu'elle interdit et pour le oui d'un changement qu'elle rend obligatoire (B10, livraison 7a).
+ */
+const CAMPAGNE_RATTACHEE = `select name from campaigns
+  where tenant_id = $1 and webhook_id = $2 and status in ('draft', 'scheduled', 'running', 'paused')
+  order by created_at, id
+  limit 1`;
+
 export class PgWebhookStore {
   /**
    * @param limiteAutomations la limite d'automations allumées de l'offre (lot 6, `null` = sans limite) : l'automation
@@ -290,12 +299,7 @@ export class PgWebhookStore {
       // Aucun scénario n'est visé par une suppression : cette branche est impossible par construction.
       if (verrou.kind === 'scenario_inconnu') throw new Error('suppression webhook : scénario visé inattendu');
 
-      const campagne = await client.query<{ name: string }>(
-        `select name from campaigns
-          where tenant_id = $1 and webhook_id = $2 and status in ('draft', 'scheduled', 'running', 'paused')
-          limit 1`,
-        [tenantId, id],
-      );
+      const campagne = await client.query<{ name: string }>(CAMPAGNE_RATTACHEE, [tenantId, id]);
       const nomCampagne = campagne.rows[0]?.name;
       if (nomCampagne !== undefined) return { kind: 'campagne_vivante', campagne: nomCampagne };
 
@@ -305,6 +309,27 @@ export class PgWebhookStore {
       }
       return { kind: 'supprime' };
     });
+  }
+
+  /** Le nom de la campagne vivante qui se nourrit de ce webhook (`CAMPAGNE_RATTACHEE`), `null` sans campagne. */
+  async campagneRattachee(tenantId: string, id: string): Promise<string | null> {
+    const r = await this.pool.query<{ name: string }>(CAMPAGNE_RATTACHEE, [tenantId, id]);
+    return r.rows[0]?.name ?? null;
+  }
+
+  /**
+   * Un scénario qu'un webhook peut lancer (B10, livraison 7a) : le MÊME filtre que la création et la modification (le
+   * Builder, `rayon = 'general'`), son nom, et s'il est publié (des blocs dans son graphe en ligne, comme la liste de la
+   * console les compte). `null` hors de l'espace.
+   */
+  async scenarioBranchable(tenantId: string, id: string): Promise<{ id: string; nom: string; publie: boolean } | null> {
+    const r = await this.pool.query<{ id: string; name: string; publie: boolean }>(
+      `select id, name, jsonb_array_length(coalesce(graph->'nodes', '[]'::jsonb)) > 0 as publie
+         from workflows where tenant_id = $1 and id = $2 and rayon = 'general'`,
+      [tenantId, id],
+    );
+    const l = r.rows[0];
+    return l ? { id: l.id, nom: l.name, publie: l.publie } : null;
   }
 
   /**

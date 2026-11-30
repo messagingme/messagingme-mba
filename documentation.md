@@ -1056,7 +1056,17 @@ liste de l'agent de Meta (seul compte qu'il y ait des conversations), et ce qui 
 (les campagnes à arrêter, l'état de l'autorisation chez Meta) ; 🔴 l'exécution relit le numéro MONTRÉ, par son
 identifiant et sa date de rattachement (`rattacheLe`, une reconnexion recrée la ligne), sous le verrou pour la
 déconnexion : une reprise après une coupure ne touche jamais un autre numéro rattaché depuis ; le numéro affiché
-s'efface de la mise en ligne à sa fermeture ; une reprise qui trouve le geste fait le dit), partent sur le clic d'un
+s'efface de la mise en ligne à sa fermeture ; une reprise qui trouve le geste fait le dit), et les webhooks entrants (B10
+livraison 7a, actions `configuration_webhook`, `suppression_webhook`, `retrait_secret_webhook` : les MÊMES fonctions que
+l'écran Webhooks, `modifierWebhook`, `supprimerWebhook`, `retirerSecretWebhook`, extraites de `src/http/webhooks-admin.ts`
+avec `creerWebhook`, `poserSecretWebhook` et `oublierContenuWebhook` que les outils appellent directement ; 🔴 un
+changement ne passe au oui que si le webhook ENVOIE après lui, actif avec un scénario ou une campagne qui s'en nourrit,
+son nom mis à part (`changementAuOui`, `src/webhook-entrant/configuration.ts`) ; une création ne lit jamais de scénario ;
+ce qui bouge à chaque appel (le dernier contenu, sa date, le compte des fiches créées) n'entre pas dans l'empreinte ;
+🔴 l'exécution REJOUE le relevé et n'écrit rien si ce que la page a montré n'est plus vrai, puis écrit le réglage MONTRÉ,
+jamais le corps partiel refusionné sur un état relu (`reglageAEcrire`, comme l'outil direct : deux appels directs en
+parallèle composaient sinon un webhook qui envoie sans le clic) ; une reprise qui trouve le geste fait le dit ; la
+fonction `console`, comme l'écran, fermé en Free ; les outils ne rendent l'adresse d'un webhook qu'à sa création), partent sur le clic d'un
 admin, par le oui de mise en ligne (`mises_en_ligne`) :
 `src/mise-en-ligne/envois.ts` porte leur relevé (ce qui est gardé, montré, et relu au clic), leur bouton, leur
 récapitulatif et leur exécution, rejouable sans double effet. Un envoi est SEUL dans sa mise en ligne. `reprendre`, que

@@ -242,6 +242,39 @@ describe.skipIf(!url)('campagne alimentée par un webhook', () => {
     expect(await webhooks.remove(tenantId, hook.id)).toEqual({ kind: 'supprime' });
   });
 
+  it('🔴 campagneRattachee (B10, livraison 7a) : la MÊME liste de statuts que la suppression, pour CE webhook de CET espace', async () => {
+    const hook = await creerWebhook('Webhook rattaché');
+    expect(await webhooks.campagneRattachee(tenantId, hook.id)).toBeNull();
+    for (const statut of ['draft', 'scheduled', 'running', 'paused']) {
+      const c = await campagne(statut, tenantId, hook.id);
+      expect(await webhooks.campagneRattachee(tenantId, hook.id), statut).toBe(`itest ${statut}`);
+      expect(await webhooks.campagneRattachee(autreTenant, hook.id), statut).toBeNull();
+      await pool.query(`update campaigns set status = 'completed' where id = $1`, [c]);
+      expect(await webhooks.campagneRattachee(tenantId, hook.id), `${statut} puis terminée`).toBeNull();
+    }
+    // Deux campagnes vivantes : toujours la plus ancienne, même quand la plus récente est réécrite par un run (son tuple
+    // bouge), sinon le nom relevé changerait d'une lecture à l'autre et le clic deviendrait caduc sans raison.
+    const ancienne = await campagne('draft', tenantId, hook.id);
+    await campagne('paused', tenantId, hook.id);
+    await pool.query(`update campaigns set name = name where id = $1`, [ancienne]);
+    expect(await webhooks.campagneRattachee(tenantId, hook.id)).toBe('itest draft');
+  });
+
+  it('🔴 scenarioBranchable (B10, livraison 7a) : un scénario du Builder de CET espace, son nom, publié s’il a des blocs', async () => {
+    const inserer = async (tenant: string, nom: string, noeuds: string, rayon = 'general') => (await pool.query<{ id: string }>(
+      `insert into workflows (tenant_id, name, graph, rayon) values ($1, $2, $3::jsonb, $4) returning id`,
+      [tenant, nom, `{"nodes":${noeuds},"edges":[]}`, rayon],
+    )).rows[0]!.id;
+    const publie = await inserer(tenantId, 'itest publié', '[{"id":"n1"}]');
+    const vide = await inserer(tenantId, 'itest vide', '[]');
+    const shopify = await inserer(tenantId, 'itest shopify', '[{"id":"n1"}]', 'shopify');
+    const ailleurs = await inserer(autreTenant, 'itest ailleurs', '[{"id":"n1"}]');
+    expect(await webhooks.scenarioBranchable(tenantId, publie)).toEqual({ id: publie, nom: 'itest publié', publie: true });
+    expect(await webhooks.scenarioBranchable(tenantId, vide)).toEqual({ id: vide, nom: 'itest vide', publie: false });
+    expect(await webhooks.scenarioBranchable(tenantId, shopify)).toBeNull();
+    expect(await webhooks.scenarioBranchable(tenantId, ailleurs)).toBeNull();
+  });
+
   it('🔴 une campagne attachée en concurrence est vue avant toute suppression', async () => {
     const hook = await creerWebhook('Webhook concurrent');
     const tientInsertion = await pool.connect();

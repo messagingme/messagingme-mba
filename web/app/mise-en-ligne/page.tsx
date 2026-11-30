@@ -151,6 +151,12 @@ function MiseEnLigneInner({ session }: { session: Session }) {
       case 'deja_delie': return t('déjà délié : rien n’a été refait', 'already unlinked: nothing was done again');
       case 'deja_relie': return t('déjà relié : rien n’a été refait', 'already linked: nothing was done again');
       case 'deja_deconnecte': return t('déjà déconnecté : rien n’a été refait', 'already disconnected: nothing was done again');
+      case 'webhook_modifie': return t('modifié', 'changed');
+      case 'webhook_deja_modifie': return t('déjà modifié : rien n’a été refait', 'already changed: nothing was done again');
+      case 'webhook_supprime': return t('supprimé', 'deleted');
+      case 'webhook_deja_supprime': return t('déjà supprimé : rien n’a été refait', 'already deleted: nothing was done again');
+      case 'secret_retire': return t('secret retiré', 'secret removed');
+      case 'secret_deja_retire': return t('déjà sans secret : rien n’a été refait', 'already without a secret: nothing was done again');
     }
   };
 
