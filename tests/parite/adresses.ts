@@ -144,15 +144,16 @@ export const ADRESSES: Readonly<Record<string, Decision>> = {
   'PUT /second-facteur': humain('exiger le second facteur reste à la personne'),
 
   // L'e-mail (email)
-  'GET /email/accounts': aFaire('B10', 'e-mail : lister les boîtes d’envoi'),
-  'POST /email/accounts': aFaire('B10', 'e-mail : créer une boîte d’envoi ; le mot de passe SMTP se saisit sur une page sécurisée, par lien signé'),
-  'PATCH /email/accounts/:id': aFaire('B10', 'e-mail : modifier une boîte d’envoi (même règle pour le mot de passe)'),
-  'DELETE /email/accounts/:id': aFaire('B10', 'e-mail : supprimer une boîte d’envoi'),
-  'POST /email/accounts/:id/test': aFaire('B10', 'e-mail : tester une boîte d’envoi'),
-  'GET /email/templates': aFaire('B10', 'e-mail : lister les modèles d’e-mail'),
-  'POST /email/templates': aFaire('B10', 'e-mail : créer un modèle d’e-mail'),
-  'PATCH /email/templates/:id': aFaire('B10', 'e-mail : modifier un modèle d’e-mail'),
-  'DELETE /email/templates/:id': aFaire('B10', 'e-mail : supprimer un modèle d’e-mail'),
+  // L'e-mail : B10, livraison 7b. Le mot de passe d'une boîte ne passe jamais par Claude : elle se connecte dans la console.
+  'GET /email/accounts': outil('list_email_accounts'),
+  'POST /email/accounts': humain('une boîte d’envoi se connecte dans la console, où la personne tape son mot de passe SMTP : il ne passe jamais par Claude'),
+  'PATCH /email/accounts/:id': outil('update_email_account'),
+  'DELETE /email/accounts/:id': outil('delete_email_account'),
+  'POST /email/accounts/:id/test': outil('test_email_account'),
+  'GET /email/templates': outil('list_email_templates'),
+  'POST /email/templates': outil('create_email_template'),
+  'PATCH /email/templates/:id': outil('update_email_template'),
+  'DELETE /email/templates/:id': outil('delete_email_template'),
 
   // Les systèmes des connecteurs API (agentSources)
   // B10, livraison 4a : 🔴 la clé ne passe jamais par Claude (elle se colle sur la page Connecteurs API de la console).

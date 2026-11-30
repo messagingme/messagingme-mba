@@ -17,6 +17,7 @@ import { OUTILS_COMPTE } from '../src/mcp/outils-compte';
 import { OUTILS_EQUIPE } from '../src/mcp/outils-equipe';
 import { OUTILS_GESTES_NUMERO } from '../src/mcp/outils-numero-gestes';
 import { OUTILS_WEBHOOKS_ENTRANTS } from '../src/mcp/outils-webhooks-entrants';
+import { OUTILS_EMAIL } from '../src/mcp/outils-email';
 import { OUTILS_CAMPAGNES } from '../src/mcp/outils-campagnes';
 import { OUTILS_GESTION_CAMPAGNES } from '../src/mcp/outils-campagnes-gestion';
 import { OUTILS_CHAMPS } from '../src/mcp/outils-champs';
@@ -515,7 +516,7 @@ const OUTILS_DU_NUMERO = new Set([
   ...[
     ...OUTILS_NUMERO, ...OUTILS_EVENEMENTS, ...OUTILS_MODELES, ...OUTILS_OFFRE, ...OUTILS_COMPTE, ...OUTILS_EQUIPE, ...OUTILS_GESTES_NUMERO, ...OUTILS_CAMPAGNES, ...OUTILS_GESTION_CAMPAGNES, ...OUTILS_CHAMPS, ...OUTILS_SHOPIFY,
     ...OUTILS_SUPPRESSION, ...OUTILS_SCENARIOS, ...OUTILS_MISE_EN_LIGNE, ...OUTILS_PREREQUIS, ...OUTILS_FICHES, ...OUTILS_INBOX,
-    ...OUTILS_WEBHOOKS_ENTRANTS,
+    ...OUTILS_WEBHOOKS_ENTRANTS, ...OUTILS_EMAIL,
   ].map((o) => o.nom),
   'block_contact',
 ]);

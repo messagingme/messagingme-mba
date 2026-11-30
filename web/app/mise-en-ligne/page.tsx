@@ -157,6 +157,12 @@ function MiseEnLigneInner({ session }: { session: Session }) {
       case 'webhook_deja_supprime': return t('déjà supprimé : rien n’a été refait', 'already deleted: nothing was done again');
       case 'secret_retire': return t('secret retiré', 'secret removed');
       case 'secret_deja_retire': return t('déjà sans secret : rien n’a été refait', 'already without a secret: nothing was done again');
+      case 'boite_supprimee': return t('boîte supprimée', 'mailbox deleted');
+      case 'boite_deja_supprimee': return t('déjà supprimée : rien n’a été refait', 'already deleted: nothing was done again');
+      case 'modele_email_modifie': return t('modèle modifié', 'template changed');
+      case 'modele_email_deja_modifie': return t('déjà modifié : rien n’a été refait', 'already changed: nothing was done again');
+      case 'modele_email_supprime': return t('modèle supprimé', 'template deleted');
+      case 'modele_email_deja_supprime': return t('déjà supprimé : rien n’a été refait', 'already deleted: nothing was done again');
     }
   };
 

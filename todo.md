@@ -296,6 +296,17 @@ de `features.md`. Reste, avec le prochain lot qui touche la page :
 - `web/app/securite/consentement/page.tsx` (vers la ligne 132) : le lien `/contacts?c=` ouvre la liste, la page des
   contacts ne lisant aucun paramètre (relevé en B0b).
 
+## 🟡 CSM virtuel, lot I (B10, livraison 7b, l'e-mail depuis Claude) : ce qui reste de la relecture (2026-11-30, deux rouges corrigés avant de pousser)
+
+Les deux rouges (une page du oui qui coupait le corps à 1 500 caractères, et des scénarios programmés ou en brouillon
+qui ne comptaient pas) et huit des neuf jaunes sont corrigés avant le push. Reste :
+- **Un bloc « Envoi de mail » qui désigne sa boîte ou son modèle par un identifiant écrit autrement envoie sans être
+  compté** : `scenariosQuiEnvoient` (`src/email/usages.pg.ts`) compare l'identifiant exact par `@>`, alors que le moteur
+  le lit après `trim()` et que Postgres accepte un uuid en majuscules (`src/workflow/engine.ts`, `wiring.ts`). Un tel
+  bloc ne vient pas de l'éditeur, qui écrit l'identifiant tel que la base le rend : il faudrait un graphe écrit à la
+  main ou par l'API. Le modèle qu'il envoie se changerait alors sans le oui. Piste : normaliser les deux identifiants à
+  l'écriture du graphe (minuscules, sans espace), puis garder la requête telle quelle.
+
 ## 🟡 CSM virtuel, lot I (B10, livraison 7a, les webhooks entrants depuis Claude) : ce qui reste de la relecture (2026-11-30, un rouge corrigé avant de pousser)
 
 Le rouge (deux appels directs en parallèle composaient un webhook qui envoie sans le clic) et six des sept jaunes sont

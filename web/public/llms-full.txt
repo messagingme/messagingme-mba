@@ -5651,6 +5651,19 @@ Les outils marqués « connexion OAuth requise » agissent au nom d’une person
 | set_incoming_webhook_secret | mcp:write connexion OAuth requise | Poser un secret neuf sur un webhook entrant, montré une seule fois, ou préparer son retrait au clic d’un admin. |
 | erase_incoming_webhook_payload | mcp:write connexion OAuth requise | Effacer le dernier contenu reçu par un webhook entrant. |
 
+### E-mail
+
+| Outil | Droit | Ce qu’il fait |
+| --- | --- | --- |
+| list_email_accounts | mcp:read connexion OAuth requise | Les boîtes d’envoi du bloc « Envoi de mail », jamais leur mot de passe, et les scénarios qui envoient par elles. |
+| update_email_account | mcp:write connexion OAuth requise | Modifier une boîte d’envoi ; son serveur et son mot de passe se règlent dans la console. |
+| delete_email_account | mcp:write connexion OAuth requise | Préparer la suppression d’une boîte d’envoi ; rien ne change avant le clic d’un admin. |
+| test_email_account | mcp:write connexion OAuth requise | Envoyer le message de test d’une boîte d’envoi à une adresse. |
+| list_email_templates | mcp:read connexion OAuth requise | Les modèles d’e-mail et les scénarios qui les envoient. |
+| create_email_template | mcp:write connexion OAuth requise | Créer un modèle d’e-mail : un sujet et un corps, en texte ou en HTML. |
+| update_email_template | mcp:write connexion OAuth requise | Modifier un modèle d’e-mail ; celui qu’envoie un scénario change au clic d’un admin. |
+| delete_email_template | mcp:write connexion OAuth requise | Supprimer un modèle d’e-mail ; celui qu’envoie un scénario, au clic d’un admin. |
+
 ### Chiffres
 
 | Outil | Droit | Ce qu’il fait |

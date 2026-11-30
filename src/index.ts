@@ -2271,6 +2271,8 @@ async function main(): Promise<void> {
       equipe: { users: userStore, invitation: invitationDeLaConsole },
       // Les webhooks entrants (B10, livraison 7a) : le MÊME dépôt que l'écran Webhooks, passé entier, et la MÊME base des adresses.
       webhooks: { depot: webhookStore, baseUrl: adressesApi.avecPrefixe },
+      // L'e-mail (B10, livraison 7b) : les MÊMES dépôts que les écrans E-mail SMTP et Modèles, passés entiers, et le MÊME résolveur.
+      email: { comptes: emailAccounts, modeles: emailTemplates, resolver: emailResolver },
     },
     audit: auditSink,
     maintenant: () => Date.now(),
@@ -4353,6 +4355,8 @@ async function main(): Promise<void> {
         cles: { cles: apiKeyStore, limiteCles: limiteClesDeLOffre, audit: auditSink },
         // Les webhooks entrants (B10, livraison 7a) : le MÊME dépôt (passé entier), la MÊME base et le MÊME journal que l'écran Webhooks.
         webhooksEntrants: { depot: webhookStore, baseUrl: adressesApi.avecPrefixe, audit: auditSink },
+        // L'e-mail (B10, livraison 7b) : les MÊMES dépôts (passés entiers), le MÊME résolveur et le MÊME journal que ses écrans.
+        email: { comptes: emailAccounts, modeles: emailTemplates, resolver: emailResolver, audit: auditSink },
         // Le journal d'audit de l'espace (lot 1 du CSM virtuel, B0c) : le serveur MCP y trace chaque écriture réussie.
         journal: auditSink,
         // Les modèles (lot 13, domaine 3) : la MÊME création que `POST /v1/templates`, la MÊME liste que le catalogue. La

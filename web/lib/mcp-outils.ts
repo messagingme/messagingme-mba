@@ -199,6 +199,14 @@ const TEXTES_MCP = {
   delete_incoming_webhook: ['Préparer la suppression d’un webhook entrant ; rien ne change avant le clic d’un admin, et elle ne se rattrape pas.', 'Prepare deleting an incoming webhook; nothing changes before an admin’s click, and it cannot be undone.'],
   set_incoming_webhook_secret: ['Poser un secret neuf sur un webhook entrant, montré une seule fois, ou préparer son retrait au clic d’un admin.', 'Set a new secret on an incoming webhook, shown only once, or prepare removing it at an admin’s click.'],
   erase_incoming_webhook_payload: ['Effacer le dernier contenu reçu par un webhook entrant.', 'Erase the last content an incoming webhook received.'],
+  list_email_accounts: ['Les boîtes d’envoi du bloc « Envoi de mail », jamais leur mot de passe, et les scénarios qui envoient par elles.', 'The mailboxes of the “Send email” block, never their password, and the scenarios that send through them.'],
+  update_email_account: ['Modifier une boîte d’envoi ; son serveur et son mot de passe se règlent dans la console.', 'Change a mailbox; its server and password are set in the console.'],
+  delete_email_account: ['Préparer la suppression d’une boîte d’envoi ; rien ne change avant le clic d’un admin.', 'Prepare deleting a mailbox; nothing changes before an admin’s click.'],
+  test_email_account: ['Envoyer le message de test d’une boîte d’envoi à une adresse.', 'Send a mailbox’s test message to an address.'],
+  list_email_templates: ['Les modèles d’e-mail et les scénarios qui les envoient.', 'The email templates and the scenarios that send them.'],
+  create_email_template: ['Créer un modèle d’e-mail : un sujet et un corps, en texte ou en HTML.', 'Create an email template: a subject and a body, in text or HTML.'],
+  update_email_template: ['Modifier un modèle d’e-mail ; celui qu’envoie un scénario change au clic d’un admin.', 'Change an email template; one a scenario sends changes at an admin’s click.'],
+  delete_email_template: ['Supprimer un modèle d’e-mail ; celui qu’envoie un scénario, au clic d’un admin.', 'Delete an email template; one a scenario sends, at an admin’s click.'],
 } satisfies Record<NomOutilMcp, readonly [string, string]>;
 
 export const OUTILS_MCP: OutilDocumente[] = (Object.keys(TEXTES_MCP) as NomOutilMcp[]).map((nom) => {

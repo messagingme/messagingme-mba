@@ -159,6 +159,24 @@ ouverte, une consigne glissée dans un message ne doit pas pouvoir la faire sort
 fonctions que les routes de l'écran, extraites de `webhooks-admin.ts`. L'essai réel qui clôt 7a, sur la SANDBOX : créer un
 webhook depuis Claude, l'appeler avec un contenu d'essai, régler son mapping sur ce contenu, poser un secret, préparer le
 branchement d'un scénario (clic de Julien), l'appeler avec le numéro d'essai de Julien, puis préparer sa suppression.
+Pour 7b (2026-11-30) : une boîte d'envoi porte un mot de passe SMTP, qui ne passe jamais par la conversation. Elle se crée
+donc dans la console (E-mail > Boîtes d'envoi), où la personne tape son mot de passe ; Claude lit les boîtes (jamais un mot
+de passe), les teste, change leur libellé et leur nom d'expéditeur. 🔴 L'hôte, le port, la sécurité et l'identifiant ne
+changent que dans la console : le mot de passe stocké partirait, à l'envoi suivant, vers le serveur nouvellement désigné.
+L'expéditeur (nom, adresse d'expédition, adresse de réponse) d'une boîte qu'un scénario utilise ne change aussi que dans
+la console (une adresse de réponse détournée enverrait ailleurs les réponses des contacts) ; sur une boîte qu'aucun
+scénario n'utilise, il est direct. Un scénario compte par son graphe en ligne, programmé ou en brouillon : une
+publication programmée part sans nouveau clic, et la page de publication d'un brouillon ne montre pas le contenu du
+modèle. La suppression d'une boîte passe au oui : plus aucun e-mail ne part par elle passé cinq minutes (le cache du
+worker), et les blocs « Envoi de mail » qui la désignent s'arrêtent. Les modèles d'e-mail se lisent, se créent, se
+modifient et se suppriment directement tant qu'aucun scénario ne les envoie, seuls les champs donnés s'écrivant ; 🔴
+modifier ou supprimer un modèle qu'un scénario envoie passe au oui, la page montrant ce qui change du sujet et du corps,
+avant et après, EN ENTIER, dans le texte qui l'entoure (un passage changé de plus de 3 000 caractères d'un seul tenant se
+fait dans la console), et les scénarios touchés : rien ne relit un e-mail avant qu'il parte, à la différence d'un modèle
+WhatsApp, que Meta revoit. Un libellé de boîte ou un nom de modèle déjà pris est un refus 409, jamais une panne. Le test
+d'une boîte est direct (un message fixe, vers l'adresse donnée), compté parmi les opérations lourdes. Fonction `email`,
+comme ses écrans. L'essai réel : la boîte de la SANDBOX, si elle en a une, lue, testée vers l'adresse de Julien, et un
+modèle créé, modifié, puis supprimé depuis Claude.
 
 Chaque livraison a sa relecture indépendante, ses mutations, son déploiement et la note de version du plugin.
 

@@ -847,7 +847,10 @@ describe('serveur MCP : cohérence du catalogue', () => {
     expect(freins.exigePersonne).toBe(true);
     expect(freins.annotations.openWorldHint).toBe(false);
     const noms = OUTILS.map((o) => o.nom);
-    expect(noms.filter((n) => /template/i.test(n)).sort())
+    // Les modèles WhatsApp. Ceux d'e-mail (B10, livraison 7b, décision du 2026-11-30) ne partent que par le bloc « Envoi de
+    // mail » d'un scénario publié, et changer ce qu'il envoie passe au oui : ils ont leurs tests,
+    // `tests/mcp-email.test.ts` et `tests/mise-en-ligne-email.test.ts`.
+    expect(noms.filter((n) => /template/i.test(n) && !/email/i.test(n)).sort())
       .toEqual(['create_template', 'delete_template', 'get_template_status', 'list_templates', 'send_template_to_contact', 'update_template']);
     const envoi = OUTILS.find((o) => o.nom === 'send_template_to_contact')!;
     expect(envoi.exigePersonne).toBe(true);
@@ -1052,6 +1055,15 @@ describe('serveur MCP : cohérence du catalogue', () => {
       delete_incoming_webhook: [true, false, false],
       set_incoming_webhook_secret: [true, false, false],
       erase_incoming_webhook_payload: [true, true, false],
+      // L'e-mail (B10, livraison 7b) : renommer une boîte deux fois ne change rien de plus ; sa suppression, la modification
+      // et la suppression d'un modèle qu'un scénario publié envoie préparent un nouveau oui à chaque appel ; un test envoie
+      // un e-mail (monde ouvert) ; un modèle de plus à chaque création.
+      update_email_account: [true, true, false],
+      delete_email_account: [true, false, false],
+      test_email_account: [true, false, true],
+      create_email_template: [true, false, false],
+      update_email_template: [true, false, false],
+      delete_email_template: [true, false, false],
       // La suppression en masse (2026-10-26) : l'aperçu n'efface rien et prépare un nouveau oui à chaque appel ; le clic
       // efface (B8), l'outil rend toujours le même bilan et une reprise n'efface que ce qui reste ; la purge retire les
       // contacts de la liste de l'agent de Meta, chez Meta.
@@ -1290,6 +1302,9 @@ const FONCTION_DES_OUTILS: Readonly<Record<string, string>> = {
   list_incoming_webhooks: 'console', get_incoming_webhook: 'console', create_incoming_webhook: 'console',
   update_incoming_webhook: 'console', delete_incoming_webhook: 'console', set_incoming_webhook_secret: 'console',
   erase_incoming_webhook_payload: 'console',
+  // L'e-mail (CSM, B10, livraison 7b) : la fonction email, comme ses écrans (E-mail SMTP, Modèles).
+  list_email_accounts: 'email', update_email_account: 'email', delete_email_account: 'email', test_email_account: 'email',
+  list_email_templates: 'email', create_email_template: 'email', update_email_template: 'email', delete_email_template: 'email',
 };
 
 describe('serveur MCP : les outils et l’offre (lot 6, B2a)', () => {

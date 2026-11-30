@@ -32,12 +32,18 @@ const nextId = () => `acc${++seq}`;
 
 type StoredAccount = EmailAccount & { password: string };
 
-/** Store de comptes FACTICE en mémoire, même contrat que PgEmailAccountStore (CRUD scopé tenant). */
+/** La violation d'un index unique, telle que `pg` la lève (23505). */
+const doublon = () => Object.assign(new Error('duplicate key value violates unique constraint'), { code: '23505' });
+
+/** Store de comptes FACTICE en mémoire, même contrat que PgEmailAccountStore (CRUD scopé tenant, un libellé par espace). */
 function fakeAccountsStore(): { dep: EmailAccountsDep; rows: Map<string, StoredAccount> } {
   const rows = new Map<string, StoredAccount>();
+  const pris = (tenantId: string, label: string | undefined, id?: string) =>
+    label !== undefined && [...rows.values()].some((r) => r.tenantId === tenantId && r.label === label && r.id !== id);
   const dep: EmailAccountsDep = {
     list: async (tenantId) => [...rows.values()].filter((r) => r.tenantId === tenantId).map(({ password: _password, ...a }) => a),
     create: async (tenantId, input: EmailAccountInput) => {
+      if (pris(tenantId, input.label)) throw doublon();
       const id = nextId();
       const row: StoredAccount = {
         id, tenantId, label: input.label, host: input.host, port: input.port, secure: input.secure,
@@ -52,6 +58,7 @@ function fakeAccountsStore(): { dep: EmailAccountsDep; rows: Map<string, StoredA
     update: async (tenantId, id, patch: EmailAccountUpdate) => {
       const row = rows.get(id);
       if (!row || row.tenantId !== tenantId) return null;
+      if (pris(tenantId, patch.label, id)) throw doublon();
       Object.assign(row, patch);
       const { password: _password, ...a } = row;
       return a;
@@ -70,12 +77,15 @@ function fakeAccountsStore(): { dep: EmailAccountsDep; rows: Map<string, StoredA
   return { dep, rows };
 }
 
-/** Store de modèles FACTICE en mémoire, même contrat que PgEmailTemplateStore. */
+/** Store de modèles FACTICE en mémoire, même contrat que PgEmailTemplateStore (un nom par espace). */
 function fakeTemplatesStore(): { dep: EmailTemplatesDep; rows: Map<string, EmailTemplate> } {
   const rows = new Map<string, EmailTemplate>();
+  const pris = (tenantId: string, name: string | undefined, id?: string) =>
+    name !== undefined && [...rows.values()].some((r) => r.tenantId === tenantId && r.name === name && r.id !== id);
   const dep: EmailTemplatesDep = {
     list: async (tenantId) => [...rows.values()].filter((r) => r.tenantId === tenantId),
     create: async (tenantId, input: EmailTemplateInput) => {
+      if (pris(tenantId, input.name)) throw doublon();
       const id = nextId();
       const row: EmailTemplate = {
         id, tenantId, name: input.name, format: input.format, subject: input.subject, body: input.body,
@@ -87,6 +97,7 @@ function fakeTemplatesStore(): { dep: EmailTemplatesDep; rows: Map<string, Email
     update: async (tenantId, id, patch: EmailTemplateUpdate) => {
       const row = rows.get(id);
       if (!row || row.tenantId !== tenantId) return null;
+      if (pris(tenantId, patch.name, id)) throw doublon();
       Object.assign(row, patch);
       return row;
     },
@@ -281,6 +292,32 @@ describe('routes email : modèles', () => {
     expect(del.statusCode).toBe(200);
     const list = await server.inject({ method: 'GET', url: '/tenants/t1/email/templates', ...h(adminTok) });
     expect(list.json().templates).toEqual([]);
+    await server.close();
+  });
+});
+
+describe('routes email : un libellé de boîte ou un nom de modèle déjà pris (B10, livraison 7b)', () => {
+  it('🔴 409 et la phrase qui le dit, jamais une panne (Cloudflare remplacerait le corps d’une 5xx)', async () => {
+    const { server } = app();
+    const boite = (payload: object) => server.inject({ method: 'POST', url: '/tenants/t1/email/accounts', ...h(adminTok), payload });
+    await boite(validAccountPayload);
+    const ventes = (await boite({ ...validAccountPayload, label: 'ventes' })).json();
+    const reponses = [
+      await boite(validAccountPayload),
+      await server.inject({ method: 'PATCH', url: `/tenants/t1/email/accounts/${ventes.id}`, ...h(adminTok), payload: { label: 'support' } }),
+    ];
+    for (const res of reponses) expect([res.statusCode, res.json().error]).toEqual([409, 'une autre boîte porte déjà ce libellé']);
+    const modele = (payload: object) => server.inject({ method: 'POST', url: '/tenants/t1/email/templates', ...h(adminTok), payload });
+    const base = { format: 'basic', subject: 'Bonjour', body: 'Merci.' };
+    await modele({ ...base, name: 'Confirmation' });
+    const relance = (await modele({ ...base, name: 'Relance' })).json();
+    const reponsesModele = [
+      await modele({ ...base, name: 'Confirmation' }),
+      await server.inject({ method: 'PATCH', url: `/tenants/t1/email/templates/${relance.id}`, ...h(adminTok), payload: { name: 'Confirmation' } }),
+    ];
+    for (const res of reponsesModele) expect([res.statusCode, res.json().error]).toEqual([409, 'un autre modèle porte déjà ce nom']);
+    // Son propre nom redonné n'est pas un doublon.
+    expect((await server.inject({ method: 'PATCH', url: `/tenants/t1/email/templates/${relance.id}`, ...h(adminTok), payload: { name: 'Relance' } })).statusCode).toBe(200);
     await server.close();
   });
 });

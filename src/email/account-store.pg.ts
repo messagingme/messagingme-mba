@@ -2,6 +2,7 @@ import type { Pool } from 'pg';
 import { encryptSecret, decryptSecret } from '../crypto/secretbox';
 import { config } from '../config';
 import type { EmailAccount, DecryptedEmailAccount, EmailAccountInput, EmailAccountUpdate } from './types';
+import { scenariosQuiEnvoient } from './usages.pg';
 
 const COLS = `id, tenant_id, label, host, port, secure, username, from_address, from_name, reply_to,
   verified_at, created_at`;
@@ -47,6 +48,11 @@ function toAccount(r: EmailAccountRow): EmailAccount {
 
 export class PgEmailAccountStore {
   constructor(private readonly pool: Pool) {}
+
+  /** Les scénarios publiés qui envoient par cette boîte (B10, livraison 7b, `scenariosQuiEnvoient`). */
+  async scenariosQuiEnvoient(tenantId: string, id: string): Promise<string[]> {
+    return scenariosQuiEnvoient(this.pool, tenantId, { emailAccountId: id });
+  }
 
   async list(tenantId: string): Promise<EmailAccount[]> {
     const { rows } = await this.pool.query<EmailAccountRow>(

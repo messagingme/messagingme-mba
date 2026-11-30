@@ -8,6 +8,7 @@ import { corpsQuiRepond, corpsRepondeur } from '../../src/http/agents';
 import { CORPS_OPTION, CORPS_PLACES } from '../../src/http/credit-whatsapp';
 import { majSchema as majEmailsSchema } from '../../src/http/emails-moi';
 import { nomEspaceSchema } from '../../src/http/users';
+import { accountPatch, templateCreate, templatePatch, testSendBody } from '../../src/http/email';
 import { saisieDeCreation as creationAgent, saisieDeModification as modificationAgent } from '../../src/agent/gestion';
 import { saisieDEssai } from '../../src/agent/essai';
 import { saisieDeDocument, saisieDeFiche, saisieDePatchDeFiche, saisieDeSite, saisieDeSuppression } from '../../src/agent/connaissance';
@@ -214,6 +215,21 @@ export const CHAMPS: Readonly<Record<string, Corps>> = {
   'POST /webhooks/:id/secret': SANS_CORPS,
   'DELETE /webhooks/:id/secret': SANS_CORPS,
   'DELETE /webhooks/:id/payload': SANS_CORPS,
+  // L'e-mail (B10, livraison 7b).
+  'PATCH /email/accounts/:id': {
+    schema: accountPatch,
+    noms: { fromName: 'from_name', fromAddress: 'from_address', replyTo: 'reply_to' },
+    absents: {
+      host: 'le serveur d’une boîte se règle dans la console : le mot de passe stocké partirait vers le nouveau serveur',
+      port: 'idem', secure: 'idem', username: 'idem',
+      password: 'le mot de passe SMTP se tape dans la console, il ne passe jamais par Claude',
+    },
+  },
+  'DELETE /email/accounts/:id': SANS_CORPS,
+  'POST /email/accounts/:id/test': { schema: testSendBody },
+  'POST /email/templates': { schema: templateCreate },
+  'PATCH /email/templates/:id': { schema: templatePatch },
+  'DELETE /email/templates/:id': SANS_CORPS,
 
   // Les widgets
   'POST /widgets': { schema: creationWidget, valeursAbsentes: { devenir: DEVENIR_AGENT } },

@@ -5,6 +5,58 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-11-30 : CSM virtuel, lot I (B10, livraison 7b) : l'e-mail depuis Claude, ce qu'un scénario envoie au clic d'un admin
+
+Plan : `docs/superpowers/plans/2026-11-26-csm-lot1-i-reste-du-lot.md`, livraison 7, deuxième de ses sept temps. La 7a
+(les webhooks entrants) est en production depuis le matin (plugin 0.3.93).
+
+**La décision.** Une boîte d'envoi porte un mot de passe SMTP : elle se connecte dans la console, où la personne le tape,
+et il ne passe jamais par Claude. Son hôte, son port, sa sécurité et son identifiant ne changent que là : le mot de passe
+stocké partirait sinon, à l'envoi suivant, vers le serveur nouvellement désigné. 🔴 Un scénario envoie ses e-mails sans
+que personne les relise, à la différence d'un modèle WhatsApp, que Meta revoit : l'expéditeur (nom, adresse, adresse de
+réponse) d'une boîte qu'un scénario utilise ne change que dans la console, et un modèle qu'il envoie se modifie ou se
+supprime au oui d'un admin. Le reste est direct, au nom de la personne : le libellé d'une boîte, son test, la création
+d'un modèle, la modification ou la suppression d'un modèle qu'aucun scénario n'envoie. La suppression d'une boîte passe
+au oui. Fonction `email`, comme ses écrans, fermée en Free.
+
+**Les gestes de l'écran, extraits.** `modifierBoite`, `supprimerBoite`, `testerBoite`, `creerModeleEmail`,
+`modifierModeleEmail` et `supprimerModeleEmail` (`src/http/email.ts`) servent les routes, les outils et le oui. Un libellé
+de boîte ou un nom de modèle déjà pris (les index uniques de 0062) devient un refus 409 qui le dit, là où la console
+recevait une panne. Le dépôt gagne une lecture, les scénarios qui envoient par une boîte ou un modèle
+(`src/email/usages.pg.ts`) : un scénario compte par son graphe en ligne, par celui qu'une publication programmée met en
+ligne à son heure sans nouveau clic, et par son brouillon, dont la page de publication ne montre pas le contenu du modèle.
+
+**Au oui.** Trois actions neuves (`suppression_boite_email`, `modification_modele_email`, `suppression_modele_email`). La
+page d'une modification montre ce qui change du sujet et du corps, avant et après, EN ENTIER, dans le texte qui l'entoure
+(au plus soixante caractères de chaque côté), le format et le nom quand ils changent, et les scénarios touchés. Un passage
+changé de plus de 3 000 caractères d'un seul tenant ne se prépare pas : il se fait dans la console, où le modèle se lit
+en entier. Les bords du texte montré ne coupent jamais un caractère en deux : la page s'enregistre en JSON, et Postgres
+refuserait une moitié de caractère. L'exécution rejoue le relevé (contenu avant et après compris) et n'écrit rien si ce
+que la page a montré n'est plus vrai, puis écrit le contenu montré, entier ; un nom pris entre-temps par un autre modèle
+se dit, sans parler d'un modèle disparu. Une reprise qui trouve le geste fait le dit, sans rien refaire.
+
+**La relecture indépendante : deux rouges, neuf jaunes ; les rouges et huit jaunes corrigés avant le push.** Premier
+rouge : la page coupait le corps montré à 1 500 caractères, et un changement placé au-delà (un lien glissé en fin de
+corps) partait au clic d'un admin qui ne l'avait pas vu ; elle montre désormais le passage changé, en entier ou pas du
+tout. Second rouge : seuls les scénarios en ligne comptaient, et un modèle qu'une publication programmée allait mettre en
+ligne à son heure, sans nouveau clic, se changeait directement ; le brouillon compte aussi (un jaune). Les jaunes
+corrigés : la page nomme l'ancien et le nouveau nom ; un nom ou un libellé déjà pris est un 409 ; la page d'une boîte
+supprimée ne promet plus un mot de passe oublié (il reste chiffré en base) et dit les cinq minutes du cache du worker ; le
+nom d'expéditeur d'une boîte utilisée est gardé comme ses adresses ; le test d'une boîte, qui envoie un e-mail à l'adresse
+que Claude donne, compte parmi les opérations lourdes ; les listes lisent les scénarios une boîte ou un modèle après
+l'autre ; une modification directe n'écrit que les champs donnés, comme la console. Reste au `todo.md` un bloc dont
+l'identifiant serait écrit autrement (majuscules, espaces) : le moteur l'envoie, la lecture ne le compte pas.
+
+Huit routes de l'e-mail quittent les `aFaire` de la parité, la création d'une boîte restant à la personne ; les tarifs
+comptent 193 outils dans les formules Pro et Business, 194 dans l'offre Entreprise. Aucune migration.
+
+Preuves : 55 mutations nommées, toutes rouges, dont 24 pour les correctifs de la relecture (les deux rouges vérifiés
+dans les deux sens : un passage trop long qui se préparerait, un brouillon ou une publication programmée qui ne
+compterait plus). La lecture des scénarios (les trois graphes, l'espace, l'ordre des noms) est prouvée sur le vrai moteur
+(PGlite). Dans la copie de travail : typecheck et lint, l'auto-attaque, la suite racine et celle de la console. L'essai
+réel suit le déploiement, sur la SANDBOX : lire sa boîte d'envoi s'il y en a une, la tester vers l'adresse de Julien,
+puis créer, modifier et supprimer un modèle d'e-mail depuis Claude.
+
 ## 2026-11-30 : CSM virtuel, lot I (B10, livraison 7a) : les webhooks entrants depuis Claude, ce qui envoie au clic d'un admin
 
 Plan : `docs/superpowers/plans/2026-11-26-csm-lot1-i-reste-du-lot.md`, livraison 7 (les écrans de configuration restants),

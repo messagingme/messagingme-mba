@@ -30,6 +30,11 @@ import { memeReglage, preparerConfigurationWebhook, reglageAEcrire } from '../we
 import { CIBLE_TELEPHONE } from '../webhook-entrant/mapping';
 import type { WebhookInput } from '../webhook-entrant/modele';
 import type { PgWebhookStore } from '../webhook-entrant/store.pg';
+import { modifierModeleEmail, supprimerBoite, supprimerModeleEmail, templatePatch } from '../http/email';
+import type { PgEmailAccountStore } from '../email/account-store.pg';
+import type { PgEmailTemplateStore } from '../email/template-store.pg';
+import type { EmailAccountResolver } from '../email/resolver';
+import type { EmailTemplateInput } from '../email/types';
 import type { MagasinScenariosApi } from '../workflow/scenarios-api';
 import type { OffrePaiementRouteDeps } from '../http/offre-paiement';
 import type { VueOffre } from '../offres/vue';
@@ -162,6 +167,16 @@ export interface DepsEnvoisAuOui {
    */
   webhooks: { depot: DepotWebhooksAuOui; baseUrl: string };
   /**
+   * L'e-mail (B10, livraison 7b) : les MÊMES dépôts que les écrans E-mail SMTP et Modèles (passés entiers : leurs méthodes
+   * lisent `this`), le MÊME résolveur (son cache s'invalide), pour les MÊMES gestes (`supprimerBoite`,
+   * `modifierModeleEmail`, `supprimerModeleEmail`).
+   */
+  email: {
+    comptes: Pick<PgEmailAccountStore, 'getById' | 'softDelete' | 'scenariosQuiEnvoient'>;
+    modeles: Pick<PgEmailTemplateStore, 'getById' | 'update' | 'softDelete' | 'scenariosQuiEnvoient'>;
+    resolver: Pick<EmailAccountResolver, 'invalidate'>;
+  };
+  /**
    * Les révocations du compte (B10, livraison 6b) : les MÊMES dépôts que les pages Clés d'API et Applications autorisées
    * (`PgApiKeyStore`, `PgOauthStore`, passés entiers : leurs méthodes lisent `this`), et le MÊME journal.
    */
@@ -260,6 +275,13 @@ export type DemandeEnvoi =
   | { type: 'configuration_webhook'; webhook: string; changements: Record<string, unknown> }
   | { type: 'suppression_webhook'; webhook: string }
   | { type: 'retrait_secret_webhook'; webhook: string }
+  /**
+   * L'e-mail (B10, livraison 7b) : supprimer une boîte d'envoi (son mot de passe est perdu), modifier ou supprimer un modèle
+   * qu'un scénario publié envoie. `changements` : le corps partiel, tel que l'écran l'envoie à `modifierModeleEmail`.
+   */
+  | { type: 'suppression_boite_email'; boite: string }
+  | { type: 'modification_modele_email'; modele: string; changements: Record<string, unknown> }
+  | { type: 'suppression_modele_email'; modele: string }
   | DemandeIndividuelle;
 
 /** Ce qui est gardé, montré, et ce qui partira tel quel. */
@@ -371,6 +393,18 @@ export type EnvoiGarde =
     type: 'retrait_secret_webhook'; nom: string; webhook: string; webhookNom: string; scenarioNom: string | null; campagne: string | null;
     actif: boolean;
   }
+  /** Une boîte d'envoi supprimée : son libellé et son adresse, relus à l'exécution, et les scénarios qui l'utilisent. */
+  | { type: 'suppression_boite_email'; nom: string; boite: string; boiteNom: string; adresse: string; scenarios: string[] }
+  /**
+   * Un modèle d'e-mail modifié : `avant` et `apres`, son contenu COMPLET avant et après le changement (la page montre ce qui
+   * passe de l'un à l'autre, `apres` s'écrit tel quel) ; les scénarios qui l'envoient. Tout entre dans l'empreinte : un
+   * modèle changé depuis dans la console rend le clic caduc.
+   */
+  | {
+    type: 'modification_modele_email'; nom: string; modele: string; changements: Record<string, unknown>;
+    avant: EmailTemplateInput; apres: EmailTemplateInput; scenarios: string[];
+  }
+  | { type: 'suppression_modele_email'; nom: string; modele: string; modeleNom: string; scenarios: string[] }
   | EnvoiIndividuelGarde;
 
 /** Les quantités de l'offre qu'un pas change (B10, livraison 6a), chacune par la fonction de son écran. */
@@ -402,6 +436,7 @@ const TYPES_D_ENVOI: ReadonlySet<string> = new Set([
   'invitation_membre', 'promotion_admin', 'reactivation_membre', 'retrait_membre',
   'delier_numero', 'relier_numero', 'deconnexion_numero',
   'configuration_webhook', 'suppression_webhook', 'retrait_secret_webhook',
+  'suppression_boite_email', 'modification_modele_email', 'suppression_modele_email',
 ]);
 export const estDemandeEnvoi = (d: { type: string }): d is DemandeEnvoi => TYPES_D_ENVOI.has(d.type);
 export const estEnvoiGarde = (g: { type: string }): g is EnvoiGarde => TYPES_D_ENVOI.has(g.type);
@@ -441,6 +476,13 @@ export async function releverEnvoi(
     return d.type === 'configuration_webhook'
       ? releverConfigurationWebhook(deps, tenant, d.webhook, d.changements)
       : releverWebhook(deps, tenant, d.type, d.webhook);
+  }
+  if (d.type === 'suppression_boite_email' || d.type === 'modification_modele_email' || d.type === 'suppression_modele_email') {
+    // L'e-mail est une fonction de la formule Pro, comme ses écrans : relue au clic aussi (`fonctionDe`).
+    if (!fonctions.has('email')) return refusFonction('email');
+    return d.type === 'suppression_boite_email'
+      ? releverSuppressionBoite(deps, tenant, d.boite)
+      : releverModeleEmail(deps, tenant, d.type, d.modele, d.type === 'modification_modele_email' ? d.changements : {});
   }
   if (d.type === 'campagne') {
     // Les campagnes sont une fonction de la console (Pro et au-delà), comme le bouton « Lancer » : relue au clic aussi.
@@ -1151,6 +1193,156 @@ async function executerWebhook(
   }
 }
 
+const BOITE_INTROUVABLE = 'boîte d’envoi introuvable dans cet espace (list_email_accounts)';
+const MODELE_EMAIL_INTROUVABLE = 'modèle d’e-mail introuvable dans cet espace (list_email_templates)';
+/** Ce que la page nomme d'un modèle d'e-mail qui change. */
+const CHAMPS_DU_MODELE: ReadonlyArray<readonly [keyof EmailTemplateInput, string]> = [
+  ['name', 'son nom'], ['format', 'son format'], ['subject', 'le sujet'], ['body', 'le corps'],
+];
+/**
+ * Le plus long passage changé du sujet ou du corps d'un modèle que la page du oui montre. 🔴 Elle le montre EN ENTIER ou ne
+ * se prépare pas : un corps coupé à 1 500 caractères cachait ce qui partirait au-delà (relecture de la livraison 7b).
+ */
+const PASSAGE_MONTRE_MAX = 3000;
+/** Le texte inchangé montré de part et d'autre d'un passage changé, pour le situer. */
+const CONTEXTE_MONTRE = 60;
+
+/** La boîte relue (B10, livraison 7b) : elle existe DANS l'espace, avec les scénarios qui l'utilisent. */
+async function releverSuppressionBoite(deps: DepsEnvoisAuOui, tenant: string, boite: string): Promise<Issue<EnvoiGarde>> {
+  const b = estUuid(boite) ? await deps.email.comptes.getById(tenant, boite) : null;
+  if (!b) return refus(404, BOITE_INTROUVABLE);
+  return {
+    ok: true,
+    valeur: {
+      type: 'suppression_boite_email', nom: 'une boîte d’envoi supprimée', boite, boiteNom: b.label, adresse: b.fromAddress,
+      scenarios: await deps.email.comptes.scenariosQuiEnvoient(tenant, boite),
+    },
+  };
+}
+
+/**
+ * Le modèle relu (B10, livraison 7b) : il existe DANS l'espace ; une modification donne un contenu valide (les MÊMES
+ * contrôles que l'écran, `templatePatch`), relu en entier avant et après, avec les scénarios qui l'envoient. Un passage
+ * changé que la page ne saurait montrer en entier ne se prépare pas.
+ */
+async function releverModeleEmail(
+  deps: DepsEnvoisAuOui, tenant: string, type: 'modification_modele_email' | 'suppression_modele_email', modele: string,
+  changements: Record<string, unknown>,
+): Promise<Issue<EnvoiGarde>> {
+  const m = estUuid(modele) ? await deps.email.modeles.getById(tenant, modele) : null;
+  if (!m) return refus(404, MODELE_EMAIL_INTROUVABLE);
+  const scenarios = await deps.email.modeles.scenariosQuiEnvoient(tenant, modele);
+  if (type === 'suppression_modele_email') {
+    return { ok: true, valeur: { type, nom: 'un modèle d’e-mail supprimé', modele, modeleNom: m.name, scenarios } };
+  }
+  const p = templatePatch.safeParse(changements);
+  if (!p.success) return refus(400, 'modèle invalide');
+  const avant: EmailTemplateInput = { name: m.name, format: m.format, subject: m.subject, body: m.body };
+  const apres: EmailTemplateInput = {
+    name: p.data.name ?? m.name, format: p.data.format ?? m.format, subject: p.data.subject ?? m.subject, body: p.data.body ?? m.body,
+  };
+  const tropLong = changementTropLong(avant, apres);
+  if (tropLong !== null) return refus(409, tropLong);
+  return { ok: true, valeur: { type, nom: 'un modèle d’e-mail modifié', modele, changements, avant, apres, scenarios } };
+}
+
+/**
+ * Supprimer une boîte, modifier ou supprimer un modèle d'e-mail, par les MÊMES fonctions que les écrans, au nom de
+ * l'administrateur qui clique. Un geste déjà fait le dit, sans rien refaire. 🔴 Puis le relevé REJOUÉ : ce que la page a
+ * montré (le nom, l'adresse, le contenu, les scénarios touchés) doit être encore vrai, sinon rien n'est fait. Et le contenu
+ * écrit est celui MONTRÉ, entier, jamais le corps partiel refusionné sur un modèle relu (la leçon de la livraison 7a).
+ */
+async function executerEmail(
+  deps: DepsEnvoisAuOui, tenant: string,
+  g: Extract<EnvoiGarde, { type: 'suppression_boite_email' | 'modification_modele_email' | 'suppression_modele_email' }>,
+  auteur: { auth: { userId: string } }, audit: AuditSink,
+): Promise<ResultatAction> {
+  const change: ResultatAction = {
+    ok: false, code: 'modifiee', message: 'ce que la page montrait a changé depuis votre clic : ce bouton n’a rien fait. Demandez à Claude un nouveau bouton.',
+  };
+  if (g.type === 'suppression_boite_email') {
+    if (!(await deps.email.comptes.getById(tenant, g.boite))) return { ok: true, etat: 'boite_deja_supprimee' };
+    const releve = await releverSuppressionBoite(deps, tenant, g.boite);
+    if (!releve.ok || canonique(releve.valeur) !== canonique(g)) return change;
+    const r = await supprimerBoite({ accounts: deps.email.comptes, resolver: deps.email.resolver, audit }, tenant, g.boite, auteur);
+    return r.ok ? { ok: true, etat: 'boite_supprimee' } : { ok: true, etat: 'boite_deja_supprimee' };
+  }
+  const m = await deps.email.modeles.getById(tenant, g.modele);
+  if (!m) {
+    return g.type === 'suppression_modele_email'
+      ? { ok: true, etat: 'modele_email_deja_supprime' }
+      : { ok: false, code: 'not_found', message: 'le modèle n’existe plus : ce bouton n’a rien fait' };
+  }
+  if (g.type === 'modification_modele_email' && CHAMPS_DU_MODELE.every(([k]) => m[k] === g.apres[k])) {
+    return { ok: true, etat: 'modele_email_deja_modifie' };
+  }
+  const releve = await releverModeleEmail(deps, tenant, g.type, g.modele, g.type === 'modification_modele_email' ? g.changements : {});
+  if (!releve.ok || canonique(releve.valeur) !== canonique(g)) return change;
+  if (g.type === 'suppression_modele_email') {
+    const r = await supprimerModeleEmail({ templates: deps.email.modeles }, tenant, g.modele);
+    return r.ok ? { ok: true, etat: 'modele_email_supprime' } : { ok: true, etat: 'modele_email_deja_supprime' };
+  }
+  const r = await modifierModeleEmail({ templates: deps.email.modeles }, tenant, g.modele, g.apres);
+  if (r.ok) return { ok: true, etat: 'modele_email_modifie' };
+  // Un nom pris entre-temps par un autre modèle (409) n'est pas un modèle disparu.
+  return { ok: false, code: r.statut === 409 ? 'conflict' : 'not_found', message: `${r.erreur} : ce bouton n’a rien écrit` };
+}
+
+/** Un texte saisi tel que la page le montre : sans saut de ligne, caractère invisible ni guillemet qui fermerait la citation. */
+const texteMontre = (t: string): string => t.replace(NOM_DEGUISE, ' ').replace(/\s{2,}/g, ' ').trim();
+const estDemiHaut = (c: number): boolean => c >= 0xd800 && c <= 0xdbff;
+const estDemiBas = (c: number): boolean => c >= 0xdc00 && c <= 0xdfff;
+
+/**
+ * Ce qui change d'un texte à l'autre : le passage entre la première et la dernière différence, avant et après, et le texte
+ * inchangé qui l'entoure (au plus `CONTEXTE_MONTRE` caractères de chaque côté). 🔴 Les bords de ce texte ne coupent jamais un
+ * caractère en deux : la page s'enregistre en JSON, et Postgres refuse une moitié de caractère (le passage, lui, se recolle
+ * à son entourage).
+ */
+function passageChange(a: string, b: string): { avant: string; apres: string; debut: string; fin: string; coupeAuDebut: boolean; coupeALaFin: boolean } | null {
+  if (a === b) return null;
+  const n = Math.min(a.length, b.length);
+  let p = 0;
+  while (p < n && a.charCodeAt(p) === b.charCodeAt(p)) p++;
+  let s = 0;
+  while (s < n - p && a.charCodeAt(a.length - 1 - s) === b.charCodeAt(b.length - 1 - s)) s++;
+  let d = Math.max(0, p - CONTEXTE_MONTRE);
+  if (d > 0 && estDemiBas(a.charCodeAt(d))) d++;
+  let f = Math.min(a.length, a.length - s + CONTEXTE_MONTRE);
+  if (f < a.length && estDemiHaut(a.charCodeAt(f - 1))) f--;
+  return {
+    avant: a.slice(p, a.length - s), apres: b.slice(p, b.length - s),
+    debut: a.slice(d, p), fin: a.slice(a.length - s, f), coupeAuDebut: d > 0, coupeALaFin: f < a.length,
+  };
+}
+
+/**
+ * 🔴 Ce que la page du oui ne saurait montrer en entier ne s'y prépare pas : un passage changé du sujet ou du corps plus
+ * long que `PASSAGE_MONTRE_MAX` se change dans la console, où le modèle se lit en entier.
+ */
+function changementTropLong(avant: EmailTemplateInput, apres: EmailTemplateInput): string | null {
+  for (const [k, champ] of [['subject', 'du sujet'], ['body', 'du corps']] as const) {
+    const c = passageChange(avant[k], apres[k]);
+    if (c !== null && Math.max(c.avant.length, c.apres.length) > PASSAGE_MONTRE_MAX) {
+      return `ce changement ${champ} porte sur plus de ${PASSAGE_MONTRE_MAX.toLocaleString('fr-FR')} caractères d’un seul tenant : la page du oui `
+        + 'ne saurait le montrer en entier. Il se fait dans la console (Modèles d’e-mail), où le modèle se lit en entier';
+    }
+  }
+  return null;
+}
+
+/** Ce qui change d'un texte du modèle, tel que la page le montre : le passage avant, puis après, dans le texte qui l'entoure. */
+function lignesDuChangement(champ: 'Le sujet' | 'Le corps', a: string, b: string): string[] {
+  const c = passageChange(a, b);
+  if (c === null) return [];
+  const autour = (passage: string) => `${c.coupeAuDebut ? '…' : ''}${texteMontre(c.debut + passage + c.fin)}${c.coupeALaFin ? '…' : ''}`;
+  const [x, y] = [autour(c.avant), autour(c.apres)];
+  if (x === y) return [`${champ} ne change que par des caractères que cette page ne montre pas (espaces, sauts de ligne, guillemets, caractères invisibles).`];
+  return [`${champ}, avant : « ${x} »`, `${champ}, après : « ${y} »`];
+}
+/** Les scénarios touchés, nommés. */
+const scenariosNommes = (s: readonly string[]): string => s.map(nomSur).join(', ');
+
 /** Un nom saisi (un webhook, un scénario, une campagne), entre guillemets, sans ce qui le ferait passer pour autre chose. */
 const nomSur = (s: string): string => `« ${s.replace(NOM_DEGUISE, '').replace(/\s{2,}/g, ' ').trim()} »`;
 /** Une durée en secondes, dite en jours, heures, minutes ou secondes entiers. */
@@ -1383,6 +1575,10 @@ export function libelleEnvoi(g: EnvoiGarde): string {
   if (g.type === 'configuration_webhook') return g.branchement ? 'Brancher le scénario' : g.allumage ? 'Allumer le webhook' : 'Modifier le webhook';
   if (g.type === 'suppression_webhook') return 'Supprimer le webhook';
   if (g.type === 'retrait_secret_webhook') return 'Retirer le secret';
+  // L'e-mail (B10, livraison 7b).
+  if (g.type === 'suppression_boite_email') return 'Supprimer la boîte';
+  if (g.type === 'modification_modele_email') return 'Modifier le modèle';
+  if (g.type === 'suppression_modele_email') return 'Supprimer le modèle';
   const n = pluriel(g.etat.recipientCount, 'contact');
   if (g.reprise) return `Reprendre l’envoi à ${n}`;
   return g.etat.prevueLe === null ? `Envoyer à ${n}` : `Programmer l’envoi à ${n}`;
@@ -1574,6 +1770,39 @@ export function recapitulatifEnvoi(g: EnvoiGarde): string[] {
       'Un secret se repose depuis la page du webhook.',
     ];
   }
+  if (g.type === 'suppression_boite_email') {
+    return [
+      `La boîte d’envoi ${nomSur(g.boiteNom)} (${g.adresse}) est supprimée dès votre clic : plus aucun e-mail ne part par elle passé cinq minutes.`,
+      ...(g.scenarios.length > 0
+        ? [`Les scénarios ${scenariosNommes(g.scenarios)} l’utilisent : ils resteront enregistrés mais n’enverront plus d’e-mail tant qu’une autre boîte n’est pas choisie.`]
+        : []),
+      'La suppression ne se rattrape pas : la boîte se reconnecte depuis la console, avec son mot de passe.',
+    ];
+  }
+  if (g.type === 'modification_modele_email') {
+    const { avant: a, apres: b } = g;
+    const change = CHAMPS_DU_MODELE.filter(([k]) => a[k] !== b[k]).map(([, nom]) => nom);
+    const format = (f: string) => (f === 'html' ? 'HTML' : 'texte');
+    return [
+      ...(change.length > 0 ? [`Ce qui change : ${change.join(', ')}.`] : []),
+      `Le modèle d’e-mail ${nomSur(a.name)} change dès votre clic${b.name !== a.name ? ` et prend le nom ${nomSur(b.name)}` : ''}.`,
+      ...(g.scenarios.length > 0
+        ? [`Les scénarios ${scenariosNommes(g.scenarios)} l’envoient : leurs prochains e-mails partent avec ce contenu, que rien ne relit avant l’envoi.`]
+        : []),
+      ...(b.format !== a.format ? [`Le format : ${format(a.format)} devient ${format(b.format)}.`] : []),
+      ...lignesDuChangement('Le sujet', a.subject, b.subject),
+      ...lignesDuChangement('Le corps', a.body, b.body),
+    ];
+  }
+  if (g.type === 'suppression_modele_email') {
+    return [
+      `Le modèle d’e-mail ${nomSur(g.modeleNom)} est supprimé dès votre clic.`,
+      ...(g.scenarios.length > 0
+        ? [`Les scénarios ${scenariosNommes(g.scenarios)} l’envoient : leur bloc « Envoi de mail » s’arrêtera sur une erreur, sans rien envoyer, tant qu’un autre modèle n’est pas choisi.`]
+        : []),
+      'La suppression ne se rattrape pas.',
+    ];
+  }
   const e = g.etat;
   const modele = `le modèle « ${e.templateName} » (${e.templateLanguage}, ${e.category})`;
   const n = pluriel(e.recipientCount, 'contact');
@@ -1617,6 +1846,10 @@ export async function executerEnvoi(
   // Les webhooks entrants (B10, livraison 7a), au nom de l'administrateur qui clique.
   if (g.type === 'configuration_webhook' || g.type === 'suppression_webhook' || g.type === 'retrait_secret_webhook') {
     return executerWebhook(deps, tenant, g, auteur, audit);
+  }
+  // L'e-mail (B10, livraison 7b), au nom de l'administrateur qui clique.
+  if (g.type === 'suppression_boite_email' || g.type === 'modification_modele_email' || g.type === 'suppression_modele_email') {
+    return executerEmail(deps, tenant, g, auteur, audit);
   }
   if (g.type === 'campagne') {
     const destinataires = g.etat.recipientCount;

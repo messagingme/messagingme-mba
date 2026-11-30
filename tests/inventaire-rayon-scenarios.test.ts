@@ -28,6 +28,8 @@ const SOURCES = fichiers(SRC).map((p) => ({ chemin: relative(RACINE, p).split('\
 /** Le SQL qui lit `workflows` hors du magasin et voit tous les rayons, et pourquoi. */
 const SQL_TOUS_RAYONS: Record<string, string> = {
   'src/campaign/store.pg.ts': 'le NOM du scénario d’une campagne, affiché',
+  // B10, livraison 7b : un scénario de tout rayon qui envoie un e-mail compte, sinon son modèle changerait sans le clic.
+  'src/email/usages.pg.ts': 'les scénarios publiés qui envoient par une boîte ou un modèle d’e-mail, tous rayons : le oui en dépend',
   'src/crm/contact-history.pg.ts': 'le NOM du scénario dans l’historique d’un contact, affiché',
   'src/ops/erreurs-livraison.pg.ts': 'le NOM du scénario dans le journal des échecs, affiché',
   'src/ops/suppression-espace.pg.ts': 'le COMPTE des scénarios d’un espace à supprimer, tous rayons',

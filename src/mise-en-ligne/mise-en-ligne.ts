@@ -209,6 +209,9 @@ const demandeDe = (g: ActionGardee): DemandeAction => {
     case 'configuration_webhook': return { type: 'configuration_webhook', webhook: g.webhook, changements: g.changements };
     case 'suppression_webhook': return { type: 'suppression_webhook', webhook: g.webhook };
     case 'retrait_secret_webhook': return { type: 'retrait_secret_webhook', webhook: g.webhook };
+    case 'suppression_boite_email': return { type: 'suppression_boite_email', boite: g.boite };
+    case 'modification_modele_email': return { type: 'modification_modele_email', modele: g.modele, changements: g.changements };
+    case 'suppression_modele_email': return { type: 'suppression_modele_email', modele: g.modele };
   }
 };
 
@@ -284,6 +287,9 @@ async function recapitulatifDe(deps: DepsMisesEnLigne, tenant: string, gardees: 
       case 'configuration_webhook':
       case 'suppression_webhook':
       case 'retrait_secret_webhook':
+      case 'suppression_boite_email':
+      case 'modification_modele_email':
+      case 'suppression_modele_email':
         lignes.push(...recapitulatifEnvoi(g));
         break;
     }
@@ -498,6 +504,11 @@ function fonctionDe(a: ActionGardee): Fonction | null {
     case 'suppression_webhook':
     case 'retrait_secret_webhook':
       return 'console';
+    // L'e-mail (B10, livraison 7b) : la fonction de ses écrans (E-mail SMTP, Modèles), à partir de la formule Pro.
+    case 'suppression_boite_email':
+    case 'modification_modele_email':
+    case 'suppression_modele_email':
+      return 'email';
     case 'effacement_messages':
       return 'inbox';
     case 'publier':

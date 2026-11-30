@@ -48,5 +48,6 @@ export const FAMILLES_OUTILS: ReadonlyArray<{ readonly titre: string; readonly t
   { titre: 'Chat bubble', titreFr: 'Bulle WhatsApp', outils: ['list_widgets', 'create_widget', 'update_widget'] },
   { titre: 'Shopify store', titreFr: 'Boutique Shopify', outils: ['connect_shopify', 'set_shopify_message', 'get_shopify_state', 'preview_shopify_customers', 'import_shopify_customers', 'preview_shopify_order_history', 'import_shopify_order_history', 'get_shopify_order_history', 'sync_shopify_customer_tags', 'disconnect_shopify'] },
   { titre: 'Webhooks', titreFr: 'Webhooks', outils: ['create_webhook_endpoint', 'list_webhook_endpoints', 'update_webhook_endpoint', 'delete_webhook_endpoint', 'send_test_event', 'get_webhook_deliveries', 'replay_webhook_delivery', 'list_incoming_webhooks', 'get_incoming_webhook', 'create_incoming_webhook', 'update_incoming_webhook', 'delete_incoming_webhook', 'set_incoming_webhook_secret', 'erase_incoming_webhook_payload'] },
+  { titre: 'Email', titreFr: 'E-mail', outils: ['list_email_accounts', 'update_email_account', 'delete_email_account', 'test_email_account', 'list_email_templates', 'create_email_template', 'update_email_template', 'delete_email_template'] },
   { titre: 'Statistics', titreFr: 'Chiffres', outils: ['get_message_stats', 'get_campaign_stats', 'get_ai_stats', 'get_revenue_stats'] },
 ];

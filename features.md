@@ -6645,6 +6645,16 @@ chemin pour elle. Chacun devient un outil, qui appelle la fonction du bouton de 
   secret le garde. Sa suppression (`delete_incoming_webhook`) et le retrait de son secret aussi : l'adresse ne revient
   jamais, et sans secret elle suffit à l'appeler. Un webhook créé depuis Claude ne lance aucun scénario : le brancher
   passe par ce clic. L'éteindre ou le débrancher reste immédiat.
+- **L'e-mail depuis Claude** (2026-11-30, formule Pro et au-delà, comme ses écrans) : les boîtes d'envoi du bloc « Envoi
+  de mail », jamais leur mot de passe, avec les scénarios qui envoient par chacune, en ligne, programmés ou en brouillon
+  (`list_email_accounts`) ; leur libellé, leur nom d'expéditeur et leurs adresses (`update_email_account`) ; leur test,
+  compté parmi les opérations lourdes (`test_email_account`) ; les modèles d'e-mail, lus, créés, modifiés et supprimés
+  (`list_email_templates`, `create_email_template`, `update_email_template`, `delete_email_template`). 🔴 Une boîte se
+  connecte dans la console, où son mot de passe se tape : il ne passe jamais par Claude, et son serveur ne change que là ;
+  l'expéditeur (nom, adresses) d'une boîte qu'un scénario utilise aussi. Le contenu d'un modèle qu'un scénario envoie
+  change, et ce modèle se supprime, au clic d'un administrateur, sur une page qui montre ce qui change du sujet et du
+  corps, avant et après (un changement de plus de 3 000 caractères d'un seul tenant se fait dans la console) ; la
+  suppression d'une boîte aussi.
 - **Les limites d'une conversation d'un agent IA** (`set_agent_limits`, 2026-10-23) : le nombre de réponses, d'actions
   et le crédit qu'une conversation peut dépenser (sans limite par défaut), les mêmes que l'onglet Périmètre de l'agent.
   `get_agent` les rend. Claude ne les change qu'à la demande de la personne, et le changement est signé de son nom.

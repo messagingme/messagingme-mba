@@ -50,6 +50,10 @@ export const LISTES = {
   webhooks: '/developers/evenements',
   /** Tools > Webhooks : les webhooks ENTRANTS, qu'un outil tiers appelle (B10, livraison 7a). */
   webhooksEntrants: '/webhooks',
+  /** Tools > E-mail SMTP : les boîtes d'envoi du bloc « Envoi de mail » (B10, livraison 7b). */
+  boitesEmail: '/settings/email',
+  /** Contenu > Modèles d'e-mail (B10, livraison 7b). */
+  modelesEmail: '/email-templates',
   widgets: '/widgets',
 } as const;
 

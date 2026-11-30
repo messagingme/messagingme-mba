@@ -194,6 +194,18 @@ export const CATALOGUE_MCP = {
   delete_incoming_webhook: { scope: 'mcp:write', exigePersonne: true },
   set_incoming_webhook_secret: { scope: 'mcp:write', exigePersonne: true },
   erase_incoming_webhook_payload: { scope: 'mcp:write', exigePersonne: true },
+  /**
+   * L'e-mail (lot 1 du CSM virtuel, B10, livraison 7b), au nom d'une personne, comme ses écrans, réservés aux admins : une
+   * boîte envoie au nom de l'entreprise, un modèle part aux contacts.
+   */
+  list_email_accounts: { scope: 'mcp:read', exigePersonne: true },
+  update_email_account: { scope: 'mcp:write', exigePersonne: true },
+  delete_email_account: { scope: 'mcp:write', exigePersonne: true },
+  test_email_account: { scope: 'mcp:write', exigePersonne: true },
+  list_email_templates: { scope: 'mcp:read', exigePersonne: true },
+  create_email_template: { scope: 'mcp:write', exigePersonne: true },
+  update_email_template: { scope: 'mcp:write', exigePersonne: true },
+  delete_email_template: { scope: 'mcp:write', exigePersonne: true },
   list_templates: { scope: 'mcp:read' },
   get_template_status: { scope: 'mcp:read' },
   /**

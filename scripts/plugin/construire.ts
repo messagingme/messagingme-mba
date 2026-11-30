@@ -321,6 +321,15 @@ export const CONSTRUIRE: readonly FamilleCapacites[] = [
         lien: { doc: 'templates' },
         outils: ['create_template', 'get_template_status'],
       },
+      {
+        texte: {
+          fr: 'Les e-mails de vos scénarios : leurs modèles écrits par Claude, vos boîtes d’envoi testées.',
+          en: 'Your scenarios’ emails: their templates written by Claude, your mailboxes tested.',
+        },
+        icone: 'notePencil',
+        lien: { outil: 'create_email_template' },
+        outils: ['create_email_template', 'update_email_template', 'test_email_account'],
+      },
     ],
   },
   {

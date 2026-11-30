@@ -699,6 +699,8 @@ export const envoisAuOuiInertes: DepsEnvoisAuOui = {
   },
   // Les webhooks entrants (B10, livraison 7a).
   webhooks: { depot: webhooksInertes('envois.webhooks'), baseUrl: 'https://api.example' },
+  // L'e-mail (B10, livraison 7b).
+  email: emailInerte('envois.email'),
 };
 
 /**
@@ -1096,7 +1098,27 @@ function webhooksInertes(nom: string): DepsEnvoisAuOui['webhooks']['depot'] {
   };
 }
 
-export const mcpEvenementsInertes: Pick<DepsMcp, 'evenements' | 'webhooksEntrants'> = {
+/** L'e-mail (B10, livraison 7b) : les LECTURES rendent le vide, les ÉCRITURES lèvent. */
+function emailInerte(nom: string): DepsMcp['email'] {
+  return {
+    comptes: {
+      list: async () => [], getById: async () => null, scenariosQuiEnvoient: async () => [],
+      update: neDevraitPasEtreAppelee(`${nom}.comptes.update`), softDelete: neDevraitPasEtreAppelee(`${nom}.comptes.softDelete`),
+      markVerified: neDevraitPasEtreAppelee(`${nom}.comptes.markVerified`),
+    },
+    modeles: {
+      list: async () => [], getById: async () => null, scenariosQuiEnvoient: async () => [],
+      create: neDevraitPasEtreAppelee(`${nom}.modeles.create`), update: neDevraitPasEtreAppelee(`${nom}.modeles.update`),
+      softDelete: neDevraitPasEtreAppelee(`${nom}.modeles.softDelete`),
+    },
+    resolver: { prepareSend: neDevraitPasEtreAppelee(`${nom}.prepareSend`), invalidate: () => {} },
+    audit: async () => {},
+  };
+}
+
+export const mcpEvenementsInertes: Pick<DepsMcp, 'evenements' | 'webhooksEntrants' | 'email'> = {
+  // L'e-mail (B10, livraison 7b), étalé avec les webhooks dans les cinq montages.
+  email: emailInerte('email'),
   // Les webhooks entrants (B10, livraison 7a), étalés avec les sortants dans les cinq montages.
   webhooksEntrants: { depot: webhooksInertes('webhooksEntrants'), baseUrl: 'https://api.example', audit: async () => {} },
   evenements: {

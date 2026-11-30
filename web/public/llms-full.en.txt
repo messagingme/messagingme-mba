@@ -5650,6 +5650,19 @@ Tools marked "OAuth connection required" act on behalf of a person: an API key d
 | set_incoming_webhook_secret | mcp:write OAuth connection required | Set a new secret on an incoming webhook, shown only once, or prepare removing it at an admin’s click. |
 | erase_incoming_webhook_payload | mcp:write OAuth connection required | Erase the last content an incoming webhook received. |
 
+### Email
+
+| Tool | Scope | What it does |
+| --- | --- | --- |
+| list_email_accounts | mcp:read OAuth connection required | The mailboxes of the “Send email” block, never their password, and the scenarios that send through them. |
+| update_email_account | mcp:write OAuth connection required | Change a mailbox; its server and password are set in the console. |
+| delete_email_account | mcp:write OAuth connection required | Prepare deleting a mailbox; nothing changes before an admin’s click. |
+| test_email_account | mcp:write OAuth connection required | Send a mailbox’s test message to an address. |
+| list_email_templates | mcp:read OAuth connection required | The email templates and the scenarios that send them. |
+| create_email_template | mcp:write OAuth connection required | Create an email template: a subject and a body, in text or HTML. |
+| update_email_template | mcp:write OAuth connection required | Change an email template; one a scenario sends changes at an admin’s click. |
+| delete_email_template | mcp:write OAuth connection required | Delete an email template; one a scenario sends, at an admin’s click. |
+
 ### Statistics
 
 | Tool | Scope | What it does |

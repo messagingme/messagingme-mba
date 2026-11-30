@@ -1,5 +1,6 @@
 import type { Pool } from 'pg';
 import type { EmailTemplate, EmailTemplateFormat, EmailTemplateInput, EmailTemplateUpdate } from './types';
+import { scenariosQuiEnvoient } from './usages.pg';
 
 const COLS = `id, tenant_id, name, format, subject, body, created_at, updated_at`;
 
@@ -31,6 +32,11 @@ function toTemplate(r: EmailTemplateRow): EmailTemplate {
 
 export class PgEmailTemplateStore {
   constructor(private readonly pool: Pool) {}
+
+  /** Les scénarios publiés qui envoient ce modèle (B10, livraison 7b, `scenariosQuiEnvoient`). */
+  async scenariosQuiEnvoient(tenantId: string, id: string): Promise<string[]> {
+    return scenariosQuiEnvoient(this.pool, tenantId, { templateId: id });
+  }
 
   async list(tenantId: string): Promise<EmailTemplate[]> {
     const { rows } = await this.pool.query<EmailTemplateRow>(

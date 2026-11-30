@@ -1066,7 +1066,14 @@ ce qui bouge à chaque appel (le dernier contenu, sa date, le compte des fiches 
 🔴 l'exécution REJOUE le relevé et n'écrit rien si ce que la page a montré n'est plus vrai, puis écrit le réglage MONTRÉ,
 jamais le corps partiel refusionné sur un état relu (`reglageAEcrire`, comme l'outil direct : deux appels directs en
 parallèle composaient sinon un webhook qui envoie sans le clic) ; une reprise qui trouve le geste fait le dit ; la
-fonction `console`, comme l'écran, fermé en Free ; les outils ne rendent l'adresse d'un webhook qu'à sa création), partent sur le clic d'un
+fonction `console`, comme l'écran, fermé en Free ; les outils ne rendent l'adresse d'un webhook qu'à sa création), et
+l'e-mail (B10 livraison 7b, actions `suppression_boite_email`, `modification_modele_email`, `suppression_modele_email` : les
+MÊMES fonctions que les écrans E-mail SMTP et Modèles, extraites de `src/http/email.ts` ; un modèle ne passe au oui que si
+un scénario l'envoie, `scenariosQuiEnvoient`, `src/email/usages.pg.ts`, par son graphe en ligne, programmé ou brouillon ;
+la page montre le passage changé du sujet et du corps, avant et après, en entier dans le texte qui l'entoure, dont les
+bords ne coupent jamais un caractère (la page s'enregistre en JSON), et ne se prépare pas au-delà de 3 000 caractères
+changés d'un seul tenant ; le relevé rejoué à l'exécution, puis le contenu MONTRÉ écrit entier ; une boîte se connecte
+dans la console, son mot de passe ne passant jamais par Claude ; la fonction `email`), partent sur le clic d'un
 admin, par le oui de mise en ligne (`mises_en_ligne`) :
 `src/mise-en-ligne/envois.ts` porte leur relevé (ce qui est gardé, montré, et relu au clic), leur bouton, leur
 récapitulatif et leur exécution, rejouable sans double effet. Un envoi est SEUL dans sa mise en ligne. `reprendre`, que
