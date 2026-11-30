@@ -5,6 +5,33 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-11-30 : incident, les workers bouclent au démarrage sur l'image de la 7c (un import hors de l'image)
+
+**Ce qui s'est passé.** Le déploiement de la 7c (`7e89b91d2`, run 46432370664) a échoué à son étape « Les workers passent
+sur la nouvelle image » : `mba-worker` et `mba-worker-analyse` redémarraient en boucle sans annoncer leur démarrage, de
+14 h 23 à 14 h 39 UTC. L'API, que le déploiement n'a pas atteinte, est restée sur `9b984fa1b` (la 7b) : elle a reçu les
+messages et les a mis en file, traités à la reprise ; rien n'a été perdu. Retour arrière par un déploiement épinglé sur
+`9b984fa1b` (run 46439794159, workers sains à 14 h 39 UTC), puis le correctif `a519d72f4`, poussé par une autre session,
+déployé de 14 h 51 à 14 h 55 UTC (run 46442723998, workers puis API).
+
+**La cause.** `src/mcp/outils-formulaires.ts` importait `web/lib/flow-mapping.ts` pour connaître les champs de base qu'un
+formulaire peut viser. L'image ne copie de `web/` que `web/lib/partage` (le Dockerfile le dit) : tout processus qui
+charge les outils MCP échouait à l'import (`ERR_MODULE_NOT_FOUND`). Sur le poste et en CI, le fichier existe : typecheck,
+lint, tests, CI et relecture indépendante l'ont tous lu dans le dépôt entier. `tests/partage.test.ts` gardait le dossier
+partagé (pur, copié par l'image), pas la réciproque : que le serveur n'importe rien d'autre de la console.
+
+**Le correctif (`a519d72f4`, une autre session).** `BASE_SAVE_FIELDS` et `PROFILE_NAME_SAVE_KEY` passent dans
+`web/lib/partage/cibles-formulaire.ts`, que `web/lib/flow-mapping.ts` réexporte ; `tests/partage.test.ts` refuse désormais
+tout import de `web/` par `src/` hors du dossier partagé. Vérifié ici avant son déploiement, par l'essai qui manquait :
+le worker et l'API démarrés dans une copie réduite au contenu de l'image (`src`, `db`, `web/lib/partage`), sans base. La
+version fautive y échoue sur `ERR_MODULE_NOT_FOUND` ; la corrigée charge tout son code et ne s'arrête qu'à la connexion à
+la base, absente du poste. Le même correctif, écrit ici en parallèle (les champs socle et `PROFILE_NAME_TARGET`), n'est
+pas parti.
+
+**La règle.** Ce que la production charge se vérifie dans ce qu'elle CONTIENT : une suite qui lit le dépôt entier ne voit
+pas un fichier que l'image n'emporte pas. Une règle « l'artefact n'emporte que X » se garde par un test qui refuse
+l'import de ce qui n'est pas X, pas seulement par un test qui vérifie que X est emporté.
+
 ## 2026-11-30 : CSM virtuel, lot I (B10, livraison 7c) : les formulaires WhatsApp depuis Claude, publiés au clic d'un admin
 
 Plan : `docs/superpowers/plans/2026-11-26-csm-lot1-i-reste-du-lot.md`, livraison 7, troisième de ses sept temps. La 7b
