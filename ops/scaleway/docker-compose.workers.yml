@@ -34,7 +34,10 @@ services:
     environment:
       WORKER_ROLE: principal
       DB_POOL_MAX: "20"
-      PGBOSS_MAX: "2"
+      # 6 et non 2 depuis le 2026-12-01 (incident 8) : au banc d'un worker complet, 22 000 jobs se vident en 138 s
+      # contre 362 s avec 2, le pool saturé 34 % du temps au lieu de 96 %. Le budget de connexions le tient
+      # (`tests/deploy-scaleway.test.ts`) ; le VPS, retour arrière, reste à 2.
+      PGBOSS_MAX: "6"
     mem_limit: 1g
     # Un PLAFOND, pas une reservation : 2 coeurs pour le principal sur les 3 de la DEV1-M, 0,5 pour chacun des autres
     # (worker d'analyse, service application, worker de mm-hubspot) ; Julien, 2026-10-27.

@@ -4815,7 +4815,12 @@ boucle) ne joue donc pas ses passes les plus tardives, rétentions comprises : e
   plus 11 connexions par copie, 42 au total, 4 copies pendant une relève). Le budget du pooler de Supabase
   (`tests/budget-pooler.test.ts`) ne tient plus que le compose du VPS, gardé pour le retour arrière : il part avec lui.
 - **`PGBOSS_MAX`** (workers seuls) : les connexions de pg-boss de chaque worker, plus sa connexion d'écoute, dans le
-  même budget. Le connecteur HubSpot a sa propre base depuis le 2026-10-15 et n'y prend plus rien.
+  même budget. Le connecteur HubSpot a sa propre base depuis le 2026-10-15 et n'y prend plus rien. Le principal en a 6 chez Scaleway depuis le
+  2026-12-01 (2 sur le VPS) : au banc d'un worker complet à 10 ms d'aller-retour, ses 2 connexions étaient occupées
+  96 % du temps sous une rafale et bornaient le débit de tout le worker (22 000 jobs vidés en 362 s, 161 s avec 4,
+  138 s avec 6). Un pool pg-boss plus grand ne fait pas tourner plus de jobs à la fois (la concurrence de chaque file
+  ne change pas) : il retire l'attente pour prendre et rendre un job, donc le travail réel arrive plus vite au pool
+  applicatif et à la base.
 - **`DB_CONN_TIMEOUT_MS`** : le défaut `pg` est une attente ILLIMITÉE, donc un pool saturé rend une requête
   HTTP qui ne répond jamais, sans erreur ni trace.
 
