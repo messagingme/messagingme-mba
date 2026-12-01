@@ -253,10 +253,25 @@ lot 2 ; table vide. Puis le **chemin chaud par le VRAI code**, en lecture seule 
 les 75 de SANDBOX, les 2 écartés étant exactement ceux qui portent un STOP ou un blocage, et les 73 numéros sont tous
 normalisables (aucune empreinte de bruit). Sur « Messaging Me demo », 4 sur 4, aucun exclu.
 
-🔴 **La feature est verte, pas éprouvée** : le lot 3 (l'écran) n'existe pas, aucune audience n'a encore été créée en
-production, et l'essai réel qui clôt la feature reste dû (créer une audience depuis un vrai segment, la voir dans le
-Gestionnaire de publicités, la cibler en exclusion dans une vraie publicité). Le lot 2 (l'entretien de l'audience au
-fil des arrivées) est ce qui fera la différence avec un export de fichier : une audience figée meurt.
+**ESSAI RÉEL FAIT le 2026-12-01**, sur l'espace SANDBOX, par le MÊME assemblage que la route et le MÊME travail que
+le worker (seul pg-boss court-circuité, le job passé à la main) : audience `120252918525540740` créée sur le compte
+publicitaire `475266278124562`, **73 contacts poussés, 73 reçus par Meta, 0 invalide**, statut `a_jour` dès le premier
+paquet (segment épuisé, donc aucun réenfilement), et Meta la rend `CUSTOM` et UTILISABLE (`delivery_status` « prête à
+être utilisée »). 🔴 Les 73 reçus sans aucun rejet sont la preuve que `numeroPourMeta` normalise comme Meta attend, sur
+de VRAIS numéros français : c'est ce que la sonde aux empreintes factices ne pouvait pas dire. ⚠️ La taille rendue
+reste 1000/1000, le plancher d'affichage : la correspondance réelle n'est pas connue, et ne le sera pas par l'API.
+
+🔴 **Ce qui n'est PAS prouvé pour autant** : le lot 3 (l'écran) n'existe pas, donc personne n'a cliqué ; la couche HTTP
+des deux routes n'a été exercée que par les tests (le garde-fou d'isolation, lui, est dynamique) ; pg-boss n'a pas
+porté un vrai job de cette file ; et la poussée d'un segment de PLUS de 10 000 contacts, donc le réenfilement et le
+curseur en conditions réelles, attend un espace assez gros. Le lot 2 (l'entretien de l'audience au fil des arrivées)
+est ce qui fera la différence avec un export de fichier : une audience figée meurt.
+
+⚠️ **Le bastion a été injoignable trois heures ce jour-là**, et la cause n'était ni la passerelle ni Scaleway : l'IP
+publique du poste défilait (trois adresses en trois heures sur un réseau mobile), donc chaque autorisation périmait
+avant d'avoir servi. Mesuré au retour sur la connexion fixe : `82.230.190.122`, autorisée depuis toujours, le bastion
+répond du premier coup. La règle est dans la mémoire du projet (`bastion-ip-du-poste`) : lire l'IP du poste AVANT
+d'accuser la passerelle, dont un redémarrage aurait coupé les sorties des workers pour rien.
 
 ## 2026-12-01 : l'audience d'une campagne se lit par pages, et la page se coche d'un geste
 
