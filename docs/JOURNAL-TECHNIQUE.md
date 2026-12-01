@@ -5,6 +5,42 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-01 : CSM virtuel, lot I (B10, livraison 7f-1) : les chiffres de la console depuis Claude
+
+Plan : `docs/superpowers/plans/2026-11-26-csm-lot1-i-reste-du-lot.md`, livraison 7, paragraphe « Pour 7f-1 ». Le premier
+lot écrit par un implémenteur dans sa propre copie, pendant que la 7f-2 s'écrivait à côté (l'organisation choisie par
+Julien le 2026-12-01) ; relecture, fusion, push et déploiement restent ceux de la session qui livre.
+
+**La décision.** Sept lectures, rien au oui, qui sortent sept routes des `aFaire` de la parité : `get_template_stats`
+(envois par modèle, facture de Meta par catégorie, marge de l'espace), `get_error_stats` (erreurs de Meta par code, par
+modèle et par campagne), `list_error_contacts` (les lignes du journal d'envoi d'un code), `get_team_performance`,
+`get_roi_stats`, `get_reachability_stats` et `get_audit_log`. Chacun passe par la fonction de sa route, extraite quand la
+logique vivait dans le handler (`statistiquesDesModeles`, `contactsDuCode`, `lireJournalAudit`), et par son même câblage
+(`depsStatistiques`, partagé par les routes et les outils). La fonction de chaque outil est celle que l'offre applique à
+sa route : aucun ne s'ouvre au Free, ce que seule une décision de produit ferait. Une borne que la route applique en
+coupant est un refus pour l'outil, annoncé dans son schéma.
+
+**La relecture indépendante : un rouge, corrigé, et six jaunes.** 🔴 `get_audit_log` ne demandait pas de personne : une
+clé `mcp:read` aurait lu, dans le détail du journal, l'adresse entière d'un webhook sortant (le jeton d'un Make ou d'un
+Zapier est dans son chemin), les clés d'API et leurs droits, les applications autorisées et les refus de connexion des
+administrateurs, tout ce que `list_webhook_endpoints`, `list_api_keys` et `list_authorized_apps` réservent à une personne.
+Il l'exige désormais ; le test, vu rouge sans le correctif, le rejoue par le serveur MCP avec une clé. Corrigés aussi :
+chaque sortie tient dans ce qu'un client MCP accepte (100 contacts d'un code au lieu de 200, environ 16 000 jetons ; 100
+entrées du journal, toute liste du détail de plus de 20 valeurs rendue par son nombre ; 20 lignes par code d'échec, le
+reste regroupé) ; la description de `get_template_stats` donne les trois causes d'une facture absente (Meta la refuse sur
+un compte que le client paie lui-même) et ce que comptent les envois ; le critère du monde ouvert est réécrit ; les trois
+lectures de modèles et d'échecs rejoignent les outils sans objet sur un numéro relié par l'application. Restent au
+`todo.md` : n'écrire que l'hôte d'une adresse de webhook dans le journal (les lignes déjà écrites gardent l'URL deux ans),
+et un test qui borne la taille de chaque sortie maximale.
+
+Preuves : 61 mutations nommées, toutes rouges, dont onze pour les correctifs de la relecture ; le test du rouge vu rouge
+sans son correctif. Dans la copie de l'implémenteur : typecheck et lint, l'auto-attaque, la suite racine entière avant la
+relecture puis les fichiers touchés après, et la suite de la console. Posée sur la 7f-2 : six conflits résolus à la main
+(le câblage des statistiques et celui de la médiathèque, déclarés au même endroit, gardés tous les deux ; la doc ; les
+compteurs). Les tarifs comptent 134 outils en Free, 225 dans les formules Pro et Business, 226 dans l'offre Entreprise.
+Aucune migration.
+L'essai réel suit le déploiement, sur la SANDBOX (315).
+
 ## 2026-12-01 : chaque vignette de l'Inbox dit son statut
 
 Demande de Julien : chaque ligne de la liste porte « À traiter », « Urgent », « Traité », « Signalé » ou « Archivé »,

@@ -5706,3 +5706,10 @@ Tools marked "OAuth connection required" act on behalf of a person: an API key d
 | get_campaign_stats | mcp:read | The period’s campaigns with their estimated cost, clicks and Meta errors, or one campaign’s funnel. |
 | get_ai_stats | mcp:read | AI agent figures: cost of agent turns on the credit, messages written by AI, requests opened for the team and actions triggered. |
 | get_revenue_stats | mcp:read | What your WhatsApp sends brought in on the Shopify store: gross revenue per currency, its proven part, the breakdown by source, and the checkouts reminded and recovered; test orders apart. |
+| get_template_stats | mcp:read | The templates sent over the period, with their category and sends, and what Meta billed: its total, the cost and volume per category, and the workspace margin. |
+| get_error_stats | mcp:read | Meta errors on the campaign sends of the period, by code, with their breakdown by template and campaign. |
+| list_error_contacts | mcp:read | The contacts reached by one Meta error code on the period’s campaigns: the number, the campaign and Meta’s answer. |
+| get_team_performance | mcp:read | The team’s response and resolution times: median and 90th percentile, requests resolved and still open, per day and per member. |
+| get_roi_stats | mcp:read | The return of WhatsApp sends on the Shopify store: what the levers cost against the revenue they brought in, the ROI per source and the two cumulative curves. |
+| get_reachability_stats | mcp:read | The WhatsApp reachability of shipped Shopify orders: delivered, contact deleted, no number, invalid number, pending or no deliverable message. |
+| get_audit_log | mcp:read OAuth connection required | The workspace audit log: who did what and when, filterable by target, text, author or number. |

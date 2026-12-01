@@ -318,8 +318,9 @@ describe('serveur MCP : autorisation', () => {
         envoyer: async () => { appels.push('envoyer'); return { ok: false, raison: 'refuse' }; },
       },
     });
-    // Ceux qu'une clé d'API atteint ; les autres exigent une personne, et passent par la même garde.
-    for (const nom of ['list_templates', 'get_template_status', 'get_message_status', 'get_campaign_stats']) {
+    // Ceux qu'une clé d'API atteint ; les autres exigent une personne, et passent par la même garde. Les chiffres des
+    // modèles et des échecs de campagne (B10, livraison 7f-1, relecture) en sont aussi.
+    for (const nom of ['list_templates', 'get_template_status', 'get_message_status', 'get_campaign_stats', 'get_template_stats', 'get_error_stats', 'list_error_contacts']) {
       const r = contenu(await server.inject({ method: 'POST', url: '/mcp', ...auth(CLE_TOUT), payload: appeler(nom, {}) }));
       expect(r.isError, nom).toBe(true);
       expect(r.texte, nom).toMatch(/application WhatsApp Business/);
@@ -850,9 +851,13 @@ describe('serveur MCP : cohérence du catalogue', () => {
     // Les modèles WhatsApp. Ceux d'e-mail (B10, livraison 7b, décision du 2026-11-30) ne partent que par le bloc « Envoi de
     // mail » d'un scénario publié, et changer ce qu'il envoie passe au oui : ils ont leurs tests,
     // `tests/mcp-email.test.ts` et `tests/mise-en-ligne-email.test.ts`.
-    // L'état des modèles que nomme un scénario (B10, livraison 7e-1) : une lecture, rien n'en part.
-    expect(noms.filter((n) => /template/i.test(n) && !/email/i.test(n)).sort())
-      .toEqual(['create_template', 'delete_template', 'get_scenario_templates', 'get_template_status', 'list_templates', 'send_template_to_contact', 'update_template']);
+    // L'état des modèles que nomme un scénario (B10, livraison 7e-1) : une lecture, rien n'en part. Les envois par modèle
+    // et la facture de Meta (B10, livraison 7f-1) : une lecture aussi.
+    expect(noms.filter((n) => /template/i.test(n) && !/email/i.test(n)).sort()).toEqual([
+      'create_template', 'delete_template', 'get_scenario_templates', 'get_template_stats', 'get_template_status', 'list_templates',
+      'send_template_to_contact', 'update_template',
+    ]);
+    expect(OUTILS.find((o) => o.nom === 'get_template_stats')!.scope).toBe('mcp:read');
     const envoi = OUTILS.find((o) => o.nom === 'send_template_to_contact')!;
     expect(envoi.exigePersonne).toBe(true);
     expect(envoi.entree.properties).not.toHaveProperty('recipients');
@@ -1126,13 +1131,18 @@ describe('serveur MCP : cohérence du catalogue', () => {
       activate_number: [true, false, true],
       contact_support: [true, false, true],
     });
-    // Une lecture ne touche personne hors de l'espace, à SIX exceptions nommées : `preview_site` va lire un site tiers,
+    // Une lecture ne touche personne hors de l'espace, à SEPT exceptions nommées : `preview_site` va lire un site tiers,
     // `preview_shopify_customers` les clients de la boutique chez Shopify (lot 3), `preview_shopify_order_history` ses
     // commandes (segments Shopify, lot 5), `get_account_status` relit le compte WhatsApp chez Meta (CSM, B7),
-    // `get_contact_report` demande à Meta les tarifs qui chiffrent les envois d'une fiche (CSM, B10), et `get_billing` lit
-    // les factures et le tarif chez Stripe (CSM, B10, livraison 6a).
+    // `get_contact_report` demande à Meta les tarifs qui chiffrent les envois d'une fiche (CSM, B10), `get_billing` lit
+    // les factures et le tarif chez Stripe (CSM, B10, livraison 6a), et `get_template_stats` rend la facture de Meta
+    // elle-même (CSM, B10, livraison 7f-1), quand `get_message_stats`, `get_campaign_stats` et `get_roi_stats` n'en tirent
+    // qu'une estimation, calculée chez nous depuis des tarifs en cache.
     const lecturesEnMondeOuvert = OUTILS.filter((x) => x.annotations.readOnlyHint && x.annotations.openWorldHint).map((o) => o.nom);
-    expect(lecturesEnMondeOuvert.sort()).toEqual(['get_account_status', 'get_billing', 'get_contact_report', 'preview_shopify_customers', 'preview_shopify_order_history', 'preview_site']);
+    expect(lecturesEnMondeOuvert.sort()).toEqual([
+      'get_account_status', 'get_billing', 'get_contact_report', 'get_template_stats', 'preview_shopify_customers',
+      'preview_shopify_order_history', 'preview_site',
+    ]);
   });
 
   it('🔴 readOnlyHint vaut exactement « le scope est mcp:read », et chaque écriture déclare destructiveHint et idempotentHint', () => {
@@ -1298,6 +1308,11 @@ const FONCTION_DES_OUTILS: Readonly<Record<string, string>> = {
   // Les chiffres du Pro (2026-10-13) : la fonction statistiques ; get_message_stats reste ouvert (l'essentiel en Free).
   // Ce que l'analyse a compris suit la fonction analyse (spec offres v2).
   get_campaign_stats: 'statistiques', get_conversation_insights: 'analyse', get_ai_stats: 'statistiques',
+  // Les chiffres du reste de la console (CSM, B10, livraison 7f-1) : la fonction que l'offre applique à leur route. Les
+  // statistiques par modèle, les échecs par code et le journal d'audit, la console (fermée en Free) ; la performance, le ROI
+  // et la joignabilité, les statistiques.
+  get_template_stats: 'console', get_error_stats: 'console', list_error_contacts: 'console', get_audit_log: 'console',
+  get_team_performance: 'statistiques', get_roi_stats: 'statistiques', get_reachability_stats: 'statistiques',
   // Les campagnes depuis l'assistant (2026-10-20) : la fonction qui garde les campagnes de la console.
   find_contacts: 'console', tag_contacts: 'console', prepare_campaign: 'console', launch_campaign: 'console',
   // Les freins et la reprise (2026-10-22) : la même offre que le lancement, comme dans la console.

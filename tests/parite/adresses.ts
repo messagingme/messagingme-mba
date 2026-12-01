@@ -328,7 +328,8 @@ export const ADRESSES: Readonly<Record<string, Decision>> = {
   'POST /contacts': enPartie(['create_contact'], 'le BSUID'),
   'POST /contacts/bulk': enPartie(['tag_contacts', 'set_contact_field'], 'l’opt-in, l’opt-out et le retrait d’étiquettes en masse'),
   'POST /contacts/export': humain('extraire des données personnelles dans un fichier : la personne coche chaque colonne, et le geste est tracé au journal'),
-  'GET /audit': aFaire('B10', 'chiffres : le journal d’audit'),
+  // Les chiffres (B10, livraison 7f-1) : le journal d'audit, par la MÊME lecture que Sécurité > Audit trails.
+  'GET /audit': outil('get_audit_log'),
   'GET /erreurs-livraison': outil('list_delivery_errors'),
   'GET /erreurs-systeme': outil('list_system_errors'),
   'POST /contacts/purge': outil('prepare_contacts_deletion', 'delete_contacts'),
@@ -336,22 +337,22 @@ export const ADRESSES: Readonly<Record<string, Decision>> = {
   // L'historique des réglages (historique)
   'GET /historique': outil('get_settings_history'),
 
-  // Les chiffres (stats)
+  // Les chiffres (stats) ; ceux de la livraison 7f-1 (B10) par les MÊMES fonctions que la route et son MÊME câblage.
   'GET /stats': outil('get_message_stats'),
   'GET /accueil/volumes': outil('get_message_stats'),
-  'GET /stats/templates': aFaire('B10', 'chiffres : les statistiques par modèle'),
+  'GET /stats/templates': outil('get_template_stats'),
   'GET /stats/campaign-funnel': outil('get_campaign_stats'),
-  'GET /stats/errors': aFaire('B10', 'chiffres : les échecs par code'),
-  'GET /stats/errors/:code/contacts': aFaire('B10', 'chiffres : les contacts touchés par un code d’échec'),
+  'GET /stats/errors': outil('get_error_stats'),
+  'GET /stats/errors/:code/contacts': outil('list_error_contacts'),
   'GET /stats/cost': outil('get_message_stats'),
   'GET /stats/cost/campaigns': outil('get_campaign_stats'),
   'GET /stats/cost/pubs': lot7('les publicités'),
   'GET /stats/cost/messages': outil('get_message_stats'),
   'GET /stats/cost/ia': outil('get_ai_stats'),
-  'GET /stats/performance': aFaire('B10', 'chiffres : la performance de l’équipe'),
+  'GET /stats/performance': outil('get_team_performance'),
   'GET /stats/ventes': outil('get_revenue_stats'),
-  'GET /stats/roi': aFaire('B10', 'chiffres : le ROI'),
-  'GET /stats/joignabilite': aFaire('B10', 'chiffres : la joignabilité des contacts'),
+  'GET /stats/roi': outil('get_roi_stats'),
+  'GET /stats/joignabilite': outil('get_reachability_stats'),
   'GET /stats/cost/campaigns/:campaignId': outil('get_campaign_stats'),
 
   // L'assistant de construction de l'agent IA (agentSetup)

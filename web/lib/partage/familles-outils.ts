@@ -51,5 +51,13 @@ export const FAMILLES_OUTILS: ReadonlyArray<{ readonly titre: string; readonly t
   { titre: 'Email', titreFr: 'E-mail', outils: ['list_email_accounts', 'update_email_account', 'delete_email_account', 'test_email_account', 'list_email_templates', 'create_email_template', 'update_email_template', 'delete_email_template'] },
   { titre: 'WhatsApp forms', titreFr: 'Formulaires WhatsApp', outils: ['list_whatsapp_forms', 'get_whatsapp_form', 'create_whatsapp_form', 'update_whatsapp_form', 'duplicate_whatsapp_form', 'refresh_whatsapp_forms', 'publish_whatsapp_form', 'delete_whatsapp_form'] },
   { titre: 'Automations', titreFr: 'Automations', outils: ['list_automations', 'create_automation', 'update_automation', 'delete_automation'] },
-  { titre: 'Statistics', titreFr: 'Chiffres', outils: ['get_message_stats', 'get_campaign_stats', 'get_ai_stats', 'get_revenue_stats'] },
+  {
+    titre: 'Statistics', titreFr: 'Chiffres',
+    outils: [
+      'get_message_stats', 'get_campaign_stats', 'get_ai_stats', 'get_revenue_stats',
+      // Les chiffres du reste de la console (B10, livraison 7f-1), le journal d'audit compris.
+      'get_template_stats', 'get_error_stats', 'list_error_contacts', 'get_team_performance', 'get_roi_stats',
+      'get_reachability_stats', 'get_audit_log',
+    ],
+  },
 ];

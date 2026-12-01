@@ -15,6 +15,10 @@ import { adresseOffre } from '../offres/refus';
 import type { BlocVentes, ChiffreVentes } from '../shopify/chiffre';
 import type { SourceVente } from '../shopify/attribution';
 import { NOM_DU_SCENARIO } from '../shopify/lignes';
+import { statistiquesDesModeles, type StatsRouteDeps } from '../http/stats';
+import type { Centiles, Qui } from '../stats/performance';
+import { PLAFOND_SOURCES_ROI, type PointRoi } from '../shopify/roi';
+import { BORNES_MODELE } from '../api/modele-meta';
 
 /** Le nom de l’automation Shopify d’une source de vente (décision 32 du menu « Scénario ») ; les autres n’en ont pas. */
 const AUTOMATION_DE_LA_SOURCE: Partial<Record<SourceVente, string>> = {
@@ -32,6 +36,9 @@ const AUTOMATION_DE_LA_SOURCE: Partial<Record<SourceVente, string>> = {
  * L'OFFRE : un espace sans la fonction `statistiques` (le Free) ne lit que l'essentiel de `get_message_stats`, sur la
  * fenêtre de sa conservation (30 jours) ; le découpage entre Pro et Entreprise se fait par la fonction de l'outil
  * (décision de Julien du 2026-10-13) : `get_conversation_insights` demande l'analyse, donc l'Entreprise (spec offres v2).
+ * Les chiffres de la livraison 7f-1 (lot 1 du CSM virtuel, B10) prennent la fonction que l'offre applique à leur route
+ * (`fonctionDesStatistiques`, puis la console fermée en Free) : `console` pour les statistiques par modèle et les échecs
+ * par code, `statistiques` pour la performance, le ROI et la joignabilité. Ils lisent le câblage de la route (`route`).
  */
 
 export interface DepsChiffresMcp {
@@ -57,6 +64,11 @@ export interface DepsChiffresMcp {
   getCoutIa(tenantId: string, range: DateRange): Promise<CoutIa>;
   /** Le chiffre d'affaires attribué (`chiffreVentes`), la MÊME lecture que Quantitatif > Shopify (plan 2026-10-30). */
   chiffreVentes(tenantId: string, range: DateRange): Promise<ChiffreVentes>;
+  /**
+   * Le câblage de la route des statistiques de la console, le MÊME objet (`src/index.ts`, B10, livraison 7f-1) : les
+   * statistiques par modèle, les échecs par code et leurs contacts, la performance de l'équipe, le ROI et la joignabilité.
+   */
+  route: StatsRouteDeps;
 }
 
 export const MAILLES = ['jour', 'semaine', 'mois'] as const;
@@ -176,6 +188,33 @@ function total(lignes: readonly LigneSerie[], colonne: string): number {
 function colonne(statuts: readonly StatutsModelesJour[], nom: keyof Omit<StatutsModelesJour, 'date'>): DailyPoint[] {
   return statuts.map((s) => ({ date: s.date, count: s[nom] }));
 }
+
+/** Le nom d'un modèle, facultatif : refusé s'il n'est pas un texte non vide de la longueur d'un nom de Meta, jamais coupé. */
+function nomDeModeleFacultatif(args: Record<string, unknown>): string | undefined {
+  const v = args.template_name;
+  if (v === undefined || v === null) return undefined;
+  if (typeof v !== 'string' || v === '' || v.length > BORNES_MODELE.nom) {
+    throw new RefusOutil(`paramètre « template_name » : le nom d’un modèle, ${BORNES_MODELE.nom} caractères au plus`, 'invalid_args');
+  }
+  return v;
+}
+
+/** Une médiane, un 90e centile et leur nombre de mesures, en millisecondes, comme la route les rend. */
+function centilesMs(c: Centiles) {
+  return { mediane_ms: c.mediane, p90_ms: c.p90, mesures: c.n };
+}
+
+/** Qui a répondu ou clos : un membre nommé, un membre supprimé depuis (`ancien`) ou un geste sans auteur (`automatique`). */
+function quiDuMembre(q: Qui) {
+  return q.genre === 'collaborateur' ? { genre: q.genre, user_id: q.userId, nom: q.nom } : { genre: q.genre };
+}
+
+/**
+ * Les lignes d'un code d'échec que `get_error_stats` rend, au plus : les plus touchées, le reste regroupé. Une ligne par
+ * modèle et par campagne, sans borne à la source : trois cents campagnes en échec feraient neuf cents lignes, au-delà du
+ * budget d'un client MCP (relecture de 7f-1).
+ */
+const LIGNES_PAR_CODE_MAX = 20;
 
 const A_SAVOIR_MODELES = [
   'envoyes : les modèles partis (marketing et utilitaires), comptés comme le tableau de bord de la console ; livres '
@@ -512,6 +551,251 @@ export const OUTILS_CHIFFRES: OutilMcp[] = [
           'commandes_de_test : la passerelle de test de Shopify, jamais comptée dans le chiffre.',
           'Sans boutique Shopify branchée, rien ne s’enregistre : avant de conclure à un chiffre nul, get_shopify_state dit si '
             + 'une boutique l’est.',
+        ],
+      };
+    },
+  },
+  {
+    ...ficheOutilMcp('get_template_stats'),
+    // La fonction effective de `/stats/templates` : ouverte à toutes les offres qui ont la console, fermée en Free.
+    fonction: 'console',
+    description:
+      'The templates sent over the period (default: the last 30 days), one line per template with its category and its '
+      + 'sends: campaigns, scenarios, Inbox, API and Claude, without the messages Meta does not bill after an ad click; a '
+      + 'send reported failed is left out for campaigns only. And what Meta billed the WhatsApp account over the period: '
+      + 'its total and, per pricing category, the cost and the volume Meta counted and the price per message that the '
+      + 'estimate of the Statistics screen uses. marge_pct is the margin that this estimate applies (100: none); Meta\'s '
+      + 'total never includes it. facture_meta is null when Meta does not give its invoice: it refuses this reading (code '
+      + '10) on a WhatsApp account that the client pays itself, the workspace has no WhatsApp account, or Meta does not '
+      + 'answer; the sends remain. The same figures as the console\'s Statistics screen. No personal data.',
+    // Le monde ouvert : l'outil rend la facture de Meta elle-même, ce que Meta a compté sur le compte. get_message_stats,
+    // get_campaign_stats et get_roi_stats ne rendent qu'une estimation, calculée chez nous depuis des tarifs gardés en cache.
+    annotations: { title: 'Read template figures', readOnlyHint: true, openWorldHint: true },
+    entree: { type: 'object', properties: { du: ENTREE_PERIODE.du!, au: ENTREE_PERIODE.au! }, additionalProperties: false },
+    async executer(deps, tenantId, args) {
+      const { range } = lirePeriode({ du: args.du, au: args.au });
+      const s = await statistiquesDesModeles(deps.chiffres.route, tenantId, range);
+      return {
+        periode: { du: range.from, au: range.to, fuseau: STATS_TZ },
+        modeles: s.breakdown.map((b) => ({ nom: b.name, categorie: b.category, envois: b.count })),
+        facture_meta: s.pricing === null ? null : {
+          devise: s.pricing.currency,
+          total: round2(s.pricing.totalCost),
+          par_categorie: Object.fromEntries(Object.entries(s.pricing.byCategory).map(([categorie, c]) => [categorie, {
+            cout: round2(c.cost), volume: c.volume, prix_par_message: prixUnitaire(c.ratePerMessage),
+          }])),
+        },
+        marge_pct: s.margeTemplate,
+        a_savoir: [
+          'modeles : les envois de modèles de la période, par nom et par catégorie : campagnes, scénarios, Inbox, API et '
+            + 'Claude, sans les conversations de test ni les messages que Meta ne facture pas après un clic sur une publicité. '
+            + 'Seul l’échec d’un envoi de campagne en est retiré : un modèle hors campagne refusé après coup reste compté. '
+            + 'categorie null : un envoi hors campagne sans catégorie connue.',
+          'facture_meta null : Meta ne donne pas sa facture. Il refuse cette lecture (code 10) sur un compte WhatsApp que le '
+            + 'client paie lui-même, l’espace n’a pas de compte WhatsApp, ou Meta ne répond pas ; les envois restent.',
+          'facture_meta : ce que Meta a compté sur le compte WhatsApp pour la période, tous modèles confondus. total et cout '
+            + 'sont les charges de Meta ; prix_par_message est le tarif moyen de la catégorie, marge de l’espace comprise pour '
+            + 'marketing et utility : celui que l’estimation de l’écran Statistiques multiplie par un volume.',
+          'marge_pct : la marge du coût estimé de l’écran Statistiques (100 : aucune). Cette estimation ne retombe jamais '
+            + 'exactement sur le total de Meta : c’est un volume multiplié par un tarif moyen.',
+        ],
+      };
+    },
+  },
+  {
+    ...ficheOutilMcp('get_error_stats'),
+    // La fonction effective de `/stats/errors` : le journal des erreurs, ouvert aux offres qui ont la console.
+    fonction: 'console',
+    description:
+      'The errors Meta returned on the campaign sends of the period (default: the last 30 days), by error code, the most '
+      + 'frequent first: each code with its total and its lines by template (modele) and by campaign (campaign_id, '
+      + `campagne), each with its count (n), the ${LIGNES_PAR_CODE_MAX} most hit lines of a code only: the rest is grouped `
+      + 'in autres (how many lines, how many errors), and tronque says a code was cut. '
+      + 'template_name narrows to the campaigns of one template. Only campaign sends carry an error code here: a failed '
+      + 'scenario or Inbox message is in list_delivery_errors. list_error_contacts lists the contacts behind one code. The '
+      + 'same counts as the error card of the console\'s Statistics screen. No personal data.',
+    annotations: { title: 'Read campaign errors by code', readOnlyHint: true, openWorldHint: false },
+    entree: {
+      type: 'object',
+      properties: {
+        du: ENTREE_PERIODE.du!, au: ENTREE_PERIODE.au!,
+        template_name: {
+          type: 'string', minLength: 1, maxLength: BORNES_MODELE.nom, description: 'A template name: only the errors of its campaigns.',
+        },
+      },
+      additionalProperties: false,
+    },
+    async executer(deps, tenantId, args) {
+      const { range } = lirePeriode({ du: args.du, au: args.au });
+      const modele = nomDeModeleFacultatif(args);
+      const lignes = await deps.chiffres.route.stats.getErrorBreakdown(tenantId, range, modele);
+      const parCode = new Map<number, { total: number; lignes: Array<{ modele: string | null; campaign_id: string; campagne: string; n: number }> }>();
+      for (const e of lignes) {
+        const c = parCode.get(e.code) ?? { total: 0, lignes: [] };
+        c.total += e.count;
+        // Une campagne RCS porte un nom de modèle vide, pas null.
+        c.lignes.push({ modele: e.templateName || null, campaign_id: e.campaignId, campagne: e.campaignName, n: e.count });
+        parCode.set(e.code, c);
+      }
+      const erreurs = [...parCode.entries()].sort((a, b) => b[1].total - a[1].total).map(([code, v]) => {
+        const triees = [...v.lignes].sort((a, b) => b.n - a.n);
+        const reste = triees.slice(LIGNES_PAR_CODE_MAX);
+        return {
+          code, total: v.total, lignes: triees.slice(0, LIGNES_PAR_CODE_MAX),
+          autres: reste.length === 0 ? null : { lignes: reste.length, n: reste.reduce((somme, l) => somme + l.n, 0) },
+        };
+      });
+      return {
+        periode: { du: range.from, au: range.to, fuseau: STATS_TZ },
+        modele: modele ?? null,
+        erreurs,
+        tronque: erreurs.some((e) => e.autres !== null),
+        a_savoir: [
+          'Les seules campagnes : leurs destinataires portent le code de Meta. Un message de scénario ou de l’Inbox en échec se '
+            + 'lit dans list_delivery_errors.',
+          `lignes : une par modèle et par campagne, les ${LIGNES_PAR_CODE_MAX} plus touchées d’un code ; autres : le reste, `
+            + 'regroupé (son nombre de lignes et d’erreurs), null sans reste. modele null : une campagne sans modèle (RCS).',
+          'list_error_contacts nomme les contacts touchés par un code, avec la réponse de Meta mot pour mot.',
+        ],
+      };
+    },
+  },
+  {
+    ...ficheOutilMcp('get_team_performance'),
+    fonction: 'statistiques',
+    description:
+      'The team\'s response and resolution times over the period (default: the last 30 days), as the console\'s Performance '
+      + 'screen shows them. A request opens when a robot (scenario, AI agent, Meta Business Agent) hands a conversation to '
+      + 'the team, or when a contact reopens a conversation the team still holds; its clock starts when the contact wrote. '
+      + 'Median and 90th percentile, in milliseconds, of the time to the first reply of a team member and of the time to '
+      + 'resolution, in the opening hours of the workspace (mode ouvre) or in plain time when it has none (mode brut); the '
+      + 'requests started, resolved, resolved without a reply, still open (whatever the period) and the oldest open one; '
+      + 'per day and per team member.',
+    annotations: { title: 'Read the team performance', readOnlyHint: true, openWorldHint: false },
+    entree: { type: 'object', properties: { du: ENTREE_PERIODE.du!, au: ENTREE_PERIODE.au! }, additionalProperties: false },
+    async executer(deps, tenantId, args) {
+      const { range } = lirePeriode({ du: args.du, au: args.au });
+      const p = await deps.chiffres.route.getPerformance(tenantId, range);
+      return {
+        periode: { du: range.from, au: range.to, fuseau: STATS_TZ },
+        mode: p.mode,
+        fuseau_de_l_espace: p.fuseau,
+        mesure_depuis: p.mesureDepuis,
+        demandes: p.demandes,
+        resolues: p.resolues,
+        resolues_sans_reponse: p.resoluesSansReponse,
+        ouvertes: p.ouvertes,
+        plus_ancienne_ouverte: p.plusAncienneOuverte,
+        reponse: centilesMs(p.reponse),
+        resolution: centilesMs(p.resolution),
+        par_jour: p.parJour.map((j) => ({
+          jour: j.jour, demandes: j.demandes, reponse_mediane_ms: j.reponseMediane, resolution_mediane_ms: j.resolutionMediane,
+        })),
+        par_membre: p.parCollaborateur.map((l) => ({
+          ...quiDuMembre(l.qui), reponses: l.reponses, reponse_mediane_ms: l.reponseMediane, closes: l.closes,
+          resolution_mediane_ms: l.resolutionMediane,
+        })),
+        a_savoir: [
+          'Une demande s’ouvre quand un robot passe la main à l’équipe, ou quand le contact rouvre une conversation que '
+            + 'l’équipe tient encore ; son chrono part quand le contact a écrit. Sa réponse : le premier message d’un membre de '
+            + 'l’équipe ; sa fin : Traité, archivée, ou rendue à un robot.',
+          'Durées en millisecondes ; null : aucune mesure. mode ouvre : en heures d’ouverture de l’espace (fuseau_de_l_espace) ; '
+            + 'mode brut : l’espace n’en a aucune d’exploitable, en temps continu.',
+          'demandes, resolues et resolues_sans_reponse portent sur les demandes commencées dans la période ; ouvertes et '
+            + 'plus_ancienne_ouverte, sur toutes celles encore ouvertes, quelle que soit la période. resolues_sans_reponse : '
+            + 'closes sans réponse d’un membre, hors du temps de résolution.',
+          'par_jour : les jours qui ont au moins une demande. par_membre : collaborateur (un membre nommé, ses demandes '
+            + 'répondues en premier et closes), ancien (un membre supprimé depuis) ou automatique (un geste sans auteur : délai '
+            + 'de reprise, scénario, API).',
+          'mesure_depuis : aucune demande antérieure n’est comptée.',
+        ],
+      };
+    },
+  },
+  {
+    ...ficheOutilMcp('get_roi_stats'),
+    fonction: 'statistiques',
+    description:
+      'The return of the WhatsApp sends on the Shopify store over the period (default: the last 30 days), as the console\'s '
+      + 'Shopify statistics show it: what the levers cost (campaigns, Shopify automations, scenarios, AI agent, Meta Business '
+      + 'Agent; a message at '
+      + 'its real cost on the credit line, otherwise at the estimated prices of the Statistics screen) against the gross '
+      + 'revenue attributed to them (the rule of get_revenue_stats), the ROI in percent, per source, and the two cumulative '
+      + 'series (revenue and cost) per maille for a chart. A cost in another currency than the store\'s is returned apart, '
+      + 'never added. Without a connected Shopify store, nothing is recorded (get_shopify_state).',
+    annotations: { title: 'Read the return of WhatsApp sends', readOnlyHint: true, openWorldHint: false },
+    entree: { type: 'object', properties: { ...ENTREE_PERIODE }, additionalProperties: false },
+    async executer(deps, tenantId, args) {
+      const { range, maille } = lirePeriode(args);
+      const roi = await deps.chiffres.route.getRoiVentes(tenantId, range);
+      // Deux cumuls : la valeur d'une maille est celle de son dernier jour, prise telle quelle (le chiffre reste du texte).
+      const serie = new Map<string, PointRoi>();
+      for (const pt of roi.serie) serie.set(cleDeMaille(pt.jour, maille), pt);
+      return {
+        periode: { du: range.from, au: range.to, maille, fuseau: STATS_TZ },
+        devise: roi.devise,
+        depense: roi.depense,
+        ramene: roi.ramene,
+        prouve: roi.prouve,
+        roi_pct: roi.roiPct,
+        ia: roi.ia,
+        estime: roi.estime,
+        partiel: roi.partiel,
+        autres_devises: roi.autresDevises,
+        sources: roi.sources.map((s) => ({
+          source: s.source, automation: AUTOMATION_DE_LA_SOURCE[s.source] ?? null, campagne_id: s.campaignId, nom: s.nom,
+          cout: s.cout, brut: s.brut, roi_pct: s.roiPct, partiel: s.partiel,
+        })),
+        autres_sources: roi.autres,
+        serie: [...serie.entries()].map(([periode, pt]) => ({ periode, chiffre_cumule: pt.chiffreCumule, cout_cumule: pt.coutCumule })),
+        a_savoir: [
+          'depense, ia et les coûts : des nombres, dans la devise du ROI (celle de la boutique) ; ramene et prouve : le chiffre '
+            + 'brut attribué, en texte décimal, comme get_revenue_stats. autres_devises : des coûts dans une autre devise, '
+            + 'jamais additionnés.',
+          'roi_pct : (ramené - dépensé) / dépensé, en pourcentage arrondi ; null quand rien n’a coûté sur la période.',
+          'estime : une part du coût est une estimation (tarifs de Meta, prix de la grille) ; partiel : des messages n’ont '
+            + 'pas pu être chiffrés (un e-mail, une catégorie ou un tarif inconnus), le coût est alors un plancher.',
+          'ia : la part de l’IA dans depense (les tours d’agent IA, au prix débité sur le crédit IA de l’espace).',
+          `sources : les ${PLAFOND_SOURCES_ROI} plus coûteuses (cout null : rien de chiffrable), chacune avec ce qu’elle a `
+            + 'ramené ; autres_sources : le reste, regroupé (leur nombre et leur coût), null sans reste.',
+          'serie : les deux cumuls depuis le début de la période, à la valeur du dernier jour de chaque maille.',
+        ],
+      };
+    },
+  },
+  {
+    ...ficheOutilMcp('get_reachability_stats'),
+    fonction: 'statistiques',
+    description:
+      'The WhatsApp reachability of the Shopify orders shipped over the period (by shipping date, Paris time; default: the '
+      + 'last 30 days), as the console\'s Shopify statistics show it: the real orders shipped, the order confirmations and '
+      + 'shipping updates delivered or read, and the orders split into parts that never overlap and add up to the orders '
+      + 'shipped: delivered (a message delivered or read), contact deleted, without a number, invalid or landline number, '
+      + 'pending (a message still on its way) and without a deliverable message (none sent, or all failed: automation off, '
+      + 'pause, STOP, final failure). Test orders are counted apart. Without a connected Shopify store, nothing is recorded '
+      + '(get_shopify_state).',
+    annotations: { title: 'Read the reachability of shipped orders', readOnlyHint: true, openWorldHint: false },
+    entree: { type: 'object', properties: { du: ENTREE_PERIODE.du!, au: ENTREE_PERIODE.au! }, additionalProperties: false },
+    async executer(deps, tenantId, args) {
+      const { range } = lirePeriode({ du: args.du, au: args.au });
+      const j = await deps.chiffres.route.getJoignabilite(tenantId, range);
+      return {
+        periode: { du: range.from, au: range.to, fuseau: STATS_TZ },
+        commandes_expediees: j.expediees,
+        messages_livres: j.messagesLivres,
+        parts: {
+          livrees: j.livrees, contact_supprime: j.supprimees, sans_numero: j.sansNumero, numero_invalide: j.invalides,
+          en_attente: j.enAttente, sans_message_livrable: j.pasLivrable ?? 0,
+        },
+        commandes_de_test_expediees: j.testExpediees,
+        a_savoir: [
+          'Les commandes réelles expédiées de la période, à leur date d’expédition (jour de Paris), une commande en plusieurs '
+            + 'colis comptant une fois. Les parts ne se recouvrent pas, la première qui s’applique gagne, et leur somme vaut '
+            + 'commandes_expediees.',
+          'messages_livres : les confirmations et avis d’expédition livrés ou lus de ces commandes ; il peut dépasser livrees.',
+          'contact_supprime : un échec 131026 dont la fiche a été supprimée ; sans_message_livrable : aucun message parti, ou '
+            + 'tous en échec (automation éteinte, pause, STOP, échec définitif).',
+          'commandes_de_test_expediees : la passerelle de test de Shopify, jamais dans les parts.',
         ],
       };
     },

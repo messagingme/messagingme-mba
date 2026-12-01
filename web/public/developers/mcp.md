@@ -400,3 +400,10 @@ Les outils marqués « connexion OAuth requise » agissent au nom d’une person
 | get_campaign_stats | mcp:read | Les campagnes de la période avec leur coût estimé, leurs clics et les erreurs de Meta, ou l’entonnoir d’une campagne. |
 | get_ai_stats | mcp:read | Les chiffres des agents IA : coût des tours d’agent sur le crédit, messages écrits par l’IA, demandes ouvertes pour l’équipe et actions déclenchées. |
 | get_revenue_stats | mcp:read | Ce que vos envois WhatsApp ont rapporté sur la boutique Shopify : le chiffre brut par devise, sa part prouvée, le détail par source, et les paniers relancés et récupérés ; les commandes de test à part. |
+| get_template_stats | mcp:read | Les modèles envoyés sur la période, avec leur catégorie et leurs envois, et ce que Meta a facturé : son total, le coût et le volume par catégorie, et la marge de l’espace. |
+| get_error_stats | mcp:read | Les erreurs de Meta sur les envois de campagne de la période, par code, avec leur détail par modèle et par campagne. |
+| list_error_contacts | mcp:read | Les contacts touchés par un code d’erreur de Meta sur les campagnes de la période : le numéro, la campagne et la réponse de Meta. |
+| get_team_performance | mcp:read | Le temps de réponse et de résolution de l’équipe : médiane et 90e centile, demandes résolues et encore ouvertes, par jour et par membre. |
+| get_roi_stats | mcp:read | Le retour des envois WhatsApp sur la boutique Shopify : ce que les leviers ont coûté en face du chiffre qu’ils ont ramené, le ROI par source et les deux courbes cumulées. |
+| get_reachability_stats | mcp:read | La joignabilité WhatsApp des commandes Shopify expédiées : livrées, contact supprimé, sans numéro, numéro invalide, en attente ou sans message livrable. |
+| get_audit_log | mcp:read connexion OAuth requise | Le journal d’audit de l’espace : qui a fait quoi et quand, filtrable par cible, texte, auteur ou numéro. |

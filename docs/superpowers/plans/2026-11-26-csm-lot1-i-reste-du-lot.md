@@ -235,6 +235,32 @@ notre adresse ; un fichier qui sert ne se retire pas. Supprimer une bulle, `dele
 ouvert à toutes les offres comme l'écran Widgets. Le nom de l'espace dans `get_setup_state`, les heures d'ouverture par
 `get_business_hours`, le rattachement des variables dans `get_template_status`. Le rejeu des échecs,
 `replay_failed_deliveries`, au nom d'une personne et sous le plafond coûteux, comme le rejeu d'un envoi et sa route.
+Pour 7f-1 (2026-12-01) : les chiffres de 7f, sa partie Shopify restant à faire. Sept lectures, rien au oui : aucune
+n'écrit ni n'envoie. Chaque outil passe par la fonction de sa route, extraite quand la logique vivait dans le handler
+(`statistiquesDesModeles` et `contactsDuCode` de `src/http/stats.ts`, `lireJournalAudit` de `src/http/contacts.ts`, les
+routes répondant comme avant), et par son MÊME câblage : celui des routes de statistiques devient un objet
+(`depsStatistiques`, `src/index.ts`) que les outils reprennent tel quel (`chiffres.route`), et le journal d'audit est le
+même dépôt (`compte.journal`). Les agrégats entrent dans `src/mcp/outils-chiffres.ts` (`get_template_stats`,
+`get_error_stats`, `get_team_performance`, `get_roi_stats`, `get_reachability_stats`) ; les contacts d'un code d'échec
+(`list_error_contacts`) rejoignent `list_delivery_errors`, et le journal d'audit (`get_audit_log`) les outils du compte,
+parce qu'ils nomment des personnes. `list_error_contacts` n'exige pas de personne : il rend les lignes que
+`list_delivery_errors` rend déjà à une clé. 🔴 `get_audit_log`, si (corrigé à la relecture) : les détails du journal gardent
+l'adresse entière d'un webhook sortant (`evenements.adresse_creee`, le jeton d'un Make ou d'un Zapier est dans son
+chemin), les clés d'API et leurs droits, les applications autorisées, les refus de connexion et de second facteur des
+administrateurs, les adresses d'anciens membres et des exploitants : ce que `list_webhook_endpoints`, `list_api_keys` et
+`list_authorized_apps` réservent à une personne, qu'une clé aurait lu par ce détour. La fonction de chaque outil est celle
+que l'offre applique à sa route (`fonctionDesStatistiques`, puis la console fermée en Free) : `console` pour les modèles,
+les échecs, leurs contacts et le journal, `statistiques` pour la performance, le ROI et la joignabilité ; aucun ne s'ouvre
+au Free, ce que seule une décision de produit ferait (comme pour `get_message_stats`). Les modèles, les échecs et leurs
+contacts sont sans objet sur la filière application, comme `get_campaign_stats`. Une borne que la route applique en
+coupant (une liste de 200 valeurs, un filtre de 120 caractères) est un refus pour l'outil, annoncé dans son schéma ; et
+chaque sortie tient dans le budget d'un client MCP (relecture) : 100 contacts d'un code (la route en montre 200), 100
+entrées du journal dont chaque liste du détail de plus de 20 valeurs n'est rendue que par son nombre, 20 lignes par code
+d'échec, le reste regroupé. `get_template_stats` est une lecture en monde ouvert : il rend la facture de Meta elle-même,
+quand les autres chiffres n'en tirent qu'une estimation, depuis des tarifs en cache. Le ROI rend sa série à la maille des
+autres chiffres (le dernier jour de chaque maille, ses cumuls tels quels). L'essai réel, sur la SANDBOX : demander à
+Claude les sept lectures sur une même période et les comparer aux écrans de la console (Quantitatif, Sécurité > Audit
+trails), le journal d'audit refusé à une clé.
 
 Chaque livraison a sa relecture indépendante, ses mutations, son déploiement et la note de version du plugin.
 

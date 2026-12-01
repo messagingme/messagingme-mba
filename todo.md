@@ -371,6 +371,18 @@ hook local : seul un gitleaks lancé à la main avant le push les couvre. Correc
   `delete_media` le dit à Claude. Correctif : marquer ces dépôts (une colonne, ou un lieu `modele`) et les compter dans
   `utilisations`.
 
+## 🟡 CSM virtuel, lot I (B10, livraison 7f-1, les chiffres depuis Claude) : ce qui reste de la relecture (2026-12-01, un rouge corrigé avant de pousser)
+
+- **L'adresse entière d'un webhook sortant est écrite au journal d'audit** (`evenements.adresse_creee`, par
+  `src/http/evenements.ts`, `src/http/v1-webhooks.ts` et `src/mcp/outils-evenements.ts`) : le jeton d'un Make ou d'un
+  Zapier est dans son chemin. `get_audit_log` est réservé à une personne depuis la relecture, mais n'en écrire que l'hôte
+  change ce que montre Sécurité > Audit trails (à décider) et ne suffit pas seul : les lignes déjà écrites gardent l'URL
+  deux ans, la conservation du journal. Décider l'écriture neuve et le sort des lignes existantes ensemble.
+- **Un test qui borne la taille de chaque sortie maximale des outils MCP**, sérialisée comme le serveur, sous le budget
+  d'un client MCP. La relecture de 7f-1 l'a mesurée à la main (`list_error_contacts` à 200 lignes, environ 30 000 jetons ;
+  `get_audit_log` à 200 entrées ; `get_error_stats` sur 300 campagnes) et les bornes de 7f-1 sont posées outil par outil ;
+  ce test les tiendrait toutes, celles des autres outils comprises.
+
 ## 🟡 CSM virtuel, lot I (B10, livraison 7e-1, l'éditeur de scénario depuis Claude) : ce qui reste de la relecture (2026-12-01, aucun rouge)
 
 - **L'essai d'une Fonction JS par la console** (`POST /workflows/js-test`) bloque jusqu'à 200 ms la boucle de l'API à

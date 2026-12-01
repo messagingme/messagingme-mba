@@ -849,6 +849,8 @@ export const mcpOffreInerte: Pick<DepsMcp, 'offre' | 'offres' | 'cles' | 'compte
       audit: neDevraitPasEtreAppelee('compte.equipe.audit'),
     },
     numero: { bilanDeconnexion: neDevraitPasEtreAppelee('compte.numero.bilanDeconnexion'), numeroDeLEspace: neDevraitPasEtreAppelee('compte.numero.numeroDeLEspace') },
+    // Le journal d'audit (B10, livraison 7f-1) : son outil a son fichier, `tests/mcp-chiffres-console.test.ts`.
+    journal: { list: neDevraitPasEtreAppelee('compte.journal.list') },
   },
   cles: {
     cles: { creerSousPlafond: neDevraitPasEtreAppelee('cles.creerSousPlafond') },
@@ -1098,6 +1100,36 @@ export const mcpChiffresInertes: Pick<DepsMcp, 'chiffres'> = {
       rcs: { simple: 0, conversationnel: 0, cout: 0 }, total: 0, currency: null, nonChiffrables: 0, sansCategorie: 0, sansTarif: 0,
     }),
     chiffreVentes: neDevraitPasEtreAppelee('chiffres.chiffreVentes'),
+    // Le câblage de la route des statistiques (B10, livraison 7f-1) : ses outils ont leur fichier, `tests/mcp-chiffres-console.test.ts`.
+    route: {
+      stats: {
+        getDashboard: neDevraitPasEtreAppelee('chiffres.route.getDashboard'),
+        getTemplateBreakdown: neDevraitPasEtreAppelee('chiffres.route.getTemplateBreakdown'),
+        getCampaignFunnel: neDevraitPasEtreAppelee('chiffres.route.getCampaignFunnel'),
+        getErrorBreakdown: neDevraitPasEtreAppelee('chiffres.route.getErrorBreakdown'),
+        volumesParCanal: neDevraitPasEtreAppelee('chiffres.route.volumesParCanal'),
+      },
+      conversationStats: {
+        getSummary: neDevraitPasEtreAppelee('chiffres.route.getSummary'),
+        listAnalyzed: neDevraitPasEtreAppelee('chiffres.route.listAnalyzed'),
+        getNuageQualitatif: neDevraitPasEtreAppelee('chiffres.route.getNuageQualitatif'),
+        joursAnalyse: neDevraitPasEtreAppelee('chiffres.route.joursAnalyse'),
+      },
+      getPricing: neDevraitPasEtreAppelee('chiffres.route.getPricing'),
+      margeTemplate: neDevraitPasEtreAppelee('chiffres.route.margeTemplate'),
+      getErrorContacts: neDevraitPasEtreAppelee('chiffres.route.getErrorContacts'),
+      getCostSeries: neDevraitPasEtreAppelee('chiffres.route.getCostSeries'),
+      getCoutParCampagne: neDevraitPasEtreAppelee('chiffres.route.getCoutParCampagne'),
+      getCoutParPub: neDevraitPasEtreAppelee('chiffres.route.getCoutParPub'),
+      getCoutMessages: neDevraitPasEtreAppelee('chiffres.route.getCoutMessages'),
+      getCoutIa: neDevraitPasEtreAppelee('chiffres.route.getCoutIa'),
+      getDetailCoutCampagne: neDevraitPasEtreAppelee('chiffres.route.getDetailCoutCampagne'),
+      getWorkflowNodeCounts: neDevraitPasEtreAppelee('chiffres.route.getWorkflowNodeCounts'),
+      getPerformance: neDevraitPasEtreAppelee('chiffres.route.getPerformance'),
+      getVentes: neDevraitPasEtreAppelee('chiffres.route.getVentes'),
+      getRoiVentes: neDevraitPasEtreAppelee('chiffres.route.getRoiVentes'),
+      getJoignabilite: neDevraitPasEtreAppelee('chiffres.route.getJoignabilite'),
+    },
   },
 };
 

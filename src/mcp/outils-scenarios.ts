@@ -3,7 +3,12 @@ import {
   MAX_REPONSES_RAPIDES, MAX_TEXTE_REPONSE_RAPIDE, TEXTE_MAX_AVEC_FICHIER_OU_BOUTON, TEXTE_MAX_SIMPLE,
 } from '../../web/lib/partage/message-rapide';
 import type { AnnotationsMcp, OutilMcp, ProprieteEntree } from './outils';
-import { RefusOutil, entierBorne, refusDuCoeur, texteObligatoire } from './saisie';
+import { RefusOutil, entierBorne, limiteEntiere, refusDuCoeur, texteObligatoire } from './saisie';
+import { ENTREE_PERIODE, lirePeriode } from './outils-chiffres';
+import { CODE_ERREUR_MAX, LISTE_FILTRE_MAX, contactsDuCode } from '../http/stats';
+import { estUuid } from '../http/scope';
+import { STATS_TZ } from '../stats/range';
+import { BORNES_MODELE } from '../api/modele-meta';
 import { newTestToken, waMeTestLink } from '../workflow/test-token';
 import { PARCOURS_MAX, PASSAGES_MAX, type LecteurDeroule } from '../workflow/deroule.pg';
 import type { PgErreursLivraisonStore } from '../ops/erreurs-livraison.pg';
@@ -48,7 +53,8 @@ export interface DepsScenariosMcp {
 
 /**
  * Les journaux d'erreurs lus par Claude : 100 lignes au plus (écrit aussi en clair dans `entierBorne`, que le test des
- * bornes lit et compare au schéma), et les 10 dernières erreurs d'un contact dans son déroulé.
+ * bornes lit et compare au schéma), les contacts d'un code d'échec compris (la route en montre 200, au-delà du budget d'un
+ * client MCP : relecture de 7f-1), et les 10 dernières erreurs d'un contact dans son déroulé.
  */
 const ERREURS_MAX = 100;
 const ERREURS_DU_CONTACT = 10;
@@ -62,6 +68,19 @@ function rechercheFacultative(args: Record<string, unknown>, cle: string): strin
     throw new RefusOutil(`paramètre « ${cle} » : un texte de ${RECHERCHE_ERREURS_MAX} caractères au plus`, 'invalid_args');
   }
   return v.trim();
+}
+
+/**
+ * Une liste facultative d'un filtre de `list_error_contacts`, dédupliquée : refusée au-delà de `LISTE_FILTRE_MAX` valeurs ou
+ * sur une valeur mal formée, jamais coupée en silence (la route, qui lit du CSV, coupe au-delà).
+ */
+function listeDuFiltre(args: Record<string, unknown>, cle: string, valide: (v: unknown) => v is string, quoi: string): string[] {
+  const v: unknown = args[cle];
+  if (v === undefined || v === null) return [];
+  if (!Array.isArray(v) || v.length > LISTE_FILTRE_MAX || !v.every(valide)) {
+    throw new RefusOutil(`paramètre « ${cle} » : une liste de ${LISTE_FILTRE_MAX} ${quoi} au plus`, 'invalid_args');
+  }
+  return [...new Set(v)];
 }
 
 const lecture = (title: string): AnnotationsMcp => ({ title, readOnlyHint: true, openWorldHint: false });
@@ -417,6 +436,49 @@ export const OUTILS_SCENARIOS: OutilMcp[] = [
         ...(q ? { q } : {}), ...(telephone ? { telephone } : {}), ...(typeof code === 'number' ? { code } : {}),
       });
       return { erreurs };
+    },
+  },
+  {
+    // Les contacts derrière un code de `get_error_stats` (B10, livraison 7f-1), par la fonction de la route de la console
+    // (`contactsDuCode`) et son câblage (`chiffres.route`). Les mêmes lignes que `list_delivery_errors`, sans personne
+    // exigée comme lui ; la fonction de sa route, la console.
+    ...ficheOutilMcp('list_error_contacts'),
+    fonction: 'console',
+    description: 'The contacts reached by one Meta error code on the campaign sends of the period (default: the last 30 '
+      + 'days; get_error_stats gives the codes), newest first: each failure with the number called, the contact (id, name), '
+      + 'the campaign, Meta\'s message, its origin (envoi: refused at sending; livraison: sent, then reported failed) and '
+      + `its time. campaign_ids or template_names narrow to some campaigns or templates. ${ERREURS_MAX} at most: tronque says `
+      + 'the list was cut. The same list as the console\'s Statistics screen when a code is opened.',
+    annotations: lecture('List the contacts of an error code'),
+    entree: {
+      type: 'object',
+      properties: {
+        code: { type: 'integer', minimum: 0, maximum: CODE_ERREUR_MAX, description: 'A Meta error code, as get_error_stats returns it (131049...).' },
+        du: ENTREE_PERIODE.du!, au: ENTREE_PERIODE.au!,
+        campaign_ids: {
+          type: 'array', items: { type: 'string', format: 'uuid' }, maxItems: LISTE_FILTRE_MAX,
+          description: 'Only these campaigns (their campaign_id, from get_error_stats or list_campaigns).',
+        },
+        template_names: {
+          type: 'array', items: { type: 'string', minLength: 1, maxLength: BORNES_MODELE.nom }, maxItems: LISTE_FILTRE_MAX,
+          description: 'Only the campaigns of these templates.',
+        },
+      },
+      required: ['code'],
+      additionalProperties: false,
+    },
+    async executer(deps, tenantId, args) {
+      const code = limiteEntiere(args.code, 'code', 0, CODE_ERREUR_MAX);
+      const { range } = lirePeriode({ du: args.du, au: args.au });
+      const campaignIds = listeDuFiltre(args, 'campaign_ids', estUuid, 'identifiants de campagne');
+      const templateNames = listeDuFiltre(
+        args, 'template_names', (v): v is string => typeof v === 'string' && v !== '' && v.length <= BORNES_MODELE.nom, 'noms de modèle',
+      );
+      return {
+        periode: { du: range.from, au: range.to, fuseau: STATS_TZ },
+        code,
+        ...await contactsDuCode(deps.chiffres.route, tenantId, range, code, { campaignIds, templateNames }, ERREURS_MAX),
+      };
     },
   },
   {

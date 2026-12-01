@@ -296,6 +296,33 @@ export async function exporterHistorique(
   return { sends };
 }
 
+/**
+ * La longueur d'un filtre du journal d'audit, au plus : la route coupe au-delà, l'outil MCP `get_audit_log` refuse (B10,
+ * livraison 7f-1).
+ */
+export const FILTRE_JOURNAL_MAX = 120;
+
+/** Les filtres du journal d'audit, tels que la route les reçoit dans sa requête : non fiables. */
+export interface FiltreDuJournal { limit?: unknown; targetId?: unknown; q?: unknown; acteur?: unknown; telephone?: unknown }
+
+/**
+ * Le journal d'audit de l'espace, du plus récent au plus ancien, lu comme l'écran Sécurité > Audit trails. Partagée par
+ * `GET .../audit` et l'outil `get_audit_log` (B10, livraison 7f-1). Un filtre vide n'est pas transmis : une chaîne vide
+ * chercherait « contient rien », donc tout.
+ */
+export function lireJournalAudit(journal: ContactsRouteDeps['journal'], tenant: string, q: FiltreDuJournal): Promise<AuditEntry[]> {
+  const limit = Number.isFinite(Number(q.limit)) ? Number(q.limit) : undefined;
+  const texte = (v: unknown): string | undefined => (typeof v === 'string' && v.trim() !== '' ? v.trim().slice(0, FILTRE_JOURNAL_MAX) : undefined);
+  const targetId = texte(q.targetId);
+  return journal.list(tenant, {
+    ...(limit !== undefined ? { limit } : {}),
+    ...(targetId ? { targetId } : {}),
+    ...(texte(q.q) ? { q: texte(q.q)! } : {}),
+    ...(texte(q.acteur) ? { acteur: texte(q.acteur)! } : {}),
+    ...(texte(q.telephone) ? { telephone: texte(q.telephone)! } : {}),
+  });
+}
+
 export function registerContacts(app: FastifyInstance, deps: ContactsRouteDeps, garde: Guard, gardeEncadrement: Guard, limiteCouteuse?: PreHandler): void {
   const opts = { preHandler: garde };
   /**
@@ -520,18 +547,7 @@ export function registerContacts(app: FastifyInstance, deps: ContactsRouteDeps, 
    */
   app.get('/tenants/:tenantId/audit', optsEncadrement, async (req, reply) => {
     const tenant = espaceVerifie(req);
-    const q = (req.query ?? {}) as { limit?: unknown; targetId?: unknown; q?: unknown; acteur?: unknown; telephone?: unknown };
-    const limit = Number.isFinite(Number(q.limit)) ? Number(q.limit) : undefined;
-    const texte = (v: unknown): string | undefined => (typeof v === 'string' && v.trim() !== '' ? v.trim().slice(0, 120) : undefined);
-    const targetId = texte(q.targetId);
-    const entries = await deps.journal.list(tenant, {
-      ...(limit !== undefined ? { limit } : {}),
-      ...(targetId ? { targetId } : {}),
-      ...(texte(q.q) ? { q: texte(q.q)! } : {}),
-      ...(texte(q.acteur) ? { acteur: texte(q.acteur)! } : {}),
-      ...(texte(q.telephone) ? { telephone: texte(q.telephone)! } : {}),
-    });
-    return reply.code(200).send({ entries });
+    return reply.code(200).send({ entries: await lireJournalAudit(deps.journal, tenant, (req.query ?? {}) as FiltreDuJournal) });
   });
 
   /**

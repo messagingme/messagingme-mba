@@ -89,7 +89,7 @@ import { PgPremiersMessages } from './application/premier-message.pg';
 import { traiterRapportRcs } from './rcs/rapport-livraison';
 import { traiterMessageEntrantRcs } from './rcs/message-entrant';
 import { envoyerRcsLibre, phraseOperateur, type DepsRcsLibre } from './rcs/envoyer-libre';
-import { PLAFOND_CONTACTS_ERREUR } from './http/stats';
+import { PLAFOND_CONTACTS_ERREUR, type StatsRouteDeps } from './http/stats';
 import { viderVersLaBase } from './ops/pool-attentes.pg';
 import { viderLatencesVersLaBase } from './ops/latence-http.pg';
 import { nomDeCopie } from './ops/nom-copie';
@@ -2311,6 +2311,53 @@ async function main(): Promise<void> {
     lire: (tenant, code) => rcsMediaStore.lireDeLEspace(tenant, code),
   } satisfies RcsMediaRouteDeps;
 
+  /**
+   * Les statistiques de la console (lot 1 du CSM virtuel, B10, livraison 7f-1) : UN câblage pour ses routes et les outils de
+   * chiffres de Claude (`chiffres.route`), les dépôts passés entiers (leurs méthodes lisent `this`).
+   */
+  const depsStatistiques = {
+    stats: statsStore,
+    conversationStats: conversationStatsStore,
+    // Les lectures de coût : `src/stats/chiffrage.ts`. `margeTemplate` ne lit pas l'espace (une seule grille
+    // pour tous), le contrat de la route le garde.
+    margeTemplate: chiffrage.margeTemplate,
+    getPricing: chiffrage.getPricing,
+    getCostSeries: chiffrage.getCostSeries,
+    getCoutParCampagne: chiffrage.getCoutParCampagne,
+    // Les publicités Click-to-WhatsApp, à côté des campagnes push : la devise est celle du compte publicitaire.
+    getCoutParPub: async (tenant, range, o) => {
+      const [lignes, connexion] = await Promise.all([publicites.coutParPub(tenant, range, o), connexionsPub.lire(tenant)]);
+      return { currency: connexion?.devise ?? null, lignes };
+    },
+    getCoutMessages: chiffrage.getCoutMessages,
+    getCoutIa: chiffrage.getCoutIa,
+    getDetailCoutCampagne: chiffrage.getDetailCoutCampagne,
+    getWorkflowNodeCounts: chiffrage.getWorkflowNodeCounts,
+    // Quantitatif > Performance : les demandes de la base, les durées en heures d'ouverture de L'ESPACE (ses
+    // réglages, défauts du serveur compris, ceux que l'écran Paramètres lui montre).
+    getPerformance: (tenant, range) => lirePerformance(
+      { demandes: (t, r) => performanceStore.lire(t, r), reglages: (t) => settingsStore.horairesEffectifs(t) },
+      tenant, range,
+    ),
+    // Quantitatif > Shopify : la lecture partagée avec l'outil MCP et la page Shopify (plan 2026-10-30).
+    getVentes: lireChiffreVentes,
+    getRoiVentes: lireRoiVentes,
+    getJoignabilite: (tenant, range) => joignabiliteStore.lire(tenant, range),
+    // Le même journal que l'écran d'exploitation (`/parametres`), avec le code et la plage en filtre : deux
+    // requêtes sur des populations voisines feraient se contredire deux écrans de même titre.
+    getErrorContacts: (tenant, range, code, filter) => erreursLivraison.lister(tenant, {
+      code,
+      from: range.from,
+      to: range.to,
+      ...filter,
+      // Les seules campagnes : le compteur cliqué (`getErrorBreakdown`) ne compte qu'elles. Sans ce filtre,
+      // un « 12 » ouvrirait aussi les messages libres du même code.
+      campagnesSeulement: true,
+      // Une ligne de plus que le plafond : c'est ainsi que la route sait qu'elle tronque, et le dit.
+      limit: PLAFOND_CONTACTS_ERREUR + 1,
+    }),
+  } satisfies StatsRouteDeps;
+
   const misesEnLigne: DepsMisesEnLigne = {
     store: new PgMisesEnLigne(pool),
     scenarios: workflowStore,
@@ -3248,48 +3295,7 @@ async function main(): Promise<void> {
         },
       },
     } : {}),
-    stats: {
-      stats: statsStore,
-      conversationStats: conversationStatsStore,
-      // Les lectures de coût : `src/stats/chiffrage.ts`. `margeTemplate` ne lit pas l'espace (une seule grille
-      // pour tous), le contrat de la route le garde.
-      margeTemplate: chiffrage.margeTemplate,
-      getPricing: chiffrage.getPricing,
-      getCostSeries: chiffrage.getCostSeries,
-      getCoutParCampagne: chiffrage.getCoutParCampagne,
-      // Les publicités Click-to-WhatsApp, à côté des campagnes push : la devise est celle du compte publicitaire.
-      getCoutParPub: async (tenant, range, o) => {
-        const [lignes, connexion] = await Promise.all([publicites.coutParPub(tenant, range, o), connexionsPub.lire(tenant)]);
-        return { currency: connexion?.devise ?? null, lignes };
-      },
-      getCoutMessages: chiffrage.getCoutMessages,
-      getCoutIa: chiffrage.getCoutIa,
-      getDetailCoutCampagne: chiffrage.getDetailCoutCampagne,
-      getWorkflowNodeCounts: chiffrage.getWorkflowNodeCounts,
-      // Quantitatif > Performance : les demandes de la base, les durées en heures d'ouverture de L'ESPACE (ses
-      // réglages, défauts du serveur compris, ceux que l'écran Paramètres lui montre).
-      getPerformance: (tenant, range) => lirePerformance(
-        { demandes: (t, r) => performanceStore.lire(t, r), reglages: (t) => settingsStore.horairesEffectifs(t) },
-        tenant, range,
-      ),
-      // Quantitatif > Shopify : la lecture partagée avec l'outil MCP et la page Shopify (plan 2026-10-30).
-      getVentes: lireChiffreVentes,
-      getRoiVentes: lireRoiVentes,
-      getJoignabilite: (tenant, range) => joignabiliteStore.lire(tenant, range),
-      // Le même journal que l'écran d'exploitation (`/parametres`), avec le code et la plage en filtre : deux
-      // requêtes sur des populations voisines feraient se contredire deux écrans de même titre.
-      getErrorContacts: (tenant, range, code, filter) => erreursLivraison.lister(tenant, {
-        code,
-        from: range.from,
-        to: range.to,
-        ...filter,
-        // Les seules campagnes : le compteur cliqué (`getErrorBreakdown`) ne compte qu'elles. Sans ce filtre,
-        // un « 12 » ouvrirait aussi les messages libres du même code.
-        campagnesSeulement: true,
-        // Une ligne de plus que le plafond : c'est ainsi que la route sait qu'elle tronque, et le dit.
-        limit: PLAFOND_CONTACTS_ERREUR + 1,
-      }),
-    },
+    stats: depsStatistiques,
     workflowReports: reportStore,
     settings: {
       audit: auditSink,
@@ -4423,6 +4429,8 @@ async function main(): Promise<void> {
           equipe: { users: userStore, audit: auditSink },
           // Le numéro (B10, livraison 6d) : la MÊME lecture que la confirmation de l'Accueil, appelée à la demande.
           numero: { bilanDeconnexion: (t: string) => depsEmbeddedSignup.bilanDeconnexion(t), numeroDeLEspace: (t: string) => phoneStatusStore.getPhoneNumber(t) },
+          // Le journal d'audit (B10, livraison 7f-1) : le MÊME dépôt que la route de Sécurité > Audit trails, passé entier.
+          journal: auditStore,
         },
         // La création d'une clé d'API (spec offres v2) : la MÊME fonction que la route de la console, pour `create_api_key`.
         cles: { cles: apiKeyStore, limiteCles: limiteClesDeLOffre, audit: auditSink },
@@ -4532,6 +4540,8 @@ async function main(): Promise<void> {
           getCoutParCampagne: chiffrage.getCoutParCampagne, getCoutIa: chiffrage.getCoutIa,
           // Le chiffre d'affaires attribué : la lecture de Quantitatif > Shopify (plan 2026-10-30).
           chiffreVentes: lireChiffreVentes,
+          // Le reste des chiffres de la console (B10, livraison 7f-1) : le MÊME câblage que la route des statistiques.
+          route: depsStatistiques,
         },
         // L'agent IA et le crédit : les MÊMES objets que leurs routes. Seul le journal des suppressions de
         // connaissance change, pour signer l'origine `mcp`.

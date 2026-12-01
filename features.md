@@ -6726,6 +6726,18 @@ chemin pour elle. Chacun devient un outil, qui appelle la fonction du bouton de 
   d'ouverture et le fuseau (`get_business_hours`) ; ce qui remplit chaque variable d'un modèle, dans
   `get_template_status` ; les échecs d'une adresse de webhook sortant rejoués d'un coup depuis une date
   (`replay_failed_deliveries`, 500 au plus par appel).
+- **Les autres chiffres de la console depuis Claude** (2026-12-01, formule Pro et au-delà, comme leurs écrans) : les modèles
+  envoyés sur une période et ce que Meta a facturé, avec la marge de l'espace (`get_template_stats`) ; les erreurs de Meta
+  sur les campagnes, par code, par modèle et par campagne (`get_error_stats`), et les contacts touchés par un code
+  (`list_error_contacts`, une liste bornée qui dit quand elle est coupée) ; le temps de réponse et de résolution de
+  l'équipe, par jour et par membre (`get_team_performance`) ; ce que les envois WhatsApp ont coûté en face du chiffre
+  qu'ils ont ramené sur la boutique Shopify, source par source, avec les deux courbes cumulées (`get_roi_stats`) ; la
+  joignabilité WhatsApp des commandes expédiées (`get_reachability_stats`) ; le journal d'audit de l'espace, filtré comme
+  dans Sécurité > Audit trails (`get_audit_log`), au nom d'une personne connectée, jamais par une clé d'API : il garde les
+  adresses des webhooks sortants, les clés d'API et les applications autorisées. Des lectures, par les mêmes calculs que
+  la console : les chiffres de l'écran, jamais une seconde version. La performance, le ROI et la joignabilité demandent
+  les statistiques de la formule Pro ; sur un numéro de l'application WhatsApp Business, les chiffres des modèles et des
+  échecs de campagne n'ont pas d'objet.
 - **Les limites d'une conversation d'un agent IA** (`set_agent_limits`, 2026-10-23) : le nombre de réponses, d'actions
   et le crédit qu'une conversation peut dépenser (sans limite par défaut), les mêmes que l'onglet Périmètre de l'agent.
   `get_agent` les rend. Claude ne les change qu'à la demande de la personne, et le changement est signé de son nom.

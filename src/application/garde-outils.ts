@@ -14,6 +14,10 @@ const SANS_OBJET = {
   prepare_campaign: 'les campagnes',
   launch_campaign: 'les campagnes',
   get_campaign_stats: 'les campagnes',
+  // Les chiffres de la livraison 7f-1 (relecture) : les envois de modèles et la facture de Meta, les échecs des campagnes.
+  get_template_stats: 'les modèles approuvés par Meta',
+  get_error_stats: 'les campagnes',
+  list_error_contacts: 'les campagnes',
 } satisfies Partial<Record<NomOutilMcp, string>>;
 
 /** Ce dont un outil parle, s'il n'a pas d'objet sur la filière application ; `undefined` sinon. */

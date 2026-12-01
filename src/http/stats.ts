@@ -148,12 +148,21 @@ export interface AnalysesDep {
 export const JOURS_VOLUMES = 30;
 
 /**
+ * Les valeurs d'une liste de filtre (campagnes, modèles), au plus : la route coupe au-delà (`csvBorne`), l'outil MCP
+ * `list_error_contacts` refuse (B10, livraison 7f-1).
+ */
+export const LISTE_FILTRE_MAX = 200;
+
+/** Un code d'erreur de Meta tient en neuf chiffres au plus : la forme que la route exige de son chemin (`/^\d{1,9}$/`). */
+export const CODE_ERREUR_MAX = 999_999_999;
+
+/**
  * Liste CSV d'un query param : découpée, nettoyée, dédupliquée et plafonnée. Ces valeurs partent dans un
  * `= any($n)`, et rien n'empêche un appelant d'en envoyer dix mille.
  */
 function csvBorne(v: unknown): string[] {
   if (typeof v !== 'string' || v.trim() === '') return [];
-  return [...new Set(v.split(',').map((x) => x.trim()).filter((x) => x !== ''))].slice(0, 200);
+  return [...new Set(v.split(',').map((x) => x.trim()).filter((x) => x !== ''))].slice(0, LISTE_FILTRE_MAX);
 }
 
 /**
@@ -167,6 +176,45 @@ export const PLAFOND_CONTACTS_ERREUR = 200;
 function idsCampagnes(v: unknown): string[] | null {
   const ids = csvBorne(v);
   return ids.every(estUuid) ? ids : null;
+}
+
+/**
+ * Les statistiques par modèle de la période (la section « Templates envoyés » et la carte « Facturé par Meta ») : le volume
+ * par modèle, les prix de Meta et la marge de l'espace. La route et l'outil MCP `get_template_stats` (B10, livraison 7f-1)
+ * passent par ici, sur le MÊME câblage.
+ */
+export async function statistiquesDesModeles(
+  deps: Pick<StatsRouteDeps, 'stats' | 'getPricing' | 'margeTemplate'>, tenantId: string, range: DateRange,
+): Promise<{ breakdown: TemplateBreakdownRow[]; pricing: PricingSummary | null; margeTemplate: number }> {
+  const [breakdown, pricing, marge] = await Promise.all([
+    deps.stats.getTemplateBreakdown(tenantId, range),
+    deps.getPricing(tenantId, range),
+    // La marge voyage avec ce qu'elle explique : la page pose côte à côte un coût estimé (marge comprise) et le
+    // total facturé par Meta, et sans ce chiffre l'écran ne saurait pas nommer la cause dominante de l'écart.
+    deps.margeTemplate(tenantId),
+  ]);
+  return { breakdown, pricing, margeTemplate: marge };
+}
+
+/**
+ * Les contacts touchés par un code d'erreur sur la période, filtrables par campagnes ou par modèles (une liste vide ne
+ * filtre pas), au plus `plafond` : `tronque` dit que la liste est coupée. La route et l'outil MCP `list_error_contacts`
+ * (B10, livraison 7f-1) passent par ici ; l'outil, avec un plafond plus bas (le budget d'un client MCP).
+ * ⚠️ Le câblage demande au journal `PLAFOND_CONTACTS_ERREUR` lignes plus une, jamais davantage : un plafond au-delà ferait
+ * mentir `tronque`, d'où le `Math.min`.
+ */
+export async function contactsDuCode(
+  deps: Pick<StatsRouteDeps, 'getErrorContacts'>, tenantId: string, range: DateRange, code: number,
+  listes: { campaignIds: string[]; templateNames: string[] }, plafond = PLAFOND_CONTACTS_ERREUR,
+): Promise<{ contacts: ErreurLivraison[]; tronque: boolean; plafond: number }> {
+  const max = Math.min(plafond, PLAFOND_CONTACTS_ERREUR);
+  const filter: FiltreCampagneOuTemplate = {
+    ...(listes.campaignIds.length ? { campaignIds: listes.campaignIds } : {}),
+    ...(listes.templateNames.length ? { templateNames: listes.templateNames } : {}),
+  };
+  const rows = await deps.getErrorContacts(tenantId, range, code, filter);
+  const tronque = rows.length > max;
+  return { contacts: tronque ? rows.slice(0, max) : rows, tronque, plafond: max };
 }
 
 export function registerStats(app: FastifyInstance, deps: StatsRouteDeps, garde: Guard): void {
@@ -195,14 +243,7 @@ export function registerStats(app: FastifyInstance, deps: StatsRouteDeps, garde:
     const tenant = espaceVerifie(req);
     const r = parseRange(req.query as Record<string, unknown>);
     if ('error' in r) return reply.code(400).send({ error: r.error });
-    const [breakdown, pricing, marge] = await Promise.all([
-      deps.stats.getTemplateBreakdown(tenant, r.range),
-      deps.getPricing(tenant, r.range),
-      // La marge voyage avec ce qu'elle explique : la page pose côte à côte un coût estimé (marge comprise) et le
-      // total facturé par Meta, et sans ce chiffre l'écran ne saurait pas nommer la cause dominante de l'écart.
-      deps.margeTemplate(tenant),
-    ]);
-    return reply.code(200).send({ breakdown, pricing, margeTemplate: marge });
+    return reply.code(200).send(await statistiquesDesModeles(deps, tenant, r.range));
   });
 
   // Funnel d'une campagne (envoyés/délivrés/lus/répondus). ?campaignId=... requis. Pas de plage (le funnel
@@ -241,18 +282,7 @@ export function registerStats(app: FastifyInstance, deps: StatsRouteDeps, garde:
     if ('error' in r) return reply.code(400).send({ error: r.error });
     const campaignIds = idsCampagnes(q.campaignIds);
     if (campaignIds === null) return reply.code(400).send({ error: 'campaignIds invalide' });
-    const templateNames = csvBorne(q.templateNames);
-    const filter: FiltreCampagneOuTemplate = {
-      ...(campaignIds.length ? { campaignIds } : {}),
-      ...(templateNames.length ? { templateNames } : {}),
-    };
-    const rows = await deps.getErrorContacts(tenant, r.range, codeNum, filter);
-    const tronque = rows.length > PLAFOND_CONTACTS_ERREUR;
-    return reply.code(200).send({
-      contacts: tronque ? rows.slice(0, PLAFOND_CONTACTS_ERREUR) : rows,
-      tronque,
-      plafond: PLAFOND_CONTACTS_ERREUR,
-    });
+    return reply.code(200).send(await contactsDuCode(deps, tenant, r.range, codeNum, { campaignIds, templateNames: csvBorne(q.templateNames) }));
   });
 
   /**

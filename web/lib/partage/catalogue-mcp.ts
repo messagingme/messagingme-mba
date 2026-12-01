@@ -12,6 +12,20 @@ export const CATALOGUE_MCP = {
   get_ai_stats: { scope: 'mcp:read' },
   /** Le chiffre d'affaires attribué aux envois WhatsApp (Shopify, plan 2026-10-30) : des agrégats, toutes offres. */
   get_revenue_stats: { scope: 'mcp:read' },
+  /**
+   * Les chiffres du reste de la console (lot 1 du CSM virtuel, B10, livraison 7f-1) : des lectures. Les contacts d'un code
+   * d'échec sont les lignes que `list_delivery_errors` rend déjà à une clé. 🔴 Le journal d'audit, au nom d'une personne :
+   * ses détails gardent ce que `list_webhook_endpoints`, `list_api_keys` et `list_authorized_apps` lui réservent (l'adresse
+   * entière d'un webhook sortant, qui porte le jeton d'un Make ou d'un Zapier, les clés d'API et leurs droits, les
+   * applications autorisées), les refus de connexion des administrateurs et les adresses d'anciens membres.
+   */
+  get_template_stats: { scope: 'mcp:read' },
+  get_error_stats: { scope: 'mcp:read' },
+  list_error_contacts: { scope: 'mcp:read' },
+  get_team_performance: { scope: 'mcp:read' },
+  get_roi_stats: { scope: 'mcp:read' },
+  get_reachability_stats: { scope: 'mcp:read' },
+  get_audit_log: { scope: 'mcp:read', exigePersonne: true },
   search_contacts: { scope: 'mcp:read' },
   get_contact: { scope: 'mcp:read' },
   /** Bloquer un contact (2026-10-22) : une décision qui coupe la relation avec un client, signée d'une personne. */
