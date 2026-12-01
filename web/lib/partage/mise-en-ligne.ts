@@ -14,8 +14,9 @@ export const TYPES_ACTION = ['publier', 'restaurer', 'repondeur'] as const;
  * destinataire en échec (B10, livraison 5a), et les gestes payants de l'offre (B10, livraison 6a : un utilisateur, un pack
  * de contacts ou un numéro de la ligne de crédit en plus ou en moins, résilier le Pro ou garder un Pro résilié, le démarrer
  * avant la fin de l'essai : la carte est débitée dès le clic), et les révocations du compte (B10, livraison 6b : une clé
- * d'API, une application autorisée et ce qu'elle a créé ; rien ne les rattrape). Ils sont préparés par LEURS outils
- * (`prepare_campaign`, `control_campaign`, `prepare_contacts_deletion`, `send_template_to_contact`,
+ * d'API, une application autorisée et ce qu'elle a créé ; rien ne les rattrape), et le consentement de contacts posé en
+ * masse (B10, livraison 7g-4 : un désabonnement en masse ne se lève plus en masse). Ils sont préparés par LEURS outils
+ * (`prepare_campaign`, `control_campaign`, `prepare_contacts_deletion`, `set_contacts_consent`, `send_template_to_contact`,
  * `send_scenario_to_contact`, `set_optout_push`, `erase_conversation_messages`, `delete_agent`,
  * `retry_campaign_recipient`, `change_plan_quantity`, `set_pro_cancellation`, `start_pro_now`, `revoke_api_key`,
  * `revoke_authorized_app`, `invite_member`, `set_member_role`, `set_member_disabled`, `remove_member`, `set_number_link`,
@@ -25,7 +26,7 @@ export const TYPES_ACTION = ['publier', 'restaurer', 'repondeur'] as const;
  * `propose_go_live`, et chacun est SEUL dans sa mise en ligne.
  */
 export const TYPES_ENVOI = [
-  'campagne', 'suppression', 'modele', 'envoi_scenario', 'poussee_optout', 'effacement_messages', 'suppression_agent', 'renvoi_destinataire',
+  'campagne', 'suppression', 'consentement_contacts', 'modele', 'envoi_scenario', 'poussee_optout', 'effacement_messages', 'suppression_agent', 'renvoi_destinataire',
   'quantite_offre', 'resiliation_pro', 'demarrer_pro', 'revocation_cle', 'revocation_application',
   'invitation_membre', 'promotion_admin', 'reactivation_membre', 'retrait_membre',
   'delier_numero', 'relier_numero', 'deconnexion_numero',
@@ -51,6 +52,13 @@ export type ResultatAction =
   | { ok: true; etat: 'envoyee' | 'programmee' | 'reprise' | 'deja_partie'; destinataires: number }
   /** Une suppression : ce que CETTE exécution a effacé (une reprise après une coupure ne recompte pas le déjà fait). */
   | { ok: true; etat: 'supprimes'; contacts: number; conversations: number; messages: number }
+  /**
+   * Un consentement posé en masse (B10, livraison 7g-4) : `contacts`, les fiches que CETTE exécution a passées au statut
+   * `accord`, `stopsGardes`, celles qui ont gardé leur STOP ; `consentement_deja_pose`, une reprise qui n'a plus rien à
+   * changer (l'exécution qu'une coupure a interrompue l'avait fait, ou la console).
+   */
+  | { ok: true; etat: 'consentement_pose'; accord: 'opted_in' | 'opted_out'; contacts: number; stopsGardes: number }
+  | { ok: true; etat: 'consentement_deja_pose' }
   /**
    * Les messages d'une conversation : `effacee`, ceux que CETTE exécution a effacés ; `deja_effacee`, une reprise les trouve
    * déjà partis (par l'exécution qu'une coupure a interrompue, ou depuis l'Inbox) et n'efface rien.

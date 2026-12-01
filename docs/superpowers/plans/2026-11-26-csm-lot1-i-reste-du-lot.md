@@ -332,6 +332,52 @@ SANDBOX : `get_setup_state` comparé à la carte « Bien démarrer » de l'Accue
 joignabilité, BSUID, « Nouveaux messages depuis l'analyse ») ; `create_tag` sur une étiquette neuve, puis la même posée
 par `POST /v1/contacts`.
 
+Pour 7g-4 (2026-12-01) : les fiches, deux routes de la parité. `PATCH /contacts/:contactId` : `update_contact` (`contact_id`
+ou `phone`, `name`, `clear_fields`) passe par l'écriture de la fiche de la console (`creerEditionFicheOperateur`, puis
+`applyEdits`), directe, au nom d'une personne et ouverte à toutes les offres, comme `create_contact`. 🔴 Il ne prend jamais
+d'étiquette ni de consentement : un ajout d'étiquette par ce chemin publierait « tag ajouté », donc lancerait une
+automation sur étiquette sans clic. La garde est l'entrée qu'il passe à l'écriture, réduite au nom et aux champs vidés, et
+le refus par le serveur de toute clé que son schéma n'annonce pas ; la pose d'étiquettes qu'il lui fournit
+(`AUCUNE_POSE`) ne publie rien, et n'est pas une garde. Une valeur de champ, l'e-mail compris, passe par
+`set_contact_field`, les étiquettes par `tag_contacts`, le consentement par `set_contacts_consent`, et lever un STOP reste
+à l'opérateur devant la fiche (autorité `fiche`, 1b), ce que la table dit. `POST /contacts/bulk` : `tag_contacts` prend
+`remove_tags` (`add_tags` devient facultatif, l'un des deux exigé, jamais la même étiquette dans les deux) ;
+`set_contacts_consent` (la cible commune, filtres ou identifiants, et `consent`, obligatoire comme l'accord de
+`create_contact`) passe AU OUI dans les deux sens (décision Q2), action `consentement_contacts` : les fiches figées à la
+préparation par la lecture de `prepare_contacts_deletion` (les vivantes de l'espace), 1 000 au plus comme une suppression,
+sous le plafond coûteux, fonction `console`. L'outil rend le compte, un échantillon de dix fiches (nom, numéro masqué) et
+demande de le montrer avant de donner le lien. Au clic, la MÊME écriture que la route (`basculerConsentementEnMasse`,
+extraite de son handler : autorité `action_en_masse`, qui garde et compte les STOP, puis la trace `contact.optin` ou
+`contact.optout` au nom de l'admin qui clique, marquée `via: 'mise_en_ligne'` et de l'identifiant du oui, comme les
+écritures des autres oui). La page dit combien de fiches changent, combien gardent leur STOP (les mots de la console,
+jamais « a répondu STOP » : une fiche désabonnée en masse n'a rien répondu), combien y étaient déjà ; pour un retrait,
+l'appel prévenu de chaque désabonnement, nommé et gardé par son identifiant (un autre appel du même libellé rend le clic
+caduc), et les autres outils branchés qui les suivent (webhooks, Batch, HubSpot) : ce qui leur est parti ne se rattrape
+pas, et 🔴 un désabonnement posé en masse ne se lève plus en masse (`LEVE_UN_STOP.action_en_masse`). La phrase de qui lève
+un STOP est celle de la console, partagée (`web/lib/partage/stops-gardes.ts`). L'empreinte du consentement de chaque fiche
+entre dans ce qui est gardé : une fiche qui change avant le clic (un STOP, un accord) rend le clic caduc, même à nombres
+égaux. Une reprise relit les fiches et l'appel : elle dit « déjà fait » sur l'empreinte de l'état ATTENDU (chaque fiche au
+statut visé, ou au sien quand elle ne change pas), jamais sur des nombres, et n'écrit rien sur un état qui n'est plus
+celui du clic. Le relevé et l'exécution n'ont aucune branche par défaut : un type d'action sans sa ligne ne compile pas, et
+n'est jamais pris pour une suppression. Les deux routes gardent leur `A_LA_MAIN` dans la parité des champs (la livraison
+8). L'essai réel, sur la SANDBOX : renommer la fiche d'essai de Julien et lui vider un champ depuis Claude, lui retirer
+une étiquette, préparer son passage en opt-out (Claude montre l'échantillon, puis le lien ; clic de Julien), lire le
+résultat (`get_go_live`) et la fiche (`get_contact`), puis préparer son retour en opt-in : refusé, puisqu'un désabonnement
+posé en masse ne se lève plus en masse, et relevé depuis la fiche de la console.
+
+La règle qui sépare deux accords, sans clic et au clic (relecture de la 7g-4). `import_contacts` (livraison 1b) abonne sans
+clic, et c'est voulu : un import apporte des données en main, une liste fournie par le client dont il déclare l'accord
+(`opt_in` obligatoire), sous l'autorité `import`, qui ne lève jamais un STOP. Un accord en masse sur un critère, sans
+données en main (une étiquette, un filtre, des fiches déjà là désignées par leur identifiant), change le statut de fiches
+que personne n'apporte à l'instant : il passe au oui d'un administrateur (Q2), et le désabonnement aussi, puisqu'il part
+chez les outils branchés du client et ne se lève plus en masse.
+
+Reste à faire, hors de ce lot : au-delà de 1 000 fiches, `set_contacts_consent` refuse (`too_large`) et ne découpe pas ;
+la description le dit, et renvoie à l'action en masse de la liste des contacts de la console, qui fait le reste. Un
+découpage (plusieurs oui, ou un oui par pages) reste à cadrer. L'empreinte de l'état attendu demandée par la relecture est
+faite dans ce lot (elle n'était pas grosse) ; sa seule limite connue : une fiche supprimée entre l'écriture et une reprise
+fait répondre « modifiée » à la reprise au lieu de « déjà fait », sans rien réécrire.
+
 Pour 7g-7 (2026-12-01), la recette, premier temps (cadrage de la 7g, décision de Julien : Q1 (a)) : la recette de
 `/v1/scenarios` et des outils de scénario apprend, dans les deux sens (Claude l'écrit, un scénario de la console qui les
 porte se décrit), l'Attente (`attente` : un délai entier, 59 secondes au plus en secondes et 30 jours au plus en tout, une

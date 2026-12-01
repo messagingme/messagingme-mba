@@ -89,6 +89,8 @@ export { RefusOutil } from './saisie';
 export { MAX_CONTACTS_TROUVES, LONGUEUR_MAX_NOM_MODELE, LONGUEUR_MAX_LANGUE, LONGUEUR_MAX_NOM_CAMPAGNE } from './outils-campagnes';
 export { LONGUEUR_MAX_LIBELLE_CHAMP, LONGUEUR_MAX_CLE_CHAMP, LONGUEUR_MAX_VALEUR_CHAMP } from './outils-champs';
 export { LONGUEUR_MAX_ETIQUETTE_OUTIL, LONGUEUR_MAX_NOM_CONTACT, LONGUEUR_MAX_CSV_OUTIL, LONGUEUR_MAX_ID_FICHE, LONGUEUR_MAX_ID_REQUETE } from './outils-fiches';
+// La fiche d'un contact (B10, livraison 7g-4) : la borne du nom que `update_contact` applique et annonce.
+export { LONGUEUR_MAX_NOM_FICHE_OUTIL } from './outils-fiches';
 export { MAX_REPRISE_S } from '../http/settings';
 export { MESSAGE_SUPPORT_MAX, SUJET_SUPPORT_MAX } from './outils-prerequis';
 

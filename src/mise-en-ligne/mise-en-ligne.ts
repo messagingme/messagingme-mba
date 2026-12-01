@@ -19,7 +19,7 @@ import type { WorkflowRow } from '../workflow/store.pg';
 import type { VersionScenario, VersionScenarioLue } from '../workflow/versions.pg';
 import type { LigneMiseEnLigne, PgMisesEnLigne } from './store.pg';
 import {
-  estDemandeEnvoi, estEnvoiGarde, executerEnvoi, libelleEnvoi, personneDe, recapitulatifEnvoi, releverEnvoi,
+  ACTION_INCONNUE, estDemandeEnvoi, estEnvoiGarde, executerEnvoi, libelleEnvoi, personneDe, recapitulatifEnvoi, releverEnvoi,
   type ContexteExecution, type DemandeEnvoi, type DepsEnvoisAuOui, type EnvoiGarde,
 } from './envois';
 
@@ -188,6 +188,7 @@ const demandeDe = (g: ActionGardee): DemandeAction => {
     case 'repondeur': return { type: 'repondeur', scenario: g.scenario, delaiHeures: g.delaiS / 3600 };
     case 'campagne': return { type: 'campagne', campagne: g.campagne };
     case 'suppression': return { type: 'suppression', contacts: g.contacts };
+    case 'consentement_contacts': return { type: 'consentement_contacts', contacts: g.contacts, accord: g.accord };
     case 'modele': return { type: 'modele', modele: g.modele, langue: g.langue, valeurs: g.valeurs, declarePar: g.declarePar, ...personneDe(g) };
     case 'envoi_scenario': return { type: 'envoi_scenario', scenario: g.scenario, valeurs: g.valeurs, declarePar: g.declarePar, ...personneDe(g) };
     case 'poussee_optout': return { type: 'poussee_optout', requete: g.requete };
@@ -300,6 +301,7 @@ async function recapitulatifDe(deps: DepsMisesEnLigne, tenant: string, gardees: 
         break;
       case 'campagne':
       case 'suppression':
+      case 'consentement_contacts':
       case 'modele':
       case 'envoi_scenario':
       case 'poussee_optout':
@@ -481,7 +483,7 @@ async function executer(deps: DepsMisesEnLigne, tenant: string, id: string): Pro
     const fonction = fonctionDe(prise.actions[i]!);
     try {
       // La clé d'un envoi à une personne : la même à chaque reprise de CETTE action, jamais celle d'une autre.
-      const ctx: ContexteExecution = { cle: `oui:${id}:${i + 1}`, accepteeLe: prise.accepteeLe, maintenant: deps.maintenant() };
+      const ctx: ContexteExecution = { miseEnLigne: id, cle: `oui:${id}:${i + 1}`, accepteeLe: prise.accepteeLe, maintenant: deps.maintenant() };
       r = fonction !== null && !fonctions.has(fonction)
         ? { ok: false, code: 'plan_feature_unavailable', message: corpsRefusFonction(fonction).error }
         : await executerAction(deps, tenant, prise.actions[i]!, auteur, ctx);
@@ -538,6 +540,8 @@ function fonctionDe(a: ActionGardee): Fonction | null {
     case 'campagne':
     // Le renvoi à un destinataire (B10, livraison 5a) : une campagne, donc la console, comme son bouton.
     case 'renvoi_destinataire':
+    // Le consentement en masse (B10, livraison 7g-4) : l'action en masse de la liste des contacts, un geste de la console.
+    case 'consentement_contacts':
     // Les webhooks entrants (B10, livraison 7a) : l'écran Webhooks est un module de la console, fermé en Free
     // (`MODULES_OUVERTS_AU_FREE` ne l'ouvre pas).
     case 'configuration_webhook':
@@ -586,7 +590,7 @@ async function executerAction(
   // échoue fermée : prise pour une publication, elle publierait le brouillon de son scénario sans aucun contrôle.
   const type: string = a.type;
   if (type !== 'publier' && type !== 'restaurer') {
-    return { ok: false, code: 'action_inconnue', message: 'cette action n’est pas connue de cette version du serveur : rien n’a été fait.' };
+    return { ok: false, code: 'action_inconnue', message: ACTION_INCONNUE };
   }
   const avant = await deps.scenarios.getById(a.scenario, tenant);
   if (!avant || avant.rayon !== 'general') return { ok: false, code: 'not_found', message: `le scénario « ${a.nom} » n’existe plus` };

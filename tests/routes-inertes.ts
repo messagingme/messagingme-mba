@@ -659,6 +659,11 @@ export const envoisAuOuiInertes: DepsEnvoisAuOui = {
     selection: neDevraitPasEtreAppelee('envois.suppression.selection'),
     effacement: { contacts: {}, suppressionsDuJour: {}, listeDeLAgent: {}, enVol: {} } as unknown as DepsEnvoisAuOui['suppression']['effacement'],
   },
+  // Le consentement en masse (B10, livraison 7g-4).
+  consentement: {
+    applyEditsMany: neDevraitPasEtreAppelee('envois.consentement.applyEditsMany'),
+    consentementsDesFiches: neDevraitPasEtreAppelee('envois.consentement.consentementsDesFiches'),
+  },
   pousseeOptout: { lister: async () => [], actuelle: async () => null, choisir: neDevraitPasEtreAppelee('envois.pousseeOptout.choisir') },
   suppressionAgent: {
     agents: { complet: neDevraitPasEtreAppelee('envois.suppressionAgent.complet'), remove: neDevraitPasEtreAppelee('envois.suppressionAgent.remove') },
@@ -1468,7 +1473,7 @@ export const mcpChampsInertes: Pick<DepsMcp, 'champs' | 'ensureSocleField'> = {
  * liste est vide, chaque écriture lève. Leurs outils ont leur fichier, `tests/mcp-fiches.test.ts`.
  */
 export const mcpFichesInertes: Pick<
-  DepsMcp, 'referentielEtiquettes' | 'createOneContact' | 'importCsv' | 'listesContacts' | 'historiqueContacts' | 'bilanContact'
+  DepsMcp, 'referentielEtiquettes' | 'createOneContact' | 'importCsv' | 'listesContacts' | 'historiqueContacts' | 'bilanContact' | 'editionFiche'
 > = {
   referentielEtiquettes: {
     listDistinct: async () => [], create: neDevraitPasEtreAppelee('etiquettes.create'),
@@ -1486,6 +1491,8 @@ export const mcpFichesInertes: Pick<
   listesContacts: { listeDesabonnes: async () => [], listBlocked: async () => [], messagesARelire: async () => ({ scannes: 0, messages: [] }) },
   historiqueContacts: { getContactHistory: async () => null, listSendsForExport: async () => null, resumeContact: async () => null },
   bilanContact: { getBilanContact: async () => null },
+  // La fiche d'un contact (B10, livraison 7g-4) : son outil a son fichier, `tests/mcp-fiche-contact.test.ts`.
+  editionFiche: { applyEdits: neDevraitPasEtreAppelee('editionFiche.applyEdits') },
 };
 
 /**

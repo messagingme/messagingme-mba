@@ -24,7 +24,7 @@ import { droitsDe, estOffre, offreRemplaceLesAnciens, type LimiteContacts } from
 import { PACKS_BUSINESS_VIVANTS_SQL } from '../offres/packs-business.pg';
 import {
   affectationsDUpsert, ecritureDuConsentement, issueDeLaTransition, type AutoriteParWaId, type CompteDeLEcriture,
-  type FicheDeLEcriture,
+  type FicheDeLEcriture, type StatutConsentement,
 } from './transition-consentement';
 import { empreinteRefus, empreintesDeLaFiche, SOURCE_LISTE_DE_REFUS } from './refus-effaces';
 import type { ChampsFiche } from '../campaign/build';
@@ -2049,6 +2049,21 @@ export class PgContactStore implements ContactStore {
     return res.rows.map((r) => ({
       id: r.id, profileName: r.profile_name, phoneE164: r.phone_e164, bsuid: r.bsuid, createdAt: r.created_at.toISOString(),
     }));
+  }
+
+  /**
+   * Le consentement des fiches désignées, VIVANTES et DANS l'espace (le sélecteur de l'action en masse : `tenant_id` et
+   * `deleted_at is null`, une fiche effacée ou d'un autre espace n'est jamais rendue). Le oui de `set_contacts_consent`
+   * (B10, livraison 7g-4) le lit à la préparation, au clic et à l'exécution : ce qui change se compte par la règle de
+   * `issueDeLaTransition`, jamais par une seconde copie.
+   */
+  async consentementsDesFiches(tenantId: string, ids: readonly string[]): Promise<Array<{ id: string; statut: StatutConsentement }>> {
+    const sel = await this.selecteurDeMasse(tenantId, { ids: [...ids] });
+    const res = await this.pool.query<{ id: string; opt_in_status: StatutConsentement }>(
+      `select id, opt_in_status from contacts where ${sel.where} order by id`,
+      sel.params,
+    );
+    return res.rows.map((r) => ({ id: r.id, statut: r.opt_in_status }));
   }
 
   /**

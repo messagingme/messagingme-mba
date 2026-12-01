@@ -299,6 +299,29 @@ export async function exporterHistorique(
   return { sends };
 }
 
+/** Le consentement qu'une action en masse pose : jamais `unknown`, qui n'est jamais une destination. */
+export type ConsentementEnMasse = 'opted_in' | 'opted_out';
+
+/**
+ * Le consentement posé en masse, partagé par l'action en masse de la console (`POST .../contacts/bulk`, `set_optin`) et le
+ * oui de `set_contacts_consent` (B10, livraison 7g-4) : l'écriture du mini-CRM (`applyEditsMany`, autorité
+ * `action_en_masse` : 🔴 un STOP n'y est jamais levé, et chaque fiche qui passe à `opted_out` part à l'appel prévenu), puis
+ * la trace `contact.optin` ou `contact.optout` au nom de l'auteur, avec les deux nombres. `complement` : ce que l'appelant
+ * ajoute au détail (le oui y dit `via: 'mise_en_ligne'`, comme la purge qu'il porte, et son identifiant : le geste a été
+ * préparé par Claude, puis cliqué par l'admin).
+ */
+export async function basculerConsentementEnMasse(
+  deps: { contacts: Pick<ContactsDep, 'applyEditsMany'>; audit: AuditSink },
+  tenant: string, target: BulkTarget, valeur: ConsentementEnMasse, auteur: { auth?: { userId: string } },
+  complement: Record<string, unknown> = {},
+): Promise<IssueActionEnMasse> {
+  const { affected, stopsGardes } = await deps.contacts.applyEditsMany(tenant, target, { setOptIn: valeur });
+  await makeJournal(deps.audit)(
+    tenant, auteur, valeur === 'opted_in' ? 'contact.optin' : 'contact.optout', { kind: 'contact', id: 'lot' }, { affected, stopsGardes, ...complement },
+  );
+  return { affected, stopsGardes };
+}
+
 /**
  * La longueur d'un filtre du journal d'audit, au plus : la route coupe au-delà, l'outil MCP `get_audit_log` refuse (B10,
  * livraison 7f-1).
@@ -503,8 +526,7 @@ export function registerContacts(app: FastifyInstance, deps: ContactsRouteDeps, 
       // fiches l'ont gardé, et l'écran le montre (il tolère une réponse sans ce nombre, celle d'une API plus ancienne).
       const value = action.value === 'opted_in' || action.value === 'opted_out' ? action.value : null;
       if (value === null) return reply.code(400).send({ error: 'valeur requise (opted_in | opted_out)' });
-      const { affected, stopsGardes } = await deps.contacts.applyEditsMany(tenant, target, { setOptIn: value });
-      await journal(tenant, req, value === 'opted_in' ? 'contact.optin' : 'contact.optout', { kind: 'contact', id: 'lot' }, { affected, stopsGardes });
+      const { affected, stopsGardes } = await basculerConsentementEnMasse(deps, tenant, target, value, req);
       return reply.code(200).send({ affected, stopsGardes });
     }
 

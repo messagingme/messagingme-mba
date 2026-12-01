@@ -5571,6 +5571,7 @@ Les outils marqués « connexion OAuth requise » agissent au nom d’une person
 | search_contacts | mcp:read | Chercher un contact par nom ou par numéro, avec sa dernière analyse. |
 | get_contact | mcp:read | La fiche d’un contact à partir de son numéro ou de son identifiant : sa dernière analyse et son résumé, le lien de sa conversation dans l’Inbox, son risque, sa joignabilité WhatsApp et son BSUID. |
 | create_contact | mcp:write connexion OAuth requise | Ajouter un contact à la main : numéro, nom, champs, étiquettes, et son accord, toujours dit (oui ou non). |
+| update_contact | mcp:write connexion OAuth requise | Modifier une fiche : son nom, ou vider des champs ; sans toucher à ses étiquettes ni à son consentement. |
 | preview_contacts_import | mcp:read | Lire un fichier CSV de contacts sans rien écrire : ses colonnes, des exemples, la correspondance proposée et les places de l’offre. |
 | import_contacts | mcp:write connexion OAuth requise | Importer un fichier CSV de contacts : les fiches créées ou mises à jour, l’accord toujours dit (oui ou non), un STOP reste un STOP. |
 | get_contact_history | mcp:read | L’historique d’une fiche : les envois reçus et les conversations tenues. |
@@ -5581,11 +5582,12 @@ Les outils marqués « connexion OAuth requise » agissent au nom d’une person
 | list_blocked_contacts | mcp:read | Les contacts bloqués, du plus récemment bloqué au plus ancien. |
 | get_optout_push | mcp:read connexion OAuth requise | L’appel de connecteur prévenu à chaque désabonnement, et ceux que l’espace peut choisir. |
 | set_optout_push | mcp:write connexion OAuth requise | Choisir l’appel prévenu à chaque désabonnement, ou n’en prévenir aucun : un administrateur clique pour l’accepter. |
+| set_contacts_consent | mcp:write connexion OAuth requise | Préparer le passage en opt-in ou en opt-out des contacts d’une cible, 1 000 au plus : un administrateur clique pour l’accepter ; un STOP ne se lève jamais ainsi. |
 | block_contact | mcp:write connexion OAuth requise | Bloquer ou débloquer un contact : plus rien ne lui part, ses messages restent enregistrés. |
 | prepare_contacts_deletion | mcp:write connexion OAuth requise | Préparer la suppression d’une sélection de contacts sans rien effacer (étiquettes, consentement, une liste, les N plus anciens, 1 000 au plus) : leur nombre, 10 fiches au plus et le lien du bouton qu’un administrateur clique pour supprimer. |
 | delete_contacts | mcp:write connexion OAuth requise | Ce que le clic d’un administrateur a supprimé : fiches, conversations et messages effacés, comme dans la console ; rien ne part sans ce clic. Le clic est refusé si une fiche montrée a été effacée depuis. |
 | find_contacts | mcp:read | Les contacts d’une cible, comme les filtres de la liste des contacts : étiquettes à viser ou à exclure, consentement, numéro, nom, risque, champs de la fiche, activité, pays et, avec une boutique Shopify branchée, commandes (nombre, dépense, dernière commande) et, en Entreprise, la dernière analyse. Le total, et 100 contacts au plus. |
-| tag_contacts | mcp:write connexion OAuth requise | Étiqueter les contacts d’une cible (les critères de find_contacts) ou d’une liste de conversations : un segment est une étiquette. Par l’action en masse de la console, sans déclencher d’automation. |
+| tag_contacts | mcp:write connexion OAuth requise | Poser ou retirer des étiquettes sur les contacts d’une cible (les critères de find_contacts) ou d’une liste de conversations : un segment est une étiquette. Par l’action en masse de la console, sans déclencher d’automation. |
 | create_tag | mcp:write connexion OAuth requise | Déclarer une étiquette sans la poser : l’API publique l’accepte alors sur une fiche, et une cible peut l’exclure. |
 | list_tags | mcp:read | Les étiquettes de l’espace, avec le nombre de contacts qui portent chacune. |
 | rename_tag | mcp:write connexion OAuth requise | Renommer une étiquette sur toutes les fiches ; un nom déjà pris fusionne les deux étiquettes. |

@@ -1014,12 +1014,17 @@ describe('serveur MCP : cohérence du catalogue', () => {
       rename_tag: [true, true, false],
       delete_tag: [true, true, false],
       create_contact: [true, true, false],
+      // La fiche (B10, livraison 7g-4) : le même nom, les mêmes champs vidés, rien de plus ; rien ne part chez un tiers.
+      update_contact: [true, true, false],
       // L'import d'un CSV (B10, livraison 1b) : réimporter le même fichier ne change rien de plus (les numéros connus sont
       // mis à jour, les étiquettes réunies), rien ne part chez un tiers.
       import_contacts: [true, true, false],
       // La poussée des désabonnements (B10, livraison 1c) : chaque appel prépare un bouton de plus, rien ne change avant le
       // clic d'un admin ; le clic écrit un réglage de l'espace, et la poussée elle-même part plus tard, par le worker.
       set_optout_push: [true, false, false],
+      // Le consentement en masse (B10, livraison 7g-4) : chaque appel prépare un bouton de plus, rien ne change avant le clic
+      // d'un admin ; les désabonnements qu'il pose partent plus tard aux outils branchés, par le worker.
+      set_contacts_consent: [true, false, false],
       // L'Inbox (B10, livraison 2a) : reposer les mêmes marques ou les mêmes réglages ne change rien ; une transcription
       // déjà faite rend la même sans repayer, mais elle part chez le fournisseur d'IA.
       update_conversation: [true, true, false],
@@ -1326,6 +1331,8 @@ const FONCTION_DES_OUTILS: Readonly<Record<string, string>> = {
   retry_campaign_recipient: 'console',
   // Les champs (2026-10-20) : remplir un champ en masse est une action de la console ; lister et créer suivent l'API.
   set_contact_field: 'console',
+  // Le consentement en masse (CSM, B10, livraison 7g-4) : l'action en masse de la liste des contacts, comme set_contact_field.
+  set_contacts_consent: 'console',
   // Les scénarios par leur recette (2026-11-02) : la fonction qui garde les scénarios de la console.
   get_scenario: 'scenarios', create_scenario: 'scenarios', update_scenario: 'scenarios', delete_scenario: 'scenarios',
   send_scenario_to_contact: 'scenarios',

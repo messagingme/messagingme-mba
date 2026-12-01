@@ -2370,6 +2370,9 @@ async function main(): Promise<void> {
     envois: {
       campagnes: depsCampagnes,
       suppression: depsSuppression,
+      // Le consentement en masse (B10, livraison 7g-4) : le MÊME dépôt que l'action en masse de la liste des contacts, passé
+      // entier (ses méthodes lisent `this`).
+      consentement: contactStore,
       individuels: {
         jugerCible: (tenant, corps) => jugerCible(depsEnvois, tenant, corps),
         envoyer: (tenant, corps) => lancerEnvoiPublic(depsEnvois, tenant, corps, undefined, async () => true),
@@ -4489,6 +4492,8 @@ async function main(): Promise<void> {
         listesContacts: contactStore,
         historiqueContacts: contactHistoryStore,
         bilanContact: chiffrage,
+        // La fiche d'un contact (B10, livraison 7g-4) : le MÊME dépôt que la fiche de la console, passé entier.
+        editionFiche: contactStore,
         // Les marques, la transcription et les réglages de prise et de reprise de l'Inbox (B10, livraison 2a) : les MÊMES
         // objets que les routes de l'Inbox et des paramètres.
         marquesConversation: inboxStore,

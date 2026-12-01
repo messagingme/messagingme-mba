@@ -67,4 +67,36 @@ describe('tag_contacts', () => {
     await outil.executer(d, T, { tags: ['chaud'], add_tags: ['relance-oct'] }, PERSONNE);
     expect(ecrits[0]).toMatchObject({ cible: { filters: { tags: ['chaud'] } }, edits: { addTags: ['relance-oct'] } });
   });
+
+  /**
+   * Le retrait d'étiquettes de l'action en masse (B10, livraison 7g-4) : la MÊME écriture que la route (`remove_tag`), sous
+   * le même plafond, qui n'émet rien. `add_tags` devient facultatif, l'un des deux est exigé.
+   */
+  it('🔴 remove_tags retire par l’action en masse, sous le plafond, et le dit (untagged)', async () => {
+    const { d, ordre, ecrits } = deps();
+    expect(await outil.executer(d, T, { remove_tags: [' vip ', 'vip'], contact_ids: [C1] }, PERSONNE)).toEqual({ untagged: 38 });
+    expect(ecrits).toEqual([{ tenant: T, cible: { ids: [C1] }, edits: { removeTags: ['vip'] } }]);
+    expect(ordre).toEqual(['plafond', 'ecriture']);
+  });
+
+  it('poser et retirer d’un même geste : une écriture, les deux nombres', async () => {
+    const { d, ecrits } = deps();
+    expect(await outil.executer(d, T, { add_tags: ['client'], remove_tags: ['prospect'], tags: ['prospect'] }, PERSONNE))
+      .toEqual({ tagged: 38, untagged: 38 });
+    expect(ecrits).toHaveLength(1);
+    expect(ecrits[0]?.edits).toEqual({ addTags: ['client'], removeTags: ['prospect'] });
+  });
+
+  it('🔴 une étiquette à la fois posée et retirée, ou une liste vide : refusé, rien n’est écrit ni compté', async () => {
+    const { d, ordre } = deps();
+    await expect(outil.executer(d, T, { add_tags: ['vip'], remove_tags: [' vip'], contact_ids: [C1] }, PERSONNE)).rejects.toMatchObject({ code: 'invalid_args' });
+    await expect(outil.executer(d, T, { remove_tags: ['  '], contact_ids: [C1] }, PERSONNE)).rejects.toMatchObject({ code: 'invalid_args' });
+    await expect(outil.executer(d, T, { remove_tags: 'vip', contact_ids: [C1] }, PERSONNE)).rejects.toMatchObject({ code: 'invalid_args' });
+    expect(ordre).toEqual([]);
+  });
+
+  it('le schéma annonce les deux listes, aucune n’étant seule exigée', () => {
+    expect(outil.entree.properties.remove_tags).toMatchObject({ type: 'array', minItems: 1 });
+    expect(outil.entree.required ?? []).not.toContain('add_tags');
+  });
 });

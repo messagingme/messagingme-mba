@@ -1158,10 +1158,22 @@ l'anti-rebond et le plafond horaire que le moteur appliquera, et l'attestation m
 puis le réglage MONTRÉ écrit entier ; la case d'accord ne passe jamais par Claude ; la fonction `console`), et la
 suppression d'une bulle (B10 livraison 7e-2, action `suppression_widget` : la MÊME suppression que l'écran Widgets ;
 la garde porte le nom, le code et l'allumage de la bulle ; déjà supprimée, l'exécution le dit sans rien refaire ;
-ouverte à toutes les offres), partent sur
+ouverte à toutes les offres), et le consentement posé en masse (B10 livraison 7g-4, action `consentement_contacts`,
+préparée par `set_contacts_consent`, qui montre d'abord le compte et un échantillon de la cible au numéro masqué : la MÊME
+écriture que l'action en masse de la liste des contacts, `basculerConsentementEnMasse`, extraite de la route
+`POST .../contacts/bulk`, autorité `action_en_masse`, qui ne lève jamais un STOP ; la garde porte les identifiants des
+fiches VIVANTES de l'espace figés à la préparation, 1 000 au plus (au-delà, refusé sans découpage), ce que l'écriture fera
+de chacune, compté par `issueDeLaTransition`, l'empreinte de leur consentement, qui rend le clic caduc dès qu'une fiche a
+changé, même à nombres égaux, celle de l'état que l'écriture leur laissera, sur laquelle une reprise dit « déjà fait »
+sans réécrire, et pour un retrait l'appel prévenu de chaque désabonnement, par son identifiant et son libellé ;
+l'exécution relit les fiches et l'appel, et n'écrit rien sur un état qui n'est plus celui du clic ; la trace
+`contact.optin` ou `contact.optout` au nom de l'admin qui clique, avec `via: 'mise_en_ligne'` et l'identifiant du oui ;
+la fonction `console`), partent sur
 le clic d'un admin, par le oui de mise en ligne (`mises_en_ligne`) :
 `src/mise-en-ligne/envois.ts` porte leur relevé (ce qui est gardé, montré, et relu au clic), leur bouton, leur
-récapitulatif et leur exécution, rejouable sans double effet. Un envoi est SEUL dans sa mise en ligne. `reprendre`, que
+récapitulatif et leur exécution, rejouable sans double effet ; ils n'ont aucune branche par défaut
+(un type sans sa ligne ne compile pas, `never`, et un type inconnu est refusé par la phrase `ACTION_INCONNUE`, jamais pris
+pour une suppression). Un envoi est SEUL dans sa mise en ligne. `reprendre`, que
 `launch_campaign` et `delete_contacts` appellent, reprend une exécution acceptée et coupée, et n'accepte JAMAIS : seule
 la route de la console accepte. Le câblage passe au oui les MÊMES objets que la console (`depsCampagnes`,
 `depsSuppression`, `depsEnvois`, `src/index.ts`). Les réponses dans une conversation ouverte (`reply_in_open_window`,
@@ -7963,7 +7975,8 @@ Ajouté par le lot 4 de l'API publique :
    quatre outils sont gardés par la fonction `console` (celle des campagnes de l'écran) ; les filtres d'analyse, par
    `analyse`. La cible (`src/mcp/cible.ts`) passe par `parseBulkTarget` et REFUSE ce que la console accepte : une cible
    sans critère (qui serait « tous les contacts »), et tout ce qui dépasse un plafond (refusé, jamais tronqué).
-   `tag_contacts` est l'action en masse (`applyEditsMany`) : plafond coûteux, aucune émission. `prepare_campaign` lit le
+   `tag_contacts` est l'action en masse (`applyEditsMany`) : plafond coûteux, aucune émission ; elle pose (`add_tags`) et
+   retire (`remove_tags`, B10, livraison 7g-4), l'un des deux au moins, jamais la même étiquette dans les deux. `prepare_campaign` lit le
    modèle chez Meta comme `POST /v1/sends` (`modeleEnvoyable`, `src/api/modele-envoi.ts` ; la catégorie est celle de
    Meta, jamais choisie par l'assistant), puis appelle `preparerCampagne` et `createCampaignWithRecipients` sur le MÊME
    objet que la route (`depsCampagnes`, `src/index.ts`) ; la date choisie se range sur le brouillon (`prevue_le`)
@@ -8005,6 +8018,14 @@ Ajouté par le lot 4 de l'API publique :
    `src/mcp/outils-inbox.ts` : les marques d'une conversation par les MÊMES écritures que ses boutons (`inboxStore`), la
    transcription par `transcrireVocal` (`src/http/inbox.ts`, partagée avec la route, sa cause dans le vocabulaire fermé
    des refus) et la reprise par `reglerReprise` (`src/http/settings.ts`, bornée à `MAX_REPRISE_S`).
+   La fiche (B10, livraison 7g-4) : `update_contact` passe par `creerEditionFicheOperateur`
+   (`src/crm/editer-fiche-operateur.ts`, l'écriture de la fiche de la console, sur `contactStore` passé entier). 🔴 Jamais
+   d'étiquette à ajouter (le cas d'usage publierait « tag ajouté », donc lancerait une automation sur étiquette sans clic)
+   ni de consentement : la garde est l'entrée qu'il passe, réduite au nom et aux champs vidés, et le refus des clés
+   inconnues par le serveur ; la pose d'étiquettes qu'il fournit (`AUCUNE_POSE`) ne publie rien, et n'est pas une garde
+   (le cas d'usage ne l'appelle qu'après avoir écrit les étiquettes, et avale son rejet). Les bornes du nom et des champs
+   vidés sont celles du cas d'usage, exportées (`LONGUEUR_MAX_NOM_FICHE`, `CHAMPS_A_RETIRER_MAX`), refusées au-delà par
+   l'outil au lieu d'être coupées.
 63. 🔴 **Une suppression de contacts en masse depuis l'assistant n'efface que les fiches montrées** (2026-10-26,
    `src/mcp/outils-suppression.ts`, plan `docs/superpowers/plans/2026-10-26-free-au-dela-de-100-contacts.md`). Deux
    outils ouverts à toutes les offres, au nom d'une personne : `prepare_contacts_deletion` (rien n'est écrit) rend le
@@ -8504,6 +8525,7 @@ avec elle) garde son test de parité.
 | `web/lib/flow-mapping.ts` | la cible d'un champ de formulaire, avec la sentinelle `@profile_name` |
 | `web/lib/inbox-rangement.ts` | les gestes de rangement de l'Inbox : leurs libellés, les destinations qu'une SÉLECTION peut prendre selon le dossier, et l'état que pose un geste réussi sur la conversation ouverte (`apresRangement`, ses pastilles d'en-tête `pastillesStatut`), qui ne suit pas la liste quand elle en sort |
 | `web/lib/partage/rangement-formulaire.ts` | le rangement d'un bloc Formulaire (`rangementDuBloc`, `valeurEnTexte`), lu par le panneau et par le webhook |
+| `web/lib/partage/stops-gardes.ts` -> `quiLeveUnStop` | qui lève un STOP, en une phrase : l'avertissement et le compte de l'action en masse de la console (`web/lib/stops-gardes.ts`, qui la réexporte) et la page du oui d'un consentement posé en masse depuis Claude ; partagée, donc copiée dans l'image de l'API, jamais recopiée |
 | `web/lib/inbox-detail.ts` | le panneau Détail de l'Inbox : la validation de sa réponse (`lireDetail`, une réponse mal formée replie le panneau), les phrases de la frise, et son repli retenu par navigateur (dans un try/catch) |
 | `web/components/VariableBodyEditor.tsx` | l'éditeur à chips, partagé par les variables Meta (positionnelles) et RCS (nommées) |
 | `web/lib/session.ts` -> `pageDArrivee` | où atterrit un compte après connexion, selon son rôle |

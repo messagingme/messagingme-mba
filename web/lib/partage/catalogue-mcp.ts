@@ -305,6 +305,8 @@ export const CATALOGUE_MCP = {
   rename_tag: { scope: 'mcp:write', exigePersonne: true },
   delete_tag: { scope: 'mcp:write', exigePersonne: true },
   create_contact: { scope: 'mcp:write', exigePersonne: true },
+  /** Le nom d'une fiche et ses champs vidés (B10, livraison 7g-4) : l'écriture de la fiche, au nom d'une personne. */
+  update_contact: { scope: 'mcp:write', exigePersonne: true },
   preview_contacts_import: { scope: 'mcp:read' },
   import_contacts: { scope: 'mcp:write', exigePersonne: true },
   list_unsubscribed_contacts: { scope: 'mcp:read' },
@@ -318,6 +320,11 @@ export const CATALOGUE_MCP = {
   // de contact partent chez ce tiers). Le choix passe au oui (B10, livraison 1c).
   get_optout_push: { scope: 'mcp:read', exigePersonne: true },
   set_optout_push: { scope: 'mcp:write', exigePersonne: true },
+  /**
+   * Le consentement posé en masse (B10, livraison 7g-4) : au oui d'un admin, préparé au nom d'une personne. Un accord se
+   * déclare au nom de celle qui prépare, et un désabonnement part aux outils branchés du client.
+   */
+  set_contacts_consent: { scope: 'mcp:write', exigePersonne: true },
   /** Le connecteur Shopify (2026-10-21) : les quatre exigent une personne nommée, la lecture comprise. */
   connect_shopify: { scope: 'mcp:write', exigePersonne: true },
   set_shopify_message: { scope: 'mcp:write', exigePersonne: true },
@@ -360,5 +367,10 @@ export const MAX_MESSAGES_MCP = 50;
  */
 export const MAX_FICHES_PAR_SUPPRESSION = 1000;
 export const FICHES_DE_L_APERCU = 10;
+/**
+ * Contacts au plus par consentement posé en masse (`set_contacts_consent`, B10, livraison 7g-4) : figés par identifiant à
+ * la préparation, comme une suppression ; une cible plus grande est refusée, jamais tronquée.
+ */
+export const MAX_FICHES_PAR_CONSENTEMENT = 1000;
 /** Nombre de fiches que l'ajout en bloc via MCP peut déposer en une fois. */
 export const MAX_FICHES_PAR_AJOUT = 50;

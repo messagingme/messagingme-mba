@@ -57,10 +57,17 @@ interface EntreeBrute {
 const etiquettesDe = (valeur: unknown): string[] =>
   Array.isArray(valeur) ? nettoyerEtiquettes(valeur.map(String), 50) : [];
 
+/**
+ * Les bornes de l'édition, au-delà desquelles la console coupe : le nom d'une fiche, et les champs vidés d'un coup.
+ * Exportées pour `update_contact` (B10, livraison 7g-4), qui refuse au-delà, et l'annonce dans son schéma.
+ */
+export const LONGUEUR_MAX_NOM_FICHE = 200;
+export const CHAMPS_A_RETIRER_MAX = 50;
+
 /** Les clés à retirer restent permises sans définition : c'est la sortie d'un champ devenu orphelin. */
 const champsARetirer = (valeur: unknown): string[] =>
   Array.isArray(valeur)
-    ? [...new Set(valeur.map(String).map((cle) => cle.trim()).filter((cle) => cle !== ''))].slice(0, 50)
+    ? [...new Set(valeur.map(String).map((cle) => cle.trim()).filter((cle) => cle !== ''))].slice(0, CHAMPS_A_RETIRER_MAX)
     : [];
 
 /**
@@ -98,7 +105,7 @@ export function creerEditionFicheOperateur(deps: DepsEditionFicheOperateur): Edi
         if (b.profileName !== null && typeof b.profileName !== 'string') {
           return { statut: 'invalide', erreur: 'profileName invalide' };
         }
-        const nom = typeof b.profileName === 'string' ? b.profileName.trim().slice(0, 200) : '';
+        const nom = typeof b.profileName === 'string' ? b.profileName.trim().slice(0, LONGUEUR_MAX_NOM_FICHE) : '';
         profileName = nom === '' ? null : nom;
       }
 

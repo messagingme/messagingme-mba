@@ -247,6 +247,8 @@ describe('bascule du consentement (le seul chemin qui sait écrire opted_out)', 
     expect(res.json()).toEqual({ affected: 4, stopsGardes: 1 });
     expect(editsRecus).toEqual([{ setOptIn: 'opted_out' }]);
     expect(journal.find((t) => t.action === 'contact.optout')?.detail).toEqual({ affected: 4, stopsGardes: 1 });
+    // Au nom de la session (B10, livraison 7g-4 : la route passe par la fonction qu'elle partage avec le oui de Claude).
+    expect(journal.find((t) => t.action === 'contact.optout')?.actor.userId).toBe('u1');
     await server.close();
   });
 

@@ -335,7 +335,12 @@ export const ADRESSES: Readonly<Record<string, Decision>> = {
   'GET /contacts/refus-possibles': outil('list_possible_refusals'),
   'GET /contacts/blocked': outil('list_blocked_contacts'),
   'PATCH /contacts/:contactId/blocked': outil('block_contact'),
-  'PATCH /contacts/:contactId': enPartie(['set_contact_field', 'tag_contacts'], 'le nom, l’e-mail, le consentement et le retrait d’étiquettes sur une fiche'),
+  // La fiche (B10, livraison 7g-4) : le nom et les champs à vider par update_contact, la MÊME écriture que la fiche
+  // (`creerEditionFicheOperateur`), sans ajout d'étiquette ni consentement (un ajout y publierait « tag ajouté », donc une
+  // automation sur étiquette partirait sans clic) ; une valeur, l'e-mail compris, par set_contact_field ; les étiquettes,
+  // posées ou retirées, par tag_contacts, qui ne déclenche aucune automation ; le consentement par set_contacts_consent, au
+  // oui. 🔴 Lever un STOP reste à l'opérateur devant la fiche (autorité `fiche`, livraison 1b) : jamais depuis Claude.
+  'PATCH /contacts/:contactId': outil('update_contact', 'set_contact_field', 'tag_contacts', 'set_contacts_consent'),
   'GET /contacts/:contactId/history': outil('get_contact_history'),
   // B10, livraison 7g-1 : get_contact rend aussi ce que la fiche montre (le risque, la joignabilité WhatsApp par le verdict
   // partagé, le BSUID) et `resume_perime`, par la lecture de cette route ; il désigne la fiche par son numéro ou son identifiant.
@@ -347,7 +352,11 @@ export const ADRESSES: Readonly<Record<string, Decision>> = {
   // 🔴 Le BSUID reste exclu de la création (B10, livraison 7g-1) : donné pour un numéro déjà connu, il remplacerait celui de
   // la fiche (l'upsert le pose par-dessus) et y rattacherait les messages d'une autre personne ; get_contact le lit.
   'POST /contacts': outil('create_contact'),
-  'POST /contacts/bulk': enPartie(['tag_contacts', 'set_contact_field'], 'l’opt-in, l’opt-out et le retrait d’étiquettes en masse'),
+  // L'action en masse (B10, livraison 7g-4) : les étiquettes posées ou retirées par tag_contacts, un champ par
+  // set_contact_field, le consentement par set_contacts_consent, au oui dans les deux sens (décision Q2 de la 7g), les
+  // identifiants figés à la préparation. 🔴 Un STOP ne se lève pas en masse (`LEVE_UN_STOP.action_en_masse`), et chaque
+  // fiche passée en opt-out part, comme un STOP, aux outils branchés du client : la page du oui le dit.
+  'POST /contacts/bulk': outil('tag_contacts', 'set_contact_field', 'set_contacts_consent'),
   'POST /contacts/export': humain('extraire des données personnelles dans un fichier : la personne coche chaque colonne, et le geste est tracé au journal'),
   // Les chiffres (B10, livraison 7f-1) : le journal d'audit, par la MÊME lecture que Sécurité > Audit trails.
   'GET /audit': outil('get_audit_log'),

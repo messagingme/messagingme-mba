@@ -6792,6 +6792,20 @@ chemin pour elle. Chacun devient un outil, qui appelle la fonction du bouton de 
   ou l'adresse de l'application. Restent à la console, et c'est voulu : détacher un outil d'agent qui n'est pas une action
   (Claude le désactive), le fichier d'un document de connaissance (Claude en prend le texte), et le BSUID d'un contact
   ajouté à la main.
+- **La fiche d'un contact et son consentement depuis Claude** (2026-12-01) : `update_contact` change le nom d'une fiche
+  ou vide des champs, comme la fiche de la console, dans toutes les offres et au nom d'une personne, sans toucher à ses
+  étiquettes ni à son consentement et sans déclencher d'automation ; une valeur de champ (l'e-mail compris) se pose par
+  `set_contact_field`. `tag_contacts` retire aussi des étiquettes d'une cible (`remove_tags`), comme l'action en masse de la
+  liste des contacts. `set_contacts_consent` (formule Pro et au-delà, comme la liste des contacts) prépare le passage en
+  opt-in ou en opt-out des contacts d'une cible, 1 000 au plus, figés quand Claude prépare (au-delà, refusé : l'action en
+  masse de la liste des contacts fait le reste) ; Claude montre d'abord qui la cible désigne (le compte, et dix contacts
+  au plus, leur nom et leur numéro masqué), puis le lien. Rien ne change avant le clic d'un administrateur, sur une page
+  qui dit combien de fiches changent, combien gardent leur STOP, combien y étaient déjà et, pour un retrait, à quels outils
+  branchés chaque désabonnement part (l'appel prévenu, les webhooks, Batch, HubSpot) ; si l'une de ces fiches change de
+  consentement, ou si un autre appel est prévenu, avant le clic, le clic n'écrit rien. Un accord se déclare au nom de la
+  personne qui prépare, sous la responsabilité de l'espace. Un STOP ne se lève jamais depuis Claude, et un désabonnement
+  posé en masse ne se lève plus en masse : il se lève depuis la fiche du contact, par la personne elle-même, par un import
+  CSV case cochée ou par un scénario. Le clic est tracé au journal au nom de l'administrateur, avec le oui qui l'a porté.
 - **Les limites d'une conversation d'un agent IA** (`set_agent_limits`, 2026-10-23) : le nombre de réponses, d'actions
   et le crédit qu'une conversation peut dépenser (sans limite par défaut), les mêmes que l'onglet Périmètre de l'agent.
   `get_agent` les rend. Claude ne les change qu'à la demande de la personne, et le changement est signé de son nom.

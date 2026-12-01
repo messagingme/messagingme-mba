@@ -102,6 +102,15 @@ function MiseEnLigneInner({ session }: { session: Session }) {
       case 'reprise': return t(`reprise : ${r.destinataires} contact(s) en attente la reçoivent`, `resumed: ${r.destinataires} waiting contact(s) receive it`);
       case 'deja_partie': return t('déjà partie : rien n’a été renvoyé', 'had already left: nothing was sent again');
       case 'supprimes': return t(`${r.contacts} contact(s) supprimé(s)`, `${r.contacts} contact(s) deleted`);
+      // Le consentement posé en masse (B10, livraison 7g-4) : les mots de la liste des contacts (« Passer en opt-in »).
+      case 'consentement_pose': {
+        const statut = r.accord === 'opted_in' ? 'opt-in' : 'opt-out';
+        return t(
+          `${r.contacts} contact(s) passé(s) en ${statut}${r.stopsGardes > 0 ? `, ${r.stopsGardes} STOP gardé(s)` : ''}`,
+          `${r.contacts} contact(s) marked as ${r.accord === 'opted_in' ? 'opted in' : 'opted out'}${r.stopsGardes > 0 ? `, ${r.stopsGardes} STOP kept` : ''}`,
+        );
+      }
+      case 'consentement_deja_pose': return t('déjà fait : rien n’a été écrit de plus', 'already done: nothing more was written');
       // Les messages d'une conversation (B10, livraison 2b).
       case 'effacee': return t(`${r.messages} message(s) effacé(s)`, `${r.messages} message(s) erased`);
       case 'deja_effacee': return t('déjà effacés : rien n’a été effacé de plus', 'already erased: nothing more was erased');

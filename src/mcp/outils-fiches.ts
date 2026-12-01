@@ -1,7 +1,13 @@
-import { ficheOutilMcp } from '../../web/lib/partage/catalogue-mcp';
+import { FICHES_DE_L_APERCU, MAX_FICHES_PAR_CONSENTEMENT, ficheOutilMcp } from '../../web/lib/partage/catalogue-mcp';
 import type { AnnotationsMcp, OutilMcp } from './outils';
 import { RefusOutil, familleDuRefus, refusDuCoeur, texteObligatoire, valeurOuRefus } from './saisie';
 import { ecriture, LOURDE, personneRequise, plafondCouteux, signataire } from './outils-agent';
+import { CHAMPS_CIBLE_FILTRES, CHAMPS_CIBLE_IDENTIFIANTS, lireCibleMcp } from './cible';
+import {
+  CHAMPS_A_RETIRER_MAX, LONGUEUR_MAX_NOM_FICHE, creerEditionFicheOperateur, type ContactsEditionOperateur,
+} from '../crm/editer-fiche-operateur';
+import { e164DepuisSaisie } from '../crm/phone';
+import { numeroMasque } from '../emails-produit/alertes';
 import { proposer } from '../mise-en-ligne/mise-en-ligne';
 import { boutonDuOui } from './outils-mise-en-ligne';
 import { creerEtiquette, renommerEtiquette, supprimerEtiquette, type TagsRouteDeps } from '../http/tags';
@@ -27,6 +33,10 @@ import { LISTES } from './ecran';
  * `import`, qui ne lève jamais un STOP, et l'accord s'y dit aussi), les listes de conformité (désabonnés, refus possibles
  * par `refusPossibles`, bloqués), l'historique d'une fiche, son bilan et son export RGPD (`exporterHistorique`, tracé au
  * nom de la personne), par les MÊMES fonctions et magasins que les routes.
+ * Livraison 7g-4 : la fiche (`update_contact`, son nom et ses champs vidés, par l'écriture de la fiche de la console,
+ * `creerEditionFicheOperateur` ; 🔴 jamais d'ajout d'étiquette, qui y publierait « tag ajouté », ni de consentement) et le
+ * consentement posé en masse (`set_contacts_consent`, au oui d'un admin, décision Q2 de la 7g : les identifiants figés à la
+ * préparation, l'écriture de l'action en masse de la console, `basculerConsentementEnMasse`, qui ne lève jamais un STOP).
  */
 export interface DepsFichesMcp {
   /**
@@ -47,6 +57,11 @@ export interface DepsFichesMcp {
   historiqueContacts: Pick<ContactsRouteDeps['contactHistory'], 'getContactHistory' | 'listSendsForExport' | 'resumeContact'>;
   /** Le bilan d'une fiche (son coût, son entonnoir), qui demande ses tarifs à Meta : l'objet du chiffrage, entier. */
   bilanContact: Pick<ContactsRouteDeps, 'getBilanContact'>;
+  /**
+   * L'écriture de la fiche d'un contact (B10, livraison 7g-4) : le MÊME dépôt que la fiche de la console (`PgContactStore`,
+   * passé entier : `applyEdits` lit `this`), sous le MÊME cas d'usage (`creerEditionFicheOperateur`).
+   */
+  editionFiche: ContactsEditionOperateur;
 }
 
 const lecture = (title: string, openWorldHint = false): AnnotationsMcp => ({ title, readOnlyHint: true, openWorldHint });
@@ -169,8 +184,35 @@ function effacementsAcceptes(v: unknown): number | undefined {
   return v;
 }
 
+/**
+ * Les champs à vider d'une fiche (`update_contact`), chacun vérifié : la console coupe au-delà de sa borne, l'outil refuse.
+ * Une clé sans définition reste permise, comme sur la fiche : c'est la sortie d'un champ devenu orphelin.
+ */
+function clesAVider(v: unknown): string[] {
+  if (!Array.isArray(v) || v.length === 0 || v.length > CHAMPS_A_RETIRER_MAX) {
+    throw new RefusOutil(`clear_fields : une liste de 1 à ${CHAMPS_A_RETIRER_MAX} clés de champ`, 'invalid_args');
+  }
+  return v.map((k: unknown) => {
+    if (typeof k !== 'string' || k.trim() === '' || k.length > LONGUEUR_MAX_CLE_CHAMP) {
+      throw new RefusOutil(`clear_fields : chaque clé est un texte de 1 à ${LONGUEUR_MAX_CLE_CHAMP} caractères (list_fields)`, 'invalid_args');
+    }
+    return k.trim();
+  });
+}
+
+/**
+ * La pose d'étiquettes que l'écriture de la fiche fait suivre (« tag ajouté », qui lance les automations sur étiquette) :
+ * ici une pose qui ne publie rien. Ce n'est PAS une garde : `editer` ne l'appelle qu'APRÈS avoir écrit les étiquettes, et
+ * avale son rejet (il ne laisserait qu'une ligne d'erreur au journal). 🔴 La vraie garde est en amont : l'entrée que
+ * `update_contact` passe à `editer` ne porte que le nom et les champs à vider (jamais `addTags`), et le serveur refuse
+ * toute clé que le schéma de l'outil n'annonce pas (`refusDesClesInconnues`).
+ */
+const AUCUNE_POSE = { apresPose: async (): Promise<never> => { throw new Error('update_contact ne pose aucune étiquette'); } };
+
 /** Une étiquette, bornée comme la pose (64 caractères) ; exportée pour le test des bornes annoncées. */
 export const LONGUEUR_MAX_ETIQUETTE_OUTIL = LONGUEUR_MAX_ETIQUETTE;
+/** Le nom d'une fiche, borné comme son écriture (`editer`) ; exportée pour le test des bornes annoncées. */
+export const LONGUEUR_MAX_NOM_FICHE_OUTIL = LONGUEUR_MAX_NOM_FICHE;
 const ETIQUETTE = { type: 'string' as const, minLength: 1, maxLength: LONGUEUR_MAX_ETIQUETTE_OUTIL };
 
 export const OUTILS_FICHES: OutilMcp[] = [
@@ -332,6 +374,72 @@ export const OUTILS_FICHES: OutilMcp[] = [
       );
       if (!r.ok) throw refusDuCorps(r.statut, r.corps, 'contact refusé');
       return { status: r.corps.status, contact_id: r.corps.contactId ?? null };
+    },
+  },
+  /*
+   * La fiche d'un contact (B10, livraison 7g-4) : son nom et les champs à vider, par l'écriture de la fiche de la console
+   * (`creerEditionFicheOperateur`), directe et au nom d'une personne, comme `create_contact`. 🔴 Ni étiquette ni consentement :
+   * un ajout d'étiquette y publierait « tag ajouté », donc lancerait les automations sur étiquette sans clic ; les
+   * étiquettes passent par `tag_contacts` (qui n'émet rien), le consentement par `set_contacts_consent` (au oui), et lever
+   * un STOP reste à l'opérateur devant la fiche de la console.
+   */
+  {
+    ...ficheOutilMcp('update_contact'),
+    fonction: null,
+    description: 'Edits a contact record, as the record in the console does: its name, and the custom fields to clear (their '
+      + 'values leave this record; the fields stay in the workspace). Designate the contact by phone (with the country code: '
+      + '+33612345678) or contact_id. Only the fields provided change, what is omitted is not touched. It never touches tags '
+      + 'or the marketing consent, and starts no automation: tags go through tag_contacts, the consent through '
+      + 'set_contacts_consent, a field value (the email included) through set_contact_field with contact_ids, or '
+      + 'create_contact with the known number. Neither this tool nor set_contacts_consent lifts a STOP: the contact record '
+      + 'in the console does.',
+    annotations: ecriture('Edit a contact record', true, false),
+    entree: {
+      type: 'object',
+      properties: {
+        phone: { type: 'string', pattern: TELEPHONE_E164.source, description: 'The number with the country code. Or contact_id.' },
+        contact_id: { type: 'string', format: 'uuid', minLength: 36, maxLength: LONGUEUR_MAX_ID_FICHE, description: 'The id of a contact record (search_contacts, find_contacts). Or phone.' },
+        name: { type: ['string', 'null'], minLength: 1, maxLength: LONGUEUR_MAX_NOM_FICHE_OUTIL, description: 'The new name of the record; null clears it.' },
+        clear_fields: {
+          type: 'array', minItems: 1, maxItems: CHAMPS_A_RETIRER_MAX,
+          items: { type: 'string', minLength: 1, maxLength: LONGUEUR_MAX_CLE_CHAMP },
+          description: 'The keys of the custom fields to clear on this record (list_fields).',
+        },
+      },
+      additionalProperties: false,
+    },
+    ecran: () => LISTES.contacts,
+    async executer(deps, tenantId, args, personne) {
+      const userId = signataire(personne);
+      // Le serveur ne valide pas le schéma (il ne refuse que les clés inconnues) : chaque type se vérifie ici.
+      const telephone = args.phone;
+      const fiche = args.contact_id;
+      if ((telephone === undefined) === (fiche === undefined)) throw new RefusOutil('désignez le contact par phone OU par contact_id, pas les deux', 'invalid_args');
+      // Seuls le nom et les champs à vider : jamais `addTags`, `removeTags`, `fields` ni `optInStatus` (voir plus haut).
+      const entree: { profileName?: string | null; removeFields?: string[] } = {};
+      if (args.name !== undefined) entree.profileName = args.name === null ? null : texteObligatoire(args, 'name', LONGUEUR_MAX_NOM_FICHE_OUTIL);
+      if (args.clear_fields !== undefined) entree.removeFields = clesAVider(args.clear_fields);
+      if (Object.keys(entree).length === 0) throw new RefusOutil('rien à modifier : name ou clear_fields', 'invalid_args');
+      let id: string | undefined;
+      if (fiche !== undefined) {
+        // Un identifiant qui n'est pas un uuid finirait en cast SQL : refusé avant toute lecture.
+        if (!estUuid(fiche)) throw new RefusOutil('contact_id : l’identifiant d’une fiche (un uuid)', 'invalid_args');
+        id = fiche;
+      } else {
+        const e164 = typeof telephone === 'string' ? e164DepuisSaisie(telephone) : null;
+        if (e164 === null) throw new RefusOutil('numéro illisible : donnez-le au format international (+33612345678)', 'invalid_args');
+        id = (await deps.contacts.findByPhone(tenantId, e164))?.id;
+        if (id === undefined) throw new RefusOutil('aucun contact avec ce numéro dans cet espace', 'not_found');
+      }
+      const edition = creerEditionFicheOperateur({
+        contacts: deps.editionFiche, champs: deps.champs, audit: deps.journal, etiquettes: AUCUNE_POSE,
+        // Appelée sur son objet : détachée, une méthode perdrait son `this`.
+        ensureSocleField: (t, cle, libelle, type) => deps.ensureSocleField(t, cle, libelle, type),
+      });
+      const issue = await edition.editer({ tenantId, contactId: id, acteur: { userId, email: null }, entree });
+      if (issue.statut === 'invalide') throw new RefusOutil(issue.erreur, 'invalid_args');
+      if (issue.statut === 'inconnue') throw new RefusOutil('contact inconnu dans cet espace', 'not_found');
+      return { contact_id: issue.contact.id, name: issue.contact.profileName, fields: issue.contact.fields };
     },
   },
   {
@@ -594,6 +702,81 @@ export const OUTILS_FICHES: OutilMcp[] = [
         go_live: boutonDuOui(oui),
         a_savoir: `Rien n’a changé : un administrateur clique « ${oui.libelle} » dans la console, après avoir lu ce qui change. `
           + 'Après le clic, get_go_live avec go_live_id dit ce qui a été fait.',
+      };
+    },
+  },
+  /*
+   * Le consentement posé en masse (B10, livraison 7g-4, décision Q2 de la 7g) : au oui d'un admin, dans les deux sens. Les
+   * identifiants de la cible sont figés à la préparation, comme une suppression ; l'accord se DIT (`consent` obligatoire),
+   * comme pour `create_contact` ; le clic passe par l'écriture de l'action en masse de la console
+   * (`basculerConsentementEnMasse`, autorité `action_en_masse`) : 🔴 un STOP n'y est jamais levé, et un désabonnement posé
+   * en masse ne se lève plus en masse. Chaque fiche qui passe en opt-out part, comme un STOP, aux outils branchés du client.
+   */
+  {
+    ...ficheOutilMcp('set_contacts_consent'),
+    fonction: 'console',
+    description: 'Prepares marking the contacts of a target as opted in or opted out for marketing, as the bulk action of '
+      + 'the console\'s contact list does, WITHOUT changing anything: the target (the filters of find_contacts, or a list of '
+      + `contacts or of conversations) is resolved and frozen now, ${MAX_FICHES_PAR_CONSENTEMENT} contacts at most. A bigger `
+      + 'target is refused (too_large) and never split: narrow it, or mark the rest from the bulk action of the console\'s '
+      + `contact list. Returns count (the contacts of the frozen target), sample (${FICHES_DE_L_APERCU} of them at most: name, `
+      + 'masked number), a summary (how many contacts change, how many keep their STOP, how many already have this consent) '
+      + 'and go_live, the button of its yes: the link of the console page where an administrator of the workspace clicks it. '
+      + 'NOTHING CHANGES BEFORE THAT CLICK, which Claude cannot give: show the sample and the summary, then give the link. '
+      + 'consent "opted_in" declares, on the user\'s behalf and under their responsibility, that every person of the target '
+      + 'agreed to receive marketing messages; a contact already opted out keeps their STOP, a STOP being never lifted in '
+      + 'bulk. consent "opted_out" excludes them from every campaign, scheduled ones included; each one is announced like a '
+      + 'STOP to the tools following unsubscriptions (the connector call of get_optout_push, outgoing webhooks, Batch, '
+      + 'HubSpot), and is never lifted in bulk afterwards. The click writes nothing if a contact of the target changed its '
+      + 'consent since, or if the connector call changed. get_go_live with go_live_id then tells what was done. To count or '
+      + `check the target first: find_contacts. ${LOURDE}`,
+    annotations: ecriture('Prepare a consent change', false, false),
+    entree: {
+      type: 'object',
+      properties: {
+        consent: {
+          type: 'string', enum: ['opted_in', 'opted_out'],
+          description: 'Required. "opted_in": the user declares that every person of the target agreed to marketing messages. '
+            + '"opted_out": they are unsubscribed from marketing.',
+        },
+        ...CHAMPS_CIBLE_FILTRES,
+        ...CHAMPS_CIBLE_IDENTIFIANTS,
+      },
+      required: ['consent'],
+      additionalProperties: false,
+    },
+    ecran: () => LISTES.contacts,
+    async executer(deps, tenantId, args, personne) {
+      const p = personneRequise(personne);
+      // 🔴 L'accord se DIT : omis, rien ne le suppose (le serveur ne valide pas le schéma, il ne refuse que les clés inconnues).
+      const accord = args.consent;
+      if (accord !== 'opted_in' && accord !== 'opted_out') {
+        throw new RefusOutil('consent : "opted_in" ou "opted_out", obligatoire (opted_in déclare l’accord de chaque personne de la cible, au nom de l’utilisateur)', 'invalid_args');
+      }
+      const fonctions = (await deps.offres.offreDe(tenantId)).droits.fonctions;
+      const cible = await lireCibleMcp(args, fonctions, deps, tenantId, { identifiants: true });
+      // Le plafond par espace de l'action en masse de la console, compté avant de résoudre la cible et de lire ses fiches.
+      await plafondCouteux(deps, tenantId);
+      // 🔴 Les fiches figées MAINTENANT, comme une suppression et par la même lecture (les vivantes de l'espace, les plus
+      // anciennes d'abord, leur nom et leur numéro pour l'échantillon) : le clic n'écrit que sur les fiches montrées, jamais
+      // sur un contact entré depuis dans les critères. Une de plus que le plafond : c'est elle qui dit que la cible le dépasse.
+      // Rien ne découpe une cible plus grande (`too_large`) : l'action en masse de la console fait le reste.
+      const fiches = await deps.suppression.selection(tenantId, cible, MAX_FICHES_PAR_CONSENTEMENT + 1);
+      if (fiches.length > MAX_FICHES_PAR_CONSENTEMENT) {
+        throw new RefusOutil(`cette cible compte plus de ${MAX_FICHES_PAR_CONSENTEMENT} contacts : resserrez-la (find_contacts la compte), `
+          + 'ou passez le reste par l’action en masse de la liste des contacts de la console', 'too_large');
+      }
+      if (fiches.length === 0) throw new RefusOutil('aucun contact de cet espace ne correspond à cette cible : rien à changer', 'conflict');
+      const contacts = fiches.map((f) => f.id);
+      const oui = valeurOuRefus(await proposer(deps.misesEnLigne, tenantId, p, [{ type: 'consentement_contacts', contacts, accord }]));
+      return {
+        count: contacts.length,
+        // Qui la cible désigne, comme `prepare_contacts_deletion` : un numéro masqué, jamais entier.
+        sample: fiches.slice(0, FICHES_DE_L_APERCU).map((f) => ({ name: f.profileName, phone: numeroMasque(f.phoneE164 ?? f.bsuid ?? '') })),
+        recapitulatif: oui.recapitulatif,
+        go_live: boutonDuOui(oui),
+        a_savoir: 'Rien n’a changé. Montre l’échantillon et le récapitulatif à la personne, puis le lien : un administrateur '
+          + `clique « ${oui.libelle} » dans la console. Après le clic, get_go_live avec go_live_id dit ce qui a été fait.`,
       };
     },
   },

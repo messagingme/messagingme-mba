@@ -5,6 +5,106 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-01 : CSM virtuel, lot I (B10, livraison 7g-4) : la fiche d'un contact, le retrait d'étiquettes et le consentement en masse au oui
+
+Plan : `docs/superpowers/plans/2026-11-26-csm-lot1-i-reste-du-lot.md`, livraison 7, paragraphe « Pour 7g-4 ». Un des lots
+de la 7g (cadrage du 2026-12-01, découpage « 7g-4 les fiches »), confié à un implémenteur dans sa propre copie pendant que
+deux autres avançaient sur l'agent IA et la recette des scénarios ; fusion, push et déploiement restent ceux de la session
+qui livre.
+
+**La décision.** Deux routes quittent les `enPartie` de la parité. `PATCH /contacts/:contactId` : `update_contact` change
+le nom d'une fiche ou vide des champs par l'écriture de la fiche de la console (`creerEditionFicheOperateur`, puis
+`applyEdits`), directe, au nom d'une personne et ouverte à toutes les offres, comme `create_contact`. 🔴 Il ne lui passe
+jamais d'étiquette à ajouter ni de consentement : un ajout par ce chemin publie « tag ajouté », donc une automation sur
+étiquette partirait sans clic. La garde est l'entrée qu'il passe, réduite au nom et aux champs vidés, et le refus par le
+serveur de toute clé que son schéma n'annonce pas ; la pose d'étiquettes qu'il fournit (`AUCUNE_POSE`) ne publie rien et
+n'est pas une garde, le cas d'usage ne l'appelant qu'après avoir écrit les étiquettes et avalant son rejet. Une valeur de
+champ, l'e-mail compris, passe par `set_contact_field`, les étiquettes par `tag_contacts`, le consentement par
+`set_contacts_consent`, et lever un STOP reste à l'opérateur devant la fiche (autorité `fiche`, 1b) : la table le dit.
+`POST /contacts/bulk` : `tag_contacts` prend `remove_tags` (`add_tags` devient facultatif, l'un des deux exigé, jamais la
+même étiquette dans les deux, l'écriture retirant après avoir posé) ; `set_contacts_consent` passe AU OUI dans les deux sens
+(décision Q2), action `consentement_contacts`. L'outil lit la cible commune (les filtres de `find_contacts`, ou des
+identifiants de contacts ou de conversations) et `consent`, obligatoire comme l'accord de `create_contact`, compte le
+plafond des opérations coûteuses, puis fige les fiches par la lecture de `prepare_contacts_deletion` (les vivantes de
+l'espace, leur nom et leur numéro), 1 000 au plus comme une suppression (`MAX_FICHES_PAR_CONSENTEMENT`) : au-delà, refusé
+sans découpage, la description renvoyant à l'action en masse de la console. Il rend le compte, un échantillon de dix
+fiches au numéro masqué, le récapitulatif et le lien, et demande de montrer l'échantillon avant le lien. Le relevé lit le
+consentement des fiches VIVANTES de l'espace (`consentementsDesFiches`, par le sélecteur de l'action en masse) et compte ce
+que l'écriture en fera par LA règle (`issueDeLaTransition`, autorité `action_en_masse`) : combien changent, combien
+gardent leur STOP, combien y sont déjà ; rien ne changerait, il refuse. La garde porte deux empreintes : celle du
+consentement de chaque fiche (à nombres égaux, deux fiches peuvent avoir échangé leur statut, et le clic est alors
+refusé), et celle de l'état que l'écriture leur laissera. Pour un retrait, elle garde l'appel prévenu de chaque
+désabonnement par son identifiant et son libellé, comme `poussee_optout` : un autre appel du même nom rend le clic caduc.
+La page le nomme, avec les autres outils branchés qui suivent un STOP (webhooks, Batch, HubSpot) : ce qui leur est parti
+ne se rattrape pas, et 🔴 un désabonnement posé en masse ne se lève plus en masse (`LEVE_UN_STOP.action_en_masse`) ; pour
+un accord, qu'il est déclaré dans Claude par la personne qui a préparé, sous la responsabilité de l'espace, et qu'une
+fiche déjà désabonnée garde son STOP (les mots de la console : elle n'a pas forcément répondu STOP). Le bouton nomme le
+nombre de fiches qui changent (« Passer 12 contacts en opt-out »). Au clic, l'exécution relit les fiches et l'appel : une
+reprise dit « déjà fait » sur l'empreinte de l'état attendu, jamais sur des nombres, sans réécrire ; une fiche ou un appel
+changés depuis arrêtent tout (rien n'est écrit) ; puis la MÊME écriture que la route.
+
+**Ce qui a changé ailleurs.** La branche `set_optin` de la route de l'action en masse est extraite en
+`basculerConsentementEnMasse` (`src/http/contacts.ts`) : `applyEditsMany` puis la trace `contact.optin` ou
+`contact.optout` avec les deux nombres, au nom de l'auteur ; la route l'appelle avec la session (trace inchangée), le oui
+avec l'admin qui clique, `via: 'mise_en_ligne'` et l'identifiant du oui, que le contexte d'exécution porte désormais
+(`ContexteExecution.miseEnLigne`). Le relevé et l'exécution des envois au oui perdent leur branche par défaut, qui était
+la suppression : un type sans sa ligne ne compile plus (`never`), un type inconnu est refusé par la phrase
+`ACTION_INCONNUE`, désormais commune avec l'exécution des actions de scénario. Le dépôt des contacts gagne une lecture
+(`consentementsDesFiches`), tenue par un test d'intégration joué sur le banc PGlite (une fiche supprimée ou d'un autre
+espace n'est jamais rendue). Les bornes de l'écriture de la fiche deviennent des constantes exportées
+(`LONGUEUR_MAX_NOM_FICHE`, `CHAMPS_A_RETIRER_MAX`) que l'outil refuse au-delà et annonce dans son schéma, la console coupant
+toujours au même endroit. Le câblage partagé reçoit deux lignes (`src/index.ts`) : `editionFiche: contactStore` dans le
+serveur MCP, `consentement: contactStore` dans le oui, les dépôts passés entiers, tenus par un test de source. Le contrat
+de la page du oui (`web/lib/partage/mise-en-ligne.ts`) gagne le type et ses deux résultats, que la page affiche. La
+phrase « qui lève un STOP » passe dans le dossier partagé (`web/lib/partage/stops-gardes.ts`, copié dans l'image) : la
+page du oui l'importe, la console la réexporte (`web/lib/stops-gardes.ts`), et la copie du serveur et son test de parité
+disparaissent au profit d'un test d'identité. Le catalogue, les familles, les textes de la console, la description de
+`get_go_live`, les tableaux de `tests/mcp-serveur.test.ts` (annotations et fonction), la famille des modifications
+partielles (`tests/mcp-modification.test.ts`, que la suite entière a rappelée) et la documentation générée suivent ; la
+phrase de `update_contact` ne nomme pas la console, qu'une ligne « Offre Free » de la page Boutiques Shopify ne peut pas
+citer sans dire son offre ; les tarifs comptent 135 outils en Free, 227 dans les formules Pro et Business, 228 dans
+l'offre Entreprise (ces compteurs seront à refaire à la fusion si un lot voisin ajoute des outils). Les deux routes
+gardent leur `A_LA_MAIN` dans la parité des champs : leur schéma d'écriture est le travail de la livraison 8.
+
+**La relecture indépendante** : aucun rouge, dix jaunes, tous traités dans le lot, chacun avec son test. La suppression
+n'est plus la branche par défaut du relevé ni de l'exécution (une fusion qui perdrait la ligne du consentement aurait fait
+purger les fiches au lieu de changer leur consentement) ; la règle qui sépare `import_contacts`, qui abonne sans clic
+parce qu'il apporte des données en main, d'un accord en masse sur un critère, qui passe au oui, est écrite au plan ; la
+trace du clic est celle du oui (`via: 'mise_en_ligne'` et son identifiant), plus `via: 'mcp'`, la marque des écritures
+directes de Claude ; « a répondu STOP » devient « garde son STOP », faux sinon pour une fiche désabonnée en masse ;
+l'outil montre qui la cible désigne avant le lien ; l'appel prévenu est gardé par son identifiant, et un test prépare un
+retrait, change d'appel, clique et vérifie le refus sans écriture ; Batch est nommé parmi les outils qui reçoivent chaque
+désabonnement ; la reprise décide sur l'empreinte de l'état attendu au lieu des nombres (un accord sur une fiche sans
+réponse et une fiche désabonnée, coupé puis rejoué après que la première s'est désabonnée et la seconde réabonnée, aurait
+dit « déjà fait » sans rien avoir écrit) ; au-delà de 1 000 fiches, le refus et la description renvoient à la console, le
+découpage restant à faire ; `AUCUNE_POSE` est décrite pour ce qu'elle est.
+
+Preuves : 76 mutations nommées (`mutations-b10g4.mjs`, qui ne mute rien quand il est importé), toutes rouges, chaque
+fichier restauré et vérifié par md5. Les 52 du premier passage, leurs passages remis à jour : l'outil de la fiche (une
+étiquette ou un consentement passés, la désignation, l'espace du jeton, le dépôt détaché, les bornes), celui du
+consentement (l'accord supposé, la personne, le plafond, la cible figée, le dépassement), le retrait d'étiquettes, le oui
+(la règle de la fiche au lieu de l'action en masse, l'empreinte, la fonction console au relevé et à la reprise, les
+identifiants vivants, les doublons, le refus d'un bouton inutile, l'appel nommé, la relecture à l'exécution, la reprise
+sur un STOP arrivé entre-temps, la trace, le bouton, la page), la route et sa fonction partagée, la lecture du dépôt sur
+le banc PGlite (le test d'intégration y passe, ses deux mutations y sont rouges), le câblage et la parité. Puis 24 de la
+relecture : la suppression remise en branche par défaut au relevé et à l'exécution, et deux fusions qui perdent la ligne
+du consentement, que le typecheck refuse (`never`) ; la trace marquée `via: 'mcp'` ou sans le oui ; « a répondu STOP » sur
+la page et dans la description ; l'échantillon vide, au numéro entier, et le lien donné sans le montrer ; l'appel gardé
+par son seul libellé, et la reprise qui ne le relit pas ; Batch absent de la page et de la description ; la reprise sur
+les nombres, et l'état attendu confondu avec l'état de départ ; la description et le refus qui taisent que la console fait
+le reste ; l'entrée de la fiche qui reprend les arguments, et une clé d'étiquette annoncée au schéma ; la phrase de qui
+lève un STOP recopiée côté serveur ou côté console. Dans la copie de l'implémenteur : typecheck et lint de la racine et de
+la console, l'auto-attaque (2 468 sondes, aucune trouvaille), les fichiers de tests touchés et voisins (32 fichiers, 561
+tests, dont tous les `mise-en-ligne-*`), la suite de la console (123 fichiers, 1 423 tests), les régénérations
+(`vitrine:cas`, `vitrine:anglais`, `plugin:generer`, `vitrine:aide`, `sdk:contrat`, `doc:md`, aucun fichier changé par la
+relecture : la documentation générée reprend le texte court de la console, inchangé). Au premier passage, la suite racine
+entière avait trouvé deux oublis, corrigés (la famille des modifications partielles, la ligne « Offre Free » qui nommait la
+console), puis rendu 1 150 fichiers verts sur 1 153, les trois rouges étant des délais de 5 s dépassés sous la charge du
+poste : `api-usage-guard` et `mcp-agent` passent rejoués seuls, et l'import qui efface les plus anciens
+(`mcp-fiches-import`) est au bord de son délai sur la référence aussi (mesures alternées, référence 5,0 s, 4,4 s et 5,6 s,
+livraison 3,3 s, 4,9 s et 4,6 s, les fichiers remis à leur version d'origine le temps de la mesure, puis restaurés et
+vérifiés par md5). Aucune migration. L'essai réel suit le déploiement, sur la SANDBOX.
+
 ## 2026-12-01 : CSM virtuel, lot I (B10, livraison 7g-7) : la recette dit l'Attente, le Formulaire, « Extraire du JSON », le clic d'un lien et le champ daté
 
 Plan : `docs/superpowers/plans/2026-11-26-csm-lot1-i-reste-du-lot.md`, livraison 7, paragraphe « Pour 7g-7 ». Le cadrage de

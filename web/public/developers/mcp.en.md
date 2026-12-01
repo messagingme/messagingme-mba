@@ -256,6 +256,7 @@ Tools marked "OAuth connection required" act on behalf of a person: an API key d
 | search_contacts | mcp:read | Find a contact by name or number, with their latest analysis. |
 | get_contact | mcp:read | A contact record from its number or its id: their latest analysis and its summary, the link to their conversation in the Inbox, their risk, their WhatsApp reachability and their BSUID. |
 | create_contact | mcp:write OAuth connection required | Add a contact by hand: number, name, fields, tags, and their consent, always stated (yes or no). |
+| update_contact | mcp:write OAuth connection required | Edit a record: its name, or clear fields; without touching its tags or its consent. |
 | preview_contacts_import | mcp:read | Read a CSV of contacts without writing anything: its columns, examples, the proposed mapping and the plan’s free places. |
 | import_contacts | mcp:write OAuth connection required | Import a CSV of contacts: records created or updated, consent always stated (yes or no), a STOP stays a STOP. |
 | get_contact_history | mcp:read | The history of a record: the sends received and the conversations held. |
@@ -266,11 +267,12 @@ Tools marked "OAuth connection required" act on behalf of a person: an API key d
 | list_blocked_contacts | mcp:read | The blocked contacts, most recently blocked first. |
 | get_optout_push | mcp:read OAuth connection required | The connector call notified at each unsubscription, and those the workspace can choose. |
 | set_optout_push | mcp:write OAuth connection required | Choose the call notified at each unsubscription, or none: an administrator clicks to accept it. |
+| set_contacts_consent | mcp:write OAuth connection required | Prepare marking the contacts of a target as opted in or opted out, 1,000 at most: an administrator clicks to accept it; a STOP is never lifted this way. |
 | block_contact | mcp:write OAuth connection required | Block or unblock a contact: nothing is sent to them anymore, their messages are still recorded. |
 | prepare_contacts_deletion | mcp:write OAuth connection required | Prepare the deletion of a selection of contacts without erasing anything (tags, consent, a list, the N oldest, 1,000 at most): their count, 10 records at most and the link of the button an administrator clicks to delete. |
 | delete_contacts | mcp:write OAuth connection required | What an administrator’s click deleted: records, conversations and messages erased, as in the console; nothing goes without that click. The click is refused if a record shown was deleted since. |
 | find_contacts | mcp:read | The contacts of a target, like the contact list filters: tags to target or leave out, consent, number, name, risk, fields of the record, activity, country and, with a connected Shopify store, orders (count, amount spent, last order) and, on the Enterprise plan, the latest analysis. The total, and up to 100 contacts. |
-| tag_contacts | mcp:write OAuth connection required | Tag the contacts of a target (the criteria of find_contacts) or of a list of conversations: a segment is a tag. Through the console’s bulk action, without starting any automation. |
+| tag_contacts | mcp:write OAuth connection required | Add or remove tags on the contacts of a target (the criteria of find_contacts) or of a list of conversations: a segment is a tag. Through the console’s bulk action, without starting any automation. |
 | create_tag | mcp:write OAuth connection required | Declare a tag without putting it on anyone: the public API then accepts it on a record, and a target can exclude it. |
 | list_tags | mcp:read | The workspace tags, with the number of contacts carrying each one. |
 | rename_tag | mcp:write OAuth connection required | Rename a tag on every record; a name already taken merges the two tags. |

@@ -1,15 +1,7 @@
-/**
- * Qui lève un STOP, en une phrase pour l'opérateur : la table `LEVE_UN_STOP` de `src/crm/transition-consentement.ts`
- * (la fiche, la personne, l'import CSV case cochée, le bloc « Action » d'un scénario ; jamais l'action en masse). Une
- * seule phrase pour les deux endroits de l'action en masse qui la disent, l'avertissement avant et le compte après :
- * écrites chacune de leur côté, elles avaient divergé, et oubliaient toutes deux l'import et le scénario.
- */
-export function quiLeveUnStop(t: (fr: string, en?: string) => string): string {
-  return t(
-    'un STOP se lève depuis la fiche du contact, par la personne elle-même, par un import CSV case cochée ou par un scénario.',
-    'a STOP is lifted from the contact’s record, by the person themselves, by a CSV import with the box ticked, or by a scenario.',
-  );
-}
+import { quiLeveUnStop } from './partage/stops-gardes';
+
+// Qui lève un STOP : la phrase vit dans le dossier partagé, que la page du oui de l'API dit aussi (B10, livraison 7g-4).
+export { quiLeveUnStop };
 
 /**
  * Le message de l'action en masse « Passer en opt-in » quand des fiches ont gardé leur STOP : l'action en masse ne

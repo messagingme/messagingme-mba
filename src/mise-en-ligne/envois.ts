@@ -1,5 +1,6 @@
-import { MAX_FICHES_PAR_SUPPRESSION } from '../../web/lib/partage/catalogue-mcp';
+import { MAX_FICHES_PAR_CONSENTEMENT, MAX_FICHES_PAR_SUPPRESSION } from '../../web/lib/partage/catalogue-mcp';
 import type { ResultatAction } from '../../web/lib/partage/mise-en-ligne';
+import { quiLeveUnStop } from '../../web/lib/partage/stops-gardes';
 import { PREFIXE_ENVOI_API } from '../api/cible-rcs';
 import { compteurEnvoiRefuse, type CibleJugee, type RapportEnvoi, type ReponseEnvoi, type ResultatEnvoiPublic } from '../api/envoi-public';
 import { DUREE_CLE_IDEMPOTENCE_MS } from '../api/idempotence';
@@ -14,6 +15,9 @@ import type { CampaignCategory } from '../campaign/types';
 import { messageManqueCredit } from '../credit-whatsapp/estimation';
 import type { BulkTarget, FicheASupprimer, PgContactStore } from '../crm/contact-store.pg';
 import { effacerContacts, type DepsEffacement } from '../crm/effacement';
+import { issueDeLaTransition, type StatutConsentement } from '../crm/transition-consentement';
+import { basculerConsentementEnMasse, type ConsentementEnMasse } from '../http/contacts';
+import { sha256Hex } from '../lib/signature';
 import { numeroMasque } from '../emails-produit/alertes';
 import { estUuid } from '../http/scope';
 import { appelDeLEspace } from '../http/settings';
@@ -79,6 +83,9 @@ import {
  *    le chemin du bouton « Lancer » de la console ;
  *  - `suppression` : effacer des contacts, par `effacerContacts`, l'effacement de la purge de la console et de
  *    `DELETE /v1/contacts/{id}` ;
+ *  - `consentement_contacts` (B10, livraison 7g-4) : passer des contacts en opt-in ou en opt-out, par la MÊME écriture que
+ *    l'action en masse de la liste des contacts (`basculerConsentementEnMasse`) : un STOP n'y est jamais levé, et chaque
+ *    fiche qui passe en opt-out part, comme un STOP, aux outils branchés du client (décision Q2 de la 7g) ;
  *  - `modele` et `envoi_scenario` (livraison 2) : envoyer un modèle, ou faire partir un scénario, vers UNE personne, par le
  *    cycle de `POST /v1/sends`, sous une clé d'idempotence tirée du oui : une reprise ne renvoie rien ;
  *  - `poussee_optout` (B10, livraison 1c) : choisir l'appel de connecteur prévenu à chaque désabonnement, ou n'en prévenir
@@ -123,6 +130,12 @@ export interface DepsEnvoisAuOui {
     /** L'effacement de la purge de la console : les MÊMES objets (`effacerContacts`). */
     effacement: DepsEffacement;
   };
+  /**
+   * Le consentement en masse (B10, livraison 7g-4) : le MÊME dépôt que l'action en masse de la liste des contacts
+   * (`PgContactStore`, passé entier : ses méthodes lisent `this`), pour la MÊME écriture que sa route
+   * (`basculerConsentementEnMasse`, autorité `action_en_masse`) et la lecture du consentement des fiches montrées.
+   */
+  consentement: Pick<PgContactStore, 'applyEditsMany' | 'consentementsDesFiches'>;
   /**
    * La poussée des désabonnements (B10, livraison 1c) : l'appel de connecteur prévenu à chaque refus, que la console règle
    * dans ses paramètres (`GET` et `PATCH .../settings/poussee-optout`).
@@ -271,8 +284,12 @@ type EnvoiIndividuelGarde =
   | ({ type: 'modele'; nom: string; modele: string; langue: string; categorie: CampaignCategory; valeurs: string[]; declarePar: string; destinataire: string } & PersonneDEnvoi)
   | ({ type: 'envoi_scenario'; nom: string; scenario: string; code: string; categorie: CampaignCategory; valeurs: string[]; declarePar: string; destinataire: string } & PersonneDEnvoi);
 
-/** Ce qu'une exécution sait de son oui : la clé d'idempotence d'un envoi à une personne, et l'heure du clic. */
+/**
+ * Ce qu'une exécution sait de son oui : son identifiant, que la trace d'une écriture cite, la clé d'idempotence d'un envoi
+ * à une personne, et l'heure du clic.
+ */
 export interface ContexteExecution {
+  miseEnLigne: string;
   /** `oui:<id>:<rang>` : la même à chaque reprise. */
   cle: string;
   /** ISO 8601. */
@@ -289,10 +306,15 @@ export const DELAI_DE_REPRISE_INDIVIDUELLE_MS = DUREE_CLE_IDEMPOTENCE_MS - 60 * 
 /** Le récapitulatif d'un envoi à une personne une fois effacé : seul le résultat reste. */
 export const RECAPITULATIF_EFFACE = 'Le détail de cette action (la personne visée, ses valeurs) a été effacé.';
 
+/** Une action que cette version ne connaît pas (écrite par une image plus récente, relue après un retour arrière). */
+export const ACTION_INCONNUE = 'cette action n’est pas connue de cette version du serveur : rien n’a été fait.';
+
 /** Ce que l'outil demande. */
 export type DemandeEnvoi =
   | { type: 'campagne'; campagne: string }
   | { type: 'suppression'; contacts: string[] }
+  /** Le consentement posé sur des fiches désignées par leur identifiant (B10, livraison 7g-4). */
+  | { type: 'consentement_contacts'; contacts: string[]; accord: ConsentementEnMasse }
   /** `requete` : l'appel de connecteur à prévenir, `null` pour n'en prévenir aucun. */
   | { type: 'poussee_optout'; requete: string | null }
   | { type: 'effacement_messages'; conversation: string }
@@ -352,6 +374,20 @@ export type EnvoiGarde =
   /** `motif` : celui de la pause d'une reprise (`null` pour un brouillon) ; il est montré, gardé, et relu à l'exécution. */
   | { type: 'campagne'; campagne: string; nom: string; reprise: boolean; etat: EtatConfirme; motif: MotifDePause | null }
   | { type: 'suppression'; contacts: string[]; nom: string }
+  /**
+   * Le consentement en masse (B10, livraison 7g-4). `contacts` : les fiches VIVANTES de la cible, figées à la préparation et
+   * triées ; `changent`, `stopsGardes` et `deja` : ce que l'écriture fera de chacune, compté par la règle
+   * (`issueDeLaTransition`, autorité `action_en_masse`) ; `etat` : l'empreinte du consentement de chacune, qui rend le clic
+   * caduc dès que l'une a changé (un STOP, un accord), même à nombres égaux ; `attendu` : l'empreinte de l'état que
+   * l'écriture leur laissera, sur laquelle une reprise dit « déjà fait » ; `appelId` et `appel` : l'appel de connecteur
+   * prévenu de chaque désabonnement et son libellé, montré (`null` : aucun, ou un accord, que rien n'annonce), comme
+   * `poussee_optout` : un autre appel du même libellé rend aussi le clic caduc. 🔴 Aucune donnée de contact (0316) : des
+   * identifiants, des nombres, deux empreintes.
+   */
+  | {
+    type: 'consentement_contacts'; contacts: string[]; accord: ConsentementEnMasse; nom: string;
+    changent: number; stopsGardes: number; deja: number; etat: string; attendu: string; appelId: string | null; appel: string | null;
+  }
   /**
    * `actuelle` : l'appel prévenu au moment de la préparation, et `nomActuel` son libellé ; ils entrent dans l'empreinte, et
    * le clic refuse si le réglage a changé.
@@ -521,7 +557,7 @@ interface GardeMembre {
 }
 
 const TYPES_D_ENVOI: ReadonlySet<string> = new Set([
-  'campagne', 'suppression', 'modele', 'envoi_scenario', 'poussee_optout', 'effacement_messages', 'suppression_agent', 'renvoi_destinataire',
+  'campagne', 'suppression', 'consentement_contacts', 'modele', 'envoi_scenario', 'poussee_optout', 'effacement_messages', 'suppression_agent', 'renvoi_destinataire',
   'quantite_offre', 'resiliation_pro', 'demarrer_pro', 'revocation_cle', 'revocation_application',
   'invitation_membre', 'promotion_admin', 'reactivation_membre', 'retrait_membre',
   'delier_numero', 'relier_numero', 'deconnexion_numero',
@@ -550,6 +586,7 @@ export async function releverEnvoi(
   deps: DepsEnvoisAuOui, tenant: string, fonctions: ReadonlySet<Fonction>, d: DemandeEnvoi, maintenant: number,
 ): Promise<Issue<EnvoiGarde>> {
   if (d.type === 'modele' || d.type === 'envoi_scenario') return releverIndividuel(deps, tenant, fonctions, d);
+  if (d.type === 'consentement_contacts') return releverConsentement(deps, tenant, fonctions, d);
   if (d.type === 'poussee_optout') return releverPoussee(deps, tenant, d.requete);
   if (d.type === 'effacement_messages') return releverEffacement(deps, tenant, fonctions, d.conversation);
   if (d.type === 'suppression_agent') return releverSuppressionAgent(deps, tenant, d.agent);
@@ -617,14 +654,22 @@ export async function releverEnvoi(
       valeur: { type: 'campagne', campagne: d.campagne, nom: `la campagne du modèle « ${etat.templateName} »`, reprise: etat.status === 'paused', etat, motif },
     };
   }
-  if (d.contacts.length === 0 || d.contacts.length > MAX_FICHES_PAR_SUPPRESSION || !d.contacts.every(estUuid)) {
-    return refus(400, `une suppression porte de 1 à ${MAX_FICHES_PAR_SUPPRESSION} contacts, par leur identifiant`);
+  if (d.type === 'suppression') {
+    if (d.contacts.length === 0 || d.contacts.length > MAX_FICHES_PAR_SUPPRESSION || !d.contacts.every(estUuid)) {
+      return refus(400, `une suppression porte de 1 à ${MAX_FICHES_PAR_SUPPRESSION} contacts, par leur identifiant`);
+    }
+    const fiches = await deps.suppression.selection(tenant, { ids: [...new Set(d.contacts)] }, d.contacts.length);
+    if (fiches.length === 0) return refus(409, 'aucun de ces contacts n’existe plus dans cet espace : rien à supprimer');
+    // Triés : la même liste de fiches donne la même empreinte, quel que soit l'ordre de la base.
+    const contacts = fiches.map((f) => f.id).sort();
+    return { ok: true, valeur: { type: 'suppression', contacts, nom: pluriel(contacts.length, 'contact') } };
   }
-  const fiches = await deps.suppression.selection(tenant, { ids: [...new Set(d.contacts)] }, d.contacts.length);
-  if (fiches.length === 0) return refus(409, 'aucun de ces contacts n’existe plus dans cet espace : rien à supprimer');
-  // Triés : la même liste de fiches donne la même empreinte, quel que soit l'ordre de la base.
-  const contacts = fiches.map((f) => f.id).sort();
-  return { ok: true, valeur: { type: 'suppression', contacts, nom: pluriel(contacts.length, 'contact') } };
+  // 🔴 Aucune branche par défaut, surtout pas la suppression (relecture de la 7g-4) : un type dont la ligne manquerait plus
+  // haut (une fusion qui la perd) ne compile plus, et à l'exécution il est refusé, jamais pris pour une suppression dont il
+  // partage la forme (`contacts`, comme le consentement en masse).
+  const inconnue: never = d;
+  void inconnue;
+  return refus(400, ACTION_INCONNUE);
 }
 
 /**
@@ -666,6 +711,160 @@ async function executerPoussee(
   await deps.pousseeOptout.choisir(tenant, g.requete);
   await makeJournal(audit)(tenant, auteur, 'settings.poussee_optout', { kind: 'settings', id: 'poussee_optout' }, { requestId: g.requete, avant: g.actuelle });
   return fait;
+}
+
+/** Le statut posé, tel que la liste des contacts le nomme (« Passer en opt-in »). */
+const NOM_DU_CONSENTEMENT: Readonly<Record<ConsentementEnMasse, string>> = { opted_in: 'opt-in', opted_out: 'opt-out' };
+
+/** Qui lève un STOP : la phrase de la console, partagée avec elle (`web/lib/partage/stops-gardes.ts`). */
+const QUI_LEVE_UN_STOP = quiLeveUnStop((fr) => fr);
+
+/**
+ * Ce que le consentement en masse fera de chaque fiche, compté par LA règle (`issueDeLaTransition`, autorité
+ * `action_en_masse` : 🔴 un STOP n'y est jamais levé), et deux empreintes : `etat`, le consentement de chacune, que le clic
+ * et l'exécution comparent (à nombres égaux, deux fiches peuvent avoir échangé leur consentement) ; `attendu`, celui que
+ * l'écriture laissera à chacune (le statut visé, ou le sien quand elle ne change pas).
+ */
+function compterConsentement(
+  fiches: ReadonlyArray<{ id: string; statut: StatutConsentement }>, accord: ConsentementEnMasse,
+): { changent: number; stopsGardes: number; deja: number; etat: string; attendu: string } {
+  let changent = 0;
+  let stopsGardes = 0;
+  let deja = 0;
+  // Triées ici, quel que soit l'ordre de la base : les mêmes fiches donnent les mêmes empreintes.
+  const triees = [...fiches].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  const apres: Array<[string, StatutConsentement]> = [];
+  for (const f of triees) {
+    const issue = issueDeLaTransition(f.statut, accord, 'action_en_masse');
+    if (issue === 'ecrit') changent += 1;
+    else if (issue === 'stop_garde') stopsGardes += 1;
+    else deja += 1;
+    apres.push([f.id, issue === 'ecrit' ? accord : f.statut]);
+  }
+  const etat = sha256Hex(canonique(triees.map((f) => [f.id, f.statut])));
+  return { changent, stopsGardes, deja, etat, attendu: sha256Hex(canonique(apres)) };
+}
+
+/**
+ * Le consentement en masse relu (B10, livraison 7g-4) : un geste de la liste des contacts, donc de la console (fermée en
+ * Free), relu au clic aussi (`fonctionDe`) ; les fiches VIVANTES de l'espace parmi celles désignées, figées par leur
+ * identifiant comme une suppression (un contact entré depuis dans les critères n'est jamais touché) ; ce que l'écriture en
+ * fera, et l'appel prévenu de chaque désabonnement, que la page nomme. Rien ne changerait : refusé, pas de bouton inutile.
+ */
+async function releverConsentement(
+  deps: DepsEnvoisAuOui, tenant: string, fonctions: ReadonlySet<Fonction>, d: Extract<DemandeEnvoi, { type: 'consentement_contacts' }>,
+): Promise<Issue<EnvoiGarde>> {
+  if (!fonctions.has('console')) return refusFonction('console');
+  if (d.accord !== 'opted_in' && d.accord !== 'opted_out') return refus(400, 'le consentement posé en masse est opted_in ou opted_out');
+  if (d.contacts.length === 0 || d.contacts.length > MAX_FICHES_PAR_CONSENTEMENT || !d.contacts.every(estUuid)) {
+    return refus(400, `un consentement en masse porte de 1 à ${MAX_FICHES_PAR_CONSENTEMENT} contacts, par leur identifiant`);
+  }
+  const fiches = await deps.consentement.consentementsDesFiches(tenant, [...new Set(d.contacts)]);
+  if (fiches.length === 0) return refus(409, 'aucun de ces contacts n’existe plus dans cet espace : rien à changer');
+  const compte = compterConsentement(fiches, d.accord);
+  if (compte.changent === 0) {
+    const raisons = [
+      ...(compte.deja === 0 ? [] : [`${pluriel(compte.deja, 'contact')} ${compte.deja > 1 ? 'sont' : 'est'} déjà en ${NOM_DU_CONSENTEMENT[d.accord]}`]),
+      ...(compte.stopsGardes === 0 ? [] : [`${gardeSonStop(compte.stopsGardes)}, et un STOP ne se lève pas en masse`]),
+    ];
+    return refus(409, `aucun de ces contacts ne changerait : ${raisons.join(' ; ')}`);
+  }
+  // L'appel prévenu de chaque désabonnement, gardé par son identifiant et nommé : la page dit chez qui part chaque fiche qui
+  // passe en opt-out. Un accord ne s'annonce à personne (l'action en masse ne lève aucun STOP, donc aucun réabonnement).
+  const appelId = d.accord === 'opted_out' ? await deps.pousseeOptout.actuelle(tenant) : null;
+  const appel = appelId === null ? null : (await appelDeLEspace(deps.pousseeOptout, tenant, appelId))?.label ?? appelId;
+  return {
+    ok: true,
+    valeur: {
+      type: 'consentement_contacts', contacts: fiches.map((f) => f.id).sort(), accord: d.accord,
+      nom: pluriel(fiches.length, 'contact'), ...compte, appelId, appel,
+    },
+  };
+}
+
+/**
+ * Les fiches déjà en opt-out qu'un accord en masse laisse en opt-out, dans les mots de la console (`avisStopsGardes`,
+ * `web/lib/stops-gardes.ts`) : elles GARDENT leur STOP, qu'elles l'aient répondu ou qu'une action en masse les ait
+ * désabonnées. « A répondu STOP » serait faux pour les secondes.
+ */
+function gardeSonStop(n: number): string {
+  return `${pluriel(n, 'contact')} ${n > 1 ? 'gardent leur' : 'garde son'} STOP`;
+}
+
+/**
+ * Pose le consentement montré. 🔴 Relu d'abord : au premier clic, `accepter` vient de relire, mais une REPRISE (après une
+ * coupure) ne repasse pas par le relevé. Chaque fiche montrée déjà dans l'état que l'écriture devait lui laisser
+ * (l'écriture était passée avant la coupure, ou la console l'a faite depuis) : le résultat, sans réécrire. Décidé sur
+ * l'empreinte de cet état attendu, jamais sur des nombres : à nombres égaux, deux fiches peuvent avoir changé chacune dans
+ * l'autre sens. Une fiche qui a changé de consentement depuis le clic (un STOP, un accord), qui n'existe plus, ou un autre
+ * appel prévenu des désabonnements : rien n'est écrit, l'admin n'écrit que ce qui lui a été montré. Puis la MÊME écriture
+ * que l'action en masse de la console, journalisée au nom de l'admin qui a cliqué, marquée du oui qui l'a portée.
+ */
+async function executerConsentement(
+  deps: DepsEnvoisAuOui, tenant: string, g: Extract<EnvoiGarde, { type: 'consentement_contacts' }>, auteur: { auth: { userId: string } },
+  audit: AuditSink, ctx: ContexteExecution,
+): Promise<ResultatAction> {
+  const compte = compterConsentement(await deps.consentement.consentementsDesFiches(tenant, g.contacts), g.accord);
+  if (compte.etat === g.attendu) return { ok: true, etat: 'consentement_deja_pose' };
+  if (compte.etat !== g.etat) {
+    return {
+      ok: false, code: 'modifiee',
+      message: 'le consentement de ces contacts a changé depuis votre clic (un STOP, un accord, une fiche supprimée) : ce bouton '
+        + 'n’a rien écrit de plus. Demandez à Claude un nouveau bouton.',
+    };
+  }
+  // L'appel montré, relu comme `poussee_optout` le relit : chaque désabonnement part chez celui que la page a nommé.
+  if (g.accord === 'opted_out' && (await deps.pousseeOptout.actuelle(tenant)) !== g.appelId) {
+    return {
+      ok: false, code: 'modifiee',
+      message: 'l’appel prévenu de chaque désabonnement a changé depuis votre clic : ce bouton n’a rien écrit. Demandez à Claude un '
+        + 'nouveau bouton.',
+    };
+  }
+  // La trace des écritures du oui : `via: 'mise_en_ligne'`, comme la purge, et l'identifiant du oui ; jamais la marque d'une
+  // écriture directe de Claude (`via: 'mcp'`), que ce clic d'administrateur n'est pas.
+  const r = await basculerConsentementEnMasse(
+    { contacts: deps.consentement, audit }, tenant, { ids: g.contacts }, g.accord, auteur,
+    { via: 'mise_en_ligne', mise_en_ligne: ctx.miseEnLigne },
+  );
+  return { ok: true, etat: 'consentement_pose', accord: g.accord, contacts: r.affected, stopsGardes: r.stopsGardes };
+}
+
+/** Ce que la page du consentement en masse dit au-dessus du bouton : combien changent, et ce qui ne se rattrape pas. */
+function recapitulatifConsentement(g: Extract<EnvoiGarde, { type: 'consentement_contacts' }>): string[] {
+  const plusieurs = g.changent > 1;
+  const passe = `${pluriel(g.changent, 'contact')} ${plusieurs ? 'passent' : 'passe'} en ${NOM_DU_CONSENTEMENT[g.accord]} dès votre clic`;
+  const deja = g.deja === 0
+    ? []
+    : [`${g.deja} ${g.deja > 1 ? 'autres contacts de la sélection y étaient' : 'autre contact de la sélection y était'} déjà.`];
+  const figee = 'La sélection a été figée quand Claude a préparé ce bouton : un contact entré depuis dans ses critères n’est '
+    + 'pas touché, et si l’un de ceux-ci change de consentement avant votre clic, le clic n’écrit rien.';
+  if (g.accord === 'opted_out') {
+    return [
+      `${passe} : ${plusieurs ? 'ils sont exclus' : 'il est exclu'} de toute campagne, y compris de celles déjà programmées. `
+        + `${plusieurs ? 'Leur fiche et leur historique restent intacts' : 'Sa fiche et son historique restent intacts'}.`,
+      ...deja,
+      // Les outils qui suivent un STOP (`em_opted_out`) : les webhooks sortants, Batch et HubSpot.
+      g.appel === null
+        ? 'Chacun de ces désabonnements part, comme un STOP, aux outils branchés qui les suivent (vos webhooks, Batch, HubSpot) : '
+          + 'ce qui leur est parti ne se rattrape pas.'
+        : `Chacun de ces désabonnements part, comme un STOP, à l’appel ${nomSur(g.appel)}, prévenu à chaque désabonnement (le `
+          + 'numéro de la personne et ce qu’il lit de sa fiche), et aux autres outils branchés qui les suivent (vos webhooks, '
+          + 'Batch, HubSpot) : ce qui leur est parti ne se rattrape pas.',
+      `Un désabonnement posé en masse ne se lève plus en masse, ni depuis Claude : il compte comme un STOP, et ${QUI_LEVE_UN_STOP}`,
+      figee,
+    ];
+  }
+  return [
+    `${passe} : ${plusieurs ? 'ils deviennent destinataires' : 'il devient destinataire'} de vos campagnes marketing.`,
+    `Ce clic confirme ${plusieurs ? 'leur' : 'son'} accord, déclaré dans Claude par celle ou celui qui a préparé ce bouton, sous `
+      + 'la responsabilité de l’espace : à n’utiliser que si vous détenez une preuve de ce consentement.',
+    ...(g.stopsGardes === 0
+      ? []
+      : [`${gardeSonStop(g.stopsGardes)} : un STOP ne se lève pas en masse, ni depuis Claude ; ${QUI_LEVE_UN_STOP}`]),
+    ...deja,
+    figee,
+  ];
 }
 
 /**
@@ -2010,6 +2209,8 @@ async function releverIndividuel(
 /** Le bouton nomme l'effet (décision du 24 novembre) : ce qui part, et à combien. */
 export function libelleEnvoi(g: EnvoiGarde): string {
   if (g.type === 'suppression') return `Supprimer ${pluriel(g.contacts.length, 'contact')}`;
+  // Les mots de l'action en masse de la liste des contacts (« Passer en opt-in »), et le nombre de fiches qui changent.
+  if (g.type === 'consentement_contacts') return `Passer ${pluriel(g.changent, 'contact')} en ${NOM_DU_CONSENTEMENT[g.accord]}`;
   if (g.type === 'modele') return 'Envoyer à 1 contact';
   if (g.type === 'envoi_scenario') return 'Lancer le scénario pour 1 contact';
   if (g.type === 'poussee_optout') return g.requete === null ? 'Couper la poussée des désabonnements' : 'Prévenir cet appel à chaque désabonnement';
@@ -2078,6 +2279,7 @@ export function recapitulatifEnvoi(g: EnvoiGarde): string[] {
       'Claude vous a montré lesquels dans la conversation, avant de vous envoyer ici. La suppression ne se rattrape pas.',
     ];
   }
+  if (g.type === 'consentement_contacts') return recapitulatifConsentement(g);
   if (g.type === 'poussee_optout') {
     if (g.requete === null) {
       return [`L’appel « ${g.nomActuel ?? ''} » n’est plus prévenu des désabonnements. Les refus restent respectés ici : seul votre autre système n’en est plus informé.`];
@@ -2324,6 +2526,8 @@ export async function executerEnvoi(
   deps: DepsEnvoisAuOui, tenant: string, g: EnvoiGarde, auteur: { auth: { userId: string } }, audit: AuditSink, ctx: ContexteExecution,
 ): Promise<ResultatAction> {
   if (g.type === 'modele' || g.type === 'envoi_scenario') return executerIndividuel(deps, tenant, g, ctx);
+  // Le consentement en masse (B10, livraison 7g-4), au nom de l'administrateur qui clique.
+  if (g.type === 'consentement_contacts') return executerConsentement(deps, tenant, g, auteur, audit, ctx);
   if (g.type === 'poussee_optout') return executerPoussee(deps, tenant, g, auteur, audit);
   if (g.type === 'effacement_messages') return executerEffacement(deps, tenant, g, auteur, audit);
   if (g.type === 'suppression_agent') return executerSuppressionAgent(deps, tenant, g);
@@ -2389,21 +2593,27 @@ export async function executerEnvoi(
       case 'non_programmable': return { ok: true, etat: 'deja_partie', destinataires };
     }
   }
-  const fiches = await deps.suppression.selection(tenant, { ids: g.contacts }, g.contacts.length);
-  if (fiches.length === 0) return { ok: true, etat: 'supprimes', contacts: 0, conversations: 0, messages: 0 };
-  const ids = fiches.map((f) => f.id);
-  // L'effacement partagé : la limite du jour d'abord, tout ou rien (levée au-delà de la limite de contacts), puis la purge.
-  const e = await effacerContacts(deps.suppression.effacement, tenant, ids);
-  if (!e.ok) {
-    const l = corpsRefusLimite(new LimiteOffreError(tenant, 'suppressionsJour', e.max));
-    return { ok: false, code: l.code, message: l.error };
+  if (g.type === 'suppression') {
+    const fiches = await deps.suppression.selection(tenant, { ids: g.contacts }, g.contacts.length);
+    if (fiches.length === 0) return { ok: true, etat: 'supprimes', contacts: 0, conversations: 0, messages: 0 };
+    const ids = fiches.map((f) => f.id);
+    // L'effacement partagé : la limite du jour d'abord, tout ou rien (levée au-delà de la limite de contacts), puis la purge.
+    const e = await effacerContacts(deps.suppression.effacement, tenant, ids);
+    if (!e.ok) {
+      const l = corpsRefusLimite(new LimiteOffreError(tenant, 'suppressionsJour', e.max));
+      return { ok: false, code: l.code, message: l.error };
+    }
+    // L'audit de la purge de la console, signé de l'admin qui a cliqué, au mieux : un journal en panne ne défait rien.
+    const journal = makeJournal(audit);
+    for (const id of ids) await journal(tenant, auteur, 'contact.purged', { kind: 'contact', id }, { lot: ids.length, via: 'mise_en_ligne' });
+    // Le retrait chez l'agent de Meta part en fond, suivi (`effacerContacts`) : il ne retient pas le clic.
+    e.retirerChezMeta();
+    return { ok: true, etat: 'supprimes', contacts: e.bilan.purges, conversations: e.bilan.conversations, messages: e.bilan.messages };
   }
-  // L'audit de la purge de la console, signé de l'admin qui a cliqué, au mieux : un journal en panne ne défait rien.
-  const journal = makeJournal(audit);
-  for (const id of ids) await journal(tenant, auteur, 'contact.purged', { kind: 'contact', id }, { lot: ids.length, via: 'mise_en_ligne' });
-  // Le retrait chez l'agent de Meta part en fond, suivi (`effacerContacts`) : il ne retient pas le clic.
-  e.retirerChezMeta();
-  return { ok: true, etat: 'supprimes', contacts: e.bilan.purges, conversations: e.bilan.conversations, messages: e.bilan.messages };
+  // 🔴 Aucune branche par défaut, comme au relevé : une garde dont le type n'a pas sa ligne plus haut ne purge jamais rien.
+  const inconnue: never = g;
+  void inconnue;
+  return { ok: false, code: 'action_inconnue', message: ACTION_INCONNUE };
 }
 
 /**

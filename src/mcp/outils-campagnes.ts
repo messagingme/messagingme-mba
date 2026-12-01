@@ -110,14 +110,16 @@ const lecture = (title: string): AnnotationsMcp => ({ title, readOnlyHint: true,
 export const MAX_CONTACTS_TROUVES = 100;
 
 /**
- * Les étiquettes à POSER (`add_tags`), distinctes du filtre `tags` de la cible. Nettoyées comme toute pose
- * (`nettoyerEtiquettes`, celle de l'action en masse) ; au-delà du plafond, refusées plutôt que tronquées.
+ * Les étiquettes à POSER (`add_tags`) ou à RETIRER (`remove_tags`, B10, livraison 7g-4), distinctes du filtre `tags` de la
+ * cible. Nettoyées comme toute pose (`nettoyerEtiquettes`, celle de l'action en masse) ; au-delà du plafond, refusées
+ * plutôt que tronquées. Absentes : aucune.
  */
-function etiquettesAPoser(v: unknown): string[] {
-  if (!Array.isArray(v) || !v.every((e) => typeof e === 'string')) throw new RefusOutil('paramètre « add_tags » : une liste d’étiquettes est attendue', 'invalid_args');
-  if (v.length > MAX_TAGS) throw new RefusOutil(`paramètre « add_tags » : ${MAX_TAGS} étiquettes au plus`, 'invalid_args');
+function etiquettesDonnees(v: unknown, cle: 'add_tags' | 'remove_tags'): string[] {
+  if (v === undefined) return [];
+  if (!Array.isArray(v) || !v.every((e) => typeof e === 'string')) throw new RefusOutil(`paramètre « ${cle} » : une liste d’étiquettes est attendue`, 'invalid_args');
+  if (v.length > MAX_TAGS) throw new RefusOutil(`paramètre « ${cle} » : ${MAX_TAGS} étiquettes au plus`, 'invalid_args');
   const propres = nettoyerEtiquettes(v, MAX_TAGS);
-  if (propres.length === 0) throw new RefusOutil('paramètre « add_tags » : au moins une étiquette non vide', 'invalid_args');
+  if (propres.length === 0) throw new RefusOutil(`paramètre « ${cle} » : au moins une étiquette non vide`, 'invalid_args');
   return propres;
 }
 
@@ -254,11 +256,14 @@ export const OUTILS_CAMPAGNES: OutilMcp[] = [
     ...ficheOutilMcp('tag_contacts'),
     fonction: 'console',
     description:
-      'Adds tags to every contact of a target (same filters as find_contacts) or to a list of contacts or of '
-      + 'conversations. A segment IS a tag: tag the contacts, then target the tag in prepare_campaign. Goes through '
-      + 'the console\'s bulk action: it starts no automation and no scenario. It is also the only way to copy Shopify '
+      'Adds tags to, or removes tags from, every contact of a target (same filters as find_contacts) or of a list of '
+      + 'contacts or of conversations: add_tags, remove_tags or both, never the same tag in both. A segment IS a tag: tag '
+      + 'the contacts, then target the tag in prepare_campaign. Goes through the console\'s bulk action: it starts no '
+      + 'automation and no scenario. It is also the only way to copy Shopify '
       + 'customer tags into a Messaging Me tag: target shopify_tags and add the tag of your choice; the copy is made now, '
-      + 'for the records of that moment, and is never kept in sync (it gives no consent either). Returns how many contacts were tagged. '
+      + 'for the records of that moment, and is never kept in sync (it gives no consent either). Returns how many contacts '
+      + 'of the target were written, as tagged when adding and untagged when removing (a contact that did not carry a '
+      + 'removed tag counts too: target that tag to count only its carriers). '
       + LOURDE,
     annotations: ecriture('Tag contacts', true, false),
     entree: {
@@ -266,23 +271,37 @@ export const OUTILS_CAMPAGNES: OutilMcp[] = [
       properties: {
         add_tags: {
           type: 'array', minItems: 1, maxItems: MAX_TAGS, items: { type: 'string', minLength: 1, maxLength: LONGUEUR_MAX_ETIQUETTE },
-          description: 'The tags to add (e.g. "late-delivery-oct").',
+          description: 'The tags to add (e.g. "late-delivery-oct"). add_tags, remove_tags or both.',
+        },
+        // Le retrait d'étiquettes de l'action en masse (B10, livraison 7g-4) : la MÊME écriture, qui n'émet rien.
+        remove_tags: {
+          type: 'array', minItems: 1, maxItems: MAX_TAGS, items: { type: 'string', minLength: 1, maxLength: LONGUEUR_MAX_ETIQUETTE },
+          description: 'The tags to remove from every contact of the target. add_tags, remove_tags or both.',
         },
         ...CHAMPS_CIBLE_FILTRES,
         ...CHAMPS_CIBLE_IDENTIFIANTS,
       },
-      required: ['add_tags'],
     },
     ecran: () => LISTES.contacts,
     async executer(deps, tenantId, args, personne) {
       signataire(personne);
-      const addTags = etiquettesAPoser(args.add_tags);
+      const addTags = etiquettesDonnees(args.add_tags, 'add_tags');
+      const removeTags = etiquettesDonnees(args.remove_tags, 'remove_tags');
+      if (addTags.length === 0 && removeTags.length === 0) {
+        throw new RefusOutil('add_tags ou remove_tags : au moins une étiquette à poser ou à retirer', 'invalid_args');
+      }
+      // Une étiquette posée et retirée d'un même geste serait retirée (l'écriture retire après avoir posé) : refusée.
+      const lesDeux = addTags.filter((t) => removeTags.includes(t));
+      if (lesDeux.length > 0) throw new RefusOutil(`une étiquette à la fois posée et retirée : ${lesDeux.join(', ')}`, 'invalid_args');
       const fonctions = (await deps.offres.offreDe(tenantId)).droits.fonctions;
       const cible = await lireCibleMcp(args, fonctions, deps, tenantId, { identifiants: true });
       // Le plafond par espace de l'action en masse de la console, compté AVANT l'écriture.
       await plafondCouteux(deps, tenantId);
-      const { affected } = await deps.contacts.applyEditsMany(tenantId, cible, { addTags });
-      return { tagged: affected };
+      const { affected } = await deps.contacts.applyEditsMany(tenantId, cible, {
+        ...(addTags.length > 0 ? { addTags } : {}),
+        ...(removeTags.length > 0 ? { removeTags } : {}),
+      });
+      return { ...(addTags.length > 0 ? { tagged: affected } : {}), ...(removeTags.length > 0 ? { untagged: affected } : {}) };
     },
   },
   {
