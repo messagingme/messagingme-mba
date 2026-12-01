@@ -550,6 +550,38 @@ le nomme sans rien envoyer ; Julien relit la page de mise en ligne (l'appel, son
 sa boîte, son destinataire) et clique ; il écrit au numéro, Claude lui envoie le scénario (`send_scenario_to_contact`) :
 l'appel part, le champ se remplit, l'e-mail arrive, et `get_contact_journey` relit les blocs passés.
 
+Pour 8a (2026-12-01) : ce qu'aucune garde ne voyait, une GARDE, aucun outil changé. (a) La sonde des lectures : au montage
+de l'inventaire (`lecturesDeConsole`, `tests/parite/inventaire.ts`), chaque route ouverte au Pro reçoit une requête dont
+`query` note chaque clé lue (une propriété demandée, testée par `in` ou par `Object.hasOwn`), posée dès son arrivée
+(`onRequest`, corrigé à la relecture : une clé que lit un preHandler de la route, ou la validation de son schéma, est
+notée comme celle du handler) ; la route est rejouée avec un identifiant puis un nombre dans son adresse, une valeur dans
+chaque clé déjà lue, et deux valeurs dans chaque paire de clés lues (corrigé à la relecture : une branche qui exige une
+date ICI et un identifiant LÀ, comme le point de reprise du fil, n'était atteinte par aucune valeur unique), jusqu'à ce
+qu'aucune clé neuve n'apparaisse. Mesuré : sans ces rejeux, la sonde manquait dix clés, cinq que le handler ne lit que si
+une autre est donnée (le curseur de l'Inbox, le point de reprise du fil, les aides d'un modèle) et les cinq d'une route
+qui ne lit sa requête qu'avec un code numérique dans son adresse (les contacts touchés par une erreur). Limite écrite :
+une clé lue derrière une branche que la sonde n'atteint pas lui échappe (deux paramètres d'adresse de formes différentes,
+tous prenant la même à la fois ; trois clés ou plus qui exigent chacune une valeur différente ; un service qui répond
+autrement que les bouchons), comme une clé lue dans une copie de la requête (aucun handler d'aujourd'hui ne copie la
+sienne) ou dans l'adresse brute (`req.url`, que lisent seulement des routes signées hors des espaces). Chaque route
+ouverte au Pro et servie par un outil doit avoir vu son handler atteint (corrigé à la relecture : une route qui refuse
+avant lui, un schéma de requête par exemple, passait pour ne rien lire). La table `tests/parite/lectures.ts` déclare,
+pour chaque route servie par un outil (une décision `outils` des adresses) et chaque clé que la route lit, l'argument de
+l'outil qui la sert (vérifié dans son code ; le test exige qu'il existe dans son entrée et que l'outil serve la route), un
+critère des contacts (tenu par la parité des critères), une exclusion motivée (le sondage du fil ouvert, le lien vers une
+conversation précise, la liste des agents que l'outil rend déjà entière) ou un `aFaire` ; une route sans outil n'a rien à
+déclarer, sa décision vaut pour toute sa requête, et ses clés y entreront le jour où un outil la servira. (b) Les routes
+HORS ESPACE : celles des modules d'une autre classe que `tenant` (le registre, l'OAuth monté sur l'adresse publique de
+l'API) et celles que `buildServer` pose hors du registre (`/live`, `/health`), aucune sous `/tenants/:tenantId` (corrigé
+à la relecture). La table `tests/parite/hors-espace.ts` dit pour chacune pourquoi aucun outil ne la sert, dans une liste
+fermée qui va avec la classe d'accès : les gestes humains (identité, secret, second facteur, consentement d'une
+application) pour la connexion et l'OAuth, puis un tiers que sa signature ou son code autorise, une adresse publique,
+l'exploitation, l'API publique et le serveur MCP, une sonde. Limite écrite : une route que `buildServer` ne poserait
+qu'avec une dépendance de plus échapperait au relevé ; il n'en pose que deux, sans condition. Avec `ADRESSES` et
+`OFFRES_SUPERIEURES`, chaque route de l'API (`buildServer`) a sa ligne ; les deux autres processus, le service de la
+filière application (`npm run application`) et le worker (`npm run worker`), ne sont pas l'API. La 8b comble les
+`aFaire` des lectures, outil par outil ; le test final du lot exigera aussi une table des lectures sans `aFaire`.
+
 ## Tests
 
 Par outil : son service est celui de la route (un faux qui compte les appels du service, pas une copie) ; ses refus ;

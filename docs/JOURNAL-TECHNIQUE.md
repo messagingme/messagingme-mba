@@ -5,6 +5,86 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-01 : CSM virtuel, lot I (B10, livraison 8a) : ce qu'aucune garde ne voyait, les clés de requête des lectures et les routes hors espace
+
+Plan : `docs/superpowers/plans/2026-11-26-csm-lot1-i-reste-du-lot.md`, livraison 8 (audit de la session Shopify du
+2026-11-27), paragraphe « Pour 8a ». Une GARDE, confiée à un implémenteur dans sa propre copie ; aucun outil n'y change,
+la 8b comblera ses `aFaire` outil par outil.
+
+**La décision.** La parité des adresses dit qu'une route est servie, celle des champs compare le corps des écritures :
+la requête d'une route (`?urgentes=1`, `?traduire=fr`) n'était vue par aucune, et une route `outil(...)` passait pour
+servie même quand son outil ne prenait pas ses filtres. Une sonde, au montage de l'inventaire : chaque requête reçoit,
+dès son arrivée, une `query` qui note chaque clé lue (propriété, `in`, `Object.hasOwn`), par le handler comme par une
+étape de la route, puis la route est rejouée avec un identifiant et un nombre dans son adresse, une valeur dans chaque
+clé déjà lue et deux valeurs dans chaque paire de clés lues, jusqu'au point fixe ; une clé lue derrière une branche
+qu'elle n'atteint pas lui échappe, et sa limite est écrite avec elle. Une table
+(`tests/parite/lectures.ts`) déclare pour chaque route servie par un outil et chaque clé lue l'argument qui la sert,
+vérifié dans le code de l'outil, un critère des contacts, une exclusion motivée ou un `aFaire` ; le test exige une entrée
+par clé lue et aucune autre. Une route sans outil n'a rien à déclarer : sa décision vaut pour toute sa requête. Les routes
+hors espace (la connexion, l'OAuth, l'exploitation, les webhooks reçus, les adresses à code, l'API publique et le serveur
+MCP, `/live` et `/health`) ont leur table (`tests/parite/hors-espace.ts`), chacune avec sa raison dans une liste fermée
+qui va avec sa classe d'accès ; le test ferme la liste sur le registre et sur le serveur construit (une route que
+`buildServer` ne poserait qu'avec une dépendance de plus lui échapperait : il n'en pose que deux, sans condition).
+
+**Ce que la table a trouvé.** 31 routes servies par un outil lisent leur requête ; douze de leurs clés restent à faire,
+sur six outils. Les trous confirmés : `list_conversations` (les dossiers urgentes, signalées, archivées, traitées,
+affectée, et la loupe), `get_messages` (la traduction du fil),
+`list_scenarios` (les trois rayons), `find_contacts` (feuilleter au-delà des 100 premiers), `get_message_stats` (le coût
+filtré par campagnes ou par modèles), `get_campaign_stats` (le coût des campagnes archivées). Un trou annoncé n'en est
+pas un : `list_agents` rend toujours les brouillons, les actifs et les désactivés, chacun avec son statut ; la route ne
+rend que les actifs sans `statut=tous`, pour le Builder. Passés au crible et servis : l'historique des réglages, le
+journal d'audit, les chiffres et leur période (dite par `du` et `au`), les envois d'un webhook sortant, les aides d'un
+modèle (`get_template_status`), la suppression d'une étiquette. Exclues avec leur route : `/nodes` et `/dossiers`
+(plomberie d'écran), les paramètres d'un modèle dans une conversation, le coût des publicités (lot 7) ; `/hubspot/lists`
+est une route du Business (lot 7). Hors espace, 156 routes : 30 gestes de la personne (se connecter, son mot de passe,
+son second facteur, le consentement qu'elle donne à Claude), et les tiers, les adresses publiques, l'exploitation, l'API
+publique et le serveur MCP, les deux sondes.
+
+**Ce qui a changé ailleurs.** L'inventaire de la console garde ce qu'il rend (`routesDeConsole`) ; la sonde passe par la
+même fonction de montage (`appelerLesRoutes`), testée sur des routes écrites pour elle. Aucune migration, aucun fichier de
+`src/`.
+
+**La relecture indépendante : aucun rouge, six jaunes, tous corrigés avant le push, quatre avec leur mutation.** La sonde
+donnait la même valeur à toutes les clés lues et la même forme à tous les paramètres d'adresse : une clé derrière une
+branche qui exige une date ICI et un identifiant LÀ (le point de reprise du fil) n'était jamais vue, la CI restant verte.
+Un tour par paire de clés lues, seize couples de valeurs, la voit désormais (une route `/fil/:id` écrite pour lui), et la
+limite écrite dit ce qui reste : deux paramètres d'adresse de formes différentes, trois clés ou plus aux valeurs toutes
+différentes. Une clé lue par une étape de la route, avant son handler, échappait aussi : la sonde se pose dès l'arrivée de
+la requête (`onRequest`), l'enveloppe du handler ne gardant que le constat qu'il a été atteint, et l'adresse brute
+(`req.url`) entre dans la limite. Une route servie dont le handler n'est jamais atteint passait pour ne rien lire : chaque
+route ouverte au Pro et servie par un outil doit l'avoir été. Mesuré en le prouvant : un schéma de requête qui exige une
+clé ne suffit plus à l'empêcher, la sonde lisant la clé que la validation demande et la rejouant ; un schéma d'adresse
+qu'aucune forme ne satisfait, si. Aucune route hors espace ne peut porter `/tenants/:tenantId`, même posée par
+`buildServer` hors du registre. Les tables disent « chaque route de l'API (`buildServer`) » et nomment les deux autres
+processus, le service de la filière application (`npm run application`) et le worker (`npm run worker`). Le test dit les
+cinq lignes `media_illisible` que le rejeu laisse dans le journal du job `unit`. Une route sans paramètre d'adresse n'est
+plus rejouée qu'une fois sous ses trois formes, identiques : le test des lectures reste à deux secondes.
+
+Preuves : 30 mutations nommées (`mutations-b10h1.mjs`), toutes rouges, chaque fichier restauré et vérifié par md5, dont
+quatre pour la relecture (le tour des paires, la sonde posée autour du handler, une route servie jamais atteinte, une
+route d'espace posée par `buildServer`), ces deux dernières jouées sur le seul test qu'elles visent (`-t`) ; la
+sonde (posée sur la requête, chacune des trois façons de lire une clé, ce que tout objet porte, l'identifiant puis le
+nombre dans l'adresse, les valeurs, le point fixe, le rejeu), le relevé des routes hors espace (l'arbre du serveur, les
+routes posées hors du registre, l'OAuth, les routes d'espace, HEAD et OPTIONS), le filtre des routes servies, et les deux
+tables (une clé lue sans décision, une clé déclarée qu'aucune route ne lit, un argument absent de l'outil, un outil sans
+argument, un outil qui ne sert pas la route, un critère qui n'en est pas un, une exclusion muette, une route hors espace
+sans entrée, une raison qui ne va pas avec la classe de sa route, une raison vide). Le point fixe est d'abord resté vert :
+chaque valeur reconstruit la requête depuis les clés déjà lues, donc un seul tour remonte plusieurs maillons d'une chaîne,
+et chacun des trois formats d'adresse en rejoue un ; il ne manque qu'à une chaîne que seule une valeur précise fait
+avancer, derrière le dernier format essayé. Une route écrite pour lui (un code numérique, puis trois dates, une de plus
+depuis le tour des paires) le tient désormais, et son symptôme est le maillon manquant. Le script ne mute que lancé
+directement : importé, il n'a changé aucun fichier (md5). Mesuré sur la sonde : sans ses rejeux, dix clés manquaient.
+Après la relecture, dans la copie fusionnée sur la tête d'origin : typecheck et lint, et les six tests de la parité
+(lectures, hors espace, adresses, champs, critères, offres supérieures : 40 tests verts). Avant elle, dans la copie de
+l'implémenteur : typecheck et lint de la racine et de la console ; l'auto-attaque (2 464 sondes, aucune trouvaille), dont
+l'inventaire, construit par un autre chemin, compte 135 chemins hors des espaces, autant que les chemins distincts des 156
+routes de la table hors espace ; la suite racine entière (1 154 fichiers verts sur 1 155, 20 287 tests) et celle de la
+console (123 fichiers, 1 423 tests) ; la régénération (`vitrine:cas`, `vitrine:anglais`, `plugin:generer`,
+`vitrine:aide`, `sdk:contrat`, `doc:md`) ne change aucun fichier. Le rouge de la suite racine est un délai de 5 s dépassé
+sous la charge du poste (`mcp-fiches-import`, déjà rouge sur la référence à la 7g-1), dans un fichier qui n'importe rien
+du lot et passe trois fois sur trois rejoué seul. Aucune migration, rien à déployer : la garde vit dans les tests, et son
+essai réel est le job `unit` de la CI sur le commit poussé.
+
 ## 2026-12-01 : CSM virtuel, lot I (B10, livraison 7g-8) : la recette dit l'e-mail, l'appel API et la fonction JS, et la mise en ligne nomme ce qui part
 
 Plan : `docs/superpowers/plans/2026-11-26-csm-lot1-i-reste-du-lot.md`, livraison 7, paragraphe « Pour 7g-8 ». Le cadrage de

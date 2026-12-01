@@ -7198,6 +7198,24 @@ l'outil (`tests/parite/schemas.ts`) : chaque champ, chaque valeur permise et cha
 retrouver, ou figurer dans `ECARTS`, la liste de travail. 🔴 **Une route ajoutée dans `src/http` prend donc sa ligne
 dans la table**, sinon le job `unit` est rouge (`tests/parite-adresses.test.ts`, `tests/parite-champs.test.ts`).
 
+Une route servie par un outil déclare aussi chaque clé de sa requête qu'elle lit (`tests/parite/lectures.ts`) :
+l'argument de l'outil qui la sert, un critère de la cible des contacts (que tient `tests/parite/criteres.ts`), une
+exclusion motivée ou un `aFaire`. Ces clés se MESURENT : au montage de l'inventaire, la sonde (`lecturesDeConsole`) pose
+dès l'arrivée de chaque requête une `query` qui note chaque clé lue, par le handler comme par une étape de la route,
+puis rejoue la route avec un identifiant et un nombre dans son adresse, une valeur dans chaque clé déjà lue et deux
+valeurs dans chaque paire de clés lues, jusqu'à ce qu'aucune clé neuve n'apparaisse ; chaque route servie doit avoir vu
+son handler atteint. ⚠️ Une clé lue derrière une branche que la sonde n'atteint pas lui échappe : deux paramètres
+d'adresse de formes différentes (tous prennent la même à la fois), trois clés ou plus qui exigent chacune une valeur
+différente, un service qui répond autrement que les bouchons, une clé lue dans une copie de la requête ou dans
+l'adresse brute (`req.url`). Une route sans outil n'a rien à déclarer : sa décision vaut pour toute sa requête. Les
+routes que l'inventaire ne monte pas (la connexion, l'OAuth, l'exploitation, les webhooks reçus, les adresses à code,
+l'API publique et le serveur MCP, `/live` et `/health`) ont chacune leur raison dans `tests/parite/hors-espace.ts`, dans
+une liste fermée qui va avec leur classe d'accès, et aucune n'est sous `/tenants/:tenantId` : avec `ADRESSES` et
+`OFFRES_SUPERIEURES`, chaque route de l'API (`buildServer`) a sa ligne. Le service de la filière application
+(`npm run application`) et le worker (`npm run worker`) sont deux autres processus, hors de ces tables. 🔴 Une clé de
+requête qu'une route servie apprend à lire prend donc sa ligne elle aussi, sinon le job `unit` est rouge
+(`tests/parite-lectures.test.ts`, `tests/parite-hors-espace.test.ts`).
+
 ---
 
 ## 10. Exploitation
