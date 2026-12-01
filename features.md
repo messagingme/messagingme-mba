@@ -6739,6 +6739,22 @@ chemin pour elle. Chacun devient un outil, qui appelle la fonction du bouton de 
   et sa publication programmée (`get_scenario_templates`) ; annuler celle-ci (`cancel_scheduled_publication`). Rien de cela
   ne touche un contact. Le modèle d'un bloc se crée par `create_template`, puis la recette le nomme une fois approuvé ; la
   mise en ligne programmée à son approbation reste un geste de l'éditeur.
+- **La recette d'un scénario dit l'Attente, le Formulaire, « Extraire du JSON », le clic d'un lien et le champ daté**
+  (2026-12-01, formule Pro et au-delà, comme le Builder ; lot 1 du CSM virtuel, B10, livraison 7g-7) : Claude, comme
+  `POST|PUT /v1/scenarios`, écrit un scénario qui attend (un délai, une date dans le fuseau de l'espace à 30 jours au
+  plus, ou les prochaines heures ouvrées), envoie un formulaire WhatsApp publié et enchaîne sur « Formulaire rempli » ou
+  sur ce que le contact écrit, range dans des champs des valeurs lues dans un champ JSON, enchaîne sur le clic d'un bouton
+  lien d'un template (« A cliqué sur le lien ») et remplit un champ de la date du passage ou du dernier message du contact.
+  Il relit de même un scénario de la console fait de ces blocs, et le réécrit en brouillon. Un bloc où un contact attend
+  (une Attente, une question, un formulaire) le garde s'il reste à sa place, même avec une autre durée, ou s'il est
+  seulement déplacé par une étape ajoutée ou retirée au-dessus ; modifié et déplacé, ou retiré, il le perd, et la mise en
+  ligne le dit avant le clic. Les gardes sont celles de l'écran : un formulaire publié seulement, une source JSON, jamais
+  un champ JSON rempli par la date. Le rangement des réponses propre à un bloc Formulaire reste à la console, comme le
+  consentement. `simulate_scenario` joue aussi un formulaire renvoyé et un clic sur un lien, qui ne rouvre pas la fenêtre
+  de 24 h ; après un template d'ouverture, elle tient la fenêtre close jusqu'à la première réponse du contact. Restent à
+  venir dans la recette la condition, l'appel API,
+  la fonction JS, l'e-mail et les suites des sorties d'un agent ; « Aller à », les branches qui se rejoignent et le
+  carrousel restent à l'éditeur.
 - **La médiathèque depuis Claude** (2026-12-01, formule Pro et au-delà, comme l'écran Paramètres > Médias) : ses fichiers,
   l'adresse publique d'une image et le stockage utilisé (`list_media`) ; un fichier déposé par son adresse publique, avec
   les contrôles de l'écran (`add_media`) ; un fichier qui ne sert plus, retiré (`delete_media`, refusé tant qu'un

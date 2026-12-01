@@ -38,6 +38,15 @@ const ecran = (quoi: string): Decision => exclue(`plomberie d’écran : ${quoi}
 const lot7 = (quoi: string): Decision => exclue(`${quoi} : offre Business ou Entreprise, au lot 7`);
 const ASSISTANT = exclue('l’assistant de construction de l’agent IA : exclu exprès du lot 1');
 const ICI_PAR_LE_LIEN = outil('start_whatsapp_connection');
+/**
+ * Ce que la recette d'un scénario ne dit pas encore après la 7g-7 (B10) : les blocs des livraisons 7g-8 et 7g-9, puis ce qui
+ * reste à l'éditeur (cadrage de la 7g, décision de Julien du 2026-12-01, Q1 (a)) et ce que le lot 7 prend. Les trois routes
+ * des scénarios le citent : ce qu'il manque est le même pour créer, relire et remplacer.
+ */
+const RECETTE_RESTE = 'la condition, l’appel API, la fonction JS, l’e-mail et les suites des sorties d’un agent (7g-8 et 7g-9) ; '
+  + 'restent à l’éditeur « Aller à », les branches qui se rejoignent, le carrousel, le fichier attendu d’une Question, '
+  + 'l’affectation à un membre, le rangement des réponses propre à un bloc Formulaire, le délai « pas de réponse » d’un '
+  + 'template, le message à bouton de lien et la suite « Puis, sans attendre » ; le RCS et l’envoi au MBA au lot 7';
 
 export const ADRESSES: Readonly<Record<string, Decision>> = {
   // Webhooks entrants (webhooksAdmin) : B10, livraison 7a. Ce qui change ce qu'envoie un webhook actif, sa suppression et le
@@ -501,14 +510,15 @@ export const ADRESSES: Readonly<Record<string, Decision>> = {
 
   // Les scénarios (workflows)
   'POST /workflows/js-test': outil('test_js_function'),
-  // La Question et l'Action entrent dans la recette avec B5 ; le reste attend la recette complète.
-  'POST /workflows': enPartie(['create_scenario'], 'les blocs que la recette ne dit pas encore : attente, condition, appel API, fonction JS, « Aller à », e-mail, RCS, formulaire, envoi au MBA (B10)'),
+  // La Question et l'Action entrent dans la recette avec B5 ; l'Attente, le Formulaire, « Extraire du JSON », la sortie
+  // « A cliqué sur le lien » et le champ rempli par la date ou la dernière saisie avec la 7g-7 (B10) ; la suite en 7g-8 et 7g-9.
+  'POST /workflows': enPartie(['create_scenario'], `les blocs que la recette ne dit pas encore : ${RECETTE_RESTE}`),
   'POST /workflows/:id/duplicate': outil('duplicate_scenario'),
   'GET /workflows': outil('list_scenarios'),
   'GET /nodes': ecran('le catalogue des blocs de l’éditeur ; la recette décrit les siens'),
-  'GET /workflows/:id': enPartie(['get_scenario'], 'un scénario de la console qui porte un bloc que la recette ne dit pas encore (B10)'),
+  'GET /workflows/:id': enPartie(['get_scenario'], `un scénario de la console qui porte ce que la recette ne dit pas encore : ${RECETTE_RESTE}`),
   // Le brouillon (B4) : `update_scenario` avec `brouillon`, y compris sur un scénario de la console qu'une recette dit.
-  'PATCH /workflows/:id': enPartie(['update_scenario'], 'les blocs que la recette ne dit pas encore (B10)'),
+  'PATCH /workflows/:id': enPartie(['update_scenario'], `les blocs que la recette ne dit pas encore : ${RECETTE_RESTE}`),
   // La publication passe par le oui de mise en ligne (B2) : `propose_go_live` (action « publier »), puis le clic d'un admin.
   'POST /workflows/:id/publish': outil('propose_go_live'),
   // B10, livraison 7e-1, tranché en 7g-1. Le modèle d'un bloc : Claude le crée (create_template), puis la recette le nomme

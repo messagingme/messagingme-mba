@@ -1,11 +1,13 @@
 import type { EvalContext } from './conditions';
 import type { WorkflowGraph, WorkflowNode } from './graph';
 import {
-  applyToWork, delaiSansReponseMs, entryNode, FENETRE_SERVICE_MS, nextNode, nextNodeByHandle, nextNodeSansHandle, questionRows, walk,
-  type WorkflowAction,
+  applyToWork, cibleDuClicLien, delaiSansReponseMs, entryNode, FENETRE_SERVICE_MS, nextNode, nextNodeByHandle, nextNodeSansHandle,
+  questionRows, scanOpening, walk, type WorkflowAction,
 } from './engine';
 import { reglagesQuestion } from './question-piece';
 import { SORTIE_TIMEOUT } from '../../web/lib/partage/sorties-agent';
+import { SORTIE_FORMULAIRE_REMPLI } from '../../web/lib/partage/sorties-formulaire';
+import { handleClicLien } from '../../web/lib/partage/sortie-clic-lien';
 
 /**
  * SIMULER UN PARCOURS (lot 1 du CSM virtuel, B6, plan `docs/superpowers/plans/2026-11-25-csm-lot1-f-simulation-deroule.md`).
@@ -17,12 +19,17 @@ import { SORTIE_TIMEOUT } from '../../web/lib/partage/sorties-agent';
  * sur un contact. La marche est celle de la production (`walk`) ; l'aiguillage d'une réponse reprend celui de
  * `WorkflowExecutor.advance` (un choix suit sa sortie, sinon la sortie libre ; une réponse écrite suit la sortie libre ;
  * un choix sans suite passe à l'équipe ; un texte sans suite rend la main au répondeur) et la reprise à l'échéance
- * (`reprendre` : la sortie `timeout`, sinon le répondeur). La parité de `tests/workflow-simulation.test.ts` joue
+ * (`reprendre` : la sortie `timeout`, sinon le répondeur). Depuis la 7g-7, le formulaire renvoyé (`advance` avec
+ * `formulaire`) et le clic sur un bouton lien (`lienTraceClique`). La parité de `tests/workflow-simulation.test.ts` joue
  * l'exécuteur réel sur les mêmes réponses et exige les mêmes effets : c'est elle qui tient l'égalité, pas cette phrase.
  */
 
-/** Une réponse du contact fictif : un choix (bouton, réponse rapide, ligne de menu) par son texte, un texte écrit, ou rien. */
-export type ReponseSimulee = { choix: string } | { texte: string } | { sans_reponse: true };
+/**
+ * Une réponse du contact fictif : un choix (bouton, réponse rapide, ligne de menu) par son texte, un texte écrit, rien,
+ * un formulaire renvoyé (ses réponses ne sont pas simulées), ou un clic sur un bouton lien d'un template, par son texte.
+ */
+export type ReponseSimulee =
+  | { choix: string } | { texte: string } | { sans_reponse: true } | { formulaire_rempli: true } | { clic: string };
 
 /** Un effet que le parcours produirait. Ce qui sort de l'espace (e-mail, appel API) est nommé, jamais joué. */
 export type EffetSimule =
@@ -36,9 +43,12 @@ export type EffetSimule =
   | { champ_vide: string }
   | { non_joue: string };
 
-/** Ce que le parcours attend après ses effets : une réponse (et son échéance), ou le temps d'un bloc Attente. */
+/**
+ * Ce que le parcours attend après ses effets : une réponse (et son échéance), ou le temps d'un bloc Attente. `liens` : les
+ * boutons lien du template envoyé, que `{ "clic": … }` vise (absent sans bouton lien).
+ */
 export type AttenteSimulee =
-  | { reponse: { bloc: string; type: string; choix: string[]; echeance_minutes: number | null } }
+  | { reponse: { bloc: string; type: string; choix: string[]; liens?: string[]; echeance_minutes: number | null } }
   | { sommeil_minutes: number };
 
 export interface EtapeSimulee {
@@ -107,18 +117,28 @@ function reponsesRapides(textes: readonly string[]): Choix[] {
   return textes.map((t, i) => ({ texte: t.trim().slice(0, 20), complet: t.trim(), sortie: `btn:${i}` })).filter((c) => c.texte !== '').slice(0, 3);
 }
 
+/** Les boutons d'un bloc template, lus défensivement : `data` est du JSON libre. */
+const boutonsDuTemplate = (n: WorkflowNode): Array<{ type?: unknown; text?: unknown }> =>
+  (Array.isArray(n.data.templateButtons) ? (n.data.templateButtons as Array<{ type?: unknown; text?: unknown }>) : []);
+
 /** Les choix qu'un bloc en attente propose, et la sortie que chacun prend (la même que le clic de Meta renvoie). */
 function choixDu(n: WorkflowNode): Choix[] {
   if (n.type === 'question') return questionRows(n).map((r, i) => ({ texte: r.title, sortie: `row:${i}` })).filter((c) => c.texte !== '');
   if (n.type === 'template') {
-    const boutons = Array.isArray(n.data.templateButtons) ? (n.data.templateButtons as Array<{ type?: unknown; text?: unknown }>) : [];
-    return boutons.map((b, i) => ({ texte: String(b.text ?? ''), sortie: `btn:${i}`, rapide: b.type === 'QUICK_REPLY' }))
+    return boutonsDuTemplate(n).map((b, i) => ({ texte: String(b.text ?? ''), sortie: `btn:${i}`, rapide: b.type === 'QUICK_REPLY' }))
       .filter((c) => c.rapide && c.texte !== '').map(({ texte, sortie }) => ({ texte, sortie }));
   }
   if (n.type === 'quick_message') {
     return reponsesRapides(Array.isArray(n.data.quickReplies) ? (n.data.quickReplies as unknown[]).map((q) => String(q ?? '')) : []);
   }
   return [];
+}
+
+/** Les boutons LIEN d'un template, par leur texte et leur rang parmi tous ses boutons (celui de la sortie `clic:btn:<rang>`). */
+function liensDu(n: WorkflowNode): Array<{ texte: string; rang: number }> {
+  if (n.type !== 'template') return [];
+  return boutonsDuTemplate(n).map((b, rang) => ({ texte: String(b.text ?? '').trim(), rang, lien: b.type === 'URL' }))
+    .filter((b) => b.lien && b.texte !== '').map(({ texte, rang }) => ({ texte, rang }));
 }
 
 /** Le nom d'un envoi de session, pour dire qu'il a été retenu. */
@@ -151,10 +171,13 @@ function effetDe(a: WorkflowAction): EffetSimule {
  * Joue `graphe` depuis son entrée pour un contact fictif, en consommant `reponses` dans l'ordre à chaque attente.
  * `maintenant` et `fuseau` servent aux Conditions de date ; les heures ouvrées sont vides (une Condition sur elles
  * prend sa branche « fermé », la simulation ne connaît pas celles de l'espace) et le contact n'a jamais été analysé.
- * Le contact vient d'écrire au départ, et chaque réponse fictive rouvre la fenêtre de 24 h ; une Attente ou une
+ * Le contact vient d'écrire au départ, sauf devant un scénario qui s'ouvre par un template (ci-dessous), et chaque
+ * réponse fictive rouvre la fenêtre de 24 h ; une Attente ou une
  * échéance la fait courir : à la reprise, si elle est close, les messages de session sont retenus et la conversation
  * passe à l'équipe, comme `reprendre` le fait. Une Attente ou une échéance fait aussi avancer l'horloge : une
- * Condition de date ou un champ « maintenant » placés après lisent l'heure de la reprise.
+ * Condition de date ou un champ « maintenant » placés après lisent l'heure de la reprise. Un clic sur un lien ne rouvre
+ * PAS la fenêtre (il n'envoie rien à WhatsApp) et rien ne la vérifie à sa reprise (`advance`) : un message de session
+ * qui la suit, fenêtre close, part et Meta le refuse (131047), et le parcours continue.
  */
 export function simulerParcours(
   graphe: WorkflowGraph, reponses: readonly ReponseSimulee[], contact: ContactFictif = {},
@@ -172,9 +195,18 @@ export function simulerParcours(
   let courant = entryNode(graphe);
   if (courant === null) return finir({ etat: 'non_simule', raison: 'le scénario est vide' });
   let entree: EtapeSimulee['reponse'] | undefined;
-  /** Le temps écoulé depuis le dernier message du contact, et si la marche qui vient est une reprise (Attente, échéance). */
-  let ecoule = 0;
+  /**
+   * Le temps écoulé depuis le dernier message du contact, et si la marche qui vient est une reprise (Attente, échéance).
+   * 🔴 Un scénario qui s'ouvre par un message de session part vers un contact qui vient d'écrire ; un scénario qui s'ouvre
+   * par un template part, le plus souvent, vers un contact qui n'a pas écrit (`/v1/sends`, une campagne) : la fenêtre y
+   * est tenue pour CLOSE jusqu'à sa première réponse (relecture de la 7g-7). Template, clic, puis message : refusé par
+   * Meta, le 131047 de la production.
+   */
+  const ouverture = scanOpening(graphe);
+  let ecoule = !ouverture.sessionOpen && ouverture.firstTemplate !== null ? FENETRE_SERVICE_MS : 0;
   let reprise = false;
+  /** La marche qui vient suit un clic sur un lien : la fenêtre n'y est pas rouverte, et rien ne la vérifie. */
+  let apresClic = false;
   /** Le temps simulé depuis le départ (Attentes, échéances), et la taille de la sortie déjà produite. */
   let horloge = 0;
   let poids = 0;
@@ -183,10 +215,17 @@ export function simulerParcours(
     const r = walk(graphe, courant, ctx);
     const horsFenetre = reprise && ecoule >= FENETRE_SERVICE_MS
       && (r.actions.some((s) => exigeLaFenetre(s.action)) || r.rest.status === 'agent_turn');
+    const refuseParMeta = apresClic && ecoule >= FENETRE_SERVICE_MS;
+    /** Ce qui est parti vers le contact : pas ce que Meta refuse, dont le contact n'a rien vu (ni choix, ni lien). */
+    const parti = r.actions.filter((s) => !(refuseParMeta && exigeLaFenetre(s.action)));
     const effets: EffetSimule[] = [];
     for (const s of r.actions) {
       if (horsFenetre && exigeLaFenetre(s.action)) {
         effets.push({ non_joue: `${libelleDe(s.action)} hors de la fenêtre de 24 h : non envoyé` });
+        continue;
+      }
+      if (refuseParMeta && exigeLaFenetre(s.action)) {
+        effets.push({ non_joue: `${libelleDe(s.action)} hors de la fenêtre de 24 h (un clic ne la rouvre pas) : refusé par Meta` });
         continue;
       }
       applyToWork(ctx, s.action);
@@ -204,6 +243,7 @@ export function simulerParcours(
     etapes.push(etape);
     entree = undefined;
     reprise = false;
+    apresClic = false;
     // Fenêtre close à la reprise : ce qui pouvait partir est parti, le parcours est clos et passe à l'équipe.
     if (horsFenetre) return finir({ etat: 'equipe', raison: 'la fenêtre de 24 h était close à la reprise' });
     const rest = r.rest;
@@ -229,21 +269,23 @@ export function simulerParcours(
     if (!bloc) return finir({ etat: 'non_simule', raison: 'un bloc absent du graphe' });
     // Un bloc qui attend sans avoir rien envoyé (un message sans texte, un template sans nom : un brouillon en cours) :
     // le contact n'a vu aucun choix, seule une réponse écrite peut arriver.
-    const envoye = r.actions.some((s) => s.nodeId === rest.nodeId);
+    const envoye = parti.some((s) => s.nodeId === rest.nodeId);
     const choix = envoye ? choixDu(bloc) : [];
+    const liens = envoye ? liensDu(bloc) : [];
     etape.attente = {
       reponse: {
         bloc: typeof bloc.data.code === 'string' && bloc.data.code !== '' ? bloc.data.code : bloc.id, type: bloc.type,
-        choix: choix.map((c) => c.texte), echeance_minutes: rest.timeoutInMs ? enMinutes(rest.timeoutInMs) : null,
+        choix: choix.map((c) => c.texte), ...(liens.length > 0 ? { liens: liens.map((l) => l.texte) } : {}),
+        echeance_minutes: rest.timeoutInMs ? enMinutes(rest.timeoutInMs) : null,
       },
     };
     const reponse = reponses[lues];
     if (reponse === undefined) return finir({ etat: 'attend_une_reponse' });
     lues += 1;
-    if (!envoye && 'choix' in reponse) {
-      return finir({ etat: 'reponse_impossible', raison: 'ce bloc n’a rien envoyé (son texte ou son modèle manque) : aucun choix n’a été proposé au contact' });
+    if (!envoye && ('choix' in reponse || 'clic' in reponse || 'formulaire_rempli' in reponse)) {
+      return finir({ etat: 'reponse_impossible', raison: 'ce bloc n’a rien envoyé (son texte, son modèle ou son formulaire manque, ou Meta l’a refusé hors de la fenêtre de 24 h) : le contact n’a rien pu choisir, renvoyer ni cliquer' });
     }
-    const a = aiguiller(graphe, bloc, choix, reponse, ctx);
+    const a = aiguiller(graphe, bloc, choix, liens, reponse, ctx);
     const recue = { recue: reponse, sortie: a.sortie, ...(a.champ_range ? { champ_range: a.champ_range } : {}) };
     if ('fin' in a) {
       // La réponse a été lue (et rangée) même quand rien ne la suit : l'étape la montre. Une réponse impossible, non.
@@ -252,11 +294,13 @@ export function simulerParcours(
     }
     entree = recue;
     courant = a.suite;
-    // Une réponse du contact rouvre la fenêtre ; une échéance la fait courir de son délai.
+    // Une réponse du contact rouvre la fenêtre ; une échéance la fait courir de son délai ; un clic ne la touche pas.
     if ('sans_reponse' in reponse) {
       ecoule += rest.timeoutInMs ?? 0;
       horloge += rest.timeoutInMs ?? 0;
       reprise = true;
+    } else if ('clic' in reponse) {
+      apresClic = true;
     } else {
       ecoule = 0;
     }
@@ -272,13 +316,42 @@ type Aiguillage =
  * La sortie que prend une réponse sur un bloc qui l'attend, comme l'exécuteur la prend. La réponse rangée par une
  * Question l'est AVANT l'aiguillage (`rangerLaReponse`), donc une Condition qui suit la voit.
  */
-function aiguiller(graphe: WorkflowGraph, bloc: WorkflowNode, choix: Choix[], reponse: ReponseSimulee, ctx: EvalContext): Aiguillage {
+function aiguiller(
+  graphe: WorkflowGraph, bloc: WorkflowNode, choix: Choix[], liens: ReadonlyArray<{ texte: string; rang: number }>,
+  reponse: ReponseSimulee, ctx: EvalContext,
+): Aiguillage {
   if ('sans_reponse' in reponse) {
     if (delaiSansReponseMs(bloc) <= 0) {
       return { fin: { etat: 'reponse_impossible', raison: 'ce bloc attend sans échéance : « pas de réponse » n’arrive jamais' }, sortie: SORTIE_TIMEOUT };
     }
     const suite = nextNodeByHandle(graphe, bloc.id, SORTIE_TIMEOUT);
     return suite ? { suite, sortie: SORTIE_TIMEOUT } : { fin: { etat: 'repondeur' }, sortie: SORTIE_TIMEOUT };
+  }
+  // Le formulaire renvoyé (`advance`, `formulaire`) : la sortie « Formulaire rempli », sinon « Toute autre réponse » ; rien
+  // ne la suit : le répondeur reprend. Ses réponses ne sont pas simulées : les champs qu'il range gardent leur valeur.
+  if ('formulaire_rempli' in reponse) {
+    if (bloc.type !== 'flow') return { fin: { etat: 'reponse_impossible', raison: 'ce bloc n’a pas envoyé de formulaire' }, sortie: '' };
+    const suite = nextNodeByHandle(graphe, bloc.id, SORTIE_FORMULAIRE_REMPLI) ?? nextNodeSansHandle(graphe, bloc.id);
+    return suite ? { suite, sortie: SORTIE_FORMULAIRE_REMPLI } : { fin: { etat: 'repondeur' }, sortie: SORTIE_FORMULAIRE_REMPLI };
+  }
+  // Le clic sur un bouton lien (`lienTraceClique`) : la sortie « A cliqué sur le lien » de CE bouton, et elle seule. Non
+  // reliée, le clic ne réveille rien : le parcours attend toujours, ce que la simulation dit plutôt que d'inventer.
+  if ('clic' in reponse) {
+    const l = liens.find((x) => norme(x.texte) === norme(reponse.clic));
+    if (!l) {
+      return {
+        fin: {
+          etat: 'reponse_impossible',
+          raison: liens.length === 0 ? 'ce bloc n’a envoyé aucun bouton lien' : `« ${reponse.clic} » n’est pas un bouton lien de ce bloc (${liens.map((x) => `« ${x.texte} »`).join(', ')})`,
+        },
+        sortie: '',
+      };
+    }
+    const suite = cibleDuClicLien(graphe, bloc.id, null, l.rang);
+    if (!suite) {
+      return { fin: { etat: 'reponse_impossible', raison: `la sortie « A cliqué sur le lien » de « ${l.texte} » n’est reliée à rien : le clic ne réveille rien, le parcours attend toujours une réponse écrite` }, sortie: '' };
+    }
+    return { suite, sortie: handleClicLien(null, l.rang) };
   }
   const question = bloc.type === 'question' ? reglagesQuestion(bloc) : null;
   if ('choix' in reponse) {

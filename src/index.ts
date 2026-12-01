@@ -1710,7 +1710,10 @@ async function main(): Promise<void> {
     indices: templateHintStore,
     agents: async (tenant) => (await agentStore.listToutes(tenant))
       .map((a) => ({ id: a.id, label: a.label, actif: a.status === 'active', sorties: a.sorties })),
-    champs: async (tenant) => (await fieldStore.list(tenant)).map((f) => f.key),
+    champs: async (tenant) => (await fieldStore.list(tenant)).map((f) => ({ key: f.key, type: f.type })),
+    // Les seuls formulaires publiés, sans leur contenu (7g-7) : seul un formulaire publié se choisit dans le bloc.
+    formulaires: (tenant) => flowStore.listPublies(tenant),
+    fuseau: async (tenant) => (await settingsStore.horairesEffectifs(tenant)).timezone,
     verifierFichier: (tenant, url) => verifierFichierDuBloc(
       { lireFichier: (t, code) => rcsMediaStore.lireDeLEspace(t, code), telecharger: telechargerEnteteProduction }, tenant, url),
     places: placesDeTelechargement,

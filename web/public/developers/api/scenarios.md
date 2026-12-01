@@ -2,7 +2,7 @@
 
 # Scénarios
 
-Créer un scénario simple sans ouvrir la console, avec le droit scenarios:write : un template et ses boutons, des messages à réponses rapides avec un fichier, des questions dont la réponse se range dans un champ, des étiquettes et des champs posés en chemin, un agent IA, l’équipe. Toute écriture le publie aussitôt ; il part ensuite par [Envois](https://console.messagingme.app/developers/api/sends.md).
+Créer un scénario simple sans ouvrir la console, avec le droit scenarios:write : un template et ses boutons, lien compris, des messages à réponses rapides avec un fichier, des questions dont la réponse se range dans un champ, des formulaires WhatsApp, des attentes, des étiquettes et des champs posés en chemin, des valeurs tirées d’un champ JSON, un agent IA, l’équipe. Toute écriture le publie aussitôt ; il part ensuite par [Envois](https://console.messagingme.app/developers/api/sends.md).
 
 Sur cette page
 
@@ -17,16 +17,19 @@ Sur cette page
 
 ## La recette
 
-Un scénario se décrit par une arborescence d’étapes, sans identifiant ni position. Chaque étape est exactement une de ces six formes :
+Un scénario se décrit par une arborescence d’étapes, sans identifiant ni position. Chaque étape est exactement une de ces neuf formes :
 
 | Étape | Sens |
 | --- | --- |
-| `template` | Envoie un template APPROUVÉ (nom, langue, variables). boutons : une suite par réponse rapide, nommée par son texte exact ; chacune en demande une. autre_reponse : le contact écrit au lieu de cliquer. si_echec : WhatsApp n’a pas pu livrer le template (numéro sans WhatsApp, injoignable). Sans réponse rapide, le template termine le parcours. |
+| `template` | Envoie un template APPROUVÉ (nom, langue, variables). boutons : une suite par réponse rapide, nommée par son texte exact ; chacune en demande une. autre_reponse : le contact écrit au lieu de cliquer. si_echec : WhatsApp n’a pas pu livrer le template (numéro sans WhatsApp, injoignable). si_clic : une suite par bouton lien, nommée par son texte, chacune facultative ; elle part quand le contact clique ce lien (seulement un lien que nous suivons, d’un template créé dans la console ou par l’API), et un clic ne rouvre pas la fenêtre de 24 h. Sans aucun bouton, le template termine le parcours. |
 | `message` | Un message libre dans la fenêtre de 24 h, avec un fichier facultatif (image JPEG, PNG ou GIF, vidéo MP4, PDF). reponses : 3 réponses rapides au plus, 20 caractères chacune. Sans réponse rapide, il n’attend pas : suite est l’étape d’après. |
 | `agent` | Confie la conversation à un agent IA actif de l’espace. Il termine le parcours. |
 | `humain` | Passe la conversation à l’équipe (À traiter). Il termine le parcours. |
 | `question` | Pose une question et attend la réponse, rangée dans champ si vous le donnez. menu : une liste WhatsApp de 10 lignes au plus (titre de 24 caractères, description de 72), chacune avec sa suite ; avec menu, bouton nomme la liste, ranger_choix range le titre choisi et autre_reponse reçoit une réponse écrite ; sans menu, suite vient après la réponse. sans_reponse_apres (valeur, et unite : minutes, hours ou days ; 30 jours au plus) mène à sans_reponse : l’équipe, ou une relance (au-delà de 24 h après le dernier message du contact, seul un template l’atteint). |
-| `action` | Joue dans l’ordre 10 opérations au plus : etiquette (poser une étiquette), retirer_etiquettes, champ et valeur (donner une valeur à un champ), vider_champs. Jamais le consentement du contact. suite : l’étape d’après. |
+| `action` | Joue dans l’ordre 10 opérations au plus : etiquette (poser une étiquette), retirer_etiquettes, champ et valeur (donner une valeur à un champ), champ et remplir_avec (maintenant : la date et l’heure du passage ; derniere_saisie : le dernier message écrit par le contact ; jamais un champ JSON), vider_champs. Jamais le consentement du contact. suite : l’étape d’après. |
+| `attente` | Met le parcours en pause, puis joue suite : un délai (valeur entière, et unite : seconds, minutes, hours ou days ; 59 secondes au plus en secondes, 30 jours au plus en tout), une date (AAAA-MM-JJTHH:MM, dans le fuseau de l’espace, 30 jours au plus après l’écriture), ou les prochaines heures ouvrées (heures_ouvrees : true). Jamais avant le premier envoi. Après 24 h ou plus, une date ou les heures ouvrées, seul un template atteint un contact qui n’a pas écrit. |
+| `formulaire` | Envoie un formulaire WhatsApp PUBLIÉ de l’espace (formulaire_id), dans la fenêtre de 24 h, avec un texte (1 024 caractères ; absent : « Formulaire : » et son nom) et le libellé de son bouton (30 caractères ; absent : « Envoyer »), puis attend. Les réponses se rangent comme le formulaire le dit. si_rempli : le contact a renvoyé le formulaire (absent : autre_reponse) ; autre_reponse : il écrit à la place. |
+| `extraire` | Lit un champ JSON de l’espace (source, là où un appel API range sa réponse) et range des valeurs dans d’autres champs : de 1 à 20 lignes, chacune un chemin (commande.statut, articles[0].nom, articles[-1] ; vide : le JSON entier), un champ, et prendre : valeur (par défaut) ou nombre (les éléments d’une liste). Un chemin absent, ou une source vide, VIDE le champ. suite : l’étape d’après. |
 
 - variables : pour chaque position du template ({{1}} s’écrit 1), un champ de la fiche (champ), un texte fixe (texte), ou le nom ou le numéro du contact (attribut : name ou phone). Absent : les associations posées dans la console.
 - Le fichier se lit à chaque envoi par son adresse https : il est vérifié une fois à l’écriture, jamais copié. S’il change sur le site, les envois suivants changent.
@@ -182,12 +185,12 @@ _JSON_
 | 402 | `plan_feature_unavailable` | Les scénarios ne sont pas dans l’offre de l’espace. |
 | 404 | `template_not_found` | Aucun template de ce nom dans cette langue. |
 | 422 | `template_not_approved` | Le template n’est pas encore approuvé : rien n’est enregistré. |
-| 422 | `template_button_unknown` | Un texte de bouton n’est pas une réponse rapide du template. |
+| 422 | `template_button_unknown` | Un texte de bouton n’est pas une réponse rapide (boutons) ou un bouton lien (si_clic) du template. |
 | 422 | `quick_reply_unwired` | Une réponse rapide du template n’a pas de suite. |
 | 422 | `agent_unavailable` | L’agent n’existe pas dans l’espace, ou il est inactif. |
 | 422 | `field_unknown` | Un champ cité n’existe pas. |
 | 422 | `file_refused` | Le fichier n’a pas pu être lu, ou WhatsApp ne l’accepte pas. |
-| 422 | `unsendable_target` | Le scénario ne pourrait pas partir (par exemple, il ouvre sur l’équipe). |
+| 422 | `unsendable_target` | Le scénario ne pourrait pas partir (par exemple, il ouvre sur l’équipe, ou son formulaire n’existe pas ou n’est pas publié). |
 | 409 | `scenario_name_taken` | Le nom est pris : id donne le scénario existant. |
 
 > **Attention**
@@ -291,7 +294,7 @@ curl -X PUT https://api.messagingme.app/v1/scenarios/7d2e4c1a-3b5f-4e6d-8a9b-0c1
 }'
 ```
 
-- Seuls les scénarios créés par l’API se remplacent. Un bloc resté au même endroit garde son identifiant : un contact en cours de parcours reprend où il était.
+- Seuls les scénarios créés par l’API se remplacent. Un bloc où un contact peut attendre (attente, question, template, formulaire, agent IA, message à réponses rapides) garde son identifiant, et ce contact reprend où il était, s’il reste au même endroit ou s’il se déplace sans changer (le même bloc, suivi des mêmes blocs). Modifié et déplacé, ou retiré, il en reçoit un neuf : un contact qui y attendait sort du scénario.
 
 ### Erreurs
 

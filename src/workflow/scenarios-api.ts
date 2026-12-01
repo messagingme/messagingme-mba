@@ -49,8 +49,18 @@ export interface DepsScenariosApi {
   /** Les associations « variable vers champ » posées dans la console. */
   indices: { listerParEspace(tenantId: string): Promise<readonly IndiceDuTemplate[]> };
   agents(tenantId: string): Promise<ReadonlyArray<{ id: string; label: string; actif: boolean; sorties: ReadonlyArray<{ code: string; label: string }> }>>;
-  /** Les clés des champs de l'espace. */
-  champs(tenantId: string): Promise<readonly string[]>;
+  /**
+   * Les champs de l'espace, leur clé et leur type : un « Extraire du JSON » lit un champ de type `json`, et un champ
+   * rempli par la date ou une saisie n'en est jamais un (7g-7, les listes du panneau de la console).
+   */
+  champs(tenantId: string): Promise<ReadonlyArray<{ key: string; type: string }>>;
+  /**
+   * Les formulaires PUBLIÉS de l'espace, leur id et leur nom (`PgFlowStore.listPublies`, sans leur contenu) : un bloc
+   * Formulaire n'envoie qu'un formulaire publié (7g-7).
+   */
+  formulaires(tenantId: string): Promise<ReadonlyArray<{ id: string; nom: string }>>;
+  /** Le fuseau de l'espace : une Attente datée se juge contre lui (`compilerAttente`). */
+  fuseau(tenantId: string): Promise<string>;
   /** La raison d'un refus du fichier, ou `null` : `verifierFichierDuBloc`, le chemin de l'envoi. */
   verifierFichier(tenantId: string, url: string): Promise<string | null>;
   /**
@@ -152,11 +162,14 @@ async function preparer(deps: DepsScenariosApi, tenantId: string, corps: unknown
   if (!lu.ok) return echec(lu.code, lu.message, { chemin: lu.chemin });
   const recette = lu.valeur;
   const noms = referencesDe(recette.entree);
-  const [templates, indices, agents, champs] = await Promise.all([
+  const maintenant = deps.maintenant ?? Date.now;
+  const [templates, indices, agents, champs, formulaires, fuseau] = await Promise.all([
     noms.templates.length > 0 ? deps.templates(tenantId) : Promise.resolve([]),
     noms.templates.length > 0 ? deps.indices.listerParEspace(tenantId) : Promise.resolve([]),
     noms.agents.length > 0 ? deps.agents(tenantId) : Promise.resolve([]),
     noms.champs.length > 0 ? deps.champs(tenantId) : Promise.resolve([]),
+    noms.formulaires.length > 0 ? deps.formulaires(tenantId) : Promise.resolve([]),
+    noms.attenteDatee ? deps.fuseau(tenantId) : Promise.resolve(null),
   ]);
   const refs: ReferencesResolues = {
     templates: new Map(noms.templates.map(({ nom, langue }) => [
@@ -165,12 +178,14 @@ async function preparer(deps: DepsScenariosApi, tenantId: string, corps: unknown
     ])),
     agents: new Map(agents.map((a) => [a.id, { actif: a.actif, label: a.label, sorties: a.sorties }])),
     // Les champs de base en plus de ceux de l'espace : ils n'entrent dans `user_fields` qu'à leur première écriture.
-    champs: new Set([...champs, ...SOCLE_FIELDS.map((s) => s.key)]),
+    champs: new Set([...champs.map((c) => c.key), ...SOCLE_FIELDS.map((s) => s.key)]),
+    champsJson: new Set(champs.filter((c) => c.type === 'json').map((c) => c.key)),
+    formulaires: new Map(formulaires.map((f) => [f.id, { nom: f.nom }])),
+    ...(fuseau !== null ? { horloge: { maintenant: maintenant(), fuseau } } : {}),
   };
   const compile = compilerRecette(recette.entree, refs, precedent);
   if (!compile.ok) return echec(compile.code, compile.message, { chemin: compile.chemin });
   // Les fichiers en dernier : un téléchargement par adresse, seulement pour une recette qui tient debout.
-  const maintenant = deps.maintenant ?? Date.now;
   const debut = maintenant();
   for (const url of noms.fichiers) {
     if (maintenant() - debut > DELAI_FICHIERS_MS) {

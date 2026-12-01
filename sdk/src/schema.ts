@@ -4099,12 +4099,12 @@ export interface operations {
                         /** @description One branch per QUICK_REPLY button of the template, named by its exact text; every quick reply needs one. */
                         boutons?: {
                             texte: string;
-                            /** @description Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action. */
+                            /** @description Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire. */
                             suite: {
                                 [key: string]: unknown;
                             };
                         }[];
-                        /** @description The contact writes instead of tapping a button. Only for a template with quick replies. */
+                        /** @description The contact writes instead of tapping a button. Only for a template with at least one button that carries a label, of any kind (a quick reply, a link, a phone number). */
                         autre_reponse?: {
                             [key: string]: unknown;
                         };
@@ -4112,6 +4112,14 @@ export interface operations {
                         si_echec?: {
                             [key: string]: unknown;
                         };
+                        /** @description The contact tapped a LINK (URL) button of the template: one branch per link button, named by its exact text, each optional. Only a link our redirection tracks wakes it (a template created in the console or through the API); a click does not reopen the 24-hour window. */
+                        si_clic?: {
+                            texte: string;
+                            /** @description Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire. */
+                            suite: {
+                                [key: string]: unknown;
+                            };
+                        }[];
                     } | {
                         message: {
                             /** @description 4096 characters; 1024 with a file or quick replies. */
@@ -4124,7 +4132,7 @@ export interface operations {
                         /** @description Up to 3 quick replies, distinct, in the order the contact sees them. */
                         reponses?: {
                             texte: string;
-                            /** @description Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action. */
+                            /** @description Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire. */
                             suite: {
                                 [key: string]: unknown;
                             };
@@ -4167,7 +4175,7 @@ export interface operations {
                         menu?: {
                             titre: string;
                             description?: string;
-                            /** @description Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action. */
+                            /** @description Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire. */
                             suite: {
                                 [key: string]: unknown;
                             };
@@ -4185,7 +4193,7 @@ export interface operations {
                             [key: string]: unknown;
                         };
                     } | {
-                        /** @description Operations played in order, never the contact's consent: add a tag, remove tags, give a field a value, clear fields. */
+                        /** @description Operations played in order, never the contact's consent: add a tag, remove tags, give a field a value (written, or the date or the last input), clear fields. */
                         action: ({
                             /** @description Adds this tag to the contact. */
                             etiquette: string;
@@ -4197,8 +4205,76 @@ export interface operations {
                             /** @description Its value, as text, matching the field type. */
                             valeur: string;
                         } | {
+                            /** @description A field of the workspace, not a JSON field. */
+                            champ: string;
+                            /**
+                             * @description maintenant: the date and time the contact reaches the step, in the workspace time zone; derniere_saisie: the last message the contact wrote (empty if none).
+                             * @enum {string}
+                             */
+                            remplir_avec: "maintenant" | "derniere_saisie";
+                        } | {
                             vider_champs: string[];
                         })[];
+                        /** @description The step played right after. */
+                        suite?: {
+                            [key: string]: unknown;
+                        };
+                    } | {
+                        /** @description Pauses the scenario, then plays suite. A wait of 24 hours or more (a date and business hours count as such) closes the WhatsApp window: only a template reaches the contact after it. Refused before the first send. */
+                        attente: {
+                            /** @description A whole number: 59 seconds at most in seconds, 30 days at most in all. */
+                            valeur: number;
+                            /** @enum {string} */
+                            unite: "seconds" | "minutes" | "hours" | "days";
+                        } | {
+                            /** @description A wall-clock date and time in the workspace time zone, YYYY-MM-DDTHH:MM, at most 30 days after the write (refused beyond: the engine wakes a contact after 30 days). Already past: nobody waits. */
+                            date: string;
+                        } | {
+                            /**
+                             * @description Until the next business hours of the workspace; no wait within them.
+                             * @constant
+                             */
+                            heures_ouvrees: true;
+                        };
+                        /** @description The step played when the wait ends. */
+                        suite?: {
+                            [key: string]: unknown;
+                        };
+                    } | {
+                        /** @description Sends the form within the 24-hour window and waits; the answers are saved as the form says. */
+                        formulaire: {
+                            /** @description A PUBLISHED WhatsApp form of the workspace (its Meta id, digits). */
+                            formulaire_id: string;
+                            /** @description The message text above the button. Absent: "Formulaire : <form name>". */
+                            texte?: string;
+                            /** @description The label of the button that opens the form. Absent: "Envoyer". */
+                            bouton?: string;
+                        };
+                        /** @description The contact sent the form back. Absent: a sent-back form also takes autre_reponse. */
+                        si_rempli?: {
+                            [key: string]: unknown;
+                        };
+                        /** @description The contact writes instead. */
+                        autre_reponse?: {
+                            [key: string]: unknown;
+                        };
+                    } | {
+                        /** @description Reads the JSON field and stores values in other fields. A missing path, or an empty or non-JSON source, EMPTIES the target field. */
+                        extraire: {
+                            /** @description A JSON field of the workspace, where an API call stores its answer. */
+                            source: string;
+                            lignes: {
+                                /** @description Keys and ranks: order.status, items[0].name, items[-1] (the last); empty: the whole JSON. */
+                                chemin: string;
+                                /** @description The field that receives the value. */
+                                champ: string;
+                                /**
+                                 * @description valeur (default): the value found; nombre: the number of items of the list found.
+                                 * @enum {string}
+                                 */
+                                prendre?: "valeur" | "nombre";
+                            }[];
+                        };
                         /** @description The step played right after. */
                         suite?: {
                             [key: string]: unknown;
@@ -4469,12 +4545,12 @@ export interface operations {
                         /** @description One branch per QUICK_REPLY button of the template, named by its exact text; every quick reply needs one. */
                         boutons?: {
                             texte: string;
-                            /** @description Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action. */
+                            /** @description Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire. */
                             suite: {
                                 [key: string]: unknown;
                             };
                         }[];
-                        /** @description The contact writes instead of tapping a button. Only for a template with quick replies. */
+                        /** @description The contact writes instead of tapping a button. Only for a template with at least one button that carries a label, of any kind (a quick reply, a link, a phone number). */
                         autre_reponse?: {
                             [key: string]: unknown;
                         };
@@ -4482,6 +4558,14 @@ export interface operations {
                         si_echec?: {
                             [key: string]: unknown;
                         };
+                        /** @description The contact tapped a LINK (URL) button of the template: one branch per link button, named by its exact text, each optional. Only a link our redirection tracks wakes it (a template created in the console or through the API); a click does not reopen the 24-hour window. */
+                        si_clic?: {
+                            texte: string;
+                            /** @description Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire. */
+                            suite: {
+                                [key: string]: unknown;
+                            };
+                        }[];
                     } | {
                         message: {
                             /** @description 4096 characters; 1024 with a file or quick replies. */
@@ -4494,7 +4578,7 @@ export interface operations {
                         /** @description Up to 3 quick replies, distinct, in the order the contact sees them. */
                         reponses?: {
                             texte: string;
-                            /** @description Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action. */
+                            /** @description Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire. */
                             suite: {
                                 [key: string]: unknown;
                             };
@@ -4537,7 +4621,7 @@ export interface operations {
                         menu?: {
                             titre: string;
                             description?: string;
-                            /** @description Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action. */
+                            /** @description Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire. */
                             suite: {
                                 [key: string]: unknown;
                             };
@@ -4555,7 +4639,7 @@ export interface operations {
                             [key: string]: unknown;
                         };
                     } | {
-                        /** @description Operations played in order, never the contact's consent: add a tag, remove tags, give a field a value, clear fields. */
+                        /** @description Operations played in order, never the contact's consent: add a tag, remove tags, give a field a value (written, or the date or the last input), clear fields. */
                         action: ({
                             /** @description Adds this tag to the contact. */
                             etiquette: string;
@@ -4567,8 +4651,76 @@ export interface operations {
                             /** @description Its value, as text, matching the field type. */
                             valeur: string;
                         } | {
+                            /** @description A field of the workspace, not a JSON field. */
+                            champ: string;
+                            /**
+                             * @description maintenant: the date and time the contact reaches the step, in the workspace time zone; derniere_saisie: the last message the contact wrote (empty if none).
+                             * @enum {string}
+                             */
+                            remplir_avec: "maintenant" | "derniere_saisie";
+                        } | {
                             vider_champs: string[];
                         })[];
+                        /** @description The step played right after. */
+                        suite?: {
+                            [key: string]: unknown;
+                        };
+                    } | {
+                        /** @description Pauses the scenario, then plays suite. A wait of 24 hours or more (a date and business hours count as such) closes the WhatsApp window: only a template reaches the contact after it. Refused before the first send. */
+                        attente: {
+                            /** @description A whole number: 59 seconds at most in seconds, 30 days at most in all. */
+                            valeur: number;
+                            /** @enum {string} */
+                            unite: "seconds" | "minutes" | "hours" | "days";
+                        } | {
+                            /** @description A wall-clock date and time in the workspace time zone, YYYY-MM-DDTHH:MM, at most 30 days after the write (refused beyond: the engine wakes a contact after 30 days). Already past: nobody waits. */
+                            date: string;
+                        } | {
+                            /**
+                             * @description Until the next business hours of the workspace; no wait within them.
+                             * @constant
+                             */
+                            heures_ouvrees: true;
+                        };
+                        /** @description The step played when the wait ends. */
+                        suite?: {
+                            [key: string]: unknown;
+                        };
+                    } | {
+                        /** @description Sends the form within the 24-hour window and waits; the answers are saved as the form says. */
+                        formulaire: {
+                            /** @description A PUBLISHED WhatsApp form of the workspace (its Meta id, digits). */
+                            formulaire_id: string;
+                            /** @description The message text above the button. Absent: "Formulaire : <form name>". */
+                            texte?: string;
+                            /** @description The label of the button that opens the form. Absent: "Envoyer". */
+                            bouton?: string;
+                        };
+                        /** @description The contact sent the form back. Absent: a sent-back form also takes autre_reponse. */
+                        si_rempli?: {
+                            [key: string]: unknown;
+                        };
+                        /** @description The contact writes instead. */
+                        autre_reponse?: {
+                            [key: string]: unknown;
+                        };
+                    } | {
+                        /** @description Reads the JSON field and stores values in other fields. A missing path, or an empty or non-JSON source, EMPTIES the target field. */
+                        extraire: {
+                            /** @description A JSON field of the workspace, where an API call stores its answer. */
+                            source: string;
+                            lignes: {
+                                /** @description Keys and ranks: order.status, items[0].name, items[-1] (the last); empty: the whole JSON. */
+                                chemin: string;
+                                /** @description The field that receives the value. */
+                                champ: string;
+                                /**
+                                 * @description valeur (default): the value found; nombre: the number of items of the list found.
+                                 * @enum {string}
+                                 */
+                                prendre?: "valeur" | "nombre";
+                            }[];
+                        };
                         /** @description The step played right after. */
                         suite?: {
                             [key: string]: unknown;

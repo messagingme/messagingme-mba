@@ -63,6 +63,10 @@ export function magasin() {
   };
 }
 
+/** Un formulaire publié et un brouillon de l'espace (7g-7), comme `PgFlowStore.list` les rend. */
+export const FORMULAIRE_PUBLIE = '1234567890';
+export const FORMULAIRE_BROUILLON = '9876543210';
+
 export function depsScenarios(over: Partial<DepsScenariosApi> = {}) {
   const store = magasin();
   const journal = vi.fn(async () => {});
@@ -70,6 +74,12 @@ export function depsScenarios(over: Partial<DepsScenariosApi> = {}) {
     tpl('relance', 'fr', 'APPROVED', [QR('Oui'), QR('Non')]),
     tpl('relance', 'en', 'PENDING', [QR('Yes'), QR('No')]),
   ]);
+  // Les champs de l'espace, les formulaires publiés et le fuseau : des faux qui comptent leurs appels (une lecture seulement
+  // quand la recette nomme un champ, un formulaire ou une Attente datée). Les formulaires : ce que rend `listPublies`, sans
+  // le brouillon FORMULAIRE_BROUILLON.
+  const champs = vi.fn(async () => [{ key: 'prenom', type: 'text' }, { key: 'reponse_api', type: 'json' }, { key: 'statut', type: 'text' }]);
+  const formulaires = vi.fn(async () => [{ id: FORMULAIRE_PUBLIE, nom: 'Inscription' }]);
+  const fuseau = vi.fn(async () => 'Europe/Paris');
   const d: DepsScenariosApi = {
     // Le faux est générique à la main ; `vi.fn` efface le paramètre de type de `remplacerPublieParApi`.
     scenarios: store as unknown as MagasinScenariosApi,
@@ -77,13 +87,15 @@ export function depsScenarios(over: Partial<DepsScenariosApi> = {}) {
     templates,
     indices: { listerParEspace: async () => [{ name: 'relance', language: 'fr', position: 1, source: { type: 'field', key: 'prenom' } }] },
     agents: async () => [{ id: AGENT, label: 'Conseiller', actif: true, sorties: [] }],
-    champs: async () => ['prenom'],
+    champs,
+    formulaires,
+    fuseau,
     verifierFichier: async () => null,
     tenantCode: async () => 't1',
     journal,
     ...over,
   };
-  return { d, store, journal, templates };
+  return { d, store, journal, templates, champs, formulaires, fuseau };
 }
 
 export const recette = (entree: unknown = {

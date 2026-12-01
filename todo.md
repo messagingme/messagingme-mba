@@ -69,12 +69,6 @@ Aucun rouge n'est resté : les trois trouvés ont été corrigés dans le lot (l
 rouvre les 24 h, la preuve de fenêtre d'un « Aller à », et la décision assumée du clic qui ne dit pas de quel envoi il
 vient). Ce qui suit part avec le prochain lot de fonctionnalité, jamais en lot de jaunes.
 
-- **`si_clic` dans la recette d'un scénario.** Un scénario qui porte la sortie est aujourd'hui INDESCRIPTIBLE : le refus
-  la nomme et dit de la régler dans la console, mais `get_scenario` échoue entièrement sur ce scénario, et un scénario
-  d'origine `api` devient non remplaçable. La recette sait déjà écrire `si_echec`, c'est le même travail.
-- **Le simulateur ne sait pas cliquer un lien** (`src/workflow/simulation.ts`, `choixDu` ne propose que les boutons
-  rapides) : `simulate_scenario` et le lien de test ne peuvent pas exercer la branche. Seul un vrai clic sur un vrai
-  téléphone la prouve aujourd'hui.
 - **Le carousel.** Le moteur sait router `clic:card:<c>:btn:<b>` mais la branche est morte par construction :
   `estAttribuable(cardIndex)` met `avec_jeton` à false pour un bouton de carte, donc le clic est anonyme. Il faudrait le
   jeton avant l'écran.

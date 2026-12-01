@@ -23,6 +23,9 @@ const refs: ReferencesResolues = {
   }]]),
   agents: new Map(),
   champs: new Set(['besoin', 'budget', 'delai']),
+  champsJson: new Set(),
+  // Un formulaire publié (7g-7) : le bloc Formulaire que la recette pose.
+  formulaires: new Map([['111', { nom: 'Inscription' }]]),
 };
 const relance: Etape = { template: { nom: 'relance', langue: 'fr' }, boutons: [{ texte: 'Oui', suite: { action: [{ etiquette: 'oui' }] } }, { texte: 'Plus tard', suite: humain }] };
 const vingtHeures = { valeur: 20, unite: 'hours' as const };
@@ -152,6 +155,16 @@ async function parExecuteur(g: WorkflowGraph, reponses: ReponseSimulee[], fenetr
       await ex.resume({ ...run, status: 'waiting' });
     } else if ('choix' in r) {
       await ex.advance('t1', '33600', `m${i}`, clicDe(bloc, r.choix), 'whatsapp', { reaction: false });
+    } else if ('formulaire_rempli' in r) {
+      // Ce que la porte de Meta fait d'un formulaire renvoyé (`nfm_reply`) : sa réponse en payload, et `formulaire`.
+      await ex.advance('t1', '33600', `m${i}`, '{"email":"a@exemple.fr"}', 'whatsapp', { reaction: false, formulaire: true });
+    } else if ('clic' in r) {
+      // Ce que la redirection d'un lien tracé fait d'un clic : le rang du bouton parmi TOUS les boutons du template.
+      const boutons = bloc.data.templateButtons as Array<{ type: string; text: string }>;
+      await ex.lienTraceClique('t1', '33600', `code${i}`, {
+        templateName: String(bloc.data.templateName), langue: String(bloc.data.language ?? 'fr'), cardIndex: null,
+        buttonIndex: boutons.findIndex((b) => b.type === 'URL' && b.text === r.clic),
+      });
     } else {
       await ex.advance('t1', '33600', `m${i}`, null, 'whatsapp', { reaction: false, texte: r.texte });
     }
@@ -246,12 +259,96 @@ describe('simulerParcours : le parcours du pilote', () => {
 
   it('🔴 elle n’importe rien qui envoie, appelle ou écrit : pas de magasin, pas de client, pas de file', () => {
     const imports = [...readFileSync('src/workflow/simulation.ts', 'utf8').matchAll(/from '([^']+)'/g)].map((m) => m[1]);
-    expect(imports.sort()).toEqual(['../../web/lib/partage/sorties-agent', './conditions', './engine', './graph', './question-piece']);
+    expect(imports.sort()).toEqual([
+      '../../web/lib/partage/sortie-clic-lien', '../../web/lib/partage/sorties-agent', '../../web/lib/partage/sorties-formulaire',
+      './conditions', './engine', './graph', './question-piece',
+    ]);
+  });
+});
+
+/**
+ * LES RÉPONSES DES BLOCS NEUFS DE LA RECETTE (B10, livraison 7g-7) : le formulaire renvoyé et le clic sur un bouton lien.
+ * La parité avec l'exécuteur est plus bas ; ici, ce que la simulation dit de ce qu'elle ne peut pas jouer.
+ */
+describe('simulerParcours : le formulaire renvoyé et le clic sur un lien (7g-7)', () => {
+  const formulaire: Etape = {
+    message: { texte: 'Bonjour' },
+    suite: { formulaire: { formulaire_id: '111' }, si_rempli: { action: [{ etiquette: 'inscrit' }] }, autre_reponse: humain },
+  };
+  const avecClic: Etape = { ...relance, si_clic: [{ texte: 'Site', suite: { action: [{ etiquette: 'a-clique' }] } }] } as Etape;
+
+  it('le formulaire renvoyé prend « rempli » ; le bloc attend sans choix, et le dit par son type', () => {
+    const s = simulerParcours(compile(formulaire), [{ formulaire_rempli: true }]);
+    expect(s.etapes[0]).toMatchObject({ effets: [{ envoi: 'message' }, { envoi: 'formulaire', nom: 'Inscription' }], attente: { reponse: { type: 'flow', choix: [] } } });
+    expect(s.etapes[1]).toMatchObject({ reponse: { recue: { formulaire_rempli: true }, sortie: 'rempli' }, effets: [{ etiquette: 'inscrit' }] });
+    expect(s.fin).toEqual({ etat: 'termine' });
+  });
+
+  it('le clic suit la sortie de SON bouton lien, listé dans l’attente ; un lien sans branche ne réveille rien', () => {
+    const s = simulerParcours(compile(avecClic), [{ clic: 'site' }]);
+    expect(s.etapes[0]!.attente).toMatchObject({ reponse: { type: 'template', choix: ['Oui', 'Plus tard'], liens: ['Site'] } });
+    expect(s.etapes[1]).toMatchObject({ reponse: { recue: { clic: 'site' }, sortie: 'clic:btn:0' }, effets: [{ etiquette: 'a-clique' }] });
+    expect(simulerParcours(compile(relance), [{ clic: 'Site' }]).fin)
+      .toMatchObject({ etat: 'reponse_impossible', raison: expect.stringContaining('n’est reliée à rien') });
+    expect(simulerParcours(compile(avecClic), [{ clic: 'Ailleurs' }]).fin)
+      .toMatchObject({ etat: 'reponse_impossible', raison: expect.stringContaining('« Site »') });
+    // Une réponse rapide n'est pas un lien, et un lien n'est pas une réponse rapide.
+    expect(simulerParcours(compile(avecClic), [{ clic: 'Oui' }]).fin).toMatchObject({ etat: 'reponse_impossible' });
+    expect(simulerParcours(compile(avecClic), [{ choix: 'Site' }]).fin).toMatchObject({ etat: 'reponse_impossible' });
+  });
+
+  it('chaque réponse sur le bloc qui ne l’attend pas est dite, jamais inventée', () => {
+    expect(simulerParcours(compile(relance), [{ formulaire_rempli: true }]).fin).toMatchObject({ etat: 'reponse_impossible', raison: expect.stringContaining('formulaire') });
+    expect(simulerParcours(compile(formulaire), [{ clic: 'Site' }]).fin).toMatchObject({ etat: 'reponse_impossible', raison: expect.stringContaining('aucun bouton lien') });
+  });
+
+  it('🔴 un clic ne rouvre pas la fenêtre : après deux jours d’attente, le message qui suit le clic est refusé par Meta, le parcours continue', () => {
+    const g = compile({
+      message: { texte: 'Bonjour' },
+      suite: {
+        attente: { valeur: 2, unite: 'days' },
+        suite: { ...relance, si_clic: [{ texte: 'Site', suite: { message: { texte: 'Merci de votre visite' }, suite: { action: [{ etiquette: 'vu' }] } } }] } as Etape,
+      },
+    });
+    const s = simulerParcours(g, [{ clic: 'Site' }]);
+    // Le template part au réveil (il n'exige pas la fenêtre), puis le clic : le message est refusé, l'étiquette posée.
+    expect(s.etapes[1]).toMatchObject({ effets: [{ envoi: 'template' }] });
+    expect(s.etapes[2]).toMatchObject({ reponse: { sortie: 'clic:btn:0' }, effets: [{ non_joue: expect.stringContaining('un clic ne la rouvre pas') }, { etiquette: 'vu' }] });
+    expect(s.fin).toEqual({ etat: 'termine' });
+  });
+
+  it('🔴 relecture : ouvert par un template, la fenêtre est close jusqu’à la première réponse ; template, clic, message : refusé par Meta', () => {
+    const merci: Etape = { message: { texte: 'Merci de votre visite' }, suite: { action: [{ etiquette: 'vu' }] } };
+    const parTemplate = compile({ ...relance, si_clic: [{ texte: 'Site', suite: merci }] } as Etape);
+    expect(simulerParcours(parTemplate, [{ clic: 'Site' }]).etapes[1])
+      .toMatchObject({ reponse: { sortie: 'clic:btn:0' }, effets: [{ non_joue: expect.stringContaining('refusé par Meta') }, { etiquette: 'vu' }] });
+    // Ouvert par un message de session, le contact vient d'écrire : le même clic laisse partir le message.
+    const parMessage = compile({ message: { texte: 'Bonjour' }, suite: { ...relance, si_clic: [{ texte: 'Site', suite: merci }] } as Etape });
+    expect(simulerParcours(parMessage, [{ clic: 'Site' }]).etapes[1])
+      .toMatchObject({ effets: [{ envoi: 'message', texte: 'Merci de votre visite' }, { etiquette: 'vu' }] });
+    // Une réponse du contact, elle, ouvre la fenêtre : un choix sur le template laisse partir le message qui suit.
+    const parChoix = compile({ template: { nom: 'relance', langue: 'fr' }, boutons: [{ texte: 'Oui', suite: merci }, { texte: 'Plus tard', suite: humain }] });
+    expect(simulerParcours(parChoix, [{ choix: 'Oui' }]).etapes[1]).toMatchObject({ effets: [{ envoi: 'message', texte: 'Merci de votre visite' }, { etiquette: 'vu' }] });
+  });
+
+  it('🔴 relecture : un envoi refusé par Meta ne propose ni ses choix ni ses liens', () => {
+    const g = compile({ ...relance, si_clic: [{ texte: 'Site', suite: { message: { texte: 'Un créneau ?' }, reponses: [{ texte: 'Matin', suite: humain }, { texte: 'Soir', suite: humain }] } }] } as Etape);
+    const s = simulerParcours(g, [{ clic: 'Site' }, { choix: 'Matin' }]);
+    expect(s.etapes[1]).toMatchObject({ effets: [{ non_joue: expect.stringContaining('refusé par Meta') }], attente: { reponse: { choix: [] } } });
+    expect(s.fin).toMatchObject({ etat: 'reponse_impossible', raison: expect.stringContaining('Meta l’a refusé') });
   });
 });
 
 describe('🔴 parité : la simulation prévoit ce que l’exécuteur réel fait', () => {
   const piloteDeuxJours = JSON.parse(JSON.stringify(pilote).replace('"unite":"hours"', '"unite":"days"')) as Etape;
+  // Les blocs de la 7g-7 : un formulaire et ses deux sorties, sans « si_rempli », sans aucune suite ; un clic sur un lien.
+  const formulaire = (sorties: Record<string, Etape>): Etape => ({ message: { texte: 'Bonjour' }, suite: { formulaire: { formulaire_id: '111' }, ...sorties } as Etape });
+  const formulaireComplet = formulaire({ si_rempli: { action: [{ etiquette: 'inscrit' }], suite: { message: { texte: 'Merci !' } } }, autre_reponse: humain });
+  // Ouvert par un message de session : le contact vient d'écrire, la fenêtre est ouverte au clic, ici comme dans l'exécuteur.
+  const relanceAvecClic = {
+    message: { texte: 'Bonjour' },
+    suite: { ...relance, si_clic: [{ texte: 'Site', suite: { action: [{ etiquette: 'a-clique' }], suite: { message: { texte: 'Merci de votre visite.' } } } }] },
+  } as Etape;
   const cas: Array<[string, Etape, ReponseSimulee[], boolean?]> = [
     ['un lead chaud : réponse écrite, puis le choix du gros budget', pilote, [{ texte: 'Un logiciel' }, { choix: 'Plus de 1 000 €' }]],
     ['un lead froid : le petit budget, puis le parcours se termine', pilote, [{ texte: 'Un logiciel' }, { choix: 'Moins de 1 000 €' }]],
@@ -270,6 +367,11 @@ describe('🔴 parité : la simulation prévoit ce que l’exécuteur réel fait
     ['une réponse écrite à un template sans sortie libre : le fil est rendu', relance, [{ texte: 'bonjour' }]],
     // 20 h, une réponse, 20 h : la fenêtre est ouverte à la seconde reprise parce que la réponse l'a rouverte.
     ['deux échéances séparées par une réponse : la réponse rouvre la fenêtre', deuxEcheances, [{ sans_reponse: true }, { texte: 'oui' }, { sans_reponse: true }]],
+    ['un formulaire renvoyé prend « Formulaire rempli » (7g-7)', formulaireComplet, [{ formulaire_rempli: true }]],
+    ['une réponse écrite à un formulaire prend « Toute autre réponse » (7g-7)', formulaireComplet, [{ texte: 'plus tard' }]],
+    ['sans « si_rempli », un formulaire renvoyé prend « Toute autre réponse » (7g-7)', formulaire({ autre_reponse: { action: [{ etiquette: 'autre' }] } }), [{ formulaire_rempli: true }]],
+    ['un formulaire renvoyé sans aucune suite rend le fil (7g-7)', formulaire({}), [{ formulaire_rempli: true }]],
+    ['un clic sur le lien suit sa sortie « A cliqué sur le lien » (7g-7)', relanceAvecClic, [{ clic: 'Site' }]],
   ];
   for (const [nom, recette, reponses, fenetre] of cas) {
     it(nom, async () => {

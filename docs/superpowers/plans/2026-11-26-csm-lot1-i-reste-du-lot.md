@@ -332,6 +332,48 @@ SANDBOX : `get_setup_state` comparé à la carte « Bien démarrer » de l'Accue
 joignabilité, BSUID, « Nouveaux messages depuis l'analyse ») ; `create_tag` sur une étiquette neuve, puis la même posée
 par `POST /v1/contacts`.
 
+Pour 7g-7 (2026-12-01), la recette, premier temps (cadrage de la 7g, décision de Julien : Q1 (a)) : la recette de
+`/v1/scenarios` et des outils de scénario apprend, dans les deux sens (Claude l'écrit, un scénario de la console qui les
+porte se décrit), l'Attente (`attente` : un délai entier, 59 secondes au plus en secondes et 30 jours au plus en tout, une
+date murale `AAAA-MM-JJTHH:MM` dans le fuseau de l'espace, 30 jours au plus après l'écriture, ou les prochaines heures
+ouvrées ; jamais avant le premier envoi, `ouvertureApi` le refusait déjà), le Formulaire (`formulaire` : un formulaire
+PUBLIÉ de l'espace, son texte d'accroche de 1 024 caractères et le libellé de son bouton de 30, absents ils valent les
+défauts du moteur ; ses sorties `si_rempli` et `autre_reponse`), « Extraire du JSON » (`extraire` : une source de type
+JSON, de 1 à 20 lignes, un chemin lisible ou vide, `prendre` : `valeur` ou `nombre`), la sortie « A cliqué sur le lien »
+d'un template (`si_clic` : une branche facultative par bouton lien, nommée par son texte, posée à son rang parmi TOUS les
+boutons, `clic:btn:<rang>`) et le champ rempli par la date ou la dernière saisie (`remplir_avec` : `maintenant` ou
+`derniere_saisie`). Rien au oui : écrire reste au nom d'une personne, en brouillon par Claude, et rien ne touche un contact
+avant la publication. 🔴 Le contrat public ne fait qu'ajouter : une recette qui se décrivait avant se relit à l'identique et
+garde son empreinte (huit recettes et un graphe de la console, empreintes calculées sur la base de la livraison et figées
+par un test) ; dans le contrat OpenAPI, seules des descriptions changent, le reste s'ajoute. 🔴 L'identifiant d'un bloc
+neuf ne dépend que de son chemin et de son type (ses sorties sont fixes, sa signature vide) : au même chemin, changer la
+durée d'une Attente, son formulaire ou ses lignes garde l'id. 🔴 Et tout bloc où un contact peut attendre (Attente,
+Question, template, Formulaire, agent IA, message à réponses rapides) s'apparie d'abord par sa sous-recette relue, puis
+par son chemin (relecture) : déplacé sans être modifié par une étape insérée ou retirée au-dessus, il garde son id et son
+code ; modifié et déplacé, ou retiré, il perd son id, et le récapitulatif de mise en ligne le dit ; un id neuf ne reprend
+jamais celui d'un bloc remplacé. Les autres blocs gardent la règle du chemin. Les gardes du panneau de la console sont
+celles de la recette : un formulaire publié seulement (le service ne lit que ceux-là, `listPublies` ; un brouillon, ou un
+identifiant d'un autre espace : `unsendable_target`), une source de type JSON, jamais un champ JSON rempli par la date ou
+une saisie (le panneau les retire de sa liste). Une date d'Attente se juge à l'écriture, contre l'heure et le fuseau de
+l'espace (`compilerAttente`), le moteur plafonnant à 30 jours ; `lireRecette` reste indépendante de l'heure. Aucun de ces
+blocs n'a de fonction d'offre au-delà de `scenarios`, déjà exigée (les routes des formulaires et des connecteurs API le
+confirment). 🔴 Le rangement des réponses propre à un bloc Formulaire reste à la console, et un scénario qui en porte un ne
+se décrit pas : il peut retirer une case de consentement au rangement du formulaire, et le consentement n'entre jamais dans
+une recette. Un template dont un bouton porte un libellé attend une réponse écrite (`etapeOffreUnChoix`) : `autre_reponse`
+y est permise, comme la console nomme cette sortie depuis le 2026-11-30. `simulate_scenario` suit les blocs neufs : un
+formulaire renvoyé (`{ "formulaire_rempli": true }`, ses réponses non simulées) et un clic sur un lien (`{ "clic": texte }`,
+les liens listés dans l'attente), en parité avec l'exécuteur ; un clic ne rouvre pas la fenêtre de 24 h, un scénario qui
+s'ouvre par un template la tient close jusqu'à la première réponse du contact, et un envoi refusé par Meta ne propose pas
+ses choix. Les trois routes des scénarios restent `enPartie`, leur `reste` dit ce qui manque : la condition, l'appel API,
+la fonction JS, l'e-mail et les suites des sorties d'un agent (7g-8 et 7g-9), ce qui reste à l'éditeur, et le lot 7.
+L'essai réel, sur la SANDBOX : Claude écrit en brouillon un scénario qui ouvre sur un template à bouton lien tracé,
+`si_clic` vers une Attente de quelques secondes, un Formulaire publié (`si_rempli` vers un champ rempli par la date) et une
+extraction, le simule (un clic, un formulaire renvoyé), le fait publier au clic de Julien et l'envoie au numéro d'essai ;
+Julien clique le lien et remplit le formulaire, et `get_contact_journey` relit les blocs passés ; puis un scénario de la
+console qui porte ces blocs est relu par `get_scenario` et réécrit en brouillon sans qu'un seul id de bloc change, puis une
+Action est insérée au-dessus de son Attente pendant qu'un contact y dort : la mise en ligne ne signale aucune perte, et le
+contact reprend vers la suite à son réveil.
+
 ## Tests
 
 Par outil : son service est celui de la route (un faux qui compte les appels du service, pas une copie) ; ses refus ;

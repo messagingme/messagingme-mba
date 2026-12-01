@@ -6132,7 +6132,7 @@
                                     "type": "string"
                                   },
                                   "additionalProperties": {},
-                                  "description": "Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action."
+                                  "description": "Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire."
                                 }
                               },
                               "required": [
@@ -6143,7 +6143,7 @@
                             }
                           },
                           "autre_reponse": {
-                            "description": "The contact writes instead of tapping a button. Only for a template with quick replies.",
+                            "description": "The contact writes instead of tapping a button. Only for a template with at least one button that carries a label, of any kind (a quick reply, a link, a phone number).",
                             "type": "object",
                             "propertyNames": {
                               "type": "string"
@@ -6157,6 +6157,34 @@
                               "type": "string"
                             },
                             "additionalProperties": {}
+                          },
+                          "si_clic": {
+                            "description": "The contact tapped a LINK (URL) button of the template: one branch per link button, named by its exact text, each optional. Only a link our redirection tracks wakes it (a template created in the console or through the API); a click does not reopen the 24-hour window.",
+                            "maxItems": 10,
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "texte": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 25
+                                },
+                                "suite": {
+                                  "type": "object",
+                                  "propertyNames": {
+                                    "type": "string"
+                                  },
+                                  "additionalProperties": {},
+                                  "description": "Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire."
+                                }
+                              },
+                              "required": [
+                                "texte",
+                                "suite"
+                              ],
+                              "additionalProperties": false
+                            }
                           }
                         },
                         "required": [
@@ -6214,7 +6242,7 @@
                                     "type": "string"
                                   },
                                   "additionalProperties": {},
-                                  "description": "Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action."
+                                  "description": "Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire."
                                 }
                               },
                               "required": [
@@ -6365,7 +6393,7 @@
                                     "type": "string"
                                   },
                                   "additionalProperties": {},
-                                  "description": "Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action."
+                                  "description": "Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire."
                                 }
                               },
                               "required": [
@@ -6473,6 +6501,30 @@
                                 {
                                   "type": "object",
                                   "properties": {
+                                    "champ": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 64,
+                                      "description": "A field of the workspace, not a JSON field."
+                                    },
+                                    "remplir_avec": {
+                                      "type": "string",
+                                      "enum": [
+                                        "maintenant",
+                                        "derniere_saisie"
+                                      ],
+                                      "description": "maintenant: the date and time the contact reaches the step, in the workspace time zone; derniere_saisie: the last message the contact wrote (empty if none)."
+                                    }
+                                  },
+                                  "required": [
+                                    "champ",
+                                    "remplir_avec"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
                                     "vider_champs": {
                                       "minItems": 1,
                                       "maxItems": 20,
@@ -6491,7 +6543,7 @@
                                 }
                               ]
                             },
-                            "description": "Operations played in order, never the contact's consent: add a tag, remove tags, give a field a value, clear fields."
+                            "description": "Operations played in order, never the contact's consent: add a tag, remove tags, give a field a value (written, or the date or the last input), clear fields."
                           },
                           "suite": {
                             "description": "The step played right after.",
@@ -6504,6 +6556,199 @@
                         },
                         "required": [
                           "action"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "attente": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "valeur": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991,
+                                    "description": "A whole number: 59 seconds at most in seconds, 30 days at most in all."
+                                  },
+                                  "unite": {
+                                    "type": "string",
+                                    "enum": [
+                                      "seconds",
+                                      "minutes",
+                                      "hours",
+                                      "days"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "valeur",
+                                  "unite"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "date": {
+                                    "type": "string",
+                                    "description": "A wall-clock date and time in the workspace time zone, YYYY-MM-DDTHH:MM, at most 30 days after the write (refused beyond: the engine wakes a contact after 30 days). Already past: nobody waits."
+                                  }
+                                },
+                                "required": [
+                                  "date"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "heures_ouvrees": {
+                                    "type": "boolean",
+                                    "const": true,
+                                    "description": "Until the next business hours of the workspace; no wait within them."
+                                  }
+                                },
+                                "required": [
+                                  "heures_ouvrees"
+                                ],
+                                "additionalProperties": false
+                              }
+                            ],
+                            "description": "Pauses the scenario, then plays suite. A wait of 24 hours or more (a date and business hours count as such) closes the WhatsApp window: only a template reaches the contact after it. Refused before the first send."
+                          },
+                          "suite": {
+                            "description": "The step played when the wait ends.",
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string"
+                            },
+                            "additionalProperties": {}
+                          }
+                        },
+                        "required": [
+                          "attente"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "formulaire": {
+                            "type": "object",
+                            "properties": {
+                              "formulaire_id": {
+                                "type": "string",
+                                "description": "A PUBLISHED WhatsApp form of the workspace (its Meta id, digits)."
+                              },
+                              "texte": {
+                                "description": "The message text above the button. Absent: \"Formulaire : <form name>\".",
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 1024
+                              },
+                              "bouton": {
+                                "description": "The label of the button that opens the form. Absent: \"Envoyer\".",
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 30
+                              }
+                            },
+                            "required": [
+                              "formulaire_id"
+                            ],
+                            "additionalProperties": false,
+                            "description": "Sends the form within the 24-hour window and waits; the answers are saved as the form says."
+                          },
+                          "si_rempli": {
+                            "description": "The contact sent the form back. Absent: a sent-back form also takes autre_reponse.",
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string"
+                            },
+                            "additionalProperties": {}
+                          },
+                          "autre_reponse": {
+                            "description": "The contact writes instead.",
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string"
+                            },
+                            "additionalProperties": {}
+                          }
+                        },
+                        "required": [
+                          "formulaire"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "extraire": {
+                            "type": "object",
+                            "properties": {
+                              "source": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 64,
+                                "description": "A JSON field of the workspace, where an API call stores its answer."
+                              },
+                              "lignes": {
+                                "minItems": 1,
+                                "maxItems": 20,
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "chemin": {
+                                      "type": "string",
+                                      "maxLength": 300,
+                                      "description": "Keys and ranks: order.status, items[0].name, items[-1] (the last); empty: the whole JSON."
+                                    },
+                                    "champ": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 64,
+                                      "description": "The field that receives the value."
+                                    },
+                                    "prendre": {
+                                      "description": "valeur (default): the value found; nombre: the number of items of the list found.",
+                                      "type": "string",
+                                      "enum": [
+                                        "valeur",
+                                        "nombre"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "chemin",
+                                    "champ"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              }
+                            },
+                            "required": [
+                              "source",
+                              "lignes"
+                            ],
+                            "additionalProperties": false,
+                            "description": "Reads the JSON field and stores values in other fields. A missing path, or an empty or non-JSON source, EMPTIES the target field."
+                          },
+                          "suite": {
+                            "description": "The step played right after.",
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string"
+                            },
+                            "additionalProperties": {}
+                          }
+                        },
+                        "required": [
+                          "extraire"
                         ],
                         "additionalProperties": false
                       }
@@ -7194,7 +7439,7 @@
                                     "type": "string"
                                   },
                                   "additionalProperties": {},
-                                  "description": "Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action."
+                                  "description": "Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire."
                                 }
                               },
                               "required": [
@@ -7205,7 +7450,7 @@
                             }
                           },
                           "autre_reponse": {
-                            "description": "The contact writes instead of tapping a button. Only for a template with quick replies.",
+                            "description": "The contact writes instead of tapping a button. Only for a template with at least one button that carries a label, of any kind (a quick reply, a link, a phone number).",
                             "type": "object",
                             "propertyNames": {
                               "type": "string"
@@ -7219,6 +7464,34 @@
                               "type": "string"
                             },
                             "additionalProperties": {}
+                          },
+                          "si_clic": {
+                            "description": "The contact tapped a LINK (URL) button of the template: one branch per link button, named by its exact text, each optional. Only a link our redirection tracks wakes it (a template created in the console or through the API); a click does not reopen the 24-hour window.",
+                            "maxItems": 10,
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "texte": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 25
+                                },
+                                "suite": {
+                                  "type": "object",
+                                  "propertyNames": {
+                                    "type": "string"
+                                  },
+                                  "additionalProperties": {},
+                                  "description": "Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire."
+                                }
+                              },
+                              "required": [
+                                "texte",
+                                "suite"
+                              ],
+                              "additionalProperties": false
+                            }
                           }
                         },
                         "required": [
@@ -7276,7 +7549,7 @@
                                     "type": "string"
                                   },
                                   "additionalProperties": {},
-                                  "description": "Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action."
+                                  "description": "Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire."
                                 }
                               },
                               "required": [
@@ -7427,7 +7700,7 @@
                                     "type": "string"
                                   },
                                   "additionalProperties": {},
-                                  "description": "Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action."
+                                  "description": "Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire."
                                 }
                               },
                               "required": [
@@ -7535,6 +7808,30 @@
                                 {
                                   "type": "object",
                                   "properties": {
+                                    "champ": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 64,
+                                      "description": "A field of the workspace, not a JSON field."
+                                    },
+                                    "remplir_avec": {
+                                      "type": "string",
+                                      "enum": [
+                                        "maintenant",
+                                        "derniere_saisie"
+                                      ],
+                                      "description": "maintenant: the date and time the contact reaches the step, in the workspace time zone; derniere_saisie: the last message the contact wrote (empty if none)."
+                                    }
+                                  },
+                                  "required": [
+                                    "champ",
+                                    "remplir_avec"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
                                     "vider_champs": {
                                       "minItems": 1,
                                       "maxItems": 20,
@@ -7553,7 +7850,7 @@
                                 }
                               ]
                             },
-                            "description": "Operations played in order, never the contact's consent: add a tag, remove tags, give a field a value, clear fields."
+                            "description": "Operations played in order, never the contact's consent: add a tag, remove tags, give a field a value (written, or the date or the last input), clear fields."
                           },
                           "suite": {
                             "description": "The step played right after.",
@@ -7566,6 +7863,199 @@
                         },
                         "required": [
                           "action"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "attente": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "valeur": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991,
+                                    "description": "A whole number: 59 seconds at most in seconds, 30 days at most in all."
+                                  },
+                                  "unite": {
+                                    "type": "string",
+                                    "enum": [
+                                      "seconds",
+                                      "minutes",
+                                      "hours",
+                                      "days"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "valeur",
+                                  "unite"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "date": {
+                                    "type": "string",
+                                    "description": "A wall-clock date and time in the workspace time zone, YYYY-MM-DDTHH:MM, at most 30 days after the write (refused beyond: the engine wakes a contact after 30 days). Already past: nobody waits."
+                                  }
+                                },
+                                "required": [
+                                  "date"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "heures_ouvrees": {
+                                    "type": "boolean",
+                                    "const": true,
+                                    "description": "Until the next business hours of the workspace; no wait within them."
+                                  }
+                                },
+                                "required": [
+                                  "heures_ouvrees"
+                                ],
+                                "additionalProperties": false
+                              }
+                            ],
+                            "description": "Pauses the scenario, then plays suite. A wait of 24 hours or more (a date and business hours count as such) closes the WhatsApp window: only a template reaches the contact after it. Refused before the first send."
+                          },
+                          "suite": {
+                            "description": "The step played when the wait ends.",
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string"
+                            },
+                            "additionalProperties": {}
+                          }
+                        },
+                        "required": [
+                          "attente"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "formulaire": {
+                            "type": "object",
+                            "properties": {
+                              "formulaire_id": {
+                                "type": "string",
+                                "description": "A PUBLISHED WhatsApp form of the workspace (its Meta id, digits)."
+                              },
+                              "texte": {
+                                "description": "The message text above the button. Absent: \"Formulaire : <form name>\".",
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 1024
+                              },
+                              "bouton": {
+                                "description": "The label of the button that opens the form. Absent: \"Envoyer\".",
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 30
+                              }
+                            },
+                            "required": [
+                              "formulaire_id"
+                            ],
+                            "additionalProperties": false,
+                            "description": "Sends the form within the 24-hour window and waits; the answers are saved as the form says."
+                          },
+                          "si_rempli": {
+                            "description": "The contact sent the form back. Absent: a sent-back form also takes autre_reponse.",
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string"
+                            },
+                            "additionalProperties": {}
+                          },
+                          "autre_reponse": {
+                            "description": "The contact writes instead.",
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string"
+                            },
+                            "additionalProperties": {}
+                          }
+                        },
+                        "required": [
+                          "formulaire"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "extraire": {
+                            "type": "object",
+                            "properties": {
+                              "source": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 64,
+                                "description": "A JSON field of the workspace, where an API call stores its answer."
+                              },
+                              "lignes": {
+                                "minItems": 1,
+                                "maxItems": 20,
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "chemin": {
+                                      "type": "string",
+                                      "maxLength": 300,
+                                      "description": "Keys and ranks: order.status, items[0].name, items[-1] (the last); empty: the whole JSON."
+                                    },
+                                    "champ": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 64,
+                                      "description": "The field that receives the value."
+                                    },
+                                    "prendre": {
+                                      "description": "valeur (default): the value found; nombre: the number of items of the list found.",
+                                      "type": "string",
+                                      "enum": [
+                                        "valeur",
+                                        "nombre"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "chemin",
+                                    "champ"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              }
+                            },
+                            "required": [
+                              "source",
+                              "lignes"
+                            ],
+                            "additionalProperties": false,
+                            "description": "Reads the JSON field and stores values in other fields. A missing path, or an empty or non-JSON source, EMPTIES the target field."
+                          },
+                          "suite": {
+                            "description": "The step played right after.",
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string"
+                            },
+                            "additionalProperties": {}
+                          }
+                        },
+                        "required": [
+                          "extraire"
                         ],
                         "additionalProperties": false
                       }

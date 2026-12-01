@@ -2,12 +2,14 @@ import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import type { CodeApi } from '../api/erreurs';
 import { MAX_NODES } from './graph';
-import { QUESTION_LIMITES, QUESTION_MAX_ROWS, QUESTION_UNITS, UNIT_MS, WAIT_MAX_MS } from './engine';
+import { QUESTION_LIMITES, QUESTION_MAX_ROWS, QUESTION_UNITS, UNIT_MS, WAIT_MAX_MS, WAIT_UNITS } from './engine';
 import { LONGUEUR_MAX_ETIQUETTE } from '../crm/poser-etiquette';
 import { VALEUR_ACCEPTEE } from '../api/modele-envoi';
 import {
   MAX_REPONSES_RAPIDES, MAX_TEXTE_REPONSE_RAPIDE, TEXTE_MAX_AVEC_FICHIER_OU_BOUTON, TEXTE_MAX_SIMPLE,
 } from '../../web/lib/partage/message-rapide';
+import { MAX_LIGNES_EXTRACTION } from '../../web/lib/partage/extraire-json';
+import { cheminValide, LONGUEUR_CHEMIN_MAX } from '../../web/lib/partage/chemin-json';
 
 /**
  * LA RECETTE D'UN SCÉNARIO, CE QUE L'API ET LE MCP REÇOIVENT (spec `docs/superpowers/specs/2026-11-02-scenarios-api-design.md`).
@@ -18,6 +20,10 @@ import {
  *
  * Les branches sont des LISTES et pas des objets indexés par leur texte : un moteur JavaScript range d'abord les clés
  * qui ressemblent à des entiers (« 1 », « 2 »), et l'ordre des réponses rapides est celui que le contact voit.
+ *
+ * 🔴 LA RECETTE EST LE CONTRAT PUBLIC DE `/v1/scenarios` : on n'y fait qu'AJOUTER. Une forme ou une clé neuve ne change
+ * jamais la lecture d'une recette d'avant, ni la recette relue d'un graphe qu'elle savait déjà dire : son empreinte, qu'un
+ * `If-Match` en cours renvoie, ne bouge pas (`tests/workflow-recette-graphe.test.ts` les fige).
  */
 
 export type SourceRecette = { champ: string } | { texte: string } | { attribut: 'name' | 'phone' };
@@ -28,6 +34,12 @@ export interface EtapeTemplate {
   autre_reponse?: Etape;
   /** Meta n'a pas pu livrer le template : la sortie « En cas d'échec » (poignée `non_livre`, 2026-11-20). */
   si_echec?: Etape;
+  /**
+   * Le contact a cliqué sur un bouton LIEN du template : la sortie « A cliqué sur le lien » de ce bouton (poignée
+   * `clic:btn:<rang>`, 2026-11-30 ; dans la recette depuis la 7g-7). Une branche par bouton lien, nommée par son texte ;
+   * facultative, comme dans la console : un bouton sans branche ne réveille rien, le parcours attend une réponse écrite.
+   */
+  si_clic?: Branche[];
 }
 export interface EtapeMessage {
   message: { texte: string; fichier?: { url: string } };
@@ -55,16 +67,48 @@ export interface EtapeQuestion {
   sans_reponse?: Etape;
 }
 /**
- * Une opération d'une Action, jouée dans l'ordre : poser une étiquette, en retirer, donner une valeur à un champ, en
- * vider. Le consentement n'en fait pas partie : il vient du contact, jamais d'une recette.
+ * Ce qui remplit un champ sans valeur écrite (7g-7) : l'instant du passage (`maintenant`, la date et l'heure dans le
+ * fuseau de l'espace) ou le dernier message écrit par le contact (`derniere_saisie`). Les deux natures de la console
+ * (`valueKind` : `now`, `derniere_saisie`), que le moteur calcule au passage (`valeurDuChamp`).
+ */
+export const REMPLIR_AVEC = ['maintenant', 'derniere_saisie'] as const;
+export type RemplirAvec = (typeof REMPLIR_AVEC)[number];
+/**
+ * Une opération d'une Action, jouée dans l'ordre : poser une étiquette, en retirer, donner une valeur à un champ (écrite,
+ * ou la date ou la dernière saisie), en vider. Le consentement n'en fait pas partie : il vient du contact, jamais d'une
+ * recette.
  */
 export type Operation =
   | { etiquette: string }
   | { retirer_etiquettes: string[] }
   | { champ: string; valeur: string }
+  | { champ: string; remplir_avec: RemplirAvec }
   | { vider_champs: string[] };
 export interface EtapeAction { action: Operation[]; suite?: Etape }
-export type Etape = EtapeTemplate | EtapeMessage | EtapeAgent | EtapeHumain | EtapeQuestion | EtapeAction;
+export type UniteAttente = (typeof WAIT_UNITS)[number];
+/**
+ * Une Attente (7g-7) : les trois modes du bloc de la console. Un délai (les unités du bloc, secondes comprises), une date
+ * murale dans le fuseau de l'espace (`AAAA-MM-JJTHH:MM`, ce que la console saisit), ou les prochaines heures ouvrées.
+ */
+export type Attente = { valeur: number; unite: UniteAttente } | { date: string } | { heures_ouvrees: true };
+export interface EtapeAttente { attente: Attente; suite?: Etape }
+/**
+ * Un Formulaire (7g-7) : un formulaire WhatsApp PUBLIÉ de l'espace, son texte d'accroche et le libellé du bouton qui
+ * l'ouvre. Deux sorties, comme le bloc de la console : le formulaire renvoyé (`si_rempli`, poignée `rempli`) et toute autre
+ * réponse (l'arête libre), que prend aussi un formulaire renvoyé quand `si_rempli` manque (le moteur).
+ */
+export interface EtapeFormulaire {
+  formulaire: { formulaire_id: string; texte?: string; bouton?: string };
+  si_rempli?: Etape;
+  autre_reponse?: Etape;
+}
+/** Une ligne d'un bloc « Extraire du JSON » : un chemin dans le JSON lu (vide : le JSON entier), le champ qui reçoit. */
+export interface LigneExtraire { chemin: string; champ: string; prendre?: 'nombre' }
+/** « Extraire du JSON » (7g-7) : lire un champ JSON et ranger des valeurs dans d'autres champs, puis continuer. */
+export interface EtapeExtraire { extraire: { source: string; lignes: LigneExtraire[] }; suite?: Etape }
+export type Etape =
+  | EtapeTemplate | EtapeMessage | EtapeAgent | EtapeHumain | EtapeQuestion | EtapeAction | EtapeAttente | EtapeFormulaire
+  | EtapeExtraire;
 export interface Recette { nom: string; entree: Etape }
 
 /** Un refus, avec l'endroit exact de la recette : un appelant (souvent un modèle) doit pouvoir corriger sans deviner. */
@@ -97,6 +141,27 @@ export const OPERATIONS_MAX = 10;
 export const ETIQUETTE_MAX = LONGUEUR_MAX_ETIQUETTE;
 export const VALEUR_CHAMP_RECETTE_MAX = 1000;
 export const LISTE_OPERATION_MAX = 20;
+/**
+ * Une Attente (7g-7) : les unités du bloc de la console (`WAIT_UNITS`), et ses bornes. 59 secondes au plus, comme le
+ * panneau (au-delà, les minutes prennent le relais), et 30 jours au plus en tout (`WAIT_MAX_MS`, que le moteur applique
+ * en ramenant : la recette refuse plutôt que de promettre une attente qu'il ne tiendra pas).
+ */
+export const UNITES_ATTENTE = WAIT_UNITS;
+export const SECONDES_ATTENTE_MAX = 59;
+export const ATTENTE_MAX_JOURS = WAIT_MAX_MS / UNIT_MS.days;
+/** La date d'une Attente : une heure murale `AAAA-MM-JJTHH:MM`, ce que le champ de la console saisit. */
+const DATE_ATTENTE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
+/**
+ * Un Formulaire (7g-7) : l'identifiant d'un formulaire chez Meta (`list_whatsapp_forms`), son texte d'accroche (le corps
+ * d'un message interactif, 1 024 caractères chez Meta) et le libellé du bouton qui l'ouvre (30, la borne du panneau et du
+ * moteur, `actionOf`).
+ */
+export const ID_FORMULAIRE = /^[0-9]{1,40}$/;
+export const TEXTE_FORMULAIRE_MAX = TEXTE_MAX_AVEC_FICHIER_OU_BOUTON;
+export const BOUTON_FORMULAIRE_MAX = 30;
+/** « Extraire du JSON » (7g-7) : les lignes du bloc (`MAX_LIGNES_EXTRACTION`) et la longueur d'un chemin (`chemin-json`). */
+export const LIGNES_EXTRACTION_MAX = MAX_LIGNES_EXTRACTION;
+export const CHEMIN_EXTRACTION_MAX = LONGUEUR_CHEMIN_MAX;
 
 const refus = (chemin: string, message: string, code: CodeApi = 'invalid_body'): RefusRecette =>
   ({ ok: false, code, message: `${chemin} : ${message}`, chemin });
@@ -135,16 +200,34 @@ const OPERATION = z.union([
   z.object({ etiquette: ETIQUETTE }).strict(),
   z.object({ retirer_etiquettes: z.array(ETIQUETTE).min(1).max(LISTE_OPERATION_MAX) }).strict(),
   z.object({ champ: CLE_CHAMP, valeur: z.string().min(1).max(VALEUR_CHAMP_RECETTE_MAX) }).strict(),
+  z.object({ champ: CLE_CHAMP, remplir_avec: z.enum(REMPLIR_AVEC) }).strict(),
   z.object({ vider_champs: z.array(CLE_CHAMP).min(1).max(LISTE_OPERATION_MAX) }).strict(),
 ]);
+const ATTENTE_DELAI = z.object({ valeur: z.number().int().min(1), unite: z.enum(UNITES_ATTENTE) }).strict();
+const ATTENTE_DATE = z.object({ date: z.string().trim().regex(DATE_ATTENTE) }).strict();
+const ATTENTE_OUVERTURE = z.object({ heures_ouvrees: z.literal(true) }).strict();
+const FORMULAIRE = z.object({
+  formulaire_id: z.string().trim().regex(ID_FORMULAIRE),
+  texte: z.string().optional(),
+  bouton: z.string().optional(),
+}).strict();
+const EXTRAIRE = z.object({ source: CLE_CHAMP, lignes: z.array(z.unknown()) }).strict();
+const LIGNE_EXTRAIRE = z.object({
+  chemin: z.string().trim().max(CHEMIN_EXTRACTION_MAX),
+  champ: CLE_CHAMP,
+  prendre: z.enum(['valeur', 'nombre']).optional(),
+}).strict();
 
 const CLES_ETAPE = {
-  template: ['template', 'boutons', 'autre_reponse', 'si_echec'],
+  template: ['template', 'boutons', 'autre_reponse', 'si_echec', 'si_clic'],
   message: ['message', 'reponses', 'autre_reponse', 'suite'],
   agent: ['agent'],
   humain: ['humain'],
   question: ['question', 'menu', 'autre_reponse', 'suite', 'sans_reponse'],
   action: ['action', 'suite'],
+  attente: ['attente', 'suite'],
+  formulaire: ['formulaire', 'si_rempli', 'autre_reponse'],
+  extraire: ['extraire', 'suite'],
 } as const;
 type Forme = keyof typeof CLES_ETAPE;
 
@@ -275,6 +358,83 @@ function lireQuestion(
   return { ok: true, valeur: etape };
 }
 
+/**
+ * Une Attente : un délai entier (59 secondes au plus en secondes, comme le panneau), une date murale réelle, ou les
+ * heures ouvrées ; 30 jours au plus. Une seule des trois formes, chacune lue par son schéma pour que le refus dise où.
+ */
+function lireAttente(brut: unknown, chemin: string): Lu<Attente> {
+  if (brut === null || typeof brut !== 'object' || Array.isArray(brut)) {
+    return refus(chemin, 'une attente attendue : { "valeur", "unite" }, { "date" } ou { "heures_ouvrees": true }');
+  }
+  const o = brut as Record<string, unknown>;
+  if ('date' in o) {
+    const d = lireAvec(ATTENTE_DATE, o, chemin);
+    if (!d.ok) return d;
+    // Une date que le calendrier n'a pas (un 31 avril, 24:00) : `Date` la reporterait au lendemain, en silence.
+    const instant = new Date(`${d.valeur.date}:00Z`);
+    if (Number.isNaN(instant.getTime()) || instant.toISOString().slice(0, 16) !== d.valeur.date) return refus(`${chemin}.date`, 'une date qui n’existe pas');
+    return { ok: true, valeur: { date: d.valeur.date } };
+  }
+  if ('heures_ouvrees' in o) {
+    const h = lireAvec(ATTENTE_OUVERTURE, o, chemin);
+    return h.ok ? { ok: true, valeur: { heures_ouvrees: true } } : h;
+  }
+  if (!('valeur' in o) && !('unite' in o)) {
+    return refus(chemin, 'une attente attendue : { "valeur", "unite" }, { "date" } ou { "heures_ouvrees": true }');
+  }
+  const a = lireAvec(ATTENTE_DELAI, o, chemin);
+  if (!a.ok) return a;
+  const { valeur, unite } = a.valeur;
+  if (unite === 'seconds' && valeur > SECONDES_ATTENTE_MAX) {
+    return refus(`${chemin}.valeur`, `${SECONDES_ATTENTE_MAX} secondes au plus : au-delà, des minutes`);
+  }
+  if (valeur * UNIT_MS[unite] > WAIT_MAX_MS) return refus(chemin, `${ATTENTE_MAX_JOURS} jours au plus`);
+  return { ok: true, valeur: { valeur, unite } };
+}
+
+/** Un Formulaire : son identifiant, son texte d'accroche et le libellé de son bouton, rognés et bornés. */
+function lireFormulaire(brut: unknown, chemin: string): Lu<EtapeFormulaire['formulaire']> {
+  const f = lireAvec(FORMULAIRE, brut, chemin);
+  if (!f.ok) return f;
+  const lu: EtapeFormulaire['formulaire'] = { formulaire_id: f.valeur.formulaire_id };
+  if (f.valeur.texte !== undefined) {
+    const texte = f.valeur.texte.trim();
+    if (texte === '') return refus(`${chemin}.texte`, 'vide : sans texte, l’accroche est « Formulaire : <nom du formulaire> »');
+    if (texte.length > TEXTE_FORMULAIRE_MAX) return refus(`${chemin}.texte`, `${TEXTE_FORMULAIRE_MAX} caractères au plus`);
+    lu.texte = texte;
+  }
+  if (f.valeur.bouton !== undefined) {
+    const bouton = f.valeur.bouton.trim();
+    if (bouton === '') return refus(`${chemin}.bouton`, 'vide : sans libellé, le bouton dit « Envoyer »');
+    if (bouton.length > BOUTON_FORMULAIRE_MAX) return refus(`${chemin}.bouton`, `${BOUTON_FORMULAIRE_MAX} caractères au plus`);
+    lu.bouton = bouton;
+  }
+  return { ok: true, valeur: lu };
+}
+
+/**
+ * « Extraire du JSON » : la source, et de 1 à 20 lignes, chacune un chemin lisible (ou vide, le JSON entier) et sa cible.
+ * `prendre: "valeur"`, le défaut, ne s'écrit pas : la forme rendue est celle que la relecture redonnera.
+ */
+function lireExtraire(brut: unknown, chemin: string): Lu<EtapeExtraire['extraire']> {
+  const x = lireAvec(EXTRAIRE, brut, chemin);
+  if (!x.ok) return x;
+  const { source, lignes: brutes } = x.valeur;
+  if (brutes.length === 0) return refus(`${chemin}.lignes`, 'vide');
+  if (brutes.length > LIGNES_EXTRACTION_MAX) return refus(`${chemin}.lignes`, `${LIGNES_EXTRACTION_MAX} lignes au plus`);
+  const lignes: LigneExtraire[] = [];
+  for (const [i, b] of brutes.entries()) {
+    const ici = `${chemin}.lignes[${i}]`;
+    const l = lireAvec(LIGNE_EXTRAIRE, b, ici);
+    if (!l.ok) return l;
+    if (l.valeur.chemin !== '' && !cheminValide(l.valeur.chemin)) {
+      return refus(`${ici}.chemin`, 'un chemin illisible : des clés et des rangs, comme commande.statut, articles[0].nom ou articles[-1] ; vide pour le JSON entier');
+    }
+    lignes.push({ chemin: l.valeur.chemin, champ: l.valeur.champ, ...(l.valeur.prendre === 'nombre' ? { prendre: 'nombre' as const } : {}) });
+  }
+  return { ok: true, valeur: { source, lignes } };
+}
+
 /** Une opération, ses listes sans doublon : la forme rendue est celle que la relecture redonnera. */
 function operationPropre(o: z.infer<typeof OPERATION>): Operation {
   if ('retirer_etiquettes' in o) return { retirer_etiquettes: [...new Set(o.retirer_etiquettes)] };
@@ -289,7 +449,7 @@ function lireEtape(brut: unknown, chemin: string, profondeur: number, compte: Co
   const objet = brut as Record<string, unknown>;
   const formes = (Object.keys(CLES_ETAPE) as Forme[]).filter((f) => f in objet);
   if (formes.length !== 1) {
-    return refus(chemin, 'exactement une forme attendue parmi template, message, agent, humain, question, action');
+    return refus(chemin, 'exactement une forme attendue parmi template, message, agent, humain, question, action, attente, formulaire, extraire');
   }
   const forme = formes[0]!;
   const permises: readonly string[] = CLES_ETAPE[forme];
@@ -321,6 +481,32 @@ function lireEtape(brut: unknown, chemin: string, profondeur: number, compte: Co
     if (!suite.ok) return suite;
     return { ok: true, valeur: { action: operations, ...(suite.valeur ? { suite: suite.valeur } : {}) } };
   }
+  if (forme === 'attente') {
+    const a = lireAttente(objet.attente, `${chemin}.attente`);
+    if (!a.ok) return a;
+    const suite = lireSiPresente('suite');
+    if (!suite.ok) return suite;
+    return { ok: true, valeur: { attente: a.valeur, ...(suite.valeur ? { suite: suite.valeur } : {}) } };
+  }
+  if (forme === 'formulaire') {
+    const f = lireFormulaire(objet.formulaire, `${chemin}.formulaire`);
+    if (!f.ok) return f;
+    const etape: EtapeFormulaire = { formulaire: f.valeur };
+    const rempli = lireSiPresente('si_rempli');
+    if (!rempli.ok) return rempli;
+    if (rempli.valeur) etape.si_rempli = rempli.valeur;
+    const autre = lireSiPresente('autre_reponse');
+    if (!autre.ok) return autre;
+    if (autre.valeur) etape.autre_reponse = autre.valeur;
+    return { ok: true, valeur: etape };
+  }
+  if (forme === 'extraire') {
+    const x = lireExtraire(objet.extraire, `${chemin}.extraire`);
+    if (!x.ok) return x;
+    const suite = lireSiPresente('suite');
+    if (!suite.ok) return suite;
+    return { ok: true, valeur: { extraire: x.valeur, ...(suite.valeur ? { suite: suite.valeur } : {}) } };
+  }
   if (forme === 'template') {
     const t = lireAvec(TEMPLATE, objet.template, `${chemin}.template`);
     if (!t.ok) return t;
@@ -336,6 +522,11 @@ function lireEtape(brut: unknown, chemin: string, profondeur: number, compte: Co
     const echec = lireSiPresente('si_echec');
     if (!echec.ok) return echec;
     if (echec.valeur) etape.si_echec = echec.valeur;
+    if (objet.si_clic !== undefined) {
+      const c = lireBranches(objet.si_clic, `${chemin}.si_clic`, MAX_BOUTONS_TEMPLATE, MAX_TEXTE_BOUTON_TEMPLATE, profondeur, compte);
+      if (!c.ok) return c;
+      if (c.valeur.length > 0) etape.si_clic = c.valeur;
+    }
     return { ok: true, valeur: etape };
   }
 
@@ -388,7 +579,7 @@ export function lireRecette(brut: unknown): Lu<Recette> {
  * récursif (chaque référence doit se résoudre dans le document) : l'étape d'entrée est décrite en entier, une étape
  * imbriquée est un objet de la même forme. Les bornes sont les constantes de `lireRecette`, qui reste le seul juge.
  */
-const suiteDoc = z.record(z.string(), z.unknown()).describe('Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action.');
+const suiteDoc = z.record(z.string(), z.unknown()).describe('Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire.');
 const brancheDoc = z.strictObject({ texte: z.string().min(1), suite: suiteDoc });
 const etapeDoc = z.union([
   z.strictObject({
@@ -403,8 +594,10 @@ const etapeDoc = z.union([
     }),
     boutons: z.array(brancheDoc.extend({ texte: z.string().min(1).max(MAX_TEXTE_BOUTON_TEMPLATE) })).max(MAX_BOUTONS_TEMPLATE).optional()
       .describe('One branch per QUICK_REPLY button of the template, named by its exact text; every quick reply needs one.'),
-    autre_reponse: suiteDoc.optional().describe('The contact writes instead of tapping a button. Only for a template with quick replies.'),
+    autre_reponse: suiteDoc.optional().describe('The contact writes instead of tapping a button. Only for a template with at least one button that carries a label, of any kind (a quick reply, a link, a phone number).'),
     si_echec: suiteDoc.optional().describe('Meta could not deliver the template (failed status): the fallback step, e.g. a free message, an AI agent or { "humain": {} }.'),
+    si_clic: z.array(brancheDoc.extend({ texte: z.string().min(1).max(MAX_TEXTE_BOUTON_TEMPLATE) })).max(MAX_BOUTONS_TEMPLATE).optional()
+      .describe('The contact tapped a LINK (URL) button of the template: one branch per link button, named by its exact text, each optional. Only a link our redirection tracks wakes it (a template created in the console or through the API); a click does not reopen the 24-hour window.'),
   }),
   z.strictObject({
     message: z.strictObject({
@@ -444,8 +637,43 @@ const etapeDoc = z.union([
         champ: z.string().min(1).max(LONGUEUR_CHAMP_MAX).describe('A field of the workspace.'),
         valeur: z.string().min(1).max(VALEUR_CHAMP_RECETTE_MAX).describe('Its value, as text, matching the field type.'),
       }),
+      z.strictObject({
+        champ: z.string().min(1).max(LONGUEUR_CHAMP_MAX).describe('A field of the workspace, not a JSON field.'),
+        remplir_avec: z.enum(REMPLIR_AVEC).describe('maintenant: the date and time the contact reaches the step, in the workspace time zone; derniere_saisie: the last message the contact wrote (empty if none).'),
+      }),
       z.strictObject({ vider_champs: z.array(z.string().min(1).max(LONGUEUR_CHAMP_MAX)).min(1).max(LISTE_OPERATION_MAX) }),
-    ])).min(1).max(OPERATIONS_MAX).describe('Operations played in order, never the contact\'s consent: add a tag, remove tags, give a field a value, clear fields.'),
+    ])).min(1).max(OPERATIONS_MAX).describe('Operations played in order, never the contact\'s consent: add a tag, remove tags, give a field a value (written, or the date or the last input), clear fields.'),
+    suite: suiteDoc.optional().describe('The step played right after.'),
+  }),
+  z.strictObject({
+    attente: z.union([
+      z.strictObject({
+        valeur: z.number().int().min(1).describe(`A whole number: ${SECONDES_ATTENTE_MAX} seconds at most in seconds, ${ATTENTE_MAX_JOURS} days at most in all.`),
+        unite: z.enum(UNITES_ATTENTE),
+      }),
+      z.strictObject({ date: z.string().describe(`A wall-clock date and time in the workspace time zone, YYYY-MM-DDTHH:MM, at most ${ATTENTE_MAX_JOURS} days after the write (refused beyond: the engine wakes a contact after ${ATTENTE_MAX_JOURS} days). Already past: nobody waits.`) }),
+      z.strictObject({ heures_ouvrees: z.literal(true).describe('Until the next business hours of the workspace; no wait within them.') }),
+    ]).describe(`Pauses the scenario, then plays suite. A wait of 24 hours or more (a date and business hours count as such) closes the WhatsApp window: only a template reaches the contact after it. Refused before the first send.`),
+    suite: suiteDoc.optional().describe('The step played when the wait ends.'),
+  }),
+  z.strictObject({
+    formulaire: z.strictObject({
+      formulaire_id: z.string().describe('A PUBLISHED WhatsApp form of the workspace (its Meta id, digits).'),
+      texte: z.string().min(1).max(TEXTE_FORMULAIRE_MAX).optional().describe('The message text above the button. Absent: "Formulaire : <form name>".'),
+      bouton: z.string().min(1).max(BOUTON_FORMULAIRE_MAX).optional().describe('The label of the button that opens the form. Absent: "Envoyer".'),
+    }).describe('Sends the form within the 24-hour window and waits; the answers are saved as the form says.'),
+    si_rempli: suiteDoc.optional().describe('The contact sent the form back. Absent: a sent-back form also takes autre_reponse.'),
+    autre_reponse: suiteDoc.optional().describe('The contact writes instead.'),
+  }),
+  z.strictObject({
+    extraire: z.strictObject({
+      source: z.string().min(1).max(LONGUEUR_CHAMP_MAX).describe('A JSON field of the workspace, where an API call stores its answer.'),
+      lignes: z.array(z.strictObject({
+        chemin: z.string().max(CHEMIN_EXTRACTION_MAX).describe('Keys and ranks: order.status, items[0].name, items[-1] (the last); empty: the whole JSON.'),
+        champ: z.string().min(1).max(LONGUEUR_CHAMP_MAX).describe('The field that receives the value.'),
+        prendre: z.enum(['valeur', 'nombre']).optional().describe('valeur (default): the value found; nombre: the number of items of the list found.'),
+      })).min(1).max(LIGNES_EXTRACTION_MAX),
+    }).describe('Reads the JSON field and stores values in other fields. A missing path, or an empty or non-JSON source, EMPTIES the target field.'),
     suite: suiteDoc.optional().describe('The step played right after.'),
   }),
 ]);
@@ -459,7 +687,12 @@ export const schemaRemplacementDoc = schemaRecetteDoc.extend({
 
 /** Les sous-étapes d'une étape, dans l'ordre où le contact peut les rencontrer. */
 export function sousEtapes(e: Etape): Etape[] {
-  if ('template' in e) return [...(e.boutons ?? []).map((b) => b.suite), ...(e.autre_reponse ? [e.autre_reponse] : []), ...(e.si_echec ? [e.si_echec] : [])];
+  if ('template' in e) {
+    return [
+      ...(e.boutons ?? []).map((b) => b.suite), ...(e.autre_reponse ? [e.autre_reponse] : []), ...(e.si_echec ? [e.si_echec] : []),
+      ...(e.si_clic ?? []).map((b) => b.suite),
+    ];
+  }
   if ('message' in e) {
     return [...(e.reponses ?? []).map((b) => b.suite), ...(e.autre_reponse ? [e.autre_reponse] : []), ...(e.suite ? [e.suite] : [])];
   }
@@ -469,16 +702,23 @@ export function sousEtapes(e: Etape): Etape[] {
       ...(e.sans_reponse ? [e.sans_reponse] : []),
     ];
   }
-  if ('action' in e) return e.suite ? [e.suite] : [];
+  if ('formulaire' in e) return [...(e.si_rempli ? [e.si_rempli] : []), ...(e.autre_reponse ? [e.autre_reponse] : [])];
+  if ('action' in e || 'attente' in e || 'extraire' in e) return e.suite ? [e.suite] : [];
   return [];
 }
 
 /** Ce que la recette nomme et que le serveur doit aller lire avant de la compiler. */
-export function referencesDe(entree: Etape): { templates: Array<{ nom: string; langue: string }>; agents: string[]; champs: string[]; fichiers: string[] } {
+export function referencesDe(entree: Etape): {
+  templates: Array<{ nom: string; langue: string }>; agents: string[]; champs: string[]; fichiers: string[]; formulaires: string[];
+  /** Une Attente datée : elle se juge contre l'heure et le fuseau de l'espace (`compilerAttente`). */
+  attenteDatee: boolean;
+} {
   const templates = new Map<string, { nom: string; langue: string }>();
   const agents = new Set<string>();
   const champs = new Set<string>();
   const fichiers = new Set<string>();
+  const formulaires = new Set<string>();
+  let attenteDatee = false;
   const visiter = (e: Etape): void => {
     if ('template' in e) {
       templates.set(`${e.template.nom}|${e.template.langue}`, { nom: e.template.nom, langue: e.template.langue });
@@ -494,11 +734,18 @@ export function referencesDe(entree: Etape): { templates: Array<{ nom: string; l
         if ('champ' in o) champs.add(o.champ);
         if ('vider_champs' in o) for (const c of o.vider_champs) champs.add(c);
       }
+    } else if ('attente' in e) {
+      if ('date' in e.attente) attenteDatee = true;
+    } else if ('formulaire' in e) {
+      formulaires.add(e.formulaire.formulaire_id);
+    } else if ('extraire' in e) {
+      champs.add(e.extraire.source);
+      for (const l of e.extraire.lignes) champs.add(l.champ);
     }
     sousEtapes(e).forEach(visiter);
   };
   visiter(entree);
-  return { templates: [...templates.values()], agents: [...agents], champs: [...champs], fichiers: [...fichiers] };
+  return { templates: [...templates.values()], agents: [...agents], champs: [...champs], fichiers: [...fichiers], formulaires: [...formulaires], attenteDatee };
 }
 
 function canonique(v: unknown): unknown {

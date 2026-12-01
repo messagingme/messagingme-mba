@@ -32,6 +32,23 @@ describe('la proposition : vérifie sans rien écrire', () => {
     expect(m.audit).toEqual([]);
   });
 
+  it('🔴 un bloc en ligne où un contact peut attendre, absent de ce qui part : le récapitulatif le dit (relecture de la 7g-7)', async () => {
+    const m = monter();
+    const attente: WorkflowNode = { id: 'w', type: 'wait', position: { x: 0, y: 160 }, data: { waitMode: 'delai', delay: 1, unit: 'days' } };
+    m.rows.get(WF)!.graph = { nodes: [bloc('a', 'Bonjour'), attente], edges: [{ id: 'a>w', source: 'a', target: 'w' }] };
+    const r = await proposer(m.deps, T, CSM, [{ type: 'publier', scenario: WF }]);
+    expect(r.ok && r.valeur.recapitulatif[0]).toBe('Le scénario « Qualification » est publié (2 blocs). Attention : 1 bloc où un contact peut '
+      + 'attendre (1 Attente) n’y est plus sous le même identifiant, retiré ou modifié et déplacé : un contact qui y attend au moment du clic sort du scénario.');
+    // Une restauration aussi : la version 1 n'a pas l'Attente qui est en ligne.
+    m.ajouterVersion(WF, 1, V1);
+    const v = await proposer(m.deps, T, CSM, [{ type: 'restaurer', scenario: WF, version: 1 }]);
+    expect(v.ok && v.valeur.recapitulatif[0]).toContain('(1 bloc). Attention : 1 bloc où un contact peut attendre (1 Attente)');
+    // Ce qui part la garde sous son id : rien à dire.
+    m.rows.get(WF)!.draftGraph = { nodes: [bloc('a', 'Bonjour'), { ...attente, data: { ...attente.data, delay: 2 } }], edges: [{ id: 'a>w', source: 'a', target: 'w' }] };
+    const garde = await proposer(m.deps, T, CSM, [{ type: 'publier', scenario: WF }]);
+    expect(garde.ok && garde.valeur.recapitulatif[0]).toBe('Le scénario « Qualification » est publié tel qu’il a été préparé (2 blocs).');
+  });
+
   it('le libellé : « Restaurer la version N » pour une restauration seule, « Publier les modifications » sinon', () => {
     const r: ActionGardee = { type: 'restaurer', scenario: WF, nom: 'Q', version: 3, publieeLe: '2026-11-20T09:00:00.000Z', graphe: V1 };
     const p: ActionGardee = { type: 'publier', scenario: WF2, nom: 'A', graphe: V1 };

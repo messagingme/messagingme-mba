@@ -132,6 +132,9 @@ describe('referencesDe', () => {
       agents: [AGENT],
       champs: ['prenom'],
       fichiers: ['https://exemple.fr/brochure.pdf'],
+      // Les formulaires WhatsApp qu'un bloc Formulaire envoie (7g-7) : aucun ici.
+      formulaires: [],
+      attenteDatee: false,
     });
   });
 });

@@ -21,9 +21,11 @@ import { MAX_NODES } from '../workflow/graph';
 import { SORTIE_MAX, simulerParcours, type ContactFictif, type ReponseSimulee } from '../workflow/simulation';
 import { ECRANS, LISTES, lire } from './ecran';
 import {
-  BOUTON_MENU_MAX, DESCRIPTION_LIGNE_MAX, ECHEANCE_MAX_JOURS, ETIQUETTE_MAX, LIGNES_MENU_MAX, LISTE_OPERATION_MAX,
-  LONGUEUR_CHAMP_MAX, LONGUEUR_URL_FICHIER_MAX, MAX_BOUTONS_TEMPLATE, MAX_FICHIERS_RECETTE, MAX_TEXTE_BOUTON_TEMPLATE, NOM_SCENARIO_MAX,
-  OPERATIONS_MAX, PROFONDEUR_MAX_RECETTE, TEXTE_QUESTION_MAX, TITRE_LIGNE_MAX, UNITES_ECHEANCE, VALEUR_CHAMP_RECETTE_MAX,
+  ATTENTE_MAX_JOURS, BOUTON_FORMULAIRE_MAX, BOUTON_MENU_MAX, CHEMIN_EXTRACTION_MAX, DESCRIPTION_LIGNE_MAX, ECHEANCE_MAX_JOURS,
+  ETIQUETTE_MAX, LIGNES_EXTRACTION_MAX, LIGNES_MENU_MAX, LISTE_OPERATION_MAX, LONGUEUR_CHAMP_MAX, LONGUEUR_URL_FICHIER_MAX,
+  MAX_BOUTONS_TEMPLATE, MAX_FICHIERS_RECETTE, MAX_TEXTE_BOUTON_TEMPLATE, NOM_SCENARIO_MAX, OPERATIONS_MAX, PROFONDEUR_MAX_RECETTE,
+  REMPLIR_AVEC, SECONDES_ATTENTE_MAX, TEXTE_FORMULAIRE_MAX, TEXTE_QUESTION_MAX, TITRE_LIGNE_MAX, UNITES_ATTENTE, UNITES_ECHEANCE,
+  VALEUR_CHAMP_RECETTE_MAX,
 } from '../workflow/recette';
 import {
   creerScenario, lireScenario, remplacerScenario, supprimerScenario, type DepsScenariosApi, type ResultatScenario,
@@ -99,16 +101,22 @@ function valeurOuRefus<T>(r: ResultatScenario<T>): T {
  * récursion, donc la forme d'une étape est dite ici, et le test `tests/mcp-outils-scenarios.test.ts` exige chaque borne.
  */
 const FORME_ETAPE = 'A step is an object with EXACTLY ONE of these forms. '
-  + '(1) { "template": { "nom", "langue", "variables"? }, "boutons"?, "autre_reponse"? }: sends an APPROVED template of the '
+  + '(1) { "template": { "nom", "langue", "variables"? }, "boutons"?, "autre_reponse"?, "si_echec"?, "si_clic"? }: sends an '
+  + 'APPROVED template of the '
   + 'workspace (create it first with create_template and wait for get_template_status to say approved). "variables" maps a '
   + `template position ("1" for {{1}}) to { "champ": a field key (list_fields, ${LONGUEUR_CHAMP_MAX} characters) } or `
   + '{ "texte": fixed text, with no line break, no tab and at most four spaces in a row } or { "attribut": "name" | "phone" }; '
   + 'absent: the associations set in the console. A carousel template is refused. "boutons": a '
   + `list of { "texte", "suite" }, one per QUICK_REPLY button of the template, "texte" being its exact text (${MAX_TEXTE_BOUTON_TEMPLATE} `
   + `characters, ${MAX_BOUTONS_TEMPLATE} buttons at most); EVERY quick reply needs one, if need be { "humain": {} }. A template without `
-  + 'quick replies ends the scenario. "autre_reponse": the step when the contact writes instead of tapping. '
+  + 'any button ends the scenario. "autre_reponse": the step when the contact writes instead of tapping (a template whose '
+  + 'buttons are only links also waits for that). '
   + '"si_echec": the step played when Meta cannot deliver the template (failed status: no WhatsApp on the number, '
-  + 'undeliverable), e.g. { "humain": {} } so the team takes over; never a contact who said STOP. '
+  + 'undeliverable), e.g. { "humain": {} } so the team takes over; never a contact who said STOP. "si_clic": a list of '
+  + '{ "texte", "suite" }, at most one per LINK (URL) button of the template, "texte" being its exact text: the step played '
+  + 'when the contact taps that link, each optional (a link without one wakes nothing, the scenario keeps waiting for a '
+  + 'written answer). Only a link our redirection tracks wakes it (a template created with create_template or in the '
+  + 'console; not one imported from Meta), and a tap does not reopen the 24-hour window. '
   + '(2) { "message": { "texte", "fichier"? }, "reponses"?, "autre_reponse"?, "suite"? }: a free message within the 24-hour '
   + `window. "texte": ${TEXTE_MAX_SIMPLE} characters, ${TEXTE_MAX_AVEC_FICHIER_OU_BOUTON} with a file or quick replies. "fichier": `
   + `{ "url": a public https address (${LONGUEUR_URL_FICHIER_MAX} characters) of a JPEG, PNG or GIF image, an MP4 video or a PDF }, `
@@ -130,8 +138,29 @@ const FORME_ETAPE = 'A step is an object with EXACTLY ONE of these forms. '
   + 'only a template does. '
   + `(6) { "action": [operations], "suite"? }: ${OPERATIONS_MAX} operations at most, played in order: { "etiquette": a tag `
   + `(${ETIQUETTE_MAX} characters) to add }, { "retirer_etiquettes": [tags] }, { "champ": a field key, "valeur": its value as text `
-  + `(${VALEUR_CHAMP_RECETTE_MAX} characters, matching the field type) }, { "vider_champs": [field keys] }, lists of `
-  + `${LISTE_OPERATION_MAX} at most. Never the contact's consent. "suite": the next step. `
+  + `(${VALEUR_CHAMP_RECETTE_MAX} characters, matching the field type) }, { "champ": a field key that is not a JSON field, `
+  + `"remplir_avec": ${REMPLIR_AVEC.map((r) => `"${r}"`).join(' or ')} } (maintenant: the date and time the contact reaches the `
+  + 'step, in the workspace time zone; derniere_saisie: the last message the contact wrote, empty if none), '
+  + `{ "vider_champs": [field keys] }, lists of ${LISTE_OPERATION_MAX} at most. Never the contact's consent. "suite": the next step. `
+  + '(7) { "attente": { "valeur", "unite" } | { "date" } | { "heures_ouvrees": true }, "suite"? }: pauses the scenario, then '
+  + `plays "suite". "valeur": a whole number from 1, "unite": ${UNITES_ATTENTE.map((u) => `"${u}"`).join(', ')}, `
+  + `${SECONDES_ATTENTE_MAX} seconds at most in seconds and ${ATTENTE_MAX_JOURS} days at most in all; "date": a wall-clock date and `
+  + `time in the workspace time zone, "YYYY-MM-DDTHH:MM", at most ${ATTENTE_MAX_JOURS} days after the write (refused beyond; `
+  + 'already past: nobody waits); "heures_ouvrees": until the next '
+  + 'business hours (get_business_hours). A wait cannot come before the first message. A wait of 24 hours or more, a date '
+  + 'or business hours count as long waits: after them, a free message, a question or a form no longer reaches the '
+  + 'contact who has not written within 24 hours; only a template does. '
+  + '(8) { "formulaire": { "formulaire_id", "texte"?, "bouton"? }, "si_rempli"?, "autre_reponse"? }: sends a PUBLISHED '
+  + 'WhatsApp form of the workspace (its id, from list_whatsapp_forms) within the 24-hour window, and waits. "texte": the '
+  + `message above the button (${TEXTE_FORMULAIRE_MAX} characters; absent: "Formulaire : <form name>"), "bouton": the label of `
+  + `the button that opens it (${BOUTON_FORMULAIRE_MAX} characters; absent: "Envoyer"). The answers are saved where the form `
+  + 'says (get_whatsapp_form). "si_rempli": the step when the contact sends the form back (absent: it takes "autre_reponse"); '
+  + '"autre_reponse": the step when the contact writes instead. '
+  + '(9) { "extraire": { "source", "lignes" }, "suite"? }: reads a JSON field of the workspace ("source", where an API call '
+  + `stores its answer) and stores values in other fields: "lignes", 1 to ${LIGNES_EXTRACTION_MAX} lines { "chemin", "champ", `
+  + `"prendre"? }, "chemin" made of keys and ranks (order.status, items[0].name, items[-1] for the last; ${CHEMIN_EXTRACTION_MAX} `
+  + 'characters; "" for the whole JSON), "champ" the field that receives it, "prendre": "valeur" (default) or "nombre" (the '
+  + 'number of items of the list found). A missing path, or an empty or non-JSON source, EMPTIES the target field. '
   + `At most ${PROFONDEUR_MAX_RECETTE} steps deep, ${MAX_NODES} steps and ${MAX_FICHIERS_RECETTE} distinct files.`;
 
 const RECETTE: Record<'nom' | 'entree', ProprieteEntree> = {
@@ -186,7 +215,10 @@ function reponsesSimulees(brut: unknown): ReponseSimulee[] {
     if (cles.length === 1 && typeof o.choix === 'string' && o.choix.trim() !== '') return o.choix.length <= CHOIX_SIMULE_MAX ? { choix: o.choix } : trop('choix', CHOIX_SIMULE_MAX);
     if (cles.length === 1 && typeof o.texte === 'string' && o.texte.trim() !== '') return o.texte.length <= TEXTE_SIMULE_MAX ? { texte: o.texte } : trop('texte', TEXTE_SIMULE_MAX);
     if (cles.length === 1 && o.sans_reponse === true) return { sans_reponse: true as const };
-    throw new RefusOutil(`paramètre « reponses[${i}] » : exactement un de { "choix": texte }, { "texte": texte }, { "sans_reponse": true }`, 'invalid_args');
+    // Le formulaire renvoyé et le clic sur un bouton lien (7g-7) : les deux sorties des blocs neufs de la recette.
+    if (cles.length === 1 && o.formulaire_rempli === true) return { formulaire_rempli: true as const };
+    if (cles.length === 1 && typeof o.clic === 'string' && o.clic.trim() !== '') return o.clic.length <= CHOIX_SIMULE_MAX ? { clic: o.clic } : trop('clic', CHOIX_SIMULE_MAX);
+    throw new RefusOutil(`paramètre « reponses[${i}] » : exactement un de { "choix": texte }, { "texte": texte }, { "sans_reponse": true }, { "formulaire_rempli": true }, { "clic": texte }`, 'invalid_args');
   });
 }
 
@@ -254,7 +286,8 @@ export const OUTILS_SCENARIOS: OutilMcp[] = [
       + 'version), recette and empreinte of the published version (null for a scenario that only exists as a draft), '
       + 'and brouillon, the draft waiting to be published, with its own recette and empreinte (null without draft; '
       + 'brouillonNonDecrit: a draft from the console that a recipe cannot say). A published scenario edited in the console '
-      + 'beyond what a recipe can say is refused: only the console edits it.',
+      + 'beyond what a recipe can say is refused: only the console edits it. A recipe read here can still be refused by '
+      + 'update_scenario when nothing would leave at launch, e.g. one that begins with an attente (a console automation may).',
     annotations: lecture('Read a scenario'),
     entree: { type: 'object', properties: { scenario: SCENARIO }, required: ['scenario'], additionalProperties: false },
     async executer(deps, tenantId, args) {
@@ -271,10 +304,16 @@ export const OUTILS_SCENARIOS: OutilMcp[] = [
       + 'version: "brouillon" or "publie"; absent, the draft when there is one, otherwise the published version. '
       + `reponses: the contact's answers in order, ${REPONSES_SIMULEES_MAX} at most, each EXACTLY one of { "choix": the text `
       + 'of a button, quick reply or menu line }, { "texte": a written answer }, { "sans_reponse": true } (the no-answer '
-      + 'delay runs out). The contact has just written when the scenario starts; a wait or a delay of 24 hours or more '
-      + 'without a reply closes the WhatsApp window, as in production. An API call or a JS function is named, not run: '
+      + 'delay runs out), { "formulaire_rempli": true } (the contact sends back the form a Form step sent), { "clic": the '
+      + 'text of a link button of the template sent, listed in attente.reponse.liens } (it takes that link\'s si_clic step; '
+      + 'a link without one wakes nothing, said as reponse_impossible). The contact has just written when the scenario '
+      + 'starts with a message; started by a template, it is held as not having written until its first answer (the window '
+      + 'stays closed). A wait or a delay of 24 hours or more without a reply closes the WhatsApp window, as in production, and '
+      + 'a link tap does not reopen it: a message sent after it, window closed, is refused by Meta, and its choices are not '
+      + 'offered. An API call or a JS function is named, not run: '
       + 'the field it would fill keeps the contact\'s starting value, so give one in contact.champs to try a branch. Not '
-      + 'simulated, so said here: a filled form (only a written answer), a file sent to a Question, the space\'s business '
+      + 'simulated, so said here: the answers of a sent-back form (the fields it fills keep their starting value), a file '
+      + 'sent to a Question, the space\'s business '
       + 'hours (a Condition on them takes the closed branch, a wait until they open does not wait), the contact\'s name, '
       + 'phone and language (empty for a Condition), and Meta\'s agent as the space\'s responder (a template without a '
       + 'button waits here, while in production the next step leaves at once). The output stops at '
@@ -288,13 +327,15 @@ export const OUTILS_SCENARIOS: OutilMcp[] = [
         version: { type: 'string', enum: ['brouillon', 'publie'], description: 'Which version to play. Absent: the draft, otherwise the published one.' },
         reponses: {
           type: 'array', maxItems: REPONSES_SIMULEES_MAX,
-          description: 'The fictitious contact\'s answers, in order: each exactly one of choix, texte, sans_reponse.',
+          description: 'The fictitious contact\'s answers, in order: each exactly one of choix, texte, sans_reponse, formulaire_rempli, clic.',
           items: {
             type: 'object',
             properties: {
               choix: { type: 'string', maxLength: CHOIX_SIMULE_MAX, description: 'The text of a button, quick reply or menu line.' },
               texte: { type: 'string', maxLength: TEXTE_SIMULE_MAX, description: 'A written answer.' },
               sans_reponse: { type: 'boolean', enum: [true], description: 'The no-answer delay runs out.' },
+              formulaire_rempli: { type: 'boolean', enum: [true], description: 'The contact sends back the form a Form step sent.' },
+              clic: { type: 'string', maxLength: CHOIX_SIMULE_MAX, description: 'The text of a link (URL) button of the template sent.' },
             },
             additionalProperties: false,
           },
@@ -504,8 +545,13 @@ export const OUTILS_SCENARIOS: OutilMcp[] = [
       + 'and it is published. With brouillon: true, any scenario of the Builder, the console\'s included, as long as a '
       + 'recipe can say it: only its draft changes. Pass the empreinte read by get_scenario (the draft\'s when it has one, '
       + 'otherwise the published one): if the scenario changed in the meantime (in the console too), the call is refused '
-      + 'instead of overwriting. A step left at the same place keeps its id, so a contact in the middle of the scenario '
-      + 'resumes there. With brouillon, the name of a published scenario cannot change (a send may target it by name). ' + PUBLIE,
+      + 'instead of overwriting. A step where a contact can be waiting (attente, question, template, formulaire, agent, '
+      + 'message with reponses) keeps its id, so that contact resumes there, when it stays at the same place or moves '
+      + 'unchanged (the same step and the same steps after it); changed AND moved, or removed, it gets a new id and a contact '
+      + 'waiting on it leaves the scenario: propose_go_live says so before a draft goes live, a direct replacement does not. '
+      + 'Refused (unsendable_target) when nothing would leave at launch, e.g. a recipe that begins with an attente, even one '
+      + 'get_scenario read from a console automation. With brouillon, the name of a published scenario cannot change (a send '
+      + 'may target it by name). ' + PUBLIE,
     annotations: ecriture('Replace a scenario', true, false),
     entree: {
       type: 'object',

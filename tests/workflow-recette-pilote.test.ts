@@ -14,7 +14,7 @@ import { parseGraph, type WorkflowGraph } from '../src/workflow/graph';
  */
 const humain: Etape = { humain: {} };
 const refs = (): ReferencesResolues => ({
-  templates: new Map(), agents: new Map(), champs: new Set(['besoin', 'budget', 'delai', 'ville']),
+  templates: new Map(), agents: new Map(), champs: new Set(['besoin', 'budget', 'delai', 'ville']), champsJson: new Set(), formulaires: new Map(),
 });
 
 /** Le parcours du pilote : deux questions, un menu, une relance à l'échéance, des étiquettes et l'équipe. */
@@ -165,8 +165,10 @@ describe('decompilerGraphe : la Question et l’Action relues', () => {
     const action = g.nodes.find((n) => n.type === 'action' && n.data.tag === 'petit-budget')!;
     const actionAvec = (data: Record<string, unknown>): WorkflowGraph => ({ ...g, nodes: g.nodes.map((n) => (n.id === action.id ? { ...n, data } : n)) });
     indescriptible(actionAvec({ actionKind: 'set_optout' }));
-    indescriptible(actionAvec({ actionKind: 'set_field', fieldKey: 'ville', valueKind: 'derniere_saisie' }));
     indescriptible(actionAvec({}));
+    // Le champ rempli par la dernière saisie se dit depuis la 7g-7 (`remplir_avec`) : le même bloc, relu cette fois.
+    const relue = decompilerGraphe(actionAvec({ actionKind: 'set_field', fieldKey: 'ville', valueKind: 'derniere_saisie' }));
+    expect(relue.ok && JSON.stringify(relue.valeur)).toContain('{"action":[{"champ":"ville","remplir_avec":"derniere_saisie"}]');
   });
 
   it('relit les blocs tels que la console les écrit (libellés, description vide, valeur fixe, échéance à zéro sans sortie)', () => {

@@ -29,6 +29,8 @@ const refs = (): ReferencesResolues => ({
     [AGENT_INACTIF, { actif: false, label: 'Ancien', sorties: [] }],
   ]),
   champs: new Set(['prenom', 'ville']),
+  champsJson: new Set(),
+  formulaires: new Map(),
 });
 
 /** La recette de référence : un template à deux réponses rapides, un message à fichier, un agent, l'équipe. */

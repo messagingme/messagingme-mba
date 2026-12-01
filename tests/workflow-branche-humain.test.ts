@@ -28,6 +28,8 @@ describe('brancheHumainMuette', () => {
       templates: new Map(),
       agents: new Map([[AGENT, { actif: true, label: 'Conseiller', sorties: [{ code: 'devis', label: 'Veut un devis' }] }]]),
       champs: new Set(),
+      champsJson: new Set(),
+      formulaires: new Map(),
     };
     const c = compilerRecette({ message: { texte: 'Je vous passe notre assistant.' }, suite: { agent: { agent_id: AGENT } } }, refs, null);
     if (!c.ok) throw new Error('recette attendue valide');

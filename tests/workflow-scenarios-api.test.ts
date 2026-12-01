@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { creerScenario, lireScenario, remplacerScenario, supprimerScenario } from '../src/workflow/scenarios-api';
 import type { WorkflowGraph } from '../src/workflow/graph';
-import { AGENT, TENANT, depsScenarios as deps, recette, tpl } from './aide/scenarios-api';
+import { AGENT, FORMULAIRE_BROUILLON, FORMULAIRE_PUBLIE, TENANT, depsScenarios as deps, recette, tpl } from './aide/scenarios-api';
 import type { TemplateSummary } from '../src/meta/templates';
 
 /**
@@ -300,5 +301,89 @@ describe('le brouillon (CSM, B4)', () => {
     const lu = await lireScenario(d, TENANT, cree.valeur.id);
     expect(lu).toMatchObject({ ok: true, valeur: { publie: false, recette: null } });
     expect(lu.ok && lu.valeur.brouillon?.empreinte).toBe(cree.valeur.brouillon?.empreinte);
+  });
+});
+
+/**
+ * LES BLOCS DE LA 7G-7 PAR LE SERVICE (B10) : ce qu'ils nomment se lit dans l'espace du jeton, et seulement quand la recette
+ * le nomme ; un formulaire qui n'est pas publié refuse l'appel entier, rien n'est enregistré ; l'offre passe avant tout.
+ */
+describe('les blocs de la 7g-7 par le service', () => {
+  const avecFormulaire = (formulaire_id: string) => recette({
+    template: { nom: 'relance', langue: 'fr' },
+    boutons: [
+      { texte: 'Oui', suite: { formulaire: { formulaire_id }, si_rempli: { action: [{ champ: 'statut', remplir_avec: 'maintenant' }] }, autre_reponse: { humain: {} } } },
+      { texte: 'Non', suite: { attente: { valeur: 2, unite: 'days' }, suite: { humain: {} } } },
+    ],
+  });
+
+  it('un formulaire publié : lu dans l’espace du jeton, recopié dans le bloc', async () => {
+    const { d, store, formulaires } = deps();
+    const r = await creerScenario(d, TENANT, avecFormulaire(FORMULAIRE_PUBLIE), 'mcp', undefined, { brouillon: true });
+    if (!r.ok) throw new Error(r.message);
+    expect(formulaires).toHaveBeenCalledTimes(1);
+    expect(formulaires).toHaveBeenCalledWith(TENANT);
+    const g = store.lignes.get(r.valeur.id)!.draftGraph!;
+    expect(g.nodes.find((n) => n.type === 'flow')!.data).toMatchObject({ flowId: FORMULAIRE_PUBLIE, flowName: 'Inscription' });
+    expect(g.nodes.find((n) => n.type === 'wait')!.data).toEqual(expect.objectContaining({ waitMode: 'delai', delay: 2, unit: 'days' }));
+    // La recette relue redit les blocs neufs tels qu'écrits (le template y gagne ses variables, recopiées de la console).
+    expect((r.valeur.brouillon?.recette.entree as { boutons: unknown }).boutons).toEqual((avecFormulaire(FORMULAIRE_PUBLIE).entree as { boutons: unknown }).boutons);
+  });
+
+  it('🔴 un brouillon de formulaire (absent des formulaires publiés), ou un identifiant d’un autre espace : 422, rien n’est enregistré', async () => {
+    for (const id of [FORMULAIRE_BROUILLON, '424242']) {
+      const { d, store } = deps();
+      const r = await creerScenario(d, TENANT, avecFormulaire(id), 'api');
+      expect(r).toMatchObject({ ok: false, statut: 422, code: 'unsendable_target', details: { chemin: 'entree.boutons[0].suite.formulaire.formulaire_id' } });
+      expect(store.creerPublieParApi).not.toHaveBeenCalled();
+    }
+  });
+
+  it('sans bloc Formulaire, les formulaires ne se lisent pas ; hors offre, rien ne se lit', async () => {
+    const sans = deps();
+    expect((await creerScenario(sans.d, TENANT, recette(), 'api')).ok).toBe(true);
+    expect(sans.formulaires).not.toHaveBeenCalled();
+    const horsOffre = deps({ offres: { offreDe: async () => ({ droits: { fonctions: new Set() } }) as never } });
+    expect(await creerScenario(horsOffre.d, TENANT, avecFormulaire(FORMULAIRE_PUBLIE), 'api')).toMatchObject({ ok: false, statut: 402, code: 'plan_feature_unavailable' });
+    expect(horsOffre.formulaires).not.toHaveBeenCalled();
+    expect(horsOffre.champs).not.toHaveBeenCalled();
+  });
+
+  it('« Extraire du JSON » lit le type des champs : une source JSON passe, une autre est refusée', async () => {
+    const extraire = (source: string) => recette({
+      template: { nom: 'relance', langue: 'fr' },
+      boutons: [
+        { texte: 'Oui', suite: { extraire: { source, lignes: [{ chemin: 'commande.statut', champ: 'statut' }] }, suite: { humain: {} } } },
+        { texte: 'Non', suite: { humain: {} } },
+      ],
+    });
+    const { d, champs } = deps();
+    expect((await creerScenario(d, TENANT, extraire('reponse_api'), 'api')).ok).toBe(true);
+    expect(champs).toHaveBeenCalledWith(TENANT);
+    expect(await creerScenario(d, TENANT, { ...extraire('statut'), nom: 'Autre' }, 'api'))
+      .toMatchObject({ ok: false, statut: 400, code: 'invalid_body', details: { chemin: 'entree.boutons[0].suite.extraire.source' } });
+  });
+
+  it('🔴 relecture : une Attente datée se juge contre le fuseau de l’espace du jeton, lu pour elle seule', async () => {
+    const datee = (date: string) => recette({
+      template: { nom: 'relance', langue: 'fr' },
+      boutons: [{ texte: 'Oui', suite: { attente: { date }, suite: { humain: {} } } }, { texte: 'Non', suite: { humain: {} } }],
+    });
+    const { d, fuseau } = deps({ maintenant: () => Date.parse('2026-12-20T10:00:00Z') });
+    expect((await creerScenario(d, TENANT, datee('2026-12-24T09:00'), 'api')).ok).toBe(true);
+    expect(fuseau).toHaveBeenCalledWith(TENANT);
+    expect(await creerScenario(d, TENANT, { ...datee('2027-02-01T09:00'), nom: 'Autre' }, 'api'))
+      .toMatchObject({ ok: false, statut: 400, code: 'invalid_body', details: { chemin: 'entree.boutons[0].suite.attente.date' } });
+    const sans = deps();
+    expect((await creerScenario(sans.d, TENANT, recette(), 'api')).ok).toBe(true);
+    expect(sans.fuseau).not.toHaveBeenCalled();
+  });
+
+  it('🔴 le câblage de production lit les seuls formulaires publiés, le type des champs et le fuseau de l’espace', () => {
+    // Une flèche qui lirait tous les formulaires, brouillons compris, ou les champs sans leur type, compilerait : il se lit ici.
+    const source = readFileSync(new URL('../src/index.ts', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+    expect(source.match(/formulaires: \(tenant\) => flowStore\.listPublies\(tenant\),/g)).toHaveLength(1);
+    expect(source.match(/fuseau: async \(tenant\) => \(await settingsStore\.horairesEffectifs\(tenant\)\)\.timezone,/g)).toHaveLength(1);
+    expect(source.match(/champs: async \(tenant\) => \(await fieldStore\.list\(tenant\)\)\.map\(\(f\) => \(\{ key: f\.key, type: f\.type \}\)\),/g)).toHaveLength(1);
   });
 });

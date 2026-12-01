@@ -5,6 +5,116 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-01 : CSM virtuel, lot I (B10, livraison 7g-7) : la recette dit l'Attente, le Formulaire, « Extraire du JSON », le clic d'un lien et le champ daté
+
+Plan : `docs/superpowers/plans/2026-11-26-csm-lot1-i-reste-du-lot.md`, livraison 7, paragraphe « Pour 7g-7 ». Le cadrage de
+la 7g (`docs/prive/sauvegardes/2026-12-01/cadrage-7g.md`) et la décision de Julien, Q1 (a) : la recette en trois temps, les
+blocs utiles d'abord (7g-7), puis l'e-mail, l'appel API et la fonction JS (7g-8), puis la condition et les sorties d'agent
+(7g-9). Écrite en même temps que la 7g-1 et que la livraison de l'agent IA, chacune dans sa copie.
+
+**La décision.** La recette, contrat public de `/v1/scenarios` et des outils de scénario, apprend cinq choses, dans les
+deux sens : Claude les écrit, et un scénario de la console qui les porte se décrit. L'Attente (`attente`) : un délai entier
+dans les unités du bloc (59 secondes au plus en secondes, comme le panneau, et 30 jours au plus en tout, ce que le moteur
+ramenait en silence), une date murale `AAAA-MM-JJTHH:MM` dans le fuseau de l'espace (une date que le calendrier n'a pas est
+refusée, `Date` l'aurait reportée), ou les prochaines heures ouvrées. Le Formulaire (`formulaire`) : un formulaire PUBLIÉ de
+l'espace par son identifiant de Meta, son texte d'accroche et le libellé de son bouton, absents ils valent les défauts du
+moteur, et ses deux sorties, `si_rempli` (la poignée `rempli`) et `autre_reponse`. « Extraire du JSON » (`extraire`) : une
+source de type JSON et de 1 à 20 lignes. La sortie « A cliqué sur le lien » (`si_clic`) : une branche facultative par bouton
+lien d'un template, nommée par son texte et posée à son rang parmi tous les boutons, celui de `tracked_links`. Le champ
+rempli par la date du passage ou la dernière saisie (`remplir_avec`). Un template aux seuls boutons lien attend une réponse
+écrite (`etapeOffreUnChoix`) : `autre_reponse` y est désormais permise, comme la console nomme cette sortie depuis le
+2026-11-30, alors que la recette la refusait sur tout template sans réponse rapide. Les codes d'erreur ne changent pas :
+un formulaire brouillon ou d'un autre espace est `unsendable_target`, un bouton qui n'est pas un lien
+`template_button_unknown`, une source qui n'est pas un champ JSON `invalid_body`. Rien au oui : écrire reste au nom d'une
+personne, en brouillon par Claude, et la publication passe toujours par la mise en ligne.
+
+**Les invariants, et ce qui les tient.** 🔴 Le contrat ne fait qu'ajouter : une recette qui se décrivait avant se relit à
+l'identique, et son empreinte, qu'un `If-Match` en cours renvoie, ne bouge pas ; huit recettes et un graphe de la console
+ont leur empreinte calculée sur la base de la livraison (`c36581f4f`) et figée par un test. Dans le contrat OpenAPI
+régénéré, seules des descriptions changent, tout le reste s'ajoute. 🔴 L'identifiant d'un bloc neuf ne dépend que de son
+chemin et de son type, ses sorties étant fixes : au même chemin, changer la durée d'une Attente, son formulaire ou ses
+lignes garde son id, et les contacts qui y dorment ou y attendent restent sur lui ; un test le tient sur un scénario de la
+console aux blocs en UUID. Déplacé, un bloc où un contact attend relève de l'appariement par sous-recette (la relecture,
+plus bas). Les gardes sont celles du panneau : seul un formulaire publié se choisit, la source d'une extraction est un champ
+JSON, et un champ JSON ne se remplit ni de la date ni d'une saisie. Aucun de ces blocs n'a de fonction d'offre au-delà de
+`scenarios`, déjà exigée en tête du service. 🔴 Le consentement n'entre jamais dans une recette : le rangement des réponses
+propre à un bloc Formulaire (`rangement`, 2026-11-10) reste à la console, et un scénario qui en porte un ne se décrit pas,
+parce qu'il peut retirer une case de consentement au rangement du formulaire.
+
+**Ce qui a changé ailleurs.** Le service des scénarios lit deux choses de plus, dans l'espace du jeton et seulement quand la
+recette les nomme : les formulaires publiés (`formulaires`, `PgFlowStore.listPublies`, leur id et leur nom sans leur
+contenu) et le type des champs (`champs` rend désormais la clé et le type) ; et le fuseau de l'espace pour une Attente
+datée (`fuseau`, la relecture). Leur câblage (`src/index.ts`) est tenu par un test de source. La simulation
+suit les blocs neufs : un formulaire renvoyé (`{ "formulaire_rempli": true }`, ses réponses non simulées) et un clic sur un
+bouton lien (`{ "clic": texte }`, les liens du template listés dans l'attente), en parité avec l'exécuteur
+(`advance` avec `formulaire`, `lienTraceClique`) ; un clic ne rouvre pas la fenêtre de 24 h, et un message de session
+qui le suit, fenêtre close, se dit refusé par Meta. Cela ferme deux jaunes de la relecture du 2026-12-01 (« `si_clic` dans la
+recette », « le simulateur ne sait pas cliquer un lien »), à retirer de `todo.md`. La page Scénarios de la documentation de
+l'API dit les neuf formes, d'où se régénèrent ses deux Markdown et `llms-full` ; le contrat du SDK est régénéré
+(`npm run sdk:contrat`). Les trois routes des scénarios restent `enPartie`, avec un `reste` commun (`RECETTE_RESTE`,
+`tests/parite/adresses.ts`) : la condition, l'appel API, la fonction JS, l'e-mail et les suites des sorties d'un agent
+(7g-8 et 7g-9), ce qui reste à l'éditeur, et le lot 7.
+
+**La relecture indépendante** (2026-12-01, sur le diff de la copie) : un rouge, corrigé avant tout push, et sept jaunes,
+faits dans le même lot. 🔴 Une Attente que la réécriture déplaçait perdait en silence ses contacts endormis : les blocs
+s'appariaient par leur chemin seul. Mesuré par le relecteur : une Action insérée après une Question fait descendre
+l'Attente d'un étage et lui donne un id neuf (ses contacts se réveillent sur un bloc absent, et `reprendre` clôt le
+parcours sans relance ni trace) ; retirer W1 (1 h) devant W2 (3 jours) donne l'id de W1 à W2 (les contacts de W2 sont
+perdus, ceux de W1 sautent les trois jours) ; un message inséré devant W1 fait l'inverse. Le correctif apparie d'abord par
+sous-recette, puis par chemin : `decompiler` garde l'empreinte de la sous-recette relue à chaque chemin, et un bloc neuf
+qui peut retenir un contact reprend le bloc remplacé de même type, même signature et même sous-recette, pas encore promis,
+au même chemin d'abord (il départage deux sous-recettes égales), puis ailleurs dans l'ordre de l'arbre ; il garde son id
+et son code, et prend une place neuve s'il a changé d'étage. Un bloc promis ailleurs n'est plus repris par son ancien
+chemin, et un id neuf ne reprend jamais celui d'un bloc remplacé (il est salé) : sinon un contact se réveillerait sur un
+bloc qui n'est pas le sien. Étendu de l'Attente à tout bloc où un contact peut attendre (Question, template, Formulaire,
+agent IA, message à réponses rapides), parce que le défaut est le même : leur id est l'adresse du contact, et un contact
+qui attend la réponse à une Question déplacée tombait de même. Les autres blocs gardent la règle du chemin : leur id
+n'adresse personne, et leur code suit l'étape (le test d'une branche renommée est intact). Le cas qui reste, un bloc
+modifié ET déplacé, ou retiré : le récapitulatif de mise en ligne le dit au lieu de « publié tel qu'il a été préparé »,
+en comptant ces blocs par type (`blocsQuiRetiennentPerdus`, contre le graphe en ligne, pour une publication comme pour une
+restauration) ; un remplacement direct (`PUT /v1/scenarios`, `update_scenario` sans brouillon) n'a pas de récapitulatif,
+et c'est sa description et la page Scénarios qui l'annoncent. Les trois cas mesurés sont tenus par des tests, vus rouges
+sans le correctif avec leur symptôme exact (« bloc absent », « attente de 3 jours, puis action » sur l'id de W1), et les
+huit empreintes figées n'ont pas bougé. Les jaunes : une Attente datée à plus de 30 jours de l'écriture est refusée dans
+`compilerAttente`, contre l'heure de l'écriture et le fuseau de l'espace, lu pour elle seule (`referencesDe` la signale),
+et le plafond est écrit dans le schéma, dans la recette du MCP et sur la page Scénarios ; `lireRecette` reste
+indépendante de l'heure. La simulation tient la fenêtre close après un template d'ouverture jusqu'à la première réponse du
+contact (template, clic, message : refusé par Meta, le 131047 de la production), et un envoi refusé par Meta n'y propose
+plus ses choix. `get_scenario` et `update_scenario` disent qu'une recette lue peut être refusée quand rien ne part au
+lancement (une automation de la console qui commence par une Attente). Les formulaires se lisent par `listPublies`, qui ne
+charge ni leurs champs ni leurs éléments : un brouillon devient « aucun formulaire publié de cet espace », avec le geste
+qui le publie. Deux descriptions en retard sont à jour (le catalogue de la console, `autre_reponse` dès qu'un bouton porte
+un libellé), et les textes qui promettaient « sans qu'un contact change de bloc » disent ce que l'appariement garantit.
+Le script de mutations ne joue que lancé directement (garde `import.meta.url`). Un garde-fou existant a attrapé le
+correctif lui-même : la lecture du scénario en ligne qu'ajoute le récapitulatif ne comparait pas le rayon
+(`tests/inventaire-rayon-scenarios.test.ts`) ; elle le compare désormais, comme `relever` le fait déjà.
+
+Preuves après la relecture : 76 mutations nommées, toutes rouges, chaque fichier restauré et son md5 vérifié
+(`pglite-banc/mutations-b10g7.mjs`) : les 50 de la livraison moins trois devenues sans objet (le brouillon de formulaire
+ne se juge plus à son statut mais à la lecture des seuls publiés, une quatrième réécrite pour la même raison), et 29
+« relecture : » (l'appariement retiré, son départage par le chemin, les empreintes, l'extension aux six blocs, un bloc
+promis repris par son ancien chemin, le sel, les ids interdits, la place, le code, le message à bouton de lien, le
+compte des blocs perdus, le récapitulatif d'une publication et d'une restauration, le plafond d'une date et sa garde
+sans fuseau, le fuseau lu, pour elle seule, et câblé, la lecture légère des formulaires, la fenêtre close après un template
+d'ouverture, l'envoi refusé qui ne propose plus ses choix, et chacun des textes corrigés). Sans le correctif, les trois
+cas du relecteur rougissent avec leur symptôme : « bloc absent : parcours clos, sans suite ni trace » pour l'Attente
+descendue, et, en (b), l'id de W1 rendu à l'Attente de 3 jours (ses contacts sautent la durée) et celui de W2 absent.
+Dans la copie de travail, sur l'état final : typecheck et lint de la racine et de la console, l'auto-attaque (2 464 sondes,
+aucune trouvaille), les tests touchés et voisins (282 fichiers, 5 692 tests verts), la suite de la console (123 fichiers,
+1 423 tests), et la
+régénération (`sdk:contrat` et `doc:md` : les descriptions de la recette, la page Scénarios, le catalogue MCP).
+
+Preuves de la livraison, avant la relecture : 50 mutations nommées, toutes rouges, chaque fichier restauré et son md5
+vérifié ; une seule était d'abord restée verte, « la source d'une extraction ne se lit pas » :
+la source se lit de toute façon avec les cibles d'au moins une ligne, c'est `referencesDe` qui la nomme, et son test la
+tient. Dans la copie de travail : typecheck et lint, l'auto-attaque (2 464 sondes, aucune trouvaille), la suite racine
+entière (1 151 fichiers, 20 241 tests verts ; treize rouges dans six fichiers hors du lot, sous la charge du poste : des
+délais de 5 secondes dépassés, le plafond des lectures simultanées, une mesure de latence ; rejoués, `latence-http` vert
+seul, les cinq autres fichiers verts avec un délai de 60 secondes), celle de la console
+(123 fichiers, 1 423 tests), son typecheck et son lint, et la régénération (`sdk:contrat` et `doc:md` changent ce qu'ils
+doivent ; `vitrine:cas`, `vitrine:anglais`, `plugin:generer` et `vitrine:aide` ne changent rien). Aucune migration. L'essai
+réel suit le déploiement, sur la SANDBOX (314).
+
 ## 2026-12-01 : CSM virtuel, lot I (B10, livraison 7g-1) : la fiche entière dans get_contact, « Bien démarrer » et le répondeur dans get_setup_state, create_tag
 
 Plan : `docs/superpowers/plans/2026-11-26-csm-lot1-i-reste-du-lot.md`, livraison 7, paragraphe « Pour 7g-1 ». Le premier

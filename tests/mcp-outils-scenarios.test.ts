@@ -1,10 +1,14 @@
 import { describe, it, expect, vi } from 'vitest';
+import { z } from 'zod';
 import { OUTILS, outilsPour, RefusOutil, type DepsMcp } from '../src/mcp/outils';
+import { OUTILS_MCP } from '../web/lib/mcp-outils';
 import { creerScenario, type VueScenario } from '../src/workflow/scenarios-api';
 import {
-  BOUTON_MENU_MAX, DESCRIPTION_LIGNE_MAX, ECHEANCE_MAX_JOURS, ETIQUETTE_MAX, LIGNES_MENU_MAX, LISTE_OPERATION_MAX,
-  LONGUEUR_CHAMP_MAX, LONGUEUR_URL_FICHIER_MAX, MAX_BOUTONS_TEMPLATE, MAX_FICHIERS_RECETTE, MAX_TEXTE_BOUTON_TEMPLATE, NOM_SCENARIO_MAX,
-  OPERATIONS_MAX, PROFONDEUR_MAX_RECETTE, TEXTE_QUESTION_MAX, TITRE_LIGNE_MAX, UNITES_ECHEANCE, VALEUR_CHAMP_RECETTE_MAX,
+  ATTENTE_MAX_JOURS, BOUTON_FORMULAIRE_MAX, BOUTON_MENU_MAX, CHEMIN_EXTRACTION_MAX, DESCRIPTION_LIGNE_MAX, ECHEANCE_MAX_JOURS,
+  ETIQUETTE_MAX, LIGNES_EXTRACTION_MAX, LIGNES_MENU_MAX, LISTE_OPERATION_MAX, LONGUEUR_CHAMP_MAX, LONGUEUR_URL_FICHIER_MAX,
+  MAX_BOUTONS_TEMPLATE, MAX_FICHIERS_RECETTE, MAX_TEXTE_BOUTON_TEMPLATE, NOM_SCENARIO_MAX, OPERATIONS_MAX, PROFONDEUR_MAX_RECETTE,
+  REMPLIR_AVEC, SECONDES_ATTENTE_MAX, TEXTE_FORMULAIRE_MAX, TEXTE_QUESTION_MAX, TITRE_LIGNE_MAX, UNITES_ATTENTE, UNITES_ECHEANCE,
+  VALEUR_CHAMP_RECETTE_MAX, schemaRecetteDoc,
 } from '../src/workflow/recette';
 import { MAX_NODES } from '../src/workflow/graph';
 import { SORTIE_MAX } from '../src/workflow/simulation';
@@ -79,16 +83,42 @@ describe('les outils MCP des scénarios', () => {
       // La Question et l'Action (CSM, B5).
       TEXTE_QUESTION_MAX, BOUTON_MENU_MAX, TITRE_LIGNE_MAX, DESCRIPTION_LIGNE_MAX, LIGNES_MENU_MAX, ECHEANCE_MAX_JOURS, OPERATIONS_MAX,
       ETIQUETTE_MAX, VALEUR_CHAMP_RECETTE_MAX, LISTE_OPERATION_MAX,
+      // L'Attente, le Formulaire et « Extraire du JSON » (B10, livraison 7g-7).
+      SECONDES_ATTENTE_MAX, ATTENTE_MAX_JOURS, TEXTE_FORMULAIRE_MAX, BOUTON_FORMULAIRE_MAX, LIGNES_EXTRACTION_MAX, CHEMIN_EXTRACTION_MAX,
     ]) expect(annonce, String(borne)).toMatch(new RegExp(`(^|[^0-9])${borne}([^0-9]|$)`));
     for (const mot of [
       'https', 'template', 'message', 'agent', 'humain', 'boutons', 'reponses', 'autre_reponse', 'suite', 'fichier',
       'question', 'champ', 'menu', 'titre', 'description', 'bouton', 'ranger_choix', 'sans_reponse_apres', 'sans_reponse', 'valeur',
       ...UNITES_ECHEANCE, 'action', 'etiquette', 'retirer_etiquettes', 'vider_champs',
+      // 7g-7.
+      'si_echec', 'si_clic', 'remplir_avec', ...REMPLIR_AVEC, 'attente', 'date', 'heures_ouvrees', ...UNITES_ATTENTE, 'formulaire',
+      'formulaire_id', 'si_rempli', 'extraire', 'source', 'lignes', 'chemin', 'prendre', 'nombre', 'list_whatsapp_forms',
     ]) {
       expect(annonce, mot).toContain(mot);
     }
     // update_scenario annonce la même recette.
     expect(JSON.stringify(outil('update_scenario').entree.properties.entree)).toBe(JSON.stringify(outil('create_scenario').entree.properties.entree));
+  });
+
+  it('🔴 relecture de la 7g-7 : les textes disent ce que la recette garantit, et ce qu’elle laisse au refus', () => {
+    // Le plafond d'une Attente datée, refusé à l'écriture : dans la recette du MCP et dans le schéma public.
+    expect(JSON.stringify(outil('create_scenario').entree)).toContain(`at most ${ATTENTE_MAX_JOURS} days after the write (refused beyond`);
+    const schema = JSON.stringify(z.toJSONSchema(schemaRecetteDoc, { io: 'input', unrepresentable: 'any' }));
+    expect(schema).toContain(`at most ${ATTENTE_MAX_JOURS} days after the write (refused beyond`);
+    // « Toute autre réponse » : dès qu'un bouton porte un libellé, quel qu'il soit.
+    expect(schema).toContain('at least one button that carries a label, of any kind');
+    // Ce que get_scenario lit et qu'update_scenario refuse ; l'id d'un bloc où un contact attend, et ce qui le perd.
+    expect(outil('get_scenario').description).toContain('begins with an attente');
+    expect(outil('update_scenario').description).toContain('begins with an attente');
+    expect(outil('update_scenario').description).toContain('changed AND moved, or removed, it gets a new id');
+    expect(outil('update_scenario').description).toContain('propose_go_live says so');
+    // La simulation : la fenêtre close après un template d'ouverture, et un envoi refusé ne propose pas ses choix.
+    expect(outil('simulate_scenario').description).toContain('started by a template, it is held as not having written');
+    expect(outil('simulate_scenario').description).toContain('its choices are not offered');
+    // Le catalogue de la console nomme les blocs neufs de la recette.
+    const quoi = OUTILS_MCP.find((o) => o.nom === 'create_scenario')!.quoi;
+    expect(quoi[0]).toContain('attentes, formulaires WhatsApp, valeurs tirées d’un champ JSON');
+    expect(quoi[1]).toContain('waits, WhatsApp forms, values taken from a JSON field');
   });
 });
 
@@ -244,12 +274,26 @@ describe('simulate_scenario (CSM, B6)', () => {
     expect(await simuler([{ choix: 'Oui' }], { champs: { ville: 'Paris' }, etiquettes: ['vip'] })).toMatchObject({ fin: { etat: 'equipe' } });
   });
 
+  it('les réponses des blocs de la 7g-7 : un formulaire renvoyé, un clic sur un lien, lus et bornés', async () => {
+    const { deps } = monter();
+    const cree = await outil('create_scenario').executer(deps, TENANT, qualification(), MOI) as VueScenario;
+    const simuler = (reponses: unknown) => outil('simulate_scenario').executer(deps, TENANT, { scenario: cree.id, reponses }, null);
+    // Le bloc qui attend n'est ni un formulaire ni un template à lien : la simulation le dit, sans inventer de branche.
+    expect(await simuler([{ formulaire_rempli: true }])).toMatchObject({ fin: { etat: 'reponse_impossible' } });
+    expect(await simuler([{ clic: 'Site' }])).toMatchObject({ fin: { etat: 'reponse_impossible' } });
+    await expect(simuler([{ formulaire_rempli: false }])).rejects.toMatchObject({ code: 'invalid_args', message: expect.stringContaining('reponses[0]') });
+    await expect(simuler([{ clic: 'Site', texte: 'x' }])).rejects.toMatchObject({ code: 'invalid_args', message: expect.stringContaining('reponses[0]') });
+    await expect(simuler([{ clic: 'x'.repeat(201) }])).rejects.toMatchObject({ code: 'invalid_args', message: expect.stringMatching(/reponses\[0\]\.clic.*200/) });
+  });
+
   it('🔴 la description annonce ses bornes et ses formes de réponse', () => {
     const annonce = JSON.stringify([outil('simulate_scenario').entree, outil('simulate_scenario').description]);
     for (const borne of [20, 50, 200, 4096, VALEUR_CHAMP_RECETTE_MAX, ETIQUETTE_MAX, LONGUEUR_CHAMP_MAX, SORTIE_MAX]) {
       expect(annonce, String(borne)).toMatch(new RegExp(`(^|[^0-9])${borne}([^0-9]|$)`));
     }
-    for (const mot of ['choix', 'texte', 'sans_reponse', 'brouillon', 'publie', 'propose_go_live', '24 hours']) expect(annonce, mot).toContain(mot);
+    for (const mot of ['choix', 'texte', 'sans_reponse', 'formulaire_rempli', 'clic', 'liens', 'brouillon', 'publie', 'propose_go_live', '24 hours']) {
+      expect(annonce, mot).toContain(mot);
+    }
   });
 });
 

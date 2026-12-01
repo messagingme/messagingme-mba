@@ -6,23 +6,30 @@ import { entreeDuGraphe } from '../../web/lib/partage/ouverture-scenario';
 import { SORTIE_HUMAIN, SORTIE_TIMEOUT } from '../../web/lib/partage/sorties-agent';
 import { champsAVider, etiquettesARetirer, sousActions } from '../../web/lib/partage/actions-bloc';
 import {
-  ATTRIBUTS_RECETTE, type Branche, type Echeance, type Etape, type EtapeAction, type EtapeMessage, type EtapeQuestion,
-  type EtapeTemplate, type LigneMenu, type Lu, type Operation, type RefusRecette, type SourceRecette, lireRecette,
-  OPERATIONS_MAX, VALEUR_CHAMP_RECETTE_MAX,
+  ATTRIBUTS_RECETTE, type Attente, type Branche, type Echeance, type Etape, type EtapeAction, type EtapeAttente, type EtapeExtraire,
+  type EtapeFormulaire, type EtapeMessage, type EtapeQuestion, type EtapeTemplate, type LigneMenu, type Lu, type Operation,
+  type RefusRecette, type SourceRecette, type UniteAttente, ATTENTE_MAX_JOURS, empreinteRecette, lireRecette, OPERATIONS_MAX, VALEUR_CHAMP_RECETTE_MAX,
 } from './recette';
-import { delaiSansReponseMs, QUESTION_UNITS, questionRows, UNIT_MS, WAIT_MAX_MS } from './engine';
+import { delaiSansReponseMs, QUESTION_UNITS, questionRows, UNIT_MS, WAIT_MAX_MS, waitMode } from './engine';
+import { parseInstant } from './conditions';
 import { reglagesQuestion } from './question-piece';
 import { SORTIE_NON_LIVRE } from '../../web/lib/partage/sortie-non-livre';
-import { estSortieClicLien } from '../../web/lib/partage/sortie-clic-lien';
+import { estSortieClicLien, handleClicLien } from '../../web/lib/partage/sortie-clic-lien';
+import { SORTIE_FORMULAIRE_REMPLI } from '../../web/lib/partage/sorties-formulaire';
+import { rangementDuBloc } from '../../web/lib/partage/rangement-formulaire';
+import { lignesDuBloc } from '../../web/lib/partage/extraire-json';
 
 /**
  * COMPILER UNE RECETTE EN GRAPHE, ET L'INVERSE (spec `docs/superpowers/specs/2026-11-02-scenarios-api-design.md`).
  *
- * Pur : ce que la recette nomme (templates chez Meta, agents, champs) a été lu avant (`ReferencesResolues`).
+ * Pur : ce que la recette nomme (templates chez Meta, agents, champs, formulaires) a été lu avant (`ReferencesResolues`).
  *
  * 🔴 LE GRAPHE PRODUIT EST CELUI QUE LA CONSOLE ÉCRIT, champ pour champ : `templateButtons` recopiés du template
  * approuvé, branches `btn:<index du bouton>`, sorties de l'agent recopiées dans le bloc (`data.sorties`), arête libre
  * pour la réponse écrite. Le moteur ne connaît que cette forme ; une forme voisine y deviendrait un passe-plat muet.
+ * Depuis la 7g-7 : l'Attente (`waitMode`, `delay`, `unit`, `waitDate`), le Formulaire (`flowId`, `flowName`, `body`, `cta`,
+ * sortie `rempli`), « Extraire du JSON » (`champSource`, `lignes`), le champ rempli par la date ou la dernière saisie
+ * (`valueKind`) et la sortie « A cliqué sur le lien » d'un template (`clic:btn:<rang>`).
  *
  * 🔴 L'IDENTIFIANT D'UN BLOC SE DÉRIVE DE SON CHEMIN DANS L'ARBRE (l'entrée, puis le texte de chaque bouton suivi), DE
  * SON TYPE ET DE LA SIGNATURE DE SES SORTIES (les boutons du template, les réponses rapides dans leur ordre). Un clic
@@ -30,6 +37,16 @@ import { estSortieClicLien } from '../../web/lib/partage/sortie-clic-lien';
  * sur l'ancien tombe dans le cas d'un bloc retiré au lieu de suivre la branche qui occupe désormais sa position. Un bloc
  * inchangé garde son id, et le contact reprend au bon endroit (`grapheDuRun` lit le graphe publié). Le code public
  * `nod_` (visé par `/v1/sends` et les « Aller à ») se reprend, lui, par le CHEMIN seul : il suit l'étape, pas ses sorties.
+ * Une Attente, un Formulaire et un « Extraire du JSON » ont des sorties fixes : leur signature est vide, et changer leur
+ * durée, leur formulaire ou leurs lignes AU MÊME CHEMIN garde leur id.
+ *
+ * 🔴 UN BLOC QUI PEUT RETENIR UN CONTACT (`retientUnContact`) S'APPARIE D'ABORD PAR SA SOUS-RECETTE, PUIS PAR SON CHEMIN
+ * (relecture de la 7g-7). Une étape insérée ou retirée au-dessus d'une Attente la déplace dans l'arbre : par le chemin
+ * seul, elle prenait un id neuf (ses contacts se réveillaient sur un bloc absent et sortaient du parcours sans trace), ou
+ * l'id de l'Attente voisine (ses contacts sautaient la durée). Retrouvé ailleurs avec la même sous-recette relue, le
+ * même type et la même signature, il garde son id et son code (`apparier`) ; modifié ET déplacé, ou retiré, il en perd
+ * l'id, et le récapitulatif de mise en ligne le dit (`blocsQuiRetiennentPerdus`). Un id neuf ne reprend jamais celui
+ * d'un bloc remplacé.
  */
 
 export type TemplateResolu =
@@ -38,10 +55,24 @@ export type TemplateResolu =
   | { etat: 'non_approuve'; statut: string }
   | { etat: 'non_envoyable'; raison: string };
 export interface AgentResolu { actif: boolean; label: string; sorties: ReadonlyArray<{ code: string; label: string }> }
+/** Un formulaire WhatsApp PUBLIÉ de l'espace : son nom, que le bloc recopie. */
+export interface FormulaireResolu { nom: string }
 export interface ReferencesResolues {
   templates: ReadonlyMap<string, TemplateResolu>;
   agents: ReadonlyMap<string, AgentResolu>;
   champs: ReadonlySet<string>;
+  /**
+   * Les champs de type JSON de l'espace (7g-7) : la seule source qu'un « Extraire du JSON » lit (le panneau ne propose
+   * qu'eux), et jamais la cible d'un champ rempli par la date ou une saisie (le panneau les retire de sa liste).
+   */
+  champsJson: ReadonlySet<string>;
+  /** Les formulaires WhatsApp PUBLIÉS de l'espace, par identifiant (7g-7) : seul un formulaire publié part vers un contact. */
+  formulaires: ReadonlyMap<string, FormulaireResolu>;
+  /**
+   * L'instant de l'écriture et le fuseau de l'espace (relecture de la 7g-7) : une Attente datée se juge contre eux, et
+   * sans eux elle est refusée. Lus seulement pour une recette qui en porte une (`referencesDe`).
+   */
+  horloge?: { maintenant: number; fuseau: string };
 }
 
 export const cleTemplateRecette = (nom: string, langue: string): string => `${nom}|${langue}`;
@@ -65,22 +96,58 @@ const versSource = (s: SourceRecette): ParamSource =>
 
 const citeTextes = (textes: readonly string[]): string =>
   textes.length === 0 ? 'ce template n’a aucune réponse rapide' : `les réponses rapides du template sont ${textes.map((t) => `« ${t} »`).join(', ')}`;
+const citeLiens = (textes: readonly string[]): string =>
+  textes.length === 0 ? 'ce template n’a aucun bouton lien' : `les boutons lien du template sont ${textes.map((t) => `« ${t} »`).join(', ')}`;
 
-interface Chantier {
+/** Ce que le graphe remplacé lègue au nouveau (`apparier`). */
+interface Appariement {
+  /**
+   * Les blocs du graphe remplacé, par chemin : leur code `nod_` se reprend à type égal, leur id et leur place à type et
+   * signature égaux (`signatureDe`), sauf s'ils sont promis à une reprise ailleurs.
+   */
+  precedents: ReadonlyMap<string, WorkflowNode>;
+  /** Par chemin neuf, le bloc remplacé qui peut retenir un contact et qu'il continue (même sous-recette relue). */
+  reprises: ReadonlyMap<string, { avant: WorkflowNode; memeChemin: boolean }>;
+  /** Les ids des blocs remplacés promis à une reprise : leur ancien chemin ne les reprend plus. */
+  promis: ReadonlySet<string>;
+  /** Les ids qu'un bloc neuf ne prend jamais : ceux du graphe remplacé. */
+  interdits: ReadonlySet<string>;
+}
+
+const SANS_PRECEDENT: Appariement = { precedents: new Map(), reprises: new Map(), promis: new Set(), interdits: new Set() };
+
+interface Chantier extends Omit<Appariement, 'interdits'> {
   nodes: WorkflowNode[];
   edges: WorkflowEdge[];
   rang: number;
-  /**
-   * Les blocs du graphe remplacé, par chemin : leur code `nod_` se reprend à type égal, leur id et leur place à type et
-   * signature égaux (`signatureDe`).
-   */
-  precedents: ReadonlyMap<string, WorkflowNode>;
+  /** Les ids déjà posés, et ceux du graphe remplacé. */
+  pris: Set<string>;
+}
+
+/**
+ * Un bloc où un contact peut rester (le moteur le pose en `waiting` ou en `sleeping` dessus, `walk`) : une Attente, une
+ * Question, un template, un Formulaire, un agent IA, un message à réponses rapides (pas celui à bouton de lien, dont le
+ * moteur vide les réponses). Son id est l'adresse de ce contact.
+ */
+export function retientUnContact(n: WorkflowNode): boolean {
+  if (n.type === 'wait' || n.type === 'question' || n.type === 'template' || n.type === 'flow' || n.type === 'agent') return true;
+  return n.type === 'quick_message' && n.data.lienActif !== true
+    && Array.isArray(n.data.quickReplies) && n.data.quickReplies.some((q) => String(q ?? '').trim() !== '');
+}
+
+/**
+ * Les blocs du graphe en ligne où un contact peut attendre et que le graphe qui le remplace n'a plus sous le même id : un
+ * contact qui y attend au moment de la publication sort du parcours à son réveil ou à sa réponse (`reprendre`, `advance`).
+ */
+export function blocsQuiRetiennentPerdus(enLigne: WorkflowGraph, remplacant: WorkflowGraph): WorkflowNode[] {
+  const restent = new Set(remplacant.nodes.map((n) => n.id));
+  return enLigne.nodes.filter((n) => retientUnContact(n) && !restent.has(n.id));
 }
 
 /**
  * La signature qu'aurait un bloc du graphe remplacé une fois compilé : la même que celle que `poser` reçoit pour son
  * type (le template et ses boutons, les réponses rapides, l'agent et ses sorties, les lignes et l'échéance d'une
- * Question, rien pour l'équipe, la fin et l'Action). À
+ * Question, rien pour l'équipe, la fin, l'Action, l'Attente, le Formulaire et « Extraire du JSON »). À
  * chemin, type et signature égaux, c'est le même bloc, et il garde son id : un contact qui attend dessus reprend là.
  * 🔴 Sans elle, seul le code `nod_` était repris, et un scénario dessiné dans la console, dont les blocs portent des UUID,
  * changeait l'id de CHACUN à sa réécriture par Claude : publiée, elle faisait perdre leur bloc à tous les parcours en
@@ -108,27 +175,85 @@ const signatureQuestion = (titres: readonly string[], echeance: boolean): string
 
 /**
  * Compile une recette déjà lue (`lireRecette`). `precedent` : le graphe qu'elle remplace (le publié, ou le brouillon en
- * cours pour une écriture en brouillon), dont les codes `nod_` sont repris par chemin, et les ids et places des blocs
- * inchangés (`signatureDe`). Les blocs sans code en reçoivent un ensuite (`mintNodeCodes`, par l'appelant).
+ * cours pour une écriture en brouillon), dont les blocs se reprennent (`apparier`), ids, codes `nod_` et places. Les
+ * blocs sans code en reçoivent un ensuite (`mintNodeCodes`, par l'appelant). Avec un `precedent`, la recette se compile
+ * deux fois : la première, sans lui, donne la sous-recette relue de chaque bloc neuf, que l'appariement compare.
  */
 export function compilerRecette(entree: Etape, refs: ReferencesResolues, precedent: WorkflowGraph | null): Lu<WorkflowGraph> {
-  const chantier: Chantier = { nodes: [], edges: [], rang: 0, precedents: precedent ? decompiler(precedent).chemins : new Map() };
+  const neuf = compilerAvec(entree, refs, SANS_PRECEDENT);
+  if (!neuf.ok || !precedent) return neuf;
+  return compilerAvec(entree, refs, apparier(precedent, neuf.valeur));
+}
+
+function compilerAvec(entree: Etape, refs: ReferencesResolues, a: Appariement): Lu<WorkflowGraph> {
+  const chantier: Chantier = { nodes: [], edges: [], rang: 0, precedents: a.precedents, reprises: a.reprises, promis: a.promis, pris: new Set(a.interdits) };
   const r = compilerEtape(entree, 'entree', ['e'], 0, refs, chantier);
   if (!r.ok) return r;
   if (chantier.nodes.length > MAX_NODES) return refus('entree', `${MAX_NODES} blocs au plus une fois compilé`, 'invalid_body');
   return { ok: true, valeur: { nodes: chantier.nodes, edges: chantier.edges } };
 }
 
+/**
+ * 🔴 L'APPARIEMENT DES BLOCS QUI PEUVENT RETENIR UN CONTACT, PAR SOUS-RECETTE D'ABORD (relecture de la 7g-7). Chaque
+ * bloc neuf qui retient un contact reprend le bloc remplacé de même type, même signature et même sous-recette relue
+ * (`decompiler`, son empreinte à chaque chemin), pas encore promis : au même chemin d'abord (le chemin départage deux
+ * sous-recettes égales), puis ailleurs, dans l'ordre de l'arbre. Les autres blocs gardent la règle du chemin. Un graphe
+ * remplacé que la recette ne décrit pas ne lègue rien (l'écriture le refuse de toute façon, `remplacerScenario`).
+ */
+function apparier(precedent: WorkflowGraph, neuf: WorkflowGraph): Appariement {
+  const avant = decompiler(precedent, true);
+  const apres = decompiler(neuf, true);
+  if (!avant.lu.ok || !apres.lu.ok) return { ...SANS_PRECEDENT, precedents: avant.chemins };
+  const reprises = new Map<string, { avant: WorkflowNode; memeChemin: boolean }>();
+  const promis = new Set<string>();
+  const candidats = [...apres.chemins].filter(([, n]) => retientUnContact(n));
+  const memeBloc = (a: WorkflowNode, cheminAvant: string, n: WorkflowNode, cheminNeuf: string): boolean =>
+    !promis.has(a.id) && a.type === n.type && signatureDe(a) === signatureDe(n)
+    && avant.empreintes.get(cheminAvant) !== undefined && avant.empreintes.get(cheminAvant) === apres.empreintes.get(cheminNeuf);
+  for (const [c, n] of candidats) {
+    const a = avant.chemins.get(c);
+    if (a && memeBloc(a, c, n, c)) {
+      reprises.set(c, { avant: a, memeChemin: true });
+      promis.add(a.id);
+    }
+  }
+  for (const [c, n] of candidats) {
+    if (reprises.has(c)) continue;
+    const trouve = [...avant.chemins].find(([ca, a]) => memeBloc(a, ca, n, c));
+    if (trouve) {
+      reprises.set(c, { avant: trouve[1], memeChemin: false });
+      promis.add(trouve[1].id);
+    }
+  }
+  return { precedents: avant.chemins, reprises, promis, interdits: new Set(precedent.nodes.map((n) => n.id)) };
+}
+
 function poser(
   chantier: Chantier, chemin: Chemin, type: WorkflowNode['type'], profondeur: number, data: Record<string, unknown>, signature = '',
 ): string {
-  const avant = chantier.precedents.get(cle(chemin));
-  const meme = avant !== undefined && avant.type === type && signatureDe(avant) === signature;
-  const id = meme ? avant.id : idDe(chemin, type, signature);
+  const reprise = chantier.reprises.get(cle(chemin));
+  const auChemin = chantier.precedents.get(cle(chemin));
+  // Le bloc qu'il continue : celui de même sous-recette (`apparier`), sinon celui de son chemin s'il n'est promis à personne.
+  const avant = reprise?.avant ?? (auChemin !== undefined && !chantier.promis.has(auChemin.id) ? auChemin : undefined);
+  const meme = avant !== undefined && (reprise !== undefined || (avant.type === type && signatureDe(avant) === signature));
+  const id = meme ? avant.id : idNeuf(chantier, chemin, type, signature);
+  chantier.pris.add(id);
   const code = avant?.type === type && typeof avant.data.code === 'string' && avant.data.code !== '' ? avant.data.code : null;
-  const position = meme && avant.position ? { x: avant.position.x, y: avant.position.y } : { x: profondeur * PAS_X, y: chantier.rang * PAS_Y };
+  // Un bloc déplacé reprend son id, pas sa place : elle est celle d'un autre étage de l'arbre.
+  const garderPlace = meme && avant.position !== undefined && reprise?.memeChemin !== false;
+  const position = garderPlace ? { x: avant.position.x, y: avant.position.y } : { x: profondeur * PAS_X, y: chantier.rang * PAS_Y };
   chantier.nodes.push({ id, type, position, data: code ? { ...data, code } : data });
   chantier.rang += 1;
+  return id;
+}
+
+/**
+ * L'id d'un bloc neuf : celui de son chemin, sauf s'il est déjà pris, par un bloc posé ou par un bloc du graphe remplacé
+ * (repris ailleurs, ou retiré) : un contact qui attendait sur ce bloc-là ne doit pas se réveiller sur celui-ci.
+ */
+function idNeuf(chantier: Chantier, chemin: Chemin, type: string, signature: string): string {
+  let id = idDe(chemin, type, signature);
+  for (let n = 1; chantier.pris.has(id); n += 1) id = idDe(chemin, type, `${signature}#${n}`);
   return id;
 }
 
@@ -156,8 +281,23 @@ function compilerEtape(e: Etape, chemin: string, cheminArbre: Chemin, profondeur
 
   if ('question' in e) return compilerQuestion(e, chemin, cheminArbre, profondeur, refs, chantier);
   if ('action' in e) return compilerAction(e, chemin, cheminArbre, profondeur, refs, chantier);
+  if ('attente' in e) return compilerAttente(e, chemin, cheminArbre, profondeur, refs, chantier);
+  if ('formulaire' in e) return compilerFormulaire(e, chemin, cheminArbre, profondeur, refs, chantier);
+  if ('extraire' in e) return compilerExtraire(e, chemin, cheminArbre, profondeur, refs, chantier);
   if ('template' in e) return compilerTemplate(e, chemin, cheminArbre, profondeur, refs, chantier);
   return compilerMessage(e, chemin, cheminArbre, profondeur, refs, chantier);
+}
+
+/** La suite libre d'un bloc à sortie unique (`suite`, chemin `s`), quand la recette la donne ; rend l'id du bloc. */
+function compilerSuite(
+  id: string, suite: Etape | undefined, chemin: string, cheminArbre: Chemin, profondeur: number, refs: ReferencesResolues, chantier: Chantier,
+): Lu<string> {
+  if (suite) {
+    const s = compilerEtape(suite, `${chemin}.suite`, [...cheminArbre, 's'], profondeur + 1, refs, chantier);
+    if (!s.ok) return s;
+    relier(chantier, id, s.valeur);
+  }
+  return { ok: true, valeur: id };
 }
 
 function compilerBranches(
@@ -201,14 +341,29 @@ function compilerTemplate(e: EtapeTemplate, chemin: string, cheminArbre: Chemin,
   }
 
   const reponses = t.boutons.map((b, index) => ({ texte: b.text.trim(), index, rapide: b.type === 'QUICK_REPLY' })).filter((b) => b.rapide);
+  // Les boutons LIEN, à leur rang parmi TOUS les boutons (celui de Meta, donc celui de `tracked_links` et de la poignée
+  // `clic:btn:<rang>`, `sortiesDeClicLien` de la console).
+  const liens = t.boutons.map((b, index) => ({ texte: b.text.trim(), index, lien: b.type === 'URL' })).filter((b) => b.lien);
   const branches = e.boutons ?? [];
   for (const [i, b] of branches.entries()) {
     if (!reponses.some((r) => r.texte === b.texte)) {
       return refus(`${chemin}.boutons[${i}].texte`, `« ${b.texte} » n’est pas une réponse rapide du template ; ${citeTextes(reponses.map((r) => r.texte))}`, 'template_button_unknown');
     }
   }
-  if (reponses.length === 0 && e.autre_reponse) {
-    return refus(`${chemin}.autre_reponse`, 'un template sans réponse rapide termine le parcours : la réponse du contact va au répondeur de l’espace', 'invalid_body');
+  const clics = e.si_clic ?? [];
+  for (const [i, c] of clics.entries()) {
+    if (!liens.some((l) => l.texte === c.texte)) {
+      return refus(`${chemin}.si_clic[${i}].texte`, `« ${c.texte} » n’est pas un bouton lien du template ; ${citeLiens(liens.map((l) => l.texte))}`, 'template_button_unknown');
+    }
+  }
+  /**
+   * Le template attend une réponse dès qu'un de ses boutons porte un libellé, lien compris (`etapeOffreUnChoix`, moteur) :
+   * la réponse écrite d'un template à boutons lien seuls suit alors l'arête libre, « Toute autre réponse » dans la console
+   * (`sortieEcriteANommer`, 2026-11-30). Sans aucun bouton, il termine le parcours.
+   */
+  const attend = t.boutons.some((b) => b.text.trim() !== '');
+  if (reponses.length === 0 && !attend && e.autre_reponse) {
+    return refus(`${chemin}.autre_reponse`, 'un template sans bouton termine le parcours : la réponse du contact va au répondeur de l’espace', 'invalid_body');
   }
   const orpheline = reponses.find((r) => !branches.some((b) => b.texte === r.texte));
   if (orpheline) {
@@ -230,6 +385,11 @@ function compilerTemplate(e: EtapeTemplate, chemin: string, cheminArbre: Chemin,
     const echec = compilerEtape(e.si_echec, `${chemin}.si_echec`, [...cheminArbre, 'e'], profondeur + 1, refs, chantier);
     if (!echec.ok) return echec;
     relier(chantier, id, echec.valeur, SORTIE_NON_LIVRE);
+  }
+  for (const [i, c] of clics.entries()) {
+    const suite = compilerEtape(c.suite, `${chemin}.si_clic[${i}].suite`, [...cheminArbre, 'c', c.texte], profondeur + 1, refs, chantier);
+    if (!suite.ok) return suite;
+    relier(chantier, id, suite.valeur, handleClicLien(null, liens.find((l) => l.texte === c.texte)!.index));
   }
   return { ok: true, valeur: id };
 }
@@ -291,7 +451,9 @@ function compilerQuestion(e: EtapeQuestion, chemin: string, cheminArbre: Chemin,
 
 /**
  * Une Action (B5) : la première opération à plat dans `data`, les suivantes dans `data.suite`
- * (`web/lib/partage/actions-bloc.ts`), comme la console les range ; une seule sortie, libre.
+ * (`web/lib/partage/actions-bloc.ts`), comme la console les range ; une seule sortie, libre. Un champ rempli par la date
+ * ou la dernière saisie (7g-7) porte la nature que le panneau pose (`valueKind` : `now`, `derniere_saisie`), jamais sur
+ * un champ JSON, que le panneau ne propose pas.
  */
 function compilerAction(e: EtapeAction, chemin: string, cheminArbre: Chemin, profondeur: number, refs: ReferencesResolues, chantier: Chantier): Lu<string> {
   const sous: Array<Record<string, unknown>> = [];
@@ -302,7 +464,14 @@ function compilerAction(e: EtapeAction, chemin: string, cheminArbre: Chemin, pro
       sous.push({ actionKind: 'remove_tag', tags: o.retirer_etiquettes });
     } else if ('champ' in o) {
       if (!refs.champs.has(o.champ)) return refus(`${chemin}.action[${i}].champ`, `aucun champ « ${o.champ} » dans cet espace (list_fields)`, 'field_unknown');
-      sous.push({ actionKind: 'set_field', fieldKey: o.champ, fieldLabel: o.champ, value: o.valeur });
+      if ('remplir_avec' in o) {
+        if (refs.champsJson.has(o.champ)) {
+          return refus(`${chemin}.action[${i}].champ`, `le champ « ${o.champ} » est de type JSON : il ne se remplit ni de la date ni d’une saisie`, 'invalid_body');
+        }
+        sous.push({ actionKind: 'set_field', fieldKey: o.champ, fieldLabel: o.champ, valueKind: o.remplir_avec === 'maintenant' ? 'now' : 'derniere_saisie' });
+      } else {
+        sous.push({ actionKind: 'set_field', fieldKey: o.champ, fieldLabel: o.champ, value: o.valeur });
+      }
     } else {
       const inconnu = o.vider_champs.find((c) => !refs.champs.has(c));
       if (inconnu !== undefined) return refus(`${chemin}.action[${i}].vider_champs`, `aucun champ « ${inconnu} » dans cet espace (list_fields)`, 'field_unknown');
@@ -317,6 +486,79 @@ function compilerAction(e: EtapeAction, chemin: string, cheminArbre: Chemin, pro
     relier(chantier, id, suite.valeur);
   }
   return { ok: true, valeur: id };
+}
+
+/**
+ * Une Attente (7g-7) : le bloc que la console pose (`waitMode`, puis `delay` et `unit`, ou `waitDate`), une seule sortie,
+ * libre. 🔴 Sa signature est vide : changer sa durée au même chemin ne change pas son id, et les contacts qui y dorment se
+ * réveillent sur lui, puis repartent du bloc suivant (`reprendre`) ; déplacée sans être modifiée, elle garde aussi son id
+ * (`apparier`).
+ */
+function compilerAttente(e: EtapeAttente, chemin: string, cheminArbre: Chemin, profondeur: number, refs: ReferencesResolues, chantier: Chantier): Lu<string> {
+  const a = e.attente;
+  /**
+   * 🔴 Une date au-delà de 30 jours serait acceptée puis plafonnée en silence par le moteur (`waitResumeInMs`, réveil au
+   * bout de 30 jours) : refusée ici, contre l'heure de l'écriture dans le fuseau de l'espace. Un contact arrive au plus
+   * tôt maintenant : il n'attend donc jamais plus que 30 jours. `lireRecette` ne juge pas cela, elle ne dépend d'aucune heure.
+   */
+  if ('date' in a) {
+    if (!refs.horloge) return refus(`${chemin}.attente.date`, 'l’heure de l’espace est inconnue : une Attente datée ne se juge pas', 'invalid_body');
+    if (parseInstant(a.date, refs.horloge.fuseau).getTime() - refs.horloge.maintenant > WAIT_MAX_MS) {
+      return refus(`${chemin}.attente.date`, `« ${a.date} » est à plus de ${ATTENTE_MAX_JOURS} jours d’aujourd’hui (fuseau ${refs.horloge.fuseau}) : `
+        + `une Attente dure ${ATTENTE_MAX_JOURS} jours au plus, le moteur réveillerait le contact avant la date`, 'invalid_body');
+    }
+  }
+  const data = 'valeur' in a ? { waitMode: 'delai', delay: a.valeur, unit: a.unite }
+    : 'date' in a ? { waitMode: 'date', waitDate: a.date }
+      : { waitMode: 'heures_ouvrees' };
+  return compilerSuite(poser(chantier, cheminArbre, 'wait', profondeur, data), e.suite, chemin, cheminArbre, profondeur, refs, chantier);
+}
+
+/**
+ * Un Formulaire (7g-7) : le bloc que la console pose (`flowId`, `flowName` recopié du formulaire, `body`, `cta`), et ses
+ * deux sorties, `rempli` et l'arête libre. 🔴 Seul un formulaire PUBLIÉ part vers un contact (le panneau ne propose
+ * qu'eux, `references.formulaires` aussi) : un brouillon ou un identifiant d'un autre espace est refusé. Le rangement propre au bloc n'est pas dans la
+ * recette : les réponses se rangent comme le formulaire le dit, consentement compris.
+ */
+function compilerFormulaire(e: EtapeFormulaire, chemin: string, cheminArbre: Chemin, profondeur: number, refs: ReferencesResolues, chantier: Chantier): Lu<string> {
+  const { formulaire_id: flowId, texte, bouton } = e.formulaire;
+  const f = refs.formulaires.get(flowId);
+  if (!f) {
+    return refus(`${chemin}.formulaire.formulaire_id`, `aucun formulaire publié de cet espace ne porte l’identifiant « ${flowId} » : `
+      + 'list_whatsapp_forms donne leurs identifiants, et un brouillon se publie par publish_whatsapp_form', 'unsendable_target');
+  }
+  const id = poser(chantier, cheminArbre, 'flow', profondeur, { flowId, flowName: f.nom, ...(texte ? { body: texte } : {}), ...(bouton ? { cta: bouton } : {}) });
+  if (e.si_rempli) {
+    const rempli = compilerEtape(e.si_rempli, `${chemin}.si_rempli`, [...cheminArbre, 'f'], profondeur + 1, refs, chantier);
+    if (!rempli.ok) return rempli;
+    relier(chantier, id, rempli.valeur, SORTIE_FORMULAIRE_REMPLI);
+  }
+  if (e.autre_reponse) {
+    const autre = compilerEtape(e.autre_reponse, `${chemin}.autre_reponse`, [...cheminArbre, 'a'], profondeur + 1, refs, chantier);
+    if (!autre.ok) return autre;
+    relier(chantier, id, autre.valeur);
+  }
+  return { ok: true, valeur: id };
+}
+
+/**
+ * « Extraire du JSON » (7g-7) : le bloc que la console pose (`champSource`, `lignes` de `chemin`, `mesure`, `champCible`),
+ * une seule sortie, libre. La source est un champ JSON de l'espace (le panneau ne propose qu'eux), chaque cible un champ
+ * existant.
+ */
+function compilerExtraire(e: EtapeExtraire, chemin: string, cheminArbre: Chemin, profondeur: number, refs: ReferencesResolues, chantier: Chantier): Lu<string> {
+  const { source, lignes } = e.extraire;
+  if (!refs.champs.has(source)) return refus(`${chemin}.extraire.source`, `aucun champ « ${source} » dans cet espace (list_fields)`, 'field_unknown');
+  if (!refs.champsJson.has(source)) {
+    return refus(`${chemin}.extraire.source`, `le champ « ${source} » n’est pas de type JSON : le bloc lit un champ JSON, celui où un Appel API range sa réponse`, 'invalid_body');
+  }
+  for (const [i, l] of lignes.entries()) {
+    if (!refs.champs.has(l.champ)) return refus(`${chemin}.extraire.lignes[${i}].champ`, `aucun champ « ${l.champ} » dans cet espace (list_fields)`, 'field_unknown');
+  }
+  const id = poser(chantier, cheminArbre, 'extraire', profondeur, {
+    champSource: source, lignes: lignes.map((l) => ({ chemin: l.chemin, mesure: l.prendre ?? 'valeur', champCible: l.champ })),
+  });
+  return compilerSuite(id, e.suite, chemin, cheminArbre, profondeur, refs, chantier);
 }
 
 // ─── Décompiler ────────────────────────────────────────────────────────────────────────────────────────────────
@@ -346,6 +588,18 @@ function echeanceDe(n: WorkflowNode): Echeance | null | 'illisible' {
   return valeur * UNIT_MS[u] > WAIT_MAX_MS ? 'illisible' : { valeur, unite: u };
 }
 
+/**
+ * L'Attente d'un bloc en recette, lue comme le moteur la lit (`waitMode` : un mode inconnu est un délai ; `delay`, sinon
+ * l'ancien `value`). Ce que la recette refuse (une durée nulle ou non entière, une unité inconnue, une date illisible,
+ * plus de 30 jours) se juge à la relecture (`relueValide`) : il reste à la console.
+ */
+function attenteDe(n: WorkflowNode): Attente {
+  const mode = waitMode(n);
+  if (mode === 'date') return { date: String(n.data.waitDate ?? '').trim() };
+  if (mode === 'heures_ouvrees') return { heures_ouvrees: true };
+  return { valeur: Number(n.data.delay ?? n.data.value ?? 0), unite: String(n.data.unit ?? 'hours') as UniteAttente };
+}
+
 /** Une opération d'un bloc Action en recette, ou la raison de ne pas savoir la dire. */
 function operationDe(sa: Record<string, unknown>): Operation | string {
   const kind = String(sa.actionKind ?? '');
@@ -358,8 +612,11 @@ function operationDe(sa: Record<string, unknown>): Operation | string {
     return tags.length === 0 ? 'une étiquette à retirer vide' : { retirer_etiquettes: tags };
   }
   if (kind === 'set_field') {
-    if (sa.valueKind === 'now' || sa.valueKind === 'derniere_saisie') return 'un champ rempli par la date ou par la dernière saisie';
     const cle = String(sa.fieldKey ?? sa.key ?? '').trim();
+    // La date ou la dernière saisie (7g-7) : la valeur écrite qui resterait dans `value` n'est pas lue par le moteur.
+    if (sa.valueKind === 'now' || sa.valueKind === 'derniere_saisie') {
+      return cle === '' ? 'un champ sans clé' : { champ: cle, remplir_avec: sa.valueKind === 'now' ? 'maintenant' : 'derniere_saisie' };
+    }
     const valeur = String(sa.value ?? '');
     if (cle === '' || valeur === '') return 'un champ sans clé ou sans valeur';
     return valeur.length > VALEUR_CHAMP_RECETTE_MAX ? 'une valeur de champ trop longue' : { champ: cle, valeur };
@@ -382,12 +639,16 @@ export function decompilerGraphe(g: WorkflowGraph): Lu<Etape> {
   return decompiler(g).lu;
 }
 
-/** La recette d'un graphe, et chacun de ses blocs par son chemin (celui que `compilerRecette` lui donnerait). */
-function decompiler(g: WorkflowGraph): { lu: Lu<Etape>; chemins: Map<string, WorkflowNode> } {
+/**
+ * La recette d'un graphe, chacun de ses blocs par son chemin (celui que `compilerRecette` lui donnerait) et, si
+ * `avecEmpreintes`, l'empreinte de la sous-recette relue à chaque chemin (`apparier`).
+ */
+function decompiler(g: WorkflowGraph, avecEmpreintes = false): { lu: Lu<Etape>; chemins: Map<string, WorkflowNode>; empreintes: Map<string, string> } {
   const chemins = new Map<string, WorkflowNode>();
-  const brut = lireGraphe(g, chemins);
+  const empreintes = new Map<string, string>();
+  const brut = lireGraphe(g, chemins, avecEmpreintes ? empreintes : null);
   const lu = brut.ok ? relueValide(brut.valeur) : brut;
-  return { lu, chemins: lu.ok ? chemins : new Map() };
+  return lu.ok ? { lu, chemins, empreintes } : { lu, chemins: new Map(), empreintes: new Map() };
 }
 
 /** La recette relue, si l'écriture l'accepterait telle quelle (`lireRecette`) ; sinon elle reste à la console. */
@@ -396,7 +657,7 @@ function relueValide(e: Etape): Lu<Etape> {
   return r.ok ? { ok: true, valeur: e } : indescriptible(`un réglage que la recette refuse (${r.message})`);
 }
 
-function lireGraphe(g: WorkflowGraph, chemins: Map<string, WorkflowNode>): Lu<Etape> {
+function lireGraphe(g: WorkflowGraph, chemins: Map<string, WorkflowNode>, empreintes: Map<string, string> | null): Lu<Etape> {
   const entree = entreeDuGraphe(g);
   if (!entree) return indescriptible('aucun bloc');
   const parId = new Map(g.nodes.map((n) => [n.id, n]));
@@ -404,7 +665,14 @@ function lireGraphe(g: WorkflowGraph, chemins: Map<string, WorkflowNode>): Lu<Et
   for (const e of g.edges) sortantes.set(e.source, [...(sortantes.get(e.source) ?? []), e]);
   const vus = new Set<string>();
 
+  /** Le bloc relu, et l'empreinte de sa sous-recette à son chemin quand on la demande. */
   const lire = (id: string, ici: Chemin): Lu<Etape> => {
+    const r = lireBloc(id, ici);
+    if (r.ok && empreintes) empreintes.set(cle(ici), empreinteRecette(r.valeur));
+    return r;
+  };
+
+  const lireBloc = (id: string, ici: Chemin): Lu<Etape> => {
     const n = parId.get(id);
     if (!n) return indescriptible('une branche mène à un bloc absent');
     if (vus.has(id)) return indescriptible('deux branches mènent au même bloc');
@@ -413,6 +681,8 @@ function lireGraphe(g: WorkflowGraph, chemins: Map<string, WorkflowNode>): Lu<Et
     const aretes = sortantes.get(id) ?? [];
     const libre = aretes.filter((a) => a.sourceHandle === undefined);
     if (libre.length > 1) return indescriptible('deux suites libres sur un même bloc');
+    /** La suite libre d'un bloc à sortie unique (Attente, « Extraire du JSON »), lue au chemin `s`. */
+    const suiteLibre = (): Lu<Etape | undefined> => (libre[0] ? lire(libre[0].target, [...ici, 's']) : { ok: true, valeur: undefined });
 
     if (n.type === 'inbox') {
       if (aretes.length > 0 || (typeof n.data.assigneA === 'string' && n.data.assigneA.trim() !== '')) return indescriptible('un passage à l’équipe avec une suite ou une affectation');
@@ -453,6 +723,7 @@ function lireGraphe(g: WorkflowGraph, chemins: Map<string, WorkflowNode>): Lu<Et
         etape.template.variables = parPosition;
       }
       const rapides = boutons.map((b, i) => ({ i, texte: String(b.text ?? '').trim(), rapide: b.type === 'QUICK_REPLY' })).filter((b) => b.rapide);
+      const liens = boutons.map((b, i) => ({ i, texte: String(b.text ?? '').trim(), lien: b.type === 'URL' })).filter((b) => b.lien);
       const branches: Branche[] = [];
       for (const r of rapides) {
         const a = aretes.find((x) => x.sourceHandle === `btn:${r.i}`);
@@ -462,27 +733,41 @@ function lireGraphe(g: WorkflowGraph, chemins: Map<string, WorkflowNode>): Lu<Et
         branches.push({ texte: r.texte, suite: suite.valeur });
       }
       /**
-       * La sortie « A cliqué sur le lien » (2026-11-30) rend le scénario INDESCRIPTIBLE, et c'est la décision : la
-       * recette ne sait pas l'écrire, et l'ignorer ferait PERDRE la branche au premier `update_scenario` venu. Elle se
-       * nomme dans le refus, pour que la réponse dise quoi faire (la régler dans la console) au lieu d'un « inconnue »
-       * qui n'apprend rien. Un `si_clic` dans la recette reste à faire (`todo.md`).
+       * La sortie « A cliqué sur le lien » (2026-11-30) se dit depuis la 7g-7 (`si_clic`) : seulement celle d'un bouton
+       * LIEN du template, à son rang (`clic:btn:<rang>`). Une autre (une carte de carrousel, un rang qui n'est pas un lien)
+       * reste à la console, et se nomme dans le refus.
        */
-      if (aretes.some((a) => estSortieClicLien(a.sourceHandle))) return indescriptible('une sortie « A cliqué sur le lien », qui se règle dans la console');
-      if (aretes.some((a) => a.sourceHandle !== undefined && a.sourceHandle !== SORTIE_NON_LIVRE && !rapides.some((r) => a.sourceHandle === `btn:${r.i}`))) return indescriptible('une sortie de template inconnue');
+      const estUnLien = (h: string | undefined): boolean => liens.some((l) => h === handleClicLien(null, l.i));
+      if (aretes.some((a) => a.sourceHandle !== undefined && a.sourceHandle !== SORTIE_NON_LIVRE && !rapides.some((r) => a.sourceHandle === `btn:${r.i}`) && !estUnLien(a.sourceHandle))) {
+        return indescriptible(aretes.some((a) => estSortieClicLien(a.sourceHandle) && !estUnLien(a.sourceHandle))
+          ? 'une sortie « A cliqué sur le lien » qu’aucun bouton lien du template ne porte, qui se règle dans la console'
+          : 'une sortie de template inconnue');
+      }
       if (branches.length > 0) etape.boutons = branches;
       if (libre[0]) {
-        if (rapides.length === 0) return indescriptible('un template sans réponse rapide suivi d’une étape');
+        // La réponse écrite suit l'arête libre dès qu'un bouton porte un libellé, lien compris (`etapeOffreUnChoix`).
+        if (rapides.length === 0 && !boutons.some((b) => String(b.text ?? '').trim() !== '')) return indescriptible('un template sans bouton suivi d’une étape');
         const autre = lire(libre[0].target, [...ici, 'a']);
         if (!autre.ok) return autre;
         etape.autre_reponse = autre.valeur;
       }
-      // La sortie « En cas d'échec », lue en dernier : la recette rendue garde l'ordre de ses clés (boutons, autre_reponse, si_echec).
+      // La sortie « En cas d'échec », puis les clics : la recette rendue garde l'ordre de ses clés (boutons, autre_reponse,
+      // si_echec, si_clic), celui que la lecture rend.
       const echec = aretes.find((a) => a.sourceHandle === SORTIE_NON_LIVRE);
       if (echec) {
         const repli = lire(echec.target, [...ici, 'e']);
         if (!repli.ok) return repli;
         etape.si_echec = repli.valeur;
       }
+      const clics: Branche[] = [];
+      for (const l of liens) {
+        const a = aretes.find((x) => x.sourceHandle === handleClicLien(null, l.i));
+        if (!a) continue;
+        const suite = lire(a.target, [...ici, 'c', l.texte]);
+        if (!suite.ok) return suite;
+        clics.push({ texte: l.texte, suite: suite.valeur });
+      }
+      if (clics.length > 0) etape.si_clic = clics;
       return { ok: true, valeur: etape };
     }
 
@@ -527,6 +812,60 @@ function lireGraphe(g: WorkflowGraph, chemins: Map<string, WorkflowNode>): Lu<Et
         if (!suite.ok) return suite;
         etape.suite = suite.valeur;
       }
+      return { ok: true, valeur: etape };
+    }
+
+    if (n.type === 'wait') {
+      if (aretes.some((a) => a.sourceHandle !== undefined)) return indescriptible('une sortie d’attente inconnue');
+      const etape: EtapeAttente = { attente: attenteDe(n) };
+      const suite = suiteLibre();
+      if (!suite.ok) return suite;
+      if (suite.valeur) etape.suite = suite.valeur;
+      return { ok: true, valeur: etape };
+    }
+
+    if (n.type === 'flow') {
+      const flowId = String(n.data.flowId ?? '').trim();
+      if (flowId === '') return indescriptible('un formulaire sans formulaire choisi');
+      /**
+       * 🔴 Le rangement propre au bloc (2026-11-10) : où chaque réponse s'enregistre POUR CE SCÉNARIO. La recette ne le dit
+       * pas, la recompiler l'effacerait en silence, et il peut retirer une case de consentement au rangement du formulaire,
+       * ce qu'une recette ne décide jamais. Il reste à la console.
+       */
+      if (Object.keys(rangementDuBloc(n.data)).length > 0) return indescriptible('un formulaire dont les réponses se rangent autrement pour ce scénario, ce qui se règle dans la console');
+      if (aretes.some((a) => a.sourceHandle !== undefined && a.sourceHandle !== SORTIE_FORMULAIRE_REMPLI)) return indescriptible('une sortie de formulaire inconnue');
+      const texte = String(n.data.body ?? '').trim();
+      const bouton = String(n.data.cta ?? '').trim();
+      const etape: EtapeFormulaire = { formulaire: { formulaire_id: flowId, ...(texte !== '' ? { texte } : {}), ...(bouton !== '' ? { bouton } : {}) } };
+      const rempli = aretes.find((a) => a.sourceHandle === SORTIE_FORMULAIRE_REMPLI);
+      if (rempli) {
+        const suite = lire(rempli.target, [...ici, 'f']);
+        if (!suite.ok) return suite;
+        etape.si_rempli = suite.valeur;
+      }
+      if (libre[0]) {
+        const suite = lire(libre[0].target, [...ici, 'a']);
+        if (!suite.ok) return suite;
+        etape.autre_reponse = suite.valeur;
+      }
+      return { ok: true, valeur: etape };
+    }
+
+    if (n.type === 'extraire') {
+      // Une ligne que le moteur écarte (sans cible, chemin illisible, au-delà de vingt) : la recompiler l'effacerait.
+      const brutes = Array.isArray(n.data.lignes) ? n.data.lignes : [];
+      const lignes = lignesDuBloc(n.data);
+      if (lignes.length !== brutes.length) return indescriptible('une ligne d’extraction incomplète, ou au-delà de vingt');
+      if (aretes.some((a) => a.sourceHandle !== undefined)) return indescriptible('une sortie d’extraction inconnue');
+      const etape: EtapeExtraire = {
+        extraire: {
+          source: String(n.data.champSource ?? '').trim(),
+          lignes: lignes.map((l) => ({ chemin: l.chemin, champ: l.champCible, ...(l.mesure === 'nombre' ? { prendre: 'nombre' as const } : {}) })),
+        },
+      };
+      const suite = suiteLibre();
+      if (!suite.ok) return suite;
+      if (suite.valeur) etape.suite = suite.valeur;
       return { ok: true, valeur: etape };
     }
 

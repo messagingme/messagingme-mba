@@ -10,8 +10,9 @@ import { sha256Hex } from '../lib/signature';
 import { corpsRefusFonction, refusFonction } from '../offres/refus';
 import type { Fonction } from '../offres/offres';
 import { choisirRepondeur, type DepsReglageRepondeur } from '../repondeur/reglage';
-import type { WorkflowGraph } from '../workflow/graph';
+import type { WorkflowGraph, WorkflowNode } from '../workflow/graph';
 import type { DepsPublication } from '../workflow/modeles-de-bloc';
+import { blocsQuiRetiennentPerdus } from '../workflow/recette-graphe';
 import { controlesDePublication } from '../workflow/publication';
 import { publierScenario, type ScenariosAPublier } from '../workflow/publier';
 import type { WorkflowRow } from '../workflow/store.pg';
@@ -254,16 +255,45 @@ async function repondeurActuel(deps: DepsMisesEnLigne, tenant: string): Promise<
   }
 }
 
+const NOMS_DE_BLOC: Partial<Record<WorkflowNode['type'], [string, string]>> = {
+  wait: ['Attente', 'Attentes'], question: ['Question', 'Questions'], template: ['template', 'templates'], flow: ['Formulaire', 'Formulaires'],
+  agent: ['agent IA', 'agents IA'], quick_message: ['message à réponses rapides', 'messages à réponses rapides'],
+};
+
+/**
+ * 🔴 Les blocs du scénario EN LIGNE où un contact peut attendre et que ce qui part n'a plus sous le même id (retirés, ou
+ * modifiés et déplacés par une recette, `blocsQuiRetiennentPerdus`) : un contact qui y attend au clic sort du scénario
+ * à son réveil ou à sa réponse. Le récapitulatif le dit ; `null` quand rien n'est perdu. Le constructeur seul, comme
+ * `relever` l'a déjà exigé.
+ */
+async function contactsEnCoursPerdus(deps: DepsMisesEnLigne, tenant: string, scenario: string, graphe: WorkflowGraph): Promise<string | null> {
+  const wf = await deps.scenarios.getById(scenario, tenant);
+  const perdus = wf && wf.rayon === 'general' ? blocsQuiRetiennentPerdus(wf.graph, graphe) : [];
+  if (perdus.length === 0) return null;
+  const parType = new Map<string, number>();
+  for (const n of perdus) parType.set(n.type, (parType.get(n.type) ?? 0) + 1);
+  const detail = [...parType].map(([type, n]) => `${n} ${NOMS_DE_BLOC[type as WorkflowNode['type']]?.[n > 1 ? 1 : 0] ?? type}`).join(', ');
+  const s = perdus.length > 1 ? 's' : '';
+  return `Attention : ${perdus.length} bloc${s} où un contact peut attendre (${detail}) n’${perdus.length > 1 ? 'y sont' : 'y est'} plus sous le même `
+    + `identifiant, retiré${s} ou modifié${s} et déplacé${s} : un contact qui y attend au moment du clic sort du scénario.`;
+}
+
 async function recapitulatifDe(deps: DepsMisesEnLigne, tenant: string, gardees: readonly ActionGardee[]): Promise<string[]> {
   const lignes: string[] = [];
   for (const g of gardees) {
     switch (g.type) {
-      case 'publier':
-        lignes.push(`Le scénario « ${g.nom} » est publié tel qu’il a été préparé (${blocs(g.graphe)}).`);
+      case 'publier': {
+        const perdus = await contactsEnCoursPerdus(deps, tenant, g.scenario, g.graphe);
+        lignes.push(perdus === null
+          ? `Le scénario « ${g.nom} » est publié tel qu’il a été préparé (${blocs(g.graphe)}).`
+          : `Le scénario « ${g.nom} » est publié (${blocs(g.graphe)}). ${perdus}`);
         break;
-      case 'restaurer':
-        lignes.push(`Le scénario « ${g.nom} » revient à sa version ${g.version}, publiée le ${jour(g.publieeLe)} (${blocs(g.graphe)}).`);
+      }
+      case 'restaurer': {
+        const perdus = await contactsEnCoursPerdus(deps, tenant, g.scenario, g.graphe);
+        lignes.push(`Le scénario « ${g.nom} » revient à sa version ${g.version}, publiée le ${jour(g.publieeLe)} (${blocs(g.graphe)}).${perdus === null ? '' : ` ${perdus}`}`);
         break;
+      }
       case 'repondeur':
         lignes.push(`Le scénario « ${g.nom} » répond à qui vous écrit sur WhatsApp sans être déjà pris en charge, au plus une `
           + `fois toutes les ${heures(g.delaiS)} par contact. Aujourd’hui, c’est ${await repondeurActuel(deps, tenant)} qui répond.`);
