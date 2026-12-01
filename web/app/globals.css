@@ -69,6 +69,23 @@ body {
     left: 0;
     top: 0;
     width: 100%;
+    margin: 0 !important;
+  }
+
+  /* Ce qui n'est ni la carte, ni dedans, ni l'un de ses ancêtres quitte le flux. Seulement effacé, il garderait
+     sa hauteur, et la feuille s'allongeait de pages blanches (un tableau d'une demi-page sortait sur deux
+     feuilles, la seconde vide). Les ancêtres, eux, restent en place mais ne portent plus rien d'autre que la
+     carte : ni marge, ni hauteur, ni débordement masqué qui la couperait. */
+  body[data-impression] *:not(.zone-impression):not(.zone-impression *):not(:has(.zone-impression)) {
+    display: none !important;
+  }
+  body[data-impression] :has(.zone-impression) {
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    min-height: 0 !important;
+    height: auto !important;
+    overflow: visible !important;
   }
 
   /* Le bouton qui a déclenché l'impression n'a rien à faire sur la feuille. */
