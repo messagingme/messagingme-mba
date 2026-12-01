@@ -559,7 +559,9 @@ Agent : **Inbox** seule. Menu **Compte** en haut à droite (**toggle langue FR/E
 - ✅ **mini-CRM : moteur de filtres + actions en masse** (2026-07-28) : l'écran Contacts filtre par **tag**
   (possède / ne possède pas, tous ou au moins un), **opt-in**, **nom**, **téléphone** (commence par / contient),
   **valeur de champ** (contient / ne contient pas / vide / rempli / égal) et un contrôle **Email** dédié (rempli /
-  vide / valeur précise), cumulables. On **coche** des contacts (la case d'en-tête coche toute la page affichée) ;
+  vide / valeur précise), cumulables. On **coche** des contacts (la case d'en-tête coche ou décoche la page affichée,
+  et elle seule : en mode « tous les contacts correspondants », décocher une page la RETIRE de la cible sans annuler
+  le reste, 2026-11-30) ;
   si le filtre ramène plus de contacts que l'écran n'en montre, un lien **« Sélectionner les N contacts
   correspondants »** étend la sélection à tout le segment, re-résolu côté serveur au moment d'appliquer l'action
   (les lignes décochées entre-temps restent exclues). La liste montre **20 contacts par page**, les plus récents

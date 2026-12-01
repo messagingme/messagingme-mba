@@ -5,6 +5,32 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-01 : l'audience d'une campagne se lit par pages, et la page se coche d'un geste
+
+Demande de Julien du 2026-11-30 : voir les contacts par pages à l'étape Audience, « comme dans le mini CRM », et
+pouvoir cocher ou décocher une page entière. Plan : `docs/superpowers/plans/2026-11-30-audience-pages-de-contacts.md`.
+Livré en deux commits, `2edbb2d92` (le code) et `d5346cf82` (sa doc et la fiche d'aide), CI vertes job par job.
+
+**Le pied de liste est désormais partagé.** Le mini-CRM avait reçu ses pages le 2026-11-24 ; son pied de liste vivait
+dans `web/app/contacts/page.tsx`. Il est sorti dans `web/components/Pagination.tsx` et sert les deux écrans, même
+échelle (20, 50, 100) et mêmes `data-testid`. Son unique réglage nomme les pas « Page d'avant » et « Page d'après »
+dans l'assistant : « Page suivante » CONTIENT « Suivant », le bouton d'étape voisin, et deux e2e sont tombés en strict
+mode avant la personne qui aurait cliqué à côté.
+
+**Trois défauts fermés avec le lot, qu'aucun compilateur ne voyait.** Tourner une page RECOCHAIT tout, parce que la
+remise à zéro était attachée au chargement : les décochages de la page d'avant repartaient dans la campagne. Elle est
+maintenant attachée à l'ENSEMBLE (espace plus filtres). En mode « tout ce qui correspond », la case d'en-tête vidait
+TOUTE la sélection : elle n'exclut plus que sa page, ce qui vaut aussi pour le mini-CRM, dont l'en-tête lit désormais
+l'état de la page seule. Et la sélection d'un brouillon repris n'est plus élaguée sur la fenêtre affichée, sauf quand
+la page montre tout l'ensemble : sur une page de 20, l'élagage d'hier aurait réduit un brouillon de 200 destinataires
+à ceux de la première page.
+
+**Une mesure au passage.** Le dossier partagé avait 152 commits de retard : la première version du lot a été écrite
+contre un mini-CRM sans pages, et refaite dans une copie à jour. Le réalignement du dossier a suivi, et ses pièges
+sont consignés dans `brain/LEARNINGS.md` (2026-12-01).
+
+**Ce qui reste** : l'essai réel sur la console, espace SANDBOX, que les e2e ne remplacent pas.
+
 ## 2026-12-01 : la faille de cross-spawn dans le npm de l'image, excusée par une exception datée des images
 
 Le job `securite` est devenu rouge sur tous les lots à la fois dans la nuit du 30 novembre au 1er décembre, sans aucun
