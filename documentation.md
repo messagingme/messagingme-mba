@@ -2280,6 +2280,24 @@ Les colonnes citées sont celles dont le comportement dépend. La forme complèt
   le dit sous le critère, l'outil par `reply_complete_since` pour les deux critères qui lisent la réponse ; les clics,
   conservés `TRACKED_CLICKS_RETENTION_DAYS`, le sont depuis leur début. La console ne les offre que sur
   `reponsesCompletesDepuis` de `GET .../contacts/segments`.
+- 🔴 **Les segments enregistrés gardent des FILTRES, jamais une liste de contacts** (spec
+  `docs/superpowers/specs/2026-12-01-segments-enregistres-design.md`). Table `segments_enregistres` (migration 0333) :
+  l'objet `ContactFilters` en JSON sous un nom, partagé par l'espace, unique par espace sans tenir compte de la casse
+  (index `segments_enregistres_nom_idx` sur `(tenant_id, lower(nom))`), `MAX_SEGMENTS_PAR_ESPACE` compté sous un verrou
+  consultatif par espace (`src/crm/segments-enregistres.pg.ts`). Routes `GET|POST /tenants/:tenantId/contacts/segments-enregistres`
+  et `PATCH|DELETE .../:id`, garde admin comme le mini-CRM (`src/http/segments-enregistres.ts`). 🔴 Les filtres passent par
+  `normalizeContactFilters` à l'écriture ET à la lecture, et des filtres vides viseraient tout l'espace, donc : refus
+  d'un jeu qui ne sélectionne personne de précis (`filtresQuiSelectionnent`, `web/lib/partage/contact-filters.ts`, le
+  MÊME prédicat que la cible d'un outil MCP : une exclusion seule ne compte pas) ; refus d'un critère que l'analyseur
+  jetterait (`criteresPerdus` : clé inconnue de ce serveur, valeur non reconnue, filtres de champ perdus), parce que
+  relu sans lui le segment s'élargirait en silence ; à la lecture, ces deux cas rendent le segment `illisible` sans ses
+  filtres, et la console ne l'applique pas. Le composant `SegmentsEnregistres`, en tête de `ContactFilterPanel`, sert
+  donc le mini-CRM et l'audience d'une campagne ; appliquer REMPLACE les filtres posés, et il se cache si la route ne
+  répond pas. Une campagne ne garde pas le segment : elle garde ses filtres et fige sa liste à la création.
+- **« Téléphone commence par » compare au format stocké** : `prefixeE164` (`src/crm/phone.ts`), appelé par
+  `buildContactWhere`, ramène `06` à `+336`, `00…` à `+…`, des chiffres seuls à `+…` ; 🔴 une saisie sans chiffre
+  (`-`, `00`) reste telle quelle, sinon réduite à `''` ou `+` elle deviendrait un `like '%'` sur tout l'espace. Le `0`
+  national prend `+33` quel que soit l'espace (limite au `todo.md`). La saisie reste affichée telle quelle dans la console.
 - 🔴 **Le déclencheur « un champ d'analyse devient » (`analyse_devient`) naît de la copie, jamais d'un balayage.**
   `save` rend la copie faite (ancienne et nouvelle valeurs, lues dans sa transaction), le job d'analyse la passe
   au point de sortie (`AnalyseTerminee`, un type à part de `StoredConversationAnalysis`, contrat de la poussée

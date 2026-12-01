@@ -5,6 +5,38 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-01 : les segments enregistrés du mini CRM
+
+Demande de Julien : enregistrer des filtres plus ou moins complexes (« ceux qui ont commandé et dont le numéro commence
+par 06 ») sous un nom, et les réappliquer dans le mini CRM comme à l'audience d'une campagne. Spec et plan du jour
+(`2026-12-01-segments-enregistres`), livrés en deux lots dans une copie à part de l'arbre partagé, publiés en plomberie.
+
+**Lot 1, le serveur** (`7bed3c0f3`) : migration 0333 (`segments_enregistres`), store, quatre routes admin, et
+`prefixeE164` (« commence par 06 » cherchait le texte tel quel et ne trouvait personne). Tests prouvés dans les deux sens,
+l'intégration sur le banc PGlite (filtre d'espace retiré de `modifier`, plafond desserré : chacun attrapé). Relecture
+sans rouge ; son jaune sérieux, une saisie sans chiffre devenue un joker sur tout l'espace, corrigé dans le lot avec son
+test. La route neuve a demandé son entrée dans `tests/parite/adresses.ts` (`aFaire('B10')`). Déployé en
+`migration=avant` (run 46645852061) : `0333_segments_enregistres.sql ... ok`, seule (la 0332 de la voisine l'était
+déjà). La relecture point par point en base n'a pas pu se faire, le bastion n'acceptant pas l'adresse du poste ce
+jour-là ; la route a répondu 401 sans session (et 404 pour une adresse voisine inexistante).
+
+**Lot 2, l'écran et trois refus de plus** (`da21c6579`) : le composant en tête de `ContactFilterPanel` ; une exclusion
+seule refusée par `filtresQuiSelectionnent`, extrait de `src/mcp/cible.ts` à l'identique ; `criteresPerdus` ; le nom
+compté en caractères. Relecture sans rouge, quatre jaunes du composant corrigés avant le push (double envoi par Entrée,
+bloc qui disparaissait sur un rechargement raté, liste figée sur le segment appliqué, renommage qui pouvait créer), le
+reste au `todo.md`. Écart au design : le brouillon de campagne ne garde pas le nom du segment, ses filtres suffisent.
+Fusionné sur la 7e-2 du CSM poussée entre-temps, l'empreinte de la fiche `importer-mes-contacts` relue et posée.
+
+**Déploiement commun** de `81065cbd0` (run 46654922523, `migration=aucune`), avec la 7e-2 du CSM et le statut des
+vignettes de l'Inbox, après accord écrit des deux sessions : un seul déploiement, un seul clic de Julien. Deux messages
+croisés (« c'est elle qui déploie ») se sont annulés ; la confirmation écrite la plus récente de la session concernée a
+tranché.
+
+**Essai réel, fait au navigateur sur la SANDBOX** : « commence par 06 » et « a écrit dans les 90 jours » (pas de
+boutique, donc pas « a commandé ») : 54 contacts sur 75, tous en `+336` ; enregistré, page rechargée, réappliqué : 54 ;
+à l'audience d'une campagne neuve non lancée : « Tout sélectionner (54) » ; supprimé depuis l'écran, puis le brouillon
+de campagne d'essai supprimé. Reste l'essai avec « a commandé » sur un espace qui a Shopify.
+
 ## 2026-12-01 : CSM virtuel, lot I (B10, livraison 7f-1) : les chiffres de la console depuis Claude
 
 Plan : `docs/superpowers/plans/2026-11-26-csm-lot1-i-reste-du-lot.md`, livraison 7, paragraphe « Pour 7f-1 ». Le premier
