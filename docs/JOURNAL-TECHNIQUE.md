@@ -5,16 +5,6 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
-## 2026-11-30 : l'import CSV dit qu'il tourne, puis qu'il est fait, sans bouton pour le relancer
-
-Demande de Julien : sur un gros fichier, rien ne disait que l'import avançait, puis le bouton « Importer » reprenait la
-main à côté du résultat et invitait à importer deux fois. `CsvImport` a désormais deux écrans de plus : pendant l'appel,
-un écran d'attente (sablier, nombre de lignes, « gardez cette page ouverte ») remplace les colonnes et leur bouton ; à la
-fin, une carte verte « Votre import a été réalisé » porte le compte rendu, sans aucun bouton. Une erreur ramène aux
-colonnes avec son message. La campagne (source « Import fichier ») pivote toujours sur la liste dès la fin. Commit
-`f6996618b`, console seule (Vercel), CI verte ; tenu par `web/e2e/contacts-import-attente.spec.ts`, qui retient la
-réponse de l'import pour voir l'attente, puis la relâche. Pas encore essayé sur un vrai gros fichier.
-
 ## 2026-11-30 : CSM virtuel, lot I (B10, livraison 7d) : les automations depuis Claude, allumées au clic d'un admin
 
 Plan : `docs/superpowers/plans/2026-11-26-csm-lot1-i-reste-du-lot.md`, livraison 7, quatrième de ses sept temps. La 7c
