@@ -21,6 +21,7 @@ import { REVEIL_COURT_MAX_MS, type ReveilCourt } from './reveil-court';
 import { SORTIE_HUMAIN, SORTIE_TIMEOUT } from '../../web/lib/partage/sorties-agent';
 import { SORTIE_FORMULAIRE_REMPLI } from '../../web/lib/partage/sorties-formulaire';
 import { SORTIE_NON_LIVRE } from '../../web/lib/partage/sortie-non-livre';
+import { handleClicLien } from '../../web/lib/partage/sortie-clic-lien';
 import type { AgentTurnJob } from '../agent/turn-job';
 import { MOTIF_DESABONNE, MOTIF_SANS_ACCORD_MARKETING } from '../campaign/guardrails';
 import { CreditWhatsappRefus, CreditWhatsappRefusApresEffets } from '../credit-whatsapp/refus';
@@ -630,6 +631,25 @@ export interface EntrantAvance {
    * par l'appelant : il désigne le parcours visé comme le message cité d'un clic.
    */
   livraison?: { issue: 'livre' | 'non_livre'; bloc: BlocDuMessage };
+  /**
+   * Le contact a clique sur un bouton lien du template envoye par `bloc` (Julien, 2026-11-30) : notre redirection
+   * (`GET /r/:code/:jeton`) a vu le clic passer, et le parcours qui attend sur ce bloc repart par la sortie
+   * « A clique sur le lien » de ce bouton. Comme `livraison`, ce N'EST PAS un message du contact : ni mesure de
+   * reponse, ni transmission a l'agent de Meta, ni remise hors parcours (`signalDeBloc`).
+   */
+  clicLien?: { bloc: BlocDuMessage };
+}
+
+/**
+ * Le BLOC que vise un signal exterieur, quand l'entree n'est pas un message du contact : l'accuse de Meta
+ * (`livraison`) ou le clic sur un bouton lien trace (`clicLien`). `undefined` pour un vrai message.
+ *
+ * UNE SEULE DEFINITION, et toutes les gardes d'`advance` la lisent : « est-ce que ca se mesure comme une reponse ? »,
+ * « est-ce que ca se transmet a l'agent de Meta ? », « est-ce que ca se remet hors parcours ? » ont la meme reponse
+ * pour les deux, et une liste tenue a la main aurait oublie le second signal au premier ajout.
+ */
+function signalDeBloc(entrant: EntrantAvance): BlocDuMessage | undefined {
+  return entrant.livraison?.bloc ?? entrant.clicLien?.bloc;
 }
 
 /** L'entrée réelle d'un message, telle que la remise hors parcours la reçoit (décisions 34 et 35). */
@@ -1821,9 +1841,9 @@ export class WorkflowExecutor {
    * autre chemin) ou une lecture en panne : le comportement d'avant.
    */
   private async blocDuClic(
-    tenantId: string, bouton: string | null, messageCite: string | undefined, livraison?: EntrantAvance['livraison'],
+    tenantId: string, bouton: string | null, messageCite: string | undefined, vise?: BlocDuMessage,
   ): Promise<BlocDuMessage | null> {
-    if (livraison) return livraison.bloc;
+    if (vise) return vise;
     if (bouton === null || messageCite === undefined || !/^(btn:|card:|row:)/.test(bouton)) return null;
     return this.deps.blocDuMessage(tenantId, messageCite).catch(() => null);
   }
@@ -2347,6 +2367,56 @@ export class WorkflowExecutor {
     return true;
   }
 
+  /**
+   * Le contact a clique sur un bouton LIEN trace du template qu'un bloc lui a envoye (Julien, 2026-11-30) : le parcours
+   * qui attend sur ce bloc repart par la sortie « A clique sur le lien » de CE bouton.
+   *
+   * Un bouton lien ne renvoie rien a WhatsApp, donc sans cette reprise le parcours attend un message ecrit qui ne
+   * viendra pas. Notre redirection est le seul endroit ou le clic se sait : elle connait le contact (le jeton de
+   * l'adresse) et le rang du bouton (la ligne du lien trace).
+   *
+   * `false` quand rien n'est fait, et chaque cas est voulu :
+   *  - aucun parcours de ce contact n'attend sur un bloc template (il a avance, il est clos) ;
+   *  - le bloc qui attend n'envoie pas CE modele-la : le clic vient d'un message qui portait un AUTRE modele ;
+   *  - la sortie n'est pas branchee : c'est le comportement d'avant, le parcours continue d'attendre une reponse ecrite ;
+   *  - le fil est a un operateur ou a l'agent de Meta (meme garde que `templateNonLivre`).
+   *
+   * Rejeu sans effet : l'identifiant synthetique `clic:<code>` est deduplique par `lastMessageId`. Un contact qui
+   * recliquerait APRES que le parcours soit revenu sur ce meme bloc sans aucune autre avance entre-temps (une boucle
+   * du bloc sur lui-meme) serait ignore ; tout autre chemin pose un autre identifiant au passage.
+   */
+  async lienTraceClique(
+    tenantId: string, waId: string, code: string,
+    cible: { templateName: string; langue: string; cardIndex: number | null; buttonIndex: number },
+  ): Promise<boolean> {
+    const attente = await this.runEnAttenteSur(tenantId, waId, 'template');
+    if (!attente) return false;
+    const { run, graph, node } = attente;
+    /**
+     * Le bloc doit envoyer CE modele : sinon un clic sur le lien d'un message qui portait autre chose ferait avancer un
+     * parcours qui attend tout autre chose, et le contact recevrait une suite qui ne repond pas a son geste.
+     *
+     * 🔴 CE QUE CETTE GARDE NE SAIT PAS, ET C'EST UNE DECISION. Un code de lien trace est alloue par (espace, modele,
+     * langue, carte, rang) et REUTILISE a chaque envoi : il ne porte aucune trace du message. Un contact qui remonte
+     * son fil et appuie sur le bouton d'un envoi PLUS ANCIEN du meme modele (une campagne de lundi, par exemple) fait
+     * donc avancer le parcours qui attend aujourd'hui sur ce bloc. On l'accepte : son geste porte sur le meme contenu,
+     * et la parade des reponses rapides (`messageCite`, `blocDuClic`) est hors de portee ici, faute d'identifiant de
+     * message dans `tracked_links`. `tests/workflow-template-clic-lien.test.ts` epingle ce comportement, pour qu'il
+     * reste un choix et pas un oubli.
+     */
+    const nom = typeof node.data.templateName === 'string' ? node.data.templateName.trim() : '';
+    const langue = String(node.data.language ?? 'fr');
+    if (nom !== cible.templateName || langue !== cible.langue) return false;
+    const handle = handleClicLien(cible.cardIndex, cible.buttonIndex);
+    if (!nextNodeByHandle(graph, node.id, handle)) return false;
+    if (run.evenement === null && !(await this.deps.mayAct(tenantId, waId))) return false;
+    // eslint-disable-next-line no-console
+    console.log(`workflow ${run.workflowId}: ${waId} a clique sur le lien ${code} du bloc ${node.id}, le parcours prend « ${handle} »`);
+    await this.advance(tenantId, waId, `clic:${code}`, handle, 'whatsapp',
+      { reaction: false, clicLien: { bloc: { workflowId: run.workflowId, nodeId: node.id } } });
+    return true;
+  }
+
   /** Le template `bloc` sur lequel un parcours de ce contact attend, quand sa sortie « En cas d'échec » est branchée. */
   private async templateQuiAttend(tenantId: string, waId: string, bloc: BlocDuMessage): Promise<{ run: WorkflowRunRow; node: WorkflowNode } | null> {
     const run = await this.deps.runs.findWaitingSurBloc(tenantId, waId, bloc.workflowId, bloc.nodeId);
@@ -2507,22 +2577,23 @@ export class WorkflowExecutor {
   ): Promise<boolean | void> {
     const leDernier = await this.deps.runs.findWaitingByWaId(tenantId, waId);
     // Un accusé n'est pas un message du contact : sans parcours qui attend, il n'a rien à remettre.
-    if (!leDernier && entrant.livraison) return false;
+    if (!leDernier && signalDeBloc(entrant)) return false;
     if (!leDernier) return this.pendantUneAttente(tenantId, waId, messageId, canalRetour, entrant);
     // Lot 4 : deux parcours peuvent attendre ce contact (un parcours d'événement et un ordinaire qui coexiste, décision 21) ;
     // un clic va au parcours qui attend sur le bloc du message qu'il cite, sinon au plus récent. Le bloc cité est lu UNE fois.
-    const blocCite = await this.blocDuClic(tenantId, boutonRecu, entrant.messageCite, entrant.livraison);
+    const blocCite = await this.blocDuClic(tenantId, boutonRecu, entrant.messageCite, signalDeBloc(entrant));
     const run = await this.parcoursDuClic(tenantId, waId, leDernier, blocCite);
     if (run.lastMessageId === messageId) return; // dédup at-least-once
     // Un accusé ne fait avancer que le parcours qui attend sur le bloc qui a envoyé le message, jamais le plus récent à défaut.
-    if (entrant.livraison && (run.workflowId !== entrant.livraison.bloc.workflowId || run.currentNode !== entrant.livraison.bloc.nodeId)) return false;
+    const vise = signalDeBloc(entrant);
+    if (vise && (run.workflowId !== vise.workflowId || run.currentNode !== vise.nodeId)) return false;
     /**
      * 🔴 DÉCISION 34 (Julien, 2026-11-19) : le clic qui n'est pas pour ce parcours d'événement ne prend aucune de ses
      * branches. Un robot qui coexiste avec lui (agent IA, scénario répondeur, application) y répond, et le parcours continue
      * d'attendre ; l'agent de Meta ou l'équipe ne partagent pas le fil : le parcours s'arrête d'abord, par son origine,
      * puis le clic revient à la remise (`false`), qui le leur donne. Jamais avalé sans réponse.
      */
-    if (run.evenement !== null && !entrant.livraison && this.clicPasPourLeParcours(run, blocCite, entrant.messageCite)) {
+    if (run.evenement !== null && !signalDeBloc(entrant) && this.clicPasPourLeParcours(run, blocCite, entrant.messageCite)) {
       if ((await this.deps.remettreLeClicHorsParcours(tenantId, waId, messageId, entreeReelle(entrant))) === 'confie') {
         // eslint-disable-next-line no-console
         console.log(`workflow ${run.workflowId}: clic « ${boutonRecu ?? 'null'} » hors du parcours d’événement ${run.id} (bloc ${blocCite?.nodeId ?? '?'}) : confié au répondeur, le parcours attend`);
@@ -2596,7 +2667,7 @@ export class WorkflowExecutor {
         console.log(`workflow ${run.workflowId}: parcours d’événement ${run.id} plus voulu pour ${waId}, clos`);
         await this.cloreSessionDuRun(tenantId, run.id, 'erreur');
         await ecrire({ currentNode: null, status: 'done', lastMessageId: messageId });
-        const unMessage = boutonRecu === null && canalRetour === 'whatsapp' && !entrant.reaction && !entrant.livraison;
+        const unMessage = boutonRecu === null && canalRetour === 'whatsapp' && !entrant.reaction && !signalDeBloc(entrant);
         // Lot 5 (jaune de 4a) : un texte transmis à l'agent est pris (true) ; un clic, jamais transmis, va à la remise
         // (false), qui le donne au répondeur ou à l'agent au lieu de le laisser sans réponse.
         const aNous = await this.deps.mayAct(tenantId, waId);
@@ -2659,7 +2730,7 @@ export class WorkflowExecutor {
     // Un STOP écrit (la règle même qui désabonne, `estDemandeArret`, sur un message texte seulement) se mesure sous
     // `MESURE_STOP` : compté dans « A répondu (sans cliquer) », un refus passait pour un engagement (Julien, 2026-11-26).
     const pieceAcceptee = courant?.type === 'question' && !sortieAgent ? pieceAttendue(courant, entrant) : null;
-    if (run.currentNode && courant?.type !== 'rcs_message' && !sortieAgent && !entrant.livraison) {
+    if (run.currentNode && courant?.type !== 'rcs_message' && !sortieAgent && !signalDeBloc(entrant)) {
       const aClique = typeof buttonPayload === 'string' && buttonPayload !== '';
       await this.mesurer(
         tenantId, run.workflowId, run.currentNode, waId,
@@ -2750,7 +2821,7 @@ export class WorkflowExecutor {
         ? (entrant.formulaire === true ? SORTIE_FORMULAIRE_REMPLI : null)
         : pieceAcceptee !== null ? SORTIE_FICHIER : buttonPayload;
     // L'échec de livraison d'un template ne retombe JAMAIS sur la suite libre : sans sa sortie, le parcours s'arrête.
-    const sortieTypee = entrant.livraison?.issue === 'non_livre' || (graph && run.currentNode
+    const sortieTypee = entrant.livraison?.issue === 'non_livre' || entrant.clicLien !== undefined || (graph && run.currentNode
       ? graph.edges.some((e) => e.source === run.currentNode && (e.sourceHandle === 'sent' || e.sourceHandle === 'unreachable'))
       : false);
     const next = graph && run.currentNode
@@ -2785,7 +2856,7 @@ export class WorkflowExecutor {
         // (a) : son message part aussi chez l'agent de Meta, qui y répond. Seulement un vrai message WhatsApp :
         // cette branche reçoit aussi des réactions et des rapports RCS, qui ne sont pas des messages du client. Une
         // réaction se reconnaît à son type : une réaction sans identifiant de message visé n'a pas de `buttonPayload`.
-        const unMessage = buttonPayload === null && canalRetour === 'whatsapp' && !entrant.reaction && !entrant.livraison;
+        const unMessage = buttonPayload === null && canalRetour === 'whatsapp' && !entrant.reaction && !signalDeBloc(entrant);
         await this.rendreLaMainAMba(tenantId, waId, unMessage ? { transmettre: messageId } : {});
       }
       return;
@@ -2813,7 +2884,7 @@ export class WorkflowExecutor {
         // conditions que plus bas, saisie recueillie comprise).
         if (!(await ecrire({ currentNode: null, status: 'done', lastMessageId: messageId }))) return;
         const aLuLaSaisie = aRecueilliLaSaisie(graph, actions);
-        const unMessage = buttonPayload === null && canalRetour === 'whatsapp' && !entrant.reaction && !aLuLaSaisie && !entrant.livraison;
+        const unMessage = buttonPayload === null && canalRetour === 'whatsapp' && !entrant.reaction && !aLuLaSaisie && !signalDeBloc(entrant);
         await this.rendreLaMainAMba(tenantId, waId, unMessage ? { transmettre: messageId } : {});
         return;
       }
@@ -2842,9 +2913,13 @@ export class WorkflowExecutor {
      * un autre traitement tient le parcours, et sauter en démarrerait un second. Le message qui a déclenché le saut naît
      * déjà reçu dans le parcours d'arrivée (sa redélivrance par Meta n'y serait pas prise pour une réponse). La preuve
      * de fenêtre : un vrai message WhatsApp du contact, sinon (sortie d'agent, retour RCS, réaction) l'état réel.
+     * 🔴 Un SIGNAL de bloc n'en est pas un (2026-11-30) : ni l'accusé de Meta, ni le clic sur un lien tracé n'envoient
+     * quoi que ce soit à WhatsApp, donc aucun des deux ne rouvre la fenêtre de service. Les prendre pour une preuve
+     * faisait partir le premier message du scénario d'arrivée hors fenêtre, refusé en 131047, là où `isWindowOpen`
+     * l'aurait retenu.
      */
     if (rest.status === 'aller_a' && ecrit) {
-      const prouvee = canalRetour === 'whatsapp' && !sortieAgent && !entrant.reaction;
+      const prouvee = canalRetour === 'whatsapp' && !sortieAgent && !entrant.reaction && signalDeBloc(entrant) === undefined;
       await this.sauter('aller_a', tenantId, { waId, contactId: run.contactId ?? null },
         { workflowId: run.workflowId, graph, noeudId: rest.nodeId, runId: run.id }, rest.cible,
         {

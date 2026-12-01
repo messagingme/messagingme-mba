@@ -1,7 +1,7 @@
 ---
 ecran: automations
 source_section: Automation (menu « Scénario » > Automation > Autres) | Rappels avant ou après une date (menu « Scénario » > Automation > Autres) | Automatisations (menu « Scénario », ex-« Flow »)
-source_empreinte: c65a61 | 08adbf | 6ea74e
+source_empreinte: c65a61 | 08adbf | 4ac801
 ---
 # Lancer un scénario tout seul, sans campagne
 

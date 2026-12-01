@@ -16,6 +16,7 @@
 
 import { SORTIE_FICHIER } from './partage/question-piece';
 import { SORTIE_ENSUITE } from './partage/sortie-ensuite';
+import { handleClicLien } from './partage/sortie-clic-lien';
 
 /** Le nom de la poignée de sortie libre, CÔTÉ CANEVAS uniquement. Jamais enregistré. */
 export const SORTIE_LIBRE = 'libre';
@@ -86,6 +87,19 @@ export function sortiesDeBoutons(data: { templateButtons?: unknown; templateCard
   }
   const boutons = Array.isArray(data.templateButtons) ? (data.templateButtons as Array<{ type?: unknown; text?: unknown }>) : [];
   return boutons.flatMap((b, i) => (b?.type === 'QUICK_REPLY' ? [{ poignee: `btn:${i}`, texte: String(b.text ?? '') }] : []));
+}
+
+/**
+ * Les sorties « A cliqué sur le lien » d'un bloc template : un bouton URL du template lui-même, à son rang parmi TOUS
+ * ses boutons (celui de Meta, donc celui de `tracked_links`). Les boutons de carousel en sont absents, comme à l'écran.
+ *
+ * 🔴 Même forme que `sortiesDeBoutons` pour que `flechesSuivantLesBoutons` les traite SANS UNE LIGNE DE PLUS : une
+ * flèche de clic suit son bouton par le texte quand le modèle change, et disparaît avec lui. Une seconde mécanique
+ * aurait fini par diverger de la première.
+ */
+export function sortiesDeClicLien(data: { templateButtons?: unknown }): SortieDeBouton[] {
+  const boutons = Array.isArray(data.templateButtons) ? (data.templateButtons as Array<{ type?: unknown; text?: unknown }>) : [];
+  return boutons.flatMap((b, i) => (b?.type === 'URL' ? [{ poignee: handleClicLien(null, i), texte: String(b.text ?? '') }] : []));
 }
 
 /**

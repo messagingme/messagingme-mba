@@ -2811,6 +2811,16 @@ async function main(): Promise<void> {
       liens: trackedLinkStore,
       // Le clic attribué devient un signal. L'espace vient du lien, comme pour le clic.
       signalerClic: (tenant, contactId, code) => emetteur.emettreSignal(tenant, signalDuClic(contactId, code)),
+      /**
+       * La sortie « A clique sur le lien » d'un bloc de scenario (2026-11-30) : le clic fait repartir le parcours qui
+       * attend sur le bloc. Le numero WhatsApp vient de la fiche (`waIdOfContact`, la regle de routage de reference) :
+       * la redirection ne connait que l'identifiant du contact, porte par le jeton de l'adresse. Fiche masquee ou sans
+       * numero -> rien a reveiller, et `advance` n'est pas appele.
+       */
+      reveillerSurClic: async (tenant, contactId, code, cible) => {
+        const waId = await contactStore.waIdOfContact(tenant, contactId);
+        return waId === null ? false : workflowRuntime.executor.lienTraceClique(tenant, waId, code, cible);
+      },
       // Le signal part après le 302 : l'arrêt de cette copie l'attend avant de fermer la file.
       enVol: travauxEnVol,
     },

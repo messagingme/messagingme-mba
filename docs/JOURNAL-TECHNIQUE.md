@@ -5,6 +5,74 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-01 : la sortie « A cliqué sur le lien » du bloc template, et la sortie écrite qui manquait à l'écran
+
+**Ce que Julien a vu.** Un scénario qui envoie un template à bouton « lien » (« Réservez votre escapade ») n'offrait, sur
+le bloc, qu'une sortie « En cas d'échec » et un point muet sous le bloc. Sa phrase : « quand le client va tout faire sauf
+appuyer sur le bouton !! il faut que je le prévoie ». Puis, une fois la première moitié livrée : « tu n'es pas capable de
+savoir combien de personnes ont appuyé sur le bouton lien ? »
+
+**Ce qui était déjà vrai, et que l'écran ne disait pas.** Le moteur retient le parcours sur un bloc template dès qu'un
+bouton porte un libellé, LIEN COMPRIS (`etapeOffreUnChoix` compte tous les boutons non vides, vérifié dans
+`tests/workflow-choix-controle.test.ts`). La seule façon d'en repartir était donc que le contact ÉCRIVE, par l'arête
+libre, c'est-à-dire le point sous le bloc, dont l'infobulle disait « Tirer une flèche ». La capacité existait, elle était
+invisible. Premier commit (999163bd6) : le bloc nomme cette sortie « Toute autre réponse » quand aucun de ses boutons
+n'est une réponse rapide, avec la MÊME poignée (`SORTIE_LIBRE`), donc sans toucher une seule arête en base. La condition
+d'affichage est DÉRIVÉE de celle du moteur par `tests/web-workflow-sorties.test.ts`.
+
+**Ce qui manquait vraiment.** Le clic sur le bouton lien était MESURÉ (tout bouton URL d'un modèle créé dans la console
+est tracé à la soumission, `boutonsTracables`, et « a cliqué sur le lien » est une mesure de bloc dans Analytics > Mes
+tableaux) mais il ne faisait AVANCER personne. C'était le vrai trou, et c'est ce lot : une sortie par bouton lien
+(`clic:btn:<i>`), que la redirection emprunte.
+
+**Le mécanisme, copié sur « En cas d'échec ».** `GET /r/:code/:jeton` est le seul endroit où le clic se sait : il
+connaît le contact (le jeton de l'adresse) et le rang du bouton (la ligne du lien tracé, `getByCode` rend désormais la
+langue, le rang et `avec_jeton` sur la même requête). Il appelle `reveillerSurClic`, câblé sur
+`WorkflowExecutor.lienTraceClique`, qui ne fait repartir le parcours que si son bloc envoie CE modèle dans CETTE langue
+et que la sortie de CE rang est branchée.
+
+**Les deux décisions de conception.**
+- Un clic n'est pas un message du contact, exactement comme un accusé de Meta. Les huit gardes d'`advance` qui lisaient
+  `entrant.livraison` lisent maintenant `signalDeBloc`, UNE définition pour les deux signaux.
+- `estSortieDUnSignal` remplace la comparaison à `SORTIE_NON_LIVRE` dans `nextNode` et `nextNodeHorsTimeout` : une
+  sortie de signal ne doit JAMAIS être prise pour une suite. Vérifié par mutation, dans les deux sens.
+
+**Le risque numéro un, fermé.** Meta ouvre CHAQUE bouton URL pendant la revue d'un modèle : un préfetch qui réveillerait
+les parcours les ferait tous avancer tout seuls. Le réveil est posé à l'intérieur de la garde `estClicAutomatique` qui
+existait déjà pour le comptage, et un test le tient.
+
+**Trois rouges trouvés par la relecture, tous corrigés avant la mise en ligne.** L'analyse de fenêtre croyait qu'un clic
+rouvre les 24 h (`SORTIES_SANS_REPONSE` était une liste de littéraux, et la poignée du clic porte un rang) : le builder
+se taisait et le message rapide branché derrière partait pour être refusé en 131047, à chaque clic. Un « Aller à » pris
+par un clic partait en croyant la fenêtre ouverte sans la lire, trou qui existait DÉJÀ pour l'accusé de Meta, réparé
+pour les deux par la même clause. Et la garde ne sait pas de quel envoi vient un clic (un code est réutilisé d'un envoi
+à l'autre) : décision écrite et épinglée par un test, au lieu d'être affirmée à tort.
+
+**Ce que le lot ne fait pas, délibérément.** L'écran ne propose pas la sortie sur un bouton de carte de carousel (et le
+jeton y manquerait aussi). Un modèle importé depuis Meta n'est pas tracé : sa sortie ne partira jamais, ce que la fiche
+d'aide dit en toutes lettres. Un scénario qui porte cette sortie est indescriptible pour `get_scenario`, et le refus le
+dit par son nom ; `si_clic` dans la recette est au backlog.
+
+**🔴 LE PREMIER PUSH N'A RIEN EMPORTÉ, ET C'EST LA LEÇON DU JOUR.** Le commit ae2bf2d81, construit en plomberie depuis
+un patch `git diff` SANS `--binary`, portait des images `.webp` d'un lot voisin présentes dans la copie : `git apply
+--cached --3way` a échoué sur elles (« cannot apply binary patch without full index line ») et n'a presque rien appliqué.
+Le commit poussé ne contenait que trois fichiers de doc, et il ANNULAIT le commit de doc du voisin, son parent. Deux
+fautes de méthode, pas de code : la sortie de `git apply` a été comptée (`grep -c`) au lieu d'être lue, et le contrôle
+d'après (`git diff --name-only ... | grep -cvE '<mes chemins>'`) rend 0 aussi bien pour « aucun intrus » que pour
+« aucun fichier du tout ». Un contrôle de publication doit vérifier que le diff n'est pas VIDE et que le code attendu
+est DANS l'arbre (`git cat-file -p <arbre>:<fichier> | grep <symbole>`), avant le push. C'est la session voisine qui l'a
+vu et signalé.
+
+## 2026-11-30 : l'import CSV dit qu'il tourne, puis qu'il est fait, sans bouton pour le relancer
+
+Demande de Julien : sur un gros fichier, rien ne disait que l'import avançait, puis le bouton « Importer » reprenait la
+main à côté du résultat et invitait à importer deux fois. `CsvImport` a désormais deux écrans de plus : pendant l'appel,
+un écran d'attente (sablier, nombre de lignes, « gardez cette page ouverte ») remplace les colonnes et leur bouton ; à la
+fin, une carte verte « Votre import a été réalisé » porte le compte rendu, sans aucun bouton. Une erreur ramène aux
+colonnes avec son message. La campagne (source « Import fichier ») pivote toujours sur la liste dès la fin. Commit
+`f6996618b`, console seule (Vercel), CI verte ; tenu par `web/e2e/contacts-import-attente.spec.ts`, qui retient la
+réponse de l'import pour voir l'attente, puis la relâche. Pas encore essayé sur un vrai gros fichier.
+
 ## 2026-11-30 : CSM virtuel, lot I (B10, livraison 7d) : les automations depuis Claude, allumées au clic d'un admin
 
 Plan : `docs/superpowers/plans/2026-11-26-csm-lot1-i-reste-du-lot.md`, livraison 7, quatrième de ses sept temps. La 7c

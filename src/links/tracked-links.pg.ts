@@ -33,6 +33,20 @@ export interface LienTrace extends CibleLien {
 export interface DestinationLien {
   tenantId: string;
   destination: string;
+  /**
+   * Le bouton d'ou vient le clic, dans la numerotation de Meta, et la langue du modele : la sortie « A cliqué sur le
+   * lien » d'un bloc de scenario se nomme sur ce rang, et le parcours ne repart que si son bloc envoie CE modele-la
+   * (`WorkflowExecutor.lienTraceClique`). Lus sur la meme ligne que la destination : aucune requete de plus sur le
+   * chemin d'un clic. `null` pour un lien de message RCS (ni modele, ni langue, ni rang).
+   */
+  langue: string | null;
+  cardIndex: number | null;
+  buttonIndex: number | null;
+  /**
+   * L'adresse chez Meta porte-t-elle le jeton du destinataire ? Sans lui, le clic est compte mais n'identifie
+   * personne : aucun parcours ne peut en repartir, et la sortie du bloc resterait muette.
+   */
+  avecJeton: boolean;
   /** Le modèle WhatsApp du lien (`null` pour un message RCS) : la campagne de nos UTM (plan 2026-10-28, tâche 6a). */
   modele: string | null;
   /** L'espace a une boutique Shopify branchée : alors seulement, la redirection porte nos UTM. */
@@ -122,14 +136,22 @@ export class PgTrackedLinkStore {
    * livrés, et un lien qui marche sans être mesuré vaut mieux qu'un lien mort.
    */
   async getByCode(code: string): Promise<DestinationLien | null> {
-    const res = await this.pool.query<{ tenant_id: string; destination: string; template_name: string | null; boutique: boolean }>(
-      `select l.tenant_id, l.destination, l.template_name,
+    const res = await this.pool.query<{
+      tenant_id: string; destination: string; template_name: string | null; boutique: boolean;
+      template_language: string | null; card_index: number | null; button_index: number | null; avec_jeton: boolean;
+    }>(
+      `select l.tenant_id, l.destination, l.template_name, l.template_language, l.card_index, l.button_index, l.avec_jeton,
               exists (select 1 from shopify_boutiques b where b.tenant_id = l.tenant_id and b.etat = 'connectee') as boutique
          from tracked_links l where l.code = lower($1)`,
       [code],
     );
     const r = res.rows[0];
-    return r ? { tenantId: r.tenant_id, destination: r.destination, modele: r.template_name, boutique: r.boutique } : null;
+    return r
+      ? {
+        tenantId: r.tenant_id, destination: r.destination, modele: r.template_name, boutique: r.boutique,
+        langue: r.template_language, cardIndex: r.card_index, buttonIndex: r.button_index, avecJeton: r.avec_jeton === true,
+      }
+      : null;
   }
 
   /**

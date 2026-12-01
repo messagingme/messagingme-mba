@@ -17,6 +17,7 @@
  */
 import { sortiesDeCondition, SORTIE_SINON } from './condition-familles';
 import { SORTIE_NON_LIVRE } from './partage/sortie-non-livre';
+import { estSortieClicLien } from './partage/sortie-clic-lien';
 import { blocDuCode as blocDuCodePartage, cibleDuSaut, entreeDuGraphe, scannerOuverture } from './partage/ouverture-scenario';
 import type { AnalyseOuverture } from './partage/ouverture-scenario';
 
@@ -271,8 +272,11 @@ export function waitBeforeSessionMessage(graph: GraphLike): WaitThenSession | nu
     if (node.type === 'template') {
       // Miroir du serveur (`explorerLesAttentes`) : la sortie de réponse remet le compteur à zéro ; la sortie « Pas de
       // réponse » relève de l'analyse de fenêtre (`./fenetre-console.ts`), qui prévient sans refuser. « En cas d'échec »
-      // n'est pas une réponse non plus (le serveur l'exclut de `nextNodeHorsTimeout`).
-      const reponse = graph.edges.find((x) => x.source === id && x.sourceHandle !== 'timeout' && x.sourceHandle !== SORTIE_NON_LIVRE)?.target ?? null;
+      // n'est pas une réponse non plus (le serveur l'exclut de `nextNodeHorsTimeout`), ni « A cliqué sur le lien »
+      // (2026-11-30) : le serveur les exclut tous les deux par `estSortieDUnSignal`, et ce miroir doit suivre, sinon
+      // l'écran dit oui là où le serveur dit non.
+      const reponse = graph.edges.find((x) => x.source === id && x.sourceHandle !== 'timeout'
+        && x.sourceHandle !== SORTIE_NON_LIVRE && !estSortieClicLien(x.sourceHandle))?.target ?? null;
       if (reponse) pile.push({ id: reponse, cumul: 0, dernierWait: null });
       continue;
     }

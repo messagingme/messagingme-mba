@@ -2,7 +2,7 @@
 description: Le bloc Extraire du JSON d'un scénario WhatsApp : lire des valeurs dans la réponse d'un Appel API et les ranger dans des champs.
 ecran: workflows
 source_section: Automatisations (menu « Scénario », ex-« Flow »)
-source_empreinte: 6ea74e
+source_empreinte: 4ac801
 publique: oui
 rubrique: construire-un-scenario
 rang: 17

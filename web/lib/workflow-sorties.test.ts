@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { flechesSuivantLesBoutons, sortiesDeBoutons, SORTIE_PAS_DE_REPONSE } from './workflow-sorties';
+import { flechesSuivantLesBoutons, sortiesDeBoutons, sortiesDeClicLien, SORTIE_PAS_DE_REPONSE } from './workflow-sorties';
 
 /**
  * Les flèches des boutons d'un bloc template quand son template change (menu « Scénario », lot 3) : écrit depuis le
@@ -9,6 +9,45 @@ import { flechesSuivantLesBoutons, sortiesDeBoutons, SORTIE_PAS_DE_REPONSE } fro
 const qr = (text: string) => ({ type: 'QUICK_REPLY', text });
 const lien = (text: string) => ({ type: 'URL', text, url: 'https://x.fr' });
 const fleche = (sourceHandle: string | undefined, target: string) => ({ id: `${sourceHandle ?? 'libre'}-${target}`, source: 'n1', target, sourceHandle });
+
+/**
+ * Les sorties « A cliqué sur le lien » (Julien, 2026-11-30) : un bouton URL du template, à son rang chez Meta. Rendues
+ * dans la MÊME forme que les sorties de boutons, pour que `flechesSuivantLesBoutons` les suive sans une ligne de plus.
+ */
+describe('sortiesDeClicLien', () => {
+  it('🔴 les boutons lien, au rang de META, pas au rang parmi les seuls liens', () => {
+    // Le rang voyage jusqu'à `tracked_links` : décalé, le clic du second lien prendrait la branche du premier.
+    expect(sortiesDeClicLien({ templateButtons: [qr('Oui'), lien('Voir'), lien('Acheter')] })).toEqual([
+      { poignee: 'clic:btn:1', texte: 'Voir' }, { poignee: 'clic:btn:2', texte: 'Acheter' },
+    ]);
+  });
+
+  it('🔴 son espace de noms ne croise JAMAIS celui des réponses rapides', () => {
+    const boutons = { templateButtons: [lien('Voir'), qr('Oui')] };
+    const poignees = [...sortiesDeBoutons(boutons), ...sortiesDeClicLien(boutons)].map((x) => x.poignee);
+    expect(new Set(poignees).size).toBe(poignees.length);
+  });
+
+  it('un bouton formulaire n’en est pas une : rien à suivre, il n’a pas d’adresse', () => {
+    expect(sortiesDeClicLien({ templateButtons: [{ type: 'FLOW', text: 'Formulaire' }] })).toEqual([]);
+  });
+
+  it('des données anciennes ou mal formées ne font rien tomber', () => {
+    expect(sortiesDeClicLien({})).toEqual([]);
+    expect(sortiesDeClicLien({ templateButtons: 'x' })).toEqual([]);
+  });
+
+  it('🔴 un lien retiré du modèle emporte sa flèche, et celle qui reste suit SON bouton', () => {
+    // Même mécanique que les réponses rapides : sans elle, l'arête resterait en base, invisible, et un clic sur le
+    // bouton qui a pris sa place suivrait une branche écrite pour un autre.
+    const avant = sortiesDeClicLien({ templateButtons: [lien('Voir'), lien('Acheter')] });
+    const apres = sortiesDeClicLien({ templateButtons: [lien('Acheter')] });
+    const edges = [fleche('clic:btn:0', 'a'), fleche('clic:btn:1', 'b'), fleche(undefined, 'libre')];
+    expect(flechesSuivantLesBoutons(edges, 'n1', avant, apres).map((e) => [e.sourceHandle, e.target])).toEqual([
+      ['clic:btn:0', 'b'], [undefined, 'libre'],
+    ]);
+  });
+});
 
 describe('sortiesDeBoutons', () => {
   it('les réponses rapides, à leur rang parmi TOUS les boutons (le canevas compte aussi les liens)', () => {

@@ -560,6 +560,28 @@ de campagne des relances AVANT d'envoyer (`cederAuScenario`), un parcours ordina
 fait rien. Un refus SYNCHRONE de Meta (erreur de réglage) ne la prend pas. L'outil d'un agent refuse d'envoyer seul un
 tel template (`blocSeul`), et la recette d'un scénario l'écrit `si_echec`.
 
+🔴 **La sortie « A cliqué sur le lien » d'un template (poignées `clic:btn:<i>`, `web/lib/partage/sortie-clic-lien.ts`)
+n'est prise QUE par notre redirection.** Un bouton lien ne renvoie rien à WhatsApp : le parcours qui attend sur le bloc
+n'en repartait que si le contact ÉCRIVAIT (l'arête libre), et le cas « il fait tout sauf appuyer sur le bouton » n'était
+ni visible ni prévu. `GET /r/:code/:jeton` (`src/http/links.ts`), seul endroit où le clic se sait, appelle
+`reveillerSurClic`, câblé sur `WorkflowExecutor.lienTraceClique` : le numéro vient de la fiche (`waIdOfContact`), le
+modèle et le RANG du bouton de la ligne du lien tracé (`getByCode`). Le parcours ne repart que si son bloc envoie CE
+modèle dans CETTE langue, et que la sortie de CE rang est branchée ; sinon rien, et c'est le comportement d'avant.
+Comme l'accusé de Meta, un clic n'est PAS un message du contact : `signalDeBloc` (une seule définition, lue par toutes
+les gardes d'`advance`) lui retire la mesure de réponse, la transmission à l'agent de Meta et la remise hors parcours.
+Un clic de robot ne réveille rien (`estClicAutomatique` : Meta clique chaque bouton pendant la revue du modèle, et un
+préfetch ferait avancer tous les parcours tout seuls) ; un clic anonyme non plus (sans jeton, on ne sait pas de qui il
+vient) ; un lien de message RCS non plus (ni modèle, ni rang). `estSortieDUnSignal` tient la règle commune : ni
+`nextNode` ni `nextNodeHorsTimeout` n'empruntent jamais ces sorties. ⚠️ Elle suppose un lien que NOUS suivons : un
+modèle créé dans la console l'est toujours (chaque bouton URL est tracé à la soumission, `boutonsTracables`), un modèle
+importé de Meta garde son adresse figée chez lui et sa sortie ne partira jamais. ⚠️ L'écran ne la propose pas sur un
+bouton de carte de carousel, que le moteur sait pourtant router (et le jeton y manquerait aussi : `estAttribuable`
+refuse un bouton de carte). ⚠️ **Le clic ne dit pas de QUEL envoi il vient**, et c'est assumé : un code est alloué par
+(espace, modèle, langue, carte, rang) et réutilisé à chaque envoi, donc un contact qui remonte son fil et appuie sur le
+bouton d'un envoi plus ancien du même modèle fait avancer le parcours qui attend aujourd'hui sur ce bloc. La parade des
+réponses rapides (`messageCite`, `blocDuClic`) est hors de portée faute d'identifiant de message dans `tracked_links` ;
+`tests/workflow-template-clic-lien.test.ts` épingle la décision.
+
 🔴 **La reprise d'une échéance réserve le tour, comme `advance`.** La réclamation du balayage ne pose qu'un bail sur
 `resume_at` et le parcours reste `waiting` : sans réservation, une réponse du contact arrivée pendant que le lot attend
 sa reprise passait par `advance`, puis la reprise rejouait l'instantané réclamé et envoyait la relance EN PLUS de la

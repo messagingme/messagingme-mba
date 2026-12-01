@@ -2,7 +2,7 @@
 description: Le bloc Envoi template d'un scénario WhatsApp : choisir le template approuvé, relier ses variables, ses boutons et ce qui suit.
 ecran: workflows
 source_section: Automatisations (menu « Scénario », ex-« Flow ») | Écrire un template depuis un scénario
-source_empreinte: 6ea74e | 560aee
+source_empreinte: 4ac801 | 560aee
 publique: oui
 rubrique: construire-un-scenario
 rang: 2
@@ -36,7 +36,12 @@ contact, la date du jour ou un texte fixe.
 **3. Relier chaque bouton de réponse.** Chaque réponse rapide du template devient un point à droite du bloc : tirez
 une flèche vers le bloc qui suit.
 
-- Les boutons de lien ou de formulaire n'ont pas de point : ils ouvrent une page et ne renvoient rien.
+- Un bouton « lien » a lui aussi son point : reliez-le pour continuer le parcours quand le client appuie dessus, par
+  exemple pour le relancer plus tard ou prévenir votre équipe. Le bouton emmène toujours le client sur votre page, la
+  suite du scénario part en même temps. Un bouton de formulaire, lui, n'a pas de point.
+- Ce point ne marche que si le lien passe par Messaging Me avant d'aller chez vous, ce qui est le cas de tous les
+  boutons lien d'un template créé ici. Un template importé depuis Meta garde son adresse d'origine, et son point reste
+  muet. Un aperçu automatique ne compte pas : Meta ouvre chaque lien pendant la revue d'un template.
 - Carousel : chaque réponse rapide de chaque carte a son point, marqué C1, C2…
 - Un point rouge est un bouton relié à rien. S'il est tapé, le contact passe par « Toute autre réponse » si elle est
   reliée ; sinon, il ne reçoit rien et la conversation passe à votre équipe, dans « À traiter ».

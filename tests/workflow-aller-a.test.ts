@@ -216,6 +216,51 @@ const B_TRI: WorkflowGraph = {
   edges: [e('eb', 'x'), e('x', 'ok', 'true'), e('x', 'ko', 'false')],
 };
 
+/**
+ * 🔴 UN SIGNAL DE BLOC N'EST PAS UNE PREUVE DE FENÊTRE (2026-11-30). Le saut prenait pour preuve « un retour arrivé par
+ * WhatsApp qui n'est ni une sortie d'agent ni une réaction ». Un clic sur un bouton lien tracé remplit ces trois
+ * conditions, et pourtant il n'envoie RIEN à WhatsApp : la fenêtre de service reste fermée. Le scénario d'arrivée
+ * partait donc en la croyant ouverte, et son premier message libre se faisait refuser en 131047.
+ * ⚠️ Le même défaut existait déjà pour l'accusé de Meta (sortie « En cas d'échec », 2026-11-20) : la clause corrigée
+ * les couvre tous les deux, puisqu'ils partagent `signalDeBloc`.
+ */
+describe('la preuve de fenêtre d’un saut, quand c’est un signal qui fait repartir le parcours', () => {
+  const A_CLIC: WorkflowGraph = {
+    nodes: [
+      n('t', 'template', { templateName: 'black_friday', language: 'fr', templateButtons: [{ type: 'URL', text: 'Réservez' }] }),
+      n('j', 'aller_a', { name: 'Vers la suite', cible: code(30) }),
+    ],
+    edges: [e('t', 'j', 'clic:btn:0')],
+  };
+  const B_SUITE: WorkflowGraph = {
+    nodes: [n('eb', 'quick_message', { body: 'Une question ?', code: code(30) })],
+    edges: [],
+  };
+
+  it('🔴 un clic sur le lien ne prouve PAS la fenêtre : le scénario d’arrivée lit l’état réel', async () => {
+    const m = monter({ 'wf-a': A_CLIC, 'wf-b': B_SUITE });
+    await m.ex.demarrer('inbox', 't1', 'wf-a', A_CLIC, { waId: WA, contactId: 'c1' }, { depuis: 'entree', fenetreOuverte: true });
+    const demarrer = vi.spyOn(m.ex, 'demarrer');
+    expect(await m.ex.lienTraceClique('t1', WA, 'ab12cd34ef56', {
+      templateName: 'black_friday', langue: 'fr', cardIndex: null, buttonIndex: 0,
+    })).toBe(true);
+    expect(demarrer).toHaveBeenCalledTimes(1);
+    // `isWindowOpen` des faux répond « fermée » : c'est bien lui qui a tranché, pas la preuve du retour.
+    expect((demarrer.mock.calls[0]![5] as { fenetreOuverte: boolean }).fenetreOuverte).toBe(false);
+  });
+
+  it('une vraie réponse écrite, elle, prouve la fenêtre', async () => {
+    // Le même graphe, la même arrivée : seule la façon dont le parcours repart change.
+    const A_ECRIT: WorkflowGraph = { ...A_CLIC, edges: [e('t', 'j')] };
+    const m = monter({ 'wf-a': A_ECRIT, 'wf-b': B_SUITE });
+    await m.ex.demarrer('inbox', 't1', 'wf-a', A_ECRIT, { waId: WA, contactId: 'c1' }, { depuis: 'entree', fenetreOuverte: true });
+    const demarrer = vi.spyOn(m.ex, 'demarrer');
+    await m.ex.advance('t1', WA, 'm1', null, 'whatsapp', { reaction: false, type: 'text', texte: 'bonjour' });
+    expect(demarrer).toHaveBeenCalledTimes(1);
+    expect((demarrer.mock.calls[0]![5] as { fenetreOuverte: boolean }).fenetreOuverte).toBe(true);
+  });
+});
+
 describe('le saut vers un AUTRE scénario, sur le vrai exécuteur', () => {
   it('🔴 l’ancien parcours est clos, le nouveau démarre SUR le bloc visé, et la condition y lit le champ posé avant le saut', async () => {
     const m = monter({ 'wf-a': A_VERS_B, 'wf-b': B_TRI });

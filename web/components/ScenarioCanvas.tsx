@@ -8,6 +8,7 @@ import { nodeMetaOf } from '@/lib/nodeMeta';
 import { libelleSortieDeCondition } from '@/lib/condition-familles';
 import { SORTIE_ENSUITE } from '@/lib/partage/sortie-ensuite';
 import { SORTIE_NON_LIVRE } from '@/lib/partage/sortie-non-livre';
+import { estSortieClicLien } from '@/lib/partage/sortie-clic-lien';
 import type { WorkflowNodeType } from '@/lib/api';
 import type { BlocMesurable } from '@/lib/mesures-scenario';
 import { ink } from '@/lib/couleurs';
@@ -143,6 +144,9 @@ export function ScenarioCanvas({ graph, blocs, selectionne, onSelect, retenuesPa
       [SORTIE_NON_LIVRE]: t('en cas d’échec', 'if delivery fails'),
     };
     if (typees[handle]) return typees[handle];
+    // « A cliqué sur le lien » (2026-11-30) : sa poignée porte le rang du bouton, elle n'entre pas dans la table
+    // ci-dessus. Sans ce cas, la flèche affichait « clic:btn:0 », de la plomberie.
+    if (estSortieClicLien(handle)) return t('a cliqué sur le lien', 'tapped the link');
     return parId.get(source)?.choix.find((c) => c.handle === handle)?.label ?? handle;
   };
 

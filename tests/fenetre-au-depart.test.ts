@@ -58,6 +58,33 @@ describe('les règles du moteur et l’avertissement d’une automation (décisi
     expect(avertissementDeLAutomation('avant_date', null, ouvreParTemplate)).toBeNull();
   });
 
+  /**
+   * 🔴 UN CLIC SUR UN BOUTON LIEN NE ROUVRE PAS LA FENÊTRE DE 24 H (2026-11-30). Il n'envoie RIEN à WhatsApp : notre
+   * redirection le voit passer, Meta non. L'analyse le prenait pour une réponse du contact (sa poignée porte un rang,
+   * elle n'entrait dans aucun Set de littéraux), donc elle taisait le bandeau du builder, et le message rapide branché
+   * derrière partait pour être refusé en 131047, à chaque clic, en silence.
+   * ⚠️ `tests/fenetre-parite.test.ts` ne pouvait pas l'attraper : les deux jeux de règles lisent la MÊME liste, donc
+   * la parité restait verte alors que les deux avaient tort ensemble.
+   */
+  const clicVersMessageRapide: WorkflowGraph = {
+    nodes: [
+      n('t', 'template', { templateName: 'black_friday', language: 'fr', templateButtons: [{ type: 'URL', text: 'Réservez' }] }),
+      n('r', 'quick_message', { body: 'Merci d’avoir regardé, une question ?', name: 'Après le clic' }),
+    ],
+    edges: [e('e1', 't', 'r', 'clic:btn:0')],
+  };
+
+  it('🔴 un message rapide branché sur « A cliqué sur le lien » est averti : le clic ne rouvre pas la fenêtre', () => {
+    const phrase = avertissementDeLAutomation('avant_date', null, clicVersMessageRapide);
+    expect(phrase).toContain('« Après le clic »');
+  });
+
+  it('la même branche tirée d’une réponse rapide n’est pas avertie : là, le contact a vraiment écrit à WhatsApp', () => {
+    // Les deux graphes ne diffèrent QUE par la poignée : c'est ce qui prouve que la règle porte bien sur elle.
+    const parBouton: WorkflowGraph = { ...clicVersMessageRapide, edges: [e('e1', 't', 'r', 'btn:0')] };
+    expect(avertissementDeLAutomation('avant_date', null, parBouton)).toBeNull();
+  });
+
   it('les règles du moteur : un message rapide sans texte n’envoie rien, donc aucun constat', () => {
     const vide: WorkflowGraph = { nodes: [n('r', 'quick_message', { body: '' })], edges: [] };
     expect(analyserFenetreDuMoteur(vide, [{ noeudId: null, fenetre: 'fermee', raison: 'une date' }])).toEqual([]);

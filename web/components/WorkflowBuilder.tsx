@@ -21,7 +21,7 @@ import { NODE_META, NODE_ORDER, RCS_NODE_ORDER, EMAIL_NODE_ORDER, AGENT_NODE_ORD
 import { isCampaignEligible, waitBeforeSessionMessage, sessionMessageAfterRcs, entryNodeOf, canalDOuvertureDuGraphe } from '@/lib/campaign-eligibility';
 import { autoLayoutHorizontal } from '@/lib/workflow-layout';
 import { EDGE_OPTS, toRF, fromRF, type RFNode, type RFEdge } from '@/lib/workflow-canevas';
-import { flechesSuivantLesBoutons, sansSortieEnsuite, sansSortieFichier, sansSortiePasDeReponse, sortiesDeBoutons } from '@/lib/workflow-sorties';
+import { flechesSuivantLesBoutons, sansSortieEnsuite, sansSortieFichier, sansSortiePasDeReponse, sortiesDeBoutons, sortiesDeClicLien } from '@/lib/workflow-sorties';
 import { estPoigneeDeFamille } from '@/lib/condition-familles';
 import { useEnregistrementScenario } from '@/lib/use-enregistrement-scenario';
 import { ApercuBlocCtx, ModelesDeBlocCtx, ModifierModeleCtx, TemplatesCtx, TestDepuisBlocCtx, nodeTypes, edgeTypes } from '@/components/WorkflowNode';
@@ -514,7 +514,14 @@ export function WorkflowBuilder({ tenantId, workflowId, initialGraph, brouillonI
     if (avant && avant.data.wfType === 'template' && ('templateButtons' in p || 'templateCards' in p)) {
       const sortiesAvant = sortiesDeBoutons(avant.data);
       const sortiesApres = sortiesDeBoutons({ ...avant.data, ...p });
-      setEdges((eds) => flechesSuivantLesBoutons(eds, nodeId, sortiesAvant, sortiesApres));
+      // Les sorties « A cliqué sur le lien » suivent la MÊME règle, par le même outil (2026-11-30) : sans ça, l'arête
+      // d'un bouton lien disparu resterait en base, invisible, et un clic sur le bouton qui a pris sa place suivrait
+      // une branche écrite pour un autre.
+      const clicsAvant = sortiesDeClicLien(avant.data);
+      const clicsApres = sortiesDeClicLien({ ...avant.data, ...p });
+      setEdges((eds) => flechesSuivantLesBoutons(
+        flechesSuivantLesBoutons(eds, nodeId, sortiesAvant, sortiesApres), nodeId, clicsAvant, clicsApres,
+      ));
     }
     // Plus aucun bouton (le dernier retiré, ou le bouton de lien coché, qui vide la liste) : « Puis, sans attendre »
     // disparaît du bloc, son arête avec (`sansSortieEnsuite`). `quickReplies` n'existe que sur un message rapide.

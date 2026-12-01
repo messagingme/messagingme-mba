@@ -18,6 +18,7 @@ import { blocDuCode as blocDuCodePartage, cibleDuSaut as cibleDuSautPartage, ent
 import type { AnalyseOuverture } from '../../web/lib/partage/ouverture-scenario';
 import { SORTIE_ENSUITE } from '../../web/lib/partage/sortie-ensuite';
 import { SORTIE_NON_LIVRE } from '../../web/lib/partage/sortie-non-livre';
+import { estSortieClicLien, handleClicLien } from '../../web/lib/partage/sortie-clic-lien';
 import { champsAVider, etiquettesARetirer, sousActions, type SousAction } from '../../web/lib/partage/actions-bloc';
 import { extraireDuJson, lignesDuBloc, type LigneExtraction } from '../../web/lib/partage/extraire-json';
 import { canonicalizeFieldValue, validateFieldValue } from '../crm/fields';
@@ -660,7 +661,23 @@ export function entryNode(graph: WorkflowGraph): string | null {
  * prendre pour une suite enverrait un contact bien servi dans la branche d'échec.
  */
 export function nextNode(graph: WorkflowGraph, nodeId: string): string | null {
-  return graph.edges.find((e) => e.source === nodeId && e.sourceHandle !== SORTIE_NON_LIVRE)?.target ?? null;
+  return graph.edges.find((e) => e.source === nodeId && !estSortieDUnSignal(e.sourceHandle))?.target ?? null;
+}
+
+/**
+ * Cette poignee est-elle une sortie que SEUL un signal exterieur emprunte, jamais la suite d'un bloc ?
+ *
+ * UNE SEULE DEFINITION, parce que la liste a vocation a s'allonger et qu'elle est lue par trois fonctions de
+ * suite. La prendre pour une suite enverrait un contact bien servi dans la branche d'echec (SORTIE_NON_LIVRE,
+ * accuse failed de Meta) ou dans celle du clic (clic:btn:<i>, notre redirection) sans qu'il ait rien fait.
+ */
+export function estSortieDUnSignal(handle: string | null | undefined): boolean {
+  return handle === SORTIE_NON_LIVRE || estSortieClicLien(handle);
+}
+
+/** Le bloc vise par la sortie « A cliqué sur le lien » de ce bouton, ou null si elle n'est pas branchee. */
+export function cibleDuClicLien(graph: WorkflowGraph, nodeId: string, cardIndex: number | null, buttonIndex: number): string | null {
+  return nextNodeByHandle(graph, nodeId, handleClicLien(cardIndex, buttonIndex));
 }
 
 /** Le template a-t-il sa sortie « En cas d'échec » branchée ? Elle fait attendre le parcours sur lui jusqu'à l'accusé de Meta. */
@@ -691,7 +708,7 @@ export function nextNodeSansHandle(graph: WorkflowGraph, nodeId: string): string
  * relance « pas de réponse » tout de suite.
  */
 export function nextNodeHorsTimeout(graph: WorkflowGraph, nodeId: string): string | null {
-  return graph.edges.find((e) => e.source === nodeId && e.sourceHandle !== 'timeout' && e.sourceHandle !== SORTIE_NON_LIVRE)?.target ?? null;
+  return graph.edges.find((e) => e.source === nodeId && e.sourceHandle !== 'timeout' && !estSortieDUnSignal(e.sourceHandle))?.target ?? null;
 }
 
 /** Destinataire valide : littéral non vide, ou champ non vide à résoudre à l'envoi (executor). Toute autre

@@ -17,6 +17,7 @@ import { SORTIE_FICHIER } from './partage/question-piece';
 import { MESURE_STOP } from './partage/mesure-stop';
 import { SORTIE_ENSUITE } from './partage/sortie-ensuite';
 import { SORTIE_NON_LIVRE } from './partage/sortie-non-livre';
+import { estSortieClicLien } from './partage/sortie-clic-lien';
 import type { WorkflowNodeType } from './api';
 
 /** Libellé du TYPE de bloc, dans la langue voulue. Une seule source : `NODE_META`, déjà en paires [fr, en]. */
@@ -280,9 +281,13 @@ export function blocsDuScenario(
     // « Fichier reçu » d'une Question non plus : c'est une pièce envoyée, mesurée à part (`attendFichier`).
     // « Puis, sans attendre » d'un message rapide non plus : la suite part sans que le contact ait rien choisi.
     // « En cas d'échec » d'un template non plus : c'est Meta qui n'a pas livré, mesuré en `failed`.
+    // « A cliqué sur le lien » (2026-11-30) non plus, et c'est la MÊME raison que les boutons URL exclus juste au-dessus :
+    // le clic est mesuré par la redirection (`url_click`, `src/links/mesures.ts`), jamais comme une réponse du contact.
+    // Sans cette exclusion, relier la sortie faisait naître une case « clic:btn:0 » qui serait restée à zéro pour
+    // toujours, sous un libellé brut.
     const typees = new Set(['sent', 'unreachable', 'timeout', SORTIE_FICHIER, SORTIE_ENSUITE, SORTIE_NON_LIVRE, ...(n.type === 'condition' ? sortiesDeCondition(n) : [])]);
     const tous = [...new Set([...desBoutons, ...desAretes, ...(handlesMesures[id] ?? [])])]
-      .filter((h) => !typees.has(h));
+      .filter((h) => !typees.has(h) && !estSortieClicLien(h));
     const { titre, propre } = titreDe(n, locale);
     return {
       id,

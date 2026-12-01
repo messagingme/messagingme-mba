@@ -1,7 +1,7 @@
 ---
 description: The Send template block of a WhatsApp scenario: choose the approved template, connect its variables, its buttons and what follows.
 slug: send-template-block
-traduit_de: b0d192
+traduit_de: 9444f3
 ---
 # The Send template block
 
@@ -32,7 +32,12 @@ date or a fixed text.
 **3. Connect each reply button.** Each quick reply of the template becomes a dot on the right of the block: drag an
 arrow to the next block.
 
-- Link or form buttons have no dot: they open a page and send nothing back.
+- A "link" button also has its dot: connect it to continue the journey when the customer taps it, for example to follow
+  up later or to alert your team. The button still takes the customer to your page, and the rest of the scenario leaves
+  at the same time. A form button has no dot.
+- This dot only works when the link goes through Messaging Me before reaching you, which is the case for every link
+  button of a template created here. A template imported from Meta keeps its original address, and its dot stays
+  silent. An automatic preview does not count: Meta opens every link while reviewing a template.
 - Carousel: each quick reply of each card has its dot, marked C1, C2…
 - A red dot is a button connected to nothing. If it is tapped, the contact goes through "Any other reply" if it is
   connected; otherwise, they get nothing and the conversation goes to your team, in "To handle".

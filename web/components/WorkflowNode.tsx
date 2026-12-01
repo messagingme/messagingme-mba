@@ -18,6 +18,7 @@ import { SORTIE_FICHIER } from '@/lib/partage/question-piece';
 import { SORTIE_FORMULAIRE_REMPLI } from '@/lib/partage/sorties-formulaire';
 import { SORTIE_ENSUITE } from '@/lib/partage/sortie-ensuite';
 import { SORTIE_NON_LIVRE } from '@/lib/partage/sortie-non-livre';
+import { handleClicLien } from '@/lib/partage/sortie-clic-lien';
 import { champsAVider, etiquettesARetirer, sousActions } from '@/lib/partage/actions-bloc';
 import { ouvreUneSortie } from '@/lib/rcs-boutons';
 import { sortiesDuBloc, type EmailRecipientData } from '@/lib/workflow-canevas';
@@ -319,6 +320,32 @@ function RangeePasDeReponse() {
 }
 
 /**
+ * La sortie « A cliqué sur le lien » d'un bouton URL (Julien, 2026-11-30) : notre redirection voit le clic passer et
+ * fait repartir le parcours qui attend sur ce bloc (`WorkflowExecutor.lienTraceClique`).
+ *
+ * Dessinée sur la LIGNE du bouton, qui était grisée et non reliable : le point gris disait « ce bouton sort de
+ * WhatsApp », ce qui reste vrai du bouton, mais plus de ce qu'on en sait.
+ *
+ * ⚠️ Seulement un bouton du TEMPLATE, jamais d'une carte de carousel : sous un carousel, l'écran ne liste que ce qui se
+ * relie, et le rang affiché n'y est pas celui de Meta. Le moteur, lui, sait router une carte le jour où l'écran saura
+ * la nommer.
+ * ⚠️ Et seulement un lien que NOUS suivons : un modèle créé dans la console l'est toujours (chaque bouton URL est tracé
+ * à la soumission), un modèle importé de Meta garde son adresse figée chez lui, et sa sortie ne partira jamais.
+ */
+function RangeeClicLien({ index, texte }: { index: number; texte: string }): React.JSX.Element {
+  const t = useT();
+  return (
+    <Handle
+      type="source"
+      id={handleClicLien(null, index)}
+      position={Position.Right}
+      className="!h-2.5 !w-2.5 !border-2 !border-white !bg-brand-500"
+      title={t(`Le contact a cliqué sur « ${texte} » : reliez ce point pour enchaîner`, `The contact tapped “${texte}”: connect this dot to continue`)}
+    />
+  );
+}
+
+/**
  * La sortie « En cas d'échec » d'un bloc template (Julien, 2026-11-20) : le parcours la prend quand Meta n'a pas pu livrer
  * le message. Même constante que le moteur (`templateNonLivre`), sinon la flèche tirée d'ici ne mènerait nulle part.
  */
@@ -411,7 +438,8 @@ function WFNode({ id, data, selected }: NodeProps) {
   const flecheChoisie = aretes.find((e) => e.selected);
   const extremite = flecheChoisie?.source === id ? 'depart' : flecheChoisie?.target === id ? 'arrivee' : null;
   // La sortie LIBRE (« toute autre réponse ») n'est volontairement pas concernée : la laisser non reliée est
-  // un choix documenté (le parcours s'arrête et l'agent reprend), pas un oubli.
+  // un choix documenté (le parcours s'arrête et l'agent reprend), pas un oubli. Même chose pour « A cliqué sur le
+  // lien » (2026-11-30) : non reliée, elle rend exactement le comportement d'avant sa création.
   const orpheline = (h: string): boolean => !reliees.has(h);
   const TITRE_ORPHELINE = t(
     'Ce bouton ne mène nulle part : le contact peut le taper et ne rien recevoir. Tirez une flèche depuis ce point.',
@@ -785,8 +813,10 @@ function WFNode({ id, data, selected }: NodeProps) {
                     {orpheline(b.handle ?? `btn:${i}`) && <span data-testid={`sortie-orpheline-${b.handle ?? `btn:${i}`}`} className="shrink-0 text-danger" title={TITRE_ORPHELINE}><Icone nom="attention" taille="mini" /></span>}
                     <Handle type="source" id={b.handle ?? `btn:${i}`} position={Position.Right} className={`!h-2.5 !w-2.5 !border-2 !border-white ${orpheline(b.handle ?? `btn:${i}`) ? '!bg-danger' : '!bg-brand-500'}`} title={orpheline(b.handle ?? `btn:${i}`) ? TITRE_ORPHELINE : t(`Relier « ${b.text || fallback} »`, `Connect “${b.text || fallback}”`)} />
                   </>
+                ) : b.type === 'URL' && b.cardIndex === undefined && wfType === 'template' ? (
+                  <RangeeClicLien index={i} texte={b.text || fallback} />
                 ) : (
-                  <span className="absolute right-[-5px] top-1/2 h-2 w-2 -translate-y-1/2 rounded-full border border-white bg-ink-300" title={t('Bouton URL / formulaire : sort de WhatsApp, non reliable', 'URL / form button: leaves WhatsApp, not connectable')} />
+                  <span className="absolute right-[-5px] top-1/2 h-2 w-2 -translate-y-1/2 rounded-full border border-white bg-ink-300" title={t('Bouton formulaire : sort de WhatsApp, non reliable', 'Form button: leaves WhatsApp, not connectable')} />
                 )}
               </div>
             );
@@ -869,12 +899,18 @@ function WFNode({ id, data, selected }: NodeProps) {
         <>
           {buttons.length > 0 && (
             <div className="border-t border-ink-200">
-              {buttons.map((b, i) => (
-                <div key={i} className="flex items-center gap-1 border-t border-ink-100 px-2 py-1 text-[10px] text-ink-400 first:border-t-0">
-                  <Icone nom={b.type === 'URL' ? 'lien' : 'formulaire'} taille="mini" />
-                  <span className="truncate">{b.text || (b.type === 'URL' ? t('Lien', 'Link') : t('Formulaire', 'Form'))}</span>
-                </div>
-              ))}
+              {buttons.map((b, i) => {
+                const clicable = b.type === 'URL' && b.cardIndex === undefined && wfType === 'template';
+                return (
+                  <div key={i} className={`relative flex items-center gap-1 border-t border-ink-100 px-2 py-1 text-[10px] first:border-t-0 ${clicable ? 'text-ink-900' : 'text-ink-400'}`}>
+                    <Icone nom={b.type === 'URL' ? 'lien' : 'formulaire'} taille="mini" />
+                    <span className="truncate">{b.text || (b.type === 'URL' ? t('Lien', 'Link') : t('Formulaire', 'Form'))}</span>
+                    {clicable && (
+                      <RangeeClicLien index={i} texte={b.text || t('Lien', 'Link')} />
+                    )}
+                  </div>
+                );
+              })}
             </div>
           )}
           {/* 🔴 UN TEMPLATE QUI N'A QUE DES BOUTONS LIEN OU FORMULAIRE ATTEND QUAND MÊME (Julien, 2026-11-30). Le moteur

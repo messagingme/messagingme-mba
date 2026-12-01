@@ -48,6 +48,17 @@ export interface LinksRouteDeps {
    */
   signalerClic(tenantId: string, contactId: string, code: string): Promise<void>;
   /**
+   * Fait repartir le parcours qui attend sur le bloc qui a envoye ce bouton, par sa sortie « A clique sur le lien »
+   * (Julien, 2026-11-30). Requise : la redirection est, comme pour le signal, le seul endroit ou le clic se sait.
+   * Pas attendue non plus (le contact est deja parti vers sa destination), mais SUIVIE : un arret de la copie doit
+   * laisser le temps au message suivant de partir, sinon le contact clique et ne recoit jamais la suite.
+   * Rend `true` si un parcours a repris, pour le journal ; sa panne se journalise et n'empeche rien.
+   */
+  reveillerSurClic(
+    tenantId: string, contactId: string, code: string,
+    cible: { templateName: string; langue: string; cardIndex: number | null; buttonIndex: number },
+  ): Promise<boolean>;
+  /**
    * Les travaux que la réponse laisse derrière elle (`src/lib/en-vol.ts`) : le signal du clic part APRÈS le 302, et
    * l'arrêt de la copie doit l'attendre avant de fermer la file où il s'enfile. Requis : oublié, un arrêt (réduction
    * de l'autoscaler) perdrait le clic attribué que l'outil du client attend, sans aucune trace.
@@ -155,6 +166,26 @@ export function registerLinks(app: FastifyInstance, deps: LinksRouteDeps): void 
             journaliser('error', 'signal_clic_non_emis', { err, code: normalise, tenantId: lien.tenantId });
           }
         })());
+        /**
+         * La sortie « A clique sur le lien » d'un bloc de scenario (2026-11-30). Un lien de message RCS n'a ni modele ni
+         * rang de bouton : rien a reveiller, et `buttonIndex` nul le dit (jamais `0`, qui est un vrai rang).
+         * Lance a part du signal : l'un part chez l'outil du client, l'autre fait avancer un parcours, et la panne de
+         * l'un ne doit pas emporter l'autre.
+         */
+        const modele = lien.modele;
+        const langue = lien.langue;
+        const rang = lien.buttonIndex;
+        if (modele !== null && langue !== null && rang !== null) {
+          void deps.enVol.suivre((async () => {
+            try {
+              await deps.reveillerSurClic(lien.tenantId, attribue, normalise, {
+                templateName: modele, langue, cardIndex: lien.cardIndex, buttonIndex: rang,
+              });
+            } catch (err) {
+              journaliser('error', 'reveil_sur_clic_echoue', { err, code: normalise, tenantId: lien.tenantId });
+            }
+          })());
+        }
       }
     }
 

@@ -13,6 +13,7 @@ import {
 import { delaiSansReponseMs, QUESTION_UNITS, questionRows, UNIT_MS, WAIT_MAX_MS } from './engine';
 import { reglagesQuestion } from './question-piece';
 import { SORTIE_NON_LIVRE } from '../../web/lib/partage/sortie-non-livre';
+import { estSortieClicLien } from '../../web/lib/partage/sortie-clic-lien';
 
 /**
  * COMPILER UNE RECETTE EN GRAPHE, ET L'INVERSE (spec `docs/superpowers/specs/2026-11-02-scenarios-api-design.md`).
@@ -460,6 +461,13 @@ function lireGraphe(g: WorkflowGraph, chemins: Map<string, WorkflowNode>): Lu<Et
         if (!suite.ok) return suite;
         branches.push({ texte: r.texte, suite: suite.valeur });
       }
+      /**
+       * La sortie « A cliqué sur le lien » (2026-11-30) rend le scénario INDESCRIPTIBLE, et c'est la décision : la
+       * recette ne sait pas l'écrire, et l'ignorer ferait PERDRE la branche au premier `update_scenario` venu. Elle se
+       * nomme dans le refus, pour que la réponse dise quoi faire (la régler dans la console) au lieu d'un « inconnue »
+       * qui n'apprend rien. Un `si_clic` dans la recette reste à faire (`todo.md`).
+       */
+      if (aretes.some((a) => estSortieClicLien(a.sourceHandle))) return indescriptible('une sortie « A cliqué sur le lien », qui se règle dans la console');
       if (aretes.some((a) => a.sourceHandle !== undefined && a.sourceHandle !== SORTIE_NON_LIVRE && !rapides.some((r) => a.sourceHandle === `btn:${r.i}`))) return indescriptible('une sortie de template inconnue');
       if (branches.length > 0) etape.boutons = branches;
       if (libre[0]) {

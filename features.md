@@ -644,6 +644,9 @@ Agent : **Inbox** seule. Menu **Compte** en haut à droite (**toggle langue FR/E
   téléphone est normalisé en E.164 et **une colonne Téléphone est obligatoire** (c'est la clé du contact). On pose
   l'opt-in et des tags pour tout le lot, et l'import rend un compte rendu (créés / mis à jour / ignorés, avec le
   motif des lignes en erreur).
+  **Pendant l'import, un écran d'attente** (sablier, nombre de lignes, « gardez cette page ouverte ») remplace les
+  colonnes et leur bouton ; **à la fin, une carte verte « Votre import a été réalisé »** donne le compte rendu, sans
+  bouton pour relancer : un nouvel import repasse par « Rajouter des contacts » puis « Importer un CSV » (2026-11-30).
   **Case opt-in cochée, l'import réabonne aussi un contact qui avait répondu STOP** (2026-09-26) : c'est
   l'opérateur qui l'affirme, pour tout le fichier. C'est le seul ajout qui le peut : l'ajout à la main d'un
   numéro déjà connu, une liste HubSpot et un webhook entrant ne réabonnent jamais un contact qui a dit STOP. Un
@@ -1488,6 +1491,18 @@ de scénario envoie un mail à l'adresse portée par la fiche du contact.
   - Depuis Claude, la recette d'un scénario l'écrit `si_echec` sur une étape template (`create_scenario`).
   - Un refus immédiat de Meta à l'envoi (template en pause, variables refusées) ne la prend pas : c'est une erreur de
     réglage, la conversation passe à l'équipe comme avant.
+- ✅ **« A cliqué sur le lien » sur le bloc template** (2026-11-30, demande de Julien) : chaque bouton « lien » d'un
+  template porte sa propre sortie, et le parcours la prend quand le client appuie dessus. Jusque-là le bloc attendait un
+  message ÉCRIT, et le client qui faisait tout sauf appuyer sur le bouton n'était nulle part : on peut maintenant
+  enchaîner sur le clic (relancer, taguer, prévenir l'équipe) et, par « Toute autre réponse », sur ce qu'il écrit.
+  - Le clic est connu parce que le lien passe par Messaging Me avant d'aller chez vous, ce qui est le cas de tous les
+    boutons lien d'un template créé dans la console. Un template importé depuis Meta garde son adresse d'origine : sa
+    sortie resterait muette.
+  - Un clic de robot ne déclenche rien : Meta ouvre chaque lien pendant la revue d'un template, et un aperçu ne doit
+    pas faire avancer un parcours.
+  - Le bouton, lui, emmène toujours le client où il doit aller : la suite du scénario part en parallèle.
+  - Le compteur « a cliqué sur le lien » d'Analytics, Mes tableaux, ne change pas : il compte les clics, cette sortie
+    fait avancer le parcours.
 - ✅ **La fenêtre au départ, dite à l'écran** (2026-11-18) : un scénario lancé par un événement (boutique Shopify,
   HubSpot, automation de date, d'étiquette ou de webhook, campagne) part conversation close. Le builder signale en
   jaune chaque message libre (message rapide, question, formulaire, agent IA) qu'il atteindrait avant toute réponse

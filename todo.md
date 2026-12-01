@@ -1,5 +1,33 @@
 # todo.md : backlog
 
+
+## Les jaunes de la relecture de « A cliqué sur le lien » (2026-12-01)
+
+Aucun rouge n'est resté : les trois trouvés ont été corrigés dans le lot (l'analyse de fenêtre qui croyait qu'un clic
+rouvre les 24 h, la preuve de fenêtre d'un « Aller à », et la décision assumée du clic qui ne dit pas de quel envoi il
+vient). Ce qui suit part avec le prochain lot de fonctionnalité, jamais en lot de jaunes.
+
+- **`si_clic` dans la recette d'un scénario.** Un scénario qui porte la sortie est aujourd'hui INDESCRIPTIBLE : le refus
+  la nomme et dit de la régler dans la console, mais `get_scenario` échoue entièrement sur ce scénario, et un scénario
+  d'origine `api` devient non remplaçable. La recette sait déjà écrire `si_echec`, c'est le même travail.
+- **Le simulateur ne sait pas cliquer un lien** (`src/workflow/simulation.ts`, `choixDu` ne propose que les boutons
+  rapides) : `simulate_scenario` et le lien de test ne peuvent pas exercer la branche. Seul un vrai clic sur un vrai
+  téléphone la prouve aujourd'hui.
+- **Le carousel.** Le moteur sait router `clic:card:<c>:btn:<b>` mais la branche est morte par construction :
+  `estAttribuable(cardIndex)` met `avec_jeton` à false pour un bouton de carte, donc le clic est anonyme. Il faudrait le
+  jeton avant l'écran.
+- **`DestinationLien.avecJeton` n'a aucun lecteur** : la route se garde sur `contactId !== null`. Soit on s'en sert pour
+  dire pourquoi un clic n'a réveillé personne, soit on le retire.
+- **`reveillerSurClic` rend un booléen que personne ne lit** : le journaliser dirait, dans les journaux, quels clics ont
+  fait repartir un parcours.
+- **`getByCode` n'est prouvé par aucun test de base** : ses quatre colonnes neuves ne sont vérifiées ni en unitaire ni
+  dans `tests/integration/stores.integration.test.ts`. Une faute de nom de colonne ferait un 500 sur CHAQUE clic de lien
+  tracé, ce que `src/http/links.ts` interdit en tête. Un aller-retour sur PGlite suffirait.
+- **Course étroite** : si le graphe est republié entre la lecture de `lienTraceClique` et celle d'`advance`, le parcours
+  est clos en `done` sans escalade (le préfixe `clic:` n'entre pas dans la regex des « choix sans suite »).
+- **Un premier bloc template d'automation qui n'a QUE l'arête de clic** passe désormais `gardesDuBlocDejaEnvoye` : un
+  parcours d'événement naît là où aucun ne naissait. C'est cohérent (sans parcours, rien à réveiller), à confirmer.
+
 ## 🟡 Donnée JSON et réponse sans images (plan `2026-11-26-json-sans-images-et-variable-json`) : la relecture (2026-11-26, aucun rouge)
 
 - **La route n'impose pas que la donnée JSON vienne d'un champ de TYPE json** : un champ texte rempli par un bloc Question,

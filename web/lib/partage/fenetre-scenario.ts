@@ -36,6 +36,18 @@ const compte = (ms: number): number => (ms > 0 ? Math.max(ms, PAS_MIN_MS) : 0);
 // `non_livre` : Meta n'a pas livré le template (sortie « En cas d'échec », 2026-11-20), le contact n'a rien dit.
 const SORTIES_SANS_REPONSE: ReadonlySet<string> = new Set(['timeout', 'ensuite', 'non_livre']);
 
+/**
+ * Cette sortie laisse-t-elle la fenêtre de service FERMÉE ?
+ *
+ * 🔴 « A cliqué sur le lien » (2026-11-30) en fait partie, et un Set de littéraux ne pouvait pas le dire : sa poignée
+ * porte le rang du bouton (`clic:btn:<i>`). Un appui sur un bouton URL n'envoie RIEN à WhatsApp : la fenêtre ne se
+ * rouvre pas. La croire rouverte faisait taire le bandeau du builder, et le message rapide branché derrière partait
+ * pour être refusé en 131047, à chaque clic, en silence.
+ */
+function laisseLaFenetreFermee(poignee: string): boolean {
+  return SORTIES_SANS_REPONSE.has(poignee) || poignee.startsWith('clic:');
+}
+
 export type EtatFenetre = 'ouverte' | 'fermee';
 
 /** D'où part un scénario, et dans quel état de fenêtre. `noeudId` nul : l'entrée du scénario. */
@@ -125,7 +137,7 @@ export function analyserFenetre<N extends NoeudOuverture>(
         const poignee = arete.sourceHandle ?? '';
         if (poignee === 'timeout') {
           aExplorer.push({ id: arete.target, ouverte, cumulMs: cumul + compte(regles.delaiSansReponseMs(noeud)) });
-        } else if (attend && !SORTIES_SANS_REPONSE.has(poignee)) {
+        } else if (attend && !laisseLaFenetreFermee(poignee)) {
           // Une réponse ou un clic du contact : la fenêtre se rouvre, le compte repart de zéro.
           aExplorer.push({ id: arete.target, ouverte: true, cumulMs: 0 });
         } else {

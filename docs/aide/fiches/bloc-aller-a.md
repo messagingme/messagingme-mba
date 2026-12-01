@@ -2,7 +2,7 @@
 description: Le bloc Aller à d'un scénario WhatsApp : envoyer le contact sur un bloc de ce scénario ou d'un autre, et les règles du saut.
 ecran: workflows
 source_section: Automatisations (menu « Scénario », ex-« Flow »)
-source_empreinte: 6ea74e
+source_empreinte: 4ac801
 publique: oui
 rubrique: construire-un-scenario
 rang: 11

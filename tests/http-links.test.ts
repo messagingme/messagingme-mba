@@ -7,28 +7,44 @@ import type { DestinationLien } from '../src/links/tracked-links.pg';
 import { liensInertes } from './routes-inertes';
 import { creerTravauxEnVol } from '../src/lib/en-vol';
 
+/**
+ * Un lien trace tel que la redirection le lit. Helper plutot que cinq litteraux : les champs du bouton (la sortie
+ * « A clique sur le lien », 2026-11-30) sont requis par le type, et les recopier ferait d'un champ nouveau une
+ * retouche de cinq endroits.
+ */
+const lienTrace = (destination: string, extra: Partial<DestinationLien> = {}): DestinationLien => ({
+  tenantId: 't1', destination, modele: null, boutique: false,
+  langue: null, cardIndex: null, buttonIndex: null, avecJeton: false, ...extra,
+});
+
 const CODE = 'ab12cd34ef56';
 
 interface Capture {
   clics: Array<{ code: string; tenantId: string }>;
   lus: string[];
   signaux: Array<{ tenantId: string; contactId: string; code: string }>;
+  /** Les reveils demandes au moteur de parcours (sortie « A clique sur le lien », 2026-11-30). */
+  reveils: Array<{ tenantId: string; contactId: string; code: string; cible: unknown }>;
 }
 
-function app(over: Partial<LiensDep & Pick<LinksRouteDeps, 'signalerClic' | 'enVol'>> = {}): { server: ReturnType<typeof buildServer>; cap: Capture } {
-  const cap: Capture = { clics: [], lus: [], signaux: [] };
-  const { signalerClic, enVol, ...liens } = over;
+function app(over: Partial<LiensDep & Pick<LinksRouteDeps, 'signalerClic' | 'enVol' | 'reveillerSurClic'>> = {}): { server: ReturnType<typeof buildServer>; cap: Capture } {
+  const cap: Capture = { clics: [], lus: [], signaux: [], reveils: [] };
+  const { signalerClic, enVol, reveillerSurClic, ...liens } = over;
   const links: LinksRouteDeps = {
     liens: {
       ...liensInertes,
       getByCode: async (code): Promise<DestinationLien | null> => {
         cap.lus.push(code);
-        return code === CODE ? { tenantId: 't1', destination: 'https://client.fr/promo', modele: null, boutique: false } : null;
+        return code === CODE ? lienTrace('https://client.fr/promo') : null;
       },
       recordClick: async (code, tenantId) => { cap.clics.push({ code, tenantId }); },
       ...liens,
     },
     signalerClic: signalerClic ?? (async (tenantId, contactId, code) => { cap.signaux.push({ tenantId, contactId, code }); }),
+    reveillerSurClic: reveillerSurClic ?? (async (tenantId, contactId, code, cible) => {
+      cap.reveils.push({ tenantId, contactId, code, cible });
+      return false;
+    }),
     enVol: enVol ?? creerTravauxEnVol(),
   };
   return { server: buildServer({ queue: new FakeQueue(), links }), cap };
@@ -92,7 +108,7 @@ describe('redirection publique /r/:code', () => {
   it('🔴 destination devenue INVALIDE -> refus, PAS de redirection (garde open redirect à la lecture)', async () => {
     // Notre domaine ne doit jamais servir de tremplin. La destination a été validée à l'écriture, mais une
     // ligne modifiée hors console, ou une règle durcie depuis, ne doit pas passer.
-    const { server, cap } = app({ getByCode: async () => ({ tenantId: 't1', destination: 'javascript:alert(1)', modele: null, boutique: false }) });
+    const { server, cap } = app({ getByCode: async () => (lienTrace('javascript:alert(1)')) });
     const res = await server.inject({ method: 'GET', url: `/r/${CODE}` });
     expect(res.statusCode).toBe(422);
     expect(res.headers.location).toBeUndefined();
@@ -234,6 +250,92 @@ describe('redirection publique /r/:code', () => {
   });
 });
 
+/**
+ * La sortie « A cliqué sur le lien » d'un bloc de scénario (Julien, 2026-11-30) : la redirection est le seul endroit où
+ * le clic se sait, donc c'est d'ici que part le réveil du parcours qui attend sur le bloc.
+ */
+describe('le réveil du parcours au clic', () => {
+  const JETON_OK = 'abcdefghjkmnpqrs';
+  /** Un lien de bouton de modèle : espace, modèle, langue et rang du bouton, tels que `tracked_links` les porte. */
+  const lienDeModele = (extra: Partial<DestinationLien> = {}): DestinationLien =>
+    lienTrace('https://client.fr/promo', { modele: 'black_friday', langue: 'fr', buttonIndex: 0, avecJeton: true, ...extra });
+
+  it('🔴 un clic attribué réveille le parcours, avec le modèle et le RANG du bouton', async () => {
+    const { server, cap } = app({
+      getByCode: async () => lienDeModele(),
+      resoudreJeton: async () => ({ contactId: 'contact-1', champs: null }),
+    });
+    expect((await server.inject({ method: 'GET', url: `/r/${CODE}/${JETON_OK}` })).statusCode).toBe(302);
+    expect(cap.reveils).toEqual([{
+      tenantId: 't1', contactId: 'contact-1', code: CODE,
+      cible: { templateName: 'black_friday', langue: 'fr', cardIndex: null, buttonIndex: 0 },
+    }]);
+    await server.close();
+  });
+
+  it('🔴 un clic de ROBOT ne réveille rien : Meta clique chaque bouton pendant la revue du modèle', async () => {
+    // C'est LE risque de cette sortie : un préfetch ferait avancer tous les parcours tout seuls, sans personne au bout.
+    const { server, cap } = app({
+      getByCode: async () => lienDeModele(),
+      resoudreJeton: async () => ({ contactId: 'contact-1', champs: null }),
+    });
+    await server.inject({ method: 'GET', url: `/r/${CODE}/${JETON_OK}`, headers: { 'user-agent': 'facebookexternalhit/1.1' } });
+    expect(cap.reveils).toEqual([]);
+    await server.close();
+  });
+
+  it('un clic ANONYME ne réveille rien : sans jeton, on ne sait pas de qui vient le clic', async () => {
+    const { server, cap } = app({ getByCode: async () => lienDeModele({ avecJeton: false }) });
+    await server.inject({ method: 'GET', url: `/r/${CODE}` });
+    expect(cap.clics).toHaveLength(1);
+    expect(cap.reveils).toEqual([]);
+    await server.close();
+  });
+
+  it('🔴 un lien de message RCS ne réveille rien : ni modèle, ni rang de bouton', async () => {
+    // `buttonIndex` nul, jamais `0`, qui est un vrai rang : confondre les deux réveillerait sur le premier bouton.
+    const { server, cap } = app({
+      getByCode: async () => lienTrace('https://client.fr/promo', { avecJeton: true }),
+      resoudreJeton: async () => ({ contactId: 'contact-1', champs: null }),
+    });
+    await server.inject({ method: 'GET', url: `/r/${CODE}/${JETON_OK}` });
+    expect(cap.reveils).toEqual([]);
+    await server.close();
+  });
+
+  it('🔴 un réveil en panne REDIRIGE quand même, et n’empêche pas le signal', async () => {
+    const { server, cap } = app({
+      getByCode: async () => lienDeModele(),
+      resoudreJeton: async () => ({ contactId: 'contact-1', champs: null }),
+      reveillerSurClic: async () => { throw new Error('base indisponible'); },
+    });
+    const res = await server.inject({ method: 'GET', url: `/r/${CODE}/${JETON_OK}` });
+    expect(res.statusCode).toBe(302);
+    expect(res.headers.location).toBe('https://client.fr/promo');
+    expect(cap.signaux).toHaveLength(1);
+    await server.close();
+  });
+
+  it('🔴 la redirection n’ATTEND PAS le réveil, mais l’arrêt de la copie l’attend', async () => {
+    // Le message suivant du parcours part après le 302 : sans suivi, un arrêt de copie le perdrait, et le contact
+    // cliquerait sans jamais recevoir la suite.
+    let finir: () => void = () => {};
+    const reveil = new Promise<boolean>((r) => { finir = () => r(true); });
+    const enVol = creerTravauxEnVol();
+    const { server } = app({
+      getByCode: async () => lienDeModele(),
+      resoudreJeton: async () => ({ contactId: 'contact-1', champs: null }),
+      reveillerSurClic: () => reveil,
+      enVol,
+    });
+    expect((await server.inject({ method: 'GET', url: `/r/${CODE}/${JETON_OK}` })).statusCode).toBe(302);
+    expect(await enVol.attendre(0), 'le réveil est encore en vol, et l’arrêt le sait').toBe(1);
+    finir();
+    expect(await enVol.attendre(1000)).toBe(0);
+    await server.close();
+  });
+});
+
 describe('RC7 : une destination à champs se remplit AU CLIC avec la fiche de celui qui clique', () => {
   const JETON = 'abcdefghjkmnpqrs';
   const JETON_AUTRE = 'zyxwvtsrqpnmkjhg';
@@ -246,7 +348,7 @@ describe('RC7 : une destination à champs se remplit AU CLIC avec la fiche de ce
   function appChamps(destination: string, fiches: Record<string, Record<string, string | null>> = {}, over: Partial<LiensDep> = {}) {
     const lectures: Array<{ tenantId: string; jeton: string; avecChamps: boolean }> = [];
     const { server, cap } = app({
-      getByCode: async (code) => (code === CODE ? { tenantId: 't1', destination, modele: null, boutique: false } : null),
+      getByCode: async (code) => (code === CODE ? lienTrace(destination) : null),
       resoudreJeton: async (tenantId, jeton, avecChamps) => {
         lectures.push({ tenantId, jeton, avecChamps });
         const champs = fiches[`${tenantId}:${jeton}`];
@@ -395,7 +497,7 @@ describe('RC7 : une destination à champs se remplit AU CLIC avec la fiche de ce
 /** Les UTM de nos liens (plan 2026-10-28, tâche 6a) : seulement pour un espace qui a une boutique Shopify branchée. */
 describe('les UTM de la redirection', () => {
   const lien = (boutique: boolean, destination = 'https://boutique.fr/commande/{numero_commande}', modele: string | null = 'soldes_hiver') =>
-    async (code: string): Promise<DestinationLien | null> => (code === CODE ? { tenantId: 't1', destination, modele, boutique } : null);
+    async (code: string): Promise<DestinationLien | null> => (code === CODE ? lienTrace(destination, { modele, boutique }) : null);
   const JETON = 'abcdefghjkmnpqrs';
 
   it('sans boutique branchée, la destination ne change pas', async () => {
@@ -433,7 +535,7 @@ describe('le bouton « Reprendre mon panier » (2026-11-20) : {panier_shopify} m
   function appPanier(lien: string | null) {
     const demandes: Array<{ tenantId: string; contactId: string }> = [];
     const { server, cap } = app({
-      getByCode: async (code) => (code === CODE ? { tenantId: 't1', destination: DEST, modele: null, boutique: false } : null),
+      getByCode: async (code) => (code === CODE ? lienTrace(DEST) : null),
       resoudreJeton: async (tenantId, jeton) => (tenantId === 't1' && jeton === JETON ? { contactId: 'contact-1', champs: {} } : null),
       lienDuPanier: async (tenantId, contactId) => { demandes.push({ tenantId, contactId }); return lien; },
     });
@@ -477,7 +579,7 @@ describe('le bouton « Reprendre mon panier » (2026-11-20) : {panier_shopify} m
 
   it('une lecture du panier en panne ne casse pas le lien : la boutique', async () => {
     const { server } = app({
-      getByCode: async () => ({ tenantId: 't1', destination: DEST, modele: null, boutique: false }),
+      getByCode: async () => (lienTrace(DEST)),
       resoudreJeton: async () => ({ contactId: 'contact-1', champs: {} }),
       lienDuPanier: async () => { throw new Error('base indisponible'); },
     });
