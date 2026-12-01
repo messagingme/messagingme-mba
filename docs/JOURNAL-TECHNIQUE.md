@@ -257,7 +257,8 @@ normalisables (aucune empreinte de bruit). Sur « Messaging Me demo », 4 sur 4,
 le worker (seul pg-boss court-circuité, le job passé à la main) : audience `120252918525540740` créée sur le compte
 publicitaire `475266278124562`, **73 contacts poussés, 73 reçus par Meta, 0 invalide**, statut `a_jour` dès le premier
 paquet (segment épuisé, donc aucun réenfilement), et Meta la rend `CUSTOM` et UTILISABLE (`delivery_status` « prête à
-être utilisée »). 🔴 Les 73 reçus sans aucun rejet sont la preuve que `numeroPourMeta` normalise comme Meta attend, sur
+être utilisée »). Puis SUPPRIMÉE, à la demande de Julien : Meta a rendu `success: true`, notre ligne est partie, la
+table est revenue à zéro et l'audience a disparu de la liste du compte (les trois relus). 🔴 Les 73 reçus sans aucun rejet sont la preuve que `numeroPourMeta` normalise comme Meta attend, sur
 de VRAIS numéros français : c'est ce que la sonde aux empreintes factices ne pouvait pas dire. ⚠️ La taille rendue
 reste 1000/1000, le plancher d'affichage : la correspondance réelle n'est pas connue, et ne le sera pas par l'API.
 
