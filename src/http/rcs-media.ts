@@ -36,6 +36,36 @@ export interface RcsMediaRouteDeps {
 }
 
 /**
+ * Les contrôles d'un fichier déposé dans la médiathèque, sur ses OCTETS : la route (un fichier de l'ordinateur) et
+ * `add_media` (un fichier par son adresse, B10, livraison 7e-2) passent par eux. Un refus porte le statut de la route.
+ */
+export function jugerFichier(bytes: Buffer, nomBrut: unknown): { mime: MimeFichier; nom: string | null } | { statut: 413 | 415; error: string } {
+  // La signature tranche, jamais le type annoncé : un PDF renommé en .png est refusé, un MOV renommé en .mp4 aussi.
+  const mime = typeFichier(bytes);
+  // Message neutre : cet hébergeur sert aussi les photos de la chaîne WhatsApp, pas seulement le RCS.
+  if (!mime) {
+    // Une vidéo d'iPhone est un MOV : le refus la NOMME et dit quoi faire, plutôt qu'un « format non accepté » muet.
+    return { statut: 415, error: estQuickTime(bytes) ? REFUS_MOV : 'format non accepté : image JPEG, PNG ou GIF, vidéo MP4 ou PDF' };
+  }
+  // Poids vérifié sur les octets décodés, pas sur la longueur du texte reçu ; le plafond dépend du type réel.
+  const plafond = mime.startsWith('image/') ? TAILLE_IMAGE_MAX : TAILLE_VIDEO_PDF_MAX;
+  if (bytes.length > plafond) return { statut: 413, error: `fichier trop lourd (${Math.round(plafond / 1024 / 1024)} Mo maximum)` };
+  // L'encodage d'une vidéo se lit ICI : Meta accepterait le téléversement d'un HEVC et ne le livrerait pas (spec § 3.1).
+  if (mime === 'video/mp4') {
+    const raison = verifierVideo(bytes);
+    if (raison) return { statut: 415, error: raison };
+  }
+  return { mime, nom: nomDeFichier(nomBrut) };
+}
+
+/** La suppression douce d'un fichier, refusée tant qu'il sert : la route et `delete_media` (B10, livraison 7e-2). */
+export async function supprimerFichier(deps: Pick<RcsMediaRouteDeps, 'supprimer'>, tenant: string, code: string): Promise<IssueSuppression> {
+  // Forme du code vérifiée avant la base : un code mal formé ne désigne aucun fichier.
+  if (!CODE_RE.test(code)) return { issue: 'introuvable' };
+  return deps.supprimer(tenant, code);
+}
+
+/**
  * La médiathèque : téléversement (admin), liste (tout membre), suppression (admin), et service du fichier (public :
  * l'opérateur télécom va chercher l'image à son adresse, sans session). Le dépôt sert le bloc « message rapide » des
  * scénarios autant que le RCS : le module exige les scénarios (spec médias du 2026-10-14, § 2.3).
@@ -53,26 +83,9 @@ export function registerRcsMedia(app: FastifyInstance, deps: RcsMediaRouteDeps, 
     if (typeof body.dataUrl !== 'string') return reply.code(400).send({ error: 'dataUrl requis' });
     const bytes = octetsDepuisDataUrl(body.dataUrl);
     if (!bytes) return reply.code(400).send({ error: 'fichier illisible (data URL base64 attendue)' });
-    // La signature tranche, jamais le type annoncé : un PDF renommé en .png est refusé, un MOV renommé en .mp4 aussi.
-    const mime = typeFichier(bytes);
-    // Message neutre : cet hébergeur sert aussi les photos de la chaîne WhatsApp, pas seulement le RCS.
-    if (!mime) {
-      // Une vidéo d'iPhone est un MOV : le refus la NOMME et dit quoi faire, plutôt qu'un « format non accepté » muet.
-      return reply.code(415).send({ error: estQuickTime(bytes) ? REFUS_MOV : 'format non accepté : image JPEG, PNG ou GIF, vidéo MP4 ou PDF' });
-    }
-    // Poids vérifié sur les octets décodés, pas sur la longueur du texte reçu ; le plafond dépend du type réel.
-    const plafond = mime.startsWith('image/') ? TAILLE_IMAGE_MAX : TAILLE_VIDEO_PDF_MAX;
-    if (bytes.length > plafond) {
-      return reply.code(413).send({ error: `fichier trop lourd (${Math.round(plafond / 1024 / 1024)} Mo maximum)` });
-    }
-    // L'encodage d'une vidéo se lit ICI : Meta accepterait le téléversement d'un HEVC et ne le livrerait pas (spec § 3.1).
-    if (mime === 'video/mp4') {
-      const raison = verifierVideo(bytes);
-      if (raison) return reply.code(415).send({ error: raison });
-    }
-
-    const nom = nomDeFichier(body.nom);
-    const { media, url, existant } = await deps.create(tenant, { mime, bytes, nom });
+    const juge = jugerFichier(bytes, body.nom);
+    if ('error' in juge) return reply.code(juge.statut).send({ error: juge.error });
+    const { media, url, existant } = await deps.create(tenant, { mime: juge.mime, bytes, nom: juge.nom });
     return reply.code(201).send({ media, url, existant });
   });
 
@@ -101,9 +114,7 @@ export function registerRcsMedia(app: FastifyInstance, deps: RcsMediaRouteDeps, 
     const tenant = espaceVerifie(req);
     if (forbidNonAdmin(req, reply)) return;
     const { code } = req.params as { code: string };
-    // Forme du code vérifiée avant la base : un code mal formé ne désigne aucun fichier.
-    if (!CODE_RE.test(code)) return reply.code(404).send({ error: 'introuvable' });
-    const issue = await deps.supprimer(tenant, code);
+    const issue = await supprimerFichier(deps, tenant, code);
     if (issue.issue === 'introuvable') return reply.code(404).send({ error: 'introuvable' });
     if (issue.issue === 'utilise') {
       return reply.code(409).send({ error: 'ce fichier est encore utilisé', code: 'media_utilise', utilisations: issue.utilisations });

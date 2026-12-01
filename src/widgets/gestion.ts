@@ -365,9 +365,9 @@ export async function modifierWidget(
 
 /**
  * La balise déjà posée chez le client ne casse pas : un code inconnu rend un script inerte (lot 2), donc la bulle
- * disparaît du site sans erreur.
+ * disparaît du site sans erreur. La route et le oui de Claude (B10, livraison 7e-2) passent par elle.
  */
-export async function supprimerWidget(deps: DepsGestionWidgets, tenantId: string, id: string): Promise<Issue<null>> {
+export async function supprimerWidget(deps: Pick<DepsGestionWidgets, 'widgets'>, tenantId: string, id: string): Promise<Issue<null>> {
   if (!estUuid(id)) return refus(404, WIDGET_INCONNU);
   return (await deps.widgets.supprimer(tenantId, id)) ? { ok: true, valeur: null } : refus(404, WIDGET_INCONNU);
 }

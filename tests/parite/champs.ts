@@ -12,7 +12,7 @@ import { accountPatch, templateCreate, templatePatch, testSendBody } from '../..
 import { saisieDeCreation as creationAgent, saisieDeModification as modificationAgent } from '../../src/agent/gestion';
 import { saisieDEssai } from '../../src/agent/essai';
 import { saisieDeDocument, saisieDeFiche, saisieDePatchDeFiche, saisieDeSite, saisieDeSuppression } from '../../src/agent/connaissance';
-import { saisieCreation as creationAdresse, saisieModification as modificationAdresse } from '../../src/evenements/gestion';
+import { saisieCreation as creationAdresse, saisieModification as modificationAdresse, saisieRejeu } from '../../src/evenements/gestion';
 import { saisieDePaiement } from '../../src/stripe/paiement';
 import {
   creationSchema as creationSysteme, epreuveSchema as epreuveSysteme, patchSchema as patchSysteme,
@@ -256,6 +256,16 @@ export const CHAMPS: Readonly<Record<string, Corps>> = {
   // Les widgets
   'POST /widgets': { schema: creationWidget, valeursAbsentes: { devenir: DEVENIR_AGENT } },
   'PATCH /widgets/:id': { schema: modificationWidget, valeursAbsentes: { devenir: DEVENIR_AGENT } },
+  // Supprimer une bulle (B10, livraison 7e-2).
+  'DELETE /widgets/:id': SANS_CORPS,
+
+  // La médiathèque (B10, livraison 7e-2).
+  'POST /rcs/media': {
+    aLaMain: 'le fichier, lu sans schéma en data URL depuis l’ordinateur, et son nom : add_media prend le fichier par son adresse '
+      + 'publique (url), téléchargé sous les gardes de l’en-tête d’un modèle puis jugé par les mêmes contrôles (`jugerFichier`), '
+      + 'et son nom sous name',
+  },
+  'DELETE /rcs/media/:code': SANS_CORPS,
 
   // L'Inbox
   'POST /conversations/:conversationId/prendre': SANS_CORPS,
@@ -298,6 +308,11 @@ export const CHAMPS: Readonly<Record<string, Corps>> = {
   'POST /templates': A_LA_MAIN,
   'PATCH /templates/:templateName': A_LA_MAIN,
   'DELETE /templates/:templateName': SANS_CORPS,
+  // L'en-tête d'un modèle (B10, livraison 7e-2).
+  'POST /media': {
+    aLaMain: 'le fichier d’en-tête, lu sans schéma en data URL, que la console dépose avant de créer le modèle : create_template '
+      + 'le prend par son adresse publique dans le composant HEADER, puis le dépose chez Meta lui-même',
+  },
 
   // Les webhooks sortants
   'POST /evenements/adresses': { schema: creationAdresse },
@@ -306,6 +321,8 @@ export const CHAMPS: Readonly<Record<string, Corps>> = {
   'DELETE /evenements/adresses/:adresseId': SANS_CORPS,
   'POST /evenements/adresses/:adresseId/essai': SANS_CORPS,
   'POST /evenements/envois/:envoiId/rejeu': SANS_CORPS,
+  // Le rejeu des échecs (B10, livraison 7e-2) : la date sous le nom de l'API publique (`corpsRejeu`).
+  'POST /evenements/adresses/:adresseId/rejeu-echecs': { schema: saisieRejeu, noms: { depuis: 'since' } },
 
   // Les agents IA et le répondeur
   'PUT /repondeur': { schema: corpsQuiRepond },
@@ -366,6 +383,10 @@ export const ECARTS: Readonly<Record<string, readonly string[]>> = {
   'POST /agent-requetes': ['sourceId : motif non annoncé', 'variables[].origine.cle : valeurs permises non annoncées'],
   'PATCH /agent-requetes/:id': ['variables[].origine.cle : valeurs permises non annoncées'],
   'POST /agents/:agentId/tools/connecteur': ['requeteId : motif non annoncé'],
+  // B10, livraison 7e-2, voulu : la date annoncée `format: date-time`, l'exemple avec son fuseau dans la description. Les deux
+  // motifs de zod (avec et sans secondes) n'apprennent rien de plus au modèle, et la fonction partagée refuse le reste en le
+  // disant (« date ISO 8601 attendue, avec son fuseau »).
+  'POST /evenements/adresses/:adresseId/rejeu-echecs': ['depuis : motif non annoncé'],
   // B10, agent IA : la fiche (le cadrage les dit « console seulement »)
   'PATCH /agents/:agentId': [
     'contactInconnu : absent de l’outil',

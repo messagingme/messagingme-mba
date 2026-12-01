@@ -526,7 +526,7 @@
             <li><code>disconnect_number</code><span class="bt-offre" data-etiquette="base">Free plan</span><span class="bt-quoi">Prepare disconnecting the number.</span></li>
           </ul>
         </details>
-        <details><summary>AI agent<span class="bt-nombre">40 tools</span></summary>
+        <details><summary>AI agent<span class="bt-nombre">41 tools</span></summary>
           <ul>
             <li><code>list_agents</code><span class="bt-offre" data-etiquette="base">Free plan</span><span class="bt-quoi">AI agents, their status, and what is still missing before they can be activated.</span></li>
             <li><code>get_agent</code><span class="bt-offre" data-etiquette="base">Free plan</span><span class="bt-quoi">An AI agent: its profile, model, tools, knowledge, what it lacks, and the offered models with their price.</span></li>
@@ -541,6 +541,7 @@
             <li><code>set_default_responder</code><span class="bt-offre" data-etiquette="base">Free plan</span><span class="bt-quoi">Choose who answers the customer (a new contact, and every message nobody handles): an active AI agent, the team or your app, plus a published scenario with Pro and Meta’s agent with Business.</span></li>
             <li><code>set_transfer_mode</code><span class="bt-offre" data-etiquette="base">Free plan</span><span class="bt-quoi">Set what AI agents promise about team availability when they hand over.</span></li>
             <li><code>set_business_hours</code><span class="bt-offre" data-etiquette="base">Free plan</span><span class="bt-quoi">Set the workspace’s opening hours and time zone: the ones AI agents announce outside hours.</span></li>
+            <li><code>get_business_hours</code><span class="bt-offre" data-etiquette="base">Free plan</span><span class="bt-quoi">Read the workspace’s opening hours and time zone.</span></li>
             <li><code>list_agent_tool_library</code><span class="bt-offre" data-etiquette="base">Free plan</span><span class="bt-quoi">The workspace tool library, or what an AI agent can still be given.</span></li>
             <li><code>update_agent_tool</code><span class="bt-offre" data-etiquette="base">Free plan</span><span class="bt-quoi">Attach, enable or disable a tool of an AI agent, or withdraw its autonomy.</span></li>
             <li><code>list_agent_tests</code><span class="bt-offre" data-etiquette="base">Free plan</span><span class="bt-quoi">The last kept tests of an AI agent: the conversation, the answer, the tools called, the cost.</span></li>
@@ -611,7 +612,7 @@
             <li><code>get_message_status</code><span class="bt-offre" data-etiquette="base">Free plan</span><span class="bt-quoi">The delivery status of a sent message: sent, delivered, read or failed, with Meta’s reason.</span></li>
           </ul>
         </details>
-        <details><summary>Contacts and campaigns<span class="bt-nombre">53 tools</span></summary>
+        <details><summary>Contacts and campaigns<span class="bt-nombre">56 tools</span></summary>
           <ul>
             <li><code>search_contacts</code><span class="bt-offre" data-etiquette="base">Free plan</span><span class="bt-quoi">Find a contact by name or number, with their latest analysis on the Enterprise plan.</span></li>
             <li><code>get_contact</code><span class="bt-offre" data-etiquette="base">Free plan</span><span class="bt-quoi">A contact record from its number, with their latest analysis and its summary on the Enterprise plan.</span></li>
@@ -664,15 +665,19 @@
             <li><code>test_js_function</code><span class="bt-offre" data-etiquette="pro">Pro plan</span><span class="bt-quoi">Test a JS Function on a test value, in the scenario sandbox.</span></li>
             <li><code>get_scenario_templates</code><span class="bt-offre" data-etiquette="pro">Pro plan</span><span class="bt-quoi">The state at Meta of the block templates a scenario names, and its scheduled publication.</span></li>
             <li><code>cancel_scheduled_publication</code><span class="bt-offre" data-etiquette="pro">Pro plan</span><span class="bt-quoi">Cancel the scheduled publication of a scenario.</span></li>
+            <li><code>list_media</code><span class="bt-offre" data-etiquette="pro">Pro plan</span><span class="bt-quoi">The media library: each file, the public address of an image, and the storage used.</span></li>
+            <li><code>add_media</code><span class="bt-offre" data-etiquette="pro">Pro plan</span><span class="bt-quoi">Add a file to the media library from its public address, with the screen’s checks.</span></li>
+            <li><code>delete_media</code><span class="bt-offre" data-etiquette="pro">Pro plan</span><span class="bt-quoi">Delete a media library file that is no longer used.</span></li>
             <li><code>propose_go_live</code><span class="bt-offre" data-etiquette="pro">Pro plan</span><span class="bt-quoi">Prepare a go-live (publish a draft, restore a version, set the responder): returns the link of the page where an administrator accepts it with one click.</span></li>
             <li><code>get_go_live</code><span class="bt-offre" data-etiquette="base">Free plan</span><span class="bt-quoi">Where a go-live or the button of a prepared send stands: waiting for the click, done or stopped, and the result of each action (the id of a send that went out).</span></li>
           </ul>
         </details>
-        <details><summary>Chat bubble<span class="bt-nombre">3 tools</span></summary>
+        <details><summary>Chat bubble<span class="bt-nombre">4 tools</span></summary>
           <ul>
             <li><code>list_widgets</code><span class="bt-offre" data-etiquette="base">Free plan</span><span class="bt-quoi">The workspace’s WhatsApp widgets, with the tag to paste on the site.</span></li>
             <li><code>create_widget</code><span class="bt-offre" data-etiquette="base">Free plan</span><span class="bt-quoi">Create a WhatsApp widget, with the screen’s checks, and get its tag.</span></li>
             <li><code>update_widget</code><span class="bt-offre" data-etiquette="base">Free plan</span><span class="bt-quoi">Edit a widget.</span></li>
+            <li><code>delete_widget</code><span class="bt-offre" data-etiquette="base">Free plan</span><span class="bt-quoi">Prepare deleting a widget, at the click of an administrator: its tag becomes inert.</span></li>
           </ul>
         </details>
         <details><summary>Shopify store<span class="bt-nombre">10 tools</span></summary>
@@ -689,7 +694,7 @@
             <li><code>disconnect_shopify</code><span class="bt-offre" data-etiquette="base">Free plan</span><span class="bt-quoi">Cut the Shopify store: no message leaves anymore, the store’s privacy requests are still honored.</span></li>
           </ul>
         </details>
-        <details><summary>Webhooks<span class="bt-nombre">14 tools</span></summary>
+        <details><summary>Webhooks<span class="bt-nombre">15 tools</span></summary>
           <ul>
             <li><code>create_webhook_endpoint</code><span class="bt-offre" data-etiquette="base">Free plan</span><span class="bt-quoi">Register the HTTPS address of the app that will receive the chosen events (signed outgoing webhook).</span></li>
             <li><code>list_webhook_endpoints</code><span class="bt-offre" data-etiquette="base">Free plan</span><span class="bt-quoi">The outgoing webhook endpoints, their event types and status, and the plan limit.</span></li>
@@ -698,6 +703,7 @@
             <li><code>send_test_event</code><span class="bt-offre" data-etiquette="base">Free plan</span><span class="bt-quoi">Send a signed test event to an address right away, and read what the app answered.</span></li>
             <li><code>get_webhook_deliveries</code><span class="bt-offre" data-etiquette="base">Free plan</span><span class="bt-quoi">An endpoint’s log: each delivery, its status, the app’s answer and the body sent.</span></li>
             <li><code>replay_webhook_delivery</code><span class="bt-offre" data-etiquette="base">Free plan</span><span class="bt-quoi">Replay a finished delivery: same body, same event id.</span></li>
+            <li><code>replay_failed_deliveries</code><span class="bt-offre" data-etiquette="base">Free plan</span><span class="bt-quoi">Replay at once the failed deliveries of an endpoint since a date.</span></li>
             <li><code>list_incoming_webhooks</code><span class="bt-offre" data-etiquette="pro">Pro plan</span><span class="bt-quoi">The incoming webhooks: their address, their secret, what they file and the contacts they created.</span></li>
             <li><code>get_incoming_webhook</code><span class="bt-offre" data-etiquette="pro">Pro plan</span><span class="bt-quoi">An incoming webhook and the last content it received, on which what it files is set.</span></li>
             <li><code>create_incoming_webhook</code><span class="bt-offre" data-etiquette="pro">Pro plan</span><span class="bt-quoi">Create an incoming webhook, the address a form, an automation tool or an app calls to write contacts.</span></li>

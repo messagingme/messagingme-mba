@@ -902,8 +902,11 @@ Spec `docs/superpowers/specs/2026-10-14-medias-message-rapide-design.md`, plan d
 - **Le dépôt** (`POST /tenants/:tenantId/rcs/media`) : le type se tranche sur les octets (`typeFichier` ; un MOV ou un
   3GP renommé est refusé), une vidéo est lue au dépôt (`verifierVideo` : H.264, son AAC unique, jamais le profil High
   avec images B qu'Android ne lit pas), 2 Mo pour une image, 16 Mo pour une vidéo ou un PDF, nom nettoyé
-  (`nomDeFichier`). Le quota est une limite de l'offre (`Limites.stockageOctets`), vérifié sous verrou d'espace dans
-  `PgRcsMediaStore.deposer` ; un fichier identique (empreinte SHA-256) rend sa fiche sans rien consommer.
+  (`nomDeFichier`), contrôles réunis dans `jugerFichier` (`src/http/rcs-media.ts`). Le quota est une limite de l'offre
+  (`Limites.stockageOctets`), vérifié sous verrou d'espace dans `PgRcsMediaStore.deposer` ; un fichier identique
+  (empreinte SHA-256) rend sa fiche sans rien consommer. Claude dépose par l'adresse publique d'un fichier
+  (`add_media`) : le téléchargement gardé des en-têtes (`telechargerFichierProduction`, sur `telechargerOctets`), puis
+  `jugerFichier` ; jamais un fichier en base64 dans la conversation.
 - **Qui lit quoi** : `/m/` ne sert QUE les images (l'opérateur RCS les télécharge) ; une vidéo ou un PDF n'ont aucune
   adresse publique. L'envoi les lit par (espace, code) (`TemplateMediaPreparer.prepareFichier` sur
   `lireDeLEspace`), sans HTTP, puis les téléverse chez Meta (30 jours là-bas, cache de 7 jours par espace, numéro et
@@ -1133,7 +1136,10 @@ livraison 7d, action `configuration_automation` : les MÊMES fonctions que l'éc
 `src/http/automations.ts` ; l'allumage, et tout changement d'une automation qui reste allumée, son nom mis à part,
 passent au oui (`changementAuOui`, `src/automation/reglage.ts`) ; la page dit en mots le déclencheur, le scénario lancé,
 l'anti-rebond et le plafond horaire que le moteur appliquera, et l'attestation marketing ; au clic, le relevé rejoué,
-puis le réglage MONTRÉ écrit entier ; la case d'accord ne passe jamais par Claude ; la fonction `console`), partent sur
+puis le réglage MONTRÉ écrit entier ; la case d'accord ne passe jamais par Claude ; la fonction `console`), et la
+suppression d'une bulle (B10 livraison 7e-2, action `suppression_widget` : la MÊME suppression que l'écran Widgets ;
+la garde porte le nom, le code et l'allumage de la bulle ; déjà supprimée, l'exécution le dit sans rien refaire ;
+ouverte à toutes les offres), partent sur
 le clic d'un admin, par le oui de mise en ligne (`mises_en_ligne`) :
 `src/mise-en-ligne/envois.ts` porte leur relevé (ce qui est gardé, montré, et relu au clic), leur bouton, leur
 récapitulatif et leur exécution, rejouable sans double effet. Un envoi est SEUL dans sa mise en ligne. `reprendre`, que

@@ -85,6 +85,9 @@ describe('câblage de /v1/templates', () => {
     expect(source).toMatch(/jugerCible: \(tenant, corps\) => jugerCible\(depsEnvois, tenant, corps\),\s*envoyer: \(tenant, corps\) => lancerEnvoiPublic\(depsEnvois, tenant, corps, undefined, async \(\) => true\),/);
     expect(sansCommentaires('../src/mcp/outils.ts')).not.toMatch(/http\/v1-sends/);
     expect(source).toMatch(/telechargerEntete: telechargerEnteteProduction,\s*deposerEntete: enteteDeModele,\s*placesEntete: placesDeTelechargement,/);
+    // La médiathèque de Claude (B10, livraison 7e-2) : le MÊME téléchargement gardé, et le MÊME câblage que l'écran Médias.
+    expect(source).toMatch(/medias: \{ depot: depsMediatheque, telecharger: telechargerFichierProduction, places: placesDeTelechargement \}/);
+    expect(source).toMatch(/rcsMedia: depsMediatheque,/);
   });
 });
 

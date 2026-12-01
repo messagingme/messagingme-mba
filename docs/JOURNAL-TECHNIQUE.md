@@ -5,6 +5,49 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-01 : CSM virtuel, lot I (B10, livraison 7e-2) : la médiathèque, une bulle supprimée au oui, trois lectures et le rejeu des échecs
+
+Plan : `docs/superpowers/plans/2026-11-26-csm-lot1-i-reste-du-lot.md`, livraison 7, second temps de la 7e (paragraphe
+« Pour 7e-2 »). La 7e-1 (l'éditeur de scénario) est en production depuis le matin (run 46608614918, plugin 0.3.97), son
+essai réel fait (312).
+
+**La décision.** Six outils et deux lectures ajoutées à des outils existants, qui sortent neuf routes des `aFaire` de la
+parité. La médiathèque (`list_media`, `add_media`, `delete_media`, fonction `scenarios` comme son écran) : un fichier y
+entre par son adresse publique, jamais en base64 dans la conversation. Il est téléchargé sous les gardes de l'en-tête d'un
+modèle (`telechargerOctets`, extrait de `telechargerEntete` : un seul transport gardé, que l'inventaire connaissait déjà),
+puis jugé par les contrôles de la route, extraits (`jugerFichier` : la signature, le poids, l'encodage d'une vidéo).
+Ajouter et retirer exigent une personne : une image de la médiathèque est servie publiquement sous notre adresse. Un
+fichier qui sert ne se retire pas (`supprimerFichier`, extrait de la route). Supprimer une bulle (`delete_widget`) passe au
+oui d'un administrateur (`suppression_widget`) : la balise posée sur le site devient inerte, et une nouvelle bulle aurait
+un autre code ; ouvert à toutes les offres, comme l'écran Widgets (la page du oui l'est aussi). Le nom de l'espace entre
+dans `get_setup_state`, la lecture qui dit à Claude dans quel espace il écrit ; les heures d'ouverture se lisent par
+`get_business_hours` ; ce qui remplit chaque variable d'un modèle, dans `get_template_status`. Le rejeu des échecs d'une
+adresse (`replay_failed_deliveries`) passe au nom d'une personne et sous le plafond coûteux, comme le rejeu d'un envoi et sa
+route. L'en-tête d'un modèle (`POST /media`) était déjà couvert par `create_template`, qui le prend par son adresse.
+
+**Ce qui a changé ailleurs.** Le câblage de la médiathèque est sorti en une constante partagée par la route et les outils
+(`depsMediatheque`). `supprimerWidget` ne demande plus que la partie dont elle se sert. La page du oui de la console dit le
+résultat d'une bulle supprimée. Un test des bulles refusait toute suppression par Claude (« une balise posée ne doit pas
+disparaître sur un mot d'un modèle ») : son intention tient, l'outil prépare et seul le clic d'un admin supprime. La
+description de `set_business_hours` ne dit plus qu'aucun outil ne lit les heures. La date du rejeu est annoncée
+`format: date-time` : les deux motifs de zod (avec et sans secondes) n'en disent pas plus au modèle, et la fonction
+partagée refuse le reste en le disant ; l'écart est inscrit, voulu, à `ECARTS`.
+
+**La relecture indépendante : aucun rouge, neuf jaunes ; huit corrigés avant le push.** Corrigés : le câblage du
+téléchargement gardé de la médiathèque est tenu par un test (`tests/v1-cablage.test.ts`) ; un commentaire déplacé par
+l'insertion du oui de la bulle est revenu sur sa fonction ; un fichier trop lourd au téléchargement est refusé en
+`too_large`, avec les deux plafonds dits ensemble ; la description de `get_template_status` dit que la position 0 n'est
+pas une variable mais le document d'un en-tête ; `get_business_hours` relit un jour fermé `{ closed: true }`, la forme
+que `set_business_hours` annonce ; la parité de `GET /settings` passe « en partie » (la relance automatique des échecs
+et les réglages HubSpot n'ont pas encore d'outil) ; le rejeu des échecs exige la personne dans l'outil aussi ; le manuel
+dit la médiathèque par adresse et le oui de la bulle. Reste au `todo.md` l'en-tête d'un modèle 360dialog, déposé dans la
+médiathèque sans y être compté comme utilisé (préexistant, que la description de `delete_media` signale à Claude).
+
+Preuves : 34 mutations nommées, toutes rouges, dont quatre pour les correctifs de la relecture. Dans la copie de travail : typecheck et lint, l'auto-attaque (2 435 sondes, aucune trouvaille), la
+suite racine entière et celle de la console ; le worker et l'API, démarrés dans une copie réduite au contenu de l'image,
+ne s'arrêtent qu'à la base absente. Les tarifs comptent 131 outils en Free, 215 dans les formules Pro et Business, 216 dans
+l'offre Entreprise. Aucune migration. L'essai réel suit le déploiement, sur la SANDBOX (313).
+
 ## 2026-12-01 : l'Inbox affiche le nombre de conversations de chaque jour
 
 Demande de Julien. Chaque en-tête de jour de l'accordéon porte à droite le nombre de ses lignes (`0205fc93f`, console

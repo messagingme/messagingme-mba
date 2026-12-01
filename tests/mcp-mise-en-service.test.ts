@@ -198,7 +198,7 @@ describe('l’étape suivante', () => {
 
 describe('la lecture, sur des faux', () => {
   function deps(o: {
-    panne?: 'numero' | 'agents' | 'credit'; lus?: string[]; soldeWa?: number; illimite?: boolean; creditIa?: EtatCreditIa;
+    panne?: 'numero' | 'agents' | 'credit' | 'espace'; lus?: string[]; soldeWa?: number; illimite?: boolean; creditIa?: EtatCreditIa;
     /** L'option du Crédit WhatsApp (lot B) : payée sans ligne, elle attend sa ligne. */
     option?: { places: number; statut: 'actif' | 'en_retard' | 'resilie' }; numero?: EtatConnexion;
     /** Les numéros de l'espace et s'ils gardent l'application (jaune 2 du lot B). */
@@ -242,6 +242,8 @@ describe('la lecture, sur des faux', () => {
         },
       },
       widgets: { gestion: { widgets: { lister: lu('bulles', []) } } },
+      // Le nom de l'espace (B10, livraison 7e-2) ; illisible quand le test le casse.
+      compte: { espace: { users: { getTenantName: o.panne === 'espace' ? casse('espace') : lu('espace', 'Boutique d’essai') } } },
     };
   }
 
@@ -249,9 +251,17 @@ describe('la lecture, sur des faux', () => {
     const lus: string[] = [];
     await lireMiseEnService(deps({ lus }), 't1');
     expect(lus.sort()).toEqual([
-      'agents:t1', 'bulles:t1', 'credit:t1', 'lignes_credit:t1', 'manques:t1', 'numero:t1', 'numero_avec_carte:t1',
+      'agents:t1', 'bulles:t1', 'credit:t1', 'espace:t1', 'lignes_credit:t1', 'manques:t1', 'numero:t1', 'numero_avec_carte:t1',
       'numeros_credit:t1', 'offre:t1', 'offre_ligne:t1', 'option_credit:t1', 'option_prenable:t1', 'repondeur:t1',
     ]);
+  });
+
+  it('le nom de l’espace est rendu (B10, livraison 7e-2) ; illisible, il vaut null et n’arrête rien', async () => {
+    const e = await lireMiseEnService(deps(), 't1');
+    expect(e.nom_espace).toBe('Boutique d’essai');
+    const panne = await lireMiseEnService(deps({ panne: 'espace' }), 't1');
+    expect(panne.nom_espace).toBeNull();
+    expect(panne.etape_suivante).toBe(e.etape_suivante);
   });
 
   it('🔴 une option payée qui attend sa ligne (lot B) : Claude ne dit pas d’enregistrer une carte chez Meta', async () => {
@@ -351,6 +361,7 @@ describe('l’outil get_setup_state', () => {
         },
       },
       widgets: { gestion: { widgets: { lister: async () => [] } } },
+      compte: { espace: { users: { getTenantName: async () => 'Espace' } } },
     } satisfies DepsMiseEnService;
     const r = await outil!.executer(d as unknown as DepsMcp, 't1', {}, null) as { etape_suivante: string };
     expect(lus).toEqual(['t1']);

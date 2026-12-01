@@ -111,6 +111,11 @@ export interface LecturesMiseEnService {
 }
 
 export interface EtatMiseEnService {
+  /**
+   * Le nom de l'espace (B10, livraison 7e-2), la MÊME lecture que Compte & équipe (`GET .../nom`) : il dit à Claude dans
+   * QUEL espace il écrit avant d'écrire. `null` : illisible (le journal le dit) ; il n'arrête rien.
+   */
+  nom_espace?: string | null;
   offre: VueOffre['offre'] | null;
   credit_eur: number | null;
   /** Une Entreprise : le Crédit IA est illimité, facturé au contrat (`credit_eur` vaut alors null). */
@@ -258,6 +263,8 @@ export interface DepsMiseEnService {
     };
   };
   widgets: { gestion: { widgets: { lister(tenantId: string): Promise<WidgetRow[]> } } };
+  /** Le nom de l'espace : le MÊME dépôt que Compte & équipe (`DepsMcp.compte.espace`). */
+  compte: { espace: { users: { getTenantName(tenantId: string): Promise<string | null> } } };
 }
 
 /**
@@ -274,7 +281,8 @@ function ou<T>(p: Promise<T>, tenantId: string, source: string): Promise<T | nul
 export async function lireMiseEnService(deps: DepsMiseEnService, tenantId: string): Promise<EtatMiseEnService> {
   const g = deps.agentIa.gestion;
   const wa = deps.agentIa.creditWhatsapp;
-  const [offre, creditIa, numero, liste, reglages, widgets, soldeWhatsapp, etatLigne, numerosCredit, numeroAvecCarte] = await Promise.all([
+  const [nomEspace, offre, creditIa, numero, liste, reglages, widgets, soldeWhatsapp, etatLigne, numerosCredit, numeroAvecCarte] = await Promise.all([
+    ou(deps.compte.espace.users.getTenantName(tenantId), tenantId, 'espace'),
     ou(deps.offre.vue(tenantId), tenantId, 'offre'),
     ou(g.creditIa.etat(tenantId), tenantId, 'credit'),
     ou(deps.numero.etat(tenantId), tenantId, 'numero'),
@@ -294,12 +302,12 @@ export async function lireMiseEnService(deps: DepsMiseEnService, tenantId: strin
     id: a.id, label: a.label, status: a.status,
     nbManques: a.status === 'draft' ? ((await ou(manquesDeLAgent(g, tenantId, a.id), tenantId, 'manques'))?.manques.length ?? null) : null,
   })));
-  return etatMiseEnService({
+  return { nom_espace: nomEspace, ...etatMiseEnService({
     offre, soldeMicroEur: creditIa === null ? null : creditIa.soldeMicroEur, numero, agents, reglages, widgets,
     ...(soldeWhatsapp !== null ? { soldeWhatsappMicroEur: soldeWhatsapp } : {}),
     ...(creditIa !== null ? { creditIa: { illimite: creditIa.illimite, plafondAtteint: creditIa.acces === 'plafond' } } : {}),
     ...(etatLigne !== null ? { etatLigne } : {}),
     ...(numerosCredit !== null ? { avecApplication: tousGardentLApplication(numerosCredit) } : {}),
     ...(numeroAvecCarte !== null ? { numeroAvecCarte } : {}),
-  });
+  }) };
 }

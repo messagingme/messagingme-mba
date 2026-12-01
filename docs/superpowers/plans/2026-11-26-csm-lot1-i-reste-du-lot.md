@@ -227,6 +227,14 @@ l'en-tête avant de créer, Claude le donne par son adresse) et perd un fichier 
 réglages et le rattachement des variables d'un modèle se lisent ; le rejeu des échecs d'une adresse de webhook sortant
 renvoie au client ses propres événements. 🔴 Supprimer une bulle passe au oui : son script, posé sur le site du client,
 cesse de répondre, et une nouvelle bulle a un autre code à reposer.
+Pour 7e-2 (2026-12-01), tranché : six outils et deux lectures ajoutées. La médiathèque (`list_media`, `add_media`,
+`delete_media`, fonction `scenarios` comme l'écran) : un fichier entre par son adresse, téléchargé sous les gardes de
+l'en-tête d'un modèle (un seul transport gardé, `telechargerOctets`) et jugé par les contrôles de la route, extraits
+(`jugerFichier`) ; ajouter et retirer exigent une personne, une image de la médiathèque étant servie publiquement sous
+notre adresse ; un fichier qui sert ne se retire pas. Supprimer une bulle, `delete_widget` au oui (`suppression_widget`),
+ouvert à toutes les offres comme l'écran Widgets. Le nom de l'espace dans `get_setup_state`, les heures d'ouverture par
+`get_business_hours`, le rattachement des variables dans `get_template_status`. Le rejeu des échecs,
+`replay_failed_deliveries`, au nom d'une personne et sous le plafond coûteux, comme le rejeu d'un envoi et sa route.
 
 Chaque livraison a sa relecture indépendante, ses mutations, son déploiement et la note de version du plugin.
 
@@ -252,3 +260,8 @@ Implémenteur par livraison, puis la relecture indépendante du diff avant chaqu
 chemins (des écritures dans l'espace, des envois, des suppressions), et certains portent des invariants invisibles (le
 oui, les secrets, l'offre). Les critères se testent (le service appelé, le refus sans clic) ; l'essai réel qui clôt chaque
 livraison se joue sur la SANDBOX, par Claude, sur un geste de chaque famille, un geste au oui compris.
+
+À partir de la 7f (décision de Julien du 2026-12-01, pour aller plus vite) : un implémenteur en parallèle prend un lot de
+lectures (7f-1, les chiffres) dans sa propre copie pendant que le lot suivant avance ; chaque lot garde sa relecture
+indépendante et ses mutations ; un seul déployeur fusionne, pousse et déploie, et deux lots partent ensemble (un
+déploiement, une publication du plugin, une séance d'essai réel).

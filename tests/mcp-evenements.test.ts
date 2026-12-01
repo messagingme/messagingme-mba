@@ -147,6 +147,53 @@ describe('la liste, le journal et le rejeu depuis Claude (lot 13, domaine 4)', (
     await expect(outil('replay_webhook_delivery').executer(d, T, { envoi_id: 'e5f6a7b8-c9d0-4e1f-8a2b-3c4d5e6f7a8b' }, { userId: 'u1', autorisationId: 'aut-1' }))
       .rejects.toThrow(/rien à rejouer/);
   });
+
+  /** Le rejeu en masse (B10, livraison 7e-2) : la MÊME fonction que le bouton de la page de l'adresse (`rejouerEchecs`). */
+  function avecEchecs(o: { couteuxAccepte?: boolean } = {}) {
+    const { d, audit } = avecJournal();
+    if (o.couteuxAccepte === false) (d as unknown as { couteux: unknown }).couteux = { consommer: async () => ({ accepte: false, attenteMs: 3000 }) };
+    const demandes: Array<{ tenant: string; adresse: string; depuis: string; max: number }> = [];
+    const enfiles: Array<{ tenantId: string; envoiId: string; tentative: number }> = [];
+    d.evenements.gestion.envois = {
+      ...d.evenements.gestion.envois,
+      rejouerEchecs: async (t, adresse, depuis, max) => {
+        demandes.push({ tenant: t, adresse, depuis: depuis.toISOString(), max });
+        return [{ id: 'e1', tentative: 3 }, { id: 'e2', tentative: 4 }];
+      },
+    };
+    d.evenements.gestion.enfiler = async (j) => { enfiles.push(j); };
+    return { d, audit, demandes, enfiles };
+  }
+  const PERSONNE = { userId: 'u1', autorisationId: 'aut-1' };
+
+  it('🔴 replay_failed_deliveries : une personne ; les échecs de l’adresse depuis la date, renfilés, la trace signée et comptée', async () => {
+    expect(outil('replay_failed_deliveries').exigePersonne).toBe(true);
+    // Appelé sans personne (un serveur contourné), il refuse avant tout, comme les autres écritures du lot.
+    const sans = avecEchecs();
+    await expect(outil('replay_failed_deliveries').executer(sans.d, T, { endpoint_id: A, since: '2026-12-01T08:00:00Z' }, null)).rejects.toMatchObject({ code: 'forbidden' });
+    expect(sans.demandes).toEqual([]);
+    expect(outilsPour({ scopes: ['mcp:read', 'mcp:write'], personne: null } as never).map((o) => o.nom)).not.toContain('replay_failed_deliveries');
+    const { d, audit, demandes, enfiles } = avecEchecs();
+    expect(await outil('replay_failed_deliveries').executer(d, T, { endpoint_id: A, since: '2026-12-01T08:00:00Z' }, PERSONNE))
+      .toEqual({ replayed: 2, max: 500 });
+    expect(demandes).toEqual([{ tenant: T, adresse: A, depuis: '2026-12-01T08:00:00.000Z', max: 500 }]);
+    expect(enfiles).toEqual([{ tenantId: T, envoiId: 'e1', tentative: 3 }, { tenantId: T, envoiId: 'e2', tentative: 4 }]);
+    expect(audit).toEqual([{ action: 'evenements.echecs_rejoues', userId: 'u1', detail: { via: 'mcp', rejoues: 2 } }]);
+  });
+
+  it('🔴 replay_failed_deliveries : une adresse d’un autre espace, une date sans fuseau, le plafond épuisé : rien ne repart', async () => {
+    const { d, demandes, enfiles, audit } = avecEchecs();
+    await expect(outil('replay_failed_deliveries').executer(d, 'autre-espace', { endpoint_id: A, since: '2026-12-01T08:00:00Z' }, PERSONNE))
+      .rejects.toMatchObject({ code: 'not_found' });
+    await expect(outil('replay_failed_deliveries').executer(d, T, { endpoint_id: A, since: '2026-12-01T08:00' }, PERSONNE))
+      .rejects.toThrow(/fuseau/);
+    const epuise = avecEchecs({ couteuxAccepte: false });
+    await expect(outil('replay_failed_deliveries').executer(epuise.d, T, { endpoint_id: A, since: '2026-12-01T08:00:00Z' }, PERSONNE))
+      .rejects.toMatchObject({ code: 'rate_limited' });
+    expect([...demandes, ...epuise.demandes]).toEqual([]);
+    expect([...enfiles, ...epuise.enfiles]).toEqual([]);
+    expect([...audit, ...epuise.audit]).toEqual([]);
+  });
 });
 
 /**

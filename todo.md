@@ -324,6 +324,24 @@ de `features.md`. Reste, avec le prochain lot qui touche la page :
 - `web/app/securite/consentement/page.tsx` (vers la ligne 132) : le lien `/contacts?c=` ouvre la liste, la page des
   contacts ne lisant aucun paramètre (relevé en B0b).
 
+## 🟡 La CI ne cherche plus de secrets : l'action gitleaks exige une licence (relevé le 2026-12-01)
+
+L'étape « Secrets committes (gitleaks) » du job `securite` échoue sur « missing gitleaks license » depuis au moins le
+2026-11-26 : le dépôt appartient à une organisation, où `gitleaks/gitleaks-action@v2` exige une licence. L'étape étant une
+trace (`continue-on-error`), rien ne l'a signalé. Les commits construits par plomberie (`commit-tree`) échappent aussi au
+hook local : seul un gitleaks lancé à la main avant le push les couvre. Correctif : lancer le binaire gitleaks épinglé
+(version et empreinte) au lieu de l'action, ou demander une licence à gitleaks.io (un compte, geste de Julien).
+
+## 🟡 CSM virtuel, lot I (B10, livraison 7e-2, la médiathèque et le reste) : ce qui reste de la relecture (2026-12-01, aucun rouge)
+
+- **L'en-tête d'un modèle 360dialog vit dans la médiathèque sans y être compté comme utilisé** (préexistant, désormais
+  à portée de Claude). Sur un numéro 360dialog, l'image d'en-tête d'un modèle est déposée dans la médiathèque sous le nom
+  « en-tête de modèle » (`src/index.ts`, le dépôt de l'en-tête), et `utilisations` (`src/rcs/media-store.pg.ts`) ne compte
+  pas les modèles : le bouton « Supprimer » de l'écran Médias, comme `delete_media`, le retire ; passé les 30 jours de
+  grâce, `lireDeLEspace` rend `null` et les campagnes de ce modèle sont refusées en entier. La description de
+  `delete_media` le dit à Claude. Correctif : marquer ces dépôts (une colonne, ou un lieu `modele`) et les compter dans
+  `utilisations`.
+
 ## 🟡 CSM virtuel, lot I (B10, livraison 7e-1, l'éditeur de scénario depuis Claude) : ce qui reste de la relecture (2026-12-01, aucun rouge)
 
 - **L'essai d'une Fonction JS par la console** (`POST /workflows/js-test`) bloque jusqu'à 200 ms la boucle de l'API à

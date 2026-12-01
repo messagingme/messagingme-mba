@@ -59,6 +59,8 @@ export const LISTES = {
   /** Scénario > Automation > Autres : les automations qui lancent un scénario sur un événement (B10, livraison 7d). */
   automations: '/automations',
   widgets: '/widgets',
+  /** Paramètres > Médias : la médiathèque des scénarios et du RCS (B10, livraison 7e-2). */
+  medias: '/parametres/medias',
 } as const;
 
 /**

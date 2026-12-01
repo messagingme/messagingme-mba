@@ -5483,6 +5483,7 @@ Les outils marqués « connexion OAuth requise » agissent au nom d’une person
 | set_default_responder | mcp:write connexion OAuth requise | Choisir qui répond au client (à un nouveau contact, et à tout message que personne ne tient) : l’agent de Meta, un agent IA actif, un scénario publié, l’équipe, ou votre application (une adresse de webhooks sortants). Hors du mode agent de Meta, celui-ci reste en veille. |
 | set_transfer_mode | mcp:write connexion OAuth requise | Régler ce que les agents IA promettent de la disponibilité de l’équipe quand ils passent la main. |
 | set_business_hours | mcp:write connexion OAuth requise | Régler les heures d’ouverture de l’espace et son fuseau : celles que les agents IA annoncent hors des heures. |
+| get_business_hours | mcp:read | Lire les heures d’ouverture de l’espace et son fuseau. |
 | list_agent_tool_library | mcp:read | La bibliothèque d’outils de l’espace, ou ce qu’on peut encore donner à un agent IA. |
 | update_agent_tool | mcp:write connexion OAuth requise | Rattacher, activer ou désactiver un outil d’un agent IA, ou lui retirer son autonomie ; seul ce qui est donné change. |
 | list_agent_tests | mcp:read | Les derniers essais gardés d’un agent IA : la conversation, la réponse, les outils appelés, le coût. |
@@ -5610,6 +5611,9 @@ Les outils marqués « connexion OAuth requise » agissent au nom d’une person
 | test_js_function | mcp:read connexion OAuth requise | Éprouver une Fonction JS sur une valeur d’essai, dans le bac à sable du scénario. |
 | get_scenario_templates | mcp:read | L’état chez Meta des modèles écrits depuis un bloc de l’éditeur que nomme un scénario, et sa publication programmée. |
 | cancel_scheduled_publication | mcp:write connexion OAuth requise | Annuler la publication programmée d’un scénario. |
+| list_media | mcp:read | La médiathèque : chaque fichier, l’adresse publique d’une image, et le stockage utilisé. |
+| add_media | mcp:write connexion OAuth requise | Ajouter un fichier à la médiathèque par son adresse publique, avec les contrôles de l’écran. |
+| delete_media | mcp:write connexion OAuth requise | Supprimer un fichier de la médiathèque qui ne sert plus. |
 | propose_go_live | mcp:write connexion OAuth requise | Préparer une mise en ligne (publier un brouillon, restaurer une version, brancher le répondeur) : rend le lien de la page où un administrateur l’accepte d’un clic ; rien n’est fait avant ce clic. |
 | get_go_live | mcp:read | Où en est une mise en ligne, ou le bouton d’un envoi préparé : en attente du clic, faite ou arrêtée, et le résultat de chaque action (l’identifiant d’un envoi parti). |
 
@@ -5620,6 +5624,7 @@ Les outils marqués « connexion OAuth requise » agissent au nom d’une person
 | list_widgets | mcp:read | Les widgets WhatsApp de l’espace, avec la balise à coller sur le site. |
 | create_widget | mcp:write | Créer un widget WhatsApp, avec les contrôles de l’écran, et recevoir sa balise. |
 | update_widget | mcp:write | Modifier un widget ; sa balise ne change jamais. |
+| delete_widget | mcp:write connexion OAuth requise | Préparer la suppression d’un widget, au clic d’un administrateur : sa balise devient inerte. |
 
 ### Boutique Shopify
 
@@ -5647,6 +5652,7 @@ Les outils marqués « connexion OAuth requise » agissent au nom d’une person
 | send_test_event | mcp:write connexion OAuth requise | Envoyer tout de suite un événement d’essai signé à une adresse, et lire ce que l’application a répondu. |
 | get_webhook_deliveries | mcp:read connexion OAuth requise | Le journal d’une adresse : chaque envoi, son statut, la réponse de l’application et le corps envoyé. |
 | replay_webhook_delivery | mcp:write connexion OAuth requise | Rejouer un envoi terminé : même corps, même identifiant d’événement. |
+| replay_failed_deliveries | mcp:write connexion OAuth requise | Rejouer d’un coup les échecs d’une adresse depuis une date. |
 | list_incoming_webhooks | mcp:read connexion OAuth requise | Les webhooks entrants : leur adresse, leur secret, ce qu’ils rangent et les contacts qu’ils ont créés. |
 | get_incoming_webhook | mcp:read connexion OAuth requise | Un webhook entrant et le dernier contenu qu’il a reçu, sur lequel se règle ce qu’il range. |
 | create_incoming_webhook | mcp:write connexion OAuth requise | Créer un webhook entrant, l’adresse qu’un formulaire, un outil d’automatisation ou une application appelle pour écrire des contacts. |

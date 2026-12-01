@@ -6702,6 +6702,17 @@ chemin pour elle. Chacun devient un outil, qui appelle la fonction du bouton de 
   et sa publication programmée (`get_scenario_templates`) ; annuler celle-ci (`cancel_scheduled_publication`). Rien de cela
   ne touche un contact. Le modèle d'un bloc se crée par `create_template`, puis la recette le nomme une fois approuvé ; la
   mise en ligne programmée à son approbation reste un geste de l'éditeur.
+- **La médiathèque depuis Claude** (2026-12-01, formule Pro et au-delà, comme l'écran Paramètres > Médias) : ses fichiers,
+  l'adresse publique d'une image et le stockage utilisé (`list_media`) ; un fichier déposé par son adresse publique, avec
+  les contrôles de l'écran (`add_media`) ; un fichier qui ne sert plus, retiré (`delete_media`, refusé tant qu'un
+  scénario, un message RCS ou une campagne l'utilise). Ajouter et retirer se font au nom d'une personne.
+- **Supprimer une bulle depuis Claude** (2026-12-01, toutes les offres, comme l'écran Widgets) : `delete_widget` prépare
+  la suppression, faite au clic d'un administrateur, sur une page qui dit que la balise posée devient inerte et qu'une
+  nouvelle bulle aurait un autre code, à reposer sur le site.
+- **Trois lectures et un rejeu depuis Claude** (2026-12-01) : le nom de l'espace, dans `get_setup_state` ; les heures
+  d'ouverture et le fuseau (`get_business_hours`) ; ce qui remplit chaque variable d'un modèle, dans
+  `get_template_status` ; les échecs d'une adresse de webhook sortant rejoués d'un coup depuis une date
+  (`replay_failed_deliveries`, 500 au plus par appel).
 - **Les limites d'une conversation d'un agent IA** (`set_agent_limits`, 2026-10-23) : le nombre de réponses, d'actions
   et le crédit qu'une conversation peut dépenser (sans limite par défaut), les mêmes que l'onglet Périmètre de l'agent.
   `get_agent` les rend. Claude ne les change qu'à la demande de la personne, et le changement est signé de son nom.

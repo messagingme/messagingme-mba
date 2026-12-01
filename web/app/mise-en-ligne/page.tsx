@@ -169,6 +169,8 @@ function MiseEnLigneInner({ session }: { session: Session }) {
       case 'formulaire_deja_retire': return t('déjà retiré : rien n’a été refait', 'already withdrawn: nothing was done again');
       case 'automation_modifiee': return t('automation réglée', 'automation set');
       case 'automation_deja_modifiee': return t('déjà réglée : rien n’a été refait', 'already set: nothing was done again');
+      case 'bulle_supprimee': return t('bulle supprimée', 'widget deleted');
+      case 'bulle_deja_supprimee': return t('déjà supprimée : rien n’a été refait', 'already deleted: nothing was done again');
     }
   };
 

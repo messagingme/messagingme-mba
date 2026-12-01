@@ -70,7 +70,7 @@ export const saisieModification = z.object({
   active: z.boolean().optional(),
 }).strict();
 
-const saisieRejeu = z.object({ depuis: horodatageIso() }).strict();
+export const saisieRejeu = z.object({ depuis: horodatageIso() }).strict();
 
 function premiereFaute(e: z.ZodError): string {
   const i = e.issues[0];

@@ -85,8 +85,10 @@ plans de ses étapes vivent dans `docs/superpowers/plans/` (décision de Julien 
   délier, relier et déconnecter au oui) poussée. Livraison 7 en sept temps : 7a (les webhooks entrants, `210e6edb2`),
   7b (l'e-mail, `9b984fa1b`) et 7c (les formulaires WhatsApp, `7e89b91d2` puis son correctif `a519d72f4`) en production
   le 2026-11-30, essais réels 308 à 310 faits ; 7d (les automations, l'allumage au oui, `a7a505ef6`) en production le
-  même soir, essai réel 311 fait ; 7e coupée en deux, 7e-1 (l'éditeur de scénario) poussée. Restent 7e-2 (les médias et
-  le reste), 7f (chiffres et Shopify), 7g (les routes « en partie »), puis la livraison 8 et le test final de parité.
+  même soir, essai réel 311 fait ; 7e coupée en deux : 7e-1 (l'éditeur de scénario, `78f76cac4`) en production le
+  2026-12-01 (run 46608614918, plugin 0.3.97), son essai réel 312 à jouer ; 7e-2 (la médiathèque, une bulle supprimée au
+  oui, trois lectures, le rejeu des échecs) poussée. Restent 7f (chiffres et Shopify), 7g (les routes « en partie »), puis
+  la livraison 8 et le test final de parité.
 - Lot G (plan `2026-11-26-csm-lot1-g-prerequis.md`) : B7, les prérequis (`get_account_status`, `request_number_code`,
   `activate_number`, `contact_support`), en production le 2026-11-26 (`6fa36d7a3`, run 45819186413, plugin 0.3.71),
   essai réel fait (291, `docs/prive/ESSAIS-REELS.md`).

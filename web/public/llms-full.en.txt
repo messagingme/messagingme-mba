@@ -5482,6 +5482,7 @@ Tools marked "OAuth connection required" act on behalf of a person: an API key d
 | set_default_responder | mcp:write OAuth connection required | Choose who answers the customer (a new contact, and every message nobody handles): Meta’s agent, an active AI agent, a published scenario, the team, or your app (an outgoing webhook address). Outside Meta’s agent mode, it stays on standby. |
 | set_transfer_mode | mcp:write OAuth connection required | Set what AI agents promise about team availability when they hand over. |
 | set_business_hours | mcp:write OAuth connection required | Set the workspace’s opening hours and time zone: the ones AI agents announce outside hours. |
+| get_business_hours | mcp:read | Read the workspace’s opening hours and time zone. |
 | list_agent_tool_library | mcp:read | The workspace tool library, or what an AI agent can still be given. |
 | update_agent_tool | mcp:write OAuth connection required | Attach, enable or disable a tool of an AI agent, or withdraw its autonomy; only what is given changes. |
 | list_agent_tests | mcp:read | The last kept tests of an AI agent: the conversation, the answer, the tools called, the cost. |
@@ -5609,6 +5610,9 @@ Tools marked "OAuth connection required" act on behalf of a person: an API key d
 | test_js_function | mcp:read OAuth connection required | Test a JS Function on a test value, in the scenario sandbox. |
 | get_scenario_templates | mcp:read | The state at Meta of the block templates a scenario names, and its scheduled publication. |
 | cancel_scheduled_publication | mcp:write OAuth connection required | Cancel the scheduled publication of a scenario. |
+| list_media | mcp:read | The media library: each file, the public address of an image, and the storage used. |
+| add_media | mcp:write OAuth connection required | Add a file to the media library from its public address, with the screen’s checks. |
+| delete_media | mcp:write OAuth connection required | Delete a media library file that is no longer used. |
 | propose_go_live | mcp:write OAuth connection required | Prepare a go-live (publish a draft, restore a version, set the responder): returns the link of the page where an administrator accepts it with one click; nothing happens before that click. |
 | get_go_live | mcp:read | Where a go-live or the button of a prepared send stands: waiting for the click, done or stopped, and the result of each action (the id of a send that went out). |
 
@@ -5619,6 +5623,7 @@ Tools marked "OAuth connection required" act on behalf of a person: an API key d
 | list_widgets | mcp:read | The workspace’s WhatsApp widgets, with the tag to paste on the site. |
 | create_widget | mcp:write | Create a WhatsApp widget, with the screen’s checks, and get its tag. |
 | update_widget | mcp:write | Edit a widget; its tag never changes. |
+| delete_widget | mcp:write OAuth connection required | Prepare deleting a widget, at the click of an administrator: its tag becomes inert. |
 
 ### Shopify store
 
@@ -5646,6 +5651,7 @@ Tools marked "OAuth connection required" act on behalf of a person: an API key d
 | send_test_event | mcp:write OAuth connection required | Send a signed test event to an address right away, and read what the app answered. |
 | get_webhook_deliveries | mcp:read OAuth connection required | An endpoint’s log: each delivery, its status, the app’s answer and the body sent. |
 | replay_webhook_delivery | mcp:write OAuth connection required | Replay a finished delivery: same body, same event id. |
+| replay_failed_deliveries | mcp:write OAuth connection required | Replay at once the failed deliveries of an endpoint since a date. |
 | list_incoming_webhooks | mcp:read OAuth connection required | The incoming webhooks: their address, their secret, what they file and the contacts they created. |
 | get_incoming_webhook | mcp:read OAuth connection required | An incoming webhook and the last content it received, on which what it files is set. |
 | create_incoming_webhook | mcp:write OAuth connection required | Create an incoming webhook, the address a form, an automation tool or an app calls to write contacts. |

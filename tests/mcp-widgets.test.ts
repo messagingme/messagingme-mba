@@ -177,14 +177,16 @@ async function appeler(server: ReturnType<typeof monter>['server'], cle: string,
 }
 
 describe('le catalogue', () => {
-  it('🔴 les quatre outils y sont, et seuls create et update exigent le droit d’écrire', () => {
+  it('🔴 les cinq outils y sont : create et update écrivent, delete ne fait que préparer, au nom d’une personne', () => {
     const scope = (nom: string) => OUTILS.find((o) => o.nom === nom)?.scope;
     expect(scope('list_widgets')).toBe('mcp:read');
     expect(scope('list_scenarios')).toBe('mcp:read');
     expect(scope('create_widget')).toBe('mcp:write');
     expect(scope('update_widget')).toBe('mcp:write');
-    // Pas de suppression : le plan n'en prévoit pas, et une balise posée ne doit pas disparaître sur un mot d'un modèle.
-    expect(OUTILS.map((o) => o.nom)).not.toContain('delete_widget');
+    // La suppression (B10, livraison 7e-2) : une balise posée ne disparaît jamais sur un mot d'un modèle. L'outil prépare,
+    // au nom d'une personne, et seul le clic d'un admin supprime (`tests/mise-en-ligne-widgets.test.ts`).
+    expect(scope('delete_widget')).toBe('mcp:write');
+    expect(OUTILS.find((o) => o.nom === 'delete_widget')?.exigePersonne).toBe(true);
   });
 
   it('🔴 une clé de LECTURE ne voit que les outils de lecture, et ne peut pas créer', async () => {

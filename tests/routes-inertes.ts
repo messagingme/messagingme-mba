@@ -29,6 +29,8 @@ import type { MembresDep, UsersRouteDeps } from '../src/http/users';
 import type { ScenariosDep, WorkflowRouteDeps } from '../src/http/workflows';
 import type { DepsMcp } from '../src/mcp/outils';
 import type { AutomationRouteDeps } from '../src/http/automations';
+import type { DepsMediasMcp } from '../src/mcp/outils-medias';
+import { DEFAULT_BUSINESS_HOURS, DEFAULT_TIMEZONE } from '../src/settings/store.pg';
 import type { DepsReglageRepondeur } from '../src/repondeur/reglage';
 import { MODELES_CHOISIS } from '../src/agent/modeles';
 import { SANS_PLAFOND } from '../src/campaign/pacing';
@@ -709,6 +711,13 @@ export const envoisAuOuiInertes: DepsEnvoisAuOui = {
     route: automationsInertes('envois.automations'), scenario: async () => null, champs: async () => [],
     antiRebondParDefautS: 3600, plafondParHeure: 200,
   },
+  // Les bulles (B10, livraison 7e-2).
+  widgets: {
+    widgets: {
+      lister: async () => [], creer: neDevraitPasEtreAppelee('envois.widgets.creer'),
+      modifier: neDevraitPasEtreAppelee('envois.widgets.modifier'), supprimer: neDevraitPasEtreAppelee('envois.widgets.supprimer'),
+    },
+  },
 };
 
 /**
@@ -956,7 +965,7 @@ export const mcpAgentInerte: Pick<DepsMcp, 'agentIa'> = {
     },
     actions: { listerDeLaConversation: async () => [] },
     reglages: {
-      get: async () => ({ agentTransfertMode: null }),
+      get: async () => ({ agentTransfertMode: null, businessHours: DEFAULT_BUSINESS_HOURS, timezone: DEFAULT_TIMEZONE }),
       setAgentTransfertMode: neDevraitPasEtreAppelee('setAgentTransfertMode'),
       setBusinessHours: neDevraitPasEtreAppelee('setBusinessHours'),
       setTimezone: neDevraitPasEtreAppelee('setTimezone'),
@@ -1170,7 +1179,24 @@ function editeurScenariosInerte(nom: string): WorkflowRouteDeps {
   };
 }
 
-export const mcpEvenementsInertes: Pick<DepsMcp, 'evenements' | 'webhooksEntrants' | 'email' | 'formulaires' | 'automations' | 'editeurScenarios'> = {
+/** La médiathèque (B10, livraison 7e-2) : les LECTURES rendent le vide, les ÉCRITURES et le téléchargement lèvent. */
+function mediasInertes(nom: string): DepsMediasMcp {
+  return {
+    depot: {
+      medias: { getByCode: async () => null },
+      lister: async () => ({ fichiers: [], occupation: 0, quota: null }),
+      lire: async () => null,
+      create: neDevraitPasEtreAppelee(`${nom}.create`),
+      supprimer: neDevraitPasEtreAppelee(`${nom}.supprimer`),
+    },
+    telecharger: neDevraitPasEtreAppelee(`${nom}.telecharger`),
+    places: { prendre: () => () => {} },
+  };
+}
+
+export const mcpEvenementsInertes: Pick<DepsMcp, 'evenements' | 'webhooksEntrants' | 'email' | 'formulaires' | 'automations' | 'editeurScenarios' | 'medias'> = {
+  // La médiathèque (B10, livraison 7e-2), étalée avec l'éditeur dans les cinq montages.
+  medias: mediasInertes('medias'),
   // L'éditeur de scénario (B10, livraison 7e-1), étalé avec les automations dans les cinq montages.
   editeurScenarios: editeurScenariosInerte('editeurScenarios'),
   // Les automations (B10, livraison 7d), étalées avec les formulaires dans les cinq montages.

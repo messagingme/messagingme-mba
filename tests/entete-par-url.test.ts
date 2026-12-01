@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { PLAFONDS_ENTETE, telechargerEntete, type DepsTelechargement } from '../src/api/entete-par-url';
+import { PLAFONDS_ENTETE, telechargerEntete, telechargerOctets, type DepsTelechargement } from '../src/api/entete-par-url';
 
 /**
  * L'EN-TÊTE D'UN MODÈLE PAR SON ADRESSE (lot 13, domaine 3) : notre serveur télécharge un fichier à une adresse saisie
@@ -62,7 +62,17 @@ describe('le téléchargement d’un en-tête', () => {
 
   it('🔴 trop lourd : refusé à la lecture, au plafond du format', async () => {
     const gros = Buffer.concat([JPEG, Buffer.alloc(PLAFONDS_ENTETE.IMAGE)]);
-    expect(await telechargerEntete(deps(new Response(gros)), 'IMAGE', URL_OK)).toEqual({ refus: expect.stringMatching(/5 Mo/) });
+    expect(await telechargerEntete(deps(new Response(gros)), 'IMAGE', URL_OK)).toEqual({ refus: 'fichier trop lourd : 5 Mo au plus pour cet en-tête' });
+  });
+
+  it('un fichier de la médiathèque (B10, livraison 7e-2) : les MÊMES gardes, sans juger du type, au plafond donné', async () => {
+    // Le type se juge ensuite sur les octets, par les contrôles de la médiathèque (`jugerFichier`).
+    expect(await telechargerOctets(deps(new Response(Buffer.from('nimporte quoi'))), URL_OK, 1024)).toEqual({ octets: Buffer.from('nimporte quoi') });
+    expect(await telechargerOctets(deps(new Response(Buffer.alloc(2 * 1024 * 1024))), URL_OK, 1024 * 1024)).toEqual({ refus: 'fichier trop lourd : 1 Mo au plus' });
+    const interne = deps(new Response(JPEG), false);
+    expect(await telechargerOctets(interne, URL_OK, 1024)).toEqual({ refus: 'ce nom pointe vers une adresse interne' });
+    expect(interne.appels).toBe(0);
+    expect(await telechargerOctets(deps(new Response(JPEG)), 'http://exemple.fr/x', 1024)).toEqual({ refus: 'adresse refusée : https et un hôte public sont attendus' });
   });
 
   it('une redirection, un statut d’échec, une panne ou un délai : un refus lisible, jamais une exception', async () => {

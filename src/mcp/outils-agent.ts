@@ -94,9 +94,9 @@ export interface DepsAgentMcp {
   outils: OutilsActions;
   /** Les actions parties dans une conversation (`PgActionsAgent`), pour `get_conversation`. */
   actions: { listerDeLaConversation(tenantId: string, conversationId: string, limite: number): Promise<ActionDeLaConversation[]> };
-  /** Les réglages de l'espace (`PgSettingsStore`) : le mode de transfert des agents IA, lu et écrit. */
+  /** Les réglages de l'espace (`PgSettingsStore`) : le mode de transfert des agents IA et les heures d'ouverture, lus et écrits. */
   reglages: {
-    get(tenantId: string): Promise<{ agentTransfertMode: ModeTransfert | null }>;
+    get(tenantId: string): Promise<{ agentTransfertMode: ModeTransfert | null; businessHours: BusinessHours; timezone: string }>;
     setAgentTransfertMode(tenantId: string, mode: ModeTransfert): Promise<void>;
     setBusinessHours(tenantId: string, hours: BusinessHours): Promise<void>;
     setTimezone(tenantId: string, tz: string): Promise<void>;
@@ -1107,8 +1107,8 @@ export const OUTILS_AGENT: OutilMcp[] = [
       + 'days. These are the hours AI agents announce when the '
       + 'handover mode is business_hours (set_transfer_mode): outside these hours, they say when the team resumes. They '
       + 'are also those of the Condition block of scenarios, of campaigns limited to business hours and of the Meta '
-      + 'Business Agent handover set on hours. No tool reads the current hours: the seven days are given in full and '
-      + 'replace the current ones.',
+      + 'Business Agent handover set on hours. The seven days are given in full and replace the current ones, which '
+      + 'get_business_hours reads.',
     annotations: ecriture('Set opening hours', true, false),
     entree: {
       type: 'object',
@@ -1133,6 +1133,24 @@ export const OUTILS_AGENT: OutilMcp[] = [
     ecran: () => LISTES.parametres,
     async executer(deps, tenantId, args) {
       return valeurOuRefus(await reglerHeuresOuverture(deps.agentIa.reglages, tenantId, args.hours, args.timezone));
+    },
+  },
+  {
+    ...ficheOutilMcp('get_business_hours'),
+    // Ouvert à toutes les offres, comme set_business_hours (B10, livraison 7e-2) : la MÊME lecture que les paramètres de la
+    // console (`GET .../settings`), les heures que les agents annoncent et que le bloc Condition lit.
+    fonction: null,
+    description:
+      'The workspace\'s opening hours and time zone, as set_business_hours sets them: the seven days, from "0" (Sunday) to '
+      + '"6" (Saturday), each { closed, open, close }, and timezone (IANA). Never set, they are the server defaults, '
+      + 'returned as they apply.',
+    annotations: lecture('Read opening hours'),
+    entree: { type: 'object', properties: {}, additionalProperties: false },
+    async executer(deps, tenantId) {
+      const r = await deps.agentIa.reglages.get(tenantId);
+      // Un jour fermé se relit { closed: true }, la forme que set_business_hours annonce (sans open ni close vides).
+      const hours = Object.fromEntries(Object.entries(r.businessHours).map(([jour, j]) => [jour, j.closed ? { closed: true } : { closed: false, open: j.open, close: j.close }]));
+      return { hours, timezone: r.timezone };
     },
   },
   {

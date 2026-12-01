@@ -21,6 +21,7 @@ import { OUTILS_EMAIL } from '../src/mcp/outils-email';
 import { OUTILS_FORMULAIRES } from '../src/mcp/outils-formulaires';
 import { OUTILS_AUTOMATIONS } from '../src/mcp/outils-automations';
 import { OUTILS_EDITEUR_SCENARIOS } from '../src/mcp/outils-editeur-scenarios';
+import { OUTILS_MEDIAS } from '../src/mcp/outils-medias';
 import { OUTILS_CAMPAGNES } from '../src/mcp/outils-campagnes';
 import { OUTILS_GESTION_CAMPAGNES } from '../src/mcp/outils-campagnes-gestion';
 import { OUTILS_CHAMPS } from '../src/mcp/outils-champs';
@@ -380,7 +381,7 @@ function monter(o: Options & { usage?: GardeUsageMemoire } = {}) {
     },
     actions: { listerDeLaConversation: async () => [] },
     reglages: {
-      get: async () => ({ agentTransfertMode: 'business_hours' }),
+      get: async () => ({ agentTransfertMode: 'business_hours', businessHours: SEMAINE_LUE, timezone: 'Europe/Brussels' }),
       setAgentTransfertMode: async (t, mode) => { cap.modes.push({ tenant: t, mode }); },
       setBusinessHours: async (t, heures) => { cap.heures.push({ tenant: t, heures }); },
       setTimezone: async (t, fuseau) => { cap.fuseaux.push({ tenant: t, fuseau }); },
@@ -520,10 +521,22 @@ const OUTILS_DU_NUMERO = new Set([
     ...OUTILS_NUMERO, ...OUTILS_EVENEMENTS, ...OUTILS_MODELES, ...OUTILS_OFFRE, ...OUTILS_COMPTE, ...OUTILS_EQUIPE, ...OUTILS_GESTES_NUMERO, ...OUTILS_CAMPAGNES, ...OUTILS_GESTION_CAMPAGNES, ...OUTILS_CHAMPS, ...OUTILS_SHOPIFY,
     ...OUTILS_SUPPRESSION, ...OUTILS_SCENARIOS, ...OUTILS_MISE_EN_LIGNE, ...OUTILS_PREREQUIS, ...OUTILS_FICHES, ...OUTILS_INBOX,
     ...OUTILS_WEBHOOKS_ENTRANTS, ...OUTILS_EMAIL, ...OUTILS_FORMULAIRES, ...OUTILS_AUTOMATIONS, ...OUTILS_EDITEUR_SCENARIOS,
+    // La médiathèque (B10, livraison 7e-2) : `tests/mcp-medias.test.ts`.
+    ...OUTILS_MEDIAS,
   ].map((o) => o.nom),
   'block_contact',
+  // Supprimer une bulle (B10, livraison 7e-2) : `tests/mise-en-ligne-widgets.test.ts`.
+  'delete_widget',
 ]);
 const EXIGENT_PERSONNE = OUTILS.filter((o) => o.exigePersonne === true && !OUTILS_DU_NUMERO.has(o.nom)).map((o) => o.nom);
+
+/** Les heures que rendent les réglages de l'espace (B10, livraison 7e-2) : celles que `get_business_hours` lit. */
+const SEMAINE_LUE = {
+  '0': { closed: true, open: '', close: '' }, '1': { closed: false, open: '08:30', close: '17:00' },
+  '2': { closed: false, open: '08:30', close: '17:00' }, '3': { closed: false, open: '08:30', close: '12:00' },
+  '4': { closed: false, open: '08:30', close: '17:00' }, '5': { closed: false, open: '08:30', close: '16:00' },
+  '6': { closed: true, open: '', close: '' },
+};
 
 /** Des arguments valides pour chaque outil de l'agent : ce qu'un appel qui passerait la garde ferait. */
 /** Une semaine d'ouverture : fermé le dimanche et le samedi, 9 h à 18 h en semaine. */
@@ -1080,6 +1093,23 @@ describe('les outils de l’agent appellent les fonctions de la console, dans l�
     // Le dimanche fermé reste fermé ; le lundi garde sa plage.
     expect(cap.heures[0]!.heures).toMatchObject({ 0: { closed: true }, 1: { closed: false, open: '09:00', close: '18:00' } });
     expect(cap.fuseaux).toEqual([{ tenant: 't1', fuseau: 'Europe/Paris' }]);
+    await server.close();
+  });
+
+  it('get_business_hours (B10, livraison 7e-2) : les heures et le fuseau que lisent les réglages, par une clé aussi, sans rien écrire', async () => {
+    const { server, cap } = monter();
+    const r = await appeler(server, CLE_ECRITURE, 'get_business_hours', {});
+    expect(r.isError, r.texte).toBe(false);
+    // Un jour fermé se relit { closed: true } : la forme que set_business_hours annonce (relecture de la 7e-2).
+    expect(r.json()).toEqual({
+      hours: {
+        0: { closed: true }, 1: { closed: false, open: '08:30', close: '17:00' }, 2: { closed: false, open: '08:30', close: '17:00' },
+        3: { closed: false, open: '08:30', close: '12:00' }, 4: { closed: false, open: '08:30', close: '17:00' },
+        5: { closed: false, open: '08:30', close: '16:00' }, 6: { closed: true },
+      },
+      timezone: 'Europe/Brussels',
+    });
+    expect(touche(cap)).toEqual([]);
     await server.close();
   });
 

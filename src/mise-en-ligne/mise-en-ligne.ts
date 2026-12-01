@@ -215,6 +215,7 @@ const demandeDe = (g: ActionGardee): DemandeAction => {
     case 'publication_formulaire': return { type: 'publication_formulaire', formulaire: g.formulaire };
     case 'retrait_formulaire': return { type: 'retrait_formulaire', formulaire: g.formulaire };
     case 'configuration_automation': return { type: 'configuration_automation', automation: g.automation, changements: g.changements };
+    case 'suppression_widget': return { type: 'suppression_widget', widget: g.widget };
   }
 };
 
@@ -296,6 +297,7 @@ async function recapitulatifDe(deps: DepsMisesEnLigne, tenant: string, gardees: 
       case 'publication_formulaire':
       case 'retrait_formulaire':
       case 'configuration_automation':
+      case 'suppression_widget':
         lignes.push(...recapitulatifEnvoi(g));
         break;
     }
@@ -500,6 +502,8 @@ function fonctionDe(a: ActionGardee): Fonction | null {
     case 'delier_numero':
     case 'relier_numero':
     case 'deconnexion_numero':
+    // Les bulles (B10, livraison 7e-2) : l'écran Widgets et ses outils sont ouverts à toutes les offres.
+    case 'suppression_widget':
       return null;
     case 'campagne':
     // Le renvoi à un destinataire (B10, livraison 5a) : une campagne, donc la console, comme son bouton.

@@ -138,7 +138,8 @@ export const ADRESSES: Readonly<Record<string, Decision>> = {
   'PATCH /users/:userId/disabled': outil('set_member_disabled'),
   'DELETE /users/:userId': outil('remove_member'),
   'DELETE /users/:userId/mfa': humain('réinitialiser le second facteur d’un membre reste à la personne'),
-  'GET /nom': aFaire('B10', 'aide : lire le nom et le code de l’espace'),
+  // Le nom de l'espace (B10, livraison 7e-2) : get_setup_state le rend, la première lecture avant d'écrire.
+  'GET /nom': outil('get_setup_state'),
   'PATCH /nom': outil('rename_workspace'),
   'GET /second-facteur': ecran('l’exigence du second facteur, que la personne règle elle-même'),
   'PUT /second-facteur': humain('exiger le second facteur reste à la personne'),
@@ -175,7 +176,8 @@ export const ADRESSES: Readonly<Record<string, Decision>> = {
   'DELETE /user-fields/:key': outil('delete_field'),
 
   // Les médias d'en-tête des modèles (media)
-  'POST /media': aFaire('B10', 'modèles : déposer un média d’en-tête'),
+  // L'en-tête d'un modèle (B10, livraison 7e-2) : la console le dépose avant de créer, create_template le prend par son adresse.
+  'POST /media': outil('create_template'),
 
   // Le bac à sable de l'agent IA (agentTest)
   'GET /agents/:agentId/tests': outil('list_agent_tests'),
@@ -222,7 +224,8 @@ export const ADRESSES: Readonly<Record<string, Decision>> = {
   'GET /widgets': outil('list_widgets'),
   'POST /widgets': outil('create_widget'),
   'PATCH /widgets/:id': outil('update_widget'),
-  'DELETE /widgets/:id': aFaire('B10', 'site : supprimer un widget'),
+  // Supprimer une bulle (B10, livraison 7e-2) : au oui d'un admin, sa balise est à reposer.
+  'DELETE /widgets/:id': outil('delete_widget'),
 
   // Les formulaires WhatsApp (flows) : B10, livraison 7c. La publication et le retrait d'un formulaire publié, au oui.
   'POST /flows': outil('create_whatsapp_form'),
@@ -366,7 +369,12 @@ export const ADRESSES: Readonly<Record<string, Decision>> = {
   'POST /agents/:agentId/knowledge/import': outil('import_site'),
 
   // Les réglages de l'espace (settings)
-  'GET /settings': aFaire('B10', 'aide : lire les réglages de l’espace (heures d’ouverture, fuseau)'),
+  // Les réglages lus (B10, livraison 7e-2) : les heures d'ouverture et le fuseau, le répondeur, la reprise de main, l'appel
+  // prévenu au STOP ; le reste de ce que lit l'écran Paramètres n'a pas encore d'outil.
+  'GET /settings': enPartie(
+    ['get_business_hours', 'get_setup_state', 'get_inbox_settings', 'get_optout_push'],
+    'la relance automatique des échecs de livraison, les campagnes par listes HubSpot et leur pause, les choix du connecteur HubSpot',
+  ),
   'PUT /settings': lot7('l’agent de Meta (son interrupteur)'),
   'GET /settings/poussee-optout': outil('get_optout_push'),
   'PATCH /settings/poussee-optout': outil('set_optout_push'),
@@ -389,7 +397,8 @@ export const ADRESSES: Readonly<Record<string, Decision>> = {
   // Les modèles WhatsApp (templates)
   'GET /templates': outil('list_templates'),
   'POST /templates': outil('create_template'),
-  'GET /templates/:templateName/param-hints': aFaire('B10', 'modèles : relire le rattachement des variables aux champs'),
+  // Le rattachement des variables (B10, livraison 7e-2) : get_template_status le rend, langue par langue.
+  'GET /templates/:templateName/param-hints': outil('get_template_status'),
   'PATCH /templates/:templateName': outil('update_template'),
   'DELETE /templates/:templateName': outil('delete_template'),
 
@@ -402,7 +411,7 @@ export const ADRESSES: Readonly<Record<string, Decision>> = {
   'POST /evenements/adresses/:adresseId/essai': outil('send_test_event'),
   'GET /evenements/adresses/:adresseId/envois': outil('get_webhook_deliveries'),
   'POST /evenements/envois/:envoiId/rejeu': outil('replay_webhook_delivery'),
-  'POST /evenements/adresses/:adresseId/rejeu-echecs': aFaire('B10', 'webhooks sortants : rejouer d’un coup tous les échecs'),
+  'POST /evenements/adresses/:adresseId/rejeu-echecs': outil('replay_failed_deliveries'),
 
   // L'état du compte WhatsApp (account)
   'GET /account-status': outil('get_account_status'),
@@ -436,10 +445,11 @@ export const ADRESSES: Readonly<Record<string, Decision>> = {
   'DELETE /agents/:agentId': outil('delete_agent'),
 
   // La médiathèque (rcsMedia)
-  'POST /rcs/media': aFaire('B10', 'médiathèque : déposer un fichier (image, vidéo, PDF)'),
-  'GET /rcs/media': aFaire('B10', 'médiathèque : lister'),
+  // La médiathèque (B10, livraison 7e-2) : un fichier y entre par son adresse publique.
+  'POST /rcs/media': outil('add_media'),
+  'GET /rcs/media': outil('list_media'),
   'GET /rcs/media/:code/fichier': ecran('le fichier servi à la console pour son aperçu'),
-  'DELETE /rcs/media/:code': aFaire('B10', 'médiathèque : supprimer un fichier'),
+  'DELETE /rcs/media/:code': outil('delete_media'),
   'GET /m/:fichier': exclue('le visuel servi sans séance à Meta et aux destinataires'),
 
   // Les campagnes (campaigns)

@@ -71,6 +71,13 @@ export const CATALOGUE_MCP = {
   test_js_function: { scope: 'mcp:read', exigePersonne: true },
   get_scenario_templates: { scope: 'mcp:read' },
   cancel_scheduled_publication: { scope: 'mcp:write', exigePersonne: true },
+  /**
+   * La médiathèque (lot 1 du CSM virtuel, B10, livraison 7e-2) : la lire, par toute connexion ; y déposer un fichier, qui
+   * est servi publiquement sous notre adresse, ou en retirer un, au nom d'une personne.
+   */
+  list_media: { scope: 'mcp:read' },
+  add_media: { scope: 'mcp:write', exigePersonne: true },
+  delete_media: { scope: 'mcp:write', exigePersonne: true },
   /** Les versions publiées d'un scénario (lot 1 du CSM virtuel, B3) : une lecture. */
   list_scenario_versions: { scope: 'mcp:read' },
   /**
@@ -81,6 +88,8 @@ export const CATALOGUE_MCP = {
   get_go_live: { scope: 'mcp:read' },
   create_widget: { scope: 'mcp:write' },
   update_widget: { scope: 'mcp:write' },
+  /** Supprimer une bulle (B10, livraison 7e-2) : au oui d'un admin, préparé au nom d'une personne (son code est à reposer). */
+  delete_widget: { scope: 'mcp:write', exigePersonne: true },
   get_plan: { scope: 'mcp:read' },
   get_setup_state: { scope: 'mcp:read' },
   list_agents: { scope: 'mcp:read' },
@@ -137,6 +146,8 @@ export const CATALOGUE_MCP = {
   import_document_text: { scope: 'mcp:write', exigePersonne: true },
   set_transfer_mode: { scope: 'mcp:write', exigePersonne: true },
   set_business_hours: { scope: 'mcp:write', exigePersonne: true },
+  /** Les heures d'ouverture et le fuseau, lus (B10, livraison 7e-2) : par toute connexion, comme `get_inbox_settings`. */
+  get_business_hours: { scope: 'mcp:read' },
   set_agent_action: { scope: 'mcp:write', exigePersonne: true },
   delete_agent_action: { scope: 'mcp:write', exigePersonne: true },
   get_credit: { scope: 'mcp:read' },
@@ -189,6 +200,8 @@ export const CATALOGUE_MCP = {
   list_webhook_endpoints: { scope: 'mcp:read', exigePersonne: true },
   get_webhook_deliveries: { scope: 'mcp:read', exigePersonne: true },
   replay_webhook_delivery: { scope: 'mcp:write', exigePersonne: true },
+  /** Rejouer d'un coup les échecs d'une adresse (B10, livraison 7e-2) : au nom d'une personne, comme le rejeu d'un envoi. */
+  replay_failed_deliveries: { scope: 'mcp:write', exigePersonne: true },
   /** Modifier et supprimer une adresse (2026-10-22) : la Free n'a qu'une adresse, et plus de console pour la changer. */
   update_webhook_endpoint: { scope: 'mcp:write', exigePersonne: true },
   delete_webhook_endpoint: { scope: 'mcp:write', exigePersonne: true },

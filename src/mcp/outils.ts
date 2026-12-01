@@ -30,7 +30,8 @@ import { RefusOutil, dateAvecFuseau, entierBorne, texteObligatoire, valeurOuRefu
 import { decoderCurseur, encoderCurseur, idPublic, type DepotConversationsV1 } from '../api/conversations-v1';
 import { AgentDeMetaGardeLeFil, type ControleDuFil, type IssueRendreLaMain } from '../inbox/fil';
 import { modeEffectif, reglagesSousLOffre } from '../repondeur/mode';
-import { OUTILS_AGENT, signataire, type DepsAgentMcp } from './outils-agent';
+import { OUTILS_AGENT, personneRequise, signataire, type DepsAgentMcp } from './outils-agent';
+import { proposer } from '../mise-en-ligne/mise-en-ligne';
 import { estUuid } from '../http/scope';
 import { OUTILS_OFFRE, type DepsGestionOffreMcp, type DepsOffreMcp, type DepsOptionMcp } from './outils-offre';
 import { OUTILS_COMPTE, type DepsCompteMcp } from './outils-compte';
@@ -44,7 +45,7 @@ export function membreListe(u: Pick<UserRow, 'id' | 'name' | 'email' | 'role' | 
   return { id: u.id, name: u.name, email: u.email, role: u.role, disabled: u.disabled, pending: u.pending, last_login_at: u.lastLoginAt };
 }
 import { OUTILS_SCENARIOS, type DepsScenariosMcp } from './outils-scenarios';
-import { OUTILS_MISE_EN_LIGNE, type DepsMiseEnLigneMcp } from './outils-mise-en-ligne';
+import { OUTILS_MISE_EN_LIGNE, boutonDuOui, type DepsMiseEnLigneMcp } from './outils-mise-en-ligne';
 import type { DepsCreationCle } from '../auth/creer-cle';
 import { OUTILS_EVENEMENTS, type DepsEvenementsMcp } from './outils-evenements';
 import { OUTILS_WEBHOOKS_ENTRANTS, type DepsWebhooksEntrantsMcp } from './outils-webhooks-entrants';
@@ -52,6 +53,7 @@ import { OUTILS_EMAIL, type DepsEmailMcp } from './outils-email';
 import { OUTILS_FORMULAIRES, type DepsFormulairesMcp } from './outils-formulaires';
 import { OUTILS_AUTOMATIONS } from './outils-automations';
 import { OUTILS_EDITEUR_SCENARIOS } from './outils-editeur-scenarios';
+import { OUTILS_MEDIAS, type DepsMediasMcp } from './outils-medias';
 import type { WorkflowRouteDeps } from '../http/workflows';
 import type { AutomationRouteDeps } from '../http/automations';
 import { OUTILS_CHIFFRES, type DepsChiffresMcp } from './outils-chiffres';
@@ -194,6 +196,8 @@ export interface DepsMcp extends DepsRepondre, DepsChampsMcp, DepsFichesMcp, Dep
   automations: AutomationRouteDeps;
   /** L'éditeur de scénario (B10, livraison 7e-1) : le câblage de ses routes. */
   editeurScenarios: WorkflowRouteDeps;
+  /** La médiathèque (B10, livraison 7e-2) : le câblage de l'écran Médias et le téléchargement gardé. */
+  medias: DepsMediasMcp;
   /** Les chiffres de l'espace (2026-10-13) : les MÊMES fonctions que la route des statistiques de la console. */
   chiffres: DepsChiffresMcp;
   /**
@@ -1162,6 +1166,37 @@ export const OUTILS: OutilMcp[] = [
       return { widget: vue(valeurOuRefus(await modifierWidget(deps.widgets.gestion, tenantId, id, corps))) };
     },
   },
+  /*
+   * Supprimer une bulle (B10, livraison 7e-2) : au oui d'un administrateur (`suppression_widget`). Son script, posé sur le
+   * site du client, cesse de répondre, et une nouvelle bulle aurait un autre code, à reposer : rien ne le rattrape.
+   * L'éteindre reste direct (`update_widget`, actif false).
+   */
+  {
+    ...ficheOutilMcp('delete_widget'),
+    fonction: null,
+    description:
+      'Prepares deleting a widget, as the console Widgets page does: at the click, the bubble disappears from the site where '
+      + 'its tag is placed (the tag stays, inert), and the conversations that came through it keep their tag. It cannot be '
+      + 'undone: a new widget has another code, whose tag must be placed on the site again. To stop it for a while, '
+      + 'update_widget with actif false. Nothing changes before an administrator clicks the button of go_live in the console '
+      + '(Claude cannot click it): show the summary, then give the link.',
+    annotations: { title: 'Prepare deleting a widget', readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
+    entree: {
+      type: 'object',
+      properties: {
+        widget_id: { type: 'string', format: 'uuid', minLength: 1, maxLength: 100, description: 'The id returned by list_widgets or create_widget.' },
+      },
+      required: ['widget_id'],
+      additionalProperties: false,
+    },
+    ecran: () => LISTES.widgets,
+    async executer(deps, tenantId, args, personne) {
+      const p = personneRequise(personne);
+      const id = texteObligatoire(args, 'widget_id', 100);
+      const oui = valeurOuRefus(await proposer(deps.misesEnLigne, tenantId, p, [{ type: 'suppression_widget', widget: id }]));
+      return { widget_id: id, recapitulatif: oui.recapitulatif, go_live: boutonDuOui(oui) };
+    },
+  },
   {
     ...ficheOutilMcp('get_plan'),
     fonction: null,
@@ -1210,7 +1245,8 @@ export const OUTILS: OutilMcp[] = [
     fonction: null,
     description:
       'Where the workspace setup stands, in one call: the starting point to set up a workspace or to resume an '
-      + 'interrupted setup. Returns the plan (offre), the AI credit (credit_eur; on the Enterprise plan credit_illimite: true, '
+      + 'interrupted setup. Returns the name of the workspace (nom_espace: check it is the expected one before writing; '
+      + 'rename_workspace changes it), the plan (offre), the AI credit (credit_eur; on the Enterprise plan credit_illimite: true, '
       + 'the AI credit is unlimited and billed under the contract, credit_eur is null), the WhatsApp number (connecte, '
       + 'a_activer, chiffres, fourni, abonnement), the AI agents (actifs, a_completer with nb_manques, desactives), who '
       + 'answers the customer (repondeur.mode, as the plan lets it act), the bubbles (actives, total), and '
@@ -1286,6 +1322,8 @@ export const OUTILS: OutilMcp[] = [
   ...OUTILS_SCENARIOS,
   // L'éditeur de scénario (B10, livraison 7e-1) : `src/mcp/outils-editeur-scenarios.ts`.
   ...OUTILS_EDITEUR_SCENARIOS,
+  // La médiathèque (B10, livraison 7e-2) : `src/mcp/outils-medias.ts`.
+  ...OUTILS_MEDIAS,
   // Le oui de mise en ligne et les versions de scénario (lot 1 du CSM virtuel, B2 et B3) : `src/mcp/outils-mise-en-ligne.ts`.
   ...OUTILS_MISE_EN_LIGNE,
 ];

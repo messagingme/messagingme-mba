@@ -310,7 +310,8 @@ import type { TemplateSummary } from './meta/templates';
 import { listerModeles as listerModelesRehabilites, type DepsGestionModeles } from './templates/gestion';
 import { executerChezMeta } from './ops/duplication/meta-execution';
 import { statutsDuModele, type DepsCreationModele } from './api/creer-modele';
-import { placesDeTelechargement, telechargerEnteteProduction } from './api/entete-par-url';
+import { placesDeTelechargement, telechargerEnteteProduction, telechargerFichierProduction } from './api/entete-par-url';
+import type { RcsMediaRouteDeps } from './http/rcs-media';
 import { jugerCible, lancerEnvoiPublic, type DepsEnvoiPublic } from './api/envoi-public';
 import type { ContactsRouteDeps } from './http/contacts';
 import { tenter } from './lib/tenter';
@@ -2286,6 +2287,30 @@ async function main(): Promise<void> {
     modelesDeBloc,
   } satisfies WorkflowRouteDeps;
 
+  /**
+   * La médiathèque (visuels RCS et fichiers du bloc « message rapide »), pour ses DEUX portes : l'écran Paramètres > Médias
+   * et les outils de Claude (B10, livraison 7e-2). Le téléversement rend directement l'URL publique : l'opérateur télécom
+   * va chercher l'image lui-même. Le quota est celui de l'offre de l'espace (spec médias).
+   */
+  const depsMediatheque = {
+    medias: rcsMediaStore,
+    create: async (tenant, input) => {
+      const quota = (await offres.offreDe(tenant)).droits.limites.stockageOctets;
+      const { media, existant } = await rcsMediaStore.deposer(tenant, { ...input, code: newMediaCode() }, quota);
+      return { media, existant, url: urlFichier(adressesApi.racine, media.code, media.mime) };
+    },
+    lister: async (tenant) => {
+      const [fichiers, occupation, offre] = await Promise.all([rcsMediaStore.lister(tenant), rcsMediaStore.occupation(tenant), offres.offreDe(tenant)]);
+      return {
+        fichiers: fichiers.map((f) => ({ ...f, url: urlFichier(adressesApi.racine, f.code, f.mime) })),
+        occupation,
+        quota: offre.droits.limites.stockageOctets,
+      };
+    },
+    supprimer: (tenant, code) => rcsMediaStore.supprimer(tenant, code),
+    lire: (tenant, code) => rcsMediaStore.lireDeLEspace(tenant, code),
+  } satisfies RcsMediaRouteDeps;
+
   const misesEnLigne: DepsMisesEnLigne = {
     store: new PgMisesEnLigne(pool),
     scenarios: workflowStore,
@@ -2355,6 +2380,8 @@ async function main(): Promise<void> {
         antiRebondParDefautS: config.AUTOMATION_COOLDOWN_SECONDS,
         plafondParHeure: config.AUTOMATION_MAX_FIRES_PER_HOUR,
       },
+      // La suppression d'une bulle (B10, livraison 7e-2) : la MÊME gestion que l'écran Widgets et ses outils.
+      widgets: widgetsDeLaConsole.gestion,
     },
     audit: auditSink,
     maintenant: () => Date.now(),
@@ -3883,28 +3910,8 @@ async function main(): Promise<void> {
         parcours: workflowRuntime.executor,
       }, tenant, mo),
     },
-    /**
-     * La médiathèque (visuels RCS et fichiers du bloc « message rapide »). Le téléversement rend directement l'URL
-     * publique : l'opérateur télécom va chercher l'image lui-même. Le quota est celui de l'offre de l'espace (spec médias).
-     */
-    rcsMedia: {
-      medias: rcsMediaStore,
-      create: async (tenant, input) => {
-        const quota = (await offres.offreDe(tenant)).droits.limites.stockageOctets;
-        const { media, existant } = await rcsMediaStore.deposer(tenant, { ...input, code: newMediaCode() }, quota);
-        return { media, existant, url: urlFichier(adressesApi.racine, media.code, media.mime) };
-      },
-      lister: async (tenant) => {
-        const [fichiers, occupation, offre] = await Promise.all([rcsMediaStore.lister(tenant), rcsMediaStore.occupation(tenant), offres.offreDe(tenant)]);
-        return {
-          fichiers: fichiers.map((f) => ({ ...f, url: urlFichier(adressesApi.racine, f.code, f.mime) })),
-          occupation,
-          quota: offre.droits.limites.stockageOctets,
-        };
-      },
-      supprimer: (tenant, code) => rcsMediaStore.supprimer(tenant, code),
-      lire: (tenant, code) => rcsMediaStore.lireDeLEspace(tenant, code),
-    },
+    // La médiathèque : le MÊME câblage que les outils de Claude (`depsMediatheque`, B10, livraison 7e-2).
+    rcsMedia: depsMediatheque,
     // Le dépôt lui-même : la route n'en appelle que `list`, `create`, `update` et `remove`, en méthodes.
     rcsMessages: rcsMessageStore,
     // Automations : déclencher un scénario sur un événement (mot-clé, nouveau contact, tag ajouté). Le MÊME câblage que
@@ -4429,6 +4436,9 @@ async function main(): Promise<void> {
         automations: depsAutomations,
         // L'éditeur de scénario (B10, livraison 7e-1) : le MÊME câblage que ses routes.
         editeurScenarios: depsEditeurScenarios,
+        // La médiathèque (B10, livraison 7e-2) : le MÊME câblage que l'écran Médias, et le MÊME téléchargement gardé que
+        // l'en-tête d'un modèle, sous les MÊMES places de la copie.
+        medias: { depot: depsMediatheque, telecharger: telechargerFichierProduction, places: placesDeTelechargement },
         // Le journal d'audit de l'espace (lot 1 du CSM virtuel, B0c) : le serveur MCP y trace chaque écriture réussie.
         journal: auditSink,
         // Les modèles (lot 13, domaine 3) : la MÊME création que `POST /v1/templates`, la MÊME liste que le catalogue. La

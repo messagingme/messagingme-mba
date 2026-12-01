@@ -1,11 +1,12 @@
 import { ficheOutilMcp } from '../../web/lib/partage/catalogue-mcp';
 import type { DepsMcp, OutilMcp } from './outils';
 import { RefusOutil, entierBorne, familleDuRefus, refusDuPlafond, valeurOuRefus } from './saisie';
-import { personneRequise } from './outils-agent';
+import { personneRequise, plafondCouteux } from './outils-agent';
 import type { AuditSink } from '../audit/journal';
 import { TYPES_ABONNABLES, TYPES_DECOCHES_PAR_DEFAUT } from '../evenements/types';
 import {
-  creerAdresse, envoyerEssai, lireJournal, modifierAdresse, rejouerEnvoi, supprimerAdresse, tournerSecret, type DepsGestionEvenements,
+  REJEU_ECHECS_MAX, creerAdresse, envoyerEssai, lireJournal, modifierAdresse, rejouerEchecs, rejouerEnvoi, supprimerAdresse, tournerSecret,
+  type DepsGestionEvenements,
 } from '../evenements/gestion';
 import { deliveryV1, webhookV1 } from '../http/v1-webhooks';
 import { journaliser } from '../lib/journal';
@@ -183,6 +184,43 @@ export const OUTILS_EVENEMENTS: OutilMcp[] = [
         tenantId, { userId: personne?.userId ?? null, email: null }, 'evenements.envoi_rejoue', { kind: 'envoi_evenements', id }, { via: 'mcp' },
       );
       return { rejoue: true };
+    },
+  },
+  /*
+   * Le rejeu en masse (B10, livraison 7e-2) : le bouton « Rejouer les échecs » de la page de l'adresse, par la MÊME fonction
+   * (`rejouerEchecs`), sous le MÊME plafond des opérations coûteuses que sa route. Il renvoie au client ses propres
+   * événements, à son application : direct, comme le rejeu d'un envoi, et journalisé avec le nombre rejoué.
+   */
+  {
+    ...ficheOutilMcp('replay_failed_deliveries'),
+    fonction: null,
+    description:
+      'Replays at once the failed deliveries of an outgoing webhook endpoint since a date, as the button of its page in the '
+      + 'console does: each one goes out again with the same body and the same event id (the application deduplicates), '
+      + `and its 24 hours of retries start again. ${REJEU_ECHECS_MAX} at most per call, the oldest first: call again for `
+      + 'the rest. A test is never replayed. Counts toward the heavy operations of the workspace. Returns how many were replayed.',
+    annotations: { title: 'Replay the failed deliveries of a webhook endpoint', readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
+    entree: {
+      type: 'object',
+      properties: {
+        endpoint_id: { type: 'string', format: 'uuid', minLength: 1, maxLength: 100, description: 'The endpoint id (list_webhook_endpoints).' },
+        since: { type: 'string', format: 'date-time', description: 'The failures since this date and time, ISO 8601 with its time zone (2026-12-01T08:00:00Z).' },
+      },
+      required: ['endpoint_id', 'since'],
+      additionalProperties: false,
+    },
+    ecran: () => LISTES.webhooks,
+    async executer(deps: DepsMcp, tenantId, args, personne) {
+      const p = personneRequise(personne);
+      const id = typeof args.endpoint_id === 'string' ? args.endpoint_id : '';
+      // Le plafond AVANT la fonction partagée, comme la garde de la route (`optsLourds`).
+      await plafondCouteux(deps, tenantId);
+      const r = valeurOuRefus(await rejouerEchecs(deps.evenements.gestion, tenantId, id, { depuis: args.since }));
+      await deps.evenements.audit(
+        tenantId, { userId: p.userId, email: null }, 'evenements.echecs_rejoues', { kind: 'adresse_evenements', id },
+        { via: 'mcp', rejoues: r.rejoues },
+      );
+      return { replayed: r.rejoues, max: REJEU_ECHECS_MAX };
     },
   },
   /*

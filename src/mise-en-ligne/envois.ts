@@ -32,6 +32,7 @@ import type { WebhookInput } from '../webhook-entrant/modele';
 import type { PgWebhookStore } from '../webhook-entrant/store.pg';
 import { modifierModeleEmail, supprimerBoite, supprimerModeleEmail, templatePatch } from '../http/email';
 import { publierFormulaire, supprimerFormulaire, type FlowRouteDeps, type FlowsDep } from '../http/flows';
+import { supprimerWidget, type DepsGestionWidgets } from '../widgets/gestion';
 import { ecransLisibles, refusDeMetaFormulaire, type ConditionLisible, type EcranLisible } from '../flow/lecture';
 import { WHATSAPP_OPTIN_FIELD_KEY } from '../crm/fields';
 import { libelleDEcran, libelleFinal, type FlowFieldType } from '../meta/flow-json';
@@ -222,6 +223,11 @@ export interface DepsEnvoisAuOui {
     plafondParHeure: number;
   };
   /**
+   * La suppression d'une bulle (B10, livraison 7e-2) : la MÊME gestion que l'écran Widgets et ses outils
+   * (`gestionDesWidgetsEnBase`), pour la liste relue et la MÊME suppression (`supprimerWidget`).
+   */
+  widgets: Pick<DepsGestionWidgets, 'widgets'>;
+  /**
    * Les révocations du compte (B10, livraison 6b) : les MÊMES dépôts que les pages Clés d'API et Applications autorisées
    * (`PgApiKeyStore`, `PgOauthStore`, passés entiers : leurs méthodes lisent `this`), et le MÊME journal.
    */
@@ -334,6 +340,11 @@ export type DemandeEnvoi =
    * à part (`changementAuOui`). `changements` : le corps partiel, sous les noms de la route de l'écran.
    */
   | { type: 'configuration_automation'; automation: string; changements: Record<string, unknown> }
+  /**
+   * Supprimer une bulle (B10, livraison 7e-2) : son script, posé sur le site du client, cesse de répondre, et une nouvelle
+   * bulle aurait un autre code, à reposer.
+   */
+  | { type: 'suppression_widget'; widget: string }
   | DemandeIndividuelle;
 
 /** Ce qui est gardé, montré, et ce qui partira tel quel. */
@@ -482,6 +493,8 @@ export type EnvoiGarde =
     antiRebond: { secondes: number; parDefaut: boolean } | null;
     plafondParHeure: number; attestation: { email: string | null; le: string } | null; avertissement: string | null;
   }
+  /** Une bulle supprimée (B10, livraison 7e-2) : son nom, son code public (celui de la balise posée) et son allumage. */
+  | { type: 'suppression_widget'; nom: string; widget: string; widgetNom: string; code: string; actif: boolean }
   | EnvoiIndividuelGarde;
 
 /** Les quantités de l'offre qu'un pas change (B10, livraison 6a), chacune par la fonction de son écran. */
@@ -516,6 +529,7 @@ const TYPES_D_ENVOI: ReadonlySet<string> = new Set([
   'suppression_boite_email', 'modification_modele_email', 'suppression_modele_email',
   'publication_formulaire', 'retrait_formulaire',
   'configuration_automation',
+  'suppression_widget',
 ]);
 export const estDemandeEnvoi = (d: { type: string }): d is DemandeEnvoi => TYPES_D_ENVOI.has(d.type);
 export const estEnvoiGarde = (g: { type: string }): g is EnvoiGarde => TYPES_D_ENVOI.has(g.type);
@@ -575,6 +589,8 @@ export async function releverEnvoi(
     if (!fonctions.has('console')) return refusFonction('console');
     return releverConfigurationAutomation(deps, tenant, d.automation, d.changements);
   }
+  // Les bulles (B10, livraison 7e-2) : ouvertes à toutes les offres, comme l'écran Widgets et ses outils (`fonctionDe`).
+  if (d.type === 'suppression_widget') return releverSuppressionWidget(deps, tenant, d.widget);
   if (d.type === 'campagne') {
     // Les campagnes sont une fonction de la console (Pro et au-delà), comme le bouton « Lancer » : relue au clic aussi.
     if (!fonctions.has('console')) return refusFonction('console');
@@ -1632,6 +1648,33 @@ function declencheurEnMots(
   }
 }
 
+const BULLE_INTROUVABLE = 'bulle introuvable dans cet espace (list_widgets)';
+
+/** La suppression d'une bulle (B10, livraison 7e-2), relue : la bulle existe DANS l'espace, dans la liste de l'écran Widgets. */
+async function releverSuppressionWidget(deps: DepsEnvoisAuOui, tenant: string, widget: string): Promise<Issue<EnvoiGarde>> {
+  const w = estUuid(widget) ? (await deps.widgets.widgets.lister(tenant)).find((x) => x.id === widget) : undefined;
+  if (w === undefined) return refus(404, BULLE_INTROUVABLE);
+  return { ok: true, valeur: { type: 'suppression_widget', nom: 'une bulle supprimée', widget, widgetNom: w.nom, code: w.code, actif: w.actif } };
+}
+
+/**
+ * Supprimer une bulle par la MÊME fonction que l'écran Widgets (`supprimerWidget`). Une bulle déjà supprimée (par
+ * l'exécution qu'une coupure a interrompue, ou par l'écran) le dit, sans rien refaire. 🔴 Le relevé est REJOUÉ (une reprise
+ * ne repasse pas par celui du clic) : la bulle montrée (son nom, son code, son allumage) doit être encore celle-là.
+ */
+async function executerSuppressionWidget(
+  deps: DepsEnvoisAuOui, tenant: string, g: Extract<EnvoiGarde, { type: 'suppression_widget' }>,
+): Promise<ResultatAction> {
+  const releve = await releverSuppressionWidget(deps, tenant, g.widget);
+  if (!releve.ok) return { ok: true, etat: 'bulle_deja_supprimee' };
+  if (canonique(releve.valeur) !== canonique(g)) {
+    return { ok: false, code: 'modifiee', message: 'la bulle a changé depuis votre clic : ce bouton n’a rien fait. Demandez à Claude un nouveau bouton.' };
+  }
+  const r = await supprimerWidget(deps.widgets, tenant, g.widget);
+  if (r.ok) return { ok: true, etat: 'bulle_supprimee' };
+  return r.statut === 404 ? { ok: true, etat: 'bulle_deja_supprimee' } : { ok: false, code: 'refuse', message: r.erreur };
+}
+
 /** Ce que l'automation fera dès le clic (B10, livraison 7d) : ce qui la déclenche, ce qu'elle lance, ce qui la borne. */
 function recapitulatifAutomation(g: Extract<EnvoiGarde, { type: 'configuration_automation' }>): string[] {
   const nom = nomSur(g.reglage.name);
@@ -2004,6 +2047,7 @@ export function libelleEnvoi(g: EnvoiGarde): string {
   if (g.type === 'publication_formulaire') return 'Publier le formulaire';
   if (g.type === 'retrait_formulaire') return 'Retirer le formulaire';
   if (g.type === 'configuration_automation') return g.allumage ? 'Allumer l’automation' : 'Modifier l’automation';
+  if (g.type === 'suppression_widget') return 'Supprimer la bulle';
   const n = pluriel(g.etat.recipientCount, 'contact');
   if (g.reprise) return `Reprendre l’envoi à ${n}`;
   return g.etat.prevueLe === null ? `Envoyer à ${n}` : `Programmer l’envoi à ${n}`;
@@ -2249,6 +2293,13 @@ export function recapitulatifEnvoi(g: EnvoiGarde): string[] {
     ];
   }
   if (g.type === 'configuration_automation') return recapitulatifAutomation(g);
+  if (g.type === 'suppression_widget') {
+    return [
+      `La bulle ${nomSur(g.widgetNom)} est supprimée dès votre clic : là où sa balise est posée, le script ne montre plus rien${g.actif ? '' : ' (elle était déjà éteinte)'}.`,
+      'Les conversations déjà arrivées par elle restent, avec leur étiquette.',
+      `La suppression ne se rattrape pas : une nouvelle bulle aurait un autre code que celui-ci (${g.code}), et sa balise serait à reposer sur le site.`,
+    ];
+  }
   const e = g.etat;
   const modele = `le modèle « ${e.templateName} » (${e.templateLanguage}, ${e.category})`;
   const n = pluriel(e.recipientCount, 'contact');
@@ -2303,6 +2354,8 @@ export async function executerEnvoi(
   }
   // Les automations (B10, livraison 7d), par les gestes de l'écran Automation.
   if (g.type === 'configuration_automation') return executerAutomation(deps, tenant, g);
+  // Les bulles (B10, livraison 7e-2), par la suppression de l'écran Widgets.
+  if (g.type === 'suppression_widget') return executerSuppressionWidget(deps, tenant, g);
   if (g.type === 'campagne') {
     const destinataires = g.etat.recipientCount;
     const etat = await deps.campagnes.repo.etatPourConfirmation(tenant, g.campagne);

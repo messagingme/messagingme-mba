@@ -1083,6 +1083,13 @@ describe('serveur MCP : cohérence du catalogue', () => {
       // L'éditeur de scénario (B10, livraison 7e-1) : une copie de plus à chaque appel ; une annulation ne se refait pas.
       duplicate_scenario: [true, false, false],
       cancel_scheduled_publication: [true, true, false],
+      // La 7e-2 : un même fichier déposé deux fois rend le premier, et le téléchargement sort de l'espace ; une suppression
+      // ne se refait pas ; la suppression d'une bulle prépare un nouveau oui à chaque appel ; le rejeu renvoie à
+      // l'application du client ce qui a échoué depuis, à chaque appel.
+      add_media: [true, true, true],
+      delete_media: [true, true, false],
+      delete_widget: [true, false, false],
+      replay_failed_deliveries: [true, false, true],
       // La suppression en masse (2026-10-26) : l'aperçu n'efface rien et prépare un nouveau oui à chaque appel ; le clic
       // efface (B8), l'outil rend toujours le même bilan et une reprise n'efface que ce qui reste ; la purge retire les
       // contacts de la liste de l'agent de Meta, chez Meta.
@@ -1332,6 +1339,8 @@ const FONCTION_DES_OUTILS: Readonly<Record<string, string>> = {
   // L'éditeur de scénario (CSM, B10, livraison 7e-1) : la fonction des scénarios, comme l'éditeur.
   duplicate_scenario: 'scenarios', test_js_function: 'scenarios', get_scenario_templates: 'scenarios',
   cancel_scheduled_publication: 'scenarios',
+  // La médiathèque (CSM, B10, livraison 7e-2) : la fonction des scénarios, comme son écran (`toutes('scenarios')`).
+  list_media: 'scenarios', add_media: 'scenarios', delete_media: 'scenarios',
 };
 
 describe('serveur MCP : les outils et l’offre (lot 6, B2a)', () => {
@@ -1477,11 +1486,28 @@ describe('serveur MCP : les modèles (lot 13, domaine 3)', () => {
       { data: [{ name: 'commande_prete', language: 'fr', status: 'REJECTED', category: 'UTILITY', rejected_reason: 'INVALID_FORMAT' }] },
       [{ id: '1', name: 'commande_prete', language: 'fr', status: 'APPROVED', category: 'UTILITY', body: 'x', headerFormat: null, isCarousel: false, editable: true }],
     );
+    // Le rattachement des variables (B10, livraison 7e-2) : la MÊME lecture que l'écran Modèles, langue par langue.
+    const indicesLus: string[] = [];
+    m.modeles.modeles = {
+      ...m.modeles.modeles,
+      indices: {
+        ...m.modeles.modeles.indices,
+        get: async (t: string, nom: string, langue: string) => {
+          indicesLus.push(`${t}:${nom}:${langue}`);
+          return [{ position: 1, source: { type: 'field' as const, key: 'prenom' } }];
+        },
+      },
+    };
     const { server } = app({ offres: base, modeles: m.modeles });
     const statut = contenu(await server.inject({ method: 'POST', url: '/mcp', ...auth(CLE_LECTURE), payload: appeler('get_template_status', { name: 'commande_prete' }) }));
     expect(JSON.parse(statut.texte)).toEqual({
-      name: 'commande_prete', languages: [{ language: 'fr', status: 'rejected', category: 'utility', rejectedReason: 'INVALID_FORMAT' }],
+      name: 'commande_prete',
+      languages: [{
+        language: 'fr', status: 'rejected', category: 'utility', rejectedReason: 'INVALID_FORMAT',
+        paramHints: [{ position: 1, source: { type: 'field', key: 'prenom' } }],
+      }],
     });
+    expect(indicesLus).toEqual(['t1:commande_prete:fr']);
     const liste = contenu(await server.inject({ method: 'POST', url: '/mcp', ...auth(CLE_LECTURE), payload: appeler('list_templates') }));
     expect(JSON.parse(liste.texte)).toEqual({ templates: [{ name: 'commande_prete', language: 'fr', category: 'utility', status: 'approved' }], tronque: false, prix_meta: null });
     await server.close();

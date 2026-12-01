@@ -14,6 +14,8 @@ import { texteDe } from '../lib/erreur';
  * délai qui couvre la lecture). Inventorié par `tests/lib-adresse-privee.test.ts`.
  * 🔴 Le type est décidé par la SIGNATURE des octets, jamais par le `content-type` annoncé : c'est un fichier qu'on dépose
  * chez Meta sous l'identité du client.
+ * Le même téléchargement sert un fichier de la médiathèque donné par son adresse (`telechargerFichierProduction`, B10,
+ * livraison 7e-2) : un seul transport gardé, que l'inventaire connaît déjà.
  */
 
 export type FormatEntete = 'IMAGE' | 'VIDEO' | 'DOCUMENT';
@@ -66,6 +68,24 @@ export async function telechargerEntete(
   format: FormatEntete,
   url: string,
 ): Promise<{ octets: Buffer; mime: string } | { refus: string }> {
+  const lu = await telechargerOctets(deps, url, PLAFONDS_ENTETE[format], ' pour cet en-tête');
+  if ('refus' in lu) return lu;
+  const mime = typeReel(format, lu.octets);
+  if (mime === null) return { refus: `le fichier n’est pas ${ATTENDU[format]}` };
+  return { octets: lu.octets, mime };
+}
+
+/**
+ * Télécharge un fichier dont un client donne l'adresse, sous TOUTES les gardes de ce module, sans juger de son type :
+ * l'appelant le fait sur les octets (l'en-tête d'un modèle ci-dessus, un fichier de la médiathèque, B10, livraison 7e-2).
+ * `quoi` complète la phrase d'un fichier trop lourd. Ne lève jamais : un refus est une réponse.
+ */
+export async function telechargerOctets(
+  deps: DepsTelechargement,
+  url: string,
+  plafond: number,
+  quoi = '',
+): Promise<{ octets: Buffer } | { refus: string }> {
   if (!url.startsWith('https://') || !urlRecuperable(url)) return { refus: 'adresse refusée : https et un hôte public sont attendus' };
   const verdict = await deps.verifier(url);
   if (!verdict.ok) return { refus: verdict.raison ?? 'adresse refusée' };
@@ -80,14 +100,11 @@ export async function telechargerEntete(
       await res.body?.cancel().catch(() => {});
       return { refus: `le serveur du fichier a répondu HTTP ${res.status}` };
     }
-    const plafond = PLAFONDS_ENTETE[format];
     const lu = await lireOctetsBornes(res, plafond);
     if (lu.octets === null) {
-      return { refus: lu.trop_gros ? `fichier trop lourd : ${Math.round(plafond / 1024 / 1024)} Mo au plus pour cet en-tête` : 'le fichier est arrivé incomplet' };
+      return { refus: lu.trop_gros ? `fichier trop lourd : ${Math.round(plafond / 1024 / 1024)} Mo au plus${quoi}` : 'le fichier est arrivé incomplet' };
     }
-    const mime = typeReel(format, lu.octets);
-    if (mime === null) return { refus: `le fichier n’est pas ${ATTENDU[format]}` };
-    return { octets: lu.octets, mime };
+    return { octets: lu.octets };
   } catch (err) {
     if (controle.signal.aborted) return { refus: `pas de réponse en ${Math.round(delai / 1000)} s` };
     if (estRefusAdresseInterne(err)) return { refus: 'ce nom pointe vers une adresse interne' };
@@ -126,4 +143,9 @@ export const placesDeTelechargement = {
  */
 export function telechargerEnteteProduction(format: FormatEntete, url: string): Promise<{ octets: Buffer; mime: string } | { refus: string }> {
   return telechargerEntete({ fetch: fetchPublic, verifier: (u) => resolutionPublique(u) }, format, url);
+}
+
+/** 🔴 Le téléchargement de production d'un fichier de la médiathèque : les MÊMES gardes, câblées ici aussi. */
+export function telechargerFichierProduction(url: string, plafond: number): Promise<{ octets: Buffer } | { refus: string }> {
+  return telechargerOctets({ fetch: fetchPublic, verifier: (u) => resolutionPublique(u) }, url, plafond);
 }

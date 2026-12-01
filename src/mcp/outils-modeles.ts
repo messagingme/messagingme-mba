@@ -191,7 +191,11 @@ export const OUTILS_MODELES: OutilMcp[] = [
     description:
       'A template\'s status at Meta, language by language (approved, pending, rejected...), with the reason for a '
       + 'rejection (rejectedReason, null without a reason). It follows up create_template: Meta\'s review takes from a '
-      + 'few minutes to a few hours.',
+      + 'few minutes to a few hours. Each language also gives paramHints, what fills each variable of the template when a '
+      + 'campaign or a scenario sends it, as the console Templates page sets it: { position, source }, the source being a '
+      + 'contact field ({ type: "field", key }), a contact attribute ({ type: "attribute", key: "name", "phone"... }), the '
+      + 'current date ({ type: "now" }) or a fixed text ({ type: "literal", value }); empty when nothing is set. Position 0 '
+      + 'is not a variable: it is the document of a Document header taken from a contact field.',
     annotations: lecture('Read a template status'),
     entree: {
       type: 'object',
@@ -207,7 +211,9 @@ export const OUTILS_MODELES: OutilMcp[] = [
       const language = typeof args.language === 'string' ? args.language : undefined;
       const r = await statutsDuModele(deps.modeles, tenantId, name, language);
       if ('refus' in r) throw refusDuCoeur(r.refus);
-      return r;
+      // Le rattachement des variables (B10, livraison 7e-2) : la MÊME lecture que l'écran Modèles (`GET .../param-hints`).
+      const indices = deps.modeles.modeles.indices;
+      return { ...r, languages: await Promise.all(r.languages.map(async (l) => ({ ...l, paramHints: await indices.get(tenantId, r.name, l.language) }))) };
     },
   },
   {
