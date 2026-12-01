@@ -68,8 +68,12 @@ export interface StatutsConversation {
   traitee?: boolean;
   urgente?: boolean;
   signaleeMain?: boolean;
-  /** Absent du serveur : seul le dossier « Archivé » le dit. L'écran le pose après un geste, voir `apresRangement`. */
+  /** Absent d'un serveur antérieur au 2026-12-01 : le dossier « Archivé » le dit alors. L'écran le pose aussi après un geste. */
   archivee?: boolean;
+  /** Dans « À traiter », par la règle du serveur. */
+  aTraiter?: boolean;
+  /** Dans « Signalé » : à la main OU par l'analyse. */
+  signalee?: boolean;
 }
 
 /**
@@ -86,29 +90,33 @@ export interface StatutsConversation {
 export function apresRangement<T extends StatutsConversation>(c: T, a: ActionRangement): T {
   switch (a) {
     case 'a-traiter': return c;
-    case 'traiter': return { ...c, traitee: true, urgente: false };
+    case 'traiter': return { ...c, traitee: true, urgente: false, aTraiter: false };
     case 'ne-plus-traiter': return { ...c, traitee: false };
     case 'urgent': return { ...c, urgente: true };
     case 'ne-plus-urgent': return { ...c, urgente: false };
     case 'signaler': return { ...c, signaleeMain: true };
-    case 'ne-plus-signaler': return { ...c, signaleeMain: false };
-    case 'archiver': return { ...c, archivee: true, urgente: false };
+    // Le constat de l'analyse, lui, reste : `signalee` ne retombe que s'il ne venait que de la main.
+    case 'ne-plus-signaler': return { ...c, signaleeMain: false, signalee: c.signaleeMain === true ? false : c.signalee };
+    case 'archiver': return { ...c, archivee: true, urgente: false, aTraiter: false };
     case 'desarchiver': return { ...c, archivee: false };
   }
 }
 
 /**
- * Les pastilles de l'EN-TÊTE de la conversation ouverte, dans un ordre fixe. `archivee` absent se lit sur le dossier.
- * Le signalement affiché est celui posé À LA MAIN : celui du modèle se lit sur le dossier « Signalé », et le
- * serveur ne le rend pas par conversation.
+ * Les pastilles de statut, dans un ordre fixe : celles de l'EN-TÊTE de la conversation ouverte ET celles de chaque
+ * ligne de la liste (demande de Julien, 2026-12-01 : chaque vignette dit dans quel dossier elle est, « Tout »
+ * excepté, qui n'est pas un statut). Une seule règle pour les deux, sinon la ligne et l'en-tête se contrediraient.
+ * `archivee` absent se lit sur le dossier. « Signalé » vaut pour le signalement à la main comme pour celui de
+ * l'analyse (`signalee`, rendu par le serveur), comme le dossier.
  */
-export type PastilleStatut = 'traitee' | 'urgente' | 'signalee' | 'archivee';
+export type PastilleStatut = 'aTraiter' | 'traitee' | 'urgente' | 'signalee' | 'archivee';
 export function pastillesStatut(c: StatutsConversation, dossier: DossierLike): PastilleStatut[] {
   const p: PastilleStatut[] = [];
   if (c.archivee ?? dossier === 'archivees') p.push('archivee');
+  if (c.aTraiter === true) p.push('aTraiter');
   if (c.traitee === true) p.push('traitee');
   if (c.urgente === true) p.push('urgente');
-  if (c.signaleeMain === true) p.push('signalee');
+  if (c.signaleeMain === true || c.signalee === true) p.push('signalee');
   return p;
 }
 

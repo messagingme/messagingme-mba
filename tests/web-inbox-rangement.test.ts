@@ -137,7 +137,7 @@ describe('apresRangement et les pastilles de l’en-tête', () => {
   const vierge = { traitee: false, urgente: false, signaleeMain: false };
 
   it('chaque geste pose son statut, et « Traité » comme « Archivé » lèvent l’urgence (comme le serveur)', () => {
-    expect(apresRangement({ ...vierge, urgente: true }, 'traiter')).toEqual({ traitee: true, urgente: false, signaleeMain: false });
+    expect(apresRangement({ ...vierge, urgente: true }, 'traiter')).toEqual({ traitee: true, urgente: false, signaleeMain: false, aTraiter: false });
     expect(apresRangement({ ...vierge, traitee: true }, 'ne-plus-traiter').traitee).toBe(false);
     expect(apresRangement(vierge, 'urgent').urgente).toBe(true);
     expect(apresRangement({ ...vierge, urgente: true }, 'ne-plus-urgent').urgente).toBe(false);
@@ -163,6 +163,22 @@ describe('apresRangement et les pastilles de l’en-tête', () => {
     expect(pastillesStatut(vierge, 'archivees')).toEqual(['archivee']);
     expect(pastillesStatut({ ...vierge, archivee: false }, 'archivees')).toEqual([]);
     expect(pastillesStatut({ ...vierge, archivee: true }, 'aTraiter')).toEqual(['archivee']);
+  });
+
+  it('« À traiter » et le signalement de l’analyse ont leur pastille, dans l’ordre fixe (2026-12-01)', () => {
+    expect(pastillesStatut({ ...vierge, aTraiter: true, urgente: true, signalee: true }, 'toutes'))
+      .toEqual(['aTraiter', 'urgente', 'signalee']);
+    // Signalée par l'analyse seule : la pastille est là, même sans signalement manuel.
+    expect(pastillesStatut({ ...vierge, signalee: true }, 'toutes')).toEqual(['signalee']);
+    // Et dans son propre dossier aussi : la ligne dit toujours où elle est rangée.
+    expect(pastillesStatut({ ...vierge, aTraiter: true }, 'aTraiter')).toEqual(['aTraiter']);
+  });
+
+  it('« Traité » et « Archivé » font quitter « À traiter » ; « Ne plus signaler » garde le constat de l’analyse', () => {
+    expect(pastillesStatut(apresRangement({ ...vierge, aTraiter: true }, 'traiter'), 'aTraiter')).toEqual(['traitee']);
+    expect(pastillesStatut(apresRangement({ ...vierge, aTraiter: true }, 'archiver'), 'aTraiter')).toEqual(['archivee']);
+    expect(pastillesStatut(apresRangement({ ...vierge, signaleeMain: true, signalee: true }, 'ne-plus-signaler'), 'toutes')).toEqual([]);
+    expect(pastillesStatut(apresRangement({ ...vierge, signalee: true }, 'ne-plus-signaler'), 'toutes')).toEqual(['signalee']);
   });
 
   it('chaque geste qui pose un statut le fait apparaître dans l’en-tête', () => {

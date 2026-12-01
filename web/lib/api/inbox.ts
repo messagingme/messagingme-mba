@@ -86,10 +86,18 @@ export interface Conversation {
    */
   urgente?: boolean;
   /**
-   * Archivée. JAMAIS rendu par le serveur (le dossier « Archivé » le dit) : l'Inbox le pose sur la conversation
-   * ouverte après un geste (`apresRangement`), pour que sa pastille suive même quand elle quitte le dossier affiché.
+   * Archivée. Rendu par le serveur depuis le 2026-12-01 (absent d'un serveur antérieur, le dossier « Archivé » le dit
+   * alors) ; l'Inbox le pose aussi sur la conversation ouverte après un geste (`apresRangement`), pour que sa
+   * pastille suive même quand elle quitte le dossier affiché.
    */
   archivee?: boolean;
+  /** Dans « À traiter », par la même règle que le dossier (2026-12-01). Absent (backend antérieur) = lu comme `false`. */
+  aTraiter?: boolean;
+  /**
+   * Dans « Signalé » : signalée à la main OU relevée par l'analyse, comme le dossier (2026-12-01). À ne pas confondre
+   * avec `signaleeMain`, qui décide seul du geste « Ne plus signaler ». Absent (backend antérieur) = lu comme `false`.
+   */
+  signalee?: boolean;
 }
 export interface InboxMessage {
   id: string;

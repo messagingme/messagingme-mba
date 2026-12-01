@@ -300,6 +300,28 @@ describe.skipIf(!url)('compteurs du menu de dossiers', () => {
     expect(c.tout + c.archivees).toBe(5);
   });
 
+  /**
+   * 🔴 L'ÉTIQUETTE DE CHAQUE LIGNE DIT SON DOSSIER (demande de Julien, 2026-12-01). La liste rend `aTraiter`,
+   * `signalee` et `archivee` par la même condition que le filtre du dossier : une ligne est dans un dossier SI ET
+   * SEULEMENT SI son drapeau le dit. Comparé ici dans les deux sens, sur toute la fixture, plutôt que relu à la main.
+   */
+  it('🔴 le drapeau de chaque ligne vaut l’appartenance à son dossier, dans les deux sens', async () => {
+    const ids = async (o: Parameters<PgInboxStore['listConversations']>[1]) =>
+      new Set((await store.listConversations(tenantId, { limit: 50, ...o })).map((c) => c.id));
+    const tout = [...await store.listConversations(tenantId, { limit: 50 }), ...await store.listConversations(tenantId, { limit: 50, archivees: true })];
+    const dossiers = { aTraiter: await ids({ aTraiter: true }), signalee: await ids({ signalees: true }), archivee: await ids({ archivees: true }) };
+    expect(dossiers.aTraiter.size).toBeGreaterThan(0);
+    expect(dossiers.signalee.size).toBeGreaterThan(0);
+    expect(dossiers.archivee.size).toBeGreaterThan(0);
+    for (const c of tout) {
+      expect(c.aTraiter, `aTraiter de ${c.waId}`).toBe(dossiers.aTraiter.has(c.id));
+      expect(c.signalee, `signalee de ${c.waId}`).toBe(dossiers.signalee.has(c.id));
+      expect(c.archivee, `archivee de ${c.waId}`).toBe(dossiers.archivee.has(c.id));
+    }
+    // La conversation archivée, tenue et sans réponse, n'est PAS « à traiter » : son dossier l'exclut, son drapeau aussi.
+    expect(tout.find((c) => c.waId === '33600000005')?.aTraiter).toBe(false);
+  });
+
   it('🔴 un contact BLOQUÉ ne compte NULLE PART, comme il n’apparaît nulle part', async () => {
     // C'est la correction : l'ancien `countATraiter` comptait cette conversation (elle est `app_human`)
     // alors que la liste ne la montre pas. Le compteur dépassait donc le nombre de lignes affichées.

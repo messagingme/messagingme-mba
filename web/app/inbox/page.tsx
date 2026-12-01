@@ -28,6 +28,7 @@ import { InboxRcsPanel } from '@/components/InboxRcsPanel';
 import { InboxDossiers, libelleDossier, type DossierInbox } from '@/components/InboxDossiers';
 import {
   apresRangement, destinationsEnLot, estActionRangement, libelleRangement, pastillesStatut, type ActionRangement,
+  type PastilleStatut,
 } from '@/lib/inbox-rangement';
 import { correspond, grouperParJour, GROUPE_URGENTES } from '@/lib/inbox-recherche';
 import {
@@ -162,6 +163,29 @@ function initials(name: string): string {
   if (parts.length === 0) return '?';
   if (parts.length === 1) return parts[0]!.slice(0, 2).toUpperCase();
   return (parts[0]![0]! + parts[parts.length - 1]![0]!).toUpperCase();
+}
+
+/**
+ * Une pastille de statut (« À traiter », « Urgent »...), la MÊME sur la ligne de la liste et dans l'en-tête de la
+ * conversation ouverte : un libellé et une couleur écrits une fois.
+ */
+function PastilleDeStatut({ statut, testId, className = '' }: { statut: PastilleStatut; testId: string; className?: string }) {
+  const t = useT();
+  const couleur = statut === 'urgente' ? 'bg-danger-50 text-danger-700'
+    : statut === 'traitee' ? 'bg-succes-100 text-ink-500'
+      : statut === 'signalee' ? 'bg-alerte-50 text-alerte-700'
+        : statut === 'aTraiter' ? 'bg-brand-50 text-brand-700'
+          : 'bg-ink-100 text-ink-500';
+  const libelle = statut === 'urgente' ? t('Urgent', 'Urgent')
+    : statut === 'traitee' ? t('Traité', 'Done')
+      : statut === 'signalee' ? t('Signalé', 'Flagged')
+        : statut === 'aTraiter' ? t('À traiter', 'To handle')
+          : t('Archivé', 'Archived');
+  return (
+    <span data-testid={testId} className={`shrink-0 whitespace-nowrap rounded-full px-1.5 py-px text-xs font-medium ${couleur} ${className}`}>
+      {libelle}
+    </span>
+  );
 }
 
 /** Pastille d'auteur d'une bulle sortante (initiales + tooltip nom). */
@@ -798,30 +822,13 @@ function InboxInner({ session }: { session: Session }) {
                       >
                         {c.profileName ?? `+${c.waId}`}
                       </button>
-                      {/* 🔴 L'UNE DES DEUX PASTILLES DE LA LISTE, et c'est un arbitrage explicite de Julien du
-                          2026-09-19 (« Traité » reste dans « Tout » AVEC une pastille), qui fait exception à celui du
-                          2026-09-11 (« plus aucun badge »). Sans elle, une conversation traitée serait
-                          indiscernable dans « Tout » d'une conversation qui attend. Absente du dossier « Traité »,
-                          dont le titre dit déjà la même chose. */}
-                      {c.traitee === true && dossier !== 'traitees' && (
-                        <span
-                          data-testid={`inbox-traitee-${c.id}`}
-                          className="ml-1.5 shrink-0 rounded-full bg-succes-100 px-1.5 py-px text-xs font-medium text-ink-500"
-                        >
-                          {t('Traité', 'Done')}
-                        </span>
-                      )}
-                      {/* L'autre : « Urgent », en rouge (RC2, décision de Julien du 2026-10-06). C'est elle qui dit,
-                          en tête de « À traiter », pourquoi une conversation ancienne passe devant une récente.
-                          Absente du dossier « Urgent », pour la même raison que « Traité ». */}
-                      {c.urgente === true && dossier !== 'urgentes' && (
-                        <span
-                          data-testid={`inbox-urgente-${c.id}`}
-                          className="ml-1.5 shrink-0 rounded-full bg-danger-50 px-1.5 py-px text-xs font-medium text-danger-700"
-                        >
-                          {t('Urgent', 'Urgent')}
-                        </span>
-                      )}
+                      {/* 🔴 LE STATUT DE CHAQUE LIGNE (demande de Julien, 2026-12-01) : « À traiter », « Urgent », « Traité »,
+                          « Signalé », « Archivé », tous ceux du menu de dossiers sauf « Tout », qui n'en est pas un. Remplace
+                          les deux seules pastilles d'avant (« Traité », 2026-09-19, et « Urgent », 2026-10-06), qui
+                          s'effaçaient dans leur propre dossier : la ligne dit désormais toujours où elle est rangée. */}
+                      {pastillesStatut(c, dossier).map((p) => (
+                        <PastilleDeStatut key={p} statut={p} testId={`inbox-${p}-${c.id}`} className="ml-1.5" />
+                      ))}
                     </span>
                     {/* L'heure seule : le jour est dans l'en-tête de l'accordéon, sauf pour les urgentes en tête
                         d'« À traiter », groupées hors des jours, qui gardent jour et heure. */}
@@ -1765,23 +1772,9 @@ function Thread({ session, conversation, dossier, peutPrendre, onSent, onRange }
           {/* 🔴 UNE PASTILLE PAR STATUT, DANS L'EN-TÊTE (Julien, 2026-11-10 : « quand on met Traité, il faut qu'on voie
               un badge, sinon on a l'impression qu'il ne s'est rien passé »). Le menu « Ranger dans… » retombe sur son
               libellé après chaque geste : c'est ici que le geste se voit, tout de suite (`apresRangement`), même quand la
-              conversation quitte le dossier affiché. Mêmes couleurs que les deux pastilles de la liste. */}
+              conversation quitte le dossier affiché. La même pastille que les lignes de la liste (`PastilleDeStatut`). */}
           {pastillesStatut(conversation, dossier).map((p) => (
-            <span
-              key={p}
-              data-testid={`thread-${p}`}
-              className={`ml-2 rounded-full px-1.5 py-px text-xs font-medium ${
-                p === 'urgente' ? 'bg-danger-50 text-danger-700'
-                  : p === 'traitee' ? 'bg-succes-100 text-ink-500'
-                    : p === 'signalee' ? 'bg-alerte-50 text-alerte-700'
-                      : 'bg-ink-100 text-ink-500'
-              }`}
-            >
-              {p === 'urgente' ? t('Urgent', 'Urgent')
-                : p === 'traitee' ? t('Traité', 'Done')
-                  : p === 'signalee' ? t('Signalé', 'Flagged')
-                    : t('Archivé', 'Archived')}
-            </span>
+            <PastilleDeStatut key={p} statut={p} testId={`thread-${p}`} className="ml-2" />
           ))}
         </div>
         <div className="flex flex-wrap items-center justify-end gap-x-2 gap-y-1">

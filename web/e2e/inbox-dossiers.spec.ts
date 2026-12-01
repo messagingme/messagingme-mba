@@ -16,7 +16,7 @@ const ADMIN = { token: 'e2e-token', email: 'admin@e2e.test', role: 'admin', tena
 const OPERATEUR = { token: 'e2e-token', email: 'agent@e2e.test', role: 'agent', tenantId: 't-e2e' };
 
 const CONVERSATIONS = [
-  { id: 'c1', waId: '33600000001', profileName: 'Alice', lastPreview: 'bonjour', lastMessageAt: '2026-09-08T10:00:00Z', controlOwner: 'app_workflow', unread: false, curseur: '2026-09-08T10:00:00Z' },
+  { id: 'c1', waId: '33600000001', profileName: 'Alice', lastPreview: 'bonjour', lastMessageAt: '2026-09-08T10:00:00Z', controlOwner: 'app_workflow', unread: false, curseur: '2026-09-08T10:00:00Z', aTraiter: true, signalee: true },
   { id: 'c2', waId: '33600000002', profileName: 'Bob', lastPreview: 'merci', lastMessageAt: '2026-09-08T09:00:00Z', controlOwner: 'app_human', unread: false, curseur: '2026-09-08T09:00:00Z', traitee: true },
 ];
 
@@ -134,6 +134,15 @@ test.describe('Inbox : le menu de dossiers', () => {
     await page.goto('/inbox');
     await expect(page.getByTestId('inbox-traitee-c2')).toHaveText('Traité');
     await expect(page.getByTestId('inbox-traitee-c1')).toHaveCount(0);
+  });
+
+  test('🔴 chaque vignette dit son statut, « Tout » excepté (demande de Julien, 2026-12-01)', async ({ page }) => {
+    // « À traiter » et « Signalé » (ici relevé par l'analyse, sans signalement manuel) se lisent sur la ligne même.
+    await mock(page, ADMIN);
+    await page.goto('/inbox');
+    await expect(page.getByTestId('inbox-aTraiter-c1')).toHaveText('À traiter');
+    await expect(page.getByTestId('inbox-signalee-c1')).toHaveText('Signalé');
+    await expect(page.getByTestId('inbox-aTraiter-c2')).toHaveCount(0);
   });
 
   test('🔴 changer de dossier demande le BON filtre au serveur', async ({ page }) => {

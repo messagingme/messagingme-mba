@@ -75,6 +75,14 @@ export interface ConversationSummary {
    * « pas urgente ».
    */
   urgente?: boolean;
+  /**
+   * Les trois autres statuts du menu de dossiers, pour l'étiquette de la ligne (demande de Julien, 2026-12-01) :
+   * dans « À traiter » (`A_TRAITER_SQL`, hors archivées comme le compteur), « Signalé » (l'union du signalement
+   * manuel et du constat de l'analyse, comme le dossier) et « Archivé ». Optionnels, lus comme `false`.
+   */
+  aTraiter?: boolean;
+  signalee?: boolean;
+  archivee?: boolean;
 }
 /** Les chiffres du menu de dossiers de l'Inbox, lus ensemble puisqu'ils sont affichés ensemble. */
 export interface CompteursInbox {
@@ -1188,7 +1196,7 @@ export class PgInboxStore implements InboxStore {
     const res = await this.pool.query<{
       id: string; wa_id: string; profile_name: string | null; last_preview: string | null; last_message_at: Date; curseur: string;
       contact_id: string | null; control_owner: ControlOwner; unread: boolean; assigned_to: string | null; assigned_name: string | null;
-      signalee_main: boolean; traitee: boolean; urgente: boolean;
+      signalee_main: boolean; traitee: boolean; urgente: boolean; a_traiter: boolean; signalee: boolean; archivee: boolean;
     }>(
       // curseur : le même instant que last_message_at, en texte à la microseconde (`ConversationSummary.curseur`).
       `select c.id, c.wa_id, c.contact_id, ct.profile_name, c.last_preview, c.last_message_at, c.control_owner,
@@ -1203,7 +1211,13 @@ export class PgInboxStore implements InboxStore {
               (c.traitee_le is not null) as traitee,
               -- 🔴 urgente_le (migration 0216) est NOMMEE ici et dans le tri : la migration passe donc AVANT le
               -- deploiement, sans quoi cette liste rend 42703 et l Inbox entiere tombe a chaque rafraichissement.
-              (c.urgente_le is not null) as urgente
+              (c.urgente_le is not null) as urgente,
+              -- Les memes conditions que les dossiers et leurs compteurs (compterConversations) : une etiquette qui
+              -- dirait autre chose que le dossier ou la ligne apparait serait un second avis.
+              (c.archived_at is null and ${A_TRAITER_SQL}) as a_traiter,
+              (c.signalee_le is not null or exists (
+                select 1 from conversation_analysis a where a.conversation_id = c.id and a.abusive)) as signalee,
+              (c.archived_at is not null) as archivee
        from conversations c
        left join contacts ct on ct.id = c.contact_id
        left join users u on u.id = c.assigned_to
@@ -1227,6 +1241,9 @@ export class PgInboxStore implements InboxStore {
       signaleeMain: r.signalee_main === true,
       traitee: r.traitee === true,
       urgente: r.urgente === true,
+      aTraiter: r.a_traiter === true,
+      signalee: r.signalee === true,
+      archivee: r.archivee === true,
     }));
   }
 
