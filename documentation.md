@@ -470,6 +470,25 @@ l'audience est un plancher d'affichage** : mesuré le 2026-12-01, 26 001 emprein
 `approximate_count_lower_bound` de 1000. Il ne dit RIEN de la correspondance réelle et ne doit jamais être présenté
 comme un taux de reconnaissance.
 
+🔴 **UNE AUDIENCE S'ENTRETIENT UNE FOIS PAR JOUR, ET C'EST LÀ QUE LE DÉSABONNÉ SORT** (lot 2). La poussée empêche un
+désabonné d'ENTRER dans une audience ; elle ne le fait pas sortir de celle où il était déjà, et sans entretien un
+contact qui répond STOP après la poussée resterait ciblé par la publicité du client. La minuterie `audiences-entretien`
+(horaire, rôle `analyse`) traite chaque audience vue il y a plus de 20 h, en deux appels indépendants et idempotents :
+le **retrait** (`DELETE /{id}/users`) des sortants de l'espace (`opt_out_at`, `blocked_at`, `deleted_at`, numéro encore
+présent), puis la **réouverture** de l'audience, qui fait repousser tout le segment par le travail de la file. 🔴 Le
+retrait passe EN PREMIER et la repoussée ne part pas s'il a échoué : au pire l'audience est incomplète, jamais trop
+large. Le même passage réenfile les poussées restées en route (statut `en_cours` sans nouvelle depuis une heure) sans
+toucher à leur curseur.
+
+⚠️ **`usersreplace` n'est PAS utilisé, et c'est un choix documenté** : au-delà de 10 000 membres sa session s'étale sur
+plusieurs lots, et la documentation de Meta ne dit ni si l'ancien contenu reste en place entre le premier lot et le
+dernier, ni ce qu'il advient d'une session jamais terminée. Mesuré le 2026-12-01 : le plus gros espace porte 10 019
+contacts poussables, 19 au-dessus de la limite par requête, donc un remplacement n'aurait pas tenu en un appel.
+⚠️ **La limite assumée** : un contact qui quitte le segment par un critère que rien ne date (une étiquette retirée, un
+pays changé) n'est PAS retiré, faute de savoir qui est dans l'audience ; la remise à plat est de supprimer l'audience
+et de la recréer. ⚠️ Une erreur d'entretien s'écrit dans `erreur` SANS passer le statut à `echec`, qui exclurait
+l'audience des passages suivants pour une panne passagère.
+
 🔴 **LE CURSEUR DE POUSSÉE NE RECULE JAMAIS**, et c'est ce qui tient la poussée sans verrou : aucune file de ce
 dépôt ne déduplique (§ automation), donc deux jobs peuvent vivre pour la même audience, et sans cette garde le plus
 lent rejouerait indéfiniment le même paquet en gonflant les compteurs. Un refus DÉFINITIF de Meta (un 4xx autre que
