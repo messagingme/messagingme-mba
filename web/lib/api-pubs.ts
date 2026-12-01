@@ -326,6 +326,41 @@ export function creerPub(tenantId: string, f: FormulaireCreationPub): Promise<{ 
   return request<{ publiciteId: string; campagneId: string }>(basePubs(tenantId), { method: 'POST', body: JSON.stringify(f) });
 }
 
+/**
+ * Une audience construite depuis un segment de contacts (lot 1), telle que le suivi la rend.
+ *
+ * ⚠️ `recus` est ce que META a compté, `pousses` ce que NOUS avons envoyé : l'écart se montre, parce qu'il dit qu'une
+ * ligne a été rejetée. Aucun des deux n'est un « nombre de personnes reconnues », que l'API ne donne pas.
+ */
+export interface AudienceDeSegment {
+  id: string;
+  audienceId: string;
+  nom: string;
+  statut: 'en_cours' | 'a_jour' | 'echec';
+  pousses: number;
+  recus: number;
+  invalides: number;
+  erreur: string | null;
+  creeLe: string;
+  majLe: string;
+}
+
+/** Les audiences que l'espace a construites depuis ses contacts, la plus récente d'abord. */
+export function listerAudiencesDeSegment(tenantId: string): Promise<{ audiences: AudienceDeSegment[] }> {
+  return request<{ audiences: AudienceDeSegment[] }>(`${basePubs(tenantId)}/audiences/listes`);
+}
+
+/**
+ * Crée l'audience chez Meta et lance sa poussée. Le corps ne porte PAS de critères : ce lot pousse tous les contacts
+ * joignables (`filtres: {}`), et les trois exclusions (STOP, bloqué, sans numéro) sont posées en SQL par le serveur.
+ */
+export function creerAudienceDeSegment(tenantId: string, nom: string): Promise<AudienceDeSegment> {
+  return request<AudienceDeSegment>(`${basePubs(tenantId)}/audiences`, {
+    method: 'POST',
+    body: JSON.stringify({ nom, filtres: {} }),
+  });
+}
+
 /** PUBLIER : le seul geste qui engage le budget. Le serveur allume l'automation AVANT Meta. */
 export function publierPub(tenantId: string, id: string): Promise<{ ok: true }> {
   return request<{ ok: true }>(`${basePubs(tenantId)}/${id}/publier`, { method: 'POST' });

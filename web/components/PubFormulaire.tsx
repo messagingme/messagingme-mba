@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ApiError } from '@/lib/http';
 import { useT } from '@/lib/i18n';
+import { AudienceDepuisSegment } from '@/components/AudienceDepuisSegment';
 import { getWorkflow, estEnLigne } from '@/lib/api';
 import { premiereReponse } from '@/lib/apercu-reponse';
 import {
@@ -906,7 +907,7 @@ export function PubFormulaire({
       </p>
 
       <SectionAudiences
-        audiences={audiences} incluses={incluses} exclues={exclues} choisir={choisirAudience}
+        tenantId={tenantId} audiences={audiences} incluses={incluses} exclues={exclues} choisir={choisirAudience}
       />
 
       <label className={label} htmlFor="pub-destination">{t('Qui répond aux prospects', 'Who answers leads')}</label>
@@ -1103,7 +1104,8 @@ function EtatDuDepot({ depot, progression, nom, reverifier }: {
  * Meta peut diffuser au-delà. Seules les exclusions sont fermes. Un client qui croit « je ne vise que mes clients »
  * paierait des impressions ailleurs sans le savoir.
  */
-function SectionAudiences({ audiences, incluses, exclues, choisir }: {
+function SectionAudiences({ tenantId, audiences, incluses, exclues, choisir }: {
+  tenantId: string;
   audiences: { etat: 'chargement' } | { etat: 'ok'; liste: ListeAudiencesPub } | { etat: 'erreur'; message: string } | { etat: 'absente' };
   incluses: string[];
   exclues: string[];
@@ -1154,8 +1156,8 @@ function SectionAudiences({ audiences, incluses, exclues, choisir }: {
       )}
       {audiences.etat === 'ok' && liste.length === 0 && (
         <p className="mt-2 text-xs text-ink-500">
-          {t('Aucune audience dans ce compte publicitaire. Elles se créent dans le Gestionnaire de Meta.',
-             'No audience in this ad account. They are created in Meta Ads Manager.')}
+          {t('Aucune audience dans ce compte publicitaire. Vous pouvez en créer une depuis vos contacts, ci-dessous, ou dans le Gestionnaire de Meta.',
+             'No audience in this ad account. You can create one from your contacts below, or in Meta Ads Manager.')}
         </p>
       )}
       {utilisables.length > 0 && (
@@ -1201,6 +1203,9 @@ function SectionAudiences({ audiences, incluses, exclues, choisir }: {
           {t('Seules les audiences partagées avec ce compte publicitaire apparaissent ici.', 'Only audiences shared with this ad account appear here.')}
         </p>
       )}
+      {/* Construire une audience depuis les contacts de l'espace (lot 3) : le geste est ici, là où le client
+          regarde déjà ses audiences, et non dans un écran à part. */}
+      {audiences.etat !== 'chargement' && <AudienceDepuisSegment tenantId={tenantId} />}
     </div>
   );
 }
