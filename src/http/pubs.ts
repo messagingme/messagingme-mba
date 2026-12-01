@@ -146,6 +146,19 @@ const corpsChoix = z.object({
  * segment, dans la MÊME forme que le mini-CRM et la cible d'une campagne. `filtres` reste libre ici parce que c'est
  * `normalizeContactFilters` qui tranche ce qui est un critère valide, et lui seul (il refuse en 400 par
  * `FiltreContactInvalide`) : un second schéma ferait diverger ce qu'on accepte de ce qu'on sait filtrer.
+ *
+ * 🔴 MAIS IL VALIDE LA FORME, PAS LA SÉLECTIVITÉ, et la nuance décide de qui part chez Meta. Mesuré par la session
+ * des segments enregistrés le 2026-12-01 : trois formes passent pour des critères et laissent `buildContactWhere`
+ * rendre TOUT l'espace. `{ phoneContains: '-' }` (comptée sélective par `web/lib/partage/contact-filters.ts`, ignorée
+ * par le SQL), `{ phonePrefix: '+' }` (`like '+%'`, donc tous les numéros), et une clé de champ entourée d'espaces
+ * (rangée en champ personnalisé à l'écriture, mais rognée par le SQL). Ce ne sont pas des fuites entre espaces, le
+ * `tenant_id` tient toujours ; c'est une audience bien plus large que ce que le client croyait viser.
+ *
+ * ⚠️ AUJOURD'HUI RIEN N'EST EXPOSÉ, et c'est la seule raison pour laquelle ce commentaire suffit : le seul appelant
+ * est l'écran du lot 3, qui envoie `filtres: {}` et dit au client, dans sa fenêtre, que TOUS ses contacts joignables
+ * partiront. 🔴 LE JOUR OÙ DES CRITÈRES ARRIVENT (lot 4, ou un outil MCP), cette route doit exiger une clause qui
+ * SÉLECTIONNE VRAIMENT, pas seulement un `filtersActive` à vrai : sinon un client croira cibler cinquante personnes
+ * et enverra tout son fichier chez un tiers. L'écran devra alors dire le nombre visé AVANT de créer.
  */
 const corpsAudienceSegment = z.object({
   nom: z.string().trim().min(1).max(200),
