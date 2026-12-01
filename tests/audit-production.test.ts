@@ -84,4 +84,19 @@ describe('le fichier des exceptions', () => {
       expect(Number.isNaN(Date.parse(e.jusquau)), e.avis).toBe(false);
     }
   });
+
+  it('🔴 chaque exception des images (`.trivyignore`) porte une échéance de deux mois au plus, et sa raison juste au-dessus', () => {
+    // Une entrée sans `exp:` excuserait la faille pour toujours, en silence : c'est d'abord ce que ce test refuse.
+    const lignes = readFileSync(new URL('../.trivyignore', import.meta.url), 'utf8').split(/\r?\n/);
+    const deuxMois = 62 * 24 * 3600 * 1000;
+    lignes.forEach((ligne, i) => {
+      if (ligne.trim() === '' || ligne.startsWith('#')) return;
+      const entree = /^(?:CVE-\d{4}-\d{4,}|GHSA(?:-[23456789cfghjmpqrvwx]{4}){3}) exp:(\d{4}-\d{2}-\d{2})$/.exec(ligne);
+      expect(entree, `ligne ${i + 1} : ${ligne}`).not.toBeNull();
+      const echeance = Date.parse(entree?.[1] ?? '');
+      expect(Number.isNaN(echeance), ligne).toBe(false);
+      expect(echeance - Date.now(), `${ligne} : échéance au-delà de deux mois`).toBeLessThanOrEqual(deuxMois);
+      expect(lignes[i - 1] ?? '', `${ligne} : sa raison manque sur la ligne juste au-dessus`).toMatch(/^# \S/);
+    });
+  });
 });

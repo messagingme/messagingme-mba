@@ -1,0 +1,11 @@
+# Les exceptions de l'analyse des IMAGES (trivy), au même régime que `scripts/audit-exceptions.json` pour les
+# dépendances : une faille SANS correctif accessible, la raison pour laquelle elle n'est pas exploitable chez nous, et une
+# échéance de deux mois au plus (`exp:`). Passé ce jour, trivy ne l'excuse plus et l'étape bloque de nouveau : on
+# corrige, ou on renouvelle en relisant la raison. Seules les deux étapes BLOQUANTES de `.github/workflows/ci.yml` le
+# lisent (`--ignorefile`) : les étapes de trace montrent encore la faille excusée. Tenu par
+# `tests/audit-production.test.ts` : chaque entrée porte son échéance, et sa raison sur la ligne juste au-dessus.
+
+# cross-spawn 7.0.6, dans le npm EMBARQUÉ par l'image node:22-alpine (pas une de nos dépendances). Injection de commande
+# sous Windows seulement (un fichier batch lancé par cmd.exe) : nos images tournent sous Linux. Corrigée dans
+# cross-spawn 7.1.0 (2026-11-28), qu'aucune version de npm n'embarque encore (la dernière date du 2026-11-18).
+CVE-2026-137199 exp:2027-01-31

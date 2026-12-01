@@ -5323,6 +5323,11 @@ chaque lot qui touche aux dépendances.
   corrige, ou on renouvelle l'exception en relisant sa raison. Une exception qui ne sert plus est signalée à chaque
   passage, à retirer. `tests/audit-production.test.ts` tient la règle et vérifie que les étapes bloquantes n'ont pas
   de `continue-on-error`.
+- **Une faille d'une IMAGE sans correctif accessible** (un paquet que l'image de base embarque, comme le npm de
+  `node:22-alpine`) s'inscrit dans `.trivyignore`, au même régime : sa raison sur la ligne juste au-dessus, son échéance
+  en `exp:` (deux mois au plus), que trivy applique lui-même. Seules les deux étapes bloquantes le lisent
+  (`--ignorefile`) : la trace montre encore la faille excusée. Trivy ne signale pas une entrée devenue inutile : la
+  retirer quand l'image de base est corrigée. Le même test tient l'échéance et la raison de chaque entrée.
 - **Un rapport illisible** (registre de npm injoignable) bloque aussi : relancer, comme un `toomanyrequests`.
 - **Un avis paraît sans aucun commit** : le job rougit entre deux runs, sur tous les lots à la fois. Le rouge se lit par
   l'avis qu'il cite, pas par le dernier commit. Quand une version corrigée entre dans la plage du paquet qui la tire, elle

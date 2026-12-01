@@ -105,7 +105,9 @@ jobs:
         run: docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$HOME/.cache/trivy:/root/.cache/trivy" "$TRIVY" image --severity HIGH,CRITICAL --ignore-unfixed --scanners vuln mba-api:ci
       - name: Image de l API, failles critiques (trivy, bloquant)
         # `--ignore-unfixed` : une faille sans correctif publie ne se corrige pas en reconstruisant, elle ne bloque pas.
-        run: docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$HOME/.cache/trivy:/root/.cache/trivy" "$TRIVY" image --severity CRITICAL --ignore-unfixed --exit-code 1 --scanners vuln mba-api:ci
+        # `--ignorefile` : les exceptions datees et motivees de `.trivyignore` (un paquet que l image de base embarque,
+        # sans correctif accessible). Passee son echeance (`exp:`), une exception ne vaut plus et l etape bloque de nouveau.
+        run: docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$HOME/.cache/trivy:/root/.cache/trivy" -v "$PWD/.trivyignore:/trivyignore:ro" "$TRIVY" image --severity CRITICAL --ignore-unfixed --exit-code 1 --ignorefile /trivyignore --scanners vuln mba-api:ci
       - name: L image de l API ne tourne PAS en root
         # 🔴 BLOQUANT, et sans base exterieure : il verifie une propriete que NOUS avons choisie et que nous pouvons
         # tenir. Un `USER node` retire par megarde dans un futur Dockerfile passerait autrement inapercu.
@@ -119,8 +121,9 @@ jobs:
         continue-on-error: true
         run: docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$HOME/.cache/trivy:/root/.cache/trivy" "$TRIVY" image --severity HIGH,CRITICAL --ignore-unfixed --scanners vuln mba-web:ci
       - name: Image de la console, failles critiques (trivy, bloquant)
-        # Pose une fois la premiere mesure lue a zero (2026-10-14 : 12 hautes, 0 critique), comme pour l API.
-        run: docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$HOME/.cache/trivy:/root/.cache/trivy" "$TRIVY" image --severity CRITICAL --ignore-unfixed --exit-code 1 --scanners vuln mba-web:ci
+        # Pose une fois la premiere mesure lue a zero (2026-10-14 : 12 hautes, 0 critique), comme pour l API, et avec les
+        # memes exceptions (`.trivyignore`).
+        run: docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$HOME/.cache/trivy:/root/.cache/trivy" -v "$PWD/.trivyignore:/trivyignore:ro" "$TRIVY" image --severity CRITICAL --ignore-unfixed --exit-code 1 --ignorefile /trivyignore --scanners vuln mba-web:ci
       - name: L image de la console ne tourne PAS en root
         run: |
           test "$(docker run --rm mba-web:ci id -u)" = "1000"

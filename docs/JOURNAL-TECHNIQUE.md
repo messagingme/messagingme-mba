@@ -5,6 +5,30 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-01 : la faille de cross-spawn dans le npm de l'image, excusée par une exception datée des images
+
+Le job `securite` est devenu rouge sur tous les lots à la fois dans la nuit du 30 novembre au 1er décembre, sans aucun
+commit : trivy a appris l'avis CVE-2026-137199 (GHSA-ghv9-86vm-4v8m, publié le 1er décembre à 2 h 58 UTC), critique, sur
+`cross-spawn` 7.0.6. Il le trouvait dans le npm que l'image `node:22-alpine` embarque (`/usr/local/lib/node_modules/npm`),
+pas dans nos dépendances de production : les deux audits bloquants de `scripts/audit-production.ts` passaient.
+
+**Une exception, faute de mise à jour possible.** La faille est une injection de commande sous Windows seulement (un
+fichier batch lancé par `cmd.exe` relit ses arguments une seconde fois) ; nos images tournent sous Linux, et npm n'y
+reçoit aucune entrée d'un client. Corrigée dans `cross-spawn` 7.1.0 (28 novembre), elle n'est embarquée corrigée par
+aucune version de npm (les dernières, 10.9.11, 11.21.3 et 12.2.3, datent du 18 novembre), donc par aucune image de base,
+et l'image a besoin de npm (`npx tsx`, `npm run migrate`, `npm run aide:charger`). Elle entre dans `.trivyignore`,
+nouveau, au régime de `scripts/audit-exceptions.json` : sa raison juste au-dessus, une échéance de deux mois
+(`exp:2027-01-31`) que trivy applique lui-même. Seules les deux étapes bloquantes le lisent (`--ignorefile`) : la trace
+cite encore la faille, si bien qu'un même run montre qu'elle est toujours dans l'image et que l'exception l'excuse.
+
+**Les verrous.** `cross-spawn` 7.0.6 était aussi dans les deux verrous, en dépendance de développement d'ESLint : posé en
+7.1.2 dans le verrou seul (`npm update cross-spawn --package-lock-only`), une entrée par verrou, même mainteneur, mêmes
+dépendances. La trace de l'audit complet n'a plus de critique.
+
+Preuves : `tests/audit-production.test.ts` refuse une entrée sans échéance, une échéance illisible ou au-delà de deux
+mois, et une entrée sans sa raison juste au-dessus (quatre mutations, toutes rouges). L'effet de `--ignorefile` sur
+trivy se lit dans le run de ce commit : l'étape de trace de chaque image cite la faille, l'étape bloquante passe.
+
 ## 2026-12-01 : CSM virtuel, lot I (B10, livraison 7e-1) : l'éditeur de scénario depuis Claude
 
 Plan : `docs/superpowers/plans/2026-11-26-csm-lot1-i-reste-du-lot.md`, livraison 7, cinquième de ses temps : la 7e est
