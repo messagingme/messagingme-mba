@@ -277,6 +277,61 @@ se rattrape pas, puisque la pause ne se pose plus, mais mesuré en production le
 (2 connectées), et aucune ne peut plus l'être ; l'outil ne peut donc relancer aucun envoi qu'un marchand aurait arrêté
 exprès. Les achats rendus à Claude sont projetés en clés anglaises et bornés (`limit`, 20 par défaut, 100 au plus).
 
+Pour 7g (2026-12-01) : solder les routes encore servies en partie, et les quatre routes des segments enregistrés qu'une
+autre session a laissées à faire (cadrage du 2026-12-01, en lecture seule). Tranché par Julien : la recette des scénarios
+apprend les blocs utiles, en trois temps (7g-7 l'attente, le formulaire, l'extraction, la sortie « A cliqué sur le
+lien » et le champ daté ; 7g-8 l'e-mail, l'appel API et la fonction JS, le récapitulatif de publication les nommant ;
+7g-9 la condition et les sorties d'agent) ; « Aller à », les branches qui se rejoignent, le carrousel, le fichier attendu
+et l'affectation à un membre restent à l'éditeur, raison écrite. La recette étant le contrat public de `/v1/scenarios`,
+elle ne fait que s'étendre, et l'empreinte d'une recette déjà décrite ne bouge pas. Et la livraison 8 reçoit aussi les
+32 écritures `A_LA_MAIN` de `tests/parite/champs.ts`, dont le corps n'est comparé à aucun outil (`prepare_campaign` ne
+sait ni lancer un scénario ni régler le débit). Tranché par la doctrine des livraisons 6 : le consentement en masse passe
+au oui dans les deux sens (un accord déclaré sur un critère, sans données en main ; un retrait en masse qui ne se relève
+plus en masse) ; un STOP ne se lève jamais depuis Claude ; aucune étiquette ne s'ajoute par le chemin de la fiche, qui
+lance les automations sur étiquette ; supprimer un scénario fait dans la console passe au oui ; détacher un outil d'agent
+autre qu'une action reste à la console, qui dit ce qui part, et Claude le désactive ; l'autonomie d'un outil se donne à
+la console, et recibler ou réécrire depuis Claude un outil irréversible déjà autonome la retire dans le même appel ; le
+contact inconnu d'un agent ne fait que se resserrer depuis Claude (« tous » reste à la console) ; renommer un agent reste
+direct. Décidé ici : le fichier d'un document reste hors de la conversation, seul son texte passe ; créer une étiquette
+vide et donner un BSUID à la création restent exclus ; un scénario publié ne se renomme pas depuis Claude ; la garde « ni
+`aFaire` ni `reste` » est posée dès la fin de 7g. Découpage : 7g-1 les décisions écrites et deux lectures, 7g-2 l'agent
+IA, 7g-3 les outils de l'agent, 7g-4 les fiches, 7g-5 les segments enregistrés, 7g-6 la lecture de tout scénario et sa
+suppression au oui, 7g-7 à 7g-9 la recette. Trois implémenteurs en parallèle sur des domaines disjoints (choix de
+Julien), une relecture et des mutations par lot, une seule session qui fusionne, pousse et déploie.
+
+Pour 7g-1 (2026-12-01) : les décisions et les lectures de la 7g, huit routes de la parité, rien au oui. Cinq décisions
+écrites dans la table, chacune avec sa raison : détacher un outil d'agent autre qu'une action reste à la console, qui dit
+ce qui part avant de le faire, et Claude le désactive (`delete_agent_action`, `update_agent_tool`, 3a et 3b) ; les
+réglages que lit l'écran Paramètres ont chacun leur outil (`get_business_hours`, `get_setup_state`, `get_inbox_settings`,
+`get_optout_push`, `get_ai_disclosure`, `get_agent`), HubSpot, le RCS et l'agent de Meta relevant du lot 7, et la relance
+automatique des échecs n'étant plus un réglage (lue seulement pour les campagnes d'avant la case de chaque campagne) ; le
+modèle d'un bloc, tranché en 7e-1 (Claude le nomme une fois approuvé, `propose_go_live` publie au clic, la mise en ligne
+programmée à l'approbation reste à l'éditeur) ; le fichier d'un document ne passe jamais par la conversation, seul son
+texte extrait sur le poste ; le BSUID reste exclu de la création d'un contact (donné pour un numéro déjà connu, il
+remplacerait celui de la fiche et y rattacherait les messages d'une autre personne), dit aussi dans la parité des champs,
+où la route, lue sans schéma, garde son `A_LA_MAIN` pour la livraison 8. Un outil neuf, `create_tag` (corrigé à la
+relecture, qui a écarté l'exclusion d'une étiquette vide) : une étiquette déclarée sans contact est CONNUE de l'espace
+(`etiquettesInconnues`), donc acceptée par l'API publique sur une fiche et dans l'exclusion d'une cible ; l'outil la déclare
+par la MÊME fonction que `POST /tags` (`creerEtiquette`, extraite), directe, au nom d'une personne, ouvert à toutes les
+offres comme les autres outils des étiquettes. Deux lectures étendues : `get_setup_state` rend la checklist « Bien
+démarrer » (`bien_demarrer`, cinq oui ou non), lue par le dépôt de sa route (`PgDemarrageStore.etat`, passé entier au
+serveur MCP) sous `ou(...)`, à côté d'`etatMiseEnService` qui ne la reçoit pas, donc sans effet sur l'étape suivante ;
+et, corrigé à la relecture, la cible du mode qui répond, comme `agent_id` : `workflow_id` et `delai_heures`, `adresse_id`,
+sans quoi `GET /repondeur` et `GET /settings` ne seraient pas servis. `get_contact` rend ce que montre la fiche de la
+console, sous des clés anglaises comme le reste de la fiche et comme la cible (corrigé à la relecture : des contrats dès
+le déploiement) : `risk` (`level`, `score`, `reasons`, `since`), `whatsapp_reachable` (`oui`, `non`, `inconnu`, par
+`verdictWhatsApp`, jamais recalculé), `bsuid` ; la péremption se range DANS `last_analysis`, et seulement quand elle
+existe : `stale` (« Nouveaux messages depuis l'analyse » de la console) et `summary_stale`, lus par la route du résumé
+(`resumeContact`) au mieux, absents sur panne. Il désigne la fiche par son numéro OU par son identifiant, comme
+`block_contact` ; un numéro à `null` compte comme donné, parce qu'un agent IA qui a importé `get_contact` y cloue le
+numéro de celui qui écrit (`completerArguments`), à `null` pour une fiche sans numéro : un `contact_id` glissé à côté est
+refusé, clouer le numéro suffit. `search_contacts`, qui partage `contactPublic`, garde sa vue : la route du résumé
+coûterait une lecture par fiche, et la recherche rend l'identifiant que `get_contact` prend désormais. L'essai réel, sur la
+SANDBOX : `get_setup_state` comparé à la carte « Bien démarrer » de l'Accueil et au répondeur de la console ;
+`get_contact` par le numéro d'essai de Julien puis par l'identifiant que rend `search_contacts`, comparé à sa fiche (risque,
+joignabilité, BSUID, « Nouveaux messages depuis l'analyse ») ; `create_tag` sur une étiquette neuve, puis la même posée
+par `POST /v1/contacts`.
+
 ## Tests
 
 Par outil : son service est celui de la route (un faux qui compte les appels du service, pas une copie) ; ses refus ;

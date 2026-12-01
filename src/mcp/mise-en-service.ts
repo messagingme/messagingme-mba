@@ -13,6 +13,7 @@ import { journaliser } from '../lib/journal';
 import { creditPaieMeta, SOLDE_REPRISE_CREDIT_MICRO_EUR } from '../../web/lib/partage/credit-whatsapp';
 import type { FiliereNumero } from '../../web/lib/partage/parcours-numero';
 import { lireEtatLigne, tousGardentLApplication, type EtatLigne, type SourcesEtatLigne } from '../credit-whatsapp/etat-ligne';
+import type { EtatDemarrage } from '../demarrage/store.pg';
 
 /**
  * OÙ EN EST LA MISE EN SERVICE D'UN ESPACE (lot 10, outil `get_setup_state`). La skill de mise en service du plugin
@@ -80,7 +81,11 @@ export interface LecturesMiseEnService {
   numero: EtatConnexion | null;
   /** `nbManques` : pour un brouillon, ce qui bloque encore son activation (`null` = non lu). */
   agents: Array<Pick<AgentResume, 'id' | 'label' | 'status'> & { nbManques: number | null }> | null;
-  reglages: ReglageDuRepondeur | null;
+  /**
+   * Le réglage du répondeur, et le délai du mode `scenario` (B10, livraison 7g-1, relecture), que le dépôt rend toujours :
+   * absent (une lecture qui ne le porte pas), `delai_heures` vaut `null`.
+   */
+  reglages: (ReglageDuRepondeur & { repondeurDelaiScenarioS?: number }) | null;
   widgets: Array<Pick<WidgetRow, 'id' | 'nom' | 'actif'>> | null;
   /**
    * Le solde du Crédit WhatsApp, pour un espace dont un numéro est sur la ligne (l'onglet s'affiche) ; absent ailleurs, ou
@@ -110,12 +115,37 @@ export interface LecturesMiseEnService {
   numeroAvecCarte?: boolean;
 }
 
+/**
+ * Les cinq oui ou non de « Bien démarrer », sous les noms de l'outil : `numero` (un numéro rattaché, délié compris),
+ * `outil` (Shopify connecté, ou HubSpot sur un numéro), `scenario_ou_campagne` (un scénario publié ou une campagne lancée),
+ * `agent` (un agent IA actif), `bulle` (une bulle active). Leur règle est celle de la checklist, dans `PgDemarrageStore`.
+ */
+export interface BienDemarrer {
+  numero: boolean;
+  outil: boolean;
+  scenario_ou_campagne: boolean;
+  agent: boolean;
+  bulle: boolean;
+}
+
+/** La lecture de la checklist, telle quelle, sous les noms de l'outil : rien n'y est recalculé. */
+export function bienDemarrerDe(e: EtatDemarrage): BienDemarrer {
+  return { numero: e.numero, outil: e.outil, scenario_ou_campagne: e.scenarioOuCampagne, agent: e.agent, bulle: e.bulle };
+}
+
 export interface EtatMiseEnService {
   /**
    * Le nom de l'espace (B10, livraison 7e-2), la MÊME lecture que Compte & équipe (`GET .../nom`) : il dit à Claude dans
    * QUEL espace il écrit avant d'écrire. `null` : illisible (le journal le dit) ; il n'arrête rien.
    */
   nom_espace?: string | null;
+  /**
+   * La progression « Bien démarrer » de la console (B10, livraison 7g-1), la MÊME lecture que sa checklist
+   * (`GET .../demarrage`, `PgDemarrageStore.etat`) : cinq oui ou non. 🔴 Elle ne décide pas de l'étape suivante : elle est
+   * lue À CÔTÉ d'`etatMiseEnService`, qui ne la reçoit pas, et l'étape garde sa règle. `null` : illisible (le journal le
+   * dit) ; elle n'arrête rien.
+   */
+  bien_demarrer?: BienDemarrer | null;
   offre: VueOffre['offre'] | null;
   credit_eur: number | null;
   /** Une Entreprise : le Crédit IA est illimité, facturé au contrat (`credit_eur` vaut alors null). */
@@ -135,8 +165,16 @@ export interface EtatMiseEnService {
     a_completer: Array<{ id: string; label: string; nb_manques: number | null }>;
     desactives: Array<{ id: string; label: string }>;
   } | null;
-  /** `mode` : qui répond vraiment, tel que l'offre le laisse jouer ; `mode_choisi` : le réglage de l'espace. */
-  repondeur: { mode: ModeRepondeur; mode_choisi: ModeRepondeur; agent_id: string | null } | null;
+  /**
+   * `mode` : qui répond vraiment, tel que l'offre le laisse jouer ; `mode_choisi` : le réglage de l'espace. Et la cible du
+   * mode qui répond vraiment, chacune seulement dans son mode, comme `agent_id` (B10, livraison 7g-1, relecture : sans
+   * elles, `GET /repondeur` et `GET /settings` ne seraient pas servis) : le scénario et son délai en heures, l'adresse de
+   * l'application.
+   */
+  repondeur: {
+    mode: ModeRepondeur; mode_choisi: ModeRepondeur; agent_id: string | null;
+    workflow_id: string | null; delai_heures: number | null; adresse_id: string | null;
+  } | null;
   bulles: { actives: number; total: number } | null;
   etape_suivante: EtapeMiseEnService;
   outils_suggeres: readonly NomOutilMcp[];
@@ -191,6 +229,10 @@ export function etatMiseEnService(l: LecturesMiseEnService): EtatMiseEnService {
     mode: modeEffectif(reglages),
     mode_choisi: modeEffectif(l.reglages),
     agent_id: modeEffectif(reglages) === 'agent' ? reglages.repondeurAgentId : null,
+    workflow_id: modeEffectif(reglages) === 'scenario' ? reglages.repondeurWorkflowId : null,
+    delai_heures: modeEffectif(reglages) === 'scenario' && reglages.repondeurDelaiScenarioS !== undefined
+      ? reglages.repondeurDelaiScenarioS / 3600 : null,
+    adresse_id: modeEffectif(reglages) === 'application' ? reglages.repondeurAdresseId : null,
   };
   if (repondeur !== null && repondeur.mode !== repondeur.mode_choisi) avertissements.push('repondeur_gele_par_l_offre');
   const repondeurChoisi = repondeur !== null && ['mba', 'scenario', 'application'].includes(repondeur.mode_choisi);
@@ -245,7 +287,8 @@ export interface DepsMiseEnService {
       /** L'état du Crédit IA (`PgAccesCreditIaStore.etat`) : le solde, ou l'illimité d'une Entreprise et son plafond. */
       creditIa: { etat(tenantId: string): Promise<EtatCreditIa> };
     };
-    repondeur: { reglages: { get(tenantId: string): Promise<ReglageDuRepondeur> } };
+    /** Le réglage, son délai de scénario compris : le MÊME dépôt que `DepsReglageRepondeur.reglages`. */
+    repondeur: { reglages: { get(tenantId: string): Promise<ReglageDuRepondeur & { repondeurDelaiScenarioS: number }> } };
     /**
      * Le Crédit WhatsApp (`DepsAgentMcp.creditWhatsapp`) : un numéro sur la ligne ou non, ses conditions (une Entreprise est
      * illimitée : son solde, qui ne bouge pas, ne dit rien) et son solde ; avec l'option et les lignes, l'état de la ligne
@@ -265,6 +308,8 @@ export interface DepsMiseEnService {
   widgets: { gestion: { widgets: { lister(tenantId: string): Promise<WidgetRow[]> } } };
   /** Le nom de l'espace : le MÊME dépôt que Compte & équipe (`DepsMcp.compte.espace`). */
   compte: { espace: { users: { getTenantName(tenantId: string): Promise<string | null> } } };
+  /** La progression « Bien démarrer » : le MÊME dépôt que la route de la checklist (`PgDemarrageStore`, passé entier). */
+  demarrage: { etat(tenantId: string): Promise<EtatDemarrage> };
 }
 
 /**
@@ -281,8 +326,10 @@ function ou<T>(p: Promise<T>, tenantId: string, source: string): Promise<T | nul
 export async function lireMiseEnService(deps: DepsMiseEnService, tenantId: string): Promise<EtatMiseEnService> {
   const g = deps.agentIa.gestion;
   const wa = deps.agentIa.creditWhatsapp;
-  const [nomEspace, offre, creditIa, numero, liste, reglages, widgets, soldeWhatsapp, etatLigne, numerosCredit, numeroAvecCarte] = await Promise.all([
+  const [nomEspace, demarrage, offre, creditIa, numero, liste, reglages, widgets, soldeWhatsapp, etatLigne, numerosCredit, numeroAvecCarte] = await Promise.all([
     ou(deps.compte.espace.users.getTenantName(tenantId), tenantId, 'espace'),
+    // La checklist « Bien démarrer » (B10, livraison 7g-1), appelée sur son dépôt (il lit `this.pool`).
+    ou(deps.demarrage.etat(tenantId), tenantId, 'bien_demarrer'),
     ou(deps.offre.vue(tenantId), tenantId, 'offre'),
     ou(g.creditIa.etat(tenantId), tenantId, 'credit'),
     ou(deps.numero.etat(tenantId), tenantId, 'numero'),
@@ -302,6 +349,7 @@ export async function lireMiseEnService(deps: DepsMiseEnService, tenantId: strin
     id: a.id, label: a.label, status: a.status,
     nbManques: a.status === 'draft' ? ((await ou(manquesDeLAgent(g, tenantId, a.id), tenantId, 'manques'))?.manques.length ?? null) : null,
   })));
+  // 🔴 « Bien démarrer » reste hors d'`etatMiseEnService` : il ne la reçoit pas, l'étape suivante ne peut donc pas en dépendre.
   return { nom_espace: nomEspace, ...etatMiseEnService({
     offre, soldeMicroEur: creditIa === null ? null : creditIa.soldeMicroEur, numero, agents, reglages, widgets,
     ...(soldeWhatsapp !== null ? { soldeWhatsappMicroEur: soldeWhatsapp } : {}),
@@ -309,5 +357,5 @@ export async function lireMiseEnService(deps: DepsMiseEnService, tenantId: strin
     ...(etatLigne !== null ? { etatLigne } : {}),
     ...(numerosCredit !== null ? { avecApplication: tousGardentLApplication(numerosCredit) } : {}),
     ...(numeroAvecCarte !== null ? { numeroAvecCarte } : {}),
-  }) };
+  }), bien_demarrer: demarrage === null ? null : bienDemarrerDe(demarrage) };
 }

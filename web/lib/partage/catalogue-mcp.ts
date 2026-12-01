@@ -300,6 +300,8 @@ export const CATALOGUE_MCP = {
   update_field: { scope: 'mcp:write', exigePersonne: true },
   delete_field: { scope: 'mcp:write', exigePersonne: true },
   list_tags: { scope: 'mcp:read' },
+  /** Déclarer une étiquette sans la poser (B10, livraison 7g-1). */
+  create_tag: { scope: 'mcp:write', exigePersonne: true },
   rename_tag: { scope: 'mcp:write', exigePersonne: true },
   delete_tag: { scope: 'mcp:write', exigePersonne: true },
   create_contact: { scope: 'mcp:write', exigePersonne: true },

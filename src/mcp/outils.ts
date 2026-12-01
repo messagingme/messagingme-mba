@@ -76,7 +76,10 @@ import type { AchatsShopifyVue } from '../../web/lib/partage/achats-shopify';
 import type { VueOffre } from '../offres/vue';
 import type { SourceOffres } from '../offres/offre.pg';
 import { DROITS, type Fonction } from '../offres/offres';
-import { OUTILS_DE_L_ETAPE, lireMiseEnService } from './mise-en-service';
+import { OUTILS_DE_L_ETAPE, lireMiseEnService, type DepsMiseEnService } from './mise-en-service';
+import type { ResumeContact } from '../crm/contact-history.pg';
+import { verdictWhatsApp } from '../../web/lib/partage/joignabilite';
+import { RAISONS_RISQUE } from '../../web/lib/partage/risque';
 import type { Rayon } from '../workflow/rayon';
 import { ECRANS, LISTES } from './ecran';
 import { lienConversationConsole } from '../lib/lien-conversation';
@@ -145,6 +148,11 @@ export interface DepsMcp extends DepsRepondre, DepsChampsMcp, DepsFichesMcp, Dep
     /** L'action en masse du mini-CRM (`tag_contacts`) : la MÊME écriture que la route, qui n'émet rien. */
     applyEditsMany(tenantId: string, target: BulkTarget, edits: BulkEdits): Promise<IssueActionEnMasse>;
     findByPhone(tenantId: string, phoneE164: string): Promise<ContactRow | null>;
+    /**
+     * Une fiche par son identifiant (`get_contact`, B10, livraison 7g-1), la MÊME lecture que la fiche de la console :
+     * `null` si elle est absente, supprimée ou d'un autre espace.
+     */
+    getById(tenantId: string, contactId: string): Promise<ContactRow | null>;
     /** Combien de fiches ont chaque champ rempli (`get_field_usage`), la MÊME lecture que la route de la console. */
     fieldUsage(tenantId: string): Promise<{ total: number; parChamp: Record<string, number> }>;
     /**
@@ -188,6 +196,11 @@ export interface DepsMcp extends DepsRepondre, DepsChampsMcp, DepsFichesMcp, Dep
   agentIa: DepsAgentMcp;
   /** La connexion du numéro depuis Claude Code (lot 3c) : le lien signé et l'état, la MÊME lecture que la page. */
   numero: DepsNumeroMcp;
+  /**
+   * La progression « Bien démarrer » (B10, livraison 7g-1), que `get_setup_state` rend : le MÊME dépôt que la checklist
+   * de la console (`PgDemarrageStore`, passé entier : sa méthode lit `this.pool`).
+   */
+  demarrage: DepsMiseEnService['demarrage'];
   /** Les webhooks sortants (lot 12) : la MÊME gestion que la route de la console (`src/index.ts`), et son audit. */
   evenements: DepsEvenementsMcp;
   /** Les webhooks entrants (B10, livraison 7a) : le MÊME dépôt, la MÊME base des adresses et le MÊME journal que l'écran Webhooks. */
@@ -445,6 +458,52 @@ async function analysesOuRien(deps: DepsMcp, tenantId: string, ids: string[]): P
     console.warn('mcp: dernière analyse illisible, fiches rendues sans elle:', e instanceof Error ? e.message : e);
     return null;
   }
+}
+
+/**
+ * Le résumé de la fiche, par la lecture de sa route (`GET .../contacts/:contactId/resume`, `resumeContact`), appelée sur
+ * son dépôt. `null` si elle échoue : la fiche part sans sa péremption, comme la console l'ouvre sans son bloc de résumé.
+ */
+async function resumeOuRien(deps: DepsMcp, tenantId: string, contactId: string): Promise<ResumeContact | null> {
+  try {
+    return await deps.historiqueContacts.resumeContact(tenantId, contactId);
+  } catch (e) {
+    console.warn('mcp: résumé de la fiche illisible, fiche rendue sans lui:', e instanceof Error ? e.message : e);
+    return null;
+  }
+}
+
+/**
+ * La fiche entière, telle que `get_contact` la rend (B10, livraison 7g-1) : la vue de la recherche (`contactPublic`, avec le
+ * résumé), plus ce que montre la fiche de la console, sous des clés anglaises comme le reste de la fiche et comme la cible
+ * (`risk` dans `find_contacts`) : des contrats dès le déploiement. Le risque tel que le balayage de nuit l'a écrit ; 🔴 la
+ * joignabilité par le verdict du module partagé (`verdictWhatsApp`), JAMAIS recalculée ici, sinon la fiche, le filtre
+ * d'audience et Claude diraient trois choses (une mesure de plus de 90 jours se lit « inconnu ») ; le BSUID.
+ * 🔴 La péremption se range DANS `last_analysis`, et seulement quand elle existe (relecture) : `stale`, la
+ * `derniereAnalyse.perimee` de la route du résumé (« Nouveaux messages depuis l'analyse » de la console), et
+ * `summary_stale`, son `perime` (le fil d'où vient le résumé a reçu un message depuis). Une fiche analysée sans copie de
+ * l'analyse (`last_analysis` à `null`) n'en porte donc aucune, et une route illisible n'en écrit aucune.
+ * La recherche n'en porte rien : elle renvoie vers cette lecture-ci, par l'identifiant qu'elle rend.
+ */
+function fichePublique(
+  c: ContactRow, tenantId: string, lus: Parameters<typeof contactPublic>[2], resume: ResumeContact | null, maintenant: Date,
+): Record<string, unknown> {
+  const vue = contactPublic(c, tenantId, lus, true);
+  const analyse = vue.last_analysis;
+  const analyseDatee = resume !== null && typeof analyse === 'object' && analyse !== null ? {
+    ...analyse,
+    ...(resume.derniereAnalyse === null ? {} : { stale: resume.derniereAnalyse.perimee }),
+    summary_stale: resume.perime,
+  } : null;
+  // Les `??` et la date lue comme la fiche la lit (`ContactDetail`) : une fiche sans ces clés dit « jamais mesuré », jamais
+  // une date invalide qu'aucune péremption n'atteindrait.
+  return {
+    ...vue,
+    ...(analyseDatee === null ? {} : { last_analysis: analyseDatee }),
+    bsuid: c.bsuid ?? null,
+    risk: c.risque ? { level: c.risque.niveau, score: c.risque.score, reasons: c.risque.raisons, since: c.risque.calculeLe } : null,
+    whatsapp_reachable: verdictWhatsApp(c.whatsappJoignable ?? null, c.whatsappJoignableLe ? new Date(c.whatsappJoignableLe) : null, maintenant),
+  };
 }
 
 /**
@@ -748,24 +807,54 @@ export const OUTILS: OutilMcp[] = [
   {
     ...ficheOutilMcp('get_contact'),
     fonction: null,
-    description: 'A contact\'s record from their number: international with or without "+" (+33612345678, 33612345678), '
-      + 'or national (06 12 34 56 78). It carries the latest analysis of their conversations and its summary '
-      + '(last_analysis, null if they were never analyzed), and conversation_url, the console address that opens their '
-      + 'conversation in the Inbox of this workspace (null until a conversation exists).',
+    // La fiche de la console, et ce qu'en lit sa route du résumé (B10, livraison 7g-1) : le risque, la joignabilité, le
+    // BSUID et la péremption de l'analyse ; par le numéro, ou par l'identifiant (comme `block_contact`), qui atteint aussi
+    // une fiche sans numéro. Le lien de sa conversation dans l'Inbox (`conversation_url`) vient de la lecture des fiches.
+    description: 'A contact\'s record, from their number: international with or without "+" (+33612345678, 33612345678), '
+      + 'or national (06 12 34 56 78); or from its id (contact_id, as search_contacts and find_contacts return it), which '
+      + 'also reaches a record without a number. It carries the latest analysis of their conversations and its summary '
+      + '(last_analysis, null if they were never analyzed), with its freshness when it could be read: stale (true: the '
+      + 'contact wrote or was written to after the analysis, as the console says "New messages since the analysis") and '
+      + 'summary_stale (true: the conversation the summary comes from received a message after it, so the summary does not '
+      + 'cover its end); and conversation_url, the console address that opens their conversation in the Inbox of this '
+      + 'workspace (null until a conversation exists). And what the console record shows besides: bsuid (the WhatsApp '
+      + 'business-scoped user id, null if none); risk, the disengagement risk computed each night (level: faible, moyen, '
+      + 'eleve, or inconnu when nothing could be observed; score out of 100, null for inconnu; reasons, up to three codes '
+      + `among ${RAISONS_RISQUE.join(', ')}; since, the date the record reached this level), null if never computed; `
+      + 'whatsapp_reachable, whether the number is on WhatsApp as last measured by a send: oui, non, or inconnu (never '
+      + 'measured, or measured more than 90 days ago).',
     annotations: lecture('Read a contact record'),
     entree: {
       type: 'object',
-      properties: { phone: { type: 'string', minLength: 1, maxLength: 32, description: 'Number in E.164 format, with the country code.' } },
-      required: ['phone'],
+      properties: {
+        phone: { type: 'string', minLength: 1, maxLength: 32, description: 'Number in E.164 format, with the country code. Or contact_id.' },
+        contact_id: { type: 'string', format: 'uuid', minLength: 36, maxLength: 36, description: 'The id of a contact record. Or phone.' },
+      },
     },
     async executer(deps, tenantId, args) {
-      // Ramené au format de la fiche : l'agent de Meta pose l'identifiant WhatsApp, sans « + », et une recherche du
-      // texte tel quel ne trouvait jamais la fiche (2026-10-02).
-      const phone = e164DepuisSaisie(texteObligatoire(args, 'phone', 32));
-      if (phone === null) throw new RefusOutil('numéro illisible : donnez-le au format international (+33612345678)', 'invalid_args');
-      const c = await deps.contacts.findByPhone(tenantId, phone);
-      if (!c) throw new RefusOutil('aucun contact avec ce numéro dans cet espace', 'not_found');
-      return contactPublic(c, tenantId, await lecturesDesFiches(deps, tenantId, [c.id]), true);
+      const fiche = args.contact_id;
+      // 🔴 L'un OU l'autre, et un `phone` à `null` compte comme donné (relecture) : un agent IA qui a importé get_contact y
+      // cloue le numéro de celui qui écrit (`completerArguments`, `src/agent/completer-arguments.ts`), à `null` pour une
+      // fiche sans numéro. Un `contact_id` glissé à côté par le modèle, sur la consigne d'un message, est alors refusé au
+      // lieu de faire lire la fiche d'un autre : clouer le numéro suffit.
+      if ((args.phone === undefined) === (fiche === undefined)) throw new RefusOutil('désignez le contact par phone OU par contact_id, pas les deux', 'invalid_args');
+      let c: ContactRow | null;
+      if (fiche !== undefined) {
+        // Un identifiant qui n'est pas un uuid finirait en cast SQL : refusé avant toute lecture.
+        if (typeof fiche !== 'string' || !estUuid(fiche)) throw new RefusOutil('contact_id : l’identifiant d’une fiche (un uuid)', 'invalid_args');
+        c = await deps.contacts.getById(tenantId, fiche);
+      } else {
+        // Ramené au format de la fiche : l'agent de Meta pose l'identifiant WhatsApp, sans « + », et une recherche du
+        // texte tel quel ne trouvait jamais la fiche (2026-10-02).
+        const phone = e164DepuisSaisie(texteObligatoire(args, 'phone', 32));
+        if (phone === null) throw new RefusOutil('numéro illisible : donnez-le au format international (+33612345678)', 'invalid_args');
+        c = await deps.contacts.findByPhone(tenantId, phone);
+      }
+      if (!c) throw new RefusOutil(fiche === undefined ? 'aucun contact avec ce numéro dans cet espace' : 'aucun contact de cet identifiant dans cet espace', 'not_found');
+      // Les lectures de la fiche à la fois : la dernière analyse et son résumé, son fil (le lien de sa conversation), et la
+      // route du résumé (sa péremption).
+      const [lus, resume] = await Promise.all([lecturesDesFiches(deps, tenantId, [c.id]), resumeOuRien(deps, tenantId, c.id)]);
+      return fichePublique(c, tenantId, lus, resume, new Date());
     },
   },
   {
@@ -1279,7 +1368,13 @@ export const OUTILS: OutilMcp[] = [
       + 'rename_workspace changes it), the plan (offre), the AI credit (credit_eur; on the Enterprise plan credit_illimite: true, '
       + 'the AI credit is unlimited and billed under the contract, credit_eur is null), the WhatsApp number (connecte, '
       + 'a_activer, chiffres, fourni, abonnement), the AI agents (actifs, a_completer with nb_manques, desactives), who '
-      + 'answers the customer (repondeur.mode, as the plan lets it act), the bubbles (actives, total), and '
+      + 'answers the customer (repondeur.mode, as the plan lets it act, with the target of that mode only: agent_id; '
+      + 'workflow_id with delai_heures, at most one start of the scenario per contact within that many hours; adresse_id, '
+      + 'the webhook address of the application), the bubbles (actives, total), the Getting '
+      + 'started progress of the console Home (bien_demarrer: five true or false, ticked as its checklist ticks them: numero, '
+      + 'a WhatsApp number attached, an unlinked one included; outil, a Shopify store connected or HubSpot on a number; '
+      + 'scenario_ou_campagne, a scenario published or a campaign launched; agent, an AI agent active; bulle, a bubble '
+      + 'active; null when it could not be read; it never changes etape_suivante), and '
       + 'etape_suivante with outils_suggeres: '
       + Object.entries(OUTILS_DE_L_ETAPE).map(([e, o]) => (o.length ? `${e} (${o.join(', ')})` : e)).join(', ') + '. '
       + 'activer_numero: the number is connected but Meta has not activated it: get_account_status tells where it stands '

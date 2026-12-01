@@ -4,7 +4,7 @@ import { RefusOutil, familleDuRefus, refusDuCoeur, texteObligatoire, valeurOuRef
 import { ecriture, LOURDE, personneRequise, plafondCouteux, signataire } from './outils-agent';
 import { proposer } from '../mise-en-ligne/mise-en-ligne';
 import { boutonDuOui } from './outils-mise-en-ligne';
-import { renommerEtiquette, supprimerEtiquette, type TagsRouteDeps } from '../http/tags';
+import { creerEtiquette, renommerEtiquette, supprimerEtiquette, type TagsRouteDeps } from '../http/tags';
 import { creerContactALaMain, exporterHistorique, refusPossibles, type ContactsRouteDeps } from '../http/contacts';
 import { apercuImport, effacementsDeLImportPour, importerCsv, type DepsApercuImport, type DepsImportCsv } from '../http/import';
 import { texteDe } from '../lib/erreur';
@@ -29,16 +29,22 @@ import { LISTES } from './ecran';
  * nom de la personne), par les MÊMES fonctions et magasins que les routes.
  */
 export interface DepsFichesMcp {
-  /** Les étiquettes de l'espace : le MÊME magasin que la route (`PgTagStore`, passé entier : ses méthodes lisent `this`). */
-  referentielEtiquettes: Pick<TagsRouteDeps, 'listDistinct' | 'rename' | 'remove'>;
+  /**
+   * Les étiquettes de l'espace : le MÊME magasin que la route (`PgTagStore`, passé entier : ses méthodes lisent `this`),
+   * sa déclaration à vide comprise (`create_tag`, B10, livraison 7g-1).
+   */
+  referentielEtiquettes: Pick<TagsRouteDeps, 'listDistinct' | 'create' | 'rename' | 'remove'>;
   /** La création d'un contact à la main, la MÊME fonction que `POST /contacts` (l'upsert de la console). */
   createOneContact: ContactsRouteDeps['createOneContact'];
   /** L'aperçu et l'import d'un CSV : les MÊMES magasins que la route (`PgContactStore`, `PgUserFieldStore`, entiers). */
   importCsv: DepsApercuImport & Omit<DepsImportCsv, 'audit'>;
   /** Les listes de conformité (désabonnés, refus possibles, bloqués) : le MÊME magasin que les routes (`PgContactStore`). */
   listesContacts: Pick<ContactsRouteDeps['contacts'], 'listeDesabonnes' | 'listBlocked' | 'messagesARelire'>;
-  /** L'historique d'une fiche et son export : le MÊME magasin que les routes (`PgContactHistoryStore`, entier). */
-  historiqueContacts: Pick<ContactsRouteDeps['contactHistory'], 'getContactHistory' | 'listSendsForExport'>;
+  /**
+   * L'historique d'une fiche, son export, et la lecture de son résumé (`resumeContact`, que `get_contact` lit pour
+   * `resume_perime`, B10, livraison 7g-1) : le MÊME magasin que les routes (`PgContactHistoryStore`, entier).
+   */
+  historiqueContacts: Pick<ContactsRouteDeps['contactHistory'], 'getContactHistory' | 'listSendsForExport' | 'resumeContact'>;
   /** Le bilan d'une fiche (son coût, son entonnoir), qui demande ses tarifs à Meta : l'objet du chiffrage, entier. */
   bilanContact: Pick<ContactsRouteDeps, 'getBilanContact'>;
 }
@@ -179,6 +185,34 @@ export const OUTILS_FICHES: OutilMcp[] = [
     async executer(deps, tenantId) {
       const tags = await deps.referentielEtiquettes.listDistinct(tenantId);
       return { tags: tags.map((t) => ({ tag: t.tag, contacts: t.count })) };
+    },
+  },
+  /**
+   * Déclarer une étiquette sans la poser (B10, livraison 7g-1, relecture) : une étiquette déclarée est CONNUE de l'espace,
+   * donc acceptée par l'API publique sur une fiche et dans l'exclusion d'une cible, avant qu'aucun contact ne la porte.
+   * Directe, au nom d'une personne, par la MÊME fonction que `POST /tags` (`creerEtiquette`).
+   */
+  {
+    ...ficheOutilMcp('create_tag'),
+    fonction: null,
+    description: 'Declares a tag without putting it on any contact, as Content > Tags does. A declared tag is known to the '
+      + 'workspace: the public API then accepts it on a contact, and a target can exclude it (tags_exclude), before any '
+      + 'contact carries it. To put a tag on contacts, tag_contacts creates it at the same time. The name is trimmed; '
+      + 'created is false when the tag was already declared. Starts no automation.',
+    annotations: ecriture('Create a tag', true, false),
+    entree: {
+      type: 'object',
+      properties: { name: { ...ETIQUETTE, description: 'The tag to declare.' } },
+      required: ['name'],
+      additionalProperties: false,
+    },
+    ecran: () => LISTES.etiquettes,
+    async executer(deps, tenantId, args, personne) {
+      signataire(personne);
+      const nom = texteObligatoire(args, 'name', LONGUEUR_MAX_ETIQUETTE_OUTIL);
+      const r = await creerEtiquette(deps.referentielEtiquettes, tenantId, nom);
+      if (!r.ok) throw new RefusOutil(r.erreur, familleDuRefus(r.statut));
+      return { tag: r.valeur.name, created: r.valeur.created };
     },
   },
   {

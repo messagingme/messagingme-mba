@@ -296,6 +296,10 @@ export const CHAMPS: Readonly<Record<string, Corps>> = {
   // Les contacts
   'PATCH /contacts/:contactId/blocked': A_LA_MAIN,
   'PATCH /contacts/:contactId': A_LA_MAIN,
+  // 🔴 Le BSUID reste absent de create_contact, exprès (B10, livraison 7g-1) : donné pour un numéro déjà connu, il
+  // remplacerait celui de la fiche (l'upsert le pose par-dessus) et y rattacherait les messages d'une autre personne. Cette
+  // route lit son corps sans schéma, et `absents` ne se déclare que face à un schéma : quand la livraison 8 lui en donnera
+  // un, `bsuid` y entrera en `absents`, avec cette raison.
   'POST /contacts': A_LA_MAIN,
   'POST /contacts/import/preview': A_LA_MAIN,
   'POST /contacts/import': A_LA_MAIN,

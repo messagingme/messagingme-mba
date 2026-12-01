@@ -1,6 +1,13 @@
 # todo.md : backlog
 
 
+## 🟡 Un test d'intégration instable : la fenêtre REPART des compteurs de débit (relevé le 2026-12-01)
+
+`tests/integration/compteurs-debit.integration.test.ts`, « la fenêtre REPART » : sa fenêtre de 2 s est calée sur
+l'horloge, et si le premier appel tombe juste avant sa fin, le second arrive dans une fenêtre neuve et passe (rouge le
+2026-12-01 sur `4647a2328`, une fois sur 40 runs). Le corriger en partant juste après un bord de fenêtre (ou une
+fenêtre plus longue), jamais en l'affaiblissant.
+
 ## Les jaunes de la relecture du lien de la conversation (2026-12-01)
 
 Aucun rouge. Corrigés dans le lot : la variable retirée des sélecteurs des messages du client, une valeur rangée sous ce

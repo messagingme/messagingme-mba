@@ -122,6 +122,7 @@ function monter(o: { widgets?: WidgetRow[]; liens?: string[]; scenarios?: Array<
       contactIdsForTarget: jamais('contactIdsForTarget'),
       applyEditsMany: jamais('applyEditsMany'),
       findByPhone: jamais('findByPhone'),
+      getById: jamais('getById'),
       fieldUsage: jamais('fieldUsage'),
       setBlocked: jamais('setBlocked'),
       isBlockedByWaId: jamais('isBlockedByWaId'),

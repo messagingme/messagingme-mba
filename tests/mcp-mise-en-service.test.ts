@@ -9,6 +9,7 @@ import type { EtatConnexion } from '../src/otp/etat-connexion';
 import type { ReglageDuRepondeur } from '../src/repondeur/mode';
 import type { EtatCreditIa } from '../src/agent/acces-credit';
 import type { Fonction } from '../src/offres/offres';
+import type { EtatDemarrage } from '../src/demarrage/store.pg';
 
 /**
  * OÙ EN EST LA MISE EN SERVICE D'UN ESPACE (lot 10) : l'outil `get_setup_state`, que la skill de mise en service du
@@ -29,6 +30,8 @@ const ETAT_PREPAYE: EtatCreditIa = {
   acces: 'ok', illimite: false, soldeMicroEur: 500_000, consommationDuMoisMicroEur: 0, plafondMicroEur: null,
 };
 const AGENT_REPOND: ReglageDuRepondeur = { ...EQUIPE, repondeurMode: 'agent', repondeurAgentId: 'a1' };
+/** La checklist « Bien démarrer » d'un espace qui n'a fait que relier son numéro (`PgDemarrageStore.etat`). */
+const DEMARRAGE_NUMERO: EtatDemarrage = { numero: true, outil: false, scenarioOuCampagne: false, agent: false, bulle: false };
 
 /** Un espace prêt : numéro connecté, un agent actif qui répond, une bulle allumée, du crédit. */
 const PRET: LecturesMiseEnService = {
@@ -49,7 +52,7 @@ describe('l’étape suivante', () => {
     expect(e.credit_eur).toBe(1);
     expect(e.numero).toMatchObject({ connecte: true, a_activer: false, chiffres: '33612345678' });
     expect(e.agents?.actifs).toEqual([{ id: 'a1', label: 'Accueil' }]);
-    expect(e.repondeur).toEqual({ mode: 'agent', mode_choisi: 'agent', agent_id: 'a1' });
+    expect(e.repondeur).toEqual({ mode: 'agent', mode_choisi: 'agent', agent_id: 'a1', workflow_id: null, delai_heures: null, adresse_id: null });
     expect(e.bulles).toEqual({ actives: 1, total: 1 });
   });
 
@@ -143,9 +146,28 @@ describe('l’étape suivante', () => {
 
   it('🔴 l’agent de Meta gelé par la Free : il se lit « equipe », reste un choix, et le gel est dit (jamais « choisir_repondeur »)', () => {
     const e = etatMiseEnService({ ...PRET, reglages: { ...EQUIPE, repondeurMode: 'mba', mbaEnabled: true } });
-    expect(e.repondeur).toEqual({ mode: 'equipe', mode_choisi: 'mba', agent_id: null });
+    expect(e.repondeur).toEqual({ mode: 'equipe', mode_choisi: 'mba', agent_id: null, workflow_id: null, delai_heures: null, adresse_id: null });
     expect(e.avertissements).toContain('repondeur_gele_par_l_offre');
     expect(e.etape_suivante).toBe('pret');
+  });
+
+  it('🔴 relecture (7g-1) : la cible du mode qui répond, chacune dans son mode seulement, comme agent_id', () => {
+    const pro = { offre: 'pro' as const, fonctions: ['agent_meta', 'scenarios'] as Fonction[] };
+    const scenario = { ...EQUIPE, repondeurMode: 'scenario' as const, repondeurWorkflowId: 'w1', repondeurDelaiScenarioS: 2 * 86_400 };
+    expect(etatMiseEnService({ ...PRET, offre: pro, reglages: scenario }).repondeur).toEqual({
+      mode: 'scenario', mode_choisi: 'scenario', agent_id: null, workflow_id: 'w1', delai_heures: 48, adresse_id: null,
+    });
+    const application = { ...EQUIPE, repondeurMode: 'application' as const, repondeurAdresseId: 'ad1', repondeurDelaiScenarioS: 3600 };
+    expect(etatMiseEnService({ ...PRET, offre: pro, reglages: application }).repondeur).toEqual({
+      mode: 'application', mode_choisi: 'application', agent_id: null, workflow_id: null, delai_heures: null, adresse_id: 'ad1',
+    });
+    // Un scénario gelé par la Free se lit « equipe » : ni son scénario ni son délai ne sont rendus comme s'il répondait.
+    expect(etatMiseEnService({ ...PRET, reglages: scenario }).repondeur).toEqual({
+      mode: 'equipe', mode_choisi: 'scenario', agent_id: null, workflow_id: null, delai_heures: null, adresse_id: null,
+    });
+    // Une lecture sans délai (un faux, une ancienne forme) : null, jamais NaN.
+    const sansDelai = { ...EQUIPE, repondeurMode: 'scenario' as const, repondeurWorkflowId: 'w1' };
+    expect(etatMiseEnService({ ...PRET, offre: pro, reglages: sansDelai }).repondeur).toMatchObject({ workflow_id: 'w1', delai_heures: null });
   });
 
   it('🔴 un répondeur choisi SANS agent IA : ni creer_agent ni choisir_repondeur, la bulle puis prêt', () => {
@@ -198,7 +220,9 @@ describe('l’étape suivante', () => {
 
 describe('la lecture, sur des faux', () => {
   function deps(o: {
-    panne?: 'numero' | 'agents' | 'credit' | 'espace'; lus?: string[]; soldeWa?: number; illimite?: boolean; creditIa?: EtatCreditIa;
+    panne?: 'numero' | 'agents' | 'credit' | 'espace' | 'bien_demarrer'; lus?: string[]; soldeWa?: number; illimite?: boolean; creditIa?: EtatCreditIa;
+    /** La checklist « Bien démarrer » (B10, livraison 7g-1) ; par défaut, le numéro seul. */
+    demarrage?: EtatDemarrage;
     /** L'option du Crédit WhatsApp (lot B) : payée sans ligne, elle attend sa ligne. */
     option?: { places: number; statut: 'actif' | 'en_retard' | 'resilie' }; numero?: EtatConnexion;
     /** Les numéros de l'espace et s'ils gardent l'application (jaune 2 du lot B). */
@@ -244,6 +268,8 @@ describe('la lecture, sur des faux', () => {
       widgets: { gestion: { widgets: { lister: lu('bulles', []) } } },
       // Le nom de l'espace (B10, livraison 7e-2) ; illisible quand le test le casse.
       compte: { espace: { users: { getTenantName: o.panne === 'espace' ? casse('espace') : lu('espace', 'Boutique d’essai') } } },
+      // La checklist « Bien démarrer » (B10, livraison 7g-1) ; illisible quand le test la casse.
+      demarrage: { etat: o.panne === 'bien_demarrer' ? casse('bien_demarrer') : lu('bien_demarrer', o.demarrage ?? DEMARRAGE_NUMERO) },
     };
   }
 
@@ -251,7 +277,7 @@ describe('la lecture, sur des faux', () => {
     const lus: string[] = [];
     await lireMiseEnService(deps({ lus }), 't1');
     expect(lus.sort()).toEqual([
-      'agents:t1', 'bulles:t1', 'credit:t1', 'espace:t1', 'lignes_credit:t1', 'manques:t1', 'numero:t1', 'numero_avec_carte:t1',
+      'agents:t1', 'bien_demarrer:t1', 'bulles:t1', 'credit:t1', 'espace:t1', 'lignes_credit:t1', 'manques:t1', 'numero:t1', 'numero_avec_carte:t1',
       'numeros_credit:t1', 'offre:t1', 'offre_ligne:t1', 'option_credit:t1', 'option_prenable:t1', 'repondeur:t1',
     ]);
   });
@@ -262,6 +288,32 @@ describe('la lecture, sur des faux', () => {
     const panne = await lireMiseEnService(deps({ panne: 'espace' }), 't1');
     expect(panne.nom_espace).toBeNull();
     expect(panne.etape_suivante).toBe(e.etape_suivante);
+  });
+
+  it('🔴 « Bien démarrer » (B10, livraison 7g-1) : les cinq oui ou non de la checklist, sous les noms de l’outil', async () => {
+    const tout: EtatDemarrage = { numero: true, outil: true, scenarioOuCampagne: true, agent: false, bulle: true };
+    expect((await lireMiseEnService(deps({ demarrage: tout }), 't1')).bien_demarrer).toEqual({
+      numero: true, outil: true, scenario_ou_campagne: true, agent: false, bulle: true,
+    });
+    expect((await lireMiseEnService(deps(), 't1')).bien_demarrer).toEqual({
+      numero: true, outil: false, scenario_ou_campagne: false, agent: false, bulle: false,
+    });
+  });
+
+  it('🔴 « Bien démarrer » ne change jamais l’étape suivante, ni les avertissements ; illisible, il vaut null et n’arrête rien', async () => {
+    const rien: EtatDemarrage = { numero: false, outil: false, scenarioOuCampagne: false, agent: false, bulle: false };
+    const tout: EtatDemarrage = { numero: true, outil: true, scenarioOuCampagne: true, agent: true, bulle: true };
+    const [a, b, panne] = await Promise.all([
+      lireMiseEnService(deps({ demarrage: rien }), 't1'), lireMiseEnService(deps({ demarrage: tout }), 't1'),
+      lireMiseEnService(deps({ panne: 'bien_demarrer' }), 't1'),
+    ]);
+    // L'espace des faux a un brouillon d'agent à compléter : la checklist « agent : oui » ne le fait pas sauter.
+    expect([a.etape_suivante, b.etape_suivante, panne.etape_suivante]).toEqual(['completer_agent', 'completer_agent', 'completer_agent']);
+    expect(b.avertissements).toEqual(a.avertissements);
+    expect(panne.bien_demarrer).toBeNull();
+    // Rien d'autre ne manque : la checklist n'est pas une source de l'étape, sa panne n'en saute aucune.
+    expect(panne.avertissements).toEqual(a.avertissements);
+    expect(panne.nom_espace).toBe('Boutique d’essai');
   });
 
   it('🔴 une option payée qui attend sa ligne (lot B) : Claude ne dit pas d’enregistrer une carte chez Meta', async () => {
@@ -350,7 +402,7 @@ describe('l’outil get_setup_state', () => {
       numero: { etat: async () => SANS_NUMERO },
       agentIa: {
         gestion: { agents: { listToutes: async () => [] }, creditIa: { etat: async () => ({ ...ETAT_PREPAYE, acces: 'epuise' as const, soldeMicroEur: 0 }) }, etatPourLint: async () => null },
-        repondeur: { reglages: { get: async () => EQUIPE } },
+        repondeur: { reglages: { get: async () => ({ ...EQUIPE, repondeurDelaiScenarioS: 86_400 }) } },
         creditWhatsapp: {
           surLaLigne: async () => false,
           vue: { solde: async () => 0, conditions: async () => ({ openBar: false }), lignes: async () => [], numeros: async () => [] },
@@ -362,10 +414,12 @@ describe('l’outil get_setup_state', () => {
       },
       widgets: { gestion: { widgets: { lister: async () => [] } } },
       compte: { espace: { users: { getTenantName: async () => 'Espace' } } },
+      demarrage: { etat: async (t: string) => { lus.push(t); return DEMARRAGE_NUMERO; } },
     } satisfies DepsMiseEnService;
-    const r = await outil!.executer(d as unknown as DepsMcp, 't1', {}, null) as { etape_suivante: string };
-    expect(lus).toEqual(['t1']);
+    const r = await outil!.executer(d as unknown as DepsMcp, 't1', {}, null) as { etape_suivante: string; bien_demarrer: unknown };
+    expect(lus).toEqual(['t1', 't1']);
     expect(r.etape_suivante).toBe('connecter_numero');
+    expect(r.bien_demarrer).toEqual({ numero: true, outil: false, scenario_ou_campagne: false, agent: false, bulle: false });
     for (const [etape, outils] of Object.entries(OUTILS_DE_L_ETAPE)) {
       expect(outil!.description, etape).toContain(etape);
       for (const o of outils) expect(outil!.description, o).toContain(o);

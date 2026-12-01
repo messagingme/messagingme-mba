@@ -453,6 +453,7 @@ function monter(o: Options & { usage?: GardeUsageMemoire } = {}) {
       contactIdsForTarget: async () => [],
       applyEditsMany: async () => { throw new Error('applyEditsMany ne devrait pas être appelée'); },
       findByPhone: async () => null,
+      getById: async () => null,
       fieldUsage: async () => ({ total: 0, parChamp: {} }),
       setBlocked: async () => { throw new Error('setBlocked ne devrait pas être appelée'); },
       isBlockedByWaId: async () => false,

@@ -4531,6 +4531,8 @@ async function main(): Promise<void> {
         // Les widgets de l'écran, le MÊME objet : un outil MCP n'est qu'un second appelant de leur gestion.
         widgets: widgetsDeLaConsole,
         scenarios: workflowStore,
+        // La checklist « Bien démarrer » (B10, livraison 7g-1), pour `get_setup_state` : le MÊME dépôt que sa route, passé entier.
+        demarrage: demarrageStore,
         // Les webhooks sortants : la MÊME gestion que la route, et le même audit.
         evenements: { gestion: gestionEvenements, audit: auditSink },
         // Les chiffres de l'espace (2026-10-13) : les MÊMES fonctions que la route des statistiques de la console.

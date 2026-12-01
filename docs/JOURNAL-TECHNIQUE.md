@@ -5,6 +5,82 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-01 : CSM virtuel, lot I (B10, livraison 7g-1) : la fiche entière dans get_contact, « Bien démarrer » et le répondeur dans get_setup_state, create_tag
+
+Plan : `docs/superpowers/plans/2026-11-26-csm-lot1-i-reste-du-lot.md`, livraison 7, paragraphe « Pour 7g-1 ». Le premier
+des lots de la 7g (cadrage du 2026-12-01 : 22 routes, les 18 `enPartie` et les 4 `aFaire` des segments enregistrés),
+confié à un implémenteur dans sa propre copie, comme la 7f-1 et la 7f-2 ; relecture, fusion, push et déploiement restent
+ceux de la session qui livre.
+
+**La décision.** Huit routes quittent les `enPartie` de la parité, rien au oui : aucune n'écrit chez un tiers ni
+n'envoie. Cinq décisions écrites dans la table, chacune avec sa raison : détacher un outil d'agent autre qu'une action
+reste à la console, qui dit ce qui part avant de le faire, et Claude le désactive (`delete_agent_action`,
+`update_agent_tool`) ; les réglages que lit l'écran Paramètres ont chacun leur outil (`get_business_hours`,
+`get_setup_state`, `get_inbox_settings`, `get_optout_push`, `get_ai_disclosure`, `get_agent`), HubSpot, le RCS et l'agent
+de Meta relevant du lot 7 et la relance automatique des échecs n'étant plus un réglage ; le modèle d'un bloc, tranché en
+7e-1 ; le fichier d'un document de connaissance ne passe jamais par la conversation ; le BSUID reste exclu de la création
+d'un contact (donné pour un numéro déjà connu, l'upsert le pose par-dessus celui de la fiche et y rattacherait les messages
+d'une autre personne). Un outil neuf, `create_tag`, qui déclare une étiquette sans la poser par la même fonction que
+`POST /tags` (`creerEtiquette`, extraite du handler) : déclarée, elle est connue de l'espace, donc acceptée par l'API
+publique sur une fiche et dans l'exclusion d'une cible. Deux lectures étendues. `get_contact` rend ce que montre la fiche
+de la console, en clés anglaises : `risk` (`level`, `score`, `reasons`, `since`), `whatsapp_reachable` par
+`verdictWhatsApp`, jamais recalculé (une mesure de plus de 90 jours redevient `inconnu`, comme sur la fiche et dans le
+filtre d'audience), `bsuid` ; la péremption de l'analyse se range dans `last_analysis`, et seulement quand elle existe :
+`stale` (« Nouveaux messages depuis l'analyse » de la console) et `summary_stale`, lus par la route du résumé
+(`resumeContact`) au mieux, absents sur panne plutôt qu'un `false` qui dirait l'analyse à jour. Il désigne la fiche par son
+numéro OU par son identifiant, comme `block_contact`, ce qui atteint aussi une fiche sans numéro. `search_contacts`, qui
+partage `contactPublic`, garde sa vue : la route du résumé coûterait une lecture par fiche, et la recherche rend
+l'identifiant que `get_contact` prend désormais. `get_setup_state` rend la checklist « Bien démarrer » (`bien_demarrer`,
+cinq oui ou non), lue par le dépôt de sa route (`PgDemarrageStore.etat`) sous `ou(...)`, à côté d'`etatMiseEnService`, qui
+ne la reçoit pas : l'étape suivante ne peut pas en dépendre, et sa panne ne saute aucune étape (aucun `lecture_manquee`,
+comme `nom_espace`) ; et la cible du mode qui répond, comme `agent_id` : `workflow_id` et `delai_heures`, `adresse_id`.
+
+**Ce qui a changé ailleurs.** Le dépôt de la checklist entre dans `DepsMcp` (`demarrage`), passé entier au serveur MCP
+dans `src/index.ts`, à côté des bulles : une ligne de câblage partagé, tenue par un test de source (un seul
+`PgDemarrageStore`, celui de la route). `getById` entre dans le contrat du magasin des contacts du MCP, `resumeContact`
+dans celui de l'historique et `create` dans celui des étiquettes, les trois déjà câblés par leur dépôt entier : aucune
+autre ligne de câblage. Le type lu du répondeur s'élargit à son délai (`repondeurDelaiScenarioS`), que le dépôt rendait
+déjà. Les faux complets des montages MCP (cinq fichiers de tests et `tests/routes-inertes.ts`) reçoivent ces méthodes.
+`POST /contacts` garde son `A_LA_MAIN` dans la parité des champs, avec la raison du BSUID en commentaire : `absents` ne se
+déclare que face à un schéma, et cette route lit son corps sans schéma ; la livraison 8, qui reçoit les écritures
+`A_LA_MAIN`, l'y mettra. Les textes de la console des outils touchés suivent, et le catalogue reçoit `create_tag` ; sa
+famille et les compteurs des tarifs se recalculent à la fusion.
+
+**La relecture indépendante : aucun rouge, sept jaunes, tous corrigés avant le push, chacun avec son test.** Les clés
+neuves de `get_contact` passent en anglais, comme le reste de la fiche et comme la cible (`risk` dans `find_contacts`) :
+des contrats dès le déploiement. La péremption se range dans `last_analysis` au lieu d'un `resume_perime` à part, et la
+péremption de l'analyse elle-même (`stale`), que la route du résumé lisait puis jetait, rejoint celle du résumé ; une fiche
+analysée avant la copie de l'analyse sur la fiche (`last_analysis` à `null`) n'en porte aucune. La raison écrite pour
+exclure `POST /tags` était fausse : une étiquette déclarée vide n'est pas qu'une entrée de liste, `etiquettesInconnues` la
+connaît, donc l'API publique (`POST` et `PATCH /v1/contacts`) et l'exclusion d'une cible l'acceptent ; d'où `create_tag`.
+`get_setup_state` ne rendait du répondeur que l'agent : sans le scénario, son délai et l'adresse, servir `GET /repondeur`
+et `GET /settings` par lui était faux. Un test tient le cas d'un agent IA qui a importé `get_contact` et y cloue le numéro
+de celui qui écrit (`completerArguments`), à `null` pour une fiche sans numéro : un `contact_id` glissé à côté par une
+consigne est refusé, clouer le numéro suffit, ce que le ⚠️ de `features.md` dit désormais. L'invariant 52 du manuel dit la
+panne de « Bien démarrer ». Le script de mutations ne joue plus que lancé directement (une garde sur `import.meta.url`) :
+importé par un script de vérification qui recevait la copie en argv, il avait muté la copie pendant la suite racine.
+
+Preuves : 44 mutations nommées (`mutations-b10g1.mjs`), toutes rouges, chaque fichier restauré et vérifié par md5,
+dont quinze pour les correctifs de la relecture : la joignabilité recalculée ou jamais périmée, la désignation et le numéro
+cloué à `null`, l'espace du jeton sur chaque lecture, la route du résumé (panne, péremption dite à jour, hors de
+`last_analysis`, sur une fiche sans copie), le risque et le BSUID, le schéma, les deux décisions (`search_contacts`, le
+BSUID à la création), `create_tag` (la fonction de la route, la personne, l'espace) et sa route, la checklist (autre espace,
+méthode détachée, panne, effet sur l'étape), la cible du répondeur, le câblage et la parité. Le contournement de
+`creerEtiquette` par `create_tag` est d'abord resté vert : l'outil lui passe un nom déjà nettoyé, le magasin appelé en
+direct rendait le même résultat ; un test qui compte les appels de la vraie fonction (enveloppée par `vi.mock`) le voit. Dans la copie de
+l'implémenteur : typecheck et lint de la racine et de la console, l'auto-attaque (2 466 sondes, aucune trouvaille), la
+suite racine entière (1 144 fichiers verts sur 1 151) et celle de la console (123 fichiers, 1 423 tests). Trois rouges de
+la suite racine attendent la fusion, qui range `create_tag` dans sa famille et recompte les tarifs (`plugin-readme`,
+`vitrine-boutique`, `vitrine-pages`) ; les quatre autres sont des délais de 5 s dépassés sous la charge du poste, verts
+rejoués sous un délai de 60 s (`mcp-agent`, `rate-limit-utilisateur`, `api-usage-guard`, `mcp-fiches-import`, ce dernier
+déjà rouge sur la référence). Aucune migration. L'essai réel suit le
+déploiement, sur la SANDBOX.
+
+Posée sur `65bc7f241` : `get_contact` réunit le lien de la conversation, arrivé le même jour par une autre session
+(`conversation_url`, lu par `lecturesDesFiches`), et la fiche de la 7g-1 ; trois conflits résolus à la main (la description,
+le code de l'outil, `todo.md`), `fichePublique` alignée sur la signature neuve de `contactPublic`, les compteurs des tarifs
+recalculés depuis le code (135 outils en Free, 226 dans les formules Pro et Business, 227 dans l'offre Entreprise).
+
 ## 2026-12-01 : le lien de la conversation sur la fiche contact
 
 Demande de Julien : un champ de base qui porte l'adresse de la conversation dans l'Inbox, dès qu'un fil existe (le

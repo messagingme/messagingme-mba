@@ -223,6 +223,7 @@ function monter(o: { publicApiUrl?: string; fiches?: Record<string, ClientResolu
       contactIdsForTarget: async () => [],
       applyEditsMany: async () => { throw new Error('applyEditsMany ne devrait pas être appelée'); },
       findByPhone: async () => null,
+      getById: async () => null,
       fieldUsage: async () => ({ total: 0, parChamp: {} }),
       setBlocked: async () => { throw new Error('setBlocked ne devrait pas être appelée'); },
       isBlockedByWaId: async () => false,

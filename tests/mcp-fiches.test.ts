@@ -1,7 +1,18 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { OUTILS, RefusOutil, outilsPour, type DepsMcp } from '../src/mcp/outils';
-import { renommerEtiquette } from '../src/http/tags';
+import { creerEtiquette, renommerEtiquette } from '../src/http/tags';
 import type { UserFieldDef } from '../src/crm/types';
+
+/**
+ * La fonction de la route `POST /tags`, la VRAIE, enveloppée pour compter ses appels (B10, livraison 7g-1, relecture) :
+ * `create_tag` doit déclarer par elle. Le nom que l'outil lui passe est déjà nettoyé, donc un contournement (le magasin
+ * appelé en direct) rendrait le même résultat aujourd'hui, et divergerait au premier changement de la règle de la route :
+ * seul le compte de ses appels le voit.
+ */
+vi.mock('../src/http/tags', async (importOriginal) => {
+  const reel = await importOriginal<typeof import('../src/http/tags')>();
+  return { ...reel, creerEtiquette: vi.fn(reel.creerEtiquette) };
+});
 
 /**
  * LE MENU CONTENU ET LA CRÉATION D'UN CONTACT DEPUIS CLAUDE (lot 1 du CSM virtuel, B10, livraison 1a) : chaque outil
@@ -41,10 +52,21 @@ class FauxChamps {
 }
 
 class FauxEtiquettes {
+  readonly crees: Array<{ tenant: string; name: string }> = [];
   readonly renommes: Array<{ tenant: string; de: string; vers: string }> = [];
   readonly retires: Array<{ tenant: string; tag: string }> = [];
+  /** Les étiquettes déclarées : `salon` l'est déjà dans l'espace T, comme dans la liste ci-dessous. */
+  private readonly declarees = new Set([`${T}:salon`]);
   async listDistinct(tenant: string) {
     return tenant === T ? [{ tag: 'vip', count: 40, code: null }, { tag: 'salon', count: 0, code: 'tag_x' }] : [];
+  }
+  /** Comme `PgTagStore.create` : `true` si la déclaration est neuve, `false` si elle existait (`on conflict do nothing`). */
+  async create(tenant: string, name: string): Promise<boolean> {
+    this.crees.push({ tenant, name });
+    const cle = `${tenant}:${name}`;
+    if (this.declarees.has(cle)) return false;
+    this.declarees.add(cle);
+    return true;
   }
   async rename(tenant: string, de: string, vers: string): Promise<number> { this.renommes.push({ tenant, de, vers }); return 40; }
   async remove(tenant: string, tag: string): Promise<number> { this.retires.push({ tenant, tag }); return 40; }
@@ -81,7 +103,7 @@ function monter(o: { creation?: Awaited<ReturnType<DepsMcp['createOneContact']>>
 describe('les outils du menu Contenu et la création d’un contact (CSM, B10, livraison 1a)', () => {
   it('🔴 chaque écriture est réservée à une personne : une clé d’API ne les voit pas, les lectures si', () => {
     const cle = outilsPour({ scopes: ['mcp:read', 'mcp:write'], personne: null }).map((o) => o.nom);
-    for (const nom of ['update_field', 'delete_field', 'rename_tag', 'delete_tag', 'create_contact']) expect(cle, nom).not.toContain(nom);
+    for (const nom of ['update_field', 'delete_field', 'create_tag', 'rename_tag', 'delete_tag', 'create_contact']) expect(cle, nom).not.toContain(nom);
     for (const nom of ['get_field_usage', 'list_tags']) expect(cle, nom).toContain(nom);
   });
 
@@ -123,6 +145,41 @@ describe('les outils du menu Contenu et la création d’un contact (CSM, B10, l
     expect(etiquettes.renommes).toEqual([{ tenant: T, de: 'vip', vers: 'VIP 2026' }]);
     expect(await outil('delete_tag').executer(deps, T, { tag: 'salon' }, MOI)).toEqual({ removed: 40 });
     expect(etiquettes.retires).toEqual([{ tenant: T, tag: 'salon' }]);
+  });
+
+  it('🔴 create_tag (B10, livraison 7g-1, relecture) : la MÊME fonction que la route, nom nettoyé, dans l’espace du jeton', async () => {
+    const { deps, etiquettes } = monter();
+    expect(await outil('create_tag').executer(deps, T, { name: '  promo hiver  ' }, MOI)).toEqual({ tag: 'promo hiver', created: true });
+    // Déjà déclarée : rien ne change, et la réponse le dit.
+    expect(await outil('create_tag').executer(deps, T, { name: 'salon' }, MOI)).toEqual({ tag: 'salon', created: false });
+    // Ailleurs, la même étiquette est neuve : la déclaration suit l'espace du jeton.
+    expect(await outil('create_tag').executer(deps, 't2', { name: 'salon' }, MOI)).toEqual({ tag: 'salon', created: true });
+    expect(etiquettes.crees).toEqual([{ tenant: T, name: 'promo hiver' }, { tenant: T, name: 'salon' }, { tenant: 't2', name: 'salon' }]);
+  });
+
+  it('🔴 create_tag déclare par la fonction de la route (`creerEtiquette`), sur le magasin et dans l’espace du jeton', async () => {
+    vi.mocked(creerEtiquette).mockClear();
+    const { deps, etiquettes } = monter();
+    await outil('create_tag').executer(deps, 't2', { name: ' promo ' }, MOI);
+    expect(vi.mocked(creerEtiquette).mock.calls).toEqual([[etiquettes, 't2', 'promo']]);
+  });
+
+  it('🔴 create_tag : au nom d’une personne, un nom vide ou plus long que la borne annoncée refusé, sans rien déclarer', async () => {
+    const { deps, etiquettes } = monter();
+    await expect(outil('create_tag').executer(deps, T, { name: 'promo' }, null)).rejects.toMatchObject({ code: 'forbidden' });
+    for (const args of [{}, { name: '' }, { name: '   ' }, { name: 42 }, { name: 'x'.repeat(65) }]) {
+      await expect(outil('create_tag').executer(deps, T, args, MOI), JSON.stringify(args).slice(0, 40)).rejects.toMatchObject({ code: 'invalid_args' });
+    }
+    expect(etiquettes.crees).toEqual([]);
+    expect(outil('create_tag').entree.properties.name).toMatchObject({ minLength: 1, maxLength: 64 });
+    expect(outil('create_tag')).toMatchObject({ scope: 'mcp:write', exigePersonne: true, fonction: null });
+  });
+
+  it('🔴 la route de création borne le nom à 64 caractères et le nettoie, comme toute pose', async () => {
+    const etiquettes = new FauxEtiquettes();
+    expect(await creerEtiquette(etiquettes, T, `  ${'x'.repeat(70)}  `)).toEqual({ ok: true, valeur: { name: 'x'.repeat(64), created: true } });
+    expect(await creerEtiquette(etiquettes, T, '   ')).toMatchObject({ ok: false, statut: 400 });
+    expect(etiquettes.crees).toEqual([{ tenant: T, name: 'x'.repeat(64) }]);
   });
 
   it('🔴 la route de renommage borne le nouveau nom à 64 caractères, comme toute pose', async () => {

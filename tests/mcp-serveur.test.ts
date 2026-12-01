@@ -112,6 +112,7 @@ function app(
       contactIdsForTarget: async () => [],
       applyEditsMany: async () => { throw new Error('applyEditsMany ne devrait pas être appelée'); },
       findByPhone: async () => null,
+      getById: async () => null,
       fieldUsage: async () => ({ total: 0, parChamp: {} }),
       setBlocked: async () => { throw new Error('setBlocked ne devrait pas être appelée'); },
       isBlockedByWaId: async () => false,
@@ -1008,6 +1009,8 @@ describe('serveur MCP : cohérence du catalogue', () => {
       // plus (un numéro connu met sa fiche à jour), rien ne part chez un tiers.
       update_field: [true, true, false],
       delete_field: [true, true, false],
+      // Déclarer une étiquette déjà déclarée ne change rien (B10, livraison 7g-1).
+      create_tag: [true, true, false],
       rename_tag: [true, true, false],
       delete_tag: [true, true, false],
       create_contact: [true, true, false],

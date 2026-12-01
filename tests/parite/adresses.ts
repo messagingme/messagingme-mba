@@ -65,7 +65,10 @@ export const ADRESSES: Readonly<Record<string, Decision>> = {
   'PUT /agents/:agentId/tools/:outilId/activation': outil('update_agent_tool'),
   // L'outil la retire seulement : la donner reste un clic dans la console, outil par outil.
   'PUT /agents/:agentId/tools/:outilId/autonomie': outil('update_agent_tool'),
-  'DELETE /agents/:agentId/tools/:outilId': enPartie(['delete_agent_action'], 'détacher les outils qui ne sont pas des actions'),
+  // Décision écrite (B10, livraison 7g-1, sur 3a et 3b) : une action se supprime par delete_agent_action ; détacher un autre
+  // outil reste à la console, qui dit ce qui part avec lui (une action et son historique, un appel de connecteur qu'aucun
+  // autre agent n'a) avant de le faire ; depuis Claude, update_agent_tool le désactive (enabled false).
+  'DELETE /agents/:agentId/tools/:outilId': outil('delete_agent_action', 'update_agent_tool'),
   'PUT /agents/:agentId/tools/:outilId/rattachement': outil('update_agent_tool'),
   'GET /agents/:agentId/tools/offrables': outil('list_agent_tool_library'),
 
@@ -167,7 +170,9 @@ export const ADRESSES: Readonly<Record<string, Decision>> = {
   'POST /agent-sources/:id/epreuve': outil('test_connector_system'),
 
   // Bien démarrer (demarrage)
-  'GET /demarrage': enPartie(['get_setup_state'], 'la progression « Bien démarrer » de la console, dont l’étape des premiers scénarios'),
+  // B10, livraison 7g-1 : get_setup_state rend les cinq oui ou non de la checklist (bien_demarrer), par la MÊME lecture
+  // (`PgDemarrageStore.etat`) ; l'étape suivante qu'il conseille garde sa règle.
+  'GET /demarrage': outil('get_setup_state'),
 
   // Les champs (fields)
   'GET /user-fields/usage': outil('get_field_usage'),
@@ -187,7 +192,10 @@ export const ADRESSES: Readonly<Record<string, Decision>> = {
 
   // Les étiquettes (tags)
   'GET /tags': outil('list_tags'),
-  'POST /tags': enPartie(['tag_contacts'], 'créer une étiquette sans la poser sur des contacts'),
+  // B10, livraison 7g-1, relecture : une étiquette déclarée vide n'est pas qu'une entrée de liste, elle est CONNUE de
+  // l'espace (`etiquettesInconnues`), donc acceptée par l'API publique sur une fiche et dans l'exclusion d'une cible.
+  // create_tag la déclare par la MÊME fonction que la route (`creerEtiquette`) ; tag_contacts la crée en la posant.
+  'POST /tags': outil('create_tag', 'tag_contacts'),
   'PATCH /tags': outil('rename_tag'),
   'DELETE /tags': outil('delete_tag'),
 
@@ -320,12 +328,16 @@ export const ADRESSES: Readonly<Record<string, Decision>> = {
   'PATCH /contacts/:contactId/blocked': outil('block_contact'),
   'PATCH /contacts/:contactId': enPartie(['set_contact_field', 'tag_contacts'], 'le nom, l’e-mail, le consentement et le retrait d’étiquettes sur une fiche'),
   'GET /contacts/:contactId/history': outil('get_contact_history'),
-  'GET /contacts/:contactId/resume': enPartie(['get_contact'], 'le risque et la joignabilité de la fiche'),
+  // B10, livraison 7g-1 : get_contact rend aussi ce que la fiche montre (le risque, la joignabilité WhatsApp par le verdict
+  // partagé, le BSUID) et `resume_perime`, par la lecture de cette route ; il désigne la fiche par son numéro ou son identifiant.
+  'GET /contacts/:contactId/resume': outil('get_contact'),
   // Les achats d'une fiche (B10, livraison 7f-2).
   'GET /contacts/:contactId/shopify': outil('get_shopify_purchases'),
   'GET /contacts/:contactId/bilan': outil('get_contact_report'),
   'GET /contacts/:contactId/history/export': outil('export_contact_history'),
-  'POST /contacts': enPartie(['create_contact'], 'le BSUID'),
+  // 🔴 Le BSUID reste exclu de la création (B10, livraison 7g-1) : donné pour un numéro déjà connu, il remplacerait celui de
+  // la fiche (l'upsert le pose par-dessus) et y rattacherait les messages d'une autre personne ; get_contact le lit.
+  'POST /contacts': outil('create_contact'),
   'POST /contacts/bulk': enPartie(['tag_contacts', 'set_contact_field'], 'l’opt-in, l’opt-out et le retrait d’étiquettes en masse'),
   'POST /contacts/export': humain('extraire des données personnelles dans un fichier : la personne coche chaque colonne, et le geste est tracé au journal'),
   // Les chiffres (B10, livraison 7f-1) : le journal d'audit, par la MÊME lecture que Sécurité > Audit trails.
@@ -369,17 +381,20 @@ export const ADRESSES: Readonly<Record<string, Decision>> = {
   'PATCH /agents/:agentId/knowledge/:ficheId': outil('update_knowledge'),
   'DELETE /agents/:agentId/knowledge/:ficheId': outil('delete_knowledge'),
   'POST /agents/:agentId/knowledge/supprimer': outil('delete_knowledge'),
-  'POST /agents/:agentId/knowledge/document': enPartie(['import_document_text'], 'le fichier lui-même : seul son texte, extrait sur le poste, passe par l’outil'),
+  // Décision du 2026-12-01 (B10, livraison 7g-1) : le fichier ne passe jamais par la conversation ; seul son texte, extrait
+  // sur le poste de la personne, passe par l'outil.
+  'POST /agents/:agentId/knowledge/document': outil('import_document_text'),
   'POST /agents/:agentId/knowledge/apercu': outil('preview_site'),
   'POST /agents/:agentId/knowledge/import': outil('import_site'),
 
   // Les réglages de l'espace (settings)
-  // Les réglages lus (B10, livraison 7e-2) : les heures d'ouverture et le fuseau, le répondeur, la reprise de main, l'appel
-  // prévenu au STOP ; le reste de ce que lit l'écran Paramètres n'a pas encore d'outil.
-  'GET /settings': enPartie(
-    ['get_business_hours', 'get_setup_state', 'get_inbox_settings', 'get_optout_push'],
-    'la relance automatique des échecs de livraison, les campagnes par listes HubSpot et leur pause, les choix du connecteur HubSpot',
-  ),
+  // Les réglages lus (B10, livraisons 7e-2 et 7g-1), chacun par son outil : les heures d'ouverture et le fuseau
+  // (get_business_hours), le répondeur (get_setup_state, comme GET /repondeur), la prise et la reprise de main
+  // (get_inbox_settings), l'appel prévenu au STOP (get_optout_push), la mention d'IA (get_ai_disclosure), la promesse du
+  // transfert (get_agent, par agent depuis 0330, celle de l'espace en repli). HubSpot (ses listes, leur pause, ses choix,
+  // son interrupteur), le RCS et l'agent de Meta relèvent du lot 7 ; la relance automatique des échecs n'est plus un réglage
+  // (aucune route ne l'écrit, elle n'est lue que pour les campagnes d'avant la case « Réessayer » de chaque campagne).
+  'GET /settings': outil('get_business_hours', 'get_setup_state', 'get_inbox_settings', 'get_optout_push', 'get_ai_disclosure', 'get_agent'),
   'PUT /settings': lot7('l’agent de Meta (son interrupteur)'),
   'GET /settings/poussee-optout': outil('get_optout_push'),
   'PATCH /settings/poussee-optout': outil('set_optout_push'),
@@ -439,6 +454,8 @@ export const ADRESSES: Readonly<Record<string, Decision>> = {
   'GET /agents/:agentId/consommation': outil('get_agent_usage'),
   'GET /agents/:agentId/messages': outil('get_agent_usage'),
   'GET /agents': outil('list_agents'),
+  // Le mode, et la cible du mode qui répond vraiment : l'agent, le scénario et son délai, l'adresse de l'application (B10,
+  // livraison 7g-1, relecture : get_setup_state ne rendait que l'agent).
   'GET /repondeur': outil('get_setup_state'),
   'PUT /repondeur': outil('set_default_responder'),
   'PUT /agents/repondeur': outil('set_default_responder'),
@@ -494,10 +511,11 @@ export const ADRESSES: Readonly<Record<string, Decision>> = {
   'PATCH /workflows/:id': enPartie(['update_scenario'], 'les blocs que la recette ne dit pas encore (B10)'),
   // La publication passe par le oui de mise en ligne (B2) : `propose_go_live` (action « publier »), puis le clic d'un admin.
   'POST /workflows/:id/publish': outil('propose_go_live'),
-  // B10, livraison 7e-1. Le modèle d'un bloc : Claude le crée (create_template), puis la recette le nomme une fois approuvé
-  // (elle refuse un modèle en validation) ; l'éditeur, lui, le crée depuis le bloc ouvert, dont aucun outil ne voit
-  // l'identifiant, et seul lui programme la mise en ligne à son approbation.
-  'POST /workflows/:id/blocs/:nodeId/modele': enPartie(['create_template', 'update_scenario'], 'la mise en ligne programmée à l’approbation du modèle d’un bloc : depuis Claude, la recette nomme le modèle une fois approuvé, puis propose_go_live publie'),
+  // B10, livraison 7e-1, tranché en 7g-1. Le modèle d'un bloc : Claude le crée (create_template), puis la recette le nomme
+  // une fois approuvé (elle refuse un modèle en validation), et propose_go_live publie au clic d'un admin ; l'éditeur, lui,
+  // le crée depuis le bloc ouvert, dont aucun outil ne voit l'identifiant, et la mise en ligne programmée à son
+  // approbation reste à l'éditeur.
+  'POST /workflows/:id/blocs/:nodeId/modele': outil('create_template', 'update_scenario'),
   'GET /workflows/:id/modeles': outil('get_scenario_templates'),
   'DELETE /workflows/:id/programmation': outil('cancel_scheduled_publication'),
   'DELETE /workflows/:id': enPartie(['delete_scenario'], 'les scénarios faits dans la console'),

@@ -116,7 +116,7 @@ Les outils marqués « connexion OAuth requise » agissent au nom d’une person
 
 | Outil | Droit | Ce qu’il fait |
 | --- | --- | --- |
-| get_setup_state | mcp:read | Où en est la mise en service de l’espace (numéro, agent IA, répondeur, bulle, crédit, offre), et l’étape suivante avec ses outils. À appeler en premier pour mettre un espace en service, ou reprendre. |
+| get_setup_state | mcp:read | Où en est la mise en service de l’espace (numéro, agent IA, répondeur, bulle, crédit, offre, progression « Bien démarrer »), et l’étape suivante avec ses outils. À appeler en premier pour mettre un espace en service, ou reprendre. |
 | get_plan | mcp:read | L’offre de l’espace, ses limites et ce qui en est consommé, avec le lien pour passer en formule Pro. |
 | subscribe_pro | mcp:write connexion OAuth requise | Ouvrir le paiement de la formule Pro, au mois ou à l’année, montant hors taxe ; la personne paie elle-même sur la page de Stripe, et revient sur « Paiement reçu ». |
 | take_credit_line | mcp:write connexion OAuth requise | Ouvrir le paiement de l’option ligne de crédit, 30 € HT par numéro et par mois, avant de connecter le numéro ; la personne paie elle-même sur la page de Stripe, et revient sur « Paiement reçu ». |
@@ -254,7 +254,7 @@ Les outils marqués « connexion OAuth requise » agissent au nom d’une person
 | Outil | Droit | Ce qu’il fait |
 | --- | --- | --- |
 | search_contacts | mcp:read | Chercher un contact par nom ou par numéro, avec sa dernière analyse. |
-| get_contact | mcp:read | La fiche d’un contact à partir de son numéro, avec sa dernière analyse, son résumé et le lien de sa conversation dans l’Inbox. |
+| get_contact | mcp:read | La fiche d’un contact à partir de son numéro ou de son identifiant : sa dernière analyse et son résumé, le lien de sa conversation dans l’Inbox, son risque, sa joignabilité WhatsApp et son BSUID. |
 | create_contact | mcp:write connexion OAuth requise | Ajouter un contact à la main : numéro, nom, champs, étiquettes, et son accord, toujours dit (oui ou non). |
 | preview_contacts_import | mcp:read | Lire un fichier CSV de contacts sans rien écrire : ses colonnes, des exemples, la correspondance proposée et les places de l’offre. |
 | import_contacts | mcp:write connexion OAuth requise | Importer un fichier CSV de contacts : les fiches créées ou mises à jour, l’accord toujours dit (oui ou non), un STOP reste un STOP. |
@@ -271,6 +271,7 @@ Les outils marqués « connexion OAuth requise » agissent au nom d’une person
 | delete_contacts | mcp:write connexion OAuth requise | Ce que le clic d’un administrateur a supprimé : fiches, conversations et messages effacés, comme dans la console ; rien ne part sans ce clic. Le clic est refusé si une fiche montrée a été effacée depuis. |
 | find_contacts | mcp:read | Les contacts d’une cible, comme les filtres de la liste des contacts : étiquettes à viser ou à exclure, consentement, numéro, nom, risque, champs de la fiche, activité, pays et, avec une boutique Shopify branchée, commandes (nombre, dépense, dernière commande) et, en Entreprise, la dernière analyse. Le total, et 100 contacts au plus. |
 | tag_contacts | mcp:write connexion OAuth requise | Étiqueter les contacts d’une cible (les critères de find_contacts) ou d’une liste de conversations : un segment est une étiquette. Par l’action en masse de la console, sans déclencher d’automation. |
+| create_tag | mcp:write connexion OAuth requise | Déclarer une étiquette sans la poser : l’API publique l’accepte alors sur une fiche, et une cible peut l’exclure. |
 | list_tags | mcp:read | Les étiquettes de l’espace, avec le nombre de contacts qui portent chacune. |
 | rename_tag | mcp:write connexion OAuth requise | Renommer une étiquette sur toutes les fiches ; un nom déjà pris fusionne les deux étiquettes. |
 | delete_tag | mcp:write connexion OAuth requise | Retirer une étiquette de toutes les fiches, sans retour en arrière. |

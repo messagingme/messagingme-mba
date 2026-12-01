@@ -6318,9 +6318,12 @@ connaissance et le crédit IA ; les construire, les essayer, les activer et ouvr
 connexion de Claude, jamais à une clé (voir « Construire un agent IA depuis Claude », plus bas). Une fiche de
 contact lue par le serveur MCP porte sa dernière analyse et son résumé (`last_analysis`, 2026-10-02), `null` si le contact n'a
 jamais été analysé : à la différence de l'API publique, l'assistant lit déjà les conversations, le résumé ne lui
-apprend rien qu'il ne puisse lire. La recherche porte la dernière analyse sans le résumé, `get_contact` les deux.
-⚠️ Un agent qui répond aux clients et appelle `get_contact` doit lier le numéro à la fiche de celui qui écrit :
-sinon un message piégé pourrait lui faire lire la fiche, et le résumé, d'un autre client.
+apprend rien qu'il ne puisse lire. La recherche porte la dernière analyse sans le résumé, `get_contact` les deux, avec le risque, la joignabilité WhatsApp et le BSUID de la fiche
+(2026-12-01).
+⚠️ Un agent qui répond aux clients et appelle `get_contact` doit lier le numéro à la fiche de celui qui écrit : sinon un
+message piégé pourrait lui faire lire la fiche, et le résumé, d'un autre client. Clouer le numéro suffit : depuis que
+`get_contact` prend aussi un identifiant de fiche (2026-12-01), un identifiant glissé à côté du numéro cloué est refusé,
+même quand ce numéro est vide (une fiche sans numéro).
 
 **Poser une bulle WhatsApp depuis un assistant** (2026-10-02). `create_widget` crée le widget et rend sa balise,
 que l'assistant colle juste avant la fin de la page (`</body>`) du site qu'il est en train de modifier ;
@@ -6759,6 +6762,20 @@ chemin pour elle. Chacun devient un outil, qui appelle la fonction du bouton de 
   la console : les chiffres de l'écran, jamais une seconde version. La performance, le ROI et la joignabilité demandent
   les statistiques de la formule Pro ; sur un numéro de l'application WhatsApp Business, les chiffres des modèles et des
   échecs de campagne n'ont pas d'objet.
+- **La fiche entière, les étiquettes et « Bien démarrer » depuis Claude** (2026-12-01, toutes les offres, comme les trois
+  outils) : `get_contact` rend aussi ce que montre la fiche de la console, le risque de désengagement (son niveau, son
+  score, ses raisons et depuis quand), la joignabilité WhatsApp telle que la fiche la dit (une mesure de plus de 90 jours
+  redevient « inconnue »), le BSUID, et, avec la dernière analyse, si de nouveaux messages sont arrivés depuis, comme
+  « Nouveaux messages depuis l'analyse » sur la fiche, et si le résumé ne couvre plus la fin de sa conversation ; il
+  désigne la fiche par son numéro ou par son identifiant, celui que rend la recherche, ce qui atteint aussi une fiche sans
+  numéro. La recherche (`search_contacts`) ne change pas. `create_tag` déclare une étiquette sans la poser, comme
+  Contenu > Étiquettes : déclarée, elle est connue de l'espace, donc l'API publique l'accepte sur une fiche et une cible
+  peut l'exclure avant qu'aucun contact ne la porte. `get_setup_state` rend la progression « Bien démarrer » de l'Accueil
+  (cinq oui ou non : un numéro, Shopify ou HubSpot, un scénario publié ou une campagne lancée, un agent IA actif, une bulle
+  active), sans changer l'étape qu'il conseille, et, pour le répondeur, sa cible : l'agent IA, le scénario et son délai,
+  ou l'adresse de l'application. Restent à la console, et c'est voulu : détacher un outil d'agent qui n'est pas une action
+  (Claude le désactive), le fichier d'un document de connaissance (Claude en prend le texte), et le BSUID d'un contact
+  ajouté à la main.
 - **Les limites d'une conversation d'un agent IA** (`set_agent_limits`, 2026-10-23) : le nombre de réponses, d'actions
   et le crédit qu'une conversation peut dépenser (sans limite par défaut), les mêmes que l'onglet Périmètre de l'agent.
   `get_agent` les rend. Claude ne les change qu'à la demande de la personne, et le changement est signé de son nom.

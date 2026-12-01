@@ -30,6 +30,20 @@ export async function renommerEtiquette(
   return { ok: true, valeur: { renamed: await deps.rename(tenantId, de, vers) } };
 }
 
+/**
+ * Déclare une étiquette sans la poser sur aucune fiche (Contenu > Étiquettes). Partagée par `POST /tags` et l'outil
+ * `create_tag` (B10, livraison 7g-1, relecture) : déclarée, elle est CONNUE de l'espace (`etiquettesInconnues`), donc
+ * acceptée sur une fiche par l'API publique et dans l'exclusion d'une cible, avant qu'un contact la porte. Bornée comme
+ * toute pose (`normaliserEtiquette`) ; `created` est faux si elle était déjà déclarée.
+ */
+export async function creerEtiquette(
+  deps: Pick<TagsRouteDeps, 'create'>, tenantId: string, name: unknown,
+): Promise<IssueEtiquette<{ name: string; created: boolean }>> {
+  if (!nonEmpty(name)) return { ok: false, statut: 400, erreur: 'name requis' };
+  const nom = normaliserEtiquette(name);
+  return { ok: true, valeur: { name: nom, created: await deps.create(tenantId, nom) } };
+}
+
 /** Retire une étiquette de toutes les fiches. Partagée par `DELETE /tags` et l'outil `delete_tag` (B10). */
 export async function supprimerEtiquette(
   deps: Pick<TagsRouteDeps, 'remove'>, tenantId: string, tag: unknown,
@@ -48,14 +62,13 @@ export function registerTags(app: FastifyInstance, deps: TagsRouteDeps, garde: G
     return reply.code(200).send({ tags: await deps.listDistinct(tenant) });
   });
 
-  // Créer (déclarer) un tag réutilisable, même sans contact.
+  // Créer (déclarer) un tag réutilisable, même sans contact : la MÊME fonction que l'outil `create_tag`.
   app.post('/tenants/:tenantId/tags', opts, async (req, reply) => {
     const tenant = espaceVerifie(req);
     const b = (req.body ?? {}) as { name?: unknown };
-    if (!nonEmpty(b.name)) return reply.code(400).send({ error: 'name requis' });
-    const name = normaliserEtiquette(b.name);
-    const created = await deps.create(tenant, name);
-    return reply.code(created ? 201 : 200).send({ name, created });
+    const r = await creerEtiquette(deps, tenant, b.name);
+    if (!r.ok) return reply.code(r.statut).send({ error: r.erreur });
+    return reply.code(r.valeur.created ? 201 : 200).send(r.valeur);
   });
 
   app.patch('/tenants/:tenantId/tags', opts, async (req, reply) => {

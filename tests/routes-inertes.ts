@@ -805,7 +805,9 @@ export const mcpPrerequisInerte: Pick<DepsMcp, 'prerequis'> = {
   },
 };
 
-export const mcpNumeroInerte: Pick<DepsMcp, 'numero'> = {
+export const mcpNumeroInerte: Pick<DepsMcp, 'numero' | 'demarrage'> = {
+  // La checklist « Bien démarrer » (B10, livraison 7g-1), que get_setup_state lit à côté du numéro : rien n'y est fait.
+  demarrage: { etat: async () => ({ numero: false, outil: false, scenarioOuCampagne: false, agent: false, bulle: false }) },
   numero: {
     connexion: {
       demarrer: neDevraitPasEtreAppelee('numero.connexion.demarrer'),
@@ -1469,7 +1471,8 @@ export const mcpFichesInertes: Pick<
   DepsMcp, 'referentielEtiquettes' | 'createOneContact' | 'importCsv' | 'listesContacts' | 'historiqueContacts' | 'bilanContact'
 > = {
   referentielEtiquettes: {
-    listDistinct: async () => [], rename: neDevraitPasEtreAppelee('etiquettes.rename'), remove: neDevraitPasEtreAppelee('etiquettes.remove'),
+    listDistinct: async () => [], create: neDevraitPasEtreAppelee('etiquettes.create'),
+    rename: neDevraitPasEtreAppelee('etiquettes.rename'), remove: neDevraitPasEtreAppelee('etiquettes.remove'),
   },
   createOneContact: neDevraitPasEtreAppelee('createOneContact'),
   importCsv: {
@@ -1481,7 +1484,7 @@ export const mcpFichesInertes: Pick<
     userFields: { list: async () => [], upsert: neDevraitPasEtreAppelee('importCsv.userFields.upsert') },
   },
   listesContacts: { listeDesabonnes: async () => [], listBlocked: async () => [], messagesARelire: async () => ({ scannes: 0, messages: [] }) },
-  historiqueContacts: { getContactHistory: async () => null, listSendsForExport: async () => null },
+  historiqueContacts: { getContactHistory: async () => null, listSendsForExport: async () => null, resumeContact: async () => null },
   bilanContact: { getBilanContact: async () => null },
 };
 
