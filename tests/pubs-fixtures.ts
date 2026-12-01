@@ -18,7 +18,8 @@ export const aucunePubliciteUtilise = async (): Promise<string[]> => [];
  * changé de sujet sans le savoir, et mieux vaut qu'il le dise bruyamment.
  */
 export const aucunePubDeRoute: Pick<PubsRouteDeps,
-  'publicites' | 'creerPub' | 'publierPub' | 'lirePub' | 'basculerPub' | 'brouillons' | 'videos' | 'audiences' | 'scenarioEtat'> = {
+  'publicites' | 'creerPub' | 'publierPub' | 'lirePub' | 'basculerPub' | 'brouillons' | 'videos' | 'audiences'
+  | 'audiencesSegment' | 'scenarioEtat'> = {
   publicites: { lister: async () => [], archiver: async () => 'introuvable' },
   // Une lecture : elle rend « inconnu » (le vide), comme les autres lectures de ce faux. Un test de création qui veut un
   // scénario démarrable le dit (`scenarioEtat: async () => 'ok'`).
@@ -53,4 +54,14 @@ export const aucunePubDeRoute: Pick<PubsRouteDeps,
     etat: () => { throw new Error('aucunePubDeRoute : videos.etat ne devrait pas être appelée'); },
   },
   audiences: () => { throw new Error('aucunePubDeRoute : audiences ne devrait pas être appelée'); },
+  /**
+   * Les audiences construites depuis un segment (2026-12-01) : la LECTURE du suivi rend le vide (un écran se monte
+   * sans s'en occuper), la CRÉATION lève, parce qu'elle fait sortir des numéros de contacts vers Meta. Même asymétrie
+   * que les brouillons, et pour la même raison : une écriture qui rendrait un succès ferait passer pour vert un test
+   * qui appelle une route qu'il ne croyait pas appeler.
+   */
+  audiencesSegment: {
+    lister: async () => [],
+    creer: () => { throw new Error('aucunePubDeRoute : audiencesSegment.creer ne devrait pas être appelée'); },
+  },
 };

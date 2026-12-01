@@ -180,7 +180,7 @@ Où regarder avant de modifier quoi que ce soit.
 | **Webhooks entrants** | un tiers poste du JSON, on en fait un contact et un événement | `src/webhook-entrant/` | `/webhooks` | `webhooks` | |
 | **Webhooks sortants** | l'application du client reçoit les événements, signés et réessayés 24 h (§ 6) | `src/evenements/`, `src/http/evenements.ts`, `src/mcp/outils-evenements.ts` | `/developers/evenements` | `adresses_evenements`, `envois_evenements` | `evenements-distribution`, `evenements-envoi` |
 | **Connecteur HubSpot** | import de listes, étapes de deal, la tâche d'un passage à l'équipe (`push-handoff`, ci-dessous § 6), le choix des fonctions par le client (§ 6) | `src/hubspot/`, `src/crm/hubspot-service.ts`, `src/analysis/push-handoff.ts`, `src/http/hubspot-choix.ts` | `/tuto-hubspot`, Tools > Intégrations | `tenant_settings` (`hubspot_*`) | `hubspot-catchup`, `push-handoff` |
-| **Publicités Click-to-WhatsApp** | connecter le compte publicitaire, créer (image ou vidéo, audiences), publier, suivre, router le prospect | `src/pubs/`, `src/meta/pubs*.ts`, `src/http/pubs.ts` | `/publicites` | `pub_connexion`, `publicites`, `pubs_brouillons`, `pubs_connues`, `arrivees_pub` | balayage de suivi |
+| **Publicités Click-to-WhatsApp** | connecter le compte publicitaire, créer (image ou vidéo, audiences), publier, suivre, router le prospect | `src/pubs/`, `src/meta/pubs*.ts`, `src/http/pubs.ts` | `/publicites` | `pub_connexion`, `publicites`, `pubs_brouillons`, `pubs_connues`, `arrivees_pub`, `audiences_pub` | balayage de suivi, file `audience-push` |
 | **Widget WhatsApp** | une bulle sur le site du client qui ouvre WhatsApp avec une phrase, et ce qui se passe quand cette phrase arrive | `src/widgets/`, `src/http/widgets.ts`, `src/http/widget-public.ts` | `/widgets` | `widgets`, `widget_tirs` | aucune : une étape de `processInbound` |
 | **API publique v1** | ce qu'un intégrateur du client appelle, son contrat OpenAPI (`GET /openapi.json`, dérivé de `src/api/openapi/`), et le SDK TypeScript qui en tire ses types (`sdk/`, publié par `.github/workflows/sdk.yml` dans le dépôt public `messagingme-sdk`) | `src/api/`, `src/http/v1-*.ts`, `src/http/openapi.ts`, `sdk/`, `scripts/sdk-contrat.ts` | `/developers` | `api_keys`, `api_idempotency` | |
 | **Serveur MCP et son OAuth** | Claude et les autres clients MCP (ChatGPT, Cursor, VS Code, Lovable) lisent et agissent dans un espace, par une clé d'API ou un jeton OAuth (§ 7) | `src/mcp/`, `src/http/mcp.ts`, `src/oauth/`, `src/http/oauth.ts`, `src/http/oauth-consentement.ts` | `/developers/mcp` | `oauth_autorisations`, `oauth_codes`, `oauth_clients` | `retention-oauth` |
@@ -451,6 +451,31 @@ une condition. Chaque arrivée garde aussi sa ligne dans `arrivees_pub` (migrati
 c'est la seule trace de `ctwa_clid`. La purge RGPD efface `ctwa_clid` et garde la ligne (elle anonymise la
 fiche sans la supprimer, donc la cascade ne joue pas). `WebhookJobDeps` rend `arriveesPub` obligatoire avec
 `inbox`.
+
+🔴 **UNE AUDIENCE PERSONNALISÉE DE META SE CONSTRUIT DEPUIS UN SEGMENT, ET TROIS EXCLUSIONS SONT EN SQL**
+(`audiences_pub`, migration 0332). La console crée chez Meta une audience « liste de clients »
+(`subtype: CUSTOM`, `customer_file_source: USER_PROVIDED_ONLY`) dans le compte publicitaire de l'espace, puis la
+file `audience-push` y pousse les contacts du segment par paquets de 10 000 empreintes SHA-256, un job par paquet
+qui se réenfile. Le segment est désigné par les MÊMES critères que le mini-CRM (`buildContactWhere`), et
+`numerosApres` (`src/pubs/audiences.pg.ts`) écarte **qui a répondu STOP** (`opt_out_at`), **un contact bloqué** et
+**une fiche sans numéro**. Ces trois exclusions sont dans la requête, jamais à l'écran : une garde de consentement
+qui dépend de l'écran se contourne par l'API.
+
+⚠️ **L'empreinte d'un numéro a UN point de passage** (`numeroPourMeta` puis `empreinteNumero`,
+`src/pubs/audience-liste.ts`) : les chiffres, indicatif pays compris, sans `+` ni séparateur, puis SHA-256
+hexadécimal minuscule. Une normalisation qui s'en écarte remplit l'audience d'empreintes qui ne correspondent à
+personne, et RIEN ne le dit : Meta répond 200 et compte les lignes reçues. Seuls `num_received` et
+`num_invalid_entries` de sa réponse le trahissent, d'où leur lecture à chaque paquet. ⚠️ **Le compte rendu par
+l'audience est un plancher d'affichage** : mesuré le 2026-12-01, 26 001 empreintes factices poussées pour un
+`approximate_count_lower_bound` de 1000. Il ne dit RIEN de la correspondance réelle et ne doit jamais être présenté
+comme un taux de reconnaissance.
+
+🔴 **LE CURSEUR DE POUSSÉE NE RECULE JAMAIS**, et c'est ce qui tient la poussée sans verrou : aucune file de ce
+dépôt ne déduplique (§ automation), donc deux jobs peuvent vivre pour la même audience, et sans cette garde le plus
+lent rejouerait indéfiniment le même paquet en gonflant les compteurs. Un refus DÉFINITIF de Meta (un 4xx autre que
+429 : Conditions des audiences non acceptées par le portefeuille du client, compte publicitaire partagé en lecture
+seule, audience supprimée) marque l'audience `echec` avec sa cause et ne lève pas ; un échec PASSAGER lève, pour que
+pg-boss réessaie. La connexion publicitaire défaite en pleine poussée compte comme définitive.
 
 🔴 **L'ÉTAPE DU WIDGET EST LA DERNIÈRE DE `processInbound`** (`src/widgets/arrivee.ts`). Chaque étape au-dessus
 voit exactement ce qu'elle voyait sans widget, et un message qui ne porte aucune phrase ne coûte qu'une lecture des

@@ -269,6 +269,9 @@ import type { DepsGestionEvenements } from './evenements/gestion';
 import { PgBrouillonsPubStore } from './pubs/brouillons.pg';
 import type { DemandeCreation } from './pubs/creation';
 import { creerAccesPublicitaire } from './pubs/acces-publicitaire';
+import { PgAudiencesPubStore } from './pubs/audiences.pg';
+import { creerAudienceDepuisSegment } from './pubs/audience-creation';
+import { FILE_AUDIENCE_PUSH } from './pubs/audience-liste';
 import { PgAgentSessionStore } from './agent/session-store.pg';
 import { PgMcpStore } from './agent/mcp/store.pg';
 import { creerRafraichissementMcp } from './agent/mcp/rafraichissement';
@@ -726,6 +729,15 @@ async function main(): Promise<void> {
     meta: clientCreationPubs,
     publicites,
     numeroWhatsApp: async (tenantId) => (await phoneStatusStore.getPhoneNumber(tenantId))?.displayPhoneNumber ?? null,
+  });
+
+  // Les audiences personnalisees construites depuis un segment (lot 1 du plan des audiences depuis un segment) : la
+  // creation chez Meta, l'inscription et l'enfilement du premier paquet, assembles par `creerAudienceDepuisSegment`.
+  const audiencesPub = new PgAudiencesPubStore(pool);
+  const creerAudienceSegment = creerAudienceDepuisSegment({
+    creerChezMeta: (tenantId, nom, description) => accesPublicitaire.creerAudience(tenantId, nom, description),
+    inscrire: (tenantId, v) => audiencesPub.creer(tenantId, v),
+    enfiler: (job) => queue.enqueue(FILE_AUDIENCE_PUSH, job),
   });
 
   // Envoi d'email auth (liens reset/invitation) : seulement si Resend est configuré, sinon undefined.
@@ -3737,6 +3749,10 @@ async function main(): Promise<void> {
       brouillons: brouillonsPub,
       // Le scénario d'une publicité : l'espace, le Builder et une version publiée, lus comme ceux d'une chaîne et d'un widget.
       scenarioEtat: async (tenant, wfId) => etatDuScenario(await workflowStore.getById(wfId, tenant)),
+      audiencesSegment: {
+        creer: (tenantId, v) => creerAudienceSegment(tenantId, v),
+        lister: (tenantId) => audiencesPub.lister(tenantId),
+      },
       // Ces cas d'usage et l'accès au compte Meta sont possédés par `src/pubs/acces-publicitaire.ts`.
       ...accesPublicitaire,
     },

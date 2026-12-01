@@ -23,6 +23,7 @@ const MBA_ASSISTANT = lot7('l’assistant de configuration de l’agent de Meta'
 const MBA_OUTILS = lot7('les outils de l’agent de Meta (blocs, serveurs MCP, activation)');
 const MBA_PUBLICATION = lot7('la publication de l’agent de Meta');
 const PUBS = lot7('les publicités Click-to-WhatsApp : connexion du compte publicitaire, brouillons, vidéos, audiences, publication et cycle de vie');
+const AUDIENCES_SEGMENT = lot7('les audiences publicitaires construites depuis un segment de contacts : la création chez Meta et le suivi de leur poussée');
 const CHANNELS_ME = lot7('Channels Me : connexion, liens, publications et demande d’activation');
 const SALESFORCE = lot7('le connecteur Salesforce');
 const BATCH = lot7('l’intégration Batch');
@@ -91,6 +92,8 @@ export const OFFRES_SUPERIEURES: Readonly<Record<string, RouteOffreSuperieure>> 
   'POST /pubs/videos/:sessionId/fin': PUBS,
   'GET /pubs/videos/:videoId': PUBS,
   'GET /pubs/audiences': PUBS,
+  'POST /pubs/audiences': AUDIENCES_SEGMENT,
+  'GET /pubs/audiences/listes': AUDIENCES_SEGMENT,
   'POST /pubs': PUBS,
   'POST /pubs/:id/publier': PUBS,
   'GET /pubs/:id': PUBS,

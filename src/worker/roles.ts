@@ -82,6 +82,10 @@ export const FILES_PAR_ROLE: Record<NomDeFile, Appartenance> = {
   // La synchronisation des étiquettes Shopify (segments Shopify, lot 6b) : des lots de clients lus chez Shopify, personne
   // n'attend derrière, et un lot lent ne doit pas retarder un message entrant.
   'shopify-etiquettes': 'analyse',
+  // La poussée d'un segment en audience Meta (2026-12-01) : des paquets de 10 000 empreintes envoyés à Meta l'un
+  // après l'autre, exactement la famille de `shopify-reprise`. Personne n'attend derrière, et un paquet lent ne doit
+  // pas retarder un message entrant.
+  'audience-push': 'analyse',
   'push-analysis': 'analyse',
   'hubspot-catchup': 'analyse',
 };

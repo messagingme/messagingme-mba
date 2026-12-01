@@ -158,8 +158,10 @@ const asIdArray = (v: unknown): string[] =>
   Array.isArray(v) ? [...new Set(v.map(String).map((s) => s.trim()).filter((s) => s !== ''))].slice(0, 100_000) : [];
 
 /** Normalise un ContactFilters depuis un corps JSON (donnée cliente). Le corps porte des tableaux là où les
-*  query params portent des chaînes CSV : seul ce décodage est local, les règles viennent de crm/contact-filters. */
-function normalizeContactFilters(raw: unknown): ContactFilters {
+*  query params portent des chaînes CSV : seul ce décodage est local, les règles viennent de crm/contact-filters.
+*  Exportée : la création d'une audience Meta depuis un segment (`src/http/pubs.ts`) désigne ses contacts de la même
+*  façon, et un second analyseur ferait pousser dans l'audience autre chose que ce que le mini-CRM montrait. */
+export function normalizeContactFilters(raw: unknown): ContactFilters {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
   const r = raw as Record<string, unknown>;
   const liste = (v: unknown): string[] => (Array.isArray(v) ? v.map(String) : []);

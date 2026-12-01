@@ -120,6 +120,9 @@ const CATALOGUE_ACTIONS_AUDIT = {
   'pubs.reprise': ['Publicité relancée', 'Ad resumed'],
   'pubs.archivee': ['Publicité archivée', 'Ad archived'],
   'pubs.desarchivee': ['Publicité désarchivée', 'Ad unarchived'],
+  // Une audience personnalisée créée chez Meta depuis un segment (2026-12-01) : ce geste fait sortir les numéros des
+  // contacts de l'espace vers Meta, il est donc tracé comme une écriture, avec le nom et l'identifiant de l'audience.
+  'pubs.audience_creee': ['Audience publicitaire créée depuis un segment', 'Ad audience created from a segment'],
   // Écrite depuis l'exploitation (`/ops`) : l'acteur est l'adresse de l'exploitant, le détail ce qui a bougé.
   'api.limites_modifiees': ['Limites de l’API modifiées par l’exploitation', 'API limits changed by operations'],
   // Les réglages sensibles (lot 5) : jamais un mot de passe ni une clé, seulement ce qui a changé.

@@ -201,6 +201,21 @@ const vignettesSchema = z.object({
   data: z.array(z.object({ uri: z.string().optional(), is_preferred: z.boolean().optional() })).optional(),
 });
 
+/**
+ * La réponse de `POST /{audience_id}/users`. Les deux comptes sont optionnels et lus séparément : un champ d'une forme
+ * inattendue devient 0, ce qui dit « rien de prouvé », au lieu d'emporter l'autre.
+ */
+const ajoutEmpreintesSchema = z.object({
+  num_received: z.number().int().nonnegative().optional().catch(undefined),
+  num_invalid_entries: z.number().int().nonnegative().optional().catch(undefined),
+}).loose();
+
+/** Ce que Meta a compté pour un paquet d'empreintes : reçues, et rejetées. Jamais ce qu'on croit avoir envoyé. */
+export interface AjoutEmpreintes {
+  recus: number;
+  invalides: number;
+}
+
 /** Une audience personnalisée telle que Meta la décrit. Lue UNE PAR UNE : une ligne étrange ne vide pas la liste. */
 const audienceSchema = z.object({
   id: z.string().min(1),
@@ -611,6 +626,45 @@ export class MetaPubsCreationClient extends ClientGraph {
       if (apres === null || apres === '') break;
     }
     return out;
+  }
+
+  /**
+   * Crée une audience personnalisée VIDE de type « liste de clients », que la poussée remplira (lot 1 du plan
+   * des audiences depuis un segment). `customer_file_source: USER_PROVIDED_ONLY` dit à Meta ce qu'il doit dire à
+   * l'advertiser : les données viennent des clients eux-mêmes, pas d'un tiers.
+   *
+   * ⚠️ Le refus le plus probable n'est pas technique : un portefeuille qui n'a pas accepté les Conditions relatives
+   * aux audiences personnalisées, ou un compte publicitaire partagé en LECTURE seule, répond un 4xx. L'appelant le
+   * traduit en message au lieu de réessayer (`refusDefinitif`).
+   */
+  async creerAudienceListe(comptePubId: string, jeton: string, nom: string, description: string): Promise<string> {
+    const brut = await this.poster(this.urlCompte(comptePubId, 'customaudiences'), jeton, {
+      name: nom,
+      description,
+      subtype: 'CUSTOM',
+      customer_file_source: 'USER_PROVIDED_ONLY',
+    });
+    return MetaPubsCreationClient.idDe(brut, 'l’audience');
+  }
+
+  /**
+   * Ajoute des empreintes de numéros à une audience (`POST /{audience_id}/users`).
+   *
+   * 🔴 CE QUE META A REÇU SE LIT DANS SA RÉPONSE, pas dans le code HTTP. Un 200 avec `num_invalid_entries` non nul
+   * veut dire qu'on a poussé du bruit (une normalisation de numéro qui s'est écartée de la nôtre), et c'est la SEULE
+   * occasion de le voir : l'audience elle-même ne rend qu'un plancher d'affichage (mesuré le 2026-12-01, 26 001
+   * empreintes poussées pour un `approximate_count_lower_bound` de 1000). Un champ absent se lit 0 reçu, jamais
+   * « tout est entré ».
+   */
+  async ajouterEmpreintes(audienceId: string, jeton: string, empreintes: readonly string[]): Promise<AjoutEmpreintes> {
+    const url = `${this.baseUrl}/${this.version}/${encodeURIComponent(audienceId)}/users`;
+    const brut = await this.poster(url, jeton, {
+      payload: { schema: ['PHONE_SHA256'], data: empreintes.map((e) => [e]) },
+    });
+    const lu = ajoutEmpreintesSchema.safeParse(brut);
+    return lu.success
+      ? { recus: lu.data.num_received ?? 0, invalides: lu.data.num_invalid_entries ?? 0 }
+      : { recus: 0, invalides: 0 };
   }
 
   async creerCampagne(comptePubId: string, jeton: string, p: Record<string, unknown>): Promise<string> {

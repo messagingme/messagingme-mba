@@ -2,6 +2,9 @@ import { champDEntete } from './documents/entete';
 import { config } from './config';
 import { PgBossQueue } from './queue/pgboss';
 import { pool, mesureAttentePool } from './db/pool';
+import { PgAudiencesPubStore } from './pubs/audiences.pg';
+import { creerTravailAudience } from './pubs/audience-poussee';
+import { FILE_AUDIENCE_PUSH } from './pubs/audience-liste';
 import { construireSocle } from './socle';
 import { fabriquerJeton } from './links/jeton-contact';
 import { RETENTION_ESSAIS_JOURS } from './agent/test-runs';
@@ -653,6 +656,26 @@ export async function demarrerWorker(): Promise<void> {
     now: () => Date.now(),
   });
   await queue.work(FILE_RETRAIT_STOP, async (data) => { await traiterRetraitStop(listeDeLAgent, data); });
+
+  /**
+   * LA POUSSEE D'UN SEGMENT EN AUDIENCE PERSONNALISEE META (lot 1 du plan des audiences depuis un segment) : un job
+   * pousse un paquet de 10 000 empreintes et se reenfile tant que le segment n'est pas epuise.
+   *
+   * Monte INCONDITIONNELLEMENT, meme sans `META_ADS_CONFIG_ID` : un job sans travailleur resterait en attente sans que
+   * rien ne le dise, alors qu'ici il se termine proprement (sans connexion publicitaire, le refus est definitif et
+   * l'audience porte sa cause).
+   */
+  const audiencesPub = new PgAudiencesPubStore(pool);
+  await queue.work(FILE_AUDIENCE_PUSH, creerTravailAudience({
+    lire: (id) => audiencesPub.lire(id),
+    numerosApres: (tenant, filtres, curseur, limite) => audiencesPub.numerosApres(tenant, filtres, curseur, limite),
+    avancer: (id, v) => audiencesPub.avancer(id, v),
+    terminer: (id) => audiencesPub.terminer(id),
+    noterEchec: (id, raison) => audiencesPub.noterEchec(id, raison),
+    pousser: (tenant, audienceId, empreintes) => connexionPub.avecJeton(tenant, (appelerMeta) =>
+      appelerMeta((jeton) => clientCreationPubs.ajouterEmpreintes(audienceId, jeton, empreintes))),
+    enfiler: (job) => queue.enqueue(FILE_AUDIENCE_PUSH, job),
+  }));
 
   /**
    * 🔴 LA PORTE D'UNE FREE PLEINE (décision de Julien du 2026-10-25, `src/webhooks/espace-plein.ts`), sur les deux files

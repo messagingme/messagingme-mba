@@ -10,7 +10,8 @@ export interface DepsAccesPublicitaire {
   meta: Pick<MetaPubsCreationClient,
     | 'jetonDePage' | 'televerserImage' | 'etatVideo' | 'vignetteVideo' | 'etatAudiences'
     | 'creerCampagne' | 'creerEnsemble' | 'creerCrea' | 'creerPub' | 'supprimerCampagne'
-    | 'demarrerDepotVideo' | 'transfererMorceauVideo' | 'terminerDepotVideo' | 'audiences' | 'changerStatut'>;
+    | 'demarrerDepotVideo' | 'transfererMorceauVideo' | 'terminerDepotVideo' | 'audiences' | 'changerStatut'
+    | 'creerAudienceListe' | 'ajouterEmpreintes'>;
   publicites: Pick<PgPublicitesStore,
     | 'lire' | 'comptesDeLaCampagne' | 'ouvrir' | 'noterIds' | 'marquerEtat' | 'memoriserPub'
     | 'creerAutomation' | 'supprimerAutomation' | 'allumerAutomation' | 'noterStatutMeta'>;
@@ -31,6 +32,18 @@ export interface AccesPublicitaire {
     etat(tenantId: string, videoId: string): ReturnType<MetaPubsCreationClient['etatVideo']>;
   };
   audiences(tenantId: string): ReturnType<MetaPubsCreationClient['audiences']>;
+  /**
+   * Cree chez Meta une audience personnalisee VIDE, et rend son identifiant avec le compte publicitaire sur lequel
+   * elle a ete creee : la poussee qui suit doit viser le MEME compte, meme si la connexion de l'espace change entre
+   * les deux.
+   */
+  creerAudience(tenantId: string, nom: string, description: string): Promise<{ audienceId: string; comptePubId: string }>;
+  /** Ajoute un paquet d'empreintes de numeros a une audience, et rend ce que Meta a compte. */
+  pousserEmpreintes(
+    tenantId: string,
+    audienceId: string,
+    empreintes: readonly string[],
+  ): ReturnType<MetaPubsCreationClient['ajouterEmpreintes']>;
   publierPub(tenantId: string, publiciteId: string): Promise<void>;
   lirePub(tenantId: string, publiciteId: string): Promise<{
     publicite: Awaited<ReturnType<PgPublicitesStore['lire']>> & {};
@@ -91,6 +104,16 @@ export function creerAccesPublicitaire(deps: DepsAccesPublicitaire): AccesPublic
 
     audiences: (tenantId) => connexion.avecConfiguration(tenantId, ({ comptePubId, appelerMeta }) =>
       appelerMeta((jeton) => meta.audiences(comptePubId, jeton))),
+
+    creerAudience: (tenantId, nom, description) => connexion.avecConfiguration(tenantId, async ({ comptePubId, appelerMeta }) => ({
+      audienceId: await appelerMeta((jeton) => meta.creerAudienceListe(comptePubId, jeton, nom, description)),
+      comptePubId,
+    })),
+
+    // L'audience est designee par son identifiant chez Meta : l'appel ne passe pas par le compte publicitaire, seul
+    // le JETON de l'espace est necessaire.
+    pousserEmpreintes: (tenantId, audienceId, empreintes) => connexion.avecJeton(tenantId, (appelerMeta) =>
+      appelerMeta((jeton) => meta.ajouterEmpreintes(audienceId, jeton, empreintes))),
 
     publierPub: async (tenantId, publiciteId) => {
       const pub = await publicites.lire(tenantId, publiciteId);

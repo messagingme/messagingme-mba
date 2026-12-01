@@ -20,6 +20,9 @@ import {
   dureeDeLaTete, dureeTropLongue, estVideoMp4OuMov, lireTete, suiteBornee,
 } from '../pubs/video';
 import type { Entonnoir } from '../pubs/entonnoir';
+import type { AudiencePoussee } from '../pubs/audiences.pg';
+import type { ContactFilters } from '../crm/contact-store.pg';
+import { normalizeContactFilters } from './contacts';
 import { makeJournal, type AuditSink } from '../audit/journal';
 import { journaliser } from '../lib/journal';
 import type { EtatScenario } from '../workflow/store.pg';
@@ -109,6 +112,16 @@ export interface PubsRouteDeps {
   /** Les audiences personnalisées du compte publicitaire connecté, lues chez Meta à chaque demande. */
   audiences(tenantId: string): Promise<ListeAudiencesPub>;
   /**
+   * Les audiences construites depuis un segment de contacts (lot 1 du plan des audiences depuis un segment).
+   * `creer` crée l'audience chez Meta, l'inscrit et enfile sa poussée ; `lister` rend le suivi de l'espace.
+   */
+  audiencesSegment: {
+    creer(tenantId: string, v: {
+      nom: string; filtres: ContactFilters; creePar: string | null;
+    }): Promise<AudiencePoussee>;
+    lister(tenantId: string): Promise<AudiencePoussee[]>;
+  };
+  /**
    * Le scénario choisi peut-il DÉMARRER (`etatDuScenario`) : de l'espace, du Builder (menu « Scénario », décision 1) et
    * publié. REQUIS : sans lui, une publicité vers le scénario d'un autre espace ou d'un autre rayon serait créée chez
    * Meta et dépenserait, chaque prospect tombant ensuite sur un démarrage refusé.
@@ -126,6 +139,17 @@ const corpsEchange = z.object({ code: z.string().min(1).max(4096) }).strict();
 const corpsChoix = z.object({
   comptePubId: z.string().min(1).max(64),
   pageId: z.string().min(1).max(64),
+}).strict();
+
+/**
+ * Créer une audience depuis un segment : son nom (celui que le client verra dans son Gestionnaire) et les critères du
+ * segment, dans la MÊME forme que le mini-CRM et la cible d'une campagne. `filtres` reste libre ici parce que c'est
+ * `normalizeContactFilters` qui tranche ce qui est un critère valide, et lui seul (il refuse en 400 par
+ * `FiltreContactInvalide`) : un second schéma ferait diverger ce qu'on accepte de ce qu'on sait filtrer.
+ */
+const corpsAudienceSegment = z.object({
+  nom: z.string().trim().min(1).max(200),
+  filtres: z.unknown(),
 }).strict();
 
 /**
@@ -618,6 +642,47 @@ export function registerPubs(app: FastifyInstance, deps: PubsRouteDeps, garde: G
       return reply.send(await deps.audiences(tenantId));
     } catch (err) {
       return repondreEchec(reply, err, 'lecture des audiences', tenantId);
+    }
+  });
+
+  /**
+   * Les audiences construites depuis un segment, pour le suivi : combien de contacts sont partis, ce que Meta a
+   * compté, et la cause d'un refus. Hors du plafond coûteux : c'est une lecture de NOTRE base, sans appel à Meta.
+   */
+  app.get('/tenants/:tenantId/pubs/audiences/listes', opts, async (req, reply) => {
+    const tenantId = espaceVerifie(req);
+    try {
+      return reply.send({ audiences: await deps.audiencesSegment.lister(tenantId) });
+    } catch (err) {
+      return repondreEchec(reply, err, 'suivi des audiences', tenantId);
+    }
+  });
+
+  /**
+   * Créer une audience personnalisée chez Meta depuis un segment de contacts.
+   *
+   * 🔴 ADMIN ET PLAFOND COÛTEUX : elle fait sortir les numéros des contacts de l'espace vers Meta, sous le jeton du
+   * client. Ce n'est pas une lecture qu'on refait dix fois par minute, et ce n'est pas un geste de simple membre.
+   * Les exclusions (qui a dit STOP, les contacts bloqués, les fiches sans numéro) sont posées en SQL par
+   * `numerosApres`, jamais ici : une garde de consentement qui dépend de l'écran se contourne par l'API.
+   */
+  app.post('/tenants/:tenantId/pubs/audiences', couteux, async (req, reply) => {
+    const tenantId = espaceVerifie(req);
+    if (forbidNonAdmin(req, reply)) return;
+    const corps = corpsAudienceSegment.safeParse(req.body);
+    if (!corps.success) {
+      return reply.code(400).send({ error: 'nom ou segment invalide', detail: corps.error.issues[0]?.message });
+    }
+    try {
+      const filtres = normalizeContactFilters(corps.data.filtres);
+      const audience = await deps.audiencesSegment.creer(tenantId, {
+        nom: corps.data.nom, filtres, creePar: req.auth?.userId ?? null,
+      });
+      await journal(tenantId, req, 'pubs.audience_creee', { kind: 'audience_pub', id: audience.id },
+        { audienceId: audience.audienceId, nom: audience.nom });
+      return reply.code(201).send(audience);
+    } catch (err) {
+      return repondreEchec(reply, err, 'création d’une audience', tenantId);
     }
   });
 
