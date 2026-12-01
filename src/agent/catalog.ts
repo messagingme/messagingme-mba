@@ -10,6 +10,7 @@
 import type { Geste } from './gestes';
 import type { CibleOutilAgent } from './outils-maison';
 import type { RisqueOutil } from '../../web/lib/partage/risque-outil';
+import { agentDuConsommateur } from './consommateur';
 export type { RisqueOutil } from '../../web/lib/partage/risque-outil';
 
 export type OrigineOutil = 'mba' | 'http' | 'mcp';
@@ -214,6 +215,38 @@ export interface PatchOutil {
    */
   nature?: NatureOutil;
   outputPaths?: string[];
+}
+
+/**
+ * Les options d'une correction (B10, livraison 7g-3, relecture). `retirerAutonomie` : la correction RÉÉCRIT l'outil
+ * (ses mots, ses gestes, sa cible, ce qu'il lit), et sur un outil irréversible l'autonomie tombe chez TOUS ses agents
+ * dans la MÊME instruction que l'écriture : elle avait été donnée pour l'outil d'avant. Claude le demande ; la console,
+ * où un administrateur la recoche d'un clic à côté, non.
+ */
+export interface OptionsDePatch {
+  readonly retirerAutonomie?: boolean;
+}
+
+/** Un agent chez qui une écriture vient de faire tomber l'autonomie d'un outil, relu dans la même instruction. */
+export interface AutonomieTombee {
+  readonly agentId: string;
+  readonly label: string | null;
+  /** Le nom de l'outil (celui que le modèle appelle) : une écriture sur un scénario en touche plusieurs. */
+  readonly outil: string;
+}
+
+/** L'outil corrigé, et chez qui l'écriture a fait tomber son autonomie (une montée de risque, ou `retirerAutonomie`). */
+export type OutilCorrige = OutilComplet & { readonly autonomieTombee?: readonly AutonomieTombee[] };
+
+/**
+ * Les liaisons dont une écriture a fait tomber l'autonomie (le `returning` de la CTE `autonomie` des stores), relues sur
+ * leur agent : l'agent de Meta n'en a pas.
+ */
+export function autonomiesTombees(lignes: ReadonlyArray<{ cle: string; label: string | null; outil: string }>): AutonomieTombee[] {
+  return lignes.flatMap((l) => {
+    const agentId = agentDuConsommateur(l.cle);
+    return agentId === null ? [] : [{ agentId, label: l.label, outil: l.outil }];
+  });
 }
 
 /**

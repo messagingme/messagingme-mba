@@ -4,7 +4,7 @@ import { FakeQueue } from './fake-queue';
 import { signSession } from '../src/auth/token';
 import type { UserAuthStore, EmailIdentity } from '../src/auth/store';
 import type { AgentToolsRouteDeps } from '../src/http/agent-tools';
-import type { OutilBibliotheque, OutilComplet, PatchOutil } from '../src/agent/catalog';
+import type { OptionsDePatch, OutilBibliotheque, OutilComplet, PatchOutil } from '../src/agent/catalog';
 import { NomOutilDejaPris } from '../src/agent/catalog';
 import type { SortieAgent } from '../src/agent/agent-store';
 import type { RequeteConnecteur } from '../src/agent/requetes';
@@ -79,7 +79,7 @@ const REQUETE: RequeteConnecteur = {
 function app(sorties: SortieAgent[] | null = SORTIES, liste: OutilComplet[] = [OUTIL], requeteOver: Partial<RequeteConnecteur> = {}) {
   const cap = {
     ajouts: [] as Array<{ tenant: string; agentId: string; outil: Record<string, unknown> }>,
-    patches: [] as Array<{ tenant: string; agentId: string; id: string; patch: PatchOutil }>,
+    patches: [] as Array<{ tenant: string; agentId: string; id: string; patch: PatchOutil; options?: OptionsDePatch }>,
     activations: [] as Array<{ tenant: string; id: string; actif: boolean; par: string }>,
     autonomies: [] as Array<{ tenant: string; id: string; autonome: boolean; par: string }>,
     retraits: [] as Array<{ tenant: string; id: string }>,
@@ -99,8 +99,8 @@ function app(sorties: SortieAgent[] | null = SORTIES, liste: OutilComplet[] = [O
         const etranger = outil.cible !== null && 'workflowId' in outil.cible && outil.cible.workflowId === WF_ETRANGER;
         return agentId === AG && !etranger ? { ...OUTIL, ...outil, params: outil.params, binding: outil.cible ?? { handler: outil.handler } } : null;
       },
-      patch: async (tenant, agentId, id, patch) => {
-        cap.patches.push({ tenant, agentId, id, patch });
+      patch: async (tenant, agentId, id, patch, options) => {
+        cap.patches.push({ tenant, agentId, id, patch, ...(options === undefined ? {} : { options }) });
         if (patch.name === 'deja_pris') throw new NomOutilDejaPris();
         const etranger = patch.cible !== undefined && 'workflowId' in patch.cible && patch.cible.workflowId === WF_ETRANGER;
         return id === OUT && !etranger ? { ...OUTIL, ...patch } : null;
@@ -332,6 +332,10 @@ describe('outils d’un agent : correction, retrait, isolation', () => {
     });
     expect(res.statusCode).toBe(200);
     expect(cap.patches[0]!.patch).toEqual({ description: 'Appelle-moi quand c’est fini.' });
+    // La route ne retire jamais l'autonomie (l'administrateur la recoche d'un clic à côté), et ne rend que l'outil, comme
+    // avant que l'autonomie tombée se dise à Claude (relecture de la 7g-3).
+    expect(cap.patches[0]!.options ?? {}).toEqual({});
+    expect(Object.keys(res.json())).toEqual(['outil']);
   });
 
   it('🔴 RC4 : depuis les cibles fixes, aucun paramètre du catalogue n’ouvre de liste de valeurs', async () => {

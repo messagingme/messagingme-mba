@@ -68,8 +68,10 @@ const PAS_LU = 'l’outil lit la quantité que la console affiche et prépare un
 const ADRESSE_ABSENTE = '🔴 l’adresse d’un système et celle de son jeton se posent à la déclaration, puis se changent dans la console seule, comme celle d’un webhook';
 
 export const CHAMPS: Readonly<Record<string, Corps>> = {
-  // Les outils de l'agent IA
-  'POST /agents/:agentId/tools': { schema: ajoutSchema, noms: { handler: 'outils[]' } },
+  // Les outils de l'agent IA. La pose d'un outil à cible (B10, livraison 7g-3) : le handler sous le nom `outil`, la cible
+  // comparée à part, sorte par sorte, au schéma de la route (`tests/mcp-agent-outils.test.ts`), puisque la route la lit
+  // sans schéma ici (`z.unknown()`) et sous le handler de l'outil.
+  'POST /agents/:agentId/tools': { schema: ajoutSchema, noms: { handler: 'outil' } },
   // Les réglages de l'agent IA (B10, livraison 3a) : un même drapeau, deux noms dans l'outil.
   'PUT /agents/:agentId/tools/:outilId/activation': { schema: drapeauSchema, noms: { valeur: 'enabled' } },
   // `autonomous` n'accepte que false : la donner reste un clic dans la console (B10, livraison 3b).
@@ -79,7 +81,11 @@ export const CHAMPS: Readonly<Record<string, Corps>> = {
   'PUT /agents/:agentId/tools/:outilId/rattachement': { schema: drapeauSchema, noms: { valeur: 'attached' } },
   'PATCH /agents/:agentId/knowledge/:ficheId': { schema: saisieDePatchDeFiche },
   'PATCH /settings/mention-ia': A_LA_MAIN,
-  'PATCH /agents/:agentId/tools/:outilId': { schema: patchSchema },
+  // La correction d'un outil (B10, livraison 7g-3), sa cible comparée à part comme à la pose.
+  'PATCH /agents/:agentId/tools/:outilId': {
+    schema: patchSchema,
+    absents: { enums: 'aucun paramètre du catalogue ne s’ouvre plus à une liste de valeurs depuis RC4 (les cibles sont fixes) : la route refuse toute liste, la cible porte les valeurs permises' },
+  },
   'DELETE /agents/:agentId/tools/:outilId': SANS_CORPS,
   // Supprimer un agent (B10, livraison 3b) : au oui d'un admin, préparé par `delete_agent`.
   'DELETE /agents/:agentId': SANS_CORPS,
@@ -337,13 +343,25 @@ export const CHAMPS: Readonly<Record<string, Corps>> = {
   'PUT /repondeur': { schema: corpsQuiRepond },
   'PUT /agents/repondeur': { schema: corpsRepondeur },
   'POST /agents': { schema: creationAgent },
+  // Le libellé et le nom donné au contact par update_agent, l'inactivité et le contact inconnu par set_agent_limits (B10,
+  // livraison 7g-2).
   'PATCH /agents/:agentId': {
     schema: modificationAgent,
-    noms: { contenu: '', maxTours: 'max_turns', maxAppelsOutils: 'max_tool_calls', ficheVersionAttendue: 'fiche_version' },
+    noms: {
+      contenu: '', maxTours: 'max_turns', maxAppelsOutils: 'max_tool_calls', ficheVersionAttendue: 'fiche_version',
+      inactiviteMinutes: 'inactivity_minutes', contactInconnu: 'unknown_contact',
+    },
     absents: {
       budgetMicroEur: 'converti : set_agent_limits le prend en euros (budget_eur)',
       status: 'posé par activate_agent (active : vrai ou faux)',
       transfertMode: 'posé par set_transfer_mode (agent_id, mode)',
+      mentionIa: 'une IA ne réécrit pas la phrase qui annonce qu’elle en est une (spec du lot 8a) : mention_ia_langue choisit l’une des phrases relues, un texte libre se tape dans la console',
+    },
+    valeursAbsentes: {
+      contactInconnu: {
+        valeurs: ['tous'],
+        raison: '🔴 « tous » ouvre les outils d’écriture d’un agent à une personne qu’il ne connaît pas : set_agent_limits ne fait que resserrer, l’ouvrir se règle dans la console (décision Q3 de la 7g)',
+      },
     },
   },
 
@@ -393,31 +411,14 @@ export const ECARTS: Readonly<Record<string, readonly string[]>> = {
   'POST /agent-requetes': ['sourceId : motif non annoncé', 'variables[].origine.cle : valeurs permises non annoncées'],
   'PATCH /agent-requetes/:id': ['variables[].origine.cle : valeurs permises non annoncées'],
   'POST /agents/:agentId/tools/connecteur': ['requeteId : motif non annoncé'],
+  // B10, livraison 7g-3, relecture, voulu : le minimum de la valeur d'un geste dépend de sa sorte (un tag, un caractère ;
+  // une variable, vide permise : elle vide le champ). Un schéma d'outil ne dit pas une borne qui dépend du type : elle est
+  // dite en mots, et l'annoncer à 1 refusait une variable vidée que la route accepte.
+  'PATCH /agents/:agentId/tools/:outilId': ['gestes[].valeur : minLength 1 non annoncé'],
   // B10, livraison 7e-2, voulu : la date annoncée `format: date-time`, l'exemple avec son fuseau dans la description. Les deux
   // motifs de zod (avec et sans secondes) n'apprennent rien de plus au modèle, et la fonction partagée refuse le reste en le
   // disant (« date ISO 8601 attendue, avec son fuseau »).
   'POST /evenements/adresses/:adresseId/rejeu-echecs': ['depuis : motif non annoncé'],
-  // B10, agent IA : la fiche (le cadrage les dit « console seulement »)
-  'PATCH /agents/:agentId': [
-    'contactInconnu : absent de l’outil',
-    'contenu.nom : absent de l’outil',
-    'inactiviteMinutes : absent de l’outil',
-    'label : absent de l’outil',
-    'mentionIa : absent de l’outil',
-  ],
-  // B10, agent IA : la cible et les réglages communs des outils d'agent
-  'POST /agents/:agentId/tools': ['cible : absent de l’outil', 'name : absent de l’outil'],
-  'PATCH /agents/:agentId/tools/:outilId': [
-    'cible : absent de l’outil',
-    'description : absent de l’outil',
-    'enums : absent de l’outil',
-    'gestes : absent de l’outil',
-    'name : absent de l’outil',
-    'nature : absent de l’outil',
-    'nePasUtiliser : absent de l’outil',
-    'outputPaths : absent de l’outil',
-    'title : absent de l’outil',
-  ],
   // B0, bornes annoncées : l'identifiant d'un scénario est un uuid, que l'outil ne dit pas
   'POST /widgets': ['workflowId : motif non annoncé'],
   'PATCH /widgets/:id': ['workflowId : motif non annoncé'],

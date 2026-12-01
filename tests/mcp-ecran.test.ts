@@ -27,7 +27,8 @@ describe('l’écran de ce qu’un outil vient de faire (B0b)', () => {
 
   it('🔴 les paramètres d’un écran sont ceux que lit sa page', () => {
     expect(readFileSync(page('/agents'), 'utf8')).toContain("params.get('id')");
-    expect(readFileSync(page('/agents'), 'utf8')).toMatch(/ONGLETS[^\n]*'connaissance'[^\n]*'outils'/);
+    // `perimetre` : l'onglet où le contact inconnu s'ouvre, que `set_agent_limits` donne en refusant (B10, livraison 7g-2).
+    expect(readFileSync(page('/agents'), 'utf8')).toMatch(/ONGLETS[^\n]*'connaissance'[^\n]*'outils'[^\n]*'perimetre'/);
     expect(readFileSync(page('/workflows'), 'utf8')).toContain("searchParams.get('open')");
     expect(readFileSync(page('/inbox'), 'utf8')).toContain("searchParams.get('c')");
     // La page du oui de mise en ligne (CSM, B2) lit l'identifiant que rend `propose_go_live`.

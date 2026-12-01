@@ -1504,6 +1504,8 @@ export const mcpAgentReglagesInertes: Pick<DepsMcp, 'bibliothequeOutils' | 'hist
     listCatalogue: async () => [], offrablesPour: async () => [],
     rattacher: neDevraitPasEtreAppelee('bibliothequeOutils.rattacher'), detacher: neDevraitPasEtreAppelee('bibliothequeOutils.detacher'),
     activer: neDevraitPasEtreAppelee('bibliothequeOutils.activer'), autonomie: neDevraitPasEtreAppelee('bibliothequeOutils.autonomie'),
+    // Un scénario publié par Claude : aucun outil d'agent ne le vise dans ces montages (relecture de la 7g-3).
+    retirerAutonomieVisant: async () => [],
   },
   historiqueReglages: { lister: async () => [] },
   mentionIa: { get: async () => ({ mentionIaFrequence: null }) as never, setMentionIaFrequence: neDevraitPasEtreAppelee('mentionIa.setMentionIaFrequence') },
@@ -1545,8 +1547,13 @@ export const mcpAppelsInertes: Pick<DepsMcp, 'appelsApi' | 'branchementAppels'> 
     clesDeChamps: async () => [],
     brancheeSurConsentement: async () => false,
   },
+  // Les outils d'un agent (B10, livraison 7g-3, `add_agent_tool` et `update_agent_tool`) : aucun outil posé à lire, et
+  // toute pose ou correction lève.
   branchementAppels: {
-    outils: { ajouterConnecteur: neDevraitPasEtreAppelee('branchementAppels.ajouterConnecteur') } as never,
+    outils: {
+      ajouterConnecteur: neDevraitPasEtreAppelee('branchementAppels.ajouterConnecteur'), listToutes: async () => [],
+      ajouter: neDevraitPasEtreAppelee('branchementAppels.ajouter'), patch: neDevraitPasEtreAppelee('branchementAppels.patch'),
+    } as never,
     requetes: { parId: async () => null },
     sortiesDeLAgent: async () => null,
   },

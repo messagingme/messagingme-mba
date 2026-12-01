@@ -30,6 +30,8 @@ import {
 import {
   creerScenario, lireScenario, remplacerScenario, supprimerScenario, type DepsScenariosApi, type ResultatScenario,
 } from '../workflow/scenarios-api';
+// L'autonomie des outils d'agent qui visent un scénario publié par Claude (B10, livraison 7g-3, relecture).
+import { autonomieApresPublication } from './outil-d-agent';
 
 /**
  * LES SCÉNARIOS DEPUIS CLAUDE (spec `docs/superpowers/specs/2026-11-02-scenarios-api-design.md`) : créer, relire,
@@ -177,7 +179,10 @@ const SCENARIO: ProprieteEntree = {
 };
 
 const PUBLIE = 'Without brouillon, the write PUBLISHES at once: a published scenario writes to nobody until a send '
-  + '(send_scenario_to_contact, launch_campaign, POST /v1/sends) or the default responder (set_default_responder) starts it. '
+  + '(send_scenario_to_contact, launch_campaign, POST /v1/sends), the default responder (set_default_responder) or an AI '
+  + 'agent tool that targets it (a block, a launch, a chained step) starts it. Publishing a new version withdraws the '
+  + 'autonomy of such tools that acted on their own: nobody saw this version, the result names them, and giving it back '
+  + 'stays a click in the console. '
   + 'With brouillon: true, only the DRAFT is written and nothing can start it: propose_go_live (action "publier") then '
   + 'shows it to an administrator, whose click publishes it. Prepare every change for a person that way. '
   + 'A rule added to an AI agent after the write is not wired: it goes to the team until the scenario is replaced.';
@@ -570,9 +575,11 @@ export const OUTILS_SCENARIOS: OutilMcp[] = [
       const ref = texteObligatoire(args, 'scenario', 100);
       const options = optionBrouillon(args);
       const { scenario: _ref, empreinte, brouillon: _b, ...recette } = args;
-      return valeurOuRefus(await remplacerScenario(
+      const vue = valeurOuRefus(await remplacerScenario(
         deps.scenariosApi, tenantId, ref, recette, typeof empreinte === 'string' ? empreinte : undefined, 'mcp', auteur, options,
       ));
+      // 🔴 Publié par Claude, personne ne l'a vu : les outils d'agent autonomes qui le visent perdent leur autonomie (relecture de la 7g-3).
+      return options.brouillon ? vue : { ...vue, ...await autonomieApresPublication(deps.bibliothequeOutils, tenantId, vue.id) };
     },
   },
   {

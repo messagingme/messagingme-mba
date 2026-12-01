@@ -3,7 +3,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { gardeEtendue, type Guard, type PreHandler } from '../auth/middleware';
 import { LabelSourceDejaPris } from '../agent/sources';
-import type { RisqueOutil } from '../agent/catalog';
+import type { AutonomieTombee, OptionsDePatch, RisqueOutil } from '../agent/catalog';
 import type { SourceParam } from '../agent/llm/tool-schema';
 import type { RafraichissementMcp } from '../agent/mcp/rafraichissement';
 import { CHAMPS_CONTACT_AUTORISES, estChampContact } from '../agent/champs-contact';
@@ -70,12 +70,15 @@ export interface McpDep {
   supprimerServeur(tenantId: string, id: string): Promise<'supprime' | 'introuvable' | 'outils_actifs'>;
   /** Les outils importés, pour l'écran. Séparée de la lecture d'import, qui compare et rien de plus. */
   outilsPourEcran(tenantId: string, sourceId: string): Promise<OutilMcpVue[]>;
-  /** Le réglage d'un outil importé. Rend `false` si l'outil n'est pas de cet espace. */
+  /**
+   * Le réglage d'un outil importé. `null` si l'outil n'est pas de cet espace ; sinon chez quels agents il a fait tomber
+   * l'autonomie (montée à irréversible, ou `options.retirerAutonomie` sur un outil irréversible, relecture de la 7g-3).
+   */
   reglerOutil(tenantId: string, outilId: string, patch: {
     params?: Array<{ name: string; source: SourceParam; cle?: string; contactPath?: string; value?: string | number | boolean }>;
     risk?: RisqueOutil;
     nePasUtiliser?: string;
-  }): Promise<boolean>;
+  }, options?: OptionsDePatch): Promise<{ readonly autonomieTombee: readonly AutonomieTombee[] } | null>;
   /**
    * Proposer ou retirer un outil aux agents de l'espace. Retirer est refusé tant qu'un agent l'a : le refus rend
    * leurs noms. `null` = outil introuvable dans cet espace.
@@ -211,9 +214,12 @@ export async function rafraichirServeurMcp(
 /**
  * Le réglage d'un outil importé (la route `PATCH` et `update_mcp_tool`) : la source de chaque paramètre, le risque, et
  * quand ne pas l'appeler. Un clouage désigne un champ qui existe, vérifié ici : sinon le paramètre partirait vide à
- * chaque appel.
+ * chaque appel. `autonomieTombee` : chez quels agents l'écriture a fait tomber l'autonomie (`options.retirerAutonomie`,
+ * que seul `update_mcp_tool` passe) ; la route ne rend que `{ ok: true }`.
  */
-export async function reglerOutilMcp(deps: Pick<AgentMcpRouteDeps, 'mcp' | 'clesDeChamps'>, tenant: string, outilId: string, corps: unknown): Promise<Issue<{ ok: true }>> {
+export async function reglerOutilMcp(
+  deps: Pick<AgentMcpRouteDeps, 'mcp' | 'clesDeChamps'>, tenant: string, outilId: string, corps: unknown, options: OptionsDePatch = {},
+): Promise<Issue<{ ok: true; autonomieTombee: readonly AutonomieTombee[] }>> {
   if (!estUuid(outilId)) return refus(400, IDENTIFIANT_INVALIDE);
   const parse = reglageSchema.safeParse(corps);
   if (!parse.success) return refus(400, 'réglage invalide');
@@ -238,7 +244,8 @@ export async function reglerOutilMcp(deps: Pick<AgentMcpRouteDeps, 'mcp' | 'cles
       if (p.source === 'fixe' && p.value === undefined) return refus(400, `le paramètre « ${p.name} » doit porter une valeur`);
     }
   }
-  return (await deps.mcp.reglerOutil(tenant, outilId, d)) ? { ok: true, valeur: { ok: true } } : refus(404, 'outil introuvable');
+  const fait = await deps.mcp.reglerOutil(tenant, outilId, d, options);
+  return fait ? { ok: true, valeur: { ok: true, autonomieTombee: fait.autonomieTombee } } : refus(404, 'outil introuvable');
 }
 
 /**
@@ -306,7 +313,9 @@ export function registerAgentMcp(
 
   app.patch('/tenants/:tenantId/mcp/outils/:outilId', opts, async (req, reply) => {
     const { outilId } = req.params as { outilId: string };
-    return repondre(reply, await reglerOutilMcp(deps, espaceVerifie(req), outilId, req.body));
+    // L'écran ne lit que `ok` : la route le rend seul, comme avant que l'autonomie tombée se dise à Claude.
+    const r = await reglerOutilMcp(deps, espaceVerifie(req), outilId, req.body);
+    return repondre(reply, r.ok ? { ok: true as const, valeur: { ok: true as const } } : r);
   });
 
   app.put('/tenants/:tenantId/mcp/outils/:outilId/propose', opts, async (req, reply) => {

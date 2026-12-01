@@ -1,6 +1,6 @@
 import type { Pool, PoolClient } from 'pg';
 import { enTransaction } from '../../db/transaction';
-import type { RisqueOutil } from '../catalog';
+import { autonomiesTombees, type AutonomieTombee, type OptionsDePatch, type RisqueOutil } from '../catalog';
 import { verrouillerDefinitions } from '../catalog.pg';
 import { paramsOutil, type SourceParam } from '../llm/tool-schema';
 import type { OutilExistantMcp } from './import';
@@ -321,15 +321,16 @@ export class PgMcpStore {
   }
 
   /** Le réglage d'un outil importé. `origin = 'mcp'` dans le `where` : les paramètres d'un connecteur HTTP
-   *  dérivent de sa requête, et seraient écrasés par une forme que personne n'a validée. */
+   *  dérivent de sa requête, et seraient écrasés par une forme que personne n'a validée. `null` : pas de cet espace ;
+   *  sinon chez quels agents le réglage a fait tomber l'autonomie (`options.retirerAutonomie`, plus bas). */
   async reglerOutil(tenantId: string, outilId: string, patch: {
     params?: Array<{ name: string; source: SourceParam; cle?: string; contactPath?: string; value?: string | number | boolean }>;
     risk?: RisqueOutil;
     nePasUtiliser?: string;
-  }): Promise<boolean> {
+  }, options: OptionsDePatch = {}): Promise<ReglageMcpFait | null> {
     const client = await this.pool.connect();
     try {
-      return await this.reglerAvecClient(client, tenantId, outilId, patch);
+      return await this.reglerAvecClient(client, tenantId, outilId, patch, options);
     } finally {
       client.release();
     }
@@ -340,7 +341,8 @@ export class PgMcpStore {
     tenantId: string,
     outilId: string,
     patch: Parameters<PgMcpStore['reglerOutil']>[2],
-  ): Promise<boolean> {
+    options: OptionsDePatch,
+  ): Promise<ReglageMcpFait | null> {
     /**
      * Les paramètres se fusionnent sur le nom, sans remplacement en bloc : le client règle la source de chaque
      * paramètre, le type, la description et l'énumération viennent du serveur distant.
@@ -349,7 +351,7 @@ export class PgMcpStore {
       `select params from agent_tools where tenant_id = $1 and id = $2 and origin = 'mcp'`,
       [tenantId, outilId],
     );
-    if (lu.rowCount === 0) return false;
+    if (lu.rowCount === 0) return null;
 
     const avant = Array.isArray(lu.rows[0]!.params) ? lu.rows[0]!.params as Array<Record<string, unknown>> : [];
     const reglages = new Map((patch.params ?? []).map((p) => [p.name, p]));
@@ -376,8 +378,11 @@ export class PgMcpStore {
      * outil du catalogue (`catalog.pg.ts`), dans la MÊME instruction que l'écriture : `avant` lit le risque d'avant
      * (toutes les sous-requêtes voient le même instantané), et une seconde requête hors transaction pourrait manquer
      * après la première. `autonome_par` reste, pour l'instruction.
+     * 🔴 Et quand l'appelant RÉÉCRIT un outil irréversible (`retirerAutonomie`, `update_mcp_tool` qui donne quand ne pas
+     * l'appeler, relecture de la 7g-3) : chez TOUS ses agents, dans cette instruction. Vider la garde d'un outil qui agit
+     * seul le laisserait agir sans elle, au nom d'un oui donné quand elle était là. Le `returning` les nomme.
      */
-    const res = await client.query(
+    const res = await client.query<{ tombees: Array<{ cle: string; label: string | null; outil: string }> }>(
       `with avant as (
          select risk from agent_tools where tenant_id = $1 and id = $2 and origin = 'mcp'
        ), maj as (
@@ -387,16 +392,27 @@ export class PgMcpStore {
                 ne_pas_utiliser = coalesce($5, ne_pas_utiliser),
                 updated_at = now()
           where tenant_id = $1 and id = $2 and origin = 'mcp'
-         returning id, risk
+         returning id, risk, name
        ), autonomie as (
          update agent_tool_consommateurs c set autonome = false, updated_at = now()
            from maj, avant
           where c.tenant_id = $1 and c.tool_id = maj.id and c.autonome
-            and maj.risk = 'irreversible' and avant.risk <> 'irreversible'
+            and maj.risk = 'irreversible' and (avant.risk <> 'irreversible' or $6::boolean)
+         returning c.consommateur
        )
-       select id from maj`,
-      [tenantId, outilId, JSON.stringify(apres), patch.risk ?? null, patch.nePasUtiliser ?? null],
+       select coalesce((select jsonb_agg(jsonb_build_object('cle', a.consommateur, 'label', g.label, 'outil', maj.name)
+                                         order by a.consommateur)
+                          from autonomie a
+                          left join agents g on g.tenant_id = $1 and 'agent:' || g.id = a.consommateur), '[]'::jsonb) as tombees
+         from maj`,
+      [tenantId, outilId, JSON.stringify(apres), patch.risk ?? null, patch.nePasUtiliser ?? null, options.retirerAutonomie === true],
     );
-    return (res.rowCount ?? 0) > 0;
+    const r = res.rows[0];
+    return r ? { autonomieTombee: autonomiesTombees(r.tombees) } : null;
   }
+}
+
+/** Un réglage d'outil importé fait : chez quels agents son autonomie est tombée. */
+export interface ReglageMcpFait {
+  readonly autonomieTombee: readonly AutonomieTombee[];
 }

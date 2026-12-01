@@ -119,11 +119,22 @@ export interface PatchAgent {
    * fusion protège les clés que l'appelant ne touche pas, ce verrou celles qu'il touche.
    */
   ficheVersionAttendue?: number;
+  /**
+   * Verrou du contact inconnu (B10, livraison 7g-2, relecture) : fourni, l'écriture n'a lieu que si la valeur en base est
+   * celle que l'appelant a lue. Claude ne fait que resserrer, jugé sur cette lecture : un administrateur qui le referme
+   * entre la lecture et l'écriture ne doit pas être rouvert.
+   */
+  contactInconnuAttendu?: 'aucun_outil' | 'lecture_seule' | 'tous';
 }
 
 /** L'écriture a été refusée parce que la fiche a changé entre la lecture et l'enregistrement. */
 export class FicheAgentPerimee extends Error {
   constructor() { super('la fiche a changé depuis son chargement'); this.name = 'FicheAgentPerimee'; }
+}
+
+/** L'écriture a été refusée parce que le contact inconnu a changé entre la lecture et l'enregistrement. */
+export class ContactInconnuChange extends Error {
+  constructor() { super('le contact inconnu de cet agent a changé entre-temps : relisez-le (get_agent)'); this.name = 'ContactInconnuChange'; }
 }
 
 /**

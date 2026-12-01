@@ -28,7 +28,8 @@ const NOMS = ['create_scenario', 'get_scenario', 'update_scenario', 'delete_scen
 
 function monter() {
   const s = depsScenarios();
-  return { ...s, deps: { scenariosApi: s.d } as unknown as DepsMcp };
+  // Aucun outil d'agent ne vise ces scénarios : une publication n'en fait tomber aucune autonomie (relecture de la 7g-3).
+  return { ...s, deps: { scenariosApi: s.d, bibliothequeOutils: { retirerAutonomieVisant: async () => [] } } as unknown as DepsMcp };
 }
 
 describe('les outils MCP des scénarios', () => {

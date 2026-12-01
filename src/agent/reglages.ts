@@ -99,12 +99,23 @@ export async function ajouterOutilMaison(
 }
 
 /**
- * Les quatre outils qu'un agent tiers peut donner à un agent IA (spec du lot 8a, section 1). 🔴 Ni `envoyer_bloc`
- * (irréversible : il envoie un message hors de la conversation), ni `lancer_scenario` (irréversible, et terminal), ni
- * les outils qui écrivent sur la fiche d'un contact (`poser_tag`, `ecrire_variable`), ni l'autonomie, ni un
- * connecteur : ceux-là restent un geste d'écran. Aucun n'exige de cible, ce que `ajouterOutilMaison` refuserait.
+ * Les quatre outils qu'un agent tiers peut donner ET ACTIVER d'un geste (spec du lot 8a, section 1). Aucun n'exige de
+ * cible, ce que `ajouterOutilMaison` refuserait. Les outils à cible se posent par `OUTILS_A_CIBLE`, inactifs ; une
+ * action par `set_agent_action` ; un connecteur par `attach_connector_call`. 🔴 L'autonomie reste un geste d'écran.
  */
 export const OUTILS_SURS = ['terminer', 'chercher_connaissance', 'lire_contact', 'escalader'] as const;
+
+/**
+ * LES OUTILS À CIBLE QU'UN AGENT TIERS POSE (B10, livraison 7g-3, `add_agent_tool`) : une étiquette, une information sur
+ * la fiche, un bloc, un scénario, des étapes enchaînées, une qualification. Posés par `ajouterOutilMaison`, INACTIFS : les
+ * activer est un second geste (`update_agent_tool`, au nom de la personne), et un outil irréversible (un bloc, un
+ * scénario, un enchaînement qui en porte un) reste refusé à chaque appel tant que son autonomie n'est pas cochée dans la
+ * console. 🔴 Ni « Marquer la conversation urgente » (RC2 : le client l'ajoute à la main), ni l'action
+ * (`set_agent_action`, qui la nomme et tient le plafond de dix par agent).
+ */
+export const OUTILS_A_CIBLE = [
+  'poser_tag', 'ecrire_variable', 'envoyer_bloc', 'lancer_scenario', 'enchainer', 'qualifier_transferer',
+] as const satisfies readonly HandlerACible[];
 
 /** Exportée : l'outil MCP annonce la liste fermée et la borne d'ici. */
 export const saisieDOutilsSurs = z.array(z.enum(OUTILS_SURS)).min(1).max(OUTILS_SURS.length);

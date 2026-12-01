@@ -209,7 +209,9 @@ export const OUTILS_SERVEURS_MCP: OutilMcp[] = [
       + 'risk, and when not to call it. Only the fields provided change, and among the parameters only those listed. A '
       + 'tool an agent already has, enabled or not, only changes its risk and when not to call it from Claude: its '
       + 'parameters decide what goes to the server, and they are set in the console. Its risk only goes up from Claude, '
-      + 'and raising it to irreversible withdraws the agents\' autonomy on it; lowering it is done in the console. A key '
+      + 'and raising it to irreversible withdraws the agents\' autonomy on it; lowering it is done in the console. Giving '
+      + 'ne_pas_utiliser to an irreversible tool withdraws it too, from every agent where it acts on its own (it was given '
+      + 'for the former words): the result names them, and giving it back stays a click in the console. A key '
       + 'never goes through Claude: a fixed value named like a secret is refused, and one set in the console is changed there.',
     annotations: ecriture('Update an imported MCP tool', true, false),
     entree: {
@@ -286,7 +288,17 @@ export const OUTILS_SERVEURS_MCP: OutilMcp[] = [
         throw new RefusOutil(`le risque de « ${outil.name} » ne descend pas depuis Claude (${outil.risk}) : un outil moins risqué `
           + 'se passe d’autonomie, et l’autonomie se donne dans la console ; abaissez-le sur la page Connecteurs MCP', 'forbidden', { action: page() });
       }
-      return ouRefus(await reglerOutilMcp(deps.serveursMcpApi, tenantId, outilId, corps));
+      // 🔴 Quand ne pas l'appeler est la garde d'un outil : la réécrire sur un outil irréversible fait tomber son autonomie
+      // chez tous ses agents, dans l'instruction du réglage (relecture de la 7g-3). Le résultat les nomme.
+      const fait = ouRefus(await reglerOutilMcp(deps.serveursMcpApi, tenantId, outilId, corps, { retirerAutonomie: corps.nePasUtiliser !== undefined }));
+      const chez = fait.autonomieTombee;
+      if (chez.length === 0) return { ok: true };
+      return {
+        ok: true,
+        autonomie_retiree_chez: chez.map((a) => ({ agent_id: a.agentId, label: a.label })),
+        a_savoir: `Son autonomie est retirée chez ${chez.map((a) => a.label ?? a.agentId).join(', ')} : elle avait été donnée pour `
+          + 'l’outil d’avant. Tant qu’elle n’y est pas recochée dans la console (onglet Outils de l’agent), chaque appel de l’outil y est refusé.',
+      };
     },
   },
   {

@@ -164,6 +164,19 @@ describe.skipIf(!url)('plomberie de lecture de l agent (Postgres)', () => {
     expect((await agents.complet(tenantId, a.id))?.contenu.objectif).toBe('second');
   });
 
+  it('🔴 le verrou du contact inconnu : l’écriture n’a lieu que sur la valeur lue (relecture de la 7g-2)', async () => {
+    const a = await agents.create(tenantId, 'itest-contact-inconnu', 'x', 'modele-x');
+    expect((await agents.complet(tenantId, a.id))?.contactInconnu).toBe('lecture_seule');
+    // Un administrateur le ferme entre la lecture (« lecture_seule ») et l'écriture de Claude.
+    await agents.patch(tenantId, a.id, { contactInconnu: 'aucun_outil' });
+    await expect(agents.patch(tenantId, a.id, { contactInconnu: 'lecture_seule', contactInconnuAttendu: 'lecture_seule' }))
+      .rejects.toThrow(/contact inconnu de cet agent a changé/);
+    expect((await agents.complet(tenantId, a.id))?.contactInconnu).toBe('aucun_outil');
+    // Sur la valeur lue, l'écriture passe ; un agent inconnu reste « introuvable », pas un verrou.
+    expect((await agents.patch(tenantId, a.id, { contactInconnu: 'aucun_outil', contactInconnuAttendu: 'aucun_outil' }))?.contactInconnu).toBe('aucun_outil');
+    expect(await agents.patch(tenantId, '00000000-0000-4000-8000-000000000999', { contactInconnu: 'aucun_outil', contactInconnuAttendu: 'tous' })).toBeNull();
+  });
+
   it('🔴 un label DÉJÀ PRIS lève une erreur métier, pas une erreur Postgres brute', async () => {
     // L'index unique de la migration 0086 remontait en 500, dont Cloudflare remplace le corps.
     await agents.create(tenantId, 'itest-doublon', 'x', 'modele-x');

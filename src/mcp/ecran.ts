@@ -69,7 +69,8 @@ export const LISTES = {
  * renvoie à la liste.
  */
 export const ECRANS = {
-  agent: (agentId: unknown, onglet?: 'connaissance' | 'outils'): string => {
+  /** `perimetre` : l'onglet « Périmètre et garde-fous », où le contact inconnu s'ouvre (B10, livraison 7g-2). */
+  agent: (agentId: unknown, onglet?: 'connaissance' | 'outils' | 'perimetre'): string => {
     const a = ident(agentId);
     return a === null ? LISTES.agents : `/agents?id=${a}${onglet === undefined ? '' : `&tab=${onglet}`}`;
   },

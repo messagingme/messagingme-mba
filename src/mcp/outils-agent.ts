@@ -2,11 +2,12 @@ import { ficheOutilMcp } from '../../web/lib/partage/catalogue-mcp';
 import type { BusinessHours } from '../workflow/conditions';
 import type { AnnotationsMcp, DepsMcp, OutilMcp, PersonneMcp, ProprieteEntree } from './outils';
 import { z } from 'zod';
-import { RefusOutil, entierBorne, limiteEntiere, refusDuPlafond, texteObligatoire, valeurOuRefus } from './saisie';
+import { RefusOutil, entierBorne, limiteEntiere, refusDuPlafond, texteObligatoire, valeurOuRefus, type PrecisionsRefus } from './saisie';
+import { corpsRefusFonction } from '../offres/refus';
 import type { AgentComplet, AgentResume } from '../agent/agent-store';
 import {
-  AGENT_INTROUVABLE, BUDGET_CONVERSATION_MAX_MICRO_EUR, MAX_APPELS_OUTILS_AGENT, MAX_LABEL_AGENT, MAX_TOURS_AGENT, MENTIONS_IA,
-  changerStatut, creerAgent, langueDeLaMention, manquesDeLAgent, modifierAgent,
+  AGENT_INTROUVABLE, BUDGET_CONVERSATION_MAX_MICRO_EUR, MAX_APPELS_OUTILS_AGENT, MAX_INACTIVITE_MINUTES, MAX_LABEL_AGENT,
+  MAX_TOURS_AGENT, MENTIONS_IA, changerStatut, creerAgent, langueDeLaMention, manquesDeLAgent, modifierAgent,
   type DepsGestionAgents, type LangueMentionIa,
 } from '../agent/gestion';
 import {
@@ -25,8 +26,9 @@ import { MODELES_CHOISIS, MODELE_AGENT_CLAUDE_CODE, type ModeleProposable } from
 import { MAX_CORPS, MAX_TITRE } from '../agent/scrape';
 import { PAGES_MAX } from '../agent/crawl';
 import {
-  BORNES_ACTION, CODE_CHAMP_ACTION_RE, TYPES_CHAMP_ACTION, handlerMaison, lireCibleOutilAgent, outilMaison,
+  BORNES_ACTION, CODE_CHAMP_ACTION_RE, TYPES_CHAMP_ACTION, handlerMaison, lireCibleOutilAgent, outilExpose, outilMaison,
 } from '../agent/outils-maison';
+import { etatOutil, resumeOutil, vueOutilAgent } from './outil-d-agent';
 import type { OutilComplet } from '../agent/catalog';
 import { PLAFOND_GATEWAY_MIN_DOLLARS, eurosDepuisMicro } from '../agent/devise';
 import type { LigneHistorique } from '../agent/credits';
@@ -42,7 +44,7 @@ import { journaliser } from '../lib/journal';
 import { LIGNES_HISTORIQUE } from '../http/agents';
 import { estUuid } from '../http/scope';
 import { choisirRepondeur, choixDeLAncienneFormeSousLOffre, type ChoixRepondeur, type DepsReglageRepondeur } from '../repondeur/reglage';
-import { ECRANS, LISTES, lire } from './ecran';
+import { ECRANS, LISTES, adresseEcran, lire } from './ecran';
 import {
   DELAI_SCENARIO_HEURES_DEFAUT, DELAI_SCENARIO_HEURES_MAX, DELAI_SCENARIO_HEURES_MIN, MODES_REPONDEUR, estModeRepondeur, modeEffectif,
 } from '../repondeur/mode';
@@ -59,10 +61,10 @@ import {
  * 🔴 Les écritures exigent une PERSONNE (`exigePersonne`) : invisibles derrière une clé d'API, elles ne s'ouvrent
  * qu'avec un jeton OAuth, dont la personne est un admin relu à chaque appel et signe ce qu'elle fait.
  *
- * Ce que Claude ne lit ni ne règle : les plafonds de coût d'un agent, le texte libre de sa mention d'IA (il en lit la
- * langue et choisit l'une des phrases relues, `mention_ia_langue` ; `test_agent` la rend en tête de la réponse, comme le
- * contact la lira), l'autonomie sur une action irréversible, `envoyer_bloc`, les connecteurs, l'assistant de
- * construction de la console (il ferait double emploi).
+ * Ce que Claude ne règle pas : le texte libre de la mention d'IA d'un agent (il en lit la langue et choisit l'une des
+ * phrases relues, `mention_ia_langue` ; `test_agent` la rend en tête de la réponse, comme le contact la lira), l'autonomie
+ * sur une action irréversible (il ne peut que la retirer), le contact inconnu au-delà de ce qu'il est (il ne peut que le
+ * resserrer, B10, livraison 7g-2), l'assistant de construction de la console (il ferait double emploi).
  */
 
 /**
@@ -207,15 +209,67 @@ const BUDGET_MIN_EUR = 0.01;
 
 /**
  * Les limites d'une conversation telles que Claude les lit et les écrit (2026-10-23) : les noms de l'outil, le budget en
- * euros, `null` quand il est au maximum (« sans limite », 0248). Rendues à côté de la vue de l'agent, jamais dedans : la
- * vue que rendent create_agent et update_agent ne change pas.
+ * euros, `null` quand il est au maximum (« sans limite », 0248), l'inactivité et le contact inconnu (B10, livraison
+ * 7g-2). Rendues à côté de la vue de l'agent, jamais dedans : la vue que rendent create_agent et update_agent ne change pas.
  */
-function vueLimites(a: Pick<AgentComplet, 'maxTours' | 'maxAppelsOutils' | 'budgetMicroEur'>): Record<string, unknown> {
+function vueLimites(
+  a: Pick<AgentComplet, 'maxTours' | 'maxAppelsOutils' | 'budgetMicroEur' | 'inactiviteMinutes' | 'contactInconnu'>,
+): Record<string, unknown> {
   return {
     max_turns: a.maxTours,
     max_tool_calls: a.maxAppelsOutils,
     budget_eur: a.budgetMicroEur >= BUDGET_CONVERSATION_MAX_MICRO_EUR ? null : a.budgetMicroEur / 1_000_000,
+    inactivity_minutes: a.inactiviteMinutes,
+    unknown_contact: a.contactInconnu,
   };
+}
+
+/**
+ * 🔴 LE CONTACT INCONNU NE FAIT QUE SE RESSERRER DEPUIS CLAUDE (B10, livraison 7g-2, décision Q3 du cadrage de la 7g) :
+ * « tous » ouvre les outils d'écriture d'un agent à une personne qu'il ne connaît pas, et une consigne glissée dans un
+ * message que Claude lit ne doit pas pouvoir l'obtenir, ni rouvrir les outils de lecture qu'un administrateur a fermés.
+ * Du plus fermé au plus ouvert ; une valeur de plus en base ferait échouer la compilation ici.
+ */
+const OUVERTURE_CONTACT_INCONNU: Readonly<Record<AgentComplet['contactInconnu'], number>> = { aucun_outil: 0, lecture_seule: 1, tous: 2 };
+const CONTACTS_INCONNUS_DE_CLAUDE = ['aucun_outil', 'lecture_seule'] as const;
+
+/**
+ * Où s'ouvre le contact inconnu, pour un refus : l'onglet de l'agent dans la console ; sans console (la formule Free,
+ * `MODULES_OUVERTS_AU_FREE`), aucun lien vers une page fermée, mais la formule qui l'ouvre (relecture de la 7g-2).
+ */
+async function ouSOuvreLeContactInconnu(deps: DepsMcp, tenantId: string, agentId: string): Promise<{ phrase: string; precisions: PrecisionsRefus }> {
+  if ((await deps.offres.offreDe(tenantId)).droits.fonctions.has('console')) {
+    return { phrase: 'se règle dans la console, onglet Périmètre et garde-fous de l’agent', precisions: { action: adresseEcran(ECRANS.agent(agentId, 'perimetre')) } };
+  }
+  const plan = corpsRefusFonction('console');
+  return {
+    phrase: 'se règle dans la console, que la formule Free n’ouvre pas : la formule Pro l’ouvre',
+    precisions: { cause: plan.code, action: plan.upgradeUrl },
+  };
+}
+
+/**
+ * Le contact inconnu demandé, s'il ne fait que resserrer celui de l'agent, avec celui qui a été lu (le verrou de
+ * l'écriture : un administrateur qui le change entre-temps fait refuser l'écriture, relecture de la 7g-2) ; sinon un refus
+ * qui dit où il s'ouvre.
+ */
+async function contactInconnuResserre(
+  deps: DepsMcp, tenantId: string, agentId: string, valeur: unknown,
+): Promise<{ valeur: AgentComplet['contactInconnu']; lu: AgentComplet['contactInconnu'] }> {
+  const v = CONTACTS_INCONNUS_DE_CLAUDE.find((c) => c === valeur);
+  if (v === undefined) {
+    const ou = await ouSOuvreLeContactInconnu(deps, tenantId, agentId);
+    throw new RefusOutil(`unknown_contact : ${CONTACTS_INCONNUS_DE_CLAUDE.join(' ou ')}. « tous » (tous les outils, écriture comprise, `
+      + `pour une personne inconnue) ${ou.phrase}.`, 'invalid_args', ou.precisions);
+  }
+  const agent = estUuid(agentId) ? await deps.agentIa.gestion.agents.complet(tenantId, agentId) : null;
+  if (!agent) throw new RefusOutil(AGENT_INTROUVABLE, 'not_found');
+  if (OUVERTURE_CONTACT_INCONNU[v] > OUVERTURE_CONTACT_INCONNU[agent.contactInconnu]) {
+    const ou = await ouSOuvreLeContactInconnu(deps, tenantId, agentId);
+    throw new RefusOutil(`unknown_contact : depuis Claude, le contact inconnu ne fait que se resserrer, et cet agent est à `
+      + `« ${agent.contactInconnu} ». L’ouvrir à « ${v} » ${ou.phrase}.`, 'invalid_args', ou.precisions);
+  }
+  return { valeur: v, lu: agent.contactInconnu };
 }
 
 /** Le budget en micro-euros : `null` vaut « sans limite » (le maximum de la fiche). */
@@ -261,16 +315,18 @@ function langueSaisie(args: Record<string, unknown>): LangueMentionIa | undefine
 
 /**
  * Les champs de la fiche que `update_agent` écrit, et rien d'autre (spec, section 1). 🔴 `modifierAgent` est la porte
- * de l'administrateur : elle accepte aussi les plafonds, la mention d'IA, le libellé et le statut. Le filtre vit ici,
- * et une clé hors de la liste est REFUSÉE, pas ignorée : un modèle qui croirait avoir relevé un plafond l'annoncerait.
+ * de l'administrateur : elle accepte aussi les plafonds, la mention d'IA et le statut. Le filtre vit ici, et une clé hors
+ * de la liste est REFUSÉE, pas ignorée : un modèle qui croirait avoir relevé un plafond l'annoncerait. Le nom que
+ * l'agent se donne et son libellé y sont entrés à la livraison 7g-2 (B10) : ils ne touchent ni un plafond, ni la phrase
+ * qui annonce une IA.
  */
-const CHAMPS_FICHE_MCP = ['objectif', 'ton', 'personnalite', 'reglesTransfert', 'sorties'] as const satisfies ReadonlyArray<keyof FicheAgentContenu>;
-const CLES_UPDATE_AGENT: ReadonlySet<string> = new Set(['agent_id', ...CHAMPS_FICHE_MCP, 'modele', 'fiche_version', 'mention_ia_langue']);
+const CHAMPS_FICHE_MCP = ['nom', 'objectif', 'ton', 'personnalite', 'reglesTransfert', 'sorties'] as const satisfies ReadonlyArray<keyof FicheAgentContenu>;
+const CLES_UPDATE_AGENT: ReadonlySet<string> = new Set(['agent_id', 'label', ...CHAMPS_FICHE_MCP, 'modele', 'fiche_version', 'mention_ia_langue']);
 /** Le refus d'une clé hors de la liste, qui dit où elle se règle : celui du serveur (`phraseClesInconnues`) et de l'outil. */
 const champsNonModifiables = (interdites: readonly string[]): string =>
-  `champ non modifiable par cet outil : ${interdites.join(', ')}. Le libellé et une mention d’IA en texte libre se `
-  + 'règlent dans la console (mention_ia_langue choisit une phrase relue), les limites d’une conversation par '
-  + 'set_agent_limits, le statut par activate_agent.';
+  `champ non modifiable par cet outil : ${interdites.join(', ')}. Une mention d’IA en texte libre se règle dans la `
+  + 'console (mention_ia_langue choisit une phrase relue), les limites d’une conversation, l’inactivité et le contact '
+  + 'inconnu par set_agent_limits, le statut par activate_agent.';
 
 /**
  * La description et le schéma de `buy_credit` pour des offres données, la plus petite en tête : toutes dans le
@@ -379,26 +435,53 @@ export const OUTILS_AGENT: OutilMcp[] = [
     ...ficheOutilMcp('get_agent'),
     fonction: null,
     description:
-      'An AI agent: its profile (objective, tone, personality, handover rules, stop rules), its model and its profile '
-      + 'version (fiche_version, to pass back to update_agent), what the workspace\'s agents can promise about team '
-      + 'availability (transfer_mode), its built-in tools and the number of its connectors, its number of knowledge '
-      + 'entries, what is missing before its activation (manques) and the warnings that do not block, and the offered '
-      + 'models with their price in euros per million tokens, commission included. Its actions (set_agent_action) are '
-      + 'in actions, with their action_id, instruction (consigne) and fields (champs).',
+      'An AI agent: its label (the console name, label) and its profile (fiche: the name it gives itself, objective, '
+      + 'tone, personality, stop rules), its model and its profile version (fiche_version, to pass back to update_agent), '
+      + 'the limits of a conversation (limites, set_agent_limits sets them), what the workspace\'s agents can promise '
+      + 'about team availability (transfer_mode), its number of knowledge entries, what is missing before its activation '
+      + '(manques) and the warnings that do not block, and the offered models with their price in euros per million '
+      + 'tokens, commission included. Its tools, as its Tools tab lists them: outils (built-in tools, by their code), '
+      + 'actions (set_agent_action: action_id, instruction consigne, fields champs) and outils_connecteurs (connector calls '
+      + 'and MCP server tools, by their origine), each with its id, nom (the name the model calls), titre, actif, risque, '
+      + 'autonome (it acts on its own on an irreversible action, checked in the console) and inappelable (why a call would '
+      + 'be refused, null when it can be called). With tool_id, that tool alone, in full, as add_agent_tool and '
+      + 'update_agent_tool return it: its target (cible, as those tools take it; null: unreadable, the model does not see '
+      + 'the tool), description and ne_pas_utiliser (when the agent calls it, and when not), gestes (what the platform does '
+      + 'itself at each call), for a connector call nature and champs_lus (what the agent does with the answer, the fields '
+      + 'it reads), and vu_par_le_modele (what the model reads of it once enabled, its full description and its parameters; '
+      + 'null: the model sees nothing of it, a stop tool without stop rules for instance).',
     annotations: lecture('Read an AI agent'),
-    entree: { type: 'object', properties: { agent_id: AGENT_ID }, required: ['agent_id'] },
+    entree: {
+      type: 'object',
+      properties: {
+        agent_id: AGENT_ID,
+        tool_id: {
+          type: 'string', format: 'uuid', minLength: 1, maxLength: 100,
+          description: 'One tool of the agent (its id in outils, actions or outils_connecteurs): that tool alone, in full.',
+        },
+      },
+      required: ['agent_id'],
+    },
     async executer(deps, tenantId, args) {
       const id = texteObligatoire(args, 'agent_id', 100);
       const ia = deps.agentIa;
       const agent = estUuid(id) ? await ia.gestion.agents.complet(tenantId, id) : null;
       if (!agent) throw new RefusOutil(AGENT_INTROUVABLE, 'not_found');
+      // UN outil en entier, et ce que le modèle en voit, dérivé des règles d'arrêt de la fiche comme dans l'onglet Outils
+      // (`GET .../tools`, B10, livraison 7g-2) : la vue de chaque outil d'un agent chargé dépassait ce qu'un client MCP
+      // accepte d'une réponse (`vueOutilAgent`).
+      if (args.tool_id !== undefined) {
+        const outilId = texteObligatoire(args, 'tool_id', 100);
+        const o = (await ia.outils.listToutes(tenantId, id)).find((x) => x.id === outilId);
+        if (!o) throw new RefusOutil('outil introuvable sur cet agent (get_agent sans tool_id les liste)', 'not_found');
+        return { agent_id: id, outil: vueOutilAgent(o, outilExpose(o, agent.contenu.sorties)) };
+      }
       const [outils, lint, modeles, reglages] = await Promise.all([
         ia.outils.listToutes(tenantId, id),
         manquesDeLAgent(ia.gestion, tenantId, id),
         ia.gestion.modelesProposes(tenantId),
         ia.reglages.get(tenantId),
       ]);
-      // Les outils maison par leur code ; les connecteurs sont seulement comptés (Claude ne les règle pas).
       const maison = outils.filter((o) => handlerMaison(o) !== '');
       const estAction = (o: OutilComplet): boolean => handlerMaison(o) === 'declencher_action';
       return {
@@ -406,13 +489,13 @@ export const OUTILS_AGENT: OutilMcp[] = [
         limites: vueLimites(agent),
         // Le mode de CET agent, sinon celui de l'espace, sinon le défaut : celui que son tour applique (`lireContexteAgentComplet`).
         transfer_mode: agent.transfertMode ?? reglages.agentTransfertMode ?? MODE_TRANSFERT_DEFAUT,
-        // L'identifiant de chaque outil : `update_agent_tool` l'active ou le désactive (B10, livraison 3a).
-        outils: maison.filter((o) => !estAction(o)).map((o) => ({ id: o.id, code: handlerMaison(o), nom: o.name, titre: o.title, actif: o.actif })),
+        // Chaque outil par son identifiant, que `update_agent_tool` règle (B10, livraison 3a), et son état (7g-2).
+        outils: maison.filter((o) => !estAction(o)).map(resumeOutil),
         // Les actions à part, avec leur cible : c'est ce que set_agent_action modifie.
-        actions: maison.filter(estAction).map(vueAction),
+        actions: maison.filter(estAction).map((o) => ({ ...vueAction(o), ...etatOutil(o) })),
         connecteurs: outils.length - maison.length,
-        // Les appels de connecteur et les outils MCP de l'agent, par leur identifiant (B10, livraison 3a).
-        outils_connecteurs: outils.filter((o) => handlerMaison(o) === '').map((o) => ({ id: o.id, nom: o.name, titre: o.title, actif: o.actif })),
+        // Les appels de connecteur et les outils MCP de l'agent, par leur identifiant (B10, livraison 3a), et leur état.
+        outils_connecteurs: outils.filter((o) => handlerMaison(o) === '').map(resumeOutil),
         fiches_connaissance: lint?.etat.fichesConnaissance ?? null,
         manques: lint?.manques ?? null,
         avertissements: lint?.avertissements ?? null,
@@ -457,23 +540,37 @@ export const OUTILS_AGENT: OutilMcp[] = [
     ...ficheOutilMcp('update_agent'),
     fonction: null,
     description:
-      'Edits an AI agent\'s profile: objective, tone, personality, handover rules (when to hand over to a human), stop '
-      + 'rules (sorties) and model (closed list, prices in get_agent). Only the fields provided change, but sorties is '
+      'Edits an AI agent: its label (its name in the console) and its profile, the name it gives itself in the '
+      + 'conversation (nom), objective, tone, personality, handover rules (when to hand over to a human), stop rules '
+      + '(sorties) and model (closed list, prices in get_agent). Only the fields provided change, but sorties is '
       + 'REPLACED as a whole: the call carries the full list, with unique codes. fiche_version (read by get_agent) makes '
       + 'the write refused if the profile changed in the meantime. On an active agent, an update that would make it '
       + 'incomplete (objective emptied) is refused, with what it would introduce: '
       + 'the way forward is a completed profile, or the person\'s decision, rather than deactivating the agent. '
       + DESACTIVER_SUR_DEMANDE + ' The update goes to production at once (an active agent has no draft version), and it '
       + 'is logged under the signed-in person\'s name. mention_ia_langue chooses the AI disclosure among reviewed phrases '
-      + '(get_agent tells the current one, personnalisee for a text written in the console). The label and a free-text AI '
-      + 'disclosure are set only in the console; the conversation limits, through set_agent_limits; the status, through '
-      + 'activate_agent.',
+      + '(get_agent tells the current one, personnalisee for a text written in the console). A free-text AI disclosure is '
+      + 'set only in the console; the conversation limits, inactivity and the unknown contact, through set_agent_limits; '
+      + 'the status, through activate_agent.',
     // Elle remplace les champs fournis, `sorties` en entier.
     annotations: ecriture('Edit an AI agent', true, false),
     entree: {
       type: 'object',
       properties: {
         agent_id: AGENT_ID,
+        // Le libellé de la console (B10, livraison 7g-2). Les blocs Agent des scénarios en gardent une COPIE
+        // (`data.agentLabel`, posée au choix de l'agent dans l'éditeur ou par une recette), que rien ne met à jour : le
+        // bloc garde l'ancien nom à l'écran, et répond toujours, il désigne l'agent par son identifiant.
+        label: {
+          type: 'string', minLength: 1, maxLength: MAX_LABEL_AGENT,
+          description: 'The agent\'s name in the console, unique in the workspace (a label already taken is refused); the '
+            + 'contact never sees it. The AI Agent blocks of existing scenarios keep showing the former label until the '
+            + 'agent is chosen again in the block, and keep answering: they name the agent by its id.',
+        },
+        nom: {
+          type: 'string', maxLength: BORNES_FICHE.nom,
+          description: 'The name the agent gives itself in the conversation; empty, it gives none.',
+        },
         objectif: {
           type: 'string', maxLength: BORNES_FICHE.objectif,
           description: 'What the agent is there to do, in a few sentences. This field weighs the most on its answers.',
@@ -536,13 +633,14 @@ export const OUTILS_AGENT: OutilMcp[] = [
       // La saisie de la console, telle quelle : les bornes et le contrôle de complétude sont ceux de `modifierAgent`, qui
       // signe aussi le changement de mention dans le journal (`agent.mention_modifiee`).
       const corps = {
+        ...(args.label !== undefined ? { label: args.label } : {}),
         ...(Object.keys(contenu).length > 0 ? { contenu } : {}),
         ...(args.modele !== undefined ? { modele: args.modele } : {}),
         ...(langue !== undefined ? { mentionIa: MENTIONS_IA[langue] } : {}),
         ...(args.fiche_version !== undefined ? { ficheVersionAttendue: args.fiche_version } : {}),
       };
       const auteur = { userId: signataire(personne), origine: 'mcp' as const };
-      const aEcrire = Object.keys(contenu).length > 0 || args.modele !== undefined || langue !== undefined;
+      const aEcrire = args.label !== undefined || Object.keys(contenu).length > 0 || args.modele !== undefined || langue !== undefined;
       // La fiche d'abord : un refus (verrou de version, complétude) ne doit pas laisser l'outil déjà réécrit derrière lui.
       const ecrit = aEcrire ? valeurOuRefus(await modifierAgent(deps.agentIa.gestion, tenantId, id, corps, auteur)) : null;
       if (args.reglesTransfert !== undefined) {
@@ -562,9 +660,12 @@ export const OUTILS_AGENT: OutilMcp[] = [
       + 'knowledge search or a tool (max_tool_calls), and the AI credit it may spend, in euros, commission included '
       + `(budget_eur, null for no credit limit). Defaults: ${MAX_TOURS_AGENT} answers, ${MAX_APPELS_OUTILS_AGENT} actions and no credit `
       + 'limit, the prepaid balance being the real limit. The first limit reached makes the agent leave through its '
-      + '"Plafond atteint" (cap reached) exit, which hands the conversation to the team. Only the limits provided change. '
-      + 'Change them only at the explicit request of the person, never to get around a refusal: the change applies at '
-      + "once to the agent's conversations and is logged under the signed-in person's name. get_agent reads them (limites).",
+      + '"Plafond atteint" (cap reached) exit, which hands the conversation to the team. Also the minutes without a reply '
+      + 'from the contact after which the journey takes the conversation back (inactivity_minutes), and what the agent may '
+      + 'do when it does not know whom it talks to (unknown_contact), which this tool only tightens. Only the limits '
+      + 'provided change. Change them only at the explicit request of the person, never to get around a refusal: the '
+      + "change applies at once to the agent's conversations and is logged under the signed-in person's name. get_agent "
+      + 'reads them (limites).',
     // Elle remplace les limites fournies ; la rejouer ne change rien.
     annotations: ecriture("Set the limits of an AI agent's conversations", true, false),
     entree: {
@@ -583,6 +684,18 @@ export const OUTILS_AGENT: OutilMcp[] = [
           type: ['number', 'null'], minimum: BUDGET_MIN_EUR, maximum: BUDGET_CONVERSATION_MAX_MICRO_EUR / 1_000_000,
           description: 'The AI credit one conversation may spend, in euros, commission included; null for no credit limit.',
         },
+        inactivity_minutes: {
+          type: 'integer', minimum: 1, maximum: MAX_INACTIVITE_MINUTES,
+          description: 'The minutes without a reply from the contact after which the agent leaves through its no-reply '
+            + 'exit and the journey takes the conversation back.',
+        },
+        unknown_contact: {
+          type: 'string', enum: [...CONTACTS_INCONNUS_DE_CLAUDE],
+          description: 'What the agent may do when it does not know whom it talks to (a contact unknown to the mini-CRM): '
+            + 'aucun_outil, no tool; lecture_seule, read tools only (the default of a new agent). This tool only tightens: '
+            + 'a value that opens more than the current one, and tous (every tool, writes included, for an unknown person), '
+            + 'are set in the console (Scope and guardrails tab of the agent).',
+        },
       },
       required: ['agent_id'],
       additionalProperties: false,
@@ -590,19 +703,28 @@ export const OUTILS_AGENT: OutilMcp[] = [
     ecran: (args) => ECRANS.agent(args.agent_id),
     async executer(deps, tenantId, args, personne) {
       const id = texteObligatoire(args, 'agent_id', 100);
+      const resserre = args.unknown_contact === undefined ? undefined : await contactInconnuResserre(deps, tenantId, id, args.unknown_contact);
+      const contactInconnu = resserre?.valeur;
       const corps = {
         ...(args.max_turns !== undefined ? { maxTours: limiteEntiere(args.max_turns, 'max_turns', 1, MAX_TOURS_AGENT) } : {}),
         ...(args.max_tool_calls !== undefined
           ? { maxAppelsOutils: limiteEntiere(args.max_tool_calls, 'max_tool_calls', 0, MAX_APPELS_OUTILS_AGENT) }
           : {}),
         ...(args.budget_eur !== undefined ? { budgetMicroEur: budgetEnMicro(args.budget_eur) } : {}),
+        ...(args.inactivity_minutes !== undefined
+          ? { inactiviteMinutes: limiteEntiere(args.inactivity_minutes, 'inactivity_minutes', 1, MAX_INACTIVITE_MINUTES) }
+          : {}),
+        ...(contactInconnu !== undefined ? { contactInconnu } : {}),
       };
       if (Object.keys(corps).length === 0) {
-        throw new RefusOutil('au moins une limite à régler : max_turns, max_tool_calls ou budget_eur', 'invalid_args');
+        throw new RefusOutil('au moins une limite à régler : max_turns, max_tool_calls, budget_eur, inactivity_minutes ou unknown_contact', 'invalid_args');
       }
-      // La porte de la console : ses bornes, et la ligne d'historique signée de la personne (`fiche_agent`).
+      // La porte de la console : ses bornes, et la ligne d'historique signée de la personne (`fiche_agent`). 🔴 Le contact
+      // inconnu s'écrit SUR la valeur lue (relecture de la 7g-2) : un administrateur qui l'a fermé entre-temps fait refuser
+      // l'écriture, plutôt que Claude ne la rouvre.
       const auteur = { userId: signataire(personne), origine: 'mcp' as const };
-      const agent = valeurOuRefus(await modifierAgent(deps.agentIa.gestion, tenantId, id, corps, auteur));
+      const verrou = resserre ? { contactInconnuAttendu: resserre.lu } : {};
+      const agent = valeurOuRefus(await modifierAgent(deps.agentIa.gestion, tenantId, id, corps, auteur, verrou));
       return { agent_id: agent.id, limites: vueLimites(agent) };
     },
   },
@@ -613,8 +735,9 @@ export const OUTILS_AGENT: OutilMcp[] = [
       'Adds to an AI agent and enables, under the signed-in person\'s name, built-in tools among: '
       + `${OUTILS_SURS.map((c) => `${c} (${outilMaison(c)?.titre.en ?? c})`).join(', ')}. A tool already added is not `
       + 'recreated and a tool already enabled stays so: nothing is removed. A filled knowledge base is only used if '
-      + 'chercher_connaissance is enabled. The other tools (sending a block, writing to a contact record, connectors) '
-      + 'and autonomy are set in the console.',
+      + 'chercher_connaissance is enabled. A built-in tool that acts on a target (a tag, a contact field, a block, a '
+      + 'scenario, chained steps, a qualification) is added by add_agent_tool, disabled; an action by set_agent_action; '
+      + 'a connector call by attach_connector_call. Autonomy is set in the console.',
     // Idempotente : elle ajoute et active, ne retire rien.
     annotations: ecriture('Give an AI agent its tools', true, false),
     entree: {

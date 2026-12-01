@@ -1878,6 +1878,16 @@ dessous, et ne redescend jamais les autres (rien ne distingue un risque dérivé
 🔴 Une montée qui rend un outil IRRÉVERSIBLE fait tomber son autonomie, dans la même transaction (`autonome = false`
 sur `agent_tool_consommateurs`, `autonome_par` gardé pour l'instruction) : le oui avait été donné pour une écriture,
 et l'exécuteur ne lit l'autonomie que sur un outil irréversible. Même règle que le rafraîchissement MCP.
+🔴 Recibler ou réécrire DEPUIS CLAUDE un outil irréversible qui agit seul (B10, livraison 7g-3 : son nom, sa description,
+quand ne pas l'appeler, ses gestes, sa cible, sa nature, ses champs lus ; pas son titre, que le modèle ne voit pas) lui
+retire son autonomie dans l'écriture même de la correction : l'option `retirerAutonomie` de
+`PgToolCatalog.patchConsommateur`, que seul Claude passe, dans sa CTE `autonomie`, chez TOUS les agents de l'outil (les
+mots d'un connecteur ou d'un outil MCP sont ceux de chaque agent qui s'en sert), que le `returning` nomme ; la correction
+est jugée en entier avant la première écriture, donc une saisie refusée ne retire rien. La même option dans la CTE de
+`reglerOutilMcp` (`update_mcp_tool` qui réécrit quand ne pas appeler un outil MCP irréversible). Un scénario que Claude
+publie sans brouillon fait tomber l'autonomie des outils qui le visent (un bloc, un lancement, une étape
+d'enchaînement : `retirerAutonomieVisant`), juste APRÈS la publication et hors de sa transaction : un appel d'agent
+tombé entre les deux agirait encore seul. La route de la console ne passe jamais l'option.
 ⚠️ Un connecteur irréversible, né sur un DELETE ou monté par un changement de méthode, est refusé à chaque appel d'un
 agent IA (étape 2 de l'exécuteur) tant que l'autonomie n'est pas cochée : depuis RC4, sa ligne le dit, et « Modifier »
 offre la case.

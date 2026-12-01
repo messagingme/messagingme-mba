@@ -30,6 +30,8 @@ import { OUTILS_SUPPRESSION } from '../src/mcp/outils-suppression';
 import { descriptionBuyCredit, saisieBuyCredit, type DepsAgentMcp } from '../src/mcp/outils-agent';
 import { MESSAGE_OPERATIONS_LOURDES } from '../src/auth/plafond-partage';
 import type { AgentComplet, AgentResume, PatchAgent } from '../src/agent/agent-store';
+import { ContactInconnuChange, LabelAgentDejaPris } from '../src/agent/agent-store';
+import type { OutilsAgentDep } from '../src/http/agent-tools';
 import { ficheVide, fichePatchSchema } from '../src/agent/fiche';
 import { MENTIONS_IA, langueDeLaMention, saisieDeCreation, saisieDeModification } from '../src/agent/gestion';
 import { CreditInsuffisantPourCle } from '../src/agent/provisionner-cle';
@@ -185,14 +187,22 @@ interface Options {
   fiches?: FicheConnaissance[];
   /** La mention d'IA de l'agent : la phrase française relue par défaut. */
   mentionIa?: string;
+  /** Ce que l'agent fait pour un contact inconnu : « lecture_seule » par défaut, comme un agent neuf (B10, livraison 7g-2). */
+  contactInconnu?: AgentComplet['contactInconnu'];
+  /** Un administrateur change le contact inconnu juste après la PREMIÈRE lecture de l'agent (la course de la relecture de la 7g-2). */
+  contactInconnuChangeApresLecture?: AgentComplet['contactInconnu'];
 }
 
+/** Un libellé déjà porté par un autre agent de l'espace : l'index unique refuse (B10, livraison 7g-2). */
+const LABEL_PRIS = 'Accueil';
+
 function monter(o: Options & { usage?: GardeUsageMemoire } = {}) {
+  let course = o.contactInconnuChangeApresLecture;
   let agent: AgentComplet = {
     id: AG, label: 'Conseiller', status: o.statut ?? 'draft',
     mentionIa: o.mentionIa ?? 'Vous échangez avec un assistant automatique.', modele: 'modele-config',
     maxTours: 8, maxAppelsOutils: 12, budgetMicroEur: 30_000, inactiviteMinutes: 30,
-    contactInconnu: 'lecture_seule', transfertMode: null, contenu: FICHE_COMPLETE, ficheVersion: 4,
+    contactInconnu: o.contactInconnu ?? 'lecture_seule', transfertMode: null, contenu: FICHE_COMPLETE, ficheVersion: 4,
   };
   const cap = {
     lectures: [] as string[],
@@ -238,15 +248,23 @@ function monter(o: Options & { usage?: GardeUsageMemoire } = {}) {
         cap.lectures.push(t);
         return t === 't1' ? [{ id: AG, label: agent.label, status: agent.status, sorties: agent.contenu.sorties, modele: agent.modele }] : [];
       },
-      complet: async (t, id) => (t === 't1' && id === AG ? agent : null),
+      complet: async (t, id) => {
+        if (t !== 't1' || id !== AG) return null;
+        const lu = agent;
+        if (course !== undefined) { agent = { ...agent, contactInconnu: course }; course = undefined; }
+        return lu;
+      },
       create: async (t, label, mentionIa, modele) => {
         cap.creations.push({ tenant: t, label, modele });
         return { ...agent, id: AG_NEUF, label, status: 'draft', mentionIa, modele, contenu: ficheVide(), ficheVersion: 1 };
       },
       patch: async (t, id, patch) => {
         if (t !== 't1' || id !== AG) return null;
+        if (patch.label === LABEL_PRIS) throw new LabelAgentDejaPris();
+        // Comme la base : le verrou du contact inconnu mord quand la valeur a changé depuis la lecture.
+        if (patch.contactInconnuAttendu !== undefined && agent.contactInconnu !== patch.contactInconnuAttendu) throw new ContactInconnuChange();
         cap.patches.push({ tenant: t, patch });
-        const { contenu, ficheVersionAttendue: _v, ...colonnes } = patch;
+        const { contenu, ficheVersionAttendue: _v, contactInconnuAttendu: _c, ...colonnes } = patch;
         agent = { ...agent, ...colonnes, contenu: { ...agent.contenu, ...(contenu ?? {}) }, ficheVersion: agent.ficheVersion + (contenu ? 1 : 0) };
         return agent;
       },
@@ -468,6 +486,13 @@ function monter(o: Options & { usage?: GardeUsageMemoire } = {}) {
     ...mcpEtiquettesInertes,
     ...mcpWidgetsInertes,
     agentIa,
+    // Le câblage de l'onglet Outils (B10, livraison 7g-3, `add_agent_tool`) : le MÊME faux catalogue que l'agent, les règles
+    // d'arrêt de sa fiche.
+    branchementAppels: {
+      outils: agentIa.outils as unknown as OutilsAgentDep,
+      requetes: { parId: async () => null },
+      sortiesDeLAgent: async (t, id) => (t === 't1' && id === AG ? agent.contenu.sorties : null),
+    },
   };
   const aucunCompte: UserAuthStore = { findIdentity: async (): Promise<EmailIdentity | null> => null };
   const server = buildServer({
@@ -572,6 +597,8 @@ const ARGS: Record<string, Record<string, unknown>> = {
   buy_credit: { offre: 'refill_50' },
   // Les réglages de l'agent IA (B10, livraison 3a) : leurs écritures exigent une personne, comme les autres.
   update_agent_tool: { agent_id: AG, tool_id: '66666666-6666-4666-8666-666666666666', enabled: true },
+  // Poser un outil à cible (B10, livraison 7g-3), au nom d'une personne comme set_agent_tools.
+  add_agent_tool: { agent_id: AG, outil: 'poser_tag', cible: { tag: 'vip' } },
   set_ai_disclosure: { frequency: 'session' },
   update_knowledge: { agent_id: AG, fiche_id: '44444444-4444-4444-8444-444444444444', titre: 'Horaires' },
   delete_agent: { agent_id: AG },
@@ -606,7 +633,7 @@ const ARGS: Record<string, Record<string, unknown>> = {
 const touche = (cap: ReturnType<typeof monter>['cap']) => Object.entries(cap).filter(([, v]) => v.length > 0).map(([k]) => k);
 
 describe('🔴 la personne requise : une clé d’API ne voit ni n’appelle les outils qui écrivent au nom de quelqu’un', () => {
-  it('quarante-quatre outils : quatre lectures sans personne, quarante outils qui l’exigent (le répondeur, les horaires, les actions, les limites, les réglages de 3a, la suppression, les systèmes connectés, leurs appels et les serveurs MCP compris)', () => {
+  it('quarante-cinq outils : quatre lectures sans personne, quarante et un outils qui l’exigent (le répondeur, les horaires, les actions, les limites, les réglages de 3a, la pose d’un outil à cible, la suppression, les systèmes connectés, leurs appels et les serveurs MCP compris)', () => {
     const agent = OUTILS.filter((o) => Object.hasOwn(ARGS, o.nom));
     expect(agent.map((o) => o.nom).sort()).toEqual(Object.keys(ARGS).sort());
     expect(agent.filter((o) => o.exigePersonne !== true).map((o) => o.nom).sort())
@@ -751,9 +778,9 @@ describe('les outils de l’agent appellent les fonctions de la console, dans l�
     await server.close();
   });
 
-  it('🔴 update_agent REFUSE ce que la spec ne lui ouvre pas (plafonds, mention d’IA, libellé, statut, nom), et n’écrit rien', async () => {
+  it('🔴 update_agent REFUSE ce que la spec ne lui ouvre pas (plafonds, mention d’IA en texte libre, statut, fiche brute), et n’écrit rien', async () => {
     const { server, cap } = monter();
-    for (const interdit of [{ maxTours: 20 }, { budgetMicroEur: 100_000_000 }, { mentionIa: 'x' }, { label: 'y' }, { status: 'active' }, { nom: 'Léa' }, { contenu: { objectif: 'z' } }]) {
+    for (const interdit of [{ maxTours: 20 }, { budgetMicroEur: 100_000_000 }, { mentionIa: 'x' }, { status: 'active' }, { contenu: { objectif: 'z' } }, { contactInconnu: 'tous' }]) {
       const r = await appeler(server, JETON.brut, 'update_agent', { agent_id: AG, ...interdit });
       expect(r.isError, JSON.stringify(interdit)).toBe(true);
       expect(r.texte, JSON.stringify(interdit)).toContain(`champ non modifiable par cet outil : ${Object.keys(interdit)[0]}`);
@@ -761,6 +788,36 @@ describe('les outils de l’agent appellent les fonctions de la console, dans l�
       expect(r.texte, JSON.stringify(interdit)).toContain('set_agent_limits');
     }
     expect(cap.patches).toEqual([]);
+    await server.close();
+  });
+
+  it('🔴 update_agent écrit le libellé et le nom que l’agent se donne (B10, livraison 7g-2), par modifierAgent, signés « mcp »', async () => {
+    const { server, cap } = monter();
+    const r = await appeler(server, JETON.brut, 'update_agent', { agent_id: AG, label: 'Conseiller vente', nom: 'Léa' });
+    expect(r.isError, r.texte).toBe(false);
+    expect(cap.patches).toEqual([{ tenant: 't1', patch: { label: 'Conseiller vente', contenu: { nom: 'Léa' } } }]);
+    expect(cap.historique).toHaveLength(1);
+    expect(cap.historique[0]).toMatchObject({ element: 'fiche_agent', origine: 'mcp', acteurId: PERSONNE, libelle: 'Fiche de l’agent : libellé, nom' });
+    expect(r.json().agent).toMatchObject({ label: 'Conseiller vente', fiche: { nom: 'Léa' } });
+    // Le libellé seul : la fiche n'est pas touchée (aucun `contenu`), et un nom vide efface celui que l'agent se donnait.
+    await appeler(server, JETON.brut, 'update_agent', { agent_id: AG, label: 'Conseiller' });
+    expect(cap.patches.at(-1)).toEqual({ tenant: 't1', patch: { label: 'Conseiller' } });
+    await appeler(server, JETON.brut, 'update_agent', { agent_id: AG, nom: '' });
+    expect(cap.patches.at(-1)).toEqual({ tenant: 't1', patch: { contenu: { nom: '' } } });
+    await server.close();
+  });
+
+  it('🔴 update_agent : un libellé déjà pris est un conflit, et rien n’est écrit ; un libellé vide ou trop long est refusé', async () => {
+    const { server, cap } = monter();
+    const pris = await appeler(server, JETON.brut, 'update_agent', { agent_id: AG, label: LABEL_PRIS });
+    expect(pris.isError).toBe(true);
+    expect(pris.texte).toBe('un agent porte déjà ce nom');
+    for (const label of ['   ', 'x'.repeat(121)]) {
+      expect((await appeler(server, JETON.brut, 'update_agent', { agent_id: AG, label })).isError, label).toBe(true);
+    }
+    expect((await appeler(server, JETON.brut, 'update_agent', { agent_id: AG, nom: 'x'.repeat(81) })).isError).toBe(true);
+    expect(cap.patches).toEqual([]);
+    expect(cap.historique).toEqual([]);
     await server.close();
   });
 
@@ -825,7 +882,9 @@ describe('les outils de l’agent appellent les fonctions de la console, dans l�
     expect(cap.patches).toEqual([{ tenant: 't1', patch: { maxTours: 12, maxAppelsOutils: 30, budgetMicroEur: 500_000 } }]);
     expect(cap.historique).toHaveLength(1);
     expect(cap.historique[0]).toMatchObject({ element: 'fiche_agent', origine: 'mcp', acteurId: PERSONNE, surfaceId: AG });
-    expect(r.json()).toEqual({ agent_id: AG, limites: { max_turns: 12, max_tool_calls: 30, budget_eur: 0.5 } });
+    expect(r.json()).toEqual({
+      agent_id: AG, limites: { max_turns: 12, max_tool_calls: 30, budget_eur: 0.5, inactivity_minutes: 30, unknown_contact: 'lecture_seule' },
+    });
     // Une seule limite : les deux autres ne sont pas écrites.
     await appeler(server, JETON.brut, 'set_agent_limits', { agent_id: AG, max_tool_calls: 0 });
     expect(cap.patches.at(-1)).toEqual({ tenant: 't1', patch: { maxAppelsOutils: 0 } });
@@ -837,9 +896,56 @@ describe('les outils de l’agent appellent les fonctions de la console, dans l�
     const r = await appeler(server, JETON.brut, 'set_agent_limits', { agent_id: AG, budget_eur: null });
     expect(r.isError, r.texte).toBe(false);
     expect(cap.patches).toEqual([{ tenant: 't1', patch: { budgetMicroEur: 100_000_000 } }]);
-    expect(r.json().limites).toEqual({ max_turns: 8, max_tool_calls: 12, budget_eur: null });
+    expect(r.json().limites).toEqual({ max_turns: 8, max_tool_calls: 12, budget_eur: null, inactivity_minutes: 30, unknown_contact: 'lecture_seule' });
     expect((await appeler(server, JETON.brut, 'get_agent', { agent_id: AG })).json().limites.budget_eur).toBeNull();
     await server.close();
+  });
+
+  it('🔴 set_agent_limits règle l’inactivité et resserre le contact inconnu (B10, livraison 7g-2), par la porte de la console', async () => {
+    const { server, cap } = monter();
+    const r = await appeler(server, JETON.brut, 'set_agent_limits', { agent_id: AG, inactivity_minutes: 120, unknown_contact: 'aucun_outil' });
+    expect(r.isError, r.texte).toBe(false);
+    // Le contact inconnu s'écrit sur la valeur lue (le verrou de la relecture de la 7g-2).
+    expect(cap.patches).toEqual([{ tenant: 't1', patch: { inactiviteMinutes: 120, contactInconnu: 'aucun_outil', contactInconnuAttendu: 'lecture_seule' } }]);
+    expect(cap.historique[0]).toMatchObject({ element: 'fiche_agent', origine: 'mcp', acteurId: PERSONNE });
+    expect(r.json().limites).toMatchObject({ inactivity_minutes: 120, unknown_contact: 'aucun_outil' });
+    // get_agent relit les deux.
+    expect((await appeler(server, JETON.brut, 'get_agent', { agent_id: AG })).json().limites).toMatchObject({ inactivity_minutes: 120, unknown_contact: 'aucun_outil' });
+    // Reposer la même valeur, la plus fermée, reste permis.
+    expect((await appeler(server, JETON.brut, 'set_agent_limits', { agent_id: AG, unknown_contact: 'aucun_outil' })).isError).toBe(false);
+    await server.close();
+  });
+
+  it('🔴 le contact inconnu s’écrit sur la valeur LUE : un administrateur qui le change entre-temps fait refuser l’écriture (409, relecture de la 7g-2)', async () => {
+    // Claude lit « tous » et veut « lecture_seule » ; entre la lecture et l'écriture, un administrateur l'a fermé à « aucun_outil ».
+    const { server, cap } = monter({ contactInconnu: 'tous', contactInconnuChangeApresLecture: 'aucun_outil' });
+    const r = await appeler(server, JETON.brut, 'set_agent_limits', { agent_id: AG, unknown_contact: 'lecture_seule' });
+    expect(r.isError).toBe(true);
+    expect(r.texte).toMatch(/le contact inconnu de cet agent a changé entre-temps/);
+    expect(cap.patches, 'rien n’est rouvert').toEqual([]);
+    await server.close();
+  });
+
+  it('🔴 set_agent_limits n’OUVRE jamais le contact inconnu : « tous », et toute valeur plus ouverte que l’actuelle, renvoient à la console sans rien écrire', async () => {
+    // Fermé par un administrateur : rouvrir les outils de lecture se fait dans la console.
+    const ferme = monter({ contactInconnu: 'aucun_outil' });
+    const r = await appeler(ferme.server, JETON.brut, 'set_agent_limits', { agent_id: AG, unknown_contact: 'lecture_seule', max_turns: 10 });
+    expect(r.isError).toBe(true);
+    expect(r.texte).toMatch(/ne fait que se resserrer, et cet agent est à « aucun_outil »/);
+    expect(ferme.cap.patches, 'pas même la limite donnée avec').toEqual([]);
+    await ferme.server.close();
+    // « tous » : refusé même sur un agent que la console a déjà ouvert à tous, avec l'onglet où il se règle ; Claude, lui,
+    // peut le resserrer.
+    for (const resserre of ['lecture_seule', 'aucun_outil'] as const) {
+      const { server, cap } = monter({ contactInconnu: 'tous' });
+      const tous = await appeler(server, JETON.brut, 'set_agent_limits', { agent_id: AG, unknown_contact: 'tous' });
+      expect(tous.isError, resserre).toBe(true);
+      expect(tous.texte).toMatch(/« tous » .* se règle dans la console, onglet Périmètre et garde-fous/);
+      expect(cap.patches).toEqual([]);
+      expect((await appeler(server, JETON.brut, 'set_agent_limits', { agent_id: AG, unknown_contact: resserre })).isError, resserre).toBe(false);
+      expect(cap.patches).toEqual([{ tenant: 't1', patch: { contactInconnu: resserre, contactInconnuAttendu: 'tous' } }]);
+      await server.close();
+    }
   });
 
   it('set_agent_limits refuse sans rien écrire : aucune limite, hors bornes, un montant illisible, un agent d’un autre espace', async () => {
@@ -848,6 +954,8 @@ describe('les outils de l’agent appellent les fonctions de la console, dans l�
     for (const faux of [
       { max_turns: 0 }, { max_turns: 21 }, { max_turns: 2.5 }, { max_tool_calls: -1 }, { max_tool_calls: 61 },
       { budget_eur: 0 }, { budget_eur: 0.009 }, { budget_eur: 100.01 }, { budget_eur: '5' }, { budget_eur: {} },
+      { inactivity_minutes: 0 }, { inactivity_minutes: 1441 }, { inactivity_minutes: 2.5 }, { inactivity_minutes: '30' },
+      { unknown_contact: 'aucun' }, { unknown_contact: null },
     ]) {
       const r = await appeler(server, JETON.brut, 'set_agent_limits', { agent_id: AG, ...faux });
       expect(r.isError, JSON.stringify(faux)).toBe(true);
@@ -1177,12 +1285,15 @@ describe('les outils de l’agent appellent les fonctions de la console, dans l�
     const r = (await appeler(server, CLE_ECRITURE, 'get_agent', { agent_id: AG })).json();
     expect(r.agent).toEqual({ id: AG, label: 'Conseiller', status: 'draft', modele: 'modele-config', fiche: FICHE_COMPLETE, fiche_version: 4, mention_ia: 'fr' });
     expect(r).toMatchObject({ transfer_mode: 'business_hours', connecteurs: 0, fiches_connaissance: 0 });
-    expect(r.outils).toEqual([{ id: 'id-terminer', code: 'terminer', nom: 'mba_terminer', titre: 'terminer', actif: true }]);
+    // Chaque outil par son identité et son état (B10, livraison 7g-2) ; ses mots et sa cible avec tool_id.
+    expect(r.outils).toEqual([{
+      id: 'id-terminer', code: 'terminer', nom: 'mba_terminer', titre: 'terminer', actif: true, risque: 'read', autonome: false, inappelable: null,
+    }]);
     expect(r.manques).toHaveLength(1);
     expect(r.modeles).toHaveLength(2);
     // Les limites d'une conversation (2026-10-23) : à côté de l'agent et pas dedans, la vue que rendent create_agent et
-    // update_agent ne change pas. 30 000 micro-euros : 0,03 €.
-    expect(r.limites).toEqual({ max_turns: 8, max_tool_calls: 12, budget_eur: 0.03 });
+    // update_agent ne change pas. 30 000 micro-euros : 0,03 €. L'inactivité et le contact inconnu depuis la 7g-2.
+    expect(r.limites).toEqual({ max_turns: 8, max_tool_calls: 12, budget_eur: 0.03, inactivity_minutes: 30, unknown_contact: 'lecture_seule' });
     expect(JSON.stringify(r)).not.toMatch(/budgetMicroEur|maxTours|mentionIa/);
     expect((await appeler(server, JETON_T2.brut, 'get_agent', { agent_id: AG })).texte).toBe('agent introuvable');
     await server.close();
@@ -1307,6 +1418,8 @@ describe('🔴 les bornes de la console sont annoncées dans les schémas des ou
   const CAS: Array<[outil: string, bornes: Borne[]]> = [
     ['create_agent', bornesDesChamps(champsDe(saisieDeCreation))],
     ['update_agent', bornesDesChamps({
+      // Le libellé et le nom que l'agent se donne (B10, livraison 7g-2).
+      label: modification.label, nom: fiche.nom,
       objectif: fiche.objectif, ton: fiche.ton, personnalite: fiche.personnalite, reglesTransfert: saisieRegleTransfert,
       sorties: fiche.sorties, modele: modification.modele, fiche_version: modification.ficheVersionAttendue,
     })],
@@ -1318,8 +1431,12 @@ describe('🔴 les bornes de la console sont annoncées dans les schémas des ou
     ['import_site', bornesDesChamps({ url: site.url, pages: site.pages })],
     ['import_document_text', bornesDesChamps(champsDe(saisieDeTexteDocument))],
     ['buy_credit', bornesDesChamps(champsDe(saisieBuyCredit))],
-    // Le budget s'annonce en euros, la console le borne en micro-euros : il a son propre cas.
-    ['set_agent_limits', bornesDesChamps({ max_turns: modification.maxTours, max_tool_calls: modification.maxAppelsOutils })],
+    // Le budget s'annonce en euros, la console le borne en micro-euros : il a son propre cas. Le contact inconnu annonce
+    // une liste PLUS STRICTE que celle de la console (« tous » reste à la console, B10, livraison 7g-2).
+    ['set_agent_limits', bornesDesChamps({
+      max_turns: modification.maxTours, max_tool_calls: modification.maxAppelsOutils,
+      inactivity_minutes: modification.inactiviteMinutes, unknown_contact: modification.contactInconnu,
+    })],
   ];
 
   it('chaque borne, avec sa valeur', () => {
@@ -1337,13 +1454,17 @@ describe('🔴 les bornes de la console sont annoncées dans les schémas des ou
   it('update_agent n’annonce QUE les champs que la spec lui ouvre, et refuse tout autre', () => {
     const s = schema('update_agent');
     expect(Object.keys(s.properties).sort()).toEqual(
-      ['agent_id', 'fiche_version', 'mention_ia_langue', 'modele', 'objectif', 'personnalite', 'reglesTransfert', 'sorties', 'ton'],
+      ['agent_id', 'fiche_version', 'label', 'mention_ia_langue', 'modele', 'nom', 'objectif', 'personnalite', 'reglesTransfert', 'sorties', 'ton'],
     );
     expect(s.additionalProperties).toBe(false);
   });
 
   it('les modes de transfert annoncés sont ceux que le réglage accepte', () => {
     expect(schema('set_transfer_mode').properties.mode!.enum).toEqual([...MODES_TRANSFERT]);
+  });
+
+  it('🔴 le contact inconnu annoncé ne s’ouvre jamais à « tous » (B10, livraison 7g-2) : il reste à la console', () => {
+    expect(schema('set_agent_limits').properties.unknown_contact!.enum).toEqual(['aucun_outil', 'lecture_seule']);
   });
 });
 

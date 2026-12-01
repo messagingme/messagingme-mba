@@ -921,6 +921,8 @@ describe('serveur MCP : cohérence du catalogue', () => {
       set_agent_tools: [true, true, false],
       // Les réglages de l'agent IA (B10, livraison 3a) : reposer le même état ne change rien, et rien ne sort de l'espace.
       update_agent_tool: [true, true, false],
+      // Poser un outil à cible (B10, livraison 7g-3) : un outil de plus à chaque appel, rien ne sort de l'espace.
+      add_agent_tool: [true, false, false],
       // Supprimer un agent (B10, livraison 3b) : chaque appel prépare un bouton de plus, rien ne part avant le clic.
       delete_agent: [true, false, false],
       // Les systèmes connectés (B10, livraison 4a) : déclarer en crée un de plus ; modifier et supprimer reposent un état ;

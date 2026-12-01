@@ -364,7 +364,7 @@ describe.skipIf(!url)('l écriture d un import MCP (Postgres)', () => {
       params: [{ name: 'q', source: 'champ', cle: 'email' }],
       risk: 'write',
     });
-    expect(ok).toBe(true);
+    expect(ok).toEqual({ autonomieTombee: [] });
     const lu = await pool.query<{ params: Array<Record<string, unknown>>; risk: string }>(
       'select params, risk from agent_tools where tenant_id = $1 and id = $2', [tenantId, cible.id],
     );
@@ -399,16 +399,25 @@ describe.skipIf(!url)('l écriture d un import MCP (Postgres)', () => {
     )).rows[0]!.autonome;
     const autonome = () => autonomeDe(cible.id);
     // Un réglage qui ne rend pas l'outil irréversible n'y touche pas.
-    expect(await store.reglerOutil(tenantId, cible.id, { nePasUtiliser: 'jamais la nuit' })).toBe(true);
+    expect(await store.reglerOutil(tenantId, cible.id, { nePasUtiliser: 'jamais la nuit' })).toEqual({ autonomieTombee: [] });
     expect(await autonome()).toBe(true);
-    // La montée à irréversible la fait tomber, dans la même écriture.
-    expect(await store.reglerOutil(tenantId, cible.id, { risk: 'irreversible' })).toBe(true);
+    // La montée à irréversible la fait tomber, dans la même écriture, et le `returning` nomme l'agent (relecture de la 7g-3).
+    expect(await store.reglerOutil(tenantId, cible.id, { risk: 'irreversible' }))
+      .toEqual({ autonomieTombee: [{ agentId, label: expect.any(String), outil: cible.name }] });
     expect(await autonome()).toBe(false);
     expect(await autonomeDe(voisin.id)).toBe(true);
     // Redonnée sur l'outil devenu irréversible, un nouveau réglage qui le LAISSE irréversible ne la retire pas.
     await pool.query('update agent_tool_consommateurs set autonome = true where tenant_id = $1 and tool_id = $2', [tenantId, cible.id]);
-    expect(await store.reglerOutil(tenantId, cible.id, { risk: 'irreversible', nePasUtiliser: 'jamais' })).toBe(true);
+    expect(await store.reglerOutil(tenantId, cible.id, { risk: 'irreversible', nePasUtiliser: 'jamais' })).toEqual({ autonomieTombee: [] });
     expect(await autonome()).toBe(true);
+    // 🔴 Sauf quand l'appelant RÉÉCRIT sa garde (`retirerAutonomie`, update_mcp_tool, relecture de la 7g-3) : elle tombe dans
+    // l'écriture, chez tous ses agents, et eux seuls (le voisin garde la sienne).
+    expect(await store.reglerOutil(tenantId, cible.id, { nePasUtiliser: '' }, { retirerAutonomie: true }))
+      .toEqual({ autonomieTombee: [{ agentId, label: expect.any(String), outil: cible.name }] });
+    expect(await autonome()).toBe(false);
+    expect(await autonomeDe(voisin.id)).toBe(true);
+    // Rien à faire tomber : la liste est vide, l'écriture a lieu.
+    expect(await store.reglerOutil(tenantId, cible.id, { nePasUtiliser: 'x' }, { retirerAutonomie: true })).toEqual({ autonomieTombee: [] });
     await pool.query(`update agent_tools set risk = 'write' where tenant_id = $1 and id = $2`, [tenantId, cible.id]);
   });
 
@@ -457,6 +466,6 @@ describe.skipIf(!url)('l écriture d un import MCP (Postgres)', () => {
                '{"handler":"mba_lire_contact"}'::jsonb, 'read') returning id`,
       [tenantId, agentId],
     )).rows[0]!.id;
-    expect(await store.reglerOutil(tenantId, maison, { risk: 'write' })).toBe(false);
+    expect(await store.reglerOutil(tenantId, maison, { risk: 'write' })).toBeNull();
   });
 });

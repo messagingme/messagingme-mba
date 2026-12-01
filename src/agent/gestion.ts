@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { AgentComplet, PatchAgent, StatutAgent } from './agent-store';
-import { CampEnConflit, FicheAgentPerimee, LabelAgentDejaPris } from './agent-store';
+import { CampEnConflit, ContactInconnuChange, FicheAgentPerimee, LabelAgentDejaPris } from './agent-store';
 import { fichePatchSchema, type FicheAgentContenu } from './fiche';
 import { avertissements, manquesAvantActivation, type EtatPourLint, type ManqueFiche } from './setup/lint';
 import { CreditInsuffisantPourCle, PLAFOND_GATEWAY_MIN_DOLLARS } from './provisionner-cle';
@@ -61,6 +61,8 @@ export const MAX_TOURS_AGENT = 20;
 export const MAX_APPELS_OUTILS_AGENT = 60;
 /** 100 € : le budget le plus haut, qui vaut « sans limite » (0248), le solde prépayé bornant déjà la dépense. */
 export const BUDGET_CONVERSATION_MAX_MICRO_EUR = 100_000_000;
+/** L'inactivité avant que le parcours reprenne la main, en minutes (le CHECK de 0086) ; `set_agent_limits` l'annonce. */
+export const MAX_INACTIVITE_MINUTES = 1440;
 const LABEL = z.string().trim().min(1).max(MAX_LABEL_AGENT);
 export const saisieDeModification = z.object({
   label: LABEL.optional(),
@@ -174,9 +176,12 @@ export async function creerAgent(
  * Une modification PARTIELLE : un champ absent garde sa valeur. Deux contrôles au-delà des bornes :
  *  - le contrôle de complétude (`manquesAvantActivation`), sur l'état EFFECTIF après écriture (voir `completudeRefusee`) ;
  *  - une ligne `fiche_agent` dans l'historique des réglages, avec l'auteur et la porte.
+ * `verrou.contactInconnuAttendu` (relecture de la 7g-2) : l'écriture n'a lieu que si le contact inconnu est encore celui
+ * que l'appelant a lu (`set_agent_limits`, qui ne fait que le resserrer) ; jamais lu dans le corps, donc jamais de la console.
  */
 export async function modifierAgent(
   deps: DepsGestionAgents, tenantId: string, agentId: string, corps: unknown, auteur: AuteurModification,
+  verrou: Pick<PatchAgent, 'contactInconnuAttendu'> = {},
 ): Promise<Issue<AgentComplet>> {
   // Identifiant mal formé : 404, sinon Postgres lèverait sur la colonne `uuid` (donc un 500).
   if (!estUuid(agentId)) return refus(404, AGENT_INTROUVABLE);
@@ -196,9 +201,12 @@ export async function modifierAgent(
   }
   // L'état d'avant, lu ici et non plus bas : la case « passe à un humain » d'une règle d'arrêt se garde par lui.
   const courant = await deps.agents.complet(tenantId, agentId);
-  const patch: PatchAgent = avecCasesHumainGardees(lu.data, courant);
-  // Une version seule ne modifie rien : elle accompagne un patch, elle n'en est pas un.
-  const { ficheVersionAttendue: _v, ...champs } = patch;
+  const patch: PatchAgent = {
+    ...avecCasesHumainGardees(lu.data, courant),
+    ...(verrou.contactInconnuAttendu !== undefined ? { contactInconnuAttendu: verrou.contactInconnuAttendu } : {}),
+  };
+  // Une version seule ne modifie rien : elle accompagne un patch, elle n'en est pas un. Le verrou du contact inconnu non plus.
+  const { ficheVersionAttendue: _v, contactInconnuAttendu: _c, ...champs } = patch;
   if (Object.keys(champs).length === 0) return refus(400, 'aucun champ à modifier');
   /**
    * Le modèle se choisit dans une liste, contrôlé contre la liste statique (jamais le catalogue en ligne, dont une
@@ -217,6 +225,7 @@ export async function modifierAgent(
     agent = await deps.agents.patch(tenantId, agentId, patch);
   } catch (err) {
     if (err instanceof FicheAgentPerimee) return refus(409, err.message);
+    if (err instanceof ContactInconnuChange) return refus(409, err.message);
     if (err instanceof LabelAgentDejaPris) return refus(409, err.message);
     if (err instanceof CampEnConflit) return refus(409, err.message);
     throw err;
@@ -317,7 +326,7 @@ const NOMS_DES_CHAMPS: Readonly<Record<string, string>> = {
 function champsNommes(a: AgentComplet, patch: PatchAgent): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const cle of Object.keys(patch) as Array<keyof PatchAgent>) {
-    if (cle === 'ficheVersionAttendue') continue;
+    if (cle === 'ficheVersionAttendue' || cle === 'contactInconnuAttendu') continue;
     if (cle === 'contenu') {
       out.contenu = Object.fromEntries(
         Object.keys(patch.contenu ?? {}).map((k) => [k, a.contenu[k as keyof FicheAgentContenu]]),

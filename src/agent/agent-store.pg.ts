@@ -3,7 +3,7 @@ import type { Pool } from 'pg';
 import { enTransaction } from '../db/transaction';
 import type { AgentComplet, AgentResume, AgentStore, FicheAgent, PatchAgent, SortieAgent, StatutAgent } from './agent-store';
 import { estFrequenceMention } from './agent-store';
-import { FicheAgentPerimee, LabelAgentDejaPris } from './agent-store';
+import { ContactInconnuChange, FicheAgentPerimee, LabelAgentDejaPris } from './agent-store';
 import { ficheAgentSchema, ficheVide, sortiesDeLaFiche } from './fiche';
 import { consommateurAgent } from './consommateur';
 import { verrouillerDefinitions } from './catalog.pg';
@@ -219,6 +219,8 @@ export class PgAgentStore implements AgentStore {
          -- Verrou optimiste, seulement quand l'appelant en fournit un. Zéro ligne touchée = la fiche a bougé
          -- sous ses pieds, et on préfère un refus lisible à un écrasement silencieux.
          and ($13::int is null or fiche_version = $13)
+         -- Le même verrou pour le contact inconnu (relecture de la 7g-2) : Claude le resserre sur la valeur qu'il a lue.
+         and ($15::text is null or contact_inconnu = $15)
        returning ${COLONNES_COMPLETES}`,
       [
         tenantId, id,
@@ -228,16 +230,18 @@ export class PgAgentStore implements AgentStore {
         patch.contenu ? JSON.stringify(patch.contenu) : null,
         patch.ficheVersionAttendue ?? null,
         patch.transfertMode ?? null,
+        patch.contactInconnuAttendu ?? null,
       ],
     ).catch(surLabelDejaPris);
     const r = res.rows[0];
     if (r) return versComplet(r);
     // Zéro ligne : agent absent (ou d'un autre tenant), ou verrou qui a mordu. On distingue les deux pour
     // l'écran.
-    if (patch.ficheVersionAttendue !== undefined && (await this.complet(tenantId, id)) !== null) {
-      throw new FicheAgentPerimee();
-    }
-    return null;
+    const verrou = patch.ficheVersionAttendue !== undefined || patch.contactInconnuAttendu !== undefined;
+    const present = verrou ? await this.complet(tenantId, id) : null;
+    if (present === null) return null;
+    if (patch.contactInconnuAttendu !== undefined && present.contactInconnu !== patch.contactInconnuAttendu) throw new ContactInconnuChange();
+    throw new FicheAgentPerimee();
   }
 }
 

@@ -2,7 +2,9 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { resumeEnvoi, type RequeteConnecteur } from '../agent/requetes';
 import type { Guard } from '../auth/middleware';
-import type { OutilBibliotheque, OutilComplet, PatchOutil, Rattachement } from '../agent/catalog';
+import type {
+  AutonomieTombee, OptionsDePatch, OutilBibliotheque, OutilComplet, OutilCorrige, PatchOutil, Rattachement,
+} from '../agent/catalog';
 import { NomOutilDejaPris, messageDuRefus, refusIntrouvable } from '../agent/catalog';
 import { consommateurAgent } from '../agent/consommateur';
 import {
@@ -50,7 +52,8 @@ export interface OutilsAgentDep {
     /** Ce que cet agent fait de la réponse, et les champs qu'il lit quand il l'intègre. */
     nature: OutilComplet['nature']; outputPaths: readonly string[];
   }): Promise<OutilComplet | null>;
-  patch(tenantId: string, agentId: string, outilId: string, patch: PatchOutil): Promise<OutilComplet | null>;
+  /** `options.retirerAutonomie` : Claude réécrit l'outil (B10, livraison 7g-3, relecture) ; la route ne le passe jamais. */
+  patch(tenantId: string, agentId: string, outilId: string, patch: PatchOutil, options?: OptionsDePatch): Promise<OutilCorrige | null>;
   activer(tenantId: string, agentId: string, outilId: string, actif: boolean, parUtilisateur: string): Promise<OutilComplet | null>;
   autonomie(tenantId: string, agentId: string, outilId: string, autonome: boolean, parUtilisateur: string): Promise<OutilComplet | null>;
   /**
@@ -80,8 +83,10 @@ export interface AgentToolsRouteDeps {
 }
 
 /** Nom exposé au modèle. Charset commun OpenAI et Gemini, rejoué depuis le `check` en base : la base
-*  refuserait de toute façon, mais en 500, dont Cloudflare remplace le corps. */
-const NOM = z.string().trim().regex(/^[a-z0-9_]{1,64}$/, 'minuscules, chiffres et tirets bas, 64 au plus');
+*  refuserait de toute façon, mais en 500, dont Cloudflare remplace le corps. Exporté : les outils MCP qui l'écrivent
+*  l'annoncent (`add_agent_tool`, `update_agent_tool`). */
+export const NOM_OUTIL_RE = /^[a-z0-9_]{1,64}$/;
+const NOM = z.string().trim().regex(NOM_OUTIL_RE, 'minuscules, chiffres et tirets bas, 64 au plus');
 const TEXTE = (max: number) => z.string().trim().max(max);
 /**
  * `cible` est lue contre le schéma du catalogue (`lireCibleSaisie`), pas ici : son `handler` vient de l'outil, jamais
@@ -240,6 +245,120 @@ export async function brancherConnecteur(
   }
 }
 
+/** Les outils dont la cible désigne un scénario de l'espace : leur 404 peut venir du scénario autant que de l'agent. */
+const CIBLES_A_SCENARIO: ReadonlySet<string> = new Set(['envoyer_bloc', 'lancer_scenario', 'enchainer']);
+
+/**
+ * Poser un outil maison sur un agent, INACTIF (la route `POST .../tools` et `add_agent_tool`, B10, livraison 7g-3). 🔴 Le
+ * modèle d'outil vient du catalogue, jamais du corps (`ajouterOutilMaison`, que l'outil MCP `set_agent_tools` appelle
+ * aussi) : titre, mots, paramètres et risque avec lui, et la cible exigée (RC4). Une cible offerte à un outil qui n'en a pas
+ * serait ignorée en silence : refusée. Le scénario d'une cible est cherché DANS L'ESPACE par l'écriture elle-même
+ * (`PgToolCatalog.ajouter`) : un scénario d'un autre espace rend 404, comme un agent inconnu.
+ */
+export async function ajouterOutilDAgent(
+  outils: Pick<OutilsAgentDep, 'ajouter' | 'listToutes'>, tenant: string, agentId: string, corps: unknown,
+): Promise<Issue<OutilComplet>> {
+  if (!estUuid(agentId)) return refus(404, 'agent introuvable');
+  const parse = ajoutSchema.safeParse(corps ?? {});
+  if (!parse.success) return refus(400, 'handler requis, nom au format [a-z0-9_]');
+  if (parse.data.cible !== undefined && !exigeUneCible(parse.data.handler)) return refus(400, 'cet outil n’a pas de cible à fixer');
+  const r = await ajouterOutilMaison(outils, tenant, agentId, parse.data.handler, parse.data.name, parse.data.cible);
+  if (!r.ok && r.statut === 404 && CIBLES_A_SCENARIO.has(parse.data.handler)) return refus(404, 'agent ou scénario introuvable');
+  return r;
+}
+
+/** Ce qu'une modification d'outil lit et écrit : l'outil visé, sa correction, et les règles d'arrêt pour sa vue. */
+export interface DepsModificationOutil {
+  outils: Pick<OutilsAgentDep, 'listToutes' | 'patch'>;
+  sortiesDeLAgent: AgentToolsRouteDeps['sortiesDeLAgent'];
+}
+
+/**
+ * La correction d'un outil lue et jugée SANS RIEN LIRE NI ÉCRIRE (B10, livraison 7g-3, relecture) : le corps, et la paire
+ * nature et champs lus. `modifierOutilDAgent` commence par elle, et `update_agent_tool` la passe AVANT sa première
+ * écriture : un nom ou des gestes illisibles sont refusés avant tout rattachement, tout retrait d'autonomie.
+ */
+export function correctionLue(corps: unknown): Issue<z.infer<typeof patchSchema>> {
+  const parse = patchSchema.safeParse(corps ?? {});
+  if (!parse.success) {
+    const detail = parse.error.issues.map((i) => `${i.path.join('.') || '(racine)'} : ${i.message}`).join(' ; ');
+    return refus(400, `champs invalides : ${detail}`);
+  }
+  if (Object.keys(parse.data).length === 0) return refus(400, 'aucun champ à modifier');
+  const d = parse.data;
+  // La paire voyage ensemble : des champs sans nature se jugeraient sur la nature EN BASE, lue avant d'écrire.
+  if (d.outputPaths !== undefined && d.nature === undefined) {
+    return refus(400, 'dites aussi ce que fait l’appel : les champs lus vont avec sa nature');
+  }
+  if (d.nature) {
+    const faute = refusLecture(d.nature, d.outputPaths ?? []);
+    if (faute) return refus(400, faute);
+  }
+  return { ok: true, valeur: d };
+}
+
+/**
+ * Corriger un outil d'un agent : ses mots, ses gestes, sa cible, ce qu'un connecteur lit (la route `PATCH .../tools/:id`
+ * et `update_agent_tool`, B10, livraison 7g-3). Seuls les champs donnés changent. Les mêmes refus que la création, et
+ * ceux d'un outil déjà posé : une cible lue sous le `handler` de l'OUTIL, jamais du corps (un outil de tag ne devient pas
+ * un lancement de scénario), une nature réservée à un connecteur API, une liste de valeurs seulement sur un paramètre que
+ * le catalogue ouvre. 🔴 L'autonomie tombe en base, dans l'instruction de la correction (`catalog.pg.ts`), quand le patch
+ * rend l'outil irréversible, et sur un outil irréversible que l'appelant réécrit (`options.retirerAutonomie`, Claude) :
+ * `autonomieTombee` dit chez quels agents. La route ne passe pas l'option, et ne rend que l'outil.
+ */
+export async function modifierOutilDAgent(
+  deps: DepsModificationOutil, tenant: string, agentId: string, outilId: string, corps: unknown, options: OptionsDePatch = {},
+): Promise<Issue<{ outil: OutilComplet & { expose: OutilExpose | null }; autonomieTombee: readonly AutonomieTombee[] }>> {
+  if (!estUuid(agentId)) return refus(404, 'agent introuvable');
+  if (!estUuid(outilId)) return refus(404, 'outil introuvable');
+  const lu = correctionLue(corps);
+  if (!lu.ok) return lu;
+  const d = lu.valeur;
+  // L'outil visé, lu seulement quand le patch en dépend. Ni son origine ni son `handler` ne changent après coup :
+  // cette lecture n'ouvre aucune fenêtre avec l'écriture qui suit.
+  let cibleFixee: CibleOutilAgent | undefined;
+  if (d.enums || d.nature || d.cible !== undefined) {
+    const outils = await deps.outils.listToutes(tenant, agentId);
+    const cible = outils.find((o) => o.id === outilId);
+    if (!cible) return refus(404, 'outil introuvable');
+    // La cible (RC4) se lit sous le `handler` de l'outil, jamais sous celui du corps : un outil de tag ne devient
+    // pas un lancement de scénario. L'écriture le revérifie (`PgToolCatalog.patchConsommateur`).
+    if (d.cible !== undefined) {
+      const handler = handlerMaison(cible);
+      if (!exigeUneCible(handler)) return refus(400, 'cet outil n’a pas de cible à fixer');
+      const lue = lireCibleSaisie(handler, d.cible);
+      if (!lue) return refus(400, CIBLE_REQUISE[handler]);
+      cibleFixee = lue;
+    }
+    // La nature ne se modifie ici que pour un connecteur API : un outil maison n'a rien à lire (elle y ferait croire
+    // à un réglage sans effet), et un outil MCP est importé « intègre », sans écran qui le règle, bien que son
+    // résolveur respecte « pousse ».
+    if (d.nature && cible.origin !== 'http') return refus(400, 'seule la nature d’un appel de connecteur API se modifie ici');
+    // Une énumération ne se pose que sur un paramètre que le catalogue ouvre : sinon un appel direct pourrait
+    // restreindre `requete` ou `valeur` et rendre l'outil inappelable, sans écran pour le défaire.
+    if (d.enums) {
+      const modele = outilMaison(String(cible.binding.handler ?? ''));
+      const ouverts = new Set((modele?.params ?? []).filter((p) => p.edition === 'enum').map((p) => p.name));
+      const refuses = Object.keys(d.enums).filter((n) => !ouverts.has(n));
+      if (refuses.length > 0) return refus(400, `paramètre sans liste de valeurs : ${refuses.join(', ')}`);
+    }
+  }
+  const { cible: _saisie, ...mots } = d;
+  try {
+    const corrige = await deps.outils.patch(tenant, agentId, outilId, { ...mots, ...(cibleFixee ? { cible: cibleFixee } : {}) }, options);
+    // Un scénario de cible inconnu de cet espace ne s'écrit pas (`PgToolCatalog.patchConsommateur`).
+    if (!corrige) return refus(404, cibleFixee ? 'outil ou scénario introuvable' : 'outil introuvable');
+    const { autonomieTombee = [], ...outil } = corrige;
+    const sorties = (await deps.sortiesDeLAgent(tenant, agentId)) ?? [];
+    return { ok: true, valeur: { outil: vueOutilDAgent(outil, sorties), autonomieTombee } };
+  } catch (err) {
+    if (err instanceof NomOutilDejaPris) return refus(409, err.message);
+    // Une cible qui ferait entrer un outil actif dans le camp opposé à un autre (`src/agent/camp.ts`).
+    if (err instanceof OutilNonActivable) return refus(409, err.raison);
+    throw err;
+  }
+}
+
 export function registerAgentTools(app: FastifyInstance, deps: AgentToolsRouteDeps, garde: Guard): void {
   const opts = { preHandler: garde };
   const base = '/tenants/:tenantId/agents/:agentId/tools';
@@ -276,22 +395,9 @@ export function registerAgentTools(app: FastifyInstance, deps: AgentToolsRouteDe
   app.post(base, opts, async (req, reply) => {
     const ctx = contexte(req);
     if ('code' in ctx) return reply.code(ctx.code).send({ error: ctx.error });
-    const parse = ajoutSchema.safeParse(req.body ?? {});
-    if (!parse.success) return reply.code(400).send({ error: 'handler requis, nom au format [a-z0-9_]' });
-    // Une cible offerte à un outil qui n'en a pas serait ignorée en silence : on la refuse.
-    if (parse.data.cible !== undefined && !exigeUneCible(parse.data.handler)) {
-      return reply.code(400).send({ error: 'cet outil n’a pas de cible à fixer' });
-    }
-    // 🔴 Le modèle d'outil vient du catalogue, jamais du corps (`ajouterOutilMaison`, que l'outil MCP
-    // `set_agent_tools` appelle aussi) : titre, mots, paramètres et risque avec lui, et la cible exigée (RC4). Le
-    // scénario d'une cible est cherché DANS L'ESPACE par l'écriture elle-même (`PgToolCatalog.ajouter`) : un scénario
-    // d'un autre espace rend 404, comme un agent inconnu.
-    const r = await ajouterOutilMaison(deps.outils, ctx.tenant, ctx.agentId, parse.data.handler, parse.data.name, parse.data.cible);
-    if (!r.ok) {
-      const scenarioEnJeu = r.statut === 404
-        && (parse.data.handler === 'envoyer_bloc' || parse.data.handler === 'lancer_scenario' || parse.data.handler === 'enchainer');
-      return reply.code(r.statut).send(scenarioEnJeu ? { error: 'agent ou scénario introuvable' } : corpsDuRefus(r));
-    }
+    // La pose, ses refus et le scénario d'une cible cherché dans l'espace : `ajouterOutilDAgent`, que `add_agent_tool` appelle.
+    const r = await ajouterOutilDAgent(deps.outils, ctx.tenant, ctx.agentId, req.body);
+    if (!r.ok) return reply.code(r.statut).send(corpsDuRefus(r));
     const sorties = (await deps.sortiesDeLAgent(ctx.tenant, ctx.agentId)) ?? [];
     return reply.code(201).send({ outil: vue(r.valeur, sorties) });
   });
@@ -314,68 +420,10 @@ export function registerAgentTools(app: FastifyInstance, deps: AgentToolsRouteDe
     const ctx = contexte(req);
     if ('code' in ctx) return reply.code(ctx.code).send({ error: ctx.error });
     const { outilId } = req.params as { outilId: string };
-    if (!estUuid(outilId)) return reply.code(404).send({ error: 'outil introuvable' });
-    const parse = patchSchema.safeParse(req.body ?? {});
-    if (!parse.success) {
-      const detail = parse.error.issues.map((i) => `${i.path.join('.') || '(racine)'} : ${i.message}`).join(' ; ');
-      return reply.code(400).send({ error: `champs invalides : ${detail}` });
-    }
-    if (Object.keys(parse.data).length === 0) return reply.code(400).send({ error: 'aucun champ à modifier' });
-    const d = parse.data;
-    // La paire voyage ensemble : des champs sans nature se jugeraient sur la nature EN BASE, lue avant d'écrire.
-    if (d.outputPaths !== undefined && d.nature === undefined) {
-      return reply.code(400).send({ error: 'dites aussi ce que fait l’appel : les champs lus vont avec sa nature' });
-    }
-    if (d.nature) {
-      const refus = refusLecture(d.nature, d.outputPaths ?? []);
-      if (refus) return reply.code(400).send({ error: refus });
-    }
-    // L'outil visé, lu seulement quand le patch en dépend. Ni son origine ni son `handler` ne changent après coup :
-    // cette lecture n'ouvre aucune fenêtre avec l'écriture qui suit.
-    let cibleFixee: CibleOutilAgent | undefined;
-    if (d.enums || d.nature || d.cible !== undefined) {
-      const outils = await deps.outils.listToutes(ctx.tenant, ctx.agentId);
-      const cible = outils.find((o) => o.id === outilId);
-      if (!cible) return reply.code(404).send({ error: 'outil introuvable' });
-      // La cible (RC4) se lit sous le `handler` de l'outil, jamais sous celui du corps : un outil de tag ne devient
-      // pas un lancement de scénario. L'écriture le revérifie (`PgToolCatalog.patchConsommateur`).
-      if (d.cible !== undefined) {
-        const handler = handlerMaison(cible);
-        if (!exigeUneCible(handler)) return reply.code(400).send({ error: 'cet outil n’a pas de cible à fixer' });
-        const lue = lireCibleSaisie(handler, d.cible);
-        if (!lue) return reply.code(400).send({ error: CIBLE_REQUISE[handler] });
-        cibleFixee = lue;
-      }
-      // La nature ne se modifie ici que pour un connecteur API : un outil maison n'a rien à lire (elle y ferait croire
-      // à un réglage sans effet), et un outil MCP est importé « intègre », sans écran qui le règle, bien que son
-      // résolveur respecte « pousse ».
-      if (d.nature && cible.origin !== 'http') {
-        return reply.code(400).send({ error: 'seule la nature d’un appel de connecteur API se modifie ici' });
-      }
-      // Une énumération ne se pose que sur un paramètre que le catalogue ouvre : sinon un appel direct pourrait
-      // restreindre `requete` ou `valeur` et rendre l'outil inappelable, sans écran pour le défaire.
-      if (d.enums) {
-        const modele = outilMaison(String(cible.binding.handler ?? ''));
-        const ouverts = new Set((modele?.params ?? []).filter((p) => p.edition === 'enum').map((p) => p.name));
-        const refuses = Object.keys(d.enums).filter((n) => !ouverts.has(n));
-        if (refuses.length > 0) {
-          return reply.code(400).send({ error: `paramètre sans liste de valeurs : ${refuses.join(', ')}` });
-        }
-      }
-    }
-    const { cible: _saisie, ...mots } = d;
-    try {
-      const outil = await deps.outils.patch(ctx.tenant, ctx.agentId, outilId, { ...mots, ...(cibleFixee ? { cible: cibleFixee } : {}) });
-      // Un scénario de cible inconnu de cet espace ne s'écrit pas (`PgToolCatalog.patchConsommateur`).
-      if (!outil) return reply.code(404).send({ error: cibleFixee ? 'outil ou scénario introuvable' : 'outil introuvable' });
-      const sorties = (await deps.sortiesDeLAgent(ctx.tenant, ctx.agentId)) ?? [];
-      return reply.code(200).send({ outil: vue(outil, sorties) });
-    } catch (err) {
-      if (err instanceof NomOutilDejaPris) return reply.code(409).send({ error: err.message });
-      // Une cible qui ferait entrer un outil actif dans le camp opposé à un autre (`src/agent/camp.ts`).
-      if (err instanceof OutilNonActivable) return reply.code(409).send({ error: err.raison });
-      throw err;
-    }
+    // La correction et tous ses refus : `modifierOutilDAgent`, que `update_agent_tool` appelle (B10, livraison 7g-3).
+    // L'écran ne lit que l'outil : la route le rend seul, comme avant que l'autonomie tombée se dise à Claude.
+    const r = await modifierOutilDAgent(deps, ctx.tenant, ctx.agentId, outilId, req.body);
+    return r.ok ? reply.code(200).send({ outil: r.valeur.outil }) : reply.code(r.statut).send(corpsDuRefus(r));
   });
 
   /**

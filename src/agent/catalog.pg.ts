@@ -1,10 +1,10 @@
 import type { Pool, PoolClient } from 'pg';
 import type {
-  Inappelable, JournalAppels, NatureOutil, OutilBibliotheque, OutilComplet, OutilDefini, PatchOutil, Rattachement,
-  RisqueOutil, ToolCatalog,
+  AutonomieTombee, Inappelable, JournalAppels, NatureOutil, OptionsDePatch, OutilBibliotheque, OutilComplet, OutilCorrige,
+  OutilDefini, PatchOutil, Rattachement, RisqueOutil, ToolCatalog,
   SourceAppel,
 } from './catalog';
-import { OutilNonActivable, NomOutilDejaPris, messageInappelable } from './catalog';
+import { OutilNonActivable, NomOutilDejaPris, autonomiesTombees, messageInappelable } from './catalog';
 import { lireGestes } from './gestes';
 import { asRecord } from '../webhooks/json';
 import { agentDuConsommateur, consommateurAgent, consommateurMba } from './consommateur';
@@ -485,14 +485,14 @@ export class PgToolCatalog implements ToolCatalog {
   }
 
   /** Corrige les mots d'un outil, et ce qu'il lit. Rend `null` s'il n'est pas de ce couple (tenant, agent). */
-  async patch(tenantId: string, agentId: string, outilId: string, patch: PatchOutil): Promise<OutilComplet | null> {
-    return this.patchConsommateur(tenantId, consommateurAgent(agentId), outilId, patch);
+  async patch(tenantId: string, agentId: string, outilId: string, patch: PatchOutil, options: OptionsDePatch = {}): Promise<OutilCorrige | null> {
+    return this.patchConsommateur(tenantId, consommateurAgent(agentId), outilId, patch, options);
   }
 
   /** Le même geste pour un consommateur qui n'est pas un agent (le MBA), dont les outils n'ont pas d'agent. */
   async patchConsommateur(
-    tenantId: string, consommateur: string, outilId: string, patch: PatchOutil,
-  ): Promise<OutilComplet | null> {
+    tenantId: string, consommateur: string, outilId: string, patch: PatchOutil, options: OptionsDePatch = {},
+  ): Promise<OutilCorrige | null> {
     // Les énumérations sont réécrites dans le jsonb, en une instruction : une lecture suivie d'une écriture
     // laisserait deux administrateurs se recouvrir en silence. Un renommage suit chez chaque consommateur par la
     // cascade de `tool_name` (0211), et l'index refuse celui qui ferait un doublon chez l'un d'eux, même un AUTRE
@@ -507,7 +507,7 @@ export class PgToolCatalog implements ToolCatalog {
       const camp = (actif.rowCount ?? 0) > 0 ? await this.refusDeCamp(tenantId, consommateur, outilId, patch.cible) : null;
       if (camp !== null) throw new OutilNonActivable(camp);
     }
-    const res = await this.pool.query<{ id: string }>(
+    const res = await this.pool.query<{ id: string; tombees: Array<{ cle: string; label: string | null; outil: string }> }>(
       // Pas d'alias ni de `returning ${COLONNES_ADMIN}` : ses préfixes `t.` et `c.` n'existent pas dans un
       // UPDATE. L'`exists` sur la liaison borne le périmètre : sans lui, l'écran d'un agent corrigerait les
       // mots d'un outil qu'il n'utilise pas, donc le comportement de l'agent du voisin.
@@ -552,27 +552,66 @@ export class PgToolCatalog implements ToolCatalog {
          -- comme a la pose). Sinon aucune ligne : 404.
          and ($12::jsonb is null or (agent_tools.origin = 'mba' and agent_tools.binding->>'handler' = $12::jsonb->>'handler'))
          and ${SCENARIOS_DE_L_ESPACE('$13')}
-       returning agent_tools.id, agent_tools.risk),
+       returning agent_tools.id, agent_tools.risk, agent_tools.name),
        -- L autonomie TOMBE quand ce patch rend l outil irreversible (une etape de scenario ou de bloc ajoutee a un
        -- outil enchaine) : elle avait ete cochee pour autre chose, et un oui donne a une ecriture ne vaut pas pour un
-       -- envoi. Meme regle que la montee de risque d un connecteur (requetes.pg.ts) et d un outil MCP.
+       -- envoi. Meme regle que la montee de risque d un connecteur (requetes.pg.ts) et d un outil MCP. Et quand
+       -- l appelant RECRIT l outil ($15, Claude) : chez TOUS ses agents, ses mots etant les leurs, dans cette instruction,
+       -- donc sans fenetre ou un administrateur la cocherait entre une lecture et l ecriture. autonome_par reste, pour
+       -- l instruction ; le returning nomme ceux qui l ont perdue.
        autonomie as (
          update agent_tool_consommateurs c set autonome = false, updated_at = now()
            from maj, avant
           where c.tenant_id = $1 and c.tool_id = maj.id and c.autonome
-            and maj.risk = 'irreversible' and avant.risk <> 'irreversible'
+            and maj.risk = 'irreversible' and (avant.risk <> 'irreversible' or $15::boolean)
+         returning c.consommateur
        )
-       select id from maj`,
+       select maj.id,
+              coalesce((select jsonb_agg(jsonb_build_object('cle', a.consommateur, 'label', g.label, 'outil', maj.name)
+                                         order by a.consommateur)
+                          from autonomie a
+                          left join agents g on g.tenant_id = $1 and 'agent:' || g.id = a.consommateur), '[]'::jsonb) as tombees
+         from maj`,
       [tenantId, consommateur, outilId, patch.name ?? null, patch.title ?? null,
         patch.description ?? null, patch.nePasUtiliser ?? null,
         patch.enums ? JSON.stringify(patch.enums) : null,
         patch.gestes ? JSON.stringify(patch.gestes) : null,
         patch.nature ?? null, patch.outputPaths ? [...patch.outputPaths] : null,
         patch.cible ? JSON.stringify(patch.cible) : null, scenariosDeLaCible(patch.cible ?? null),
-        patch.cible?.handler === 'enchainer' ? risqueDeLEnchainement(patch.cible.etapes) : null],
+        patch.cible?.handler === 'enchainer' ? risqueDeLEnchainement(patch.cible.etapes) : null,
+        options.retirerAutonomie === true],
     ).catch(surNomDejaPris);
     const r = res.rows[0];
-    return r ? this.complet(tenantId, consommateur, r.id) : null;
+    if (!r) return null;
+    const outil = await this.complet(tenantId, consommateur, r.id);
+    return outil && { ...outil, autonomieTombee: autonomiesTombees(r.tombees) };
+  }
+
+  /**
+   * 🔴 UN SCÉNARIO RÉÉCRIT PAR CLAUDE (B10, livraison 7g-3, relecture) : l'autonomie des outils d'agent qui le visent
+   * (envoyer un de ses blocs, le lancer, une étape d'un enchaînement) tombe, comme quand Claude recible l'outil. Elle
+   * avait été donnée pour le scénario d'avant, que quelqu'un avait vu ; personne n'a vu celui que Claude vient de publier.
+   * Rend chez qui elle est tombée, outil par outil. `autonome_par` reste, pour l'instruction.
+   */
+  async retirerAutonomieVisant(tenantId: string, scenarioId: string): Promise<AutonomieTombee[]> {
+    const res = await this.pool.query<{ tombees: Array<{ cle: string; label: string | null; outil: string }> }>(
+      `with tombees as (
+         update agent_tool_consommateurs c set autonome = false, updated_at = now()
+           from agent_tools t
+          where c.tenant_id = $1 and t.tenant_id = $1 and t.id = c.tool_id and c.autonome and t.origin = 'mba'
+            and (t.binding->>'workflowId' = $2
+                 or exists (select 1 from jsonb_array_elements(
+                              case when jsonb_typeof(t.binding->'etapes') = 'array' then t.binding->'etapes' else '[]'::jsonb end) e
+                             where e->>'workflowId' = $2))
+         returning c.consommateur, t.name
+       )
+       select coalesce(jsonb_agg(jsonb_build_object('cle', x.consommateur, 'label', g.label, 'outil', x.name)
+                                 order by x.consommateur, x.name), '[]'::jsonb) as tombees
+         from tombees x
+         left join agents g on g.tenant_id = $1 and 'agent:' || g.id = x.consommateur`,
+      [tenantId, scenarioId],
+    );
+    return autonomiesTombees(res.rows[0]?.tombees ?? []);
   }
 
   /**

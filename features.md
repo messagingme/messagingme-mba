@@ -6519,7 +6519,8 @@ fonctions de la console, avec les mêmes contrôles : l'agent se retrouve à l'i
   leur provenance ; le solde du crédit IA et ses derniers mouvements.
 - **Le créer** en brouillon. Le premier agent d'un espace demande un peu de crédit (l'équivalent d'un dollar) : sans
   lui, Claude le dit et propose une recharge.
-- **Écrire sa fiche** : objectif, ton, personnalité, quand passer la main, règles d'arrêt, et le modèle, choisi dans
+- **Écrire sa fiche** : son nom dans la console et celui qu'il se donne face au contact (2026-12-01),
+  objectif, ton, personnalité, quand passer la main, règles d'arrêt, et le modèle, choisi dans
   la liste de la console. Sur un agent actif, une modification qui le rendrait incomplet est refusée, comme dans la
   console. Chaque modification est journalisée au nom de la personne, et l'onglet Historique la dit « par Claude ».
 - **Lui donner sa connaissance** : lire un site depuis le serveur, voir ce qu'un import en ferait, puis l'importer
@@ -6544,9 +6545,11 @@ fonctions de la console, avec les mêmes contrôles : l'agent se retrouve à l'i
 - ✅ **Les opérations lourdes de Claude comptent dans le compteur des opérations lourdes de la console** (essai, ajout,
   import et suppression de connaissance, lecture d'un site, paiement) : une rafale de Claude ne contourne pas la limite
   par minute de l'espace.
-- ✅ **Ce que Claude ne règle pas** : les plafonds de coût d'un agent, sa mention d'IA en texte libre (il choisit
-  entre les deux phrases relues, en français ou en anglais), l'autonomie sur une action irréversible, l'envoi d'un bloc,
-  les connecteurs. Ils restent des gestes de la console.
+- ✅ **Ce que Claude ne règle pas** : la mention d'IA en texte libre (il choisit entre les deux phrases relues, en
+  français ou en anglais), DONNER l'autonomie sur une action irréversible (il ne peut que la retirer), ouvrir le contact
+  inconnu au-delà de ce qu'il est, et « Marquer la conversation urgente ». Ils restent des gestes de la console. (Les
+  plafonds d'une conversation se règlent depuis Claude depuis le 2026-10-23, les connecteurs depuis le 2026-11-27, l'envoi
+  d'un bloc depuis le 2026-12-01, voir « Finir depuis Claude ce qu'on y a commencé ».)
 - ⚠️ **Activer un agent ne le fait pas répondre** : il parle dans le bloc Agent IA d'un scénario publié, à construire
   dans la console, ou une fois choisi pour répondre au client (par Claude, ou sur l'Accueil, dans « Qui répond au
   client ») : il répond alors à tout message que personne ne tient, et l'agent de Meta, s'il est allumé, reste en veille.
@@ -6807,7 +6810,12 @@ chemin pour elle. Chacun devient un outil, qui appelle la fonction du bouton de 
   posé en masse ne se lève plus en masse : il se lève depuis la fiche du contact, par la personne elle-même, par un import
   CSV case cochée ou par un scénario. Le clic est tracé au journal au nom de l'administrateur, avec le oui qui l'a porté.
 - **Les limites d'une conversation d'un agent IA** (`set_agent_limits`, 2026-10-23) : le nombre de réponses, d'actions
-  et le crédit qu'une conversation peut dépenser (sans limite par défaut), les mêmes que l'onglet Périmètre de l'agent.
+  et le crédit qu'une conversation peut dépenser (sans limite par défaut), les mêmes que l'onglet Périmètre de l'agent ;
+  depuis le 2026-12-01, aussi l'inactivité (1 à 1 440 minutes) et ce que l'agent peut faire face à un contact inconnu,
+  que Claude ne fait que resserrer (« aucun outil », ou « outils de lecture seulement » s'il était ouvert à tous) :
+  « tous les outils », qui ouvre les outils d'écriture à une personne inconnue, et toute valeur plus ouverte que
+  l'actuelle restent un réglage de la console, dont Claude donne l'onglet (en Free, où la console est fermée, il dit que
+  la formule Pro l'ouvre). Un administrateur qui le change pendant que Claude écrit fait refuser l'écriture de Claude.
   `get_agent` les rend. Claude ne les change qu'à la demande de la personne, et le changement est signé de son nom.
 - **La mention d'IA en anglais** : `create_agent` et `update_agent` choisissent entre deux phrases relues, « Vous
   échangez avec un assistant automatique. » et « You are chatting with an automated assistant. ». `get_agent` dit
@@ -6825,6 +6833,25 @@ chemin pour elle. Chacun devient un outil, qui appelle la fonction du bouton de 
   d'un agent (`delete_agent`) : comme une suppression de contacts, elle passe par le bouton qu'un administrateur clique
   dans la console, après avoir lu ce qui part avec lui (ses conversations, ses outils, sa connaissance, les blocs de
   scénario qui l'utilisent, son rôle de répondeur).
+- **Le nom d'un agent, et chacun de ses outils en détail** (2026-12-01, toutes les offres, comme la page de l'agent) :
+  `update_agent` renomme l'agent dans la console (un nom déjà pris est refusé) et règle le nom qu'il se donne face au
+  contact, au nom de la personne. Les blocs Agent IA des scénarios existants gardent l'ancien nom à l'écran jusqu'à ce
+  que l'agent y soit choisi de nouveau, et répondent toujours. `get_agent` dit de chaque outil son risque, s'il agit
+  seul sur une action irréversible et pourquoi il serait refusé ; un outil en entier se lit par son identifiant, comme
+  l'onglet Outils le montre : sa cible, ses mots, ses gestes, ce que lit un connecteur, et ce que le modèle en voit.
+- **Poser et régler les outils d'un agent** (2026-12-01, toutes les offres, comme l'onglet Outils) : Claude pose un
+  outil à cible (`add_agent_tool` : poser une étiquette, enregistrer une information, envoyer un bloc, lancer un
+  scénario, enchaîner des étapes, qualifier et transférer), INACTIF, puis l'active au nom de la personne
+  (`update_agent_tool`), qui en change aussi le nom, les mots, les gestes, la cible et, pour un appel de connecteur, ce
+  que l'agent lit de la réponse. Un outil irréversible (un bloc, un scénario) reste refusé à chaque appel de l'agent tant
+  que son autonomie n'est pas cochée dans la console, outil par outil. 🔴 Quand Claude réécrit ou recible un outil
+  irréversible qui agit seul, son autonomie est retirée dans le même geste : elle avait été donnée pour l'outil d'avant.
+  Les mots d'un appel de connecteur ou d'un outil MCP étant ceux de chaque agent qui s'en sert, elle l'est alors chez
+  chacun de ces agents, et Claude dit lesquels. De même quand Claude publie un scénario qu'un outil d'agent autonome
+  vise (un de ses blocs, son lancement), ou réécrit quand ne pas appeler un outil MCP irréversible : personne n'a vu ce
+  que l'agent lancerait seul. Un bloc de cible se choisit dans la version publiée de son scénario.
+  « Qualifier et transférer » ne s'active pas à côté de « Passer la main à un humain » : l'un ou l'autre, comme dans la
+  console. « Marquer la conversation urgente » reste un outil qu'on ajoute dans la console.
 - **Les systèmes connectés des agents** (2026-11-27, les offres qui ont la console, comme la page Connecteurs API) : les
   lister (`list_connector_systems`), en déclarer un (`create_connector_system`), le modifier, l'activer ou le désactiver
   (`update_connector_system`, seul ce qui est donné change), l'éprouver par un appel réel (`test_connector_system`) et le

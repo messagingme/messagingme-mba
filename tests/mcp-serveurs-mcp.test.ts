@@ -3,6 +3,7 @@ import { OUTILS, outilsPour, type DepsMcp } from '../src/mcp/outils';
 import { LabelSourceDejaPris } from '../src/agent/sources';
 import { estNomDeSecret } from '../src/mcp/outils-appels';
 import type { OutilMcpVue, ServeurMcpVue } from '../src/http/agent-mcp';
+import type { AutonomieTombee, OptionsDePatch } from '../src/agent/catalog';
 
 /**
  * LES SERVEURS MCP DES AGENTS DEPUIS CLAUDE (lot 1 du CSM virtuel, B10, livraison 4c) : les outils passent par les
@@ -45,6 +46,10 @@ const outilImporte = (over: Partial<OutilMcpVue> = {}): OutilMcpVue => ({
 class FauxMcp {
   readonly appels: string[] = [];
   readonly reglages: Array<{ outilId: string; patch: Record<string, unknown> }> = [];
+  /** Les options de chaque réglage (relecture de la 7g-3) : `retirerAutonomie` quand Claude réécrit la garde de l'outil. */
+  readonly optionsDesReglages: OptionsDePatch[] = [];
+  /** Ce que le store rend : chez quels agents l'instruction du réglage a fait tomber l'autonomie. */
+  autonomieTombee: AutonomieTombee[] = [];
   serveurs: ServeurMcpVue[] = [serveur()];
   outils: OutilMcpVue[] = [outilImporte()];
   verdictSuppression: 'supprime' | 'introuvable' | 'outils_actifs' = 'supprime';
@@ -53,10 +58,11 @@ class FauxMcp {
   async listerServeurs(tenant: string) { this.noter('listerServeurs', tenant); return this.serveurs; }
   async supprimerServeur(tenant: string) { this.noter('supprimerServeur', tenant); return this.verdictSuppression; }
   async outilsPourEcran(tenant: string, sourceId: string) { this.noter(`outilsPourEcran(${sourceId})`, tenant); return sourceId === SRV ? this.outils : []; }
-  async reglerOutil(tenant: string, outilId: string, patch: Record<string, unknown>) {
+  async reglerOutil(tenant: string, outilId: string, patch: Record<string, unknown>, options: OptionsDePatch = {}) {
     this.noter('reglerOutil', tenant);
     this.reglages.push({ outilId, patch });
-    return true;
+    this.optionsDesReglages.push(options);
+    return { autonomieTombee: this.autonomieTombee };
   }
   async proposer(tenant: string, _outilId: string, propose: boolean) {
     this.noter('proposer', tenant);
@@ -263,6 +269,24 @@ describe('les serveurs MCP des agents depuis Claude (CSM, B10, livraison 4c)', (
     await expect(outil('update_mcp_tool').executer(deps, T, { server_id: SRV, tool_id: OUT, params: [{ name: 'q', source: 'champ', cle: 'inconnu' }] }, MOI))
       .rejects.toMatchObject({ code: 'invalid_args', message: expect.stringMatching(/n’existe pas/) });
     expect(mcp.reglages).toHaveLength(2);
+  });
+
+  it('🔴 update_mcp_tool : réécrire quand ne pas l’appeler demande le retrait de l’autonomie, dans l’écriture ; le résultat nomme les agents (relecture de la 7g-3)', async () => {
+    const { deps, mcp } = monter();
+    // Le risque seul ne réécrit rien : le store ne fait tomber l'autonomie que s'il le rend irréversible.
+    await outil('update_mcp_tool').executer(deps, T, { server_id: SRV, tool_id: OUT, risk: 'irreversible' }, MOI);
+    // La garde de l'outil réécrite : le retrait est demandé au store, qui le fait dans l'instruction du réglage.
+    mcp.autonomieTombee = [{ agentId: '00000000-0000-4000-8000-0000000000a1', label: 'SAV', outil: 'notion_search' }];
+    const r = await outil('update_mcp_tool').executer(deps, T, { server_id: SRV, tool_id: OUT, ne_pas_utiliser: '' }, MOI) as Record<string, unknown>;
+    expect(mcp.optionsDesReglages).toEqual([{ retirerAutonomie: false }, { retirerAutonomie: true }]);
+    expect(r).toEqual({
+      ok: true,
+      autonomie_retiree_chez: [{ agent_id: '00000000-0000-4000-8000-0000000000a1', label: 'SAV' }],
+      a_savoir: expect.stringMatching(/^Son autonomie est retirée chez SAV : [\s\S]*console/),
+    });
+    // Rien de tombé : le résultat reste celui d'avant.
+    mcp.autonomieTombee = [];
+    expect(await outil('update_mcp_tool').executer(deps, T, { server_id: SRV, tool_id: OUT, ne_pas_utiliser: 'jamais' }, MOI)).toEqual({ ok: true });
   });
 
   it('set_mcp_tool_proposed : proposer, retirer ; retirer un outil qu’un agent a est refusé, avec son nom', async () => {

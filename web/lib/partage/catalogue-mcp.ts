@@ -116,6 +116,8 @@ export const CATALOGUE_MCP = {
   // Les réglages de l'agent IA (B10, livraison 3a) : les lectures ouvertes à une clé comme `get_agent` ; les écritures,
   // au nom d'une personne, comme les autres réglages d'un agent (l'activation d'un outil porte son activateur).
   list_agent_tool_library: { scope: 'mcp:read' },
+  /** Poser un outil à cible sur un agent (B10, livraison 7g-3) : inactif, au nom d'une personne, comme `set_agent_tools`. */
+  add_agent_tool: { scope: 'mcp:write', exigePersonne: true },
   update_agent_tool: { scope: 'mcp:write', exigePersonne: true },
   list_agent_tests: { scope: 'mcp:read' },
   get_settings_history: { scope: 'mcp:read' },

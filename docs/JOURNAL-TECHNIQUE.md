@@ -5,6 +5,94 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-01 : CSM virtuel, lot I (B10, livraisons 7g-2 et 7g-3) : l'agent IA et ses outils depuis Claude, le libellé, le contact inconnu resserré, un outil en entier, la pose et la correction d'un outil
+
+Plan : `docs/superpowers/plans/2026-11-26-csm-lot1-i-reste-du-lot.md`, livraison 7, paragraphes « Pour 7g-2 » et « Pour
+7g-3 ». Deux lots de la 7g (cadrage du 2026-12-01, décisions retenues le même jour), confiés ensemble à un implémenteur
+dans sa propre copie, en parallèle de la 7g-1 et de la recette des scénarios ; relecture, fusion, push et déploiement
+restent ceux de la session qui livre.
+
+**La décision, 7g-2 (l'agent IA).** Deux routes quittent les `enPartie` de la parité, rien au oui. `update_agent` prend le
+libellé (unique dans l'espace, refusé en 409 s'il est pris) et le nom que l'agent se donne face au contact, directs, par
+la porte de la console (`modifierAgent`), journalisés au nom de la personne. Le libellé est recopié dans les blocs Agent
+des scénarios (`data.agentLabel`, au choix de l'agent dans l'éditeur ou par une recette), et rien ne met cette copie à
+jour : le bloc garde l'ancien nom à l'écran jusqu'à ce que l'agent y soit choisi de nouveau, et il répond toujours,
+puisqu'il désigne l'agent par son identifiant ; la description le dit. Constat en passant, hors du périmètre :
+`summarize` (`src/workflow/node-list.ts`, la liste Contenu > Blocs) lit `data.label` pour un bloc Agent, quand l'éditeur et
+la recette écrivent `data.agentLabel` : le résumé d'un bloc Agent y est vide, renommage ou non. `set_agent_limits` prend
+l'inactivité et le contact inconnu, 🔴 qu'il ne fait que RESSERRER (décision Q3) : « tous » ouvre les outils d'écriture à
+une personne inconnue et reste à la console, et une valeur plus ouverte que l'actuelle aussi (rouvrir les outils de
+lecture qu'un administrateur a fermés serait le même geste) ; le refus donne l'adresse de l'onglet « Périmètre et
+garde-fous ». `get_agent` rend les deux dans `limites`. La mention d'IA en texte libre reste à la console (spec 8a), en
+`absents`. `get_agent` dit de chaque outil son risque, son autonomie et pourquoi il serait refusé ; avec `tool_id`, il rend
+UN outil en entier, comme l'onglet Outils : sa cible sous les noms que prennent les outils d'écriture, ses mots, ses
+gestes, ce que lit un connecteur API et ce que voit le modèle (`outilExpose`). Le volume en a décidé, mesuré
+(`b10g2-outils/taille-b10g2.mts` du scratchpad, JSON tel que le serveur le rend) : la vue de chaque outil faisait 8 400
+jetons pour un agent courant (13 outils), 51 000 pour un agent chargé mais plausible (34 outils aux mots longs), 190 000
+au pire des bornes ; la liste fait désormais 2 300, 6 800 et 3 100, un outil seul au plus 1 300, 7 400 et, au pire des
+bornes (un enchaînement de douze questions de cinquante valeurs de 120 caractères), 56 000.
+
+**La décision, 7g-3 (les outils de l'agent).** Deux routes quittent les `enPartie`, rien au oui. `add_agent_tool` pose un
+outil à cible (étiquette, information, bloc, scénario, enchaînement, qualification ; « Marquer la conversation urgente »
+reste écarté, RC2), INACTIF, par la pose de la route, extraite (`ajouterOutilDAgent`, autour d'`ajouterOutilMaison`) : le
+modèle du catalogue, la cible exigée, le scénario d'une cible cherché dans l'espace (404), un nom déjà pris (409). Une
+action reste à `set_agent_action` (son plafond de dix par agent), les quatre outils sûrs à `set_agent_tools`.
+`update_agent_tool` l'active, et corrige un outil par la correction de la route, extraite (`modifierOutilDAgent`) : son
+nom, son titre, sa description, quand ne pas l'appeler, ses gestes, sa cible (remplacée en entier, lue sous la sorte de
+l'outil posé ; celle d'une action reste à `set_agent_action`) et, pour un connecteur API, sa nature et ses champs lus ;
+`enums` reste hors de l'outil, en `absents`. 🔴 Recibler ou réécrire depuis Claude un outil irréversible qui agit seul lui
+RETIRE son autonomie, dans l'écriture même de la correction : une autonomie donnée pour un envoi couvrirait sinon un autre
+envoi. Le titre, que le modèle ne voit pas, ne la retire pas. Les mots d'un appel de connecteur ou d'un outil MCP sont
+UNE définition que chaque agent qui s'en sert partage, quand l'autonomie se coche agent par agent : elle tombe chez chacun
+de ces agents, comme la base la fait tomber chez tous quand le risque monte, et le résultat les nomme. La correction est
+jugée en entier avant toute écriture ; les écritures d'un même appel vont ensuite dans cet ordre : rattacher, retirer
+l'autonomie demandée (`autonomous: false`), corriger, activer, et un refus dit ce que l'appel a déjà écrit.
+
+**La relecture (le même jour), aucun rouge, sept jaunes sur l'autonomie, corrigés avant le déploiement.** La première
+version retirait l'autonomie par une écriture à part, AVANT de juger la correction : un nom hors alphabet sur un envoi de
+bloc autonome la faisait tomber, puis refusait, et la reprise corrigée ne disait plus rien (et `autonomie(…, false)`
+efface `autonome_par`). Le retrait est devenu une option de `PgToolCatalog.patchConsommateur` (`retirerAutonomie`, que
+seul Claude passe, la route jamais), dans sa CTE `autonomie`, chez tous les consommateurs, avec un `returning` qui les
+nomme : ni retrait pour rien, ni fenêtre où un administrateur la recoche entre une lecture et l'écriture, ni relecture de
+la bibliothèque agent par agent. La même option dans la CTE de `reglerOutilMcp` : vider quand ne pas appeler un outil MCP
+irréversible le laissait agir seul sans sa garde (`update_mcp_tool` la fait tomber, et le dit). Décision : un scénario que
+Claude publie (`update_scenario`, sans brouillon) fait tomber l'autonomie des outils d'agent qui le visent (un bloc, un
+lancement, une étape) : personne n'a vu la version que l'agent lancerait seul ; le résultat les nomme, la description
+`PUBLIE` le dit (« écrit à personne » devenait faux dès qu'un outil d'agent le vise). ⚠️ Juste après la publication, pas
+dans sa transaction. Le contact inconnu s'écrit sur la valeur lue (verrou en base, 409) ; en Free son refus ne renvoie plus
+vers la console fermée ; le retour au défaut par une action au oui reste à faire. Un bloc de cible se cherche dans la
+version publiée de son scénario ; un enchaînement rendu irréversible sans autonomie le dit ; ce que voit le modèle ne
+répète plus les valeurs de la cible ; la valeur d'un geste n'annonce plus un minimum qu'une variable vidée n'a pas (un
+écart voulu, écrit dans `ECARTS`) ; la description de la bibliothèque cite `add_agent_tool`.
+
+**Ce qui a changé ailleurs.** Les deux routes répondent exactement comme avant (leurs 48 tests, inchangés). La cible
+saisie porte `scenario_id` pour `workflowId`, comme les autres outils, et une liste de valeurs omise vaut une liste vide.
+La route lit la cible sans schéma (`z.unknown()`), sous le handler de l'outil : la parité des champs ne la voyait pas. Ses
+bornes imbriquées (`BORNES_ENCHAINEMENT`, `CLE_CHAMP_DEMANDE_RE`, les clés réservées) sont donc comparées au schéma de la
+route sorte par sorte, par la mise à plat de `tests/parite/schemas.ts` ; deux écarts voulus, écrits avec leur raison : un
+identifiant de scénario annoncé `format: uuid`, et le motif de la clé d'une étape, qui ne lie que l'étape « demander »
+(une étape « valeur » écrit tout champ, une clé tirée d'un libellé peut commencer par un chiffre), dit en mots. Les
+descriptions qui disaient l'envoi d'un bloc, l'écriture sur une fiche ou le libellé « réglés dans la console » sont
+réécrites (`set_agent_tools`, `update_agent`, l'en-tête des outils de l'agent). Le motif du nom d'un outil est exporté
+par la route (`NOM_OUTIL_RE`), que les deux outils annoncent : le test de l'écran des outils (`web-agent-outils`), qui le
+relisait dans le TEXTE de la route, l'importe. La phrase de `add_agent_tool` sur la vitrine nomme la formule Pro pour le
+bloc et le scénario, comme toute ligne « Offre Free » qui cite une fonction payante (`vitrine-boutique`). Les tarifs
+comptent 135 outils en Free, 226 dans les formules Pro et Business, 227 dans l'offre Entreprise. Aucune migration.
+
+Preuves : 76 mutations nommées, toutes rouges, chaque fichier restauré (md5 relu), dont 23 pour les correctifs de la
+relecture (préfixe « relecture : ») ; six d'entre elles se jouent sur le banc PGlite (le vrai `pg`, toutes les
+migrations) : l'option de la CTE de `patchConsommateur` et sa portée (tous les agents), celle de `reglerOutilMcp`,
+`retirerAutonomieVisant` (une étape d'enchaînement), le verrou du contact inconnu. Dans la copie de travail : typecheck et
+lint, l'auto-attaque (2 466 sondes, aucune trouvaille), avant la relecture la suite racine entière et celle de la console
+(123 fichiers, 1 423 tests), après elle les 25 fichiers de tests touchés et voisins (620 tests) et, sur le banc PGlite, les
+trois fichiers d'intégration touchés (le test du rattachement concurrent, qui attend un verrou, ne se joue pas sur la
+session unique du banc : rouge par nature là, il tourne en CI) ; la régénération (`vitrine:cas`, `vitrine:anglais`,
+`plugin:generer`, `vitrine:aide`, `sdk:contrat`, `doc:md`) refaite sur les textes finaux. Quatre rouges de la suite racine
+d'avant la relecture, tous un délai de 5 s dépassé sous la charge du poste : trois rejoués seuls passent ; le quatrième
+(`mcp-fiches-import`, l'import qui effacerait les plus anciens) dure 6,7 s seul sur ce poste, hors de ce lot, et a échoué
+de la même façon sur la copie d'un lot voisin. Aucune migration. L'essai réel suit le déploiement, sur la SANDBOX (le
+plan, paragraphe « Pour 7g-3 »).
+
 ## 2026-12-01 : CSM virtuel, lot I (B10, livraison 7g-4) : la fiche d'un contact, le retrait d'étiquettes et le consentement en masse au oui
 
 Plan : `docs/superpowers/plans/2026-11-26-csm-lot1-i-reste-du-lot.md`, livraison 7, paragraphe « Pour 7g-4 ». Un des lots

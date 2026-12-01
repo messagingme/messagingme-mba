@@ -332,6 +332,70 @@ SANDBOX : `get_setup_state` comparé à la carte « Bien démarrer » de l'Accue
 joignabilité, BSUID, « Nouveaux messages depuis l'analyse ») ; `create_tag` sur une étiquette neuve, puis la même posée
 par `POST /v1/contacts`.
 
+Pour 7g-2 (2026-12-01) : l'agent IA, deux routes de la parité, rien au oui. `update_agent` prend le libellé (`label`, le
+nom de l'agent dans la console, unique dans l'espace, refusé en 409 s'il est pris, que le contact ne voit pas) et le nom
+que l'agent se donne (`nom`, dans la fiche), directs, par la porte de la console (`modifierAgent`), journalisés au nom de
+la personne. Le libellé est recopié dans les blocs Agent des scénarios (`data.agentLabel`, posé au choix de l'agent dans
+l'éditeur ou par une recette) : rien ne met cette copie à jour, le bloc garde l'ancien nom à l'écran jusqu'à ce que
+l'agent y soit choisi de nouveau, et il répond toujours, puisqu'il désigne l'agent par son identifiant ; la description
+le dit. `set_agent_limits` prend l'inactivité (`inactivity_minutes`, 1 à 1 440) et le contact inconnu
+(`unknown_contact`), 🔴 qu'il ne fait que RESSERRER : « tous » ouvre les outils d'écriture à une personne inconnue et
+reste à la console, et une valeur plus ouverte que l'actuelle (rouvrir les outils de lecture qu'un administrateur a
+fermés) aussi ; le refus donne l'adresse de l'onglet « Périmètre et garde-fous ». `get_agent` rend les deux dans
+`limites`. La mention d'IA en texte libre reste à la console (spec 8a), en `absents` dans la parité des champs.
+`get_agent` dit de chaque outil (`outils`, `actions`, `outils_connecteurs`) son risque, son autonomie et pourquoi il serait
+refusé ; avec `tool_id`, il rend UN outil en entier, comme l'onglet Outils : sa cible sous les noms que prennent les
+outils d'écriture, ses mots, ses gestes, ce que lit un connecteur API (nature, champs lus) et ce que voit le modèle
+(`outilExpose`). Le volume en a décidé, mesuré : rendue pour chaque outil, cette vue faisait 51 000 jetons pour un agent
+chargé mais plausible (34 outils aux mots longs), au-delà de ce qu'un client MCP accepte d'une réponse ; la liste en fait
+6 800, un outil seul 7 400. Clés en français, comme le reste de `get_agent`.
+
+Pour 7g-3 (2026-12-01) : les outils de l'agent, deux routes, rien au oui. `add_agent_tool` pose un outil à cible
+(`poser_tag`, `ecrire_variable`, `envoyer_bloc`, `lancer_scenario`, `enchainer`, `qualifier_transferer` ;
+« Marquer la conversation urgente » reste écarté, RC2), INACTIF, par la pose de la route, extraite
+(`ajouterOutilDAgent`, autour d'`ajouterOutilMaison`) : le modèle d'outil du catalogue, la cible exigée, un scénario de
+cible cherché dans l'espace (404), un nom déjà pris en 409. `update_agent_tool` l'active, et corrige un outil par la
+correction de la route, extraite (`modifierOutilDAgent`, la route répondant exactement comme avant) : son nom, son titre,
+sa description, quand ne pas l'appeler, ses gestes, sa cible (remplacée en entier, lue sous la sorte de l'outil posé ;
+celle d'une action reste à `set_agent_action`) et, pour un connecteur API, sa nature et ses champs lus ; `enums` reste
+hors de l'outil (aucun paramètre ne s'ouvre plus à une liste depuis RC4). Direct : un outil irréversible reste refusé à
+chaque appel tant que son autonomie n'est pas cochée dans la console. 🔴 Recibler ou réécrire depuis Claude un outil
+irréversible qui agit seul (nom, description, quand ne pas l'appeler, gestes, cible, nature, champs lus ; pas le titre,
+que le modèle ne voit pas) lui RETIRE son autonomie dans l'écriture même de la correction : elle avait été donnée pour
+l'outil d'avant. Les mots d'un appel de connecteur ou d'un outil MCP sont ceux de chaque agent qui s'en sert (une seule
+définition, `patchConsommateur`), quand l'autonomie se coche agent par agent : elle tombe donc chez chacun des agents
+qui la lui avaient donnée, comme la base la fait tomber chez tous quand le risque monte, et le résultat les nomme (la
+relecture, plus bas). La cible saisie porte `scenario_id` pour `workflowId`, comme les autres outils ; ses bornes
+imbriquées (`BORNES_ENCHAINEMENT`, `CLE_CHAMP_DEMANDE_RE`, les clés réservées) sont comparées au schéma de la route sorte
+par sorte, par la mise à plat de `tests/parite/schemas.ts` (la route lit la cible sans schéma, donc la parité des champs
+ne la voit pas) ; deux écarts voulus : un identifiant de scénario annoncé `format: uuid`, et le motif de la clé d'une
+étape, qui ne lie que l'étape « demander » (une étape « valeur » écrit tout champ), dit en mots. Les écritures d'un même
+appel vont dans cet ordre : rattacher, retirer l'autonomie, corriger, activer ; un refus dit ce que l'appel a déjà écrit.
+L'essai réel, sur la SANDBOX, pour les deux livraisons : renommer un agent et lui donner un nom, régler son inactivité et
+resserrer son contact inconnu (puis « tous » refusé) ; lire un outil avec `tool_id` ; poser un outil qui étiquette et un
+« Qualifier et transférer » de deux questions, les activer (le second refusé à côté de « Passer la main »), corriger les
+mots d'un outil d'envoi de bloc rendu autonome dans la console et voir son autonomie retirée ; comparer chaque fois à
+l'onglet Outils de l'agent.
+
+Relecture de la 7g-2 et de la 7g-3 (2026-12-01), aucun rouge, sept jaunes sur la règle de l'autonomie, corrigés avant le
+déploiement. 🔴 Le retrait de l'autonomie se fait DANS l'écriture de la correction : une option de
+`PgToolCatalog.patchConsommateur` (`retirerAutonomie`, que seul Claude passe) dans sa CTE `autonomie`, chez tous les
+agents de l'outil, avec un `returning` qui les nomme ; la correction est jugée en entier avant toute écriture. Une saisie
+refusée ne retire donc plus rien, un administrateur ne la recoche plus entre une lecture et l'écriture, et la relecture
+de la bibliothèque agent par agent disparaît. La même option dans la CTE de `reglerOutilMcp` : `update_mcp_tool` qui
+réécrit quand ne pas appeler un outil MCP irréversible la fait tomber chez ses agents, et le dit. Décision : un scénario
+que Claude publie (`update_scenario`, sans brouillon) fait tomber l'autonomie des outils d'agent qui le visent (un bloc,
+un lancement, une étape d'enchaînement), et le résultat les nomme ; la description `PUBLIE` le dit. ⚠️ Juste après la
+publication, pas dans sa transaction (celle du magasin des scénarios, que la 7g-7 modifie) : un appel de l'agent tombé
+entre les deux instructions agirait encore seul. Le contact inconnu s'écrit sur la valeur lue (verrou, 409 sinon) ; en
+Free, son refus ne renvoie plus vers la console fermée mais vers la formule Pro. Un bloc de cible se cherche dans la
+version publiée de son scénario (404 sinon) ; un outil rendu irréversible sans autonomie le dit ; ce que voit le modèle
+ne répète plus les valeurs de la cible ; la valeur d'un geste n'annonce plus un minimum qu'une variable vidée n'a pas.
+
+Reste à faire (todo, pas ce lot) : en Free, revenir au contact inconnu par défaut (`lecture_seule`) après l'avoir fermé
+depuis Claude. La console y est fermée et Claude ne fait que resserrer : la marche arrière passerait par une action au
+oui d'un administrateur (la mise en ligne), à cadrer.
+
 Pour 7g-4 (2026-12-01) : les fiches, deux routes de la parité. `PATCH /contacts/:contactId` : `update_contact` (`contact_id`
 ou `phone`, `name`, `clear_fields`) passe par l'écriture de la fiche de la console (`creerEditionFicheOperateur`, puis
 `applyEdits`), directe, au nom d'une personne et ouverte à toutes les offres, comme `create_contact`. 🔴 Il ne prend jamais

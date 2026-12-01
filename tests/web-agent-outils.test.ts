@@ -1,5 +1,4 @@
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
 import {
   BORNES_ACTION as BORNES_ACTION_ECRAN, CODE_CHAMP_ACTION_RE as CODE_CHAMP_ACTION_RE_ECRAN, HANDLER_DU_TYPE, MAX_NOM_OUTIL,
   TOUJOURS_LA, TYPES_CHAMP_ACTION as TYPES_CHAMP_ACTION_ECRAN, cibleDeLOutil, codeLibre, corpsDeLaCible, manqueDeLAction,
@@ -17,26 +16,20 @@ import {
   BORNES_ACTION, BORNES_CIBLE, CODE_CHAMP_ACTION_RE, HANDLERS_A_CIBLE, OUTILS_MAISON, TYPES_CHAMP_ACTION,
 } from '../src/agent/outils-maison';
 import { lireCibleSaisie, nomTechniqueDAction } from '../src/agent/reglages';
+import { NOM_OUTIL_RE } from '../src/http/agent-tools';
 
 /**
  * Le nom exposé d'un outil, normalisé côté navigateur, et sa parité avec ce que le serveur accepte.
  *
  * Les deux builds ne partagent aucun module : une règle recopiée finit par diverger, et le champ laisse alors
  * passer un nom que la route refuse en 400, c'est-à-dire une erreur technique pour une faute que l'écran
- * savait déjà. On ancre donc la normalisation SUR la règle du serveur, lue dans sa source.
+ * savait déjà. On ancre donc la normalisation SUR la règle du serveur : le motif que la route applique au nom
+ * (`NOM_OUTIL_RE`, exporté depuis que `add_agent_tool` l'annonce aussi), plus relu dans le texte de sa source.
  */
-
-/** La règle telle que la route la pose, lue dans sa source : le schéma Zod n'exporte pas son motif. */
-function motifServeur(): RegExp {
-  const source = readFileSync(new URL('../src/http/agent-tools.ts', import.meta.url), 'utf8');
-  const m = /const NOM = z\.string\(\)\.trim\(\)\.regex\((\/\^[^/]+\/)/.exec(source);
-  expect(m, 'le motif du nom a changé de forme dans src/http/agent-tools.ts').not.toBeNull();
-  return new RegExp(m![1]!.slice(1, -1));
-}
 
 describe('normaliserNomOutil', () => {
   it('🔴 tout ce qu’elle rend est ACCEPTÉ par le serveur', () => {
-    const motif = motifServeur();
+    const motif = NOM_OUTIL_RE;
     for (const brut of [
       'Poser un tag', 'mba_terminer', 'ENVOYER LE BLOC', 'poser_tâg', 'écrire-variable',
       'a'.repeat(200), 'chercher   la   connaissance', 'outil#1', '_debut', 'fin_',
@@ -68,7 +61,7 @@ describe('normaliserNomOutil', () => {
   });
 
   it('🔴 les noms par défaut du catalogue passent la règle du serveur', () => {
-    const motif = motifServeur();
+    const motif = NOM_OUTIL_RE;
     for (const o of OUTILS_MAISON) {
       expect(o.nomDefaut, o.handler).toMatch(motif);
       // Et ils sont déjà normalisés : l'écran ne doit pas proposer de « corriger » un nom qu'il vient de créer.

@@ -67,10 +67,16 @@ export const ADRESSES: Readonly<Record<string, Decision>> = {
   'DELETE /oauth/autorisations/:id': outil('revoke_authorized_app'),
 
   // Outils de l'agent IA (agentTools)
-  'GET /agents/:agentId/tools': enPartie(['get_agent'], 'les réglages communs et la cible de chaque outil'),
-  'POST /agents/:agentId/tools': enPartie(['set_agent_tools', 'set_agent_action'], 'la cible des autres outils (tag, champ, bloc, scénario, enchaînement, qualification)'),
+  // B10, livraison 7g-2 : chaque outil en détail dans get_agent (ses mots, ses gestes, son risque, son autonomie, sa cible ou
+  // ce que lit un connecteur, ce que le modèle en voit). Le catalogue de l'écran n'y est pas : add_agent_tool l'annonce.
+  'GET /agents/:agentId/tools': outil('get_agent'),
+  // B10, livraison 7g-3 : les outils à cible par add_agent_tool, inactifs (« Marquer la conversation urgente » reste à la
+  // console, RC2) ; les outils sûrs par set_agent_tools, l'action par set_agent_action.
+  'POST /agents/:agentId/tools': outil('add_agent_tool', 'set_agent_tools', 'set_agent_action'),
   'POST /agents/:agentId/tools/connecteur': outil('attach_connector_call'),
-  'PATCH /agents/:agentId/tools/:outilId': enPartie(['set_agent_action'], 'les réglages communs des autres outils (nom vu par le modèle, quand l’appeler, quand ne pas l’appeler, gestes) et leur cible'),
+  // B10, livraison 7g-3 : la correction de la route (`modifierOutilDAgent`), et l'autonomie retirée quand Claude réécrit un
+  // outil irréversible qui agit seul.
+  'PATCH /agents/:agentId/tools/:outilId': outil('update_agent_tool', 'set_agent_action'),
   'PUT /agents/:agentId/tools/:outilId/activation': outil('update_agent_tool'),
   // L'outil la retire seulement : la donner reste un clic dans la console, outil par outil.
   'PUT /agents/:agentId/tools/:outilId/autonomie': outil('update_agent_tool'),
@@ -481,7 +487,10 @@ export const ADRESSES: Readonly<Record<string, Decision>> = {
   'POST /agents': outil('create_agent'),
   'GET /agents/:agentId/manques': outil('get_agent'),
   'GET /agents/modeles': outil('get_agent'),
-  'PATCH /agents/:agentId': enPartie(['update_agent', 'set_agent_limits', 'activate_agent'], 'le nom donné au contact, l’inactivité et le contact inconnu'),
+  // B10, livraison 7g-2 : le libellé et le nom donné au contact par update_agent, directs ; l'inactivité et le contact
+  // inconnu par set_agent_limits, qui ne fait que le resserrer (« tous » reste à la console) ; la mention d'IA en texte
+  // libre reste à la console (spec du lot 8a).
+  'PATCH /agents/:agentId': outil('update_agent', 'set_agent_limits', 'activate_agent'),
   'DELETE /agents/:agentId': outil('delete_agent'),
 
   // La médiathèque (rcsMedia)

@@ -323,6 +323,83 @@ describe.skipIf(!url)('ecriture du catalogue d outils (Postgres)', () => {
       expect(encore.rows[0]!.binding).toEqual({ handler: 'lancer_scenario', workflowId: wf2 });
       await retirerCompletement(tenantId, agentId, outil.id);
     });
+
+    /** Un second agent de l'espace qui partage la définition, autonome lui aussi (une liaison de plus). */
+    const deuxiemeAgent = async (outilId: string, nom: string): Promise<string> => {
+      const id = (await pool.query<{ id: string }>(
+        `insert into agents (tenant_id, label, mention_ia, modele) values ($1, $2, 'IA', 'm') returning id`, [tenantId, nom],
+      )).rows[0]!.id;
+      await pool.query(
+        `insert into agent_tool_consommateurs (tenant_id, tool_id, consommateur, tool_name, actif, autonome, autonome_par, autonome_le)
+         values ($1, $2, $3, (select name from agent_tools where id = $2), false, true, $4, now())`,
+        [tenantId, outilId, `agent:${id}`, adminId],
+      );
+      return id;
+    };
+    const parAgent = <T extends { agentId: string }>(l: readonly T[]): T[] => [...l].sort((x, y) => x.agentId.localeCompare(y.agentId));
+
+    it('🔴 réécrit par Claude (`retirerAutonomie`), un outil irréversible perd son autonomie chez TOUS ses agents, dans l’écriture, nommés ; sans l’option, non (relecture de la 7g-3)', async () => {
+      const wf = await scenario(tenantId, `itest-autonomie-${Date.now()}`);
+      const outil = (await catalogue.ajouter(tenantId, agentId, lancer(wf, 'lancer_autonome')))!;
+      await catalogue.autonomie(tenantId, agentId, outil.id, true, adminId);
+      const deux = await deuxiemeAgent(outil.id, `itest-tw-deux-${Date.now()}`);
+      const liaisons = async () => (await pool.query<{ autonome: boolean; autonome_par: string | null }>(
+        'select autonome, autonome_par from agent_tool_consommateurs where tool_id = $1 order by consommateur', [outil.id],
+      )).rows;
+      // La console (sans l'option) : un mot changé ne la fait pas tomber, le risque ne monte pas.
+      const parLaConsole = await catalogue.patch(tenantId, agentId, outil.id, { description: 'Lance la prise de rendez-vous.' });
+      expect(parLaConsole!.autonomieTombee).toEqual([]);
+      expect((await liaisons()).map((l) => l.autonome)).toEqual([true, true]);
+      // Claude réécrit : elle tombe chez les deux dans la même instruction, `autonome_par` reste pour l'instruction.
+      const parClaude = await catalogue.patch(tenantId, agentId, outil.id, { description: 'Autre.' }, { retirerAutonomie: true });
+      expect(parClaude!.autonome).toBe(false);
+      const libelle = async (id: string) => (await pool.query<{ label: string }>('select label from agents where id = $1', [id])).rows[0]!.label;
+      expect(parAgent(parClaude!.autonomieTombee!)).toEqual(parAgent([
+        { agentId, label: await libelle(agentId), outil: 'lancer_autonome' },
+        { agentId: deux, label: await libelle(deux), outil: 'lancer_autonome' },
+      ]));
+      expect(await liaisons()).toEqual([{ autonome: false, autonome_par: adminId }, { autonome: false, autonome_par: adminId }]);
+      // Plus rien à faire tomber : la liste est vide, l'écriture a lieu.
+      expect((await catalogue.patch(tenantId, agentId, outil.id, { description: 'Encore.' }, { retirerAutonomie: true }))!.autonomieTombee).toEqual([]);
+      await pool.query('delete from agent_tool_consommateurs where tool_id = $1 and consommateur = $2', [outil.id, `agent:${deux}`]);
+      await retirerCompletement(tenantId, agentId, outil.id);
+    });
+
+    it('🔴 un scénario publié par Claude : l’autonomie des outils qui le visent tombe (bloc, lancement, étape), celle des autres non (relecture de la 7g-3)', async () => {
+      const s = await scenario(tenantId, `itest-vise-${Date.now()}`);
+      const autre = await scenario(tenantId, `itest-pas-vise-${Date.now()}`);
+      const code = 'nod_t1_01HZX5Y6Z7A8B9C0D1E2F3G4H5';
+      const poses = [
+        await catalogue.ajouter(tenantId, agentId, lancer(s, 'lancer_vise')),
+        await catalogue.ajouter(tenantId, agentId, lancer(autre, 'lancer_pas_vise')),
+        await catalogue.ajouter(tenantId, agentId, {
+          handler: 'envoyer_bloc', cible: { handler: 'envoyer_bloc', workflowId: s, code }, name: 'bloc_vise', title: 'Bloc',
+          description: 'Envoie.', nePasUtiliser: '', params: [], risk: 'irreversible',
+        }),
+        await catalogue.ajouter(tenantId, agentId, {
+          handler: 'enchainer', cible: { handler: 'enchainer', etapes: [{ type: 'tag', tag: 'x' }, { type: 'scenario', workflowId: s }] },
+          name: 'etape_visee', title: 'Enchaîner', description: 'Enchaîne.', nePasUtiliser: '', params: [], risk: 'irreversible',
+        }),
+      ];
+      for (const o of poses) await catalogue.autonomie(tenantId, agentId, o!.id, true, adminId);
+      // Un autre espace ne touche à rien, même en nommant ce scénario.
+      expect(await catalogue.retirerAutonomieVisant(autreTenantId, s)).toEqual([]);
+      const tombees = await catalogue.retirerAutonomieVisant(tenantId, s);
+      expect(tombees.map((t) => t.outil).sort()).toEqual(['bloc_vise', 'etape_visee', 'lancer_vise']);
+      expect(tombees.every((t) => t.agentId === agentId && t.label === 'itest-tw')).toBe(true);
+      const autonomes = await pool.query<{ name: string; autonome: boolean }>(
+        `select t.name, c.autonome from agent_tool_consommateurs c join agent_tools t on t.id = c.tool_id
+          where c.tenant_id = $1 and t.id = any($2::uuid[]) order by t.name`,
+        [tenantId, poses.map((o) => o!.id)],
+      );
+      expect(autonomes.rows).toEqual([
+        { name: 'bloc_vise', autonome: false }, { name: 'etape_visee', autonome: false },
+        { name: 'lancer_pas_vise', autonome: true }, { name: 'lancer_vise', autonome: false },
+      ]);
+      // Rejoué : plus rien à faire tomber.
+      expect(await catalogue.retirerAutonomieVisant(tenantId, s)).toEqual([]);
+      for (const o of poses) await retirerCompletement(tenantId, agentId, o!.id);
+    });
   });
 
   it('deux outils du meme ESPACE ne peuvent pas porter le meme nom expose', async () => {

@@ -5478,10 +5478,10 @@ Tools marked "OAuth connection required" act on behalf of a person: an API key d
 | Tool | Scope | What it does |
 | --- | --- | --- |
 | list_agents | mcp:read | AI agents, their status, and what is still missing before they can be activated. |
-| get_agent | mcp:read | An AI agent: its profile, model, tools, knowledge, what it lacks, and the offered models with their price. |
+| get_agent | mcp:read | An AI agent: its profile, model, limits, knowledge, what it lacks, the offered models with their price and its tools; one tool in full, with what the model sees of it. |
 | create_agent | mcp:write OAuth connection required | Create a draft AI agent. A workspace’s first agent needs a little credit. |
-| update_agent | mcp:write OAuth connection required | Edit an AI agent’s profile (goal, tone, handovers, stop rules) and its model, logged under the person’s name. |
-| set_agent_limits | mcp:write OAuth connection required | Set the limits of an AI agent’s conversation (answers, actions, credit spent, no credit limit by default), logged under the person’s name. |
+| update_agent | mcp:write OAuth connection required | Edit an AI agent (its label, the name it gives itself to the contact, goal, tone, handovers, stop rules) and its model, logged under the person’s name. |
+| set_agent_limits | mcp:write OAuth connection required | Set the limits of an AI agent’s conversation (answers, actions, credit spent, inactivity) and tighten what it does for an unknown contact, logged under the person’s name. |
 | set_agent_tools | mcp:write OAuth connection required | Add and enable an AI agent’s four safe tools (finish, search, read the contact, hand over). |
 | set_agent_action | mcp:write OAuth connection required | Create or edit an AI agent action: what it collects and sends to your app (agent.action webhook) when the customer makes a request, once a day per contact. |
 | delete_agent_action | mcp:write OAuth connection required | Delete an AI agent action. |
@@ -5492,7 +5492,8 @@ Tools marked "OAuth connection required" act on behalf of a person: an API key d
 | set_business_hours | mcp:write OAuth connection required | Set the workspace’s opening hours and time zone: the ones AI agents announce outside hours. |
 | get_business_hours | mcp:read | Read the workspace’s opening hours and time zone. |
 | list_agent_tool_library | mcp:read | The workspace tool library, or what an AI agent can still be given. |
-| update_agent_tool | mcp:write OAuth connection required | Attach, enable or disable a tool of an AI agent, or withdraw its autonomy; only what is given changes. |
+| add_agent_tool | mcp:write OAuth connection required | Add to an AI agent a tool with a target, disabled: tag, information, chained steps, qualification and, from the Pro plan, a block or a scenario, whose autonomy is checked in the console. |
+| update_agent_tool | mcp:write OAuth connection required | Attach, enable, disable or change a tool of an AI agent (words, gestures, target), or withdraw its autonomy; only what is given changes. |
 | list_agent_tests | mcp:read | The last kept tests of an AI agent: the conversation, the answer, the tools called, the cost. |
 | get_settings_history | mcp:read | Who changed what in the settings of an AI agent, or of Meta’s agent (Business and Enterprise). |
 | get_ai_disclosure | mcp:read | How often the AI agents say they are an AI, and what each one says. |

@@ -9,10 +9,13 @@ import { z } from 'zod';
  * second poserait dans le mini-CRM une vérité fausse, sur laquelle une automation partirait.
  */
 
+/** Les longueurs d'un geste, exportées pour que l'outil MCP qui les écrit les annonce (`update_agent_tool`). */
+export const BORNES_GESTE = { tag: 60, champ: 64, valeur: 500 } as const;
+
 /** Le tag posé sur le contact. Même alphabet que les tags du mini-CRM, bornés par leur propre route. */
 const gesteTagSchema = z.object({
   type: z.literal('tag'),
-  valeur: z.string().trim().min(1).max(60),
+  valeur: z.string().trim().min(1).max(BORNES_GESTE.tag),
 });
 
 /**
@@ -21,8 +24,8 @@ const gesteTagSchema = z.object({
  */
 const gesteVariableSchema = z.object({
   type: z.literal('variable'),
-  champ: z.string().trim().min(1).max(64),
-  valeur: z.string().trim().max(500),
+  champ: z.string().trim().min(1).max(BORNES_GESTE.champ),
+  valeur: z.string().trim().max(BORNES_GESTE.valeur),
 });
 
 export const gesteSchema = z.discriminatedUnion('type', [gesteTagSchema, gesteVariableSchema]);

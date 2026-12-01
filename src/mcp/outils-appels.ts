@@ -28,7 +28,11 @@ import { MOTIF_PASTILLE } from '../../web/lib/partage/pastille';
 export interface DepsAppelsMcp {
   /** Les appels des systèmes : les MÊMES dépendances que leurs routes (`PgRequeteStore`, l'essai, les champs de l'espace). */
   appelsApi: AgentRequetesRouteDeps;
-  /** Le branchement d'un appel sur un agent : le MÊME catalogue que l'onglet Outils (`PgToolCatalog`, `PgRequeteStore`). */
+  /**
+   * Les outils d'un agent : le MÊME câblage que les routes de l'onglet Outils (`depsOutilsAgent`, `PgToolCatalog`,
+   * `PgRequeteStore`). Il branche un appel (4b), pose un outil à cible et corrige un outil (`add_agent_tool`,
+   * `update_agent_tool`, B10, livraison 7g-3).
+   */
   branchementAppels: Pick<AgentToolsRouteDeps, 'outils' | 'requetes' | 'sortiesDeLAgent'>;
 }
 

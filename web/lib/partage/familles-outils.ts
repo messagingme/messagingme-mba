@@ -19,7 +19,7 @@ export const FAMILLES_OUTILS: ReadonlyArray<{ readonly titre: string; readonly t
     outils: [
       'list_agents', 'get_agent', 'create_agent', 'update_agent', 'set_agent_limits', 'set_agent_tools', 'set_agent_action', 'delete_agent_action',
       'test_agent', 'activate_agent', 'set_default_responder', 'set_transfer_mode', 'set_business_hours', 'get_business_hours',
-      'list_agent_tool_library', 'update_agent_tool', 'list_agent_tests', 'get_settings_history', 'get_ai_disclosure',
+      'list_agent_tool_library', 'add_agent_tool', 'update_agent_tool', 'list_agent_tests', 'get_settings_history', 'get_ai_disclosure',
       'set_ai_disclosure', 'get_agent_usage', 'delete_agent',
       // Les systèmes connectés des agents (B10, livraison 4a).
       'list_connector_systems', 'create_connector_system', 'update_connector_system', 'delete_connector_system', 'test_connector_system',

@@ -72,6 +72,8 @@ function harnais(over: {
   const crees: unknown[] = [];
   const epreuves: Array<{ ok: boolean }> = [];
   const regles: unknown[] = [];
+  /** Les options reçues par le réglage : la route n'en passe jamais (relecture de la 7g-3). */
+  const optionsDesReglages: unknown[] = [];
   const proposes: Array<{ id: string; propose: boolean }> = [];
   /**
    * ⚠️ IL SATISFAIT `SessionMcp` EN ENTIER, sans `as never`. Trois fixtures de ce depot ont deja passe le
@@ -92,7 +94,11 @@ function harnais(over: {
       outilsPourEcran: async () => over.vues ?? [],
       nomsPris: async () => over.nomsPris ?? [],
       appliquer: async (_t, _s, e) => { ecrit.push(e); },
-      reglerOutil: async (_t, id, patch) => { regles.push({ id, patch }); return over.reglerOk ?? true; },
+      reglerOutil: async (_t, id, patch, options) => {
+        regles.push({ id, patch });
+        optionsDesReglages.push(options);
+        return (over.reglerOk ?? true) ? { autonomieTombee: [] } : null;
+      },
       proposer: async (_t, id, propose) => {
         proposes.push({ id, propose });
         return over.proposer === undefined ? { ok: true } : over.proposer;
@@ -120,7 +126,7 @@ function harnais(over: {
   };
   const app = Fastify();
   monterAvecEtapeEspace(app, () => registerAgentMcp(app, deps, gardeQuiPose));
-  return { app, ecrit, epreuves, regles, proposes, session, crees, traces };
+  return { app, ecrit, epreuves, regles, options: optionsDesReglages, proposes, session, crees, traces };
 }
 
 describe('🔴 une source qui n est PAS un serveur MCP', () => {
@@ -384,6 +390,17 @@ describe('regler un outil importe', () => {
     });
     expect(r.statusCode).toBe(400);
     expect(h.regles).toEqual([]);
+  });
+
+  it('🔴 la route rend ok, seul, et ne demande jamais le retrait de l autonomie (relecture de la 7g-3)', async () => {
+    const h = harnais();
+    const r = await h.app.inject({
+      method: 'PATCH', url: `/tenants/${TENANT}/mcp/outils/${OUTIL}`, payload: { nePasUtiliser: '' },
+    });
+    expect(r.statusCode).toBe(200);
+    expect(r.json()).toEqual({ ok: true });
+    // Aucune option : sans `retirerAutonomie`, le store ne fait tomber l'autonomie que si le risque monte.
+    expect(h.options).toEqual([{}]);
   });
 
   it('un outil qui n est pas de cet espace rend 404', async () => {
