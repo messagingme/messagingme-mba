@@ -214,6 +214,17 @@ export const SONDAGE_FILET_NOTIFIE = 60;
  * minute. Le vidage ne change ni la cadence de 60 s ni le réveil (hors de `FILES_NOTIFIEES`) : une seule boucle, donc une
  * purge et un appel à l'agent de Meta à la fois, sans connexion de plus. Il ne retire que l'attente entre deux purges.
  *
+ * `automation-event` (2026-12-01) : le démarrage d'un scénario (tag posé, action d'un agent, webhook entrant, date),
+ * notifiée, six boucles, un job à la fois par espace (`groupConcurrency: 1`, `src/worker.ts`). Mesuré le même jour
+ * (instantané de la veille de charge, incident 8) : 402 jobs en 15 min pendant une campagne, 5 prêts, le plus vieux à
+ * 325 s, traitement p95 0,1 s, attente p95 31,6 s. Une notification ne réveille qu'une lecture, une boucle qui tombe sur
+ * l'espace déjà servi revient à vide (pg-boss rend le job en trop à la file), et le reste attendait le filet de 60 s :
+ * la rafale (au-delà de 20 prêts) ne partait pas. Le vidage garde les deux plafonds (un job par espace, suivi par NOM de
+ * file sur toutes les boucles, donc l'ordre des événements d'un espace ; six en tout, donc les mêmes connexions) et le
+ * réveil à l'arrivée. ⚠️ Un événement en échec est rejoué 10 à 20 s plus tard (`DELAI_REJEU_VIDAGE_SECONDES`, il
+ * l'était aussitôt), donc après les suivants du même espace : un démarrage de scénario ne dépend pas du précédent, et
+ * le délai de refroidissement du scénario reste la garde contre un double départ.
+ *
  * `push-analysis` (2026-11-21) : la suite de `analyze-conversation`, une boucle (concurrence 1). Mesuré le 2026-11-21
  * (`pgboss.job`) : vingt jobs de 0 s prêts vers 10:20, pris un par tour de 30 s, jusqu'à 539 s d'attente, et
  * l'alerte de retard de file. La rafale de pg-boss ne s'engage qu'AU-DELÀ de 20 prêts (`> SEUIL_RAFALE`) : 21 jobs
@@ -221,7 +232,7 @@ export const SONDAGE_FILET_NOTIFIE = 60;
  * nouveau : une boucle, un envoi à la fois au connecteur HubSpot, un 429 rejoué par `postAnalysis` et un échec par
  * `DELAI_REJEU_VIDAGE_SECONDES`.
  */
-export const FILES_VIDEES_EN_CONTINU: readonly (typeof BASE_QUEUES)[number][] = ['webhook', 'webhook-status', 'analyze-conversation', 'push-analysis', 'shopify-sans-whatsapp'];
+export const FILES_VIDEES_EN_CONTINU: readonly (typeof BASE_QUEUES)[number][] = ['webhook', 'webhook-status', 'analyze-conversation', 'push-analysis', 'shopify-sans-whatsapp', 'automation-event'];
 
 export function videeEnContinu(queue: string): boolean {
   return (FILES_VIDEES_EN_CONTINU as readonly string[]).includes(queue);

@@ -3989,6 +3989,12 @@ Une panne d'Anthropic de plus de cinq minutes épuise désormais les tentatives 
 au lieu d'une analyse par tour : pic de file d'échec et d'alertes, sans perte, la conversation restée `queued` étant
 remise en file par le balayage (`reclaimStaleQueued`, `src/analysis/sweep.ts`).
 
+`automation-event` l'est aussi (2026-12-01), et reste notifiée : six boucles, un démarrage de scénario à la fois par
+espace. Une boucle qui tombait sur l'espace déjà servi revenait à vide (pg-boss rend le job en trop à la file), et un
+reste sous le seuil de rafale attendait le filet de 60 s : 325 s pour le plus vieux, mesuré pendant une campagne. Les
+deux plafonds ne bougent pas, donc ni l'ordre des événements d'un espace ni les connexions. ⚠️ Un événement en échec
+est rejoué 10 à 20 s plus tard (il l'était aussitôt), donc après les suivants du même espace.
+
 🔴 **CHAQUE FILE PORTE UN BATTEMENT DE CŒUR** (`BATTEMENT_SECONDES`, 20 s, rafraîchi toutes les 5 s pendant le
 traitement), posé par `updateQueue` puisque les files existent. La supervision de pg-boss passe toutes les
 `SURVEILLANCE_FILES_SECONDES` (10 s) et son moniteur toutes les 9 (pg-boss compare strictement), sur le SEUL worker

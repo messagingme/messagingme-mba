@@ -4322,7 +4322,7 @@ jeton du lien (`signLienNumero`) et exiger dans la garde `adminOuLien` qu'elle n
 ## 🟡 Les files : ce qui reste après le battement de cœur et le vidage continu (relecture de `933557b7`, 2026-10-04)
 
 Le défaut de rafale et l'attente de 15 min au crash sont corrigés et déployés (journal du 2026-10-04). Restent :
-- **Le même défaut de rafale sur `agent-turn`, `automation-event` et `campaign-run`** : chaque boucle repart dormir
+- **Le même défaut de rafale sur `agent-turn` et `campaign-run`** (`automation-event` l'a eu, mesuré le 2026-12-01 à 325 s, et est vidée en continu depuis) : chaque boucle repart dormir
   60 s après une tâche si rien ne la réveille. Pas mesuré : une campagne avec un bloc agent peut produire plus de
   douze tours d'un coup. À passer au banc (épreuve `rafale` adaptée), avant d'étendre `FILES_VIDEES_EN_CONTINU`
   (`agent-turn` a douze boucles : un filet court y coûterait cher, le vidage non).

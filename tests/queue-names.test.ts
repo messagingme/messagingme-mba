@@ -314,7 +314,7 @@ describe('cadence de polling par file', () => {
     expect(videeEnContinu('webhook')).toBe(true);
     expect(filetNotifieSecondes('webhook')).toBeLessThanOrEqual(10);
     // Les autres files ne paient pas un réveil par message sans mesure qui le justifie (`agent-turn` : douze boucles).
-    const videes = ['webhook', 'webhook-status', 'analyze-conversation', 'push-analysis', 'shopify-sans-whatsapp'];
+    const videes = ['webhook', 'webhook-status', 'analyze-conversation', 'push-analysis', 'shopify-sans-whatsapp', 'automation-event'];
     for (const q of BASE_QUEUES.filter((x) => !videes.includes(x))) expect(videeEnContinu(q), q).toBe(false);
   });
 
@@ -338,6 +338,15 @@ describe('cadence de polling par file', () => {
     expect(videeEnContinu('shopify-sans-whatsapp')).toBe(true);
     expect(notifieePour('shopify-sans-whatsapp')).toBe(false);
     expect(pollingSecondsFor('shopify-sans-whatsapp')).toBe(60);
+  });
+
+  it('🔴 les démarrages de scénario vident leur reste sans attendre le filet, réveil et cadence inchangés', () => {
+    // Mesuré le 2026-12-01 (veille de charge, incident 8) : 402 jobs de 0,1 s en 15 min, 5 prêts, le plus vieux à 325 s.
+    expect(videeEnContinu('automation-event')).toBe(true);
+    // Le chemin reste conversationnel : réveillé à l'arrivée, sondé toutes les 5 s, filet au défaut.
+    expect(notifieePour('automation-event')).toBe(true);
+    expect(pollingSecondsFor('automation-event')).toBe(5);
+    expect(filetNotifieSecondes('automation-event')).toBe(SONDAGE_FILET_NOTIFIE);
   });
 
   it('🔴 la file des accusés vide son paquet d’un coup, sans être réveillée à l’arrivée', () => {
