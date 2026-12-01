@@ -5,6 +5,79 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-01 : pousser un segment de contacts en audience personnalisée Meta (lot 1) en production
+
+Demande de Julien du 2026-12-01 : « est-ce que je peux remonter depuis Messaging Me le fait que quelqu'un est venu
+nous parler, vers un BM Meta, pour créer à la fin une audience ? ». Réponse : oui, et l'audience native de Meta
+(« a envoyé un message à votre entreprise ») n'est pas le bon socle, les sources publiques la donnant en retrait et
+ne portant aucun de nos critères. La console crée donc elle-même une audience « liste de clients » dans le compte
+publicitaire de l'espace et y pousse les contacts d'un segment du mini-CRM.
+
+**Mesuré AVANT d'écrire une ligne**, sur notre compte publicitaire (espace SANDBOX), par une sonde du vrai code dans
+`mba-worker` : la création répond 200 (les Conditions des audiences du portefeuille ne bloquent pas, c'était le risque
+principal), notre jeton écrit, et les paquets de 1, 1 000, 5 000 et **20 000** empreintes passent tous avec
+`num_received` exact et zéro rejet, 20 000 en 2,2 s. Le plafond de 10 000 que la documentation cite ne s'applique pas
+à ce sous-type ; on s'y tient quand même, la marge ne coûte rien. 🔴 **Deux apprentissages de la sonde** : l'audience
+a répondu `approximate_count_lower_bound: 1000` pour 26 001 empreintes FACTICES poussées, donc ce compte est un
+plancher d'affichage qui ne dit RIEN de la correspondance réelle et ne doit jamais être présenté comme un taux de
+reconnaissance ; et le `session_id` est resté le même sur les quatre appels sans qu'on le demande. L'audience de sonde
+a été supprimée (`success: true`), aucun vrai numéro n'a été envoyé.
+
+Deux points sont restés NON mesurés et assumés : le droit d'écriture sur un compte publicitaire **partagé par un
+client** dépend du rôle qu'il nous accorde, pas de notre jeton (le code le traite comme un refus définitif, avec sa
+cause sur l'audience) ; et le taux de correspondance réel, qui exige de vrais numéros et quelques heures chez Meta.
+
+**Le lot** : migration 0332 (table `audiences_pub`), `src/pubs/audience-liste.ts` (le point de passage unique de
+l'empreinte), `audiences.pg.ts` (le suivi et la lecture paginée du segment), `audience-poussee.ts` (le travail de
+file), `audience-creation.ts` (l'assemblage des trois gestes), `creerAudienceListe` et `ajouterEmpreintes` sur le
+client Meta, la file `audience-push` (rôle `analyse`), deux routes dans le module `pubs` (admin, plafond coûteux), et
+`normalizeContactFilters` EXPORTÉE pour que la création d'audience désigne son segment exactement comme le mini-CRM.
+
+**Trois décisions, chacune avec sa raison.** (1) **Qui a dit STOP ne part JAMAIS dans une audience publicitaire** :
+son refus porte sur le fait d'être sollicité, pas sur le canal ; c'est un filtre SQL (avec les contacts bloqués et les
+fiches sans numéro), jamais une option d'écran, parce qu'une garde de consentement qui dépend de l'écran se contourne
+par l'API. (2) **Le curseur de poussée ne recule jamais** : aucune file de ce dépôt ne déduplique, deux jobs peuvent
+donc vivre pour la même audience, et sans cette garde le plus lent rejouerait le même paquet en gonflant les
+compteurs ; `avancer` rend alors `false` et le job s'arrête sans réenfiler. (3) **L'ordre des trois gestes est Meta,
+nous, la file** : au pire, une audience VIDE reste dans le compte du client, visible et supprimable d'un clic, là où
+l'ordre inverse laisserait chez nous une ligne désignant une audience inexistante, réessayée contre un 4xx.
+
+**Ce que les garde-fous du dépôt ont attrapé, et que la relecture seule n'aurait pas vu** : la file absente de la
+table de résolution de `tests/queue-names.test.ts` ; la contradiction entre `FILES_NOTIFIEES: true` et le rôle
+`analyse`, qui n'écoute pas les notifications (`tests/worker-roles.test.ts`) ; et les deux routes non nommées dans
+`tests/parite/offres-superieures.ts`. Deux rouges locaux ont été MESURÉS comme étrangers au lot :
+`tests/worker-import.test.ts` échoue aussi sur `origin/main` vierge dans une copie à part (son timeout de 30 s est en
+dur, le poste met 64 s à transformer `worker.ts`), et `tests/sdk-contrat.test.ts` diverge par une sérialisation Zod
+différente dans le `node_modules` local (`"type": ["string","null"]` contre `anyOf`), aucune des routes neuves
+n'entrant dans ce contrat : la régénération du SDK a été ANNULÉE plutôt que d'emporter ce drift.
+
+**L'intégration prouvée dans les deux sens sans base** : le banc PGlite (330 migrations en 3 s) a joué le test neuf,
+puis quatre mutations nommées, chacune faisant échouer exactement les bons cas (`sans-stop`, `sans-blocage`,
+`sans-numero`, `curseur-recule`), avec md5 avant et après chaque restauration. Le filtre `tenant_id` lui-même n'a PAS
+été muté : il vient de `buildContactWhere`, partagé, et une mutation y laisserait l'arbre partagé en fuite entre
+clients le temps de la mesure ; l'isolation est prouvée autrement, par `tests/scope-tenant.test.ts` qui appelle chaque
+route d'espace avec la session d'un autre espace. Puis la CI a tranché sur un vrai Postgres : `integration`, `unit`,
+`securite` et les deux jobs de la console, tous verts.
+
+**Déploiement** : commit `145e08c88` ÉPINGLÉ (pas la tête de `main`, les sessions voisines poussant en parallèle),
+`migration=avant`, image `mba:145e08c88…` lue dans le journal du run, « 1 migration(s) appliquée(s) » à 11:33:54 UTC.
+Le commit lui-même a été construit en PLOMBERIE sur `origin/main` : l'arbre partagé portait le travail en cours d'une
+voisine sur l'Inbox, et les 24 chemins ont été comparés à l'arbre produit avant le push (aucun intrus), leur contenu
+prouvé par `git cat-file` sur huit marqueurs.
+
+**Relecture en base après `migrate`, point par point** : les 15 colonnes avec leurs types, nullabilité et défauts ;
+les huit CHECK sous leur nom par `pg_get_constraintdef` ; le `confdeltype` des deux clés étrangères (`c` vers
+`tenants`, `n` vers `users`) ; les quatre index tous `indisvalid`, dont l'unique `(tenant_id, audience_id)` et
+l'index PARTIEL dont le prédicat est bien `WHERE (statut = 'en_cours'::text)`, mot pour mot celui de la requête du
+lot 2 ; table vide. Puis le **chemin chaud par le VRAI code**, en lecture seule : `numerosApres` rend 73 contacts sur
+les 75 de SANDBOX, les 2 écartés étant exactement ceux qui portent un STOP ou un blocage, et les 73 numéros sont tous
+normalisables (aucune empreinte de bruit). Sur « Messaging Me demo », 4 sur 4, aucun exclu.
+
+🔴 **La feature est verte, pas éprouvée** : le lot 3 (l'écran) n'existe pas, aucune audience n'a encore été créée en
+production, et l'essai réel qui clôt la feature reste dû (créer une audience depuis un vrai segment, la voir dans le
+Gestionnaire de publicités, la cibler en exclusion dans une vraie publicité). Le lot 2 (l'entretien de l'audience au
+fil des arrivées) est ce qui fera la différence avec un export de fichier : une audience figée meurt.
+
 ## 2026-12-01 : l'audience d'une campagne se lit par pages, et la page se coche d'un geste
 
 Demande de Julien du 2026-11-30 : voir les contacts par pages à l'étape Audience, « comme dans le mini CRM », et
