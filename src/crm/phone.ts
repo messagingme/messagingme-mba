@@ -53,6 +53,24 @@ export function paysDuNumero(numero: string | null | undefined): string | null {
 }
 
 /**
+ * LE DÉBUT D'UN NUMÉRO SAISI (filtre « numéro commence par »), ramené au format stocké (E.164, `+336…`) : `06` cherchait
+ * le texte tel quel et ne trouvait personne. `0…` prend l'indicatif français (le pays par défaut de `normalizePhone`),
+ * `00…` devient `+…`, des chiffres seuls reçoivent le `+`. Une saisie qui ne commence ni par un chiffre ni par `+` reste
+ * telle quelle : elle ne trouve personne, comme avant.
+ * 🔴 Une saisie SANS CHIFFRE (`-`, `()`, `00`) reste aussi telle quelle : réduite à `''` ou `+`, elle deviendrait un
+ * `like '%'` ou `'+%'`, donc TOUT l'espace, là où elle ne trouvait personne.
+ * ⚠️ La conversion suppose la France : un `04` saisi dans un espace belge cherche `+334`.
+ */
+export function prefixeE164(saisi: string): string {
+  const s = saisi.trim().replace(/[\s.()-]/g, '');
+  const converti = s.startsWith('+') ? s
+    : s.startsWith('00') ? `+${s.slice(2)}`
+      : s.startsWith('0') ? `+33${s.slice(1)}`
+        : /^\d/.test(s) ? `+${s}` : s;
+  return /\d/.test(converti) ? converti : saisi.trim();
+}
+
+/**
  * Un numéro tel qu'un APPELANT le donne, vers le E.164 de la fiche, ou `null`. Trois formes arrivent : un identifiant
  * WhatsApp (l'indicatif, sans « + » : `33612345678`, c'est ce que le relais de l'agent de Meta pose depuis la
  * conversation), un E.164, ou un numéro national (`06 12 34 56 78`, pays par défaut).

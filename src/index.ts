@@ -21,6 +21,7 @@ import { PgCspRapportsStore } from './csp/store.pg';
 import { construireSocle } from './socle';
 import { PgContactHistoryStore } from './crm/contact-history.pg';
 import { PgTagStore } from './crm/tag-store.pg';
+import { PgSegmentsEnregistresStore } from './crm/segments-enregistres.pg';
 import { PgDossierStore } from './dossiers/store.pg';
 import { ensureFieldByKey } from './crm/fields';
 import { PgPersistanceFormulaire } from './flow/persistence.pg';
@@ -3691,6 +3692,7 @@ async function main(): Promise<void> {
     media: { uploadImage: enteteDeModele, lireMediatheque: (t, code) => rcsMediaStore.lireDeLEspace(t, code) },
     tags: tagStore,
     dossiers: new PgDossierStore(pool),
+    segmentsEnregistres: { store: new PgSegmentsEnregistresStore(pool) },
     fields: {
       fields: fieldStore,
       tenantCode: (tenant) => resolveTenantCode(pool, tenant),

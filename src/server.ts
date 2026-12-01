@@ -60,6 +60,7 @@ import { registerLivreBlancVitrine } from './http/livre-blanc-vitrine';
 import { registerCspRapports } from './http/csp-rapports';
 import { registerAide, type AideRouteDeps } from './http/aide';
 import { registerContacts } from './http/contacts';
+import { registerSegmentsEnregistres, type SegmentsEnregistresRouteDeps } from './http/segments-enregistres';
 import { registerWorkflowReports } from './http/workflow-reports';
 import type { WorkflowReportsRouteDeps } from './http/workflow-reports';
 import { registerAccount } from './http/account';
@@ -393,6 +394,8 @@ export interface ServerDeps {
   aide?: AideRouteDeps;
   /** Édition d'un contact (fields/tags depuis la fiche), réservé aux admins. */
   contacts?: ContactsRouteDeps;
+  /** Les segments enregistrés du mini CRM (filtres gardés sous un nom), réservés aux admins comme le mini CRM. */
+  segmentsEnregistres?: SegmentsEnregistresRouteDeps;
   /** Statut du compte WhatsApp (page Accueil : numéro + pastille), réservé aux admins. */
   account?: AccountRouteDeps;
   /** Profil de l'utilisateur courant (Accueil : « Bonjour {prénom} »), tout compte authentifié. */
@@ -919,6 +922,7 @@ export function modulesDeRoutes(
     entree('support', 'tenant', deps.support, (app, d, g) => registerSupport(app, d, g.auth)),
     entree('aide', 'tenant', deps.aide, (app, d, g) => registerAide(app, d, g.auth), toutes('aide')),
     entree('contacts', 'tenant', deps.contacts, (app, d, g) => registerContacts(app, d, g.admin, g.encadrement, g.limiteCouteuse)),
+    entree('segmentsEnregistres', 'tenant', deps.segmentsEnregistres, (app, d, g) => registerSegmentsEnregistres(app, d, g.admin)),
     entree('workflows', 'tenant', deps.workflows, (app, d, g) => registerWorkflows(app, d, g.admin, g.limiteCouteuse), ecritures('scenarios')),
     entree('workflowReports', 'tenant', deps.workflowReports, (app, d, g) => registerWorkflowReports(app, d, g.admin), toutes('performance_lab')),
     // Le oui de mise en ligne (CSM, B2) : `admin`, la seule porte du clic, qu'aucun jeton OAuth n'ouvre. Pas de garde d'offre

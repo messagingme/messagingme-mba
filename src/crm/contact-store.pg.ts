@@ -1,4 +1,5 @@
 import type { Pool, PoolClient } from 'pg';
+import { prefixeE164 } from './phone';
 import { enTransaction } from '../db/transaction';
 import { PEREMPTION_WHATSAPP_MS } from '../../web/lib/partage/joignabilite';
 import type { ContactFilters, BulkTarget } from '../../web/lib/partage/contact-filters';
@@ -2418,8 +2419,9 @@ export function buildContactWhere(tenantId: string, f: ContactFilters): { where:
   }
   if (f.phonePrefix && f.phonePrefix.trim() !== '') {
     // Préfixe ancré, servi par `contacts_tenant_phone_prefix_idx` (`text_pattern_ops`) : un btree ordinaire suit la
-    // collation et ne sait pas borner un préfixe. `+` et chiffres saisis gardés tels quels, un joker échappé.
-    clauses.push(`phone_e164 like ${add(motifLike(f.phonePrefix.trim()) + '%')}`);
+    // collation et ne sait pas borner un préfixe. La saisie est ramenée au format stocké (`06` devient `+336`,
+    // `prefixeE164`), un joker échappé.
+    clauses.push(`phone_e164 like ${add(motifLike(prefixeE164(f.phonePrefix)) + '%')}`);
   }
   if (f.phoneContains && f.phoneContains.replace(/\D/g, '') !== '') {
     // Contenu : on compare les chiffres nus des deux côtés (le stocké est en E.164).

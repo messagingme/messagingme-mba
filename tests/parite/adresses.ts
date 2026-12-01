@@ -284,6 +284,11 @@ export const ADRESSES: Readonly<Record<string, Decision>> = {
   'GET /contacts': outil('find_contacts', 'search_contacts'),
   // La boutique (get_shopify_state), et les dates du suivi et du rattrapage dans la réponse de find_contacts.
   'GET /contacts/segments': outil('get_shopify_state', 'find_contacts'),
+  // Les segments enregistrés (spec du 2026-12-01) : la console d'abord, les outils ensuite.
+  'GET /contacts/segments-enregistres': aFaire('B10', 'segments enregistrés : les lister, et cibler par un segment dans find_contacts et prepare_campaign'),
+  'POST /contacts/segments-enregistres': aFaire('B10', 'segments enregistrés : enregistrer des critères sous un nom'),
+  'PATCH /contacts/segments-enregistres/:id': aFaire('B10', 'segments enregistrés : renommer un segment ou remplacer ses critères'),
+  'DELETE /contacts/segments-enregistres/:id': aFaire('B10', 'segments enregistrés : supprimer un segment'),
   'GET /contacts/segments/produits': enPartie(['get_shopify_state'], 'chercher un produit acheté par son titre ou son SKU (q), au-delà des 20 plus achetés'),
   'GET /contacts/segments/collections': enPartie(['get_shopify_state'], 'chercher une collection par son titre (q), au-delà des 50 que l’outil rend'),
   // Les étiquettes Shopify lues et l'état de leur synchronisation (lot 6b) : `get_shopify_state` les rend (shopify_tags).

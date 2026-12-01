@@ -190,3 +190,21 @@ describe('prefixeE164', () => {
 - [ ] **Étape 5 : commit `--only`**, poussé APRÈS le déploiement du lot 1, relecture indépendante du lot 2, puis l'essai
   réel de la section « Méthode de livraison ». `features.md` reçoit la fonctionnalité (et `npx vitest run
   tests/aide-proposer.test.ts` avant le push, cf. `CLAUDE.md`).
+
+## Jaunes de la relecture du lot 1 (2026-12-01), à prendre avec le lot 2
+
+Le lot 1 n'a eu aucun rouge. La saisie sans chiffre (`-`, `00`), qui visait tout l'espace, est corrigée dans le lot 1.
+Restent, à traiter avec la tâche 4 :
+
+1. **Exclusions seules** : `filtersActive` compte un segment fait seulement d'exclusions (`tagsExclude`,
+   `joignabiliteWhatsApp`, un champ `not_contains`) comme un filtre, alors qu'il vise presque tout l'espace. Le MCP le
+   refuse déjà pour une cible (`src/mcp/cible.ts`, « une exclusion seule ») : refuser de même à l'enregistrement, par le
+   même prédicat, avec son test.
+2. **« Un critère retiré rend le segment illisible »** n'est vrai que pour le risque et des filtres devenus vides :
+   `normalizeContactFilters` jette en silence une clé inconnue, un `tagMode` inconnu, un `fieldFilters` mal formé. Un
+   segment se relirait alors élargi. Comparer, à la lecture, les clés stockées aux clés normalisées, et marquer illisible
+   ce qui en a perdu ; et refuser à l'écriture un corps dont une clé a été jetée.
+3. **Préfixe hors de France** : `0…` devient `+33…` quel que soit l'espace. Lire le pays de l'espace s'il existe, sinon
+   le dire à l'écran sous le champ (« numéro au format international pour un pays hors de France »).
+4. **Longueur du nom** : `nom.length` compte des unités UTF-16, la base des caractères. Compter par `[...nom].length`.
+5. **Tests** : un segment d'exclusions seules, une clé inconnue mêlée à un vrai critère à la lecture.
