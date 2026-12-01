@@ -31,11 +31,58 @@ describe.skipIf(!url)('incidents de santé (Postgres)', () => {
 
   it('🔴 chaque lecture de l’instantané tourne sur un vrai Postgres, sans aucune lecture illisible', async () => {
     const inst = await new PgIncidentsStore(pool, SCHEMA).lireInstantane();
-    for (const cle of ['files', 'jobs_lents', 'base', 'verrous_en_attente', 'pool', 'http_lent', 'taches']) {
+    for (const cle of ['files', 'jobs_lents', 'prets_par_groupe', 'base', 'verrous_en_attente', 'pool', 'http_lent', 'taches']) {
       expect(Array.isArray(inst[cle]), `${cle} : ${JSON.stringify(inst[cle])}`).toBe(true);
     }
     // La lecture de la base voit au moins sa propre connexion voisine du pool.
     expect(inst.verrous_en_attente).toEqual([{ n: expect.any(Number) }]);
+  });
+
+  it('🔴 les jobs prêts en retard, par groupe : l’espace tenu hors des lectures se distingue, un contact n’est jamais nommé', async () => {
+    // L'incident 8 rejoué : un espace a des jobs prêts depuis cinq minutes, aucun en cours, pendant que les jobs d'un
+    // autre espace partent. Et un webhook groupé par contact, en retard lui aussi, dont le numéro ne doit pas sortir.
+    const A = 'a0000000-0000-4000-8000-00000000000a';
+    const B = 'b0000000-0000-4000-8000-00000000000b';
+    const CONTACT = '33600000001:itest-pn';
+    const queue = new PgBossQueue(url, SCHEMA);
+    await queue.start();
+    try {
+      for (let i = 0; i < 3; i++) await queue.enqueue('automation-event', { tenantId: A, itest: 'groupes' }, { groupId: A });
+      for (let i = 0; i < 2; i++) await queue.enqueue('automation-event', { tenantId: B, itest: 'groupes' }, { groupId: B });
+      // Un job de A déjà parti il y a quatre minutes : il donne le dernier départ de A, et ne compte pas parmi les AUTRES.
+      await queue.enqueue('automation-event', { tenantId: A, itest: 'groupes', parti: true }, { groupId: A });
+      await queue.enqueue('webhook', { entry: [], itest: 'groupes' }, { groupId: CONTACT });
+    } finally {
+      await queue.stop();
+    }
+    await pool.query(`update ${SCHEMA}.job set start_after = now() - interval '5 minutes' where data->>'itest' = 'groupes' and group_id in ($1, $2)`, [A, CONTACT]);
+    await pool.query(
+      `update ${SCHEMA}.job set state = 'completed', started_on = now() - interval '4 minutes', completed_on = now() - interval '4 minutes'
+        where data->>'itest' = 'groupes' and data->>'parti' = 'true'`,
+    );
+    await pool.query(
+      `update ${SCHEMA}.job set start_after = now() - interval '2 minutes', state = 'completed',
+              started_on = now() - interval '1 minute', completed_on = now() - interval '59 seconds'
+        where data->>'itest' = 'groupes' and group_id = $1`, [B],
+    );
+    try {
+      const inst = await new PgIncidentsStore(pool, SCHEMA).lireInstantane();
+      const lignes = inst.prets_par_groupe as Array<Record<string, unknown>>;
+      expect(Array.isArray(lignes), JSON.stringify(inst.prets_par_groupe)).toBe(true);
+      expect(lignes).toContainEqual({
+        file: 'automation-event', espace: A, groupe: 'espace', prets: 3, plus_vieux_pret_s: expect.any(Number),
+        en_cours_meme_groupe: 0, dernier_depart_meme_groupe_s: expect.any(Number), autres_partis_depuis: 2,
+      });
+      const a = lignes.find((l) => l.espace === A)!;
+      expect(a.plus_vieux_pret_s).toBeGreaterThanOrEqual(299);
+      expect(a.dernier_depart_meme_groupe_s).toBeGreaterThanOrEqual(239);
+      // B n'attend pas : il n'a rien de prêt.
+      expect(lignes.some((l) => l.espace === B)).toBe(false);
+      expect(lignes).toContainEqual(expect.objectContaining({ file: 'webhook', espace: null, groupe: 'contact', prets: 1 }));
+      expect(JSON.stringify(inst)).not.toContain('33600000001');
+    } finally {
+      await pool.query(`delete from ${SCHEMA}.job where data->>'itest' = 'groupes'`);
+    }
   });
 
   it('un incident s’ouvre avec son instantané, et le retour au vert clôt le dernier ouvert de son signal', async () => {

@@ -7508,8 +7508,12 @@ arrivant sur un autre onglet, et Santé rend elle-même la révision affichée s
   vert clôt la dernière ouverte de son signal. La capture n'est jamais attendue et n'empêche jamais l'alerte. Son
   instantané (`PgIncidentsStore.lireInstantane`) se lit sur UNE connexion, en transaction en lecture seule, chaque
   requête plafonnée à 3 s, et un seul instantané sert toutes les alertes d'une minute : il part souvent quand la base
-  sature. Il ne garde ni `group_id` de pg-boss ni texte de requête (données personnelles possibles), et se borne à
-  60 000 caractères. L'incident inscrit réveille la tâche cloud Claude « Incidents de santé » (`incidents-declencheur.ts`,
+  sature. Il ne garde ni le `group_id` d'un contact ni texte de requête (données personnelles possibles), et se borne à
+  60 000 caractères. Pour une file en retard, il dit QUI attend (`prets_par_groupe` : l'espace, ses jobs en cours en
+  base, son dernier départ, et combien de jobs d'autres groupes sont partis pendant qu'il attendait), et la capture du
+  worker principal y joint ses jobs en vol vus de l'intérieur (`en_vol_worker`, `PgBossQueue.enVol`) : pg-boss tient
+  le plafond par groupe en mémoire sans rien en publier. « Autres partis, rien en cours en base ni en vol » désigne un
+  groupe tenu hors des lectures par ce compteur ; un job en vol depuis longtemps, un traitement pendu. L'incident inscrit réveille la tâche cloud Claude « Incidents de santé » (`incidents-declencheur.ts`,
   `INCIDENTS_DECLENCHEUR_URL` et `_TOKEN`) en UNE tentative : le déclencheur n'a pas de clé d'idempotence. La tâche n'a
   aucun accès à la production ; sa consigne vit dans le dépôt privé `messagingme-incidents` (`CONSIGNE.md`). Elle rend
   son rapport à `POST /internes/incidents/:id/rapport` (`INCIDENTS_RAPPORT_TOKEN` en en-tête, comparé en temps

@@ -21,6 +21,25 @@ export function espaceDuJob(data: unknown, groupId: string | null | undefined): 
   return estUuid(groupId) ? groupId : null;
 }
 
+/** Ce qui groupe un job : son espace, un contact (jamais nommé), ou rien. */
+export type GroupeDuJob = 'espace' | 'contact' | 'aucun';
+
+export function groupeDuJob(espace: string | null, groupId: string | null | undefined): GroupeDuJob {
+  if (groupId === null || groupId === undefined || groupId === '') return 'aucun';
+  return groupId === espace ? 'espace' : 'contact';
+}
+
+/** Un job en vol vu de l'intérieur du processus (`PgBossQueue.enVol`). */
+export interface JobEnVol {
+  file: string;
+  espace: string | null;
+  groupe: GroupeDuJob;
+  depuis_s: number;
+}
+
+/** Les jobs en vol rendus à l'instantané : les plus anciens, c'est eux qui expliquent un retard. */
+export const LIMITE_EN_VOL = 20;
+
 export interface PgBossPoolOpts {
   /** Max de connexions du pool pg-boss. Budget du pooler Supabase partagé (cf. `src/config.ts`). */
   max?: number;
@@ -214,6 +233,14 @@ export class PgBossQueue implements Queue {
   private readonly poseIndexDePrise: boolean;
   /** La pose de l'index de prise, lancée au démarrage sans l'attendre : les tests l'attendent. */
   indexDePrise: Promise<void> | undefined;
+  /**
+   * 🔴 LES JOBS EN VOL DE CE PROCESSUS (incident 8, 2026-12-01), relus par l'instantané d'un incident (`enVol`).
+   * pg-boss tient en MÉMOIRE le plafond par groupe (`localGroupConcurrency`) et n'en publie rien : un groupe qu'il
+   * croit occupé n'est plus lu, sans trace en base. La seule vue de l'intérieur est la nôtre, posée autour du
+   * traitement : un job qui reste ici longtemps, c'est un traitement pendu ; une file en retard sans rien ici pour son
+   * espace ni en cours en base, c'est un compteur de pg-boss qui ne redescend pas.
+   */
+  private readonly enVolParJob = new Map<string, { file: string; espace: string | null; groupe: GroupeDuJob; depuis: number }>();
 
   /**
    * Sur une chaîne de connexion, pg-boss ouvre SON pool (le worker : il dépile, supervise, écoute, et migre).
@@ -457,17 +484,32 @@ export class PgBossQueue implements Queue {
     this.espaceSupprime = estSupprime;
   }
 
+  /**
+   * Les jobs en vol de ce processus, les plus anciens d'abord (`LIMITE_EN_VOL`), pour l'instantané d'un incident.
+   * Jamais l'identifiant d'un groupe de contact (pour `webhook`, c'est un numéro) : l'espace seulement, quand le job
+   * en nomme un (`espaceDuJob`).
+   */
+  enVol(maintenant: number = Date.now()): JobEnVol[] {
+    return [...this.enVolParJob.values()]
+      .sort((a, b) => a.depuis - b.depuis)
+      .slice(0, LIMITE_EN_VOL)
+      .map((j) => ({ file: j.file, espace: j.espace, groupe: j.groupe, depuis_s: Math.round((maintenant - j.depuis) / 100) / 10 }));
+  }
+
   /** Le traitement d'un job, et l'abandon d'un job d'un espace supprimé (`abandonnerSi`). */
   private async traiter(name: string, job: { id: string; data: unknown; groupId?: string | null }, handler: (data: unknown) => Promise<void>): Promise<void> {
+    const espace = espaceDuJob(job.data, job.groupId);
+    this.enVolParJob.set(job.id, { file: name, espace, groupe: groupeDuJob(espace, job.groupId), depuis: Date.now() });
     try {
       await handler(job.data);
     } catch (err) {
-      const espace = this.espaceSupprime ? espaceDuJob(job.data, job.groupId) : null;
       if (espace !== null && this.espaceSupprime && (await this.espaceSupprime(espace).catch(() => false))) {
         journaliser('warn', 'job_espace_supprime', { file: name, job: job.id, tenantId: espace, err });
         return;
       }
       throw err;
+    } finally {
+      this.enVolParJob.delete(job.id);
     }
   }
 

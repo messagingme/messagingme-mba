@@ -6,10 +6,24 @@ import type { Decision } from '../http/incidents-decision';
 
 /**
  * Les lectures de l'instantané d'un incident et le stockage des incidents (plan 2026-11-21, lot 1). Tout est en lecture
- * seule, sur le dernier quart d'heure. ⚠️ Jamais de `group_id` de pg-boss (pour `webhook`, c'est le numéro et le wa_id
- * d'un contact) ni de texte de requête de `pg_stat_activity` (il peut porter un message) : des noms, des durées, des
- * comptes.
+ * seule, sur le dernier quart d'heure. ⚠️ Jamais de `group_id` de pg-boss quand il nomme un contact (pour `webhook`,
+ * c'est le numéro et le wa_id) ni de texte de requête de `pg_stat_activity` (il peut porter un message) : des noms, des
+ * durées, des comptes, et l'identifiant d'un ESPACE (`prets_par_groupe`), qui n'est pas une donnée personnelle.
  */
+
+/** Une expression SQL qui vaut son argument s'il a la forme d'un identifiant d'espace, sinon `null`. */
+const SI_UUID = (x: string): string => `case when ${x} ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then ${x} end`;
+
+/**
+ * 🔴 LES JOBS PRÊTS EN RETARD, PAR GROUPE (incident 8, 2026-12-01). L'instantané disait « 5 prêts, le plus vieux à
+ * 325 s » sans dire de QUI : impossible de trancher entre un réveil manqué (tous les espaces attendent) et un groupe
+ * que le worker croit occupé (un espace attend, les autres passent). Pour chaque groupe dont un job prêt attend depuis
+ * plus de `RETARD_GROUPE_S` : son espace (jamais l'identifiant d'un contact, `groupe` dit seulement « contact »), ses
+ * jobs en cours EN BASE, son dernier départ, et combien de jobs d'AUTRES groupes de la même file sont partis depuis que
+ * le plus vieux attend. « Autres partis > 0, en cours 0 » : la file tournait, ce groupe était tenu hors des lectures.
+ */
+export const RETARD_GROUPE_S = 60;
+const LIMITE_GROUPES = 20;
 
 const QUART = `now() - interval '15 minutes'`;
 
@@ -90,6 +104,35 @@ export class PgIncidentsStore implements IncidentsStore {
            and (completed_on > ${QUART} or state = 'active')
          order by coalesce(completed_on, now()) - started_on desc
          limit 15`,
+      prets_par_groupe: `
+        with prets as (
+          select name, group_id, count(*)::int as n, min(start_after) as depuis,
+                 max(${SI_UUID("data->>'tenantId'")}) as tenant
+            from ${s}.job
+           where name = any($1) and state in ('created', 'retry') and start_after <= now()
+             and created_on > now() - interval '2 hours'
+           group by name, group_id
+          having min(start_after) < now() - interval '${RETARD_GROUPE_S} seconds'
+           order by min(start_after)
+           limit ${LIMITE_GROUPES}
+        )
+        select p.name as file,
+               coalesce(p.tenant, ${SI_UUID('p.group_id')}) as espace,
+               case when p.group_id is null then 'aucun'
+                    when p.group_id = coalesce(p.tenant, ${SI_UUID('p.group_id')}) then 'espace'
+                    else 'contact' end as groupe,
+               p.n as prets,
+               round(extract(epoch from (now() - p.depuis)))::int as plus_vieux_pret_s,
+               (select count(*) from ${s}.job a
+                 where a.name = p.name and a.group_id is not distinct from p.group_id and a.state = 'active')::int as en_cours_meme_groupe,
+               (select round(extract(epoch from (now() - max(b.started_on))))::int from ${s}.job b
+                 where b.name = p.name and b.group_id is not distinct from p.group_id
+                   and b.created_on > now() - interval '2 hours' and b.started_on is not null) as dernier_depart_meme_groupe_s,
+               (select count(*) from ${s}.job c
+                 where c.name = p.name and c.created_on > now() - interval '2 hours'
+                   and c.started_on > p.depuis and c.group_id is distinct from p.group_id)::int as autres_partis_depuis
+          from prets p
+         order by p.depuis`,
       base: `
         select coalesce(nullif(application_name, ''), '?') as application, coalesce(state, '?') as etat,
                coalesce(wait_event_type, '-') as attente, count(*)::int as n,
