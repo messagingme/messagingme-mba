@@ -1,6 +1,16 @@
 # todo.md : backlog
 
 
+## Les jaunes de la relecture du statut des vignettes de l'Inbox (2026-12-01)
+
+Aucun rouge. Ce qui suit part avec le prochain lot de fonctionnalité de l'Inbox.
+
+- **La pastille « À traiter » de la conversation OUVERTE peut être périmée** (`web/app/inbox/page.tsx`, la conversation
+  ouverte garde sa copie quand elle quitte le dossier affiché) : après une réponse depuis « À traiter », l'en-tête dit
+  encore « À traiter » jusqu'à la fermeture du fil ; après « Ne plus marquer traité » ou « Désarchiver »,
+  `apresRangement` ne sait pas si le fil redevient à traiter et n'affiche rien. Piste : relire la conversation par son
+  identifiant après un geste (`ListConversationsOptions.id`), plutôt que de deviner.
+
 ## 🟡 Segments enregistrés : la relecture du lot 2 (2026-12-01, aucun rouge)
 
 Plan `docs/superpowers/plans/2026-12-01-segments-enregistres.md`. Corrigés dans le lot : double envoi par Entrée, bloc qui
