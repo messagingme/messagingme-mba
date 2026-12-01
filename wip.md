@@ -18,6 +18,14 @@
 | CI | lue job par job sur `gh run view <id> --json jobs`, jamais sur le code de sortie du watch ; un rouge `toomanyrequests` (Docker Hub) n'a rien vérifié ; un rouge `unauthorized` sur la connexion à Docker Hub = jeton expiré ou révoqué, ou secret absent (CLAUDE.md) |
 | Le récit | les lots déployés sont sortis de ce fichier le 2026-10-10, texte d'origine, vers [docs/JOURNAL-TECHNIQUE.md](docs/JOURNAL-TECHNIQUE.md) ; les essais dus vivent dans `docs/prive/ESSAIS-REELS.md`, les restes dans [todo.md](todo.md) |
 
+## 🔴 SUR `main`, PAS ENCORE DÉPLOYÉ : LE POOL PG-BOSS DU PRINCIPAL À 6 (incident 8, 2026-12-01)
+
+`c04e837a1` passe `PGBOSS_MAX` du worker principal de 2 à 6 dans `ops/scaleway/docker-compose.workers.yml` (mesuré au
+banc : les rafales se vident 2,6 fois plus vite ; budget de la base 141 sur 147). Julien a choisi de ne PAS le déployer
+seul, pour ne pas emporter les lots MCP `973128e41` et `9ea1cb02e` avant leur relecture : il part avec le PROCHAIN
+déploiement de `main` (`migration=aucune` de son côté), qui recrée le worker principal. À vérifier après ce
+déploiement : `docker inspect mba-worker` montre `PGBOSS_MAX=6`. Ce paragraphe sort d'ici le jour de ce déploiement.
+
 ## LE CSM VIRTUEL, LOT 1 « TOUT EN OUTILS » (EN COURS)
 
 Le plan du lot vit sur claude.ai (« Lot 1 : tout en outils », https://claude.ai/artifact/LfwZTpZXFZ6sNALo6jsGAw) ; les
