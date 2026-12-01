@@ -5,6 +5,54 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-01 : CSM virtuel, lot I (B10, livraison 7f-2) : la boutique Shopify reprise, l'attestation retirée, les achats d'une fiche et la recherche du volet
+
+Plan : `docs/superpowers/plans/2026-11-26-csm-lot1-i-reste-du-lot.md`, livraison 7, paragraphe « Pour 7f-2 ». Écrite en
+même temps que la 7f-1 (les chiffres), confiée à un implémenteur dans sa propre copie : l'organisation choisie par Julien
+le 2026-12-01, un implémenteur en parallèle, chaque lot avec sa relecture et ses mutations, deux lots par déploiement.
+
+**La décision.** Trois outils et une recherche, qui sortent six routes de la parité (deux `aFaire`, quatre `enPartie`).
+`resume_shopify_store` reprend une boutique en pause : la pause ne se pose plus nulle part depuis la carte refaite du
+2026-11-26, l'outil ne sait donc que reprendre, comme le bouton « Reprendre » de la ligne qu'une boutique déjà en pause
+garde. `withdraw_shopify_consent` retire l'attestation du consentement des clients : les automations allumées
+s'éteignent et leurs parcours s'arrêtent, l'historique de l'attestation garde la personne et l'origine `claude_code`.
+Les deux sont directs : reprendre relance des automations que le marchand a lui-même allumées sur son attestation, comme
+`set_shopify_message` les allume, et retirer ne fait qu'arrêter des envois. `get_shopify_purchases` lit l'onglet Shopify
+d'une fiche par la même lecture (`achatsDuContact`) ; `get_shopify_state` cherche par `search` dans les produits vus, les
+collections et les étiquettes Shopify, comme les sélecteurs du volet, coupé à 80 caractères comme leurs routes. Tous au
+nom d'une personne et ouverts à toutes les offres, comme le connecteur. L'écart `agent_id` de `set_shopify_message` est
+rangé avec les écarts voulus de 4b : l'identifiant est annoncé `format: uuid`, le motif de zod n'apprend rien au modèle.
+
+**Ce qui a changé ailleurs.** Les deux gestes de la carte sont extraits des routes avec leur journal (`mettreEnPause`,
+`attesterOuRetirer`, `src/http/shopify.ts`) : la route et l'outil journalisent la même action, au nom de la session ou
+de la personne de Claude, et une pause sans effet ne se journalise toujours pas. Le câblage des achats de Claude est tenu
+par un test de source : la même lecture que la route de la fiche, l'espace puis le contact, aux deux endroits. Deux fiches
+d'aide citent des sections de `features.md` retouchées (`brancher-ma-boutique-shopify`, `importer-mes-contacts`) :
+relues, rien de faux, leur empreinte est posée.
+
+**La relecture indépendante : aucun rouge, dix jaunes, tous traités avant le push.** `get_shopify_purchases` rendait la
+vue de l'écran telle quelle, jusqu'à 100 commandes de 250 lignes (environ 40 000 jetons pour 100 commandes de cinq
+produits, au-delà de ce que Claude Code accepte d'une réponse) : elle est projetée en clés anglaises, comme les autres
+sorties du connecteur, et bornée (`limit`, 20 par défaut, 100 au plus) ; une commande dont les produits ne sont pas connus
+rend `lines: null` au lieu d'une liste vide, et le début du suivi des commandes et une boutique débranchée se disent.
+L'attestation donnée par Claude (`connect_shopify`, `set_shopify_message`) passe elle aussi par `attesterOuRetirer` : un
+audit voyait ses retraits, jamais ses cochages. Une recherche ne relit plus tout l'état, elle rend ses trois listes. Le
+retrait ouvre Scénario > Automation > Shopify, où sont la case et les automations. Les descriptions disent ce que la
+reprise relance (seulement ce qui suit la reprise) et que le retrait arrête un rattrapage en cours. La skill Shopify du
+plugin disait la pause posée dans la console et le retrait réservé à la console : réécrite, elle cite aussi la reprise,
+les achats et la recherche ; elle est écrite à la main, donc une source de la livraison et non un fichier régénéré. Le
+faux du journal des routes relève désormais l'auteur. La reprise reste directe, contre l'avis de la relecture qui la
+rapprochait de « relier » (6d, au oui) : mesuré en production en lecture seule, 2 boutiques connectées, aucune en pause,
+et aucune ne peut plus l'être, donc l'outil ne peut relancer aucun envoi qu'un marchand aurait arrêté exprès.
+
+Preuves : 30 mutations nommées, toutes rouges, dont huit pour les correctifs de la relecture. Dans la copie de travail : typecheck et lint, l'auto-attaque (2 433 sondes, aucune trouvaille), la
+suite racine entière et celle de la console. Deux rouges de la suite racine, rejoués seuls, tiennent à la charge du poste
+(`worker-import`, `http-mba` : le même test d'import du worker a échoué au même moment sur la copie de la 7e-2 et passé
+sur celle-ci). Posée sur la 7e-2 : quatre conflits résolus à la main (deux listes et les compteurs des tarifs), et le compteur du Free
+corrigé, que la fusion avait gardé à 131 parce que les deux lots l'avaient passé de 128 à 131 (deux changements identiques
+fusionnent en un seul). Les tarifs comptent 134 outils en Free, 218 dans les formules Pro et Business, 219 dans l'offre
+Entreprise. Aucune migration. L'essai réel suit le déploiement, sur la SANDBOX (314).
+
 ## 2026-12-01 : CSM virtuel, lot I (B10, livraison 7e-2) : la médiathèque, une bulle supprimée au oui, trois lectures et le rejeu des échecs
 
 Plan : `docs/superpowers/plans/2026-11-26-csm-lot1-i-reste-du-lot.md`, livraison 7, second temps de la 7e (paragraphe

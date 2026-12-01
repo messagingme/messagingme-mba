@@ -74,8 +74,10 @@ export const ADRESSES: Readonly<Record<string, Decision>> = {
   'DELETE /integrations/shopify': outil('disconnect_shopify'),
   'POST /integrations/shopify': outil('connect_shopify'),
   // Le chantier Shopify à part (décision du 23 novembre) est fini le 2026-11-26 : chaque route a reçu sa décision.
-  'PATCH /integrations/shopify': aFaire('B10', 'Shopify : mettre la boutique en pause (ses parcours s’arrêtent) ou la reprendre'),
-  'POST /integrations/shopify/attestation': enPartie(['set_shopify_message'], 'retirer l’attestation du consentement des clients (la décocher éteint les automations allumées)'),
+  // La reprise de la boutique et le retrait de l'attestation (B10, livraison 7f-2). La pause ne se pose plus nulle part
+  // depuis la carte refaite (2026-11-26) : la route garde le geste, la console et l'outil ne font que reprendre.
+  'PATCH /integrations/shopify': outil('resume_shopify_store'),
+  'POST /integrations/shopify/attestation': outil('set_shopify_message', 'withdraw_shopify_consent'),
   'PUT /integrations/shopify/lignes/:evenement': outil('set_shopify_message'),
   'POST /integrations/shopify/messages': exclue('route retirée : elle répond 410, l’assistant des messages Shopify n’existe plus'),
   'PATCH /integrations/shopify/messages/:evenement': outil('set_shopify_message'),
@@ -292,10 +294,11 @@ export const ADRESSES: Readonly<Record<string, Decision>> = {
   'POST /contacts/segments-enregistres': aFaire('B10', 'segments enregistrés : enregistrer des critères sous un nom'),
   'PATCH /contacts/segments-enregistres/:id': aFaire('B10', 'segments enregistrés : renommer un segment ou remplacer ses critères'),
   'DELETE /contacts/segments-enregistres/:id': aFaire('B10', 'segments enregistrés : supprimer un segment'),
-  'GET /contacts/segments/produits': enPartie(['get_shopify_state'], 'chercher un produit acheté par son titre ou son SKU (q), au-delà des 20 plus achetés'),
-  'GET /contacts/segments/collections': enPartie(['get_shopify_state'], 'chercher une collection par son titre (q), au-delà des 50 que l’outil rend'),
+  // La recherche des sélecteurs du volet Shopify (B10, livraison 7f-2) : get_shopify_state la prend sous search.
+  'GET /contacts/segments/produits': outil('get_shopify_state'),
+  'GET /contacts/segments/collections': outil('get_shopify_state'),
   // Les étiquettes Shopify lues et l'état de leur synchronisation (lot 6b) : `get_shopify_state` les rend (shopify_tags).
-  'GET /contacts/segments/etiquettes-shopify': enPartie(['get_shopify_state'], 'chercher une étiquette Shopify par son texte (q), au-delà des 50 que l’outil rend'),
+  'GET /contacts/segments/etiquettes-shopify': outil('get_shopify_state'),
   'GET /contacts/segments/segments-shopify': outil('get_shopify_state'),
   'GET /contacts/count': outil('find_contacts'),
   'GET /contacts/ids': outil('find_contacts'),
@@ -318,7 +321,8 @@ export const ADRESSES: Readonly<Record<string, Decision>> = {
   'PATCH /contacts/:contactId': enPartie(['set_contact_field', 'tag_contacts'], 'le nom, l’e-mail, le consentement et le retrait d’étiquettes sur une fiche'),
   'GET /contacts/:contactId/history': outil('get_contact_history'),
   'GET /contacts/:contactId/resume': enPartie(['get_contact'], 'le risque et la joignabilité de la fiche'),
-  'GET /contacts/:contactId/shopify': aFaire('B10', 'Shopify : les achats d’une fiche (commandes, produits, montants, ventes attribuées)'),
+  // Les achats d'une fiche (B10, livraison 7f-2).
+  'GET /contacts/:contactId/shopify': outil('get_shopify_purchases'),
   'GET /contacts/:contactId/bilan': outil('get_contact_report'),
   'GET /contacts/:contactId/history/export': outil('export_contact_history'),
   'POST /contacts': enPartie(['create_contact'], 'le BSUID'),

@@ -1,7 +1,9 @@
 import { ficheOutilMcp } from '../../web/lib/partage/catalogue-mcp';
 import type { DepsMcp, OutilMcp } from './outils';
-import { RefusOutil, familleDuRefus, refusDuCoeur, refusDuPlafond } from './saisie';
+import { RefusOutil, entierBorne, familleDuRefus, refusDuCoeur, refusDuPlafond, texteObligatoire } from './saisie';
 import { signataire } from './outils-agent';
+import { attesterOuRetirer, mettreEnPause } from '../http/shopify';
+import { estUuid } from '../http/scope';
 import { journaliser } from '../lib/journal';
 import {
   AUTOMATIONS_DISPONIBLES, DELAI_PANIER_DEFAUT, DELAI_PANIER_MAX, DELAI_PANIER_MIN, DONNEES_PAR_EVENEMENT, EVENEMENTS_DISPONIBLES, LIGNE_PANIER_AGENT,
@@ -9,13 +11,14 @@ import {
 import {
   apercuImportClients, brancherMessage, connecterShopify, couperShopify, etatShopify, importerClients, IMPORT_MAX, type Issue,
 } from '../shopify/gestion';
-import { reglerAttestation, type EtatLigne } from '../shopify/lignes-gestion';
+import type { EtatLigne } from '../shopify/lignes-gestion';
 import type { MessageBranche } from '../shopify/store.pg';
 import { apercuReprise, etatReprise, lancerReprise, PHRASE_ATTESTATION_RATTRAPAGE_CLAUDE, type IssueRattrapage } from '../shopify/reprise';
 import { lireCollections } from '../shopify/collections';
 import { lireEtiquettes, lireSegments, reglerEtiquettes, suivreSegmentsShopify } from '../shopify/etiquettes';
 import type { RepriseShopifyVue, FenetreRattrapageVue } from '../../web/lib/partage/reprise-shopify';
 import { BORNES_SEGMENTS, MOTIF_ID_COLLECTION, type SegmentShopifyVue, type SynchroEtiquettesVue } from '../../web/lib/partage/segments';
+import type { AchatsShopifyVue } from '../../web/lib/partage/achats-shopify';
 import { messageDe } from '../lib/erreur';
 import { LISTES } from './ecran';
 
@@ -23,9 +26,9 @@ import { LISTES } from './ecran';
  * Les produits vus des commandes (segments Shopify enrichis, lot 3), pour les critères produit de l'assistant. AU MIEUX :
  * une panne (la table pas encore créée, migration 0311 non bloquante) rend une liste vide, jamais un outil en échec.
  */
-async function produitsVusAuMieux(deps: DepsMcp, tenantId: string): Promise<Array<{ product_id: string | null; sku: string | null; title: string; variant: string | null; orders: number }>> {
+async function produitsVusAuMieux(deps: DepsMcp, tenantId: string, recherche: string | undefined): Promise<Array<{ product_id: string | null; sku: string | null; title: string; variant: string | null; orders: number }>> {
   try {
-    return (await deps.contacts.produitsVus(tenantId, undefined, 20))
+    return (await deps.contacts.produitsVus(tenantId, recherche, 20))
       .map((p) => ({ product_id: p.produitId, sku: p.sku, title: p.titre, variant: p.varianteTitre, orders: p.commandes }));
   } catch (err) {
     journaliser('warn', 'mcp_produits_vus_illisibles', { tenantId, erreur: messageDe(err) });
@@ -38,9 +41,9 @@ async function produitsVusAuMieux(deps: DepsMcp, tenantId: string): Promise<Arra
  * `collections` de l'assistant : la MÊME lecture que le volet Shopify de la console, qui enfile une lecture quand un
  * produit l'attend. AU MIEUX : une panne rend `null`, jamais un outil en échec.
  */
-async function collectionsAuMieux(deps: DepsMcp, tenantId: string) {
+async function collectionsAuMieux(deps: DepsMcp, tenantId: string, recherche: string | undefined) {
   try {
-    const v = await lireCollections(deps.shopify.collections, tenantId, undefined);
+    const v = await lireCollections(deps.shopify.collections, tenantId, recherche);
     return {
       read_at: v.lecture.lueLe, reading: v.lecture.enCours,
       refused: v.lecture.refus === null ? null : { reason: v.lecture.refus.code, message: v.lecture.refus.message },
@@ -68,9 +71,9 @@ const versSynchro = (v: SynchroEtiquettesVue) => ({
  * `shopify_tags` de l'assistant : la MÊME lecture que le volet Shopify de la console, qui n'enfile rien. AU MIEUX : une
  * panne rend `null`, jamais un outil en échec.
  */
-async function etiquettesAuMieux(deps: DepsMcp, tenantId: string) {
+async function etiquettesAuMieux(deps: DepsMcp, tenantId: string, recherche: string | undefined) {
   try {
-    const v = await lireEtiquettes(deps.shopify.etiquettes, tenantId, undefined);
+    const v = await lireEtiquettes(deps.shopify.etiquettes, tenantId, recherche);
     return { ...versSynchro(v.synchro), list: v.etiquettes.map((e) => ({ tag: e.etiquette, records: e.fiches })) };
   } catch (err) {
     journaliser('warn', 'mcp_etiquettes_illisibles', { tenantId, erreur: messageDe(err) });
@@ -203,9 +206,41 @@ function versAutomation(l: EtatLigne, scenarios: boolean) {
 /**
  * L'attestation du marchand, posée par Claude Code une fois que le marchand l'a confirmée (2026-11-20) : la phrase
  * française mot pour mot (les messages standard sont en français), origine `claude_code`, la personne nommée de l'OAuth.
+ * Par le MÊME geste que la case de la console et que `withdraw_shopify_consent` (`attesterOuRetirer`) : journalisée comme
+ * eux (relecture de la 7f-2, un audit sur `shopify.attestation` voyait les retraits de Claude et jamais ses cochages).
  */
 async function attester(deps: DepsMcp, tenantId: string, par: string | null): Promise<void> {
-  valeur(await reglerAttestation(deps.shopify.lignes, tenantId, { coche: true, langue: 'fr', origine: 'claude_code' }, par));
+  valeur(await attesterOuRetirer(
+    { gestion: deps.shopify, audit: deps.journal }, tenantId, { coche: true, langue: 'fr', origine: 'claude_code' },
+    par === null ? {} : { auth: { userId: par } },
+  ));
+}
+
+/**
+ * Les achats d'une fiche pour Claude (relecture de la 7f-2) : la vue de l'onglet Shopify projetée en clés anglaises,
+ * comme les autres sorties du connecteur (le contrat de l'outil ne suit plus le type de l'écran), et bornée aux `limite`
+ * commandes les plus récentes (le résumé les compte toutes : 100 commandes de 5 lignes dépassaient ce qu'un client MCP
+ * accepte d'une réponse). Ce que l'écran tait se dit : les produits inconnus d'une commande (`lines: null`, une commande
+ * reçue avant leur suivi), le début du suivi des commandes, une boutique débranchée.
+ */
+function versAchats(v: AchatsShopifyVue, limite: number) {
+  return {
+    store: v.boutique === null ? null : {
+      name: v.boutique.nom, domain: v.boutique.domaine, currency: v.boutique.devise,
+      orders_recorded_since: v.boutique.commandesDepuis, disconnected_at: v.boutique.coupeeLe,
+    },
+    summary: { orders: v.resume.commandes, test_orders: v.resume.commandesTest, spent: v.resume.depense, last_order_at: v.resume.derniereLe },
+    brought_in_by_whatsapp: v.rapporte.map((r) => ({ currency: r.devise, amount: r.montant, proven: r.prouve, orders: r.commandes })),
+    orders: v.commandes.slice(0, limite).map((c) => ({
+      order_id: c.commandeId, paid_at: c.payeeLe, amount: c.montant, currency: c.devise, test: c.test, shipped_at: c.expedieeLe ?? null,
+      attribution: c.attribution === null ? null : { source: c.attribution.source, campaign: c.attribution.campagne, proof: c.attribution.preuve },
+      lines: c.lignes === undefined || c.lignes.length === 0 ? null
+        : c.lignes.map((l) => ({ title: l.titre, variant: l.varianteTitre, sku: l.sku, quantity: l.quantite, gift_card: l.carteCadeau })),
+      ...(c.lignesTronquees === true ? { lines_incomplete: true } : {}),
+    })),
+    checkouts_last_7_days: v.paniers.map((p) => ({ opened_at: p.ouvertLe, reminded_at: p.relanceLe, closed_at: p.fermeLe, outcome: p.issue })),
+    ...(v.etiquettesShopify === undefined ? {} : { shopify_tags: { tags: v.etiquettesShopify.etiquettes, synced_at: v.etiquettesShopify.synchroLe } }),
+  };
 }
 
 /** Les automations rendues ; l'offre n'est lue que si un scénario a plus d'une étape (sinon elle ne change rien). */
@@ -367,12 +402,33 @@ export const OUTILS_SHOPIFY: OutilMcp[] = [
       + 'criterion), name, query (the Shopify segment query, shown as is), followed, gone (no longer in the store), read_at '
       + '(the last full reading of its members; null: not read, and the criterion is refused), partial (the last reading did '
       + 'not finish: the members from before stay), members (customers in it at Shopify) and records (contacts reached by '
-      + 'their numbers). Reading this tool starts nothing.',
+      + 'their numbers). Reading this tool starts no reading of the segments. search (80 characters at most) searches the '
+      + 'three lists instead of giving the most frequent (products_seen by title or SKU, collections by title, shopify_tags '
+      + 'by text), and returns only them, with connected and the text searched.',
     annotations: { title: 'Get the Shopify connection', readOnlyHint: true, openWorldHint: false },
-    entree: { type: 'object', properties: {} },
-    async executer(deps: DepsMcp, tenantId) {
+    entree: {
+      type: 'object',
+      properties: {
+        search: { type: 'string', minLength: 1, maxLength: 80, description: 'Searches products_seen (title or SKU), collections (title) and shopify_tags (text), as the Shopify panel of the console does.' },
+      },
+    },
+    async executer(deps: DepsMcp, tenantId, args) {
+      // La recherche des sélecteurs du volet Shopify (B10, livraison 7f-2) : le MÊME texte, coupé à 80 caractères comme leurs routes.
+      const recherche = typeof args.search === 'string' && args.search.trim() !== '' ? args.search.slice(0, 80) : undefined;
+      const sansBoutique = { connected: false, next_step: 'run the shopify skill of the Messaging Me plugin, then connect_shopify' };
+      if (recherche !== undefined) {
+        // Une recherche ne relit pas tout l'état (relecture de la 7f-2) : les trois listes cherchées, comme les sélecteurs.
+        const b = await deps.shopify.store.lire(tenantId);
+        if (b === null) return sansBoutique;
+        return {
+          connected: b.etat === 'connectee', search: recherche,
+          products_seen: await produitsVusAuMieux(deps, tenantId, recherche),
+          collections: await collectionsAuMieux(deps, tenantId, recherche),
+          shopify_tags: await etiquettesAuMieux(deps, tenantId, recherche),
+        };
+      }
       const e = await etatShopify(deps.shopify, tenantId);
-      if (e.boutique === null) return { connected: false, next_step: 'run the shopify skill of the Messaging Me plugin, then connect_shopify' };
+      if (e.boutique === null) return sansBoutique;
       return {
         connected: e.boutique.etat === 'connectee',
         store: e.boutique.domaine, name: e.boutique.nom, state: e.boutique.etat, cut_reason: e.boutique.motifCoupure,
@@ -392,9 +448,9 @@ export const OUTILS_SHOPIFY: OutilMcp[] = [
           recovered_amount_last_7_days: e.paniers.montantsRecuperes.map((m) => ({ currency: m.devise, amount: m.montant })),
         },
         store_apps_page: e.pageApps,
-        products_seen: await produitsVusAuMieux(deps, tenantId),
-        collections: await collectionsAuMieux(deps, tenantId),
-        shopify_tags: await etiquettesAuMieux(deps, tenantId),
+        products_seen: await produitsVusAuMieux(deps, tenantId, undefined),
+        collections: await collectionsAuMieux(deps, tenantId, undefined),
+        shopify_tags: await etiquettesAuMieux(deps, tenantId, undefined),
         shopify_segments: await segmentsAuMieux(deps, tenantId),
       };
     },
@@ -650,6 +706,90 @@ export const OUTILS_SHOPIFY: OutilMcp[] = [
       const r = valeur(await couperShopify(deps.shopify, tenantId));
       journaliser('info', 'mcp_shopify_coupee', { tenantId, userId: personne?.userId ?? null });
       return { cut: true, already_cut: r.dejaCoupee, store_apps_page: r.pageApps };
+    },
+  },
+  /*
+   * La reprise de la boutique et le retrait de l'attestation (B10, livraison 7f-2) : les MÊMES gestes que la carte Shopify
+   * de la console (`mettreEnPause`, `attesterOuRetirer`, `src/http/shopify.ts`), journalisés comme elle. 🔴 La pause ne se
+   * pose plus nulle part depuis la carte refaite (2026-11-26) : une boutique déjà en pause se reprend, rien de plus.
+   * Directs : reprendre relance les automations que le marchand a allumées sur son attestation, comme `set_shopify_message`
+   * les allume ; retirer l'attestation arrête des envois.
+   */
+  {
+    ...ficheOutilMcp('resume_shopify_store'),
+    fonction: null,
+    description:
+      'Resumes a Shopify store that was paused (get_shopify_state: paused true), as the Resume button of the console Shopify '
+      + 'card does: the automations that are on send again, for what happens after the resume only (no checkout was noted '
+      + 'during the pause, its orders never get their message, and a checkout from before it is not reminded). A store can '
+      + 'no longer be paused, anywhere: to stop a message, turn its automation off (set_shopify_message with active false), '
+      + 'or disconnect the store. A store that is not paused changes nothing (resumed false).',
+    annotations: { title: 'Resume the Shopify store', readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
+    entree: { type: 'object', properties: {}, additionalProperties: false },
+    ecran: () => LISTES.integrations,
+    async executer(deps: DepsMcp, tenantId, _args, personne) {
+      const auteur = { auth: { userId: signataire(personne) } };
+      const r = valeur(await mettreEnPause({ gestion: deps.shopify, audit: deps.journal }, tenantId, false, auteur));
+      return { resumed: r.changee };
+    },
+  },
+  {
+    ...ficheOutilMcp('withdraw_shopify_consent'),
+    fonction: null,
+    description:
+      'Withdraws the merchant\'s attestation that the customers of the store agreed to receive its WhatsApp messages, as '
+      + 'unchecking it on the console Shopify card does: every Shopify automation that is on turns off and its journeys stop, '
+      + 'and none can be turned on again before a new attestation (set_shopify_message with customers_consent_attested, once '
+      + 'the merchant confirms it themself). A running catch-up of past orders (import_shopify_order_history) stops too. The '
+      + 'withdrawal is added to the attestation history, with who and when; get_shopify_state shows the automations after it.',
+    annotations: { title: 'Withdraw the Shopify consent attestation', readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
+    entree: { type: 'object', properties: {}, additionalProperties: false },
+    // La case de l'attestation et les automations qu'elle éteint sont en tête de Scénario > Automation > Shopify.
+    ecran: () => LISTES.messagesShopify,
+    async executer(deps: DepsMcp, tenantId, _args, personne) {
+      const auteur = { auth: { userId: signataire(personne) } };
+      const a = valeur(await attesterOuRetirer(
+        { gestion: deps.shopify, audit: deps.journal }, tenantId, { coche: false, langue: 'fr', origine: 'claude_code' }, auteur,
+      ));
+      return { customers_consent_attested: a?.coche === true };
+    },
+  },
+  /*
+   * Les achats d'une fiche (B10, livraison 7f-2) : la MÊME lecture que l'onglet Shopify de la fiche de la console
+   * (`achatsDuContact`, `GET .../contacts/:contactId/shopify`). La lecture d'un client nommé : au nom d'une personne, comme
+   * tout le connecteur.
+   */
+  {
+    ...ficheOutilMcp('get_shopify_purchases'),
+    fonction: null,
+    description:
+      'What the connected Shopify store knows of one contact, as the Shopify tab of the console contact record shows it. '
+      + 'store: name, domain, currency, orders_recorded_since (orders are recorded from that date: an older one comes from a '
+      + 'previous connection or from the catch-up of past orders), disconnected_at (null while connected); store is null '
+      + 'when the workspace has no store. summary: all their orders, test orders included, spent in the store currency '
+      + '(refunds not deducted), last_order_at. brought_in_by_whatsapp, per currency: the amount of their orders attributed '
+      + 'to WhatsApp, test orders excluded, proven (the part proven by a checkout or a link) and orders. orders: the most '
+      + 'recent first, limit of them (summary counts them all): order_id, paid_at, amount (null for an order known by its '
+      + 'shipping only), currency, test, shipped_at, attribution (source, campaign, proof; null when WhatsApp did not bring '
+      + 'it), lines (title, variant, sku, quantity at payment, gift_card; null when the products of the order are not known, '
+      + 'as for an order received before they were recorded) and lines_incomplete when the order had more than 250 lines. '
+      + 'checkouts_last_7_days: the checkouts of their number (opened_at, reminded_at, closed_at, outcome). shopify_tags: '
+      + 'the tags the merchant put on them in Shopify at the last sync that succeeded (tags, synced_at), absent when none has.',
+    annotations: { title: 'Get the Shopify purchases of a contact', readOnlyHint: true, openWorldHint: false },
+    entree: {
+      type: 'object',
+      properties: {
+        contact_id: { type: 'string', format: 'uuid', minLength: 1, maxLength: 100, description: 'The contact id (search_contacts, get_contact).' },
+        limit: { type: 'integer', minimum: 1, maximum: 100, description: 'The most recent orders returned: 20 by default, 100 at most (the console tab shows 100).' },
+      },
+      required: ['contact_id'],
+      additionalProperties: false,
+    },
+    async executer(deps: DepsMcp, tenantId, args) {
+      const id = texteObligatoire(args, 'contact_id', 100);
+      const achats = estUuid(id) ? await deps.achatsShopify(tenantId, id) : null;
+      if (achats === null) throw new RefusOutil('contact introuvable dans cet espace (search_contacts)', 'not_found');
+      return versAchats(achats, entierBorne(args, 'limit', 20, 1, 100));
     },
   },
 ];

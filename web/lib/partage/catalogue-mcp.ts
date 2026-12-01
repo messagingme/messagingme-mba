@@ -319,6 +319,13 @@ export const CATALOGUE_MCP = {
    * l'éteindre ; `get_shopify_state` en dit l'état et les étiquettes lues.
    */
   sync_shopify_customer_tags: { scope: 'mcp:write', exigePersonne: true },
+  /**
+   * La reprise de la boutique, le retrait de l'attestation et les achats d'une fiche (B10, livraison 7f-2) : au nom d'une
+   * personne, comme tout le connecteur.
+   */
+  resume_shopify_store: { scope: 'mcp:write', exigePersonne: true },
+  withdraw_shopify_consent: { scope: 'mcp:write', exigePersonne: true },
+  get_shopify_purchases: { scope: 'mcp:read', exigePersonne: true },
 } as const satisfies Record<string, { scope: ScopeMcp; exigePersonne?: true }>;
 
 export type NomOutilMcp = keyof typeof CATALOGUE_MCP;

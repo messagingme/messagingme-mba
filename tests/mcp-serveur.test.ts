@@ -1103,6 +1103,9 @@ describe('serveur MCP : cohérence du catalogue', () => {
       connect_shopify: [true, true, true],
       set_shopify_message: [true, true, true],
       disconnect_shopify: [true, true, false],
+      // La reprise de la boutique et le retrait de l'attestation (B10, livraison 7f-2) : refaire le même geste ne change rien.
+      resume_shopify_store: [true, true, false],
+      withdraw_shopify_consent: [true, true, false],
       // L'import des clients (lot 3) : rejoué, il n'écrit que les suivants, sans doublon ; il lit chez Shopify.
       import_shopify_customers: [true, true, true],
       // Le rattrapage des commandes (segments Shopify, lot 5) : relancé, il relit la même fenêtre et réécrit les mêmes

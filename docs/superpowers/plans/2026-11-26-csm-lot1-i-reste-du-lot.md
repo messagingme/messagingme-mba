@@ -238,6 +238,19 @@ ouvert à toutes les offres comme l'écran Widgets. Le nom de l'espace dans `get
 
 Chaque livraison a sa relecture indépendante, ses mutations, son déploiement et la note de version du plugin.
 
+Pour 7f-2 (2026-12-01), Shopify, tranché : la pause ne se pose plus nulle part depuis la carte refaite du 2026-11-26,
+donc `resume_shopify_store` ne fait que reprendre une boutique déjà en pause (direct : il relance des automations que le
+marchand a allumées sur son attestation, comme `set_shopify_message`) ; `withdraw_shopify_consent` retire l'attestation,
+ce qui éteint les automations (direct : il arrête des envois) ; `get_shopify_purchases` lit l'onglet Shopify d'une fiche ;
+`get_shopify_state` cherche par `search` dans les produits vus, les collections et les étiquettes, comme les sélecteurs
+du volet. Tous au nom d'une personne et ouverts à toutes les offres, comme le connecteur. La reprise et l'attestation
+passent par les gestes de la route, extraits avec leur journal (`mettreEnPause`, `attesterOuRetirer`). L'écart `agent_id`
+de `set_shopify_message` est voulu, comme ceux de 4b : l'identifiant est annoncé `format: uuid`, le motif de zod n'apprend
+rien au modèle. La reprise reste directe après la relecture, qui la rapprochait de « relier » (6d, au oui) : reprendre ne
+se rattrape pas, puisque la pause ne se pose plus, mais mesuré en production le 2026-12-01, aucune boutique n'est en pause
+(2 connectées), et aucune ne peut plus l'être ; l'outil ne peut donc relancer aucun envoi qu'un marchand aurait arrêté
+exprès. Les achats rendus à Claude sont projetés en clés anglaises et bornés (`limit`, 20 par défaut, 100 au plus).
+
 ## Tests
 
 Par outil : son service est celui de la route (un faux qui compte les appels du service, pas une copie) ; ses refus ;

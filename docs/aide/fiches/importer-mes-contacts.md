@@ -1,7 +1,7 @@
 ---
 ecran: contacts
 source_section: Contacts & CRM
-source_empreinte: d46880
+source_empreinte: 12852d
 publique: oui
 rubrique: parler-aux-clients
 rang: 4

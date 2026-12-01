@@ -72,6 +72,7 @@ import { OUTILS_SERVEURS_MCP, type DepsServeursMcp } from './outils-serveurs-mcp
 import { OUTILS_SUPPRESSION, type DepsSuppressionMcp } from './outils-suppression';
 import { OUTILS_SHOPIFY } from './outils-shopify';
 import type { DepsGestionShopify } from '../shopify/gestion';
+import type { AchatsShopifyVue } from '../../web/lib/partage/achats-shopify';
 import type { VueOffre } from '../offres/vue';
 import type { SourceOffres } from '../offres/offre.pg';
 import { DROITS, type Fonction } from '../offres/offres';
@@ -218,6 +219,8 @@ export interface DepsMcp extends DepsRepondre, DepsChampsMcp, DepsFichesMcp, Dep
   modeles: DepsModelesMcp;
   /** Le connecteur Shopify : la MÊME gestion que la carte de la console. */
   shopify: DepsGestionShopify;
+  /** Les achats Shopify d'une fiche (B10, livraison 7f-2) : la MÊME lecture que l'onglet Shopify de la fiche de la console. */
+  achatsShopify(tenantId: string, contactId: string): Promise<AchatsShopifyVue | null>;
   /**
    * Les campagnes depuis l'assistant (2026-10-20) : le câblage de la route des campagnes, la lecture des modèles de
    * `POST /v1/sends` et les codes de confirmation (`src/mcp/outils-campagnes.ts`).

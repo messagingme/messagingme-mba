@@ -1371,7 +1371,7 @@ export const etiquettesInertes: DepsEtiquettes = {
 };
 
 /** Le connecteur Shopify (2026-10-21) : aucune boutique, et rien ne s'écrit. */
-export const mcpShopifyInerte: Pick<DepsMcp, 'shopify'> = {
+export const mcpShopifyInerte: Pick<DepsMcp, 'shopify' | 'achatsShopify'> = {
   shopify: {
     store: {
       lire: async () => null, connecter: neDevraitPasEtreAppelee('shopify.connecter'), couper: neDevraitPasEtreAppelee('shopify.couper'),
@@ -1416,6 +1416,8 @@ export const mcpShopifyInerte: Pick<DepsMcp, 'shopify'> = {
     collections: collectionsInertes,
     etiquettes: etiquettesInertes,
   },
+  // Les achats d'une fiche (B10, livraison 7f-2) : aucun.
+  achatsShopify: async () => null,
 };
 
 /** Les champs depuis l'assistant (2026-10-20), pour les montages qui n'en parlent pas : lire rend « aucun », écrire lève. */

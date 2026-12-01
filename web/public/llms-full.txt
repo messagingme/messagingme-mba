@@ -5640,6 +5640,9 @@ Les outils marqués « connexion OAuth requise » agissent au nom d’une person
 | get_shopify_order_history | mcp:read connexion OAuth requise | L’état du dernier rattrapage des commandes : en cours, terminé ou arrêté, et ses comptes (lues, rattachées, fiches créées, hors limite de l’offre, déjà connues, sans fiche, sans numéro). |
 | sync_shopify_customer_tags | mcp:write connexion OAuth requise | Allumer et lancer, ou éteindre, la synchronisation des étiquettes que le marchand pose sur ses clients dans Shopify : une liste à part, jamais mêlée aux étiquettes Messaging Me ; aucune fiche créée. Relue chaque jour en Pro, à la demande au plus une fois par 24 h en Free. |
 | disconnect_shopify | mcp:write connexion OAuth requise | Couper la boutique Shopify : plus aucun message ne part, les demandes RGPD de la boutique restent traitées. |
+| resume_shopify_store | mcp:write connexion OAuth requise | Reprendre une boutique Shopify en pause : ses automations allumées envoient de nouveau. |
+| withdraw_shopify_consent | mcp:write connexion OAuth requise | Retirer l’attestation du consentement des clients Shopify : les automations allumées s’éteignent. |
+| get_shopify_purchases | mcp:read connexion OAuth requise | Les achats Shopify d’une fiche : ses commandes, ses paniers, ce que WhatsApp a rapporté. |
 
 ### Webhooks
 

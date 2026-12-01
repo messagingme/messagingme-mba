@@ -429,6 +429,34 @@ describe('l’état et la coupure', () => {
     expect(await outil.executer(enPanne, T, {}, PERSONNE)).toMatchObject({ store: 'b.myshopify.com', collections: null });
   });
 
+  it('🔴 get_shopify_state cherche (B10, livraison 7f-2) : le même texte, coupé à 80 caractères, va aux trois lectures du volet', async () => {
+    const outil = OUTILS.find((x) => x.nom === 'get_shopify_state')!;
+    const { deps } = monter();
+    const recherches: Array<[string, string, string | undefined, number]> = [];
+    // Les méthodes se remplacent sur leur objet, jamais par un étalement : les faux sont des classes qui lisent `this`.
+    deps.collections.magasin.collections = async (t: string, q: string | undefined, n: number) => { recherches.push(['collections', t, q, n]); return []; };
+    deps.etiquettes.magasin.etiquettes = async (t: string, q: string | undefined, n: number) => { recherches.push(['etiquettes', t, q, n]); return []; };
+    const avec = {
+      ...mcpDe(deps),
+      contacts: { produitsVus: async (t: string, q: string | undefined, n: number) => { recherches.push(['produits', t, q, n]); return []; } },
+    } as unknown as DepsMcp;
+    const long = `sérum ${'x'.repeat(100)}`;
+    const trouve = await outil.executer(avec, T, { search: long }, PERSONNE);
+    // Une recherche ne relit pas tout l'état (relecture de la 7f-2) : les trois listes, rien d'autre.
+    expect(Object.keys(trouve as object)).toEqual(['connected', 'search', 'products_seen', 'collections', 'shopify_tags']);
+    expect(trouve).toMatchObject({ connected: true, search: long.slice(0, 80) });
+    expect(recherches.map(([quoi, t, q]) => [quoi, t, q])).toEqual([
+      ['produits', T, long.slice(0, 80)], ['collections', T, long.slice(0, 80)], ['etiquettes', T, long.slice(0, 80)],
+    ]);
+    // Sans recherche, ou vide, les listes les plus fréquentes, comme avant.
+    recherches.length = 0;
+    await outil.executer(avec, T, {}, PERSONNE);
+    await outil.executer(avec, T, { search: '  ' }, PERSONNE);
+    expect(recherches.every(([, , q]) => q === undefined)).toBe(true);
+    expect(recherches).toHaveLength(6);
+    expect(outil.entree.properties.search).toMatchObject({ maxLength: 80 });
+  });
+
   it('couper est idempotent et rend la page d’où désinstaller l’app', async () => {
     const { deps } = monter();
     expect(await couperShopify(deps, T)).toEqual({ ok: true, valeur: { dejaCoupee: false, pageApps: 'https://admin.shopify.com/store/b/settings/apps' } });
@@ -457,9 +485,16 @@ describe('les outils MCP du connecteur', () => {
     // Refusé AVANT toute écriture : ni ligne, ni scénario, ni publication.
     expect([lignes.store.lignesEnBase.size, lignes.workflows.parId.size, lignes.workflows.publications.length]).toEqual([0, 0, 0]);
     expect((await lire().executer(mcpDe(deps), T, {}, PERSONNE))).toMatchObject({ customers_consent_attested: false });
-    const r = await regler().executer(mcpDe(deps), T, { ...args, customers_consent_attested: true }, PERSONNE);
+    const traces: Array<{ userId: string | null; action: string; detail: unknown }> = [];
+    const avecJournal = {
+      ...mcpDe(deps),
+      journal: async (_t: string, qui: { userId: string | null }, action: string, _c: unknown, detail: unknown) => { traces.push({ userId: qui.userId, action, detail }); },
+    } as unknown as DepsMcp;
+    const r = await regler().executer(avecJournal, T, { ...args, customers_consent_attested: true }, PERSONNE);
     expect(r).toMatchObject({ automations: [{ event: 'order_paid', active: true }] });
     expect(lignes.store.attestations).toEqual([{ domaine: 'b.myshopify.com', coche: true, texte: TEXTE_ATTESTATION_SHOPIFY.fr, par: 'u1', origine: 'claude_code' }]);
+    // Journalisée comme la case de la console et le retrait (relecture de la 7f-2).
+    expect(traces).toContainEqual({ userId: 'u1', action: 'shopify.attestation', detail: { coche: true } });
     expect((await lire().executer(mcpDe(deps), T, {}, PERSONNE))).toMatchObject({ customers_consent_attested: true });
     expect(Object.keys(regler().entree.properties)).toContain('customers_consent_attested');
   });

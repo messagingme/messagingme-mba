@@ -175,7 +175,8 @@ Only on their clear yes, pass `customers_consent_attested: true` with the call (
 `import_shopify_order_history`, or `connect_shopify` if they confirmed it before connecting): it records who, when and the sentence, in French, word for
 word. Never answer for the merchant, never assume it from an earlier request, and never pass it when they hesitate or
 say no: then nothing turns on, and say so. A refusal that asks for the attestation means the same: ask the user. It is
-withdrawn in the console (Scenario > Automation > Shopify, Pro and above), which turns the three automations off.
+withdrawn, only when the merchant asks, with `withdraw_shopify_consent` (or in the console, Scenario > Automation >
+Shopify): the automations that are on turn off, and a running catch-up of past orders stops.
 Automations already on before the attestation existed keep running.
 
 ## Remind abandoned checkouts
@@ -280,7 +281,8 @@ sends no message and attributes no revenue. It is open to every plan.
 `find_contacts` (and `tag_contacts`, `prepare_campaign`) can target the contacts who bought in Shopify collections:
 `collections` with the ids of `get_shopify_state` (`collections.list`), each one required. Collections are read from
 the store on the products already ordered, and they are as they are in the store at that reading (`collections.read_at`),
-not as they were on the day of the order: say so to the user. Calling `get_shopify_state` starts a reading when an
+not as they were on the day of the order: say so to the user. Beyond the 50 that `get_shopify_state` lists, find one by
+its title with `search` (it searches the products seen and the Shopify tags too). Calling `get_shopify_state` starts a reading when an
 ordered product was never read or was read over 24 hours ago (`collections.reading`: a few minutes). Until a reading has
 succeeded the criterion is refused; without read_products it never succeeds: add the scope first (Add a scope to an app
 already installed, above).
@@ -345,8 +347,11 @@ once") are read by the same sync as the customer tags. They are neither the Mess
   contact limit reached...) and, for checkout reminders, the last 7 days (a checkout is kept no longer), with those
   recovered and their amount. Read `automations`, never `messages`: that field is the setting from before automations
   and no longer sends. On the Free plan there is no console: this tool is the way to see the connection.
-- A paused store sends nothing, neither a first message nor a following step, and a checkout abandoned during the
-  pause is never reminded. The pause is set in the console (Tools > Integrations, Shopify card): when `paused` is
-  true, say so before anything else.
+- A store can no longer be paused, anywhere. A store paused before (`paused` true) sends nothing, neither a first
+  message nor a following step, and a checkout abandoned during the pause is never reminded: say so before anything
+  else. `resume_shopify_store` resumes it, only when the merchant asks; it sends again for what happens after the
+  resume only.
+- `get_shopify_purchases` reads what the store knows of one contact, as the Shopify tab of their record: their orders
+  and their products, what WhatsApp brought in, their checkouts of the last 7 days, their Shopify tags.
 - `disconnect_shopify` stops every message. The app stays installed on the store: only the user can uninstall it, from
   the store apps page the tool returns.

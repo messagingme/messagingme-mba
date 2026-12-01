@@ -5639,6 +5639,9 @@ Tools marked "OAuth connection required" act on behalf of a person: an API key d
 | get_shopify_order_history | mcp:read OAuth connection required | The state of the last orders catch-up: running, done or stopped, and its counts (read, attached, records created, over the plan’s limit, already known, without a record, without a phone). |
 | sync_shopify_customer_tags | mcp:write OAuth connection required | Turn on and start, or turn off, the sync of the tags the merchant puts on their customers in Shopify: a list of their own, never mixed with the Messaging Me tags; no record created. Refreshed daily on the Pro plan, on demand at most once every 24 hours on the Free plan. |
 | disconnect_shopify | mcp:write OAuth connection required | Cut the Shopify store: no message leaves anymore, the store’s privacy requests are still honored. |
+| resume_shopify_store | mcp:write OAuth connection required | Resume a paused Shopify store: its automations that are on send again. |
+| withdraw_shopify_consent | mcp:write OAuth connection required | Withdraw the Shopify customers consent attestation: the automations on turn off. |
+| get_shopify_purchases | mcp:read OAuth connection required | The Shopify purchases of a contact: their orders, checkouts, and what WhatsApp brought in. |
 
 ### Webhooks
 

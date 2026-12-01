@@ -1,7 +1,7 @@
 import type { z } from 'zod';
 import { ajoutSchema, drapeauSchema, patchSchema } from '../../src/http/agent-tools';
 import {
-  corpsAttestation, corpsBranchement, corpsEtiquettes, corpsImport, corpsLigne, corpsRattrapage, corpsReglage, corpsSegments, corpsSynchroEtiquettes,
+  corpsAttestation, corpsBranchement, corpsPause, corpsEtiquettes, corpsImport, corpsLigne, corpsRattrapage, corpsReglage, corpsSegments, corpsSynchroEtiquettes,
 } from '../../src/http/shopify';
 import { corpsPacksSchema, corpsResiliationSchema, corpsRendreSchema, corpsSchema, corpsSiegesSchema } from '../../src/http/offre-paiement';
 import { corpsQuiRepond, corpsRepondeur } from '../../src/http/agents';
@@ -114,6 +114,11 @@ export const CHAMPS: Readonly<Record<string, Corps>> = {
   // Shopify
   'DELETE /integrations/shopify': SANS_CORPS,
   'POST /integrations/shopify': { schema: corpsBranchement, noms: { boutique: 'store', secret: 'client_secret' } },
+  // La reprise de la boutique (B10, livraison 7f-2).
+  'PATCH /integrations/shopify': {
+    schema: corpsPause,
+    absents: { pause: 'la pause ne se pose plus nulle part depuis la carte refaite du 2026-11-26 : l’outil ne fait que reprendre' },
+  },
   'POST /integrations/shopify/clients/import': { schema: corpsImport, noms: { maximum: 'max_contacts' } },
   'POST /integrations/shopify/commandes/rattrapage': { schema: corpsRattrapage },
   'PUT /integrations/shopify/etiquettes': { schema: corpsEtiquettes, noms: { allumee: 'enabled' } },
@@ -375,7 +380,8 @@ export const CHAMPS: Readonly<Record<string, Corps>> = {
  * champs). Une ligne se retire le jour où l'outil la comble ; le test refuse une ligne qui ne se vérifie plus.
  */
 export const ECARTS: Readonly<Record<string, readonly string[]>> = {
-  // B10, Shopify : l'identifiant de l'agent qui relance un panier, que la route exige au format uuid
+  // B10, Shopify (livraison 7f-2), voulu comme en 4b : l'agent qui relance un panier est annoncé `format: uuid`, le motif
+  // de zod n'apprend rien au modèle, et la route refuse le reste.
   'PUT /integrations/shopify/lignes/:evenement': ['agentId : motif non annoncé'],
   // B10, livraison 4b, voulus. Un identifiant annoncé `format: uuid` (le motif de zod n'apprend rien au modèle) ; la clé
   // d'une variable, fermée pour `fiche` et `systeme`, libre pour `champ` (un champ de l'espace) : un schéma d'outil ne

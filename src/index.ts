@@ -4446,6 +4446,8 @@ async function main(): Promise<void> {
         modeles: { ...creationModeles, lister: listerModeles, oublier: oublierModeles, grilleMeta: () => reglagesCreditWhatsapp.grilleEnVigueur() },
         // Le connecteur Shopify (2026-10-21) : la MÊME gestion que la carte de la console.
         shopify: gestionShopify,
+        // Les achats Shopify d'une fiche (B10, livraison 7f-2) : la MÊME lecture que l'onglet Shopify de la fiche.
+        achatsShopify: (tenant, contactId) => ventesStore.achatsDuContact(tenant, contactId),
         // Le statut d'un message (lot 13) : la MÊME lecture que `GET /v1/messages/{id}`.
         messagesApi: conversationsV1,
         // L'envoi au format de Meta (lot 13, domaine 2) : le MÊME que `POST /v1/messages`.

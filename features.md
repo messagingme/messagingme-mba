@@ -820,7 +820,7 @@ Agent : **Inbox** seule. Menu **Compte** en haut à droite (**toggle langue FR/E
   le branchement de la boutique, et l'onglet le dit ; le numéro lisible de la commande n'est pas gardé. Depuis le
   2026-11-23 (segments Shopify, lot 3), chaque commande montre ses produits : titre, variante, SKU et quantité au
   paiement, une carte cadeau marquée, une commande de plus de 250 lignes dite incomplète ; une commande reçue avant
-  n'en montre pas.
+  n'en montre pas. Claude Code lit la même chose, au nom d'une personne (`get_shopify_purchases`, 2026-12-01).
 - ✅ **Onglet « Historique » sur la fiche contact** (2026-07-20) : deux vues de tout ce que ce contact a vécu.
   **Campagnes reçues** : quelle campagne, quel template ou scénario, quand, et où en est le message (envoyé,
   délivré, lu, non délivré, écarté, envoi en échec avec son motif). Un message parti dont Meta n'a jamais
@@ -3284,7 +3284,8 @@ aussi tout faire depuis la console, sans Claude Code (2026-10-22, voir la carte 
   case se coche au branchement depuis la console (requise pour brancher) et en tête de Scénario > Automation >
   Shopify ; depuis Claude Code, Claude demande au marchand s'il atteste, en lui citant la phrase, et ne l'enregistre que
   sur son oui (`customers_consent_attested`, sur `connect_shopify` ou `set_shopify_message`), jamais à sa place ;
-  `get_shopify_state` dit si elle est donnée. Chaque message né d'un événement de la boutique (commande payée,
+  `get_shopify_state` dit si elle est donnée. Claude Code la retire aussi, à la demande du marchand, ce qui éteint les
+  automations comme le décochage (`withdraw_shopify_consent`, 2026-12-01). Chaque message né d'un événement de la boutique (commande payée,
   expédition, relance) rend toujours la fiche du client consentante partout, campagnes comprises (source
   `shopify:<boutique>`) ; un client qui a dit STOP le reste et ne reçoit rien.
 - **Limite de contacts atteinte** : les nouveaux clients ne reçoivent plus leurs messages ; la carte et l'outil d'état
@@ -3299,7 +3300,8 @@ aussi tout faire depuis la console, sans Claude Code (2026-10-22, voir la carte 
     « **Rebrancher** », qui ouvre ses clés. Puis une ligne par geste, son bouton aligné dans une même colonne :
     l'import des clients abonnés, le rattrapage des commandes passées (dessous, la date du dernier), la synchronisation
     des étiquettes (« Synchroniser maintenant », dessous la date de la dernière) et les segments à suivre. La **pause**
-    ne se pose plus : une boutique mise en pause avant ce jour garde sa ligne, avec « Reprendre ». Les chiffres des 30
+    ne se pose plus, nulle part : une boutique mise en pause avant ce jour garde sa ligne, avec « Reprendre » (depuis
+    Claude Code : `resume_shopify_store`, 2026-12-01). Les chiffres des 30
     jours et des paniers et le lien vers la page des apps ont quitté la carte. Les messages se règlent dans Scénario >
     Automation > Shopify (ci-dessous) : ils ont quitté la carte le 2026-11-19, avec l'assistant qui les écrivait.
 - **Scénario > Automation > Shopify** (offre Pro et au-delà, 2026-11-19 ; sa page, `/automations/shopify`, depuis le lot 7
@@ -3321,7 +3323,8 @@ aussi tout faire depuis la console, sans Claude Code (2026-10-22, voir la carte 
   template publié prend la place de l'ancien à l'approbation de Meta, et l'ancien part jusque-là. Le template remplacé,
   s'il a été écrit depuis un bloc d'une automation, est supprimé chez Meta un quart d'heure après (plus tard si une
   campagne active s'en sert) ; jamais un template né au Builder général, qui peut servir ailleurs.
-  - En Free, sans console, tout passe par Claude Code (`get_shopify_state`, `disconnect_shopify`). Les deux chemins
+  - En Free, sans console, tout passe par Claude Code (`get_shopify_state`, qui cherche aussi un produit, une collection
+    ou une étiquette par son texte depuis le 2026-12-01, `disconnect_shopify`). Les deux chemins
     appliquent les mêmes règles ; le dernier geste gagne.
 - **RGPD** : une demande d'effacement d'un client transmise par Shopify efface sa fiche ; une demande d'accès prévient
   les admins ; 48 h après la désinstallation, Shopify fait effacer le branchement (les fiches restent au mini-CRM).

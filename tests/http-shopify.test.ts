@@ -37,7 +37,7 @@ const VUE: VueBoutique = {
 };
 
 function monter(o: { reprise?: Parameters<typeof monterReprise>[0]; etiquettes?: Parameters<typeof monterEtiquettes>[0] } = {}) {
-  const trace = { connexions: [] as Connexion[], abonnements: [] as unknown[], audit: [] as Array<{ action: string; cible: unknown; detail: unknown }> };
+  const trace = { connexions: [] as Connexion[], abonnements: [] as unknown[], audit: [] as Array<{ action: string; cible: unknown; detail: unknown }>, acteurs: [] as Array<string | null> };
   // La boutique vit dans le faux des lignes : la gestion, les lignes et la pause lisent la MÊME.
   const lignes = monterLignes({ vue: null });
   // Le rattrapage des commandes (segments Shopify, lot 5) : sa propre boutique, ses pages et ses reprises en mémoire.
@@ -72,7 +72,7 @@ function monter(o: { reprise?: Parameters<typeof monterReprise>[0]; etiquettes?:
       collections: collectionsInertes,
       etiquettes: etiquettes.deps,
     },
-    audit: async (_t, _acteur, action, cible, detail) => { trace.audit.push({ action, cible, detail }); },
+    audit: async (_t, acteur, action, cible, detail) => { trace.audit.push({ action, cible, detail }); trace.acteurs.push(acteur.userId); },
   };
   const app = buildServer({ queue: new FakeQueue(), auth: { users: noUsers, secret: SECRET }, shopify: deps });
   return { app, trace, lignes, reprise, etiquettes, brancher: () => { lignes.store.vue = VUE; } };
@@ -163,6 +163,8 @@ describe('les automations et l’ancien assistant', () => {
     expect(lignes.parcours.arrets).toEqual([{ prefixe: 'shopify:b.myshopify.com:', motif: 'boutique en pause' }]);
     expect((await app.inject({ method: 'PATCH', url: URL_T1, ...en(admin), payload: { pause: false } })).json()).toEqual({ changee: true });
     expect(trace.audit.map((a) => a.action)).toEqual(['shopify.pause', 'shopify.reprise']);
+    // Au nom de la session (relecture de la 7f-2) : une route qui passerait autre chose que sa requête journaliserait au nom de personne.
+    expect(trace.acteurs).toEqual(['u1', 'u1']);
     expect((await app.inject({ method: 'PATCH', url: URL_T1, ...en(admin), payload: { pause: 'oui' } })).statusCode).toBe(400);
   });
 
@@ -207,6 +209,7 @@ describe('l’attestation du consentement des clients (2026-11-20)', () => {
     expect(lignes.store.attestations).toEqual([{ domaine: 'b.myshopify.com', coche: true, texte: TEXTE_ATTESTATION_SHOPIFY.en, par: 'u1', origine: 'console' }]);
     expect(r.json().attestation).toMatchObject({ coche: true });
     expect(trace.audit).toEqual([{ action: 'shopify.attestation', cible: CIBLE, detail: { coche: true } }]);
+    expect(trace.acteurs).toEqual(['u1']);
   });
 
   it('🔴 un agent, l’espace d’un autre client, un texte envoyé, ou sans boutique : refusé, rien d’historisé', async () => {

@@ -7,7 +7,8 @@ import {
   apercuImportClients, connecterShopify, couperShopify, etatShopify, importerClients, type DepsGestionShopify,
 } from '../shopify/gestion';
 import { AUTOMATIONS_DISPONIBLES, estAutomationShopify } from '../shopify/donnees';
-import { reglerAttestation, reglerLigne, reglerPause } from '../shopify/lignes-gestion';
+import { reglerAttestation, reglerLigne, reglerPause, type Issue } from '../shopify/lignes-gestion';
+import type { AttestationShopify, OrigineBoutique } from '../shopify/store.pg';
 import { reglerMessage } from '../shopify/preparation';
 import { apercuReprise, etatReprise, lancerReprise } from '../shopify/reprise';
 import { reglerEtiquettes, suivreSegmentsShopify, synchroniserEtiquettes } from '../shopify/etiquettes';
@@ -46,7 +47,7 @@ const consentementIgnore = { consentementAffirme: z.boolean().optional() };
 export const corpsBranchement = z.object({ boutique: z.string().max(200), clientId: z.string().max(300), secret: z.string().max(300) }).strict();
 export const corpsReglage = z.object({ delaiMinutes: z.number().int().optional(), ...consentementIgnore }).strict();
 export const corpsImport = z.object({ maximum: z.number().int() }).strict();
-const corpsPause = z.object({ pause: z.boolean() }).strict();
+export const corpsPause = z.object({ pause: z.boolean() }).strict();
 // `agentId` : la relance de panier avec agent IA seulement (2026-11-20), l'agent qui répond au bouton « Vous avez une question ? ».
 export const corpsLigne = z.object({ actif: z.boolean(), delaiMinutes: z.number().int().optional(), agentId: z.string().uuid().optional() }).strict();
 // La langue choisit la phrase attestée côté serveur (`TEXTE_ATTESTATION_SHOPIFY`) : jamais un texte reçu.
@@ -65,6 +66,31 @@ const raisonCorps = (e: z.ZodError): string => {
   const i = e.issues[0];
   return `${i && i.path.length > 0 ? i.path.join('.') : 'corps'} : ${i?.message ?? 'invalide'}`;
 };
+
+/** Qui fait le geste : la requête de la console, ou la personne de Claude (`{ auth: { userId } }`). */
+type Auteur = { auth?: { userId: string } };
+
+/**
+ * La pause de la boutique (décision 15), journalisée seulement quand elle change quelque chose : la route et
+ * `resume_shopify_store` (B10, livraison 7f-2) passent par elle.
+ */
+export async function mettreEnPause(deps: ShopifyRouteDeps, tenant: string, pause: boolean, auteur: Auteur): Promise<Issue<{ changee: boolean }>> {
+  const r = await reglerPause(deps.gestion.lignes, tenant, pause);
+  if (r.ok && r.valeur.changee) await makeJournal(deps.audit)(tenant, auteur, pause ? 'shopify.pause' : 'shopify.reprise', CIBLE);
+  return r;
+}
+
+/**
+ * L'attestation du consentement des clients, cochée ou décochée, et journalisée : la route et `withdraw_shopify_consent`
+ * (B10, livraison 7f-2) passent par elle. Décocher éteint les automations allumées (`reglerAttestation`).
+ */
+export async function attesterOuRetirer(
+  deps: ShopifyRouteDeps, tenant: string, a: { coche: boolean; langue: 'fr' | 'en'; origine: OrigineBoutique }, auteur: Auteur,
+): Promise<Issue<AttestationShopify | null>> {
+  const r = await reglerAttestation(deps.gestion.lignes, tenant, a, auteur.auth?.userId ?? null);
+  if (r.ok) await makeJournal(deps.audit)(tenant, auteur, 'shopify.attestation', CIBLE, { coche: a.coche });
+  return r;
+}
 
 export function registerShopify(app: FastifyInstance, deps: ShopifyRouteDeps, garde: Guard, limiteCouteuse?: PreHandler): void {
   const opts = { preHandler: garde };
@@ -101,9 +127,8 @@ export function registerShopify(app: FastifyInstance, deps: ShopifyRouteDeps, ga
     const tenant = espaceVerifie(req);
     const corps = corpsPause.safeParse(req.body ?? {});
     if (!corps.success) return reply.code(400).send({ error: raisonCorps(corps.error) });
-    const r = await reglerPause(deps.gestion.lignes, tenant, corps.data.pause);
+    const r = await mettreEnPause(deps, tenant, corps.data.pause, req);
     if (!r.ok) return reply.code(r.statut).send({ error: r.message });
-    if (r.valeur.changee) await journal(tenant, req, corps.data.pause ? 'shopify.pause' : 'shopify.reprise', CIBLE);
     return reply.code(200).send(r.valeur);
   });
 
@@ -113,9 +138,8 @@ export function registerShopify(app: FastifyInstance, deps: ShopifyRouteDeps, ga
     const tenant = espaceVerifie(req);
     const corps = corpsAttestation.safeParse(req.body ?? {});
     if (!corps.success) return reply.code(400).send({ error: raisonCorps(corps.error) });
-    const r = await reglerAttestation(deps.gestion.lignes, tenant, { coche: corps.data.coche, langue: corps.data.langue ?? 'fr', origine: 'console' }, req.auth?.userId ?? null);
+    const r = await attesterOuRetirer(deps, tenant, { coche: corps.data.coche, langue: corps.data.langue ?? 'fr', origine: 'console' }, req);
     if (!r.ok) return reply.code(r.statut).send({ error: r.message });
-    await journal(tenant, req, 'shopify.attestation', CIBLE, { coche: corps.data.coche });
     return reply.code(200).send({ attestation: r.valeur });
   });
 
