@@ -2,7 +2,7 @@
 description: Le bloc Formulaire d'un scénario WhatsApp : choisir le formulaire, son accroche, où ranger les réponses, et les sorties à relier.
 ecran: workflows
 source_section: Automatisations (menu « Scénario », ex-« Flow »)
-source_empreinte: 4ac801
+source_empreinte: 60a23a
 publique: oui
 rubrique: construire-un-scenario
 rang: 5

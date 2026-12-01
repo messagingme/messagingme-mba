@@ -1493,6 +1493,10 @@ de scénario envoie un mail à l'adresse portée par la fiche du contact.
   - Depuis Claude, la recette d'un scénario l'écrit `si_echec` sur une étape template (`create_scenario`).
   - Un refus immédiat de Meta à l'envoi (template en pause, variables refusées) ne la prend pas : c'est une erreur de
     réglage, la conversation passe à l'équipe comme avant.
+- ✅ **« Toute autre réponse », nommée sur un template sans réponse rapide** (2026-11-30) : un bloc Envoi template dont
+  aucun bouton n'est une réponse rapide montre désormais cette sortie à son nom, là où il n'y avait qu'un point sous le
+  bloc. Le comportement ne change pas, il devient visible : le bloc attendait déjà que le client écrive, et c'est par
+  là que le parcours repart. Les flèches déjà tirées de ce point restent en place.
 - ✅ **« A cliqué sur le lien » sur le bloc template** (2026-11-30, demande de Julien) : chaque bouton « lien » d'un
   template porte sa propre sortie, et le parcours la prend quand le client appuie dessus. Jusque-là le bloc attendait un
   message ÉCRIT, et le client qui faisait tout sauf appuyer sur le bouton n'était nulle part : on peut maintenant
