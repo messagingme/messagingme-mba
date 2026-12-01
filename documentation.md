@@ -2335,6 +2335,20 @@ Les colonnes citées sont celles dont le comportement dépend. La forme complèt
   filtres, et la console ne l'applique pas. Le composant `SegmentsEnregistres`, en tête de `ContactFilterPanel`, sert
   donc le mini-CRM et l'audience d'une campagne ; appliquer REMPLACE les filtres posés, et il se cache si la route ne
   répond pas. Une campagne ne garde pas le segment : elle garde ses filtres et fige sa liste à la création.
+  Les routes et les outils de Claude (B10, livraison 7g-5, `src/mcp/outils-segments.ts`) passent par les MÊMES gestes,
+  extraits des handlers : `creerSegment`, `modifierSegment`, `supprimerSegment` rendent une issue que chaque porte traduit
+  (un statut et `{ error }`, un refus d'outil), et `relireFiltres` est LA relecture d'un segment stocké, illisible avec sa
+  raison. 🔴 Son contrat, et ses limites : lisible veut dire lu sans perte et sélectif sur la FORME des filtres
+  (`filtresQuiSelectionnent`), pas que le SQL en retiendra un critère, et AUCUN contrôle de l'espace n'y est refait (une
+  étiquette exclue ou un champ qui n'existe plus, l'analyse hors de l'offre, un critère de commande sans boutique). Qui
+  applique un segment hors de l'écran (la cible de Claude, demain une audience) refait ces contrôles, et n'applique jamais
+  un segment illisible. Deux formes qui passaient sont fermées en amont : un préfixe ou des chiffres de numéro sans aucun
+  chiffre ne sélectionnent plus (le SQL ignorait les uns, lisait `+` comme « tous les numéros ») ; la clé d'un filtre de
+  champ est rognée avant d'être classée (`normalizeFieldFilters`), comme le SQL la rogne, sans quoi une clé réservée
+  entourée d'espaces était rangée en champ perso puis appliquée comme un critère de segment jamais validé. Claude n'écrit
+  jamais des filtres de la console : il donne les critères de `find_contacts`, lus par la cible commune entière
+  (`lireCibleMcp`) avant les contrôles de la route, et les relit sous cette forme (`criteresDesFiltres`, `src/mcp/cible.ts`,
+  le chemin inverse de la cible).
 - **« Téléphone commence par » compare au format stocké** : `prefixeE164` (`src/crm/phone.ts`), appelé par
   `buildContactWhere`, ramène `06` à `+336`, `00…` à `+…`, des chiffres seuls à `+…` ; 🔴 une saisie sans chiffre
   (`-`, `00`) reste telle quelle, sinon réduite à `''` ou `+` elle deviendrait un `like '%'` sur tout l'espace. Le `0`
@@ -8449,7 +8463,7 @@ avec elle) garde son test de parité.
 | `src/http/preparation-campagne.ts` -> `preparerCampagne` | toutes les validations et lectures de la création d'une campagne, sans aucune écriture ; `src/campaign/create.ts` écrit (§ 4.2) |
 | `src/campaign/lancement.ts` -> `lancerCampagne` | le lancement d'une campagne (programmer à une date, ou lever la pause puis enfiler le run dans le groupe de l'espace) : le bouton « Lancer » de la console et `launch_campaign` de l'assistant |
 | `src/campaign/confirmation.ts`, `confirmation.pg.ts` | la marque d'un brouillon préparé par l'assistant (`campagne_confirmations`, que seul `replaces` remplace) et l'empreinte de l'état ; le code n'est plus délivré depuis B8 (le oui, `src/mise-en-ligne/envois.ts`) |
-| `src/mcp/cible.ts` -> `lireCibleMcp` | la cible d'un outil de campagne de l'assistant, devant `parseBulkTarget` : jamais sans critère, jamais tronquée, l'analyse réservée à l'Entreprise, un critère de commande refusé sans boutique, une exclusion jamais seule (étiquettes, injoignables, champ qui « ne contient pas »), une étiquette d'exclusion ou un champ inconnus de l'espace refusés, une valeur mal formée refusée là où le mini-CRM la jetterait |
+| `src/mcp/cible.ts` -> `lireCibleMcp` | la cible d'un outil de campagne de l'assistant, devant `parseBulkTarget` : jamais sans critère, jamais tronquée, l'analyse réservée à l'Entreprise, un critère de commande refusé sans boutique, une exclusion jamais seule (étiquettes, injoignables, champ qui « ne contient pas »), une étiquette d'exclusion ou un champ inconnus de l'espace refusés, une valeur mal formée refusée là où le mini-CRM la jetterait ; un segment enregistré (`saved_segment`, seul) relu par `relireFiltres`, puis ses critères traduits par `criteresDesFiltres` et rejoués par cette même lecture pour ses seuls REFUS (un segment illisible, ou que le chemin inverse ne sait pas dire, en `conflict`) : 🔴 ce qui s'applique, ce sont les filtres STOCKÉS, comme dans la console, le rejeu rognant et retypant la valeur d'un champ que la console compare brute |
 | `web/lib/partage/segments.ts`, `src/crm/segments.ts` -> `clauseSegment` | 🔴 les critères de segment (commandes, dépense, dernière commande, activité, pays) : clés réservées `segment_*` et opérateur `segment` dans `fieldFilters`, bornes communes à la console, au serveur et au schéma MCP, la clause SQL de chacun ; leur validation est `lireSegment` (`src/crm/contact-filters.ts`) |
 | `src/api/modele-envoi.ts` -> `modeleEnvoyable`, `numeroDEnvoi` | un modèle jugé envoyable chez Meta (et sa catégorie), et le numéro d'envoi de l'espace : `POST /v1/sends` et `prepare_campaign` |
 | `src/inbox/fil.ts` -> `creerControleDuFil` | 🔴 le contrôle du fil : les gestes qui confient, reprennent ou passent une conversation (agent de Meta, scénario, équipe), l'ordre « Meta d'abord, la colonne ensuite », les gardes (agent allumé, `only`, fil de test, parcours en attente, détenteur relu avant Meta, opérateur épargné par un démarrage du client), l'événement `message_sans_suite` et la marque d'escalade. Seul appelant de `setControlOwner`, `demanderReleaseMba`, `consommerReleaseMba` et du `release` de Meta ; `tests/fil.test.ts` exécute sa table |

@@ -44,20 +44,23 @@ export function tagsFiltre(v: string[]): string[] {
  * `FiltreContactInvalide` (400), comme le niveau de risque. Ramené à `eq`, « urgence au moins 7 » deviendrait
  * « urgence égale à 7 », et une valeur jetée rendrait tout l'espace. Le sujet (texte libre) n'est pas filtrable, et
  * un opérateur de colonne n'a pas de sens sur un champ perso : refusés aussi.
+ * 🔴 La clé est ROGNÉE avant d'être classée (relecture de la livraison 7g-5) : le SQL la rogne (`buildContactWhere`), et une
+ * clé réservée entourée d'espaces, rangée ici en champ perso sans être lue, y redevenait un critère de segment jamais
+ * validé (` segment_pas_achete` appliquait « n'a pas acheté » seul, presque tout l'espace).
  */
 export function normalizeFieldFilters(raw: unknown[]): ContactFieldFilter[] {
   const lus = raw
     .filter((f): f is { key?: unknown; op?: unknown; value?: unknown } => f !== null && typeof f === 'object' && !Array.isArray(f))
-    .filter((f) => typeof f.key === 'string');
+    .filter((f): f is { key: string; op?: unknown; value?: unknown } => typeof f.key === 'string');
   // 🔴 Un critère de segment n'est jamais tronqué : au-delà du plafond, la liste est refusée (jetés, ils élargiraient
   // l'audience). Sans segment, la troncature historique reste.
-  if (lus.length > MAX_FIELD_FILTERS && lus.some((f) => estCleSegment(f.key))) {
+  if (lus.length > MAX_FIELD_FILTERS && lus.some((f) => estCleSegment(f.key.trim()))) {
     throw new FiltreContactInvalide(`${MAX_FIELD_FILTERS} filtres de champ au plus, critères d’achats et d’activité compris`);
   }
   const filtres = lus
     .slice(0, MAX_FIELD_FILTERS)
     .map((f): ContactFieldFilter => {
-      const key = String(f.key).slice(0, MAX_FIELD_KEY);
+      const key = f.key.trim().slice(0, MAX_FIELD_KEY);
       if (estCleSegment(key)) {
         if (f.op !== OP_SEGMENT) throw new FiltreContactInvalide(`filtre « ${NOMS_SEGMENT[key]} » : l’opérateur « segment » est attendu`);
         return { key, op: OP_SEGMENT, value: JSON.stringify(lireSegment(key, f.value)) };

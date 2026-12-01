@@ -220,8 +220,8 @@ export const OUTILS_FICHES: OutilMcp[] = [
     ...ficheOutilMcp('list_tags'),
     fonction: null,
     description: 'The tags of the workspace, each with the number of contacts carrying it: those put on contacts and those '
-      + 'declared without any contact yet (Content > Tags in the console). A segment is a tag: tag_contacts puts one on a '
-      + 'target of contacts.',
+      + 'declared without any contact yet (Content > Tags in the console). tag_contacts puts one on every contact of a '
+      + 'target, which freezes who they are; a saved segment (list_saved_segments) keeps criteria instead.',
     annotations: lecture('List tags'),
     entree: { type: 'object', properties: {}, additionalProperties: false },
     async executer(deps, tenantId) {

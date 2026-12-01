@@ -1470,11 +1470,16 @@ export const mcpChampsInertes: Pick<DepsMcp, 'champs' | 'ensureSocleField'> = {
 
 /**
  * Les étiquettes et la création d'un contact (lot 1 du CSM virtuel, B10), pour les montages qui n'en parlent pas : la
- * liste est vide, chaque écriture lève. Leurs outils ont leur fichier, `tests/mcp-fiches.test.ts`.
+ * liste est vide, chaque écriture lève. Leurs outils ont leur fichier, `tests/mcp-fiches.test.ts`. Les segments enregistrés
+ * (B10, livraison 7g-5) de même : `tests/mcp-segments-enregistres.test.ts`.
  */
 export const mcpFichesInertes: Pick<
-  DepsMcp, 'referentielEtiquettes' | 'createOneContact' | 'importCsv' | 'listesContacts' | 'historiqueContacts' | 'bilanContact' | 'editionFiche'
+  DepsMcp, 'referentielEtiquettes' | 'createOneContact' | 'importCsv' | 'listesContacts' | 'historiqueContacts' | 'bilanContact' | 'segmentsEnregistres' | 'editionFiche'
 > = {
+  segmentsEnregistres: {
+    lister: async () => [], creer: neDevraitPasEtreAppelee('segmentsEnregistres.creer'),
+    modifier: neDevraitPasEtreAppelee('segmentsEnregistres.modifier'), supprimer: neDevraitPasEtreAppelee('segmentsEnregistres.supprimer'),
+  },
   referentielEtiquettes: {
     listDistinct: async () => [], create: neDevraitPasEtreAppelee('etiquettes.create'),
     rename: neDevraitPasEtreAppelee('etiquettes.rename'), remove: neDevraitPasEtreAppelee('etiquettes.remove'),

@@ -312,11 +312,14 @@ export const ADRESSES: Readonly<Record<string, Decision>> = {
   'GET /contacts': outil('find_contacts', 'search_contacts'),
   // La boutique (get_shopify_state), et les dates du suivi et du rattrapage dans la réponse de find_contacts.
   'GET /contacts/segments': outil('get_shopify_state', 'find_contacts'),
-  // Les segments enregistrés (spec du 2026-12-01) : la console d'abord, les outils ensuite.
-  'GET /contacts/segments-enregistres': aFaire('B10', 'segments enregistrés : les lister, et cibler par un segment dans find_contacts et prepare_campaign'),
-  'POST /contacts/segments-enregistres': aFaire('B10', 'segments enregistrés : enregistrer des critères sous un nom'),
-  'PATCH /contacts/segments-enregistres/:id': aFaire('B10', 'segments enregistrés : renommer un segment ou remplacer ses critères'),
-  'DELETE /contacts/segments-enregistres/:id': aFaire('B10', 'segments enregistrés : supprimer un segment'),
+  // Les segments enregistrés (spec du 2026-12-01 ; B10, livraison 7g-5) : directs, aucun contact touché, par les MÊMES
+  // gestes que les routes (`creerSegment`, `modifierSegment`, `supprimerSegment`, `relireFiltres`). Appliquer un segment,
+  // comme l'écran le fait de la liste, c'est `saved_segment` dans la cible commune (find_contacts, prepare_campaign,
+  // tag_contacts, set_contact_field), qui relit le segment et rejoue tous ses contrôles.
+  'GET /contacts/segments-enregistres': outil('list_saved_segments', 'find_contacts', 'prepare_campaign'),
+  'POST /contacts/segments-enregistres': outil('create_saved_segment'),
+  'PATCH /contacts/segments-enregistres/:id': outil('update_saved_segment'),
+  'DELETE /contacts/segments-enregistres/:id': outil('delete_saved_segment'),
   // La recherche des sélecteurs du volet Shopify (B10, livraison 7f-2) : get_shopify_state la prend sous search.
   'GET /contacts/segments/produits': outil('get_shopify_state'),
   'GET /contacts/segments/collections': outil('get_shopify_state'),

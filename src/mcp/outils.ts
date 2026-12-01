@@ -62,6 +62,7 @@ import { OUTILS_PREREQUIS, type DepsPrerequisMcp } from './outils-prerequis';
 import { OUTILS_MODELES, type DepsModelesMcp } from './outils-modeles';
 import { OUTILS_CAMPAGNES, type DepsCampagnesMcp } from './outils-campagnes';
 import { OUTILS_GESTION_CAMPAGNES } from './outils-campagnes-gestion';
+import { OUTILS_SEGMENTS, type DepsSegmentsMcp } from './outils-segments';
 import { OUTILS_CHAMPS, type DepsChampsMcp } from './outils-champs';
 import { OUTILS_FICHES, type DepsFichesMcp } from './outils-fiches';
 import { OUTILS_INBOX, type DepsInboxMcp } from './outils-inbox';
@@ -169,6 +170,11 @@ export interface DepsMcp extends DepsRepondre, DepsChampsMcp, DepsFichesMcp, Dep
     /** Le fil de chaque fiche d'une page (`conversation_url`), en une requête filtrée sur l'espace. */
     filsDesContacts(tenantId: string, contactIds: readonly string[]): Promise<Map<string, string>>;
   };
+  /**
+   * Les segments enregistrés du mini-CRM (B10, livraison 7g-5) : le MÊME dépôt que leur route, passé entier, pour leurs
+   * quatre outils et `saved_segment` de la cible commune.
+   */
+  segmentsEnregistres: DepsSegmentsMcp['segmentsEnregistres'];
   /**
    * La pose d'étiquettes sur un contact (`src/crm/poser-etiquette.ts`), le MÊME module que la fiche de la console et
    * l'agent : nettoyage, pose, déclaration dans le référentiel de l'espace. Appelée SANS publier (voir l'en-tête).
@@ -1420,6 +1426,8 @@ export const OUTILS: OutilMcp[] = [
   // Les campagnes depuis l'assistant (2026-10-20) : leur fichier, `src/mcp/outils-campagnes.ts`.
   ...OUTILS_CAMPAGNES,
   ...OUTILS_GESTION_CAMPAGNES,
+  // Les segments enregistrés (B10, livraison 7g-5) : `src/mcp/outils-segments.ts`.
+  ...OUTILS_SEGMENTS,
   // La suppression de contacts en masse (2026-10-26) : `src/mcp/outils-suppression.ts`.
   ...OUTILS_SUPPRESSION,
   // Les champs depuis l'assistant (2026-10-20) : `src/mcp/outils-champs.ts`.

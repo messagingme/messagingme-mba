@@ -311,6 +311,16 @@ export const CHAMPS: Readonly<Record<string, Corps>> = {
   'POST /contacts/import': A_LA_MAIN,
   'POST /contacts/bulk': A_LA_MAIN,
   'POST /contacts/purge': A_LA_MAIN,
+  // Les segments enregistrés (B10, livraison 7g-5) : le corps se lit sans schéma (`nomValide`, `filtresValides`), et ses
+  // filtres sont ceux de la console ; l'outil prend name et les critères de find_contacts, que la cible commune traduit en
+  // ces filtres avant les MÊMES contrôles (`creerSegment`, `modifierSegment`).
+  'POST /contacts/segments-enregistres': {
+    aLaMain: 'le nom et les filtres, lus sans schéma par creerSegment : create_saved_segment prend name et les critères de find_contacts, lus par la cible commune',
+  },
+  'PATCH /contacts/segments-enregistres/:id': {
+    aLaMain: 'le nom et les filtres, lus sans schéma par modifierSegment : update_saved_segment prend name et les critères de find_contacts, lus par la cible commune',
+  },
+  'DELETE /contacts/segments-enregistres/:id': SANS_CORPS,
 
   // Les réglages
   'PATCH /settings/transfert-agent': A_LA_MAIN,

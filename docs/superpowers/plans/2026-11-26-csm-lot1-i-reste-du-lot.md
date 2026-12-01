@@ -442,6 +442,40 @@ découpage (plusieurs oui, ou un oui par pages) reste à cadrer. L'empreinte de 
 faite dans ce lot (elle n'était pas grosse) ; sa seule limite connue : une fiche supprimée entre l'écriture et une reprise
 fait répondre « modifiée » à la reprise au lieu de « déjà fait », sans rien réécrire.
 
+Pour 7g-5 (2026-12-01) : les segments enregistrés, quatre routes de la parité, rien au oui, aucun contact touché.
+`list_saved_segments`, `create_saved_segment`, `update_saved_segment` et `delete_saved_segment`, directs, fonction
+`console` comme l'écran ; les trois écritures au nom d'une personne, la liste lisible par une clé, comme `find_contacts` qui
+applique un segment (décidé ici). Ils passent par les MÊMES gestes que les routes, extraits de leurs handlers dans
+`src/http/segments-enregistres.ts` (`creerSegment`, `modifierSegment`, `supprimerSegment`, et la relecture `relireFiltres`) :
+le nom de 80 caractères au plus, comptés en caractères, unique sans tenir compte de la casse, 200 segments par espace ;
+les routes gardent leurs statuts et leurs phrases. Claude donne les critères de `find_contacts`, jamais les filtres de la
+console : ils passent par la cible commune ENTIÈRE avant les contrôles de la route, et Claude les relit sous la même forme
+(`criteresDesFiltres`, le chemin inverse de la cible), un segment illisible avec la raison de sa relecture. Appliquer un
+segment, c'est `saved_segment` (son identifiant ou son nom, sans la casse) dans la cible commune, dont profitent d'un coup
+`find_contacts`, `prepare_campaign`, `tag_contacts`, `set_contact_field` et `set_contacts_consent` (ses fiches figées à la préparation, décidé à la fusion
+avec la 7g-4) ; seul au premier temps, avec un autre critère ou
+des identifiants il est refusé. 🔴 Un segment illisible ne s'applique jamais : la cible le refuse, avec la raison, en
+`conflict`, y compris quand c'est le chemin inverse qui ne sait pas le dire (un critère de segment posé deux fois). 🔴 Les
+critères stockés n'ont passé que `normalizeContactFilters` : au moment de s'en servir, ils repassent TOUS les contrôles de
+`lireCibleMcp`, comme donnés en direct (une étiquette d'exclusion ou un champ que l'espace ne connaît plus, l'analyse hors
+de l'offre, un critère de commande sans boutique), la phrase précédée du nom du segment ; un segment fait en Entreprise ne
+cible donc plus par l'analyse après un passage en Pro. 🔴 Ce rejeu ne sert qu'à REFUSER (corrigé à la relecture) : ce qui
+s'applique, ce sont les filtres stockés, tels que la console les applique, parce que le rejeu rognait la valeur d'un champ
+et la mettait dans la forme de son type quand la console compare la valeur brute (« contient `Paris ` », un oui/non « égal
+à `oui` » : Claude aurait visé, et étiqueté sans oui, plus large que la liste des contacts). Les formes du numéro (`06`,
+les séparateurs) ne sont ramenées à celle de l'outil que pour ce rejeu, le SQL les lisant déjà ainsi. La relecture d'un
+segment (`relireFiltres`) garantit qu'il est lu sans perte et sélectif sur la forme, pas que le SQL en retiendra un
+critère, et ne refait aucun contrôle de l'espace : qui l'applique ailleurs les refait, comme la cible (corrigé à la
+relecture, deux trous fermés en amont : un préfixe ou des chiffres de numéro sans aucun chiffre ne sélectionnent plus,
+`filtresQuiSelectionnent`, et la clé d'un filtre de champ est rognée avant d'être classée, `normalizeFieldFilters`). Les
+descriptions et la FAQ du plugin qui disaient « un segment est une étiquette » sont réécrites : une étiquette fige les
+contacts d'un moment, un segment enregistré garde des critères, rejoués à chaque usage. L'essai réel, sur la SANDBOX :
+enregistrer depuis Claude un segment sur une étiquette et le consentement, le retrouver dans « Segments enregistrés » de la
+liste des contacts et l'appliquer (le même total que `find_contacts` par `saved_segment`) ; préparer une campagne par
+`saved_segment` (sans clic) ; le renommer, remplacer ses critères ; enregistrer dans la console un segment « ville contient
+Paris » suivi d'une espace et un « téléphone commence par 06 », et comparer les totaux de la console et de `find_contacts`
+par `saved_segment` ; puis supprimer les segments depuis Claude.
+
 Pour 7g-7 (2026-12-01), la recette, premier temps (cadrage de la 7g, décision de Julien : Q1 (a)) : la recette de
 `/v1/scenarios` et des outils de scénario apprend, dans les deux sens (Claude l'écrit, un scénario de la console qui les
 porte se décrit), l'Attente (`attente` : un délai entier, 59 secondes au plus en secondes et 30 jours au plus en tout, une

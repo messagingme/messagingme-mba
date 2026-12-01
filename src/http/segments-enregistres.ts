@@ -6,6 +6,7 @@ import { FiltreContactInvalide } from '../crm/contact-filters';
 import {
   MAX_NOM_SEGMENT, MAX_SEGMENTS_PAR_ESPACE, NomDeSegmentPris, TropDeSegments, type SegmentEnregistre,
 } from '../crm/segments-enregistres.pg';
+import { refus, type Issue } from '../lib/issue';
 import { CONTACT_FILTER_QUERY_KEYS, filtresQuiSelectionnent, type ContactFilters } from '../../web/lib/partage/contact-filters';
 
 /**
@@ -19,6 +20,12 @@ import { CONTACT_FILTER_QUERY_KEYS, filtresQuiSelectionnent, type ContactFilters
  * lecture. Un critère que l'analyseur JETTE (clé inconnue de ce serveur, valeur qu'il ne reconnaît pas, filtre de champ
  * tronqué) aussi : relu sans lui, le segment viserait plus large que ce qui a été enregistré (`criteresPerdus`).
  * L'écran n'applique jamais un segment illisible.
+ *
+ * DEUX PORTES, UNE VÉRITÉ (B10, livraison 7g-5) : les routes et les outils de Claude (`src/mcp/outils-segments.ts`)
+ * passent par les MÊMES gestes (`creerSegment`, `modifierSegment`, `supprimerSegment`) et la MÊME relecture
+ * (`relireFiltres`), qui rendent une issue ; chaque porte la traduit (un statut et `{ error }`, ou un refus d'outil).
+ * Qui applique un segment ailleurs (la cible de Claude, une audience) relit ses filtres par `relireFiltres` et n'applique
+ * jamais un segment illisible.
  */
 export interface SegmentsEnregistresRouteDeps {
   store: {
@@ -39,7 +46,7 @@ export interface SegmentVue {
 }
 
 class Refus extends Error {
-  constructor(readonly code: number, message: string) { super(message); }
+  constructor(readonly code: 400, message: string) { super(message); }
 }
 
 /** Une valeur reçue qui pose un critère : une chaîne non vide, une liste qui en porte une, tout autre valeur présente. */
@@ -88,21 +95,82 @@ function nomValide(brut: unknown): string {
   return nom;
 }
 
-/** La vue d'un segment, ses filtres stockés relus par l'analyseur commun. */
-export function vueSegment(s: SegmentEnregistre): SegmentVue {
-  let filtres: ContactFilters | null = null;
-  try { filtres = filtresValides(s.filtres); } catch (e) {
-    if (!(e instanceof Refus)) throw e;
+/**
+ * Les filtres stockés d'un segment, relus par l'analyseur commun (`filtresValides`, les contrôles de l'écriture) ;
+ * illisibles, la raison du refus. 🔴 Un segment illisible ne s'applique JAMAIS : relu sans ce qui ne passe plus, il
+ * viserait plus large que ce qui a été enregistré, et des filtres vides visent tout l'espace.
+ * 🔴 LE CONTRAT, ET SES LIMITES (relecture de la livraison 7g-5) : « lisible » veut dire que l'analyseur commun lit ces
+ * filtres sans rien en perdre, et qu'un critère y sélectionne selon `filtresQuiSelectionnent`, sur la FORME des filtres.
+ * Ce n'est PAS la preuve que le SQL en retiendra un, et AUCUN contrôle de l'espace n'est refait ici : une étiquette
+ * exclue ou un champ qui n'existe plus, l'analyse hors de l'offre, un critère de commande sans boutique. Qui applique un
+ * segment hors de l'écran refait ces contrôles, comme la cible des outils de Claude (`cibleDuSegment`, `src/mcp/cible.ts`).
+ */
+export function relireFiltres(brut: unknown): { ok: true; filtres: ContactFilters } | { ok: false; raison: string } {
+  try { return { ok: true, filtres: filtresValides(brut) }; } catch (e) {
+    if (e instanceof Refus) return { ok: false, raison: e.message };
+    throw e;
   }
-  return { id: s.id, nom: s.nom, filtres, illisible: filtres === null, modifieLe: s.modifieLe.toISOString() };
 }
 
-/** Les refus du store, et les nôtres, traduits ; le reste remonte (500). */
-function traduire(e: unknown): { code: number; error: string } {
-  if (e instanceof Refus) return { code: e.code, error: e.message };
-  if (e instanceof NomDeSegmentPris) return { code: 409, error: 'un segment porte déjà ce nom' };
-  if (e instanceof TropDeSegments) return { code: 409, error: `${MAX_SEGMENTS_PAR_ESPACE} segments au plus par espace : supprimez-en un` };
+/** La vue d'un segment, ses filtres stockés relus par l'analyseur commun. */
+export function vueSegment(s: SegmentEnregistre): SegmentVue {
+  const lu = relireFiltres(s.filtres);
+  return { id: s.id, nom: s.nom, filtres: lu.ok ? lu.filtres : null, illisible: !lu.ok, modifieLe: s.modifieLe.toISOString() };
+}
+
+/** Les refus du store, et les nôtres, traduits en issue ; le reste remonte (une panne, 500 sur la route). */
+function refusDuSegment(e: unknown): Issue<never> {
+  if (e instanceof Refus) return refus(e.code, e.message);
+  if (e instanceof NomDeSegmentPris) return refus(409, 'un segment porte déjà ce nom');
+  if (e instanceof TropDeSegments) return refus(409, `${MAX_SEGMENTS_PAR_ESPACE} segments au plus par espace : supprimez-en un`);
   throw e;
+}
+
+/** Ce qu'une porte donne pour enregistrer ou modifier un segment : le nom et les filtres, tels que reçus. */
+export interface SaisieSegment { nom?: unknown; filtres?: unknown }
+
+/**
+ * Crée un segment : le nom (`nomValide`) puis les filtres (`filtresValides`), dans cet ordre, sous l'unicité du nom et le
+ * plafond par espace du store. Partagée par `POST .../segments-enregistres` et l'outil `create_saved_segment` (B10,
+ * livraison 7g-5).
+ */
+export async function creerSegment(
+  store: Pick<SegmentsEnregistresRouteDeps['store'], 'creer'>, tenantId: string, saisie: SaisieSegment, par: string | null,
+): Promise<Issue<SegmentEnregistre>> {
+  try {
+    return { ok: true, valeur: await store.creer(tenantId, nomValide(saisie.nom), filtresValides(saisie.filtres), par) };
+  } catch (e) {
+    return refusDuSegment(e);
+  }
+}
+
+/**
+ * Renomme et/ou remplace les filtres d'un segment de l'espace (seul ce qui est donné change). Partagée par
+ * `PATCH .../segments-enregistres/:id` et l'outil `update_saved_segment` (B10, livraison 7g-5). Un identifiant qui n'en
+ * est pas un, ou un segment d'un autre espace : introuvable.
+ */
+export async function modifierSegment(
+  store: Pick<SegmentsEnregistresRouteDeps['store'], 'modifier'>, tenantId: string, id: string, saisie: SaisieSegment,
+): Promise<Issue<SegmentEnregistre>> {
+  if (!estUuid(id)) return refus(404, 'segment introuvable');
+  try {
+    const patch: { nom?: string; filtres?: ContactFilters } = {
+      ...(saisie.nom !== undefined ? { nom: nomValide(saisie.nom) } : {}),
+      ...(saisie.filtres !== undefined ? { filtres: filtresValides(saisie.filtres) } : {}),
+    };
+    if (patch.nom === undefined && patch.filtres === undefined) return refus(400, 'rien à modifier');
+    const modifie = await store.modifier(tenantId, id, patch);
+    return modifie ? { ok: true, valeur: modifie } : refus(404, 'segment introuvable');
+  } catch (e) {
+    return refusDuSegment(e);
+  }
+}
+
+/** Supprime un segment de l'espace. Partagée par `DELETE .../segments-enregistres/:id` et l'outil `delete_saved_segment`. */
+export async function supprimerSegment(
+  store: Pick<SegmentsEnregistresRouteDeps['store'], 'supprimer'>, tenantId: string, id: string,
+): Promise<Issue<true>> {
+  return estUuid(id) && await store.supprimer(tenantId, id) ? { ok: true, valeur: true } : refus(404, 'segment introuvable');
 }
 
 /** `garde` : la garde des routes du mini CRM (admin). */
@@ -115,41 +183,21 @@ export function registerSegmentsEnregistres(app: FastifyInstance, deps: Segments
   });
 
   app.post(base, { preHandler: garde }, async (req, reply) => {
-    const tenantId = espaceVerifie(req);
-    const corps = (req.body ?? {}) as { nom?: unknown; filtres?: unknown };
-    try {
-      const cree = await deps.store.creer(tenantId, nomValide(corps.nom), filtresValides(corps.filtres), req.auth?.userId ?? null);
-      return reply.code(201).send(vueSegment(cree));
-    } catch (e) {
-      const { code, error } = traduire(e);
-      return reply.code(code).send({ error });
-    }
+    const r = await creerSegment(deps.store, espaceVerifie(req), (req.body ?? {}) as SaisieSegment, req.auth?.userId ?? null);
+    return r.ok ? reply.code(201).send(vueSegment(r.valeur)) : reply.code(r.statut).send({ error: r.erreur });
   });
 
   app.patch(`${base}/:id`, { preHandler: garde }, async (req, reply) => {
     const tenantId = espaceVerifie(req);
     const { id } = req.params as { id: string };
-    if (!estUuid(id)) return reply.code(404).send({ error: 'segment introuvable' });
-    const corps = (req.body ?? {}) as { nom?: unknown; filtres?: unknown };
-    try {
-      const patch: { nom?: string; filtres?: ContactFilters } = {
-        ...(corps.nom !== undefined ? { nom: nomValide(corps.nom) } : {}),
-        ...(corps.filtres !== undefined ? { filtres: filtresValides(corps.filtres) } : {}),
-      };
-      if (patch.nom === undefined && patch.filtres === undefined) return reply.code(400).send({ error: 'rien à modifier' });
-      const modifie = await deps.store.modifier(tenantId, id, patch);
-      if (!modifie) return reply.code(404).send({ error: 'segment introuvable' });
-      return reply.code(200).send(vueSegment(modifie));
-    } catch (e) {
-      const { code, error } = traduire(e);
-      return reply.code(code).send({ error });
-    }
+    const r = await modifierSegment(deps.store, tenantId, id, (req.body ?? {}) as SaisieSegment);
+    return r.ok ? reply.code(200).send(vueSegment(r.valeur)) : reply.code(r.statut).send({ error: r.erreur });
   });
 
   app.delete(`${base}/:id`, { preHandler: garde }, async (req, reply) => {
     const tenantId = espaceVerifie(req);
     const { id } = req.params as { id: string };
-    if (!estUuid(id) || !(await deps.store.supprimer(tenantId, id))) return reply.code(404).send({ error: 'segment introuvable' });
-    return reply.code(204).send();
+    const r = await supprimerSegment(deps.store, tenantId, id);
+    return r.ok ? reply.code(204).send() : reply.code(r.statut).send({ error: r.erreur });
   });
 }

@@ -448,6 +448,9 @@ async function main(): Promise<void> {
   const contactHistoryStore = new PgContactHistoryStore(pool);
   const templateHintStore = new PgTemplateHintStore(pool);
   const tagStore = new PgTagStore(pool);
+  // Les segments enregistrés, pour leurs deux portes (B10, livraison 7g-5) : leur route et le serveur MCP (leurs outils et
+  // `saved_segment` de la cible commune). Un seul dépôt, passé entier : ses méthodes lisent `this.pool`.
+  const segmentsEnregistresStore = new PgSegmentsEnregistresStore(pool);
   /**
    * La création d'un contact à la main, pour ses DEUX appelants : la route de la console (`POST /contacts`) et l'outil
    * `create_contact` (lot 1 du CSM virtuel, B10). Même upsert que le webhook entrant, avec le pays par défaut du tenant.
@@ -3731,7 +3734,7 @@ async function main(): Promise<void> {
     media: { uploadImage: enteteDeModele, lireMediatheque: (t, code) => rcsMediaStore.lireDeLEspace(t, code) },
     tags: tagStore,
     dossiers: new PgDossierStore(pool),
-    segmentsEnregistres: { store: new PgSegmentsEnregistresStore(pool) },
+    segmentsEnregistres: { store: segmentsEnregistresStore },
     fields: {
       fields: fieldStore,
       tenantCode: (tenant) => resolveTenantCode(pool, tenant),
@@ -4470,6 +4473,8 @@ async function main(): Promise<void> {
         offres,
         ...depsRepondre,
         contacts: contactStore,
+        // Les segments enregistrés (B10, livraison 7g-5) : le MÊME dépôt que leur route, passé entier.
+        segmentsEnregistres: segmentsEnregistresStore,
         // Les campagnes depuis l'assistant (2026-10-20) : le câblage de la route des campagnes, la lecture des modèles de
         // `POST /v1/sends` (catégorie lue chez Meta, numéro de l'espace) et les codes de confirmation (migration 0245).
         campagnes: { route: depsCampagnes, modeles: depsEnvois, confirmations: new PgConfirmations(pool) },

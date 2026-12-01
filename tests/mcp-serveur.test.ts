@@ -1005,6 +1005,11 @@ describe('serveur MCP : cohérence du catalogue', () => {
       send_template_to_contact: [true, false, false],
       // Les campagnes depuis l'assistant (2026-10-20) : reposer les mêmes étiquettes ne change rien.
       tag_contacts: [true, true, false],
+      // Les segments enregistrés (B10, livraison 7g-5) : un segment de plus à chaque création (ou le refus du nom pris) ;
+      // renommer, remplacer ou supprimer une seconde fois ne change rien de plus ; rien ne sort de l'espace.
+      create_saved_segment: [true, false, false],
+      update_saved_segment: [true, true, false],
+      delete_saved_segment: [true, true, false],
       // Un brouillon de plus à chaque appel, et rien ne part.
       prepare_campaign: [true, false, false],
       // Le menu Contenu et la création d'un contact (lot 1 du CSM virtuel, B10) : refaire le même geste ne change rien de
@@ -1331,6 +1336,8 @@ const FONCTION_DES_OUTILS: Readonly<Record<string, string>> = {
   // La gestion des campagnes (CSM, B10, livraison 5a) : la fonction console, comme les campagnes.
   list_campaigns: 'console', get_campaign: 'console', archive_campaign: 'console', delete_campaign: 'console',
   retry_campaign_recipient: 'console',
+  // Les segments enregistrés (CSM, B10, livraison 7g-5) : la fonction console, comme la liste des contacts qui les montre.
+  list_saved_segments: 'console', create_saved_segment: 'console', update_saved_segment: 'console', delete_saved_segment: 'console',
   // Les champs (2026-10-20) : remplir un champ en masse est une action de la console ; lister et créer suivent l'API.
   set_contact_field: 'console',
   // Le consentement en masse (CSM, B10, livraison 7g-4) : l'action en masse de la liste des contacts, comme set_contact_field.

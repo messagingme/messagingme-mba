@@ -98,7 +98,8 @@ function refusDe(
 
 /**
  * LES CAMPAGNES DEPUIS L'ASSISTANT (spec docs/superpowers/specs/2026-10-20-campagnes-depuis-claude-design.md) : trouver
- * des contacts, les étiqueter (un segment EST une étiquette), préparer une campagne de modèle en brouillon, la lancer
+ * des contacts, les étiqueter (une étiquette fige une cible ; un segment enregistré en garde les critères, B10, livraison
+ * 7g-5), préparer une campagne de modèle en brouillon, la lancer
  * sur confirmation. 🔴 Aucun moteur neuf : chaque outil appelle ce que la console appelle (`parseBulkTarget`, l'action
  * en masse, `preparerCampagne`, `lancerCampagne`). La fonction d'offre est `console`, celle qui garde les campagnes de la
  * console : ce qu'un espace fait dans l'écran, il le fait depuis son assistant, et rien de plus.
@@ -212,7 +213,8 @@ export const OUTILS_CAMPAGNES: OutilMcp[] = [
       + 'the orders criteria are refused: target by countries, activity or tags instead, and say so to the person. '
       + `Returns the total and up to ${MAX_CONTACTS_TROUVES} contacts with their country, and their `
       + 'latest analysis on the Enterprise plan. At least one criterion is required: there is no "everyone" target. '
-      + 'A segment is a tag: to keep one, tag its contacts (tag_contacts). A topic is not filterable: to target the '
+      + 'To keep a target, save its criteria under a name (create_saved_segment) and target them again with saved_segment, '
+      + 'or tag its contacts to freeze who they are now (tag_contacts). A topic is not filterable: to target the '
       + 'contacts who talked about something, read their conversations (list_conversations, get_messages) and tag them.',
     annotations: lecture('Find contacts'),
     entree: {
@@ -257,9 +259,10 @@ export const OUTILS_CAMPAGNES: OutilMcp[] = [
     fonction: 'console',
     description:
       'Adds tags to, or removes tags from, every contact of a target (same filters as find_contacts) or of a list of '
-      + 'contacts or of conversations: add_tags, remove_tags or both, never the same tag in both. A segment IS a tag: tag '
-      + 'the contacts, then target the tag in prepare_campaign. Goes through the console\'s bulk action: it starts no '
-      + 'automation and no scenario. It is also the only way to copy Shopify '
+      + 'contacts or of conversations: add_tags, remove_tags or both, never the same tag in both. A tag freezes a target: '
+      + 'the contacts tagged now keep it, and prepare_campaign can target the tag; a saved segment (saved_segment) keeps '
+      + 'criteria instead, applied again at each use. Goes through the console\'s bulk action: it starts no automation '
+      + 'and no scenario. It is also the only way to copy Shopify '
       + 'customer tags into a Messaging Me tag: target shopify_tags and add the tag of your choice; the copy is made now, '
       + 'for the records of that moment, and is never kept in sync (it gives no consent either). Returns how many contacts '
       + 'of the target were written, as tagged when adding and untagged when removing (a contact that did not carry a '

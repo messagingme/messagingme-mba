@@ -1,13 +1,16 @@
 import type { BulkTarget } from '../crm/contact-store.pg';
-import { filtersActive, filtresQuiSelectionnent } from '../../web/lib/partage/contact-filters';
+import { filtersActive, filtresQuiSelectionnent, type ContactFilters } from '../../web/lib/partage/contact-filters';
 import { parseBulkTarget } from '../http/contacts';
 import { estUuid } from '../http/scope';
 import { CLES_FILTRABLES, estCleFiltrable, operateursDuChamp } from '../crm/filtre-fiche';
 import { champFiche } from '../crm/champs-fiche';
-import { FiltreContactInvalide, MAX_FIELD_FILTERS, MAX_FIELD_KEY, MAX_FIELD_VALUE, MAX_TAGS } from '../crm/contact-filters';
+import { FiltreContactInvalide, MAX_FIELD_FILTERS, MAX_FIELD_KEY, MAX_FIELD_VALUE, MAX_TAGS, lireSegment } from '../crm/contact-filters';
 import { canonicalizeFieldValue } from '../crm/fields';
 import type { UserFieldType } from '../crm/types';
 import { LONGUEUR_MAX_ETIQUETTE } from '../crm/poser-etiquette';
+import { prefixeE164 } from '../crm/phone';
+import { MAX_NOM_SEGMENT, type SegmentEnregistre } from '../crm/segments-enregistres.pg';
+import { relireFiltres } from '../http/segments-enregistres';
 import { CONTACT_FIELD_OPS, OPERATEURS_FICHE_SEULS } from '../../web/lib/partage/contact-filters';
 import { NIVEAUX_RISQUE } from '../../web/lib/partage/risque';
 import { SOCLE_FIELDS } from '../../web/lib/partage/champs';
@@ -16,6 +19,8 @@ import type { Fonction } from '../offres/offres';
 import type { ProprieteEntree } from './outils';
 import { RefusOutil } from './saisie';
 import { BORNES_SEGMENTS, CLES_SEGMENT, MOTIF_ID_COLLECTION, OP_SEGMENT, type CleSegment, RAPPORTS_ANALYSE_COMMANDE, estCleSegment,
+  type AchatsVises, type CollectionsVisees, type EtiquettesShopifyVisees, type PlageSurJours, type ProduitVise, type Reassort,
+  type SegmentsShopifyVises,
 } from '../../web/lib/partage/segments';
 import type { SuiviSegments } from '../crm/segments';
 
@@ -36,6 +41,9 @@ import type { SuiviSegments } from '../crm/segments';
  * REFUSE : une exclusion jetée élargit l'audience. Une exclusion SEULE est refusée aussi (elle viserait presque tout
  * l'espace, comme « n'a pas acheté » seul), une étiquette d'exclusion doit exister dans l'espace (mal orthographiée, elle
  * n'exclurait personne), et un champ aussi (sur une clé inconnue, « vide » viserait tout le monde).
+ * Un segment enregistré (B10, livraison 7g-5) : `saved_segment`, seul, relu par la route (`relireFiltres`), ses critères
+ * rejoués par cette même lecture, entière (`criteresDesFiltres`, le chemin inverse), pour ses seuls refus ; s'appliquent
+ * ensuite ses filtres stockés, comme dans la console.
  */
 
 /** Identifiants par appel : de quoi étiqueter les contacts de quelques centaines de conversations par passage (spec, choix 7). */
@@ -57,6 +65,8 @@ export interface DepsCibleMcp {
   /** Les champs personnalisés déclarés (B10, livraison 5b) : un filtre `fields` sur une clé inconnue est refusé, et la valeur
    *  comparée prend la forme du stockage de son type. */
   champs: { list(tenantId: string): Promise<ReadonlyArray<{ key: string; type: UserFieldType }>> };
+  /** Les segments enregistrés de l'espace (B10, livraison 7g-5) : le MÊME dépôt que leur route, pour `saved_segment`. */
+  segmentsEnregistres: { lister(tenantId: string): Promise<SegmentEnregistre[]> };
 }
 
 /** Les critères qui ne font qu'exclure : seuls, ils viseraient presque tout l'espace (B10, livraison 5b). Un filtre de
@@ -275,9 +285,19 @@ export const CHAMPS_CIBLE_SEGMENTS: Record<string, ProprieteEntree> = {
 
 /** Les paramètres de cible, annoncés par chaque outil qui en prend une. Toute borne appliquée ici y figure. */
 export const CHAMPS_CIBLE_FILTRES: Record<string, ProprieteEntree> = {
+  // Un segment enregistré (B10, livraison 7g-5) : la cible entière, seule, relue puis rejouée par `lireCibleMcp`.
+  saved_segment: {
+    type: 'string', minLength: 1, maxLength: MAX_NOM_SEGMENT, pattern: '\\S',
+    description: 'A saved segment of the workspace, by its id or its name, case ignored (list_saved_segments): its criteria, '
+      + 'applied now, so the contacts who match them at this moment, never a frozen list. It combines with no other '
+      + 'criterion of the target. Refused when the segment is unreadable, or when one of its criteria no longer passes as '
+      + 'if given directly: an excluded tag or a field gone from the workspace, the latest analysis off the plan, orders '
+      + 'without a Shopify store.',
+  },
   tags: {
     type: 'array', minItems: 1, maxItems: MAX_TAGS, items: { type: 'string', minLength: 1, maxLength: LONGUEUR_MAX_ETIQUETTE },
-    description: 'Contacts carrying these tags. A segment IS a tag: tag the contacts first (tag_contacts), then target the tag.',
+    description: 'Contacts carrying these Messaging Me tags (list_tags). A tag freezes the contacts it was put on (tag_contacts); '
+      + 'a saved segment (saved_segment) keeps criteria instead, applied again at each use.',
   },
   tag_mode: { type: 'string', enum: ['all', 'any'], description: '"all" (default): every tag; "any": at least one.' },
   opt_in: {
@@ -389,6 +409,8 @@ function identifiants(v: unknown, cle: string): string[] {
 export async function lireCibleMcp(
   args: Record<string, unknown>, fonctions: ReadonlySet<Fonction>, deps: DepsCibleMcp, tenantId: string, opts: { identifiants: boolean },
 ): Promise<BulkTarget> {
+  // Un segment enregistré (B10, livraison 7g-5) : seul, relu, puis ses critères rejoués par cette même lecture.
+  if (present(args.saved_segment)) return cibleDuSegment(args, fonctions, deps, tenantId);
   const parContacts = present(args.contact_ids);
   const parConversations = present(args.conversation_ids);
   const parFiltres = ['tags', 'tag_mode', 'opt_in', 'analysis', ...CLES_SEGMENTS, ...CLES_DE_BASE].some((k) => present(args[k]));
@@ -460,6 +482,143 @@ export async function lireCibleMcp(
       + `${[...CLES_SEGMENTS, ...CLES_DE_BASE.filter((k) => !(EXCLUSIONS as readonly string[]).includes(k))].join(', ')}, ou une liste de contact_ids ou de conversation_ids`, 'invalid_args');
   }
   return cible;
+}
+
+/**
+ * UN SEGMENT ENREGISTRÉ COMME CIBLE (B10, livraison 7g-5) : `saved_segment`, seul au premier temps. 🔴 Un segment
+ * illisible ne s'applique JAMAIS : refusé avec la raison de `relireFiltres`, la relecture de sa route, ou celle du chemin
+ * inverse (`criteresDesFiltres`). Un segment lisible n'a passé que `normalizeContactFilters` à l'enregistrement : ses
+ * critères REPASSENT par cette lecture entière, comme s'ils étaient donnés en direct, donc une étiquette d'exclusion ou un
+ * champ que l'espace ne connaît plus, l'analyse hors de l'offre (un segment fait en Entreprise, après un passage en Pro)
+ * et un critère de commande sans boutique sont refusés, la phrase précédée du nom du segment.
+ * 🔴 CE REJEU NE SERT QU'À REFUSER (relecture de la 7g-5) : ce qui s'applique, ce sont les filtres STOCKÉS, tels que la
+ * console les applique. Le rejeu rogne et met dans la forme de son type la valeur d'un champ, quand la console compare la
+ * valeur brute : appliqué, il visait plus large qu'elle (« contient `Paris ` », un oui/non « égal à `oui` »), et un critère
+ * que le chemin inverse ne traduirait pas y serait perdu en silence. Le `06` et les séparateurs d'un numéro, le SQL les lit
+ * déjà comme le rejeu (`buildContactWhere`, `prefixeE164`).
+ */
+async function cibleDuSegment(
+  args: Record<string, unknown>, fonctions: ReadonlySet<Fonction>, deps: DepsCibleMcp, tenantId: string,
+): Promise<BulkTarget> {
+  const autres = [...Object.keys(CHAMPS_CIBLE_FILTRES), ...Object.keys(CHAMPS_CIBLE_IDENTIFIANTS)]
+    .filter((k) => k !== 'saved_segment' && present(args[k]));
+  if (autres.length > 0) {
+    throw new RefusOutil(`saved_segment ne se combine avec aucun autre critère (${autres.join(', ')}) : le segment seul, ou ses `
+      + 'critères donnés en direct (list_saved_segments les rend)', 'invalid_args');
+  }
+  const segment = await segmentDesigne(deps, tenantId, args.saved_segment);
+  const illisible = (raison: string): RefusOutil => new RefusOutil(`le segment enregistré « ${segment.nom} » est illisible (${raison}) : `
+    + 'il ne s’applique pas ; update_saved_segment lui donne d’autres critères', 'conflict');
+  const lu = relireFiltres(segment.filtres);
+  if (!lu.ok) throw illisible(lu.raison);
+  let criteres: Record<string, unknown>;
+  try { criteres = criteresDesFiltres(lu.filtres); } catch (e) {
+    if (e instanceof RefusOutil) throw illisible(e.message);
+    throw e;
+  }
+  try {
+    await lireCibleMcp(criteres, fonctions, deps, tenantId, { identifiants: false });
+  } catch (e) {
+    if (e instanceof RefusOutil) throw new RefusOutil(`segment enregistré « ${segment.nom} » : ${e.message}`, e.code, e.precisions);
+    throw e;
+  }
+  return { filters: lu.filtres, excludeIds: [] };
+}
+
+/**
+ * Le segment enregistré qu'un argument désigne, DANS l'espace : par son identifiant, ou par son nom sans tenir compte de
+ * la casse (unique ainsi, `segments_enregistres_nom_idx`). Pour la cible, et pour les outils qui en modifient ou en
+ * suppriment un.
+ */
+export async function segmentDesigne(deps: Pick<DepsCibleMcp, 'segmentsEnregistres'>, tenantId: string, v: unknown): Promise<SegmentEnregistre> {
+  const designe = typeof v === 'string' ? v.trim() : '';
+  if (designe === '' || [...designe].length > MAX_NOM_SEGMENT) {
+    throw new RefusOutil(`paramètre « saved_segment » : l’identifiant ou le nom d’un segment enregistré, ${MAX_NOM_SEGMENT} caractères au plus`, 'invalid_args');
+  }
+  const segments = await deps.segmentsEnregistres.lister(tenantId);
+  const nom = designe.toLowerCase();
+  const s = segments.find((x) => x.id === designe) ?? segments.find((x) => x.nom.toLowerCase() === nom);
+  if (s === undefined) throw new RefusOutil(`aucun segment enregistré « ${designe} » dans cet espace : list_saved_segments les donne`, 'not_found');
+  return s;
+}
+
+/** Un produit de la console (`produit` ou `sku`) sous le nom de l'outil (`product_id` ou `sku`). */
+const produitOutil = (p: ProduitVise): Record<string, string> => ('produit' in p ? { product_id: p.produit } : { sku: p.sku });
+/** Une plage de la console, `jours` sous le nom de l'outil (`within_days`). */
+const plageOutil = ({ jours, ...bornes }: PlageSurJours): Record<string, number> => ({ ...bornes, ...(jours !== undefined ? { within_days: jours } : {}) });
+const avecJours = (jours: number | undefined): Record<string, number> => (jours !== undefined ? { within_days: jours } : {});
+
+/**
+ * Chaque critère de segment, de sa valeur canonique (`lireSegment`) vers son argument : l'inverse de `lireSegmentsMcp`.
+ * Indexée par TOUTES les clés de segment : un critère ajouté à la console sans son chemin inverse ne compile pas.
+ */
+const ARGUMENT_DU_SEGMENT: { readonly [K in CleSegment]: (v: never) => readonly [string, unknown] } = {
+  [CLES_SEGMENT.commandes]: (v: PlageSurJours) => ['orders', plageOutil(v)],
+  [CLES_SEGMENT.depense]: (v: PlageSurJours) => ['spent', plageOutil(v)],
+  [CLES_SEGMENT.derniereCommande]: (v: PlageSurJours) => ['days_since_last_order', plageOutil(v)],
+  [CLES_SEGMENT.achete]: (v: AchatsVises) => ['bought', { products: v.produits.map(produitOutil), ...avecJours(v.jours) }],
+  [CLES_SEGMENT.pasAchete]: (v: AchatsVises) => ['not_bought', { products: v.produits.map(produitOutil), ...avecJours(v.jours) }],
+  [CLES_SEGMENT.reassort]: ({ min, max, ...p }: Reassort) => ['days_since_product', {
+    ...produitOutil(p as ProduitVise), ...(min !== undefined ? { min } : {}), ...(max !== undefined ? { max } : {}),
+  }],
+  [CLES_SEGMENT.collection]: (v: CollectionsVisees) => ['collections', { ids: v.collections, ...avecJours(v.jours) }],
+  [CLES_SEGMENT.etiquetteShopify]: (v: EtiquettesShopifyVisees) => ['shopify_tags', { tags: v.etiquettes, ...(v.mode === 'une' ? { mode: 'any' } : {}) }],
+  [CLES_SEGMENT.segmentShopify]: (v: SegmentsShopifyVises) => ['shopify_segments', { ids: v.segments, ...(v.mode === 'une' ? { mode: 'any' } : {}) }],
+  [CLES_SEGMENT.ecritSansCommande]: () => ['wrote_without_order', true],
+  [CLES_SEGMENT.clicSansCommande]: () => ['clicked_without_order', true],
+  [CLES_SEGMENT.commandeVsAnalyse]: (v: string) => ['order_vs_analysis', v],
+  [CLES_SEGMENT.actif]: (v: number) => ['active_within_days', v],
+  [CLES_SEGMENT.inactif]: (v: number) => ['inactive_for_days', v],
+  [CLES_SEGMENT.reponse]: (v: number) => ['replied_within_days', v],
+  [CLES_SEGMENT.clic]: (v: number) => ['clicked_within_days', v],
+  [CLES_SEGMENT.clicSansReponse]: (v: number) => ['clicked_without_reply_days', v],
+  [CLES_SEGMENT.pays]: (v: string[]) => ['countries', v],
+};
+
+/**
+ * LE CHEMIN INVERSE DE LA CIBLE (B10, livraison 7g-5) : des filtres du mini-CRM, tels qu'un segment enregistré les garde,
+ * en arguments de la cible (ceux de `find_contacts`). Deux usages, jamais l'application : ce que `list_saved_segments`
+ * montre à Claude, et le rejeu de `lireCibleMcp` qui REFUSE un segment dont un critère ne passe plus (`cibleDuSegment`
+ * applique ensuite les filtres stockés). Deux formes de la console se ramènent à celle de l'outil comme le SQL les lit
+ * (`buildContactWhere`) : le préfixe national (`06` devient `+336`, `prefixeE164`) et un numéro saisi avec ses séparateurs
+ * (ses chiffres seuls) ; un filtre de champ que le SQL saute (clé vide, valeur vide d'un opérateur qui compare) ne pose
+ * rien et n'est pas rendu. Toute autre valeur passe telle quelle : la cible la juge. 🔴 Un critère de segment posé deux
+ * fois n'a qu'un argument : refusé (le segment est alors illisible pour Claude), jamais réduit à l'un des deux, l'autre
+ * restreignait aussi.
+ */
+export function criteresDesFiltres(f: ContactFilters): Record<string, unknown> {
+  const c: Record<string, unknown> = {};
+  if (f.tags !== undefined && f.tags.length > 0) c.tags = f.tags;
+  if (f.tagMode === 'or') c.tag_mode = 'any';
+  if (f.optIn !== undefined) c.opt_in = f.optIn;
+  if (f.tagsExclude !== undefined && f.tagsExclude.length > 0) c.tags_exclude = f.tagsExclude;
+  if (f.phonePrefix !== undefined) c.phone_prefix = prefixeE164(f.phonePrefix);
+  if (f.phoneContains !== undefined) c.phone_contains = f.phoneContains.replace(/\D/g, '');
+  if (f.nameSearch !== undefined) c.name_search = f.nameSearch;
+  if (f.joignabiliteWhatsApp === 'connu_injoignable') c.exclude_unreachable = true;
+  if (f.risque !== undefined) c.risk = f.risque;
+  const analyse: Array<Record<string, string>> = [];
+  const champs: Array<Record<string, string>> = [];
+  for (const ff of f.fieldFilters ?? []) {
+    const cle = ff.key.trim();
+    if (estCleSegment(cle)) {
+      let valeur: unknown;
+      try { valeur = lireSegment(cle, ff.value); } catch (e) {
+        if (e instanceof FiltreContactInvalide) throw new RefusOutil(e.message, 'invalid_args');
+        throw e;
+      }
+      const [arg, v] = ARGUMENT_DU_SEGMENT[cle](valeur as never);
+      if (arg in c) throw new RefusOutil(`critère « ${arg} » posé deux fois : la cible ne le prend qu’une fois`, 'invalid_args');
+      c[arg] = v;
+    } else if (estCleFiltrable(cle)) {
+      analyse.push({ field: cle, op: ff.op, value: ff.value });
+    } else if (cle !== '' && !(OPERATEURS_A_VALEUR.has(ff.op) && ff.value === '')) {
+      champs.push({ field: cle, op: ff.op, ...(OPERATEURS_A_VALEUR.has(ff.op) ? { value: ff.value } : {}) });
+    }
+  }
+  if (analyse.length > 0) c.analysis = analyse;
+  if (champs.length > 0) c.fields = champs;
+  return c;
 }
 
 /** Les critères de base du mini-CRM (B10, livraison 5b), sous leur nom d'argument. */

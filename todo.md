@@ -8,6 +8,18 @@ l'horloge, et si le premier appel tombe juste avant sa fin, le second arrive dan
 2026-12-01 sur `4647a2328`, une fois sur 40 runs). Le corriger en partant juste après un bord de fenêtre (ou une
 fenêtre plus longue), jamais en l'affaiblissant.
 
+## 🟡 Segments enregistrés depuis Claude (B10, livraison 7g-5) : la relecture (2026-12-01, un rouge corrigé dans le lot)
+
+- `filtersActive` (`web/lib/partage/contact-filters.ts`) compte encore comme sélectif un numéro sans aucun chiffre
+  (« contient - », « commence par + ») que le SQL ignore, ou lit comme « tous les numéros ». La sélectivité des segments
+  et de la cible est corrigée (`filtresQuiSelectionnent`), pas `filtersActive` : ses consommateurs (`src/http/import.ts`,
+  la page des contacts, `ListeDestinataires`, le bouton des segments, `audience.ts`) changeraient de comportement
+  (« commence par + » ferait passer la liste de la console à la route sans filtre, contacts sans numéro compris). À
+  trancher avec l'écran.
+- `features.md`, `## Contacts & CRM`, puce « Segments enregistrés » : dire qu'un segment fait seulement d'un numéro sans
+  aucun chiffre est refusé, et grisé s'il était déjà enregistré. La fiche `importer-mes-contacts` cite cette section : son
+  empreinte se repose dans le même commit, puis `vitrine:aide`.
+
 ## Les jaunes de la relecture du lien de la conversation (2026-12-01)
 
 Aucun rouge. Corrigés dans le lot : la variable retirée des sélecteurs des messages du client, une valeur rangée sous ce

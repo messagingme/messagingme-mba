@@ -5,6 +5,93 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-01 : CSM virtuel, lot I (B10, livraison 7g-5) : les segments enregistrés depuis Claude, et `saved_segment` dans la cible commune
+
+Plan : `docs/superpowers/plans/2026-11-26-csm-lot1-i-reste-du-lot.md`, livraison 7, paragraphe « Pour 7g-5 ». Les quatre
+`aFaire` que la session des segments enregistrés avait laissés dans la parité (cadrage de la 7g du 2026-12-01), confiés à
+un implémenteur dans sa propre copie, en parallèle des autres lots de la 7g ; relecture, fusion, push et déploiement
+restent ceux de la session qui livre.
+
+**La décision.** Quatre outils, rien au oui : aucun ne touche un contact. `list_saved_segments` lit les segments de
+l'espace, leurs critères sous la forme de `find_contacts` et, pour un segment illisible, la raison ; `create_saved_segment`
+enregistre des critères de `find_contacts` sous un nom, jamais une liste de fiches ; `update_saved_segment` renomme ou
+remplace TOUS les critères ; `delete_saved_segment` supprime. Directs, fonction `console` comme l'écran ; les trois
+écritures au nom d'une personne, la liste lisible par une clé, comme `find_contacts`, qui applique un segment (décidé dans
+ce lot, à confirmer). Appliquer un segment, c'est `saved_segment` (son identifiant ou son nom, sans la casse) dans la cible
+commune : `find_contacts`, `prepare_campaign`, `tag_contacts` et `set_contact_field` en profitent d'un coup, et il ne se
+combine encore avec aucun autre critère ni avec des identifiants. 🔴 Un segment illisible ne s'applique jamais : la cible le
+refuse avec la raison de sa relecture. 🔴 Ses critères stockés n'avaient passé que `normalizeContactFilters` : traduits dans
+la forme de l'outil (`criteresDesFiltres`, le chemin inverse de la cible), ils repassent `lireCibleMcp` entière au moment
+de s'en servir, comme donnés en direct : une étiquette d'exclusion ou un champ que l'espace ne connaît plus, l'analyse hors
+de l'offre (un segment fait en Entreprise ne cible plus par l'analyse après un passage en Pro) et un critère de commande
+sans boutique sont refusés, la phrase précédée du nom du segment et l'adresse de l'offre gardée. 🔴 Ce rejeu ne sert qu'à
+refuser : s'appliquent ensuite les filtres STOCKÉS, tels que la console les applique (corrigé à la relecture, voir
+plus bas). Pour ce rejeu seulement, deux formes de la console se ramènent à celle de l'outil comme le SQL les lit (`06`
+devient `+336` par `prefixeE164`, un numéro saisi avec ses séparateurs donne ses chiffres), et une ligne de champ restée
+vide dans le panneau ne pose rien ; un critère de segment posé deux fois, qu'une requête forgée seule produit, rend le
+segment illisible pour Claude (`conflict`) plutôt que d'être réduit à l'un des deux. Les descriptions et la FAQ du plugin
+qui disaient « un segment est une étiquette » (`find_contacts`, `tag_contacts`, `list_tags`, l'argument `tags` de la
+cible, les textes de la console, la réponse « Claude peut-il préparer et lancer une campagne ? ») sont réécrites : une
+étiquette fige les contacts d'un moment, un segment enregistré garde des critères, rejoués à chaque usage.
+
+**Ce qui a changé ailleurs.** Les gestes des routes sont extraits de leurs handlers (`src/http/segments-enregistres.ts`) :
+`creerSegment`, `modifierSegment` et `supprimerSegment` rendent une issue que la route traduit en statut et l'outil en
+refus, et `relireFiltres` est LA relecture d'un segment stocké, que `vueSegment`, la liste de Claude et la cible appellent ;
+`nomValide` et `filtresValides` restent privés. Les routes rendent les mêmes statuts et les mêmes phrases (leur test passe
+sans retouche). Le dépôt des segments n'est plus construit dans la route : un seul `PgSegmentsEnregistresStore`, passé
+entier à la route et au serveur MCP (`segmentsEnregistres` de `DepsMcp`, et de la cible), tenu par un test de source. Le
+faux inerte des cinq montages MCP (`mcpFichesInertes`) reçoit le dépôt, et les outils des segments, qui ont leur fichier de
+tests, entrent dans la liste de `tests/mcp-agent.test.ts` que la suite entière a rappelée. La parité : les quatre routes
+passent à leurs outils, la liste servie aussi par `find_contacts` et `prepare_campaign` ; `POST` et `PATCH` gardent un
+corps lu sans schéma, déclaré `aLaMain` avec sa correspondance (le nom devient `name`, les filtres les critères de
+`find_contacts`), et `DELETE` n'a pas de corps. Le catalogue, les familles, les textes de la console, `FONCTION_DES_OUTILS`, les annotations,
+la famille des modifications partielles (`update_saved_segment`), la documentation générée, le README du plugin et les
+pages Boutiques Shopify suivent ; les compteurs des tarifs se recalculent à la fusion.
+
+**La relecture indépendante : un rouge et trois jaunes, corrigés dans la copie de l'implémenteur, chacun avec son test.**
+🔴 `saved_segment` visait plus large que la console quand un filtre de champ stocké avait une valeur non canonique : le
+segment s'appliquait par ses critères REJOUÉS, que la cible rogne et met dans la forme de leur type, quand la console
+compare la valeur brute (`buildContactWhere`). Mesuré par le relecteur : « ville contient `Paris ` » trouvait aussi
+Parisot et Cormeilles-en-Parisis, un oui/non « égal à `oui` », personne dans la console et tous les `true` par
+`saved_segment` ; et `tag_contacts` comme `set_contact_field` écrivent sans oui. Le rejeu ne garde plus que ses refus, et
+`cibleDuSegment` applique les filtres stockés : le test compare les SORTIES de `buildContactWhere` (le SQL et ses
+paramètres) de la console (le segment relu par sa route, passé par l'adresse de la liste des contacts) et de
+`saved_segment`, rouge sur le code d'avant, vert après. Ce correctif ferme aussi le jaune d'un critère futur de la console
+que la liste fixe du chemin inverse aurait perdu en silence : appliqué depuis les filtres stockés, il ne se perd plus, et
+l'aller-retour par critère de la parité force sa traduction. Les jaunes : la FAQ du plugin disait encore « un segment, qui
+est une étiquette », réécrite (un segment enregistré, `create_saved_segment`, ou une liste figée, `tag_contacts`), la skill
+et les pages de la vitrine régénérées, et le test des phrases élargi à la FAQ et aux tournures « , qui est » ; un segment
+que le chemin inverse ne sait pas dire sortait en `invalid_args`, il est désormais illisible en `conflict`, comme dans la
+liste ; le contrat de `relireFiltres` est écrit (lisible et sélectif sur la forme, aucun contrôle de l'espace, que
+l'appelant refait), et deux formes antérieures au lot sont fermées en amont : un numéro sans aucun chiffre ne sélectionne
+plus (`filtresQuiSelectionnent`, que seules la route des segments et la cible lisent : un tel segment est refusé à
+l'enregistrement et grisé s'il existe), et la clé d'un filtre de champ est rognée avant d'être classée
+(`normalizeFieldFilters`, aucune clé de la console n'a d'espace de bord), ce qui fait lire ` segment_pas_achete` comme le
+critère qu'il est, refusé seul. `filtersActive` reste tel quel : un préfixe `+` y compte toujours pour la console, dont la
+liste montrerait sinon les contacts sans numéro, un changement qui n'est pas évidemment juste (à porter au `todo.md`).
+
+Preuves : 54 mutations nommées (`mutations-b10g5.mjs`, qui ne mute rien quand il est importé), 48 du lot et 6 de la
+relecture (préfixées « relecture : » : le segment appliqué par ses critères rejoués, un refus du chemin inverse en
+`invalid_args`, un numéro sans chiffre qui sélectionne, la clé classée sans être rognée, le plafond compté sur des clés non
+rognées, la FAQ), toutes rouges, chaque fichier restauré et vérifié par md5. Celles du lot portent sur la cible (la
+relecture sautée, un illisible appliqué, les critères appliqués sans la
+cible, l'analyse ouverte quelle que soit l'offre, l'exclusivité, le refus qui ne nomme plus le segment ou perd l'adresse de
+l'offre, un autre espace, la casse, la borne de la désignation, les formes de la console, la ligne vide, le critère posé
+deux fois, le chemin inverse de chaque forme), les outils (chaque geste de la route contourné, les critères gardés sans la
+cible, la personne, l'espace du jeton, la relecture de la liste et sa raison, `saved_segment` parmi les critères d'un
+segment, des identifiants ignorés, la fonction), la route (le geste partagé contourné, le nom compté en unités UTF-16, le
+nom pris en 400, le plafond en panne, rien à modifier, un identifiant mal formé jusqu'au dépôt), le câblage (deux dépôts,
+des méthodes détachées), la parité, la phrase « un segment est une étiquette » et le catalogue. Une mutation est d'abord
+restée verte : un identifiant mal formé passé à `supprimerSegment` n'était essayé qu'avec un uuid valide ; le cas ajouté au
+test, elle est rouge. Dans la copie de l'implémenteur, après les correctifs de la relecture : typecheck et lint de la
+racine et de la console, l'auto-attaque (2 472 sondes, aucune trouvaille), la suite racine entière (1 153 fichiers verts
+sur 1 155) et celle de la console (123 fichiers, 1 423 tests), les régénérations (`vitrine:cas`, `vitrine:anglais`,
+`plugin:generer`, `vitrine:aide`, qui réécrit les pages du centre d'aide portant la FAQ, `sdk:contrat` sans écart,
+`doc:md`). Les deux rouges de la suite racine ne viennent pas du lot : les compteurs des tarifs
+(`vitrine-pages`, 230 outils attendus au lieu de 226 en Pro, les quatre outils de la fonction `console`), recalculés à la
+fusion, et le délai de 5 s de l'import qui efface les plus anciens (`mcp-fiches-import`), au bord sur la référence aussi,
+vert rejoué seul (3,4 s). Aucune migration. L'essai réel suit le déploiement, sur la SANDBOX.
+
 ## 2026-12-01 : CSM virtuel, lot I (B10, livraisons 7g-2 et 7g-3) : l'agent IA et ses outils depuis Claude, le libellé, le contact inconnu resserré, un outil en entier, la pose et la correction d'un outil
 
 Plan : `docs/superpowers/plans/2026-11-26-csm-lot1-i-reste-du-lot.md`, livraison 7, paragraphes « Pour 7g-2 » et « Pour

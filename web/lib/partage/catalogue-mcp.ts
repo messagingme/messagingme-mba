@@ -280,6 +280,14 @@ export const CATALOGUE_MCP = {
   /** Les campagnes depuis l'assistant (2026-10-20) : trouver les contacts d'une cible, une lecture. */
   find_contacts: { scope: 'mcp:read' },
   tag_contacts: { scope: 'mcp:write', exigePersonne: true },
+  /**
+   * Les segments enregistrés (B10, livraison 7g-5) : des critères gardés sous un nom, que la cible commune applique
+   * (`saved_segment`). Les lire, comme `find_contacts` les applique, sans personne ; les écrire, au nom d'une personne.
+   */
+  list_saved_segments: { scope: 'mcp:read' },
+  create_saved_segment: { scope: 'mcp:write', exigePersonne: true },
+  update_saved_segment: { scope: 'mcp:write', exigePersonne: true },
+  delete_saved_segment: { scope: 'mcp:write', exigePersonne: true },
   prepare_campaign: { scope: 'mcp:write', exigePersonne: true },
   launch_campaign: { scope: 'mcp:write', exigePersonne: true },
   /** Les freins et la reprise (2026-10-22) : la reprise passe par un code, puis par `launch_campaign`. */

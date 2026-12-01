@@ -5,7 +5,8 @@ import { DROITS } from '../src/offres/offres';
 import type { BulkEdits, BulkTarget } from '../src/crm/contact-store.pg';
 
 /**
- * `tag_contacts` (plan « Campagnes depuis Claude », tâche 5) : un segment EST une étiquette. L'outil passe par l'action
+ * `tag_contacts` (plan « Campagnes depuis Claude », tâche 5) : une étiquette fige une cible (un segment enregistré en
+ * garde les critères, B10, livraison 7g-5). L'outil passe par l'action
  * en masse du mini-CRM (`applyEditsMany`), donc 🔴 sous le plafond des opérations coûteuses et sans aucune émission
  * d'événement d'automation (aucun chemin de masse n'émet). La cible est celle de `tests/mcp-campagnes-cible.test.ts`.
  */

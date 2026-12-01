@@ -22,6 +22,7 @@ import { OUTILS_FORMULAIRES } from '../src/mcp/outils-formulaires';
 import { OUTILS_AUTOMATIONS } from '../src/mcp/outils-automations';
 import { OUTILS_EDITEUR_SCENARIOS } from '../src/mcp/outils-editeur-scenarios';
 import { OUTILS_MEDIAS } from '../src/mcp/outils-medias';
+import { OUTILS_SEGMENTS } from '../src/mcp/outils-segments';
 import { OUTILS_CAMPAGNES } from '../src/mcp/outils-campagnes';
 import { OUTILS_GESTION_CAMPAGNES } from '../src/mcp/outils-campagnes-gestion';
 import { OUTILS_CHAMPS } from '../src/mcp/outils-champs';
@@ -550,6 +551,8 @@ const OUTILS_DU_NUMERO = new Set([
     ...OUTILS_WEBHOOKS_ENTRANTS, ...OUTILS_EMAIL, ...OUTILS_FORMULAIRES, ...OUTILS_AUTOMATIONS, ...OUTILS_EDITEUR_SCENARIOS,
     // La médiathèque (B10, livraison 7e-2) : `tests/mcp-medias.test.ts`.
     ...OUTILS_MEDIAS,
+    // Les segments enregistrés (B10, livraison 7g-5) : `tests/mcp-segments-enregistres.test.ts`.
+    ...OUTILS_SEGMENTS,
   ].map((o) => o.nom),
   'block_contact',
   // Supprimer une bulle (B10, livraison 7e-2) : `tests/mise-en-ligne-widgets.test.ts`.

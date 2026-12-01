@@ -6809,6 +6809,16 @@ chemin pour elle. Chacun devient un outil, qui appelle la fonction du bouton de 
   personne qui prépare, sous la responsabilité de l'espace. Un STOP ne se lève jamais depuis Claude, et un désabonnement
   posé en masse ne se lève plus en masse : il se lève depuis la fiche du contact, par la personne elle-même, par un import
   CSV case cochée ou par un scénario. Le clic est tracé au journal au nom de l'administrateur, avec le oui qui l'a porté.
+- **Les segments enregistrés depuis Claude** (2026-12-01, formule Pro et au-delà, comme la liste des contacts) : Claude lit
+  les segments enregistrés de l'espace (leurs critères, et ceux qui ne s'appliquent plus, avec la raison), en enregistre un
+  depuis les critères de sa recherche, le renomme, remplace ses critères ou le supprime, comme « Enregistrer comme
+  segment », « Renommer », « Remplacer » et « Supprimer » de la liste des contacts, au nom de la personne et pour toute
+  l'équipe ; aucun contact n'est touché. Il cible un segment par son nom pour trouver des contacts, préparer une campagne,
+  poser une étiquette, remplir un champ ou préparer un changement de consentement : le segment garde des critères, pas une liste, et vise exactement les contacts
+  que la liste des contacts trouve en l'appliquant au même moment. Un segment illisible ne s'applique jamais, et un segment
+  dont un critère ne passe plus (une étiquette exclue ou un champ supprimés depuis, l'analyse après un passage de
+  l'Entreprise au Pro, des commandes sans boutique Shopify) est refusé, avec la raison. Une étiquette, elle, fige les
+  contacts du moment où on la pose.
 - **Les limites d'une conversation d'un agent IA** (`set_agent_limits`, 2026-10-23) : le nombre de réponses, d'actions
   et le crédit qu'une conversation peut dépenser (sans limite par défaut), les mêmes que l'onglet Périmètre de l'agent ;
   depuis le 2026-12-01, aussi l'inactivité (1 à 1 440 minutes) et ce que l'agent peut faire face à un contact inconnu,
