@@ -644,6 +644,9 @@ Agent : **Inbox** seule. Menu **Compte** en haut à droite (**toggle langue FR/E
   téléphone est normalisé en E.164 et **une colonne Téléphone est obligatoire** (c'est la clé du contact). On pose
   l'opt-in et des tags pour tout le lot, et l'import rend un compte rendu (créés / mis à jour / ignorés, avec le
   motif des lignes en erreur).
+  **Pendant l'import, un écran d'attente** (sablier, nombre de lignes, « gardez cette page ouverte ») remplace les
+  colonnes et leur bouton ; **à la fin, une carte verte « Votre import a été réalisé »** donne le compte rendu, sans
+  bouton pour relancer : un nouvel import repasse par « Rajouter des contacts » puis « Importer un CSV » (2026-11-30).
   **Case opt-in cochée, l'import réabonne aussi un contact qui avait répondu STOP** (2026-09-26) : c'est
   l'opérateur qui l'affirme, pour tout le fichier. C'est le seul ajout qui le peut : l'ajout à la main d'un
   numéro déjà connu, une liste HubSpot et un webhook entrant ne réabonnent jamais un contact qui a dit STOP. Un
