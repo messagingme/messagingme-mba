@@ -16,7 +16,8 @@
  */
 export function estDemandeArret(texte: string | null): boolean {
   if (!texte) return false;
-  return /^\s*(stop|stopper|unsubscribe|desabonner|désabonner|arret|arrêt)\b/i.test(texte.trim());
+  // « optout », « opt-out », « opt out » : le mot imprimé dans les modèles anglais.
+  return /^\s*(stop|stopper|unsubscribe|opt[\s-]?out|desabonner|désabonner|arret|arrêt)\b/i.test(texte.trim());
 }
 
 /**

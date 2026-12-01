@@ -55,10 +55,10 @@ function harnais(over: { contactExiste?: boolean } = {}) {
 
 describe('le prédicat de demande d’arrêt', () => {
   it('reconnaît un STOP en tête de message, et PAS un stop au milieu d’une phrase', () => {
-    for (const t of ['STOP', 'stop', ' Stop ', 'stop svp', 'désabonner', 'desabonner', 'unsubscribe', 'arrêt']) {
+    for (const t of ['STOP', 'stop', ' Stop ', 'stop svp', 'désabonner', 'desabonner', 'unsubscribe', 'arrêt', 'OPTOUT', 'optout', 'Opt-out', 'opt out please']) {
       expect(estDemandeArret(t), t).toBe(true);
     }
-    for (const t of ['je ne peux pas stopper la', 'non stop merci ?', 'un arrêt de bus', null, '']) {
+    for (const t of ['je ne peux pas stopper la', 'non stop merci ?', 'un arrêt de bus', 'optional', 'I will not opt out', null, '']) {
       expect(estDemandeArret(t), String(t)).toBe(false);
     }
   });
