@@ -1,6 +1,6 @@
 ---
 slug: reply-in-the-inbox
-traduit_de: 1efa3f
+traduit_de: cefc7e
 ---
 # Reply to a customer in the Inbox
 
@@ -8,7 +8,8 @@ The Inbox reads like a mailbox: a column of folders on the left, the list of con
 conversation on the right.
 
 The list is grouped by day of the last message, with the number of that day's conversations next to it; click a
-day to fold it. The magnifying
+day to fold it. Each conversation shows its status next to the name: "To handle", "Urgent", "Done", "Flagged" or
+"Archived". The magnifying
 glass above it finds a conversation by name, number or a word of the last message; the cross brings the whole list
 back.
 

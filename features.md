@@ -1972,6 +1972,9 @@ scénario : le formulaire est celui de Contenu > Templates, sans le nom, que le 
   conversations urgentes forment un premier groupe « Urgentes », avant les jours. En face de chaque jour, le nombre
   de ses conversations (2026-12-01, en ligne) ; tant que la liste n'est pas chargée en entier, le dernier jour
   affiché porte un « + », ce nombre est alors un minimum.
+  Chaque conversation de la liste porte son **statut** à côté du nom : « À traiter », « Urgent », « Traité »,
+  « Signalé » (à la main ou par l'analyse), « Archivé », même dans son propre dossier (2026-12-01, demande de Julien ;
+  « À traiter », « Signalé » et « Archivé » apparaissent au déploiement de l'API qui les rend).
 
 - 🟡 **LE PANNEAU DÉTAIL D'UNE CONVERSATION** (2026-09-29, écrit, pas encore déployé ; migration 0192). Quand
   une conversation est choisie, la colonne des conversations se partage : la liste en haut, le détail en bas,
