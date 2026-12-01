@@ -272,7 +272,13 @@ describe.skipIf(!url)('adaptateurs Postgres (Supabase)', () => {
     // La redirection marche AVANT toute confirmation : si Meta a accepté mais que notre confirmation a
     // échoué, le lien circule déjà dans des messages livrés et doit fonctionner.
     // Le modèle du lien et l'absence de boutique Shopify voyagent avec lui (les UTM de la redirection, plan 2026-10-28).
-    expect(await store.getByCode(code)).toEqual({ tenantId, destination: 'https://client.fr/promo', modele: nom, boutique: false });
+    // Le BOUTON voyage aussi (la sortie « A cliqué sur le lien », 2026-11-30) : la langue, le rang chez Meta et le
+    // jeton, lus sur la même ligne. C'est ce que la redirection donne au moteur pour réveiller le bon parcours, donc
+    // les quatre champs comptent autant que la destination.
+    expect(await store.getByCode(code)).toEqual({
+      tenantId, destination: 'https://client.fr/promo', modele: nom, boutique: false,
+      langue: 'fr', cardIndex: null, buttonIndex: 1, avecJeton: true,
+    });
     // ... alors que les mesures, elles, ignorent un lien non confirmé (sinon : une case qui ment).
     expect(await store.listByTemplates(tenantId, [nom])).toEqual([]);
 
@@ -395,7 +401,10 @@ describe.skipIf(!url)('adaptateurs Postgres (Supabase)', () => {
     expect(await store.listByTemplates(tenantId, [nom])).toHaveLength(1);
     await store.deconfirmer(tenantId, [code]);
     expect(await store.listByTemplates(tenantId, [nom])).toEqual([]);
-    expect(await store.getByCode(code)).toEqual({ tenantId, destination: 'https://client.fr/commande/{numero_commande}', modele: nom, boutique: false });
+    expect(await store.getByCode(code)).toEqual({
+      tenantId, destination: 'https://client.fr/commande/{numero_commande}', modele: nom, boutique: false,
+      langue: 'fr', cardIndex: null, buttonIndex: 0, avecJeton: true,
+    });
   });
 
   it('auth : createTenantWithAdmin (transaction) + createPending + setPassword + getAuthState(tenantStatus)', async () => {
