@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import {
   BASE_QUEUES, ALL_QUEUES, dlqName, filetNotifieSecondes, notifieePour, pollingSecondsFor, FILES_NOTIFIEES, QUEUE_POLLING_SECONDS, SEUIL_RAFALE,
   SEUILS_RAFALE, seuilRafalePour, SONDAGE_FILET_NOTIFIE, FILETS_NOTIFIES, BATTEMENT_SECONDES, RAFRAICHISSEMENT_BATTEMENT_SECONDES,
-  SURVEILLANCE_FILES_SECONDES, videeEnContinu, MONITEUR_FILES_SECONDES, DELAI_REJEU_VIDAGE_SECONDES,
+  SURVEILLANCE_FILES_SECONDES, videeEnContinu, MONITEUR_FILES_SECONDES, DELAI_REJEU_VIDAGE_SECONDES, FILES_NON_VIDEES,
 } from '../src/queue/names';
 import { FILE_SIGNAUX_BATCH } from '../src/signaux/batch';
 import { config } from '../src/config';
@@ -313,9 +313,14 @@ describe('cadence de polling par file', () => {
     // lecture ; 120 messages arrivés d'un coup en laissaient 114 au-delà de 30 s.
     expect(videeEnContinu('webhook')).toBe(true);
     expect(filetNotifieSecondes('webhook')).toBeLessThanOrEqual(10);
-    // Les autres files ne paient pas un réveil par message sans mesure qui le justifie (`agent-turn` : douze boucles).
-    const videes = ['webhook', 'webhook-status', 'analyze-conversation', 'push-analysis', 'shopify-sans-whatsapp', 'automation-event'];
-    for (const q of BASE_QUEUES.filter((x) => !videes.includes(x))) expect(videeEnContinu(q), q).toBe(false);
+  });
+
+  it('🔴 toutes les files se vident en continu, sauf les exceptions écrites et motivées (incident 8, 2026-12-01)', () => {
+    // Rejouées une par une le 2026-12-01 : 21 files sur 27 prenaient un job par cadence ou par minute sur un petit
+    // paquet. La règle est devenue le défaut ; une exception doit dire pourquoi.
+    expect(Object.keys(FILES_NON_VIDEES).sort()).toEqual(['agent-turn', 'evenements-envoi']);
+    for (const raison of Object.values(FILES_NON_VIDEES)) expect(raison!.length).toBeGreaterThan(20);
+    for (const q of BASE_QUEUES) expect(videeEnContinu(q), q).toBe(!(q in FILES_NON_VIDEES));
   });
 
   it('🔴 l’analyse vide sa file d’un espace sans attendre un tour par conversation, sans réveil ni cadence changés', () => {

@@ -4349,10 +4349,19 @@ jeton du lien (`signLienNumero`) et exiger dans la garde `adminOuLien` qu'elle n
 ## 🟡 Les files : ce qui reste après le battement de cœur et le vidage continu (relecture de `933557b7`, 2026-10-04)
 
 Le défaut de rafale et l'attente de 15 min au crash sont corrigés et déployés (journal du 2026-10-04). Restent :
-- **Le même défaut de rafale sur `agent-turn` et `campaign-run`** (`automation-event` l'a eu, mesuré le 2026-12-01 à 325 s, et est vidée en continu depuis) : chaque boucle repart dormir
-  60 s après une tâche si rien ne la réveille. Pas mesuré : une campagne avec un bloc agent peut produire plus de
-  douze tours d'un coup. À passer au banc (épreuve `rafale` adaptée), avant d'étendre `FILES_VIDEES_EN_CONTINU`
-  (`agent-turn` a douze boucles : un filet court y coûterait cher, le vidage non).
+- **`agent-turn` et `evenements-envoi` gardent le défaut de l'incident 8** (2026-12-01) : au-delà de 4 jobs d'un même
+  groupe, le 5e attend la minute de sondage (mesuré au banc : jobs 9 et 10 d'un paquet de 10 à 60 s). Le vidage ne sait
+  pas porter leur plafond de 4 (`FILES_NON_VIDEES`). Piste : enregistrer les boucles du vidage avec la concurrence du
+  plafond, ou réveiller les boucles sans changer leur enregistrement ; à concevoir, puis à passer au même banc.
+- **Un message de la filière application qui échoue APRÈS son enregistrement perd l'avance de son scénario**
+  (2026-12-01) : `traiterEntrantApplication` sort sur `dejaRecu` (le message est déjà dans la conversation), donc tout
+  rejeu, de pg-boss comme dans le groupe, s'arrête avant `processWorkflowAdvance` et la remise à l'agent, en silence.
+  Vérifier si `webhook` a le même trou.
+- **Le pool pg-boss du worker principal (2 connexions) est saturé sous rafale** (2026-12-01, banc d'un worker complet
+  à 10 ms d'aller-retour) : 85 à 96 % du temps avec des demandes en attente, jusqu'à 48 à la fois, avec ou sans vidage.
+  Il borne le débit de tout le worker (environ 60 jobs par seconde au banc) ; les entrants n'en ont pas souffert.
+  Mesurer en production (latence réelle de Scaleway, `pool_attentes`) avant de relever `PGBOSS_MAX` (budget de
+  connexions, `tests/budget-pooler.test.ts`).
 - **Les relevés hors de `repeterAvecGigue`** : `ParcoursNumero.tsx` (deux `setInterval`) et `CreationModeleEnLigne.tsx`
   (toutes les 15 s) continuent de relever en 401 après l'expiration de la session. Les faire passer par lui.
 - **Borner la préparation d'une file** (`PgBossQueue.ensure`) : partagée, une préparation BLOQUÉE (verrou, connexion à

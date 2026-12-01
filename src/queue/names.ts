@@ -175,6 +175,19 @@ export function seuilRafalePour(nom: string): number {
 export const SONDAGE_FILET_NOTIFIE = 60;
 
 /**
+ * 🔴 LES FILES QUI NE SONT PAS VIDÉES EN CONTINU, chacune avec sa raison (2026-12-01). Toute autre l'est
+ * (`FILES_VIDEES_EN_CONTINU`). Le vidage enregistre une boucle de concurrence 1 par unité de concurrence, et pg-boss
+ * REFUSE au démarrage un plafond par groupe supérieur à la concurrence de la boucle (`localGroupConcurrency (4) cannot
+ * exceed localConcurrency (1)`) : vider ces deux files ferait planter le worker principal en boucle, ce qu'aucun
+ * typecheck ne voit (mesuré au banc le 2026-12-01). `PgBossQueue.work` retombe de toute façon sur l'enregistrement normal
+ * pour un tel plafond. Leur défaut reste (un job de plus que le plafond attend une minute) : `todo.md`.
+ */
+export const FILES_NON_VIDEES: Partial<Record<(typeof BASE_QUEUES)[number], string>> = {
+  'agent-turn': 'plafond de 4 tours par espace, que le vidage (boucles de concurrence 1) ne sait pas porter',
+  'evenements-envoi': 'plafond de 4 envois par groupe, même raison',
+};
+
+/**
  * 🔴 LES FILES VIDÉES EN CONTINU : chaque message traité réveille toutes les boucles de sa file, qui relisent jusqu'à
  * ce qu'une lecture revienne vide (`PgBossQueue.work`, par `notifyWorker`, l'API publique de pg-boss).
  *
@@ -231,8 +244,19 @@ export const SONDAGE_FILET_NOTIFIE = 60;
  * partaient en quelques secondes, 20 en dix minutes. Le vidage traite les petits paquets comme les gros, sans régime
  * nouveau : une boucle, un envoi à la fois au connecteur HubSpot, un 429 rejoué par `postAnalysis` et un échec par
  * `DELAI_REJEU_VIDAGE_SECONDES`.
+ *
+ * 🔴 TOUTES LES FILES, SAUF CELLES DE `FILES_NON_VIDEES` (2026-12-01, incident 8). Six fois une file a été ajoutée ici
+ * APRÈS avoir sonné, et le défaut était chaque fois ailleurs. Rejouées le même jour une par une avec leurs vrais réglages
+ * (10 jobs d'un même groupe d'un coup, trafic calme), 21 files sur 27 l'avaient : un job par cadence pour une boucle
+ * seule, un job par MINUTE et par groupe pour plusieurs boucles sous un plafond par groupe (réveillées ensemble, une
+ * seule passe, les autres rendent le job et se rendorment le filet). Pires : `application-entrant`, `campaign-run` et
+ * `evenements-distribution` 480 s, `conversions-meta` et deux files Shopify 597 s, les trois poussées du STOP 297 s.
+ * Coût mesuré sur le banc d'un worker complet (pool pg-boss de 2, 10 ms d'aller-retour) : au repos, rien (342 requêtes
+ * par minute contre 344) ; sous une rafale de 22 000 jobs, 2,5 % de requêtes en plus, 10 % sur une rafale d'un seul
+ * espace, aucune incidence sur les entrants (`webhook` 0,13 s au pire), aucune file créée. Au-delà de 20 prêts, la
+ * rafale de pg-boss vidait déjà : le vidage ne change que les petits paquets.
  */
-export const FILES_VIDEES_EN_CONTINU: readonly (typeof BASE_QUEUES)[number][] = ['webhook', 'webhook-status', 'analyze-conversation', 'push-analysis', 'shopify-sans-whatsapp', 'automation-event'];
+export const FILES_VIDEES_EN_CONTINU: readonly (typeof BASE_QUEUES)[number][] = BASE_QUEUES.filter((q) => !(q in FILES_NON_VIDEES));
 
 export function videeEnContinu(queue: string): boolean {
   return (FILES_VIDEES_EN_CONTINU as readonly string[]).includes(queue);
@@ -246,6 +270,34 @@ export function videeEnContinu(queue: string): boolean {
  * (relevé par la relecture du 2026-10-04). Environ 10, 20, 40, 80 puis 160 s : la fenêtre d'avant.
  */
 export const DELAI_REJEU_VIDAGE_SECONDES = 10;
+
+/**
+ * 🔴 LE REJEU DANS LE GROUPE (incident 8, 2026-12-01), pour les files où l'ORDRE des jobs d'un même groupe compte : les
+ * messages reçus d'un contact. Un job en échec y est retenté sur place, après chaque attente de la liste, pendant que son
+ * groupe reste tenu ; il ne rend la main à pg-boss (et à `DELAI_REJEU_VIDAGE_SECONDES`) qu'ensuite.
+ *
+ * Sans lui, un job en échec quitte son groupe pour sa file de rejeu, et le job SUIVANT du même groupe passe devant.
+ * Mesuré sur le banc le même jour, avec le vrai `PgBossQueue` : un contact envoie 3 messages, le 1er échoue une fois,
+ * et `webhook` les traitait dans l'ordre 2, 3, puis 1 (18,5 s) ; un scénario qui attend « Oui » ou « Non » aurait reçu
+ * le 2e message pour réponse. Avec 1 s puis 3 s : 1, 2, 3 en 1,1 s.
+ *
+ * 4 s au plus, décision de Julien du même jour : une panne passagère (la base qui hoquette) se rattrape sans désordre, et
+ * un message qui échoue DURABLEMENT ne bloque les suivants de son contact que 4 s, puis les laisse passer et repart dans
+ * les rejeux de pg-boss. Plus long, un contact attendrait d'autant à chaque panne ; moins long, l'ordre céderait plus tôt.
+ * ⚠️ Le traitement est rejoué tel quel, exactement comme un rejeu de pg-boss : ce qu'il a écrit avant d'échouer, il le
+ * retrouve (gardes « déjà reçu » des deux chemins). Aucune file hors de cette liste n'en a besoin, vérifié file par
+ * file le même jour : les poussées du STOP relisent un ÉTAT, les webhooks sortants ont leur propre calendrier d'essais,
+ * les campagnes leur verrou applicatif, le reste est idempotent.
+ */
+export const REJEU_DANS_LE_GROUPE_MS: Partial<Record<(typeof BASE_QUEUES)[number], readonly number[]>> = {
+  webhook: [1_000, 3_000],
+  'application-entrant': [1_000, 3_000],
+};
+
+/** Les attentes du rejeu dans le groupe d'une file ; aucune (liste vide) pour une file hors de `REJEU_DANS_LE_GROUPE_MS`. */
+export function rejeuDansLeGroupe(nom: string): readonly number[] {
+  return REJEU_DANS_LE_GROUPE_MS[nom as (typeof BASE_QUEUES)[number]] ?? [];
+}
 
 /**
  * Le filet d'une file où le relâcher à 60 s coûte un contact qui attend, quand le défaut ne convient pas.

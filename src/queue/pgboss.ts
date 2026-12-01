@@ -3,7 +3,7 @@ import type { ConstructorOptions, MaintenanceOptions, SchedulingOptions, WorkOpt
 import type { Queue } from './queue';
 import {
   BATTEMENT_SECONDES, DELAI_REJEU_VIDAGE_SECONDES, MONITEUR_FILES_SECONDES, RAFRAICHISSEMENT_BATTEMENT_SECONDES, SURVEILLANCE_FILES_SECONDES,
-  dlqName, filetNotifieSecondes, notifieePour, pollingSecondsFor, seuilRafalePour, videeEnContinu,
+  dlqName, filetNotifieSecondes, notifieePour, pollingSecondsFor, rejeuDansLeGroupe, seuilRafalePour, videeEnContinu,
 } from './names';
 import { pgSsl } from '../db/ssl';
 import { SONDE_TCP } from '../db/sonde-tcp';
@@ -496,12 +496,26 @@ export class PgBossQueue implements Queue {
       .map((j) => ({ file: j.file, espace: j.espace, groupe: j.groupe, depuis_s: Math.round((maintenant - j.depuis) / 100) / 10 }));
   }
 
-  /** Le traitement d'un job, et l'abandon d'un job d'un espace supprimé (`abandonnerSi`). */
+  /**
+   * Le traitement d'un job, son rejeu dans le groupe (`REJEU_DANS_LE_GROUPE_MS`, `names.ts`), et l'abandon d'un job
+   * d'un espace supprimé (`abandonnerSi`).
+   */
   private async traiter(name: string, job: { id: string; data: unknown; groupId?: string | null }, handler: (data: unknown) => Promise<void>): Promise<void> {
     const espace = espaceDuJob(job.data, job.groupId);
     this.enVolParJob.set(job.id, { file: name, espace, groupe: groupeDuJob(espace, job.groupId), depuis: Date.now() });
+    const attentes = rejeuDansLeGroupe(name);
     try {
-      await handler(job.data);
+      // Le groupe reste tenu pendant ces attentes : le job suivant du même contact ne peut pas passer devant.
+      for (let essai = 0; ; essai++) {
+        try {
+          await handler(job.data);
+          break;
+        } catch (err) {
+          if (essai >= attentes.length) throw err;
+          journaliser('warn', 'job_rejoue_dans_le_groupe', { file: name, job: job.id, essai: essai + 1, err });
+          await new Promise((r) => setTimeout(r, attentes[essai]));
+        }
+      }
     } catch (err) {
       if (espace !== null && this.espaceSupprime && (await this.espaceSupprime(espace).catch(() => false))) {
         journaliser('warn', 'job_espace_supprime', { file: name, job: job.id, tenantId: espace, err });
@@ -536,7 +550,11 @@ export class PgBossQueue implements Queue {
     // 🔴 VIDAGE CONTINU (`FILES_VIDEES_EN_CONTINU`, `names.ts`) : la file est enregistrée boucle par boucle, pour en
     // connaître chaque identifiant, et chaque message traité les réveille toutes. Le plafond par contact
     // (`localGroupConcurrency`) tient toujours : pg-boss le suit par NOM de file, quelle que soit la registration.
-    const vidage = videeEnContinu(name);
+    // Un plafond par groupe au-dessus de 1 ne tient pas dans des boucles de concurrence 1 : pg-boss refuserait de
+    // démarrer (`FILES_NON_VIDEES`, `names.ts`). Une telle file garde l'enregistrement normal, et le dit.
+    const plafondTropHaut = (opts?.groupConcurrency ?? 1) > 1;
+    if (videeEnContinu(name) && plafondTropHaut) journaliser('error', 'vidage_impossible_plafond_par_groupe', { file: name, plafond: opts?.groupConcurrency });
+    const vidage = videeEnContinu(name) && !plafondTropHaut;
     const boucles: string[] = [];
     const enregistrer = (): Promise<string> => this.boss.work<unknown>(
       name,

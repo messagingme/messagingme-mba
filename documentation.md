@@ -4014,6 +4014,25 @@ reste sous le seuil de rafale attendait le filet de 60 s : 325 s pour le plus vi
 deux plafonds ne bougent pas, donc ni l'ordre des événements d'un espace ni les connexions. ⚠️ Un événement en échec
 est rejoué 10 à 20 s plus tard (il l'était aussitôt), donc après les suivants du même espace.
 
+🔴 **TOUTES LES FILES SONT VIDÉES EN CONTINU, SAUF `FILES_NON_VIDEES`** (2026-12-01, incident 8). Rejouées une par une avec
+les réglages réels de leur consommateur, 21 files sur 27 prenaient un petit paquet d'un même groupe à un job par cadence
+(une boucle seule) ou à un job par MINUTE et par groupe (plusieurs boucles sous un plafond par groupe : réveillées
+ensemble, une seule passe, les autres rendent le job et se rendorment le filet). Le vidage est devenu le défaut, et une
+exception s'écrit avec sa raison : `agent-turn` et `evenements-envoi`, dont le plafond de 4 par groupe ne tient pas dans
+des boucles de concurrence 1 (pg-boss refuserait de démarrer ; `PgBossQueue.work` retombe sur l'enregistrement normal et
+le journalise, `vidage_impossible_plafond_par_groupe`). Coût mesuré sur un worker complet (pool pg-boss de 2, 10 ms
+d'aller-retour) : nul au repos, 2,5 à 10 % de requêtes de plus sous une rafale de milliers de jobs, aucune incidence sur
+les entrants. `tests/integration/queue-vidage-toutes.integration.test.ts` relit chaque `queue.work` de `src/worker.ts`
+et exige qu'un paquet de 10 jobs d'un même espace parte dans la cadence de sa file, le dernier au plus 10 s après le
+premier.
+
+🔴 **LES MESSAGES REÇUS D'UN CONTACT SE REJOUENT DANS LEUR GROUPE** (`REJEU_DANS_LE_GROUPE_MS`, `webhook` et
+`application-entrant`, 2026-12-01). Un job en échec quitte son groupe pour sa file de rejeu, et le suivant du même
+contact passe devant : mesuré, `webhook` traitait 2, 3 puis 1 quand le premier échouait une fois. Il est désormais
+retenté sur place, son groupe tenu, après 1 s puis 3 s (4 s au plus, décision de Julien), avant d'être rendu à pg-boss.
+Une panne qui dure ne bloque donc les suivants d'un contact que 4 s. Tenu par
+`tests/integration/queue-ordre-entrants.integration.test.ts` et `tests/queue-rejeu-groupe.test.ts`.
+
 🔴 **CHAQUE FILE PORTE UN BATTEMENT DE CŒUR** (`BATTEMENT_SECONDES`, 20 s, rafraîchi toutes les 5 s pendant le
 traitement), posé par `updateQueue` puisque les files existent. La supervision de pg-boss passe toutes les
 `SURVEILLANCE_FILES_SECONDES` (10 s) et son moniteur toutes les 9 (pg-boss compare strictement), sur le SEUL worker
