@@ -2,6 +2,7 @@ import type { Pool } from 'pg';
 import { z } from 'zod';
 import { normalizeText } from '../automation/match';
 import { estDemandeArret } from '../crm/consentement';
+import { lireJetonDeTest } from '../workflow/test-token';
 import { estUuid } from '../http/scope';
 import { refus, type Issue } from '../lib/issue';
 import { PgChannelsMeLinkStore } from '../channels-me/link-store.pg';
@@ -138,6 +139,7 @@ const PHRASE_VIDE = 'Cette phrase ne contient aucun caractère exploitable : cho
 const PHRASE_ARRET =
   'Ce message commence par un mot d’arrêt (« stop », « arrêt », « désabonner »…) : chaque visiteur qui l’enverrait serait désabonné. Commencez-le autrement.';
 const PHRASE_DEJA_PRISE = 'Un autre widget de cet espace porte déjà cette phrase.';
+const PHRASE_JETON_DE_TEST = 'Cette phrase est le mot de test d’un scénario : posée sur une bulle, elle ferait de chaque visiteur un testeur du brouillon. Choisissez une autre phrase.';
 /** Le refus d'un widget de trop : la phrase et le corps de toute limite de l'offre, le lien qui la lève compris. */
 function refusLimiteWidgets(tenantId: string, max: number, offre: Offre) {
   const c = corpsRefusLimite(new LimiteOffreError(tenantId, 'widgets', max, { offre }));
@@ -250,6 +252,9 @@ async function preparer(
   // Le CHECK `widgets_phrase_non_vide_chk` ne voit que le cas flagrant : des diacritiques seuls passent `trim`, et
   // `normalizeText` les réduit à rien. Une phrase vide serait contenue dans TOUS les messages.
   if (normalizeText(phrase) === '') return refus(400, PHRASE_VIDE);
+  // 🔴 Un mot de test de scénario ne devient jamais la phrase d'une bulle : chaque visiteur du site rejouerait le brouillon
+  // (relecture de la 7g-8). La même lecture que le chemin chaud de l'entrant (`lireJetonDeTest`), jamais une règle voisine.
+  if (lireJetonDeTest(phrase) !== null) return refus(400, PHRASE_JETON_DE_TEST);
 
   if (workflowId !== null) {
     const etat = await deps.scenarioEtat(tenantId, workflowId);

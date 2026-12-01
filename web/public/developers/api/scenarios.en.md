@@ -2,7 +2,7 @@
 
 # Scenarios
 
-Create a simple scenario without opening the console, with the scenarios:write right: a template and its buttons, links included, quick-reply messages with a file, questions whose answer goes into a field, WhatsApp forms, waits, tags and fields set along the way, values taken from a JSON field, an AI agent, the team. Every write publishes it at once; it then goes out through [Sends](https://console.messagingme.app/developers/api/sends.en.md).
+Create a simple scenario without opening the console, with the scenarios:write right: a template and its buttons, links included, quick-reply messages with a file, questions whose answer goes into a field, WhatsApp forms, waits, tags and fields set along the way, values taken from a JSON field, emails, declared API calls, JS functions, an AI agent, the team. Every write publishes it at once; it then goes out through [Sends](https://console.messagingme.app/developers/api/sends.en.md).
 
 On this page
 
@@ -17,7 +17,7 @@ On this page
 
 ## The recipe
 
-A scenario is described as a tree of steps, with no id or position. Each step is exactly one of these nine forms:
+A scenario is described as a tree of steps, with no id or position. Each step is exactly one of these twelve forms:
 
 | Step | Meaning |
 | --- | --- |
@@ -30,6 +30,9 @@ A scenario is described as a tree of steps, with no id or position. Each step is
 | `attente` | Pauses the scenario, then plays suite: a delay (a whole valeur, and unite: seconds, minutes, hours or days; 59 seconds at most in seconds, 30 days at most in all), a date (YYYY-MM-DDTHH:MM, in the workspace time zone, 30 days at most after the write), or the next business hours (heures_ouvrees: true). Never before the first send. After 24 hours or more, a date or business hours, only a template reaches a contact who has not written. |
 | `formulaire` | Sends a PUBLISHED WhatsApp form of the workspace (formulaire_id), within the 24-hour window, with a text (1,024 characters; absent: “Formulaire :” and its name) and the label of its button (30 characters; absent: “Envoyer”), then waits. The answers are saved as the form says. si_rempli: the contact sent the form back (absent: autre_reponse); autre_reponse: they write instead. |
 | `extraire` | Reads a JSON field of the workspace (source, where an API call stores its answer) and stores values in other fields: 1 to 20 lines, each a path (order.status, items[0].name, items[-1]; empty: the whole JSON), a field, and prendre: valeur (default) or nombre (the items of a list). A missing path, or an empty source, EMPTIES the field. suite: the next step. |
+| `email` | Sends an email: boite, a mailbox of the workspace; modele, an email template of the workspace (its {{field}} variables take the contact’s values); destinataires, 1 to 3, distinct, each a written address (adresse) or the contact field holding one (champ, for example email; never name or wa_id). The first is in To, the others in Bcc. It waits for nothing: a failure is logged and never stops the journey. Needs the email feature of the plan. suite: the next step. |
+| `appel_api` | Runs a call declared in API connectors (appel_id): its address, method, variables and body live there, tested with “Try”; no address is typed in the recipe. champ: where to store the answer (a JSON field receives it whole; absent, the call only sends). It waits for nothing: a failure empties the field. The variables the call reads from the record leave with it. suite: the next step. |
+| `fonction_js` | Transforms a value: code (4,000 characters), the body of a function that receives the value of source (a field, or now: the date and time of the passage) and returns it transformed with return; the result goes into champ, which a failure empties. The code runs in a sandbox without network, 200 ms at most. suite: the next step. |
 
 - variables: for each template position ({{1}} is written 1), a record field (champ), a fixed text (texte), or the contact’s name or number (attribut: name or phone). Absent: the associations set in the console.
 - The file is read at each send from its https address: it is checked once at write time, never copied. If it changes on the site, later sends change.
@@ -182,7 +185,7 @@ _JSON_
 | Status | Code | Cause |
 | --- | --- | --- |
 | 400 | `invalid_body` | Recipe outside the shape: chemin says where. |
-| 402 | `plan_feature_unavailable` | Scenarios are not in the workspace plan. |
+| 402 | `plan_feature_unavailable` | Scenarios are not in the workspace plan, or, for an email step, emails. |
 | 404 | `template_not_found` | No template with this name in this language. |
 | 422 | `template_not_approved` | The template is not approved yet: nothing is saved. |
 | 422 | `template_button_unknown` | A button text is not a quick reply (boutons) or a link button (si_clic) of the template. |
@@ -190,7 +193,7 @@ _JSON_
 | 422 | `agent_unavailable` | The agent does not exist in the workspace, or it is inactive. |
 | 422 | `field_unknown` | A quoted field does not exist. |
 | 422 | `file_refused` | The file could not be read, or WhatsApp does not accept it. |
-| 422 | `unsendable_target` | The scenario could not go out (for example, it opens on the team, or its form does not exist or is not published). |
+| 422 | `unsendable_target` | The scenario could not go out (for example, it opens on the team, or its form does not exist or is not published), or a quoted mailbox, email template or declared call does not exist in the workspace. |
 | 409 | `scenario_name_taken` | The name is taken: id gives the existing scenario. |
 
 > **Caution**

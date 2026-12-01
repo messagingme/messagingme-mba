@@ -12,6 +12,12 @@
  */
 export const CHAMP_MAINTENANT = 'now';
 
+/** Plafond de temps d'une exécution. Court : un contact attend la suite de son parcours. */
+export const DELAI_JS_MS = 200;
+
+/** Plafond de taille du code, en caractères. Le graphe est stocké en JSONB : une fonction n'est pas un fichier. */
+export const MAX_CODE_JS = 4000;
+
 /**
  * Un nom de paramètre JavaScript sûr, ou `null`. Le nom vient d'une clé de champ créée par le client (« mail pro »,
  * « date-naissance », « class ») : l'injecter tel quel produirait une erreur de syntaxe sur un code pourtant correct.

@@ -10,6 +10,8 @@ import {
 } from '../../web/lib/partage/message-rapide';
 import { MAX_LIGNES_EXTRACTION } from '../../web/lib/partage/extraire-json';
 import { cheminValide, LONGUEUR_CHEMIN_MAX } from '../../web/lib/partage/chemin-json';
+import { MAX_DESTINATAIRES_EMAIL } from '../../web/lib/partage/blocs';
+import { CHAMP_MAINTENANT, DELAI_JS_MS, MAX_CODE_JS } from '../../web/lib/partage/fonction-js';
 
 /**
  * LA RECETTE D'UN SCÉNARIO, CE QUE L'API ET LE MCP REÇOIVENT (spec `docs/superpowers/specs/2026-11-02-scenarios-api-design.md`).
@@ -106,9 +108,28 @@ export interface EtapeFormulaire {
 export interface LigneExtraire { chemin: string; champ: string; prendre?: 'nombre' }
 /** « Extraire du JSON » (7g-7) : lire un champ JSON et ranger des valeurs dans d'autres champs, puis continuer. */
 export interface EtapeExtraire { extraire: { source: string; lignes: LigneExtraire[] }; suite?: Etape }
+/** Un destinataire d'e-mail (7g-8) : une adresse écrite, ou le champ du contact qui porte la sienne. */
+export type DestinataireEmail = { adresse: string } | { champ: string };
+/**
+ * Un E-mail (7g-8) : le bloc « Envoi de mail » de la console. Une boîte d'envoi et un modèle de l'espace (leurs
+ * identifiants : `list_email_accounts`, `list_email_templates`), et de 1 à 3 destinataires, le premier en « À », les
+ * suivants en copie cachée. Une seule sortie : l'envoi n'attend rien, et un échec n'arrête pas le parcours.
+ */
+export interface EtapeEmail { email: { boite: string; modele: string; destinataires: DestinataireEmail[] }; suite?: Etape }
+/**
+ * Un Appel API (7g-8) : le bloc « Appel API » de la console, qui DÉSIGNE un appel déclaré dans Connecteurs API (son
+ * adresse, sa méthode, ses variables et son corps vivent là, éprouvés par « Essayer »), et le champ où ranger sa réponse
+ * (absent : l'appel pousse, sans rien ranger). Une seule sortie : un échec vide le champ, le parcours continue.
+ */
+export interface EtapeAppelApi { appel_api: { appel_id: string; champ?: string }; suite?: Etape }
+/**
+ * Une Fonction JS (7g-8) : le bloc « Fonction JS » de la console. Son code (le corps d'une fonction qui reçoit la valeur
+ * lue et rend le résultat), le champ lu (`now` : l'instant du passage) et le champ qui reçoit le résultat.
+ */
+export interface EtapeFonctionJs { fonction_js: { code: string; source: string; champ: string }; suite?: Etape }
 export type Etape =
   | EtapeTemplate | EtapeMessage | EtapeAgent | EtapeHumain | EtapeQuestion | EtapeAction | EtapeAttente | EtapeFormulaire
-  | EtapeExtraire;
+  | EtapeExtraire | EtapeEmail | EtapeAppelApi | EtapeFonctionJs;
 export interface Recette { nom: string; entree: Etape }
 
 /** Un refus, avec l'endroit exact de la recette : un appelant (souvent un modèle) doit pouvoir corriger sans deviner. */
@@ -162,6 +183,17 @@ export const BOUTON_FORMULAIRE_MAX = 30;
 /** « Extraire du JSON » (7g-7) : les lignes du bloc (`MAX_LIGNES_EXTRACTION`) et la longueur d'un chemin (`chemin-json`). */
 export const LIGNES_EXTRACTION_MAX = MAX_LIGNES_EXTRACTION;
 export const CHEMIN_EXTRACTION_MAX = LONGUEUR_CHEMIN_MAX;
+/** Un E-mail (7g-8) : ses destinataires (`MAX_DESTINATAIRES_EMAIL`, le panneau et le moteur) et une adresse (RFC 5321). */
+export const DESTINATAIRES_EMAIL_MAX = MAX_DESTINATAIRES_EMAIL;
+export const ADRESSE_EMAIL_MAX = 254;
+/**
+ * Une Fonction JS (7g-8) : son code (`MAX_CODE_JS`, le plafond du bac à sable), et la source « maintenant », l'instant du
+ * passage, que le panneau propose à côté des champs (`CHAMP_MAINTENANT`).
+ */
+export const CODE_JS_MAX = MAX_CODE_JS;
+export const SOURCE_MAINTENANT = CHAMP_MAINTENANT;
+/** Les champs qu'un destinataire d'e-mail ne vise pas : ils ne portent jamais d'adresse (`emailResolvableFields`). */
+export const CHAMPS_SANS_ADRESSE = ['name', 'wa_id'] as const;
 
 const refus = (chemin: string, message: string, code: CodeApi = 'invalid_body'): RefusRecette =>
   ({ ok: false, code, message: `${chemin} : ${message}`, chemin });
@@ -217,6 +249,13 @@ const LIGNE_EXTRAIRE = z.object({
   champ: CLE_CHAMP,
   prendre: z.enum(['valeur', 'nombre']).optional(),
 }).strict();
+const EMAIL = z.object({ boite: z.uuid(), modele: z.uuid(), destinataires: z.array(z.unknown()) }).strict();
+const DESTINATAIRE = z.union([
+  z.object({ adresse: z.string().trim().min(1).max(ADRESSE_EMAIL_MAX) }).strict(),
+  z.object({ champ: CLE_CHAMP }).strict(),
+]);
+const APPEL_API = z.object({ appel_id: z.uuid(), champ: CLE_CHAMP.optional() }).strict();
+const FONCTION_JS = z.object({ code: z.string().max(CODE_JS_MAX), source: CLE_CHAMP, champ: CLE_CHAMP }).strict();
 
 const CLES_ETAPE = {
   template: ['template', 'boutons', 'autre_reponse', 'si_echec', 'si_clic'],
@@ -228,6 +267,9 @@ const CLES_ETAPE = {
   attente: ['attente', 'suite'],
   formulaire: ['formulaire', 'si_rempli', 'autre_reponse'],
   extraire: ['extraire', 'suite'],
+  email: ['email', 'suite'],
+  appel_api: ['appel_api', 'suite'],
+  fonction_js: ['fonction_js', 'suite'],
 } as const;
 type Forme = keyof typeof CLES_ETAPE;
 
@@ -435,6 +477,39 @@ function lireExtraire(brut: unknown, chemin: string): Lu<EtapeExtraire['extraire
   return { ok: true, valeur: { source, lignes } };
 }
 
+/**
+ * Un E-mail (7g-8) : sa boîte, son modèle, et de 1 à 3 destinataires distincts, chacun une adresse valide ou un champ.
+ * L'adresse est rognée : c'est ce que le moteur envoie (`adressesDestinataires`), et la forme que la relecture redonnera.
+ */
+function lireEmail(brut: unknown, chemin: string): Lu<EtapeEmail['email']> {
+  const e = lireAvec(EMAIL, brut, chemin);
+  if (!e.ok) return e;
+  const brutes = e.valeur.destinataires;
+  if (brutes.length === 0) return refus(`${chemin}.destinataires`, 'vide : au moins un destinataire');
+  if (brutes.length > DESTINATAIRES_EMAIL_MAX) return refus(`${chemin}.destinataires`, `${DESTINATAIRES_EMAIL_MAX} destinataires au plus`);
+  const destinataires: DestinataireEmail[] = [];
+  const vus = new Set<string>();
+  for (const [i, b] of brutes.entries()) {
+    const ici = `${chemin}.destinataires[${i}]`;
+    const d = lireAvec(DESTINATAIRE, b, ici);
+    if (!d.ok) return d;
+    if ('adresse' in d.valeur && !z.email().safeParse(d.valeur.adresse).success) return refus(`${ici}.adresse`, 'une adresse e-mail invalide');
+    const cle = 'adresse' in d.valeur ? `a:${d.valeur.adresse.toLowerCase()}` : `c:${d.valeur.champ}`;
+    if (vus.has(cle)) return refus(ici, 'deux fois le même destinataire');
+    vus.add(cle);
+    destinataires.push(d.valeur);
+  }
+  return { ok: true, valeur: { boite: e.valeur.boite, modele: e.valeur.modele, destinataires } };
+}
+
+/** Une Fonction JS (7g-8) : un code qui n'est pas blanc (le moteur ne joue pas un bloc sans code), gardé tel quel. */
+function lireFonctionJs(brut: unknown, chemin: string): Lu<EtapeFonctionJs['fonction_js']> {
+  const f = lireAvec(FONCTION_JS, brut, chemin);
+  if (!f.ok) return f;
+  if (f.valeur.code.trim() === '') return refus(`${chemin}.code`, 'vide : le corps d’une fonction qui fait return');
+  return { ok: true, valeur: { code: f.valeur.code, source: f.valeur.source, champ: f.valeur.champ } };
+}
+
 /** Une opération, ses listes sans doublon : la forme rendue est celle que la relecture redonnera. */
 function operationPropre(o: z.infer<typeof OPERATION>): Operation {
   if ('retirer_etiquettes' in o) return { retirer_etiquettes: [...new Set(o.retirer_etiquettes)] };
@@ -449,7 +524,7 @@ function lireEtape(brut: unknown, chemin: string, profondeur: number, compte: Co
   const objet = brut as Record<string, unknown>;
   const formes = (Object.keys(CLES_ETAPE) as Forme[]).filter((f) => f in objet);
   if (formes.length !== 1) {
-    return refus(chemin, 'exactement une forme attendue parmi template, message, agent, humain, question, action, attente, formulaire, extraire');
+    return refus(chemin, 'exactement une forme attendue parmi template, message, agent, humain, question, action, attente, formulaire, extraire, email, appel_api, fonction_js');
   }
   const forme = formes[0]!;
   const permises: readonly string[] = CLES_ETAPE[forme];
@@ -506,6 +581,28 @@ function lireEtape(brut: unknown, chemin: string, profondeur: number, compte: Co
     const suite = lireSiPresente('suite');
     if (!suite.ok) return suite;
     return { ok: true, valeur: { extraire: x.valeur, ...(suite.valeur ? { suite: suite.valeur } : {}) } };
+  }
+  if (forme === 'email') {
+    const e = lireEmail(objet.email, `${chemin}.email`);
+    if (!e.ok) return e;
+    const suite = lireSiPresente('suite');
+    if (!suite.ok) return suite;
+    return { ok: true, valeur: { email: e.valeur, ...(suite.valeur ? { suite: suite.valeur } : {}) } };
+  }
+  if (forme === 'appel_api') {
+    const a = lireAvec(APPEL_API, objet.appel_api, `${chemin}.appel_api`);
+    if (!a.ok) return a;
+    const suite = lireSiPresente('suite');
+    if (!suite.ok) return suite;
+    const appel = { appel_id: a.valeur.appel_id, ...(a.valeur.champ !== undefined ? { champ: a.valeur.champ } : {}) };
+    return { ok: true, valeur: { appel_api: appel, ...(suite.valeur ? { suite: suite.valeur } : {}) } };
+  }
+  if (forme === 'fonction_js') {
+    const f = lireFonctionJs(objet.fonction_js, `${chemin}.fonction_js`);
+    if (!f.ok) return f;
+    const suite = lireSiPresente('suite');
+    if (!suite.ok) return suite;
+    return { ok: true, valeur: { fonction_js: f.valeur, ...(suite.valeur ? { suite: suite.valeur } : {}) } };
   }
   if (forme === 'template') {
     const t = lireAvec(TEMPLATE, objet.template, `${chemin}.template`);
@@ -579,7 +676,7 @@ export function lireRecette(brut: unknown): Lu<Recette> {
  * récursif (chaque référence doit se résoudre dans le document) : l'étape d'entrée est décrite en entier, une étape
  * imbriquée est un objet de la même forme. Les bornes sont les constantes de `lireRecette`, qui reste le seul juge.
  */
-const suiteDoc = z.record(z.string(), z.unknown()).describe('Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire.');
+const suiteDoc = z.record(z.string(), z.unknown()).describe('Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire, email, appel_api, fonction_js.');
 const brancheDoc = z.strictObject({ texte: z.string().min(1), suite: suiteDoc });
 const etapeDoc = z.union([
   z.strictObject({
@@ -676,6 +773,32 @@ const etapeDoc = z.union([
     }).describe('Reads the JSON field and stores values in other fields. A missing path, or an empty or non-JSON source, EMPTIES the target field.'),
     suite: suiteDoc.optional().describe('The step played right after.'),
   }),
+  z.strictObject({
+    email: z.strictObject({
+      boite: z.uuid().describe('A mailbox of the workspace (its id).'),
+      modele: z.uuid().describe('An email template of the workspace (its id); its {{field}} variables take the contact\'s values.'),
+      destinataires: z.array(z.union([
+        z.strictObject({ adresse: z.string().min(1).max(ADRESSE_EMAIL_MAX).describe('A written email address.') }),
+        z.strictObject({ champ: z.string().min(1).max(LONGUEUR_CHAMP_MAX).describe('A field of the contact holding an address, e.g. email; never name or wa_id.') }),
+      ])).min(1).max(DESTINATAIRES_EMAIL_MAX).describe('Distinct recipients: the first in To, the others in Bcc. An address that resolves to nothing is skipped.'),
+    }).describe('Sends the email and goes on without waiting; a failure is logged and never stops the journey. Needs the email feature of the plan.'),
+    suite: suiteDoc.optional().describe('The step played right after.'),
+  }),
+  z.strictObject({
+    appel_api: z.strictObject({
+      appel_id: z.uuid().describe('A call declared in the workspace\'s API connectors (its id): its address, method, variables and body live there.'),
+      champ: z.string().min(1).max(LONGUEUR_CHAMP_MAX).optional().describe('A field of the workspace where the answer is stored (a JSON field receives it whole). Absent: the call only sends.'),
+    }).describe('Runs the call and goes on without waiting; a failure empties the field. The variables the call declares from the contact record leave with it.'),
+    suite: suiteDoc.optional().describe('The step played right after.'),
+  }),
+  z.strictObject({
+    fonction_js: z.strictObject({
+      code: z.string().min(1).max(CODE_JS_MAX).describe('The body of a function that receives the value read and returns the result (return is required).'),
+      source: z.string().min(1).max(LONGUEUR_CHAMP_MAX).describe(`The field read, or ${SOURCE_MAINTENANT} for the date and time of the passage.`),
+      champ: z.string().min(1).max(LONGUEUR_CHAMP_MAX).describe('The field that receives the result; a failure empties it.'),
+    }).describe(`Transforms a value in a sandbox without network, in ${DELAI_JS_MS} ms at most; test_js_function tries it.`),
+    suite: suiteDoc.optional().describe('The step played right after.'),
+  }),
 ]);
 export const schemaRecetteDoc = z.strictObject({
   nom: z.string().min(1).max(NOM_SCENARIO_MAX).describe('Unique in the workspace, case-insensitive.'),
@@ -703,13 +826,15 @@ export function sousEtapes(e: Etape): Etape[] {
     ];
   }
   if ('formulaire' in e) return [...(e.si_rempli ? [e.si_rempli] : []), ...(e.autre_reponse ? [e.autre_reponse] : [])];
-  if ('action' in e || 'attente' in e || 'extraire' in e) return e.suite ? [e.suite] : [];
+  if ('action' in e || 'attente' in e || 'extraire' in e || 'email' in e || 'appel_api' in e || 'fonction_js' in e) return e.suite ? [e.suite] : [];
   return [];
 }
 
 /** Ce que la recette nomme et que le serveur doit aller lire avant de la compiler. */
 export function referencesDe(entree: Etape): {
   templates: Array<{ nom: string; langue: string }>; agents: string[]; champs: string[]; fichiers: string[]; formulaires: string[];
+  /** Les boîtes d'envoi, les modèles d'e-mail et les appels déclarés que nomment les blocs de la 7g-8. */
+  boites: string[]; modelesEmail: string[]; appels: string[];
   /** Une Attente datée : elle se juge contre l'heure et le fuseau de l'espace (`compilerAttente`). */
   attenteDatee: boolean;
 } {
@@ -718,6 +843,9 @@ export function referencesDe(entree: Etape): {
   const champs = new Set<string>();
   const fichiers = new Set<string>();
   const formulaires = new Set<string>();
+  const boites = new Set<string>();
+  const modelesEmail = new Set<string>();
+  const appels = new Set<string>();
   let attenteDatee = false;
   const visiter = (e: Etape): void => {
     if ('template' in e) {
@@ -741,11 +869,23 @@ export function referencesDe(entree: Etape): {
     } else if ('extraire' in e) {
       champs.add(e.extraire.source);
       for (const l of e.extraire.lignes) champs.add(l.champ);
+    } else if ('email' in e) {
+      boites.add(e.email.boite);
+      modelesEmail.add(e.email.modele);
+      for (const d of e.email.destinataires) if ('champ' in d) champs.add(d.champ);
+    } else if ('appel_api' in e) {
+      appels.add(e.appel_api.appel_id);
+      if (e.appel_api.champ !== undefined) champs.add(e.appel_api.champ);
+    } else if ('fonction_js' in e) {
+      if (e.fonction_js.source !== SOURCE_MAINTENANT) champs.add(e.fonction_js.source);
+      champs.add(e.fonction_js.champ);
     }
     sousEtapes(e).forEach(visiter);
   };
   visiter(entree);
-  return { templates: [...templates.values()], agents: [...agents], champs: [...champs], fichiers: [...fichiers], formulaires: [...formulaires], attenteDatee };
+  return { templates: [...templates.values()], agents: [...agents], champs: [...champs], fichiers: [...fichiers], formulaires: [...formulaires],
+    boites: [...boites], modelesEmail: [...modelesEmail], appels: [...appels], attenteDatee,
+  };
 }
 
 function canonique(v: unknown): unknown {

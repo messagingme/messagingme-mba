@@ -1173,7 +1173,11 @@ le clic d'un admin, par le oui de mise en ligne (`mises_en_ligne`) :
 `src/mise-en-ligne/envois.ts` porte leur relevé (ce qui est gardé, montré, et relu au clic), leur bouton, leur
 récapitulatif et leur exécution, rejouable sans double effet ; ils n'ont aucune branche par défaut
 (un type sans sa ligne ne compile pas, `never`, et un type inconnu est refusé par la phrase `ACTION_INCONNUE`, jamais pris
-pour une suppression). Un envoi est SEUL dans sa mise en ligne. `reprendre`, que
+pour une suppression). Un envoi est SEUL dans sa mise en ligne. La publication d'un scénario NOMME ce qui part hors de WhatsApp (B10, livraison 7g-8,
+`ceQuiPart`, `src/mise-en-ligne/ce-qui-part.ts` : chaque appel, son libellé, sa méthode, l'hôte de son système et les
+données de la fiche qu'il emporte ; chaque e-mail, sa boîte, son modèle, ses destinataires ; ce que le scénario écrit
+lui-même dans un champ qu'ils lisent ; un appel, une boîte ou un modèle supprimés), et ce qu'elle nomme entre dans
+l'empreinte relue au clic : un appel, une boîte ou un modèle changés entre la page et le clic rendent le clic `modifiee`. `reprendre`, que
 `launch_campaign` et `delete_contacts` appellent, reprend une exécution acceptée et coupée, et n'accepte JAMAIS : seule
 la route de la console accepte. Le câblage passe au oui les MÊMES objets que la console (`depsCampagnes`,
 `depsSuppression`, `depsEnvois`, `src/index.ts`). Les réponses dans une conversation ouverte (`reply_in_open_window`,
@@ -2771,6 +2775,11 @@ Les colonnes citées sont celles dont le comportement dépend. La forme complèt
   politique joue le brouillon (`lien_de_test`, `graphe: 'brouillon_fige'`) ; tous les autres types jouent
   `wf.graph`. `tests/workflow-lancements.test.ts` exécute la colonne type par type, et l'inventaire de
   `tests/workflow-graphe-fige.test.ts` tient le reste de `src/`.
+  🔴 Et ce brouillon, joué par son lien d'essai, ne fait partir ni e-mail ni appel API qu'un bloc publié À L'IDENTIQUE
+  (même id, même type, mêmes données) ne porte pas (B10, livraison 7g-8, `sansTiersNonPublies`,
+  `src/workflow/essai-tiers.ts`, au même point de passage) : un bloc neuf ou changé est vidé, traversé et nommé au
+  journal (`nonJoueEnEssai`), sans quoi un brouillon écrit par Claude sur une consigne glissée enverrait par le mot de
+  test. Un mot de test ne devient ni la phrase d'une bulle ni celle d'un lien de chaîne (`lireJetonDeTest`, refus 400).
 
 **Conversations**
 

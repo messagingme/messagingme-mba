@@ -13,6 +13,7 @@ import { choisirRepondeur, type DepsReglageRepondeur } from '../repondeur/reglag
 import type { WorkflowGraph, WorkflowNode } from '../workflow/graph';
 import type { DepsPublication } from '../workflow/modeles-de-bloc';
 import { blocsQuiRetiennentPerdus } from '../workflow/recette-graphe';
+import { ceQuiPart, type DepsCeQuiPart } from './ce-qui-part';
 import { controlesDePublication } from '../workflow/publication';
 import { publierScenario, type ScenariosAPublier } from '../workflow/publier';
 import type { WorkflowRow } from '../workflow/store.pg';
@@ -85,6 +86,11 @@ export interface DepsMisesEnLigne {
   envois: DepsEnvoisAuOui;
   audit: AuditSink;
   maintenant(): number;
+  /**
+   * Ce que les blocs d'un scénario font partir hors de WhatsApp, que la page nomme avant le clic (7g-8) : les appels
+   * déclarés de Connecteurs API, les boîtes d'envoi et les modèles d'e-mail (`depsCeQuiPart`).
+   */
+  tiers: DepsCeQuiPart;
 }
 
 const INCONNUE = 'mise en ligne introuvable dans cet espace';
@@ -169,7 +175,9 @@ async function relever(deps: DepsMisesEnLigne, tenant: string, demandes: readonl
     const controle = await controlesDePublication(gardee.graphe, wf.id, () => deps.scenarios.list(tenant, 'general'), 'general');
     if (controle !== null) return refus(422, `le scénario « ${wf.name} » ne peut pas être publié : ${controle.message}`, { code: controle.code });
     gardees.push(gardee);
-    contexte.push({ enLigne: sansPositions(wf.graph) });
+    // 🔴 Ce que la page nomme de ce qui part (relecture de la 7g-8) : relu au clic avec le reste, un appel, une boîte ou un
+    // modèle changé depuis la préparation (ses variables, sa méthode, son système) change l'empreinte, et le clic est refusé.
+    contexte.push({ enLigne: sansPositions(wf.graph), tiers: await ceQuiPart(deps.tiers, tenant, gardee.graphe) });
     publiesIci.add(wf.id);
   }
   return { ok: true, valeur: { gardees, contexte } };
@@ -285,14 +293,19 @@ async function recapitulatifDe(deps: DepsMisesEnLigne, tenant: string, gardees: 
     switch (g.type) {
       case 'publier': {
         const perdus = await contactsEnCoursPerdus(deps, tenant, g.scenario, g.graphe);
-        lignes.push(perdus === null
-          ? `Le scénario « ${g.nom} » est publié tel qu’il a été préparé (${blocs(g.graphe)}).`
-          : `Le scénario « ${g.nom} » est publié (${blocs(g.graphe)}). ${perdus}`);
+        // 🔴 Ce qui part vers un tiers se nomme au lieu du nombre de blocs (7g-8) : les appels, les e-mails, leurs données.
+        const part = await ceQuiPart(deps.tiers, tenant, g.graphe);
+        const tiers = part.length > 0 ? `il fait partir hors de WhatsApp ${part.join(' ; ')}` : null;
+        if (tiers !== null) lignes.push(`Le scénario « ${g.nom} » est publié${perdus === null ? ' tel qu’il a été préparé' : ''}, et ${tiers}.${perdus === null ? '' : ` ${perdus}`}`);
+        else if (perdus !== null) lignes.push(`Le scénario « ${g.nom} » est publié (${blocs(g.graphe)}). ${perdus}`);
+        else lignes.push(`Le scénario « ${g.nom} » est publié tel qu’il a été préparé (${blocs(g.graphe)}).`);
         break;
       }
       case 'restaurer': {
         const perdus = await contactsEnCoursPerdus(deps, tenant, g.scenario, g.graphe);
-        lignes.push(`Le scénario « ${g.nom} » revient à sa version ${g.version}, publiée le ${jour(g.publieeLe)} (${blocs(g.graphe)}).${perdus === null ? '' : ` ${perdus}`}`);
+        const part = await ceQuiPart(deps.tiers, tenant, g.graphe);
+        lignes.push(`Le scénario « ${g.nom} » revient à sa version ${g.version}, publiée le ${jour(g.publieeLe)} (${blocs(g.graphe)}).`
+          + `${part.length > 0 ? ` Il fait partir hors de WhatsApp ${part.join(' ; ')}.` : ''}${perdus === null ? '' : ` ${perdus}`}`);
         break;
       }
       case 'repondeur':

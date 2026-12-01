@@ -6758,6 +6758,21 @@ chemin pour elle. Chacun devient un outil, qui appelle la fonction du bouton de 
   venir dans la recette la condition, l'appel API,
   la fonction JS, l'e-mail et les suites des sorties d'un agent ; « Aller à », les branches qui se rejoignent et le
   carrousel restent à l'éditeur.
+- **La recette d'un scénario dit l'e-mail, l'appel API et la fonction JS** (2026-12-01, formule Pro et au-delà, comme le
+  Builder ; l'e-mail demande aussi la fonction e-mail de l'offre, comme son écran ; lot 1 du CSM virtuel, B10, livraison
+  7g-8) : Claude, comme `POST|PUT /v1/scenarios`, écrit un scénario qui envoie un e-mail (un modèle de l'espace, par une
+  de ses boîtes d'envoi, à une à trois adresses écrites ou lues sur la fiche, le premier destinataire en « À », les autres
+  en copie cachée), qui joue un appel déclaré dans Connecteurs API et range sa réponse dans un champ, et qui transforme une
+  valeur par une fonction JS. Il relit de même un scénario de la console fait de ces blocs. Un appel se désigne, il ne se
+  décrit pas : son adresse, sa méthode et ses variables restent dans Connecteurs API, où « Essayer » les éprouve, et aucune
+  adresse ne se tape dans une recette. 🔴 Ce qui part vers un tiers se montre avant le clic : écrit par Claude, un scénario
+  qui envoie un e-mail ou joue un appel s'écrit en brouillon, et c'est la page de mise en ligne qui le publie. Par l'API
+  (la clé d'une application), il se publie comme avant. Le lien d'essai d'un brouillon (le mot de test envoyé depuis un
+  téléphone) ne fait partir un e-mail ou un appel que si la version publiée porte le même bloc à l'identique : un bloc neuf
+  ou changé est sauté et nommé au journal, jamais joué (vaut aussi pour un brouillon de la console). Un mot de test ne peut
+  pas devenir la phrase d'une bulle ni d'un lien de chaîne. `simulate_scenario` nomme l'e-mail, l'appel et la fonction sans
+  jamais les jouer. Restent à venir dans la recette la condition et les suites des sorties d'un agent ; « Aller à », les
+  branches qui se rejoignent et le carrousel restent à l'éditeur.
 - **La médiathèque depuis Claude** (2026-12-01, formule Pro et au-delà, comme l'écran Paramètres > Médias) : ses fichiers,
   l'adresse publique d'une image et le stockage utilisé (`list_media`) ; un fichier déposé par son adresse publique, avec
   les contrôles de l'écran (`add_media`) ; un fichier qui ne sert plus, retiré (`delete_media`, refusé tant qu'un
@@ -6919,6 +6934,13 @@ en ligne : un clic, sur une page qui dit exactement ce qui va se passer. Rien de
 - Ensuite la page dit ce qui a été fait, action par action. Une panne peut l'interrompre : « Reprendre » repart après la
   dernière action faite, sans rien refaire. Claude lit le même état (`get_go_live`).
 - Aucun outil de Claude ne peut cliquer à votre place : seul un administrateur connecté à la console le peut.
+- La page nomme ce que le scénario fera partir hors de WhatsApp (2026-12-01, livraison 7g-8) : chaque appel API, par son
+  nom, sa méthode et le site qu'il appelle, avec les données de la fiche qu'il emporte (le numéro, un champ, le dernier
+  message du contact, un fichier reçu), et chaque e-mail, par son modèle, sa boîte d'envoi et ses destinataires (vers une
+  adresse écrite, les variables que le modèle emporte, sans son contenu). Quand le scénario écrit lui-même dans un champ
+  qu'un e-mail ou un appel lit (une valeur fixe, montrée en clair, la date, le dernier message, une fonction JS, la réponse
+  d'un appel, une extraction), la page le dit. Un appel, une boîte ou un modèle supprimé depuis se dit aussi : son bloc ne
+  fera rien. Un appel changé dans Connecteurs API entre la page et le clic rend la page périmée : le clic est refusé.
 
 **Les versions d'un scénario.** Chaque publication d'un scénario est gardée comme version, celles faites dans la console
 comprises ; déplacer un bloc n'en est pas une. Claude les liste (`list_scenario_versions`) et peut revenir à l'une

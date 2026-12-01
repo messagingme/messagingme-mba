@@ -30,6 +30,9 @@ describe('brancheHumainMuette', () => {
       champs: new Set(),
       champsJson: new Set(),
       formulaires: new Map(),
+      boitesEmail: new Set(),
+      modelesEmail: new Set(),
+      appels: new Map(),
     };
     const c = compilerRecette({ message: { texte: 'Je vous passe notre assistant.' }, suite: { agent: { agent_id: AGENT } } }, refs, null);
     if (!c.ok) throw new Error('recette attendue valide');

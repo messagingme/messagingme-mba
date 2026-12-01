@@ -15,6 +15,7 @@ import { parseGraph, type WorkflowGraph } from '../src/workflow/graph';
 const humain: Etape = { humain: {} };
 const refs = (): ReferencesResolues => ({
   templates: new Map(), agents: new Map(), champs: new Set(['besoin', 'budget', 'delai', 'ville']), champsJson: new Set(), formulaires: new Map(),
+  boitesEmail: new Set(), modelesEmail: new Set(), appels: new Map(),
 });
 
 /** Le parcours du pilote : deux questions, un menu, une relance à l'échéance, des étiquettes et l'équipe. */

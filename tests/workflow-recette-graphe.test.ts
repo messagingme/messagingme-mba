@@ -31,6 +31,9 @@ const refs = (): ReferencesResolues => ({
   champs: new Set(['prenom', 'ville']),
   champsJson: new Set(),
   formulaires: new Map(),
+  boitesEmail: new Set(),
+  modelesEmail: new Set(),
+  appels: new Map(),
 });
 
 /** La recette de référence : un template à deux réponses rapides, un message à fichier, un agent, l'équipe. */

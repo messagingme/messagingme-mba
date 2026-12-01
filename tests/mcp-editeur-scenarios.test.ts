@@ -90,6 +90,8 @@ describe('l’éditeur de scénario depuis Claude (CSM, B10, livraison 7e-1)', (
     const anciens = ['nod_by5p57_01M88XCXNDHGDRZTJWEM29F87K', 'nod_by5p57_01M88XCXNDK6CMHX9C3ZG34SQ1'];
     lignes.get(S1)!.draftGraph = { ...BROUILLON, nodes: BROUILLON.nodes.map((n, i) => ({ ...n, data: { ...n.data, code: anciens[i] } })) };
     const r = await outil('duplicate_scenario').executer(deps, T, { scenario: S1 }, CSM) as { id: string; name: string };
+    // 🔴 Relecture de la 7g-8 : la copie naît en brouillon, et son lien d'essai ne fait partir ni e-mail ni appel.
+    expect(outil('duplicate_scenario').description).toContain('without its emails and API calls (they run only once published)');
     expect(r.name).toBe('Qualification (copie)');
     expect(inseres[0]!.rayon).toBe('general');
     expect(inseres[0]!.graph.nodes.map((n) => n.id)).toEqual(['a', 'b']);

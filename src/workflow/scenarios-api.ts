@@ -61,6 +61,12 @@ export interface DepsScenariosApi {
   formulaires(tenantId: string): Promise<ReadonlyArray<{ id: string; nom: string }>>;
   /** Le fuseau de l'espace : une Attente datée se juge contre lui (`compilerAttente`). */
   fuseau(tenantId: string): Promise<string>;
+  /** Les boîtes d'envoi de l'espace (`PgEmailAccountStore.list`) : un bloc E-mail en désigne une (7g-8). */
+  boitesEmail(tenantId: string): Promise<ReadonlyArray<{ id: string }>>;
+  /** Les modèles d'e-mail de l'espace (`PgEmailTemplateStore.list`) : un bloc E-mail en désigne un (7g-8). */
+  modelesEmail(tenantId: string): Promise<ReadonlyArray<{ id: string }>>;
+  /** Les appels déclarés dans Connecteurs API, leur identifiant et leur libellé, que le bloc recopie (7g-8). */
+  appels(tenantId: string): Promise<ReadonlyArray<{ id: string; label: string }>>;
   /** La raison d'un refus du fichier, ou `null` : `verifierFichierDuBloc`, le chemin de l'envoi. */
   verifierFichier(tenantId: string, url: string): Promise<string | null>;
   /**
@@ -130,9 +136,9 @@ export const DELAI_FICHIERS_MS = 60_000;
 
 const introuvable = (): ResultatScenario<never> => echec('scenario_not_found', 'scénario introuvable dans cet espace');
 
-async function horsOffre(deps: DepsScenariosApi, tenantId: string): Promise<ResultatScenario<never> | null> {
-  if ((await deps.offres.offreDe(tenantId)).droits.fonctions.has('scenarios')) return null;
-  const corps = corpsRefusFonction('scenarios');
+async function horsOffre(deps: DepsScenariosApi, tenantId: string, fonction: Fonction = 'scenarios'): Promise<ResultatScenario<never> | null> {
+  if ((await deps.offres.offreDe(tenantId)).droits.fonctions.has(fonction)) return null;
+  const corps = corpsRefusFonction(fonction);
   return { ok: false, statut: STATUT_REFUS_OFFRE, code: corps.code, message: corps.error, details: { upgradeUrl: corps.upgradeUrl } };
 }
 
@@ -155,21 +161,45 @@ function templateResolu(t: TemplateSummary | undefined, indices: readonly Indice
   return { etat: 'non_envoyable', raison: 'sa catégorie est illisible chez Meta' };
 }
 
-/** Lit la recette, va chercher ce qu'elle nomme, vérifie ses fichiers et la compile. Rien n'est écrit. */
-async function preparer(deps: DepsScenariosApi, tenantId: string, corps: unknown, precedent: WorkflowGraph | null):
+/**
+ * Lit la recette, va chercher ce qu'elle nomme, vérifie ses fichiers et la compile. Rien n'est écrit. `publieSansClic` :
+ * l'écriture est de Claude et publie aussitôt, sans le clic d'un admin.
+ */
+async function preparer(deps: DepsScenariosApi, tenantId: string, corps: unknown, precedent: WorkflowGraph | null, publieSansClic: boolean):
   Promise<ResultatScenario<{ recette: Recette; graphe: WorkflowGraph }>> {
   const lu = lireRecette(corps);
   if (!lu.ok) return echec(lu.code, lu.message, { chemin: lu.chemin });
   const recette = lu.valeur;
   const noms = referencesDe(recette.entree);
+  /**
+   * 🔴 CE QUI PART VERS UN TIERS SE DIT AVANT LE CLIC (7g-8). Écrite par Claude, une recette qui envoie un e-mail ou joue
+   * un appel API ne se publie qu'au clic d'un admin, sur la page de mise en ligne qui les nomme (`propose_go_live`) : sans
+   * brouillon, elle partirait sans que personne les ait vus. Une clé d'API (l'application de l'intégrateur) publie comme avant.
+   */
+  if (publieSansClic && (noms.boites.length > 0 || noms.appels.length > 0)) {
+    return echec('invalid_body', 'ce scénario fait partir un e-mail ou un appel API vers un tiers : écrivez-le en brouillon (brouillon: true), sa mise en ligne (propose_go_live) les montre avant le clic d’un admin', { chemin: 'brouillon' });
+  }
+  // Chaque bloc a la fonction de ce qu'il désigne : les boîtes et les modèles vivent sous `email`, la bibliothèque des appels
+  // sous `console` (`list_connector_calls`, relecture de la 7g-8).
+  if (noms.boites.length > 0) {
+    const offre = await horsOffre(deps, tenantId, 'email');
+    if (offre) return offre;
+  }
+  if (noms.appels.length > 0) {
+    const offre = await horsOffre(deps, tenantId, 'console');
+    if (offre) return offre;
+  }
   const maintenant = deps.maintenant ?? Date.now;
-  const [templates, indices, agents, champs, formulaires, fuseau] = await Promise.all([
+  const [templates, indices, agents, champs, formulaires, fuseau, boites, modelesEmail, appels] = await Promise.all([
     noms.templates.length > 0 ? deps.templates(tenantId) : Promise.resolve([]),
     noms.templates.length > 0 ? deps.indices.listerParEspace(tenantId) : Promise.resolve([]),
     noms.agents.length > 0 ? deps.agents(tenantId) : Promise.resolve([]),
     noms.champs.length > 0 ? deps.champs(tenantId) : Promise.resolve([]),
     noms.formulaires.length > 0 ? deps.formulaires(tenantId) : Promise.resolve([]),
     noms.attenteDatee ? deps.fuseau(tenantId) : Promise.resolve(null),
+    noms.boites.length > 0 ? deps.boitesEmail(tenantId) : Promise.resolve([]),
+    noms.modelesEmail.length > 0 ? deps.modelesEmail(tenantId) : Promise.resolve([]),
+    noms.appels.length > 0 ? deps.appels(tenantId) : Promise.resolve([]),
   ]);
   const refs: ReferencesResolues = {
     templates: new Map(noms.templates.map(({ nom, langue }) => [
@@ -182,6 +212,9 @@ async function preparer(deps: DepsScenariosApi, tenantId: string, corps: unknown
     champsJson: new Set(champs.filter((c) => c.type === 'json').map((c) => c.key)),
     formulaires: new Map(formulaires.map((f) => [f.id, { nom: f.nom }])),
     ...(fuseau !== null ? { horloge: { maintenant: maintenant(), fuseau } } : {}),
+    boitesEmail: new Set(boites.map((b) => b.id)),
+    modelesEmail: new Set(modelesEmail.map((m) => m.id)),
+    appels: new Map(appels.map((a) => [a.id, { label: a.label }])),
   };
   const compile = compilerRecette(recette.entree, refs, precedent);
   if (!compile.ok) return echec(compile.code, compile.message, { chemin: compile.chemin });
@@ -241,7 +274,7 @@ export async function creerScenario(
 ): Promise<ResultatScenario<VueScenario>> {
   const offre = await horsOffre(deps, tenantId);
   if (offre) return offre;
-  const p = await preparer(deps, tenantId, corps, null);
+  const p = await preparer(deps, tenantId, corps, null, origine === 'mcp' && options.brouillon !== true);
   if (!p.ok) return p;
   if (options.brouillon === true) {
     const brouillon = await deps.scenarios.creerBrouillonParApi(tenantId, p.valeur.recette.nom, p.valeur.graphe);
@@ -281,7 +314,7 @@ export async function remplacerScenario(
   const avant = await deps.scenarios.lireParApi(tenantId, ref);
   if (!avant) return introuvable();
   if (avant.origine !== 'api') return echec('scenario_managed_in_console', 'ce scénario a été créé dans la console : seule la console le publie (Claude peut en écrire le brouillon)');
-  const p = await preparer(deps, tenantId, corps, avant.graph);
+  const p = await preparer(deps, tenantId, corps, avant.graph, origine === 'mcp');
   if (!p.ok) return p;
 
   // Le contrôle tourne SOUS LE VERROU de la ligne (`remplacerPublieParApi`) : entre la lecture d'avant et l'écriture, la
@@ -323,7 +356,7 @@ async function remplacerLeBrouillon(
 ): Promise<ResultatScenario<VueScenario>> {
   const avant = await deps.scenarios.lireParApi(tenantId, ref);
   if (!avant) return introuvable();
-  const p = await preparer(deps, tenantId, corps, versionDeTravail(avant));
+  const p = await preparer(deps, tenantId, corps, versionDeTravail(avant), false);
   if (!p.ok) return p;
   const controle = (l: LigneApi): ResultatScenario<never> | null => {
     const travail = versionDeTravail(l);

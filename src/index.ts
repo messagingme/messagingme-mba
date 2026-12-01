@@ -197,6 +197,7 @@ import { PgDeroule } from './workflow/deroule.pg';
 import { PgMisesEnLigne } from './mise-en-ligne/store.pg';
 import type { DepsEnvoisAuOui } from './mise-en-ligne/envois';
 import type { DepsMisesEnLigne } from './mise-en-ligne/mise-en-ligne';
+import { depsCeQuiPart } from './mise-en-ligne/ce-qui-part';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { fetchUrlBorne } from './lib/page-distante';
 import { signSession, signLienNumero } from './auth/token';
@@ -1717,6 +1718,10 @@ async function main(): Promise<void> {
     // Les seuls formulaires publiés, sans leur contenu (7g-7) : seul un formulaire publié se choisit dans le bloc.
     formulaires: (tenant) => flowStore.listPublies(tenant),
     fuseau: async (tenant) => (await settingsStore.horairesEffectifs(tenant)).timezone,
+    // Les MÊMES dépôts que les écrans SMTP email, Modèles d'email et Connecteurs API, que le panneau de chaque bloc liste (7g-8).
+    boitesEmail: (tenant) => emailAccounts.list(tenant),
+    modelesEmail: (tenant) => emailTemplates.list(tenant),
+    appels: (tenant) => agentRequetes.libelles(tenant),
     verifierFichier: (tenant, url) => verifierFichierDuBloc(
       { lireFichier: (t, code) => rcsMediaStore.lireDeLEspace(t, code), telecharger: telechargerEnteteProduction }, tenant, url),
     places: placesDeTelechargement,
@@ -2441,6 +2446,9 @@ async function main(): Promise<void> {
     },
     audit: auditSink,
     maintenant: () => Date.now(),
+    // Ce que les blocs d'un scénario font partir hors de WhatsApp, nommé avant le clic (7g-8) : les MÊMES dépôts que
+    // Connecteurs API et SMTP email, passés entiers.
+    tiers: depsCeQuiPart({ requetes: agentRequetes, sources: agentSources, boites: emailAccounts, modeles: emailTemplates }),
   };
 
   // Cockpit (lot 2) : UN lecteur, partagé par l'écran et la veille de Santé (lot 4), donc un seul cache. Sans jeton,

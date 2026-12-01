@@ -84,4 +84,23 @@ describe.skipIf(!url)('les scénarios qui désignent une requête (Postgres)', (
     expect(await requetes.scenariosQuiUtilisent(tenantId, seule)).toEqual([]);
     expect((await requetes.lister(tenantId)).find((r) => r.id === seule)!.scenarios).toEqual([]);
   });
+
+  it('🔴 une publication PROGRAMMÉE compte aussi : elle part sans nouveau clic (relecture de la 7g-8)', async () => {
+    const programmee = (await requetes.creer(tenantId, {
+      sourceId, label: 'Programmée', methode: 'GET', chemin: '/x', parametres: [], entetes: [], corps: { mode: 'aucun' },
+      variables: [], outputPaths: [], valeursTest: {},
+    })).id;
+    await pool.query(
+      'insert into workflows (tenant_id, name, graph, programmed_graph) values ($1, $2, $3::jsonb, $4::jsonb)',
+      [tenantId, 'En attente de ses modèles', JSON.stringify({ nodes: [], edges: [] }), graphe(programmee)],
+    );
+    expect(await requetes.scenariosQuiUtilisent(tenantId, programmee)).toEqual(['En attente de ses modèles']);
+  });
+
+  it('les libellés : l’identifiant et le nom des appels de L’ESPACE, sans balayer les graphes (relecture de la 7g-8)', async () => {
+    const libelles = await requetes.libelles(tenantId);
+    expect(libelles.every((l) => Object.keys(l).sort().join(',') === 'id,label')).toBe(true);
+    expect(libelles.map((l) => l.label)).toEqual(expect.arrayContaining(['Visée', 'Autre', 'Seule']));
+    expect(await requetes.libelles(autreTenantId)).toEqual([]);
+  });
 });

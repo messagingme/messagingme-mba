@@ -2,7 +2,9 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { creerScenario, lireScenario, remplacerScenario, supprimerScenario } from '../src/workflow/scenarios-api';
 import type { WorkflowGraph } from '../src/workflow/graph';
-import { AGENT, FORMULAIRE_BROUILLON, FORMULAIRE_PUBLIE, TENANT, depsScenarios as deps, recette, tpl } from './aide/scenarios-api';
+import {
+  AGENT, APPEL, BOITE, FORMULAIRE_BROUILLON, FORMULAIRE_PUBLIE, MODELE_EMAIL, TENANT, depsScenarios as deps, recette, tpl,
+} from './aide/scenarios-api';
 import type { TemplateSummary } from '../src/meta/templates';
 
 /**
@@ -385,5 +387,89 @@ describe('les blocs de la 7g-7 par le service', () => {
     expect(source.match(/formulaires: \(tenant\) => flowStore\.listPublies\(tenant\),/g)).toHaveLength(1);
     expect(source.match(/fuseau: async \(tenant\) => \(await settingsStore\.horairesEffectifs\(tenant\)\)\.timezone,/g)).toHaveLength(1);
     expect(source.match(/champs: async \(tenant\) => \(await fieldStore\.list\(tenant\)\)\.map\(\(f\) => \(\{ key: f\.key, type: f\.type \}\)\),/g)).toHaveLength(1);
+  });
+});
+
+/**
+ * LES BLOCS DE LA 7G-8 PAR LE SERVICE (B10) : la boîte d'envoi, le modèle d'e-mail et l'appel qu'ils désignent se lisent dans
+ * l'espace du jeton, seulement quand la recette les nomme ; un E-mail a la fonction e-mail de l'offre ; et, écrite par
+ * Claude, une recette qui fait partir quelque chose vers un tiers ne se publie qu'au clic d'un admin.
+ */
+describe('les blocs de la 7g-8 par le service', () => {
+  const avec = (suite: unknown) => recette({
+    template: { nom: 'relance', langue: 'fr' },
+    boutons: [{ texte: 'Oui', suite }, { texte: 'Non', suite: { humain: {} } }],
+  });
+  const email = { email: { boite: BOITE, modele: MODELE_EMAIL, destinataires: [{ champ: 'email' }] }, suite: { humain: {} } };
+  const appel = { appel_api: { appel_id: APPEL, champ: 'statut' }, suite: { humain: {} } };
+  const fonction = { fonction_js: { code: 'return valeur.trim();', source: 'prenom', champ: 'statut' }, suite: { humain: {} } };
+
+  it('la boîte, le modèle et l’appel se lisent dans l’espace du jeton, et seulement quand un bloc les nomme', async () => {
+    const x = deps();
+    const r = await creerScenario(x.d, TENANT, avec({ ...email, suite: appel }), 'api');
+    if (!r.ok) throw new Error(r.message);
+    for (const f of [x.boitesEmail, x.modelesEmail, x.appels]) expect(f).toHaveBeenCalledWith(TENANT);
+    const g = x.store.lignes.get(r.valeur.id)!.graph;
+    expect(g.nodes.find((n) => n.type === 'http')!.data).toEqual(expect.objectContaining({ requestId: APPEL, requeteLabel: 'Chercher une commande', champCible: 'statut' }));
+    const sans = deps();
+    expect((await creerScenario(sans.d, TENANT, avec(fonction), 'mcp')).ok).toBe(true);
+    for (const f of [sans.boitesEmail, sans.modelesEmail, sans.appels]) expect(f).not.toHaveBeenCalled();
+  });
+
+  it('🔴 un E-mail demande la fonction e-mail de l’offre : sans elle, 402, rien ne se lit ni ne s’enregistre', async () => {
+    const x = deps({ offres: { offreDe: async () => ({ droits: { fonctions: new Set(['scenarios']) } }) as never } });
+    expect(await creerScenario(x.d, TENANT, avec(email), 'api')).toMatchObject({ ok: false, statut: 402, code: 'plan_feature_unavailable' });
+    expect(x.boitesEmail).not.toHaveBeenCalled();
+    expect(x.store.creerPublieParApi).not.toHaveBeenCalled();
+    // Un Appel API a la fonction de la bibliothèque des appels qu'il désigne, `console` (relecture de la 7g-8) : sans elle, 402.
+    expect(await creerScenario(x.d, TENANT, avec(appel), 'api')).toMatchObject({ ok: false, statut: 402, code: 'plan_feature_unavailable' });
+    expect(x.appels).not.toHaveBeenCalled();
+    const avecConsole = deps({ offres: { offreDe: async () => ({ droits: { fonctions: new Set(['scenarios', 'console']) } }) as never } });
+    expect((await creerScenario(avecConsole.d, TENANT, avec(appel), 'api')).ok).toBe(true);
+  });
+
+  it('une boîte, un modèle ou un appel d’un autre espace : 422, rien n’est enregistré', async () => {
+    const inconnu = '99999999-1111-4222-8333-444444444444';
+    const cas: Array<[unknown, string]> = [
+      [{ ...email, email: { ...email.email, boite: inconnu } }, 'entree.boutons[0].suite.email.boite'],
+      [{ ...email, email: { ...email.email, modele: inconnu } }, 'entree.boutons[0].suite.email.modele'],
+      [{ ...appel, appel_api: { appel_id: inconnu } }, 'entree.boutons[0].suite.appel_api.appel_id'],
+    ];
+    for (const [suite, chemin] of cas) {
+      const { d, store } = deps();
+      expect(await creerScenario(d, TENANT, avec(suite), 'api'), chemin).toMatchObject({ ok: false, statut: 422, code: 'unsendable_target', details: { chemin } });
+      expect(store.creerPublieParApi).not.toHaveBeenCalled();
+    }
+  });
+
+  it('🔴 écrite par Claude, une recette qui envoie un e-mail ou joue un appel se publie au clic : sans brouillon, refusée avant toute lecture', async () => {
+    for (const suite of [email, appel]) {
+      const x = deps();
+      expect(await creerScenario(x.d, TENANT, avec(suite), 'mcp')).toMatchObject({ ok: false, statut: 400, code: 'invalid_body', details: { chemin: 'brouillon' } });
+      expect(x.store.creerPublieParApi).not.toHaveBeenCalled();
+      expect(x.boitesEmail).not.toHaveBeenCalled();
+      expect(x.appels).not.toHaveBeenCalled();
+      // En brouillon, elle s'écrit : sa mise en ligne la montrera.
+      expect((await creerScenario(x.d, TENANT, avec(suite), 'mcp', undefined, { brouillon: true })).ok).toBe(true);
+      // Par l'API (l'application de l'intégrateur), elle se publie comme avant.
+      expect((await creerScenario(x.d, TENANT, { ...avec(suite), nom: 'Par la clé' }, 'api')).ok).toBe(true);
+    }
+  });
+
+  it('🔴 le remplacement aussi : Claude ne republie pas sans clic un scénario qui envoie un e-mail', async () => {
+    const x = deps();
+    const cree = await creerScenario(x.d, TENANT, recette(), 'api');
+    if (!cree.ok) throw new Error(cree.message);
+    expect(await remplacerScenario(x.d, TENANT, cree.valeur.id, avec(email), cree.valeur.empreinte ?? undefined, 'mcp'))
+      .toMatchObject({ ok: false, statut: 400, code: 'invalid_body', details: { chemin: 'brouillon' } });
+    expect((await remplacerScenario(x.d, TENANT, cree.valeur.id, avec(email), cree.valeur.empreinte ?? undefined, 'mcp', undefined, { brouillon: true })).ok).toBe(true);
+  });
+
+  it('🔴 le câblage de production : les MÊMES dépôts que les écrans SMTP email, Modèles d’email et Connecteurs API', () => {
+    const source = readFileSync(new URL('../src/index.ts', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+    expect(source.match(/boitesEmail: \(tenant\) => emailAccounts\.list\(tenant\),/g)).toHaveLength(1);
+    expect(source.match(/modelesEmail: \(tenant\) => emailTemplates\.list\(tenant\),/g)).toHaveLength(1);
+    // Une lecture légère de l'identifiant et du libellé, jamais le balayage des graphes de `lister` (relecture de la 7g-8).
+    expect(source.match(/appels: \(tenant\) => agentRequetes\.libelles\(tenant\),/g)).toHaveLength(1);
   });
 });

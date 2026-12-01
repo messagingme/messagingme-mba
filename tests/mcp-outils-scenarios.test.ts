@@ -4,7 +4,8 @@ import { OUTILS, outilsPour, RefusOutil, type DepsMcp } from '../src/mcp/outils'
 import { OUTILS_MCP } from '../web/lib/mcp-outils';
 import { creerScenario, type VueScenario } from '../src/workflow/scenarios-api';
 import {
-  ATTENTE_MAX_JOURS, BOUTON_FORMULAIRE_MAX, BOUTON_MENU_MAX, CHEMIN_EXTRACTION_MAX, DESCRIPTION_LIGNE_MAX, ECHEANCE_MAX_JOURS,
+  ADRESSE_EMAIL_MAX, ATTENTE_MAX_JOURS, BOUTON_FORMULAIRE_MAX, BOUTON_MENU_MAX, CHEMIN_EXTRACTION_MAX, CODE_JS_MAX, DESCRIPTION_LIGNE_MAX,
+  DESTINATAIRES_EMAIL_MAX, ECHEANCE_MAX_JOURS, SOURCE_MAINTENANT,
   ETIQUETTE_MAX, LIGNES_EXTRACTION_MAX, LIGNES_MENU_MAX, LISTE_OPERATION_MAX, LONGUEUR_CHAMP_MAX, LONGUEUR_URL_FICHIER_MAX,
   MAX_BOUTONS_TEMPLATE, MAX_FICHIERS_RECETTE, MAX_TEXTE_BOUTON_TEMPLATE, NOM_SCENARIO_MAX, OPERATIONS_MAX, PROFONDEUR_MAX_RECETTE,
   REMPLIR_AVEC, SECONDES_ATTENTE_MAX, TEXTE_FORMULAIRE_MAX, TEXTE_QUESTION_MAX, TITRE_LIGNE_MAX, UNITES_ATTENTE, UNITES_ECHEANCE,
@@ -15,7 +16,7 @@ import { SORTIE_MAX } from '../src/workflow/simulation';
 import {
   MAX_REPONSES_RAPIDES, MAX_TEXTE_REPONSE_RAPIDE, TEXTE_MAX_AVEC_FICHIER_OU_BOUTON, TEXTE_MAX_SIMPLE,
 } from '../web/lib/partage/message-rapide';
-import { TENANT, depsScenarios, recette } from './aide/scenarios-api';
+import { BOITE, MODELE_EMAIL, TENANT, depsScenarios, recette } from './aide/scenarios-api';
 import { SCENARIO_ID, monterOuiIndividuel } from './aide/oui-individuel';
 
 /**
@@ -56,6 +57,22 @@ describe('les outils MCP des scénarios', () => {
     expect(parMcp.journal).toHaveBeenCalledWith(TENANT, 'workflow.published', vue.id, expect.objectContaining({ origine: 'mcp' }), { userId: 'u1', acces: null });
   });
 
+  it('🔴 un e-mail ou un appel API : sans brouillon, l’outil refuse et dit pourquoi ; en brouillon, il écrit (7g-8)', async () => {
+    const { deps, store } = monter();
+    const avecEmail = recette({
+      template: { nom: 'relance', langue: 'fr' },
+      boutons: [{ texte: 'Oui', suite: { email: { boite: BOITE, modele: MODELE_EMAIL, destinataires: [{ adresse: 'ventes@boutique.fr' }] } } }, { texte: 'Non', suite: { humain: {} } }],
+    });
+    await expect(outil('create_scenario').executer(deps, TENANT, avecEmail, MOI)).rejects.toThrow(/brouillon.*propose_go_live/);
+    expect(store.creerPublieParApi).not.toHaveBeenCalled();
+    const brouillon = await outil('create_scenario').executer(deps, TENANT, { ...avecEmail, brouillon: true }, MOI) as { publie: boolean };
+    expect(brouillon.publie).toBe(false);
+    expect(outil('create_scenario').description).toContain('A recipe with an email or appel_api step is refused without brouillon');
+    // 🔴 Relecture de la 7g-8 : la promesse dit vrai. Le lien d'essai d'un brouillon ne fait partir aucun e-mail ni appel neuf.
+    expect(outil('create_scenario').description).toContain('without sending its emails nor running its API calls unless the published version has the very same block');
+    expect(outil('get_scenario_test_link').description).toContain('runs only if the published version has the very same step; otherwise it is skipped and logged');
+  });
+
   it('un refus du service devient un refus lisible, avec son chemin', async () => {
     const { deps } = monter();
     await expect(outil('create_scenario').executer(deps, TENANT, { nom: 'x', entree: {} }, MOI)).rejects.toThrow(RefusOutil);
@@ -86,6 +103,8 @@ describe('les outils MCP des scénarios', () => {
       ETIQUETTE_MAX, VALEUR_CHAMP_RECETTE_MAX, LISTE_OPERATION_MAX,
       // L'Attente, le Formulaire et « Extraire du JSON » (B10, livraison 7g-7).
       SECONDES_ATTENTE_MAX, ATTENTE_MAX_JOURS, TEXTE_FORMULAIRE_MAX, BOUTON_FORMULAIRE_MAX, LIGNES_EXTRACTION_MAX, CHEMIN_EXTRACTION_MAX,
+      // L'E-mail, l'Appel API et la Fonction JS (B10, livraison 7g-8).
+      DESTINATAIRES_EMAIL_MAX, ADRESSE_EMAIL_MAX, CODE_JS_MAX,
     ]) expect(annonce, String(borne)).toMatch(new RegExp(`(^|[^0-9])${borne}([^0-9]|$)`));
     for (const mot of [
       'https', 'template', 'message', 'agent', 'humain', 'boutons', 'reponses', 'autre_reponse', 'suite', 'fichier',
@@ -94,6 +113,9 @@ describe('les outils MCP des scénarios', () => {
       // 7g-7.
       'si_echec', 'si_clic', 'remplir_avec', ...REMPLIR_AVEC, 'attente', 'date', 'heures_ouvrees', ...UNITES_ATTENTE, 'formulaire',
       'formulaire_id', 'si_rempli', 'extraire', 'source', 'lignes', 'chemin', 'prendre', 'nombre', 'list_whatsapp_forms',
+      // 7g-8.
+      'email', 'boite', 'modele', 'destinataires', 'adresse', 'list_email_accounts', 'list_email_templates', 'appel_api', 'appel_id',
+      'list_connector_calls', 'fonction_js', 'code', SOURCE_MAINTENANT, 'test_js_function',
     ]) {
       expect(annonce, mot).toContain(mot);
     }
@@ -120,6 +142,9 @@ describe('les outils MCP des scénarios', () => {
     const quoi = OUTILS_MCP.find((o) => o.nom === 'create_scenario')!.quoi;
     expect(quoi[0]).toContain('attentes, formulaires WhatsApp, valeurs tirées d’un champ JSON');
     expect(quoi[1]).toContain('waits, WhatsApp forms, values taken from a JSON field');
+    // 7g-8 : l'e-mail, l'appel API et la fonction JS.
+    expect(quoi[0]).toContain('e-mails, appels API, fonctions JS');
+    expect(quoi[1]).toContain('emails, API calls, JS functions');
   });
 });
 

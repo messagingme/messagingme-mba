@@ -17,6 +17,7 @@ import {
 import type { IssueAcceptation, LigneMiseEnLigne, Reclamation } from '../src/mise-en-ligne/store.pg';
 import { envoisAuOuiInertes, modelesDeBlocInertes } from './routes-inertes';
 import { RECAPITULATIF_EFFACE, type DepsEnvoisAuOui } from '../src/mise-en-ligne/envois';
+import type { AppelNomme } from '../src/mise-en-ligne/ce-qui-part';
 
 /**
  * Ce que la base rend d'une colonne jsonb : un aller-retour JSON, pas une copie d'objet. Un membre `undefined` disparaît,
@@ -35,6 +36,10 @@ export const bloc = (id: string, texte: string, x = 0): WorkflowNode => ({ id, t
 export const graphe = (...nodes: WorkflowNode[]): WorkflowGraph => ({ nodes, edges: [] });
 export const V1 = graphe(bloc('a', 'Bonjour'));
 export const BROUILLON = graphe(bloc('a', 'Bonjour'), bloc('b', 'Votre besoin ?'));
+/** Un appel déclaré, une boîte d'envoi et un modèle d'e-mail de l'espace (7g-8). */
+export const APPEL_DECLARE = '0a0a0a0a-1111-4222-8333-444444444444';
+export const BOITE_EMAIL = '0b0b0b0b-1111-4222-8333-444444444444';
+export const MODELE_EMAIL = '0e0e0e0e-1111-4222-8333-444444444444';
 
 export const ligne = (id: string, name: string, graph: WorkflowGraph, draftGraph: WorkflowGraph | null, over: Partial<WorkflowRow> = {}): WorkflowRow => ({
   id, tenantId: T, name, rayon: 'general', graph, draftGraph, createdAt: '2026-11-01T00:00:00.000Z', updatedAt: '2026-11-01T00:00:00.000Z', ...over,
@@ -210,6 +215,24 @@ export function monter(o: { offre?: Offre; publication?: Partial<DepsPublication
     adresses: { lire: async () => null, lister: async () => [] },
   };
   const audit: Array<{ action: string; userId: string | null; detail?: Record<string, unknown> }> = [];
+  /** Ce que les blocs font partir hors de WhatsApp (7g-8) : un appel, une boîte et un modèle connus, chaque lecture comptée. */
+  const lecturesTiers: string[] = [];
+  /** Ce que Connecteurs API rend de l'appel déclaré : modifiable en cours de test (un appel changé entre la préparation et le clic). */
+  const appelDeclare = { valeur: { label: 'Chercher une commande', methode: 'GET', hote: 'api.boutique.fr', donnees: [{ libelle: '« numéro du contact »', champ: null }, { libelle: 'le champ « commande » du contact', champ: 'commande' }] } as AppelNomme };
+  const tiers: DepsMisesEnLigne['tiers'] = {
+    appel: async (t, id) => {
+      lecturesTiers.push(`appel:${t}:${id}`);
+      return id === APPEL_DECLARE ? structuredClone(appelDeclare.valeur) : null;
+    },
+    boite: async (t, id) => {
+      lecturesTiers.push(`boite:${t}:${id}`);
+      return id === BOITE_EMAIL ? { adresse: 'contact@boutique.fr' } : null;
+    },
+    modeleEmail: async (t, id) => {
+      lecturesTiers.push(`modele:${t}:${id}`);
+      return id === MODELE_EMAIL ? { nom: 'Confirmation', cles: ['prenom'] } : null;
+    },
+  };
   const deps: DepsMisesEnLigne = {
     store,
     scenarios,
@@ -222,11 +245,12 @@ export function monter(o: { offre?: Offre; publication?: Partial<DepsPublication
     envois: o.envois ?? envoisAuOuiInertes,
     audit: async (_t, actor, action, _cible, detail) => { audit.push({ action, userId: actor.userId, ...(detail ? { detail } : {}) }); },
     maintenant: () => horloge.now,
+    tiers,
   };
   const ajouterVersion = (wf: string, numero: number, g: WorkflowGraph): void => {
     versions.set(`${T}:${wf}:${numero}`, { numero, publieeLe: '2026-11-20T09:00:00.000Z', blocs: g.nodes.length, graph: g });
   };
-  return { deps, store, rows, publies, reglage, reglagesEcrits, audit, horloge, ajouterVersion, offre };
+  return { deps, store, rows, publies, reglage, reglagesEcrits, audit, horloge, ajouterVersion, offre, lecturesTiers, appelDeclare };
 }
 
 export const ACTIVER: DemandeAction[] = [{ type: 'repondeur', scenario: WF }, { type: 'publier', scenario: WF }];

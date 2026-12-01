@@ -3,6 +3,7 @@ import type { StartOutcome, WorkflowExecutor } from './executor';
 import { grapheEditable, type WorkflowRow } from './store.pg';
 import { RAYONS, type Rayon } from './rayon';
 import { blocDesigne } from './test-token';
+import { RAISON_NON_JOUE, sansTiersNonPublies } from './essai-tiers';
 import type { SourceOffres } from '../offres/offre.pg';
 import type { EvenementDuParcours } from './evenement';
 
@@ -590,7 +591,17 @@ export function creerLancements(deps: DepsLancements): Lancements {
     }
     const wf = await deps.scenarios.getById(demande.workflowId, demande.tenantId);
     if (!wf || !rayonAdmis(demande.type, wf.rayon)) return null;
-    const graphe = POLITIQUE_DE_LANCEMENT[demande.type].graphe === 'brouillon_fige' ? grapheEditable(wf) : wf.graph;
+    // 🔴 Un essai ne fait partir aucun e-mail ni appel que la version publiée ne fasse déjà (`sansTiersNonPublies`) : son mot
+    // de test circule, et rejouerait sinon ce que personne n'a publié.
+    let graphe = wf.graph;
+    if (POLITIQUE_DE_LANCEMENT[demande.type].graphe === 'brouillon_fige') {
+      const essai = sansTiersNonPublies(grapheEditable(wf), wf.graph);
+      graphe = essai.graphe;
+      if (essai.retenus.length > 0) {
+        // eslint-disable-next-line no-console
+        console.log(`workflow ${demande.workflowId}: lien d’essai, ${essai.retenus.length} bloc(s) e-mail ou appel API ${RAISON_NON_JOUE} (${essai.retenus.map((n) => n.id).join(', ')})`);
+      }
+    }
     // La campagne connaît la fiche ; ailleurs, le contact existe déjà (l'entrant l'a créé juste avant, ou
     // l'opérateur le regarde) et on relie le parcours à elle.
     const contactId = demande.type === 'campagne_scenario' || demande.type === 'workflow_hubspot' || demande.type === 'campagne_bloc'

@@ -21,7 +21,8 @@ import { MAX_NODES } from '../workflow/graph';
 import { SORTIE_MAX, simulerParcours, type ContactFictif, type ReponseSimulee } from '../workflow/simulation';
 import { ECRANS, LISTES, lire } from './ecran';
 import {
-  ATTENTE_MAX_JOURS, BOUTON_FORMULAIRE_MAX, BOUTON_MENU_MAX, CHEMIN_EXTRACTION_MAX, DESCRIPTION_LIGNE_MAX, ECHEANCE_MAX_JOURS,
+  ADRESSE_EMAIL_MAX, ATTENTE_MAX_JOURS, BOUTON_FORMULAIRE_MAX, BOUTON_MENU_MAX, CHEMIN_EXTRACTION_MAX, CODE_JS_MAX,
+  DESCRIPTION_LIGNE_MAX, DESTINATAIRES_EMAIL_MAX, ECHEANCE_MAX_JOURS, SOURCE_MAINTENANT,
   ETIQUETTE_MAX, LIGNES_EXTRACTION_MAX, LIGNES_MENU_MAX, LISTE_OPERATION_MAX, LONGUEUR_CHAMP_MAX, LONGUEUR_URL_FICHIER_MAX,
   MAX_BOUTONS_TEMPLATE, MAX_FICHIERS_RECETTE, MAX_TEXTE_BOUTON_TEMPLATE, NOM_SCENARIO_MAX, OPERATIONS_MAX, PROFONDEUR_MAX_RECETTE,
   REMPLIR_AVEC, SECONDES_ATTENTE_MAX, TEXTE_FORMULAIRE_MAX, TEXTE_QUESTION_MAX, TITRE_LIGNE_MAX, UNITES_ATTENTE, UNITES_ECHEANCE,
@@ -163,6 +164,16 @@ const FORME_ETAPE = 'A step is an object with EXACTLY ONE of these forms. '
   + `"prendre"? }, "chemin" made of keys and ranks (order.status, items[0].name, items[-1] for the last; ${CHEMIN_EXTRACTION_MAX} `
   + 'characters; "" for the whole JSON), "champ" the field that receives it, "prendre": "valeur" (default) or "nombre" (the '
   + 'number of items of the list found). A missing path, or an empty or non-JSON source, EMPTIES the target field. '
+  + '(10) { "email": { "boite", "modele", "destinataires" }, "suite"? }: sends an email of the workspace: "boite" a mailbox id '
+  + `(list_email_accounts), "modele" an email template id (list_email_templates), "destinataires" 1 to ${DESTINATAIRES_EMAIL_MAX} distinct `
+  + `{ "adresse": a written address (${ADRESSE_EMAIL_MAX} characters) } or { "champ": a contact field holding one, e.g. email, never name or `
+  + 'wa_id }, the first in To, the others in Bcc. It goes on without waiting; a failure never stops the journey. Needs the email '
+  + 'feature of the plan. (11) { "appel_api": { "appel_id", "champ"? }, "suite"? }: runs a call declared in the API connectors '
+  + '(list_connector_calls, its id), whose address, method, variables and body live there; "champ" stores its answer (a JSON '
+  + 'field receives it whole; absent, the call only sends). It goes on without waiting; a failure empties the field. (12) '
+  + `{ "fonction_js": { "code", "source", "champ" }, "suite"? }: "code" (${CODE_JS_MAX} characters) is the body of a function that `
+  + `receives the value of "source" (a field, or "${SOURCE_MAINTENANT}" for the date and time of the passage) and returns the result, `
+  + 'stored in "champ"; a failure empties it. test_js_function tries the code. '
   + `At most ${PROFONDEUR_MAX_RECETTE} steps deep, ${MAX_NODES} steps and ${MAX_FICHIERS_RECETTE} distinct files.`;
 
 const RECETTE: Record<'nom' | 'entree', ProprieteEntree> = {
@@ -183,14 +194,17 @@ const PUBLIE = 'Without brouillon, the write PUBLISHES at once: a published scen
   + 'agent tool that targets it (a block, a launch, a chained step) starts it. Publishing a new version withdraws the '
   + 'autonomy of such tools that acted on their own: nobody saw this version, the result names them, and giving it back '
   + 'stays a click in the console. '
-  + 'With brouillon: true, only the DRAFT is written and nothing can start it: propose_go_live (action "publier") then '
+  + 'With brouillon: true, only the DRAFT is written and only its test link plays it (get_scenario_test_link), without '
+  + 'sending its emails nor running its API calls unless the published version has the very same block: propose_go_live (action "publier") then '
   + 'shows it to an administrator, whose click publishes it. Prepare every change for a person that way. '
+  + 'A recipe with an email or appel_api step is refused without brouillon: the page of propose_go_live names the emails '
+  + 'and calls it makes, and the contact data they take, before the click. '
   + 'A rule added to an AI agent after the write is not wired: it goes to the team until the scenario is replaced.';
 
 /** `brouillon` (lot 1 du CSM virtuel, B4) : n'écrire que la version de travail. Absent ou faux : l'écriture publie. */
 const BROUILLON: ProprieteEntree = {
   type: 'boolean',
-  description: 'true: write the DRAFT only (nothing published, nothing starts it; propose_go_live publishes it on an '
+  description: 'true: write the DRAFT only (nothing published; only its test link plays it, without its new emails and API calls; propose_go_live publishes it on an '
     + 'administrator\'s click). Absent or false: the write publishes at once.',
 };
 
@@ -315,7 +329,7 @@ export const OUTILS_SCENARIOS: OutilMcp[] = [
       + 'starts with a message; started by a template, it is held as not having written until its first answer (the window '
       + 'stays closed). A wait or a delay of 24 hours or more without a reply closes the WhatsApp window, as in production, and '
       + 'a link tap does not reopen it: a message sent after it, window closed, is refused by Meta, and its choices are not '
-      + 'offered. An API call or a JS function is named, not run: '
+      + 'offered. An email, an API call or a JS function is named in non_joue, never sent nor run: '
       + 'the field it would fill keeps the contact\'s starting value, so give one in contact.champs to try a branch. Not '
       + 'simulated, so said here: the answers of a sent-back form (the fields it fills keep their starting value), a file '
       + 'sent to a Question, the space\'s business '
@@ -390,7 +404,8 @@ export const OUTILS_SCENARIOS: OutilMcp[] = [
     description: 'The test link of a scenario, as in the console: a WhatsApp link to the workspace number with a test word '
       + 'already typed (mot). Whoever sends that word from their own phone goes through the scenario as its draft stands '
       + 'now (its published version when it has no draft), without it going live: the way to try a draft from a phone '
-      + 'before propose_go_live. The word stays the same for the scenario. lien and numero are null while no number is '
+      + 'before propose_go_live. An email or API call step of the draft runs only if the published version has the very same '
+      + 'step; otherwise it is skipped and logged. The word stays the same for the scenario. lien and numero are null while no number is '
       + 'connected. When Meta\'s agent answers everyone in this workspace, it also replies to the test word: the tester '
       + 'then sees two voices.',
     // Le premier appel pose le jeton, puis le rend tel quel (comme le POST de la console) : une valeur stable du scénario,

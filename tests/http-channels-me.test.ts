@@ -386,6 +386,22 @@ describe('Channels Me : les liens de chaine', () => {
     await server.close();
   });
 
+  it('🔴 relecture de la 7g-8 : le mot de test d un scenario n est jamais la phrase d un lien (400), et rien n est ecrit', async () => {
+    // Chaque abonne qui appuierait enverrait le mot de test, et rejouerait le brouillon du scenario.
+    const { server, cap } = app();
+    for (const phrase of ['test-ab12cd34', 'Test-AB12CD34.tpl']) {
+      const res = await server.inject({
+        method: 'POST', url: '/tenants/t1/channels-me/links', ...h(adminTok),
+        payload: { workflowId: WF_ID, phrase },
+      });
+      expect(res.statusCode, phrase).toBe(400);
+      expect(res.json().error).toContain('mot de test');
+    }
+    expect(cap.automations).toEqual([]);
+    expect(cap.liens).toEqual([]);
+    await server.close();
+  });
+
   it('🔴 le conflit est une INCLUSION, pas une egalite (le vrai cas de collision en mode contains)', async () => {
     // « Je veux le guide » et « Je veux le guide 2026 » sont deux phrases DIFFERENTES : une garde qui teste
     // l egalite les accepte toutes les deux. Or l abonne qui appuie sur le second bouton envoie un texte qui

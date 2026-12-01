@@ -134,6 +134,10 @@ describe('referencesDe', () => {
       fichiers: ['https://exemple.fr/brochure.pdf'],
       // Les formulaires WhatsApp qu'un bloc Formulaire envoie (7g-7) : aucun ici.
       formulaires: [],
+      // Les boîtes, les modèles d'e-mail et les appels des blocs de la 7g-8 : aucun ici.
+      boites: [],
+      modelesEmail: [],
+      appels: [],
       attenteDatee: false,
     });
   });

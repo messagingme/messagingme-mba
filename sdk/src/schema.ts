@@ -4099,7 +4099,7 @@ export interface operations {
                         /** @description One branch per QUICK_REPLY button of the template, named by its exact text; every quick reply needs one. */
                         boutons?: {
                             texte: string;
-                            /** @description Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire. */
+                            /** @description Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire, email, appel_api, fonction_js. */
                             suite: {
                                 [key: string]: unknown;
                             };
@@ -4115,7 +4115,7 @@ export interface operations {
                         /** @description The contact tapped a LINK (URL) button of the template: one branch per link button, named by its exact text, each optional. Only a link our redirection tracks wakes it (a template created in the console or through the API); a click does not reopen the 24-hour window. */
                         si_clic?: {
                             texte: string;
-                            /** @description Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire. */
+                            /** @description Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire, email, appel_api, fonction_js. */
                             suite: {
                                 [key: string]: unknown;
                             };
@@ -4132,7 +4132,7 @@ export interface operations {
                         /** @description Up to 3 quick replies, distinct, in the order the contact sees them. */
                         reponses?: {
                             texte: string;
-                            /** @description Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire. */
+                            /** @description Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire, email, appel_api, fonction_js. */
                             suite: {
                                 [key: string]: unknown;
                             };
@@ -4175,7 +4175,7 @@ export interface operations {
                         menu?: {
                             titre: string;
                             description?: string;
-                            /** @description Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire. */
+                            /** @description Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire, email, appel_api, fonction_js. */
                             suite: {
                                 [key: string]: unknown;
                             };
@@ -4274,6 +4274,61 @@ export interface operations {
                                  */
                                 prendre?: "valeur" | "nombre";
                             }[];
+                        };
+                        /** @description The step played right after. */
+                        suite?: {
+                            [key: string]: unknown;
+                        };
+                    } | {
+                        /** @description Sends the email and goes on without waiting; a failure is logged and never stops the journey. Needs the email feature of the plan. */
+                        email: {
+                            /**
+                             * Format: uuid
+                             * @description A mailbox of the workspace (its id).
+                             */
+                            boite: string;
+                            /**
+                             * Format: uuid
+                             * @description An email template of the workspace (its id); its {{field}} variables take the contact's values.
+                             */
+                            modele: string;
+                            /** @description Distinct recipients: the first in To, the others in Bcc. An address that resolves to nothing is skipped. */
+                            destinataires: ({
+                                /** @description A written email address. */
+                                adresse: string;
+                            } | {
+                                /** @description A field of the contact holding an address, e.g. email; never name or wa_id. */
+                                champ: string;
+                            })[];
+                        };
+                        /** @description The step played right after. */
+                        suite?: {
+                            [key: string]: unknown;
+                        };
+                    } | {
+                        /** @description Runs the call and goes on without waiting; a failure empties the field. The variables the call declares from the contact record leave with it. */
+                        appel_api: {
+                            /**
+                             * Format: uuid
+                             * @description A call declared in the workspace's API connectors (its id): its address, method, variables and body live there.
+                             */
+                            appel_id: string;
+                            /** @description A field of the workspace where the answer is stored (a JSON field receives it whole). Absent: the call only sends. */
+                            champ?: string;
+                        };
+                        /** @description The step played right after. */
+                        suite?: {
+                            [key: string]: unknown;
+                        };
+                    } | {
+                        /** @description Transforms a value in a sandbox without network, in 200 ms at most; test_js_function tries it. */
+                        fonction_js: {
+                            /** @description The body of a function that receives the value read and returns the result (return is required). */
+                            code: string;
+                            /** @description The field read, or now for the date and time of the passage. */
+                            source: string;
+                            /** @description The field that receives the result; a failure empties it. */
+                            champ: string;
                         };
                         /** @description The step played right after. */
                         suite?: {
@@ -4545,7 +4600,7 @@ export interface operations {
                         /** @description One branch per QUICK_REPLY button of the template, named by its exact text; every quick reply needs one. */
                         boutons?: {
                             texte: string;
-                            /** @description Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire. */
+                            /** @description Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire, email, appel_api, fonction_js. */
                             suite: {
                                 [key: string]: unknown;
                             };
@@ -4561,7 +4616,7 @@ export interface operations {
                         /** @description The contact tapped a LINK (URL) button of the template: one branch per link button, named by its exact text, each optional. Only a link our redirection tracks wakes it (a template created in the console or through the API); a click does not reopen the 24-hour window. */
                         si_clic?: {
                             texte: string;
-                            /** @description Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire. */
+                            /** @description Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire, email, appel_api, fonction_js. */
                             suite: {
                                 [key: string]: unknown;
                             };
@@ -4578,7 +4633,7 @@ export interface operations {
                         /** @description Up to 3 quick replies, distinct, in the order the contact sees them. */
                         reponses?: {
                             texte: string;
-                            /** @description Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire. */
+                            /** @description Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire, email, appel_api, fonction_js. */
                             suite: {
                                 [key: string]: unknown;
                             };
@@ -4621,7 +4676,7 @@ export interface operations {
                         menu?: {
                             titre: string;
                             description?: string;
-                            /** @description Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire. */
+                            /** @description Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire, email, appel_api, fonction_js. */
                             suite: {
                                 [key: string]: unknown;
                             };
@@ -4720,6 +4775,61 @@ export interface operations {
                                  */
                                 prendre?: "valeur" | "nombre";
                             }[];
+                        };
+                        /** @description The step played right after. */
+                        suite?: {
+                            [key: string]: unknown;
+                        };
+                    } | {
+                        /** @description Sends the email and goes on without waiting; a failure is logged and never stops the journey. Needs the email feature of the plan. */
+                        email: {
+                            /**
+                             * Format: uuid
+                             * @description A mailbox of the workspace (its id).
+                             */
+                            boite: string;
+                            /**
+                             * Format: uuid
+                             * @description An email template of the workspace (its id); its {{field}} variables take the contact's values.
+                             */
+                            modele: string;
+                            /** @description Distinct recipients: the first in To, the others in Bcc. An address that resolves to nothing is skipped. */
+                            destinataires: ({
+                                /** @description A written email address. */
+                                adresse: string;
+                            } | {
+                                /** @description A field of the contact holding an address, e.g. email; never name or wa_id. */
+                                champ: string;
+                            })[];
+                        };
+                        /** @description The step played right after. */
+                        suite?: {
+                            [key: string]: unknown;
+                        };
+                    } | {
+                        /** @description Runs the call and goes on without waiting; a failure empties the field. The variables the call declares from the contact record leave with it. */
+                        appel_api: {
+                            /**
+                             * Format: uuid
+                             * @description A call declared in the workspace's API connectors (its id): its address, method, variables and body live there.
+                             */
+                            appel_id: string;
+                            /** @description A field of the workspace where the answer is stored (a JSON field receives it whole). Absent: the call only sends. */
+                            champ?: string;
+                        };
+                        /** @description The step played right after. */
+                        suite?: {
+                            [key: string]: unknown;
+                        };
+                    } | {
+                        /** @description Transforms a value in a sandbox without network, in 200 ms at most; test_js_function tries it. */
+                        fonction_js: {
+                            /** @description The body of a function that receives the value read and returns the result (return is required). */
+                            code: string;
+                            /** @description The field read, or now for the date and time of the passage. */
+                            source: string;
+                            /** @description The field that receives the result; a failure empties it. */
+                            champ: string;
                         };
                         /** @description The step played right after. */
                         suite?: {

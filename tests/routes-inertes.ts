@@ -743,6 +743,7 @@ export const mcpMisesEnLigneInertes: Pick<DepsMcp, 'misesEnLigne'> = {
     repondeur: repondeurInerte,
     envois: envoisAuOuiInertes,
     audit: journalMuet,
+    tiers: { appel: async () => null, boite: async () => null, modeleEmail: async () => null },
     maintenant: () => 0,
   },
 };

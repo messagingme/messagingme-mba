@@ -455,6 +455,20 @@ describe('🔴 la phrase : l’espace des phrases est widgets ET liens de chaîn
     await server.close();
   });
 
+  it('🔴 relecture de la 7g-8 : le mot de test d’un scénario n’est jamais la phrase d’une bulle, chaque visiteur rejouerait le brouillon', async () => {
+    const { server, cap } = monter();
+    // Tel que `lireJetonDeTest` le lit sur le chemin chaud de l'entrant : casse, espaces, bloc désigné.
+    for (const phrase of ['test-ab12cd34', 'Test-AB12CD34', ' test-ab12 cd34.tpl ']) {
+      const res = await creer(server, { nom: 'Blog', phrase });
+      expect(res.statusCode, phrase).toBe(400);
+      expect(erreur(res)).toContain('mot de test d’un scénario');
+    }
+    expect(cap.creations).toEqual([]);
+    // Le pendant : un mot qui n'en a que l'allure passe.
+    expect((await creer(server, { nom: 'Blog', phrase: 'test du blog' })).statusCode).toBe(201);
+    await server.close();
+  });
+
   it('une course entre deux créations (23505 sur `widgets_phrase_key`) sort en 409, pas en 500', async () => {
     const { server } = monter({ creer: async () => { throw new ErreurPg('23505', 'widgets_phrase_key'); } });
     const res = await creer(server, { nom: 'Blog', phrase: 'Je viens du blog' });

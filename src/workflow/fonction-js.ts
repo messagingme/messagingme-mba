@@ -1,5 +1,5 @@
 import { getQuickJS } from 'quickjs-emscripten';
-import { nomDeParametreSur } from '../../web/lib/partage/fonction-js';
+import { DELAI_JS_MS, MAX_CODE_JS, nomDeParametreSur } from '../../web/lib/partage/fonction-js';
 
 /**
  * Exécuter du JavaScript écrit par un client, sur notre infrastructure.
@@ -13,14 +13,14 @@ import { nomDeParametreSur } from '../../web/lib/partage/fonction-js';
  * il est court exprès.
  */
 
-/** Plafond de temps d'une exécution. Court : un contact attend la suite de son parcours. */
-export const DELAI_JS_MS = 200;
-
 /** Plafond de mémoire du bac à sable. Au-delà, l'allocation échoue et l'exécution rend une erreur. */
 export const MEMOIRE_JS_OCTETS = 8 * 1024 * 1024;
 
-/** Plafond de taille du code, en caractères. Le graphe est stocké en JSONB : une fonction n'est pas un fichier. */
-export const MAX_CODE_JS = 4000;
+/**
+ * Le plafond de temps et la taille du code vivent dans le module partagé (`web/lib/partage/fonction-js.ts`) : le contrat
+ * public de la recette les lit sans charger le bac à sable (relecture de la 7g-8).
+ */
+export { DELAI_JS_MS, MAX_CODE_JS };
 
 export interface ResultatJs {
   ok: boolean;

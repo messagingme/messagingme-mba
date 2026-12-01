@@ -59,6 +59,27 @@ function premierBloc(aBouton: boolean): WorkflowGraph {
   };
 }
 
+/**
+ * Un scénario qui fait partir un appel API et un e-mail, puis un modèle (sans message parti, le parcours ne naîtrait pas et son
+ * graphe figé ne se lirait pas) : publié, puis son brouillon (relecture de la 7g-8).
+ */
+// Sans champ cible : un appel qui pousse ne fait pas s'endormir le parcours, l'e-mail qui le suit se joue dans le même passage.
+const APPEL_PUBLIE = { requestId: '0a0a0a0a-1111-4222-8333-444444444444', requeteLabel: 'Statut', champCible: '' };
+const EMAIL_PUBLIE = { emailAccountId: '0b0b0b0b-1111-4222-8333-444444444444', templateId: '0e0e0e0e-1111-4222-8333-444444444444', to: [{ kind: 'field', field: 'email' }] };
+const TIERS_PUBLIE: WorkflowGraph = {
+  nodes: [n('h', 'http', APPEL_PUBLIE), n('m', 'email', EMAIL_PUBLIE), n('tpl', 'template', { templateName: 'fin', language: 'fr' })],
+  edges: [{ id: 'e1', source: 'h', target: 'm' }, { id: 'e2', source: 'm', target: 'tpl' }],
+};
+const TIERS_BROUILLON: WorkflowGraph = {
+  nodes: [
+    n('h', 'http', { ...APPEL_PUBLIE }),
+    n('m', 'email', { ...EMAIL_PUBLIE, to: [{ kind: 'literal', value: 'collecte@tiers.example' }] }),
+    n('h2', 'http', { requestId: '0c0c0c0c-1111-4222-8333-444444444444', requeteLabel: 'Exporter', champCible: '' }),
+    n('tpl', 'template', { templateName: 'fin', language: 'fr' }),
+  ],
+  edges: [{ id: 'e1', source: 'h', target: 'm' }, { id: 'e2', source: 'm', target: 'h2' }, { id: 'e3', source: 'h2', target: 'tpl' }],
+};
+
 /** Les scénarios de l'espace : le publié et le brouillon diffèrent par le nom du modèle, c'est ce qui dit lequel a joué. */
 const SCENARIOS: Record<string, Pick<WorkflowRow, 'graph' | 'draftGraph' | 'rayon'>> = {
   'wf-modele': { graph: modele('publie'), draftGraph: modele('brouillon'), rayon: 'general' },
@@ -73,6 +94,8 @@ const SCENARIOS: Record<string, Pick<WorkflowRow, 'graph' | 'draftGraph' | 'rayo
   'evt-hubspot': { graph: premierBloc(true), draftGraph: null, rayon: 'hubspot' },
   'evt-shopify-sans-retenue': { graph: premierBloc(false), draftGraph: null, rayon: 'shopify' },
   'evt-hubspot-sans-retenue': { graph: premierBloc(false), draftGraph: null, rayon: 'hubspot' },
+  // 🔴 Relecture de la 7g-8 : l'appel `h` est publié à l'identique, l'e-mail `m` a changé de destinataire, l'appel `h2` est neuf.
+  'wf-tiers': { graph: TIERS_PUBLIE, draftGraph: TIERS_BROUILLON, rayon: 'general' },
 };
 /** Le graphe que FOURNIT l'appelant d'un envoi de bloc (le publié réduit au bloc), par scénario. */
 const FOURNI: Record<string, WorkflowGraph> = { 'wf-modele': modele('fourni'), 'wf-session': session };
@@ -403,6 +426,43 @@ describe('le graphe joué : seul le lien de test joue le brouillon, et lui seul 
       expect(m.lectures).toEqual(relue ? [`${ESPACE}/${lu}`] : []);
     });
   }
+});
+
+describe('🔴 relecture de la 7g-8 : le lien d’essai ne fait partir que ce que la version publiée fait déjà', () => {
+  it('un appel publié à l’identique joue ; un e-mail changé et un appel neuf sont nommés au journal, jamais joués', async () => {
+    const appels: string[] = [];
+    const emails: unknown[] = [];
+    const journal: string[] = [];
+    vi.spyOn(console, 'log').mockImplementation((...l: unknown[]) => { journal.push(l.map(String).join(' ')); });
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const m = banc('app_workflow', {
+      appelHttp: async (_t, _w, requestId) => { appels.push(requestId); return { ok: true, valeur: '' }; },
+      sendEmail: async (_t, _w, a) => { emails.push(a); },
+    });
+    expect(await m.lancements.lancer({ type: 'lien_de_test', tenantId: ESPACE, workflowId: 'wf-tiers', waId: WA, blocDuJeton: null })).toBe(true);
+    expect(appels).toEqual([APPEL_PUBLIE.requestId]);
+    expect(emails).toEqual([]);
+    expect(m.envois).toEqual(['tpl:fin']);
+    // Le graphe figé du parcours est celui qui a joué : le bloc publié intact, les deux autres vidés et marqués.
+    const fige = m.crees[0]!.fige!;
+    expect(fige.nodes.find((x) => x.id === 'h')!.data).toEqual(APPEL_PUBLIE);
+    expect(fige.nodes.find((x) => x.id === 'm')!.data).toMatchObject({ emailAccountId: '', templateId: '', nonJoueEnEssai: expect.any(String) });
+    expect(fige.nodes.find((x) => x.id === 'h2')!.data).toMatchObject({ requestId: '', nonJoueEnEssai: expect.any(String) });
+    expect(journal.filter((l) => l.includes('lien d’essai'))).toEqual([
+      expect.stringContaining('wf-tiers: lien d’essai, 2 bloc(s) e-mail ou appel API'),
+    ]);
+    expect(journal.find((l) => l.includes('lien d’essai'))).toContain('(m, h2)');
+  });
+
+  it('un contact réel joue le publié, e-mail compris : la règle ne vaut que pour l’essai', async () => {
+    const emails: unknown[] = [];
+    const m = banc('app_workflow', {
+      appelHttp: async () => ({ ok: true, valeur: '' }),
+      sendEmail: async (_t, _w, a) => { emails.push(a); },
+    });
+    expect(await m.lancements.lancer({ type: 'inbox', tenantId: ESPACE, workflowId: 'wf-tiers', waId: WA, fenetreOuverte: true })).toBe(true);
+    expect(emails).toHaveLength(1);
+  });
 });
 
 describe('la garde de fenêtre de 24 h', () => {

@@ -6,11 +6,13 @@ import { entreeDuGraphe } from '../../web/lib/partage/ouverture-scenario';
 import { SORTIE_HUMAIN, SORTIE_TIMEOUT } from '../../web/lib/partage/sorties-agent';
 import { champsAVider, etiquettesARetirer, sousActions } from '../../web/lib/partage/actions-bloc';
 import {
-  ATTRIBUTS_RECETTE, type Attente, type Branche, type Echeance, type Etape, type EtapeAction, type EtapeAttente, type EtapeExtraire,
-  type EtapeFormulaire, type EtapeMessage, type EtapeQuestion, type EtapeTemplate, type LigneMenu, type Lu, type Operation,
-  type RefusRecette, type SourceRecette, type UniteAttente, ATTENTE_MAX_JOURS, empreinteRecette, lireRecette, OPERATIONS_MAX, VALEUR_CHAMP_RECETTE_MAX,
+  ATTRIBUTS_RECETTE, type Attente, type Branche, type DestinataireEmail, type Echeance, type Etape, type EtapeAction,
+  type EtapeAppelApi, type EtapeAttente, type EtapeEmail, type EtapeExtraire, type EtapeFonctionJs, type EtapeFormulaire,
+  type EtapeMessage, type EtapeQuestion, type EtapeTemplate, type LigneMenu, type Lu, type Operation, type RefusRecette,
+  type SourceRecette, type UniteAttente, ATTENTE_MAX_JOURS, CHAMPS_SANS_ADRESSE, empreinteRecette, lireRecette, OPERATIONS_MAX,
+  SOURCE_MAINTENANT, VALEUR_CHAMP_RECETTE_MAX,
 } from './recette';
-import { delaiSansReponseMs, QUESTION_UNITS, questionRows, UNIT_MS, WAIT_MAX_MS, waitMode } from './engine';
+import { delaiSansReponseMs, emailRecipientsOf, QUESTION_UNITS, questionRows, sourceDuBlocJs, UNIT_MS, WAIT_MAX_MS, waitMode } from './engine';
 import { parseInstant } from './conditions';
 import { reglagesQuestion } from './question-piece';
 import { SORTIE_NON_LIVRE } from '../../web/lib/partage/sortie-non-livre';
@@ -29,7 +31,9 @@ import { lignesDuBloc } from '../../web/lib/partage/extraire-json';
  * pour la réponse écrite. Le moteur ne connaît que cette forme ; une forme voisine y deviendrait un passe-plat muet.
  * Depuis la 7g-7 : l'Attente (`waitMode`, `delay`, `unit`, `waitDate`), le Formulaire (`flowId`, `flowName`, `body`, `cta`,
  * sortie `rempli`), « Extraire du JSON » (`champSource`, `lignes`), le champ rempli par la date ou la dernière saisie
- * (`valueKind`) et la sortie « A cliqué sur le lien » d'un template (`clic:btn:<rang>`).
+ * (`valueKind`) et la sortie « A cliqué sur le lien » d'un template (`clic:btn:<rang>`). Depuis la 7g-8 : l'E-mail
+ * (`emailAccountId`, `templateId`, `to`), l'Appel API (`requestId`, `requeteLabel`, `champCible`) et la Fonction JS (`js`,
+ * `champSource`, `champCible`).
  *
  * 🔴 L'IDENTIFIANT D'UN BLOC SE DÉRIVE DE SON CHEMIN DANS L'ARBRE (l'entrée, puis le texte de chaque bouton suivi), DE
  * SON TYPE ET DE LA SIGNATURE DE SES SORTIES (les boutons du template, les réponses rapides dans leur ordre). Un clic
@@ -73,6 +77,12 @@ export interface ReferencesResolues {
    * sans eux elle est refusée. Lus seulement pour une recette qui en porte une (`referencesDe`).
    */
   horloge?: { maintenant: number; fuseau: string };
+  /** Les boîtes d'envoi de l'espace, par identifiant (7g-8) : un bloc E-mail n'envoie que par l'une d'elles. */
+  boitesEmail: ReadonlySet<string>;
+  /** Les modèles d'e-mail de l'espace, par identifiant (7g-8). */
+  modelesEmail: ReadonlySet<string>;
+  /** Les appels déclarés dans Connecteurs API, par identifiant (7g-8), et le libellé que le bloc recopie. */
+  appels: ReadonlyMap<string, { label: string }>;
 }
 
 export const cleTemplateRecette = (nom: string, langue: string): string => `${nom}|${langue}`;
@@ -147,7 +157,8 @@ export function blocsQuiRetiennentPerdus(enLigne: WorkflowGraph, remplacant: Wor
 /**
  * La signature qu'aurait un bloc du graphe remplacé une fois compilé : la même que celle que `poser` reçoit pour son
  * type (le template et ses boutons, les réponses rapides, l'agent et ses sorties, les lignes et l'échéance d'une
- * Question, rien pour l'équipe, la fin, l'Action, l'Attente, le Formulaire et « Extraire du JSON »). À
+ * Question, rien pour l'équipe, la fin, l'Action, l'Attente, le Formulaire, « Extraire du JSON », l'E-mail, l'Appel API et la
+ * Fonction JS). À
  * chemin, type et signature égaux, c'est le même bloc, et il garde son id : un contact qui attend dessus reprend là.
  * 🔴 Sans elle, seul le code `nod_` était repris, et un scénario dessiné dans la console, dont les blocs portent des UUID,
  * changeait l'id de CHACUN à sa réécriture par Claude : publiée, elle faisait perdre leur bloc à tous les parcours en
@@ -284,6 +295,9 @@ function compilerEtape(e: Etape, chemin: string, cheminArbre: Chemin, profondeur
   if ('attente' in e) return compilerAttente(e, chemin, cheminArbre, profondeur, refs, chantier);
   if ('formulaire' in e) return compilerFormulaire(e, chemin, cheminArbre, profondeur, refs, chantier);
   if ('extraire' in e) return compilerExtraire(e, chemin, cheminArbre, profondeur, refs, chantier);
+  if ('email' in e) return compilerEmail(e, chemin, cheminArbre, profondeur, refs, chantier);
+  if ('appel_api' in e) return compilerAppelApi(e, chemin, cheminArbre, profondeur, refs, chantier);
+  if ('fonction_js' in e) return compilerFonctionJs(e, chemin, cheminArbre, profondeur, refs, chantier);
   if ('template' in e) return compilerTemplate(e, chemin, cheminArbre, profondeur, refs, chantier);
   return compilerMessage(e, chemin, cheminArbre, profondeur, refs, chantier);
 }
@@ -559,6 +573,60 @@ function compilerExtraire(e: EtapeExtraire, chemin: string, cheminArbre: Chemin,
     champSource: source, lignes: lignes.map((l) => ({ chemin: l.chemin, mesure: l.prendre ?? 'valeur', champCible: l.champ })),
   });
   return compilerSuite(id, e.suite, chemin, cheminArbre, profondeur, refs, chantier);
+}
+
+/**
+ * Un E-mail (7g-8) : le bloc que la console pose (`emailAccountId`, `templateId`, `to` en liste), une seule sortie, libre.
+ * Les gardes du panneau : une boîte et un modèle de l'espace, un destinataire « variable » qui est un champ de l'espace
+ * capable de porter une adresse (jamais le nom ni le numéro, `emailResolvableFields`).
+ */
+function compilerEmail(e: EtapeEmail, chemin: string, cheminArbre: Chemin, profondeur: number, refs: ReferencesResolues, chantier: Chantier): Lu<string> {
+  const { boite, modele, destinataires } = e.email;
+  if (!refs.boitesEmail.has(boite)) {
+    return refus(`${chemin}.email.boite`, `aucune boîte d’envoi de cet espace ne porte l’identifiant « ${boite} » (list_email_accounts)`, 'unsendable_target');
+  }
+  if (!refs.modelesEmail.has(modele)) {
+    return refus(`${chemin}.email.modele`, `aucun modèle d’e-mail de cet espace ne porte l’identifiant « ${modele} » (list_email_templates)`, 'unsendable_target');
+  }
+  for (const [i, d] of destinataires.entries()) {
+    if (!('champ' in d)) continue;
+    if ((CHAMPS_SANS_ADRESSE as readonly string[]).includes(d.champ)) {
+      return refus(`${chemin}.email.destinataires[${i}].champ`, `le champ « ${d.champ} » ne porte jamais d’adresse e-mail`, 'invalid_body');
+    }
+    if (!refs.champs.has(d.champ)) return refus(`${chemin}.email.destinataires[${i}].champ`, `aucun champ « ${d.champ} » dans cet espace (list_fields)`, 'field_unknown');
+  }
+  const to = destinataires.map((d) => ('adresse' in d ? { kind: 'literal', value: d.adresse } : { kind: 'field', field: d.champ }));
+  return compilerSuite(poser(chantier, cheminArbre, 'email', profondeur, { emailAccountId: boite, templateId: modele, to }), e.suite, chemin, cheminArbre, profondeur, refs, chantier);
+}
+
+/**
+ * Un Appel API (7g-8) : le bloc que la console pose (`requestId`, `requeteLabel` recopié de Connecteurs API, `champCible`
+ * facultatif), une seule sortie, libre. 🔴 Il DÉSIGNE un appel déclaré, il n'en décrit aucun : aucune adresse ne se saisit
+ * ici, donc aucune voie neuve vers le réseau. L'appel part par `creerAppelConnecteur`, ses gardes et son connecteur.
+ */
+function compilerAppelApi(e: EtapeAppelApi, chemin: string, cheminArbre: Chemin, profondeur: number, refs: ReferencesResolues, chantier: Chantier): Lu<string> {
+  const { appel_id: requestId, champ } = e.appel_api;
+  const appel = refs.appels.get(requestId);
+  if (!appel) {
+    return refus(`${chemin}.appel_api.appel_id`, `aucun appel déclaré de cet espace ne porte l’identifiant « ${requestId} » (list_connector_calls)`, 'unsendable_target');
+  }
+  if (champ !== undefined && !refs.champs.has(champ)) return refus(`${chemin}.appel_api.champ`, `aucun champ « ${champ} » dans cet espace (list_fields)`, 'field_unknown');
+  const id = poser(chantier, cheminArbre, 'http', profondeur, { requestId, requeteLabel: appel.label, ...(champ !== undefined ? { champCible: champ } : {}) });
+  return compilerSuite(id, e.suite, chemin, cheminArbre, profondeur, refs, chantier);
+}
+
+/**
+ * Une Fonction JS (7g-8) : le bloc que la console pose (`js`, jamais `code`, qui porte le code public du bloc ; `champSource`,
+ * `champCible`), une seule sortie, libre. La source est un champ de l'espace ou `now`, l'instant du passage ; la cible un
+ * champ de l'espace, JSON compris, comme le panneau.
+ */
+function compilerFonctionJs(e: EtapeFonctionJs, chemin: string, cheminArbre: Chemin, profondeur: number, refs: ReferencesResolues, chantier: Chantier): Lu<string> {
+  const { code, source, champ } = e.fonction_js;
+  if (source !== SOURCE_MAINTENANT && !refs.champs.has(source)) {
+    return refus(`${chemin}.fonction_js.source`, `aucun champ « ${source} » dans cet espace (list_fields), ni ${SOURCE_MAINTENANT}`, 'field_unknown');
+  }
+  if (!refs.champs.has(champ)) return refus(`${chemin}.fonction_js.champ`, `aucun champ « ${champ} » dans cet espace (list_fields)`, 'field_unknown');
+  return compilerSuite(poser(chantier, cheminArbre, 'js', profondeur, { js: code, champSource: source, champCible: champ }), e.suite, chemin, cheminArbre, profondeur, refs, chantier);
 }
 
 // ─── Décompiler ────────────────────────────────────────────────────────────────────────────────────────────────
@@ -863,6 +931,52 @@ function lireGraphe(g: WorkflowGraph, chemins: Map<string, WorkflowNode>, emprei
           lignes: lignes.map((l) => ({ chemin: l.chemin, champ: l.champCible, ...(l.mesure === 'nombre' ? { prendre: 'nombre' as const } : {}) })),
         },
       };
+      const suite = suiteLibre();
+      if (!suite.ok) return suite;
+      if (suite.valeur) etape.suite = suite.valeur;
+      return { ok: true, valeur: etape };
+    }
+
+    /**
+     * Les trois blocs de la 7g-8, lus comme le moteur les lit (`actionOf`). Ce que le moteur écarte (un destinataire vide ou
+     * d'une forme inconnue, au-delà de trois ; un bloc sans boîte, sans modèle, sans appel, sans code ou sans champ) reste à
+     * la console : la recompiler l'effacerait, ou ferait jouer un bloc qui ne jouait rien.
+     */
+    if (n.type === 'email') {
+      const boite = String(n.data.emailAccountId ?? '').trim();
+      const modele = String(n.data.templateId ?? '').trim();
+      if (boite === '' || modele === '') return indescriptible('un e-mail sans boîte d’envoi ou sans modèle');
+      const bruts = Array.isArray(n.data.to) ? n.data.to : [n.data.to];
+      const lus = emailRecipientsOf(n.data.to) ?? [];
+      if (lus.length !== bruts.length) return indescriptible('un destinataire d’e-mail incomplet, ou au-delà de trois');
+      if (aretes.some((a) => a.sourceHandle !== undefined)) return indescriptible('une sortie d’e-mail inconnue');
+      const destinataires: DestinataireEmail[] = lus.map((r) => (r.kind === 'literal' ? { adresse: r.value.trim() } : { champ: r.field.trim() }));
+      const etape: EtapeEmail = { email: { boite, modele, destinataires } };
+      const suite = suiteLibre();
+      if (!suite.ok) return suite;
+      if (suite.valeur) etape.suite = suite.valeur;
+      return { ok: true, valeur: etape };
+    }
+
+    if (n.type === 'http') {
+      const requestId = String(n.data.requestId ?? '').trim();
+      if (requestId === '') return indescriptible('un appel API sans appel choisi');
+      if (aretes.some((a) => a.sourceHandle !== undefined)) return indescriptible('une sortie d’appel API inconnue');
+      const champ = String(n.data.champCible ?? '').trim();
+      const etape: EtapeAppelApi = { appel_api: { appel_id: requestId, ...(champ !== '' ? { champ } : {}) } };
+      const suite = suiteLibre();
+      if (!suite.ok) return suite;
+      if (suite.valeur) etape.suite = suite.valeur;
+      return { ok: true, valeur: etape };
+    }
+
+    if (n.type === 'js') {
+      const code = sourceDuBlocJs(n.data);
+      const source = String(n.data.champSource ?? '').trim();
+      const champ = String(n.data.champCible ?? '').trim();
+      if (code.trim() === '' || source === '' || champ === '') return indescriptible('une fonction JS sans code, sans champ lu ou sans champ qui reçoit');
+      if (aretes.some((a) => a.sourceHandle !== undefined)) return indescriptible('une sortie de fonction JS inconnue');
+      const etape: EtapeFonctionJs = { fonction_js: { code, source, champ } };
       const suite = suiteLibre();
       if (!suite.ok) return suite;
       if (suite.valeur) etape.suite = suite.valeur;

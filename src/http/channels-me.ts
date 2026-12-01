@@ -206,6 +206,8 @@ export function registerChannelsMeRoutes(app: FastifyInstance, deps: ChannelsMeR
         return reply.code(409).send({ error: 'aucun numero WhatsApp connecte : connecte un numero avant de creer un lien de chaine' });
       case 'phrase_inexploitable':
         return reply.code(400).send({ error: 'cette phrase ne contient aucun caractere exploitable : choisis une phrase lisible' });
+      case 'phrase_jeton_de_test':
+        return reply.code(400).send({ error: 'cette phrase est le mot de test d un scenario : chaque abonne qui appuierait rejouerait son brouillon. Choisis une autre phrase.' });
       case 'phrase_arret':
         return reply.code(400).send({ error: 'cette phrase commence par un mot d arret (stop, arret, desabonner) : chaque abonne qui appuierait serait desabonne. Commence-la autrement.' });
       case 'phrase_conflit':

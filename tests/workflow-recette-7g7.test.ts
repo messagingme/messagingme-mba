@@ -52,6 +52,9 @@ const refs = (): ReferencesResolues => ({
     [FORMULAIRE, { nom: 'Inscription' }],
     [AUTRE_FORMULAIRE, { nom: 'Rappel' }],
   ]),
+  boitesEmail: new Set(),
+  modelesEmail: new Set(),
+  appels: new Map(),
   // Le 20 décembre 2026 à 11 h à Paris : une Attente datée se juge contre cette heure.
   horloge: { maintenant: Date.parse('2026-12-20T10:00:00Z'), fuseau: 'Europe/Paris' },
 });

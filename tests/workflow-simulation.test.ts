@@ -1,8 +1,8 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { jamaisDesabonne, toujoursDAccord } from './consentement';
 import { avecGardesDEtatInertes, depsInertes } from './executeur-inerte';
-import { WorkflowExecutor } from '../src/workflow/executor';
+import { WorkflowExecutor, type WorkflowExecutorDeps } from '../src/workflow/executor';
 import type { WorkflowGraph, WorkflowNode } from '../src/workflow/graph';
 import type { RunState, WorkflowRunRow } from '../src/workflow/run-store.pg';
 import { compilerRecette, type ReferencesResolues } from '../src/workflow/recette-graphe';
@@ -26,6 +26,9 @@ const refs: ReferencesResolues = {
   champsJson: new Set(),
   // Un formulaire publié (7g-7) : le bloc Formulaire que la recette pose.
   formulaires: new Map([['111', { nom: 'Inscription' }]]),
+  boitesEmail: new Set(),
+  modelesEmail: new Set(),
+  appels: new Map(),
 };
 const relance: Etape = { template: { nom: 'relance', langue: 'fr' }, boutons: [{ texte: 'Oui', suite: { action: [{ etiquette: 'oui' }] } }, { texte: 'Plus tard', suite: humain }] };
 const vingtHeures = { valeur: 20, unite: 'hours' as const };
@@ -113,7 +116,9 @@ function clicDe(n: WorkflowNode, texte: string): string {
 }
 
 /** Les mêmes réponses jouées par l'exécuteur RÉEL (ses faux d'envoi et d'écriture) : sa trace, et comment il finit. */
-async function parExecuteur(g: WorkflowGraph, reponses: ReponseSimulee[], fenetreOuverteALaReprise = true): Promise<{ trace: string[]; fin: string }> {
+async function parExecuteur(
+  g: WorkflowGraph, reponses: ReponseSimulee[], fenetreOuverteALaReprise = true, sorties: Partial<WorkflowExecutorDeps> = {},
+): Promise<{ trace: string[]; fin: string }> {
   const runs = new FakeRuns();
   const trace: string[] = [];
   let equipe = false;
@@ -140,6 +145,8 @@ async function parExecuteur(g: WorkflowGraph, reponses: ReponseSimulee[], fenetr
     escalateToHuman: async () => { equipe = true; },
     // La fenêtre que la reprise lit : la simulation la déduit du temps écoulé depuis le dernier message du contact.
     isWindowOpen: async () => fenetreOuverteALaReprise,
+    // Ce qui part hors de WhatsApp (e-mail, appel API, fonction JS), quand le cas le câble : absent, le bloc ne fait rien.
+    ...sorties,
   });
   // Un bloc Attente : le balayage reprend le parcours à son échéance, avant toute réponse du contact.
   const reveiller = async (): Promise<void> => {
@@ -444,5 +451,53 @@ describe('🔴 parité : la simulation prévoit ce que l’exécuteur réel fait
     expect(finDe(prevu)).toBe('equipe');
     expect(reel.fin).toBe('equipe');
     expect(traceDe(prevu)).toEqual(reel.trace);
+  });
+});
+
+/**
+ * L'E-MAIL, L'APPEL API ET LA FONCTION JS EN SIMULATION (B10, livraison 7g-8) : nommés, jamais joués. Rien ne part, le champ
+ * qu'un appel ou une fonction remplirait garde la valeur de départ du contact fictif, et le parcours continue comme
+ * l'exécuteur le continue.
+ */
+describe('simulerParcours : l’e-mail, l’appel API et la fonction JS (7g-8)', () => {
+  const n = (id: string, type: WorkflowNode['type'], data: Record<string, unknown>): WorkflowNode => ({ id, type, position: { x: 0, y: 0 }, data });
+  const tiers: WorkflowGraph = {
+    nodes: [
+      n('m', 'quick_message', { body: 'Bonjour', quickReplies: [] }),
+      n('h', 'http', { requestId: '0a0a0a0a-1111-4222-8333-444444444444', requeteLabel: 'Chercher une commande', champCible: 'statut' }),
+      n('j', 'js', { js: 'return valeur.toUpperCase();', champSource: 'statut', champCible: 'resultat' }),
+      n('e', 'email', { emailAccountId: 'boite-1', templateId: 'modele-1', to: [{ kind: 'field', field: 'email' }, { kind: 'literal', value: 'ventes@boutique.fr' }] }),
+      n('t', 'action', { actionKind: 'add_tag', tag: 'vu' }),
+      n('i', 'inbox', {}),
+    ],
+    edges: ['m', 'h', 'j', 'e', 't', 'i'].slice(1).map((id, k) => ({ id: `x${k}`, source: ['m', 'h', 'j', 'e', 't'][k]!, target: id })),
+  };
+
+  it('ce qu’elle rend à leur place : un non_joue qui les nomme, et le parcours qui continue', () => {
+    const s = simulerParcours(tiers, [], { champs: { statut: 'livrée' } });
+    expect(s.etapes[0]!.effets).toEqual([
+      { envoi: 'message', texte: 'Bonjour', reponses: [] },
+      { non_joue: 'appel API « Chercher une commande » : jamais joué en simulation, le champ « statut » garde sa valeur de départ' },
+      { non_joue: 'fonction JS de « statut » vers « resultat » : jamais jouée en simulation (test_js_function l’essaie), « resultat » garde sa valeur de départ' },
+      { non_joue: 'e-mail du modèle modele-1 par la boîte boite-1, vers le champ « email », ventes@boutique.fr : jamais envoyé en simulation' },
+      { etiquette: 'vu' },
+    ]);
+    expect(s.fin).toEqual({ etat: 'equipe' });
+  });
+
+  it('🔴 parité : l’exécuteur réel JOUE chacun des trois blocs que la simulation nomme, et finit pareil', async () => {
+    // 🟡 relecture de la 7g-8 : sans ces trois câblages, l'exécuteur traversait les blocs sans rien faire, et la parité ne
+    // prouvait rien. Chacun est appelé une fois ; leurs seules écritures (les champs cibles) sont celles que la simulation
+    // ne joue pas, et dit ne pas jouer.
+    const appelHttp = vi.fn(async () => ({ ok: true, valeur: 'expédiée' }));
+    const executerJs = vi.fn(async () => ({ ok: true, valeur: 'EXPÉDIÉE' }));
+    const sendEmail = vi.fn(async () => undefined);
+    const prevu = simulerParcours(tiers, []);
+    const reel = await parExecuteur(tiers, [], true, { appelHttp, executerJs, sendEmail });
+    expect([appelHttp.mock.calls.length, executerJs.mock.calls.length, sendEmail.mock.calls.length]).toEqual([1, 1, 1]);
+    expect(prevu.etapes.flatMap((e) => e.effets).filter((x) => 'non_joue' in x)).toHaveLength(3);
+    expect(reel.trace.filter((l) => l.startsWith('champ:'))).toEqual(['champ:statut=expédiée', 'champ:resultat=EXPÉDIÉE']);
+    expect(traceDe(prevu)).toEqual(reel.trace.filter((l) => !l.startsWith('champ:')));
+    expect(finDe(prevu)).toBe(reel.fin);
   });
 });

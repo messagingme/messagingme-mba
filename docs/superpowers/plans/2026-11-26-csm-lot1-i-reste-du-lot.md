@@ -518,6 +518,38 @@ console qui porte ces blocs est relu par `get_scenario` et réécrit en brouillo
 Action est insérée au-dessus de son Attente pendant qu'un contact y dort : la mise en ligne ne signale aucune perte, et le
 contact reprend vers la suite à son réveil.
 
+Pour 7g-8 (2026-12-01), la recette, deuxième temps (cadrage de la 7g, décision de Julien : Q1 (a)) : la recette de
+`/v1/scenarios` et des outils de scénario apprend, dans les deux sens et sous la forme exacte de leur panneau, l'E-mail
+(`email` : une boîte d'envoi et un modèle de l'espace par leur identifiant, de 1 à 3 destinataires distincts, chacun une
+adresse écrite et valide ou le champ du contact qui porte la sienne, jamais `name` ni `wa_id` ; le premier en « À », les
+suivants en copie cachée ; fonction d'offre `email`, celle de ses écrans), l'Appel API (`appel_api` : un appel DÉCLARÉ
+dans Connecteurs API par son identifiant, et le champ où ranger sa réponse, absent quand l'appel pousse ; fonction d'offre
+`console`, celle de la bibliothèque d'appels) et la Fonction JS
+(`fonction_js` : son code, 4 000 caractères au plus et jamais blanc, gardé tel quel ; le champ lu, ou `now` pour l'instant
+du passage ; le champ qui reçoit). Chacun a une seule sortie, comme dans la console. 🔴 Le contrat public ne fait
+qu'ajouter : dans le contrat OpenAPI, seules des descriptions changent, et les empreintes des recettes de la 7g-7 et des
+neuves sont figées par un test. 🔴 Aucune voie neuve vers le réseau : une recette désigne un appel, elle n'en décrit aucun,
+et une adresse y est refusée (`clé inconnue`) ; l'appel part par `creerAppelConnecteur`, ses gardes et son connecteur.
+🔴 Ce qui part vers un tiers se dit avant le clic : la page de mise en ligne (publication comme restauration) nomme, au
+lieu du nombre de blocs, chaque appel (son libellé, sa méthode, l'hôte de son système, les données de la fiche que ses
+variables emportent) et chaque e-mail (son modèle, sa boîte, ses destinataires), un appel, une boîte ou un modèle supprimé
+depuis se disant aussi, comme ce que le scénario écrit lui-même dans un champ qu'un e-mail ou un appel lit (une valeur
+fixe en clair) ; le clic est refusé si un appel a changé dans Connecteurs API depuis la page ; et, écrite par Claude, une recette qui envoie un e-mail ou joue un appel ne se publie qu'au clic
+(sans brouillon, refusée : `invalid_body`, `chemin: brouillon`). Par une clé d'API, elle se publie comme avant. 🔴 Le lien
+d'essai d'un brouillon ne fait partir un e-mail ou un appel que si la version publiée porte ce bloc à l'identique (sinon
+sauté et journalisé), et un mot de test ne devient ni la phrase d'une bulle ni celle d'un lien de chaîne. Les trois
+blocs ne retiennent aucun contact : ils suivent la règle du chemin, et l'appariement par sous-recette de la 7g-7 tient
+quand on en insère un au-dessus d'une Attente. Le consentement n'entre toujours pas dans une recette. `simulate_scenario`
+suit ces blocs : un e-mail, un appel et une fonction y sont nommés (`non_joue`), jamais joués, le champ qu'ils
+rempliraient gardant la valeur de départ du contact fictif, en parité avec l'exécuteur. Les trois routes des scénarios
+restent `enPartie`, leur `reste` dit ce qui manque : la condition et les suites des sorties d'un agent (7g-9), ce qui reste
+à l'éditeur, et le lot 7. L'essai réel, sur la SANDBOX : Claude écrit en brouillon un scénario qui ouvre sur un message,
+joue un appel déclaré (Connecteurs API) dont il range la réponse dans un champ JSON, la transforme par une fonction JS
+éprouvée par `test_js_function`, et envoie un e-mail par la boîte de l'espace à l'adresse de Julien ; `simulate_scenario`
+le nomme sans rien envoyer ; Julien relit la page de mise en ligne (l'appel, son hôte, les données qui partent ; l'e-mail,
+sa boîte, son destinataire) et clique ; il écrit au numéro, Claude lui envoie le scénario (`send_scenario_to_contact`) :
+l'appel part, le champ se remplit, l'e-mail arrive, et `get_contact_journey` relit les blocs passés.
+
 ## Tests
 
 Par outil : son service est celui de la route (un faux qui compte les appels du service, pas une copie) ; ses refus ;

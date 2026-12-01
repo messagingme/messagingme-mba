@@ -5,6 +5,103 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-01 : CSM virtuel, lot I (B10, livraison 7g-8) : la recette dit l'e-mail, l'appel API et la fonction JS, et la mise en ligne nomme ce qui part
+
+Plan : `docs/superpowers/plans/2026-11-26-csm-lot1-i-reste-du-lot.md`, livraison 7, paragraphe « Pour 7g-8 ». Le cadrage de
+la 7g et la décision de Julien, Q1 (a) : la recette en trois temps, les blocs utiles d'abord (7g-7), puis l'e-mail, l'appel
+API et la fonction JS, le récapitulatif de publication les nommant (7g-8), puis la condition et les sorties d'agent (7g-9).
+Écrite sur `404ac3ba7` (la 7g-7 et sa relecture, la 7g-1), en même temps que les lots de l'agent IA, des fiches et des
+segments enregistrés, chacun dans sa copie.
+
+**La décision.** La recette, contrat public de `/v1/scenarios` et des outils de scénario, apprend trois blocs, dans les deux
+sens et sous la forme exacte de leur panneau. L'E-mail (`email`) : une boîte d'envoi et un modèle de l'espace par leur
+identifiant, de 1 à 3 destinataires distincts (deux adresses qui ne diffèrent que par la casse sont le même destinataire),
+chacun une adresse écrite et valide, rognée, ou le champ du contact qui porte la sienne, jamais `name` ni `wa_id`, que le
+panneau ne propose pas ; le premier part en « À », les suivants en copie cachée. Il a la fonction d'offre de ses écrans,
+`email`. L'Appel API (`appel_api`) DÉSIGNE un appel déclaré dans Connecteurs API par son identifiant, comme le panneau :
+son adresse, sa méthode, ses variables et son corps restent là, éprouvés par « Essayer », et le libellé se recopie dans le
+bloc ; le champ de la réponse est facultatif (absent, l'appel pousse, et la relecture d'un bloc « ne rien ranger » le rend
+absent). La Fonction JS (`fonction_js`) : son code, 4 000 caractères au plus (le plafond du bac à sable), jamais blanc,
+gardé tel quel ; le champ lu, ou `now`, l'instant du passage ; le champ qui reçoit, JSON compris. Le code se range dans
+`js`, jamais dans `code`, qui porte le code public du bloc ; une fonction d'avant cette séparation se relit par
+`sourceDuBlocJs`. Chacun a une seule sortie, libre. Les codes d'erreur ne changent pas : une boîte, un modèle ou un appel
+d'un autre espace est `unsendable_target`, un champ inconnu `field_unknown`, un destinataire `name` ou `wa_id`
+`invalid_body`.
+
+**Les invariants, et ce qui les tient.** 🔴 Le contrat ne fait qu'ajouter : dans le contrat OpenAPI régénéré, seules des
+descriptions changent (aucune autre ligne retirée), et les empreintes de deux recettes de la 7g-7 et de trois neuves sont
+figées par un test, à côté des huit d'avant la 7g-7. 🔴 Aucune voie neuve vers le réseau : une recette désigne un appel,
+elle n'en décrit aucun, et une clé `url` y est refusée ; l'appel part par `creerAppelConnecteur`, partagé avec l'agent IA,
+ses gardes (`urlRecuperable`, `resolutionPublique`, `fetchPublic`) et son connecteur. 🔴 Ce qui part vers un tiers se dit
+avant le clic : la page de mise en ligne nomme, au lieu du nombre de blocs, chaque appel distinct (son libellé, sa
+méthode, l'hôte de son système, et les données de la fiche que ses variables emportent : un champ de la fiche, un champ
+du contact, son dernier message ; jamais une valeur fixe, l'instant ou une valeur d'agent) et chaque e-mail distinct (son
+modèle, l'adresse de sa boîte, ses destinataires), pour une publication comme pour une restauration ; un appel, une boîte
+ou un modèle supprimé depuis se dit aussi, et un bloc à moitié réglé, que le moteur ne joue pas, ne se nomme pas. Le
+contenu d'un modèle ne s'y montre pas (7b). 🔴 Écrite par Claude, une recette qui envoie un e-mail ou joue un appel ne se
+publie qu'au clic : sans brouillon, `create_scenario` et `update_scenario` la refusent (`invalid_body`, `chemin:
+brouillon`), avant toute lecture ; par une clé d'API, l'application de l'intégrateur la publie comme avant. Une Fonction
+JS seule, qui ne sort pas du bac à sable, se publie directement. Les trois blocs ne retiennent aucun contact : ils suivent
+la règle du chemin, et l'appariement par sous-recette de la 7g-7 tient quand on en insère un au-dessus d'une Attente (un
+test). Le consentement n'entre toujours pas dans une recette.
+
+**Ce qui a changé ailleurs.** Le service des scénarios lit, dans l'espace du jeton et seulement quand la recette les nomme,
+les boîtes d'envoi, les modèles d'e-mail et les appels déclarés (les MÊMES dépôts que les écrans SMTP email, Modèles
+d'email et Connecteurs API), et relit l'offre pour un e-mail. Leur câblage (`src/index.ts`) est tenu par un test de
+source. La mise en ligne reçoit une dépendance de plus, `tiers` (`src/mise-en-ligne/ce-qui-part.ts`, `depsCeQuiPart` sur
+les dépôts de Connecteurs API, de leurs systèmes et de l'e-mail, passés entiers), elle aussi tenue par un test de source.
+La simulation nomme l'e-mail (son modèle, sa boîte, ses destinataires), l'appel (son libellé recopié) et la fonction dans
+un effet `non_joue`, en parité avec l'exécuteur. Dans `src/mcp/outils-scenarios.ts`, où un autre lot travaille, seules
+quatre choses bougent : l'import des bornes de la recette, les formes (10) à (12) de `FORME_ETAPE`, une phrase de
+`PUBLIE` (la règle du brouillon) et une de la description de `simulate_scenario`. La page Scénarios de la documentation de
+l'API dit les douze formes, d'où se régénèrent ses deux Markdown et `llms-full` ; le catalogue des outils de la console
+nomme les blocs neufs ; le contrat du SDK est régénéré. Les trois routes des scénarios restent `enPartie`, leur `reste`
+(`RECETTE_RESTE`) réduit à la condition et aux suites des sorties d'un agent (7g-9), à ce qui reste à l'éditeur et au
+lot 7.
+
+**La relecture indépendante** a trouvé trois 🔴, tous sur la même promesse (« ce qui part vers un tiers passe par un clic
+sur une page qui le nomme »), et huit 🟡. 🔴1 : le brouillon écrit par Claude se jouait par son LIEN D'ESSAI (le parcours
+`lien_de_test` joue le brouillon figé), et son mot de test circule (`get_scenario_test_link`, une réponse dans une
+conversation ouverte, la phrase d'une bulle) : un e-mail ou un appel jamais publié partait sans clic. Corrigé au seul point
+de passage, le lanceur (`sansTiersNonPublies`, `src/workflow/essai-tiers.ts`) : dans un essai, un bloc « Envoi de mail » ou
+« Appel API » ne joue que s'il est présent À L'IDENTIQUE dans la version publiée (même id, même type, mêmes données) ; les
+autres sont vidés de ce qui les ferait partir, marqués (`nonJoueEnEssai`) et nommés au journal, comme la simulation les
+nomme. Choisi plutôt que de marquer les brouillons écrits par l'API ou le MCP : aucune migration, et la règle couvre un
+brouillon de toute origine. Son coût, à dire : un brouillon de la console qui ajoute un e-mail ou un appel ne l'essaie plus
+par le lien d'essai (« Essayer » de Connecteurs API et le test de boîte restent les essais de ces blocs). Une phrase de bulle
+ou de lien de chaîne que `lireJetonDeTest` reconnaît est refusée (400), et les descriptions des outils disent la règle au
+lieu de « rien ne le démarre ». 🔴2 : la page nommait le CHAMP lu, pas ce que le scénario y écrit ; un bloc du même graphe
+pouvait écrire `collecte@tiers.example` dans le champ du destinataire. La page dit désormais, pour chaque champ lu par un
+e-mail ou un appel, ce que le graphe y écrit (une valeur fixe en clair, la date, le dernier message, une fonction JS, la
+réponse d'un appel, une extraction ; jamais la réponse du contact, qui est la sienne). Choisi plutôt qu'un refus côté
+recette : la page sert aussi les brouillons de la console, et les variables d'un appel vivent dans Connecteurs API, hors de
+la recette. Avec lui, un fichier reçu envoyé par un appel se dit comme tel, et un e-mail vers une adresse écrite nomme les
+variables que son modèle emporte, sans son contenu. 🔴3 : le clic ne liait pas ce que la page avait nommé d'un appel
+(l'empreinte ne couvrait que les graphes) ; ce que la page nomme entre désormais dans le contexte de l'empreinte, à la
+publication comme à la restauration, et un appel changé entre la page et le clic rend le clic « modifiée ». Les 🟡 : la
+parité de la simulation câble l'e-mail, l'appel et la fonction côté exécuteur et exige qu'ils jouent ; un identifiant
+illisible n'est plus lu en base (il y levait, 500) ; les libellés des appels se lisent seuls (`libelles`) au lieu de tout
+Connecteurs API ; la publication programmée compte dans les scénarios d'un appel (l'écran des appels la cite, la
+suppression la refuse, le gel en service la couvre) ; un appel demande la fonction `console` de l'offre, celle de la
+bibliothèque d'appels (sans effet dans la grille d'aujourd'hui) ; les deux constantes de la fonction JS quittent le bac à
+sable pour `web/lib/partage/fonction-js.ts`, et la recette ne charge plus `quickjs-emscripten`.
+
+Preuves : 94 mutations nommées, toutes rouges, chaque fichier restauré et son md5 vérifié, l'arbre entier comparé avant
+et après (`pglite-banc/mutations-b10g8.mjs`, qui ne mute que lancé directement) : une par garde du panneau et par borne,
+par décision du service (le clic, la fonction de l'offre, les lectures), du câblage, de la page de mise en ligne et de la
+simulation, et par texte tenu par un test ; dont 32 de la relecture (« relecture : »), deux jouées sur le banc PGlite (le
+vrai `pg`, toutes les migrations) pour la publication programmée et la lecture des libellés. Chaque 🔴 a son test vu
+rouge sur le code d'avant (le lanceur rendu au brouillon entier, les deux gardes de phrase retirées, l'annotation des
+écritures retirée, le contexte de l'empreinte privé de ce que la page nomme), vert après. Dans la copie de travail :
+typecheck et lint de la racine et de la console, l'auto-attaque (2 466 sondes, aucune trouvaille), la suite racine
+entière (1 158 fichiers, 20 415 tests verts ; un rouge par délai de 5 s sous la charge de la suite, `mcp-fiches-import`,
+qu'aucun fichier du lot ne concerne : seul, il passe trois fois sur trois, en 2,3 s), celle de la console (123 fichiers,
+1 423 tests), l'intégration des appels sur le banc PGlite (4 tests), et la régénération (`sdk:contrat`, `doc:md` et
+`vitrine:cas` changent ce qu'ils doivent : les descriptions de la recette, la page Scénarios, le catalogue MCP, les deux
+pages Shopify ; `vitrine:anglais`, `plugin:generer` et `vitrine:aide` ne changent rien ; les correctifs de la relecture
+n'y changent rien, le catalogue généré ne reprenant pas les phrases corrigées). Aucune migration. L'essai réel suit le
+déploiement, sur la SANDBOX.
+
 ## 2026-12-01 : CSM virtuel, lot I (B10, livraison 7g-5) : les segments enregistrés depuis Claude, et `saved_segment` dans la cible commune
 
 Plan : `docs/superpowers/plans/2026-11-26-csm-lot1-i-reste-du-lot.md`, livraison 7, paragraphe « Pour 7g-5 ». Les quatre

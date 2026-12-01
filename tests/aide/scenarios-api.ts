@@ -66,6 +66,10 @@ export function magasin() {
 /** Un formulaire publié et un brouillon de l'espace (7g-7), comme `PgFlowStore.list` les rend. */
 export const FORMULAIRE_PUBLIE = '1234567890';
 export const FORMULAIRE_BROUILLON = '9876543210';
+/** Une boîte d'envoi, un modèle d'e-mail et un appel déclaré de l'espace (7g-8). */
+export const BOITE = '0b0b0b0b-1111-4222-8333-444444444444';
+export const MODELE_EMAIL = '0e0e0e0e-1111-4222-8333-444444444444';
+export const APPEL = '0a0a0a0a-1111-4222-8333-444444444444';
 
 export function depsScenarios(over: Partial<DepsScenariosApi> = {}) {
   const store = magasin();
@@ -80,22 +84,29 @@ export function depsScenarios(over: Partial<DepsScenariosApi> = {}) {
   const champs = vi.fn(async () => [{ key: 'prenom', type: 'text' }, { key: 'reponse_api', type: 'json' }, { key: 'statut', type: 'text' }]);
   const formulaires = vi.fn(async () => [{ id: FORMULAIRE_PUBLIE, nom: 'Inscription' }]);
   const fuseau = vi.fn(async () => 'Europe/Paris');
+  // Les boîtes d'envoi, les modèles d'e-mail et les appels déclarés de l'espace (7g-8), lus seulement quand un bloc les nomme.
+  const boitesEmail = vi.fn(async () => [{ id: BOITE }]);
+  const modelesEmail = vi.fn(async () => [{ id: MODELE_EMAIL }]);
+  const appels = vi.fn(async () => [{ id: APPEL, label: 'Chercher une commande' }]);
   const d: DepsScenariosApi = {
     // Le faux est générique à la main ; `vi.fn` efface le paramètre de type de `remplacerPublieParApi`.
     scenarios: store as unknown as MagasinScenariosApi,
-    offres: { offreDe: async () => ({ droits: { fonctions: new Set(['scenarios']) } }) as never },
+    offres: { offreDe: async () => ({ droits: { fonctions: new Set(['scenarios', 'email', 'console']) } }) as never },
     templates,
     indices: { listerParEspace: async () => [{ name: 'relance', language: 'fr', position: 1, source: { type: 'field', key: 'prenom' } }] },
     agents: async () => [{ id: AGENT, label: 'Conseiller', actif: true, sorties: [] }],
     champs,
     formulaires,
     fuseau,
+    boitesEmail,
+    modelesEmail,
+    appels,
     verifierFichier: async () => null,
     tenantCode: async () => 't1',
     journal,
     ...over,
   };
-  return { d, store, journal, templates, champs, formulaires, fuseau };
+  return { d, store, journal, templates, champs, formulaires, fuseau, boitesEmail, modelesEmail, appels };
 }
 
 export const recette = (entree: unknown = {

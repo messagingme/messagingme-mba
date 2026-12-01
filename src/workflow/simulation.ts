@@ -149,7 +149,12 @@ function libelleDe(a: WorkflowAction): string {
   return `une action « ${a.kind} »`;
 }
 
-function effetDe(a: WorkflowAction): EffetSimule {
+/**
+ * Ce que la simulation rend à la place d'un e-mail, d'un appel API et d'une fonction JS (7g-8) : nommés, jamais joués. Rien ne
+ * part, et le champ qu'un appel ou une fonction remplirait garde la valeur de départ du contact fictif. `bloc` : le bloc qui
+ * porte l'action, dont l'appel API recopie le libellé (`requeteLabel`).
+ */
+function effetDe(a: WorkflowAction, bloc?: WorkflowNode): EffetSimule {
   switch (a.kind) {
     case 'sendTemplate': return { envoi: 'template', nom: a.templateName, langue: a.language, boutons: a.buttons.map((b) => b.text) };
     case 'sendQuickMessage':
@@ -160,8 +165,16 @@ function effetDe(a: WorkflowAction): EffetSimule {
     case 'removeTag': return { etiquette_retiree: a.tag };
     case 'field': return { champ: a.key, valeur: a.value };
     case 'clearField': return { champ_vide: a.key };
-    case 'appelHttp': return { non_joue: `appel API (réponse rangée dans « ${a.champCible || 'aucun champ'} »)` };
-    case 'fonctionJs': return { non_joue: `fonction JS (de « ${a.champSource} » vers « ${a.champCible} »)` };
+    case 'appelHttp': {
+      const libelle = String(bloc?.data.requeteLabel ?? '').trim() || a.requestId;
+      return { non_joue: `appel API « ${libelle} » : jamais joué en simulation${a.champCible ? `, le champ « ${a.champCible} » garde sa valeur de départ` : ''}` };
+    }
+    case 'fonctionJs':
+      return { non_joue: `fonction JS de « ${a.champSource} » vers « ${a.champCible} » : jamais jouée en simulation (test_js_function l’essaie), « ${a.champCible} » garde sa valeur de départ` };
+    case 'sendEmail': {
+      const vers = a.to.map((r) => (r.kind === 'literal' ? r.value.trim() : `le champ « ${r.field} »`)).join(', ');
+      return { non_joue: `e-mail du modèle ${a.templateId} par la boîte ${a.emailAccountId}, vers ${vers} : jamais envoyé en simulation` };
+    }
     case 'optIn': return { non_joue: `consentement : ${a.value}` };
     default: return { non_joue: `une action « ${(a as { kind: string }).kind} »` };
   }
@@ -232,7 +245,7 @@ export function simulerParcours(
       // Une extraction se joue comme le moteur la joue sur sa copie de travail : depuis la valeur du champ source sur la
       // fiche fictive (une réponse d'appel API n'existe pas ici), chaque ligne rangeant sa valeur, vide comprise.
       if (s.action.kind === 'extraireJson') effets.push(...s.action.lignes.map((l) => ({ champ: l.champCible, valeur: String(ctx.fields[l.champCible] ?? '') })));
-      else effets.push(effetDe(s.action));
+      else effets.push(effetDe(s.action, parId.get(s.nodeId)));
     }
     // Le budget, avant d'ajouter l'étape : la sortie rendue ne le dépasse jamais, quelle que soit la forme du graphe.
     poids += JSON.stringify(effets).length + (entree ? JSON.stringify(entree).length : 0);

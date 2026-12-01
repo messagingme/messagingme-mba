@@ -1,6 +1,7 @@
 import { normalizeText, POSSESSEUR_LIEN_CHAINE } from '../automation/match';
 import type { AutomationInput } from '../automation/store.pg';
 import { estDemandeArret } from '../crm/consentement';
+import { lireJetonDeTest } from '../workflow/test-token';
 import { lienWaMe } from '../lib/wa-me';
 import type { EtatScenario } from '../workflow/store.pg';
 import type { Connexion, Message } from './types';
@@ -59,6 +60,7 @@ export type ResultatCreationLien =
   | { kind: 'numero_absent' }
   | { kind: 'phrase_inexploitable' }
   | { kind: 'phrase_arret' }
+  | { kind: 'phrase_jeton_de_test' }
   | { kind: 'phrase_conflit' }
   | { kind: 'phrase_deja_vue'; occurrences: number }
   | { kind: 'phrase_conflit_course' };
@@ -114,6 +116,8 @@ export function creerPublicationChannelsMe(deps: PublicationChannelsMeDeps): Pub
       if (numero === null) return { kind: 'numero_absent' };
       if (normalizeText(phrase) === '') return { kind: 'phrase_inexploitable' };
       if (estDemandeArret(phrase)) return { kind: 'phrase_arret' };
+      // 🔴 Un mot de test de scénario ne devient jamais la phrase d'un lien de chaîne : chaque abonné rejouerait le brouillon.
+      if (lireJetonDeTest(phrase) !== null) return { kind: 'phrase_jeton_de_test' };
       if (await deps.phraseEnConflit(tenantId, phrase)) return { kind: 'phrase_conflit' };
 
       const occurrences = await deps.liens.messagesContenantLaPhrase(tenantId, phrase);

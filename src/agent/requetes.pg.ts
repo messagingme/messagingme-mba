@@ -20,7 +20,8 @@ const noeuds = (col: string): string =>
   `case when jsonb_typeof(${col}->'nodes') = 'array' then ${col}->'nodes' else '[]'::jsonb end`;
 
 /**
- * Les scénarios de l'espace (hors système) dont un bloc « Appel API », publié ou en brouillon, désigne la requête : le
+ * Les scénarios de l'espace (hors système) dont un bloc « Appel API », publié, programmé ou en brouillon, désigne la requête
+ * (une publication programmée part sans nouveau clic : elle compte, comme pour les boîtes d'e-mail, `scenariosQuiPortent`) : le
  * graphe la nomme par `data.requestId`, que le moteur lit débarrassé de ses blancs (`src/workflow/engine.ts`).
  * 🔴 `w.tenant_id = r.tenant_id` : sans lui, le scénario d'un autre client bloquerait la suppression et y laisserait
  * lire son nom. ⚠️ Jamais dans `COLS` : `parId` sert chaque appel d'outil et chaque bloc qui part, et ce balayage relit
@@ -29,7 +30,7 @@ const noeuds = (col: string): string =>
 const SCENARIOS = `(select coalesce(array_agg(w.name order by lower(w.name), w.name), '{}')
      from workflows w
     where w.tenant_id = r.tenant_id and w.systeme is null and exists (
-      select 1 from jsonb_array_elements(${noeuds('w.graph')} || ${noeuds('w.draft_graph')}) n
+      select 1 from jsonb_array_elements(${noeuds('w.graph')} || ${noeuds('w.programmed_graph')} || ${noeuds('w.draft_graph')}) n
        where n->>'type' = 'http' and btrim(n->'data'->>'requestId', E' \\t\\r\\n') = r.id::text)) as scenarios`;
 
 const COLS = `r.id, r.tenant_id, r.source_id, r.label, r.method, r.path, r.query, r.headers,
@@ -142,6 +143,18 @@ export class PgRequeteStore implements RequeteStore {
       [tenantId],
     );
     return res.rows.map((r) => ({ ...versVue(r), scenarios: r.scenarios }));
+  }
+
+  /**
+   * Les appels de l'espace, leur identifiant et leur libellé seulement (relecture de la 7g-8) : ce que la recette d'un scénario
+   * vérifie, sans le balayage des graphes de `lister`, que seuls l'écran et la suppression demandent.
+   */
+  async libelles(tenantId: string): Promise<Array<{ id: string; label: string }>> {
+    const res = await this.pool.query<{ id: string; label: string }>(
+      'select id, label from connector_requests where tenant_id = $1 order by lower(label)',
+      [tenantId],
+    );
+    return res.rows;
   }
 
   async scenariosQuiUtilisent(tenantId: string, id: string): Promise<string[]> {

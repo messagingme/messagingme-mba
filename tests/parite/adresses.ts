@@ -39,11 +39,11 @@ const lot7 = (quoi: string): Decision => exclue(`${quoi} : offre Business ou Ent
 const ASSISTANT = exclue('l’assistant de construction de l’agent IA : exclu exprès du lot 1');
 const ICI_PAR_LE_LIEN = outil('start_whatsapp_connection');
 /**
- * Ce que la recette d'un scénario ne dit pas encore après la 7g-7 (B10) : les blocs des livraisons 7g-8 et 7g-9, puis ce qui
+ * Ce que la recette d'un scénario ne dit pas encore après la 7g-8 (B10) : les blocs de la livraison 7g-9, puis ce qui
  * reste à l'éditeur (cadrage de la 7g, décision de Julien du 2026-12-01, Q1 (a)) et ce que le lot 7 prend. Les trois routes
  * des scénarios le citent : ce qu'il manque est le même pour créer, relire et remplacer.
  */
-const RECETTE_RESTE = 'la condition, l’appel API, la fonction JS, l’e-mail et les suites des sorties d’un agent (7g-8 et 7g-9) ; '
+const RECETTE_RESTE = 'la condition et les suites des sorties d’un agent (7g-9) ; '
   + 'restent à l’éditeur « Aller à », les branches qui se rejoignent, le carrousel, le fichier attendu d’une Question, '
   + 'l’affectation à un membre, le rangement des réponses propre à un bloc Formulaire, le délai « pas de réponse » d’un '
   + 'template, le message à bouton de lien et la suite « Puis, sans attendre » ; le RCS et l’envoi au MBA au lot 7';

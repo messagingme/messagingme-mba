@@ -2,7 +2,7 @@
 
 # Scénarios
 
-Créer un scénario simple sans ouvrir la console, avec le droit scenarios:write : un template et ses boutons, lien compris, des messages à réponses rapides avec un fichier, des questions dont la réponse se range dans un champ, des formulaires WhatsApp, des attentes, des étiquettes et des champs posés en chemin, des valeurs tirées d’un champ JSON, un agent IA, l’équipe. Toute écriture le publie aussitôt ; il part ensuite par [Envois](https://console.messagingme.app/developers/api/sends.md).
+Créer un scénario simple sans ouvrir la console, avec le droit scenarios:write : un template et ses boutons, lien compris, des messages à réponses rapides avec un fichier, des questions dont la réponse se range dans un champ, des formulaires WhatsApp, des attentes, des étiquettes et des champs posés en chemin, des valeurs tirées d’un champ JSON, des e-mails, des appels API déclarés, des fonctions JS, un agent IA, l’équipe. Toute écriture le publie aussitôt ; il part ensuite par [Envois](https://console.messagingme.app/developers/api/sends.md).
 
 Sur cette page
 
@@ -17,7 +17,7 @@ Sur cette page
 
 ## La recette
 
-Un scénario se décrit par une arborescence d’étapes, sans identifiant ni position. Chaque étape est exactement une de ces neuf formes :
+Un scénario se décrit par une arborescence d’étapes, sans identifiant ni position. Chaque étape est exactement une de ces douze formes :
 
 | Étape | Sens |
 | --- | --- |
@@ -30,6 +30,9 @@ Un scénario se décrit par une arborescence d’étapes, sans identifiant ni po
 | `attente` | Met le parcours en pause, puis joue suite : un délai (valeur entière, et unite : seconds, minutes, hours ou days ; 59 secondes au plus en secondes, 30 jours au plus en tout), une date (AAAA-MM-JJTHH:MM, dans le fuseau de l’espace, 30 jours au plus après l’écriture), ou les prochaines heures ouvrées (heures_ouvrees : true). Jamais avant le premier envoi. Après 24 h ou plus, une date ou les heures ouvrées, seul un template atteint un contact qui n’a pas écrit. |
 | `formulaire` | Envoie un formulaire WhatsApp PUBLIÉ de l’espace (formulaire_id), dans la fenêtre de 24 h, avec un texte (1 024 caractères ; absent : « Formulaire : » et son nom) et le libellé de son bouton (30 caractères ; absent : « Envoyer »), puis attend. Les réponses se rangent comme le formulaire le dit. si_rempli : le contact a renvoyé le formulaire (absent : autre_reponse) ; autre_reponse : il écrit à la place. |
 | `extraire` | Lit un champ JSON de l’espace (source, là où un appel API range sa réponse) et range des valeurs dans d’autres champs : de 1 à 20 lignes, chacune un chemin (commande.statut, articles[0].nom, articles[-1] ; vide : le JSON entier), un champ, et prendre : valeur (par défaut) ou nombre (les éléments d’une liste). Un chemin absent, ou une source vide, VIDE le champ. suite : l’étape d’après. |
+| `email` | Envoie un e-mail : boite, une boîte d’envoi de l’espace ; modele, un modèle d’e-mail de l’espace (ses variables {{champ}} prennent les valeurs du contact) ; destinataires, de 1 à 3, distincts, chacun une adresse écrite (adresse) ou le champ du contact qui porte la sienne (champ, par exemple email ; jamais name ni wa_id). Le premier est en « À », les suivants en copie cachée. Il n’attend rien : un échec est journalisé et n’arrête jamais le parcours. Demande la fonction e-mail de l’offre. suite : l’étape d’après. |
+| `appel_api` | Joue un appel déclaré dans Connecteurs API (appel_id) : son adresse, sa méthode, ses variables et son corps vivent là, éprouvés par « Essayer » ; aucune adresse ne se saisit dans la recette. champ : où ranger la réponse (un champ JSON la reçoit entière ; absent, l’appel envoie seulement). Il n’attend rien : un échec vide le champ. Les variables que l’appel lit sur la fiche partent avec lui. suite : l’étape d’après. |
+| `fonction_js` | Transforme une valeur : code (4 000 caractères), le corps d’une fonction qui reçoit la valeur de source (un champ, ou now : la date et l’heure du passage) et la rend transformée par return ; le résultat va dans champ, qu’un échec vide. Le code tourne dans un bac à sable sans réseau, 200 ms au plus. suite : l’étape d’après. |
 
 - variables : pour chaque position du template ({{1}} s’écrit 1), un champ de la fiche (champ), un texte fixe (texte), ou le nom ou le numéro du contact (attribut : name ou phone). Absent : les associations posées dans la console.
 - Le fichier se lit à chaque envoi par son adresse https : il est vérifié une fois à l’écriture, jamais copié. S’il change sur le site, les envois suivants changent.
@@ -182,7 +185,7 @@ _JSON_
 | Statut | Code | Cause |
 | --- | --- | --- |
 | 400 | `invalid_body` | Recette hors de la forme : chemin dit où. |
-| 402 | `plan_feature_unavailable` | Les scénarios ne sont pas dans l’offre de l’espace. |
+| 402 | `plan_feature_unavailable` | Les scénarios ne sont pas dans l’offre de l’espace, ou, pour une étape email, les e-mails. |
 | 404 | `template_not_found` | Aucun template de ce nom dans cette langue. |
 | 422 | `template_not_approved` | Le template n’est pas encore approuvé : rien n’est enregistré. |
 | 422 | `template_button_unknown` | Un texte de bouton n’est pas une réponse rapide (boutons) ou un bouton lien (si_clic) du template. |
@@ -190,7 +193,7 @@ _JSON_
 | 422 | `agent_unavailable` | L’agent n’existe pas dans l’espace, ou il est inactif. |
 | 422 | `field_unknown` | Un champ cité n’existe pas. |
 | 422 | `file_refused` | Le fichier n’a pas pu être lu, ou WhatsApp ne l’accepte pas. |
-| 422 | `unsendable_target` | Le scénario ne pourrait pas partir (par exemple, il ouvre sur l’équipe, ou son formulaire n’existe pas ou n’est pas publié). |
+| 422 | `unsendable_target` | Le scénario ne pourrait pas partir (par exemple, il ouvre sur l’équipe, ou son formulaire n’existe pas ou n’est pas publié), ou une boîte d’envoi, un modèle d’e-mail ou un appel déclaré cité n’existe pas dans l’espace. |
 | 409 | `scenario_name_taken` | Le nom est pris : id donne le scénario existant. |
 
 > **Attention**

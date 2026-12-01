@@ -6132,7 +6132,7 @@
                                     "type": "string"
                                   },
                                   "additionalProperties": {},
-                                  "description": "Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire."
+                                  "description": "Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire, email, appel_api, fonction_js."
                                 }
                               },
                               "required": [
@@ -6176,7 +6176,7 @@
                                     "type": "string"
                                   },
                                   "additionalProperties": {},
-                                  "description": "Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire."
+                                  "description": "Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire, email, appel_api, fonction_js."
                                 }
                               },
                               "required": [
@@ -6242,7 +6242,7 @@
                                     "type": "string"
                                   },
                                   "additionalProperties": {},
-                                  "description": "Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire."
+                                  "description": "Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire, email, appel_api, fonction_js."
                                 }
                               },
                               "required": [
@@ -6393,7 +6393,7 @@
                                     "type": "string"
                                   },
                                   "additionalProperties": {},
-                                  "description": "Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire."
+                                  "description": "Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire, email, appel_api, fonction_js."
                                 }
                               },
                               "required": [
@@ -6749,6 +6749,173 @@
                         },
                         "required": [
                           "extraire"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "email": {
+                            "type": "object",
+                            "properties": {
+                              "boite": {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                                "description": "A mailbox of the workspace (its id)."
+                              },
+                              "modele": {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                                "description": "An email template of the workspace (its id); its {{field}} variables take the contact's values."
+                              },
+                              "destinataires": {
+                                "minItems": 1,
+                                "maxItems": 3,
+                                "type": "array",
+                                "items": {
+                                  "anyOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "adresse": {
+                                          "type": "string",
+                                          "minLength": 1,
+                                          "maxLength": 254,
+                                          "description": "A written email address."
+                                        }
+                                      },
+                                      "required": [
+                                        "adresse"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "champ": {
+                                          "type": "string",
+                                          "minLength": 1,
+                                          "maxLength": 64,
+                                          "description": "A field of the contact holding an address, e.g. email; never name or wa_id."
+                                        }
+                                      },
+                                      "required": [
+                                        "champ"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  ]
+                                },
+                                "description": "Distinct recipients: the first in To, the others in Bcc. An address that resolves to nothing is skipped."
+                              }
+                            },
+                            "required": [
+                              "boite",
+                              "modele",
+                              "destinataires"
+                            ],
+                            "additionalProperties": false,
+                            "description": "Sends the email and goes on without waiting; a failure is logged and never stops the journey. Needs the email feature of the plan."
+                          },
+                          "suite": {
+                            "description": "The step played right after.",
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string"
+                            },
+                            "additionalProperties": {}
+                          }
+                        },
+                        "required": [
+                          "email"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "appel_api": {
+                            "type": "object",
+                            "properties": {
+                              "appel_id": {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                                "description": "A call declared in the workspace's API connectors (its id): its address, method, variables and body live there."
+                              },
+                              "champ": {
+                                "description": "A field of the workspace where the answer is stored (a JSON field receives it whole). Absent: the call only sends.",
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 64
+                              }
+                            },
+                            "required": [
+                              "appel_id"
+                            ],
+                            "additionalProperties": false,
+                            "description": "Runs the call and goes on without waiting; a failure empties the field. The variables the call declares from the contact record leave with it."
+                          },
+                          "suite": {
+                            "description": "The step played right after.",
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string"
+                            },
+                            "additionalProperties": {}
+                          }
+                        },
+                        "required": [
+                          "appel_api"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "fonction_js": {
+                            "type": "object",
+                            "properties": {
+                              "code": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 4000,
+                                "description": "The body of a function that receives the value read and returns the result (return is required)."
+                              },
+                              "source": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 64,
+                                "description": "The field read, or now for the date and time of the passage."
+                              },
+                              "champ": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 64,
+                                "description": "The field that receives the result; a failure empties it."
+                              }
+                            },
+                            "required": [
+                              "code",
+                              "source",
+                              "champ"
+                            ],
+                            "additionalProperties": false,
+                            "description": "Transforms a value in a sandbox without network, in 200 ms at most; test_js_function tries it."
+                          },
+                          "suite": {
+                            "description": "The step played right after.",
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string"
+                            },
+                            "additionalProperties": {}
+                          }
+                        },
+                        "required": [
+                          "fonction_js"
                         ],
                         "additionalProperties": false
                       }
@@ -7439,7 +7606,7 @@
                                     "type": "string"
                                   },
                                   "additionalProperties": {},
-                                  "description": "Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire."
+                                  "description": "Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire, email, appel_api, fonction_js."
                                 }
                               },
                               "required": [
@@ -7483,7 +7650,7 @@
                                     "type": "string"
                                   },
                                   "additionalProperties": {},
-                                  "description": "Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire."
+                                  "description": "Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire, email, appel_api, fonction_js."
                                 }
                               },
                               "required": [
@@ -7549,7 +7716,7 @@
                                     "type": "string"
                                   },
                                   "additionalProperties": {},
-                                  "description": "Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire."
+                                  "description": "Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire, email, appel_api, fonction_js."
                                 }
                               },
                               "required": [
@@ -7700,7 +7867,7 @@
                                     "type": "string"
                                   },
                                   "additionalProperties": {},
-                                  "description": "Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire."
+                                  "description": "Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire, email, appel_api, fonction_js."
                                 }
                               },
                               "required": [
@@ -8056,6 +8223,173 @@
                         },
                         "required": [
                           "extraire"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "email": {
+                            "type": "object",
+                            "properties": {
+                              "boite": {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                                "description": "A mailbox of the workspace (its id)."
+                              },
+                              "modele": {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                                "description": "An email template of the workspace (its id); its {{field}} variables take the contact's values."
+                              },
+                              "destinataires": {
+                                "minItems": 1,
+                                "maxItems": 3,
+                                "type": "array",
+                                "items": {
+                                  "anyOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "adresse": {
+                                          "type": "string",
+                                          "minLength": 1,
+                                          "maxLength": 254,
+                                          "description": "A written email address."
+                                        }
+                                      },
+                                      "required": [
+                                        "adresse"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "champ": {
+                                          "type": "string",
+                                          "minLength": 1,
+                                          "maxLength": 64,
+                                          "description": "A field of the contact holding an address, e.g. email; never name or wa_id."
+                                        }
+                                      },
+                                      "required": [
+                                        "champ"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  ]
+                                },
+                                "description": "Distinct recipients: the first in To, the others in Bcc. An address that resolves to nothing is skipped."
+                              }
+                            },
+                            "required": [
+                              "boite",
+                              "modele",
+                              "destinataires"
+                            ],
+                            "additionalProperties": false,
+                            "description": "Sends the email and goes on without waiting; a failure is logged and never stops the journey. Needs the email feature of the plan."
+                          },
+                          "suite": {
+                            "description": "The step played right after.",
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string"
+                            },
+                            "additionalProperties": {}
+                          }
+                        },
+                        "required": [
+                          "email"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "appel_api": {
+                            "type": "object",
+                            "properties": {
+                              "appel_id": {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                                "description": "A call declared in the workspace's API connectors (its id): its address, method, variables and body live there."
+                              },
+                              "champ": {
+                                "description": "A field of the workspace where the answer is stored (a JSON field receives it whole). Absent: the call only sends.",
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 64
+                              }
+                            },
+                            "required": [
+                              "appel_id"
+                            ],
+                            "additionalProperties": false,
+                            "description": "Runs the call and goes on without waiting; a failure empties the field. The variables the call declares from the contact record leave with it."
+                          },
+                          "suite": {
+                            "description": "The step played right after.",
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string"
+                            },
+                            "additionalProperties": {}
+                          }
+                        },
+                        "required": [
+                          "appel_api"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "fonction_js": {
+                            "type": "object",
+                            "properties": {
+                              "code": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 4000,
+                                "description": "The body of a function that receives the value read and returns the result (return is required)."
+                              },
+                              "source": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 64,
+                                "description": "The field read, or now for the date and time of the passage."
+                              },
+                              "champ": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 64,
+                                "description": "The field that receives the result; a failure empties it."
+                              }
+                            },
+                            "required": [
+                              "code",
+                              "source",
+                              "champ"
+                            ],
+                            "additionalProperties": false,
+                            "description": "Transforms a value in a sandbox without network, in 200 ms at most; test_js_function tries it."
+                          },
+                          "suite": {
+                            "description": "The step played right after.",
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string"
+                            },
+                            "additionalProperties": {}
+                          }
+                        },
+                        "required": [
+                          "fonction_js"
                         ],
                         "additionalProperties": false
                       }

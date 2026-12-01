@@ -4,7 +4,9 @@ import {
   accepter, libelleDe, lireVue, proposer, DUREE_MISE_EN_LIGNE_MS, type ActionGardee, type DemandeAction,
 } from '../src/mise-en-ligne/mise-en-ligne';
 import { modelesDeBlocInertes } from './routes-inertes';
-import { ACTIVER, ADMIN, AUTRE, BROUILLON, CSM, T, V1, WF, WF2, bloc, graphe, ligne, monter, proposee } from './mise-en-ligne-fixtures';
+import {
+  ACTIVER, ADMIN, APPEL_DECLARE, AUTRE, BOITE_EMAIL, BROUILLON, CSM, MODELE_EMAIL, T, V1, WF, WF2, bloc, graphe, ligne, monter, proposee,
+} from './mise-en-ligne-fixtures';
 
 /**
  * LE OUI DE MISE EN LIGNE (lot 1 du CSM virtuel, B2), sa logique : ce que la proposition refuse sans rien écrire, ce que
@@ -30,6 +32,40 @@ describe('la proposition : vérifie sans rien écrire', () => {
     expect(m.publies).toEqual([]);
     expect(m.reglagesEcrits).toEqual([]);
     expect(m.audit).toEqual([]);
+  });
+
+  it('🔴 ce qui part hors de WhatsApp se nomme au lieu du nombre de blocs : l’appel, son hôte, ses données ; l’e-mail, sa boîte, ses destinataires (7g-8)', async () => {
+    const m = monter();
+    const n = (id: string, type: WorkflowNode['type'], data: Record<string, unknown>): WorkflowNode => ({ id, type, position: { x: 0, y: 0 }, data });
+    const aretes = (...ids: string[]) => ids.slice(1).map((id, i) => ({ id: `e${i}`, source: ids[i]!, target: id }));
+    m.rows.get(WF)!.draftGraph = {
+      nodes: [
+        bloc('a', 'Bonjour'),
+        n('h1', 'http', { requestId: APPEL_DECLARE, requeteLabel: 'Chercher une commande', champCible: 'commande' }),
+        // Le même appel deux fois, et un appel supprimé depuis de Connecteurs API.
+        n('h2', 'http', { requestId: APPEL_DECLARE, requeteLabel: 'Chercher une commande' }),
+        n('h3', 'http', { requestId: '77777777-1111-4222-8333-444444444444', requeteLabel: 'Ancien' }),
+        n('m1', 'email', { emailAccountId: BOITE_EMAIL, templateId: MODELE_EMAIL, to: [{ kind: 'field', field: 'email' }, { kind: 'literal', value: 'ventes@boutique.fr' }] }),
+        // Le même e-mail deux fois : nommé une fois.
+        n('m2', 'email', { emailAccountId: BOITE_EMAIL, templateId: MODELE_EMAIL, to: [{ kind: 'field', field: 'email' }, { kind: 'literal', value: 'ventes@boutique.fr' }] }),
+        // Un bloc à moitié réglé n'envoie rien (`actionOf`) : il ne se nomme pas, et rien ne se lit pour lui.
+        n('m3', 'email', { emailAccountId: '', templateId: MODELE_EMAIL, to: [{ kind: 'literal', value: 'x@y.fr' }] }),
+      ],
+      edges: aretes('a', 'h1', 'h2', 'h3', 'm1', 'm2', 'm3'),
+    };
+    const r = await proposer(m.deps, T, CSM, [{ type: 'publier', scenario: WF }]);
+    expect(r.ok && r.valeur.recapitulatif[0]).toBe('Le scénario « Qualification » est publié tel qu’il a été préparé, et il fait partir hors de WhatsApp '
+      + 'l’appel « Chercher une commande » (GET api.boutique.fr), qui emporte « numéro du contact » et le champ « commande » du contact, '
+      + 'que le scénario y écrit lui-même (la réponse de l’appel « Chercher une commande ») ; '
+      + 'un appel API qui n’existe plus dans Connecteurs API (son bloc ne fera rien) ; '
+      + 'l’e-mail « Confirmation », de contact@boutique.fr à l’adresse du champ « email » du contact et ventes@boutique.fr, qui emporte {{prenom}} du modèle.');
+    // Une lecture par appel, par boîte et par modèle distincts, dans l'espace de la mise en ligne : deux fois chacune, pour la
+    // page et pour l'empreinte que le clic recalcule (relecture de la 7g-8).
+    expect(m.lecturesTiers).toEqual([...Array(2)].flatMap(() => [`appel:${T}:${APPEL_DECLARE}`, `appel:${T}:77777777-1111-4222-8333-444444444444`, `boite:${T}:${BOITE_EMAIL}`, `modele:${T}:${MODELE_EMAIL}`]));
+    // Une restauration le dit aussi, après sa version.
+    m.ajouterVersion(WF, 1, m.rows.get(WF)!.draftGraph!);
+    const v = await proposer(m.deps, T, CSM, [{ type: 'restaurer', scenario: WF, version: 1 }]);
+    expect(v.ok && v.valeur.recapitulatif[0]).toContain('revient à sa version 1, publiée le 20 novembre 2026 (7 blocs). Il fait partir hors de WhatsApp l’appel « Chercher une commande »');
   });
 
   it('🔴 un bloc en ligne où un contact peut attendre, absent de ce qui part : le récapitulatif le dit (relecture de la 7g-7)', async () => {
@@ -160,6 +196,19 @@ describe('le clic : une fois, sur ce qui a été montré', () => {
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.details?.code).toBe('expiree');
     expect((await lireVue(m.deps, T, id)).ok && (await lireVue(m.deps, T, id))).toMatchObject({ valeur: { etat: 'expiree' } });
+    expect(m.publies).toEqual([]);
+  });
+
+  it('🔴 relecture de la 7g-8 : un appel changé dans Connecteurs API entre la préparation et le clic rend le clic « modifiée »', async () => {
+    const m = monter();
+    m.rows.get(WF)!.draftGraph = graphe(bloc('a', 'Bonjour'), { id: 'h', type: 'http', position: { x: 0, y: 0 }, data: { requestId: APPEL_DECLARE, requeteLabel: 'Chercher une commande' } });
+    const r = await proposer(m.deps, T, CSM, [{ type: 'publier', scenario: WF }]);
+    if (!r.ok) throw new Error('proposition attendue');
+    // Le graphe ne bouge pas : seul l'appel qu'il désigne emporte désormais l'e-mail du contact, en POST.
+    m.appelDeclare.valeur = { ...m.appelDeclare.valeur, methode: 'POST', donnees: [...m.appelDeclare.valeur.donnees, { libelle: 'le champ « email » du contact', champ: 'email' }] };
+    const refuse = await accepter(m.deps, T, r.valeur.id, ADMIN);
+    expect(refuse.ok).toBe(false);
+    if (!refuse.ok) expect(refuse.details?.code).toBe('modifiee');
     expect(m.publies).toEqual([]);
   });
 
