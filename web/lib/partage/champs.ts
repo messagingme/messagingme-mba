@@ -71,6 +71,17 @@ export const SYSTEM_FIELD_LABELS: Readonly<Record<SystemFieldKey, readonly [stri
 };
 
 /**
+ * LE LIEN DE LA CONVERSATION (2026-12-01, plan `docs/superpowers/plans/2026-12-01-lien-conversation.md`) : l'adresse qui
+ * ouvre l'Inbox sur le fil du contact, dans son espace. CALCULÉ à chaque lecture de la fiche (variables de scénario,
+ * MCP, API publique, webhooks, export, console), jamais stocké, vide tant qu'aucun fil n'existe.
+ * 🔴 HORS de `SYSTEM_FIELD_KEYS`, délibérément : une clé de base est inscriptible par l'API publique
+ * (`fld_<espace>_sys_<clé>`, `src/ids/resolve.ts`) et proposée comme source d'un modèle Meta. Celle-ci est réservée
+ * (`estCleReservee`) : aucun champ perso ne peut la prendre, aucun chemin d'écriture ne l'accepte.
+ */
+export const CLE_LIEN_CONVERSATION = 'lien_conversation';
+export const LIBELLE_LIEN_CONVERSATION: readonly [string, string] = ['Lien de la conversation', 'Conversation link'];
+
+/**
  * Les champs SOCLE : des champs de base rangés dans `contacts.fields`, que le serveur MATÉRIALISE à la première
  * écriture (avec ce libellé et ce type). Ils n'existent donc pas dans `user_fields` tant que personne ne les a
  * remplis : la fiche contact leur donne une ligne dédiée, toujours affichée, même vide.

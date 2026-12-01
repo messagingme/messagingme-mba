@@ -5,6 +5,50 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-01 : le lien de la conversation sur la fiche contact
+
+Demande de Julien : un champ de base qui porte l'adresse de la conversation dans l'Inbox, dès qu'un fil existe (le
+contact a écrit, ou on lui a envoyé un modèle ou un scénario), pour que le CSM virtuel et le code renvoient vers la
+bonne conversation. Spec et plan du jour (`2026-12-01-lien-conversation`), choix de Julien : CALCULÉ à la lecture (pas
+stocké), l'espace DANS le lien, lu par le MCP, les scénarios, l'API publique, les webhooks et l'export ; la poussée vers
+une propriété HubSpot renvoyée à un lot suivant. Livré dans une copie à part de l'arbre partagé, publié en plomberie.
+
+**Ce qui a été fait** : `src/lib/lien-conversation.ts` (une seule fabrique de l'adresse sortante, `&e=` compris, sur
+`APP_URL`) ; `filDeLaFicheSql` (`src/crm/contact-history.pg.ts`), une sous-requête citée par `filsDesContacts`, l'export,
+la fiche des webhooks et le résumé de la fiche ; la variable `{{lien_conversation}}` posée APRÈS les champs libres
+(`contactVars`) ; `conversation_url` (MCP, webhooks) et `conversationUrl` (API, OpenAPI, SDK, doc) ; la colonne d'export,
+cherchée seulement si elle est cochée ; la ligne de la fiche (avec « Copier ») ; `EspaceDuLien` dans l'Inbox. Les liens
+d'e-mail, de tâche HubSpot et d'analyse poussée portent désormais l'espace.
+
+**Écart au design** : la clé n'est PAS entrée dans `SYSTEM_FIELD_KEYS`. Une clé de base y est inscriptible par l'API
+publique (`fld_<espace>_sys_<clé>`, `src/ids/resolve.ts`), proposée comme source d'un modèle Meta (`SOURCE_DU_CHAMP`) et
+listée dans la page des champs ; ajoutée là, le champ « en lecture seule » devenait écrivable. Elle est réservée par
+`estCleReservee` (création de champ, upsert de l'API, import, formulaires) et ses deux libellés par `isReservedFieldLabel`.
+Second écart : l'écran d'un outil MCP (`ECRANS.conversation`) garde son chemin relatif sans `e`, contrat commun du CSM.
+
+**Preuves** : l'inventaire des fabriques de `/inbox?c=` (rouge avant le lot), et celui des fiches d'événement (la copie à
+la main de `besoin-reponse.ts` avait manqué le champ, elle passe par `contactPublic`) ; l'intégration sur le banc PGlite
+(fil né avant la fiche, autre espace au même numéro, deux fils, signaux, export, résumé), trois mutations attrapées sur
+la sous-requête factorisée (filtre d'espace retiré, rattachement par `contact_id` seul, ordre inversé), deux sur les
+variables et la réservation ; l'e2e de la bascule (une mutation qui masque le refus fait rougir son seul test).
+`tests/integration/signaux.integration.test.ts` comparait la fiche du signal au champ près : il aurait rougi en CI
+seulement, mis à jour dans le lot. La suite entière a trouvé deux défauts du lot, corrigés : la section neuve de
+`features.md` n'était couverte par aucune fiche (déclarée `integrateurs`), et `filDeLaFicheSql` RECOPIAIT la dérivation
+des identités (chiffres du numéro, BSUID) au lieu de la citer : elle vit désormais dans `identitesDeLaFiche`, citée aussi
+par `CONTACT_IDENTITES_SQL` (texte identique, vérifié), avec une garde qui compte ses occurrences (rouge sur la recopie
+remise). Sonde de production avant de réserver le nom, en lecture seule : aucun champ ni aucune valeur
+`lien_conversation` dans aucun espace, aucun fil à contact vide.
+
+**Relecture** (une, à froid) : aucun rouge. Corrigés dans le lot : la variable était proposée par le sélecteur commun,
+qui sert aussi aux messages du CLIENT (RCS, Question, campagne) où le traceur l'aurait changée en lien `/r/`, une porte
+à sens unique : elle n'y est plus, elle se tape ; une valeur rangée sous ce nom (la clé est réservée à la création, pas
+dans `mergeFieldsByPhone`) ne sort plus dans un message ; la fiche montrait le lien du contact PRÉCÉDENT pendant le
+chargement, bouton « Copier » compris ; l'inventaire des lectures prévu au plan ; docs et commentaires. Le coût de la
+sous-requête, que la relecture ne pouvait que supposer, a été MESURÉ par `EXPLAIN (ANALYZE, BUFFERS)` en lecture seule
+sur la production : union des index `conversations_contact_idx` et `conversations_tenant_wa_idx` puis tri d'une ligne,
+0,2 ms pour la fiche d'un signal, 3 ms pour une page de 100, 90 ms pour l'export des 4 105 fiches du plus gros espace.
+Le reste au `todo.md`.
+
 ## 2026-12-01 : les segments enregistrés du mini CRM
 
 Demande de Julien : enregistrer des filtres plus ou moins complexes (« ceux qui ont commandé et dont le numéro commence

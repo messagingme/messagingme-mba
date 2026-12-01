@@ -48,6 +48,17 @@ export class FichesMemoire {
   appelsChercher = 0;
   appelsEtiquettes = 0;
 
+  /** Le fil de chaque fiche (`conversationUrl` de l'API) : posé par le test, clé = `<espace>:<fiche>`. */
+  readonly fils = new Map<string, string>();
+  async filsDesContacts(tenantId: string, contactIds: readonly string[]): Promise<Map<string, string>> {
+    const out = new Map<string, string>();
+    for (const id of contactIds) {
+      const f = this.fils.get(`${tenantId}:${id}`);
+      if (f !== undefined) out.set(id, f);
+    }
+    return out;
+  }
+
   /** Comme la base : connue = déclarée dans l'espace, ou portée par une fiche de l'espace (la liste de la console). */
   async etiquettesInconnues(tenantId: string, noms: string[]): Promise<string[]> {
     this.appelsEtiquettes += 1;

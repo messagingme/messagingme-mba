@@ -21,7 +21,7 @@ function contact(blockedAt: string | null): ContactRow {
   } as unknown as ContactRow;
 }
 
-function deps(o: { connu?: boolean; bloque?: boolean } = {}) {
+function deps(o: { connu?: boolean; bloque?: boolean; fil?: string } = {}) {
   const gestes: Array<{ tenantId: string; contactId: string; bloque: boolean; par: string | null }> = [];
   const lus: string[] = [];
   const d = {
@@ -36,6 +36,7 @@ function deps(o: { connu?: boolean; bloque?: boolean } = {}) {
         return true;
       },
       analysesEtResumes: async () => new Map(),
+      filsDesContacts: async (tenantId: string, ids: readonly string[]) => new Map(tenantId === T && ids.includes(C) && o.fil ? [[C, o.fil]] : []),
       query: async () => [contact(o.bloque ? '2026-10-22T10:00:00.000Z' : null)],
     },
   } as unknown as DepsMcp;
@@ -90,5 +91,14 @@ describe('block_contact : bloquer et débloquer depuis Claude (marche arrière, 
     const { d } = deps({ bloque: true });
     expect(await outil('get_contact').executer(d, T, { phone: '+33612345678' }, MOI)).toMatchObject({ id: C, blocked: true });
     expect(await outil('search_contacts').executer(d, T, { query: 'Importun' }, MOI)).toMatchObject({ contacts: [{ id: C, blocked: true }] });
+  });
+
+  it('🔴 get_contact et search_contacts rendent l’adresse du fil dans CET espace (le CSM y renvoie le client), null sans fil', async () => {
+    const avec = deps({ fil: 'fil-9' });
+    const attendu = expect.stringContaining(`/inbox?c=fil-9&e=${T}`);
+    expect(await outil('get_contact').executer(avec.d, T, { phone: '+33612345678' }, MOI)).toMatchObject({ conversation_url: attendu });
+    expect(await outil('search_contacts').executer(avec.d, T, { query: 'Importun' }, MOI)).toMatchObject({ contacts: [{ conversation_url: attendu }] });
+    const sans = deps();
+    expect(await outil('get_contact').executer(sans.d, T, { phone: '+33612345678' }, MOI)).toMatchObject({ conversation_url: null });
   });
 });

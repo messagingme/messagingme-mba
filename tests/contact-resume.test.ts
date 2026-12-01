@@ -27,12 +27,20 @@ const SOURCE = readFileSync(join(RACINE, 'src', 'crm', 'contact-history.pg.ts'),
  */
 describe('la fiche et l historique d un contact ne peuvent pas diverger', () => {
   it('🔴 les deux fragments sont CITES par les DEUX requetes, jamais recopies', () => {
-    // Deux citations chacun : `listConversations` et `resumeContact`. Une seule voudrait dire qu'une des
-    // deux requetes s'en est detachee et porte desormais sa propre version de la regle.
+    // Deux citations des identités : `listConversations` et `resumeContact`. Trois du rattachement : les mêmes, plus
+    // `filDeLaFicheSql` (le fil d'une fiche, `lien_conversation`, 2026-12-01). Une de moins voudrait dire qu'une
+    // requête s'en est détachée et porte désormais sa propre version de la règle.
     expect(SOURCE.split('${CONTACT_IDENTITES_SQL}').length - 1,
       'les identites du contact doivent etre citees par les deux requetes').toBe(2);
     expect(SOURCE.split('${CONVERSATION_DU_CONTACT_SQL}').length - 1,
-      'le rattachement conversation-contact doit etre cite par les deux requetes').toBe(2);
+      'le rattachement conversation-contact doit etre cite par les trois requetes').toBe(3);
+  });
+
+  it('🔴 la dérivation des identités n’est écrite qu’UNE fois (`identitesDeLaFiche`), jamais recopiée', () => {
+    // `filDeLaFicheSql` dérive les identités de CHAQUE ligne d'une requête, `CONTACT_IDENTITES_SQL` d'un seul contact :
+    // les deux citent le même texte, sinon le fil de la fiche et l'historique cesseraient de désigner les mêmes fils.
+    expect(SOURCE.match(/regexp_replace\(coalesce\(/g) ?? [], 'la dérivation des chiffres du numéro est recopiée').toHaveLength(1);
+    expect(SOURCE.match(/nullif\([^)]*bsuid, ''\)/g) ?? [], 'la dérivation du BSUID est recopiée').toHaveLength(1);
   });
 
   it('🔴 aucune requete ne reecrit le rattachement a la main', () => {

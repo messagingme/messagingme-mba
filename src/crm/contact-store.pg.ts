@@ -28,6 +28,8 @@ import {
 } from './transition-consentement';
 import { empreinteRefus, empreintesDeLaFiche, SOURCE_LISTE_DE_REFUS } from './refus-effaces';
 import type { ChampsFiche } from '../campaign/build';
+import { filDeLaFicheSql } from './contact-history.pg';
+import { lienConversationConsole } from '../lib/lien-conversation';
 
 /**
  * 🔴 LA LISTE DE REFUS À LA CRÉATION D'UNE FICHE (`src/crm/refus-effaces.ts`). Un CTE qui CONSOMME les entrées des
@@ -237,6 +239,8 @@ export interface LigneAExporter {
   /** En ISO. */
   createdAt: string;
   champs: Record<string, unknown>;
+  /** L'adresse du fil (`lien_conversation`), lue seulement si la colonne est demandée ; `null` sans fil. */
+  lienConversation: string | null;
 }
 
 /** Une violation d'index unique : un refus de saisie, pas une panne. */
@@ -927,14 +931,20 @@ export class PgContactStore implements ContactStore {
   async getResolvableByPhone(
     tenantId: string,
     waId: string,
-  ): Promise<{ phone_e164: string | null; bsuid: string | null; profile_name: string | null; fields: Record<string, unknown> } | null> {
-    const res = await this.pool.query<{ phone_e164: string | null; bsuid: string | null; profile_name: string | null; fields: Record<string, unknown> | null }>(
-      `select phone_e164, bsuid, profile_name, fields from contacts where tenant_id = $1
+  ): Promise<{ phone_e164: string | null; bsuid: string | null; profile_name: string | null; fields: Record<string, unknown>; lien_conversation?: string | null } | null> {
+    // Le fil se lit par le MÊME wa_id : c'est sa clé (`unique (tenant_id, wa_id)`), pas besoin du rattachement de la fiche.
+    const res = await this.pool.query<{ phone_e164: string | null; bsuid: string | null; profile_name: string | null; fields: Record<string, unknown> | null; conversation_id: string | null }>(
+      `select phone_e164, bsuid, profile_name, fields,
+              (select cv.id from conversations cv where cv.tenant_id = $1 and cv.wa_id = $2) as conversation_id
+         from contacts where tenant_id = $1
          ${MATCH_BY_WAID_SQL}`,
       [tenantId, waId],
     );
     const r = res.rows[0];
-    return r ? { phone_e164: r.phone_e164, bsuid: r.bsuid, profile_name: r.profile_name, fields: r.fields ?? {} } : null;
+    return r ? {
+      phone_e164: r.phone_e164, bsuid: r.bsuid, profile_name: r.profile_name, fields: r.fields ?? {},
+      lien_conversation: r.conversation_id ? lienConversationConsole(tenantId, r.conversation_id) : null,
+    } : null;
   }
 
   /**
@@ -1538,6 +1548,23 @@ export class PgContactStore implements ContactStore {
   }
 
   /**
+   * Le fil de chaque contact d'une page, en UNE requête : c'est lui que désigne le champ `lien_conversation` de la fiche
+   * (plan `docs/superpowers/plans/2026-12-01-lien-conversation.md`). Un contact absent de la carte n'a pas de fil.
+   * 🔴 Le rattachement est `CONVERSATION_DU_CONTACT_SQL`, cité et jamais réécrit : un fil créé AVANT la fiche garde
+   * `contact_id` nul et se retrouve par son `wa_id`. Deux fils (numéro et BSUID) : le plus récent.
+   */
+  async filsDesContacts(tenantId: string, contactIds: readonly string[]): Promise<Map<string, string>> {
+    const ids = [...new Set(contactIds)];
+    if (ids.length === 0) return new Map();
+    const res = await this.pool.query<{ contact_id: string; conversation_id: string | null }>(
+      `select f.id as contact_id, ${filDeLaFicheSql('f')} as conversation_id
+         from contacts f where f.tenant_id = $1 and f.id = any($2::uuid[]) and f.deleted_at is null`,
+      [tenantId, ids],
+    );
+    return new Map(res.rows.flatMap((r) => (r.conversation_id === null ? [] : [[r.contact_id, r.conversation_id] as [string, string]])));
+  }
+
+  /**
    * La même lecture pour UN contact désigné par son `wa_id` (l'outil « Lire la fiche » de l'agent IA, qui ne
    * connaît que le fil du tour). `null` = contact inconnu de l'espace. Résolution par le fragment partagé.
    */
@@ -1977,23 +2004,28 @@ export class PgContactStore implements ContactStore {
    * 🔴 Des champs de la fiche ne remontent que les clés `cles` : un champ que personne n'a coché ne quitte pas la base,
    * et un champ `json` de 16 Ko non demandé ne pèse rien sur la réponse.
    */
-  async lignesAExporter(tenantId: string, target: BulkTarget, cles: readonly string[], limite: number): Promise<LigneAExporter[]> {
+  async lignesAExporter(
+    tenantId: string, target: BulkTarget, cles: readonly string[], limite: number, opts: { avecLien?: boolean } = {},
+  ): Promise<LigneAExporter[]> {
     const sel = await this.selecteurDeMasse(tenantId, target);
     const clesRef = `$${sel.params.length + 1}`;
     const plafond = `$${sel.params.length + 2}`;
     const res = await this.pool.query<{
       phone_e164: string | null; bsuid: string | null; external_id: string | null; profile_name: string | null;
-      opt_in_status: string; created_at: Date; champs: Record<string, unknown> | null;
+      opt_in_status: string; created_at: Date; champs: Record<string, unknown> | null; conversation_id: string | null;
     }>(
+      // Le fil n'est cherché que si la colonne est cochée : jusqu'à 50 000 fiches, une sous-requête chacune.
       `select phone_e164, bsuid, external_id, profile_name, opt_in_status, created_at,
               (select jsonb_object_agg(e.key, e.value) from jsonb_each(coalesce(contacts.fields, '{}'::jsonb)) e
-                where e.key = any(${clesRef}::text[])) as champs
+                where e.key = any(${clesRef}::text[])) as champs,
+              ${opts.avecLien === true ? filDeLaFicheSql('contacts') : 'null::uuid'} as conversation_id
          from contacts where ${sel.where} order by created_at desc, id desc limit ${plafond}`,
       [...sel.params, [...cles], Math.max(1, Math.round(limite))],
     );
     return res.rows.map((r) => ({
       phoneE164: r.phone_e164, bsuid: r.bsuid, externalId: r.external_id, profileName: r.profile_name,
       optInStatus: r.opt_in_status, createdAt: r.created_at.toISOString(), champs: r.champs ?? {},
+      lienConversation: r.conversation_id === null ? null : lienConversationConsole(tenantId, r.conversation_id),
     }));
   }
 

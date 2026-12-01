@@ -254,7 +254,7 @@ Les outils marqués « connexion OAuth requise » agissent au nom d’une person
 | Outil | Droit | Ce qu’il fait |
 | --- | --- | --- |
 | search_contacts | mcp:read | Chercher un contact par nom ou par numéro, avec sa dernière analyse. |
-| get_contact | mcp:read | La fiche d’un contact à partir de son numéro, avec sa dernière analyse et le résumé de celle-ci. |
+| get_contact | mcp:read | La fiche d’un contact à partir de son numéro, avec sa dernière analyse, son résumé et le lien de sa conversation dans l’Inbox. |
 | create_contact | mcp:write connexion OAuth requise | Ajouter un contact à la main : numéro, nom, champs, étiquettes, et son accord, toujours dit (oui ou non). |
 | preview_contacts_import | mcp:read | Lire un fichier CSV de contacts sans rien écrire : ses colonnes, des exemples, la correspondance proposée et les places de l’offre. |
 | import_contacts | mcp:write connexion OAuth requise | Importer un fichier CSV de contacts : les fiches créées ou mises à jour, l’accord toujours dit (oui ou non), un STOP reste un STOP. |

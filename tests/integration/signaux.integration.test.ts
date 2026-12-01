@@ -80,6 +80,8 @@ describe.skipIf(!url)('signaux : lectures et réglage (Postgres)', () => {
     expect(await lectures.ficheParWaId(tenantId, '33600000881')).toEqual({
       contactId, telephone: '+33600000881', nom: null, externalId: 'crm-itest-1', optOutWhatsapp: true, optOutRcs: false, optInSource: 'whatsapp_stop',
       derniereAnalyse: null,
+      // Le fil du contact, dans SON espace (`lien_conversation`), lu dans la même requête que la fiche.
+      conversationUrl: expect.stringContaining(`/inbox?c=${conversationId}&e=${tenantId}`),
     });
     expect((await lectures.ficheParId(tenantId, contactId))?.externalId).toBe('crm-itest-1');
   });

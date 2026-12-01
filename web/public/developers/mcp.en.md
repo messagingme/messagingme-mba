@@ -254,7 +254,7 @@ Tools marked "OAuth connection required" act on behalf of a person: an API key d
 | Tool | Scope | What it does |
 | --- | --- | --- |
 | search_contacts | mcp:read | Find a contact by name or number, with their latest analysis. |
-| get_contact | mcp:read | A contact record from its number, with their latest analysis and its summary. |
+| get_contact | mcp:read | A contact record from its number, with their latest analysis, its summary and the link to their conversation in the Inbox. |
 | create_contact | mcp:write OAuth connection required | Add a contact by hand: number, name, fields, tags, and their consent, always stated (yes or no). |
 | preview_contacts_import | mcp:read | Read a CSV of contacts without writing anything: its columns, examples, the proposed mapping and the plan’s free places. |
 | import_contacts | mcp:write OAuth connection required | Import a CSV of contacts: records created or updated, consent always stated (yes or no), a STOP stays a STOP. |

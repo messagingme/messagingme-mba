@@ -116,6 +116,7 @@ function app(
       setBlocked: async () => { throw new Error('setBlocked ne devrait pas être appelée'); },
       isBlockedByWaId: async () => false,
       analysesEtResumes: async () => new Map(),
+      filsDesContacts: async () => new Map(),
       suiviSegments: async () => ({ boutique: null }),
       produitsVus: async () => [],
       etiquettesInconnues: async () => [],

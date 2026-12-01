@@ -574,7 +574,7 @@ export function creerPrevenirEquipe(d: {
   transfertsDuJour(tenantId: string): Promise<number>;
   emettre: Emettre;
   /** L'adresse de la conversation dans l'Inbox de la console. */
-  lienConversation(conversationId: string): string;
+  lienConversation(tenantId: string, conversationId: string): string;
   /**
    * L'offre de l'espace ouvre-t-elle l'Inbox (la fonction `inbox`) ? Sinon (la Free), l'e-mail dit de répondre depuis
    * Claude ou l'application, et son bouton mène à l'offre (`transfert_equipe_free`) : celui de l'Inbox mènerait à une
@@ -605,7 +605,7 @@ export function creerPrevenirEquipe(d: {
         // Le message qui attend : deux passages pour le même message n'envoient qu'un e-mail.
         occasion: `attente:${c.conversationId}:${c.dernierEntrantLe.toISOString()}`,
         ...(avecInbox
-          ? { cle: 'transfert_equipe', valeurs: { contact, fin_fenetre: finFenetre, lien_conversation: d.lienConversation(c.conversationId) } }
+          ? { cle: 'transfert_equipe', valeurs: { contact, fin_fenetre: finFenetre, lien_conversation: d.lienConversation(tenantId, c.conversationId) } }
           : { cle: 'transfert_equipe_free', valeurs: { contact, fin_fenetre: finFenetre, lien_offre: d.lienOffre } }),
       });
     } catch (err) {

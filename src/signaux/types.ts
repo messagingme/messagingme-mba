@@ -206,6 +206,11 @@ export interface ContactDuSignal {
   optOutWhatsapp: boolean;
   optOutRcs: boolean;
   /**
+   * L'adresse qui ouvre l'Inbox sur le fil du contact, dans son espace (`lien_conversation`), relue avec la fiche ;
+   * `null` sans fil. Optionnelle : une lecture qui ne la porte pas la rend `null` dans l'événement.
+   */
+  conversationUrl?: string | null;
+  /**
    * La dernière analyse recopiée sur la fiche, relue au moment de pousser : l'état COURANT, qui part avec chaque
    * signal et survit à l'effacement de la conversation (décision 16). `null` = jamais analysée.
    */

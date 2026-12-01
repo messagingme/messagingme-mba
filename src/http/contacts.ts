@@ -20,6 +20,7 @@ import { effacerContacts } from '../crm/effacement';
 import { creerEditionFicheOperateur, type ContactsEditionOperateur } from '../crm/editer-fiche-operateur';
 import { clesDesChamps, corpsExport, valeurExportee } from '../crm/export-contacts';
 import { colonnesExportables, EXPORT_CONTACTS_MAX } from '../../web/lib/partage/export-contacts';
+import { CLE_LIEN_CONVERSATION } from '../../web/lib/partage/champs';
 
 /** Ce que les routes lisent et écrivent des fiches de contact. */
 export interface ContactsDep extends ContactsEditionOperateur {
@@ -60,7 +61,9 @@ export interface ContactsDep extends ContactsEditionOperateur {
    * L'export CSV : les fiches vivantes de la cible, au plus `limite`, avec les seules clés `cles` de leurs champs
    * (`PgContactStore.lignesAExporter`).
    */
-  lignesAExporter(tenantId: string, target: BulkTarget, cles: readonly string[], limite: number): Promise<LigneAExporter[]>;
+  lignesAExporter(
+    tenantId: string, target: BulkTarget, cles: readonly string[], limite: number, opts?: { avecLien?: boolean },
+  ): Promise<LigneAExporter[]>;
 }
 
 export interface ContactsRouteDeps {
@@ -532,7 +535,9 @@ export function registerContacts(app: FastifyInstance, deps: ContactsRouteDeps, 
     const permises = new Set(colonnesExportables(await deps.champs.list(tenant)).map((c) => c.cle));
     const refusee = colonnes.find((c) => !permises.has(c));
     if (refusee !== undefined) return reply.code(400).send({ error: `colonne non exportable : ${refusee}` });
-    const lignes = await deps.contacts.lignesAExporter(tenant, target, clesDesChamps(colonnes), EXPORT_CONTACTS_MAX + 1);
+    const lignes = await deps.contacts.lignesAExporter(
+      tenant, target, clesDesChamps(colonnes), EXPORT_CONTACTS_MAX + 1, { avecLien: colonnes.includes(CLE_LIEN_CONVERSATION) },
+    );
     if (lignes.length > EXPORT_CONTACTS_MAX) {
       return reply.code(400).send({ error: `plus de ${EXPORT_CONTACTS_MAX} contacts : affinez la sélection avec les filtres` });
     }

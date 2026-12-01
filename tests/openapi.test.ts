@@ -241,7 +241,7 @@ describe('🔴 les événements du contrat sont ceux que le serveur envoie', () 
       {
         type: 'agent.action',
         data: donneesActionAgent({
-          contact: { id: ID, phone: '+33612345678', name: 'Camille', external_id: null, opted_out: { whatsapp: false, rcs: false } },
+          contact: { id: ID, phone: '+33612345678', name: 'Camille', external_id: null, opted_out: { whatsapp: false, rcs: false }, conversation_url: null },
           conversationId: ID, agentId: ID, actionId: ID, nom: 'résiliation', champs: { contrat: '12345', mois: 3 },
         }),
       },

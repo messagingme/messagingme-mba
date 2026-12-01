@@ -21,6 +21,7 @@ import type { PhoneNumberRow } from '../campaign/store.pg';
 import { PAUSES_SANS_REPRISE, messageDePause, type MotifDePause } from '../campaign/pause';
 import { REPONDEURS_ETAGE } from '../campaign/etages';
 import { LISTES } from './ecran';
+import { lienConversationConsole } from '../lib/lien-conversation';
 import { lireVue, proposer, reprendre, type VueMiseEnLigne } from '../mise-en-ligne/mise-en-ligne';
 import { boutonDuOui } from './outils-mise-en-ligne';
 import { SOCLE_FIELDS } from '../../web/lib/partage/champs';
@@ -228,13 +229,23 @@ export const OUTILS_CAMPAGNES: OutilMcp[] = [
         deps.contacts.count(tenantId, filtres),
         deps.contacts.query(tenantId, filtres, entierBorne(args, 'limit', 20, 1, MAX_CONTACTS_TROUVES), 0),
       ]);
-      const analyses = fonctions.has('analyse') ? await deps.contacts.analysesEtResumes(tenantId, contacts.map((c) => c.id)) : null;
+      const ids = contacts.map((c) => c.id);
+      const [analyses, fils] = await Promise.all([
+        fonctions.has('analyse') ? deps.contacts.analysesEtResumes(tenantId, ids) : Promise.resolve(null),
+        // Lecture ratée : la clé manque, la liste part quand même (même règle que `get_contact`).
+        deps.contacts.filsDesContacts(tenantId, ids).catch((e: unknown) => {
+          console.warn('mcp: fil des fiches illisible, liste rendue sans lui:', e instanceof Error ? e.message : e);
+          return null;
+        }),
+      ]);
       return {
         total,
         ...(await suiviDeLaReponse(deps, tenantId, filtres)),
         contacts: contacts.map((c) => ({
           contact_id: c.id, name: c.profileName, phone: c.phoneE164, country: paysDuNumero(c.phoneE164), opt_in: c.optInStatus, tags: c.tags,
           ...(analyses === null ? {} : { last_analysis: analyseVue(analyses.get(c.id)) }),
+          // Le fil du contact dans l'Inbox de CET espace, `null` tant qu'il n'y en a pas (`lien_conversation` de la fiche).
+          ...(fils === null ? {} : { conversation_url: fils.has(c.id) ? lienConversationConsole(tenantId, fils.get(c.id)!) : null }),
         })),
       };
     },

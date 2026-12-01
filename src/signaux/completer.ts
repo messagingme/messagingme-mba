@@ -72,6 +72,7 @@ export async function completerSignal(
     contact: {
       contactId: fiche.contactId, telephone: fiche.telephone, nom: fiche.nom, externalId: fiche.externalId,
       optOutWhatsapp: fiche.optOutWhatsapp, optOutRcs: fiche.optOutRcs, derniereAnalyse: fiche.derniereAnalyse,
+      conversationUrl: fiche.conversationUrl ?? null,
     },
   };
   switch (s.nom) {

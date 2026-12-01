@@ -180,6 +180,11 @@ export interface ResumeContact {
    * d'avant le lot ne la rend pas, et l'écran n'affiche alors rien plutôt qu'un bloc vide.
    */
   derniereAnalyse?: DerniereAnalyseFiche | null;
+  /**
+   * Le champ « Lien de la conversation » : l'adresse qui ouvre l'Inbox sur le fil du contact, dans son espace ; `null`
+   * sans conversation. FACULTATIF : une API d'avant le champ ne le rend pas, et la ligne ne s'affiche alors pas.
+   */
+  lienConversation?: string | null;
 }
 
 /** La dernière analyse d'un contact, lue sur sa fiche. Une note `null` = pas de mesure, jamais 0. */

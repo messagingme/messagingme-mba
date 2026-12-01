@@ -26,7 +26,7 @@ export interface PushJobDeps {
   numeros: { getHubspotGateStatus(tenantId: string, whatsappLine: string): Promise<{ connected: boolean; pausedAt: string | null }> };
   post: (event: EnrichedAnalyzedEvent) => Promise<void>;
   /** L'adresse de la conversation dans l'Inbox, la fonction du socle (`lienConversation` de l'événement). */
-  lienConversation: (conversationId: string) => string;
+  lienConversation: (tenantId: string, conversationId: string) => string;
   /**
    * La case du désabonnement que porte l'événement (`stopPourAnalyse`, `src/crm/hubspot-stop.ts`) : `{ date? }` pour un
    * contact désabonné d'un espace qui a allumé « Désabonnement WhatsApp », `null` sinon. Requise, comme `analyseBranchee`.

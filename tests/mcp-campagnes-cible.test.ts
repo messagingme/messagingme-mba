@@ -41,6 +41,11 @@ function deps(o: { fonctions?: ReadonlySet<Fonction>; conversations?: Record<str
       count: async (_t: string, filtres: ContactFilters) => { lus.push({ quoi: 'count', filtres }); return 238; },
       query: async (_t: string, filtres: ContactFilters, limit: number) => { lus.push({ quoi: 'query', filtres, limit }); return [fiche(C1)]; },
       analysesEtResumes: async () => { lus.push({ quoi: 'analyses' }); return new Map(); },
+      // Un seul fil connu, celui de C1 : la page entière se lit en UNE requête, filtrée sur l'espace.
+      filsDesContacts: async (t: string, ids: readonly string[]) => {
+        lus.push({ quoi: 'fils', tenant: t, ids: [...ids] });
+        return new Map(ids.includes(C1) ? [[C1, 'fil-1']] : []);
+      },
       suiviSegments: async () => { lus.push({ quoi: 'suivi' }); return { boutique: o.boutique ?? null }; },
     },
   } as unknown as DepsMcp;
@@ -124,8 +129,13 @@ describe('find_contacts', () => {
     const { d, lus } = deps();
     const r = (await outil.executer(d, T, { tags: ['vip'], limit: 500 }, null)) as { total: number; contacts: unknown[] };
     expect(r.total).toBe(238);
-    expect(r.contacts).toEqual([{ contact_id: C1, name: 'Léa', phone: '+33600000001', country: 'FR', opt_in: 'opted_in', tags: ['vip'] }]);
+    expect(r.contacts).toEqual([{
+      contact_id: C1, name: 'Léa', phone: '+33600000001', country: 'FR', opt_in: 'opted_in', tags: ['vip'],
+      conversation_url: expect.stringContaining(`/inbox?c=fil-1&e=${T}`),
+    }]);
     expect(lus.find((l) => l.quoi === 'query')?.limit).toBe(100);
+    // 🔴 Une seule lecture des fils pour la page, dans l'espace de l'outil.
+    expect(lus.filter((l) => l.quoi === 'fils')).toEqual([{ quoi: 'fils', tenant: T, ids: [C1] }]);
   });
 
   it('la dernière analyse seulement en Entreprise', async () => {

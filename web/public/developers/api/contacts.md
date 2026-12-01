@@ -254,6 +254,7 @@ _JSON_
     "actionSuggestion": "rappeler",
     "analyzedAt": "2026-09-26T14:32:00.000Z"
   },
+  "conversationUrl": "https://console.messagingme.app/inbox?c=8d2f6a40-1c3b-4e5a-9f7d-0b6c2e4a8f13&e=3b9e7c21-6d4f-4a8b-b2c5-9e1f0a7d6c48",
   "createdAt": "2026-09-24T10:00:00.000Z"
 }
 ```
@@ -268,6 +269,8 @@ _JSON_
 `engagementRisk` : risque de désengagement, recalculé chaque nuit sur les 90 derniers jours (réponses, clics, lectures, dernière conversation analysée, joignabilité, désabonnement, blocage). null s’il n’a jamais été calculé. level : `faible` (score 0 à 29), `moyen` (30 à 59), `eleve` (60 à 100), `inconnu` (score null : aucun message délivré sur la période). Désabonnement ou blocage : eleve, score 100. reasons : 3 codes au plus, du plus lourd au plus léger, parmi `stop`, `bloque`, `silence_60j`, `silence_30j`, `sans_reponse`, `non_lu`, `reclamation`, `negatif`, `insatisfait`, `injoignable`. computedAt : date du passage à ce niveau ; elle ne change qu’avec le niveau, score et reasons sont toujours à jour.
 
 `lastAnalysis` : la dernière analyse de conversation du contact, recopiée sur sa fiche ; elle reste là quand la conversation est effacée. null s’il n’a jamais été analysé. Lecture seule : envoyée dans un POST ou un PATCH, elle est ignorée. intent : `demande_devis`, `sav`, `reclamation`, `information`, `prise_rdv`, `achat`, `suivi_commande`, `retour`, `autre`. sentiment : `positif`, `neutre`, `negatif`. satisfaction et urgency : de 0 à 10, null quand l’analyse n’a pas pu les mesurer (0 est une vraie mesure). resolved : la conversation est-elle résolue. topic : son sujet, en clair. handledBy : `humain`, `automatise`, `mba`. actionSuggestion : `creer_devis`, `rappeler`, `relancer`, `escalader`, `aucune`. analyzedAt : la date de l’analyse. Le résumé de la conversation n’en fait pas partie : il reprend les propos du client.
+
+`conversationUrl` : l’adresse qui ouvre l’Inbox de la console sur la conversation du contact, dans cet espace (elle bascule sur le bon espace si la personne est connectée à un autre). null tant qu’aucune conversation n’existe : elle naît au premier message reçu ou envoyé. Lecture seule.
 
 ### Erreurs
 
@@ -352,6 +355,7 @@ _JSON_
       "actionSuggestion": "rappeler",
       "analyzedAt": "2026-09-26T14:32:00.000Z"
     },
+    "conversationUrl": "https://console.messagingme.app/inbox?c=8d2f6a40-1c3b-4e5a-9f7d-0b6c2e4a8f13&e=3b9e7c21-6d4f-4a8b-b2c5-9e1f0a7d6c48",
     "createdAt": "2026-09-24T10:00:00.000Z"
   }
 }

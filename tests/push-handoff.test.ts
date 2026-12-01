@@ -28,7 +28,7 @@ function banc(over: Partial<PushHandoffDeps> = {}, e: EtatPassage | null = etat(
     passageBranche: async () => true,
     lireEtat: async (t, w) => { lus.push([t, w]); return e; },
     numeros: { getHubspotGateStatus: async () => ({ connected: true, pausedAt: null }) },
-    lienConversation: (id) => `https://console.exemple.test/inbox?c=${encodeURIComponent(id)}`,
+    lienConversation: (t, id) => `https://console.exemple.test/inbox?c=${encodeURIComponent(id)}&e=${t}`,
     pousser: async (c) => { pousses.push(c); return { issue: 'fait', created: true, taskId: 'task-1' }; },
     estDesabonne: async () => false,
     passages: {
@@ -77,7 +77,7 @@ describe('pushHandoffJob : relit l’état frais, s’arrête sans escalade ni p
       e164: '+33600000001',
       nom: 'Camille',
       conversationId: 'conv-1',
-      lienConversation: 'https://console.exemple.test/inbox?c=conv-1',
+      lienConversation: 'https://console.exemple.test/inbox?c=conv-1&e=t1',
       finFenetre: new Date(DERNIER_IN.getTime() + FENETRE_MS).toISOString(),
       occasion: 'conv-1:2026-10-23T09:15:30.123Z',
     }]);

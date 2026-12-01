@@ -309,6 +309,7 @@ describe('lire et chercher', () => {
       rcsOptedOutAt: null, blocked: false, reachability: { whatsapp: true, rcs: null },
       engagementRisk: null,
       lastAnalysis: null,
+      conversationUrl: null,
       createdAt: '2026-09-01T10:00:00.000Z',
     });
   });
@@ -385,6 +386,16 @@ describe('lire et chercher', () => {
     const avecNumero = repertoire.ajouter(T, { phoneE164: '+33698765432' });
     expect((await service.lireFiche(T, avecNumero.id))?.reachability.rcs).toBe(true);
     expect(rcsDemandes).toEqual(['+33698765432']);
+  });
+
+  it('🔴 lireFiche demande le fil dans SON espace et en rend l’adresse ; `null` sans fil (l’isolation SQL : `fil-du-contact.integration`)', async () => {
+    const { service, repertoire } = monter();
+    const f = repertoire.ajouter(T, { phoneE164: '+33612345678' });
+    expect((await service.lireFiche(T, f.id))?.conversationUrl).toBeNull();
+    repertoire.fils.set(`autre:${f.id}`, 'fil-d-ailleurs');
+    expect((await service.lireFiche(T, f.id))?.conversationUrl).toBeNull();
+    repertoire.fils.set(`${T}:${f.id}`, 'fil-1');
+    expect((await service.lireFiche(T, f.id))?.conversationUrl).toMatch(/\/inbox\?c=fil-1&e=t1$/);
   });
 
   it('chercherFiche : par numéro (même écrit en national), par identifiant externe ; inconnu : `null`', async () => {

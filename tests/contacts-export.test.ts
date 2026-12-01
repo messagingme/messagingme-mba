@@ -30,15 +30,17 @@ const UUID = '0b6f3d1e-6a43-4c2b-9d7e-2a1f0c9b8e71';
 const LIGNE: LigneAExporter = {
   phoneE164: '+33612345678', bsuid: null, externalId: 'crm-42', profileName: 'Léa', optInStatus: 'opted_in',
   createdAt: '2026-11-01T09:00:00.000Z', champs: { prenom: 'Léa', ville: 'Lyon', score: 12 },
+  lienConversation: 'https://console.exemple.fr/inbox?c=fil-1&e=t1',
 };
 
 interface Appel { tenant: string; target: BulkTarget; cles: readonly string[]; limite: number }
 
 function app(lignes: LigneAExporter[] = [LIGNE]) {
   const appels: Appel[] = [];
+  const options: Array<{ avecLien?: boolean } | undefined> = [];
   const journal: Array<{ action: string; detail: Record<string, unknown> }> = [];
   const contacts: Partial<ContactsDep> = {
-    lignesAExporter: async (tenant, target, cles, limite) => { appels.push({ tenant, target, cles: [...cles], limite }); return lignes; },
+    lignesAExporter: async (tenant, target, cles, limite, opts) => { appels.push({ tenant, target, cles: [...cles], limite }); options.push(opts); return lignes; },
   };
   const deps = {
     contacts,
@@ -54,7 +56,7 @@ function app(lignes: LigneAExporter[] = [LIGNE]) {
     audit: async (_t: string, _a: unknown, action: string, _target: unknown, detail: Record<string, unknown> = {}) => { journal.push({ action, detail }); },
     enVol: creerTravauxEnVol(),
   } as unknown as ContactsRouteDeps;
-  return { server: buildServer({ queue: new FakeQueue(), auth: { users: noUsers, secret: SECRET }, contacts: deps }), appels, journal };
+  return { server: buildServer({ queue: new FakeQueue(), auth: { users: noUsers, secret: SECRET }, contacts: deps }), appels, options, journal };
 }
 
 describe('les colonnes exportables', () => {
@@ -64,7 +66,7 @@ describe('les colonnes exportables', () => {
       { key: 'hs_deal_montant', label: 'Montant (HubSpot)' }, { key: 'hs_calc_conseiller', label: 'Conseiller (HubSpot)' },
       { key: 'shopify_lien_suivi', label: 'Lien de suivi (Shopify)' },
     ]).map((c) => c.cle);
-    expect(cles).toEqual(['name', 'prenom', 'nom_de_famille', 'phone', 'bsuid', 'wa_id', 'email', 'opt_in', 'external_id', 'created_at', 'ville']);
+    expect(cles).toEqual(['name', 'prenom', 'nom_de_famille', 'phone', 'bsuid', 'wa_id', 'email', 'opt_in', 'external_id', 'created_at', 'lien_conversation', 'ville']);
     expect(cles).not.toContain('tags');
     expect(estChampIntegration('hs_contact_secteur')).toBe(true);
     expect(estChampIntegration('ville')).toBe(false);
@@ -88,6 +90,20 @@ describe('POST /contacts/export', () => {
     expect(res.json()).toEqual({ colonnes: ['phone', 'prenom', 'ville', 'name'], lignes: [['+33612345678', 'Léa', 'Lyon', 'Léa']] });
     expect(appels).toEqual([{ tenant: 't1', target: { ids: [UUID] }, cles: ['prenom', 'ville'], limite: EXPORT_CONTACTS_MAX + 1 }]);
     await server.close();
+  });
+
+  it('🔴 le lien de la conversation : le fil n’est cherché que si la colonne est cochée, et il n’est jamais lu dans les champs', async () => {
+    const avec = app();
+    const res = await avec.server.inject({ method: 'POST', url, ...h(adminTok), payload: { target: { ids: [UUID] }, colonnes: ['phone', 'lien_conversation'] } });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ colonnes: ['phone', 'lien_conversation'], lignes: [['+33612345678', 'https://console.exemple.fr/inbox?c=fil-1&e=t1']] });
+    expect(avec.appels[0]?.cles).toEqual([]);
+    expect(avec.options).toEqual([{ avecLien: true }]);
+    await avec.server.close();
+    const sans = app();
+    await sans.server.inject({ method: 'POST', url, ...h(adminTok), payload: { target: { ids: [UUID] }, colonnes: ['phone'] } });
+    expect(sans.options).toEqual([{ avecLien: false }]);
+    await sans.server.close();
   });
 
   it('🔴 refuse une étiquette, un champ HubSpot ou Shopify, une colonne inconnue : rien n’est lu', async () => {

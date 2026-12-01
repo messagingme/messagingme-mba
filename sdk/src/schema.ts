@@ -631,6 +631,7 @@ export interface webhooks {
                                     whatsapp: boolean;
                                     rcs: boolean;
                                 };
+                                conversation_url: string | null;
                             };
                             /** @enum {string} */
                             channel: "whatsapp" | "rcs";
@@ -707,6 +708,7 @@ export interface webhooks {
                                     whatsapp: boolean;
                                     rcs: boolean;
                                 };
+                                conversation_url: string | null;
                             };
                             /** @enum {string} */
                             channel: "whatsapp" | "rcs";
@@ -781,6 +783,7 @@ export interface webhooks {
                                     whatsapp: boolean;
                                     rcs: boolean;
                                 };
+                                conversation_url: string | null;
                             };
                             /** @enum {string} */
                             channel: "whatsapp" | "rcs";
@@ -855,6 +858,7 @@ export interface webhooks {
                                     whatsapp: boolean;
                                     rcs: boolean;
                                 };
+                                conversation_url: string | null;
                             };
                             /** @enum {string} */
                             channel: "whatsapp" | "rcs";
@@ -931,6 +935,7 @@ export interface webhooks {
                                     whatsapp: boolean;
                                     rcs: boolean;
                                 };
+                                conversation_url: string | null;
                             };
                             link: string;
                             template: string | null;
@@ -1003,6 +1008,7 @@ export interface webhooks {
                                     whatsapp: boolean;
                                     rcs: boolean;
                                 };
+                                conversation_url: string | null;
                             };
                             channel: ("whatsapp" | "rcs") | null;
                             source: string | null;
@@ -1074,6 +1080,7 @@ export interface webhooks {
                                     whatsapp: boolean;
                                     rcs: boolean;
                                 };
+                                conversation_url: string | null;
                             };
                             conversation_id: string | null;
                             intent: string;
@@ -1154,6 +1161,7 @@ export interface webhooks {
                                     whatsapp: boolean;
                                     rcs: boolean;
                                 };
+                                conversation_url: string | null;
                             };
                             /** @enum {string} */
                             level: "inconnu" | "faible" | "moyen" | "eleve";
@@ -1295,6 +1303,7 @@ export interface webhooks {
                                     whatsapp: boolean;
                                     rcs: boolean;
                                 };
+                                conversation_url: string | null;
                             } | null;
                             conversation_id: string;
                             agent: {
@@ -1379,6 +1388,7 @@ export interface webhooks {
                                     whatsapp: boolean;
                                     rcs: boolean;
                                 };
+                                conversation_url: string | null;
                             } | null;
                             conversation_id: string | null;
                             /** @constant */
@@ -2252,6 +2262,7 @@ export interface operations {
                             /** @description ISO 8601 date-time */
                             analyzedAt: string;
                         } | null;
+                        conversationUrl: string | null;
                         /** @description ISO 8601 date-time */
                         createdAt: string;
                     };
@@ -2565,6 +2576,7 @@ export interface operations {
                                 /** @description ISO 8601 date-time */
                                 analyzedAt: string;
                             } | null;
+                            conversationUrl: string | null;
                             /** @description ISO 8601 date-time */
                             createdAt: string;
                         } | null;

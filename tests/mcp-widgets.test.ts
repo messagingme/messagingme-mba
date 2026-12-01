@@ -126,6 +126,7 @@ function monter(o: { widgets?: WidgetRow[]; liens?: string[]; scenarios?: Array<
       setBlocked: jamais('setBlocked'),
       isBlockedByWaId: jamais('isBlockedByWaId'),
       analysesEtResumes: jamais('analysesEtResumes'),
+      filsDesContacts: jamais('filsDesContacts'),
       suiviSegments: jamais('suiviSegments'),
       produitsVus: jamais('produitsVus'),
       etiquettesInconnues: jamais('etiquettesInconnues'),

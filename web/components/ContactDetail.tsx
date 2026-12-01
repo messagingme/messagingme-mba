@@ -235,6 +235,8 @@ export function ContactDetail({
   const [resume, setResume] = useState<ResumeContact | null>(null);
   useEffect(() => {
     let alive = true;
+    // Rien du contact PRÉCÉDENT pendant le chargement : son « Lien de la conversation » serait copié pour celui-ci.
+    setResume(null);
     getContactResume(tenantId, contact.id)
       .then((r) => { if (alive) setResume(r); })
       .catch(() => { if (alive) setResume(null); });
@@ -251,6 +253,7 @@ export function ContactDetail({
   // « Copié » (ou « Copie impossible ») pendant deux secondes : sans retour, on reclique en croyant que rien
   // ne s'est passé. L'échec a le sien : presse-papiers absent (contexte non sécurisé) ou écriture refusée.
   const [idCopie, setIdCopie] = useState<'ok' | 'echec' | null>(null);
+  const [lienCopie, setLienCopie] = useState<'ok' | 'echec' | null>(null);
   // Création d'un NOUVEAU champ (pas seulement piocher dans l'existant) depuis la fiche.
   const [creatingField, setCreatingField] = useState(false);
   const [cLabel, setCLabel] = useState('');
@@ -726,6 +729,42 @@ export function ContactDetail({
             {idCopie === 'ok' ? t('Copié', 'Copied') : idCopie === 'echec' ? t('Copie impossible', 'Copy failed') : t('Copier', 'Copy')}
           </button>
         </span>
+        {/* LE LIEN DE LA CONVERSATION (2026-12-01) : la MÊME adresse que l'API (`conversationUrl`), le MCP, les webhooks,
+            l'export et la variable {{lien_conversation}} ; elle ouvre l'Inbox sur ce fil, dans cet espace. Calculée par le
+            serveur avec le résumé ; une API d'avant le champ ne la rend pas, et la ligne ne s'affiche pas. */}
+        {resume && resume.lienConversation !== undefined && (
+          <>
+            <span className="text-ink-500">{t('Lien de la conversation', 'Conversation link')}</span>
+            {resume.lienConversation === null ? (
+              <span data-testid="fiche-lien-conversation-aucun" className="text-ink-500">
+                {t('aucune conversation pour l’instant', 'no conversation yet')}
+              </span>
+            ) : (
+              <span className="flex min-w-0 items-center gap-2">
+                <a
+                  data-testid="fiche-lien-conversation"
+                  href={resume.lienConversation}
+                  className="min-w-0 break-all font-mono text-xs text-brand-600 underline decoration-dotted hover:text-brand-700"
+                >
+                  {resume.lienConversation}
+                </a>
+                <button
+                  type="button"
+                  data-testid="fiche-copier-lien-conversation"
+                  onClick={() => {
+                    const lien = resume.lienConversation;
+                    const signaler = (etat: 'ok' | 'echec'): void => { setLienCopie(etat); setTimeout(() => setLienCopie(null), 2000); };
+                    if (!navigator.clipboard || !lien) { signaler('echec'); return; }
+                    navigator.clipboard.writeText(lien).then(() => signaler('ok'), () => signaler('echec'));
+                  }}
+                  className="shrink-0 text-xs text-brand-600 underline decoration-dotted transition-colors duration-150 hover:text-brand-700"
+                >
+                  {lienCopie === 'ok' ? t('Copié', 'Copied') : lienCopie === 'echec' ? t('Copie impossible', 'Copy failed') : t('Copier', 'Copy')}
+                </button>
+              </span>
+            )}
+          </>
+        )}
         {/* L'IDENTIFIANT EXTERNE n'apparaît que s'il existe : il ne se remplit que par l'API, une ligne vide
             se lirait « à remplir ». */}
         {contact.externalId ? (

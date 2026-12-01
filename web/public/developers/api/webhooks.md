@@ -27,7 +27,8 @@ _Corps reçu_
       "opted_out": {
         "whatsapp": false,
         "rcs": false
-      }
+      },
+      "conversation_url": "https://console.messagingme.app/inbox?c=…&e=3f2a9c1e-…"
     },
     "channel": "whatsapp",
     "message_id": "wamid.…",

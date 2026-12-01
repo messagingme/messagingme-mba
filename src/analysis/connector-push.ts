@@ -41,11 +41,11 @@ export interface EnrichedAnalyzedEvent {
 export function buildEvent(
   stored: StoredConversationAnalysis,
   enr: Enrichment,
-  lienConversation: (conversationId: string) => string,
+  lienConversation: (tenantId: string, conversationId: string) => string,
   stop: { date?: string } | null = null,
 ): EnrichedAnalyzedEvent {
   const { conversationId, tenantId, ...analysis } = stored;
-  const lien = lienConversation(conversationId);
+  const lien = lienConversation(tenantId, conversationId);
   return {
     eventId: `${conversationId}:${enr.analyzedAt ?? 'na'}`,
     conversationId,

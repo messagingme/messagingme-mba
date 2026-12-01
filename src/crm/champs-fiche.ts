@@ -1,6 +1,7 @@
 import { ACTIONS, HANDLED_BY, INTENTS, SENTIMENTS } from '../analysis/schema';
 import { NIVEAUX_RISQUE } from '../engagement/risque';
 import { estCleSegment } from '../../web/lib/partage/segments';
+import { CLE_LIEN_CONVERSATION } from '../../web/lib/partage/champs';
 
 /**
  * LA LISTE UNIQUE DES CHAMPS DE LA FICHE (chantier « Tout sur la fiche », lot 2, spec
@@ -87,7 +88,8 @@ export function champFiche(cle: string): ChampFiche | undefined {
  */
 export function estCleReservee(cle: string): boolean {
   // Les critères de segment voyagent dans `fieldFilters` sous leurs clés : un champ perso homonyme se confondrait avec eux.
-  return estCleFicheFixe(cle) || estCleSegment(cle);
+  // Le lien de la conversation est CALCULÉ à la lecture (`CLE_LIEN_CONVERSATION`) : un champ perso homonyme le masquerait.
+  return estCleFicheFixe(cle) || estCleSegment(cle) || cle === CLE_LIEN_CONVERSATION;
 }
 
 /** Un champ personnalisé tel que `user_fields` le décrit. */

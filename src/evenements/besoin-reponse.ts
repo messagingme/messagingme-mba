@@ -2,7 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import type { ContactDuSignal } from '../signaux/types';
 import type { LigneEnvoi } from './distribution';
 import type { JobEnvoi } from './envoi';
-import { PRIORITE_BESOIN_REPONSE, TYPE_BESOIN_REPONSE, enveloppe, idEvenement, type MessageRecu } from './types';
+import { PRIORITE_BESOIN_REPONSE, TYPE_BESOIN_REPONSE, contactPublic, enveloppe, idEvenement, type MessageRecu } from './types';
 
 export { PRIORITE_BESOIN_REPONSE };
 
@@ -71,10 +71,8 @@ export function creerDemandeALApplication(deps: DepsDemandeALApplication): Deman
       const corps = JSON.stringify(enveloppe({
         id, type: TYPE_BESOIN_REPONSE, le: (deps.maintenant?.() ?? new Date()).toISOString(), tenantId,
         data: {
-          contact: fiche === null ? null : {
-            id: fiche.contactId, phone: fiche.telephone, name: fiche.nom, external_id: fiche.externalId,
-            opted_out: { whatsapp: fiche.optOutWhatsapp, rcs: fiche.optOutRcs },
-          },
+          // La fiche de TOUS les événements (`contactPublic`), jamais recopiée : sa copie ici a manqué `conversation_url`.
+          contact: fiche === null ? null : contactPublic(fiche),
           conversation_id: conversationId,
           channel: 'whatsapp',
           message_id: o.messageDeclencheur,

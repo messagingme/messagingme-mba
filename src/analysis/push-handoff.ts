@@ -55,7 +55,7 @@ export interface PushHandoffDeps {
   /** La porte HubSpot du numéro, la même que la poussée de l'analyse. */
   numeros: { getHubspotGateStatus(tenantId: string, whatsappLine: string): Promise<{ connected: boolean; pausedAt: string | null }> };
   /** L'adresse de la conversation dans l'Inbox, la même fonction que l'e-mail `transfert_equipe`. */
-  lienConversation(conversationId: string): string;
+  lienConversation(tenantId: string, conversationId: string): string;
   /** `pousserHandoff` : rend une issue, LÈVE sur 429, 5xx et réseau. */
   pousser(corps: CorpsHandoff): Promise<IssueHandoff>;
   /**
@@ -147,7 +147,7 @@ export async function pushHandoffJob(data: unknown, deps: PushHandoffDeps): Prom
     e164: etat.contactE164,
     nom: etat.nom?.trim() || null,
     conversationId: etat.conversationId,
-    lienConversation: deps.lienConversation(etat.conversationId),
+    lienConversation: deps.lienConversation(tenantId, etat.conversationId),
     finFenetre: etat.dernierEntrantLe ? new Date(etat.dernierEntrantLe.getTime() + FENETRE_MS).toISOString() : null,
     occasion,
     // L'escalade garde le corps du lot 1 au bit près (un connecteur antérieur au lot 2b le lit tel quel).

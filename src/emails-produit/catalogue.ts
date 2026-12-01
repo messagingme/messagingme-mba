@@ -1088,7 +1088,7 @@ export const CATALOGUE = [
     variables: {
       contact: { description: 'Le nom du contact, ou son numéro masqué', forme: 'texte', exemple: 'Camille D.' },
       fin_fenetre: { description: 'La fin de la fenêtre de 24 heures pour répondre librement', forme: 'date_heure', exemple: '2026-10-15T09:30:00.000Z' },
-      lien_conversation: { description: 'La conversation dans l’Inbox', forme: 'lien', exemple: 'https://console.messagingme.app/inbox?c=exemple' },
+      lien_conversation: { description: 'La conversation dans l’Inbox', forme: 'lien', exemple: 'https://console.messagingme.app/inbox?c=exemple&e=exemple' },
     },
     textes: {
       fr: {

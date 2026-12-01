@@ -288,6 +288,7 @@ const CONTACT_LU = {
     actionSuggestion: 'rappeler',
     analyzedAt: '2026-09-26T14:32:00.000Z',
   },
+  conversationUrl: 'https://console.messagingme.app/inbox?c=8d2f6a40-1c3b-4e5a-9f7d-0b6c2e4a8f13&e=3b9e7c21-6d4f-4a8b-b2c5-9e1f0a7d6c48',
   createdAt: '2026-09-24T10:00:00.000Z',
 } as const;
 

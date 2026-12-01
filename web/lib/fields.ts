@@ -116,6 +116,9 @@ export function champsDestinataireEmail(fields: UserFieldDef[], t: (fr: string, 
 const VARS_DE_BASE: Array<{ key: string; label: [string, string] }> = [
   { key: 'profile_name', label: ['Nom WhatsApp', 'WhatsApp name'] },
   { key: 'phone', label: ['Téléphone', 'Phone'] },
+  // 🔴 PAS `lien_conversation` : ce sélecteur sert AUSSI aux messages envoyés au client (RCS, Question, message rapide,
+  // campagne), où l'adresse de la console n'a rien à faire, et le RCS en ferait un lien tracé, qui ne se retire plus une
+  // fois envoyé. La variable se TAPE là où elle sert (un e-mail au commercial) ; le serveur la résout partout.
 ];
 
 /**
@@ -124,7 +127,8 @@ const VARS_DE_BASE: Array<{ key: string; label: [string, string] }> = [
  * (destinataire du bloc email) : y proposer « Téléphone » serait un piège.
  *
  * Un champ perso qui porterait la même clé qu'une variable de base gagne : c'est lui que `contactVars`
- * renverra, puisqu'il écrase la clé système en fin de construction.
+ * renverra, puisqu'il écrase la clé système en fin de construction (sauf `lien_conversation`, calculé après, et que ce
+ * sélecteur ne propose pas).
  *
  * 🔴 Les champs SOCLE (Prénom, Nom, Email) y sont même jamais remplis (Julien, 2026-11-21) : `GET /user-fields` ne les
  * rend qu'après leur première écriture, et un espace neuf ne pouvait pas écrire « Bonjour {{prenom}} ». Le serveur les

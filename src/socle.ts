@@ -114,6 +114,7 @@ import { creerEnvoiApplication } from './application/envoi';
 import { creerMagasinObjets, configObjets } from './lib/magasin-objets';
 import { FILE_ISSUE_EVENEMENT, programmerLecture, type DepsIssueEvenement } from './mba/issue-evenement';
 import { destinataireAgentEvent } from './mba/evenement';
+import { lienConversation as lienConversationDe } from './lib/lien-conversation';
 
 /**
  * Ce que le socle lit de la configuration qu'on lui passe. Les autres réglages restent aux racines qui les consomment ;
@@ -351,7 +352,7 @@ export function construireSocle({ pool, queue, config }: DepsSocle) {
    * L'adresse d'une conversation dans l'Inbox : celle de l'e-mail de passage à l'équipe, de la tâche HubSpot
    * (`push-handoff`) et de l'analyse poussée au connecteur (`lienConversation` de l'événement). Une seule fonction.
    */
-  const lienConversation = (id: string): string => `${console_}/inbox?c=${encodeURIComponent(id)}`;
+  const lienConversation = (tenantId: string, id: string): string => lienConversationDe(console_, tenantId, id);
   /**
    * Le crédit IA, et l'alerte du crédit BAS (lot 7, livraison B) sur chaque débit qui passe sous 0,50 € : tous les
    * débits passent par ce magasin (agent, traduction, essais, recherche, transcription), donc l'alerte ne peut en manquer

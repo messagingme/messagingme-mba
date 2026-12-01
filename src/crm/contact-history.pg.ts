@@ -2,6 +2,7 @@ import type { Pool } from 'pg';
 import { horsEntreeGratuite } from '../stats/entree-gratuite';
 import { journaliser } from '../lib/journal';
 import { analyseDeLaLigne, COLONNES_ANALYSE_FICHE, type LigneAnalyseFiche } from '../analysis/fiche';
+import { lienConversationConsole } from '../lib/lien-conversation';
 
 /**
  * Historique d'un contact : ce qu'on lui a envoyé, et ce qu'il a échangé avec nous. Store de lecture seule.
@@ -107,6 +108,11 @@ export interface ResumeContact {
   perime: boolean;
   /** La dernière analyse recopiée sur la fiche, `null` si la fiche n'a jamais été analysée. */
   derniereAnalyse: DerniereAnalyseFiche | null;
+  /**
+   * Le champ « Lien de la conversation » de la fiche : l'adresse qui ouvre l'Inbox sur le fil le plus récent du
+   * contact, dans son espace (`lien_conversation`) ; `null` sans fil. La MÊME que l'API, le MCP et les webhooks.
+   */
+  lienConversation: string | null;
 }
 
 export interface ContactConversation {
@@ -133,22 +139,40 @@ export interface ContactHistory {
 }
 
 /**
+ * Les deux identités d'une ligne de `contacts` (`digits`, `bsuid`), préfixées par `<alias>.` s'il y en a un. UN seul
+ * texte, cité par `CONTACT_IDENTITES_SQL` (un contact désigné par `$2`) et par `filDeLaFicheSql` (chaque ligne d'une
+ * requête) : recopiée, la dérivation divergerait en silence et les deux ne rattacheraient plus les mêmes fils.
+ */
+const identitesDeLaFiche = (f: string): string => `nullif(regexp_replace(coalesce(${f}phone_e164, ''), '[^0-9]', '', 'g'), '') as digits,
+                nullif(${f}bsuid, '') as bsuid`;
+
+/**
  * Les identités d'un contact, dérivées en SQL (`$1` = tenant, `$2` = contact), à poser en CTE `ct`.
  * 🔴 Jamais fournies par le client : accepter un `wa_id` du front ouvrirait la lecture des conversations de
  * n'importe qui. Les `nullif` évitent qu'une identité absente devienne une chaîne vide servant de critère.
  */
 export const CONTACT_IDENTITES_SQL = `select id,
-                nullif(regexp_replace(coalesce(phone_e164, ''), '[^0-9]', '', 'g'), '') as digits,
-                nullif(bsuid, '') as bsuid
+                ${identitesDeLaFiche('')}
          from contacts where id = $2 and tenant_id = $1`;
 
 /**
  * Le rattachement d'une conversation à un contact (`c` = `conversations`, `ct` = le CTE ci-dessus), partagé par
- * la liste des conversations et le résumé : recopié, il divergerait en silence (le résumé d'une conversation
- * absente de la liste). À citer, jamais à réécrire.
+ * la liste des conversations, le résumé et le fil d'une fiche (`filDeLaFicheSql`) : recopié, il divergerait en silence
+ * (le résumé d'une conversation absente de la liste). À citer, jamais à réécrire.
  */
 export const CONVERSATION_DU_CONTACT_SQL =
   `(c.contact_id = ct.id or c.wa_id = any(array_remove(array[ct.digits, ct.bsuid], null)))`;
+
+/**
+ * LE FIL D'UNE FICHE, en sous-requête scalaire sur la ligne `<alias>` de `contacts` (`lien_conversation`, plan
+ * `docs/superpowers/plans/2026-12-01-lien-conversation.md`) : le plus récent des fils rattachés par
+ * `CONVERSATION_DU_CONTACT_SQL` (par `contact_id`, ou par `wa_id` pour un fil né avant la fiche), dans l'espace de la
+ * fiche. Un seul texte pour `filsDesContacts`, l'export, la fiche des webhooks (`src/signaux/store.pg.ts`) et le résumé de la fiche.
+ */
+export const filDeLaFicheSql = (f: string): string => `(select c.id from conversations c,
+       (select ${f}.id, ${identitesDeLaFiche(`${f}.`)}) ct
+      where c.tenant_id = ${f}.tenant_id and ${CONVERSATION_DU_CONTACT_SQL}
+      order by c.last_message_at desc, c.id desc limit 1)`;
 
 /** Bornes de lecture : un historique d'écran, pas un export. Au-delà, l'inbox et le détail de campagne. */
 const MAX_SENDS = 200;
@@ -187,7 +211,7 @@ export class PgContactHistoryStore {
     const res = await this.pool.query<LigneAnalyseFiche & {
       connu: boolean; conversations: number; conversation_id: string | null;
       analysis_status: string | null; analyse_resume_le: Date | null; summary: string | null;
-      dernier_message_le: Date | null;
+      dernier_message_le: Date | null; fil_id: string | null;
     }>(
       // Les deux fragments sont cités, jamais recopiés : leur justification est à leur définition.
       `with ct as (
@@ -237,6 +261,7 @@ export class PgContactHistoryStore {
                  select m.created_at as le from conversation_messages m
                   where m.conversation_id = conv.id order by m.created_at desc limit 1
                ) d) as dernier_message_le,
+              (select ${filDeLaFicheSql('k')} from contacts k where k.id = $2 and k.tenant_id = $1) as fil_id,
               ${COLONNES_ANALYSE_FICHE.map((k) => `(select ${k} from fiche) as ${k}`).join(',\n              ')}`,
       [tenantId, contactId],
     );
@@ -268,6 +293,7 @@ export class PgContactHistoryStore {
         // posé par now() à chaque écriture : toutes les fiches paraîtraient périmées.
         perimee: r.dernier_message_le !== null && r.dernier_message_le > copie.fenetreFin,
       },
+      lienConversation: r.fil_id === null ? null : lienConversationConsole(tenantId, r.fil_id),
     };
   }
 

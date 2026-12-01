@@ -25,7 +25,7 @@ const enr: Enrichment = {
 };
 const ok = (): HttpResponse => ({ status: 200, json: { received: true } });
 /** La fonction de lien du socle, telle que le câblage la fournit (`src/socle.ts`). */
-const lien = (id: string): string => `https://console.exemple.test/inbox?c=${encodeURIComponent(id)}`;
+const lien = (t: string, id: string): string => `https://console.exemple.test/inbox?c=${encodeURIComponent(id)}&e=${t}`;
 
 describe('buildEvent', () => {
   it('assemble eventId=convId:analyzedAt + identité + bloc analysis (sans conversationId/tenantId dedans)', () => {
@@ -40,11 +40,11 @@ describe('buildEvent', () => {
     // Le connecteur le met dans la tâche, la note et la carte (lot 1 de la reprise humaine) : un lien absent ou vers
     // une autre conversation ouvrirait la mauvaise discussion depuis HubSpot.
     const ev = buildEvent({ ...stored, conversationId: 'c 1/x' }, enr, lien);
-    expect(ev.lienConversation).toBe('https://console.exemple.test/inbox?c=c%201%2Fx');
+    expect(ev.lienConversation).toBe('https://console.exemple.test/inbox?c=c%201%2Fx&e=t1');
   });
 
   it('une console qui n’est pas en https (un poste) : pas de lien, plutôt qu’un événement que le connecteur refuserait', () => {
-    const ev = buildEvent(stored, enr, (id) => `http://localhost:3000/inbox?c=${id}`);
+    const ev = buildEvent(stored, enr, (_t, id) => `http://localhost:3000/inbox?c=${id}`);
     expect(ev).not.toHaveProperty('lienConversation');
   });
 });

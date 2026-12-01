@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { waIdOf } from './identity';
 import type { LigneAExporter } from './contact-store.pg';
 import { CLES_BASE_DANS_LES_CHAMPS, COLONNES_BASE_EXPORT } from '../../web/lib/partage/export-contacts';
+import { CLE_LIEN_CONVERSATION } from '../../web/lib/partage/champs';
 
 /**
  * L'export CSV d'une sélection du mini-CRM, côté serveur : la lecture du corps et la valeur de chaque colonne. Les colonnes
@@ -30,6 +31,7 @@ export function valeurExportee(ligne: LigneAExporter, cle: string): string | nul
     case 'opt_in': return ligne.optInStatus;
     case 'external_id': return ligne.externalId;
     case 'created_at': return ligne.createdAt;
+    case CLE_LIEN_CONVERSATION: return ligne.lienConversation;
     default: {
       const v = ligne.champs[cle];
       if (v === undefined || v === null) return null;

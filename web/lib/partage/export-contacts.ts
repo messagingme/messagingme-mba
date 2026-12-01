@@ -1,4 +1,4 @@
-import { SYSTEM_FIELD_LABELS } from './champs';
+import { CLE_LIEN_CONVERSATION, LIBELLE_LIEN_CONVERSATION, SYSTEM_FIELD_LABELS } from './champs';
 
 /**
  * L'EXPORT CSV D'UNE SÉLECTION DE CONTACTS (action en masse du mini-CRM, demande de Julien du 2026-11-24). Module pur
@@ -27,6 +27,8 @@ export const COLONNES_BASE_EXPORT: readonly ColonneExport[] = [
   { cle: 'opt_in', libelle: ['Opt-in', 'Opt-in'] },
   { cle: 'external_id', libelle: ['Identifiant externe', 'External ID'] },
   { cle: 'created_at', libelle: ['Date de création', 'Created at'] },
+  // Calculé à la lecture (le fil du contact dans l'Inbox), vide sans conversation : jamais dans `contacts.fields`.
+  { cle: CLE_LIEN_CONVERSATION, libelle: LIBELLE_LIEN_CONVERSATION },
 ];
 
 /** Les colonnes de base que le serveur lit dans `contacts.fields`, et non dans une colonne de la table. */

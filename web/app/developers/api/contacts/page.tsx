@@ -171,6 +171,13 @@ function Contacts() {
             '. analyzedAt: when the analysis ran. The conversation summary is not included: it quotes what the customer said.',
           )}
         </p>
+        <p data-testid="doc-conversation-url">
+          <C>conversationUrl</C>
+          {t(
+            ' : l’adresse qui ouvre l’Inbox de la console sur la conversation du contact, dans cet espace (elle bascule sur le bon espace si la personne est connectée à un autre). null tant qu’aucune conversation n’existe : elle naît au premier message reçu ou envoyé. Lecture seule.',
+            ': the address that opens the console Inbox on the contact’s conversation, in this workspace (it switches to the right workspace if the person is signed in to another one). null until a conversation exists: it starts with the first message received or sent. Read-only.',
+          )}
+        </p>
         <Sous>{erreurs}</Sous>
         <Erreurs lignes={[['unknown_contact', t('Fiche inconnue ou supprimée.', 'Unknown or deleted record.')]]} />
       </Route>

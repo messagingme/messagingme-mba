@@ -21,7 +21,10 @@ const ENVELOPPE = JSON.stringify({
   created_at: '2026-10-08T14:03:11.000Z',
   workspace_id: '3f2a9c1e-…',
   data: {
-    contact: { id: '8b1e07c4-…', phone: '+33612345678', name: 'Claire', external_id: null, opted_out: { whatsapp: false, rcs: false } },
+    contact: {
+      id: '8b1e07c4-…', phone: '+33612345678', name: 'Claire', external_id: null, opted_out: { whatsapp: false, rcs: false },
+      conversation_url: 'https://console.messagingme.app/inbox?c=…&e=3f2a9c1e-…',
+    },
     channel: 'whatsapp',
     message_id: 'wamid.…',
     message_type: 'text',

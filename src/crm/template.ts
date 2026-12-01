@@ -50,6 +50,9 @@ export interface ResolvableContact {
   bsuid?: string | null;
   profile_name?: string | null;
   fields?: Record<string, unknown>;
+  /** L'adresse du fil dans l'Inbox (`lien_conversation`), calculée à la lecture ; absente sans fil. Variable de message
+   *  seulement : aucune source de modèle Meta ne la lit (on ne l'envoie pas au client). */
+  lien_conversation?: string | null;
 }
 
 function isValidSource(s: unknown, accepterVariables = false): s is ParamSource {

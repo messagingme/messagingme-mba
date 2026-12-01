@@ -277,7 +277,7 @@ function app(o: Options = {}) {
         return { accepte: n <= max, indisponible: false, limite: max, restant: Math.max(0, max - n), resetAt: NOW + 60_000, attenteMs: 60_000 };
       },
     },
-    lienConversation: (id) => `${o.console ?? 'https://console.exemple.fr'}/inbox?c=${id}`,
+    lienConversation: (t, id) => `${o.console ?? 'https://console.exemple.fr'}/inbox?c=${id}&e=${t}`,
     ligneHubspot: async () => o.ligne ?? 'reliee',
     aTraiter: {
       lister: async (tenantId, limite) => {
@@ -376,7 +376,7 @@ describe('lire le fil', () => {
     expect(res.json()).toEqual({
       conversationId: C1, fenetreOuverte: true, dernierEntrantLe: '2026-10-24T10:00:00.000Z', tenuPar: 'app_human',
       escaladeeLe: '2026-10-24T10:05:00.000Z', affecteA: { id: U_AFFECTE, nom: 'Bruno' }, contactDesabonne: false, contactBloque: false, peutRepondre: false,
-      lien: `https://console.exemple.fr/inbox?c=${C1}`,
+      lien: `https://console.exemple.fr/inbox?c=${C1}&e=${T1}`,
       messages: [
         { id: message(1).id, direction: 'in', type: 'text', texte: 'message 1', le: message(1).createdAt, auteur: null, statut: null },
         { id: message(2).id, direction: 'out', type: 'text', texte: 'message 2', le: message(2).createdAt, auteur: 'Alice', statut: null },

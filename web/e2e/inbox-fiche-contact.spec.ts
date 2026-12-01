@@ -155,6 +155,27 @@ test.describe('Fiche contact : le resume de la conversation', () => {
     await expect(bloc.getByRole('link')).toHaveAttribute('href', '/inbox?c=c1');
   });
 
+  test('🔴 le lien de la conversation : l’adresse du serveur, copiable ; sans fil, on le dit ; API d’avant, pas de ligne', async ({ page }) => {
+    const LIEN = 'https://console.messagingme.app/inbox?c=c1&e=t-e2e';
+    await mock(page, [CONTACT], { ...SANS_CONVERSATION, conversations: 1, conversationId: 'c1', lienConversation: LIEN });
+    await page.goto('/contacts');
+    await page.getByText('Alice Martin').first().click();
+    await expect(page.getByTestId('fiche-lien-conversation')).toHaveAttribute('href', LIEN);
+    await expect(page.getByTestId('fiche-copier-lien-conversation')).toBeVisible();
+
+    await mock(page, [CONTACT], { ...SANS_CONVERSATION, lienConversation: null });
+    await page.goto('/contacts');
+    await page.getByText('Alice Martin').first().click();
+    await expect(page.getByTestId('fiche-lien-conversation-aucun')).toBeVisible();
+
+    await mock(page, [CONTACT], SANS_CONVERSATION);
+    await page.goto('/contacts');
+    await page.getByText('Alice Martin').first().click();
+    await expect(page.getByTestId('fiche-champs-base')).toBeVisible();
+    await expect(page.getByTestId('fiche-lien-conversation')).toHaveCount(0);
+    await expect(page.getByTestId('fiche-lien-conversation-aucun')).toHaveCount(0);
+  });
+
   test('🔴 analysee SANS resume -> on le dit, on n affiche pas un bloc blanc', async ({ page }) => {
     // Les analyses d'avant la migration 0100 n'ont pas de resume et n'en auront jamais. Un bloc vide se
     // lirait comme une panne de chargement.

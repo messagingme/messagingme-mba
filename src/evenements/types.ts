@@ -99,6 +99,8 @@ export interface ContactPublic {
   name: string | null;
   external_id: string | null;
   opted_out: { whatsapp: boolean; rcs: boolean };
+  /** L'adresse qui ouvre l'Inbox de la console sur la conversation du contact, dans cet espace ; `null` sans conversation. */
+  conversation_url: string | null;
 }
 
 /** Ce que l'envoi part chercher en plus du signal complété : le message lui-même, pour `message.received`. */
@@ -137,13 +139,14 @@ export interface Enveloppe {
 }
 
 /** La fiche telle qu'elle part dans un événement : un seul endroit, pour que deux événements ne la disent pas autrement. */
-export function contactPublic(c: SignalComplet['contact']): ContactPublic {
+export function contactPublic(c: Omit<SignalComplet['contact'], 'derniereAnalyse'>): ContactPublic {
   return {
     id: c.contactId,
     phone: c.telephone,
     name: c.nom,
     external_id: c.externalId,
     opted_out: { whatsapp: c.optOutWhatsapp, rcs: c.optOutRcs },
+    conversation_url: c.conversationUrl ?? null,
   };
 }
 

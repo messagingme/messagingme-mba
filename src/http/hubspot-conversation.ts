@@ -104,7 +104,7 @@ export interface HubspotConversationDeps {
    * L'adresse de la conversation dans l'Inbox (`lienConversation` du socle, celle de la tâche et de l'analyse) : le lien
    * « Ouvrir dans la console » de la carte (lot 3), fenêtre fermée comprise, même sans analyse.
    */
-  lienConversation: (conversationId: string) => string;
+  lienConversation: (tenantId: string, conversationId: string) => string;
   /** L'état de la synchro HubSpot du numéro de l'espace (`etatLigneHubspot` sur `getPhoneNumber`, lot 4, décision C). */
   ligneHubspot(tenantId: string): Promise<EtatLigneHubspot>;
   /** Les conversations qui attendent un humain (`PgATraiterHubspot`, lot 4, décisions A et B). */
@@ -433,7 +433,7 @@ export function registerHubspotConversation(app: FastifyInstance, deps: HubspotC
     ]);
     const rendus = lus.slice(-MESSAGES_PAR_PAGE);
     const premier = rendus[0];
-    const lien = deps.lienConversation(conversationId);
+    const lien = deps.lienConversation(tenantId, conversationId);
     return reply.code(200).send({
       conversationId,
       fenetreOuverte: g.ctx.windowOpen,

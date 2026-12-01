@@ -1,5 +1,7 @@
 import type { Pool } from 'pg';
 import { MATCH_BY_WAID_SQL } from '../crm/contact-store.pg';
+import { filDeLaFicheSql } from '../crm/contact-history.pg';
+import { lienConversationConsole } from '../lib/lien-conversation';
 import { COLONNES_ANALYSE_FICHE, analyseDeLaLigne, type LigneAnalyseFiche } from '../analysis/fiche';
 import type { AnalyseDuSignal } from './types';
 import type { FicheDuSignal, LecturesSignal } from './completer';
@@ -16,11 +18,14 @@ type LigneFiche = {
   opt_in_status: string;
   opt_in_source: string | null;
   rcs_optout_at: Date | null;
+  conversation_id: string | null;
 } & LigneAnalyseFiche;
 // La dernière analyse se lit dans la MÊME requête que la fiche : aucune lecture de plus par signal.
-const COLONNES_FICHE = `id, phone_e164, profile_name, external_id, opt_in_status, opt_in_source, rcs_optout_at, ${COLONNES_ANALYSE_FICHE.join(', ')}`;
+// Le fil se lit dans la MÊME requête, par la sous-requête partagée (`filDeLaFicheSql`), jamais recopiée.
+const COLONNES_FICHE = `id, phone_e164, profile_name, external_id, opt_in_status, opt_in_source, rcs_optout_at, ${COLONNES_ANALYSE_FICHE.join(', ')},
+  ${filDeLaFicheSql('contacts')} as conversation_id`;
 
-function fiche(r: LigneFiche): FicheDuSignal {
+function fiche(tenantId: string, r: LigneFiche): FicheDuSignal {
   const a = analyseDeLaLigne(r);
   return {
     contactId: r.id,
@@ -29,6 +34,7 @@ function fiche(r: LigneFiche): FicheDuSignal {
     externalId: r.external_id,
     optOutWhatsapp: r.opt_in_status === 'opted_out',
     optOutRcs: r.rcs_optout_at !== null,
+    conversationUrl: r.conversation_id === null ? null : lienConversationConsole(tenantId, r.conversation_id),
     optInSource: r.opt_in_source,
     derniereAnalyse: a === null ? null : {
       intent: a.intention, sentiment: a.sentiment, satisfaction: a.satisfaction, urgence: a.urgence, resolved: a.resolue,
@@ -48,7 +54,7 @@ export class PgSignauxStore implements LecturesSignal {
         ${MATCH_BY_WAID_SQL}`,
       [tenantId, waId],
     );
-    return res.rows[0] ? fiche(res.rows[0]) : null;
+    return res.rows[0] ? fiche(tenantId, res.rows[0]) : null;
   }
 
   async ficheParId(tenantId: string, contactId: string): Promise<FicheDuSignal | null> {
@@ -56,7 +62,7 @@ export class PgSignauxStore implements LecturesSignal {
       `select ${COLONNES_FICHE} from contacts where tenant_id = $1 and id = $2 and deleted_at is null`,
       [tenantId, contactId],
     );
-    return res.rows[0] ? fiche(res.rows[0]) : null;
+    return res.rows[0] ? fiche(tenantId, res.rows[0]) : null;
   }
 
   async waIdDeLaConversation(tenantId: string, conversationId: string): Promise<string | null> {

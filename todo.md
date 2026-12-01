@@ -1,6 +1,32 @@
 # todo.md : backlog
 
 
+## Les jaunes de la relecture du lien de la conversation (2026-12-01)
+
+Aucun rouge. Corrigés dans le lot : la variable retirée des sélecteurs des messages du client, une valeur rangée sous ce
+nom jamais rendue, la fiche qui ne montre plus le lien du contact précédent, l'inventaire des lectures, les docs. Le coût
+de la sous-requête a été MESURÉ en production (lecture seule) : 0,2 ms par fiche, 90 ms pour l'export du plus gros espace.
+Ce qui suit part avec le prochain lot de fonctionnalité des contacts ou de l'Inbox.
+
+- **Une bascule d'espace par un lien casse les AUTRES onglets** (`web/components/EspaceDuLien.tsx`, `web/lib/http.ts`) :
+  la session est rangée dans `localStorage`, que chaque requête relit ; l'onglet resté sur l'espace A envoie le jeton de
+  B et prend 403 jusqu'au rechargement. Aucune écriture ne part dans le mauvais espace. Le menu du compte avait déjà ce
+  défaut ; un lien externe le déclenche plus souvent. Piste : un événement `storage` qui recharge les autres onglets.
+- **Espace Free : le lien mène à une Inbox fermée** : `get_contact` (toutes offres), l'API et les webhooks rendent
+  `conversation_url` alors que l'offre `base` n'a pas d'Inbox (`src/emails-produit/alertes.ts` l'écarte déjà de
+  l'e-mail). Piste : `null` quand l'espace n'a pas la fonction `inbox`.
+- **L'écran d'un outil MCP n'a pas l'espace** (`ECRANS.conversation`, `src/mcp/ecran.ts`) : ouvert depuis Claude, donc
+  hors de la session de la console. Contrat commun du CSM (`OutilMcp.ecran` ne reçoit pas l'espace) : à poser avec lui.
+- **La réservation du nom vaut à la création d'un champ, pas à l'écriture générique** : `mergeFieldsByPhone` (bloc de
+  scénario par un graphe envoyé à la main, outil « Enregistrer une information » de l'agent) peut ranger une valeur
+  sous `lien_conversation`. Elle ne sort plus dans un message (`contactVars`), mais `fields` de l'API et du MCP la
+  montrerait à côté du vrai lien. Sonde du 2026-12-01 : aucune. Piste : refuser la clé dans `mergeFieldsByPhone`.
+- **Deux définitions voisines** : `{{lien_conversation}}` désigne le fil du `wa_id` de l'envoi, les autres lectures le
+  fil le plus RÉCENT de la fiche. Elles ne diffèrent que pour une fiche à deux fils (numéro et BSUID). Voulu (la
+  variable vise la conversation en cours), à garder dit dans `documentation.md`.
+- **Déconnecté, le lien se perd** (préexistant) : `AppShell` renvoie vers `/login` sans adresse de retour, donc un lien de
+  conversation ouvert sans session atterrit sur la page d'arrivée.
+
 ## Les jaunes de la relecture du statut des vignettes de l'Inbox (2026-12-01)
 
 Aucun rouge. Ce qui suit part avec le prochain lot de fonctionnalité de l'Inbox.

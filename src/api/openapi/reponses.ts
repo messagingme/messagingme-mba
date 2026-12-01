@@ -79,6 +79,8 @@ export const ficheApi = z.object({
   reachability: z.object({ whatsapp: z.boolean().nullable(), rcs: z.boolean().nullable() }),
   engagementRisk: engagementRisk.nullable(),
   lastAnalysis: lastAnalysis.nullable(),
+  /** L'adresse qui ouvre l'Inbox sur la conversation du contact, dans cet espace ; `null` sans conversation. */
+  conversationUrl: z.string().nullable(),
   createdAt: date,
 });
 

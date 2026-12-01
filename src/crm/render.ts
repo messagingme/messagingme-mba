@@ -46,5 +46,10 @@ export function contactVars(contact: ResolvableContact): Record<string, string |
   for (const [k, v] of Object.entries(contact.fields ?? {})) {
     out[k] = typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean' ? String(v) : null;
   }
+  // APRÈS les champs libres, à l'inverse des attributs : le lien est CALCULÉ. Une valeur rangée sous ce nom (la clé est
+  // réservée à la création d'un champ, mais une écriture générique, `mergeFieldsByPhone`, ne la refuse pas) ne doit
+  // jamais envoyer quelqu'un vers une autre adresse : sans fil, la variable est vide, jamais cette valeur.
+  if (contact.lien_conversation) out.lien_conversation = contact.lien_conversation;
+  else delete out.lien_conversation;
   return out;
 }

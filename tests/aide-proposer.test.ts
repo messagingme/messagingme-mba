@@ -131,6 +131,9 @@ const SECTIONS_SANS_FICHE: ReadonlyMap<string, 'interne' | 'integrateurs' | 'auc
   // encore un tel numéro, et sa fiche d'aide a été retirée avec le bouton.
   ['Numéro WhatsApp relié par 360dialog (2026-10-16)', 'interne'],
   ['API publique `/v1` (intégrateurs externes)', 'integrateurs'],
+  // Un champ CALCULÉ que lisent l'API, les webhooks, les scénarios et Claude ; sur la fiche de la console, sa ligne
+  // (« Lien de la conversation », « Copier ») se lit sans mode d'emploi.
+  ['Le lien de la conversation (fiche contact, 2026-12-01)', 'integrateurs'],
   ['Webhooks entrants (menu Tools)', 'integrateurs'],
   ['Brancher vos systèmes : les connecteurs API (menu « Tools » > Connecteurs API)', 'integrateurs'],
   ['Brancher un serveur MCP (menu « Tools » > Connecteurs MCP)', 'integrateurs'],

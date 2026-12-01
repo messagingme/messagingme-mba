@@ -79,6 +79,7 @@ import { DROITS, type Fonction } from '../offres/offres';
 import { OUTILS_DE_L_ETAPE, lireMiseEnService } from './mise-en-service';
 import type { Rayon } from '../workflow/rayon';
 import { ECRANS, LISTES } from './ecran';
+import { lienConversationConsole } from '../lib/lien-conversation';
 
 export { RefusOutil } from './saisie';
 // Les bornes d'un fichier d'outils que `tests/mcp-serveur.test.ts` relit dans les schémas : exportées d'ici.
@@ -155,6 +156,8 @@ export interface DepsMcp extends DepsRepondre, DepsChampsMcp, DepsFichesMcp, Dep
     isBlockedByWaId(tenantId: string, waId: string): Promise<boolean>;
     /** La dernière analyse et son résumé pour une page de fiches, en une requête filtrée sur l'espace. */
     analysesEtResumes(tenantId: string, contactIds: readonly string[]): Promise<Map<string, AnalyseEtResume>>;
+    /** Le fil de chaque fiche d'une page (`conversation_url`), en une requête filtrée sur l'espace. */
+    filsDesContacts(tenantId: string, contactIds: readonly string[]): Promise<Map<string, string>>;
   };
   /**
    * La pose d'étiquettes sur un contact (`src/crm/poser-etiquette.ts`), le MÊME module que la fiche de la console et
@@ -385,8 +388,14 @@ async function contexteOuRefus(deps: DepsMcp, tenantId: string, conversationId: 
  * (décision 15 : il sort par le MCP, pas par l'API publique) ne part qu'avec `get_contact` : vingt résumés de
  * 800 caractères dépasseraient les 16 Ko qu'un outil d'agent rend, et la recherche arriverait tronquée.
  * `analyses` à `null` (lecture ratée) : la clé manque, plutôt qu'un `null` qui dirait « jamais analysé ».
+ * `conversation_url` : l'adresse qui ouvre l'Inbox sur le fil du contact, dans CET espace (le CSM y renvoie le client),
+ * `null` sans fil ; clé absente si la lecture a raté, même règle.
  */
-function contactPublic(c: ContactRow, analyses: Map<string, AnalyseEtResume> | null, avecResume: boolean): Record<string, unknown> {
+function contactPublic(
+  c: ContactRow, tenantId: string, lus: { analyses: Map<string, AnalyseEtResume> | null; fils: Map<string, string> | null }, avecResume: boolean,
+): Record<string, unknown> {
+  const { analyses, fils } = lus;
+  const fil = fils?.get(c.id);
   return {
     id: c.id,
     phone: c.phoneE164,
@@ -397,6 +406,7 @@ function contactPublic(c: ContactRow, analyses: Map<string, AnalyseEtResume> | n
     tags: c.tags,
     fields: c.fields,
     ...(analyses === null ? {} : { last_analysis: analysePublique(analyses.get(c.id), avecResume) }),
+    ...(fils === null ? {} : { conversation_url: fil === undefined ? null : lienConversationConsole(tenantId, fil) }),
     created_at: c.createdAt,
   };
 }
@@ -409,6 +419,22 @@ function analysePublique(ar: AnalyseEtResume | undefined, avecResume: boolean): 
     topic: a.sujet, handled_by: a.traiteePar, action_suggestion: a.action, analyzed_at: a.analyseLe.toISOString(),
     ...(avecResume ? { summary: ar?.resume ?? null } : {}),
   };
+}
+
+/** Le fil de chaque fiche d'une page, en une lecture ; `null` si elle échoue : les fiches partent quand même. */
+async function filsOuRien(deps: DepsMcp, tenantId: string, ids: string[]): Promise<Map<string, string> | null> {
+  try {
+    return await deps.contacts.filsDesContacts(tenantId, ids);
+  } catch (e) {
+    console.warn('mcp: fil des fiches illisible, fiches rendues sans lui:', e instanceof Error ? e.message : e);
+    return null;
+  }
+}
+
+/** Les deux lectures d'une page de fiches, en parallèle. */
+async function lecturesDesFiches(deps: DepsMcp, tenantId: string, ids: string[]) {
+  const [analyses, fils] = await Promise.all([analysesOuRien(deps, tenantId, ids), filsOuRien(deps, tenantId, ids)]);
+  return { analyses, fils };
 }
 
 /** La dernière analyse d'une page de fiches, en une lecture ; `null` si elle échoue : les fiches partent quand même. */
@@ -715,8 +741,8 @@ export const OUTILS: OutilMcp[] = [
         : { nameSearch: q };
       const contacts = await deps.contacts.query(tenantId, filtres, entierBorne(args, 'limit', 20, 1, 100), 0);
       // UNE lecture pour toute la page.
-      const analyses = await analysesOuRien(deps, tenantId, contacts.map((c) => c.id));
-      return { contacts: contacts.map((c) => contactPublic(c, analyses, false)) };
+      const lus = await lecturesDesFiches(deps, tenantId, contacts.map((c) => c.id));
+      return { contacts: contacts.map((c) => contactPublic(c, tenantId, lus, false)) };
     },
   },
   {
@@ -724,7 +750,8 @@ export const OUTILS: OutilMcp[] = [
     fonction: null,
     description: 'A contact\'s record from their number: international with or without "+" (+33612345678, 33612345678), '
       + 'or national (06 12 34 56 78). It carries the latest analysis of their conversations and its summary '
-      + '(last_analysis, null if they were never analyzed).',
+      + '(last_analysis, null if they were never analyzed), and conversation_url, the console address that opens their '
+      + 'conversation in the Inbox of this workspace (null until a conversation exists).',
     annotations: lecture('Read a contact record'),
     entree: {
       type: 'object',
@@ -738,7 +765,7 @@ export const OUTILS: OutilMcp[] = [
       if (phone === null) throw new RefusOutil('numéro illisible : donnez-le au format international (+33612345678)', 'invalid_args');
       const c = await deps.contacts.findByPhone(tenantId, phone);
       if (!c) throw new RefusOutil('aucun contact avec ce numéro dans cet espace', 'not_found');
-      return contactPublic(c, await analysesOuRien(deps, tenantId, [c.id]), true);
+      return contactPublic(c, tenantId, await lecturesDesFiches(deps, tenantId, [c.id]), true);
     },
   },
   {

@@ -886,6 +886,27 @@ En haut de l'onglet **Historique** d'une fiche contact, deux chiffres face à fa
   réagi, en répondant **ou en cliquant**, à notre N-ième message d'un même parcours. L'entonnoir est cumulé
   (« au moins N »), sur cinq niveaux, le dernier ramassant ce qui est plus profond.
 
+## Le lien de la conversation (fiche contact, 2026-12-01)
+
+- ✅ **Chaque fiche porte le lien de sa conversation** : une adresse qui ouvre l'Inbox de la console directement sur
+  le fil du contact. Il existe dès le premier message, reçu ou envoyé (modèle, bloc de scénario, campagne, réponse de
+  l'IA), et il est vide tant qu'aucune conversation n'a eu lieu. Il n'est jamais saisi : il se calcule à chaque
+  lecture, donc il suit un changement d'adresse de la console sans rien réécrire.
+- On le trouve partout où la fiche se lit : sur la fiche de la console (ligne « Lien de la conversation », avec
+  « Copier »), dans un message de scénario par la variable `{{lien_conversation}}` (par exemple un e-mail au
+  commercial, « répondez-lui ici »), dans l'export CSV (colonne à cocher), dans l'API publique (`conversationUrl` de
+  la fiche), dans les webhooks sortants (`conversation_url` du contact de chaque événement) et pour Claude
+  (`conversation_url` de `get_contact`, `search_contacts` et `find_contacts`) : le CSM virtuel renvoie ainsi le client
+  vers la bonne conversation.
+- **Le lien ouvre le bon espace.** Il porte l'espace de la conversation : une personne connectée à un autre de ses
+  espaces bascule toute seule, puis la conversation s'ouvre. Sans accès à cet espace, l'Inbox le dit et reste sur
+  l'espace actuel. Les liens envoyés avant (e-mail de passage à l'équipe, tâche HubSpot) s'ouvrent comme avant, et ceux
+  d'aujourd'hui portent l'espace eux aussi.
+- Le nom est réservé : aucun champ personnalisé ne peut s'appeler « Lien de la conversation » ni prendre sa clé (console,
+  API, import, formulaires, Claude), et une valeur rangée sous ce nom ne sort jamais dans un message. La variable n'est
+  proposée dans aucun sélecteur, ni dans ceux d'un modèle WhatsApp : ils servent aussi aux messages du client, et
+  l'adresse de la console ne lui est pas destinée. Elle se tape là où elle sert.
+
 ## Templates WhatsApp (menu Contenu)
 
 - ✅ **Création** : template simple (**en-tête optionnel** texte / image / vidéo, corps + variables, **pied de

@@ -701,7 +701,7 @@ describe('la conversation passée à l’équipe', () => {
     const e = emetteur();
     const p = creerPrevenirEquipe({
       contexte: async () => c, transfertsDuJour: async () => dejaCeJour, emettre: e.emettre,
-      lienConversation: (id) => `https://c/inbox?c=${id}`, now: () => MAINTENANT,
+      lienConversation: (t, id) => `https://c/inbox?c=${id}&e=${t}`, now: () => MAINTENANT,
       inboxOuverte: async () => { if (inbox === 'panne') throw new Error('offre illisible'); return inbox; },
       lienOffre: 'https://c/offre',
     });
@@ -716,7 +716,7 @@ describe('la conversation passée à l’équipe', () => {
     await p('t1', '33612345678');
     expect(e.emissions).toEqual([{
       cle: 'transfert_equipe', tenantId: 't1', a: 'admins', occasion: 'attente:conv-1:2026-10-14T09:58:00.000Z',
-      valeurs: { contact: 'Camille', fin_fenetre: '2026-10-15T09:58:00.000Z', lien_conversation: 'https://c/inbox?c=conv-1' },
+      valeurs: { contact: 'Camille', fin_fenetre: '2026-10-15T09:58:00.000Z', lien_conversation: 'https://c/inbox?c=conv-1&e=t1' },
     }]);
   });
 

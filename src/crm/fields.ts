@@ -4,7 +4,7 @@ import { estCleReservee } from './champs-fiche';
 import { slugify } from '../../web/lib/partage/cle-champ';
 export { slugify } from '../../web/lib/partage/cle-champ';
 import {
-  SOCLE_FIELDS, SYSTEM_FIELD_KEYS as CLES_SYSTEME, SYSTEM_FIELD_LABELS, USER_FIELD_KINDS, jsonDeChamp,
+  SOCLE_FIELDS, SYSTEM_FIELD_KEYS as CLES_SYSTEME, SYSTEM_FIELD_LABELS, USER_FIELD_KINDS, jsonDeChamp, LIBELLE_LIEN_CONVERSATION,
 } from '../../web/lib/partage/champs';
 export { MAX_OCTETS_CHAMP_JSON, TYPE_JSON, jsonDeChamp } from '../../web/lib/partage/champs';
 
@@ -102,6 +102,7 @@ export function isSystemFieldKey(key: string): boolean {
 const SLUGS_RESERVES: ReadonlySet<string> = new Set([
   ...SYSTEM_FIELD_KEYS,
   ...Object.values(SYSTEM_FIELD_LABELS).flat().map((l) => slugify(l)),
+  ...LIBELLE_LIEN_CONVERSATION.map((l) => slugify(l)),
 ]);
 
 /**

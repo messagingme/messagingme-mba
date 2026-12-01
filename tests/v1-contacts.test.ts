@@ -31,6 +31,7 @@ const FICHE: FicheApi = {
     intent: 'sav', sentiment: 'negatif', satisfaction: 0, urgency: 8, resolved: false, topic: 'livraison',
     handledBy: 'humain', actionSuggestion: 'rappeler', analyzedAt: '2026-09-26T14:32:00.000Z',
   },
+  conversationUrl: null,
   createdAt: '2026-09-24T10:00:00.000Z',
 };
 

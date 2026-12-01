@@ -146,7 +146,7 @@ describe('le déclenchement : une fois par jour, et rien de perdu', () => {
       fuseau: async () => 'Europe/Paris',
       reserver: async (l) => { journal.push(`reserver:${l.jour}:${JSON.stringify(l.champs)}`); return o.deja ? null : 'res-1'; },
       annuler: async (_t, id) => { journal.push(`annuler:${id}`); },
-      fiche: async () => ({ id: 'c1', phone: '+33612345678', name: 'Camille', external_id: null, opted_out: { whatsapp: false, rcs: false } }),
+      fiche: async () => ({ id: 'c1', phone: '+33612345678', name: 'Camille', external_id: null, opted_out: { whatsapp: false, rcs: false }, conversation_url: null }),
       distribuer: async (_t, ev) => {
         if (o.distribuerLeve) throw new Error('base indisponible');
         journal.push(`webhook:${ev.id}:${ev.type}:${ev.contactId}`);

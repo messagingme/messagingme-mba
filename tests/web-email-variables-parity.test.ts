@@ -55,6 +55,10 @@ describe('emailVariableFields', () => {
     expect(emailVariableFields([], t).map((f) => f.key)).not.toContain('bsuid');
   });
 
+  it('🔴 ne propose PAS le lien de la conversation : ce sélecteur sert aussi aux messages du client (RCS tracé, Question)', () => {
+    expect(emailVariableFields([], t).map((f) => f.key)).not.toContain('lien_conversation');
+  });
+
   it('🔴 TOUTE variable proposée est réellement résolue par le serveur (contrat vérifié sur contactVars)', () => {
     // Le vrai garde-fou : on confronte la liste proposée à ce que la table de substitution fournit VRAIMENT.
     // Sans lui, on peut re-proposer une clé qui laisse un blanc dans le mail envoyé au client, sans erreur.

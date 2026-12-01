@@ -254,6 +254,7 @@ _JSON_
     "actionSuggestion": "rappeler",
     "analyzedAt": "2026-09-26T14:32:00.000Z"
   },
+  "conversationUrl": "https://console.messagingme.app/inbox?c=8d2f6a40-1c3b-4e5a-9f7d-0b6c2e4a8f13&e=3b9e7c21-6d4f-4a8b-b2c5-9e1f0a7d6c48",
   "createdAt": "2026-09-24T10:00:00.000Z"
 }
 ```
@@ -268,6 +269,8 @@ _JSON_
 `engagementRisk`: disengagement risk, recomputed every night over the last 90 days (replies, clicks, reads, last analysed conversation, reachability, unsubscribe, block). null if never computed. level: `faible` (score 0 to 29), `moyen` (30 to 59), `eleve` (60 to 100), `inconnu` (score null: no message delivered over the period). Unsubscribe or block: eleve, score 100. reasons: at most 3 codes, heaviest first, among `stop`, `bloque`, `silence_60j`, `silence_30j`, `sans_reponse`, `non_lu`, `reclamation`, `negatif`, `insatisfait`, `injoignable`. computedAt: when the contact reached this level; it only changes with the level, while score and reasons are always current.
 
 `lastAnalysis`: the contact’s latest conversation analysis, copied onto the record; it stays when the conversation is deleted. null if never analysed. Read-only: ignored when sent in a POST or a PATCH. intent: `demande_devis`, `sav`, `reclamation`, `information`, `prise_rdv`, `achat`, `suivi_commande`, `retour`, `autre`. sentiment: `positif`, `neutre`, `negatif`. satisfaction and urgency: from 0 to 10, null when the analysis could not measure them (0 is a real measure). resolved: whether the conversation is resolved. topic: its subject, in plain words. handledBy: `humain`, `automatise`, `mba`. actionSuggestion: `creer_devis`, `rappeler`, `relancer`, `escalader`, `aucune`. analyzedAt: when the analysis ran. The conversation summary is not included: it quotes what the customer said.
+
+`conversationUrl`: the address that opens the console Inbox on the contact’s conversation, in this workspace (it switches to the right workspace if the person is signed in to another one). null until a conversation exists: it starts with the first message received or sent. Read-only.
 
 ### Errors
 
@@ -352,6 +355,7 @@ _JSON_
       "actionSuggestion": "rappeler",
       "analyzedAt": "2026-09-26T14:32:00.000Z"
     },
+    "conversationUrl": "https://console.messagingme.app/inbox?c=8d2f6a40-1c3b-4e5a-9f7d-0b6c2e4a8f13&e=3b9e7c21-6d4f-4a8b-b2c5-9e1f0a7d6c48",
     "createdAt": "2026-09-24T10:00:00.000Z"
   }
 }

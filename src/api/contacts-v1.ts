@@ -7,6 +7,7 @@ import type { NiveauRisque, RaisonRisque } from '../engagement/risque';
 import type { AnalyseDeFiche } from '../analysis/fiche';
 import { estUuid } from '../http/scope';
 import { resolveFieldKey } from '../ids/resolve';
+import { lienConversationConsole } from '../lib/lien-conversation';
 import {
   champsAuPlus, ECRITURES_EN_VOL, MAX_CLE_CHAMP, MAX_OPT_IN_SOURCE, MAX_PAR_FICHE, MAX_PAR_FICHE_EN_LOT,
   normalizeTags, preparateurDeChamps, schemaChamps, schemaTags, valeurDeChamp,
@@ -99,6 +100,11 @@ export interface FicheApi {
    * du client). En écriture, la clé est ignorée comme `engagementRisk` (les schémas d'écriture l'écartent).
    */
   lastAnalysis: LastAnalysis | null;
+  /**
+   * L'adresse qui ouvre l'Inbox de la console sur la conversation du contact, dans cet espace ; `null` tant qu'aucune
+   * conversation n'existe. Calculée à la lecture, en lecture seule (aucune écriture ne la prend).
+   */
+  conversationUrl: string | null;
   createdAt: string;
 }
 
@@ -140,7 +146,7 @@ function risqueDeLaFiche(l: FicheApiLigne): EngagementRisk | null {
   return { level: l.risqueNiveau, score: l.risqueScore, reasons: [...l.risqueRaisons], computedAt: l.risqueCalculeLe };
 }
 
-export function formaterFicheApi(l: FicheApiLigne, rcs: boolean | null, maintenant: Date): FicheApi {
+export function formaterFicheApi(l: FicheApiLigne, rcs: boolean | null, maintenant: Date, conversationUrl: string | null = null): FicheApi {
   // La règle de péremption est celle du mini-CRM (`verdictWhatsApp`), jamais une seconde définition.
   const whatsapp = verdictWhatsApp(l.whatsappJoignable, l.whatsappJoignableLe ? new Date(l.whatsappJoignableLe) : null, maintenant);
   const status = l.optInStatus === 'opted_in' || l.optInStatus === 'opted_out' ? l.optInStatus : 'unknown';
@@ -158,6 +164,7 @@ export function formaterFicheApi(l: FicheApiLigne, rcs: boolean | null, maintena
     reachability: { whatsapp: whatsapp === 'inconnu' ? null : whatsapp === 'oui', rcs },
     engagementRisk: risqueDeLaFiche(l),
     lastAnalysis: analyseDeLaFiche(l.analyse),
+    conversationUrl,
     createdAt: l.createdAt,
   };
 }
@@ -172,7 +179,7 @@ export interface ServiceContactsV1 {
 export interface DepsServiceContactsV1 {
   // `editerFicheApi` et pas `applyEdits` : une seule requête filtrée par `deleted_at is null`, pas une transaction
   // et un client dédié par élément du lot.
-  contacts: Pick<PgContactStore, 'chercherParCles' | 'creerFicheApi' | 'rattacherCles' | 'editerFicheApi' | 'poserExternalId' | 'lireFicheApi' | 'ecrireConsentementParId' | 'etiquettesInconnues'>;
+  contacts: Pick<PgContactStore, 'chercherParCles' | 'creerFicheApi' | 'rattacherCles' | 'editerFicheApi' | 'poserExternalId' | 'lireFicheApi' | 'ecrireConsentementParId' | 'etiquettesInconnues' | 'filsDesContacts'>;
   fields: UserFieldStore;
   /** Requis : le consentement posé par l'API se journalise (`appliquerConsentement`). */
   audit: AuditSink;
@@ -236,8 +243,12 @@ export function creerServiceContactsV1(deps: DepsServiceContactsV1): ServiceCont
     if (!estUuid(contactId)) return null;
     const ligne = await deps.contacts.lireFicheApi(tenantId, contactId);
     if (!ligne) return null;
-    const rcs = ligne.phoneE164 ? await deps.joignabiliteRcs(tenantId, ligne.phoneE164) : null;
-    return formaterFicheApi(ligne, rcs, maintenant());
+    const [rcs, fils] = await Promise.all([
+      ligne.phoneE164 ? deps.joignabiliteRcs(tenantId, ligne.phoneE164) : Promise.resolve(null),
+      deps.contacts.filsDesContacts(tenantId, [ligne.id]),
+    ]);
+    const fil = fils.get(ligne.id);
+    return formaterFicheApi(ligne, rcs, maintenant(), fil === undefined ? null : lienConversationConsole(tenantId, fil));
   }
 
   async function ecrireUne(tenantId: string, index: number, item: ContactV1, valeurs: Record<string, string>): Promise<ResultatFiche> {

@@ -13,6 +13,7 @@ const FICHE: FicheDuSignal = {
     intent: 'reclamation', sentiment: 'negatif', satisfaction: 0, urgence: 9, resolved: false, topic: 'colis perdu',
     handledBy: 'humain', actionSuggestion: 'rappeler',
   },
+  conversationUrl: 'https://console.exemple.fr/inbox?c=fil-1&e=t1',
 };
 const ANALYSE: AnalyseDuSignal = {
   intent: 'sav', sentiment: 'neutre', satisfaction: null, urgence: 4, resolved: false, topic: 'livraison',
@@ -41,7 +42,11 @@ describe('completerSignal : relire ce que le chemin chaud ne portait pas', () =>
   it('un accusé : la fiche par son wa_id, l’origine du message et son envoi', async () => {
     const r = await completerSignal(lectures().l, T, accuse('delivered'));
     // La dernière analyse de la fiche voyage avec le contact : c'est elle que le lot envoie en attributs.
-    expect(r?.contact).toEqual({ contactId: C, telephone: '+33611111111', nom: 'Claire', externalId: 'crm-7781', optOutWhatsapp: true, optOutRcs: false, derniereAnalyse: FICHE.derniereAnalyse });
+    // Et le lien du fil, que les webhooks portent (`conversation_url`).
+    expect(r?.contact).toEqual({
+      contactId: C, telephone: '+33611111111', nom: 'Claire', externalId: 'crm-7781', optOutWhatsapp: true, optOutRcs: false,
+      derniereAnalyse: FICHE.derniereAnalyse, conversationUrl: 'https://console.exemple.fr/inbox?c=fil-1&e=t1',
+    });
     expect(r?.contenu).toEqual({ nom: 'em_message_delivered', canal: 'whatsapp', origine: 'campagne', sendId: S });
   });
 

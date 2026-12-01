@@ -74,16 +74,20 @@ import { useConfirmation } from '@/components/Confirmation';
 import { Modale } from '@/components/Modale';
 import { Squelette } from '@/components/Squelette';
 import { InboxDetail } from '@/components/InboxDetail';
+import { EspaceDuLien } from '@/components/EspaceDuLien';
 import { modeEffectifDesReglages } from '@/lib/repondeur';
 import type { ReponseEnvoiInteractif } from '@/lib/partage/journal-sortant';
 
 export default function InboxPage() {
-  // Suspense : useSearchParams (deep-link ?c=) exige une frontière Suspense au build (Next 15).
+  // Suspense : useSearchParams (deep-link ?c=, espace ?e=) exige une frontière Suspense au build (Next 15).
+  // `EspaceDuLien` bascule sur l'espace du lien AVANT que l'Inbox ne charge quoi que ce soit dans le mauvais.
   return (
     <AppShell active="inbox" fullBleed>
       {(session) => (
         <Suspense fallback={null}>
-          <InboxInner session={session} />
+          <EspaceDuLien session={session}>
+            <InboxInner session={session} />
+          </EspaceDuLien>
         </Suspense>
       )}
     </AppShell>

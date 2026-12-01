@@ -27,6 +27,8 @@ const contactPublic = z.object({
   name: z.string().nullable(),
   external_id: z.string().nullable(),
   opted_out: z.object({ whatsapp: z.boolean(), rcs: z.boolean() }),
+  /** Ouvre l'Inbox de la console sur la conversation du contact, dans cet espace ; `null` sans conversation. */
+  conversation_url: z.string().nullable(),
 });
 const canal = z.enum(['whatsapp', 'rcs']);
 const niveau = z.enum(NIVEAUX_RISQUE);

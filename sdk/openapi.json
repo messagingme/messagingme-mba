@@ -1926,6 +1926,12 @@
                         }
                       ]
                     },
+                    "conversationUrl": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "createdAt": {
                       "type": "string",
                       "description": "ISO 8601 date-time"
@@ -1945,6 +1951,7 @@
                     "reachability",
                     "engagementRisk",
                     "lastAnalysis",
+                    "conversationUrl",
                     "createdAt"
                   ]
                 }
@@ -2636,6 +2643,12 @@
                                 }
                               ]
                             },
+                            "conversationUrl": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
                             "createdAt": {
                               "type": "string",
                               "description": "ISO 8601 date-time"
@@ -2655,6 +2668,7 @@
                             "reachability",
                             "engagementRisk",
                             "lastAnalysis",
+                            "conversationUrl",
                             "createdAt"
                           ]
                         },
@@ -9738,6 +9752,12 @@
                               "whatsapp",
                               "rcs"
                             ]
+                          },
+                          "conversation_url": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           }
                         },
                         "required": [
@@ -9745,7 +9765,8 @@
                           "phone",
                           "name",
                           "external_id",
-                          "opted_out"
+                          "opted_out",
+                          "conversation_url"
                         ]
                       },
                       "channel": {
@@ -9913,6 +9934,12 @@
                               "whatsapp",
                               "rcs"
                             ]
+                          },
+                          "conversation_url": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           }
                         },
                         "required": [
@@ -9920,7 +9947,8 @@
                           "phone",
                           "name",
                           "external_id",
-                          "opted_out"
+                          "opted_out",
+                          "conversation_url"
                         ]
                       },
                       "channel": {
@@ -10074,6 +10102,12 @@
                               "whatsapp",
                               "rcs"
                             ]
+                          },
+                          "conversation_url": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           }
                         },
                         "required": [
@@ -10081,7 +10115,8 @@
                           "phone",
                           "name",
                           "external_id",
-                          "opted_out"
+                          "opted_out",
+                          "conversation_url"
                         ]
                       },
                       "channel": {
@@ -10235,6 +10270,12 @@
                               "whatsapp",
                               "rcs"
                             ]
+                          },
+                          "conversation_url": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           }
                         },
                         "required": [
@@ -10242,7 +10283,8 @@
                           "phone",
                           "name",
                           "external_id",
-                          "opted_out"
+                          "opted_out",
+                          "conversation_url"
                         ]
                       },
                       "channel": {
@@ -10410,6 +10452,12 @@
                               "whatsapp",
                               "rcs"
                             ]
+                          },
+                          "conversation_url": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           }
                         },
                         "required": [
@@ -10417,7 +10465,8 @@
                           "phone",
                           "name",
                           "external_id",
-                          "opted_out"
+                          "opted_out",
+                          "conversation_url"
                         ]
                       },
                       "link": {
@@ -10560,6 +10609,12 @@
                               "whatsapp",
                               "rcs"
                             ]
+                          },
+                          "conversation_url": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           }
                         },
                         "required": [
@@ -10567,7 +10622,8 @@
                           "phone",
                           "name",
                           "external_id",
-                          "opted_out"
+                          "opted_out",
+                          "conversation_url"
                         ]
                       },
                       "channel": {
@@ -10714,6 +10770,12 @@
                               "whatsapp",
                               "rcs"
                             ]
+                          },
+                          "conversation_url": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           }
                         },
                         "required": [
@@ -10721,7 +10783,8 @@
                           "phone",
                           "name",
                           "external_id",
-                          "opted_out"
+                          "opted_out",
+                          "conversation_url"
                         ]
                       },
                       "conversation_id": {
@@ -10902,6 +10965,12 @@
                               "whatsapp",
                               "rcs"
                             ]
+                          },
+                          "conversation_url": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           }
                         },
                         "required": [
@@ -10909,7 +10978,8 @@
                           "phone",
                           "name",
                           "external_id",
-                          "opted_out"
+                          "opted_out",
+                          "conversation_url"
                         ]
                       },
                       "level": {
@@ -11204,6 +11274,12 @@
                                   "whatsapp",
                                   "rcs"
                                 ]
+                              },
+                              "conversation_url": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
                               }
                             },
                             "required": [
@@ -11211,7 +11287,8 @@
                               "phone",
                               "name",
                               "external_id",
-                              "opted_out"
+                              "opted_out",
+                              "conversation_url"
                             ]
                           },
                           {
@@ -11395,6 +11472,12 @@
                                   "whatsapp",
                                   "rcs"
                                 ]
+                              },
+                              "conversation_url": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
                               }
                             },
                             "required": [
@@ -11402,7 +11485,8 @@
                               "phone",
                               "name",
                               "external_id",
-                              "opted_out"
+                              "opted_out",
+                              "conversation_url"
                             ]
                           },
                           {
