@@ -1,5 +1,5 @@
 import type { BulkTarget } from '../crm/contact-store.pg';
-import { filtersActive } from '../../web/lib/partage/contact-filters';
+import { filtersActive, filtresQuiSelectionnent } from '../../web/lib/partage/contact-filters';
 import { parseBulkTarget } from '../http/contacts';
 import { estUuid } from '../http/scope';
 import { CLES_FILTRABLES, estCleFiltrable, operateursDuChamp } from '../crm/filtre-fiche';
@@ -454,13 +454,7 @@ export async function lireCibleMcp(
   // 🔴 Une cible sans critère n'est JAMAIS « tout le monde » ici, contrairement au « tout sélectionner » de la console ; et
   // une exclusion seule (« tous sauf » : des étiquettes, les injoignables, un champ qui « ne contient pas ») non plus :
   // elle viserait presque tout l'espace (B10, livraison 5b).
-  const selection = cible !== null && 'filters' in cible
-    ? {
-      ...cible.filters, tagsExclude: undefined, joignabiliteWhatsApp: undefined,
-      fieldFilters: cible.filters.fieldFilters?.filter((f) => f.op !== 'not_contains'),
-    }
-    : null;
-  if (cible === null || !('filters' in cible) || !filtersActive(cible.filters) || selection === null || !filtersActive(selection)) {
+  if (cible === null || !('filters' in cible) || !filtersActive(cible.filters) || !filtresQuiSelectionnent(cible.filters)) {
     const exclusion = EXCLUSIONS.some((k) => present(args[k])) || base.champs.some((c) => c.op === 'not_contains');
     throw new RefusOutil(`${exclusion ? 'une exclusion seule viserait presque tout l’espace : ' : ''}précisez au moins un critère qui sélectionne : tags, opt_in, analysis, `
       + `${[...CLES_SEGMENTS, ...CLES_DE_BASE.filter((k) => !(EXCLUSIONS as readonly string[]).includes(k))].join(', ')}, ou une liste de contact_ids ou de conversation_ids`, 'invalid_args');

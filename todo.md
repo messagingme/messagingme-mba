@@ -1,6 +1,25 @@
 # todo.md : backlog
 
 
+## 🟡 Segments enregistrés : la relecture du lot 2 (2026-12-01, aucun rouge)
+
+Plan `docs/superpowers/plans/2026-12-01-segments-enregistres.md`. Corrigés dans le lot : double envoi par Entrée, bloc qui
+disparaissait sur un rechargement raté, liste figée sur le segment appliqué, renommage qui pouvait créer. Restent :
+
+- **Préfixe hors de France** (`src/crm/phone.ts`, `prefixeE164`) : `0…` devient `+33…` dans tout espace, et le champ dit
+  « 06 ou +336 ». Un espace belge qui tape `04` cherche `+334` (0 contact, visible au compteur). Lire le pays de
+  l'espace s'il existe, sinon une phrase sous le champ.
+- **`criteresPerdus` ne voit que des pertes de clé ou de nombre** (`src/http/segments-enregistres.ts`) : une valeur de
+  champ non textuelle ramenée à `''`, un opérateur inconnu ramené à `eq`, plus de 50 étiquettes tronquées passent. Aucun
+  n'est produit par le panneau (requête forgée par un admin seulement).
+- **Idempotence de `lireFiltreFiche`** non vérifiée : un filtre d'analyse déjà normalisé, relu, doit rester valide, sinon
+  un segment qui en porte deviendrait illisible à la lecture. Un test d'aller-retour par opérateur.
+- **Fiche d'aide publique `importer-mes-contacts`** : elle ne dit rien des segments (empreinte seulement montée). Une
+  phrase « Enregistrer comme segment » dans « Retrouver et agir en masse », puis `vitrine:aide`, la version `en/`, et
+  `aide:charger` en production.
+- **Outils Claude** : lister les segments et cibler par un segment dans `find_contacts` et `prepare_campaign` (les quatre
+  routes sont en `aFaire('B10')` dans `tests/parite/adresses.ts`).
+
 ## Les jaunes de la relecture de « A cliqué sur le lien » (2026-12-01)
 
 Aucun rouge n'est resté : les trois trouvés ont été corrigés dans le lot (l'analyse de fenêtre qui croyait qu'un clic

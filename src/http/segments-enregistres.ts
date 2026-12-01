@@ -6,7 +6,7 @@ import { FiltreContactInvalide } from '../crm/contact-filters';
 import {
   MAX_NOM_SEGMENT, MAX_SEGMENTS_PAR_ESPACE, NomDeSegmentPris, TropDeSegments, type SegmentEnregistre,
 } from '../crm/segments-enregistres.pg';
-import { filtersActive, type ContactFilters } from '../../web/lib/partage/contact-filters';
+import { CONTACT_FILTER_QUERY_KEYS, filtresQuiSelectionnent, type ContactFilters } from '../../web/lib/partage/contact-filters';
 
 /**
  * LES SEGMENTS ENREGISTRÉS DU MINI CRM (spec du 2026-12-01) : lister, créer, renommer ou remplacer, supprimer. Sous la
@@ -14,8 +14,11 @@ import { filtersActive, type ContactFilters } from '../../web/lib/partage/contac
  *
  * 🔴 LES FILTRES SONT REVALIDÉS À L'ÉCRITURE ET À LA LECTURE, par le même analyseur que la cible d'une action en masse et
  * d'une campagne (`normalizeContactFilters`) : un second analyseur ferait appliquer autre chose que ce qui a été vu.
- * Des filtres qui ne désignent rien de précis (`{}` une fois normalisés) visent TOUT l'espace : refusés à l'écriture,
- * et marqués `illisible` à la lecture, comme un critère qui n'existe plus. L'écran n'applique jamais un segment illisible.
+ * Des filtres qui ne désignent rien de précis (`{}` une fois normalisés) visent TOUT l'espace, et une exclusion seule
+ * presque tout (`filtresQuiSelectionnent`, la règle des outils MCP) : refusés à l'écriture, marqués `illisible` à la
+ * lecture. Un critère que l'analyseur JETTE (clé inconnue de ce serveur, valeur qu'il ne reconnaît pas, filtre de champ
+ * tronqué) aussi : relu sans lui, le segment viserait plus large que ce qui a été enregistré (`criteresPerdus`).
+ * L'écran n'applique jamais un segment illisible.
  */
 export interface SegmentsEnregistresRouteDeps {
   store: {
@@ -39,7 +42,30 @@ class Refus extends Error {
   constructor(readonly code: number, message: string) { super(message); }
 }
 
-/** Des filtres reçus, normalisés ; refus 400 s'ils ne désignent rien de précis ou s'ils sont invalides. */
+/** Une valeur reçue qui pose un critère : une chaîne non vide, une liste qui en porte une, tout autre valeur présente. */
+function pose(v: unknown): boolean {
+  if (v === undefined || v === null) return false;
+  if (typeof v === 'string') return v.trim() !== '';
+  if (Array.isArray(v)) return v.some((x) => typeof x !== 'string' || x.trim() !== '');
+  return true;
+}
+
+/**
+ * Les critères reçus que la normalisation a jetés : une clé que ce serveur ne connaît pas, une valeur posée qu'il n'a pas
+ * reconnue (un consentement, une joignabilité), des filtres de champ perdus. `tagMode: 'and'` est le défaut, jamais perdu.
+ */
+export function criteresPerdus(brut: Record<string, unknown>, f: ContactFilters): string[] {
+  const connues = Object.keys(CONTACT_FILTER_QUERY_KEYS) as Array<keyof ContactFilters>;
+  return Object.keys(brut).filter((k) => {
+    if (!pose(brut[k])) return false;
+    if (!(connues as string[]).includes(k)) return true;
+    if (k === 'tagMode') return brut[k] !== 'and' && f.tagMode === undefined;
+    if (k === 'fieldFilters') return (Array.isArray(brut[k]) ? (brut[k] as unknown[]).length : 1) !== (f.fieldFilters?.length ?? 0);
+    return f[k as keyof ContactFilters] === undefined;
+  });
+}
+
+/** Des filtres reçus, normalisés ; refus 400 s'ils ne sélectionnent personne de précis, perdent un critère ou sont invalides. */
 function filtresValides(brut: unknown): ContactFilters {
   if (!brut || typeof brut !== 'object' || Array.isArray(brut)) throw new Refus(400, 'filtres attendus');
   let f: ContactFilters;
@@ -47,14 +73,18 @@ function filtresValides(brut: unknown): ContactFilters {
     if (e instanceof FiltreContactInvalide) throw new Refus(400, e.message);
     throw e;
   }
-  if (!filtersActive(f)) throw new Refus(400, 'aucun filtre : un segment sans filtre viserait tous les contacts');
+  if (!filtresQuiSelectionnent(f)) {
+    throw new Refus(400, 'aucun filtre qui sélectionne : sans filtre, ou avec une exclusion seule, le segment viserait (presque) tous les contacts');
+  }
+  const perdus = criteresPerdus(brut as Record<string, unknown>, f);
+  if (perdus.length > 0) throw new Refus(400, `critère inconnu ou illisible : ${perdus.join(', ')}`);
   return f;
 }
 
 function nomValide(brut: unknown): string {
   const nom = typeof brut === 'string' ? brut.trim() : '';
   if (nom === '') throw new Refus(400, 'nom du segment attendu');
-  if (nom.length > MAX_NOM_SEGMENT) throw new Refus(400, `nom du segment : ${MAX_NOM_SEGMENT} caractères au plus`);
+  if ([...nom].length > MAX_NOM_SEGMENT) throw new Refus(400, `nom du segment : ${MAX_NOM_SEGMENT} caractères au plus`);
   return nom;
 }
 

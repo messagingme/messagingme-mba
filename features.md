@@ -597,6 +597,13 @@ Agent : **Inbox** seule. Menu **Compte** en haut à droite (**toggle langue FR/E
   **une** fiche la déclenche. Pour toucher une liste entière, c'est la campagne. Un tag ajouté sur une fiche est
   aussi déclaré dans Contenu > Bibliothèque > Étiquettes (2026-10-04), comme celui d'un scénario ou d'un agent :
   il y reste listé même une fois retiré de la fiche.
+- ✅ **Segments enregistrés** (2026-12-01) : une combinaison de filtres du mini-CRM s'enregistre sous un nom
+  (« Enregistrer comme segment », en tête du panneau de filtres) et se réapplique d'un clic, dans le mini-CRM comme à
+  l'audience d'une campagne (le même panneau). Le segment garde les **filtres, pas la liste** : appliqué plus tard, il
+  retrouve aussi les nouveaux contacts qui y répondent. Partagé par toute l'équipe ; « Remplacer », « Renommer » et
+  « Supprimer » agissent sur le segment choisi. Un segment sans filtre, ou fait d'une exclusion seule, est refusé ; un
+  segment dont un filtre n'existe plus reste listé, grisé, et ne s'applique pas. Le filtre « téléphone commence par »
+  accepte le format français : `06` trouve les numéros `+336…`.
 - ✅ **Les conversations sont conservées 90 jours** (durée abaissée depuis un an le 2026-09-17). Passé ce
   délai sans le moindre message, une conversation est effacée automatiquement, avec ses messages, son
   analyse qualitative et son résumé. La **fiche du contact reste** : c'est l'historique de discussion qui part,

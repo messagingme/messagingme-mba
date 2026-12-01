@@ -14,6 +14,7 @@ import { useSegments } from '@/lib/use-segments';
 import { FiltresAchatsActivite } from '@/components/FiltresAchatsActivite';
 import { FiltresShopify } from '@/components/FiltresShopify';
 import { estCleSegment } from '@/lib/partage/segments';
+import { SegmentsEnregistres } from '@/components/SegmentsEnregistres';
 
 /**
  * Panneau de filtres de contacts, CONTRÔLÉ (édite un ContactFilters via onChange). Partagé par le mini-CRM
@@ -110,6 +111,8 @@ export function ContactFilterPanel({ tenantId, filters, onChange, userFields, ta
 
   return (
     <div className="space-y-3 rounded-carte border border-ink-200 bg-white p-4">
+      {/* Les segments enregistrés : appliquer en REMPLACE les filtres posés (spec du 2026-12-01). */}
+      <SegmentsEnregistres tenantId={tenantId} filters={filters} onApply={(f) => onChange(f)} />
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <label className="flex flex-col gap-1 text-xs text-ink-500">
           {t('Nom contient', 'Name contains')}
@@ -174,7 +177,7 @@ export function ContactFilterPanel({ tenantId, filters, onChange, userFields, ta
         </label>}
         <label className="flex flex-col gap-1 text-xs text-ink-500">
           {t('Téléphone commence par', 'Phone starts with')}
-          <input value={filters.phonePrefix ?? ''} onChange={(e) => set({ phonePrefix: e.target.value || undefined })} className={inputClsAuto} placeholder="+336" />
+          <input value={filters.phonePrefix ?? ''} onChange={(e) => set({ phonePrefix: e.target.value || undefined })} className={inputClsAuto} placeholder={t('06 ou +336', '06 or +336')} />
         </label>
         <label className="flex flex-col gap-1 text-xs text-ink-500">
           {t('Téléphone contient', 'Phone contains')}

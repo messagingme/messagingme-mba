@@ -62,7 +62,7 @@ describe('segments enregistrés : création', () => {
     const { server, store } = monter();
     const res = await server.inject({
       method: 'POST', url: URL_BASE, headers: entete(admin),
-      payload: { nom: '  Acheteurs 06 ', filtres: { phonePrefix: '06', tags: ['vip', ''], inconnu: 'x' } },
+      payload: { nom: '  Acheteurs 06 ', filtres: { phonePrefix: '06', tags: ['vip', ''] } },
     });
     expect(res.statusCode).toBe(201);
     expect(store.crees).toEqual([{ nom: 'Acheteurs 06', filtres: { phonePrefix: '06', tags: ['vip'] }, par: 'u1' }]);
@@ -95,6 +95,43 @@ describe('segments enregistrés : création', () => {
     expect((await server.inject({ method: 'POST', url: URL_BASE, headers: entete(admin), payload: { nom: 'vip', filtres } })).statusCode).toBe(409);
   });
 
+  it('🔴 refuse une exclusion seule, qui viserait presque tout l’espace (la règle des outils MCP)', async () => {
+    const { server, store } = monter();
+    for (const filtres of [{ tagsExclude: ['client'] }, { joignabiliteWhatsApp: 'connu_injoignable' }, { fieldFilters: [{ key: 'ville', op: 'not_contains', value: 'Paris' }] }]) {
+      const res = await server.inject({ method: 'POST', url: URL_BASE, headers: entete(admin), payload: { nom: 'Sauf', filtres } });
+      expect(res.statusCode).toBe(400);
+    }
+    expect(store.crees).toEqual([]);
+    const accompagnee = await server.inject({ method: 'POST', url: URL_BASE, headers: entete(admin), payload: { nom: 'VIP sauf clients', filtres: { tags: ['vip'], tagsExclude: ['client'] } } });
+    expect(accompagnee.statusCode).toBe(201);
+  });
+
+  it('🔴 refuse un critère que ce serveur jetterait, plutôt que d’enregistrer un segment élargi', async () => {
+    const { server, store } = monter();
+    for (const filtres of [{ tags: ['vip'], critereDeDemain: 'x' }, { tags: ['vip'], optIn: 'peut-etre' }, { tags: ['vip'], tagMode: 'xor' }]) {
+      const res = await server.inject({ method: 'POST', url: URL_BASE, headers: entete(admin), payload: { nom: 'Élargi', filtres } });
+      expect(res.statusCode).toBe(400);
+      expect(res.json().error).toMatch(/critère inconnu ou illisible/);
+    }
+    expect(store.crees).toEqual([]);
+  });
+
+  it('accepte ce que le panneau envoie sans rien perdre : le mode « tous » par défaut, des valeurs vides', async () => {
+    const { server, store } = monter();
+    const res = await server.inject({
+      method: 'POST', url: URL_BASE, headers: entete(admin),
+      payload: { nom: 'Panneau', filtres: { tags: ['vip'], tagMode: 'and', tagsExclude: [], phonePrefix: '', optIn: undefined, fieldFilters: [] } },
+    });
+    expect(res.statusCode).toBe(201);
+    expect(store.crees[0]?.filtres).toEqual({ tags: ['vip'] });
+  });
+
+  it('compte le nom en caractères, comme la base', async () => {
+    const { server } = monter();
+    const res = await server.inject({ method: 'POST', url: URL_BASE, headers: entete(admin), payload: { nom: '🛒'.repeat(80), filtres: { tags: ['vip'] } } });
+    expect(res.statusCode).toBe(201);
+  });
+
   it('est réservée aux admins, comme le mini CRM', async () => {
     const { server } = monter();
     const res = await server.inject({ method: 'POST', url: URL_BASE, headers: entete(agent), payload: { nom: 'VIP', filtres: { tags: ['vip'] } } });
@@ -110,11 +147,14 @@ describe('segments enregistrés : lecture', () => {
       { id: 'b', nom: 'Risque retiré', filtres: { risque: 'enorme' }, creePar: null, modifieLe: LE },
       { id: 'c', nom: 'Vide', filtres: {}, creePar: null, modifieLe: LE },
       { id: 'd', nom: 'Pas un objet', filtres: ['x'], creePar: null, modifieLe: LE },
+      { id: 'e', nom: 'Critère disparu', filtres: { tags: ['vip'], critereRetire: 'x' }, creePar: null, modifieLe: LE },
+      { id: 'f', nom: 'Exclusion seule', filtres: { tagsExclude: ['client'] }, creePar: null, modifieLe: LE },
     ];
     const res = await server.inject({ method: 'GET', url: URL_BASE, headers: entete(admin) });
     expect(res.statusCode).toBe(200);
     expect(res.json().segments.map((s: { nom: string; illisible: boolean; filtres: unknown }) => [s.nom, s.illisible, s.filtres])).toEqual([
       ['Bon', false, { tags: ['vip'] }], ['Risque retiré', true, null], ['Vide', true, null], ['Pas un objet', true, null],
+      ['Critère disparu', true, null], ['Exclusion seule', true, null],
     ]);
   });
 });

@@ -39,6 +39,18 @@ export interface ContactFilters {
   fieldFilters?: ContactFieldFilter[];
 }
 
+/**
+ * Des filtres qui SÉLECTIONNENT quelqu'un : un critère posé, autre qu'une exclusion. Une exclusion seule (« tous sauf » :
+ * des étiquettes, les injoignables connus, un champ qui « ne contient pas ») viserait presque tout l'espace. Une règle,
+ * deux portes : la cible d'un outil MCP (`src/mcp/cible.ts`) et l'enregistrement d'un segment (`src/http/segments-enregistres.ts`).
+ */
+export function filtresQuiSelectionnent(f: ContactFilters): boolean {
+  return filtersActive({
+    ...f, tagsExclude: undefined, joignabiliteWhatsApp: undefined,
+    fieldFilters: f.fieldFilters?.filter((x) => x.op !== 'not_contains'),
+  });
+}
+
 /** Une sélection explicite ou un jeu de filtres re-résolu côté serveur, avec exclusions éventuelles. */
 export type BulkTarget = { ids: string[] } | { filters: ContactFilters; excludeIds?: string[] };
 
