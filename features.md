@@ -1962,7 +1962,9 @@ scénario : le formulaire est celui de Contenu > Templates, sans le nom, que le 
   rafraîchissements et « Charger plus » compris ; la croix dans le champ (ou Échap) le vide et rend toute la liste.
   La liste est rangée **par jour du dernier contact**, reçu ou envoyé (« Aujourd'hui », « Hier », puis la date) :
   un clic sur un jour le replie ou le déplie, et chaque ligne n'affiche plus que l'heure. Dans « À traiter », les
-  conversations urgentes forment un premier groupe « Urgentes », avant les jours.
+  conversations urgentes forment un premier groupe « Urgentes », avant les jours. En face de chaque jour, le nombre
+  de ses conversations (2026-12-01, en ligne) ; tant que la liste n'est pas chargée en entier, le dernier jour
+  affiché porte un « + », ce nombre est alors un minimum.
 
 - 🟡 **LE PANNEAU DÉTAIL D'UNE CONVERSATION** (2026-09-29, écrit, pas encore déployé ; migration 0192). Quand
   une conversation est choisie, la colonne des conversations se partage : la liste en haut, le détail en bas,

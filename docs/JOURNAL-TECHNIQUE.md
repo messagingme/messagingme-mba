@@ -5,6 +5,15 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-01 : l'Inbox affiche le nombre de conversations de chaque jour
+
+Demande de Julien. Chaque en-tête de jour de l'accordéon porte à droite le nombre de ses lignes (`0205fc93f`, console
+seule, publiée par Vercel). Le 2026-11-26, ce nombre avait été écarté parce que la pagination (50 par page) coupe le
+dernier jour chargé. La liste arrive triée, donc seul le DERNIER groupe peut être incomplet : tant que « Charger plus »
+reste proposé, son nombre prend un « + » et devient un minimum. Vérifié par `web/e2e/inbox-recherche.spec.ts` (nombres
+2 et 1) sur un build de production, et par une capture à 80 conversations (12, 12, 12, 12, « 2+ »). La fiche d'aide
+publique « Répondre à un client dans l'Inbox » le dit, en français et en anglais.
+
 ## 2026-12-01 : pousser un segment de contacts en audience personnalisée Meta (lot 1) en production
 
 Demande de Julien du 2026-12-01 : « est-ce que je peux remonter depuis Messaging Me le fait que quelqu'un est venu
