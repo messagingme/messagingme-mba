@@ -690,10 +690,13 @@ function InboxInner({ session }: { session: Session }) {
           <ul className="space-y-1.5 lg:flex-1 lg:overflow-y-auto">
             {groupes.map((g) => {
               const replie = joursReplies.has(g.cle);
+              // Seul le DERNIER groupe peut être coupé par la pagination (la liste arrive triée) : son nombre
+              // devient alors un minimum, « 50+ », jamais un compte faux.
+              const coupe = peutCharger && g === groupes[groupes.length - 1];
               return (
               <Fragment key={g.cle}>
-              {/* L'ACCORDÉON PAR JOUR (demande de Julien, 2026-11-26) : le jour du DERNIER contact, reçu ou envoyé.
-                  Sans nombre, comme le titre : un jour coupé par la pagination afficherait un compte faux. */}
+              {/* L'ACCORDÉON PAR JOUR (demande de Julien, 2026-11-26) : le jour du DERNIER contact, reçu ou envoyé,
+                  et en face le nombre de conversations du jour (demande de Julien, 2026-12-01), loupe appliquée. */}
               <li className={g === groupes[0] ? '' : 'pt-2'}>
                 <button
                   type="button"
@@ -704,6 +707,9 @@ function InboxInner({ session }: { session: Session }) {
                 >
                   <Icone nom="deplier" taille="ligne" className={`shrink-0 transition-transform duration-150 ${replie ? '-rotate-90' : ''}`} />
                   {g.cle === GROUPE_URGENTES ? t('Urgentes', 'Urgent') : dayLabel(g.instant ?? g.cle, locale)}
+                  <span data-testid={`inbox-nombre-jour-${g.cle}`} className="ml-auto font-medium normal-case tracking-normal tabular-nums text-ink-400">
+                    {g.lignes.length}{coupe ? '+' : ''}
+                  </span>
                 </button>
               </li>
               {!replie && g.lignes.map((c) => (

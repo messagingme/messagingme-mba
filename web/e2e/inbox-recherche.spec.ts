@@ -63,6 +63,8 @@ test('les conversations sont rangées par jour, et un jour se replie', async ({ 
   const jour = page.locator('[data-testid^="inbox-jour-"]');
   await expect(jour).toHaveCount(2);
   await expect(jour.first()).toHaveText(/Aujourd’hui/);
+  // Le nombre de conversations du jour, en face du libellé.
+  await expect(page.locator('[data-testid^="inbox-nombre-jour-"]')).toHaveText(['2', '1']);
   await jour.first().click();
   await expect(jour.first()).toHaveAttribute('aria-expanded', 'false');
   await expect.poll(() => lignes(page)).toEqual(['c-chloe']);
