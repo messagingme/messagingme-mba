@@ -51,6 +51,8 @@ import { OUTILS_WEBHOOKS_ENTRANTS, type DepsWebhooksEntrantsMcp } from './outils
 import { OUTILS_EMAIL, type DepsEmailMcp } from './outils-email';
 import { OUTILS_FORMULAIRES, type DepsFormulairesMcp } from './outils-formulaires';
 import { OUTILS_AUTOMATIONS } from './outils-automations';
+import { OUTILS_EDITEUR_SCENARIOS } from './outils-editeur-scenarios';
+import type { WorkflowRouteDeps } from '../http/workflows';
 import type { AutomationRouteDeps } from '../http/automations';
 import { OUTILS_CHIFFRES, type DepsChiffresMcp } from './outils-chiffres';
 import { OUTILS_NUMERO, type DepsNumeroMcp } from './outils-numero';
@@ -190,6 +192,8 @@ export interface DepsMcp extends DepsRepondre, DepsChampsMcp, DepsFichesMcp, Dep
   formulaires: DepsFormulairesMcp;
   /** Les automations (B10, livraison 7d) : le câblage de l'écran Automation. */
   automations: AutomationRouteDeps;
+  /** L'éditeur de scénario (B10, livraison 7e-1) : le câblage de ses routes. */
+  editeurScenarios: WorkflowRouteDeps;
   /** Les chiffres de l'espace (2026-10-13) : les MÊMES fonctions que la route des statistiques de la console. */
   chiffres: DepsChiffresMcp;
   /**
@@ -1280,6 +1284,8 @@ export const OUTILS: OutilMcp[] = [
   // Les automations (B10, livraison 7d) : `src/mcp/outils-automations.ts`.
   ...OUTILS_AUTOMATIONS,
   ...OUTILS_SCENARIOS,
+  // L'éditeur de scénario (B10, livraison 7e-1) : `src/mcp/outils-editeur-scenarios.ts`.
+  ...OUTILS_EDITEUR_SCENARIOS,
   // Le oui de mise en ligne et les versions de scénario (lot 1 du CSM virtuel, B2 et B3) : `src/mcp/outils-mise-en-ligne.ts`.
   ...OUTILS_MISE_EN_LIGNE,
 ];

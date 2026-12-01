@@ -5606,6 +5606,10 @@ Les outils marqués « connexion OAuth requise » agissent au nom d’une person
 | delete_scenario | mcp:write connexion OAuth requise | Supprimer un scénario créé par l’API ou par Claude, si plus rien ne l’utilise. |
 | send_scenario_to_contact | mcp:write connexion OAuth requise | Préparer le départ d’un scénario publié vers une personne, même hors de la fenêtre de 24 h, par son template d’ouverture : il part sur le clic d’un administrateur dans la console, une fois, avec les règles des envois (STOP, modèles du mois) ; l’accord de la personne est déclaré par le client. |
 | list_scenario_versions | mcp:read | Les versions publiées d’un scénario, la plus récente d’abord, et celle qui est en ligne. |
+| duplicate_scenario | mcp:write connexion OAuth requise | Dupliquer un scénario : la copie naît en brouillon. |
+| test_js_function | mcp:read connexion OAuth requise | Éprouver une Fonction JS sur une valeur d’essai, dans le bac à sable du scénario. |
+| get_scenario_templates | mcp:read | L’état chez Meta des modèles écrits depuis un bloc de l’éditeur que nomme un scénario, et sa publication programmée. |
+| cancel_scheduled_publication | mcp:write connexion OAuth requise | Annuler la publication programmée d’un scénario. |
 | propose_go_live | mcp:write connexion OAuth requise | Préparer une mise en ligne (publier un brouillon, restaurer une version, brancher le répondeur) : rend le lien de la page où un administrateur l’accepte d’un clic ; rien n’est fait avant ce clic. |
 | get_go_live | mcp:read | Où en est une mise en ligne, ou le bouton d’un envoi préparé : en attente du clic, faite ou arrêtée, et le résultat de chaque action (l’identifiant d’un envoi parti). |
 

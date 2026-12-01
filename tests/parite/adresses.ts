@@ -463,10 +463,10 @@ export const ADRESSES: Readonly<Record<string, Decision>> = {
   'DELETE /campaigns/:campaignId': outil('delete_campaign'),
 
   // Les scénarios (workflows)
-  'POST /workflows/js-test': aFaire('B10', 'scénarios : éprouver une « Fonction JS » sur une valeur d’essai'),
+  'POST /workflows/js-test': outil('test_js_function'),
   // La Question et l'Action entrent dans la recette avec B5 ; le reste attend la recette complète.
   'POST /workflows': enPartie(['create_scenario'], 'les blocs que la recette ne dit pas encore : attente, condition, appel API, fonction JS, « Aller à », e-mail, RCS, formulaire, envoi au MBA (B10)'),
-  'POST /workflows/:id/duplicate': aFaire('B10', 'scénarios : dupliquer'),
+  'POST /workflows/:id/duplicate': outil('duplicate_scenario'),
   'GET /workflows': outil('list_scenarios'),
   'GET /nodes': ecran('le catalogue des blocs de l’éditeur ; la recette décrit les siens'),
   'GET /workflows/:id': enPartie(['get_scenario'], 'un scénario de la console qui porte un bloc que la recette ne dit pas encore (B10)'),
@@ -474,9 +474,12 @@ export const ADRESSES: Readonly<Record<string, Decision>> = {
   'PATCH /workflows/:id': enPartie(['update_scenario'], 'les blocs que la recette ne dit pas encore (B10)'),
   // La publication passe par le oui de mise en ligne (B2) : `propose_go_live` (action « publier »), puis le clic d'un admin.
   'POST /workflows/:id/publish': outil('propose_go_live'),
-  'POST /workflows/:id/blocs/:nodeId/modele': aFaire('B10', 'scénarios : créer le modèle d’un bloc'),
-  'GET /workflows/:id/modeles': aFaire('B10', 'scénarios : l’état des modèles que nomme le brouillon'),
-  'DELETE /workflows/:id/programmation': aFaire('B10', 'scénarios : annuler une programmation'),
+  // B10, livraison 7e-1. Le modèle d'un bloc : Claude le crée (create_template), puis la recette le nomme une fois approuvé
+  // (elle refuse un modèle en validation) ; l'éditeur, lui, le crée depuis le bloc ouvert, dont aucun outil ne voit
+  // l'identifiant, et seul lui programme la mise en ligne à son approbation.
+  'POST /workflows/:id/blocs/:nodeId/modele': enPartie(['create_template', 'update_scenario'], 'la mise en ligne programmée à l’approbation du modèle d’un bloc : depuis Claude, la recette nomme le modèle une fois approuvé, puis propose_go_live publie'),
+  'GET /workflows/:id/modeles': outil('get_scenario_templates'),
+  'DELETE /workflows/:id/programmation': outil('cancel_scheduled_publication'),
   'DELETE /workflows/:id': enPartie(['delete_scenario'], 'les scénarios faits dans la console'),
   'POST /workflows/:id/test-link': outil('get_scenario_test_link'),
 

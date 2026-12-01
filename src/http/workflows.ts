@@ -9,6 +9,7 @@ import { collectNodes } from '../workflow/node-list';
 import { newTestToken, waMeTestLink } from '../workflow/test-token';
 import { grapheEditable, WorkflowUtiliseParLienChaine } from '../workflow/store.pg';
 import { makeJournal, type AuditSink } from '../audit/journal';
+import { corpsDuRefus, refus, type Issue } from '../lib/issue';
 import { espaceVerifie, nonEmpty, estUuid } from './scope';
 import { executerFonctionJs } from '../workflow/fonction-js';
 import { sautsDeLaCopie } from '../workflow/aller-a';
@@ -98,13 +99,87 @@ const ID_DE_BLOC = /^[A-Za-z0-9_-]{1,100}$/;
  * n'en reste aucun, les campagnes actives qui retiennent sa mise en ligne.
  */
 async function vueDeLaProgrammation(
-  deps: WorkflowRouteDeps, tenant: string, id: string, p: Programmation,
+  deps: Pick<WorkflowRouteDeps, 'scenarios' | 'modelesDeBloc'>, tenant: string, id: string, p: Programmation,
 ): Promise<{ le: string; attend: Array<{ modele: string; langue: string; etat: string; raison: string | null }>; campagnes: string[] }> {
   const lignes = await deps.modelesDeBloc.publication.lignes.desModeles(tenant, modelesDuGraphe(p.graphe));
   const attend = lignes.filter((l) => l.etat !== 'approuve').map(({ modele, langue, etat, raison }) => ({ modele, langue, etat, raison }));
   const campagnes = attend.length > 0 ? []
     : (await deps.scenarios.lanceursDuScenario(tenant, id)).filter((l) => l.type === 'campagne').map((l) => l.nom);
   return { le: p.le, attend, campagnes };
+}
+
+/** Un scénario que l'espace n'a pas. */
+export const WORKFLOW_INCONNU = 'workflow inconnu';
+
+/**
+ * LES GESTES DE L'ÉDITEUR DE SCÉNARIO (lot 1 du CSM virtuel, B10, livraison 7e-1) : la route de la console et les outils
+ * de Claude passent par les MÊMES fonctions (`src/lib/issue.ts`). Aucun ne touche un contact : une copie naît brouillon,
+ * une lecture ne change rien, et annuler une publication programmée ne fait que retirer.
+ */
+
+/**
+ * Dupliquer un scénario : un nouveau scénario « X (copie) » (puis « (copie 2) »…). Codes de node re-mintés :
+ * `mintNodeCodes` conserverait sinon les codes valides, et la copie partagerait les identifiants publics de l'original
+ * (contrat API cassé). Le `code` du scénario est minté frais à l'insertion.
+ */
+export async function dupliquerScenario(
+  deps: Pick<WorkflowRouteDeps, 'scenarios' | 'tenantCode' | 'declareTags'>, tenant: string, id: string,
+): Promise<Issue<{ id: string; name: string; graph: WorkflowGraph }>> {
+  if (!estUuid(id)) return refus(404, WORKFLOW_INCONNU);
+  const source = await deps.scenarios.getById(id, tenant);
+  if (!source) return refus(404, WORKFLOW_INCONNU);
+
+  // La copie reste dans le rayon de l'original, où son nom doit être libre.
+  const taken = new Set((await deps.scenarios.list(tenant, source.rayon)).map((w) => w.name));
+  let name = `${source.name} (copie)`;
+  for (let n = 2; taken.has(name); n += 1) name = `${source.name} (copie ${n})`;
+
+  // Retire le code de chaque node avant de re-minter. On copie ce que l'auteur voit (le brouillon s'il y en a
+  // un), pas la version en ligne ; la copie naît en brouillon (cf. `insert`).
+  const modele = grapheEditable(source);
+  const stripped: WorkflowGraph = {
+    nodes: modele.nodes.map((node) => ({ ...node, data: { ...node.data, code: undefined } })),
+    edges: modele.edges,
+  };
+  // Les « Aller à » internes suivent la copie (RC5) : sans ça, ils viseraient les blocs de l'original.
+  const graph = sautsDeLaCopie(modele, mintNodeCodes(stripped, await deps.tenantCode(tenant)));
+  const { id: newId } = await deps.scenarios.insert(tenant, name, graph, source.rayon);
+  try { await deps.declareTags(tenant, tagsInGraph(graph)); } catch { /* best-effort */ }
+  return { ok: true, valeur: { id: newId, name, graph } };
+}
+
+/** L'état d'un template que nomme le brouillon, tel que l'éditeur le sonde. */
+export interface EtatDuModele { modele: string; langue: string; etat: string; raison: string | null; creeLe: string }
+
+/**
+ * L'état des templates de bloc que NOMME le brouillon (par nom : un scénario dupliqué voit ceux qu'un autre a créés,
+ * comme le jugement de « Publier »), et la version programmée.
+ */
+export async function lireModelesDuScenario(
+  deps: Pick<WorkflowRouteDeps, 'scenarios' | 'modelesDeBloc'>, tenant: string, id: string,
+): Promise<Issue<{ modeles: EtatDuModele[]; programmee: Awaited<ReturnType<typeof vueDeLaProgrammation>> | null }>> {
+  if (!estUuid(id)) return refus(404, WORKFLOW_INCONNU);
+  const scenario = await deps.scenarios.getById(id, tenant);
+  if (!scenario) return refus(404, WORKFLOW_INCONNU);
+  const lignes = await deps.modelesDeBloc.publication.lignes.desModeles(tenant, modelesDuGraphe(grapheEditable(scenario)));
+  const p = await deps.scenarios.publicationProgrammee(id, tenant);
+  return {
+    ok: true,
+    valeur: {
+      modeles: lignes.map(({ modele, langue, etat, raison, creeLe }) => ({ modele, langue, etat, raison, creeLe })),
+      programmee: p ? await vueDeLaProgrammation(deps, tenant, id, p) : null,
+    },
+  };
+}
+
+/** Annuler la mise en ligne programmée : la version en ligne ne change pas, le brouillon non plus. Journalisé au nom de l'auteur. */
+export async function annulerPublicationProgrammee(
+  deps: Pick<WorkflowRouteDeps, 'scenarios' | 'audit'>, tenant: string, id: string, auteur: { auth?: { userId: string; viaLien?: true } },
+): Promise<Issue<true>> {
+  if (!estUuid(id)) return refus(404, WORKFLOW_INCONNU);
+  if (!(await deps.scenarios.annulerProgrammation(id, tenant, null))) return refus(404, 'aucune mise en ligne programmée');
+  await makeJournal(deps.audit)(tenant, auteur, 'workflow.programmation_annulee', { kind: 'workflow', id });
+  return { ok: true, valeur: true };
 }
 
 /**
@@ -154,33 +229,13 @@ export function registerWorkflows(app: FastifyInstance, deps: WorkflowRouteDeps,
     return reply.code(201).send({ id, name: b.name.trim(), graph });
   });
 
-  // Dupliquer un scénario : un nouveau scénario « X (copie) » (puis « (copie 2) »…). Codes de node re-mintés :
-  // `mintNodeCodes` conserverait sinon les codes valides, et la copie partagerait les identifiants publics de
-  // l'original (contrat API cassé). Le `code` du scénario est minté frais à l'insertion.
+  // Dupliquer un scénario (`dupliquerScenario`).
   app.post('/tenants/:tenantId/workflows/:id/duplicate', opts, async (req, reply) => {
     const tenant = espaceVerifie(req);
     const { id } = req.params as { id: string };
-    if (!estUuid(id)) return reply.code(404).send({ error: 'workflow inconnu' });
-    const source = await deps.scenarios.getById(id, tenant);
-    if (!source) return reply.code(404).send({ error: 'workflow inconnu' });
-
-    // La copie reste dans le rayon de l'original, où son nom doit être libre.
-    const taken = new Set((await deps.scenarios.list(tenant, source.rayon)).map((w) => w.name));
-    let name = `${source.name} (copie)`;
-    for (let n = 2; taken.has(name); n += 1) name = `${source.name} (copie ${n})`;
-
-    // Retire le code de chaque node avant de re-minter. On copie ce que l'auteur voit (le brouillon s'il y en a
-    // un), pas la version en ligne ; la copie naît en brouillon (cf. `insert`).
-    const modele = grapheEditable(source);
-    const stripped: WorkflowGraph = {
-      nodes: modele.nodes.map((node) => ({ ...node, data: { ...node.data, code: undefined } })),
-      edges: modele.edges,
-    };
-    // Les « Aller à » internes suivent la copie (RC5) : sans ça, ils viseraient les blocs de l'original.
-    const graph = sautsDeLaCopie(modele, mintNodeCodes(stripped, await deps.tenantCode(tenant)));
-    const { id: newId } = await deps.scenarios.insert(tenant, name, graph, source.rayon);
-    try { await deps.declareTags(tenant, tagsInGraph(graph)); } catch { /* best-effort */ }
-    return reply.code(201).send({ id: newId, name, graph });
+    const r = await dupliquerScenario(deps, tenant, id);
+    if (!r.ok) return reply.code(r.statut).send(corpsDuRefus(r));
+    return reply.code(201).send(r.valeur);
   });
 
   app.get('/tenants/:tenantId/workflows', opts, async (req, reply) => {
@@ -318,24 +373,17 @@ export function registerWorkflows(app: FastifyInstance, deps: WorkflowRouteDeps,
   app.get('/tenants/:tenantId/workflows/:id/modeles', opts, async (req, reply) => {
     const tenant = espaceVerifie(req);
     const { id } = req.params as { id: string };
-    if (!estUuid(id)) return reply.code(404).send({ error: 'workflow inconnu' });
-    const scenario = await deps.scenarios.getById(id, tenant);
-    if (!scenario) return reply.code(404).send({ error: 'workflow inconnu' });
-    const lignes = await deps.modelesDeBloc.publication.lignes.desModeles(tenant, modelesDuGraphe(grapheEditable(scenario)));
-    const p = await deps.scenarios.publicationProgrammee(id, tenant);
-    return reply.code(200).send({
-      modeles: lignes.map(({ modele, langue, etat, raison, creeLe }) => ({ modele, langue, etat, raison, creeLe })),
-      programmee: p ? await vueDeLaProgrammation(deps, tenant, id, p) : null,
-    });
+    const r = await lireModelesDuScenario(deps, tenant, id);
+    if (!r.ok) return reply.code(r.statut).send(corpsDuRefus(r));
+    return reply.code(200).send(r.valeur);
   });
 
   /** Annuler la mise en ligne programmée : la version en ligne ne change pas, le brouillon non plus. */
   app.delete('/tenants/:tenantId/workflows/:id/programmation', opts, async (req, reply) => {
     const tenant = espaceVerifie(req);
     const { id } = req.params as { id: string };
-    if (!estUuid(id)) return reply.code(404).send({ error: 'workflow inconnu' });
-    if (!(await deps.scenarios.annulerProgrammation(id, tenant, null))) return reply.code(404).send({ error: 'aucune mise en ligne programmée' });
-    await journal(tenant, req, 'workflow.programmation_annulee', { kind: 'workflow', id });
+    const r = await annulerPublicationProgrammee(deps, tenant, id, req);
+    if (!r.ok) return reply.code(r.statut).send(corpsDuRefus(r));
     return reply.code(204).send();
   });
 

@@ -850,8 +850,9 @@ describe('serveur MCP : cohérence du catalogue', () => {
     // Les modèles WhatsApp. Ceux d'e-mail (B10, livraison 7b, décision du 2026-11-30) ne partent que par le bloc « Envoi de
     // mail » d'un scénario publié, et changer ce qu'il envoie passe au oui : ils ont leurs tests,
     // `tests/mcp-email.test.ts` et `tests/mise-en-ligne-email.test.ts`.
+    // L'état des modèles que nomme un scénario (B10, livraison 7e-1) : une lecture, rien n'en part.
     expect(noms.filter((n) => /template/i.test(n) && !/email/i.test(n)).sort())
-      .toEqual(['create_template', 'delete_template', 'get_template_status', 'list_templates', 'send_template_to_contact', 'update_template']);
+      .toEqual(['create_template', 'delete_template', 'get_scenario_templates', 'get_template_status', 'list_templates', 'send_template_to_contact', 'update_template']);
     const envoi = OUTILS.find((o) => o.nom === 'send_template_to_contact')!;
     expect(envoi.exigePersonne).toBe(true);
     expect(envoi.entree.properties).not.toHaveProperty('recipients');
@@ -1079,6 +1080,9 @@ describe('serveur MCP : cohérence du catalogue', () => {
       create_automation: [true, false, false],
       update_automation: [true, false, false],
       delete_automation: [true, true, false],
+      // L'éditeur de scénario (B10, livraison 7e-1) : une copie de plus à chaque appel ; une annulation ne se refait pas.
+      duplicate_scenario: [true, false, false],
+      cancel_scheduled_publication: [true, true, false],
       // La suppression en masse (2026-10-26) : l'aperçu n'efface rien et prépare un nouveau oui à chaque appel ; le clic
       // efface (B8), l'outil rend toujours le même bilan et une reprise n'efface que ce qui reste ; la purge retire les
       // contacts de la liste de l'agent de Meta, chez Meta.
@@ -1325,6 +1329,9 @@ const FONCTION_DES_OUTILS: Readonly<Record<string, string>> = {
   duplicate_whatsapp_form: 'scenarios', refresh_whatsapp_forms: 'scenarios', publish_whatsapp_form: 'scenarios', delete_whatsapp_form: 'scenarios',
   // Les automations (CSM, B10, livraison 7d) : la fonction console, comme leur écran, fermé en Free.
   list_automations: 'console', create_automation: 'console', update_automation: 'console', delete_automation: 'console',
+  // L'éditeur de scénario (CSM, B10, livraison 7e-1) : la fonction des scénarios, comme l'éditeur.
+  duplicate_scenario: 'scenarios', test_js_function: 'scenarios', get_scenario_templates: 'scenarios',
+  cancel_scheduled_publication: 'scenarios',
 };
 
 describe('serveur MCP : les outils et l’offre (lot 6, B2a)', () => {

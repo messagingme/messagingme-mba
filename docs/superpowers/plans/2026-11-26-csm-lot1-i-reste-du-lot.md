@@ -215,6 +215,18 @@ de Claude éteint toujours, ou ne change que le nom : jamais une automation allu
 par les MÊMES fonctions que les routes, extraites de `src/http/automations.ts`. L'essai réel, sur la SANDBOX : créer
 depuis Claude une automation sur un mot-clé, préparer son allumage (clic de Julien), écrire le mot-clé depuis le numéro
 d'essai de Julien et voir le scénario partir, puis l'éteindre et la supprimer depuis Claude.
+Pour 7e (2026-11-30) : en deux temps, pour des relectures courtes. 7e-1, les scénarios : rien n'y touche un contact.
+Dupliquer un scénario donne un brouillon, que rien ne lance hors de son lien de test ; éprouver une Fonction JS fait
+tourner le code du client dans le MÊME bac à sable que le parcours, sur une valeur d'essai, sans rien écrire ; créer le
+modèle d'un bloc le soumet à Meta, comme `create_template`, sous le plafond des opérations coûteuses ; l'état des modèles
+que nomme le brouillon et la publication programmée se lisent ; annuler une publication programmée ne fait que retirer
+(la version en ligne ne change pas). Tout est direct, par les MÊMES fonctions que l'écran, extraites de
+`src/http/workflows.ts`, fonction `scenarios`. 7e-2, les médias et le reste : la médiathèque se lit, reçoit un fichier
+par son adresse publique (comme l'en-tête de `create_template`, qui couvre déjà `POST /media` : la console y dépose
+l'en-tête avant de créer, Claude le donne par son adresse) et perd un fichier qui ne sert plus ; le nom de l'espace, ses
+réglages et le rattachement des variables d'un modèle se lisent ; le rejeu des échecs d'une adresse de webhook sortant
+renvoie au client ses propres événements. 🔴 Supprimer une bulle passe au oui : son script, posé sur le site du client,
+cesse de répondre, et une nouvelle bulle a un autre code à reposer.
 
 Chaque livraison a sa relecture indépendante, ses mutations, son déploiement et la note de version du plugin.
 

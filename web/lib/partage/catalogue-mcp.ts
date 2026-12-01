@@ -62,6 +62,15 @@ export const CATALOGUE_MCP = {
   update_scenario: { scope: 'mcp:write', exigePersonne: true },
   delete_scenario: { scope: 'mcp:write', exigePersonne: true },
   send_scenario_to_contact: { scope: 'mcp:write', exigePersonne: true },
+  /**
+   * L'éditeur de scénario (lot 1 du CSM virtuel, B10, livraison 7e-1) : la copie et l'annulation d'une publication
+   * programmée au nom d'une personne ; l'essai d'une Fonction JS aussi, du code du client tournant chez nous ; l'état des
+   * modèles d'un scénario, lu par toute connexion, comme le scénario.
+   */
+  duplicate_scenario: { scope: 'mcp:write', exigePersonne: true },
+  test_js_function: { scope: 'mcp:read', exigePersonne: true },
+  get_scenario_templates: { scope: 'mcp:read' },
+  cancel_scheduled_publication: { scope: 'mcp:write', exigePersonne: true },
   /** Les versions publiées d'un scénario (lot 1 du CSM virtuel, B3) : une lecture. */
   list_scenario_versions: { scope: 'mcp:read' },
   /**

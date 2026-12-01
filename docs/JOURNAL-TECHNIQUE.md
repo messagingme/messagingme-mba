@@ -5,6 +5,47 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-01 : CSM virtuel, lot I (B10, livraison 7e-1) : l'éditeur de scénario depuis Claude
+
+Plan : `docs/superpowers/plans/2026-11-26-csm-lot1-i-reste-du-lot.md`, livraison 7, cinquième de ses temps : la 7e est
+coupée en deux pour des relectures courtes (7e-1 les scénarios, 7e-2 les médias et le reste). La 7d (les automations)
+est en production depuis le soir du 2026-11-30, son essai réel fait (311).
+
+**La décision.** Rien de la 7e-1 ne touche un contact : une copie naît brouillon, que rien ne lance hors de son lien de
+test ; un essai de Fonction JS fait tourner le code du client dans le MÊME bac à sable et sous les MÊMES plafonds que le
+parcours, sans rien écrire ; l'état des modèles que nomme le brouillon et la publication programmée se lisent ; annuler
+celle-ci ne fait que retirer. Tout est direct, fonction `scenarios`, comme l'éditeur. L'essai d'une Fonction JS exige une
+personne connectée (du code du client tourne chez nous : une clé d'API branchée sur un agent ne le lance pas) et passe
+sous le plafond des opérations coûteuses de l'espace. Le modèle d'un bloc n'a pas d'outil à lui : Claude le crée par
+`create_template`, puis la recette le nomme une fois approuvé ; la mise en ligne programmée à son approbation reste un
+geste de l'éditeur (la parité la marque « en partie », pour la 7g).
+
+**Les gestes de l'éditeur, extraits.** `dupliquerScenario`, `lireModelesDuScenario` et `annulerPublicationProgrammee`
+(`src/http/workflows.ts`) servent les routes et les outils, par le même câblage (`depsEditeurScenarios`) ; les réponses
+des routes ne changent pas (les 64 tests de l'éditeur, inchangés, passent). Le scénario se désigne comme pour les autres
+outils de scénario : son identifiant ou son code `scn_`, du Builder de l'espace (`lireParApi`).
+
+**La relecture indépendante : aucun rouge, sept jaunes ; cinq corrigés avant le push.** La relecture a été coupée une
+nuit par la limite d'usage hebdomadaire du compte, puis reprise là où elle s'était arrêtée. Corrigés : la description de
+`get_scenario_templates` promettait tous les modèles, alors que seuls ceux écrits depuis un bloc de l'éditeur y figurent
+(un modèle créé autrement se lit par `get_template_status`) ; la parité du modèle d'un bloc tenait sous une condition non
+écrite (la recette refuse un modèle en validation) ; le test de l'annulation ne gardait pas le Builder (son faux n'avait
+de programmation que pour le bon scénario) ; la copie, scénario de la console, ne se supprime que dans la console, et une
+annulation perd la version programmée si le brouillon a changé depuis : les descriptions le disent ; l'essai JS passe
+sous le plafond coûteux et borne la valeur rendue. La version du plugin monte avec la livraison. Restent au `todo.md` la
+route de l'essai JS de la console (même plafond et même borne : un changement de comportement de la console), la lecture
+des seuls noms à la copie, et une annulation qui viserait la version lue.
+
+Cinq routes de l'éditeur quittent les `aFaire` de la parité, dont une « en partie » ; les tarifs comptent 209 outils
+dans les formules Pro et Business, 210 dans l'offre Entreprise. Aucune migration.
+
+Preuves : 20 mutations nommées, toutes rouges ; au premier passage, une restait verte (un scénario désigné par son code
+`scn_`, que les tests n'exerçaient pas), comblée par un test, puis trois mutations de plus pour les correctifs de la
+relecture. Dans la copie de travail : typecheck et lint, l'auto-attaque, la suite racine entière et celle de la console ;
+le worker et l'API, démarrés dans une copie réduite au contenu de l'image, ne s'arrêtent qu'à la base absente. L'essai
+réel suit le déploiement, sur la SANDBOX : dupliquer un scénario depuis Claude, lire l'état de ses modèles, éprouver une
+Fonction JS, annuler une programmation absente (le refus), puis supprimer la copie dans la console.
+
 ## 2026-12-01 : la sortie « A cliqué sur le lien » du bloc template, et la sortie écrite qui manquait à l'écran
 
 **Ce que Julien a vu.** Un scénario qui envoie un template à bouton « lien » (« Réservez votre escapade ») n'offrait, sur

@@ -1153,7 +1153,26 @@ function automationsInertes(nom: string): AutomationRouteDeps {
   };
 }
 
-export const mcpEvenementsInertes: Pick<DepsMcp, 'evenements' | 'webhooksEntrants' | 'email' | 'formulaires' | 'automations'> = {
+/** L'éditeur de scénario (B10, livraison 7e-1) : les LECTURES rendent le vide, les ÉCRITURES lèvent. */
+function editeurScenariosInerte(nom: string): WorkflowRouteDeps {
+  return {
+    ...scenariosInertes,
+    scenarios: {
+      list: async () => [], listResume: async () => [], lanceursDuScenario: async () => [], getById: async () => null,
+      publicationProgrammee: async () => null, utilisationsDuScenario: async () => [],
+      insert: neDevraitPasEtreAppelee(`${nom}.insert`), update: neDevraitPasEtreAppelee(`${nom}.update`),
+      publish: neDevraitPasEtreAppelee(`${nom}.publish`), programmer: neDevraitPasEtreAppelee(`${nom}.programmer`),
+      annulerProgrammation: neDevraitPasEtreAppelee(`${nom}.annulerProgrammation`), remove: neDevraitPasEtreAppelee(`${nom}.remove`),
+      ensureTestToken: neDevraitPasEtreAppelee(`${nom}.ensureTestToken`),
+    },
+    tenantCode: async () => 'by5p57',
+    publicites: { publicitesQuiUtilisent: async () => [] },
+  };
+}
+
+export const mcpEvenementsInertes: Pick<DepsMcp, 'evenements' | 'webhooksEntrants' | 'email' | 'formulaires' | 'automations' | 'editeurScenarios'> = {
+  // L'éditeur de scénario (B10, livraison 7e-1), étalé avec les automations dans les cinq montages.
+  editeurScenarios: editeurScenariosInerte('editeurScenarios'),
   // Les automations (B10, livraison 7d), étalées avec les formulaires dans les cinq montages.
   automations: automationsInertes('automations'),
   // Les formulaires WhatsApp (B10, livraison 7c), étalés avec l'e-mail dans les cinq montages.

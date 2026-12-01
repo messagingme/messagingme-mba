@@ -6688,6 +6688,12 @@ chemin pour elle. Chacun devient un outil, qui appelle la fonction du bouton de 
   reste allumée (son nom mis à part), se fait au clic d'un administrateur, sur une page qui dit en mots ce qui la
   déclenche, le scénario lancé, l'anti-rebond, le plafond horaire et l'attestation marketing. La case d'accord marketing
   se coche dans la console seule.
+- **L'éditeur de scénario depuis Claude** (2026-11-30, formule Pro et au-delà, comme le Builder) : dupliquer un scénario,
+  la copie naissant en brouillon (`duplicate_scenario`) ; éprouver le code d'un bloc « Fonction JS » sur une valeur
+  d'essai, dans le bac à sable du parcours (`test_js_function`) ; lire l'état chez Meta des modèles que nomme le brouillon,
+  et sa publication programmée (`get_scenario_templates`) ; annuler celle-ci (`cancel_scheduled_publication`). Rien de cela
+  ne touche un contact. Le modèle d'un bloc se crée par `create_template`, puis la recette le nomme une fois approuvé ; la
+  mise en ligne programmée à son approbation reste un geste de l'éditeur.
 - **Les limites d'une conversation d'un agent IA** (`set_agent_limits`, 2026-10-23) : le nombre de réponses, d'actions
   et le crédit qu'une conversation peut dépenser (sans limite par défaut), les mêmes que l'onglet Périmètre de l'agent.
   `get_agent` les rend. Claude ne les change qu'à la demande de la personne, et le changement est signé de son nom.

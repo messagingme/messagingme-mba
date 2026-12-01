@@ -324,6 +324,17 @@ de `features.md`. Reste, avec le prochain lot qui touche la page :
 - `web/app/securite/consentement/page.tsx` (vers la ligne 132) : le lien `/contacts?c=` ouvre la liste, la page des
   contacts ne lisant aucun paramètre (relevé en B0b).
 
+## 🟡 CSM virtuel, lot I (B10, livraison 7e-1, l'éditeur de scénario depuis Claude) : ce qui reste de la relecture (2026-12-01, aucun rouge)
+
+- **L'essai d'une Fonction JS par la console** (`POST /workflows/js-test`) bloque jusqu'à 200 ms la boucle de l'API à
+  chaque appel, sous le seul plafond par personne (300 par minute), et sa réponse n'est pas bornée (`return
+  'x'.repeat(4e6)` tient dans les 8 Mo du bac à sable). L'outil `test_js_function` passe déjà sous le plafond coûteux et
+  borne sa valeur ; la route de la console, pas encore (un changement de comportement de la console, à décider).
+- **`dupliquerScenario` charge tous les graphes du rayon pour n'en lire que les noms** (`src/http/workflows.ts`) :
+  `listNoms` existe (`src/workflow/store.pg.ts`), à ajouter à `ScenariosDep`.
+- **Annuler une publication programmée annule ce qui est programmé à l'instant de l'appel** (`le = null`) : un argument
+  `at`, lu par `get_scenario_templates` et passé à `annulerProgrammation`, n'annulerait que la version lue.
+
 ## 🟡 CSM virtuel, lot I (B10, livraison 7d, les automations depuis Claude) : ce qui reste de la relecture (2026-11-30, aucun rouge)
 
 - **La bascule de la console allume ce qui est en base, pas ce qu'elle a montré** (`web/app/automations/page.tsx`, la

@@ -242,6 +242,16 @@ export const CHAMPS: Readonly<Record<string, Corps>> = {
       + 'au clic d’un admin ; ni conditionGroup, ni startNodeId, ni accordMarketing, comme create_automation',
   },
   'DELETE /automations/:id': SANS_CORPS,
+  // L'éditeur de scénario (B10, livraison 7e-1).
+  'POST /workflows/:id/duplicate': SANS_CORPS,
+  'POST /workflows/js-test': {
+    aLaMain: 'le code, la valeur et le champ source, lus sans schéma : test_js_function les prend sous code, value et source_field',
+  },
+  'POST /workflows/:id/blocs/:nodeId/modele': {
+    aLaMain: 'le corps de `POST /templates` sans le nom : create_template prend le modèle entier, son nom compris, que la recette '
+      + 'nomme une fois approuvé (update_scenario) ; l’éditeur le crée depuis le bloc ouvert, dont aucun outil ne voit l’identifiant',
+  },
+  'DELETE /workflows/:id/programmation': SANS_CORPS,
 
   // Les widgets
   'POST /widgets': { schema: creationWidget, valeursAbsentes: { devenir: DEVENIR_AGENT } },
