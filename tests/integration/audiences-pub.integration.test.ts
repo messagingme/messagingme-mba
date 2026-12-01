@@ -113,6 +113,74 @@ describe.skipIf(!url)('Audience Meta : qui part, qui ne part pas (Postgres reel)
    * 🔴 LE CURSEUR NE RECULE JAMAIS : c est ce qui tient la poussee sans verrou, aucune file de ce depot ne
    * dedoublonnant quoi que ce soit. Sans cette garde, un job lent rejouerait indefiniment le meme paquet.
    */
+  /**
+   * 🔴 LA REQUETE DE CONFORMITE DU LOT 2 : qui doit SORTIR de l'audience. Un oubli ici laisse un desabonne cible par
+   * la publicite d'un client, et c'est du SQL : seul un vrai Postgres le dit.
+   */
+  it('les sortants de l espace : STOP, bloques et supprimes, jamais les autres', async () => {
+    const sortants = await store.sortantsDuSegment(tenantId, 100);
+    // Les trois cas qui doivent sortir, et EUX SEULS : le contact ordinaire et celui sans etiquette n'y sont pas.
+    expect(new Set(sortants)).toEqual(new Set(['+33600000803', '+33600000804', '+33600000805']));
+    expect(sortants).not.toContain('+33600000801');
+    expect(sortants).not.toContain('+33600000802');
+  });
+
+  it('les sortants ne traversent pas les espaces', async () => {
+    const sortants = await store.sortantsDuSegment(voisinId, 100);
+    // Le voisin n'a aucun sortant : sa seule fiche est ordinaire.
+    expect(sortants).toEqual([]);
+  });
+
+  it('une fiche sans numero ne peut pas etre retiree, donc n est pas rendue', async () => {
+    // Rien a hacher, donc rien a envoyer a Meta : la requete l'ecarte comme la poussee l'ecarte.
+    const sortants = await store.sortantsDuSegment(tenantId, 100);
+    expect(sortants.every((n) => n !== null && n !== '')).toBe(true);
+  });
+
+  it('les audiences dues et les passages restes en route, chacun par son age', async () => {
+    const a = await store.creer(tenantId, {
+      audienceId: '120000000000011', comptePubId: '470770632590992',
+      nom: 'itest entretien', filtres: {}, creePar: null,
+    });
+    // Neuve et `en_cours` : ni due a l'entretien (qui ne prend que les `a_jour`), ni assez vieille pour une reprise.
+    expect((await store.aEntretenir(60, 10)).map((x) => x.id)).not.toContain(a.id);
+    expect((await store.aReprendre(60, 10)).map((x) => x.id)).not.toContain(a.id);
+
+    // Vieillie de deux heures, toujours `en_cours` : c'est un passage reste en route.
+    await pool.query(`update audiences_pub set maj_le = now() - interval '2 hours' where id = $1`, [a.id]);
+    expect((await store.aReprendre(60, 10)).map((x) => x.id)).toContain(a.id);
+    expect((await store.aEntretenir(60, 10)).map((x) => x.id)).not.toContain(a.id);
+
+    // Passee `a_jour` et vieille d'un jour : c'est une audience a entretenir, et plus une reprise.
+    await store.terminer(a.id);
+    await pool.query(`update audiences_pub set maj_le = now() - interval '25 hours' where id = $1`, [a.id]);
+    expect((await store.aEntretenir(20 * 60, 10)).map((x) => x.id)).toContain(a.id);
+    expect((await store.aReprendre(60, 10)).map((x) => x.id)).not.toContain(a.id);
+
+    // Rouvrir : le curseur repart de zero, le statut redevient `en_cours`, et un second passage ne la prend plus.
+    await pool.query(`update audiences_pub set curseur = $2 where id = $1`, [a.id, ids.ordinaire]);
+    expect(await store.rouvrir(a.id)).toBe(true);
+    const relue = await store.lire(a.id);
+    expect(relue?.statut).toBe('en_cours');
+    expect(relue?.curseur).toBeNull();
+    expect(await store.rouvrir(a.id)).toBe(false);
+  });
+
+  it('une erreur d entretien s ecrit SANS faire sortir l audience des passages suivants', async () => {
+    const a = await store.creer(tenantId, {
+      audienceId: '120000000000012', comptePubId: '470770632590992',
+      nom: 'itest erreur', filtres: {}, creePar: null,
+    });
+    await store.terminer(a.id);
+    await store.noterErreurEntretien(a.id, 'entretien : meta 500');
+    const relue = await store.lire(a.id);
+    // 🔴 La cause est lisible, mais le statut reste `a_jour` : la marquer `echec` l'exclurait de tous les passages.
+    expect(relue?.erreur).toBe('entretien : meta 500');
+    expect(relue?.statut).toBe('a_jour');
+    await pool.query(`update audiences_pub set maj_le = now() - interval '25 hours' where id = $1`, [a.id]);
+    expect((await store.aEntretenir(20 * 60, 10)).map((x) => x.id)).toContain(a.id);
+  });
+
   it('refuse de faire reculer le curseur d une audience', async () => {
     const audience = await store.creer(tenantId, {
       audienceId: '120000000000009', comptePubId: '470770632590992',

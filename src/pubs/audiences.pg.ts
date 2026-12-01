@@ -195,11 +195,100 @@ export class PgAudiencesPubStore {
     return (res.rowCount ?? 0) > 0;
   }
 
+  /**
+   * Les contacts de l'espace qui doivent SORTIR de toute audience : ceux qui ont répondu STOP, ceux que l'espace a
+   * bloqués, et les fiches supprimées dont le numéro est encore là (l'entretien, lot 2).
+   *
+   * 🔴 TOUS, pas seulement les nouveaux depuis le dernier passage, et c'est délibéré : le retrait est idempotent chez
+   * Meta, la liste est petite (13 au maximum sur la production, mesuré le 2026-12-01), et la repasser entière rattrape
+   * ce qu'un passage manqué aurait laissé dans l'audience. Dater le dernier passage aurait coûté une colonne et un
+   * calcul de fenêtre, pour un gain nul.
+   *
+   * ⚠️ Un numéro déjà anonymisé par la purge RGPD ne peut plus être retiré, faute de l'avoir : c'est pourquoi
+   * l'entretien tourne tous les jours, bien avant la rétention.
+   */
+  async sortantsDuSegment(tenantId: string, limite: number): Promise<string[]> {
+    const res = await this.pool.query<{ phone_e164: string }>(
+      `select phone_e164 from contacts
+        where tenant_id = $1
+          and phone_e164 is not null
+          and (opt_out_at is not null or blocked_at is not null or deleted_at is not null)
+        order by id
+        limit $2`,
+      [tenantId, limite],
+    );
+    return res.rows.map((r) => r.phone_e164);
+  }
+
+  /**
+   * Les audiences à entretenir : celles qui sont `a_jour` (donc ni en cours de poussée, ni en échec) et dont le
+   * dernier passage est plus vieux que `ageMinutes`. Une audience en échec n'est PAS reprise automatiquement : sa
+   * cause est écrite, et la reprendre en boucle masquerait un refus définitif de Meta.
+   */
+  async aEntretenir(ageMinutes: number, limite: number): Promise<AudiencePoussee[]> {
+    const res = await this.pool.query<Ligne>(
+      `select ${COLONNES} from audiences_pub
+        where statut = 'a_jour' and maj_le < now() - make_interval(mins => $1)
+        order by maj_le
+        limit $2`,
+      [ageMinutes, limite],
+    );
+    return res.rows.map(versAudience);
+  }
+
+  /**
+   * Les audiences dont un passage est RESTÉ en route : `en_cours` et sans nouvelle depuis `ageMinutes`, donc un job
+   * perdu (worker tué entre deux paquets, job parti en DLQ). Elles sont réenfilées SANS toucher au curseur : la
+   * poussée reprend où elle s'était arrêtée.
+   *
+   * 🔴 C'est cette requête que l'index partiel `audiences_pub_a_reprendre_idx` sert, et son prédicat
+   * (`where statut = 'en_cours'`) est repris MOT POUR MOT ici. S'en écarter ne produirait pas d'erreur, seulement un
+   * balayage de toute la table, en silence.
+   */
+  async aReprendre(ageMinutes: number, limite: number): Promise<AudiencePoussee[]> {
+    const res = await this.pool.query<Ligne>(
+      `select ${COLONNES} from audiences_pub
+        where statut = 'en_cours' and maj_le < now() - make_interval(mins => $1)
+        order by maj_le
+        limit $2`,
+      [ageMinutes, limite],
+    );
+    return res.rows.map(versAudience);
+  }
+
+  /**
+   * Rouvre une audience pour un nouveau passage : le curseur repart de zéro et le statut redevient `en_cours`, ce qui
+   * fait repousser TOUT le segment par le travail du lot 1. Rend `false` si la ligne n'est plus `a_jour` (un autre
+   * passage l'a déjà rouverte), pour que deux balayages ne lancent pas deux poussées de la même audience.
+   */
+  async rouvrir(id: string): Promise<boolean> {
+    const res = await this.pool.query(
+      `update audiences_pub set statut = 'en_cours', curseur = null, maj_le = now()
+        where id = $1 and statut = 'a_jour'`,
+      [id],
+    );
+    return (res.rowCount ?? 0) > 0;
+  }
+
   /** Le segment n'a plus personne à pousser alors qu'aucun paquet n'est parti : l'audience est à jour, sans curseur. */
   async terminer(id: string): Promise<void> {
     await this.pool.query(
       `update audiences_pub set statut = 'a_jour', erreur = null, maj_le = now() where id = $1`,
       [id],
+    );
+  }
+
+  /**
+   * Un entretien qui a échoué : la cause s'écrit, le statut NE bouge PAS (lot 2).
+   *
+   * 🔴 La différence avec {@link noterEchec} décide si l'audience revit : `aEntretenir` ne prend que les `a_jour`,
+   * donc la marquer `echec` l'exclurait de tous les passages futurs pour une panne peut-être passagère (un espace
+   * momentanément déconnecté). `maj_le` n'est pas touché non plus : le prochain passage la reprend au même titre.
+   */
+  async noterErreurEntretien(id: string, raison: string): Promise<void> {
+    await this.pool.query(
+      `update audiences_pub set erreur = left($2, 2000) where id = $1 and statut = 'a_jour'`,
+      [id, raison],
     );
   }
 

@@ -134,6 +134,9 @@ export const TACHES_PAR_ROLE: Record<string, Appartenance> = {
   'compteurs-debit': 'principal',
   'consommation-vercel': 'principal',
   'emails-produit-reprise': 'principal',
+  // L'entretien des audiences Meta (lot 2) : des appels a Meta par audience, personne n'attend derriere, comme la
+  // file qu'il alimente (`audience-push`, role analyse).
+  'audiences-entretien': 'analyse',
   'conversions-meta-reprise': 'principal',
   'emails-produit-limites': 'principal',
   'emails-produit-accompagnement': 'principal',

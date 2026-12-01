@@ -4,6 +4,7 @@ import { PgBossQueue } from './queue/pgboss';
 import { pool, mesureAttentePool } from './db/pool';
 import { PgAudiencesPubStore } from './pubs/audiences.pg';
 import { creerTravailAudience } from './pubs/audience-poussee';
+import { creerEntretienAudiences } from './pubs/audience-entretien';
 import { FILE_AUDIENCE_PUSH } from './pubs/audience-liste';
 import { construireSocle } from './socle';
 import { fabriquerJeton } from './links/jeton-contact';
@@ -676,6 +677,31 @@ export async function demarrerWorker(): Promise<void> {
       appelerMeta((jeton) => clientCreationPubs.ajouterEmpreintes(audienceId, jeton, empreintes))),
     enfiler: (job) => queue.enqueue(FILE_AUDIENCE_PUSH, job),
   }));
+
+  /**
+   * L'ENTRETIEN DES AUDIENCES META (lot 2) : toutes les heures, le passage retire les desabonnes des audiences dues,
+   * les rouvre et reenfile leur poussee ; il reprend aussi les passages restes en route. La CADENCE du balayage n'est
+   * pas la frequence d'entretien d'une audience : celle-ci est bornee par `AGE_ENTRETIEN_MINUTES` (20 h), parce que
+   * Meta annonce jusqu'a 24 h pour appliquer un changement de membres.
+   */
+  const entretenirAudiences = creerEntretienAudiences({
+    aEntretenir: (age, limite) => audiencesPub.aEntretenir(age, limite),
+    aReprendre: (age, limite) => audiencesPub.aReprendre(age, limite),
+    sortantsDuSegment: (tenant, limite) => audiencesPub.sortantsDuSegment(tenant, limite),
+    rouvrir: (id) => audiencesPub.rouvrir(id),
+    noterErreurEntretien: (id, raison) => audiencesPub.noterErreurEntretien(id, raison),
+    retirer: (tenant, audienceId, empreintes) => connexionPub.avecJeton(tenant, (appelerMeta) =>
+      appelerMeta((jeton) => clientCreationPubs.retirerEmpreintes(audienceId, jeton, empreintes))),
+    enfiler: (job) => queue.enqueue(FILE_AUDIENCE_PUSH, job),
+  });
+  taches.programmer('audiences-entretien', 60 * 60_000, async () => {
+    const bilan = await entretenirAudiences();
+    // eslint-disable-next-line no-console
+    if (bilan.entretenues + bilan.reprises + bilan.echecs > 0) {
+      console.log(`audiences-entretien: ${bilan.entretenues} entretenue(s), ${bilan.reprises} reprise(s), ${bilan.retires} retrait(s), ${bilan.echecs} echec(s)`);
+    }
+    return bilan.entretenues + bilan.reprises;
+  }, { enEchec: echecDeBalayage('audiences-entretien', 'sweeper:audiences-entretien') });
 
   /**
    * 🔴 LA PORTE D'UNE FREE PLEINE (décision de Julien du 2026-10-25, `src/webhooks/espace-plein.ts`), sur les deux files
@@ -2302,9 +2328,7 @@ export async function demarrerWorker(): Promise<void> {
       const store = new PgIncidentsStore(pool, config.PGBOSS_SCHEMA);
       return creerCapture({
         store,
-        // `en_vol_worker` : les jobs en vol vus de l'INTÉRIEUR de ce processus, que la base ne montre pas (incident 8).
-        // La veille de charge tourne dans le worker principal, celui qui consomme les files qu'elle surveille.
-        lire: async () => ({ ...(await store.lireInstantane()), en_vol_worker: queue.enVol() }),
+        lire: () => store.lireInstantane(),
         declencher: creerDeclencheur({ url: config.INCIDENTS_DECLENCHEUR_URL, token: config.INCIDENTS_DECLENCHEUR_TOKEN }),
       });
     })(),

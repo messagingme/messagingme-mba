@@ -667,6 +667,32 @@ export class MetaPubsCreationClient extends ClientGraph {
       : { recus: 0, invalides: 0 };
   }
 
+  /**
+   * Retire des empreintes d'une audience (`DELETE /{audience_id}/users`), le geste de conformité de l'entretien
+   * (lot 2) : un contact qui a répondu STOP après la poussée doit SORTIR de l'audience, pas seulement ne plus y
+   * entrer.
+   *
+   * Le corps est celui de l'ajout, et la réponse se lit pareil : `num_received` dit ce que Meta a pris en compte.
+   * ⚠️ Idempotent par nature, puisque retirer une empreinte absente ne fait rien : l'entretien peut donc repasser
+   * toute la liste des sortants à chaque fois, ce qui rattrape un passage manqué.
+   *
+   * 🔴 Aucune SESSION n'est ouverte (pas de `session_id`, pas de `last_batch_flag`) : chaque appel se suffit. Le plan
+   * du lot 2 dit pourquoi on n'utilise pas `usersreplace`, dont la documentation ne dit ni ce que devient l'ancien
+   * contenu pendant une session de plusieurs lots, ni ce qu'il advient d'une session jamais terminée.
+   */
+  async retirerEmpreintes(audienceId: string, jeton: string, empreintes: readonly string[]): Promise<AjoutEmpreintes> {
+    const url = `${this.baseUrl}/${this.version}/${encodeURIComponent(audienceId)}/users`;
+    const brut = await this.call(url, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${jeton}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ payload: { schema: ['PHONE_SHA256'], data: empreintes.map((e) => [e]) } }),
+    });
+    const lu = ajoutEmpreintesSchema.safeParse(brut);
+    return lu.success
+      ? { recus: lu.data.num_received ?? 0, invalides: lu.data.num_invalid_entries ?? 0 }
+      : { recus: 0, invalides: 0 };
+  }
+
   async creerCampagne(comptePubId: string, jeton: string, p: Record<string, unknown>): Promise<string> {
     return MetaPubsCreationClient.idDe(await this.poster(this.urlCompte(comptePubId, 'campaigns'), jeton, p), 'la campagne');
   }
