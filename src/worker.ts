@@ -2328,7 +2328,9 @@ export async function demarrerWorker(): Promise<void> {
       const store = new PgIncidentsStore(pool, config.PGBOSS_SCHEMA);
       return creerCapture({
         store,
-        lire: () => store.lireInstantane(),
+        // `en_vol_worker` : les jobs en vol vus de l'INTÉRIEUR de ce processus, que la base ne montre pas (incident 8).
+        // La veille de charge tourne dans le worker principal, celui qui consomme les files qu'elle surveille.
+        lire: async () => ({ ...(await store.lireInstantane()), en_vol_worker: queue.enVol() }),
         declencher: creerDeclencheur({ url: config.INCIDENTS_DECLENCHEUR_URL, token: config.INCIDENTS_DECLENCHEUR_TOKEN }),
       });
     })(),
