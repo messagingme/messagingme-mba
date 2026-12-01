@@ -2875,6 +2875,12 @@ Les colonnes citées sont celles dont le comportement dépend. La forme complèt
   signalement humain (`signalee_le`, migration 0123). ⚠️ Les deux sources restent SÉPARÉES : `abusive` est
   recalculé à chaque ré-analyse, un signalement humain écrit dedans disparaîtrait au passage suivant. La
   liste rend `signaleeMain` pour que l'écran sache quoi proposer.
+- 🔴 **L'ÉTIQUETTE D'UNE LIGNE DIT SON DOSSIER, PAR LA MÊME CONDITION.** `listConversations` rend aussi `aTraiter`
+  (`archived_at is null` et `A_TRAITER_SQL`, comme le compteur), `signalee` (l'union des deux sources ci-dessus, comme le
+  filtre) et `archivee` ; la console en tire les pastilles de chaque ligne et de l'en-tête du fil par une seule règle
+  (`pastillesStatut`, `web/lib/inbox-rangement.ts`). Une condition recopiée autrement que celle du dossier ferait dire
+  à la ligne autre chose que l'endroit où elle apparaît : `tests/integration/inbox-compteurs.integration.test.ts` compare
+  chaque drapeau à l'appartenance au dossier, dans les deux sens.
 - 🔴 **« URGENT » EST UNE DÉCISION, ÉCRITE, ET LA SEULE MARQUE QUI CHANGE UN ORDRE** (`urgente_le`, `urgente_par`,
   migration 0216). Posée ou retirée par tout rôle de la console (`POST .../urgent` et `.../ne-plus-urgent`, auteur pris
   dans la session) ou par l'outil `mba_marquer_urgent` d'un agent IA (`marquerUrgenteParWaId`, la conversation du

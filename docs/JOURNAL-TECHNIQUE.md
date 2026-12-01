@@ -5,6 +5,18 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-01 : chaque vignette de l'Inbox dit son statut
+
+Demande de Julien : chaque ligne de la liste porte « À traiter », « Urgent », « Traité », « Signalé » ou « Archivé »,
+tous les dossiers sauf « Tout », y compris dans son propre dossier (avant, seuls « Traité » et « Urgent » existaient, et
+s'effaçaient dans leur dossier). `listConversations` rend trois booléens de plus (`aTraiter`, `signalee`, `archivee`) par
+les conditions des dossiers ; la ligne et l'en-tête du fil partagent `pastillesStatut` et une seule pastille. Code
+`da2d2524e`, sans migration, parti dans le déploiement de `81065cbd0` (run 46654922523, mené par la session des segments
+avec la 7e-2 du CSM). Le test d'intégration neuf a été vu rouge sans son code (condition « hors archivées » retirée de
+`aTraiter`) sur le banc PGlite, puis vert ; 48 e2e de l'Inbox verts sur un build de production ; relecture sans rouge,
+son jaune (pastille « À traiter » de la conversation ouverte parfois périmée) au backlog. Vérifié en production sur
+l'Inbox de Julien : les 12 conversations à traiter portent leur pastille dans « Tout ».
+
 ## 2026-12-01 : CSM virtuel, lot I (B10, livraison 7f-2) : la boutique Shopify reprise, l'attestation retirée, les achats d'une fiche et la recherche du volet
 
 Plan : `docs/superpowers/plans/2026-11-26-csm-lot1-i-reste-du-lot.md`, livraison 7, paragraphe « Pour 7f-2 ». Écrite en
