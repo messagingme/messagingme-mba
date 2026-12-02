@@ -1,6 +1,6 @@
 ---
 slug: reply-in-the-inbox
-traduit_de: cefc7e
+traduit_de: 09fac6
 ---
 # Reply to a customer in the Inbox
 
@@ -33,7 +33,8 @@ their own conversations and on those nobody has.
 
 **3. Reply.** Write your reply and press Send. If the customer does not write in your language, the “Translate
 incoming messages” switch shows their messages in yours, and the button that names their language (“Translate to
-Spanish”) translates your reply without sending anything.
+Spanish”) translates your reply without sending anything. Each message sent from the Inbox carries the first name
+of whoever wrote it, under the bubble, next to the time.
 
 The “Translate incoming messages” switch, at the top of the conversation, shows messages in your console’s
 language. The setting applies to your browser only: a colleague can read the same thread in English while you read
@@ -56,14 +57,17 @@ workspace’s very first translation takes a few more seconds: the thread first 
 comes back fully translated, without you having to reopen the conversation.
 
 **4. File or assign.** The “File in…” menu, at the top of the open conversation, marks it “Done”, archives it or
-marks it urgent; the assignment picker hands it to someone.
+marks it urgent; the assignment menu hands it to someone. Next to the customer’s name, a badge says whose it is:
+the person’s first name, or “Unassigned”.
 
 “File in…” offers the destinations that will have a visible effect from where you are. It is also where you mark it
 urgent (“Mark as urgent”) or remove the urgency (“No longer urgent”), and anyone on the team can do it. You can also
 tick several conversations in the list: the same menu appears above and acts on the whole selection.
 
-The assignment picker is independent of filing. A conversation can be assigned to a person and run by a scenario
-at the same time: they are two different questions. Only managers and admins distribute conversations. If your
+The assignment menu is independent of filing. It starts with “Unassign” when the conversation is already
+assigned, then lists the team members; the badge changes as soon as it is done. A conversation can be assigned to
+a person and run by a scenario at the same time: they are two different questions. Only managers and admins
+distribute conversations. If your
 workspace allows it (a setting in Settings), an agent sees “I’ll take it” on a conversation nobody has, and can
 assign it to themselves; they can neither pass it to a colleague nor give it back afterwards.
 

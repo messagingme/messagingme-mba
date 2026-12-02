@@ -5,6 +5,35 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-02 : Groupes de l'Inbox, lot 1 : le badge d'affectation, le menu qui commence par « Désaffecter », et le nom de qui répond
+
+Plan : `docs/superpowers/plans/2026-12-02-groupes-affectation.md` (lot 1), spec
+`docs/superpowers/specs/2026-12-02-groupes-affectation-design.md`. Console seule, aucune route, aucune migration.
+
+- **Le bug signalé par Julien** : affectée depuis le dossier « Non affecté », la conversation ouverte restait « Non
+  affectée » alors que la colonne de gauche la rangeait chez la personne. Cause : la conversation ouverte est une copie,
+  resynchronisée depuis la liste rechargée (`liste.find(...) ?? prev`) ; sortie du dossier, la copie gardait son ancien
+  état, et le sélecteur portait cet état dans sa valeur. Correctif : la page pose l'affectation réussie sur la
+  conversation ouverte (`apresAffectation`, `web/lib/inbox-affectation.ts`), le motif de `apresRangement`.
+- **Le badge** (`BadgeAffectation`, `web/components/InboxAffectation.tsx`) dit à qui elle est, à côté du statut, pour
+  tous les rôles : le nom du membre (une adresse ramenée à sa partie locale), « Membre retiré » pour un identifiant sans
+  nom, sinon « Non affectée ».
+- **Le menu** (`AffectationDuFil`) est un menu d'action, comme « Ranger dans… » : « Affecter… » fermé (option cachée de
+  la liste ouverte), puis « Désaffecter » si la conversation est confiée, puis les membres sans l'affectataire actuel.
+  Un refus du serveur s'affiche à côté (`affectation-refus`). « Je m'en occupe » est inchangé.
+- **Le nom de qui a répondu** s'affiche en clair sous la bulle, à côté de l'heure (`message-auteur`) : il n'était qu'en
+  initiales, le nom au survol.
+- Fiche publique `repondre-dans-l-inbox` (français et anglais) et `features.md` (section Inbox) : empreintes
+  recalculées, pages de la vitrine régénérées.
+- **La garde du rechargement en vol** (relecture du lot 1) : le sondage de la liste part toutes les 15 s, et une réponse
+  demandée avant une affectation, rendue après, remettait l'ancien état sur la conversation ouverte ; sortie ensuite du
+  dossier, elle gardait « Non affectée ». Un compteur de gestes (`gestes`, `ouverteApresRechargement`) fait ignorer
+  à la conversation ouverte une réponse demandée avant le dernier geste ; vaut aussi pour les rangements.
+- **Preuve dans les deux sens** du test e2e 🔴 « affecter depuis Non affecté » : sans `apresAffectation`, il rougit sur
+  `Expected: "Bob Agent"`, `Received: "Non affectée"` (le symptôme exact) ; code remis à l'identique (md5), vert.
+- Relecture indépendante : aucun rouge. Jaune reporté au lot 4 (plan, tâche 4.5) : « Je m'en occupe » depuis « Non
+  affectées », que l'agent n'a pas encore, devra lui aussi poser l'état sur la conversation ouverte.
+
 ## 2026-12-02 : CSM virtuel, lot I (B10, livraison 8d) : les campagnes de Claude au débit et au réessai de la console, dits par la page du oui ; l'accord d'un import ou d'un contact est un booléen ; une campagne échouée ne repart plus
 
 Plan : `docs/superpowers/plans/2026-11-26-csm-lot1-i-reste-du-lot.md`, livraison 8, paragraphes « Pour 8d » et « Relecture

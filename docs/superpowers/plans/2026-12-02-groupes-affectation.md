@@ -367,6 +367,9 @@ membre, invalidées par préfixe).
 
 - [ ] `InboxDossiers` montre la section à tous ; un agent en « les siennes » ne voit que son nom (et « Non affectées »
   si sa case est cochée) ; en « collègues », son nom, ses collègues et ses groupes. e2e.
+- [ ] « Je m'en occupe » depuis « Non affectées », que l'agent verra désormais : la route de la prise rend le nom, et
+  la conversation ouverte le prend aussitôt (`apresAffectation`), sinon elle garde « Non affectée » en quittant la liste
+  (relecture du lot 1, constat 2).
 
 ### Tâche 4.6 : doc et livraison du lot 4
 

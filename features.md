@@ -2235,6 +2235,9 @@ scénario : le formulaire est celui de Contenu > Templates, sans le nom, que le 
   ⚠️ À ne pas confondre avec « qui tient le fil » (le scénario, un humain, l'agent Meta) : une conversation
   peut très bien être confiée à quelqu'un ET suivie par le scénario. L'affectation dit qui s'en occupe, pas
   qui parle.
+  Depuis le 2026-12-02, un **badge** à côté du nom du client dit à qui elle est (le prénom, ou « Non affectée »),
+  pour tous les rôles, et le menu d'affectation, qui commence par **« Désaffecter »**, le met à jour aussitôt, y
+  compris depuis le dossier « Non affecté » d'où la conversation sort (elle y restait affichée « non affectée »).
 - ✅ **Liste allégée et complète** (2026-08-21) : la vignette ne répète plus le début du dernier message (le
   fil est juste à côté), et le clic sur le **nom** ouvre la fiche du contact sans quitter la conversation.
   Surtout, la liste ne s'arrête plus à cent : un bouton « Charger plus » va chercher la suite, le filtre
@@ -2349,8 +2352,8 @@ scénario : le formulaire est celui de Contenu > Templates, sans le nom, que le 
 - ✅ **Rafraîchissement automatique** : la liste (~15 s) et le fil ouvert (~4 s) se mettent à jour tout seuls,
   en pause quand l'onglet est masqué (reprise au retour). **Le fil ne « saute » pas** pendant qu'on lit
   l'historique (le scroll ne redescend que sur un vrai nouveau message).
-- ✅ **Pastille agent** : les bulles sortantes portent les **initiales de l'auteur** (survol = nom). Repli
-  neutre pour les messages sans auteur (legacy / réponse auto).
+- ✅ **Pastille agent** : les bulles sortantes portent les **initiales de l'auteur**, et depuis le 2026-12-02 son
+  **prénom en clair** à côté de l'heure. Repli neutre pour les messages sans auteur (legacy / réponse auto).
 
 ## Modération : signaler et bloquer
 

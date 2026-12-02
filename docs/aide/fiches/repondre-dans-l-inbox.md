@@ -1,7 +1,7 @@
 ---
 ecran: inbox
 source_section: Inbox
-source_empreinte: 508be0
+source_empreinte: 39ad7f
 publique: oui
 rubrique: parler-aux-clients
 rang: 1
@@ -39,7 +39,8 @@ personne n'a.
 
 **3. Répondre.** Écrivez votre réponse et appuyez sur Envoyer. Si le client n'écrit pas dans votre langue,
 l'interrupteur « Traduire les messages reçus » affiche ses messages dans la vôtre, et le bouton qui nomme sa
-langue (« Traduire en espagnol ») traduit votre réponse sans rien envoyer.
+langue (« Traduire en espagnol ») traduit votre réponse sans rien envoyer. Chaque message envoyé depuis l'Inbox
+porte le prénom de qui l'a écrit, sous la bulle, à côté de l'heure.
 
 L'interrupteur « Traduire les messages reçus », en haut de la conversation, affiche les messages dans la langue
 de votre console. Le réglage vaut pour votre navigateur seulement : un collègue peut lire le même fil en anglais
@@ -65,16 +66,18 @@ plus : le fil s'affiche d'abord dans sa langue d'origine, puis revient traduit e
 rouvrir la conversation.
 
 **4. Ranger ou confier.** Le menu « Ranger dans… », en haut de la conversation ouverte, la marque « Traité »,
-l'archive ou la marque urgente ; le sélecteur d'affectation la confie à quelqu'un.
+l'archive ou la marque urgente ; le menu d'affectation la confie à quelqu'un. À côté du nom du client, un badge
+dit à qui elle est : le prénom de la personne, ou « Non affectée ».
 
 « Ranger dans… » propose les destinations qui auront un effet visible depuis l'endroit où vous êtes. C'est
 aussi là qu'on la marque urgente (« Marquer urgent ») ou qu'on retire l'urgence (« Plus urgent »), et n'importe
 qui dans l'équipe peut le faire. Vous pouvez aussi cocher plusieurs conversations dans la liste : le même menu
 apparaît au-dessus et agit sur toute la sélection.
 
-Le sélecteur d'affectation est indépendant du rangement. Une conversation peut être confiée à une personne et
-tenue par un scénario en même temps : ce sont deux questions différentes. Seuls les managers et les admins
-distribuent les conversations. Si votre espace l'autorise (réglage dans Paramètres), un agent voit « Je m'en
+Le menu d'affectation est indépendant du rangement. Il commence par « Désaffecter » quand la conversation est
+déjà confiée, puis propose les membres de l'équipe ; le badge change dès que c'est fait. Une conversation peut
+être confiée à une personne et tenue par un scénario en même temps : ce sont deux questions différentes. Seuls les
+managers et les admins distribuent les conversations. Si votre espace l'autorise (réglage dans Paramètres), un agent voit « Je m'en
 occupe » sur une conversation que personne n'a, et peut se l'affecter ; il ne peut ni la passer à un collègue ni
 la rendre ensuite.
 

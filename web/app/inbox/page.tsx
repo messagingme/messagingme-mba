@@ -26,6 +26,8 @@ import { PieceJointeRecue } from '@/components/PieceJointeRecue';
 import { DUREE_MEDIA_RECU_JOURS_AFFICHEE, legendeDePieceJointe, natureDePieceJointe } from '@/lib/piece-jointe';
 import { InboxRcsPanel } from '@/components/InboxRcsPanel';
 import { InboxDossiers, libelleDossier, type DossierInbox } from '@/components/InboxDossiers';
+import { AffectationDuFil, BadgeAffectation, type AffectationFaite } from '@/components/InboxAffectation';
+import { apresAffectation, ouverteApresRechargement } from '@/lib/inbox-affectation';
 import {
   apresRangement, destinationsEnLot, estActionRangement, libelleRangement, pastillesStatut, type ActionRangement,
   type PastilleStatut,
@@ -38,9 +40,6 @@ import {
   marquerTraitee,
   type CompteursInbox,
   getSettings,
-  listMembresAffectables,
-  prendreConversationPourMoi,
-  setConversationAssignee,
   queryContacts,
   listUserFields,
   listTags,
@@ -269,6 +268,11 @@ function InboxInner({ session }: { session: Session }) {
   const deepLinkApplied = useRef(false);
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [selected, setSelected] = useState<Conversation | null>(null);
+  /**
+   * Le nombre de gestes posés sur la conversation ouverte (rangement, affectation). Un rechargement de la liste demandé
+   * AVANT un geste et rendu après ne touche pas à la conversation ouverte (`ouverteApresRechargement`).
+   */
+  const gestes = useRef(0);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   /**
@@ -286,7 +290,7 @@ function InboxInner({ session }: { session: Session }) {
   /**
    * Qui voit la charge par collaborateur.
    *
-   * ⚠️ La MÊME règle que celle qui autorise à AFFECTER une conversation (`AffectationControl`) : montrer le
+   * ⚠️ La MÊME règle que celle qui autorise à AFFECTER une conversation (`AffectationDuFil`) : montrer le
    * geste sans montrer la charge serait incohérent, et c'est le manager que cette section sert.
    */
   const peutAffecter = session.role === 'admin' || session.role === 'manager';
@@ -329,6 +333,7 @@ function InboxInner({ session }: { session: Session }) {
    */
   const reload = useCallback(async () => {
     setError(null);
+    const gestesAvant = gestes.current;
     try {
       const r = await listConversations(session.tenantId, { limit: TAILLE_PAGE, recherche: rechercheAppliquee, ...dossierEnParams(dossier) });
       const liste = Array.isArray(r?.conversations) ? r.conversations : [];
@@ -341,7 +346,7 @@ function InboxInner({ session }: { session: Session }) {
        * Même identifiant = même `key` du fil, donc rien n'est remonté, seules les propriétés changent. Une
        * conversation qui a QUITTÉ le dossier reste affichée telle quelle : on ne ferme pas ce qu'on lit.
        */
-      setSelected((prev) => (prev ? liste.find((c) => c.id === prev.id) ?? prev : prev));
+      setSelected((prev) => ouverteApresRechargement(prev, liste, gestes.current !== gestesAvant));
       // Page pleine = il y a peut-être une suite. Pas de compteur total : il coûterait un décompte complet
       // pour dire ce que la longueur dit déjà.
       setPeutCharger(liste.length === TAILLE_PAGE);
@@ -890,7 +895,15 @@ function InboxInner({ session }: { session: Session }) {
             // ouverte avant la réponse, le geste ne la touche pas.
             onRange={(action) => {
               const id = selected.id;
+              gestes.current += 1;
               setSelected((prev) => (prev && prev.id === id ? apresRangement(prev, action) : prev));
+            }}
+            // 🔴 Même règle pour l'affectation (Julien, 2026-12-02) : affectée depuis « Non affecté », la conversation
+            // quitte le dossier, et la liste rechargée ne la rendrait plus. Elle prend donc son état ici.
+            onAffecte={(r) => {
+              const id = selected.id;
+              gestes.current += 1;
+              setSelected((prev) => (prev && prev.id === id ? apresAffectation(prev, r) : prev));
             }}
           />
         ) : (
@@ -1239,128 +1252,7 @@ function VocalMessage({ session, conversationId, message, traduire }: {
   );
 }
 
-function AffectationControl({ session, conversation, peutPrendre, onChange }: {
-  session: Session; conversation: Conversation;
-  /** Le serveur dit que je peux PRENDRE une conversation du pot commun (migration 0160). */
-  peutPrendre: boolean;
-  onChange: () => void;
-}) {
-  const t = useT();
-  const peutAffecter = session.role === 'admin' || session.role === 'manager';
-  const [membres, setMembres] = useState<Array<{ id: string; nom: string }>>([]);
-  const [busy, setBusy] = useState(false);
-  const [refusPrise, setRefusPrise] = useState<string | null>(null);
-  const affecte = conversation.assignedTo ?? null;
-
-  useEffect(() => {
-    if (!peutAffecter) return;
-    /**
-     * 🔴 `listMembresAffectables` ET PLUS `listUsers` (2026-09-19). Ce sélecteur lisait `GET /users`, réservé
-     * aux ADMINS : chez un manager, qui a pourtant le droit d'affecter, la liste revenait vide et il ne
-     * pouvait confier la conversation à personne. Silencieux, et VALIDÉ côté client : une réponse mal formée
-     * ne doit pas faire tomber le fil entier, seulement ce menu.
-     */
-    listMembresAffectables(session.tenantId)
-      .then((m) => setMembres(m))
-      .catch(() => setMembres([]));
-  }, [session.tenantId, peutAffecter]);
-
-  /**
-   * « JE M'EN OCCUPE » : l'agent se sert dans le pot commun (migration 0160, arbitrage de Julien du
-   * 2026-09-19). Le serveur l'affecte à la SESSION, jamais à un identifiant qu'on lui passerait, et répond
-   * 409 si un collègue a été plus rapide : on le dit, puis la liste rechargée montre qui l'a prise.
-   */
-  async function prendre(): Promise<void> {
-    setBusy(true); setRefusPrise(null);
-    try {
-      await prendreConversationPourMoi(session.tenantId, conversation.id);
-    } catch (err) {
-      setRefusPrise(err instanceof Error ? err.message : t('Impossible de prendre cette conversation.', 'Could not take this conversation.'));
-    } finally {
-      setBusy(false);
-      onChange();
-    }
-  }
-
-  /**
-   * 🔴 LE REFUS RESTE AFFICHÉ APRÈS LE RECHARGEMENT (revue du 2026-09-19). `onChange` recharge la liste juste
-   * après l'échec : la conversation passe alors « suivie par » le collègue plus rapide, ou le bouton
-   * disparaît si le réglage vient d'être coupé, et le message partait AVEC le bouton. Il vit donc à côté de
-   * tout ce que ce composant rend, pas dans la seule branche du bouton.
-   */
-  const refus = refusPrise ? <span className="text-xs text-danger-600" data-testid="prendre-refus">{refusPrise}</span> : null;
-
-  async function choisir(valeur: string): Promise<void> {
-    setBusy(true);
-    try {
-      await setConversationAssignee(session.tenantId, conversation.id, valeur === '' ? null : valeur);
-      onChange();
-    } catch {
-      /* l'échec se voit à l'absence de changement dans la liste ; pas d'alerte au milieu d'une conversation */
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  if (!peutAffecter) {
-    // Personne ne l'a, et l'espace permet aux agents de se servir : le bouton. Rien d'autre n'est offert,
-    // ni la passer à un collègue ni la rendre ensuite : prendre n'est pas réaffecter.
-    if (affecte === null && peutPrendre) {
-      return (
-        <span className="flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => { void prendre(); }}
-            disabled={busy}
-            data-testid="prendre-conversation"
-            className="rounded-full border border-brand-500 px-2 py-0.5 text-xs font-medium text-brand-700 hover:bg-brand-50 disabled:opacity-50"
-          >
-            {t('Je m’en occupe', 'I’ll take it')}
-          </button>
-          {refus}
-        </span>
-      );
-    }
-    if (affecte === null) return refus;
-    const pourMoi = conversation.assignedToMe === true;
-    return (
-      <span className="flex items-center gap-1.5">
-        <span
-          data-testid="assignment-badge"
-          className={`rounded-full px-2 py-0.5 text-xs font-medium ${pourMoi ? 'bg-brand-50 text-brand-700' : 'bg-ink-100 text-ink-500'}`}
-        >
-          {pourMoi
-            ? t('pour moi', 'assigned to me')
-            : t(`suivi par ${conversation.assignedToName ?? '…'}`, `handled by ${conversation.assignedToName ?? '…'}`)}
-        </span>
-        {refus}
-      </span>
-    );
-  }
-  return (
-    <select
-      data-testid="assignment-select"
-      value={affecte ?? ''}
-      disabled={busy}
-      onChange={(e) => { void choisir(e.target.value); }}
-      className="rounded-controle border border-ink-300 px-2 py-0.5 text-xs text-ink-900 disabled:opacity-50"
-      title={t('Affecter cette conversation', 'Assign this conversation')}
-    >
-      <option value="">{t('Non affectée', 'Unassigned')}</option>
-      {/* 🔴 L'AFFECTATAIRE ACTUEL EST TOUJOURS DANS LA LISTE (revue du 2026-09-19). La liste ne porte que les
-          comptes ACTIFS : une conversation encore confiée à un membre révoqué n'avait pas son option, et le
-          menu affichait « Non affectée » alors que les agents restaient bloqués en écriture. */}
-      {affecte !== null && !membres.some((m) => m.id === affecte) && (
-        <option value={affecte}>{conversation.assignedToName ?? t('Membre retiré', 'Removed member')}</option>
-      )}
-      {membres.map((m) => (
-        <option key={m.id} value={m.id}>{m.nom}</option>
-      ))}
-    </select>
-  );
-}
-
-function Thread({ session, conversation, dossier, peutPrendre, onSent, onRange }: {
+function Thread({ session, conversation, dossier, peutPrendre, onSent, onRange, onAffecte }: {
   session: Session; conversation: Conversation;
   /** Le dossier OUVERT. Sert au menu de rangement : « Désarchiver » ne se propose que depuis Archivé. */
   dossier: DossierInbox;
@@ -1369,6 +1261,8 @@ function Thread({ session, conversation, dossier, peutPrendre, onSent, onRange }
   onSent: () => void;
   /** Un rangement vient de réussir sur cette conversation : la page en pose l'état (`apresRangement`). */
   onRange: (action: ActionRangement) => void;
+  /** Une affectation vient de réussir sur cette conversation : la page en pose l'état (`apresAffectation`). */
+  onAffecte: (r: AffectationFaite) => void;
 }) {
   const t = useT();
   const confirmer = useConfirmation();
@@ -1780,6 +1674,10 @@ function Thread({ session, conversation, dossier, peutPrendre, onSent, onRange }
           {pastillesStatut(conversation, dossier).map((p) => (
             <PastilleDeStatut key={p} statut={p} testId={`thread-${p}`} className="ml-2" />
           ))}
+          {/* 🔴 À QUI EST LA CONVERSATION, À CÔTÉ DE SON STATUT (Julien, 2026-12-02) : le nom de la personne, ou « Non
+              affectée ». Il change dès l'affectation réussie (`apresAffectation`), même quand la conversation quitte le
+              dossier affiché, ce que le sélecteur d'avant ne savait pas faire. */}
+          <BadgeAffectation conversation={conversation} className="ml-2" />
         </div>
         <div className="flex flex-wrap items-center justify-end gap-x-2 gap-y-1">
           {/*
@@ -1809,11 +1707,12 @@ function Thread({ session, conversation, dossier, peutPrendre, onSent, onRange }
             {t('Traduire les messages reçus', 'Translate incoming messages')}
           </label>
           {/* Affectation : à côté du contrôle du fil, mais ce sont DEUX choses différentes. Le badge de
-              contrôle dit ce qui parle (scénario, humain, agent Meta) ; celui-ci dit qui s'en occupe. */}
-          <AffectationControl
+              contrôle dit ce qui parle (scénario, humain, agent Meta) ; ce geste dit qui s'en occupe. */}
+          <AffectationDuFil
             session={session}
             conversation={conversation}
             peutPrendre={peutPrendre}
+            onAffecte={(r) => { onAffecte(r); onSent(); }}
             onChange={onSent}
           />
           <RangerDans
@@ -1983,7 +1882,12 @@ function Thread({ session, conversation, dossier, peutPrendre, onSent, onRange }
                     texteDeBulle(m) ?? <span className="italic opacity-70">[{m.type}]</span>
                   )}
                   <MarqueDeTraduction message={m} />
-                  <div className={`mt-0.5 text-right text-xs ${m.direction === 'out' ? 'text-white/70' : 'text-ink-500'}`}>{hourMin(m.createdAt, locale)}</div>
+                  {/* 🔴 LE NOM DE QUI A RÉPONDU, EN CLAIR (Julien, 2026-12-02) : la pastille d'à côté ne montrait que ses
+                      initiales, le nom n'apparaissait qu'au survol. Rien pour un message sans auteur (scénario, agent). */}
+                  <div className={`mt-0.5 text-right text-xs ${m.direction === 'out' ? 'text-white/70' : 'text-ink-500'}`}>
+                    {m.direction === 'out' && m.senderName ? <span data-testid="message-auteur">{m.senderName} · </span> : null}
+                    {hourMin(m.createdAt, locale)}
+                  </div>
                 </div>
                 {/* Pastille de l'auteur (repli neutre : rien si pas d'auteur, legacy ou réponse auto). */}
                 {m.direction === 'out' && m.senderName ? <AgentBadge name={m.senderName} /> : null}

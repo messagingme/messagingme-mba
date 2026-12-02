@@ -19,7 +19,17 @@ const conv = (over: Record<string, unknown> = {}) => ({
 
 async function mock(
   page: import('@playwright/test').Page,
-  opts: { role: string; conversation?: Record<string, unknown>; peutPrendre?: boolean; priseRefusee?: boolean } ,
+  opts: {
+    role: string; conversation?: Record<string, unknown>; peutPrendre?: boolean; priseRefusee?: boolean;
+    /**
+     * Après une affectation, la liste rendue est VIDE : la conversation a quitté le dossier affiché (« Non affecté »),
+     * comme chez le vrai serveur. C’est le cas du bug du 2026-12-02 (badge resté « Non affectée »).
+     */
+    quitteLeDossier?: boolean;
+    /** La route d'affectation refuse (403), comme le vrai serveur face à un rôle qui n'y a pas droit. */
+    affectationRefusee?: boolean;
+    messages?: Array<Record<string, unknown>>;
+  },
 ) {
   const patches: Array<Record<string, unknown>> = [];
   const prises: string[] = [];
@@ -43,15 +53,17 @@ async function mock(
     }
     if (chemin.endsWith('/assignee')) {
       patches.push((route.request().postDataJSON() ?? {}) as Record<string, unknown>);
+      if (opts.affectationRefusee) return json({ error: 'Action réservée aux managers et aux administrateurs.' }, 403);
       return json({ conversationId: 'c1', assignee: null });
     }
     if (chemin.endsWith('/conversations/todo-count')) return json({ count: 0 });
     if (chemin.endsWith('/conversations')) {
+      if (opts.quitteLeDossier && patches.length > 0) return json({ conversations: [], peutPrendre: opts.peutPrendre === true });
       const c = priseParUnCollegue ? conv({ assignedTo: 'u-autre', assignedToName: 'Bob Agent' }) : (opts.conversation ?? conv());
       return json({ conversations: [c], peutPrendre: opts.peutPrendre === true });
     }
     if (chemin.endsWith('/c1/messages')) {
-      return json({ waId: '33600000001', windowOpen: true, lastInboundAt: '2026-08-21T10:00:00Z', controlOwner: 'app_workflow', messages: [] });
+      return json({ waId: '33600000001', windowOpen: true, lastInboundAt: '2026-08-21T10:00:00Z', controlOwner: 'app_workflow', messages: opts.messages ?? [] });
     }
     /**
      * 🔴 `GET /users` EST RÉSERVÉ AUX ADMINS, ET CE FAUX LE SERVAIT À TOUT LE MONDE. C'est ce qui a caché que
@@ -119,7 +131,8 @@ test.describe('Inbox : affectation', () => {
     await mock(page, { role: 'agent', conversation: conv({ assignedTo: 'u-moi', assignedToName: 'Moi', assignedToMe: true }) });
     await ouvrir(page);
     await expect(page.getByPlaceholder(/Répondre|Reply/)).toBeVisible();
-    await expect(page.getByTestId('assignment-badge')).toContainText(/pour moi|assigned to me/);
+    // Le badge porte le nom, pour moi comme pour un collègue (Julien, 2026-12-02 : « un badge avec le prénom »).
+    await expect(page.getByTestId('assignment-badge')).toHaveText('Moi');
   });
 
   test('🔴 un MANAGER garde la main sur une conversation affectée à un autre', async ({ page }) => {
@@ -164,14 +177,67 @@ test.describe('Inbox : affectation', () => {
     await expect(page.getByTestId('prendre-refus')).toContainText('collègue');
   });
 
-  test('🔴 une conversation confiée à un membre RÉVOQUÉ garde son nom dans le sélecteur', async ({ page }) => {
-    // La liste des affectables ne porte que les comptes actifs : sans l'option de l'affectataire actuel, le
-    // menu affichait « Non affectée » alors que les agents restaient bloqués en écriture.
+  test('🔴 une conversation confiée à un membre RÉVOQUÉ garde son nom dans le badge, et se désaffecte', async ({ page }) => {
+    // La liste des affectables ne porte que les comptes actifs : l'écran ne doit pas dire « Non affectée » d'une
+    // conversation encore confiée à un membre retiré, sur laquelle les agents restent bloqués en écriture.
     await mock(page, { role: 'manager', conversation: conv({ assignedTo: 'u-parti', assignedToName: 'Paul Parti' }) });
     await ouvrir(page);
-    const select = page.getByTestId('assignment-select');
-    await expect(select).toHaveValue('u-parti');
-    await expect(select.locator('option:checked')).toHaveText('Paul Parti');
+    await expect(page.getByTestId('assignment-badge')).toHaveText('Paul Parti');
+    await expect(page.getByTestId('assignment-select').locator('option:not([hidden])').first()).toHaveText(/Désaffecter|Unassign/);
+  });
+
+  test('🔴 affecter depuis « Non affecté » : le badge prend le nom aussitôt, même si la conversation quitte la liste', async ({ page }) => {
+    // Le bug du 2026-12-02 : la conversation sortait du dossier affiché, la copie ouverte n'était plus
+    // resynchronisée, et l'écran disait toujours « Non affectée » alors que la colonne de gauche la rangeait chez Bob.
+    const patches = await mock(page, { role: 'manager', quitteLeDossier: true });
+    await ouvrir(page);
+    await expect(page.getByTestId('assignment-badge')).toHaveText(/Non affectée|Unassigned/);
+    await page.getByTestId('assignment-select').selectOption('u-agent');
+    await expect.poll(() => patches.length, { timeout: 15_000 }).toBe(1);
+    await expect(page.getByTestId('assignment-badge')).toHaveText('Bob Agent');
+  });
+
+  test('le menu commence par « Désaffecter » quand la conversation est affectée, et ne propose pas l’affectataire actuel', async ({ page }) => {
+    await mock(page, { role: 'manager', conversation: conv({ assignedTo: 'u-agent', assignedToName: 'Bob Agent' }) });
+    await ouvrir(page);
+    const options = page.getByTestId('assignment-select').locator('option:not([hidden])');
+    await expect(options).toHaveCount(1);
+    await expect(options.first()).toHaveText(/Désaffecter|Unassign/);
+  });
+
+  test('« Désaffecter » libère la conversation, et le badge dit « Non affectée »', async ({ page }) => {
+    const patches = await mock(page, { role: 'manager', conversation: conv({ assignedTo: 'u-agent', assignedToName: 'Bob Agent' }), quitteLeDossier: true });
+    await ouvrir(page);
+    await expect(page.getByTestId('assignment-badge')).toHaveText('Bob Agent');
+    await page.getByTestId('assignment-select').selectOption('__desaffecter__');
+    await expect.poll(() => patches.length, { timeout: 15_000 }).toBe(1);
+    expect(patches[0]).toEqual({ assignee: null });
+    await expect(page.getByTestId('assignment-badge')).toHaveText(/Non affectée|Unassigned/);
+  });
+
+  test('un refus du serveur se dit à côté du menu, et le badge ne bouge pas', async ({ page }) => {
+    const patches = await mock(page, { role: 'manager', affectationRefusee: true });
+    await ouvrir(page);
+    await page.getByTestId('assignment-select').selectOption('u-agent');
+    await expect.poll(() => patches.length, { timeout: 15_000 }).toBe(1);
+    await expect(page.getByTestId('affectation-refus')).toContainText('réservée');
+    await expect(page.getByTestId('assignment-badge')).toHaveText(/Non affectée|Unassigned/);
+    await expect(page.getByTestId('assignment-select')).toBeEnabled();
+  });
+
+  test('un agent voit aussi le badge « Non affectée »', async ({ page }) => {
+    await mock(page, { role: 'agent' });
+    await ouvrir(page);
+    await expect(page.getByTestId('assignment-badge')).toHaveText(/Non affectée|Unassigned/);
+  });
+
+  test('le nom de qui a répondu s’affiche en clair dans l’historique', async ({ page }) => {
+    await mock(page, {
+      role: 'manager',
+      messages: [{ id: 'm1', direction: 'out', type: 'text', body: 'Bonjour', createdAt: '2026-08-21T10:05:00Z', senderName: 'Bob Agent' }],
+    });
+    await ouvrir(page);
+    await expect(page.getByTestId('message-auteur')).toContainText('Bob Agent');
   });
 
   test('🔴 un serveur qui ne connaît pas l’affectation ne ferme la réponse à personne', async ({ page }) => {
