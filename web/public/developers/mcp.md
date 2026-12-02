@@ -222,9 +222,9 @@ Les outils marqués « connexion OAuth requise » agissent au nom d’une person
 
 | Outil | Droit | Ce qu’il fait |
 | --- | --- | --- |
-| list_conversations | mcp:read | Les conversations, la plus active en premier, sur une période si besoin, avec le contact de chacune. |
+| list_conversations | mcp:read | Les conversations, la plus active en premier, sur une période si besoin, par dossier (urgentes, signalées, traitées, archivées), par membre ou par recherche, avec le contact de chacune. |
 | get_conversation | mcp:read | Le détail d’un fil, et surtout si la fenêtre de 24 h est ouverte. |
-| get_messages | mcp:read | Les 50 derniers messages d’un fil, du plus ancien au plus récent, et before pour remonter plus loin. |
+| get_messages | mcp:read | Les 50 derniers messages d’un fil, du plus ancien au plus récent, et before pour remonter plus loin ; les messages reçus traduits en français ou en anglais si on le demande, sur le crédit IA. |
 | reply_in_open_window | mcp:write | Répondre, uniquement si la fenêtre de 24 h est ouverte ; sur un numéro relié par QR code, hors de la fenêtre, la réponse à un client qui a écrit part en file ; ce numéro n’écrit jamais en premier. |
 | send_message | mcp:write | Envoyer dans la fenêtre de 24 h une image, un document, un lieu, des boutons, une liste ou un bouton lien, au format de Meta. |
 | control_conversation | mcp:write | Prendre la main sur un fil, ou la rendre au répondeur automatique, qui répondra au message suivant. |
@@ -272,7 +272,7 @@ Les outils marqués « connexion OAuth requise » agissent au nom d’une person
 | block_contact | mcp:write connexion OAuth requise | Bloquer ou débloquer un contact : plus rien ne lui part, ses messages restent enregistrés. |
 | prepare_contacts_deletion | mcp:write connexion OAuth requise | Préparer la suppression d’une sélection de contacts sans rien effacer (étiquettes, consentement, une liste, les N plus anciens, 1 000 au plus) : leur nombre, 10 fiches au plus et le lien du bouton qu’un administrateur clique pour supprimer. |
 | delete_contacts | mcp:write connexion OAuth requise | Ce que le clic d’un administrateur a supprimé : fiches, conversations et messages effacés, comme dans la console ; rien ne part sans ce clic. Le clic est refusé si une fiche montrée a été effacée depuis. |
-| find_contacts | mcp:read | Les contacts d’une cible, comme les filtres de la liste des contacts, ou d’un segment enregistré : étiquettes à viser ou à exclure, consentement, numéro, nom, risque, champs de la fiche, activité, pays et, avec une boutique Shopify branchée, commandes (nombre, dépense, dernière commande) et, en Entreprise, la dernière analyse. Le total, et 100 contacts au plus. |
+| find_contacts | mcp:read | Les contacts d’une cible, comme les filtres de la liste des contacts, ou d’un segment enregistré : étiquettes à viser ou à exclure, consentement, numéro, nom, risque, champs de la fiche, activité, pays et, avec une boutique Shopify branchée, commandes (nombre, dépense, dernière commande) et, en Entreprise, la dernière analyse. Le total, et 100 contacts au plus par page. |
 | tag_contacts | mcp:write connexion OAuth requise | Poser ou retirer des étiquettes sur les contacts d’une cible (les critères de find_contacts) ou d’une liste de conversations : l’étiquette fige les contacts du moment, là où un segment enregistré garde des critères. Par l’action en masse de la console, sans déclencher d’automation. |
 | list_saved_segments | mcp:read | Les segments enregistrés de l’espace, ceux de la liste des contacts : leur nom, leurs critères, et s’ils sont encore lisibles. |
 | create_saved_segment | mcp:write connexion OAuth requise | Enregistrer les critères d’une cible sous un nom, comme « Enregistrer comme segment » : appliqué plus tard, le segment retrouve aussi les nouveaux contacts qui y répondent. |
@@ -296,7 +296,7 @@ Les outils marqués « connexion OAuth requise » agissent au nom d’une person
 | archive_campaign | mcp:write connexion OAuth requise | Archiver une campagne, ou la sortir de l’archive ; rien ne part ni ne s’arrête. |
 | delete_campaign | mcp:write connexion OAuth requise | Supprimer une campagne qui n’a rien envoyé ; une campagne partie s’archive. |
 | retry_campaign_recipient | mcp:write connexion OAuth requise | Préparer le renvoi d’une campagne à un destinataire en échec, une fois sa fiche corrigée ; rien ne part avant le clic d’un admin. |
-| list_scenarios | mcp:read | Les scénarios, et lesquels sont publiés : un widget ne démarre qu’un scénario publié. |
+| list_scenarios | mcp:read | Les scénarios, et lesquels sont publiés : un widget ne démarre qu’un scénario publié. Si on le demande, aussi ceux que lancent les automations, chacun avec son rayon. |
 | get_scenario | mcp:read | Un scénario sous forme de recette, avec l’empreinte qui garde son remplacement, et son brouillon s’il en a un. |
 | simulate_scenario | mcp:read | Jouer un scénario pour un contact fictif, sans rien envoyer ni écrire : les blocs passés, la branche prise par chaque réponse, les effets prévus et la fin. |
 | get_scenario_test_link | mcp:read connexion OAuth requise | Le lien de test d’un scénario : un lien WhatsApp vers votre numéro, le mot de test déjà écrit, pour essayer le brouillon depuis votre téléphone. |
@@ -404,8 +404,8 @@ Les outils marqués « connexion OAuth requise » agissent au nom d’une person
 
 | Outil | Droit | Ce qu’il fait |
 | --- | --- | --- |
-| get_message_stats | mcp:read | Les chiffres des messages en séries pour un graphique : modèles envoyés, livrés, lus, en échec ; avec les statistiques de l’offre, les catégories, les échanges, les contacts et le coût estimé. |
-| get_campaign_stats | mcp:read | Les campagnes de la période avec leur coût estimé, leurs clics et les erreurs de Meta, ou l’entonnoir d’une campagne. |
+| get_message_stats | mcp:read | Les chiffres des messages en séries pour un graphique : modèles envoyés, livrés, lus, en échec ; avec les statistiques de l’offre, les catégories, les échanges, les contacts et le coût estimé, filtrable par campagnes ou par modèles. |
+| get_campaign_stats | mcp:read | Les campagnes de la période avec leur coût estimé, leurs clics et les erreurs de Meta, les archivées comprises si on le demande, ou l’entonnoir d’une campagne. |
 | get_ai_stats | mcp:read | Les chiffres des agents IA : coût des tours d’agent sur le crédit, messages écrits par l’IA, demandes ouvertes pour l’équipe et actions déclenchées. |
 | get_revenue_stats | mcp:read | Ce que vos envois WhatsApp ont rapporté sur la boutique Shopify : le chiffre brut par devise, sa part prouvée, le détail par source, et les paniers relancés et récupérés ; les commandes de test à part. |
 | get_template_stats | mcp:read | Les modèles envoyés sur la période, avec leur catégorie et leurs envois, et ce que Meta a facturé : son total, le coût et le volume par catégorie, et la marge de l’espace. |

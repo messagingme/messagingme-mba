@@ -109,6 +109,11 @@ const lecture = (title: string): AnnotationsMcp => ({ title, readOnlyHint: true,
 
 /** Contacts rendus par `find_contacts` : de quoi vérifier une cible, pas une fiche entière (`get_contact` la donne). */
 export const MAX_CONTACTS_TROUVES = 100;
+/**
+ * Le décalage de `find_contacts`, au plus (B10, livraison 8b), pour feuilleter la liste au-delà de sa première page : un
+ * million, au-delà de tout espace réel ; un `offset` SQL relit chaque ligne qu'il saute. Annoncé dans le schéma.
+ */
+export const DECALAGE_MAX_CONTACTS = 1_000_000;
 
 /**
  * Les étiquettes à POSER (`add_tags`) ou à RETIRER (`remove_tags`, B10, livraison 7g-4), distinctes du filtre `tags` de la
@@ -211,7 +216,7 @@ export const OUTILS_CAMPAGNES: OutilMcp[] = [
       + 'orders_backfilled_since; activity is complete since activity_complete_since. Orders exist only for a workspace with a '
       + 'connected Shopify store (get_shopify_state): we know an order only because Shopify sends it. Without a store, '
       + 'the orders criteria are refused: target by countries, activity or tags instead, and say so to the person. '
-      + `Returns the total and up to ${MAX_CONTACTS_TROUVES} contacts with their country, and their `
+      + `Returns the total and up to ${MAX_CONTACTS_TROUVES} contacts per call (offset reads the next ones) with their country, and their `
       + 'latest analysis on the Enterprise plan. At least one criterion is required: there is no "everyone" target. '
       + 'To keep a target, save its criteria under a name (create_saved_segment) and target them again with saved_segment, '
       + 'or tag its contacts to freeze who they are now (tag_contacts). A topic is not filterable: to target the '
@@ -222,6 +227,7 @@ export const OUTILS_CAMPAGNES: OutilMcp[] = [
       properties: {
         ...CHAMPS_CIBLE_FILTRES,
         limit: { type: 'integer', minimum: 1, maximum: MAX_CONTACTS_TROUVES, description: `Number of contacts returned (1 to ${MAX_CONTACTS_TROUVES}, default 20). The total is always counted.` },
+        offset: { type: 'integer', minimum: 0, maximum: DECALAGE_MAX_CONTACTS, description: `How many contacts to skip, in the order of the list (most recently created first), to read the next page (0 to ${DECALAGE_MAX_CONTACTS}, default 0).` },
       },
     },
     async executer(deps, tenantId, args) {
@@ -231,7 +237,7 @@ export const OUTILS_CAMPAGNES: OutilMcp[] = [
       const filtres = 'filters' in cible ? cible.filters : {};
       const [total, contacts] = await Promise.all([
         deps.contacts.count(tenantId, filtres),
-        deps.contacts.query(tenantId, filtres, entierBorne(args, 'limit', 20, 1, MAX_CONTACTS_TROUVES), 0),
+        deps.contacts.query(tenantId, filtres, entierBorne(args, 'limit', 20, 1, MAX_CONTACTS_TROUVES), entierBorne(args, 'offset', 0, 0, DECALAGE_MAX_CONTACTS)),
       ]);
       const ids = contacts.map((c) => c.id);
       const [analyses, fils] = await Promise.all([

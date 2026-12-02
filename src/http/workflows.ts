@@ -183,6 +183,17 @@ export async function annulerPublicationProgrammee(
 }
 
 /**
+ * Les scénarios des trois rayons, chacun avec son rayon, rayon par rayon (`?rayons=tous`) : la route et l'outil MCP
+ * `list_scenarios` (B10, livraison 8b) passent par ici. Le dépôt est appelé sur son objet, jamais détaché.
+ */
+export async function scenariosDesRayons<W>(
+  scenarios: { listResume(tenantId: string, rayon: Rayon): Promise<W[]> }, tenant: string,
+): Promise<Array<W & { rayon: Rayon }>> {
+  const parRayon = await Promise.all(RAYONS.map(async (rayon) => (await scenarios.listResume(tenant, rayon)).map((w) => ({ ...w, rayon }))));
+  return parRayon.flat();
+}
+
+/**
  * Routes du bot builder (workflows), admin via `garde`, espace du JWT. Le graphe est toujours validé par
  * `parseGraph` avant persistance (400 si invalide). bodyLimit relevé : un graphe porte de la config par bloc.
  * `limiteCouteuse` borne la création d'un template chez Meta depuis un bloc, comme l'assistant Shopify.
@@ -245,8 +256,7 @@ export function registerWorkflows(app: FastifyInstance, deps: WorkflowRouteDeps,
     // `?rayons=tous` : les listes qui voient les trois rayons (Julien, 2026-11-26) : le lancement depuis
     // l'Inbox (`inbox` dans `POLITIQUE_DE_LANCEMENT`) et Performance Lab > Mes tableaux, qui mesure tout scénario. Chaque scénario dit alors son rayon. Sans lui, le Builder seul.
     if ((req.query as { rayons?: unknown } | undefined)?.rayons === 'tous') {
-      const parRayon = await Promise.all(RAYONS.map(async (rayon) => (await deps.scenarios.listResume(tenant, rayon)).map((w) => ({ ...w, rayon }))));
-      return reply.code(200).send({ workflows: parRayon.flat() });
+      return reply.code(200).send({ workflows: await scenariosDesRayons(deps.scenarios, tenant) });
     }
     return reply.code(200).send({ workflows: await deps.scenarios.listResume(tenant, 'general') });
   });

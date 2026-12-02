@@ -161,6 +161,12 @@ export interface ListConversationsOptions {
   recherche?: string;
 }
 
+/**
+ * La longueur de la loupe, au plus : le magasin coupe au-delà, l'outil MCP `list_conversations` refuse et l'annonce dans
+ * son schéma (B10, livraison 8b).
+ */
+export const RECHERCHE_CONVERSATIONS_MAX = 80;
+
 /** Le texte tapé dans la loupe, en motif LIKE littéral : `%`, `_` et l'antislash ne sont pas des jokers. */
 function motifLitteral(texte: string): string {
   return `%${texte.replace(/[\\%_]/g, (m) => `\\${m}`)}%`;
@@ -1143,7 +1149,7 @@ export class PgInboxStore implements InboxStore {
       where.push(`(c.signalee_le is not null or exists (select 1 from conversation_analysis a where a.conversation_id = c.id and a.abusive))`);
     }
     if (opts.traitees === true) where.push('c.traitee_le is not null');
-    const recherche = (opts.recherche ?? '').trim().slice(0, 80);
+    const recherche = (opts.recherche ?? '').trim().slice(0, RECHERCHE_CONVERSATIONS_MAX);
     if (recherche !== '') {
       params.push(motifLitteral(recherche));
       const texte = `$${params.length}`;

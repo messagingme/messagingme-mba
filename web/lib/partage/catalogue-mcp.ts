@@ -4,6 +4,11 @@ export type ScopeMcp = 'mcp:read' | 'mcp:write';
 export const CATALOGUE_MCP = {
   list_conversations: { scope: 'mcp:read' },
   get_conversation: { scope: 'mcp:read' },
+  /**
+   * Une lecture, ouverte à une clé et à toutes les offres. Sa traduction (`translate_to`, B10, livraison 8b) dépense le
+   * crédit IA : l'outil la refuse sans personne et hors de l'Inbox de l'offre (relecture de la 8b), comme les outils qui
+   * le dépensent, la lecture restant telle quelle.
+   */
   get_messages: { scope: 'mcp:read' },
   get_message_status: { scope: 'mcp:read' },
   get_message_stats: { scope: 'mcp:read' },

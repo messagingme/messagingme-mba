@@ -5539,9 +5539,9 @@ Tools marked "OAuth connection required" act on behalf of a person: an API key d
 
 | Tool | Scope | What it does |
 | --- | --- | --- |
-| list_conversations | mcp:read | Conversations, most recently active first, over a period if needed, with each one’s contact. |
+| list_conversations | mcp:read | Conversations, most recently active first, over a period if needed, by folder (urgent, flagged, done, archived), by member or by search, with each one’s contact. |
 | get_conversation | mcp:read | Thread details, and whether the 24 h window is open. |
-| get_messages | mcp:read | The last 50 messages of a thread, oldest first, and before to go further back. |
+| get_messages | mcp:read | The last 50 messages of a thread, oldest first, and before to go further back; the received messages translated into French or English on request, from the AI credit. |
 | reply_in_open_window | mcp:write | Reply, only while the 24 h window is open; on a number linked by QR code, outside the window, a reply to a customer who wrote is queued; this number never writes first. |
 | send_message | mcp:write | Send within the 24-hour window an image, a document, a location, buttons, a list or a link button, in Meta’s format. |
 | control_conversation | mcp:write | Take over a thread, or hand it back to the automatic responder, which answers the next message. |
@@ -5589,7 +5589,7 @@ Tools marked "OAuth connection required" act on behalf of a person: an API key d
 | block_contact | mcp:write OAuth connection required | Block or unblock a contact: nothing is sent to them anymore, their messages are still recorded. |
 | prepare_contacts_deletion | mcp:write OAuth connection required | Prepare the deletion of a selection of contacts without erasing anything (tags, consent, a list, the N oldest, 1,000 at most): their count, 10 records at most and the link of the button an administrator clicks to delete. |
 | delete_contacts | mcp:write OAuth connection required | What an administrator’s click deleted: records, conversations and messages erased, as in the console; nothing goes without that click. The click is refused if a record shown was deleted since. |
-| find_contacts | mcp:read | The contacts of a target, like the contact list filters, or of a saved segment: tags to target or leave out, consent, number, name, risk, fields of the record, activity, country and, with a connected Shopify store, orders (count, amount spent, last order) and, on the Enterprise plan, the latest analysis. The total, and up to 100 contacts. |
+| find_contacts | mcp:read | The contacts of a target, like the contact list filters, or of a saved segment: tags to target or leave out, consent, number, name, risk, fields of the record, activity, country and, with a connected Shopify store, orders (count, amount spent, last order) and, on the Enterprise plan, the latest analysis. The total, and up to 100 contacts per page. |
 | tag_contacts | mcp:write OAuth connection required | Add or remove tags on the contacts of a target (the criteria of find_contacts) or of a list of conversations: a tag freezes the contacts of the moment, where a saved segment keeps criteria. Through the console’s bulk action, without starting any automation. |
 | list_saved_segments | mcp:read | The workspace’s saved segments, those of the contact list: their name, their criteria, and whether they are still readable. |
 | create_saved_segment | mcp:write OAuth connection required | Save the criteria of a target under a name, like “Save as segment”: applied later, the segment also finds new matching contacts. |
@@ -5613,7 +5613,7 @@ Tools marked "OAuth connection required" act on behalf of a person: an API key d
 | archive_campaign | mcp:write OAuth connection required | Archive a campaign, or bring it back; nothing is sent or stopped. |
 | delete_campaign | mcp:write OAuth connection required | Delete a campaign that sent nothing; a campaign that sent is archived. |
 | retry_campaign_recipient | mcp:write OAuth connection required | Prepare sending a campaign again to a failed recipient, once fixed; nothing goes before an admin clicks. |
-| list_scenarios | mcp:read | Scenarios, and which are published: a widget only starts a published scenario. |
+| list_scenarios | mcp:read | Scenarios, and which are published: a widget only starts a published scenario. On request, also those started by automations, each with its rayon. |
 | get_scenario | mcp:read | A scenario as a recipe, with the fingerprint that guards its replacement, and its draft if it has one. |
 | simulate_scenario | mcp:read | Play a scenario for a fictitious contact, sending and writing nothing: the blocks passed, the branch each answer takes, the planned effects and the end. |
 | get_scenario_test_link | mcp:read OAuth connection required | The test link of a scenario: a WhatsApp link to your number with the test word already typed, to try the draft from your phone. |
@@ -5721,8 +5721,8 @@ Tools marked "OAuth connection required" act on behalf of a person: an API key d
 
 | Tool | Scope | What it does |
 | --- | --- | --- |
-| get_message_stats | mcp:read | Message figures as chart-ready series: templates sent, delivered, read, failed; with the plan’s statistics, categories, exchanges, contacts and estimated cost. |
-| get_campaign_stats | mcp:read | The period’s campaigns with their estimated cost, clicks and Meta errors, or one campaign’s funnel. |
+| get_message_stats | mcp:read | Message figures as chart-ready series: templates sent, delivered, read, failed; with the plan’s statistics, categories, exchanges, contacts and estimated cost, which can be narrowed to some campaigns or templates. |
+| get_campaign_stats | mcp:read | The period’s campaigns with their estimated cost, clicks and Meta errors, archived ones included on request, or one campaign’s funnel. |
 | get_ai_stats | mcp:read | AI agent figures: cost of agent turns on the credit, messages written by AI, requests opened for the team and actions triggered. |
 | get_revenue_stats | mcp:read | What your WhatsApp sends brought in on the Shopify store: gross revenue per currency, its proven part, the breakdown by source, and the checkouts reminded and recovered; test orders apart. |
 | get_template_stats | mcp:read | The templates sent over the period, with their category and sends, and what Meta billed: its total, the cost and volume per category, and the workspace margin. |

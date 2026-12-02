@@ -612,6 +612,18 @@ describe('stats route', () => {
     await a.close();
   });
 
+  it('🔴 GET /stats/cost : les campagnes et les modèles arrivent à la série par le filtre commun (B10, livraison 8b)', async () => {
+    // Le filtre que `get_message_stats` pose aussi (`filtreDesListes`) : une liste vide ne filtre pas.
+    const vus: unknown[] = [];
+    const a = app({ stats: { getCostSeries: async (_t, _r, f) => { vus.push(f); return { marketing: [], utility: [], total: 0, hasRates: true, currency: 'EUR', nonChiffrables: 0, sansCategorie: 0, sansTarif: 0 }; } } });
+    for (const q of [`campaignIds=${CAMP_A},${CAMP_B}&templateNames=promo`, 'templateNames=promo', '']) {
+      const res = await a.inject({ method: 'GET', url: `/tenants/t1/stats/cost?days=30&${q}`, ...h(adminTok) });
+      expect(res.statusCode).toBe(200);
+    }
+    expect(vus).toEqual([{ campaignIds: [CAMP_A, CAMP_B], templateNames: ['promo'] }, { templateNames: ['promo'] }, {}]);
+    await a.close();
+  });
+
   it('GET /stats/cost agent -> 403 (admin-only)', async () => {
     const a = app();
     const res = await a.inject({ method: 'GET', url: '/tenants/t1/stats/cost', ...h(agentTok) });

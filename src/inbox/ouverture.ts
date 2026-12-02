@@ -1,5 +1,5 @@
 import type { ConversationMessage, ControlOwner } from './store.pg';
-import type { FilTraduit } from '../traduction/fil';
+import type { EtatTraduction, FilTraduit } from '../traduction/fil';
 import type { CauseSansTraduction, LangueConsole } from '../traduction/traduire';
 import type { VocalLu } from './transcrire';
 
@@ -21,12 +21,26 @@ export interface LectureConversationInbox {
   traductionCause?: CauseSansTraduction | 'instance';
 }
 
+/** Des messages de la conversation dans la langue du lecteur, et ce qui l'en a empêché : l'étape de traduction de `lire`. */
+export interface MessagesTraduits {
+  /** Les messages reçus, dans le même ordre, avec leur état de traduction dès qu'un traducteur a pu les voir. */
+  messages: Array<ConversationMessage & Partial<EtatTraduction>>;
+  traductionIndisponible: boolean;
+  traductionCause?: CauseSansTraduction | 'instance';
+}
+
 export interface ConversationInboxOuverte {
   /** Lit le fil et son propriétaire après que la portée de la conversation a été prouvée. */
   lire(
     apres?: { at: string; id: string },
     cible?: LangueConsole | null,
   ): Promise<LectureConversationInbox>;
+  /**
+   * Traduit des messages de CETTE conversation, par l'étape même de `lire` (le crédit IA de l'espace, débité au prix
+   * client, la cause quand la traduction ne se fait pas) : pour qui lit le fil par pages depuis sa fin (`get_messages`,
+   * B10, livraison 8b), quand `lire` en rend le début.
+   */
+  traduire(messages: ConversationMessage[], cible: LangueConsole): Promise<MessagesTraduits>;
   /** Marque cette conversation comme lue ; l'identifiant et l'espace ne ressortent plus chez l'appelant. */
   marquerLue(): Promise<void>;
   /** Lit un média appartenant précisément à cette conversation. */
@@ -78,18 +92,21 @@ export function creerOuvertureConversationInbox(deps: DepsOuvertureConversationI
     const contexte = await deps.conversations.getConversationContext(conversationId, tenantId);
     if (contexte === null) return null;
 
+    // Sans traducteur sur l'instance, la cause est `instance` : rien à faire côté client.
+    const traduire = async (messages: ConversationMessage[], cible: LangueConsole): Promise<MessagesTraduits> => {
+      const traduit = deps.traduireFil ? await deps.traduireFil(tenantId, conversationId, messages, cible) : null;
+      const traductionCause = traduit === null ? 'instance' : traduit.indisponible ?? undefined;
+      return {
+        messages: traduit?.messages ?? messages,
+        traductionIndisponible: traductionCause !== undefined,
+        ...(traductionCause !== undefined ? { traductionCause } : {}),
+      };
+    };
+
     return {
       async lire(apres, cible = null) {
         const messages = await deps.conversations.getMessages(conversationId, apres);
-        const traduit = cible !== null && deps.traduireFil
-          ? await deps.traduireFil(tenantId, conversationId, messages, cible)
-          : null;
-        const traductionIndisponible = cible !== null
-          ? traduit === null || traduit.indisponible !== null
-          : undefined;
-        const traductionCause = cible !== null && traductionIndisponible
-          ? (traduit === null ? 'instance' : traduit.indisponible ?? undefined)
-          : undefined;
+        const traduction = cible !== null ? await traduire(messages, cible) : null;
 
         return {
           waId: contexte.waId,
@@ -97,11 +114,12 @@ export function creerOuvertureConversationInbox(deps: DepsOuvertureConversationI
           lastInboundAt: contexte.lastInboundAt,
           langueContact: contexte.langueContact ?? null,
           controlOwner: await deps.conversations.getControlOwner(tenantId, contexte.waId),
-          messages: traduit?.messages ?? messages,
-          ...(traductionIndisponible !== undefined ? { traductionIndisponible } : {}),
-          ...(traductionCause !== undefined ? { traductionCause } : {}),
+          messages: traduction?.messages ?? messages,
+          ...(traduction !== null ? { traductionIndisponible: traduction.traductionIndisponible } : {}),
+          ...(traduction?.traductionCause !== undefined ? { traductionCause: traduction.traductionCause } : {}),
         };
       },
+      traduire,
       marquerLue: () => deps.conversations.markConversationRead(tenantId, conversationId),
       lireMedia: (messageId) => deps.lireMediaMessage(tenantId, messageId, conversationId),
       ...(deps.transcrireMessage

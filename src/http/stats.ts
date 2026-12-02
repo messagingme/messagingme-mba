@@ -197,6 +197,17 @@ export async function statistiquesDesModeles(
 }
 
 /**
+ * Le filtre d'une lecture par campagnes ou par modèles : une liste vide ne filtre pas. La série du coût (`/stats/cost` et
+ * l'outil MCP `get_message_stats`, B10, livraison 8b) et les contacts d'un code (`contactsDuCode`) le posent ainsi.
+ */
+export function filtreDesListes(listes: { campaignIds: string[]; templateNames: string[] }): FiltreCampagneOuTemplate {
+  return {
+    ...(listes.campaignIds.length > 0 ? { campaignIds: listes.campaignIds } : {}),
+    ...(listes.templateNames.length > 0 ? { templateNames: listes.templateNames } : {}),
+  };
+}
+
+/**
  * Les contacts touchés par un code d'erreur sur la période, filtrables par campagnes ou par modèles (une liste vide ne
  * filtre pas), au plus `plafond` : `tronque` dit que la liste est coupée. La route et l'outil MCP `list_error_contacts`
  * (B10, livraison 7f-1) passent par ici ; l'outil, avec un plafond plus bas (le budget d'un client MCP).
@@ -208,11 +219,7 @@ export async function contactsDuCode(
   listes: { campaignIds: string[]; templateNames: string[] }, plafond = PLAFOND_CONTACTS_ERREUR,
 ): Promise<{ contacts: ErreurLivraison[]; tronque: boolean; plafond: number }> {
   const max = Math.min(plafond, PLAFOND_CONTACTS_ERREUR);
-  const filter: FiltreCampagneOuTemplate = {
-    ...(listes.campaignIds.length ? { campaignIds: listes.campaignIds } : {}),
-    ...(listes.templateNames.length ? { templateNames: listes.templateNames } : {}),
-  };
-  const rows = await deps.getErrorContacts(tenantId, range, code, filter);
+  const rows = await deps.getErrorContacts(tenantId, range, code, filtreDesListes(listes));
   const tronque = rows.length > max;
   return { contacts: tronque ? rows.slice(0, max) : rows, tronque, plafond: max };
 }
@@ -308,11 +315,7 @@ export function registerStats(app: FastifyInstance, deps: StatsRouteDeps, garde:
     // `::uuid[]` par Postgres (500).
     const idsCout = idsCampagnes(q.campaignIds);
     if (idsCout === null) return reply.code(400).send({ error: 'campaignIds invalide' });
-    const filter: FiltreCampagneOuTemplate = {
-      ...(idsCout.length > 0 ? { campaignIds: idsCout } : {}),
-      ...(csvBorne(q.templateNames).length > 0 ? { templateNames: csvBorne(q.templateNames) } : {}),
-    };
-    return reply.code(200).send(await deps.getCostSeries(tenant, r.range, filter));
+    return reply.code(200).send(await deps.getCostSeries(tenant, r.range, filtreDesListes({ campaignIds: idsCout, templateNames: csvBorne(q.templateNames) })));
   });
 
   /**

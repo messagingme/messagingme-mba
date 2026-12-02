@@ -1,6 +1,6 @@
 import { ficheOutilMcp } from '../../web/lib/partage/catalogue-mcp';
 import type { OutilMcp, ProprieteEntree } from './outils';
-import { RefusOutil } from './saisie';
+import { RefusOutil, booleen } from './saisie';
 import { addDays, inclusiveDays, parseRange, todayParis, STATS_TZ, type DateRange } from '../stats/range';
 import type {
   ActionsAgentJour, CampaignFunnel, DailyPoint, DashboardStats, ErrorBreakdownRow, FiltreCampagneOuTemplate, StatutsModelesJour,
@@ -15,7 +15,7 @@ import { adresseOffre } from '../offres/refus';
 import type { BlocVentes, ChiffreVentes } from '../shopify/chiffre';
 import type { SourceVente } from '../shopify/attribution';
 import { NOM_DU_SCENARIO } from '../shopify/lignes';
-import { statistiquesDesModeles, type StatsRouteDeps } from '../http/stats';
+import { LISTE_FILTRE_MAX, filtreDesListes, statistiquesDesModeles, type StatsRouteDeps } from '../http/stats';
 import type { Centiles, Qui } from '../stats/performance';
 import { PLAFOND_SOURCES_ROI, type PointRoi } from '../shopify/roi';
 import { BORNES_MODELE } from '../api/modele-meta';
@@ -117,6 +117,20 @@ export function lirePeriode(args: Record<string, unknown>): { range: DateRange; 
   return { range: r.range, maille: args.maille as Maille };
 }
 
+/**
+ * Une liste facultative d'un filtre par campagnes ou par modèles (`list_error_contacts`, et la série du coût de
+ * `get_message_stats`, B10, livraison 8b), dédupliquée : refusée au-delà de `LISTE_FILTRE_MAX` valeurs ou sur une valeur
+ * mal formée, jamais coupée en silence (les routes, qui lisent du CSV, coupent au-delà).
+ */
+export function listeDuFiltre(args: Record<string, unknown>, cle: string, valide: (v: unknown) => v is string, quoi: string): string[] {
+  const v: unknown = args[cle];
+  if (v === undefined || v === null) return [];
+  if (!Array.isArray(v) || v.length > LISTE_FILTRE_MAX || !v.every(valide)) {
+    throw new RefusOutil(`paramètre « ${cle} » : une liste de ${LISTE_FILTRE_MAX} ${quoi} au plus`, 'invalid_args');
+  }
+  return [...new Set(v)];
+}
+
 /** La maille d'un jour : le jour lui-même, le lundi de sa semaine, ou son mois (`AAAA-MM`). */
 export function cleDeMaille(jour: string, maille: Maille): string {
   if (maille === 'jour') return jour;
@@ -189,11 +203,14 @@ function colonne(statuts: readonly StatutsModelesJour[], nom: keyof Omit<Statuts
   return statuts.map((s) => ({ date: s.date, count: s[nom] }));
 }
 
+/** Un nom de modèle dans un filtre : un texte non vide de la longueur d'un nom de Meta au plus. */
+const estNomDeModele = (v: unknown): v is string => typeof v === 'string' && v !== '' && v.length <= BORNES_MODELE.nom;
+
 /** Le nom d'un modèle, facultatif : refusé s'il n'est pas un texte non vide de la longueur d'un nom de Meta, jamais coupé. */
 function nomDeModeleFacultatif(args: Record<string, unknown>): string | undefined {
   const v = args.template_name;
   if (v === undefined || v === null) return undefined;
-  if (typeof v !== 'string' || v === '' || v.length > BORNES_MODELE.nom) {
+  if (!estNomDeModele(v)) {
     throw new RefusOutil(`paramètre « template_name » : le nom d’un modèle, ${BORNES_MODELE.nom} caractères au plus`, 'invalid_args');
   }
   return v;
@@ -238,14 +255,52 @@ export const OUTILS_CHIFFRES: OutilMcp[] = [
       + 'contacts (cumulative, active) and the ESTIMATED cost (the prices of the Statistics screen: an estimate, the '
       + 'invoice prevails). The same figures as the console\'s Statistics screen. Without statistics (Free): the '
       + 'essentials only, over the last 30 days; an older period is refused with the link to the Pro plan. Comparing '
-      + 'two periods takes two calls. No personal data.',
+      + 'two periods takes two calls. campaign_ids narrows the estimated cost SERIES to some campaigns, and template_names '
+      + 'to all the billable sends of some templates, in a campaign or not; one or the other, never both, as the cost '
+      + 'chart of the console keeps them apart (crossed, they would only give their intersection). Every other figure, '
+      + 'and the cost of the whole period, stays the one of the whole workspace. No personal data.',
     annotations: { title: 'Read message figures', readOnlyHint: true, openWorldHint: false },
-    entree: { type: 'object', properties: { ...ENTREE_PERIODE }, additionalProperties: false },
+    entree: {
+      type: 'object',
+      properties: {
+        ...ENTREE_PERIODE,
+        campaign_ids: {
+          type: 'array', items: { type: 'string', format: 'uuid' }, maxItems: LISTE_FILTRE_MAX,
+          description: 'Only these campaigns in the estimated cost series (their campaign_id, from get_campaign_stats or list_campaigns). Not with template_names. Needs the plan\'s statistics.',
+        },
+        template_names: {
+          type: 'array', items: { type: 'string', minLength: 1, maxLength: BORNES_MODELE.nom }, maxItems: LISTE_FILTRE_MAX,
+          description: 'Only the billable sends of these templates, in a campaign or not, in the estimated cost series. Not with campaign_ids. Needs the plan\'s statistics.',
+        },
+      },
+      additionalProperties: false,
+    },
     async executer(deps, tenantId, args) {
       const { range, maille } = lirePeriode(args);
+      // Le filtre du graphe du coût de la console (`/stats/cost`, la même fonction `filtreDesListes`) : il ne porte que sur
+      // la série du coût, comme à l'écran, où le coût de la période et les autres graphiques restent ceux de l'espace. Un
+      // modèle compte tous ses envois facturables, en campagne ou non (`getCostVolume`) ; une campagne, les siens.
+      const campaignIds = listeDuFiltre(args, 'campaign_ids', estUuid, 'identifiants de campagne');
+      const templateNames = listeDuFiltre(args, 'template_names', estNomDeModele, 'noms de modèle');
+      // Les deux listes s'excluent, comme les deux sélecteurs de l'écran (choisir l'un vide l'autre) : croisées, elles ne
+      // donneraient que leur intersection, qui ne décrit rien (relecture de la 8b).
+      if (campaignIds.length > 0 && templateNames.length > 0) {
+        throw new RefusOutil(
+          'campaign_ids ou template_names, pas les deux : comme le graphe du coût de la console, où choisir l’un vide l’autre',
+          'invalid_args',
+        );
+      }
+      const filtree = campaignIds.length > 0 || templateNames.length > 0;
       const offre = await deps.offres.offreDe(tenantId);
       const complet = offre.droits.fonctions.has('statistiques');
       if (!complet) {
+        // Le coût n'existe qu'avec les statistiques : son filtre, sans elles, est refusé plutôt que jeté en silence.
+        if (filtree) {
+          throw new RefusOutil(
+            `Le coût et son filtre par campagnes ou par modèles sont dans les statistiques de la formule Pro : ${adresseOffre()}`,
+            'plan_limit', { action: adresseOffre() },
+          );
+        }
         const jours = offre.droits.limites.conservationJours;
         const aujourdhui = todayParis();
         const premier = addDays(aujourdhui, -(jours - 1));
@@ -273,7 +328,7 @@ export const OUTILS_CHIFFRES: OutilMcp[] = [
 
       const [tableau, cout, coutPeriode] = await Promise.all([
         c.stats.getDashboard(tenantId, range),
-        c.getCostSeries(tenantId, range, {}),
+        c.getCostSeries(tenantId, range, filtreDesListes({ campaignIds, templateNames })),
         c.getCoutMessages(tenantId, range),
       ]);
       const parCategorie = aLaMaille(range, maille, { marketing: tableau.templates.marketing, utility: tableau.templates.utility });
@@ -297,6 +352,8 @@ export const OUTILS_CHIFFRES: OutilMcp[] = [
           tarifs_connus: cout.hasRates,
           // Les modèles seulement ; `periode.total` ajoute le service et le RCS.
           series: coutSeries,
+          // Ce que la série ne compte plus que (B10, livraison 8b) : absent, elle vaut pour tout l'espace.
+          ...(filtree ? { filtre: { campaign_ids: campaignIds, template_names: templateNames } } : {}),
           periode: {
             modeles: coutPeriode.templates, service: coutPeriode.service, rcs: coutPeriode.rcs, total: coutPeriode.total,
           },
@@ -308,6 +365,11 @@ export const OUTILS_CHIFFRES: OutilMcp[] = [
           'cout_estime : les prix de l’écran Statistiques, une estimation (la facture fait foi). series : les modèles '
             + 'seulement ; periode.total y ajoute le service et le RCS ; non_chiffrables : des envois sans prix connu, '
             + 'absents du coût.',
+          ...(filtree
+            ? ['cout_estime.filtre : la série du coût ne compte que ces campagnes, ou tous les envois facturables de ces '
+              + 'modèles, en campagne ou non, comme le graphe du coût de la console ; cout_estime.periode et les autres '
+              + 'chiffres valent pour tout l’espace.']
+            : []),
         ],
       };
     },
@@ -318,8 +380,9 @@ export const OUTILS_CHIFFRES: OutilMcp[] = [
     description:
       'Campaign figures. Without campaign_id: the campaigns of the period (first and last day), each with its sends '
       + '(and among them the billable ones), its clicks, its engagements and its ESTIMATED cost (an estimate, the '
-      + 'invoice prevails), and Meta\'s errors by code and by template. With campaign_id: the funnel of the whole '
-      + 'campaign (sent, delivered, read, replies, replies by button, clicks, failures, without receipt, targeted '
+      + 'invoice prevails), and Meta\'s errors by code and by template; the archived campaigns are left out unless '
+      + 'include_archived is true, as the switch of the console\'s cost table does. With campaign_id: the funnel of the '
+      + 'whole campaign (sent, delivered, read, replies, replies by button, clicks, failures, without receipt, targeted '
       + 'contacts), the period then being ignored. The same figures as the console\'s Statistics screen. No personal '
       + 'data.',
     annotations: { title: 'Read campaign figures', readOnlyHint: true, openWorldHint: false },
@@ -328,11 +391,17 @@ export const OUTILS_CHIFFRES: OutilMcp[] = [
       properties: {
         du: ENTREE_PERIODE.du!, au: ENTREE_PERIODE.au!,
         campaign_id: { type: 'string', format: 'uuid', minLength: 1, maxLength: 100, description: 'A campaign of the workspace: its funnel.' },
+        include_archived: {
+          type: 'boolean', description: 'true also lists the archived campaigns of the period, with their cost (without campaign_id).',
+        },
       },
       additionalProperties: false,
     },
     async executer(deps, tenantId, args) {
       const c = deps.chiffres;
+      // La bascule des archivées du tableau du coût (`/stats/cost/campaigns?archivees=1`), vers le même `inclureArchivees`.
+      // `null` vaut absence, comme les autres arguments de l'outil (`booleen` le refuserait, relecture de la 8b).
+      const inclureArchivees = args.include_archived !== null && booleen(args, 'include_archived') === true;
       if (args.campaign_id !== undefined && args.campaign_id !== null && args.campaign_id !== '') {
         const id = String(args.campaign_id);
         const fiche = estUuid(id) ? await c.stats.ficheCampagne(tenantId, id) : null;
@@ -356,7 +425,7 @@ export const OUTILS_CHIFFRES: OutilMcp[] = [
       }
       const { range } = lirePeriode({ du: args.du, au: args.au });
       const [cout, erreurs] = await Promise.all([
-        c.getCoutParCampagne(tenantId, range, { inclureArchivees: false }),
+        c.getCoutParCampagne(tenantId, range, { inclureArchivees }),
         c.stats.getErrorBreakdown(tenantId, range),
       ]);
       const parCode = new Map<number, { total: number; par_modele: Map<string, number> }>();
@@ -389,7 +458,12 @@ export const OUTILS_CHIFFRES: OutilMcp[] = [
           'envoyes : les personnes touchées sur la période, facturable ou non (une campagne RCS ou à scénario peut n’avoir '
             + 'aucun envoi facturable).',
           'clics : comptés par modèle ; deux campagnes du même modèle partagent leurs clics, ne pas les additionner.',
-          'campagnes : sans les campagnes archivées ; erreurs : toutes les campagnes, archivées comprises, par code puis par modèle.',
+          // La note suit la bascule (relecture de la 8b) : avec include_archived, les archivées sont dans la liste.
+          inclureArchivees
+            ? 'campagnes : les campagnes archivées comprises (include_archived) ; erreurs : toutes les campagnes, archivées '
+              + 'comprises, par code puis par modèle.'
+            : 'campagnes : sans les campagnes archivées (include_archived les ajoute) ; erreurs : toutes les campagnes, '
+              + 'archivées comprises, par code puis par modèle.',
         ],
       };
     },

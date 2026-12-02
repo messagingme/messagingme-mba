@@ -655,6 +655,57 @@ l'Inbox, une fois, sans un refus de plus qu'avant (affecter puis libérer une co
 traduit, envoyer un modèle à variables, un modèle à image puis un modèle à document, lancer un scénario, transcrire un vocal
 avec puis sans traduction).
 
+Pour 8b (2026-12-02) : les douze `aFaire` de la table des lectures, outil par outil, rien au oui (des lectures). Chaque
+argument passe par la MÊME fonction que sa route, sous la forme et les bornes de la route, toute borne appliquée
+annoncée. `list_conversations` : `urgent`, `flagged`, `done`, `archived` (les noms des marques de `update_conversation`),
+`assigned_to` (l'identifiant d'un membre, ou `aucune` ; le magasin compare un identifiant, un autre texte y lèverait,
+donc refusé) et `q` (refusé au-delà de la borne que le magasin couperait, `RECHERCHE_CONVERSATIONS_MAX`, exportée), vers
+les options mêmes de `listConversations` ; la description ne dit plus que les archivées ne sont pas listées, mais
+qu'elles restent hors de la liste sans `archived`. `get_messages` : `translate_to` (`fr` ou `en`), par l'étape de
+traduction de la lecture du fil de l'écran, extraite de `lire` en `ConversationInboxOuverte.traduire` (que `lire` appelle
+désormais) : `lire` rend le DÉBUT du fil, `get_messages` le lit par pages depuis sa fin, et seule la page lue part à la
+traduction ; débitée sur le crédit IA de l'espace au prix client par le même traducteur (l'accès lu par
+`acces_credit_ia`), rangée, donc payée une fois par langue ; quand elle ne se fait pas, la lecture passe et dit la cause
+comme l'écran : `instance`, `credit`, `plafond` (le type de la cause la porte, en plus des cinq attendues),
+`credit_insuffisant`, `cle_en_preparation`, `cle`. Décidé : `get_messages` reste une lecture (`mcp:read`), comme la route
+de l'écran ; la dépense est bornée par le rangement et par le lot d'un appel (40 messages, 20 000 caractères), sans
+plafond coûteux, comme la route ; la traduction elle-même a été resserrée à la relecture (une personne et l'Inbox de
+l'offre, ci-dessous). `list_scenarios` : `rayons` (`tous`), par la fonction de la route extraite de son handler
+(`scenariosDesRayons`), chaque scénario avec son rayon ; les autres outils de scénario ne prennent que ceux du Builder
+(`lireParApi`), et la description le dit. `find_contacts` : `offset`, par le décalage que `contacts.query` prend déjà,
+borné à un million et annoncé (`DECALAGE_MAX_CONTACTS`), ramené dans ses bornes comme `limit`. `get_message_stats` :
+`campaign_ids` et `template_names`, deux listes comme celles de `list_error_contacts` (`listeDuFiltre`, déplacée dans
+`src/mcp/outils-chiffres.ts` et commune aux deux), vers le filtre de la route (`filtreDesListes`, extrait de
+`src/http/stats.ts`, que la route du coût, `contactsDuCode` et l'outil posent). Tranché : le filtre ne porte que sur la
+série du coût, comme la route, le coût de la période et les autres chiffres restant ceux de l'espace, ce que la réponse
+dit (`cout_estime.filtre`) ; sans les statistiques (Free), un filtre est refusé avec le lien de l'offre plutôt que jeté
+en silence. `get_campaign_stats` : `include_archived`, vers `inclureArchivees`. La table des lectures n'a plus aucun
+`aFaire` ; le test final du lot l'exigera. L'essai réel, sur la SANDBOX : demander à Claude les conversations d'un
+dossier, d'un membre et d'une recherche, le fil d'une conversation en langue étrangère traduit (le débit vu sur le crédit
+IA), les scénarios des trois rayons, la deuxième page d'une cible, la série du coût d'une campagne et le coût des
+archivées, et les comparer aux écrans.
+
+Relecture de la 8b (2026-12-02), aucun rouge (le fil de la console identique avant et après sur 24 cas, le débit par le
+chemin de l'écran, l'isolation, les routes extraites qui répondent comme avant), sept jaunes, corrigés avant le
+déploiement. La traduction de `get_messages` dépensait le crédit IA sous une LECTURE, sans personne et en Free, quand
+la route de l'écran est fermée hors de l'Inbox (402) et que, dans le catalogue, toute dépense de crédit exige une
+personne (`transcribe_message`, `test_agent`, `import_document_text`, `buy_credit`). Décision (la doctrine du catalogue) :
+la LECTURE du fil reste telle quelle (`mcp:read`, toutes les offres, une clé) ; `translate_to` est refusé sans personne
+(`forbidden`, « connexion OAuth requise ») et hors de la fonction `inbox` de l'offre (le refus d'offre habituel,
+`plan_required` avec le lien), avant toute lecture du fil, et la description le dit. Un message est payé une fois PAR
+LANGUE (la traduction rangée est la dernière, une autre langue la remplace ; et hors concurrence : une page lue au même
+instant par l'écran et par Claude part deux fois au modèle, chaque débit restant un vrai appel). `get_message_stats` : un
+modèle compte tous ses envois facturables, en campagne ou non (`getCostVolume`, voulu), ce que la description et la note
+disent désormais ; les deux listes s'excluent, comme les deux sélecteurs de l'écran (croisées, elles donnaient leur
+intersection) : ensemble, elles sont refusées. `get_campaign_stats` : la note des campagnes suit `include_archived`.
+`null` vaut une absence pour les dossiers de `list_conversations` et pour `include_archived`, comme pour les autres
+arguments du lot. `list_conversations` rend `assigned_to_id`, l'identifiant que son filtre prend, à côté du nom
+(`assigned_to`, inchangé). Un test fait passer `translate_to` par la vraie chaîne (l'ouverture, `traduireFil`,
+`creerTraducteur`, une passerelle et un crédit factices) : un débit par appel au modèle, au prix client, une relecture
+gratuite, une autre langue payée à nouveau, ni appel ni débit sous chacune des cinq causes. Reste à trancher : une
+autorisation OAuth qui n'a demandé que `mcp:read` porte une personne, donc traduit ; l'outil ne voit pas les droits du
+jeton.
+
 ## Tests
 
 Par outil : son service est celui de la route (un faux qui compte les appels du service, pas une copie) ; ses refus ;

@@ -6824,6 +6824,21 @@ chemin pour elle. Chacun devient un outil, qui appelle la fonction du bouton de 
   personne qui prépare, sous la responsabilité de l'espace. Un STOP ne se lève jamais depuis Claude, et un désabonnement
   posé en masse ne se lève plus en masse : il se lève depuis la fiche du contact, par la personne elle-même, par un import
   CSV case cochée ou par un scénario. Le clic est tracé au journal au nom de l'administrateur, avec le oui qui l'a porté.
+- **Ce que les écrans filtrent, les lectures de Claude le filtrent aussi** (2026-12-02, chaque outil dans son offre
+  d'avant) : `list_conversations` lit les dossiers de l'Inbox (urgentes, signalées, traitées, archivées : sans ce
+  dernier, les archivées restent hors de la liste, comme dans l'Inbox), les conversations d'un membre ou celles de
+  personne, et cherche comme la loupe dans le nom, le numéro et le dernier message ; chaque conversation donne son
+  membre par son nom et par l'identifiant que ce filtre prend. `get_messages` traduit en français ou en anglais les
+  messages reçus de la page qu'il lit, comme le fil de la console, sur le crédit IA de l'espace (un message n'est payé
+  qu'une fois par langue) : une dépense, donc au nom d'une personne connectée (jamais une clé d'API) et dans une offre
+  qui comprend l'Inbox, la lecture du fil restant ouverte comme avant ; quand la traduction ne se fait pas, la lecture
+  passe quand même et dit pourquoi, comme l'écran (crédit épuisé, plafond du mois, clé qui s'ouvre ou qui n'a pas pu
+  s'ouvrir). `list_scenarios` liste, si on le demande, les scénarios des trois rayons, chacun avec le sien, comme la
+  liste du lancement depuis l'Inbox ; les outils de scénario restent ceux du Builder. `find_contacts` feuillette la liste
+  au-delà de ses cent premiers contacts. `get_message_stats` filtre la série du coût par campagnes ou par modèles, l'un
+  ou l'autre comme les deux sélecteurs du graphe du coût de l'écran Statistiques (un modèle y compte tous ses envois
+  facturables, en campagne ou non), le coût de la période et les autres chiffres valant pour tout l'espace ;
+  `get_campaign_stats` compte aussi, si on le demande, les campagnes archivées, comme la bascule du tableau du coût.
 - **Les segments enregistrés depuis Claude** (2026-12-01, formule Pro et au-delà, comme la liste des contacts) : Claude lit
   les segments enregistrés de l'espace (leurs critères, et ceux qui ne s'appliquent plus, avec la raison), en enregistre un
   depuis les critères de sa recherche, le renomme, remplace ses critères ou le supprime, comme « Enregistrer comme

@@ -53,7 +53,8 @@ export const LECTURES: Readonly<Record<string, Readonly<Record<string, DecisionL
     // L'étiquette seule du chemin historique (sans critère avancé) : `tags` la dit, une étiquette ou plusieurs.
     tag: outil('find_contacts', 'tags'),
     limit: outil('find_contacts', 'limit'),
-    offset: aFaire('B10', 'feuilleter au-delà des premiers : find_contacts rend les 100 premiers au plus et le total, sans page suivante'),
+    // Feuilleter au-delà de la première page (B10, livraison 8b), par le même décalage du magasin (`contacts.query`).
+    offset: outil('find_contacts', 'offset'),
   },
   'GET /contacts/count': CIBLE_DES_CONTACTS,
   'GET /contacts/ids': CIBLE_DES_CONTACTS,
@@ -71,17 +72,20 @@ export const LECTURES: Readonly<Record<string, Readonly<Record<string, DecisionL
     beforeId: outil('list_conversations', 'cursor'),
     beforeUrgente: outil('list_conversations', 'cursor'),
     id: exclue('le lien « Ouvrir la conversation » du mini-CRM, vers un fil hors de la première page : get_conversation lit une conversation par son identifiant'),
-    urgentes: aFaire('B10', 'le dossier « Urgent » de l’Inbox'),
-    signalees: aFaire('B10', 'le dossier des conversations signalées'),
-    archivees: aFaire('B10', 'le dossier archivé : la liste n’en montre aucune, et sa description le dit'),
-    traitees: aFaire('B10', 'le dossier « Traité »'),
-    affectee: aFaire('B10', 'les conversations d’un membre, ou celles de personne (affectee=aucune)'),
-    q: aFaire('B10', 'la loupe de l’Inbox : chercher dans les conversations'),
+    // Les dossiers, le membre et la loupe (B10, livraison 8b) : les options mêmes du magasin, sous les noms anglais des
+    // marques que pose `update_conversation`.
+    urgentes: outil('list_conversations', 'urgent'),
+    signalees: outil('list_conversations', 'flagged'),
+    archivees: outil('list_conversations', 'archived'),
+    traitees: outil('list_conversations', 'done'),
+    affectee: outil('list_conversations', 'assigned_to'),
+    q: outil('list_conversations', 'q'),
   },
   'GET /conversations/:conversationId/messages': {
     afterAt: exclue('sondage : le fil ouvert se rafraîchit toutes les 4 secondes depuis le dernier message affiché ; get_messages rend les plus récents'),
     afterId: exclue('sondage : l’autre moitié du point de reprise du fil ouvert'),
-    traduire: aFaire('B10', 'le fil traduit dans la langue du lecteur (fr ou en), débité sur le crédit IA comme dans la console'),
+    // La traduction de la page lue (B10, livraison 8b), par l'étape de traduction de la lecture de l'écran, sur le crédit IA.
+    traduire: outil('get_messages', 'translate_to'),
   },
 
   // Les agents IA
@@ -96,7 +100,8 @@ export const LECTURES: Readonly<Record<string, Readonly<Record<string, DecisionL
 
   // Les scénarios
   'GET /workflows': {
-    rayons: aFaire('B10', 'les scénarios des trois rayons (rayons=tous), chacun avec son rayon : list_scenarios ne voit que ceux du Builder'),
+    // Les trois rayons (B10, livraison 8b), par la fonction de la route (`scenariosDesRayons`).
+    rayons: outil('list_scenarios', 'rayons'),
   },
 
   // Les campagnes
@@ -140,14 +145,16 @@ export const LECTURES: Readonly<Record<string, Readonly<Record<string, DecisionL
     campaignIds: outil('list_error_contacts', 'campaign_ids'),
     templateNames: outil('list_error_contacts', 'template_names'),
   },
+  // La série du coût, filtrée comme le graphe de la console (B10, livraison 8b, `filtreDesListes`) : le reste des chiffres
+  // de `get_message_stats` vaut pour tout l'espace, comme à l'écran.
   'GET /stats/cost': {
     ...periode('get_message_stats'),
-    campaignIds: aFaire('B10', 'la série du coût de quelques campagnes : get_message_stats la rend pour tout l’espace'),
-    templateNames: aFaire('B10', 'la série du coût des campagnes de quelques modèles : get_message_stats la rend pour tout l’espace'),
+    campaignIds: outil('get_message_stats', 'campaign_ids'),
+    templateNames: outil('get_message_stats', 'template_names'),
   },
   'GET /stats/cost/campaigns': {
     ...periode('get_campaign_stats'),
-    archivees: aFaire('B10', 'le coût des campagnes archivées (archivees=1) : get_campaign_stats ne compte que les autres'),
+    archivees: outil('get_campaign_stats', 'include_archived'),
   },
   'GET /stats/cost/messages': periode('get_message_stats'),
   'GET /stats/cost/ia': periode('get_ai_stats'),

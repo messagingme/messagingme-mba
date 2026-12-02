@@ -1,5 +1,8 @@
 import { ficheOutilMcp, MAX_MESSAGES_MCP as LIMITE_MESSAGES_MCP, type ScopeMcp } from '../../web/lib/partage/catalogue-mcp';
 import type { ConversationSummary, ConversationMessage, ListConversationsOptions, ControlOwner } from '../inbox/store.pg';
+import { RECHERCHE_CONVERSATIONS_MAX } from '../inbox/store.pg';
+import type { MessagesTraduits } from '../inbox/ouverture';
+import { LOT_CARACTERES_MAX, TRADUCTIONS_MAX_PAR_REQUETE, estLangueConsole } from '../traduction/traduire';
 import type { AnalyseEtResume, BulkEdits, BulkTarget, ContactRow, ContactFilters, IssueActionEnMasse } from '../crm/contact-store.pg';
 import type { SuiviSegments } from '../crm/segments';
 import type { ProduitVuVue } from '../../web/lib/partage/segments';
@@ -26,7 +29,7 @@ import {
 } from '../widgets/gestion';
 import type { WorkflowResumeRow } from '../workflow/store.pg';
 import type { PlafondPartage } from '../auth/plafond-partage';
-import { RefusOutil, dateAvecFuseau, entierBorne, texteObligatoire, valeurOuRefus } from './saisie';
+import { RefusOutil, booleen, dateAvecFuseau, entierBorne, texteObligatoire, valeurOuRefus } from './saisie';
 import { decoderCurseur, encoderCurseur, idPublic, type DepotConversationsV1 } from '../api/conversations-v1';
 import { AgentDeMetaGardeLeFil, type ControleDuFil, type IssueRendreLaMain } from '../inbox/fil';
 import { modeEffectif, reglagesSousLOffre } from '../repondeur/mode';
@@ -54,7 +57,7 @@ import { OUTILS_FORMULAIRES, type DepsFormulairesMcp } from './outils-formulaire
 import { OUTILS_AUTOMATIONS } from './outils-automations';
 import { OUTILS_EDITEUR_SCENARIOS } from './outils-editeur-scenarios';
 import { OUTILS_MEDIAS, type DepsMediasMcp } from './outils-medias';
-import type { WorkflowRouteDeps } from '../http/workflows';
+import { scenariosDesRayons, type WorkflowRouteDeps } from '../http/workflows';
 import type { AutomationRouteDeps } from '../http/automations';
 import { OUTILS_CHIFFRES, type DepsChiffresMcp } from './outils-chiffres';
 import { OUTILS_NUMERO, type DepsNumeroMcp } from './outils-numero';
@@ -77,6 +80,7 @@ import type { AchatsShopifyVue } from '../../web/lib/partage/achats-shopify';
 import type { VueOffre } from '../offres/vue';
 import type { SourceOffres } from '../offres/offre.pg';
 import { DROITS, type Fonction } from '../offres/offres';
+import { corpsRefusFonction } from '../offres/refus';
 import { OUTILS_DE_L_ETAPE, lireMiseEnService, type DepsMiseEnService } from './mise-en-service';
 import type { ResumeContact } from '../crm/contact-history.pg';
 import { verdictWhatsApp } from '../../web/lib/partage/joignabilite';
@@ -87,7 +91,7 @@ import { lienConversationConsole } from '../lib/lien-conversation';
 
 export { RefusOutil } from './saisie';
 // Les bornes d'un fichier d'outils que `tests/mcp-serveur.test.ts` relit dans les schémas : exportées d'ici.
-export { MAX_CONTACTS_TROUVES, LONGUEUR_MAX_NOM_MODELE, LONGUEUR_MAX_LANGUE, LONGUEUR_MAX_NOM_CAMPAGNE } from './outils-campagnes';
+export { MAX_CONTACTS_TROUVES, DECALAGE_MAX_CONTACTS, LONGUEUR_MAX_NOM_MODELE, LONGUEUR_MAX_LANGUE, LONGUEUR_MAX_NOM_CAMPAGNE } from './outils-campagnes';
 export { LONGUEUR_MAX_LIBELLE_CHAMP, LONGUEUR_MAX_CLE_CHAMP, LONGUEUR_MAX_VALEUR_CHAMP } from './outils-champs';
 export { LONGUEUR_MAX_ETIQUETTE_OUTIL, LONGUEUR_MAX_NOM_CONTACT, LONGUEUR_MAX_CSV_OUTIL, LONGUEUR_MAX_ID_FICHE, LONGUEUR_MAX_ID_REQUETE } from './outils-fiches';
 // La fiche d'un contact (B10, livraison 7g-4) : la borne du nom que `update_contact` applique et annonce.
@@ -395,6 +399,36 @@ function lireCurseurDeListe(brut: unknown): { at: string; id: string; urgente: b
   return { ...reprise, urgente: m[1] === 'u' };
 }
 
+/** Un membre de l'Inbox, tel que `list_conversations` l'annonce : l'identifiant d'un membre, ou « aucune ». */
+const MOTIF_AFFECTEE = '^(aucune|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$';
+
+/**
+ * Les dossiers, le membre et la loupe de l'Inbox (B10, livraison 8b), sous les options mêmes que lit la route
+ * (`GET /conversations`) et que le magasin applique (`listConversations`) : un dossier absent ou faux ne filtre pas, comme
+ * sur l'écran ; un membre est son identifiant ou « aucune » (le magasin compare un identifiant, un autre texte y lèverait) ;
+ * la loupe est refusée au-delà de la borne que le magasin couperait, jamais coupée en silence. Un dossier à `null` est
+ * absent, comme les autres arguments de la liste (`booleen` le refuserait, relecture de la 8b).
+ */
+function dossiersDeLaListe(args: Record<string, unknown>): Pick<ListConversationsOptions, 'urgentes' | 'signalees' | 'archivees' | 'traitees' | 'affectee' | 'recherche'> {
+  const oui = (cle: string): boolean => args[cle] !== null && booleen(args, cle) === true;
+  const affectee = args.assigned_to;
+  if (affectee !== undefined && affectee !== null && affectee !== 'aucune' && !estUuid(affectee)) {
+    throw new RefusOutil('assigned_to : l’identifiant d’un membre (list_members), ou « aucune »', 'invalid_args');
+  }
+  const q = args.q;
+  if (q !== undefined && q !== null && (typeof q !== 'string' || q.trim().length > RECHERCHE_CONVERSATIONS_MAX)) {
+    throw new RefusOutil(`q : un texte de ${RECHERCHE_CONVERSATIONS_MAX} caractères au plus`, 'invalid_args');
+  }
+  return {
+    ...(oui('urgent') ? { urgentes: true } : {}),
+    ...(oui('flagged') ? { signalees: true } : {}),
+    ...(oui('archived') ? { archivees: true } : {}),
+    ...(oui('done') ? { traitees: true } : {}),
+    ...(typeof affectee === 'string' ? { affectee } : {}),
+    ...(typeof q === 'string' && q.trim() !== '' ? { recherche: q } : {}),
+  };
+}
+
 /** 🔴 La conversation, ou un refus : garde d'espace partagée. `getConversationContext` rend `null` pour une
  *  conversation d'un autre espace, donc un identifiant deviné ne dit rien de plus qu'un inexistant. */
 async function contexteOuRefus(deps: DepsMcp, tenantId: string, conversationId: string) {
@@ -611,23 +645,39 @@ export const OUTILS: OutilMcp[] = [
     // et les outils qui ÉCRIVENT dans un fil, restent dans l'offre de l'Inbox.
     fonction: null,
     /**
-     * Les conversations archivées sont exclues, comme dans l'Inbox, et la description le dit : sinon un agent
-     * conclurait qu'une conversation rangée n'existe pas.
+     * Les conversations archivées sont exclues, comme dans l'Inbox, hors du dossier archivé, et la description le dit :
+     * sinon un agent conclurait qu'une conversation rangée n'existe pas.
      */
     description:
       'Lists the workspace\'s WhatsApp conversations, most recently active first. `a_traiter` keeps only those the '
       + 'scenario no longer handles and that await a human reply (a conversation an operator marked "Done" leaves '
       + 'this list until the contact\'s next message; those the team marked urgent come first). '
-      + 'Conversations ARCHIVED from the Inbox are not listed: they still exist, they are only filed away, and a '
-      + 'message from the contact brings them back. `since` and `until` keep the conversations whose LAST message '
+      + 'The folders of the Inbox narrow the list as its tabs do: `urgent`, `flagged` (by hand, or found abusive by the '
+      + 'analysis), `done`, and `archived`: without it, conversations ARCHIVED from the Inbox are left out (they still '
+      + 'exist, only filed away, and a message from the contact brings them back). `assigned_to` keeps those of one '
+      + 'member (an id from list_members), or with aucune those assigned to nobody; `q` searches the contact\'s name, the '
+      + 'number and the last message. All of them combine. `since` and `until` keep the conversations whose LAST message '
       + 'falls in that period; to go through a whole period, pass `next_cursor` back as `cursor` until it is absent. '
-      + 'Each conversation gives its `contact_id`, which `tag_contacts` accepts.',
+      + 'Each conversation gives its `contact_id`, which `tag_contacts` accepts, and the member it is assigned to: '
+      + '`assigned_to` (their name) and `assigned_to_id` (their id, the one the `assigned_to` filter takes).',
     annotations: lecture('List conversations'),
     entree: {
       type: 'object',
       properties: {
         limit: { type: 'integer', minimum: 1, maximum: 200, description: 'Number of conversations (1 to 200, default 50).' },
         a_traiter: { type: 'boolean', description: 'true keeps only the conversations to handle.' },
+        urgent: { type: 'boolean', description: 'true keeps only the conversations marked urgent (the Urgent folder).' },
+        flagged: { type: 'boolean', description: 'true keeps only the flagged conversations (the Flagged folder): flagged by hand, or found abusive by the analysis.' },
+        done: { type: 'boolean', description: 'true keeps only the conversations marked done (the Done folder).' },
+        archived: { type: 'boolean', description: 'true lists the ARCHIVED conversations instead of the others (the Archived folder).' },
+        assigned_to: {
+          type: 'string', pattern: MOTIF_AFFECTEE,
+          description: 'A member id (list_members): only the conversations assigned to them; aucune: those assigned to nobody.',
+        },
+        q: {
+          type: 'string', maxLength: RECHERCHE_CONVERSATIONS_MAX,
+          description: `Text searched in the contact's name, the number (its digits) and the preview of the last message, ${RECHERCHE_CONVERSATIONS_MAX} characters at most.`,
+        },
         since: { type: 'string', description: 'ISO 8601 date WITH its time zone (e.g. 2026-10-13T00:00:00+02:00): last message at or after it.' },
         until: { type: 'string', description: 'ISO 8601 date WITH its time zone: last message strictly before it.' },
         cursor: { type: 'string', description: 'The `next_cursor` of the previous page, unchanged.' },
@@ -638,9 +688,11 @@ export const OUTILS: OutilMcp[] = [
       const depuis = dateAvecFuseau(args, 'since');
       const jusqua = dateAvecFuseau(args, 'until');
       const before = args.cursor === undefined || args.cursor === null ? undefined : lireCurseurDeListe(args.cursor);
+      const dossiers = dossiersDeLaListe(args);
       const conversations = await deps.inbox.listConversations(tenantId, {
         limit,
         ...(args.a_traiter === true ? { aTraiter: true } : {}),
+        ...dossiers,
         ...(depuis ? { depuis: depuis.toISOString() } : {}),
         ...(jusqua ? { jusqua: jusqua.toISOString() } : {}),
         ...(before ? { before } : {}),
@@ -658,6 +710,8 @@ export const OUTILS: OutilMcp[] = [
           unread: c.unread,
           handled_by: c.controlOwner,
           assigned_to: c.assignedToName ?? c.assignedTo,
+          // L'identifiant du membre, celui que le filtre `assigned_to` prend (relecture de la 8b) : le nom ne s'y repasse pas.
+          assigned_to_id: c.assignedTo,
         })),
         ...(dernier?.curseur ? { next_cursor: curseurDeListe(dernier.curseur, dernier.id, dernier.urgente === true) } : {}),
       };
@@ -712,7 +766,16 @@ export const OUTILS: OutilMcp[] = [
     description:
       `The MOST RECENT messages of a conversation, ${MAX_MESSAGES_MCP} at most, returned from oldest to newest, each with `
       + 'its message_id (the one get_message_status reads). tronque = true: the thread has messages older than those '
-      + 'returned, and before reads them (the returned before value, passed back, goes up one page).',
+      + 'returned, and before reads them (the returned before value, passed back, goes up one page). translate_to also '
+      + 'gives the received messages of the page in French or English, as the conversation screen does: it SPENDS the '
+      + 'workspace AI credit like in the console, so it needs a signed-in person (OAuth, never an API key) and the '
+      + 'plan\'s Inbox, and is refused otherwise (with the plan link), whereas reading the messages needs neither. When it '
+      + 'cannot be done, the messages come back as they are and '
+      + 'translation_unavailable says why: instance (translation is off on this platform), credit (the AI credit is '
+      + 'used up: recharge it, buy_credit), plafond (the monthly safety ceiling of the AI credit is reached), '
+      + 'credit_insuffisant (the credit is positive but below what opens the workspace key: recharging solves it), '
+      + 'cle_en_preparation (the key is opening: call again in a few seconds), cle (the key could not open: nothing to '
+      + 'do on the workspace side).',
     annotations: lecture('Read the latest messages'),
     entree: {
       type: 'object',
@@ -726,31 +789,76 @@ export const OUTILS: OutilMcp[] = [
           type: 'string', minLength: 1, maxLength: 200,
           description: 'The before returned by the previous call, unchanged: the messages EARLIER than that page.',
         },
+        translate_to: {
+          type: 'string', enum: ['fr', 'en'],
+          description: 'Translate the received messages of the page into this language: each translated one gets its '
+            + 'translation. Spends the workspace AI credit: needs a signed-in person (not an API key) and the plan\'s Inbox. '
+            + 'A message is paid once per language, then read again in that language for free (a translation into another '
+            + `language than its last one is paid again); ${TRADUCTIONS_MAX_PAR_REQUETE} messages and ${LOT_CARACTERES_MAX} `
+            + 'characters at most are translated per call, the most recent first.',
+        },
       },
       required: ['conversation_id'],
     },
-    async executer(deps, tenantId, args) {
+    async executer(deps, tenantId, args, personne) {
       const id = texteObligatoire(args, 'conversation_id', 100);
       await contexteOuRefus(deps, tenantId, id); // garde d'espace avant de lire les messages
       const limit = entierBorne(args, 'limit', MAX_MESSAGES_MCP, 1, MAX_MESSAGES_MCP);
       const brut = args.before === undefined || args.before === null ? null : texteObligatoire(args, 'before', 200);
       const avant = brut === null ? null : decoderCurseur(brut);
       if (brut !== null && avant === null) throw new RefusOutil('before illisible : repassez tel quel le before rendu par l’appel précédent', 'invalid_args');
+      // Une autre langue ferait lire le fil sans le traduire, sans le dire : refusée avant toute lecture.
+      const cible = args.translate_to;
+      if (cible !== undefined && cible !== null && !estLangueConsole(cible)) throw new RefusOutil('translate_to : fr ou en', 'invalid_args');
+      /**
+       * 🔴 La traduction DÉPENSE le crédit IA sous une lecture (relecture de la 8b) : comme tout outil qui le dépense
+       * (`transcribe_message`, `test_agent`, `import_document_text`), elle exige une personne (une clé branchée sur un
+       * agent qui lit des messages de clients s'exposerait à une injection), et l'Inbox de l'offre, sans laquelle la route
+       * de l'écran refuse (402). Les deux refus habituels, avant toute lecture du fil, qui reste ouverte à toutes les
+       * offres et à une clé.
+       */
+      if (estLangueConsole(cible)) {
+        if (personne === null) {
+          throw new RefusOutil('connexion OAuth requise : translate_to dépense le crédit IA de l’espace, au nom d’une personne', 'forbidden');
+        }
+        if (!(await deps.offres.offreDe(tenantId)).droits.fonctions.has('inbox')) {
+          const r = corpsRefusFonction('inbox');
+          throw new RefusOutil(r.error, 'plan_required', { cause: r.code, action: r.upgradeUrl });
+        }
+      }
       // Un de plus que rendu : c'est lui qui dit s'il en reste avant, sans compter le fil entier.
       const lus = await deps.inbox.getDerniersMessages(id, limit + 1, avant ?? undefined);
       const rendus = lus.slice(-limit);
       const premier = rendus[0];
       const tronque = lus.length > limit;
+      /**
+       * La traduction de la page (B10, livraison 8b), par l'étape même de la lecture du fil de l'écran
+       * (`ConversationInboxOuverte.traduire`, celle de `lire`) : le crédit IA de l'espace, débité au prix client par le
+       * traducteur, et la cause quand elle ne se fait pas, sans faire échouer la lecture. La dépense est bornée par le
+       * rangement (un message n'est payé qu'une fois PAR LANGUE : sa traduction rangée est la dernière, et une autre
+       * langue la remplace) et par le lot d'un appel. Hors concurrence : une page lue au même instant par l'écran et par
+       * Claude part deux fois au modèle, chaque débit restant celui d'un vrai appel.
+       */
+      let traduction: MessagesTraduits | null = null;
+      if (estLangueConsole(cible)) {
+        const conversation = await deps.ouvrirConversation(tenantId, id);
+        if (!conversation) throw new RefusOutil('conversation inconnue dans cet espace', 'not_found');
+        traduction = await conversation.traduire(rendus, cible);
+      }
+      const messages: MessagesTraduits['messages'] = traduction?.messages ?? rendus;
       return {
         conversation_id: id,
-        messages: rendus.map((m) => ({
+        messages: messages.map((m) => ({
           // L'identifiant PUBLIC, celui de `GET /v1/messages/{id}` : `get_message_status` le lit tel quel.
           message_id: idPublic(m.metaMessageId ?? null, m.id),
           direction: m.direction,
           type: m.type,
           body: m.body,
           at: m.createdAt,
+          ...(m.traduit === true ? { translation: m.affiche } : {}),
+          ...(m.traductionEchouee === true ? { translation_failed: true } : {}),
         })),
+        ...(traduction !== null ? { translated_to: cible, translation_unavailable: traduction.traductionCause ?? null } : {}),
         tronque,
         // Le point d'où remonter : le plus ancien message rendu, à la microseconde (`curseur`, jamais `createdAt`).
         before: tronque && premier?.curseur ? encoderCurseur({ at: premier.curseur, id: premier.id }) : null,
@@ -1222,19 +1330,30 @@ export const OUTILS: OutilMcp[] = [
     description:
       'The workspace scenarios, most recent first: id, name (nom), and publie (true = it has a published version, so '
       + 'it can start). A widget with devenir "scenario" can only designate a published scenario: create_widget and '
-      + 'update_widget refuse the others.',
+      + 'update_widget refuse the others. These are the scenarios of the Builder; rayons "tous" lists those of the three '
+      + 'rayons, each with its rayon (general for the Builder, the two others for the scenarios an automation of a '
+      + 'connected tool starts), as the list of the Inbox launch shows them. The scenario tools take only those of the '
+      + 'Builder: the others are built and started from their automation, in the console.',
     annotations: lecture('List scenarios'),
     entree: {
       type: 'object',
-      properties: { limit: { type: 'integer', minimum: 1, maximum: 200, description: 'Number of scenarios (1 to 200, default 100).' } },
+      properties: {
+        limit: { type: 'integer', minimum: 1, maximum: 200, description: 'Number of scenarios (1 to 200, default 100).' },
+        rayons: { type: 'string', enum: ['tous'], description: 'tous: the scenarios of the three rayons, rayon by rayon, each with its rayon.' },
+      },
     },
     /** Borné comme `list_members`, et pour la même raison : `tronque` dit qu'il en reste. */
     async executer(deps, tenantId, args) {
       const limit = entierBorne(args, 'limit', 100, 1, 200);
-      const tous = await deps.scenarios.listResume(tenantId, 'general');
+      const rayons = args.rayons;
+      if (rayons !== undefined && rayons !== null && rayons !== 'tous') throw new RefusOutil('rayons : tous, ou absent pour le Builder seul', 'invalid_args');
+      // Les trois rayons par la fonction de la route (`?rayons=tous`, B10, livraison 8b), chaque scénario avec le sien.
+      const tous: Array<Pick<WorkflowResumeRow, 'id' | 'name' | 'nodeCount'> & { rayon?: Rayon }> = rayons === 'tous'
+        ? await scenariosDesRayons(deps.scenarios, tenantId)
+        : await deps.scenarios.listResume(tenantId, 'general');
       return {
         // `nodeCount` compte les blocs du graphe PUBLIÉ (en SQL) : la lecture d'`etatDuScenario`, qui décide du refus.
-        scenarios: tous.slice(0, limit).map((s) => ({ id: s.id, nom: s.name, publie: s.nodeCount > 0 })),
+        scenarios: tous.slice(0, limit).map((s) => ({ id: s.id, nom: s.name, publie: s.nodeCount > 0, ...(s.rayon !== undefined ? { rayon: s.rayon } : {}) })),
         tronque: tous.length > limit,
       };
     },

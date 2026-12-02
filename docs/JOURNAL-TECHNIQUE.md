@@ -5,6 +5,100 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-02 : CSM virtuel, lot I (B10, livraison 8b) : ce que les écrans filtrent, les lectures de Claude le filtrent aussi
+
+Plan : `docs/superpowers/plans/2026-11-26-csm-lot1-i-reste-du-lot.md`, livraison 8, paragraphe « Pour 8b ». Les douze
+`aFaire` que la garde des lectures (8a) a relevés dans `tests/parite/lectures.ts`, confiés au même implémenteur dans une
+copie empilée sur la 8a fusionnée ; relecture, fusion, push et déploiement restent ceux de la session qui livre.
+
+**La décision.** Chaque clé que lit une route servie par un outil devient un argument de cet outil, sous la forme et les
+bornes de la route, par la MÊME fonction qu'elle ; rien au oui, ce sont des lectures. `list_conversations` prend les
+dossiers de l'Inbox (`urgent`, `flagged`, `done`, `archived`, les noms des marques de `update_conversation`), un membre
+ou personne (`assigned_to`, l'identifiant d'un membre ou `aucune`, refusé sous une autre forme : le magasin compare un
+identifiant et lèverait) et la loupe (`q`, refusée au-delà de la borne que le magasin couperait, exportée pour être
+annoncée), vers les options mêmes de `listConversations` ; chaque conversation rend son membre par son nom
+(`assigned_to`) et par l'identifiant que ce filtre prend (`assigned_to_id`). `get_messages` traduit la page lue
+(`translate_to`) : la lecture du fil de l'écran (`ouvrirConversation(...).lire`) en rend le DÉBUT, quand l'outil le lit
+par pages depuis sa fin, d'où l'étape de traduction extraite de `lire` (`ConversationInboxOuverte.traduire`), que `lire`
+appelle désormais et que l'outil appelle sur sa page : le même traducteur, l'accès au crédit lu par `acces_credit_ia`, le
+débit au prix client, le rangement qui ne fait payer un message qu'une fois par langue, et la cause quand elle ne se fait
+pas, rendue sans faire échouer la lecture (`instance`, `credit`, `plafond`, `credit_insuffisant`, `cle_en_preparation`,
+`cle`). La lecture du fil reste une lecture (`mcp:read`, toutes les offres, une clé) ; sa traduction, qui dépense le
+crédit, exige une personne et l'Inbox de l'offre (la relecture, ci-dessous) ; la dépense est bornée par le rangement et
+par le lot d'un appel (40 messages, 20 000 caractères), sans plafond coûteux, comme la route. `list_scenarios` prend les trois rayons
+(`rayons`, `tous`) par la fonction de la route, extraite de son handler (`scenariosDesRayons`), chaque scénario avec son
+rayon ; les autres outils de scénario ne prennent que ceux du Builder (`lireParApi` est cloisonné), et la description
+le dit. `find_contacts` feuillette (`offset`, par le décalage que `contacts.query` prend déjà, borné à un million et
+annoncé). `get_message_stats` filtre la série du coût par campagnes ou par modèles (`campaign_ids`, `template_names`,
+deux listes comme celles de `list_error_contacts`, l'une ou l'autre comme les deux sélecteurs de l'écran ; un modèle y
+compte tous ses envois facturables, en campagne ou non) par le filtre de la route, extrait (`filtreDesListes`) : seule
+la série, comme le graphe de l'écran, le coût de la période et les autres chiffres restant ceux de l'espace
+(`cout_estime.filtre` le dit) ; sans les statistiques, un tel filtre est refusé avec le lien de l'offre.
+`get_campaign_stats` compte les archivées sur demande (`include_archived`, vers `inclureArchivees`), et sa note le dit.
+La table des lectures n'a plus aucun `aFaire`.
+
+**La relecture (le même jour), aucun rouge, sept jaunes, corrigés avant le déploiement.** Rien n'y casse la production
+(le fil de la console identique avant et après sur 24 cas, le débit par le chemin de l'écran, l'isolation, les routes
+extraites qui répondent comme avant), mais la traduction dépensait le crédit IA sous une LECTURE, avec une clé d'API et en
+Free, quand la route de l'écran est fermée hors de l'Inbox (402) et que, dans le catalogue, toute dépense de crédit exige
+une personne (`transcribe_message`, `test_agent`, `import_document_text`, `buy_credit`). Décision, la doctrine du
+catalogue : la lecture du fil reste telle quelle ; `translate_to` est refusé sans personne (`forbidden`, « connexion
+OAuth requise ») et hors de la fonction `inbox` de l'offre (le refus d'offre habituel, `plan_required` avec le lien),
+avant toute lecture du fil, et la description le dit, avec le paiement une fois PAR LANGUE (la traduction rangée est la
+dernière, une autre langue la remplace ; hors concurrence, une page lue au même instant par l'écran et par Claude part
+deux fois au modèle, chaque débit restant un vrai appel). Le filtre par modèle de `get_message_stats` compte tous les
+envois facturables du modèle, en campagne ou non (`getCostVolume`, voulu) : la description et la note le disent au
+lieu de « les campagnes de ces modèles » ; les deux listes ensemble donnaient leur intersection, quand l'écran les rend
+exclusives : elles sont refusées ensemble, et chacune l'annonce. La note des campagnes de `get_campaign_stats` disait
+« sans les archivées » même avec `include_archived` : elle suit la bascule. `null` vaut une absence pour les dossiers de
+`list_conversations` et pour `include_archived` (`booleen` le refusait), comme pour les autres arguments du lot.
+`list_conversations` rendait le membre par son NOM et le prenait en entrée par son identifiant : `assigned_to_id` s'ajoute,
+`assigned_to` ne change pas. Un test fait passer `translate_to` par la vraie chaîne (l'ouverture, `traduireFil`,
+`creerTraducteur`, câblés comme dans `src/index.ts`, une passerelle et un crédit factices). Reste à trancher : une
+autorisation OAuth qui n'a demandé que `mcp:read` porte une personne, donc traduit ; l'outil ne voit pas les droits du
+jeton.
+
+**Ce qui a changé ailleurs.** Trois fonctions sortent de leur handler pour que la route et l'outil passent par elles :
+`scenariosDesRayons` (`src/http/workflows.ts`), `filtreDesListes` (`src/http/stats.ts`, que `contactsDuCode` pose aussi)
+et l'étape `traduire` de l'ouverture d'une conversation (`src/inbox/ouverture.ts`) ; les routes répondent comme avant,
+et un test de la route du coût dit désormais le filtre qu'elle pose. `listeDuFiltre` passe de
+`src/mcp/outils-scenarios.ts` à `src/mcp/outils-chiffres.ts`, d'où les deux outils l'importent. La borne de la loupe
+(`RECHERCHE_CONVERSATIONS_MAX`) et celle du décalage (`DECALAGE_MAX_CONTACTS`) sont exportées. Le catalogue
+(`web/lib/partage/catalogue-mcp.ts`) dit, sur `get_messages`, une lecture dont la traduction exige une personne et
+l'Inbox, sans changer son droit. Les textes de la console des six outils suivent, et la régénération récrit la
+documentation MCP, `llms-full` et les deux pages Shopify de la vitrine qui les citent (les descriptions des outils, que
+la relecture a reprises, n'y entrent pas). Aucune migration, aucun câblage de `src/index.ts`.
+
+Preuves : 53 mutations nommées (`mutations-b10h2.mjs`), toutes rouges, chaque fichier restauré et vérifié par md5, dont
+18 pour les correctifs de la relecture (préfixe « relecture : ») : la traduction sans personne ou hors de l'Inbox, le
+refus d'une clé qui ne serait plus celui d'un geste au nom d'une personne, le refus d'offre sans son lien, la lecture du
+fil fermée à une clé et au Free, la description qui tairait la dépense, la personne ou la langue ; la note des campagnes
+qui ne suit pas la bascule ; les deux listes du coût acceptées ensemble, leur exclusion non annoncée, la note du filtre
+qui redirait « les campagnes de ces modèles » ; un dossier ou `include_archived` à `null` refusés ; sur la vraie chaîne,
+une relecture repayée, une cause qui n'empêche plus l'appel, un appel non débité ou débité sans la commission de l'offre ;
+l'identifiant du membre non rendu. Les 35 de la livraison : les
+dossiers de la liste (chacun des quatre, un dossier faux qui filtrerait, un dossier qui n'est pas un booléen), le membre
+mal formé, la loupe sans borne, vide ou sans borne annoncée ; la page non traduite, traduite dans un autre espace, une
+autre langue lue sans le dire, la cause et la traduction d'un message non rendues, l'échec d'un message tu, `lire` hors
+de l'étape commune, la cause `instance` perdue ; les rayons non lus, non rendus, un autre rayon accepté, la méthode du
+dépôt détachée, un rayon manquant ; le décalage non transmis, sa borne non annoncée ; le filtre du coût non transmis, jeté
+en Free, une liste mal formée ou trop longue, un nom de modèle vide, le filtre non dit, le filtre commun qui poserait une
+liste vide, la route du coût qui oublierait les modèles ; les archivées jamais demandées, `include_archived` mal typé ;
+la table qui nommerait un argument que l'outil n'a pas. Le script ne mute que lancé directement : importé, il ne change
+aucun fichier (md5). Un premier rouge, utile : le texte de la console de `list_scenarios` nommait HubSpot, que la
+documentation ne nomme pas (décision du 2026-09-24, `tests/api-exemples.test.ts`) ; il dit désormais « ceux que lancent
+les automations », et la description de l'outil ne le nomme plus non plus. Dans la copie de l'implémenteur : typecheck
+et lint de la racine et de la console, avant et après la relecture ; l'auto-attaque (2 472 sondes, aucune trouvaille),
+avant et après ; avant la relecture, la suite racine entière (1 162 fichiers verts sur 1 164, 20 490 tests) et celle de
+la console (123 fichiers, 1 423 tests) ; après elle, les 37 fichiers de tests touchés et voisins (989 tests, tous verts) ;
+la régénération (`vitrine:cas`, `vitrine:anglais`, `plugin:generer`, `vitrine:aide`, `sdk:contrat`, `doc:md`) récrit la
+documentation MCP, `llms-full` et les deux pages Shopify de la vitrine, sans aucun nom tiers, et refaite sur les textes
+finaux, ne change rien de plus. Les deux rouges de la suite racine d'avant la relecture sont des délais de 5 s dépassés
+sous la charge du poste (`mcp-agent`, `mcp-fiches-import`, déjà dans la 7g-1), dans des fichiers qui ne touchent à aucun
+outil du lot, verts rejoués sous un délai de 60 s. Aucune migration ; l'essai réel suit le déploiement, sur la SANDBOX,
+traduction comprise : une fois avec Claude connecté (le débit vu sur le crédit IA), une fois en relisant la même page
+(aucun débit de plus).
+
 ## 2026-12-02 : CSM virtuel, lot I (B10, livraison 8c-2) : les cinq routes de l'Inbox lisent leur corps par un schéma exporté, comparé à l'outil MCP
 
 Plan : `docs/superpowers/plans/2026-11-26-csm-lot1-i-reste-du-lot.md`, livraison 8, paragraphe « Pour 8c-2 » (la décision

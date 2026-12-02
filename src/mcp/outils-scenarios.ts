@@ -4,7 +4,7 @@ import {
 } from '../../web/lib/partage/message-rapide';
 import type { AnnotationsMcp, OutilMcp, ProprieteEntree } from './outils';
 import { RefusOutil, entierBorne, limiteEntiere, refusDuCoeur, texteObligatoire } from './saisie';
-import { ENTREE_PERIODE, lirePeriode } from './outils-chiffres';
+import { ENTREE_PERIODE, lirePeriode, listeDuFiltre } from './outils-chiffres';
 import { CODE_ERREUR_MAX, LISTE_FILTRE_MAX, contactsDuCode } from '../http/stats';
 import { estUuid } from '../http/scope';
 import { STATS_TZ } from '../stats/range';
@@ -73,19 +73,6 @@ function rechercheFacultative(args: Record<string, unknown>, cle: string): strin
     throw new RefusOutil(`paramètre « ${cle} » : un texte de ${RECHERCHE_ERREURS_MAX} caractères au plus`, 'invalid_args');
   }
   return v.trim();
-}
-
-/**
- * Une liste facultative d'un filtre de `list_error_contacts`, dédupliquée : refusée au-delà de `LISTE_FILTRE_MAX` valeurs ou
- * sur une valeur mal formée, jamais coupée en silence (la route, qui lit du CSV, coupe au-delà).
- */
-function listeDuFiltre(args: Record<string, unknown>, cle: string, valide: (v: unknown) => v is string, quoi: string): string[] {
-  const v: unknown = args[cle];
-  if (v === undefined || v === null) return [];
-  if (!Array.isArray(v) || v.length > LISTE_FILTRE_MAX || !v.every(valide)) {
-    throw new RefusOutil(`paramètre « ${cle} » : une liste de ${LISTE_FILTRE_MAX} ${quoi} au plus`, 'invalid_args');
-  }
-  return [...new Set(v)];
 }
 
 const lecture = (title: string): AnnotationsMcp => ({ title, readOnlyHint: true, openWorldHint: false });
