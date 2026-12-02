@@ -39,14 +39,15 @@ const lot7 = (quoi: string): Decision => exclue(`${quoi} : offre Business ou Ent
 const ASSISTANT = exclue('l’assistant de construction de l’agent IA : exclu exprès du lot 1');
 const ICI_PAR_LE_LIEN = outil('start_whatsapp_connection');
 /**
- * Ce que la recette d'un scénario ne dit pas encore après la 7g-8 (B10) : les blocs de la livraison 7g-9, puis ce qui
- * reste à l'éditeur (cadrage de la 7g, décision de Julien du 2026-12-01, Q1 (a)) et ce que le lot 7 prend. Les trois routes
- * des scénarios le citent : ce qu'il manque est le même pour créer, relire et remplacer.
+ * Ce que la recette d'un scénario ne dit pas après la 7g-9 (B10), la dernière des trois livraisons de la recette : ce qui
+ * reste à l'éditeur (cadrage de la 7g, décision de Julien du 2026-12-01, Q1 (a) ; la condition sur le consentement, parce
+ * que le consentement n'entre jamais dans une recette) et ce que le lot 7 prend. Les trois routes des scénarios le citent :
+ * ce qu'il manque est le même pour créer, relire et remplacer.
  */
-const RECETTE_RESTE = 'la condition et les suites des sorties d’un agent (7g-9) ; '
-  + 'restent à l’éditeur « Aller à », les branches qui se rejoignent, le carrousel, le fichier attendu d’une Question, '
+const RECETTE_RESTE = 'restent à l’éditeur « Aller à », les branches qui se rejoignent, le carrousel, le fichier attendu d’une Question, '
   + 'l’affectation à un membre, le rangement des réponses propre à un bloc Formulaire, le délai « pas de réponse » d’un '
-  + 'template, le message à bouton de lien et la suite « Puis, sans attendre » ; le RCS et l’envoi au MBA au lot 7';
+  + 'template, le message à bouton de lien, la suite « Puis, sans attendre » et une condition sur le consentement ; '
+  + 'le RCS et l’envoi au MBA au lot 7';
 
 export const ADRESSES: Readonly<Record<string, Decision>> = {
   // Webhooks entrants (webhooksAdmin) : B10, livraison 7a. Ce qui change ce qu'envoie un webhook actif, sa suppression et le
@@ -532,7 +533,8 @@ export const ADRESSES: Readonly<Record<string, Decision>> = {
   // Les scénarios (workflows)
   'POST /workflows/js-test': outil('test_js_function'),
   // La Question et l'Action entrent dans la recette avec B5 ; l'Attente, le Formulaire, « Extraire du JSON », la sortie
-  // « A cliqué sur le lien » et le champ rempli par la date ou la dernière saisie avec la 7g-7 (B10) ; la suite en 7g-8 et 7g-9.
+  // « A cliqué sur le lien » et le champ rempli par la date ou la dernière saisie avec la 7g-7 (B10) ; l'E-mail, l'Appel API
+  // et la Fonction JS avec la 7g-8 ; la Condition et les suites des sorties d'un agent avec la 7g-9. Reste l'éditeur et le lot 7.
   'POST /workflows': enPartie(['create_scenario'], `les blocs que la recette ne dit pas encore : ${RECETTE_RESTE}`),
   'POST /workflows/:id/duplicate': outil('duplicate_scenario'),
   'GET /workflows': outil('list_scenarios'),

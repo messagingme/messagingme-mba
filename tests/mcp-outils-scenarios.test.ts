@@ -312,6 +312,15 @@ describe('simulate_scenario (CSM, B6)', () => {
     await expect(simuler([{ clic: 'x'.repeat(201) }])).rejects.toMatchObject({ code: 'invalid_args', message: expect.stringMatching(/reponses\[0\]\.clic.*200/) });
   });
 
+  it('la sortie d’un agent IA (7g-9) : lue et bornée, dite impossible devant un bloc qui n’est pas un agent', async () => {
+    const { deps } = monter();
+    const cree = await outil('create_scenario').executer(deps, TENANT, qualification(), MOI) as VueScenario;
+    const simuler = (reponses: unknown) => outil('simulate_scenario').executer(deps, TENANT, { scenario: cree.id, reponses }, null);
+    expect(await simuler([{ sortie_agent: 'devis' }])).toMatchObject({ fin: { etat: 'reponse_impossible', raison: expect.stringContaining('pas un agent IA') } });
+    await expect(simuler([{ sortie_agent: '  ' }])).rejects.toMatchObject({ code: 'invalid_args', message: expect.stringContaining('reponses[0]') });
+    await expect(simuler([{ sortie_agent: 'x'.repeat(201) }])).rejects.toMatchObject({ code: 'invalid_args', message: expect.stringMatching(/reponses\[0\]\.sortie_agent.*200/) });
+  });
+
   it('🔴 la description annonce ses bornes et ses formes de réponse', () => {
     const annonce = JSON.stringify([outil('simulate_scenario').entree, outil('simulate_scenario').description]);
     for (const borne of [20, 50, 200, 4096, VALEUR_CHAMP_RECETTE_MAX, ETIQUETTE_MAX, LONGUEUR_CHAMP_MAX, SORTIE_MAX]) {

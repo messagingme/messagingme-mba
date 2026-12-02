@@ -6771,8 +6771,25 @@ chemin pour elle. Chacun devient un outil, qui appelle la fonction du bouton de 
   téléphone) ne fait partir un e-mail ou un appel que si la version publiée porte le même bloc à l'identique : un bloc neuf
   ou changé est sauté et nommé au journal, jamais joué (vaut aussi pour un brouillon de la console). Un mot de test ne peut
   pas devenir la phrase d'une bulle ni d'un lien de chaîne. `simulate_scenario` nomme l'e-mail, l'appel et la fonction sans
-  jamais les jouer. Restent à venir dans la recette la condition et les suites des sorties d'un agent ; « Aller à », les
+  jamais les jouer. « Aller à », les
   branches qui se rejoignent et le carrousel restent à l'éditeur.
+- **La recette d'un scénario dit la condition et les suites des sorties d'un agent IA** (2026-12-02, formule Pro et
+  au-delà, comme le Builder ; lot 1 du CSM virtuel, B10, livraison 7g-9) : Claude, comme `POST|PUT /v1/scenarios`, écrit
+  un scénario qui aiguille le contact selon ses familles de conditions, comme le bloc Condition de l'écran (jusqu'à dix
+  familles nommées, testées de haut en bas, la première vraie gagne, sinon « Sinon » ; dans chacune, des conditions toutes
+  vraies ou au moins une, sur un champ de l'espace avec les opérateurs de son type, la date du dernier message reçu, la
+  langue détectée, le pays du numéro, la dernière analyse, une étiquette, le jour, les heures ouvrées, l'heure ou les
+  coordonnées), et qui enchaîne après un agent IA sur chacune de ses sorties (une règle d'arrêt, le transfert à un humain,
+  pas de réponse, aucune source, le plafond, l'échec technique). Il relit de même un scénario de la console fait de ces
+  blocs, et le réécrit en brouillon. Une sortie d'agent laissée sans suite dans la console le reste : la conversation
+  passe toujours à l'équipe (ou revient au répondeur après « pas de réponse »), elle ne se met jamais à finir en silence.
+  Un bloc agent dont l'agent a changé de règles d'arrêt depuis qu'il a été posé (la console le signale) ne se réécrit pas
+  tel quel : Claude demande la suite de chaque sortie, ou de mettre d'abord à jour les sorties du bloc dans la console.
+  Une condition posée quand son champ avait un autre type (nombre, date, texte) se repose dans la console avant la
+  réécriture. Une condition sur le consentement reste à la console : le consentement n'entre jamais dans une recette.
+  `simulate_scenario` joue la condition sur le contact fictif ; il ne joue jamais l'agent, le nomme, et suit la sortie
+  qu'on lui dit (`sortie_agent`) ; après un transfert à un humain, il dit l'équipe. « Aller à », les branches qui se
+  rejoignent et le carrousel restent à l'éditeur.
 - **La médiathèque depuis Claude** (2026-12-01, formule Pro et au-delà, comme l'écran Paramètres > Médias) : ses fichiers,
   l'adresse publique d'une image et le stockage utilisé (`list_media`) ; un fichier déposé par son adresse publique, avec
   les contrôles de l'écran (`add_media`) ; un fichier qui ne sert plus, retiré (`delete_media`, refusé tant qu'un

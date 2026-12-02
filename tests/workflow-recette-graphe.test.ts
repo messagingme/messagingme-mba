@@ -230,7 +230,7 @@ describe('les identifiants au remplacement', () => {
     ({ ...g, nodes: g.nodes.map((n, i) => ({ ...n, data: { ...n.data, code: `nod_abc_${String(i).padStart(26, '0')}` } })) });
   const bloc = (g: WorkflowGraph, pred: (n: WorkflowGraph['nodes'][number]) => boolean) => g.nodes.find(pred)!;
 
-  it('🔴 un bloc dont le chemin et les sorties n’ont pas bougé garde son id et son code ; une branche renommée en reçoit un neuf', () => {
+  it('🔴 un bloc dont le chemin et les sorties n’ont pas bougé garde son id et son code ; une branche renommée reçoit un id neuf', () => {
     const codes = avecCodes(compile(complete()));
     const modifiee = complete() as Extract<Etape, { template: unknown }>;
     const plusTard = modifiee.boutons![1]!.suite as Extract<Etape, { message: unknown }>;
@@ -245,10 +245,12 @@ describe('les identifiants au remplacement', () => {
     const brochureApres = bloc(apres, (n) => n.data.body === 'Voici la brochure');
     expect(brochureApres.id).not.toBe(brochureAvant.id);
     expect(brochureApres.data.code).toBe(brochureAvant.data.code);
-    // La branche renommée est un chemin neuf : nouvel id, pas de code repris.
+    // La branche renommée est un chemin neuf : nouvel id. Son code, adresse publique, suit son contenu inchangé (relecture
+    // de la 7g-9) : un « Aller à » qui le visait mène toujours à « Je vous rappelle. ».
+    const rappelAvant = bloc(codes, (n) => n.data.body === 'Je vous rappelle.');
     const rappelApres = bloc(apres, (n) => n.data.body === 'Je vous rappelle.');
-    expect(rappelApres.id).not.toBe(bloc(codes, (n) => n.data.body === 'Je vous rappelle.').id);
-    expect(rappelApres.data.code).toBeUndefined();
+    expect(rappelApres.id).not.toBe(rappelAvant.id);
+    expect(rappelApres.data.code).toBe(rappelAvant.data.code);
   });
 
   it('🔴 réordonner les réponses rapides change l’id du message : le clic d’un contact en attente arrive par position', () => {

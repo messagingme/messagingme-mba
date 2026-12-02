@@ -12,6 +12,13 @@ import { MAX_LIGNES_EXTRACTION } from '../../web/lib/partage/extraire-json';
 import { cheminValide, LONGUEUR_CHEMIN_MAX } from '../../web/lib/partage/chemin-json';
 import { MAX_DESTINATAIRES_EMAIL } from '../../web/lib/partage/blocs';
 import { CHAMP_MAINTENANT, DELAI_JS_MS, MAX_CODE_JS } from '../../web/lib/partage/fonction-js';
+import { MAX_FAMILLES_CONDITION } from './conditions';
+import { CLES_FILTRABLES, lireFiltreFiche, operateursDuChamp } from '../crm/filtre-fiche';
+import { champFiche } from '../crm/champs-fiche';
+import { NOTE_MAX, NOTE_MIN } from '../../web/lib/partage/analyse';
+import {
+  CODE_SORTIE_RE, LONGUEUR_CODE_SORTIE, MAX_SORTIES, SORTIE_ECHEC, SORTIE_HUMAIN, SORTIE_PLAFOND, SORTIE_SANS_SOURCE,
+} from '../../web/lib/partage/sorties-agent';
 
 /**
  * LA RECETTE D'UN SCÉNARIO, CE QUE L'API ET LE MCP REÇOIVENT (spec `docs/superpowers/specs/2026-11-02-scenarios-api-design.md`).
@@ -49,7 +56,28 @@ export interface EtapeMessage {
   autre_reponse?: Etape;
   suite?: Etape;
 }
-export interface EtapeAgent { agent: { agent_id: string } }
+/** Une règle d'arrêt de l'agent (son code, déclaré sur sa fiche) et la suite de sa sortie (7g-9). */
+export interface SortieRegle { code: string; suite: Etape }
+/**
+ * Un agent IA. Sans aucune clé de sortie, comme avant la 7g-9 : ses règles d'arrêt, le transfert à un humain et « pas de
+ * réponse » mènent à une fin silencieuse, « aucune source », le plafond et l'échec technique à l'équipe. Avec `sorties`
+ * (même vide), le câblage est celui de la console (7g-9) : chaque sortie donnée mène à sa suite, et une sortie non donnée
+ * ne mène nulle part (la plateforme la traite : l'équipe, ou le répondeur pour « pas de réponse »).
+ */
+export interface EtapeAgent {
+  agent: { agent_id: string };
+  sorties?: SortieRegle[];
+  /** L'agent passe la main à un humain (`sortie:humain`). */
+  si_humain?: Etape;
+  /** Le contact ne répond plus dans le délai de l'agent (`timeout`). */
+  sans_reponse?: Etape;
+  /** L'agent n'a trouvé aucune source (`sortie:sans_source`). */
+  sans_source?: Etape;
+  /** Tours, appels d'outils ou budget épuisés (`sortie:plafond`). */
+  si_plafond?: Etape;
+  /** Le modèle ou un envoi a échoué (`sortie:echec`). */
+  si_echec?: Etape;
+}
 export interface EtapeHumain { humain: Record<string, never> }
 /** Une ligne du menu d'une Question : ce que le contact choisit, et la suite de ce choix. */
 export interface LigneMenu { titre: string; description?: string; suite: Etape }
@@ -127,9 +155,34 @@ export interface EtapeAppelApi { appel_api: { appel_id: string; champ?: string }
  * lue et rend le résultat), le champ lu (`now` : l'instant du passage) et le champ qui reçoit le résultat.
  */
 export interface EtapeFonctionJs { fonction_js: { code: string; source: string; champ: string }; suite?: Etape }
+/** Une durée d'une condition de date (7g-9) : « remonte à plus (ou à moins) de ». */
+export interface DureeCondition { valeur: number; unite: (typeof UNITES_DUREE_CONDITION)[number] }
+/**
+ * Une condition du bloc Condition (7g-9), sous la forme de son panneau : un champ (de la fiche, un attribut, ou un champ
+ * système `systeme:…`), la dernière analyse, une étiquette, le jour, les heures ouvrées, l'heure, les coordonnées. Les
+ * opérateurs sont ceux du moteur (`src/workflow/conditions.ts`). Jamais le consentement : il n'entre pas dans une recette.
+ */
+export type ClauseCondition =
+  | { champ: string; operateur: string; valeur?: string; valeurs?: string[]; duree?: DureeCondition }
+  | { analyse: string; operateur: string; valeur?: string }
+  | { etiquette: string; operateur: 'has' | 'not_has' }
+  | { jour: 'is_weekday' | 'is_weekend' | 'is_one_of'; jours?: number[] }
+  | { heures_ouvrees: 'within' | 'outside' }
+  | { heure: string; operateur: 'before' | 'after' }
+  | { coordonnees: 'has_phone' | 'has_email' | 'has_bsuid' };
+/**
+ * Une famille du bloc Condition (7g-9) : son nom (absent : « Si réunie » pour la première, « Famille N » sinon), ses
+ * conditions combinées en ET (le défaut, qui ne s'écrit pas) ou en OU, et la suite de sa sortie (absente : rien ne suit).
+ */
+export interface FamilleCondition { nom?: string; combiner?: 'any'; clauses: ClauseCondition[]; suite?: Etape }
+/**
+ * Une Condition (7g-9) : le bloc « Condition » de la console. Ses familles se testent de haut en bas, le contact suit la
+ * PREMIÈRE vraie, sinon « Sinon » (`sinon`). Une sortie sans suite termine le parcours, comme dans la console.
+ */
+export interface EtapeCondition { condition: FamilleCondition[]; sinon?: Etape }
 export type Etape =
   | EtapeTemplate | EtapeMessage | EtapeAgent | EtapeHumain | EtapeQuestion | EtapeAction | EtapeAttente | EtapeFormulaire
-  | EtapeExtraire | EtapeEmail | EtapeAppelApi | EtapeFonctionJs;
+  | EtapeExtraire | EtapeEmail | EtapeAppelApi | EtapeFonctionJs | EtapeCondition;
 export interface Recette { nom: string; entree: Etape }
 
 /** Un refus, avec l'endroit exact de la recette : un appelant (souvent un modèle) doit pouvoir corriger sans deviner. */
@@ -194,6 +247,60 @@ export const CODE_JS_MAX = MAX_CODE_JS;
 export const SOURCE_MAINTENANT = CHAMP_MAINTENANT;
 /** Les champs qu'un destinataire d'e-mail ne vise pas : ils ne portent jamais d'adresse (`emailResolvableFields`). */
 export const CHAMPS_SANS_ADRESSE = ['name', 'wa_id'] as const;
+/**
+ * Une Condition (7g-9) : ses familles (`MAX_FAMILLES_CONDITION`, le moteur tronque au-delà), le nom d'une famille (la
+ * borne du champ de saisie du panneau), ses conditions, une liste de pays, et la durée d'une condition de date (dix ans,
+ * comme l'ancienneté d'une analyse, `JOURS_MAX` de `src/crm/filtre-fiche.ts`).
+ */
+export const FAMILLES_CONDITION_MAX = MAX_FAMILLES_CONDITION;
+export const NOM_FAMILLE_MAX = 40;
+export const CLAUSES_FAMILLE_MAX = 20;
+export const PAYS_CONDITION_MAX = 250;
+export const DUREE_CONDITION_MAX_JOURS = 3650;
+export const UNITES_DUREE_CONDITION = ['minutes', 'hours', 'days'] as const;
+/** Les attributs de la fiche qu'une condition lit à côté des champs : le panneau les propose (`BASE_FIELDS`). */
+export const ATTRIBUTS_CONDITION = ['name', 'phone', 'bsuid'] as const;
+/** Les champs SYSTÈME d'une condition : le panneau les propose sous « Système » (`systeme:<kind>`, qu'aucune clé ne porte). */
+export const CHAMP_DERNIER_MESSAGE = 'systeme:dernier_message_recu';
+export const CHAMP_LANGUE = 'systeme:langue_detectee';
+export const CHAMP_PAYS = 'systeme:pays';
+/**
+ * Les opérateurs d'une condition sur un champ, ceux que le panneau propose selon son type (`ClauseOperands`) : texte (et
+ * adresse web), nombre, oui ou non, JSON, date. Un champ système a les siens.
+ */
+export const OPERATEURS_TEXTE = ['contains', 'not_contains', 'eq', 'not_empty', 'empty'] as const;
+export const OPERATEURS_NOMBRE = ['eq', 'neq', 'lt', 'lte', 'gt', 'gte', 'not_empty', 'empty'] as const;
+export const OPERATEURS_OUI_NON = ['is_true', 'is_false'] as const;
+export const OPERATEURS_JSON = ['not_empty', 'empty', 'contains'] as const;
+export const OPERATEURS_DATE = ['after', 'before', 'older_than', 'newer_than', 'not_empty', 'empty'] as const;
+export const OPERATEURS_LANGUE = ['is', 'is_not', 'not_empty', 'empty'] as const;
+/** Les opérateurs qu'une condition sur un champ peut porter, tous types confondus : le type se juge à la compilation. */
+const OPERATEURS_CHAMP: readonly string[] = [...new Set([...OPERATEURS_TEXTE, ...OPERATEURS_NOMBRE, ...OPERATEURS_OUI_NON, ...OPERATEURS_JSON, ...OPERATEURS_DATE])];
+/**
+ * Les sorties qu'un agent IA a toujours (`AGENT_SORTIES_RESERVEES` du panneau) : la clé de la recette, la poignée du
+ * moteur, et le code de sortie qu'un tour rend. Une règle d'arrêt qui porterait l'un de ces codes ne se distingue pas de
+ * la sortie de la plateforme (même poignée) : elle se suit par la clé réservée.
+ */
+export const SORTIES_RESERVEES_AGENT = [
+  { cle: 'si_humain', poignee: `sortie:${SORTIE_HUMAIN}`, code: SORTIE_HUMAIN },
+  { cle: 'sans_reponse', poignee: 'timeout', code: null },
+  { cle: 'sans_source', poignee: `sortie:${SORTIE_SANS_SOURCE}`, code: SORTIE_SANS_SOURCE },
+  { cle: 'si_plafond', poignee: `sortie:${SORTIE_PLAFOND}`, code: SORTIE_PLAFOND },
+  { cle: 'si_echec', poignee: `sortie:${SORTIE_ECHEC}`, code: SORTIE_ECHEC },
+] as const;
+export type CleSortieReservee = (typeof SORTIES_RESERVEES_AGENT)[number]['cle'];
+export const SORTIES_AGENT_MAX = MAX_SORTIES;
+/**
+ * Ce que chaque champ de la dernière analyse accepte dans une condition, DÉRIVÉ des champs de la fiche
+ * (`operateursDuChamp`, la lecture des filtres d'analyse) : jamais une liste recopiée.
+ */
+export const AIDE_ANALYSE_CONDITION = CLES_FILTRABLES.map((cle) => {
+  const champ = champFiche(cle)!;
+  const valeurs = champ.type.nature === 'choix' ? ` (valeur: codes separated by commas among ${champ.type.valeurs.join(', ')})`
+    : champ.type.nature === 'note' ? ` (valeur: a score from ${NOTE_MIN} to ${NOTE_MAX})`
+      : champ.type.nature === 'date' ? ` (valeur: 1 to ${DUREE_CONDITION_MAX_JOURS} days)` : '';
+  return `${cle}: ${operateursDuChamp(champ).join(', ')}${valeurs}`;
+}).join('; ');
 
 const refus = (chemin: string, message: string, code: CodeApi = 'invalid_body'): RefusRecette =>
   ({ ok: false, code, message: `${chemin} : ${message}`, chemin });
@@ -256,11 +363,44 @@ const DESTINATAIRE = z.union([
 ]);
 const APPEL_API = z.object({ appel_id: z.uuid(), champ: CLE_CHAMP.optional() }).strict();
 const FONCTION_JS = z.object({ code: z.string().max(CODE_JS_MAX), source: CLE_CHAMP, champ: CLE_CHAMP }).strict();
+const FAMILLE = z.object({
+  nom: z.string().optional(),
+  combiner: z.enum(['all', 'any']).optional(),
+  clauses: z.array(z.unknown()).max(CLAUSES_FAMILLE_MAX),
+  suite: z.unknown().optional(),
+}).strict();
+const DUREE = z.object({ valeur: z.number().int().min(1), unite: z.enum(UNITES_DUREE_CONDITION) }).strict();
+/** Une date d'une condition : `now`, l'instant du passage, ou une heure murale `AAAA-MM-JJTHH:MM` (le champ du panneau). */
+const DATE_CONDITION = /^(now|\d{4}-\d{2}-\d{2}T\d{2}:\d{2})$/;
+const CLAUSE_CHAMP = z.object({
+  champ: CLE_CHAMP,
+  operateur: z.string(),
+  valeur: z.string().max(VALEUR_CHAMP_RECETTE_MAX).optional(),
+  valeurs: z.array(z.string()).max(PAYS_CONDITION_MAX).optional(),
+  duree: DUREE.optional(),
+}).strict();
+const CLAUSE_ANALYSE = z.object({ analyse: z.enum(CLES_FILTRABLES), operateur: z.string(), valeur: z.string().max(VALEUR_CHAMP_RECETTE_MAX).optional() }).strict();
+// Sans `trim` : une étiquette se pose rognée (`normaliserEtiquette`), une condition qui en porterait une entourée d'espaces
+// ne serait jamais vraie (lue plus bas).
+const CLAUSE_ETIQUETTE = z.object({ etiquette: z.string().min(1).max(ETIQUETTE_MAX), operateur: z.enum(['has', 'not_has']) }).strict();
+const CLAUSE_JOUR = z.object({
+  jour: z.enum(['is_weekday', 'is_weekend', 'is_one_of']),
+  jours: z.array(z.number().int().min(0).max(6)).min(1).max(7).optional(),
+}).strict();
+const CLAUSE_HEURES_OUVREES = z.object({ heures_ouvrees: z.enum(['within', 'outside']) }).strict();
+const CLAUSE_HEURE = z.object({ heure: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/), operateur: z.enum(['before', 'after']) }).strict();
+const CLAUSE_COORDONNEES = z.object({ coordonnees: z.enum(['has_phone', 'has_email', 'has_bsuid']) }).strict();
+/** La clé qui dit de quoi parle une condition : exactement une par condition. */
+const FORMES_CLAUSE = {
+  champ: CLAUSE_CHAMP, analyse: CLAUSE_ANALYSE, etiquette: CLAUSE_ETIQUETTE, jour: CLAUSE_JOUR,
+  heures_ouvrees: CLAUSE_HEURES_OUVREES, heure: CLAUSE_HEURE, coordonnees: CLAUSE_COORDONNEES,
+} as const;
+const SORTIE_REGLE = z.object({ code: z.string().regex(CODE_SORTIE_RE), suite: z.unknown() }).strict();
 
 const CLES_ETAPE = {
   template: ['template', 'boutons', 'autre_reponse', 'si_echec', 'si_clic'],
   message: ['message', 'reponses', 'autre_reponse', 'suite'],
-  agent: ['agent'],
+  agent: ['agent', 'sorties', ...SORTIES_RESERVEES_AGENT.map((s) => s.cle)],
   humain: ['humain'],
   question: ['question', 'menu', 'autre_reponse', 'suite', 'sans_reponse'],
   action: ['action', 'suite'],
@@ -270,6 +410,7 @@ const CLES_ETAPE = {
   email: ['email', 'suite'],
   appel_api: ['appel_api', 'suite'],
   fonction_js: ['fonction_js', 'suite'],
+  condition: ['condition', 'sinon'],
 } as const;
 type Forme = keyof typeof CLES_ETAPE;
 
@@ -510,6 +651,199 @@ function lireFonctionJs(brut: unknown, chemin: string): Lu<EtapeFonctionJs['fonc
   return { ok: true, valeur: { code: f.valeur.code, source: f.valeur.source, champ: f.valeur.champ } };
 }
 
+/** Une date d'une condition (`now`, ou une heure murale qui existe au calendrier), lue comme celle d'une Attente. */
+function dateDeCondition(v: string | undefined, chemin: string): RefusRecette | null {
+  if (v === undefined || !DATE_CONDITION.test(v)) return refus(chemin, '« now » ou une date AAAA-MM-JJTHH:MM attendue');
+  if (v === 'now') return null;
+  const instant = new Date(`${v}:00Z`);
+  return Number.isNaN(instant.getTime()) || instant.toISOString().slice(0, 16) !== v ? refus(chemin, 'une date qui n’existe pas') : null;
+}
+
+/**
+ * Une condition sur un champ (7g-9) : sa forme seule, l'opérateur et ce qu'il demande (une valeur, une date, une durée, une
+ * liste). Le type du champ, qui décide des opérateurs que le panneau propose, se juge à la compilation (`compilerCondition`).
+ * Une valeur ne se rogne pas : le moteur compare la valeur telle quelle (`matchStringOp`).
+ */
+function lireClauseChamp(c: z.infer<typeof CLAUSE_CHAMP>, chemin: string): Lu<ClauseCondition> {
+  const { champ, operateur: op, valeur, valeurs, duree } = c;
+  const sans = (cles: ReadonlyArray<'valeur' | 'valeurs' | 'duree'>): RefusRecette | null => {
+    const de = cles.find((k) => c[k] !== undefined);
+    return de === undefined ? null : refus(`${chemin}.${de}`, `sans objet avec l’opérateur « ${op} »`);
+  };
+  if (champ.startsWith('systeme:')) {
+    if (champ === CHAMP_PAYS) {
+      if (op !== 'is_one_of') return refus(`${chemin}.operateur`, 'valeur non admise (is_one_of)');
+      const r = sans(['valeur', 'duree']);
+      if (r) return r;
+      if (valeurs === undefined || valeurs.length === 0) return refus(`${chemin}.valeurs`, 'vide : au moins un pays, son code à deux lettres (FR)');
+      if (valeurs.some((p) => !/^[A-Z]{2}$/.test(p))) return refus(`${chemin}.valeurs`, 'un code pays à deux lettres majuscules (FR, BE)');
+      if (new Set(valeurs).size !== valeurs.length) return refus(`${chemin}.valeurs`, 'un pays figure deux fois');
+      return { ok: true, valeur: { champ, operateur: op, valeurs } };
+    }
+    if (champ === CHAMP_LANGUE) {
+      if (!(OPERATEURS_LANGUE as readonly string[]).includes(op)) return refus(`${chemin}.operateur`, `valeur non admise (${OPERATEURS_LANGUE.join(', ')})`);
+      const r = sans(['valeurs', 'duree']);
+      if (r) return r;
+      if (op === 'empty' || op === 'not_empty') return sans(['valeur']) ?? { ok: true, valeur: { champ, operateur: op } };
+      if (valeur === undefined || !/^[a-z]{2}$/.test(valeur)) return refus(`${chemin}.valeur`, 'un code de langue à deux lettres minuscules (en, es)');
+      return { ok: true, valeur: { champ, operateur: op, valeur } };
+    }
+    if (champ !== CHAMP_DERNIER_MESSAGE) return refus(`${chemin}.champ`, `champ système inconnu (${CHAMP_DERNIER_MESSAGE}, ${CHAMP_LANGUE}, ${CHAMP_PAYS})`);
+    if (!(OPERATEURS_DATE as readonly string[]).includes(op)) return refus(`${chemin}.operateur`, `valeur non admise (${OPERATEURS_DATE.join(', ')})`);
+  }
+  if (!OPERATEURS_CHAMP.includes(op)) return refus(`${chemin}.operateur`, `valeur non admise (${OPERATEURS_CHAMP.join(', ')})`);
+  if (valeurs !== undefined) return refus(`${chemin}.valeurs`, `sans objet avec l’opérateur « ${op} »`);
+  if (op === 'before' || op === 'after') {
+    const r = sans(['duree']) ?? dateDeCondition(valeur, `${chemin}.valeur`);
+    return r ?? { ok: true, valeur: { champ, operateur: op, valeur: valeur! } };
+  }
+  if (op === 'older_than' || op === 'newer_than') {
+    const r = sans(['valeur']);
+    if (r) return r;
+    if (duree === undefined) return refus(`${chemin}.duree`, 'une durée attendue : { "valeur", "unite" }');
+    if (duree.valeur * UNIT_MS[duree.unite] > DUREE_CONDITION_MAX_JOURS * UNIT_MS.days) return refus(`${chemin}.duree`, `${DUREE_CONDITION_MAX_JOURS} jours au plus`);
+    return { ok: true, valeur: { champ, operateur: op, duree: { valeur: duree.valeur, unite: duree.unite } } };
+  }
+  if (duree !== undefined) return refus(`${chemin}.duree`, `sans objet avec l’opérateur « ${op} »`);
+  if (op === 'empty' || op === 'not_empty' || op === 'is_true' || op === 'is_false') return sans(['valeur']) ?? { ok: true, valeur: { champ, operateur: op } };
+  // contains, not_contains, eq, neq, lt, lte, gt, gte : une valeur. Vide, le moteur ne contraindrait rien (tout le monde
+  // passerait) : refusée. Les comparaisons de nombre en demandent un.
+  if (valeur === undefined || valeur.trim() === '') return refus(`${chemin}.valeur`, 'vide : la valeur à comparer');
+  if (op !== 'eq' && op !== 'contains' && op !== 'not_contains' && !Number.isFinite(Number(valeur))) return refus(`${chemin}.valeur`, 'un nombre attendu');
+  return { ok: true, valeur: { champ, operateur: op, valeur } };
+}
+
+/** Une condition du bloc Condition (7g-9) : une seule forme, lue par son schéma. Le consentement est refusé en clair. */
+function lireClause(brut: unknown, chemin: string): Lu<ClauseCondition> {
+  if (brut === null || typeof brut !== 'object' || Array.isArray(brut)) return refus(chemin, 'une condition attendue');
+  const o = brut as Record<string, unknown>;
+  if ('consentement' in o || 'optin' in o) {
+    return refus(chemin, 'le consentement n’entre jamais dans une recette : une condition sur lui se règle dans la console');
+  }
+  const formes = (Object.keys(FORMES_CLAUSE) as Array<keyof typeof FORMES_CLAUSE>).filter((f) => f in o);
+  if (formes.length !== 1) return refus(chemin, `exactement une forme attendue parmi ${Object.keys(FORMES_CLAUSE).join(', ')}`);
+  const forme = formes[0]!;
+  if (forme === 'champ') {
+    const c = lireAvec(CLAUSE_CHAMP, o, chemin);
+    return c.ok ? lireClauseChamp(c.valeur, chemin) : c;
+  }
+  if (forme === 'analyse') {
+    const a = lireAvec(CLAUSE_ANALYSE, o, chemin);
+    if (!a.ok) return a;
+    const sansValeur = a.valeur.operateur === 'empty' || a.valeur.operateur === 'not_empty' || a.valeur.operateur === 'is_true' || a.valeur.operateur === 'is_false';
+    if (sansValeur && a.valeur.valeur !== undefined) return refus(`${chemin}.valeur`, `sans objet avec l’opérateur « ${a.valeur.operateur} »`);
+    // La lecture des filtres d'analyse (la liste des contacts, une campagne, le moteur) : la valeur rendue est la sienne.
+    const f = lireFiltreFiche(a.valeur.analyse, a.valeur.operateur, a.valeur.valeur ?? '');
+    if (!f.ok) return refus(chemin, f.raison);
+    return { ok: true, valeur: { analyse: f.filtre.cle, operateur: f.filtre.op, ...(f.filtre.valeur !== '' ? { valeur: f.filtre.valeur } : {}) } };
+  }
+  if (forme === 'etiquette') {
+    const e = lireAvec(CLAUSE_ETIQUETTE, o, chemin);
+    if (!e.ok) return e;
+    if (e.valeur.etiquette.trim() !== e.valeur.etiquette) return refus(`${chemin}.etiquette`, 'sans espace aux bords : une étiquette se pose rognée');
+    return e;
+  }
+  if (forme === 'jour') {
+    const j = lireAvec(CLAUSE_JOUR, o, chemin);
+    if (!j.ok) return j;
+    if ((j.valeur.jour === 'is_one_of') !== (j.valeur.jours !== undefined)) {
+      return refus(`${chemin}.jours`, 'avec « is_one_of » seulement : les jours, de 0 (dimanche) à 6 (samedi)');
+    }
+    if (j.valeur.jours && new Set(j.valeur.jours).size !== j.valeur.jours.length) return refus(`${chemin}.jours`, 'un jour figure deux fois');
+    return j;
+  }
+  return lireAvec<ClauseCondition>(FORMES_CLAUSE[forme] as z.ZodType<ClauseCondition>, o, chemin);
+}
+
+/**
+ * Une Condition (7g-9) : de 1 à 10 familles, chacune son nom facultatif (rogné, 40 caractères), ses conditions (ET, le
+ * défaut qui ne s'écrit pas, ou OU) et sa suite facultative ; puis `sinon`.
+ */
+function lireCondition(
+  objet: Record<string, unknown>, chemin: string, profondeur: number, compte: Compte,
+  lireSiPresente: (cle: string) => Lu<Etape | undefined>,
+): Lu<Etape> {
+  const brutes = objet.condition;
+  if (!Array.isArray(brutes)) return refus(`${chemin}.condition`, 'une liste de familles attendue');
+  if (brutes.length === 0) return refus(`${chemin}.condition`, 'vide : au moins une famille');
+  if (brutes.length > FAMILLES_CONDITION_MAX) return refus(`${chemin}.condition`, `${FAMILLES_CONDITION_MAX} familles au plus`);
+  const familles: FamilleCondition[] = [];
+  for (const [i, b] of brutes.entries()) {
+    const ici = `${chemin}.condition[${i}]`;
+    const f = lireAvec(FAMILLE, b, ici);
+    if (!f.ok) return f;
+    const famille: FamilleCondition = { clauses: [] };
+    if (f.valeur.nom !== undefined) {
+      const nom = f.valeur.nom.trim();
+      if (nom === '') return refus(`${ici}.nom`, 'vide : sans nom, la famille s’appelle « Si réunie » ou « Famille N »');
+      if (nom.length > NOM_FAMILLE_MAX) return refus(`${ici}.nom`, `${NOM_FAMILLE_MAX} caractères au plus`);
+      famille.nom = nom;
+    }
+    if (f.valeur.combiner === 'any') famille.combiner = 'any';
+    for (const [j, c] of f.valeur.clauses.entries()) {
+      const lu = lireClause(c, `${ici}.clauses[${j}]`);
+      if (!lu.ok) return lu;
+      famille.clauses.push(lu.valeur);
+    }
+    if (f.valeur.suite !== undefined) {
+      const suite = lireEtape(f.valeur.suite, `${ici}.suite`, profondeur + 1, compte);
+      if (!suite.ok) return suite;
+      famille.suite = suite.valeur;
+    }
+    familles.push(famille);
+  }
+  const etape: EtapeCondition = { condition: familles };
+  const sinon = lireSiPresente('sinon');
+  if (!sinon.ok) return sinon;
+  if (sinon.valeur) etape.sinon = sinon.valeur;
+  return { ok: true, valeur: etape };
+}
+
+/**
+ * Un agent IA et, depuis la 7g-9, les suites de ses sorties : `sorties` (les règles d'arrêt suivies, chacune une fois)
+ * dit que le câblage est celui de la console ; une sortie de la plateforme (`si_humain`…) ne se donne qu'avec lui, pour
+ * que personne ne croie garder les fins silencieuses d'avant en n'en donnant qu'une.
+ */
+function lireAgent(
+  objet: Record<string, unknown>, chemin: string, profondeur: number, compte: Compte,
+  lireSiPresente: (cle: string) => Lu<Etape | undefined>,
+): Lu<Etape> {
+  const a = lireAvec(AGENT, objet.agent, `${chemin}.agent`);
+  if (!a.ok) return a;
+  const etape: EtapeAgent = { agent: a.valeur };
+  if (objet.sorties === undefined) {
+    const donnee = SORTIES_RESERVEES_AGENT.find((s) => objet[s.cle] !== undefined);
+    if (donnee) {
+      return refus(`${chemin}.sorties`, `avec « ${donnee.cle} », donnez aussi « sorties » (les règles d’arrêt suivies, même vide) : `
+        + 'les sorties non données ne mènent alors nulle part, comme dans la console');
+    }
+    return { ok: true, valeur: etape };
+  }
+  if (!Array.isArray(objet.sorties)) return refus(`${chemin}.sorties`, 'une liste attendue');
+  if (objet.sorties.length > SORTIES_AGENT_MAX) return refus(`${chemin}.sorties`, `${SORTIES_AGENT_MAX} au plus`);
+  const sorties: SortieRegle[] = [];
+  const vus = new Set<string>();
+  for (const [i, b] of objet.sorties.entries()) {
+    const ici = `${chemin}.sorties[${i}]`;
+    const s = lireAvec(SORTIE_REGLE, b, ici);
+    if (!s.ok) return s;
+    const reservee = SORTIES_RESERVEES_AGENT.find((r) => r.code === s.valeur.code);
+    if (reservee) return refus(`${ici}.code`, `« ${s.valeur.code} » est une sortie de la plateforme : sa suite est « ${reservee.cle} »`);
+    if (vus.has(s.valeur.code)) return refus(`${ici}.code`, `« ${s.valeur.code} » figure deux fois`);
+    vus.add(s.valeur.code);
+    const suite = lireEtape(s.valeur.suite, `${ici}.suite`, profondeur + 1, compte);
+    if (!suite.ok) return suite;
+    sorties.push({ code: s.valeur.code, suite: suite.valeur });
+  }
+  etape.sorties = sorties;
+  for (const r of SORTIES_RESERVEES_AGENT) {
+    const s = lireSiPresente(r.cle);
+    if (!s.ok) return s;
+    if (s.valeur) etape[r.cle] = s.valeur;
+  }
+  return { ok: true, valeur: etape };
+}
+
 /** Une opération, ses listes sans doublon : la forme rendue est celle que la relecture redonnera. */
 function operationPropre(o: z.infer<typeof OPERATION>): Operation {
   if ('retirer_etiquettes' in o) return { retirer_etiquettes: [...new Set(o.retirer_etiquettes)] };
@@ -524,7 +858,7 @@ function lireEtape(brut: unknown, chemin: string, profondeur: number, compte: Co
   const objet = brut as Record<string, unknown>;
   const formes = (Object.keys(CLES_ETAPE) as Forme[]).filter((f) => f in objet);
   if (formes.length !== 1) {
-    return refus(chemin, 'exactement une forme attendue parmi template, message, agent, humain, question, action, attente, formulaire, extraire, email, appel_api, fonction_js');
+    return refus(chemin, 'exactement une forme attendue parmi template, message, agent, humain, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition');
   }
   const forme = formes[0]!;
   const permises: readonly string[] = CLES_ETAPE[forme];
@@ -533,10 +867,8 @@ function lireEtape(brut: unknown, chemin: string, profondeur: number, compte: Co
   const lireSiPresente = (cle: string): Lu<Etape | undefined> =>
     objet[cle] === undefined ? { ok: true, valeur: undefined } : lireEtape(objet[cle], `${chemin}.${cle}`, profondeur + 1, compte);
 
-  if (forme === 'agent') {
-    const a = lireAvec(AGENT, objet.agent, `${chemin}.agent`);
-    return a.ok ? { ok: true, valeur: { agent: a.valeur } } : a;
-  }
+  if (forme === 'agent') return lireAgent(objet, chemin, profondeur, compte, lireSiPresente);
+  if (forme === 'condition') return lireCondition(objet, chemin, profondeur, compte, lireSiPresente);
   if (forme === 'humain') {
     const h = lireAvec(HUMAIN, objet.humain, `${chemin}.humain`);
     return h.ok ? { ok: true, valeur: { humain: {} } } : h;
@@ -676,7 +1008,31 @@ export function lireRecette(brut: unknown): Lu<Recette> {
  * récursif (chaque référence doit se résoudre dans le document) : l'étape d'entrée est décrite en entier, une étape
  * imbriquée est un objet de la même forme. Les bornes sont les constantes de `lireRecette`, qui reste le seul juge.
  */
-const suiteDoc = z.record(z.string(), z.unknown()).describe('Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire, email, appel_api, fonction_js.');
+const suiteDoc = z.record(z.string(), z.unknown()).describe('Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition.');
+/** Une condition (7g-9), telle que le contrat la décrit ; `lireClause` reste le seul juge. */
+const clauseDoc = z.union([
+  z.strictObject({
+    champ: z.string().min(1).max(LONGUEUR_CHAMP_MAX).describe(`A field of the workspace, name, phone or bsuid, or a system field: ${CHAMP_DERNIER_MESSAGE}, ${CHAMP_LANGUE}, ${CHAMP_PAYS}.`),
+    operateur: z.string().describe(`By field type, as in the console: text ${OPERATEURS_TEXTE.join(', ')}; number ${OPERATEURS_NOMBRE.join(', ')}; yes/no ${OPERATEURS_OUI_NON.join(', ')}; JSON ${OPERATEURS_JSON.join(', ')}; date and ${CHAMP_DERNIER_MESSAGE} ${OPERATEURS_DATE.join(', ')}; ${CHAMP_LANGUE} ${OPERATEURS_LANGUE.join(', ')}; ${CHAMP_PAYS} is_one_of.`),
+    valeur: z.string().min(1).max(VALEUR_CHAMP_RECETTE_MAX).optional().describe('The value compared as written (a number for a number comparison); for before and after, now or YYYY-MM-DDTHH:MM in the workspace time zone; for a language, its two-letter code. Absent for empty, not_empty, is_true, is_false.'),
+    valeurs: z.array(z.string()).min(1).max(PAYS_CONDITION_MAX).optional().describe(`${CHAMP_PAYS} only: two-letter country codes (FR), from the contact's number.`),
+    duree: z.strictObject({ valeur: z.number().int().min(1), unite: z.enum(UNITES_DUREE_CONDITION) }).optional()
+      .describe(`older_than and newer_than only: ${DUREE_CONDITION_MAX_JOURS} days at most.`),
+  }),
+  z.strictObject({
+    analyse: z.enum(CLES_FILTRABLES).describe('A field of the latest conversation analysis.'),
+    operateur: z.string().describe(`As the field allows: ${AIDE_ANALYSE_CONDITION}.`),
+    valeur: z.string().optional().describe('Absent for empty, not_empty, is_true and is_false.'),
+  }),
+  z.strictObject({ etiquette: z.string().min(1).max(ETIQUETTE_MAX).describe('A tag, without surrounding spaces.'), operateur: z.enum(['has', 'not_has']) }),
+  z.strictObject({
+    jour: z.enum(['is_weekday', 'is_weekend', 'is_one_of']),
+    jours: z.array(z.number().int().min(0).max(6)).min(1).max(7).optional().describe('With is_one_of only: 0 (Sunday) to 6 (Saturday), distinct.'),
+  }),
+  z.strictObject({ heures_ouvrees: z.enum(['within', 'outside']).describe('The business hours of the workspace.') }),
+  z.strictObject({ heure: z.string().describe('HH:MM, in the workspace time zone.'), operateur: z.enum(['before', 'after']) }),
+  z.strictObject({ coordonnees: z.enum(['has_phone', 'has_email', 'has_bsuid']) }),
+]).describe('One condition. Never the contact\'s consent: a condition on it is set in the console.');
 const brancheDoc = z.strictObject({ texte: z.string().min(1), suite: suiteDoc });
 const etapeDoc = z.union([
   z.strictObject({
@@ -708,7 +1064,19 @@ const etapeDoc = z.union([
     autre_reponse: suiteDoc.optional().describe('With quick replies: the contact writes instead of tapping.'),
     suite: suiteDoc.optional().describe('Without quick replies: the step played right after (the message does not wait).'),
   }),
-  z.strictObject({ agent: z.strictObject({ agent_id: z.uuid() }).describe('An active AI agent of the workspace; it ends the scenario.') }),
+  z.strictObject({
+    agent: z.strictObject({ agent_id: z.uuid() }).describe('An active AI agent of the workspace; it holds the conversation and leaves it through one of its outputs. Without any output key, as before: its stop rules, the hand-over to a human and no reply end the scenario, no source, the cap and a failure go to the team.'),
+    sorties: z.array(z.strictObject({
+      code: z.string().max(LONGUEUR_CODE_SORTIE).describe('The code of a stop rule of the agent (get_agent), never humain, sans_source, plafond or echec.'),
+      suite: suiteDoc,
+    })).max(SORTIES_AGENT_MAX).optional()
+      .describe('The stop rules followed, each once, with their step. Given (even empty), the outputs are wired as in the console: an output not given leads nowhere, the platform handles it (the team; for no reply, the workspace\'s responder; after the hand-over, the agent\'s own escalation).'),
+    si_humain: suiteDoc.optional().describe('With sorties: the agent handed over to a human.'),
+    sans_reponse: suiteDoc.optional().describe('With sorties: the contact stopped answering within the agent\'s delay.'),
+    sans_source: suiteDoc.optional().describe('With sorties: the agent found no source to answer.'),
+    si_plafond: suiteDoc.optional().describe('With sorties: turns, tool calls or budget exhausted.'),
+    si_echec: suiteDoc.optional().describe('With sorties: the model or a send failed.'),
+  }),
   z.strictObject({ humain: z.strictObject({}).describe('Hands the conversation to the team; it ends the scenario.') }),
   z.strictObject({
     question: z.strictObject({
@@ -799,6 +1167,15 @@ const etapeDoc = z.union([
     }).describe(`Transforms a value in a sandbox without network, in ${DELAI_JS_MS} ms at most; test_js_function tries it.`),
     suite: suiteDoc.optional().describe('The step played right after.'),
   }),
+  z.strictObject({
+    condition: z.array(z.strictObject({
+      nom: z.string().min(1).max(NOM_FAMILLE_MAX).optional().describe('The name shown on its output. Absent: "Si réunie" for the first, "Famille N" otherwise.'),
+      combiner: z.enum(['all', 'any']).optional().describe('all (default): every condition is true; any: at least one is. With no condition, all is always true and any never.'),
+      clauses: z.array(clauseDoc).max(CLAUSES_FAMILLE_MAX),
+      suite: suiteDoc.optional().describe('The step played when this group is the first true one. Absent: the scenario ends there.'),
+    })).min(1).max(FAMILLES_CONDITION_MAX).describe('Groups of conditions tested top to bottom: the contact takes the FIRST true one, otherwise sinon. Plays at once, waits for nothing.'),
+    sinon: suiteDoc.optional().describe('No group is true. Absent: the scenario ends there.'),
+  }),
 ]);
 export const schemaRecetteDoc = z.strictObject({
   nom: z.string().min(1).max(NOM_SCENARIO_MAX).describe('Unique in the workspace, case-insensitive.'),
@@ -827,6 +1204,12 @@ export function sousEtapes(e: Etape): Etape[] {
   }
   if ('formulaire' in e) return [...(e.si_rempli ? [e.si_rempli] : []), ...(e.autre_reponse ? [e.autre_reponse] : [])];
   if ('action' in e || 'attente' in e || 'extraire' in e || 'email' in e || 'appel_api' in e || 'fonction_js' in e) return e.suite ? [e.suite] : [];
+  // 🔴 Les suites de la 7g-9 : sans elles, `referencesDe` ne verrait ni un e-mail ni un appel posé sous une famille ou une
+  // sortie d'agent, et ce qui part vers un tiers se publierait sans clic, hors de l'offre.
+  if ('condition' in e) return [...e.condition.flatMap((f) => (f.suite ? [f.suite] : [])), ...(e.sinon ? [e.sinon] : [])];
+  if ('agent' in e) {
+    return [...(e.sorties ?? []).map((s) => s.suite), ...SORTIES_RESERVEES_AGENT.flatMap((r) => { const s = e[r.cle]; return s ? [s] : []; })];
+  }
   return [];
 }
 
@@ -879,6 +1262,9 @@ export function referencesDe(entree: Etape): {
     } else if ('fonction_js' in e) {
       if (e.fonction_js.source !== SOURCE_MAINTENANT) champs.add(e.fonction_js.source);
       champs.add(e.fonction_js.champ);
+    } else if ('condition' in e) {
+      // Les champs que lit une condition (7g-9), hors champs système : leur liste et leur type viennent de l'espace.
+      for (const f of e.condition) for (const c of f.clauses) if ('champ' in c && !c.champ.startsWith('systeme:')) champs.add(c.champ);
     }
     sousEtapes(e).forEach(visiter);
   };

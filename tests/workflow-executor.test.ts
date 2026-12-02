@@ -1608,6 +1608,64 @@ describe('sortie d agent NON câblée (revue 13b)', () => {
     expect(escalations).toEqual([]);
     expect(rendus).toEqual([]);
   });
+
+  /**
+   * 🔴 RELIÉE, LA SORTIE `humain` NE REND PAS DAVANTAGE LA MAIN (relecture de la 7g-9, R2, défaut d'avant en production).
+   * Une suite qui n'attend rien (la « Fin du parcours » de `{ agent }`, une étiquette, un message) finissait en `done`,
+   * et la fin rendait le fil à l'agent de Meta AVANT l'escalade de l'agent : sa bascule `only: ['app_workflow']` rendait
+   * `false`, le contact qui demandait un humain n'arrivait jamais dans « À traiter ». Mêmes trois chemins de fin dans
+   * `advance` : la suite terminée, la suite dont l'envoi est refusé faute d'accord marketing, le parcours d'événement
+   * qui n'est plus voulu. Une autre sortie, elle, rend toujours la main à la fin (rien d'autre ne change).
+   */
+  describe('🔴 la sortie `humain` RELIÉE, agent de Meta répondeur : la fin ne lui rend pas la main avant l’escalade', () => {
+    const avecSuite = (sortie: string, suite = n('fin', 'action', { name: 'Fin du parcours' })): WorkflowGraph =>
+      ({ nodes: [n('a', 'agent', { agentId: 'ag1' }), suite], edges: [eh('e1', 'a', suite.id, `sortie:${sortie}`)] });
+    const jouer = async (g: WorkflowGraph, sortie: string, over: Partial<WorkflowExecutorDeps> = {}, run: Partial<WorkflowRunRow> = {}) => {
+      const rendus: string[] = [];
+      const { ex, runs, escalations, calls } = make(g, {
+        agentSessions: { byRun: async () => SESSION_C, clore: async () => {} } as unknown as WorkflowExecutorDeps['agentSessions'],
+        enqueueAgentTurn: async () => {},
+        mbaActifPour: async () => true,
+        releaseToMba: async (_t: string, w: string) => { rendus.push(w); },
+        ...over,
+      });
+      runs.run = { evenement: null, id: 'r1', workflowId: 'wf1', tenantId: 't1', waId: '33600', currentNode: 'a', status: 'waiting', lastMessageId: null, grapheFige: null, neEnMasse: false, exigeAccordMarketing: false, ...run };
+      expect(await ex.sortirDuBlocAgent('t1', '33600', 'sC', sortie)).toBe(true);
+      return { rendus, escalations, calls, run: runs.run };
+    };
+
+    it('vers une Action vide (la fin de `{ agent }`) : le parcours s’arrête, le fil reste au parcours pour l’escalade', async () => {
+      const r = await jouer(avecSuite('humain'), 'humain');
+      expect(r.run).toMatchObject({ status: 'done', currentNode: null });
+      expect(r.escalations).toEqual([]);
+      expect(r.rendus).toEqual([]);
+      // Une règle d'arrêt reliée à la même fin rend toujours la main à l'agent de Meta : seul `humain` change.
+      expect((await jouer(avecSuite('devis'), 'devis')).rendus).toEqual(['33600']);
+    });
+
+    it('vers une étiquette puis un modèle refusé faute d’accord marketing : rien ne part, le fil n’est pas rendu', async () => {
+      const g: WorkflowGraph = {
+        nodes: [n('a', 'agent', { agentId: 'ag1' }), n('t', 'tag', { tag: 'escalade' }), n('tpl', 'template', { templateName: 'promo', language: 'fr' })],
+        edges: [eh('e1', 'a', 't', 'sortie:humain'), e('e2', 't', 'tpl')],
+      };
+      const sansAccord = { aAccordMarketing: async () => false };
+      const r = await jouer(g, 'humain', sansAccord, { exigeAccordMarketing: true });
+      expect(r.calls).toEqual(['tag:escalade']);
+      expect(r.run).toMatchObject({ status: 'done', currentNode: null });
+      expect(r.rendus).toEqual([]);
+      const gDevis: WorkflowGraph = { ...g, edges: [eh('e1', 'a', 't', 'sortie:devis'), e('e2', 't', 'tpl')] };
+      expect((await jouer(gDevis, 'devis', sansAccord, { exigeAccordMarketing: true })).rendus).toEqual(['33600']);
+    });
+
+    it('un parcours d’événement qui n’est plus voulu : clos, sans rendre le fil quand l’agent passe la main', async () => {
+      const evenement = { origine: 'shopify:commande:1', variables: {} };
+      const plusVoulu = { parcoursEncoreVoulu: async () => false };
+      const r = await jouer(avecSuite('humain'), 'humain', plusVoulu, { evenement });
+      expect(r.run).toMatchObject({ status: 'done', currentNode: null });
+      expect(r.rendus).toEqual([]);
+      expect((await jouer(avecSuite('devis'), 'devis', plusVoulu, { evenement })).rendus).toEqual(['33600']);
+    });
+  });
 });
 
 /**

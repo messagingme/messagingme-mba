@@ -11,9 +11,13 @@ import {
   type EtapeMessage, type EtapeQuestion, type EtapeTemplate, type LigneMenu, type Lu, type Operation, type RefusRecette,
   type SourceRecette, type UniteAttente, ATTENTE_MAX_JOURS, CHAMPS_SANS_ADRESSE, empreinteRecette, lireRecette, OPERATIONS_MAX,
   SOURCE_MAINTENANT, VALEUR_CHAMP_RECETTE_MAX,
+  type ClauseCondition, type EtapeAgent, type EtapeCondition, type FamilleCondition, ATTRIBUTS_CONDITION, CHAMP_DERNIER_MESSAGE,
+  CHAMP_LANGUE, CHAMP_PAYS, CLAUSES_FAMILLE_MAX, OPERATEURS_DATE, OPERATEURS_JSON, OPERATEURS_NOMBRE, OPERATEURS_OUI_NON,
+  OPERATEURS_TEXTE, SORTIES_RESERVEES_AGENT,
 } from './recette';
 import { delaiSansReponseMs, emailRecipientsOf, QUESTION_UNITS, questionRows, sourceDuBlocJs, UNIT_MS, WAIT_MAX_MS, waitMode } from './engine';
-import { parseInstant } from './conditions';
+import { CODE_PREMIERE_FAMILLE, famillesDeCondition, parseInstant, poigneeDeFamille, SORTIE_SINON, sortiesDeCondition } from './conditions';
+import { estCleFiltrable, lireFiltreFiche } from '../crm/filtre-fiche';
 import { reglagesQuestion } from './question-piece';
 import { SORTIE_NON_LIVRE } from '../../web/lib/partage/sortie-non-livre';
 import { estSortieClicLien, handleClicLien } from '../../web/lib/partage/sortie-clic-lien';
@@ -33,7 +37,9 @@ import { lignesDuBloc } from '../../web/lib/partage/extraire-json';
  * sortie `rempli`), « Extraire du JSON » (`champSource`, `lignes`), le champ rempli par la date ou la dernière saisie
  * (`valueKind`) et la sortie « A cliqué sur le lien » d'un template (`clic:btn:<rang>`). Depuis la 7g-8 : l'E-mail
  * (`emailAccountId`, `templateId`, `to`), l'Appel API (`requestId`, `requeteLabel`, `champCible`) et la Fonction JS (`js`,
- * `champSource`, `champCible`).
+ * `champSource`, `champCible`). Depuis la 7g-9 : la Condition (`match` et `clauses`, ou `familles` ; sorties `true`,
+ * `famille:<code>` et `false`) et les suites des sorties d'un agent (`sortie:<code>`, `sortie:humain`, `timeout`,
+ * `sortie:sans_source`, `sortie:plafond`, `sortie:echec`).
  *
  * 🔴 L'IDENTIFIANT D'UN BLOC SE DÉRIVE DE SON CHEMIN DANS L'ARBRE (l'entrée, puis le texte de chaque bouton suivi), DE
  * SON TYPE ET DE LA SIGNATURE DE SES SORTIES (les boutons du template, les réponses rapides dans leur ordre). Un clic
@@ -83,6 +89,12 @@ export interface ReferencesResolues {
   modelesEmail: ReadonlySet<string>;
   /** Les appels déclarés dans Connecteurs API, par identifiant (7g-8), et le libellé que le bloc recopie. */
   appels: ReadonlyMap<string, { label: string }>;
+  /**
+   * Le type de chaque champ de l'espace, socle compris (7g-9) : il décide des opérateurs qu'une Condition propose sur lui,
+   * et de la forme que le panneau pose (`datetime` pour une date, `valueType: 'number'` pour un nombre). Lu avec les
+   * champs ; absent, une condition sur un champ est refusée, comme une Attente datée sans `horloge`.
+   */
+  typesChamps?: ReadonlyMap<string, string>;
 }
 
 export const cleTemplateRecette = (nom: string, langue: string): string => `${nom}|${langue}`;
@@ -120,11 +132,20 @@ interface Appariement {
   reprises: ReadonlyMap<string, { avant: WorkflowNode; memeChemin: boolean }>;
   /** Les ids des blocs remplacés promis à une reprise : leur ancien chemin ne les reprend plus. */
   promis: ReadonlySet<string>;
+  /** Par chemin neuf, le code `nod_` qu'il reprend d'un bloc remplacé de même type et même sous-recette (`apparier`). */
+  codes: ReadonlyMap<string, string>;
+  /** Les ids des blocs remplacés dont le code est ainsi repris : leur ancien chemin ne le redonne pas. */
+  codesPris: ReadonlySet<string>;
   /** Les ids qu'un bloc neuf ne prend jamais : ceux du graphe remplacé. */
   interdits: ReadonlySet<string>;
 }
 
-const SANS_PRECEDENT: Appariement = { precedents: new Map(), reprises: new Map(), promis: new Set(), interdits: new Set() };
+const SANS_PRECEDENT: Appariement = {
+  precedents: new Map(), reprises: new Map(), promis: new Set(), codes: new Map(), codesPris: new Set(), interdits: new Set(),
+};
+
+/** Le code public `nod_` d'un bloc, s'il en a un. */
+const codeDe = (n: WorkflowNode): string | null => (typeof n.data.code === 'string' && n.data.code !== '' ? n.data.code : null);
 
 interface Chantier extends Omit<Appariement, 'interdits'> {
   nodes: WorkflowNode[];
@@ -157,8 +178,8 @@ export function blocsQuiRetiennentPerdus(enLigne: WorkflowGraph, remplacant: Wor
 /**
  * La signature qu'aurait un bloc du graphe remplacé une fois compilé : la même que celle que `poser` reçoit pour son
  * type (le template et ses boutons, les réponses rapides, l'agent et ses sorties, les lignes et l'échéance d'une
- * Question, rien pour l'équipe, la fin, l'Action, l'Attente, le Formulaire, « Extraire du JSON », l'E-mail, l'Appel API et la
- * Fonction JS). À
+ * Question, rien pour l'équipe, la fin, l'Action, l'Attente, le Formulaire, « Extraire du JSON », l'E-mail, l'Appel API, la
+ * Fonction JS et la Condition, qui ne retient aucun contact). À
  * chemin, type et signature égaux, c'est le même bloc, et il garde son id : un contact qui attend dessus reprend là.
  * 🔴 Sans elle, seul le code `nod_` était repris, et un scénario dessiné dans la console, dont les blocs portent des UUID,
  * changeait l'id de CHACUN à sa réécriture par Claude : publiée, elle faisait perdre leur bloc à tous les parcours en
@@ -173,16 +194,34 @@ function signatureDe(n: WorkflowNode): string {
     const textes = Array.isArray(n.data.quickReplies) ? (n.data.quickReplies as unknown[]).map((q) => String(q ?? '').trim()) : [];
     return JSON.stringify(textes);
   }
-  if (n.type === 'agent') {
-    const sorties = Array.isArray(n.data.sorties) ? (n.data.sorties as Array<{ code?: unknown }>).map((s) => s.code) : [];
-    return JSON.stringify([String(n.data.agentId ?? '').trim(), sorties]);
-  }
+  if (n.type === 'agent') return JSON.stringify([String(n.data.agentId ?? '').trim(), codesDuBloc(n)]);
   if (n.type === 'question') return signatureQuestion(questionRows(n).map((r) => r.title), delaiSansReponseMs(n) > 0);
   return '';
 }
 
 /** Les sorties d'une Question : le titre de chaque ligne (un choix revient par position, `row:<i>`) et l'échéance. */
 const signatureQuestion = (titres: readonly string[], echeance: boolean): string => JSON.stringify([titres, echeance]);
+
+/** Les codes des règles d'arrêt recopiées dans un bloc agent, tels quels et dans leur ordre : ceux de sa signature. */
+function codesDuBloc(n: WorkflowNode): unknown[] {
+  return Array.isArray(n.data.sorties) ? (n.data.sorties as Array<{ code?: unknown }>).map((s) => s.code) : [];
+}
+
+/**
+ * 🔴 LA COPIE FIGÉE DES RÈGLES D'UN AGENT (relecture de la 7g-9, R1, défaut d'avant en production). Le bloc agent garde la
+ * copie des règles d'arrêt prise quand l'agent a été choisi (le panneau le signale : « Les règles d’arrêt de cet agent ont
+ * changé »), et sa relecture « à l'identique » se juge sur elle, alors que la compilation relie les règles ACTUELLES de la
+ * fiche. Une règle ajoutée depuis, qui ne mène nulle part et passe donc à l'équipe, se serait mise à finir en silence à la
+ * première réécriture de `{ agent }`, et le bloc aurait changé d'identifiant (sa signature) : les contacts en conversation
+ * avec l'agent perdaient leur place. Le bloc du graphe remplacé qui porte cet agent sous une autre copie que la fiche se
+ * cherche partout, pas seulement au même chemin : une étape insérée au-dessus de l'agent le déplace, et le même dommage
+ * passerait par là. La réécriture est REFUSÉE (`compilerAgent`), plutôt que compilée sur la copie figée : `{ agent }`
+ * garde un seul sens, celui que Claude et l'API lisent (les règles actuelles de l'agent vers la fin), au lieu de dépendre
+ * d'une copie que ni la recette ni sa relecture ne montrent ; et le refus dit les deux issues.
+ */
+function blocDeCopieFigee(chantier: Chantier, agentId: string, signature: string): WorkflowNode | undefined {
+  return [...chantier.precedents.values()].find((n) => n.type === 'agent' && String(n.data.agentId ?? '').trim() === agentId && signatureDe(n) !== signature);
+}
 
 /**
  * Compile une recette déjà lue (`lireRecette`). `precedent` : le graphe qu'elle remplace (le publié, ou le brouillon en
@@ -197,7 +236,10 @@ export function compilerRecette(entree: Etape, refs: ReferencesResolues, precede
 }
 
 function compilerAvec(entree: Etape, refs: ReferencesResolues, a: Appariement): Lu<WorkflowGraph> {
-  const chantier: Chantier = { nodes: [], edges: [], rang: 0, precedents: a.precedents, reprises: a.reprises, promis: a.promis, pris: new Set(a.interdits) };
+  const chantier: Chantier = {
+    nodes: [], edges: [], rang: 0, precedents: a.precedents, reprises: a.reprises, promis: a.promis, codes: a.codes, codesPris: a.codesPris,
+    pris: new Set(a.interdits),
+  };
   const r = compilerEtape(entree, 'entree', ['e'], 0, refs, chantier);
   if (!r.ok) return r;
   if (chantier.nodes.length > MAX_NODES) return refus('entree', `${MAX_NODES} blocs au plus une fois compilé`, 'invalid_body');
@@ -210,6 +252,14 @@ function compilerAvec(entree: Etape, refs: ReferencesResolues, a: Appariement): 
  * (`decompiler`, son empreinte à chaque chemin), pas encore promis : au même chemin d'abord (le chemin départage deux
  * sous-recettes égales), puis ailleurs, dans l'ordre de l'arbre. Les autres blocs gardent la règle du chemin. Un graphe
  * remplacé que la recette ne décrit pas ne lègue rien (l'écriture le refuse de toute façon, `remplacerScenario`).
+ *
+ * 🔴 LE CODE `nod_` DE TOUT BLOC SUIT AUSSI SA SOUS-RECETTE (relecture de la 7g-9). C'est l'adresse publique d'un bloc :
+ * un « Aller à » depuis un autre scénario, ou un `/v1/sends`, la vise. À la règle du chemin seule, réordonner deux familles
+ * d'une Condition (leurs suites ont pour chemin leur rang) échangeait les codes de leurs suites, et en insérer une
+ * au-dessus donnait à la nouvelle celui de l'ancienne première : le contact visé partait sur une autre branche. Un bloc
+ * codé lègue donc son code au bloc neuf de même type et même sous-recette, au même chemin d'abord, puis ailleurs ; un bloc
+ * repris le prend du bloc qu'il continue ; un code ne se donne qu'une fois, et un bloc retouché garde celui de son chemin
+ * s'il n'est parti nulle part ailleurs.
  */
 function apparier(precedent: WorkflowGraph, neuf: WorkflowGraph): Appariement {
   const avant = decompiler(precedent, true);
@@ -236,7 +286,28 @@ function apparier(precedent: WorkflowGraph, neuf: WorkflowGraph): Appariement {
       promis.add(trouve[1].id);
     }
   }
-  return { precedents: avant.chemins, reprises, promis, interdits: new Set(precedent.nodes.map((n) => n.id)) };
+  const codes = new Map<string, string>();
+  const codesPris = new Set<string>();
+  const donner = (c: string, a: WorkflowNode): void => {
+    const code = codeDe(a);
+    if (code === null) return;
+    codes.set(c, code);
+    codesPris.add(a.id);
+  };
+  for (const [c, r] of reprises) donner(c, r.avant);
+  const memeContenu = (a: WorkflowNode, cheminAvant: string, n: WorkflowNode, cheminNeuf: string): boolean =>
+    !codesPris.has(a.id) && codeDe(a) !== null && a.type === n.type
+    && avant.empreintes.get(cheminAvant) !== undefined && avant.empreintes.get(cheminAvant) === apres.empreintes.get(cheminNeuf);
+  for (const [c, n] of apres.chemins) {
+    const a = avant.chemins.get(c);
+    if (!codes.has(c) && a && memeContenu(a, c, n, c)) donner(c, a);
+  }
+  for (const [c, n] of apres.chemins) {
+    if (codes.has(c)) continue;
+    const trouve = [...avant.chemins].find(([ca, a]) => memeContenu(a, ca, n, c));
+    if (trouve) donner(c, trouve[1]);
+  }
+  return { precedents: avant.chemins, reprises, promis, codes, codesPris, interdits: new Set(precedent.nodes.map((n) => n.id)) };
 }
 
 function poser(
@@ -249,7 +320,9 @@ function poser(
   const meme = avant !== undefined && (reprise !== undefined || (avant.type === type && signatureDe(avant) === signature));
   const id = meme ? avant.id : idNeuf(chantier, chemin, type, signature);
   chantier.pris.add(id);
-  const code = avant?.type === type && typeof avant.data.code === 'string' && avant.data.code !== '' ? avant.data.code : null;
+  // Le code suit la sous-recette (`apparier`), sinon le chemin, s'il n'est pas déjà parti avec son contenu ailleurs.
+  const code = chantier.codes.get(cle(chemin))
+    ?? (avant?.type === type && !chantier.codesPris.has(avant.id) ? codeDe(avant) : null);
   // Un bloc déplacé reprend son id, pas sa place : elle est celle d'un autre étage de l'arbre.
   const garderPlace = meme && avant.position !== undefined && reprise?.memeChemin !== false;
   const position = garderPlace ? { x: avant.position.x, y: avant.position.y } : { x: profondeur * PAS_X, y: chantier.rang * PAS_Y };
@@ -276,20 +349,8 @@ function relier(chantier: Chantier, source: string, cible: string, handle?: stri
 function compilerEtape(e: Etape, chemin: string, cheminArbre: Chemin, profondeur: number, refs: ReferencesResolues, chantier: Chantier): Lu<string> {
   if ('humain' in e) return { ok: true, valeur: poser(chantier, cheminArbre, 'inbox', profondeur, {}) };
 
-  if ('agent' in e) {
-    const agent = refs.agents.get(e.agent.agent_id);
-    if (!agent || !agent.actif) return refus(`${chemin}.agent.agent_id`, 'aucun agent IA actif de cet espace ne porte cet identifiant (list_agents)', 'agent_unavailable');
-    const id = poser(chantier, cheminArbre, 'agent', profondeur, {
-      agentId: e.agent.agent_id, agentLabel: agent.label, sorties: agent.sorties.map((s) => ({ code: s.code, label: s.label })),
-    }, JSON.stringify([e.agent.agent_id, agent.sorties.map((s) => s.code)]));
-    // Comme le répondeur (`grapheDuRepondeur`) : chaque règle d'arrêt, l'escalade et le délai mènent à une fin
-    // silencieuse ; `echec`, `plafond` et `sans_source` restent sans arête et remontent à l'équipe.
-    const fin = poser(chantier, [...cheminArbre, 'fin'], 'action', profondeur + 1, { name: NOM_FIN });
-    const handles = new Set([...agent.sorties.map((s) => `sortie:${s.code}`), `sortie:${SORTIE_HUMAIN}`, SORTIE_TIMEOUT]);
-    for (const h of handles) relier(chantier, id, fin, h);
-    return { ok: true, valeur: id };
-  }
-
+  if ('agent' in e) return compilerAgent(e, chemin, cheminArbre, profondeur, refs, chantier);
+  if ('condition' in e) return compilerCondition(e, chemin, cheminArbre, profondeur, refs, chantier);
   if ('question' in e) return compilerQuestion(e, chemin, cheminArbre, profondeur, refs, chantier);
   if ('action' in e) return compilerAction(e, chemin, cheminArbre, profondeur, refs, chantier);
   if ('attente' in e) return compilerAttente(e, chemin, cheminArbre, profondeur, refs, chantier);
@@ -300,6 +361,187 @@ function compilerEtape(e: Etape, chemin: string, cheminArbre: Chemin, profondeur
   if ('fonction_js' in e) return compilerFonctionJs(e, chemin, cheminArbre, profondeur, refs, chantier);
   if ('template' in e) return compilerTemplate(e, chemin, cheminArbre, profondeur, refs, chantier);
   return compilerMessage(e, chemin, cheminArbre, profondeur, refs, chantier);
+}
+
+/** Le segment de chemin de la suite d'une sortie de la plateforme d'un agent IA (7g-9). */
+const SEGMENT_RESERVEE: Readonly<Record<(typeof SORTIES_RESERVEES_AGENT)[number]['cle'], string>> = {
+  si_humain: 'h', sans_reponse: 't', sans_source: 'z', si_plafond: 'p', si_echec: 'e',
+};
+
+/**
+ * Un agent IA : le bloc que la console pose (`agentId`, `agentLabel` et `sorties` recopiés de la fiche de l'agent). Sans
+ * `sorties` dans la recette, comme le répondeur (`grapheDuRepondeur`) et comme avant la 7g-9 : chaque règle d'arrêt,
+ * l'escalade et le délai mènent à une fin silencieuse, `echec`, `plafond` et `sans_source` restent sans arête et remontent
+ * à l'équipe. Avec `sorties` (7g-9), le câblage du panneau : chaque sortie donnée mène à sa suite (une règle d'arrêt de
+ * l'agent seulement), les autres à rien, et aucune fin n'est posée.
+ */
+function compilerAgent(e: EtapeAgent, chemin: string, cheminArbre: Chemin, profondeur: number, refs: ReferencesResolues, chantier: Chantier): Lu<string> {
+  const agent = refs.agents.get(e.agent.agent_id);
+  if (!agent || !agent.actif) return refus(`${chemin}.agent.agent_id`, 'aucun agent IA actif de cet espace ne porte cet identifiant (list_agents)', 'agent_unavailable');
+  const signature = JSON.stringify([e.agent.agent_id, agent.sorties.map((s) => s.code)]);
+  if (e.sorties === undefined) {
+    const fige = blocDeCopieFigee(chantier, e.agent.agent_id, signature);
+    if (fige) {
+      const liste = (codes: readonly unknown[]): string => (codes.length === 0 ? 'aucune' : codes.map((c) => `« ${String(c)} »`).join(', '));
+      return refus(
+        `${chemin}.agent`,
+        `les règles d’arrêt de l’agent « ${agent.label} » ont changé depuis que son bloc a été posé (le bloc : ${liste(codesDuBloc(fige))} ; l’agent : ${liste(agent.sorties.map((s) => s.code))}) : réécrit sans « sorties », le bloc relierait les règles actuelles à la fin du parcours et changerait d’identifiant (une règle qui passe aujourd’hui à l’équipe finirait en silence, un contact en conversation avec l’agent perdrait sa place). Donnez « sorties » (la suite de chaque sortie à suivre), ou mettez d’abord à jour les sorties du bloc dans la console (« Mettre à jour les sorties du bloc »)`,
+        'invalid_body',
+      );
+    }
+  }
+  const id = poser(chantier, cheminArbre, 'agent', profondeur, {
+    agentId: e.agent.agent_id, agentLabel: agent.label, sorties: agent.sorties.map((s) => ({ code: s.code, label: s.label })),
+  }, signature);
+  if (e.sorties === undefined) {
+    const fin = poser(chantier, [...cheminArbre, 'fin'], 'action', profondeur + 1, { name: NOM_FIN });
+    const handles = new Set([...agent.sorties.map((s) => `sortie:${s.code}`), `sortie:${SORTIE_HUMAIN}`, SORTIE_TIMEOUT]);
+    for (const h of handles) relier(chantier, id, fin, h);
+    return { ok: true, valeur: id };
+  }
+  for (const [i, s] of e.sorties.entries()) {
+    if (!agent.sorties.some((r) => r.code === s.code)) {
+      const regles = agent.sorties.length === 0 ? 'il n’en a aucune' : `ses règles sont ${agent.sorties.map((r) => `« ${r.code} »`).join(', ')}`;
+      return refus(`${chemin}.sorties[${i}].code`, `l’agent « ${agent.label} » n’a pas de règle d’arrêt « ${s.code} » : ${regles} (get_agent)`, 'invalid_body');
+    }
+    const suite = compilerEtape(s.suite, `${chemin}.sorties[${i}].suite`, [...cheminArbre, 'o', s.code], profondeur + 1, refs, chantier);
+    if (!suite.ok) return suite;
+    relier(chantier, id, suite.valeur, `sortie:${s.code}`);
+  }
+  for (const r of SORTIES_RESERVEES_AGENT) {
+    const etape = e[r.cle];
+    if (!etape) continue;
+    const suite = compilerEtape(etape, `${chemin}.${r.cle}`, [...cheminArbre, SEGMENT_RESERVEE[r.cle]], profondeur + 1, refs, chantier);
+    if (!suite.ok) return suite;
+    relier(chantier, id, suite.valeur, r.poignee);
+  }
+  return { ok: true, valeur: id };
+}
+
+/** Les opérateurs que le panneau propose sur un champ de ce type (`ClauseOperands`) ; une adresse web est un texte. */
+function operateursDuType(type: string): readonly string[] {
+  if (type === 'number') return OPERATEURS_NOMBRE;
+  if (type === 'boolean') return OPERATEURS_OUI_NON;
+  if (type === 'json') return OPERATEURS_JSON;
+  if (type === 'date' || type === 'datetime') return OPERATEURS_DATE;
+  return OPERATEURS_TEXTE;
+}
+
+/** Une condition de date, sur un champ ou sur le dernier message reçu : la forme que le panneau pose. */
+function clauseDeDate(kind: 'datetime' | 'dernier_message_recu', cle: string | null, c: Extract<ClauseCondition, { champ: string }>): Record<string, unknown> {
+  const base = { kind, ...(cle !== null ? { key: cle } : {}), op: c.operateur };
+  if (c.operateur === 'before' || c.operateur === 'after') return { ...base, value: c.valeur };
+  if (c.operateur === 'older_than' || c.operateur === 'newer_than') return { ...base, amount: c.duree!.valeur, unit: c.duree!.unite };
+  return base;
+}
+
+/** La forme sous laquelle le moteur compare un champ : en nombre, en date, ou en texte (oui ou non et JSON compris). */
+type FormeClause = 'nombre' | 'date' | 'texte';
+const formeDuType = (type: string): FormeClause => (type === 'number' ? 'nombre' : type === 'date' || type === 'datetime' ? 'date' : 'texte');
+const COMPARE: Readonly<Record<FormeClause, string>> = { nombre: 'en nombre', date: 'en date', texte: 'en texte' };
+
+/**
+ * Les formes que posait, par champ, une Condition remplacée (relecture de la 7g-9) : une clause `datetime` en date ; une
+ * clause « champ » en nombre si elle porte `valueType` ou un opérateur que le moteur ne lit qu'en nombre, sinon en texte.
+ * La dernière analyse n'en a pas : elle se lit toujours par la lecture des filtres d'analyse.
+ */
+function formesPosees(n: WorkflowNode): Map<string, Set<FormeClause>> {
+  const formes = new Map<string, Set<FormeClause>>();
+  for (const f of famillesDeCondition(n.data)) {
+    for (const brute of f.groupe.clauses as unknown[]) {
+      if (brute === null || typeof brute !== 'object') continue;
+      const c = brute as Record<string, unknown>;
+      const cle = typeof c.key === 'string' ? c.key : '';
+      if (cle === '' || (c.kind !== 'datetime' && c.kind !== 'field') || (c.kind === 'field' && estCleFiltrable(cle))) continue;
+      const op = String(c.op ?? '');
+      const enNombre = c.valueType === 'number' || ((OPERATEURS_NOMBRE as readonly string[]).includes(op) && !(OPERATEURS_TEXTE as readonly string[]).includes(op));
+      formes.set(cle, new Set([...(formes.get(cle) ?? []), c.kind === 'datetime' ? 'date' : enNombre ? 'nombre' : 'texte']));
+    }
+  }
+  return formes;
+}
+
+/**
+ * Une condition en clause du moteur (`src/workflow/conditions.ts`), comme le panneau la pose. 🔴 Un champ lu est un champ
+ * de l'espace (ou un attribut que le panneau propose) ; son type décide des opérateurs permis et de la forme posée.
+ * 🔴 `posees` : les formes de la Condition remplacée au même chemin (relecture de la 7g-9). La relecture d'une clause ne
+ * dit pas le type sous lequel elle a été posée ; recompilée au type ACTUEL d'un champ qui en a changé, `eq "018"` posé en
+ * nombre deviendrait une égalité de texte, et la fiche « 18 » changerait de branche. Une forme qui n'est plus celle du
+ * type actuel est refusée, jamais retypée en silence.
+ */
+function clauseDuMoteur(
+  c: ClauseCondition, chemin: string, refs: ReferencesResolues, posees: ReadonlyMap<string, ReadonlySet<FormeClause>>,
+): Lu<Record<string, unknown>> {
+  const ok = (valeur: Record<string, unknown>): Lu<Record<string, unknown>> => ({ ok: true, valeur });
+  if ('etiquette' in c) return ok({ kind: 'tag', op: c.operateur, tag: c.etiquette });
+  if ('jour' in c) return ok({ kind: 'weekday', op: c.jour, ...(c.jour === 'is_one_of' ? { days: c.jours } : {}) });
+  if ('heures_ouvrees' in c) return ok({ kind: 'business_hours', op: c.heures_ouvrees });
+  if ('heure' in c) return ok({ kind: 'time_of_day', op: c.operateur, time: c.heure });
+  if ('coordonnees' in c) return ok({ kind: 'identity', op: c.coordonnees });
+  // La dernière analyse : la clause « champ » que la rubrique du panneau pose, sa valeur toujours écrite (vide comprise).
+  if ('analyse' in c) return ok({ kind: 'field', key: c.analyse, op: c.operateur, value: c.valeur ?? '' });
+  if (c.champ === CHAMP_DERNIER_MESSAGE) return ok(clauseDeDate('dernier_message_recu', null, c));
+  if (c.champ === CHAMP_LANGUE) return ok({ kind: 'langue_detectee', op: c.operateur, ...(c.valeur !== undefined ? { value: c.valeur } : {}) });
+  if (c.champ === CHAMP_PAYS) return ok({ kind: 'pays', op: 'is_one_of', values: c.valeurs });
+  const attribut = (ATTRIBUTS_CONDITION as readonly string[]).includes(c.champ);
+  if (!attribut && !refs.champs.has(c.champ)) return refus(`${chemin}.champ`, `aucun champ « ${c.champ} » dans cet espace (list_fields)`, 'field_unknown');
+  if (!refs.typesChamps) return refus(`${chemin}.champ`, 'le type des champs de l’espace est inconnu : une condition sur un champ ne se juge pas', 'invalid_body');
+  const type = attribut ? 'text' : (refs.typesChamps.get(c.champ) ?? 'text');
+  const permis = operateursDuType(type);
+  if (!permis.includes(c.operateur)) {
+    return refus(`${chemin}.operateur`, `« ${c.operateur} » ne vaut pas pour le champ « ${c.champ} », de type ${type} : ${permis.join(', ')}`, 'invalid_body');
+  }
+  const forme = formeDuType(type);
+  const autre = [...(posees.get(c.champ) ?? [])].find((f) => f !== forme);
+  if (autre !== undefined) {
+    return refus(
+      `${chemin}.champ`,
+      `la condition remplacée comparait le champ « ${c.champ} » ${COMPARE[autre]}, et il est aujourd’hui de type ${type} : réécrite, elle le comparerait ${COMPARE[forme]}, et une fiche pourrait changer de branche. Reposez cette condition dans la console, au type actuel du champ`,
+      'invalid_body',
+    );
+  }
+  if (type === 'date' || type === 'datetime') return ok(clauseDeDate('datetime', c.champ, c));
+  if (type === 'number') {
+    if (c.valeur !== undefined && !Number.isFinite(Number(c.valeur))) return refus(`${chemin}.valeur`, `un nombre attendu : le champ « ${c.champ} » est un nombre`, 'invalid_body');
+    return ok({ kind: 'field', key: c.champ, op: c.operateur, ...(c.valeur !== undefined ? { value: c.valeur } : {}), valueType: 'number' });
+  }
+  return ok({ kind: 'field', key: c.champ, op: c.operateur, ...(c.valeur !== undefined ? { value: c.valeur } : {}) });
+}
+
+/**
+ * Une Condition (7g-9) : le bloc que la console pose (`ecrireFamilles`). Une seule famille sans nom s'écrit sous la forme
+ * d'avant les familles (`match`, `clauses`), sa sortie `true` ; sinon `familles`, chacune son code (la première `true`,
+ * les suivantes `f<rang>`, stables pour une recette donnée) et sa poignée (`poigneeDeFamille`), puis « Sinon » (`false`).
+ * Une condition ne retient aucun contact : son id suit la règle du chemin, et les suites de ses familles ont pour chemin
+ * leur rang (un bloc qui retient un contact s'apparie de toute façon par sa sous-recette, `apparier`).
+ */
+function compilerCondition(e: EtapeCondition, chemin: string, cheminArbre: Chemin, profondeur: number, refs: ReferencesResolues, chantier: Chantier): Lu<string> {
+  const familles: Array<{ code: string; nom: string; groupe: { match: 'all' | 'any'; clauses: Array<Record<string, unknown>> } }> = [];
+  const remplacee = chantier.precedents.get(cle(cheminArbre));
+  const posees = remplacee?.type === 'condition' ? formesPosees(remplacee) : new Map<string, Set<FormeClause>>();
+  for (const [i, f] of e.condition.entries()) {
+    const clauses: Array<Record<string, unknown>> = [];
+    for (const [j, c] of f.clauses.entries()) {
+      const r = clauseDuMoteur(c, `${chemin}.condition[${i}].clauses[${j}]`, refs, posees);
+      if (!r.ok) return r;
+      clauses.push(r.valeur);
+    }
+    familles.push({ code: i === 0 ? CODE_PREMIERE_FAMILLE : `f${i + 1}`, nom: f.nom ?? '', groupe: { match: f.combiner === 'any' ? 'any' : 'all', clauses } });
+  }
+  const seule = familles.length === 1 && familles[0]!.nom === '' ? familles[0]! : null;
+  const id = poser(chantier, cheminArbre, 'condition', profondeur, seule ? { match: seule.groupe.match, clauses: seule.groupe.clauses } : { familles });
+  for (const [i, f] of e.condition.entries()) {
+    if (!f.suite) continue;
+    const suite = compilerEtape(f.suite, `${chemin}.condition[${i}].suite`, [...cheminArbre, 'k', String(i)], profondeur + 1, refs, chantier);
+    if (!suite.ok) return suite;
+    relier(chantier, id, suite.valeur, poigneeDeFamille(familles[i]!.code));
+  }
+  if (e.sinon) {
+    const sinon = compilerEtape(e.sinon, `${chemin}.sinon`, [...cheminArbre, 'n'], profondeur + 1, refs, chantier);
+    if (!sinon.ok) return sinon;
+    relier(chantier, id, sinon.valeur, SORTIE_SINON);
+  }
+  return { ok: true, valeur: id };
 }
 
 /** La suite libre d'un bloc à sortie unique (`suite`, chemin `s`), quand la recette la donne ; rend l'id du bloc. */
@@ -757,20 +999,8 @@ function lireGraphe(g: WorkflowGraph, chemins: Map<string, WorkflowNode>, emprei
       return { ok: true, valeur: { humain: {} } };
     }
 
-    if (n.type === 'agent') {
-      const agentId = String(n.data.agentId ?? '').trim();
-      const cibles = new Set(aretes.map((a) => a.target));
-      if (agentId === '' || cibles.size > 1) return indescriptible('un agent IA dont les sorties mènent à des suites');
-      for (const c of cibles) {
-        const fin = parId.get(c);
-        if (!fin || fin.type !== 'action' || sousActions(fin.data).some((sa) => sa.actionKind !== undefined) || (sortantes.get(c) ?? []).length > 0 || vus.has(c)) {
-          return indescriptible('un agent IA dont les sorties mènent à des suites');
-        }
-        vus.add(c);
-        chemins.set(cle([...ici, 'fin']), fin);
-      }
-      return { ok: true, valeur: { agent: { agent_id: agentId } } };
-    }
+    if (n.type === 'agent') return lireAgentDuGraphe(n, aretes, ici);
+    if (n.type === 'condition') return lireConditionDuGraphe(n, aretes, ici);
 
     if (n.type === 'template') {
       const nom = String(n.data.templateName ?? '').trim();
@@ -1037,8 +1267,173 @@ function lireGraphe(g: WorkflowGraph, chemins: Map<string, WorkflowNode>, emprei
     return { ok: true, valeur: etape };
   };
 
+  /**
+   * Un agent IA relu (7g-9) : tel que la recette le compile, et rien d'autre. Ses sorties vers une seule fin silencieuse,
+   * exactement celles de la recette d'avant (ses règles d'arrêt, l'escalade, le délai), se relisent `{ agent }` ; sans fin,
+   * chaque sortie reliée se relit avec sa suite, sous `sorties` (même vide : une sortie non reliée ne mène nulle part).
+   * 🔴 Avant la 7g-9, un agent sans aucune arête, ou dont seules certaines sorties menaient à la fin, se relisait `{ agent }`
+   * et se recompilait avec TOUTES vers la fin : une règle qui passait à l'équipe finissait en silence. Il ne se relit plus
+   * qu'à l'identique.
+   */
+  const lireAgentDuGraphe = (n: WorkflowNode, aretes: WorkflowEdge[], ici: Chemin): Lu<Etape> => {
+    const agentId = String(n.data.agentId ?? '').trim();
+    if (agentId === '') return indescriptible('un agent IA sans agent choisi');
+    // Les règles d'arrêt recopiées dans le bloc, celles que son panneau dessine (`sortiesDuBloc`) ; une règle au code d'une
+    // sortie de la plateforme partage sa poignée, et se lit par elle.
+    const regles = [...new Set((Array.isArray(n.data.sorties) ? n.data.sorties as Array<{ code?: unknown }> : []).map((s) => String(s?.code ?? '').trim()).filter((c) => c !== ''))];
+    const poignees = new Set([...regles.map((c) => `sortie:${c}`), ...SORTIES_RESERVEES_AGENT.map((r) => r.poignee)]);
+    // Une suite libre n'est pas qu'un dessin : `advance` y envoie toute sortie non reliée. La recette ne la dit pas.
+    if (aretes.some((a) => a.sourceHandle === undefined || !poignees.has(a.sourceHandle))) return indescriptible('une sortie d’agent IA inconnue, ou une suite libre sur un agent');
+    const estFin = (id: string): boolean => {
+      const b = parId.get(id);
+      return b !== undefined && b.type === 'action' && !sousActions(b.data).some((sa) => sa.actionKind !== undefined) && (sortantes.get(id) ?? []).length === 0;
+    };
+    if (aretes.some((a) => estFin(a.target))) {
+      const fins = new Set(aretes.map((a) => a.target));
+      const attendues = new Set([...regles.map((c) => `sortie:${c}`), `sortie:${SORTIE_HUMAIN}`, SORTIE_TIMEOUT]);
+      const reliees = new Set(aretes.map((a) => a.sourceHandle!));
+      if (fins.size !== 1 || reliees.size !== attendues.size || [...attendues].some((h) => !reliees.has(h))) {
+        return indescriptible('un agent IA dont les sorties mêlent la fin du parcours et des suites, ou finissent autrement que la recette ne l’écrit');
+      }
+      const fin = [...fins][0]!;
+      if (vus.has(fin)) return indescriptible('deux branches mènent au même bloc');
+      vus.add(fin);
+      chemins.set(cle([...ici, 'fin']), parId.get(fin)!);
+      return { ok: true, valeur: { agent: { agent_id: agentId } } };
+    }
+    const etape: EtapeAgent = { agent: { agent_id: agentId }, sorties: [] };
+    for (const code of regles) {
+      if (SORTIES_RESERVEES_AGENT.some((r) => r.code === code)) continue;
+      const a = aretes.find((x) => x.sourceHandle === `sortie:${code}`);
+      if (!a) continue;
+      const suite = lire(a.target, [...ici, 'o', code]);
+      if (!suite.ok) return suite;
+      etape.sorties!.push({ code, suite: suite.valeur });
+    }
+    for (const r of SORTIES_RESERVEES_AGENT) {
+      const a = aretes.find((x) => x.sourceHandle === r.poignee);
+      if (!a) continue;
+      const suite = lire(a.target, [...ici, SEGMENT_RESERVEE[r.cle]]);
+      if (!suite.ok) return suite;
+      etape[r.cle] = suite.valeur;
+    }
+    return { ok: true, valeur: etape };
+  };
+
+  /**
+   * Une Condition relue (7g-9) : ses familles telles que le moteur les lit (`famillesDeCondition`), chacune avec la suite de
+   * sa poignée, puis « Sinon ». Ce que le moteur écarte (une famille au-delà de dix ou au code illisible), une sortie qu'il
+   * ne prend pas, une condition que la recette ne dit pas (le consentement) restent à la console.
+   */
+  const lireConditionDuGraphe = (n: WorkflowNode, aretes: WorkflowEdge[], ici: Chemin): Lu<Etape> => {
+    const familles = famillesDeCondition(n.data);
+    if (Array.isArray(n.data.familles) && familles.length !== n.data.familles.length) return indescriptible('une famille de condition que le moteur écarte (au-delà de dix, ou d’un code illisible)');
+    if (familles.length === 0) return indescriptible('une condition sans famille');
+    const sorties = sortiesDeCondition(n);
+    if (aretes.some((a) => a.sourceHandle === undefined || !sorties.includes(a.sourceHandle))) return indescriptible('une sortie de condition inconnue, ou une suite libre sur une condition');
+    const etape: EtapeCondition = { condition: [] };
+    for (const [i, f] of familles.entries()) {
+      if (f.groupe.clauses.length > CLAUSES_FAMILLE_MAX) return indescriptible(`une famille de plus de ${CLAUSES_FAMILLE_MAX} conditions`);
+      const famille: FamilleCondition = { ...(f.nom !== '' ? { nom: f.nom } : {}), ...(f.groupe.match === 'any' ? { combiner: 'any' as const } : {}), clauses: [] };
+      for (const brute of f.groupe.clauses as unknown[]) {
+        const c = clauseDeRecette(brute);
+        if (typeof c === 'string') return indescriptible(c);
+        famille.clauses.push(c);
+      }
+      const a = aretes.find((x) => x.sourceHandle === poigneeDeFamille(f.code));
+      if (a) {
+        const suite = lire(a.target, [...ici, 'k', String(i)]);
+        if (!suite.ok) return suite;
+        famille.suite = suite.valeur;
+      }
+      etape.condition.push(famille);
+    }
+    const sinon = aretes.find((x) => x.sourceHandle === SORTIE_SINON);
+    if (sinon) {
+      const suite = lire(sinon.target, [...ici, 'n']);
+      if (!suite.ok) return suite;
+      etape.sinon = suite.valeur;
+    }
+    return { ok: true, valeur: etape };
+  };
+
   const r = lire(entree.id, ['e']);
   if (!r.ok) return r;
   if (vus.size !== g.nodes.length) return indescriptible('un bloc que l’entrée n’atteint pas');
   return r;
+}
+
+/**
+ * Une clause du moteur en condition de recette (7g-9), ou la raison de ne pas savoir la dire. Lue comme le moteur la lit
+ * (`evaluateClause`) : une valeur qui n'est pas un texte n'est jamais vraie, une date « maintenant » s'écrit `now` ou se
+ * tait. Ce que la recette refuse ensuite (une valeur vide, une date qui n'existe pas) se juge à la relecture (`relueValide`).
+ */
+function clauseDeRecette(brute: unknown): ClauseCondition | string {
+  if (brute === null || typeof brute !== 'object' || Array.isArray(brute)) return 'une condition illisible';
+  const c = brute as Record<string, unknown>;
+  const op = typeof c.op === 'string' ? c.op : '';
+  const texte = (v: unknown): string | null => (typeof v === 'string' ? v : null);
+  const sansValeur = op === 'empty' || op === 'not_empty' || op === 'is_true' || op === 'is_false';
+  /** Une condition de date : `now` (ou rien) pour l'instant du passage, une date écrite, une durée en minutes par défaut. */
+  const date = (champ: string): ClauseCondition | string => {
+    if (op === 'before' || op === 'after') {
+      if (c.value === undefined || c.value === '' || c.value === 'now') return { champ, operateur: op, valeur: 'now' };
+      const v = texte(c.value);
+      return v === null ? 'une date de condition illisible' : { champ, operateur: op, valeur: v };
+    }
+    if (op === 'older_than' || op === 'newer_than') {
+      const valeur = Number(c.amount);
+      const unite = c.unit === undefined ? 'minutes' : c.unit;
+      if (!Number.isInteger(valeur) || (unite !== 'minutes' && unite !== 'hours' && unite !== 'days')) return 'une durée de condition illisible';
+      return { champ, operateur: op, duree: { valeur, unite } };
+    }
+    return op === 'empty' || op === 'not_empty' ? { champ, operateur: op } : `une condition de date « ${op} »`;
+  };
+  switch (c.kind) {
+    case 'optin': return 'une condition sur le consentement, qui reste à la console : le consentement n’entre jamais dans une recette';
+    case 'tag': {
+      const tag = texte(c.tag);
+      return tag === null || (op !== 'has' && op !== 'not_has') ? 'une condition d’étiquette illisible' : { etiquette: tag, operateur: op };
+    }
+    case 'weekday': {
+      if (op === 'is_weekday' || op === 'is_weekend') return { jour: op };
+      if (op !== 'is_one_of' || !Array.isArray(c.days)) return 'une condition de jour illisible';
+      return { jour: op, jours: c.days as number[] };
+    }
+    case 'business_hours': return op === 'within' || op === 'outside' ? { heures_ouvrees: op } : 'une condition d’heures ouvrées illisible';
+    case 'time_of_day': {
+      const heure = texte(c.time);
+      return heure === null || (op !== 'before' && op !== 'after') ? 'une condition d’heure illisible' : { heure, operateur: op };
+    }
+    case 'identity': return op === 'has_phone' || op === 'has_email' || op === 'has_bsuid' ? { coordonnees: op } : 'une condition de coordonnées illisible';
+    case 'datetime': {
+      const cle = texte(c.key);
+      return cle === null || cle.trim() === '' ? 'une condition de date sans champ' : date(cle);
+    }
+    case 'dernier_message_recu': return date(CHAMP_DERNIER_MESSAGE);
+    case 'langue_detectee': {
+      if (op === 'empty' || op === 'not_empty') return { champ: CHAMP_LANGUE, operateur: op };
+      const v = texte(c.value);
+      return v === null || (op !== 'is' && op !== 'is_not') ? 'une condition de langue illisible' : { champ: CHAMP_LANGUE, operateur: op, valeur: v };
+    }
+    case 'pays': return op === 'is_one_of' && Array.isArray(c.values) ? { champ: CHAMP_PAYS, operateur: op, valeurs: c.values as string[] } : 'une condition de pays illisible';
+    case 'field': {
+      const cle = texte(c.key);
+      if (cle === null || cle.trim() === '') return 'une condition sur un champ sans champ';
+      // La dernière analyse : lue par la même lecture que le moteur, sa valeur rendue est la sienne.
+      if (estCleFiltrable(cle)) {
+        const f = lireFiltreFiche(cle, op, c.value ?? '');
+        if (!f.ok) return `une condition sur la dernière analyse illisible (${f.raison})`;
+        return { analyse: f.filtre.cle, operateur: f.filtre.op, ...(f.filtre.valeur !== '' ? { valeur: f.filtre.valeur } : {}) };
+      }
+      // Un nombre se compare en nombre (`valueType`) : ses opérateurs sont ceux du panneau pour un champ nombre. Un opérateur
+      // de date n'est jamais vrai sur une clause « champ » (le panneau pose `datetime`) : recompilé, il deviendrait vrai.
+      if (c.valueType === 'number' && !(OPERATEURS_NOMBRE as readonly string[]).includes(op)) return `une condition « ${op} » sur un nombre`;
+      if (op === 'before' || op === 'after' || op === 'older_than' || op === 'newer_than') return `une condition de date « ${op} » posée sur un champ`;
+      if (sansValeur) return { champ: cle, operateur: op };
+      const v = texte(c.value ?? '');
+      return v === null ? 'une valeur de condition qui n’est pas un texte' : { champ: cle, operateur: op, valeur: v };
+    }
+    default: return `une condition « ${String(c.kind)} »`;
+  }
 }

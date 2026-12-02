@@ -5,6 +5,144 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-02 : CSM virtuel, lot I (B10, livraison 7g-9) : la recette dit la condition et les suites des sorties d'un agent IA
+
+Plan : `docs/superpowers/plans/2026-11-26-csm-lot1-i-reste-du-lot.md`, livraison 7, paragraphe « Pour 7g-9 ». Le cadrage de
+la 7g et la décision de Julien, Q1 (a) : la recette en trois temps, les blocs utiles (7g-7), l'e-mail, l'appel API et la
+fonction JS (7g-8), puis la condition et les sorties d'agent (7g-9), le dernier. Écrite sur la tête d'origin `77d37eed9`
+(la 7g-7, les fiches, l'agent IA et les segments) plus la 7g-8 relue et intégrée, en même temps que les lots des lectures
+(8b) et des écritures de l'Inbox (8c-2), chacun dans sa copie.
+
+**La décision.** La recette, contrat public de `/v1/scenarios` et des outils de scénario, apprend deux choses, dans les deux
+sens et sous la forme exacte de leur panneau. La Condition (`condition`) : de 1 à 10 familles (le moteur tronque au-delà),
+testées de haut en bas, la PREMIÈRE vraie suivie, sinon `sinon` ; chacune son nom facultatif (40 caractères, la borne du
+champ de saisie, rogné), ses conditions combinées en `all` (le défaut, qui ne s'écrit pas) ou en `any`, 20 au plus, et sa
+suite facultative (sans suite, le parcours s'arrête là, comme dans la console). Une condition dit de quoi elle parle par une
+seule clé : `champ` (un champ de l'espace, `name`, `phone` ou `bsuid`, avec les opérateurs que le panneau propose pour son
+type : texte et adresse web, nombre, oui ou non, JSON, date ; ou un champ système, `systeme:dernier_message_recu`,
+`systeme:langue_detectee`, `systeme:pays`, la valeur que le panneau donne à son menu), `analyse` (la dernière analyse, lue
+et ramenée par la lecture des filtres d'analyse, `lireFiltreFiche`), `etiquette`, `jour`, `heures_ouvrees`, `heure`,
+`coordonnees`. Les opérateurs sont ceux du moteur. Une valeur se compare telle qu'écrite (le moteur ne la rogne pas) et
+n'est jamais vide (vide, le moteur ne contraint rien : tout le monde passerait) ; une date est `now` ou `AAAA-MM-JJTHH:MM`
+(le champ du panneau) et existe au calendrier ; une durée va de 1 à 3 650 jours (la borne de l'ancienneté d'une analyse,
+tenue par un test). Compilée, une famille seule et sans nom prend la forme d'avant les familles (`match`, `clauses`, sortie
+`true`), comme `ecrireFamilles` ; sinon `familles`, la première de code `true`, les suivantes `f<rang>`, chacune sortant
+par sa poignée (`poigneeDeFamille`), « Sinon » par `false`. Un nombre se compare en nombre (`valueType`), une date est une
+clause `datetime`. Les suites des sorties d'un agent IA : sans aucune clé de sortie, l'agent se compile et se relit comme
+avant (ses règles d'arrêt, l'escalade et le délai vers une fin silencieuse, les pannes à l'équipe) ; avec `sorties` (les
+règles d'arrêt suivies, chacune une fois, même aucune), le câblage est celui de la console : chaque règle donnée,
+`si_humain`, `sans_reponse`, `sans_source`, `si_plafond` et `si_echec` mènent à leur suite, et une sortie non donnée ne
+mène nulle part (l'équipe la reprend ; l'escalade de l'agent après un transfert ; le répondeur après « pas de réponse »).
+Une sortie de la plateforme ne se donne qu'avec `sorties`, pour qu'on ne croie pas garder les fins silencieuses d'avant en
+n'en donnant qu'une ; une règle au code d'une sortie de la plateforme (même poignée) se suit par la clé réservée.
+
+**Les invariants, et ce qui les tient.** 🔴 Le consentement n'entre jamais dans une recette : une condition sur lui est
+refusée en clair à l'écriture, et un scénario de la console qui en porte une reste à la console, la raison dite. 🔴 Une
+condition ne lit qu'un champ de l'espace (`field_unknown`, `wa_id` compris, que le panneau ne propose pas), avec un
+opérateur que le panneau propose pour son type : les types viennent des champs de l'espace (`typesChamps`, lus avec eux) ;
+sans eux, une condition sur un champ est refusée, jamais devinée. Un agent n'est qu'un agent actif de l'espace, une règle
+suivie qu'une règle de CET agent. 🔴 Le contrat ne fait qu'ajouter : le contrat OpenAPI régénéré, comparé champ par champ à
+la base, ne change que 10 descriptions (8 de `suite`, 2 de `agent`, sur POST et PUT), tout le reste s'ajoute (aucun
+`required` ni aucune valeur d'énumération retirés) ;
+l'empreinte de l'agent d'avant (figée par la 7g-7) ne bouge pas, et quatre recettes neuves ont la leur, figée. 🔴 Un agent
+de la console dont les sorties ne menaient pas TOUTES à la fin silencieuse (aucune flèche, ou une partie seulement) se
+relisait `{ agent }`, et se recompilait avec toutes vers la fin : une règle qui passait à l'équipe se mettait à finir en
+silence. Il se relit désormais à l'identique (`sorties`), ou
+reste à la console (une suite libre, qu'`advance` donne à toute sortie non reliée ; une fin mêlée à des suites). Son
+empreinte change donc, une fois : seul un brouillon d'un scénario de la console est concerné (un scénario de l'API est
+compilé par la recette, et sa fin est exacte). 🔴 Les suites des familles, de `sinon` et des sorties d'un agent entrent
+dans `sousEtapes` : un e-mail ou un appel posé dessous reste soumis au clic et à la fonction de l'offre de la 7g-8 (un
+test le prouve au service). Une Condition ne retient aucun contact : son id suit son chemin, les suites de ses familles
+ont pour chemin leur rang (leur code `nod_`, lui, suit leur sous-recette : voir la relecture), et l'appariement par
+sous-recette de la 7g-7 garde l'id d'une Attente quand une famille s'insère ou change d'ordre, et celui d'un agent et de
+ses suites quand une étape s'insère au-dessus (deux tests).
+
+**Ce qui a changé ailleurs.** Le service des scénarios passe aux références le type de chaque champ qu'il lit déjà
+(`typesChamps`, un champ du socle pas encore écrit étant un texte) : aucun câblage neuf. La simulation joue la Condition
+sur la fiche fictive, par la marche de la production ; elle ne joue jamais un agent : elle le nomme (`non_joue`), liste
+ses sorties (`attente.reponse.sorties_agent`), et suit celle que dit la réponse fictive neuve `sortie_agent` (ou
+`sans_reponse`, son délai), comme `sortirDuBlocAgent` puis `advance` (une sortie non reliée prend la suite libre, sinon
+l'équipe ; après la suite d'un transfert à un humain, l'équipe, que l'escalade atteint) ; sans elle, elle s'arrête à
+l'agent (`agent_ia`), comme avant ; une règle d'arrêt, `humain` ou `sans_source` font repartir la fenêtre de 24 h (l'agent
+a conversé avec le contact), pas `echec` ni `plafond`, qui peuvent tomber avant tout échange. Dans `src/mcp/outils-scenarios.ts`, où le lot 8b travaille, ne bougent que
+l'import des bornes de la recette, la forme (3) et la forme neuve (13) de `FORME_ETAPE`, la lecture de `sortie_agent` et
+la description et le schéma de `simulate_scenario`. La page Scénarios de la documentation de l'API dit les treize formes,
+d'où se régénèrent ses deux Markdown et `llms-full` ; le catalogue des outils de la console nomme les conditions et les
+sorties d'agent (d'où les deux pages Shopify de la vitrine, qui le reprennent) ; le contrat du SDK est régénéré. Les trois
+routes des scénarios restent `enPartie`, leur `reste` (`RECETTE_RESTE`) réduit à l'éditeur (dont la condition sur le
+consentement) et au lot 7.
+
+**La relecture indépendante** n'a trouvé aucun 🔴 causé par la livraison, mais deux 🔴 DÉJÀ EN PRODUCTION dans son
+périmètre, corrigés avant le déploiement, et quatre 🟡, corrigés aussi. 🔴 R1, la copie FIGÉE des règles d'un agent : le
+bloc garde la copie des règles d'arrêt prise quand l'agent a été choisi (la console le signale : « Les règles d'arrêt de
+cet agent ont changé »), la relecture « à l'identique » s'y jugeait, et la compilation reliait les règles ACTUELLES de la
+fiche. Claude crée un scénario `{ agent }` (la règle `devis`), le client ajoute `rdv` à l'agent (non reliée, elle passe à
+l'équipe), Claude retouche le scénario : relu `{ agent }`, recompilé, `rdv` finissait en silence, et l'id du bloc changeait
+(sa signature), donc les contacts en conversation avec l'agent perdaient leur place. Décision, à confirmer : la réécriture
+de `{ agent }` est REFUSÉE (`invalid_body`, au chemin de l'agent) dès qu'un bloc du graphe remplacé porte cet agent sous une
+autre copie que sa fiche (`blocDeCopieFigee`, sur la signature), au même chemin ou ailleurs (une étape insérée au-dessus
+déplace le bloc, et le même dommage passait par là) ; le refus dit les deux issues : donner `sorties`, ou « Mettre à jour
+les sorties du bloc » dans la console, qui garde l'id. Préférée à une compilation sur la copie figée, qui aurait gardé l'id
+mais fait dépendre `{ agent }` d'une copie que ni la recette ni sa relecture ne montrent (Claude y lit les règles
+actuelles vers la fin), et ne tenait qu'au même chemin. 🔴 R2, la sortie `humain` RELIÉE quand l'agent de Meta est le
+répondeur de l'espace (`src/workflow/executor.ts`, que la livraison ne touchait pas, mais auquel elle ouvre un moyen de
+plus : `si_humain` vers une suite ; au backlog en 🟡 depuis le 2026-11-25) : une suite qui n'attend rien (la « Fin du
+parcours » de `{ agent }`, une étiquette, un message) finissait en `done`, et `advance` rendait le fil à l'agent de Meta
+AVANT l'escalade de l'agent, dont la bascule `only: ['app_workflow']` rendait `false` : le tour concluait `main_perdue`, le
+contact qui demandait un humain ne recevait rien, n'entrait pas dans « À traiter », et l'agent de Meta reprenait. `advance`
+ne rend plus jamais la main après une sortie `humain`, reliée ou non (`sortieVersHumain`), sur ses trois chemins de fin : la
+suite terminée, la suite dont l'envoi est refusé faute d'accord marketing, le parcours d'événement qui n'est plus voulu (le
+chemin non relié le faisait déjà). Rien d'autre ne change : seul `sortirDuBlocAgent` porte ce bouton (Meta ne renvoie que
+les identifiants que nous posons, `btn:`, `row:`, `card:`), sans l'agent de Meta ces appels ne faisaient rien (aucun
+message à confier : c'est un bouton), et toute autre sortie rend la main comme avant, ce que les tests gardent. ⚠️ Une
+règle d'arrêt nommée `humain` (rien ne réserve ce code, `todo.md`) prend la même poignée : reliée, sa suite ne rend plus
+le fil sur-le-champ, la remise ou le balayage le rendent à l'agent de Meta au message suivant. Les 🟡 : le code `nod_` de
+tout bloc suit sa sous-recette, puis son chemin, et ne se donne qu'une fois (`apparier`) : réordonner deux familles
+échangeait les codes de leurs suites, en insérer une au-dessus donnait à la neuve celui de l'ancienne première, et un
+« Aller à » d'un autre scénario ou un `/v1/sends` qui visait ce code partait sur une autre branche ; une branche renommée
+garde désormais le code de sa suite inchangée (le test de `workflow-recette-graphe` qui figeait le contraire est mis à
+jour). Une clause posée quand le champ avait un autre type (en nombre, en date, en texte, lue sur la Condition remplacée
+au même chemin) est refusée à la réécriture au lieu d'être retypée (`eq "018"` posé en nombre : la fiche « 18 » aurait
+changé de branche). La simulation dit l'équipe, raison à l'appui, après la suite d'un transfert à un humain (terminée, en
+attente d'une réponse ou d'une Attente), et la fenêtre de 24 h n'y repart plus après une sortie `echec` ou `plafond` ; son
+test de parité lit désormais la fenêtre d'une horloge (l'échéance de chaque reprise, le dernier message du contact), plus
+d'un faux constant qui disait d'avance ce que la simulation devait trouver. Enfin, le contrat change 10 descriptions, non
+19 comme les textes le disaient.
+
+Preuves : 94 mutations nommées, toutes rouges, chaque fichier restauré et son md5 vérifié, l'arbre entier comparé avant et
+après (`pglite-banc/mutations-b10g9.mjs`, qui ne mute que lancé directement) : une par garde de la lecture (familles, noms,
+valeurs vides, dates, durées, pays, langue, champ système, analyse, étiquette, jours, heure, sorties d'agent), par
+décision de la compilation (champ de l'espace, opérateur du type, forme posée, codes et poignées des familles, règle de
+CET agent, fin d'avant), de la relecture (fin exacte, suite libre, famille écartée, sortie inconnue, consentement, valeurs
+que le moteur ne lit pas), du service (les types des champs) et de la simulation (agent nommé, arrêt sans sortie, délai,
+suite libre, équipe, fenêtre), et par texte tenu par un test ; dont 16 de la relecture (« relecture : ») : les trois
+chemins de fin de la sortie `humain` et leur garde commune (R2), le refus de la copie figée, sa recherche hors du même
+chemin et son texte (R1), le code qui suit la sous-recette, sa recherche ailleurs et son unicité, la forme posée d'une
+clause (une date, un nombre sans `valueType`), l'équipe après la suite d'un transfert (terminée ou en attente) et la
+fenêtre après une panne. Chaque 🔴 a son test vu rouge sur le code d'avant (la mutation qui retire le correctif : la fin de
+la suite, le modèle refusé et le parcours d'événement qui rendent la main ; le refus de la copie figée retiré, ou limité au
+même chemin), vert après. Au premier passage du lot, 77 rouges et un vert : la borne des conditions (20) manquait au texte
+de `create_scenario` sans qu'un test le voie, 20 y étant déjà annoncé pour d'autres bornes ; le test exige désormais
+chaque borne à sa place, et la mutation est rouge. La parité de la simulation joue l'exécuteur réel sur trois Conditions
+(première famille, OU, « Sinon ») et sur les sorties d'un agent (une règle, le délai, l'échec, une règle sans suite, l'agent
+d'avant, la suite libre d'un agent de la console, la fenêtre qui repart après une règle et ne repart pas après une panne,
+lue d'une horloge) ; le transfert, relié ou non, se dit à part (l'exécuteur s'arrête, l'escalade de l'agent, hors de lui,
+passe le fil). Dans la copie de travail, avant la relecture : typecheck et lint de la racine et de la console,
+l'auto-attaque (2 478 sondes, aucune trouvaille), la suite racine entière (1 166 fichiers, 20 618 tests verts ; 4 rouges par le délai de 5 s, sur une machine
+chargée de 65 processus node : `api-usage-guard`, vert trois fois sur trois seul, `mcp-agent`, vert deux fois sur trois
+seul, et `mcp-fiches-import`, dont le test d'import met 4,2 s seul sur cette machine, autant sur la copie de base mesurée en
+alternance (4,18 s contre 4,19 s) : aucun fichier du lot ne les concerne), celle de la console (123 fichiers, 1 423 tests),
+et la régénération (`sdk:contrat`, `doc:md` et `vitrine:cas` changent ce qu'ils doivent : le contrat, la page Scénarios et
+`llms-full`, le catalogue MCP et les deux pages Shopify qui le reprennent ; `vitrine:anglais`, `plugin:generer` et
+`vitrine:aide` ne changent rien). Après les correctifs de la relecture, qui ne touchent que `recette-graphe.ts`,
+`simulation.ts`, `executor.ts` et leurs tests : typecheck et lint de la racine, l'auto-attaque (2 478 sondes, aucune
+trouvaille), les suites du lot et de ses voisins (la recette, les scénarios, la simulation, l'exécuteur et tout ce qui
+l'importe, la mise en ligne, la parité, le contrat : 116 fichiers, 2 647 tests verts), et la régénération, qui ne change
+plus rien. Le contrat OpenAPI régénéré, comparé champ par champ à la base : 10 descriptions changées (8 de `suite`, 2 de
+`agent`, sur POST et PUT), rien de retiré. Aucune migration. L'essai réel suit le déploiement, sur la SANDBOX, avec
+celui de R2 : l'agent de Meta en répondeur, l'agent IA passe la main par une sortie `humain` reliée à une étiquette, et la
+conversation arrive dans « À traiter ».
+
 ## 2026-12-02 : CSM virtuel, lot I (B10, livraison 8b) : ce que les écrans filtrent, les lectures de Claude le filtrent aussi
 
 Plan : `docs/superpowers/plans/2026-11-26-csm-lot1-i-reste-du-lot.md`, livraison 8, paragraphe « Pour 8b ». Les douze

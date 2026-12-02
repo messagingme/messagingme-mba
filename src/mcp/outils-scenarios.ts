@@ -27,6 +27,9 @@ import {
   MAX_BOUTONS_TEMPLATE, MAX_FICHIERS_RECETTE, MAX_TEXTE_BOUTON_TEMPLATE, NOM_SCENARIO_MAX, OPERATIONS_MAX, PROFONDEUR_MAX_RECETTE,
   REMPLIR_AVEC, SECONDES_ATTENTE_MAX, TEXTE_FORMULAIRE_MAX, TEXTE_QUESTION_MAX, TITRE_LIGNE_MAX, UNITES_ATTENTE, UNITES_ECHEANCE,
   VALEUR_CHAMP_RECETTE_MAX,
+  AIDE_ANALYSE_CONDITION, CHAMP_DERNIER_MESSAGE, CHAMP_LANGUE, CHAMP_PAYS, CLAUSES_FAMILLE_MAX, DUREE_CONDITION_MAX_JOURS, FAMILLES_CONDITION_MAX,
+  NOM_FAMILLE_MAX, OPERATEURS_DATE, OPERATEURS_JSON, OPERATEURS_LANGUE, OPERATEURS_NOMBRE, OPERATEURS_OUI_NON, OPERATEURS_TEXTE,
+  PAYS_CONDITION_MAX, SORTIES_AGENT_MAX,
 } from '../workflow/recette';
 import {
   creerScenario, lireScenario, remplacerScenario, supprimerScenario, type DepsScenariosApi, type ResultatScenario,
@@ -113,8 +116,15 @@ const FORME_ETAPE = 'A step is an object with EXACTLY ONE of these forms. '
   + `read at each send and checked once now. "reponses": up to ${MAX_REPONSES_RAPIDES} quick replies { "texte", "suite" }, `
   + `${MAX_TEXTE_REPONSE_RAPIDE} characters each, distinct, in the order the contact sees them; with them, "autre_reponse" is `
   + 'the step when the contact writes. Without quick replies the message does not wait: "suite" is the next step. '
-  + '(3) { "agent": { "agent_id" } }: an active AI agent of the workspace (list_agents) takes the conversation; it ends the '
-  + 'scenario. (4) { "humain": {} }: the conversation goes to the team (To handle); it ends the scenario. '
+  + '(3) { "agent": { "agent_id" }, "sorties"?, "si_humain"?, "sans_reponse"?, "sans_source"?, "si_plafond"?, "si_echec"? }: an '
+  + 'active AI agent of the workspace (list_agents) holds the conversation and leaves it through one of its outputs. Without '
+  + 'any output key, its stop rules, the hand-over to a human and no reply end the scenario, and no source, the cap and a '
+  + `failure go to the team. "sorties": the stop rules followed (get_agent), each once as { "code", "suite" }, ${SORTIES_AGENT_MAX} `
+  + 'at most; given, even empty, the outputs are wired as in the console: "si_humain" (it handed over to a human), '
+  + '"sans_reponse" (no reply within the agent\'s delay), "sans_source" (no source to answer), "si_plafond" (turns, tool calls '
+  + 'or budget exhausted), "si_echec" (the model or a send failed) each lead to their step, and an output not given leads '
+  + 'nowhere: the team takes over (after a hand-over, through the agent\'s own escalation; after no reply, the workspace\'s '
+  + 'responder). (4) { "humain": {} }: the conversation goes to the team (To handle); it ends the scenario. '
   + '(5) { "question": { "texte", "champ"?, "bouton"?, "ranger_choix"?, "sans_reponse_apres"? }, "menu"?, "autre_reponse"?, '
   + `"suite"?, "sans_reponse"? }: asks the contact and waits for the answer. "texte": ${TEXTE_QUESTION_MAX} characters. "champ": a `
   + 'field key (list_fields) that stores the written answer. "menu": a WhatsApp list of up to '
@@ -161,6 +171,21 @@ const FORME_ETAPE = 'A step is an object with EXACTLY ONE of these forms. '
   + `{ "fonction_js": { "code", "source", "champ" }, "suite"? }: "code" (${CODE_JS_MAX} characters) is the body of a function that `
   + `receives the value of "source" (a field, or "${SOURCE_MAINTENANT}" for the date and time of the passage) and returns the result, `
   + 'stored in "champ"; a failure empties it. test_js_function tries the code. '
+  + `(13) { "condition": [groups], "sinon"? }: tests 1 to ${FAMILLES_CONDITION_MAX} groups top to bottom, at once: the contact takes `
+  + `the FIRST true one, otherwise "sinon". A group: { "nom"? (${NOM_FAMILLE_MAX} characters, shown on its output; absent: the `
+  + 'default name of the console), "combiner"?: "all" (default: every condition is true) or "any" (at least one), "clauses": up to '
+  + `${CLAUSES_FAMILLE_MAX} conditions, "suite"? }; a group or "sinon" without a step ends the scenario there. A condition is EXACTLY `
+  + 'one of: { "champ": a field key (list_fields) or name, phone, bsuid, "operateur", "valeur"? }, the operators of its type as in '
+  + `the console: text ${OPERATEURS_TEXTE.join(', ')}; number ${OPERATEURS_NOMBRE.join(', ')}; yes/no ${OPERATEURS_OUI_NON.join(', ')}; `
+  + `JSON ${OPERATEURS_JSON.join(', ')}; date ${OPERATEURS_DATE.join(', ')} (before and after: "valeur" "now" or "YYYY-MM-DDTHH:MM" in `
+  + 'the workspace time zone; older_than and newer_than: "duree": { "valeur": a whole number from 1, "unite": minutes, hours or '
+  + `days }, ${DUREE_CONDITION_MAX_JOURS} days at most); the system fields "${CHAMP_DERNIER_MESSAGE}" (the date operators), `
+  + `"${CHAMP_LANGUE}" (${OPERATEURS_LANGUE.join(', ')}; "valeur" a two-letter code) and "${CHAMP_PAYS}" (is_one_of, "valeurs": 1 to `
+  + `${PAYS_CONDITION_MAX} two-letter codes, from the contact's number). Or { "analyse": a field of the latest analysis, "operateur", `
+  + `"valeur"? } (${AIDE_ANALYSE_CONDITION}), { "etiquette", "operateur": "has" or "not_has" }, { "jour": "is_weekday", `
+  + '"is_weekend" or "is_one_of" with "jours": 0 (Sunday) to 6 }, { "heures_ouvrees": "within" or "outside" }, { "heure": "HH:MM", '
+  + '"operateur": "before" or "after" }, { "coordonnees": "has_phone", "has_email" or "has_bsuid" }. A value is compared as '
+  + 'written and never empty. Never the contact\'s consent: a condition on it stays in the console. '
   + `At most ${PROFONDEUR_MAX_RECETTE} steps deep, ${MAX_NODES} steps and ${MAX_FICHIERS_RECETTE} distinct files.`;
 
 const RECETTE: Record<'nom' | 'entree', ProprieteEntree> = {
@@ -224,7 +249,9 @@ function reponsesSimulees(brut: unknown): ReponseSimulee[] {
     // Le formulaire renvoyé et le clic sur un bouton lien (7g-7) : les deux sorties des blocs neufs de la recette.
     if (cles.length === 1 && o.formulaire_rempli === true) return { formulaire_rempli: true as const };
     if (cles.length === 1 && typeof o.clic === 'string' && o.clic.trim() !== '') return o.clic.length <= CHOIX_SIMULE_MAX ? { clic: o.clic } : trop('clic', CHOIX_SIMULE_MAX);
-    throw new RefusOutil(`paramètre « reponses[${i}] » : exactement un de { "choix": texte }, { "texte": texte }, { "sans_reponse": true }, { "formulaire_rempli": true }, { "clic": texte }`, 'invalid_args');
+    // La sortie d'un agent IA, que la simulation ne joue jamais (7g-9).
+    if (cles.length === 1 && typeof o.sortie_agent === 'string' && o.sortie_agent.trim() !== '') return o.sortie_agent.length <= CHOIX_SIMULE_MAX ? { sortie_agent: o.sortie_agent } : trop('sortie_agent', CHOIX_SIMULE_MAX);
+    throw new RefusOutil(`paramètre « reponses[${i}] » : exactement un de { "choix": texte }, { "texte": texte }, { "sans_reponse": true }, { "formulaire_rempli": true }, { "clic": texte }, { "sortie_agent": texte }`, 'invalid_args');
   });
 }
 
@@ -312,7 +339,11 @@ export const OUTILS_SCENARIOS: OutilMcp[] = [
       + 'of a button, quick reply or menu line }, { "texte": a written answer }, { "sans_reponse": true } (the no-answer '
       + 'delay runs out), { "formulaire_rempli": true } (the contact sends back the form a Form step sent), { "clic": the '
       + 'text of a link button of the template sent, listed in attente.reponse.liens } (it takes that link\'s si_clic step; '
-      + 'a link without one wakes nothing, said as reponse_impossible). The contact has just written when the scenario '
+      + 'a link without one wakes nothing, said as reponse_impossible), { "sortie_agent": the output an AI agent leaves by, '
+      + 'among attente.reponse.sorties_agent: one of its stop rule codes, humain, sans_source, plafond or echec }: an AI agent '
+      + 'is never played, it is named in non_joue, and this answer (or { "sans_reponse": true }, its no-reply delay) says '
+      + 'which output it takes; without one, the simulation stops at the agent (agent_ia). A Condition plays on the '
+      + 'fictitious record (contact.champs, contact.etiquettes) and takes the branch the scenario would. The contact has just written when the scenario '
       + 'starts with a message; started by a template, it is held as not having written until its first answer (the window '
       + 'stays closed). A wait or a delay of 24 hours or more without a reply closes the WhatsApp window, as in production, and '
       + 'a link tap does not reopen it: a message sent after it, window closed, is refused by Meta, and its choices are not '
@@ -321,7 +352,7 @@ export const OUTILS_SCENARIOS: OutilMcp[] = [
       + 'simulated, so said here: the answers of a sent-back form (the fields it fills keep their starting value), a file '
       + 'sent to a Question, the space\'s business '
       + 'hours (a Condition on them takes the closed branch, a wait until they open does not wait), the contact\'s name, '
-      + 'phone and language (empty for a Condition), and Meta\'s agent as the space\'s responder (a template without a '
+      + 'phone, language, last message received and latest analysis (empty for a Condition), and Meta\'s agent as the space\'s responder (a template without a '
       + 'button waits here, while in production the next step leaves at once). The output stops at '
       + `${SORTIE_MAX} characters. Show the person two contacts (one who goes to the end, one who goes to the team) `
       + 'before propose_go_live.',
@@ -333,7 +364,7 @@ export const OUTILS_SCENARIOS: OutilMcp[] = [
         version: { type: 'string', enum: ['brouillon', 'publie'], description: 'Which version to play. Absent: the draft, otherwise the published one.' },
         reponses: {
           type: 'array', maxItems: REPONSES_SIMULEES_MAX,
-          description: 'The fictitious contact\'s answers, in order: each exactly one of choix, texte, sans_reponse, formulaire_rempli, clic.',
+          description: 'The fictitious contact\'s answers, in order: each exactly one of choix, texte, sans_reponse, formulaire_rempli, clic, sortie_agent.',
           items: {
             type: 'object',
             properties: {
@@ -342,6 +373,7 @@ export const OUTILS_SCENARIOS: OutilMcp[] = [
               sans_reponse: { type: 'boolean', enum: [true], description: 'The no-answer delay runs out.' },
               formulaire_rempli: { type: 'boolean', enum: [true], description: 'The contact sends back the form a Form step sent.' },
               clic: { type: 'string', maxLength: CHOIX_SIMULE_MAX, description: 'The text of a link (URL) button of the template sent.' },
+              sortie_agent: { type: 'string', maxLength: CHOIX_SIMULE_MAX, description: 'The output an AI agent leaves by: a stop rule code, humain, sans_source, plafond or echec.' },
             },
             additionalProperties: false,
           },

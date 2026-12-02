@@ -6132,7 +6132,7 @@
                                     "type": "string"
                                   },
                                   "additionalProperties": {},
-                                  "description": "Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire, email, appel_api, fonction_js."
+                                  "description": "Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition."
                                 }
                               },
                               "required": [
@@ -6176,7 +6176,7 @@
                                     "type": "string"
                                   },
                                   "additionalProperties": {},
-                                  "description": "Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire, email, appel_api, fonction_js."
+                                  "description": "Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition."
                                 }
                               },
                               "required": [
@@ -6242,7 +6242,7 @@
                                     "type": "string"
                                   },
                                   "additionalProperties": {},
-                                  "description": "Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire, email, appel_api, fonction_js."
+                                  "description": "Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition."
                                 }
                               },
                               "required": [
@@ -6290,7 +6290,75 @@
                               "agent_id"
                             ],
                             "additionalProperties": false,
-                            "description": "An active AI agent of the workspace; it ends the scenario."
+                            "description": "An active AI agent of the workspace; it holds the conversation and leaves it through one of its outputs. Without any output key, as before: its stop rules, the hand-over to a human and no reply end the scenario, no source, the cap and a failure go to the team."
+                          },
+                          "sorties": {
+                            "description": "The stop rules followed, each once, with their step. Given (even empty), the outputs are wired as in the console: an output not given leads nowhere, the platform handles it (the team; for no reply, the workspace's responder; after the hand-over, the agent's own escalation).",
+                            "maxItems": 12,
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "code": {
+                                  "type": "string",
+                                  "maxLength": 32,
+                                  "description": "The code of a stop rule of the agent (get_agent), never humain, sans_source, plafond or echec."
+                                },
+                                "suite": {
+                                  "type": "object",
+                                  "propertyNames": {
+                                    "type": "string"
+                                  },
+                                  "additionalProperties": {},
+                                  "description": "Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition."
+                                }
+                              },
+                              "required": [
+                                "code",
+                                "suite"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "si_humain": {
+                            "description": "With sorties: the agent handed over to a human.",
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string"
+                            },
+                            "additionalProperties": {}
+                          },
+                          "sans_reponse": {
+                            "description": "With sorties: the contact stopped answering within the agent's delay.",
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string"
+                            },
+                            "additionalProperties": {}
+                          },
+                          "sans_source": {
+                            "description": "With sorties: the agent found no source to answer.",
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string"
+                            },
+                            "additionalProperties": {}
+                          },
+                          "si_plafond": {
+                            "description": "With sorties: turns, tool calls or budget exhausted.",
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string"
+                            },
+                            "additionalProperties": {}
+                          },
+                          "si_echec": {
+                            "description": "With sorties: the model or a send failed.",
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string"
+                            },
+                            "additionalProperties": {}
                           }
                         },
                         "required": [
@@ -6393,7 +6461,7 @@
                                     "type": "string"
                                   },
                                   "additionalProperties": {},
-                                  "description": "Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire, email, appel_api, fonction_js."
+                                  "description": "Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition."
                                 }
                               },
                               "required": [
@@ -6916,6 +6984,266 @@
                         },
                         "required": [
                           "fonction_js"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "condition": {
+                            "minItems": 1,
+                            "maxItems": 10,
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "nom": {
+                                  "description": "The name shown on its output. Absent: \"Si réunie\" for the first, \"Famille N\" otherwise.",
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 40
+                                },
+                                "combiner": {
+                                  "description": "all (default): every condition is true; any: at least one is. With no condition, all is always true and any never.",
+                                  "type": "string",
+                                  "enum": [
+                                    "all",
+                                    "any"
+                                  ]
+                                },
+                                "clauses": {
+                                  "maxItems": 20,
+                                  "type": "array",
+                                  "items": {
+                                    "anyOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "champ": {
+                                            "type": "string",
+                                            "minLength": 1,
+                                            "maxLength": 64,
+                                            "description": "A field of the workspace, name, phone or bsuid, or a system field: systeme:dernier_message_recu, systeme:langue_detectee, systeme:pays."
+                                          },
+                                          "operateur": {
+                                            "type": "string",
+                                            "description": "By field type, as in the console: text contains, not_contains, eq, not_empty, empty; number eq, neq, lt, lte, gt, gte, not_empty, empty; yes/no is_true, is_false; JSON not_empty, empty, contains; date and systeme:dernier_message_recu after, before, older_than, newer_than, not_empty, empty; systeme:langue_detectee is, is_not, not_empty, empty; systeme:pays is_one_of."
+                                          },
+                                          "valeur": {
+                                            "description": "The value compared as written (a number for a number comparison); for before and after, now or YYYY-MM-DDTHH:MM in the workspace time zone; for a language, its two-letter code. Absent for empty, not_empty, is_true, is_false.",
+                                            "type": "string",
+                                            "minLength": 1,
+                                            "maxLength": 1000
+                                          },
+                                          "valeurs": {
+                                            "description": "systeme:pays only: two-letter country codes (FR), from the contact's number.",
+                                            "minItems": 1,
+                                            "maxItems": 250,
+                                            "type": "array",
+                                            "items": {
+                                              "type": "string"
+                                            }
+                                          },
+                                          "duree": {
+                                            "description": "older_than and newer_than only: 3650 days at most.",
+                                            "type": "object",
+                                            "properties": {
+                                              "valeur": {
+                                                "type": "integer",
+                                                "minimum": 1,
+                                                "maximum": 9007199254740991
+                                              },
+                                              "unite": {
+                                                "type": "string",
+                                                "enum": [
+                                                  "minutes",
+                                                  "hours",
+                                                  "days"
+                                                ]
+                                              }
+                                            },
+                                            "required": [
+                                              "valeur",
+                                              "unite"
+                                            ],
+                                            "additionalProperties": false
+                                          }
+                                        },
+                                        "required": [
+                                          "champ",
+                                          "operateur"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "analyse": {
+                                            "type": "string",
+                                            "enum": [
+                                              "analyse_intention",
+                                              "analyse_sentiment",
+                                              "analyse_satisfaction",
+                                              "analyse_urgence",
+                                              "analyse_resolue",
+                                              "analyse_traitee_par",
+                                              "analyse_action",
+                                              "analyse_le"
+                                            ],
+                                            "description": "A field of the latest conversation analysis."
+                                          },
+                                          "operateur": {
+                                            "type": "string",
+                                            "description": "As the field allows: analyse_intention: in, empty, not_empty (valeur: codes separated by commas among demande_devis, sav, reclamation, information, prise_rdv, achat, suivi_commande, retour, autre); analyse_sentiment: in, empty, not_empty (valeur: codes separated by commas among positif, neutre, negatif); analyse_satisfaction: gte, lte, empty, not_empty (valeur: a score from 0 to 10); analyse_urgence: gte, lte, empty, not_empty (valeur: a score from 0 to 10); analyse_resolue: is_true, is_false, empty, not_empty; analyse_traitee_par: in, empty, not_empty (valeur: codes separated by commas among humain, automatise, mba); analyse_action: in, empty, not_empty (valeur: codes separated by commas among creer_devis, rappeler, relancer, escalader, aucune); analyse_le: newer_than_days, empty, not_empty (valeur: 1 to 3650 days)."
+                                          },
+                                          "valeur": {
+                                            "description": "Absent for empty, not_empty, is_true and is_false.",
+                                            "type": "string"
+                                          }
+                                        },
+                                        "required": [
+                                          "analyse",
+                                          "operateur"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "etiquette": {
+                                            "type": "string",
+                                            "minLength": 1,
+                                            "maxLength": 64,
+                                            "description": "A tag, without surrounding spaces."
+                                          },
+                                          "operateur": {
+                                            "type": "string",
+                                            "enum": [
+                                              "has",
+                                              "not_has"
+                                            ]
+                                          }
+                                        },
+                                        "required": [
+                                          "etiquette",
+                                          "operateur"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "jour": {
+                                            "type": "string",
+                                            "enum": [
+                                              "is_weekday",
+                                              "is_weekend",
+                                              "is_one_of"
+                                            ]
+                                          },
+                                          "jours": {
+                                            "description": "With is_one_of only: 0 (Sunday) to 6 (Saturday), distinct.",
+                                            "minItems": 1,
+                                            "maxItems": 7,
+                                            "type": "array",
+                                            "items": {
+                                              "type": "integer",
+                                              "minimum": 0,
+                                              "maximum": 6
+                                            }
+                                          }
+                                        },
+                                        "required": [
+                                          "jour"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "heures_ouvrees": {
+                                            "type": "string",
+                                            "enum": [
+                                              "within",
+                                              "outside"
+                                            ],
+                                            "description": "The business hours of the workspace."
+                                          }
+                                        },
+                                        "required": [
+                                          "heures_ouvrees"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "heure": {
+                                            "type": "string",
+                                            "description": "HH:MM, in the workspace time zone."
+                                          },
+                                          "operateur": {
+                                            "type": "string",
+                                            "enum": [
+                                              "before",
+                                              "after"
+                                            ]
+                                          }
+                                        },
+                                        "required": [
+                                          "heure",
+                                          "operateur"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "coordonnees": {
+                                            "type": "string",
+                                            "enum": [
+                                              "has_phone",
+                                              "has_email",
+                                              "has_bsuid"
+                                            ]
+                                          }
+                                        },
+                                        "required": [
+                                          "coordonnees"
+                                        ],
+                                        "additionalProperties": false
+                                      }
+                                    ],
+                                    "description": "One condition. Never the contact's consent: a condition on it is set in the console."
+                                  }
+                                },
+                                "suite": {
+                                  "description": "The step played when this group is the first true one. Absent: the scenario ends there.",
+                                  "type": "object",
+                                  "propertyNames": {
+                                    "type": "string"
+                                  },
+                                  "additionalProperties": {}
+                                }
+                              },
+                              "required": [
+                                "clauses"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "description": "Groups of conditions tested top to bottom: the contact takes the FIRST true one, otherwise sinon. Plays at once, waits for nothing."
+                          },
+                          "sinon": {
+                            "description": "No group is true. Absent: the scenario ends there.",
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string"
+                            },
+                            "additionalProperties": {}
+                          }
+                        },
+                        "required": [
+                          "condition"
                         ],
                         "additionalProperties": false
                       }
@@ -7606,7 +7934,7 @@
                                     "type": "string"
                                   },
                                   "additionalProperties": {},
-                                  "description": "Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire, email, appel_api, fonction_js."
+                                  "description": "Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition."
                                 }
                               },
                               "required": [
@@ -7650,7 +7978,7 @@
                                     "type": "string"
                                   },
                                   "additionalProperties": {},
-                                  "description": "Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire, email, appel_api, fonction_js."
+                                  "description": "Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition."
                                 }
                               },
                               "required": [
@@ -7716,7 +8044,7 @@
                                     "type": "string"
                                   },
                                   "additionalProperties": {},
-                                  "description": "Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire, email, appel_api, fonction_js."
+                                  "description": "Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition."
                                 }
                               },
                               "required": [
@@ -7764,7 +8092,75 @@
                               "agent_id"
                             ],
                             "additionalProperties": false,
-                            "description": "An active AI agent of the workspace; it ends the scenario."
+                            "description": "An active AI agent of the workspace; it holds the conversation and leaves it through one of its outputs. Without any output key, as before: its stop rules, the hand-over to a human and no reply end the scenario, no source, the cap and a failure go to the team."
+                          },
+                          "sorties": {
+                            "description": "The stop rules followed, each once, with their step. Given (even empty), the outputs are wired as in the console: an output not given leads nowhere, the platform handles it (the team; for no reply, the workspace's responder; after the hand-over, the agent's own escalation).",
+                            "maxItems": 12,
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "code": {
+                                  "type": "string",
+                                  "maxLength": 32,
+                                  "description": "The code of a stop rule of the agent (get_agent), never humain, sans_source, plafond or echec."
+                                },
+                                "suite": {
+                                  "type": "object",
+                                  "propertyNames": {
+                                    "type": "string"
+                                  },
+                                  "additionalProperties": {},
+                                  "description": "Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition."
+                                }
+                              },
+                              "required": [
+                                "code",
+                                "suite"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "si_humain": {
+                            "description": "With sorties: the agent handed over to a human.",
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string"
+                            },
+                            "additionalProperties": {}
+                          },
+                          "sans_reponse": {
+                            "description": "With sorties: the contact stopped answering within the agent's delay.",
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string"
+                            },
+                            "additionalProperties": {}
+                          },
+                          "sans_source": {
+                            "description": "With sorties: the agent found no source to answer.",
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string"
+                            },
+                            "additionalProperties": {}
+                          },
+                          "si_plafond": {
+                            "description": "With sorties: turns, tool calls or budget exhausted.",
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string"
+                            },
+                            "additionalProperties": {}
+                          },
+                          "si_echec": {
+                            "description": "With sorties: the model or a send failed.",
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string"
+                            },
+                            "additionalProperties": {}
                           }
                         },
                         "required": [
@@ -7867,7 +8263,7 @@
                                     "type": "string"
                                   },
                                   "additionalProperties": {},
-                                  "description": "Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire, email, appel_api, fonction_js."
+                                  "description": "Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition."
                                 }
                               },
                               "required": [
@@ -8390,6 +8786,266 @@
                         },
                         "required": [
                           "fonction_js"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "condition": {
+                            "minItems": 1,
+                            "maxItems": 10,
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "nom": {
+                                  "description": "The name shown on its output. Absent: \"Si réunie\" for the first, \"Famille N\" otherwise.",
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 40
+                                },
+                                "combiner": {
+                                  "description": "all (default): every condition is true; any: at least one is. With no condition, all is always true and any never.",
+                                  "type": "string",
+                                  "enum": [
+                                    "all",
+                                    "any"
+                                  ]
+                                },
+                                "clauses": {
+                                  "maxItems": 20,
+                                  "type": "array",
+                                  "items": {
+                                    "anyOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "champ": {
+                                            "type": "string",
+                                            "minLength": 1,
+                                            "maxLength": 64,
+                                            "description": "A field of the workspace, name, phone or bsuid, or a system field: systeme:dernier_message_recu, systeme:langue_detectee, systeme:pays."
+                                          },
+                                          "operateur": {
+                                            "type": "string",
+                                            "description": "By field type, as in the console: text contains, not_contains, eq, not_empty, empty; number eq, neq, lt, lte, gt, gte, not_empty, empty; yes/no is_true, is_false; JSON not_empty, empty, contains; date and systeme:dernier_message_recu after, before, older_than, newer_than, not_empty, empty; systeme:langue_detectee is, is_not, not_empty, empty; systeme:pays is_one_of."
+                                          },
+                                          "valeur": {
+                                            "description": "The value compared as written (a number for a number comparison); for before and after, now or YYYY-MM-DDTHH:MM in the workspace time zone; for a language, its two-letter code. Absent for empty, not_empty, is_true, is_false.",
+                                            "type": "string",
+                                            "minLength": 1,
+                                            "maxLength": 1000
+                                          },
+                                          "valeurs": {
+                                            "description": "systeme:pays only: two-letter country codes (FR), from the contact's number.",
+                                            "minItems": 1,
+                                            "maxItems": 250,
+                                            "type": "array",
+                                            "items": {
+                                              "type": "string"
+                                            }
+                                          },
+                                          "duree": {
+                                            "description": "older_than and newer_than only: 3650 days at most.",
+                                            "type": "object",
+                                            "properties": {
+                                              "valeur": {
+                                                "type": "integer",
+                                                "minimum": 1,
+                                                "maximum": 9007199254740991
+                                              },
+                                              "unite": {
+                                                "type": "string",
+                                                "enum": [
+                                                  "minutes",
+                                                  "hours",
+                                                  "days"
+                                                ]
+                                              }
+                                            },
+                                            "required": [
+                                              "valeur",
+                                              "unite"
+                                            ],
+                                            "additionalProperties": false
+                                          }
+                                        },
+                                        "required": [
+                                          "champ",
+                                          "operateur"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "analyse": {
+                                            "type": "string",
+                                            "enum": [
+                                              "analyse_intention",
+                                              "analyse_sentiment",
+                                              "analyse_satisfaction",
+                                              "analyse_urgence",
+                                              "analyse_resolue",
+                                              "analyse_traitee_par",
+                                              "analyse_action",
+                                              "analyse_le"
+                                            ],
+                                            "description": "A field of the latest conversation analysis."
+                                          },
+                                          "operateur": {
+                                            "type": "string",
+                                            "description": "As the field allows: analyse_intention: in, empty, not_empty (valeur: codes separated by commas among demande_devis, sav, reclamation, information, prise_rdv, achat, suivi_commande, retour, autre); analyse_sentiment: in, empty, not_empty (valeur: codes separated by commas among positif, neutre, negatif); analyse_satisfaction: gte, lte, empty, not_empty (valeur: a score from 0 to 10); analyse_urgence: gte, lte, empty, not_empty (valeur: a score from 0 to 10); analyse_resolue: is_true, is_false, empty, not_empty; analyse_traitee_par: in, empty, not_empty (valeur: codes separated by commas among humain, automatise, mba); analyse_action: in, empty, not_empty (valeur: codes separated by commas among creer_devis, rappeler, relancer, escalader, aucune); analyse_le: newer_than_days, empty, not_empty (valeur: 1 to 3650 days)."
+                                          },
+                                          "valeur": {
+                                            "description": "Absent for empty, not_empty, is_true and is_false.",
+                                            "type": "string"
+                                          }
+                                        },
+                                        "required": [
+                                          "analyse",
+                                          "operateur"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "etiquette": {
+                                            "type": "string",
+                                            "minLength": 1,
+                                            "maxLength": 64,
+                                            "description": "A tag, without surrounding spaces."
+                                          },
+                                          "operateur": {
+                                            "type": "string",
+                                            "enum": [
+                                              "has",
+                                              "not_has"
+                                            ]
+                                          }
+                                        },
+                                        "required": [
+                                          "etiquette",
+                                          "operateur"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "jour": {
+                                            "type": "string",
+                                            "enum": [
+                                              "is_weekday",
+                                              "is_weekend",
+                                              "is_one_of"
+                                            ]
+                                          },
+                                          "jours": {
+                                            "description": "With is_one_of only: 0 (Sunday) to 6 (Saturday), distinct.",
+                                            "minItems": 1,
+                                            "maxItems": 7,
+                                            "type": "array",
+                                            "items": {
+                                              "type": "integer",
+                                              "minimum": 0,
+                                              "maximum": 6
+                                            }
+                                          }
+                                        },
+                                        "required": [
+                                          "jour"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "heures_ouvrees": {
+                                            "type": "string",
+                                            "enum": [
+                                              "within",
+                                              "outside"
+                                            ],
+                                            "description": "The business hours of the workspace."
+                                          }
+                                        },
+                                        "required": [
+                                          "heures_ouvrees"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "heure": {
+                                            "type": "string",
+                                            "description": "HH:MM, in the workspace time zone."
+                                          },
+                                          "operateur": {
+                                            "type": "string",
+                                            "enum": [
+                                              "before",
+                                              "after"
+                                            ]
+                                          }
+                                        },
+                                        "required": [
+                                          "heure",
+                                          "operateur"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "coordonnees": {
+                                            "type": "string",
+                                            "enum": [
+                                              "has_phone",
+                                              "has_email",
+                                              "has_bsuid"
+                                            ]
+                                          }
+                                        },
+                                        "required": [
+                                          "coordonnees"
+                                        ],
+                                        "additionalProperties": false
+                                      }
+                                    ],
+                                    "description": "One condition. Never the contact's consent: a condition on it is set in the console."
+                                  }
+                                },
+                                "suite": {
+                                  "description": "The step played when this group is the first true one. Absent: the scenario ends there.",
+                                  "type": "object",
+                                  "propertyNames": {
+                                    "type": "string"
+                                  },
+                                  "additionalProperties": {}
+                                }
+                              },
+                              "required": [
+                                "clauses"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "description": "Groups of conditions tested top to bottom: the contact takes the FIRST true one, otherwise sinon. Plays at once, waits for nothing."
+                          },
+                          "sinon": {
+                            "description": "No group is true. Absent: the scenario ends there.",
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string"
+                            },
+                            "additionalProperties": {}
+                          }
+                        },
+                        "required": [
+                          "condition"
                         ],
                         "additionalProperties": false
                       }

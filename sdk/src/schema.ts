@@ -4099,7 +4099,7 @@ export interface operations {
                         /** @description One branch per QUICK_REPLY button of the template, named by its exact text; every quick reply needs one. */
                         boutons?: {
                             texte: string;
-                            /** @description Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire, email, appel_api, fonction_js. */
+                            /** @description Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition. */
                             suite: {
                                 [key: string]: unknown;
                             };
@@ -4115,7 +4115,7 @@ export interface operations {
                         /** @description The contact tapped a LINK (URL) button of the template: one branch per link button, named by its exact text, each optional. Only a link our redirection tracks wakes it (a template created in the console or through the API); a click does not reopen the 24-hour window. */
                         si_clic?: {
                             texte: string;
-                            /** @description Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire, email, appel_api, fonction_js. */
+                            /** @description Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition. */
                             suite: {
                                 [key: string]: unknown;
                             };
@@ -4132,7 +4132,7 @@ export interface operations {
                         /** @description Up to 3 quick replies, distinct, in the order the contact sees them. */
                         reponses?: {
                             texte: string;
-                            /** @description Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire, email, appel_api, fonction_js. */
+                            /** @description Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition. */
                             suite: {
                                 [key: string]: unknown;
                             };
@@ -4146,10 +4146,39 @@ export interface operations {
                             [key: string]: unknown;
                         };
                     } | {
-                        /** @description An active AI agent of the workspace; it ends the scenario. */
+                        /** @description An active AI agent of the workspace; it holds the conversation and leaves it through one of its outputs. Without any output key, as before: its stop rules, the hand-over to a human and no reply end the scenario, no source, the cap and a failure go to the team. */
                         agent: {
                             /** Format: uuid */
                             agent_id: string;
+                        };
+                        /** @description The stop rules followed, each once, with their step. Given (even empty), the outputs are wired as in the console: an output not given leads nowhere, the platform handles it (the team; for no reply, the workspace's responder; after the hand-over, the agent's own escalation). */
+                        sorties?: {
+                            /** @description The code of a stop rule of the agent (get_agent), never humain, sans_source, plafond or echec. */
+                            code: string;
+                            /** @description Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition. */
+                            suite: {
+                                [key: string]: unknown;
+                            };
+                        }[];
+                        /** @description With sorties: the agent handed over to a human. */
+                        si_humain?: {
+                            [key: string]: unknown;
+                        };
+                        /** @description With sorties: the contact stopped answering within the agent's delay. */
+                        sans_reponse?: {
+                            [key: string]: unknown;
+                        };
+                        /** @description With sorties: the agent found no source to answer. */
+                        sans_source?: {
+                            [key: string]: unknown;
+                        };
+                        /** @description With sorties: turns, tool calls or budget exhausted. */
+                        si_plafond?: {
+                            [key: string]: unknown;
+                        };
+                        /** @description With sorties: the model or a send failed. */
+                        si_echec?: {
+                            [key: string]: unknown;
                         };
                     } | {
                         /** @description Hands the conversation to the team; it ends the scenario. */
@@ -4175,7 +4204,7 @@ export interface operations {
                         menu?: {
                             titre: string;
                             description?: string;
-                            /** @description Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire, email, appel_api, fonction_js. */
+                            /** @description Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition. */
                             suite: {
                                 [key: string]: unknown;
                             };
@@ -4332,6 +4361,75 @@ export interface operations {
                         };
                         /** @description The step played right after. */
                         suite?: {
+                            [key: string]: unknown;
+                        };
+                    } | {
+                        /** @description Groups of conditions tested top to bottom: the contact takes the FIRST true one, otherwise sinon. Plays at once, waits for nothing. */
+                        condition: {
+                            /** @description The name shown on its output. Absent: "Si réunie" for the first, "Famille N" otherwise. */
+                            nom?: string;
+                            /**
+                             * @description all (default): every condition is true; any: at least one is. With no condition, all is always true and any never.
+                             * @enum {string}
+                             */
+                            combiner?: "all" | "any";
+                            clauses: ({
+                                /** @description A field of the workspace, name, phone or bsuid, or a system field: systeme:dernier_message_recu, systeme:langue_detectee, systeme:pays. */
+                                champ: string;
+                                /** @description By field type, as in the console: text contains, not_contains, eq, not_empty, empty; number eq, neq, lt, lte, gt, gte, not_empty, empty; yes/no is_true, is_false; JSON not_empty, empty, contains; date and systeme:dernier_message_recu after, before, older_than, newer_than, not_empty, empty; systeme:langue_detectee is, is_not, not_empty, empty; systeme:pays is_one_of. */
+                                operateur: string;
+                                /** @description The value compared as written (a number for a number comparison); for before and after, now or YYYY-MM-DDTHH:MM in the workspace time zone; for a language, its two-letter code. Absent for empty, not_empty, is_true, is_false. */
+                                valeur?: string;
+                                /** @description systeme:pays only: two-letter country codes (FR), from the contact's number. */
+                                valeurs?: string[];
+                                /** @description older_than and newer_than only: 3650 days at most. */
+                                duree?: {
+                                    valeur: number;
+                                    /** @enum {string} */
+                                    unite: "minutes" | "hours" | "days";
+                                };
+                            } | {
+                                /**
+                                 * @description A field of the latest conversation analysis.
+                                 * @enum {string}
+                                 */
+                                analyse: "analyse_intention" | "analyse_sentiment" | "analyse_satisfaction" | "analyse_urgence" | "analyse_resolue" | "analyse_traitee_par" | "analyse_action" | "analyse_le";
+                                /** @description As the field allows: analyse_intention: in, empty, not_empty (valeur: codes separated by commas among demande_devis, sav, reclamation, information, prise_rdv, achat, suivi_commande, retour, autre); analyse_sentiment: in, empty, not_empty (valeur: codes separated by commas among positif, neutre, negatif); analyse_satisfaction: gte, lte, empty, not_empty (valeur: a score from 0 to 10); analyse_urgence: gte, lte, empty, not_empty (valeur: a score from 0 to 10); analyse_resolue: is_true, is_false, empty, not_empty; analyse_traitee_par: in, empty, not_empty (valeur: codes separated by commas among humain, automatise, mba); analyse_action: in, empty, not_empty (valeur: codes separated by commas among creer_devis, rappeler, relancer, escalader, aucune); analyse_le: newer_than_days, empty, not_empty (valeur: 1 to 3650 days). */
+                                operateur: string;
+                                /** @description Absent for empty, not_empty, is_true and is_false. */
+                                valeur?: string;
+                            } | {
+                                /** @description A tag, without surrounding spaces. */
+                                etiquette: string;
+                                /** @enum {string} */
+                                operateur: "has" | "not_has";
+                            } | {
+                                /** @enum {string} */
+                                jour: "is_weekday" | "is_weekend" | "is_one_of";
+                                /** @description With is_one_of only: 0 (Sunday) to 6 (Saturday), distinct. */
+                                jours?: number[];
+                            } | {
+                                /**
+                                 * @description The business hours of the workspace.
+                                 * @enum {string}
+                                 */
+                                heures_ouvrees: "within" | "outside";
+                            } | {
+                                /** @description HH:MM, in the workspace time zone. */
+                                heure: string;
+                                /** @enum {string} */
+                                operateur: "before" | "after";
+                            } | {
+                                /** @enum {string} */
+                                coordonnees: "has_phone" | "has_email" | "has_bsuid";
+                            })[];
+                            /** @description The step played when this group is the first true one. Absent: the scenario ends there. */
+                            suite?: {
+                                [key: string]: unknown;
+                            };
+                        }[];
+                        /** @description No group is true. Absent: the scenario ends there. */
+                        sinon?: {
                             [key: string]: unknown;
                         };
                     };
@@ -4600,7 +4698,7 @@ export interface operations {
                         /** @description One branch per QUICK_REPLY button of the template, named by its exact text; every quick reply needs one. */
                         boutons?: {
                             texte: string;
-                            /** @description Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire, email, appel_api, fonction_js. */
+                            /** @description Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition. */
                             suite: {
                                 [key: string]: unknown;
                             };
@@ -4616,7 +4714,7 @@ export interface operations {
                         /** @description The contact tapped a LINK (URL) button of the template: one branch per link button, named by its exact text, each optional. Only a link our redirection tracks wakes it (a template created in the console or through the API); a click does not reopen the 24-hour window. */
                         si_clic?: {
                             texte: string;
-                            /** @description Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire, email, appel_api, fonction_js. */
+                            /** @description Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition. */
                             suite: {
                                 [key: string]: unknown;
                             };
@@ -4633,7 +4731,7 @@ export interface operations {
                         /** @description Up to 3 quick replies, distinct, in the order the contact sees them. */
                         reponses?: {
                             texte: string;
-                            /** @description Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire, email, appel_api, fonction_js. */
+                            /** @description Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition. */
                             suite: {
                                 [key: string]: unknown;
                             };
@@ -4647,10 +4745,39 @@ export interface operations {
                             [key: string]: unknown;
                         };
                     } | {
-                        /** @description An active AI agent of the workspace; it ends the scenario. */
+                        /** @description An active AI agent of the workspace; it holds the conversation and leaves it through one of its outputs. Without any output key, as before: its stop rules, the hand-over to a human and no reply end the scenario, no source, the cap and a failure go to the team. */
                         agent: {
                             /** Format: uuid */
                             agent_id: string;
+                        };
+                        /** @description The stop rules followed, each once, with their step. Given (even empty), the outputs are wired as in the console: an output not given leads nowhere, the platform handles it (the team; for no reply, the workspace's responder; after the hand-over, the agent's own escalation). */
+                        sorties?: {
+                            /** @description The code of a stop rule of the agent (get_agent), never humain, sans_source, plafond or echec. */
+                            code: string;
+                            /** @description Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition. */
+                            suite: {
+                                [key: string]: unknown;
+                            };
+                        }[];
+                        /** @description With sorties: the agent handed over to a human. */
+                        si_humain?: {
+                            [key: string]: unknown;
+                        };
+                        /** @description With sorties: the contact stopped answering within the agent's delay. */
+                        sans_reponse?: {
+                            [key: string]: unknown;
+                        };
+                        /** @description With sorties: the agent found no source to answer. */
+                        sans_source?: {
+                            [key: string]: unknown;
+                        };
+                        /** @description With sorties: turns, tool calls or budget exhausted. */
+                        si_plafond?: {
+                            [key: string]: unknown;
+                        };
+                        /** @description With sorties: the model or a send failed. */
+                        si_echec?: {
+                            [key: string]: unknown;
                         };
                     } | {
                         /** @description Hands the conversation to the team; it ends the scenario. */
@@ -4676,7 +4803,7 @@ export interface operations {
                         menu?: {
                             titre: string;
                             description?: string;
-                            /** @description Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire, email, appel_api, fonction_js. */
+                            /** @description Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition. */
                             suite: {
                                 [key: string]: unknown;
                             };
@@ -4833,6 +4960,75 @@ export interface operations {
                         };
                         /** @description The step played right after. */
                         suite?: {
+                            [key: string]: unknown;
+                        };
+                    } | {
+                        /** @description Groups of conditions tested top to bottom: the contact takes the FIRST true one, otherwise sinon. Plays at once, waits for nothing. */
+                        condition: {
+                            /** @description The name shown on its output. Absent: "Si réunie" for the first, "Famille N" otherwise. */
+                            nom?: string;
+                            /**
+                             * @description all (default): every condition is true; any: at least one is. With no condition, all is always true and any never.
+                             * @enum {string}
+                             */
+                            combiner?: "all" | "any";
+                            clauses: ({
+                                /** @description A field of the workspace, name, phone or bsuid, or a system field: systeme:dernier_message_recu, systeme:langue_detectee, systeme:pays. */
+                                champ: string;
+                                /** @description By field type, as in the console: text contains, not_contains, eq, not_empty, empty; number eq, neq, lt, lte, gt, gte, not_empty, empty; yes/no is_true, is_false; JSON not_empty, empty, contains; date and systeme:dernier_message_recu after, before, older_than, newer_than, not_empty, empty; systeme:langue_detectee is, is_not, not_empty, empty; systeme:pays is_one_of. */
+                                operateur: string;
+                                /** @description The value compared as written (a number for a number comparison); for before and after, now or YYYY-MM-DDTHH:MM in the workspace time zone; for a language, its two-letter code. Absent for empty, not_empty, is_true, is_false. */
+                                valeur?: string;
+                                /** @description systeme:pays only: two-letter country codes (FR), from the contact's number. */
+                                valeurs?: string[];
+                                /** @description older_than and newer_than only: 3650 days at most. */
+                                duree?: {
+                                    valeur: number;
+                                    /** @enum {string} */
+                                    unite: "minutes" | "hours" | "days";
+                                };
+                            } | {
+                                /**
+                                 * @description A field of the latest conversation analysis.
+                                 * @enum {string}
+                                 */
+                                analyse: "analyse_intention" | "analyse_sentiment" | "analyse_satisfaction" | "analyse_urgence" | "analyse_resolue" | "analyse_traitee_par" | "analyse_action" | "analyse_le";
+                                /** @description As the field allows: analyse_intention: in, empty, not_empty (valeur: codes separated by commas among demande_devis, sav, reclamation, information, prise_rdv, achat, suivi_commande, retour, autre); analyse_sentiment: in, empty, not_empty (valeur: codes separated by commas among positif, neutre, negatif); analyse_satisfaction: gte, lte, empty, not_empty (valeur: a score from 0 to 10); analyse_urgence: gte, lte, empty, not_empty (valeur: a score from 0 to 10); analyse_resolue: is_true, is_false, empty, not_empty; analyse_traitee_par: in, empty, not_empty (valeur: codes separated by commas among humain, automatise, mba); analyse_action: in, empty, not_empty (valeur: codes separated by commas among creer_devis, rappeler, relancer, escalader, aucune); analyse_le: newer_than_days, empty, not_empty (valeur: 1 to 3650 days). */
+                                operateur: string;
+                                /** @description Absent for empty, not_empty, is_true and is_false. */
+                                valeur?: string;
+                            } | {
+                                /** @description A tag, without surrounding spaces. */
+                                etiquette: string;
+                                /** @enum {string} */
+                                operateur: "has" | "not_has";
+                            } | {
+                                /** @enum {string} */
+                                jour: "is_weekday" | "is_weekend" | "is_one_of";
+                                /** @description With is_one_of only: 0 (Sunday) to 6 (Saturday), distinct. */
+                                jours?: number[];
+                            } | {
+                                /**
+                                 * @description The business hours of the workspace.
+                                 * @enum {string}
+                                 */
+                                heures_ouvrees: "within" | "outside";
+                            } | {
+                                /** @description HH:MM, in the workspace time zone. */
+                                heure: string;
+                                /** @enum {string} */
+                                operateur: "before" | "after";
+                            } | {
+                                /** @enum {string} */
+                                coordonnees: "has_phone" | "has_email" | "has_bsuid";
+                            })[];
+                            /** @description The step played when this group is the first true one. Absent: the scenario ends there. */
+                            suite?: {
+                                [key: string]: unknown;
+                            };
+                        }[];
+                        /** @description No group is true. Absent: the scenario ends there. */
+                        sinon?: {
                             [key: string]: unknown;
                         };
                     };

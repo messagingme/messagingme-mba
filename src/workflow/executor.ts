@@ -2636,6 +2636,15 @@ export class WorkflowExecutor {
     try {
     // Le bouton tel que ce bloc le lit : un clic sur un message envoyé par un AUTRE bloc devient une réponse écrite.
     const buttonPayload = this.boutonDuBlocCourant(run, boutonRecu, blocCite);
+    /**
+     * 🔴 LA SORTIE `humain` D'UN AGENT, RELIÉE OU NON, NE REND JAMAIS LA MAIN À L'AGENT DE META (relecture de la 7g-9).
+     * L'escalade de l'agent (`src/agent/escalade.ts`) passe le fil à l'équipe juste après cette avance, gardée
+     * `only: ['app_workflow']` : un fil rendu avant elle la ferait échouer (`main_perdue`), et le contact qui demande un
+     * humain ne recevrait rien, n'entrerait pas dans « À traiter », et l'agent de Meta reprendrait. Seul
+     * `sortirDuBlocAgent` porte ce bouton (Meta n'envoie que `btn:`, `row:` et `card:`) ; sans l'agent de Meta,
+     * `rendreLaMainAMba` ne faisait rien ici (aucun message à confier : c'est un bouton).
+     */
+    const sortieVersHumain = buttonPayload === `sortie:${SORTIE_HUMAIN}`;
 
     /**
      * Écriture de l'état, conditionnée au fait que le run n'a pas bougé pendant qu'on travaillait (et au jeton
@@ -2671,7 +2680,7 @@ export class WorkflowExecutor {
         // Lot 5 (jaune de 4a) : un texte transmis à l'agent est pris (true) ; un clic, jamais transmis, va à la remise
         // (false), qui le donne au répondeur ou à l'agent au lieu de le laisser sans réponse.
         const aNous = await this.deps.mayAct(tenantId, waId);
-        if (aNous) await this.rendreLaMainAMba(tenantId, waId, unMessage ? { transmettre: messageId } : {});
+        if (aNous && !sortieVersHumain) await this.rendreLaMainAMba(tenantId, waId, unMessage ? { transmettre: messageId } : {});
         return aNous && unMessage;
       }
       if (!(await this.deps.mayAct(tenantId, waId))) {
@@ -2845,7 +2854,7 @@ export class WorkflowExecutor {
       // (`src/agent/escalade.ts`) qui passe le fil à l'équipe, juste après cette sortie, gardée `only: ['app_workflow']`.
       // Le passer ici, avant elle, lui ferait rendre `false` et jeter la dernière phrase de l'agent ; le rendre à
       // l'agent de Meta lui ferait rendre `false` aussi, et le contact n'arriverait jamais dans « À traiter ».
-      if (buttonPayload === `sortie:${SORTIE_HUMAIN}`) return;
+      if (sortieVersHumain) return;
       if (boutonSansSuite) {
         // eslint-disable-next-line no-console
         console.error(`workflow ${run.workflowId}: le choix « ${pieceAcceptee !== null ? SORTIE_FICHIER : buttonPayload} » du bloc ${run.currentNode} ne mène nulle part, ${waId} a répondu et n'a rien reçu`);
@@ -2885,7 +2894,7 @@ export class WorkflowExecutor {
         if (!(await ecrire({ currentNode: null, status: 'done', lastMessageId: messageId }))) return;
         const aLuLaSaisie = aRecueilliLaSaisie(graph, actions);
         const unMessage = buttonPayload === null && canalRetour === 'whatsapp' && !entrant.reaction && !aLuLaSaisie && !signalDeBloc(entrant);
-        await this.rendreLaMainAMba(tenantId, waId, unMessage ? { transmettre: messageId } : {});
+        if (!sortieVersHumain) await this.rendreLaMainAMba(tenantId, waId, unMessage ? { transmettre: messageId } : {});
         return;
       }
       if (partis === 0) {
@@ -2933,8 +2942,8 @@ export class WorkflowExecutor {
     // Chaîne terminée sans attendre de choix : l'agent reprend (`waiting` garde la main, `inbox` la donne à un
     // humain). Si le client a écrit et que la chaîne n'a rien envoyé en retour, son message part chez l'agent,
     // sinon celui-ci reprendrait sans savoir que le client vient d'écrire. Si la chaîne a répondu, l'agent
-    // répondrait par-dessus : on ne transmet pas.
-    if (rest.status === 'done') {
+    // répondrait par-dessus : on ne transmet pas. Jamais après la sortie `humain` d'un agent (`sortieVersHumain`).
+    if (rest.status === 'done' && !sortieVersHumain) {
       /**
        * Sauf si la chaîne a déjà recueilli ce message (« Votre e-mail ? », puis « écrire le champ = dernière
        * saisie ») : le transmettre ferait commenter la saisie hors contexte par l'agent. On regarde les blocs

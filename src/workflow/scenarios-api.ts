@@ -210,6 +210,9 @@ async function preparer(deps: DepsScenariosApi, tenantId: string, corps: unknown
     // Les champs de base en plus de ceux de l'espace : ils n'entrent dans `user_fields` qu'à leur première écriture.
     champs: new Set([...champs.map((c) => c.key), ...SOCLE_FIELDS.map((s) => s.key)]),
     champsJson: new Set(champs.filter((c) => c.type === 'json').map((c) => c.key)),
+    // Le type de chaque champ (7g-9) : les opérateurs d'une Condition en dépendent, comme dans son panneau ; un champ du
+    // socle pas encore écrit est un texte (`clauseDuMoteur`).
+    typesChamps: new Map(champs.map((c) => [c.key, c.type])),
     formulaires: new Map(formulaires.map((f) => [f.id, { nom: f.nom }])),
     ...(fuseau !== null ? { horloge: { maintenant: maintenant(), fuseau } } : {}),
     boitesEmail: new Set(boites.map((b) => b.id)),

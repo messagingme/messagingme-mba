@@ -7,8 +7,9 @@ import type { WorkflowGraph, WorkflowNode } from '../src/workflow/graph';
 import type { RunState, WorkflowRunRow } from '../src/workflow/run-store.pg';
 import { compilerRecette, type ReferencesResolues } from '../src/workflow/recette-graphe';
 import type { Etape } from '../src/workflow/recette';
-import { questionRows } from '../src/workflow/engine';
+import { FENETRE_SERVICE_MS, questionRows } from '../src/workflow/engine';
 import { SORTIE_MAX, simulerParcours, type ReponseSimulee, type Simulation } from '../src/workflow/simulation';
+import { SORTIE_ECHEC, SORTIE_PLAFOND } from '../web/lib/partage/sorties-agent';
 
 /**
  * LA SIMULATION D'UN PARCOURS (lot 1 du CSM virtuel, B6) : ce qu'elle rend pour le parcours du pilote, et 🔴 la PARITÉ
@@ -95,8 +96,11 @@ const finDe = (s: Simulation): string => (s.fin.etat === 'termine' || s.fin.etat
 
 class FakeRuns {
   run: WorkflowRunRow | null = null;
+  /** L'échéance que le dernier état a posée (une Attente, une échéance) : l'horloge du banc s'y porte au réveil. */
+  echeance: Date | null = null;
   async closeActiveByWaId(): Promise<string[]> { return []; }
   async start(tenantId: string, workflowId: string, waId: string, _c: string | null, state: RunState): Promise<{ id: string }> {
+    this.echeance = state.resumeAt ?? null;
     this.run = { evenement: null, id: 'r1', workflowId, tenantId, waId, currentNode: state.currentNode, status: state.status, lastMessageId: null, grapheFige: null, neEnMasse: false, exigeAccordMarketing: false };
     return { id: 'r1' };
   }
@@ -104,7 +108,9 @@ class FakeRuns {
     return this.run && this.run.status === 'waiting' && this.run.waId === waId ? this.run : null;
   }
   async setState(id: string, state: RunState): Promise<void> {
-    if (this.run && this.run.id === id) this.run = { ...this.run, currentNode: state.currentNode, status: state.status, lastMessageId: state.lastMessageId ?? this.run.lastMessageId };
+    if (!this.run || this.run.id !== id) return;
+    this.echeance = state.resumeAt ?? null;
+    this.run = { ...this.run, currentNode: state.currentNode, status: state.status, lastMessageId: state.lastMessageId ?? this.run.lastMessageId };
   }
 }
 
@@ -115,13 +121,27 @@ function clicDe(n: WorkflowNode, texte: string): string {
   return `btn:${(n.data.templateButtons as Array<{ text: string }>).findIndex((b) => b.text === texte)}`;
 }
 
-/** Les mêmes réponses jouées par l'exécuteur RÉEL (ses faux d'envoi et d'écriture) : sa trace, et comment il finit. */
+/**
+ * Les mêmes réponses jouées par l'exécuteur RÉEL (ses faux d'envoi et d'écriture) : sa trace, et comment il finit.
+ * `fenetreOuverteALaReprise` : la fenêtre que la reprise lit, fixée par le cas ; ou `'horloge'` (relecture de la 7g-9), la
+ * fenêtre déduite du temps comme en production : l'horloge de l'exécuteur se porte à chaque échéance, et la fenêtre court
+ * depuis le dernier message du contact, une réponse, ou la conversation que suppose la sortie d'un agent jamais joué (une
+ * règle, `humain`, `sans_source` ; une panne ou un plafond n'en supposent aucune).
+ */
 async function parExecuteur(
-  g: WorkflowGraph, reponses: ReponseSimulee[], fenetreOuverteALaReprise = true, sorties: Partial<WorkflowExecutorDeps> = {},
+  g: WorkflowGraph, reponses: ReponseSimulee[], fenetreOuverteALaReprise: boolean | 'horloge' = true, sorties: Partial<WorkflowExecutorDeps> = {},
 ): Promise<{ trace: string[]; fin: string }> {
   const runs = new FakeRuns();
   const trace: string[] = [];
   let equipe = false;
+  const parHorloge = fenetreOuverteALaReprise === 'horloge';
+  const DEPART = Date.parse('2026-12-01T08:00:00Z');
+  let horloge = 0;
+  let dernierMessage = 0;
+  /** L'horloge se porte à l'échéance que le parcours attend, comme le balayage qui le réveille. */
+  const jusquALEcheance = (): void => {
+    if (parHorloge && runs.echeance) horloge = Math.max(horloge, runs.echeance.getTime() - DEPART);
+  };
   // La fiche que les Conditions lisent : celle que les écritures du parcours laissent, comme en base.
   const fiche = { fields: {} as Record<string, string>, tags: [] as string[] };
   const ex = new WorkflowExecutor({
@@ -144,13 +164,17 @@ async function parExecuteur(
     sendQuestion: async (_t, _w, body, _b, rows) => { trace.push(`question:${body}:${rows.map((r) => r.title).join('|')}`); },
     escalateToHuman: async () => { equipe = true; },
     // La fenêtre que la reprise lit : la simulation la déduit du temps écoulé depuis le dernier message du contact.
-    isWindowOpen: async () => fenetreOuverteALaReprise,
+    isWindowOpen: async () => (parHorloge ? horloge - dernierMessage < FENETRE_SERVICE_MS : fenetreOuverteALaReprise),
+    ...(parHorloge ? { now: () => DEPART + horloge } : {}),
     // Ce qui part hors de WhatsApp (e-mail, appel API, fonction JS), quand le cas le câble : absent, le bloc ne fait rien.
     ...sorties,
   });
   // Un bloc Attente : le balayage reprend le parcours à son échéance, avant toute réponse du contact.
   const reveiller = async (): Promise<void> => {
-    for (let n = 0; n < 5 && runs.run?.status === 'sleeping'; n += 1) await ex.resume({ ...runs.run, status: 'sleeping' });
+    for (let n = 0; n < 5 && runs.run?.status === 'sleeping'; n += 1) {
+      jusquALEcheance();
+      await ex.resume({ ...runs.run, status: 'sleeping' });
+    }
   };
   await ex.demarrer('automatisme_ordinaire', 't1', 'wf1', g, { waId: '33600', contactId: 'c1' }, { depuis: 'entree', fenetreOuverte: true });
   await reveiller();
@@ -159,10 +183,13 @@ async function parExecuteur(
     if (!run || run.status !== 'waiting' || run.currentNode === null) break;
     const bloc = g.nodes.find((n) => n.id === run.currentNode)!;
     if ('sans_reponse' in r) {
+      jusquALEcheance();
       await ex.resume({ ...run, status: 'waiting' });
     } else if ('choix' in r) {
+      dernierMessage = horloge;
       await ex.advance('t1', '33600', `m${i}`, clicDe(bloc, r.choix), 'whatsapp', { reaction: false });
     } else if ('formulaire_rempli' in r) {
+      dernierMessage = horloge;
       // Ce que la porte de Meta fait d'un formulaire renvoyé (`nfm_reply`) : sa réponse en payload, et `formulaire`.
       await ex.advance('t1', '33600', `m${i}`, '{"email":"a@exemple.fr"}', 'whatsapp', { reaction: false, formulaire: true });
     } else if ('clic' in r) {
@@ -172,7 +199,13 @@ async function parExecuteur(
         templateName: String(bloc.data.templateName), langue: String(bloc.data.language ?? 'fr'), cardIndex: null,
         buttonIndex: boutons.findIndex((b) => b.type === 'URL' && b.text === r.clic),
       });
+    } else if ('sortie_agent' in r) {
+      // Ce que fait un tour d'agent qui sort (7g-9) : `sortirDuBlocAgent` reprend le parcours par cette sortie. L'agent n'est
+      // pas joué : la conversation qu'elle suppose date le dernier message du contact, sauf après une panne ou un plafond.
+      if (r.sortie_agent !== SORTIE_ECHEC && r.sortie_agent !== SORTIE_PLAFOND) dernierMessage = horloge;
+      await ex.sortirDuBlocAgent('t1', '33600', `session-${i}`, r.sortie_agent);
     } else {
+      dernierMessage = horloge;
       await ex.advance('t1', '33600', `m${i}`, null, 'whatsapp', { reaction: false, texte: r.texte });
     }
     await reveiller();
@@ -499,5 +532,153 @@ describe('simulerParcours : l’e-mail, l’appel API et la fonction JS (7g-8)',
     expect(reel.trace.filter((l) => l.startsWith('champ:'))).toEqual(['champ:statut=expédiée', 'champ:resultat=EXPÉDIÉE']);
     expect(traceDe(prevu)).toEqual(reel.trace.filter((l) => !l.startsWith('champ:')));
     expect(finDe(prevu)).toBe(reel.fin);
+  });
+});
+
+/**
+ * LA CONDITION ET L'AGENT IA EN SIMULATION (B10, livraison 7g-9). Une Condition se joue sur la fiche fictive, par la marche
+ * de la production ; un agent n'est jamais joué : il est nommé (`non_joue`), et la réponse fictive dit par quelle sortie il
+ * rend la main (`sortie_agent`, ou `sans_reponse` pour son délai), que la simulation suit comme l'exécuteur.
+ */
+describe('simulerParcours : la Condition et l’agent IA (7g-9)', () => {
+  const AGENT_IA = '7f6b1c2e-1d2a-4b3c-8d4e-5f6a7b8c9d0e';
+  const refsAgent: ReferencesResolues = {
+    ...refs,
+    agents: new Map([[AGENT_IA, { actif: true, label: 'Conseiller', sorties: [{ code: 'devis', label: 'Veut un devis' }, { code: 'rdv', label: 'RDV pris' }] }]]),
+    champs: new Set(['ville', 'besoin']),
+    typesChamps: new Map([['ville', 'text'], ['besoin', 'text']]),
+  };
+  const compiler = (e: Etape): WorkflowGraph => {
+    const r = compilerRecette(e, refsAgent, null);
+    if (!r.ok) throw new Error(r.message);
+    return r.valeur;
+  };
+  /** Une Condition que l'Action d'avant nourrit : la fiche que la marche écrit est celle que la Condition lit, des deux côtés. */
+  const qualifier = (ville: string): Etape => ({
+    message: { texte: 'Bonjour' },
+    suite: {
+      action: [{ champ: 'ville', valeur: ville }, { etiquette: 'vu' }],
+      suite: {
+        condition: [
+          { nom: 'Parisiens', clauses: [{ champ: 'ville', operateur: 'eq', valeur: 'Paris' }], suite: { action: [{ etiquette: 'paris' }], suite: humain } },
+          { combiner: 'any', clauses: [{ etiquette: 'vip', operateur: 'has' }, { champ: 'ville', operateur: 'contains', valeur: 'Ly' }], suite: { message: { texte: 'Lyon !' } } },
+        ],
+        sinon: { action: [{ etiquette: 'ailleurs' }] },
+      },
+    },
+  });
+  const agent: Etape = {
+    message: { texte: 'Je vous passe notre conseiller.' },
+    suite: {
+      agent: { agent_id: AGENT_IA },
+      sorties: [{ code: 'devis', suite: { action: [{ etiquette: 'devis' }], suite: { message: { texte: 'Votre devis arrive.' } } } }],
+      sans_reponse: { message: { texte: 'Je reste disponible.' } },
+      si_echec: humain,
+    },
+  };
+
+  const cas: Array<[string, Etape, ReponseSimulee[]]> = [
+    ['une Condition prend sa première famille vraie', qualifier('Paris'), []],
+    ['une Condition en OU prend sa deuxième famille', qualifier('Lyon'), []],
+    ['une Condition sans famille vraie prend « Sinon »', qualifier('Nantes'), []],
+    ['un agent sort par une règle d’arrêt : sa suite part', agent, [{ sortie_agent: 'devis' }]],
+    ['un agent sort par son délai : la sortie « pas de réponse »', agent, [{ sans_reponse: true }]],
+    ['un agent sort en échec : sa suite passe à l’équipe', agent, [{ sortie_agent: 'echec' }]],
+    ['une règle sans suite (câblage de la console) : l’équipe', agent, [{ sortie_agent: 'rdv' }]],
+    ['un agent d’avant (sans « sorties ») sort par une règle : la fin silencieuse', { message: { texte: 'Bonjour' }, suite: { agent: { agent_id: AGENT_IA } } }, [{ sortie_agent: 'rdv' }]],
+    // Une règle d'arrêt suit une conversation : la fenêtre repart d'elle, pas des 20 heures d'avant l'agent.
+    ['après la sortie d’un agent par une règle, la fenêtre de 24 h repart de la conversation', {
+      message: { texte: 'Bonjour' },
+      suite: {
+        attente: { valeur: 20, unite: 'hours' },
+        suite: { agent: { agent_id: AGENT_IA }, sorties: [{ code: 'devis', suite: { attente: { valeur: 5, unite: 'hours' }, suite: { message: { texte: 'Rebonjour' } } } }] },
+      },
+    }, [{ sortie_agent: 'devis' }]],
+    // Une panne peut tomber avant tout échange (relecture de la 7g-9) : la fenêtre ne repart pas ; 25 h après le dernier
+    // message du contact, le message qui suit l'Attente est retenu, et la conversation passe à l'équipe.
+    ['après une panne de l’agent, la fenêtre ne repart pas : 25 h après le dernier message, la relance est retenue', {
+      message: { texte: 'Bonjour' },
+      suite: {
+        attente: { valeur: 20, unite: 'hours' },
+        suite: { agent: { agent_id: AGENT_IA }, sorties: [], si_echec: { attente: { valeur: 5, unite: 'hours' }, suite: { message: { texte: 'Rebonjour' } } } },
+      },
+    }, [{ sortie_agent: 'echec' }]],
+  ];
+  // 🔴 La fenêtre de la reprise se déduit de l'horloge (relecture de la 7g-9), jamais d'un faux constant qui dirait d'avance
+  // ce que la simulation doit trouver.
+  for (const [nom, recette, reponses] of cas) {
+    it(`parité : ${nom}`, async () => {
+      const g = compiler(recette);
+      const prevu = simulerParcours(g, reponses);
+      const reel = await parExecuteur(g, reponses, 'horloge');
+      expect(traceDe(prevu)).toEqual(reel.trace);
+      expect(finDe(prevu)).toBe(reel.fin);
+    });
+  }
+
+  it('parité : une sortie non reliée d’un agent de la console suit sa suite libre, comme `advance`', async () => {
+    const g: WorkflowGraph = {
+      nodes: [
+        { id: 'm', type: 'quick_message', position: { x: 0, y: 0 }, data: { body: 'Bonjour', quickReplies: [] } },
+        { id: 'a', type: 'agent', position: { x: 1, y: 0 }, data: { agentId: AGENT_IA, agentLabel: 'Conseiller', sorties: [{ code: 'devis', label: 'Veut un devis' }] } },
+        { id: 'r', type: 'quick_message', position: { x: 2, y: 0 }, data: { body: 'Repli', quickReplies: [] } },
+      ],
+      edges: [{ id: 'e0', source: 'm', target: 'a' }, { id: 'e1', source: 'a', target: 'r' }],
+    };
+    const prevu = simulerParcours(g, [{ sortie_agent: 'devis' }]);
+    const reel = await parExecuteur(g, [{ sortie_agent: 'devis' }]);
+    expect(reel.trace).toEqual(['message:Bonjour', 'message:Repli']);
+    expect(traceDe(prevu)).toEqual(reel.trace);
+    expect(finDe(prevu)).toBe(reel.fin);
+  });
+
+  it('ce que la simulation rend à la place de l’agent : il est nommé, ses sorties listées, et sans réponse elle s’arrête là', () => {
+    const s = simulerParcours(compiler(agent), []);
+    expect(s.fin).toEqual({ etat: 'agent_ia' });
+    expect(s.etapes[0]).toMatchObject({
+      effets: [{ envoi: 'message', texte: 'Je vous passe notre conseiller.' }, { non_joue: expect.stringContaining('agent IA « Conseiller » : jamais joué en simulation') }],
+      attente: { reponse: { type: 'agent', choix: [], sorties_agent: ['devis', 'rdv', 'humain', 'sans_source', 'plafond', 'echec'], echeance_minutes: null } },
+    });
+    const suivi = simulerParcours(compiler(agent), [{ sortie_agent: 'devis' }]);
+    expect(suivi.etapes[1]).toMatchObject({ reponse: { recue: { sortie_agent: 'devis' }, sortie: 'sortie:devis' }, effets: [{ etiquette: 'devis' }, { envoi: 'message', texte: 'Votre devis arrive.' }] });
+  });
+
+  it('une réponse que l’agent ne peut pas recevoir est dite, jamais inventée ; « sortie_agent » ailleurs aussi', () => {
+    const g = compiler(agent);
+    expect(simulerParcours(g, [{ sortie_agent: 'commande' }]).fin).toMatchObject({ etat: 'reponse_impossible', raison: expect.stringContaining('« devis »') });
+    expect(simulerParcours(g, [{ texte: 'Bonjour' }]).fin).toMatchObject({ etat: 'reponse_impossible', raison: expect.stringContaining('sortie_agent') });
+    expect(simulerParcours(compile(pilote), [{ sortie_agent: 'devis' }]).fin).toMatchObject({ etat: 'reponse_impossible', raison: expect.stringContaining('pas un agent IA') });
+  });
+
+  it('🔴 le transfert à un humain non relié : la simulation dit l’équipe, que l’escalade de l’agent (hors de l’exécuteur) atteint', async () => {
+    // L'exécuteur clôt le parcours et ne fait RIEN d'autre (`advance`) : c'est l'escalade de l'agent qui passe le fil. La
+    // simulation dit ce que le contact vit, la raison à l'appui ; l'exécuteur, lui, ne passe pas la main lui-même.
+    const g = compiler(agent);
+    const prevu = simulerParcours(g, [{ sortie_agent: 'humain' }]);
+    const reel = await parExecuteur(g, [{ sortie_agent: 'humain' }]);
+    expect(prevu.fin).toEqual({ etat: 'equipe', raison: expect.stringContaining('son escalade') });
+    expect(reel).toEqual({ trace: ['message:Je vous passe notre conseiller.'], fin: 'rendu' });
+    expect(traceDe(prevu)).toEqual(reel.trace);
+  });
+
+  it('🔴 le transfert à un humain RELIÉ : la suite part, puis l’escalade met la conversation dans « À traiter » (relecture de la 7g-9)', async () => {
+    const transfert: Etape = {
+      message: { texte: 'Bonjour' },
+      suite: { agent: { agent_id: AGENT_IA }, sorties: [], si_humain: { action: [{ etiquette: 'escalade' }], suite: { message: { texte: 'Un conseiller arrive.' } } } },
+    };
+    const g = compiler(transfert);
+    const prevu = simulerParcours(g, [{ sortie_agent: 'humain' }]);
+    const reel = await parExecuteur(g, [{ sortie_agent: 'humain' }], 'horloge');
+    expect(prevu.fin).toEqual({ etat: 'equipe', raison: expect.stringContaining('son escalade') });
+    // L'exécuteur envoie la suite et clôt le parcours ; l'escalade, hors de lui, passe ensuite le fil.
+    expect(reel).toEqual({ trace: ['message:Bonjour', 'etiquette:escalade', 'message:Un conseiller arrive.'], fin: 'rendu' });
+    expect(traceDe(prevu)).toEqual(reel.trace);
+    // L'agent d'avant (`{ agent }`) : sa sortie `humain` mène à la fin du parcours, et le contact n'y finit pas en silence.
+    expect(simulerParcours(compiler({ message: { texte: 'Bonjour' }, suite: { agent: { agent_id: AGENT_IA } } }), [{ sortie_agent: 'humain' }]).fin)
+      .toEqual({ etat: 'equipe', raison: expect.stringContaining('son escalade') });
+    // Une suite qui attend : la question part, puis l'équipe ; la réponse du contact ne fait plus avancer le parcours.
+    const question = compiler({ message: { texte: 'Bonjour' }, suite: { agent: { agent_id: AGENT_IA }, sorties: [], si_humain: { question: { texte: 'Votre numéro ?' } } } });
+    expect(simulerParcours(question, [{ sortie_agent: 'humain' }, { texte: '0600' }]))
+      .toMatchObject({ fin: { etat: 'equipe', raison: expect.stringContaining('son escalade') }, reponses_non_utilisees: 1 });
   });
 });

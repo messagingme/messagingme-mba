@@ -5,7 +5,7 @@ import {
   questionRows, scanOpening, walk, type WorkflowAction,
 } from './engine';
 import { reglagesQuestion } from './question-piece';
-import { SORTIE_TIMEOUT } from '../../web/lib/partage/sorties-agent';
+import { SORTIE_ECHEC, SORTIE_HUMAIN, SORTIE_PLAFOND, SORTIE_SANS_SOURCE, SORTIE_TIMEOUT } from '../../web/lib/partage/sorties-agent';
 import { SORTIE_FORMULAIRE_REMPLI } from '../../web/lib/partage/sorties-formulaire';
 import { handleClicLien } from '../../web/lib/partage/sortie-clic-lien';
 
@@ -20,18 +20,23 @@ import { handleClicLien } from '../../web/lib/partage/sortie-clic-lien';
  * `WorkflowExecutor.advance` (un choix suit sa sortie, sinon la sortie libre ; une réponse écrite suit la sortie libre ;
  * un choix sans suite passe à l'équipe ; un texte sans suite rend la main au répondeur) et la reprise à l'échéance
  * (`reprendre` : la sortie `timeout`, sinon le répondeur). Depuis la 7g-7, le formulaire renvoyé (`advance` avec
- * `formulaire`) et le clic sur un bouton lien (`lienTraceClique`). La parité de `tests/workflow-simulation.test.ts` joue
+ * `formulaire`) et le clic sur un bouton lien (`lienTraceClique`). Depuis la 7g-9, la sortie d'un agent IA, que la
+ * simulation ne joue jamais (`sortirDuBlocAgent`) ; une Condition se joue, elle, sur la fiche fictive, par la marche de la
+ * production. La parité de `tests/workflow-simulation.test.ts` joue
  * l'exécuteur réel sur les mêmes réponses et exige les mêmes effets : c'est elle qui tient l'égalité, pas cette phrase.
  */
 
 /**
  * Une réponse du contact fictif : un choix (bouton, réponse rapide, ligne de menu) par son texte, un texte écrit, rien,
  * un formulaire renvoyé (ses réponses ne sont pas simulées), ou un clic sur un bouton lien d'un template, par son texte.
+ * Devant un agent IA, jamais joué (7g-9) : la sortie par laquelle il rendrait la main (`sortie_agent`, le code d'une règle
+ * d'arrêt, ou `humain`, `sans_source`, `plafond`, `echec`), ou `sans_reponse` pour son délai.
  */
 export type ReponseSimulee =
-  | { choix: string } | { texte: string } | { sans_reponse: true } | { formulaire_rempli: true } | { clic: string };
+  | { choix: string } | { texte: string } | { sans_reponse: true } | { formulaire_rempli: true } | { clic: string }
+  | { sortie_agent: string };
 
-/** Un effet que le parcours produirait. Ce qui sort de l'espace (e-mail, appel API) est nommé, jamais joué. */
+/** Un effet que le parcours produirait. Ce qui sort de l'espace (e-mail, appel API) et un agent IA sont nommés, jamais joués. */
 export type EffetSimule =
   | { envoi: 'template'; nom: string; langue: string; boutons: string[] }
   | { envoi: 'message'; texte: string; reponses: string[]; fichier?: string }
@@ -48,7 +53,7 @@ export type EffetSimule =
  * boutons lien du template envoyé, que `{ "clic": … }` vise (absent sans bouton lien).
  */
 export type AttenteSimulee =
-  | { reponse: { bloc: string; type: string; choix: string[]; liens?: string[]; echeance_minutes: number | null } }
+  | { reponse: { bloc: string; type: string; choix: string[]; liens?: string[]; sorties_agent?: string[]; echeance_minutes: number | null } }
   | { sommeil_minutes: number };
 
 export interface EtapeSimulee {
@@ -97,6 +102,15 @@ const MARCHES_MAX = 60;
  * (relecture du lot F). Les entrées sont bornées comme une vraie fiche (`src/mcp/outils-scenarios.ts`).
  */
 export const SORTIE_MAX = 100_000;
+
+/**
+ * Les sorties d'un agent qui ne prouvent pas qu'il a conversé avec le contact : une panne ou un plafond (le crédit, par
+ * exemple) peuvent tomber avant tout échange. Elles ne rouvrent donc pas la fenêtre de 24 h (relecture de la 7g-9).
+ */
+const SORTIES_SANS_ECHANGE: readonly string[] = [SORTIE_ECHEC, SORTIE_PLAFOND];
+
+/** Après la sortie `humain` d'un agent, l'escalade, hors du parcours, met la conversation dans « À traiter ». */
+const RAISON_ESCALADE = 'l’agent passe la main : son escalade met la conversation dans « À traiter »';
 
 /** Les envois qui exigent la fenêtre (comme `besoinsFenetre` de `reprendre`, sur WhatsApp) ; un template, non. */
 const exigeLaFenetre = (a: WorkflowAction): boolean => a.kind === 'sendQuickMessage' || a.kind === 'sendQuestion' || a.kind === 'sendFlow';
@@ -190,7 +204,8 @@ function effetDe(a: WorkflowAction, bloc?: WorkflowNode): EffetSimule {
  * passe à l'équipe, comme `reprendre` le fait. Une Attente ou une échéance fait aussi avancer l'horloge : une
  * Condition de date ou un champ « maintenant » placés après lisent l'heure de la reprise. Un clic sur un lien ne rouvre
  * PAS la fenêtre (il n'envoie rien à WhatsApp) et rien ne la vérifie à sa reprise (`advance`) : un message de session
- * qui la suit, fenêtre close, part et Meta le refuse (131047), et le parcours continue.
+ * qui la suit, fenêtre close, part et Meta le refuse (131047), et le parcours continue. La sortie `echec` ou `plafond`
+ * d'un agent non plus (elle peut tomber avant tout échange) ; ses autres sorties suivent une conversation, et la rouvrent.
  */
 export function simulerParcours(
   graphe: WorkflowGraph, reponses: readonly ReponseSimulee[], contact: ContactFictif = {},
@@ -218,8 +233,13 @@ export function simulerParcours(
   const ouverture = scanOpening(graphe);
   let ecoule = !ouverture.sessionOpen && ouverture.firstTemplate !== null ? FENETRE_SERVICE_MS : 0;
   let reprise = false;
-  /** La marche qui vient suit un clic sur un lien : la fenêtre n'y est pas rouverte, et rien ne la vérifie. */
-  let apresClic = false;
+  /**
+   * La marche qui vient suit un clic sur un lien, ou une sortie d'agent qui ne prouve aucun échange (`echec`, `plafond`) :
+   * la fenêtre n'y est pas rouverte, et rien ne la vérifie (`advance`) ; la raison, dite à l'envoi que Meta refuserait.
+   */
+  let sansReouverture: string | null = null;
+  /** La marche qui vient suit la sortie `humain` d'un agent : l'escalade passera le fil à l'équipe juste après elle. */
+  let apresTransfert = false;
   /** Le temps simulé depuis le départ (Attentes, échéances), et la taille de la sortie déjà produite. */
   let horloge = 0;
   let poids = 0;
@@ -228,7 +248,7 @@ export function simulerParcours(
     const r = walk(graphe, courant, ctx);
     const horsFenetre = reprise && ecoule >= FENETRE_SERVICE_MS
       && (r.actions.some((s) => exigeLaFenetre(s.action)) || r.rest.status === 'agent_turn');
-    const refuseParMeta = apresClic && ecoule >= FENETRE_SERVICE_MS;
+    const refuseParMeta = sansReouverture !== null && ecoule >= FENETRE_SERVICE_MS;
     /** Ce qui est parti vers le contact : pas ce que Meta refuse, dont le contact n'a rien vu (ni choix, ni lien). */
     const parti = r.actions.filter((s) => !(refuseParMeta && exigeLaFenetre(s.action)));
     const effets: EffetSimule[] = [];
@@ -238,7 +258,7 @@ export function simulerParcours(
         continue;
       }
       if (refuseParMeta && exigeLaFenetre(s.action)) {
-        effets.push({ non_joue: `${libelleDe(s.action)} hors de la fenêtre de 24 h (un clic ne la rouvre pas) : refusé par Meta` });
+        effets.push({ non_joue: `${libelleDe(s.action)} hors de la fenêtre de 24 h (${sansReouverture}) : refusé par Meta` });
         continue;
       }
       applyToWork(ctx, s.action);
@@ -247,6 +267,9 @@ export function simulerParcours(
       if (s.action.kind === 'extraireJson') effets.push(...s.action.lignes.map((l) => ({ champ: l.champCible, valeur: String(ctx.fields[l.champCible] ?? '') })));
       else effets.push(effetDe(s.action, parId.get(s.nodeId)));
     }
+    // Un agent IA n'est jamais joué (7g-9) : il est nommé, et la sortie par laquelle il rendrait la main se donne ensuite.
+    const agent = r.rest.status === 'agent_turn' && !horsFenetre ? parId.get(r.rest.nodeId) : undefined;
+    if (agent) effets.push({ non_joue: `agent IA « ${libelleAgent(agent)} » : jamais joué en simulation, il tiendrait la conversation ; sa sortie se donne par { "sortie_agent": … } ou { "sans_reponse": true }` });
     // Le budget, avant d'ajouter l'étape : la sortie rendue ne le dépasse jamais, quelle que soit la forme du graphe.
     poids += JSON.stringify(effets).length + (entree ? JSON.stringify(entree).length : 0);
     if (poids > SORTIE_MAX) {
@@ -256,13 +279,49 @@ export function simulerParcours(
     etapes.push(etape);
     entree = undefined;
     reprise = false;
-    apresClic = false;
+    sansReouverture = null;
+    const transfert = apresTransfert;
+    apresTransfert = false;
     // Fenêtre close à la reprise : ce qui pouvait partir est parti, le parcours est clos et passe à l'équipe.
     if (horsFenetre) return finir({ etat: 'equipe', raison: 'la fenêtre de 24 h était close à la reprise' });
     const rest = r.rest;
+    /**
+     * 🔴 La suite de la sortie `humain` d'un agent (relecture de la 7g-9) : ses envois partent, puis l'escalade de l'agent
+     * passe le fil à l'équipe (« À traiter »), aussi en mode agent de Meta depuis que la fin ne le lui rend plus avant
+     * elle (`advance`). Le parcours ne va pas plus loin : une réponse du contact revient à l'équipe, et une Attente se
+     * réveille sur un fil qui n'est plus au parcours (`reprendre` le clôt).
+     */
+    if (transfert && (rest.status === 'done' || rest.status === 'waiting' || rest.status === 'sleeping')) {
+      return finir({ etat: 'equipe', raison: RAISON_ESCALADE });
+    }
     if (rest.status === 'done') return finir({ etat: 'termine' });
     if (rest.status === 'inbox') return finir({ etat: 'equipe' });
-    if (rest.status === 'agent_turn') return finir({ etat: 'agent_ia' });
+    if (rest.status === 'agent_turn') {
+      if (!agent) return finir({ etat: 'non_simule', raison: 'un bloc absent du graphe' });
+      // L'agent tient la conversation : sans réponse fictive qui dise sa sortie, la simulation s'arrête là, comme avant.
+      const sorties = sortiesDeLAgent(agent);
+      etape.attente = { reponse: { bloc: codeDu(agent), type: 'agent', choix: [], sorties_agent: sorties, echeance_minutes: null } };
+      const reponse = reponses[lues];
+      if (reponse === undefined) return finir({ etat: 'agent_ia' });
+      lues += 1;
+      const a = aiguillerAgent(graphe, agent, sorties, reponse);
+      const recue = { recue: reponse, sortie: a.sortie };
+      if ('fin' in a) {
+        if (a.fin.etat !== 'reponse_impossible') etapes.push({ reponse: recue, effets: [], attente: null });
+        return finir(a.fin);
+      }
+      entree = recue;
+      courant = a.suite;
+      const code = a.sortie.startsWith('sortie:') ? a.sortie.slice('sortie:'.length) : '';
+      apresTransfert = code === SORTIE_HUMAIN;
+      // Son délai (« pas de réponse ») est une reprise, d'une durée réglée sur sa fiche, que la simulation ne connaît pas.
+      // Une règle d'arrêt, `humain` ou `sans_source` suivent une conversation avec le contact, qui a donc écrit : la fenêtre
+      // repart. Une panne ou un plafond peuvent tomber avant tout échange : elle ne repart pas, et rien ne la vérifie.
+      if ('sans_reponse' in reponse) reprise = true;
+      else if (SORTIES_SANS_ECHANGE.includes(code)) sansReouverture = `la sortie « ${code} » de l’agent ne la rouvre pas`;
+      else ecoule = 0;
+      continue;
+    }
     if (rest.status === 'vers_mba') return finir({ etat: 'agent_de_meta' });
     if (rest.status === 'aller_a') return finir({ etat: 'autre_scenario', code: rest.cible });
     if (rest.status === 'rcs_send') return finir({ etat: 'non_simule', raison: 'un message RCS : sa suite dépend de la joignabilité du numéro' });
@@ -313,7 +372,7 @@ export function simulerParcours(
       horloge += rest.timeoutInMs ?? 0;
       reprise = true;
     } else if ('clic' in reponse) {
-      apresClic = true;
+      sansReouverture = 'un clic ne la rouvre pas';
     } else {
       ecoule = 0;
     }
@@ -324,6 +383,49 @@ export function simulerParcours(
 type Aiguillage =
   | { suite: string; sortie: string; champ_range?: { champ: string; valeur: string } }
   | { fin: FinSimulee; sortie: string; champ_range?: { champ: string; valeur: string } };
+
+/** Ce qu'un bloc nomme dans la sortie : son code public, sinon son identifiant. */
+const codeDu = (n: WorkflowNode): string => (typeof n.data.code === 'string' && n.data.code !== '' ? n.data.code : n.id);
+
+/** Le nom d'un agent IA, recopié dans son bloc. */
+const libelleAgent = (n: WorkflowNode): string => String(n.data.agentLabel ?? '').trim() || String(n.data.agentId ?? '');
+
+/**
+ * Les sorties d'un bloc agent IA, comme son panneau les dessine : ses règles d'arrêt recopiées (`sorties`), puis celles de
+ * la plateforme (le délai « pas de réponse » se joue par `{ "sans_reponse": true }`).
+ */
+function sortiesDeLAgent(n: WorkflowNode): string[] {
+  const regles = (Array.isArray(n.data.sorties) ? n.data.sorties as Array<{ code?: unknown }> : []).map((s) => String(s?.code ?? '').trim()).filter((c) => c !== '');
+  return [...new Set([...regles, SORTIE_HUMAIN, SORTIE_SANS_SOURCE, SORTIE_PLAFOND, SORTIE_ECHEC])];
+}
+
+/**
+ * La sortie que prend un agent IA, que la simulation ne joue jamais (7g-9), comme l'exécuteur la prend : son délai par la
+ * sortie « pas de réponse » seule (`reprendre`), sinon le répondeur reprend ; une sortie nommée (`sortirDuBlocAgent`, puis
+ * `advance`) par sa flèche, sinon la suite libre, sinon l'équipe : l'escalade de l'agent pour `humain`, un trou de montage
+ * pour les autres. Ce que le contact écrit revient à l'agent, et ne fait pas avancer le parcours.
+ */
+function aiguillerAgent(graphe: WorkflowGraph, agent: WorkflowNode, sorties: readonly string[], reponse: ReponseSimulee): Aiguillage {
+  if ('sans_reponse' in reponse) {
+    const suite = nextNodeByHandle(graphe, agent.id, SORTIE_TIMEOUT);
+    return suite ? { suite, sortie: SORTIE_TIMEOUT } : { fin: { etat: 'repondeur' }, sortie: SORTIE_TIMEOUT };
+  }
+  if (!('sortie_agent' in reponse)) {
+    return {
+      fin: { etat: 'reponse_impossible', raison: 'l’agent IA tient la conversation : ce que le contact écrit lui revient, et il n’est jamais joué en simulation. Dites par quelle sortie il la rend ({ "sortie_agent": … }), ou { "sans_reponse": true }' },
+      sortie: '',
+    };
+  }
+  const code = reponse.sortie_agent.trim();
+  if (!sorties.includes(code)) {
+    return { fin: { etat: 'reponse_impossible', raison: `« ${code} » n’est pas une sortie de cet agent (${sorties.map((s) => `« ${s} »`).join(', ')})` }, sortie: '' };
+  }
+  const poignee = `sortie:${code}`;
+  const suite = nextNodeByHandle(graphe, agent.id, poignee) ?? nextNodeSansHandle(graphe, agent.id);
+  if (suite) return { suite, sortie: poignee };
+  const raison = code === SORTIE_HUMAIN ? RAISON_ESCALADE : `la sortie « ${code} » de l’agent ne mène nulle part : la conversation passe à l’équipe`;
+  return { fin: { etat: 'equipe', raison }, sortie: poignee };
+}
 
 /**
  * La sortie que prend une réponse sur un bloc qui l'attend, comme l'exécuteur la prend. La réponse rangée par une
@@ -366,6 +468,7 @@ function aiguiller(
     }
     return { suite, sortie: handleClicLien(null, l.rang) };
   }
+  if ('sortie_agent' in reponse) return { fin: { etat: 'reponse_impossible', raison: 'ce bloc n’est pas un agent IA : « sortie_agent » ne s’y donne pas' }, sortie: '' };
   const question = bloc.type === 'question' ? reglagesQuestion(bloc) : null;
   if ('choix' in reponse) {
     const c = choix.find((x) => norme(x.texte) === norme(reponse.choix) || (x.complet !== undefined && norme(x.complet) === norme(reponse.choix)));

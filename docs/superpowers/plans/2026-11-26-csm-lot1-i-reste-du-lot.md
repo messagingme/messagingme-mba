@@ -550,6 +550,75 @@ le nomme sans rien envoyer ; Julien relit la page de mise en ligne (l'appel, son
 sa boîte, son destinataire) et clique ; il écrit au numéro, Claude lui envoie le scénario (`send_scenario_to_contact`) :
 l'appel part, le champ se remplit, l'e-mail arrive, et `get_contact_journey` relit les blocs passés.
 
+Pour 7g-9 (2026-12-02), la recette, troisième temps (cadrage de la 7g, décision de Julien : Q1 (a)) : la recette de
+`/v1/scenarios` et des outils de scénario apprend, dans les deux sens et sous la forme exacte de leur panneau, la Condition
+(`condition` : de 1 à 10 familles testées de haut en bas, la PREMIÈRE vraie suivie, sinon `sinon` ; chacune son nom
+facultatif de 40 caractères, ses conditions en `all`, le défaut qui ne s'écrit pas, ou en `any`, 20 au plus, et sa suite
+facultative ; une condition porte sur un champ de l'espace, `name`, `phone` ou `bsuid`, avec les opérateurs que le panneau
+propose pour son type, texte, nombre, oui ou non, JSON, date, sur un champ système, le dernier message reçu, la langue
+détectée ou le pays, sur la dernière analyse, lue par la lecture des filtres d'analyse, sur une étiquette, le jour, les
+heures ouvrées, l'heure ou les coordonnées ; une valeur se compare telle qu'écrite et n'est jamais vide, une date est `now`
+ou `AAAA-MM-JJTHH:MM`, une durée de 1 à 3 650 jours ; compilée, une seule famille sans nom prend la forme d'avant les
+familles, sortie `true`, les autres `familles`, la première de code `true`, les suivantes `f<rang>`) et les suites des
+sorties d'un agent IA (sans aucune clé de sortie, l'agent se compile et se relit comme avant, ses règles d'arrêt,
+l'escalade et le délai vers une fin silencieuse ; avec `sorties`, même vide, le câblage est celui de la console : chaque
+règle d'arrêt suivie, `si_humain`, `sans_reponse`, `sans_source`, `si_plafond` et `si_echec` mènent à leur suite, une
+sortie non donnée ne mène nulle part et la plateforme la traite ; une sortie de la plateforme ne se donne qu'avec
+`sorties`). 🔴 Le consentement n'entre jamais dans une recette : une condition sur lui est refusée en clair, et un scénario
+de la console qui en porte une reste à la console. 🔴 Une condition ne lit qu'un champ de l'espace (`field_unknown`), avec
+un opérateur que le panneau propose pour son type (les types viennent des champs de l'espace, `typesChamps` ; sans eux, une
+condition sur un champ est refusée) ; un agent n'est qu'un agent actif de l'espace, une règle suivie qu'une règle de CET
+agent. 🔴 Le contrat public ne fait qu'ajouter : dans le contrat OpenAPI régénéré, comparé à la base champ par champ, seules
+10 descriptions changent (8 de `suite`, 2 de `agent`, sur POST et PUT), tout le reste s'ajoute ; l'empreinte de l'agent
+d'avant (figée par la 7g-7) ne bouge pas, et quatre recettes neuves ont la leur, figée. 🔴 Un agent dont les sorties ne
+menaient pas toutes à la fin silencieuse se relisait `{ agent }` et se recompilait avec toutes vers elle (une règle qui
+passait à l'équipe finissait en silence) : il ne se relit plus qu'à l'identique, en `sorties`, ou reste à la console (une
+suite libre, qu'`advance` donne à toute sortie non reliée, une fin mêlée à des suites). 🔴 Les suites des familles, de
+`sinon` et des sorties d'un agent entrent dans `sousEtapes` : un e-mail ou un appel posé dessous reste soumis au clic et à
+l'offre de la 7g-8. Une Condition ne retient aucun contact (règle du chemin, ses suites au rang de leur famille, leur code
+`nod_` suivant leur sous-recette) ; l'appariement par sous-recette de la 7g-7 garde l'id d'une Attente quand une famille
+s'insère ou change d'ordre, et celui d'un agent et de ses suites quand une étape s'insère au-dessus. `simulate_scenario`
+joue la Condition sur la fiche fictive, par la marche de la production ; l'agent n'y est jamais joué : il est nommé
+(`non_joue`), ses sorties listées (`sorties_agent`), et la réponse fictive `sortie_agent` (une règle d'arrêt, `humain`,
+`sans_source`, `plafond`, `echec`) ou `sans_reponse` dit laquelle il prend, suivie comme `sortirDuBlocAgent` et `advance`
+la suivent (une sortie non reliée prend la suite libre, sinon l'équipe ; après la suite d'un transfert à un humain,
+l'équipe) ; sans elle, la simulation s'arrête à l'agent (`agent_ia`), comme avant. Les trois routes des scénarios restent
+`enPartie`, leur `reste` (`RECETTE_RESTE`) ne dit plus que l'éditeur (dont la condition sur le consentement) et le lot 7.
+L'essai réel, sur la SANDBOX : Claude écrit en brouillon un scénario qui ouvre sur un message, pose une Action qui range la
+ville, puis une Condition à deux familles (une ville, une étiquette en OU) et « Sinon », puis, sur une famille, l'agent IA
+de la SANDBOX avec la suite d'une de ses règles d'arrêt et de « pas de réponse » ; `simulate_scenario` le joue pour deux
+contacts fictifs (chaque branche) et suit la sortie de l'agent ; Julien publie au clic, écrit au numéro, Claude lui envoie
+le scénario, l'agent lui répond et sort par la règle ; `get_contact_journey` relit la branche prise et la suite ; puis un
+scénario de la console qui porte une Condition et un agent dont certaines sorties ne sont pas reliées est relu par
+`get_scenario` et réécrit en brouillon sans qu'un id change, et sans qu'une sortie non reliée finisse en silence.
+
+Relecture de la 7g-9 (2026-12-02) : aucun rouge causé par la livraison, mais deux rouges DÉJÀ EN PRODUCTION dans son
+périmètre, corrigés avant le déploiement, chacun par son test vu rouge sur le code d'avant et vert après, et quatre jaunes,
+corrigés aussi. R1, la copie FIGÉE des règles d'un agent : le bloc garde la copie des règles d'arrêt prise quand l'agent a
+été choisi (la console le signale), la relecture « à l'identique » s'y jugeait, et la compilation reliait les règles
+ACTUELLES de la fiche ; une règle ajoutée depuis, qui passe à l'équipe, se mettait à finir en silence à la première
+réécriture de `{ agent }`, et l'id du bloc changeait (les contacts en conversation avec l'agent perdaient leur place).
+Décision, à confirmer : la réécriture de `{ agent }` est REFUSÉE dès qu'un bloc du graphe remplacé porte cet agent sous une
+autre copie que sa fiche, au même chemin ou ailleurs (une étape insérée au-dessus le déplace), et le refus dit les deux
+issues : donner `sorties`, ou « Mettre à jour les sorties du bloc » dans la console, qui garde l'id. Préférée à une
+compilation sur la copie figée, qui aurait gardé l'id mais fait dépendre `{ agent }` d'une copie que ni la recette ni sa
+relecture ne montrent (Claude y lit les règles actuelles vers la fin), et ne tenait qu'au même chemin. R2, la sortie `humain` RELIÉE quand l'agent de Meta est le répondeur (`src/workflow/executor.ts`,
+que la livraison ne touchait pas, mais auquel elle ouvre un moyen de plus, `si_humain`) : une suite qui n'attend rien
+finissait en `done`, la fin rendait le fil à l'agent de Meta AVANT l'escalade de l'agent, dont la bascule
+`only: ['app_workflow']` échouait ; le contact qui demandait un humain ne recevait rien, n'entrait pas dans « À traiter », et
+l'agent de Meta reprenait. `advance` ne rend plus jamais la main après une sortie `humain`, reliée ou non : à la fin de sa
+suite, après un modèle refusé faute d'accord marketing, et dans un parcours d'événement qui n'est plus voulu ; seul
+`sortirDuBlocAgent` porte ce bouton, sans l'agent de Meta ces appels ne faisaient rien, et toute autre sortie rend la main
+comme avant (l'entrée du 2026-11-25 de `todo.md` part). Les jaunes : le code `nod_` de tout bloc suit sa sous-recette, puis
+son chemin, et ne se donne qu'une fois (réordonner les familles échangeait les codes de leurs suites, en insérer une
+au-dessus donnait à la neuve celui de l'ancienne première ; une branche renommée garde désormais le code de sa suite
+inchangée) ; une clause posée quand le champ avait un autre type (en nombre, en date, en texte) est refusée à la
+réécriture au lieu d'être retypée ; la simulation dit l'équipe, raison à l'appui, après la suite d'un transfert à un
+humain, et la fenêtre de 24 h n'y repart plus après une sortie `echec` ou `plafond` (son test de parité lit la fenêtre
+d'une horloge, plus d'un faux constant) ; 10 descriptions changent au contrat, non 19. L'essai réel ajoute, l'agent de
+Meta en répondeur sur la SANDBOX : l'agent IA passe la main par une sortie `humain` reliée à une étiquette, et la
+conversation arrive dans « À traiter ».
+
 Pour 8a (2026-12-01) : ce qu'aucune garde ne voyait, une GARDE, aucun outil changé. (a) La sonde des lectures : au montage
 de l'inventaire (`lecturesDeConsole`, `tests/parite/inventaire.ts`), chaque route ouverte au Pro reçoit une requête dont
 `query` note chaque clé lue (une propriété demandée, testée par `in` ou par `Object.hasOwn`), posée dès son arrivée
