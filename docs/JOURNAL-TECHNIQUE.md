@@ -5,6 +5,128 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-02 : CSM virtuel, lot I (B10, livraison 8c-4) : les modèles et les campagnes lisent leur corps par un schéma exporté, comparé à l'outil MCP
+
+Plan : `docs/superpowers/plans/2026-11-26-csm-lot1-i-reste-du-lot.md`, livraison 8, paragraphe « Pour 8c-4 » (la décision
+Q9 de la 7g : la livraison 8 reçoit les écritures `A_LA_MAIN` de `tests/parite/champs.ts`, dont le corps n'était comparé
+à aucun outil, « `prepare_campaign` ne sait ni lancer un scénario ni régler le débit »). Le quatrième temps, après la 8c-1
+(les réglages), la 8c-2 (l'Inbox) et la 8c-3 (les contacts), confié à un implémenteur dans sa propre copie ; relecture,
+fusion, push et déploiement restent ceux de la session qui livre.
+
+**La décision.** Quatre routes lisaient leur corps par `req.body as` : créer un modèle (`POST /templates`), le modifier
+(`PATCH /templates/:templateName`), préparer une campagne (`POST /campaigns`) et la lancer (`POST
+/campaigns/:campaignId/run`). Ce sont des chemins d'envoi de masse et de modèles soumis à Meta : un corps légitime refusé
+couperait la console, un corps refusé avant et accepté après pourrait faire partir ce que rien n'envoyait. Chacune
+applique désormais un schéma Zod exporté (`corpsCreationModele` et `corpsModificationModele` dans `src/templates/corps.ts`,
+qui partagent l'instance de chaque champ commun ; `corpsCampagne` dans `src/http/preparation-campagne.ts` ;
+`corpsLancementCampagne` dans `src/http/campaigns.ts`), que la parité des champs déclare et compare à l'outil qui la sert.
+Un modèle et une campagne se lisent champ par champ (`.shape`), une instance de schéma par champ, DANS L'ORDRE DES REFUS
+D'AVANT : trois règles d'un modèle lient deux champs (les exemples et les variables du corps, la durée de validité et la
+catégorie, la source d'un en-tête Document et son format), et les refus d'une campagne s'intercalent avec ses lectures de
+l'espace (l'agent RCS avant le débit, le scénario, le webhook avant la forme de la liste, la cible, le numéro), ce qu'une
+lecture d'un bloc ne tiendrait pas. Une campagne lit chacun de ses champs une fois, à sa première lecture
+(`lireChampParChamp`, paresseuse : un getter par champ qui mémorise son `safeParse`), donc à sa place : la cible, dont la
+lecture peut lever, ne lève qu'après les refus qui la précédaient (la relecture, ci-dessous, l'a trouvée lue au départ
+dans le code livré). 🔴 Rien ne change dans ce qu'elles répondent ni dans ce qu'elles font partir : un corps qui n'est
+pas un objet se lit comme un objet vide (`objetOuNull`), une clé inconnue est ignorée, chaque refus garde son statut, sa
+phrase et son ordre. Les tolérances d'avant restent : un texte qui part n'est pas rogné (l'en-tête texte et le pied de
+page le sont, après leur borne de 60, comme avant), un pied vide ou `null` vaut absent, une liste d'exemples d'une autre
+forme vaut une liste vide, un bouton passe tel quel avec ses autres clés (`z.looseObject`) ; `null` vaut absent pour le
+canal, le débit, les variables, la répartition, le devenir et le répondeur ; un champ que la campagne ne lit que selon son
+canal ou sa nature (l'agent et le message RCS, le numéro d'une campagne RCS, le modèle d'une campagne de scénario, le
+webhook, la personne d'une répartition) accepte toute forme (`.catch`) ; `businessHoursOnly` ne vaut que `true`, une
+reprise ou un rattrapage d'une autre forme valent `false`. `problemeDeChaine` et `problemeDeRepondeur`, partagées avec
+`prepare_campaign`, disent toujours la phrase : un champ que le schéma refuse leur arrive comme une valeur refusée
+(`REFUSEE`, une chaîne), qu'elles refusent comme la valeur d'avant. `isValidSource` est exportée de `src/crm/template.ts` pour la
+source d'une variable (`sourceDeVariable`). Un seul écart d'avec la lecture d'avant, décidé ici : un bouton, un carrousel
+ou une carte à `null`, qui faisaient tomber la route en 500 (`TypeError`), sont refusés en 400 par la phrase de leur champ
+(« buttons invalides », « carousel : entre 2 et 10 cartes », « chaque carte doit avoir une image », « carte 1, bouton 1 :
+invalide… ») ; aucun appelant ne les envoie. La création d'un modèle depuis un bloc (`POST
+/workflows/:id/blocs/:nodeId/modele`), qui partage `lireCreationDeModele`, lit son corps par le même schéma sans changer
+de réponse ; sa déclaration reste `aLaMain`, hors de ce temps.
+
+**Les appelants.** La console seule appelle ces routes : `TemplateForm` (`createTemplate` : nom, catégorie, langue, corps,
+et selon l'écran en-tête texte ou média, pied, exemples, boutons, sources des variables, durée de validité, source d'un
+en-tête Document ; `updateTemplate` : les mêmes sans le nom ni la source d'en-tête), `CarouselForm` (`createTemplate` avec
+`carousel.cards`), l'assistant de campagne (`createCampaign(entreeDeCreation(...))` : numéro, nom, catégorie, variables,
+modèle ou scénario, canal, agent et message RCS, liste ou cible ou webhook, débit, heures ouvrées, chaîne de repli,
+reprise, rattrapage, répartition, devenir et répondeur) et `runCampaign` (aucun corps, ou `{ scheduledAt }` ISO), depuis
+l'assistant et la page des campagnes. Le SDK ne parle qu'à `/v1` ; `create_template` et `update_template` passent par le
+format de Meta (`creerModeleDepuisMeta`, `modifierUnModele`) ; `prepare_campaign` appelle `preparerCampagne`, donc le même
+schéma, sans passer par la route ; le oui lance par `lancerCampagne`.
+
+**Ce que la parité a trouvé.** Les noms de `prepare_campaign` (`variables`, `responder`, `responder_agent_id`, et la cible
+mise à plat, comparée critère par critère par `tests/parite/criteres.ts`). Trois écarts connus, dans `ECARTS` : les champs
+d'un modèle (nom, langue, catégorie, corps, en-tête, pied, boutons, exemples) que `create_template` et `update_template`
+portent au format de Meta (`template`, `schemaModeleMeta`) sans l'annoncer, leur entrée étant volontairement pauvre (sans
+`oneOf`) : l'annoncer est une décision demandée à Julien ; un identifiant de contact, annoncé `format: uuid` ; `null` pour
+« aucune variable », que l'outil dit en omettant `variables`. Le reste en `absents`, avec sa raison : la catégorie (celle du
+modèle chez Meta), le RCS (lot 7), le carrousel (hors du format de Meta, lot 13), la date d'un lancement (posée à la
+préparation, montrée par la page du oui), et, en attente d'une décision de produit (le paragraphe « Pour 8c-4 » du plan,
+vers lequel `EN_ATTENTE` renvoie), la durée de
+validité, les sources par défaut des variables et la source d'un en-tête Document d'un modèle, le débit, le scénario, le
+fil de l'eau, la chaîne de repli, la répartition, le renvoi à l'équipe, les heures ouvrées, la reprise des échecs et le
+rattrapage d'une campagne. Aucune route n'est un geste humain ni un `aFaire`.
+
+**La relecture (le même jour), aucun rouge, quatre jaunes, corrigés avant le déploiement.** Rien n'y casse la production
+(un différentiel de 24 000 corps par route, en trois graines : le corps soumis à Meta identique à l'octet, le lancement
+sans écart, aucun corps refusé avant et accepté après), mais la cible d'une campagne se lisait AU DÉPART :
+`lireChampParChamp` lisait tous les champs dès l'entrée, et la lecture de la cible (`parseBulkTarget`, dans une
+transformation de `cibleDeContacts`) peut lever, un filtre inconnu en 400 (`FiltreContactInvalide`), un identifiant
+illisible en 500 (`TypeError`), ce que Zod ne rattrape pas. Elle passait donc devant la catégorie, le canal, le débit, le
+numéro, le nom, le scénario, le modèle, les lectures de l'agent RCS et du webhook, et les deux refus de conflit (une liste
+et une cible, un webhook et une cible) : une liste et un filtre de risque inconnu rendaient « filtre de risque invalide »
+au lieu du conflit, un nom vide avec le seul filtre « n'a pas acheté » rendait le refus du filtre au lieu de « name
+requis », le webhook et l'agent RCS n'étaient plus lus, une liste et un identifiant illisible tombaient en 500 au lieu du
+conflit en 400. La promesse « chaque refus garde son ordre » était fausse là, et le différentiel de la livraison ne
+l'avait pas vu ; celui de la relecture comptait 194 écarts sur les 24 000 corps de `POST /campaigns` et 25 sur les 6 000
+appels de `preparerCampagne`, tous effacés par le correctif. Le correctif, celui du relecteur : la lecture est
+paresseuse, un getter par champ qui mémorise son `safeParse`, et le bloc de la cible s'ouvre sur sa PRÉSENCE dans le
+corps (`corps.contactTarget !== undefined`), comme avant, la seule clé lue hors de son schéma. Six cas au tableau des
+refus : les cinq ci-dessus, rouges sur le code livré et verts corrigés, et la cible qui lève, seule, qui rend son propre
+refus avant la lecture du numéro. La sentinelle d'un champ refusé passée à `problemeDeRepondeur` (`REFUSEE`) est une
+chaîne, hors de `REPONDEURS_ETAGE` et qui n'est pas un uuid, plutôt qu'un `Symbol`, qui ferait lever le gabarit d'une
+phrase qui la citerait (500). Ce que la garde de parité ne voit pas, un champ lu À CÔTÉ du schéma, un test textuel le
+refuse dans `src/templates/corps.ts`, `src/http/templates.ts` et `src/http/preparation-campagne.ts` : le corps brut ne s'y
+lit que comme argument du `safeParse` de son champ, ou passé entier, jamais par une clé, une conversion, une
+déstructuration, un étalement ou un autre nom, la présence de la cible exceptée, et ses noms sont relus dans le code (le
+paramètre d'un bouton qui s'appelait `b` comme le corps s'appelle `bouton`). Les décisions de produit en attente
+(`EN_ATTENTE`, `tests/parite/champs.ts`) renvoient au paragraphe « Pour 8c-4 » du plan, et plus au rapport de la
+livraison, qui n'entre pas dans le dépôt.
+
+**Ce qui a changé ailleurs.** Rien d'autre : aucun outil, aucun câblage, aucun texte de la console, aucune page régénérée.
+`tests/corps-par-schema-modeles-campagnes.test.ts` tient les trois moitiés, sur les corps réels de l'écran et les corps
+limites : chaque route lit chaque champ par le schéma même que la parité déclare (l'identité de l'objet déclaré, une
+instance par champ, et un espion par champ pendant un vrai appel : une copie, `.clone()`, ou une lecture à côté ne passent
+pas ; et, sur le texte du code, aucune lecture du corps brut hors du `safeParse` de son champ), la réponse et ce qui part d'avant (le corps soumis à Meta, la campagne créée, les lectures de l'espace et leur ordre :
+ces tests passent aussi sur le code d'avant la livraison, joués sur l'index de la copie), et le verdict de chaque schéma,
+confronté valeur par valeur aux règles qui jugeaient ses champs, avec les bornes que son schéma JSON annonce à la parité.
+
+Preuves : 99 mutations nommées (`mutations-b10h6.mjs`), toutes rouges sur le code final, chaque fichier restauré et
+vérifié par md5, dont 14 pour les correctifs de la relecture (préfixe « relecture : ») : la cible lue au départ ou avant
+ses deux gardes de conflit, un champ relu à chaque lecture, une cible qui lève rendue « invalide » ; la sentinelle d'un
+champ refusé qui serait un répondeur connu ou un uuid ; une lecture du corps brut à côté de son schéma par une clé (un
+modèle, sa création, une autre clé que la présence de la cible), une conversion, une déstructuration, un étalement, un
+autre nom, et un nom du corps de plus. Trois mutations de la livraison suivent le code corrigé (la copie d'un schéma dans
+la lecture paresseuse, la cible à `null` jugée sur sa présence, le paramètre d'un bouton renommé). La partie « comme
+avant » du test (7 tests), les six cas de la relecture compris, passe aussi sur le code d'avant la livraison
+(`mutations-b10h6.mjs --base`, les quatre fichiers des routes de l'index de la copie) ; les cinq cas de l'ordre sont
+rouges sur le code livré, chacun vu (la boucle des refus en `expect.soft`, dans une copie temporaire du test). Le
+différentiel de la livraison, l'ancienne lecture contre la nouvelle sur 190 000 corps engendrés par route, en cinq graines
+(les lectures de l'espace d'une campagne comprises, dans leur ordre), n'avait trouvé que les corps sur lesquels
+l'ancienne levait ; celui de la relecture a trouvé la cible lue au départ, et n'a plus d'écart sur son correctif. Dans la
+copie de l'implémenteur, avant la relecture : typecheck et lint de la racine et de la console, l'auto-attaque (2 478
+sondes, aucune trouvaille), la
+régénération (cas, anglais, plugin, aide, contrat du SDK, documentation des outils), qui ne change aucun fichier, la
+suite racine entière (1 167 fichiers verts sur 1 169, 20 621 tests) et celle de la console (123 fichiers). Les trois
+rouges de la suite racine sont des délais de 5 s dépassés sous la charge : les deux de `mcp-agent` sont verts isolés, et
+celui de `mcp-fiches-import` (le même que les 8c-1 et 8c-2), qui ne passe par aucune des routes changées, dure de 3,3 à
+4,7 s sur le code d'avant la livraison comme de 3,7 à 4,8 s sur le nouveau, vert sous un délai de 60 s. Après la
+relecture : typecheck et lint de la racine, le test du lot (19 tests), la parité et les tests voisins des modèles et des
+campagnes (77 fichiers, 1 326 tests, tous verts), l'auto-attaque (2 478 sondes, aucune trouvaille) ; ni la console, ni
+un schéma, ni un outil, ni une page ne sont touchés par la relecture. Aucune migration. L'essai réel suit le déploiement, sur la SANDBOX : chaque écran qui écrit par ces routes, une fois, sans un
+refus de plus qu'avant, puis une campagne préparée par Claude et lancée au oui.
+
 ## 2026-12-02 : CSM virtuel, lot I (B10, livraison 8c-3) : les sept routes des contacts lisent leur corps par un schéma exporté, comparé à l'outil MCP
 
 Plan : `docs/superpowers/plans/2026-11-26-csm-lot1-i-reste-du-lot.md`, livraison 8, paragraphe « Pour 8c-3 » (la décision

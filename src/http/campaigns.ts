@@ -1,4 +1,5 @@
 import type { FastifyInstance } from 'fastify';
+import { z } from 'zod';
 import type { Queue } from '../queue/queue';
 import { createCampaignWithRecipients } from '../campaign/create';
 import { avertissementPalier } from '../meta/palier';
@@ -19,6 +20,18 @@ import type { AgentStore } from '../agent/agent-store';
 import { corpsDuRefus, refus, type Issue } from '../lib/issue';
 import type { DepsLancement } from '../campaign/lancement';
 import { raisonDuRenvoiFerme } from '../campaign/renvoi';
+import { objetOuNull } from '../webhooks/json';
+
+/**
+ * Le corps de `POST /campaigns/:campaignId/run` (CSM, B10, livraison 8c-4), que la parité des champs compare à
+ * `launch_campaign` : « Plus tard » donne `scheduledAt`, une date que `Date` sait lire (la console envoie sa forme ISO
+ * absolue, en UTC) ; absente ou `null`, la campagne part tout de suite. Un texte d'abord, puis une date lisible, comme avant.
+ */
+export const corpsLancementCampagne = z.object({
+  scheduledAt: z.string({ error: 'scheduledAt invalide (ISO)' })
+    .refine((s) => !Number.isNaN(new Date(s).getTime()), { error: 'scheduledAt invalide (date)' })
+    .nullish(),
+});
 
 /**
  * Ce que les routes lisent et écrivent des campagnes, en plus de ce que la création en a besoin
@@ -338,14 +351,11 @@ export function registerCampaigns(app: FastifyInstance, deps: CampaignRouteDeps,
     const authTenant = espaceVerifie(req);
     // « Plus tard » : un scheduledAt (ISO absolu UTC) programme au lieu de lancer ; le sweeper enfilera le run à
     // l'échéance. Le corps se lit d'abord : un scheduledAt mal formé est une erreur de l'appelant (400), quelle que soit
-    // la campagne visée. Le reste, appartenance comprise, est `lancerCampagne`, que l'assistant appelle aussi.
-    const b = (req.body ?? {}) as { scheduledAt?: unknown };
-    let quand: Date | null = null;
-    if (b.scheduledAt !== undefined && b.scheduledAt !== null) {
-      if (typeof b.scheduledAt !== 'string') return reply.code(400).send({ error: 'scheduledAt invalide (ISO)' });
-      quand = new Date(b.scheduledAt);
-      if (Number.isNaN(quand.getTime())) return reply.code(400).send({ error: 'scheduledAt invalide (date)' });
-    }
+    // la campagne visée. Le reste, appartenance comprise, est `lancerCampagne`, que l'assistant appelle aussi. Le corps se
+    // lit par `corpsLancementCampagne` (B10, 8c-4) ; un corps qui n'est pas un objet se lit comme un objet vide.
+    const lu = corpsLancementCampagne.safeParse(objetOuNull(req.body) ?? {});
+    if (!lu.success) return reply.code(400).send({ error: lu.error.issues[0]?.message ?? 'scheduledAt invalide (ISO)' });
+    const quand = lu.data.scheduledAt === undefined || lu.data.scheduledAt === null ? null : new Date(lu.data.scheduledAt);
     const issue = await lancerCampagne(deps, authTenant, campaignId, quand);
     if (issue.ok) {
       return 'programmee' in issue

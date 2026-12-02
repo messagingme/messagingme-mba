@@ -820,6 +820,72 @@ action en masse de chaque sorte sur une sélection puis sur un filtre qui ne vis
 l'essai (une étiquette posée pour l'occasion : jamais un consentement en masse sur des fiches existantes), la copie d'une étiquette Shopify, et la suppression
 d'une fiche créée pour l'essai).
 
+Pour 8c-4 (2026-12-02) : le quatrième temps des écritures `A_LA_MAIN`, les modèles et les campagnes, des chemins d'envoi
+de masse et de modèles soumis à Meta ; aucun outil changé, rien au oui. Créer et modifier un modèle, préparer et lancer
+une campagne lisent leur corps par un schéma Zod exporté (`corpsCreationModele` et `corpsModificationModele` dans
+`src/templates/corps.ts`, `corpsCampagne` dans `src/http/preparation-campagne.ts`, `corpsLancementCampagne` dans
+`src/http/campaigns.ts`), déclaré dans la parité des champs et comparé à l'outil qui les sert. Les trois premiers se lisent
+champ par champ (`.shape`, une instance par champ ; une campagne, chacun à sa première lecture), dans l'ordre des refus
+d'avant : trois règles d'un modèle lient deux
+champs (les exemples et les variables du corps, la durée de validité et la catégorie, la source d'un en-tête Document et
+son format), et les refus d'une campagne s'intercalent avec ses lectures de l'espace (l'agent RCS, le scénario, le
+webhook, la cible, le numéro), ce qu'une lecture d'un bloc ne tiendrait pas ; le lancement n'a qu'un champ. 🔴 Les routes
+répondent et font partir EXACTEMENT ce qu'elles faisaient : un corps qui n'est pas un objet se lit vide (`objetOuNull`), une
+clé inconnue est ignorée, chaque refus garde son statut, sa phrase et son ordre, et les tolérances restent : un texte qui
+part n'est pas rogné (l'en-tête texte et le pied de page le sont, comme avant), un pied vide ou `null` vaut absent, une
+liste d'exemples d'une autre forme vaut une liste vide, un bouton passe tel quel avec ses autres clés ; `null` vaut absent
+pour le canal, le débit, les variables, la répartition, le devenir et le répondeur, un champ que la campagne ne lit pas
+(l'agent et le message RCS d'une campagne WhatsApp, le modèle d'une campagne de scénario, le webhook mal formé) accepte
+toute forme (`.catch`), `businessHoursOnly` ne vaut que `true`, une reprise ou un rattrapage d'une autre forme valent
+`false`. `problemeDeChaine` et `problemeDeRepondeur` disent toujours la phrase : un champ que le schéma refuse leur arrive
+comme une valeur refusée (`REFUSEE`). Un seul écart d'avec la lecture d'avant, décidé ici : un bouton, un carrousel ou une
+carte à `null`, qui faisaient tomber la route en 500, sont refusés en 400 par la phrase de leur champ ; aucun appelant ne
+les envoie. La parité : `variables`, `responder`, `responder_agent_id`, et la cible mise à plat (`contactTarget`, comparée
+critère par critère par `tests/parite/criteres.ts`) ; trois écarts dans `ECARTS` : les champs d'un modèle que
+`create_template` et `update_template` portent au format de Meta sans l'annoncer (leur entrée est volontairement pauvre,
+sans `oneOf` ; en attente de décision), un identifiant de contact annoncé `format: uuid`, et `null` pour « aucune variable » ;
+le reste en `absents`, raison écrite : la catégorie (celle du modèle chez Meta), le RCS (lot 7), le carrousel (hors du
+format de Meta, lot 13), la date d'un lancement (posée à la préparation, montrée par la page du oui), et, en attente d'une
+décision de produit, la durée de validité, les sources par défaut des variables et la source d'un en-tête Document d'un
+modèle, le débit, le scénario, le fil de l'eau, la chaîne de repli, la répartition, le renvoi à l'équipe, les heures
+ouvrées, la reprise des échecs et le rattrapage d'une campagne. `tests/corps-par-schema-modeles-campagnes.test.ts` tient
+les trois moitiés, sur les corps réels de l'écran (`TemplateForm`, `CarouselForm`, `entreeDeCreation`, `runCampaign`) et
+les corps limites : chaque route lit chaque champ par le schéma même que la parité déclare (un espion par champ pendant un
+vrai appel), la réponse et ce qui part d'avant (ces tests passent aussi sur le code d'avant la livraison), et le verdict
+de chaque schéma, confronté valeur par valeur aux règles qui jugeaient ses champs (`validateParamMapping`,
+`parseParamHints`, `parseBulkTarget`, `rcsOutboundSchema`, `isValidTemplateLanguage`, `estUuid`), et refuse, sur le texte
+du code, une lecture du corps à côté de son schéma. Le différentiel de la livraison, l'ancienne lecture contre la nouvelle
+sur 190 000 corps engendrés par route (les lectures de l'espace comprises, dans leur ordre), n'avait trouvé que les corps
+sur lesquels l'ancienne levait : il n'a pas vu la cible d'une campagne lue au départ, que celui de la relecture a trouvée
+(ci-dessous). L'essai réel, sur la SANDBOX : chaque écran de la console qui écrit
+par ces routes, une fois, sans un refus de plus qu'avant (un modèle à en-tête, pied, boutons et variables, un carrousel, un
+en-tête Document pris d'un champ, une édition ; une campagne ciblée par filtres avec débit, heures ouvrées, reprise
+coupée, répartition à une personne et agent IA répondeur, une campagne de scénario, un lancement immédiat et un
+programmé), puis une campagne préparée par Claude et lancée au oui.
+
+Relecture de la 8c-4 (2026-12-02), aucun rouge (un différentiel de 24 000 corps par route, en trois graines : le corps
+soumis à Meta identique à l'octet, le lancement sans écart, aucun corps refusé avant et accepté après), quatre jaunes,
+corrigés avant le déploiement. La cible d'une campagne se lisait AU DÉPART : `lireChampParChamp` lisait tous les champs
+dès l'entrée, et la lecture de la cible (`parseBulkTarget`, dans une transformation du schéma) peut lever, un filtre
+inconnu en 400, un identifiant illisible en 500, ce que Zod ne rattrape pas. Elle passait donc devant la catégorie, le
+canal, le débit, le numéro, le nom, le scénario, le modèle, les lectures de l'agent RCS et du webhook, et les deux refus
+de conflit (une liste et une cible, un webhook et une cible) : la promesse « chaque refus garde son ordre » était fausse
+là, et le différentiel de la livraison ne l'avait pas vu (celui de la relecture : 194 écarts sur les 24 000 corps de
+`POST /campaigns`, 25 sur les 6 000 appels de `preparerCampagne`). Corrigé, par le correctif du relecteur : la lecture est
+paresseuse, un getter par champ qui mémorise son `safeParse`, et le bloc de la cible s'ouvre sur sa PRÉSENCE dans le corps
+(`corps.contactTarget !== undefined`), comme avant ; rejoué sur le correctif, le différentiel n'a plus d'écart. Six cas
+au tableau des refus : une liste et un filtre inconnu, une liste et un identifiant illisible, un nom vide et le filtre
+« n'a pas acheté » seul, un webhook et un filtre inconnu, un agent RCS inconnu et un filtre inconnu (rouges sur le code
+livré, verts corrigés, et verts sur le code d'avant la livraison), et la cible qui lève, seule, qui rend son propre refus
+avant la lecture du numéro. La valeur qu'un champ refusé devient pour `problemeDeRepondeur` (`REFUSEE`) est une chaîne,
+hors de `REPONDEURS_ETAGE` et qui n'est pas un uuid, plutôt qu'un `Symbol`, qui ferait lever le gabarit d'une phrase qui
+la citerait. Ce que la garde de parité ne voit pas, un champ lu À CÔTÉ du schéma (`b.x` dans un modèle, `body` dans
+`preparerCampagne`), un test textuel le refuse dans `src/templates/corps.ts`, `src/http/templates.ts` et
+`src/http/preparation-campagne.ts` : le corps brut ne s'y lit que comme argument du `safeParse` de son champ, ou passé
+entier, jamais par une clé, une conversion, une déstructuration, un étalement ou un autre nom, la présence de la cible
+exceptée ; ses noms sont relus dans le code. Les décisions de produit en attente (`EN_ATTENTE`, `tests/parite/champs.ts`)
+renvoient au paragraphe « Pour 8c-4 » ci-dessus, et plus au rapport de la livraison, qui n'entre pas dans le dépôt.
+
 ## Tests
 
 Par outil : son service est celui de la route (un faux qui compte les appels du service, pas une copie) ; ses refus ;

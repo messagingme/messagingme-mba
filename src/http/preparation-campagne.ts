@@ -1,20 +1,21 @@
+import { z } from 'zod';
 import { rcsOutboundSchema } from '../rcs/schema';
 import type { CreateCampaignInput } from '../campaign/store.pg';
-import type { CampaignCategory } from '../campaign/types';
-import { validateParamMapping } from '../crm/template';
 import { refusDePlafond } from '../campaign/plafond';
 import { scanOpening } from '../workflow/engine';
 import { donneesDEvenementLues } from '../workflow/evenement';
 import type { WorkflowGraph } from '../workflow/graph';
 import { nonEmpty, estUuid } from './scope';
 import {
-  normaliserChaine, problemeDeChaine, problemeDeRepondeur, RANG_INITIAL, type DevenirEtage, type EtageEntrant, type RepondeurEtage,
+  normaliserChaine, problemeDeChaine, problemeDeRepondeur, RANG_INITIAL, REPONDEURS_ETAGE, type EtageEntrant, type RepondeurEtage,
 } from '../campaign/etages';
 import { parseBulkTarget } from './contacts';
 import type { BulkTarget } from '../crm/contact-store.pg';
 import { STATUT_REFUS_OFFRE, corpsRefusFonction } from '../offres/refus';
 import type { SourceOffres } from '../offres/offre.pg';
 import type { AgentStore } from '../agent/agent-store';
+import { sourceDeVariable } from '../templates/corps';
+import { objetOuNull } from '../webhooks/json';
 
 /** Lectures requises pour préparer une campagne, toutes scopées à l'espace. Aucune écriture. */
 export interface PreparationCampagneDeps {
@@ -53,10 +54,108 @@ function refuser(status: number, body: { error: string } | ReturnType<typeof cor
   return { ok: false, status, body };
 }
 
-const CATEGORIES = new Set<CampaignCategory>(['marketing', 'utility']);
-function isCategory(v: unknown): v is CampaignCategory {
-  return typeof v === 'string' && CATEGORIES.has(v as CampaignCategory);
+/**
+ * Un texte non blanc, gardé tel quel : `min(1)` le dit au schéma JSON, le `refine` refuse un texte fait de blancs. Une
+ * instance par champ, comme pour chaque schéma de champ ci-dessous : un champ se lit par le sien, et par lui seul.
+ */
+const texteNonBlanc = () => z.string().min(1).refine(nonEmpty);
+
+/**
+ * Un texte que la route ne lit que selon la campagne (son canal, sa nature, l'agent d'un étage RCS) et qu'elle ignore
+ * ailleurs : une autre forme y compte pour absente, comme avant. Sa règle (non vide, de l'espace) se juge à sa place.
+ */
+const texteSelonLaCampagne = () => z.string().optional().catch(undefined);
+
+/**
+ * Les variables du modèle (`paramMapping`), la règle de `validateParamMapping` : une entrée par variable, ses positions
+ * 1..N chacune une fois, des sources bien formées, un repli en texte. `null` ou absent : aucune.
+ */
+const variablesDuModele = z.array(z.object({
+  position: z.number().int(),
+  source: sourceDeVariable,
+  fallback: z.string().optional(),
+})).refine((v) => v.map((p) => p.position).sort((x, y) => x - y).every((p, i) => p === i + 1));
+
+/** La cible par intention (filtres et exclusions, ou identifiants), lue par `parseBulkTarget` : toute autre forme est refusée. */
+const cibleDeContacts = z.unknown().transform((v, ctx) => {
+  const cible = parseBulkTarget(v);
+  if (cible === null) {
+    ctx.addIssue({ code: 'custom', message: 'contactTarget invalide' });
+    return z.NEVER;
+  }
+  return cible;
+});
+
+/**
+ * 🔴 LE CORPS DE `POST /campaigns`, ET DE `prepare_campaign` QUI PASSE PAR ICI (CSM, B10, livraison 8c-4), que la parité
+ * des champs compare à l'outil (`tests/parite/champs.ts`). `preparerCampagne` le lit champ par champ, et chaque refus
+ * tombe à sa place d'avant, entre les lectures de l'espace qui s'intercalent (l'agent RCS, le scénario, le webhook, la
+ * cible, le numéro) : l'ordre, le statut et la phrase de chaque refus sont ceux d'avant. Les tolérances aussi : `null`
+ * vaut absent pour le canal, le débit, les variables, la répartition, le devenir et le répondeur ; un champ que la
+ * campagne ne lit pas (l'agent et le message RCS d'une campagne WhatsApp, le modèle d'une campagne de scénario) accepte
+ * toute forme ; `businessHoursOnly` ne vaut que `true`, et `reessayer` ou `rattrapageHorsHoraires` donnés d'une autre
+ * forme valent `false`. Les règles qui lient deux champs restent à leur place : le canal du premier étage et la forme
+ * de chaque étage (`problemeDeChaine`), le répondeur (`problemeDeRepondeur`), la personne d'une répartition.
+ */
+export const corpsCampagne = z.object({
+  category: z.enum(['marketing', 'utility']),
+  channel: z.enum(['whatsapp', 'rcs']).nullish(),
+  rcsAgentId: texteSelonLaCampagne(),
+  rcsMessage: rcsOutboundSchema.optional().catch(undefined),
+  ratePerMinute: z.number().int().min(1).max(80).nullish(),
+  phoneNumberId: texteSelonLaCampagne(),
+  name: texteNonBlanc(),
+  workflowId: texteSelonLaCampagne(),
+  templateName: texteSelonLaCampagne(),
+  templateLanguage: texteSelonLaCampagne(),
+  webhookId: texteSelonLaCampagne(),
+  contactIds: z.array(texteNonBlanc()).min(1).optional(),
+  contactTarget: cibleDeContacts.optional(),
+  paramMapping: variablesDuModele.nullish(),
+  chaine: z.array(z.unknown()).optional(),
+  assignation: z.enum(['personne', 'tour_de_role']).nullish(),
+  assignationUserId: z.string().refine(estUuid).optional().catch(undefined),
+  devenir: z.enum(['mba', 'inbox']).nullish(),
+  repondeur: z.enum(REPONDEURS_ETAGE as readonly [RepondeurEtage, ...RepondeurEtage[]]).nullish(),
+  repondeurAgentId: z.string().refine(estUuid).nullish(),
+  businessHoursOnly: z.boolean().optional().catch(undefined),
+  reessayer: z.boolean().optional().catch(false),
+  rattrapageHorsHoraires: z.boolean().optional().catch(false),
+});
+
+type ChampsLus<S extends Record<string, z.ZodType>> = { [K in keyof S]: z.ZodSafeParseResult<z.output<S[K]>> };
+
+/**
+ * Chaque champ du schéma, lu par son schéma depuis le corps : un champ du corps hors du schéma n'est jamais lu. 🔴
+ * PARESSEUSE (relecture de la 8c-4) : un champ se lit à sa première lecture, une seule fois (son `safeParse` mémorisé),
+ * donc à sa place dans l'ordre des refus. Lus tous au départ, la cible, dont la lecture peut lever (`parseBulkTarget` : un
+ * filtre inconnu en 400, un identifiant illisible en 500), passait devant chaque refus et chaque lecture de l'espace qui la
+ * précédaient.
+ */
+function lireChampParChamp<S extends Record<string, z.ZodType>>(schema: z.ZodObject<S>, corps: Record<string, unknown>): ChampsLus<S> {
+  const lu = {} as ChampsLus<S>;
+  for (const [cle, s] of Object.entries(schema.shape)) {
+    let r: unknown;
+    Object.defineProperty(lu, cle, { enumerable: true, get: () => (r ??= s.safeParse(corps[cle])) });
+  }
+  return lu;
 }
+
+/**
+ * Une liste de destinataires non vide, quelle que soit la forme de ses identifiants : la garde du webhook la juge avant
+ * leur forme. Refusée par le schéma, elle l'est sur un identifiant (un chemin sous la liste) ou sur la liste elle-même.
+ */
+function listeNonVide(lu: z.ZodSafeParseResult<string[] | undefined>): boolean {
+  return lu.success ? (lu.data?.length ?? 0) > 0 : lu.error.issues.some((i) => i.path.length > 0);
+}
+
+/**
+ * Ce qu'un champ refusé devient pour une règle partagée qui dit la phrase (`problemeDeRepondeur`) : une valeur qu'elle
+ * refuse, hors de `REPONDEURS_ETAGE` et qui n'est pas un uuid. Une chaîne, jamais un `Symbol` (relecture de la 8c-4) : une
+ * phrase qui citerait la valeur l'écrirait, là où un `Symbol` ferait lever son gabarit (500).
+ */
+const REFUSEE = '(refusée par le schéma)';
+const valeurLue = <T>(lu: z.ZodSafeParseResult<T>): T | typeof REFUSEE => (lu.success ? lu.data : REFUSEE);
 
 /**
  * Prépare la création sans écrire : contrôle canal, ouverture, propriétés de l'espace et étages ;
@@ -64,75 +163,51 @@ function isCategory(v: unknown): v is CampaignCategory {
  * Une liste explicitement vide ne devient jamais « tous les contacts ».
  */
 export async function preparerCampagne(body: unknown, tenantId: string, deps: PreparationCampagneDeps): Promise<PreparationCampagne> {
-  const b = (body ?? {}) as Partial<{
-    phoneNumberId: string;
-    name: string;
-    category: CampaignCategory;
-    templateName: string;
-    templateLanguage: string;
-    paramMapping: unknown;
-    contactIds: unknown;
-    contactTarget: unknown;
-    workflowId: string;
-    ratePerMinute: unknown;
-    channel: string;
-    rcsAgentId: string;
-    rcsMessage: unknown;
-    webhookId: string;
-    businessHoursOnly: unknown;
-    chaine: unknown;
-    reessayer: unknown;
-    rattrapageHorsHoraires: unknown;
-    assignation: unknown;
-    assignationUserId: unknown;
-    devenir: unknown;
-    repondeur: unknown;
-    repondeurAgentId: unknown;
-  }>;
+  // Le corps se lit par `corpsCampagne`, champ par champ, chacun à sa première lecture (B10, 8c-4). Un corps qui n'est
+  // pas un objet se lit vide.
+  const corps = objetOuNull(body) ?? {};
+  const lu = lireChampParChamp(corpsCampagne, corps);
 
-  if (!isCategory(b.category)) return refuser(400, { error: 'category invalide (marketing|utility)' });
+  if (!lu.category.success) return refuser(400, { error: 'category invalide (marketing|utility)' });
+  const category = lu.category.data;
 
   // Canal. Absent = 'whatsapp'. Un canal inconnu est refusé, jamais ramené à WhatsApp en silence (une campagne
   // partie sur le mauvais canal est irrattrapable).
-  const channel = b.channel ?? 'whatsapp';
-  if (channel !== 'whatsapp' && channel !== 'rcs') {
-    return refuser(400, { error: 'channel invalide (whatsapp|rcs)' });
-  }
+  if (!lu.channel.success) return refuser(400, { error: 'channel invalide (whatsapp|rcs)' });
+  const channel = lu.channel.data ?? 'whatsapp';
   const isRcs = channel === 'rcs';
+  const agentRcs = lu.rcsAgentId.data;
+  const workflowId = lu.workflowId.data;
   let rcsMessage: unknown;
   if (isRcs) {
-    if (!nonEmpty(b.rcsAgentId)) return refuser(400, { error: 'rcsAgentId requis pour une campagne RCS' });
-    if (!(await deps.rcs.belongsToTenant(b.rcsAgentId as string, tenantId))) {
+    if (!nonEmpty(agentRcs)) return refuser(400, { error: 'rcsAgentId requis pour une campagne RCS' });
+    if (!(await deps.rcs.belongsToTenant(agentRcs, tenantId))) {
       return refuser(400, { error: 'rcsAgentId inconnu pour ce tenant' });
     }
-    const parsed = rcsOutboundSchema.safeParse(b.rcsMessage);
-    if (!parsed.success) return refuser(400, { error: 'rcsMessage invalide' });
-    rcsMessage = parsed.data;
-    if (nonEmpty(b.workflowId)) {
+    // `rcsOutboundSchema` : un message absent ou mal formé ne passe pas.
+    if (lu.rcsMessage.data === undefined) return refuser(400, { error: 'rcsMessage invalide' });
+    rcsMessage = lu.rcsMessage.data;
+    if (nonEmpty(workflowId)) {
       return refuser(400, { error: "Une campagne RCS envoie un message direct. Le declenchement d'un scenario par campagne n'est pas disponible sur ce canal." });
     }
   }
   // Débit optionnel : entier 1..80 messages/min (le client ne peut que baisser sous le plafond métier). Absent ou
   // null = aucun throttle ; 0, 81, décimal ou négatif -> 400. 80 est la borne de saisie, pas le plafond appliqué :
   // il dépend du canal (`plafondDuCanal`), et une campagne RCS qui demande 80 est ramenée au plafond RCS.
-  let ratePerMinute: number | null | undefined;
-  if (b.ratePerMinute !== undefined && b.ratePerMinute !== null) {
-    const r = b.ratePerMinute;
-    if (typeof r !== 'number' || !Number.isInteger(r) || r < 1 || r > 80) {
-      return refuser(400, { error: 'ratePerMinute invalide (entier 1..80 ou null)' });
-    }
-    ratePerMinute = r;
-  }
+  if (!lu.ratePerMinute.success) return refuser(400, { error: 'ratePerMinute invalide (entier 1..80 ou null)' });
+  const ratePerMinute = lu.ratePerMinute.data ?? undefined;
   // Numéro Meta : exigé sur WhatsApp uniquement. Une campagne RCS part d'un agent, pas d'un numéro.
-  if (!isRcs && !nonEmpty(b.phoneNumberId)) return refuser(400, { error: 'phoneNumberId requis' });
-  if (!nonEmpty(b.name)) return refuser(400, { error: 'name requis' });
+  const numero = lu.phoneNumberId.data;
+  if (!isRcs && !nonEmpty(numero)) return refuser(400, { error: 'phoneNumberId requis' });
+  if (!lu.name.success) return refuser(400, { error: 'name requis' });
+  const name = lu.name.data;
   // Une campagne envoie soit un template soit un workflow (exactement un des deux). Sur RCS, ni l'un ni
   // l'autre : le message est porté par la campagne elle-même.
-  const isWorkflow = nonEmpty(b.workflowId);
+  const isWorkflow = nonEmpty(workflowId);
   const scenariosOuverts = async () => (await deps.offres.offreDe(tenantId)).droits.fonctions.has('scenarios');
   if (isWorkflow) {
     if (!(await scenariosOuverts())) return refuser(STATUT_REFUS_OFFRE, corpsRefusFonction('scenarios'));
-    const graph = await deps.getWorkflowGraph(b.workflowId as string, tenantId);
+    const graph = await deps.getWorkflowGraph(workflowId, tenantId);
     if (!graph) {
       return refuser(400, { error: 'workflowId inconnu pour ce tenant' });
     }
@@ -171,60 +246,60 @@ export async function preparerCampagne(body: unknown, tenantId: string, deps: Pr
       }
     }
   } else if (!isRcs) {
-    if (!nonEmpty(b.templateName)) return refuser(400, { error: 'templateName ou workflowId requis' });
-    if (!nonEmpty(b.templateLanguage)) return refuser(400, { error: 'templateLanguage requis' });
+    if (!nonEmpty(lu.templateName.data)) return refuser(400, { error: 'templateName ou workflowId requis' });
+    if (!nonEmpty(lu.templateLanguage.data)) return refuser(400, { error: 'templateLanguage requis' });
   }
 
   // Campagne au fil de l'eau : les destinataires n'existent pas encore, ils arriveront un par un par ce
   // webhook entrant. Trois refus explicites plutôt qu'une campagne qui a l'air créée et n'attrape rien.
   let webhookId: string | undefined;
-  if (nonEmpty(b.webhookId)) {
-    if (!(await deps.webhookUsableByTenant(b.webhookId as string, tenantId))) {
+  const webhookLu = lu.webhookId.data;
+  if (nonEmpty(webhookLu)) {
+    if (!(await deps.webhookUsableByTenant(webhookLu, tenantId))) {
       return refuser(400, { error: 'webhookId inconnu (ou désactivé) pour ce tenant' });
     }
     // Une liste figée ET un flux d'arrivants sont deux façons contradictoires de désigner les destinataires.
     // Accepter les deux en n'en honorant qu'une laisserait l'appelant croire que sa liste va partir.
-    if (Array.isArray(b.contactIds) && b.contactIds.length > 0) {
+    if (listeNonVide(lu.contactIds)) {
       return refuser(400, { error: "Une campagne alimentée par un webhook ne prend pas de liste de contacts : ses destinataires arrivent au fil de l'eau." });
     }
-    webhookId = b.webhookId as string;
+    webhookId = webhookLu;
   }
 
   // Sélection de contacts optionnelle : tableau de chaînes non vides. Absent -> tous les contacts.
-  let contactIds: string[] | undefined;
   // Le plafond est lu ici, avant toute résolution de cible : il sert de borne aux requêtes de sélection, pas
   // seulement de verdict après coup. Une garde qui arrive après le chargement ne protège que la suite.
   const plafond = deps.plafondDestinataires;
-  if (b.contactIds !== undefined) {
-    if (!Array.isArray(b.contactIds) || !b.contactIds.every((x) => nonEmpty(x))) {
-      return refuser(400, { error: 'contactIds invalide (tableau d\'ids)' });
-    }
+  if (!lu.contactIds.success) {
     /**
      * 🔴 Une liste vide n'est pas « tout le monde » : sans ce refus, une sélection explicitement vide retombait sur
      * « tous les contacts de l'espace ». `contactIds` absent veut toujours dire « tous les contacts » ; ce qu'on
-     * refuse, c'est de désigner une liste et de n'y mettre personne.
+     * refuse, c'est de désigner une liste et de n'y mettre personne (422), ou de la donner sous une autre forme (400).
      */
-    if (b.contactIds.length === 0) {
-      return refuser(422, { error: 'Aucun contact ne correspond à cette sélection.' });
-    }
-    contactIds = b.contactIds as string[];
+    const vide = lu.contactIds.error.issues.every((i) => i.code === 'too_small' && i.path.length === 0);
+    return vide
+      ? refuser(422, { error: 'Aucun contact ne correspond à cette sélection.' })
+      : refuser(400, { error: 'contactIds invalide (tableau d\'ids)' });
   }
+  let contactIds = lu.contactIds.data;
 
   /**
    * Cible par intention (filtres + exclusions) plutôt que par liste d'identifiants. Deux façons de désigner les
-   * mêmes destinataires ne coexistent pas dans une requête : on n'en honorerait qu'une.
+   * mêmes destinataires ne coexistent pas dans une requête : on n'en honorerait qu'une. Donnée, même illisible, elle passe
+   * d'abord ces deux gardes : le bloc s'ouvre sur sa PRÉSENCE dans le corps, comme avant, et elle ne se lit qu'ensuite
+   * (relecture de la 8c-4 : sa lecture peut lever). C'est la seule clé lue hors de son schéma, et seulement pour sa présence.
    */
-  if (b.contactTarget !== undefined) {
+  if (corps.contactTarget !== undefined) {
     if (contactIds !== undefined) {
       return refuser(400, { error: 'contactIds et contactTarget désignent tous les deux les destinataires : n’en envoyer qu’un.' });
     }
     if (webhookId) {
       return refuser(400, { error: "Une campagne alimentée par un webhook ne prend pas de cible de contacts : ses destinataires arrivent au fil de l'eau." });
     }
-    const target = parseBulkTarget(b.contactTarget);
-    // `null` = aucune cible exploitable. On refuse plutôt que de retomber sur « tous les contacts » : une cible
-    // mal formée qui viserait tout l'espace est exactement l'accident qu'on ne veut jamais.
-    if (target === null) return refuser(400, { error: 'contactTarget invalide (ids non vides, ou filters)' });
+    // Une cible illisible est refusée plutôt que de retomber sur « tous les contacts » : une cible mal formée qui
+    // viserait tout l'espace est exactement l'accident qu'on ne veut jamais.
+    const target = lu.contactTarget.data;
+    if (target === undefined) return refuser(400, { error: 'contactTarget invalide (ids non vides, ou filters)' });
     // Borné à `plafond + 1` : inutile de matérialiser au-delà de ce que le plafond refusera.
     contactIds = await deps.contacts.contactIdsForTarget(tenantId, target, plafond + 1);
     // Une cible qui ne résout personne est une erreur de l'appelant, pas une campagne à tout le monde :
@@ -255,16 +330,16 @@ export async function preparerCampagne(body: unknown, tenantId: string, deps: Pr
 
   // Le numéro doit appartenir à l'espace (sinon envoi depuis le numéro d'un autre client). Sur RCS, c'est
   // l'agent qui a été contrôlé plus haut, il n'y a pas de numéro à vérifier.
-  if (!isRcs && !(await deps.repo.phoneNumberBelongsToTenant(b.phoneNumberId as string, tenantId))) {
+  if (!isRcs && !(await deps.repo.phoneNumberBelongsToTenant(numero ?? '', tenantId))) {
     return refuser(400, { error: 'phoneNumberId inconnu pour ce tenant' });
   }
 
   // Valider paramMapping avant toute écriture, pour un workflow aussi : le mapping cible les variables du 1er
   // template du workflow (résolues par contact, contacts sans la valeur sautés). Invalide -> 400 déterministe.
-  const paramMapping = validateParamMapping(b.paramMapping ?? []);
-  if (paramMapping === null) {
+  if (!lu.paramMapping.success) {
     return refuser(400, { error: 'paramMapping invalide (positions 1..N contiguës, sources valides)' });
   }
+  const paramMapping = lu.paramMapping.data ?? [];
 
   /**
    * La chaîne d'étages, quand l'assistant en envoie une. Refusée en 422, jamais en 5xx : la table porte ses CHECK
@@ -272,13 +347,15 @@ export async function preparerCampagne(body: unknown, tenantId: string, deps: Pr
    * Absente = une campagne à un seul étage (API publique, clients existants).
    */
   let chaine: EtageEntrant[] | undefined;
-  if (b.chaine !== undefined) {
-    if (!Array.isArray(b.chaine)) {
-      return refuser(400, { error: 'chaine invalide (tableau d\'étages)' });
-    }
-    const probleme = problemeDeChaine(b.chaine as EtageEntrant[], channel);
+  if (!lu.chaine.success) {
+    return refuser(400, { error: 'chaine invalide (tableau d\'étages)' });
+  }
+  if (lu.chaine.data !== undefined) {
+    // La forme de chaque étage, qui dépend du canal de la campagne, est jugée par `problemeDeChaine`.
+    const etages = lu.chaine.data as EtageEntrant[];
+    const probleme = problemeDeChaine(etages, channel);
     if (probleme) return refuser(422, { error: probleme });
-    const normalisee = normaliserChaine(b.chaine as EtageEntrant[]);
+    const normalisee = normaliserChaine(etages);
     /**
      * Le contenu des étages au-delà du premier, et seulement lui : le rang 1 est la campagne elle-même, déjà
      * contrôlée plus haut, et `insertCampaignRow` le réécrit depuis `campaigns` (une seule source par étage).
@@ -332,10 +409,10 @@ export async function preparerCampagne(body: unknown, tenantId: string, deps: Pr
      * gouverne le sender (`src/campaign/run-job.ts`).
      */
     if (!isRcs && normalisee.some((e) => e.canal === 'rcs')) {
-      if (!nonEmpty(b.rcsAgentId)) {
+      if (!nonEmpty(agentRcs)) {
         return refuser(422, { error: "Cette chaîne comporte un étage RCS : il lui faut un agent RCS." });
       }
-      if (!(await deps.rcs.belongsToTenant(b.rcsAgentId as string, tenantId))) {
+      if (!(await deps.rcs.belongsToTenant(agentRcs, tenantId))) {
         return refuser(422, { error: 'rcsAgentId inconnu pour ce tenant' });
       }
     }
@@ -346,39 +423,38 @@ export async function preparerCampagne(body: unknown, tenantId: string, deps: Pr
    * L'assignation des réponses ; `null` ou absente = aucune. `personne` sans personne est refusé : sinon les
    * réponses tomberaient dans « À traiter » alors que l'opérateur croit les avoir routées.
    */
-  let assignation: 'personne' | 'tour_de_role' | null | undefined;
-  if (b.assignation !== undefined && b.assignation !== null) {
-    if (b.assignation !== 'personne' && b.assignation !== 'tour_de_role') {
-      return refuser(400, { error: 'assignation invalide (personne|tour_de_role)' });
-    }
-    assignation = b.assignation;
-    if (assignation === 'personne' && !estUuid(typeof b.assignationUserId === 'string' ? b.assignationUserId : '')) {
-      return refuser(422, { error: "Cette campagne confie ses réponses à une personne : il faut la choisir." });
-    }
+  if (!lu.assignation.success) {
+    return refuser(400, { error: 'assignation invalide (personne|tour_de_role)' });
+  }
+  const assignation = lu.assignation.data ?? undefined;
+  // Un identifiant de membre bien formé, lu seulement quand les réponses vont à une personne.
+  const assignationUserId = lu.assignationUserId.data;
+  if (assignation === 'personne' && assignationUserId === undefined) {
+    return refuser(422, { error: "Cette campagne confie ses réponses à une personne : il faut la choisir." });
   }
 
   /**
    * Ce qui se passe quand le contact répond au premier étage. Refusé ici plutôt qu'en base (le CHECK lèverait,
    * donc 500). Les étages suivants portent le leur dans `chaine[].devenir`, validé par `problemeDeChaine`.
    */
-  let devenir: DevenirEtage | undefined;
-  if (b.devenir !== undefined && b.devenir !== null) {
-    if (b.devenir !== 'mba' && b.devenir !== 'inbox') {
-      return refuser(400, { error: 'devenir invalide (mba|inbox)' });
-    }
-    devenir = b.devenir;
+  if (!lu.devenir.success) {
+    return refuser(400, { error: 'devenir invalide (mba|inbox)' });
   }
+  const devenir = lu.devenir.data ?? undefined;
 
   /**
    * Qui prend la main quand le répondeur automatique la prend au premier étage (plan du 2026-10-30, migration 0263) :
    * l'agent de Meta, ou un agent IA de l'espace. Au niveau de la campagne, pour la même raison que `devenir` (le rang 1
-   * EST la campagne). La règle est celle de chaque étage de la chaîne et de l'outil MCP (`problemeDeRepondeur`), puis
-   * l'agent est lu scopé ; la forme de son identifiant est jugée avant, la lecture ne lève donc jamais 22P02.
+   * EST la campagne). La règle est celle de chaque étage de la chaîne et de l'outil MCP (`problemeDeRepondeur`), qui dit
+   * la phrase : un champ que le schéma refuse lui arrive comme une valeur qu'elle refuse (`REFUSEE`). Puis l'agent est lu
+   * scopé ; la forme de son identifiant est jugée avant, la lecture ne lève donc jamais 22P02.
    */
-  const problemeDuRepondeur = problemeDeRepondeur({ devenir, repondeur: b.repondeur, repondeurAgentId: b.repondeurAgentId, canal: channel });
+  const problemeDuRepondeur = problemeDeRepondeur({
+    devenir, repondeur: valeurLue(lu.repondeur), repondeurAgentId: valeurLue(lu.repondeurAgentId), canal: channel,
+  });
   if (problemeDuRepondeur) return refuser(422, { error: problemeDuRepondeur });
-  const repondeur = (b.repondeur ?? undefined) as RepondeurEtage | undefined;
-  const repondeurAgentId = repondeur === 'agent' ? (b.repondeurAgentId as string) : undefined;
+  const repondeur = lu.repondeur.data ?? undefined;
+  const repondeurAgentId = repondeur === 'agent' ? (lu.repondeurAgentId.data ?? undefined) : undefined;
   if (repondeurAgentId !== undefined && !(await agentActifDeLEspace(deps, tenantId, repondeurAgentId))) {
     return refuser(422, { error: "Cette campagne confie ses réponses à un agent IA qui n'est pas un agent actif de cet espace." });
   }
@@ -399,27 +475,27 @@ export async function preparerCampagne(body: unknown, tenantId: string, deps: Pr
     ...(devenir ? { devenir } : {}),
     ...(repondeur ? { repondeur } : {}),
     ...(repondeurAgentId ? { repondeurAgentId } : {}),
-    phoneNumberId: isRcs ? '' : (b.phoneNumberId as string),
-    name: b.name,
-    category: b.category,
-    templateName: isWorkflow || isRcs ? '' : (b.templateName as string),
-    templateLanguage: isWorkflow || isRcs ? '' : (b.templateLanguage as string),
+    phoneNumberId: isRcs ? '' : (numero ?? ''),
+    name,
+    category,
+    templateName: isWorkflow || isRcs ? '' : (lu.templateName.data ?? ''),
+    templateLanguage: isWorkflow || isRcs ? '' : (lu.templateLanguage.data ?? ''),
     paramMapping,
     channel,
     ...(contactIds ? { contactIds } : {}),
-    ...(isWorkflow ? { workflowId: b.workflowId as string } : {}),
+    ...(isWorkflow ? { workflowId } : {}),
     ...(ratePerMinute !== undefined ? { ratePerMinute } : {}),
-    ...(isRcs ? { rcsAgentId: b.rcsAgentId as string, rcsMessage } : {}),
-    ...(b.businessHoursOnly === true ? { businessHoursOnly: true } : {}),
+    ...(isRcs ? { rcsAgentId: agentRcs, rcsMessage } : {}),
+    ...(lu.businessHoursOnly.data === true ? { businessHoursOnly: true } : {}),
     ...(webhookId ? { webhookId } : {}),
     ...(chaine ? { chaine } : {}),
     // Un étage RCS de repli sur une campagne WhatsApp : l'agent voyage avec la campagne, contrôlé juste
     // au-dessus. Inerte tant que `channel` n'est pas `rcs`.
-    ...(!isRcs && chaine?.some((e) => e.canal === 'rcs') ? { rcsAgentId: b.rcsAgentId as string } : {}),
-    ...(b.reessayer !== undefined ? { reessayer: b.reessayer === true } : {}),
-    ...(b.rattrapageHorsHoraires !== undefined ? { rattrapageHorsHoraires: b.rattrapageHorsHoraires === true } : {}),
+    ...(!isRcs && chaine?.some((e) => e.canal === 'rcs') ? { rcsAgentId: agentRcs } : {}),
+    ...(lu.reessayer.data !== undefined ? { reessayer: lu.reessayer.data } : {}),
+    ...(lu.rattrapageHorsHoraires.data !== undefined ? { rattrapageHorsHoraires: lu.rattrapageHorsHoraires.data } : {}),
     ...(assignation !== undefined ? { assignation } : {}),
-    ...(assignation === 'personne' ? { assignationUserId: b.assignationUserId as string } : {}),
+    ...(assignation === 'personne' ? { assignationUserId } : {}),
   };
 
   return { ok: true, input };

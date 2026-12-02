@@ -55,7 +55,8 @@ export interface ResolvableContact {
   lien_conversation?: string | null;
 }
 
-function isValidSource(s: unknown, accepterVariables = false): s is ParamSource {
+/** Une source de variable bien formée : la règle de `validateParamMapping` et de `parseParamHints`, que leurs schémas lisent (B10, 8c-4). */
+export function isValidSource(s: unknown, accepterVariables = false): s is ParamSource {
   if (typeof s !== 'object' || s === null) return false;
   const src = s as { type?: unknown; key?: unknown; value?: unknown };
   if (src.type === 'variable') return accepterVariables && typeof src.key === 'string' && CLE_VARIABLE.test(src.key);

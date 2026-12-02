@@ -18,6 +18,9 @@ import { corpsChampCree, corpsChampModifie } from '../../src/http/fields';
 import { corpsEtiquetteCreee, corpsEtiquetteRenommee } from '../../src/http/tags';
 import { saisieDeCle } from '../../src/auth/creer-cle';
 import { accountPatch, templateCreate, templatePatch, testSendBody } from '../../src/http/email';
+import { corpsCreationModele, corpsModificationModele } from '../../src/templates/corps';
+import { corpsCampagne } from '../../src/http/preparation-campagne';
+import { corpsLancementCampagne } from '../../src/http/campaigns';
 import { saisieDeCreation as creationAgent, saisieDeModification as modificationAgent } from '../../src/agent/gestion';
 import { saisieDEssai } from '../../src/agent/essai';
 import { saisieDeDocument, saisieDeFiche, saisieDePatchDeFiche, saisieDeSite, saisieDeSuppression } from '../../src/agent/connaissance';
@@ -96,6 +99,24 @@ const ADRESSE_ABSENTE = '🔴 l’adresse d’un système et celle de son jeton 
 const DROITS_DE_LA_CONSOLE = ['mcp:read', 'mcp:write', 'webhooks:write', 'contacts:admin', 'scenarios:write'];
 const DROITS_DE_LA_CONSOLE_RAISON = '🔴 un accès plus large que celui d’une application (MCP, webhooks, administration des contacts, '
   + 'scénarios) : une telle clé se crée dans la console (spec offres v2), celle que crée Claude passant par la conversation';
+/**
+ * Un réglage d'un modèle ou d'une campagne que l'outil ne prend pas, en attente d'une décision de produit (B10, livraison
+ * 8c-4) : les décisions attendues sont listées au paragraphe « Pour 8c-4 » du plan
+ * (`docs/superpowers/plans/2026-11-26-csm-lot1-i-reste-du-lot.md`).
+ */
+const EN_ATTENTE = 'en attente d’une décision de produit (paragraphe « Pour 8c-4 » du plan 2026-11-26-csm-lot1-i-reste-du-lot)';
+/** Ce qu'un modèle de la console porte et que `create_template` et `update_template` ne prennent pas (B10, livraison 8c-4). */
+const ABSENTS_DU_MODELE = {
+  carousel: 'hors du format de Meta que prend l’outil (lot 13, domaine 3 : le carrousel, le bouton Flow et les variables nommées '
+    + 'sont hors lot) : un carrousel se compose dans la console',
+  ttlSecondes: `la durée de validité d’un modèle (message_send_ttl_seconds chez Meta) n’est pas dans le format de l’outil, que POST /v1/templates partage : ${EN_ATTENTE}`,
+  paramHints: 'les sources par défaut des variables, que l’écran Modèles règle et que get_template_status lit : une campagne ou un '
+    + `scénario préparé par Claude donne les siennes (prepare_campaign variables, la recette) ; ${EN_ATTENTE}`,
+  enteteDepuisChamp: 'le document d’un en-tête Document pris dans un champ de la fiche (le PDF recopié de HubSpot) se règle dans la '
+    + 'console : create_template dépose l’en-tête depuis l’adresse du fichier, update_template n’en corrige aucun',
+};
+/** Une campagne RCS (B10, livraison 8c-4) : prepare_campaign prépare une campagne WhatsApp. */
+const RCS_LOT_7 = 'le RCS relève du lot 7 : prepare_campaign prépare une campagne WhatsApp';
 
 export const CHAMPS: Readonly<Record<string, Corps>> = {
   // Les outils de l'agent IA. La pose d'un outil à cible (B10, livraison 7g-3) : le handler sous le nom `outil`, la cible
@@ -404,9 +425,12 @@ export const CHAMPS: Readonly<Record<string, Corps>> = {
   'PATCH /settings/control-handback': { schema: corpsReprise, noms: { seconds: 'handback_seconds' } },
   'PATCH /settings/business-hours': { schema: corpsHeuresOuverture, noms: { businessHours: 'hours' } },
 
-  // Les modèles WhatsApp
-  'POST /templates': A_LA_MAIN,
-  'PATCH /templates/:templateName': A_LA_MAIN,
+  // Les modèles WhatsApp, lus par leur schéma depuis la livraison 8c-4 de B10. Les outils prennent le modèle entier au
+  // format de Meta (`template`, jugé par `schemaModeleMeta` puis traduit vers ce corps par `versModeleConsole`), qu'ils
+  // n'annoncent que par leur description (entrée volontairement pauvre) : les champs qu'ils portent ainsi sont des écarts
+  // (ECARTS) ; ce qu'ils ne portent pas exprès est dans `absents`.
+  'POST /templates': { schema: corpsCreationModele, absents: ABSENTS_DU_MODELE },
+  'PATCH /templates/:templateName': { schema: corpsModificationModele, absents: ABSENTS_DU_MODELE },
   'DELETE /templates/:templateName': SANS_CORPS,
   // L'en-tête d'un modèle (B10, livraison 7e-2).
   'POST /media': {
@@ -450,9 +474,41 @@ export const CHAMPS: Readonly<Record<string, Corps>> = {
     },
   },
 
-  // Les campagnes
-  'POST /campaigns': A_LA_MAIN,
-  'POST /campaigns/:campaignId/run': A_LA_MAIN,
+  // Les campagnes, lues par leur schéma depuis la livraison 8c-4 de B10. prepare_campaign prépare une campagne de modèle
+  // WhatsApp, qui ne part qu'au clic d'un admin sur une page qui dit tout ce qui partira : un réglage de la console qu'il ne
+  // porte pas est absent, avec sa raison. La cible se compare critère par critère (`tests/parite/criteres.ts`) : l'outil
+  // prend ceux de find_contacts à plat, que la cible commune (`lireCibleMcp`) traduit en ce `contactTarget`.
+  'POST /campaigns': {
+    schema: corpsCampagne,
+    noms: {
+      paramMapping: 'variables', 'paramMapping[]': 'variables[]', repondeur: 'responder', repondeurAgentId: 'responder_agent_id', contactTarget: '',
+    },
+    absents: {
+      category: 'la catégorie est celle du modèle chez Meta (spec de prepare_campaign, choix 4) : l’outil la lit, il ne la choisit pas',
+      channel: RCS_LOT_7,
+      rcsAgentId: RCS_LOT_7,
+      rcsMessage: RCS_LOT_7,
+      ratePerMinute: `le débit d’envoi (1 à 80 messages par minute), sans lequel la campagne part au débit par défaut : ${EN_ATTENTE}`,
+      workflowId: 'une campagne qui démarre un scénario pour chaque destinataire (send_scenario_to_contact le fait pour une '
+        + `personne, au oui) : ${EN_ATTENTE}`,
+      webhookId: `une campagne au fil de l’eau, que les arrivées d’un webhook entrant alimentent : ${EN_ATTENTE}`,
+      chaine: `la chaîne de repli (un étage RCS ou e-mail après le premier) : le RCS relève du lot 7, l’e-mail ${EN_ATTENTE}`,
+      assignation: `la répartition des réponses dans l’Inbox (une personne, ou à tour de rôle) : ${EN_ATTENTE}`,
+      assignationUserId: `la personne d’une répartition : ${EN_ATTENTE}`,
+      devenir: 'responder pose « le répondeur automatique prend la main » (devenir mba) ; renvoyer les réponses à l’équipe '
+        + `(devenir inbox) : ${EN_ATTENTE}`,
+      businessHoursOnly: `n’envoyer qu’aux heures d’ouverture de l’espace : ${EN_ATTENTE}`,
+      reessayer: 'la reprise automatique des envois échoués, une case par campagne dans la console : sans elle, la campagne suit '
+        + `l’ancien réglage de l’espace ; ${EN_ATTENTE}`,
+      rattrapageHorsHoraires: 'la console le dérive de « heures ouvrées seules » (son contraire) : il suit la décision sur businessHoursOnly',
+    },
+  },
+  // La date d'une campagne programmée se pose à sa préparation (prepare_campaign scheduled_for), que la page du oui montre :
+  // le clic de l'admin la programme.
+  'POST /campaigns/:campaignId/run': {
+    schema: corpsLancementCampagne,
+    absents: { scheduledAt: 'posée à la préparation (prepare_campaign scheduled_for) et montrée par la page du oui, dont le clic la programme' },
+  },
   'POST /campaigns/:campaignId/pause': SANS_CORPS,
   'POST /campaigns/:campaignId/cancel-schedule': SANS_CORPS,
   // La gestion des campagnes (B10, livraison 5a) : l'adresse dit tout.
@@ -496,6 +552,21 @@ export const ECARTS: Readonly<Record<string, readonly string[]>> = {
   'POST /agent-requetes': ['sourceId : motif non annoncé', 'variables[].origine.cle : valeurs permises non annoncées'],
   'PATCH /agent-requetes/:id': ['variables[].origine.cle : valeurs permises non annoncées'],
   'POST /agents/:agentId/tools/connecteur': ['requeteId : motif non annoncé'],
+  // B10, livraison 8c-4, en attente de décision : create_template et update_template portent ces champs dans `template`, au
+  // format de Meta (`schemaModeleMeta`), sans en annoncer la forme (leur entrée est volontairement pauvre, sans `oneOf`). Une
+  // ligne se retire le jour où l'outil annonce ce format ; il faudra alors déclarer le handle d'un en-tête et le bouton Flow,
+  // que le format de Meta ne porte pas.
+  'POST /templates': [
+    'body : absent de l’outil', 'buttons : absent de l’outil', 'category : absent de l’outil', 'example : absent de l’outil',
+    'footer : absent de l’outil', 'header : absent de l’outil', 'language : absent de l’outil', 'name : absent de l’outil',
+  ],
+  'PATCH /templates/:templateName': [
+    'body : absent de l’outil', 'buttons : absent de l’outil', 'category : absent de l’outil', 'example : absent de l’outil',
+    'footer : absent de l’outil', 'header : absent de l’outil', 'language : absent de l’outil',
+  ],
+  // B10, livraison 8c-4, voulus : un identifiant de contact est annoncé `format: uuid` (jamais vide), et `null` vaut « aucune
+  // variable » dans la console, que l'outil dit en omettant `variables`.
+  'POST /campaigns': ['contactIds[] : minLength 1 non annoncé', 'paramMapping : type null non annoncé'],
   // B10, livraison 8c-1, voulu : l'appel prévenu à chaque désabonnement se débranche par « none » dans `set_optout_push`
   // (1c), jamais par null, qu'un modèle envoie volontiers pour « rien » ; et le oui d'un admin montre la coupure avant tout effet.
   'PATCH /settings/poussee-optout': ['requestId : type null non annoncé'],

@@ -10,7 +10,10 @@ import {
   type DepsGestionModeles,
   type RefusGestionModele,
 } from '../templates/gestion';
-import { enteteDe, indicesDe, lireCreationDeModele, parseTemplateFields, sourcesAEnregistrer } from '../templates/corps';
+import {
+  corpsCreationModele, corpsModificationModele, enteteDe, indicesDe, lireCreationDeModele, parseTemplateFields, sourcesAEnregistrer,
+} from '../templates/corps';
+import { objetOuNull } from '../webhooks/json';
 
 function corpsRefus(r: RefusGestionModele): { error: string; campaigns?: RefusGestionModele['campaigns'] } {
   return { error: r.error, ...(r.campaigns ? { campaigns: r.campaigns } : {}) };
@@ -28,9 +31,12 @@ export function registerTemplates(app: FastifyInstance, deps: DepsGestionModeles
   app.post('/tenants/:tenantId/templates', opts, async (req, reply) => {
     const tenant = espaceVerifie(req);
     if (forbidNonAdmin(req, reply)) return;
-    const b = (req.body ?? {}) as Record<string, unknown>;
-    if (!nonEmpty(b.name)) return reply.code(400).send({ error: 'name requis' });
-    const lu = await lireCreationDeModele(deps, tenant, b, b.name);
+    // Le corps se lit par `corpsCreationModele`, champ par champ dans l'ordre de ses refus (B10, 8c-4) : le nom ici, le
+    // reste dans `lireCreationDeModele`. Un corps qui n'est pas un objet se lit comme un objet vide, comme avant.
+    const b = objetOuNull(req.body) ?? {};
+    const nom = corpsCreationModele.shape.name.safeParse(b.name);
+    if (!nom.success) return reply.code(400).send({ error: 'name requis' });
+    const lu = await lireCreationDeModele(deps, tenant, b, nom.data);
     if ('error' in lu) return reply.code(400).send({ error: lu.error });
 
     const issue = await creerUnModele(deps, tenant, lu.entree, lu.sources);
@@ -52,17 +58,19 @@ export function registerTemplates(app: FastifyInstance, deps: DepsGestionModeles
     if (forbidNonAdmin(req, reply)) return;
     const { templateName } = req.params as { templateName: string };
     const name = decodeURIComponent(templateName);
-    const b = (req.body ?? {}) as Record<string, unknown>;
-    if (!nonEmpty(b.language)) return reply.code(400).send({ error: 'language requis' });
+    // Le corps se lit par `corpsModificationModele`, champ par champ dans l'ordre de ses refus (B10, 8c-4).
+    const b = objetOuNull(req.body) ?? {};
+    const langue = corpsModificationModele.shape.language.safeParse(b.language);
+    if (!langue.success) return reply.code(400).send({ error: 'language requis' });
     const parsed = parseTemplateFields(b);
     if ('error' in parsed) return reply.code(400).send({ error: parsed.error });
     const indices = indicesDe(b);
     if (indices === null) return reply.code(400).send({ error: 'paramHints invalides' });
     const entete = enteteDe(b, parsed.fields.header);
     if (entete === 'invalide') return reply.code(400).send({ error: 'enteteDepuisChamp : la clé d’un champ, sur un modèle à en-tête Document seulement' });
-    const sources = await sourcesAEnregistrer(deps, tenant, name, b.language, indices, entete, parsed.fields.header);
+    const sources = await sourcesAEnregistrer(deps, tenant, name, langue.data, indices, entete, parsed.fields.header);
 
-    const issue = await modifierUnModele(deps, tenant, name, b.language, parsed.fields, sources);
+    const issue = await modifierUnModele(deps, tenant, name, langue.data, parsed.fields, sources);
     if ('refus' in issue) return reply.code(issue.refus.statut).send(corpsRefus(issue.refus));
     return reply.code(200).send(issue.res);
   });
