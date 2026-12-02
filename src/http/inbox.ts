@@ -1,8 +1,10 @@
+import { z } from 'zod';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Guard, PreHandler } from '../auth/middleware';
 import type { ConversationSummary, ListConversationsOptions, CompteursInbox } from '../inbox/store.pg';
 import type { OutboundCarouselCard } from '../meta/template-components';
 import { espaceVerifie, nonEmpty, estUuid } from './scope';
+import { objetOuNull } from '../webhooks/json';
 import { RCS_TEXTE_MAX } from '../../web/lib/partage/rcs';
 import { peutEcrire, peutAffecter, peutPrendre } from '../inbox/assignment';
 import { gardeEtendue } from '../auth/middleware';
@@ -15,7 +17,9 @@ import { makeJournal, type AuditSink } from '../audit/journal';
 import { repondreDansLaFenetre, type ConversationsRepondre, type DepsRepondre } from '../inbox/repondre';
 import { PHRASE_FORMAT_APPLICATION, phraseApplicationIndisponible, phrasePremierMessage } from '../application/envoi';
 import { envoyerModeleDansLeFil, envoyerRcsDansLeFil, type IssueEnvoiOperateur } from '../inbox/envoi-operateur';
-import { estCodeLangue, estLangueConsole, TEXTE_MAX_CARACTERES, type CauseSansTraduction, type Traduction } from '../traduction/traduire';
+import {
+  estCodeLangue, estLangueConsole, TEXTE_MAX_CARACTERES, type CauseSansTraduction, type LangueConsole, type Traduction,
+} from '../traduction/traduire';
 import { messageDe } from '../lib/erreur';
 import type { AuteurDuChangement, DetailConversation } from '../inbox/evenements';
 import { AgentDeMetaGardeLeFil } from '../inbox/fil';
@@ -277,6 +281,74 @@ export async function transcrireVocal(
     return { ok: false, statut: 422, corps: { error: 'la transcription a échoué, réessayez dans un instant' }, famille: 'unavailable' };
   }
 }
+
+/*
+ * LES CORPS DE L'INBOX, LUS PAR LEUR SCHÉMA (B10, livraison 8c-2). Cinq routes de la console lisaient leur corps sans
+ * schéma (`req.body as`) : affecter, répondre, envoyer un modèle, lancer un scénario, transcrire un vocal. Chacune
+ * applique désormais le sien, exporté pour la parité des champs (`tests/parite/champs.ts`), qui le compare à l'outil MCP
+ * qui la sert. 🔴 Ce sont des chemins d'envoi que la console emprunte à chaque réponse d'un agent : chaque schéma accepte
+ * ce que la lecture d'avant acceptait, avec le même effet, et rien d'autre. Un corps qui n'est pas un objet se lit comme
+ * un objet vide (`objetOuNull`), une clé inconnue est ignorée, un refus garde son statut, sa phrase et son ordre, et les
+ * tolérances restent : l'en-tête d'un modèle, son format, sa catégorie et la langue d'une transcription sont ignorés
+ * plutôt que refusés quand ils n'ont pas la forme attendue (`.catch`).
+ */
+
+/**
+ * Un texte qui porte au moins un caractère visible (`nonEmpty`), gardé TEL QUEL : ces routes passent le texte ou
+ * l'identifiant sans le rogner, et le rogner ici changerait ce qui part ou ce qu'on cherche. `min(1)` le dit au schéma
+ * JSON que la parité compare à l'outil ; le refus d'un texte fait de blancs, que JSON Schema ne sait pas dire, reste au
+ * `refine`.
+ */
+const texteNonBlanc = z.string().min(1).refine(nonEmpty);
+
+/**
+ * `PATCH .../assignee` : un membre, ou `null` explicite qui libère (`assign_conversation`, `member_id`). Toute autre
+ * forme est refusée, l'absence comprise : une valeur bancale ne doit pas devenir une libération silencieuse.
+ */
+export const corpsAffectation = z.object({ assignee: texteNonBlanc.nullable() });
+
+/**
+ * `POST .../reply` : le texte qui part (`reply_in_open_window`, `send_message`), et ce que l'opérateur avait écrit avant
+ * de le faire traduire : absent ou `null` sans traduction, sinon un texte non blanc d'au plus `TEXTE_MAX_CARACTERES`
+ * unités UTF-16 (`length`, le compte de `POST .../traduire`), comptées AVANT d'être rogné (l'ordre des vérifications de
+ * zod), gardé sans ses blancs. 🔴 Le `refine` tient la borne : `max` ne la dit qu'au schéma JSON, zod y comptant les
+ * points de code, et un emoji vaut deux unités pour un point.
+ */
+export const corpsReponse = z.object({
+  text: texteNonBlanc,
+  redactionOrigine: z.string().max(TEXTE_MAX_CARACTERES).refine((s) => s.length <= TEXTE_MAX_CARACTERES).trim().min(1).nullish(),
+});
+
+/**
+ * `POST .../send-template` : le modèle, sa langue et les valeurs de ses variables (`send_template_to_contact`). L'adresse
+ * et le format du média d'en-tête, et la catégorie, en minuscules, `marketing` ou `utility` seulement, sont lus au mieux :
+ * une autre forme est ignorée, jamais refusée.
+ */
+export const corpsEnvoiModele = z.object({
+  templateName: texteNonBlanc,
+  language: texteNonBlanc,
+  bodyParams: z.array(z.string()).optional(),
+  headerMediaUrl: texteNonBlanc.optional().catch(undefined),
+  headerFormat: z.enum(['IMAGE', 'VIDEO', 'DOCUMENT']).optional().catch(undefined),
+  templateCategory: z.string().transform((c) => c.toLowerCase()).pipe(z.enum(['marketing', 'utility'])).optional().catch(undefined),
+});
+
+/** `POST .../workflow` : le scénario à lancer (`send_scenario_to_contact`, `scenario`). */
+export const corpsLancementScenario = z.object({ workflowId: texteNonBlanc });
+
+/**
+ * Les langues de lecture vers lesquelles une transcription se traduit : chaque langue de la console (`LangueConsole`,
+ * `estLangueConsole`), une fois. Le type exige une clé par langue et rien d'autre : une langue ajoutée à la console sans
+ * elle ici casse le typecheck, au lieu d'être ignorée en silence par la route.
+ */
+const LANGUES_DE_LECTURE: { readonly [L in LangueConsole]: L } = { fr: 'fr', en: 'en' };
+
+/**
+ * `POST .../transcrire` : la langue de lecture du navigateur (`transcribe_message`, `translate_to`). Une autre valeur,
+ * ou pas de corps du tout (la console n'en envoie aucun sans traduction), transcrit sans traduire : ignorée, jamais
+ * refusée.
+ */
+export const corpsTranscription = z.object({ traduire: z.enum(LANGUES_DE_LECTURE).optional().catch(undefined) });
 
 /**
  * Boîte de réception : lister/lire une conversation, répondre (texte dans la fenêtre 24 h,
@@ -565,8 +637,9 @@ export function registerInbox(app: FastifyInstance, deps: InboxRouteDeps, garde:
   /** Transcrire le vocal d'un message, à la demande (`transcrireVocal`, que l'outil appelle aussi). */
   app.post('/tenants/:tenantId/conversations/:conversationId/messages/:messageId/transcrire', couteux, async (req, reply) => {
     const { conversationId, messageId } = req.params as { conversationId: string; messageId: string };
-    // `traduire` dans le corps : la langue de lecture vient du navigateur.
-    const r = await transcrireVocal(deps, espaceVerifie(req), conversationId, messageId, (req.body as { traduire?: unknown } | null)?.traduire);
+    // `traduire` dans le corps : la langue de lecture vient du navigateur (`corpsTranscription`, qui ne refuse rien).
+    const lu = corpsTranscription.safeParse(objetOuNull(req.body) ?? {});
+    const r = await transcrireVocal(deps, espaceVerifie(req), conversationId, messageId, lu.data?.traduire);
     return r.ok ? reply.code(200).send(r.valeur) : reply.code(r.statut).send(r.corps);
   });
 
@@ -779,11 +852,11 @@ export function registerInbox(app: FastifyInstance, deps: InboxRouteDeps, garde:
       return reply.code(403).send({ error: 'réservé aux managers et aux admins' });
     }
     const { conversationId } = req.params as { conversationId: string };
-    const brut = (req.body as { assignee?: unknown } | null)?.assignee;
-    // `null` explicite = libérer. Toute autre forme qu'une chaîne non vide est refusée : une valeur bancale
-    // ne doit pas se traduire par une libération silencieuse, qui rouvrirait la conversation à tous.
-    if (brut !== null && !nonEmpty(brut)) return reply.code(400).send({ error: 'assignee requis (identifiant de membre, ou null pour libérer)' });
-    const assignee = brut === null ? null : (brut as string);
+    // `null` explicite = libérer. Toute autre forme qu'une chaîne non vide est refusée (`corpsAffectation`) : une valeur
+    // bancale ne doit pas se traduire par une libération silencieuse, qui rouvrirait la conversation à tous.
+    const lu = corpsAffectation.safeParse(objetOuNull(req.body) ?? {});
+    if (!lu.success) return reply.code(400).send({ error: 'assignee requis (identifiant de membre, ou null pour libérer)' });
+    const { assignee } = lu.data;
     const ok = await deps.inbox.setAssignee(tenant, conversationId, assignee, parLaSession(req));
     if (!ok) return reply.code(404).send({ error: 'conversation inconnue, ou membre étranger à cet espace' });
     invaliderCompteurs(tenant); // « Non affectées » et la charge par membre viennent de changer.
@@ -793,20 +866,18 @@ export function registerInbox(app: FastifyInstance, deps: InboxRouteDeps, garde:
   app.post('/tenants/:tenantId/conversations/:conversationId/reply', opts, async (req, reply) => {
     const tenant = espaceVerifie(req);
     const { conversationId } = req.params as { conversationId: string };
-    const corps = (req.body ?? {}) as { text?: unknown; redactionOrigine?: unknown };
-    const text = corps.text;
-    if (!nonEmpty(text)) return reply.code(400).send({ error: 'text requis' });
     /**
-     * Ce que l'opérateur a écrit avant de faire traduire. `text` est ce qui part (le texte traduit, trace fidèle en
-     * cas de litige) ; ce champ garde l'original pour que l'opérateur se relise. Mal formé, il est refusé en 400 :
-     * rien n'est encore parti, alors que l'ignorer ferait partir le message en perdant sa trace.
+     * Le corps par `corpsReponse`, le texte refusé avant la rédaction d'origine. `redactionOrigine` : ce que l'opérateur a
+     * écrit avant de faire traduire. `text` est ce qui part (le texte traduit, trace fidèle en cas de litige) ; ce champ
+     * garde l'original pour que l'opérateur se relise. Mal formé, il est refusé en 400 : rien n'est encore parti, alors
+     * que l'ignorer ferait partir le message en perdant sa trace.
      */
-    const brutOrigine = corps.redactionOrigine;
-    if (brutOrigine !== undefined && brutOrigine !== null
-      && (!nonEmpty(brutOrigine) || brutOrigine.length > TEXTE_MAX_CARACTERES)) {
-      return reply.code(400).send({ error: 'redactionOrigine invalide' });
+    const lu = corpsReponse.safeParse(objetOuNull(req.body) ?? {});
+    if (!lu.success) {
+      return reply.code(400).send({ error: lu.error.issues.some((i) => i.path[0] === 'text') ? 'text requis' : 'redactionOrigine invalide' });
     }
-    const redactionOrigine = nonEmpty(brutOrigine) ? brutOrigine.trim() : null;
+    // Absente, la rédaction d'origine vaut `null` chez `repondreDansLaFenetre` (son défaut) : un envoi non traduit.
+    const { text, redactionOrigine } = lu.data;
 
     // L'affectation est une règle de la console (qui, parmi les opérateurs, a la charge du fil) : elle est
     // vérifiée ici et pas dans `repondreDansLaFenetre`, qui sert aussi un appelant sans opérateur.
@@ -903,30 +974,17 @@ export function registerInbox(app: FastifyInstance, deps: InboxRouteDeps, garde:
   app.post('/tenants/:tenantId/conversations/:conversationId/send-template', opts, async (req, reply) => {
     const tenant = espaceVerifie(req);
     const { conversationId } = req.params as { conversationId: string };
-    const b = (req.body ?? {}) as Partial<{
-      templateName: string;
-      language: string;
-      bodyParams: unknown;
-      headerMediaUrl: unknown;
-      headerFormat: unknown;
-      templateCategory: unknown;
-    }>;
-    if (!nonEmpty(b.templateName)) return reply.code(400).send({ error: 'templateName requis' });
-    if (!nonEmpty(b.language)) return reply.code(400).send({ error: 'language requis' });
-    let bodyParams: string[] = [];
-    if (b.bodyParams !== undefined) {
-      if (!Array.isArray(b.bodyParams) || !b.bodyParams.every((x) => typeof x === 'string')) {
-        return reply.code(400).send({ error: 'bodyParams invalide (tableau de chaînes)' });
-      }
-      bodyParams = b.bodyParams as string[];
+    // Le corps par `corpsEnvoiModele`, ses refus dans l'ordre d'avant : le nom du modèle, puis sa langue, puis ses variables.
+    const lu = corpsEnvoiModele.safeParse(objetOuNull(req.body) ?? {});
+    if (!lu.success) {
+      const refuse = (champ: string): boolean => lu.error.issues.some((i) => i.path[0] === champ);
+      return reply.code(400).send({
+        error: refuse('templateName') ? 'templateName requis' : refuse('language') ? 'language requis' : 'bodyParams invalide (tableau de chaînes)',
+      });
     }
-    const headerMediaUrl = nonEmpty(b.headerMediaUrl) ? b.headerMediaUrl : undefined;
-    const headerFormat =
-      b.headerFormat === 'IMAGE' || b.headerFormat === 'VIDEO' || b.headerFormat === 'DOCUMENT' ? b.headerFormat : undefined;
     // Catégorie du template, normalisée en minuscules marketing|utility : elle sert aux statistiques et choisit l'envoi
     // (`marketing` -> Marketing Messages API quand l'interrupteur est allumé), JAMAIS le consentement.
-    const catRaw = typeof b.templateCategory === 'string' ? b.templateCategory.toLowerCase() : '';
-    const templateCategory = catRaw === 'marketing' || catRaw === 'utility' ? catRaw : null;
+    const { templateName, language, bodyParams = [], headerMediaUrl, headerFormat, templateCategory } = lu.data;
 
     const ctx = await deps.inbox.getConversationContext(conversationId, tenant);
     if (ctx === null) return reply.code(404).send({ error: 'conversation inconnue' });
@@ -936,8 +994,8 @@ export function registerInbox(app: FastifyInstance, deps: InboxRouteDeps, garde:
     // Le désabonnement et la catégorie lue chez Meta, le carousel, l'envoi, la prise du fil et la trace :
     // `src/inbox/envoi-operateur.ts`.
     return envoiOperateur(reply, tenant, await envoyerModeleDansLeFil(deps, tenant, { conversationId, waId: ctx.waId }, {
-      name: b.templateName,
-      language: b.language,
+      name: templateName,
+      language,
       bodyParams,
       ...(headerMediaUrl ? { headerMediaUrl } : {}),
       ...(headerFormat ? { headerFormat } : {}),
@@ -952,8 +1010,9 @@ export function registerInbox(app: FastifyInstance, deps: InboxRouteDeps, garde:
   app.post('/tenants/:tenantId/conversations/:conversationId/workflow', opts, async (req, reply) => {
     const tenant = espaceVerifie(req);
     const { conversationId } = req.params as { conversationId: string };
-    const workflowId = (req.body as { workflowId?: unknown } | null)?.workflowId;
-    if (!nonEmpty(workflowId)) return reply.code(400).send({ error: 'workflowId requis' });
+    const lu = corpsLancementScenario.safeParse(objetOuNull(req.body) ?? {});
+    if (!lu.success) return reply.code(400).send({ error: 'workflowId requis' });
+    const { workflowId } = lu.data;
 
     const ctx = await deps.inbox.getConversationContext(conversationId, tenant);
     if (ctx === null) return reply.code(404).send({ error: 'conversation inconnue' });

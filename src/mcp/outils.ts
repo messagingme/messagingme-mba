@@ -1058,7 +1058,7 @@ export const OUTILS: OutilMcp[] = [
       type: 'object',
       properties: {
         conversation_id: CONVERSATION_ID,
-        member_id: { type: ['string', 'null'], description: 'The member id, or null to release the conversation.' },
+        member_id: { type: ['string', 'null'], minLength: 1, description: 'The member id, or null to release the conversation.' },
       },
       required: ['conversation_id', 'member_id'],
     },

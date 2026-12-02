@@ -5,6 +5,88 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-02 : CSM virtuel, lot I (B10, livraison 8c-2) : les cinq routes de l'Inbox lisent leur corps par un schéma exporté, comparé à l'outil MCP
+
+Plan : `docs/superpowers/plans/2026-11-26-csm-lot1-i-reste-du-lot.md`, livraison 8, paragraphe « Pour 8c-2 » (la décision
+Q9 de la 7g : la livraison 8 reçoit les écritures `A_LA_MAIN` de `tests/parite/champs.ts`). Le deuxième temps, après la
+8c-1 (quatorze routes de réglages), confié à un implémenteur dans sa propre copie ; relecture, fusion, push et déploiement
+restent ceux de la session qui livre.
+
+**La décision.** Cinq routes de l'Inbox lisaient leur corps par `req.body as` : affecter une conversation
+(`PATCH .../assignee`), y répondre (`POST .../reply`), y envoyer un modèle (`POST .../send-template`), y lancer un scénario
+(`POST .../workflow`) et transcrire un vocal (`POST .../messages/:messageId/transcrire`). Ce sont des chemins d'envoi que la
+console emprunte à chaque réponse d'un agent : un corps légitime refusé couperait l'Inbox. Chacune applique désormais un
+schéma Zod exporté de `src/http/inbox.ts` (`corpsAffectation`, `corpsReponse`, `corpsEnvoiModele`,
+`corpsLancementScenario`, `corpsTranscription`), que la parité des champs déclare et compare à l'outil qui la sert. 🔴 Rien
+ne change dans ce qu'elles répondent ni dans ce qu'elles font partir : un corps qui n'est pas un objet se lit comme un objet
+vide (`objetOuNull`), une clé inconnue est ignorée, chaque refus garde son statut, sa phrase et son ordre (le rôle avant le
+corps pour affecter ; le corps avant la conversation et avant l'affectation pour répondre, envoyer un modèle ou lancer un
+scénario ; le texte avant la rédaction d'origine ; le nom du modèle, puis sa langue, puis ses variables). Un texte qui part
+ou un identifiant qu'on cherche passe tel quel, jamais rogné : il se lit par `z.string().min(1).refine(nonEmpty)`, le
+`min(1)` disant au schéma JSON ce que la parité compare, le refus d'un texte fait de blancs restant au `refine`. Les
+tolérances d'avant restent : `null` libère une conversation et l'absence est refusée ; la rédaction d'origine, `null` ou
+absente sans traduction, se compte en unités UTF-16, comme `POST .../traduire`, avant d'être rognée (l'ordre des
+vérifications de zod : la borne, puis `trim`, puis `min`) ; le média d'en-tête, son format et la catégorie d'une autre forme
+sont ignorés, jamais refusés (`.catch`), la catégorie lue en minuscules, `marketing` ou `utility` seulement ; la langue
+d'une transcription ne refuse rien, une autre valeur ou pas de corps du tout (la console n'en envoie aucun sans traduction)
+transcrit sans traduire.
+
+**La relecture.** Aucun rouge : un différentiel de 397 466 requêtes (douze scénarios, des corps réels sous six types de
+contenu, 4 000 tirages, 1,46 million de valeurs comparées champ par champ) a trouvé le statut, la réponse octet pour octet et
+chaque appel aux dépendances identiques, sauf un cas, devenu le premier des trois jaunes, corrigés avant le déploiement.
+(1) Le `max` de zod 4.6.7 compte les points de code, l'ancienne lecture les unités UTF-16 (`length`) : 2 048 emojis et une
+lettre (4 097 unités, 2 049 points) étaient refusés et seraient partis. Un `refine` sur `length` tient désormais la borne, le
+`max` ne la disant plus qu'au schéma JSON ; aucun autre schéma du lot ne borne une longueur. (2) L'espion vérifiait l'appel
+du schéma sans lui faire rendre autre chose : une route qui l'appelle puis lit le corps brut restait verte. Il fait
+désormais rendre au schéma une autre valeur valide, le corps porte une clé de trop, et ce qui part doit suivre la valeur
+rendue (la forme de la 8c-1) ; l'en-tête DOCUMENT est joué par la route. Une garde textuelle s'y ajoute : dans ces cinq
+handlers, `req.body` ne paraît que dans `safeParse(objetOuNull(req.body) ?? {})`. (3) Les langues de lecture pouvaient se
+désaligner de la console sans bruit : elles s'écrivent désormais `{ readonly [L in LangueConsole]: L }`, une clé par
+langue, et une langue ajoutée à la console sans elles casse le typecheck de `src/http/inbox.ts`.
+
+**Les appelants.** La console seule (`web/lib/api/inbox.ts`, depuis `web/app/inbox/page.tsx`) : `{ assignee }`, un membre ou
+`null` ; `{ text }` ou `{ text, redactionOrigine }` après Traduire ; `{ templateName, language, bodyParams }`, avec la
+catégorie de la liste en capitales et, pour un modèle à média, `headerMediaUrl` et `headerFormat` ; `{ workflowId }` ;
+aucun corps, ou `{ traduire: 'fr' | 'en' }`. Le SDK ne parle qu'à `/v1`, aucun module de `src/` n'appelle ces routes, et les
+e2e de la console, qui les simulent, confirment ces corps.
+
+**Ce que la parité a trouvé.** Les noms de l'outil (`member_id`, `name`, `values`, `scenario`, `translate_to`), puis un seul
+écart, comblé : `assign_conversation` refusait déjà un membre vide sans le dire, il annonce `minLength: 1` sur `member_id`
+(`src/mcp/outils.ts`, une ligne). Trois champs de l'écran sont déclarés `absents`, avec leur raison : la rédaction
+d'origine (un brouillon traduit à l'écran, `POST .../traduire` étant exclue : le modèle écrit lui-même dans la langue du
+contact) ; le média d'en-tête et son format (un envoi de Claude part avec le média du modèle, déposé à sa création et repris
+au clic du oui par le chemin de `POST /v1/sends`, `getTemplateHeaderMedia` ; l'adresse tapée à la main n'est que le secours
+de la console pour un vieux modèle sans média, que ce chemin refuse, `raisonNonEnvoyable`) ; la catégorie (lue chez Meta au
+clic du oui, `modeleEnvoyable`, jamais prise dans la requête). Aucune route n'est un geste humain ni un `aFaire`.
+
+**Ce qui a changé ailleurs.** Rien d'autre : aucun câblage, aucun texte de la console, aucune page régénérée (la
+régénération ne change aucun fichier). `tests/corps-par-schema-inbox.test.ts` tient les trois moitiés, sur les corps réels
+de l'écran et les corps limites : chaque route lit son corps par le schéma même que la parité déclare (l'identité de l'objet
+déclaré ; un espion pendant un vrai appel, qui reçoit le corps entier et dont la valeur rendue décide de ce qui part : une
+copie à l'identique, `.clone()`, ne passe pas, ni une lecture du corps à côté ; la garde textuelle), la réponse et ce qui
+part d'avant (ces tests passent aussi sur le code d'avant la livraison, joués sur l'index de la copie), et le verdict du
+schéma seul, ce qu'il rend, et les bornes que son schéma JSON annonce à la parité.
+
+Preuves : 55 mutations nommées (`mutations-b10h4.mjs`, dont 9 de la relecture), toutes rouges sur le code final, chaque fichier
+restauré et vérifié par md5 : l'application de chaque schéma (une copie ne suffit pas, une lecture du corps brut à côté non
+plus), un corps qui n'est pas un objet, le texte gardé tel quel et non blanc, chaque tolérance, chaque ordre de refus (le
+corps avant le rôle, la conversation ou l'affectation jugées avant le corps), chaque borne (la rédaction d'origine en unités
+UTF-16, celles du schéma JSON), l'en-tête DOCUMENT, la garde textuelle, une langue ajoutée à la console sans sa langue de
+lecture (le typecheck rouge dans `src/http/inbox.ts`), et la parité (une route rendue à `A_LA_MAIN`, un nom de l'outil
+oublié, un absent retiré ou muet, la borne de `member_id` retirée). Une mutation restée verte au premier passage a montré un
+`?? null` mort sur la rédaction d'origine (le défaut de `repondreDansLaFenetre` le donne déjà) : retiré, la mutation avec.
+La partie « comme avant » du test (15 tests) passe aussi sur le code d'avant la livraison (`mutations-b10h4.mjs --base`,
+`src/http/inbox.ts` de l'index de la copie). Dans la copie de l'implémenteur, avant la relecture : typecheck et lint de la
+racine et de la console, l'auto-attaque (2 478 sondes, aucune trouvaille), la régénération (cas, anglais, plugin, aide,
+contrat du SDK, documentation des outils), qui ne change aucun fichier, la suite racine entière (1 160 fichiers verts sur
+1 163, 20 546 tests) et celle de la console (123 fichiers, 1 423 tests). Les trois rouges de la suite racine sont des délais
+de 5 s dépassés sous la charge : `api-usage-guard` et `mcp-agent` sont verts isolés, et `mcp-fiches-import` (le même que la
+8c-1) est rouge aussi sur le code d'avant la livraison, vert sous un délai de 60 s. Après les corrections de la relecture :
+le typecheck et le lint de la racine, ce test (21 tests), la parité et les tests voisins (`http-inbox`, `mcp-serveur`,
+`oauth-mcp`, `mcp-control-conversation`, `mcp-fiche-et-demarrage`, `traduction-sortant` : 270 tests), tous verts. Aucune
+migration. L'essai réel suit le déploiement, sur la SANDBOX : chaque geste de l'Inbox, une fois, sans un refus de plus
+qu'avant.
+
 ## 2026-12-01 : CSM virtuel, lot I (B10, livraison 8c-1) : quatorze routes lisent leur corps par un schéma exporté, comparé à l'outil MCP
 
 Plan : `docs/superpowers/plans/2026-11-26-csm-lot1-i-reste-du-lot.md`, livraison 8, paragraphe « Pour 8c-1 » (la décision

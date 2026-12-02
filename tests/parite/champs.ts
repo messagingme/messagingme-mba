@@ -5,6 +5,7 @@ import {
 } from '../../src/http/shopify';
 import { corpsPacksSchema, corpsResiliationSchema, corpsRendreSchema, corpsSchema, corpsSiegesSchema } from '../../src/http/offre-paiement';
 import { corpsQuiRepond, corpsRepondeur } from '../../src/http/agents';
+import { corpsAffectation, corpsEnvoiModele, corpsLancementScenario, corpsReponse, corpsTranscription } from '../../src/http/inbox';
 import { CORPS_OPTION, CORPS_PLACES } from '../../src/http/credit-whatsapp';
 import { majSchema as majEmailsSchema } from '../../src/http/emails-moi';
 import { nomEspaceSchema } from '../../src/http/users';
@@ -297,13 +298,32 @@ export const CHAMPS: Readonly<Record<string, Corps>> = {
   },
   'DELETE /rcs/media/:code': SANS_CORPS,
 
-  // L'Inbox
+  // L'Inbox. Affecter, répondre, envoyer un modèle, lancer un scénario et transcrire lisent leur corps par un schéma (B10,
+  // livraison 8c-2). Les deux envois au oui (un modèle, un scénario) désignent la personne par phone ou contact_id, la
+  // route par la conversation de son adresse.
   'POST /conversations/:conversationId/prendre': SANS_CORPS,
   'POST /conversations/:conversationId/assignee/moi': SANS_CORPS,
-  'PATCH /conversations/:conversationId/assignee': A_LA_MAIN,
-  'POST /conversations/:conversationId/reply': A_LA_MAIN,
-  'POST /conversations/:conversationId/send-template': A_LA_MAIN,
-  'POST /conversations/:conversationId/workflow': A_LA_MAIN,
+  'PATCH /conversations/:conversationId/assignee': { schema: corpsAffectation, noms: { assignee: 'member_id' } },
+  'POST /conversations/:conversationId/reply': {
+    schema: corpsReponse,
+    absents: {
+      redactionOrigine: 'ce que l’opérateur avait écrit avant de faire traduire à l’écran (POST .../traduire, exclue : le modèle qui '
+        + 'pilote écrit lui-même dans la langue du contact) : une réponse de Claude n’a pas de brouillon d’origine à garder',
+    },
+  },
+  'POST /conversations/:conversationId/send-template': {
+    schema: corpsEnvoiModele,
+    noms: { templateName: 'name', bodyParams: 'values', 'bodyParams[]': 'values[]' },
+    absents: {
+      headerMediaUrl: 'l’en-tête d’un envoi de Claude est celui du modèle, déposé à sa création (create_template, example.header_url) '
+        + 'et repris au clic du oui par le chemin de POST /v1/sends (getTemplateHeaderMedia) : une adresse tapée à la main n’est que le '
+        + 'secours de la console pour un vieux modèle sans média, que ce chemin refuse (raisonNonEnvoyable)',
+      headerFormat: 'le format de l’en-tête vient avec son média, celui du modèle (voir headerMediaUrl)',
+      templateCategory: 'lue chez Meta au clic du oui par le chemin de POST /v1/sends (modeleEnvoyable), jamais prise dans la requête : '
+        + 'la console la déclare d’après sa liste de modèles',
+    },
+  },
+  'POST /conversations/:conversationId/workflow': { schema: corpsLancementScenario, noms: { workflowId: 'scenario' } },
   'POST /conversations/:conversationId/release': SANS_CORPS,
   // L'Inbox depuis Claude (B10, livraison 2a) : les marques n'ont pas de corps, `update_conversation` les porte.
   'POST /conversations/:conversationId/archive': SANS_CORPS,
@@ -316,7 +336,7 @@ export const CHAMPS: Readonly<Record<string, Corps>> = {
   'POST /conversations/:conversationId/traiter': SANS_CORPS,
   'POST /conversations/:conversationId/ne-plus-traiter': SANS_CORPS,
   'POST /conversations/:conversationId/read': SANS_CORPS,
-  'POST /conversations/:conversationId/messages/:messageId/transcrire': A_LA_MAIN,
+  'POST /conversations/:conversationId/messages/:messageId/transcrire': { schema: corpsTranscription, noms: { traduire: 'translate_to' } },
 
   // Les contacts
   'PATCH /contacts/:contactId/blocked': A_LA_MAIN,

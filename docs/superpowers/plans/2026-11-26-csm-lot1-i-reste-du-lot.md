@@ -622,6 +622,39 @@ mention d'IA, la poussée branchée puis débranchée, la prise par les agents, 
 créé puis renommé, une étiquette déclarée puis renommée, une clé créée puis révoquée, un message au Support) ; le code du
 numéro et son activation ne se rejouent pas, pour le quota de Meta : leurs tests portent les corps limites.
 
+Pour 8c-2 (2026-12-02) : le deuxième temps des écritures `A_LA_MAIN`, les cinq routes de l'Inbox, des chemins d'envoi que
+la console emprunte à chaque réponse d'un agent ; rien au oui, un seul outil touché, pour une borne qu'il appliquait sans
+la dire. Affecter une conversation, y répondre, y envoyer un modèle, y lancer un scénario et transcrire un vocal lisent
+leur corps par un schéma Zod exporté de `src/http/inbox.ts` (`safeParse`), déclaré dans la parité des champs et comparé à
+l'outil qui les sert. 🔴 La route répond et fait partir EXACTEMENT ce qu'elle faisait : un corps qui n'est pas un objet se
+lit comme un objet vide (`objetOuNull`), une clé inconnue est ignorée, chaque refus garde son statut, sa phrase et son ordre
+(le rôle avant le corps pour affecter ; le corps avant la conversation et avant l'affectation pour répondre, envoyer un
+modèle ou lancer un scénario ; le texte avant la rédaction d'origine ; le nom du modèle, puis sa langue, puis ses
+variables), un texte qui part ou un identifiant qu'on cherche passe tel quel, jamais rogné (un `refine` sur `nonEmpty`,
+`min(1)` le disant au schéma JSON), et les tolérances d'avant restent : `null` libère une conversation, l'absence est
+refusée ; la rédaction d'origine, `null` ou absente sans traduction, se compte en unités UTF-16 comme `POST .../traduire`,
+avant d'être rognée (un `refine` sur `length` tient la borne : le `max` de zod, qui la dit au schéma JSON, compte les points
+de code, et un emoji vaut deux unités) ; le média d'en-tête, son format et la catégorie d'une autre forme sont ignorés,
+jamais refusés (`.catch`), la catégorie lue en minuscules, `marketing` ou `utility` seulement ; la langue d'une
+transcription ne refuse rien (une autre valeur, ou pas de corps du tout, comme la console sans traduction, transcrit sans
+traduire), et ses langues sont celles de la console, une clé par langue exigée par le type (une langue ajoutée à la console
+sans elle casse le typecheck). La parité : les noms de l'outil (`member_id`, `name`, `values`,
+`scenario`, `translate_to`) ; un seul écart, comblé : `assign_conversation` annonce `minLength: 1` sur `member_id`, qu'il
+refusait déjà ; trois champs de l'écran en `absents`, raison écrite : la rédaction d'origine (un brouillon traduit à
+l'écran, `POST .../traduire` étant exclue : le modèle écrit lui-même dans la langue du contact), le média d'en-tête et son
+format (un envoi de Claude part avec le média du modèle, déposé à sa création et repris au clic du oui par le chemin de
+`POST /v1/sends` ; l'adresse tapée à la main n'est que le secours de la console pour un vieux modèle sans média, que ce
+chemin refuse), la catégorie (lue chez Meta au clic du oui, `modeleEnvoyable`, jamais prise dans la requête).
+`tests/corps-par-schema-inbox.test.ts` tient les trois moitiés, sur les corps réels de l'écran (`web/lib/api/inbox.ts`,
+seul appelant) et les corps limites : chaque route lit son corps par le schéma même que la parité déclare (un espion pendant
+un vrai appel, qui reçoit le corps entier, une clé de trop comprise, et fait rendre au schéma une autre valeur que ce qui part
+doit suivre ; et une garde textuelle : dans ces cinq handlers, `req.body` ne paraît que dans `safeParse(objetOuNull(req.body)
+?? {})`), la réponse et ce qui part d'avant (ces tests passent aussi sur le code d'avant la livraison), et le verdict du
+schéma seul, son schéma JSON annonçant les bornes que la parité compare. L'essai réel, sur la SANDBOX : chaque geste de
+l'Inbox, une fois, sans un refus de plus qu'avant (affecter puis libérer une conversation, répondre, répondre après avoir
+traduit, envoyer un modèle à variables, un modèle à image puis un modèle à document, lancer un scénario, transcrire un vocal
+avec puis sans traduction).
+
 ## Tests
 
 Par outil : son service est celui de la route (un faux qui compte les appels du service, pas une copie) ; ses refus ;
