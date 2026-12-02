@@ -8,6 +8,17 @@ l'horloge, et si le premier appel tombe juste avant sa fin, le second arrive dan
 2026-12-01 sur `4647a2328`, une fois sur 40 runs). Le corriger en partant juste après un bord de fenêtre (ou une
 fenêtre plus longue), jamais en l'affaiblissant.
 
+## 🟡 Les écritures des contacts (B10, livraison 8c-3) : la relecture (2026-12-02, aucun rouge)
+
+- `.catch({})` et `.catch([])` rendent le MÊME objet à chaque refus (`saisieDeContact` dans `src/http/contacts.ts`,
+  `saisieFicheOperateur` dans `src/crm/editer-fiche-operateur.ts`). Il n'est aujourd'hui que lu : une retouche qui y
+  écrirait ferait hériter ses champs à la requête suivante, d'un espace à l'autre. Correctif : `.catch(() => ({}))` et
+  `.catch(() => [])`, en mettant à jour les passages des mutations de la 8c-3 qui les citent.
+- `POST /contacts/import` : un `optIn` présent qui n'est pas un booléen (`"false"`, `null`, `0`) vaut accord et passe en
+  `import_csv_coche`, qui lève les STOP du fichier (tolérance antérieure, épinglée par
+  `tests/corps-par-schema-contacts.test.ts`) ; la console envoie toujours un booléen. Correctif à décider avec Julien :
+  refuser en 400 un `optIn` présent qui n'est pas un booléen.
+
 ## 🟡 Segments enregistrés depuis Claude (B10, livraison 7g-5) : la relecture (2026-12-01, un rouge corrigé dans le lot)
 
 - `filtersActive` (`web/lib/partage/contact-filters.ts`) compte encore comme sélectif un numéro sans aucun chiffre

@@ -31,6 +31,9 @@ import { ajoutConnecteurSchema } from '../../src/http/agent-tools';
 import { creationSchema as creationServeurMcp, proposeSchema as proposeOutilMcp, reglageSchema as reglageOutilMcp } from '../../src/http/agent-mcp';
 import { saisieAchatWhatsapp } from '../../src/stripe/achat-whatsapp';
 import { saisieDeCreation as creationWidget, saisieDeModification as modificationWidget } from '../../src/widgets/gestion';
+import { corpsBlocage, corpsEnMasse, corpsPurge, saisieDeContact } from '../../src/http/contacts';
+import { corpsApercuImport, saisieImportCsv } from '../../src/http/import';
+import { saisieFicheOperateur } from '../../src/crm/editer-fiche-operateur';
 import type { Correspondance } from './schemas';
 
 /**
@@ -63,6 +66,17 @@ const PAR_LA_PAGE: Corps = { parLaPage: true };
 const A_LA_MAIN: Corps = { aLaMain: 'corps lu sans schéma : son schéma d’écriture est à écrire (B0), puis à comparer à l’outil' };
 /** Le schéma l'accepte, le service le refuse (`DEVENIR_AGENT_A_VENIR`, décision de Julien du 2026-10-02). */
 const DEVENIR_AGENT = { valeurs: ['agent'], raison: 'refusé par le service tant que le devenir « agent IA » est à venir (décision du 2026-10-02)' };
+/** Les contacts (B10, livraison 8c-3). */
+const BSUID_ABSENT = '🔴 donné pour un numéro déjà connu, il remplacerait celui de la fiche (l’upsert le pose par-dessus) et y '
+  + 'rattacherait les messages d’une autre personne : la console seule le saisit, get_contact le lit (B10, livraison 7g-1)';
+const CIBLE_A_PART = 'la cible de la console (ids, ou filters et excludeIds), lue par l’analyseur partagé (parseBulkTarget) : '
+  + 'comparée critère par critère à la cible commune des outils par la parité des critères (tests/parite/criteres.ts), les '
+  + 'identifiants sous contact_ids ; excludeIds est la sélection de l’écran (tout cocher, puis décocher quelques fiches), '
+  + 'qu’un outil n’a pas : il désigne ses fiches par critères, ou une à une par contact_ids';
+const ACTION_PAR_L_OUTIL = 'le type d’action choisit l’outil : add_tag et remove_tag tag_contacts, set_field set_contact_field, '
+  + 'set_optin set_contacts_consent (au oui)';
+const CONFIRMATION_DU_OUI = '🔴 la confirmation explicite de la console : depuis Claude, c’est le clic du oui préparé par '
+  + 'prepare_contacts_deletion qui la tient (delete_contacts)';
 
 /** Les noms d'un système connecté dans ses outils (B10, livraison 4a), en snake_case comme les autres arguments. */
 const NOMS_SYSTEME = {
@@ -339,17 +353,38 @@ export const CHAMPS: Readonly<Record<string, Corps>> = {
   'POST /conversations/:conversationId/messages/:messageId/transcrire': { schema: corpsTranscription, noms: { traduire: 'translate_to' } },
 
   // Les contacts
-  'PATCH /contacts/:contactId/blocked': A_LA_MAIN,
-  'PATCH /contacts/:contactId': A_LA_MAIN,
-  // 🔴 Le BSUID reste absent de create_contact, exprès (B10, livraison 7g-1) : donné pour un numéro déjà connu, il
-  // remplacerait celui de la fiche (l'upsert le pose par-dessus) et y rattacherait les messages d'une autre personne. Cette
-  // route lit son corps sans schéma, et `absents` ne se déclare que face à un schéma : quand la livraison 8 lui en donnera
-  // un, `bsuid` y entrera en `absents`, avec cette raison.
-  'POST /contacts': A_LA_MAIN,
-  'POST /contacts/import/preview': A_LA_MAIN,
-  'POST /contacts/import': A_LA_MAIN,
-  'POST /contacts/bulk': A_LA_MAIN,
-  'POST /contacts/purge': A_LA_MAIN,
+  // Lus par leur schéma depuis la livraison 8c-3 de B10.
+  'PATCH /contacts/:contactId/blocked': { schema: corpsBlocage },
+  // La fiche (B10, livraison 7g-4) : le nom et les champs à vider par update_contact ; une valeur par set_contact_field
+  // (sous value, sa clé sous key) ; les étiquettes par tag_contacts, qui ne publie pas « tag ajouté » (🔴 aucune automation
+  // sur étiquette sans clic) ; le consentement par set_contacts_consent, au oui, qui ne lève jamais un STOP (lever un STOP
+  // reste à l'opérateur devant la fiche, autorité `fiche`).
+  'PATCH /contacts/:contactId': {
+    schema: saisieFicheOperateur,
+    noms: {
+      fields: '', 'fields{}': 'value', profileName: 'name', removeFields: 'clear_fields', 'removeFields[]': 'clear_fields[]',
+      optInStatus: 'consent',
+    },
+  },
+  // 🔴 Le BSUID reste absent de create_contact, exprès (B10, livraison 7g-1). Un champ par entrée de la liste de l'outil :
+  // la clé de l'objet sous fields[].key, sa valeur sous fields[].value.
+  'POST /contacts': {
+    schema: saisieDeContact, noms: { fields: '', 'fields{}': 'fields[].value' },
+    absents: { bsuid: BSUID_ABSENT },
+  },
+  'POST /contacts/import/preview': { schema: corpsApercuImport },
+  // Une colonne par entrée de la liste de l'outil : l'en-tête, clé de l'objet columns, sous mapping[].header, sa cible
+  // sous mapping[].target ; la route ne juge pas la colonne, l'import le fait.
+  'POST /contacts/import': { schema: saisieImportCsv, noms: { mapping: '', 'mapping.columns': '', 'mapping.columns{}': 'mapping[]' } },
+  // L'action en masse (B10, livraison 7g-4) : poser ou retirer des étiquettes par tag_contacts (add_tags, remove_tags, la
+  // même forme), un champ par set_contact_field (key ; sa valeur, sans type ni borne à la route, sous value), le
+  // consentement par set_contacts_consent (consent), au oui dans les deux sens.
+  'POST /contacts/bulk': {
+    schema: corpsEnMasse,
+    noms: { action: '', 'action.tags': 'add_tags', 'action.tags[]': 'add_tags[]', 'action.value': 'consent' },
+    absents: { target: CIBLE_A_PART, 'action.type': ACTION_PAR_L_OUTIL },
+  },
+  'POST /contacts/purge': { schema: corpsPurge, absents: { confirm: CONFIRMATION_DU_OUI, target: CIBLE_A_PART } },
   // Les segments enregistrés (B10, livraison 7g-5) : le corps se lit sans schéma (`nomValide`, `filtresValides`), et ses
   // filtres sont ceux de la console ; l'outil prend name et les critères de find_contacts, que la cible commune traduit en
   // ces filtres avant les MÊMES contrôles (`creerSegment`, `modifierSegment`).
@@ -472,6 +507,13 @@ export const ECARTS: Readonly<Record<string, readonly string[]>> = {
   // motifs de zod (avec et sans secondes) n'apprennent rien de plus au modèle, et la fonction partagée refuse le reste en le
   // disant (« date ISO 8601 attendue, avec son fuseau »).
   'POST /evenements/adresses/:adresseId/rejeu-echecs': ['depuis : motif non annoncé'],
+  // B10, livraison 8c-3, voulus. Le numéro d'un contact : la route refuse un texte vide, l'outil annonce le motif E.164
+  // (`+` et de 8 à 15 chiffres), qui en exige déjà neuf caractères ; une longueur de plus n'apprendrait rien au modèle, et la
+  // comparaison ne lit pas les longueurs d'un motif. Les étiquettes d'un import : la route coupe aussi un texte « a, b » aux
+  // virgules, une tolérance qu'aucun appelant n'emploie (la console envoie une liste) ; import_contacts ne prend que la
+  // liste, où une étiquette qui porte une virgule reste entière.
+  'POST /contacts': ['phone : minLength 1 non annoncé'],
+  'POST /contacts/import': ['tags : type string non annoncé'],
   // B0, bornes annoncées : l'identifiant d'un scénario est un uuid, que l'outil ne dit pas
   'POST /widgets': ['workflowId : motif non annoncé'],
   'PATCH /widgets/:id': ['workflowId : motif non annoncé'],

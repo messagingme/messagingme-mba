@@ -7205,6 +7205,12 @@ parité déclare (un espion pendant un vrai appel fait rendre au schéma une aut
 comme le code d'avant sur les corps limites,
 et le schéma refuse tout ce que la route refuse, y compris ce qu'une fonction partagée refuserait après lui (sinon la
 parité ne le comparerait pas).
+Un schéma lu d'un bloc évalue toutes ses parts avant de rendre son verdict : il change l'ordre des refus dès qu'une de ses
+parts convertit en pouvant lever (`String` sur une valeur dont la forme texte lève, comme `{ "toString": 1 }`) ou qu'un
+refus d'avant venait APRÈS une lecture en base (un champ inconnu avant un nom illisible). Une telle route se lit donc champ
+par champ, par la part du schéma (`schema.shape.x`), dans l'ordre de la lecture d'avant (livraison 8c-3 : la masse, la
+purge, la fiche, l'import), et la conversion d'une valeur jugée au type d'un champ reste APRÈS la lecture de ce champ.
+`tests/corps-par-schema-contacts.test.ts` en tient la place, sur le code d'avant comme sur celui d'après.
 
 Une route servie par un outil déclare aussi chaque clé de sa requête qu'elle lit (`tests/parite/lectures.ts`) :
 l'argument de l'outil qui la sert, un critère de la cible des contacts (que tient `tests/parite/criteres.ts`), une

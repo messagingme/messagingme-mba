@@ -775,6 +775,51 @@ gratuite, une autre langue payée à nouveau, ni appel ni débit sous chacune de
 autorisation OAuth qui n'a demandé que `mcp:read` porte une personne, donc traduit ; l'outil ne voit pas les droits du
 jeton.
 
+Pour 8c-3 (2026-12-02) : le troisième temps des écritures `A_LA_MAIN`, les sept routes des contacts, des chemins de MASSE et
+de consentement que la console emprunte (l'action en masse de la liste, l'import CSV et son aperçu, la purge, la fiche, la
+création à la main, le blocage) ; aucun outil changé, rien au oui. Chacune lit son corps par un schéma Zod exporté
+(`safeParse`), déclaré dans la parité des champs et comparé aux outils qui la servent : `corpsBlocage`, `corpsEnMasse`,
+`corpsPurge` et `saisieDeContact` (`src/http/contacts.ts`), `corpsApercuImport` et `saisieImportCsv` (`src/http/import.ts`),
+`saisieFicheOperateur` (`src/crm/editer-fiche-operateur.ts`). 🔴 La route répond EXACTEMENT comme avant : un corps qui n'est
+pas un objet se lit comme un objet vide (`objetOuNull`), une clé inconnue est ignorée, chaque refus garde son statut, sa
+phrase et son ordre, les tolérances restent (une liste qui n'en est pas une ne pose rien, une étiquette, un identifiant,
+une clé ou une valeur se lit par sa forme texte, un nom ou un BSUID se rogne et se coupe, l'accord vaut oui sauf `false`,
+`null` efface le nom d'une fiche, les étiquettes d'un import en texte « a, b », une colonne du mapping jugée par l'import et
+non par la route, un CSV passé tel quel, jamais rogné). La cible de la masse et de la purge est un seul schéma,
+`cibleEnMasse`, qui applique l'analyseur partagé (`parseBulkTarget`) : il refuse ce qu'il refusait, avec sa phrase, celle
+d'un filtre refusé (`FiltreContactInvalide`) comprise, et rend ce qu'il visait (identifiants, filtres et exclusions,
+segments). 🔴 Une décision de forme, que la parité ne voit pas : un schéma lu d'un bloc change l'ordre des refus dès qu'une
+de ses conversions peut lever (`String` sur une valeur dont la forme texte lève) ou qu'un refus d'avant venait APRÈS une
+lecture en base (un champ inconnu de la fiche avant un nom illisible). Les routes et les fonctions partagées lisent donc
+leur corps champ par champ, par la part du schéma (`schema.shape.x`), dans l'ordre d'avant : la confirmation d'une purge
+avant sa cible, la cible d'une masse avant son action, la valeur d'un champ convertie APRÈS que le champ est trouvé, les
+étiquettes d'une fiche avant ses champs et ses champs avant les clés à vider, le CSV d'un import avant ses étiquettes et
+celles-ci avant le mapping. Seule la création d'un contact se lit d'un bloc (`saisieDeContact`, par `creerContactALaMain`
+pour la route comme pour `create_contact`) : son seul refus est le numéro, et aucune de ses parts ne convertit. La fiche,
+l'import et la création lisent la saisie ENTIÈRE dans leur fonction partagée (`editer`, `importerCsv`,
+`creerContactALaMain`), pour la console comme pour l'outil ; l'accord d'un import est lu par la route (l'autorité de la case
+cochée) et par `importerCsv` (l'import), par la même part du schéma. La parité : les noms de l'outil quand ils diffèrent (le
+nom de la fiche sous `name`, les clés à vider sous `clear_fields`, le consentement sous `consent`, les étiquettes de la
+masse sous `add_tags`, une valeur de champ sous `value` ou `fields[].value`, une colonne sous `mapping[]`) ; en
+`absents`, avec leur raison : le BSUID de la création (7g-1), la cible de la masse et de la purge (comparée critère par
+critère par la parité des critères), le type d'action de la masse (il choisit l'outil), la confirmation de la purge (le
+clic du oui) ; deux écarts voulus, dans `ECARTS` : le numéro (le motif E.164 de `create_contact` en exige déjà neuf
+caractères, la comparaison ne lit pas les longueurs d'un motif) et les étiquettes d'un import en texte (une tolérance
+qu'aucun appelant n'emploie, `import_contacts` ne prenant que la liste). Aucun champ n'entre dans un outil : la doctrine de
+la 7g y est déjà (aucune étiquette par le chemin de la fiche, un STOP jamais levé depuis Claude, le consentement en masse et
+la suppression au oui). `tests/corps-par-schema-contacts.test.ts` tient les trois moitiés, comme celui de la 8c-1 : chaque
+route lit son corps par le schéma même que la parité déclare (un espion fait rendre à chaque part une autre valeur valide,
+et l'écriture la suit), la réponse d'avant sur les corps réels de la console et les corps limites, la place d'une conversion
+qui lève comprise (ces tests passent aussi sur le code d'avant la livraison), et le verdict de chaque schéma confronté,
+valeur par valeur sur un corpus, à la lecture d'avant. Le différentiel, l'ancienne lecture contre la nouvelle sur les vraies
+routes montées par `buildServer`, n'a trouvé aucune différence sur 144 900 corps tirés d'une graine fixe, en deux passes (une large, une
+en profondeur qui atteint chaque écriture), statut, réponse et chaque effet relevé compris. L'essai réel, sur la SANDBOX : chaque écran de la console qui écrit par ces routes, une fois, sans un refus de plus
+qu'avant (bloquer puis débloquer la fiche d'essai, la renommer, lui poser et retirer une étiquette, lui vider un champ, la
+passer en opt-out puis en opt-in depuis la fiche, ajouter un contact à la main, l'aperçu et l'import d'un petit CSV, une
+action en masse de chaque sorte sur une sélection puis sur un filtre qui ne vise QUE la fiche créée pour
+l'essai (une étiquette posée pour l'occasion : jamais un consentement en masse sur des fiches existantes), la copie d'une étiquette Shopify, et la suppression
+d'une fiche créée pour l'essai).
+
 ## Tests
 
 Par outil : son service est celui de la route (un faux qui compte les appels du service, pas une copie) ; ses refus ;

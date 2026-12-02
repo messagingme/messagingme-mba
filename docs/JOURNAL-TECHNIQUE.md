@@ -5,6 +5,92 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-02 : CSM virtuel, lot I (B10, livraison 8c-3) : les sept routes des contacts lisent leur corps par un schéma exporté, comparé à l'outil MCP
+
+Plan : `docs/superpowers/plans/2026-11-26-csm-lot1-i-reste-du-lot.md`, livraison 8, paragraphe « Pour 8c-3 » (la décision
+Q9 de la 7g : la livraison 8 reçoit les écritures `A_LA_MAIN` de `tests/parite/champs.ts`). Le troisième temps, après la
+8c-1 (quatorze routes de réglages) et la 8c-2 (l'Inbox), confié à un implémenteur dans sa propre copie ; relecture, fusion,
+push et déploiement restent ceux de la session qui livre.
+
+**La décision.** Sept routes des contacts lisaient leur corps par `req.body as` : bloquer ou débloquer
+(`PATCH .../contacts/:contactId/blocked`), éditer la fiche (`PATCH .../contacts/:contactId`), créer un contact à la main
+(`POST .../contacts`), l'aperçu et l'import d'un CSV (`POST .../contacts/import/preview`, `POST .../contacts/import`),
+l'action en masse (`POST .../contacts/bulk`) et la purge (`POST .../contacts/purge`). Ce sont des chemins de MASSE et de
+consentement que la console emprunte : un corps légitime refusé couperait ces écrans, un corps refusé avant et accepté après
+écrirait là où rien n'écrivait. Chacune applique désormais un schéma Zod exporté, que la parité des champs déclare et compare
+aux outils qui la servent : `corpsBlocage`, `corpsEnMasse`, `corpsPurge`, `saisieDeContact` (`src/http/contacts.ts`),
+`corpsApercuImport`, `saisieImportCsv` (`src/http/import.ts`), `saisieFicheOperateur` (`src/crm/editer-fiche-operateur.ts`).
+🔴 Rien ne change dans ce qu'elles répondent ni dans ce qu'elles écrivent : un corps qui n'est pas un objet se lit vide
+(`objetOuNull`), une clé inconnue est ignorée, chaque refus garde son statut, sa phrase et son ordre, et les tolérances
+restent (une liste qui n'en est pas une ne pose rien ; une étiquette, un identifiant, une clé ou une valeur se lit par sa
+forme texte ; un nom ou un BSUID se rogne et se coupe ; l'accord vaut oui sauf `false` ; `null` efface le nom d'une fiche ;
+les étiquettes d'un import en texte « a, b » ; une colonne du mapping jugée par l'import, pas par la route ; un CSV passé tel
+quel, jamais rogné). La cible de la masse et de la purge est un seul schéma, `cibleEnMasse`, qui applique l'analyseur partagé
+`parseBulkTarget` : un filtre refusé (`FiltreContactInvalide`) devient un refus du schéma avec la phrase que le gestionnaire
+d'erreurs rendait, toute autre exception remonte comme avant.
+
+**Ce que la parité ne voyait pas : l'ordre.** Un schéma lu d'un bloc évalue toutes ses parts avant de rendre son verdict. Deux
+choses en changeaient l'ordre des refus : une conversion qui lève (`String` sur une valeur dont la forme texte lève, comme
+`{ "toString": 1 }`), qui passerait devant un refus qu'elle suivait, et un refus d'avant qui venait APRÈS une lecture en base
+(un champ inconnu de la fiche avant un nom illisible, un champ de la masse avant sa valeur). Les routes et les fonctions
+partagées lisent donc leur corps champ par champ, par la part du schéma (`schema.shape.x`), dans l'ordre d'avant : la
+confirmation d'une purge avant sa cible, la cible d'une masse avant son action, la valeur d'un champ de la masse convertie
+après que le champ est trouvé, les étiquettes d'une fiche avant ses champs et ses champs avant les clés à vider, le CSV d'un
+import avant ses étiquettes et celles-ci avant le mapping. Seule la création d'un contact se lit d'un bloc
+(`creerContactALaMain`, pour la console comme pour `create_contact`) : son seul refus est le numéro, et aucune de ses parts
+ne convertit ; ses étiquettes et ses valeurs se convertissent là où elles l'étaient. La fiche, l'import et la création lisent
+la saisie ENTIÈRE dans leur fonction partagée (`editer`, `importerCsv`, `creerContactALaMain`) : un champ ajouté demain au
+corps n'échappe pas au schéma. L'accord d'un import est lu deux fois, par la même part du schéma : par la route, pour
+l'autorité de la case cochée, et par `importerCsv`, pour l'import.
+
+**Ce que la parité a trouvé.** Les noms des outils quand ils diffèrent (le nom de la fiche sous `name`, les clés à vider sous
+`clear_fields`, le consentement sous `consent`, une valeur de champ sous `value` ou `fields[].value`, les étiquettes de la
+masse sous `add_tags`, une colonne sous `mapping[]`), quatre absents avec leur raison (le BSUID de la création, que la 7g-1
+gardait pour ce jour ; la cible de la masse et de la purge, comparée critère par critère par la parité des critères ; le type
+d'action de la masse, qui choisit l'outil ; la confirmation de la purge, que tient le clic du oui), et deux écarts voulus,
+dans `ECARTS` : le numéro de la création (le motif E.164 de `create_contact` exige déjà neuf caractères, et la comparaison ne
+lit pas les longueurs d'un motif) et les étiquettes d'un import en texte (une tolérance qu'aucun appelant n'emploie ;
+`import_contacts` ne prend que la liste, où une étiquette qui porte une virgule reste entière). Aucun champ n'entre dans un
+outil : la doctrine de la 7g y était déjà, les étiquettes de la fiche par `tag_contacts` (qui ne publie pas « tag ajouté »),
+le consentement par `set_contacts_consent` au oui (qui ne lève jamais un STOP), la suppression au oui.
+
+**Les appelants recensés.** La console seule appelle ces routes (le SDK et le plugin passent par `/v1` ou par les outils,
+qui appellent les fonctions partagées) : la fiche (`ContactDetail` : une valeur, un champ vidé, une étiquette posée ou
+retirée, le nom, le consentement, le blocage), les contacts bloqués (`BlockedContacts` : débloquer), la relance d'un
+destinataire de campagne (`campaigns` : des valeurs de champs), l'ajout à la main (`contacts` : le numéro, le nom, le prénom
+et l'e-mail, les étiquettes, le BSUID, l'accord), l'import (`CsvImport` : la tête du fichier pour l'aperçu ; le fichier,
+l'accord, les étiquettes et le mapping corrigé), l'action en masse (`contacts` : chaque sorte, sur une sélection ou sur un
+filtre et ses exclusions ; `FiltresEtiquettesShopify` et `FiltresSegmentsShopify` : la copie d'une étiquette ou d'un segment
+Shopify, par un filtre de segment) et la suppression (`contacts`).
+
+**Ce qui a changé ailleurs.** `creerContactALaMain` et `importerCsv` prennent la saisie entière (`unknown`) ; `create_contact`
+et `import_contacts` leur passent les mêmes valeurs qu'avant. Le test de la 7g-1 qui épinglait `POST /contacts` en
+`aLaMain` dit désormais que le BSUID y est absent avec sa raison. Aucun outil, aucun texte de la console, aucun câblage,
+aucune page régénérée.
+
+Preuves : `tests/corps-par-schema-contacts.test.ts` tient les trois moitiés : chaque route lit son corps par le schéma même
+que la parité déclare (l'identité de l'objet, et un espion sur chaque part pendant un vrai appel, qui lui fait rendre une
+autre valeur valide : l'écriture la suit) ; la réponse d'avant sur les corps réels de la console et les corps limites, la
+place d'une conversion qui lève comprise (ces tests passent aussi sur le code d'avant la livraison, joués sur l'index de la
+copie) ; le verdict de chaque schéma confronté, valeur par valeur sur un corpus, à la lecture d'avant (`parseBulkTarget`,
+le handler de la masse réécrit tel quel, `nettoyerEtiquettes`, `nonEmpty`). Un différentiel sur les sept vraies routes
+(montées par `buildServer`, plafonds à 0), l'ancienne lecture contre la nouvelle, sur 144 900 corps tirés d'une graine
+fixe, en deux passes : une large (91 000 corps de toutes formes, la plupart refusés tôt) et une en profondeur (53 900 corps
+le plus souvent valides, qui atteignent chaque écriture : 5 621 actions en masse et 3 831 purges acceptées, 884 imports,
+4 652 créations, 3 202 fiches modifiées) ; statut, réponse et chaque effet relevé (écritures, traces, lots d'import)
+identiques, aucune différence. 75 mutations nommées (`mutations-b10h5.mjs`), toutes rouges, chaque fichier restauré et
+vérifié par md5 : l'application de chaque part de chaque schéma (une copie, `.clone()`, ne suffit pas), chaque tolérance,
+chaque phrase, chaque ordre de refus et la place de chaque conversion qui lève, et la parité (une route rendue à
+`A_LA_MAIN`, un nom de l'outil oublié, un absent ou un écart voulu retiré, une raison muette). Dans la copie de
+l'implémenteur : typecheck et lint de la racine et de la console, l'auto-attaque (2 478 sondes, aucune trouvaille), la
+régénération (cas, anglais, plugin, aide, contrat du SDK, documentation des outils), qui ne change aucun fichier, la suite de
+la console (123 fichiers, 1 423 tests) et la suite racine entière (1 165 fichiers verts sur 1 168, 20 614 tests). Ses trois
+rouges sont des délais de 5 s sous la charge de la suite entière : le test neuf (ses cas d'import lisent leur fichier hors
+de la boucle ; un délai de 60 s posé sur ses blocs, vert depuis), un cas de `mcp-fiches-import` (rouge aussi sur le code
+d'avant la livraison, joué sur l'index de la copie, vert sous 60 s, comme à la 8c-1) et un cas de `mcp-agent` (l'aperçu
+d'un site de la connaissance, hors de cette livraison, vert seul). Aucune migration. L'essai réel suit le déploiement, sur
+la SANDBOX.
+
 ## 2026-12-02 : CSM virtuel, lot I (B10, livraison 7g-9) : la recette dit la condition et les suites des sorties d'un agent IA
 
 Plan : `docs/superpowers/plans/2026-11-26-csm-lot1-i-reste-du-lot.md`, livraison 7, paragraphe « Pour 7g-9 ». Le cadrage de

@@ -373,9 +373,9 @@ describe('la parité : les huit routes de la 7g-1 servies par leurs outils, sans
     });
   });
 
-  it('🔴 le BSUID reste hors de create_contact ; la création d’un contact, lue sans schéma, reste à comparer (livraison 8), la déclaration d’une étiquette l’est depuis la 8c-1', () => {
+  it('🔴 le BSUID reste hors de create_contact, absent de la parité avec sa raison depuis la 8c-3 ; la déclaration d’une étiquette est comparée depuis la 8c-1', () => {
     expect(outil('create_contact').entree.properties).not.toHaveProperty('bsuid');
-    expect(CHAMPS['POST /contacts']).toHaveProperty('aLaMain');
+    expect(CHAMPS['POST /contacts']).toMatchObject({ absents: { bsuid: expect.stringContaining('remplacerait celui de la fiche') } });
     expect(CHAMPS['POST /tags']).toHaveProperty('schema');
   });
 });

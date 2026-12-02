@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import type { FastifyInstance } from 'fastify';
 import { apercuCsvHorsBoucle, parseCsvHorsBoucle } from '../crm/csv';
 import { recognizeColumns } from '../crm/recognize';
@@ -10,7 +11,8 @@ import type { ContactRow, ContactFilters, ContactFieldFilter } from '../crm/cont
 import { CONTACT_FILTER_QUERY_KEYS, filtersActive } from '../../web/lib/partage/contact-filters';
 import { gardeEtendue } from '../auth/middleware';
 import type { Guard, PreHandler } from '../auth/middleware';
-import { espaceVerifie } from './scope';
+import { espaceVerifie, nonEmpty } from './scope';
+import { objetOuNull } from '../webhooks/json';
 import { buildContactFilters, normalizeFieldFilters } from '../crm/contact-filters';
 import { ACTIVITE_COMPLETE_DEPUIS, REPONSES_COMPLETES_DEPUIS, type SuiviSegments } from '../crm/segments';
 import {
@@ -170,8 +172,33 @@ export type IssueImport<T> = { ok: true; valeur: T } | { ok: false; statut: 400 
 export type ApercuImport = Awaited<ReturnType<typeof apercuCsvHorsBoucle>> & {
   mapping: ColumnMapping; remplacement?: { nouveaux: number; placesLibres: number };
 };
-/** Ce que saisit un import : le CSV, son mapping (facultatif : celui des en-têtes), ses étiquettes, l'accord déclaré. */
-export interface SaisieImport { csv: unknown; mapping?: unknown; tags?: unknown; optIn: boolean }
+/**
+ * Un CSV : un texte qui ne soit pas fait que de blancs, passé TEL QUEL (rogné, un TSV dont la première cellule d'en-tête est
+ * vide glisserait d'une colonne). Le `min(1)` dit au schéma JSON ce que la parité compare ; le refus d'un texte fait de
+ * blancs reste au `refine`. Une instance par schéma : chacun se lit par SA part.
+ */
+const texteCsv = () => z.string().min(1).refine(nonEmpty);
+
+/** Le corps de l'aperçu d'un import (B10, livraison 8c-3, lu par son schéma, exporté pour la parité des champs) : le CSV. */
+export const corpsApercuImport = z.object({ csv: texteCsv() });
+
+/**
+ * LA SAISIE D'UN IMPORT (B10, livraison 8c-3), exportée pour la parité des champs : le corps de `POST .../contacts/import`,
+ * et ce que donne `import_contacts`. Le CSV, puis ses étiquettes (une liste, ou un texte « a, b » coupé aux virgules,
+ * nettoyées comme toute pose ; autre chose n'en pose aucune), puis son mapping (facultatif : celui des en-têtes ; donné,
+ * il porte un objet `columns`, dont chaque colonne est jugée par l'import, comme avant), et l'accord, qui vaut oui sauf
+ * `false` (la case pré-cochée de l'écran). `importerCsv` les lit dans cet ordre, un à un : un refus du CSV passe devant
+ * une conversion d'étiquette qui lèverait, et celle-ci devant le refus du mapping, comme dans la lecture d'avant.
+ */
+export const saisieImportCsv = z.object({
+  csv: texteCsv(),
+  tags: z.union([z.array(z.unknown()), z.string()]).optional().catch(undefined).transform((tags) => nettoyerEtiquettes(
+    Array.isArray(tags) ? tags.map(String) : typeof tags === 'string' ? tags.split(',') : [], 50,
+  )),
+  mapping: z.object({ columns: z.record(z.string(), z.unknown()) }).optional(),
+  optIn: z.boolean().optional().catch(undefined).transform((accord) => accord !== false),
+});
+
 
 /**
  * L'aperçu d'un import, partagé par `POST .../contacts/import/preview` et l'outil `preview_contacts_import` (lot 1 du
@@ -195,37 +222,35 @@ export async function apercuImport(deps: DepsApercuImport, tenantId: string, csv
  * ligne `contact.imported` par lot au nom de l'auteur (pas une par contact : 50 000 lignes noieraient l'historique ;
  * l'accord y figure parce qu'il autorise les envois marketing derrière).
  * 🔴 L'autorité vient de l'appelant : seule la case de l'écran (`import_csv_coche`) lève un STOP ; l'outil passe `import`.
+ * La saisie se lit entière par son schéma (`saisieImportCsv`, B10, livraison 8c-3), un champ après l'autre, dans l'ordre de
+ * la lecture d'avant. ⚠️ Un à un, pour tenir cet ordre : un champ ajouté à la saisie entre donc ici par
+ * `saisieImportCsv.shape`, jamais lu par `b.x`, sinon la parité comparerait à l'outil un schéma qui ne le dit pas.
  */
 export async function importerCsv(
-  deps: DepsImportCsv, tenantId: string, b: SaisieImport, autorite: AutoriteImport, auteur: { auth?: { userId: string } },
+  deps: DepsImportCsv, tenantId: string, saisie: unknown, autorite: AutoriteImport, auteur: { auth?: { userId: string } },
 ): Promise<IssueImport<ImportReport>> {
-  if (typeof b.csv !== 'string' || b.csv.trim() === '') return { ok: false, statut: 400, corps: { error: 'csv requis (texte brut)' } };
-  // Tags : une chaîne "a, b, c" ou un tableau ; normalisés (trim, non vides, dédup) et bornés comme toute pose.
-  const rawTags = Array.isArray(b.tags)
-    ? (b.tags as unknown[]).map(String)
-    : typeof b.tags === 'string'
-      ? b.tags.split(',')
-      : [];
-  const tags = nettoyerEtiquettes(rawTags, 50);
+  const b = objetOuNull(saisie) ?? {};
+  const s = saisieImportCsv.shape;
+  const csv = s.csv.safeParse(b.csv);
+  if (!csv.success) return { ok: false, statut: 400, corps: { error: 'csv requis (texte brut)' } };
+  const tags = s.tags.safeParse(b.tags).data ?? [];
   // mapping fourni mais malformé (sans `columns` objet) -> 400, sinon Object.entries lèverait une 500.
-  if (b.mapping !== undefined) {
-    const cols = (b.mapping as { columns?: unknown } | null)?.columns;
-    if (typeof cols !== 'object' || cols === null || Array.isArray(cols)) {
-      return { ok: false, statut: 400, corps: { error: 'mapping invalide (columns requis)' } };
-    }
-  }
-  const parsed = await parseCsvHorsBoucle(b.csv);
-  const mapping = (b.mapping as ColumnMapping | undefined) ?? mappingFromHeaders(parsed.headers);
+  const donne = s.mapping.safeParse(b.mapping);
+  if (!donne.success) return { ok: false, statut: 400, corps: { error: 'mapping invalide (columns requis)' } };
+  const optIn = s.optIn.safeParse(b.optIn).data ?? true;
+  const parsed = await parseCsvHorsBoucle(csv.data);
+  // Chaque colonne est jugée par l'import, comme avant (une cible inconnue l'écarte) : le schéma n'en lit que l'objet.
+  const mapping = (donne.data as ColumnMapping | undefined) ?? mappingFromHeaders(parsed.headers);
   let report: ImportReport;
   try {
-    report = await importContacts({ rows: parsed.rows, mapping, tenantId, optIn: b.optIn, tags, autorite }, deps);
+    report = await importContacts({ rows: parsed.rows, mapping, tenantId, optIn, tags, autorite }, deps);
   } catch (err) {
     // La limite de contacts de l'offre (lot 6) : le fichier entier est refusé, rien n'est écrit.
     if (err instanceof LimiteOffreError) return { ok: false, statut: STATUT_REFUS_OFFRE, corps: corpsRefusLimite(err) };
     throw err;
   }
   await makeJournal(deps.audit)(tenantId, auteur, 'contact.imported', { kind: 'contact', id: 'lot' }, {
-    created: report.created, updated: report.updated, skipped: report.skipped, optIn: b.optIn, tags: tags.length,
+    created: report.created, updated: report.updated, skipped: report.skipped, optIn, tags: tags.length,
   });
   return { ok: true, valeur: report };
 }
@@ -364,21 +389,22 @@ export function registerImport(app: FastifyInstance, deps: ImportRouteDeps, gard
 
   // Aperçu : le front affiche l'écran de mapping pré-rempli (`apercuImport`, que l'outil appelle aussi).
   app.post('/tenants/:tenantId/contacts/import/preview', optsApercuCouteux, async (req, reply) => {
-    const r = await apercuImport(deps, espaceVerifie(req), (req.body as { csv?: unknown } | null)?.csv);
+    // Le CSV lu par son schéma (`corpsApercuImport`, B10, 8c-3), ou rien quand il le refuse : `apercuImport` dit la phrase.
+    const lu = corpsApercuImport.safeParse(objetOuNull(req.body) ?? {});
+    const r = await apercuImport(deps, espaceVerifie(req), lu.data?.csv);
     return r.ok ? reply.code(200).send(r.valeur) : reply.code(r.statut).send(r.corps);
   });
 
   app.post('/tenants/:tenantId/contacts/import', optsImportCouteux, async (req, reply) => {
-    const body = (req.body ?? {}) as { csv?: unknown; optIn?: unknown; mapping?: unknown; tags?: unknown };
+    // Le corps entier part à `importerCsv`, qui le lit par son schéma (`saisieImportCsv`, B10, 8c-3).
+    const corps = objetOuNull(req.body) ?? {};
     // 🔴 Opt-in par défaut, aligné sur l'écran d'import (case pré-cochée) : un appel qui omet le champ chargerait
-    // sinon une liste que le garde-fou de campagne écarte du marketing, sans rien signaler.
-    const optIn = body.optIn !== false;
+    // sinon une liste que le garde-fou de campagne écarte du marketing, sans rien signaler. Lu par le MÊME schéma
+    // qu'`importerCsv`, qui le relit pour l'import : les deux lectures ne peuvent pas diverger.
+    const optIn = saisieImportCsv.shape.optIn.safeParse(corps.optIn).data !== false;
     // 🔴 La case cochée réabonne aussi qui a dit STOP : c'est le seul import qui le peut, parce que l'opérateur le
     // demande. HubSpot, le webhook entrant, la création à la main et l'outil de Claude gardent le STOP.
-    const r = await importerCsv(
-      deps, espaceVerifie(req), { csv: body.csv, mapping: body.mapping, tags: body.tags, optIn },
-      optIn ? 'import_csv_coche' : 'import', req,
-    );
+    const r = await importerCsv(deps, espaceVerifie(req), corps, optIn ? 'import_csv_coche' : 'import', req);
     return r.ok ? reply.code(200).send(r.valeur) : reply.code(r.statut).send(r.corps);
   });
 }

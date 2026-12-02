@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import type { FastifyInstance } from 'fastify';
 import { forbidNonAdmin, gardeEtendue } from '../auth/middleware';
 import type { Guard, PreHandler } from '../auth/middleware';
@@ -9,8 +10,9 @@ import { validateFieldValue, canonicalizeFieldValue, defPourEcriture, refusSaisi
 import { classerDemandeArret } from '../crm/consentement';
 import { nettoyerEtiquettes, type PoseEtiquette } from '../crm/poser-etiquette';
 import { espaceVerifie, estUuid } from './scope';
+import { objetOuNull } from '../webhooks/json';
 import type { AchatsShopifyVue } from '../../web/lib/partage/achats-shopify';
-import { buildContactFilters, normalizeFieldFilters } from '../crm/contact-filters';
+import { FiltreContactInvalide, buildContactFilters, normalizeFieldFilters } from '../crm/contact-filters';
 import { makeJournal, type AuditSink } from '../audit/journal';
 import type { AuditEntry } from '../audit/store.pg';
 import type { ListeDeLAgent, LigneDeLaListe } from '../mba/liste';
@@ -206,8 +208,99 @@ export function parseBulkTarget(raw: unknown): BulkTarget | null {
 const asStringArray = (v: unknown): string[] =>
   Array.isArray(v) ? nettoyerEtiquettes(v.map(String), 50) : [];
 
-/** Ce que l'écran saisit pour créer un contact à la main, et que l'outil `create_contact` donne de même (B10). */
-export interface SaisieContact { phone?: unknown; name?: unknown; fields?: unknown; tags?: unknown; optIn?: unknown; bsuid?: unknown }
+/** La phrase d'une cible que `parseBulkTarget` ne sait pas lire. */
+const CIBLE_INVALIDE = 'cible invalide (target: { ids } ou { filters, excludeIds })';
+
+/**
+ * LA CIBLE D'UNE ACTION EN MASSE OU D'UNE PURGE, LUE PAR SON SCHÉMA (B10, livraison 8c-3), exportée pour la parité des
+ * champs. Le schéma applique l'analyseur partagé (`parseBulkTarget`) tel quel : il refuse ce que la route refusait, avec sa
+ * phrase (une cible illisible, ou un filtre que `normalizeContactFilters` refuse : la phrase que le gestionnaire d'erreurs
+ * rendait de `FiltreContactInvalide`), et rend ce qu'elle visait (des identifiants, ou des filtres et leurs exclusions).
+ * Aucune autre exception n'est convertie : elle remonte comme avant. La parité ne la compare pas champ par champ : chaque
+ * critère de la console et son argument MCP sont tenus par la parité des critères (`tests/parite/criteres.ts`).
+ */
+export const cibleEnMasse = z.unknown().optional().transform((brute, ctx): BulkTarget => {
+  let cible: BulkTarget | null;
+  try {
+    cible = parseBulkTarget(brute);
+  } catch (err) {
+    if (!(err instanceof FiltreContactInvalide)) throw err;
+    ctx.addIssue({ code: 'custom', message: err.message });
+    return z.NEVER;
+  }
+  if (cible === null) {
+    ctx.addIssue({ code: 'custom', message: CIBLE_INVALIDE });
+    return z.NEVER;
+  }
+  return cible;
+});
+
+/** Le corps de « Bloquer » et « Débloquer » (B10, livraison 8c-3, lu par son schéma, exporté pour la parité des champs). */
+export const corpsBlocage = z.object({ blocked: z.boolean() });
+
+const ETIQUETTES_REQUISES = 'tag(s) requis';
+const CHAMP_REQUIS = 'champ requis (key)';
+
+/** Les étiquettes d'une action en masse : une liste, nettoyée comme toute pose (`asStringArray`), dont il reste au moins une. */
+const etiquettesEnMasse = z.array(z.unknown(), { error: ETIQUETTES_REQUISES }).transform((brutes, ctx) => {
+  const tags = asStringArray(brutes);
+  if (tags.length === 0) {
+    ctx.addIssue({ code: 'custom', message: ETIQUETTES_REQUISES });
+    return z.NEVER;
+  }
+  return tags;
+});
+
+/**
+ * LE CORPS DE L'ACTION EN MASSE DU MINI-CRM (`POST .../contacts/bulk`), LU PAR SON SCHÉMA (B10, livraison 8c-3), exporté pour
+ * la parité des champs. La cible, puis l'action : poser ou retirer des étiquettes, poser un champ, basculer le consentement.
+ * Chaque refus garde sa phrase, et le schéma la dit. La valeur d'un champ n'a ni type ni borne ici : la route la lit par sa
+ * forme texte (absente ou `null` : une valeur vide) APRÈS avoir trouvé le champ, puis la juge à son type, comme avant.
+ * ⚠️ La route lit la cible, puis l'action, un champ après l'autre (`corpsEnMasse.shape`) : une conversion d'étiquette qui
+ * lèverait ne passe jamais devant le refus d'une cible, comme dans la lecture d'avant.
+ */
+export const corpsEnMasse = z.object({
+  target: cibleEnMasse,
+  action: z.discriminatedUnion('type', [
+    z.object({ type: z.literal('add_tag'), tags: etiquettesEnMasse }),
+    z.object({ type: z.literal('remove_tag'), tags: etiquettesEnMasse }),
+    z.object({
+      type: z.literal('set_field'),
+      key: z.string({ error: CHAMP_REQUIS }).trim().min(1, { error: CHAMP_REQUIS }),
+      value: z.unknown().optional(),
+    }),
+    z.object({ type: z.literal('set_optin'), value: z.enum(['opted_in', 'opted_out'], { error: 'valeur requise (opted_in | opted_out)' }) }),
+  ], { error: 'action inconnue (add_tag | remove_tag | set_field | set_optin)' }),
+});
+
+/**
+ * Le corps de la suppression (`POST .../contacts/purge`), lu par son schéma (B10, livraison 8c-3), exporté pour la parité
+ * des champs : la confirmation explicite, puis la cible. 🔴 La route les lit dans cet ordre, un à un : une suppression non
+ * confirmée est refusée avant que sa cible soit seulement lue, comme avant.
+ */
+export const corpsPurge = z.object({
+  confirm: z.literal('SUPPRIMER'),
+  target: cibleEnMasse,
+});
+
+/**
+ * LA SAISIE D'UN CONTACT CRÉÉ À LA MAIN (B10, livraison 8c-3), exportée pour la parité des champs : `creerContactALaMain`
+ * la lit ENTIÈRE, pour ses deux appelants (le corps de `POST /contacts`, ce que donne `create_contact`). Seul le numéro se
+ * refuse. Le reste garde les tolérances de la lecture d'avant : un nom ou un BSUID qui n'est pas un texte non vide compte
+ * pour absent, et se coupe (120 et 200 caractères) plutôt que d'être refusé ; des champs qui ne sont pas un objet ne posent
+ * rien, et chaque valeur se lit par sa forme texte, après le numéro (`creerContactALaMain`) ; des étiquettes qui ne sont
+ * pas une liste n'en posent aucune ; l'accord vaut oui, sauf `false`. ⚠️ Aucune conversion qui puisse lever ici : les
+ * valeurs des champs et les étiquettes se convertissent là où la lecture d'avant le faisait, après le numéro.
+ */
+export const saisieDeContact = z.object({
+  phone: z.string().trim().min(1),
+  name: z.string().trim().min(1).optional().catch(undefined).transform((nom) => nom?.slice(0, 120)),
+  fields: z.record(z.string(), z.unknown()).catch({}),
+  tags: z.array(z.unknown()).catch([]),
+  // 🔴 Opt-in par défaut : saisir un numéro à la main suppose qu'on l'a obtenu de la personne.
+  optIn: z.boolean().optional().catch(undefined).transform((accord) => accord !== false),
+  bsuid: z.string().trim().min(1).optional().catch(undefined).transform((bsuid) => bsuid?.slice(0, 200)),
+});
 
 /** L'issue d'une création : le statut et le corps que la route rend, ou que l'outil traduit. */
 export type IssueCreationContact =
@@ -217,15 +310,16 @@ export type IssueCreationContact =
 /**
  * Crée (ou met à jour) un contact saisi à la main, partagée par `POST /contacts` et l'outil `create_contact` (lot 1 du
  * CSM virtuel, B10) : les champs validés contre les définitions de l'espace, l'opt-in par défaut, l'upsert partagé, la
- * limite de contacts de l'offre, et la ligne `contact.created` au nom de l'auteur.
+ * limite de contacts de l'offre, et la ligne `contact.created` au nom de l'auteur. La saisie se lit entière par son
+ * schéma (`saisieDeContact`, B10, livraison 8c-3) : un champ ajouté demain au corps n'échappe pas à la parité.
  */
 export async function creerContactALaMain(
   deps: Pick<ContactsRouteDeps, 'champs' | 'ensureSocleField' | 'createOneContact' | 'audit'>,
-  tenant: string, b: SaisieContact, auteur: { auth?: { userId: string } },
+  tenant: string, saisie: unknown, auteur: { auth?: { userId: string } },
 ): Promise<IssueCreationContact> {
-  const phone = typeof b.phone === 'string' ? b.phone.trim() : '';
-  if (phone === '') return { ok: false, statut: 400, corps: { error: 'téléphone requis' } };
-  const rawFields = b.fields && typeof b.fields === 'object' && !Array.isArray(b.fields) ? (b.fields as Record<string, unknown>) : {};
+  const lu = saisieDeContact.safeParse(objetOuNull(saisie) ?? {});
+  if (!lu.success) return { ok: false, statut: 400, corps: { error: 'téléphone requis' } };
+  const { phone, name, fields: rawFields, optIn, bsuid } = lu.data;
 
   // Les champs sont validés ici contre les définitions de l'espace, alors que l'upsert partagé auto-créerait
   // toute clé inconnue : une saisie à la main ne doit pas inventer un champ. Un champ socle absent est matérialisé.
@@ -241,19 +335,16 @@ export async function creerContactALaMain(
     fields[key] = canonicalizeFieldValue(def.type, val);
   }
 
-  // 🔴 Opt-in par défaut : saisir un numéro à la main suppose qu'on l'a obtenu de la personne ; muet, le contact
-  // serait écarté du marketing sans que l'écran le dise. Calculé une fois : la valeur sert à créer et à journaliser.
-  const optIn = b.optIn !== false;
-
-  const name = typeof b.name === 'string' && b.name.trim() !== '' ? b.name.trim().slice(0, 120) : undefined;
+  // 🔴 L'opt-in (par défaut, `saisieDeContact`) : saisir un numéro à la main suppose qu'on l'a obtenu de la personne ;
+  // muet, le contact serait écarté du marketing sans que l'écran le dise. La valeur sert à créer et à journaliser.
   const res = await deps.createOneContact(tenant, {
     phone,
     ...(name ? { name } : {}),
     ...(Object.keys(fields).length > 0 ? { fields } : {}),
-    tags: asStringArray(b.tags),
+    tags: asStringArray(lu.data.tags),
     optIn,
     // Facultatif, et surtout pas une seconde identité obligatoire : le numéro reste la clé de ce chemin.
-    ...(typeof b.bsuid === 'string' && b.bsuid.trim() !== '' ? { bsuid: b.bsuid.trim().slice(0, 200) } : {}),
+    ...(bsuid !== undefined ? { bsuid } : {}),
   });
   // La limite de contacts de l'offre (lot 6) : 402, la phrase et le lien vers l'offre, jamais un 400 de saisie.
   // La phrase est celle du magasin, qui connaît l'offre (le pack de contacts d'un Pro, 2026-11-24) : une limite hors
@@ -396,8 +487,9 @@ export function registerContacts(app: FastifyInstance, deps: ContactsRouteDeps, 
   app.patch('/tenants/:tenantId/contacts/:contactId/blocked', opts, async (req, reply) => {
     const tenant = espaceVerifie(req);
     if (forbidNonAdmin(req, reply)) return;
-    const bloque = (req.body as { blocked?: unknown } | null)?.blocked;
-    if (typeof bloque !== 'boolean') return reply.code(400).send({ error: 'blocked (booléen) requis' });
+    const lu = corpsBlocage.safeParse(objetOuNull(req.body) ?? {});
+    if (!lu.success) return reply.code(400).send({ error: 'blocked (booléen) requis' });
+    const bloque = lu.data.blocked;
     const { contactId } = req.params as { contactId: string };
     const ok = await deps.contacts.setBlocked(tenant, contactId, bloque, req.auth?.userId ?? null);
     if (!ok) return reply.code(404).send({ error: 'contact inconnu' });
@@ -485,7 +577,7 @@ export function registerContacts(app: FastifyInstance, deps: ContactsRouteDeps, 
   app.post('/tenants/:tenantId/contacts', opts, async (req, reply) => {
     const tenant = espaceVerifie(req);
     if (forbidNonAdmin(req, reply)) return;
-    const r = await creerContactALaMain(deps, tenant, (req.body ?? {}) as SaisieContact, req);
+    const r = await creerContactALaMain(deps, tenant, req.body, req);
     return reply.code(r.statut).send(r.corps);
   });
 
@@ -493,22 +585,23 @@ export function registerContacts(app: FastifyInstance, deps: ContactsRouteDeps, 
     const tenant = espaceVerifie(req);
     if (forbidNonAdmin(req, reply)) return;
 
-    const b = (req.body ?? {}) as { target?: unknown; action?: unknown };
-    const target = parseBulkTarget(b.target);
-    if (target === null) return reply.code(400).send({ error: 'cible invalide (target: { ids } ou { filters, excludeIds })' });
-    const action = (b.action ?? {}) as { type?: unknown; tags?: unknown; key?: unknown; value?: unknown };
+    // Le corps se lit par son schéma (`corpsEnMasse`, B10, 8c-3), la cible puis l'action, dans l'ordre des refus d'avant.
+    const corps = objetOuNull(req.body) ?? {};
+    const cible = corpsEnMasse.shape.target.safeParse(corps.target);
+    if (!cible.success) return reply.code(400).send({ error: cible.error.issues[0]?.message });
+    const target = cible.data;
+    const lue = corpsEnMasse.shape.action.safeParse(corps.action);
+    if (!lue.success) return reply.code(400).send({ error: lue.error.issues[0]?.message });
+    const action = lue.data;
 
     if (action.type === 'add_tag' || action.type === 'remove_tag') {
-      const tags = asStringArray(action.tags);
-      if (tags.length === 0) return reply.code(400).send({ error: 'tag(s) requis' });
-      const edits: BulkEdits = action.type === 'add_tag' ? { addTags: tags } : { removeTags: tags };
+      const edits: BulkEdits = action.type === 'add_tag' ? { addTags: action.tags } : { removeTags: action.tags };
       const { affected } = await deps.contacts.applyEditsMany(tenant, target, edits);
       return reply.code(200).send({ affected });
     }
 
     if (action.type === 'set_field') {
-      const key = typeof action.key === 'string' ? action.key.trim() : '';
-      if (key === '') return reply.code(400).send({ error: 'champ requis (key)' });
+      const { key } = action;
       const def = await defPourEcriture(deps, tenant, key);
       if (!def) return reply.code(400).send({ error: `champ inconnu : ${key}` });
       const refusJson = refusSaisieJson(def.type, def.label);
@@ -519,18 +612,12 @@ export function registerContacts(app: FastifyInstance, deps: ContactsRouteDeps, 
       return reply.code(200).send({ affected });
     }
 
-    if (action.type === 'set_optin') {
-      // L'import ne fait jamais régresser un statut. `opted_out` se pose ici (action en masse), sur la fiche,
-      // par le mot-clé entrant ou par l'API publique (`consent`) : la liste qui fait foi est dérivée par
-      // `tests/optout-poussee.test.ts`. 🔴 L'action en masse ne lève pas un STOP : `stopsGardes` dit combien de
-      // fiches l'ont gardé, et l'écran le montre (il tolère une réponse sans ce nombre, celle d'une API plus ancienne).
-      const value = action.value === 'opted_in' || action.value === 'opted_out' ? action.value : null;
-      if (value === null) return reply.code(400).send({ error: 'valeur requise (opted_in | opted_out)' });
-      const { affected, stopsGardes } = await basculerConsentementEnMasse(deps, tenant, target, value, req);
-      return reply.code(200).send({ affected, stopsGardes });
-    }
-
-    return reply.code(400).send({ error: 'action inconnue (add_tag | remove_tag | set_field | set_optin)' });
+    // L'import ne fait jamais régresser un statut. `opted_out` se pose ici (action en masse), sur la fiche,
+    // par le mot-clé entrant ou par l'API publique (`consent`) : la liste qui fait foi est dérivée par
+    // `tests/optout-poussee.test.ts`. 🔴 L'action en masse ne lève pas un STOP : `stopsGardes` dit combien de
+    // fiches l'ont gardé, et l'écran le montre (il tolère une réponse sans ce nombre, celle d'une API plus ancienne).
+    const { affected, stopsGardes } = await basculerConsentementEnMasse(deps, tenant, target, action.value, req);
+    return reply.code(200).send({ affected, stopsGardes });
   });
 
   /**
@@ -620,13 +707,14 @@ export function registerContacts(app: FastifyInstance, deps: ContactsRouteDeps, 
   app.post('/tenants/:tenantId/contacts/purge', couteux, async (req, reply) => {
     const tenant = espaceVerifie(req);
     if (forbidNonAdmin(req, reply)) return;
-    const b = (req.body ?? {}) as { target?: unknown; confirm?: unknown };
-    if (b.confirm !== 'SUPPRIMER') {
+    // Le corps se lit par son schéma (`corpsPurge`, B10, 8c-3) : la confirmation, puis la cible, dans cet ordre.
+    const corps = objetOuNull(req.body) ?? {};
+    if (!corpsPurge.shape.confirm.safeParse(corps.confirm).success) {
       return reply.code(400).send({ error: "suppression irréversible : envoyer confirm: 'SUPPRIMER' pour confirmer" });
     }
-    const target = parseBulkTarget(b.target);
-    if (target === null) return reply.code(400).send({ error: 'cible invalide (target: { ids } ou { filters, excludeIds })' });
-    const ids = await deps.contacts.contactIdsForTarget(tenant, target);
+    const cible = corpsPurge.shape.target.safeParse(corps.target);
+    if (!cible.success) return reply.code(400).send({ error: cible.error.issues[0]?.message });
+    const ids = await deps.contacts.contactIdsForTarget(tenant, cible.data);
     if (ids.length === 0) return reply.code(200).send({ purges: 0, conversations: 0, messages: 0, analyses: 0 });
     // L'effacement partagé avec `DELETE /v1/contacts/{id}` (`src/crm/effacement.ts`) : la limite du jour de l'offre,
     // tout ou rien, avant la moindre écriture, puis la purge.

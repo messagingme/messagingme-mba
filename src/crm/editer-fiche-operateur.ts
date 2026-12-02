@@ -1,5 +1,7 @@
+import { z } from 'zod';
 import type { AuditSink } from '../audit/journal';
 import { tenter } from '../lib/tenter';
+import { objetOuNull } from '../webhooks/json';
 import { messageDe } from '../lib/erreur';
 import type { ContactRow } from './contact-store.pg';
 import { canonicalizeFieldValue, defPourEcriture, refusSaisieJson, validateFieldValue, type ChampsPourEcriture } from './fields';
@@ -44,19 +46,6 @@ export interface EditionFicheOperateur {
   editer(demande: DemandeEditionFicheOperateur): Promise<IssueEditionFicheOperateur>;
 }
 
-interface EntreeBrute {
-  fields?: unknown;
-  removeFields?: unknown;
-  addTags?: unknown;
-  removeTags?: unknown;
-  profileName?: unknown;
-  optInStatus?: unknown;
-}
-
-/** Une liste d'étiquettes reçue de la console, nettoyée comme toute pose et bornée à 50. */
-const etiquettesDe = (valeur: unknown): string[] =>
-  Array.isArray(valeur) ? nettoyerEtiquettes(valeur.map(String), 50) : [];
-
 /**
  * Les bornes de l'édition, au-delà desquelles la console coupe : le nom d'une fiche, et les champs vidés d'un coup.
  * Exportées pour `update_contact` (B10, livraison 7g-4), qui refuse au-delà, et l'annonce dans son schéma.
@@ -64,11 +53,32 @@ const etiquettesDe = (valeur: unknown): string[] =>
 export const LONGUEUR_MAX_NOM_FICHE = 200;
 export const CHAMPS_A_RETIRER_MAX = 50;
 
-/** Les clés à retirer restent permises sans définition : c'est la sortie d'un champ devenu orphelin. */
-const champsARetirer = (valeur: unknown): string[] =>
-  Array.isArray(valeur)
-    ? [...new Set(valeur.map(String).map((cle) => cle.trim()).filter((cle) => cle !== ''))].slice(0, CHAMPS_A_RETIRER_MAX)
-    : [];
+/**
+ * Une liste d'étiquettes reçue de la console : une liste, nettoyée comme toute pose et bornée à 50 ; sinon aucune. Une
+ * instance par champ : chaque champ se lit par SA part du schéma.
+ */
+const etiquettesDe = () => z.array(z.unknown()).catch([]).transform((valeur) => nettoyerEtiquettes(valeur.map(String), 50));
+
+/**
+ * LA SAISIE DE L'ÉDITION D'UNE FICHE (B10, livraison 8c-3), exportée pour la parité des champs : le corps de
+ * `PATCH .../contacts/:contactId`, et ce que donne `update_contact`. Les tolérances de la lecture d'avant restent : des
+ * champs ou des listes qui n'ont pas leur forme ne posent rien, chaque valeur de champ se lit par sa forme texte (et se
+ * juge au type du champ, plus loin), une étiquette ou une clé à retirer aussi, sans ses blancs ; un nom vide efface le nom,
+ * et un nom trop long se coupe. Ne se refusent ici qu'un nom qui n'est ni un texte ni `null`, et un consentement autre que
+ * les deux permis.
+ */
+export const saisieFicheOperateur = z.object({
+  fields: z.record(z.string(), z.unknown()).catch({}),
+  addTags: etiquettesDe(),
+  removeTags: etiquettesDe(),
+  // Les clés à retirer restent permises sans définition : c'est la sortie d'un champ devenu orphelin.
+  removeFields: z.array(z.unknown()).catch([]).transform((valeur) => [
+    ...new Set(valeur.map(String).map((cle) => cle.trim()).filter((cle) => cle !== '')),
+  ].slice(0, CHAMPS_A_RETIRER_MAX)),
+  profileName: z.string().nullable().optional()
+    .transform((nom) => (typeof nom === 'string' ? nom.trim().slice(0, LONGUEUR_MAX_NOM_FICHE) || null : nom)),
+  optInStatus: z.enum(['opted_in', 'opted_out']).optional(),
+});
 
 /**
  * Le cas d'usage de l'édition opérateur d'une fiche. Il possède la préparation, l'écriture et les effets qui ne
@@ -77,14 +87,15 @@ const champsARetirer = (valeur: unknown): string[] =>
 export function creerEditionFicheOperateur(deps: DepsEditionFicheOperateur): EditionFicheOperateur {
   return {
     async editer({ tenantId, contactId, acteur, entree }) {
-      const b: EntreeBrute = entree !== null && typeof entree === 'object' && !Array.isArray(entree)
-        ? entree as EntreeBrute
-        : {};
-      const rawFields = b.fields && typeof b.fields === 'object' && !Array.isArray(b.fields)
-        ? b.fields as Record<string, unknown>
-        : {};
-      const addTags = etiquettesDe(b.addTags);
-      const removeTags = etiquettesDe(b.removeTags);
+      // L'entrée se lit par son schéma (`saisieFicheOperateur`, B10, 8c-3), un champ après l'autre, dans l'ordre de la
+      // lecture d'avant : un champ inconnu refusé avant un nom illisible, une conversion qui lèverait à sa place d'avant.
+      // ⚠️ Un à un, pour tenir cet ordre : un champ ajouté à l'entrée entre donc ici par `saisieFicheOperateur.shape`,
+      // jamais lu par `b.x`, sinon la parité comparerait à l'outil un schéma qui ne le dit pas.
+      const b = objetOuNull(entree) ?? {};
+      const s = saisieFicheOperateur.shape;
+      const rawFields = s.fields.safeParse(b.fields).data ?? {};
+      const addTags = s.addTags.safeParse(b.addTags).data ?? [];
+      const removeTags = s.removeTags.safeParse(b.removeTags).data ?? [];
       const fields: Record<string, string> = {};
 
       for (const [key, raw] of Object.entries(rawFields)) {
@@ -99,23 +110,13 @@ export function creerEditionFicheOperateur(deps: DepsEditionFicheOperateur): Edi
         fields[key] = canonicalizeFieldValue(def.type, valeur);
       }
 
-      const removeFields = champsARetirer(b.removeFields);
-      let profileName: string | null | undefined;
-      if (b.profileName !== undefined) {
-        if (b.profileName !== null && typeof b.profileName !== 'string') {
-          return { statut: 'invalide', erreur: 'profileName invalide' };
-        }
-        const nom = typeof b.profileName === 'string' ? b.profileName.trim().slice(0, LONGUEUR_MAX_NOM_FICHE) : '';
-        profileName = nom === '' ? null : nom;
-      }
-
-      let optInStatus: 'opted_in' | 'opted_out' | undefined;
-      if (b.optInStatus !== undefined) {
-        if (b.optInStatus !== 'opted_in' && b.optInStatus !== 'opted_out') {
-          return { statut: 'invalide', erreur: 'consentement invalide (opted_in | opted_out)' };
-        }
-        optInStatus = b.optInStatus;
-      }
+      const removeFields = s.removeFields.safeParse(b.removeFields).data ?? [];
+      const nomLu = s.profileName.safeParse(b.profileName);
+      if (!nomLu.success) return { statut: 'invalide', erreur: 'profileName invalide' };
+      const profileName = nomLu.data;
+      const consentementLu = s.optInStatus.safeParse(b.optInStatus);
+      if (!consentementLu.success) return { statut: 'invalide', erreur: 'consentement invalide (opted_in | opted_out)' };
+      const optInStatus = consentementLu.data;
 
       if (Object.keys(fields).length === 0 && removeFields.length === 0 && addTags.length === 0
         && removeTags.length === 0 && profileName === undefined && optInStatus === undefined) {
