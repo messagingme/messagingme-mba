@@ -5,6 +5,123 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-02 : CSM virtuel, le lot 1 « tout en outils » fini et en production : trois déploiements, le plugin 0.3.104, les essais réels 319 à 326, le pool pg-boss du principal à 6
+
+Trois déploiements de `main` dans la journée, tous `migration=aucune`, épinglés sur leur commit et approuvés par
+Julien : le matin `c04e837a1` (run 46833340844, fini à 08:05 UTC), qui emporte le pool pg-boss du worker principal à 6
+(incident 8) ; l’après-midi le premier paquet de la fin du lot, `be85fda22` (run 46906133668, 14:58 UTC), puis le
+second, `4c9f213b1` (run 46924252132, 16:37 UTC), avec la livraison 8d et la garde finale de parité. Le commit construit
+se lit à la ligne `ref:` du job `construire`, jamais au `headSha` du run, qui est la tête de `main` au lancement. Le
+plugin 0.3.104 est publié après le premier paquet (run 46909176525) ; `plugin/` n’a pas changé depuis. Vérifié en
+lecture seule après le dernier : `mba-worker` tourne sur `4c9f213b1`, avec `PGBOSS_MAX=6`.
+
+Les essais réels 319 à 326 (`docs/prive/ESSAIS-REELS.md`), joués sur la SANDBOX le même jour, sont tous bons : l’agent
+IA et ses outils (7g-2, 7g-3), la fiche et le consentement (7g-4), les segments enregistrés (7g-5), les filtres des
+lectures (8b), la recette des blocs avancés (7g-8, 7g-9), la lecture et la suppression d’un scénario de la console
+(7g-6), le débit et le réessai d’une campagne (8d), les écrans dont les routes lisent leur corps (8c-1 à 8c-5). Relevé
+en passant à l’essai 324 : un outil d’agent dont le scénario cible a été supprimé n’est signalé nulle part (au
+`todo.md`). Restent deux essais : l’agent de Meta en répondeur (la SANDBOX en mode équipe) et la réécriture d’un
+scénario de la console.
+
+Le soir, Julien a tranché ce que la fin du lot laissait en attente, et la livraison 9 l’exécute : le format complet de
+Meta et la durée de validité d’un modèle (9a) ; les heures ouvrées, la répartition des réponses et les réponses à
+l’équipe d’une campagne (9b) ; la campagne de scénario (9c). Restent à la console : les sources par défaut des variables
+d’un modèle et le document d’un en-tête pris dans un champ, le fil de l’eau et la chaîne de repli d’une campagne.
+
+### Sortis de `wip.md` le 2026-12-02 : le pool pg-boss du principal et le lot 1 du CSM virtuel, texte d'origine
+
+### 🔴 SUR `main`, PAS ENCORE DÉPLOYÉ : LE POOL PG-BOSS DU PRINCIPAL À 6 (incident 8, 2026-12-01)
+
+`c04e837a1` passe `PGBOSS_MAX` du worker principal de 2 à 6 dans `ops/scaleway/docker-compose.workers.yml` (mesuré au
+banc : les rafales se vident 2,6 fois plus vite ; budget de la base 141 sur 147). Julien a choisi de ne PAS le déployer
+seul, pour ne pas emporter les lots MCP `973128e41` et `9ea1cb02e` avant leur relecture : il part avec le PROCHAIN
+déploiement de `main` (`migration=aucune` de son côté), qui recrée le worker principal. À vérifier après ce
+déploiement : `docker inspect mba-worker` montre `PGBOSS_MAX=6`. Ce paragraphe sort d'ici le jour de ce déploiement.
+
+### LE CSM VIRTUEL, LOT 1 « TOUT EN OUTILS » (EN COURS)
+
+Le plan du lot vit sur claude.ai (« Lot 1 : tout en outils », https://claude.ai/artifact/LfwZTpZXFZ6sNALo6jsGAw) ; les
+plans de ses étapes vivent dans `docs/superpowers/plans/` (décision de Julien du 2026-11-24).
+- B1, parité des adresses : `tests/parite-adresses.test.ts` et sa table `tests/parite/adresses.ts`, qui EST la liste
+  de travail du lot (ses `aFaire` et ses `reste`). Plan : `2026-11-24-csm-lot1-b1-parite.md`.
+- B1, parité des champs : `tests/parite-champs.test.ts`, la table `tests/parite/champs.ts` (le corps de chaque route
+  d'écriture servie, et `ECARTS`, la suite de la liste de travail) et la comparaison `tests/parite/schemas.ts`.
+- B0, les contrats partagés des outils (plan `2026-11-24-csm-lot1-b0-contrats.md`) : B0a, les refus codés
+  (`CODES_REFUS`, `structuredContent`) ; B0b, l'écran de chaque écriture (`src/mcp/ecran.ts`) ; B0c, la trace d'audit
+  (`mcp.ecriture`) ; B0d, le champ visé et la règle « omis ou vidé ». Déployé le 2026-11-24 (`79666e5b8`). Essai
+  réel : le refus codé est vu en production ; l'écriture (son écran, sa trace) se joue avec l'essai du lot C, sur un
+  espace de test. Les formats à unifier attendent l'arbitrage de Julien.
+- Lot C (plan `2026-11-24-csm-lot1-c-clic-et-versions.md`) : en production le 2026-11-24. B3, les versions de
+  scénario (0315, `6e519ca31` et `5a0860749`) ; B2, le oui de mise en ligne (0316, `2aa69b7be`, run 45475739722 : la
+  page `/mise-en-ligne`, `propose_go_live`, `get_go_live`, `list_scenario_versions`) ; plugin 0.3.64. Relu sans rouge,
+  les jaunes au `todo.md`. Essai réel en partie le 2026-11-25 (285, `docs/prive/ESSAIS-REELS.md`) : restent le
+  répondeur, la restauration, le refus d'un brouillon changé et le non-admin, avec le pilote.
+- Lots D et E (plans `2026-11-24-csm-lot1-d-brouillon.md` et `2026-11-24-csm-lot1-e-recette-pilote.md`) : en
+  production le 2026-11-25 (run 45510634701). B4, le brouillon des outils, console comprise ; B5, la Question et
+  l'Action dans la recette. Essai réel fait sur la SANDBOX (le brouillon, le lien de test, la mise en ligne d'un clic,
+  la version 1), sauf le répondeur et la restauration, qui se jouent avec le pilote. L'option `brouillon` de `/v1` est
+  reportée après le pilote (`todo.md`).
+- Lot F (plan `2026-11-25-csm-lot1-f-simulation-deroule.md`), le chemin du pilote : en production le 2026-11-25. B6a,
+  la simulation d'un parcours (`simulate_scenario`, `41cecf994`, run 45648987719) ; B6b, le lien de test
+  (`get_scenario_test_link`), le déroulé d'un contact (`get_contact_journey`) et les deux journaux d'erreurs
+  (`list_delivery_errors`, `list_system_errors`) (`d0e95ba24`, run 45676216975, plugin 0.3.70). Relu sans rouge à B6b,
+  un rouge corrigé avant de pousser à B6a, les jaunes au `todo.md`. Essai réel fait sur la SANDBOX (289,
+  `docs/prive/ESSAIS-REELS.md`).
+- B9, le pilote : réussi le 2026-11-26 sur la SANDBOX (290, `docs/prive/ESSAIS-REELS.md`). Une demande en une phrase
+  devient, par Claude seul, un parcours de qualification écrit en brouillon, simulé, joué au téléphone par le lien de
+  test, mis en ligne d'un clic (publié et répondeur), suivi sur sa première vraie conversation ; 16 appels MCP, 4
+  écritures, aucune opération coûteuse, 5 minutes. Le chemin du pilote (B2 à B6, B9) est fini.
+- Lot H (plan `2026-11-26-csm-lot1-h-envois-au-oui.md`) : B8, les envois au oui, FINI le 2026-11-26. Livraison 1
+  (campagnes et suppression de contacts, le code disparaît) en production (`76ca86cee`, avec `1ce125267`, plugin 0.3.73),
+  essai réel 292 ; livraison 2 (modèle et scénario à une personne) en production (`182dbbdeb` et le correctif e2e
+  `265eb2e09`, run 45872171348, plugin 0.3.74), essai réel 293. Le renvoi à un destinataire en échec passe à B10.
+- Lot I (plan `2026-11-26-csm-lot1-i-reste-du-lot.md`) : B10, le reste du lot, les 158 routes `aFaire('B10')` de la table
+  de parité, en sept livraisons. Livraison 1a (champs, étiquettes, création d'un contact : 7 outils) poussée
+  (`57cbd2860`) ; 1b (l'import d'un CSV, les listes de conformité, l'historique, le bilan et l'export d'une fiche :
+  8 outils) poussée (`e9eb3598e`) ; 1c (la poussée d'opt-out au oui : 2 outils, une action `poussee_optout` du oui)
+  poussée (`733872f97`) : la livraison 1 est complète. Livraison 2 (l'Inbox) en trois temps : 2a (les marques d'une
+  conversation, la transcription, les réglages de prise et de reprise : 4 outils, `566304ddb`, puis le correctif de la
+  transcription trouvé à l'essai réel, `7cab408c2`), 2b (effacer les messages d'une conversation au oui : `e4f4f7bb6`)
+  et 2c (la photo d'un message en bloc image : `4dfa2e9a0`). Les livraisons 1 et 2 sont en production le 2026-11-27
+  (plugin 0.3.81), essais réels 294, 295 et 296. Livraison 3 (l'agent IA) : 3a (ses réglages, 8 outils : `737e062e8`,
+  plugin 0.3.82, essai 297) et 3b (supprimer un agent au oui, retirer l'autonomie d'un outil : `073072e09`, plugin 0.3.84,
+  essai 298), en production le 2026-11-27. Livraison 4 (les connecteurs) en trois temps : 4a (les systèmes connectés,
+  la clé jamais par Claude, migration 0331 : `d6f1c5f38`, run 46036736713, plugin 0.3.85, essai 299) en production le
+  2026-11-27 ; 4b (les appels et leur branchement sur un agent ; depuis Claude, seul un appel qui lit s'essaie :
+  `9effd120a`, run 46083609138, plugin 0.3.86) et 4c (les serveurs MCP, sans clé depuis Claude : `4d853f09f`, run
+  46156795813, plugin 0.3.87) en production le 2026-11-28, essais réels 300 et 301 à jouer (le MCP à reconnecter).
+  Livraison 5 (les campagnes) en deux temps : 5a (la gestion des campagnes, le renvoi à un destinataire au oui ; un renvoi
+  ne part plus que d'une campagne en cours ou terminée, la console comprise : `f09cbd5bc`, `f7ebcabfa`, avec le correctif
+  des variables des appels `07f0c3bad`, run 46166089354, plugin 0.3.88) et 5b (les sept critères de la liste des
+  contacts dans la cible commune, refusés plutôt que jetés : `adfe01926`, run 46176464771) en production le 2026-11-28,
+  essais réels 302 et 303 faits. Livraison 6 (l'offre, le compte, l'équipe et le numéro) en quatre temps : 6a (l'offre :
+  les factures et le tarif réel, la ligne de crédit dans `get_credit`, et au oui d'un admin un siège, un pack ou une place
+  en plus ou en moins, la résiliation et le démarrage de la formule Pro : `ce5bc92c2`, run 46188576088, plugin 0.3.89) en
+  production le 2026-11-28, essai réel 304 fait ; 6b (le compte : les clés d'API et les applications autorisées, leur
+  révocation au oui, les préférences d'e-mails, le nom de l'espace, le fuseau seul : `93020b9ce`, run 46274557688,
+  plugin 0.3.90) déployée le 2026-11-29, essai réel 305 à jouer ; 6c (l'équipe : inviter, nommer administrateur,
+  réactiver et retirer au oui, renommer, rétrograder et désactiver directs : `195be56e3`, run 46281406761, plugin
+  0.3.91) déployée le 2026-11-29, son essai réel à jouer (au plan) ; 6d (le numéro : ce que la déconnexion coupera, et
+  délier, relier et déconnecter au oui) poussée. Livraison 7 en sept temps : 7a (les webhooks entrants, `210e6edb2`),
+  7b (l'e-mail, `9b984fa1b`) et 7c (les formulaires WhatsApp, `7e89b91d2` puis son correctif `a519d72f4`) en production
+  le 2026-11-30, essais réels 308 à 310 faits ; 7d (les automations, l'allumage au oui, `a7a505ef6`) en production le
+  même soir, essai réel 311 fait ; 7e coupée en deux : 7e-1 (l'éditeur de scénario, `78f76cac4`) en production le
+  2026-12-01 (run 46608614918, plugin 0.3.97), son essai réel 312 à jouer ; 7e-2 (la médiathèque, une bulle supprimée au
+  oui, trois lectures, le rejeu des échecs) poussée. Restent 7f (chiffres et Shopify), 7g (les routes « en partie »), puis
+  la livraison 8 et le test final de parité.
+- Lot G (plan `2026-11-26-csm-lot1-g-prerequis.md`) : B7, les prérequis (`get_account_status`, `request_number_code`,
+  `activate_number`, `contact_support`), en production le 2026-11-26 (`6fa36d7a3`, run 45819186413, plugin 0.3.71),
+  essai réel fait (291, `docs/prive/ESSAIS-REELS.md`).
+- La parité des critères et des routes Business et Entreprise (plan `2026-11-26-csm-lot1-parite-criteres-et-offres.md`,
+  demandée par Julien le 2026-11-26 : « ne rien oublier »). `tests/parite/criteres.ts` : chaque critère d'audience de la
+  console a son argument MCP, les sept derniers (l'exclusion d'étiquette, la joignabilité, le risque, un champ de la
+  fiche, un nom ou un numéro combinés) depuis la livraison 5b de B10.
+  `tests/parite/offres-superieures.ts` : les 116 routes Business et Entreprise, une par une, la liste du lot 7. Les dix
+  routes Shopify « à part » sont tranchées (le chantier est fini) : deux `aFaire` B10 de plus (la pause de la boutique,
+  les achats d'une fiche), des `reste` (retirer l'attestation, chercher un produit, une collection, une étiquette) et un écart de champ (`agent_id`).
+- À relire par Julien : les exclusions proposées hors du plan (plomberie d'écran, HubSpot et l'agent de Meta restés
+  ouverts au Pro, RCS, traduction de l'Inbox), chacune écrite avec sa raison dans la table, et les décisions Shopify.
+
 ## 2026-12-02 : Groupes de l'Inbox, lot 1 : le badge d'affectation, le menu qui commence par « Désaffecter », et le nom de qui répond
 
 Plan : `docs/superpowers/plans/2026-12-02-groupes-affectation.md` (lot 1), spec

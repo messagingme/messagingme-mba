@@ -1,6 +1,17 @@
 # todo.md : backlog
 
 
+## 🟡 Le lot 1 du CSM virtuel, fini le 2026-12-02 : ce qui reste à relire ou à corriger
+
+- À relire par Julien (sorti de `wip.md`) : les exclusions proposées hors du plan du lot (plomberie d’écran, HubSpot et
+  l’agent de Meta restés ouverts au Pro, RCS, traduction de l’Inbox), chacune écrite avec sa raison dans les tables de
+  parité (`tests/parite/`), et les décisions Shopify.
+- Un outil d’agent dont le scénario cible a été supprimé n’est signalé nulle part : `get_agent` le rend avec
+  `inappelable` nul, l’onglet Outils de la console (la même règle, `raisonInappelable`, `web/lib/api-agent-tools.ts`) ne
+  dit rien, et l’outil échouerait à l’appel. Relevé à l’essai réel 324 (2026-12-02), sur l’outil inactif
+  `essai_7g6_lancer_copie` de l’agent « test » de la SANDBOX. Correctif : une cause de plus à `Inappelable`
+  (`src/agent/catalog.ts`), dite par `get_agent` et par l’onglet Outils.
+
 ## 🟡 Un test d'intégration instable : la fenêtre REPART des compteurs de débit (relevé le 2026-12-01)
 
 `tests/integration/compteurs-debit.integration.test.ts`, « la fenêtre REPART » : sa fenêtre de 2 s est calée sur
