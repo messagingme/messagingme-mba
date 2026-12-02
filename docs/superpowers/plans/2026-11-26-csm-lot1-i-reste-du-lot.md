@@ -967,6 +967,83 @@ entier, jamais par une clé, une conversion, une déstructuration, un étalement
 exceptée ; ses noms sont relus dans le code. Les décisions de produit en attente (`EN_ATTENTE`, `tests/parite/champs.ts`)
 renvoient au paragraphe « Pour 8c-4 » ci-dessus, et plus au rapport de la livraison, qui n'entre pas dans le dépôt.
 
+Pour 8c-5 (2026-12-02) : le cinquième et dernier temps des écritures `A_LA_MAIN`, les deux sauvegardes du Builder,
+`POST /workflows` (servie en partie par `create_scenario`) et `PATCH /workflows/:id` (en partie par `update_scenario`) ;
+aucun outil changé, rien au oui. 🔴 La console envoie un `PATCH` à chaque enregistrement de l'éditeur : un corps légitime
+refusé couperait l'édition de tout scénario, et un graphe lu autrement changerait ce qui s'exécute à la publication.
+Chacune lit son corps par un schéma Zod exporté (`corpsCreationScenario` et `corpsModificationScenario`, dans
+`src/http/corps-scenario.ts`), déclaré dans la parité des champs et comparé à l'outil qui la sert. Le nom est un texte non
+blanc (`nonEmpty`, `min(1)` le disant au schéma JSON), rendu sans ses blancs ; le graphe est jugé par `parseGraph`
+lui-même, que le schéma appelle (une transformation, sans copie de ses règles) et dont il rend le graphe propre, celui qui
+part vers `mintNodeCodes` et la base, à l'octet ; les deux schémas partagent l'instance du graphe. Chaque route lit ses
+deux champs un à un (`.shape`), à la place d'avant, le nom puis le graphe : `parseGraph` peut lever (une position dont la
+forme nombre lève, `{ "valueOf": 1, "toString": 1 }`, un 500 comme avant), et ne lève donc qu'une fois le nom jugé ; la clé
+du client n'est demandée qu'après le graphe. 🔴 Les routes répondent et enregistrent EXACTEMENT ce qu'elles faisaient : un
+corps qui n'est pas un objet se lit vide (`objetOuNull`), une clé inconnue est ignorée (aucun `.strict()`), chaque refus
+garde son statut, sa phrase et son ordre (l'identifiant avant le corps pour la modification, le nom avant le graphe,
+« rien à modifier », puis la lecture du scénario et le verrou du premier bloc en 422), un nom à blancs est rogné, `null`
+n'est pas une absence (refusé pour le nom comme pour le graphe), un graphe absent laisse la création vide et la
+modification sans graphe, et les tolérances de `parseGraph` restent les siennes (une position lue par `Number`, un `data`
+qui n'est pas un objet lu vide, les clés du canevas retirées). La parité : le nom sous `nom` dans les deux outils
+(`create_scenario` le veut unique dans l'espace, à la casse et aux espaces près, la console non ; `update_scenario` le pose
+avec la recette entière, jamais en brouillon sur un scénario publié, Q7 de la 7g, et sans brouillon sur un scénario de
+l'API ou de Claude seulement, qu'il publie) ; le graphe en `absents`, raison écrite : il ne se compare pas champ à champ,
+les outils prenant une recette compilée en ce graphe et relue de lui (`compilerRecette`, `decompilerGraphe`), ce qu'elle ne
+dit pas étant écrit une fois dans la parité des adresses (`RECETTE_RESTE`) et ce qu'elle dit tenu par ses tests ; aucun
+écart, aucune valeur absente (ni l'un ni l'autre champ n'a de liste fermée). En attente d'une décision de produit, deux
+suites du nom que la parité ne voit pas (l'outil y est plus strict que la console) : la console accepte deux scénarios du
+même nom, et `update_scenario` refuse alors de réécrire l'un d'eux même sans changer son nom (`scenario_name_taken`), ce
+qui laisse un scénario de la console publié sans issue depuis Claude ; la console ne borne pas le nom, la recette le borne
+à 120 caractères, ce qui laisse hors de portée de Claude un scénario publié au nom plus long. Recommandé : que
+`update_scenario` ne juge pas l'unicité d'un nom qu'il garde, et que les champs où la console nomme un scénario prennent la
+borne de 120, comme celui des automations HubSpot (la route ne change pas). Plus aucune route n'attend son schéma : la
+constante `A_LA_MAIN` est retirée ; la variante `aLaMain` reste, dix-huit routes la portant avec leur propre raison (une
+lecture sans schéma exporté que la parité compare, en place avant la 8c-5, et ce qu'en fait l'outil qui la sert), et
+`tests/parite-champs.test.ts` les tient en liste FERMÉE (`LUES_A_LA_MAIN`) : une route neuve déclarée à la main rend la
+parité rouge, avec la phrase qui dit quoi faire (un schéma exporté, appliqué par `safeParse`, déclaré en `schema`), et une
+route de la liste qui gagne son schéma doit en sortir ; la garde lit les déclarations, pas le code des handlers.
+`tests/corps-par-schema-scenarios.test.ts` tient les trois moitiés, sur les corps réels de la console (le
+nom seul de la liste du Builder et de la création depuis une campagne ; le graphe que le Builder enregistre, `fromRF`, un
+bloc de chaque type, un scénario d'avant aux blocs retirés de la palette, le premier bloc verrouillé de Shopify et de
+HubSpot, un scénario HubSpot lancé par un workflow ; les renommages de la liste et d'un scénario HubSpot) et les corps
+limites : chaque route lit chaque champ par le schéma même que la parité déclare (un espion par champ pendant un vrai
+appel, qui fait rendre une autre valeur, ou refuser), et, sur le texte du code des deux handlers, le corps brut ne se lit
+que par le `safeParse` de son champ, le nom avant le graphe ; la réponse et ce qui s'enregistre d'avant, chaque lecture et
+écriture de l'espace dans son ordre (ces tests passent aussi sur le code d'avant la livraison) ; et le verdict de chaque
+schéma, confronté à `nonEmpty` et à `parseGraph` sur 6 000 graphes tirés d'une graine fixe (le graphe rendu à l'octet, la
+même erreur levée). Le différentiel, l'ancienne lecture contre la nouvelle sur les vraies routes montées par `buildServer`,
+n'a trouvé aucune différence sur 300 000 corps engendrés, en deux graines (120 000 créations, 180 000 modifications ; des
+graphes valides, presque valides et invalides de chaque type de bloc, le premier bloc marqué et ses variantes, les scénarios
+des trois rayons, une copie jamais publiée d'une automation, un scénario inconnu et un identifiant illisible, une part en
+texte brut), statut, réponse à l'octet et chaque lecture et écriture comparés, chaque issue atteinte (enregistré, chacun
+des refus en 400, 404, les cinq phrases du verrou en 422, et le 500 d'un graphe qui lève). L'essai réel, sur la SANDBOX :
+créer un scénario dans le Builder, l'ouvrir, y ajouter un bloc, l'enregistrer, le renommer, le publier, sans un refus de
+plus qu'avant ; ouvrir une ligne HubSpot ou Shopify de la SANDBOX s'il y en a une, ajouter un bloc après son premier bloc
+et l'enregistrer (le chemin du verrou) ; fermer l'onglet juste après une modification et vérifier, l'éditeur rouvert,
+qu'elle est dans le brouillon (le vidage `keepalive` au départ de la page) ; puis `create_scenario` et `update_scenario`
+(en brouillon, puis la mise en ligne au oui) depuis Claude.
+
+Relecture de la 8c-5 (2026-12-02), aucun rouge (un différentiel indépendant, l'ancienne et la nouvelle route montées côte à
+côte, 348 560 corps en quatre graines, dont les vrais `toRF` et `fromRF` de la console, les autres types de contenu et les
+noms Unicode : aucun écart), six jaunes, corrigés avant le déploiement. La garde de la liste fermée porte le titre de ce
+qu'elle vérifie (« aucune route neuve ne se déclare lue à la main ») : elle lit les déclarations, pas le code, et une route
+déclarée `schema` ou `sansCorps` dont le handler lirait `req.body as`, ou une écriture qu'aucun outil ne sert (`humain`,
+`ecran`), lui échappe ; son commentaire le dit. `aLaMain` se définit par « sans schéma exporté que la parité compare » :
+deux des dix-huit routes lisent par un schéma qu'elles n'exportent pas (`POST /numero/deconnecter`, `CORPS_DECONNEXION` ;
+`POST /media`, un `z.record`). La retouche du manuel est OBLIGATOIRE et part dans le commit : sa phrase sur `A_LA_MAIN`
+dans la table devient fausse ; elle dit chaque lecture à la main restante « avec sa raison », pas « avec l'outil qui prend
+les mêmes noms » (les webhooks et les automations les prennent en snake_case, `add_media` par adresse, le fuseau sans les
+jours). Le contrôle que les graphes réels du test couvrent chaque type de bloc porte sa phrase (« type de bloc ajouté :
+donnez-lui un bloc dans BUILDER »), vue rouge par une mutation qui ajoute un type, et les marqueurs de l'outil de mutation
+ont quitté le test (sa variante « sur le code d'avant » se découpe sur les titres des trois parties). Les mutations,
+jouées avant un dernier changement de `src/http/corps-scenario.ts` (son commentaire d'en-tête, qui disait qu'une simple
+ouverture du Builder enregistre), ont été rejouées sur la version livrée, toutes rouges, une garde qui porte une phrase
+devant la montrer. L'essai réel exerce aussi le verrou du premier bloc et le vidage au départ de la page. Au backlog, hors
+du lot : le contrôle du texte des handlers déclarés `schema` (un hook `onRoute` qui refuse `req.body as`) ; exporter
+`CORPS_DECONNEXION` et le déclarer ; et un graphe dont une position ne se convertit pas en nombre
+(`{"valueOf":1,"toString":1}`), qui rend 500 et journalise `unhandled_route_error` avant comme après la livraison :
+`parseGraph` devrait rendre `null` sur cette exception, donc un 400.
+
 ## Tests
 
 Par outil : son service est celui de la route (un faux qui compte les appels du service, pas une copie) ; ses refus ;

@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { gardeEtendue, type Guard, type PreHandler } from '../auth/middleware';
-import { parseGraph, isWorkflowNodeType } from '../workflow/graph';
+import { isWorkflowNodeType } from '../workflow/graph';
 import type { WorkflowGraph } from '../workflow/graph';
 import type { WorkflowRow, MajScenario, Programmation } from '../workflow/store.pg';
 import type { WorkflowResumeRow } from '../workflow/store.pg';
@@ -10,7 +10,9 @@ import { newTestToken, waMeTestLink } from '../workflow/test-token';
 import { grapheEditable, WorkflowUtiliseParLienChaine } from '../workflow/store.pg';
 import { makeJournal, type AuditSink } from '../audit/journal';
 import { corpsDuRefus, refus, type Issue, type Refus } from '../lib/issue';
-import { espaceVerifie, nonEmpty, estUuid } from './scope';
+import { espaceVerifie, estUuid } from './scope';
+import { objetOuNull } from '../webhooks/json';
+import { corpsCreationScenario, corpsModificationScenario, GRAPHE_INVALIDE } from './corps-scenario';
 import { executerFonctionJs } from '../workflow/fonction-js';
 import { sautsDeLaCopie } from '../workflow/aller-a';
 import { publierScenario } from '../workflow/publier';
@@ -283,19 +285,22 @@ export function registerWorkflows(app: FastifyInstance, deps: WorkflowRouteDeps,
 
   app.post('/tenants/:tenantId/workflows', opts, async (req, reply) => {
     const tenant = espaceVerifie(req);
-    const b = (req.body ?? {}) as { name?: unknown; graph?: unknown };
-    if (!nonEmpty(b.name)) return reply.code(400).send({ error: 'name requis' });
+    // Le corps se lit par son schéma (B10, livraison 8c-5), champ par champ et à sa place : le nom, puis le graphe.
+    const corps = objetOuNull(req.body) ?? {};
+    const nom = corpsCreationScenario.shape.name.safeParse(corps.name);
+    if (!nom.success) return reply.code(400).send({ error: 'name requis' });
     // graph optionnel à la création (démarrage vide) ; s'il est fourni, il doit être valide.
-    const parsed = b.graph === undefined ? { nodes: [], edges: [] } : parseGraph(b.graph);
-    if (parsed === null) return reply.code(400).send({ error: 'graphe invalide (nodes/edges, types, arêtes orphelines)' });
+    const graphe = corpsCreationScenario.shape.graph.safeParse(corps.graph);
+    if (!graphe.success) return reply.code(400).send({ error: GRAPHE_INVALIDE });
+    const parsed = graphe.data ?? { nodes: [], edges: [] };
     // Mint serveur des codes publics de node (nod_<client>_<ulid>) : rempli/re-minté ici, jamais imposé par le client.
     const graph = mintNodeCodes(parsed, await deps.tenantCode(tenant));
     // Créé depuis le Builder : rayon général. Les rayons Shopify et HubSpot naissent de leur automation.
-    const { id } = await deps.scenarios.insert(tenant, b.name.trim(), graph, 'general');
+    const { id } = await deps.scenarios.insert(tenant, nom.data, graph, 'general');
     // Rend les tags des blocs « ajout de tag » visibles tout de suite dans Contenus > Tags (best-effort : ne
     // fait jamais échouer la sauvegarde du workflow).
     try { await deps.declareTags(tenant, tagsInGraph(graph)); } catch { /* best-effort */ }
-    return reply.code(201).send({ id, name: b.name.trim(), graph });
+    return reply.code(201).send({ id, name: nom.data, graph });
   });
 
   // Dupliquer un scénario (`dupliquerScenario`).
@@ -349,19 +354,17 @@ export function registerWorkflows(app: FastifyInstance, deps: WorkflowRouteDeps,
     const tenant = espaceVerifie(req);
     const { id } = req.params as { id: string };
     if (!estUuid(id)) return reply.code(404).send({ error: 'workflow inconnu' });
-    const b = (req.body ?? {}) as { name?: unknown; graph?: unknown };
+    // Le corps se lit par son schéma (B10, livraison 8c-5), champ par champ et à sa place : le nom, puis le graphe.
+    const corps = objetOuNull(req.body) ?? {};
 
     const patch: { name?: string; graph?: WorkflowGraph } = {};
-    if (b.name !== undefined) {
-      if (!nonEmpty(b.name)) return reply.code(400).send({ error: 'name vide' });
-      patch.name = b.name.trim();
-    }
-    if (b.graph !== undefined) {
-      const graph = parseGraph(b.graph);
-      if (graph === null) return reply.code(400).send({ error: 'graphe invalide (nodes/edges, types, arêtes orphelines)' });
-      // Mint serveur des codes de node (code valide du tenant conservé, absent/étranger re-minté).
-      patch.graph = mintNodeCodes(graph, await deps.tenantCode(tenant));
-    }
+    const nom = corpsModificationScenario.shape.name.safeParse(corps.name);
+    if (!nom.success) return reply.code(400).send({ error: 'name vide' });
+    if (nom.data !== undefined) patch.name = nom.data;
+    const graphe = corpsModificationScenario.shape.graph.safeParse(corps.graph);
+    if (!graphe.success) return reply.code(400).send({ error: GRAPHE_INVALIDE });
+    // Mint serveur des codes de node (code valide du tenant conservé, absent/étranger re-minté).
+    if (graphe.data !== undefined) patch.graph = mintNodeCodes(graphe.data, await deps.tenantCode(tenant));
     if (Object.keys(patch).length === 0) return reply.code(400).send({ error: 'rien à modifier (name/graph)' });
     // 🔴 Le verrou du premier bloc (rayons d'automation : Shopify au lot 5, HubSpot au lot 6 ; décisions 13 et 23) : le graphe
     // enregistré garde le bloc marqué du graphe en place, un template où rien ne mène. La marque n'est posée que par le serveur.

@@ -7228,10 +7228,15 @@ les routes Business et Entreprise en sortent seules. Une route d'écriture servi
 l'outil (`tests/parite/schemas.ts`) : chaque champ, chaque valeur permise et chaque borne de la route doit s'y
 retrouver, ou figurer dans `ECARTS`, la liste de travail. 🔴 **Une route ajoutée dans `src/http` prend donc sa ligne
 dans la table**, sinon le job `unit` est rouge (`tests/parite-adresses.test.ts`, `tests/parite-champs.test.ts`).
-Une route qui lisait son corps sans schéma (`A_LA_MAIN` dans la table) n'en reçoit un que s'il ne change rien à ce
-qu'elle répond (livraison 8 du lot I, depuis la 8c-1) : un corps qui n'est pas un objet se lit vide, une clé inconnue est
-ignorée, chaque refus garde son statut, sa phrase et son ordre, une tolérance de la lecture d'avant reste (`.catch`,
-`z.coerce`). `tests/corps-par-schema.test.ts` le tient pour chaque route passée : la route applique le schéma même que la
+Les routes qui lisaient leur corps sans schéma (`A_LA_MAIN` dans la table, les 32 écritures confiées à la livraison 8 du
+lot I) en ont toutes reçu un, de la 8c-1 à la 8c-5, sans rien changer à ce qu'elles répondent : un corps qui n'est pas
+un objet se lit vide, une clé inconnue est ignorée, chaque refus garde son statut, sa phrase et son ordre, une tolérance
+de la lecture d'avant reste (`.catch`, `z.coerce`). Les lectures sans schéma exporté que la parité compare qui restent
+(`aLaMain`, chacune avec sa raison) forment une liste fermée (`LUES_A_LA_MAIN`, `tests/parite-champs.test.ts`) : une
+route neuve ne s'y déclare pas, elle lit son corps par un schéma exporté qu'elle déclare en `schema`, et une route de la
+liste qui gagne le sien en sort. ⚠️ La garde lit les déclarations de la table, pas le code : une route déclarée `schema`
+ou `sansCorps` dont le handler lirait `req.body as`, ou une écriture qu'aucun outil ne sert, lui échappe.
+`tests/corps-par-schema.test.ts` le tient pour chaque route passée : la route applique le schéma même que la
 parité déclare (un espion pendant un vrai appel fait rendre au schéma une autre valeur, et l'effet la suit), elle répond
 comme le code d'avant sur les corps limites,
 et le schéma refuse tout ce que la route refuse, y compris ce qu'une fonction partagée refuserait après lui (sinon la
@@ -7242,6 +7247,11 @@ refus d'avant venait APRÈS une lecture en base (un champ inconnu avant un nom i
 par champ, par la part du schéma (`schema.shape.x`), dans l'ordre de la lecture d'avant (livraison 8c-3 : la masse, la
 purge, la fiche, l'import), et la conversion d'une valeur jugée au type d'un champ reste APRÈS la lecture de ce champ.
 `tests/corps-par-schema-contacts.test.ts` en tient la place, sur le code d'avant comme sur celui d'après.
+Un champ dont la règle est une fonction partagée qui rend une valeur (le graphe d'un scénario, `parseGraph`) entre dans
+le schéma par une transformation qui l'APPELLE, jamais par une copie de ses règles : le schéma rend ce que la fonction
+rendait, à l'octet, et lève ce qu'elle levait ; il se lit donc à sa place, après les champs que la route jugeait avant
+lui (livraison 8c-5 : le nom d'un scénario avant son graphe, `tests/corps-par-schema-scenarios.test.ts`, sur le code
+d'avant comme sur celui d'après).
 
 Une route servie par un outil déclare aussi chaque clé de sa requête qu'elle lit (`tests/parite/lectures.ts`) :
 l'argument de l'outil qui la sert, un critère de la cible des contacts (que tient `tests/parite/criteres.ts`), une

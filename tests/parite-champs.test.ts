@@ -33,6 +33,23 @@ const ecritures = Object.entries(ADRESSES)
   .filter(([cle, d]) => /^(POST|PUT|PATCH|DELETE) /.test(cle) && 'outils' in d)
   .map(([cle]) => cle);
 
+/**
+ * 🔴 LES ROUTES DÉCLARÉES LUES À LA MAIN, UNE LISTE FERMÉE (B10, livraison 8c-5). Les 32 écritures dont le corps attendait
+ * son schéma (`A_LA_MAIN`, confiées à la livraison 8 par la 7g) le lisent toutes par un schéma depuis la 8c-5. Restent ces
+ * lectures sans schéma exporté que la parité compare, en place avant elle, chacune avec sa raison (ce qu'en fait l'outil qui
+ * la sert). Une route neuve ne s'y déclare pas : elle lit son corps par un schéma. Une route d'ici qui gagne le sien en sort,
+ * sinon la liste mentirait. ⚠️ La garde lit les DÉCLARATIONS, pas le code : une route déclarée `schema` ou `sansCorps` dont le
+ * handler lirait `req.body as`, ou une écriture qu'aucun outil ne sert (`humain`, `ecran`), lui échappe (relecture de la 8c-5,
+ * au backlog).
+ */
+const LUES_A_LA_MAIN = [
+  'POST /numero/deconnecter', 'PATCH /settings/timezone', 'POST /invitations', 'PATCH /users/:userId/name',
+  'PATCH /users/:userId/role', 'PATCH /users/:userId/disabled', 'POST /webhooks', 'PATCH /webhooks/:id', 'POST /automations',
+  'PATCH /automations/:id', 'POST /workflows/js-test', 'POST /workflows/:id/blocs/:nodeId/modele', 'POST /rcs/media',
+  'POST /contacts/segments-enregistres', 'PATCH /contacts/segments-enregistres/:id', 'POST /media', 'POST /flows',
+  'PATCH /flows/:flowId',
+];
+
 describe('la comparaison d’un schéma et d’une entrée d’outil', () => {
   const outil = aplatir({
     type: 'object',
@@ -86,7 +103,15 @@ describe('parité des champs : chaque route d’écriture servie par un outil, c
 
   it('🔴 chaque route d’écriture servie par un outil a sa déclaration, et aucune autre route n’en a', () => {
     expect(Object.keys(CHAMPS).sort(), 'Une route d’écriture servie par un outil doit déclarer son corps dans '
-      + 'tests/parite/champs.ts (sansCorps, parLaPage, aLaMain ou son schéma).').toEqual([...ecritures].sort());
+      + 'tests/parite/champs.ts (sansCorps, parLaPage ou son schéma).').toEqual([...ecritures].sort());
+  });
+
+  it('🔴 aucune route neuve ne se déclare lue à la main : les lectures sans schéma exporté forment une liste fermée', () => {
+    const aLaMain = Object.entries(CHAMPS).filter(([, c]) => 'aLaMain' in c).map(([cle]) => cle).sort();
+    expect(aLaMain, 'Une route d’écriture lit son corps par un schéma Zod exporté de son module, que la route applique par '
+      + 'safeParse (jamais `req.body as`), et le déclare en `schema` dans tests/parite/champs.ts, avec `noms`, `absents` et '
+      + '`valeursAbsentes` (livraisons 8c de B10). Une route de LUES_A_LA_MAIN qui gagne son schéma en sort.')
+      .toEqual([...LUES_A_LA_MAIN].sort());
   });
 
   it('🔴 les noms, les absents et les valeurs absentes déclarés désignent ce qui existe dans la route', () => {

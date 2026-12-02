@@ -16,6 +16,7 @@ import { corpsActivation, corpsDemandeCode } from '../../src/http/embedded-signu
 import { corpsSupport } from '../../src/http/support';
 import { corpsChampCree, corpsChampModifie } from '../../src/http/fields';
 import { corpsEtiquetteCreee, corpsEtiquetteRenommee } from '../../src/http/tags';
+import { corpsCreationScenario, corpsModificationScenario } from '../../src/http/corps-scenario';
 import { saisieDeCle } from '../../src/auth/creer-cle';
 import { accountPatch, templateCreate, templatePatch, testSendBody } from '../../src/http/email';
 import { corpsCreationModele, corpsModificationModele } from '../../src/templates/corps';
@@ -47,13 +48,14 @@ import type { Correspondance } from './schemas';
  * `tests/parite/adresses.ts`, est un outil. Puis il compare le schéma à l'entrée des outils de cette décision
  * (`tests/parite/schemas.ts`) et exige que les écarts trouvés soient EXACTEMENT ceux de `ECARTS` : un écart neuf (un champ
  * ajouté à la route sans son outil, une borne changée) casse la CI, un écart comblé aussi, tant qu'on ne le retire pas
- * de la liste. `ECARTS` et les routes `aLaMain` sont la suite de la liste de travail du lot 1.
+ * de la liste. `ECARTS` est la suite de la liste de travail du lot 1.
  *
  * Quatre déclarations :
  * - `sansCorps` : la route ne lit aucun corps (l'adresse dit tout) ;
  * - `parLaPage` : la route sert la page ouverte par le lien de l'outil, où la personne agit elle-même ;
- * - `aLaMain` : la route lit son corps sans schéma (`req.body as`) : son schéma d'écriture est à écrire (B0), puis à
- *   comparer à l'outil ;
+ * - `aLaMain` : la route lit son corps sans schéma exporté que la parité compare, une lecture en place avant la livraison
+ *   8c-5 de B10, dont la raison dit ce qu'en fait l'outil ; leur liste est FERMÉE (`tests/parite-champs.test.ts`) : une
+ *   route neuve lit son corps par un schéma, qu'elle déclare en `schema` ;
  * - `schema` : le schéma Zod que la route applique (exporté du code, jamais recopié), avec `noms` quand un champ change
  *   de nom dans l'outil et `absents` quand l'outil ne le porte pas exprès.
  */
@@ -66,7 +68,15 @@ export type Corps =
 
 const SANS_CORPS: Corps = { sansCorps: true };
 const PAR_LA_PAGE: Corps = { parLaPage: true };
-const A_LA_MAIN: Corps = { aLaMain: 'corps lu sans schéma : son schéma d’écriture est à écrire (B0), puis à comparer à l’outil' };
+/**
+ * Le graphe d'un scénario de la console (B10, livraison 8c-5) ne se compare pas champ à champ : les outils prennent une
+ * recette, qui se compile en ce graphe et s'en relit (`compilerRecette`, `decompilerGraphe`). Ce qu'elle ne dit pas encore
+ * est écrit une seule fois, dans la parité des adresses (`RECETTE_RESTE`) ; ce qu'elle dit, ses tests le tiennent.
+ */
+const GRAPHE_PAR_LA_RECETTE = 'le graphe de la console (ses blocs, leurs positions et leurs flèches) : create_scenario et update_scenario '
+  + 'prennent une recette (nom, entree), compilée en ce graphe et relue de lui (src/workflow/recette-graphe.ts) ; ce qu’elle ne '
+  + 'dit pas encore est dans la parité des adresses (RECETTE_RESTE, tests/parite/adresses.ts), et chaque bloc qu’elle dit est '
+  + 'tenu, dans les deux sens, par les tests de la recette (tests/workflow-recette*.test.ts, tests/mcp-outils-scenarios.test.ts)';
 /** Le schéma l'accepte, le service le refuse (`DEVENIR_AGENT_A_VENIR`, décision de Julien du 2026-10-02). */
 const DEVENIR_AGENT = { valeurs: ['agent'], raison: 'refusé par le service tant que le devenir « agent IA » est à venir (décision du 2026-10-02)' };
 /** Les contacts (B10, livraison 8c-3). */
@@ -518,10 +528,13 @@ export const CHAMPS: Readonly<Record<string, Corps>> = {
   'POST /campaigns/:campaignId/unarchive': SANS_CORPS,
   'DELETE /campaigns/:campaignId': SANS_CORPS,
 
-  // Les scénarios
-  'POST /workflows': A_LA_MAIN,
+  // Les scénarios, lus par leur schéma depuis la livraison 8c-5 de B10. Le nom sous `nom` : create_scenario le veut unique
+  // dans l'espace (à la casse et aux espaces près), la console non. update_scenario le pose avec la recette entière : en
+  // brouillon, jamais sur un scénario publié (Q7 de la 7g ; un envoi le vise par son nom), sans brouillon, sur un scénario de
+  // l'API ou de Claude seulement, qu'il publie ; un scénario de la console publié ne se renomme que dans la console.
   // Le brouillon de la console (un graphe) et celui de l'outil (une recette, `brouillon: true`) n'ont pas la même forme.
-  'PATCH /workflows/:id': A_LA_MAIN,
+  'POST /workflows': { schema: corpsCreationScenario, noms: { name: 'nom' }, absents: { graph: GRAPHE_PAR_LA_RECETTE } },
+  'PATCH /workflows/:id': { schema: corpsModificationScenario, noms: { name: 'nom' }, absents: { graph: GRAPHE_PAR_LA_RECETTE } },
   'DELETE /workflows/:id': SANS_CORPS,
   // Publier : rien dans le corps ; le brouillon publié est celui que montre la mise en ligne (`propose_go_live`).
   'POST /workflows/:id/publish': SANS_CORPS,

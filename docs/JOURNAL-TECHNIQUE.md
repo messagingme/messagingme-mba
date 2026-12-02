@@ -5,6 +5,145 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-02 : CSM virtuel, lot I (B10, livraison 8c-5) : les deux sauvegardes du Builder lisent leur corps par un schéma exporté, et la parité refuse une route neuve déclarée lue à la main
+
+Plan : `docs/superpowers/plans/2026-11-26-csm-lot1-i-reste-du-lot.md`, livraison 8, paragraphe « Pour 8c-5 » (la décision
+Q9 de la 7g : la livraison 8 reçoit les écritures `A_LA_MAIN` de `tests/parite/champs.ts`, dont le corps n'était comparé
+à aucun outil). Le cinquième et dernier temps, après la 8c-1 (les réglages), la 8c-2 (l'Inbox), la 8c-3 (les contacts) et
+la 8c-4 (les modèles et les campagnes), confié à un implémenteur dans sa propre copie ; relecture, fusion, push et
+déploiement restent ceux de la session qui livre.
+
+**La décision.** Les deux sauvegardes du Builder lisaient leur corps par `req.body as` : créer un scénario
+(`POST /workflows`) et l'enregistrer (`PATCH /workflows/:id`). La console envoie un `PATCH` à chaque enregistrement de
+l'éditeur : un corps légitime refusé couperait l'édition de tout scénario de tout client, et un graphe accepté avant mais
+lu autrement après changerait ce qui s'exécute à la publication. Chacune applique désormais un schéma Zod exporté
+(`corpsCreationScenario` et `corpsModificationScenario`, dans un module à part, `src/http/corps-scenario.ts`, que
+`src/http/workflows.ts` importe), que la parité des champs déclare et compare à l'outil qui la sert. Le nom est un texte
+non blanc (`nonEmpty`, `min(1)` le disant au schéma JSON), rendu sans ses blancs. Le graphe n'a pas de règle à lui : le
+schéma APPELLE `parseGraph` (une transformation), sans copie de ses règles, et rend le graphe propre qu'il en tire, celui
+qui part vers `mintNodeCodes` et la base, à l'octet ; un refus de `parseGraph` devient le refus du schéma, avec la phrase
+d'avant (`GRAPHE_INVALIDE`, que les deux routes partagent), et une exception de `parseGraph` traverse le schéma telle
+quelle. Les deux schémas partagent l'instance du graphe. Chaque route lit ses deux champs un à un (`.shape`), À LA PLACE
+D'AVANT, le nom puis le graphe : la leçon de la 8c-4 (un corps lu d'un bloc dès l'entrée faisait passer la cible d'une
+campagne devant des refus qui la précédaient) vaut ici, parce que `parseGraph` peut lever (une position dont la forme
+nombre lève, `{ "x": { "valueOf": 1, "toString": 1 } }`, que `Number` ne sait convertir : un 500, comme avant), et ne lève
+donc qu'une fois le nom jugé ; la clé du client (`tenantCode`) n'est demandée qu'après le graphe. 🔴 Rien ne change dans ce
+qu'elles répondent ni dans ce qu'elles enregistrent : un corps qui n'est pas un objet se lit comme un objet vide
+(`objetOuNull`), une clé inconnue est ignorée (aucun `.strict()`), chaque refus garde son statut, sa phrase et son ordre
+(l'identifiant avant le corps pour la modification, le nom avant le graphe, « rien à modifier », puis la lecture du
+scénario et le verrou du premier bloc en 422). Les tolérances d'avant restent : un nom à blancs est rogné, `null` n'est
+pas une absence (le nom comme le graphe sont refusés), un graphe absent laisse la création vide et la modification sans
+graphe, et celles de `parseGraph` restent les siennes (une position lue par `Number`, `"12"`, `true` ou `[]` comprises, un
+`data` qui n'est pas un objet lu vide, les clés du canevas retirées, une poignée vide ôtée).
+
+**Les appelants.** La console seule écrit par ces routes. `POST /workflows` : la liste du Builder
+(`web/app/workflows/page.tsx`, `createWorkflow(tenant, name)`, le nom rogné et non vide) et la création d'un scénario
+depuis l'assistant de campagne (`web/components/campagne/CreationScenarioEnLigne.tsx`, le même `{ name }`) ; `createWorkflow`
+sait porter un graphe, qu'aucun écran ne lui passe. `PATCH /workflows/:id` : l'enregistrement du Builder
+(`web/lib/use-enregistrement-scenario.ts`, `{ graph }` tel que `fromRF` le rend : chaque bloc `{ id, type, position, data }`
+aux positions arrondies, chaque flèche `{ id, source, target, sourceHandle? }`, la sortie libre sans poignée ; sur un
+scénario de tout rayon, Shopify et HubSpot compris, et au vidage de la page en `keepalive`, le même corps), le renommage
+de la liste du Builder (`{ name }`, rogné, non vide et changé) et le nom donné au scénario d'une ligne HubSpot juste après
+sa création (`web/components/AutomationsHubspot.tsx`, `{ name }`). Le SDK ne parle qu'à `/v1` ; `create_scenario` et
+`update_scenario` passent par le service de `/v1/scenarios` (`creerScenario`, `remplacerScenario`), jamais par ces routes.
+
+**Ce que la parité a trouvé.** Le nom, sous `nom` dans les deux outils, ne fait aucun écart (une borne de 120 caractères
+à l'outil, plus stricte, n'en est pas un) ; ce qu'en font les outils est écrit dans la déclaration : `create_scenario` le
+veut unique dans l'espace (à la casse et aux espaces près), la console non ; `update_scenario` le pose avec la recette
+entière, jamais en brouillon sur un scénario publié (Q7 de la 7g : un envoi le vise par son nom), et sans brouillon sur un
+scénario de l'API ou de Claude seulement, qu'il publie ; un scénario de la console publié ne se renomme que dans la
+console. Le graphe est un `absents`, raison écrite : il ne se compare pas champ à champ, les outils prenant une recette
+compilée en ce graphe et relue de lui (`compilerRecette`, `decompilerGraphe`) ; ce qu'elle ne dit pas encore est écrit une
+fois, dans la parité des adresses (`RECETTE_RESTE`), et ce qu'elle dit est tenu par ses tests. Aucune valeur absente :
+aucun des deux champs n'a de liste fermée. En attente d'une décision de produit (paragraphe « Pour 8c-5 » du plan), deux
+suites du nom que la parité ne voit pas, l'outil y étant plus strict que la console : la console accepte deux scénarios du
+même nom (aucune garde ni index unique), et `update_scenario` refuse alors de réécrire l'un d'eux même sans changer son nom
+(`scenario_name_taken`, `nomPrisSousVerrou` n'excluant que lui-même), ce qui laisse un scénario de la console publié sans
+issue depuis Claude ; la console ne borne pas le nom (seul le champ des automations HubSpot s'arrête à 120), la recette le
+borne à 120 caractères (`NOM_SCENARIO_MAX`), ce qui laisse hors de portée de Claude un scénario publié au nom plus long.
+
+**Plus aucune route n'attend son schéma.** Les 32 écritures `A_LA_MAIN` de la 7g lisent toutes leur corps par un schéma :
+la constante `A_LA_MAIN` est retirée de `tests/parite/champs.ts`. La variante `aLaMain` du type `Corps` reste : dix-huit
+routes la portent avec leur PROPRE raison (une lecture sans schéma exporté que la parité compare, en place avant la 8c-5,
+et ce qu'en fait l'outil qui la sert : la déconnexion du numéro, le fuseau, l'équipe, les webhooks entrants, les
+automations, l'essai d'une fonction JS et le modèle d'un bloc, la médiathèque et l'en-tête d'un modèle, les segments
+enregistrés, les formulaires). Elles forment désormais une liste FERMÉE (`LUES_A_LA_MAIN`, `tests/parite-champs.test.ts`) :
+une route neuve déclarée à la main rend la parité rouge, avec la phrase qui dit quoi faire (un schéma Zod exporté,
+appliqué par `safeParse`, déclaré en `schema` avec `noms`, `absents` et `valeursAbsentes`), et une route de la liste qui
+gagne son schéma doit en sortir. La garde est vue rouge dans les deux sens (une route neuve déclarée à la main ; une route
+de la liste qui ne l'est plus, la liste inchangée), verte restaurée. ⚠️ Elle lit les déclarations de la table, pas le code
+des handlers (relecture, ci-dessous).
+
+**Ce qui a changé ailleurs.** Rien d'autre : aucun outil, aucun câblage, aucun texte de la console, aucune page
+régénérée. `tests/corps-par-schema-scenarios.test.ts` tient les trois moitiés, sur les corps réels de la console (le nom
+seul ; le graphe que le Builder enregistre, un bloc de chaque type, un scénario d'avant aux blocs retirés de la palette, le
+premier bloc verrouillé de Shopify et de HubSpot, un scénario HubSpot lancé par un workflow ; les deux renommages) et les
+corps limites : chaque route lit chaque champ par le schéma même que la parité déclare (l'identité de l'objet déclaré, une
+instance par champ, et un espion par champ pendant un vrai appel, qui fait rendre une autre valeur ou refuser ; et, sur le
+texte du code des deux handlers, aucune lecture du corps brut hors du `safeParse` de son champ, le nom avant le graphe), la
+réponse et ce qui s'enregistre d'avant (chaque lecture et écriture de l'espace dans son ordre, les codes des blocs rendus
+déterministes : ces tests passent aussi sur le code d'avant la livraison, joués sur l'index de la copie), et le verdict de
+chaque schéma, confronté à `nonEmpty` et à `parseGraph` sur 6 000 graphes tirés d'une graine fixe (1 332 acceptés, rendus
+à l'octet ; 4 417 refusés, avec la phrase de la route ; 251 qui lèvent, de la même erreur).
+
+**La relecture (le même jour), aucun rouge, six jaunes, corrigés avant le déploiement.** Son propre différentiel,
+l'ancienne et la nouvelle route montées côte à côte, a comparé 348 560 corps en quatre graines, dont les vrais `toRF` et
+`fromRF` de la console, les autres types de contenu et les noms Unicode : aucun écart. Les jaunes : la garde de la liste
+fermée était plus étroite que son titre (elle ne voit qu'une route servie par un outil ET déclarée `aLaMain`) ; elle porte
+désormais le titre de ce qu'elle vérifie (« aucune route neuve ne se déclare lue à la main »), et son commentaire dit ce
+qui lui échappe (une route déclarée `schema` ou `sansCorps` dont le handler lirait `req.body as`, une écriture qu'aucun
+outil ne sert). La définition d'`aLaMain` disait « sans schéma », fausse pour deux des dix-huit routes, qui lisent par un
+schéma non exporté (`POST /numero/deconnecter`, `CORPS_DECONNEXION` ; `POST /media`, un `z.record`) : « sans schéma exporté
+que la parité compare ». La retouche du manuel n'est pas facultative (sa phrase sur `A_LA_MAIN` dans la table devient
+fausse) : elle part dans le commit, au format d'une retouche exacte, et dit chaque lecture restante « avec sa raison »,
+pas « avec l'outil qui prend les mêmes noms » (les webhooks et les automations les prennent en snake_case, `add_media` par
+adresse, le fuseau sans les jours). Le contrôle que les graphes réels du test couvrent chaque type de bloc porte sa phrase
+(« type de bloc ajouté : donnez-lui un bloc dans BUILDER », vue rouge par une mutation qui ajoute un type), et les
+marqueurs de l'outil de mutation ont quitté le test (sa variante sur le code d'avant se découpe sur les titres des trois
+parties, imports compris : le code d'avant n'importe pas le module neuf, qui reste dans la copie). Les mutations finales
+de la livraison avaient été jouées avant un dernier changement de `src/http/corps-scenario.ts` : son commentaire d'en-tête
+disait qu'une simple ouverture du Builder enregistre, ce que la cadence d'enregistrement ne fait plus (`CadenceEnregistrement`
+compare à ce qui était ouvert) ; après ce changement, seuls les passages des mutations, les tests du lot et le typecheck
+avaient été rejoués. Toutes ont été rejouées sur la version livrée, après les correctifs. L'essai réel exerce aussi le
+verrou du premier bloc (une ligne HubSpot ou Shopify de la SANDBOX, un bloc ajouté après le premier) et le vidage
+`keepalive` (l'onglet fermé juste après une modification, qui doit se retrouver dans le brouillon). Au backlog, hors du
+lot : le contrôle du texte des handlers déclarés `schema` (un hook `onRoute` qui refuse `req.body as`), l'export et la
+déclaration de `CORPS_DECONNEXION`, et un graphe dont une position ne se convertit pas en nombre, qui rend 500 et
+journalise `unhandled_route_error` avant comme après la livraison (`parseGraph` devrait rendre `null`, donc un 400).
+
+Preuves : 42 mutations nommées (`mutations-b10h7.mjs`), toutes rouges sur la version livrée, chaque fichier restauré et
+vérifié par md5, une garde qui porte une phrase devant la montrer : un champ lu par une copie de son schéma (le nom et le
+graphe, dans chaque route), par le schéma de l'autre route, ou lu à côté (le nom enregistré, le nom pris au corps brut) ;
+l'ordre (le graphe lu avant le nom, dans
+chaque route ; la clé du client demandée avant le jugement du corps, ou sans graphe à coder) ; un corps qui n'est pas un
+objet refusé ; un graphe absent remplacé par un graphe vide ; le nom gardé avec ses blancs, un nom de blancs accepté, la
+borne du nom tue au schéma JSON, `null` pris pour une absence (le nom à la modification, le graphe), le nom facultatif à
+la création ; un graphe absent jugé, un graphe que `parseGraph` refuse accepté vide, le graphe jugé sur une copie JSON du
+corps, privé de ses poignées de sortie ; la phrase du refus changée, à la route ou au schéma ; un `.strict()` ; une autre
+instance du graphe à la modification ; les cinq lectures à côté que le test textuel refuse (une présence, une clé, une
+déstructuration, un étalement, un autre nom) ; la parité (la création revenue à la main, vue par l'identité et par la liste
+fermée ; le nom sans son nom d'outil ; le graphe non déclaré absent ; un absent sans raison) et sa liste fermée dans les
+deux sens (une route neuve déclarée à la main, dont la phrase rouge nomme la route et dit quoi faire ; une route de la
+liste qui ne l'est plus, la liste inchangée ; la liste qui perd une route encore lue à la main) ; et, de la relecture, un
+type de bloc ajouté sans bloc dans les graphes réels, vu par sa phrase. La partie « comme avant »
+du test (8 tests) passe aussi sur le code d'avant la livraison (`mutations-b10h7.mjs --base`, `src/http/workflows.ts` de
+l'index de la copie). Le différentiel, l'ancienne lecture contre la nouvelle sur les vraies routes montées par
+`buildServer` (plafonds de débit à 0), joué sur le code de la livraison puis sur celui de la base, n'a trouvé aucune
+différence sur 300 000 corps engendrés, en deux graines (120 000 créations, 180 000 modifications), statut, réponse à
+l'octet et chaque lecture et écriture comparés ; chaque issue y est atteinte (39 103 créations et 37 086 enregistrements
+acceptés, chacun des refus en 400, le scénario inconnu en 404, les cinq phrases du verrou en 422, et 1 397 graphes qui
+lèvent, en 500 dans les deux codes). Dans la copie : typecheck et lint de la racine et de la console, l'auto-attaque
+(2 478 sondes, aucune trouvaille), la régénération (cas, anglais, plugin, aide, contrat du SDK, documentation des outils), qui ne change aucun
+fichier, la suite racine entière (1 172 fichiers verts sur 1 174, 20 771 tests) et celle de la console (123 fichiers,
+1 423 tests). Les trois rouges de la suite racine sont les délais de 5 s dépassés sous la charge déjà relevés aux 8c-1 à
+8c-4 (deux de `mcp-agent`, un de `mcp-fiches-import`), qui ne passent par aucune des deux routes : verts isolés (72
+tests). Après les correctifs de la relecture : typecheck et lint de la racine, le test du lot, la parité et les segments
+enregistrés (qui lisent la table des champs) verts. Aucune migration. L'essai réel suit le déploiement, sur la SANDBOX :
+créer un scénario dans le Builder, l'ouvrir, y ajouter un bloc, l'enregistrer, le renommer, le publier, sans un refus de
+plus qu'avant ; ouvrir une ligne HubSpot ou Shopify de la SANDBOX s'il y en a une, y ajouter un bloc après le premier et
+l'enregistrer ; fermer l'onglet juste après une modification et la retrouver dans le brouillon ; puis `create_scenario` et
+`update_scenario` depuis Claude.
+
 ## 2026-12-02 : CSM virtuel, lot I (B10, livraison 7g-6) : lire tout scénario, et supprimer un scénario de la console au oui
 
 Plan : `docs/superpowers/plans/2026-11-26-csm-lot1-i-reste-du-lot.md`, livraison 7, paragraphe « Pour 7g-6 ». Le cadrage de

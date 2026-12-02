@@ -8,6 +8,23 @@ l'horloge, et si le premier appel tombe juste avant sa fin, le second arrive dan
 2026-12-01 sur `4647a2328`, une fois sur 40 runs). Le corriger en partant juste après un bord de fenêtre (ou une
 fenêtre plus longue), jamais en l'affaiblissant.
 
+## 🟡 Les sauvegardes du Builder (B10, livraison 8c-5) : la relecture (2026-12-02, aucun rouge)
+
+- La garde des lectures à la main (`LUES_A_LA_MAIN`, `tests/parite-champs.test.ts`) lit les déclarations de la table,
+  pas le code : une route déclarée `schema` ou `sansCorps` dont le handler lirait `req.body as`, ou une écriture
+  qu'aucun outil ne sert (`humain` ou `ecran` dans `tests/parite/adresses.ts`), lui échappe. Correctif : relever au
+  montage (un hook `onRoute`) le texte des handlers déclarés `schema`, et y refuser `req.body as`.
+- `POST /numero/deconnecter` lit son corps par `CORPS_DECONNEXION` (`src/http/embedded-signup.ts`), qui n'est pas
+  exporté : l'exporter et le déclarer en `schema` (`absents: { confirme }`), ce qui le sort de `LUES_A_LA_MAIN`.
+- Un graphe dont une position ne se convertit pas en nombre (`{"valueOf":1,"toString":1}`) fait lever `parseGraph` :
+  un 500 et `unhandled_route_error` au journal, sur `POST` et `PATCH /workflows`, avant comme après la 8c-5.
+  Correctif : `parseGraph` rend `null` sur cette exception, donc un 400.
+- Un nom que Claude garde est rejugé : un scénario de la console dont le nom est en double dans l'espace (la console n'a
+  ni garde ni index unique) ou dépasse 120 caractères (`NOM_SCENARIO_MAX`) ne se réécrit plus par `update_scenario`,
+  même sans changer son nom (`scenario_name_taken`, ou le nom refusé). Décidé : un nom qu'`update_scenario` GARDE
+  n'est rejugé ni sur l'unicité ni sur la longueur (une condition et ses tests, sans migration) ; poser aussi
+  `maxLength` 120 sur les champs de nom de la console reste une option.
+
 ## 🟡 Lire et supprimer tout scénario depuis Claude (B10, livraison 7g-6) : la relecture (2026-12-02, aucun rouge)
 
 - La suppression d'un scénario de la console contrôle ce qui l'utilise, puis supprime, hors transaction
