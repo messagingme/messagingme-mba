@@ -51,12 +51,22 @@ describe('la parité des critères d’audience', () => {
     expect(Object.keys(CRITERES).sort()).toEqual(attendus().sort());
   });
 
-  it('chaque `aFaire` et chaque exclusion dit ce qu’il faut faire, ou pourquoi', () => {
+  it('chaque exclusion dit pourquoi, et chaque critère servi nomme ses arguments', () => {
     for (const [cle, d] of Object.entries(CRITERES)) {
-      if ('aFaire' in d) expect(d.quoi.trim().length, cle).toBeGreaterThan(10);
       if ('exclue' in d) expect(d.exclue.trim().length, cle).toBeGreaterThan(10);
       if ('mcp' in d) expect(d.mcp.length, cle).toBeGreaterThan(0);
     }
+  });
+
+  it('🔴 le lot 1 est fini : aucun critère n’est à faire', () => {
+    // Le type `DecisionCritere` n'a plus `aFaire` (B10, livraison 8e) : le compilateur refuse de l'écrire. Ce test tient ce
+    // qu'il ne voit pas, une décision passée par une conversion de type, ou faite d'une autre forme que les deux.
+    const horsForme = Object.entries(CRITERES)
+      .filter(([, d]) => Object.keys(d).length !== 1 || !['mcp', 'exclue'].includes(Object.keys(d)[0]!))
+      .map(([cle, d]) => `${cle} : ${Object.keys(d).join(', ')}`);
+    expect(horsForme, 'Le lot 1 du CSM virtuel est fini : un critère d’audience de la console ne se laisse plus « à faire » '
+      + '(aFaire). Donnez-lui son argument dans la cible commune de find_contacts et prepare_campaign (mcp), ou excluez-le '
+      + 'avec sa raison (exclue).').toEqual([]);
   });
 
   it('chaque argument nommé existe dans `find_contacts` ET `prepare_campaign`, et a son exemple', () => {

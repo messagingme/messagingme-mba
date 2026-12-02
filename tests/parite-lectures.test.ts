@@ -101,7 +101,7 @@ describe('parité des lectures : chaque clé lue par une route servie par un out
     const trouvees = Object.fromEntries(servies().map((r) => [r.cle, [...r.lues].sort()]));
     const declarees = Object.fromEntries(Object.entries(LECTURES).map(([cle, d]) => [cle, Object.keys(d).sort()]));
     expect(declarees, 'Une route servie par un outil lit une clé sans décision, ou la table en déclare une qu’aucune ne lit : '
-      + 'tests/parite/lectures.ts dit pour chacune l’argument de l’outil qui la sert, une exclusion motivée ou un aFaire.').toEqual(trouvees);
+      + 'tests/parite/lectures.ts dit pour chacune l’argument de l’outil qui la sert, un critère des contacts ou une exclusion motivée.').toEqual(trouvees);
   });
 
   it('🔴 relecture : chaque route ouverte au Pro et servie par un outil a vu son handler atteint par la sonde', () => {
@@ -133,10 +133,22 @@ describe('parité des lectures : chaque clé lue par une route servie par un out
     expect(etrangers).toEqual([]);
   });
 
-  it('chaque exclusion dit pourquoi, chaque aFaire dit quoi', () => {
+  it('chaque exclusion dit pourquoi', () => {
     const muettes = Object.entries(LECTURES).flatMap(([cle, d]) => Object.entries(d)
-      .filter(([, l]) => ('exclue' in l && l.exclue.trim().length < 10) || ('aFaire' in l && l.quoi.trim().length < 10))
+      .filter(([, l]) => 'exclue' in l && l.exclue.trim().length < 10)
       .map(([k]) => `${cle} ?${k}`));
     expect(muettes).toEqual([]);
+  });
+
+  it('🔴 le lot 1 est fini : aucune clé lue n’est à faire', () => {
+    // Le type `DecisionLecture` n'a plus `aFaire` (B10, livraison 8e, après la 8b qui les a comblés) : le compilateur refuse
+    // de l'écrire. Ce test tient ce qu'il ne voit pas, une décision passée par une conversion de type, ou d'une autre forme.
+    const FORMES = ['arguments+outil', 'critere', 'exclue'];
+    const horsForme = Object.entries(LECTURES).flatMap(([cle, d]) => Object.entries(d)
+      .filter(([, l]) => !FORMES.includes(Object.keys(l).sort().join('+')))
+      .map(([k, l]) => `${cle} ?${k} : ${Object.keys(l).join(', ')}`));
+    expect(horsForme, 'Le lot 1 du CSM virtuel est fini : une clé qu’une route servie lit ne se laisse plus « à faire » '
+      + '(aFaire). Faites-la prendre par l’outil qui sert la route (outil), dites-la critère de la cible des contacts '
+      + '(critere), ou excluez-la avec sa raison (exclue).').toEqual([]);
   });
 });

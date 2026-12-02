@@ -5,6 +5,81 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-02 : CSM virtuel, lot I (B10, livraison 8e) : la garde finale du lot 1, ni `aFaire` ni `reste`
+
+Plan : `docs/superpowers/plans/2026-11-26-csm-lot1-i-reste-du-lot.md`, livraison 7, point 7 du découpage, et le paragraphe
+« Pour 8e ». Le cadrage de la 7g, décision Q8 : la garde « ni `aFaire` ni `reste` » est posée dès la fin de la 7g. Écrite
+sur la tête d'origin `09a2f50b8` (la 7g-6 comprise), pendant que la 8c-5 et la 8d avancent dans leurs copies.
+
+**La décision.** Après la 7g-9, deux routes restaient servies en partie, `POST /workflows` (`create_scenario`) et
+`PATCH /workflows/:id` (`update_scenario`), leur `reste` étant ce que la recette ne dit pas : ce que Julien a laissé à
+l'éditeur, plus le RCS et l'envoi au MBA. Ce n'était plus du travail à faire, mais une décision : les deux routes passent
+à `outil(...)`, et ce que la recette laisse à l'éditeur sort dans une table exportée à part, `RESTE_A_L_EDITEUR`
+(`tests/parite/adresses.ts`), une entrée par bloc ou par forme : « Aller à », deux branches qui se rejoignent, un template
+carrousel et la suite d'un bouton de ses cartes, une Question qui attend un fichier, l'affectation à un membre d'un bloc
+« Assigner à un agent », le rangement des réponses propre à un bloc Formulaire, le délai « pas de réponse » d'un template,
+un Message rapide à bouton de lien, la suite « Puis, sans attendre », une condition sur le consentement. Chacune porte
+l'une de deux raisons, et aucune autre (`RAISONS_DE_L_EDITEUR`, que le type et le test tiennent) : la décision de Julien
+du 2026-12-01 (cadrage de la 7g, Q1 (a) : la recette n'apprend que les blocs utiles), ou le consentement, qui n'entre
+jamais dans une recette. Le consentement vaut pour deux entrées, la condition sur lui et le rangement propre à un
+formulaire, qui peut retirer une case de consentement au rangement du formulaire (la raison que donnait déjà « Pour
+7g-7 ») ; l'ancien commentaire de `RECETTE_RESTE` rangeait ce rangement sous Q1 (a), avec tout sauf la condition. Le bloc
+« Message RCS » et l'envoi au MBA ne sont pas laissés à l'éditeur : ils vont au lot 7, dans ce que `OFFRES_SUPERIEURES`
+dit du RCS (« et le bloc « Message RCS » d'un scénario, que la recette ne dit pas ») et de l'agent de Meta (« et l'envoi
+au MBA d'un scénario (son bloc « Envoyer au MBA »), que la recette ne dit pas »). `RECETTE_RESTE` disparaît ; l'en-tête de
+la table des adresses et les commentaires des trois routes des scénarios (`POST /workflows`, `GET /workflows/:id`,
+`PATCH /workflows/:id`) citent la table neuve.
+
+**La liste ne dérive pas.** `tests/parite-editeur.test.ts` lie chaque entrée à un graphe minimal de la console, accepté
+par `parseGraph`, que `decompilerGraphe` refuse (`scenario_not_describable`) pour la raison de cette entrée (son message
+la nomme), et le même graphe sans le bloc en cause se décrit : sans cette contre-épreuve, un refus pour une autre cause
+passerait pour une preuve. Le jour où la recette apprend l'un de ces blocs, le test rougit et dit de retirer l'entrée, et
+le bloc de la liste que donne la description de `get_scenario` s'il y est nommé ; une entrée sans graphe, ou un graphe
+sans entrée, le rend rouge aussi. Décidé ici, en plus de la consigne : le test passe aussi chaque type de bloc de la console
+(`WORKFLOW_NODE_TYPES`) à la recette, et exige que ceux qu'elle ne connaît pas du tout (son refus nomme le type) aient leur
+place écrite : « Aller à » dans `RESTE_A_L_EDITEUR`, le RCS et l'envoi au MBA au lot 7, les blocs retirés du produit que
+la palette ne pose plus (`tag`, `field`, `mba_handoff`, `mba_disable`). Un type neuf de la console, que la recette ne
+connaît pas, rougit donc tant qu'on ne l'a pas décidé, comme une route neuve sans décision ; et le jour où le lot 7 apprend
+le RCS à la recette, le test dit de retirer la phrase du lot 7.
+
+**La garde.** `aFaire` et `reste` quittent les types : `Decision` (les adresses) perd les deux, avec `enPartie` et
+`aFaire` ; `DecisionCritere` et `DecisionLecture` perdent `aFaire` (la 8b avait comblé ceux des lectures, et le plan
+disait que le test final du lot exigerait aussi une table des lectures sans `aFaire`) ; le type `Brique`, qui ne servait
+qu'à eux, disparaît. Le compilateur refuse donc de les écrire, et chacun des trois tests de parité tient ce qu'il ne voit
+pas, une décision passée par une conversion de type : chaque décision a l'une des formes permises et rien d'autre (une
+clé parmi `outils`, `humain`, `exclue` ; `mcp` ou `exclue` ; `outil` et `arguments`, `critere` ou `exclue`), et le refus
+dit quoi faire (servir par un outil, laisser à la personne ou exclure, avec sa raison ; pour un bloc de scénario,
+`RESTE_A_L_EDITEUR` et son graphe).
+
+**Rien ne change pour un client.** Aucun outil, aucune route, aucune description : seuls des fichiers de `tests/`
+changent. Vérifié dans les descriptions : celle de `get_scenario` nomme déjà ce qu'une recette ne dit pas (six des dix
+entrées, le RCS et l'envoi à l'agent de Meta, puis « ... ») et `not_describable` dit le bloc en cause de chaque scénario ;
+celle de `create_scenario` dit les treize formes exactes d'une étape (« EXACTLY ONE of these forms »), le carrousel
+refusé et le consentement jamais ; celle d'`update_scenario` renvoie à ce qu'une recette sait dire. Aucune phrase n'y
+devient fausse, rien n'y est recopié. Deux phrases du manuel (`documentation.md`, § « La parité entre la console et les
+outils MCP ») parlaient encore de la brique qui couvrirait une route et d'un `aFaire` des lectures : leur remplacement est
+proposé à part. Rien pour `features.md`.
+
+Preuves : 25 mutations nommées (`pglite-banc/mutations-b10k1.mjs`, qui ne mute que lancé directement), toutes rouges,
+chaque fichier restauré et vérifié par son md5, l'arbre identique avant et après : quatre de la garde, jouée seule, une
+décision passée par une conversion de type dans chacune des trois tables (une route servie en partie, une route à faire,
+un critère, une clé lue) ; quatre du compilateur (`enPartie` qui revient, une décision `aFaire` écrite telle quelle dans
+chaque table : `TS2353`, donc `npm run typecheck` rouge en CI) ; trois de la complétude (une entrée ajoutée sans graphe, un
+graphe qui ne désigne plus son entrée, une raison hors des deux) ; dix où la recette apprendrait un bloc, chacun de ses
+refus retiré à son tour (« Aller à », les branches qui se rejoignent, les sorties d'un carrousel, le fichier attendu,
+l'affectation, le rangement propre à un formulaire, le délai d'un template, le bouton de lien, « Puis, sans attendre », la
+condition sur le consentement) : le test rougit, en disant de retirer l'entrée quand la recette accepte le graphe, ou que
+le graphe n'est plus refusé pour sa raison quand un autre refus prend la place ; deux des types de bloc (la recette qui
+apprendrait le RCS du lot 7, un type neuf de la console sans décision) ; deux de la contre-épreuve (un graphe « sans » qui
+garde le bloc en cause, un graphe refusé pour une autre raison que la sienne). Dans la copie : typecheck et lint de la
+racine et de la console (ses 20 avertissements d'avant), l'auto-attaque (2 478 sondes, aucune trouvaille), la suite racine
+entière (1 176 fichiers, 20 804 tests verts, 3 ignorés, un rouge : le délai de 5 s d'« un import qui effacerait les plus
+anciens », `mcp-fiches-import`, le même que les livraisons précédentes ont vu sous la charge, vert rejoué seul en 2,6 s,
+et qui n'importe aucun fichier du lot), celle de la console (123 fichiers, 1 423 tests), et la régénération (cas, anglais,
+plugin, aide, contrat du SDK, documentation des outils), qui ne change aucun fichier. Après la suite, des commentaires
+seulement et l'interface `BlocDeLEditeur` rendue locale : typecheck et tests de parité rejoués, verts. Aucune migration, et
+rien à déployer : la livraison ne touche que `tests/`, aucun fichier de `src/` ni de la console, ni le plugin.
+
 ## 2026-12-02 : CSM virtuel, lot I (B10, livraison 8c-5) : les deux sauvegardes du Builder lisent leur corps par un schéma exporté, et la parité refuse une route neuve déclarée lue à la main
 
 Plan : `docs/superpowers/plans/2026-11-26-csm-lot1-i-reste-du-lot.md`, livraison 8, paragraphe « Pour 8c-5 » (la décision

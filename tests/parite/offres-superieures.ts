@@ -18,7 +18,9 @@ export interface RouteOffreSuperieure {
 }
 
 const lot7 = (quoi: string): RouteOffreSuperieure => ({ quoi });
-const MBA = lot7('l’agent de Meta (Meta Business Agent) : budget, statut, réglages, déploiement, fiche, FAQ, compétences, messages interactifs, sites, fichiers, essai et activation');
+// L'agent de Meta et le RCS emportent au lot 7 leurs blocs de scénario, que la recette ne dit pas (B10, livraison 8e) ;
+// les autres blocs qu'elle ne dit pas sont laissés à l'éditeur (`RESTE_A_L_EDITEUR`, `tests/parite/adresses.ts`).
+const MBA = lot7('l’agent de Meta (Meta Business Agent) : budget, statut, réglages, déploiement, fiche, FAQ, compétences, messages interactifs, sites, fichiers, essai et activation ; et l’envoi au MBA d’un scénario (son bloc « Envoyer au MBA »), que la recette ne dit pas');
 const MBA_ASSISTANT = lot7('l’assistant de configuration de l’agent de Meta');
 const MBA_OUTILS = lot7('les outils de l’agent de Meta (blocs, serveurs MCP, activation)');
 const MBA_PUBLICATION = lot7('la publication de l’agent de Meta');
@@ -28,7 +30,7 @@ const CHANNELS_ME = lot7('Channels Me : connexion, liens, publications et demand
 const SALESFORCE = lot7('le connecteur Salesforce');
 const BATCH = lot7('l’intégration Batch');
 const HUBSPOT = lot7('HubSpot : les automations, les listes à importer, le lien d’installation, la correspondance des champs et les étapes de vente');
-const RCS = lot7('le RCS : le canal et ses messages enregistrés');
+const RCS = lot7('le RCS : le canal et ses messages enregistrés ; et le bloc « Message RCS » d’un scénario, que la recette ne dit pas');
 const STATS = lot7('les statistiques des conversations et des parcours des offres supérieures');
 const RAPPORTS = lot7('les rapports programmés des parcours');
 const AIDE = lot7('le bot d’aide de la console et ses fiches');

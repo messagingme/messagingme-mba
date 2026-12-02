@@ -1,5 +1,3 @@
-import type { Brique } from './adresses';
-
 /**
  * LA PARITÉ DES LECTURES : CHAQUE CLÉ DE SA REQUÊTE QU'UNE ROUTE SERVIE PAR UN OUTIL LIT, ET CE QUI LA SERT (lot 1 du CSM
  * virtuel, B10, livraison 8a).
@@ -9,27 +7,26 @@ import type { Brique } from './adresses';
  * vue par aucune. `tests/parite-lectures.test.ts` relève, au montage de l'inventaire, chaque clé de `req.query` que le
  * handler lit (`lecturesDeConsole`, la sonde et sa limite dans `tests/parite/inventaire.ts`), et exige ici une entrée pour
  * chacune, sur chaque route ouverte au Pro que la table des adresses donne à un outil, et aucune autre : une clé lue
- * sans décision casse la CI. Une route sans outil (humaine, exclue, à faire) n'a rien à déclarer, sa décision vaut pour
- * toute sa requête : elle entre ici le jour où un outil la sert, et ses clés avec elle.
+ * sans décision casse la CI. Une route sans outil (humaine, exclue) n'a rien à déclarer, sa décision vaut pour toute sa
+ * requête : elle entre ici le jour où un outil la sert, et ses clés avec elle.
  *
- * Quatre décisions :
+ * Trois décisions :
  * - `outil` : l'outil de la route et ses arguments qui servent la clé, vérifiés dans son code (le test exige qu'ils
  *   existent dans son entrée) ;
  * - `critere` : un critère de la cible des contacts, que tient la parité des critères (`tests/parite/criteres.ts`) ;
- * - `exclue` : pas d'argument, exprès, et pourquoi (pagination d'écran, sondage, tri d'affichage...) ;
- * - `aFaire` : ce que l'outil doit encore prendre (la livraison 8b, outil par outil).
- * Le lot 1 est fini quand il n'en reste aucun `aFaire`.
+ * - `exclue` : pas d'argument, exprès, et pourquoi (pagination d'écran, sondage, tri d'affichage...).
+ * 🔴 Le lot 1 est fini (B10, livraison 8e) : aucune clé ne reste `aFaire` (ce que l'outil devait encore prendre, comblé par
+ * la 8b), et la forme a quitté le type ; `tests/parite-lectures.test.ts` tient ce que le compilateur ne voit pas. Une clé
+ * qu'une route servie apprend à lire prend tout de suite l'argument de son outil, ou son exclusion motivée.
  */
 
 export type DecisionLecture =
   | { readonly outil: string; readonly arguments: readonly string[] }
   | { readonly critere: true }
-  | { readonly exclue: string }
-  | { readonly aFaire: Brique; readonly quoi: string };
+  | { readonly exclue: string };
 
 const outil = (nom: string, ...args: string[]): DecisionLecture => ({ outil: nom, arguments: args });
 const exclue = (raison: string): DecisionLecture => ({ exclue: raison });
-const aFaire = (brique: Brique, quoi: string): DecisionLecture => ({ aFaire: brique, quoi });
 const CRITERE: DecisionLecture = { critere: true };
 
 /** La cible des contacts, sous ses noms de requête (`CONTACT_FILTER_QUERY_KEYS`) : la parité des critères la tient. */

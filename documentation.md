@@ -7221,7 +7221,14 @@ inventoriées depuis le serveur).
 ### La parité entre la console et les outils MCP
 
 Chaque route de console ouverte au Pro a une décision dans `tests/parite/adresses.ts` : l'outil MCP qui la sert, un
-geste laissé à la personne, une exclusion motivée, ou la brique du lot 1 du CSM virtuel qui la couvrira. L'inventaire
+geste laissé à la personne, ou une exclusion motivée, chacun avec sa raison ; aucune n'est « à faire » ni servie « en
+partie », le type ne le permet pas et `tests/parite-adresses.test.ts` tient ce que le compilateur ne voit pas (de même
+pour les critères d'audience et les clés de requête lues). Ce que la recette d'un scénario ne dit pas est une décision
+écrite bloc par bloc, `RESTE_A_L_EDITEUR` (chacun avec sa raison : la décision Q1 (a) de la 7g, ou le consentement, qui
+n'entre jamais dans une recette ; le bloc RCS et l'envoi au MBA relèvent du lot 7, `OFFRES_SUPERIEURES`), et
+`tests/parite-editeur.test.ts` lie chaque entrée à un graphe que `decompilerGraphe` refuse pour elle : le jour où la
+recette apprend l'un de ces blocs, le job `unit` rougit et dit de retirer l'entrée.
+L'inventaire
 vient du registre réel, et l'offre qu'exige chaque route se MESURE par l'étape d'offre (`tests/parite/inventaire.ts`) :
 les routes Business et Entreprise en sortent seules. Une route d'écriture servie par un outil déclare son corps dans
 `tests/parite/champs.ts` (le schéma Zod qu'elle applique, exporté du code), et ce schéma est comparé à l'entrée de
@@ -7254,8 +7261,8 @@ lui (livraison 8c-5 : le nom d'un scénario avant son graphe, `tests/corps-par-s
 d'avant comme sur celui d'après).
 
 Une route servie par un outil déclare aussi chaque clé de sa requête qu'elle lit (`tests/parite/lectures.ts`) :
-l'argument de l'outil qui la sert, un critère de la cible des contacts (que tient `tests/parite/criteres.ts`), une
-exclusion motivée ou un `aFaire`. Ces clés se MESURENT : au montage de l'inventaire, la sonde (`lecturesDeConsole`) pose
+l'argument de l'outil qui la sert, un critère de la cible des contacts (que tient `tests/parite/criteres.ts`), ou une
+exclusion motivée. Ces clés se MESURENT : au montage de l'inventaire, la sonde (`lecturesDeConsole`) pose
 dès l'arrivée de chaque requête une `query` qui note chaque clé lue, par le handler comme par une étape de la route,
 puis rejoue la route avec un identifiant et un nombre dans son adresse, une valeur dans chaque clé déjà lue et deux
 valeurs dans chaque paire de clés lues, jusqu'à ce qu'aucune clé neuve n'apparaisse ; chaque route servie doit avoir vu

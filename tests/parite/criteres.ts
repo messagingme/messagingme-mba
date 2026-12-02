@@ -1,6 +1,5 @@
 import { CONTACT_FILTER_QUERY_KEYS } from '../../web/lib/partage/contact-filters';
 import { CLES_SEGMENT, type CleSegment } from '../../web/lib/partage/segments';
-import type { Brique } from './adresses';
 
 /**
  * LA PARITÉ DES CRITÈRES D'AUDIENCE : CHAQUE CRITÈRE QUE LA CONSOLE SAIT POSER, ET SON ARGUMENT MCP (lot 1 du CSM
@@ -16,20 +15,19 @@ import type { Brique } from './adresses';
  * les deux familles de champs de `fieldFilters`) : un critère ajouté à la console sans décision casse la CI. Chaque
  * argument nommé ici existe dans le schéma des deux outils, et `lireCibleMcp` le traduit vraiment dans ce critère.
  *
- * Trois décisions :
+ * Deux décisions :
  * - `mcp` : les arguments de la cible commune qui posent ce critère ;
- * - `aFaire` : la brique qui l'exposera, et ce qu'il faut exposer (c'est la liste de travail, avec les `aFaire` des
- *   adresses ; les routes qui reçoivent ces critères portent un `reste` qui renvoie ici) ;
  * - `exclue` : pas d'argument, exprès, et pourquoi.
+ * 🔴 Le lot 1 est fini (B10, livraison 8e) : aucun critère ne reste `aFaire` (la brique qui l'exposerait), et la forme a
+ * quitté le type ; `tests/parite-criteres.test.ts` tient ce que le compilateur ne voit pas. Un critère neuf de la console
+ * prend tout de suite son argument, ou son exclusion motivée.
  */
 
 export type DecisionCritere =
   | { readonly mcp: readonly string[] }
-  | { readonly aFaire: Brique; readonly quoi: string }
   | { readonly exclue: string };
 
 const mcp = (...args: string[]): DecisionCritere => ({ mcp: args });
-const aFaire = (brique: Brique, quoi: string): DecisionCritere => ({ aFaire: brique, quoi });
 
 /** Les deux familles de `fieldFilters` qui ne sont pas des segments : la dernière analyse, et les champs personnalisés. */
 export const FAMILLES_DE_CHAMPS = ['champ:analyse', 'champ:personnalise'] as const;

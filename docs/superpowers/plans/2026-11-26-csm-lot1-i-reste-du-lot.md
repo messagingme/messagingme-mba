@@ -1044,6 +1044,38 @@ du lot : le contrôle du texte des handlers déclarés `schema` (un hook `onRout
 (`{"valueOf":1,"toString":1}`), qui rend 500 et journalise `unhandled_route_error` avant comme après la livraison :
 `parseGraph` devrait rendre `null` sur cette exception, donc un 400.
 
+Pour 8e (2026-12-02) : la garde finale du lot 1, « ni `aFaire` ni `reste` » (point 7 du découpage, décision Q8 du
+cadrage de la 7g : posée dès la fin de la 7g), rien au oui, aucun outil changé. Les deux routes d'écriture des scénarios
+passent à `outil('create_scenario')` et `outil('update_scenario')` : ce que la recette ne dit pas n'est plus un `reste` (du
+travail à faire) mais une décision écrite, `RESTE_A_L_EDITEUR` (`tests/parite/adresses.ts`), une entrée par bloc ou par
+forme (« Aller à », deux branches qui se rejoignent, un template carrousel et la suite d'un bouton de ses cartes, une
+Question qui attend un fichier, l'affectation à un membre d'un bloc « Assigner à un agent », le rangement des réponses
+propre à un bloc Formulaire, le délai « pas de réponse » d'un template, un Message rapide à bouton de lien, la suite « Puis,
+sans attendre », une condition sur le consentement), chacune avec l'une de deux raisons, et aucune autre
+(`RAISONS_DE_L_EDITEUR`) : la décision de Julien du 2026-12-01 (Q1 (a) : la recette n'apprend que les blocs utiles), ou le
+consentement, qui n'entre jamais dans une recette (la condition sur lui, et le rangement propre à un formulaire, qui peut
+retirer une case de consentement au rangement du formulaire, comme le dit « Pour 7g-7 »). Le bloc « Message RCS » et l'envoi
+au MBA ne sont pas laissés à l'éditeur : ils vont au lot 7, dans ce que `OFFRES_SUPERIEURES` dit du RCS et de l'agent de Meta
+(`RCS`, `MBA`, `tests/parite/offres-superieures.ts`). `RECETTE_RESTE`, que citent « Pour 7g-6 » et « Pour 7g-9 », disparaît
+avec le `reste` qu'il portait. 🔴 La liste ne dérive pas : `tests/parite-editeur.test.ts` lie chaque entrée à un graphe
+minimal de la console (accepté par `parseGraph`) que `decompilerGraphe` refuse (`scenario_not_describable`) pour la raison
+de cette entrée, et le même graphe sans le bloc en cause se décrit ; le jour où la recette apprend l'un de ces blocs, le
+test rougit et dit de retirer l'entrée, et le bloc de la liste que donne la description de `get_scenario` s'il y est
+nommé. Une entrée sans graphe le rend rouge, et un type de bloc que la recette ne connaît pas a sa place écrite : « Aller
+à » à l'éditeur, le RCS et l'envoi au MBA au lot 7, les blocs retirés du produit (`tag`, `field`, `mba_handoff`,
+`mba_disable`) ; un type neuf de la console, inconnu de la recette, rougit tant qu'on ne l'a pas décidé. 🔴 La garde :
+`Decision` (les adresses) perd `aFaire` et `reste`, `DecisionCritere` et `DecisionLecture` perdent `aFaire` (la 8b avait
+comblé ceux des lectures, « le test final du lot l'exigera »), avec `enPartie`, `aFaire` et le type `Brique`, que plus rien
+n'emploie : le compilateur refuse de les écrire, et les trois tests de parité exigent que chaque décision ait l'une des
+formes permises et rien d'autre (une décision passée par une conversion de type, que le compilateur ne voit pas), avec une
+phrase qui dit quoi faire. Rien ne change pour un client : aucun outil, aucune route, aucune description. Celle de
+`get_scenario` nomme déjà ce qu'une recette ne dit pas (six des dix entrées, le RCS et l'envoi au MBA, puis « ... ») et
+`not_describable` dit le bloc en cause de chaque scénario ; `create_scenario` dit les treize formes exactes d'une étape,
+le carrousel refusé et le consentement jamais ; `update_scenario` renvoie à ce qu'une recette sait dire. Aucune phrase n'y
+devient fausse, donc aucune ne change. Seuls des fichiers de `tests/` changent : aucune migration, rien à déployer, ni l'API
+ni la console ni le plugin, et pas d'essai réel (rien ne change à l'écran ni dans un outil) ; la preuve est la CI de `main`,
+verte avec la garde, et les mutations de la livraison.
+
 ## Tests
 
 Par outil : son service est celui de la route (un faux qui compte les appels du service, pas une copie) ; ses refus ;

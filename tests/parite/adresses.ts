@@ -2,35 +2,34 @@
  * LA PARITÉ DES ADRESSES : CHAQUE ROUTE DE CONSOLE OUVERTE AU PRO, ET CE QUI LA SERT EN OUTIL MCP (lot 1 du CSM virtuel,
  * brique B1, plan `docs/superpowers/plans/2026-11-24-csm-lot1-b1-parite.md`).
  *
- * 🔴 CETTE TABLE EST LA LISTE DE TRAVAIL DU LOT 1. Les outils MCP appellent les services, pas les routes : le lien d'une
- * route à son outil ne se déduit pas, il s'écrit ici. `tests/parite-adresses.test.ts` exige une entrée pour chaque
- * route que l'inventaire trouve ouverte au Pro (`tests/parite/inventaire.ts`), et aucune autre : une route ajoutée sans
- * décision casse la CI. Les routes Business et Entreprise n'y sont pas, l'inventaire les écarte en mesurant l'offre (lot 7).
+ * 🔴 CETTE TABLE A ÉTÉ LA LISTE DE TRAVAIL DU LOT 1, ET ELLE EN RESTE LA GARDE. Les outils MCP appellent les services, pas
+ * les routes : le lien d'une route à son outil ne se déduit pas, il s'écrit ici. `tests/parite-adresses.test.ts` exige une
+ * entrée pour chaque route que l'inventaire trouve ouverte au Pro (`tests/parite/inventaire.ts`), et aucune autre : une
+ * route ajoutée sans décision casse la CI. Les routes Business et Entreprise n'y sont pas, l'inventaire les écarte en
+ * mesurant l'offre (lot 7).
  *
- * Quatre décisions :
- * - `outils` : les outils qui servent la route ; `reste`, ce qu'ils ne couvrent pas encore (c'est encore du travail) ;
+ * Trois décisions :
+ * - `outils` : les outils qui servent la route ;
  * - `humain` : un geste que les garde-fous du plan laissent à la personne ;
- * - `exclue` : pas d'outil, exprès, et pourquoi ;
- * - `aFaire` : la brique qui la couvrira (B2 à B10) et ce qu'il faut exposer.
- * Le lot 1 est fini quand il ne reste ni `aFaire` ni `reste`.
+ * - `exclue` : pas d'outil, exprès, et pourquoi.
+ * 🔴 Le lot 1 est fini (B10, livraison 8e) : il ne reste aucune route `aFaire` (la brique qui la couvrirait) ni servie en
+ * partie (le `reste` d'un outil), et les deux formes ont quitté le type : une route neuve se décide tout de suite, servie,
+ * humaine ou exclue, avec sa raison. Le compilateur tient la forme, et le test ce qu'il ne voit pas (une décision passée
+ * par une conversion de type). Ce que la recette d'un scénario ne dit pas n'est pas un `reste` des routes des scénarios,
+ * mais une décision écrite bloc par bloc : `RESTE_A_L_EDITEUR`, ci-dessous.
  *
  * ⚠️ Une route dont la page s'ouvre par le lien d'un outil (`start_whatsapp_connection`) est servie par cet outil : la
  * personne y agit elle-même, et c'est le modèle des garde-fous (« l'outil rend un lien, la personne valide »).
  */
 
-export type Brique = 'B2' | 'B3' | 'B4' | 'B5' | 'B6' | 'B7' | 'B8' | 'B10';
-
 export type Decision =
-  | { readonly outils: readonly string[]; readonly reste?: string }
+  | { readonly outils: readonly string[] }
   | { readonly humain: string }
-  | { readonly exclue: string }
-  | { readonly aFaire: Brique; readonly quoi: string };
+  | { readonly exclue: string };
 
 const outil = (...outils: string[]): Decision => ({ outils });
-const enPartie = (outils: string[], reste: string): Decision => ({ outils, reste });
 const humain = (raison: string): Decision => ({ humain: raison });
 const exclue = (raison: string): Decision => ({ exclue: raison });
-const aFaire = (brique: Brique, quoi: string): Decision => ({ aFaire: brique, quoi });
 
 /** Ce que la console fait pour son propre affichage : celui qui pilote par outils n'en a pas l'usage. */
 const ecran = (quoi: string): Decision => exclue(`plomberie d’écran : ${quoi}`);
@@ -38,17 +37,53 @@ const ecran = (quoi: string): Decision => exclue(`plomberie d’écran : ${quoi}
 const lot7 = (quoi: string): Decision => exclue(`${quoi} : offre Business ou Entreprise, au lot 7`);
 const ASSISTANT = exclue('l’assistant de construction de l’agent IA : exclu exprès du lot 1');
 const ICI_PAR_LE_LIEN = outil('start_whatsapp_connection');
+
+/** Les deux raisons qui laissent un bloc à l'éditeur, et aucune autre (`RESTE_A_L_EDITEUR`). */
+const DECISION_Q1A = 'cadrage de la 7g, décision de Julien du 2026-12-01, Q1 (a) : la recette n’apprend que les blocs '
+  + 'utiles, celui-ci se règle dans l’éditeur de la console';
+const CONSENTEMENT = 'le consentement n’entre jamais dans une recette : ce bloc se règle dans l’éditeur de la console, '
+  + 'par une personne';
+export const RAISONS_DE_L_EDITEUR = [DECISION_Q1A, CONSENTEMENT] as const;
+
+/** Un bloc, ou une forme de bloc, que la recette laisse à l'éditeur : tel que la console le nomme, et pourquoi. */
+interface BlocDeLEditeur {
+  readonly bloc: string;
+  readonly raison: (typeof RAISONS_DE_L_EDITEUR)[number];
+}
+
 /**
- * Ce que la recette d'un scénario ne dit pas après la 7g-9 (B10), la dernière des trois livraisons de la recette : ce qui
- * reste à l'éditeur (cadrage de la 7g, décision de Julien du 2026-12-01, Q1 (a) ; la condition sur le consentement, parce
- * que le consentement n'entre jamais dans une recette) et ce que le lot 7 prend. Les deux routes d'écriture des scénarios le
- * citent : ce qu'il manque est le même pour créer et remplacer. La lecture ne le cite plus depuis la 7g-6 : `get_scenario`
- * rend en vue ce que la recette ne dit pas.
+ * 🔴 CE QUE LA RECETTE D'UN SCÉNARIO LAISSE À L'ÉDITEUR (B10, livraison 8e) : une décision écrite, bloc par bloc ou
+ * forme par forme, et non plus le `reste` des deux routes d'écriture des scénarios (ce n'est plus du travail à faire).
+ * Ni `create_scenario` ni `update_scenario` ne l'écrivent, ni `POST|PUT /v1/scenarios` ; un scénario de la console qui en
+ * porte un se lit par `get_scenario`, en vue (`not_describable` dit le bloc en cause), et se réécrit dans le Builder. La
+ * recette a appris les autres blocs en trois temps (7g-7 à 7g-9).
+ *
+ * `tests/parite-editeur.test.ts` lie chaque entrée à un graphe minimal de la console que `decompilerGraphe` refuse pour
+ * elle (`scenario_not_describable`), et le même graphe sans le bloc se décrit : le jour où la recette apprend l'un d'eux,
+ * le test rougit et dit de retirer son entrée (et le bloc de la liste que nomme la description de `get_scenario`, qui en
+ * cite une partie). Le bloc « Message RCS » et l'envoi à l'agent de Meta (« Envoyer au MBA »), que la recette ne dit pas
+ * non plus, ne sont pas laissés à l'éditeur : ils attendent le lot 7, où `OFFRES_SUPERIEURES` les nomme
+ * (`tests/parite/offres-superieures.ts`, `RCS` et `MBA`).
  */
-const RECETTE_RESTE = 'restent à l’éditeur « Aller à », les branches qui se rejoignent, le carrousel, le fichier attendu d’une Question, '
-  + 'l’affectation à un membre, le rangement des réponses propre à un bloc Formulaire, le délai « pas de réponse » d’un '
-  + 'template, le message à bouton de lien, la suite « Puis, sans attendre » et une condition sur le consentement ; '
-  + 'le RCS et l’envoi au MBA au lot 7';
+export const RESTE_A_L_EDITEUR = {
+  // Le saut vers un bloc de n'importe quel scénario de l'espace, par son code public (RC5).
+  aller_a: { bloc: 'le bloc « Aller à »', raison: DECISION_Q1A },
+  // Une recette est un arbre : chaque sortie mène à une étape à elle.
+  branches_qui_se_rejoignent: { bloc: 'deux branches qui mènent au même bloc', raison: DECISION_Q1A },
+  // Ses réponses rapides vivent dans ses cartes (`card:<i>:btn:<j>`) ; `create_scenario` refuse un template carrousel.
+  carrousel: { bloc: 'un template carrousel, et la suite d’un bouton de ses cartes', raison: DECISION_Q1A },
+  fichier_attendu: { bloc: 'une Question qui attend un fichier (sa sortie « Fichier reçu »)', raison: DECISION_Q1A },
+  affectation: { bloc: 'l’affectation à un membre d’un bloc « Assigner à un agent »', raison: DECISION_Q1A },
+  // 🔴 Il peut retirer une case de consentement au rangement du formulaire (7g-7).
+  rangement_du_formulaire: { bloc: 'le rangement des réponses propre à un bloc Formulaire', raison: CONSENTEMENT },
+  // Avant la 7g déjà, la décision 26 du menu « Scénario » (lot 2) : ce délai ne se règle que dans la console.
+  delai_du_template: { bloc: 'le délai « pas de réponse » d’un template', raison: DECISION_Q1A },
+  bouton_de_lien: { bloc: 'un Message rapide à bouton de lien', raison: DECISION_Q1A },
+  puis_sans_attendre: {
+    bloc: 'la suite « Puis, sans attendre » d’un Message rapide à réponses rapides', raison: DECISION_Q1A,
+  },
+  condition_sur_le_consentement: { bloc: 'une condition sur le consentement', raison: CONSENTEMENT },
+} as const satisfies Readonly<Record<string, BlocDeLEditeur>>;
 
 export const ADRESSES: Readonly<Record<string, Decision>> = {
   // Webhooks entrants (webhooksAdmin) : B10, livraison 7a. Ce qui change ce qu'envoie un webhook actif, sa suppression et le
@@ -535,19 +570,22 @@ export const ADRESSES: Readonly<Record<string, Decision>> = {
   'POST /workflows/js-test': outil('test_js_function'),
   // La Question et l'Action entrent dans la recette avec B5 ; l'Attente, le Formulaire, « Extraire du JSON », la sortie
   // « A cliqué sur le lien » et le champ rempli par la date ou la dernière saisie avec la 7g-7 (B10) ; l'E-mail, l'Appel API
-  // et la Fonction JS avec la 7g-8 ; la Condition et les suites des sorties d'un agent avec la 7g-9. Reste l'éditeur et le lot 7.
-  'POST /workflows': enPartie(['create_scenario'], `les blocs que la recette ne dit pas encore : ${RECETTE_RESTE}`),
+  // et la Fonction JS avec la 7g-8 ; la Condition et les suites des sorties d'un agent avec la 7g-9. Décision écrite (B10,
+  // livraison 8e) : ce qu'elle ne dit pas reste à l'éditeur, bloc par bloc (`RESTE_A_L_EDITEUR`), sauf le bloc « Message
+  // RCS » et l'envoi à l'agent de Meta, au lot 7 (`OFFRES_SUPERIEURES`, `RCS` et `MBA`).
+  'POST /workflows': outil('create_scenario'),
   'POST /workflows/:id/duplicate': outil('duplicate_scenario'),
   'GET /workflows': outil('list_scenarios'),
   'GET /nodes': ecran('le catalogue des blocs de l’éditeur ; la recette décrit les siens'),
   // B10, livraison 7g-6. `get_scenario` lit TOUT scénario du Builder : ce que la recette ne dit pas se rend en vue de
   // lecture (ses blocs, leur contenu, leurs sorties et où elles mènent), avec ce qui le lance, lu par les fonctions de la
   // console (ses départs, ce qui le vise, plus ses outils d'agent, son lien d'essai et ses contacts en cours). Décision
-  // écrite : RÉÉCRIRE ce que la recette ne dit pas reste à l'éditeur (`RECETTE_RESTE`, cadrage de la 7g, Q1 (a)), la
+  // écrite : RÉÉCRIRE ce que la recette ne dit pas reste à l'éditeur (`RESTE_A_L_EDITEUR`, chaque bloc avec sa raison), la
   // vue le dit (`not_describable`) ; la lecture, elle, n'en laisse rien.
   'GET /workflows/:id': outil('get_scenario'),
-  // Le brouillon (B4) : `update_scenario` avec `brouillon`, y compris sur un scénario de la console qu'une recette dit.
-  'PATCH /workflows/:id': enPartie(['update_scenario'], `les blocs que la recette ne dit pas encore : ${RECETTE_RESTE}`),
+  // Le brouillon (B4) : `update_scenario` avec `brouillon`, y compris sur un scénario de la console qu'une recette dit. Ce
+  // qu'elle ne dit pas, comme à la création : à l'éditeur (`RESTE_A_L_EDITEUR`), ou au lot 7 (B10, livraison 8e).
+  'PATCH /workflows/:id': outil('update_scenario'),
   // La publication passe par le oui de mise en ligne (B2) : `propose_go_live` (action « publier »), puis le clic d'un admin.
   'POST /workflows/:id/publish': outil('propose_go_live'),
   // B10, livraison 7e-1, tranché en 7g-1. Le modèle d'un bloc : Claude le crée (create_template), puis la recette le nomme
