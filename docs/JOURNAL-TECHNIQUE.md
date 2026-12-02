@@ -1395,6 +1395,13 @@ sur la production : union des index `conversations_contact_idx` et `conversation
 0,2 ms pour la fiche d'un signal, 3 ms pour une page de 100, 90 ms pour l'export des 4 105 fiches du plus gros espace.
 Le reste au `todo.md`.
 
+**Déploiement et essai réel.** La CI de `845411664` a rougi sur le seul `tests/queue-en-vol.test.ts`, faute du commit
+voisin `ca2f3767b` (audiences Meta, lot 2), poussé juste avant : il avait défait la ligne `en_vol_worker` de l'incident 8
+dans `src/worker.ts` (sa propre CI était déjà rouge). Sa session l'a remise (`65bc7f241`) et l'a déployée, ce lot compris
+(run 46713901483, le 2026-12-01 à 18 h 22). Essai réel le 2026-12-02 sur la SANDBOX : `get_contact` rend
+`conversation_url` avec l'espace ; ouvert depuis l'espace MM Hyundai, le lien bascule la session sur la SANDBOX, recharge
+une fois et ouvre le fil ; la fiche montre la même adresse et « Copier ».
+
 ## 2026-12-01 : les segments enregistrés du mini CRM
 
 Demande de Julien : enregistrer des filtres plus ou moins complexes (« ceux qui ont commandé et dont le numéro commence
