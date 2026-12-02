@@ -4370,10 +4370,16 @@ Le défaut de rafale et l'attente de 15 min au crash sont corrigés et déployé
   groupe, le 5e attend la minute de sondage (mesuré au banc : jobs 9 et 10 d'un paquet de 10 à 60 s). Le vidage ne sait
   pas porter leur plafond de 4 (`FILES_NON_VIDEES`). Piste : enregistrer les boucles du vidage avec la concurrence du
   plafond, ou réveiller les boucles sans changer leur enregistrement ; à concevoir, puis à passer au même banc.
-- **Un message de la filière application qui échoue APRÈS son enregistrement perd l'avance de son scénario**
-  (2026-12-01) : `traiterEntrantApplication` sort sur `dejaRecu` (le message est déjà dans la conversation), donc tout
-  rejeu, de pg-boss comme dans le groupe, s'arrête avant `processWorkflowAdvance` et la remise à l'agent, en silence.
-  Vérifier si `webhook` a le même trou.
+- **Filière application : la prise de main d'un message tapé sur le téléphone se perd si elle échoue** (relu et
+  reproduit le 2026-12-02 ; corrige la ligne du 2026-12-01, qui annonçait à tort la perte de l'AVANCE d'un scénario :
+  après l'enregistrement, l'ingestion, l'avance et la remise attrapent toutes leurs erreurs, rien n'y fait rejouer le
+  job). Seul cas réel : `traiterEntrantApplication`, branche `deMoi`, enregistre le message (`recordOutboundByWaId`)
+  PUIS prend le fil (`priseDeMain`, une écriture en base) ; si la seconde échoue, tout rejeu (pg-boss ou dans le groupe)
+  sort sur `dejaRecu` et ne la refait jamais : l'agent IA peut continuer de répondre au contact alors qu'un humain vient
+  d'écrire, jusqu'au message suivant tapé sur le téléphone. Inverser l'ordre ne va pas (au premier message vers un
+  nouveau contact, la conversation n'existe pas avant l'enregistrement) ; refaire la prise sur tout message déjà reçu
+  non plus (une resynchronisation redonne d'anciens messages : `tests/application-entrant.test.ts`, « redonné ne reprend
+  pas le fil »).
 - **Le pool pg-boss du worker principal (2 connexions) est saturé sous rafale** (2026-12-01, banc d'un worker complet
   à 10 ms d'aller-retour) : 85 à 96 % du temps avec des demandes en attente, jusqu'à 48 à la fois, avec ou sans vidage.
   Il borne le débit de tout le worker (environ 60 jobs par seconde au banc) ; les entrants n'en ont pas souffert.
