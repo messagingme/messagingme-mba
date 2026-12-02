@@ -285,12 +285,14 @@ export const corpsPurge = z.object({
 
 /**
  * LA SAISIE D'UN CONTACT CRÉÉ À LA MAIN (B10, livraison 8c-3), exportée pour la parité des champs : `creerContactALaMain`
- * la lit ENTIÈRE, pour ses deux appelants (le corps de `POST /contacts`, ce que donne `create_contact`). Seul le numéro se
- * refuse. Le reste garde les tolérances de la lecture d'avant : un nom ou un BSUID qui n'est pas un texte non vide compte
- * pour absent, et se coupe (120 et 200 caractères) plutôt que d'être refusé ; des champs qui ne sont pas un objet ne posent
- * rien, et chaque valeur se lit par sa forme texte, après le numéro (`creerContactALaMain`) ; des étiquettes qui ne sont
- * pas une liste n'en posent aucune ; l'accord vaut oui, sauf `false`. ⚠️ Aucune conversion qui puisse lever ici : les
- * valeurs des champs et les étiquettes se convertissent là où la lecture d'avant le faisait, après le numéro.
+ * la lit ENTIÈRE, pour ses deux appelants (le corps de `POST /contacts`, ce que donne `create_contact`). Seuls le numéro,
+ * puis l'accord se refusent. Le reste garde les tolérances de la lecture d'avant : un nom ou un BSUID qui n'est pas un
+ * texte non vide compte pour absent, et se coupe (120 et 200 caractères) plutôt que d'être refusé ; des champs qui ne sont
+ * pas un objet ne posent rien, et chaque valeur se lit par sa forme texte, après le numéro (`creerContactALaMain`) ; des
+ * étiquettes qui ne sont pas une liste n'en posent aucune. L'accord, absent, vaut oui ; donné, c'est un booléen et rien
+ * d'autre (relecture de la 8d de B10 : la décision de Julien du 2026-12-02 sur l'import, appliquée à sa route sœur, où
+ * `"false"`, `null` ou `0` valaient oui). ⚠️ Aucune conversion qui puisse lever ici : les valeurs des champs et les
+ * étiquettes se convertissent là où la lecture d'avant le faisait, après le numéro.
  */
 export const saisieDeContact = z.object({
   phone: z.string().trim().min(1),
@@ -298,9 +300,15 @@ export const saisieDeContact = z.object({
   fields: z.record(z.string(), z.unknown()).catch({}),
   tags: z.array(z.unknown()).catch([]),
   // 🔴 Opt-in par défaut : saisir un numéro à la main suppose qu'on l'a obtenu de la personne.
-  optIn: z.boolean().optional().catch(undefined).transform((accord) => accord !== false),
+  optIn: z.boolean().optional().transform((accord) => accord !== false),
   bsuid: z.string().trim().min(1).optional().catch(undefined).transform((bsuid) => bsuid?.slice(0, 200)),
 });
+
+/**
+ * Le refus d'un accord qui n'est pas un booléen, à la création d'un contact comme à l'import (`importerCsv`) : une seule
+ * phrase (B10, livraison 8d et sa relecture).
+ */
+export const ACCORD_INVALIDE = 'optIn invalide (booléen true ou false, ou absent)';
 
 /** L'issue d'une création : le statut et le corps que la route rend, ou que l'outil traduit. */
 export type IssueCreationContact =
@@ -318,7 +326,12 @@ export async function creerContactALaMain(
   tenant: string, saisie: unknown, auteur: { auth?: { userId: string } },
 ): Promise<IssueCreationContact> {
   const lu = saisieDeContact.safeParse(objetOuNull(saisie) ?? {});
-  if (!lu.success) return { ok: false, statut: 400, corps: { error: 'téléphone requis' } };
+  if (!lu.success) {
+    // Deux parts seulement refusent : le numéro, toujours le premier dit, comme avant ; sinon l'accord (relecture de la 8d),
+    // avant les champs, que la saisie lue d'un bloc ne laisse pas juger sans lui.
+    const accordSeul = lu.error.issues.every((i) => i.path[0] === 'optIn');
+    return { ok: false, statut: 400, corps: { error: accordSeul ? ACCORD_INVALIDE : 'téléphone requis' } };
+  }
   const { phone, name, fields: rawFields, optIn, bsuid } = lu.data;
 
   // Les champs sont validés ici contre les définitions de l'espace, alors que l'upsert partagé auto-créerait

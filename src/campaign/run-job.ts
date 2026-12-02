@@ -143,6 +143,18 @@ export async function campaignRunJob(data: unknown, deps: RunJobDeps): Promise<R
     return { sent: 0, skipped: 0, failed: 0, paused: true, reason: 'campagne en pause' };
   }
 
+  /**
+   * 🔴 Campagne échouée : « Déconnecter le numéro » l'a arrêtée pour de bon (son seul écrivain, `CAMPAGNE_A_ARRETER_SQL`),
+   * avec son attente, qui ne doit plus jamais partir. Aucun chemin ne la relance légitimement (relecture de la 8d) : le
+   * bouton « Lancer » n'existe que pour un brouillon ou une pause, le oui et le renvoi d'un destinataire la refusent, les
+   * balayages des campagnes programmées, en pause de débit, gelées ou au fil de l'eau ne prennent pas ce statut. Mais la
+   * relance automatique des échecs (131026, 131049, la bascule d'étage) ne lit pas le statut de la campagne : son run, ou
+   * un job enfilé juste avant l'arrêt, la ressusciterait (le moteur la remet `running`) et enverrait TOUTE son attente.
+   */
+  if (campaign.status === 'failed') {
+    return { sent: 0, skipped: 0, failed: 0, paused: false, reason: 'campagne échouée' };
+  }
+
   // La garde d'appartenance du numéro et la résolution des senders vivent dans la boucle ci-dessous, canal par
   // canal : posées sur `campaign.channel`, elles empêcheraient le repli WhatsApp d'une campagne RCS.
 

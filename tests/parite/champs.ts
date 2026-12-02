@@ -487,18 +487,20 @@ export const CHAMPS: Readonly<Record<string, Corps>> = {
   // Les campagnes, lues par leur schéma depuis la livraison 8c-4 de B10. prepare_campaign prépare une campagne de modèle
   // WhatsApp, qui ne part qu'au clic d'un admin sur une page qui dit tout ce qui partira : un réglage de la console qu'il ne
   // porte pas est absent, avec sa raison. La cible se compare critère par critère (`tests/parite/criteres.ts`) : l'outil
-  // prend ceux de find_contacts à plat, que la cible commune (`lireCibleMcp`) traduit en ce `contactTarget`.
+  // prend ceux de find_contacts à plat, que la cible commune (`lireCibleMcp`) traduit en ce `contactTarget`. Le débit et le
+  // réessai des échecs, décidés le 2026-12-02 (B10, livraison 8d) : rate_per_minute et retry_failures, aux défauts de la
+  // console (60 par minute, réessai coché), que la page du oui montre.
   'POST /campaigns': {
     schema: corpsCampagne,
     noms: {
       paramMapping: 'variables', 'paramMapping[]': 'variables[]', repondeur: 'responder', repondeurAgentId: 'responder_agent_id', contactTarget: '',
+      ratePerMinute: 'rate_per_minute', reessayer: 'retry_failures',
     },
     absents: {
       category: 'la catégorie est celle du modèle chez Meta (spec de prepare_campaign, choix 4) : l’outil la lit, il ne la choisit pas',
       channel: RCS_LOT_7,
       rcsAgentId: RCS_LOT_7,
       rcsMessage: RCS_LOT_7,
-      ratePerMinute: `le débit d’envoi (1 à 80 messages par minute), sans lequel la campagne part au débit par défaut : ${EN_ATTENTE}`,
       workflowId: 'une campagne qui démarre un scénario pour chaque destinataire (send_scenario_to_contact le fait pour une '
         + `personne, au oui) : ${EN_ATTENTE}`,
       webhookId: `une campagne au fil de l’eau, que les arrivées d’un webhook entrant alimentent : ${EN_ATTENTE}`,
@@ -508,9 +510,9 @@ export const CHAMPS: Readonly<Record<string, Corps>> = {
       devenir: 'responder pose « le répondeur automatique prend la main » (devenir mba) ; renvoyer les réponses à l’équipe '
         + `(devenir inbox) : ${EN_ATTENTE}`,
       businessHoursOnly: `n’envoyer qu’aux heures d’ouverture de l’espace : ${EN_ATTENTE}`,
-      reessayer: 'la reprise automatique des envois échoués, une case par campagne dans la console : sans elle, la campagne suit '
-        + `l’ancien réglage de l’espace ; ${EN_ATTENTE}`,
-      rattrapageHorsHoraires: 'la console le dérive de « heures ouvrées seules » (son contraire) : il suit la décision sur businessHoursOnly',
+      rattrapageHorsHoraires: 'la console le dérive de « heures ouvrées seules » (son contraire) ; prepare_campaign, dont la campagne '
+        + 'ne se borne jamais aux heures ouvrées (businessHoursOnly, ci-dessus), le pose à vrai, comme la console heures ouvrées '
+        + 'décochées (relecture de la 8d) : un réessai à toute heure, sans paramètre à prendre',
     },
   },
   // La date d'une campagne programmée se pose à sa préparation (prepare_campaign scheduled_for), que la page du oui montre :

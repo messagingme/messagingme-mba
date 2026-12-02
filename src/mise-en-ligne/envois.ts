@@ -2631,8 +2631,27 @@ export function recapitulatifEnvoi(g: EnvoiGarde): string[] {
       ...(g.motif === null ? [] : [`Elle s’était arrêtée : ${messageDePause(g.motif, null, undefined)}`]),
     ];
   }
-  if (e.prevueLe !== null) return [`La campagne envoie ${modele} à ${n}, le ${dateDeParis(e.prevueLe)}.`];
-  return [`La campagne envoie ${modele} à ${n}, dès votre clic. Un message parti ne se rattrape pas.`];
+  if (e.prevueLe !== null) return [`La campagne envoie ${modele} à ${n}, le ${dateDeParis(e.prevueLe)}.`, ...cadenceDe(e)];
+  return [`La campagne envoie ${modele} à ${n}, dès votre clic. Un message parti ne se rattrape pas.`, ...cadenceDe(e)];
+}
+
+/**
+ * Le débit et le réessai des échecs d'une campagne qu'on lance (B10, livraison 8d, décision de Julien du 2026-12-02) : ce
+ * que la page montre, et que le clic relit (`EtatConfirme`). Pas à la reprise d'une campagne en pause : ce sont ceux de sa
+ * préparation, et une campagne de la console peut porter une chaîne de repli, que la phrase du réessai trahirait. Un
+ * débit `null` est celui du serveur, qu'une campagne préparée par Claude ne laisse plus.
+ */
+function cadenceDe(e: EtatConfirme): string[] {
+  return [
+    e.ratePerMinute === null ? 'Elle part au débit par défaut des campagnes.' : `Elle part à ${pluriel(e.ratePerMinute, 'message')} par minute au plus.`,
+    // 🔴 Ne dit que ce qui se fait (relecture de la 8d) : le seul échec que le balayage reprend aujourd'hui (`runRetrySweep`),
+    // le numéro non délivrable (131026), et ce qu'il fait d'un second échec (`listRetry131026SecondFail` : la fiche, et
+    // HubSpot s'il est relié). La relance d'une limite de Meta (131049) ne part jamais, la fenêtre du matin du worker se
+    // lisant mal (`isMorningParis`, `src/worker.ts`) : la page ne la promet pas.
+    e.reessayer
+      ? 'Un envoi vers un numéro non délivrable est réessayé une fois ; s’il échoue encore, le numéro est marqué injoignable.'
+      : 'Un envoi qui échoue n’est pas réessayé.',
+  ];
 }
 
 /**

@@ -631,6 +631,11 @@ Agent : **Inbox** seule. Menu **Compte** en haut à droite (**toggle langue FR/E
   passe par le MÊME enregistrement que l'import et que l'API publique : le numéro est donc normalisé pareil, et
   un numéro DÉJÀ connu met la fiche à jour au lieu d'en créer une seconde. L'écran le dit, plutôt que d'annoncer
   une création qui n'a pas eu lieu.
+  **Son accord est un oui ou un non** (2026-12-02, relecture de la livraison 8d : la règle de l'import). L'écran et Claude
+  (`create_contact`) l'envoient toujours ainsi, et rien ne change pour eux. Un appel direct qui donnerait l'accord sous une
+  autre forme (« false » écrit en texte, une valeur vide, 0 ou 1) est refusé, avec la phrase de l'import, et aucune fiche
+  n'est créée ni modifiée ; avant, il valait accord, et une fiche neuve, ou sans consentement connu, passait consentante.
+  Sans accord donné, le contact est consentant, comme avant.
 - ✅ **Un contact qui écrit STOP est désabonné, sur les deux canaux** (2026-08-29). C'était vrai
   en RCS depuis toujours et faux en WhatsApp, le canal principal : le même mot y laissait le
   contact opt-in, et il recevait la campagne suivante. Le refus est maintenant enregistré comme
@@ -660,6 +665,12 @@ Agent : **Inbox** seule. Menu **Compte** en haut à droite (**toggle langue FR/E
   l'opérateur qui l'affirme, pour tout le fichier. C'est le seul ajout qui le peut : l'ajout à la main d'un
   numéro déjà connu, une liste HubSpot et un webhook entrant ne réabonnent jamais un contact qui a dit STOP. Un
   import qui redit le consentement d'un contact déjà opt-in garde la source d'origine de ce consentement.
+  **L'accord d'un import est un oui ou un non** (2026-12-02, lot 1 du CSM virtuel, B10, livraison 8d). L'écran l'envoie
+  toujours ainsi, et rien ne change pour lui. Un appel direct de la route d'import qui donnerait l'accord sous une autre
+  forme (« false » écrit en texte, une valeur vide, 0) est refusé, avec une phrase qui le dit, et rien n'est importé ;
+  avant, il valait accord, comme la case cochée, et réabonnait les personnes du fichier qui avaient répondu STOP. Sans
+  accord donné, l'import vaut toujours case cochée, comme l'écran où elle l'est d'avance. Claude (`import_contacts`) n'a
+  jamais pris qu'un oui ou un non, et il ne réabonne personne.
   **Gros fichiers (2026-08-31)** : un CSV allant jusqu'à environ 150 000 contacts passe désormais en un seul
   import, là où le choix du fichier échouait déjà vers 14 000 lignes. Au-delà d'environ 8 000 lignes, le nombre
   de lignes annoncé avant l'import devient une **estimation**, affichée avec un « ≈ » (l'écran n'analyse plus
@@ -3599,6 +3610,13 @@ aussi tout faire depuis la console, sans Claude Code (2026-10-22, voir la carte 
   visibles et répondent avec le lien de l'offre ; les filtres par analyse demandent l'Entreprise. Sur un espace à plusieurs
   numéros, Claude demande lequel envoie, et le récapitulatif le nomme ; une campagne qui ne toucherait personne n'est pas
   créée, et Claude dit pourquoi (consentement, variable manquante, contacts bloqués).
+  Depuis le 2026-12-02 (lot 1 du CSM virtuel, B10, livraison 8d), une campagne préparée par Claude part comme une
+  campagne de l'assistant de la console, heures ouvrées décochées : à 60 messages par minute au plus, et en réessayant,
+  à toute heure, les envois qui échouent (un envoi vers un numéro non délivrable est retenté une fois, puis le numéro est
+  marqué injoignable), sauf si on demande à Claude un autre débit (de 1 à 80 par minute, la jauge de l'assistant) ou de
+  ne pas réessayer. Avant, elle partait au débit par défaut de la plateforme (30 par minute) et ne réessayait jamais ses
+  échecs (elle suivait un ancien réglage de l'espace, éteint et sans écran). Le récapitulatif de Claude et la page du
+  clic disent le débit et le réessai, et un clic sur une campagne dont l'un des deux a changé depuis ne lance rien.
 - ✅ **Claude cible par achats, pays et activité** (2026-11-03, offre Pro) : « mes clients qui ont commandé deux fois en
   90 jours », « les Belges inactifs depuis trois mois », « ceux qui n'ont rien acheté depuis six mois ». `find_contacts`,
   `tag_contacts`, `set_contact_field` et `prepare_campaign` prennent les commandes Shopify payées (nombre, dépense dans la

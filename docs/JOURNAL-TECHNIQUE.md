@@ -5,6 +5,145 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-02 : CSM virtuel, lot I (B10, livraison 8d) : les campagnes de Claude au débit et au réessai de la console, dits par la page du oui ; l'accord d'un import ou d'un contact est un booléen ; une campagne échouée ne repart plus
+
+Plan : `docs/superpowers/plans/2026-11-26-csm-lot1-i-reste-du-lot.md`, livraison 8, paragraphes « Pour 8d » et « Relecture
+de la 8d ». Les décisions de Julien du 2026-12-02, sur deux points que les livraisons précédentes avaient laissés : la 8c-4
+avait mis le débit et la reprise des échecs d'une campagne de Claude en attente d'une décision de produit, et la 8c-3 avait
+épinglé, comme une tolérance, l'accord d'un import donné sous une autre forme qu'un booléen. Confiée à un implémenteur dans
+sa propre copie ; relecture, fusion, push et déploiement restent ceux de la session qui livre.
+
+**La décision (1) : les campagnes de Claude alignées sur la console, et le dire.** Une campagne préparée par
+`prepare_campaign` partait au débit par défaut du serveur (`CAMPAIGN_DEFAULT_RATE_PER_MINUTE`, 30 par minute) et ne
+réessayait jamais ses échecs : sans `reessayer`, `insertCampaignRow` laisse `reessai_par_campagne` à faux, et la campagne
+suit l'ancien réglage de l'espace (`auto_retry_enabled`, faux par défaut et sans écran depuis 0165). L'assistant de la
+console, lui, part à 60 (`DEBIT_DEFAUT`, `web/lib/campagne-chaine.ts`) et coche le réessai (`ETAT_INITIAL`,
+`AssistantCampagne.tsx`). `prepare_campaign` prend désormais `rate_per_minute` (de 1 à 80, la jauge ; omis ou `null`, 60)
+et `retry_failures` (omis, vrai), et les passe TOUJOURS à `preparerCampagne` sous les noms de la route (`ratePerMinute`,
+`reessayer`) : la campagne porte sa propre case. Un débit hors de la jauge ou qui n'est pas un entier, un réessai qui
+n'est pas un booléen, sont refusés avant toute lecture (`limiteEntiere`, `booleen`), jamais ramenés dans la jauge : la
+page dirait un autre nombre que celui que Claude a annoncé. Les bornes et le défaut sont recopiés dans
+`src/mcp/outils-campagnes.ts` (`DEBIT_MIN_CAMPAGNE`, `DEBIT_MAX_CAMPAGNE`, `DEBIT_PAR_DEFAUT_CAMPAGNE`), parce que l'image
+de l'API ne copie que `web/lib/partage/` (`tests/partage.test.ts`) ; un test les tient égaux à ceux de la jauge, et la
+parité tient la borne de l'outil sous celle de la route. 🔴 La page du oui les montre : l'état gardé et relu au clic
+(`EtatConfirme`) porte le débit et le réessai EFFECTIF, que `etatPourConfirmation` lit en base par la règle même du
+balayage de relance, sortie de `listAutoRetry` en un fragment partagé (`REESSAI_EFFECTIF_SQL` : la case de la campagne,
+sinon l'ancien réglage de SON espace, la jointure suivant la campagne) ; recopiée, la page pourrait annoncer un réessai que
+le balayage ne fait pas. Le récapitulatif d'un lancement, immédiat ou daté, ajoute « Elle part à N messages par minute au
+plus. » (« au plus » : le plafond du canal s'applique à l'envoi) et « Un envoi vers un numéro non délivrable est réessayé
+une fois ; s'il échoue encore, le numéro est marqué injoignable. » (le seul échec que le balayage reprend aujourd'hui, et
+ce qu'il fait d'un second échec : la fiche, et HubSpot s'il est relié), ou « Un envoi qui échoue n'est pas réessayé. » ;
+un débit ou un réessai changé depuis le bouton rend le clic caduc (l'empreinte), et une exécution coupée ne relance rien
+sur un état changé. La reprise d'une campagne en pause ne les redit pas : ce sont ceux de sa préparation, et une campagne
+de la console peut porter une chaîne de repli, que la phrase du réessai trahirait. Le récapitulatif de l'outil rend aussi
+`rate_per_minute` et `retry_failures`, relus en base comme la page les dit. La parité des champs : `ratePerMinute` et
+`reessayer` quittent les absents « en attente » de la 8c-4 pour des `noms` (`rate_per_minute` annoncé
+`['integer', 'null']` comme la route, donc aucun écart neuf ; `retry_failures`) ; les autres absents en attente restent.
+
+**La décision (2) : l'accord d'un import est un booléen.** `POST /contacts/import` prenait pour un accord un `optIn` présent
+qui n'est pas un booléen : le schéma de la 8c-3 (`.catch(undefined)`) le ramenait à « absent », donc à oui, et la route en
+faisait `import_csv_coche`, la seule autorité d'import qui lève les STOP du fichier. `"false"` en texte réabonnait ainsi les
+personnes qui avaient dit STOP. Il est refusé en 400, « optIn invalide (booléen true ou false, ou absent) »
+(`ACCORD_INVALIDE`), par `importerCsv`, APRÈS les refus d'avant (le CSV, la conversion des étiquettes, le mapping), dont
+aucun ne change de place, et avant toute écriture ; absent, il vaut toujours oui, la case pré-cochée de l'écran. La route
+ne donne la case qui lève les STOP que sur un accord LU (`accord.success && accord.data`), jamais sur la valeur du corps :
+inobservable tant qu'`importerCsv` refuse le reste avant d'écrire, un test à espion la tient quand même. Les appelants : la
+console seule (`importCsv`, `web/lib/api/contacts.ts`, un booléen toujours), le SDK n'appelle pas la route. Vérifié :
+`import_contacts` ne prenait déjà qu'un booléen (`opt_in` exigé, `type: 'boolean'`, `accordDit` refuse le reste avant
+toute lecture et avant le plafond) et passe toujours `import` ; son test le dit désormais aussi pour `"false"`, `null` et
+`0`. Le schéma JSON de l'accord n'a pas changé (`boolean`) : la parité de l'import non plus. `tests/corps-par-schema-contacts`
+change de sens là où il épinglait la tolérance : ses deux cas quittent les tolérances de la partie « répond comme avant »,
+la partie (3) n'accepte plus qu'un booléen ou rien, et un bloc de la 8d, à la fin du fichier, tient le refus, sa phrase,
+sa place et la case. La création d'un contact à la main suit la même règle depuis la relecture (ci-dessous).
+
+**La relecture (2026-12-02) : un rouge, deux jaunes et un point tranché, corrigés avant le push.** 🔴 Le rouge, que la
+livraison ouvrait aux campagnes de Claude : une campagne arrêtée par « Déconnecter le numéro » pouvait repartir entière,
+des jours après. `prepare_campaign` passait `reessayer` mais pas `rattrapageHorsHoraires` : la campagne s'écrivait avec
+`rattrapage_hors_horaires` faux, et le réessai de ses échecs attendait les heures d'ouverture de l'espace, celles du
+serveur (du lundi au vendredi, de 9 h à 18 h, `src/settings/store.pg.ts`) quand il n'en a réglé aucune. Le relecteur l'a
+mesuré au banc : vendredi à 19 h la campagne part et des 131026 reviennent ; le soir, l'administrateur déconnecte le numéro
+(la campagne passe `failed`, « elles ne partiront plus jamais de ce numéro ») ; samedi il le reconnecte ; lundi à 9 h
+`listRetry131026` remet un échec en attente et enfile un run, et le moteur (`src/campaign/engine.ts`) envoie toute
+l'attente. Une campagne de la console, heures ouvrées décochées (son défaut), n'y était exposée qu'un quart d'heure. Deux
+corrections. (R1) `prepare_campaign` passe `rattrapageHorsHoraires: true`, la valeur que l'assistant tire de « heures
+ouvrées » décochée (`web/lib/campagne-creation.ts`), la seule compatible avec `business_hours_only` faux : le réessai part
+à toute heure, comme celui de la console. Le point que la livraison laissait ouvert (le rattrapage hors des heures
+d'ouverture, absent de la décision) est clos, et la phrase qui l'accompagnait, « sans heures réglées, aucune
+différence », était fausse : sans heures réglées, ce sont celles du serveur qui valent, et le réessai attendait le lundi.
+La raison de l'absent `rattrapageHorsHoraires` dans la parité (`tests/parite/champs.ts`) dit qu'il est posé sans
+paramètre. (R2) Le fond, au backlog depuis la relecture de la 5a : `campaignRunJob` exécutait le run d'une campagne dans
+tout statut sauf la pause et l'arrêt d'une campagne au fil de l'eau, donc une relance automatique faisait repartir
+l'attente d'une campagne `failed`, console comprise. Avant d'écrire le refus, chaque chemin qui enfile un run
+(`campaign-run`) a été relu, statut par statut : le lancement immédiat (`lancerCampagne`, `src/campaign/lancement.ts`, par
+la route `POST /tenants/:tenantId/campaigns/:campaignId/run` et par le oui ; la console n'offre « Lancer » ou « Reprendre »
+qu'à un brouillon ou une pause, `web/app/campaigns/page.tsx`, et le oui n'accepte que ces deux statuts) ; la programmation
+(`listDueScheduled`, `scheduled` seul) ; la reprise d'une pause de débit ou hors horaires (`reprendreCampagnesDues`,
+`paused` seul, et la déconnexion efface l'échéance) ; la reprise des campagnes gelées (`listCampagnesGelees`, `running`
+seul) ; les campagnes au fil de l'eau (`listRunningByWebhook`) ; `/v1/sends` (une campagne qu'il vient de créer) ; le
+renvoi d'un destinataire, par la route, par le oui et par sa reprise (`renvoiOuvert` : en cours, ou terminée hors fil de
+l'eau) ; la relance d'un run par lui-même (`serialisation.relancer`, `src/campaign/run-job.ts` : une tranche de temps
+épuisée, ou du travail arrivé pendant qu'il tenait le verrou) ; la relance automatique des échecs (`runRetrySweep` : 131026,
+131049, la bascule d'étage), dont les listes (`listAutoRetry`, `listCandidatsBascule`) ne lisent pas le statut de la
+campagne. Aucun chemin n'atteint légitimement une campagne échouée : seuls la relance automatique, la relance d'un run que
+la déconnexion interrompt (quand du travail est arrivé pendant qu'il tenait le verrou) et un appel direct de la route de
+lancement le pouvaient, tous trois contre la promesse de la déconnexion. `campaignRunJob` la refuse donc comme une pause,
+par son rapport (`reason: 'campagne échouée'`, rien d'envoyé, statut inchangé) ; le point du backlog part (`todo.md`,
+« CSM virtuel, lot I (B10, livraison 5a, … ) », premier point), et deux commentaires qui disaient le contraire suivent
+(`src/campaign/renvoi.ts`, et `resetRecipientForRetry` dans `src/campaign/store.pg.ts`). Un échec d'une campagne échouée que le balayage remet en attente y
+reste, comme le reste de son attente : rien n'en part. 🟡 (R3) La page promettait un réessai qui n'a jamais lieu :
+`isMorningParis` (`src/worker.ts`) lit l'heure par `Intl.DateTimeFormat('fr-FR', …)`, qui rend « 10 h », `Number('10 h')`
+vaut `NaN`, la fenêtre du matin n'est jamais vraie, et un envoi bloqué par une limite de Meta (131049) n'est JAMAIS
+réessayé en production (les tests injectent `isMorningWindow: () => true`). La page du oui, la description de
+`retry_failures` et `features.md` ne disent plus que ce qui se fait : un numéro non délivrable est réessayé une fois, puis
+marqué injoignable. Hors du lot, un jaune que le relecteur porte au backlog : le texte de la case de la console
+(`web/components/campagne/EtapeCanal.tsx`), qui partira avec le lot qui réparera ce réessai, et la lecture de l'heure, qui
+ne se répare pas seule (`listRetry131049` n'a aucune borne d'âge, tout l'arriéré partirait au premier matin). Le point
+tranché : (R5) `POST /contacts` refuse en 400 un `optIn` présent qui n'est pas un booléen, la décision de Julien sur
+l'import appliquée à la route sœur, où le relecteur avait mesuré que `"false"`, `"true"`, `null`, `0`, `1` et `""`
+valaient oui et écrivaient `opted_in` sur une fiche neuve ou `unknown`. `saisieDeContact` perd son `.catch(undefined)` ;
+le refus vient après le numéro, toujours le premier dit (un numéro vide et un accord invalide rendent « téléphone
+requis »), et avant les champs, que la saisie lue d'un bloc ne laisse pas juger sans lui ; sa phrase est celle de l'import
+(`ACCORD_INVALIDE`, déplacée dans `src/http/contacts.ts`, que `src/http/import.ts` importe). Absent, l'accord vaut
+toujours oui. Les appelants : la console (`createContact`, le booléen de la case) et `create_contact` (un booléen) ; le
+SDK et `/v1` n'appellent pas la route. Les cas de `tests/corps-par-schema-contacts.test.ts` qui épinglaient la tolérance
+changent de sens (les tolérances de la création ne gardent, pour l'accord, que l'absent, et la partie (3) n'y lit plus
+qu'un booléen ou rien), et un bloc de la relecture tient le refus, sa phrase, sa place et rien de créé.
+
+**Ce qui reste ouvert.** ⚠️ Au déploiement, un bouton de campagne ou de reprise préparé avant et cliqué après est refusé
+(« ce qui vous a été montré a changé depuis ») : son empreinte n'avait ni le débit ni le réessai ; rien ne part, Claude le
+prépare à nouveau. Le réessai d'un 131049 (R3 ci-dessus) attend son propre lot.
+
+Preuves : 51 mutations nommées (`mutations-b10j1.mjs`), toutes rouges sur le code final, chaque fichier restauré et vérifié
+par md5 : les 38 de la livraison (les passages de la phrase du réessai et de la phrase du refus suivent les correctifs),
+dont quatre sur le banc PGlite (la case brute au lieu du réessai effectif, le débit non relu, le réglage d'un autre espace,
+une campagne sans choix qui réessaierait dans un espace sans réglage), deux sur l'outil `import_contacts` et quatre sur la
+parité ; et 13 des correctifs, chacune remettant à sa place le code d'avant son correctif : (R1) le rattrapage retiré, à
+l'unitaire et au banc ; (R2) la garde de l'échec ôtée, à l'unitaire et au banc, puis sa raison et sa forme changées ; (R3)
+la phrase et la description d'avant ; (R5) la tolérance d'avant, l'accord absent qui ne vaudrait plus oui, le refus de
+l'accord devant le numéro, l'accord refusé dit comme un numéro manquant, et l'import qui ne dirait plus la phrase de la
+création. Dans les deux sens, deux fois. Sur le code livré avant la relecture (mes fichiers de `src/` mis de côté puis
+remis, md5 vérifié) : huit tests unitaires des correctifs et les deux tests du banc sont rouges, tous verts corrigés ; le
+symptôme du rouge, mesuré au banc sur le seul `run-job.ts` d'avant : le run de la campagne échouée envoie les quatre
+messages de son attente (`sent: 4`), corrigé aucun. Sur le code d'avant la livraison (`mutations-b10j1.mjs --avant`,
+l'index de la copie), décision par décision : rouges, les huit tests neufs de `prepare_campaign`, le récapitulatif d'un
+lancement, la parité, les deux tests de l'état relu au banc, les deux du réessai au banc, le refus de la campagne échouée
+(à l'unitaire et au banc) et les sept tests de l'accord (import et création) ; vert, comme il se doit, le test de
+`import_contacts`. La suite racine entière : 1 171 fichiers verts sur 1 173, 20 775 tests verts, 3 ignorés, 3 rouges, en
+10 min 39 ; les trois rouges sont des délais de 5 s dépassés sous la charge, les deux mêmes fichiers que dans la mesure
+d'avant la relecture (`mcp-agent`, « chacun des neuf outils coûteux » et un voisin ; `mcp-fiches-import`, « un import qui
+effacerait les plus anciens »), mesurés alors en alternant le code de la livraison et celui d'avant, sans écart ; rejoués
+seuls, les deux fichiers sont verts (72 tests). Dans la copie de l'implémenteur, après les correctifs : typecheck et lint
+de la racine et de la console (ses 20 avertissements d'avant), l'auto-attaque (2 478 sondes, aucune trouvaille), la
+régénération (cas, anglais, plugin, aide, contrat du SDK, documentation des outils), qui ne change aucun fichier, et la
+suite de la console (123 fichiers, 1 423 tests). Sur le banc PGlite, tous verts : `campagne-claude-reessai` (2 tests),
+`campagne-confirmation` (5) et, pour le fragment du réessai que la page partage avec le balayage et le refus que le job
+ajoute, `stores` (84, dont l'auto-relance F6), `campagne-bascule`, `campagne-bascule-envoi`, `campagne-envois`,
+`joignabilite`, `campagne-parcours-evenement` et `e2e`. Aucune migration, aucun fichier de la console. L'essai réel suit le
+déploiement, sur la SANDBOX : une campagne préparée par Claude sans débit ni réessai, puis une à 20 par minute sans
+réessai, leur page du oui lue (le débit, et le seul réessai d'un numéro non délivrable) et le récapitulatif de Claude
+comparé, l'une lancée au clic, sa colonne `rattrapage_hors_horaires` lue en base ; un import par l'écran, case cochée puis
+décochée, et un contact ajouté à la main, sans un refus de plus qu'avant.
+
 ## 2026-12-02 : CSM virtuel, lot I (B10, livraison 8e) : la garde finale du lot 1, ni `aFaire` ni `reste`
 
 Plan : `docs/superpowers/plans/2026-11-26-csm-lot1-i-reste-du-lot.md`, livraison 7, point 7 du découpage, et le paragraphe

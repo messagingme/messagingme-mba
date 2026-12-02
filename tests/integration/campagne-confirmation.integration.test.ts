@@ -46,12 +46,43 @@ describe.skipIf(!url)('PgConfirmations (Postgres)', () => {
     await pool.end().catch(() => {});
   });
 
-  it('l’état relu en base : modèle, date prévue, destinataires en attente, statut', async () => {
+  it('l’état relu en base : modèle, date prévue, destinataires en attente, statut, débit et réessai', async () => {
     expect(await campagnes.etatPourConfirmation(tenantId, campaignId)).toEqual({
       templateName: 'retard_livraison', templateLanguage: 'fr', category: 'utility', prevueLe: '2027-10-30T08:00:00.000Z',
-      paramMapping: [], recipientCount: 1, status: 'draft',
+      paramMapping: [], recipientCount: 1, status: 'draft', ratePerMinute: null, reessayer: false,
     });
     expect(await campagnes.etatPourConfirmation(autreTenant, campaignId)).toBeNull();
+  });
+
+  it('🔴 le débit et le réessai que la page du oui dit (B10, livraison 8d) : la case de la campagne, ou l’ancien réglage de SON espace', async () => {
+    const campagne = async (o: { debit: number | null; parCampagne: boolean; reessayer: boolean }): Promise<string> => (await pool.query<{ id: string }>(
+      `insert into campaigns (tenant_id, phone_number_id, name, category, template_name, template_language, rate_per_minute, reessai_par_campagne, reessayer)
+       values ($1, 'pn-conf', 'assistant', 'utility', 'retard_livraison', 'fr', $2, $3, $4) returning id`,
+      [tenantId, o.debit, o.parCampagne, o.reessayer],
+    )).rows[0]!.id;
+    const lu = async (id: string) => {
+      const e = await campagnes.etatPourConfirmation(tenantId, id);
+      return e && { ratePerMinute: e.ratePerMinute, reessayer: e.reessayer };
+    };
+    const reglage = (t: string, actif: boolean) => pool.query(
+      `insert into tenant_settings (tenant_id, auto_retry_enabled) values ($1, $2) on conflict (tenant_id) do update set auto_retry_enabled = $2`, [t, actif],
+    );
+    // Une campagne de Claude (8d) : sa case, quoi que dise l'espace.
+    const coupee = await campagne({ debit: 45, parCampagne: true, reessayer: false });
+    const cochee = await campagne({ debit: 60, parCampagne: true, reessayer: true });
+    // Une campagne qui n'a pas exprimé son choix (l'API publique, ou Claude avant la 8d) : l'ancien réglage de son espace.
+    const ancienne = await campagne({ debit: null, parCampagne: false, reessayer: true });
+    // 🔴 Le réglage d'un AUTRE espace ne compte pas : la jointure suit la campagne.
+    await reglage(autreTenant, true);
+    expect(await lu(coupee)).toEqual({ ratePerMinute: 45, reessayer: false });
+    expect(await lu(cochee)).toEqual({ ratePerMinute: 60, reessayer: true });
+    expect(await lu(ancienne)).toEqual({ ratePerMinute: null, reessayer: false });
+    await reglage(tenantId, true);
+    expect(await lu(ancienne)).toEqual({ ratePerMinute: null, reessayer: true });
+    expect(await lu(coupee)).toEqual({ ratePerMinute: 45, reessayer: false });
+    await reglage(tenantId, false);
+    expect(await lu(cochee)).toEqual({ ratePerMinute: 60, reessayer: true });
+    expect(await lu(ancienne)).toEqual({ ratePerMinute: null, reessayer: false });
   });
 
   it('le récapitulatif : les noms des destinataires, et ceux qui ont dit STOP', async () => {

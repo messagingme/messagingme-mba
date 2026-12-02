@@ -265,6 +265,14 @@ const SANS_REPLI_SQL = `not exists (select 1 from campaign_etages ce where ce.ca
 const NON_PURGE_SQL = `r.to_e164 <> 'anonyme'`;
 
 /**
+ * « Les envois qui échouent de cette campagne sont-ils réessayés ? » (migration 0165) : sa case quand sa création l'a
+ * exprimée (`reessai_par_campagne`), sinon l'ancien réglage de l'espace. Sur `campaigns c left join tenant_settings ts`.
+ * Une règle, deux lecteurs : le balayage qui relance (`listAutoRetry`) et la page du oui qui le dit
+ * (`etatPourConfirmation`, B10, livraison 8d) ; recopiée, la page pourrait annoncer un réessai que le balayage ne fait pas.
+ */
+const REESSAI_EFFECTIF_SQL = '(case when c.reessai_par_campagne then c.reessayer else coalesce(ts.auto_retry_enabled, false) end)';
+
+/**
  * Un destinataire repris par le balayage de relance. `contactId` sert à écrire la joignabilité sur la ligne
  * `contacts` : retrouver le contact par son numéro serait une seconde définition de son identité.
  */
@@ -493,16 +501,19 @@ export class PgCampaignRepo {
 
   /**
    * L'état qu'un récapitulatif de l'assistant montre, relu en base aux DEUX bouts (préparation et lancement) : son
-   * empreinte lie le code de confirmation à ce que la personne a vu. `null` hors de l'espace.
+   * empreinte lie le code de confirmation à ce que la personne a vu. `null` hors de l'espace. Le débit et le réessai
+   * (B10, livraison 8d) : celui-ci par la règle du balayage, l'ancien réglage de l'espace lu dans le même espace.
    */
   async etatPourConfirmation(tenantId: string, campaignId: string): Promise<EtatConfirme | null> {
     const res = await this.pool.query<{
       template_name: string | null; template_language: string | null; category: CampaignCategory; prevue_le: Date | null;
-      param_mapping: TemplateParam[] | null; status: string; en_attente: string;
+      param_mapping: TemplateParam[] | null; status: string; en_attente: string; rate_per_minute: number | null; reessayer: boolean;
     }>(
       `select c.template_name, c.template_language, c.category, c.prevue_le, c.param_mapping, c.status,
-              (select count(*) from campaign_recipients r where r.campaign_id = c.id and r.status = 'pending')::text as en_attente
+              (select count(*) from campaign_recipients r where r.campaign_id = c.id and r.status = 'pending')::text as en_attente,
+              c.rate_per_minute, ${REESSAI_EFFECTIF_SQL} as reessayer
        from campaigns c
+         left join tenant_settings ts on ts.tenant_id = c.tenant_id
        where c.id = $1 and c.tenant_id = $2`,
       [campaignId, tenantId],
     );
@@ -511,7 +522,7 @@ export class PgCampaignRepo {
     return {
       templateName: r.template_name ?? '', templateLanguage: r.template_language ?? '', category: r.category,
       prevueLe: r.prevue_le ? r.prevue_le.toISOString() : null, paramMapping: r.param_mapping ?? [],
-      recipientCount: Number(r.en_attente), status: r.status,
+      recipientCount: Number(r.en_attente), status: r.status, ratePerMinute: r.rate_per_minute, reessayer: r.reessayer,
     };
   }
 
@@ -812,7 +823,8 @@ export class PgCampaignRepo {
     );
     const row = rec.rows[0];
     if (!row) return { result: 'not_found' };
-    // 🔴 Le run du renvoi enverrait toute l'attente d'un brouillon, d'une campagne programmée ou échouée (`renvoi.ts`).
+    // 🔴 Le run du renvoi enverrait toute l'attente d'un brouillon ou d'une campagne programmée, et rien d'une campagne
+    // échouée, que `run-job.ts` refuse depuis la relecture de la 8d : le destinataire y resterait en attente (`renvoi.ts`).
     if (!renvoiOuvert(row.campagne_statut, row.webhook_id)) return { result: 'campagne_fermee', statut: row.campagne_statut, webhookId: row.webhook_id };
     if (row.status !== 'failed' || row.error_code === null || !RETRYABLE_TEMPLATE_VAR_CODES.has(row.error_code)) {
       return { result: 'not_retryable' };
@@ -895,7 +907,7 @@ export class PgCampaignRepo {
        from campaign_recipients r
          join campaigns c on c.id = r.campaign_id
          left join tenant_settings ts on ts.tenant_id = c.tenant_id
-       where (case when c.reessai_par_campagne then c.reessayer else coalesce(ts.auto_retry_enabled, false) end)
+       where ${REESSAI_EFFECTIF_SQL}
          and (${RECIPIENT_FAILED_SQL}) and ${cond}
          and ${SANS_REPLI_SQL} and ${NON_PURGE_SQL}
        order by r.id

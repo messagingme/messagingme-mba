@@ -31,7 +31,8 @@ import { CHAMPS } from './parite/champs';
  * compare à l'outil, et son effet suit ce que le schéma rend ; (2) rien ne change dans ce qu'elle répond, sur les corps
  * réels de la console et sur les corps limites (statut, phrase, ordre des refus, tolérances, et la place d'une conversion
  * qui lève), ces tests passant aussi sur le code d'avant la livraison ; (3) chaque schéma, seul, accepte ce que la lecture
- * d'avant acceptait et rend ce qu'elle lisait, valeur par valeur sur un corpus large.
+ * d'avant acceptait et rend ce qu'elle lisait, valeur par valeur sur un corpus large. Une exception voulue depuis, la
+ * livraison 8d (décision de Julien du 2026-12-02) : l'accord d'un import est un booléen, son bloc à la fin du fichier.
  */
 
 const SECRET = 'test-secret';
@@ -371,13 +372,14 @@ describe('la création d’un contact répond comme avant', () => {
     await server.close();
   });
 
-  it('les tolérances : seul le numéro se refuse ; un nom ou un BSUID se rogne et se coupe, l’accord vaut oui sauf false', async () => {
+  // L'accord d'une autre forme qu'un booléen, toléré ici jusqu'à la relecture de la 8d (2026-12-02), est refusé depuis : ses
+  // cas ont quitté ces tolérances pour le bloc « l'accord est un booléen », à la fin du fichier.
+  it('les tolérances : un nom ou un BSUID se rogne et se coupe, l’accord absent vaut oui', async () => {
     const { server, releve } = contacts();
     const cas: Array<[Record<string, unknown>, Record<string, unknown>]> = [
       [{ phone: ' +33612345678 ', name: '  ', bsuid: 5, tags: 'salon', fields: [] }, { phone: '+33612345678', tags: [], optIn: true }],
       [{ phone: '+33612345678', name: ` ${'n'.repeat(130)} `, bsuid: ` ${'b'.repeat(210)} ` }, { phone: '+33612345678', name: 'n'.repeat(120), tags: [], optIn: true, bsuid: 'b'.repeat(200) }],
-      [{ phone: '+33612345678', optIn: 'false' }, { phone: '+33612345678', tags: [], optIn: true }],
-      [{ phone: '+33612345678', optIn: null, name: ['X'] }, { phone: '+33612345678', tags: [], optIn: true }],
+      [{ phone: '+33612345678', name: ['X'] }, { phone: '+33612345678', tags: [], optIn: true }],
       [{ phone: '+33612345678', tags: [' vip ', 'vip', 7, ''] }, { phone: '+33612345678', tags: ['vip', '7'], optIn: true }],
       // Une valeur se lit par sa forme texte et sans ses blancs ; vide ou null, elle est ignorée.
       [{ phone: '+33612345678', fields: { prenom: '   ', age: 42, ville: null } }, { phone: '+33612345678', fields: { age: '42' }, tags: [], optIn: true }],
@@ -444,11 +446,12 @@ describe('l’import répond comme avant', { timeout: 60_000 }, () => {
     await sans.server.close();
   });
 
-  it('les tolérances : l’accord vaut oui sauf false, des étiquettes en texte « a, b », une colonne jugée par l’import', async () => {
+  // L'accord d'une autre forme qu'un booléen, toléré ici jusqu'au 2026-12-02, est refusé depuis (B10, livraison 8d) : ses cas
+  // ont quitté ces tolérances pour le bloc « l'accord d'un import est un booléen », plus bas.
+  it('les tolérances : l’accord absent vaut oui, des étiquettes en texte « a, b », une colonne jugée par l’import', async () => {
     const cas: Array<[Record<string, unknown>, unknown]> = [
       [{ csv: CSV }, ['import_csv_coche', 'opted_in', [], 2]],
-      [{ csv: CSV, optIn: 'false' }, ['import_csv_coche', 'opted_in', [], 2]],
-      [{ csv: CSV, optIn: null, tags: ' a, b ,a,, ' }, ['import_csv_coche', 'opted_in', ['a', 'b'], 2]],
+      [{ csv: CSV, tags: ' a, b ,a,, ' }, ['import_csv_coche', 'opted_in', ['a', 'b'], 2]],
       [{ csv: CSV, tags: 5 }, ['import_csv_coche', 'opted_in', [], 2]],
       [{ csv: CSV, tags: [' vip ', 'vip', 7, ''] }, ['import_csv_coche', 'opted_in', ['vip', '7'], 2]],
       // Une colonne qui n'a pas sa forme est écartée par l'import, comme une cible inconnue : le fichier passe.
@@ -651,24 +654,29 @@ describe('🔴 chaque schéma confronté, valeur par valeur, à la lecture d’a
     }
   });
 
-  it('la création d’un contact : seul un numéro vide se refuse, et chaque champ se lit comme avant', () => {
+  it('la création d’un contact : un numéro vide se refuse, chaque champ se lit comme avant ; l’accord, un booléen ou rien (relecture de la 8d)', () => {
     for (const v of VALEURS) {
       for (const w of VALEURS) {
-        const lu = saisieDeContact.safeParse({ phone: v, name: w, bsuid: w, optIn: w, fields: w, tags: w });
+        const corps = { phone: v, name: w, bsuid: w, fields: w, tags: w };
+        const lu = saisieDeContact.safeParse(corps);
         const deux = `${quoi(v)}, ${quoi(w)}`;
         expect(lu.success, `phone ${deux}`).toBe(nonEmpty(v));
+        // La règle d'avant de l'accord (« oui sauf false ») a changé de sens : seul un booléen, ou rien, se lit.
+        const avecAccord = saisieDeContact.safeParse({ ...corps, optIn: w });
+        expect(avecAccord.success, `optIn ${deux}`).toBe(nonEmpty(v) && (w === undefined || typeof w === 'boolean'));
+        if (avecAccord.success) expect(avecAccord.data.optIn, `optIn ${deux}`).toBe(w !== false);
         if (!lu.success) continue;
         expect(lu.data.phone, deux).toBe((v as string).trim());
         expect(lu.data.name, `name ${deux}`).toBe(typeof w === 'string' && w.trim() !== '' ? w.trim().slice(0, 120) : undefined);
         expect(lu.data.bsuid, `bsuid ${deux}`).toBe(typeof w === 'string' && w.trim() !== '' ? w.trim().slice(0, 200) : undefined);
-        expect(lu.data.optIn, `optIn ${deux}`).toBe(w !== false);
+        expect(lu.data.optIn, `optIn absent ${deux}`).toBe(true);
         expect(lu.data.fields, `fields ${deux}`).toEqual(w && typeof w === 'object' && !Array.isArray(w) ? w : {});
         expect(lu.data.tags, `tags ${deux}`).toEqual(Array.isArray(w) ? w : []);
       }
     }
   });
 
-  it('l’import : les étiquettes, le mapping et l’accord lus comme avant', () => {
+  it('l’import : les étiquettes et le mapping lus comme avant ; l’accord, un booléen ou rien (B10, livraison 8d)', () => {
     const s = saisieImportCsv.shape;
     for (const v of VALEURS) {
       const tags = Array.isArray(v) ? v.map(String) : typeof v === 'string' ? v.split(',') : [];
@@ -676,7 +684,10 @@ describe('🔴 chaque schéma confronté, valeur par valeur, à la lecture d’a
       // « mapping fourni mais malformé (sans `columns` objet) -> 400 ».
       const colonnes = (v as { columns?: unknown } | null | undefined)?.columns;
       expect(s.mapping.safeParse(v).success, `mapping ${quoi(v)}`).toBe(v === undefined || (typeof colonnes === 'object' && colonnes !== null && !Array.isArray(colonnes)));
-      expect(s.optIn.safeParse(v).data, `optIn ${quoi(v)}`).toBe(v !== false);
+      // La règle d'avant (« oui sauf false ») a changé de sens le 2026-12-02 : seul un booléen, ou rien, se lit.
+      const accord = s.optIn.safeParse(v);
+      expect(accord.success, `optIn ${quoi(v)}`).toBe(v === undefined || typeof v === 'boolean');
+      if (accord.success) expect(accord.data, `optIn ${quoi(v)}`).toBe(v !== false);
     }
   });
 
@@ -725,5 +736,102 @@ describe('🔴 chaque schéma confronté, valeur par valeur, à la lecture d’a
       if (lu.data.type === 'set_field') expect([lu.data.key, lu.data.value], quoi(a)).toEqual([(brute.key as string).trim(), brute.value]);
       if (lu.data.type === 'set_optin') expect(lu.data.value, quoi(a)).toBe(brute.value);
     }
+  });
+});
+
+// ----- La livraison 8d (B10, décision de Julien du 2026-12-02) : l'accord d'un import est un booléen. Ces cas sont rouges sur
+// le code d'avant, qui prenait un accord d'une autre forme (`"false"`, `null`, `0`) pour un oui, avec la case qui lève les STOP
+// du fichier. -----
+
+describe('🔴 l’accord d’un import est un booléen (B10, livraison 8d)', { timeout: 60_000 }, () => {
+  const ACCORD_INVALIDE = { statut: 400, corps: { error: 'optIn invalide (booléen true ou false, ou absent)' } };
+
+  it('un accord donné sous une autre forme est refusé en 400 avec sa phrase, et rien n’est écrit', async () => {
+    const { server, releve } = importation();
+    for (const optIn of ['false', 'true', null, 0, 1, '', [], {}, [false]]) {
+      expect(await appel(server, 'POST', '/contacts/import', { csv: CSV, optIn }), JSON.stringify(optIn)).toEqual(ACCORD_INVALIDE);
+    }
+    expect(releve.lots).toEqual([]);
+    await server.close();
+  });
+
+  it('absent, il vaut oui et donne la case de l’écran ; un booléen, comme avant', async () => {
+    const cas: Array<[Record<string, unknown>, unknown]> = [
+      [{ csv: CSV }, ['import_csv_coche', 'opted_in']],
+      [{ csv: CSV, optIn: true }, ['import_csv_coche', 'opted_in']],
+      [{ csv: CSV, optIn: false }, ['import', 'unknown']],
+    ];
+    for (const [corps, attendu] of cas) {
+      const { server, releve } = importation();
+      expect((await appel(server, 'POST', '/contacts/import', corps)).statut, JSON.stringify(corps)).toBe(200);
+      expect([releve.lots[0]?.autorite, releve.lots[0]?.optInStatus], JSON.stringify(corps)).toEqual(attendu);
+      await server.close();
+    }
+  });
+
+  it('🔴 refusé à sa place : après le CSV, la conversion des étiquettes et le mapping, toujours avant d’écrire', async () => {
+    const { server, releve } = importation();
+    const cas: Array<[unknown, unknown]> = [
+      [{ csv: '  ', optIn: 'false' }, { statut: 400, corps: { error: 'csv requis (texte brut)' } }],
+      [{ csv: CSV, tags: [QUI_LEVE], optIn: 'false' }, OPAQUE],
+      [{ csv: CSV, mapping: null, optIn: 'false' }, { statut: 400, corps: { error: 'mapping invalide (columns requis)' } }],
+      [{ csv: CSV, mapping: MAPPING, tags: ['vip'], optIn: 'false' }, ACCORD_INVALIDE],
+    ];
+    for (const [corps, reponse] of cas) expect(await appel(server, 'POST', '/contacts/import', corps), JSON.stringify(corps)).toEqual(reponse);
+    expect(releve.lots).toEqual([]);
+    await server.close();
+  });
+
+  it('🔴 la route ne donne la case qui lève les STOP que sur un accord LU : son verdict, jamais la valeur du corps', async () => {
+    // Un espion fait refuser l'accord à la lecture de la route, puis l'accepter à celle de l'import : la case ne peut venir
+    // que du verdict de la route, qui ne la donne pas.
+    const { server, releve } = importation();
+    const espion = vi.spyOn(saisieImportCsv.shape.optIn as { safeParse: (v: unknown) => unknown }, 'safeParse')
+      .mockReturnValueOnce({ success: false, error: new Error('refusé') })
+      .mockReturnValueOnce({ success: true, data: true });
+    expect((await appel(server, 'POST', '/contacts/import', { csv: CSV, optIn: true })).statut).toBe(200);
+    expect(espion).toHaveBeenCalledTimes(2);
+    expect([releve.lots[0]?.autorite, releve.lots[0]?.optInStatus]).toEqual(['import', 'opted_in']);
+    await server.close();
+  });
+});
+
+// ----- La relecture de la 8d (2026-12-02) : la même décision pour la création d'un contact à la main, route sœur de
+// l'import, où `"false"`, `"true"`, `null`, `0`, `1` ou `""` valaient oui et écrivaient `opted_in`. Rouges sur le code
+// d'avant la relecture. -----
+
+describe('🔴 l’accord d’un contact créé à la main est un booléen (relecture de la 8d)', () => {
+  const ACCORD_INVALIDE = { statut: 400, corps: { error: 'optIn invalide (booléen true ou false, ou absent)' } };
+
+  it('un accord donné sous une autre forme est refusé en 400, avec la phrase de l’import, et rien n’est créé', async () => {
+    const { server, releve } = contacts();
+    for (const optIn of ['false', 'true', null, 0, 1, '', [], {}, [false]]) {
+      expect(await appel(server, 'POST', '/contacts', { phone: '+33612345678', optIn }), JSON.stringify(optIn)).toEqual(ACCORD_INVALIDE);
+    }
+    expect(releve.crees).toEqual([]);
+    expect(releve.traces).toEqual([]);
+    await server.close();
+  });
+
+  it('absent, il vaut oui ; un booléen, comme avant', async () => {
+    const { server, releve } = contacts();
+    for (const corps of [{ phone: '+33612345678' }, { phone: '+33612345678', optIn: true }, { phone: '+33612345678', optIn: false }]) {
+      expect((await appel(server, 'POST', '/contacts', corps)).statut, JSON.stringify(corps)).toBe(201);
+    }
+    expect(releve.crees.map((c) => c.optIn)).toEqual([true, true, false]);
+    await server.close();
+  });
+
+  it('🔴 à sa place : le numéro d’abord, comme avant, puis l’accord, avant les champs', async () => {
+    const { server, releve } = contacts();
+    const cas: Array<[unknown, unknown]> = [
+      [{ phone: '  ', optIn: 'false' }, { statut: 400, corps: { error: 'téléphone requis' } }],
+      [{ optIn: null }, { statut: 400, corps: { error: 'téléphone requis' } }],
+      [{ phone: '+33612345678', fields: { inconnu: 'x' }, optIn: 'false' }, ACCORD_INVALIDE],
+      [{ phone: '+33612345678', fields: { inconnu: QUI_LEVE }, optIn: 0 }, ACCORD_INVALIDE],
+    ];
+    for (const [corps, reponse] of cas) expect(await appel(server, 'POST', '/contacts', corps), JSON.stringify(corps)).toEqual(reponse);
+    expect(releve.crees).toEqual([]);
+    await server.close();
   });
 });

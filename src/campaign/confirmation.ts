@@ -27,6 +27,16 @@ export interface EtatConfirme {
   /** Les destinataires en attente. */
   recipientCount: number;
   status: string;
+  /**
+   * Le débit, en messages par minute au plus (`campaigns.rate_per_minute`) ; `null` : le débit par défaut du serveur. La
+   * page du oui le dit, et le clic le relit (B10, livraison 8d).
+   */
+  ratePerMinute: number | null;
+  /**
+   * Les envois qui échouent sont-ils réessayés : la case de la campagne, ou l'ancien réglage de l'espace pour une campagne
+   * qui ne l'a pas exprimée, la règle même du balayage (`REESSAI_EFFECTIF_SQL`). La page du oui le dit (B10, livraison 8d).
+   */
+  reessayer: boolean;
 }
 
 /**

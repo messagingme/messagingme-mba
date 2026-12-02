@@ -4,11 +4,13 @@ import { ALPHABET_CODE, DUREE_CODE_MS, empreinteCode, empreinteEtat, nouveauCode
 /**
  * LA CONFIRMATION D'UNE CAMPAGNE PRÉPARÉE PAR L'ASSISTANT (plan « Campagnes depuis Claude », tâche 7), sa partie pure.
  * Le code lie le lancement à ce que la personne a VU : toute différence de l'état (modèle, catégorie, date, variables,
- * nombre de destinataires, statut) change l'empreinte, donc le code ne lance plus rien.
+ * nombre de destinataires, statut, et depuis la livraison 8d de B10 le débit et le réessai des échecs) change
+ * l'empreinte, donc le code ne lance plus rien.
  */
 const ETAT: EtatConfirme = {
   templateName: 'retard_livraison', templateLanguage: 'fr', category: 'utility', prevueLe: '2027-10-30T08:00:00.000Z',
   paramMapping: [{ position: 1, source: { type: 'attribute', key: 'name' } }], recipientCount: 38, status: 'draft',
+  ratePerMinute: 60, reessayer: true,
 };
 
 describe('empreinteEtat', () => {
@@ -21,6 +23,7 @@ describe('empreinteEtat', () => {
     const variantes: Array<Partial<EtatConfirme>> = [
       { templateName: 'autre' }, { templateLanguage: 'en' }, { category: 'marketing' }, { prevueLe: null },
       { prevueLe: '2027-10-30T09:00:00.000Z' }, { paramMapping: [] }, { recipientCount: 39 }, { status: 'scheduled' },
+      { ratePerMinute: 30 }, { ratePerMinute: null }, { reessayer: false },
     ];
     for (const v of variantes) expect(empreinteEtat({ ...ETAT, ...v }), JSON.stringify(v)).not.toBe(empreinteEtat(ETAT));
   });

@@ -8,6 +8,21 @@ l'horloge, et si le premier appel tombe juste avant sa fin, le second arrive dan
 2026-12-01 sur `4647a2328`, une fois sur 40 runs). Le corriger en partant juste après un bord de fenêtre (ou une
 fenêtre plus longue), jamais en l'affaiblissant.
 
+## 🟡 Les décisions du 2026-12-02 (B10, livraison 8d) : la relecture (2026-12-02, un rouge corrigé dans le lot)
+
+- 🔴 **À SA RÉPARATION : le réessai d'un 131049 (la limite de Meta) n'a jamais lieu en production.** `src/worker.ts` lit
+  l'heure de Paris avec `Intl.DateTimeFormat('fr-FR', …)`, qui rend « 10 h » : `Number('10 h')` vaut `NaN`, la fenêtre
+  du matin n'est jamais vraie (les tests injectent `isMorningWindow: () => true`). La page du oui et `retry_failures` ne
+  le promettent plus ; la case de la console le promet encore (`web/components/campagne/EtapeCanal.tsx`, « le lendemain
+  matin »). Un lot à part : d'abord une sonde en lecture seule (l'heure lue dans `mba-worker`, le compte des 131049 en
+  attente de relance), puis une borne d'âge, parce que `listRetry131049` (`src/campaign/store.pg.ts`) n'en a aucune et
+  que tout l'arriéré partirait au premier matin (500 par tour) ; puis l'heure lue en nombre (`en-GB`, comme
+  `src/emails-produit/accompagnement.ts`), sortie du câblage et testée ; enfin le texte de la console.
+- `POST /campaigns/:campaignId/run` répond 202 `enqueued` sur une campagne échouée, que le job refuse ensuite (un appel
+  direct seulement : la console et le oui ne l'offrent pas). Un 409, comme le renvoi d'un destinataire.
+- Un 131026 d'une campagne échouée est remis en attente par le balayage et y reste : rien n'en part (le job refuse la
+  campagne), mais la ligne ment sur son état.
+
 ## 🟡 Les sauvegardes du Builder (B10, livraison 8c-5) : la relecture (2026-12-02, aucun rouge)
 
 - La garde des lectures à la main (`LUES_A_LA_MAIN`, `tests/parite-champs.test.ts`) lit les déclarations de la table,
@@ -39,10 +54,6 @@ fenêtre plus longue), jamais en l'affaiblissant.
   `saisieFicheOperateur` dans `src/crm/editer-fiche-operateur.ts`). Il n'est aujourd'hui que lu : une retouche qui y
   écrirait ferait hériter ses champs à la requête suivante, d'un espace à l'autre. Correctif : `.catch(() => ({}))` et
   `.catch(() => [])`, en mettant à jour les passages des mutations de la 8c-3 qui les citent.
-- `POST /contacts/import` : un `optIn` présent qui n'est pas un booléen (`"false"`, `null`, `0`) vaut accord et passe en
-  `import_csv_coche`, qui lève les STOP du fichier (tolérance antérieure, épinglée par
-  `tests/corps-par-schema-contacts.test.ts`) ; la console envoie toujours un booléen. Correctif à décider avec Julien :
-  refuser en 400 un `optIn` présent qui n'est pas un booléen.
 
 ## 🟡 Segments enregistrés depuis Claude (B10, livraison 7g-5) : la relecture (2026-12-01, un rouge corrigé dans le lot)
 
@@ -578,12 +589,6 @@ caractères était coupée après le contrôle d'existence) et l'essentiel des s
 
 Le rouge (un renvoi relançait une campagne en brouillon, programmée ou échouée, qui envoyait alors toute sa file
 d'attente ; le bouton de la console compris) et six jaunes sont corrigés avant le push. Reste :
-- 🔴 **Les relances automatiques ont la même exposition, hors de ce lot** : la relance du lendemain (131049, 131026) remet
-  des destinataires en attente et enfile un run de leur campagne, que `campaignRunJob` exécute dans tout statut sauf la
-  pause et l'arrêt d'une campagne au fil de l'eau. Une campagne échouée (son numéro déconnecté, puis reconnecté) enverrait
-  alors toute son attente. Correction proposée : `campaignRunJob` refuse aussi `failed` (« elles ne partiront plus jamais
-  de ce numéro », `src/account/deconnexion-numero.pg.ts`), après avoir vérifié qu'aucun chemin légitime n'enfile le run
-  d'une campagne échouée.
 - **`list_campaigns` borne après la lecture** : le store relit toutes les campagnes de l'espace et leurs compteurs à
   chaque appel ; un `limit` dans le SQL.
 - **`get_campaign` ne pagine pas ses échecs** : au-delà de 100 (ou des 500 lignes que lit le détail), Claude ne les voit

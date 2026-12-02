@@ -54,7 +54,8 @@ const C1 = '55555555-5555-4555-8555-555555555551';
 const C2 = '55555555-5555-4555-8555-555555555552';
 const C3 = '55555555-5555-4555-8555-555555555553';
 const brouillon = (o: Partial<EtatConfirme> = {}): EtatConfirme => ({
-  templateName: 'promo_noel', templateLanguage: 'fr', category: 'marketing', prevueLe: null, paramMapping: [], recipientCount: 12, status: 'draft', ...o,
+  templateName: 'promo_noel', templateLanguage: 'fr', category: 'marketing', prevueLe: null, paramMapping: [], recipientCount: 12, status: 'draft',
+  ratePerMinute: 60, reessayer: true, ...o,
 });
 
 function monterEnvois(o: { offre?: 'base' | 'pro' } = {}) {
@@ -272,6 +273,70 @@ describe('le oui d’une campagne (CSM, B8)', () => {
     expect(await proposer(m.deps, T, CSM, [{ type: 'campagne', campagne: CAMPAGNE }, { type: 'publier', scenario: WF }]))
       .toMatchObject({ ok: false, statut: 400 });
     expect(await proposer(m.deps, AUTRE, CSM, [{ type: 'campagne', campagne: CAMPAGNE }])).toMatchObject({ ok: false, statut: 404 });
+  });
+});
+
+/**
+ * LE DÉBIT ET LE RÉESSAI DES ÉCHECS D'UNE CAMPAGNE (B10, livraison 8d, décision de Julien du 2026-12-02) : la page qui lance
+ * les dit, et le clic les relit avec le reste de ce qu'elle a montré.
+ */
+describe('le oui d’une campagne dit son débit et son réessai (B10, livraison 8d)', () => {
+  const recap = async (m: ReturnType<typeof monterEnvois>): Promise<string[]> => {
+    const r = await proposer(m.deps, T, CSM, [{ type: 'campagne', campagne: CAMPAGNE }]);
+    if (!r.ok) throw new Error(`refusée : ${r.erreur}`);
+    return r.valeur.recapitulatif;
+  };
+
+  it('🔴 un lancement, maintenant ou à sa date : le débit, puis le réessai des échecs', async () => {
+    const m = monterEnvois();
+    m.campagnes.set(CAMPAGNE, brouillon());
+    expect(await recap(m)).toEqual([
+      'La campagne envoie le modèle « promo_noel » (fr, marketing) à 12 contacts, dès votre clic. Un message parti ne se rattrape pas.',
+      'Elle part à 60 messages par minute au plus.',
+      // Ce qui se fait, et rien d'autre (relecture de la 8d) : la relance d'une limite de Meta (131049) ne part jamais.
+      'Un envoi vers un numéro non délivrable est réessayé une fois ; s’il échoue encore, le numéro est marqué injoignable.',
+    ]);
+    m.campagnes.set(CAMPAGNE, brouillon({ ratePerMinute: 1, reessayer: false, prevueLe: new Date(m.horloge.now + 3_600_000).toISOString() }));
+    expect((await recap(m)).slice(1)).toEqual(['Elle part à 1 message par minute au plus.', 'Un envoi qui échoue n’est pas réessayé.']);
+    // Le débit du serveur, qu'une campagne préparée par Claude ne laisse plus : la page ne dit pas de nombre.
+    m.campagnes.set(CAMPAGNE, brouillon({ ratePerMinute: null }));
+    expect((await recap(m))[1]).toBe('Elle part au débit par défaut des campagnes.');
+  });
+
+  it('la reprise d’une campagne en pause ne les redit pas : ce sont ceux de sa préparation', async () => {
+    const m = monterEnvois();
+    m.campagnes.set(CAMPAGNE, brouillon({ status: 'paused', ratePerMinute: 20, reessayer: false }));
+    const lignes = (await recap(m)).join('\n');
+    expect(lignes).toContain('en pause, reprend');
+    expect(lignes).not.toMatch(/par minute|réessayé/);
+  });
+
+  it('🔴 le débit ou le réessai changé depuis le bouton : le clic est refusé, rien ne part', async () => {
+    for (const change of [{ ratePerMinute: 30 }, { ratePerMinute: null }, { reessayer: false }]) {
+      const m = monterEnvois();
+      m.campagnes.set(CAMPAGNE, brouillon());
+      const id = await proposeeCampagne(m);
+      m.campagnes.set(CAMPAGNE, brouillon(change));
+      expect(await accepter(m.deps, T, id, ADMIN), JSON.stringify(change)).toMatchObject({ ok: false, statut: 409, details: { code: 'modifiee' } });
+    }
+    expect(lancements.appels).toEqual([]);
+  });
+
+  it('🔴 une exécution coupée avant le lancement, reprise après un changement du débit : rien n’est lancé', async () => {
+    const m = monterEnvois();
+    m.campagnes.set(CAMPAGNE, brouillon());
+    const id = await proposeeCampagne(m);
+    // Le relevé du clic lit l'état, puis l'exécution le relit : cette seconde lecture tombe en panne une fois.
+    const repo = (m.deps.envois as unknown as { campagnes: { repo: { etatPourConfirmation: (t: string, c: string) => Promise<EtatConfirme | null> } } }).campagnes.repo;
+    const lire = repo.etatPourConfirmation;
+    let lectures = 0;
+    repo.etatPourConfirmation = async (t, c) => { lectures += 1; if (lectures === 2) throw new Error('base en panne'); return lire(t, c); };
+    const coupee = await accepter(m.deps, T, id, ADMIN);
+    expect(coupee.ok && coupee.valeur.etat).toBe('interrompue');
+    m.campagnes.set(CAMPAGNE, brouillon({ ratePerMinute: 80 }));
+    const v = await reprendre(m.deps, T, id);
+    expect(lancements.appels).toEqual([]);
+    expect(v.ok && v.valeur).toMatchObject({ etat: 'echouee', actions: [{ resultat: { ok: false, code: 'modifiee' } }] });
   });
 });
 

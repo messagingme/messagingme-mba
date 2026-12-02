@@ -13,6 +13,7 @@ import { gardeEtendue } from '../auth/middleware';
 import type { Guard, PreHandler } from '../auth/middleware';
 import { espaceVerifie, nonEmpty } from './scope';
 import { objetOuNull } from '../webhooks/json';
+import { ACCORD_INVALIDE } from './contacts';
 import { buildContactFilters, normalizeFieldFilters } from '../crm/contact-filters';
 import { ACTIVITE_COMPLETE_DEPUIS, REPONSES_COMPLETES_DEPUIS, type SuiviSegments } from '../crm/segments';
 import {
@@ -186,9 +187,13 @@ export const corpsApercuImport = z.object({ csv: texteCsv() });
  * LA SAISIE D'UN IMPORT (B10, livraison 8c-3), exportée pour la parité des champs : le corps de `POST .../contacts/import`,
  * et ce que donne `import_contacts`. Le CSV, puis ses étiquettes (une liste, ou un texte « a, b » coupé aux virgules,
  * nettoyées comme toute pose ; autre chose n'en pose aucune), puis son mapping (facultatif : celui des en-têtes ; donné,
- * il porte un objet `columns`, dont chaque colonne est jugée par l'import, comme avant), et l'accord, qui vaut oui sauf
- * `false` (la case pré-cochée de l'écran). `importerCsv` les lit dans cet ordre, un à un : un refus du CSV passe devant
- * une conversion d'étiquette qui lèverait, et celle-ci devant le refus du mapping, comme dans la lecture d'avant.
+ * il porte un objet `columns`, dont chaque colonne est jugée par l'import, comme avant), et l'accord : absent, il vaut oui
+ * (la case pré-cochée de l'écran) ; donné, un booléen et rien d'autre. `importerCsv` les lit dans cet ordre, un à un : un
+ * refus du CSV passe devant une conversion d'étiquette qui lèverait, celle-ci devant le refus du mapping, et celui-ci
+ * devant le refus de l'accord.
+ * 🔴 L'ACCORD EST UN BOOLÉEN (B10, livraison 8d, décision de Julien du 2026-12-02) : `"false"`, `null` ou `0` valaient
+ * accord, et la route en faisait `import_csv_coche`, qui lève les STOP du fichier. Ils sont refusés, avec la phrase de la
+ * création d'un contact à la main (`ACCORD_INVALIDE`, `src/http/contacts.ts`).
  */
 export const saisieImportCsv = z.object({
   csv: texteCsv(),
@@ -196,7 +201,7 @@ export const saisieImportCsv = z.object({
     Array.isArray(tags) ? tags.map(String) : typeof tags === 'string' ? tags.split(',') : [], 50,
   )),
   mapping: z.object({ columns: z.record(z.string(), z.unknown()) }).optional(),
-  optIn: z.boolean().optional().catch(undefined).transform((accord) => accord !== false),
+  optIn: z.boolean().optional().transform((accord) => accord !== false),
 });
 
 
@@ -237,7 +242,10 @@ export async function importerCsv(
   // mapping fourni mais malformé (sans `columns` objet) -> 400, sinon Object.entries lèverait une 500.
   const donne = s.mapping.safeParse(b.mapping);
   if (!donne.success) return { ok: false, statut: 400, corps: { error: 'mapping invalide (columns requis)' } };
-  const optIn = s.optIn.safeParse(b.optIn).data ?? true;
+  // L'accord, un booléen ou rien (B10, livraison 8d) : refusé avant toute écriture, après les refus d'avant.
+  const accord = s.optIn.safeParse(b.optIn);
+  if (!accord.success) return { ok: false, statut: 400, corps: { error: ACCORD_INVALIDE } };
+  const optIn = accord.data;
   const parsed = await parseCsvHorsBoucle(csv.data);
   // Chaque colonne est jugée par l'import, comme avant (une cible inconnue l'écarte) : le schéma n'en lit que l'objet.
   const mapping = (donne.data as ColumnMapping | undefined) ?? mappingFromHeaders(parsed.headers);
@@ -400,11 +408,13 @@ export function registerImport(app: FastifyInstance, deps: ImportRouteDeps, gard
     const corps = objetOuNull(req.body) ?? {};
     // 🔴 Opt-in par défaut, aligné sur l'écran d'import (case pré-cochée) : un appel qui omet le champ chargerait
     // sinon une liste que le garde-fou de campagne écarte du marketing, sans rien signaler. Lu par le MÊME schéma
-    // qu'`importerCsv`, qui le relit pour l'import : les deux lectures ne peuvent pas diverger.
-    const optIn = saisieImportCsv.shape.optIn.safeParse(corps.optIn).data !== false;
+    // qu'`importerCsv`, qui le relit pour l'import : les deux lectures ne peuvent pas diverger. Seul un accord lu (un
+    // booléen, ou rien) donne la case : un accord d'une autre forme, qu'`importerCsv` refuse avant d'écrire, ne la
+    // donnerait pas non plus (B10, livraison 8d).
+    const accord = saisieImportCsv.shape.optIn.safeParse(corps.optIn);
     // 🔴 La case cochée réabonne aussi qui a dit STOP : c'est le seul import qui le peut, parce que l'opérateur le
     // demande. HubSpot, le webhook entrant, la création à la main et l'outil de Claude gardent le STOP.
-    const r = await importerCsv(deps, espaceVerifie(req), corps, optIn ? 'import_csv_coche' : 'import', req);
+    const r = await importerCsv(deps, espaceVerifie(req), corps, accord.success && accord.data ? 'import_csv_coche' : 'import', req);
     return r.ok ? reply.code(200).send(r.valeur) : reply.code(r.statut).send(r.corps);
   });
 }

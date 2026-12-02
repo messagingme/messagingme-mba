@@ -569,6 +569,14 @@ toute expiration atteignant 24 h par un assert strict.
 son webhook cesserait de la nourrir et plus aucun lead ne serait contacté, sans le moindre signal. Son seul
 point final est `POST /campaigns/:id/stop`.
 
+🔴 **Une campagne ÉCHOUÉE ne repart jamais** (relecture de la livraison 8d de B10). « Déconnecter le numéro », son seul
+écrivain (`CAMPAGNE_A_ARRETER_SQL`, `src/account/deconnexion-numero.pg.ts`), l'arrête pour de bon avec son attente, et
+`campaignRunJob` refuse de la démarrer, comme une pause (son rapport le dit : `campagne échouée`). La relance
+automatique des échecs (131026, 131049, la bascule d'étage) ne lit pas le statut de la campagne, ni la relance d'un run
+par lui-même : sans ce refus, leur run la remettait en `running` et envoyait toute l'attente. Aucun enfileur ne la
+relance légitimement : la console n'offre « Lancer » qu'à un brouillon ou une pause, le oui et le renvoi la refusent, et
+les balayages des campagnes programmées, en pause, gelées ou au fil de l'eau ne prennent pas ce statut.
+
 ### 4.3 Un scénario s'exécute
 
 `walk(graph, startNodeId, ctx?, opts?)` est **PUR** : aucune IO. Il rend les actions à jouer et un état de
@@ -8097,10 +8105,18 @@ Ajouté par le lot 4 de l'API publique :
    retire (`remove_tags`, B10, livraison 7g-4), l'un des deux au moins, jamais la même étiquette dans les deux. `prepare_campaign` lit le
    modèle chez Meta comme `POST /v1/sends` (`modeleEnvoyable`, `src/api/modele-envoi.ts` ; la catégorie est celle de
    Meta, jamais choisie par l'assistant), puis appelle `preparerCampagne` et `createCampaignWithRecipients` sur le MÊME
-   objet que la route (`depsCampagnes`, `src/index.ts`) ; la date choisie se range sur le brouillon (`prevue_le`)
+   objet que la route (`depsCampagnes`, `src/index.ts`), avec le débit et le réessai de l'assistant de la console par
+   défaut (60 messages par minute, réessai coché : `DEBIT_*_CAMPAGNE`, égaux à ceux de `web/lib/campagne-chaine.ts` par
+   un test), toujours passés, donc toujours portés par la campagne (`reessai_par_campagne`), et le rattrapage à toute
+   heure (`rattrapageHorsHoraires: true`, la valeur de l'assistant heures ouvrées décochées, la seule compatible avec
+   une campagne qui ne se borne jamais aux heures ouvrées) ; le récapitulatif d'un lancement dit le débit et le réessai,
+   pas celui d'une reprise ; la date choisie se range sur le brouillon (`prevue_le`)
    sans le programmer. Aucun code n'est plus délivré (B8, lot 1 du CSM virtuel) : `prepare_campaign` prépare un oui
    (`mises_en_ligne`, action `campagne`, `src/mise-en-ligne/envois.ts`) qui garde l'état RELU en base
-   (`etatPourConfirmation` : modèle, catégorie, date, variables, destinataires en attente, statut) ; le clic d'un admin
+   (`etatPourConfirmation` : modèle, catégorie, date, variables, destinataires en attente, statut, et depuis la
+   livraison 8d de B10 le débit et le réessai des échecs ; ce dernier lu par la règle même du balayage de relance,
+   `REESSAI_EFFECTIF_SQL` dans `src/campaign/store.pg.ts` : la case de la campagne, sinon l'ancien réglage de son
+   espace) ; le clic d'un admin
    le relit, refuse ce qui a changé, puis appelle `lancerCampagne` (`src/campaign/lancement.ts`), la fonction du bouton
    « Lancer » : un brouillon daté est PROGRAMMÉ à sa date, une campagne en pause reprend tout de suite. `launch_campaign`
    prend l'identifiant du oui, rend ce que le clic a fait et reprend une exécution coupée : une campagne qui n'est plus
@@ -8122,11 +8138,15 @@ Ajouté par le lot 4 de l'API publique :
    passe par les fonctions que les routes appellent désormais aussi : `modifierChamp` et `supprimerChamp`
    (`src/http/fields.ts` ; la suppression n'efface que la définition, les valeurs restent dans `contacts.fields`),
    `renommerEtiquette` et `supprimerEtiquette` (`src/http/tags.ts`), `creerContactALaMain` (`src/http/contacts.ts` :
-   validation des champs contre l'espace, opt-in par défaut pour l'écran, que l'outil exige au contraire (`opt_in`),
+   validation des champs contre l'espace, opt-in par défaut pour l'écran, que l'outil exige au contraire (`opt_in`), un
+   accord donné devant être un booléen (sinon 400 après le numéro, avec la phrase de l'import, `ACCORD_INVALIDE`, depuis
+   la relecture de la livraison 8d de B10),
    l'upsert de la console `creerUnContactALaMain` partagé dans `src/index.ts`, limite de contacts, ligne
    `contact.created`) ; les outils vivent dans `src/mcp/outils-champs.ts` et `src/mcp/outils-fiches.ts`. La livraison 1b
    y ajoute l'import d'un CSV par `apercuImport` et `importerCsv` (`src/http/import.ts` : la route garde sa case,
-   `import_csv_coche` qui lève un STOP, quand l'outil passe toujours `import` ; 🔴 avant d'écrire, l'outil calcule par
+   `import_csv_coche` qui lève un STOP, donnée seulement par un accord lu, un booléen ou rien, un accord d'une autre
+   forme étant refusé en 400 par `importerCsv` depuis la livraison 8d de B10, quand l'outil passe toujours `import` ; 🔴
+   avant d'écrire, l'outil calcule par
    `effacementsDeLImportPour` ce que « le plus ancien laisse sa place » effacerait, et refuse en `conflict` tant que
    `delete_oldest` n'accepte pas ce nombre, comme l'aperçu de la console l'annonce avant sa confirmation), les refus
    possibles par `refusPossibles`

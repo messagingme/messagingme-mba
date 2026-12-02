@@ -19,7 +19,7 @@ const outil = OUTILS.find((o) => o.nom === 'control_campaign')!;
 
 const EN_PAUSE: EtatConfirme = {
   templateName: 'promo_ete', templateLanguage: 'fr', category: 'marketing', prevueLe: '2026-10-20T08:00:00.000Z',
-  paramMapping: [], recipientCount: 2, status: 'paused',
+  paramMapping: [], recipientCount: 2, status: 'paused', ratePerMinute: 60, reessayer: true,
 };
 
 function deps(o: {

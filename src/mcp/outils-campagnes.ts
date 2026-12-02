@@ -1,6 +1,6 @@
 import { ficheOutilMcp } from '../../web/lib/partage/catalogue-mcp';
 import type { AnnotationsMcp, DepsMcp, OutilMcp } from './outils';
-import { RefusOutil, dateAvecFuseau, entierBorne, refusDuCoeur, texteObligatoire, valeurOuRefus } from './saisie';
+import { RefusOutil, booleen, dateAvecFuseau, entierBorne, limiteEntiere, refusDuCoeur, texteObligatoire, valeurOuRefus } from './saisie';
 import { CHAMPS_CIBLE_FILTRES, CHAMPS_CIBLE_IDENTIFIANTS, lireCibleMcp } from './cible';
 import { ecriture, LOURDE, personneRequise, plafondCouteux, signataire } from './outils-agent';
 import type { AnalyseEtResume, ContactFilters } from '../crm/contact-store.pg';
@@ -62,6 +62,16 @@ export const NOMS_DU_RECAPITULATIF = 5;
 export const LONGUEUR_MAX_NOM_MODELE = 512;
 export const LONGUEUR_MAX_LANGUE = 15;
 export const LONGUEUR_MAX_NOM_CAMPAGNE = 120;
+/**
+ * LE DÉBIT D'UNE CAMPAGNE DE CLAUDE (B10, livraison 8d, décision de Julien du 2026-12-02) : celui de la jauge de la
+ * console, ses bornes et son défaut (`DEBIT_MIN`, `DEBIT_MAX`, `DEBIT_DEFAUT` de `web/lib/campagne-chaine.ts`, que l'image
+ * de l'API ne copie pas : `tests/mcp-prepare-campaign.test.ts` exige les mêmes valeurs), et non le défaut du serveur
+ * (`CAMPAIGN_DEFAULT_RATE_PER_MINUTE`, 30) : deux campagnes identiques partiraient sinon à deux vitesses selon qui les a
+ * préparées. 80 est la borne de saisie de la route ; le plafond du canal s'applique à l'envoi (`plafondDuCanal`).
+ */
+export const DEBIT_MIN_CAMPAGNE = 1;
+export const DEBIT_MAX_CAMPAGNE = 80;
+export const DEBIT_PAR_DEFAUT_CAMPAGNE = 60;
 
 /** « dimanche 31 octobre 2027 à 10 h », « à 10 h 30 » : l'heure de Paris, telle qu'on la dit. */
 export function dateDeParis(d: Date): string {
@@ -319,12 +329,14 @@ export const OUTILS_CAMPAGNES: OutilMcp[] = [
     description:
       'Prepares a WhatsApp template campaign WITHOUT sending anything: it creates a draft, visible in the console '
       + '(Campaigns), for a target (the criteria of find_contacts, analysis on the Enterprise plan, or a list of contacts or '
-      + 'conversations), an APPROVED template and its variables, now or at a date. The replies go to the workspace\'s '
+      + 'conversations), an APPROVED template and its variables, now or at a date. Like a campaign of the console, it '
+      + `sends at ${DEBIT_PAR_DEFAUT_CAMPAGNE} messages per minute at most and retries the sends that fail, unless rate_per_minute `
+      + 'or retry_failures say otherwise. The replies go to the workspace\'s '
       + 'automatic responder, unless responder picks the Meta Business Agent or one active AI agent for them. Same checks as the console: a '
       + 'marketing template only reaches contacts who opted in, contacts who replied STOP are left out, and the '
       + 'category is the template\'s own at Meta. Returns a summary (targeted, sent, left out and why, five names, the '
-      + 'billable volume) and go_live, the button of its yes: the link of the console page where an administrator of '
-      + 'the workspace clicks its button, which names the effect (send to N contacts, or schedule the sending). NOTHING LEAVES BEFORE THAT '
+      + 'billable volume, the rate and the retry) and go_live, the button of its yes: the link of the console page where an administrator of '
+      + 'the workspace clicks its button, which names the effect (send to N contacts, or schedule the sending) and shows the rate and the retry. NOTHING LEAVES BEFORE THAT '
       + 'CLICK, which Claude cannot give: show the summary, then give the link. After the click, launch_campaign with '
       + 'campaign_id and go_live_id returns what left. To change the target, the template or the date, call '
       + 'prepare_campaign again with replaces: the previous draft is deleted, and its button no longer sends anything. ' + LOURDE,
@@ -354,6 +366,20 @@ export const OUTILS_CAMPAGNES: OutilMcp[] = [
         scheduled_for: {
           type: 'string',
           description: 'ISO 8601 date WITH its time zone, in the future (e.g. 2026-10-21T10:00:00+02:00). Omit to launch as soon as it is confirmed.',
+        },
+        // Le débit et le réessai des échecs de la console (B10, livraison 8d) : la jauge de l'étape 5 et la case de l'étape
+        // Canal, à leurs défauts ; `null` vaut une absence, comme pour `responder`.
+        rate_per_minute: {
+          type: ['integer', 'null'], minimum: DEBIT_MIN_CAMPAGNE, maximum: DEBIT_MAX_CAMPAGNE,
+          description: `Messages sent per minute at most, ${DEBIT_MIN_CAMPAGNE} to ${DEBIT_MAX_CAMPAGNE}, as on the gauge of the console. `
+            + `Omitted or null: ${DEBIT_PAR_DEFAUT_CAMPAGNE}, its default. A lower rate protects the quality rating of the number.`,
+        },
+        retry_failures: {
+          type: 'boolean',
+          // Ne dit que ce qui se fait (relecture de la 8d) : la relance d'un envoi bloqué par une limite de Meta (131049) ne
+          // part jamais aujourd'hui, la fenêtre du matin du worker se lisant mal (`isMorningParis`, `src/worker.ts`).
+          description: 'Retry the sends that fail, as the retry box of the console does: a send to an undeliverable number '
+            + 'is tried once more, and the number is marked unreachable if it fails again. Omitted: true, its default.',
         },
         name: { type: 'string', minLength: 1, maxLength: LONGUEUR_MAX_NOM_CAMPAGNE, description: 'The campaign name in the console. Default: the template name.' },
         phone_number_id: { type: 'string', description: 'Required when the workspace has several WhatsApp numbers (the refusal lists them); otherwise its number.' },
@@ -405,6 +431,13 @@ export const OUTILS_CAMPAGNES: OutilMcp[] = [
       if (prevueLe !== null && prevueLe.getTime() <= Date.now()) throw new RefusOutil('paramètre « scheduled_for » : la date est passée', 'invalid_args');
       const remplace = args.replaces === undefined || args.replaces === null ? null : args.replaces;
       if (remplace !== null && !estUuid(remplace)) throw new RefusOutil('paramètre « replaces » : identifiant de brouillon mal formé', 'invalid_args');
+      // Le débit et le réessai des échecs, ceux de la console par défaut (B10, livraison 8d) : toujours passés à la
+      // préparation, la campagne les porte donc toujours (sa case, jamais l'ancien réglage de l'espace). Un débit hors de
+      // la jauge est refusé, jamais ramené : la page du oui dirait un autre nombre que celui que Claude a annoncé.
+      const debit = args.rate_per_minute === undefined || args.rate_per_minute === null
+        ? DEBIT_PAR_DEFAUT_CAMPAGNE
+        : limiteEntiere(args.rate_per_minute, 'rate_per_minute', DEBIT_MIN_CAMPAGNE, DEBIT_MAX_CAMPAGNE);
+      const reessayer = booleen(args, 'retry_failures') ?? true;
       const fonctions = (await deps.offres.offreDe(tenantId)).droits.fonctions;
       const cible = await lireCibleMcp(args, fonctions, deps, tenantId, { identifiants: true });
 
@@ -440,7 +473,13 @@ export const OUTILS_CAMPAGNES: OutilMcp[] = [
       // La catégorie est celle du modèle chez Meta (spec, choix 4) : l'assistant ne la choisit pas.
       const prepare = await preparerCampagne({
         phoneNumberId: numero.phoneNumberId, name: nom, category: modele.categorie, templateName, templateLanguage, paramMapping,
-        contactTarget: cible,
+        contactTarget: cible, ratePerMinute: debit, reessayer,
+        // 🔴 Le rattrapage à toute heure (relecture de la 8d) : la valeur que l'assistant de la console tire de « heures
+        // ouvrées » décochée (`rattrapageHorsHoraires: !heuresOuvrees`), la seule compatible avec une campagne de Claude,
+        // qui ne se borne jamais aux heures ouvrées. Sans elle, le réessai d'un échec attendait les heures d'ouverture
+        // (celles du serveur quand l'espace n'en a réglé aucune) : des jours, pendant lesquels « Déconnecter le numéro »
+        // pouvait arrêter la campagne, que ce réessai relançait ensuite avec toute son attente.
+        rattrapageHorsHoraires: true,
         ...(repondeur !== undefined ? { devenir: 'mba', repondeur } : {}),
         ...(repondeurAgentId !== undefined ? { repondeurAgentId } : {}),
       }, tenantId, c.route);
@@ -466,7 +505,7 @@ export const OUTILS_CAMPAGNES: OutilMcp[] = [
       // La confirmation n'est plus un code qu'on recopie : elle reste la MARQUE d'un brouillon de l'assistant, que seul
       // `replaces` peut remplacer (0245).
       const pose = etat === null ? null : await c.confirmations.poser(tenantId, cree.campaignId, empreinteEtat(etat));
-      if (pose === null) throw new Error(`prepare_campaign : la campagne ${cree.campaignId} n'a pas pu recevoir sa marque`);
+      if (etat === null || pose === null) throw new Error(`prepare_campaign : la campagne ${cree.campaignId} n'a pas pu recevoir sa marque`);
       // Le oui (B8) : l'état relu en base est gardé, et le clic le relit ; rien ne part avant lui.
       const oui = valeurOuRefus(await proposer(deps.misesEnLigne, tenantId, personneRequise(personne), [{ type: 'campagne', campagne: cree.campaignId }]));
 
@@ -489,6 +528,9 @@ export const OUTILS_CAMPAGNES: OutilMcp[] = [
         // Qui répondra : `null` = le répondeur de l'espace. Ce que la campagne porte, relu dans l'entrée validée.
         responder: prepare.input.repondeur ?? null,
         ...(prepare.input.repondeurAgentId ? { responder_agent_id: prepare.input.repondeurAgentId } : {}),
+        // Le débit et le réessai que la campagne porte, relus en base : ce que la page du oui dit (B10, livraison 8d).
+        rate_per_minute: etat.ratePerMinute,
+        retry_failures: etat.reessayer,
         ...(modelesDuMois ? { monthly_templates: { limit: modelesDuMois.max, remaining: modelesDuMois.reste, needed: modelesDuMois.demandes } } : {}),
         sample: apercu,
         // Un volume, jamais un montant : un prix affiché à côté du bouton qui envoie serait cru (`EtapeRecap.tsx`). Sauf sur la

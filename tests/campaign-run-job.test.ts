@@ -471,6 +471,36 @@ describe('campaignRunJob : campagne en pause', () => {
 });
 
 /**
+ * ÉCHOUÉE (relecture de la 8d de B10). « Déconnecter le numéro » arrête une campagne pour de bon (`failed`), avec son
+ * attente. La relance automatique d'un échec (131026) remet un destinataire en attente et enfile un run sans lire le statut
+ * de la campagne : sans cette garde, ce run la remettait en `running` et envoyait TOUTE l'attente, des jours après l'arrêt.
+ * Le scénario entier, sur une vraie base : `tests/integration/campagne-claude-reessai.integration.test.ts`.
+ */
+describe('campaignRunJob : campagne échouée', () => {
+  it("🔴 refuse de démarrer, n'envoie RIEN de son attente et ne la remet pas en cours", async () => {
+    const sender = new FakeSender();
+    const statuts: string[] = [];
+    const report = await campaignRunJob(
+      { campaignId: 'c1' },
+      deps({
+        repo: {
+          getCampaign: async () => ({ ...campaign, status: 'failed' }),
+        },
+        senderFor: async () => sender,
+        recipients: new FakeRecipients([
+          { id: 'r1', contactId: 'x', toE164: '+33611', resolvedParams: [], status: 'pending' },
+          { id: 'r2', contactId: 'y', toE164: '+33622', resolvedParams: [], status: 'pending' },
+        ]),
+        campaigns: { setStatus: async (_id, s) => { statuts.push(s); } },
+      }),
+    );
+    expect(report).toMatchObject({ sent: 0, paused: false, reason: 'campagne échouée' });
+    expect(sender.calls).toEqual([]);
+    expect(statuts).toEqual([]);
+  });
+});
+
+/**
  * SÉRIALISATION des runs (R1-bis). Le verrou lui-même est du SQL, prouvé dans
  * `tests/integration/stores.integration.test.ts` ; ici on prouve le CÂBLAGE : qui est appelé, avec quoi, et
  * dans quel ordre. Les deux sont nécessaires, aucun ne remplace l'autre.

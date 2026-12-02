@@ -11,6 +11,9 @@ import type { CreateCampaignInput } from '../src/campaign/store.pg';
 import type { BuildContact, BuiltRecipient } from '../src/campaign/build';
 import { REPONDEURS_ETAGE } from '../src/campaign/etages';
 import { SOCLE_FIELDS } from '../web/lib/partage/champs';
+import { DEBIT_MAX_CAMPAGNE, DEBIT_MIN_CAMPAGNE, DEBIT_PAR_DEFAUT_CAMPAGNE } from '../src/mcp/outils-campagnes';
+import { lireVue } from '../src/mise-en-ligne/mise-en-ligne';
+import { DEBIT_DEFAUT, DEBIT_MAX, DEBIT_MIN } from '../web/lib/campagne-chaine';
 
 /**
  * `prepare_campaign` (plan « Campagnes depuis Claude », tâche 7) : la campagne complète NON lancée, par le chemin de la
@@ -62,6 +65,9 @@ function deps(o: {
       etats.set(NEUF, {
         templateName: input.templateName, templateLanguage: input.templateLanguage, category: input.category,
         prevueLe: input.prevueLe ? input.prevueLe.toISOString() : null, paramMapping: input.paramMapping, recipientCount: recipients.length, status: 'draft',
+        // Comme la base (`etatPourConfirmation`) : le débit tel que posé, et le réessai de la campagne quand sa création l'a
+        // exprimé, sinon l'ancien réglage de l'espace, ici éteint.
+        ratePerMinute: input.ratePerMinute ?? null, reessayer: input.reessayer ?? false,
       });
       return { campaignId: NEUF, recipientCount: recipients.length };
     },
@@ -370,5 +376,93 @@ describe('prepare_campaign : qui répond quand un contact répond', () => {
     expect(p.responder?.description).toMatch(/ACTIVE AI agent/);
     expect(p.responder_agent_id?.format).toBe('uuid');
     expect(outil.entree.required).toEqual(['template_name', 'template_language']);
+  });
+});
+
+/**
+ * LE DÉBIT ET LE RÉESSAI DES ÉCHECS DE LA CONSOLE (B10, livraison 8d, décision de Julien du 2026-12-02). Une campagne de
+ * Claude partait au débit par défaut du serveur (30 par minute) et ne réessayait jamais ses échecs (sans `reessayer`, elle
+ * suivait l'ancien réglage de l'espace, éteint et sans écran), là où la console part à 60 et coche le réessai. 🔴 Elle
+ * prend désormais ceux de la console par défaut, les passe à la préparation sous les noms de la route, et la page du oui
+ * les dit.
+ */
+describe('prepare_campaign : le débit et le réessai des échecs de la console', () => {
+  it('🔴 les défauts et les bornes sont ceux de la jauge de la console', () => {
+    expect([DEBIT_MIN_CAMPAGNE, DEBIT_MAX_CAMPAGNE, DEBIT_PAR_DEFAUT_CAMPAGNE]).toEqual([DEBIT_MIN, DEBIT_MAX, DEBIT_DEFAUT]);
+  });
+
+  it('🔴 par défaut, 60 par minute et les échecs réessayés : la préparation les reçoit, le récapitulatif les dit', async () => {
+    for (const args of [BASE, { ...BASE, rate_per_minute: null }]) {
+      const { d, crees } = deps();
+      const r = (await outil.executer(d, T, args, PERSONNE)) as Record<string, unknown>;
+      expect(crees[0], JSON.stringify(args)).toMatchObject({ ratePerMinute: 60, reessayer: true });
+      expect(r, JSON.stringify(args)).toMatchObject({ rate_per_minute: 60, retry_failures: true });
+    }
+  });
+
+  it('un débit et un réessai donnés partent tels quels, aux deux bornes de la jauge', async () => {
+    for (const [debit, reessai] of [[1, false], [80, true], [25, false]] as const) {
+      const { d, crees } = deps();
+      const r = (await outil.executer(d, T, { ...BASE, rate_per_minute: debit, retry_failures: reessai }, PERSONNE)) as Record<string, unknown>;
+      expect(crees[0]).toMatchObject({ ratePerMinute: debit, reessayer: reessai });
+      expect(r).toMatchObject({ rate_per_minute: debit, retry_failures: reessai });
+    }
+  });
+
+  it('🔴 un débit hors de la jauge ou qui n’est pas un entier, un réessai qui n’est pas un booléen : refusés avant toute lecture, rien n’est créé', async () => {
+    for (const args of [
+      { rate_per_minute: 0 }, { rate_per_minute: 81 }, { rate_per_minute: 12.5 }, { rate_per_minute: '60' }, { rate_per_minute: true },
+      { retry_failures: 'false' }, { retry_failures: null }, { retry_failures: 0 }, { retry_failures: 'true' },
+    ]) {
+      const { d, crees, trace } = deps();
+      await expect(outil.executer(d, T, { ...BASE, ...args }, PERSONNE), JSON.stringify(args)).rejects.toMatchObject({ code: 'invalid_args' });
+      expect([crees, trace], JSON.stringify(args)).toEqual([[], []]);
+    }
+  });
+
+  it('le récapitulatif dit ce que la campagne porte, relu en base, pas ce que Claude a demandé', async () => {
+    const { d, etats } = deps();
+    const repo = d.campagnes.route.repo as unknown as { etatPourConfirmation: (t: string, id: string) => Promise<EtatConfirme | null> };
+    const lire = repo.etatPourConfirmation;
+    repo.etatPourConfirmation = async (t, id) => { const e = await lire(t, id); return e && { ...e, ratePerMinute: 42, reessayer: false }; };
+    const r = (await outil.executer(d, T, BASE, PERSONNE)) as Record<string, unknown>;
+    expect(etats.get(NEUF)).toMatchObject({ ratePerMinute: 60, reessayer: true });
+    expect(r).toMatchObject({ rate_per_minute: 42, retry_failures: false });
+  });
+
+  it('🔴 la page du oui dit le débit et le réessai que la campagne porte', async () => {
+    const page = async (args: Record<string, unknown>): Promise<string> => {
+      const { d, oui } = deps();
+      const r = (await outil.executer(d, T, { ...BASE, ...args }, PERSONNE)) as { go_live: { go_live_id: string } };
+      const v = await lireVue(oui.deps, T, r.go_live.go_live_id);
+      return v.ok ? v.valeur.recapitulatif.join('\n') : `refusée : ${v.erreur}`;
+    };
+    const parDefaut = await page({});
+    expect(parDefaut).toContain('Elle part à 60 messages par minute au plus.');
+    // Ce qui se fait, et rien d'autre (relecture de la 8d) : la relance d'une limite de Meta (131049) ne part jamais.
+    expect(parDefaut).toContain('Un envoi vers un numéro non délivrable est réessayé une fois ; s’il échoue encore, le numéro est marqué injoignable.');
+    expect(parDefaut).not.toMatch(/limite de Meta/);
+    const donne = await page({ rate_per_minute: 1, retry_failures: false });
+    expect(donne).toContain('Elle part à 1 message par minute au plus.');
+    expect(donne).toContain('Un envoi qui échoue n’est pas réessayé.');
+  });
+
+  it('le schéma annonce le débit, ses bornes et son défaut, et le réessai, en anglais', () => {
+    const p = outil.entree.properties;
+    expect(p.rate_per_minute).toMatchObject({ type: ['integer', 'null'], minimum: 1, maximum: 80 });
+    expect(p.rate_per_minute?.description).toMatch(/Omitted or null: 60/);
+    expect(p.retry_failures).toMatchObject({ type: 'boolean' });
+    expect(p.retry_failures?.description).toMatch(/a send to an undeliverable number is tried once more, and the number is marked unreachable if it fails again\. Omitted: true/);
+    expect(p.retry_failures?.description).not.toMatch(/limit of Meta/);
+    expect(outil.description).toMatch(/60 messages per minute at most and retries the sends that fail/);
+    expect(outil.entree.required).toEqual(['template_name', 'template_language']);
+  });
+
+  it('🔴 le rattrapage de ses échecs à toute heure, comme la console heures ouvrées décochées : la préparation le reçoit (relecture de la 8d)', async () => {
+    const { d, crees } = deps();
+    await outil.executer(d, T, BASE, PERSONNE);
+    expect(crees[0]).toMatchObject({ rattrapageHorsHoraires: true });
+    // La valeur que la console tire de « heures ouvrées » décochée : une campagne de Claude ne s'y borne jamais.
+    expect(crees[0]).not.toHaveProperty('businessHoursOnly');
   });
 });

@@ -158,7 +158,8 @@ describe('l’import, les listes de conformité et l’histoire d’une fiche de
     const { deps, contacts, consommes } = monter();
     for (const args of [
       { csv: CSV }, // l'accord omis serait déclaré par défaut
-      { csv: CSV, opt_in: 'true' },
+      // Un booléen et rien d'autre, déjà avant que la route ne refuse le reste (B10, livraison 8d) : ni texte, ni null, ni 0.
+      { csv: CSV, opt_in: 'true' }, { csv: CSV, opt_in: 'false' }, { csv: CSV, opt_in: null }, { csv: CSV, opt_in: 0 },
       // Chaque mapping porte un téléphone : sinon son refus masquerait celui qu'on vérifie.
       { csv: CSV, opt_in: true, mapping: [{ header: 'Téléphone', target: 'phone' }, { header: 'Ville', target: 'adresse' }] },
       { csv: CSV, opt_in: true, mapping: [{ header: 'Téléphone', target: 'phone' }, { header: 'Ville', target: 'custom' }] },
