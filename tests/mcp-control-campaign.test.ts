@@ -20,6 +20,8 @@ const outil = OUTILS.find((o) => o.nom === 'control_campaign')!;
 const EN_PAUSE: EtatConfirme = {
   templateName: 'promo_ete', templateLanguage: 'fr', category: 'marketing', prevueLe: '2026-10-20T08:00:00.000Z',
   paramMapping: [], recipientCount: 2, status: 'paused', ratePerMinute: 60, reessayer: true,
+  heuresOuvrees: false, rattrapageHorsHoraires: true, devenir: null, assignation: null, assignationUserId: null, assignationEmail: null,
+  assignationNom: null, repondeur: null, repondeurAgentId: null, repondeurAgentNom: null,
 };
 
 function deps(o: {
@@ -84,7 +86,7 @@ describe('control_campaign : les freins et la reprise (marche arrière, tâche 5
     expect(r).toMatchObject({ campaign_id: ID, status: 'paused', recipients_waiting: 2, pause_reason: 'debit', go_live: { bouton: 'Reprendre l’envoi à 2 contacts' } });
     expect(r).not.toHaveProperty('confirmation_code');
     // Le oui garde l'état en pause relu en base (B8) ; plus aucun code n'est posé.
-    expect((await oui.deps.store.lire(T, r.go_live.go_live_id))!.actions).toEqual([{ type: 'campagne', campagne: ID, nom: expect.any(String), reprise: true, etat: EN_PAUSE, motif: 'debit' }]);
+    expect((await oui.deps.store.lire(T, r.go_live.go_live_id))!.actions).toEqual([{ type: 'campagne', campagne: ID, nom: expect.any(String), reprise: true, etat: EN_PAUSE, motif: 'debit', jusqua: null }]);
     expect(poses).toEqual([]);
     expect(trace).toEqual([]);
   });

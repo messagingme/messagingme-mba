@@ -2380,6 +2380,9 @@ async function main(): Promise<void> {
     repondeur: repondeurDeLaConsole,
     envois: {
       campagnes: depsCampagnes,
+      // Les heures de l'espace, lues comme le moteur les lit (B10, relecture de la 9b) : le MÊME store, passé entier (sa
+      // méthode lit `this`).
+      horaires: settingsStore,
       suppression: depsSuppression,
       // Le consentement en masse (B10, livraison 7g-4) : le MÊME dépôt que l'action en masse de la liste des contacts, passé
       // entier (ses méthodes lisent `this`).

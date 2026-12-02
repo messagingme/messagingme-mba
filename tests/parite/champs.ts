@@ -521,12 +521,15 @@ export const CHAMPS: Readonly<Record<string, Corps>> = {
   // porte pas est absent, avec sa raison. La cible se compare critère par critère (`tests/parite/criteres.ts`) : l'outil
   // prend ceux de find_contacts à plat, que la cible commune (`lireCibleMcp`) traduit en ce `contactTarget`. Le débit et le
   // réessai des échecs, décidés le 2026-12-02 (B10, livraison 8d) : rate_per_minute et retry_failures, aux défauts de la
-  // console (60 par minute, réessai coché), que la page du oui montre.
+  // console (60 par minute, réessai coché), que la page du oui montre. Les heures ouvrées, les réponses à l'équipe et leur
+  // répartition, décidées le même jour (B10, livraison 9b) : business_hours_only, replies_to, assignment et
+  // assignment_member_id, sous les valeurs de la route, que la page du oui montre aussi.
   'POST /campaigns': {
     schema: corpsCampagne,
     noms: {
       paramMapping: 'variables', 'paramMapping[]': 'variables[]', repondeur: 'responder', repondeurAgentId: 'responder_agent_id', contactTarget: '',
       ratePerMinute: 'rate_per_minute', reessayer: 'retry_failures',
+      businessHoursOnly: 'business_hours_only', devenir: 'replies_to', assignation: 'assignment', assignationUserId: 'assignment_member_id',
     },
     absents: {
       category: 'la catégorie est celle du modèle chez Meta (spec de prepare_campaign, choix 4) : l’outil la lit, il ne la choisit pas',
@@ -535,16 +538,14 @@ export const CHAMPS: Readonly<Record<string, Corps>> = {
       rcsMessage: RCS_LOT_7,
       workflowId: 'une campagne qui démarre un scénario pour chaque destinataire (send_scenario_to_contact le fait pour une '
         + `personne, au oui) : ${EN_ATTENTE}`,
-      webhookId: `une campagne au fil de l’eau, que les arrivées d’un webhook entrant alimentent : ${EN_ATTENTE}`,
-      chaine: `la chaîne de repli (un étage RCS ou e-mail après le premier) : le RCS relève du lot 7, l’e-mail ${EN_ATTENTE}`,
-      assignation: `la répartition des réponses dans l’Inbox (une personne, ou à tour de rôle) : ${EN_ATTENTE}`,
-      assignationUserId: `la personne d’une répartition : ${EN_ATTENTE}`,
-      devenir: 'responder pose « le répondeur automatique prend la main » (devenir mba) ; renvoyer les réponses à l’équipe '
-        + `(devenir inbox) : ${EN_ATTENTE}`,
-      businessHoursOnly: `n’envoyer qu’aux heures d’ouverture de l’espace : ${EN_ATTENTE}`,
-      rattrapageHorsHoraires: 'la console le dérive de « heures ouvrées seules » (son contraire) ; prepare_campaign, dont la campagne '
-        + 'ne se borne jamais aux heures ouvrées (businessHoursOnly, ci-dessus), le pose à vrai, comme la console heures ouvrées '
-        + 'décochées (relecture de la 8d) : un réessai à toute heure, sans paramètre à prendre',
+      webhookId: 'une campagne au fil de l’eau, que les arrivées d’un webhook entrant alimentent : elle reste à la console, décision de '
+        + 'Julien du 2026-12-02 (B10, livraison 9b) : rare, et longue à dire sur une page de oui (une campagne sans fin, qui écrit à '
+        + 'chaque contact qui arrive)',
+      chaine: 'la chaîne de repli (un étage RCS ou e-mail après le premier) : elle reste à la console, décision de Julien du '
+        + '2026-12-02 (B10, livraison 9b) : rare, et longue à dire sur une page de oui (un canal, un contenu et un devenir par étage) ; '
+        + 'le RCS relève en outre du lot 7',
+      rattrapageHorsHoraires: 'la console le dérive des heures ouvrées (son contraire, `entreeDeCreation`) ; prepare_campaign aussi, de '
+        + 'business_hours_only, sans paramètre à prendre : jamais un couple que la console n’écrit pas (relecture de la 8d, livraison 9b)',
     },
   },
   // La date d'une campagne programmée se pose à sa préparation (prepare_campaign scheduled_for), que la page du oui montre :

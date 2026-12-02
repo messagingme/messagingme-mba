@@ -5,6 +5,163 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-02 : CSM virtuel, lot I (B10, livraison 9b) : les campagnes de Claude réglées comme la console, heures ouvrées, réponses à l'équipe et leur répartition, dites par la page du oui
+
+Plan : `docs/superpowers/plans/2026-11-26-csm-lot1-i-reste-du-lot.md`, livraison 9, paragraphe « Pour 9b » et sa
+relecture. Les décisions de Julien du 2026-12-02 au soir sur trois réglages que la 8c-4 avait mis en attente d'une
+décision de produit, sur le modèle exact de la 8d (le débit et le réessai). Confiée à un implémenteur dans sa propre
+copie, en parallèle de la 9a (les modèles au format complet) ; relecture, fusion, push et déploiement restent ceux de la
+session qui livre.
+
+**La règle commune.** Chaque réglage est passé à `preparerCampagne` sous le nom de la route, refusé avant toute lecture
+quand il n'a pas la forme annoncée (jamais ramené), montré par la page du oui d'un lancement, immédiat ou daté, porté
+par la garde du clic (`EtatConfirme`) et lu en base par la règle même qui l'applique ; le récapitulatif de l'outil le
+rend, relu en base ; la parité des champs le nomme. 🔴 Sans eux, rien ne change : une campagne de Claude part à toute
+heure, et le répondeur de l'espace prend ses réponses.
+
+**(1) Les heures ouvrées.** `business_hours_only` (omis, faux, le défaut de l'assistant), passé en `businessHoursOnly`
+avec le rattrapage que l'assistant en dérive, son contraire (`rattrapageHorsHoraires: !heuresOuvrees`,
+`entreeDeCreation`, `web/lib/campagne-creation.ts`). Une campagne de Claude porte donc (vrai, faux) ou (faux, vrai),
+jamais un couple que la console n'écrit pas : la relecture de la 8d avait mesuré ce que (faux, faux) coûtait (un réessai
+qui attendait des jours les heures d'ouverture, pendant lesquels « Déconnecter le numéro » arrêtait la campagne, que ce
+réessai relançait), et (vrai, vrai) réessaierait la nuit une campagne bornée au jour. Le rattrapage à toute heure de la
+8d devient le cas « heures ouvrées décochées ». Aux heures ouvrées, le réessai attend les heures d'ouverture, comme
+celui de la console, et une campagne arrêtée par la déconnexion pendant cette attente ne repart plus (`campaignRunJob`
+refuse une campagne échouée, R2 de la 8d). Décision prise seule, à confirmer à la relecture : `business_hours_only` est
+refusé (`conflict`, avant le plafond) dans un espace dont les heures réglées n'ouvrent aucun jour
+(`horairesExploitables`, `src/lib/heures-ouvrees.ts`, la règle de `prochaineOuverture` que le moteur applique) : la
+campagne s'y mettrait en pause pour toujours (aucune échéance, que `reprendreCampagnesDues` exige), ce que l'assistant
+dit au moment où l'on coche (`EtapeCanal`, et `todo.md`, « Cocher « heures ouvrées » sur un espace SANS jour ouvert
+condamne la campagne »), et Claude n'a pas d'écran pour le dire. Les heures se lisent par `deps.agentIa.reglages.get`,
+celle de `get_business_hours`, avec les défauts du serveur quand l'espace n'en a réglé aucune, comme le moteur
+(`horairesEffectifs`) : un espace qui n'a jamais réglé ses heures est accepté. Le clic d'un brouillon aux heures ouvrées
+tient la même décision (la relecture, ci-dessous).
+
+**(2) La répartition des réponses.** `assignment`, « personne » ou « tour_de_role » : les valeurs de la route, désormais
+une constante (`ASSIGNATIONS`, `src/http/preparation-campagne.ts`) que son schéma et l'outil lisent, jamais recopiée ;
+et `assignment_member_id`. Une répartition n'est acceptée qu'avec les réponses à l'équipe (`replies_to` « inbox ») :
+l'assistant ne pose la question que dans ce cas (`assignationProposable`), et seule, elle ferait de la campagne une
+campagne d'avant le devenir (`devenirEffectif` : à l'équipe, sans prendre le fil au répondeur automatique). Un
+identifiant sans « personne », mal formé, ou une valeur hors de la liste sont refusés avant toute lecture. 🔴 La
+personne est un membre de l'espace ni désactivé ni invité en attente, ceux que la liste de l'assistant laisse choisir
+(`EtapeContenu`, et `web/app/campaigns/nouvelle/page.tsx` qui écarte les révoqués), lu par `listerMembres` (la lecture
+de `list_members`, scopée à l'espace du jeton) avant le plafond, sinon `not_found` avec le renvoi à `list_members`. La
+route, elle, ne la juge pas (la clé étrangère de 0134 ne scope pas l'espace : un identifiant d'ailleurs y serait gardé,
+et ses conversations n'iraient à personne, `assignerSiLibre` refusant un membre étranger) ; elle ne change pas, sa liste
+déroulante la garde (le point part au backlog, ci-dessous). « personne » sans personne est refusé par la règle même de
+la route (« il faut la choisir »).
+
+**(3) Les réponses à l'équipe.** `replies_to`, « mba » ou « inbox » (les valeurs de la route, `DEVENIRS`), passé en
+`devenir`. Avec `responder` (« mba » ou « agent ») : `replies_to` omis, rien ne change, `devenir: 'mba'` voyage
+seulement avec un répondeur désigné, comme avant ; « mba », le répondeur automatique prend la main, celui que
+`responder` désigne, sinon celui de l'espace ; « inbox », l'équipe prend le fil à la première réponse, aucun répondeur
+automatique ne répond, la conversation arrive dans l'Inbox, répartie selon `assignment` ; « inbox » avec un répondeur
+est refusé par la règle même de la route (`problemeDeRepondeur` : un répondeur ne se choisit que si le répondeur
+automatique prend la main).
+
+**La page du oui et la garde du clic.** `EtatConfirme` gagne les heures ouvrées, le rattrapage, le devenir et le
+répondeur du premier étage (son agent IA et le nom de celui-ci), la répartition, sa personne, son adresse et son nom.
+`etatPourConfirmation` les lit dans les colonnes que lisent les règles qui les appliquent : `business_hours_only` (le
+moteur), `rattrapage_hors_horaires` (le balayage de relance), le devenir et le répondeur du rang 1 (la réponse d'un
+contact servi au premier étage, `campagneAssignanteDuContact` et `repondeurDeLaReponse`), la répartition de la
+campagne ; l'adresse et le nom de la personne par la condition même de l'affectation, sortie d'`assignerSiLibre` en un
+fragment partagé (`MEMBRE_QUI_RECOIT_SQL`, `src/inbox/assignation-campagne.ts` : un membre de CET espace, non
+désactivé), sans quoi la page pourrait nommer une personne qui ne recevra rien ; et le nom de l'agent IA par une
+jointure scopée à l'espace et aux agents actifs. Le récapitulatif d'un lancement dit, après le débit, les heures (« Elle
+n'envoie que pendant les heures d'ouverture de l'espace (Paramètres) : lancée hors de ces heures, ou interrompue par la
+fermeture, elle attend l'ouverture suivante et reprend seule. », ou « Elle envoie à toute heure, sans attendre les
+heures d'ouverture de l'espace. »), le réessai « pendant les heures d'ouverture de l'espace » quand le rattrapage n'est
+pas à toute heure (la colonne du balayage, pas la case des heures), puis ce que devient une réponse, par
+`devenirEffectif` (sa signature s'élargit à un `Pick` du devenir et de la répartition, les seuls champs qu'elle lit) :
+« Quand un contact répond, la conversation passe à l'équipe : aucun répondeur automatique ne lui répond, et elle arrive
+dans l'Inbox, assignée à « julien@exemple.fr » (Julien) ; une conversation déjà assignée reste à qui la tient. » (ou
+répartie à tour de rôle, ou sans assignation dans « À traiter », ou, la personne ne recevant plus de conversation de
+l'espace, sans assignation), ou l'agent de Meta s'il est allumé, sinon l'équipe, ou l'agent IA que la campagne désigne,
+par son nom (s'il n'est plus actif, la conversation va à l'équipe ; un agent supprimé depuis ne désigne plus rien), ou
+le répondeur de l'espace (Accueil). Aux heures ouvrées, un lancement immédiat part « dès votre clic, pendant les heures
+d'ouverture de l'espace », et le bouton le dit. Un réglage changé depuis le bouton, la personne désactivée ou renommée
+et l'agent IA désactivé compris, rend le clic caduc, et une exécution coupée ne relance rien sur un état changé ; la
+reprise d'une campagne en pause ne les redit pas (ceux de sa préparation, comme la 8d), mais celle d'une pause hors des
+heures d'ouverture dit son échéance. Le récapitulatif de l'outil rend `business_hours_only`, `replies_to` (par
+`devenirEffectif`), `assignment` et, pour « personne », `assignment_member_id`, `assignment_member_email` et
+`assignment_member_name`, relus en base.
+
+**La parité des champs.** `businessHoursOnly`, `devenir`, `assignation` et `assignationUserId` quittent les absents en
+attente de la 8c-4 pour des `noms` (`business_hours_only`, `replies_to`, `assignment`, `assignment_member_id`), aucun
+écart neuf. Le fil de l'eau (`webhookId`) et la chaîne de repli (`chaine`) restent à la console, décision de Julien du
+même soir : rares, et longs à dire sur une page de oui ; leur raison le dit. La campagne de scénario (`workflowId`)
+garde son attente (la 9c). `rattrapageHorsHoraires` reste un absent, dérivé de `business_hours_only`.
+
+**La relecture (2026-12-02) : aucun rouge, huit jaunes, corrigés avant l'intégration**, chacun par un test vu rouge sur
+le code d'avant son correctif et vert après, et par ses mutations (les mutations (R…) remettent le code d'avant). (1) La
+personne était dite par son seul nom, sinon son adresse : deux membres « Julien » se confondaient sur la page, et un nom
+fait de blancs donnait « «  » ». L'adresse et le nom sont lus dans la même jointure scopée (`assignationEmail`,
+`assignationNom`, tous deux portés par la garde) et dits par `quiEst` (l'adresse seule quand le nom est vide) ; le
+récapitulatif de l'outil rend aussi l'adresse. (2) La reprise d'une campagne en pause hors des heures d'ouverture disait
+« aucune reprise automatique n'est possible », quand le moteur la reprend seule à l'ouverture : la garde porte
+l'échéance de la pause (`jusqua`), que la page dit par `messageDePause`, une échéance changée depuis le bouton rend le
+clic caduc, et aux heures ouvrées les contacts en attente reçoivent le message « pendant les heures d'ouverture de
+l'espace », plus « maintenant ». (3) La décision 1 n'était tenue qu'à la préparation : un brouillon aux heures ouvrées,
+dans un espace qui a fermé toutes ses heures entre le bouton et le clic, partait se mettre en pause pour toujours. Le
+clic relit les heures par la lecture même du moteur (`horairesEffectifs` du magasin des réglages, passé entier au oui
+dans `src/index.ts`, une méthode qui lit `this`), dans l'espace du clic et pour ce seul cas, et refuse (409) par la
+phrase de l'outil, sortie dans `src/campaign/pause.ts` (`REFUS_HEURES_SANS_OUVERTURE`). (4) Le répondeur désigné :
+l'agent IA est nommé par une jointure scopée à l'espace et aux agents actifs (`repondeurAgentNom`, porté par la garde) :
+déjà inactif au bouton, la page dit que la conversation va à l'équipe (le repli du démarrage du répondeur) ; désactivé
+ou repassé en brouillon entre le bouton et le clic, il rend le clic caduc. L'agent de Meta se dit « s'il est allumé,
+sinon l'équipe » (le repli de `noterMbaIndisponible`). (5) Aux heures ouvrées, « dès votre clic » devient « dès votre
+clic, pendant les heures d'ouverture de l'espace », et le bouton « Envoyer à N contacts, pendant les heures d'ouverture
+de l'espace ». (6) « aucun répondeur automatique ne lui répond » ajoute « une conversation déjà assignée reste à qui la
+tient » (`assignerSiLibre` n'écrase pas). (7) « Un espace dont les heures réglées n'ouvrent aucun jour » partout où
+« aucune heure d'ouverture » ou « aucun créneau » était écrit (la phrase du refus, la description de
+`business_hours_only`, `features.md`, l'essai réel) : un espace qui n'a jamais réglé ses heures prend celles du serveur,
+qui ouvrent. (8) L'identifiant d'une personne se compare en minuscules (`estUuid` accepte des majuscules), et c'est
+celui de la base qui part à la route. Deux points au backlog (`todo.md`) : `POST /campaigns` ne juge pas la personne
+(l'intégrité d'une campagne créée par un appel direct, aucune fuite), et la règle de la personne qui reçoit recopiée à
+la main dans `setAssigneeByWaId`, un point pris par le lot 3 des groupes de l'Inbox.
+
+**Ce qui reste ouvert.** ⚠️ Au déploiement, un bouton de campagne ou de reprise préparé avant et cliqué après est refusé
+(« ce qui vous a été montré a changé depuis ») : son empreinte n'avait pas ces réglages ; rien ne part, Claude le
+prépare à nouveau. La question de `todo.md` sur un espace sans jour ouvert (le traiter comme toujours ouvert à l'envoi
+initial ?) reste posée pour la console ; Claude, lui, refuse une telle campagne, à la préparation comme au clic.
+
+Preuves : 95 mutations nommées (`mutations-b10m2.mjs`), toutes rouges sur le code final, chaque fichier restauré et
+vérifié par md5 : onze des heures ouvrées (le couple passé, le rattrapage constant ou pris aux heures au lieu de leur
+contraire, le défaut, la forme, l'espace qui n'ouvre aucun jour, les heures lues pour rien, la famille du refus),
+quatorze de la répartition (sans les réponses à l'équipe, hors liste, une personne sans « personne », mal formée, pas
+jugée, désactivée, invitée, lue hors de l'espace du jeton, la famille du refus, la répartition ou la personne non
+passées, la route sans le tour de rôle), quatre des réponses à l'équipe (non passées, un répondeur qui l'emporte, une
+valeur hors liste), cinq du récapitulatif de l'outil, six de la parité, douze de la page (chaque phrase, lancement
+immédiat et daté, le réessai qui lirait la case des heures au lieu de la colonne du balayage, la règle de la réponse
+contournée), neuf de la garde du clic et de l'exécution reprise, sept de l'état relu, trois de la règle partagée de
+l'affectation (la page, et au banc `assignerSiLibre` lui-même), une de l'empreinte ; et vingt-trois de la relecture,
+chacune remettant le code d'avant son correctif ou ôtant sa garde (trois pour la personne dite par son adresse et son
+nom, trois pour la reprise d'une pause hors des heures d'ouverture, cinq pour le refus au clic, cinq pour l'agent IA
+nommé et l'agent de Meta, deux pour « pendant les heures d'ouverture », une pour la conversation déjà assignée, deux
+pour les heures réglées, deux pour l'identifiant en minuscules) ; vingt-deux se jouent sur le banc PGlite. Sur le code
+d'avant la livraison (`mutations-b10m2.mjs --avant`, les neuf fichiers de `src/` touchés remis à leur version de
+l'index, les miens restaurés, md5 vérifié) : rouges, les treize tests neufs de `prepare_campaign`, les onze de la page
+du oui qui disent un réglage (et le test de la 8d dont la liste exacte des lignes s'allonge), la parité des champs, les
+deux tests de l'état relu au banc et les trois du vrai `prepare_campaign` au banc ; verts, comme il se doit, les tests
+de l'empreinte (`canonique` prend tout l'état, quel qu'il soit) et, à l'unitaire, la garde du clic sur un réglage changé
+ou un agent IA désactivé, et l'exécution reprise : le faux magasin de la page y rend déjà ces champs, et c'est le vrai
+magasin qui ne les lisait pas (rouge au banc) ; les mutations qui retirent un réglage de la garde les tiennent. La suite
+racine entière : 1 177 fichiers, 1 175 verts, 20 866 tests verts, 3 ignorés, 3 rouges, tous des délais de 5 s dépassés
+sous la charge (`mcp-agent` deux fois, le plafond des opérations coûteuses, et `mcp-fiches-import`, « un import qui
+effacerait les plus anciens », les mêmes qu'avant la relecture et que dans la mesure de la 8d) ; rejoués seuls, les deux
+fichiers sont verts (72 tests). Les quatorze fichiers de la livraison et de ses voisins y sont verts (290 tests, dont
+`scope-tenant`, qui monte le oui sur ses dépendances inertes, `tests/routes-inertes.ts`). Typecheck et lint de la
+racine, l'auto-attaque (2 478 sondes, aucune trouvaille), la régénération (cas, anglais, plugin, aide, contrat du SDK,
+documentation des outils), qui ne change aucun fichier, et la console (typecheck, lint et ses 20 avertissements d'avant,
+123 fichiers et 1 423 tests verts). Sur le banc PGlite, tous verts : `campagne-claude-reglages` (3 tests),
+`campagne-confirmation` (6), `campagne-claude-reessai` (2) et, pour la règle de l'affectation sortie
+d'`assignerSiLibre`, `campagne-assignation` (9), `conversation-evenements` (31) et `stores` (84). ⚠️ Le banc a été joué
+depuis un dossier à part (`banc-b10m2`, PGlite 0.6.1 et pgvector 0.1.1, la paire du banc rangé dans `docs/prive/banc/`),
+et la copie sur un `npm ci` propre du verrou d'origin (`nm-racine2`) : le 2026-12-02 vers 14 h 47,
+`nm-racine/node_modules` et `pglite-banc/node_modules` avaient été vidés en grande partie (134 paquets sans leurs
+fichiers), sans doute par la suppression d'une copie qui a suivi sa jonction. Aucune migration, aucun fichier de la
+console. L'essai réel suit le déploiement, sur la SANDBOX (le paragraphe du plan).
+
 ## 2026-12-02 : CSM virtuel, lot I (B10, livraison 9a) : les modèles au format complet, et leur durée de validité
 
 Plan : `docs/superpowers/plans/2026-11-26-csm-lot1-i-reste-du-lot.md`, paragraphe « Pour 9a ». Les deux décisions de

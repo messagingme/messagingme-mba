@@ -78,12 +78,22 @@ export interface DecisionDevenir {
  *  - `mba`   : on ne prend rien, le répondeur automatique répond (celui que l'étage désigne, sinon celui de l'espace,
  *    décidé par la remise « personne ne suit ») ;
  *  - `inbox` : on prend le fil et personne ne répond automatiquement, un humain reprend.
+ * Elle ne lit que le devenir et la répartition : la page du oui d'une campagne le dit par elle (B10, livraison 9b).
  */
-export function devenirEffectif(c: CampagneAssignante): DecisionDevenir {
+export function devenirEffectif(c: Pick<CampagneAssignante, 'devenir' | 'assignation'>): DecisionDevenir {
   if (c.devenir !== null) return { devenir: c.devenir, prendreLeFil: c.devenir !== 'mba' };
   // Campagne d'avant ce réglage : on reproduit ce qu'elle faisait, sans jamais toucher au fil.
   return { devenir: c.assignation !== null ? 'inbox' : 'mba', prendreLeFil: false };
 }
+
+/**
+ * « Cette personne reçoit-elle une conversation de cet espace ? » : un membre de l'espace, non désactivé. Une règle, deux
+ * lecteurs : l'affectation (`assignerSiLibre`, `src/inbox/store.pg.ts`) et la page du oui d'une campagne qui la dit
+ * (`etatPourConfirmation`, B10, livraison 9b) ; recopiée, la page pourrait nommer une personne qui ne recevra rien. `u`
+ * est l'alias de `users`, `espace` l'expression de l'espace (un paramètre, ou une colonne) : des constantes du code,
+ * jamais une entrée.
+ */
+export const MEMBRE_QUI_RECOIT_SQL = (u: string, espace: string): string => `${u}.tenant_id = ${espace} and ${u}.disabled_at is null`;
 
 export interface AssignationDeps {
   /**

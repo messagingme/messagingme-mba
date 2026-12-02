@@ -23,6 +23,16 @@ export type MotifDePause =
 export const PAUSES_SANS_REPRISE: ReadonlySet<MotifDePause> = new Set(['numero_delie', 'numero_suspendu', 'credit_whatsapp_epuise', 'ligne_credit_inactive']);
 
 /**
+ * Une campagne aux heures ouvrées dans un espace dont les heures réglées n'ouvrent aucun jour (B10, livraison 9b) : le
+ * moteur la mettrait en pause `hors_horaires` sans échéance (`prochaineOuverture` nulle), donc pour toujours. Un espace qui
+ * n'a jamais réglé ses heures prend celles du serveur, qui ouvrent : il n'est pas concerné. La phrase de son refus, la même
+ * pour `prepare_campaign` et pour le clic de son oui (relecture de la 9b).
+ */
+export const REFUS_HEURES_SANS_OUVERTURE = 'les heures d’ouverture réglées pour cet espace n’ouvrent aucun jour (get_business_hours) : '
+  + 'la campagne se mettrait en pause sans jamais reprendre. Réglez-les (set_business_hours, ou Paramètres dans la console), '
+  + 'ou envoyez à toute heure.';
+
+/**
  * Tous les motifs, tenus par le compilateur. Le CHECK `campaigns_pause_reason_check` doit les porter tous
  * (un test le vérifie) : un motif refusé par la base ferait échouer la mise en pause en pleine campagne.
  */

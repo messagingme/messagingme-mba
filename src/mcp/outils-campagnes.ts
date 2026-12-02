@@ -9,7 +9,7 @@ import { CLES_ACTIVITE, CLES_COMMANDES, CLES_LISANT_LA_REPONSE, CLES_SEGMENT, OP
 import { LONGUEUR_MAX_ETIQUETTE, nettoyerEtiquettes } from '../crm/poser-etiquette';
 import { MAX_TAGS } from '../crm/contact-filters';
 import { estUuid } from '../http/scope';
-import { preparerCampagne, type PreparationCampagneDeps } from '../http/preparation-campagne';
+import { ASSIGNATIONS, preparerCampagne, type PreparationCampagneDeps } from '../http/preparation-campagne';
 import { arreterCampagne, type CampagnesDep } from '../http/campaigns';
 import { createCampaignWithRecipients, type CampaignRepoLike } from '../campaign/create';
 import type { DepsLancement } from '../campaign/lancement';
@@ -18,8 +18,10 @@ import { empreinteEtat, type ConfirmationStore, type EtatConfirme } from '../cam
 import { modeleEnvoyable, numeroDEnvoi, type DepsModeleEnvoyable } from '../api/modele-envoi';
 import { validateParamMapping } from '../crm/template';
 import type { PhoneNumberRow } from '../campaign/store.pg';
-import { PAUSES_SANS_REPRISE, messageDePause, type MotifDePause } from '../campaign/pause';
-import { REPONDEURS_ETAGE } from '../campaign/etages';
+import { PAUSES_SANS_REPRISE, REFUS_HEURES_SANS_OUVERTURE, messageDePause, type MotifDePause } from '../campaign/pause';
+import { DEVENIRS, REPONDEURS_ETAGE } from '../campaign/etages';
+import { devenirEffectif } from '../inbox/assignation-campagne';
+import { horairesExploitables } from '../lib/heures-ouvrees';
 import { LISTES } from './ecran';
 import { lienConversationConsole } from '../lib/lien-conversation';
 import { lireVue, proposer, reprendre, type VueMiseEnLigne } from '../mise-en-ligne/mise-en-ligne';
@@ -331,12 +333,13 @@ export const OUTILS_CAMPAGNES: OutilMcp[] = [
       + '(Campaigns), for a target (the criteria of find_contacts, analysis on the Enterprise plan, or a list of contacts or '
       + 'conversations), an APPROVED template and its variables, now or at a date. Like a campaign of the console, it '
       + `sends at ${DEBIT_PAR_DEFAUT_CAMPAGNE} messages per minute at most and retries the sends that fail, unless rate_per_minute `
-      + 'or retry_failures say otherwise. The replies go to the workspace\'s '
-      + 'automatic responder, unless responder picks the Meta Business Agent or one active AI agent for them. Same checks as the console: a '
+      + 'or retry_failures say otherwise, and it sends at any hour, unless business_hours_only keeps it to the workspace\'s '
+      + 'opening hours. The replies go to the workspace\'s automatic responder, unless responder picks the Meta Business '
+      + 'Agent or one active AI agent for them, or replies_to "inbox" gives them to the team, shared by assignment. Same checks as the console: a '
       + 'marketing template only reaches contacts who opted in, contacts who replied STOP are left out, and the '
       + 'category is the template\'s own at Meta. Returns a summary (targeted, sent, left out and why, five names, the '
-      + 'billable volume, the rate and the retry) and go_live, the button of its yes: the link of the console page where an administrator of '
-      + 'the workspace clicks its button, which names the effect (send to N contacts, or schedule the sending) and shows the rate and the retry. NOTHING LEAVES BEFORE THAT '
+      + 'billable volume, the rate, the retry, the hours, where the replies go) and go_live, the button of its yes: the link of the console page where an administrator of '
+      + 'the workspace clicks its button, which names the effect (send to N contacts, or schedule the sending) and shows these settings. NOTHING LEAVES BEFORE THAT '
       + 'CLICK, which Claude cannot give: show the summary, then give the link. After the click, launch_campaign with '
       + 'campaign_id and go_live_id returns what left. To change the target, the template or the date, call '
       + 'prepare_campaign again with replaces: the previous draft is deleted, and its button no longer sends anything. ' + LOURDE,
@@ -381,6 +384,15 @@ export const OUTILS_CAMPAGNES: OutilMcp[] = [
           description: 'Retry the sends that fail, as the retry box of the console does: a send to an undeliverable number '
             + 'is tried once more, and the number is marked unreachable if it fails again. Omitted: true, its default.',
         },
+        // Les heures ouvrées de l'étape Canal de la console (B10, livraison 9b), à son défaut ; le rattrapage s'en dérive.
+        business_hours_only: {
+          type: 'boolean',
+          description: 'Send only during the workspace\'s opening hours (get_business_hours), as the box of that name in the '
+            + 'console: started outside them, or stopped by the closing time, the campaign waits for the next opening and '
+            + 'resumes by itself; the retry of a failed send waits for the opening hours too. Omitted: false, its default: '
+            + 'it sends, and retries, at any hour. Refused when the opening hours set for the workspace open no day: the '
+            + 'campaign would never leave (hours never set are the server\'s, which do open).',
+        },
         name: { type: 'string', minLength: 1, maxLength: LONGUEUR_MAX_NOM_CAMPAGNE, description: 'The campaign name in the console. Default: the template name.' },
         phone_number_id: { type: 'string', description: 'Required when the workspace has several WhatsApp numbers (the refusal lists them); otherwise its number.' },
         replaces: { type: 'string', format: 'uuid', description: 'A draft prepared here before and never launched: it is deleted once the new one exists.' },
@@ -400,6 +412,26 @@ export const OUTILS_CAMPAGNES: OutilMcp[] = [
         responder_agent_id: {
           type: ['string', 'null'], format: 'uuid',
           description: 'With responder "agent" only: the id of an ACTIVE AI agent of this workspace (list_agents).',
+        },
+        // Les réponses à l'équipe et leur répartition, les questions de l'étape Contenu de la console (B10, livraison 9b),
+        // sous les valeurs que la route accepte (`DEVENIRS`, `ASSIGNATIONS`), jamais recopiées.
+        replies_to: {
+          type: ['string', 'null'], enum: [...DEVENIRS, null],
+          description: 'Where a contact\'s reply to this campaign goes, as the console asks it. Omitted or null (default): the '
+            + 'automatic responder, as "mba". "mba": the automatic responder takes the conversation, the one responder picks, '
+            + 'otherwise the workspace\'s. "inbox": the team takes it: no automatic responder answers the contact, and the '
+            + 'conversation arrives in the Inbox, shared as assignment says; refused with responder.',
+        },
+        assignment: {
+          type: ['string', 'null'], enum: [...ASSIGNATIONS, null],
+          description: 'With replies_to "inbox" only: how the conversations are shared in the team, as the console asks it. '
+            + '"personne": all to one member, assignment_member_id. "tour_de_role": each to the next member of the team, '
+            + 'in turn, when it arrives. Omitted or null (default): to nobody, they wait in "To handle".',
+        },
+        assignment_member_id: {
+          type: ['string', 'null'], format: 'uuid',
+          description: 'With assignment "personne" only: the id of a member of this workspace (list_members), neither '
+            + 'disabled nor with an invitation still pending.',
         },
         ...CHAMPS_CIBLE_FILTRES,
         ...CHAMPS_CIBLE_IDENTIFIANTS,
@@ -438,6 +470,53 @@ export const OUTILS_CAMPAGNES: OutilMcp[] = [
         ? DEBIT_PAR_DEFAUT_CAMPAGNE
         : limiteEntiere(args.rate_per_minute, 'rate_per_minute', DEBIT_MIN_CAMPAGNE, DEBIT_MAX_CAMPAGNE);
       const reessayer = booleen(args, 'retry_failures') ?? true;
+      // Les heures ouvrées, les réponses à l'équipe et leur répartition, celles de l'assistant de la console à ses défauts
+      // (B10, livraison 9b, décisions de Julien du 2026-12-02) : lues avant toute lecture, jamais ramenées.
+      const heuresOuvrees = booleen(args, 'business_hours_only') ?? false;
+      const devenir = args.replies_to ?? undefined;
+      if (devenir !== undefined && !DEVENIRS.includes(devenir as string)) {
+        throw new RefusOutil('paramètre « replies_to » : « mba » ou « inbox »', 'invalid_args');
+      }
+      const assignation = args.assignment ?? undefined;
+      if (assignation !== undefined && !(ASSIGNATIONS as readonly unknown[]).includes(assignation)) {
+        throw new RefusOutil('paramètre « assignment » : « personne » ou « tour_de_role »', 'invalid_args');
+      }
+      // 🔴 La console ne pose la question de la répartition que quand les réponses vont à l'équipe (`assignationProposable`) :
+      // seule, une répartition ferait de la campagne une campagne d'avant le devenir (`devenirEffectif`), à l'équipe sans
+      // prendre le fil au répondeur automatique, un couple que la console n'écrit jamais.
+      if (assignation !== undefined && devenir !== 'inbox') {
+        throw new RefusOutil('assignment : seulement quand les réponses vont à l’équipe (replies_to « inbox »)', 'invalid_args');
+      }
+      const membre = args.assignment_member_id ?? undefined;
+      if (membre !== undefined && !estUuid(membre)) {
+        throw new RefusOutil('paramètre « assignment_member_id » : identifiant de membre mal formé (list_members)', 'invalid_args');
+      }
+      if (membre !== undefined && assignation !== 'personne') {
+        throw new RefusOutil('assignment_member_id : seulement avec assignment « personne »', 'invalid_args');
+      }
+      // La personne d'une répartition : un membre de CET espace, ni désactivé ni invité en attente, ceux que la liste de
+      // l'assistant laisse choisir (`EtapeContenu`), lus par la lecture de list_members, scopée à l'espace. La route ne la
+      // juge pas (la clé étrangère de 0134 ne scope pas l'espace) : un identifiant recopié d'ailleurs serait gardé, et
+      // personne ne recevrait ses conversations (`assignerSiLibre`). L'identifiant se compare en minuscules (`estUuid`
+      // accepte les majuscules), et c'est celui de la base qui part (relecture de la 9b).
+      let membreId: string | undefined;
+      if (membre !== undefined) {
+        const cherche = membre.toLowerCase();
+        const m = (await deps.listerMembres(tenantId)).find((x) => x.id.toLowerCase() === cherche);
+        if (m === undefined || m.disabled || m.pending) {
+          throw new RefusOutil('assignment_member_id : aucun membre de cet espace ne peut recevoir de conversation sous cet identifiant (list_members : ni désactivé, ni invitation en attente)', 'not_found');
+        }
+        membreId = m.id;
+      }
+      // Aux heures ouvrées, dans un espace dont les heures réglées n'ouvrent aucun jour, la campagne se mettrait en pause
+      // pour toujours (le moteur ne trouve aucune ouverture suivante, `prochaineOuverture`), ce que l'assistant de la
+      // console dit au moment où l'on coche (`EtapeCanal`) : refusée, avec le geste qui la rend possible, et la même phrase
+      // que le clic de son oui (`REFUS_HEURES_SANS_OUVERTURE`). Un espace qui n'a jamais réglé ses heures prend celles du
+      // serveur, qui ouvrent : il est accepté. Lues comme le moteur les lit (`horairesEffectifsDe`, que `get` partage).
+      if (heuresOuvrees) {
+        const h = await deps.agentIa.reglages.get(tenantId);
+        if (!horairesExploitables(h.timezone, h.businessHours)) throw new RefusOutil(`business_hours_only : ${REFUS_HEURES_SANS_OUVERTURE}`, 'conflict');
+      }
       const fonctions = (await deps.offres.offreDe(tenantId)).droits.fonctions;
       const cible = await lireCibleMcp(args, fonctions, deps, tenantId, { identifiants: true });
 
@@ -463,25 +542,34 @@ export const OUTILS_CAMPAGNES: OutilMcp[] = [
       /**
        * Qui répond aux réponses (plan du 2026-10-30) : passé tel quel à `preparerCampagne`, qui le juge par la règle de la
        * console (`problemeDeRepondeur`) et lit l'agent scopé. Un répondeur désigné veut dire que le répondeur automatique
-       * prend la main : `devenir: 'mba'` voyage avec lui. Sans lui, rien ne change : un devenir absent se lit déjà ainsi
-       * (`devenirEffectif`), ce que faisait toute campagne de l'assistant.
+       * prend la main : sans `replies_to`, `devenir: 'mba'` voyage avec lui. Sans lui ni `replies_to`, rien ne change : un
+       * devenir absent se lit déjà ainsi (`devenirEffectif`), ce que faisait toute campagne de l'assistant. Les réponses à
+       * l'équipe (`replies_to` « inbox », B10, livraison 9b) avec un répondeur : refusées par la même règle (un répondeur ne
+       * se choisit que si le répondeur automatique prend la main).
        */
       const repondeur = args.responder ?? undefined;
       const repondeurAgentId = args.responder_agent_id ?? undefined;
+      const devenirPose = devenir ?? (repondeur !== undefined ? 'mba' : undefined);
 
       // Le chemin de la console, mot pour mot : la même validation, la même résolution de cible, le même plafond.
       // La catégorie est celle du modèle chez Meta (spec, choix 4) : l'assistant ne la choisit pas.
       const prepare = await preparerCampagne({
         phoneNumberId: numero.phoneNumberId, name: nom, category: modele.categorie, templateName, templateLanguage, paramMapping,
         contactTarget: cible, ratePerMinute: debit, reessayer,
-        // 🔴 Le rattrapage à toute heure (relecture de la 8d) : la valeur que l'assistant de la console tire de « heures
-        // ouvrées » décochée (`rattrapageHorsHoraires: !heuresOuvrees`), la seule compatible avec une campagne de Claude,
-        // qui ne se borne jamais aux heures ouvrées. Sans elle, le réessai d'un échec attendait les heures d'ouverture
-        // (celles du serveur quand l'espace n'en a réglé aucune) : des jours, pendant lesquels « Déconnecter le numéro »
-        // pouvait arrêter la campagne, que ce réessai relançait ensuite avec toute son attente.
-        rattrapageHorsHoraires: true,
-        ...(repondeur !== undefined ? { devenir: 'mba', repondeur } : {}),
+        // 🔴 Les heures ouvrées et le rattrapage, le couple que l'assistant de la console écrit (`entreeDeCreation` :
+        // `rattrapageHorsHoraires: !heuresOuvrees`, B10, livraison 9b), jamais un autre. Le rattrapage à toute heure
+        // (relecture de la 8d) reste celui d'une campagne qui ne se borne pas aux heures ouvrées : sans lui, le réessai d'un
+        // échec attendait les heures d'ouverture (celles du serveur quand l'espace n'en a réglé aucune), des jours pendant
+        // lesquels « Déconnecter le numéro » pouvait arrêter la campagne, que ce réessai relançait ensuite avec toute son
+        // attente (ce que `campaignRunJob` refuse désormais pour une campagne échouée).
+        businessHoursOnly: heuresOuvrees,
+        rattrapageHorsHoraires: !heuresOuvrees,
+        ...(devenirPose !== undefined ? { devenir: devenirPose } : {}),
+        ...(repondeur !== undefined ? { repondeur } : {}),
         ...(repondeurAgentId !== undefined ? { repondeurAgentId } : {}),
+        // La répartition et sa personne, sous les noms de la route : `preparerCampagne` refuse « personne » sans personne.
+        ...(assignation !== undefined ? { assignation } : {}),
+        ...(membreId !== undefined ? { assignationUserId: membreId } : {}),
       }, tenantId, c.route);
       if (!prepare.ok) refusDe(prepare);
       const cree = await createCampaignWithRecipients({ ...prepare.input, prevueLe }, c.route.repo);
@@ -531,6 +619,14 @@ export const OUTILS_CAMPAGNES: OutilMcp[] = [
         // Le débit et le réessai que la campagne porte, relus en base : ce que la page du oui dit (B10, livraison 8d).
         rate_per_minute: etat.ratePerMinute,
         retry_failures: etat.reessayer,
+        // Les heures, ce que devient une réponse (par la règle de la réponse) et sa répartition, relus en base comme la page
+        // du oui les dit (B10, livraison 9b).
+        business_hours_only: etat.heuresOuvrees,
+        replies_to: devenirEffectif(etat).devenir,
+        assignment: etat.assignation,
+        ...(etat.assignation === 'personne' ? {
+          assignment_member_id: etat.assignationUserId, assignment_member_email: etat.assignationEmail, assignment_member_name: etat.assignationNom,
+        } : {}),
         ...(modelesDuMois ? { monthly_templates: { limit: modelesDuMois.max, remaining: modelesDuMois.reste, needed: modelesDuMois.demandes } } : {}),
         sample: apercu,
         // Un volume, jamais un montant : un prix affiché à côté du bouton qui envoie serait cru (`EtapeRecap.tsx`). Sauf sur la

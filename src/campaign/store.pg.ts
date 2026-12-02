@@ -10,7 +10,7 @@ import { MATCH_BY_WAID_SQL } from '../crm/contact-store.pg';
 import type { EtatConfirme } from './confirmation';
 import { RECIPIENT_FAILED_SQL } from './echecs-sql';
 import { CODE_SANS_WHATSAPP } from '../meta/errors';
-import type { CampagneAssignante } from '../inbox/assignation-campagne';
+import { MEMBRE_QUI_RECOIT_SQL, type CampagneAssignante } from '../inbox/assignation-campagne';
 import type { GroupeAEstimer } from '../credit-whatsapp/estimation';
 import {
   RANG_INITIAL, normaliserChaine, type CanalEtage, type DevenirEtage, type Etage, type EtageEntrant, type RepondeurDeLaReponse,
@@ -502,18 +502,31 @@ export class PgCampaignRepo {
   /**
    * L'état qu'un récapitulatif de l'assistant montre, relu en base aux DEUX bouts (préparation et lancement) : son
    * empreinte lie le code de confirmation à ce que la personne a vu. `null` hors de l'espace. Le débit et le réessai
-   * (B10, livraison 8d) : celui-ci par la règle du balayage, l'ancien réglage de l'espace lu dans le même espace.
+   * (B10, livraison 8d) : celui-ci par la règle du balayage, l'ancien réglage de l'espace lu dans le même espace. Les
+   * heures ouvrées, le rattrapage, le devenir, la répartition et le répondeur (B10, livraison 9b) : les colonnes que lisent
+   * le moteur, le balayage et la réponse d'un contact au premier étage (`campagneAssignanteDuContact`,
+   * `repondeurDeLaReponse`), et la personne par la condition même de l'affectation (`MEMBRE_QUI_RECOIT_SQL`), son adresse
+   * et son nom de la même jointure ; l'agent IA désigné, nommé seulement s'il est un agent actif de cet espace (relecture
+   * de la 9b : désactivé, il ne répondrait pas, et le démarreur donnerait la conversation à l'équipe).
    */
   async etatPourConfirmation(tenantId: string, campaignId: string): Promise<EtatConfirme | null> {
     const res = await this.pool.query<{
       template_name: string | null; template_language: string | null; category: CampaignCategory; prevue_le: Date | null;
       param_mapping: TemplateParam[] | null; status: string; en_attente: string; rate_per_minute: number | null; reessayer: boolean;
+      business_hours_only: boolean; rattrapage_hors_horaires: boolean; devenir: string | null; assignation: string | null;
+      assignation_user_id: string | null; assignation_email: string | null; assignation_nom: string | null; repondeur: string | null;
+      repondeur_agent_id: string | null; repondeur_agent_nom: string | null;
     }>(
       `select c.template_name, c.template_language, c.category, c.prevue_le, c.param_mapping, c.status,
               (select count(*) from campaign_recipients r where r.campaign_id = c.id and r.status = 'pending')::text as en_attente,
-              c.rate_per_minute, ${REESSAI_EFFECTIF_SQL} as reessayer
+              c.rate_per_minute, ${REESSAI_EFFECTIF_SQL} as reessayer,
+              c.business_hours_only, c.rattrapage_hors_horaires, e.devenir, c.assignation, c.assignation_user_id,
+              u.email as assignation_email, u.name as assignation_nom, e.repondeur, e.repondeur_agent_id, a.label as repondeur_agent_nom
        from campaigns c
          left join tenant_settings ts on ts.tenant_id = c.tenant_id
+         left join campaign_etages e on e.campaign_id = c.id and e.rang = ${RANG_INITIAL}
+         left join users u on u.id = c.assignation_user_id and ${MEMBRE_QUI_RECOIT_SQL('u', 'c.tenant_id')}
+         left join agents a on a.id = e.repondeur_agent_id and a.tenant_id = c.tenant_id and a.status = 'active'
        where c.id = $1 and c.tenant_id = $2`,
       [campaignId, tenantId],
     );
@@ -523,6 +536,13 @@ export class PgCampaignRepo {
       templateName: r.template_name ?? '', templateLanguage: r.template_language ?? '', category: r.category,
       prevueLe: r.prevue_le ? r.prevue_le.toISOString() : null, paramMapping: r.param_mapping ?? [],
       recipientCount: Number(r.en_attente), status: r.status, ratePerMinute: r.rate_per_minute, reessayer: r.reessayer,
+      heuresOuvrees: r.business_hours_only === true, rattrapageHorsHoraires: r.rattrapage_hors_horaires === true,
+      // Une valeur que le code ne connaît plus (le devenir « agent » d'avant le 2026-09-14) se lit comme rien de posé.
+      devenir: r.devenir === 'mba' || r.devenir === 'inbox' ? r.devenir : null,
+      assignation: r.assignation === 'personne' || r.assignation === 'tour_de_role' ? r.assignation : null,
+      assignationUserId: r.assignation_user_id, assignationEmail: r.assignation_email, assignationNom: r.assignation_nom,
+      repondeur: r.repondeur === 'mba' || r.repondeur === 'agent' ? r.repondeur : null, repondeurAgentId: r.repondeur_agent_id,
+      repondeurAgentNom: r.repondeur_agent_nom,
     };
   }
 

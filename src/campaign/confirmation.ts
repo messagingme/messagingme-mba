@@ -37,6 +37,37 @@ export interface EtatConfirme {
    * qui ne l'a pas exprimée, la règle même du balayage (`REESSAI_EFFECTIF_SQL`). La page du oui le dit (B10, livraison 8d).
    */
   reessayer: boolean;
+  /**
+   * Les réglages de l'assistant de la console que la page du oui dit et que le clic relit (B10, livraison 9b), chacun lu
+   * dans la colonne que lit la règle qui l'applique. N'envoyer qu'aux heures d'ouverture de l'espace
+   * (`campaigns.business_hours_only`, lue par le moteur).
+   */
+  heuresOuvrees: boolean;
+  /** Le réessai d'un échec part à toute heure (`campaigns.rattrapage_hors_horaires`, lue par le balayage de relance). */
+  rattrapageHorsHoraires: boolean;
+  /**
+   * Ce que devient la réponse d'un contact au premier étage (`campaign_etages.devenir` du rang 1) et la répartition dans
+   * l'équipe (`campaigns.assignation`), que `devenirEffectif` lit ensemble à la réponse ; `null` : rien de posé.
+   */
+  devenir: 'mba' | 'inbox' | null;
+  assignation: 'personne' | 'tour_de_role' | null;
+  /** La personne d'une répartition à une personne (`campaigns.assignation_user_id`). */
+  assignationUserId: string | null;
+  /**
+   * Son adresse et son nom, quand elle reçoit encore une conversation de cet espace (la condition d'`assignerSiLibre` : un
+   * membre de l'espace, non désactivé) ; tous deux `null` sinon, et elle ne recevrait rien. L'adresse la distingue d'un
+   * homonyme, comme les pages de l'équipe (`quiEst`), et le nom peut être vide (relecture de la 9b).
+   */
+  assignationEmail: string | null;
+  assignationNom: string | null;
+  /** Le répondeur que désigne le premier étage (`campaign_etages.repondeur` et son agent IA, lus par la remise). */
+  repondeur: 'mba' | 'agent' | null;
+  repondeurAgentId: string | null;
+  /**
+   * Le nom de cet agent IA quand il est un agent ACTIF de cet espace ; `null` sinon : désactivé, il ne répondrait pas, et
+   * l'équipe recevrait la conversation (relecture de la 9b).
+   */
+  repondeurAgentNom: string | null;
 }
 
 /**

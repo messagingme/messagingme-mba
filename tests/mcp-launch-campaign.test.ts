@@ -22,6 +22,8 @@ const outil = OUTILS.find((o) => o.nom === 'launch_campaign')!;
 const ETAT: EtatConfirme = {
   templateName: 'retard_livraison', templateLanguage: 'fr', category: 'utility', prevueLe: null,
   paramMapping: [], recipientCount: 38, status: 'draft', ratePerMinute: 60, reessayer: true,
+  heuresOuvrees: false, rattrapageHorsHoraires: true, devenir: null, assignation: null, assignationUserId: null, assignationEmail: null,
+  assignationNom: null, repondeur: null, repondeurAgentId: null, repondeurAgentNom: null,
 };
 
 function monterLancement(o: {

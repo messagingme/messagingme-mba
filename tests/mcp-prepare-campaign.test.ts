@@ -14,6 +14,10 @@ import { SOCLE_FIELDS } from '../web/lib/partage/champs';
 import { DEBIT_MAX_CAMPAGNE, DEBIT_MIN_CAMPAGNE, DEBIT_PAR_DEFAUT_CAMPAGNE } from '../src/mcp/outils-campagnes';
 import { lireVue } from '../src/mise-en-ligne/mise-en-ligne';
 import { DEBIT_DEFAUT, DEBIT_MAX, DEBIT_MIN } from '../web/lib/campagne-chaine';
+import { DEVENIRS } from '../src/campaign/etages';
+import { ASSIGNATIONS } from '../src/http/preparation-campagne';
+import { REFUS_HEURES_SANS_OUVERTURE } from '../src/campaign/pause';
+import type { BusinessHours } from '../src/workflow/conditions';
 
 /**
  * `prepare_campaign` (plan « Campagnes depuis Claude », tâche 7) : la campagne complète NON lancée, par le chemin de la
@@ -30,6 +34,28 @@ const NEUF = '55555555-5555-4555-8555-555555555555';
 const C3 = '33333333-3333-4333-8333-333333333333';
 const PERSONNE = { userId: 'u1', autorisationId: 'aut-1' };
 const outil = OUTILS.find((o) => o.nom === 'prepare_campaign')!;
+/**
+ * Les membres (B10, livraison 9b), comme `list_members` les lit : un actif, un désactivé, une invitation en attente dans
+ * l'espace du jeton, et un membre actif d'un AUTRE espace.
+ */
+const JULIEN = '99999999-9999-4999-8999-999999999991';
+const PARTI = '99999999-9999-4999-8999-999999999992';
+const INVITE = '99999999-9999-4999-8999-999999999993';
+const AILLEURS = '99999999-9999-4999-8999-999999999994';
+/** Un membre dont l'identifiant porte des lettres, que `estUuid` accepte aussi en majuscules (relecture de la 9b). */
+const LUCAS = 'abcdef12-3456-4789-8abc-def012345678';
+const membre = (id: string, name: string, o: { disabled?: boolean; pending?: boolean } = {}) => ({
+  id, name, email: `${name.toLowerCase()}@exemple.test`, role: 'admin', disabled: o.disabled ?? false, pending: o.pending ?? false, last_login_at: null,
+});
+const MEMBRES: Record<string, ReturnType<typeof membre>[]> = {
+  [T]: [membre(JULIEN, 'Julien'), membre(PARTI, 'Paul', { disabled: true }), membre(INVITE, 'Inès', { pending: true }), membre(LUCAS, 'Lucas')],
+  [AUTRE]: [membre(AILLEURS, 'Agathe')],
+};
+/** Des heures d'ouverture : du lundi au vendredi, de 9 h à 18 h (le défaut du serveur), ou aucune. */
+const OUVERT = { closed: false, open: '09:00', close: '18:00' };
+const FERME = { closed: true, open: '', close: '' };
+const HEURES_DU_SERVEUR: BusinessHours = { '0': FERME, '1': OUVERT, '2': OUVERT, '3': OUVERT, '4': OUVERT, '5': OUVERT, '6': FERME };
+const JAMAIS_OUVERT: BusinessHours = Object.fromEntries(['0', '1', '2', '3', '4', '5', '6'].map((j) => [j, FERME])) as BusinessHours;
 
 const contact = (id: string, opt: 'opted_in' | 'unknown', nom: string): BuildContact =>
   ({ id, phone_e164: `+3360000${id.slice(-4)}`, profile_name: nom, optInStatus: opt, fields: {} } as unknown as BuildContact);
@@ -47,12 +73,16 @@ function deps(o: {
   credit?: { montantMicroEur: number; soldeMicroEur: number; manqueMicroEur: number } | null;
   /** Les champs de l'espace (B0d) : une variable qui vise un champ absent est refusée. */
   champs?: string[];
+  /** Les heures d'ouverture de l'espace (B10, livraison 9b) : par défaut, celles du serveur. */
+  horaires?: BusinessHours;
 } = {}) {
   const trace: string[] = [];
   const crees: CreateCampaignInput[] = [];
   const supprimes: string[] = [];
   const poses: Array<{ campaignId: string; etat: string }> = [];
   const etats = new Map<string, EtatConfirme>();
+  /** Les espaces dont les membres et les heures ont été lus (B10, livraison 9b). */
+  const lus: string[] = [];
   const repo = {
     phoneNumberBelongsToTenant: async (pn: string, t: string) => t === T && (o.numeros ?? (o.numerosListe ?? []).map((n) => n.id).concat(['pn-1'])).includes(pn),
     listPhoneNumbers: async () => o.numerosListe ?? [{ id: 'pn-1', displayPhoneNumber: '+33 5 25 68 02 47', verifiedName: 'Démo' }],
@@ -68,6 +98,18 @@ function deps(o: {
         // Comme la base (`etatPourConfirmation`) : le débit tel que posé, et le réessai de la campagne quand sa création l'a
         // exprimé, sinon l'ancien réglage de l'espace, ici éteint.
         ratePerMinute: input.ratePerMinute ?? null, reessayer: input.reessayer ?? false,
+        // Les colonnes que `insertCampaignRow` écrit (B10, livraison 9b), et l'adresse et le nom de la personne quand elle est
+        // un membre actif de l'espace (relecture de la 9b).
+        heuresOuvrees: input.businessHoursOnly === true, rattrapageHorsHoraires: input.rattrapageHorsHoraires ?? false,
+        devenir: input.devenir ?? null, assignation: input.assignation ?? null,
+        assignationUserId: input.assignation === 'personne' ? input.assignationUserId ?? null : null,
+        ...(() => {
+          const m = (MEMBRES[input.tenantId] ?? []).find((x) => input.assignation === 'personne' && x.id === input.assignationUserId && !x.disabled);
+          return { assignationEmail: m?.email ?? null, assignationNom: m?.name ?? null };
+        })(),
+        repondeur: input.devenir === 'mba' ? input.repondeur ?? null : null,
+        repondeurAgentId: input.devenir === 'mba' && input.repondeur === 'agent' ? input.repondeurAgentId ?? null : null,
+        repondeurAgentNom: null,
       });
       return { campaignId: NEUF, recipientCount: recipients.length };
     },
@@ -87,6 +129,11 @@ function deps(o: {
     couteux: { consommer: async () => { trace.push('plafond'); return { accepte: true, attenteMs: 0 }; } },
     inbox: { contactIdsDesConversations: async () => [] },
     champs: { list: async () => (o.champs ?? []).map((key) => ({ key, label: key, type: 'text' })) },
+    // La lecture de list_members et celle des heures d'ouverture, scopées à l'espace (B10, livraison 9b).
+    listerMembres: async (t: string) => { lus.push(`membres ${t}`); return MEMBRES[t] ?? []; },
+    agentIa: {
+      reglages: { get: async (t: string) => { lus.push(`heures ${t}`); return { agentTransfertMode: null, timezone: 'Europe/Paris', businessHours: o.horaires ?? HEURES_DU_SERVEUR }; } },
+    },
     contacts: { contactIdsForTarget: async (_t: string, cible: BulkTarget) => ('ids' in cible ? cible.ids : []) },
     campagnes: {
       route: {
@@ -112,10 +159,17 @@ function deps(o: {
       },
     },
   } as unknown as DepsMcp;
-  // Le oui (B8) : le MÊME câblage de la route des campagnes, que le clic d'un admin relira.
-  const oui = monterOui({ envois: { campagnes: (d as unknown as { campagnes: { route: unknown } }).campagnes.route, suppression: {} } as unknown as DepsEnvoisAuOui });
+  // Le oui (B8) : le MÊME câblage de la route des campagnes, que le clic d'un admin relira ; les heures de l'espace, que la
+  // page relit pour un brouillon aux heures ouvrées (relecture de la 9b).
+  const oui = monterOui({
+    envois: {
+      campagnes: (d as unknown as { campagnes: { route: unknown } }).campagnes.route,
+      horaires: { horairesEffectifs: async () => ({ timezone: 'Europe/Paris', businessHours: o.horaires ?? HEURES_DU_SERVEUR }) },
+      suppression: {},
+    } as unknown as DepsEnvoisAuOui,
+  });
   (d as unknown as { misesEnLigne: unknown }).misesEnLigne = oui.deps;
-  return { d, trace, crees, supprimes, poses, etats, oui };
+  return { d, trace, crees, supprimes, poses, etats, oui, lus };
 }
 
 const VARIABLES = [{ position: 1, source: { type: 'attribute', key: 'name' } }];
@@ -462,7 +516,179 @@ describe('prepare_campaign : le débit et le réessai des échecs de la console'
     const { d, crees } = deps();
     await outil.executer(d, T, BASE, PERSONNE);
     expect(crees[0]).toMatchObject({ rattrapageHorsHoraires: true });
-    // La valeur que la console tire de « heures ouvrées » décochée : une campagne de Claude ne s'y borne jamais.
+    // La valeur que la console tire de « heures ouvrées » décochée, son défaut : sans business_hours_only (B10, livraison
+    // 9b), une campagne de Claude ne s'y borne pas.
     expect(crees[0]).not.toHaveProperty('businessHoursOnly');
+  });
+});
+
+/**
+ * LES HEURES OUVRÉES, LES RÉPONSES À L'ÉQUIPE ET LEUR RÉPARTITION (B10, livraison 9b, décisions de Julien du 2026-12-02).
+ * `prepare_campaign` les prend comme l'assistant de la console et les passe à la préparation sous les noms de la route :
+ * le rattrapage dérivé des heures ouvrées comme la console le dérive (son contraire, jamais un autre couple), une
+ * répartition seulement quand les réponses vont à l'équipe, sa personne lue dans l'espace du jeton ; le récapitulatif et la
+ * page du oui les disent. 🔴 Sans eux, rien ne change.
+ */
+describe('prepare_campaign : les heures ouvrées, les réponses à l’équipe et leur répartition (B10, livraison 9b)', () => {
+  it('🔴 sans eux, rien ne change : à toute heure, le rattrapage à toute heure, ni devenir ni répartition ; le récapitulatif le dit', async () => {
+    const { d, crees, lus } = deps();
+    const r = (await outil.executer(d, T, BASE, PERSONNE)) as Record<string, unknown>;
+    expect(crees[0]).toMatchObject({ rattrapageHorsHoraires: true });
+    for (const cle of ['businessHoursOnly', 'devenir', 'repondeur', 'assignation', 'assignationUserId']) expect(crees[0], cle).not.toHaveProperty(cle);
+    expect(r).toMatchObject({ business_hours_only: false, replies_to: 'mba', assignment: null });
+    expect(r).not.toHaveProperty('assignment_member_id');
+    // Ni les membres ni les heures ne sont lus pour rien.
+    expect(lus).toEqual([]);
+  });
+
+  it('🔴 business_hours_only : la préparation reçoit les heures ouvrées ET le rattrapage que la console en dérive, jamais un autre couple', async () => {
+    for (const heures of [true, false]) {
+      const { d, crees } = deps();
+      const r = (await outil.executer(d, T, { ...BASE, business_hours_only: heures }, PERSONNE)) as Record<string, unknown>;
+      // `entreeDeCreation` : `businessHoursOnly: heuresOuvrees`, `rattrapageHorsHoraires: !heuresOuvrees`.
+      expect(crees[0]!.rattrapageHorsHoraires, String(heures)).toBe(!heures);
+      expect(crees[0]!.businessHoursOnly === true, String(heures)).toBe(heures);
+      expect(r.business_hours_only, String(heures)).toBe(heures);
+    }
+  });
+
+  it('🔴 business_hours_only dans un espace qui n’ouvre jamais : refusé avant le plafond, rien n’est créé ; ses heures lues dans l’espace du jeton', async () => {
+    const ferme = deps({ horaires: JAMAIS_OUVERT });
+    await expect(outil.executer(ferme.d, T, { ...BASE, business_hours_only: true }, PERSONNE))
+      .rejects.toMatchObject({ code: 'conflict', message: `business_hours_only : ${REFUS_HEURES_SANS_OUVERTURE}` });
+    // La phrase dit l'espace dont les heures RÉGLÉES n'ouvrent aucun jour (relecture de la 9b), jamais « aucune heure » : un
+    // espace qui n'en a réglé aucune prend celles du serveur, qui ouvrent.
+    expect(REFUS_HEURES_SANS_OUVERTURE).toMatch(/^les heures d’ouverture réglées pour cet espace n’ouvrent aucun jour/);
+    expect([ferme.crees, ferme.trace, ferme.lus]).toEqual([[], [], [`heures ${T}`]]);
+    // Le même espace, sans les heures ouvrées : la campagne part à toute heure, ses heures ne sont pas lues.
+    const toute = deps({ horaires: JAMAIS_OUVERT });
+    await outil.executer(toute.d, T, BASE, PERSONNE);
+    expect([toute.crees.length, toute.lus]).toEqual([1, []]);
+  });
+
+  it('replies_to « inbox » : les réponses à l’équipe ; « mba » : le répondeur automatique, posé ; le récapitulatif le dit', async () => {
+    const equipe = deps();
+    const r = (await outil.executer(equipe.d, T, { ...BASE, replies_to: 'inbox' }, PERSONNE)) as Record<string, unknown>;
+    expect(equipe.crees[0]).toMatchObject({ devenir: 'inbox' });
+    expect(equipe.crees[0]).not.toHaveProperty('repondeur');
+    expect(r).toMatchObject({ replies_to: 'inbox', assignment: null });
+    const auto = deps();
+    const a = (await outil.executer(auto.d, T, { ...BASE, replies_to: 'mba' }, PERSONNE)) as Record<string, unknown>;
+    expect(auto.crees[0]).toMatchObject({ devenir: 'mba' });
+    expect(a.replies_to).toBe('mba');
+  });
+
+  it('🔴 replies_to « inbox » avec un répondeur : refusé par la règle de la route (`problemeDeRepondeur`), rien n’est créé', async () => {
+    for (const args of [{ responder: 'agent', responder_agent_id: '66666666-6666-4666-8666-666666666666' }, { responder: 'mba' }]) {
+      const { d, crees } = deps();
+      await expect(outil.executer(d, T, { ...BASE, replies_to: 'inbox', ...args }, PERSONNE), JSON.stringify(args))
+        .rejects.toThrow(/répondeur automatique prend la main/);
+      expect(crees, JSON.stringify(args)).toHaveLength(0);
+    }
+  });
+
+  it('🔴 assignment « personne » : un membre actif de l’espace, lu dans l’espace du jeton ; « tour_de_role » : sans personne', async () => {
+    const une = deps();
+    const r = (await outil.executer(une.d, T, { ...BASE, replies_to: 'inbox', assignment: 'personne', assignment_member_id: JULIEN }, PERSONNE)) as Record<string, unknown>;
+    expect(une.crees[0]).toMatchObject({ devenir: 'inbox', assignation: 'personne', assignationUserId: JULIEN });
+    expect(une.lus).toEqual([`membres ${T}`]);
+    expect(r).toMatchObject({
+      replies_to: 'inbox', assignment: 'personne', assignment_member_id: JULIEN, assignment_member_email: 'julien@exemple.test', assignment_member_name: 'Julien',
+    });
+    const tour = deps();
+    const t = (await outil.executer(tour.d, T, { ...BASE, replies_to: 'inbox', assignment: 'tour_de_role' }, PERSONNE)) as Record<string, unknown>;
+    expect(tour.crees[0]).toMatchObject({ devenir: 'inbox', assignation: 'tour_de_role' });
+    expect(tour.crees[0]).not.toHaveProperty('assignationUserId');
+    expect(tour.lus).toEqual([]);
+    expect(t).toMatchObject({ assignment: 'tour_de_role' });
+    expect(t).not.toHaveProperty('assignment_member_id');
+  });
+
+  it('🔴 l’identifiant de la personne en majuscules : la même personne, enregistrée sous l’identifiant de la base (relecture de la 9b)', async () => {
+    const { d, crees } = deps();
+    const r = (await outil.executer(d, T, { ...BASE, replies_to: 'inbox', assignment: 'personne', assignment_member_id: LUCAS.toUpperCase() }, PERSONNE)) as Record<string, unknown>;
+    expect(crees[0]).toMatchObject({ assignation: 'personne', assignationUserId: LUCAS });
+    expect(r).toMatchObject({ assignment_member_id: LUCAS, assignment_member_email: 'lucas@exemple.test', assignment_member_name: 'Lucas' });
+  });
+
+  it('🔴 la personne d’un autre espace, désactivée, invitée en attente ou inconnue : refusée avant le plafond, rien n’est créé', async () => {
+    for (const id of [AILLEURS, PARTI, INVITE, '99999999-9999-4999-8999-999999999990']) {
+      const { d, crees, trace, lus } = deps();
+      await expect(outil.executer(d, T, { ...BASE, replies_to: 'inbox', assignment: 'personne', assignment_member_id: id }, PERSONNE), id)
+        .rejects.toMatchObject({ code: 'not_found', message: expect.stringContaining('list_members') });
+      expect([crees, trace, lus], id).toEqual([[], [], [`membres ${T}`]]);
+    }
+  });
+
+  it('🔴 une répartition sans les réponses à l’équipe, une personne sans « personne » : refusées avant toute lecture ; « personne » sans personne : par la règle de la route', async () => {
+    for (const args of [
+      { assignment: 'personne', assignment_member_id: JULIEN }, { assignment: 'tour_de_role' }, { replies_to: 'mba', assignment: 'tour_de_role' },
+      { replies_to: 'inbox', assignment_member_id: JULIEN }, { replies_to: 'inbox', assignment: 'tour_de_role', assignment_member_id: JULIEN },
+      { assignment_member_id: JULIEN },
+    ]) {
+      const { d, crees, trace, lus } = deps();
+      await expect(outil.executer(d, T, { ...BASE, ...args }, PERSONNE), JSON.stringify(args)).rejects.toMatchObject({ code: 'invalid_args' });
+      expect([crees, trace, lus], JSON.stringify(args)).toEqual([[], [], []]);
+    }
+    const sans = deps();
+    await expect(outil.executer(sans.d, T, { ...BASE, replies_to: 'inbox', assignment: 'personne' }, PERSONNE)).rejects.toThrow(/il faut la choisir/);
+    expect(sans.crees).toHaveLength(0);
+  });
+
+  it('🔴 des valeurs hors des listes, ou d’une autre forme : refusées avant toute lecture, rien n’est créé', async () => {
+    for (const args of [
+      { business_hours_only: 'true' }, { business_hours_only: null }, { business_hours_only: 1 },
+      { replies_to: 'team' }, { replies_to: 'agent' }, { replies_to: true },
+      { replies_to: 'inbox', assignment: 'person' }, { replies_to: 'inbox', assignment: 'aucune' },
+      { replies_to: 'inbox', assignment: 'personne', assignment_member_id: 'julien' }, { replies_to: 'inbox', assignment: 'personne', assignment_member_id: 42 },
+    ]) {
+      const { d, crees, trace, lus } = deps();
+      await expect(outil.executer(d, T, { ...BASE, ...args }, PERSONNE), JSON.stringify(args)).rejects.toMatchObject({ code: 'invalid_args' });
+      expect([crees, trace, lus], JSON.stringify(args)).toEqual([[], [], []]);
+    }
+    // `null` vaut une absence pour les trois listes, comme pour `responder`.
+    const nuls = deps();
+    await outil.executer(nuls.d, T, { ...BASE, replies_to: null, assignment: null, assignment_member_id: null }, PERSONNE);
+    expect(nuls.crees[0]).not.toHaveProperty('devenir');
+  });
+
+  it('le récapitulatif dit ce que la campagne porte, relu en base, pas ce que Claude a demandé', async () => {
+    const { d } = deps();
+    const repo = d.campagnes.route.repo as unknown as { etatPourConfirmation: (t: string, id: string) => Promise<EtatConfirme | null> };
+    const lire = repo.etatPourConfirmation;
+    repo.etatPourConfirmation = async (t, id) => {
+      const e = await lire(t, id);
+      return e && { ...e, heuresOuvrees: true, devenir: 'inbox', assignation: 'personne', assignationUserId: PARTI, assignationEmail: null, assignationNom: null };
+    };
+    const r = (await outil.executer(d, T, BASE, PERSONNE)) as Record<string, unknown>;
+    expect(r).toMatchObject({
+      business_hours_only: true, replies_to: 'inbox', assignment: 'personne', assignment_member_id: PARTI, assignment_member_email: null, assignment_member_name: null,
+    });
+  });
+
+  it('🔴 la page du oui dit les heures ouvrées, les réponses à l’équipe et la personne', async () => {
+    const { d, oui } = deps();
+    const r = (await outil.executer(d, T, { ...BASE, business_hours_only: true, replies_to: 'inbox', assignment: 'personne', assignment_member_id: JULIEN }, PERSONNE)) as { go_live: { go_live_id: string } };
+    const v = await lireVue(oui.deps, T, r.go_live.go_live_id);
+    const page = v.ok ? v.valeur.recapitulatif.join('\n') : `refusée : ${v.erreur}`;
+    expect(page).toContain('Elle n’envoie que pendant les heures d’ouverture de l’espace');
+    expect(page).toContain('réessayé une fois, pendant les heures d’ouverture de l’espace');
+    expect(page).toContain('la conversation passe à l’équipe : aucun répondeur automatique ne lui répond, et elle arrive dans l’Inbox, assignée à « julien@exemple.test » (Julien) ; une conversation déjà assignée reste à qui la tient.');
+  });
+
+  it('le schéma annonce les trois réglages, en anglais, sous les valeurs que la route accepte', () => {
+    const p = outil.entree.properties;
+    expect(p.business_hours_only).toMatchObject({ type: 'boolean' });
+    expect(p.business_hours_only?.description).toMatch(/Omitted: false/);
+    // Les heures RÉGLÉES qui n'ouvrent aucun jour, pas « aucune heure » (relecture de la 9b).
+    expect(p.business_hours_only?.description).toMatch(/Refused when the opening hours set for the workspace open no day/);
+    expect(p.business_hours_only?.description).toMatch(/hours never set are the server's, which do open/);
+    expect(p.replies_to).toMatchObject({ type: ['string', 'null'], enum: [...DEVENIRS, null] });
+    expect(p.assignment).toMatchObject({ type: ['string', 'null'], enum: [...ASSIGNATIONS, null] });
+    expect(p.assignment_member_id).toMatchObject({ type: ['string', 'null'], format: 'uuid' });
+    expect(p.assignment_member_id?.description).toMatch(/list_members/);
+    expect(outil.description).toMatch(/business_hours_only/);
+    expect(outil.description).toMatch(/replies_to "inbox" gives them to the team, shared by assignment/);
+    expect(outil.entree.required).toEqual(['template_name', 'template_language']);
   });
 });

@@ -1,6 +1,18 @@
 # todo.md : backlog
 
 
+## 🟡 Les campagnes de Claude réglées comme la console (B10, livraison 9b) : la relecture (2026-12-02, aucun rouge)
+
+- `POST /campaigns` ne juge pas la personne d'une répartition (`src/http/preparation-campagne.ts`, `assignationUserId`,
+  vers la ligne 437) : il n'en vérifie que la forme. Un appel direct de la route (ni la console, dont la liste ne
+  propose que les membres actifs, ni Claude, qui la juge par `listerMembres`) enregistre le membre d'un autre espace ou
+  un membre désactivé, la clé étrangère de 0134 ne scopant pas l'espace : les réponses restent sans assignation, dans
+  « À traiter », quand la campagne dit les confier à une personne. Aucune fuite (`assignerSiLibre` refuse ce membre, la
+  page du oui dit qu'il ne reçoit plus rien) : l'intégrité de la campagne seule. Correctif : la juger dans
+  `preparerCampagne` par une lecture des membres scopée à l'espace, sur la règle `MEMBRE_QUI_RECOIT_SQL`, refusée sinon.
+- La règle de la personne qui reçoit, recopiée à la main dans `setAssigneeByWaId` (`src/inbox/store.pg.ts`, vers la
+  ligne 493) : pris par le lot 3 des groupes de l'Inbox. Correctif : `MEMBRE_QUI_RECOIT_SQL('u', '$1')` à sa place.
+
 ## 🟡 CSM virtuel, lot I (B10, livraison 9a, les modèles au format complet) : ce qui reste de la relecture (2026-12-02)
 
 Aucun rouge ; cinq jaunes sont corrigés avant l'intégration. Reste :

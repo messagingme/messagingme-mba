@@ -8134,16 +8134,27 @@ Ajouté par le lot 4 de l'API publique :
    Meta, jamais choisie par l'assistant), puis appelle `preparerCampagne` et `createCampaignWithRecipients` sur le MÊME
    objet que la route (`depsCampagnes`, `src/index.ts`), avec le débit et le réessai de l'assistant de la console par
    défaut (60 messages par minute, réessai coché : `DEBIT_*_CAMPAGNE`, égaux à ceux de `web/lib/campagne-chaine.ts` par
-   un test), toujours passés, donc toujours portés par la campagne (`reessai_par_campagne`), et le rattrapage à toute
-   heure (`rattrapageHorsHoraires: true`, la valeur de l'assistant heures ouvrées décochées, la seule compatible avec
-   une campagne qui ne se borne jamais aux heures ouvrées) ; le récapitulatif d'un lancement dit le débit et le réessai,
-   pas celui d'une reprise ; la date choisie se range sur le brouillon (`prevue_le`)
+   un test), toujours passés, donc toujours portés par la campagne (`reessai_par_campagne`), et, depuis la livraison 9b
+   de B10, les heures ouvrées avec le rattrapage que l'assistant en dérive (`businessHoursOnly`,
+   `rattrapageHorsHoraires: !heuresOuvrees`, jamais un autre couple ; décochées par défaut, d'où le rattrapage à toute
+   heure), refusées, à la préparation comme au clic d'un brouillon, dans un espace dont les heures réglées n'ouvrent
+   aucun jour (`horairesExploitables` sur les heures que lit le moteur, `REFUS_HEURES_SANS_OUVERTURE` dans
+   `src/campaign/pause.ts` ; un espace qui ne les a jamais réglées prend celles du serveur, qui ouvrent), les réponses à
+   l'équipe (`devenir` « inbox », jamais avec un répondeur désigné : `problemeDeRepondeur`) et leur répartition
+   (`assignation`, seulement avec elles, sa personne lue dans l'espace par `listerMembres`, ni désactivée ni invitée en
+   attente, refusée sinon) ; le récapitulatif d'un lancement dit le débit, les heures, le réessai et ce que devient une
+   réponse (par `devenirEffectif` : la personne par son adresse et son nom, `quiEst`, l'agent IA désigné par son nom),
+   pas celui d'une reprise, qui dit l'échéance d'une pause hors des heures d'ouverture (portée par la garde du clic,
+   `jusqua`) ; la date choisie se range sur le brouillon (`prevue_le`)
    sans le programmer. Aucun code n'est plus délivré (B8, lot 1 du CSM virtuel) : `prepare_campaign` prépare un oui
    (`mises_en_ligne`, action `campagne`, `src/mise-en-ligne/envois.ts`) qui garde l'état RELU en base
    (`etatPourConfirmation` : modèle, catégorie, date, variables, destinataires en attente, statut, et depuis la
    livraison 8d de B10 le débit et le réessai des échecs ; ce dernier lu par la règle même du balayage de relance,
    `REESSAI_EFFECTIF_SQL` dans `src/campaign/store.pg.ts` : la case de la campagne, sinon l'ancien réglage de son
-   espace) ; le clic d'un admin
+   espace ; depuis la livraison 9b, les heures ouvrées, le rattrapage, le devenir et le répondeur du PREMIER étage, la
+   répartition, l'adresse et le nom de sa personne, lus par la condition même de l'affectation, `MEMBRE_QUI_RECOIT_SQL`
+   dans `src/inbox/assignation-campagne.ts`, partagée avec `assignerSiLibre` : un membre de cet espace, non désactivé ;
+   et le nom de l'agent IA désigné, un agent actif de cet espace, sinon aucun) ; le clic d'un admin
    le relit, refuse ce qui a changé, puis appelle `lancerCampagne` (`src/campaign/lancement.ts`), la fonction du bouton
    « Lancer » : un brouillon daté est PROGRAMMÉ à sa date, une campagne en pause reprend tout de suite. `launch_campaign`
    prend l'identifiant du oui, rend ce que le clic a fait et reprend une exécution coupée : une campagne qui n'est plus

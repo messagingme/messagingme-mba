@@ -46,12 +46,82 @@ describe.skipIf(!url)('PgConfirmations (Postgres)', () => {
     await pool.end().catch(() => {});
   });
 
-  it('l’état relu en base : modèle, date prévue, destinataires en attente, statut, débit et réessai', async () => {
+  it('l’état relu en base : modèle, date prévue, destinataires en attente, statut, débit, réessai et réglages de la réponse', async () => {
     expect(await campagnes.etatPourConfirmation(tenantId, campaignId)).toEqual({
       templateName: 'retard_livraison', templateLanguage: 'fr', category: 'utility', prevueLe: '2027-10-30T08:00:00.000Z',
       paramMapping: [], recipientCount: 1, status: 'draft', ratePerMinute: null, reessayer: false,
+      // Les défauts de la table, et aucun étage (B10, livraison 9b).
+      heuresOuvrees: false, rattrapageHorsHoraires: false, devenir: null, assignation: null, assignationUserId: null, assignationEmail: null,
+      assignationNom: null, repondeur: null, repondeurAgentId: null, repondeurAgentNom: null,
     });
     expect(await campagnes.etatPourConfirmation(autreTenant, campaignId)).toBeNull();
+  });
+
+  it('🔴 les heures, le devenir, la répartition et le répondeur que la page du oui dit (B10, livraison 9b) : la campagne et son PREMIER étage, la personne seulement si elle reçoit une conversation de CET espace', async () => {
+    const membre = async (t: string, email: string, o: { name?: string; desactive?: boolean } = {}): Promise<string> => (await pool.query<{ id: string }>(
+      `insert into users (tenant_id, email, name, role, password_hash, last_login_at, disabled_at)
+       values ($1, $2, $3, 'agent', 'x', now(), $4) returning id`,
+      [t, email, o.name ?? null, o.desactive ? new Date() : null],
+    )).rows[0]!.id;
+    const julien = await membre(tenantId, 'julien-9b@example.test', { name: 'Julien' });
+    const sansNom = await membre(tenantId, 'sans-nom-9b@example.test', { name: '' });
+    const parti = await membre(tenantId, 'parti-9b@example.test', { name: 'Paul', desactive: true });
+    const ailleurs = await membre(autreTenant, 'ailleurs-9b@example.test', { name: 'Agathe' });
+    const campagne = async (o: { heures: boolean; rattrapage: boolean; assignation: string | null; personne: string | null }): Promise<string> => (await pool.query<{ id: string }>(
+      `insert into campaigns (tenant_id, phone_number_id, name, category, template_name, template_language, business_hours_only,
+                              rattrapage_hors_horaires, assignation, assignation_user_id)
+       values ($1, 'pn-conf', 'assistant', 'utility', 'retard_livraison', 'fr', $2, $3, $4, $5) returning id`,
+      [tenantId, o.heures, o.rattrapage, o.assignation, o.personne],
+    )).rows[0]!.id;
+    const etage = (id: string, rang: number, devenir: string | null, repondeur: string | null = null, agent: string | null = null) => pool.query(
+      `insert into campaign_etages (campaign_id, rang, canal, devenir, repondeur, repondeur_agent_id) values ($1, $2, 'whatsapp', $3, $4, $5)`,
+      [id, rang, devenir, repondeur, agent],
+    );
+    const lu = async (id: string) => {
+      const e = await campagnes.etatPourConfirmation(tenantId, id);
+      return e && {
+        heuresOuvrees: e.heuresOuvrees, rattrapageHorsHoraires: e.rattrapageHorsHoraires, devenir: e.devenir, assignation: e.assignation,
+        assignationUserId: e.assignationUserId, assignationEmail: e.assignationEmail, assignationNom: e.assignationNom, repondeur: e.repondeur,
+        repondeurAgentNom: e.repondeurAgentNom,
+      };
+    };
+    const equipe = await campagne({ heures: true, rattrapage: false, assignation: 'personne', personne: julien });
+    await etage(equipe, 1, 'inbox');
+    expect(await lu(equipe)).toEqual({
+      heuresOuvrees: true, rattrapageHorsHoraires: false, devenir: 'inbox', assignation: 'personne', assignationUserId: julien,
+      assignationEmail: 'julien-9b@example.test', assignationNom: 'Julien', repondeur: null, repondeurAgentNom: null,
+    });
+    // Son adresse et son nom, tels quels, vide compris (relecture de la 9b : la page les dit par `quiEst`) ; désactivée, ou
+    // d'un AUTRE espace : ni l'un ni l'autre, elle ne recevrait rien (`assignerSiLibre`).
+    for (const [personne, email, nom] of [[sansNom, 'sans-nom-9b@example.test', ''], [parti, null, null], [ailleurs, null, null]] as const) {
+      const c = await campagne({ heures: false, rattrapage: true, assignation: 'personne', personne });
+      await etage(c, 1, 'inbox');
+      const e = await lu(c);
+      expect([e?.assignationEmail, e?.assignationNom], personne).toEqual([email, nom]);
+    }
+    // Le PREMIER étage décide, comme à la réponse d'un contact servi au premier étage : le repli qui renvoie à l'équipe ne compte pas.
+    const auto = await campagne({ heures: false, rattrapage: true, assignation: null, personne: null });
+    await etage(auto, 1, 'mba', 'mba');
+    await etage(auto, 2, 'inbox');
+    expect(await lu(auto)).toEqual({
+      heuresOuvrees: false, rattrapageHorsHoraires: true, devenir: 'mba', assignation: null, assignationUserId: null, assignationEmail: null,
+      assignationNom: null, repondeur: 'mba', repondeurAgentNom: null,
+    });
+    // L'agent IA désigné, nommé seulement s'il est un agent ACTIF de CET espace (relecture de la 9b) : désactivé ou d'un autre
+    // espace, il ne répondrait pas.
+    const agent = async (t: string, label: string, status: string): Promise<string> => (await pool.query<{ id: string }>(
+      `insert into agents (tenant_id, label, mention_ia, modele, status) values ($1, $2, 'Je suis une IA.', 'm', $3) returning id`, [t, label, status],
+    )).rows[0]!.id;
+    for (const [id, nom] of [
+      [await agent(tenantId, 'Léa 9b', 'active'), 'Léa 9b'], [await agent(tenantId, 'Max 9b', 'disabled'), null],
+      [await agent(tenantId, 'Brouillon 9b', 'draft'), null], [await agent(autreTenant, 'Ailleurs 9b', 'active'), null],
+    ] as const) {
+      const c = await campagne({ heures: false, rattrapage: true, assignation: null, personne: null });
+      await etage(c, 1, 'mba', 'agent', id);
+      const e = await campagnes.etatPourConfirmation(tenantId, c);
+      expect([e?.repondeur, e?.repondeurAgentId, e?.repondeurAgentNom], id).toEqual(['agent', id, nom]);
+    }
+    expect(await campagnes.etatPourConfirmation(autreTenant, equipe)).toBeNull();
   });
 
   it('🔴 le débit et le réessai que la page du oui dit (B10, livraison 8d) : la case de la campagne, ou l’ancien réglage de SON espace', async () => {

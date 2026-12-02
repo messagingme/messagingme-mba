@@ -10,7 +10,9 @@ import { lancerCampagne, type DepsLancement } from '../campaign/lancement';
 import { RETRYABLE_TEMPLATE_VAR_CODES, type EtatRenvoi, type RetryReset } from '../campaign/store.pg';
 import { raisonDuRenvoiFerme, renvoiOuvert } from '../campaign/renvoi';
 import { enfilerRunDeCampagne, renvoyerDestinataire } from '../http/campaigns';
-import { PAUSES_SANS_REPRISE, messageDePause, type MotifDePause } from '../campaign/pause';
+import { PAUSES_SANS_REPRISE, REFUS_HEURES_SANS_OUVERTURE, messageDePause, type MotifDePause } from '../campaign/pause';
+import { horairesExploitables } from '../lib/heures-ouvrees';
+import type { PgTenantSettingsStore } from '../settings/store.pg';
 import type { CampaignCategory } from '../campaign/types';
 import { messageManqueCredit } from '../credit-whatsapp/estimation';
 import type { BulkTarget, FicheASupprimer, PgContactStore } from '../crm/contact-store.pg';
@@ -22,6 +24,7 @@ import { numeroMasque } from '../emails-produit/alertes';
 import { estUuid } from '../http/scope';
 import { appelDeLEspace } from '../http/settings';
 import type { PgInboxStore } from '../inbox/store.pg';
+import { devenirEffectif } from '../inbox/assignation-campagne';
 import { refus, type Issue, type Refus, type StatutRefus } from '../lib/issue';
 import { journaliser } from '../lib/journal';
 import type { Fonction } from '../offres/offres';
@@ -126,6 +129,12 @@ export interface DepsEnvoisAuOui {
       resetRecipientForRetry(tenantId: string, campaignId: string, recipientId: string): Promise<RetryReset>;
     };
   };
+  /**
+   * Les heures d'ouverture de l'espace, par la lecture même du moteur (`horairesEffectifs`, celles du serveur quand
+   * l'espace n'en a réglé aucune) : un brouillon aux heures ouvrées se refuse au clic quand elles n'ouvrent aucun jour,
+   * comme `prepare_campaign` le refuse (relecture de la 9b). Le store entier (`PgTenantSettingsStore`, sa méthode lit `this`).
+   */
+  horaires: Pick<PgTenantSettingsStore, 'horairesEffectifs'>;
   suppression: {
     /** Les fiches vivantes d'une sélection, DANS l'espace (`PgContactStore.selectionAEffacer`). */
     selection(tenantId: string, cible: BulkTarget, limite: number): Promise<FicheASupprimer[]>;
@@ -389,8 +398,11 @@ export type DemandeEnvoi =
 
 /** Ce qui est gardé, montré, et ce qui partira tel quel. */
 export type EnvoiGarde =
-  /** `motif` : celui de la pause d'une reprise (`null` pour un brouillon) ; il est montré, gardé, et relu à l'exécution. */
-  | { type: 'campagne'; campagne: string; nom: string; reprise: boolean; etat: EtatConfirme; motif: MotifDePause | null }
+  /**
+   * `motif` : celui de la pause d'une reprise (`null` pour un brouillon) ; il est montré, gardé, et relu à l'exécution.
+   * `jusqua` : son échéance, en ISO (`null` sans échéance, et pour un brouillon), montrée et gardée (relecture de la 9b).
+   */
+  | { type: 'campagne'; campagne: string; nom: string; reprise: boolean; etat: EtatConfirme; motif: MotifDePause | null; jusqua: string | null }
   | { type: 'suppression'; contacts: string[]; nom: string }
   /**
    * Le consentement en masse (B10, livraison 7g-4). `contacts` : les fiches VIVANTES de la cible, figées à la préparation et
@@ -670,10 +682,13 @@ export async function releverEnvoi(
     const etat = await deps.campagnes.repo.etatPourConfirmation(tenant, d.campagne);
     if (!etat) return refus(404, CAMPAGNE_INCONNUE);
     let motif: MotifDePause | null = null;
+    let jusqua: string | null = null;
     if (etat.status === 'paused') {
       // Une pause que seul un autre geste lève (le numéro délié, l'abonnement impayé) : reprendre la remettrait en pause.
       const pause = await deps.campagnes.repo.pauseDe(tenant, d.campagne);
       motif = pause?.motif ?? null;
+      // Son échéance, que la page dit (relecture de la 9b) : une pause hors des heures d'ouverture reprend d'elle-même.
+      jusqua = pause?.jusqua ? pause.jusqua.toISOString() : null;
       if (pause?.motif && PAUSES_SANS_REPRISE.has(pause.motif)) {
         return refus(409, `${messageDePause(pause.motif, null, undefined)} Elle ne se reprend pas par ce geste.`);
       }
@@ -684,9 +699,18 @@ export async function releverEnvoi(
       return refus(409, 'la date prévue de la campagne est passée : préparez-la à nouveau, avec une nouvelle date');
     }
     if (etat.recipientCount === 0) return refus(409, 'la campagne n’a aucun destinataire en attente : rien à envoyer');
+    // 🔴 Un brouillon aux heures ouvrées dans un espace dont les heures réglées n'ouvrent aucun jour ne partirait jamais :
+    // refusé au clic comme à la préparation (relecture de la 9b), sur les heures que le moteur lira.
+    if (etat.status === 'draft' && etat.heuresOuvrees) {
+      const h = await deps.horaires.horairesEffectifs(tenant);
+      if (!horairesExploitables(h.timezone, h.businessHours)) return refus(409, REFUS_HEURES_SANS_OUVERTURE);
+    }
     return {
       ok: true,
-      valeur: { type: 'campagne', campagne: d.campagne, nom: `la campagne du modèle « ${etat.templateName} »`, reprise: etat.status === 'paused', etat, motif },
+      valeur: {
+        type: 'campagne', campagne: d.campagne, nom: `la campagne du modèle « ${etat.templateName} »`, reprise: etat.status === 'paused', etat,
+        motif, jusqua,
+      },
     };
   }
   if (d.type === 'suppression') {
@@ -2369,8 +2393,14 @@ export function libelleEnvoi(g: EnvoiGarde): string {
   if (g.type === 'suppression_widget') return 'Supprimer la bulle';
   const n = pluriel(g.etat.recipientCount, 'contact');
   if (g.reprise) return `Reprendre l’envoi à ${n}`;
-  return g.etat.prevueLe === null ? `Envoyer à ${n}` : `Programmer l’envoi à ${n}`;
+  if (g.etat.prevueLe !== null) return `Programmer l’envoi à ${n}`;
+  // Aux heures ouvrées, le clic ne fait partir qu'à l'ouverture (relecture de la 9b) : le bouton le dit (68 caractères au
+  // plus pour 10 000 contacts, sous la borne du libellé, 80).
+  return g.etat.heuresOuvrees ? `Envoyer à ${n}, ${PENDANT_LES_HEURES}` : `Envoyer à ${n}`;
 }
+
+/** Ce que la page et le bouton disent d'une campagne aux heures ouvrées (relecture de la 9b). */
+const PENDANT_LES_HEURES = 'pendant les heures d’ouverture de l’espace';
 
 /** Ce que la page montre au-dessus du bouton, écrit ici (le CSM ne choisit pas les mots de ce qui vaut accord). */
 export function recapitulatifEnvoi(g: EnvoiGarde): string[] {
@@ -2625,33 +2655,77 @@ export function recapitulatifEnvoi(g: EnvoiGarde): string[] {
   const modele = `le modèle « ${e.templateName} » (${e.templateLanguage}, ${e.category})`;
   const n = pluriel(e.recipientCount, 'contact');
   if (g.reprise) {
-    // Pourquoi elle s'est arrêtée : une pause pour la qualité du numéro demande de le vérifier avant de reprendre.
+    // Pourquoi elle s'est arrêtée : une pause pour la qualité du numéro demande de le vérifier avant de reprendre. Avec son
+    // échéance (relecture de la 9b) : sans elle, une pause hors des heures d'ouverture se dirait sans reprise possible. Aux
+    // heures ouvrées, ce qui attend ne part qu'à l'ouverture, pas maintenant.
+    const jusqua = g.jusqua === null ? null : new Date(g.jusqua);
     return [
-      `La campagne du modèle « ${e.templateName} » (${e.templateLanguage}, ${e.category}), en pause, reprend : ${n} en attente le reçoivent maintenant.`,
-      ...(g.motif === null ? [] : [`Elle s’était arrêtée : ${messageDePause(g.motif, null, undefined)}`]),
+      `La campagne du modèle « ${e.templateName} » (${e.templateLanguage}, ${e.category}), en pause, reprend : ${n} en attente le reçoivent ${e.heuresOuvrees ? PENDANT_LES_HEURES : 'maintenant'}.`,
+      ...(g.motif === null ? [] : [`Elle s’était arrêtée : ${messageDePause(g.motif, jusqua, undefined)}`]),
     ];
   }
-  if (e.prevueLe !== null) return [`La campagne envoie ${modele} à ${n}, le ${dateDeParis(e.prevueLe)}.`, ...cadenceDe(e)];
-  return [`La campagne envoie ${modele} à ${n}, dès votre clic. Un message parti ne se rattrape pas.`, ...cadenceDe(e)];
+  if (e.prevueLe !== null) return [`La campagne envoie ${modele} à ${n}, le ${dateDeParis(e.prevueLe)}.`, ...cadenceDe(e), reponsesDe(e)];
+  // Aux heures ouvrées, le clic ne fait partir qu'à l'ouverture (relecture de la 9b).
+  const quand = e.heuresOuvrees ? `dès votre clic, ${PENDANT_LES_HEURES}` : 'dès votre clic';
+  return [`La campagne envoie ${modele} à ${n}, ${quand}. Un message parti ne se rattrape pas.`, ...cadenceDe(e), reponsesDe(e)];
 }
 
 /**
- * Le débit et le réessai des échecs d'une campagne qu'on lance (B10, livraison 8d, décision de Julien du 2026-12-02) : ce
- * que la page montre, et que le clic relit (`EtatConfirme`). Pas à la reprise d'une campagne en pause : ce sont ceux de sa
- * préparation, et une campagne de la console peut porter une chaîne de repli, que la phrase du réessai trahirait. Un
- * débit `null` est celui du serveur, qu'une campagne préparée par Claude ne laisse plus.
+ * Le débit, les heures et le réessai des échecs d'une campagne qu'on lance (B10, livraisons 8d et 9b, décisions de Julien
+ * du 2026-12-02) : ce que la page montre, et que le clic relit (`EtatConfirme`). Pas à la reprise d'une campagne en pause :
+ * ce sont ceux de sa préparation, et une campagne de la console peut porter une chaîne de repli, que la phrase du réessai
+ * trahirait. Un débit `null` est celui du serveur, qu'une campagne préparée par Claude ne laisse plus.
  */
 function cadenceDe(e: EtatConfirme): string[] {
   return [
     e.ratePerMinute === null ? 'Elle part au débit par défaut des campagnes.' : `Elle part à ${pluriel(e.ratePerMinute, 'message')} par minute au plus.`,
+    // Les heures ouvrées (9b), ce que le moteur en fait : hors des heures, une pause jusqu'à l'ouverture suivante, que le
+    // balayage de reprise lève seul (`withinBusinessHours`, `prochaineOuverture`).
+    e.heuresOuvrees
+      ? 'Elle n’envoie que pendant les heures d’ouverture de l’espace (Paramètres) : lancée hors de ces heures, ou interrompue par la fermeture, elle attend l’ouverture suivante et reprend seule.'
+      : 'Elle envoie à toute heure, sans attendre les heures d’ouverture de l’espace.',
     // 🔴 Ne dit que ce qui se fait (relecture de la 8d) : le seul échec que le balayage reprend aujourd'hui (`runRetrySweep`),
     // le numéro non délivrable (131026), et ce qu'il fait d'un second échec (`listRetry131026SecondFail` : la fiche, et
     // HubSpot s'il est relié). La relance d'une limite de Meta (131049) ne part jamais, la fenêtre du matin du worker se
-    // lisant mal (`isMorningParis`, `src/worker.ts`) : la page ne la promet pas.
+    // lisant mal (`isMorningParis`, `src/worker.ts`) : la page ne la promet pas. Sans le rattrapage à toute heure (9b, une
+    // campagne aux heures ouvrées), le balayage attend l'ouverture de l'espace (`fenetreOuverte`) : la phrase le dit.
     e.reessayer
-      ? 'Un envoi vers un numéro non délivrable est réessayé une fois ; s’il échoue encore, le numéro est marqué injoignable.'
+      ? `Un envoi vers un numéro non délivrable est réessayé une fois${e.rattrapageHorsHoraires ? '' : ', pendant les heures d’ouverture de l’espace'} ; s’il échoue encore, le numéro est marqué injoignable.`
       : 'Un envoi qui échoue n’est pas réessayé.',
   ];
+}
+
+/**
+ * Ce que devient la réponse d'un contact (B10, livraison 9b, décision de Julien du 2026-12-02) : dit par la règle même de
+ * la réponse, `devenirEffectif` (l'équipe, ou le répondeur automatique), puis la répartition qu'`assignerReponse` applique,
+ * ou le répondeur que désigne le premier étage, comme la remise le lit (`repondeurDeLaReponse` : un agent IA supprimé
+ * depuis ne désigne plus rien). La relecture de la 9b : la personne dite par son adresse et son nom (`quiEst`, deux
+ * homonymes se distinguent) ; une conversation déjà assignée ne passe pas par la campagne (`campagneAssignanteDuContact`
+ * ne la retient pas) ; l'agent de Meta éteint et l'agent IA inactif laissent la conversation à l'équipe (la remise).
+ */
+function reponsesDe(e: EtatConfirme): string {
+  const { devenir, prendreLeFil } = devenirEffectif(e);
+  if (devenir === 'inbox') {
+    const ou = e.assignation === 'personne'
+      ? (e.assignationEmail === null
+        ? 'assignée à une personne qui ne reçoit plus de conversation de cet espace : elle reste sans assignation, dans « À traiter »'
+        : `assignée à ${quiEst({ email: e.assignationEmail, nom: e.assignationNom })}`)
+      : e.assignation === 'tour_de_role'
+        ? 'répartie à tour de rôle : chacune va au membre suivant de l’équipe, au moment où elle arrive'
+        : 'sans assignation, dans « À traiter »';
+    const dejaAssignee = 'une conversation déjà assignée reste à qui la tient';
+    // `prendreLeFil` faux : une campagne d'avant le devenir, qui ne prend pas le fil au répondeur automatique.
+    return prendreLeFil
+      ? `Quand un contact répond, la conversation passe à l’équipe : aucun répondeur automatique ne lui répond, et elle arrive dans l’Inbox, ${ou} ; ${dejaAssignee}.`
+      : `Quand un contact répond, la conversation arrive dans l’Inbox, ${ou} ; ${dejaAssignee}.`;
+  }
+  if (e.repondeur === 'mba') return 'Quand un contact répond, l’agent de Meta prend la main s’il est allumé, sinon l’équipe.';
+  if (e.repondeur === 'agent' && e.repondeurAgentId !== null) {
+    return e.repondeurAgentNom === null
+      ? 'Quand un contact répond, l’agent IA que la campagne désigne n’est plus un agent actif de cet espace : la conversation va à l’équipe.'
+      : `Quand un contact répond, l’agent IA ${nomSur(e.repondeurAgentNom)} prend la main.`;
+  }
+  return 'Quand un contact répond, le répondeur de l’espace (Accueil) prend la main, comme pour toute conversation.';
 }
 
 /**

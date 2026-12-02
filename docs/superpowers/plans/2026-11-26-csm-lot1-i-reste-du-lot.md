@@ -1282,6 +1282,125 @@ alors que l'API la refuse en 400 (« champ inconnu ») jusqu'à son propre dépl
 l'API, l'outil vivant dans l'image. L'API se déploie donc dans la foulée du push, et la fenêtre se compte de l'un à
 l'autre.
 
+Pour 9b (2026-12-02) : les décisions de Julien du 2026-12-02 au soir, les campagnes de Claude réglées comme la console ;
+trois réglages de l'assistant de campagne de plus, rien de plus au oui (le lancement y était déjà). Chacun est passé à
+`preparerCampagne` sous le nom de la route, refusé avant toute lecture quand il n'a pas la forme annoncée (jamais
+ramené), montré par la page du oui d'un lancement, immédiat ou daté, porté par la garde du clic (`EtatConfirme`) et lu
+en base par la règle même qui l'applique ; le récapitulatif de l'outil le rend, relu en base. Sans eux, rien ne change :
+une campagne de Claude part à toute heure, et le répondeur de l'espace prend ses réponses. (1) Les heures ouvrées :
+`business_hours_only` (omis, faux, le défaut de l'assistant), passé en `businessHoursOnly` avec le rattrapage que
+l'assistant en dérive (`rattrapageHorsHoraires: !heuresOuvrees`, `entreeDeCreation`, `web/lib/campagne-creation.ts`) :
+une campagne de Claude porte le couple (vrai, faux) ou (faux, vrai), jamais un couple que la console n'écrit pas (la
+relecture de la 8d : avec (faux, faux), le réessai d'un échec attendait des jours les heures d'ouverture ; avec (vrai,
+vrai), une campagne bornée au jour réessaierait la nuit). Le rattrapage à toute heure de la 8d devient le cas « heures
+ouvrées décochées » ; aux heures ouvrées, le réessai attend les heures d'ouverture, comme celui de la console, et une
+campagne qu'un « Déconnecter le numéro » arrête pendant cette attente ne repart plus (`campaignRunJob` refuse une
+campagne échouée, R2 de la 8d). Décision prise seule, à confirmer : `business_hours_only` est refusé (`conflict`, avant
+le plafond) dans un espace dont les heures réglées n'ouvrent aucun jour (`horairesExploitables`, la règle de
+`prochaineOuverture` que le moteur applique ; un espace qui n'a jamais réglé ses heures prend celles du serveur, qui
+ouvrent, et il est accepté) : la campagne s'y mettrait en pause pour toujours, ce que l'assistant dit au moment où l'on
+coche (`EtapeCanal`), et Claude n'a pas d'écran pour le dire. Le clic d'un brouillon aux heures ouvrées tient la même
+décision : il relit les heures de l'espace par la lecture du moteur (`horairesEffectifs`) et refuse (409, la même
+phrase, `REFUS_HEURES_SANS_OUVERTURE`, `src/campaign/pause.ts`) quand elles ont été fermées depuis le bouton. (2) La
+répartition des réponses : `assignment`, « personne » ou « tour_de_role », les valeurs de la route (`ASSIGNATIONS`,
+exportées de `src/http/preparation-campagne.ts`, que son schéma lit aussi, jamais recopiées), et `assignment_member_id`.
+Une répartition n'est acceptée qu'avec les réponses à l'équipe (`replies_to` « inbox ») : l'assistant ne pose la
+question que dans ce cas (`assignationProposable`), et seule elle ferait de la campagne une campagne d'avant le devenir
+(`devenirEffectif` : à l'équipe sans prendre le fil au répondeur automatique), un couple que la console n'écrit jamais.
+Un identifiant sans « personne », mal formé, ou une valeur hors de la liste sont refusés avant toute lecture. 🔴 La
+personne est un membre de l'espace ni désactivé ni invité en attente, ceux que la liste de l'assistant laisse choisir
+(`EtapeContenu`), lu par `listerMembres` (la lecture de `list_members`, scopée à l'espace du jeton) avant le plafond,
+son identifiant comparé en minuscules, sinon `not_found` ; c'est l'identifiant de la base qui part à la route, qui ne la
+juge pas (la clé étrangère de 0134 ne scope pas l'espace, et un identifiant d'ailleurs serait gardé, ses conversations
+allant à personne, `assignerSiLibre` refusant un membre étranger) ; elle reste inchangée. « personne » sans personne est
+refusé par la règle même de la route (« il faut la choisir »). (3) Les réponses à l'équipe : `replies_to`, « mba » ou
+« inbox » (les valeurs de la route, `DEVENIRS`), passé en `devenir`. Avec `responder` : omis, rien ne change
+(`devenir: 'mba'` voyage seulement avec un répondeur désigné, comme avant) ; « mba », le répondeur automatique prend la
+main, celui que `responder` désigne, sinon celui de l'espace ; « inbox », l'équipe prend le fil à la première réponse,
+aucun répondeur automatique ne répond, la conversation arrive dans l'Inbox, répartie selon `assignment` ; « inbox » avec
+un répondeur est refusé par la règle même de la route (`problemeDeRepondeur` : un répondeur ne se choisit que si le
+répondeur automatique prend la main). La page du oui : `EtatConfirme` gagne les heures ouvrées, le rattrapage, le
+devenir et le répondeur du premier étage et le nom de son agent IA, la répartition, sa personne, son adresse et son
+nom ; `etatPourConfirmation` lit les colonnes que lisent les règles qui les appliquent (`business_hours_only`, le
+moteur ; `rattrapage_hors_horaires`, le balayage de relance ; le devenir et le répondeur du rang 1, la réponse d'un
+contact, `campagneAssignanteDuContact` et `repondeurDeLaReponse` ; la répartition de la campagne), l'adresse et le nom
+de la personne par la condition même de l'affectation, sortie d'`assignerSiLibre` en un fragment partagé
+(`MEMBRE_QUI_RECOIT_SQL`, `src/inbox/assignation-campagne.ts` : un membre de CET espace, non désactivé ; sinon ni
+adresse ni nom, et la page dit qu'elle ne recevrait rien), et le nom de l'agent IA par une jointure scopée à l'espace et
+aux agents actifs. Le récapitulatif d'un lancement dit, après le débit, « Elle n'envoie que pendant les heures
+d'ouverture de l'espace (Paramètres) : lancée hors de ces heures, ou interrompue par la fermeture, elle attend
+l'ouverture suivante et reprend seule. » (ou « Elle envoie à toute heure, sans attendre les heures d'ouverture de
+l'espace. »), le réessai « pendant les heures d'ouverture de l'espace » quand le rattrapage n'est pas à toute heure,
+puis ce que devient une réponse, par `devenirEffectif` (dont la signature s'élargit à un `Pick` du devenir et de la
+répartition) : « Quand un contact répond, la conversation passe à l'équipe : aucun répondeur automatique ne lui répond,
+et elle arrive dans l'Inbox, assignée à « julien@exemple.fr » (Julien) ; une conversation déjà assignée reste à qui la
+tient. » (la personne par `quiEst`, son adresse seule quand son nom est vide ; ou répartie à tour de rôle, ou sans
+assignation, dans « À traiter ») ; ou l'agent de Meta s'il est allumé, sinon l'équipe ; l'agent IA que la campagne
+désigne, par son nom (qui n'est plus un agent actif de l'espace : la conversation va à l'équipe) ; ou le répondeur de
+l'espace (Accueil). Aux heures ouvrées, un lancement immédiat part « dès votre clic, pendant les heures d'ouverture de
+l'espace », et le bouton le dit (« Envoyer à N contacts, pendant les heures d'ouverture de l'espace »). Un réglage
+changé depuis le bouton, la personne désactivée ou renommée et l'agent IA désactivé compris, rend le clic caduc, et une
+exécution coupée ne relance rien sur un état changé ; la reprise d'une campagne en pause ne les redit pas, mais celle
+d'une pause hors des heures d'ouverture dit son échéance (portée par la garde du clic, `jusqua` : changée depuis le
+bouton, le clic est caduc) et que les contacts en attente reçoivent le message « pendant les heures d'ouverture de
+l'espace ». Le récapitulatif de l'outil rend `business_hours_only`, `replies_to` (par `devenirEffectif`), `assignment`
+et, pour « personne », `assignment_member_id`, `assignment_member_email` et `assignment_member_name`. La parité des
+champs : `businessHoursOnly`, `devenir`, `assignation` et `assignationUserId` quittent les absents en attente de la 8c-4
+pour des `noms` (`business_hours_only`, `replies_to`, `assignment`, `assignment_member_id`), aucun écart neuf ; le fil
+de l'eau (`webhookId`) et la chaîne de repli (`chaine`) restent à la console, décision de Julien du même soir, rares et
+longs à dire sur une page de oui ; la campagne de scénario (`workflowId`) garde son attente (la 9c) ;
+`rattrapageHorsHoraires` reste un absent, dérivé de `business_hours_only`. ⚠️ Un bouton de campagne (ou de reprise)
+préparé avant le déploiement et cliqué après est refusé (« ce qui vous a été montré a changé depuis ») : son empreinte
+n'a pas ces réglages ; rien ne part, Claude le prépare à nouveau. `tests/mcp-prepare-campaign.test.ts`,
+`tests/mise-en-ligne-envois.test.ts`, `tests/campagne-confirmation.test.ts`, `tests/parite-champs.test.ts` et les
+intégrations `tests/integration/campagne-confirmation.integration.test.ts` (l'état relu : les colonnes, le premier
+étage, l'adresse et le nom de la personne, sans eux pour une personne d'un autre espace ou désactivée, le nom de l'agent
+IA, sans lui pour un agent désactivé, en brouillon ou d'un autre espace) et
+`tests/integration/campagne-claude-reglages.integration.test.ts` (le vrai `prepare_campaign`, le vrai magasin, les vrais
+membres et les vraies heures : les colonnes écrites pour chaque réglage, les refus sans rien créer, le clic refusé sur
+des heures fermées après le bouton, puis la vraie règle de la réponse, `assignerReponse` sur
+`campagneAssignanteDuContact` et `assignerSiLibre` : la première réponse prend le fil et va à la personne, et plus à
+elle une fois désactivée ; sans réglage, rien), joués sur le banc PGlite, tiennent les trois décisions ; leurs tests du
+comportement neuf sont rouges sur le code d'avant. L'essai réel, sur la SANDBOX : une campagne préparée par Claude vers
+le seul numéro d'essai de Julien, aux heures ouvrées (lancée pendant une heure d'ouverture de l'espace, que
+`get_business_hours` dit ; un espace dont les heures réglées n'ouvrent aucun jour refuse la campagne, et c'est le
+garde-fou de la livraison), ses réponses à l'équipe et assignées à Julien ; sa page du oui lue (les heures, « dès votre
+clic, pendant les heures d'ouverture de l'espace » et le bouton qui le dit, le réessai aux heures d'ouverture, « la
+conversation passe à l'équipe … assignée à « <son adresse> » (Julien) ; une conversation déjà assignée reste à qui la
+tient ») et le récapitulatif de Claude comparé ; ses colonnes lues en base (`business_hours_only` vrai,
+`rattrapage_hors_horaires` faux, `assignation` et `assignation_user_id`, le devenir « inbox » du rang 1) ; Julien
+clique, répond depuis son téléphone, et sa réponse arrive dans l'Inbox, assignée à Julien, sans réponse d'un robot ;
+puis une campagne préparée sans ces réglages, dont la page dit « à toute heure » et « le répondeur de l'espace ».
+
+Relecture de la 9b (2026-12-02) : aucun rouge, huit jaunes, tous corrigés avant l'intégration, chacun par un test vu
+rouge sur le code d'avant son correctif et vert après, et par ses mutations. (1) La personne d'une répartition était
+dite par son seul nom, sinon son adresse : deux membres « Julien » se confondaient, et un nom fait de blancs donnait
+« «  » ». `etatPourConfirmation` lit l'adresse et le nom dans la même jointure scopée (`assignationEmail`,
+`assignationNom`, tous deux portés par la garde du clic) et la page les dit par `quiEst`, « assignée à
+« julien@exemple.fr » (Julien) », l'adresse seule quand le nom est vide ; le récapitulatif de l'outil rend aussi
+`assignment_member_email`. (2) La reprise d'une campagne en pause hors des heures d'ouverture disait « aucune reprise
+automatique n'est possible », alors que le moteur la reprend seule à l'ouverture : la garde porte l'échéance de la pause
+(`jusqua`), que la page dit par `messageDePause` (une échéance changée depuis le bouton rend le clic caduc), et aux
+heures ouvrées les contacts en attente reçoivent le message « pendant les heures d'ouverture de l'espace », plus
+« maintenant ». (3) La décision 1 tenue au clic : un brouillon aux heures ouvrées dont l'espace a, depuis le bouton,
+réglé des heures qui n'ouvrent aucun jour est refusé au clic (409, la phrase de l'outil, `REFUS_HEURES_SANS_OUVERTURE`,
+désormais dans `src/campaign/pause.ts`), les heures relues par la lecture même du moteur (`horairesEffectifs` du magasin
+des réglages, passé entier au oui dans `src/index.ts`), dans l'espace du clic, et pour ce seul cas. (4) Le répondeur
+désigné : l'agent IA est nommé par une jointure scopée à l'espace et aux agents actifs (`repondeurAgentNom`, porté par
+la garde) ; déjà inactif au bouton, la page dit que la conversation va à l'équipe (le repli du démarrage du répondeur) ;
+désactivé ou repassé en brouillon entre le bouton et le clic, il rend le clic caduc, comme un agent supprimé. « mba » se
+dit « l'agent de Meta prend la main s'il est allumé, sinon l'équipe » (le repli de `noterMbaIndisponible`). (5) Aux
+heures ouvrées, un lancement immédiat dit « dès votre clic, pendant les heures d'ouverture de l'espace », et le bouton
+« Envoyer à N contacts, pendant les heures d'ouverture de l'espace ». (6) « aucun répondeur automatique ne lui répond »
+ajoute « une conversation déjà assignée reste à qui la tient » (`assignerSiLibre` n'écrase pas). (7) « Un espace dont
+les heures réglées n'ouvrent aucun jour » partout où « aucune heure d'ouverture » ou « aucun créneau » était écrit (la
+phrase du refus, la description de `business_hours_only`, `features.md`, l'essai réel) : un espace qui n'a jamais réglé
+ses heures prend celles du serveur, qui ouvrent, et il est accepté. (8) L'identifiant d'une personne se compare en
+minuscules (`estUuid` accepte des majuscules), et c'est celui de la base qui part à la route. Deux points au backlog
+(`todo.md`) : `POST /campaigns` ne juge pas la personne (l'intégrité d'une campagne créée par un appel direct, aucune
+fuite), et la règle de la personne qui reçoit recopiée à la main dans `setAssigneeByWaId`, un point pris par le lot 3
+des groupes de l'Inbox.
+
 ## Tests
 
 Par outil : son service est celui de la route (un faux qui compte les appels du service, pas une copie) ; ses refus ;

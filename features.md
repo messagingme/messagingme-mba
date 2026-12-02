@@ -3638,6 +3638,23 @@ aussi tout faire depuis la console, sans Claude Code (2026-10-22, voir la carte 
   ne pas réessayer. Avant, elle partait au débit par défaut de la plateforme (30 par minute) et ne réessayait jamais ses
   échecs (elle suivait un ancien réglage de l'espace, éteint et sans écran). Le récapitulatif de Claude et la page du
   clic disent le débit et le réessai, et un clic sur une campagne dont l'un des deux a changé depuis ne lance rien.
+  Depuis le 2026-12-02 au soir (lot 1 du CSM virtuel, B10, livraison 9b), Claude règle aussi, comme l'assistant de la
+  console, les heures d'envoi et ce que deviennent les réponses. Il peut n'envoyer que pendant les heures d'ouverture de
+  l'espace : lancée hors de ces heures, ou interrompue par la fermeture, la campagne attend l'ouverture suivante et
+  reprend seule, et le réessai d'un échec attend lui aussi l'ouverture. Il peut renvoyer les réponses à l'équipe plutôt
+  qu'au répondeur automatique : aucun robot ne répond, la conversation arrive dans l'Inbox, assignée à une personne de
+  l'espace (un membre actif, dont l'invitation est acceptée, comme dans la liste de l'assistant) ou répartie à tour de
+  rôle, ou sans assignation, dans « À traiter » ; une conversation déjà assignée reste à qui la tient. Sans demande,
+  rien ne change : la campagne part à toute heure, et le répondeur de l'espace prend ses réponses. Une campagne aux
+  heures ouvrées est refusée, à la préparation comme au clic, dans un espace dont les heures réglées n'ouvrent aucun
+  jour : elle ne partirait jamais (un espace qui n'a jamais réglé ses heures prend celles du serveur, et elle y est
+  acceptée). La page du clic dit les heures (« dès votre clic, pendant les heures d'ouverture de l'espace », jusque sur
+  le bouton), le réessai et ce que devient une réponse : l'agent de Meta s'il est allumé, sinon l'équipe ; l'agent IA
+  désigné, par son nom ; ou l'équipe et sa personne, par son adresse et son nom. Le récapitulatif de Claude dit les
+  mêmes réglages, et un clic sur une campagne dont l'un d'eux a changé depuis (la personne ou l'agent IA désactivés
+  compris) ne lance rien. La reprise d'une campagne en pause hors des heures d'ouverture dit qu'elle reprend seule à
+  l'ouverture, et quand. La campagne au fil de l'eau (nourrie par un webhook) et la chaîne de repli (RCS, e-mail)
+  restent à la console.
 - ✅ **Claude cible par achats, pays et activité** (2026-11-03, offre Pro) : « mes clients qui ont commandé deux fois en
   90 jours », « les Belges inactifs depuis trois mois », « ceux qui n'ont rien acheté depuis six mois ». `find_contacts`,
   `tag_contacts`, `set_contact_field` et `prepare_campaign` prennent les commandes Shopify payées (nombre, dépense dans la

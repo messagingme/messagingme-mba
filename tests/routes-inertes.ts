@@ -663,6 +663,8 @@ export const envoisAuOuiInertes: DepsEnvoisAuOui = {
       resetRecipientForRetry: neDevraitPasEtreAppelee('envois.campagnes.resetRecipientForRetry'),
     },
   } as unknown as DepsEnvoisAuOui['campagnes'],
+  // Les heures de l'espace, relues au clic d'un brouillon aux heures ouvrées (B10, relecture de la 9b).
+  horaires: { horairesEffectifs: neDevraitPasEtreAppelee('envois.horaires.horairesEffectifs') },
   individuels: {
     jugerCible: neDevraitPasEtreAppelee('envois.individuels.jugerCible'),
     envoyer: neDevraitPasEtreAppelee('envois.individuels.envoyer'),

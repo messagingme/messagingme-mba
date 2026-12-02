@@ -7,6 +7,7 @@ import { parcoursTientLeFilSql, DELAI_PARCOURS_TIENT_LE_FIL_MS, MARGE_DEMARRAGE_
 import { vautReponseDeLEquipe, type OrigineMessage } from './origine';
 import { visibiliteSql, voitTout, type ActeurConversation } from './assignment';
 import { MEDIA_EXPIRE_SQL } from './media-entrant';
+import { MEMBRE_QUI_RECOIT_SQL } from './assignation-campagne';
 import { dureeConservationSql } from './retention';
 import { DROITS, GRACE_RETOUR_BASE_JOURS } from '../offres/offres';
 import { FENETRE_SERVICE_MS } from '../workflow/engine';
@@ -508,14 +509,15 @@ export class PgInboxStore implements InboxStore {
    *
    * `assigned_to is null` est dans le `where`, pas dans une lecture préalable : deux réponses simultanées ne
    * peuvent pas écrire toutes les deux. 🔴 Même garde d'espace que sa jumelle. `assigned_by` reste NULL.
-   * `cause` REQUISE (« automatique : campagne Rentrée ») ; une écriture qui a lieu est toujours un changement.
+   * `cause` REQUISE (« automatique : campagne Rentrée ») ; une écriture qui a lieu est toujours un changement. La
+   * personne qui reçoit (`MEMBRE_QUI_RECOIT_SQL`) est celle que la page du oui d'une campagne nomme (B10, livraison 9b).
    */
   async assignerSiLibre(tenantId: string, waId: string, assignee: string, cause: string): Promise<boolean> {
     const res = await this.pool.query(
       `with maj as (
          update conversations set assigned_to = $3::uuid, assigned_at = now(), assigned_by = null
           where tenant_id = $1 and wa_id = $2 and assigned_to is null
-            and exists (select 1 from users u where u.id = $3::uuid and u.tenant_id = $1 and u.disabled_at is null)
+            and exists (select 1 from users u where u.id = $3::uuid and ${MEMBRE_QUI_RECOIT_SQL('u', '$1')})
          returning id
        ),
        evenement as (

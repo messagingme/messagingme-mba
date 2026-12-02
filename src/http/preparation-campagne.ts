@@ -76,6 +76,12 @@ const variablesDuModele = z.array(z.object({
   fallback: z.string().optional(),
 })).refine((v) => v.map((p) => p.position).sort((x, y) => x - y).every((p, i) => p === i + 1));
 
+/**
+ * Les répartitions des réponses dans l'équipe (`campaigns.assignation`), celles de l'assistant de la console : la route
+ * les juge par elles, et `prepare_campaign` les annonce telles quelles (B10, livraison 9b), jamais recopiées.
+ */
+export const ASSIGNATIONS = ['personne', 'tour_de_role'] as const;
+
 /** La cible par intention (filtres et exclusions, ou identifiants), lue par `parseBulkTarget` : toute autre forme est refusée. */
 const cibleDeContacts = z.unknown().transform((v, ctx) => {
   const cible = parseBulkTarget(v);
@@ -113,7 +119,7 @@ export const corpsCampagne = z.object({
   contactTarget: cibleDeContacts.optional(),
   paramMapping: variablesDuModele.nullish(),
   chaine: z.array(z.unknown()).optional(),
-  assignation: z.enum(['personne', 'tour_de_role']).nullish(),
+  assignation: z.enum(ASSIGNATIONS).nullish(),
   assignationUserId: z.string().refine(estUuid).optional().catch(undefined),
   devenir: z.enum(['mba', 'inbox']).nullish(),
   repondeur: z.enum(REPONDEURS_ETAGE as readonly [RepondeurEtage, ...RepondeurEtage[]]).nullish(),
