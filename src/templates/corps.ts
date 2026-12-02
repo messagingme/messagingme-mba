@@ -140,6 +140,17 @@ const indicesDuModele = z.array(z.object({
   source: sourceDeVariable,
 }), { error: INDICES_INVALIDES }).refine((v) => new Set(v.map((h) => h.position)).size === v.length, { error: INDICES_INVALIDES });
 
+/**
+ * La phrase d'une durée de validité refusée, par catégorie : celle de la route, que le format de Meta de l'API et de Claude
+ * (`schemaModeleMeta`, B10, livraison 9a) rend aussi, pour la même règle (`dureeValide`). Dans le format de Meta, les
+ * 30 jours d'un utility s'écrivent `-1` : sa phrase le dit (relecture de la 9a) ; celle de la console, où l'on choisit
+ * « 30 jours » dans une liste, ne change pas.
+ */
+export function refusDeDuree(categorie: 'MARKETING' | 'UTILITY', ecriture: 'console' | 'meta' = 'console'): string {
+  if (categorie === 'MARKETING') return 'durée de validité invalide : de 12 heures à 30 jours pour un modèle marketing';
+  return `durée de validité invalide : de 30 secondes à 12 heures, ou ${ecriture === 'meta' ? '-1 (30 jours)' : '30 jours'}, pour un modèle utilitaire`;
+}
+
 /** Les champs communs à la création et à la modification, une instance par champ : les deux schémas les partagent. */
 const CHAMPS_DU_MODELE = {
   category: z.enum(['MARKETING', 'UTILITY'], { error: 'category invalide (MARKETING|UTILITY)' }),
@@ -150,8 +161,12 @@ const CHAMPS_DU_MODELE = {
   footer: piedDuModele.nullish(),
   /** Une valeur par variable, lue en texte ; une liste d'une autre forme vaut une liste vide (leurs règles : `parseTemplateFields`). */
   example: z.array(z.unknown()).catch([]).transform((v) => v.map(String)),
-  /** La durée de validité, en secondes ; ses bornes dépendent de la catégorie (`dureeValide`, `parseTemplateFields`). */
-  ttlSecondes: z.number().nullish(),
+  /**
+   * La durée de validité, en secondes ; ses bornes dépendent de la catégorie (`dureeValide`, `parseTemplateFields`). Un
+   * entier (B10, livraison 9a) : la règle n'en accepte pas d'autre, et la parité compare ainsi le type que l'outil annonce ;
+   * aucune réponse ne change, un nombre qui n'est pas un entier sûr étant déjà refusé, à la même place, par la même phrase.
+   */
+  ttlSecondes: z.number().int().nullish(),
   paramHints: indicesDuModele.optional(),
   /** La clé du champ qui porte le document d'un en-tête Document (son format : `enteteDe`), `null` pour revenir au fichier. */
   enteteDepuisChamp: z.string({ error: ENTETE_DEPUIS_CHAMP }).regex(/^[A-Za-z0-9_.-]{1,100}$/, { error: ENTETE_DEPUIS_CHAMP }).nullish(),
@@ -197,9 +212,7 @@ export function parseTemplateFields(b: Record<string, unknown>): { error: string
 
   const duree = c.ttlSecondes.safeParse(b.ttlSecondes);
   if (!duree.success || (typeof duree.data === 'number' && !dureeValide(categorie.data, duree.data))) {
-    return { error: categorie.data === 'MARKETING'
-      ? 'durée de validité invalide : de 12 heures à 30 jours pour un modèle marketing'
-      : 'durée de validité invalide : de 30 secondes à 12 heures, ou 30 jours, pour un modèle utilitaire' };
+    return { error: refusDeDuree(categorie.data) };
   }
 
   const carousel = carrousel.data === undefined ? undefined : { cards: carrousel.data.cards as CarouselCard[] };

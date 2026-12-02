@@ -1,9 +1,10 @@
 import { ficheOutilMcp } from '../../web/lib/partage/catalogue-mcp';
-import type { AnnotationsMcp, DepsMcp, OutilMcp, PersonneMcp } from './outils';
+import { META_TEMPLATE_LANGUAGES } from '../../web/lib/partage/langues-modeles';
+import type { AnnotationsMcp, DepsMcp, OutilMcp, PersonneMcp, ProprieteEntree } from './outils';
 import { RefusOutil, entierBorne, familleDuRefus, refusDuCoeur, refusDuPlafond, valeurOuRefus } from './saisie';
 import { journaliser } from '../lib/journal';
 import { messageDeForme } from '../api/forme';
-import { BORNES_MODELE, schemaModeleMeta, versModeleConsole } from '../api/modele-meta';
+import { BORNES_DUREE, BORNES_MODELE, MOTIF_NOM_MODELE, schemaModeleMeta, versModeleConsole } from '../api/modele-meta';
 import { creerModeleDepuisMeta, estNomDeModele, refusDeMeta, statutsDuModele, type DepsCreationModele } from '../api/creer-modele';
 import { modifierUnModele, supprimerUnModele, type RefusGestionModele } from '../templates/gestion';
 import { codeDuLienTrace } from '../links/rewrite';
@@ -137,6 +138,181 @@ export async function preparerEnvoiIndividuel(
 const NOM = { type: 'string' as const, minLength: 1, maxLength: BORNES_MODELE.nom, pattern: '^[a-z0-9_]+$', description: 'The template name (lowercase letters, digits and _).' };
 const lecture = (title: string): AnnotationsMcp => ({ title, readOnlyHint: true, openWorldHint: false });
 
+/*
+ * 🔴 LE FORMAT DE META, ANNONCÉ (décision de Julien du 2026-12-02, CSM, B10, livraison 9a). `create_template` et
+ * `update_template` disent au modèle la forme du corps qu'ils prennent (`schemaModeleMeta`, celui de `POST /v1/templates`),
+ * chaque borne et chaque valeur permise comprises, composant par composant (`oneOf`, chaque forme nommée par son `type`).
+ * Écrit ici avec les bornes de `BORNES_MODELE`, il est tenu au schéma Zod par `tests/mcp-modeles-format.test.ts`, qui met
+ * les deux à plat comme la parité des champs (`z.toJSONSchema`) : une borne, un type ou une valeur que Zod applique sans
+ * qu'il les annonce rend la suite rouge. Ce que Zod juge par une règle s'annonce par ce qu'elle permet quand cela s'écrit
+ * (la liste des langues, `https://`, les bornes des durées), sinon en mots (les variables contiguës, deux boutons lien, la
+ * durée selon la catégorie). Le contenu soumis à Meta ne change pas : seul le schéma annoncé s'enrichit.
+ */
+const texteAnnonce = (max: number, description: string): ProprieteEntree => ({ type: 'string', minLength: 1, maxLength: max, description });
+/** Le `type` d'un composant ou d'un bouton, qui nomme sa forme. */
+const forme = (type: string, description: string): ProprieteEntree => ({ type: 'string', enum: [type], description });
+/**
+ * Une adresse `https://` : le fichier d'un en-tête, que notre serveur télécharge, ou le lien d'un bouton, que nous traçons.
+ * Sans `format: 'uri'` (relecture de la 9a) : un validateur strict y refuse un champ de la fiche (`{ville}`) ou un accent,
+ * que Zod accepte, et un modèle qui « corrigerait » en `%7Bville%7D` casserait le champ (`analyserChampsUrl`).
+ */
+const ADRESSE_HTTPS: Omit<ProprieteEntree, 'description'> = {
+  type: 'string', minLength: 1, maxLength: BORNES_MODELE.url, pattern: '^https://',
+};
+
+/** L'en-tête ; `media` faux pour une correction, qui ne pose qu'un en-tête texte (son refus `unsupported`, ci-dessous). */
+function enTeteAnnonce(media: boolean): Omit<ProprieteEntree, 'description'> {
+  return {
+    type: 'object',
+    properties: {
+      type: forme('HEADER', 'HEADER, at most once.'),
+      format: media
+        ? { type: 'string', enum: ['TEXT', 'IMAGE', 'VIDEO', 'DOCUMENT'], description: 'TEXT, or IMAGE, VIDEO or DOCUMENT given by the address of the file.' }
+        : { type: 'string', enum: ['TEXT'], description: 'TEXT only: an edit sets no image, video or document header (create a new template instead).' },
+      text: texteAnnonce(BORNES_MODELE.enTete, 'Format TEXT only: a fixed title, without variable.'),
+      ...(media ? {
+        example: {
+          type: 'object',
+          description: 'Formats IMAGE, VIDEO and DOCUMENT only.',
+          properties: {
+            header_url: {
+              type: 'array', minItems: 1, maxItems: 1, items: ADRESSE_HTTPS,
+              description: 'The address of the file, without redirect: a JPEG or PNG image of 5 MB, an MP4 video or a PDF '
+                + 'document of 16 MB. The server downloads it and uploads it to Meta.',
+            },
+          },
+          required: ['header_url'],
+          additionalProperties: false,
+        },
+      } : {}),
+    },
+    // Un en-tête texte exige son texte : celui d'une correction, le seul qu'elle pose, le dit.
+    required: media ? ['type', 'format'] : ['type', 'format', 'text'],
+    additionalProperties: false,
+  };
+}
+
+const CORPS_ANNONCE: Omit<ProprieteEntree, 'description'> = {
+  type: 'object',
+  properties: {
+    type: forme('BODY', 'BODY, required, once.'),
+    text: texteAnnonce(BORNES_MODELE.corps, 'The message. Variables {{1}}, {{2}}... contiguous from {{1}}; a named variable ({{first_name}}) is refused.'),
+    example: {
+      type: 'object',
+      description: 'Required when the text has variables.',
+      properties: {
+        body_text: {
+          type: 'array', minItems: 1, maxItems: 1,
+          items: { type: 'array', items: { type: 'string', minLength: 1, maxLength: BORNES_MODELE.exemple } },
+          description: '[[one sample value per variable, in order, never blank]].',
+        },
+      },
+      required: ['body_text'],
+      additionalProperties: false,
+    },
+  },
+  required: ['type', 'text'],
+  additionalProperties: false,
+};
+
+const PIED_ANNONCE: Omit<ProprieteEntree, 'description'> = {
+  type: 'object',
+  properties: {
+    type: forme('FOOTER', 'FOOTER, at most once.'),
+    text: texteAnnonce(BORNES_MODELE.pied, 'A short text, without variable.'),
+  },
+  required: ['type', 'text'],
+  additionalProperties: false,
+};
+
+const BOUTONS_ANNONCES: Omit<ProprieteEntree, 'description'> = {
+  type: 'object',
+  properties: {
+    type: forme('BUTTONS', 'BUTTONS, at most once.'),
+    buttons: {
+      type: 'array', minItems: 1, maxItems: BORNES_MODELE.boutons,
+      items: {
+        type: 'object',
+        oneOf: [
+          {
+            type: 'object',
+            properties: { type: forme('QUICK_REPLY', 'A quick reply.'), text: texteAnnonce(BORNES_MODELE.texteBouton, 'The button text.') },
+            required: ['type', 'text'],
+            additionalProperties: false,
+          },
+          {
+            type: 'object',
+            properties: {
+              type: forme('URL', 'A link.'),
+              text: texteAnnonce(BORNES_MODELE.texteBouton, 'The button text.'),
+              url: {
+                ...ADRESSE_HTTPS,
+                description: 'Without {{1}}: its clicks are tracked. A contact field {key} of the workspace is allowed (list_fields).',
+              },
+            },
+            required: ['type', 'text', 'url'],
+            additionalProperties: false,
+          },
+        ],
+      },
+      description: `QUICK_REPLY or URL buttons, ${BORNES_MODELE.boutonsLien} URL buttons at most.`,
+    },
+  },
+  required: ['type', 'buttons'],
+  additionalProperties: false,
+};
+
+/** La durée de validité : la règle de la console (`dureeValide`), ses bornes toutes catégories confondues annoncées. */
+const DUREE_REGLES = `UTILITY: 30 to 43200 (12 hours), or -1 for 30 days, the default. MARKETING: 43200 (12 hours) to ${BORNES_DUREE.max} `
+  + '(30 days, the default), applied by Meta only to the messages sent through its Marketing Messages API.';
+
+/** Le corps de Meta, tel que `create_template` (`correction` faux) et `update_template` (vrai) le prennent. */
+function modeleAnnonce(correction: boolean): ProprieteEntree {
+  return {
+    type: 'object',
+    description: correction
+      ? 'Meta\'s body, as for create_template, for example { "name": "order_ready", "language": "en", "category": "UTILITY", '
+        + '"components": [{ "type": "BODY", "text": "Hello {{1}}, your order is ready.", "example": { "body_text": [["Marie"]] } }] }. '
+        + 'An unknown field is refused.'
+      : 'Meta\'s body, for example { "name": "order_ready", "language": "en", "category": "UTILITY", "components": [{ "type": '
+        + '"BODY", "text": "Hello {{1}}, your order is ready.", "example": { "body_text": [["Marie"]] } }] }. An unknown field is refused.',
+    properties: {
+      name: {
+        type: 'string', minLength: 1, maxLength: BORNES_MODELE.nom, pattern: MOTIF_NOM_MODELE.source,
+        description: correction ? 'The name of the template to edit.' : 'The template name: lowercase letters, digits and _.',
+      },
+      language: {
+        type: 'string', enum: META_TEMPLATE_LANGUAGES.map((l) => l.code),
+        description: correction ? 'The language to edit.' : 'The template language, from the WhatsApp list.',
+      },
+      category: { type: 'string', enum: ['UTILITY', 'MARKETING'], description: 'UTILITY or MARKETING; Meta may reclassify it at its review.' },
+      parameter_format: { type: 'string', enum: ['POSITIONAL'], description: 'Optional, POSITIONAL only: variables {{1}}, {{2}}...' },
+      components: {
+        type: 'array', minItems: 1, maxItems: 4,
+        items: { type: 'object', oneOf: [enTeteAnnonce(!correction), CORPS_ANNONCE, PIED_ANNONCE, BOUTONS_ANNONCES] },
+        description: 'Each type at most once, BODY required.',
+      },
+      message_send_ttl_seconds: {
+        type: ['integer', 'null'], minimum: BORNES_DUREE.min, maximum: BORNES_DUREE.max,
+        // Une correction sans durée n'en envoie aucune ; ce que Meta fait alors de la durée du modèle n'a pas été mesuré
+        // (relecture de la 9a) : la description ne le dit donc pas, elle dit ce qui part.
+        description: `The validity period in seconds: past it, WhatsApp abandons a message it could not deliver. ${DUREE_REGLES} `
+          + (correction
+            ? 'Omitted or null: no period is sent with the edit. To set the default, send it '
+              + `(-1 for UTILITY, ${BORNES_DUREE.max} for MARKETING); a category change sends no period by itself, so give `
+              + 'the one of the new category (its default clears the old one).'
+            : 'Omitted or null: none is sent, and Meta applies its default.'),
+      },
+    },
+    required: ['name', 'language', 'category', 'components'],
+    additionalProperties: false,
+  };
+}
+
+/** Ce que `create_template` et `update_template` annoncent de leur `template` (tenus au schéma Zod par leur test). */
+const MODELE_ANNONCE = modeleAnnonce(false);
+const CORRECTION_ANNONCEE = modeleAnnonce(true);
+
 /** Un refus de l'écran Modèles, avec les campagnes actives nommées : la personne sait quoi arrêter d'abord. */
 function phraseDuRefus(r: RefusGestionModele): string {
   const campagnes = r.campaigns?.map((c) => `« ${c.name} »`).join(', ');
@@ -220,28 +396,24 @@ export const OUTILS_MODELES: OutilMcp[] = [
     ...ficheOutilMcp('create_template'),
     fonction: null,
     description:
-      'Creates a WhatsApp template and submits it to Meta\'s review, in META\'S FORMAT: { name (lowercase letters, '
-      + 'digits and _, 512 at most), language (fr, en_US...), category (UTILITY or MARKETING), components }. Each '
-      + 'component at most once. HEADER: format TEXT with text (60 characters, no variable), or IMAGE, VIDEO, DOCUMENT '
-      + 'with example.header_url: ["https://..."] (2,000 characters, no redirect; JPEG or PNG image of 5 MB, MP4 video '
-      + 'or PDF document of 16 MB; the file is downloaded and uploaded to Meta). BODY required (1,024 characters; '
-      + 'variables {{1}}, {{2}}... contiguous, with example.body_text: [[one value per variable, 200 characters]]). '
-      + 'FOOTER (60 characters, no variable). BUTTONS (10 at most, text of 25 characters): QUICK_REPLY, or URL (2 at '
-      + 'most, https address without {{1}}, tracked by us). Returns the initial status (often pending), which '
-      + 'get_template_status follows up. Counts toward the workspace\'s heavy operations.',
+      'Creates a WhatsApp template and submits it to Meta\'s review, in META\'S FORMAT, whose schema gives every field and '
+      + 'bound: { name (lowercase letters, digits and _, 512 at most), language (fr, en_US...), category (UTILITY or '
+      + 'MARKETING), components, message_send_ttl_seconds (optional) }. Each component at most once. HEADER: format TEXT '
+      + 'with text (60 characters, no variable), or IMAGE, VIDEO, DOCUMENT with example.header_url: ["https://..."] (2,000 '
+      + 'characters, no redirect; JPEG or PNG image of 5 MB, MP4 video or PDF document of 16 MB; the file is downloaded and '
+      + 'uploaded to Meta). BODY required (1,024 characters; variables {{1}}, {{2}}... contiguous, with example.body_text: '
+      + '[[one value per variable, 200 characters]]). FOOTER (60 characters, no variable). BUTTONS (10 at most, text of 25 '
+      + 'characters): QUICK_REPLY, or URL (2 at most, https address without {{1}}, tracked by us). message_send_ttl_seconds: '
+      + 'how long WhatsApp keeps trying to deliver a message of this template, by category (UTILITY: 30 to 43200 seconds, '
+      + 'or -1 for 30 days; MARKETING: 43200 to 2592000); omitted, Meta\'s default, 30 days. Returns the initial status '
+      + '(often pending), which get_template_status follows up. Counts toward the workspace\'s heavy operations.',
     // Monde ouvert : le modèle part chez Meta et y reste (le supprimer est un autre geste, depuis la console).
     // Destructrice pour la règle du répertoire de Claude (voir `AnnotationsMcp`).
     annotations: { title: 'Create a template', readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
+    // Le format de Meta, annoncé (B10, livraison 9a) : `MODELE_ANNONCE`, tenu au schéma Zod qui le juge.
     entree: {
       type: 'object',
-      properties: {
-        template: {
-          type: 'object',
-          description: 'Meta\'s body, for example { "name": "order_ready", "language": "en", "category": "UTILITY", '
-            + '"components": [{ "type": "BODY", "text": "Hello {{1}}, your order is ready.", "example": '
-            + '{ "body_text": [["Marie"]] } }] }. An unknown field is refused.',
-        },
-      },
+      properties: { template: MODELE_ANNONCE },
       required: ['template'],
       additionalProperties: false,
     },
@@ -328,20 +500,17 @@ export const OUTILS_MODELES: OutilMcp[] = [
       + 'the edit would remove or change it. Meta\'s rules: an APPROVED template can be edited '
       + 'once in 24 hours and 10 times in 30 days, and its category cannot change; a REJECTED or PAUSED one without limit. The '
       + 'template goes back to review (pending), which get_template_status follows. Refused while an active campaign uses '
-      + 'it. ' + LOURDE,
+      + 'it. message_send_ttl_seconds follows the rules of create_template; omitted, no period is sent with the edit, and '
+      + 'setting the default means sending it (-1 for UTILITY, 2592000 for MARKETING). A category change (a REJECTED or '
+      + 'PAUSED template) sends no period by itself: give the one of the new category, its default to clear the old one. '
+      + LOURDE,
     // Monde ouvert : le modèle repart chez Meta. Pas idempotente : chaque édition d'un modèle approuvé use une des dix du
     // mois. Destructrice pour la règle du répertoire de Claude (voir `AnnotationsMcp`).
     annotations: { title: 'Edit a template', readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
+    // Le format de Meta, annoncé (B10, livraison 9a) : celui de create_template, un en-tête texte seulement.
     entree: {
       type: 'object',
-      properties: {
-        template: {
-          type: 'object',
-          description: 'Meta\'s body, as for create_template, for example { "name": "order_ready", "language": "en", '
-            + '"category": "UTILITY", "components": [{ "type": "BODY", "text": "Hello {{1}}, your order is ready.", '
-            + '"example": { "body_text": [["Marie"]] } }] }. An unknown field is refused.',
-        },
-      },
+      properties: { template: CORRECTION_ANNONCEE },
       required: ['template'],
       additionalProperties: false,
     },

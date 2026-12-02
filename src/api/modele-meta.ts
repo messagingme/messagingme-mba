@@ -1,18 +1,25 @@
 import { z } from 'zod';
 import { isValidTemplateLanguage } from '../../web/lib/partage/langues-modeles';
 import { isSendableButtonUrl } from '../../web/lib/partage/button-url';
+import { DUREE_PAR_DEFAUT, dureeValide } from '../../web/lib/partage/duree-validite';
+import { refusDeDuree } from '../templates/corps';
 import type { CreateTemplateInput, TemplateButton } from '../meta/templates';
 
 /**
  * LA CRÉATION D'UN MODÈLE AU FORMAT DE META (lot 13, domaine 3, spec `docs/superpowers/specs/2026-10-08-api-complete-design.md`
- * § 5) : le corps de la Cloud API (`name`, `language`, `category`, `components`), pour les modèles utility et marketing
- * (décision de Julien du 2026-10-09), TRADUIT vers la création de la console (`versModeleConsole`) : les liens tracés et les
- * gardes de la console s'appliquent, rien ne part chez Meta sans passer par elles.
+ * § 5) : le corps de la Cloud API (`name`, `language`, `category`, `components`, `message_send_ttl_seconds`), pour les
+ * modèles utility et marketing (décision de Julien du 2026-10-09), TRADUIT vers la création de la console
+ * (`versModeleConsole`) : les liens tracés et les gardes de la console s'appliquent, rien ne part chez Meta sans passer par
+ * elles. `POST /v1/templates`, `create_template` et `update_template` le partagent (le même schéma, la même traduction).
  *
  * 🔴 Strict partout : un champ inconnu est refusé. Les bornes sont celles de Meta, annoncées ici pour qu'un refus vienne de
  * nous, avec le champ fautif. Un seul écart au format de Meta, et il est dit : l'en-tête image, vidéo ou document se donne
  * par l'ADRESSE du fichier (`example.header_url`), que notre serveur télécharge et dépose chez Meta. Un `header_handle`
  * obtenu par une autre application ne vaudrait rien chez nous.
+ *
+ * La durée de validité (`message_send_ttl_seconds`, décision de Julien du 2026-12-02, CSM, B10, livraison 9a) suit la règle
+ * de la route de la console (`dureeValide`, par catégorie) et rend sa phrase (`refusDeDuree`, les 30 jours d'un utility
+ * écrits `-1`) ; absente ou `null`, aucune durée ne part chez Meta, et le corps soumis est celui d'avant la livraison.
  *
  * Hors lot : carrousel, bouton Flow, téléphone ou copie de code, variables nommées, variable dans l'en-tête, variable
  * `{{1}}` dans l'adresse d'un bouton (le lien est tracé par nous ; les champs `{cle}` de la console restent admis).
@@ -32,6 +39,16 @@ export const BORNES_MODELE = {
 } as const;
 
 const B = BORNES_MODELE;
+
+/** Le nom d'un modèle tel que Meta l'accepte ; `create_template` et `update_template` annoncent ce motif. */
+export const MOTIF_NOM_MODELE = new RegExp(`^[a-z0-9_]{1,${B.nom}}$`);
+
+/**
+ * Les bornes de toutes les durées de validité que Meta accepte (`dureeValide`), catégories confondues : `-1`, le défaut d'un
+ * utility (30 jours), et 30 jours en secondes, le défaut d'un marketing. Entre les deux, la catégorie décide.
+ */
+export const BORNES_DUREE = { min: DUREE_PAR_DEFAUT.UTILITY, max: DUREE_PAR_DEFAUT.MARKETING } as const;
+
 const texte = (max: number) => z.string().min(1).max(max);
 const sansVariable = /\{\{/;
 /** Une URL publique en https : notre serveur ou Meta la lit, elle doit être joignable depuis Internet. */
@@ -128,11 +145,15 @@ const boutons = z.strictObject({
 const composant = z.discriminatedUnion('type', [enTete, corps, pied, boutons]);
 
 export const schemaModeleMeta = z.strictObject({
-  name: z.string().regex(/^[a-z0-9_]{1,512}$/, { message: 'minuscules, chiffres et _ seulement (comme chez Meta), 512 caractères au plus' }),
+  name: z.string().regex(MOTIF_NOM_MODELE, { message: 'minuscules, chiffres et _ seulement (comme chez Meta), 512 caractères au plus' }),
   language: z.string().refine(isValidTemplateLanguage, { message: 'langue hors de la liste WhatsApp (fr, en_US, es…)' }),
   category: z.preprocess((v) => (typeof v === 'string' ? v.toUpperCase() : v), z.enum(['UTILITY', 'MARKETING'])),
   parameter_format: z.literal('POSITIONAL').optional(),
   components: z.array(composant).min(1).max(4),
+  message_send_ttl_seconds: z.number().int().min(BORNES_DUREE.min).max(BORNES_DUREE.max).nullish()
+    .describe('The validity period in seconds: past it, WhatsApp abandons a message it could not deliver. UTILITY: 30 to '
+      + '43200 (12 hours), or -1 for 30 days, the default. MARKETING: 43200 (12 hours) to 2592000 (30 days, the default). '
+      + 'Omitted or null: none is sent, and Meta applies its default.'),
 }).superRefine((m, ctx) => {
   const vus = new Set<string>();
   for (const [i, c] of m.components.entries()) {
@@ -140,6 +161,12 @@ export const schemaModeleMeta = z.strictObject({
     vus.add(c.type);
   }
   if (!vus.has('BODY')) ctx.addIssue({ code: 'custom', path: ['components'], message: 'un composant BODY est requis' });
+  // La règle de la route de la console, sa phrase comprise (les 30 jours d'un utility écrits -1, comme dans ce format) :
+  // la catégorie décide des durées permises.
+  const duree = m.message_send_ttl_seconds;
+  if (typeof duree === 'number' && !dureeValide(m.category, duree)) {
+    ctx.addIssue({ code: 'custom', path: ['message_send_ttl_seconds'], message: refusDeDuree(m.category, 'meta') });
+  }
 });
 
 export type ModeleMeta = z.infer<typeof schemaModeleMeta>;
@@ -167,6 +194,8 @@ export function versModeleConsole(m: ModeleMeta): ModeleTraduit {
     ...(b ? {
       buttons: b.buttons.map((x): TemplateButton => (x.type === 'URL' ? { type: 'URL', text: x.text, url: x.url } : { type: 'QUICK_REPLY', text: x.text })),
     } : {}),
+    // Absente ou `null` : rien, et le corps soumis à Meta reste celui d'avant la livraison 9a.
+    ...(typeof m.message_send_ttl_seconds === 'number' ? { ttlSecondes: m.message_send_ttl_seconds } : {}),
   };
   const url = h?.example?.header_url?.[0];
   return h && h.format !== 'TEXT' && url !== undefined ? { input, enteteMedia: { format: h.format, url } } : { input };

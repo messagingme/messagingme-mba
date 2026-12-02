@@ -19,7 +19,7 @@ Creates a template in Meta’s format and submits it for review.
 
 Scope: `templates:write`
 
-Meta’s body (Cloud API, message templates): name, language, category, components. It goes through the Templates screen’s creation: its links are tracked and its checks apply.
+Meta’s body (Cloud API, message templates): name, language, category, components, and optionally message_send_ttl_seconds. It goes through the Templates screen’s creation: its links are tracked and its checks apply.
 
 | Field | Meaning |
 | --- | --- |
@@ -29,6 +29,7 @@ Meta’s body (Cloud API, message templates): name, language, category, componen
 | `BODY` | Required. Variables {{1}}, {{2}}… in sequence, one sample value each in example.body_text. |
 | `FOOTER` | Short text, no variable. |
 | `BUTTONS` | QUICK_REPLY, or URL (2 at most): the address is tracked by us, without {{1}}. |
+| `message_send_ttl_seconds` | Optional. The validity period, in seconds: past it, WhatsApp abandons a message it could not deliver. UTILITY: 30 to 43,200 (12 hours), or -1 for 30 days, the default. MARKETING: 43,200 to 2,592,000 (30 days, the default). Absent: Meta’s default. |
 
 _Command_
 

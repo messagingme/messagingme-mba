@@ -1170,6 +1170,118 @@ L'essai réel ajoute, sur la SANDBOX : la campagne préparée par Claude porte l
 page ne dit que le réessai d'un numéro non délivrable ; un contact ajouté à la main par l'écran, case cochée puis décochée,
 sans un refus de plus qu'avant.
 
+Pour 9a (2026-12-02) : les modèles au format complet, les deux décisions de Julien du 2026-12-02 au soir, rien au oui.
+(1) `create_template` et `update_template` ANNONCENT le format de Meta qu'ils prennent dans `template`
+(`schemaModeleMeta`, celui de `POST /v1/templates`) : le nom (son motif, de 1 à 512 caractères), la langue (la liste de
+WhatsApp, `META_TEMPLATE_LANGUAGES`, en `enum`), la catégorie, `parameter_format`, les composants en `oneOf`, chacun
+nommé par la valeur fixe de son `type` (l'en-tête, le corps et les exemples de ses variables, le pied, les boutons,
+eux-mêmes en `oneOf`, réponse rapide ou lien), chaque borne de `BORNES_MODELE`, `https://` pour une adresse, et la durée
+de validité (ci-dessous). Ce que Zod juge par une règle qu'un schéma ne sait pas écrire (des variables contiguës et
+autant d'exemples, deux boutons lien au plus, aucune variable dans l'en-tête, le pied ou une adresse, chaque composant
+une fois, la durée selon la catégorie) reste dit par la description, comme avant. `update_template` n'annonce qu'un
+en-tête texte (`enum: ['TEXT']`, son texte requis, sans `example.header_url`) : il refusait déjà un en-tête image, vidéo
+ou document (`unsupported`), et ce refus s'annonce désormais. L'entrée d'un outil gagne pour cela les formes (`oneOf`
+dans `ProprieteEntree`, `src/mcp/outils.ts`), et la relecture des textes en anglais (`tests/mcp-repertoire.test.ts`)
+descend dans chacune. Le schéma annoncé est écrit avec les constantes du format (`BORNES_MODELE`, `MOTIF_NOM_MODELE`,
+`BORNES_DUREE`) et tenu au schéma Zod par `tests/mcp-modeles-format.test.ts` : `z.toJSONSchema(schemaModeleMeta)` et
+l'entrée de chaque outil, mis à plat comme la parité des champs, forme par forme, ne montrent aucun écart (chaque champ,
+type, borne et valeur permise de Zod est annoncé, aussi strict ou plus ; le handle d'un en-tête, lu pour être refusé
+avec une phrase utile, excepté), et l'outil n'annonce aucun champ que le format ignore ; les règles que Zod applique par
+une fonction sont confrontées valeur par valeur à ce que l'outil en annonce (la liste des langues, le motif et les
+longueurs du nom, `https://` sur un corpus d'adresses, les bornes des durées, serrées). Pour comparer une route à une
+entrée faite de formes, la mise à plat de la parité apprend les FORMES (`aplatir(…, { formes: true })`,
+`tests/parite/schemas.ts`) : une alternative nommée par la valeur fixe de son `type` se met aussi à plat sous son nom
+(`components[]<BODY>.text`), à côté de la fusion, qui ne garde que la borne de la dernière alternative visitée (comparé
+à elle, le corps de la console l'aurait été à la borne du pied) ; seule l'entrée des outils l'emploie, les chemins d'une
+route ne changent pas. Dans la parité des champs, les deux routes des modèles déclarent leurs `noms` (le corps sous
+`template.components[]<BODY>.text`, l'en-tête sous `<HEADER>`, le pied sous `<FOOTER>.text`, les boutons sous
+`<BUTTONS>.buttons`, comparés à la liste fusionnée de leurs deux formes, dont le texte a la même borne, les exemples
+sous `example.body_text[]`, la durée sous `template.message_send_ttl_seconds`), et les quinze lignes « absent de
+l'outil » quittent `ECARTS`. En `absents`, avec leur raison : le handle d'un en-tête (le format prend l'adresse du
+fichier, que le serveur dépose), le bouton Flow (`buttons[].flowId`, et la valeur `FLOW` en `valeursAbsentes`), les
+autres clés d'un bouton (la route les laisse passer sans les envoyer à Meta, le format les refuse), le carrousel ; pour
+la correction, un en-tête image, vidéo ou document en `valeursAbsentes`. Deux écarts voulus entrent dans `ECARTS`, sur
+les deux routes : `null` vaut « sans en-tête » et « sans pied » dans la console, ce que le format de Meta dit en
+omettant le composant. (2) La durée de validité (`message_send_ttl_seconds`) entre dans `schemaModeleMeta` : un entier
+de -1 à 2 592 000 (`BORNES_DUREE`, le défaut d'un utility et celui d'un marketing), puis la règle de la route de la
+console par catégorie (`dureeValide`) et sa phrase (`refusDeDuree`, extraite de `parseTemplateFields`, une seule pour
+les deux, les 30 jours d'un utility écrits -1 dans le format de Meta) ; `null` ou absente, rien ne part.
+`versModeleConsole` la traduit en `ttlSecondes`, que `MetaTemplateClient` envoyait déjà en fin de corps, à la création
+comme à la correction : omise, aucune durée ne part (ce que Meta fait alors de celle d'un modèle corrigé n'a pas été
+mesuré, l'essai réel le mesure) ; régler le défaut, c'est l'envoyer (-1 en utility, 2 592 000 en marketing), et un
+changement de catégorie n'en envoie aucune de lui-même : la description dit de donner celle de la nouvelle catégorie,
+son défaut effaçant l'ancienne (la relecture ci-dessous). `ttlSecondes` sort d'`ABSENTS_DU_MODELE`. Le partage avec
+`POST /v1/templates` a été vérifié avant d'être écrit : la route et `create_template` lisent le MÊME schéma
+(`schemaModeleMeta.safeParse`) et créent par la MÊME fonction (`creerModeleDepuisMeta`, `src/api/creer-modele.ts`) ;
+`update_template` lit ce schéma aussi, et l'API n'a pas de correction de modèle. L'API prend donc la durée, sous les
+mêmes règles ; son contrat OpenAPI s'étend d'un champ facultatif, `message_send_ttl_seconds` (`integer` ou `null`, de -1
+à 2 592 000, décrit), régénéré par `npm run sdk:contrat` avec les types du SDK
+(`message_send_ttl_seconds?: number | null`) : aucun champ retiré, aucune réponse changée, aucun type d'entrée resserré
+(la liste des langues, annoncée à Claude, n'entre pas au contrat, où elle changerait `language: string` en une union).
+La page de l'API (`web/app/developers/api/templates`) le dit, régénérée en Markdown par `npm run doc:md`. La route de la
+console lit sa durée en entier (`z.number().int()`) : sa règle n'en acceptait pas d'autre, la parité compare ainsi le
+type que l'outil annonce, et aucune réponse ne change (un nombre qui n'est pas un entier sûr était déjà refusé, à la
+même place, par la même phrase). Ce qui reste à la console, décidé par Julien le même soir : les sources par défaut des
+variables (`paramHints`) et le document d'un en-tête pris dans un champ (`enteteDepuisChamp`) ; leur `EN_ATTENTE`
+devient cette décision et sa raison (Claude donne les valeurs à chaque envoi, par `prepare_campaign` et la recette). 🔴
+Ce qui part chez Meta ne change pas pour un appel d'aujourd'hui : la décision 1 n'enrichit que le schéma annoncé, la
+décision 2 n'ajoute qu'un champ facultatif que l'outil et l'API refusaient (une clé inconnue). Prouvé deux fois.
+`tests/mcp-modeles-format.test.ts` fige le texte exact des POST chez Meta de cinq appels (un corps seul, un modèle
+complet à lien tracé et à champ de la fiche, un en-tête image et deux liens, deux corrections), relevé sur le code
+d'avant la livraison, vert sur les deux, rouge sous une durée glissée par défaut. Et le différentiel de la livraison,
+l'ancien code contre le nouveau sur les vraies fonctions, a joué 20 000 appels engendrés d'une graine fixe, 4 000 par
+chemin : des corps de Meta sans durée, valides, et une fois sur trois une perturbation de chaque règle du format, par
+`create_template`, `update_template` et `POST /v1/templates` monté par `buildServer` (2 731 créations, 2 035 corrections
+et 2 731 créations par l'API parties chez Meta) ; puis des corps de l'écran Modèles par la route de la console, en
+création et en correction, avec une durée de chaque forme (entiers dans et hors des bornes, décimaux, `2**53`, textes,
+booléens, listes ; 1 726 refusés pour leur durée, 568 partis chez Meta, dont 411 avec une durée) : aucune différence,
+statut, réponse ou refus et chaque corps soumis à Meta comparés à l'octet. Le test de chaque décision est rouge sur le
+code d'avant (les onze du comportement neuf) et vert sur celui de la livraison ; 31 mutations nommées, toutes rouges.
+L'essai réel, sur la SANDBOX : Claude crée par `create_template`, au format complet et sans durée, un modèle utility à
+en-tête texte, corps à deux variables et leurs exemples, pied de page, une réponse rapide et un bouton lien ; il se
+relit dans l'écran Modèles de la console (chaque composant à sa place, le lien tel qu'il a été donné, la durée « 30
+jours (par défaut) ») ; Claude le corrige (`update_template`, un autre corps et un autre pied) et la correction se relit
+de même ; puis Claude crée un modèle utility d'une durée d'une heure (`message_send_ttl_seconds: 3600`), que l'éditeur
+de la console montre à « 1 heure » ; une durée marketing hors de ses bornes est refusée avec la phrase de la console ;
+et `POST /v1/templates` avec une durée crée un modèle relu de même. Et une mesure, que la relecture a demandée : un
+modèle utility réglé à « 1 heure » dans l'écran Modèles, corrigé par `update_template` sans durée, puis sa durée relue
+dans la console ; ce qu'elle montre (l'heure gardée, ou les 30 jours du défaut remis par Meta) s'écrit au journal et
+décide du point du backlog qui en dépend. Le SDK porte le champ dans son contrat : sa publication, à la main après le
+déploiement de l'API, demande une version montée, hors de cette livraison.
+
+Relecture de la 9a (2026-12-02) : aucun rouge, cinq jaunes, corrigés avant l'intégration, chacun par son test vu rouge
+sans son correctif (une mutation « relecture N » le retire) et vert avec, et trois points au backlog. (1) Ce que
+personne n'a mesuré chez Meta ne s'écrit pas comme un fait : la description d'`update_template` et celle de sa durée
+affirmaient qu'une correction sans durée garde celle du modèle ; elles disent désormais ce qui part (« no period is sent
+with the edit »), et l'essai réel mesure ce que Meta en fait (un modèle utility réglé à « 1 heure » dans la console,
+corrigé par `update_template` sans durée, sa durée relue) ; le corps envoyé ne change pas dans ce lot. Les textes
+(fonctionnel, manuel, journal, message de commit) suivent. (2) Le changement de catégorie d'un modèle refusé ou en pause
+n'envoie aucune durée de lui-même, là où l'écran ramène au défaut une durée que la nouvelle catégorie refuse : les deux
+descriptions disent de donner celle de la nouvelle catégorie (son défaut efface l'ancienne), et un test fige le
+comportement d'aujourd'hui (un utility réglé à une heure passé en marketing sans durée : le corps soumis n'en porte
+aucune). (3) L'adresse annoncée (`ADRESSE_HTTPS`, celle d'un bouton lien et du fichier d'un en-tête) perd son
+`format: 'uri'` : mesuré par le relecteur avec un validateur de schémas, il refusait
+`https://exemple.fr/suivi?v={ville}`, que Zod accepte, et un modèle qui l'aurait « corrigée » en `%7Bville%7D` aurait
+cassé le champ de la fiche (`analyserChampsUrl`) ; le motif `^https://` et les longueurs restent, et un test fait passer
+une adresse à champ de la fiche et une adresse accentuée par chaque contrainte annoncée, Zod les acceptant. (4) La
+parité du format compare aussi le caractère obligatoire : la mise à plat le note par chemin et par forme
+(`aplatir(…, { requis: true })`, `tests/parite/schemas.ts`), et `tests/mcp-modeles-format.test.ts` exige que tout champ
+que Zod exige soit annoncé requis, et que l'outil n'exige rien de plus que ce qu'une règle de Zod impose déjà sans que
+son schéma JSON le dise, chacun avec sa raison (l'adresse du fichier d'un en-tête média, le texte de l'en-tête d'une
+correction) ; une mutation qui rend requis les exemples d'un corps, dans le schéma annoncé ou dans Zod, rougit. La
+parité générale garde sa tolérance : un outil peut fournir lui-même un champ que la route exige. (5) Dans le format de
+Meta, la phrase d'un utility écrit ses 30 jours comme on les y donne, « ou -1 (30 jours) » (`refusDeDuree(…, 'meta')`,
+l'API et Claude) ; celle de la console ne change pas. Treize mutations de plus, toutes rouges (44 en tout). Au backlog
+(`todo.md`) : Claude règle une durée qu'il ne peut pas relire (`list_templates` et `get_template_status` ne rendent pas
+le `ttlSecondes` que `TemplateSummary` porte déjà) ; si la mesure de l'essai montre que Meta remet le défaut quand la
+durée manque, faire renvoyer par `update_template` la durée en vigueur comme l'écran (`web/components/TemplateForm.tsx`,
+vers la ligne 327), ce qui change le corps de corrections d'aujourd'hui : une décision de Julien ; et publier le SDK
+avec sa version montée, `sdk.yml` refusant de republier une version existante. La fenêtre du déploiement : Vercel publie
+au push la page de l'API, `llms-full`, la documentation MCP et la vitrine (la page Shopify), qui annoncent la durée,
+alors que l'API la refuse en 400 (« champ inconnu ») jusqu'à son propre déploiement ; Claude, lui, ne la voit qu'avec
+l'API, l'outil vivant dans l'image. L'API se déploie donc dans la foulée du push, et la fenêtre se compte de l'un à
+l'autre.
+
 ## Tests
 
 Par outil : son service est celui de la route (un faux qui compte les appels du service, pas une copie) ; ses refus ;

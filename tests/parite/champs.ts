@@ -115,16 +115,36 @@ const DROITS_DE_LA_CONSOLE_RAISON = '🔴 un accès plus large que celui d’une
  * (`docs/superpowers/plans/2026-11-26-csm-lot1-i-reste-du-lot.md`).
  */
 const EN_ATTENTE = 'en attente d’une décision de produit (paragraphe « Pour 8c-4 » du plan 2026-11-26-csm-lot1-i-reste-du-lot)';
-/** Ce qu'un modèle de la console porte et que `create_template` et `update_template` ne prennent pas (B10, livraison 8c-4). */
+/**
+ * Un modèle de la console, comparé au format de Meta que `create_template` et `update_template` annoncent (B10, livraison
+ * 9a, décision de Julien du 2026-12-02) : chaque champ à sa place dans le corps de Meta, composant par composant (la
+ * mise à plat par formes de l'entrée des outils, `components[]<BODY>`), la durée de validité comprise. Les boutons se
+ * comparent à la liste fusionnée de leurs deux formes (réponse rapide et lien), dont le texte a la même borne.
+ */
+const NOMS_DU_MODELE = {
+  language: 'template.language', category: 'template.category', body: 'template.components[]<BODY>.text',
+  header: 'template.components[]<HEADER>', footer: 'template.components[]<FOOTER>.text',
+  buttons: 'template.components[]<BUTTONS>.buttons', 'buttons[]': 'template.components[]<BUTTONS>.buttons[]',
+  example: 'template.components[]<BODY>.example.body_text[]', 'example[]': 'template.components[]<BODY>.example.body_text[][]',
+  ttlSecondes: 'template.message_send_ttl_seconds',
+};
+/** Ce qu'un modèle de la console porte et que le format de Meta ne porte pas, exprès (B10, livraisons 8c-4 et 9a). */
 const ABSENTS_DU_MODELE = {
   carousel: 'hors du format de Meta que prend l’outil (lot 13, domaine 3 : le carrousel, le bouton Flow et les variables nommées '
     + 'sont hors lot) : un carrousel se compose dans la console',
-  ttlSecondes: `la durée de validité d’un modèle (message_send_ttl_seconds chez Meta) n’est pas dans le format de l’outil, que POST /v1/templates partage : ${EN_ATTENTE}`,
-  paramHints: 'les sources par défaut des variables, que l’écran Modèles règle et que get_template_status lit : une campagne ou un '
-    + `scénario préparé par Claude donne les siennes (prepare_campaign variables, la recette) ; ${EN_ATTENTE}`,
-  enteteDepuisChamp: 'le document d’un en-tête Document pris dans un champ de la fiche (le PDF recopié de HubSpot) se règle dans la '
-    + 'console : create_template dépose l’en-tête depuis l’adresse du fichier, update_template n’en corrige aucun',
+  'header.handle': 'le handle d’un fichier déjà déposé chez Meta (l’envoi de l’écran Modèles) : le format de Meta prend l’adresse du '
+    + 'fichier (example.header_url), que le serveur télécharge et dépose lui-même ; un handle obtenu ailleurs ne vaudrait rien',
+  'buttons[].flowId': 'le bouton Flow, hors du format de Meta que prend l’outil (lot 13, domaine 3) : il se pose dans la console',
+  'buttons[]{}': 'les autres clés d’un bouton, que la route laisse passer sans les envoyer à Meta (mapButton) : le format de Meta '
+    + 'les refuse',
+  paramHints: 'les sources par défaut des variables, que l’écran Modèles règle et que get_template_status lit, restent à la console '
+    + '(décision de Julien du 2026-12-02) : Claude donne les valeurs à chaque envoi, par prepare_campaign (variables) et la recette',
+  enteteDepuisChamp: 'le document d’un en-tête Document pris dans un champ de la fiche (le PDF recopié de HubSpot) reste à la console '
+    + '(décision de Julien du 2026-12-02) : Claude donne les valeurs à chaque envoi, par prepare_campaign et la recette ; '
+    + 'create_template dépose l’en-tête depuis l’adresse du fichier, update_template n’en pose aucun',
 };
+/** Le bouton Flow, une valeur que la route accepte et que le format de Meta ne porte pas (B10, livraison 9a). */
+const SANS_FLOW = { 'buttons[].type': { valeurs: ['FLOW'], raison: ABSENTS_DU_MODELE['buttons[].flowId'] } };
 /** Une campagne RCS (B10, livraison 8c-4) : prepare_campaign prépare une campagne WhatsApp. */
 const RCS_LOT_7 = 'le RCS relève du lot 7 : prepare_campaign prépare une campagne WhatsApp';
 
@@ -436,11 +456,23 @@ export const CHAMPS: Readonly<Record<string, Corps>> = {
   'PATCH /settings/business-hours': { schema: corpsHeuresOuverture, noms: { businessHours: 'hours' } },
 
   // Les modèles WhatsApp, lus par leur schéma depuis la livraison 8c-4 de B10. Les outils prennent le modèle entier au
-  // format de Meta (`template`, jugé par `schemaModeleMeta` puis traduit vers ce corps par `versModeleConsole`), qu'ils
-  // n'annoncent que par leur description (entrée volontairement pauvre) : les champs qu'ils portent ainsi sont des écarts
-  // (ECARTS) ; ce qu'ils ne portent pas exprès est dans `absents`.
-  'POST /templates': { schema: corpsCreationModele, absents: ABSENTS_DU_MODELE },
-  'PATCH /templates/:templateName': { schema: corpsModificationModele, absents: ABSENTS_DU_MODELE },
+  // format de Meta (`template`, jugé par `schemaModeleMeta` puis traduit vers ce corps par `versModeleConsole`), et
+  // l'annoncent depuis la livraison 9a (décision de Julien du 2026-12-02), durée de validité comprise. Une correction ne
+  // pose qu'un en-tête texte : update_template refuse un en-tête image, vidéo ou document, et l'annonce.
+  'POST /templates': {
+    schema: corpsCreationModele, noms: { name: 'template.name', ...NOMS_DU_MODELE }, absents: ABSENTS_DU_MODELE, valeursAbsentes: SANS_FLOW,
+  },
+  'PATCH /templates/:templateName': {
+    schema: corpsModificationModele, noms: NOMS_DU_MODELE, absents: ABSENTS_DU_MODELE,
+    valeursAbsentes: {
+      ...SANS_FLOW,
+      'header.format': {
+        valeurs: ['IMAGE', 'VIDEO', 'DOCUMENT'],
+        raison: 'update_template ne pose qu’un en-tête texte (son refus « unsupported ») : un en-tête image, vidéo ou document se '
+          + 'redéposerait chez Meta, ce que la correction ne fait pas ; create_template le prend sur un nouveau modèle',
+      },
+    },
+  },
   'DELETE /templates/:templateName': SANS_CORPS,
   // L'en-tête d'un modèle (B10, livraison 7e-2).
   'POST /media': {
@@ -567,18 +599,10 @@ export const ECARTS: Readonly<Record<string, readonly string[]>> = {
   'POST /agent-requetes': ['sourceId : motif non annoncé', 'variables[].origine.cle : valeurs permises non annoncées'],
   'PATCH /agent-requetes/:id': ['variables[].origine.cle : valeurs permises non annoncées'],
   'POST /agents/:agentId/tools/connecteur': ['requeteId : motif non annoncé'],
-  // B10, livraison 8c-4, en attente de décision : create_template et update_template portent ces champs dans `template`, au
-  // format de Meta (`schemaModeleMeta`), sans en annoncer la forme (leur entrée est volontairement pauvre, sans `oneOf`). Une
-  // ligne se retire le jour où l'outil annonce ce format ; il faudra alors déclarer le handle d'un en-tête et le bouton Flow,
-  // que le format de Meta ne porte pas.
-  'POST /templates': [
-    'body : absent de l’outil', 'buttons : absent de l’outil', 'category : absent de l’outil', 'example : absent de l’outil',
-    'footer : absent de l’outil', 'header : absent de l’outil', 'language : absent de l’outil', 'name : absent de l’outil',
-  ],
-  'PATCH /templates/:templateName': [
-    'body : absent de l’outil', 'buttons : absent de l’outil', 'category : absent de l’outil', 'example : absent de l’outil',
-    'footer : absent de l’outil', 'header : absent de l’outil', 'language : absent de l’outil',
-  ],
+  // B10, livraison 9a, voulus : `null` vaut « sans en-tête » et « sans pied de page » dans la console ; le format de Meta
+  // le dit en omettant le composant HEADER ou FOOTER, qui n'a pas de forme nulle.
+  'POST /templates': ['footer : type null non annoncé', 'header : type null non annoncé'],
+  'PATCH /templates/:templateName': ['footer : type null non annoncé', 'header : type null non annoncé'],
   // B10, livraison 8c-4, voulus : un identifiant de contact est annoncé `format: uuid` (jamais vide), et `null` vaut « aucune
   // variable » dans la console, que l'outil dit en omettant `variables`.
   'POST /campaigns': ['contactIds[] : minLength 1 non annoncé', 'paramMapping : type null non annoncé'],

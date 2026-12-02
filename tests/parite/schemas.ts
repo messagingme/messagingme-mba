@@ -6,7 +6,8 @@
  * outil) mis à plat en chemins (`contenu.objectif`, `sorties[].code`), chacun avec ses types et ses bornes. Puis chaque
  * champ de la route doit se retrouver dans l'outil, avec ses types, ses valeurs permises et des bornes AU MOINS aussi
  * strictes : un modèle ne respecte que ce qu'on lui annonce, et une borne que le serveur applique sans que l'outil la
- * dise ne se découvre qu'au refus.
+ * dise ne se découvre qu'au refus. Une entrée d'outil faite de formes (`oneOf`, le format de Meta d'un modèle) se met
+ * aussi à plat forme par forme (`formes`, `components[]<BODY>.text`), et une route s'y compare par ses `noms`.
  *
  * ⚠️ UN SEUL SENS : de la route vers l'outil. Un outil plus strict, ou qui porte des champs à lui (une empreinte, un
  * code de confirmation, l'offre d'une autre route qu'il sert aussi), n'est pas un écart. Ni une obligation : un outil
@@ -29,6 +30,8 @@ export interface Champ {
   readonly maximum?: number;
   readonly minItems?: number;
   readonly maxItems?: number;
+  /** L'objet qui le porte l'exige (`required`), noté avec l'option `requis` seulement ; une fusion l'est si une forme l'exige. */
+  readonly requis?: true;
 }
 
 type Mutable<T> = { -readonly [K in keyof T]: T[K] };
@@ -38,16 +41,37 @@ const estObjet = (v: unknown): v is Json => typeof v === 'object' && v !== null 
 /** `z.number().int()` s'écrit avec les bornes d'un entier sûr : ce ne sont pas des bornes que la route choisit. */
 const borneReelle = (v: unknown): boolean => typeof v === 'number' && Math.abs(v) < Number.MAX_SAFE_INTEGER;
 
-/** Met un schéma JSON à plat : chemin -> types et bornes. La racine (`''`) n'est pas rendue. */
-export function aplatir(schema: unknown): Map<string, Champ> {
+/** Le nom d'une forme : la valeur fixe de son `type` (`const`, ou un `enum` d'une seule valeur), sinon rien. */
+function nomDeForme(s: Json): string | undefined {
+  const t = estObjet(s.properties) ? s.properties.type : undefined;
+  if (!estObjet(t)) return undefined;
+  if (typeof t.const === 'string') return t.const;
+  return Array.isArray(t.enum) && t.enum.length === 1 && typeof t.enum[0] === 'string' ? t.enum[0] : undefined;
+}
+
+/**
+ * Met un schéma JSON à plat : chemin -> types et bornes. La racine (`''`) n'est pas rendue. Les alternatives (`anyOf`,
+ * `oneOf`, `allOf`) se fusionnent sur le chemin qui les porte, la borne de la dernière visitée l'emportant.
+ *
+ * `formes` (B10, livraison 9a) : une alternative nommée par la valeur fixe de son `type` (un composant du format de Meta d'un
+ * modèle, `{ type: "BODY", … }`) se met AUSSI à plat sous son nom, `components[]<BODY>.text`, à côté de la fusion : une route
+ * s'y compare forme par forme, là où la fusion ne garderait que la borne de la dernière. Réservé à l'entrée des outils :
+ * sans lui, les chemins d'une route ne changent pas.
+ *
+ * `requis` (relecture de la 9a) : chaque champ que l'objet qui le porte exige se note `requis`, par chemin et par forme. La
+ * parité générale ne le compare pas (un outil peut fournir lui-même la valeur d'un champ que la route exige) ; le format de
+ * Meta d'un modèle, si (`tests/mcp-modeles-format.test.ts`).
+ */
+export function aplatir(schema: unknown, options: { formes?: boolean; requis?: boolean } = {}): Map<string, Champ> {
   const racine = estObjet(schema) ? schema : {};
   const defs = { ...(estObjet(racine.$defs) ? racine.$defs : {}), ...(estObjet(racine.definitions) ? racine.definitions : {}) };
   const sortie = new Map<string, Mutable<Champ> & { types: Set<string> }>();
+  const resoudre = (s: unknown): unknown => (estObjet(s) && typeof s.$ref === 'string' ? defs[s.$ref.split('/').pop() ?? ''] : s);
 
-  const visiter = (s: unknown, chemin: string, profondeur: number): void => {
+  const visiter = (s: unknown, chemin: string, profondeur: number, requis = false): void => {
     if (!estObjet(s) || profondeur > 20) return;
     if (typeof s.$ref === 'string') {
-      visiter(defs[s.$ref.split('/').pop() ?? ''], chemin, profondeur + 1);
+      visiter(resoudre(s), chemin, profondeur + 1, requis);
       return;
     }
     if (chemin !== '') {
@@ -61,12 +85,20 @@ export function aplatir(schema: unknown): Map<string, Champ> {
       for (const b of BORNES) if (s[b] !== undefined && (b === 'pattern' || borneReelle(s[b]))) (champ as Record<string, unknown>)[b] = s[b];
       if (borneReelle(s.exclusiveMinimum)) champ.minimum = s.exclusiveMinimum as number;
       if (borneReelle(s.exclusiveMaximum)) champ.maximum = s.exclusiveMaximum as number;
+      if (options.requis === true && requis) champ.requis = true;
     }
     for (const cle of ['anyOf', 'oneOf', 'allOf'] as const) {
       const alternatives = s[cle];
-      if (Array.isArray(alternatives)) for (const a of alternatives) visiter(a, chemin, profondeur + 1);
+      if (!Array.isArray(alternatives)) continue;
+      for (const a of alternatives) {
+        visiter(a, chemin, profondeur + 1, requis);
+        const r = resoudre(a);
+        const forme = options.formes === true && cle !== 'allOf' && estObjet(r) ? nomDeForme(r) : undefined;
+        if (forme !== undefined) visiter(a, `${chemin}<${forme}>`, profondeur + 1);
+      }
     }
-    if (estObjet(s.properties)) for (const [k, v] of Object.entries(s.properties)) visiter(v, chemin === '' ? k : `${chemin}.${k}`, profondeur + 1);
+    const requises = Array.isArray(s.required) ? s.required : [];
+    if (estObjet(s.properties)) for (const [k, v] of Object.entries(s.properties)) visiter(v, chemin === '' ? k : `${chemin}.${k}`, profondeur + 1, requises.includes(k));
     if (estObjet(s.additionalProperties)) visiter(s.additionalProperties, `${chemin}{}`, profondeur + 1);
     if (estObjet(s.items)) visiter(s.items, `${chemin}[]`, profondeur + 1);
   };

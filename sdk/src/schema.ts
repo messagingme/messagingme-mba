@@ -3803,6 +3803,8 @@ export interface operations {
                             url: string;
                         })[];
                     })[];
+                    /** @description The validity period in seconds: past it, WhatsApp abandons a message it could not deliver. UTILITY: 30 to 43200 (12 hours), or -1 for 30 days, the default. MARKETING: 43200 (12 hours) to 2592000 (30 days, the default). Omitted or null: none is sent, and Meta applies its default. */
+                    message_send_ttl_seconds?: number | null;
                 };
             };
         };

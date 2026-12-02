@@ -3598,6 +3598,11 @@ aussi tout faire depuis la console, sans Claude Code (2026-10-22, voir la carte 
   `create_template` (réservé à une personne connectée, jamais à une clé d'API), `get_template_status` et
   `list_templates`, dans toutes les offres. Hors de cette route :
   carrousel, authentification, Flow, variables nommées. L'événement de validation vient avec la livraison C.
+  Depuis le 2026-12-02 (lot 1 du CSM virtuel, B10, livraison 9a), le corps prend aussi la durée de validité du modèle
+  (`message_send_ttl_seconds`, en secondes), avec les règles de l'écran Modèles : en utility de 30 secondes à 12 heures,
+  ou -1 pour 30 jours (le défaut) ; en marketing de 12 heures à 30 jours (le défaut). Une durée hors des bornes de sa
+  catégorie est refusée, avec une phrase qui dit ces bornes ; sans elle, aucune durée n'est envoyée, et le modèle part
+  exactement comme avant. Le contrat de l'API et le SDK la décrivent.
 - ✅ **Claude envoie un modèle à une personne, sur votre clic** (lot 13, domaine 3, livraison B, 2026-10-09 ; au oui
   depuis le 2026-11-26) : `send_template_to_contact`, réservé à une personne connectée, prépare l'envoi d'un modèle
   approuvé à UN contact (par son numéro ou sa fiche), même hors de la fenêtre de 24 h, avec une valeur par variable :
@@ -6667,6 +6672,17 @@ chemin pour elle. Chacun devient un outil, qui appelle la fonction du bouton de 
   correction perdrait ou changerait le bouton. Un bouton téléphone, « code à copier », appel ou catalogue rend le
   modèle non éditable, dans la console aussi. La liste des modèles montre aussitôt ce que Claude a changé ; un
   changement fait dans la console peut y mettre jusqu'à une minute.
+- **Les modèles au format complet** (2026-12-02, toutes les offres ; lot 1 du CSM virtuel, B10, livraison 9a) :
+  `create_template` et `update_template` disent à Claude la forme exacte du modèle qu'ils prennent, celle de Meta :
+  chaque composant (en-tête, corps et exemples de ses variables, pied de page, boutons), chaque longueur et chaque
+  valeur permise (les langues de WhatsApp, les deux catégories, une adresse en https). Claude ne découvre plus une
+  limite au refus. Une correction n'annonce qu'un en-tête texte, le seul qu'elle sait poser. Les deux prennent aussi la
+  durée de validité du modèle, avec les règles de l'écran Modèles (en utility de 30 secondes à 12 heures, ou 30 jours ;
+  en marketing de 12 heures à 30 jours) : sans elle, aucune durée n'est envoyée, à la création comme à la correction, et
+  un changement de catégorie (sur un modèle refusé) n'en envoie aucune de lui-même : l'outil dit à Claude de donner
+  celle de la nouvelle catégorie, dont le défaut efface l'ancienne. Ce qu'un modèle envoyait à Meta avant ne change pas.
+  Restent à l'écran Modèles, par décision : les sources par défaut des variables (Claude donne les valeurs à chaque
+  envoi, par une campagne ou un scénario) et le document d'un en-tête pris dans un champ de la fiche.
 - **Le blocage d'un contact** (`block_contact`) : comme la fiche, plus rien ne lui part et aucun robot ne prend sa
   conversation, ses messages restent enregistrés. `get_contact` et `search_contacts` disent s'il est bloqué : c'est là
   que Claude le retrouve pour le débloquer.

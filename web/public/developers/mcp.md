@@ -248,8 +248,8 @@ Les outils marqués « connexion OAuth requise » agissent au nom d’une person
 | --- | --- | --- |
 | list_templates | mcp:read | Les modèles WhatsApp de l’espace, avec leur langue, leur catégorie et leur statut chez Meta. |
 | get_template_status | mcp:read | Le statut d’un modèle chez Meta, langue par langue, avec le motif d’un refus. |
-| create_template | mcp:write connexion OAuth requise | Créer un modèle au format de Meta et le soumettre à sa validation ; une image d’en-tête se donne par son adresse. |
-| update_template | mcp:write connexion OAuth requise | Corriger une langue d’un modèle, au format de Meta, qui repart en validation ; un en-tête média ne se corrige pas. |
+| create_template | mcp:write connexion OAuth requise | Créer un modèle au format de Meta, sa durée de validité comprise, et le soumettre à sa validation ; une image d’en-tête se donne par son adresse. |
+| update_template | mcp:write connexion OAuth requise | Corriger une langue d’un modèle, au format de Meta, sa durée de validité comprise, qui repart en validation ; un en-tête média ne se corrige pas. |
 | delete_template | mcp:write connexion OAuth requise | Supprimer un modèle, toutes ses langues ; refusé tant qu’une campagne active l’utilise. |
 | send_template_to_contact | mcp:write connexion OAuth requise | Préparer l’envoi d’un modèle approuvé à une personne, même hors de la fenêtre de 24 h : il part sur le clic d’un administrateur dans la console, une fois, avec les règles des envois (STOP, modèles du mois) ; l’accord de la personne est déclaré par le client. |
 | get_message_status | mcp:read | Le statut de livraison d’un message envoyé : envoyé, distribué, lu ou en échec, avec le motif de Meta. |

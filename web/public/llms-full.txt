@@ -1887,7 +1887,7 @@ Crée un modèle au format de Meta et le soumet à sa validation.
 
 Droit : `templates:write`
 
-Le corps de Meta (Cloud API, modèles de message) : name, language, category, components. Il passe par la création de l’écran Modèles : ses liens sont tracés et ses gardes s’appliquent.
+Le corps de Meta (Cloud API, modèles de message) : name, language, category, components, et en option message_send_ttl_seconds. Il passe par la création de l’écran Modèles : ses liens sont tracés et ses gardes s’appliquent.
 
 | Champ | Sens |
 | --- | --- |
@@ -1897,6 +1897,7 @@ Le corps de Meta (Cloud API, modèles de message) : name, language, category, co
 | `BODY` | Obligatoire. Variables {{1}}, {{2}}… contiguës, une valeur d’exemple chacune dans example.body_text. |
 | `FOOTER` | Texte court, sans variable. |
 | `BUTTONS` | QUICK_REPLY, ou URL (2 au plus) : l’adresse est tracée par nous, sans {{1}}. |
+| `message_send_ttl_seconds` | Facultatif. La durée de validité, en secondes : passé ce délai, WhatsApp abandonne un message qu’il n’a pas pu livrer. UTILITY : de 30 à 43 200 (12 heures), ou -1 pour 30 jours, le défaut. MARKETING : de 43 200 à 2 592 000 (30 jours, le défaut). Absente : le défaut de Meta. |
 
 _Commande_
 
@@ -5567,8 +5568,8 @@ Les outils marqués « connexion OAuth requise » agissent au nom d’une person
 | --- | --- | --- |
 | list_templates | mcp:read | Les modèles WhatsApp de l’espace, avec leur langue, leur catégorie et leur statut chez Meta. |
 | get_template_status | mcp:read | Le statut d’un modèle chez Meta, langue par langue, avec le motif d’un refus. |
-| create_template | mcp:write connexion OAuth requise | Créer un modèle au format de Meta et le soumettre à sa validation ; une image d’en-tête se donne par son adresse. |
-| update_template | mcp:write connexion OAuth requise | Corriger une langue d’un modèle, au format de Meta, qui repart en validation ; un en-tête média ne se corrige pas. |
+| create_template | mcp:write connexion OAuth requise | Créer un modèle au format de Meta, sa durée de validité comprise, et le soumettre à sa validation ; une image d’en-tête se donne par son adresse. |
+| update_template | mcp:write connexion OAuth requise | Corriger une langue d’un modèle, au format de Meta, sa durée de validité comprise, qui repart en validation ; un en-tête média ne se corrige pas. |
 | delete_template | mcp:write connexion OAuth requise | Supprimer un modèle, toutes ses langues ; refusé tant qu’une campagne active l’utilise. |
 | send_template_to_contact | mcp:write connexion OAuth requise | Préparer l’envoi d’un modèle approuvé à une personne, même hors de la fenêtre de 24 h : il part sur le clic d’un administrateur dans la console, une fois, avec les règles des envois (STOP, modèles du mois) ; l’accord de la personne est déclaré par le client. |
 | get_message_status | mcp:read | Le statut de livraison d’un message envoyé : envoyé, distribué, lu ou en échec, avec le motif de Meta. |

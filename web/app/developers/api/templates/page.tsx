@@ -38,8 +38,8 @@ function Modeles() {
       <Route ep="POST /v1/templates">
         <p>
           {t(
-            'Le corps de Meta (Cloud API, modèles de message) : name, language, category, components. Il passe par la création de l’écran Modèles : ses liens sont tracés et ses gardes s’appliquent.',
-            'Meta’s body (Cloud API, message templates): name, language, category, components. It goes through the Templates screen’s creation: its links are tracked and its checks apply.',
+            'Le corps de Meta (Cloud API, modèles de message) : name, language, category, components, et en option message_send_ttl_seconds. Il passe par la création de l’écran Modèles : ses liens sont tracés et ses gardes s’appliquent.',
+            'Meta’s body (Cloud API, message templates): name, language, category, components, and optionally message_send_ttl_seconds. It goes through the Templates screen’s creation: its links are tracked and its checks apply.',
           )}
         </p>
         <Tableau
@@ -51,6 +51,7 @@ function Modeles() {
             { cle: 'body', cellules: [<C key="c">BODY</C>, t('Obligatoire. Variables {{1}}, {{2}}… contiguës, une valeur d’exemple chacune dans example.body_text.', 'Required. Variables {{1}}, {{2}}… in sequence, one sample value each in example.body_text.')] },
             { cle: 'footer', cellules: [<C key="c">FOOTER</C>, t('Texte court, sans variable.', 'Short text, no variable.')] },
             { cle: 'buttons', cellules: [<C key="c">BUTTONS</C>, t('QUICK_REPLY, ou URL (2 au plus) : l’adresse est tracée par nous, sans {{1}}.', 'QUICK_REPLY, or URL (2 at most): the address is tracked by us, without {{1}}.')] },
+            { cle: 'ttl', cellules: [<C key="c">message_send_ttl_seconds</C>, t('Facultatif. La durée de validité, en secondes : passé ce délai, WhatsApp abandonne un message qu’il n’a pas pu livrer. UTILITY : de 30 à 43 200 (12 heures), ou -1 pour 30 jours, le défaut. MARKETING : de 43 200 à 2 592 000 (30 jours, le défaut). Absente : le défaut de Meta.', 'Optional. The validity period, in seconds: past it, WhatsApp abandons a message it could not deliver. UTILITY: 30 to 43,200 (12 hours), or -1 for 30 days, the default. MARKETING: 43,200 to 2,592,000 (30 days, the default). Absent: Meta’s default.')] },
           ]}
         />
         <Bloc legende={commande}>{curl('/v1/templates', EXEMPLES_CORPS.modeleMeta.corps)}</Bloc>

@@ -248,8 +248,8 @@ Tools marked "OAuth connection required" act on behalf of a person: an API key d
 | --- | --- | --- |
 | list_templates | mcp:read | The workspace’s WhatsApp templates, with their language, category and status at Meta. |
 | get_template_status | mcp:read | A template’s status at Meta, language by language, with the reason for a rejection. |
-| create_template | mcp:write OAuth connection required | Create a template in Meta’s format and submit it for review; a header image is given by its address. |
-| update_template | mcp:write OAuth connection required | Edit one language of a template, in Meta’s format, which goes back to review; a media header cannot be edited. |
+| create_template | mcp:write OAuth connection required | Create a template in Meta’s format, its validity period included, and submit it for review; a header image is given by its address. |
+| update_template | mcp:write OAuth connection required | Edit one language of a template, in Meta’s format, its validity period included, which goes back to review; a media header cannot be edited. |
 | delete_template | mcp:write OAuth connection required | Delete a template, all its languages; refused while an active campaign uses it. |
 | send_template_to_contact | mcp:write OAuth connection required | Prepare sending an approved template to one person, even outside the 24-hour window: it goes out on an administrator’s click in the console, once, with the sends rules (STOP, monthly templates); the person’s agreement is declared by the client. |
 | get_message_status | mcp:read | The delivery status of a sent message: sent, delivered, read or failed, with Meta’s reason. |

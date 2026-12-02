@@ -5,6 +5,70 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-02 : CSM virtuel, lot I (B10, livraison 9a) : les modèles au format complet, et leur durée de validité
+
+Plan : `docs/superpowers/plans/2026-11-26-csm-lot1-i-reste-du-lot.md`, paragraphe « Pour 9a ». Les deux décisions de
+Julien du 2026-12-02 au soir, sur ce que la 8c-4 avait laissé en attente : l'écart des modèles (`create_template` et
+`update_template` portaient le format de Meta sans en annoncer la forme) et la durée de validité. Écrite en parallèle de
+la 9b (la préparation d'une campagne), dans sa propre copie.
+
+**La décision.** (1) `create_template` et `update_template` annoncent, dans le schéma qu'ils envoient au modèle, le
+format de Meta qu'ils prennent (`schemaModeleMeta`, celui de `POST /v1/templates`) : chaque composant en `oneOf`, nommé
+par la valeur fixe de son `type`, chaque borne, la liste des langues de WhatsApp, `https://` pour une adresse ; ce qu'un
+schéma ne sait pas écrire (les variables contiguës, deux boutons lien, la durée selon la catégorie) reste dit par la
+description. Une correction n'annonce qu'un en-tête texte : elle refusait déjà les autres, et ce refus se lit maintenant
+avant l'appel. La règle du dépôt, « toute borne appliquée est annoncée, la parité se dérive », est tenue par un test qui
+met à plat le schéma Zod et le schéma annoncé de la même façon que la parité des champs, forme par forme, et exige
+qu'aucun champ, type, borne ou valeur permise de Zod ne manque à l'outil ; les règles que Zod juge par une fonction (les
+langues, le nom, `https://`, les bornes des durées) sont confrontées valeur par valeur. (2) La durée de validité
+(`message_send_ttl_seconds`) entre dans le format, sous la règle et la phrase de la route de la console (`dureeValide`
+par catégorie, `refusDeDuree`) : Claude la règle à la création comme à la correction ; sans elle, aucune durée ne part
+(ce que Meta fait alors de celle d'un modèle corrigé, l'essai réel le mesure). Les sources par défaut des variables et
+le document d'un en-tête pris dans un champ restent à la console (Claude donne les valeurs à chaque envoi).
+
+**Le partage avec `POST /v1/templates`, vérifié avant d'être écrit.** La route et `create_template` lisent le même
+schéma et créent par la même fonction (`creerModeleDepuisMeta`) ; `update_template` lit ce schéma aussi, et l'API n'a
+pas de correction. La route prend donc la durée, sous les mêmes règles, et son contrat OpenAPI et le SDK s'étendent d'un
+champ facultatif (régénérés par `npm run sdk:contrat`) : aucun champ retiré, aucune réponse changée, aucun type d'entrée
+resserré. La liste des langues reste hors du contrat, où elle aurait changé `language: string` en une union dans les
+types du SDK. La page de l'API le dit.
+
+**Ce qui a changé ailleurs.** La parité des champs (`tests/parite/schemas.ts`) apprend les formes : une alternative
+nommée par la valeur fixe de son `type` se met aussi à plat sous son nom (`components[]<BODY>.text`), à côté de la
+fusion, qui ne garde que la borne de la dernière alternative visitée ; seule l'entrée des outils l'emploie. Les deux
+routes des modèles s'y comparent par leurs `noms`, les quinze lignes « absent de l'outil » quittent `ECARTS`, le handle
+d'un en-tête, le bouton Flow et les autres clés d'un bouton sont des absents avec leur raison, et `null` (sans en-tête,
+sans pied) devient un écart voulu. L'entrée d'un outil gagne les formes (`oneOf`), et la relecture des textes en anglais
+descend dans chacune. La route de la console lit sa durée en entier (`z.number().int()`), ce que sa règle exigeait
+déjà : aucune réponse ne change. Les textes de la console (`web/lib/mcp-outils.ts`) disent la durée, d'où la
+documentation en Markdown et la page Shopify de la vitrine régénérées.
+
+**La relecture : aucun rouge, cinq jaunes corrigés avant l'intégration.** (1) La description d'`update_template`
+affirmait qu'une correction sans durée garde celle du modèle, ce que personne n'a mesuré chez Meta : elle dit désormais
+ce qui part (aucune durée), et l'essai réel mesure ce que Meta en fait. (2) Un changement de catégorie (un modèle refusé
+ou en pause) n'envoie aucune durée de lui-même, là où l'écran ramène au défaut une durée que la nouvelle catégorie
+refuse : la description dit de donner celle de la nouvelle catégorie, et un test fige le corps d'aujourd'hui. (3)
+L'adresse annoncée perd son `format: 'uri'`, qui faisait refuser par un validateur strict une adresse à champ de la
+fiche (`{ville}`) que Zod accepte. (4) La parité du format compare aussi le caractère obligatoire, dans les deux sens
+(`aplatir(…, { requis: true })`) ; la parité générale garde sa tolérance. (5) Dans le format de Meta, la phrase d'un
+utility écrit ses 30 jours « -1 (30 jours) », comme on les y donne ; celle de la console ne change pas. Chaque correctif
+a son test, vu rouge sans lui. Trois points vont au backlog : Claude ne relit pas la durée qu'il règle ; renvoyer la
+durée en vigueur à chaque correction, selon la mesure et sur décision de Julien ; publier le SDK, sa version montée.
+
+Preuves : le contenu soumis à Meta pour un appel d'aujourd'hui ne change pas, à l'octet : un test fige le texte exact de
+cinq POST chez Meta, relevé sur le code d'avant la livraison et vert sur les deux, et le différentiel de la livraison
+(20 000 appels engendrés d'une graine fixe, 4 000 par chemin, par `create_template`, `update_template`,
+`POST /v1/templates` et la route de la console, en création et en correction avec une durée de chaque forme ; 7 497
+corps de Meta et 568 de la console partis chez Meta) n'a trouvé aucune différence, avant comme après la relecture. Les
+seize tests du comportement neuf (onze, et cinq de la relecture) sont rouges sur le code d'avant, tous verts sur la
+livraison ; 44 mutations nommées (dont treize de la relecture), toutes rouges. Tout a été rejoué après la relecture,
+dans un banc à part (le `node_modules` partagé des copies s'était vidé ce jour-là, il a été refait) : les générateurs,
+sans aucun fichier changé ; typecheck et lint ; l'auto-attaque (2 478 sondes, aucune trouvaille) ; la suite racine
+entière (trois tests ont dépassé leur délai de 5 s sous la charge du poste, dans trois fichiers que la livraison ne
+touche pas : verts rejoués seuls, et le plus lent dépasse aussi le sien une fois sur deux sur le code d'avant) ; dans la
+copie, la console (typecheck, lint, 1 423 tests). Aucune migration. L'essai réel suit le déploiement, sur la SANDBOX,
+avec la mesure de la durée d'un modèle corrigé sans elle.
+
 ## 2026-12-02 : Groupes de l'Inbox, lot 2 : les groupes, leurs membres et leur règle (Compte & équipe et Claude)
 
 Plan : `docs/superpowers/plans/2026-12-02-groupes-affectation.md` (lot 2). Fonction d'offre neuve `groupes` (Business et

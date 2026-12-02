@@ -139,6 +139,39 @@ describe('POST /v1/templates', () => {
     await server.close();
   });
 
+  /*
+   * LA DURÉE DE VALIDITÉ (CSM, B10, livraison 9a, décision de Julien du 2026-12-02) : `create_template` partage ce format
+   * (`schemaModeleMeta`, `creerModeleDepuisMeta`), donc la route la prend aussi, sous la règle de la console. Le contrat
+   * s'étend d'un champ facultatif ; un corps sans lui part comme avant.
+   */
+  it('🔴 la durée de validité part chez Meta, sous la règle de la console ; absente ou null, rien', async () => {
+    const { poster, appelsMeta, server } = monter();
+    expect((await poster({ ...MODELE, message_send_ttl_seconds: 3_600 })).statusCode).toBe(201);
+    expect((await poster({ ...MODELE, category: 'MARKETING', message_send_ttl_seconds: 604_800 })).statusCode).toBe(201);
+    expect((await poster({ ...MODELE, message_send_ttl_seconds: null })).statusCode).toBe(201);
+    expect((await poster(MODELE)).statusCode).toBe(201);
+    expect(appelsMeta.map((a) => a.corps?.message_send_ttl_seconds)).toEqual([3_600, 604_800, undefined, undefined]);
+    expect(appelsMeta.slice(2).every((a) => a.corps !== null && !('message_send_ttl_seconds' in a.corps))).toBe(true);
+    await server.close();
+  });
+
+  it('une durée que la catégorie refuse : 400 invalid_body avec la phrase de la console, rien chez Meta', async () => {
+    const { poster, appelsMeta, server } = monter();
+    const res = await poster({ ...MODELE, category: 'MARKETING', message_send_ttl_seconds: 3_600 });
+    expect(res.statusCode).toBe(400);
+    expect(res.json()).toEqual({
+      code: 'invalid_body', error: 'message_send_ttl_seconds : durée de validité invalide : de 12 heures à 30 jours pour un modèle marketing',
+    });
+    // Un utility : ses 30 jours s'écrivent -1 dans ce format, et la phrase le dit (relecture de la 9a).
+    expect((await poster({ ...MODELE, message_send_ttl_seconds: 86_400 })).json()).toEqual({
+      code: 'invalid_body',
+      error: 'message_send_ttl_seconds : durée de validité invalide : de 30 secondes à 12 heures, ou -1 (30 jours), pour un modèle utilitaire',
+    });
+    expect((await poster({ ...MODELE, message_send_ttl_seconds: 1.5 })).json()).toMatchObject({ code: 'invalid_body', error: expect.stringMatching(/^message_send_ttl_seconds/) });
+    expect(appelsMeta).toHaveLength(0);
+    await server.close();
+  });
+
   it('🔴 l’en-tête image par son adresse : téléchargé, déposé chez Meta, et son handle part dans le modèle', async () => {
     const { poster, appelsMeta, telechargements, depots, server } = monter();
     const res = await poster({

@@ -18,13 +18,14 @@ type AvecSchema = Extract<Corps, { schema: z.ZodType }>;
 const avecSchema = (c: Corps): c is AvecSchema => 'schema' in c;
 const versJson = (s: z.ZodType): unknown => z.toJSONSchema(s, { io: 'input', unrepresentable: 'any' });
 
+/** L'entrée des outils d'une route, mise à plat forme par forme aussi (le format de Meta d'un modèle, B10, livraison 9a). */
 function entreeDesOutils(cle: string): Map<string, Champ> {
   const d = ADRESSES[cle];
   const noms = d !== undefined && 'outils' in d ? d.outils : [];
   const fusion = new Map<string, Champ>();
   for (const nom of noms) {
     const outil = OUTILS.find((o) => o.nom === nom);
-    if (outil !== undefined) for (const [k, v] of aplatir(outil.entree)) if (!fusion.has(k)) fusion.set(k, v);
+    if (outil !== undefined) for (const [k, v] of aplatir(outil.entree, { formes: true })) if (!fusion.has(k)) fusion.set(k, v);
   }
   return fusion;
 }
@@ -91,6 +92,46 @@ describe('la comparaison d’un schéma et d’une entrée d’outil', () => {
 
   it('les bornes d’un entier sûr ne sont pas des bornes choisies par la route', () => {
     expect(aplatir(versJson(z.object({ n: z.number().int() }))).get('n')).toEqual({ types: new Set(['integer']) });
+  });
+
+  /*
+   * 🔴 LES FORMES (B10, livraison 9a) : la fusion des alternatives garde la borne de la DERNIÈRE visitée. Sur le format de
+   * Meta d'un modèle, un en-tête de 60 caractères et un corps de 1 024 portent tous deux `text` : comparé à la fusion, le
+   * corps de la console le serait à la borne du pied de page. Chaque forme nommée par son `type` se met donc aussi à plat
+   * sous son nom, et la route s'y compare par ses `noms`.
+   */
+  it('une forme nommée par la valeur fixe de son type se met aussi à plat sous son nom, à côté de la fusion', () => {
+    const composants = {
+      type: 'object',
+      properties: {
+        components: {
+          type: 'array',
+          items: {
+            oneOf: [
+              { type: 'object', properties: { type: { const: 'HEADER' }, text: { type: 'string', maxLength: 60 } } },
+              { type: 'object', properties: { type: { type: 'string', enum: ['BODY'] }, text: { type: 'string', maxLength: 1024 } } },
+              { type: 'object', properties: { type: { type: 'string', enum: ['A', 'B'] }, text: { type: 'string', maxLength: 5 } } },
+            ],
+          },
+        },
+      },
+    };
+    const formes = aplatir(composants, { formes: true });
+    expect(formes.get('components[]<HEADER>.text')).toEqual({ types: new Set(['string']), maxLength: 60 });
+    expect(formes.get('components[]<BODY>.text')).toEqual({ types: new Set(['string']), maxLength: 1024 });
+    // Un type qui permet deux valeurs ne nomme pas une forme : elle n'est que dans la fusion.
+    expect([...formes.keys()].filter((k) => k.includes('<'))).toEqual([
+      'components[]<HEADER>', 'components[]<HEADER>.type', 'components[]<HEADER>.text',
+      'components[]<BODY>', 'components[]<BODY>.type', 'components[]<BODY>.text',
+    ]);
+    // La fusion ne change pas : la borne de la dernière alternative, et aucun chemin nommé sans l'option.
+    expect(formes.get('components[].text')).toEqual({ types: new Set(['string']), maxLength: 5 });
+    expect([...aplatir(composants).keys()].some((k) => k.includes('<'))).toBe(false);
+    // Une route s'y compare forme par forme.
+    const route = aplatir(versJson(z.object({ corps: z.string().max(1024), titre: z.string().max(40) })));
+    expect(ecarts(route, formes, { noms: { corps: 'components[]<BODY>.text', titre: 'components[]<HEADER>.text' } })).toEqual([
+      'titre : maxLength annoncé 60, la route applique 40',
+    ]);
   });
 });
 

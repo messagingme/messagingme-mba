@@ -7254,7 +7254,12 @@ vient du registre réel, et l'offre qu'exige chaque route se MESURE par l'étape
 les routes Business et Entreprise en sortent seules. Une route d'écriture servie par un outil déclare son corps dans
 `tests/parite/champs.ts` (le schéma Zod qu'elle applique, exporté du code), et ce schéma est comparé à l'entrée de
 l'outil (`tests/parite/schemas.ts`) : chaque champ, chaque valeur permise et chaque borne de la route doit s'y
-retrouver, ou figurer dans `ECARTS`, la liste de travail. 🔴 **Une route ajoutée dans `src/http` prend donc sa ligne
+retrouver, ou figurer dans `ECARTS`, la liste de travail. Une entrée d'outil faite de formes (`oneOf`, le format de Meta
+d'un modèle) se met aussi à plat forme par forme (`aplatir(…, { formes: true })`, `components[]<BODY>.text`), à côté de
+la fusion des alternatives, qui ne garde que la borne de la dernière visitée : une route s'y compare par ses `noms`,
+composant par composant (livraison 9a de B10). Le caractère requis s'y note aussi, sur option (`requis`) : la parité
+générale ne le compare pas, un outil pouvant fournir lui-même un champ que la route exige ; le format de Meta d'un
+modèle si (relecture de la 9a). 🔴 **Une route ajoutée dans `src/http` prend donc sa ligne
 dans la table**, sinon le job `unit` est rouge (`tests/parite-adresses.test.ts`, `tests/parite-champs.test.ts`).
 Les routes qui lisaient leur corps sans schéma (`A_LA_MAIN` dans la table, les 32 écritures confiées à la livraison 8 du
 lot I) en ont toutes reçu un, de la 8c-1 à la 8c-5, sans rien changer à ce qu'elles répondent : un corps qui n'est pas
@@ -8082,6 +8087,15 @@ Ajouté par le lot 4 de l'API publique :
    `creerUnModele` (`src/http/templates.ts`) porte les champs des liens, le compte WhatsApp, le flow publié et la
    soumission avec les liens tracés ; la route de la console, `POST /v1/templates` et `create_template` l'appellent.
    Le corps de Meta est validé par `schemaModeleMeta` puis traduit par `versModeleConsole` (`src/api/modele-meta.ts`) ;
+   `create_template` et `update_template` l'ANNONCENT à Claude (livraison 9a de B10, décision de Julien du 2026-12-02) :
+   chaque composant en `oneOf`, nommé par la valeur fixe de son `type`, chaque borne, la liste des langues, `https://`,
+   la durée ; `update_template` n'annonce qu'un en-tête texte, le seul qu'il pose. Le schéma annoncé est écrit avec les
+   constantes du format (`BORNES_MODELE`, `MOTIF_NOM_MODELE`, `BORNES_DUREE`) et tenu à
+   `z.toJSONSchema(schemaModeleMeta)` par `tests/mcp-modeles-format.test.ts` (la mise à plat de la parité, forme par
+   forme, le caractère requis compris) : une borne ajoutée au format sans être annoncée rend le job `unit` rouge. ⚠️ La
+   liste des langues n'entre pas au contrat OpenAPI : elle y changerait `language: string` en une union dans les types
+   du SDK, un resserrement pour les intégrateurs. ⚠️ Une adresse annoncée ne porte pas de `format: 'uri'` : un
+   validateur strict y refuserait un champ de la fiche (`{ville}`) ou un accent, que Zod accepte (relecture de la 9a).
    `creerModeleDepuisMeta` (`src/api/creer-modele.ts`) ajoute le seul geste propre à l'API, l'en-tête par adresse :
    `telechargerEntete` (`src/api/entete-par-url.ts`, gardes d'une adresse saisie par un client, type décidé par la
    signature des octets) puis le dépôt chez Meta de l'écran Modèles (`uploadImage`), sous une des trois places de la
@@ -8353,9 +8367,17 @@ Ajouté par le lot 4 de l'API publique :
     server … duplicates manually-configured ») : les outils gardent alors le nom du serveur de la personne, et les
     `allowed-tools` du plugin ne s'appliquent plus. Rien n'est en double.
 56. **La durée de validité d'un modèle (`message_send_ttl_seconds`) a ses bornes dans `web/lib/partage/duree-validite.ts`**
-    (plan du 2026-10-14) : la console y prend ses durées proposées, la route (`parseTemplateFields`) y prend les bornes de
-    Meta par catégorie (marketing de 12 h à 30 jours, utility de 30 s à 12 h ou `-1` pour 30 jours) et refuse en 400 ce
-    que Meta refuserait. 🔴 **Le défaut n'envoie rien** : sans durée choisie, le corps envoyé à Meta est celui d'avant le
+    (plan du 2026-10-14) : la console y prend ses durées proposées, la route de la console (`parseTemplateFields`) et le
+    format de Meta de l'API et de Claude (`schemaModeleMeta`, depuis la livraison 9a de B10 : `POST /v1/templates`,
+    `create_template`, `update_template`) y prennent les bornes de Meta par catégorie (marketing de 12 h à 30 jours,
+    utility de 30 s à 12 h ou `-1` pour 30 jours) et refusent ce que Meta refuserait, avec la même phrase
+    (`refusDeDuree`, `src/templates/corps.ts` ; dans le format de Meta, les 30 jours d'un utility y sont écrits `-1`).
+    Le format de Meta borne aussi l'entier de `-1` à 30 jours (`BORNES_DUREE`, les défauts des deux catégories), ce que
+    son contrat et son schéma annoncé disent ; `null` ou absente, aucune durée ne part, à la création comme à la
+    correction. Ce que Meta fait de la durée d'un modèle corrigé sans elle n'est pas mesuré (l'essai réel de la 9a le
+    mesure), donc aucun texte ne l'affirme ; et un changement de catégorie n'en envoie aucune de lui-même : la
+    description d'`update_template` dit de donner celle de la nouvelle catégorie, dont le défaut efface l'ancienne. 🔴
+    **Le défaut n'envoie rien** : sans durée choisie, le corps envoyé à Meta est celui d'avant le
     lot ; à l'édition seulement, revenir au défaut depuis une autre durée envoie le défaut, pour l'effacer chez Meta.
     ⚠️ `MetaTemplateClient.list` DEMANDE le champ : un champ que Meta ne connaîtrait pas ferait échouer toute la liste
     (erreur 100), donc l'écran des modèles, les campagnes et les scénarios qui la lisent pour envoyer. Sur une erreur 100,

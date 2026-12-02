@@ -19,7 +19,7 @@ Crée un modèle au format de Meta et le soumet à sa validation.
 
 Droit : `templates:write`
 
-Le corps de Meta (Cloud API, modèles de message) : name, language, category, components. Il passe par la création de l’écran Modèles : ses liens sont tracés et ses gardes s’appliquent.
+Le corps de Meta (Cloud API, modèles de message) : name, language, category, components, et en option message_send_ttl_seconds. Il passe par la création de l’écran Modèles : ses liens sont tracés et ses gardes s’appliquent.
 
 | Champ | Sens |
 | --- | --- |
@@ -29,6 +29,7 @@ Le corps de Meta (Cloud API, modèles de message) : name, language, category, co
 | `BODY` | Obligatoire. Variables {{1}}, {{2}}… contiguës, une valeur d’exemple chacune dans example.body_text. |
 | `FOOTER` | Texte court, sans variable. |
 | `BUTTONS` | QUICK_REPLY, ou URL (2 au plus) : l’adresse est tracée par nous, sans {{1}}. |
+| `message_send_ttl_seconds` | Facultatif. La durée de validité, en secondes : passé ce délai, WhatsApp abandonne un message qu’il n’a pas pu livrer. UTILITY : de 30 à 43 200 (12 heures), ou -1 pour 30 jours, le défaut. MARKETING : de 43 200 à 2 592 000 (30 jours, le défaut). Absente : le défaut de Meta. |
 
 _Commande_
 

@@ -15,16 +15,23 @@ import { ACTION_WEBHOOK, ACTION_WEBHOOK_EN } from '../src/mcp/outils-agent';
  *    the tool does, and don't tell Claude how to behave »).
  */
 
-/** Tous les textes qu'un client MCP lit pour choisir et appeler un outil, avec leur emplacement. */
+/**
+ * Tous les textes qu'un client MCP lit pour choisir et appeler un outil, avec leur emplacement : chaque propriété, dans les
+ * listes (à toute profondeur) et dans chaque forme d'un élément (`oneOf`, le format de Meta d'un modèle, B10, livraison 9a).
+ */
 function textesDe(): Array<{ ou: string; texte: string }> {
   const textes: Array<{ ou: string; texte: string }> = [{ ou: 'instructions du serveur', texte: INSTRUCTIONS_MCP }];
   const proprietes = (chemin: string, props: Record<string, ProprieteEntree> | undefined): void => {
     for (const [cle, p] of Object.entries(props ?? {})) {
       textes.push({ ou: `${chemin}.${cle}`, texte: p.description });
-      proprietes(`${chemin}.${cle}`, p.properties);
-      const items = p.items as { properties?: Record<string, ProprieteEntree> } | undefined;
-      proprietes(`${chemin}.${cle}[]`, items?.properties);
+      descendre(`${chemin}.${cle}`, p);
     }
+  };
+  const descendre = (chemin: string, p: Omit<ProprieteEntree, 'description'> | undefined): void => {
+    if (p === undefined) return;
+    proprietes(chemin, p.properties);
+    descendre(`${chemin}[]`, p.items);
+    for (const [i, forme] of (p.oneOf ?? []).entries()) descendre(`${chemin}<${i}>`, forme);
   };
   for (const o of OUTILS) {
     textes.push({ ou: `${o.nom} (titre)`, texte: o.annotations.title }, { ou: `${o.nom} (description)`, texte: o.description });
@@ -61,6 +68,13 @@ describe('les outils MCP, aux règles du répertoire de Claude', () => {
       .filter((t) => TYPO_FRANCAISE.test(t.texte) || MOTS_FRANCAIS.test(t.texte))
       .map((t) => `${t.ou} : ${t.texte.slice(0, 80)}`);
     expect(enFrancais).toEqual([]);
+  });
+
+  it('la relecture descend dans les formes : les textes des composants et des boutons d’un modèle sont relus (B10, 9a)', () => {
+    const ou = textesDe().map((t) => t.ou);
+    expect(ou).toContain('create_template.template.components[]<1>.text');
+    expect(ou).toContain('create_template.template.components[]<3>.buttons[]<1>.url');
+    expect(ou).toContain('update_template.template.message_send_ttl_seconds');
   });
 
   it('🔴 aucune description ne dicte sa conduite à Claude', () => {

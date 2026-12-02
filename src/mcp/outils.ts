@@ -298,6 +298,11 @@ export interface ProprieteEntree {
   maxItems?: number;
   /** Les champs d'un objet (un élément de liste qui en est un : une fiche, un message, une règle d'arrêt). */
   properties?: Record<string, ProprieteEntree>;
+  /**
+   * Les formes d'un élément, dont une seule vaut, chacune nommée par la valeur fixe de son `type` (un `enum` d'une valeur) :
+   * les composants et les boutons du format de Meta d'un modèle (`create_template`, `update_template`, B10, livraison 9a).
+   */
+  oneOf?: Array<Omit<ProprieteEntree, 'description'>>;
   required?: string[];
   /** `false`, ou le schéma de chaque valeur d'un dictionnaire (des valeurs d'essai par nom de variable, B10, livraison 4b). */
   additionalProperties?: false | Omit<ProprieteEntree, 'description'>;

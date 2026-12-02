@@ -1,6 +1,26 @@
 # todo.md : backlog
 
 
+## 🟡 CSM virtuel, lot I (B10, livraison 9a, les modèles au format complet) : ce qui reste de la relecture (2026-12-02)
+
+Aucun rouge ; cinq jaunes sont corrigés avant l'intégration. Reste :
+- **Claude règle une durée de validité qu'il ne peut pas relire** (`list_templates`, `get_template_status`,
+  `src/mcp/outils-modeles.ts`) : `create_template` et `update_template` prennent `message_send_ttl_seconds`, mais aucun
+  outil ne rend la durée en vigueur. Claude ne peut ni vérifier ce qu'il a réglé, ni voir qu'un reclassement de Meta l'a
+  effacée, ni la reprendre avant une correction. Correctif : rendre `ttlSecondes`, que `TemplateSummary` porte déjà (lu
+  par `MetaTemplateClient.list`), dans `list_templates` ou `get_template_status`, sous un nom de l'outil.
+- **Une correction sans durée : ce que Meta fait de celle du modèle n'est pas mesuré** (`update_template`,
+  `src/mcp/outils-modeles.ts` ; l'écran, `web/components/TemplateForm.tsx` vers la ligne 327). Si la mesure de l'essai
+  réel de la 9a montre que Meta remet le défaut quand la correction n'envoie pas `message_send_ttl_seconds`, un modèle
+  réglé à une heure dans la console repasse à 30 jours dès que Claude le corrige. Correctif : faire renvoyer par
+  `update_template` la durée en vigueur, relue au `list` de la correction (`existing.ttlSecondes`), comme l'écran
+  renvoie la sienne. Cela change le corps de corrections d'aujourd'hui : décision de Julien, après la mesure.
+- **Le SDK publié n'a pas la durée** (`sdk/package.json`, `.github/workflows/sdk.yml`) : un intégrateur qui installe
+  la version 0.3.2 n'a pas `message_send_ttl_seconds` dans ses types, alors que l'API la prend depuis la 9a ; le
+  workflow refuse de republier une version existante. Correctif : monter la version, avec `VERSION_SDK`
+  (`web/lib/exemples-code.ts`) et le README, que `tests/sdk-contrat.test.ts` tient égaux à elle, puis
+  `gh workflow run sdk.yml --ref main` après le déploiement de l'API.
+
 ## 🟡 Le lot 1 du CSM virtuel, fini le 2026-12-02 : ce qui reste à relire ou à corriger
 
 - À relire par Julien (sorti de `wip.md`) : les exclusions proposées hors du plan du lot (plomberie d’écran, HubSpot et
