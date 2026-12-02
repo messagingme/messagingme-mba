@@ -8,6 +8,14 @@ import { corpsQuiRepond, corpsRepondeur } from '../../src/http/agents';
 import { CORPS_OPTION, CORPS_PLACES } from '../../src/http/credit-whatsapp';
 import { majSchema as majEmailsSchema } from '../../src/http/emails-moi';
 import { nomEspaceSchema } from '../../src/http/users';
+import {
+  corpsAgentsPeuventPrendre, corpsHeuresOuverture, corpsMentionIa, corpsModeTransfert, corpsPousseeOptout, corpsReprise,
+} from '../../src/http/settings';
+import { corpsActivation, corpsDemandeCode } from '../../src/http/embedded-signup';
+import { corpsSupport } from '../../src/http/support';
+import { corpsChampCree, corpsChampModifie } from '../../src/http/fields';
+import { corpsEtiquetteCreee, corpsEtiquetteRenommee } from '../../src/http/tags';
+import { saisieDeCle } from '../../src/auth/creer-cle';
 import { accountPatch, templateCreate, templatePatch, testSendBody } from '../../src/http/email';
 import { saisieDeCreation as creationAgent, saisieDeModification as modificationAgent } from '../../src/agent/gestion';
 import { saisieDEssai } from '../../src/agent/essai';
@@ -66,6 +74,13 @@ const SERVEUR_A_CLE = '🔴 la clé ne passe jamais par Claude, et aucune route 
 /** Un pas d'une quantité de l'offre (B10, livraison 6a) : l'outil le calcule depuis ce que la console affiche. */
 const PAS_LU = 'l’outil lit la quantité que la console affiche et prépare un pas (change : add ou remove) ; le oui la relit au clic';
 const ADRESSE_ABSENTE = '🔴 l’adresse d’un système et celle de son jeton se posent à la déclaration, puis se changent dans la console seule, comme celle d’un webhook';
+/**
+ * Les droits d'une clé d'API que seule la console donne (B10, livraison 8c-1) : un droit ajouté à `API_SCOPES` sort ici
+ * comme un écart neuf, et attend sa décision.
+ */
+const DROITS_DE_LA_CONSOLE = ['mcp:read', 'mcp:write', 'webhooks:write', 'contacts:admin', 'scenarios:write'];
+const DROITS_DE_LA_CONSOLE_RAISON = '🔴 un accès plus large que celui d’une application (MCP, webhooks, administration des contacts, '
+  + 'scénarios) : une telle clé se crée dans la console (spec offres v2), celle que crée Claude passant par la conversation';
 
 export const CHAMPS: Readonly<Record<string, Corps>> = {
   // Les outils de l'agent IA. La pose d'un outil à cible (B10, livraison 7g-3) : le handler sous le nom `outil`, la cible
@@ -80,7 +95,9 @@ export const CHAMPS: Readonly<Record<string, Corps>> = {
   // agent ; depuis Claude on désactive (enabled false), la console fait confirmer le détachement.
   'PUT /agents/:agentId/tools/:outilId/rattachement': { schema: drapeauSchema, noms: { valeur: 'attached' } },
   'PATCH /agents/:agentId/knowledge/:ficheId': { schema: saisieDePatchDeFiche },
-  'PATCH /settings/mention-ia': A_LA_MAIN,
+  // La fréquence de la mention d'IA (B10, livraison 8c-1), sa seule valeur : le texte que dit chaque agent se règle sur
+  // sa fiche, et le texte libre reste à la console.
+  'PATCH /settings/mention-ia': { schema: corpsMentionIa, noms: { frequence: 'frequency' } },
   // La correction d'un outil (B10, livraison 7g-3), sa cible comparée à part comme à la pose.
   'PATCH /agents/:agentId/tools/:outilId': {
     schema: patchSchema,
@@ -151,25 +168,27 @@ export const CHAMPS: Readonly<Record<string, Corps>> = {
   'POST /numero-fourni/portail': SANS_CORPS,
   // Le lien de test d'un scénario (CSM, B6b) : l'adresse dit le scénario, le jeton se pose au premier appel.
   'POST /workflows/:id/test-link': SANS_CORPS,
-  // Les prérequis (CSM, B7) : trois routes qui lisent leur corps sans schéma, comme le reste de la liste de travail.
-  'POST /numero/code': A_LA_MAIN,
-  'POST /numero/activer': A_LA_MAIN,
+  // Les prérequis (CSM, B7), lus par leur schéma depuis la livraison 8c-1 de B10.
+  'POST /numero/code': { schema: corpsDemandeCode },
+  'POST /numero/activer': { schema: corpsActivation },
   // Le numéro (B10, livraison 6d) : délier et relier n'ont pas de corps ; la confirmation de la déconnexion est le clic du oui.
   'POST /numero/delier': SANS_CORPS,
   'POST /numero/relier': SANS_CORPS,
   'POST /numero/deconnecter': { aLaMain: 'la confirmation explicite de la console ({ confirme: true }) : depuis Claude, c’est le clic du oui qui la tient' },
-  'POST /support': A_LA_MAIN,
+  'POST /support': { schema: corpsSupport, noms: { subject: 'sujet' } },
   'POST /application/relier': PAR_LA_PAGE,
 
-  // Les champs, les étiquettes, les clés
-  'POST /user-fields': A_LA_MAIN,
-  'PATCH /user-fields/:key': A_LA_MAIN,
+  // Les champs, les étiquettes, les clés (lus par leur schéma depuis la livraison 8c-1 de B10)
+  'POST /user-fields': { schema: corpsChampCree },
+  'PATCH /user-fields/:key': { schema: corpsChampModifie },
   'DELETE /user-fields/:key': SANS_CORPS,
-  'POST /tags': A_LA_MAIN,
-  'PATCH /tags': A_LA_MAIN,
+  'POST /tags': { schema: corpsEtiquetteCreee },
+  'PATCH /tags': { schema: corpsEtiquetteRenommee },
   // L'étiquette passe dans l'adresse (`?tag=`), pas dans un corps.
   'DELETE /tags': SANS_CORPS,
-  'POST /api-keys': A_LA_MAIN,
+  // 🔴 Une clé créée depuis Claude ne porte que les droits d'une application (spec offres v2) : elle passe par la
+  // conversation, et une consigne glissée dans un message lu par Claude ne doit pas pouvoir en tirer un accès plus large.
+  'POST /api-keys': { schema: saisieDeCle, valeursAbsentes: { 'scopes[]': { valeurs: DROITS_DE_LA_CONSOLE, raison: DROITS_DE_LA_CONSOLE_RAISON } } },
 
   // Le bac à sable et la connaissance de l'agent IA
   'POST /agents/:agentId/test': { schema: saisieDEssai },
@@ -322,12 +341,13 @@ export const CHAMPS: Readonly<Record<string, Corps>> = {
   },
   'DELETE /contacts/segments-enregistres/:id': SANS_CORPS,
 
-  // Les réglages
-  'PATCH /settings/transfert-agent': A_LA_MAIN,
-  'PATCH /settings/poussee-optout': A_LA_MAIN,
-  'PATCH /settings/agents-peuvent-prendre': A_LA_MAIN,
-  'PATCH /settings/control-handback': A_LA_MAIN,
-  'PATCH /settings/business-hours': A_LA_MAIN,
+  // Les réglages, lus par leur schéma depuis la livraison 8c-1 de B10. Le débranchement de la poussée se dit « none »
+  // dans l'outil (voir ECARTS) ; les jours des heures d'ouverture s'y appellent `hours`, à côté du fuseau (6b).
+  'PATCH /settings/transfert-agent': { schema: corpsModeTransfert },
+  'PATCH /settings/poussee-optout': { schema: corpsPousseeOptout },
+  'PATCH /settings/agents-peuvent-prendre': { schema: corpsAgentsPeuventPrendre, noms: { actif: 'agents_can_take' } },
+  'PATCH /settings/control-handback': { schema: corpsReprise, noms: { seconds: 'handback_seconds' } },
+  'PATCH /settings/business-hours': { schema: corpsHeuresOuverture, noms: { businessHours: 'hours' } },
 
   // Les modèles WhatsApp
   'POST /templates': A_LA_MAIN,
@@ -421,6 +441,9 @@ export const ECARTS: Readonly<Record<string, readonly string[]>> = {
   'POST /agent-requetes': ['sourceId : motif non annoncé', 'variables[].origine.cle : valeurs permises non annoncées'],
   'PATCH /agent-requetes/:id': ['variables[].origine.cle : valeurs permises non annoncées'],
   'POST /agents/:agentId/tools/connecteur': ['requeteId : motif non annoncé'],
+  // B10, livraison 8c-1, voulu : l'appel prévenu à chaque désabonnement se débranche par « none » dans `set_optout_push`
+  // (1c), jamais par null, qu'un modèle envoie volontiers pour « rien » ; et le oui d'un admin montre la coupure avant tout effet.
+  'PATCH /settings/poussee-optout': ['requestId : type null non annoncé'],
   // B10, livraison 7g-3, relecture, voulu : le minimum de la valeur d'un geste dépend de sa sorte (un tag, un caractère ;
   // une variable, vide permise : elle vide le champ). Un schéma d'outil ne dit pas une borne qui dépend du type : elle est
   // dite en mots, et l'annoncer à 1 refusait une variable vidée que la route accepte.

@@ -5,6 +5,79 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-01 : CSM virtuel, lot I (B10, livraison 8c-1) : quatorze routes lisent leur corps par un schéma exporté, comparé à l'outil MCP
+
+Plan : `docs/superpowers/plans/2026-11-26-csm-lot1-i-reste-du-lot.md`, livraison 8, paragraphe « Pour 8c-1 » (la décision
+Q9 de la 7g : la livraison 8 reçoit les écritures `A_LA_MAIN` de `tests/parite/champs.ts`, dont le corps n'était comparé
+à aucun outil). Confiée à un implémenteur dans sa propre copie ; relecture, fusion, push et déploiement restent ceux de la
+session qui livre.
+
+**La décision.** Quatorze routes lisaient leur corps par `req.body as` : les six réglages (la mention d'IA, la promesse du
+transfert, la poussée des désabonnements, la prise par les agents, la reprise de main, les heures d'ouverture), le code et
+l'activation du numéro, le Support, la création et la modification d'un champ, la déclaration et le renommage d'une
+étiquette, la création d'une clé d'API. Chacune applique désormais un schéma Zod exporté de son module (`safeParse`),
+que la parité des champs déclare et compare à l'outil qui la sert. 🔴 Rien ne change dans ce qu'elles répondent : un
+corps qui n'est pas un objet se lit comme un objet vide (`objetOuNull`), une clé inconnue est ignorée, chaque refus garde
+son statut, sa phrase et son ordre (le sujet avant le message, le libellé avant le type, un champ système avant tout, le
+doublon d'un champ de base avant le type, le nom d'une clé avant ses droits), et les tolérances de la lecture d'avant
+restent : un code d'activation qui n'est pas un texte non vide compte pour absent (`.catch`), la règle entière de
+`normalizeBusinessHours` (un jour fermé garde des heures quelconques, un `closed` autre que `true` vaut « ouvert », une
+heure se lit par sa forme texte), `null` qui débranche la poussée ou remet la reprise au défaut, une étiquette, un sujet
+ou un message trop longs coupés plutôt que refusés, un libellé de champ sans borne. Quand une fonction partagée avec
+l'outil dit la phrase (`reglerMentionIa`, `reglerModeTransfert`, `reglerReprise`, `normalizeBusinessHours`,
+`creerEtiquette`, `renommerEtiquette`), la route lui passe la valeur lue, ou rien quand le schéma refuse. Deux routes
+l'appliquent par leur fonction : `modifierChamp` lit les deux champs de `corpsChampModifie` un à un, dans l'ordre de ses
+refus, et `creerCleApi` lit la saisie d'une clé par `saisieDeCle`, pour la console comme pour `create_api_key`, ses
+refus gardant leurs phrases (chaque droit inconnu nommé une fois, tel qu'il est venu). Un seul écart d'avec la lecture
+d'avant, décidé ici : un droit glissé dans un tableau (`[['contacts:read']]`), que la conversion `map(String)` rendait
+valide, est refusé comme droit inconnu ; aucun appelant ne l'envoie.
+
+**Ce que la parité a trouvé.** Les noms de l'outil quand ils diffèrent (`frequency`, `sujet`, `agents_can_take`,
+`handback_seconds`, `hours`), puis un seul écart, voulu : la poussée des désabonnements se débranche par « none » dans
+`set_optout_push` (1c), jamais par `null`, qu'un modèle envoie volontiers pour « rien », et le oui d'un admin montre la
+coupure avant tout effet. Et, parce que le schéma de la clé dit la liste fermée des droits, les droits que seule la
+console donne (MCP, webhooks, administration des contacts, scénarios) sont déclarés en `valeursAbsentes` : un accès plus
+large que celui d'une application, que Claude ne crée pas (spec offres v2), une telle clé passant sinon par la
+conversation. Les décisions de la consigne : la mention d'IA de l'espace n'est qu'une fréquence, le texte libre se règle
+par agent, à la console ; le fuseau seul (`PATCH /settings/timezone`) garde sa déclaration à la main, hors de ce temps ;
+aucune des quatorze routes n'est un geste humain ni un `aFaire`.
+
+**Ce qui a changé ailleurs.** `creerCleApi` prend la saisie entière (`unknown`) : la route lui passe son corps,
+`create_api_key` `{ name, scopes }`, ses valeurs inchangées. Aucun outil, aucun texte de la console, aucun câblage, aucune
+page régénérée. Un test de la 7g-1 épinglait `POST /tags` en `aLaMain` (« les deux routes, lues sans schéma, restent à
+comparer (livraison 8) ») : il dit désormais que la déclaration d'une étiquette a son schéma, la création d'un contact
+gardant le sien à écrire. `tests/corps-par-schema.test.ts` tient les trois moitiés : chaque route lit son corps par le
+schéma même que la parité déclare (l'identité de l'objet déclaré, et un espion pendant un vrai appel : une copie à
+l'identique, `.clone()`, ne passe pas), la réponse d'avant sur les corps limites (ces tests passent aussi sur le code
+d'avant la livraison, joués sur l'index de la copie), et le verdict du schéma seul (sans lui, un schéma plus lâche que sa
+route, rattrapé par la fonction partagée, passerait la parité sans rien comparer), les heures d'ouverture confrontées à
+`normalizeBusinessHours` sur un corpus.
+
+**La relecture indépendante : aucun rouge, quatre jaunes, corrigés avant le push.** Le relecteur a joué un différentiel
+sur les quatorze vraies routes (montées par `buildServer`, plafonds à 0), l'ancienne lecture contre la nouvelle, sur
+34 904 corps : statut, réponse et effets identiques, hormis les 39 corps du cas déclaré. Corrigés : l'espion prouvait que
+le schéma était appelé, pas que la route dépendait de ce qu'il rend ; il lui fait désormais rendre une autre valeur valide,
+et l'écriture doit la suivre, le corps portant une clé de trop pour prouver que le schéma le reçoit entier. `creerCleApi`
+reconstruisait la saisie de deux champs pris à la main : elle prend la saisie entière, sinon un champ ajouté demain au
+corps échapperait au schéma, parité verte ; la lecture un à un de `modifierChamp` garde cette limite pour tenir l'ordre
+de ses refus, et son commentaire le dit. Le commentaire « la console envoie vides les heures d'un jour fermé » était
+faux : quand on coche « fermé », `patchDay` garde celles d'avant ; corrigé, et ce corps exact entre au test, avec
+`{ methode: 'VOICE' }`, le corps par défaut du numéro. Enfin, chaque schéma qui a une fonction pour juger son champ lui est
+confronté valeur par valeur sur un corpus large (`reglerReprise`, `estFrequenceMention`, `estModeTransfert`, `nonEmpty`,
+`isUserFieldType`), plutôt qu'à des attentes écrites à la main.
+
+Preuves : 91 mutations nommées (`mutations-b10h3.mjs`), toutes rouges, dont 25 pour les correctifs de la relecture,
+chaque fichier restauré et vérifié par
+md5 : l'application de chaque schéma (une copie ne suffit pas), chaque tolérance, chaque ordre de refus et chaque phrase,
+chaque borne que la fonction partagée rattraperait, et la parité (une route rendue à `A_LA_MAIN`, un nom de l'outil oublié,
+l'écart voulu retiré, les droits de la console absents ou incomplets, une raison muette). Dans la copie de
+l'implémenteur : typecheck et lint de la racine et de la console, l'auto-attaque (2 466 sondes, aucune trouvaille), la
+régénération (cas, anglais, plugin, aide, contrat du SDK, documentation des outils), qui ne change aucun fichier, la suite
+racine entière (1 154 fichiers verts sur 1 156, 20 387 tests) et celle de la console (123 fichiers, 1 423 tests). Les
+deux rouges de la suite racine : l'épingle de la 7g-1, mise à jour, et le délai de 5 s d'un test de `mcp-fiches-import`,
+rouge aussi sur le code d'avant la livraison, vert sous un délai de 60 s. Aucune migration. L'essai réel suit le
+déploiement, sur la SANDBOX.
+
 ## 2026-12-01 : CSM virtuel, lot I (B10, livraison 8a) : ce qu'aucune garde ne voyait, les clés de requête des lectures et les routes hors espace
 
 Plan : `docs/superpowers/plans/2026-11-26-csm-lot1-i-reste-du-lot.md`, livraison 8 (audit de la session Shopify du

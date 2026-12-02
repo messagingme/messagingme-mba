@@ -96,7 +96,7 @@ export const OUTILS_OFFRE: OutilMcp[] = [
       const scopes = (args.scopes as string[] | undefined) ?? [...DROITS_CLE_APPLICATION];
       await plafondCouteux(deps, tenantId);
       const cle = valeurOuRefus(await creerCleApi(
-        deps.cles, tenantId, nom, scopes, { userId: p.userId, email: null }, { via: 'mcp', autorisationId: p.autorisationId },
+        deps.cles, tenantId, { name: nom, scopes }, { userId: p.userId, email: null }, { via: 'mcp', autorisationId: p.autorisationId },
       ));
       return { ...cle, variable: VARIABLE_CLE, montree_une_fois: true };
     },

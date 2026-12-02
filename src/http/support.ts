@@ -1,7 +1,9 @@
+import { z } from 'zod';
 import type { FastifyInstance } from 'fastify';
 import type { Guard } from '../auth/middleware';
 import { RateLimiter } from '../auth/rate-limit';
-import { espaceVerifie, nonEmpty } from './scope';
+import { espaceVerifie } from './scope';
+import { objetOuNull } from '../webhooks/json';
 import { texteDe } from '../lib/erreur';
 
 export interface SupportRouteDeps {
@@ -25,6 +27,13 @@ export interface SupportRouteDeps {
 export const SUBJECT_MAX = 200;
 export const MESSAGE_MAX = 5000;
 
+/**
+ * Le corps du formulaire (B10, livraison 8c-1, lu par son schéma, exporté pour la parité des champs) : un sujet et un
+ * message, sans leurs blancs, jamais vides. Pas de borne haute : la route coupe au-delà de `SUBJECT_MAX` et de
+ * `MESSAGE_MAX` plutôt que de refuser (l'outil `contact_support`, lui, refuse au-delà, et le dit).
+ */
+export const corpsSupport = z.object({ subject: z.string().trim().min(1), message: z.string().trim().min(1) });
+
 /** Formulaire de support : POST le sujet + message, envoyé par email (Resend) à l'équipe. Auth requise ;
  *  le tenant + l'user (authentifiés) sont inclus, l'email du compte sert de reply-to. */
 export function registerSupport(app: FastifyInstance, deps: SupportRouteDeps, garde: Guard): void {
@@ -44,15 +53,15 @@ export function registerSupport(app: FastifyInstance, deps: SupportRouteDeps, ga
     }
     if (!deps.enabled) return reply.code(503).send({ error: 'support indisponible (non configuré)' });
 
-    const b = (req.body ?? {}) as { subject?: unknown; message?: unknown };
-    if (!nonEmpty(b.subject)) return reply.code(400).send({ error: 'sujet requis' });
-    if (!nonEmpty(b.message)) return reply.code(400).send({ error: 'message requis' });
+    const lu = corpsSupport.safeParse(objetOuNull(req.body) ?? {});
+    // Le sujet d'abord, puis le message, comme avant.
+    if (!lu.success) return reply.code(400).send({ error: lu.error.issues.some((i) => i.path[0] === 'subject') ? 'sujet requis' : 'message requis' });
 
     // Reply-to résolu en base depuis le compte authentifié, jamais lu dans le corps (sinon n'importe qui ferait
     // répondre l'équipe à l'adresse de son choix). Une panne de lookup prive seulement l'envoi de son reply-to.
     const email = userId ? await deps.getUserEmail(userId).catch(() => null) : null;
     const prioritaire = await deps.prioritaire(tenant).catch(() => false);
-    const sujet = b.subject.trim().slice(0, SUBJECT_MAX);
+    const sujet = lu.data.subject.slice(0, SUBJECT_MAX);
 
     try {
       await deps.sendSupport({
@@ -60,7 +69,7 @@ export function registerSupport(app: FastifyInstance, deps: SupportRouteDeps, ga
         userId,
         email,
         subject: prioritaire ? `[Prioritaire, Business] ${sujet}` : sujet,
-        message: b.message.trim().slice(0, MESSAGE_MAX),
+        message: lu.data.message.slice(0, MESSAGE_MAX),
       });
       return reply.code(200).send({ ok: true });
     } catch (err) {

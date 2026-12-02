@@ -1,7 +1,9 @@
+import { z } from 'zod';
 import type { FastifyInstance } from 'fastify';
 import type { Guard } from '../auth/middleware';
 import type { TagCount } from '../crm/tag-store.pg';
 import { espaceVerifie, nonEmpty } from './scope';
+import { objetOuNull } from '../webhooks/json';
 import { normaliserEtiquette } from '../crm/poser-etiquette';
 
 export interface TagsRouteDeps {
@@ -13,6 +15,19 @@ export interface TagsRouteDeps {
 
 /** L'issue d'un renommage ou d'une suppression d'étiquette : la route la traduit en statut, l'outil en refus. */
 export type IssueEtiquette<T> = { ok: true; valeur: T } | { ok: false; statut: 400; erreur: string };
+
+/*
+ * LES CORPS DES ÉTIQUETTES, LUS PAR LEUR SCHÉMA (B10, livraison 8c-1), exportés pour la parité des champs
+ * (`tests/parite/champs.ts`), qui les compare à `create_tag` et `rename_tag`. Pas de borne haute : la console coupe une
+ * étiquette à 64 caractères (`normaliserEtiquette`) plutôt que de la refuser. Un corps que le schéma refuse ne porte
+ * rien : la fonction partagée le refuse avec sa phrase, comme avant.
+ */
+
+/** `POST .../tags` : le nom de l'étiquette à déclarer, sans ses blancs. */
+export const corpsEtiquetteCreee = z.object({ name: z.string().trim().min(1) });
+
+/** `PATCH .../tags` : l'étiquette actuelle et son nouveau nom, sans leurs blancs. */
+export const corpsEtiquetteRenommee = z.object({ from: z.string().trim().min(1), to: z.string().trim().min(1) });
 
 /**
  * Renomme une étiquette sur toutes les fiches (elle rejoint l'étiquette `to` si elle existe déjà). Partagée par
@@ -65,16 +80,16 @@ export function registerTags(app: FastifyInstance, deps: TagsRouteDeps, garde: G
   // Créer (déclarer) un tag réutilisable, même sans contact : la MÊME fonction que l'outil `create_tag`.
   app.post('/tenants/:tenantId/tags', opts, async (req, reply) => {
     const tenant = espaceVerifie(req);
-    const b = (req.body ?? {}) as { name?: unknown };
-    const r = await creerEtiquette(deps, tenant, b.name);
+    const lu = corpsEtiquetteCreee.safeParse(objetOuNull(req.body) ?? {});
+    const r = await creerEtiquette(deps, tenant, lu.data?.name);
     if (!r.ok) return reply.code(r.statut).send({ error: r.erreur });
     return reply.code(r.valeur.created ? 201 : 200).send(r.valeur);
   });
 
   app.patch('/tenants/:tenantId/tags', opts, async (req, reply) => {
     const tenant = espaceVerifie(req);
-    const b = (req.body ?? {}) as { from?: unknown; to?: unknown };
-    const r = await renommerEtiquette(deps, tenant, b.from, b.to);
+    const lu = corpsEtiquetteRenommee.safeParse(objetOuNull(req.body) ?? {});
+    const r = await renommerEtiquette(deps, tenant, lu.data?.from, lu.data?.to);
     return r.ok ? reply.code(200).send(r.valeur) : reply.code(r.statut).send({ error: r.erreur });
   });
 

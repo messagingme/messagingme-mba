@@ -1,10 +1,12 @@
+import { z } from 'zod';
 import type { FastifyInstance } from 'fastify';
 import type { Guard } from '../auth/middleware';
 import { USER_FIELD_TYPES, isUserFieldType, isSystemFieldKey, isReservedFieldLabel, slugify } from '../crm/fields';
 import type { UserFieldDef, UserFieldType } from '../crm/types';
 import { champsDeLaFiche } from '../crm/champs-fiche';
 import { operateursDuChamp } from '../crm/filtre-fiche';
-import { espaceVerifie, nonEmpty } from './scope';
+import { espaceVerifie } from './scope';
+import { objetOuNull } from '../webhooks/json';
 
 /** Ce que les routes lisent et écrivent du référentiel des champs. */
 export interface ChampsDep {
@@ -27,6 +29,25 @@ export interface FieldsRouteDeps {
 
 /** L'issue d'une création de champ : le champ, ou un refus avec son statut et sa phrase. */
 export type IssueChamp = { ok: true; champ: UserFieldDef } | { ok: false; statut: 400 | 409; erreur: string };
+
+/*
+ * LES CORPS DES CHAMPS, LUS PAR LEUR SCHÉMA (B10, livraison 8c-1), exportés pour la parité des champs
+ * (`tests/parite/champs.ts`), qui les compare à `create_field` et `update_field`. Ils acceptent ce que la lecture d'avant
+ * acceptait, et chaque refus garde son statut et sa phrase. Pas de borne haute sur le libellé : la console n'en a
+ * jamais eu (les outils, eux, l'annoncent à 80 caractères).
+ */
+
+/** `POST .../user-fields` : le libellé, sans ses blancs, et le type. */
+export const corpsChampCree = z.object({ label: z.string().trim().min(1), type: z.enum(USER_FIELD_TYPES) });
+
+/**
+ * `PATCH .../user-fields/:key` : le libellé, le type, ou les deux. Lu champ par champ par `modifierChamp`, qui garde
+ * l'ordre des refus : un champ système (403) avant tout, et le doublon d'un champ de base (409) avant le type.
+ */
+export const corpsChampModifie = z.object({
+  label: z.string().trim().min(1).optional(),
+  type: z.enum(USER_FIELD_TYPES).optional(),
+});
 
 /**
  * 🔴 LA création d'un champ personnalisé, partagée par l'écran Contenu et `POST /v1/fields` (lot 13, domaine 5) : la clé
@@ -56,25 +77,30 @@ export async function modifierChamp(
   champs: Pick<ChampsDep, 'list' | 'updateField'>, tenantId: string, key: string, b: { label?: unknown; type?: unknown },
 ): Promise<IssueGestionChamp<{ key: string; label?: string; type?: UserFieldType }>> {
   if (isSystemFieldKey(key)) return { ok: false, statut: 403, erreur: 'champ système (non modifiable)' };
+  // Le corps se lit par son schéma (`corpsChampModifie`), un champ après l'autre, dans l'ordre des refus (B10, 8c-1).
+  // ⚠️ Un à un, pour tenir cet ordre : un champ ajouté au corps entre donc ici par `corpsChampModifie.shape`, jamais lu
+  // par `b.x`, sinon la parité comparerait à l'outil un schéma qui ne le dit pas (`creerCleApi`, lui, lit la saisie entière).
   const patch: { label?: string; type?: UserFieldType } = {};
-  if (b.label !== undefined) {
-    if (!nonEmpty(b.label)) return { ok: false, statut: 400, erreur: 'label vide' };
+  const label = corpsChampModifie.shape.label.safeParse(b.label);
+  if (!label.success) return { ok: false, statut: 400, erreur: 'label vide' };
+  if (label.data !== undefined) {
     // Même garde qu'à la création : renommer un champ perso en « Nom » fabriquerait le doublon par l'autre
     // porte. La clé, elle, reste immuable, donc le renommage ne peut pas créer de collision de clé.
-    if (isReservedFieldLabel(b.label)) return { ok: false, statut: 409, erreur: `« ${b.label.trim()} » correspond à un champ de base déjà présent` };
-    patch.label = b.label.trim();
+    if (isReservedFieldLabel(label.data)) return { ok: false, statut: 409, erreur: `« ${label.data} » correspond à un champ de base déjà présent` };
+    patch.label = label.data;
   }
-  if (b.type !== undefined) {
-    if (typeof b.type !== 'string' || !isUserFieldType(b.type)) return { ok: false, statut: 400, erreur: 'type invalide' };
+  const type = corpsChampModifie.shape.type.safeParse(b.type);
+  if (!type.success) return { ok: false, statut: 400, erreur: 'type invalide' };
+  if (type.data !== undefined) {
     /**
      * 🔴 Un champ `json` garde son type, et aucun champ ne le devient (spec du 2026-11-11) : des valeurs de 1 000
      * caractères relues comme du JSON, ou des JSON de 16 Ko dans un champ texte, casseraient les deux lecteurs.
      */
     const actuel = (await champs.list(tenantId)).find((f) => f.key === key);
-    if (actuel && actuel.type !== b.type && (actuel.type === 'json' || b.type === 'json')) {
+    if (actuel && actuel.type !== type.data && (actuel.type === 'json' || type.data === 'json')) {
       return { ok: false, statut: 409, erreur: 'le type JSON se choisit à la création et ne se change plus, dans aucun sens' };
     }
-    patch.type = b.type;
+    patch.type = type.data;
   }
   if (patch.label === undefined && patch.type === undefined) return { ok: false, statut: 400, erreur: 'rien à mettre à jour (label ou type)' };
   const ok = await champs.updateField(tenantId, key, patch);
@@ -132,10 +158,13 @@ export function registerFields(app: FastifyInstance, deps: FieldsRouteDeps, gard
   // Créer un champ perso : la clé est dérivée du libellé (slug). 409 si la clé existe déjà.
   app.post('/tenants/:tenantId/user-fields', opts, async (req, reply) => {
     const tenant = espaceVerifie(req);
-    const b = (req.body ?? {}) as { label?: unknown; type?: unknown };
-    if (!nonEmpty(b.label)) return reply.code(400).send({ error: 'label requis' });
-    if (typeof b.type !== 'string') return reply.code(400).send({ error: `type invalide (${USER_FIELD_TYPES.join('|')})` });
-    const r = await creerChamp(deps.fields, tenant, b.label, b.type);
+    const lu = corpsChampCree.safeParse(objetOuNull(req.body) ?? {});
+    if (!lu.success) {
+      // Le libellé d'abord, puis le type, comme avant.
+      const libelle = lu.error.issues.some((i) => i.path[0] === 'label');
+      return reply.code(400).send({ error: libelle ? 'label requis' : `type invalide (${USER_FIELD_TYPES.join('|')})` });
+    }
+    const r = await creerChamp(deps.fields, tenant, lu.data.label, lu.data.type);
     if (!r.ok) return reply.code(r.statut).send({ error: r.erreur });
     return reply.code(201).send(r.champ);
   });
@@ -143,7 +172,7 @@ export function registerFields(app: FastifyInstance, deps: FieldsRouteDeps, gard
   app.patch('/tenants/:tenantId/user-fields/:key', opts, async (req, reply) => {
     const tenant = espaceVerifie(req);
     const { key } = req.params as { key: string };
-    const r = await modifierChamp(deps.fields, tenant, key, (req.body ?? {}) as { label?: unknown; type?: unknown });
+    const r = await modifierChamp(deps.fields, tenant, key, objetOuNull(req.body) ?? {});
     return r.ok ? reply.code(200).send(r.valeur) : reply.code(r.statut).send({ error: r.erreur });
   });
 

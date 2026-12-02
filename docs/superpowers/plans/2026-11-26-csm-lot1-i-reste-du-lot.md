@@ -582,6 +582,46 @@ qu'avec une dépendance de plus échapperait au relevé ; il n'en pose que deux,
 filière application (`npm run application`) et le worker (`npm run worker`), ne sont pas l'API. La 8b comble les
 `aFaire` des lectures, outil par outil ; le test final du lot exigera aussi une table des lectures sans `aFaire`.
 
+Pour 8c-1 (2026-12-01) : le premier temps des écritures `A_LA_MAIN` que la 7g a confiées à la livraison 8, quatorze
+routes, aucun outil changé, rien au oui. Les six réglages (la mention d'IA, la promesse du transfert, la poussée des
+désabonnements, la prise par les agents, la reprise de main, les heures d'ouverture), le code et l'activation du numéro,
+le Support, la création et la modification d'un champ, la déclaration et le renommage d'une étiquette et la création d'une
+clé d'API lisent leur corps par un schéma Zod exporté (`safeParse`), déclaré dans la parité des champs et comparé à
+l'outil qui les sert. 🔴 La route répond EXACTEMENT comme avant : un corps qui n'est pas un objet se lit comme un objet vide
+(`objetOuNull`), une clé inconnue est ignorée (aucun `.strict()`), chaque refus garde son statut, sa phrase et son ordre
+(le sujet avant le message, le libellé avant le type, un champ système avant tout, le doublon d'un champ de base avant le
+type, le nom d'une clé avant ses droits), et les tolérances de la lecture d'avant restent : un code d'activation qui n'est
+pas un texte non vide compte pour absent (`.catch`), la règle entière de `normalizeBusinessHours` (un jour fermé garde des
+heures quelconques, un `closed` autre que `true` vaut « ouvert », une heure se lit par sa forme texte), `null` débranche la
+poussée et remet la reprise au défaut, une étiquette, un sujet ou un message trop longs sont coupés et non refusés, un
+libellé de champ n'a pas de borne. Quand une fonction partagée avec l'outil dit la phrase (`reglerMentionIa`,
+`reglerModeTransfert`, `reglerReprise`, `normalizeBusinessHours`, `creerEtiquette`, `renommerEtiquette`), la route lui
+passe la valeur lue, ou rien quand le schéma refuse. Deux routes l'appliquent par leur fonction : `modifierChamp` lit les
+deux champs de `corpsChampModifie` un à un, dans l'ordre de ses refus (un champ ajouté au corps y entre donc par le
+schéma, jamais lu à côté), et `creerCleApi` lit la saisie ENTIÈRE d'une clé par `saisieDeCle`, le corps de la route comme
+le `{ name, scopes }` de `create_api_key` : une seule règle, et rien du corps ne lui échappe (corrigé à la relecture).
+Un seul écart d'avec la lecture d'avant, décidé ici : un droit glissé dans un tableau (`[['contacts:read']]`), que la
+conversion `map(String)` rendait valide, est refusé comme droit inconnu ; aucun appelant ne l'envoie. La parité : les noms
+de l'outil quand ils diffèrent (`frequency`, `sujet`, `agents_can_take`, `handback_seconds`, `hours`) ; un écart voulu,
+dans `ECARTS` : le débranchement de la poussée, `null` dans la console, se dit « none » dans `set_optout_push` (1c), qu'un
+modèle n'envoie pas pour « rien » ; et, le schéma de la clé disant la liste fermée des droits, ceux que seule la console
+donne (MCP, webhooks, administration des contacts, scénarios), en `valeursAbsentes` : un accès plus large que celui d'une
+application, que Claude ne crée pas (spec offres v2), une telle clé passant sinon par la conversation. Les décisions de la
+consigne : la mention d'IA de l'espace n'est qu'une fréquence (le texte libre se règle par agent, à la console) ; le fuseau
+seul (`PATCH /settings/timezone`) garde sa déclaration à la main, hors de ce temps ; aucune des quatorze routes n'est un
+geste humain ni un `aFaire`. `tests/corps-par-schema.test.ts` tient les trois moitiés : chaque route lit son corps par le
+schéma même que la parité déclare (un espion pendant un vrai appel lui fait rendre une autre valeur valide, et l'écriture
+la suit ; le corps porte une clé de trop, que le schéma reçoit), la réponse d'avant sur les corps limites, dont ceux de la
+console (un jour coché « fermé » garde ses heures, `{ methode: 'VOICE' }`), ces tests passant aussi sur le code d'avant la
+livraison, et le verdict du schéma seul, confronté valeur par valeur à la règle de la fonction qui jugeait le champ avant
+lui (sans lui, un schéma plus lâche que sa route, rattrapé par la fonction partagée, passerait la parité sans rien
+comparer). Le différentiel de la relecture, l'ancienne lecture contre la nouvelle sur les vraies routes, n'a trouvé que les
+39 corps du cas déclaré sur 34 904. L'essai réel, sur la SANDBOX :
+chaque écran de la console qui écrit par ces routes, une fois, sans un refus de plus qu'avant (les heures d'ouverture, la
+mention d'IA, la poussée branchée puis débranchée, la prise par les agents, la reprise de main de l'agent de Meta, un champ
+créé puis renommé, une étiquette déclarée puis renommée, une clé créée puis révoquée, un message au Support) ; le code du
+numéro et son activation ne se rejouent pas, pour le quota de Meta : leurs tests portent les corps limites.
+
 ## Tests
 
 Par outil : son service est celui de la route (un faux qui compte les appels du service, pas une copie) ; ses refus ;

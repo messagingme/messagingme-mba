@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { FastifyInstance } from 'fastify';
 import { gardeEtendue, type Guard, type PreHandler } from '../auth/middleware';
 import { espaceVerifie, nonEmpty } from './scope';
+import { objetOuNull } from '../webhooks/json';
 import { makeJournal, type AuditSink } from '../audit/journal';
 import { journaliser } from '../lib/journal';
 import { corpsDuRefus, refus, type Issue } from '../lib/issue';
@@ -101,6 +102,20 @@ export const DUREE_VERROU_DECONNEXION_MS = 5 * 60_000;
 
 /** Le corps de « Déconnecter le numéro » : la confirmation, explicite. */
 const CORPS_DECONNEXION = z.object({ confirme: z.literal(true) });
+
+/**
+ * Le corps de `POST /numero/code` (B10, livraison 8c-1, lu par son schéma, exporté pour la parité des champs) : l'appel
+ * (VOICE, le défaut quand il est absent) ou le SMS, comme `request_number_code`. Un corps qui n'est pas un objet se lit
+ * vide, donc VOICE, comme la lecture d'avant.
+ */
+export const corpsDemandeCode = z.object({ methode: z.enum(['VOICE', 'SMS']).optional() });
+
+/**
+ * Le corps de `POST /numero/activer` (B10, livraison 8c-1) : le code reçu, sans ses blancs, quand le numéro en attend un
+ * (`activate_number`). 🔴 Ce qui n'est pas un texte non vide compte pour absent, et jamais pour un refus (`.catch`),
+ * comme la lecture d'avant : un numéro déjà vérifié s'active sans code.
+ */
+export const corpsActivation = z.object({ code: z.string().trim().min(1).optional().catch(undefined) });
 
 /** Ce que dit un échec, par raison : rien de technique, et ce qu'il faut faire. */
 const MESSAGE_ECHEC_DECONNEXION: Record<'purge' | 'detachement' | 'deja_detache', string> = {
@@ -299,11 +314,11 @@ export function registerEmbeddedSignup(
    */
   app.post('/tenants/:tenantId/numero/code', couteux, async (req, reply) => {
     const tenant = espaceVerifie(req);
-    const body = (req.body ?? {}) as { methode?: unknown };
-    const methode = body.methode === undefined ? 'VOICE' : body.methode;
+    const lu = corpsDemandeCode.safeParse(objetOuNull(req.body) ?? {});
+    if (!lu.success) return reply.code(400).send({ error: "methode invalide ('VOICE' ou 'SMS')" });
     // VOICE par défaut : Meta déconseille le SMS sur un numéro VoIP, et un numéro qui ne reçoit pas de SMS
     // laisserait le client sans recours. Le SMS reste offert, c'est lui qui sait ce qu'est son numéro.
-    if (methode !== 'VOICE' && methode !== 'SMS') return reply.code(400).send({ error: "methode invalide ('VOICE' ou 'SMS')" });
+    const methode = lu.data.methode ?? 'VOICE';
     const r = await demanderCodeNumero(deps, { tenantId: tenant, methode });
     if (!r.ok) return reply.code(r.statut).send({ error: r.error });
     return reply.code(200).send({ envoye: true, methode: r.methode });
@@ -315,10 +330,10 @@ export function registerEmbeddedSignup(
    */
   app.post('/tenants/:tenantId/numero/activer', couteux, async (req, reply) => {
     const tenant = espaceVerifie(req);
-    const body = (req.body ?? {}) as { code?: unknown };
+    const code = corpsActivation.safeParse(objetOuNull(req.body) ?? {}).data?.code;
     const r = await activerNumero(deps, {
       tenantId: tenant,
-      ...(nonEmpty(body.code) ? { code: body.code.trim() } : {}),
+      ...(code !== undefined ? { code } : {}),
     }, async (trace) => {
       if (trace.action === 'numero.active') {
         await journal(tenant, req, trace.action, { kind: 'phone_number', id: trace.phoneNumberId }, {

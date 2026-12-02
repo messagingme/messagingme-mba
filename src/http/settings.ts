@@ -1,11 +1,13 @@
+import { z } from 'zod';
 import type { FastifyInstance } from 'fastify';
 import type { Guard } from '../auth/middleware';
 import type { TenantSettings, MbaHandoffMode, ChoixHubspot } from '../settings/store.pg';
 import type { BusinessHours } from '../workflow/conditions';
 import { espaceVerifie } from './scope';
+import { objetOuNull } from '../webhooks/json';
 import { estFrequenceMention, FREQUENCES_MENTION_IA, type FrequenceMentionIa } from '../agent/agent-store';
-import { MODE_TRANSFERT_DEFAUT, type ModeTransfert } from '../agent/disponibilite-equipe';
-import { isValidTimeZone, normalizeBusinessHours, reglerModeTransfert } from '../agent/reglages';
+import { MODE_TRANSFERT_DEFAUT, MODES_TRANSFERT, type ModeTransfert } from '../agent/disponibilite-equipe';
+import { HHMM, isValidTimeZone, normalizeBusinessHours, reglerModeTransfert } from '../agent/reglages';
 import { corpsDuRefus, refus, type Issue } from '../lib/issue';
 import { valideGrille, BORNES_GRILLE } from '../stats/prix';
 import { makeJournal, type AuditSink } from '../audit/journal';
@@ -91,6 +93,55 @@ export interface SettingsRouteDeps {
  * promesse « le client finit toujours par avoir une réponse » serait cassée en silence.
  */
 export const MAX_REPRISE_S = 7 * 24 * 3600;
+
+/*
+ * LES CORPS DES RÉGLAGES, LUS PAR LEUR SCHÉMA (B10, livraison 8c-1). Chaque route d'écriture ci-dessous lisait son corps
+ * sans schéma ; elle applique désormais le sien, exporté pour la parité des champs (`tests/parite/champs.ts`), qui le
+ * compare à l'outil MCP du même réglage. 🔴 Chaque schéma accepte ce que la lecture d'avant acceptait, et rien d'autre :
+ * un corps qui n'est pas un objet se lit comme un objet vide (`objetOuNull`), une clé inconnue est ignorée, et un refus
+ * garde son statut et sa phrase. Quand une fonction partagée avec l'outil dit la phrase (`reglerMentionIa`,
+ * `reglerModeTransfert`, `reglerReprise`, `normalizeBusinessHours`), la route lui passe la valeur lue, ou rien quand le
+ * schéma refuse : elle refuse alors comme avant.
+ */
+
+/** `PATCH .../settings/mention-ia` : la fréquence, une valeur fermée (`set_ai_disclosure` la prend sous `frequency`). */
+export const corpsMentionIa = z.object({ frequence: z.enum(FREQUENCES_MENTION_IA) });
+
+/** `PATCH .../settings/transfert-agent` : la promesse de l'équipe, pour tous les agents (`set_transfer_mode`). */
+export const corpsModeTransfert = z.object({ mode: z.enum(MODES_TRANSFERT) });
+
+/**
+ * `PATCH .../settings/poussee-optout` : l'appel de connecteur prévenu à chaque désabonnement, sans ses blancs, ou `null`
+ * qui débranche. Son existence dans l'espace se vérifie ensuite (`appelDeLEspace`).
+ */
+export const corpsPousseeOptout = z.object({ requestId: z.string().trim().min(1).nullable() });
+
+/** `PATCH .../settings/agents-peuvent-prendre` : un booléen, rien d'autre (`update_inbox_settings`, `agents_can_take`). */
+export const corpsAgentsPeuventPrendre = z.object({ actif: z.boolean() });
+
+/**
+ * `PATCH .../settings/control-handback` : la durée du gel, un entier de secondes jusqu'à 7 jours ; `null` remet le
+ * défaut du serveur, `0` supprime la reprise automatique (`update_inbox_settings`, `handback_seconds`).
+ */
+export const corpsReprise = z.object({ seconds: z.number().int().min(0).max(MAX_REPRISE_S).nullable() });
+
+/** Une heure d'ouverture, lue comme `normalizeBusinessHours` la lit : sa forme texte (`String`), au format HH:MM. */
+const heureDOuverture = z.coerce.string().regex(HHMM);
+/**
+ * Un jour, selon la règle de `normalizeBusinessHours` : fermé (`closed` à true, ses heures ignorées : la console garde
+ * celles d'avant quand on coche « fermé », ou les envoie vides après un rechargement), ou ouvert, quelle que soit l'autre
+ * valeur de `closed`, sur une plage dont la fin suit le début.
+ */
+const jourDOuverture = z.union([
+  z.object({ closed: z.boolean().refine((ferme) => ferme) }),
+  z.object({ closed: z.unknown().optional(), open: heureDOuverture, close: heureDOuverture }).refine((j) => j.close > j.open),
+]);
+/** `PATCH .../settings/business-hours` : les sept jours, de « 0 » (dimanche) à « 6 » (`set_business_hours`, `hours`). */
+export const corpsHeuresOuverture = z.object({
+  businessHours: z.object({
+    0: jourDOuverture, 1: jourDOuverture, 2: jourDOuverture, 3: jourDOuverture, 4: jourDOuverture, 5: jourDOuverture, 6: jourDOuverture,
+  }),
+});
 
 /**
  * Règle la durée du gel d'une conversation après qu'un opérateur a pris la main : `null` remet le défaut du serveur, `0`
@@ -276,15 +327,13 @@ export function registerSettings(
   app.patch('/tenants/:tenantId/settings/poussee-optout', opts, async (req, reply) => {
     const lister = { lister: (t: string) => deps.listerRequetesConnecteur(t) };
     const tenant = espaceVerifie(req);
-    const brut = (req.body as { requestId?: unknown } | null)?.requestId;
-    if (brut === null) {
+    const lu = corpsPousseeOptout.safeParse(objetOuNull(req.body) ?? {});
+    if (!lu.success) return reply.code(400).send({ error: 'requestId (identifiant de requête, ou null) requis' });
+    const { requestId } = lu.data;
+    if (requestId === null) {
       await deps.reglages.setOptoutRequestId(tenant, null);
       return reply.code(200).send({ requestId: null });
     }
-    if (typeof brut !== 'string' || brut.trim() === '') {
-      return reply.code(400).send({ error: 'requestId (identifiant de requête, ou null) requis' });
-    }
-    const requestId = brut.trim();
     if ((await appelDeLEspace(lister, tenant, requestId)) === null) {
       // 400 et non 500 : Cloudflare remplace le corps des 5xx, et c'est un message destiné à l'utilisateur.
       return reply.code(400).send({ error: 'cette requête n’existe pas dans cet espace' });
@@ -310,7 +359,8 @@ export function registerSettings(
    */
   app.patch('/tenants/:tenantId/settings/mention-ia', opts, async (req, reply) => {
     const tenant = espaceVerifie(req);
-    const r = await reglerMentionIa(deps, tenant, (req.body as { frequence?: unknown } | null)?.frequence, req);
+    const lu = corpsMentionIa.safeParse(objetOuNull(req.body) ?? {});
+    const r = await reglerMentionIa(deps, tenant, lu.data?.frequence, req);
     if (!r.ok) return reply.code(r.statut).send(corpsDuRefus(r));
     return reply.code(200).send(r.valeur);
   });
@@ -338,7 +388,8 @@ export function registerSettings(
   app.patch('/tenants/:tenantId/settings/transfert-agent', opts, async (req, reply) => {
     const tenant = espaceVerifie(req);
     // `reglerModeTransfert`, que l'outil MCP `set_transfer_mode` appelle aussi.
-    const r = await reglerModeTransfert(deps.reglages, tenant, (req.body as { mode?: unknown } | null)?.mode);
+    const lu = corpsModeTransfert.safeParse(objetOuNull(req.body) ?? {});
+    const r = await reglerModeTransfert(deps.reglages, tenant, lu.data?.mode);
     if (!r.ok) return reply.code(r.statut).send(corpsDuRefus(r));
     return reply.code(200).send({ mode: r.valeur });
   });
@@ -385,11 +436,11 @@ export function registerSettings(
 
   app.patch('/tenants/:tenantId/settings/agents-peuvent-prendre', optsEncadrement, async (req, reply) => {
     const tenant = espaceVerifie(req);
-    const actif = (req.body as { actif?: unknown } | null)?.actif;
     // Un booléen, rien d'autre : une valeur bancale ne doit pas se lire « activé » par accident.
-    if (typeof actif !== 'boolean') return reply.code(400).send({ error: 'actif (booléen) requis' });
-    await deps.reglages.setAgentsPeuventPrendre(tenant, actif);
-    return reply.code(200).send({ actif });
+    const lu = corpsAgentsPeuventPrendre.safeParse(objetOuNull(req.body) ?? {});
+    if (!lu.success) return reply.code(400).send({ error: 'actif (booléen) requis' });
+    await deps.reglages.setAgentsPeuventPrendre(tenant, lu.data.actif);
+    return reply.code(200).send({ actif: lu.data.actif });
   });
 
   // Pas de route `settings/auto-retry` : la relance obéit à la case de chaque campagne. `auto_retry_enabled`
@@ -403,7 +454,9 @@ export function registerSettings(
    * client finit toujours par avoir une réponse » serait cassée en silence.
    */
   app.patch('/tenants/:tenantId/settings/control-handback', opts, async (req, reply) => {
-    const r = await reglerReprise(deps.reglages, espaceVerifie(req), (req.body as { seconds?: unknown } | null)?.seconds);
+    const tenant = espaceVerifie(req);
+    const lu = corpsReprise.safeParse(objetOuNull(req.body) ?? {});
+    const r = await reglerReprise(deps.reglages, tenant, lu.data?.seconds);
     return r.ok ? reply.code(200).send({ controlHandbackSeconds: r.valeur }) : reply.code(400).send({ error: r.erreur });
   });
 
@@ -438,7 +491,9 @@ export function registerSettings(
   // Heures d'ouverture par jour (admin-only). Corps { '0'..'6': { closed, open 'HH:MM', close 'HH:MM' } }.
   app.patch('/tenants/:tenantId/settings/business-hours', opts, async (req, reply) => {
     const tenant = espaceVerifie(req);
-    const hours = normalizeBusinessHours((req.body as { businessHours?: unknown } | null)?.businessHours);
+    const lu = corpsHeuresOuverture.safeParse(objetOuNull(req.body) ?? {});
+    // La forme rangée, celle que la route rend et écrit : un jour fermé y perd ses heures.
+    const hours = normalizeBusinessHours(lu.data?.businessHours);
     if (hours === null) return reply.code(400).send({ error: 'businessHours invalide (7 jours, HH:MM, close > open)' });
     await deps.reglages.setBusinessHours(tenant, hours);
     return reply.code(200).send({ businessHours: hours });

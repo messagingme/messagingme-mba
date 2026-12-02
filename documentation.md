@@ -7197,6 +7197,14 @@ les routes Business et Entreprise en sortent seules. Une route d'écriture servi
 l'outil (`tests/parite/schemas.ts`) : chaque champ, chaque valeur permise et chaque borne de la route doit s'y
 retrouver, ou figurer dans `ECARTS`, la liste de travail. 🔴 **Une route ajoutée dans `src/http` prend donc sa ligne
 dans la table**, sinon le job `unit` est rouge (`tests/parite-adresses.test.ts`, `tests/parite-champs.test.ts`).
+Une route qui lisait son corps sans schéma (`A_LA_MAIN` dans la table) n'en reçoit un que s'il ne change rien à ce
+qu'elle répond (livraison 8 du lot I, depuis la 8c-1) : un corps qui n'est pas un objet se lit vide, une clé inconnue est
+ignorée, chaque refus garde son statut, sa phrase et son ordre, une tolérance de la lecture d'avant reste (`.catch`,
+`z.coerce`). `tests/corps-par-schema.test.ts` le tient pour chaque route passée : la route applique le schéma même que la
+parité déclare (un espion pendant un vrai appel fait rendre au schéma une autre valeur, et l'effet la suit), elle répond
+comme le code d'avant sur les corps limites,
+et le schéma refuse tout ce que la route refuse, y compris ce qu'une fonction partagée refuserait après lui (sinon la
+parité ne le comparerait pas).
 
 Une route servie par un outil déclare aussi chaque clé de sa requête qu'elle lit (`tests/parite/lectures.ts`) :
 l'argument de l'outil qui la sert, un critère de la cible des contacts (que tient `tests/parite/criteres.ts`), une
