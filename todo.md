@@ -4409,7 +4409,8 @@ Le défaut de rafale et l'attente de 15 min au crash sont corrigés et déployé
   d'écrire, jusqu'au message suivant tapé sur le téléphone. Inverser l'ordre ne va pas (au premier message vers un
   nouveau contact, la conversation n'existe pas avant l'enregistrement) ; refaire la prise sur tout message déjà reçu
   non plus (une resynchronisation redonne d'anciens messages : `tests/application-entrant.test.ts`, « redonné ne reprend
-  pas le fil »).
+  pas le fil »). ✅ **Accepté tel quel, décision de Julien du 2026-12-02** : risque étroit (un échec pile entre deux
+  écritures), réparé au message suivant tapé sur le téléphone. Ne pas le corriger sans une nouvelle raison.
 - **Le pool pg-boss du worker principal (2 connexions) est saturé sous rafale** (2026-12-01, banc d'un worker complet
   à 10 ms d'aller-retour) : 85 à 96 % du temps avec des demandes en attente, jusqu'à 48 à la fois, avec ou sans vidage.
   Il borne le débit de tout le worker (environ 60 jobs par seconde au banc) ; les entrants n'en ont pas souffert.
