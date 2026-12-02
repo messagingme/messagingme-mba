@@ -18,6 +18,7 @@ import { TitrePage } from '@/components/TitrePage';
 import { useConfirmation } from '@/components/Confirmation';
 import { Squelette } from '@/components/Squelette';
 import { DemandeMotDePasse } from '@/components/DemandeMotDePasse';
+import { GroupesCard } from '@/components/GroupesCard';
 
 export default function AdminPage() {
   return <AppShell active="admin">{(session) => <AdminInner session={session} />}</AppShell>;
@@ -324,6 +325,9 @@ function AdminInner({ session }: { session: Session }) {
           </table>
         )}
       </div>
+
+      {/* Les groupes de l'Inbox (Business et Entreprise), sous les comptes qu'ils réunissent. */}
+      <GroupesCard tenantId={session.tenantId} membres={users} />
     </div>
   );
 }

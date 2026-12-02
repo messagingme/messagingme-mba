@@ -5,6 +5,37 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-02 : Groupes de l'Inbox, lot 2 : les groupes, leurs membres et leur règle (Compte & équipe et Claude)
+
+Plan : `docs/superpowers/plans/2026-12-02-groupes-affectation.md` (lot 2). Fonction d'offre neuve `groupes` (Business et
+Entreprise), décision de Julien du même jour : en Pro tout membre est administrateur, les rôles n'y jouent pas.
+
+- **Migrations 0334 à 0338** (`migration=avant`, additives) : `groupes` (nom unique par espace à la casse et aux blancs
+  près, `regle` ∈ aucune, hasard, tour_de_role), `groupe_membres` (poids 0 à 100, `derniere_reception_le`),
+  `conversations.assigned_group` (`on delete set null`) et le CHECK d'exclusivité `conversations_cible_unique_check`,
+  `conversation_evenements.groupe_id` et le type `affectee_groupe`, les six règles de l'espace dans `tenant_settings`
+  (défauts = le comportement d'avant). Les deux tables chaudes ne sont parcourues sous aucun verrou fort : clés et CHECK
+  posés `not valid` (0334 pour `conversations`, 0335 pour `conversation_evenements`, deux transactions pour ne jamais
+  tenir les deux verrous ensemble, constat de la relecture), validés à part (0336), index partiels en `concurrently` hors
+  transaction (0337, et 0338 sur `conversation_evenements.groupe_id`, demandé par la relecture). Taille des tables en
+  production non mesurée (le chemin est sûr quel que soit le volume).
+- **Magasin** `PgGroupesStore` (`src/inbox/groupes.pg.ts`) : un membre n'entre que si le groupe ET le membre sont de
+  l'espace, dans la même requête. **Routes** `/groupes` aux admins (`src/http/groupes.ts`), corps lus par leurs schémas,
+  chaque écriture au journal d'audit sans le nom du groupe ; entrées dans `OFFRES_SUPERIEURES`.
+- **Carte Groupes** de Compte & équipe (`web/components/GroupesCard.tsx`) : créer, interrupteur par membre, règle, poids
+  en face des seuls agents en « au hasard », suppression confirmée avec le nombre de conversations rendues ; fermée en Pro
+  avec le lien vers l'offre, masquée tant que l'API déployée ne connaît pas la route.
+- **Outils MCP** `list_groups`, `create_group`, `update_group` (membres = la liste complète), `delete_group`
+  (`src/mcp/outils-groupes.ts`), au nom de la personne, par le même magasin et le même journal ; doc générée, page boutique,
+  plugin (0.3.105) et tarifs (237 outils en Business, 238 en Entreprise ; la ligne « Groupes d'agents » en Business).
+- Fiche d'aide non publique `repartir-les-conversations-en-groupes` (section `features.md` neuve), et le manuel (§ 5).
+- Preuve dans les deux sens du test d'isolation (banc PGlite, toutes les migrations) : sans `u.tenant_id = g.tenant_id`,
+  « un membre d'un AUTRE espace n'entre pas » rougit ; code remis à l'identique (md5).
+- Relecture indépendante : aucun rouge. Jaunes corrigés dans le lot : `update_group` vérifie le groupe et chaque membre avant
+  la première écriture (un membre étranger laissait le nom changé et des membres retirés) ; `conversation_evenements`
+  altérée dans sa propre transaction (0335) et indexée sur `groupe_id` (0338) ; les champs de la carte reprennent la
+  valeur du serveur après un refus ; la carte se tait tant que l'API déployée ne connaît pas la fonction.
+
 ## 2026-12-02 : CSM virtuel, le lot 1 « tout en outils » fini et en production : trois déploiements, le plugin 0.3.104, les essais réels 319 à 326, le pool pg-boss du principal à 6
 
 Trois déploiements de `main` dans la journée, tous `migration=aucune`, épinglés sur leur commit et approuvés par

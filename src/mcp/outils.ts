@@ -39,6 +39,7 @@ import { estUuid } from '../http/scope';
 import { OUTILS_OFFRE, type DepsGestionOffreMcp, type DepsOffreMcp, type DepsOptionMcp } from './outils-offre';
 import { OUTILS_COMPTE, type DepsCompteMcp } from './outils-compte';
 import { OUTILS_EQUIPE } from './outils-equipe';
+import { OUTILS_GROUPES } from './outils-groupes';
 import { OUTILS_GESTES_NUMERO } from './outils-numero-gestes';
 import { roleEffectif } from '../offres/membres';
 import type { UserRow } from '../user/store.pg';
@@ -1566,6 +1567,7 @@ export const OUTILS: OutilMcp[] = [
   ...OUTILS_OFFRE,
   ...OUTILS_COMPTE,
   ...OUTILS_EQUIPE,
+  ...OUTILS_GROUPES,
   // Les webhooks entrants (B10, livraison 7a) : `src/mcp/outils-webhooks-entrants.ts`.
   ...OUTILS_WEBHOOKS_ENTRANTS,
   // L'e-mail (B10, livraison 7b) : `src/mcp/outils-email.ts`.

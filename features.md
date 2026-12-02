@@ -2355,6 +2355,19 @@ scénario : le formulaire est celui de Contenu > Templates, sans le nom, que le 
 - ✅ **Pastille agent** : les bulles sortantes portent les **initiales de l'auteur**, et depuis le 2026-12-02 son
   **prénom en clair** à côté de l'heure. Repli neutre pour les messages sans auteur (legacy / réponse auto).
 
+## Groupes et règles d'affectation
+
+- ✅ **Les groupes** (2026-12-02, Business et Entreprise) : dans Compte & équipe, un administrateur crée des groupes (un
+  nom unique dans l'espace), y met les membres d'un interrupteur, et choisit la **règle** de chaque groupe :
+  **pas d'affectation** (la conversation reste au groupe, un manager la confie à l'un de ses agents), **au hasard selon
+  le poids** (chaque agent porte un poids de 0 à 100, 100 au départ : 50 reçoit moitié moins, 0 ne reçoit rien), ou
+  **chacun son tour** (l'agent qui attend la sienne depuis le plus longtemps). Seuls les **agents** d'un groupe reçoivent
+  automatiquement ; ses managers et ses admins le supervisent. Supprimer un groupe rend ses conversations aux non
+  affectées, et un membre qui quitte un groupe garde les siennes. Les mêmes gestes depuis Claude (`list_groups`,
+  `create_group`, `update_group`, `delete_group`). En Pro, la carte est fermée, avec le lien vers l'offre : tout membre
+  y est administrateur. L'envoi d'une conversation à un groupe (bloc de scénario, menu de l'Inbox) arrive avec le lot
+  suivant du même plan.
+
 ## Modération : signaler et bloquer
 
 - ✅ **Onglet « Signalées » dans l'Inbox** (2026-08-21), à côté de « Toutes » et « À traiter ».

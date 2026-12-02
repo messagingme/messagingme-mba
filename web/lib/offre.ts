@@ -12,7 +12,7 @@
 
 export const FONCTIONS_OFFRE = [
   'inbox', 'scenarios', 'statistiques', 'agent_meta', 'aide', 'assistants', 'analyse', 'publicites', 'email', 'chaines',
-  'crm', 'rcs', 'performance_lab', 'console', 'widget_personnalise',
+  'crm', 'rcs', 'performance_lab', 'console', 'widget_personnalise', 'groupes',
 ] as const;
 export type FonctionOffre = (typeof FONCTIONS_OFFRE)[number];
 
@@ -380,6 +380,7 @@ export function libelleFonction(f: FonctionOffre, t: (fr: string, en: string) =>
     performance_lab: ['Performance Lab', 'Performance Lab'],
     console: ['Console complète', 'Full console'],
     widget_personnalise: ['Widget personnalisable', 'Customisable widget'],
+    groupes: ['Groupes et règles d’affectation', 'Groups and assignment rules'],
   };
   const [fr, en] = libelles[f];
   return t(fr, en);

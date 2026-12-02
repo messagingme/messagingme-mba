@@ -140,6 +140,10 @@ Les outils marqués « connexion OAuth requise » agissent au nom d’une person
 | set_member_role | mcp:write connexion OAuth requise | Changer le rôle d’un membre ; nommer administrateur se prépare, et attend le clic d’un admin. |
 | set_member_disabled | mcp:write connexion OAuth requise | Désactiver un compte, ou préparer sa réactivation, qui attend le clic d’un admin. |
 | remove_member | mcp:write connexion OAuth requise | Préparer la suppression d’un compte ; rien ne change avant le clic d’un admin, et c’est irréversible. |
+| list_groups | mcp:read connexion OAuth requise | Lister les groupes de l’Inbox, leur règle et leurs membres, comme la page Compte & équipe. |
+| create_group | mcp:write connexion OAuth requise | Créer un groupe de l’Inbox, avec sa règle d’affectation. |
+| update_group | mcp:write connexion OAuth requise | Renommer un groupe, changer sa règle ou poser ses membres et leurs poids. |
+| delete_group | mcp:write connexion OAuth requise | Supprimer un groupe ; ses conversations reviennent dans les non affectées. |
 | contact_support | mcp:write connexion OAuth requise | Écrire au Support de Messaging Me, avec le contexte de l’espace joint par le serveur. |
 
 ### Numéro WhatsApp

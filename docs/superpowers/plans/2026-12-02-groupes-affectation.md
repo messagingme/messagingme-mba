@@ -206,7 +206,7 @@ faux inerte dans `tests/routes-inertes.ts` si une dépendance requise entre dans
 
 ### Tâche 2.7 : doc et livraison du lot 2
 
-- [ ] Fiche nouvelle `docs/aide/fiches/groupes.md` (avec capture), `features.md` et empreintes, `documentation.md`
+- [ ] Fiche nouvelle, non publique, `docs/aide/fiches/repartir-les-conversations-en-groupes.md`, `features.md` et empreintes, `documentation.md`
   (tables, invariant d'exclusivité), journal technique.
 - [ ] Relecture indépendante ; push ; déploiement `migration=avant` ; relecture en base point par point (CLAUDE.md du
   dépôt) ; plugin publié, version montée ; `aide:charger`.

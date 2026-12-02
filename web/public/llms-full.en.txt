@@ -5458,6 +5458,10 @@ Tools marked "OAuth connection required" act on behalf of a person: an API key d
 | set_member_role | mcp:write OAuth connection required | Change a member’s role; making an administrator is prepared, and waits for an admin’s click. |
 | set_member_disabled | mcp:write OAuth connection required | Disable an account, or prepare its reactivation, which waits for an admin’s click. |
 | remove_member | mcp:write OAuth connection required | Prepare deleting an account; nothing changes before an admin’s click, and it is irreversible. |
+| list_groups | mcp:read OAuth connection required | List the Inbox groups, their rule and their members, as the Account & team page does. |
+| create_group | mcp:write OAuth connection required | Create an Inbox group, with its assignment rule. |
+| update_group | mcp:write OAuth connection required | Rename a group, change its rule or set its members and their weights. |
+| delete_group | mcp:write OAuth connection required | Delete a group; its conversations go back to unassigned. |
 | contact_support | mcp:write OAuth connection required | Write to Messaging Me Support, with the workspace context joined by the server. |
 
 ### WhatsApp number

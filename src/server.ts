@@ -30,6 +30,7 @@ import { registerCreditWhatsapp, type CreditWhatsappRouteDeps } from './http/cre
 import { registerStats } from './http/stats';
 import { registerSettings } from './http/settings';
 import { registerUsers } from './http/users';
+import { registerGroupes, type GroupesRouteDeps } from './http/groupes';
 import { registerFlows } from './http/flows';
 import { registerAgents } from './http/agents';
 import { registerAgentKnowledge } from './http/agent-knowledge';
@@ -345,6 +346,8 @@ export interface ServerDeps {
   settings?: SettingsRouteDeps;
   /** Gestion des comptes (onglet Admin), réservé aux admins. */
   admin?: UsersRouteDeps;
+  /** Les groupes de l'Inbox (Compte & équipe), réservés aux admins, en Business et Entreprise (lot 2, migration 0334). */
+  groupes?: GroupesRouteDeps;
   /** Tableaux enregistrés d'Analytics > Mes tableaux, réservé aux admins. */
   workflowReports?: WorkflowReportsRouteDeps;
   /** Agents IA du workspace, en lecture : la palette du builder en a besoin pour proposer le bloc. */
@@ -888,6 +891,8 @@ export function modulesDeRoutes(
     entree('stats', 'tenant', deps.stats, (app, d, g) => registerStats(app, d, g.admin), fonctionDesStatistiques),
     entree('settings', 'tenant', deps.settings, (app, d, g) => registerSettings(app, d, g.admin, g.encadrement)),
     entree('admin', 'tenant', deps.admin, (app, d, g) => registerUsers(app, d, g.admin)),
+    // Les groupes de l'Inbox : admins seulement, et l'offre en Business et Entreprise, posée ici et nulle part ailleurs.
+    entree('groupes', 'tenant', deps.groupes, (app, d, g) => registerGroupes(app, d, g.admin), toutes('groupes')),
     entree('flows', 'tenant', deps.flows, (app, d, g) => registerFlows(app, d, g.admin), ecritures('scenarios')),
     entree('agents', 'tenant', deps.agents, (app, d, g) => registerAgents(app, d, g.admin)),
     // Admin comme le solde qu'elle recharge, et plafond coûteux : chaque clic crée des objets chez Stripe.

@@ -5,6 +5,7 @@ import { ecriture, personneRequise } from './outils-agent';
 import { estUuid } from '../http/scope';
 import { changerEtatMembre, changerRoleMembre, renommerMembre, type MembresDep } from '../http/users';
 import type { AuditSink } from '../audit/journal';
+import type { GroupesMcpDep } from './outils-groupes';
 import { proposer } from '../mise-en-ligne/mise-en-ligne';
 import { boutonDuOui } from './outils-mise-en-ligne';
 import { LISTES } from './ecran';
@@ -21,7 +22,9 @@ import { LISTES } from './ecran';
  */
 export interface DepsEquipeMcp {
   /** Le MÊME dépôt que Compte & équipe (`PgUserStore`, passé entier : ses méthodes lisent `this`). */
-  users: Pick<MembresDep, 'setName' | 'setRole' | 'setDisabled'>;
+  users: Pick<MembresDep, 'setName' | 'setRole' | 'setDisabled' | 'list'>;
+  /** Les groupes de l'Inbox (plan du 2026-12-02, lot 2) : le MÊME magasin que la carte Groupes de Compte & équipe. */
+  groupes: GroupesMcpDep;
   /** Le MÊME journal que la route : un changement de rôle ou d'état, signé de la personne. */
   audit: AuditSink;
 }

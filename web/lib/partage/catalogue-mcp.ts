@@ -198,6 +198,11 @@ export const CATALOGUE_MCP = {
   set_member_role: { scope: 'mcp:write', exigePersonne: true },
   set_member_disabled: { scope: 'mcp:write', exigePersonne: true },
   remove_member: { scope: 'mcp:write', exigePersonne: true },
+  // Les groupes de l'Inbox (plan du 2026-12-02, lot 2) : les gestes de la carte Groupes, au nom de la personne.
+  list_groups: { scope: 'mcp:read', exigePersonne: true },
+  create_group: { scope: 'mcp:write', exigePersonne: true },
+  update_group: { scope: 'mcp:write', exigePersonne: true },
+  delete_group: { scope: 'mcp:write', exigePersonne: true },
   // Le numéro (B10, livraison 6d) : ce que la déconnexion coupera se lit ; délier, relier et déconnecter se préparent.
   get_disconnection_impact: { scope: 'mcp:read', exigePersonne: true },
   set_number_link: { scope: 'mcp:write', exigePersonne: true },

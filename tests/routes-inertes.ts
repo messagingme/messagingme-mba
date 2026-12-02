@@ -1,4 +1,5 @@
 import type { AuditSink } from '../src/audit/journal';
+import type { GroupesMcpDep } from '../src/mcp/outils-groupes';
 import type { DepsEnvoisAuOui } from '../src/mise-en-ligne/envois';
 import type { PgWorkflowStore } from '../src/workflow/store.pg';
 import { SEUILS_DEFAUT } from '../src/ops/seuils';
@@ -74,6 +75,13 @@ const neDevraitPasEtreAppelee = (nom: string) => (): never => {
 
 /** `audit` absent : le journal d'actions restait muet. */
 export const journalMuet: AuditSink = async () => {};
+
+/** Les groupes de l'Inbox côté outils (plan du 2026-12-02, lot 2) : leurs outils ont leur fichier, `tests/mcp-outils-groupes.test.ts`. */
+export const groupesMcpInertes: GroupesMcpDep = {
+  lister: neDevraitPasEtreAppelee('groupes.lister'), creer: neDevraitPasEtreAppelee('groupes.creer'),
+  modifier: neDevraitPasEtreAppelee('groupes.modifier'), supprimer: neDevraitPasEtreAppelee('groupes.supprimer'),
+  poserMembre: neDevraitPasEtreAppelee('groupes.poserMembre'), retirerMembre: neDevraitPasEtreAppelee('groupes.retirerMembre'),
+};
 
 export const compteInerte: Pick<AccountRouteDeps, 'photoNumero' | 'hubspotPortal'> = {
   // Absente : pas de pastille.
@@ -862,9 +870,10 @@ export const mcpOffreInerte: Pick<DepsMcp, 'offre' | 'offres' | 'cles' | 'compte
     equipe: {
       users: {
         setName: neDevraitPasEtreAppelee('compte.equipe.setName'), setRole: neDevraitPasEtreAppelee('compte.equipe.setRole'),
-        setDisabled: neDevraitPasEtreAppelee('compte.equipe.setDisabled'),
+        setDisabled: neDevraitPasEtreAppelee('compte.equipe.setDisabled'), list: neDevraitPasEtreAppelee('compte.equipe.list'),
       },
       audit: neDevraitPasEtreAppelee('compte.equipe.audit'),
+      groupes: groupesMcpInertes,
     },
     numero: { bilanDeconnexion: neDevraitPasEtreAppelee('compte.numero.bilanDeconnexion'), numeroDeLEspace: neDevraitPasEtreAppelee('compte.numero.numeroDeLEspace') },
     // Le journal d'audit (B10, livraison 7f-1) : son outil a son fichier, `tests/mcp-chiffres-console.test.ts`.

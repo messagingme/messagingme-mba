@@ -93,6 +93,13 @@ const CATALOGUE_ACTIONS_AUDIT = {
   'utilisateur.role_change': ['Rôle d’un collaborateur changé', 'Teammate role changed'],
   'utilisateur.desactive': ['Collaborateur désactivé', 'Teammate deactivated'],
   'utilisateur.retire': ['Collaborateur retiré de l’espace', 'Teammate removed from the workspace'],
+  // Les groupes de l'Inbox (2026-12-02, migration 0334) : la cible est le groupe. Le détail ne porte jamais son nom (il
+  // peut nommer une personne) : la règle choisie, ou l'identifiant du membre visé et son poids.
+  'groupe.cree': ['Groupe créé', 'Group created'],
+  'groupe.modifie': ['Groupe renommé, ou sa règle changée', 'Group renamed, or its rule changed'],
+  'groupe.supprime': ['Groupe supprimé', 'Group deleted'],
+  'groupe.membre_pose': ['Membre mis dans un groupe, ou son poids changé', 'Member put in a group, or their weight changed'],
+  'groupe.membre_retire': ['Membre retiré d’un groupe', 'Member removed from a group'],
   // Sur un compte existant seulement : une adresse inconnue n'a pas d'espace où écrire la tentative.
   'connexion.echouee': ['Connexion refusée', 'Sign-in failed'],
   'cle_api.creee': ['Clé d’API créée', 'API key created'],

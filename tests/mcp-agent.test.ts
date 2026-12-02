@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { OUTILS_GROUPES } from '../src/mcp/outils-groupes';
 import { buildServer } from '../src/server';
 import { FakeQueue } from './fake-queue';
 import { sha256Hex } from '../src/lib/signature';
@@ -553,6 +554,8 @@ const OUTILS_DU_NUMERO = new Set([
     ...OUTILS_MEDIAS,
     // Les segments enregistrés (B10, livraison 7g-5) : `tests/mcp-segments-enregistres.test.ts`.
     ...OUTILS_SEGMENTS,
+    // Les groupes de l'Inbox (plan du 2026-12-02, lot 2) : `tests/mcp-outils-groupes.test.ts`.
+    ...OUTILS_GROUPES,
   ].map((o) => o.nom),
   'block_contact',
   // Supprimer une bulle (B10, livraison 7e-2) : `tests/mise-en-ligne-widgets.test.ts`.

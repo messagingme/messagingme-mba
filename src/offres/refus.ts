@@ -44,7 +44,7 @@ const LIBELLE_FONCTION: Record<Fonction, string> = {
   agent_meta: 'l’agent de Meta', aide: 'l’assistant d’aide', assistants: 'les assistants de configuration',
   analyse: 'l’analyse des conversations', publicites: 'les publicités', email: 'l’e-mail', chaines: 'les chaînes',
   crm: 'les connecteurs CRM', rcs: 'le RCS', performance_lab: 'le Performance Lab', console: 'la console complète',
-  widget_personnalise: 'le widget personnalisable',
+  widget_personnalise: 'le widget personnalisable', groupes: 'les groupes de l’Inbox',
 };
 
 /** Un nombre écrit à la française (« 5 000 contacts ») : la phrase est lue par une personne, ou redite par Claude. */

@@ -1067,6 +1067,11 @@ describe('serveur MCP : cohérence du catalogue', () => {
       set_member_role: [true, false, true],
       set_member_disabled: [true, false, true],
       remove_member: [true, false, false],
+      // Les groupes de l'Inbox (plan du 2026-12-02, lot 2) : créer en fait un de plus à chaque appel ; poser les mêmes
+      // membres ou supprimer de nouveau ne change plus rien.
+      create_group: [true, false, false],
+      update_group: [true, true, false],
+      delete_group: [true, true, false],
       // Le numéro (B10, livraison 6d) : délier, relier et déconnecter, préparés au oui ; rien ne change avant le clic.
       set_number_link: [true, false, false],
       disconnect_number: [true, false, false],
@@ -1320,6 +1325,8 @@ const FONCTION_DES_OUTILS: Readonly<Record<string, string>> = {
   tag_conversation: 'inbox', assign_conversation: 'inbox',
   // L'Inbox depuis Claude (B10, livraison 2a) : la fonction de l'Inbox, comme ses boutons.
   update_conversation: 'inbox', transcribe_message: 'inbox', get_inbox_settings: 'inbox', update_inbox_settings: 'inbox',
+  // Les groupes de l'Inbox (plan du 2026-12-02, lot 2) : Business et Entreprise, comme leurs routes.
+  list_groups: 'groupes', create_group: 'groupes', update_group: 'groupes', delete_group: 'groupes',
   get_message_media: 'inbox',
   erase_conversation_messages: 'inbox',
   // Les chiffres du Pro (2026-10-13) : la fonction statistiques ; get_message_stats reste ouvert (l'essentiel en Free).

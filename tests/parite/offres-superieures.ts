@@ -33,9 +33,18 @@ const HUBSPOT = lot7('HubSpot : les automations, les listes à importer, le lien
 const RCS = lot7('le RCS : le canal et ses messages enregistrés ; et le bloc « Message RCS » d’un scénario, que la recette ne dit pas');
 const STATS = lot7('les statistiques des conversations et des parcours des offres supérieures');
 const RAPPORTS = lot7('les rapports programmés des parcours');
+const GROUPES = lot7('les groupes de l’Inbox (Compte & équipe) et leurs membres : servis dès leur livraison par list_groups, create_group, update_group et delete_group (plan du 2026-12-02, lot 2)');
 const AIDE = lot7('le bot d’aide de la console et ses fiches');
 
 export const OFFRES_SUPERIEURES: Readonly<Record<string, RouteOffreSuperieure>> = {
+
+  // les groupes de l’Inbox
+  'GET /groupes': GROUPES,
+  'POST /groupes': GROUPES,
+  'PATCH /groupes/:groupeId': GROUPES,
+  'DELETE /groupes/:groupeId': GROUPES,
+  'PUT /groupes/:groupeId/membres/:userId': GROUPES,
+  'DELETE /groupes/:groupeId/membres/:userId': GROUPES,
 
   // le RCS
   'GET /rcs-messages': RCS,

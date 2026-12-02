@@ -47,6 +47,7 @@ import { PgMfaStore } from './auth/mfa-store.pg';
 import { estAdresseOps } from './auth/middleware';
 import type { ActionMfa } from './auth/mfa';
 import { PgUserStore, type EspaceNe } from './user/store.pg';
+import { PgGroupesStore } from './inbox/groupes.pg';
 import { PgDemarrageStore } from './demarrage/store.pg';
 import { PgAuthTokenStore } from './auth/token-store.pg';
 import { verifyGoogleIdToken } from './auth/google';
@@ -496,6 +497,8 @@ async function main(): Promise<void> {
     + `${e.origine === 'claude_code' ? ', depuis Claude Code' : e.origine === 'client_mcp' ? ', depuis un client MCP' : ''} (${e.tenantId})`,
   );
   const demarrageStore = new PgDemarrageStore(pool);
+  // Les groupes de l'Inbox (lot 2, migration 0334) : Compte & équipe et les outils de Claude lisent le MÊME magasin.
+  const groupesStore = new PgGroupesStore(pool);
   const userStore = new PgUserStore(pool, async (tenant) => {
     const o = await offresSansCache.offreDe(tenant);
     const { limites } = o.droits;
@@ -3426,6 +3429,8 @@ async function main(): Promise<void> {
       // Un admin d'espace ne réinitialise jamais le facteur d'une adresse d'exploitation (audit du 2026-11-04).
       opsEmails,
     },
+    // Les groupes de l'Inbox : le magasin passé entier, ses méthodes lisent `this`.
+    groupes: { groupes: groupesStore, audit: auditSink },
     /**
      * L'assistant du Meta Business Agent.
      * 🔴 Il passe par `gatewayAide`, donc par notre clé (facturer l'apprentissage du produit se retourne
@@ -4446,7 +4451,7 @@ async function main(): Promise<void> {
         compte: {
           cles: apiKeyStore, autorisations: oauthStore, emails: emailsProduit, espace: { users: userStore, audit: auditSink },
           // L'équipe (B10, livraison 6c) : ses écritures directes, par le MÊME dépôt et le MÊME journal que Compte & équipe.
-          equipe: { users: userStore, audit: auditSink },
+          equipe: { users: userStore, audit: auditSink, groupes: groupesStore },
           // Le numéro (B10, livraison 6d) : la MÊME lecture que la confirmation de l'Accueil, appelée à la demande.
           numero: { bilanDeconnexion: (t: string) => depsEmbeddedSignup.bilanDeconnexion(t), numeroDeLEspace: (t: string) => phoneStatusStore.getPhoneNumber(t) },
           // Le journal d'audit (B10, livraison 7f-1) : le MÊME dépôt que la route de Sécurité > Audit trails, passé entier.

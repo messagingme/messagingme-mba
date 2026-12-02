@@ -2238,6 +2238,19 @@ Les colonnes citées sont celles dont le comportement dépend. La forme complèt
   Paramètres ne lui montre que cette section. Tout le reste est `admin`.
   ⚠️ Le sélecteur d'affectation lit `GET /conversations/membres-affectables` (encadrement), PAS `GET /users`
   (admin) : avec la seconde, un manager avait un menu vide.
+- `groupes` et `groupe_membres` (0334, fonction d'offre `groupes` : Business et Entreprise) : les groupes de l'Inbox,
+  leur `regle` ∈ **aucune | hasard | tour_de_role**, et leurs membres (`poids` 0 à 100 pour le tirage, ne compte que pour
+  un agent ; `derniere_reception_le` pour le tour de rôle). Nom unique par espace à la casse et aux blancs près
+  (`groupes_nom_unique`). 🔴 Un membre n'entre dans un groupe que si le groupe ET le membre sont de l'espace, vérifiés
+  dans la même requête (`PgGroupesStore.poserMembre`) : `groupe_membres.tenant_id` n'est tenu par aucune clé composite.
+  Routes `/groupes` aux admins (`gardeAdmin`), outils MCP au nom de la personne (`src/mcp/outils-groupes.ts`).
+- 🔴 **Une conversation va à une personne OU à un groupe OU à personne** : `conversations.assigned_group` (0334, `on
+  delete set null`, supprimer un groupe rend ses conversations au pot commun) et `conversations_cible_unique_check`
+  (`assigned_to is null or assigned_group is null`). Tout écrivain de `assigned_to` vide `assigned_group` dans la même
+  instruction, sinon la contrainte le refuse en 23514. Index partiels `conversations_assigned_group_idx` (0337,
+  `assigned_group is not null`, mot pour mot dans les requêtes qu'il sert) et `conversation_evenements_groupe_idx` (0338,
+  sans lui supprimer un groupe parcourrait toute la table des événements). `conversation_evenements` est altérée par sa
+  propre migration (0335) : jamais deux verrous forts tenus ensemble sur les deux tables chaudes.
   🔴 **La liste est UNE, et trois choses en dérivent** : `ECRANS_ENCADREMENT` / `accesAutorise`
   (`web/lib/nav.ts`) servent la garde d'accès de la console, le FILTRAGE du menu, et la carte du bot d'aide.
   Côté serveur, la garde correspondante est `requireEncadrement` (`src/server.ts`). Les deux moitiés doivent

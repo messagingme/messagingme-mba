@@ -38,7 +38,7 @@ const GRILLE: Record<Offre, Limites> = {
 // Spec Business (sous-lot B) : le Pro perd encore l'agent de Meta et l'assistant d'aide, qui passent au Business avec le
 // widget personnalisable. Les assistants de configuration sont revenus au Pro le 2026-11-20 (décision de Julien).
 const PRO: Fonction[] = ['inbox', 'scenarios', 'statistiques', 'email', 'console', 'assistants'];
-const BUSINESS_EN_PLUS: Fonction[] = ['agent_meta', 'aide', 'widget_personnalise'];
+const BUSINESS_EN_PLUS: Fonction[] = ['agent_meta', 'aide', 'widget_personnalise', 'groupes'];
 const ENTREPRISE_SEULE: Fonction[] = ['analyse', 'publicites', 'chaines', 'crm', 'rcs', 'performance_lab'];
 
 describe('la grille des offres', () => {

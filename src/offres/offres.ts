@@ -22,6 +22,9 @@ export const FONCTIONS = [
   'console',
   // L'apparence du widget (couleur, position, libellé, avatar ; spec Business) : hors offre, l'apparence standard.
   'widget_personnalise',
+  // Les groupes de l'Inbox et leurs règles d'affectation et de visibilité (2026-12-02, décision de Julien) : là où les
+  // rôles existent, donc en Business et en Entreprise ; en Pro, tout membre est administrateur (`roleEffectif`).
+  'groupes',
 ] as const;
 export type Fonction = (typeof FONCTIONS)[number];
 
@@ -117,7 +120,7 @@ const MO = 1024 * 1024;
  * publicités, les chaînes, le CRM, le RCS et le Performance Lab, l'Entreprise.
  */
 const FONCTIONS_PRO: readonly Fonction[] = ['inbox', 'scenarios', 'statistiques', 'email', 'console', 'assistants'];
-const FONCTIONS_BUSINESS: readonly Fonction[] = [...FONCTIONS_PRO, 'agent_meta', 'aide', 'widget_personnalise'];
+const FONCTIONS_BUSINESS: readonly Fonction[] = [...FONCTIONS_PRO, 'agent_meta', 'aide', 'widget_personnalise', 'groupes'];
 
 export const DROITS: Readonly<Record<Offre, Droits>> = {
   base: {
