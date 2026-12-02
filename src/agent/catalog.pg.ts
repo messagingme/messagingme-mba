@@ -10,6 +10,7 @@ import { asRecord } from '../webhooks/json';
 import { agentDuConsommateur, consommateurAgent, consommateurMba } from './consommateur';
 import { RISQUE_MAISON, type CibleMaison } from '../mba/outils-maison';
 import { scenariosDeLaCible, type CibleOutilAgent } from './outils-maison';
+import { outilViseLeScenario } from './outil-vise-scenario';
 import { risqueDeLEnchainement } from './enchainement';
 import { OUTILS_ACTIFS_POUR_CAMP, campDeLOutil, refusDeCampPourUnOutil, type LigneOutilPourCamp } from './camp';
 import { sortiesDeLaFiche } from './fiche';
@@ -599,10 +600,7 @@ export class PgToolCatalog implements ToolCatalog {
          update agent_tool_consommateurs c set autonome = false, updated_at = now()
            from agent_tools t
           where c.tenant_id = $1 and t.tenant_id = $1 and t.id = c.tool_id and c.autonome and t.origin = 'mba'
-            and (t.binding->>'workflowId' = $2
-                 or exists (select 1 from jsonb_array_elements(
-                              case when jsonb_typeof(t.binding->'etapes') = 'array' then t.binding->'etapes' else '[]'::jsonb end) e
-                             where e->>'workflowId' = $2))
+            and ${outilViseLeScenario('t', '$2')}
          returning c.consommateur, t.name
        )
        select coalesce(jsonb_agg(jsonb_build_object('cle', x.consommateur, 'label', g.label, 'outil', x.name)

@@ -476,6 +476,87 @@ liste des contacts et l'appliquer (le même total que `find_contacts` par `saved
 Paris » suivi d'une espace et un « téléphone commence par 06 », et comparer les totaux de la console et de `find_contacts`
 par `saved_segment` ; puis supprimer les segments depuis Claude.
 
+Pour 7g-6 (2026-12-02) : la lecture de tout scénario et sa suppression au oui, deux routes de la parité. `get_scenario` lit
+TOUT scénario du Builder, par la même lecture que `GET /v1/scenarios/{id}` (l'offre, la ligne, la recette :
+`lireScenarioEnLecture` partage `lectureDe` avec `vueDe`) : chaque version que la recette ne dit pas, publiée (`graph`) comme
+brouillon (`draft_graph`), se rend en VUE de lecture (`vueDuGraphe`, `src/workflow/vue-du-graphe.ts`) au lieu du refus
+`scenario_not_describable` : l'entrée, et chaque bloc avec son identifiant, son code `nod_` (seul un code que
+`CODE_BLOC_RE` reconnaît, comme `collectNodes`), son type, son nom, sa ligne de la console (`summarize`), ce qu'il fait et
+ses sorties, chacune avec le bloc où elle mène et, quand la vue sait le dire, ce qu'elle porte à l'écran (le texte d'un
+bouton, d'une ligne de menu, une famille, une sortie d'agent, la carte et le bouton d'un carrousel). 🔴 Une liste blanche
+par type, en clés anglaises, lue par les MÊMES lectures que le moteur (`questionRows`, `emailRecipientsOf`,
+`famillesDeCondition`, `lignesDuBloc`, `rangementDuBloc`, `sousActions`, `parseParamHints`) : `data` ne passe jamais brut, ni
+une clause de condition (`coerceConditionGroup` la rend telle qu'enregistrée), ni le lien d'un bouton, ni le lien ou le
+média d'une carte de carrousel. `not_describable` porte la raison de la recette, qui dit qu'une réécriture reste à la
+console ; une version vue n'a ni recette ni empreinte. `update_scenario` en brouillon rend la même lecture après son
+écriture. 🔴 Le contrat de `/v1/scenarios` ne change pas : son GET refuse toujours ce que la recette ne dit pas
+(`lireScenario` intact), et le contrat OpenAPI ne bouge pas. Pour tout scénario, ce qui le lance (`starts`), lu par les
+fonctions de la console sur son MÊME câblage (`editeurScenarios`) : ses départs tels que le Builder les montre (`departsDe`,
+extrait de la route, `departsDuScenario` sur `lanceursDuScenario`), ce qui le vise tel que le refus de sa suppression le
+nomme (`utilisationsDuScenario`), et ce que `UTILISATIONS` ne compte pas, lu en une requête dans l'espace
+(`PgWorkflowStore.attaches`) : ses contacts en cours (parcours en attente ou endormis), les outils d'agent qui le visent,
+son lien d'essai, et les brouillons qui le nomment (une campagne en brouillon, l'étage d'une campagne en brouillon, un
+brouillon de publicité), que la console ne retient pas. Le prédicat « un outil qui vise ce scénario » sort de
+`retirerAutonomieVisant` (`outilViseLeScenario`, `src/agent/outil-vise-scenario.ts`), comparé sans la casse : une seule
+écriture pour la chute d'autonomie de la 7g-3 et pour ce que coupe une suppression. `delete_scenario` s'étend aux scénarios
+faits dans la console (une copie de `duplicate_scenario` en est un), AU OUI d'un admin (`suppression_scenario`, seule dans
+sa mise en ligne, fonction `scenarios` comme le Builder, sur le modèle de la bulle), par la MÊME suppression que la
+console, extraite de sa route (`refusDeSuppression`, `supprimerScenarioDeLaConsole`, `src/http/workflows.ts`) : la route et
+le clic y passent, avec les mêmes refus, les mêmes statuts et les mêmes phrases (une publicité vivante, puis tout ce que
+nomme `utilisationsDuScenario`, un lien de chaîne que la base retient). La page dit ce que la suppression coupe : les
+contacts en cours (ceux qui le sont encore au clic en sortent, la suite de leur parcours ne part pas), les outils d'agent
+qui le visent (chaque appel sera refusé), le lien d'essai, une application qui le lance par son code ou son nom, les
+brouillons qui le nomment et le perdent (en information, sans refus, comme la console) ; que rien d'autre ne le lance (la
+console refuserait) ; et ce qui ne se rattrape pas (ses versions, son brouillon, ses statistiques, ses tableaux, son code).
+🔴 La garde porte tout ce qu'elle a montré : un outil qui le vise, un lien d'essai, un brouillon qui le nomme, un contact de
+PLUS en cours, une publication entre la page et le clic rendent le clic caduc ; un contact sorti, non (la demande porte le
+compte montré, `enCoursMontre`, et la page reste juste tant que le compte réel ne le dépasse pas) ; ce que la console
+refuse depuis est refusé au clic avec sa phrase ; l'exécution rejoue le relevé, donc une reprise ne supprime ni un scénario
+changé ni un scénario retenu, et l'offre est relue à la reprise (`fonctionDe`). Un scénario créé par `create_scenario` ou
+par l'API part directement, comme avant (`supprimerScenario`, qui refuse toujours un scénario de la console).
+`delete_scenario` n'est plus annoncé idempotent (décidé ici, tenu par `tests/mcp-serveur.test.ts`) : pour un scénario de la
+console, chaque appel prépare un oui de plus, comme `delete_widget` et `delete_agent`. La parité passe les deux routes à
+`outil(...)`, la décision écrite à la route : RÉÉCRIRE ce que la recette ne dit pas reste à l'éditeur (`RECETTE_RESTE`, que
+les deux routes d'écriture citent toujours). Aucune migration. L'essai réel, sur la SANDBOX : un scénario de la console qui
+porte un « Aller à » et deux branches qui se rejoignent, relu par `get_scenario` (la vue comparée à l'éditeur, bloc par
+bloc ; ses départs comparés à ce qui le lance dans la console) ; puis `delete_scenario` sur un scénario de la console
+qu'une automation vise (refusé, avec la phrase de la console), puis, la cible de l'automation changée, avec un contact qui
+y attend, un outil d'agent qui le vise et une campagne en brouillon qui le nomme : Julien lit la page (le contact en cours,
+l'outil, le lien d'essai, le brouillon), un outil ajouté avant le clic rend le clic caduc, un nouveau bouton, le clic
+supprime ; le contact ne reçoit pas la suite, l'outil échoue (« ce scénario n’existe plus »), la campagne en brouillon n'a
+plus de scénario.
+
+Relecture de la 7g-6 (2026-12-02) : aucun rouge (la route de la console, le contrat de `/v1/scenarios`, l'isolation et le
+SQL de `retirerAutonomieVisant` mesurés identiques à la base, aucune fuite par la vue sur les 20 types de bloc) ; huit
+jaunes, tous corrigés dans le lot, chacun par un test vu rouge sur le code d'avant le correctif et vert après, et par ses
+mutations. (1) `update_scenario` en brouillon écrivait, puis rendait `scenario_not_describable` quand la recette ne disait
+pas la version publiée (Claude annonçait un échec, un nouvel essai tombait en `scenario_changed`) : `remplacerLeBrouillon`
+relit par la lecture de Claude (`enLecture`), que `/v1` n'atteint jamais (sa route ne passe pas `brouillon`). Aucune autre
+écriture de Claude ne finit par une lecture qui refuse, vérifié : `creerScenario` et `remplacerScenario` publiés rendent
+le graphe qu'ils viennent de compiler d'une recette acceptée (il se décompile par construction), `creerScenario` en
+brouillon n'a pas de version publiée, `duplicate_scenario` rend son identifiant et son nom sans relire. (2) 🔴 Un
+CHANGEMENT VOULU de la requête de production de `retirerAutonomieVisant` : `outilViseLeScenario` compare `lower(...)` des
+deux côtés, à la cible comme dans une étape d'enchaînement, parce que `z.string().uuid()` accepte un identifiant en
+majuscules, écrit tel quel, que l'outil lance très bien : un tel outil échappait à la page et gardait son autonomie. Le
+plan d'exécution, relu sur le banc PGlite avant et après, garde sa forme (pour `retirerAutonomieVisant`, les liens
+d'outils de l'espace par `atc_nom_par_consommateur_uidx`, puis chaque outil par `agent_tools_id_name_key`, le prédicat en
+filtre ; pour les outils d'`attaches`, le même balayage des outils de l'espace) : aucun index ne porte sur `binding`, seul
+le coût estimé monte un peu. (3) La garde portait le compte exact des contacts en cours, et un goutte-à-goutte qui finit
+sans cesse des parcours rendait chaque clic caduc : la demande porte le compte montré (`enCoursMontre`, par `demandeDe`),
+et le relevé du clic tient la page pour juste tant que le compte réel ne le dépasse pas ; au-dessus, le clic est caduc
+comme avant. (4) La suppression vidait en silence une campagne en brouillon, l'étage d'une campagne en brouillon (0134) et
+un brouillon de publicité (0171) : `attaches` les lit, dans l'espace seul (testé contre les brouillons d'un autre espace
+qui nomment le même scénario), la page les nomme en information, sans refus, la garde les porte, `starts` les rend
+(`drafts`). (5) Le code d'un bloc passe par `CODE_BLOC_RE` : une ancienne Fonction JS ne rend plus son source comme code.
+(6) Le carrousel se lit : chaque sortie dit sa carte et le texte de son bouton, chaque carte son numéro, son type et son
+texte, jamais un lien ni un média. (7) Les textes : `delete_scenario` ne promet « at once » qu'à un scénario de
+`create_scenario` ou de l'API, une copie de `duplicate_scenario` (origine `console`) passe au oui et sa description le dit,
+la régénération a suivi ; les phrases devenues fausses du manuel (« sans logique à eux ») et de `features.md` (« ne
+supprime que ses propres scénarios ») ont leur remplacement. (8) Le test de la liste blanche boucle sur
+`WORKFLOW_NODE_TYPES` : chaque type porte des clés marquées dans `data` et dans chaque sous-objet, aucune ne sort, et un
+type ajouté sans y être couvert fait échouer le test. Hors du lot, au backlog par la relecture : la concurrence héritée de
+la console (le contrôle et la suppression hors transaction), pour la route comme pour le oui.
+
 Pour 7g-7 (2026-12-01), la recette, premier temps (cadrage de la 7g, décision de Julien : Q1 (a)) : la recette de
 `/v1/scenarios` et des outils de scénario apprend, dans les deux sens (Claude l'écrit, un scénario de la console qui les
 porte se décrit), l'Attente (`attente` : un délai entier, 59 secondes au plus en secondes et 30 jours au plus en tout, une

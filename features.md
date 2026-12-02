@@ -3694,7 +3694,8 @@ aussi tout faire depuis la console, sans Claude Code (2026-10-22, voir la carte 
   🔴 **Par l'API, toute écriture publie aussitôt**, sans brouillon : le scénario n'écrit à personne tant qu'un envoi
   ou le répondeur ne le lance pas. Un template encore en revue chez Meta fait refuser l'appel entier.
   ⚠️ **L'API ne modifie et ne supprime que ses propres scénarios** : un scénario dessiné dans la console reste à la
-  console, sauf son brouillon (ci-dessous). Un remplacement exige l'empreinte lue, et il est refusé si quelqu'un a
+  console, sauf son brouillon (ci-dessous) ; Claude le supprime aussi, au clic d'un administrateur (2026-12-02, voir
+  « Finir depuis Claude ce qu'on y a commencé »). Un remplacement exige l'empreinte lue, et il est refusé si quelqu'un a
   changé le scénario entre-temps ; un contact en cours de parcours reprend où il était quand son étape n'a pas bougé.
   Une suppression est refusée tant qu'une automation, le répondeur, une campagne, une publicité, un widget ou un
   « Aller à » utilise le scénario, et la console applique désormais la même garde.
@@ -6790,6 +6791,24 @@ chemin pour elle. Chacun devient un outil, qui appelle la fonction du bouton de 
   `simulate_scenario` joue la condition sur le contact fictif ; il ne joue jamais l'agent, le nomme, et suit la sortie
   qu'on lui dit (`sortie_agent`) ; après un transfert à un humain, il dit l'équipe. « Aller à », les branches qui se
   rejoignent et le carrousel restent à l'éditeur.
+- **Lire tout scénario, et supprimer un scénario de la console, depuis Claude** (2026-12-02, formule Pro et au-delà, comme
+  le Builder ; lot 1 du CSM virtuel, B10, livraison 7g-6) : Claude relit n'importe quel scénario (`get_scenario`). Ce
+  qu'une recette ne sait pas dire (un « Aller à », des branches qui se rejoignent, un carrousel, le fichier attendu d'une
+  question, l'affectation à un membre, une condition sur le consentement, un message RCS, l'envoi au MBA...) se lit quand
+  même, bloc par bloc : ce que fait chaque bloc, et où mène chacune de ses sorties (pour un carrousel, la carte et le
+  bouton) ; le réécrire reste à l'éditeur de la console, et Claude le dit. Il dit aussi ce qui lance le scénario : ses
+  départs tels que le Builder les montre, ce qui l'utilise (automations, campagnes programmées, bulles, publicités, liens
+  de chaîne, répondeur, « Aller à » d'autres scénarios), les outils d'agent qui le visent, son lien d'essai, le nombre de
+  contacts en cours dedans, et les brouillons qui le nomment (campagnes en brouillon, brouillons de publicité). Un
+  scénario fait dans la console, ou une copie faite par Claude, se supprime depuis Claude au clic d'un administrateur
+  (`delete_scenario`), par la même suppression que la liste des scénarios : la page dit ce que la suppression coupe (les
+  contacts en cours, qui en sortent ; les outils d'agent qui ne pourront plus le lancer ; son lien d'essai ; une
+  application qui le lance par son code ou son nom ; les brouillons qui le nomment et le perdent, que la console ne
+  retient pas) et qu'elle ne se rattrape pas. Un scénario qu'une automation, une campagne programmée, une bulle, une
+  publicité, un lien de chaîne, un « Aller à » ou le répondeur utilise encore est refusé, avec la phrase de la console. Si
+  ce que la page montre s'est étoffé avant le clic (un outil qui le vise, un brouillon, un contact de plus en cours), le
+  clic ne supprime rien et Claude prépare un nouveau bouton ; un contact sorti entre-temps ne l'empêche pas. Un scénario
+  créé par Claude (`create_scenario`) ou par l'API se supprime directement, comme avant.
 - **La médiathèque depuis Claude** (2026-12-01, formule Pro et au-delà, comme l'écran Paramètres > Médias) : ses fichiers,
   l'adresse publique d'une image et le stockage utilisé (`list_media`) ; un fichier déposé par son adresse publique, avec
   les contrôles de l'écran (`add_media`) ; un fichier qui ne sert plus, retiré (`delete_media`, refusé tant qu'un

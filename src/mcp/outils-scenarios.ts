@@ -2,8 +2,8 @@ import { ficheOutilMcp } from '../../web/lib/partage/catalogue-mcp';
 import {
   MAX_REPONSES_RAPIDES, MAX_TEXTE_REPONSE_RAPIDE, TEXTE_MAX_AVEC_FICHIER_OU_BOUTON, TEXTE_MAX_SIMPLE,
 } from '../../web/lib/partage/message-rapide';
-import type { AnnotationsMcp, OutilMcp, ProprieteEntree } from './outils';
-import { RefusOutil, entierBorne, limiteEntiere, refusDuCoeur, texteObligatoire } from './saisie';
+import type { AnnotationsMcp, DepsMcp, OutilMcp, ProprieteEntree } from './outils';
+import { RefusOutil, entierBorne, limiteEntiere, refusDuCoeur, texteObligatoire, valeurOuRefus as issueOuRefus } from './saisie';
 import { ENTREE_PERIODE, lirePeriode, listeDuFiltre } from './outils-chiffres';
 import { CODE_ERREUR_MAX, LISTE_FILTRE_MAX, contactsDuCode } from '../http/stats';
 import { estUuid } from '../http/scope';
@@ -14,7 +14,11 @@ import { PARCOURS_MAX, PASSAGES_MAX, type LecteurDeroule } from '../workflow/der
 import type { PgErreursLivraisonStore } from '../ops/erreurs-livraison.pg';
 import { waIdOf } from '../crm/identity';
 import { e164DepuisSaisie } from '../crm/phone';
-import { LOURDE, ecriture, signataire } from './outils-agent';
+import { LOURDE, ecriture, personneRequise, signataire } from './outils-agent';
+import { proposer } from '../mise-en-ligne/mise-en-ligne';
+import { boutonDuOui } from './outils-mise-en-ligne';
+import { departsDe } from '../http/workflows';
+import type { PgWorkflowStore } from '../workflow/store.pg';
 import { preparerEnvoiIndividuel } from './outils-modeles';
 import { VALEUR_ACCEPTEE } from '../api/modele-envoi';
 import { MAX_NODES } from '../workflow/graph';
@@ -32,7 +36,7 @@ import {
   PAYS_CONDITION_MAX, SORTIES_AGENT_MAX,
 } from '../workflow/recette';
 import {
-  creerScenario, lireScenario, remplacerScenario, supprimerScenario, type DepsScenariosApi, type ResultatScenario,
+  creerScenario, lireScenarioEnLecture, remplacerScenario, supprimerScenario, type DepsScenariosApi, type ResultatScenario,
 } from '../workflow/scenarios-api';
 // L'autonomie des outils d'agent qui visent un scénario publié par Claude (B10, livraison 7g-3, relecture).
 import { autonomieApresPublication } from './outil-d-agent';
@@ -57,6 +61,36 @@ export interface DepsScenariosMcp {
    * celui de la seule application WhatsApp Business, dont la filière ne lit pas les mots de test (relecture du lot F).
    */
   numeroAffiche(tenantId: string): Promise<string | null>;
+  /**
+   * Ce qui tient encore à un scénario sans retenir sa suppression (B10, livraison 7g-6) : ses contacts en cours, les outils
+   * d'agent qui le visent, son lien d'essai, que `get_scenario` rend avec ses départs (`PgWorkflowStore`, passé entier).
+   */
+  attachesDesScenarios: Pick<PgWorkflowStore, 'attaches'>;
+}
+
+/**
+ * Ce qui lance un scénario du Builder, ou tient encore à lui (B10, livraison 7g-6), lu par les MÊMES fonctions que la
+ * console, sur son MÊME câblage (`editeurScenarios`) : ses départs tels que le Builder les montre (`departsDe`), ce qui le
+ * vise tel que le refus de sa suppression le nomme (`utilisationsDuScenario`), puis ce que `UTILISATIONS` ne compte pas
+ * (`attaches`). En clés anglaises ; les phrases de la console restent les siennes.
+ */
+async function ceQuiLeLance(deps: DepsMcp, tenantId: string, id: string): Promise<Record<string, unknown>> {
+  const scenarios = deps.editeurScenarios.scenarios;
+  const [departs, utilise, attaches] = await Promise.all([
+    // `lireScenarioEnLecture` ne lit que le Builder : son rayon est `general`.
+    departsDe(scenarios, tenantId, { id, rayon: 'general' }),
+    scenarios.utilisationsDuScenario(tenantId, id),
+    deps.attachesDesScenarios.attaches(tenantId, id),
+  ]);
+  return {
+    windows: departs.map((d) => ({ block: d.noeudId, window: d.fenetre === 'ouverte' ? 'open' : 'closed', by: d.raison === '' ? null : d.raison })),
+    used_by: utilise,
+    agent_tools: attaches.outilsDAgent.map((o) => ({ tool: o.outil, agent: o.agent, meta_agent: o.meta })),
+    test_link: attaches.lienDEssai,
+    contacts_in_progress: attaches.parcoursEnCours,
+    // Les brouillons qui le nomment, que sa suppression viderait sans que la console les retienne (relecture de la 7g-6).
+    drafts: { campaigns: attaches.brouillons.campagnes, ads: attaches.brouillons.publicites },
+  };
 }
 
 /**
@@ -315,16 +349,31 @@ export const OUTILS_SCENARIOS: OutilMcp[] = [
   {
     ...ficheOutilMcp('get_scenario'),
     fonction: 'scenarios',
-    description: 'Reads a scenario as a recipe, with its empreinte, needed by update_scenario: publie (it has a published '
-      + 'version), recette and empreinte of the published version (null for a scenario that only exists as a draft), '
-      + 'and brouillon, the draft waiting to be published, with its own recette and empreinte (null without draft; '
-      + 'brouillonNonDecrit: a draft from the console that a recipe cannot say). A published scenario edited in the console '
-      + 'beyond what a recipe can say is refused: only the console edits it. A recipe read here can still be refused by '
-      + 'update_scenario when nothing would leave at launch, e.g. one that begins with an attente (a console automation may).',
+    description: 'Reads ANY scenario of the Builder. As a recipe, with its empreinte, needed by update_scenario: publie (it '
+      + 'has a published version), recette and empreinte of the published version (null for a scenario that only exists as '
+      + 'a draft, or whose published version a recipe cannot say), and brouillon, the draft waiting to be published, with '
+      + 'its own recette and empreinte (null without draft; brouillonNonDecrit: a draft from the console that a recipe '
+      + 'cannot say). What a recipe cannot say (a "Go to" step, branches that join, a carousel, a file awaited by a '
+      + 'question, an assignment to a member, a condition on consent, RCS, sending to Meta\'s agent...) is read anyway, as a '
+      + 'read-only view: graph (the published version) and draft_graph (the draft), null when a recipe says them. Each '
+      + 'holds not_describable (why; only the console editor rewrites it, update_scenario cannot), entry (the id of the '
+      + 'first block) and blocks: id, code (nod_), type, name, summary (its line in the console), content (what it does) '
+      + 'and outputs (output: the exit as the editor stores it, next for the plain exit; label: the text of a button, a '
+      + 'menu line, a Condition family or an agent output, when known; to: the id of the block it leads to). starts: what '
+      + 'launches it or still holds to it, read as the console reads it: windows (the starts the Builder shows: block, null '
+      + 'for the entry; window, open or closed there; by, what starts it, null for a message of the contact), used_by (what '
+      + 'uses it, as the console names it when it refuses to delete it: automations, scheduled campaigns, ads, widgets, chain '
+      + 'links, the default responder, Shopify automations, "Go to" steps of other scenarios), agent_tools (the AI agent '
+      + 'tools that target it, and the agent that carries each), test_link (it has a test link), contacts_in_progress '
+      + '(contacts waiting in it for an answer or a wake-up) and drafts (the draft campaigns and draft ads that name it, '
+      + 'which its deletion would leave without it). A recipe read here can still be refused by update_scenario '
+      + 'when nothing would leave at launch, e.g. one that begins with an attente (a console automation may).',
     annotations: lecture('Read a scenario'),
     entree: { type: 'object', properties: { scenario: SCENARIO }, required: ['scenario'], additionalProperties: false },
     async executer(deps, tenantId, args) {
-      return valeurOuRefus(await lireScenario(deps.scenariosApi, tenantId, texteObligatoire(args, 'scenario', 100)));
+      // Tout scénario du Builder (B10, livraison 7g-6) : ce que la recette ne dit pas se rend en vue, jamais refusé.
+      const vue = valeurOuRefus(await lireScenarioEnLecture(deps.scenariosApi, tenantId, texteObligatoire(args, 'scenario', 100)));
+      return { ...vue, starts: await ceQuiLeLance(deps, tenantId, vue.id) };
     },
   },
   {
@@ -590,7 +639,8 @@ export const OUTILS_SCENARIOS: OutilMcp[] = [
       + 'waiting on it leaves the scenario: propose_go_live says so before a draft goes live, a direct replacement does not. '
       + 'Refused (unsendable_target) when nothing would leave at launch, e.g. a recipe that begins with an attente, even one '
       + 'get_scenario read from a console automation. With brouillon, the name of a published scenario cannot change (a send '
-      + 'may target it by name). ' + PUBLIE,
+      + 'may target it by name), and the result reads the scenario back as get_scenario does: a published version that a '
+      + 'recipe cannot say comes as graph, its draft rewritten all the same. ' + PUBLIE,
     annotations: ecriture('Replace a scenario', true, false),
     entree: {
       type: 'object',
@@ -619,14 +669,33 @@ export const OUTILS_SCENARIOS: OutilMcp[] = [
   {
     ...ficheOutilMcp('delete_scenario'),
     fonction: 'scenarios',
-    description: 'Deletes a scenario created through the API or by Claude. Refused while something uses it (an automation, '
-      + 'the default responder, a scheduled campaign, an ad, a widget, a "Go to" step): the refusal names it.',
-    annotations: ecriture('Delete a scenario', true, false),
+    description: 'Deletes a scenario. One created by create_scenario or through the API is deleted at once ({ id, supprime: '
+      + 'true }). Any other (made in the console, or a copy made by duplicate_scenario, which is a console scenario) is NOT '
+      + 'deleted here: the tool prepares its deletion and returns supprime false, its summary (recapitulatif) and go_live, '
+      + 'the button of its yes: the link of the console page where an administrator clicks it (Claude cannot), after reading '
+      + 'what the deletion cuts (the contacts in progress in it, the AI agent tools that target it, its test link, the draft '
+      + 'campaigns and draft ads that name it, an application that starts it by its code or name). Show the summary, then '
+      + 'give the link; get_go_live with go_live_id then tells what was done. Either way it is refused, the refusal naming '
+      + 'it, while something uses it (an automation, a scheduled campaign, an ad, a widget, a chain link, the default '
+      + 'responder, a "Go to" step of another scenario), and the click does nothing if what was shown has changed since (a '
+      + 'tool that targets it, a draft that names it, one more contact in progress). It cannot be undone: a scenario made '
+      + 'again has another code. get_scenario tells beforehand what starts it.',
+    // Un scénario de la console : chaque appel prépare un nouveau oui, rien ne part avant le clic (pas idempotente).
+    annotations: ecriture('Delete a scenario', false, false),
     entree: { type: 'object', properties: { scenario: SCENARIO }, required: ['scenario'], additionalProperties: false },
     ecran: () => LISTES.scenarios,
     async executer(deps, tenantId, args, personne) {
-      const auteur = { userId: signataire(personne), acces: null };
-      return valeurOuRefus(await supprimerScenario(deps.scenariosApi, tenantId, texteObligatoire(args, 'scenario', 100), 'mcp', auteur));
+      const p = personneRequise(personne);
+      const ref = texteObligatoire(args, 'scenario', 100);
+      // 🔴 Un scénario fait dans la console part au OUI d'un admin (B10, livraison 7g-6, décision de la 7g), par la
+      // suppression de la console : `supprimerScenario` le refuse toujours, l'API ne le supprime jamais. La marque
+      // d'origine ne se pose qu'à la création : elle ne change pas entre cette lecture et le clic.
+      const ligne = await deps.scenariosApi.scenarios.lireParApi(tenantId, ref);
+      if (ligne?.origine === 'console') {
+        const oui = issueOuRefus(await proposer(deps.misesEnLigne, tenantId, p, [{ type: 'suppression_scenario', scenario: ligne.id }]));
+        return { id: ligne.id, supprime: false, recapitulatif: oui.recapitulatif, go_live: boutonDuOui(oui) };
+      }
+      return valeurOuRefus(await supprimerScenario(deps.scenariosApi, tenantId, ref, 'mcp', { userId: p.userId, acces: null }));
     },
   },
   /*

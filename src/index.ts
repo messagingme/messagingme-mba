@@ -2441,6 +2441,9 @@ async function main(): Promise<void> {
         antiRebondParDefautS: config.AUTOMATION_COOLDOWN_SECONDS,
         plafondParHeure: config.AUTOMATION_MAX_FIRES_PER_HOUR,
       },
+      // La suppression d'un scénario de la console (B10, livraison 7g-6) : le MÊME câblage que les routes de l'éditeur, et
+      // le dépôt du Builder, passé entier, pour ce qu'elle coupe.
+      suppressionScenario: { route: depsEditeurScenarios, attaches: workflowStore },
       // La suppression d'une bulle (B10, livraison 7e-2) : la MÊME gestion que l'écran Widgets et ses outils.
       widgets: widgetsDeLaConsole.gestion,
     },
@@ -4538,6 +4541,8 @@ async function main(): Promise<void> {
         deroule: new PgDeroule(pool),
         erreurs: erreursLivraison,
         liensDeTest: workflowStore,
+        // Ce qui tient encore à un scénario, que `get_scenario` rend avec ses départs (B10, livraison 7g-6) : le MÊME dépôt.
+        attachesDesScenarios: workflowStore,
         // Le numéro de Meta, comme le lien de test de la console (jamais celui de la seule application).
         numeroAffiche: async (tenant) => (await phoneStatusStore.getPhoneNumber(tenant))?.displayPhoneNumber ?? null,
         // Les prérequis d'une mise en service (lot 1 du CSM virtuel, B7) : les services et les dépendances de la console.

@@ -75,6 +75,9 @@ const SANS_FILTRE = [
   'annulerProgrammation',
   // Lot 5 : le ménage des templates de bloc relit si un graphe de l'espace, TOUS rayons, nomme encore un template.
   'nommeLeModele',
+  // B10, livraison 7g-6 : ce qui tient encore à un scénario désigné par son identifiant (ses parcours, les outils qui le
+  // visent, son jeton d'essai), comme `utilisationsDuScenario` ; ses appelants ne lui passent qu'un scénario du Builder.
+  'attaches',
 ];
 
 describe('🔴 le magasin de scénarios ne liste que le rayon demandé', () => {

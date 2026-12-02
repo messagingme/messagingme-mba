@@ -992,10 +992,11 @@ describe('serveur MCP : cohérence du catalogue', () => {
       update_template: [true, false, true],
       delete_template: [true, true, true],
       // Les scénarios par leur recette (2026-11-02) : un scénario de plus à chaque création ; remplacer par la même recette
-      // ou supprimer deux fois ne change rien de plus ; rien ne part chez un tiers (la publication n'écrit à personne).
+      // ne change rien de plus ; rien ne part chez un tiers (la publication n'écrit à personne). Supprimer un scénario fait
+      // dans la console prépare un oui de plus à chaque appel (B10, livraison 7g-6), comme `delete_widget` et `delete_agent`.
       create_scenario: [true, false, false],
       update_scenario: [true, true, false],
-      delete_scenario: [true, true, false],
+      delete_scenario: [true, false, false],
       // Au oui depuis B8 (2026-11-26) : chaque appel prépare un bouton de plus, et rien ne part avant le clic d'un admin.
       send_scenario_to_contact: [true, false, false],
       // Le oui de mise en ligne (CSM, B2) : chaque appel prépare une mise en ligne de plus ; rien ne part chez un tiers

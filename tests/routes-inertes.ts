@@ -1,5 +1,6 @@
 import type { AuditSink } from '../src/audit/journal';
 import type { DepsEnvoisAuOui } from '../src/mise-en-ligne/envois';
+import type { PgWorkflowStore } from '../src/workflow/store.pg';
 import { SEUILS_DEFAUT } from '../src/ops/seuils';
 import { ventilationVide } from '../src/agent/natures-credit';
 import type { AccountRouteDeps } from '../src/http/account';
@@ -635,6 +636,11 @@ export const mcpEtiquettesInertes: Pick<DepsMcp, 'etiquettes'> = {
 /** Le journal d'audit du MCP (B0c) : muet, pour les montages qui ne l'observent pas. */
 export const mcpJournalMuet: Pick<DepsMcp, 'journal'> = { journal: journalMuet };
 
+/** Ce qui tient encore à un scénario (B10, livraison 7g-6), pour les montages qui n'en parlent pas : rien. */
+export const attachesInertes: Pick<PgWorkflowStore, 'attaches'> = {
+  attaches: async () => ({ parcoursEnCours: 0, outilsDAgent: [], lienDEssai: false, brouillons: { campagnes: [], publicites: [] } }),
+};
+
 /**
  * Les envois au oui (CSM, B8), pour les montages qui n'en parlent pas : toute lecture et toute écriture lèvent. Leurs
  * tests montent leurs propres faux (`tests/mise-en-ligne-envois.test.ts`).
@@ -716,6 +722,8 @@ export const envoisAuOuiInertes: DepsEnvoisAuOui = {
     route: automationsInertes('envois.automations'), scenario: async () => null, champs: async () => [],
     antiRebondParDefautS: 3600, plafondParHeure: 200,
   },
+  // Les scénarios faits dans la console (B10, livraison 7g-6).
+  suppressionScenario: { route: editeurScenariosInerte('envois.suppressionScenario'), attaches: attachesInertes },
   // Les bulles (B10, livraison 7e-2).
   widgets: {
     widgets: {
@@ -788,11 +796,13 @@ offres: offresToutOuvert,
  * Le déroulé d'un contact, les deux journaux d'erreurs et le lien de test (lot 1 du CSM virtuel, B6b) : inertes. Leurs
  * outils ont leurs tests dans `tests/mcp-outils-scenarios.test.ts`, le déroulé en base dans son test d'intégration.
  */
-export const mcpDerouleInerte: Pick<DepsMcp, 'deroule' | 'erreurs' | 'liensDeTest' | 'numeroAffiche'> = {
+export const mcpDerouleInerte: Pick<DepsMcp, 'deroule' | 'erreurs' | 'liensDeTest' | 'numeroAffiche' | 'attachesDesScenarios'> = {
   deroule: { lire: async () => ({ parcours: [], passages: [] }) },
   erreurs: { lister: async () => [], listerEchecsSysteme: async () => [] },
   liensDeTest: { ensureTestToken: neDevraitPasEtreAppelee('liensDeTest.ensureTestToken') },
   numeroAffiche: async () => null,
+  // Ce qui tient encore à un scénario (B10, livraison 7g-6) : rien.
+  attachesDesScenarios: attachesInertes,
 };
 
 /**

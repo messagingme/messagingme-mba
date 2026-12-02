@@ -61,6 +61,8 @@ const FILTREES: Record<string, (s: PgWorkflowStore) => Promise<unknown>> = {
   annulerProgrammation: (s) => s.annulerProgrammation('w1', 't1', null),
   // Lot 5 : le ménage des templates de bloc relit si un graphe de l'espace nomme encore un template.
   nommeLeModele: (s) => s.nommeLeModele('t1', 'modele'),
+  // B10, livraison 7g-6 : ce qui tient encore à un scénario (son jeton d'essai se lit sur sa ligne, jamais la ligne système).
+  attaches: (s) => s.attaches('t1', 'w1'),
 };
 
 /**

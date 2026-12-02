@@ -9,7 +9,7 @@ import { collectNodes } from '../workflow/node-list';
 import { newTestToken, waMeTestLink } from '../workflow/test-token';
 import { grapheEditable, WorkflowUtiliseParLienChaine } from '../workflow/store.pg';
 import { makeJournal, type AuditSink } from '../audit/journal';
-import { corpsDuRefus, refus, type Issue } from '../lib/issue';
+import { corpsDuRefus, refus, type Issue, type Refus } from '../lib/issue';
 import { espaceVerifie, nonEmpty, estUuid } from './scope';
 import { executerFonctionJs } from '../workflow/fonction-js';
 import { sautsDeLaCopie } from '../workflow/aller-a';
@@ -19,7 +19,7 @@ import {
 } from '../workflow/modeles-de-bloc';
 import { tagsInGraph } from '../workflow/tags-du-graphe';
 import { RAYONS, type Rayon } from '../workflow/rayon';
-import { departsDuScenario, type Lanceur } from '../../web/lib/partage/fenetre-scenario';
+import { departsDuScenario, type Depart, type Lanceur } from '../../web/lib/partage/fenetre-scenario';
 import { blocVerrouille, refusSelonLeVerrou } from '../shopify/premier-bloc';
 
 /**
@@ -183,6 +183,64 @@ export async function annulerPublicationProgrammee(
 }
 
 /**
+ * Les départs d'un scénario tels que le Builder les montre (menu « Scénario », lot 2) : la route de l'éditeur et
+ * `get_scenario` (B10, livraison 7g-6) les lisent ici. Le dépôt est appelé sur son objet, jamais détaché.
+ */
+export async function departsDe(
+  scenarios: Pick<ScenariosDep, 'lanceursDuScenario'>, tenant: string, wf: { id: string; rayon: Rayon },
+): Promise<Depart[]> {
+  return departsDuScenario(wf.rayon, await scenarios.lanceursDuScenario(tenant, wf.id));
+}
+
+/**
+ * Ce qui retient la suppression d'un scénario, avec la phrase de la console, ou `null` : une publicité vivante qui
+ * l'utilise, puis tout ce qui le vise encore (`utilisationsDuScenario`). La route et le oui de `delete_scenario` (B10,
+ * livraison 7g-6) refusent par elle, avant de rien supprimer : la même phrase des deux côtés.
+ *
+ * 🔴 Le refus se pose avant la suppression : la clé étrangère des publicités est en `on delete set null`, et placé après,
+ * ce contrôle regarderait une publicité qui a déjà perdu son scénario.
+ */
+export async function refusDeSuppression(
+  deps: Pick<WorkflowRouteDeps, 'scenarios' | 'publicites'>, tenant: string, id: string,
+): Promise<Refus | null> {
+  const pubs = await deps.publicites.publicitesQuiUtilisent(tenant, id);
+  if (pubs.length > 0) {
+    return refus(
+      409,
+      `ce scénario répond aux prospects de ${pubs.length > 1 ? 'ces publicités' : 'cette publicité'} : ${pubs.slice(0, 3).join(', ')}${pubs.length > 3 ? '…' : ''}. Changez leur destination, ou supprimez-les, puis réessayez.`,
+      { code: 'utilise_par_publicite' },
+    );
+  }
+  // La même garde que l'API (`supprimerParApi`) : une automation partait en cascade, un widget ou le répondeur
+  // perdaient leur scénario sans bruit.
+  const utilise = await deps.scenarios.utilisationsDuScenario(tenant, id);
+  if (utilise.length > 0) {
+    return refus(409, `ce scénario sert encore : ${utilise.slice(0, 5).join(', ')}${utilise.length > 5 ? '…' : ''}. Retirez-le d’abord de là, puis réessayez.`, { code: 'scenario_in_use' });
+  }
+  return null;
+}
+
+/**
+ * Supprimer un scénario, comme le bouton de la console : la route et le oui de `delete_scenario` (B10, livraison 7g-6)
+ * passent par ici. Ce qui le retient (`refusDeSuppression`), puis la suppression.
+ */
+export async function supprimerScenarioDeLaConsole(
+  deps: Pick<WorkflowRouteDeps, 'scenarios' | 'publicites'>, tenant: string, id: string,
+): Promise<Issue<true>> {
+  if (!estUuid(id)) return refus(404, WORKFLOW_INCONNU);
+  const retenue = await refusDeSuppression(deps, tenant, id);
+  if (retenue !== null) return retenue;
+  try {
+    return (await deps.scenarios.remove(id, tenant)) ? { ok: true, valeur: true } : refus(404, WORKFLOW_INCONNU);
+  } catch (err) {
+    // `channelsme_links.workflow_id` est en `on delete restrict` : sans cette traduction, la violation 23503
+    // sortirait en 500, sans dire qu'un lien de chaîne bloque.
+    if (err instanceof WorkflowUtiliseParLienChaine) return refus(409, 'ce scénario est utilisé par un lien de chaîne WhatsApp : éteins le lien, puis réessaie');
+    throw err;
+  }
+}
+
+/**
  * Les scénarios des trois rayons, chacun avec son rayon, rayon par rayon (`?rayons=tous`) : la route et l'outil MCP
  * `list_scenarios` (B10, livraison 8b) passent par ici. Le dépôt est appelé sur son objet, jamais détaché.
  */
@@ -283,7 +341,7 @@ export function registerWorkflows(app: FastifyInstance, deps: WorkflowRouteDeps,
     if (!wf) return reply.code(404).send({ error: 'workflow inconnu' });
     // Les départs du scénario (menu « Scénario », lot 2) : la console en tire ses avertissements de fenêtre, sans jamais
     // refuser (décision 16). Une console plus ancienne ignore le champ.
-    const departs = departsDuScenario(wf.rayon, await deps.scenarios.lanceursDuScenario(tenant, id));
+    const departs = await departsDe(deps.scenarios, tenant, wf);
     return reply.code(200).send({ workflow: wf, departs });
   });
 
@@ -397,42 +455,14 @@ export function registerWorkflows(app: FastifyInstance, deps: WorkflowRouteDeps,
     return reply.code(204).send();
   });
 
+  // La suppression de la console, partagée avec le oui de `delete_scenario` (B10, livraison 7g-6) : les mêmes refus, les
+  // mêmes phrases, les mêmes statuts.
   app.delete('/tenants/:tenantId/workflows/:id', opts, async (req, reply) => {
     const tenant = espaceVerifie(req);
     const { id } = req.params as { id: string };
-    if (!estUuid(id)) return reply.code(404).send({ error: 'workflow inconnu' });
-    /**
-     * 🔴 Le refus se pose avant la suppression : la clé étrangère des publicités est en `on delete set null`, et
-     * placé après, ce contrôle regarderait une publicité qui a déjà perdu son scénario.
-     */
-    const pubs = await deps.publicites.publicitesQuiUtilisent(tenant, id);
-    if (pubs.length > 0) {
-      return reply.code(409).send({
-        error: `ce scénario répond aux prospects de ${pubs.length > 1 ? 'ces publicités' : 'cette publicité'} : ${pubs.slice(0, 3).join(', ')}${pubs.length > 3 ? '…' : ''}. Changez leur destination, ou supprimez-les, puis réessayez.`,
-        code: 'utilise_par_publicite',
-      });
-    }
-    // La même garde que l'API (`supprimerParApi`) : une automation partait en cascade, un widget ou le répondeur
-    // perdaient leur scénario sans bruit.
-    const utilise = await deps.scenarios.utilisationsDuScenario(tenant, id);
-    if (utilise.length > 0) {
-      return reply.code(409).send({
-        error: `ce scénario sert encore : ${utilise.slice(0, 5).join(', ')}${utilise.length > 5 ? '…' : ''}. Retirez-le d’abord de là, puis réessayez.`,
-        code: 'scenario_in_use',
-      });
-    }
-    try {
-      const ok = await deps.scenarios.remove(id, tenant);
-      if (!ok) return reply.code(404).send({ error: 'workflow inconnu' });
-      return reply.code(200).send({ ok: true });
-    } catch (err) {
-      // `channelsme_links.workflow_id` est en `on delete restrict` : sans cette traduction, la violation 23503
-      // sortirait en 500, sans dire qu'un lien de chaîne bloque.
-      if (err instanceof WorkflowUtiliseParLienChaine) {
-        return reply.code(409).send({ error: 'ce scénario est utilisé par un lien de chaîne WhatsApp : éteins le lien, puis réessaie' });
-      }
-      throw err;
-    }
+    const r = await supprimerScenarioDeLaConsole(deps, tenant, id);
+    if (!r.ok) return reply.code(r.statut).send(corpsDuRefus(r));
+    return reply.code(200).send({ ok: true });
   });
 
   /**

@@ -7,6 +7,7 @@ import { estRayon, type Rayon } from './rayon';
 import { AUTOMATION_TRIGGER_KINDS, type AutomationTriggerKind } from '../../web/lib/partage/automations';
 import type { Lanceur } from '../../web/lib/partage/fenetre-scenario';
 import { NOM_DU_SCENARIO } from '../shopify/lignes';
+import { outilViseLeScenario } from '../agent/outil-vise-scenario';
 
 /**
  * Par quoi ce scénario ouvre, quand il peut ouvrir une campagne. `null` = il ne le peut pas.
@@ -196,6 +197,27 @@ export interface MajScenario {
  */
 /** Une ligne lue par l'API des scénarios : la marque d'origine en plus (migration 0267), hors de `COLS` à dessein. */
 export type LigneApi = WorkflowRow & { origine: 'console' | 'api' };
+
+/**
+ * Un outil d'agent qui vise un scénario (`outilViseLeScenario`) : son nom, et qui le porte, l'agent IA par son libellé
+ * (`agent`) ou l'agent de Meta (`meta`) ; ni l'un ni l'autre pour un outil de la bibliothèque que personne ne porte.
+ */
+export interface OutilQuiVise { outil: string; agent: string | null; meta: boolean }
+
+/**
+ * Ce qui tient encore à un scénario sans que sa suppression soit refusée (`UTILISATIONS` ne le compte pas, B10, livraison
+ * 7g-6) : les contacts en cours dans son parcours (attente d'une réponse ou d'un réveil, que la cascade de
+ * `workflow_runs` effacerait), les outils d'agent qui le visent (rien ne les rattache en base : ils viseraient un scénario
+ * absent), son lien d'essai (son jeton meurt avec la ligne), et les brouillons qui le nomment (relecture de la 7g-6) : une
+ * campagne en brouillon, par son ouverture ou un de ses étages, et un brouillon de publicité, que la suppression vide en
+ * silence (`on delete set null`, 0024, 0134, 0171) et que la console ne retient pas. Par leur nom, triés.
+ */
+export interface AttachesDuScenario {
+  parcoursEnCours: number;
+  outilsDAgent: OutilQuiVise[];
+  lienDEssai: boolean;
+  brouillons: { campagnes: string[]; publicites: string[] };
+}
 
 /**
  * Ce qui utilise un scénario, en phrases lisibles : un refus de suppression les cite. Toutes les tables qui le visent
@@ -792,6 +814,45 @@ export class PgWorkflowStore {
   async utilisationsDuScenario(tenantId: string, id: string, q: Pick<Pool, 'query'> = this.pool): Promise<string[]> {
     const r = await q.query<{ u: string }>(UTILISATIONS, [tenantId, id]);
     return r.rows.map((x) => x.u);
+  }
+
+  /**
+   * Ce qui tient encore à ce scénario sans retenir sa suppression (`AttachesDuScenario`, B10, livraison 7g-6), en une
+   * lecture : `get_scenario` le rend avec ses départs, et la page du oui de sa suppression le dit. `$2` et `$3` portent le
+   * même identifiant, en uuid pour les colonnes et en texte pour les cibles jsonb des outils. Les outils dans un ordre
+   * stable (nom, puis porteur), comme les brouillons (nom, puis identifiant) : la garde du oui les compare tels quels.
+   * 🔴 Chaque table lue est filtrée par l'espace (`$1`), une campagne par la sienne pour ses étages.
+   */
+  async attaches(tenantId: string, id: string): Promise<AttachesDuScenario> {
+    const r = await this.pool.query<{
+      en_cours: number | null; lien: boolean | null; outils: Array<{ outil: string; agent: string | null; meta: boolean | null }>;
+      campagnes: string[] | null; publicites: string[] | null;
+    }>(
+      `select (select count(*)::int from workflow_runs r
+                where r.tenant_id = $1 and r.workflow_id = $2::uuid and r.status in ('waiting', 'sleeping')) as en_cours,
+              (select w.test_token is not null from workflows w where w.id = $2::uuid and w.tenant_id = $1 and w.${PUBLIC}) as lien,
+              coalesce((select jsonb_agg(jsonb_build_object('outil', t.name, 'agent', g.label, 'meta', c.consommateur like 'mba:%')
+                                         order by t.name, c.consommateur)
+                          from agent_tools t
+                          left join agent_tool_consommateurs c on c.tenant_id = $1 and c.tool_id = t.id
+                          left join agents g on g.tenant_id = $1 and 'agent:' || g.id = c.consommateur
+                         where t.tenant_id = $1 and t.origin = 'mba' and ${outilViseLeScenario('t', '$3')}), '[]'::jsonb) as outils,
+              coalesce((select jsonb_agg(c.name order by c.name, c.id) from campaigns c
+                         where c.tenant_id = $1 and c.status = 'draft'
+                           and (c.workflow_id = $2::uuid
+                                or exists (select 1 from campaign_etages e where e.campaign_id = c.id and e.workflow_id = $2::uuid))),
+                       '[]'::jsonb) as campagnes,
+              coalesce((select jsonb_agg(p.nom order by p.nom, p.id) from pubs_brouillons p
+                         where p.tenant_id = $1 and p.workflow_id = $2::uuid), '[]'::jsonb) as publicites`,
+      [tenantId, id, id],
+    );
+    const l = r.rows[0];
+    return {
+      parcoursEnCours: l?.en_cours ?? 0,
+      outilsDAgent: (l?.outils ?? []).map((o) => ({ outil: o.outil, agent: o.agent ?? null, meta: o.meta === true })),
+      lienDEssai: l?.lien === true,
+      brouillons: { campagnes: l?.campagnes ?? [], publicites: l?.publicites ?? [] },
+    };
   }
 
   /** Supprime un scénario de l'API qui ne sert plus, sous le verrou de sa ligne. */

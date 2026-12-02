@@ -18,6 +18,7 @@ import {
 } from '../web/lib/partage/message-rapide';
 import { BOITE, MODELE_EMAIL, TENANT, depsScenarios, recette } from './aide/scenarios-api';
 import { SCENARIO_ID, monterOuiIndividuel } from './aide/oui-individuel';
+import { attachesInertes } from './routes-inertes';
 
 /**
  * LES OUTILS MCP DES SCÉNARIOS : `create_scenario`, `get_scenario`, `update_scenario`, `delete_scenario`. Ils appellent le
@@ -29,8 +30,13 @@ const NOMS = ['create_scenario', 'get_scenario', 'update_scenario', 'delete_scen
 
 function monter() {
   const s = depsScenarios();
-  // Aucun outil d'agent ne vise ces scénarios : une publication n'en fait tomber aucune autonomie (relecture de la 7g-3).
-  return { ...s, deps: { scenariosApi: s.d, bibliothequeOutils: { retirerAutonomieVisant: async () => [] } } as unknown as DepsMcp };
+  // Aucun outil d'agent ne vise ces scénarios : une publication n'en fait tomber aucune autonomie (relecture de la 7g-3). Et
+  // rien ne les lance ni ne tient à eux, ce que `get_scenario` rend (7g-6, prouvé dans `tests/mcp-scenario-lecture.test.ts`).
+  const editeurScenarios = { scenarios: { lanceursDuScenario: async () => [], utilisationsDuScenario: async () => [] } };
+  return {
+    ...s,
+    deps: { scenariosApi: s.d, bibliothequeOutils: { retirerAutonomieVisant: async () => [] }, editeurScenarios, attachesDesScenarios: attachesInertes } as unknown as DepsMcp,
+  };
 }
 
 describe('les outils MCP des scénarios', () => {

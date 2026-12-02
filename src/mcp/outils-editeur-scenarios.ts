@@ -47,8 +47,8 @@ export const OUTILS_EDITEUR_SCENARIOS: OutilMcp[] = [
     description:
       'Duplicates a scenario, as the console editor does: a new scenario named after it with "(copie)", made from what its '
       + 'author sees (its draft when it has one). It is born as a DRAFT, that only its test link plays, without its emails and API calls (they run only once published). It is a '
-      + 'console scenario: update_scenario with brouillon changes its draft, propose_go_live publishes it, and only the '
-      + 'console deletes it. Returns the new scenario id and name.',
+      + 'console scenario: update_scenario with brouillon changes its draft, propose_go_live publishes it, and '
+      + 'delete_scenario deletes it only at the click of an administrator. Returns the new scenario id and name.',
     annotations: ecriture('Duplicate a scenario', false, false),
     entree: { type: 'object', properties: { scenario: SCENARIO }, required: ['scenario'], additionalProperties: false },
     ecran: (_args, r) => ECRANS.scenario(lire(r, 'id')),

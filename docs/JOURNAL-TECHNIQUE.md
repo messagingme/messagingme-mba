@@ -5,6 +5,119 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-02 : CSM virtuel, lot I (B10, livraison 7g-6) : lire tout scénario, et supprimer un scénario de la console au oui
+
+Plan : `docs/superpowers/plans/2026-11-26-csm-lot1-i-reste-du-lot.md`, livraison 7, paragraphe « Pour 7g-6 ». Le cadrage de
+la 7g et ses décisions retenues du 2026-12-01 : supprimer un scénario fait dans la console passe au oui ; « Aller à », les
+branches qui se rejoignent, le carrousel, le fichier attendu et l'affectation à un membre restent à l'éditeur. Écrite sur
+la tête d'origin `49b1e342d` (les trois temps de la recette, 7g-7 à 7g-9), dans sa propre copie, en même temps que les lots
+des écritures des contacts, des modèles et des campagnes.
+
+**La décision.** Deux routes de la parité passent à `outil(...)`. `GET /workflows/:id` : `get_scenario` lit TOUT scénario du
+Builder. Ce que la recette ne dit pas, publié (`graph`) comme brouillon (`draft_graph`), se rend en vue de lecture
+(`vueDuGraphe`) au lieu du refus `scenario_not_describable` : l'entrée, puis chaque bloc avec son identifiant, son code
+`nod_`, son type, son nom, sa ligne de la console (`summarize`), ce qu'il fait (`content`) et ses sorties, chacune avec le
+bloc où elle mène et, quand la vue sait le dire, ce qu'elle porte à l'écran (le texte d'un bouton, d'une ligne de menu, une
+famille, une sortie d'agent, la carte et le bouton d'un carrousel). `not_describable` porte la raison de la recette, qui dit
+qu'une réécriture reste à la console ; une version vue n'a ni recette ni empreinte, `update_scenario` ne la réécrit donc
+pas (il réécrit un brouillon que la recette dit, et rend la même lecture après). Pour tout scénario, `starts` dit ce qui le
+lance : ses départs tels que le Builder les montre (`windows`), ce qui l'utilise tel que le refus de sa suppression le
+nomme (`used_by`), les outils d'agent qui le visent (`agent_tools`), son lien d'essai (`test_link`), ses contacts en cours
+(`contacts_in_progress`) et les brouillons qui le nomment (`drafts`). `DELETE /workflows/:id` : `delete_scenario` supprime un
+scénario fait dans la console AU OUI d'un admin (`suppression_scenario`, seule dans sa mise en ligne, fonction `scenarios`
+comme le Builder), par la même suppression que la console ; une copie de `duplicate_scenario` (origine `console`) y passe
+aussi ; un scénario de `create_scenario` ou de l'API part directement, comme avant.
+
+**Les invariants, et ce qui les tient.** 🔴 Le contrat de `/v1/scenarios` ne change pas : son GET refuse toujours ce que la
+recette ne dit pas. La lecture de Claude (`lireScenarioEnLecture`) et celle de l'API (`vueDe`) partagent une seule
+lecture (`lectureDe`), et seule la seconde refuse ; un test relit le même scénario par les deux. 🔴 La vue est une liste
+blanche par type, en clés anglaises, lue par les MÊMES lectures que le moteur (`questionRows`, `emailRecipientsOf`,
+`famillesDeCondition`, `lignesDuBloc`, `rangementDuBloc`, `sousActions`, `parseParamHints`) : `data` ne passe jamais brut,
+ni une clause de condition (`coerceConditionGroup` la rend telle qu'enregistrée, elle est relue clé par clé), ni le lien
+d'un bouton de template, ni le lien ou le média d'une carte de carrousel, ni le source d'une ancienne Fonction JS (le code
+d'un bloc passe par `CODE_BLOC_RE`) ; un test charge chaque type de `WORKFLOW_NODE_TYPES` de clés marquées, dans `data` et
+dans chaque sous-objet, et un type ajouté sans y être couvert le fait échouer. 🔴 Ce qui le lance se lit par les
+fonctions de la console, sur son MÊME câblage (`editeurScenarios`) : `departsDe`, extrait de la route du Builder, et
+`utilisationsDuScenario`, celle du refus ; le reste en une lecture neuve, `PgWorkflowStore.attaches` (les parcours en
+attente ou endormis, les outils d'agent qui le visent, le jeton d'essai, les brouillons qui le nomment), dans l'espace du
+jeton. 🔴 Un outil qui vise un scénario n'a qu'une écriture SQL (`outilViseLeScenario`, sortie de `retirerAutonomieVisant`,
+comparée sans la casse des deux côtés) : la chute d'autonomie de la 7g-3 et ce que coupe une suppression visent les mêmes
+outils, et le test d'intégration le prouve des deux côtés, cible en majuscules comprise. 🔴 La suppression de la console
+est extraite de sa route (`refusDeSuppression`, `supprimerScenarioDeLaConsole`) : la route et le clic y passent, avec les
+mêmes refus, les mêmes statuts et les mêmes phrases (une publicité vivante, puis tout ce que nomme
+`utilisationsDuScenario`, un lien de chaîne que la base retient) ; le oui les rend à la préparation comme au clic, et un
+test compare sa phrase à celle de la console. 🔴 La garde porte tout ce que la page montre (le nom, le code, la
+publication, les contacts en cours, chaque outil et son porteur, le lien d'essai, les brouillons) : un départ ajouté entre
+la page et le clic, un brouillon de plus ou un contact de PLUS en cours rendent le clic caduc ; un contact sorti, non (la
+demande porte le compte montré, `enCoursMontre`, et la page reste juste tant que le compte réel ne le dépasse pas) ; ce
+que la console refuse depuis est refusé au clic avec sa phrase ; l'exécution rejoue le relevé, donc une reprise ne
+supprime ni un scénario changé ni un scénario retenu, et relit l'offre.
+
+**Ce qui a changé ailleurs.** La route `DELETE /workflows/:id` se réduit à `supprimerScenarioDeLaConsole` (mêmes corps de
+réponse, `corpsDuRefus`), et le `GET` lit ses départs par `departsDe`. 🔴 `retirerAutonomieVisant` lit le prédicat partagé,
+désormais comparé sans la casse : un changement VOULU de sa requête de production (relecture de la 7g-6), dont le plan
+d'exécution, relu sur le banc PGlite avant et après, garde sa forme (les liens d'outils de l'espace par
+`atc_nom_par_consommateur_uidx`, chaque outil par `agent_tools_id_name_key`, le prédicat en filtre ; aucun index ne porte
+sur `binding`). `vueDe` passe par `lectureDe`, et `remplacerLeBrouillon` relit par la lecture de Claude (`enLecture`). Le oui
+gagne sa dépendance (`DepsEnvoisAuOui.suppressionScenario` : le câblage de l'éditeur et le dépôt du Builder, passés
+entiers), le compte montré dans sa demande (`enCoursMontre`, posé par `demandeDe`) et ses deux résultats
+(`scenario_supprime`, `scenario_deja_supprime`), que la page de la console nomme. Le serveur MCP gagne
+`attachesDesScenarios` (le dépôt du Builder). `delete_scenario` n'est plus annoncé idempotent : pour un scénario de la
+console, chaque appel prépare un oui de plus, comme `delete_widget` et `delete_agent` (la table des annotations décidées
+suit) ; sa description ne promet « at once » qu'à un scénario de `create_scenario` ou de l'API, et celle de
+`duplicate_scenario` dit qu'une copie ne se supprime qu'au clic d'un admin. La parité dit, à la route, que réécrire ce que
+la recette ne dit pas reste à l'éditeur (`RECETTE_RESTE`, que les deux routes d'écriture citent toujours). Les textes de la
+console des deux outils, et ce qu'ils régénèrent (la vitrine, sa version anglaise, la doc MCP en Markdown, `llms-full`).
+
+**Décisions prises seules.** Les brouillons qui nomment le scénario (une campagne en brouillon, l'étage d'une campagne en
+brouillon, un brouillon de publicité) ne bloquent pas la suppression, comme dans la console qui ne les retient pas : leur
+lien passe à vide (`on delete set null`), et la page les nomme en information (décidé avec la relecture). La vue n'est pas
+bornée au-delà de `MAX_NODES` (200 blocs), comme la recette. Un scénario d'automation (Shopify, HubSpot) reste hors de
+portée, comme pour les autres outils de scénario.
+
+**La relecture indépendante.** Aucun rouge : la route de la console, le contrat de `/v1/scenarios`, l'isolation et le SQL de
+`retirerAutonomieVisant` mesurés identiques à la base, aucune fuite par la vue sur les 20 types de bloc. Huit jaunes,
+corrigés dans le lot, chacun par un test vu rouge sur le code d'avant le correctif et vert après : `update_scenario` en
+brouillon écrivait puis rendait un refus quand la recette ne disait pas la version publiée (aucune autre écriture de Claude
+ne finit ainsi, vérifié : les écritures publiées rendent le graphe qu'elles viennent de compiler, `creerScenario` en
+brouillon n'a pas de version publiée, `duplicate_scenario` ne relit pas) ; une cible d'outil en majuscules échappait au
+prédicat partagé (`lower(...)` des deux côtés) ; la garde portait le compte exact des contacts en cours, et un
+goutte-à-goutte rendait chaque clic caduc (une baisse passe, une hausse reste caduque) ; la suppression vidait en silence
+les brouillons qui nomment le scénario (nommés sur la page et dans `starts`, portés par la garde, lus dans l'espace seul) ;
+le code d'un bloc n'était pas filtré (`CODE_BLOC_RE`) ; le carrousel n'avait pas de libellés ; trois textes étaient faux
+(le manuel, `features.md`, la description de `delete_scenario` pour une copie) ; le test de la liste blanche ne couvrait que
+cinq types sur vingt. Au backlog par la relecture : la concurrence héritée de la console, contrôle et suppression hors
+transaction, pour la route comme pour le oui.
+
+Preuves : 71 mutations nommées (50 du lot, 21 des correctifs de la relecture), toutes rouges, chaque fichier restauré et
+son md5 vérifié, l'arbre entier (4 004 fichiers) identique avant et après (`pglite-banc/mutations-b10g6.mjs`, qui ne mute
+que lancé directement) : une par décision de la vue (liste blanche, clause, boutons, cartes de carrousel et libellés de
+leurs sorties, code d'un bloc, membre affecté, un type de bloc neuf non couvert, entrée, sorties et ce qu'elles portent,
+raison), de la lecture (le GET de l'API qui refuse toujours, les deux vues, l'offre, la réponse d'une écriture en
+brouillon), de la suppression partagée (publicité, utilisations, lien de chaîne, identifiant mal formé, la route qui passe
+par elle, les départs du Builder), du oui (l'offre, le Builder seul, le refus de la console à la préparation, chaque champ
+de la garde dont les brouillons, le compte montré au clic et à l'exécution, une baisse qui passe et une hausse qui ne passe
+pas, la comparaison à l'exécution, la suppression de la console à l'exécution, le déjà supprimé, la cause du refus, la
+page et ses brouillons, le bouton, l'offre relue à la reprise, la demande relue au clic), des outils (le oui pour la
+console, la personne, l'espace des départs, leurs champs, les brouillons de `starts`, les deux descriptions pour une
+copie), de la lecture en base sur le banc PGlite (parcours en cours, espace, outils d'un autre espace, jeton d'essai et son
+espace, le prédicat sans les étapes, chaque côté sans la casse, la chute d'autonomie sur le mauvais paramètre, les
+brouillons d'un autre espace, une campagne qui peut partir, l'étage d'une campagne) et du câblage (le oui et
+`get_scenario` sur le MÊME câblage et le MÊME dépôt). Dans la copie de travail : typecheck et lint, l'auto-attaque (2 478
+sondes, aucune trouvaille), le test d'intégration neuf sur le banc PGlite (le vrai `pg`, toutes les migrations ; 4 tests)
+et celui du catalogue des outils d'agent (vert hormis son test de concurrence, que le banc ne sait pas prouver), le plan
+d'exécution de `retirerAutonomieVisant` et des outils d'`attaches` relu sur le banc avant et après `lower(...)`, la suite
+racine entière (1 173 fichiers, 20 734 tests verts ; 7 rouges par le délai de 5 s sur une machine chargée, 1 151 s au lieu
+de 706 à la première passe, dans cinq fichiers hors du lot : rejoués seuls, `api-usage-guard`, `plafonds-partages`,
+`mcp-agent` et `http-agent-knowledge` sont verts, et `mcp-fiches-import` l'est sous un délai de 30 s, son test d'import
+étant rouge à 5 s ici même seul, comme sur la copie de la 7g-9 et sa base), celle de la console (123 fichiers, 1 423
+tests ; aucun avertissement de lint sur les fichiers du lot), et la régénération après le texte de `delete_scenario` :
+`doc:md` réécrit la doc MCP en Markdown et `llms-full`, `vitrine:cas` les deux pages Shopify (français et anglais), et
+`sdk:contrat`, `plugin:generer`, `vitrine:anglais` et `vitrine:aide` ne changent rien (le contrat de `/v1/scenarios` est
+intact). Les scripts de mesure du relecteur, rejoués sur le code corrigé : l'écriture en brouillon rend ok et le brouillon
+est écrit (un rejeu avec l'ancienne empreinte tombe en `scenario_changed`), la vue ne laisse rien fuir sur les 20 types.
+Aucune migration. L'essai réel suit le déploiement, sur la SANDBOX.
+
 ## 2026-12-02 : CSM virtuel, lot I (B10, livraison 8c-4) : les modèles et les campagnes lisent leur corps par un schéma exporté, comparé à l'outil MCP
 
 Plan : `docs/superpowers/plans/2026-11-26-csm-lot1-i-reste-du-lot.md`, livraison 8, paragraphe « Pour 8c-4 » (la décision

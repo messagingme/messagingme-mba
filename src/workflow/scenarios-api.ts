@@ -9,9 +9,10 @@ import { corpsRefusFonction, STATUT_REFUS_OFFRE } from '../offres/refus';
 import { parseGraph, type WorkflowGraph } from './graph';
 import { mintNodeCodes } from './node-codes';
 import { ouvertureApi, type OuvertureApi } from './ouverture-api';
-import { empreinteRecette, lireRecette, referencesDe, type Recette } from './recette';
+import { empreinteRecette, lireRecette, referencesDe, type Etape, type Lu, type Recette } from './recette';
 import { cleTemplateRecette, compilerRecette, decompilerGraphe, type ReferencesResolues, type TemplateResolu } from './recette-graphe';
 import type { LigneApi } from './store.pg';
+import { vueDuGraphe, type VueDuGraphe } from './vue-du-graphe';
 import { entreeDuGraphe } from '../../web/lib/partage/ouverture-scenario';
 import { SOCLE_FIELDS } from '../../web/lib/partage/champs';
 
@@ -20,7 +21,11 @@ import { SOCLE_FIELDS } from '../../web/lib/partage/champs';
  * `docs/superpowers/specs/2026-11-02-scenarios-api-design.md`). Le seul chemin : `POST|GET|PUT|DELETE /v1/scenarios`
  * et les outils `create_scenario`, `get_scenario`, `update_scenario`, `delete_scenario` appellent ces quatre fonctions et
  * n'ont aucune logique à eux. Une route et un outil qui jugeraient différemment la même recette seraient le défaut
- * corrigé par `ouvertureApi`.
+ * corrigé par `ouvertureApi`. Deux écarts voulus de Claude (B10, livraison 7g-6) : `get_scenario` lit par
+ * `lireScenarioEnLecture`, la même lecture qui rend en vue ce que la recette ne dit pas au lieu de le refuser (et
+ * `update_scenario` en brouillon, que seul Claude demande, rend cette lecture après son écriture) ; et
+ * `delete_scenario` supprime un scénario de la console au oui d'un admin, par la suppression de la console
+ * (`supprimerScenarioDeLaConsole`), jamais par `supprimerScenario`, qui le refuse toujours.
  *
  * Sans option, TOUTE ÉCRITURE PUBLIE (décision de Julien pour l'API). Avec `brouillon` (lot 1 du CSM virtuel, B4), seule
  * la version de travail s'écrit, y compris sur un scénario de la console : rien ne la lance, et la mise en ligne
@@ -119,6 +124,18 @@ export interface VueScenario {
    */
   brouillon: { recette: Recette; empreinte: string } | null;
   brouillonNonDecrit: boolean;
+}
+
+/**
+ * CE QUE CLAUDE LIT D'UN SCÉNARIO (lot 1 du CSM virtuel, B10, livraison 7g-6) : la vue de l'API, plus, EN LECTURE
+ * (`vueDuGraphe`), chaque version que la recette ne sait pas dire, au lieu du refus `scenario_not_describable` : `graph` la
+ * version publiée, `draft_graph` le brouillon ; `null` quand la recette les dit, ou qu'ils n'existent pas. Une version
+ * vue n'a ni recette ni empreinte : seule la console la réécrit. 🔴 `/v1/scenarios` ne passe pas par ici, son contrat ne
+ * change pas (son GET refuse toujours un scénario que la recette ne dit pas).
+ */
+export interface LectureDuScenario extends VueScenario {
+  graph: VueDuGraphe | null;
+  draft_graph: VueDuGraphe | null;
 }
 
 export type ResultatScenario<T> =
@@ -247,29 +264,37 @@ async function preparer(deps: DepsScenariosApi, tenantId: string, corps: unknown
   return { ok: true, valeur: { recette, graphe } };
 }
 
-/** La vue rendue à l'appelant, relue depuis les graphes enregistrés : ce qu'il lit est ce qui tourne, et ce qui attend. */
-function vueDe(l: Pick<LigneApi, 'id' | 'code' | 'name' | 'origine' | 'graph' | 'draftGraph'>): ResultatScenario<VueScenario> {
+type LigneLue = Pick<LigneApi, 'id' | 'code' | 'name' | 'origine' | 'graph' | 'draftGraph'>;
+
+/**
+ * La lecture d'une ligne : la vue de l'API, et ce que la recette relit de la version publiée (`enLigne`, `null` sans
+ * version publiée) et du brouillon (`travail`, `null` sans brouillon). Une seule lecture pour `vueDe` (l'API, qui refuse
+ * une version publiée que la recette ne dit pas) et `lireScenarioEnLecture` (Claude, qui la lit en vue, 7g-6).
+ */
+function lectureDe(l: LigneLue): { vue: VueScenario; enLigne: Lu<Etape> | null; travail: Lu<Etape> | null } {
   const publie = l.graph.nodes.length > 0;
-  let recette: Recette | null = null;
-  let empreinte: string | null = null;
-  if (publie) {
-    const entree = decompilerGraphe(l.graph);
-    if (!entree.ok) return echec(entree.code, entree.message);
-    recette = { nom: l.name, entree: entree.valeur };
-    empreinte = empreinteRecette(entree.valeur);
-  }
+  const enLigne = publie ? decompilerGraphe(l.graph) : null;
   const travail = l.draftGraph && l.draftGraph.nodes.length > 0 ? decompilerGraphe(l.draftGraph) : null;
   return {
-    ok: true,
-    valeur: {
+    vue: {
       id: l.id, code: l.code ?? '', nom: l.name, origine: l.origine, publie,
       entreeCode: publie ? ((entreeDuGraphe(l.graph)?.data.code as string | undefined) ?? null) : null,
-      recette, empreinte,
+      recette: enLigne?.ok ? { nom: l.name, entree: enLigne.valeur } : null,
+      empreinte: enLigne?.ok ? empreinteRecette(enLigne.valeur) : null,
       ouverture: publie ? ouvertureApi(l.graph).ouverture : null,
       brouillon: travail?.ok ? { recette: { nom: l.name, entree: travail.valeur }, empreinte: empreinteRecette(travail.valeur) } : null,
       brouillonNonDecrit: travail !== null && !travail.ok,
     },
+    enLigne,
+    travail,
   };
+}
+
+/** La vue rendue à l'appelant, relue depuis les graphes enregistrés : ce qu'il lit est ce qui tourne, et ce qui attend. */
+function vueDe(l: LigneLue): ResultatScenario<VueScenario> {
+  const { vue, enLigne } = lectureDe(l);
+  if (enLigne !== null && !enLigne.ok) return echec(enLigne.code, enLigne.message);
+  return { ok: true, valeur: vue };
 }
 
 export async function creerScenario(
@@ -296,6 +321,31 @@ export async function lireScenario(deps: DepsScenariosApi, tenantId: string, ref
   if (offre) return offre;
   const l = await deps.scenarios.lireParApi(tenantId, ref);
   return l ? vueDe(l) : introuvable();
+}
+
+/**
+ * La lecture de Claude d'une ligne (7g-6) : la vue de l'API, plus ce que la recette ne dit pas, en vue. `get_scenario` la
+ * rend, et le remplacement d'un brouillon aussi, après son écriture (relecture de la 7g-6 : une version publiée que la
+ * recette ne dit pas faisait refuser la réponse d'une écriture faite).
+ */
+function enLecture(l: LigneApi): LectureDuScenario {
+  const { vue, enLigne, travail } = lectureDe(l);
+  return {
+    ...vue,
+    graph: enLigne !== null && !enLigne.ok ? vueDuGraphe(l.graph, enLigne.message) : null,
+    draft_graph: travail !== null && !travail.ok && l.draftGraph ? vueDuGraphe(l.draftGraph, travail.message) : null,
+  };
+}
+
+/**
+ * Lire TOUT scénario du Builder (B10, livraison 7g-6, `get_scenario`) : par la même lecture que `lireScenario` (l'offre,
+ * la ligne, la recette), sans refuser ce que la recette ne dit pas, qui se rend en vue (`LectureDuScenario`).
+ */
+export async function lireScenarioEnLecture(deps: DepsScenariosApi, tenantId: string, ref: string): Promise<ResultatScenario<LectureDuScenario>> {
+  const offre = await horsOffre(deps, tenantId);
+  if (offre) return offre;
+  const l = await deps.scenarios.lireParApi(tenantId, ref);
+  return l ? { ok: true, valeur: enLecture(l) } : introuvable();
 }
 
 /** L'empreinte de ce qu'une ligne décrit ; `null` si elle ne se décrit plus. */
@@ -382,7 +432,10 @@ async function remplacerLeBrouillon(
   if (r !== 'ok' && 'nomPris' in r) return echec('scenario_name_taken', `un autre scénario de l’espace s’appelle déjà « ${p.valeur.recette.nom} »`, { id: r.nomPris });
   if (r !== 'ok') return r.refus;
   const apres = await deps.scenarios.lireParApi(tenantId, avant.id);
-  return apres ? vueDe(apres) : introuvable();
+  // 🔴 Le brouillon est ÉCRIT : la réponse le relit en lecture de Claude, jamais par `vueDe`, qui refuserait une version
+  // publiée que la recette ne dit pas (relecture de la 7g-6 : Claude annonçait un échec, et un nouvel essai tombait en
+  // `scenario_changed`). `/v1/scenarios` ne passe jamais `brouillon` : sa réponse ne change pas.
+  return apres ? { ok: true, valeur: enLecture(apres) } : introuvable();
 }
 
 export async function supprimerScenario(

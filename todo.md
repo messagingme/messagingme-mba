@@ -8,6 +8,14 @@ l'horloge, et si le premier appel tombe juste avant sa fin, le second arrive dan
 2026-12-01 sur `4647a2328`, une fois sur 40 runs). Le corriger en partant juste après un bord de fenêtre (ou une
 fenêtre plus longue), jamais en l'affaiblissant.
 
+## 🟡 Lire et supprimer tout scénario depuis Claude (B10, livraison 7g-6) : la relecture (2026-12-02, aucun rouge)
+
+- La suppression d'un scénario de la console contrôle ce qui l'utilise, puis supprime, hors transaction
+  (`refusDeSuppression` puis `remove`, `src/http/workflows.ts` et `src/workflow/store.pg.ts`) : une automation créée
+  entre les deux part avec la cascade, sans refus. La fenêtre est de quelques millisecondes et existe depuis la console ;
+  le oui de `delete_scenario` en hérite. Correctif : reprendre le modèle de `supprimerParApi` (verrou de la ligne,
+  `for update`, et le contrôle sur le client qui le tient), pour la route comme pour le oui.
+
 ## 🟡 Les écritures des contacts (B10, livraison 8c-3) : la relecture (2026-12-02, aucun rouge)
 
 - `.catch({})` et `.catch([])` rendent le MÊME objet à chaque refus (`saisieDeContact` dans `src/http/contacts.ts`,

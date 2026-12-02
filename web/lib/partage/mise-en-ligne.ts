@@ -15,14 +15,15 @@ export const TYPES_ACTION = ['publier', 'restaurer', 'repondeur'] as const;
  * de contacts ou un numéro de la ligne de crédit en plus ou en moins, résilier le Pro ou garder un Pro résilié, le démarrer
  * avant la fin de l'essai : la carte est débitée dès le clic), et les révocations du compte (B10, livraison 6b : une clé
  * d'API, une application autorisée et ce qu'elle a créé ; rien ne les rattrape), et le consentement de contacts posé en
- * masse (B10, livraison 7g-4 : un désabonnement en masse ne se lève plus en masse). Ils sont préparés par LEURS outils
+ * masse (B10, livraison 7g-4 : un désabonnement en masse ne se lève plus en masse), et la suppression d'un scénario fait
+ * dans la console (B10, livraison 7g-6 : ses parcours en cours s'arrêtent). Ils sont préparés par LEURS outils
  * (`prepare_campaign`, `control_campaign`, `prepare_contacts_deletion`, `set_contacts_consent`, `send_template_to_contact`,
  * `send_scenario_to_contact`, `set_optout_push`, `erase_conversation_messages`, `delete_agent`,
  * `retry_campaign_recipient`, `change_plan_quantity`, `set_pro_cancellation`, `start_pro_now`, `revoke_api_key`,
  * `revoke_authorized_app`, `invite_member`, `set_member_role`, `set_member_disabled`, `remove_member`, `set_number_link`,
  * `disconnect_number`, `update_incoming_webhook`, `delete_incoming_webhook`, `set_incoming_webhook_secret`,
  * `delete_email_account`, `update_email_template`, `delete_email_template`, `publish_whatsapp_form`,
- * `delete_whatsapp_form`, `update_automation`, `delete_widget`), jamais par
+ * `delete_whatsapp_form`, `update_automation`, `delete_scenario`, `delete_widget`), jamais par
  * `propose_go_live`, et chacun est SEUL dans sa mise en ligne.
  */
 export const TYPES_ENVOI = [
@@ -33,7 +34,7 @@ export const TYPES_ENVOI = [
   'configuration_webhook', 'suppression_webhook', 'retrait_secret_webhook',
   'suppression_boite_email', 'modification_modele_email', 'suppression_modele_email',
   'publication_formulaire', 'retrait_formulaire',
-  'configuration_automation',
+  'configuration_automation', 'suppression_scenario',
   'suppression_widget',
 ] as const;
 export type TypeAction = (typeof TYPES_ACTION)[number] | (typeof TYPES_ENVOI)[number];
@@ -117,6 +118,8 @@ export type ResultatAction =
   | { ok: true; etat: 'formulaire_publie' | 'formulaire_deja_publie' | 'formulaire_retire' | 'formulaire_deja_retire' }
   /** Une automation allumée ou changée (B10, livraison 7d) par CETTE exécution, ou déjà dans le réglage montré. */
   | { ok: true; etat: 'automation_modifiee' | 'automation_deja_modifiee' }
+  /** Un scénario de la console supprimé (B10, livraison 7g-6) par CETTE exécution, ou déjà (une reprise, la console). */
+  | { ok: true; etat: 'scenario_supprime' | 'scenario_deja_supprime' }
   /** Une bulle supprimée (B10, livraison 7e-2) par CETTE exécution, ou déjà (une reprise, l'écran Widgets). */
   | { ok: true; etat: 'bulle_supprimee' | 'bulle_deja_supprimee' }
   /**

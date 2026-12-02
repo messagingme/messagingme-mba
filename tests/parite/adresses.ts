@@ -41,8 +41,9 @@ const ICI_PAR_LE_LIEN = outil('start_whatsapp_connection');
 /**
  * Ce que la recette d'un scénario ne dit pas après la 7g-9 (B10), la dernière des trois livraisons de la recette : ce qui
  * reste à l'éditeur (cadrage de la 7g, décision de Julien du 2026-12-01, Q1 (a) ; la condition sur le consentement, parce
- * que le consentement n'entre jamais dans une recette) et ce que le lot 7 prend. Les trois routes des scénarios le citent :
- * ce qu'il manque est le même pour créer, relire et remplacer.
+ * que le consentement n'entre jamais dans une recette) et ce que le lot 7 prend. Les deux routes d'écriture des scénarios le
+ * citent : ce qu'il manque est le même pour créer et remplacer. La lecture ne le cite plus depuis la 7g-6 : `get_scenario`
+ * rend en vue ce que la recette ne dit pas.
  */
 const RECETTE_RESTE = 'restent à l’éditeur « Aller à », les branches qui se rejoignent, le carrousel, le fichier attendu d’une Question, '
   + 'l’affectation à un membre, le rangement des réponses propre à un bloc Formulaire, le délai « pas de réponse » d’un '
@@ -539,7 +540,12 @@ export const ADRESSES: Readonly<Record<string, Decision>> = {
   'POST /workflows/:id/duplicate': outil('duplicate_scenario'),
   'GET /workflows': outil('list_scenarios'),
   'GET /nodes': ecran('le catalogue des blocs de l’éditeur ; la recette décrit les siens'),
-  'GET /workflows/:id': enPartie(['get_scenario'], `un scénario de la console qui porte ce que la recette ne dit pas encore : ${RECETTE_RESTE}`),
+  // B10, livraison 7g-6. `get_scenario` lit TOUT scénario du Builder : ce que la recette ne dit pas se rend en vue de
+  // lecture (ses blocs, leur contenu, leurs sorties et où elles mènent), avec ce qui le lance, lu par les fonctions de la
+  // console (ses départs, ce qui le vise, plus ses outils d'agent, son lien d'essai et ses contacts en cours). Décision
+  // écrite : RÉÉCRIRE ce que la recette ne dit pas reste à l'éditeur (`RECETTE_RESTE`, cadrage de la 7g, Q1 (a)), la
+  // vue le dit (`not_describable`) ; la lecture, elle, n'en laisse rien.
+  'GET /workflows/:id': outil('get_scenario'),
   // Le brouillon (B4) : `update_scenario` avec `brouillon`, y compris sur un scénario de la console qu'une recette dit.
   'PATCH /workflows/:id': enPartie(['update_scenario'], `les blocs que la recette ne dit pas encore : ${RECETTE_RESTE}`),
   // La publication passe par le oui de mise en ligne (B2) : `propose_go_live` (action « publier »), puis le clic d'un admin.
@@ -551,7 +557,10 @@ export const ADRESSES: Readonly<Record<string, Decision>> = {
   'POST /workflows/:id/blocs/:nodeId/modele': outil('create_template', 'update_scenario'),
   'GET /workflows/:id/modeles': outil('get_scenario_templates'),
   'DELETE /workflows/:id/programmation': outil('cancel_scheduled_publication'),
-  'DELETE /workflows/:id': enPartie(['delete_scenario'], 'les scénarios faits dans la console'),
+  // B10, livraison 7g-6 (décision de la 7g) : un scénario fait dans la console se supprime au oui d'un admin
+  // (`suppression_scenario`), par la MÊME suppression que la console (`supprimerScenarioDeLaConsole`) : la page dit ce qu'elle
+  // coupe, ce que la console refuse est refusé avec sa phrase. Un scénario de l'API ou de Claude, directement, comme avant.
+  'DELETE /workflows/:id': outil('delete_scenario'),
   'POST /workflows/:id/test-link': outil('get_scenario_test_link'),
 
   // Le oui de mise en ligne (misesEnLigne, B2)

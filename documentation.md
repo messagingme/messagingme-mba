@@ -959,8 +959,12 @@ Spec `docs/superpowers/specs/2026-10-14-medias-message-rapide-design.md`, plan d
 #### Un scénario écrit par l'API ou le MCP (spec `docs/superpowers/specs/2026-11-02-scenarios-api-design.md`)
 
 Un seul service, `src/workflow/scenarios-api.ts`, que `/v1/scenarios` (`src/http/v1-scenarios.ts`) et les outils
-`create_scenario`, `get_scenario`, `update_scenario`, `delete_scenario` (`src/mcp/outils-scenarios.ts`) appellent sans
-logique à eux. `send_scenario_to_contact` (même fichier) prépare au oui le départ d'un scénario vers UNE personne par
+`create_scenario`, `get_scenario`, `update_scenario`, `delete_scenario` (`src/mcp/outils-scenarios.ts`) appellent pour
+juger, écrire et relire une recette. Deux écarts voulus, de Claude seul (B10, livraison 7g-6) : `get_scenario` lit par
+`lireScenarioEnLecture`, qui rend en vue ce que la recette ne dit pas, et y joint ce qui lance le scénario, lu par les
+fonctions de la console (ci-dessous) ; `delete_scenario` envoie un scénario de la console au oui d'un admin, par la
+suppression de la console (ci-dessous), au lieu du refus de `supprimerScenario`.
+`send_scenario_to_contact` (même fichier) prépare au oui le départ d'un scénario vers UNE personne par
 `preparerEnvoiIndividuel` (`src/mcp/outils-modeles.ts`), comme `send_template_to_contact` ; le clic l'envoie avec la
 cible `scenario` et `category: utility`, que le chemin public durcit en la catégorie du template d'ouverture lue chez
 Meta (`src/mise-en-ligne/envois.ts`).
@@ -993,6 +997,22 @@ simple ouverture (les positions bougent). L'empreinte (`empreinteRecette`) se ca
 (`decompilerGraphe`) et se contrôle sous le verrou de la ligne ; un brouillon de la console qui décrit une autre
 recette fait aussi refuser. Un graphe que la recette ne sait plus dire (bloc hors des quatre formes, branches qui se
 rejoignent, bloc isolé) rend `scenario_not_describable`.
+
+`get_scenario`, lui, ne le refuse plus (B10, livraison 7g-6) : par la même lecture que l'API (`lectureDe`, que partagent
+`vueDe` et `lireScenarioEnLecture`), il rend en vue de lecture (`vueDuGraphe`, `src/workflow/vue-du-graphe.ts`) chaque
+version que la recette ne dit pas, publiée (`graph`) ou brouillon (`draft_graph`) : l'entrée, et chaque bloc par une
+liste blanche de son type, en clés anglaises, lue par les mêmes lectures que le moteur, avec son code `nod_` (seul un
+code que `CODE_BLOC_RE` reconnaît : une ancienne Fonction JS garde son source dans `data.code`), ses sorties et le bloc
+où elles mènent (pour un carrousel, la carte et le texte du bouton, jamais un lien ni un média) ; `not_describable`
+porte la raison de la recette. Une version vue n'a ni recette ni empreinte : seule la console la réécrit.
+`update_scenario` en brouillon rend la même lecture après son écriture (`enLecture`), sans quoi une version publiée que
+la recette ne dit pas ferait refuser la réponse d'une écriture faite. Le GET de `/v1/scenarios` refuse toujours.
+`get_scenario` rend aussi ce qui lance le scénario (`starts`) : ses départs (`departsDe`, celle du Builder), ce qui
+l'utilise (`utilisationsDuScenario`), et ce que la suppression couperait sans être refusée (`PgWorkflowStore.attaches`,
+dans l'espace : parcours en attente ou endormis, outils d'agent qui le visent, jeton d'essai, et les brouillons qui le
+nomment : campagne en brouillon, étage d'une campagne en brouillon, brouillon de publicité). Un outil vise un scénario
+par `outilViseLeScenario` (`src/agent/outil-vise-scenario.ts`), le prédicat que lit aussi `retirerAutonomieVisant`,
+comparé sans la casse des deux côtés : `z.string().uuid()` accepte un identifiant en majuscules et la cible le garde.
 
 🔴 **Le brouillon (lot 1 du CSM virtuel, B4) ne passe que par les outils MCP** : `brouillon: true` sur `create_scenario`
 et `update_scenario` ; `/v1/scenarios` n'a pas l'option (reportée, `todo.md`). `creerBrouillonParApi` crée la ligne avec
@@ -1206,6 +1226,17 @@ la route de la console accepte. Le câblage passe au oui les MÊMES objets que l
 sans être stocké. **Ce qui utilise un scénario** (`utilisationsDuScenario` : automation, campagne qui peut encore
 partir, publicité, widget, lien de chaîne, répondeur, « Aller à » d'un autre scénario) bloque sa suppression, par
 l'API comme par la console.
+
+La suppression de la console est une fonction partagée (`refusDeSuppression`, `supprimerScenarioDeLaConsole`,
+`src/http/workflows.ts`) : sa route et le oui de `delete_scenario` y passent (B10, livraison 7g-6). Un scénario fait
+dans la console, ou une copie de `duplicate_scenario` (origine `console`), se supprime depuis Claude au clic d'un admin
+(`suppression_scenario`) : la garde porte ce que la page montre (contacts en cours, outils d'agent qui le visent, lien
+d'essai, brouillons qui le nomment, publication), et tout ajout entre la page et le clic le rend caduc ; un contact
+sorti depuis, non (la demande porte le compte montré, `enCoursMontre`, et le relevé tient la page pour juste tant que le
+compte réel ne le dépasse pas). L'exécution rejoue le relevé, et ce que la console refuse est refusé avec sa phrase. Les
+brouillons perdent leur scénario (`on delete set null`), comme depuis la console, qui ne les retient pas : la page les
+nomme en information. `supprimerScenario` (l'API, et `delete_scenario` pour un scénario de `create_scenario` ou de
+l'API) refuse toujours un scénario de la console.
 
 ### 4.4 Un agent IA répond
 

@@ -5616,7 +5616,7 @@ Les outils marqués « connexion OAuth requise » agissent au nom d’une person
 | delete_campaign | mcp:write connexion OAuth requise | Supprimer une campagne qui n’a rien envoyé ; une campagne partie s’archive. |
 | retry_campaign_recipient | mcp:write connexion OAuth requise | Préparer le renvoi d’une campagne à un destinataire en échec, une fois sa fiche corrigée ; rien ne part avant le clic d’un admin. |
 | list_scenarios | mcp:read | Les scénarios, et lesquels sont publiés : un widget ne démarre qu’un scénario publié. Si on le demande, aussi ceux que lancent les automations, chacun avec son rayon. |
-| get_scenario | mcp:read | Un scénario sous forme de recette, avec l’empreinte qui garde son remplacement, et son brouillon s’il en a un. |
+| get_scenario | mcp:read | N’importe quel scénario : sa recette, avec l’empreinte qui garde son remplacement, et son brouillon s’il en a un ; ce qu’une recette ne dit pas, en lecture seule, bloc par bloc ; et ce qui le lance. |
 | simulate_scenario | mcp:read | Jouer un scénario pour un contact fictif, sans rien envoyer ni écrire : les blocs passés, la branche prise par chaque réponse, les effets prévus et la fin. |
 | get_scenario_test_link | mcp:read connexion OAuth requise | Le lien de test d’un scénario : un lien WhatsApp vers votre numéro, le mot de test déjà écrit, pour essayer le brouillon depuis votre téléphone. |
 | get_contact_journey | mcp:read | Où en est un contact dans un scénario : ses parcours, les blocs passés et leurs dates, les erreurs de son numéro. |
@@ -5624,7 +5624,7 @@ Les outils marqués « connexion OAuth requise » agissent au nom d’une person
 | list_system_errors | mcp:read | Le journal des erreurs du système : les appels vers vos systèmes qui n’ont pas abouti. |
 | create_scenario | mcp:write connexion OAuth requise | Créer un scénario par sa recette (template et boutons, lien compris, messages à réponses rapides et fichier, questions et actions, attentes, formulaires WhatsApp, valeurs tirées d’un champ JSON, e-mails, appels API, fonctions JS, conditions, agent IA et ses sorties, équipe), publié aussitôt, ou en brouillon qu’un administrateur met en ligne d’un clic. |
 | update_scenario | mcp:write connexion OAuth requise | Remplacer un scénario, publié aussitôt s’il vient de l’API ou de Claude, ou en brouillon, console comprise, si personne ne l’a changé entre-temps. |
-| delete_scenario | mcp:write connexion OAuth requise | Supprimer un scénario créé par l’API ou par Claude, si plus rien ne l’utilise. |
+| delete_scenario | mcp:write connexion OAuth requise | Supprimer un scénario si plus rien ne l’utilise : aussitôt s’il a été créé par l’API ou par Claude, au clic d’un administrateur s’il a été fait dans la console ou s’il est une copie, après avoir lu ce que la suppression coupe. |
 | send_scenario_to_contact | mcp:write connexion OAuth requise | Préparer le départ d’un scénario publié vers une personne, même hors de la fenêtre de 24 h, par son template d’ouverture : il part sur le clic d’un administrateur dans la console, une fois, avec les règles des envois (STOP, modèles du mois) ; l’accord de la personne est déclaré par le client. |
 | list_scenario_versions | mcp:read | Les versions publiées d’un scénario, la plus récente d’abord, et celle qui est en ligne. |
 | duplicate_scenario | mcp:write connexion OAuth requise | Dupliquer un scénario : la copie naît en brouillon. |

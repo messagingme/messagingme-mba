@@ -37,6 +37,8 @@ import type { PgWebhookStore } from '../webhook-entrant/store.pg';
 import { modifierModeleEmail, supprimerBoite, supprimerModeleEmail, templatePatch } from '../http/email';
 import { publierFormulaire, supprimerFormulaire, type FlowRouteDeps, type FlowsDep } from '../http/flows';
 import { supprimerWidget, type DepsGestionWidgets } from '../widgets/gestion';
+import { refusDeSuppression, supprimerScenarioDeLaConsole, type WorkflowRouteDeps } from '../http/workflows';
+import type { OutilQuiVise, PgWorkflowStore } from '../workflow/store.pg';
 import { ecransLisibles, refusDeMetaFormulaire, type ConditionLisible, type EcranLisible } from '../flow/lecture';
 import { WHATSAPP_OPTIN_FIELD_KEY } from '../crm/fields';
 import { libelleDEcran, libelleFinal, type FlowFieldType } from '../meta/flow-json';
@@ -236,6 +238,16 @@ export interface DepsEnvoisAuOui {
     plafondParHeure: number;
   };
   /**
+   * La suppression d'un scénario fait dans la console (B10, livraison 7g-6) : le MÊME câblage que les routes de l'éditeur
+   * (`depsEditeurScenarios`, son dépôt passé entier : ses méthodes lisent `this`), pour les MÊMES refus et la MÊME
+   * suppression (`refusDeSuppression`, `supprimerScenarioDeLaConsole`) ; et, par le dépôt du Builder, ce que la suppression
+   * coupe sans être refusée (`attaches`), que la page dit et que la garde porte.
+   */
+  suppressionScenario: {
+    route: Pick<WorkflowRouteDeps, 'scenarios' | 'publicites'>;
+    attaches: Pick<PgWorkflowStore, 'attaches'>;
+  };
+  /**
    * La suppression d'une bulle (B10, livraison 7e-2) : la MÊME gestion que l'écran Widgets et ses outils
    * (`gestionDesWidgetsEnBase`), pour la liste relue et la MÊME suppression (`supprimerWidget`).
    */
@@ -362,6 +374,12 @@ export type DemandeEnvoi =
    * à part (`changementAuOui`). `changements` : le corps partiel, sous les noms de la route de l'écran.
    */
   | { type: 'configuration_automation'; automation: string; changements: Record<string, unknown> }
+  /**
+   * Supprimer un scénario fait dans la console (B10, livraison 7g-6) : ses parcours en cours s'arrêtent, ses versions et
+   * ses statistiques partent avec lui, et ce qui le visait encore ne le lance plus. `scenario` : son identifiant.
+   * `enCoursMontre` : le nombre de contacts en cours que la page a montré, que le clic relit (jamais donné par l'outil).
+   */
+  | { type: 'suppression_scenario'; scenario: string; enCoursMontre?: number }
   /**
    * Supprimer une bulle (B10, livraison 7e-2) : son script, posé sur le site du client, cesse de répondre, et une nouvelle
    * bulle aurait un autre code, à reposer.
@@ -529,6 +547,17 @@ export type EnvoiGarde =
     antiRebond: { secondes: number; parDefaut: boolean } | null;
     plafondParHeure: number; attestation: { email: string | null; le: string } | null; avertissement: string | null;
   }
+  /**
+   * Un scénario supprimé (B10, livraison 7g-6) : son nom et son code `scn_` ; s'il a une version publiée ; et ce que la
+   * suppression coupe sans que la console la refuse, tel que la page le montre : les contacts en cours dans son parcours,
+   * les outils d'agent qui le visent, son lien d'essai, les brouillons qui le nomment. Tout entre dans l'empreinte : un
+   * départ ajouté entre la page et le clic (un outil qui le vise, un lien d'essai, un brouillon, un contact de PLUS en
+   * cours) rend le clic caduc ; un contact sorti depuis, non (relecture de la 7g-6 : la page reste juste).
+   */
+  | {
+    type: 'suppression_scenario'; nom: string; scenario: string; scenarioNom: string; code: string; publie: boolean;
+    enCours: number; outils: OutilQuiVise[]; lienDEssai: boolean; brouillons: { campagnes: string[]; publicites: string[] };
+  }
   /** Une bulle supprimée (B10, livraison 7e-2) : son nom, son code public (celui de la balise posée) et son allumage. */
   | { type: 'suppression_widget'; nom: string; widget: string; widgetNom: string; code: string; actif: boolean }
   | EnvoiIndividuelGarde;
@@ -564,7 +593,7 @@ const TYPES_D_ENVOI: ReadonlySet<string> = new Set([
   'configuration_webhook', 'suppression_webhook', 'retrait_secret_webhook',
   'suppression_boite_email', 'modification_modele_email', 'suppression_modele_email',
   'publication_formulaire', 'retrait_formulaire',
-  'configuration_automation',
+  'configuration_automation', 'suppression_scenario',
   'suppression_widget',
 ]);
 export const estDemandeEnvoi = (d: { type: string }): d is DemandeEnvoi => TYPES_D_ENVOI.has(d.type);
@@ -625,6 +654,12 @@ export async function releverEnvoi(
     // L'écran Automation est un module de la console, fermé en Free : relu au clic aussi (`fonctionDe`).
     if (!fonctions.has('console')) return refusFonction('console');
     return releverConfigurationAutomation(deps, tenant, d.automation, d.changements);
+  }
+  if (d.type === 'suppression_scenario') {
+    // Le Builder est une fonction des scénarios (formule Pro et au-delà), comme son bouton « Supprimer » : relue au clic
+    // aussi (`fonctionDe`).
+    if (!fonctions.has('scenarios')) return refusFonction('scenarios');
+    return releverSuppressionScenario(deps, tenant, d.scenario, d.enCoursMontre);
   }
   // Les bulles (B10, livraison 7e-2) : ouvertes à toutes les offres, comme l'écran Widgets et ses outils (`fonctionDe`).
   if (d.type === 'suppression_widget') return releverSuppressionWidget(deps, tenant, d.widget);
@@ -1874,6 +1909,87 @@ async function executerSuppressionWidget(
   return r.statut === 404 ? { ok: true, etat: 'bulle_deja_supprimee' } : { ok: false, code: 'refuse', message: r.erreur };
 }
 
+/**
+ * La suppression d'un scénario (B10, livraison 7g-6), relue : un scénario du Builder DANS l'espace ; ce que la console
+ * refuserait (`refusDeSuppression`), refusé avec sa phrase ; puis ce que la suppression coupe sans être refusée.
+ * `enCoursMontre` : le nombre de contacts en cours que la page a montré, au clic et à l'exécution (absent à la préparation).
+ */
+async function releverSuppressionScenario(
+  deps: DepsEnvoisAuOui, tenant: string, scenario: string, enCoursMontre?: number,
+): Promise<Issue<EnvoiGarde>> {
+  if (!estUuid(scenario)) return refus(404, SCENARIO_INCONNU);
+  const wf = await deps.suppressionScenario.route.scenarios.getById(scenario, tenant);
+  // Le Builder seul, comme les autres outils de scénario : un scénario d'automation (Shopify, HubSpot) se gère dans son écran.
+  if (!wf || wf.rayon !== 'general') return refus(404, SCENARIO_INCONNU);
+  const retenue = await refusDeSuppression(deps.suppressionScenario.route, tenant, scenario);
+  if (retenue !== null) return retenue;
+  const a = await deps.suppressionScenario.attaches.attaches(tenant, scenario);
+  // 🔴 Seule une HAUSSE des contacts en cours rend la page fausse dans le sens dangereux (plus de parcours coupés que
+  // montrés) : le compte montré tient tant que le compte réel ne le dépasse pas (relecture de la 7g-6 : un goutte-à-goutte
+  // finissant sans cesse des parcours rendait sinon chaque clic caduc, sans fin).
+  const enCours = enCoursMontre !== undefined && a.parcoursEnCours <= enCoursMontre ? enCoursMontre : a.parcoursEnCours;
+  return {
+    ok: true,
+    valeur: {
+      type: 'suppression_scenario', nom: `le scénario « ${wf.name} »`, scenario, scenarioNom: wf.name, code: wf.code ?? '',
+      publie: wf.graph.nodes.length > 0, enCours, outils: a.outilsDAgent, lienDEssai: a.lienDEssai, brouillons: a.brouillons,
+    },
+  };
+}
+
+/**
+ * Supprimer un scénario par la MÊME suppression que la console (`supprimerScenarioDeLaConsole`). 🔴 Le relevé est REJOUÉ (une
+ * reprise ne repasse pas par celui du clic) : déjà parti (l'exécution qu'une coupure a interrompue, ou la console), rien à
+ * refaire ; retenu depuis par ce que la console refuse, rien n'est supprimé, avec sa phrase ; changé depuis ce qui a été
+ * montré (un outil qui le vise, un brouillon, un contact de plus en cours, une publication), rien n'est supprimé.
+ */
+async function executerSuppressionScenario(
+  deps: DepsEnvoisAuOui, tenant: string, g: Extract<EnvoiGarde, { type: 'suppression_scenario' }>,
+): Promise<ResultatAction> {
+  const releve = await releverSuppressionScenario(deps, tenant, g.scenario, g.enCours);
+  if (!releve.ok) {
+    if (releve.statut === 404) return { ok: true, etat: 'scenario_deja_supprime' };
+    return { ok: false, code: typeof releve.details?.code === 'string' ? releve.details.code : 'refuse', message: releve.erreur };
+  }
+  if (canonique(releve.valeur) !== canonique(g)) {
+    return {
+      ok: false, code: 'modifiee',
+      message: 'le scénario a changé depuis votre clic (ce qui le lance, ses contacts en cours, sa publication) : ce bouton n’a rien supprimé. Demandez à Claude un nouveau bouton.',
+    };
+  }
+  const r = await supprimerScenarioDeLaConsole(deps.suppressionScenario.route, tenant, g.scenario);
+  if (r.ok) return { ok: true, etat: 'scenario_supprime' };
+  if (r.statut === 404) return { ok: true, etat: 'scenario_deja_supprime' };
+  return { ok: false, code: typeof r.details?.code === 'string' ? r.details.code : 'refuse', message: r.erreur };
+}
+
+/** Ce que la suppression d'un scénario coupe (B10, livraison 7g-6) : la page le dit, tout ce qui le visait compris. */
+function recapitulatifSuppressionScenario(g: Extract<EnvoiGarde, { type: 'suppression_scenario' }>): string[] {
+  const plusieurs = g.enCours > 1;
+  const porteur = (o: OutilQuiVise): string =>
+    `${nomSur(o.outil)}${o.agent !== null ? ` de l’agent IA ${nomSur(o.agent)}` : o.meta ? ' de l’agent de Meta' : ''}`;
+  // Les brouillons que la suppression vide, nommés en information : la console ne les retient pas (relecture de la 7g-6).
+  const brouillons = [
+    ...g.brouillons.campagnes.map((n) => `la campagne en brouillon ${nomSur(n)}`),
+    ...g.brouillons.publicites.map((n) => (n.trim() === '' ? 'un brouillon de publicité sans nom' : `le brouillon de publicité ${nomSur(n)}`)),
+  ];
+  return [
+    `Le scénario ${nomSur(g.scenarioNom)} est supprimé pour de bon dès votre clic, avec ses versions publiées, son brouillon, ses statistiques par bloc et ses tableaux.`,
+    // Un contact sorti entre la page et le clic ne rend pas le clic caduc : la page dit ce qui est vrai au clic, au plus.
+    g.enCours === 0
+      ? 'Aucun contact n’est en cours dans ce scénario.'
+      : plusieurs
+        ? `${pluriel(g.enCours, 'contact')} sont en cours dans ce scénario (en attente d’une réponse ou d’un réveil) : ceux qui le sont encore à votre clic en sortent, et la suite de leur parcours ne part pas.`
+        : '1 contact est en cours dans ce scénario (en attente d’une réponse ou d’un réveil) : s’il l’est encore à votre clic, il en sort, et la suite de son parcours ne part pas.',
+    'Aucune automation, campagne programmée, bulle, publicité, lien de chaîne, aucun « Aller à » d’un autre scénario ni le répondeur ne le lance : la console refuse de supprimer un scénario qu’ils visent.',
+    ...(brouillons.length > 0 ? [`Des brouillons le nomment et le perdent, la console ne les retenant pas : ${brouillons.join(', ')}.`] : []),
+    ...(g.outils.length > 0 ? [`Les outils d’agent qui le visent ne pourront plus le lancer, chaque appel sera refusé : ${g.outils.map(porteur).join(', ')}.`] : []),
+    ...(g.lienDEssai ? ['Son lien d’essai ne lance plus rien.'] : []),
+    ...(g.publie ? [`Une application qui le lance par son code (${g.code}) ou par son nom, par l’API, Make ou Zapier, reçoit une erreur.`] : []),
+    'La suppression ne se rattrape pas : un scénario refait aurait un autre code, et ses blocs d’autres codes. Claude vous a montré lequel dans la conversation, avant de vous envoyer ici.',
+  ];
+}
+
 /** Ce que l'automation fera dès le clic (B10, livraison 7d) : ce qui la déclenche, ce qu'elle lance, ce qui la borne. */
 function recapitulatifAutomation(g: Extract<EnvoiGarde, { type: 'configuration_automation' }>): string[] {
   const nom = nomSur(g.reglage.name);
@@ -2248,6 +2364,8 @@ export function libelleEnvoi(g: EnvoiGarde): string {
   if (g.type === 'publication_formulaire') return 'Publier le formulaire';
   if (g.type === 'retrait_formulaire') return 'Retirer le formulaire';
   if (g.type === 'configuration_automation') return g.allumage ? 'Allumer l’automation' : 'Modifier l’automation';
+  // Le bouton nomme le geste, le récapitulatif le scénario (un nom dépasserait la borne du libellé, 80, 0316).
+  if (g.type === 'suppression_scenario') return 'Supprimer le scénario';
   if (g.type === 'suppression_widget') return 'Supprimer la bulle';
   const n = pluriel(g.etat.recipientCount, 'contact');
   if (g.reprise) return `Reprendre l’envoi à ${n}`;
@@ -2495,6 +2613,7 @@ export function recapitulatifEnvoi(g: EnvoiGarde): string[] {
     ];
   }
   if (g.type === 'configuration_automation') return recapitulatifAutomation(g);
+  if (g.type === 'suppression_scenario') return recapitulatifSuppressionScenario(g);
   if (g.type === 'suppression_widget') {
     return [
       `La bulle ${nomSur(g.widgetNom)} est supprimée dès votre clic : là où sa balise est posée, le script ne montre plus rien${g.actif ? '' : ' (elle était déjà éteinte)'}.`,
@@ -2558,6 +2677,8 @@ export async function executerEnvoi(
   }
   // Les automations (B10, livraison 7d), par les gestes de l'écran Automation.
   if (g.type === 'configuration_automation') return executerAutomation(deps, tenant, g);
+  // Les scénarios faits dans la console (B10, livraison 7g-6), par la suppression de la console.
+  if (g.type === 'suppression_scenario') return executerSuppressionScenario(deps, tenant, g);
   // Les bulles (B10, livraison 7e-2), par la suppression de l'écran Widgets.
   if (g.type === 'suppression_widget') return executerSuppressionWidget(deps, tenant, g);
   if (g.type === 'campagne') {

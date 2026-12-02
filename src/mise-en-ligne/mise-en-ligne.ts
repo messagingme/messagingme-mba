@@ -225,6 +225,8 @@ const demandeDe = (g: ActionGardee): DemandeAction => {
     case 'publication_formulaire': return { type: 'publication_formulaire', formulaire: g.formulaire };
     case 'retrait_formulaire': return { type: 'retrait_formulaire', formulaire: g.formulaire };
     case 'configuration_automation': return { type: 'configuration_automation', automation: g.automation, changements: g.changements };
+    // Le compte des contacts en cours que la page a montré : le clic le relit (relecture de la 7g-6, une baisse passe).
+    case 'suppression_scenario': return { type: 'suppression_scenario', scenario: g.scenario, enCoursMontre: g.enCours };
     case 'suppression_widget': return { type: 'suppression_widget', widget: g.widget };
   }
 };
@@ -342,6 +344,7 @@ async function recapitulatifDe(deps: DepsMisesEnLigne, tenant: string, gardees: 
       case 'publication_formulaire':
       case 'retrait_formulaire':
       case 'configuration_automation':
+      case 'suppression_scenario':
       case 'suppression_widget':
         lignes.push(...recapitulatifEnvoi(g));
         break;
@@ -571,6 +574,8 @@ function fonctionDe(a: ActionGardee): Fonction | null {
     // Les formulaires WhatsApp (B10, livraison 7c) : la fonction de l'écran Formulaires, celle des scénarios.
     case 'publication_formulaire':
     case 'retrait_formulaire':
+    // Un scénario de la console supprimé (B10, livraison 7g-6) : la fonction du Builder, comme son bouton « Supprimer ».
+    case 'suppression_scenario':
       return 'scenarios';
     case 'effacement_messages':
       return 'inbox';
