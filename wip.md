@@ -18,23 +18,26 @@
 | CI | lue job par job sur `gh run view <id> --json jobs`, jamais sur le code de sortie du watch ; un rouge `toomanyrequests` (Docker Hub) n'a rien vérifié ; un rouge `unauthorized` sur la connexion à Docker Hub = jeton expiré ou révoqué, ou secret absent (CLAUDE.md) |
 | Le récit | les lots déployés sont sortis de ce fichier le 2026-10-10, texte d'origine, vers [docs/JOURNAL-TECHNIQUE.md](docs/JOURNAL-TECHNIQUE.md) ; les essais dus vivent dans `docs/prive/ESSAIS-REELS.md`, les restes dans [todo.md](todo.md) |
 
-## LE CSM VIRTUEL, LIVRAISON 9 (EN COURS)
+## LE CSM VIRTUEL, APRÈS LE LOT 1 (EN COURS)
 
-Le lot 1 « tout en outils » est fini et en production depuis le 2026-12-02 ; la parité avec la console est tenue par les
-tests de parité (`tests/parite-*.test.ts`, leurs tables dans `tests/parite/`). Son récit :
-[docs/JOURNAL-TECHNIQUE.md](docs/JOURNAL-TECHNIQUE.md), au 2026-12-02.
+Le lot 1 « tout en outils » est clos : en production depuis le 2026-12-02, sa livraison 9 (les modèles au format
+complet, les campagnes de Claude réglées comme la console, la campagne de scénario) depuis le 2026-12-03, et chacun de
+ses essais réels est fait. Son récit : [docs/JOURNAL-TECHNIQUE.md](docs/JOURNAL-TECHNIQUE.md), aux 2026-12-02 et
+2026-12-03.
 
-La livraison 9 exécute les décisions de Julien du 2026-12-02 au soir (plan
-`docs/superpowers/plans/2026-11-26-csm-lot1-i-reste-du-lot.md`) :
-- 9a, les modèles au format complet de Meta et leur durée de validité (`create_template`, `update_template`) : en
-  écriture ;
-- 9b, les campagnes de Claude réglées comme la console (heures ouvrées, répartition des réponses, réponses à l’équipe) :
-  en écriture ;
-- 9c, la campagne de scénario (`prepare_campaign` avec un scénario, la page du oui qui dit ce qu’il enverra) : après la
-  9b, dont elle touche les fichiers.
+En cours, chacun dans sa copie et en parallèle, au plan `docs/superpowers/plans/2026-11-26-csm-lot1-i-reste-du-lot.md` :
+- 9d, la campagne de scénario figée sur son modèle d’ouverture, dans le moteur des campagnes donc pour la console aussi,
+  et une campagne dont le scénario a été supprimé qui ne part plus comme une campagne de modèle (décision de Julien du
+  2026-12-03) ;
+- 9e, le réessai d’un 131049 (la limite de Meta), qui n’a jamais lieu en production : l’heure de Paris lue « 10 h »,
+  donc `NaN` (mesuré dans `mba-worker` le 2026-12-03, aucun destinataire en attente de relance), et une borne d’âge à la
+  relance ;
+- 9f, l’agent IA qui lit le texte d’un modèle envoyé au lieu de son libellé « Template « nom » » (recopié par MUTIMUT à
+  l’essai réel R2), et l’outil d’agent qui vise un scénario supprimé, dit inappelable ;
+- 9g, la durée de validité d’un modèle relue par Claude (`get_template_status`), et ce que la mesure de l’essai 327 a
+  montré : Meta garde la durée d’un modèle corrigé sans elle.
 
-Restent deux essais réels du lot 1 : l’agent de Meta en répondeur (la SANDBOX en mode équipe) et la réécriture d’un
-scénario de la console par Claude. Les essais dus vivent dans `docs/prive/ESSAIS-REELS.md`.
+Le plan du lot 2 du CSM virtuel est en préparation, à partir des documents de cadrage, pour les décisions de Julien.
 
 ## LE CENTRE D'AIDE (EN COURS)
 

@@ -5,6 +5,117 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-03 : CSM virtuel, la livraison 9 en production et ses essais réels ; le lot 1 clos ; le SDK 0.3.3 publié
+
+Déployée à 8 h 22 (heure de Paris) : run 47055587119, épinglé sur `ff3f7779a` (les 9a, 9b et 9c), `migration=aucune`,
+approuvé par Julien, APRÈS le lot 2 des groupes de l’Inbox d’une session voisine (run 46957433468, ses migrations 0334 à
+0338 en `migration=avant`, relues en base par elle), qu’il emportait. Vérifié : `/health` 200, les trois conteneurs de
+la machine des workers sur `ff3f7779a`, `PGBOSS_MAX=6` au principal, 375 lignes d’aide chargées ; le plugin 0.3.105 du
+voisin publié juste après (run 47057580594), `plugin/` étant identique sur la tête. Les lots 3 et 4 des groupes sont
+partis ensuite (run 47060370519), le clic choisi par Julien entre deux essais de campagne.
+
+Les essais réels 327 à 330 (`docs/prive/ESSAIS-REELS.md`), sur la SANDBOX, sont tous bons. 327, les modèles : deux
+modèles créés par Claude au format complet, relus conformes dans la console, une durée marketing hors bornes refusée
+avec la phrase de la console ; et la MESURE demandée par la relecture de la 9a : un modèle utility à une heure, corrigé
+par `update_template` sans durée, garde « 1 heure », pendant la validation comme après, donc Meta garde la durée d’une
+correction qui ne la redonne pas (le point du backlog qui proposait de la renvoyer tombe). 328, la campagne réglée :
+heures ouvrées, réponses à l’équipe, affectation à Julien ; la conversation lui était déjà assignée (« une conversation
+déjà assignée reste à qui la tient »), alors Claude l’a libérée, et une seconde campagne la lui a assignée à sa réponse,
+prouvé en base (« escaladee » puis « assignee », même cause, à 10 ms). 329, la campagne de scénario : la page dit tout
+le parcours, le parcours suit, et un scénario republié avant le clic rend le clic caduc, rien ne part. 330 : R2 (l’agent
+de Meta en répondeur, la sortie `humain` d’un agent IA reliée à une étiquette laisse la conversation à l’équipe), et un
+scénario fait dans la console réécrit en brouillon par Claude sans qu’un identifiant de bloc change (relu en base).
+Relevé en passant : MUTIMUT a recopié le libellé « Template « nom » » qu’on donne à un modèle envoyé (la 9f le corrige).
+Le répondeur de la SANDBOX est remis sur « L’équipe ».
+
+Les décisions de Julien du même matin : figer le modèle d’ouverture d’une campagne de scénario (la 9d) ; publier le
+SDK : 0.3.3 poussé par `49b6baae5` (la version et ses copies, l’instantané `tests/sdk-publie/` construit par `npm run
+sdk:construire`), publié par `sdk.yml` (run 47076279469 ; les déclarations de l’étiquette `v0.3.3` identiques à
+l’instantané, relues à l’octet) avec le plugin 0.3.106 (run 47076517935) ; et faire les deux derniers essais du lot 1
+sur-le-champ. Puis, à sa demande, plus de parallélisme : trois lots de plus à côté de la 9d (9e, 9f, 9g, au `wip.md`) et
+le plan du lot 2 en préparation. ⚠️ Le `node_modules` partagé des copies du scratchpad avait été vidé la veille par le
+nettoyage du dossier temporaire de Windows (au bout d’une semaine) : refait, et les scripts de la chaîne sauvegardés
+hors de ce dossier.
+
+### Sortis le 2026-12-03 : la livraison 9 de `wip.md` et les points pris ou réglés de `todo.md`, texte d'origine
+
+De wip.md :
+
+### LE CSM VIRTUEL, LIVRAISON 9 (EN COURS)
+
+Le lot 1 « tout en outils » est fini et en production depuis le 2026-12-02 ; la parité avec la console est tenue par les
+tests de parité (`tests/parite-*.test.ts`, leurs tables dans `tests/parite/`). Son récit :
+[docs/JOURNAL-TECHNIQUE.md](docs/JOURNAL-TECHNIQUE.md), au 2026-12-02.
+
+La livraison 9 exécute les décisions de Julien du 2026-12-02 au soir (plan
+`docs/superpowers/plans/2026-11-26-csm-lot1-i-reste-du-lot.md`) :
+- 9a, les modèles au format complet de Meta et leur durée de validité (`create_template`, `update_template`) : en
+  écriture ;
+- 9b, les campagnes de Claude réglées comme la console (heures ouvrées, répartition des réponses, réponses à l’équipe) :
+  en écriture ;
+- 9c, la campagne de scénario (`prepare_campaign` avec un scénario, la page du oui qui dit ce qu’il enverra) : après la
+  9b, dont elle touche les fichiers.
+
+Restent deux essais réels du lot 1 : l’agent de Meta en répondeur (la SANDBOX en mode équipe) et la réécriture d’un
+scénario de la console par Claude. Les essais dus vivent dans `docs/prive/ESSAIS-REELS.md`.
+
+De todo.md, 9c, le modèle figé (la 9d) :
+
+- Figer le modèle d'ouverture d'une campagne de scénario dans le moteur : une décision de Julien. Ses variables résolues
+  et sa catégorie sont posées à la préparation, sur le modèle d'ouverture d'alors, et le moteur lance l'ouverture EN
+  LIGNE sans l'y comparer (la page du oui le dit). Republié avec un autre modèle d'ouverture : d'un autre nombre de
+  variables, il échoue pour tous en 132000 ; du même nombre, il part avec un contenu jamais montré ; passé de utility à
+  marketing, il part sans vérification de l'accord. Correctif : poser le modèle d'ouverture dans `template_name` et
+  `template_language` à la création, et refuser un démarrage `campagne_scenario` dont l'ouverture en ligne diffère.
+
+De todo.md, 9c, le scénario supprimé (la 9d) :
+
+- Une campagne de scénario programmée ou en pause dont le scénario est supprimé (0024 vide `workflow_id`) part ensuite
+  en campagne de modèle au nom vide (`contenuDeLEtage`, `src/campaign/engine.ts`), et sa reprise depuis Claude se
+  propose comme celle d'un modèle sans nom. Correctif : refuser, au moteur et au oui, une campagne sans modèle ni
+  scénario.
+
+De todo.md, 9a (la 9g, la mesure, le SDK) :
+
+### 🟡 CSM virtuel, lot I (B10, livraison 9a, les modèles au format complet) : ce qui reste de la relecture (2026-12-02)
+
+Aucun rouge ; cinq jaunes sont corrigés avant l'intégration. Reste :
+- **Claude règle une durée de validité qu'il ne peut pas relire** (`list_templates`, `get_template_status`,
+  `src/mcp/outils-modeles.ts`) : `create_template` et `update_template` prennent `message_send_ttl_seconds`, mais aucun
+  outil ne rend la durée en vigueur. Claude ne peut ni vérifier ce qu'il a réglé, ni voir qu'un reclassement de Meta l'a
+  effacée, ni la reprendre avant une correction. Correctif : rendre `ttlSecondes`, que `TemplateSummary` porte déjà (lu
+  par `MetaTemplateClient.list`), dans `list_templates` ou `get_template_status`, sous un nom de l'outil.
+- **Une correction sans durée : ce que Meta fait de celle du modèle n'est pas mesuré** (`update_template`,
+  `src/mcp/outils-modeles.ts` ; l'écran, `web/components/TemplateForm.tsx` vers la ligne 327). Si la mesure de l'essai
+  réel de la 9a montre que Meta remet le défaut quand la correction n'envoie pas `message_send_ttl_seconds`, un modèle
+  réglé à une heure dans la console repasse à 30 jours dès que Claude le corrige. Correctif : faire renvoyer par
+  `update_template` la durée en vigueur, relue au `list` de la correction (`existing.ttlSecondes`), comme l'écran
+  renvoie la sienne. Cela change le corps de corrections d'aujourd'hui : décision de Julien, après la mesure.
+- **Le SDK publié n'a pas la durée** (`sdk/package.json`, `.github/workflows/sdk.yml`) : un intégrateur qui installe
+  la version 0.3.2 n'a pas `message_send_ttl_seconds` dans ses types, alors que l'API la prend depuis la 9a ; le
+  workflow refuse de republier une version existante. Correctif : monter la version, avec `VERSION_SDK`
+  (`web/lib/exemples-code.ts`) et le README, que `tests/sdk-contrat.test.ts` tient égaux à elle, puis
+  `gh workflow run sdk.yml --ref main` après le déploiement de l'API.
+
+De todo.md, lot 1, l’outil (la 9f) :
+
+- Un outil d’agent dont le scénario cible a été supprimé n’est signalé nulle part : `get_agent` le rend avec
+  `inappelable` nul, l’onglet Outils de la console (la même règle, `raisonInappelable`, `web/lib/api-agent-tools.ts`) ne
+  dit rien, et l’outil échouerait à l’appel. Relevé à l’essai réel 324 (2026-12-02), sur l’outil inactif
+  `essai_7g6_lancer_copie` de l’agent « test » de la SANDBOX. Correctif : une cause de plus à `Inappelable`
+  (`src/agent/catalog.ts`), dite par `get_agent` et par l’onglet Outils.
+
+De todo.md, 8d, le 131049 (la 9e) :
+
+- 🔴 **À SA RÉPARATION : le réessai d'un 131049 (la limite de Meta) n'a jamais lieu en production.** `src/worker.ts` lit
+  l'heure de Paris avec `Intl.DateTimeFormat('fr-FR', …)`, qui rend « 10 h » : `Number('10 h')` vaut `NaN`, la fenêtre
+  du matin n'est jamais vraie (les tests injectent `isMorningWindow: () => true`). La page du oui et `retry_failures` ne
+  le promettent plus ; la case de la console le promet encore (`web/components/campagne/EtapeCanal.tsx`, « le lendemain
+  matin »). Un lot à part : d'abord une sonde en lecture seule (l'heure lue dans `mba-worker`, le compte des 131049 en
+  attente de relance), puis une borne d'âge, parce que `listRetry131049` (`src/campaign/store.pg.ts`) n'en a aucune et
+  que tout l'arriéré partirait au premier matin (500 par tour) ; puis l'heure lue en nombre (`en-GB`, comme
+  `src/emails-produit/accompagnement.ts`), sortie du câblage et testée ; enfin le texte de la console.
+
 ## 2026-12-03 : Groupes de l'Inbox, lots 2, 3 et 4 en production
 
 - **Lot 2** (`1758b8e18`, run 46957433468, `migration=avant`), en production à 06 h 23 UTC : 0334 à 0338 relues en base

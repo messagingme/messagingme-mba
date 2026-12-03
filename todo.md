@@ -35,12 +35,6 @@ Les autres jaunes sont corrigés dans le lot. Restent :
 
 ## 🟡 La campagne de scénario depuis Claude (B10, livraison 9c) : la relecture (2026-12-02, un rouge corrigé)
 
-- Figer le modèle d'ouverture d'une campagne de scénario dans le moteur : une décision de Julien. Ses variables résolues
-  et sa catégorie sont posées à la préparation, sur le modèle d'ouverture d'alors, et le moteur lance l'ouverture EN
-  LIGNE sans l'y comparer (la page du oui le dit). Republié avec un autre modèle d'ouverture : d'un autre nombre de
-  variables, il échoue pour tous en 132000 ; du même nombre, il part avec un contenu jamais montré ; passé de utility à
-  marketing, il part sans vérification de l'accord. Correctif : poser le modèle d'ouverture dans `template_name` et
-  `template_language` à la création, et refuser un démarrage `campagne_scenario` dont l'ouverture en ligne diffère.
 - Vérifier si Meta rend 131026 dès l'envoi, et pas seulement par l'accusé : une `MetaApiError` remonterait alors au
   moteur des campagnes, son `error_code` 131026 serait pris par `listRetry131026`, et le scénario redémarrerait une fois
   pour ce contact, quand la page dit qu'un message du scénario n'est jamais réessayé. Sinon, ou dans le doute, exclure
@@ -48,10 +42,6 @@ Les autres jaunes sont corrigés dans le lot. Restent :
 - La page de la reprise d'une campagne de la console à chaîne de repli ne dit pas ses étages 2 et 3 ; celle d'une
   campagne de scénario ne dit pas une publication programmée du scénario, en attente, qui changerait sa version en
   ligne.
-- Une campagne de scénario programmée ou en pause dont le scénario est supprimé (0024 vide `workflow_id`) part ensuite
-  en campagne de modèle au nom vide (`contenuDeLEtage`, `src/campaign/engine.ts`), et sa reprise depuis Claude se
-  propose comme celle d'un modèle sans nom. Correctif : refuser, au moteur et au oui, une campagne sans modèle ni
-  scénario.
 
 ## 🟡 Les campagnes de Claude réglées comme la console (B10, livraison 9b) : la relecture (2026-12-02, aucun rouge)
 
@@ -63,36 +53,11 @@ Les autres jaunes sont corrigés dans le lot. Restent :
   page du oui dit qu'il ne reçoit plus rien) : l'intégrité de la campagne seule. Correctif : la juger dans
   `preparerCampagne` par une lecture des membres scopée à l'espace, sur la règle `MEMBRE_QUI_RECOIT_SQL`, refusée sinon.
 
-## 🟡 CSM virtuel, lot I (B10, livraison 9a, les modèles au format complet) : ce qui reste de la relecture (2026-12-02)
-
-Aucun rouge ; cinq jaunes sont corrigés avant l'intégration. Reste :
-- **Claude règle une durée de validité qu'il ne peut pas relire** (`list_templates`, `get_template_status`,
-  `src/mcp/outils-modeles.ts`) : `create_template` et `update_template` prennent `message_send_ttl_seconds`, mais aucun
-  outil ne rend la durée en vigueur. Claude ne peut ni vérifier ce qu'il a réglé, ni voir qu'un reclassement de Meta l'a
-  effacée, ni la reprendre avant une correction. Correctif : rendre `ttlSecondes`, que `TemplateSummary` porte déjà (lu
-  par `MetaTemplateClient.list`), dans `list_templates` ou `get_template_status`, sous un nom de l'outil.
-- **Une correction sans durée : ce que Meta fait de celle du modèle n'est pas mesuré** (`update_template`,
-  `src/mcp/outils-modeles.ts` ; l'écran, `web/components/TemplateForm.tsx` vers la ligne 327). Si la mesure de l'essai
-  réel de la 9a montre que Meta remet le défaut quand la correction n'envoie pas `message_send_ttl_seconds`, un modèle
-  réglé à une heure dans la console repasse à 30 jours dès que Claude le corrige. Correctif : faire renvoyer par
-  `update_template` la durée en vigueur, relue au `list` de la correction (`existing.ttlSecondes`), comme l'écran
-  renvoie la sienne. Cela change le corps de corrections d'aujourd'hui : décision de Julien, après la mesure.
-- **Le SDK publié n'a pas la durée** (`sdk/package.json`, `.github/workflows/sdk.yml`) : un intégrateur qui installe
-  la version 0.3.2 n'a pas `message_send_ttl_seconds` dans ses types, alors que l'API la prend depuis la 9a ; le
-  workflow refuse de republier une version existante. Correctif : monter la version, avec `VERSION_SDK`
-  (`web/lib/exemples-code.ts`) et le README, que `tests/sdk-contrat.test.ts` tient égaux à elle, puis
-  `gh workflow run sdk.yml --ref main` après le déploiement de l'API.
-
 ## 🟡 Le lot 1 du CSM virtuel, fini le 2026-12-02 : ce qui reste à relire ou à corriger
 
 - À relire par Julien (sorti de `wip.md`) : les exclusions proposées hors du plan du lot (plomberie d’écran, HubSpot et
   l’agent de Meta restés ouverts au Pro, RCS, traduction de l’Inbox), chacune écrite avec sa raison dans les tables de
   parité (`tests/parite/`), et les décisions Shopify.
-- Un outil d’agent dont le scénario cible a été supprimé n’est signalé nulle part : `get_agent` le rend avec
-  `inappelable` nul, l’onglet Outils de la console (la même règle, `raisonInappelable`, `web/lib/api-agent-tools.ts`) ne
-  dit rien, et l’outil échouerait à l’appel. Relevé à l’essai réel 324 (2026-12-02), sur l’outil inactif
-  `essai_7g6_lancer_copie` de l’agent « test » de la SANDBOX. Correctif : une cause de plus à `Inappelable`
-  (`src/agent/catalog.ts`), dite par `get_agent` et par l’onglet Outils.
 
 ## 🟡 Un test d'intégration instable : la fenêtre REPART des compteurs de débit (relevé le 2026-12-01)
 
@@ -103,14 +68,6 @@ fenêtre plus longue), jamais en l'affaiblissant.
 
 ## 🟡 Les décisions du 2026-12-02 (B10, livraison 8d) : la relecture (2026-12-02, un rouge corrigé dans le lot)
 
-- 🔴 **À SA RÉPARATION : le réessai d'un 131049 (la limite de Meta) n'a jamais lieu en production.** `src/worker.ts` lit
-  l'heure de Paris avec `Intl.DateTimeFormat('fr-FR', …)`, qui rend « 10 h » : `Number('10 h')` vaut `NaN`, la fenêtre
-  du matin n'est jamais vraie (les tests injectent `isMorningWindow: () => true`). La page du oui et `retry_failures` ne
-  le promettent plus ; la case de la console le promet encore (`web/components/campagne/EtapeCanal.tsx`, « le lendemain
-  matin »). Un lot à part : d'abord une sonde en lecture seule (l'heure lue dans `mba-worker`, le compte des 131049 en
-  attente de relance), puis une borne d'âge, parce que `listRetry131049` (`src/campaign/store.pg.ts`) n'en a aucune et
-  que tout l'arriéré partirait au premier matin (500 par tour) ; puis l'heure lue en nombre (`en-GB`, comme
-  `src/emails-produit/accompagnement.ts`), sortie du câblage et testée ; enfin le texte de la console.
 - `POST /campaigns/:campaignId/run` répond 202 `enqueued` sur une campagne échouée, que le job refuse ensuite (un appel
   direct seulement : la console et le oui ne l'offrent pas). Un 409, comme le renvoi d'un destinataire.
 - Un 131026 d'une campagne échouée est remis en attente par le balayage et y reste : rien n'en part (le job refuse la
