@@ -237,6 +237,84 @@ fiche publique.
   boutique (la SANDBOX n'en a pas), à défaut par simulation, et
   le dit.
 - Déploiement : aucun, sauf une fiche publique (la vitrine au push, `aide:charger` en production ensuite).
+- **Premier jet de Faire prendre rendez-vous (2026-12-03).** Quatre niveaux, du plus simple au plus outillé, tous en Pro
+  (l'offre dérivée de leurs outils) : « Simple », un modèle à bouton de lien vers la page de réservation, lancé par une
+  automation au mot-clé ; « Formulaire », pour qui n'a pas d'agenda en ligne, un formulaire WhatsApp qui demande le
+  jour, le moment et le motif, la demande passant à l'équipe qui confirme ; « Suivi », le webhook de l'agenda qui range
+  la date et l'événement, une confirmation à la réservation, la date vidée à l'annulation, puis une automation « 1 jour
+  avant » qui envoie le rappel, dont le bouton « Je dois annuler » mène à l'équipe ; « Dans la conversation », l'agent
+  IA qui lit les créneaux libres et réserve par deux appels d'un connecteur API, activés au nom de la personne, rien au
+  oui. Laissé dehors : le « Formulaire avec choix de créneau » du cadrage, parce qu'un formulaire ne lit les
+  disponibilités d'un agenda que relié à un serveur, ce que le produit ne construit pas (au Support, décision 6) ; il
+  devient la demande que l'équipe confirme, au deuxième rang puisqu'il est plus simple que le suivi. Laissés aussi : le
+  jour et l'heure dans la confirmation et le rappel, parce qu'un champ date part brut dans une variable de modèle
+  (format international, souvent en heure universelle) ; et l'agenda qui ne s'ouvre que par une connexion Google ou
+  Microsoft, que les connecteurs (clé, en-tête, identifiant et mot de passe) ne branchent pas. Une fiche manque pour
+  retoucher seul le Suivi (champs, webhook, modèles, scénarios, automation) : son texte est proposé, le niveau cite en
+  attendant « Recevoir des données par webhook ».
+- **Premier jet de Qualifier des leads (2026-12-03).** Quatre niveaux. « Simple » : le parcours du pilote B9 en
+  répondeur (le projet, puis le délai ; un projet proche à l'équipe, une prise d'information remerciée, la relance à
+  deux heures), au clic « publier » et « repondeur ». « Avant l'équipe » : l'outil « Qualifier et transférer » de
+  l'agent IA, sans tri et sans bouton. « Dans la conversation » : l'agent IA lance le même tri (« Lancer un scénario »),
+  son autonomie cochée par la personne dans la console. « Prospects reçus » : un webhook entrant, au consentement
+  affirmé par la personne, ouvre le tri par un modèle approuvé, en deux clics. Deux écarts au pilote : ses étiquettes
+  deviennent `lead_chaud` et `lead_froid`, et la recette type trie sur le délai, le budget du pilote (« Plus de 1 000
+  € ») tombant sous la garde des prix. Laissés dehors : la répartition entre commerciaux (les groupes, en Business),
+  faute de recette qui affecte le passage à l'équipe (`todo.md`) ; l'automation « nouveau contact », variante du niveau
+  1 qui garde le répondeur (à trancher) ; le formulaire WhatsApp, le même tri pour plus de gestes (un brouillon chez
+  Meta, sa publication) et des réponses que la simulation ne joue pas ; l'envoi au CRM par un connecteur API, propre à
+  chaque CRM, sa clé collée et son appel d'écriture essayé dans la console (hors parcours type, au Support) ; l'e-mail
+  au commercial, une boîte SMTP à brancher pour peu de gain, les administrateurs étant déjà prévenus par e-mail.
+- Premier jet de Relancer un devis ou un panier (2026-12-03) : quatre niveaux, l'offre dérivée de leurs outils.
+  **Simple** (Free), un modèle de relance que la personne envoie depuis l'Inbox, ou que Claude prépare au oui
+  (`modele`), pour un devis ou le panier de toute boutique. **Programmée** (Pro), la date d'envoi du devis notée sur la
+  fiche (`devis_envoye_le`, « date et heure », écrite par la console ou par Claude) et une automation « après une date »
+  qui lance la relance : elle se tait si le client a écrit pendant le délai, attend les heures d'ouverture, puis envoie
+  le modèle à trois réponses en un clic (`devis_accepte`, puis l'équipe) ; vider la date l'annule. **Branchée** (Pro),
+  la même relance, la date, le numéro et le lien du devis remplis par le webhook du logiciel de devis. **Panier
+  Shopify** (Free), l'aiguillage vers la compétence `shopify` (décision 1). Une date plutôt qu'une étiquette : posée par
+  Claude (`tag_conversation`, `tag_contacts`), une étiquette ne déclenche aucune automation, et une date vidée annule
+  sans état à nettoyer au devis suivant. Laissé dehors : la relance par HubSpot (devis et étapes de deal : connecteur
+  CRM de l'Entreprise, deux offres au-dessus du Pro, décision 3, qu'aucun outil MCP ne branche) ; la relance automatique
+  d'un panier hors Shopify (aucun connecteur ; par webhook, la boutique devrait signaler aussi la commande pour
+  l'arrêter, un montage jamais essayé : au Support, décision 6) ; la campagne groupée des devis en attente (une cible ne
+  filtre pas un champ date par ancienneté) ; une seconde relance (faisable par une seconde automation sur la même date,
+  gardée pour la relecture). Une fiche manque (« Relancer un devis resté sans réponse ») : son texte attend la décision
+  de Julien, le catalogue cite les plus proches.
+- **Premier jet de Rappeler un rendez-vous pris ailleurs (2026-12-03).** Quatre niveaux, dans
+  `src/csm/besoins/rappel-rendez-vous.ts`. **Simple** : le fichier des rendez-vous à venir, importé chaque semaine, pose
+  `date_rdv` (date et heure) et `heure_rdv` (texte) ; une automation « avant une date » lance le scénario de rappel (un
+  modèle Service ; « Je confirme » pose `rdv_confirme`, « Je dois annuler » pose `rdv_annulation_demandee` et passe à
+  l'équipe, comme une réponse écrite ou un échec de livraison). **Branché** : le même rappel, nourri par le webhook
+  entrant de l'outil (ou de Make, n8n, Zapier), plus `statut_rdv` et une condition en tête qui n'écrit pas à un
+  rendez-vous annulé. **Retour dans l'outil** : la réponse repart vers l'outil par un appel de connecteur dans chaque
+  branche. **Par votre application** : l'aiguillage vers la compétence `rappels` du plugin (le code de l'application
+  envoie le rappel, l'agent IA reporte). Trois pièges lus dans le code et dits aux niveaux : une variable de modèle rend
+  la date brute (2026-12-04T10:30), d'où le jour en mots et l'heure tirée d'un champ texte ; une fiche ne porte qu'une
+  date ; le webhook n'efface aucune valeur. Et un ordre : le bouton qui allume l'automation se prépare après le clic qui
+  publie le scénario, sinon son clic est refusé. Laissés dehors : un format de date lisible dans les variables (aucun
+  outil ni réglage ne le fait) ; la relance « Pas de réponse » du bloc modèle (console seulement, absente de la
+  recette) ; le report par l'agent IA sur l'API d'un agenda, sans code (c'est le niveau « dans la conversation » de
+  l'agenda ; ici, seulement par la compétence `rappels`) ; plusieurs rendez-vous à venir par client (une fiche, une
+  date) ; la campagne quotidienne vers les rendez-vous du lendemain (un clic par jour et une heure d'envoi fixe, moins
+  bien que l'automation) ; les webhooks sortants comme retour sans code (il faut une application qui les reçoit : le
+  connecteur s'en passe, le niveau 4 les emploie) ; la confirmation au moment de la réservation (hors du rappel, et
+  l'outil l'envoie souvent déjà) ; les rappels de rendez-vous HubSpot (Scénario > Automation > HubSpot : offre
+  Entreprise, deux offres au-dessus du Pro, et aucun outil MCP ne règle ces lignes, hors de la décision 3).
+- Premier jet de « Répondre hors horaires » (2026-12-03) : le répondeur de l'espace ne regarde pas l'heure ; seule la
+  condition « heures d'ouverture » d'un scénario désigné répondeur aiguille selon l'heure, et la promesse d'un agent IA
+  (`set_transfer_mode`, `business_hours`) dit quand l'équipe reprend sans changer qui répond. Trois niveaux : le message
+  d'absence (un scénario répondeur, Pro) ; l'agent IA à toute heure, sa promesse réglée sur les heures d'ouverture
+  (Free, aiguillé vers la compétence `mise-en-service`, sans bouton : le répondeur agent se désigne sur demande) ;
+  l'agent IA la nuit et l'équipe le jour (un scénario répondeur qui confie la nuit à l'agent, toutes ses sorties menées
+  à l'équipe, Pro). Les deux recettes types passent `lireRecette`, se compilent, passent les contrôles de publication et
+  se simulent hors base ; celle de l'agent porte un identifiant nul que le CSM remplace. Laissés dehors : l'agent de
+  Meta la nuit (Business ; aucun outil ne lit son état ni ne règle son passage de main aux heures d'ouverture, et
+  « Envoyer au MBA » n'entre pas dans une recette) ; une qualification de nuit qui remplirait des champs (seule l'équipe
+  les lirait sur la fiche, ce qu'interdit « un geste n'existe que si quelque chose le lit », et `qualification_leads` la
+  couvre) ; un message propre au week-end (des familles de jours qui se trompent au premier horaire changé, quand
+  l'agent calcule la réouverture exacte) ; jours fériés et pause de midi, que les heures d'ouverture ne savent pas dire
+  (une semaine type, une plage par jour), écrits en limites.
 
 **8. Le numéro britannique (décision 5).** Production : oui, la vitrine.
 - Fait : une entrée de la FAQ, « Pourquoi un numéro britannique ? », sans nommer le partenaire : Claude en propose le

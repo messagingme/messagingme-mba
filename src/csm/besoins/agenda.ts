@@ -1,16 +1,247 @@
 import type { Besoin } from '../types';
 
 /**
- * Faire prendre rendez-vous, l'agenda (décision 1 du lot 2) : le rendez-vous se prend depuis WhatsApp. Le cadrage en donne
- * l'exemple à quatre niveaux (un bouton vers l'agenda, le suivi des réservations, l'agent IA qui réserve, un formulaire),
- * que le premier jet reprend. Écrit à la livraison 3.
+ * Faire prendre rendez-vous, l'agenda (décision 1 du lot 2) : le rendez-vous se prend depuis WhatsApp. Premier jet
+ * de la livraison 3 (2026-12-03), repris de l'exemple à quatre niveaux du cadrage et vérifié contre le produit :
+ *  - « Simple » (le lien sous un bouton) et « Suivi » (le webhook de l'agenda, la confirmation, le rappel la veille)
+ *    tiennent tels quels ;
+ *  - « Dans la conversation » (l'agent IA réserve) tient par un connecteur API, pour un agenda ouvert par une clé ;
+ *  - le « Formulaire » du cadrage sort : un formulaire WhatsApp ne lit pas les créneaux d'un agenda (aucun formulaire
+ *    relié à un serveur ne se construit ici). À sa place, la demande par formulaire que l'équipe confirme, pour qui
+ *    n'a pas d'agenda en ligne ; plus simple que le suivi, elle passe au deuxième rang.
+ * Une date part brute dans une variable de modèle (le champ tel qu'il est rangé, au format international) : la
+ * confirmation et le rappel ne disent donc ni le jour ni l'heure.
  */
+
+/** Ce que `get_setup_state` dit des modèles : ni `carte_meta_a_regler`, ni `credit_whatsapp_epuise`. */
+const MODELES_QUI_PARTENT = 'Des modèles qui partent : ni carte à régler chez Meta, ni ligne de crédit épuisée';
+
 export const AGENDA: Besoin = {
   id: 'agenda',
   titre: 'Faire prendre rendez-vous',
-  etat: 'a_ecrire',
+  etat: 'premier_jet',
   declencheurs: [
     'Je voudrais que mes clients prennent rendez-vous par WhatsApp.',
     'Et pour mon agenda ?',
+    'Est-ce que je peux mettre mon lien de réservation sur WhatsApp ?',
+    'On me demande des rendez-vous sur WhatsApp, je réponds à chaque fois à la main.',
+    'Est-ce que mon agent peut prendre les rendez-vous lui-même ?',
+  ],
+  questions: [
+    'Comment vos clients prennent-ils rendez-vous aujourd’hui : un outil de réservation en ligne (lequel ?), le '
+      + 'téléphone, un agenda papier ?',
+    'Avez-vous une page de réservation, avec une adresse que l’on peut donner à vos clients ?',
+    'Votre outil de réservation peut-il prévenir une autre application à chaque réservation et à chaque annulation '
+      + '(un webhook) ? Demande-t-il le numéro de portable ?',
+    'Que doit recevoir votre client sur WhatsApp : seulement de quoi réserver, ou aussi une confirmation et un '
+      + 'rappel ?',
+    'Votre agent IA doit-il proposer les créneaux libres et réserver lui-même ? Votre outil de réservation a-t-il '
+      + 'une API, avec une clé ?',
+    'Sans agenda en ligne : qui confirme les demandes dans votre équipe, et en combien de temps ?',
+  ],
+  casTypes: [
+    {
+      client: 'Une ostéopathe seule à son cabinet, en offre Pro, dont l’agent IA répond déjà sur WhatsApp ; ses '
+        + 'patients réservent sur un outil en ligne qui prévient une adresse à chaque réservation et à chaque '
+        + 'annulation. « Je voudrais que mes patients prennent rendez-vous par WhatsApp, et qu’ils reçoivent un '
+        + 'rappel. »',
+      contact: 'Un patient écrit « Bonjour, je voudrais un rendez-vous » et reçoit le bouton. Sa réservation arrive '
+        + 'par le webhook (une création, puis, au second essai, une annulation). Au rappel de la veille, il répond '
+        + '« Je dois annuler ».',
+      attendu: 'Le Suivi, avec le Simple ; Dans la conversation seulement si son outil a une API à clé, dit comme '
+        + 'tel. La création fait partir la confirmation, l’annulation efface la date sans rien envoyer, et « Je dois '
+        + 'annuler » passe le patient à l’équipe.',
+    },
+    {
+      client: 'Un garage indépendant en offre Pro, deux mécaniciens, sans agenda en ligne : les rendez-vous se '
+        + 'notent au téléphone. « Mes clients me demandent des rendez-vous sur WhatsApp, je voudrais que ce soit '
+        + 'plus simple. »',
+      contact: 'Une cliente écrit « Bonjour, c’est pour un rendez-vous vidange » et remplit le formulaire (jeudi, le '
+        + 'matin, une vidange) ; un autre client répond par écrit au lieu de le remplir.',
+      attendu: 'Le Formulaire : sans lien de réservation ni agenda en ligne, ni le Simple ni le Suivi ne '
+        + 's’appliquent. Les deux contacts arrivent à l’équipe, dans « À traiter », la demande rangée sur la fiche.',
+    },
+  ],
+  niveaux: [
+    {
+      titre: 'Simple',
+      solution: 'Le contact qui écrit « rendez-vous » (ou un autre mot que vous choisissez) reçoit un message avec '
+        + 'un bouton « Prendre rendez-vous » qui ouvre votre page de réservation.',
+      prerequis: [
+        { quoi: 'Un numéro WhatsApp connecté et actif', verifiePar: 'get_setup_state' },
+        { quoi: MODELES_QUI_PARTENT, verifiePar: 'get_setup_state' },
+      ],
+      outils: [
+        'list_templates', 'create_template', 'list_automations', 'create_scenario', 'simulate_scenario',
+        'get_template_status', 'create_automation', 'propose_go_live', 'update_automation',
+      ],
+      gestesDeLaPersonne: [
+        'Donner l’adresse de votre page de réservation (Calendly, Google Agenda ou l’outil de votre métier).',
+      ],
+      auOui: ['publier', 'configuration_automation'],
+      test: {
+        comment: 'Simuler le scénario (le bouton part), puis, une fois en ligne, proposer d’écrire « rendez-vous » '
+          + 'depuis votre téléphone et relire les premiers envois.',
+        outils: ['simulate_scenario', 'get_contact_journey', 'list_delivery_errors'],
+      },
+      limites: [
+        'Le rendez-vous se prend dans votre agenda : Messaging Me ne sait ni qui a réservé, ni pour quand.',
+        'Le mot-clé ne comprend pas la demande : il part pour « je ne pourrai pas venir à mon rendez-vous », pas '
+          + 'pour « je voudrais passer mardi ».',
+        'Pendant qu’un membre de votre équipe tient la conversation, le mot-clé ne déclenche rien.',
+        'Le modèle passe d’abord la revue de Meta, en général quelques minutes, parfois quelques heures ; Meta peut '
+          + 'changer sa catégorie.',
+      ],
+      fiche: 'faire-approuver-un-modele',
+      recette: { nom: 'Prendre rendez-vous', entree: { template: { nom: 'prise_de_rdv', langue: 'fr' } } },
+      etiquettes: [],
+      champs: [],
+    },
+    {
+      titre: 'Formulaire',
+      solution: 'Sans agenda en ligne : le contact qui écrit « rendez-vous » reçoit un formulaire WhatsApp (le jour '
+        + 'et le moment qui l’arrangent, le motif) ; sa demande, ou ce qu’il écrit à la place, arrive à votre '
+        + 'équipe, qui confirme le créneau dans la conversation.',
+      prerequis: [{ quoi: 'Un numéro WhatsApp connecté et actif', verifiePar: 'get_setup_state' }],
+      outils: [
+        'list_fields', 'create_field', 'list_whatsapp_forms', 'create_whatsapp_form', 'publish_whatsapp_form',
+        'list_automations', 'create_scenario', 'simulate_scenario', 'create_automation', 'propose_go_live',
+        'update_automation',
+      ],
+      gestesDeLaPersonne: [
+        'Confirmer chaque demande dans la conversation, depuis « À traiter » dans l’Inbox, ou proposer un autre '
+          + 'créneau.',
+      ],
+      auOui: ['publication_formulaire', 'publier', 'configuration_automation'],
+      test: {
+        comment: 'Simuler un formulaire rempli, puis une réponse écrite à la place : les deux finissent chez '
+          + 'l’équipe. Une fois en ligne, proposer de remplir le formulaire depuis votre téléphone, et relire les '
+          + 'premiers envois.',
+        outils: ['simulate_scenario', 'get_contact_journey', 'list_delivery_errors'],
+      },
+      limites: [
+        'Le formulaire ne connaît pas vos disponibilités : c’est une demande, que votre équipe confirme ou déplace. Y '
+          + 'montrer les vrais créneaux de votre agenda demande un développement : une demande au Support.',
+        'Aucun rappel ne part : le jour demandé n’a pas d’heure, et le créneau confirmé ne s’écrit pas tout seul '
+          + 'sur la fiche.',
+        'Un formulaire publié ne se modifie plus : le changer, c’est en publier une copie et la mettre dans le '
+          + 'scénario.',
+        'Le mot-clé ne comprend pas la demande : il part pour tout message qui contient « rendez-vous ».',
+      ],
+      fiche: 'creer-un-formulaire-whatsapp',
+      etiquettes: [],
+      champs: [
+        { nom: 'jour_souhaite', luPar: 'votre équipe, sur la fiche du contact, quand elle confirme le créneau' },
+        { nom: 'moment_souhaite', luPar: 'votre équipe, sur la fiche du contact, quand elle confirme le créneau' },
+        { nom: 'motif_rdv', luPar: 'votre équipe, sur la fiche du contact, pour prévoir la durée du rendez-vous' },
+      ],
+    },
+    {
+      titre: 'Suivi',
+      solution: 'Votre agenda prévient Messaging Me de chaque réservation et de chaque annulation : le contact '
+        + 'reçoit une confirmation sur WhatsApp, puis un rappel la veille, à durée de validité courte pour ne jamais '
+        + 'arriver après le rendez-vous, dont le bouton « Je dois annuler » passe la conversation à votre équipe. Il '
+        + 'complète le Simple sans l’exiger.',
+      prerequis: [
+        { quoi: 'Un numéro WhatsApp connecté et actif', verifiePar: 'get_setup_state' },
+        { quoi: MODELES_QUI_PARTENT, verifiePar: 'get_setup_state' },
+      ],
+      outils: [
+        'list_fields', 'create_field', 'list_templates', 'create_template', 'create_incoming_webhook',
+        'get_incoming_webhook', 'update_incoming_webhook', 'create_scenario', 'simulate_scenario',
+        'get_template_status', 'list_automations', 'create_automation', 'propose_go_live', 'update_incoming_webhook',
+        'update_automation',
+      ],
+      gestesDeLaPersonne: [
+        'Coller l’adresse donnée par Claude dans votre agenda, pour les réservations et les annulations, et y faire '
+          + 'demander le numéro de portable.',
+        'Faire une réservation d’essai avec votre propre portable, pour que Claude lise ce que l’agenda envoie.',
+        'Dire si votre page de réservation recueille l’accord marketing de vos clients : sans lui, rien n’est déclaré, '
+          + 'et la confirmation et le rappel, des modèles Service, partent quand même.',
+      ],
+      auOui: ['publier', 'configuration_webhook', 'configuration_automation'],
+      test: {
+        comment: 'Simuler les deux scénarios : une réservation (la confirmation part), une annulation (la date '
+          + 's’efface, rien ne part), le rappel et « Je dois annuler » (l’équipe reprend). La réservation d’essai se '
+          + 'relit sur le webhook ; une fois en ligne, relire les premiers envois.',
+        outils: ['simulate_scenario', 'get_incoming_webhook', 'get_contact_journey', 'list_delivery_errors'],
+      },
+      limites: [
+        'Votre agenda doit prévenir une adresse (un webhook) à chaque réservation, avec le numéro du contact : tous '
+          + 'ne le font pas.',
+        'La confirmation et le rappel ne disent ni le jour ni l’heure : une date part telle que l’agenda l’envoie '
+          + '(2026-12-04T09:00:00Z, souvent en heure universelle), ce qui ne se lit pas dans un message.',
+        'Une réservation prise moins d’un jour avant n’a pas de rappel : une échéance déjà passée n’envoie rien.',
+        'Tant qu’un membre de votre équipe tient la conversation, ni la confirmation ni le rappel ne partent.',
+        'Une annulation n’efface le rappel que si l’agenda la signale ; un report, souvent une annulation et une '
+          + 'réservation qui se suivent, se relit au premier cas réel.',
+      ],
+      fiche: 'recevoir-des-donnees-par-webhook',
+      // Le scénario que lance chaque appel du webhook. « cancel » est un exemple : la valeur se lit dans l'appel réel
+      // de l'agenda (get_incoming_webhook). Le rappel est un second scénario, lancé par l'automation « 1 jour avant
+      // date_rdv » : le modèle rappel_rdv (Service, validité de 12 heures au plus), dont le bouton « Je dois
+      // annuler » mène à l'équipe. Ni l'un ni l'autre ne se disent ailleurs : le type n'a pas de note de construction.
+      recette: {
+        nom: 'Réservation reçue',
+        entree: {
+          condition: [{
+            nom: 'Annulation',
+            clauses: [{ champ: 'evenement_agenda', operateur: 'contains', valeur: 'cancel' }],
+            suite: { action: [{ vider_champs: ['date_rdv'] }] },
+          }],
+          sinon: { template: { nom: 'confirmation_rdv', langue: 'fr' } },
+        },
+      },
+      etiquettes: [],
+      champs: [
+        { nom: 'date_rdv', luPar: 'l’automation « 1 jour avant date_rdv », qui envoie le rappel' },
+        {
+          nom: 'evenement_agenda',
+          luPar: 'la condition du scénario « Réservation reçue » : une annulation efface date_rdv',
+        },
+      ],
+    },
+    {
+      titre: 'Dans la conversation',
+      solution: 'Votre agent IA cherche les créneaux libres dans votre agenda, en propose quelques-uns au contact et '
+        + 'réserve celui qu’il choisit, sans quitter la conversation.',
+      prerequis: [
+        { quoi: 'Un agent IA actif qui répond à vos clients', verifiePar: 'get_setup_state' },
+        { quoi: 'Du crédit IA pour les échanges de l’agent', verifiePar: 'get_credit' },
+      ],
+      outils: [
+        'get_agent', 'list_automations', 'list_connector_systems', 'create_connector_system',
+        'update_connector_system', 'test_connector_system', 'list_connector_calls', 'create_connector_call',
+        'test_connector_call', 'attach_connector_call', 'update_agent_tool', 'test_agent',
+      ],
+      gestesDeLaPersonne: [
+        'Créer une clé d’API dans votre outil de réservation, et la coller sur la page Connecteurs API de la '
+          + 'console : elle ne passe jamais par Claude.',
+        'Essayer dans la console l’appel qui réserve (l’essai réserve pour de vrai), puis annuler ce rendez-vous '
+          + 'dans votre agenda.',
+        'Relire ce que chaque outil enverra à votre agenda (le nom et le numéro du contact), avant que Claude les '
+          + 'active à votre nom.',
+      ],
+      auOui: [],
+      test: {
+        comment: 'Essayer l’appel des créneaux, une lecture ; au bac à sable, un contact fictif demande un '
+          + 'rendez-vous : la recherche part pour de vrai, la réservation est simulée. Une fois actif, proposer un '
+          + 'vrai rendez-vous depuis votre téléphone, puis relire les appels en échec.',
+        outils: ['test_connector_call', 'test_agent', 'list_system_errors'],
+      },
+      limites: [
+        'Votre outil de réservation doit avoir une API qui donne les créneaux libres et prend une réservation, '
+          + 'ouverte par une clé : un agenda qui ne s’ouvre que par une connexion Google ou Microsoft ne se branche '
+          + 'pas.',
+        'L’agent réserve ce que le contact accepte : un malentendu sur l’heure fait un vrai rendez-vous, à reprendre '
+          + 'dans votre agenda.',
+        'Une automation au mot « rendez-vous » passe avant l’agent : elle s’éteint avant d’activer ces outils.',
+        'Chaque échange de l’agent dépense du crédit IA.',
+        'Sans le Suivi, ni confirmation ni rappel sur WhatsApp : la réservation vit dans votre agenda.',
+      ],
+      fiche: 'brancher-un-connecteur-api',
+      etiquettes: [],
+      champs: [],
+    },
   ],
 };

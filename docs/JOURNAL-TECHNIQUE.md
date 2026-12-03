@@ -5,6 +5,17 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-03 (soir) : CSM virtuel, lot 2 : les premiers jets des cinq besoins
+
+Les cinq besoins de la décision 1 de Julien (faire prendre rendez-vous, qualifier des leads, relancer un devis ou un
+panier, rappeler un rendez-vous pris ailleurs, répondre hors horaires) sont écrits en premier jet dans
+`src/csm/besoins/`, chacun par un rédacteur dans sa propre copie (les copies coupées par l'arrêt du poste, leurs
+fichiers intacts), puis réunis en une copie et vérifiés ensemble (types, lint, gardes du catalogue). Chacun a deux à
+quatre niveaux, leurs prérequis lus par un outil, l'offre dérivée des outils, sa fiche d'aide citée ; ce qu'aucun outil
+n'aurait permis est laissé dehors, avec sa raison, au paragraphe de son besoin au plan. Chaque rédacteur a rendu ses
+questions pour Julien et le texte d'une fiche d'aide qu'il propose (hors du dépôt, à trancher à la relecture). Rien de
+ce module ne sert la production avant la publication de la livraison 9.
+
 ## 2026-12-03 : CSM virtuel, lot 2 (livraison 2) : la méthode, la fiche de besoin et la compétence générée
 
 Plan : `docs/superpowers/plans/2026-12-03-csm-lot2-savoir-faire.md`, livraison 2, et son paragraphe « Fait à la

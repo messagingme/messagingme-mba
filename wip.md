@@ -27,9 +27,9 @@ le lot 1 : un constat nouveau va au backlog ou au lot 2. Son récit :
 
 Le lot 2, le savoir-faire (un catalogue de cinq besoins, la méthode d'entretien, les trois modes, la fiche de besoin, la
 compétence `accompagner` publiée à la fin) : plan `docs/superpowers/plans/2026-12-03-csm-lot2-savoir-faire.md`, avec les
-huit décisions de Julien du 2026-12-03. La livraison 1, le socle, est sur main. La livraison 2 (la méthode, la fiche de
-besoin, la compétence générée) et les premiers jets des cinq besoins (livraisons 3 à 7) sont écrits, à vérifier et
-pousser ; ensuite, la relecture des cinq besoins par Julien, la réponse juridique du numéro britannique (livraison 8),
+huit décisions de Julien du 2026-12-03. Les livraisons 1 (le socle) et 2 (la méthode, la fiche de besoin, la compétence
+générée) sont sur main, et les premiers jets des cinq besoins (livraisons 3 à 7, à l'état `premier_jet`) aussi ;
+ensuite, la relecture des cinq besoins par Julien, la réponse juridique du numéro britannique (livraison 8),
 un essai réel par besoin, puis la publication (livraison 9).
 
 ## LE CENTRE D'AIDE (EN COURS)
