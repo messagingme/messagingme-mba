@@ -2281,6 +2281,11 @@ scénario : le formulaire est celui de Contenu > Templates, sans le nom, que le 
   compteur dit le vrai total.
 
 
+- ✅ **La pastille de l'onglet Inbox compte ce qui attend une réponse, pas tout ce qui n'a pas été ouvert**
+  (2026-12-03). Elle ne retient que les conversations de « À traiter » où un message du client n'a pas encore été
+  ouvert, ce qui met aussi « À traiter » en gras. Avant, une conversation à laquelle un scénario ou
+  l'agent avait déjà répondu l'allumait tant que personne ne l'ouvrait : après une campagne, on lisait 29 sur
+  l'onglet pour 2 conversations à traiter.
 - ✅ **Les compteurs tiennent à plusieurs sur le même espace** (2026-08-31) : la pastille de non-lus et le
   compteur « À traiter » sont calculés une fois pour tout l'espace pendant quelques secondes, au lieu d'une
   fois par personne connectée. Rien ne change à l'écran, sauf que la console ne ralentit plus quand toute une

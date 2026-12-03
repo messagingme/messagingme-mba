@@ -1,7 +1,7 @@
 ---
 ecran: inbox
 source_section: Inbox
-source_empreinte: a1065e
+source_empreinte: 3264ca
 publique: oui
 rubrique: parler-aux-clients
 rang: 1

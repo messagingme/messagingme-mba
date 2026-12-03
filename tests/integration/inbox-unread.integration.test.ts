@@ -38,11 +38,14 @@ describe.skipIf(!url)('PgInboxStore : conversations non lues (Supabase)', () => 
     await pool.end();
   });
 
-  /** Crée une conversation et y pose un message, dans la direction demandée. Rend l'id de conversation. */
+  /**
+   * Crée une conversation et y pose un message, dans la direction demandée. Rend l'id de conversation.
+   * ⚠️ Tenue par un humain et au sens du message (2026-12-03) : la pastille ne compte plus que ce qui est « À traiter ».
+   */
   async function conversationAvec(waId: string, direction: 'in' | 'out'): Promise<string> {
     const conv = (await pool.query<{ id: string }>(
-      `insert into conversations (tenant_id, wa_id) values ($1, $2) returning id`,
-      [tenantId, waId],
+      `insert into conversations (tenant_id, wa_id, last_direction, control_owner) values ($1, $2, $3, 'app_human') returning id`,
+      [tenantId, waId, direction],
     )).rows[0]!.id;
     await pool.query(
       `insert into conversation_messages (conversation_id, direction, type, body) values ($1, $2, 'text', 'coucou')`,
@@ -70,6 +73,31 @@ describe.skipIf(!url)('PgInboxStore : conversations non lues (Supabase)', () => 
     expect(await store.countUnread(tenantId, await store.porteeDe(tenantId, ADMIN))).toBe(1);
     const liste = await store.listConversations(tenantId);
     expect(liste.find((c) => c.waId === '33600000002')?.unread).toBe(false);
+  });
+
+  it('🔴 un fil non lu qui n’est PAS « À traiter » n’allume pas la pastille (scénario, réponse déjà partie, Traité)', async () => {
+    // Son propre espace : les tests voisins comptent ceux de `tenantId` un par un.
+    const seul = (await pool.query<{ id: string }>(
+      `insert into tenants (name) values ('itest-unread-a-traiter') returning id`,
+    )).rows[0]!.id;
+    try {
+      const poser = async (waId: string, colonnes: string): Promise<void> => {
+        const conv = (await pool.query<{ id: string }>(
+          `insert into conversations (tenant_id, wa_id, last_direction, control_owner, traitee_le) values ($1, $2, ${colonnes}) returning id`,
+          [seul, waId],
+        )).rows[0]!.id;
+        await pool.query(
+          `insert into conversation_messages (conversation_id, direction, type, body) values ($1, 'in', 'text', 'coucou')`, [conv],
+        );
+      };
+      await poser('33650000001', `'in', 'app_human', null`);         // attend un humain -> compte
+      await poser('33650000002', `'in', 'app_workflow', null`);      // un scénario tient le fil -> ne compte pas
+      await poser('33650000003', `'out', 'app_human', null`);        // la réponse est déjà partie -> ne compte pas
+      await poser('33650000004', `'in', 'app_human', now()`);        // marqué « Traité » -> ne compte pas
+      expect(await store.countUnread(seul, await store.porteeDe(seul, ADMIN))).toBe(1);
+    } finally {
+      await pool.query('delete from tenants where id = $1', [seul]);
+    }
   });
 
   it('marquer lu éteint le compteur', async () => {
@@ -108,7 +136,7 @@ describe.skipIf(!url)('PgInboxStore : conversations non lues (Supabase)', () => 
     const autre = (await pool.query<{ id: string }>(`insert into tenants (name) values ('itest-unread-voisin') returning id`)).rows[0]!.id;
     try {
       const conv = (await pool.query<{ id: string }>(
-        `insert into conversations (tenant_id, wa_id) values ($1, '33699999999') returning id`, [autre],
+        `insert into conversations (tenant_id, wa_id, last_direction, control_owner) values ($1, '33699999999', 'in', 'app_human') returning id`, [autre],
       )).rows[0]!.id;
       await pool.query(`insert into conversation_messages (conversation_id, direction, type, body) values ($1, 'in', 'text', 'chez le voisin')`, [conv]);
       expect(await store.countUnread(tenantId, await store.porteeDe(tenantId, ADMIN))).toBe(1); // inchangé
@@ -146,7 +174,7 @@ describe.skipIf(!url)('PgInboxStore : conversations non lues (Supabase)', () => 
       // Trois conversations NON LUES : une au pot commun, une pour Anne, une pour Bruno.
       const poser = async (waId: string, affectee: string | null): Promise<void> => {
         const conv = (await pool.query<{ id: string }>(
-          `insert into conversations (tenant_id, wa_id, assigned_to) values ($1, $2, $3) returning id`,
+          `insert into conversations (tenant_id, wa_id, assigned_to, last_direction, control_owner) values ($1, $2, $3, 'in', 'app_human') returning id`,
           [espace, waId, affectee],
         )).rows[0]!.id;
         await pool.query(
@@ -187,7 +215,7 @@ describe.skipIf(!url)('PgInboxStore : conversations non lues (Supabase)', () => 
       )).rows[0]!.id;
       try {
         const conv = (await pool.query<{ id: string }>(
-          `insert into conversations (tenant_id, wa_id) values ($1, '33630000001') returning id`, [seule],
+          `insert into conversations (tenant_id, wa_id, last_direction, control_owner) values ($1, '33630000001', 'in', 'app_human') returning id`, [seule],
         )).rows[0]!.id;
         await pool.query(
           `insert into conversation_messages (conversation_id, direction, type, body) values ($1, 'in', 'text', 'x')`, [conv],

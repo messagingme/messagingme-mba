@@ -376,8 +376,8 @@ describe.skipIf(!url)('compteurs du menu de dossiers', () => {
           [t2, `+${waId}`],
         )).rows[0]!.id;
         const conv = (await pool.query<{ id: string }>(
-          `insert into conversations (tenant_id, wa_id, contact_id, last_message_at, archived_at)
-           values ($1, $2, $3, now(), ${opts.archivee ? 'now()' : 'null'}) returning id`,
+          `insert into conversations (tenant_id, wa_id, contact_id, last_message_at, last_direction, control_owner, archived_at)
+           values ($1, $2, $3, now(), 'in', 'app_human', ${opts.archivee ? 'now()' : 'null'}) returning id`,
           [t2, waId, ct],
         )).rows[0]!.id;
         // Un message ENTRANT jamais lu (`last_read_at` reste null) : c'est ce que compte la pastille.

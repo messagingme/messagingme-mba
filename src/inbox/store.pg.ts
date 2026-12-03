@@ -1342,6 +1342,10 @@ export class PgInboxStore implements InboxStore {
    * `peutEcrire` (`ecritureSql`) : pour un agent, les siennes, le pot commun et les conversations de ses groupes, parmi
    * celles qu'il voit ; pour l'encadrement, tout ce qu'il voit. `portee` est obligatoire, sans défaut : un oubli rendrait
    * la pastille de l'espace à qui n'a pas le droit de la voir.
+   *
+   * 🔴 SEULEMENT CE QUI EST « À TRAITER » (`A_TRAITER_SQL`, décision de Julien du 2026-12-03) : une pastille de 29 face à
+   * un dossier « À traiter » de 2 se lisait comme une panne. Un fil non ouvert auquel un scénario ou l'agent a déjà
+   * répondu, ou marqué « Traité », n'attend personne : il ne l'allume plus.
    */
   async countUnread(tenantId: string, portee: PorteeActeur): Promise<number> {
     const params: unknown[] = [tenantId];
@@ -1353,7 +1357,7 @@ export class PgInboxStore implements InboxStore {
          from conversations c
          left join contacts ct on ct.id = c.contact_id
         where c.tenant_id = $1 and c.archived_at is null and ct.blocked_at is null
-          and ${concerne} and ${UNREAD_SQL}`,
+          and ${concerne} and ${A_TRAITER_SQL} and ${UNREAD_SQL}`,
       params,
     );
     return Number(res.rows[0]?.n ?? 0);
