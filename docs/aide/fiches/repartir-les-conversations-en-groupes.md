@@ -12,8 +12,9 @@ est administrateur, et la carte Groupes s'affiche fermée avec le lien vers l'of
 « Groupes ». Tapez un nom, puis « Créer un groupe ». Deux groupes d'un même espace ne portent pas le même nom. Seuls les
 administrateurs créent, composent et suppriment les groupes.
 
-**Mettre des membres.** Cliquez sur le groupe : chaque membre de l'espace a son interrupteur, « dans le groupe » ou non.
-Retirer quelqu'un d'un groupe ne lui retire pas les conversations qui lui sont déjà confiées.
+**Mettre des membres.** « Modifier », sur la ligne du groupe : chaque membre de l'espace a son interrupteur, « dans le
+groupe » ou non. Rien ne change avant « Enregistrer », qui confirme ensuite que le groupe est enregistré ; « Annuler »
+oublie les changements. Retirer quelqu'un d'un groupe ne lui retire pas les conversations qui lui sont déjà confiées.
 
 **Choisir la règle.** Trois règles, une par groupe :
 - **Pas d'affectation** : la conversation reste au groupe, et un manager la confie à l'un de ses agents ;
@@ -25,7 +26,7 @@ Seuls les **agents** d'un groupe reçoivent des conversations automatiquement. S
 supervisent : ils voient ses conversations et les répartissent à la main. C'est pourquoi le poids ne s'affiche qu'en face
 des agents, et seulement pour la règle « au hasard ».
 
-**Supprimer un groupe.** « Supprimer le groupe », en bas du groupe ouvert : la confirmation dit combien de conversations
+**Supprimer un groupe.** « Supprimer », sur la ligne du groupe : la confirmation dit combien de conversations
 attendaient au niveau du groupe. Elles reviennent dans les non affectées ; ses membres gardent les leurs.
 
 **Envoyer une conversation à un groupe.** Dans l'Inbox, le menu d'affectation de la conversation ouverte propose les
@@ -51,7 +52,7 @@ l'Inbox :
 - un manager voit **celles de ses groupes, affectées ou non**, ou **toute l'entreprise** ;
 - chacun a sa case « Et les conversations non affectées ».
 
-Au départ, tout le monde voit toute l'entreprise, non affectées comprises. Les administrateurs voient tout. Une
+Les réglages de la section ne partent qu'à « Enregistrer », qui confirme l'enregistrement. Au départ, tout le monde voit toute l'entreprise, non affectées comprises. Les administrateurs voient tout. Une
 conversation qu'un membre ne voit pas n'apparaît ni dans ses dossiers, ni dans ses compteurs, ni dans le menu de gauche
 de son Inbox.
 

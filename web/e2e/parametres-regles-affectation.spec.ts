@@ -60,7 +60,7 @@ async function monter(page: Page, o: { role?: string; offre?: 'pro' | 'business'
 }
 
 test.describe('Paramètres : la réaffectation des conversations (lot 3 des groupes)', () => {
-  test('🔴 un admin en Business change UNE règle à la fois, telle que le serveur l’attend', async ({ page }) => {
+  test('🔴 rien ne part avant « Enregistrer », puis un seul envoi porte ce qui a changé', async ({ page }) => {
     const patches = await monter(page);
     await expect(page.getByTestId('param-regles-affectation')).toBeVisible();
     const agents = page.getByTestId('param-agents-reaffectent-toggle');
@@ -68,22 +68,36 @@ test.describe('Paramètres : la réaffectation des conversations (lot 3 des grou
     await expect(agents).toHaveAttribute('aria-pressed', 'false');
     await expect(managers).toHaveAttribute('aria-pressed', 'true');
 
+    await expect(page.getByTestId('param-regles-enregistrer')).toBeDisabled();
     await agents.click();
-    await expect.poll(() => patches.length, { timeout: 10_000 }).toBe(1);
-    expect(patches[0]).toEqual({ agentsPeuventReaffecter: true });
-    await expect(agents).toHaveAttribute('aria-pressed', 'true');
-
     await managers.click();
-    await expect.poll(() => patches.length, { timeout: 10_000 }).toBe(2);
-    expect(patches[1]).toEqual({ managersHorsGroupes: false });
+    await expect(page.getByTestId('param-regles-affectation')).toContainText(/non enregistrées|unsaved/);
+    expect(patches.length).toBe(0);
+    await page.getByTestId('param-regles-enregistrer').click();
+    await expect.poll(() => patches.length, { timeout: 10_000 }).toBe(1);
+    expect(patches[0]).toEqual({ agentsPeuventReaffecter: true, managersHorsGroupes: false });
+    await expect(page.getByTestId('param-regles-affectation')).toContainText(/enregistré|saved/);
+    await expect(page.getByTestId('param-regles-enregistrer')).toBeDisabled();
   });
 
-  test('un refus du serveur remet l’interrupteur et le dit', async ({ page }) => {
+  test('« Annuler » remet ce que le serveur a gardé, sans rien envoyer', async ({ page }) => {
+    const patches = await monter(page);
+    const agents = page.getByTestId('param-agents-reaffectent-toggle');
+    await agents.click();
+    await expect(agents).toHaveAttribute('aria-pressed', 'true');
+    await page.getByTestId('param-regles-annuler').click();
+    await expect(agents).toHaveAttribute('aria-pressed', 'false');
+    expect(patches.length).toBe(0);
+  });
+
+  test('un refus du serveur le dit, et garde le choix à l’écran pour réessayer', async ({ page }) => {
     await monter(page, { refus: true });
     const agents = page.getByTestId('param-agents-reaffectent-toggle');
     await agents.click();
-    await expect(page.getByTestId('param-regles-affectation')).toContainText(/erreur|error/);
-    await expect(agents).toHaveAttribute('aria-pressed', 'false');
+    await page.getByTestId('param-regles-enregistrer').click();
+    await expect(page.getByTestId('param-regles-affectation')).toContainText(/rien n’a été enregistré|nothing was saved/);
+    await expect(agents).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('param-regles-enregistrer')).toBeEnabled();
   });
 
   test('🔴 en Pro : fermée avec l’offre qui l’ouvre, et la route n’est pas lue', async ({ page }) => {
@@ -102,7 +116,7 @@ test.describe('Paramètres : la réaffectation des conversations (lot 3 des grou
 });
 
 test.describe('Paramètres : ce que voient agents et managers (lot 4 des groupes)', () => {
-  test('🔴 un admin règle la visibilité, un réglage à la fois, tel que le serveur l’attend', async ({ page }) => {
+  test('🔴 un admin règle la visibilité, puis l’enregistre en un seul envoi', async ({ page }) => {
     const patches = await monter(page, { visibilite: true });
     const section = page.getByTestId('param-regles-affectation');
     await expect(section).toContainText(/Affectation et visibilité|Assignment and visibility/);
@@ -111,27 +125,25 @@ test.describe('Paramètres : ce que voient agents et managers (lot 4 des groupes
     await expect(page.getByTestId('param-visibilite-managers-entreprise')).toBeChecked();
     await expect(page.getByTestId('param-visibilite-agents-non-affectees')).toBeChecked();
 
+    // Trois choix d'affilée, sans attendre : aucun ne se perd (le défaut de l'essai réel du 2026-12-03).
     await page.getByTestId('param-visibilite-agents-siennes').check();
-    await expect.poll(() => patches.length, { timeout: 10_000 }).toBe(1);
-    expect(patches[0]).toEqual({ visibiliteAgents: 'siennes' });
-    await expect(page.getByTestId('param-visibilite-agents-siennes')).toBeChecked();
-
     await page.getByTestId('param-visibilite-agents-non-affectees').uncheck();
-    await expect.poll(() => patches.length, { timeout: 10_000 }).toBe(2);
-    expect(patches[1]).toEqual({ visibiliteAgentsNonAffectees: false });
-
     await page.getByTestId('param-visibilite-managers-groupes').check();
-    await expect.poll(() => patches.length, { timeout: 10_000 }).toBe(3);
-    expect(patches[2]).toEqual({ visibiliteManagers: 'groupes' });
+    expect(patches.length).toBe(0);
+    await page.getByTestId('param-regles-enregistrer').click();
+    await expect.poll(() => patches.length, { timeout: 10_000 }).toBe(1);
+    expect(patches[0]).toEqual({ visibiliteAgents: 'siennes', visibiliteAgentsNonAffectees: false, visibiliteManagers: 'groupes' });
+    await expect(page.getByTestId('param-visibilite-agents-siennes')).toBeChecked();
     // Un manager n'a que deux vues : celles de ses groupes, ou toute l'entreprise.
     await expect(page.getByTestId('param-visibilite-managers').locator('input[type=radio]')).toHaveCount(2);
   });
 
-  test('un refus du serveur remet le choix d’avant et le dit', async ({ page }) => {
+  test('un refus du serveur le dit, et le choix reste à l’écran, non enregistré', async ({ page }) => {
     await monter(page, { visibilite: true, refus: true });
     await page.getByTestId('param-visibilite-agents-groupes').check();
-    await expect(page.getByTestId('param-regles-affectation')).toContainText(/erreur|error/);
-    await expect(page.getByTestId('param-visibilite-agents-entreprise')).toBeChecked();
+    await page.getByTestId('param-regles-enregistrer').click();
+    await expect(page.getByTestId('param-regles-affectation')).toContainText(/rien n’a été enregistré|nothing was saved/);
+    await expect(page.getByTestId('param-visibilite-agents-groupes')).toBeChecked();
   });
 
   test('🔴 d’une API d’avant la visibilité : les deux interrupteurs, aucun choix que le serveur refuserait', async ({ page }) => {

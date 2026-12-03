@@ -95,22 +95,27 @@ test.describe('Compte & équipe : les groupes', () => {
     await page.getByTestId('groupe-creer').click();
     await expect(page.getByTestId('groupe-g-1')).toContainText('Sinistres');
     expect(appels[0]).toEqual({ methode: 'POST', chemin: '/tenants/t-e2e/groupes', corps: { nom: 'Sinistres' } });
-    await page.getByTestId('groupe-g-1').getByRole('button', { name: /Sinistres/ }).click();
-    // Un clic et non `check()` : l'interrupteur suit la liste relue après le geste, pas le clic (contrôlé).
-    await page.getByTestId('groupe-membre-u-agent').getByRole('switch').click();
+    await expect(page.getByTestId('groupes-fait')).toContainText('Modifier');
+    await page.getByTestId('groupe-g-1').getByTestId('groupe-modifier').click();
+    await page.getByTestId('groupe-membre-u-agent').getByRole('switch').check();
+    // Rien ne part avant « Enregistrer ».
+    expect(appels.length).toBe(1);
+    await page.getByTestId('groupe-enregistrer').click();
     await expect.poll(() => appels.length).toBe(2);
     expect(appels[1]).toEqual({ methode: 'PUT', chemin: '/tenants/t-e2e/groupes/g-1/membres/u-agent', corps: {} });
     await expect(page.getByTestId('groupe-g-1')).toContainText('1 membre(s)');
+    await expect(page.getByTestId('groupes-fait')).toContainText('« Sinistres » enregistré');
+    await expect(page.getByTestId('groupe-edition')).toHaveCount(0);
   });
 
   test('🔴 en « Au hasard », un poids en face des seuls agents, et il part au serveur', async ({ page }) => {
     const appels = await monter(page, { groupes: [GROUPE] });
     await page.goto('/admin');
-    await page.getByTestId('groupe-g-1').getByRole('button', { name: /Sinistres/ }).click();
+    await page.getByTestId('groupe-g-1').getByTestId('groupe-modifier').click();
     await expect(page.getByTestId('groupe-poids-u-agent')).toBeVisible();
     await expect(page.getByTestId('groupe-poids-u-manager')).toHaveCount(0);
     await page.getByTestId('groupe-poids-u-agent').fill('50');
-    await page.getByTestId('groupe-poids-u-agent').blur();
+    await page.getByTestId('groupe-enregistrer').click();
     await expect.poll(() => appels.length).toBe(1);
     expect(appels[0]).toEqual({ methode: 'PUT', chemin: '/tenants/t-e2e/groupes/g-1/membres/u-agent', corps: { poids: 50 } });
   });
@@ -118,22 +123,37 @@ test.describe('Compte & équipe : les groupes', () => {
   test('changer la règle envoie la règle, et « Chacun son tour » retire les poids', async ({ page }) => {
     const appels = await monter(page, { groupes: [GROUPE] });
     await page.goto('/admin');
-    await page.getByTestId('groupe-g-1').getByRole('button', { name: /Sinistres/ }).click();
+    await page.getByTestId('groupe-g-1').getByTestId('groupe-modifier').click();
     await page.getByTestId('groupe-regle-tour_de_role').click();
-    await expect.poll(() => appels.length).toBe(1);
-    expect(appels[0]).toEqual({ methode: 'PATCH', chemin: '/tenants/t-e2e/groupes/g-1', corps: { regle: 'tour_de_role' } });
     await expect(page.getByTestId('groupe-poids-u-agent')).toHaveCount(0);
+    await page.getByTestId('groupe-nom').fill('Sinistres auto');
+    await page.getByTestId('groupe-enregistrer').click();
+    await expect.poll(() => appels.length).toBe(1);
+    // Le nom et la règle partent dans le même envoi.
+    expect(appels[0]).toEqual({ methode: 'PATCH', chemin: '/tenants/t-e2e/groupes/g-1', corps: { nom: 'Sinistres auto', regle: 'tour_de_role' } });
   });
 
   test('🔴 supprimer : la confirmation dit combien de conversations reviennent au pot commun', async ({ page }) => {
     const appels = await monter(page, { groupes: [GROUPE] });
     await page.goto('/admin');
-    await page.getByTestId('groupe-g-1').getByRole('button', { name: /Sinistres/ }).click();
-    await page.getByTestId('groupe-supprimer').click();
+    // « Supprimer » est sur la ligne du groupe, sans l'ouvrir.
+    await page.getByTestId('groupe-g-1').getByTestId('groupe-supprimer').click();
     await repondre(page, true, '3 conversation(s)');
     await expect.poll(() => appels.length).toBe(1);
     expect(appels[0]).toMatchObject({ methode: 'DELETE', chemin: '/tenants/t-e2e/groupes/g-1' });
     await expect(page.getByTestId('groupe-g-1')).toHaveCount(0);
+  });
+
+  test('« Annuler » oublie le brouillon : rien n’est envoyé, le groupe reste tel quel', async ({ page }) => {
+    const appels = await monter(page, { groupes: [GROUPE] });
+    await page.goto('/admin');
+    await page.getByTestId('groupe-g-1').getByTestId('groupe-modifier').click();
+    await page.getByTestId('groupe-membre-u-agent').getByRole('switch').uncheck();
+    await page.getByTestId('groupe-regle-aucune').click();
+    await page.getByTestId('groupe-annuler').click();
+    await expect(page.getByTestId('groupe-edition')).toHaveCount(0);
+    await expect(page.getByTestId('groupe-g-1')).toContainText('2 membre(s)');
+    expect(appels.length).toBe(0);
   });
 
   test('🔴 en Pro, la carte est fermée avec le lien vers l’offre, et la route n’est pas appelée', async ({ page }) => {

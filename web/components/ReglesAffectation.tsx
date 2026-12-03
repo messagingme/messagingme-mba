@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
   lireReglesAffectation, poserReglesAffectation, VISIBILITES_AGENTS, VISIBILITES_MANAGERS,
@@ -10,7 +10,7 @@ import { useT } from '@/lib/i18n';
 import { routeInconnue } from '@/lib/canaux-services';
 import { nomDeLOffre, offreQuiOuvre } from '@/lib/offre';
 import { useOffre } from '@/lib/use-offre';
-import { classesBouton } from './Bouton';
+import { Bouton, classesBouton } from './Bouton';
 import { Icone } from './Icone';
 import { Toggle } from './Toggle';
 
@@ -48,13 +48,17 @@ function aideVueManagers(v: VisibiliteManagers, t: T): string {
  * serveur (`src/http/groupes.ts`), les règles elles-mêmes de `src/inbox/assignment.ts`, et la visibilité se tient sur
  * chaque lecture de l’Inbox : l’écran ne fait que la régler.
  *
- * ⚠️ OPTIMISTE, comme la prise par les agents : on bascule tout de suite, et on revient en arrière si le serveur refuse.
+ * 🔴 UN BROUILLON ET « ENREGISTRER » (essai réel du 2026-12-03) : chaque choix enregistré à l'instant verrouillait la
+ * section pendant l'envoi, et un clic fait à ce moment-là était perdu sans rien dire (« Toute l'entreprise » n'est jamais
+ * parti). On règle tout, puis un seul envoi porte ce qui a changé, et la section dit qu'il est enregistré.
  */
 export function ReglesAffectation({ tenantId }: { tenantId: string }) {
   const t = useT();
   const vue = useOffre(tenantId);
   const ouverte = vue ? vue.fonctions.has('groupes') : null;
   const [regles, setRegles] = useState<Regles | null>(null);
+  // Ce que l'écran montre et que l'admin change ; `regles`, ce que le serveur a gardé.
+  const [brouillon, setBrouillon] = useState<Regles | null>(null);
   const [absente, setAbsente] = useState(false);
   const [statut, setStatut] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
 
@@ -62,7 +66,7 @@ export function ReglesAffectation({ tenantId }: { tenantId: string }) {
     if (!ouverte) return;
     let vivant = true;
     lireReglesAffectation(tenantId)
-      .then((r) => { if (vivant) setRegles(r); })
+      .then((r) => { if (vivant) { setRegles(r); setBrouillon(r); } })
       .catch((err) => {
         if (!vivant) return;
         if (routeInconnue(err)) setAbsente(true);
@@ -71,15 +75,26 @@ export function ReglesAffectation({ tenantId }: { tenantId: string }) {
     return () => { vivant = false; };
   }, [tenantId, ouverte]);
 
-  const poser = useCallback((patch: Partial<Regles>) => {
-    if (regles === null) return;
-    const avant = regles;
-    setRegles({ ...regles, ...patch });
+  const modifier = (patch: Partial<Regles>) => {
+    if (brouillon === null) return;
+    setBrouillon({ ...brouillon, ...patch });
+    setStatut('idle');
+  };
+  /** Ce qui diffère de ce que le serveur a gardé : seul cela part. */
+  const diff: Partial<Regles> = {};
+  if (regles !== null && brouillon !== null) {
+    for (const k of Object.keys(brouillon) as Array<keyof Regles>) {
+      if (brouillon[k] !== regles[k]) (diff as Record<string, unknown>)[k] = brouillon[k];
+    }
+  }
+  const change = Object.keys(diff).length > 0;
+  const enregistrer = () => {
+    if (Object.keys(diff).length === 0) return;
     setStatut('saving');
-    poserReglesAffectation(tenantId, patch)
-      .then((r) => { setRegles(r); setStatut('saved'); })
-      .catch(() => { setRegles(avant); setStatut('error'); });
-  }, [regles, tenantId]);
+    poserReglesAffectation(tenantId, diff)
+      .then((r) => { setRegles(r); setBrouillon(r); setStatut('saved'); })
+      .catch(() => { setStatut('error'); });
+  };
 
   if (ouverte === null || absente) return null;
   const carte = 'rounded-carte border border-ink-200 bg-white p-5';
@@ -103,28 +118,29 @@ export function ReglesAffectation({ tenantId }: { tenantId: string }) {
   }
 
   const occupe = statut === 'saving';
-  const libelle = occupe ? t('enregistrement…', 'saving…') : statut === 'saved' ? t('enregistré', 'saved') : statut === 'error' ? t('erreur', 'error') : '';
+  const libelle = occupe ? t('enregistrement…', 'saving…') : statut === 'error' ? t('erreur : rien n’a été enregistré', 'error: nothing was saved')
+    : change ? t('modifications non enregistrées', 'unsaved changes') : statut === 'saved' ? t('enregistré', 'saved') : '';
   const ligne = (cle: 'agentsPeuventReaffecter' | 'managersHorsGroupes', testid: string, intitule: string, aide: string) => (
     <div className="flex items-start justify-between gap-3">
       <div className="min-w-0">
         <p className="text-sm font-medium text-ink-900">{intitule}</p>
         <p className="mt-0.5 text-sm text-ink-500">{aide}</p>
       </div>
-      {regles !== null && (
-        <Toggle testid={testid} checked={regles[cle]} onChange={() => poser({ [cle]: !regles[cle] })} disabled={occupe} libelle={intitule} />
+      {brouillon !== null && (
+        <Toggle testid={testid} checked={brouillon[cle]} onChange={() => modifier({ [cle]: !brouillon[cle] })} disabled={occupe} libelle={intitule} />
       )}
     </div>
   );
   const nonAffectees = (cle: 'visibiliteAgentsNonAffectees' | 'visibiliteManagersNonAffectees', testid: string, coche: boolean) => (
     <label className="mt-2 flex items-center gap-2 text-sm text-ink-900">
       <input type="checkbox" data-testid={testid} checked={coche} disabled={occupe}
-        onChange={(e) => poser({ [cle]: e.target.checked })} className="accent-brand-500" />
+        onChange={(e) => modifier({ [cle]: e.target.checked })} className="accent-brand-500" />
       {t('Et les conversations non affectées', 'And unassigned conversations')}
     </label>
   );
   // La visibilité ne se règle que si l'API la connaît (lot 4) : d'une API d'avant, la section garde ses deux interrupteurs.
-  const visibilite = regles !== null && regles.visibiliteAgents !== undefined && regles.visibiliteManagers !== undefined
-    ? { agents: regles.visibiliteAgents, managers: regles.visibiliteManagers }
+  const visibilite = brouillon !== null && brouillon.visibiliteAgents !== undefined && brouillon.visibiliteManagers !== undefined
+    ? { agents: brouillon.visibiliteAgents, managers: brouillon.visibiliteManagers }
     : null;
 
   return (
@@ -143,7 +159,7 @@ export function ReglesAffectation({ tenantId }: { tenantId: string }) {
           t('Désactivé, un manager ne confie une conversation qu’aux membres et aux groupes de ses groupes (à toute l’équipe s’il n’est dans aucun groupe). Les admins affectent partout.',
             'Off, a manager only hands a conversation to the members and groups of their groups (to the whole team if they are in no group). Admins assign everywhere.'))}
 
-        {visibilite !== null && regles !== null && (
+        {visibilite !== null && brouillon !== null && (
           <>
             <fieldset data-testid="param-visibilite-agents">
               <legend className="text-sm font-medium text-ink-900">{t('Ce que voit un agent', 'What an agent sees')}</legend>
@@ -152,7 +168,7 @@ export function ReglesAffectation({ tenantId }: { tenantId: string }) {
                   <label key={v} className="flex items-start gap-2 text-sm text-ink-900">
                     <input type="radio" name="visibilite-agents" data-testid={`param-visibilite-agents-${v}`}
                       checked={visibilite.agents === v} disabled={occupe}
-                      onChange={() => poser({ visibiliteAgents: v })} className="mt-1 accent-brand-500" />
+                      onChange={() => modifier({ visibiliteAgents: v })} className="mt-1 accent-brand-500" />
                     <span>
                       <span className="font-medium">{libelleVueAgents(v, t)}</span>
                       <span className="block text-xs text-ink-500">{aideVueAgents(v, t)}</span>
@@ -160,7 +176,7 @@ export function ReglesAffectation({ tenantId }: { tenantId: string }) {
                   </label>
                 ))}
               </div>
-              {nonAffectees('visibiliteAgentsNonAffectees', 'param-visibilite-agents-non-affectees', regles.visibiliteAgentsNonAffectees !== false)}
+              {nonAffectees('visibiliteAgentsNonAffectees', 'param-visibilite-agents-non-affectees', brouillon.visibiliteAgentsNonAffectees !== false)}
             </fieldset>
 
             <fieldset data-testid="param-visibilite-managers">
@@ -170,7 +186,7 @@ export function ReglesAffectation({ tenantId }: { tenantId: string }) {
                   <label key={v} className="flex items-start gap-2 text-sm text-ink-900">
                     <input type="radio" name="visibilite-managers" data-testid={`param-visibilite-managers-${v}`}
                       checked={visibilite.managers === v} disabled={occupe}
-                      onChange={() => poser({ visibiliteManagers: v })} className="mt-1 accent-brand-500" />
+                      onChange={() => modifier({ visibiliteManagers: v })} className="mt-1 accent-brand-500" />
                     <span>
                       <span className="font-medium">{libelleVueManagers(v, t)}</span>
                       <span className="block text-xs text-ink-500">{aideVueManagers(v, t)}</span>
@@ -178,7 +194,7 @@ export function ReglesAffectation({ tenantId }: { tenantId: string }) {
                   </label>
                 ))}
               </div>
-              {nonAffectees('visibiliteManagersNonAffectees', 'param-visibilite-managers-non-affectees', regles.visibiliteManagersNonAffectees !== false)}
+              {nonAffectees('visibiliteManagersNonAffectees', 'param-visibilite-managers-non-affectees', brouillon.visibiliteManagersNonAffectees !== false)}
             </fieldset>
 
             <p className="text-xs text-ink-500">
@@ -188,6 +204,17 @@ export function ReglesAffectation({ tenantId }: { tenantId: string }) {
           </>
         )}
       </div>
+      {brouillon !== null && (
+        <div className="mt-4 flex flex-wrap items-center gap-2">
+          <Bouton taille="petite" data-testid="param-regles-enregistrer" disabled={occupe || !change} enCours={occupe} onClick={enregistrer}>
+            {t('Enregistrer', 'Save')}
+          </Bouton>
+          <Bouton variante="secondaire" taille="petite" data-testid="param-regles-annuler" disabled={occupe || !change}
+            onClick={() => { setBrouillon(regles); setStatut('idle'); }}>
+            {t('Annuler', 'Cancel')}
+          </Bouton>
+        </div>
+      )}
     </section>
   );
 }

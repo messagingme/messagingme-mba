@@ -5,6 +5,18 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-03 : Groupes de l'Inbox, « Modifier », « Supprimer » et « Enregistrer » (retour de l'essai réel)
+
+Console seule, publiée par Vercel au push, aucune route touchée. Deux remarques de Julien pendant les essais 330 et 331 :
+on ne savait pas qu'on pouvait cliquer sur le nom d'un groupe, ni que chaque geste était déjà enregistré ; et dans
+Paramètres, un clic sur « Toute l'entreprise » fait pendant l'enregistrement d'une case a été avalé sans rien dire
+(les choix étaient verrouillés le temps de l'envoi ; relu au journal des actions : aucun envoi). Désormais chaque
+groupe a ses boutons « Modifier » et « Supprimer » sur sa ligne, et son détail est un brouillon qui ne part qu'à
+« Enregistrer » (nom et règle en un envoi, puis retraits, entrées et poids), « Annuler » l'oublie, et la carte dit
+« Groupe … enregistré ». La section « Affectation et visibilité » fait de même : un seul envoi porte ce qui a changé,
+la section dit « modifications non enregistrées », puis « enregistré » ; un refus garde le choix à l'écran. e2e :
+trois choix d'affilée sans attendre, un seul envoi, aucun perdu ; « Annuler » n'envoie rien. Fiche des groupes à jour.
+
 ## 2026-12-03 : CSM virtuel, la livraison 9 en production et ses essais réels ; le lot 1 clos ; le SDK 0.3.3 publié
 
 Déployée à 8 h 22 (heure de Paris) : run 47055587119, épinglé sur `ff3f7779a` (les 9a, 9b et 9c), `migration=aucune`,
