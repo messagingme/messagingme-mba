@@ -17,6 +17,7 @@ import { AUTOMATION_EVENT_QUEUE } from '../src/automation/event-job';
 import { DROITS, type Offre } from '../src/offres/offres';
 import { offresToutOuvert, filiereApiSeule } from './gardes';
 import { RAYONS } from '../src/workflow/rayon';
+import { OuvertureChangee, ouvertureFigee, type OuvertureFigee } from '../src/workflow/ouverture-api';
 
 /**
  * LES LANCEMENTS DE SCÉNARIO, EXÉCUTÉS TYPE PAR TYPE (plan `docs/superpowers/plans/2026-10-04-lancements-de-scenario.md`).
@@ -184,10 +185,11 @@ function demandeDe(type: Exclude<TypeDeLancement, TypeDuSaut>, v: Variante): Dem
       return { ...base, type, waId: WA, blocDeDepart: v.auBloc === true ? bloc : null, fenetreOuverte: v.fenetreOuverte === true, messageDeclencheur: null };
     case 'lien_de_test':
       return { ...base, type, waId: WA, blocDuJeton: v.auBloc === true ? bloc : null };
+    // Sans ouverture figée : la politique seule s'y lit, comme pour une campagne d'avant la livraison 9d (B10).
     case 'campagne_scenario':
-      return { ...base, type, waId: WA, contactId: 'c-campagne' };
+      return { ...base, type, waId: WA, contactId: 'c-campagne', ouvertureFigee: null };
     case 'workflow_hubspot':
-      return { ...base, workflowId: JUMEAU_HUBSPOT[v.workflowId] ?? v.workflowId, type, waId: WA, contactId: 'c-campagne' };
+      return { ...base, workflowId: JUMEAU_HUBSPOT[v.workflowId] ?? v.workflowId, type, waId: WA, contactId: 'c-campagne', ouvertureFigee: null };
     case 'campagne_bloc':
       return { ...base, type, waId: WA, contactId: 'c-campagne', noeudId: bloc };
     case 'repondeur':
@@ -590,9 +592,71 @@ describe('ce que l’entrée lit, et ce qu’elle transmet', () => {
 
   it('la campagne transmet les variables du premier modèle, déjà résolues', async () => {
     const m = banc();
-    const issue = await m.lancements.lancer({ type: 'campagne_scenario', tenantId: ESPACE, workflowId: 'wf-modele', waId: WA, contactId: 'c1', firstTemplateParams: ['Julie'] });
+    const issue = await m.lancements.lancer({ type: 'campagne_scenario', tenantId: ESPACE, workflowId: 'wf-modele', waId: WA, contactId: 'c1', firstTemplateParams: ['Julie'], ouvertureFigee: null });
     expect(issue).toBe(true);
     expect(m.envois).toEqual(['tpl:publie:Julie']);
+  });
+
+  /**
+   * 🔴 LA CAMPAGNE DE SCÉNARIO FIGÉE SUR SON OUVERTURE (B10, livraison 9d, décision de Julien du 2026-12-03). Le départ de
+   * chaque contact compare l'ouverture du graphe PUBLIÉ qui va jouer à celle de la création ; différente, rien ne se passe :
+   * ni envoi, ni reprise du fil (l'agent de Meta le tient ici, et le garde), ni parcours créé ; la raison remonte au
+   * destinataire.
+   */
+  describe('🔴 la campagne figée sur son ouverture (B10, livraison 9d)', () => {
+    const figee = (modele: string, langue = 'fr') => ({ ouverture: 'whatsapp_template' as const, modele, langue });
+    const campagne = (o: { workflowId?: string; ouvertureFigee: OuvertureFigee | null; type?: 'campagne_scenario' | 'workflow_hubspot' }) => ({
+      type: o.type ?? 'campagne_scenario' as const, tenantId: ESPACE, workflowId: o.workflowId ?? 'wf-modele', waId: WA, contactId: 'c1',
+      firstTemplateParams: ['Julie'], ouvertureFigee: o.ouvertureFigee,
+    });
+
+    /**
+     * 🔴 LEVÉ, PAS RENDU (relecture de la 9d) : rendu en chaîne, le moteur l'écrivait comme tout départ manqué, et une
+     * campagne à chaîne de repli faisait partir son étage suivant au contact refusé. Levé, le moteur le marque définitif.
+     */
+    it('🔴 republié avec un autre modèle d’ouverture : rien ne part, le fil n’est pas repris, aucun parcours ; le refus, levé, nomme les deux', async () => {
+      silence();
+      const m = banc('mba');
+      const refus = await m.lancements.lancer(campagne({ ouvertureFigee: figee('relance') })).then(() => null, (e: unknown) => e);
+      expect(refus).toBeInstanceOf(OuvertureChangee);
+      expect((refus as Error).message).toBe('le scénario a été republié avec un autre modèle d’ouverture depuis la création de la '
+        + 'campagne : la campagne est figée sur le modèle « relance » (fr), et le scénario ouvre maintenant par le modèle « publie » (fr)');
+      expect(m.envois).toEqual([]);
+      expect(m.crees).toEqual([]);
+      expect(m.b.appels).toEqual([]);
+      expect(m.b.etat(WA)?.owner).toBe('mba');
+    });
+
+    it('🔴 la même ouverture : il part, sur la version publiée, avec les variables de la campagne', async () => {
+      silence();
+      const m = banc('mba');
+      expect(await m.lancements.lancer(campagne({ ouvertureFigee: ouvertureFigee(SCENARIOS['wf-modele']!.graph) }))).toBe(true);
+      expect(m.envois).toEqual(['tpl:publie:Julie']);
+      expect(m.b.etat(WA)?.owner).toBe('app_workflow');
+    });
+
+    it('🔴 une autre langue du même modèle est un autre modèle d’ouverture', async () => {
+      const m = banc();
+      await expect(m.lancements.lancer(campagne({ ouvertureFigee: figee('publie', 'en') })))
+        .rejects.toThrow(/figée sur le modèle « publie » \(en\).*« publie » \(fr\)/);
+      expect(m.envois).toEqual([]);
+    });
+
+    it('🔴 il n’ouvre plus par un modèle : refusé avant la garde de fenêtre de l’exécuteur, sans reprendre le fil', async () => {
+      silence();
+      const m = banc('mba');
+      await expect(m.lancements.lancer(campagne({ workflowId: 'wf-session', ouvertureFigee: figee('publie') })))
+        .rejects.toThrow(/le scénario ouvre maintenant par un message de session/);
+      expect(m.b.appels).toEqual([]);
+      expect(m.envois).toEqual([]);
+    });
+
+    it('🔴 la ligne d’un workflow HubSpot aussi (une cible scénario de l’envoi public)', async () => {
+      const m = banc();
+      await expect(m.lancements.lancer(campagne({ type: 'workflow_hubspot', workflowId: 'wf-modele-hubspot', ouvertureFigee: figee('relance') })))
+        .rejects.toBeInstanceOf(OuvertureChangee);
+      expect(m.envois).toEqual([]);
+    });
   });
 
   it('🔴 un mot-clé transmet son message au parcours, à l’entrée comme au bloc de départ (redélivré, il n’est pas une réponse)', async () => {

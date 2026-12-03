@@ -1,4 +1,5 @@
 import { CODE_SANS_WHATSAPP } from '../meta/errors';
+import { CODE_REFUS_DEFINITIF } from './echecs-sql';
 import { RANG_INITIAL, rangSuivant, type Etage } from './etages';
 
 /**
@@ -23,7 +24,10 @@ export type Geste =
   | { type: 'terminal'; motif: string };
 
 export interface EntreeDeDecision {
-  /** Le code Meta de l'échec. `null` quand il n'y en a pas (coupure réseau, refus sans corps). */
+  /**
+   * Le code Meta de l'échec. `null` quand il n'y en a pas (coupure réseau, refus sans corps). Ou le code interne
+   * `CODE_REFUS_DEFINITIF` (relecture de la 9d), qu'aucun geste ne reprend.
+   */
   codeErreur: number | null;
   /** La chaîne d'étages de la campagne, dans n'importe quel ordre (cf. `etages.ts`). */
   chaine: Etage[];
@@ -80,7 +84,12 @@ function prochainEtageServable(entree: EntreeDeDecision): number | null {
 }
 
 export function decider(entree: EntreeDeDecision): Geste {
-  // 1. La chaîne d'abord, sans regarder le code : avec un repli, tout échec bascule dès le premier. Réessayer le
+  // 0. Un refus définitif, avant la chaîne (B10, relecture de la 9d) : le scénario d'une campagne figée ouvre maintenant
+  //    autrement, et la décision dit « rien ne part ». Le repli de la chaîne partirait à sa place, un réessai referait le
+  //    même refus.
+  if (entree.codeErreur === CODE_REFUS_DEFINITIF) return { type: 'terminal', motif: 'refus definitif' };
+
+  // 1. La chaîne ensuite, sans regarder le code : avec un repli, tout échec bascule dès le premier. Réessayer le
   //    même canal doublerait le délai de rattrapage. Seule exception : un étage dont le destinataire n'existe
   //    pas (e-mail sans adresse) est sauté, pas servi.
   const suivant = prochainEtageServable(entree);

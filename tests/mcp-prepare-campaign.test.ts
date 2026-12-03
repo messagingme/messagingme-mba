@@ -169,6 +169,8 @@ function deps(o: {
           const s = input.workflowId === undefined ? undefined : SCENARIOS.find((x) => x.id === input.workflowId && x.tenantId === input.tenantId);
           return s === undefined ? null : { nom: s.name, version: 3, publieeLe: '2026-12-01T09:00:00.000Z', graphe: sansDisposition(s.graph) };
         })(),
+        // L'ouverture que la préparation a figée (B10, livraison 9d), comme `insertCampaignRow` l'écrit : un scénario seulement.
+        ouverture: input.workflowId !== undefined ? input.ouvertureFigee ?? null : null, scenarioSupprime: false,
       });
       return { campaignId: NEUF, recipientCount: recipients.length };
     },
@@ -992,5 +994,55 @@ describe('prepare_campaign : la campagne de scénario (B10, livraison 9c)', () =
     expect(outil.description).toMatch(/Or a scenario campaign/);
     expect(outil.description).toMatch(/summary leaves out the retry, which reaches none of its messages; it sends from the workspace's oldest number/);
     expect(outil.entree.required).toBeUndefined();
+  });
+
+  /**
+   * 🔴 LA CAMPAGNE FIGÉE SUR SON MODÈLE D'OUVERTURE (B10, livraison 9d, décision de Julien du 2026-12-03) : la préparation de
+   * la route pose l'ouverture du graphe qu'elle juge, et l'outil vérifie que c'est celle du modèle qu'il a lu chez Meta. Le
+   * récapitulatif, la page et la description disent la règle.
+   */
+  it('🔴 (9d) créée figée sur l’ouverture du scénario jugé ; le récapitulatif dit la règle ; une campagne de modèle n’a rien de figé', async () => {
+    const { d, crees } = deps();
+    const r = (await outil.executer(d, T, { ...CIBLE, scenario: SC.relance, variables: VARIABLES }, PERSONNE)) as Record<string, unknown>;
+    expect(crees[0]!.ouvertureFigee).toEqual({ ouverture: 'whatsapp_template', modele: 'relance_panier', langue: 'fr' });
+    expect(r).toMatchObject({
+      scenario: {
+        opening_rule: 'Frozen on this opening, its variables and its category: if the scenario is published again with another opening '
+          + 'template (or no longer opens with it), the next recipients receive nothing, and get_campaign gives the reason for each.',
+      },
+    });
+    const modele = deps();
+    const rm = (await outil.executer(modele.d, T, BASE, PERSONNE)) as Record<string, unknown>;
+    expect(modele.crees[0]).not.toHaveProperty('ouvertureFigee');
+    expect(rm).not.toHaveProperty('scenario');
+  });
+
+  it('🔴 (9d) la page du oui dit la règle nouvelle, plus la phrase d’avant', async () => {
+    const { d, oui } = deps();
+    const r = (await outil.executer(d, T, { ...CIBLE, scenario: SC.relance, variables: VARIABLES }, PERSONNE)) as { go_live: { go_live_id: string } };
+    const v = await lireVue(oui.deps, T, r.go_live.go_live_id);
+    if (!v.ok) throw new Error(v.erreur);
+    expect(v.valeur.recapitulatif).toContain('La campagne est figée sur cette ouverture, ses variables et sa catégorie : si le scénario est '
+      + 'republié avec un autre modèle d’ouverture (ou s’il n’ouvre plus ainsi), les contacts suivants ne reçoivent rien, et la campagne dit '
+      + 'pourquoi pour chacun.');
+    expect(v.valeur.recapitulatif.join('\n')).not.toMatch(/c’est ce nouveau modèle qui partira/);
+  });
+
+  it('🔴 (9d) l’ouverture figée par la route n’est pas celle du modèle que l’outil a lu chez Meta : refusé, le brouillon neuf retiré', async () => {
+    const { d, crees, supprimes, poses } = deps();
+    // La route relit le scénario republié avec un autre modèle d'ouverture, quand la relecture après la création retrouve le
+    // graphe que l'outil a jugé : seule l'ouverture figée trahit la course.
+    const route = d.campagnes.route as unknown as { getWorkflowGraph: (id: string, t: string) => Promise<WorkflowGraph | null> };
+    route.getWorkflowGraph = async () => ({ nodes: [OUVRANT('promo_noel'), ...RELANCE.nodes.slice(1)], edges: RELANCE.edges });
+    await expect(outil.executer(d, T, { ...CIBLE, scenario: SC.relance, variables: VARIABLES }, PERSONNE))
+      .rejects.toMatchObject({ code: 'conflict', message: expect.stringMatching(/« Relance panier » a changé pendant la préparation/) });
+    expect(crees[0]!.ouvertureFigee).toMatchObject({ modele: 'promo_noel' });
+    expect(supprimes).toEqual([NEUF]);
+    expect(poses).toEqual([]);
+  });
+
+  it('(9d) le schéma et la description disent qu’une autre ouverture ne part pas', () => {
+    expect(outil.entree.properties.scenario?.description).toMatch(/as long as it opens with the same template; with another opening template, the next recipients receive nothing/);
+    expect(outil.description).toMatch(/the campaign is frozen on that opening template: published again with another one, the next recipients receive nothing, and get_campaign says why/);
   });
 });

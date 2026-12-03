@@ -61,8 +61,8 @@ const brouillon = (o: Partial<EtatConfirme> = {}): EtatConfirme => ({
   // Une campagne de Claude à ses défauts (B10, livraison 9b) : à toute heure, le répondeur de l'espace, sans répartition.
   heuresOuvrees: false, rattrapageHorsHoraires: true, devenir: null, assignation: null, assignationUserId: null, assignationEmail: null,
   assignationNom: null, repondeur: null, repondeurAgentId: null, repondeurAgentNom: null,
-  // Une campagne de modèle (B10, livraison 9c) : ni scénario.
-  workflowId: null, scenario: null, ...o,
+  // Une campagne de modèle (B10, livraison 9c) : ni scénario, ni ouverture figée (9d).
+  workflowId: null, scenario: null, ouverture: null, scenarioSupprime: false, ...o,
 });
 
 /** Des heures d'ouverture : du lundi au vendredi, de 9 h à 18 h (le défaut du serveur), ou aucun jour ouvert. */
@@ -711,9 +711,13 @@ describe('le oui d’une campagne de scénario dit tout ce que le scénario enve
     { position: 2, source: { type: 'literal' as const, value: '-10 %' } },
     { position: 1, source: { type: 'attribute' as const, key: 'name' as const }, fallback: 'client' },
   ];
-  /** Le brouillon d'une campagne de scénario, tel que la base le relit (`etatPourConfirmation`). */
+  /**
+   * Le brouillon d'une campagne de scénario, tel que la base le relit (`etatPourConfirmation`) : figée sur l'ouverture de sa
+   * création (B10, livraison 9d), celle de `PARCOURS`.
+   */
+  const FIGEE = { ouverture: 'whatsapp_template' as const, modele: 'relance_panier', langue: 'fr' };
   const deScenario = (o: Partial<EtatConfirme> = {}, s: Partial<ScenarioDeCampagne> = {}): EtatConfirme => brouillon({
-    templateName: '', templateLanguage: '', paramMapping: VARIABLES, workflowId: SCENARIO,
+    templateName: '', templateLanguage: '', paramMapping: VARIABLES, workflowId: SCENARIO, ouverture: FIGEE,
     scenario: { nom: 'Relance panier', version: 3, publieeLe: '2026-12-01T09:00:00.000Z', graphe: PARCOURS, ...s }, ...o,
   });
   const recap = async (m: ReturnType<typeof monterEnvois>): Promise<string[]> => {
@@ -724,8 +728,10 @@ describe('le oui d’une campagne de scénario dit tout ce que le scénario enve
   const PARCOURS_DIT = [
     'Le scénario est lu au départ de chaque contact, puis à chacune de ses étapes : republié après votre clic, c’est sa nouvelle version qui joue pour la suite.',
     'Il ouvre par le modèle « relance_panier » (fr, marketing), avec {{1}} = le nom du contact (sinon « client »), {{2}} = « -10 % ».',
-    // Ce que la campagne fige, elle, et ce que le moteur relit (relecture de la 9c).
-    'Ses variables et sa catégorie sont fixées aujourd’hui sur ce modèle : si le scénario est republié avec un autre modèle d’ouverture, c’est ce nouveau modèle qui partira, avec ces variables et sans nouvelle vérification de l’accord.',
+    // Ce que la campagne fige, elle, et ce que le moteur relit (relecture de la 9c) : son ouverture, que le moteur compare au
+    // départ de chaque contact (B10, livraison 9d).
+    'La campagne est figée sur cette ouverture, ses variables et sa catégorie : si le scénario est republié avec un autre modèle '
+      + 'd’ouverture (ou s’il n’ouvre plus ainsi), les contacts suivants ne reçoivent rien, et la campagne dit pourquoi pour chacun.',
     'Selon chaque contact et ses réponses, son parcours peut ensuite lui envoyer : le message « Merci, à bientôt ! », avec 2 réponses rapides ; '
       + 'la question « Quel créneau ? » (2 choix) ; le formulaire « Inscription » ; un message RCS « Bonjour en RCS », si le contact est joignable en RCS ; '
       + 'une conversation avec l’agent IA « Léa », qui lui écrit lui-même ; le modèle « suivi_commande » (fr).',
@@ -825,20 +831,24 @@ describe('le oui d’une campagne de scénario dit tout ce que le scénario enve
       nodes: [noeud('r0', 'rcs_message', { text: 'Bonjour en RCS' }), noeud('t9', 'template', { templateName: 'repli_rcs', language: 'fr' })],
       edges: [fleche('r0', 't9', 'unreachable')],
     };
-    m.campagnes.set(CAMPAGNE, deScenario({}, { graphe: rcs }));
-    expect((await recap(m)).slice(2, 5)).toEqual([
+    // Une campagne de l'API (une cible `scenario`, seule à ouvrir en RCS) figée sur cette ouverture (B10, livraison 9d).
+    m.campagnes.set(CAMPAGNE, deScenario({ ouverture: { ouverture: 'rcs', modele: 'repli_rcs', langue: 'fr' } }, { graphe: rcs }));
+    expect((await recap(m)).slice(2, 6)).toEqual([
       'Il ouvre par un message RCS.',
+      'La campagne est figée sur cette ouverture, ses variables et sa catégorie : si le scénario est republié avec un autre modèle '
+        + 'd’ouverture (ou s’il n’ouvre plus ainsi), les contacts suivants ne reçoivent rien, et la campagne dit pourquoi pour chacun.',
       'Selon chaque contact et ses réponses, son parcours peut ensuite lui envoyer : un message RCS « Bonjour en RCS », si le contact est joignable en RCS ; '
         + 'le modèle « repli_rcs » (fr).',
       'Le premier modèle que son départ envoie part comme une ouverture, sans vérifier l’accord du contact (après le message RCS, ou à sa place quand le RCS '
         + 'ne joint pas le contact) ; un modèle marketing envoyé plus loin ne part qu’à un contact qui a donné son accord.',
     ]);
-    // Illisible (une attente avant le modèle, republié depuis la préparation) : la page le dit, et le modèle est listé.
+    // Illisible (une attente avant le modèle, republié depuis la préparation) : la page le dit, et le modèle est listé. Une
+    // campagne d'avant la livraison 9d (aucune ouverture figée) : figée, elle serait refusée (le cas suivant).
     const illisible: WorkflowGraph = {
       nodes: [noeud('w0', 'wait', { delay: 1, unit: 'days' }), noeud('t9', 'template', { templateName: 'relance_panier', language: 'fr' })],
       edges: [fleche('w0', 't9')],
     };
-    m.campagnes.set(CAMPAGNE, deScenario({}, { graphe: illisible }));
+    m.campagnes.set(CAMPAGNE, deScenario({ ouverture: null }, { graphe: illisible }));
     expect((await recap(m)).slice(2, 5)).toEqual([
       'Son ouverture ne se lit pas dans la version en ligne : ouvrez le scénario dans la console avant de cliquer.',
       'Selon chaque contact et ses réponses, son parcours peut ensuite lui envoyer : le modèle « relance_panier » (fr).',
@@ -852,6 +862,51 @@ describe('le oui d’une campagne de scénario dit tout ce que le scénario enve
     m.campagnes.set(CAMPAGNE, deScenario({ scenario: null }));
     const r = await proposer(m.deps, T, CSM, [{ type: 'campagne', campagne: CAMPAGNE }]);
     expect(r).toMatchObject({ ok: false, statut: 409, erreur: expect.stringMatching(/n’est plus un scénario de cet espace/) });
+  });
+
+  /**
+   * 🔴 LA CAMPAGNE FIGÉE SUR SON OUVERTURE (B10, livraison 9d, décision de Julien du 2026-12-03). La page dit la règle ; une
+   * campagne d'avant la colonne n'est pas comparée, et la page dit ce qui vaut pour elle ; un scénario republié depuis la
+   * création avec un autre modèle d'ouverture, ou une ouverture qu'une campagne ne peut pas envoyer, refuse le oui (chaque
+   * contact serait refusé au départ) ; un scénario supprimé aussi, jamais proposé comme un modèle au nom vide.
+   */
+  it('🔴 (9d) une campagne d’avant la colonne : la page dit que le nouveau modèle partirait, jamais qu’elle est figée', async () => {
+    const m = monterEnvois();
+    m.campagnes.set(CAMPAGNE, deScenario({ ouverture: null }));
+    const l = await recap(m);
+    expect(l[3]).toBe('Cette campagne a été préparée avant que les campagnes de scénario ne soient figées sur leur '
+      + 'modèle d’ouverture : ses variables et sa catégorie sont fixées sur ce modèle, et si le scénario est republié '
+      + 'avec un autre modèle d’ouverture, c’est ce nouveau modèle qui partira, avec ces variables et sans nouvelle '
+      + 'vérification de l’accord.');
+    expect(l.join('\n')).not.toMatch(/est figée sur cette ouverture/);
+  });
+
+  it('🔴 (9d) figée, puis le scénario republié avec un autre modèle d’ouverture : le oui refusé dès la préparation, la raison nomme les deux', async () => {
+    const m = monterEnvois();
+    const autre: WorkflowGraph = { ...PARCOURS, nodes: [noeud('t1', 'template', { templateName: 'promo_noel', language: 'fr' }), ...PARCOURS.nodes.slice(1)] };
+    m.campagnes.set(CAMPAGNE, deScenario({}, { graphe: autre }));
+    expect(await proposer(m.deps, T, CSM, [{ type: 'campagne', campagne: CAMPAGNE }])).toEqual({
+      ok: false, statut: 409,
+      erreur: 'le scénario de cette campagne a été republié avec un autre modèle d’ouverture depuis sa création : la campagne est figée '
+        + 'sur le modèle « relance_panier » (fr), et le scénario ouvre maintenant par le modèle « promo_noel » (fr). Aucun contact ne '
+        + 'recevrait rien : republiez son ancienne ouverture, ou préparez une nouvelle campagne.',
+    });
+    // Une ouverture qu'une campagne ne peut pas envoyer (une attente avant le modèle) : refusée de même.
+    const attente: WorkflowGraph = { nodes: [noeud('w0', 'wait', { delay: 1, unit: 'days' }), PARCOURS.nodes[0]!], edges: [fleche('w0', 't1')] };
+    m.campagnes.set(CAMPAGNE, deScenario({}, { graphe: attente }));
+    expect(await proposer(m.deps, T, CSM, [{ type: 'campagne', campagne: CAMPAGNE }])).toMatchObject({ ok: false, statut: 409, erreur: expect.stringMatching(/ne peut pas envoyer/) });
+    // La même ouverture, republiée avec une autre suite : proposée.
+    m.campagnes.set(CAMPAGNE, deScenario({}, { graphe: { nodes: [PARCOURS.nodes[0]!], edges: [] }, version: 4 }));
+    expect((await proposer(m.deps, T, CSM, [{ type: 'campagne', campagne: CAMPAGNE }])).ok).toBe(true);
+  });
+
+  it('🔴 (9d) son scénario supprimé : le oui refusé, jamais proposé comme la campagne d’un modèle sans nom', async () => {
+    const m = monterEnvois();
+    m.campagnes.set(CAMPAGNE, deScenario({ workflowId: null, scenario: null, scenarioSupprime: true, status: 'paused' }));
+    expect(await proposer(m.deps, T, CSM, [{ type: 'campagne', campagne: CAMPAGNE }])).toEqual({
+      ok: false, statut: 409,
+      erreur: 'le scénario de cette campagne a été supprimé : elle n’a plus rien à envoyer, et rien ne partirait. Préparez une nouvelle campagne.',
+    });
   });
 
   it('🔴 le scénario republié, modifié, renommé ou supprimé depuis le bouton : le clic est refusé, rien ne part', async () => {

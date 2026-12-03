@@ -6,6 +6,7 @@ import { blocDesigne } from './test-token';
 import { RAISON_NON_JOUE, sansTiersNonPublies } from './essai-tiers';
 import type { SourceOffres } from '../offres/offre.pg';
 import type { EvenementDuParcours } from './evenement';
+import { OuvertureChangee, ecartDOuverture, type OuvertureFigee } from './ouverture-api';
 
 /**
  * UN POINT D'ENTRÉE PAR TYPE DE LANCEMENT DE SCÉNARIO (piste 4 du rapport d'architecture du 2026-10-02, plan
@@ -483,8 +484,15 @@ export type DemandeDeLancement =
   | DemandeAutomatisme
   /** `blocDuJeton` : le suffixe du jeton, tel que le testeur l'a écrit (casse tolérée par `blocDesigne`), ou `null`. */
   | (DemandeDeBase & { type: 'lien_de_test'; waId: string; blocDuJeton: string | null })
-  /** La fiche est connue : la campagne l'a lue en construisant ses destinataires, on ne la recherche pas. */
-  | (DemandeDeBase & { type: 'campagne_scenario' | 'workflow_hubspot'; waId: string; contactId: string | null; firstTemplateParams?: string[] })
+  /**
+   * La fiche est connue : la campagne l'a lue en construisant ses destinataires, on ne la recherche pas. `ouvertureFigee` :
+   * l'ouverture sur laquelle la campagne est figée (B10, livraison 9d), REQUISE pour qu'un câblage ne puisse pas l'oublier
+   * en silence ; `null` = aucune comparaison (une campagne d'avant la colonne, un étage de repli).
+   */
+  | (DemandeDeBase & {
+      type: 'campagne_scenario' | 'workflow_hubspot'; waId: string; contactId: string | null; firstTemplateParams?: string[];
+      ouvertureFigee: OuvertureFigee | null;
+    })
   | (DemandeDeBase & { type: 'campagne_bloc'; waId: string; contactId: string | null; noeudId: string })
   /**
    * Le pont du moteur de campagne (lot 4), après l'acceptation du premier template par Meta : la fiche est connue. Le type
@@ -510,9 +518,10 @@ export interface DepsLancements {
 export interface Lancements {
   /**
    * Lance un scénario. `true` = parti ; une chaîne = pas parti, avec la raison exacte (fil tenu, bloc absent,
-   * fenêtre, désabonnement) ; `null` = scénario inconnu, que chaque appelant traduit comme il le faisait (l'Inbox
-   * et l'agent de Meta le disent, l'automation, la campagne et le lien de test rendent `false`). L'envoi d'un bloc
-   * et le répondeur ne lisent aucun scénario, donc ne rendent jamais `null`.
+   * fenêtre, désabonnement) ; `null` = scénario inconnu, que chaque appelant traduit comme il le faisait (l'Inbox et
+   * l'agent de Meta le disent, l'automation, la campagne et le lien de test rendent `false`). L'envoi d'un bloc et le
+   * répondeur ne lisent aucun scénario, donc ne rendent jamais `null`. Lève `OuvertureChangee` quand l'ouverture d'une
+   * campagne a changé depuis sa création : un refus définitif, que le moteur des campagnes marque.
    */
   lancer(demande: DemandeEnvoiDeBloc | DemandeRepondeur): Promise<StartOutcome>;
   lancer(demande: DemandeDeLancement): Promise<StartOutcome | null>;
@@ -601,6 +610,19 @@ export function creerLancements(deps: DepsLancements): Lancements {
         // eslint-disable-next-line no-console
         console.log(`workflow ${demande.workflowId}: lien d’essai, ${essai.retenus.length} bloc(s) e-mail ou appel API ${RAISON_NON_JOUE} (${essai.retenus.map((n) => n.id).join(', ')})`);
       }
+    }
+    /**
+     * 🔴 UNE CAMPAGNE DE SCÉNARIO EST FIGÉE SUR SON OUVERTURE (B10, livraison 9d, décision de Julien du 2026-12-03) : ses
+     * variables et sa catégorie ont été posées sur le modèle d'ouverture de sa création. Comparée sur le graphe MÊME qui va
+     * jouer, et avant tout geste (la reprise du fil, un envoi, la clôture d'un parcours) : republié avec un autre modèle
+     * d'ouverture, ou sans modèle en ouverture, ce contact ne reçoit rien, et la raison remonte à son destinataire : LEVÉE
+     * (`OuvertureChangee`), pour que le moteur la marque définitive, aucun repli ni réessai ne partant à sa place
+     * (relecture de la 9d). Republié sans changer son ouverture, il part, sa nouvelle version jouant pour la suite comme
+     * avant.
+     */
+    if ((demande.type === 'campagne_scenario' || demande.type === 'workflow_hubspot') && demande.ouvertureFigee) {
+      const ecart = ecartDOuverture(demande.ouvertureFigee, graphe);
+      if (ecart !== null) throw new OuvertureChangee(ecart);
     }
     // La campagne connaît la fiche ; ailleurs, le contact existe déjà (l'entrant l'a créé juste avant, ou
     // l'opérateur le regarde) et on relie le parcours à elle.

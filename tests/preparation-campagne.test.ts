@@ -58,4 +58,24 @@ describe('préparation de campagne', () => {
       expect(resultat.input.contactIds).toBeUndefined();
     }
   });
+
+  /**
+   * 🔴 LA CAMPAGNE DE SCÉNARIO FIGÉE SUR SON OUVERTURE (B10, livraison 9d) : la console et Claude passent par ici, et c'est
+   * ici que l'ouverture se pose, lue sur le graphe que la préparation juge, de l'espace demandé. Une campagne de modèle n'en
+   * porte aucune.
+   */
+  it('🔴 une campagne de scénario porte l’ouverture du graphe jugé ; une campagne de modèle, aucune', async () => {
+    const graphe = {
+      nodes: [{ id: 't1', type: 'template' as const, position: { x: 0, y: 0 }, data: { templateName: 'relance', language: 'fr' } }],
+      edges: [],
+    };
+    const lus: string[] = [];
+    const deps = { ...lecteurs({ tous: async () => ['c1'] }), getWorkflowGraph: async (id: string, t: string) => { lus.push(`${t}/${id}`); return graphe; } };
+    const { templateName: _n, templateLanguage: _l, ...sansModele } = corps;
+    const scenario = await preparerCampagne({ ...sansModele, workflowId: 'wf1' }, 't1', deps);
+    expect(lus).toEqual(['t1/wf1']);
+    expect(scenario.ok && scenario.input).toMatchObject({ workflowId: 'wf1', ouvertureFigee: { ouverture: 'whatsapp_template', modele: 'relance', langue: 'fr' } });
+    const modele = await preparerCampagne(corps, 't1', deps);
+    expect(modele.ok && 'ouvertureFigee' in modele.input).toBe(false);
+  });
 });

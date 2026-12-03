@@ -182,9 +182,10 @@ describe('campagne de scénario, numéro délié puis relié, avec le vrai exéc
       },
       recipients: destinataires, campaigns: campagnes,
       quality: { getRating: async () => 'GREEN' },
-      // Le câblage du worker : un démarrage de campagne (`campagne_scenario`) reprend le fil.
-      startWorkflow: async (tenant, wf, waId, contactId, params) =>
-        (await m.lancements.lancer({ type: 'campagne_scenario', tenantId: tenant, workflowId: wf, waId, contactId, firstTemplateParams: params })) ?? false,
+      // Le câblage du worker : un démarrage de campagne (`campagne_scenario`) reprend le fil ; l'ouverture figée passe telle
+      // quelle (B10, livraison 9d).
+      startWorkflow: async (tenant, wf, waId, contactId, params, _lancement, ouvertureFigee) =>
+        (await m.lancements.lancer({ type: 'campagne_scenario', tenantId: tenant, workflowId: wf, waId, contactId, firstTemplateParams: params, ouvertureFigee })) ?? false,
       numerosDelies: { pauserCampagne: async (id) => { pauses.push(id); return m.delie.vrai; } },
     };
     return { m, destinataires, campagnes, pauses, run: () => lancerCampagne(CAMPAGNE, deps) };

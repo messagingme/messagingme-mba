@@ -24,8 +24,8 @@ const ETAT: EtatConfirme = {
   paramMapping: [], recipientCount: 38, status: 'draft', ratePerMinute: 60, reessayer: true,
   heuresOuvrees: false, rattrapageHorsHoraires: true, devenir: null, assignation: null, assignationUserId: null, assignationEmail: null,
   assignationNom: null, repondeur: null, repondeurAgentId: null, repondeurAgentNom: null,
-  // Une campagne de modèle : ni scénario (B10, livraison 9c).
-  workflowId: null, scenario: null,
+  // Une campagne de modèle : ni scénario (B10, livraison 9c), ni ouverture figée (9d).
+  workflowId: null, scenario: null, ouverture: null, scenarioSupprime: false,
 };
 
 function monterLancement(o: {

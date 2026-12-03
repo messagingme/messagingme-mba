@@ -8,7 +8,7 @@ import { makeJournal, type AuditSink } from '../audit/journal';
 import { canonique, type EtatConfirme, type ScenarioDeCampagne } from '../campaign/confirmation';
 import { ceQuiPart, type DepsCeQuiPart } from './ce-qui-part';
 import { envoisDuParcours, type EnvoiDuParcours } from '../workflow/envois-du-parcours';
-import { modeleDOuverture } from '../workflow/ouverture-api';
+import { ecartDOuverture, modeleDOuverture } from '../workflow/ouverture-api';
 import { scanOpening } from '../workflow/engine';
 import type { ParamSource, TemplateParam } from '../crm/template';
 import { lancerCampagne, type DepsLancement } from '../campaign/lancement';
@@ -723,6 +723,17 @@ export async function releverEnvoi(
     // espace, système) : rien ne partirait, et la page ne saurait rien en dire. Supprimé, le scénario a vidé la colonne.
     if (etat.workflowId !== null && etat.scenario === null) {
       return refus(409, 'le scénario de cette campagne n’est plus un scénario de cet espace : rien ne partirait. Préparez-la à nouveau.');
+    }
+    // 🔴 Son scénario supprimé (B10, livraison 9d) : la clé étrangère a vidé la colonne, et elle n'a pas de modèle. Elle ne
+    // se propose pas comme une campagne de modèle au nom vide : le moteur refuserait chacun de ses destinataires.
+    if (etat.scenarioSupprime) {
+      return refus(409, 'le scénario de cette campagne a été supprimé : elle n’a plus rien à envoyer, et rien ne partirait. Préparez une nouvelle campagne.');
+    }
+    // 🔴 Figée sur son ouverture (B10, livraison 9d) : le scénario republié depuis avec un autre modèle d'ouverture, chaque
+    // destinataire serait refusé au départ (`lancements.lancer`), par la même comparaison.
+    const ecart = etat.scenario !== null && etat.ouverture !== null ? ecartDOuverture(etat.ouverture, etat.scenario.graphe) : null;
+    if (ecart !== null) {
+      return refus(409, `le scénario de cette campagne a été republié avec un autre modèle d’ouverture depuis sa création : ${ecart}. Aucun contact ne recevrait rien : republiez son ancienne ouverture, ou préparez une nouvelle campagne.`);
     }
     return {
       ok: true,
@@ -2852,11 +2863,18 @@ function lignesDuParcours(s: ScenarioDeCampagne, e: EtatConfirme, tiers: readonl
     : canal === 'rcs'
       ? 'Il ouvre par un message RCS.'
       : 'Son ouverture ne se lit pas dans la version en ligne : ouvrez le scénario dans la console avant de cliquer.');
-  // Ce que la campagne fige, elle (relecture de la 9c) : les variables résolues par destinataire et la catégorie, posées à
-  // sa création sur CE modèle d'ouverture, que le moteur ne compare jamais à l'ouverture en ligne.
-  if (ouverture !== null) {
-    lignes.push('Ses variables et sa catégorie sont fixées aujourd’hui sur ce modèle : si le scénario est republié avec un autre '
-      + 'modèle d’ouverture, c’est ce nouveau modèle qui partira, avec ces variables et sans nouvelle vérification de l’accord.');
+  // 🔴 Ce que la campagne fige (B10, livraison 9d, décision de Julien du 2026-12-03) : son ouverture, posée à sa création
+  // (`ouverture_figee`), que le moteur compare au départ de chaque contact ; la préparation de ce oui a refusé une ouverture
+  // qui en diffère déjà. Une campagne créée avant la colonne n'est pas comparée : la page dit ce qui vaut pour elle.
+  if (e.ouverture !== null) {
+    lignes.push('La campagne est figée sur cette ouverture, ses variables et sa catégorie : si le scénario est republié avec un '
+      + 'autre modèle d’ouverture (ou s’il n’ouvre plus ainsi), les contacts suivants ne reçoivent rien, et la campagne dit '
+      + 'pourquoi pour chacun.');
+  } else if (ouverture !== null) {
+    lignes.push('Cette campagne a été préparée avant que les campagnes de scénario ne soient figées sur leur '
+      + 'modèle d’ouverture : ses variables et sa catégorie sont fixées sur ce modèle, et si le scénario est republié '
+      + 'avec un autre modèle d’ouverture, c’est ce nouveau modèle qui partira, avec ces variables et sans nouvelle '
+      + 'vérification de l’accord.');
   }
   // 🔴 Le bloc que la page vient de nommer À PART, et lui seul (relecture de la 9c) : le modèle d'une ouverture WhatsApp
   // lisible. Ouverte en RCS ou illisible, rien n'est exclu : le modèle qui part à la place d'un RCS non joignable se dit.

@@ -15,6 +15,8 @@ const ETAT: EtatConfirme = {
   heuresOuvrees: true, rattrapageHorsHoraires: false, devenir: 'inbox', assignation: 'personne',
   assignationUserId: '99999999-9999-4999-8999-999999999999', assignationEmail: 'julien@exemple.test', assignationNom: 'Julien',
   repondeur: null, repondeurAgentId: null, repondeurAgentNom: null, workflowId: null, scenario: null,
+  // Une campagne de modèle : aucune ouverture figée (B10, livraison 9d).
+  ouverture: null, scenarioSupprime: false,
 };
 
 /** Le scénario d'une campagne de scénario (B10, livraison 9c), tel que la base le relit. */
@@ -44,6 +46,8 @@ describe('empreinteEtat', () => {
       { assignationEmail: 'julien.m@exemple.test' }, { assignationEmail: null }, { repondeurAgentNom: 'Léa' },
       // B10, livraison 9c : une campagne de scénario, son scénario.
       { workflowId: SCENARIO }, { scenario: DE_SCENARIO },
+      // B10, livraison 9d : l'ouverture sur laquelle elle est figée, et son scénario supprimé.
+      { ouverture: { ouverture: 'whatsapp_template', modele: 'relance', langue: 'fr' } }, { scenarioSupprime: true },
     ];
     for (const v of variantes) expect(empreinteEtat({ ...ETAT, ...v }), JSON.stringify(v)).not.toBe(empreinteEtat(ETAT));
   });

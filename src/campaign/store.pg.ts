@@ -8,7 +8,7 @@ import { sansDisposition, type WorkflowGraph } from '../workflow/graph';
 import { resolveTemplateParams, type TemplateParam } from '../crm/template';
 import { MATCH_BY_WAID_SQL } from '../crm/contact-store.pg';
 import type { EtatConfirme } from './confirmation';
-import { RECIPIENT_FAILED_SQL } from './echecs-sql';
+import { RECIPIENT_FAILED_SQL, codeMeta } from './echecs-sql';
 import { CODE_SANS_WHATSAPP } from '../meta/errors';
 import { MEMBRE_QUI_RECOIT_SQL, type CampagneAssignante } from '../inbox/assignation-campagne';
 import type { GroupeAEstimer } from '../credit-whatsapp/estimation';
@@ -22,6 +22,7 @@ import type { DeliveryStore, DeliveryStatus } from '../webhooks/delivery';
 import { lancementDeCampagne } from '../hubspot-workflow/ligne';
 import { lireParcoursEvenement, type ParcoursEvenementDeCampagne } from './parcours-evenement';
 import { RENVOI_OUVERT_SQL, renvoiOuvert } from './renvoi';
+import { lireOuvertureFigee, type OuvertureFigee } from '../workflow/ouverture-api';
 
 export interface CreateCampaignInput {
   tenantId: string;
@@ -51,6 +52,12 @@ export interface CreateCampaignInput {
   contactIds?: string[];
   /** Campagne workflow : démarre ce workflow par destinataire au lieu d'envoyer un template. */
   workflowId?: string;
+  /**
+   * L'ouverture sur laquelle la campagne de scénario est figée (B10, livraison 9d, `ouvertureFigee`), calculée sur le graphe
+   * que la préparation a jugé : `preparerCampagne` (la console et Claude) et `POST /v1/sends` (une cible `scenario`) la
+   * posent. Ignorée sans `workflowId` ; absente, la campagne de scénario part sans comparaison, comme avant.
+   */
+  ouvertureFigee?: OuvertureFigee;
   /** Cible node (/v1/sends) : démarre le workflow à ce bloc au lieu de son entrée. Requiert `workflowId`. */
   startNodeId?: string;
   /** Le parcours d'événement que la campagne fera naître (lot 4) : une campagne template seulement, jamais un scénario. */
@@ -384,13 +391,15 @@ export class PgCampaignRepo {
       business_hours_only: boolean | null;
       name: string | null;
       parcours_evenement: unknown;
+      ouverture_figee: unknown;
     }>(
       // `channel`, `rcs_agent_id`, `rcs_message` et `webhook_id` sont relus : cette lecture alimente le job de
       // run. Sans eux, une campagne RCS repartirait sur le chemin WhatsApp avec un phone_number_id nul, et une
-      // campagne au fil de l'eau se terminerait à la première file vide.
+      // campagne au fil de l'eau se terminerait à la première file vide. `ouverture_figee` aussi (B10, livraison 9d) : sans
+      // elle, le départ de chaque contact ne comparerait plus l'ouverture du scénario à celle de la création.
       `select id, tenant_id, phone_number_id, category, template_name, template_language,
               param_mapping, status, workflow_id, rate_per_minute, start_node_id,
-              channel, rcs_agent_id, rcs_message, webhook_id, business_hours_only, name, parcours_evenement
+              channel, rcs_agent_id, rcs_message, webhook_id, business_hours_only, name, parcours_evenement, ouverture_figee
        from campaigns where id = $1`,
       [id],
     );
@@ -417,6 +426,7 @@ export class PgCampaignRepo {
       // `null` ne vient que d'une ligne antérieure à la colonne (défaut false) : aucune contrainte d'horaire.
       businessHoursOnly: r.business_hours_only === true,
       parcoursEvenement: lireParcoursEvenement(r.parcours_evenement, r.id),
+      ouvertureFigee: lireOuvertureFigee(r.ouverture_figee, r.id),
       chaine: await this.lireChaine(id),
     };
   }
@@ -516,7 +526,10 @@ export class PgCampaignRepo {
    * de la 9b : désactivé, il ne répondrait pas, et le démarreur donnerait la conversation à l'équipe). Le scénario d'une
    * campagne de scénario (B10, livraison 9c) : `workflow_id`, la colonne que lit le moteur, puis la ligne comme
    * `lancements.lancer` la lit au départ de chaque parcours (`PgWorkflowStore.getById` : de CET espace, hors scénario
-   * système, son graphe PUBLIÉ), sa version en ligne (la dernière de `workflow_versions`) et sa date.
+   * système, son graphe PUBLIÉ), sa version en ligne (la dernière de `workflow_versions`) et sa date. L'ouverture sur
+   * laquelle elle est figée (B10, livraison 9d), la colonne que lit le moteur ; et un scénario supprimé depuis : la clé
+   * étrangère de 0024 a vidé `workflow_id`, et une campagne de scénario n'a jamais de modèle (`insertCampaignRow` l'écrit
+   * nul, une campagne RCS vide), donc rien ne partirait.
    */
   async etatPourConfirmation(tenantId: string, campaignId: string): Promise<EtatConfirme | null> {
     const res = await this.pool.query<{
@@ -526,6 +539,7 @@ export class PgCampaignRepo {
       assignation_user_id: string | null; assignation_email: string | null; assignation_nom: string | null; repondeur: string | null;
       repondeur_agent_id: string | null; repondeur_agent_nom: string | null; workflow_id: string | null; scenario_nom: string | null;
       scenario_graphe: WorkflowGraph | null; scenario_version: number | null; scenario_publiee_le: Date | null;
+      ouverture_figee: unknown; scenario_supprime: boolean;
     }>(
       `select c.template_name, c.template_language, c.category, c.prevue_le, c.param_mapping, c.status,
               (select count(*) from campaign_recipients r where r.campaign_id = c.id and r.status = 'pending')::text as en_attente,
@@ -533,7 +547,8 @@ export class PgCampaignRepo {
               c.business_hours_only, c.rattrapage_hors_horaires, e.devenir, c.assignation, c.assignation_user_id,
               u.email as assignation_email, u.name as assignation_nom, e.repondeur, e.repondeur_agent_id, a.label as repondeur_agent_nom,
               c.workflow_id, w.name as scenario_nom, w.graph as scenario_graphe, v.numero as scenario_version,
-              v.publiee_le as scenario_publiee_le
+              v.publiee_le as scenario_publiee_le, c.ouverture_figee,
+              (c.workflow_id is null and c.template_name is null) as scenario_supprime
        from campaigns c
          left join tenant_settings ts on ts.tenant_id = c.tenant_id
          left join campaign_etages e on e.campaign_id = c.id and e.rang = ${RANG_INITIAL}
@@ -565,6 +580,8 @@ export class PgCampaignRepo {
         nom: r.scenario_nom, version: r.scenario_version, publieeLe: r.scenario_publiee_le ? r.scenario_publiee_le.toISOString() : null,
         graphe: sansDisposition(r.scenario_graphe ?? { nodes: [], edges: [] }),
       },
+      ouverture: lireOuvertureFigee(r.ouverture_figee, campaignId),
+      scenarioSupprime: r.scenario_supprime === true,
     };
   }
 
@@ -838,7 +855,8 @@ export class PgCampaignRepo {
         status: r.status,
         messageId: r.message_id,
         error: r.error,
-        errorCode: r.error_code,
+        // Un code de Meta, jamais le code interne d'un refus définitif (relecture de la 9d) : sa raison est dans `error`.
+        errorCode: codeMeta(r.error_code),
         sentAt: r.sent_at ? r.sent_at.toISOString() : null,
         deliveryStatus: r.delivery_status,
         deliveryError: r.delivery_error,
@@ -1472,7 +1490,8 @@ export class PgCampaignRepo {
         status: r.status,
         messageId: r.message_id,
         error: r.error,
-        errorCode: r.error_code,
+        // Un code de Meta, jamais le code interne d'un refus définitif (relecture de la 9d) : sa raison est dans `error`.
+        errorCode: codeMeta(r.error_code),
         sentAt: r.sent_at ? r.sent_at.toISOString() : null,
         deliveryStatus: r.delivery_status,
         deliveryError: r.delivery_error,
@@ -1738,8 +1757,8 @@ async function insertCampaignRow(q: Pool | PoolClient, input: CreateCampaignInpu
   const rcsMessage = input.rcsMessage === undefined ? null : JSON.stringify(input.rcsMessage);
   const res = await q.query<{ id: string }>(
     `insert into campaigns
-       (tenant_id, phone_number_id, name, category, template_name, template_language, param_mapping, workflow_id, rate_per_minute, start_node_id, channel, rcs_agent_id, rcs_message, webhook_id, business_hours_only, reessayer, rattrapage_hors_horaires, assignation, assignation_user_id, reessai_par_campagne, prevue_le, parcours_evenement)
-     values ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9, $10, $11, $12, $13::jsonb, $14, $15, $16, $17, $18, $19, $20, $21, $22::jsonb)
+       (tenant_id, phone_number_id, name, category, template_name, template_language, param_mapping, workflow_id, rate_per_minute, start_node_id, channel, rcs_agent_id, rcs_message, webhook_id, business_hours_only, reessayer, rattrapage_hors_horaires, assignation, assignation_user_id, reessai_par_campagne, prevue_le, parcours_evenement, ouverture_figee)
+     values ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9, $10, $11, $12, $13::jsonb, $14, $15, $16, $17, $18, $19, $20, $21, $22::jsonb, $23::jsonb)
      returning id`,
     [
       input.tenantId,
@@ -1781,6 +1800,8 @@ async function insertCampaignRow(q: Pool | PoolClient, input: CreateCampaignInpu
       // Le parcours d'événement (0297, lot 4) : une campagne template WhatsApp seulement ; une campagne scénario ou RCS n'en
       // porte jamais (le moteur ne la lit jamais pour le RCS : lot 5, relecture de 4b).
       !isWorkflow && canal !== 'rcs' && input.parcoursEvenement ? JSON.stringify(input.parcoursEvenement) : null,
+      // L'ouverture figée (0339, B10, livraison 9d) : une campagne de scénario seulement, que le moteur relit à chaque run.
+      isWorkflow && input.ouvertureFigee ? JSON.stringify(input.ouvertureFigee) : null,
     ],
   );
   const id = res.rows[0]?.id;

@@ -3,6 +3,7 @@ import { rcsOutboundSchema } from '../rcs/schema';
 import type { CreateCampaignInput } from '../campaign/store.pg';
 import { refusDePlafond } from '../campaign/plafond';
 import { scanOpening } from '../workflow/engine';
+import { ouvertureFigee, type OuvertureFigee } from '../workflow/ouverture-api';
 import { donneesDEvenementLues } from '../workflow/evenement';
 import type { WorkflowGraph } from '../workflow/graph';
 import { nonEmpty, estUuid } from './scope';
@@ -211,6 +212,12 @@ export async function preparerCampagne(body: unknown, tenantId: string, deps: Pr
   // l'autre : le message est porté par la campagne elle-même.
   const isWorkflow = nonEmpty(workflowId);
   const scenariosOuverts = async () => (await deps.offres.offreDe(tenantId)).droits.fonctions.has('scenarios');
+  /**
+   * 🔴 L'ouverture sur laquelle la campagne de scénario est figée (B10, livraison 9d, décision de Julien du 2026-12-03),
+   * lue sur le graphe que cette préparation juge, et nulle part ailleurs : la console et Claude passent par ici, et le
+   * moteur la comparera au départ de chaque contact.
+   */
+  let figee: OuvertureFigee | undefined;
   if (isWorkflow) {
     if (!(await scenariosOuverts())) return refuser(STATUT_REFUS_OFFRE, corpsRefusFonction('scenarios'));
     const graph = await deps.getWorkflowGraph(workflowId, tenantId);
@@ -221,6 +228,7 @@ export async function preparerCampagne(body: unknown, tenantId: string, deps: Pr
     // garde sa phrase, son rang et son statut.
     const ouverture = refusDOuverture(graph);
     if (ouverture) return refuser(400, { error: ouverture });
+    figee = ouvertureFigee(graph);
   } else if (!isRcs) {
     if (!nonEmpty(lu.templateName.data)) return refuser(400, { error: 'templateName ou workflowId requis' });
     if (!nonEmpty(lu.templateLanguage.data)) return refuser(400, { error: 'templateLanguage requis' });
@@ -460,6 +468,7 @@ export async function preparerCampagne(body: unknown, tenantId: string, deps: Pr
     channel,
     ...(contactIds ? { contactIds } : {}),
     ...(isWorkflow ? { workflowId } : {}),
+    ...(figee !== undefined ? { ouvertureFigee: figee } : {}),
     ...(ratePerMinute !== undefined ? { ratePerMinute } : {}),
     ...(isRcs ? { rcsAgentId: agentRcs, rcsMessage } : {}),
     ...(lu.businessHoursOnly.data === true ? { businessHoursOnly: true } : {}),

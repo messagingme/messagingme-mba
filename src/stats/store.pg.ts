@@ -7,7 +7,7 @@ import type { VolumeCampagneRow } from './cost';
 // tranche et l'annonce).
 import { PLAFOND_CAMPAGNES_SYNTHESE } from './cost';
 import { ORIGINE_EFFECTIVE_SQL, THEME_DE_ORIGINE, DETAIL_IA } from '../inbox/origine';
-import { RECIPIENT_FAILED_SQL, INSTANT_ECHEC_SQL } from '../campaign/echecs-sql';
+import { RECIPIENT_FAILED_SQL, INSTANT_ECHEC_SQL, CODE_META_SQL } from '../campaign/echecs-sql';
 import { horsEntreeGratuite } from './entree-gratuite';
 import { dureeConservationSql } from '../inbox/retention';
 import { DROITS, GRACE_RETOUR_BASE_JOURS } from '../offres/offres';
@@ -1211,7 +1211,8 @@ export class PgStatsStore {
    * Répartition des codes d'erreur Meta sur la plage (campagnes du tenant), par occurrences décroissantes.
    * Population et ancrage viennent de `echecs-sql.ts`, comme le journal d'exploitation : un clic sur « 12 »
    * ouvre exactement 12 lignes dans `PgErreursLivraisonStore.lister`. Un échec sans code Meta (template
-   * inenvoyable, panne réseau) n'y figure pas : il vit dans le journal des erreurs, et l'écran doit le dire.
+   * inenvoyable, panne réseau) n'y figure pas : il vit dans le journal des erreurs, et l'écran doit le dire. Le code
+   * interne d'un refus définitif (`CODE_REFUS_DEFINITIF`, relecture de la 9d) non plus : ce n'est pas un code de Meta.
    */
   async getErrorBreakdown(tenantId: string, range: DateRange, templateName?: string): Promise<ErrorBreakdownRow[]> {
     const { from, to } = range;
@@ -1222,7 +1223,7 @@ export class PgStatsStore {
        select r.error_code as code, c.template_name as template_name,
               c.id as campaign_id, c.name as campaign_name, count(*)::int as count
        from campaign_recipients r join campaigns c on c.id = r.campaign_id, bounds b
-       where c.tenant_id = $1 and r.error_code is not null and (${RECIPIENT_FAILED_SQL})
+       where c.tenant_id = $1 and ${CODE_META_SQL} and (${RECIPIENT_FAILED_SQL})
          and ${INSTANT_ECHEC_SQL} >= b.start_ts
          and ${INSTANT_ECHEC_SQL} < b.end_ts
          and ($5::text is null or c.template_name = $5::text)

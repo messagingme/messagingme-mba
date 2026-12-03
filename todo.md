@@ -1,5 +1,33 @@
 # todo.md : backlog
 
+## 🟡 La campagne de scénario figée sur son modèle d'ouverture (B10, livraison 9d) : ce qui reste (2026-12-03)
+
+- La coupure sur taux d'échec, et le motif qu'elle donne. Scénario : une grosse campagne figée, son scénario republié
+  avec un autre modèle d'ouverture ; au bout de vingt refus, la porte de qualité la met en pause « taux d'échec 100 % >
+  seuil », sans `pause_reason`, alors que rien n'a échoué chez Meta, et une campagne au fil de l'eau échoue en silence à
+  chaque arrivant. Proposition : au premier refus, rendre le destinataire à la file et mettre la campagne en pause avec
+  un motif propre (l'ouverture a changé), qu'elle quitte quand l'ancienne ouverture est republiée (la reprise depuis
+  Claude la refuse déjà tant que l'ouverture diffère). À trancher avec Julien.
+- La console ne dit la règle nulle part : ni l'assistant de campagne, ni la publication d'un scénario dont des campagnes
+  programmées ou en cours sont figées sur une autre ouverture. Scénario : un client republie son scénario avec un autre
+  modèle d'ouverture, sans savoir qu'une campagne programmée demain matin en dépend ; à l'heure, chaque contact est
+  refusé. Proposition : à la publication, nommer ces campagnes (`lanceursDuScenario`), comme le fait déjà la page du
+  oui ; le texte de l'outil dans la console (`web/lib/mcp-outils.ts`, d'où les pages des développeurs et `llms-full`) et
+  la fiche « Lancer une campagne » à leur prochaine retouche (rien n'y est faux).
+- Une campagne de bloc (`POST /v1/sends`, cible `node`) n'est pas figée : republié avec un autre modèle au bloc visé, il
+  part ; ses variables se résolvent à l'envoi (les sources du bloc), mais sa catégorie a été jugée à la création, sa
+  liste triée sur elle, et `campagne_bloc` ne garde aucun accord : un modèle devenu marketing part sans le vérifier.
+  Correctif : figer le modèle de ce bloc (`modeleDOuverture(graphe, bloc)`) par la même colonne et la même comparaison.
+- La console pose ses variables sur l'ouverture que l'assistant a lue (`choisirScenario`), et `POST /campaigns` fige
+  celle du graphe que la route relit : un scénario republié entre l'écran et la création fige la campagne sur le nouveau
+  modèle avec les variables de l'ancien. La fenêtre est celle de l'assistant ; Claude, lui, compare (9c et 9d).
+  Correctif : l'assistant envoie le modèle d'ouverture qu'il a montré, et la route refuse s'il diffère.
+- Les campagnes de scénario créées avant le déploiement (programmées, en pause, au fil de l'eau) ne sont pas figées et
+  partent comme avant : les compter au déploiement ; les figer, s'il le faut, sur leur ouverture en ligne de ce jour-là,
+  qui peut déjà différer de celle de leur préparation.
+- Le scénario d'un étage RCS « message et scénario » qui n'est pas celui de la campagne n'est comparé à rien : rien de
+  lui n'a été figé à la création (comme avant la 9d). À regarder avec la campagne de bloc.
+
 ## 🟡 L'agent IA voit ce qui est vraiment parti, et dit l'outil qu'il ne peut plus appeler (B10, livraison 9f) : ce qui reste (2026-12-03)
 
 - **Le texte rendu d'un modèle n'est gardé nulle part** : la mémoire d'un agent ne reçoit qu'une note (« un message

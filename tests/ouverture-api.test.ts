@@ -1,5 +1,5 @@
-import { describe, it, expect } from 'vitest';
-import { ouvertureApi } from '../src/workflow/ouverture-api';
+import { describe, it, expect, vi } from 'vitest';
+import { ecartDOuverture, lireOuvertureFigee, ouvertureApi, ouvertureFigee } from '../src/workflow/ouverture-api';
 import { scanOpening, entryNode } from '../src/workflow/engine';
 import { canalDOuverture } from '../src/workflow/store.pg';
 import type { WorkflowEdge, WorkflowGraph, WorkflowNode } from '../src/workflow/graph';
@@ -174,5 +174,86 @@ describe('🔴 parité avec la console (canalDOuverture)', () => {
     const graphe = g([RCS, n('w', 'wait', { seconds: 60 }), TEMPLATE], [a('e1', 'r', 'w', 'sent'), a('e2', 'w', 't')]);
     expect(canalDOuverture(graphe)).toBeNull();
     expect(ouvertureApi(graphe)).toEqual({ ouverture: 'rcs' });
+  });
+});
+
+/**
+ * 🔴 L'OUVERTURE SUR LAQUELLE UNE CAMPAGNE DE SCÉNARIO EST FIGÉE (B10, livraison 9d, décision de Julien du 2026-12-03) :
+ * posée à la création, comparée au départ de chaque contact. Par quoi le scénario ouvre, et le modèle qui reçoit les
+ * variables de la campagne, par nom et langue : un autre modèle, une autre langue, une autre sorte d'ouverture la changent ;
+ * le reste du parcours, la disposition et les champs choisis dans le bloc, non.
+ */
+describe('🔴 l’ouverture figée d’une campagne de scénario (B10, livraison 9d)', () => {
+  const RELANCE = n('t', 'template', { templateName: 'relance', language: 'fr', variables: [{ position: 1, source: { type: 'attribute', key: 'name' } }] });
+  const PARCOURS = g([RELANCE, MESSAGE_RAPIDE], [a('e', 't', 'q', 'btn:0')]);
+
+  it('par quoi il ouvre, et le modèle qui reçoit les variables (le repli d’une ouverture RCS compris)', () => {
+    expect(ouvertureFigee(PARCOURS)).toEqual({ ouverture: 'whatsapp_template', modele: 'relance', langue: 'fr' });
+    // La langue d'un bloc qui n'en dit pas : celle que l'exécuteur enverrait (`actionOf`).
+    expect(ouvertureFigee(g([TEMPLATE]))).toEqual({ ouverture: 'whatsapp_template', modele: 'promo', langue: 'fr' });
+    expect(ouvertureFigee(g([RCS, RELANCE], [a('e', 'r', 't', 'unreachable')]))).toEqual({ ouverture: 'rcs', modele: 'relance', langue: 'fr' });
+    expect(ouvertureFigee(g([RCS]))).toEqual({ ouverture: 'rcs', modele: null, langue: null });
+    expect(ouvertureFigee(g([]))).toEqual({ ouverture: null, modele: null, langue: null });
+  });
+
+  it('🔴 la même ouverture : aucun écart, même republiée avec une autre suite, d’autres positions ou d’autres champs dans le bloc', () => {
+    const figee = ouvertureFigee(PARCOURS);
+    const autreSuite = g([{ ...RELANCE, position: { x: 300, y: 40 }, data: { ...RELANCE.data, variables: [] } }, QUESTION], [a('e', 't', 'qu', 'btn:0')]);
+    expect(ecartDOuverture(figee, PARCOURS)).toBeNull();
+    expect(ecartDOuverture(figee, autreSuite)).toBeNull();
+  });
+
+  it('🔴 un autre modèle, une autre langue, plus de modèle en ouverture : un écart, qui nomme les deux', () => {
+    const figee = ouvertureFigee(PARCOURS);
+    expect(ecartDOuverture(figee, g([n('t', 'template', { templateName: 'promo_noel', language: 'fr' })])))
+      .toBe('la campagne est figée sur le modèle « relance » (fr), et le scénario ouvre maintenant par le modèle « promo_noel » (fr)');
+    expect(ecartDOuverture(figee, g([n('t', 'template', { templateName: 'relance', language: 'en' })])))
+      .toBe('la campagne est figée sur le modèle « relance » (fr), et le scénario ouvre maintenant par le modèle « relance » (en)');
+    expect(ecartDOuverture(figee, g([MESSAGE_RAPIDE, RELANCE], [a('e', 'q', 't')])))
+      .toBe('la campagne est figée sur le modèle « relance » (fr), et le scénario ouvre maintenant par un message de session (un message rapide, une question, un formulaire ou un agent IA)');
+    expect(ecartDOuverture(figee, g([n('w', 'wait', { seconds: 60 }), RELANCE], [a('e', 'w', 't')])))
+      .toBe('la campagne est figée sur le modèle « relance » (fr), et le scénario ouvre maintenant par une ouverture qu’une campagne ne peut pas envoyer');
+    // Un message RCS placé devant le même modèle : il n'ouvre plus par lui.
+    expect(ecartDOuverture(figee, g([RCS, RELANCE], [a('e', 'r', 't', 'unreachable')])))
+      .toBe('la campagne est figée sur le modèle « relance » (fr), et le scénario ouvre maintenant par un message RCS, avec le modèle « relance » (fr) à sa place quand le RCS ne joint pas le contact');
+  });
+
+  it('🔴 relue en base par `safeParse` : nulle, ou illisible, elle ne se compare pas (une campagne d’avant la colonne)', () => {
+    const erreurs = vi.spyOn(console, 'error').mockImplementation(() => {});
+    expect(lireOuvertureFigee(null, 'c1')).toBeNull();
+    expect(lireOuvertureFigee({ ouverture: 'whatsapp_template', modele: 'relance', langue: 'fr' }, 'c1'))
+      .toEqual({ ouverture: 'whatsapp_template', modele: 'relance', langue: 'fr' });
+    expect(lireOuvertureFigee({ ouverture: 'sms', modele: 'relance', langue: 'fr' }, 'c1')).toBeNull();
+    expect(erreurs).toHaveBeenCalledTimes(1);
+    erreurs.mockRestore();
+  });
+
+  /**
+   * 🔴 UNE OUVERTURE RCS NE FIGE QUE LE MODÈLE DE SA SORTIE « NON JOIGNABLE » (relecture de la 9d). Le parcours en largeur
+   * prenait le premier modèle venu, parfois une relance de la sortie « envoyé » derrière une attente (l'API l'accepte après
+   * un RCS) : figée, la changer pendant un envoi lent refusait chaque contact restant avec une raison fausse.
+   */
+  const ATTENTE = n('w', 'wait', { seconds: 86_400 });
+  const surEnvoye = [a('e1', 'r', 'w', 'sent'), a('e2', 'w', 't2')];
+  const modele = (id: string, templateName: string, language: string) => n(id, 'template', { templateName, language });
+
+  it('🔴 une ouverture RCS sans modèle sur sa sortie « non joignable » : rien de figé, et sa relance change sans écart', () => {
+    const avant = g([RCS, ATTENTE, modele('t2', 'relance', 'fr')], surEnvoye);
+    expect(ouvertureFigee(avant)).toEqual({ ouverture: 'rcs', modele: null, langue: null });
+    expect(ecartDOuverture(ouvertureFigee(avant), g([RCS, ATTENTE, modele('t2', 'promo_noel', 'fr')], surEnvoye))).toBeNull();
+  });
+
+  it('🔴 une ouverture RCS avec un modèle sur sa sortie « non joignable », même passé un bloc : lui seul est figé', () => {
+    // La relance porte le même nom (sinon l'ouverture serait ambiguë), dans une autre langue : le parcours en largeur la
+    // trouvait la première.
+    const versRepli = [a('e3', 'r', 'tg', 'unreachable'), a('e4', 'tg', 't')];
+    const parcours = (relance: string, repli: string) =>
+      g([RCS, ATTENTE, modele('t2', 'repli', relance), n('tg', 'tag', { tag: 'rcs' }), modele('t', 'repli', repli)], [...surEnvoye, ...versRepli]);
+    const figee = ouvertureFigee(parcours('en', 'fr'));
+    expect(figee).toEqual({ ouverture: 'rcs', modele: 'repli', langue: 'fr' });
+    expect(ecartDOuverture(figee, parcours('de', 'fr'))).toBeNull();
+    expect(ecartDOuverture(figee, parcours('en', 'en')))
+      .toBe('la campagne est figée sur un message RCS, avec le modèle « repli » (fr) à sa place quand le RCS ne joint pas le contact, '
+        + 'et le scénario ouvre maintenant par un message RCS, avec le modèle « repli » (en) à sa place quand le RCS ne joint pas le contact');
   });
 });

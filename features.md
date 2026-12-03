@@ -1938,6 +1938,27 @@ scénario : le formulaire est celui de Contenu > Templates, sans le nom, que le 
   tard par Meta **rebascule** la ligne du côté des échecs dans les compteurs. Fini les « 500 envoyés, 0 échec »
   alors que rien n'est parti. (Le cycle de livraison Meta détaillé reste non câblé pour les campagnes scénario
   en V1.)
+- ✅ **Une campagne de scénario est figée sur son modèle d'ouverture** (2026-12-03, lot 1 du CSM virtuel, B10, livraison
+  9d). Ses variables et sa catégorie sont choisies sur le modèle qui ouvre le scénario au moment où on la crée, depuis
+  la console, depuis Claude ou par l'API (`POST /v1/sends`, une cible scénario). La campagne garde ce modèle, sa langue
+  et la façon dont le scénario ouvre (pour un scénario qui ouvre par un message RCS, le modèle qui part à sa place quand
+  le RCS ne joint pas le contact) : au départ de chaque contact, elle les compare au scénario en ligne. Republié avec un
+  autre modèle d'ouverture, une autre langue, ou sans modèle en ouverture (un message rapide, une attente, un message
+  RCS placé devant), le contact ne reçoit rien : il passe en **échec avec la raison**, dans le détail de la campagne
+  comme dans ce que lit Claude, qui nomme les deux ouvertures, et ni le repli RCS d'une chaîne ni un réessai ne partent
+  à sa place. Les contacts suivants sont jugés de même, chacun à son départ : si l'ancienne ouverture est republiée, ils
+  repartent ; après une série de refus (plus de 30 % des contacts traités, à partir de vingt), la coupure sur taux
+  d'échec met la campagne en pause, comme pour toute série d'échecs, et ceux qui restent attendent la reprise. Republié
+  sans changer son ouverture, le scénario part, sa nouvelle version jouant pour la suite comme avant. Un étage RCS
+  « message et scénario » qui reprend le scénario de la campagne envoie son message, puis ne démarre pas le scénario si
+  son ouverture a changé. Avant, l'autre modèle partait avec les variables de l'ancien : refusé par Meta pour tous quand
+  leur nombre différait, avec un contenu que personne n'avait vu sinon, et sans revérifier l'accord marketing si le
+  nouveau était marketing. Une campagne programmée ou en pause dont le scénario a été supprimé ne part plus comme un
+  modèle sans nom : ses contacts restants passent en échec avec la raison (« le scénario de cette campagne a été
+  supprimé »), sans rien demander à Meta (avec une chaîne de repli, ils passent à son étage RCS, comme pour tout échec
+  du premier), et Claude refuse de la relancer. Un modèle que Meta reclasse (de service à marketing) reste le même
+  modèle : il part comme dans toute campagne de modèle, par la catégorie que Meta lui donne au moment de l'envoi, sans
+  revérifier l'accord. Une campagne créée avant le 2026-12-03 n'est pas figée et part comme avant.
 - ✅ **Corriger et renvoyer un destinataire en échec** : dans le détail d'une campagne, un destinataire tombé sur
   une erreur de **variable de template** (prénom absent, valeur vide) affiche un bouton **« Corriger + renvoyer »**.
   Un mini-formulaire propose les champs concernés : on saisit la bonne valeur, elle est **enregistrée sur la fiche
@@ -3729,6 +3750,9 @@ aussi tout faire depuis la console, sans Claude Code (2026-10-22, voir la carte 
   d'ouverture de l'espace pour une campagne qui n'envoie que pendant elles, puis envoyé au débit de la campagne ; plus
   vieux, il reste en échec. La page du clic et la description de Claude le disent à nouveau : cette relance ne partait
   jamais (l'heure était mal lue), et la livraison 8d l'avait retirée de la page plutôt que de la promettre.
+  Depuis le 2026-12-03 (lot 1 du CSM virtuel, B10, livraison 9d), la campagne de scénario est figée sur son modèle
+  d'ouverture (voir Campagnes) : la page du clic et le récapitulatif de Claude le disent, et si le scénario a déjà été
+  republié avec un autre modèle d'ouverture, ou supprimé, Claude refuse de la lancer ou de la reprendre.
 - ✅ **Claude cible par achats, pays et activité** (2026-11-03, offre Pro) : « mes clients qui ont commandé deux fois en
   90 jours », « les Belges inactifs depuis trois mois », « ceux qui n'ont rien acheté depuis six mois ». `find_contacts`,
   `tag_contacts`, `set_contact_field` et `prepare_campaign` prennent les commandes Shopify payées (nombre, dépense dans la

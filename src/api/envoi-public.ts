@@ -11,7 +11,7 @@ import { validateParamMapping, type TemplateParam } from '../crm/template';
 import type { ResolveResult } from '../ids/resolve';
 import type { WorkflowGraph } from '../workflow/graph';
 import type { Rayon } from '../workflow/rayon';
-import { modeleDOuverture, ouvertureApi, type OuvertureApi } from '../workflow/ouverture-api';
+import { modeleDOuverture, ouvertureApi, ouvertureFigee, type OuvertureApi, type OuvertureFigee } from '../workflow/ouverture-api';
 import type { IdempotencyClaim } from './idempotency-store.pg';
 import { cleIdempotence, DUREE_CLE_IDEMPOTENCE_MS, empreinteCorps } from './idempotence';
 import type { CodeApi } from './erreurs';
@@ -40,6 +40,8 @@ export interface CreationEnvoiPublic {
   templateLanguage: string;
   paramMapping: TemplateParam[];
   workflowId?: string;
+  /** Cible `scenario` : l'ouverture sur laquelle sa campagne est figée (B10, livraison 9d, `CreateCampaignInput`). */
+  ouvertureFigee?: OuvertureFigee;
   /** Cible node : le run démarre à ce bloc du scénario (au lieu de son entrée). */
   startNodeId?: string;
   /** Cible `rcsMessage` : une campagne RCS, partie de l'agent de l'espace. Absent = WhatsApp. */
@@ -215,6 +217,11 @@ interface CibleResolue {
   /** La catégorie que Meta donne au modèle d'ouverture (une ouverture par modèle) : le prix du premier message en dépend. */
   categorieMeta?: CampaignCategory;
   workflowId?: string;
+  /**
+   * Cible `scenario` : l'ouverture sur laquelle sa campagne est figée (B10, livraison 9d), lue sur le graphe que la
+   * résolution a jugé ; le moteur la comparera au départ de chaque destinataire. Absente pour un bloc (cible `node`).
+   */
+  ouvertureFigee?: OuvertureFigee;
   startNodeId?: string;
   /** Cible `rcsMessage` : l'agent qui envoie et le contenu, qui partent dans la campagne RCS. */
   rcs?: { agentId: string; contenu: RcsOutbound };
@@ -294,7 +301,10 @@ async function resoudreCible(
       if (params.length > 0) {
         return { refus: { statut: 400, code: 'invalid_body', message: 'params : ce scénario ouvre en RCS, il n’a aucun template d’ouverture à paramétrer' } };
       }
-      return { ouverture: 'rcs', category: c.category, label: r.value.name, templateName: '', templateLanguage: '', workflowId: r.value.id };
+      return {
+        ouverture: 'rcs', category: c.category, label: r.value.name, templateName: '', templateLanguage: '', workflowId: r.value.id,
+        ouvertureFigee: ouvertureFigee(r.value.graph),
+      };
     }
     // Il ouvre par un template : c'est lui que `params` paramètre, lu chez Meta comme la cible template. Sans
     // `params`, les champs choisis dans le bloc d'ouverture en tiennent lieu (`modeleEnvoyable`, `duBloc`).
@@ -305,6 +315,7 @@ async function resoudreCible(
     return {
       ouverture: 'whatsapp_template', category: categoriePlusStricte(m.categorie, c.category), categorieMeta: m.categorie,
       label: r.value.name, templateName: '', templateLanguage: '', workflowId: r.value.id, ...(m.params ? { params: m.params } : {}),
+      ouvertureFigee: ouvertureFigee(r.value.graph),
     };
   }
   const r = await deps.resolveNode(tenantId, c.code);
@@ -695,6 +706,8 @@ export async function lancerEnvoiPublic(
           : cible.rcs ? `${PREFIXE_ENVOI_API}${cible.label}` : `${PREFIXE_ENVOI_API}${cible.label}`.slice(0, 120),
         templateName: cible.templateName, templateLanguage: cible.templateLanguage, paramMapping: mapping,
         ...(cible.workflowId ? { workflowId: cible.workflowId } : {}),
+        // L'ouverture figée d'une cible `scenario` (B10, livraison 9d), la même que celle d'une campagne de la console.
+        ...(cible.ouvertureFigee ? { ouvertureFigee: cible.ouvertureFigee } : {}),
         ...(cible.startNodeId ? { startNodeId: cible.startNodeId } : {}),
         ...(cible.rcs ? { channel: 'rcs' as const, rcsAgentId: cible.rcs.agentId, rcsMessage: cible.rcs.contenu } : {}),
         ...(options.parcoursEvenement && !cible.workflowId && !cible.rcs ? { parcoursEvenement: options.parcoursEvenement } : {}),

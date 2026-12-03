@@ -337,7 +337,7 @@ describe('devant un parcours d’événement actif : qui cède, qui coexiste, qu
 
   it.each([
     ['l’Inbox', { type: 'inbox' as const, fenetreOuverte: true }],
-    ['une campagne à scénario', { type: 'campagne_scenario' as const, contactId: 'c1' }],
+    ['une campagne à scénario', { type: 'campagne_scenario' as const, contactId: 'c1', ouvertureFigee: null }],
     ['le lien de test', { type: 'lien_de_test' as const, blocDuJeton: null }],
   ])('🔴 %s REMPLACE : tout parcours en cours est clos, le parcours d’événement compris', async (_cas, d) => {
     silence();
@@ -805,7 +805,7 @@ describe('l’attente bornée d’un parcours d’événement (décision 29)', (
   it('🔴 un parcours ORDINAIRE n’a pas de plafond : son attente sans délai reste sans échéance', async () => {
     silence();
     const m = banc({ detenteur: 'app_workflow', maintenant: MAINTENANT });
-    const issue = await m.lancements.lancer({ type: 'campagne_scenario', tenantId: ESPACE, workflowId: 'wf-builder', waId: WA, contactId: 'c1' });
+    const issue = await m.lancements.lancer({ type: 'campagne_scenario', tenantId: ESPACE, workflowId: 'wf-builder', waId: WA, contactId: 'c1', ouvertureFigee: null });
     expect(issue).toBe(true);
     expect(m.crees[0]!.state.resumeAt).toBeUndefined();
   });

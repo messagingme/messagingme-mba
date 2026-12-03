@@ -11,7 +11,7 @@ import { MAX_TAGS } from '../crm/contact-filters';
 import { estUuid } from '../http/scope';
 import { ASSIGNATIONS, preparerCampagne, refusDOuverture, type PreparationCampagneDeps } from '../http/preparation-campagne';
 import { STATUT_REFUS_OFFRE, corpsRefusFonction } from '../offres/refus';
-import { modeleDOuverture } from '../workflow/ouverture-api';
+import { modeleDOuverture, ouvertureFigee } from '../workflow/ouverture-api';
 import { canalDOuverture } from '../workflow/store.pg';
 import { sansDisposition, type WorkflowGraph } from '../workflow/graph';
 import { SCENARIO } from './outils-scenarios';
@@ -69,12 +69,27 @@ export interface DepsCampagnesMcp {
 export const NOMS_DU_RECAPITULATIF = 5;
 
 /**
- * Le scénario d'une campagne de scénario, relu en base, comme les récapitulatifs le rendent (`prepare_campaign`, et la
- * reprise de `control_campaign`, B10, livraison 9c) : la version que la campagne lancerait, jamais un modèle vide.
+ * Ce qu'une campagne de scénario fige, dit par les récapitulatifs comme par la page du oui (B10, livraison 9d, décision de
+ * Julien du 2026-12-03) : son ouverture (`EtatConfirme.ouverture`, relue en base), que le moteur compare au départ de chaque
+ * contact ; une campagne créée avant la colonne n'est pas comparée, et la phrase le dit.
  */
-const scenarioRelu = (etat: EtatConfirme): { scenario?: { id: string | null; name: string; version: number | null; published_at: string | null } } =>
+const REGLE_OUVERTURE_FIGEE = 'Frozen on this opening, its variables and its category: if the scenario is published again with '
+  + 'another opening template (or no longer opens with it), the next recipients receive nothing, and get_campaign gives the '
+  + 'reason for each.';
+const REGLE_OUVERTURE_D_AVANT = 'Prepared before scenario campaigns were frozen on their opening template: if the scenario is '
+  + 'published again with another opening template, that template leaves with these variables, without checking consent again.';
+
+/**
+ * Le scénario d'une campagne de scénario, relu en base, comme les récapitulatifs le rendent (`prepare_campaign`, et la
+ * reprise de `control_campaign`, B10, livraison 9c) : la version que la campagne lancerait, jamais un modèle vide, et ce
+ * que la campagne fige de son ouverture (`opening_rule`, B10, livraison 9d).
+ */
+const scenarioRelu = (etat: EtatConfirme): { scenario?: { id: string | null; name: string; version: number | null; published_at: string | null; opening_rule: string } } =>
   (etat.scenario === null ? {} : {
-    scenario: { id: etat.workflowId, name: etat.scenario.nom, version: etat.scenario.version, published_at: etat.scenario.publieeLe },
+    scenario: {
+      id: etat.workflowId, name: etat.scenario.nom, version: etat.scenario.version, published_at: etat.scenario.publieeLe,
+      opening_rule: etat.ouverture === null ? REGLE_OUVERTURE_D_AVANT : REGLE_OUVERTURE_FIGEE,
+    },
   });
 export const LONGUEUR_MAX_NOM_MODELE = 512;
 export const LONGUEUR_MAX_LANGUE = 15;
@@ -348,8 +363,10 @@ export const OUTILS_CAMPAGNES: OutilMcp[] = [
       + '(Campaigns), for a target (the criteria of find_contacts, analysis on the Enterprise plan, or a list of contacts or '
       + 'conversations), an APPROVED template and its variables, now or at a date. Or a scenario campaign: scenario instead '
       + 'of the template, and each recipient starts the PUBLISHED version of that scenario, which opens with its approved '
-      + 'template (variables: those of that opening template); the same refusals as the console (a scenario that opens with '
-      + 'a session message, waits before its first send, jumps to another scenario, or may open with several templates). '
+      + 'template (variables: those of that opening template); the campaign is frozen on that opening template: published '
+      + 'again with another one, the next recipients receive nothing, and get_campaign says why. The same refusals as the '
+      + 'console (a scenario that opens with a session message, waits before its first send, jumps to another scenario, or may '
+      + 'open with several templates). '
       + 'Its yes page says the version, the opening template and every send of the journey, emails and API calls '
       + 'included. A scenario answers the replies itself: replies_to, assignment and responder are refused with it, and its '
       + 'summary leaves out the retry, which reaches none of its messages; it sends from the workspace\'s oldest number, the '
@@ -376,7 +393,8 @@ export const OUTILS_CAMPAGNES: OutilMcp[] = [
           ...SCENARIO,
           description: 'Instead of template_name and template_language: a scenario of the Builder (its id or scn_ code: '
             + 'list_scenarios, get_scenario). Each recipient starts its PUBLISHED version, read at each start and at each '
-            + 'next step of the journey: published again after the click, its new version plays from then on. It must open '
+            + 'next step of the journey: published again after the click, its new version plays from then on, as long as it '
+            + 'opens with the same template; with another opening template, the next recipients receive nothing. It must open '
             + 'with an approved template (never a quick message, a question, a form, an AI agent, a wait or a "Go to" '
             + 'first): that template gives the category, and variables are its variables.',
         },
@@ -700,9 +718,11 @@ export const OUTILS_CAMPAGNES: OutilMcp[] = [
       const etat = await c.route.repo.etatPourConfirmation(tenantId, cree.campaignId);
       // 🔴 Le scénario relu est celui que l'outil a jugé (relecture de la 9c) : republié entre sa lecture et la création, la
       // campagne porterait les variables et la catégorie d'un autre modèle d'ouverture, que la page montrerait. Comparé sans
-      // la position des blocs (`sansDisposition`, la règle de la garde du clic) ; le brouillon est retiré, l'ancien reste.
+      // la position des blocs (`sansDisposition`, la règle de la garde du clic) ; le brouillon est retiré, l'ancien reste. Et
+      // l'ouverture figée par la préparation (B10, livraison 9d), lue sur SON graphe, est celle du modèle jugé chez Meta.
       if (scenario !== null && (etat === null || etat.workflowId !== scenario.id || etat.scenario === null
-        || canonique(etat.scenario.graphe) !== canonique(sansDisposition(scenario.graphe)))) {
+        || canonique(etat.scenario.graphe) !== canonique(sansDisposition(scenario.graphe))
+        || canonique(etat.ouverture) !== canonique(ouvertureFigee(scenario.graphe)))) {
         await c.route.repo.deleteDraftCampaign(cree.campaignId, tenantId);
         throw new RefusOutil(`scenario : « ${scenario.nom} » a changé pendant la préparation (republié, modifié ou supprimé) : rien n’a été créé, préparez à nouveau`, 'conflict');
       }

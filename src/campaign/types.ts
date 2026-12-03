@@ -2,6 +2,7 @@ import type { TemplateParam } from '../crm/template';
 import type { Etage } from './etages';
 import type { LancementDeCampagne } from '../hubspot-workflow/ligne';
 import type { ParcoursEvenementDeCampagne } from './parcours-evenement';
+import type { OuvertureFigee } from '../workflow/ouverture-api';
 
 export type CampaignCategory = 'marketing' | 'utility';
 export type CampaignStatus = 'draft' | 'running' | 'paused' | 'completed' | 'failed' | 'scheduled';
@@ -20,6 +21,12 @@ export interface Campaign {
   status: CampaignStatus;
   /** Si présent : la campagne démarre ce workflow par destinataire (au lieu d'envoyer un template). */
   workflowId: string | null;
+  /**
+   * L'ouverture sur laquelle cette campagne de scénario est figée (`campaigns.ouverture_figee`, B10, livraison 9d) : le
+   * moteur la passe au départ de chaque contact, qui ne part pas si le scénario ouvre maintenant autrement. null ou absent
+   * (une campagne de modèle, de bloc, ou de scénario créée avant la colonne, un faux de test) : aucune comparaison.
+   */
+  ouvertureFigee?: OuvertureFigee | null;
   /**
    * Le type de lancement de ce scénario, lu sur le nom de la campagne (`lancementDeCampagne`) : `workflow_hubspot` pour
    * la ligne d'un workflow HubSpot, qui ne reprend jamais le fil à un opérateur. Absent (faux de test) :

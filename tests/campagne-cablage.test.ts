@@ -75,7 +75,16 @@ describe('câblage des capacités du moteur de campagne', () => {
     // Une flèche à cinq paramètres resterait assignable au contrat qui en déclare six : le type serait avalé en
     // silence, et la ligne d'un workflow HubSpot reprendrait le fil à un opérateur (`campagne_scenario`).
     expect(workerSansCommentaires).toMatch(
-      /startWorkflow: async \(tenant, workflowId, waId, contactId, firstTemplateParams, lancement\) =>\s*\(await lancements\.lancer\(\{ type: lancement,/,
+      /startWorkflow: async \(tenant, workflowId, waId, contactId, firstTemplateParams, lancement, ouvertureFigee\) =>\s*\(await lancements\.lancer\(\{ type: lancement,/,
+    );
+  });
+
+  it('🔴 l’ouverture figée de la campagne atteint le lanceur (B10, livraison 9d) : aucune flèche ne l’avale, aucun câblage ne la remplace', () => {
+    // La même famille de piège : une flèche à six paramètres reste assignable au contrat qui en déclare sept, et la demande
+    // exige le champ, mais un `ouvertureFigee: null` écrit en dur passerait le compilateur et ferait partir chaque contact
+    // d'une campagne figée sans comparaison.
+    expect(workerSansCommentaires).toMatch(
+      /startWorkflow: async \([^)]*, ouvertureFigee\) =>\s*\(await lancements\.lancer\(\{[^}]*firstTemplateParams, ouvertureFigee \}\)\)/,
     );
   });
 

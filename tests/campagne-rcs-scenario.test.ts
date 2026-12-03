@@ -6,6 +6,7 @@ import type {
 import type { Campaign, Recipient, QualityRating } from '../src/campaign/types';
 import type { Etage } from '../src/campaign/etages';
 import type { SendResult, MarketingParams, TemplateSpec } from '../src/meta/types';
+import { OuvertureChangee } from '../src/workflow/ouverture-api';
 
 /**
  * « MESSAGE ET SCÉNARIO » SUR UN ÉTAGE RCS : le message part, PUIS le scénario.
@@ -260,5 +261,84 @@ describe('les variables heritees d un etage de repli', () => {
       startWorkflow: async (_t, _wf, _wa, _ct, params) => { suivi.push('scenario'); paramsRecus.push(params ?? null); return true; },
     });
     expect(paramsRecus).toEqual([['Jean']]);
+  });
+});
+
+/**
+ * 🔴 L'OUVERTURE FIGÉE EST CELLE DE LA CAMPAGNE, DONC DE SON PREMIER ÉTAGE (B10, livraison 9d). Le lanceur la compare au
+ * graphe du scénario qu'il va jouer : passée au scénario d'un étage de repli, elle ferait refuser chacun de ses contacts,
+ * ce scénario-là n'ouvrant pas par le modèle de la campagne. Le même partage que les variables du rang 1, ci-dessus.
+ */
+describe('l’ouverture figée d’une campagne de scénario (B10, livraison 9d)', () => {
+  const FIGEE = { ouverture: 'whatsapp_template' as const, modele: 'relance', langue: 'fr' };
+
+  it('🔴 un scénario de RANG 1 la reçoit, telle que la campagne la porte', async () => {
+    const recues: unknown[] = [];
+    const campagne: Campaign = {
+      ...CAMPAGNE, workflowId: 'wf-42', ouvertureFigee: FIGEE,
+      chaine: [{ rang: 1, canal: 'whatsapp', templateName: '', templateLanguage: 'fr', workflowId: 'wf-42' }],
+    };
+    await lancerCampagne(campagne, {
+      sender: new SenderWa(), campaigns: new Campaigns(), quality: new Quality(), now: () => 1_000_000_000,
+      recipients: new Recipients([destinataire(1)]),
+      startWorkflow: async (_t, _wf, _wa, _ct, _p, _l, figee) => { recues.push(figee); return true; },
+    });
+    expect(recues).toEqual([FIGEE]);
+  });
+
+  it('🔴 le scénario d’un étage RCS (« message et scénario ») ne la reçoit pas quand c’est un autre que celui de la campagne', async () => {
+    const suivi = gestes();
+    const recues: unknown[] = [];
+    const { campagne, deps } = monter({ suivi });
+    await lancerCampagne({ ...campagne, ouvertureFigee: FIGEE }, {
+      ...deps, startWorkflow: async (_t, _wf, _wa, _ct, _p, _l, figee) => { recues.push(figee); return true; },
+    });
+    expect(recues).toEqual([null]);
+  });
+
+  /**
+   * 🔴 L'ÉTAGE RCS QUI REPREND LE SCÉNARIO DE LA CAMPAGNE (relecture de la 9d) : il la reçoit, pour que le nouveau modèle
+   * d'ouverture d'un scénario republié ne parte pas après le message RCS. Son refus est attrapé comme tout refus de son
+   * scénario : le message est parti, le destinataire reste envoyé avec la raison, jamais un échec qu'une relance rejouerait.
+   */
+  it('🔴 le scénario d’un étage RCS qui reprend celui de la campagne la reçoit ; refusé, le message RCS reste envoyé avec la raison', async () => {
+    const suivi = gestes();
+    const recues: unknown[] = [];
+    const { campagne, deps, recipients } = monter({
+      suivi,
+      chaine: [
+        { rang: 1, canal: 'whatsapp', templateName: '', templateLanguage: 'fr', workflowId: 'wf-42' },
+        { rang: 2, canal: 'rcs', rcsMessage: { kind: 'text', text: 'le repli' }, workflowId: 'wf-42' },
+      ],
+    });
+    const ecart = 'la campagne est figée sur le modèle « relance » (fr), et le scénario ouvre maintenant par le modèle « promo » (fr)';
+    const rapport = await lancerCampagne({ ...campagne, workflowId: 'wf-42', templateName: '', ouvertureFigee: FIGEE }, {
+      ...deps,
+      startWorkflow: async (_t, _wf, _wa, _ct, _p, _l, figee) => { recues.push(figee); suivi.push('scenario'); throw new OuvertureChangee(ecart); },
+    });
+    expect(recues).toEqual([FIGEE]);
+    expect(suivi.filter((g) => g === 'rcs' || g === 'scenario')).toEqual(['rcs', 'scenario']);
+    expect(rapport).toMatchObject({ sent: 1, failed: 0 });
+    expect(recipients.resultats.get('r1')).toEqual({
+      status: 'sent', error: `Scénario non démarré : le scénario a été republié avec un autre modèle d’ouverture depuis la création de la campagne : ${ecart}`,
+    });
+  });
+
+  it('🔴 le scénario WhatsApp d’un étage de repli (rang 2 d’une campagne RCS) ne la reçoit pas', async () => {
+    const recues: unknown[] = [];
+    const campagne: Campaign = {
+      ...CAMPAGNE, channel: 'rcs', phoneNumberId: '', ouvertureFigee: FIGEE,
+      chaine: [
+        { rang: 1, canal: 'rcs', rcsMessage: { kind: 'text', text: 'le premier' } },
+        { rang: 2, canal: 'whatsapp', templateName: '', templateLanguage: 'fr', workflowId: 'wf-repli' },
+      ],
+    };
+    await lancerCampagne(campagne, {
+      sender: new SenderWa(), campaigns: new Campaigns(), quality: new Quality(), now: () => 1_000_000_000,
+      recipients: new Recipients([destinataire(2)]),
+      canaux: { rcs: { sender: { async sendTo() { return { messageId: 'rcs-1' }; } } }, whatsapp: { phoneNumberId: 'pn1' } },
+      startWorkflow: async (_t, wf, _wa, _ct, _p, _l, figee) => { recues.push([wf, figee]); return true; },
+    });
+    expect(recues).toEqual([['wf-repli', null]]);
   });
 });

@@ -596,6 +596,50 @@ ajoute à côté, jamais dans cette clause. Les nombres sont lus par la page du 
 la case de la console (`RELANCE_LIMITE_META`, `web/lib/campagne-chaine.ts`) et le catalogue des erreurs les recopient
 dans `web/`, tenus égaux par `tests/relance-131049.test.ts`.
 
+🔴 **Une campagne de scénario est FIGÉE sur son ouverture** (B10, livraison 9d, décision de Julien du 2026-12-03). Ses
+variables résolues et sa catégorie sont posées à sa création, sur le modèle qui ouvrait alors son scénario, quand le
+moteur relit le graphe publié au départ de chaque contact : republié avec un autre modèle d'ouverture, ce modèle partait
+avec ces variables (132000 pour tous si leur nombre différait, un contenu jamais montré sinon), et sans revérifier
+l'accord (le premier modèle d'un départ en est exempté). L'ouverture se pose donc à la création, dans une colonne à part
+(`campaigns.ouverture_figee`, migration 0339, jsonb `{ ouverture, modele, langue }`), calculée par `ouvertureFigee`
+(`src/workflow/ouverture-api.ts`) sur le graphe que la création a jugé : `preparerCampagne` pour la console et Claude,
+`resoudreCible` de `POST /v1/sends` pour une cible `scenario` (la ligne d'un workflow HubSpot comprise).
+`insertCampaignRow` ne l'écrit que pour une campagne de scénario, `getCampaign` et `etatPourConfirmation` la relisent
+(`lireOuvertureFigee`, `safeParse`). Le moteur la passe au démarrage de SON scénario (`ouvertureFigeePour` : le premier
+étage, et un étage RCS « message et scénario » qui le reprend, son message parti avant ; le scénario d'un autre étage
+n'est pas comparé), en septième argument de `startWorkflow`, que le worker transmet tel quel
+(`tests/campagne-cablage.test.ts`). Le lanceur la compare, sur le graphe même qui va jouer et avant tout geste (reprise
+du fil, envoi, clôture d'un parcours), à l'ouverture en ligne (`ecartDOuverture` dans `lancements.lancer`, pour
+`campagne_scenario` et `workflow_hubspot`) : par quoi le scénario ouvre (`ouvertureApi`) et le premier modèle de son
+ouverture (`modeleDOuverture`, nom et langue ; pour une ouverture RCS, le modèle de la sortie « non joignable » de ses
+blocs RCS et lui seul, `modeleALaPlaceDuRcs`, jamais une relance de leur sortie « envoyé », qu'une attente peut
+précéder). Différente, le lanceur LÈVE `OuvertureChangee`, dont le message nomme les deux ouvertures, et le moteur écrit
+le destinataire `failed` avec elle (« Scénario non démarré : … Rien n'est parti à ce contact. »), lisible dans
+`get_campaign` et dans le détail de la campagne, et avec le code interne `CODE_REFUS_DEFINITIF`
+(`src/campaign/echecs-sql.ts`) : un refus DÉFINITIF, que `decider` arrête avant la chaîne, ni repli ni réessai
+(relecture de la 9d : écrit comme tout départ manqué, le balayage le remettait en file au rang 2 d'une chaîne de repli,
+et le message RCS partait au contact refusé). Un étage RCS « message et scénario » l'attrape comme tout refus de son
+scénario : son message est parti, le destinataire reste `sent` avec la raison. Chaque contact est jugé à son départ, et
+la porte de qualité compte ces refus comme ceux de tout scénario qui ne démarre pas (au-delà de 30 % à partir de vingt,
+la campagne se met en pause). Une colonne à part, jamais `template_name` : une vingtaine de lectures y lisent « campagne
+de modèle » quand il est rempli (le moteur, `contenuDeLEtage`, qui enverrait le modèle seul une fois le scénario
+supprimé ; les statistiques et le coût par modèle, `src/stats/store.pg.ts`, qui compteraient ses envois deux fois avec
+ceux du fil ; le chiffre d'affaires attribué, `src/shopify/ventes.pg.ts` et `cout-leviers.pg.ts` ; les erreurs de
+livraison par modèle ; l'historique d'un contact ; `GET /v1/sends` ; les campagnes qui utilisent un modèle ; le libellé
+de l'écran, `campaignSendLabel`). Un même nom et une même langue sont le même modèle : reclassé par Meta, il part par la
+catégorie que Meta lui donne à l'envoi, sans revérifier l'accord, la règle d'une campagne de modèle (catégorie de Meta
+relue à chaque run, liste triée à la construction sur la catégorie de la campagne). Une campagne créée avant la colonne
+(`ouverture_figee` nulle) n'est pas comparée, et sa page le dit. ⚠️ Une campagne de bloc (`/v1/sends`, cible `node`) ne
+l'est pas non plus (`todo.md`).
+
+🔴 **Un étage WhatsApp sans modèle ni scénario ne part pas** (B10, livraison 9d) : c'est une campagne de scénario dont
+le scénario a été supprimé (la clé étrangère de 0024 vide `workflow_id`, et elle n'a jamais eu de modèle). `runCampaign`
+la reconnaît avant toute lecture chez Meta (`sansContenu`) et résout ses destinataires de cet étage en `failed`, avec la
+raison (`raisonEtageSansContenu`), hors de la boucle, comme un modèle non envoyable : la porte de qualité ne les compte
+pas, et rien ne part comme un modèle au nom vide. Sans code, cet échec bascule, lui, vers l'étage RCS d'une chaîne de
+repli, comme tout échec du premier. `etatPourConfirmation` le dit (`scenarioSupprime` : `workflow_id` et `template_name`
+nuls), et la préparation du oui la refuse (409).
+
 ### 4.3 Un scénario s'exécute
 
 `walk(graph, startNodeId, ctx?, opts?)` est **PUR** : aucune IO. Il rend les actions à jouer et un état de
@@ -8306,10 +8350,14 @@ Ajouté par le lot 4 de l'API publique :
    ou l'agent dans la console. Elle ne promet pas le réessai : le destinataire d'une campagne de scénario porte
    `wf-<id>`, que l'accusé d'échec de Meta ne retrouve pas. Aux heures ouvrées, seuls les départs attendent
    l'ouverture : la suite du parcours part à son heure, sauf une Attente réglée sur les heures ouvrées, ce que la page
-   et la description de `business_hours_only` disent. 🔴 Rien n'est figé : le moteur relit le graphe publié au départ de
-   chaque contact puis à chacune de ses étapes (`campagne_scenario`, `graphe: 'publie'`), mais les variables résolues et
-   la catégorie sont posées à la préparation, sur le modèle d'ouverture d'alors, que le moteur ne compare pas à
-   l'ouverture en ligne (`todo.md`) ; la page dit la relecture, et ce qui est fixé. ⚠️ Un scénario envoie depuis le plus
+   et la description de `business_hours_only` disent. 🔴 Le moteur relit le graphe publié au départ de chaque contact
+   puis à chacune de ses étapes (`campagne_scenario`, `graphe: 'publie'`), et depuis la livraison 9d la campagne est
+   figée sur son ouverture (§ 4.2) : la page dit la relecture et la règle (une campagne d'avant la colonne, que le
+   nouveau modèle partirait), le récapitulatif de l'outil aussi (`scenario.opening_rule`, par l'assemblage que partage
+   la reprise de `control_campaign`), et la préparation du oui refuse une campagne dont l'ouverture en ligne diffère
+   déjà de la sienne, ou dont le scénario a été supprimé (409). `prepare_campaign` vérifie que l'ouverture figée par la
+   route est celle du modèle qu'il a lu chez Meta, sinon le brouillon neuf est retiré (`conflict`). ⚠️ Un scénario
+   envoie depuis le plus
    ancien numéro de l'espace (`getTenantPhoneNumberId`), jamais depuis le `phone_number_id` de sa campagne (`todo.md`) :
    `prepare_campaign` prend donc ce numéro pour une campagne de scénario, et refuse tout autre `phone_number_id`
    (l'exigence d'un `phone_number_id` sur un espace à plusieurs numéros ne vaut que pour une campagne de modèle).
@@ -8717,7 +8765,7 @@ avec elle) garde son test de parité.
 | `src/inbox/origine.ts` -> `ORIGINE_EFFECTIVE_SQL` | 🔴 le fragment SQL qui dit d'OÙ vient un message sortant, avec sa dérivation bornée pour l'historique d'avant la migration 0099. Il attend l'alias `m` pour `conversation_messages`. Le recopier ferait diverger un total de sa ventilation : la ventilation du Performance Lab et le compte de messages de l'en-tête de l'agent de Meta doivent classer un message de la même façon. ⚠️ Une requête qui le lit se restreint aux SORTANTS (`m.direction = 'out'`), sans quoi elle sort du prédicat de l'index partiel `conversation_messages_origin_idx`, sans qu'aucune erreur ne le dise. `THEME_DE_ORIGINE` et `DETAIL_IA` vivent dans le même fichier, pour la même raison |
 | `src/stats/prix.ts` -> `coutRcsEuros()` | le prix d'un lot de RCS depuis la grille UNIQUE (simple / conversationnel ; « de l'espace » jusqu'au 2026-09-23, où la grille est devenue globale, migration 0168). 🔴 Deux écrans l'appliquent, « coût des messages envoyés » et « coût par engagement » : la formule tient en une ligne, ce qui est exactement pourquoi elle allait être recopiée, et deux copies donneraient deux prix pour le même envoi |
 | `src/stats/store.pg.ts` -> `envoisTemplateFacturables()` | les envois facturables d'une période, et 🔴 l'UNIQUE heuristique d'attribution d'un fait à une campagne à scénario, désormais lue par TROIS mesures (les envois, les événements de bloc, les clics de lien) : la dernière campagne scénario réclamée pour ce numéro avant le fait. Une seconde heuristique, même voisine, donnerait deux vérités sur le même écran |
-| `src/campaign/echecs-sql.ts` | 🔴 la POPULATION d'un échec d'envoi et sa DATE, lues par quatre écrans |
+| `src/campaign/echecs-sql.ts` | 🔴 la POPULATION d'un échec d'envoi et sa DATE, lues par quatre écrans ; et le code interne d'un refus définitif (`CODE_REFUS_DEFINITIF`, relecture de la 9d), jamais un code de Meta : `decider` l'arrête avant la chaîne, la répartition des codes l'exclut (`CODE_META_SQL`), ce qui montre un code de Meta le lit nul (`codeMeta` : le détail d'une campagne et `get_campaign`, le journal des erreurs, `GET /v1/sends`) |
 | `src/campaign/store.pg.ts` -> `insertCampaignRow`, `summarySelect()` | l'INSERT d'une campagne et la projection des résumés |
 | `src/campaign/pause.ts` | pourquoi une campagne est en pause, et ce que l'opérateur lit |
 | `src/meta/template-components.ts` | le SEUL constructeur de composants d'envoi (en-tête média, carousel, boutons tracés) |
@@ -8781,6 +8829,7 @@ avec elle) garde son test de parité.
 | `src/http/preparation-campagne.ts` -> `preparerCampagne`, `refusDOuverture` | toutes les validations et lectures de la création d'une campagne, sans aucune écriture ; `src/campaign/create.ts` écrit (§ 4.2). `refusDOuverture` : pourquoi un scénario ne peut pas ouvrir une campagne, dans la phrase de la route, que `prepare_campaign` juge aussi avant Meta (une règle, deux lecteurs) |
 | `src/workflow/envois-du-parcours.ts` -> `envoisDuParcours` | ce que le graphe publié d'un scénario peut faire partir vers un contact, bloc par bloc par la lecture de `actionOf` et les conversions du moteur (`String(x ?? '')`), tous les blocs, chacun une fois, un type inconnu et un saut vers un autre scénario compris, hors le seul bloc que la page nomme à part (`exclu` : le modèle d'une ouverture WhatsApp lisible) : la page du oui d'une campagne de scénario. Pur ; hors de WhatsApp, c'est `ceQuiPart` |
 | `src/workflow/graph.ts` -> `sansDisposition` | le graphe sans la position de ses blocs (la règle de `forme`) : ce que porte la garde du clic d'une campagne de scénario, et ce que `prepare_campaign` compare au graphe relu après la création |
+| `src/workflow/ouverture-api.ts` -> `ouvertureFigee`, `ecartDOuverture`, `OuvertureChangee`, `lireOuvertureFigee` | l'ouverture sur laquelle une campagne de scénario est figée (par quoi le scénario ouvre, le premier modèle de son ouverture et sa langue ; pour une ouverture RCS, le modèle de sa sortie « non joignable » seulement), posée à la création sur le graphe jugé, relue en base par `safeParse`, et comparée au graphe qui va jouer : une règle, trois lecteurs (le départ de chaque contact, `lancements.lancer`, qui lève `OuvertureChangee` ; la préparation du oui et sa page). Voir § 4.2 |
 | `src/campaign/lancement.ts` -> `lancerCampagne` | le lancement d'une campagne (programmer à une date, ou lever la pause puis enfiler le run dans le groupe de l'espace) : le bouton « Lancer » de la console et `launch_campaign` de l'assistant |
 | `src/campaign/confirmation.ts`, `confirmation.pg.ts` | la marque d'un brouillon préparé par l'assistant (`campagne_confirmations`, que seul `replaces` remplace) et l'empreinte de l'état ; le code n'est plus délivré depuis B8 (le oui, `src/mise-en-ligne/envois.ts`) |
 | `src/mcp/cible.ts` -> `lireCibleMcp` | la cible d'un outil de campagne de l'assistant, devant `parseBulkTarget` : jamais sans critère, jamais tronquée, l'analyse réservée à l'Entreprise, un critère de commande refusé sans boutique, une exclusion jamais seule (étiquettes, injoignables, champ qui « ne contient pas »), une étiquette d'exclusion ou un champ inconnus de l'espace refusés, une valeur mal formée refusée là où le mini-CRM la jetterait ; un segment enregistré (`saved_segment`, seul) relu par `relireFiltres`, puis ses critères traduits par `criteresDesFiltres` et rejoués par cette même lecture pour ses seuls REFUS (un segment illisible, ou que le chemin inverse ne sait pas dire, en `conflict`) : 🔴 ce qui s'applique, ce sont les filtres STOCKÉS, comme dans la console, le rejeu rognant et retypant la valeur d'un champ que la console compare brute |

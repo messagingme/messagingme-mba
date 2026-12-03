@@ -55,8 +55,8 @@ describe.skipIf(!url)('PgConfirmations (Postgres)', () => {
       // Les défauts de la table, et aucun étage (B10, livraison 9b).
       heuresOuvrees: false, rattrapageHorsHoraires: false, devenir: null, assignation: null, assignationUserId: null, assignationEmail: null,
       assignationNom: null, repondeur: null, repondeurAgentId: null, repondeurAgentNom: null,
-      // Une campagne de modèle : ni scénario (B10, livraison 9c).
-      workflowId: null, scenario: null,
+      // Une campagne de modèle : ni scénario (B10, livraison 9c), ni ouverture figée, ni scénario supprimé (9d).
+      workflowId: null, scenario: null, ouverture: null, scenarioSupprime: false,
     });
     expect(await campagnes.etatPourConfirmation(autreTenant, campaignId)).toBeNull();
   });

@@ -22,8 +22,8 @@ const EN_PAUSE: EtatConfirme = {
   paramMapping: [], recipientCount: 2, status: 'paused', ratePerMinute: 60, reessayer: true,
   heuresOuvrees: false, rattrapageHorsHoraires: true, devenir: null, assignation: null, assignationUserId: null, assignationEmail: null,
   assignationNom: null, repondeur: null, repondeurAgentId: null, repondeurAgentNom: null,
-  // Une campagne de modèle : ni scénario (B10, livraison 9c).
-  workflowId: null, scenario: null,
+  // Une campagne de modèle : ni scénario (B10, livraison 9c), ni ouverture figée (9d).
+  workflowId: null, scenario: null, ouverture: null, scenarioSupprime: false,
 };
 
 function deps(o: {
@@ -109,6 +109,18 @@ describe('control_campaign : les freins et la reprise (marche arrière, tâche 5
     const modele = await outil.executer(deps().d, T, { campaign_id: ID, action: 'prepare_resume' }, PERSONNE) as Record<string, unknown>;
     expect(modele).toMatchObject({ template: { name: 'promo_ete', language: 'fr' } });
     expect(modele).not.toHaveProperty('scenario');
+  });
+
+  it('🔴 prepare_resume dit ce que la campagne de scénario fige (B10, livraison 9d) : son ouverture, ou rien pour une campagne d’avant la colonne', async () => {
+    const graphe = { nodes: [{ id: 't1', type: 'template' as const, position: { x: 0, y: 0 }, data: { templateName: 'relance_panier', language: 'fr' } }], edges: [] };
+    const deScenario = (ouverture: EtatConfirme['ouverture']): EtatConfirme => ({
+      ...EN_PAUSE, templateName: '', templateLanguage: '', workflowId: 'c0c0c0c0-0000-4000-8000-000000000001', ouverture,
+      scenario: { nom: 'Relance panier', version: 3, publieeLe: '2026-12-01T09:00:00.000Z', graphe },
+    });
+    const regle = async (ouverture: EtatConfirme['ouverture']): Promise<unknown> =>
+      ((await outil.executer(deps({ etat: deScenario(ouverture) }).d, T, { campaign_id: ID, action: 'prepare_resume' }, PERSONNE)) as { scenario: { opening_rule: unknown } }).scenario.opening_rule;
+    expect(await regle({ ouverture: 'whatsapp_template', modele: 'relance_panier', langue: 'fr' })).toMatch(/^Frozen on this opening, its variables and its category/);
+    expect(await regle(null)).toMatch(/^Prepared before scenario campaigns were frozen on their opening template: if the scenario is published again with another opening template, that template leaves with these variables/);
   });
 
   it('🔴 seule une campagne en pause se reprend : aucun code pour une autre, et jamais le conseil de la suspendre', async () => {

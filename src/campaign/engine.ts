@@ -22,6 +22,8 @@ import { waIdOfTarget } from '../crm/identity';
 import { RANG_INITIAL, etageAuRang, type CanalEtage } from './etages';
 import { messageDe, texteDe } from '../lib/erreur';
 import type { LancementDeCampagne } from '../hubspot-workflow/ligne';
+import { OuvertureChangee, type OuvertureFigee } from '../workflow/ouverture-api';
+import { CODE_REFUS_DEFINITIF } from './echecs-sql';
 
 /**
  * Une tentative d'envoi, telle qu'on la journalise. `saute` n'est pas un échec : le destinataire a été écarté
@@ -169,11 +171,15 @@ export interface EngineDeps {
   /**
    * Campagne scénario : démarre le parcours pour un destinataire au lieu d'envoyer un template.
    * `firstTemplateParams` = variables du premier template déjà résolues par contact, passées telles quelles.
+   * `ouvertureFigee` = l'ouverture sur laquelle la campagne est figée (B10, livraison 9d), que le lanceur compare à celle du
+   * graphe qu'il va jouer ; `null` = aucune comparaison (le scénario d'un autre étage, une campagne d'avant la colonne).
    * `false` (ou une raison en chaîne) = le parcours n'a pas démarré (scénario supprimé, fil détenu par un humain
-   * ou MBA, ouverture hors fenêtre) : le destinataire est marqué en échec, jamais compté envoyé.
+   * ou MBA, ouverture hors fenêtre) : le destinataire est marqué en échec, jamais compté envoyé. L'ouverture changée
+   * depuis la création est LEVÉE (`OuvertureChangee`) : un refus définitif, que le moteur marque (relecture de la 9d).
    */
   startWorkflow?: (
     tenantId: string, workflowId: string, waId: string, contactId: string, firstTemplateParams: string[], lancement: LancementDeCampagne,
+    ouvertureFigee: OuvertureFigee | null,
   ) => Promise<void | boolean | string>;
   /**
    * Campagne node (/v1/sends) : démarre le parcours à un bloc précis. Pas de `firstTemplateParams` (un template y
@@ -306,6 +312,14 @@ export const RAISON_SUSPENDU_SANS_PAUSE =
 /** La raison d'un arrêt sur un numéro bloqué dont la pause n'a pas été écrite, selon le motif du blocage. */
 export const raisonPauseNonEcrite = (motif: MotifBlocage): string =>
   (motif === 'numero_suspendu' ? RAISON_SUSPENDU_SANS_PAUSE : RAISON_NUMERO_RELIE_ENTRE_TEMPS);
+
+/**
+ * La raison d'un destinataire dont l'étage WhatsApp n'a plus rien à envoyer, ni modèle ni scénario (B10, livraison 9d) :
+ * le scénario de sa campagne (ou de son étage) a été supprimé, et la clé étrangère a vidé la colonne.
+ */
+export const raisonEtageSansContenu = (rang: number): string => (rang === RANG_INITIAL
+  ? 'Rien n’est parti : le scénario de cette campagne a été supprimé, et elle n’a pas de modèle à envoyer à sa place.'
+  : `Rien n’est parti : le scénario de son étage ${rang} a été supprimé, et l’étage n’a pas de modèle à envoyer à sa place.`);
 
 /** Défaut du pas de relecture du statut : au pire une requête indexée toutes les 5 s par run en cours. */
 const DEFAULT_STATUS_POLL_MS = 5_000;
@@ -442,6 +456,20 @@ export async function runCampaign(campaign: Campaign, deps: EngineDeps): Promise
   const canauxServis = Object.keys(canaux) as CanalEtage[];
   /** L'étage WhatsApp de la chaîne, s'il y en a un et que ce run sait le servir. Unique par construction. */
   const etageWa = etageWhatsApp(campaign, canauxServis);
+  /**
+   * 🔴 Cet étage n'a plus rien à envoyer, ni modèle ni scénario (B10, livraison 9d) : une campagne de scénario dont le
+   * scénario a été supprimé (la clé étrangère de 0024 vide `workflow_id`, et elle n'a jamais eu de modèle). Elle ne part
+   * pas comme une campagne de modèle au nom vide, que Meta refuserait contact par contact : ses destinataires de cet étage
+   * sont refusés avec la raison, plus bas, avant toute lecture chez Meta, comme un modèle non envoyable.
+   */
+  const sansContenu = etageWa !== null && !etageWa.workflowId && etageWa.templateName.trim() === '';
+  /**
+   * 🔴 L'ouverture figée de la campagne (B10, livraison 9d) va au démarrage de SON scénario, et de lui seul : au premier
+   * étage, et à un étage RCS « message et scénario » qui le reprend (relecture de la 9d), pour que son nouveau modèle
+   * d'ouverture ne parte pas après le RCS. Le scénario d'un autre étage n'ouvre pas la campagne : aucune comparaison.
+   */
+  const ouvertureFigeePour = (workflowId: string): OuvertureFigee | null =>
+    (workflowId === campaign.workflowId ? campaign.ouvertureFigee ?? null : null);
 
   // Statut de sortie. Une campagne au fil de l'eau n'est pas finie quand sa file est vide : `completed` la
   // couperait de son webhook (seules les campagnes `running` sont nourries).
@@ -462,7 +490,7 @@ export async function runCampaign(campaign: Campaign, deps: EngineDeps): Promise
   // pas la campagne : un template sans carousel est inchangé, un carousel échouera avec l'erreur de Meta.
   let carousel: { cards: OutboundCarouselCard[] } | null = null;
   let carouselBlocked: string | null = null;
-  if (etageWa && !etageWa.workflowId && deps.getTemplateCarousel) {
+  if (etageWa && !etageWa.workflowId && !sansContenu && deps.getTemplateCarousel) {
     try {
       const read = await deps.getTemplateCarousel(campaign.tenantId, etageWa.templateName, etageWa.templateLanguage);
       if (read) {
@@ -477,7 +505,7 @@ export async function runCampaign(campaign: Campaign, deps: EngineDeps): Promise
   // En-tête média : même doctrine que le carousel, et même lecture une fois par run.
   let headerMedia: { headerFormat: 'IMAGE' | 'VIDEO' | 'DOCUMENT'; mediaId: string | null } | null = null;
   let headerBlocked: string | null = null;
-  if (etageWa && !etageWa.workflowId && !carousel && deps.getTemplateHeaderMedia) {
+  if (etageWa && !etageWa.workflowId && !sansContenu && !carousel && deps.getTemplateHeaderMedia) {
     try {
       headerMedia = await deps.getTemplateHeaderMedia(campaign.tenantId, etageWa.templateName, etageWa.templateLanguage);
       if (headerMedia) headerBlocked = headerMediaSendBlocker(headerMedia.headerFormat, headerMedia.mediaId ?? undefined);
@@ -488,7 +516,7 @@ export async function runCampaign(campaign: Campaign, deps: EngineDeps): Promise
 
   // La catégorie du template chez Meta, relue une fois par run : elle seule choisit l'envoi (`categorieDuModele`).
   let categorieMeta: string | null = null;
-  if (etageWa && !etageWa.workflowId && deps.categorieDuModele) {
+  if (etageWa && !etageWa.workflowId && !sansContenu && deps.categorieDuModele) {
     try {
       categorieMeta = await deps.categorieDuModele(campaign.tenantId, etageWa.templateName, etageWa.templateLanguage);
     } catch {
@@ -582,14 +610,16 @@ export async function runCampaign(campaign: Campaign, deps: EngineDeps): Promise
   };
 
   /**
-   * Le modèle WhatsApp n'est pas envoyable : on le sait avant d'avoir commencé. Le refus ne vise que les
-   * destinataires de l'étage WhatsApp, les autres (repli RCS) repartent dans la boucle normale. Il est traité
-   * ici et pas dans la boucle, sinon la porte de qualité verrait 100 % d'échecs et mettrait la campagne en
-   * pause avec un diagnostic trompeur.
+   * Le modèle WhatsApp n'est pas envoyable, ou l'étage n'a plus rien à envoyer (`sansContenu`) : on le sait avant
+   * d'avoir commencé. Le refus ne vise que les destinataires de l'étage WhatsApp, les autres (repli RCS) repartent dans
+   * la boucle normale. Il est traité ici et pas dans la boucle, sinon la porte de qualité verrait 100 % d'échecs et
+   * mettrait la campagne en pause avec un diagnostic trompeur.
    */
   let aTraiter = pending;
-  if (carouselBlocked !== null || headerBlocked !== null) {
-    const reason = carouselBlocked !== null ? `Carousel non envoyable : ${carouselBlocked}` : `Template non envoyable : ${headerBlocked}`;
+  if (sansContenu || carouselBlocked !== null || headerBlocked !== null) {
+    const reason = sansContenu
+      ? raisonEtageSansContenu(etageWa?.rang ?? RANG_INITIAL)
+      : carouselBlocked !== null ? `Carousel non envoyable : ${carouselBlocked}` : `Template non envoyable : ${headerBlocked}`;
     const restants: Recipient[] = [];
     for (const r of pending) {
       if (r.status === 'sent') continue;
@@ -817,9 +847,11 @@ export async function runCampaign(campaign: Campaign, deps: EngineDeps): Promise
                  * mêmes (Meta refuserait, ou remplirait les trous avec les mauvaises valeurs).
                  */
                 const heritees = etageDuTour.rang === RANG_INITIAL ? params : [];
+                // L'ouverture figée seulement si ce scénario est celui de la campagne : refusé, il lève `OuvertureChangee`,
+                // attrapée plus bas comme tout refus de son scénario, le message étant déjà parti (relecture de la 9d).
                 const suite = await deps.startWorkflow(
                   campaign.tenantId, contenu.workflowId, waIdOfTarget(r.toE164), r.contactId, heritees,
-                  campaign.lancement ?? 'campagne_scenario',
+                  campaign.lancement ?? 'campagne_scenario', ouvertureFigeePour(contenu.workflowId),
                 );
                 if (typeof suite === 'string') scenarioNonDemarre = `Scénario non démarré : ${suite}`;
                 else if (suite === false) scenarioNonDemarre = 'Scénario non démarré (scénario supprimé).';
@@ -848,7 +880,12 @@ export async function runCampaign(campaign: Campaign, deps: EngineDeps): Promise
         const waId = waIdOfTarget(r.toE164);
         // Variables du premier template, résolues à la construction : pas de re-résolution à l'envoi.
         // Le type de lancement suit la ligne : celle d'un workflow HubSpot ne reprend jamais le fil à un opérateur.
-        const started = await deps.startWorkflow(campaign.tenantId, contenu.workflowId, waId, r.contactId, params, campaign.lancement ?? 'campagne_scenario');
+        // 🔴 L'ouverture figée de la campagne (B10, livraison 9d), pour son scénario : le lanceur la compare au graphe qu'il
+        // va jouer, et un scénario republié avec un autre modèle d'ouverture ne part pas (`OuvertureChangee`, plus bas).
+        const started = await deps.startWorkflow(
+          campaign.tenantId, contenu.workflowId, waId, r.contactId, params, campaign.lancement ?? 'campagne_scenario',
+          ouvertureFigeePour(contenu.workflowId),
+        );
         if (typeof started === 'string') notStarted = `Scénario non démarré : ${started}`;
         else if (started === false) notStarted = 'scénario non lançable (ouverture hors fenêtre 24 h, ou scénario supprimé)';
         res = { messageId: `wf-${contenu.workflowId}` };
@@ -912,6 +949,17 @@ export async function runCampaign(campaign: Campaign, deps: EngineDeps): Promise
       if (err instanceof CreditWhatsappRefus) {
         await deps.recipients.relacher(r.id);
         return arreterSurCredit(err);
+      }
+      // 🔴 Le scénario de la campagne ouvre maintenant autrement (B10, livraison 9d) : un refus DÉFINITIF, que le code
+      // interne marque pour que ni la bascule d'une chaîne de repli ni un réessai ne le reprennent (`decider`, relecture
+      // de la 9d) : la décision dit « rien ne part », et le repli partirait à sa place.
+      if (err instanceof OuvertureChangee) {
+        await resoudre(r, {
+          status: 'failed', errorCode: CODE_REFUS_DEFINITIF,
+          error: `Scénario non démarré : ${err.message}. Rien n’est parti à ce contact.`,
+        });
+        report.failed += 1;
+        continue;
       }
 
       const msg = err instanceof MetaApiError ? `${err.code ?? ''} ${err.message}`.trim() : String(err);

@@ -229,8 +229,9 @@ describe.skipIf(!url)('la campagne de scénario préparée par Claude (B10, livr
       contacts: { findIdByWaId: async () => null },
       offres: { offreDe: async () => ({ offre: 'pro', droits: DROITS.pro, retourEnBaseLe: null }) } as unknown as SourceOffres,
     });
-    // Le démarrage d'un destinataire de campagne, comme le moteur des campagnes le demande (`startWorkflow`).
-    const demarrer = () => lancements.lancer({ type: 'campagne_scenario', tenantId: e.tenantId, workflowId: wf, waId: '33600000001', contactId: e.contacts[0]!, firstTemplateParams: [] });
+    // Le démarrage d'un destinataire de campagne, comme le moteur des campagnes le demande (`startWorkflow`) ; sans ouverture
+    // figée, ce test garde sa mesure de ce que lance le moteur (la 9d la compare, `campagne-ouverture-figee`).
+    const demarrer = () => lancements.lancer({ type: 'campagne_scenario', tenantId: e.tenantId, workflowId: wf, waId: '33600000001', contactId: e.contacts[0]!, firstTemplateParams: [], ouvertureFigee: null });
     expect(await demarrer()).toBe(true);
     await scenarios.publish(wf, e.tenantId);
     expect(await demarrer()).toBe(true);

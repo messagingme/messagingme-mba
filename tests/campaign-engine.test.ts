@@ -20,6 +20,8 @@ import type { WorkflowGraph } from '../src/workflow/graph';
 import { avecGardesDEtatInertes, depsInertes } from './executeur-inerte';
 import { jamaisDesabonne, toujoursDAccord } from './consentement';
 import { RAISON_CREDIT_RECHARGE_ENTRE_TEMPS } from '../src/campaign/engine';
+import { OuvertureChangee } from '../src/workflow/ouverture-api';
+import { CODE_REFUS_DEFINITIF } from '../src/campaign/echecs-sql';
 
 class FakeSender implements MessageSender {
   readonly calls: string[] = [];
@@ -394,6 +396,70 @@ describe('runCampaign', () => {
     await lancerCampagne({ ...campaign, workflowId: 'wf1', lancement: 'workflow_hubspot' }, deps({ recipients: new FakeRecipients([rec('r1', '+33611')]), startWorkflow }));
     await lancerCampagne({ ...campaign, workflowId: 'wf1' }, deps({ recipients: new FakeRecipients([rec('r2', '+33622')]), startWorkflow }));
     expect(types).toEqual(['workflow_hubspot', 'campagne_scenario']);
+  });
+
+  /**
+   * 🔴 UNE CAMPAGNE DE SCÉNARIO DONT LE SCÉNARIO A ÉTÉ SUPPRIMÉ (B10, livraison 9d) : la clé étrangère de 0024 vide
+   * `workflow_id`, et elle n'a jamais eu de modèle (`templateName` vide). Elle partait en campagne de modèle au nom vide :
+   * une lecture chez Meta pour rien, puis un refus de Meta par contact, que la porte de qualité comptait jusqu'à la pause
+   * (« taux d'échec »). Ses destinataires sont refusés avec la raison, avant toute lecture chez Meta, sans la porte.
+   */
+  it('🔴 scénario supprimé : chaque destinataire refusé avec la raison, rien chez Meta, la porte de qualité ne s’en mêle pas', async () => {
+    const sender = new FakeSender();
+    const lectures: string[] = [];
+    const lu = (quoi: string) => async () => { lectures.push(quoi); return null; };
+    const campaigns = new FakeCampaigns();
+    const recipients = new FakeRecipients(Array.from({ length: 25 }, (_, i) => rec(`r${i}`, `+336${String(i).padStart(4, '0')}`)));
+    recipients.ecartFor.set('r3', 'desabonne');
+    const supprime: Campaign = { ...campaign, templateName: '', templateLanguage: '', workflowId: null };
+    const report = await lancerCampagne(supprime, deps({
+      recipients, sender, campaigns, quality: new FakeQuality('GREEN'),
+      getTemplateCarousel: lu('carousel'), getTemplateHeaderMedia: lu('entete'), categorieDuModele: lu('categorie'),
+      boutonsTraces: async () => { lectures.push('boutons'); return []; },
+      startWorkflow: async () => { throw new Error('aucun scénario à démarrer'); },
+    }));
+    expect(sender.calls).toEqual([]);
+    expect(lectures).toEqual([]);
+    expect(report).toMatchObject({ sent: 0, failed: 24, skipped: 1, paused: false });
+    expect(recipients.results.get('r0')).toEqual({ status: 'failed', error: 'Rien n’est parti : le scénario de cette campagne a été supprimé, et elle n’a pas de modèle à envoyer à sa place.' });
+    // Le STOP relu à la réclamation reste un écart, pas un échec.
+    expect(recipients.results.get('r3')).toEqual({ status: 'skipped', error: MOTIF_ECART_A_L_ENVOI.desabonne });
+    expect(campaigns.statuses.at(-1)).toBe('completed');
+  });
+
+  it('🔴 un étage WhatsApp de repli sans modèle ni scénario se dit par son rang', async () => {
+    const recipients = new FakeRecipients([{ ...rec('r1', '+33611'), etageCourant: 2 }]);
+    const rcs: Campaign = {
+      ...campaign, channel: 'rcs', phoneNumberId: '',
+      chaine: [{ rang: 1, canal: 'rcs', rcsMessage: { kind: 'text', text: 'Bonjour' } }, { rang: 2, canal: 'whatsapp' }],
+    };
+    await lancerCampagne(rcs, deps({
+      recipients, canaux: { rcs: { sender: { async sendTo() { return { messageId: 'rcs-1' }; } } }, whatsapp: { phoneNumberId: 'pn1' } },
+    }));
+    expect(recipients.results.get('r1')).toEqual({ status: 'failed', error: 'Rien n’est parti : le scénario de son étage 2 a été supprimé, et l’étage n’a pas de modèle à envoyer à sa place.' });
+  });
+
+  /**
+   * 🔴 LE REFUS D'UNE OUVERTURE CHANGÉE EST DÉFINITIF (relecture de la 9d) : écrit comme tout départ manqué, une campagne à
+   * chaîne de repli le basculait vers son étage suivant au balayage, et le repli partait au contact que la décision dit ne
+   * rien recevoir. Le moteur le marque du code interne que `decider` arrête, et les contacts suivants sont jugés chacun.
+   */
+  it('🔴 une ouverture changée : le contact en échec avec sa raison et le code du refus définitif, le suivant jugé à son tour', async () => {
+    const recipients = new FakeRecipients([rec('r1', '+33611'), rec('r2', '+33622')]);
+    const report = await lancerCampagne({ ...campaign, workflowId: 'wf1' }, deps({
+      recipients,
+      startWorkflow: async (_t, _w, waId) => {
+        if (waId === '33611') throw new OuvertureChangee('la campagne est figée sur le modèle « relance » (fr), et le scénario ouvre maintenant par le modèle « promo » (fr)');
+        return true;
+      },
+    }));
+    expect(report).toMatchObject({ sent: 1, failed: 1 });
+    expect(recipients.results.get('r1')).toEqual({
+      status: 'failed', errorCode: CODE_REFUS_DEFINITIF,
+      error: 'Scénario non démarré : le scénario a été republié avec un autre modèle d’ouverture depuis la création de la campagne : la '
+        + 'campagne est figée sur le modèle « relance » (fr), et le scénario ouvre maintenant par le modèle « promo » (fr). Rien n’est parti à ce contact.',
+    });
+    expect(recipients.results.get('r2')).toMatchObject({ status: 'sent' });
   });
 
   /**

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { decider } from '../src/campaign/bascule';
+import { CODE_REFUS_DEFINITIF } from '../src/campaign/echecs-sql';
 import type { Etage } from '../src/campaign/etages';
 
 const CHAINE: Etage[] = [{ rang: 1, canal: 'whatsapp' }, { rang: 2, canal: 'rcs' }];
@@ -16,6 +17,16 @@ describe('decider', () => {
   });
   it('avec chaine, un code quelconque bascule des le premier echec', () => {
     expect(decider({ ...base, codeErreur: 133016, chaine: CHAINE })).toEqual({ type: 'bascule', rang: 2 });
+  });
+
+  /**
+   * 🔴 SAUF LE REFUS DÉFINITIF (relecture de la 9d) : l'ouverture d'une campagne figée a changé, et la décision dit « rien
+   * ne part ». Ni le repli de la chaîne, ni un réessai ; un échec sans code bascule, lui, comme avant.
+   */
+  it('le refus definitif est terminal, avec ou sans chaine ; un echec sans code bascule toujours', () => {
+    expect(decider({ ...base, codeErreur: CODE_REFUS_DEFINITIF, chaine: CHAINE })).toEqual({ type: 'terminal', motif: 'refus definitif' });
+    expect(decider({ ...base, codeErreur: CODE_REFUS_DEFINITIF, chaine: SEUL })).toEqual({ type: 'terminal', motif: 'refus definitif' });
+    expect(decider({ ...base, codeErreur: null, chaine: CHAINE })).toEqual({ type: 'bascule', rang: 2 });
   });
 
   // 🔴 SANS CHAÎNE : 131026 est terminal MÊME si l'option de réessai est cochée.

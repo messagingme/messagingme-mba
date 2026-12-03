@@ -1100,9 +1100,10 @@ export async function demarrerWorker(): Promise<void> {
       // opérateur, il reprend la conduite du fil (l'opérateur est celui qui a la main), ne publie AUCUNE étiquette
       // (chemin de masse) et garde la fenêtre (il écrit à froid). La ligne d'un workflow HubSpot démarre en
       // `workflow_hubspot` (le moteur passe le type que son nom donne, `lancementDeCampagne`) : jamais par-dessus un
-      // opérateur. Tenu par `tests/campagne-cablage.test.ts`.
-      startWorkflow: async (tenant, workflowId, waId, contactId, firstTemplateParams, lancement) =>
-        (await lancements.lancer({ type: lancement, tenantId: tenant, workflowId, waId, contactId, firstTemplateParams })) ?? false,
+      // opérateur. L'ouverture figée de la campagne (B10, livraison 9d) passe telle quelle : le lanceur la compare au graphe
+      // qu'il va jouer. Tenu par `tests/campagne-cablage.test.ts`.
+      startWorkflow: async (tenant, workflowId, waId, contactId, firstTemplateParams, lancement, ouvertureFigee) =>
+        (await lancements.lancer({ type: lancement, tenantId: tenant, workflowId, waId, contactId, firstTemplateParams, ouvertureFigee })) ?? false,
       // Campagne node (/v1/sends) : démarre au bloc ciblé, sans garde de fenêtre dans l'executor (`campagne_bloc`). La
       // fenêtre a été vérifiée destinataire par destinataire à la création de l'envoi quand le bloc ouvre par un
       // message de session (`ouvertureApi`).

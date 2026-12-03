@@ -1863,6 +1863,117 @@ moteur (un autre espace, un scénario système) ; le texte de `scenario_supprime
 cet espace ») ; la cible lue par la clé primaire sous garde ; la fiche publique `agent-ia-outils`, avec sa version
 anglaise. À la CI : le test de course du rattachement, rouge sur le banc à une seule session.
 
+Pour 9d (2026-12-03) : la décision de Julien du 2026-12-03, la campagne de scénario figée sur son modèle d'ouverture ;
+rien de plus au oui. Une campagne de scénario (console, Claude ou API) relisait le graphe PUBLIÉ au départ de chaque
+contact, mais ses variables résolues et sa catégorie étaient celles de la préparation : republié avec un autre modèle
+d'ouverture, ce modèle partait avec ces variables (132000 pour tous si leur nombre différait, un contenu jamais montré
+sinon) et sans revérifier l'accord (le premier modèle d'un départ en est exempté, `accord_fiche_sauf_ouverture`). (1) La
+pose, dans une colonne à part : `campaigns.ouverture_figee` (0339, jsonb `{ ouverture, modele, langue }`), jamais
+`template_name` et `template_language`, dont l'inventaire des lecteurs qui en déduisent « campagne de modèle » donne une
+vingtaine de lectures : le moteur (`contenuDeLEtage`, qui enverrait le modèle seul une fois le scénario supprimé), les
+statistiques et le coût par modèle (`src/stats/store.pg.ts`, huit requêtes, et `get_message_stats`, qui compteraient ses
+envois deux fois avec ceux du fil), le chiffre d'affaires attribué (`src/shopify/ventes.pg.ts`, `cout-leviers.pg.ts`),
+les erreurs par modèle (`src/ops/erreurs-livraison.pg.ts`, `get_error_stats`, `list_error_contacts`), les modèles
+utilisés de `/ops` (`src/ops/store.pg.ts`), l'historique d'un contact (`src/crm/contact-history.pg.ts`), le suivi d'un
+envoi de l'API (`lireEnvoiApi`, `src/api/suivi-envoi.ts`), les campagnes qui utilisent un modèle
+(`listActiveCampaignsForTemplate`), le renvoi d'un destinataire (`etatRenvoi`), la liste et le détail (`summarySelect`,
+`get_campaign`, `list_campaigns`, et le libellé de l'écran, `campaignSendLabel`, qui dirait « Template »). Ce qu'il faut
+pour la reconnaître (`ouvertureFigee`, `src/workflow/ouverture-api.ts`) : par quoi le scénario ouvre (`ouvertureApi`, la
+règle de `POST /v1/sends`, qui dit aussi « il n'ouvre plus par un modèle ») et le premier modèle de son ouverture, celui
+que reçoivent les variables de la campagne (`modeleDOuverture` : nom et langue, la langue lue comme l'exécuteur, `fr`
+par défaut ; pour une ouverture RCS, le modèle de la sortie « non joignable » de ses blocs RCS et lui seul, celui qui
+part à sa place, jamais une relance de leur sortie « envoyé », `modeleALaPlaceDuRcs`). Calculée sur le graphe que la
+création JUGE, par le même chemin pour la console et Claude (`preparerCampagne`, sur le graphe de `refusDOuverture`) et
+pour l'API (`resoudreCible` de `POST /v1/sends`, cible `scenario`, la ligne d'un workflow HubSpot comprise) ; écrite par
+`insertCampaignRow` pour une campagne de scénario seulement, relue par `getCampaign` et `etatPourConfirmation`
+(`lireOuvertureFigee`, `safeParse` ; illisible, elle se lit nulle et se journalise, comme `parcours_evenement`).
+`prepare_campaign` vérifie que l'ouverture figée par la route est celle du modèle qu'il a lu chez Meta (sa garde de
+course de la 9c, élargie) : sinon le brouillon neuf est retiré (`conflict`). (2) La comparaison au départ de chaque
+contact, dans le lanceur (`lancements.lancer`, `ecartDOuverture`), sur le graphe MÊME qui va jouer et avant tout geste
+(ni reprise du fil, ni envoi, ni parcours clos) : différente (un autre modèle, une autre langue, une autre sorte
+d'ouverture : un message de session, un RCS placé devant, une attente), le lanceur LÈVE `OuvertureChangee`, qui nomme
+les deux ouvertures (« la campagne est figée sur le modèle « relance » (fr), et le scénario ouvre maintenant par le
+modèle « promo » (fr) »), et le moteur écrit le destinataire `failed` avec elle (« Scénario non démarré : … Rien n'est
+parti à ce contact. »), que `get_campaign` rend dans `echecs` et que le détail de la campagne affiche, avec le code
+interne `CODE_REFUS_DEFINITIF` (`src/campaign/echecs-sql.ts`) : un refus définitif, que `decider` arrête avant la
+chaîne, donc ni le repli RCS d'une chaîne ni un réessai ne partent à sa place ; la répartition des codes de Meta
+l'exclut (`CODE_META_SQL`), et ce qui montre un code de Meta le lit nul (`codeMeta`). Chaque contact est jugé à son
+départ : rien de global ne change, et une ancienne ouverture republiée fait repartir les suivants ; la coupure sur taux
+d'échec compte ces refus comme ceux de tout scénario qui ne démarre pas (au-delà de 30 % à partir de vingt, une grosse
+campagne se met en pause). Republié sans changer son ouverture, il part, sa nouvelle version jouant pour la suite comme
+avant. Le champ de la demande est REQUIS (`DemandeDeLancement`, `campagne_scenario` et `workflow_hubspot`) ; le moteur
+le passe en septième argument de `startWorkflow` au démarrage de SON scénario (`ouvertureFigeePour` : le premier étage,
+et un étage RCS « message et scénario » qui le reprend, dont le message est déjà parti et reste envoyé avec la raison ;
+le scénario d'un autre étage n'ouvre pas la campagne), et le worker le transmet tel quel (`src/worker.ts`, la flèche de
+`startWorkflow`, tenue par `tests/campagne-cablage.test.ts`). Une campagne créée avant la colonne n'est pas comparée.
+(3) Le scénario supprimé (0024 vide `workflow_id`) : un étage WhatsApp sans modèle ni scénario ne part plus en modèle au
+nom vide ; `runCampaign` le reconnaît avant toute lecture chez Meta (`sansContenu`) et résout ses destinataires en
+`failed` avec la raison (« Rien n'est parti : le scénario de cette campagne a été supprimé, et elle n'a pas de modèle à
+envoyer à sa place. »), hors de la boucle comme un modèle non envoyable, donc sans la porte de qualité ; sans code, cet
+échec bascule vers l'étage RCS d'une chaîne de repli, comme tout échec du premier ; `etatPourConfirmation` le dit
+(`scenarioSupprime`, `workflow_id` et `template_name` nuls, ce qui vaut pour une campagne d'avant la colonne), et la
+préparation du oui la refuse (409), au lancement comme à la reprise. (4) La page du oui dit la règle à la place de la
+phrase de la 9c : « La campagne est figée sur cette ouverture, ses variables et sa catégorie : si le scénario est
+republié avec un autre modèle d'ouverture (ou s'il n'ouvre plus ainsi), les contacts suivants ne reçoivent rien, et la
+campagne dit pourquoi pour chacun. » ; une campagne d'avant la colonne garde ce qui vaut pour elle (« Cette campagne a
+été préparée avant que les campagnes de scénario ne soient figées … c'est ce nouveau modèle qui partira … ») ; la
+préparation du oui refuse une campagne dont l'ouverture en ligne diffère déjà (409, la raison nommant les deux
+ouvertures : chaque contact serait refusé). Le récapitulatif de `prepare_campaign` et de la reprise de
+`control_campaign` le dit (`scenario.opening_rule`, par l'assemblage partagé `scenarioRelu`), et les descriptions de
+l'outil et de `scenario` aussi. (5) Le reste ne change pas : une campagne de modèle part comme avant (au banc) ; une
+reclassification par Meta (utility devenu marketing) garde le même modèle, qui part par la règle des campagnes de
+modèle : la catégorie de Meta, relue au moment de l'envoi, choisit le point d'envoi (`categorieDuModele` pour une
+campagne de modèle, la catégorie lue par `sendTemplate` pour l'ouverture d'un scénario), et l'accord n'est pas revérifié
+(la liste a été triée à la construction sur la catégorie de la campagne). ⚠️ Au déploiement : `EtatConfirme` gagne
+`ouverture` et `scenarioSupprime`, donc un bouton de campagne ou de reprise préparé avant et cliqué après est refusé («
+ce qui vous a été montré a changé depuis ») : rien ne part, Claude le prépare à nouveau. `tests/ouverture-api.test.ts`
+(la règle pure, et le modèle figé d'une ouverture RCS), `tests/workflow-lancements.test.ts` (le refus levé sans reprise
+du fil ni envoi, la même ouverture qui part, la langue, une ouverture de session, le workflow HubSpot),
+`tests/campaign-engine.test.ts` (le refus marqué définitif, le contact suivant jugé à son tour ; le scénario supprimé,
+sans Meta ni porte de qualité, au rang 1 et au rang 2), `tests/campagne-bascule.test.ts` (le refus définitif, terminal
+avec ou sans chaîne), `tests/campagne-rcs-scenario.test.ts` (le scénario de la campagne seul reçoit l'ouverture, au
+premier étage comme à l'étage RCS qui le reprend), `tests/campagne-cablage.test.ts`,
+`tests/preparation-campagne.test.ts`, `tests/v1-sends.test.ts`, `tests/mise-en-ligne-envois.test.ts` (la page, la
+campagne d'avant la colonne, les deux refus du oui), `tests/mcp-prepare-campaign.test.ts` (la pose, le récapitulatif, la
+page, la course de l'ouverture), `tests/mcp-control-campaign.test.ts` et, au banc PGlite,
+`tests/integration/campagne-ouverture-figee.integration.test.ts` (le vrai `prepare_campaign` et la vraie route de la
+console, le vrai magasin, le vrai dépôt des scénarios, le vrai job de run et le vrai moteur, le vrai lanceur câblé comme
+le worker, le vrai balayage de bascule : la colonne écrite, jamais le modèle ; republié avec un autre modèle
+d'ouverture, les trois contacts refusés en base avec la raison et le code du refus définitif, rien de parti,
+`get_campaign` qui la rend, le oui refusé, aucun code de Meta lu ni compté ; à chaîne de repli, aucune bascule ni
+message RCS après le balayage, quand un départ manqué ordinaire bascule et reçoit le repli ; republié sans changer
+l'ouverture, parti sur la nouvelle version ; une campagne d'avant la colonne partie comme avant ; le scénario supprimé,
+ses contacts refusés sans rien chez Meta et son oui refusé ; une campagne de modèle partie comme avant) tiennent les
+cinq décisions ; leurs tests du comportement neuf sont rouges sur le code d'avant. L'essai réel, sur la SANDBOX : un
+scénario publié qui ouvre par un modèle approuvé ; une campagne de ce scénario préparée par Claude, programmée quelques
+minutes plus tard, vers le seul numéro d'essai de Julien ; sa page du oui lue (la phrase de la règle) et
+`ouverture_figee` lue en base ; Julien clique ; avant l'heure, le scénario republié avec un AUTRE modèle d'ouverture
+approuvé ; à l'heure, rien n'arrive sur son téléphone, et `get_campaign` comme le détail de la campagne dans la console
+disent pourquoi (les deux modèles nommés) ; puis la même chose avec le scénario republié sans changer son ouverture (un
+autre message après elle) : le modèle d'ouverture arrive, et la nouvelle suite joue à sa réponse. Au backlog
+(`todo.md`) : la coupure sur taux d'échec, sans motif propre ; la console, qui ne dit la règle nulle part, ni à la
+publication d'un scénario dont des campagnes dépendent ; une campagne de bloc (`/v1/sends`, cible `node`) n'est pas
+figée ; la console fige l'ouverture que la route relit, pas celle que l'assistant a montrée ; les campagnes d'avant la
+colonne ; le scénario d'un étage RCS qui n'est pas celui de la campagne. La livraison ferme deux puces du backlog de la
+9c (figer le modèle d'ouverture ; le scénario supprimé, parti en modèle au nom vide).
+
+Relecture de la 9d (2026-12-03) : un 🔴, mesuré au banc, et des 🟡 ; aucun faux positif dans la comparaison, la
+migration et l'isolation justes. 🔴 Le contact refusé partait en repli : le refus était écrit comme tout départ manqué,
+et dans une campagne de la console à chaîne de repli le balayage de bascule (`runRetrySweep`, `decider`,
+`basculerEtage`) le remettait en file au rang 2 en effaçant sa raison ; le message RCS de repli partait au contact que
+la décision dit ne rien recevoir, quand cinq textes promettaient « rien ne part ». Corrigé par le plus court : le
+lanceur LÈVE le refus (`OuvertureChangee`), le moteur l'écrit avec le code interne `CODE_REFUS_DEFINITIF` (négatif,
+jamais un code de Meta, `src/campaign/echecs-sql.ts`), et `decider` le rend terminal avant l'étape de la chaîne ; la
+répartition des codes de Meta l'exclut, et le détail de la campagne, `get_campaign`, le journal des erreurs et `GET
+/v1/sends` le lisent nul. Prouvé au banc dans les deux sens : une ouverture changée, aucune bascule ni message RCS après
+le balayage, le refus et sa raison restent ; un départ manqué ordinaire, la bascule et le repli comme avant. De la même
+famille : un étage RCS « message et scénario » qui reprend le scénario de la campagne reçoit son ouverture figée, et son
+nouveau modèle d'ouverture ne part plus après le RCS. 🟡 Une ouverture RCS figeait le premier modèle du parcours en
+largeur, parfois une relance de sa sortie « envoyé » derrière une attente : elle ne fige plus que le modèle de sa sortie
+« non joignable », ou rien. 🟡 Les textes disaient « RCS ou e-mail » : un étage e-mail n'envoie rien d'une campagne,
+« RCS ». Au backlog : la coupure sur taux d'échec, qui met une grosse campagne en pause sans motif propre, et la
+console, qui ne dit la règle nulle part.
+
 ## Tests
 
 Par outil : son service est celui de la route (un faux qui compte les appels du service, pas une copie) ; ses refus ;
@@ -1878,6 +1989,11 @@ La livraison 4a en demande une : 0331 relâche `agent_tool_sources_auth_chk` pou
 sa clé tant qu'il n'est pas actif (Claude ne voit jamais une clé ; la personne la colle sur la page Connecteurs API). Un
 système actif sans clé reste refusé par la base. `migration=avant` : l'ancien code y survit, il n'écrit jamais de ligne
 sans clé.
+
+La livraison 9d en demande une : 0339 ajoute `campaigns.ouverture_figee` (jsonb, nullable, sans défaut : métadonnée
+seule, `lock_timeout` de 5 s). `migration=avant`, poussée SEULE et appliquée avant que son code n'arrive sur `main` : le
+code neuf la nomme sur le chemin chaud (`insertCampaignRow` à chaque création, `getCampaign` à chaque run), où il
+tomberait en 42703 sans elle ; l'ancien code y survit, il ne la nomme pas.
 
 ## Méthode de livraison
 

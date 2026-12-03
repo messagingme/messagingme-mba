@@ -5,6 +5,111 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-03 : CSM virtuel, lot I (B10, livraison 9d) : la campagne de scénario figée sur son modèle d'ouverture, refusée pour de bon contact par contact quand son scénario ouvre autrement, et son scénario supprimé, qui ne part plus en modèle au nom vide
+
+Plan : `docs/superpowers/plans/2026-11-26-csm-lot1-i-reste-du-lot.md`, livraison 9, paragraphes « Pour 9d » et
+« Relecture de la 9d ». La décision de Julien du 2026-12-03 sur le premier jaune de la relecture de la 9c (« figer le
+modèle d'ouverture d'une campagne de scénario dans le moteur »), et sur un autre de ses jaunes (la campagne dont le
+scénario est supprimé). Une campagne de scénario relisait le graphe publié au départ de chaque contact, mais ses
+variables résolues et sa catégorie étaient celles de sa préparation : republié avec un autre modèle d'ouverture, ce
+modèle partait avec ces variables (132000 pour tous si leur nombre différait, un contenu jamais montré sinon), et sans
+revérifier l'accord. Confiée à un implémenteur dans sa propre copie ; relecture, fusion, push et déploiement restent
+ceux de la session qui livre.
+
+**(1) La pose, dans une colonne à part.** L'inventaire de ce qui lit `campaigns.template_name` pour décider « campagne
+de modèle ou de scénario » en a trouvé une vingtaine de lectures (le moteur, `contenuDeLEtage`, qui enverrait le modèle
+seul une fois le scénario supprimé ; huit requêtes des statistiques et du coût par modèle, qui compteraient ses envois
+deux fois avec ceux du fil ; le chiffre d'affaires attribué ; les erreurs par modèle ; les modèles utilisés de `/ops` ;
+l'historique d'un contact ; le suivi d'un envoi de l'API ; les campagnes qui utilisent un modèle ; le renvoi d'un
+destinataire ; la liste et le détail, dont le libellé de l'écran) : l'ouverture va dans `campaigns.ouverture_figee`
+(migration 0339, jsonb `{ ouverture, modele, langue }`), et `template_name` reste vide pour une campagne de scénario. Ce
+qu'il faut pour la reconnaître (`ouvertureFigee`, `src/workflow/ouverture-api.ts`) : par quoi le scénario ouvre
+(`ouvertureApi`) et le premier modèle de son ouverture, nom et langue (`modeleDOuverture`), celui que reçoivent les
+variables de la campagne ; pour une ouverture RCS, le modèle de la sortie « non joignable » de ses blocs RCS et lui seul
+(`modeleALaPlaceDuRcs`). Calculée sur le graphe que la création juge, par le même chemin pour la console et Claude
+(`preparerCampagne`) et pour l'API (`resoudreCible` de `POST /v1/sends`, cible `scenario`, la ligne d'un workflow
+HubSpot comprise), écrite par `insertCampaignRow` pour une campagne de scénario seulement, relue par `getCampaign` et
+`etatPourConfirmation` (`lireOuvertureFigee`, `safeParse`). `prepare_campaign` vérifie que l'ouverture figée par la
+route est celle du modèle qu'il a lu chez Meta (la garde de course de la 9c, élargie).
+
+**(2) La comparaison au départ de chaque contact.** Dans le lanceur (`lancements.lancer`, `ecartDOuverture`), sur le
+graphe même qui va jouer et avant tout geste (ni reprise du fil, ni envoi, ni parcours clos) : un autre modèle, une
+autre langue, une autre sorte d'ouverture (un message de session, un RCS placé devant, une attente), et le lanceur lève
+`OuvertureChangee`, qui nomme les deux ouvertures ; le moteur écrit le destinataire `failed` avec elle (« Scénario non
+démarré : … Rien n'est parti à ce contact. »), que `get_campaign` rend dans `echecs` et que le détail de la campagne
+affiche, et avec le code interne `CODE_REFUS_DEFINITIF` (`src/campaign/echecs-sql.ts`, négatif) : un refus définitif,
+que `decider` arrête avant la chaîne, ni repli ni réessai. La répartition des codes de Meta l'exclut (`CODE_META_SQL`),
+et ce qui montre un code de Meta le lit nul (`codeMeta` : le détail de la campagne et `get_campaign`, le journal des
+erreurs, `GET /v1/sends`). Chaque contact est jugé à son départ ; la coupure sur taux d'échec compte ces refus comme
+ceux de tout scénario qui ne démarre pas. Republié sans changer son ouverture, il part, sa nouvelle version jouant pour
+la suite. Le champ de la demande est requis (`campagne_scenario`, `workflow_hubspot`) ; le moteur le passe en septième
+argument de `startWorkflow` au démarrage du scénario de la campagne (`ouvertureFigeePour` : le premier étage, et un
+étage RCS « message et scénario » qui le reprend, dont le message part avant et reste envoyé avec la raison), et le
+worker le transmet tel quel (une ligne de `src/worker.ts`, tenue par `tests/campagne-cablage.test.ts`). Une campagne
+créée avant la colonne n'est pas comparée, et sa page le dit.
+
+**(3) Le scénario supprimé.** Un étage WhatsApp sans modèle ni scénario (0024 vide `workflow_id`) ne part plus comme un
+modèle au nom vide : `runCampaign` le reconnaît avant toute lecture chez Meta et résout ses destinataires en `failed`
+avec la raison, hors de la boucle comme un modèle non envoyable (la porte de qualité ne les compte pas ; sans code, ils
+basculent vers l'étage RCS d'une chaîne de repli, comme tout échec du premier) ; `etatPourConfirmation` le dit
+(`scenarioSupprime`), et la préparation du oui la refuse.
+
+**(4) La page du oui et le récapitulatif.** La page dit la règle à la place de la phrase de la 9c, et ce qui vaut pour
+une campagne d'avant la colonne ; la préparation du oui refuse une campagne dont l'ouverture en ligne diffère déjà (409,
+les deux ouvertures nommées). Le récapitulatif de `prepare_campaign` et de la reprise de `control_campaign` le dit
+(`scenario.opening_rule`), et les descriptions de l'outil et de `scenario` aussi.
+
+**(5) Le reste ne change pas.** Une campagne de modèle part comme avant (prouvé au banc). Un modèle que Meta reclasse
+reste le même modèle : il part par la règle des campagnes de modèle (la catégorie de Meta relue à l'envoi choisit le
+point d'envoi, l'accord n'est pas revérifié, la liste ayant été triée à la construction).
+
+**La relecture.** Un 🔴, mesuré au banc par le relecteur : le refus était d'abord rendu en chaîne et écrit comme tout
+départ manqué ; dans une campagne de la console à chaîne de repli, le balayage de bascule le remettait en file au rang 2
+en effaçant sa raison, et le message RCS de repli partait aux trois contacts refusés, quand cinq textes promettaient
+« rien ne part ». D'où le refus levé, son code interne et l'arrêt de `decider`, prouvés au banc dans les deux sens, et
+l'ouverture passée à l'étage RCS qui reprend le scénario de la campagne. Deux 🟡 corrigés : une ouverture RCS figeait le
+premier modèle du parcours en largeur, parfois une relance de sa sortie « envoyé » derrière une attente (la changer
+pendant un envoi lent aurait refusé chaque contact restant avec une raison fausse) ; les textes disaient « RCS ou
+e-mail », quand un étage e-mail n'envoie rien d'une campagne.
+
+**Ce qui reste ouvert.** ⚠️ Au déploiement : 0339 part avant le code, poussée seule (le code la nomme à chaque création
+et à chaque run) ; un bouton de campagne ou de reprise préparé avant et cliqué après est refusé (l'état gardé gagne deux
+champs) : rien ne part, Claude le prépare à nouveau. Au backlog (`todo.md`) : la coupure sur taux d'échec, qui met une
+grosse campagne en pause sans motif propre ; la console, qui ne dit la règle nulle part, ni à la publication d'un
+scénario dont des campagnes dépendent ; une campagne de bloc n'est pas figée ; la console fige l'ouverture que la route
+relit, pas celle que l'assistant a montrée ; les campagnes d'avant la colonne ; le scénario d'un étage RCS qui n'est pas
+celui de la campagne.
+
+**Preuves.** Sur le code d'avant la livraison (ses fichiers de `src/` tels que l'index de la copie les porte, la
+migration 0339 mise de côté), ses tests sont rouges dans onze fichiers unitaires (34 tests : les 30 neufs, et 4 attentes
+de la 9c récrites, la page du oui et le câblage du worker) et deux du banc (5 des 6 tests de la livraison, et l'état
+relu en base de `campagne-confirmation`) ; y restent verts, comme attendu, le départ d'un scénario republié sans changer
+son ouverture (au banc), le banc de la 9c (`campagne-claude-scenario`, que la livraison ne fait que suivre) et
+l'empreinte du clic (`tests/campagne-confirmation.test.ts`, qui voyait déjà tout l'état : la mutation qui l'aveugle le
+rend rouge). 62 mutations, une par garde et par décision, dont 22 au banc PGlite (la vraie base et toutes les
+migrations, le vrai job de run, le vrai moteur, le vrai lanceur, le vrai balayage de bascule et le vrai dépôt des
+scénarios, les vraies préparations de la console et de Claude, les vraies lectures du journal des erreurs, de la
+répartition des codes et du suivi de l'API) : toutes rouges, chaque fichier restauré, md5 vérifiés. Au banc PGlite
+(0.6.1), quatorze fichiers verts (155 tests) : la livraison (`campagne-ouverture-figee`, 6 tests : l'ouverture posée par
+les deux chemins ; le scénario republié avec un autre modèle d'ouverture, trois départs refusés avec leur raison et le
+code du refus définitif en base, que `get_campaign` rend, le oui refusé, aucun code de Meta lu ni compté ; à chaîne de
+repli, aucune bascule ni message RCS après le balayage, quand un départ manqué ordinaire bascule et reçoit le repli ; le
+même sans changement d'ouverture, qui part sur sa nouvelle version ; une campagne d'avant la colonne, qui part comme
+avant ; le scénario supprimé, rien chez Meta, chaque destinataire refusé avec la raison et le oui refusé, puis une
+campagne de modèle qui part comme avant), ses voisins de la 9c et du job de run, et ceux des lectures touchées
+(`campagne-bascule`, `campagne-chaine-creation`, `echecs-avance`, `erreurs-systeme`, `rcs-libre`, `stores`). `tsc`,
+`npm run lint`, l'auto-attaque (2 514 sondes, aucune trouvaille), les régénérations (aucun fichier changé) et la console
+(tsc, lint, 1 443 tests) : verts. La suite racine entière, jouée une fois à la fin (1 187 fichiers, 21 066 tests) :
+21 060 verts, 3 ignorés, et 3 délais de 5 s dépassés dans deux fichiers que la livraison ne touche pas (`mcp-agent`,
+`mcp-fiches-import`), verts rejoués seuls (72 tests).
+
+**La migration 0339, déployée avant le code** : poussée seule (`827881698`), sa CI verte job par job, déployée en
+`migration=avant` le 2026-12-03 vers 14 h 30 (run 47115268742, approuvé par Julien), avant que le code qui la nomme
+n'arrive sur `main`. Avant `migrate`, une sonde en lecture seule (`docs/prive/sondes/sonde-0339.cjs`) : 0338 dernière
+appliquée, aucune transaction longue, aucun verrou sur `campaigns`, aucune campagne active. Relue après : 0339
+appliquée, `campaigns.ouverture_figee` en `jsonb`, nullable, sans défaut ; `/health` 200, les trois conteneurs de la
+machine des workers sur `827881698`. Le chemin chaud se sonde par le vrai code après le déploiement du code.
+
 ## 2026-12-03 : CSM virtuel, lot I (B10, livraison 9f) : l'agent IA voit ce qui est vraiment parti, et dit l'outil qu'il ne peut plus appeler
 
 Plan : `docs/superpowers/plans/2026-11-26-csm-lot1-i-reste-du-lot.md`, livraison 9, paragraphe « Pour 9f ». Deux

@@ -1,6 +1,6 @@
 import type { Pool } from 'pg';
 import { matchWaIdPredicat } from '../crm/contact-store.pg';
-import { RECIPIENT_FAILED_SQL, INSTANT_ECHEC_SQL } from '../campaign/echecs-sql';
+import { RECIPIENT_FAILED_SQL, INSTANT_ECHEC_SQL, codeMeta } from '../campaign/echecs-sql';
 import { STATS_TZ } from '../stats/range';
 import { PgEchecsMessagesStore } from '../delivery/echecs-messages.pg';
 import { messageDe } from '../lib/erreur';
@@ -209,7 +209,8 @@ export class PgErreursLivraisonStore {
       telephone: r.to_e164,
       contactId: r.contact_id,
       contactNom: r.contact_nom,
-      code: r.error_code,
+      // Un code de Meta, jamais le code interne d'un refus définitif (relecture de la 9d) : sa raison est dans le message.
+      code: codeMeta(r.error_code),
       // Borné : un message d'erreur de Meta peut embarquer une trace ; la ligne complète reste dans la campagne.
       message: r.error === null ? null : r.error.slice(0, 500),
       origine: r.status === 'failed' ? 'envoi' : 'livraison',

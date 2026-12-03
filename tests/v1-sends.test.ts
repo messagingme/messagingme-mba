@@ -372,6 +372,26 @@ describe('POST /v1/sends : cible scénario', () => {
     await server.close();
   });
 
+  /**
+   * 🔴 FIGÉ SUR SON OUVERTURE, COMME UNE CAMPAGNE DE LA CONSOLE (B10, livraison 9d) : l'ouverture du graphe que la résolution
+   * a jugé part avec la campagne, que le moteur comparera au départ de chaque destinataire. Ni un modèle ni un bloc n'en
+   * portent.
+   */
+  it('🔴 un scénario part figé sur son ouverture (un modèle, ou un message RCS) ; un modèle ou un bloc, non', async () => {
+    const { server, cap } = app();
+    await envoyer(server, { ...SCN('scn_template'), recipients: [{ contactId: C1 }] }, 'i-fige-tpl');
+    await envoyer(server, { ...SCN('scn_rcs'), recipients: [{ contactId: C1 }] }, 'i-fige-rcs');
+    await envoyer(server, { ...TPL, recipients: [{ contactId: C1 }] }, 'i-fige-modele');
+    await envoyer(server, { ...NODE('nod_qm'), recipients: [{ contactId: C1 }] }, 'i-fige-bloc');
+    expect(cap.sends.map((s) => s.input.ouvertureFigee ?? null)).toEqual([
+      { ouverture: 'whatsapp_template', modele: 'promo', langue: 'fr' },
+      { ouverture: 'rcs', modele: null, langue: null },
+      null,
+      null,
+    ]);
+    await server.close();
+  });
+
   it('🔴 défaut 2 : un scénario qui ouvre par un message de session -> 422 unsendable_target, comme la console', async () => {
     const { server, cap } = app();
     const res = await envoyer(server, { ...SCN('scn_session'), recipients: [{ contactId: C1 }] }, 'i-scn-session');

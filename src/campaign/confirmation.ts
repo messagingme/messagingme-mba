@@ -3,6 +3,7 @@ import { sha256Hex } from '../lib/signature';
 import type { CampaignCategory } from './types';
 import type { TemplateParam } from '../crm/template';
 import type { WorkflowGraph } from '../workflow/graph';
+import type { OuvertureFigee } from '../workflow/ouverture-api';
 
 /**
  * LA MARQUE D'UNE CAMPAGNE PRÉPARÉE PAR L'ASSISTANT (spec « Campagnes depuis Claude »). Le code que Claude recopiait a
@@ -76,6 +77,17 @@ export interface EtatConfirme {
   workflowId: string | null;
   /** Ce scénario tel que le moteur le lancera ; `null` sans scénario. */
   scenario: ScenarioDeCampagne | null;
+  /**
+   * L'ouverture sur laquelle la campagne de scénario est figée (B10, livraison 9d) : `campaigns.ouverture_figee`, la colonne
+   * que le moteur compare au départ de chaque contact (`lancements.lancer`). `null` : une campagne de modèle, ou une campagne
+   * de scénario créée avant la colonne, qui part comme avant ; la page le dit.
+   */
+  ouverture: OuvertureFigee | null;
+  /**
+   * Son scénario a été supprimé depuis : la clé étrangère de 0024 a vidé `workflow_id`, et elle n'a pas de modèle. Le moteur
+   * refuse ses destinataires, et la préparation du oui la refuse (B10, livraison 9d).
+   */
+  scenarioSupprime: boolean;
 }
 
 /**
