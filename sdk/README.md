@@ -12,7 +12,7 @@ Documentation de l'API : https://console.messagingme.app/developers/api
 ## Installation
 
 ```bash
-npm install github:messagingme/messagingme-sdk#v0.3.2
+npm install github:messagingme/messagingme-sdk#v0.3.3
 ```
 
 ## Un premier appel

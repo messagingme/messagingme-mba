@@ -355,6 +355,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/scenarios": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lists the published scenarios and their opening message.
+         * @description Requires the sends:create scope.
+         */
+        get: operations["listScenarios"];
+        put?: never;
+        /**
+         * Creates a scenario from a recipe and publishes it at once.
+         * @description Requires the scenarios:write scope.
+         */
+        post: operations["createScenario"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/scenarios/{scenarioId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Reads a scenario as a recipe, with the fingerprint that guards its replacement.
+         * @description Requires the scenarios:write scope.
+         */
+        get: operations["getScenario"];
+        /**
+         * Replaces a scenario created through the API and publishes it at once.
+         * @description Requires the scenarios:write scope.
+         */
+        put: operations["replaceScenario"];
+        post?: never;
+        /**
+         * Deletes a scenario created through the API, if nothing uses it any more.
+         * @description Requires the scenarios:write scope.
+         */
+        delete: operations["deleteScenario"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/webhooks": {
         parameters: {
             query?: never;
@@ -507,26 +559,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/scenarios": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Lists the published scenarios and their opening message.
-         * @description Requires the sends:create scope.
-         */
-        get: operations["listScenarios"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v1/rcs-messages": {
         parameters: {
             query?: never;
@@ -597,6 +629,7 @@ export interface webhooks {
                                     whatsapp: boolean;
                                     rcs: boolean;
                                 };
+                                conversation_url: string | null;
                             };
                             /** @enum {string} */
                             channel: "whatsapp" | "rcs";
@@ -673,6 +706,7 @@ export interface webhooks {
                                     whatsapp: boolean;
                                     rcs: boolean;
                                 };
+                                conversation_url: string | null;
                             };
                             /** @enum {string} */
                             channel: "whatsapp" | "rcs";
@@ -747,6 +781,7 @@ export interface webhooks {
                                     whatsapp: boolean;
                                     rcs: boolean;
                                 };
+                                conversation_url: string | null;
                             };
                             /** @enum {string} */
                             channel: "whatsapp" | "rcs";
@@ -821,6 +856,7 @@ export interface webhooks {
                                     whatsapp: boolean;
                                     rcs: boolean;
                                 };
+                                conversation_url: string | null;
                             };
                             /** @enum {string} */
                             channel: "whatsapp" | "rcs";
@@ -897,6 +933,7 @@ export interface webhooks {
                                     whatsapp: boolean;
                                     rcs: boolean;
                                 };
+                                conversation_url: string | null;
                             };
                             link: string;
                             template: string | null;
@@ -969,6 +1006,7 @@ export interface webhooks {
                                     whatsapp: boolean;
                                     rcs: boolean;
                                 };
+                                conversation_url: string | null;
                             };
                             channel: ("whatsapp" | "rcs") | null;
                             source: string | null;
@@ -1040,6 +1078,7 @@ export interface webhooks {
                                     whatsapp: boolean;
                                     rcs: boolean;
                                 };
+                                conversation_url: string | null;
                             };
                             conversation_id: string | null;
                             intent: string;
@@ -1120,6 +1159,7 @@ export interface webhooks {
                                     whatsapp: boolean;
                                     rcs: boolean;
                                 };
+                                conversation_url: string | null;
                             };
                             /** @enum {string} */
                             level: "inconnu" | "faible" | "moyen" | "eleve";
@@ -1261,6 +1301,7 @@ export interface webhooks {
                                     whatsapp: boolean;
                                     rcs: boolean;
                                 };
+                                conversation_url: string | null;
                             } | null;
                             conversation_id: string;
                             agent: {
@@ -1345,6 +1386,7 @@ export interface webhooks {
                                     whatsapp: boolean;
                                     rcs: boolean;
                                 };
+                                conversation_url: string | null;
                             } | null;
                             conversation_id: string | null;
                             /** @constant */
@@ -1353,6 +1395,10 @@ export interface webhooks {
                             message_type: string | null;
                             text: string | null;
                             transcription: string | null;
+                            /** @description The answers of a WhatsApp Flow the contact just submitted (the payload of its final action), or null for any other message. Read from the stored reply, capped at 2,000 characters: a longer reply comes back null. Typed by the contact: validate it before use. */
+                            form_response: {
+                                [key: string]: unknown;
+                            } | null;
                             reply_with: {
                                 /** @constant */
                                 method: "POST";
@@ -1449,7 +1495,7 @@ export interface components {
              * @description The stable machine-readable code, on every JSON error response of the API. A 5xx may arrive without this body (a generic error page replaced it on the way).
              * @enum {string}
              */
-            code?: "invalid_body" | "invalid_recipient" | "invalid_phone" | "unauthorized" | "missing_scope" | "tenant_locked" | "unknown_contact" | "duplicate" | "identity_conflict" | "blocked_contact" | "opted_out" | "no_consent" | "window_closed" | "missing_variable" | "no_phone" | "rcs_unreachable" | "rcs_not_enabled" | "no_whatsapp_number" | "meta_rejected" | "invalid_header_media" | "template_rejected" | "meta_auth_failed" | "webhook_not_found" | "delivery_not_found" | "delivery_not_replayable" | "webhooks_unavailable" | "field_exists" | "number_unlinked" | "number_suspended" | "whatsapp_credit_exhausted" | "whatsapp_credit_line_inactive" | "scenario_not_found" | "node_not_found" | "template_not_found" | "rcs_message_not_found" | "send_not_found" | "conversation_not_found" | "message_not_found" | "invalid_cursor" | "no_media" | "media_expired" | "media_unavailable" | "scenario_ambiguous" | "unsendable_target" | "template_category_unknown" | "idempotency_key_required" | "idempotency_in_progress" | "idempotency_key_reused" | "rate_limited" | "quota_exceeded" | "plan_feature_unavailable" | "plan_limit_reached" | "route_not_found" | "internal_error";
+            code?: "invalid_body" | "invalid_recipient" | "invalid_phone" | "unauthorized" | "missing_scope" | "tenant_locked" | "unknown_contact" | "duplicate" | "identity_conflict" | "blocked_contact" | "opted_out" | "no_consent" | "window_closed" | "missing_variable" | "no_phone" | "rcs_unreachable" | "rcs_not_enabled" | "no_whatsapp_number" | "meta_rejected" | "invalid_header_media" | "template_rejected" | "meta_auth_failed" | "webhook_not_found" | "delivery_not_found" | "delivery_not_replayable" | "webhooks_unavailable" | "field_exists" | "number_unlinked" | "number_suspended" | "whatsapp_credit_exhausted" | "whatsapp_credit_line_inactive" | "scenario_not_found" | "node_not_found" | "template_not_found" | "rcs_message_not_found" | "send_not_found" | "conversation_not_found" | "message_not_found" | "invalid_cursor" | "no_media" | "media_expired" | "media_unavailable" | "scenario_ambiguous" | "unsendable_target" | "template_category_unknown" | "template_not_approved" | "template_button_unknown" | "quick_reply_unwired" | "agent_unavailable" | "field_unknown" | "file_refused" | "scenario_name_taken" | "scenario_managed_in_console" | "scenario_changed" | "scenario_not_describable" | "scenario_in_use" | "precondition_required" | "idempotency_key_required" | "idempotency_in_progress" | "idempotency_key_reused" | "rate_limited" | "quota_exceeded" | "plan_feature_unavailable" | "plan_limit_reached" | "route_not_found" | "internal_error";
             /** @description On meta_rejected: Meta’s own error number (131047, 132000…), null when Meta gives none. */
             metaCode?: number | null;
             /** @description On 402 (plan_feature_unavailable, plan_limit_reached): the page where the plan is upgraded. */
@@ -2093,7 +2139,7 @@ export interface operations {
                             /** @constant */
                             status: "error";
                             /** @enum {string} */
-                            code: "invalid_body" | "invalid_recipient" | "invalid_phone" | "unauthorized" | "missing_scope" | "tenant_locked" | "unknown_contact" | "duplicate" | "identity_conflict" | "blocked_contact" | "opted_out" | "no_consent" | "window_closed" | "missing_variable" | "no_phone" | "rcs_unreachable" | "rcs_not_enabled" | "no_whatsapp_number" | "meta_rejected" | "invalid_header_media" | "template_rejected" | "meta_auth_failed" | "webhook_not_found" | "delivery_not_found" | "delivery_not_replayable" | "webhooks_unavailable" | "field_exists" | "number_unlinked" | "number_suspended" | "whatsapp_credit_exhausted" | "whatsapp_credit_line_inactive" | "scenario_not_found" | "node_not_found" | "template_not_found" | "rcs_message_not_found" | "send_not_found" | "conversation_not_found" | "message_not_found" | "invalid_cursor" | "no_media" | "media_expired" | "media_unavailable" | "scenario_ambiguous" | "unsendable_target" | "template_category_unknown" | "idempotency_key_required" | "idempotency_in_progress" | "idempotency_key_reused" | "rate_limited" | "quota_exceeded" | "plan_feature_unavailable" | "plan_limit_reached" | "route_not_found" | "internal_error";
+                            code: "invalid_body" | "invalid_recipient" | "invalid_phone" | "unauthorized" | "missing_scope" | "tenant_locked" | "unknown_contact" | "duplicate" | "identity_conflict" | "blocked_contact" | "opted_out" | "no_consent" | "window_closed" | "missing_variable" | "no_phone" | "rcs_unreachable" | "rcs_not_enabled" | "no_whatsapp_number" | "meta_rejected" | "invalid_header_media" | "template_rejected" | "meta_auth_failed" | "webhook_not_found" | "delivery_not_found" | "delivery_not_replayable" | "webhooks_unavailable" | "field_exists" | "number_unlinked" | "number_suspended" | "whatsapp_credit_exhausted" | "whatsapp_credit_line_inactive" | "scenario_not_found" | "node_not_found" | "template_not_found" | "rcs_message_not_found" | "send_not_found" | "conversation_not_found" | "message_not_found" | "invalid_cursor" | "no_media" | "media_expired" | "media_unavailable" | "scenario_ambiguous" | "unsendable_target" | "template_category_unknown" | "template_not_approved" | "template_button_unknown" | "quick_reply_unwired" | "agent_unavailable" | "field_unknown" | "file_refused" | "scenario_name_taken" | "scenario_managed_in_console" | "scenario_changed" | "scenario_not_describable" | "scenario_in_use" | "precondition_required" | "idempotency_key_required" | "idempotency_in_progress" | "idempotency_key_reused" | "rate_limited" | "quota_exceeded" | "plan_feature_unavailable" | "plan_limit_reached" | "route_not_found" | "internal_error";
                             reason: string;
                         })[];
                         created: number;
@@ -2214,6 +2260,7 @@ export interface operations {
                             /** @description ISO 8601 date-time */
                             analyzedAt: string;
                         } | null;
+                        conversationUrl: string | null;
                         /** @description ISO 8601 date-time */
                         createdAt: string;
                     };
@@ -2527,6 +2574,7 @@ export interface operations {
                                 /** @description ISO 8601 date-time */
                                 analyzedAt: string;
                             } | null;
+                            conversationUrl: string | null;
                             /** @description ISO 8601 date-time */
                             createdAt: string;
                         } | null;
@@ -2658,7 +2706,7 @@ export interface operations {
                 "application/json": {
                     label: string;
                     /** @enum {string} */
-                    type: "text" | "number" | "date" | "datetime" | "boolean" | "url";
+                    type: "text" | "number" | "date" | "datetime" | "boolean" | "url" | "json";
                 };
             };
         };
@@ -2903,6 +2951,40 @@ export interface operations {
                                 display_text: string;
                                 /** Format: uri */
                                 url: string;
+                            };
+                        };
+                    } | {
+                        /** @constant */
+                        type: "flow";
+                        header?: {
+                            /** @constant */
+                            type: "text";
+                            text: string;
+                        };
+                        body: {
+                            text: string;
+                        };
+                        footer?: {
+                            text: string;
+                        };
+                        action: {
+                            /** @constant */
+                            name: "flow";
+                            parameters: {
+                                /** @constant */
+                                flow_message_version: "3";
+                                flow_id?: string;
+                                flow_name?: string;
+                                flow_token: string;
+                                flow_cta: string;
+                                /** @constant */
+                                flow_action?: "navigate";
+                                flow_action_payload?: {
+                                    screen: string;
+                                    data?: {
+                                        [key: string]: unknown;
+                                    };
+                                };
                             };
                         };
                     };
@@ -3307,7 +3389,7 @@ export interface operations {
                             [key: string]: string;
                         };
                     }[];
-                    /** @description Template parameters: positions run from 1 to N, with no gap and no repeat. */
+                    /** @description Template parameters: positions run from 1 to N, with no gap and no repeat. On a scenario target, omitted or empty = the fields chosen in its opening block, when they cover every variable of its template. */
                     params?: {
                         position: number;
                         source: {
@@ -3719,6 +3801,8 @@ export interface operations {
                             url: string;
                         })[];
                     })[];
+                    /** @description The validity period in seconds: past it, WhatsApp abandons a message it could not deliver. UTILITY: 30 to 43200 (12 hours), or -1 for 30 days, the default. MARKETING: 43200 (12 hours) to 2592000 (30 days, the default). Omitted or null: none is sent, and Meta applies its default. */
+                    message_send_ttl_seconds?: number | null;
                 };
             };
         };
@@ -3882,6 +3966,1265 @@ export interface operations {
             };
             /** @description Error: meta_rejected. */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error: rate_limited, quota_exceeded. Wait for Retry-After (seconds) before retrying. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error: internal_error. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listScenarios: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        scenarios: {
+                            code: string | null;
+                            name: string;
+                            opening: ("whatsapp_template" | "whatsapp_session" | "rcs") | null;
+                            openingTemplate: {
+                                name: string;
+                                language: string;
+                            } | null;
+                            entryNode: string | null;
+                            publishedAt: string | null;
+                        }[];
+                    };
+                };
+            };
+            /** @description Error: unauthorized. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error: missing_scope, tenant_locked. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error: rate_limited, quota_exceeded. Wait for Retry-After (seconds) before retrying. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error: internal_error. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    createScenario: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Unique in the workspace, case-insensitive. */
+                    nom: string;
+                    entree: {
+                        template: {
+                            /** @description An APPROVED template of the workspace. */
+                            nom: string;
+                            /** @description Its language code, e.g. fr or en_US. */
+                            langue: string;
+                            /** @description Position ({{1}} is "1") to source. Absent: the field associations set in the console. */
+                            variables?: {
+                                [key: string]: {
+                                    champ: string;
+                                } | {
+                                    /** @description No line break, no tab, at most four spaces in a row (Meta refuses them at every send). */
+                                    texte: string;
+                                } | {
+                                    /** @enum {string} */
+                                    attribut: "name" | "phone";
+                                };
+                            };
+                        };
+                        /** @description One branch per QUICK_REPLY button of the template, named by its exact text; every quick reply needs one. */
+                        boutons?: {
+                            texte: string;
+                            /** @description Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition. */
+                            suite: {
+                                [key: string]: unknown;
+                            };
+                        }[];
+                        /** @description The contact writes instead of tapping a button. Only for a template with at least one button that carries a label, of any kind (a quick reply, a link, a phone number). */
+                        autre_reponse?: {
+                            [key: string]: unknown;
+                        };
+                        /** @description Meta could not deliver the template (failed status): the fallback step, e.g. a free message, an AI agent or { "humain": {} }. */
+                        si_echec?: {
+                            [key: string]: unknown;
+                        };
+                        /** @description The contact tapped a LINK (URL) button of the template: one branch per link button, named by its exact text, each optional. Only a link our redirection tracks wakes it (a template created in the console or through the API); a click does not reopen the 24-hour window. */
+                        si_clic?: {
+                            texte: string;
+                            /** @description Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition. */
+                            suite: {
+                                [key: string]: unknown;
+                            };
+                        }[];
+                    } | {
+                        message: {
+                            /** @description 4096 characters; 1024 with a file or quick replies. */
+                            texte: string;
+                            fichier?: {
+                                /** @description A public https address, read at each send: JPEG, PNG or GIF image, MP4 video, PDF. */
+                                url: string;
+                            };
+                        };
+                        /** @description Up to 3 quick replies, distinct, in the order the contact sees them. */
+                        reponses?: {
+                            texte: string;
+                            /** @description Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition. */
+                            suite: {
+                                [key: string]: unknown;
+                            };
+                        }[];
+                        /** @description With quick replies: the contact writes instead of tapping. */
+                        autre_reponse?: {
+                            [key: string]: unknown;
+                        };
+                        /** @description Without quick replies: the step played right after (the message does not wait). */
+                        suite?: {
+                            [key: string]: unknown;
+                        };
+                    } | {
+                        /** @description An active AI agent of the workspace; it holds the conversation and leaves it through one of its outputs. Without any output key, as before: its stop rules, the hand-over to a human and no reply end the scenario, no source, the cap and a failure go to the team. */
+                        agent: {
+                            /** Format: uuid */
+                            agent_id: string;
+                        };
+                        /** @description The stop rules followed, each once, with their step. Given (even empty), the outputs are wired as in the console: an output not given leads nowhere, the platform handles it (the team; for no reply, the workspace's responder; after the hand-over, the agent's own escalation). */
+                        sorties?: {
+                            /** @description The code of a stop rule of the agent (get_agent), never humain, sans_source, plafond or echec. */
+                            code: string;
+                            /** @description Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition. */
+                            suite: {
+                                [key: string]: unknown;
+                            };
+                        }[];
+                        /** @description With sorties: the agent handed over to a human. */
+                        si_humain?: {
+                            [key: string]: unknown;
+                        };
+                        /** @description With sorties: the contact stopped answering within the agent's delay. */
+                        sans_reponse?: {
+                            [key: string]: unknown;
+                        };
+                        /** @description With sorties: the agent found no source to answer. */
+                        sans_source?: {
+                            [key: string]: unknown;
+                        };
+                        /** @description With sorties: turns, tool calls or budget exhausted. */
+                        si_plafond?: {
+                            [key: string]: unknown;
+                        };
+                        /** @description With sorties: the model or a send failed. */
+                        si_echec?: {
+                            [key: string]: unknown;
+                        };
+                    } | {
+                        /** @description Hands the conversation to the team; it ends the scenario. */
+                        humain: Record<string, never>;
+                    } | {
+                        question: {
+                            /** @description The question sent to the contact, who answers it. */
+                            texte: string;
+                            /** @description A field of the workspace: the written answer is stored in it. */
+                            champ?: string;
+                            /** @description With a menu only: the label of the button that opens the list. */
+                            bouton?: string;
+                            /** @description With a menu and champ only: true stores the title of the chosen line in the field. */
+                            ranger_choix?: boolean;
+                            /** @description No answer after this delay (30 days at most): sans_reponse is played. Absent: the question waits with no end. */
+                            sans_reponse_apres?: {
+                                valeur: number;
+                                /** @enum {string} */
+                                unite: "minutes" | "hours" | "days";
+                            };
+                        };
+                        /** @description A WhatsApp list of up to 10 lines with distinct titles; every line needs its step. */
+                        menu?: {
+                            titre: string;
+                            description?: string;
+                            /** @description Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition. */
+                            suite: {
+                                [key: string]: unknown;
+                            };
+                        }[];
+                        /** @description With a menu: the contact writes instead of choosing a line. */
+                        autre_reponse?: {
+                            [key: string]: unknown;
+                        };
+                        /** @description Without a menu: the step played after the answer. */
+                        suite?: {
+                            [key: string]: unknown;
+                        };
+                        /** @description Required with sans_reponse_apres, refused without: the step played when the delay runs out (a reminder, the team). */
+                        sans_reponse?: {
+                            [key: string]: unknown;
+                        };
+                    } | {
+                        /** @description Operations played in order, never the contact's consent: add a tag, remove tags, give a field a value (written, or the date or the last input), clear fields. */
+                        action: ({
+                            /** @description Adds this tag to the contact. */
+                            etiquette: string;
+                        } | {
+                            retirer_etiquettes: string[];
+                        } | {
+                            /** @description A field of the workspace. */
+                            champ: string;
+                            /** @description Its value, as text, matching the field type. */
+                            valeur: string;
+                        } | {
+                            /** @description A field of the workspace, not a JSON field. */
+                            champ: string;
+                            /**
+                             * @description maintenant: the date and time the contact reaches the step, in the workspace time zone; derniere_saisie: the last message the contact wrote (empty if none).
+                             * @enum {string}
+                             */
+                            remplir_avec: "maintenant" | "derniere_saisie";
+                        } | {
+                            vider_champs: string[];
+                        })[];
+                        /** @description The step played right after. */
+                        suite?: {
+                            [key: string]: unknown;
+                        };
+                    } | {
+                        /** @description Pauses the scenario, then plays suite. A wait of 24 hours or more (a date and business hours count as such) closes the WhatsApp window: only a template reaches the contact after it. Refused before the first send. */
+                        attente: {
+                            /** @description A whole number: 59 seconds at most in seconds, 30 days at most in all. */
+                            valeur: number;
+                            /** @enum {string} */
+                            unite: "seconds" | "minutes" | "hours" | "days";
+                        } | {
+                            /** @description A wall-clock date and time in the workspace time zone, YYYY-MM-DDTHH:MM, at most 30 days after the write (refused beyond: the engine wakes a contact after 30 days). Already past: nobody waits. */
+                            date: string;
+                        } | {
+                            /**
+                             * @description Until the next business hours of the workspace; no wait within them.
+                             * @constant
+                             */
+                            heures_ouvrees: true;
+                        };
+                        /** @description The step played when the wait ends. */
+                        suite?: {
+                            [key: string]: unknown;
+                        };
+                    } | {
+                        /** @description Sends the form within the 24-hour window and waits; the answers are saved as the form says. */
+                        formulaire: {
+                            /** @description A PUBLISHED WhatsApp form of the workspace (its Meta id, digits). */
+                            formulaire_id: string;
+                            /** @description The message text above the button. Absent: "Formulaire : <form name>". */
+                            texte?: string;
+                            /** @description The label of the button that opens the form. Absent: "Envoyer". */
+                            bouton?: string;
+                        };
+                        /** @description The contact sent the form back. Absent: a sent-back form also takes autre_reponse. */
+                        si_rempli?: {
+                            [key: string]: unknown;
+                        };
+                        /** @description The contact writes instead. */
+                        autre_reponse?: {
+                            [key: string]: unknown;
+                        };
+                    } | {
+                        /** @description Reads the JSON field and stores values in other fields. A missing path, or an empty or non-JSON source, EMPTIES the target field. */
+                        extraire: {
+                            /** @description A JSON field of the workspace, where an API call stores its answer. */
+                            source: string;
+                            lignes: {
+                                /** @description Keys and ranks: order.status, items[0].name, items[-1] (the last); empty: the whole JSON. */
+                                chemin: string;
+                                /** @description The field that receives the value. */
+                                champ: string;
+                                /**
+                                 * @description valeur (default): the value found; nombre: the number of items of the list found.
+                                 * @enum {string}
+                                 */
+                                prendre?: "valeur" | "nombre";
+                            }[];
+                        };
+                        /** @description The step played right after. */
+                        suite?: {
+                            [key: string]: unknown;
+                        };
+                    } | {
+                        /** @description Sends the email and goes on without waiting; a failure is logged and never stops the journey. Needs the email feature of the plan. */
+                        email: {
+                            /**
+                             * Format: uuid
+                             * @description A mailbox of the workspace (its id).
+                             */
+                            boite: string;
+                            /**
+                             * Format: uuid
+                             * @description An email template of the workspace (its id); its {{field}} variables take the contact's values.
+                             */
+                            modele: string;
+                            /** @description Distinct recipients: the first in To, the others in Bcc. An address that resolves to nothing is skipped. */
+                            destinataires: ({
+                                /** @description A written email address. */
+                                adresse: string;
+                            } | {
+                                /** @description A field of the contact holding an address, e.g. email; never name or wa_id. */
+                                champ: string;
+                            })[];
+                        };
+                        /** @description The step played right after. */
+                        suite?: {
+                            [key: string]: unknown;
+                        };
+                    } | {
+                        /** @description Runs the call and goes on without waiting; a failure empties the field. The variables the call declares from the contact record leave with it. */
+                        appel_api: {
+                            /**
+                             * Format: uuid
+                             * @description A call declared in the workspace's API connectors (its id): its address, method, variables and body live there.
+                             */
+                            appel_id: string;
+                            /** @description A field of the workspace where the answer is stored (a JSON field receives it whole). Absent: the call only sends. */
+                            champ?: string;
+                        };
+                        /** @description The step played right after. */
+                        suite?: {
+                            [key: string]: unknown;
+                        };
+                    } | {
+                        /** @description Transforms a value in a sandbox without network, in 200 ms at most; test_js_function tries it. */
+                        fonction_js: {
+                            /** @description The body of a function that receives the value read and returns the result (return is required). */
+                            code: string;
+                            /** @description The field read, or now for the date and time of the passage. */
+                            source: string;
+                            /** @description The field that receives the result; a failure empties it. */
+                            champ: string;
+                        };
+                        /** @description The step played right after. */
+                        suite?: {
+                            [key: string]: unknown;
+                        };
+                    } | {
+                        /** @description Groups of conditions tested top to bottom: the contact takes the FIRST true one, otherwise sinon. Plays at once, waits for nothing. */
+                        condition: {
+                            /** @description The name shown on its output. Absent: "Si réunie" for the first, "Famille N" otherwise. */
+                            nom?: string;
+                            /**
+                             * @description all (default): every condition is true; any: at least one is. With no condition, all is always true and any never.
+                             * @enum {string}
+                             */
+                            combiner?: "all" | "any";
+                            clauses: ({
+                                /** @description A field of the workspace, name, phone or bsuid, or a system field: systeme:dernier_message_recu, systeme:langue_detectee, systeme:pays. */
+                                champ: string;
+                                /** @description By field type, as in the console: text contains, not_contains, eq, not_empty, empty; number eq, neq, lt, lte, gt, gte, not_empty, empty; yes/no is_true, is_false; JSON not_empty, empty, contains; date and systeme:dernier_message_recu after, before, older_than, newer_than, not_empty, empty; systeme:langue_detectee is, is_not, not_empty, empty; systeme:pays is_one_of. */
+                                operateur: string;
+                                /** @description The value compared as written (a number for a number comparison); for before and after, now or YYYY-MM-DDTHH:MM in the workspace time zone; for a language, its two-letter code. Absent for empty, not_empty, is_true, is_false. */
+                                valeur?: string;
+                                /** @description systeme:pays only: two-letter country codes (FR), from the contact's number. */
+                                valeurs?: string[];
+                                /** @description older_than and newer_than only: 3650 days at most. */
+                                duree?: {
+                                    valeur: number;
+                                    /** @enum {string} */
+                                    unite: "minutes" | "hours" | "days";
+                                };
+                            } | {
+                                /**
+                                 * @description A field of the latest conversation analysis.
+                                 * @enum {string}
+                                 */
+                                analyse: "analyse_intention" | "analyse_sentiment" | "analyse_satisfaction" | "analyse_urgence" | "analyse_resolue" | "analyse_traitee_par" | "analyse_action" | "analyse_le";
+                                /** @description As the field allows: analyse_intention: in, empty, not_empty (valeur: codes separated by commas among demande_devis, sav, reclamation, information, prise_rdv, achat, suivi_commande, retour, autre); analyse_sentiment: in, empty, not_empty (valeur: codes separated by commas among positif, neutre, negatif); analyse_satisfaction: gte, lte, empty, not_empty (valeur: a score from 0 to 10); analyse_urgence: gte, lte, empty, not_empty (valeur: a score from 0 to 10); analyse_resolue: is_true, is_false, empty, not_empty; analyse_traitee_par: in, empty, not_empty (valeur: codes separated by commas among humain, automatise, mba); analyse_action: in, empty, not_empty (valeur: codes separated by commas among creer_devis, rappeler, relancer, escalader, aucune); analyse_le: newer_than_days, empty, not_empty (valeur: 1 to 3650 days). */
+                                operateur: string;
+                                /** @description Absent for empty, not_empty, is_true and is_false. */
+                                valeur?: string;
+                            } | {
+                                /** @description A tag, without surrounding spaces. */
+                                etiquette: string;
+                                /** @enum {string} */
+                                operateur: "has" | "not_has";
+                            } | {
+                                /** @enum {string} */
+                                jour: "is_weekday" | "is_weekend" | "is_one_of";
+                                /** @description With is_one_of only: 0 (Sunday) to 6 (Saturday), distinct. */
+                                jours?: number[];
+                            } | {
+                                /**
+                                 * @description The business hours of the workspace.
+                                 * @enum {string}
+                                 */
+                                heures_ouvrees: "within" | "outside";
+                            } | {
+                                /** @description HH:MM, in the workspace time zone. */
+                                heure: string;
+                                /** @enum {string} */
+                                operateur: "before" | "after";
+                            } | {
+                                /** @enum {string} */
+                                coordonnees: "has_phone" | "has_email" | "has_bsuid";
+                            })[];
+                            /** @description The step played when this group is the first true one. Absent: the scenario ends there. */
+                            suite?: {
+                                [key: string]: unknown;
+                            };
+                        }[];
+                        /** @description No group is true. Absent: the scenario ends there. */
+                        sinon?: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description Success. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        /** @description The scn_ code, usable wherever a scenario is designated. */
+                        code: string;
+                        nom: string;
+                        /**
+                         * @description Only api scenarios can be replaced or deleted through the API.
+                         * @enum {string}
+                         */
+                        origine: "console" | "api";
+                        /** @description The nod_ code of the entry step: POST /v1/sends targets it for a scenario that opens with a message. */
+                        entreeCode: string | null;
+                        /** @description The recipe, read back from what is published. */
+                        recette: {
+                            nom: string;
+                            entree: {
+                                [key: string]: unknown;
+                            };
+                        };
+                        /** @description Send it back in If-Match to replace the scenario. */
+                        empreinte: string;
+                        ouverture: ("whatsapp_template" | "whatsapp_session" | "rcs") | null;
+                    };
+                };
+            };
+            /** @description Error: invalid_body. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error: unauthorized. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error: plan_feature_unavailable. */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error: missing_scope, tenant_locked. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error: template_not_found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error: scenario_name_taken. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error: template_not_approved, unsendable_target, template_button_unknown, quick_reply_unwired, agent_unavailable, field_unknown, file_refused. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error: rate_limited, quota_exceeded. Wait for Retry-After (seconds) before retrying. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error: internal_error. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getScenario: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scenarioId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        /** @description The scn_ code, usable wherever a scenario is designated. */
+                        code: string;
+                        nom: string;
+                        /**
+                         * @description Only api scenarios can be replaced or deleted through the API.
+                         * @enum {string}
+                         */
+                        origine: "console" | "api";
+                        /** @description The nod_ code of the entry step: POST /v1/sends targets it for a scenario that opens with a message. */
+                        entreeCode: string | null;
+                        /** @description The recipe, read back from what is published. */
+                        recette: {
+                            nom: string;
+                            entree: {
+                                [key: string]: unknown;
+                            };
+                        };
+                        /** @description Send it back in If-Match to replace the scenario. */
+                        empreinte: string;
+                        ouverture: ("whatsapp_template" | "whatsapp_session" | "rcs") | null;
+                    };
+                };
+            };
+            /** @description Error: unauthorized. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error: plan_feature_unavailable. */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error: missing_scope, tenant_locked. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error: scenario_not_found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error: scenario_not_describable. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error: rate_limited, quota_exceeded. Wait for Retry-After (seconds) before retrying. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error: internal_error. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    replaceScenario: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scenarioId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Unique in the workspace, case-insensitive. */
+                    nom: string;
+                    entree: {
+                        template: {
+                            /** @description An APPROVED template of the workspace. */
+                            nom: string;
+                            /** @description Its language code, e.g. fr or en_US. */
+                            langue: string;
+                            /** @description Position ({{1}} is "1") to source. Absent: the field associations set in the console. */
+                            variables?: {
+                                [key: string]: {
+                                    champ: string;
+                                } | {
+                                    /** @description No line break, no tab, at most four spaces in a row (Meta refuses them at every send). */
+                                    texte: string;
+                                } | {
+                                    /** @enum {string} */
+                                    attribut: "name" | "phone";
+                                };
+                            };
+                        };
+                        /** @description One branch per QUICK_REPLY button of the template, named by its exact text; every quick reply needs one. */
+                        boutons?: {
+                            texte: string;
+                            /** @description Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition. */
+                            suite: {
+                                [key: string]: unknown;
+                            };
+                        }[];
+                        /** @description The contact writes instead of tapping a button. Only for a template with at least one button that carries a label, of any kind (a quick reply, a link, a phone number). */
+                        autre_reponse?: {
+                            [key: string]: unknown;
+                        };
+                        /** @description Meta could not deliver the template (failed status): the fallback step, e.g. a free message, an AI agent or { "humain": {} }. */
+                        si_echec?: {
+                            [key: string]: unknown;
+                        };
+                        /** @description The contact tapped a LINK (URL) button of the template: one branch per link button, named by its exact text, each optional. Only a link our redirection tracks wakes it (a template created in the console or through the API); a click does not reopen the 24-hour window. */
+                        si_clic?: {
+                            texte: string;
+                            /** @description Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition. */
+                            suite: {
+                                [key: string]: unknown;
+                            };
+                        }[];
+                    } | {
+                        message: {
+                            /** @description 4096 characters; 1024 with a file or quick replies. */
+                            texte: string;
+                            fichier?: {
+                                /** @description A public https address, read at each send: JPEG, PNG or GIF image, MP4 video, PDF. */
+                                url: string;
+                            };
+                        };
+                        /** @description Up to 3 quick replies, distinct, in the order the contact sees them. */
+                        reponses?: {
+                            texte: string;
+                            /** @description Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition. */
+                            suite: {
+                                [key: string]: unknown;
+                            };
+                        }[];
+                        /** @description With quick replies: the contact writes instead of tapping. */
+                        autre_reponse?: {
+                            [key: string]: unknown;
+                        };
+                        /** @description Without quick replies: the step played right after (the message does not wait). */
+                        suite?: {
+                            [key: string]: unknown;
+                        };
+                    } | {
+                        /** @description An active AI agent of the workspace; it holds the conversation and leaves it through one of its outputs. Without any output key, as before: its stop rules, the hand-over to a human and no reply end the scenario, no source, the cap and a failure go to the team. */
+                        agent: {
+                            /** Format: uuid */
+                            agent_id: string;
+                        };
+                        /** @description The stop rules followed, each once, with their step. Given (even empty), the outputs are wired as in the console: an output not given leads nowhere, the platform handles it (the team; for no reply, the workspace's responder; after the hand-over, the agent's own escalation). */
+                        sorties?: {
+                            /** @description The code of a stop rule of the agent (get_agent), never humain, sans_source, plafond or echec. */
+                            code: string;
+                            /** @description Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition. */
+                            suite: {
+                                [key: string]: unknown;
+                            };
+                        }[];
+                        /** @description With sorties: the agent handed over to a human. */
+                        si_humain?: {
+                            [key: string]: unknown;
+                        };
+                        /** @description With sorties: the contact stopped answering within the agent's delay. */
+                        sans_reponse?: {
+                            [key: string]: unknown;
+                        };
+                        /** @description With sorties: the agent found no source to answer. */
+                        sans_source?: {
+                            [key: string]: unknown;
+                        };
+                        /** @description With sorties: turns, tool calls or budget exhausted. */
+                        si_plafond?: {
+                            [key: string]: unknown;
+                        };
+                        /** @description With sorties: the model or a send failed. */
+                        si_echec?: {
+                            [key: string]: unknown;
+                        };
+                    } | {
+                        /** @description Hands the conversation to the team; it ends the scenario. */
+                        humain: Record<string, never>;
+                    } | {
+                        question: {
+                            /** @description The question sent to the contact, who answers it. */
+                            texte: string;
+                            /** @description A field of the workspace: the written answer is stored in it. */
+                            champ?: string;
+                            /** @description With a menu only: the label of the button that opens the list. */
+                            bouton?: string;
+                            /** @description With a menu and champ only: true stores the title of the chosen line in the field. */
+                            ranger_choix?: boolean;
+                            /** @description No answer after this delay (30 days at most): sans_reponse is played. Absent: the question waits with no end. */
+                            sans_reponse_apres?: {
+                                valeur: number;
+                                /** @enum {string} */
+                                unite: "minutes" | "hours" | "days";
+                            };
+                        };
+                        /** @description A WhatsApp list of up to 10 lines with distinct titles; every line needs its step. */
+                        menu?: {
+                            titre: string;
+                            description?: string;
+                            /** @description Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition. */
+                            suite: {
+                                [key: string]: unknown;
+                            };
+                        }[];
+                        /** @description With a menu: the contact writes instead of choosing a line. */
+                        autre_reponse?: {
+                            [key: string]: unknown;
+                        };
+                        /** @description Without a menu: the step played after the answer. */
+                        suite?: {
+                            [key: string]: unknown;
+                        };
+                        /** @description Required with sans_reponse_apres, refused without: the step played when the delay runs out (a reminder, the team). */
+                        sans_reponse?: {
+                            [key: string]: unknown;
+                        };
+                    } | {
+                        /** @description Operations played in order, never the contact's consent: add a tag, remove tags, give a field a value (written, or the date or the last input), clear fields. */
+                        action: ({
+                            /** @description Adds this tag to the contact. */
+                            etiquette: string;
+                        } | {
+                            retirer_etiquettes: string[];
+                        } | {
+                            /** @description A field of the workspace. */
+                            champ: string;
+                            /** @description Its value, as text, matching the field type. */
+                            valeur: string;
+                        } | {
+                            /** @description A field of the workspace, not a JSON field. */
+                            champ: string;
+                            /**
+                             * @description maintenant: the date and time the contact reaches the step, in the workspace time zone; derniere_saisie: the last message the contact wrote (empty if none).
+                             * @enum {string}
+                             */
+                            remplir_avec: "maintenant" | "derniere_saisie";
+                        } | {
+                            vider_champs: string[];
+                        })[];
+                        /** @description The step played right after. */
+                        suite?: {
+                            [key: string]: unknown;
+                        };
+                    } | {
+                        /** @description Pauses the scenario, then plays suite. A wait of 24 hours or more (a date and business hours count as such) closes the WhatsApp window: only a template reaches the contact after it. Refused before the first send. */
+                        attente: {
+                            /** @description A whole number: 59 seconds at most in seconds, 30 days at most in all. */
+                            valeur: number;
+                            /** @enum {string} */
+                            unite: "seconds" | "minutes" | "hours" | "days";
+                        } | {
+                            /** @description A wall-clock date and time in the workspace time zone, YYYY-MM-DDTHH:MM, at most 30 days after the write (refused beyond: the engine wakes a contact after 30 days). Already past: nobody waits. */
+                            date: string;
+                        } | {
+                            /**
+                             * @description Until the next business hours of the workspace; no wait within them.
+                             * @constant
+                             */
+                            heures_ouvrees: true;
+                        };
+                        /** @description The step played when the wait ends. */
+                        suite?: {
+                            [key: string]: unknown;
+                        };
+                    } | {
+                        /** @description Sends the form within the 24-hour window and waits; the answers are saved as the form says. */
+                        formulaire: {
+                            /** @description A PUBLISHED WhatsApp form of the workspace (its Meta id, digits). */
+                            formulaire_id: string;
+                            /** @description The message text above the button. Absent: "Formulaire : <form name>". */
+                            texte?: string;
+                            /** @description The label of the button that opens the form. Absent: "Envoyer". */
+                            bouton?: string;
+                        };
+                        /** @description The contact sent the form back. Absent: a sent-back form also takes autre_reponse. */
+                        si_rempli?: {
+                            [key: string]: unknown;
+                        };
+                        /** @description The contact writes instead. */
+                        autre_reponse?: {
+                            [key: string]: unknown;
+                        };
+                    } | {
+                        /** @description Reads the JSON field and stores values in other fields. A missing path, or an empty or non-JSON source, EMPTIES the target field. */
+                        extraire: {
+                            /** @description A JSON field of the workspace, where an API call stores its answer. */
+                            source: string;
+                            lignes: {
+                                /** @description Keys and ranks: order.status, items[0].name, items[-1] (the last); empty: the whole JSON. */
+                                chemin: string;
+                                /** @description The field that receives the value. */
+                                champ: string;
+                                /**
+                                 * @description valeur (default): the value found; nombre: the number of items of the list found.
+                                 * @enum {string}
+                                 */
+                                prendre?: "valeur" | "nombre";
+                            }[];
+                        };
+                        /** @description The step played right after. */
+                        suite?: {
+                            [key: string]: unknown;
+                        };
+                    } | {
+                        /** @description Sends the email and goes on without waiting; a failure is logged and never stops the journey. Needs the email feature of the plan. */
+                        email: {
+                            /**
+                             * Format: uuid
+                             * @description A mailbox of the workspace (its id).
+                             */
+                            boite: string;
+                            /**
+                             * Format: uuid
+                             * @description An email template of the workspace (its id); its {{field}} variables take the contact's values.
+                             */
+                            modele: string;
+                            /** @description Distinct recipients: the first in To, the others in Bcc. An address that resolves to nothing is skipped. */
+                            destinataires: ({
+                                /** @description A written email address. */
+                                adresse: string;
+                            } | {
+                                /** @description A field of the contact holding an address, e.g. email; never name or wa_id. */
+                                champ: string;
+                            })[];
+                        };
+                        /** @description The step played right after. */
+                        suite?: {
+                            [key: string]: unknown;
+                        };
+                    } | {
+                        /** @description Runs the call and goes on without waiting; a failure empties the field. The variables the call declares from the contact record leave with it. */
+                        appel_api: {
+                            /**
+                             * Format: uuid
+                             * @description A call declared in the workspace's API connectors (its id): its address, method, variables and body live there.
+                             */
+                            appel_id: string;
+                            /** @description A field of the workspace where the answer is stored (a JSON field receives it whole). Absent: the call only sends. */
+                            champ?: string;
+                        };
+                        /** @description The step played right after. */
+                        suite?: {
+                            [key: string]: unknown;
+                        };
+                    } | {
+                        /** @description Transforms a value in a sandbox without network, in 200 ms at most; test_js_function tries it. */
+                        fonction_js: {
+                            /** @description The body of a function that receives the value read and returns the result (return is required). */
+                            code: string;
+                            /** @description The field read, or now for the date and time of the passage. */
+                            source: string;
+                            /** @description The field that receives the result; a failure empties it. */
+                            champ: string;
+                        };
+                        /** @description The step played right after. */
+                        suite?: {
+                            [key: string]: unknown;
+                        };
+                    } | {
+                        /** @description Groups of conditions tested top to bottom: the contact takes the FIRST true one, otherwise sinon. Plays at once, waits for nothing. */
+                        condition: {
+                            /** @description The name shown on its output. Absent: "Si réunie" for the first, "Famille N" otherwise. */
+                            nom?: string;
+                            /**
+                             * @description all (default): every condition is true; any: at least one is. With no condition, all is always true and any never.
+                             * @enum {string}
+                             */
+                            combiner?: "all" | "any";
+                            clauses: ({
+                                /** @description A field of the workspace, name, phone or bsuid, or a system field: systeme:dernier_message_recu, systeme:langue_detectee, systeme:pays. */
+                                champ: string;
+                                /** @description By field type, as in the console: text contains, not_contains, eq, not_empty, empty; number eq, neq, lt, lte, gt, gte, not_empty, empty; yes/no is_true, is_false; JSON not_empty, empty, contains; date and systeme:dernier_message_recu after, before, older_than, newer_than, not_empty, empty; systeme:langue_detectee is, is_not, not_empty, empty; systeme:pays is_one_of. */
+                                operateur: string;
+                                /** @description The value compared as written (a number for a number comparison); for before and after, now or YYYY-MM-DDTHH:MM in the workspace time zone; for a language, its two-letter code. Absent for empty, not_empty, is_true, is_false. */
+                                valeur?: string;
+                                /** @description systeme:pays only: two-letter country codes (FR), from the contact's number. */
+                                valeurs?: string[];
+                                /** @description older_than and newer_than only: 3650 days at most. */
+                                duree?: {
+                                    valeur: number;
+                                    /** @enum {string} */
+                                    unite: "minutes" | "hours" | "days";
+                                };
+                            } | {
+                                /**
+                                 * @description A field of the latest conversation analysis.
+                                 * @enum {string}
+                                 */
+                                analyse: "analyse_intention" | "analyse_sentiment" | "analyse_satisfaction" | "analyse_urgence" | "analyse_resolue" | "analyse_traitee_par" | "analyse_action" | "analyse_le";
+                                /** @description As the field allows: analyse_intention: in, empty, not_empty (valeur: codes separated by commas among demande_devis, sav, reclamation, information, prise_rdv, achat, suivi_commande, retour, autre); analyse_sentiment: in, empty, not_empty (valeur: codes separated by commas among positif, neutre, negatif); analyse_satisfaction: gte, lte, empty, not_empty (valeur: a score from 0 to 10); analyse_urgence: gte, lte, empty, not_empty (valeur: a score from 0 to 10); analyse_resolue: is_true, is_false, empty, not_empty; analyse_traitee_par: in, empty, not_empty (valeur: codes separated by commas among humain, automatise, mba); analyse_action: in, empty, not_empty (valeur: codes separated by commas among creer_devis, rappeler, relancer, escalader, aucune); analyse_le: newer_than_days, empty, not_empty (valeur: 1 to 3650 days). */
+                                operateur: string;
+                                /** @description Absent for empty, not_empty, is_true and is_false. */
+                                valeur?: string;
+                            } | {
+                                /** @description A tag, without surrounding spaces. */
+                                etiquette: string;
+                                /** @enum {string} */
+                                operateur: "has" | "not_has";
+                            } | {
+                                /** @enum {string} */
+                                jour: "is_weekday" | "is_weekend" | "is_one_of";
+                                /** @description With is_one_of only: 0 (Sunday) to 6 (Saturday), distinct. */
+                                jours?: number[];
+                            } | {
+                                /**
+                                 * @description The business hours of the workspace.
+                                 * @enum {string}
+                                 */
+                                heures_ouvrees: "within" | "outside";
+                            } | {
+                                /** @description HH:MM, in the workspace time zone. */
+                                heure: string;
+                                /** @enum {string} */
+                                operateur: "before" | "after";
+                            } | {
+                                /** @enum {string} */
+                                coordonnees: "has_phone" | "has_email" | "has_bsuid";
+                            })[];
+                            /** @description The step played when this group is the first true one. Absent: the scenario ends there. */
+                            suite?: {
+                                [key: string]: unknown;
+                            };
+                        }[];
+                        /** @description No group is true. Absent: the scenario ends there. */
+                        sinon?: {
+                            [key: string]: unknown;
+                        };
+                    };
+                    /** @description The fingerprint read by GET, if not sent in If-Match. */
+                    empreinte?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Success. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        /** @description The scn_ code, usable wherever a scenario is designated. */
+                        code: string;
+                        nom: string;
+                        /**
+                         * @description Only api scenarios can be replaced or deleted through the API.
+                         * @enum {string}
+                         */
+                        origine: "console" | "api";
+                        /** @description The nod_ code of the entry step: POST /v1/sends targets it for a scenario that opens with a message. */
+                        entreeCode: string | null;
+                        /** @description The recipe, read back from what is published. */
+                        recette: {
+                            nom: string;
+                            entree: {
+                                [key: string]: unknown;
+                            };
+                        };
+                        /** @description Send it back in If-Match to replace the scenario. */
+                        empreinte: string;
+                        ouverture: ("whatsapp_template" | "whatsapp_session" | "rcs") | null;
+                    };
+                };
+            };
+            /** @description Error: invalid_body. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error: unauthorized. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error: plan_feature_unavailable. */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error: missing_scope, tenant_locked. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error: template_not_found, scenario_not_found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error: scenario_name_taken, scenario_managed_in_console, scenario_changed, scenario_not_describable. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error: template_not_approved, unsendable_target, template_button_unknown, quick_reply_unwired, agent_unavailable, field_unknown, file_refused. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error: precondition_required. */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error: rate_limited, quota_exceeded. Wait for Retry-After (seconds) before retrying. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error: internal_error. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteScenario: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scenarioId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        /** @constant */
+                        supprime: true;
+                    };
+                };
+            };
+            /** @description Error: unauthorized. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error: plan_feature_unavailable. */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error: missing_scope, tenant_locked. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error: scenario_not_found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error: scenario_managed_in_console, scenario_in_use. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4755,76 +6098,6 @@ export interface operations {
             };
             /** @description Error: webhook_not_found. */
             404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Error: rate_limited, quota_exceeded. Wait for Retry-After (seconds) before retrying. */
-            429: {
-                headers: {
-                    /** @description Seconds to wait. */
-                    "Retry-After"?: number;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Error: internal_error. */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
-    listScenarios: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Success. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        scenarios: {
-                            code: string | null;
-                            name: string;
-                            opening: ("whatsapp_template" | "whatsapp_session" | "rcs") | null;
-                            openingTemplate: {
-                                name: string;
-                                language: string;
-                            } | null;
-                            entryNode: string | null;
-                            publishedAt: string | null;
-                        }[];
-                    };
-                };
-            };
-            /** @description Error: unauthorized. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Error: missing_scope, tenant_locked. */
-            403: {
                 headers: {
                     [name: string]: unknown;
                 };

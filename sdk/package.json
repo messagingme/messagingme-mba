@@ -1,6 +1,6 @@
 {
   "name": "@messagingme/sdk",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "description": "TypeScript client for the Messaging Me API: typed calls, typed errors, webhook signature verification.",
   "license": "MIT",
   "type": "module",
