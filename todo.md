@@ -1,5 +1,18 @@
 # todo.md : backlog
 
+## 🟡 CSM virtuel, lot I (B10, livraison 9g) : ce qui reste de la relecture (2026-12-03)
+
+Aucun rouge ; six jaunes sont corrigés avant l'intégration. Reste : - **La durée relue d'un modèle que sa liste ne porte
+pas se dit par le défaut** (`get_template_status`, `dureeRelue`, `src/mcp/outils-modeles.ts`) : une liste relue sans
+`message_send_ttl_seconds` (l'erreur 100 de `MetaTemplateClient.list`, jamais vue) et celle d'un compte 360dialog n'en
+portent aucune, et l'outil, comme l'éditeur de la console, y dit le défaut de la catégorie. Chez 360dialog, ce n'est pas
+faute de la recevoir : mesuré par le relecteur de la 9g, `Template360dialogClient.list`
+(`src/meta/templates-360dialog.ts`, vers la ligne 108) la jette même quand 360dialog la renvoie (le résumé se construit
+sans elle, par `resumeDuModele`). Correctif : la passer au résumé chez 360dialog, et marquer le résumé dont la durée n'a
+pas été lue (la liste relue sans le champ), pour qu'il rende `null` plutôt qu'un défaut. ⚠️ La duplication des modèles
+(`src/ops/duplication/meta.ts`) lit aussi `ttlSecondes` : la porter chez 360dialog change ce qu'une duplication recopie,
+à relire avec elle.
+
 ## 🟡 Groupes de l'Inbox, lot 4 (visibilité par rôle) : ce qui reste de la relecture (2026-12-03, rouge corrigé)
 
 Le rouge (un identifiant de conversation sans tirets ou entre accolades contournait l'étape de visibilité) et quatre

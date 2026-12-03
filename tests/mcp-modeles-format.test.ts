@@ -25,8 +25,8 @@ import { aucuneCampagneActive } from './routes-inertes';
  *  3. Ce qui partait chez Meta ne change pas : les corps soumis par un appel d'avant sont ceux d'avant, à l'octet (relevés
  *     sur le code d'avant la livraison, et vérifiés sur les deux).
  *  4. La relecture (aucun rouge, cinq jaunes) : le caractère requis comparé forme par forme, une adresse annoncée sans format
- *     `uri`, la phrase d'un utility écrite `-1` dans le format de Meta, une correction qui ne dit que ce qui part, et le
- *     changement de catégorie.
+ *     `uri`, la phrase d'un utility écrite `-1` dans le format de Meta, une correction qui dit ce qui part (et, depuis sa
+ *     mesure du 2026-12-03, ce que Meta en fait : B10, livraison 9g), et le changement de catégorie.
  */
 const T = 'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d';
 const MOI = { userId: 'u1', autorisationId: 'aut-1' };
@@ -303,17 +303,23 @@ describe('🔴 la durée de validité : la règle et la phrase de la route de la
   });
 
   /*
-   * CE QU'AUCUNE MESURE N'A ÉTABLI CHEZ META NE S'ÉCRIT PAS (relecture de la 9a) : une correction sans durée n'en envoie
-   * aucune ; ce que Meta fait alors de celle du modèle n'a pas été mesuré (l'essai réel de la 9a le mesure). La description
-   * dit ce qui part, rien de plus.
+   * CE QUE LA MESURE A ÉTABLI S'ÉCRIT, DATÉ (B10, livraison 9g). La relecture de la 9a avait retiré « la correction garde
+   * la durée du modèle » tant que personne ne l'avait mesuré ; l'essai réel 327 l'a mesuré le 2026-12-03 sur la SANDBOX (un
+   * modèle utility à une heure, corrigé par `update_template` sans durée, relu « 1 heure » pendant la validation comme
+   * après). Les deux descriptions disent ce qui part (aucune durée) ET ce que Meta en fait, avec la date de la mesure et
+   * ce qu'elle a mesuré, un modèle UTILITY, sans la généraliser (relecture de la 9g) ; celle de l'outil dit où la relire.
+   * Le changement de catégorie n'est pas mesuré : sa consigne reste (le test suivant).
    */
-  it('🔴 la description d’une correction dit qu’aucune durée ne part sans elle, et rien de ce que Meta en ferait', () => {
+  it('🔴 la description d’une correction dit qu’aucune durée ne part sans elle, et que Meta garde celle du modèle (mesuré le 2026-12-03 sur un utility)', () => {
     const correction = outil('update_template');
     const duree = correction.entree.properties.template?.properties?.message_send_ttl_seconds?.description ?? '';
     for (const texte of [correction.description, duree]) {
-      expect(texte).not.toMatch(/keeps? (its|the) (current )?period/i);
-      expect(texte).toMatch(/no period is sent with the edit/);
+      expect(texte).toMatch(/no period is sent with the edit, and Meta keeps the template's \(measured on 2026-12-03 on a UTILITY template\)/);
     }
+    expect(correction.description).toMatch(/Meta keeps the template's \(measured on 2026-12-03 on a UTILITY template\), which get_template_status reads/);
+    // La création n'a pas de durée à garder : sa description ne parle que du défaut de Meta.
+    const creation = outil('create_template').entree.properties.template?.properties?.message_send_ttl_seconds?.description ?? '';
+    expect(creation).toMatch(/Omitted or null: none is sent, and Meta applies its default\.$/);
   });
 
   /*

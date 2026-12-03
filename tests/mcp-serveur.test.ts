@@ -1527,10 +1527,11 @@ describe('serveur MCP : les modèles (lot 13, domaine 3)', () => {
     expect(m.oublis).toEqual(['t1']);
   });
 
-  it('get_template_status rend chaque langue et le motif d’un refus ; list_templates la liste en minuscules', async () => {
+  it('get_template_status rend chaque langue, le motif d’un refus et sa durée de validité ; list_templates la liste en minuscules', async () => {
     const m = modeles(
       { data: [{ name: 'commande_prete', language: 'fr', status: 'REJECTED', category: 'UTILITY', rejected_reason: 'INVALID_FORMAT' }] },
-      [{ id: '1', name: 'commande_prete', language: 'fr', status: 'APPROVED', category: 'UTILITY', body: 'x', headerFormat: null, isCarousel: false, editable: true }],
+      // La liste dit ce que dit le statut (relecture de la 9g) : en retard sur lui, elle ne dirait pas de durée.
+      [{ id: '1', name: 'commande_prete', language: 'fr', status: 'REJECTED', category: 'UTILITY', body: 'x', headerFormat: null, isCarousel: false, editable: true, ttlSecondes: 3_600 }],
     );
     // Le rattachement des variables (B10, livraison 7e-2) : la MÊME lecture que l'écran Modèles, langue par langue.
     const indicesLus: string[] = [];
@@ -1546,16 +1547,18 @@ describe('serveur MCP : les modèles (lot 13, domaine 3)', () => {
     };
     const { server } = app({ offres: base, modeles: m.modeles });
     const statut = contenu(await server.inject({ method: 'POST', url: '/mcp', ...auth(CLE_LECTURE), payload: appeler('get_template_status', { name: 'commande_prete' }) }));
+    // La durée de validité (B10, livraison 9g) : celle de la liste de list_templates, sous le nom de create_template.
     expect(JSON.parse(statut.texte)).toEqual({
       name: 'commande_prete',
       languages: [{
         language: 'fr', status: 'rejected', category: 'utility', rejectedReason: 'INVALID_FORMAT',
         paramHints: [{ position: 1, source: { type: 'field', key: 'prenom' } }],
+        message_send_ttl_seconds: 3_600, message_send_ttl_default: false,
       }],
     });
     expect(indicesLus).toEqual(['t1:commande_prete:fr']);
     const liste = contenu(await server.inject({ method: 'POST', url: '/mcp', ...auth(CLE_LECTURE), payload: appeler('list_templates') }));
-    expect(JSON.parse(liste.texte)).toEqual({ templates: [{ name: 'commande_prete', language: 'fr', category: 'utility', status: 'approved' }], tronque: false, prix_meta: null });
+    expect(JSON.parse(liste.texte)).toEqual({ templates: [{ name: 'commande_prete', language: 'fr', category: 'utility', status: 'rejected' }], tronque: false, prix_meta: null });
     await server.close();
   });
 

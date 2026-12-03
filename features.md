@@ -6765,6 +6765,18 @@ chemin pour elle. Chacun devient un outil, qui appelle la fonction du bouton de 
   celle de la nouvelle catégorie, dont le défaut efface l'ancienne. Ce qu'un modèle envoyait à Meta avant ne change pas.
   Restent à l'écran Modèles, par décision : les sources par défaut des variables (Claude donne les valeurs à chaque
   envoi, par une campagne ou un scénario) et le document d'un en-tête pris dans un champ de la fiche.
+- **Claude relit la durée de validité qu'il règle** (2026-12-03, toutes les offres ; lot 1 du CSM virtuel, B10,
+  livraison 9g) : `get_template_status` rend, langue par langue, la durée de validité du modèle
+  (`message_send_ttl_seconds`, en secondes, -1 pour les 30 jours d'un utility), lue dans la liste des modèles de Meta
+  et dite comme l'éditeur de l'écran Modèles la montre : sans durée réglée, c'est le défaut de la catégorie (30 jours),
+  dit comme tel. Claude vérifie ce qu'il a réglé, et voit qu'un reclassement de Meta l'a remplacée par le défaut. Quand
+  cette liste n'a pas encore vu un changement que Meta montre déjà (un modèle approuvé, une catégorie changée, une
+  langue ajoutée), l'outil ne dit pas de durée plutôt qu'une durée périmée, et la liste se relit à l'appel suivant, ce
+  qui évite aussi à un scénario de Claude de refuser une minute durant un modèle que l'outil dit déjà approuvé. La
+  lecture de la durée n'attend pas plus de trois secondes : au-delà, le statut se rend sans elle. Une correction sans
+  durée n'en envoie aucune, et Meta garde celle du modèle (mesuré le 2026-12-03 sur un modèle utility réglé à une
+  heure, corrigé par Claude sans durée : il la garde pendant la validation comme après) ; à un changement de catégorie,
+  l'outil dit toujours à Claude de donner la durée de la nouvelle catégorie.
 - **Le blocage d'un contact** (`block_contact`) : comme la fiche, plus rien ne lui part et aucun robot ne prend sa
   conversation, ses messages restent enregistrés. `get_contact` et `search_contacts` disent s'il est bloqué : c'est là
   que Claude le retrouve pour le débloquer.

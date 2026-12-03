@@ -479,7 +479,9 @@ export const ADRESSES: Readonly<Record<string, Decision>> = {
   'PATCH /settings/business-hours': outil('set_business_hours'),
 
   // Les modèles WhatsApp (templates)
-  'GET /templates': outil('list_templates'),
+  // La durée de validité de chaque langue, que la liste porte (`ttlSecondes`) : get_template_status la rend, lue dans la
+  // même liste que list_templates, comme l'éditeur la montre (B10, livraison 9g).
+  'GET /templates': outil('list_templates', 'get_template_status'),
   'POST /templates': outil('create_template'),
   // Le rattachement des variables (B10, livraison 7e-2) : get_template_status le rend, langue par langue.
   'GET /templates/:templateName/param-hints': outil('get_template_status'),

@@ -1,11 +1,12 @@
 import { ficheOutilMcp } from '../../web/lib/partage/catalogue-mcp';
 import { META_TEMPLATE_LANGUAGES } from '../../web/lib/partage/langues-modeles';
+import { DUREE_PAR_DEFAUT, dureeAffichee } from '../../web/lib/partage/duree-validite';
 import type { AnnotationsMcp, DepsMcp, OutilMcp, PersonneMcp, ProprieteEntree } from './outils';
 import { RefusOutil, entierBorne, familleDuRefus, refusDuCoeur, refusDuPlafond, valeurOuRefus } from './saisie';
 import { journaliser } from '../lib/journal';
 import { messageDeForme } from '../api/forme';
 import { BORNES_DUREE, BORNES_MODELE, MOTIF_NOM_MODELE, schemaModeleMeta, versModeleConsole } from '../api/modele-meta';
-import { creerModeleDepuisMeta, estNomDeModele, refusDeMeta, statutsDuModele, type DepsCreationModele } from '../api/creer-modele';
+import { creerModeleDepuisMeta, estNomDeModele, refusDeMeta, statutsDuModele, type DepsCreationModele, type StatutLangue } from '../api/creer-modele';
 import { modifierUnModele, supprimerUnModele, type RefusGestionModele } from '../templates/gestion';
 import { codeDuLienTrace } from '../links/rewrite';
 import type { TemplateSummary } from '../meta/templates';
@@ -63,6 +64,72 @@ async function oublierLaListe(deps: DepsMcp, tenantId: string): Promise<void> {
     await deps.modeles.oublier(tenantId);
   } catch (err) {
     journaliser('warn', 'mcp_modeles_liste_non_oubliee', { tenantId, erreur: err instanceof Error ? err.message : String(err) });
+  }
+}
+
+/** La durée de validité d'une langue, telle que `get_template_status` la rend, sous le nom de `create_template`. */
+interface DureeRelue { message_send_ttl_seconds: number | null; message_send_ttl_default: boolean | null }
+
+/** La durée qu'on ne dit pas : une liste illisible, trop lente, ou en retard sur Meta pour cette langue. */
+const DUREE_INCONNUE: DureeRelue = { message_send_ttl_seconds: null, message_send_ttl_default: null };
+
+/**
+ * L'attente de la liste pour la durée (relecture de la 9g) : sur un cache froid, toujours juste après une création, une
+ * correction ou une suppression, `lister` lit jusqu'à 20 pages chez Meta en série (+6 s mesurés). Passé ce délai, la
+ * durée vaut `null` et le journal le dit ; la lecture en vol continue et remplit le cache pour l'appel suivant.
+ */
+export const ATTENTE_DUREE_MS = 3_000;
+
+/**
+ * 🔴 LA DURÉE DE VALIDITÉ RELUE (B10, livraison 9g) : Claude la règle par `create_template` et `update_template`, et la
+ * relit ici, langue par langue. Elle vient de la liste des modèles de l'espace (`lister`, la MÊME que `list_templates`,
+ * lue par `MetaTemplateClient.list`), et se dit comme l'éditeur de l'écran Modèles la montre (`dureeAffichee`) : absente
+ * chez Meta (jamais réglée, ou effacée par un reclassement), c'est le défaut de la catégorie, dit comme tel
+ * (`message_send_ttl_default`, vrai aussi quand Meta rend ce défaut, ou une durée que la catégorie refuse, que l'éditeur
+ * montre par le défaut). Une catégorie dont l'éditeur ne règle pas la durée (l'authentification) rend celle de Meta, ou
+ * `null` et le défaut. Appelée sur une langue que la liste dit comme le statut (`listeEnRetard`), sa catégorie est la
+ * même que celle de Meta.
+ */
+function dureeRelue(resume: TemplateSummary): DureeRelue {
+  const categorie = resume.category.toUpperCase();
+  if (categorie !== 'UTILITY' && categorie !== 'MARKETING') {
+    return { message_send_ttl_seconds: resume.ttlSecondes ?? null, message_send_ttl_default: resume.ttlSecondes === undefined };
+  }
+  const secondes = dureeAffichee(categorie, resume.ttlSecondes);
+  return { message_send_ttl_seconds: secondes, message_send_ttl_default: secondes === DUREE_PAR_DEFAUT[categorie] };
+}
+
+/**
+ * 🔴 LA LISTE EN RETARD SUR META (relecture de la 9g) : la liste est en cache une minute, le statut vient d'être lu chez
+ * Meta. Une langue que la liste ne montre pas, ou qu'elle dit sous un autre statut ou une autre catégorie, prouve qu'elle
+ * a changé depuis : sa durée y serait celle d'avant (une catégorie lue à l'instant avec la durée d'une liste en retard
+ * fabriquait un défaut jamais lu), et les outils de scénario, qui lisent le MÊME cache, refuseraient un modèle approuvé
+ * entre-temps (`template_not_approved`, jusqu'à une minute). La durée de la langue vaut alors `null`, et la liste
+ * s'oublie, pour que le prochain lecteur la relise. Un statut sans catégorie ne compare que le statut.
+ */
+function listeEnRetard(resume: TemplateSummary | undefined, l: StatutLangue): boolean {
+  if (resume === undefined) return true;
+  return resume.status.toLowerCase() !== l.status || (l.category !== null && resume.category.toLowerCase() !== l.category);
+}
+
+/**
+ * La liste des modèles, pour la durée seule, attendue au plus `attenteMs` : illisible ou trop lente, le statut se rend
+ * quand même (la durée vaut alors `null`), et le journal le dit. Lue APRÈS le statut, qu'un refus (aucun compte, modèle
+ * inconnu) arrête sans la lire. `Promise.race` garde sa rejection tardive : elle n'est jamais « non traitée ».
+ */
+async function listePourLaDuree(deps: DepsMcp, tenantId: string, attenteMs = ATTENTE_DUREE_MS): Promise<TemplateSummary[] | null> {
+  let minuteur: ReturnType<typeof setTimeout> | undefined;
+  const delai = new Promise<'delai'>((r) => { minuteur = setTimeout(() => r('delai'), attenteMs); });
+  try {
+    const lue = await Promise.race([deps.modeles.lister(tenantId), delai]);
+    if (lue !== 'delai') return lue;
+    journaliser('warn', 'mcp_modeles_duree_illisible', { tenantId, erreur: `liste des modèles non lue en ${attenteMs} ms` });
+    return null;
+  } catch (err) {
+    journaliser('warn', 'mcp_modeles_duree_illisible', { tenantId, erreur: err instanceof Error ? err.message : String(err) });
+    return null;
+  } finally {
+    clearTimeout(minuteur);
   }
 }
 
@@ -294,13 +361,16 @@ function modeleAnnonce(correction: boolean): ProprieteEntree {
       },
       message_send_ttl_seconds: {
         type: ['integer', 'null'], minimum: BORNES_DUREE.min, maximum: BORNES_DUREE.max,
-        // Une correction sans durée n'en envoie aucune ; ce que Meta fait alors de la durée du modèle n'a pas été mesuré
-        // (relecture de la 9a) : la description ne le dit donc pas, elle dit ce qui part.
+        // Une correction sans durée n'en envoie aucune, et Meta garde celle du modèle : MESURÉ à l'essai réel 327
+        // (2026-12-03, la SANDBOX : un modèle utility à une heure, corrigé sans durée, relu « 1 heure » pendant la
+        // validation comme après). La relecture de la 9a avait retiré l'affirmation tant qu'elle n'était pas mesurée ;
+        // elle revient datée, et bornée à ce qui a été mesuré, un modèle UTILITY (B10, livraison 9g et sa relecture). Le
+        // changement de catégorie, lui, n'est pas mesuré : sa consigne reste.
         description: `The validity period in seconds: past it, WhatsApp abandons a message it could not deliver. ${DUREE_REGLES} `
           + (correction
-            ? 'Omitted or null: no period is sent with the edit. To set the default, send it '
-              + `(-1 for UTILITY, ${BORNES_DUREE.max} for MARKETING); a category change sends no period by itself, so give `
-              + 'the one of the new category (its default clears the old one).'
+            ? 'Omitted or null: no period is sent with the edit, and Meta keeps the template\'s (measured on 2026-12-03 on '
+              + `a UTILITY template). To set the default, send it (-1 for UTILITY, ${BORNES_DUREE.max} for MARKETING); a `
+              + 'category change sends no period by itself, so give the one of the new category (its default clears the old one).'
             : 'Omitted or null: none is sent, and Meta applies its default.'),
       },
     },
@@ -371,7 +441,14 @@ export const OUTILS_MODELES: OutilMcp[] = [
       + 'campaign or a scenario sends it, as the console Templates page sets it: { position, source }, the source being a '
       + 'contact field ({ type: "field", key }), a contact attribute ({ type: "attribute", key: "name", "phone"... }), the '
       + 'current date ({ type: "now" }) or a fixed text ({ type: "literal", value }); empty when nothing is set. Position 0 '
-      + 'is not a variable: it is the document of a Document header taken from a contact field.',
+      + 'is not a variable: it is the document of a Document header taken from a contact field. And each language gives '
+      + 'message_send_ttl_seconds, its validity period in seconds as create_template and update_template take it, read '
+      + 'from Meta\'s template list, the one of list_templates, as the console Templates editor shows it: without a period '
+      + `at Meta, the default of the category, ${DUREE_PAR_DEFAUT.UTILITY} (30 days) for UTILITY or `
+      + `${DUREE_PAR_DEFAUT.MARKETING} (30 days) for MARKETING. message_send_ttl_default says whether it is that default. `
+      + 'For another category: the period Meta gives, or null without one (message_send_ttl_default true). Both are null '
+      + 'when that list is behind what Meta has just returned for the language (missing from it, or another status or '
+      + `category; the next call reads it again), or does not answer within ${ATTENTE_DUREE_MS / 1000} seconds.`,
     annotations: lecture('Read a template status'),
     entree: {
       type: 'object',
@@ -389,7 +466,22 @@ export const OUTILS_MODELES: OutilMcp[] = [
       if ('refus' in r) throw refusDuCoeur(r.refus);
       // Le rattachement des variables (B10, livraison 7e-2) : la MÊME lecture que l'écran Modèles (`GET .../param-hints`).
       const indices = deps.modeles.modeles.indices;
-      return { ...r, languages: await Promise.all(r.languages.map(async (l) => ({ ...l, paramHints: await indices.get(tenantId, r.name, l.language) }))) };
+      // La durée de validité (B10, livraison 9g) : la liste de `list_templates`, lue une fois pour toutes les langues, EN
+      // MÊME TEMPS que leurs sources, et attendue au plus `ATTENTE_DUREE_MS` (relecture de la 9g).
+      const [liste, avecSources] = await Promise.all([
+        listePourLaDuree(deps, tenantId),
+        Promise.all(r.languages.map(async (l) => ({ ...l, paramHints: await indices.get(tenantId, r.name, l.language) }))),
+      ]);
+      let enRetard = false;
+      const languages = avecSources.map((l) => {
+        const resume = liste?.find((t) => t.name === r.name && t.language === l.language);
+        const retard = liste !== null && listeEnRetard(resume, l);
+        if (retard) enRetard = true;
+        return { ...l, ...(resume === undefined || retard ? DUREE_INCONNUE : dureeRelue(resume)) };
+      });
+      // La liste dit autre chose que Meta à l'instant : elle s'oublie, et le prochain lecteur la relit (relecture de la 9g).
+      if (enRetard) await oublierLaListe(deps, tenantId);
+      return { ...r, languages };
     },
   },
   {
@@ -501,6 +593,7 @@ export const OUTILS_MODELES: OutilMcp[] = [
       + 'once in 24 hours and 10 times in 30 days, and its category cannot change; a REJECTED or PAUSED one without limit. The '
       + 'template goes back to review (pending), which get_template_status follows. Refused while an active campaign uses '
       + 'it. message_send_ttl_seconds follows the rules of create_template; omitted, no period is sent with the edit, and '
+      + 'Meta keeps the template\'s (measured on 2026-12-03 on a UTILITY template), which get_template_status reads; '
       + 'setting the default means sending it (-1 for UTILITY, 2592000 for MARKETING). A category change (a REJECTED or '
       + 'PAUSED template) sends no period by itself: give the one of the new category, its default to clear the old one. '
       + LOURDE,

@@ -247,7 +247,7 @@ Les outils marqués « connexion OAuth requise » agissent au nom d’une person
 | Outil | Droit | Ce qu’il fait |
 | --- | --- | --- |
 | list_templates | mcp:read | Les modèles WhatsApp de l’espace, avec leur langue, leur catégorie et leur statut chez Meta. |
-| get_template_status | mcp:read | Le statut d’un modèle chez Meta, langue par langue, avec le motif d’un refus. |
+| get_template_status | mcp:read | Le statut d’un modèle chez Meta, langue par langue, avec le motif d’un refus et la durée de validité de chaque langue. |
 | create_template | mcp:write connexion OAuth requise | Créer un modèle au format de Meta, sa durée de validité comprise, et le soumettre à sa validation ; une image d’en-tête se donne par son adresse. |
 | update_template | mcp:write connexion OAuth requise | Corriger une langue d’un modèle, au format de Meta, sa durée de validité comprise, qui repart en validation ; un en-tête média ne se corrige pas. |
 | delete_template | mcp:write connexion OAuth requise | Supprimer un modèle, toutes ses langues ; refusé tant qu’une campagne active l’utilise. |

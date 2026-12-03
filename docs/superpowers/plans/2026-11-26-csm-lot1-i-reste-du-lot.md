@@ -1566,6 +1566,82 @@ reprise d'une campagne de la console à chaîne de repli, qui ne dit pas ses ét
 du scénario, que la page ne dit pas ; et une campagne de scénario dont le scénario est supprimé, qui part ensuite en
 campagne de modèle au nom vide.
 
+Pour 9g (2026-12-03) : Claude relit la durée de validité qu'il règle, le point du backlog laissé par la relecture de la
+9a ; rien au oui (une lecture étendue, deux descriptions). (1) `get_template_status` rend, langue par langue,
+`message_send_ttl_seconds` (le nom que `create_template` et `update_template` prennent, en secondes, -1 pour les 30
+jours d'un utility) et `message_send_ttl_default` (vrai quand c'est le défaut de la catégorie). La durée vient de la
+liste des modèles de l'espace (`lister`, la MÊME que `list_templates`, lue chez Meta par `MetaTemplateClient.list`, qui
+la portait déjà dans `ttlSecondes` ; en cache une minute), lue APRÈS le statut (un refus, modèle inconnu, langue absente
+ou aucun compte, ne la lit pas), une fois pour toutes les langues, dans l'espace du jeton, en même temps que les sources
+de leurs variables, et attendue au plus trois secondes (`ATTENTE_DUREE_MS`) ; elle se dit comme l'éditeur de l'écran
+Modèles la montre, par la même fonction (`dureeAffichee`, `web/lib/partage/duree-validite.ts`) : absente chez Meta
+(jamais réglée, ou effacée par un reclassement), c'est le défaut de la catégorie, dit comme tel ; les 30 jours d'un
+utility écrits 2 592 000 se ramènent à -1, et une durée que la catégorie refuse se dit par le défaut. Une catégorie dont
+l'éditeur ne règle pas la durée (l'authentification) rend celle de Meta, ou `null` avec le défaut vrai. La liste ne dit
+la durée d'une langue que si elle la dit comme le statut que Meta vient de rendre (`listeEnRetard`) : une langue qu'elle
+ne montre pas, ou qu'elle dit sous un autre statut ou une autre catégorie (un statut sans catégorie ne compare que le
+statut), rend `null` pour les deux, et la liste s'oublie (`oublierLaListe`), pour que le prochain lecteur la relise. Une
+liste illisible, ou trop lente, rend aussi `null`, et le journal le dit (`mcp_modeles_duree_illisible`) ; la lecture
+trop lente n'est pas abandonnée, elle remplit le cache pour l'appel suivant. Dans tous ces cas, le statut se rend. La
+description de l'outil dit d'où vient la durée, sous quel nom, quand elle est le défaut, et quand elle ne se dit pas.
+`statutsDuModele`, partagée avec `GET /v1/templates/{name}`, ne change pas : ni le contrat de l'API ni le SDK. Décision
+prise seule, à confirmer : `list_templates` ne rend pas la durée. La liste est l'inventaire où Claude choisit ce qu'il
+envoie (nom, langue, catégorie, statut, jusqu'à 500 modèles), et la durée se relit avec le suivi d'un modèle, là où il
+la règle et la corrige, comme les sources de ses variables (7e-2) ; la rendre aux deux doublerait la règle du défaut
+pour une lecture qui ne vise qu'un modèle à la fois. La parité des adresses le dit : `GET /templates`, dont la liste
+porte la durée, est servie par `list_templates` et `get_template_status` ; celle des lectures ne change pas (aucun
+argument neuf, et `GET /templates` ne lit aucune clé de sa requête). Le texte de la console de l'outil dit « la durée de
+validité de chaque langue » (`web/lib/mcp-outils.ts`), d'où la documentation MCP en Markdown (`npm run doc:md` :
+`mcp.md`, `mcp.en.md`, `llms-full.txt`, `llms-full.en.txt`) et les deux pages Boutiques de la vitrine (`npm run
+vitrine:cas`) régénérées. (2) La description d'`update_template` et celle de sa durée disent ce que la mesure a montré,
+sans la généraliser : omise, aucune durée ne part, et Meta garde celle du modèle (« measured on 2026-12-03 on a UTILITY
+template » : l'essai réel 327, un modèle utility à une heure corrigé sans durée, relu « 1 heure » pendant la validation
+comme après) ; celle de l'outil dit où la relire (`get_template_status`). Le changement de catégorie n'est pas mesuré :
+sa consigne reste (donner la durée de la nouvelle catégorie, dont le défaut efface l'ancienne), et le corps qu'envoie
+une correction ne change pas. (3) Le point du backlog « Une correction sans durée : ce que Meta fait de celle du modèle
+n'est pas mesuré » tombe avec la mesure (renvoyer à chaque correction la durée en vigueur, comme l'écran, n'a plus de
+raison d'être), comme « Claude règle une durée de validité qu'il ne peut pas relire », que cette livraison fait ; la
+section de la 9a a quitté `todo.md` le 2026-12-03. Les tests : `tests/mcp-modeles-duree.test.ts` (le vrai chemin,
+l'outil, `statutsDuModele` et les deux lectures de `MetaTemplateClient` sur un faux `fetch`, la liste comptée avec
+l'espace de chaque lecture, comme son oubli, et l'ordre des lectures : chaque règle ci-dessus, la liste en retard,
+l'attente bornée sous une horloge simulée, la trace au journal, les refus sans lecture de la liste, la description, la
+parité des adresses), `tests/mcp-modeles-format.test.ts` (le test de la description d'une correction, réécrit : elle dit
+ce qui part ET ce que Meta en fait, datée et bornée à un utility, et la création n'en dit rien) et
+`tests/mcp-serveur.test.ts` (par le vrai serveur MCP). La fenêtre du déploiement : Vercel publie au push la
+documentation MCP, `llms-full` et les pages Boutiques, qui disent que `get_template_status` rend la durée, avant que
+l'API la rende ; elle se compte jusqu'au déploiement de l'API, dans la foulée. L'essai réel, sur la SANDBOX :
+`get_template_status` sur « essai_9a_duree_une_heure » rend 3600 et `message_send_ttl_default` faux, et sur
+« essai_9a_format_complet » le défaut de sa catégorie et `message_send_ttl_default` vrai (-1 s'il est resté utility, 2
+592 000 si Meta l'a reclassé en marketing), ce que l'éditeur de la console montre aussi (« 1 heure », « 30 jours (par
+défaut) ») ; puis, juste après une correction d'un modèle par Claude, `get_template_status` ne rend pas une durée
+périmée, et `create_scenario` accepte le modèle dès que `get_template_status` le dit approuvé.
+
+Relecture de la 9g (2026-12-03) : aucun rouge, sept jaunes, six corrigés avant l'intégration, chacun par un test vu
+rouge sans son correctif (une mutation « R » le retire) et vert avec, un au backlog. (1 et 2) La durée relue remplissait
+le cache partagé de la liste pendant la validation : Claude crée un modèle, le suit (la liste se met en cache,
+« pending »), Meta l'approuve, et `get_template_status` le dit approuvé, mais `create_scenario`, `update_scenario` et
+`POST /v1/scenarios`, qui lisent le MÊME cache, le refusaient (`template_not_approved`) jusqu'à une minute, le flux même
+que prescrit la description des outils de scénario ; et la catégorie lue à l'instant, combinée à la durée d'une liste en
+retard, fabriquait un défaut jamais lu (un marketing à sept jours passé en utility à une heure dans la console rendait
+-1, défaut vrai). Une liste qui dit une langue sous un autre statut ou une autre catégorie que le statut lu à l'instant
+est en retard : la durée de la langue vaut `null`, et la liste s'oublie, une fois, pour que le prochain lecteur la
+relise. Décision prise seule, à confirmer : une langue que la liste ne montre pas compte aussi comme un retard (elle
+s'oublie), la même cause. (3) Sur un cache froid, toujours juste après un geste de Claude, la liste lit jusqu'à 20 pages
+chez Meta en série, sans délai maximal (+6 s mesurés par le relecteur, et une liste qui ne répond pas figeait l'outil) :
+elle se lit désormais en même temps que les sources des variables, et s'attend trois secondes au plus, puis `null` et
+une trace au journal ; la lecture en vol remplit le cache. (5) La phrase d'`update_template` généralisait une mesure
+faite une fois, sur un utility sans changement de catégorie : « measured on 2026-12-03 on a UTILITY template ». (6) La
+trace d'une liste illisible n'était tenue par aucun test : elle l'est, comme celle d'une liste trop lente, et chaque
+correctif a ses tests et ses mutations. (7) Le texte de la console, « avec le motif d'un refus et sa durée de
+validité », se lisait comme la durée du refus : « et la durée de validité de chaque langue » (« and each language's
+validity period »), régénéré. Au backlog (`todo.md`, une section neuve de la 9g) : (4) une liste relue sans le champ
+(l'erreur 100) et celle d'un compte 360dialog ne portent pas la durée, et l'outil y dit le défaut ;
+`Template360dialogClient.list` la jette même quand 360dialog la renvoie (mesuré par le relecteur). Les preuves, rejouées
+après la relecture : les quatorze tests du comportement neuf (douze de la durée relue, celui de la description d'une
+correction, celui du vrai serveur MCP) sont rouges sur le code d'avant la livraison (le treizième de la durée relue, un
+refus qui ne lit pas la liste, y est vert : c'est une garde, l'ancien code ne la lisant jamais) ; 41 mutations nommées,
+dont 18 de la relecture, toutes rouges, chaque fichier restauré, md5 vérifié.
+
 ## Tests
 
 Par outil : son service est celui de la route (un faux qui compte les appels du service, pas une copie) ; ses refus ;

@@ -8470,9 +8470,11 @@ Ajouté par le lot 4 de l'API publique :
     (`refusDeDuree`, `src/templates/corps.ts` ; dans le format de Meta, les 30 jours d'un utility y sont écrits `-1`).
     Le format de Meta borne aussi l'entier de `-1` à 30 jours (`BORNES_DUREE`, les défauts des deux catégories), ce que
     son contrat et son schéma annoncé disent ; `null` ou absente, aucune durée ne part, à la création comme à la
-    correction. Ce que Meta fait de la durée d'un modèle corrigé sans elle n'est pas mesuré (l'essai réel de la 9a le
-    mesure), donc aucun texte ne l'affirme ; et un changement de catégorie n'en envoie aucune de lui-même : la
-    description d'`update_template` dit de donner celle de la nouvelle catégorie, dont le défaut efface l'ancienne. 🔴
+    correction. Meta garde la durée d'un modèle corrigé sans elle : mesuré le 2026-12-03 sur un modèle UTILITY (l'essai
+    réel 327, sur la SANDBOX : réglé à une heure, corrigé par `update_template` sans durée, relu « 1 heure » pendant la
+    validation comme après), ce que la description d'`update_template` dit, datée et bornée à ce qui a été mesuré
+    (livraison 9g de B10 et sa relecture). Un changement de catégorie n'en envoie aucune de lui-même, et lui n'est pas
+    mesuré : la description dit de donner celle de la nouvelle catégorie, dont le défaut efface l'ancienne. 🔴
     **Le défaut n'envoie rien** : sans durée choisie, le corps envoyé à Meta est celui d'avant le
     lot ; à l'édition seulement, revenir au défaut depuis une autre durée envoie le défaut, pour l'effacer chez Meta.
     ⚠️ `MetaTemplateClient.list` DEMANDE le champ : un champ que Meta ne connaîtrait pas ferait échouer toute la liste
@@ -8480,7 +8482,20 @@ Ajouté par le lot 4 de l'API publique :
     la liste est donc relue sans lui (on perd l'affichage de la durée, jamais les envois). L'éditeur n'affiche le champ
     que pour marketing et utilitaire : la liste contient aussi des modèles d'authentification. Meta n'applique la durée
     d'un modèle marketing qu'aux envois par la Marketing Messages API (invariant 54), et l'efface quand il reclasse un
-    modèle.
+    modèle. Claude la relit par `get_template_status` (livraison 9g de B10) : `message_send_ttl_seconds` et
+    `message_send_ttl_default` à chaque langue, tirés de la liste de `list_templates` (`DepsModelesMcp.lister`, la liste
+    en cache d'une minute, lue après le statut, une seule fois, en même temps que les sources des variables, et attendue
+    au plus `ATTENTE_DUREE_MS`, trois secondes : au-delà, la lecture en vol remplit le cache pour l'appel suivant) et
+    dits par `dureeAffichee`, la fonction de l'éditeur. 🔴 **Une liste en retard sur le statut que Meta vient de rendre
+    ne dit pas la durée, et s'oublie** (`listeEnRetard`, relecture de la 9g) : une langue qu'elle ne montre pas, ou
+    qu'elle dit sous un autre statut ou une autre catégorie, rend `null` pour les deux, et `oublierLaListe` la fait
+    relire au prochain lecteur. Sans cela, la durée d'avant se combinait à la catégorie d'après (un défaut jamais lu),
+    et les outils de scénario, qui lisent le MÊME cache, refusaient jusqu'à une minute un modèle que
+    `get_template_status` disait approuvé (`template_not_approved`). Une liste illisible ou trop lente rend aussi
+    `null`, et le journal le dit (`mcp_modeles_duree_illisible`). `statutsDuModele`, partagée avec `GET
+    /v1/templates/{name}`, ne la porte pas. ⚠️ Une liste relue sans le champ (l'erreur 100 ci-dessus) et celle d'un
+    compte 360dialog (`Template360dialogClient.list` la jette même quand 360dialog la renvoie) n'en portent aucune :
+    l'outil y dit le défaut de la catégorie (au backlog).
 
 ### Sur le code
 

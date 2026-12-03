@@ -5,6 +5,74 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-03 : CSM virtuel, lot I (B10, livraison 9g) : Claude relit la durée de validité qu'il règle, et la correction dit ce que Meta en fait
+
+Plan : `docs/superpowers/plans/2026-11-26-csm-lot1-i-reste-du-lot.md`, livraison 9, paragraphe « Pour 9g » et sa
+relecture. Le point du backlog que la relecture de la 9a avait laissé (Claude règle `message_send_ttl_seconds` par
+`create_template` et `update_template`, mais aucun outil ne la rendait), et la mesure que son essai réel devait faire :
+l'essai réel 327, le 2026-12-03 sur la SANDBOX, a corrigé par `update_template` SANS durée un modèle utility réglé à une
+heure, et la console l'a relu « 1 heure » pendant la validation comme après. Confiée à un implémenteur dans sa propre
+copie, en parallèle des 9d à 9f ; relecture, fusion, push et déploiement restent ceux de la session qui livre.
+
+**(1) La durée relue.** `get_template_status` rend, à chaque langue, `message_send_ttl_seconds` (le nom des deux outils
+qui la règlent, en secondes, -1 pour les 30 jours d'un utility) et `message_send_ttl_default`. Elle vient de la liste
+des modèles de l'espace, celle de `list_templates` (`lister`, lue chez Meta par `MetaTemplateClient.list`, qui la
+portait déjà dans `ttlSecondes`, en cache une minute), lue après le statut, une seule fois, dans l'espace du jeton, en
+même temps que les sources des variables, et attendue trois secondes au plus ; elle se dit par la fonction même de
+l'éditeur de l'écran Modèles (`dureeAffichee`) : absente chez Meta (jamais réglée, ou effacée par un reclassement), le
+défaut de la catégorie, dit comme tel ; les 30 jours d'un utility écrits 2 592 000 ramenés à -1 ; une durée que la
+catégorie refuse dite par le défaut ; l'authentification, dont l'éditeur ne règle pas la durée, rend celle de Meta, ou
+`null`. Une liste en retard sur le statut que Meta vient de rendre (la langue absente, un autre statut, une autre
+catégorie) ne dit pas la durée de cette langue (`null`) et s'oublie, pour que le prochain lecteur la relise ; une liste
+illisible ou trop lente rend aussi `null`, et le journal le dit. Le statut se rend toujours. La description de l'outil
+dit d'où vient la durée et quand elle ne se dit pas. `list_templates` ne la rend pas, décision prise seule : la liste
+est l'inventaire où Claude choisit ce qu'il envoie, la durée se relit avec le suivi d'un modèle, là où il la règle,
+comme les sources de ses variables.
+
+**(2) Ce que la mesure a montré, écrit.** La relecture de la 9a avait retiré des descriptions d'`update_template` « la
+correction garde la durée du modèle », que personne n'avait mesuré. La mesure faite, la description de l'outil et celle
+de sa durée le disent, datées et bornées à ce qui a été mesuré : omise, aucune durée ne part, et Meta garde celle du
+modèle (« measured on 2026-12-03 on a UTILITY template ») ; celle de l'outil dit où la relire. Le changement de
+catégorie, lui, n'a pas été mesuré : sa consigne reste (donner la durée de la nouvelle catégorie). Le corps envoyé à
+Meta ne change pas. Les deux points du backlog de la 9a qui en dépendaient tombent : la durée relue est faite, et
+renvoyer à chaque correction la durée en vigueur, comme l'écran, n'a plus de raison d'être.
+
+**Ce qui a changé ailleurs.** `statutsDuModele`, partagée avec `GET /v1/templates/{name}`, n'est pas touchée : ni le
+contrat de l'API ni le SDK (`npm run sdk:contrat` ne change rien). La parité des adresses dit que `GET /templates`, dont
+la liste porte la durée, est aussi servie par `get_template_status` ; celle des lectures ne change pas (aucun argument
+neuf). Le texte de la console de l'outil dit « la durée de validité de chaque langue » : la documentation MCP en
+Markdown (`mcp.md`, `mcp.en.md`, `llms-full`) et les deux pages Boutiques de la vitrine, qui le citent, sont
+régénérées.
+
+**La relecture : aucun rouge, sept jaunes, six corrigés avant l'intégration, un au backlog.** (1 et 2) La durée relue
+remplissait le cache partagé de la liste pendant la validation : un modèle suivi pendant sa revue restait « pending »
+dans ce cache après son approbation, et `create_scenario`, `update_scenario` et `POST /v1/scenarios`, qui le lisent, le
+refusaient jusqu'à une minute alors que `get_template_status` le disait approuvé ; et la catégorie lue à l'instant,
+combinée à la durée d'une liste en retard, fabriquait un défaut jamais lu. La liste en retard sur le statut (un autre
+statut, une autre catégorie, et, décision prise seule, une langue absente) ne dit plus la durée et s'oublie. (3) Sur un
+cache froid, la liste lisait jusqu'à 20 pages chez Meta en série sans délai maximal (+6 s mesurés, et une liste muette
+figeait l'outil) : elle se lit en même temps que les sources des variables, et s'attend trois secondes au plus. (5) La
+phrase d'`update_template` généralisait une mesure faite sur un utility : elle le dit. (6) La trace au journal d'une
+liste illisible n'était tenue par aucun test : elle l'est, comme celle d'une liste trop lente, et chaque correctif a
+ses tests et ses mutations. (7) Le texte de la console se lisait comme la durée du refus : « et la durée de validité de
+chaque langue ». Au backlog : une liste relue sans le champ (l'erreur 100, jamais vue) et celle d'un compte 360dialog,
+dont le client jette la durée même quand 360dialog la renvoie, la font dire par le défaut.
+
+Preuves, rejouées après la relecture : les quatorze tests du comportement neuf (douze de la durée relue, la
+description d'une correction réécrite, la lecture par le vrai serveur MCP) sont rouges sur le code d'avant la livraison
+et verts sur elle ; le treizième de la durée relue, un refus qui ne lit pas la liste, est vert sur les deux, l'ancien
+code ne la lisant jamais. 41 mutations nommées (une par règle de la durée relue, par garde et par phrase des
+descriptions, la parité des adresses et le texte de la console ; 18 de la relecture), toutes rouges, chaque fichier
+restauré, md5 vérifié. Les régénérations ne changent que les six fichiers attendus (la documentation MCP en Markdown et
+les deux pages Boutiques), et pas le contrat du SDK. Typecheck et lint de la racine et de la console ; l'auto-attaque
+(2 514 sondes, aucune trouvaille) ; la console (1 443 tests). La suite racine (21 049 tests) n'a rougi que sous la
+charge du poste (les 9d à 9f tournaient à côté) : sept tests, des délais de 5 s dépassés et une assertion de durée,
+dans cinq fichiers que la livraison ne touche pas. Rejoués seuls, quatre sont verts ; le cinquième
+(`tests/mcp-fiches-import.test.ts`, un import de trois passages) dure de 11 à 18 s délai levé, mesuré en alternance sur
+la base et sur la livraison, et dépasse aussi ses 5 s sur la base (une fois sur deux). Aucune migration. L'essai réel
+suit le déploiement, sur la SANDBOX : « essai_9a_duree_une_heure » relu à 3600, « essai_9a_format_complet » au défaut
+de sa catégorie, et `create_scenario` qui accepte un modèle dès que `get_template_status` le dit approuvé.
+
 ## 2026-12-03 : CSM virtuel, lot 2 (livraison 1) : le socle du savoir-faire, la forme d'un besoin, sa garde et les trois modes
 
 Plan : `docs/superpowers/plans/2026-12-03-csm-lot2-savoir-faire.md`, livraison 1, et son paragraphe « Fait à la
