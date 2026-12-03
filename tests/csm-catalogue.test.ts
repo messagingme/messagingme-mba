@@ -265,9 +265,13 @@ describe('la garde d’un besoin, prouvée sur un besoin de démonstration', () 
 });
 
 describe('le catalogue', () => {
-  it('les cinq besoins de la décision 1, dans l’ordre du cadrage, chacun une fois', () => {
+  it('les six besoins, chacun une fois : la décision 1 dans l’ordre du cadrage, puis le 2026-12-03 au soir', () => {
     const ids = CATALOGUE.map((b) => b.id);
-    expect(ids).toEqual(['agenda', 'qualification_leads', 'relance_devis_panier', 'rappel_rendez_vous', 'repondeur_hors_horaires']);
+    expect(ids).toEqual([
+      'agenda', 'qualification_leads', 'relance_devis_panier', 'rappel_rendez_vous', 'repondeur_hors_horaires',
+      // Le sixième, décidé par Julien le 2026-12-03 au soir : démarrer avec sa boutique Shopify.
+      'boutique_shopify',
+    ]);
     expect(new Set(ids).size).toBe(ids.length);
   });
 

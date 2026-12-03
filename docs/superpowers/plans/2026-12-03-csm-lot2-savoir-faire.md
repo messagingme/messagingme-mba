@@ -30,6 +30,10 @@ clos le 2026-12-03.
    stricte des bornes du code), apprise au CSM et vérifiée sur le catalogue ; le serveur ne change pas, l'unification
    des formats reste au backlog.
 8. Les quinze besoins suivants (le catalogue en vise vingt) s'écrivent après le banc du lot 3.
+9. Un sixième besoin s'ajoute au lot 2 (décision du 2026-12-03 au soir, à la lecture du document de relecture) :
+   démarrer avec sa boutique Shopify, c'est-à-dire brancher la boutique, ses parcours, son agent IA qui lit les
+   commandes, ses segments et ses ciblages ; la compétence `shopify` du plugin en mène une partie, le besoin y renvoie.
+   Le lot 2 a une relecture et un essai réel de plus, sur un espace qui a une boutique.
 
 ## Le but
 
@@ -315,6 +319,26 @@ fiche publique.
   couvre) ; un message propre au week-end (des familles de jours qui se trompent au premier horaire changé, quand
   l'agent calcule la réouverture exacte) ; jours fériés et pause de midi, que les heures d'ouverture ne savent pas dire
   (une semaine type, une plage par jour), écrits en limites.
+- **Premier jet de Démarrer avec sa boutique Shopify (2026-12-03), le sixième besoin, décidé par Julien le soir même.**
+  Quatre niveaux, dans `src/csm/besoins/boutique-shopify.ts`, l'offre dérivée de leurs outils. **Messages de commande**
+  (Free) : l'aiguillage vers la compétence `shopify`, qui branche la boutique, écrit les trois messages (commande payée,
+  expédiée, panier laissé), les allume sur l'attestation du marchand et importe ses clients abonnés. **Suivi par l'agent
+  IA** (Free) : « Lire la fiche du contact » (`lire_contact`) rend à l'agent les dernières commandes du client qui écrit
+  et le lien de suivi de son dernier colis ; la compétence `mise-en-service` construit l'agent s'il manque. **Réachat et
+  reconquête** (Pro) : le rattrapage des commandes passées, puis des campagnes sur le clic de la personne, ciblées par
+  les achats (dernière commande, réassort d'un produit, collection, a écrit sans commander), chaque cible gardée en
+  segment enregistré. **Segments Shopify** (Pro) : la synchronisation des étiquettes et des segments que le marchand
+  tient dans Shopify, puis les mêmes campagnes ; trois listes que le CSM ne confond jamais. Laissés dehors : la suite
+  automatique d'une automation de la boutique (une demande d'avis après l'expédition, un second rappel du panier), que
+  seule la console construit, son scénario étant du rayon `shopify`, hors des outils de scénario, et une recette ne
+  disant pas une donnée Shopify : l'après-achat passe par une campagne, et le niveau 1 dit où est la suite ; la relance
+  du panier avec l'agent IA, laissée à la compétence `shopify`, parce qu'en Free seul son premier message part et que
+  l'offre dérivée du niveau 2 la dirait gratuite ; un réachat qui part seul après chaque achat (aucune automation ne
+  part d'une commande, aucun champ date de la fiche ne porte la dernière) ; la copie d'une étiquette ou d'un segment
+  Shopify en étiquette Messaging Me (`tag_contacts`), le segment enregistré gardant la cible sans la figer ; « Commande
+  et dernière conversation » (`order_vs_analysis`, Entreprise, deux offres au-dessus du Pro, décision 3). Une fiche
+  manque (« Relancer mes clients Shopify par leurs achats », segments enregistrés compris) : son texte attend Julien, le
+  niveau 3 cite « Lancer une campagne » en attendant.
 
 **8. Le numéro britannique (décision 5).** Production : oui, la vitrine.
 - Fait : une entrée de la FAQ, « Pourquoi un numéro britannique ? », sans nommer le partenaire : Claude en propose le

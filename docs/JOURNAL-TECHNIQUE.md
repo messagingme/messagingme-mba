@@ -5,6 +5,16 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-03 (soir) : CSM virtuel, lot 2 : un sixième besoin, démarrer avec sa boutique Shopify
+
+À la lecture du document de relecture des cinq besoins, Julien a relevé le besoin qui manquait : un marchand Shopify qui
+veut tout mettre en place (sa boutique branchée, ses parcours, son agent IA qui lit les commandes, ses segments et ses
+ciblages). Décidé sixième besoin du lot 2, écrit en premier jet le soir même (`src/csm/besoins/boutique-shopify.ts`) :
+quatre niveaux (les messages de commande, le suivi par l'agent IA, le réachat et la reconquête par des campagnes
+ciblées, les segments tenus dans Shopify), la compétence `shopify` du plugin citée là où elle mène déjà le geste ; ce
+qu'aucun outil ne permet (la suite automatique d'une automation de la boutique, écrite par Claude) est laissé dehors,
+avec sa raison, au plan. Le catalogue et sa garde passent à six besoins.
+
 ## 2026-12-03 (soir) : CSM virtuel, lot 2 : les premiers jets des cinq besoins
 
 Les cinq besoins de la décision 1 de Julien (faire prendre rendez-vous, qualifier des leads, relancer un devis ou un
