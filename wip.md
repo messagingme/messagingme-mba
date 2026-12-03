@@ -37,7 +37,10 @@ En cours, chacun dans sa copie et en parallèle, au plan `docs/superpowers/plans
 - 9g, la durée de validité d’un modèle relue par Claude (`get_template_status`), et ce que la mesure de l’essai 327 a
   montré : Meta garde la durée d’un modèle corrigé sans elle.
 
-Le plan du lot 2 du CSM virtuel est en préparation, à partir des documents de cadrage, pour les décisions de Julien.
+Le lot 2 du CSM virtuel, le savoir-faire (un catalogue de cinq besoins, la méthode d'entretien, les trois modes, la
+fiche de besoin, la compétence `accompagner` publiée à la fin), a son plan,
+`docs/superpowers/plans/2026-12-03-csm-lot2-savoir-faire.md`, avec les huit décisions de Julien du 2026-12-03. Sa
+livraison 1, le socle (la forme d'un besoin, sa garde, les modes), est en cours.
 
 ## LE CENTRE D'AIDE (EN COURS)
 
