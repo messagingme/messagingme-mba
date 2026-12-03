@@ -1642,6 +1642,116 @@ correction, celui du vrai serveur MCP) sont rouges sur le code d'avant la livrai
 refus qui ne lit pas la liste, y est vert : c'est une garde, l'ancien code ne la lisant jamais) ; 41 mutations nommées,
 dont 18 de la relecture, toutes rouges, chaque fichier restauré, md5 vérifié.
 
+Pour 9e (2026-12-03) : le réessai d'un 131049 qui a enfin lieu, le premier point des décisions de la 8d (`todo.md`, 🔴 à
+sa réparation), qui part du backlog ; rien au oui. La relance automatique d'un envoi refusé par Meta pour sa limite de
+marketing par personne (131049) devait partir le matin : `src/worker.ts` lisait l'heure de Paris par
+`Intl.DateTimeFormat('fr-FR', …).format`, qui rend « 10 h », et `Number('10 h')` vaut `NaN` : la fenêtre du matin
+n'était jamais vraie, et les tests du balayage l'injectaient (`isMorningWindow: () => true`). Mesuré en production le
+2026-12-03 par une sonde en lecture seule du vrai code dans `mba-worker` : l'heure y rend « 10 h », et aucun
+destinataire n'attend de relance 131049 (`listRetry131049` rend 0 ligne), donc la réparation ne fait partir aucun
+arriéré au premier matin, et la règle reste sûre pour celui qui s'accumulera jusqu'au déploiement. (1) L'heure lue en
+nombre, dans le fuseau de l'espace (depuis la relecture). `heureDansLeFuseau` (`src/campaign/retry-sweep.ts`) lit la
+partie `hour` de `formatToParts` (`en-GB`, `hourCycle: 'h23'` : minuit vaut 0, jamais 24), par un format construit une
+fois par fuseau ; `matinDansLeFuseau` en tire la fenêtre, de 8 h comprise à midi exclue (`RELANCE_131049`, la constante
+de la relance, que la requête et les textes lisent) ; le câblage du worker ne fait plus que l'appeler, à l'instant du
+balayage et dans le fuseau de chaque espace (`isMorningWindow: async (tenant) => matinDansLeFuseau(new Date(), (await
+settingsStore.horairesEffectifs(tenant)).timezone)`), sa lecture à la main retirée. Décision prise seule, à confirmer :
+ces fonctions vivent dans le module de la politique de réessai, plutôt que de reprendre `heureDeParis` des e-mails du
+produit (`src/emails-produit/accompagnement.ts`, `toLocaleString` et sa correction de 24) ou `minutesInZone` des
+conditions de scénario (`hour12: false`, même correction) : `formatToParts` et `h23` ne demandent aucune correction. (2)
+La borne d'âge. `listRetry131049` ne liste plus qu'un échec d'au moins 24 et d'au plus 72 heures (`delaiMinHeures`,
+`ageMaxHeures`, passés en paramètres, `make_interval`), sur l'instant que lisait déjà la condition des 24 heures
+(`coalesce(delivery_updated_at, sent_at)`, l'accusé de Meta, sinon l'envoi). 72 heures, et pas 96 (décision prise à la
+relecture) : en marche normale, la relance part le premier matin qui suit les 24 heures d'attente, entre 24 et 46 heures
+après l'échec (un échec de l'après-midi attend le surlendemain matin) ; 72 heures laissent passer un matin manqué (un
+redémarrage, une panne du worker) et le week-end d'une campagne aux heures ouvrées dont l'échec tombe le vendredi,
+relancé le lundi matin ; l'angle mort gardé : aux heures ouvrées, un échec du jeudi après-midi, ou du vendredi avant 9 h
+15, n'est jamais relancé, le lundi venant trop tard ; plus vieux, le message date de plus de trois jours, et le contact
+a oublié la campagne. Ce que devient sa ligne : rien ne l'écrit, elle reste en échec avec son code et `retry_count = 0`,
+comptée dans les échecs de la campagne et les statistiques d'erreurs, jamais relistée (son âge ne fait que croître) ;
+aucun renvoi à la main n'existe pour ce code (le renvoi d'un destinataire ne vaut que pour une variable de modèle). La
+borne tient aussi l'arriéré : réparée, la relance ne fait partir au premier matin que les échecs des trois derniers
+jours, jamais tout ce qui s'est accumulé depuis le premier 131049. 🔴 Le contrat de l'index : la seule clause qu'un
+index sert est `r.error_code = 131049` (`campaign_recipients_error_code_idx`, partiel sur `error_code is not null`, que
+l'égalité implique) ; la borne s'ajoute à côté sans le toucher, ce que le banc vérifie sur le plan de la vraie requête
+(l'index pris sur sa condition `error_code = 131049`, la borne en filtre ; le seul nom de l'index ne suffit pas, une
+clause que son prédicat implique encore sans qu'il la serve le garde au plan, balayé en entier). Un 131049 rendu à
+l'envoi même n'a pas d'instant et n'est jamais relancé, avant comme après (au backlog). (3) Les textes qui promettent ce
+réessai, par les nombres du balayage. La page du oui d'un lancement (`reessaiDesEchecs`, `src/mise-en-ligne/envois.ts`)
+dit, dans la même ligne du récapitulatif, après le numéro non délivrable : « Un envoi bloqué par une limite de Meta est
+remis en attente une fois, un matin entre 8 h et 12 h (heure de l'espace), au moins 24 heures et au plus 72 heures après
+son échec, puis repart au débit de la campagne. », avec « pendant les heures d'ouverture de l'espace » sans le
+rattrapage à toute heure ; la description de `retry_failures` le dit en anglais, et les heures d'ouverture. La case de
+la console (`descriptionDuReessai`, `web/lib/campagne-chaine.ts`, qui disait « le lendemain matin ») et le catalogue des
+erreurs des développeurs (`web/lib/erreurs-meta.ts`, le 131049, qui le disait aussi, et qui dit désormais, comme pour le
+131026, qu'une campagne à plusieurs canaux passe au suivant), que `web/` ne peut pas importer, recopient les nombres
+(`RELANCE_LIMITE_META`), tenus égaux par un test. L'aide n'en parle pas (`lancer-une-campagne` dit qu'on peut demander
+de réessayer, sans rien en promettre) : inchangée. Une campagne de scénario ne promet toujours aucun réessai (la 9c), et
+la case le dit depuis la relecture. `tests/relance-131049.test.ts` (l'heure et la fenêtre sur la vraie implémentation :
+minuit, 7 h 59, 8 h, 11 h 59 et midi, en hiver et en été, les deux journées des changements d'heure heure par heure, un
+espace en Martinique, un fuseau illisible, chaque heure de 2026 un entier de 0 à 23 et quatre heures de matin par jour ;
+le câblage lu dans la source ; la case et le catalogue), `tests/campaign-retry-sweep.test.ts`,
+`tests/mise-en-ligne-envois.test.ts` et `tests/mcp-prepare-campaign.test.ts` (la page et la description, dont les cas
+qui épinglaient l'absence de la promesse changent de sens) et, au banc PGlite,
+`tests/integration/relance-131049.integration.test.ts` (la vraie requête et le vrai balayage, avec la vraie fenêtre dans
+le fuseau que rend le vrai magasin des réglages, à des instants donnés : un 131049 de la veille relancé le matin et pas
+le soir, à 72 heures pile relancé, une seconde de plus jamais, un de quatre jours jamais et sa ligne inchangée, un déjà
+relancé jamais, un de moins de 24 heures au matin suivant, un espace en Martinique à son matin ; une campagne de chaque
+statut ; deux remises de la même ligne et une remise périmée ; puis le plan de la vraie requête) tiennent les
+décisions ; leurs tests du comportement neuf sont rouges sur le code d'avant. L'essai réel, après le déploiement : 🔴 le
+balayage part au démarrage du worker (`immediat: true`), donc on déploie APRÈS midi (l'heure des espaces, Paris
+aujourd'hui), jamais dans la fenêtre du matin, puis on rejoue avant le matin suivant une sonde en lecture seule par le
+vrai code dans `mba-worker` (node par stdin, sans `SET` de session), comptée par espace : pour chacun, son fuseau,
+l'heure lue en nombre (`heureDansLeFuseau`) et si sa fenêtre s'ouvre (`matinDansLeFuseau`, vraie entre 8 h et midi chez
+lui, fausse ensuite), et ce que la relance prendrait ce matin-là : `listRetry131049(Date.now())` du vrai
+`PgCampaignRepo`, rapproché d'un `select` des 131049 en échec non relancés, de moins de 24 heures, de 24 à 72 heures et
+de plus de 72 heures (ceux que la borne écarte, qui ne partiront jamais), qu'une relance viserait (réessai permis, sans
+repli, campagne en cours ou terminée hors fil de l'eau) ou non, et des 131049 rendus à l'envoi même (le point au
+backlog) ; puis, le premier matin où la liste n'est pas vide, le journal du worker (« retry-sweep: N relancé(s) ») et la
+ligne d'un destinataire relancé (`retry_count = 1`, `retried_at` du matin, et son nouvel accusé). ⚠️ Les campagnes de
+Claude lancées depuis la 8d, dont la page ne promettait pas ce réessai (la relecture de la 8d l'avait retiré), l'auront
+aussi : leur case est cochée par défaut, et le balayage ne lit que la campagne.
+
+Relecture de la 9e (2026-12-03) : aucun rouge ; quatre jaunes corrigés avant l'intégration, chacun par son test vu rouge
+sur le code livré et ses mutations, et quatre points au backlog. (R1) Une relance faisait partir toute l'attente d'un
+brouillon ou d'une campagne programmée : `listAutoRetry` ne lisait pas le statut de la campagne, le job ne refuse que la
+pause, l'échec et le fil de l'eau arrêté, et `runCampaign` passe la campagne en cours puis envoie tout le `pending`. Le
+scénario du relecteur : une campagne lancée un lundi à 15 h prend des 131049, est mise en pause, puis programmée pour le
+jeudi (`scheduleCampaign` accepte une pause) ; le mercredi à 9 h, le balayage relance un 131049 et le run envoie toute
+la moitié restante un jour avant l'heure choisie (« Annuler la planification » : même effet). Même famille : une pause
+levée des semaines plus tard relançait hors de la borne de 72 heures, et une campagne échouée gardait ses relances pour
+toujours. Les trois listes qui font partir quelque chose (`listRetry131049`, `listRetry131026`, `listCandidatsBascule`)
+ne prennent plus qu'une campagne en cours, ou terminée hors fil de l'eau : la règle du renvoi à la main
+(`renvoiOuvert`), écrite en SQL à côté d'elle (`RENVOI_OUVERT_SQL`, `src/campaign/renvoi.ts`) et tenue égale à elle au
+banc, statut par statut ; le verdict d'un second 131026 (`listRetry131026SecondFail`), qui n'envoie rien, les garde
+toutes. Le troisième point des décisions de la 8d (un 131026 d'une campagne échouée remis en attente, et qui y reste)
+tombe avec. (R2) La fenêtre du matin est celle du fuseau de l'espace, celui de ses heures d'ouverture
+(`horairesEffectifs`), demandée une fois par espace et par tour, pour les seuls espaces qui ont un 131049 : à l'heure de
+Paris, un espace en `America/Martinique` sans heures ouvrées aurait reçu ses relances entre 3 h et 7 h, et jamais avec
+des heures ouvrées. Mesuré en production le même jour, en lecture seule : 30 espaces, 29 au fuseau du serveur (Paris) et
+1 en `Europe/Paris`, donc aucun touché aujourd'hui, mais un client peut régler le sien. Un fuseau illisible lève : les
+131049 de cet espace sont sautés (la fenêtre échoue fermé), pas le reste du tour. Les textes disent « heure de
+l'espace ». (R5) `resetForRetry` relit le budget que la liste a lu (`and retry_count = $2`,
+`AutoRetryRecipient.retryCount`, que le balayage passe pour le 131049 comme pour le 131026) : l'UPDATE est le verrou à
+l'exécution (la règle du `CLAUDE.md`, « l'unicité d'exécution se pose à l'exécution ») ; un tour qui a lu la ligne avant
+qu'un autre ne la remette, qu'elle reparte et échoue de nouveau, ne la remet plus une seconde fois. (R6) Les textes : la
+case de la console (`descriptionDuReessai`) dit l'attente des heures d'ouverture quand la case voisine des heures
+ouvrées est cochée, et, pour une campagne qui ouvre un scénario (`formule` « avec_scenario » du premier étage), qu'aucun
+de ses messages n'est réessayé, sans rien changer de ce qui part (la valeur de la case est envoyée comme avant, et la 9d
+touche ces campagnes) ; la description de `retry_failures` dit les heures d'ouverture ; et partout, l'heure dite est
+celle de la remise en attente, à l'heure de l'espace, l'envoi suivant au débit de la campagne. La puce 🗑️ de
+`features.md` qui dit « le lendemain matin » reste telle quelle. Au backlog (`todo.md`), chacun avec son scénario : (3)
+un 131026 qui suit une relance 131049 marque le contact injoignable au premier échec ; (4) les 500 places d'un tour
+occupées par des lignes non relançables ; (8) les échecs de plus de 72 heures gardés dans l'index pour toujours ; et
+l'angle mort de la borne, gardée. Les tests : `tests/campaign-retry-sweep.test.ts` (le matin de chaque espace, demandé
+une fois, un fuseau illisible, le budget lu passé à la remise), `tests/relance-131049.test.ts` (la Martinique, le
+câblage du fuseau, la case aux heures ouvrées et pour un scénario, le catalogue) et, au banc, `relance-131049` (une
+campagne de chaque statut pour les trois listes et le verdict, la Martinique par le vrai magasin des réglages, deux
+remises de la même ligne et une remise périmée) ; cinq tests d'intégration qui listaient l'échec d'un brouillon passent
+leur campagne en cours (`stores`, `campagne-bascule`, `campagne-claude-scenario`, `campagne-parcours-evenement`,
+`purge-rgpd`), et celui de la 8d (`campagne-claude-reessai`) voit désormais le balayage ne rien relancer d'une campagne
+échouée.
+
 ## Tests
 
 Par outil : son service est celui de la route (un faux qui compte les appels du service, pas une copie) ; ses refus ;

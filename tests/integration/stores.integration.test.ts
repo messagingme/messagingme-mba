@@ -1071,6 +1071,9 @@ describe.skipIf(!url)('adaptateurs Postgres (Supabase)', () => {
       const cId = await repo.insertCampaign({ tenantId: arTenant, phoneNumberId: 'pn-ar', name: 'ar', category: 'marketing', templateName: 't', templateLanguage: 'fr', paramMapping: [] });
       await repo.insertRecipients(cId, [{ contactId: ct, toE164: '+33600000088', resolvedParams: ['X'] }]);
       const rid = (await pool.query<{ id: string }>(`select id from campaign_recipients where campaign_id=$1`, [cId])).rows[0]!.id;
+      // Lancée, comme toute campagne dont un envoi a échoué : les relances ne visent qu'une campagne en cours ou terminée
+      // (relecture de la livraison 9e de B10, `RENVOI_OUVERT_SQL`).
+      await pool.query(`update campaigns set status = 'running' where id = $1`, [cId]);
 
       // 131049 = échec de LIVRAISON signalé par webhook (status reste 'sent', delivery_status='failed'), il y a >24h -> listé.
       await pool.query(`update campaign_recipients set status='sent', delivery_status='failed', error_code=131049, delivery_updated_at = now() - interval '25 hours' where id=$1`, [rid]);
@@ -1080,7 +1083,7 @@ describe.skipIf(!url)('adaptateurs Postgres (Supabase)', () => {
       expect((await repo.listRetry131049(Date.now())).map((r) => r.id)).not.toContain(rid);
 
       // resetForRetry : « en échec » (webhook) -> pending, retry_count++, état de livraison périmé effacé.
-      expect(await repo.resetForRetry(rid)).toBe(true);
+      expect(await repo.resetForRetry(rid, 0)).toBe(true);
       const afterReset = (await pool.query<{ status: string; retry_count: number; error_code: number | null; delivery_status: string | null }>(`select status, retry_count, error_code, delivery_status from campaign_recipients where id=$1`, [rid])).rows[0]!;
       expect(afterReset).toMatchObject({ status: 'pending', retry_count: 1, error_code: null, delivery_status: null });
 

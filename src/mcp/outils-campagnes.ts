@@ -24,6 +24,7 @@ import { modeleEnvoyable, numeroDEnvoi, type DepsModeleEnvoyable } from '../api/
 import { validateParamMapping } from '../crm/template';
 import type { PhoneNumberRow } from '../campaign/store.pg';
 import { PAUSES_SANS_REPRISE, REFUS_HEURES_SANS_OUVERTURE, messageDePause, type MotifDePause } from '../campaign/pause';
+import { RELANCE_131049 } from '../campaign/retry-sweep';
 import { DEVENIRS, REPONDEURS_ETAGE } from '../campaign/etages';
 import { devenirEffectif } from '../inbox/assignation-campagne';
 import { horairesExploitables } from '../lib/heures-ouvrees';
@@ -411,12 +412,17 @@ export const OUTILS_CAMPAGNES: OutilMcp[] = [
         },
         retry_failures: {
           type: 'boolean',
-          // Ne dit que ce qui se fait (relecture de la 8d) : la relance d'un envoi bloqué par une limite de Meta (131049) ne
-          // part jamais aujourd'hui, la fenêtre du matin du worker se lisant mal (`isMorningParis`, `src/worker.ts`).
+          // Ne dit que ce qui se fait (relecture de la 8d) : la relance d'un envoi bloqué par une limite de Meta (131049), que
+          // la livraison 9e de B10 a réparée, par les nombres mêmes du balayage (`RELANCE_131049`).
           description: 'Retry the sends that fail, as the retry box of the console does: a send to an undeliverable number '
-            + 'is tried once more, and the number is marked unreachable if it fails again. Omitted: true, its default. A '
-            + 'scenario campaign keeps the box as the console does, but it reaches none of the scenario\'s messages: a '
-            + 'message Meta cannot deliver comes back to the conversation, not to the campaign, and is not retried.',
+            + 'is tried once more, and the number is marked unreachable if it fails again; a send blocked by a Meta limit is '
+            + `queued again once, in the morning (${RELANCE_131049.matinDebut}:00 to ${RELANCE_131049.matinFin}:00 in the `
+            + `workspace's time zone), at least ${RELANCE_131049.delaiMinHeures} and at most ${RELANCE_131049.ageMaxHeures} `
+            + 'hours after it failed, then leaves at the campaign\'s rate. With business_hours_only, both retries also wait '
+            + 'for the workspace\'s opening hours. '
+            + 'Omitted: true, its default. A scenario campaign keeps the box as the console does, but it reaches none of the '
+            + 'scenario\'s messages: a message Meta cannot deliver comes back to the conversation, not to the campaign, and is '
+            + 'not retried.',
         },
         // Les heures ouvrées de l'étape Canal de la console (B10, livraison 9b), à son défaut ; le rattrapage s'en dérive.
         business_hours_only: {

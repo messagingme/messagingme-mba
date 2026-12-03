@@ -1,6 +1,8 @@
 'use client';
 
 import {
+  RANG_INITIAL,
+  descriptionDuReessai,
   reessaiProposable,
   type CanalPremier,
   type EtageAssistant,
@@ -197,9 +199,16 @@ export function EtapeCanal({
               renvoyer un message parce qu'il n'a pas répondu. Ici il s'agit de retenter un envoi qui a
               échoué techniquement, avant même que le destinataire ait vu quoi que ce soit : qui lit
               « relancer » coche pour une raison qui n'est pas la bonne. */}
+          {/* Ce que la case dit (`descriptionDuReessai`, livraison 9e de B10 : « le lendemain matin » promettait une
+              relance qui ne partait jamais) : la limite de Meta par les nombres du balayage, l'attente des heures
+              d'ouverture quand la case voisine est cochée, et, pour un scénario, qu'aucun de ses messages n'est
+              réessayé. */}
           <Case
             libelle="Réessayer les envois qui échouent"
-            description="Un envoi bloqué par une limite de Meta est retenté le lendemain matin ; un numéro non délivrable est retenté une fois, puis marqué injoignable. Sans chaîne de repli, c’est le seul rattrapage disponible."
+            description={descriptionDuReessai({
+              heuresOuvrees: etat.heuresOuvrees,
+              scenario: etat.contenus[RANG_INITIAL]?.formule === 'avec_scenario',
+            })}
             coche={etat.reessayer}
             onChange={(v) => onChange({ reessayer: v })}
           />

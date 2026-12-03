@@ -5,6 +5,100 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-03 : CSM virtuel, lot I (B10, livraison 9e) : le réessai d'un 131049 qui a enfin lieu, le matin de l'espace, une borne d'âge de 72 heures, seulement pour une campagne en cours ou terminée, et les textes qui le promettent à nouveau
+
+Plan : `docs/superpowers/plans/2026-11-26-csm-lot1-i-reste-du-lot.md`, paragraphes « Pour 9e » et « Relecture de la 9e ».
+Le premier point des décisions de la 8d (`todo.md`, 🔴 à sa réparation), porté au backlog par la relecture de la 8d : la
+relance automatique d'un envoi refusé par Meta pour sa limite de marketing par personne (131049) n'avait jamais lieu.
+Confiée à un implémenteur dans sa propre copie ; relecture, fusion, push et déploiement restent ceux de la session qui
+livre.
+
+**Le défaut, mesuré.** Le worker lisait l'heure de Paris par `Intl.DateTimeFormat('fr-FR', …).format`, qui rend
+« 10 h » ; `Number('10 h')` vaut `NaN`, et `NaN >= 8` est faux : la fenêtre du matin ne s'est jamais ouverte depuis son
+écriture (F6, le 2026-07-27, la seule version de cette ligne). Aucun test ne pouvait le voir, chacun injectant la
+fenêtre (`isMorningWindow: () => true`, ou `false`). Une sonde en lecture seule du vrai code dans `mba-worker`, le
+2026-12-03, l'a confirmé en production (l'heure rendue « 10 h »), et a compté zéro destinataire en attente d'une relance
+131049 : la réparation ne fait partir aucun arriéré au premier matin. Sans borne d'âge, elle aurait relancé, au premier
+matin, tout ce qui se serait accumulé jusqu'au déploiement (500 par tour de balayage, toutes les 15 minutes).
+
+**(1) L'heure lue en nombre, dans le fuseau de l'espace, sortie du câblage.** `heureDansLeFuseau`
+(`src/campaign/retry-sweep.ts`) lit la partie `hour` de `formatToParts` (`en-GB`, `hourCycle: 'h23'`, minuit à 0,
+jamais 24), par un format construit une fois par fuseau ; `matinDansLeFuseau` en tire la fenêtre, de 8 h comprise à
+midi exclue ; la constante `RELANCE_131049` porte la fenêtre, le délai et la borne, que la requête et les textes lisent.
+Le worker ne fait plus que l'appeler, à l'instant du balayage, dans le fuseau de chaque espace (celui de ses heures
+d'ouverture, `horairesEffectifs`), demandé une fois par espace et par tour. Mesuré sur le poste (Node 24, ICU 78) :
+`hour12: false` y rend aussi « 00 » à minuit, `hourCycle: 'h24'` « 24 ».
+
+**(2) La borne d'âge de 72 heures.** `listRetry131049` ne liste plus qu'un échec d'au moins 24 et d'au plus 72 heures,
+sur l'instant que lisait déjà la condition des 24 heures (l'accusé de Meta, sinon l'envoi), les deux bornes passées en
+paramètres. En marche normale, la relance part le premier matin qui suit les 24 heures d'attente, entre 24 et 46 heures
+après l'échec ; 72 heures laissent passer un matin manqué et le week-end d'une campagne aux heures ouvrées dont l'échec
+tombe le vendredi ; l'angle mort, gardé à la relecture plutôt qu'une borne de 96 heures : aux heures ouvrées, un échec
+du jeudi après-midi ou du vendredi avant 9 h 15 n'est jamais relancé. Plus vieux, le message date de plus de trois
+jours : sa ligne reste en échec avec son code, rien ne l'écrit, et le balayage ne la liste plus jamais. La seule clause
+qu'un index sert ne change pas (`r.error_code = 131049`, `campaign_recipients_error_code_idx`, partiel sur `error_code is
+not null`) : le plan de la vraie requête, au banc, prend l'index sur sa condition `error_code = 131049` et met la borne
+en filtre.
+
+**(3) Les textes.** La page du oui dit à nouveau le réessai d'une limite de Meta, dans la ligne du réessai, par les
+nombres du balayage (« Un envoi bloqué par une limite de Meta est remis en attente une fois, un matin entre 8 h et 12 h
+(heure de l'espace), au moins 24 heures et au plus 72 heures après son échec, puis repart au débit de la campagne. »), et
+l'attente des heures d'ouverture sans le rattrapage à toute heure ; la description de `retry_failures` aussi, heures
+d'ouverture comprises. La case de la console disait « le lendemain matin » ; le catalogue des erreurs des développeurs
+aussi : les deux recopient les nombres (`web/` n'importe pas `src/`), tenus égaux par un test ; la case dit aussi
+l'attente des heures d'ouverture quand la case voisine est cochée, et, pour une campagne qui ouvre un scénario, qu'aucun
+de ses messages n'est réessayé, sans rien changer de ce qui part ; le catalogue dit en plus, comme pour le
+131026, qu'une campagne à plusieurs canaux passe au suivant. L'aide n'en parle pas : inchangée.
+
+**La relecture : aucun rouge, quatre jaunes corrigés, quatre points au backlog.** (R1) Une relance faisait partir toute
+l'attente d'un brouillon ou d'une campagne programmée (une campagne mise en pause puis programmée pour le jeudi : le
+mercredi matin, le réessai d'un 131049 enfilait un run qui envoyait toute la moitié restante un jour avant l'heure
+choisie) ; une pause levée des semaines plus tard relançait hors de la borne, une campagne échouée gardait ses relances.
+Les trois listes qui font partir quelque chose ne prennent plus qu'une campagne en cours ou terminée hors fil de l'eau,
+la règle du renvoi à la main écrite en SQL à côté d'elle (`RENVOI_OUVERT_SQL`, `src/campaign/renvoi.ts`) ; le verdict
+d'un second 131026, qui n'envoie rien, les garde toutes. Le troisième point des décisions de la 8d tombe avec. (R2) La
+fenêtre du matin, d'abord écrite à l'heure de Paris, est celle du fuseau de l'espace : un espace en `America/Martinique`
+aurait reçu ses relances entre 3 h et 7 h, et jamais avec des heures ouvrées ; mesuré en production, 30 espaces, 29 au
+fuseau du serveur (Paris) et 1 en `Europe/Paris`, aucun touché aujourd'hui. (R5) `resetForRetry` relit le budget que sa
+liste a lu (`retry_count = $2`) : la remise est le verrou à l'exécution. (R6) Les textes : les heures d'ouverture dans la
+case et dans `retry_failures`, la case qui dit qu'un scénario ne réessaie rien, et l'heure dite est celle de la remise
+en attente. Au
+backlog : un 131026 qui suit une relance 131049 marque le contact injoignable au premier échec ; les 500 places d'un
+tour occupées par des lignes non relançables ; les échecs de plus de 72 heures gardés dans l'index ; l'angle mort de la
+borne ; et, de la livraison, un 131049 rendu à l'envoi même, sans instant, jamais relancé avant comme après.
+
+**Ce qui a changé ailleurs.** Les cas des tests de la page et de `prepare_campaign` qui épinglaient l'absence de la
+promesse (la relecture de la 8d) changent de sens. Cinq tests d'intégration qui listaient l'échec d'une campagne restée
+brouillon la passent en cours (`stores`, `campagne-bascule`, `campagne-claude-scenario`, `campagne-parcours-evenement`,
+`purge-rgpd`) : un échec n'arrive qu'à une campagne lancée. Celui de la 8d (`campagne-claude-reessai`) voit désormais le
+balayage ne rien relancer d'une campagne échouée, et son job refuser un run qui l'atteindrait. ⚠️ Les campagnes de
+Claude lancées depuis la 8d, dont la page ne promettait pas ce réessai, l'auront : leur case est cochée par défaut.
+
+**Les preuves, sur la copie (2026-12-03).** Le typage et le lint, de l'API comme de la console, verts ; la suite de la
+console, 125 fichiers et 1 443 tests ; l'auto-attaque, 2 514 sondes, aucune trouvaille ; les régénérations
+(`vitrine:cas`, `vitrine:anglais`, `plugin:generer`, `vitrine:aide`, `sdk:contrat`, `doc:md`) ne changent que les
+quatre pages du catalogue des erreurs (`web/public/developers/api/errors.md` et `errors.en.md`, `web/public/llms-full.txt`
+et `llms-full.en.txt`). La suite racine : 1 182 fichiers verts sur 1 188 (21 043 tests verts, 9 rouges, 3 ignorés) ; les six rouges
+l'étaient sur des délais de 5 secondes et un journal lu trop tôt (`agent-connaissance-texte`, `api-usage-guard`,
+`http-agent-knowledge`, `http-import`, `mcp-agent`, `mcp-fiches-import`), aucun sur le réessai ; rejoués à part, cinq
+passent, et le sixième (`mcp-fiches-import`, l'import qui effacerait les plus anciens) est rouge de même sur le code
+d'avant la livraison, à son délai par défaut : le poste (les lectures lentes en local), la CI tranche. Au banc PGlite
+(le vrai `pg`, toutes les migrations), dix fichiers d'intégration verts : `relance-131049` (6 tests),
+`campagne-claude-reessai` (2), `joignabilite` (7), `stores` (84), `campagne-confirmation` (7),
+`campagne-claude-reglages` (3), `campagne-bascule` (5), `campagne-claude-scenario` (6), `campagne-parcours-evenement`
+(6), `purge-rgpd` (28). Les 59 mutations sont toutes rouges, chacune devant le test qui la nomme, les fichiers rendus à
+leur md5. Sur le code d'avant la livraison, ses tests sont rouges : `relance-131049` 15 sur 15 (et sous `TZ=UTC`), le
+balayage 4 sur 18 (ceux de la relecture), la page du oui 3 sur 53, `prepare_campaign` 2 sur 57, et au banc 5 sur 6 ;
+le sixième, le plan de la vraie requête, y est vert, et doit l'être : c'est le contrat de l'index, que la livraison ne
+change pas. Trois commentaires retouchés après la suite racine (la doc de `RELANCE_131049` et de `listRetry131049`,
+celui de la case) : typage, lint et tests touchés rejoués, verts. Personne n'a cliqué sur la case de la console : son
+texte est tenu par ses tests, pas vu à l'écran.
+
+### Sorti de `todo.md` le 2026-12-03 (la relecture de la 9e le règle) : texte d'origine
+
+- Un 131026 d'une campagne échouée est remis en attente par le balayage et y reste : rien n'en part (le job refuse la
+  campagne), mais la ligne ment sur son état.
+
 ## 2026-12-03 : CSM virtuel, lot I (B10, livraison 9g) : Claude relit la durée de validité qu'il règle, et la correction dit ce que Meta en fait
 
 Plan : `docs/superpowers/plans/2026-11-26-csm-lot1-i-reste-du-lot.md`, livraison 9, paragraphe « Pour 9g » et sa

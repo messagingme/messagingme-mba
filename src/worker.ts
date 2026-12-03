@@ -56,7 +56,7 @@ import { creerSeTaitApresEscalade } from './workflow/branche-humain';
 import { creerLivraisonTemplates } from './workflow/livraison-template';
 import { runTourBloqueSweep } from './agent/tour-bloque-sweep';
 import { SORTIE_ECHEC } from '../web/lib/partage/sorties-agent';
-import { runRetrySweep } from './campaign/retry-sweep';
+import { matinDansLeFuseau, runRetrySweep } from './campaign/retry-sweep';
 import { fenetreDeRattrapageOuverte } from './lib/heures-ouvrees';
 import { creerNoteurJoignabilite } from './contacts/joignabilite.pg';
 import { creerNoteurEnvois } from './campaign/envois.pg';
@@ -1828,14 +1828,10 @@ export async function demarrerWorker(): Promise<void> {
   };
   taches.programmer('tours-agent-bloques', 60_000, toursBloquesSweep, { immediat: true, enEchec: echecDeBalayage('tours-bloques-sweep', 'sweeper:tours-bloques') });
 
-  // Auto-relance des échecs : 131049 (fenêtre matinale Europe/Paris, 1 relance) + 131026 (1 relance puis
-  // injoignable au 2e échec). Ne touche que ce que la campagne autorise (sa case « Réessayer »), ou, pour une
-  // campagne ancienne, le réglage d'espace `auto_retry_enabled` (`listAutoRetry`, `src/campaign/store.pg.ts`).
+  // Auto-relance des échecs : 131049 (le matin à l'heure de l'espace, au plus 72 h après l'échec, 1 relance) +
+  // 131026 (1 relance puis injoignable au 2e échec). Ne touche que ce que la campagne autorise (sa case « Réessayer »),
+  // ou, pour une campagne ancienne, le réglage d'espace `auto_retry_enabled` (`listAutoRetry`, `src/campaign/store.pg.ts`).
   // Monté sans condition : ces relances n'ont rien à voir avec un CRM, seul l'appel HubSpot est conditionnel.
-  const isMorningParis = (nowMs: number): boolean => {
-    const h = Number(new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', hour12: false }).format(new Date(nowMs)));
-    return h >= 8 && h < 12; // « début de journée »
-  };
   {
     // L'ordre « flag puis clôture » de `runRetrySweep` suppose un flag qui peut échouer. Sans HubSpot, il
     // devient un no-op qui réussit (rien à flaguer), jamais un no-op qui lève, qui bloquerait la clôture des
@@ -1849,7 +1845,8 @@ export async function demarrerWorker(): Promise<void> {
       : async (): Promise<void> => {};
     const retrySweep = async (): Promise<void> => {
       const res = await runRetrySweep({
-        isMorningWindow: () => isMorningParis(Date.now()),
+        // Le matin de chaque espace, dans SON fuseau, le même que ses heures d'ouverture ci-dessous.
+        isMorningWindow: async (tenant: string) => matinDansLeFuseau(new Date(), (await settingsStore.horairesEffectifs(tenant)).timezone),
         list131049: () => repo.listRetry131049(Date.now()),
         // La bascule d'étage y passe aussi : seules les campagnes à repli sont candidates.
         repo,

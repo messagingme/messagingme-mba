@@ -67,6 +67,8 @@ describe.skipIf(!url)('bascule d etage : la frontiere avec la relance F6', () =>
         templateName: 't', templateLanguage: 'fr', paramMapping: [],
       });
       await repo.insertRecipients(cid, [{ contactId, toE164: '+33600000134', resolvedParams: ['X'] }]);
+      // Lancée : les relances ne visent qu'une campagne en cours ou terminée (relecture de la 9e, `RENVOI_OUVERT_SQL`).
+      await pool.query(`update campaigns set status = 'running' where id = $1`, [cid]);
       const rid = (await pool.query<{ id: string }>(
         `select id from campaign_recipients where campaign_id = $1`, [cid],
       )).rows[0]!.id;

@@ -16,6 +16,7 @@ import { RETRYABLE_TEMPLATE_VAR_CODES, type EtatRenvoi, type RetryReset } from '
 import { raisonDuRenvoiFerme, renvoiOuvert } from '../campaign/renvoi';
 import { enfilerRunDeCampagne, renvoyerDestinataire } from '../http/campaigns';
 import { PAUSES_SANS_REPRISE, REFUS_HEURES_SANS_OUVERTURE, messageDePause, type MotifDePause } from '../campaign/pause';
+import { RELANCE_131049 } from '../campaign/retry-sweep';
 import { horairesExploitables } from '../lib/heures-ouvrees';
 import type { PgTenantSettingsStore } from '../settings/store.pg';
 import type { CampaignCategory } from '../campaign/types';
@@ -2747,20 +2748,34 @@ function cadenceDe(e: EtatConfirme): string[] {
           + 'attendent : les étapes suivantes du parcours partent à leur heure, sauf une Attente réglée sur les heures ouvrées.'
         : 'Elle n’envoie que pendant les heures d’ouverture de l’espace (Paramètres) : lancée hors de ces heures, ou interrompue par la fermeture, elle attend l’ouverture suivante et reprend seule.')
       : 'Elle envoie à toute heure, sans attendre les heures d’ouverture de l’espace.',
-    // 🔴 Ne dit que ce qui se fait (relecture de la 8d) : le seul échec que le balayage reprend aujourd'hui (`runRetrySweep`),
-    // le numéro non délivrable (131026), et ce qu'il fait d'un second échec (`listRetry131026SecondFail` : la fiche, et
-    // HubSpot s'il est relié). La relance d'une limite de Meta (131049) ne part jamais, la fenêtre du matin du worker se
-    // lisant mal (`isMorningParis`, `src/worker.ts`) : la page ne la promet pas. Sans le rattrapage à toute heure (9b, une
-    // campagne aux heures ouvrées), le balayage attend l'ouverture de l'espace (`fenetreOuverte`) : la phrase le dit.
+    // 🔴 Ne dit que ce qui se fait (relecture de la 8d, livraison 9e de B10) : les échecs que le balayage reprend
+    // (`runRetrySweep`, `reessaiDesEchecs`).
     // 🔴 Une campagne de scénario (B10, livraison 9c) : son destinataire porte un identifiant de démarrage (`wf-…`, le moteur),
     // jamais celui du message que le scénario envoie, et l'accusé d'échec de Meta (131026) ne la retrouve pas
     // (`updateDeliveryByMessageId`) : le balayage ne voit rien à réessayer, sa case cochée ou non, comme dans la console.
     e.scenario !== null
       ? 'Un message du scénario que Meta n’arrive pas à livrer n’est pas réessayé : son échec arrive au fil de la conversation, pas à la campagne.'
       : e.reessayer
-        ? `Un envoi vers un numéro non délivrable est réessayé une fois${e.rattrapageHorsHoraires ? '' : ', pendant les heures d’ouverture de l’espace'} ; s’il échoue encore, le numéro est marqué injoignable.`
+        ? reessaiDesEchecs(e)
         : 'Un envoi qui échoue n’est pas réessayé.',
   ];
+}
+
+/**
+ * Le réessai des échecs que la page promet, les deux que le balayage reprend (`runRetrySweep`) : le numéro non délivrable
+ * (131026), et ce qu'il fait d'un second échec (`listRetry131026SecondFail` : la fiche, et HubSpot s'il est relié) ; la
+ * limite de Meta (131049), remise en attente le matin à l'heure de l'espace (son fuseau, `matinDansLeFuseau`) et dans la
+ * borne d'âge de `listRetry131049`, par les nombres mêmes que le balayage applique (`RELANCE_131049`), puis envoyée au
+ * débit de la campagne. La relecture de la 8d l'avait retirée : la fenêtre du matin ne s'ouvrait jamais (l'heure lue
+ * `NaN`), réparée par la livraison 9e de B10. Sans le rattrapage à toute heure (9b, une campagne aux heures ouvrées), le
+ * balayage attend l'ouverture de l'espace (`fenetreOuverte`), pour l'un comme pour l'autre : la phrase le dit.
+ */
+function reessaiDesEchecs(e: EtatConfirme): string {
+  const horaires = e.rattrapageHorsHoraires ? '' : ', pendant les heures d’ouverture de l’espace';
+  const { matinDebut, matinFin, delaiMinHeures, ageMaxHeures } = RELANCE_131049;
+  return `Un envoi vers un numéro non délivrable est réessayé une fois${horaires} ; s’il échoue encore, le numéro est marqué injoignable. `
+    + `Un envoi bloqué par une limite de Meta est remis en attente une fois, un matin entre ${matinDebut} h et ${matinFin} h (heure de l’espace)${horaires}, `
+    + `au moins ${delaiMinHeures} heures et au plus ${ageMaxHeures} heures après son échec, puis repart au débit de la campagne.`;
 }
 
 /** Le plus long texte d'un message que la page cite en entier : au-delà, il est coupé, et la page le dit. */

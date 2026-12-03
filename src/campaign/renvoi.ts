@@ -12,6 +12,15 @@ export function renvoiOuvert(statut: string, webhookId: string | null): boolean 
   return statut === 'running' || (statut === 'completed' && webhookId === null);
 }
 
+/**
+ * La même règle en SQL, sur une campagne aliasée `c` : celle des relances automatiques (le réessai d'un 131049 ou d'un
+ * 131026 et la bascule d'étage, relecture de la livraison 9e de B10), dont le run enverrait lui aussi toute l'attente
+ * d'un brouillon, d'une campagne programmée (avant l'heure choisie) ou en pause (et une pause levée des semaines plus
+ * tard ferait partir un réessai hors de toute borne d'âge). Tenue égale à `renvoiOuvert`, statut par statut, au banc
+ * (`tests/integration/relance-131049.integration.test.ts`).
+ */
+export const RENVOI_OUVERT_SQL = `(c.status = 'running' or (c.status = 'completed' and c.webhook_id is null))`;
+
 /** Pourquoi un renvoi est refusé, dit à la personne avec ce qu'elle peut faire à la place. */
 export function raisonDuRenvoiFerme(statut: string, webhookId: string | null): string {
   if (statut === 'paused') return 'la campagne est en pause : reprenez-la d’abord, puis renvoyez';

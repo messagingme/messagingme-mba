@@ -19,7 +19,7 @@ import type { BusinessHours } from '../src/workflow/conditions';
 
 const R = (id: string, horsHoraires = false): AutoRetryRecipient => ({
   id, campaignId: `c-${id}`, tenantId: `t-${id}`, contactId: `ct-${id}`, toE164: `+3360${id}`,
-  rattrapageHorsHoraires: horsHoraires,
+  rattrapageHorsHoraires: horsHoraires, retryCount: 0,
 });
 
 const C = (id: string, horsHoraires = false): CandidatBascule => ({

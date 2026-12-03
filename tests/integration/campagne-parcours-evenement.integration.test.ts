@@ -87,6 +87,8 @@ describe.skipIf(!url)('campaigns.parcours_evenement : écrite à la création, r
     )).rows[0]!.id;
     const cid = await repo.insertCampaign({ ...base(), parcoursEvenement: PONT });
     await repo.insertRecipients(cid, [{ contactId, toE164: '+33600005055', resolvedParams: [] }]);
+    // Lancée : les relances ne visent qu'une campagne en cours ou terminée (relecture de la 9e, `RENVOI_OUVERT_SQL`).
+    await pool.query(`update campaigns set status = 'running' where id = $1`, [cid]);
     const rid = (await pool.query<{ id: string }>(`select id from campaign_recipients where campaign_id = $1`, [cid])).rows[0]!.id;
     await store.markResult(rid, { status: 'sent', messageId: 'wamid.pont', sentAt: Date.now() });
     await store.updateDeliveryByMessageId('wamid.pont', 'failed', 'Message undeliverable', 131026, null);

@@ -513,6 +513,8 @@ describe.skipIf(!url)('purge RGPD — ce qui part et ce qui reste', () => {
     const simple = await campagne('itest-purge-en-cours');
     const chainee = await campagne('itest-purge-repli');
     await pool.query(`insert into campaign_etages (campaign_id, rang, canal) values ($1, 2, 'rcs')`, [chainee]);
+    // En cours : la bascule ne vise qu'une campagne en cours ou terminée (relecture de la 9e, `RENVOI_OUVERT_SQL`).
+    await pool.query(`update campaigns set status = 'running' where id = any($1::uuid[])`, [[simple, chainee]]);
 
     // Le run lit sa liste AVANT la purge : c'est tout le cas.
     const liste = new Map((await recipients.listPending(simple)).map((p) => [p.contactId, p]));

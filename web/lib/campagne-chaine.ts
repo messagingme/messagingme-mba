@@ -99,6 +99,35 @@ export function reessaiProposable(chaine: EtageAssistant[]): boolean {
 }
 
 /**
+ * LA RELANCE D'UN ENVOI BLOQUÉ PAR UNE LIMITE DE META (131049), telle que la case la dit (livraison 9e de B10) : les
+ * nombres du balayage (`RELANCE_131049`, `src/campaign/retry-sweep.ts`), que la console ne peut pas importer, recopiés
+ * et tenus égaux par `tests/relance-131049.test.ts`, comme le débit ci-dessous l'est par `tests/mcp-prepare-campaign.test.ts`.
+ */
+export const RELANCE_LIMITE_META = { matinDebut: 8, matinFin: 12, delaiMinHeures: 24, ageMaxHeures: 72 } as const;
+
+/**
+ * CE QUE DIT LA CASE « RÉESSAYER LES ENVOIS QUI ÉCHOUENT », et rien qui ne se fasse pas (relecture de la livraison 9e) :
+ *  - l'heure dite est celle de la REMISE en attente, dans le fuseau de l'espace ; l'envoi suit au débit de la campagne ;
+ *  - aux heures ouvrées (la case voisine), les deux réessais attendent l'ouverture de l'espace : leur rattrapage s'en
+ *    dérive (`rattrapage_hors_horaires`, l'inverse de cette case, `entreeDeCreation`) ;
+ *  - une campagne qui ouvre un scénario n'en réessaie aucun message (son échec revient à la conversation, pas à la
+ *    campagne, `src/mise-en-ligne/envois.ts`) : la case le dit, sans rien changer de ce qui part. Tant que le contenu
+ *    n'est pas choisi (l'étape suivante), la phrase générale le dit aussi.
+ */
+export function descriptionDuReessai(o: { heuresOuvrees: boolean; scenario: boolean }): string {
+  if (o.scenario) {
+    return 'Votre campagne ouvre un scénario : un message du scénario que Meta n’arrive pas à livrer n’est pas réessayé, '
+      + 'son échec arrive au fil de la conversation, pas à la campagne.';
+  }
+  const { matinDebut, matinFin, delaiMinHeures, ageMaxHeures } = RELANCE_LIMITE_META;
+  const horaires = o.heuresOuvrees ? ', pendant vos heures d’ouverture' : '';
+  return `Un envoi bloqué par une limite de Meta est remis en attente une fois, un matin entre ${matinDebut} h et ${matinFin} h `
+    + `(heure de votre espace)${horaires}, au moins ${delaiMinHeures} heures et au plus ${ageMaxHeures} heures après son échec, `
+    + `puis repart au débit de la campagne ; un numéro non délivrable est retenté une fois${horaires}, puis marqué injoignable. `
+    + 'Sans chaîne de repli, c’est le seul rattrapage disponible ; un message d’un scénario, lui, n’est pas réessayé.';
+}
+
+/**
  * Ce qu'un étage doit porter pour qu'on ait le droit d'avancer. Miroir MINIMAL de `ContenuEtage`
  * (`AssistantCampagne.tsx`), volontairement réduit aux seuls champs qui décident : cette lib ne connaît
  * ni React ni le reste de l'écran, c'est ce qui la rend exerçable en quelques millisecondes.

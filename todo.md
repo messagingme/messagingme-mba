@@ -83,8 +83,40 @@ fenêtre plus longue), jamais en l'affaiblissant.
 
 - `POST /campaigns/:campaignId/run` répond 202 `enqueued` sur une campagne échouée, que le job refuse ensuite (un appel
   direct seulement : la console et le oui ne l'offrent pas). Un 409, comme le renvoi d'un destinataire.
-- Un 131026 d'une campagne échouée est remis en attente par le balayage et y reste : rien n'en part (le job refuse la
-  campagne), mais la ligne ment sur son état.
+
+## 🟡 Le réessai d'un 131049 (B10, livraison 9e) : la relecture (2026-12-03, aucun rouge)
+
+- Un 131026 qui suit une relance 131049 marque le contact injoignable au PREMIER échec. `listRetry131026SecondFail`
+  (`src/campaign/store.pg.ts`) lit `error_code = 131026 and retry_count = 1` en supposant que la relance consommée était
+  celle d'un 131026. Scénario : un 131049 le lundi, relancé le mardi matin (`retry_count = 1`) ; le relancé échoue en
+  131026 (le numéro n'est plus sur WhatsApp, ou n'a pas accepté les conditions) ; au tour suivant, le balayage le prend
+  pour un second échec : `flagUnreachable` chez HubSpot et `whatsapp_joignable = false` chez nous, sans le réessai
+  promis d'un numéro non délivrable. Avant la 9e, aucun 131049 n'était relancé, donc le cas ne se présentait pas.
+  Correctif : noter le code de l'échec que la relance a consommé (une colonne), ou réserver le second échec à une
+  relance 131026.
+- Les 500 places d'un tour occupées par des lignes non relançables : `listAutoRetry` lit `order by r.id limit 500`, et
+  les gardes appliquées APRÈS la liste (la fenêtre du matin de l'espace, ses heures d'ouverture) laissent leurs lignes
+  en tête de liste à chaque tour. Scénario : plus de 500 échecs 131049 relançables d'espaces dont ce n'est pas le matin
+  (ou qui sont fermés), d'`id` plus petits que ceux d'un espace dont c'est le matin : ce dernier ne voit jamais les
+  siens, et sa fenêtre se referme. Rare aujourd'hui (aucun arriéré mesuré le 2026-12-03). Correctif : appliquer les
+  gardes en SQL (le fuseau et les heures de chaque espace se calculent mal en SQL), ou paginer par espace, ou ordonner
+  par l'âge.
+- Les échecs de plus de 72 heures restent dans l'index pour toujours : `campaign_recipients_error_code_idx` (partiel sur
+  `error_code is not null`) garde chaque 131049 jamais relancé, et la requête les parcourt à chaque tour pour les
+  écarter par la borne. Sans conséquence à la taille d'aujourd'hui. Un jour : un index partiel `where error_code =
+  131049 and retry_count = 0` (son prédicat repris mot pour mot dans le `where` de `listRetry131049`, la règle du
+  `CLAUDE.md`), ou une colonne d'instant indexée.
+- L'angle mort de la borne de 72 heures, gardée (décision prise à la relecture : pas 96 heures) : pour une campagne aux
+  heures ouvrées (lundi au vendredi), un échec du jeudi après-midi, ou du vendredi avant 9 h 15, n'est jamais relancé :
+  le vendredi matin vient avant ses 24 heures, et le premier balayage du lundi après l'ouverture de 9 h passe au-delà
+  des 72 heures. Écrit dans le code (`RELANCE_131049`), à rouvrir seulement si un client le demande.
+- Un 131049 rendu à l'envoi même (une `MetaApiError`, pas un accusé) n'a ni `delivery_updated_at` ni `sent_at` : il
+  n'est jamais listé par `listRetry131049`, avant comme après la borne d'âge (son instant est nul), quand la case de la
+  console promet de le retenter. Meta le rend d'ordinaire par l'accusé ; la sonde de l'essai réel compte ceux rendus à
+  l'envoi. S'il y en a : prendre `claimed_at` pour instant de l'échec (`INSTANT_ECHEC_SQL`,
+  `src/campaign/echecs-sql.ts`) dans les deux bornes, avec son test au banc ; ⚠️ et exclure alors les campagnes de
+  scénario de la relance (le point « Vérifier si Meta rend 131026 dès l'envoi » de la 9c vaudrait aussi pour lui : le
+  scénario redémarrerait).
 
 ## 🟡 Les sauvegardes du Builder (B10, livraison 8c-5) : la relecture (2026-12-02, aucun rouge)
 

@@ -17,10 +17,11 @@ import {
   type RepondeurEtage,
 } from './etages';
 import type { EntreeDeDecision } from './bascule';
+import { RELANCE_131049 } from './retry-sweep';
 import type { DeliveryStore, DeliveryStatus } from '../webhooks/delivery';
 import { lancementDeCampagne } from '../hubspot-workflow/ligne';
 import { lireParcoursEvenement, type ParcoursEvenementDeCampagne } from './parcours-evenement';
-import { renvoiOuvert } from './renvoi';
+import { RENVOI_OUVERT_SQL, renvoiOuvert } from './renvoi';
 
 export interface CreateCampaignInput {
   tenantId: string;
@@ -283,6 +284,11 @@ export interface AutoRetryRecipient {
    * plusieurs campagnes aux réglages différents.
    */
   rattrapageHorsHoraires: boolean;
+  /**
+   * Le budget de réessai lu avec lui (`retry_count`), que `resetForRetry` reprend dans son `where` : la remise ne passe
+   * que si personne ne l'a consommé entre la lecture et l'écriture (relecture de la livraison 9e de B10).
+   */
+  retryCount: number;
 }
 
 /**
@@ -907,20 +913,41 @@ export class PgCampaignRepo {
   }
 
   /**
-   * Destinataires 131049 (marketing plafonné par Meta) prêts à une auto-relance : relance permise,
-   * `retry_count=0`, échec il y a plus de 24 h. La fenêtre « début de journée » est décidée par l'appelant.
+   * Destinataires 131049 (marketing plafonné par Meta) prêts à une auto-relance : relance permise, `retry_count=0`,
+   * échec il y a plus de 24 h et au plus 72 h (`RELANCE_131049`, qui dit la raison de la borne d'âge, livraison 9e de
+   * B10). La fenêtre « début de journée » est décidée par l'appelant (`matinDansLeFuseau`, à l'heure de l'espace). La
+   * campagne est en cours ou terminée hors fil de l'eau (`RENVOI_OUVERT_SQL`), comme pour `listRetry131026`.
+   *
+   * Un échec plus vieux n'est jamais listé, et rien ne l'écrit : sa ligne reste en échec, avec son code. ⚠️ La seule
+   * clause qu'un index sert est `r.error_code = 131049` (`campaign_recipients_error_code_idx`, partiel sur
+   * `error_code is not null`, que l'égalité implique) : la borne d'âge s'ajoute à côté, sans toucher ce contrat.
    */
   async listRetry131049(nowMs: number, limit = 500): Promise<AutoRetryRecipient[]> {
+    // L'instant de l'échec, celui de la condition des 24 h d'avant la borne : l'accusé de Meta, sinon l'envoi. ⚠️ Pas
+    // `INSTANT_ECHEC_SQL` (`claimed_at` en plus) : un 131049 rendu à l'envoi même n'a ni l'un ni l'autre, il n'est donc
+    // jamais listé, avant comme après la borne (au backlog de la livraison 9e).
+    const echec = 'coalesce(r.delivery_updated_at, r.sent_at)';
+    const maintenant = 'to_timestamp($1::double precision / 1000.0)';
     return this.listAutoRetry(`r.error_code = 131049 and r.retry_count = 0
-       and coalesce(r.delivery_updated_at, r.sent_at) < to_timestamp($1::double precision / 1000.0) - interval '24 hours'`, [nowMs], limit);
+       and ${echec} < ${maintenant} - make_interval(hours => $2::int)
+       and ${echec} >= ${maintenant} - make_interval(hours => $3::int)
+       and ${RENVOI_OUVERT_SQL}`,
+    [nowMs, RELANCE_131049.delaiMinHeures, RELANCE_131049.ageMaxHeures], limit);
   }
 
-  /** Destinataires 131026 (non délivrable) à retenter une fois (retry_count=0). */
+  /**
+   * Destinataires 131026 (non délivrable) à retenter une fois (retry_count=0), d'une campagne en cours ou terminée hors
+   * fil de l'eau (`RENVOI_OUVERT_SQL`, relecture de la livraison 9e de B10) : le run d'un brouillon, d'une campagne
+   * programmée ou en pause enverrait toute son attente, et une campagne échouée garderait la ligne en attente pour rien.
+   */
   async listRetry131026(limit = 500): Promise<AutoRetryRecipient[]> {
-    return this.listAutoRetry(`r.error_code = 131026 and r.retry_count = 0`, [], limit);
+    return this.listAutoRetry(`r.error_code = 131026 and r.retry_count = 0 and ${RENVOI_OUVERT_SQL}`, [], limit);
   }
 
-  /** Destinataires 131026 déjà relancés une fois et re-échoués (retry_count=1) -> à marquer injoignables. */
+  /**
+   * Destinataires 131026 déjà relancés une fois et re-échoués (retry_count=1) -> à marquer injoignables. Sans la garde
+   * du statut de la campagne, et c'est voulu : rien n'est envoyé, seul le verdict s'écrit.
+   */
   async listRetry131026SecondFail(limit = 500): Promise<AutoRetryRecipient[]> {
     return this.listAutoRetry(`r.error_code = 131026 and r.retry_count = 1`, [], limit);
   }
@@ -937,9 +964,9 @@ export class PgCampaignRepo {
   private async listAutoRetry(cond: string, params: unknown[], limit: number): Promise<AutoRetryRecipient[]> {
     const res = await this.pool.query<{
       id: string; campaign_id: string; tenant_id: string; contact_id: string; to_e164: string;
-      rattrapage_hors_horaires: boolean;
+      rattrapage_hors_horaires: boolean; retry_count: number;
     }>(
-      `select r.id, r.campaign_id, c.tenant_id, r.contact_id, r.to_e164, c.rattrapage_hors_horaires
+      `select r.id, r.campaign_id, c.tenant_id, r.contact_id, r.to_e164, c.rattrapage_hors_horaires, r.retry_count
        from campaign_recipients r
          join campaigns c on c.id = r.campaign_id
          left join tenant_settings ts on ts.tenant_id = c.tenant_id
@@ -952,7 +979,7 @@ export class PgCampaignRepo {
     );
     return res.rows.map((r) => ({
       id: r.id, campaignId: r.campaign_id, tenantId: r.tenant_id, contactId: r.contact_id, toE164: r.to_e164,
-      rattrapageHorsHoraires: r.rattrapage_hors_horaires,
+      rattrapageHorsHoraires: r.rattrapage_hors_horaires, retryCount: r.retry_count,
     }));
   }
 
@@ -966,6 +993,10 @@ export class PgCampaignRepo {
    * Le `in (select ...)` part de `campaign_etages` (rangs > 1 rares) et rejoint `campaign_recipients` par
    * `campaign_id`, servi par l'unique `(campaign_id, contact_id)` : sans ce sens de lecture, la condition
    * d'échec seule parcourrait la plus grosse table à chaque balayage.
+   *
+   * Seulement d'une campagne en cours ou terminée hors fil de l'eau (`RENVOI_OUVERT_SQL`, relecture de la livraison 9e
+   * de B10) : la bascule enfile un run, qui enverrait toute l'attente d'un brouillon, d'une campagne programmée ou en
+   * pause.
    */
   async listCandidatsBascule(limit = 500): Promise<CandidatBascule[]> {
     const res = await this.pool.query<{
@@ -979,13 +1010,14 @@ export class PgCampaignRepo {
          join campaigns c on c.id = r.campaign_id
        where (${RECIPIENT_FAILED_SQL}) and ${NON_PURGE_SQL}
          and r.campaign_id in (select campaign_id from campaign_etages where rang > ${RANG_INITIAL})
+         and ${RENVOI_OUVERT_SQL}
        order by r.id
        limit ${limit}`,
     );
     const chaines = await this.lireChainesDe([...new Set(res.rows.map((r) => r.campaign_id))]);
     const candidats: CandidatBascule[] = res.rows.map((r) => ({
       id: r.id, campaignId: r.campaign_id, tenantId: r.tenant_id, contactId: r.contact_id, toE164: r.to_e164,
-      rattrapageHorsHoraires: r.rattrapage_hors_horaires,
+      rattrapageHorsHoraires: r.rattrapage_hors_horaires, retryCount: r.retry_count,
       codeErreur: r.error_code,
       chaine: chaines.get(r.campaign_id) ?? [],
       rangCourant: r.etage_courant,
@@ -1232,16 +1264,20 @@ export class PgCampaignRepo {
   /**
    * Remet un destinataire en `pending` pour une auto-relance : incrémente retry_count, pose retried_at, efface
    * l'erreur (le prochain run le renvoie avec ses resolved_params). Atomique (`where status='failed'`).
+   *
+   * 🔴 `retry_count = $2`, le budget que la liste a lu (`AutoRetryRecipient.retryCount`) : l'UPDATE est le verrou à
+   * l'exécution (relecture de la livraison 9e de B10). Sans lui, un tour qui a lu la ligne avant qu'un autre la remette
+   * en attente, qu'elle reparte et échoue de nouveau, la remettrait une seconde fois : deux réessais pour un budget d'un.
    */
-  async resetForRetry(id: string): Promise<boolean> {
+  async resetForRetry(id: string, retryCountLu: number): Promise<boolean> {
     // Efface aussi l'état de livraison et l'ancien message_id : sinon le compteur d'échecs resterait faux, et
     // une redélivrance tardive du webhook Meta (at-least-once) sur l'ancien wamid réécrirait `delivery_status =
     // 'failed'` pendant la relance (`updateDeliveryByMessageId` filtre sur message_id).
     const res = await this.pool.query(
       `update campaign_recipients set status = 'pending', retry_count = retry_count + 1, retried_at = now(),
          error = null, error_code = null, message_id = null, delivery_status = null, delivery_error = null, delivery_updated_at = null, claimed_at = null
-       where id = $1 and (status = 'failed' or delivery_status = 'failed')`,
-      [id],
+       where id = $1 and retry_count = $2 and (status = 'failed' or delivery_status = 'failed')`,
+      [id, retryCountLu],
     );
     return (res.rowCount ?? 0) === 1;
   }

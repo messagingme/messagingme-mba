@@ -577,6 +577,25 @@ par lui-même : sans ce refus, leur run la remettait en `running` et envoyait to
 relance légitimement : la console n'offre « Lancer » qu'à un brouillon ou une pause, le oui et le renvoi la refusent, et
 les balayages des campagnes programmées, en pause, gelées ou au fil de l'eau ne prennent pas ce statut.
 
+🔴 **Les relances automatiques ne visent qu'une campagne en cours ou terminée, et celle d'une limite de Meta (131049)
+part le matin de l'espace, jamais plus de 72 heures après l'échec** (livraison 9e de B10 et sa relecture). Le réessai
+d'un 131049 ou d'un 131026 et la bascule d'étage enfilent un run, qui enverrait toute l'attente d'un brouillon, d'une
+campagne programmée ou en pause : leurs listes ne prennent qu'une campagne en cours, ou terminée hors fil de l'eau, la
+règle du renvoi à la main (`renvoiOuvert`) écrite en SQL à côté d'elle (`RENVOI_OUVERT_SQL`, `src/campaign/renvoi.ts`) ;
+le verdict d'un second 131026, qui n'envoie rien, les prend toutes. La fenêtre du matin est `matinDansLeFuseau`
+(`src/campaign/retry-sweep.ts`, de 8 h comprise à midi exclue), dans le fuseau de chaque espace (`horairesEffectifs`,
+celui de ses heures d'ouverture, demandé une fois par espace et par tour), sur l'heure lue en NOMBRE
+(`heureDansLeFuseau` : la partie `hour` de `formatToParts`, `hourCycle: 'h23'`) : le texte de `format` en `fr-FR` (« 10
+h ») se lisait `NaN`, et aucune relance n'était partie avant le 2026-12-03 ; un fuseau illisible saute les 131049 de son
+espace. `listRetry131049` ne liste qu'un échec d'au moins 24 et d'au plus 72 heures (`RELANCE_131049`), sur l'instant de
+l'accusé de Meta, sinon de l'envoi ; plus vieux, rien ne l'écrit, sa ligne reste en échec avec son code. La remise en
+attente (`resetForRetry`) relit le budget que sa liste a lu (`retry_count = $2`) : elle est le verrou à l'exécution,
+deux tours qui se chevauchent ne réessaient pas deux fois. La seule clause qu'un index sert est `r.error_code = 131049`
+(`campaign_recipients_error_code_idx`, partiel sur `error_code is not null`, que l'égalité implique) : une borne s'y
+ajoute à côté, jamais dans cette clause. Les nombres sont lus par la page du oui et la description de `retry_failures` ;
+la case de la console (`RELANCE_LIMITE_META`, `web/lib/campagne-chaine.ts`) et le catalogue des erreurs les recopient
+dans `web/`, tenus égaux par `tests/relance-131049.test.ts`.
+
 ### 4.3 Un scénario s'exécute
 
 `walk(graph, startNodeId, ctx?, opts?)` est **PUR** : aucune IO. Il rend les actions à jouer et un état de
@@ -4821,7 +4840,7 @@ automations, servis par le principal) : ça tient parce que `enqueue` crée sa f
 | `campaign/schedule-sweep` | enfile les campagnes programmées dues, PUIS marque `running` |
 | campagne au fil de l'eau | relance celles qui ont un destinataire en attente |
 | `campaign/reprise-sweep` | reprend les pauses à échéance (`debit`, `hors_horaires`) |
-| `campaign/retry-sweep` | auto-relance des échecs |
+| `campaign/retry-sweep` | auto-relance des échecs d'une campagne en cours ou terminée : la bascule d'étage, le 131026 tout de suite, le 131049 le matin de l'espace (`matinDansLeFuseau`), de 24 à 72 heures après l'échec |
 | `workflow/wake-sweep` | réveille les parcours endormis et réclame les blocs Question à échéance |
 | `inbox/control-sweep` | rend la main au scénario après le délai de reprise |
 | `mba/handoff` (`reconcilierHandoffSurHoraires`) | applique le mode `business_hours` du passage de main Meta et réconcilie l'état chez Meta avec la base, pour les seuls espaces en `business_hours`, un échec restant local à l'espace |

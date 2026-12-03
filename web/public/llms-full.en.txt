@@ -4999,7 +4999,7 @@ Marketing message not delivered: Meta limits the marketing each person receives,
 
 What to do: Do not retry right away: wait at least 24 hours. Meta does not say when the limit lifts.
 
-What Messaging Me already does: When retry is on (the campaign box, or the workspace setting for an API send), it is tried again the next morning.
+What Messaging Me already does: A multi-channel campaign moves to the next channel. Otherwise, when retry is on (the campaign box, or the workspace setting for an API send), it is queued again once, in the morning (8:00 to 12:00 in the workspace’s time zone, and within its opening hours if the campaign waits for them), at least 24 and at most 72 hours after it failed, then leaves at the campaign’s rate.
 
 <a id="meta-131050"></a>
 

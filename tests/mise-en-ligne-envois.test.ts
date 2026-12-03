@@ -297,6 +297,18 @@ describe('le oui d’une campagne (CSM, B8)', () => {
 });
 
 /**
+ * Le réessai que la page promet (livraisons 8d et 9e de B10) : le numéro non délivrable, et la limite de Meta (131049) par
+ * les nombres du balayage (`RELANCE_131049`, écrits ici en dur : changés là-bas, la page change et ce test le voit), à
+ * toute heure ou, sans le rattrapage à toute heure, pendant les heures d'ouverture (`AUX_HEURES`). L'heure dite est celle
+ * de la remise en attente, dans le fuseau de l'espace, et l'envoi suit au débit de la campagne (relecture de la 9e).
+ */
+const AUX_HEURES = ', pendant les heures d’ouverture de l’espace';
+const REESSAI = (horaires = ''): string =>
+  `Un envoi vers un numéro non délivrable est réessayé une fois${horaires} ; s’il échoue encore, le numéro est marqué injoignable. `
+  + `Un envoi bloqué par une limite de Meta est remis en attente une fois, un matin entre 8 h et 12 h (heure de l’espace)${horaires}, `
+  + 'au moins 24 heures et au plus 72 heures après son échec, puis repart au débit de la campagne.';
+
+/**
  * LE DÉBIT ET LE RÉESSAI DES ÉCHECS D'UNE CAMPAGNE (B10, livraison 8d, décision de Julien du 2026-12-02) : la page qui lance
  * les dit, et le clic les relit avec le reste de ce qu'elle a montré.
  */
@@ -315,8 +327,9 @@ describe('le oui d’une campagne dit son débit et son réessai (B10, livraison
       'Elle part à 60 messages par minute au plus.',
       // Les heures (B10, livraison 9b), à leur défaut.
       'Elle envoie à toute heure, sans attendre les heures d’ouverture de l’espace.',
-      // Ce qui se fait, et rien d'autre (relecture de la 8d) : la relance d'une limite de Meta (131049) ne part jamais.
-      'Un envoi vers un numéro non délivrable est réessayé une fois ; s’il échoue encore, le numéro est marqué injoignable.',
+      // Ce qui se fait (relecture de la 8d) : le numéro non délivrable, et la limite de Meta (131049) depuis la livraison 9e,
+      // qui a réparé la fenêtre du matin (elle ne s'ouvrait jamais) et borné l'âge de l'échec.
+      REESSAI(),
       // La réponse d'un contact (B10, livraison 9b), à son défaut.
       'Quand un contact répond, le répondeur de l’espace (Accueil) prend la main, comme pour toute conversation.',
     ]);
@@ -396,7 +409,8 @@ describe('le oui d’une campagne dit ses heures, ce que devient une réponse et
     for (const prevueLe of [null, '2026-11-25T10:00:00.000Z']) {
       const l = await lignes({ heuresOuvrees: true, rattrapageHorsHoraires: false, prevueLe });
       expect(l[2]).toBe('Elle n’envoie que pendant les heures d’ouverture de l’espace (Paramètres) : lancée hors de ces heures, ou interrompue par la fermeture, elle attend l’ouverture suivante et reprend seule.');
-      expect(l[3]).toBe('Un envoi vers un numéro non délivrable est réessayé une fois, pendant les heures d’ouverture de l’espace ; s’il échoue encore, le numéro est marqué injoignable.');
+      // Les deux réessais attendent l'ouverture, la limite de Meta comme le numéro non délivrable (livraison 9e).
+      expect(l[3]).toBe(REESSAI(AUX_HEURES));
       // Puis ce que devient une réponse, pour un lancement daté comme immédiat.
       expect(l).toHaveLength(5);
       expect(l[4]).toMatch(/^Quand un contact répond/);
@@ -440,10 +454,8 @@ describe('le oui d’une campagne dit ses heures, ce que devient une réponse et
   it('🔴 le réessai suit la colonne du balayage (`rattrapage_hors_horaires`), pas la case des heures', async () => {
     // Des couples que ni la console ni Claude n'écrivent (une campagne de l'API publique garde le rattrapage par défaut de
     // la table, faux) : la page dit ce que le balayage fera, puisqu'il ne lit que cette colonne.
-    expect((await lignes({ heuresOuvrees: false, rattrapageHorsHoraires: false }))[3])
-      .toBe('Un envoi vers un numéro non délivrable est réessayé une fois, pendant les heures d’ouverture de l’espace ; s’il échoue encore, le numéro est marqué injoignable.');
-    expect((await lignes({ heuresOuvrees: true, rattrapageHorsHoraires: true }))[3])
-      .toBe('Un envoi vers un numéro non délivrable est réessayé une fois ; s’il échoue encore, le numéro est marqué injoignable.');
+    expect((await lignes({ heuresOuvrees: false, rattrapageHorsHoraires: false }))[3]).toBe(REESSAI(AUX_HEURES));
+    expect((await lignes({ heuresOuvrees: true, rattrapageHorsHoraires: true }))[3]).toBe(REESSAI());
   });
 
   it('🔴 les réponses à l’équipe : assignées à une personne dite par son adresse et son nom, réparties à tour de rôle, ou sans répartition', async () => {

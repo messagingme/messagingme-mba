@@ -291,7 +291,9 @@ describe.skipIf(!url)('la campagne de scénario préparée par Claude (B10, livr
     const wf = await scenarioPublie(e.tenantId, 'Relance réessai', parcours('Merci !'));
     const deScenario = await preparer(e, { scenario: wf });
     const deModele = await preparer(e, { template_name: 'promo', template_language: 'fr' });
-    // Envoyés : le moteur note un identifiant de démarrage pour une campagne de scénario (`wf-…`), le wamid pour un modèle.
+    // Lancées (les relances ne visent qu'une campagne en cours ou terminée, relecture de la 9e), puis envoyées : le moteur
+    // note un identifiant de démarrage pour une campagne de scénario (`wf-…`), le wamid pour un modèle.
+    await pool.query(`update campaigns set status = 'running' where id = any($1::uuid[])`, [[deScenario.id, deModele.id]]);
     await pool.query(`update campaign_recipients set status = 'sent', sent_at = now(), message_id = $2 where campaign_id = $1 and contact_id = $3`, [deScenario.id, `wf-${wf}`, e.contacts[0]]);
     await pool.query(`update campaign_recipients set status = 'sent', sent_at = now(), message_id = 'wamid.itest-9c-modele' where campaign_id = $1 and contact_id = $2`, [deModele.id, e.contacts[0]]);
     // L'accusé d'échec du modèle que le scénario a envoyé (son wamid), par le vrai magasin des accusés (`PgRecipientStore`) :

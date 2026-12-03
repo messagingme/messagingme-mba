@@ -61,7 +61,8 @@ export const ERREURS_META = [
     code: 131049, groupe: 'destinataire',
     sens: ['Message marketing non délivré : Meta limite le marketing que chaque personne reçoit, pour préserver l’engagement.', 'Marketing message not delivered: Meta limits the marketing each person receives, to preserve engagement.'],
     geste: ['Ne pas réessayer tout de suite : attendre au moins 24 h. Meta ne dit pas quand la limite se lève.', 'Do not retry right away: wait at least 24 hours. Meta does not say when the limit lifts.'],
-    chezNous: ['Quand le réessai est actif (la case de la campagne, ou le réglage de l’espace pour un envoi de l’API), il est retenté le lendemain matin.', 'When retry is on (the campaign box, or the workspace setting for an API send), it is tried again the next morning.'],
+    // Les nombres du balayage (`RELANCE_131049`, `src/campaign/retry-sweep.ts`), tenus égaux par `tests/relance-131049.test.ts`.
+    chezNous: ['Une campagne à plusieurs canaux passe au suivant. Sinon, quand le réessai est actif (la case de la campagne, ou le réglage de l’espace pour un envoi de l’API), il est remis en attente une fois, un matin entre 8 h et 12 h (heure de l’espace, et pendant ses heures d’ouverture si la campagne les attend), au moins 24 heures et au plus 72 heures après son échec, puis repart au débit de la campagne.', 'A multi-channel campaign moves to the next channel. Otherwise, when retry is on (the campaign box, or the workspace setting for an API send), it is queued again once, in the morning (8:00 to 12:00 in the workspace’s time zone, and within its opening hours if the campaign waits for them), at least 24 and at most 72 hours after it failed, then leaves at the campaign’s rate.'],
   },
   {
     code: 131050, groupe: 'destinataire',

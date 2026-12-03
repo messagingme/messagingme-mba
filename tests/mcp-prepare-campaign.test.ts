@@ -564,12 +564,15 @@ describe('prepare_campaign : le débit et le réessai des échecs de la console'
     };
     const parDefaut = await page({});
     expect(parDefaut).toContain('Elle part à 60 messages par minute au plus.');
-    // Ce qui se fait, et rien d'autre (relecture de la 8d) : la relance d'une limite de Meta (131049) ne part jamais.
-    expect(parDefaut).toContain('Un envoi vers un numéro non délivrable est réessayé une fois ; s’il échoue encore, le numéro est marqué injoignable.');
-    expect(parDefaut).not.toMatch(/limite de Meta/);
+    // Ce qui se fait (relecture de la 8d) : le numéro non délivrable, et la limite de Meta (131049) depuis la livraison 9e,
+    // qui a réparé la fenêtre du matin et borné l'âge de l'échec (les nombres du balayage, `RELANCE_131049`).
+    expect(parDefaut).toContain('Un envoi vers un numéro non délivrable est réessayé une fois ; s’il échoue encore, le numéro est marqué injoignable. '
+      + 'Un envoi bloqué par une limite de Meta est remis en attente une fois, un matin entre 8 h et 12 h (heure de l’espace), au moins 24 '
+      + 'heures et au plus 72 heures après son échec, puis repart au débit de la campagne.');
     const donne = await page({ rate_per_minute: 1, retry_failures: false });
     expect(donne).toContain('Elle part à 1 message par minute au plus.');
     expect(donne).toContain('Un envoi qui échoue n’est pas réessayé.');
+    expect(donne).not.toMatch(/limite de Meta/);
   });
 
   it('le schéma annonce le débit, ses bornes et son défaut, et le réessai, en anglais', () => {
@@ -577,8 +580,9 @@ describe('prepare_campaign : le débit et le réessai des échecs de la console'
     expect(p.rate_per_minute).toMatchObject({ type: ['integer', 'null'], minimum: 1, maximum: 80 });
     expect(p.rate_per_minute?.description).toMatch(/Omitted or null: 60/);
     expect(p.retry_failures).toMatchObject({ type: 'boolean' });
-    expect(p.retry_failures?.description).toMatch(/a send to an undeliverable number is tried once more, and the number is marked unreachable if it fails again\. Omitted: true/);
-    expect(p.retry_failures?.description).not.toMatch(/limit of Meta/);
+    // La limite de Meta (131049) depuis la livraison 9e : la fenêtre (à l'heure de l'espace, celle de la remise en attente)
+    // et les délais du balayage, le débit de la campagne et les heures d'ouverture, que le modèle redira.
+    expect(p.retry_failures?.description).toMatch(/a send to an undeliverable number is tried once more, and the number is marked unreachable if it fails again; a send blocked by a Meta limit is queued again once, in the morning \(8:00 to 12:00 in the workspace's time zone\), at least 24 and at most 72 hours after it failed, then leaves at the campaign's rate\. With business_hours_only, both retries also wait for the workspace's opening hours\. Omitted: true/);
     expect(outil.description).toMatch(/60 messages per minute at most and retries the sends that fail/);
     // Le modèle, ou un scénario (B10, livraison 9c) : ni l'un ni l'autre n'est requis seul, l'outil refuse l'absence des deux.
     expect(outil.entree.required).toBeUndefined();

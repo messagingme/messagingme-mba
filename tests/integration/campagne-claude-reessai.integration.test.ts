@@ -24,7 +24,8 @@ const url = process.env.DATABASE_URL ?? '';
  * campagne (`failed`) avec son attente ; le numéro est reconnecté ; le balayage remet l'échec en attente et enfile le run de
  * la campagne. 🔴 Deux correctifs : (1) `prepare_campaign` pose le rattrapage à toute heure, comme la console heures ouvrées
  * décochées, donc l'échec n'attend plus des jours les heures d'ouverture ; (2) `campaignRunJob` refuse une campagne échouée,
- * donc son attente ne repart jamais. Le vrai `prepare_campaign`, le vrai magasin des campagnes, la vraie déconnexion, le vrai
+ * donc son attente ne repart jamais. Depuis la relecture de la livraison 9e, le balayage ne la relance même plus
+ * (`RENVOI_OUVERT_SQL`). Le vrai `prepare_campaign`, le vrai magasin des campagnes, la vraie déconnexion, le vrai
  * balayage et le vrai job ; seuls Meta (le modèle lu, l'envoi) et la page du oui sont des faux.
  * ⚠️ Ne PAS le lancer en local sur le `DATABASE_URL` du `.env` (la base de production) : la CI ou le banc PGlite.
  */
@@ -121,13 +122,13 @@ describe.skipIf(!url)('le réessai d’une campagne préparée par Claude (relec
     const enfiles: string[] = [];
     const deLEspace = <T extends { tenantId: string }>(xs: T[]): T[] => xs.filter((x) => x.tenantId === tenantId);
     const bilan = await runRetrySweep({
-      // Hors de la fenêtre du matin : seul le 131026 est en jeu, comme en production aujourd'hui.
+      // Hors de la fenêtre du matin : seul le 131026 est en jeu (la relance d'un 131049 a son banc, `relance-131049`).
       isMorningWindow: () => false,
       list131049: async () => [],
       repo: {
         listRetry131026: async () => deLEspace(await repo.listRetry131026()),
         listRetry131026SecondFail: async () => deLEspace(await repo.listRetry131026SecondFail()),
-        resetForRetry: (id) => repo.resetForRetry(id),
+        resetForRetry: (id, lu) => repo.resetForRetry(id, lu),
         markUnreachableDone: (id) => repo.markUnreachableDone(id),
         listCandidatsBascule: async () => deLEspace(await repo.listCandidatsBascule()),
         basculerEtage: (id, rang) => repo.basculerEtage(id, rang),
@@ -171,16 +172,17 @@ describe.skipIf(!url)('le réessai d’une campagne préparée par Claude (relec
     expect(await statutsDesDestinataires(campagne)).toEqual(['pending', 'pending', 'pending', 'pending']);
   });
 
-  it('🔴 (2) arrêtée par « Déconnecter le numéro », puis relancée par le réessai de ses échecs : rien de son attente ne part', async () => {
+  it('🔴 (2) arrêtée par « Déconnecter le numéro » : le réessai ne la relance plus, et un run qui l’atteindrait n’envoie rien de son attente', async () => {
     const { tenantId, numero, contacts } = await espace('itest-8d-deconnexion');
     const campagne = await campagneDeClaudeEnCours(tenantId, contacts);
     // Le soir même, l'administrateur déconnecte le numéro : la campagne est arrêtée pour de bon, avec son attente.
     expect(await new PgDeconnexionNumeroStore(pool).detacher(tenantId)).toMatchObject({ campagnesArretees: 1 });
     expect((await pool.query(`select status from campaigns where id = $1`, [campagne])).rows[0]).toEqual({ status: 'failed' });
-    // Il le reconnecte ; puis le balayage remet l'échec en attente et enfile le run de la campagne.
+    // Il le reconnecte ; le balayage ne relance plus rien d'une campagne échouée (relecture de la livraison 9e de B10,
+    // `RENVOI_OUVERT_SQL`) : son échec reste en échec, au lieu d'être remis dans une attente d'où rien ne part.
     await relier(tenantId, numero);
-    expect(await balayer(tenantId, true)).toEqual({ retried: 1, enfiles: [campagne] });
-    // Le run enfilé, par le vrai job : la campagne échouée ne repart pas.
+    expect(await balayer(tenantId, true)).toEqual({ retried: 0, enfiles: [] });
+    // Un run enfilé par un autre chemin, par le vrai job : la campagne échouée ne repart pas (R2 de la 8d).
     const sender = new SenderQuiNote();
     const rapport = await campaignRunJob({ campaignId: campagne }, {
       repo: { getCampaign: (id) => repo.getCampaign(id) },
@@ -193,6 +195,6 @@ describe.skipIf(!url)('le réessai d’une campagne préparée par Claude (relec
     expect(rapport).toMatchObject({ sent: 0, reason: 'campagne échouée' });
     expect(sender.appels).toEqual([]);
     expect((await pool.query(`select status from campaigns where id = $1`, [campagne])).rows[0]).toEqual({ status: 'failed' });
-    expect(await statutsDesDestinataires(campagne)).toEqual(['pending', 'pending', 'pending', 'pending']);
+    expect(await statutsDesDestinataires(campagne)).toEqual(['failed', 'pending', 'pending', 'pending']);
   });
 });

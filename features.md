@@ -1943,14 +1943,17 @@ scénario : le formulaire est celui de Contenu > Templates, sans le nom, que le 
   Un mini-formulaire propose les champs concernés : on saisit la bonne valeur, elle est **enregistrée sur la fiche
   du contact** (les autres champs ne sont pas touchés), et le message repart. Si la variable est **toujours** vide,
   le renvoi est refusé avec un message clair plutôt que de rejouer le même échec.
-- ✅ **Auto-relance des échecs de livraison** (la case « Réessayer les envois qui échouent » de la campagne,
-  cochée par défaut ; une campagne créée avant le 2026-09-23 suit l'ancien réglage d'espace, et un envoi créé par
-  l'API publique aussi, faute de choix exprimé) : quand un message
-  échoue pour une raison connue pour être passagère, la console le **rejoue toute seule une fois**. Les échecs de
-  type « pas de fenêtre » repartent au **début de la journée suivante** (entre 8 h et midi, heure de Paris), là où
-  le destinataire est le plus susceptible de recevoir. Un numéro qui échoue **deux fois** est signalé
-  **injoignable dans HubSpot** plutôt que réessayé indéfiniment. Le compteur d'échecs de la campagne est remis à
-  plat à chaque relance, il ne double jamais.
+- ✅ **Auto-relance des échecs de livraison** (la case « Réessayer les envois qui échouent » de la campagne, cochée par
+  défaut ; une campagne créée avant le 2026-09-23 suit l'ancien réglage d'espace, et un envoi créé par l'API publique
+  aussi, faute de choix exprimé) : quand un message échoue pour une raison connue pour être passagère, la console le
+  **rejoue toute seule une fois**. Un envoi bloqué par une **limite de Meta** (le plafond de marketing par personne) est
+  remis en attente **un matin** (entre 8 h et midi, à l'heure de l'espace), au moins 24 heures et au plus 72 heures
+  après son échec, puis repart au débit de la campagne : plus vieux, il reste en échec, le contact ayant oublié la
+  campagne (depuis le 2026-12-03, lot 1 du CSM virtuel, B10, livraison 9e ; cette relance ne partait jamais avant,
+  l'heure étant mal lue). Une relance ne touche qu'une campagne en cours ou terminée : jamais un brouillon, une campagne
+  programmée ou en pause, dont le départ enverrait toute l'attente, ni une campagne échouée ou au fil de l'eau arrêtée,
+  d'où plus rien ne part. Un numéro qui échoue **deux fois** est signalé **injoignable dans HubSpot** plutôt que
+  réessayé indéfiniment. Le compteur d'échecs de la campagne est remis à plat à chaque relance, il ne double jamais.
 - ✅ **Garde-fous** : opt-in requis (un opt-out explicite bloque tout, marketing comme utility ; en marketing seul
   un opt-in explicite passe), coupure automatique sur quality rating rouge ou taux d'échec trop haut, claim
   atomique anti double-envoi, idempotence. Le plafond anti-répétition par contact est **retiré** (désactivé par
@@ -3720,6 +3723,12 @@ aussi tout faire depuis la console, sans Claude Code (2026-10-22, voir la carte 
   la campagne), et ni la page ni le récapitulatif de Claude ne le promettent. Les réponses vont au scénario tant que son
   parcours les attend, puis au répondeur de l'espace : réponses à l'équipe, répartition et répondeur sont refusés avec
   un scénario, comme l'assistant de la console ne les propose pas.
+  Depuis le 2026-12-03 (lot 1 du CSM virtuel, B10, livraison 9e), le réessai d'une campagne reprend aussi un envoi
+  bloqué par une limite de Meta (le plafond de marketing par personne) : remis en attente une fois, un matin (entre 8 h
+  et midi, à l'heure de l'espace), au moins 24 heures et au plus 72 heures après son échec, et pendant les heures
+  d'ouverture de l'espace pour une campagne qui n'envoie que pendant elles, puis envoyé au débit de la campagne ; plus
+  vieux, il reste en échec. La page du clic et la description de Claude le disent à nouveau : cette relance ne partait
+  jamais (l'heure était mal lue), et la livraison 8d l'avait retirée de la page plutôt que de la promettre.
 - ✅ **Claude cible par achats, pays et activité** (2026-11-03, offre Pro) : « mes clients qui ont commandé deux fois en
   90 jours », « les Belges inactifs depuis trois mois », « ceux qui n'ont rien acheté depuis six mois ». `find_contacts`,
   `tag_contacts`, `set_contact_field` et `prepare_campaign` prennent les commandes Shopify payées (nombre, dépense dans la

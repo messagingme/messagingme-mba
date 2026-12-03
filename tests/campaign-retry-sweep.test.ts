@@ -9,6 +9,7 @@ const R = (id: string, campaignId = `c-${id}`): AutoRetryRecipient => ({
   // historiques ci-dessous posent donc tous la question à `fenetreOuverte`, dont le défaut du gabarit
   // répond « ouvert » : leur comportement est rigoureusement celui d'avant.
   rattrapageHorsHoraires: false,
+  retryCount: 0,
 });
 
 /** Un candidat à la bascule : le destinataire de `R`, plus tout ce que la règle demande. */
@@ -137,6 +138,59 @@ describe('runRetrySweep (F6)', () => {
     // 'a' throw, mais 'b' est quand même traité.
     expect((await runRetrySweep(d.d)).retried).toBe(1);
     expect(d.enqueued).toEqual(['c-b']);
+  });
+});
+
+/**
+ * LA RELECTURE DE LA LIVRAISON 9e DE B10 : le matin de CHAQUE espace, dans son fuseau, et le budget lu passé à la remise.
+ * Le vrai fuseau et la vraie requête ont leur banc (`tests/integration/relance-131049.integration.test.ts`) ; ici, ce que
+ * le balayage fait de ce qu'on lui répond.
+ */
+describe('runRetrySweep : le matin de chaque espace, et la remise qui relit son budget (livraison 9e)', () => {
+  const DE = (id: string, tenantId: string, retryCount = 0): AutoRetryRecipient => ({ ...R(id), tenantId, retryCount });
+
+  it('🔴 un 131049 ne part que le matin de SON espace : celui d’un espace où c’est la nuit attend', async () => {
+    const d = deps({
+      isMorningWindow: (t) => t === 'paris',
+      list131049: async () => [DE('1', 'paris'), DE('2', 'martinique')],
+    });
+    expect((await runRetrySweep(d.d)).retried).toBe(1);
+    expect(d.reset).toEqual(['1']);
+  });
+
+  it('🔴 le matin est demandé une fois par espace et par tour, et seulement pour un espace qui a un 131049', async () => {
+    const demandes: string[] = [];
+    const d = deps({
+      isMorningWindow: async (t) => { demandes.push(t); return true; },
+      list131049: async () => [DE('1', 'a'), DE('2', 'a'), DE('3', 'b')],
+      repo: { listRetry131026: async () => [DE('4', 'c')] },
+    });
+    expect((await runRetrySweep(d.d)).retried).toBe(4);
+    expect(demandes).toEqual(['a', 'b']);
+  });
+
+  it('🔴 un fuseau illisible saute les 131049 de son espace, pas ceux des autres, ni le reste du tour', async () => {
+    const d = deps({
+      isMorningWindow: (t) => { if (t === 'casse') throw new RangeError('Invalid time zone specified: Mars/Olympus'); return true; },
+      list131049: async () => [DE('1', 'casse'), DE('2', 'paris')],
+      repo: { listRetry131026: async () => [DE('3', 'casse')] },
+    });
+    expect((await runRetrySweep(d.d)).retried).toBe(2);
+    expect(d.reset).toEqual(['2', '3']);
+  });
+
+  it('🔴 la remise reçoit le budget que la liste a lu, pour le relire dans son `where`', async () => {
+    // Des budgets que les vraies listes ne rendent pas (elles exigent 0) : une valeur écrite en dur se verrait.
+    const lus: Array<[string, number]> = [];
+    const d = deps({
+      list131049: async () => [DE('1', 'a', 3)],
+      repo: {
+        listRetry131026: async () => [DE('2', 'a', 7)],
+        resetForRetry: async (id, lu) => { lus.push([id, lu]); return true; },
+      },
+    });
+    await runRetrySweep(d.d);
+    expect(lus).toEqual([['1', 3], ['2', 7]]);
   });
 });
 
