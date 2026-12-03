@@ -102,7 +102,9 @@ export interface OutilAgent {
 export type Inappelable =
   | { cause: 'non_activable'; detail: string }
   | { cause: 'disparu' }
-  | { cause: 'source_inactive' };
+  | { cause: 'source_inactive' }
+  | { cause: 'scenario_supprime' }
+  | { cause: 'scenario_non_publie' };
 
 /**
  * Pourquoi un outil déjà donné ne peut plus servir, ou `null`. La cause du serveur d'abord ; face à une API d'avant,
@@ -123,6 +125,18 @@ export function raisonInappelable(o: Pick<OutilAgent, 'origin' | 'inappelable' |
       return o.origin === 'mcp'
         ? { fr: 'Le serveur MCP de cet outil n’est pas actif : activez-le dans Tools > Connecteurs MCP.', en: 'This tool’s MCP server is not active: turn it on in Tools > MCP connectors.' }
         : { fr: 'Le connecteur de cet outil n’est pas actif : activez-le dans Tools > Connecteurs API.', en: 'This tool’s connector is not active: turn it on in Tools > API connectors.' };
+    // B10, livraison 9f : le scénario qu'envoie ou lance un outil, introuvable ou vide (le moteur refuserait l'appel).
+    case 'scenario_supprime':
+      return { fr: 'Le scénario que vise cet outil n’existe plus dans les scénarios de cet espace : choisissez-en un autre (« Modifier »), ou retirez l’outil.', en: 'The scenario this tool targets no longer exists among this workspace’s scenarios: pick another one (“Edit”), or remove the tool.' };
+    case 'scenario_non_publie':
+      return { fr: 'Le scénario que vise cet outil est vide ou n’est pas publié : publiez-le, ou choisissez-en un autre (« Modifier »).', en: 'The scenario this tool targets is empty or not published: publish it, or pick another one (“Edit”).' };
+    /**
+     * 🔴 Une cause que cette console ne connaît pas encore (relecture de la 9f) : un onglet ouvert avant le push, ou un
+     * build de Vercel en retard sur l'API. Un texte générique plutôt qu'`undefined`, qui faisait planter la ligne : la
+     * cause suivante ne dépendra plus de l'ordre des déploiements.
+     */
+    default:
+      return { fr: 'Cet outil n’est pas appelable en ce moment.', en: 'This tool cannot be called right now.' };
   }
 }
 

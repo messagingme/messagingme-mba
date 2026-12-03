@@ -4858,6 +4858,11 @@ réponse qui part, un outil qui s'exécute, une sortie qui reprend le scénario,
 - ✅ **Il se souvient des 30 derniers messages échangés avec le contact, sur 30 jours**, quelle que soit la
   conversation : celle d'hier, une campagne de la semaine dernière. Tous les agents IA lisent désormais ainsi, dans
   un scénario aussi, et le premier tour lit le message qui l'a déclenché.
+  Depuis le 2026-12-03 (lot 1 du CSM virtuel, B10, livraison 9f), un modèle WhatsApp envoyé au contact (par un scénario,
+  une campagne, un envoi à une personne, Shopify, HubSpot ou votre équipe) y entre par une note qui dit qu'un message
+  pré-enregistré est parti, avec les valeurs de ses variables quand la plateforme les garde (une campagne, un envoi à
+  une personne, Shopify, HubSpot), et plus par son nom technique, que l'agent recopiait parfois dans sa première réponse
+  (« Template « … » »). Le texte exact du modèle, lui, n'est pas connu de l'agent. Le fil de l'Inbox ne change pas.
 - 🔴 **Crédit IA épuisé : la conversation passe à votre équipe**, dans « À traiter », sans réponse automatique, et
   les administrateurs de l'espace reçoivent une alerte par e-mail, une par jour au plus, avec le lien de recharge.
 - ⚠️ **Désactiver ou supprimer l'agent qui répond le retire de ce rôle** : les messages que personne ne tient vont
@@ -5136,8 +5141,12 @@ un gros bouton « Ajouter un outil », et la liste des outils posés.
 - ✅ **La liste des outils posés**, au format des lignes de l'agent de Meta : titre et ce que l'outil vise, son
   type, son état (actif ou inactif) avec « Activer » / « Désactiver », « Modifier » et « Supprimer ». Les appels
   de connecteur API et les outils MCP y entrent comme les autres. La ligne dit aussi ce qui empêche un outil de
-  servir : son système éteint, une action qui part chez le client sans autonomie accordée, ce qu'il vise qui ne
-  se lit plus.
+  servir : son système éteint, une action qui part chez le client sans autonomie accordée, ce qu'il vise qui ne se lit
+  plus. Depuis le 2026-12-03 (livraison 9f), elle dit aussi un « Envoyer un bloc » ou un « Lancer un scénario » dont le
+  scénario a été supprimé, ou n'est pas publié : l'outil ne s'active plus et l'agent ne le voit plus (il aurait échoué à
+  chaque appel), et la ligne dit quoi faire, choisir un autre scénario (« Modifier ») ou publier celui-ci. Claude le lit
+  dans `get_agent`. Un outil enchaîné dont une étape vise un tel scénario reste montré à l'agent : ses autres étapes
+  partent.
 - ✅ **L'outil appartient à l'ESPACE, l'autorisation appartient à l'agent** (2026-09-10) pour un appel de
   connecteur ou un outil MCP : le même outil sert plusieurs agents sans être redécrit, et ses mots se corrigent
   une fois pour tous. Ce qui reste propre à chaque agent, c'est de s'en servir ou non, et l'activation.

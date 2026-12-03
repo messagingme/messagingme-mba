@@ -97,6 +97,7 @@ import { creerEcritParNosMachines } from './agent/nos-machines.pg';
  *  modèle, et un fil bavard ferait payer au client une conversation qu'il a déjà réglée. */
 const MESSAGES_DE_CONTEXTE = 30;
 import { runTurn, type RunTurnDeps } from './agent/run-turn';
+import { entreeDeMemoire } from './agent/memoire';
 import { balayerVectorisation, balayerVectorisationPayee } from './agent/recherche';
 import { balayerPlafondsIa } from './agent/plafond-ia';
 import { remonterPlafondCle } from './agent/provisionner-cle';
@@ -2673,10 +2674,11 @@ export async function demarrerWorker(): Promise<void> {
       agents: agentStore,
       // La mémoire de l'agent : les derniers messages du contact sur la borne que le tour pose (`MEMOIRE_JOURS`), le
       // message qui l'a déclenché compris. Lue et non reçue : `advance` ne porte pas le texte du message. `at` dit au
-      // cerveau ce qui précède sa session (l'annonce d'IA ne compte qu'elle).
+      // cerveau ce qui précède sa session (l'annonce d'IA ne compte qu'elle). Un modèle envoyé y entre par une
+      // mention, jamais par son libellé d'aperçu, que l'agent recopiait (`entreeDeMemoire`, B10, livraison 9f).
       lireConversation: async (t, waId, depuis) => {
         const messages = await inboxStore.messagesDepuis(t, waId, depuis, MESSAGES_DE_CONTEXTE);
-        return messages.map((m) => ({ role: m.direction === 'in' ? 'contact' : 'agent', texte: m.body, at: m.at }));
+        return messages.map(entreeDeMemoire);
       },
       // Écriture conditionnelle de l'échéance d'inactivité : un run tué en cours de tour ressusciterait sinon
       // avec une échéance, et le balayeur déclencherait la branche « pas de réponse » d'un parcours fermé exprès.

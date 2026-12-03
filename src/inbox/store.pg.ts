@@ -2205,13 +2205,19 @@ export class PgInboxStore implements InboxStore {
    * client serait recopié chez le fournisseur. Bornée dans le temps (le tour passe trente jours, `MEMOIRE_JOURS`) et
    * en nombre (le contexte se paie à chaque tour) ; les plus récents, rendus dans l'ordre chronologique. `at` : l'instant
    * du message, qui dit au tour ce qui précède l'ouverture de sa session (l'annonce d'IA ne compte que la session).
+   * `type` et `templateName` (B10, livraison 9f) : un modèle envoyé n'a ici que son libellé d'aperçu, que la mémoire
+   * de l'agent remplace (`entreeDeMemoire`, `src/agent/memoire.ts`).
    */
   async messagesDepuis(
     tenantId: string, waId: string, depuis: string, limite: number,
-  ): Promise<Array<{ direction: 'in' | 'out'; body: string; at: string }>> {
-    const res = await this.pool.query<{ direction: 'in' | 'out'; body: string | null; created_at: Date }>(
-      `select direction, body, created_at from (
-         select m.direction, m.body, m.created_at
+  ): Promise<Array<{
+    direction: 'in' | 'out'; body: string; at: string; type: string | null; templateName: string | null;
+  }>> {
+    const res = await this.pool.query<{
+      direction: 'in' | 'out'; body: string | null; created_at: Date; type: string | null; template_name: string | null;
+    }>(
+      `select direction, body, created_at, type, template_name from (
+         select m.direction, m.body, m.created_at, m.type, m.template_name
            from conversation_messages m
            join conversations c on c.id = m.conversation_id
           where c.tenant_id = $1 and c.wa_id = $2 and m.created_at >= $3::timestamptz
@@ -2221,7 +2227,10 @@ export class PgInboxStore implements InboxStore {
        ) recents order by created_at`,
       [tenantId, waId, depuis, Math.max(1, Math.floor(limite))],
     );
-    return res.rows.map((r) => ({ direction: r.direction, body: r.body ?? '', at: r.created_at.toISOString() }));
+    return res.rows.map((r) => ({
+      direction: r.direction, body: r.body ?? '', at: r.created_at.toISOString(),
+      type: r.type, templateName: r.template_name,
+    }));
   }
 
   /**

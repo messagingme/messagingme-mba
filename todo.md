@@ -1,5 +1,30 @@
 # todo.md : backlog
 
+## 🟡 L'agent IA voit ce qui est vraiment parti, et dit l'outil qu'il ne peut plus appeler (B10, livraison 9f) : ce qui reste (2026-12-03)
+
+- **Le texte rendu d'un modèle n'est gardé nulle part** : la mémoire d'un agent ne reçoit qu'une note (« un message
+  WhatsApp pré-enregistré est parti »), avec les valeurs que le libellé du moteur des campagnes porte, jamais ce que le
+  contact a lu (`entreeDeMemoire`, `src/agent/memoire.ts`). Le texte vit chez Meta, et les valeurs d'un scénario ou d'un
+  opérateur ne sont gardées nulle part. Correctif, une décision de Julien : le garder à l'envoi, là où il est connu (le
+  corps du modèle lu chez Meta par le cache de l'envoi, ses valeurs résolues), dans une colonne à part du fil
+  (`conversation_messages.texte_rendu`, une migration `avant`, nulle tant que rien ne l'écrit), par les trois écrivains
+  (`logTemplateSent` et `src/workflow/envois-bloc.ts` pour un scénario, `src/campaign/engine.ts` pour le moteur des
+  campagnes, `envoyerModeleDansLeFil` pour l'opérateur), puis la mémoire le préfère à la note. Ce que ça coûte : une
+  donnée personnelle de plus dans le fil (effacée avec lui, purge RGPD comprise), une lecture du corps chez Meta par
+  envoi de scénario (le cache de cinq minutes la sert déjà pour la catégorie), et l'en-tête, le pied et les boutons à
+  dire aussi.
+- **L'outil enchaîné dont une étape vise un scénario supprimé ou vide n'est pas signalé** (`enchainer`, une étape
+  « Lancer un scénario » ou « Envoyer un bloc ») : il reste appelable au sens du catalogue, son résolveur ne le refusant
+  pas d'emblée (ses étapes partent, un bloc qui échoue ne bloque pas la suite, un scénario refusé en dernier fait
+  échouer l'appel après les autres étapes), et le dire inappelable le cacherait au modèle avec ses autres étapes.
+  Correctif : un avertissement de l'onglet Outils et de `get_agent`, distinct d'`inappelable`, qui ne change rien à ce
+  que voit le modèle.
+- **« Envoyer un bloc » dont le bloc a disparu d'un scénario publié, ou ne peut plus partir seul** (`blocSeul` : un bloc
+  devenu question, un modèle à sortie « En cas d'échec ») : refusé à chaque appel par le résolveur, mais ni `get_agent`
+  ni l'onglet Outils ne le disent (la ligne montre le code du bloc à la place de son nom). La règle est en TypeScript
+  (`walk`), pas en SQL : la dire inappelable demande de la calculer à la lecture, comme la vue de l'agent de Meta le
+  fait (`src/mba/vue-outils.ts`, `cibleManquante`).
+
 ## 🟡 CSM virtuel, lot I (B10, livraison 9g) : ce qui reste de la relecture (2026-12-03)
 
 Aucun rouge ; six jaunes sont corrigés avant l'intégration. Reste : - **La durée relue d'un modèle que sa liste ne porte

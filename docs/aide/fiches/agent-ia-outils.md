@@ -2,7 +2,7 @@
 description: Donner des outils à un agent IA : les gestes toujours là, puis un tag, une information, un bloc, un scénario, une action ou des étapes.
 ecran: agents
 source_section: Agent IA (menu « AI Agent » > Other AI agent)
-source_empreinte: 78dde1
+source_empreinte: bbb933
 publique: oui
 rubrique: parler-aux-clients
 rang: 15
@@ -146,7 +146,8 @@ parler à quelqu'un de l'équipe). Ajoutez vos questions avec « + Ajouter une q
 l'agent ne sait même pas qu'il existe.
 
 - La ligne dit ce qui empêche un outil de servir : un système éteint, une action qui part chez le client sans
-  autorisation, une cible qui ne se lit plus.
+  autorisation, une cible qui ne se lit plus, un scénario visé supprimé, vide ou pas encore publié. Tant que la ligne
+  le dit, l'agent ne voit plus cet outil.
 - « Désactiver » le garde avec ses réglages. La croix le supprime ; un appel de connecteur ou un outil MCP n'est alors
   retiré qu'à cet agent.
 - L'activation garde le nom de la personne qui l'a donnée.

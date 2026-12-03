@@ -90,15 +90,38 @@ const COLONNES = `t.id, t.tenant_id, t.origin, t.name, t.description, t.ne_pas_u
  * source d'un connecteur HTTP est celle de sa REQUÊTE (le résolveur HTTP lit `requete.sourceId`), celle de l'outil
  * sinon, et elle doit être active ET du bon type (un MCP sur un serveur MCP, un connecteur sur un système HTTP : la
  * clé étrangère de 0152 est en MATCH SIMPLE, une ligne ancienne peut croiser). Un outil maison n'a pas de source,
- * il est toujours appelable. ⚠️ Restent au seul résolveur ce qui dépend de l'appel lui-même : une requête effacée,
- * un connecteur « intègre » sans champ à lire.
+ * il est appelable, SAUF (B10, livraison 9f) l'outil d'un agent IA qui envoie un bloc d'un scénario ou le lance
+ * (`envoyer_bloc`, `lancer_scenario`) quand ce scénario n'est plus une ligne de l'espace, hors scénario système,
+ * dans le Builder (`scenario_supprime` : la lecture du moteur, `getById` et `rayonAdmis`, rend « ce scénario
+ * n’existe plus ») ou quand son graphe publié n'a aucun bloc (`scenario_non_publie` : `entryNode` nul, « le
+ * scénario est vide » ; un graphe sans liste de blocs se lit vide, comme `etatDuScenario`). La cible se lit par la
+ * clé primaire, convertie en uuid seulement quand son texte, sans la casse, a la forme qu'écrit Zod (le `case` garde
+ * la conversion) : un `binding` illisible ne lève jamais, et la lecture prend la clé sur le chemin de chaque tour
+ * (relecture de la 9f : comparée en texte, `w.id::text`, elle ne pouvait prendre que l'index de l'espace ; le banc lit
+ * le plan). ⚠️ Une forme que Postgres lirait mais que Zod n'écrit jamais (accolades, sans tirets) est dite morte.
+ * Les outils de l'agent de Meta (`bloc_fixe`, `scenario_fixe`) n'y passent pas : leur onglet dit déjà un scénario
+ * disparu ou vide (`src/mba/vue-outils.ts`), et ils partent chez Meta quand même, le relais refusant. Ni l'outil
+ * enchaîné, dont un bloc qui ne part pas ne bloque pas la suite, et que son résolveur ne refuse pas d'emblée.
+ * ⚠️ Restent au seul résolveur ce qui dépend de l'appel lui-même : une requête effacée, un connecteur « intègre »
+ * sans champ à lire, un bloc qui ne peut plus partir seul (`blocSeul`).
  *
  * ⚠️ Pas d'accent grave dans ce fragment : il vit dans un gabarit de chaîne.
  */
 const CAUSE_INAPPELABLE = `case
     when t.mcp_non_activable is not null then 'non_activable'
     when t.mcp_indisponible_le is not null then 'disparu'
-    when t.origin = 'mba' then null
+    when t.origin = 'mba' then (
+      case when t.binding->>'handler' in ('envoyer_bloc', 'lancer_scenario') then
+        nullif(coalesce((
+          select case when coalesce(jsonb_typeof(w.graph->'nodes'), '') <> 'array' then 'scenario_non_publie'
+                      when jsonb_array_length(w.graph->'nodes') = 0 then 'scenario_non_publie'
+                      else 'publie' end
+            from workflows w
+           where w.tenant_id = t.tenant_id and w.systeme is null and w.rayon = 'general'
+             and w.id = case when lower(t.binding->>'workflowId') ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+                             then lower(t.binding->>'workflowId')::uuid end
+        ), 'scenario_supprime'), 'publie')
+      end)
     when not exists (
       select 1 from agent_tool_sources s
        where s.tenant_id = t.tenant_id and s.status = 'active'
@@ -117,10 +140,11 @@ const ENREGISTRE = `(t.origin <> 'mcp' or t.mcp_propose)`;
  */
 const DE_LA_BIBLIOTHEQUE = `(t.agent_id is null and not t.pour_agent_meta)`;
 
-/** La cause lue en base, en `Inappelable`. Une valeur inconnue se lit `null` : seul le fragment écrit ces trois. */
+/** La cause lue en base, en `Inappelable`. Une valeur inconnue se lit `null` : seul le fragment écrit ces cinq. */
 function lireInappelable(cause: string | null, mcpNonActivable: string | null): Inappelable | null {
   if (cause === 'non_activable') return { cause, detail: mcpNonActivable ?? '' };
   if (cause === 'disparu' || cause === 'source_inactive') return { cause };
+  if (cause === 'scenario_supprime' || cause === 'scenario_non_publie') return { cause };
   return null;
 }
 

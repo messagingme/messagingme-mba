@@ -1,6 +1,6 @@
 ---
 slug: give-tools-to-an-ai-agent
-traduit_de: c084ae
+traduit_de: 6b0848
 description: Give tools to an AI agent: the always-there moves, then a tag, a detail, a block, a scenario, an action or chained steps.
 ---
 # Give tools to an AI agent
@@ -135,7 +135,8 @@ to talk to someone on the team). Add your questions with “+ Add a question”,
 does not even know it exists.
 
 - The line says what keeps a tool from working: a system switched off, an action that reaches the customer without
-  permission, a target that can no longer be read.
+  permission, a target that can no longer be read, a targeted scenario deleted, empty or not yet published. While the
+  line says so, the agent no longer sees the tool.
 - “Deactivate” keeps it with its settings. The cross deletes it; a connector call or an MCP tool is then only removed
   from this agent.
 - The activation keeps the name of the person who gave it.

@@ -60,7 +60,7 @@ export function ToujoursLa({ outils, catalogue, busy, ouvert, onBasculer, onModi
                     </span>
                   </p>
                   {modele && <p className="mt-0.5 text-xs leading-relaxed text-ink-500"><Bilingue texte={modele.description} /></p>}
-                  {mort !== null && <p className="text-xs text-danger" data-testid={`outil-mort-${outil!.id}`}>{t(mort.fr, mort.en)}</p>}
+                  {mort != null && <p className="text-xs text-danger" data-testid={`outil-mort-${outil!.id}`}>{t(mort.fr, mort.en)}</p>}
                   {/* « terminer » sans règle d'arrêt : actif, mais le modèle n'en voit rien. Sans ce message, le client croit
                       son agent réglé et ne comprend pas pourquoi il ne termine jamais. */}
                   {outil?.actif && outil.expose === null && (
@@ -78,7 +78,7 @@ export function ToujoursLa({ outils, catalogue, busy, ouvert, onBasculer, onModi
                   <ActionsOutil
                     prefixe="toujours" cle={handler} nom={modele ? t(modele.titre.fr, modele.titre.en) : (outil?.title ?? handler)}
                     pose={outil !== undefined} actif={outil?.actif === true}
-                    activable={mort === null} busy={busy} ouvert={outil !== undefined && ouvert === outil.id}
+                    activable={mort == null} busy={busy} ouvert={outil !== undefined && ouvert === outil.id}
                     onActiver={(v) => onBasculer(handler, outil, v)}
                     onModifier={() => { if (outil) onModifier(outil); }}
                     onRetirer={() => { if (outil) onRetirer(outil); }}

@@ -56,14 +56,14 @@ export function LigneOutilAgent({ o, cible, busy, ouvert, onActiver, onModifier,
         <div className="min-w-0">
           <p className="truncate text-sm font-medium text-ink-900">{o.title}</p>
           <p className="truncate text-xs text-ink-500" data-testid={`outil-cible-${o.id}`}>{cible}</p>
-          {mort !== null && <p className="text-xs text-danger" data-testid={`outil-mort-${o.id}`}>{t(mort.fr, mort.en)}</p>}
+          {mort != null && <p className="text-xs text-danger" data-testid={`outil-mort-${o.id}`}>{t(mort.fr, mort.en)}</p>}
           {o.risk === 'irreversible' && !o.autonome && (
             <p className="text-xs text-alerte-800" data-testid={`outil-sans-autonomie-${o.id}`}>
               {t('Refusé à chaque appel tant que l’autonomie n’est pas accordée : « Modifier ».',
                 'Refused on every call until autonomy is granted: “Edit”.')}
             </p>
           )}
-          {o.actif && o.expose === null && mort === null && (
+          {o.actif && o.expose === null && mort == null && (
             <p className="text-xs text-alerte-800" data-testid={`outil-invisible-${o.id}`}>
               {t('Actif, mais le modèle n’en voit rien : ce qu’il vise ne se lit plus. Modifiez-le, ou retirez-le.',
                 'Active, but the model sees nothing of it: what it targets can no longer be read. Edit it, or remove it.')}
@@ -78,7 +78,7 @@ export function LigneOutilAgent({ o, cible, busy, ouvert, onActiver, onModifier,
           {o.risk === 'irreversible' && <Risque risk={o.risk} handler={handler} />}
         </span>
         <ActionsOutil
-          prefixe="outil" cle={o.id} nom={o.title} pose actif={o.actif} activable={mort === null} busy={busy} ouvert={ouvert}
+          prefixe="outil" cle={o.id} nom={o.title} pose actif={o.actif} activable={mort == null} busy={busy} ouvert={ouvert}
           onActiver={onActiver} onModifier={onModifier} onRetirer={onRetirer}
         />
       </div>

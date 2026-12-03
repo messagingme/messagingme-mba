@@ -4,6 +4,11 @@ import { Pool } from 'pg';
 import { pgSsl } from '../../src/db/ssl';
 import { PgInboxStore } from '../../src/inbox/store.pg';
 import { MEMOIRE_JOURS } from '../../src/agent/run-turn';
+import { entreeDeMemoire, mentionDuModele } from '../../src/agent/memoire';
+import { logTemplateSent } from '../../src/inbox/outbound-log';
+import { envoyerModeleDansLeFil } from '../../src/inbox/envoi-operateur';
+import type { Campaign, Recipient } from '../../src/campaign/types';
+import { lancerCampagne } from '../campagne-canaux';
 
 const url = process.env.DATABASE_URL ?? '';
 
@@ -120,5 +125,77 @@ describe.skipIf(!url)('conversation lue par l agent (Postgres)', () => {
 
   it('un numéro sans conversation rend une liste vide, sans lever', async () => {
     expect(await store.messagesDepuis(tenantId, '33699999999', BORNE, 30)).toEqual([]);
+  });
+
+  /**
+   * 🔴 B10, LIVRAISON 9F : UN MODÈLE ENVOYÉ N'ENTRE JAMAIS DANS LA MÉMOIRE PAR SON LIBELLÉ (essai réel R2, 2026-12-03 :
+   * l'agent recopiait « Template « essai_9a_format_complet » »). Les trois libellés écrits par leurs VRAIS écrivains,
+   * sur le vrai fil : le scénario (`logTemplateSent`), le moteur des campagnes (`runCampaign`, qui journalise aussi un
+   * envoi à une personne et Shopify) et l'opérateur de l'Inbox (`envoyerModeleDansLeFil`). La lecture rend le type et le
+   * nom du modèle ; la mémoire construite sur elle, la mention à la place de chaque libellé, et le reste tel quel.
+   */
+  it('🔴 les modèles du scénario, du moteur des campagnes et de l’opérateur : relus avec leur type, mis en mémoire sans leur libellé', async () => {
+    const WA_MODELES = '33600000044';
+    await logTemplateSent(store, tenantId, WA_MODELES, 'essai_9a_format_complet', 'wamid.MEM-S', { templateCategory: 'utility' });
+    const destinataire: Recipient = { id: 'r1', contactId: 'ct1', toE164: `+${WA_MODELES}`, resolvedParams: ['Léa', '12 mai, 10 h'], status: 'pending' };
+    const campagne: Campaign = {
+      id: 'c1', tenantId, phoneNumberId: 'pn1', category: 'utility', templateName: 'rappel_rdv', templateLanguage: 'fr',
+      paramMapping: [], status: 'draft', workflowId: null, ratePerMinute: null, startNodeId: null,
+    };
+    const envoi = async () => ({ messageId: 'wamid.MEM-C' });
+    const rapport = await lancerCampagne(campagne, {
+      sender: { sendMarketing: envoi, sendTemplate: envoi },
+      recipients: {
+        listPending: async () => [destinataire], claim: async () => true, relacher: async () => {}, markResult: async () => {},
+        noterRaison: async () => {},
+      },
+      campaigns: { setStatus: async () => {} },
+      quality: { getRating: async () => 'GREEN' },
+      // Le VRAI magasin : le moteur y journalise son libellé, comme en production.
+      inbox: store,
+    });
+    expect(rapport.sent).toBe(1);
+    const conversationId = (await pool.query<{ id: string }>(
+      'select id from conversations where tenant_id = $1 and wa_id = $2', [tenantId, WA_MODELES],
+    )).rows[0]!.id;
+    const issue = await envoyerModeleDansLeFil({
+      repo: { getTenantPhoneNumberId: async () => 'pn1' },
+      estDesabonne: async () => false,
+      categorieDuModele: async () => 'utility',
+      prepareCarousel: async () => null,
+      sendTemplateMessage: async () => 'wamid.MEM-O',
+      takeControl: async () => {},
+      inbox: store,
+    }, tenantId, { conversationId, waId: WA_MODELES }, { name: 'promo', language: 'fr', bodyParams: ['Léa'] }, null);
+    expect(issue.ok).toBe(true);
+    await pool.query(
+      `insert into conversation_messages (conversation_id, direction, type, body, created_at) values ($1, 'in', 'text', 'Oui, je confirme', now() + interval '1 second')`,
+      [conversationId],
+    );
+
+    const lus = await store.messagesDepuis(tenantId, WA_MODELES, BORNE, 30);
+    expect(lus.map(({ direction, type, body, templateName }) => ({ direction, type, body, templateName }))).toEqual([
+      { direction: 'out', type: 'template', body: 'Template « essai_9a_format_complet »', templateName: 'essai_9a_format_complet' },
+      { direction: 'out', type: 'template', body: 'Template « rappel_rdv » (Léa, 12 mai, 10 h)', templateName: 'rappel_rdv' },
+      { direction: 'out', type: 'template', body: '[template] promo', templateName: 'promo' },
+      { direction: 'in', type: 'text', body: 'Oui, je confirme', templateName: null },
+    ]);
+    const memoire = lus.map(entreeDeMemoire);
+    expect(memoire.map(({ role, texte }) => ({ role, texte }))).toEqual([
+      { role: 'agent', texte: mentionDuModele(null) },
+      { role: 'agent', texte: mentionDuModele('Léa, 12 mai, 10 h') },
+      { role: 'agent', texte: mentionDuModele(null) },
+      { role: 'contact', texte: 'Oui, je confirme' },
+    ]);
+    expect(memoire.map((e) => e.at)).toEqual(lus.map((m) => m.at));
+    const tout = JSON.stringify(memoire);
+    for (const interdit of ['Template «', '[template]', 'essai_9a_format_complet', 'rappel_rdv', 'promo']) expect(tout).not.toContain(interdit);
+  });
+
+  it('🔴 hors d’un modèle, la mémoire relue est exactement celle d’avant la livraison', async () => {
+    const lus = await store.messagesDepuis(tenantId, WA, BORNE, 30);
+    expect(lus.map((m) => m.type)).toEqual(['text', 'text', 'text']);
+    // La ligne d'avant la livraison (`src/worker.ts`), contre la mémoire d'aujourd'hui.
+    expect(lus.map(entreeDeMemoire)).toEqual(lus.map((m) => ({ role: m.direction === 'in' ? 'contact' : 'agent', texte: m.body, at: m.at })));
   });
 });

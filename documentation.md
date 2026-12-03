@@ -1309,6 +1309,34 @@ le lire. Chaque entrée porte son instant (`at`) : l'annonce d'IA « une fois pa
 datées de l'ouverture de la session ou après (`dejaAnnonce`, `src/agent/brain.gateway.ts` ; le tour passe
 `sessionOuverteLe`), sinon un modèle de campagne de la veille la ferait taire.
 
+🔴 **UN MODÈLE ENVOYÉ N'ENTRE JAMAIS DANS CETTE MÉMOIRE PAR SON LIBELLÉ** (B10, livraison 9f, essai réel R2 du
+2026-12-03 : la première réponse d'un agent après un modèle de scénario recopiait « Template
+« essai_9a_format_complet » »). Le fil ne garde d'un modèle qu'un libellé d'aperçu : « Template « nom » » pour un
+scénario (`logTemplateSent`), « Template « nom » (valeurs) » pour le moteur des campagnes (une campagne, un envoi à une
+personne par Claude ou `POST /v1/sends`, Shopify, HubSpot : `lancerEnvoiPublic` crée une ligne de campagne),
+« [template] nom » pour un opérateur de l'Inbox (`envoyerModeleDansLeFil`). Le texte rendu n'est gardé nulle part : le
+texte du modèle vit chez Meta (`TemplateSummary.body`, jamais copié en base), ses valeurs ne sont gardées que par le
+moteur des campagnes (dans son libellé, celles qui sont parties, et dans `campaign_recipients.resolved_params`, celles
+de la construction) ; celles d'un scénario, résolues à l'envoi, et celles d'un opérateur, nulle part. La mémoire se
+construit donc par `entreeDeMemoire` (`src/agent/memoire.ts`), que le câblage du tour appelle sur `messagesDepuis` (qui
+rend aussi `type` et `template_name`) : un message sortant de type `template` devient une note (« [Note, pas un
+message : … N’écris jamais cette note au contact.] »), avec les valeurs du seul libellé du moteur des campagnes, situées
+par le nom de la colonne, jamais découpées, écrites en DONNÉE (bornées à 300 caractères entiers, leurs crochets changés
+en parenthèses, en chaîne JSON, `valeursEnDonnee` : une valeur saisie ailleurs, le prénom d'un client Shopify, ne
+referme jamais la note pour en ouvrir une autre), et sans le nom du modèle (un nom interne que l'agent répéterait au
+contact) ; tout autre message garde l'entrée d'avant, au caractère près (`tests/agent-memoire.test.ts`, un différentiel
+sur des conversations engendrées, jusqu'à ce que le vrai cerveau envoie au modèle). 🔴 Et la note ne part jamais au
+contact : une réponse du modèle qui la recopie, en tête ou plus loin, la perd à la sortie unique du texte du cerveau
+(`sansNoteRecopiee`, `penserTrace`, la sœur de `ressembleAUnBlocOutil`), le reste part, rien s'il ne reste rien, et
+`alerter` le signale ; un tour de démarrage dont le bloc agent suit le modèle sans attente lit un historique qui finit
+par elle. ⚠️ La garde reconnaît la note telle qu'elle est écrite, en français, à la casse et aux blancs près (le crochet
+ouvrant n'est facultatif qu'en tête de la réponse : « une note, pas un message vocal » reste une phrase) ; une
+paraphrase ou une traduction lui échappe. ⚠️ Le corps du fil ne change pas : l'écran, l'analyse (`texteDuMessage`,
+`src/analysis/engine.ts`, qui décrit le libellé à sa façon) et l'export le lisent. ⚠️ Le libellé du moteur des campagnes
+(`src/campaign/engine.ts`) est le seul endroit où la mémoire trouve des valeurs : un format changé là ne fait rien
+lever, les valeurs disparaissent de la note, et `tests/agent-memoire.test.ts` le voit (il fait écrire le libellé par le
+vrai moteur).
+
 🔴 **CE QUI VARIE DANS LE TEMPS SE DIT DANS LES DEUX SENS, À CHAQUE TOUR**, parce que cette mémoire rend au modèle
 ses propres phrases d'hier. La disponibilité de l'équipe (`promptSysteme`, `src/agent/prompt.ts`) est écrite
 joignable OU fermée selon le mode de l'AGENT (`agents.transfert_mode`, 0330, réglé sur son outil « Passer la main »),
@@ -1676,9 +1704,24 @@ rattachement concurrent, puis relire `mcp_propose`. Un `for no key update` rouvr
 `src/agent/catalog.pg.ts` (fragments `CAUSE_INAPPELABLE`, `ENREGISTRE`, `DE_LA_BIBLIOTHEQUE`) :
 - **appelable** (un outil) : ce que son résolveur accepterait, à l'état de l'outil et de sa source. Sa source
   (serveur MCP, ou celle de la REQUÊTE d'un connecteur HTTP) est active et du bon type, et il n'est ni marqué non
-  activable ni disparu de son serveur. Un outil maison l'est toujours. Sinon, `inappelable` porte la cause
-  (`non_activable`, `disparu`, `source_inactive`), et `messageInappelable` son texte. ⚠️ Ce qui dépend de l'appel
-  (requête effacée, connecteur « intègre » sans champ) reste au résolveur ;
+  activable ni disparu de son serveur. Un outil maison l'est, SAUF depuis la livraison 9f de B10 l'outil d'un agent IA
+  qui envoie un bloc d'un scénario ou le lance (`envoyer_bloc`, `lancer_scenario`) quand ce scénario n'est plus une
+  ligne de l'espace, hors scénario système, dans le Builder (`scenario_supprime`, la lecture du moteur : `getById`,
+  `rayonAdmis`, `graphePublie` du câblage), ou quand son graphe publié n'a aucun bloc (`scenario_non_publie` :
+  `entryNode` nul, « le scénario est vide ») ; la cible se lit par la clé primaire, convertie en uuid sous garde (un
+  `case`) seulement quand son texte, sans la casse, a la forme qu'écrit Zod : une cible illisible ne lève jamais, et
+  `listActifs`, lu à chaque tour, prend la clé (comparée en texte, elle ne pouvait prendre que l'index de l'espace ;
+  `tests/integration/agent-catalog.integration.test.ts` lit le plan) ; une forme que Postgres lirait mais que Zod
+  n'écrit jamais (accolades, sans tirets) est dite morte. Sinon, `inappelable` porte la cause (`non_activable`,
+  `disparu`, `source_inactive`, `scenario_supprime`, `scenario_non_publie`), et `messageInappelable` son texte
+  (`raisonInappelable` celui de la console, son miroir, tenu égal au type du serveur par
+  `tests/agent-inappelable-scenario.test.ts` ; une cause qu'il ne connaît pas encore y rend un texte générique, jamais
+  `undefined`, et la console et l'API se déploient dans n'importe quel ordre). ⚠️ Ce qui dépend de l'appel (requête
+  effacée, connecteur « intègre » sans champ, bloc qui ne peut plus partir seul d'un scénario publié, `blocSeul`) reste
+  au résolveur ; et deux outils qui visent un scénario restent hors de la cause, délibérément : ceux de l'agent de Meta
+  (`bloc_fixe`, `scenario_fixe`), dont l'onglet dit déjà un scénario disparu ou vide et qui sont publiés quand même, le
+  relais refusant (`src/mba/vue-outils.ts`), et l'outil enchaîné, que son résolveur ne refuse pas d'emblée (ses étapes
+  partent, un bloc qui échoue ne bloque pas la suite) ;
 - **offrable** (un outil, à un consommateur) : outil de la bibliothèque de l'espace, enregistré s'il est MCP,
   appelable, et pas déjà rattaché à ce consommateur. C'est `offrablesPour`, la liste « ajouter un outil » de l'agent
   de Meta, de la page d'un agent IA (`GET …/agents/:agentId/tools/offrables`) et de l'assistant de construction ;
@@ -8710,6 +8753,7 @@ avec elle) garde son test de parité.
 | `src/agent/setup/proposition.ts` | ce que l'IA de construction a le DROIT de proposer. 🔴 La FRONTIÈRE est la liste des CLÉS et les énumérations FERMÉES, jamais une longueur : les bornes sont de l'hygiène, et `assainirProposition` les RAMÈNE avant que Zod ne juge, au lieu de perdre le tour. ⚠️ Toute borne appliquée est annoncée dans le schéma envoyé au modèle, et un test le dérive plutôt que de le relire |
 | `src/crm/poser-etiquette.ts` | 🔴 poser une étiquette sur UN contact, le geste des cinq portes unitaires (agent IA et agent de Meta, bloc de scénario, widget, outil MCP `tag_conversation`, fiche contact) : nettoyer (`normaliserEtiquette`, `nettoyerEtiquettes` : espaces, 64 caractères, vides et doublons), poser, déclarer dans le référentiel (au mieux), et publier `tag_added` sur les seules nouvelles, SI l'appelant le demande (`publier`, requise). `apresPose` sert la fiche, qui pose dans la transaction d'`applyEdits` ; `publierEnDiffere`, l'exécuteur. Construit une fois par `buildWorkflowRuntime`, rendu à l'API et au worker. Les chemins de masse (import, API publique, action en masse) n'en prennent que le nettoyage |
 | `src/agent/contexte.ts` | ce que le cerveau doit savoir d'un agent (production ET bac à sable), et `lireContexteAvecReglages`, la lecture UNIQUE des réglages de l'espace pour ses deux politiques, branchée par le worker ET par l'API |
+| `src/agent/memoire.ts` -> `entreeDeMemoire`, `sansNoteRecopiee` | ce que le cerveau d'un agent IA lit de chaque message du fil : un modèle envoyé par une note, jamais son libellé d'aperçu ni son nom, avec les valeurs que le libellé du moteur des campagnes porte ; tout autre message tel quel. Le câblage du tour (`lireConversation`, `src/worker.ts`) la construit sur `PgInboxStore.messagesDepuis`. Et la garde de sortie du cerveau (`penserTrace`), qui retire la note d'une réponse du modèle qui la recopie |
 | `src/agent/fiche.ts` | les DEUX schémas de fiche : celui qui LIT, celui qui PATCHE |
 | `src/webhooks/json.ts` | `asArray`, `asRecord`, `texteNonVide`, `objetOuNull` : lecture défensive d'un JSON tiers (payload Meta, réponse MCP, schéma d'outil) |
 | `src/queue/names.ts` | les files, leur cadence, leur DLQ, leur réveil |

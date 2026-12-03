@@ -642,6 +642,24 @@ describe('get_agent : chaque outil résumé, et un outil en entier avec tool_id 
     }
   });
 
+  it('🔴 un outil dont le scénario visé est supprimé ou vide : get_agent le dit inappelable, avec la phrase de la cause (B10, livraison 9f)', async () => {
+    // Relevé à l'essai réel 324 : `inappelable` était nul pour un outil qui lançait un scénario supprimé. La cause vient du
+    // catalogue (`CAUSE_INAPPELABLE`, prouvée au banc) ; get_agent la dit dans la liste comme pour l'outil seul.
+    const { deps } = monter([
+      pose(1, { handler: 'lancer_scenario', workflowId: WF }, { risk: 'irreversible', inappelable: { cause: 'scenario_supprime' } }),
+      pose(2, { handler: 'envoyer_bloc', workflowId: WF, code: CODE }, { risk: 'irreversible', inappelable: { cause: 'scenario_non_publie' } }),
+      pose(3, { handler: 'lancer_scenario', workflowId: WF }, { risk: 'irreversible', name: 'outil_vivant' }),
+    ]);
+    const SUPPRIME = 'le scénario que vise cet outil n’existe plus dans les scénarios de cet espace : choisissez-en un autre, ou retirez l’outil';
+    const VIDE = 'le scénario que vise cet outil est vide ou n’est pas publié : publiez-le, ou choisissez-en un autre';
+    const r = await outil('get_agent').executer(deps, T, { agent_id: AGENT }, null) as Record<string, any>;
+    expect(r.outils.map((o: any) => [o.code, o.inappelable])).toEqual([['lancer_scenario', SUPPRIME], ['envoyer_bloc', VIDE], ['lancer_scenario', null]]);
+    const lire = async (id: string) => (await outil('get_agent').executer(deps, T, { agent_id: AGENT, tool_id: id }, null) as Record<string, any>).outil;
+    expect((await lire(ident(1))).inappelable).toBe(SUPPRIME);
+    expect((await lire(ident(2))).inappelable).toBe(VIDE);
+    expect((await lire(ident(3))).inappelable).toBeNull();
+  });
+
   it('🔴 « terminer » sans règle d’arrêt : le modèle n’en voit rien (null) ; une cible illisible, le modèle ne voit pas l’outil', async () => {
     const { deps } = monter([pose(3, { handler: 'terminer' }), pose(7, { handler: 'poser_tag' })], []);
     const lire = async (id: string) => (await outil('get_agent').executer(deps, T, { agent_id: AGENT, tool_id: id }, null) as Record<string, any>).outil;

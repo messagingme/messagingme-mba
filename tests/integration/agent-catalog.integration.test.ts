@@ -7,6 +7,10 @@ import { NomOutilDejaPris, OutilNonActivable } from '../../src/agent/catalog';
 import { consommateurAgent, consommateurMba } from '../../src/agent/consommateur';
 import { PgUserStore } from '../../src/user/store.pg';
 import { PgAgentSessionStore } from '../../src/agent/session-store.pg';
+import { etatOutil } from '../../src/mcp/outil-d-agent';
+import { outilsAPublier } from '../../src/mba/outils-a-publier';
+import { raisonInappelable } from '../../web/lib/api-agent-tools';
+import { PgWorkflowStore } from '../../src/workflow/store.pg';
 
 const url = process.env.DATABASE_URL ?? '';
 
@@ -995,5 +999,237 @@ describe.skipIf(!url)('la règle unique : offrable, appelable, rattachable (Post
       risk: 'read',
     });
     expect(cree?.inappelable).toBeNull();
+  });
+});
+
+/**
+ * 🔴 B10, LIVRAISON 9F : L'OUTIL D'UN AGENT IA QUI VISE UN SCÉNARIO SUPPRIMÉ OU VIDE. Relevé à l'essai réel 324 (2026-12-02) :
+ * un outil dont le scénario cible avait été supprimé n'était signalé nulle part, ni par `get_agent` ni par l'onglet Outils,
+ * et il échouait à l'appel (« ce scénario n’existe plus »). La règle unique (`CAUSE_INAPPELABLE`) le dit désormais, pour
+ * « Envoyer un bloc » et « Lancer un scénario », par la lecture même du moteur : la ligne de l'espace, hors scénario
+ * système, dans le Builder (`getById`, `rayonAdmis`), et un graphe publié qui a des blocs (`entryNode`). Chaque lecteur
+ * suit la même cause : l'écran (`listToutes`), le modèle (`listActifs`), l'activation, le texte de `get_agent`
+ * (`etatOutil`) et celui de l'onglet Outils (`raisonInappelable`). Ni l'agent de Meta, ni l'outil enchaîné ne changent.
+ */
+describe.skipIf(!url)('la règle unique : l’outil qui vise un scénario supprimé ou vide (B10, livraison 9f, Postgres)', () => {
+  let pool: Pool;
+  let catalogue: PgToolCatalog;
+  let tenantId: string;
+  let autreTenantId: string;
+  let agentId: string;
+  let adminId: string;
+  const NUMERO = '900000000000301';
+  const ids: Record<string, string> = {};
+  const scn: Record<string, string> = {};
+  const GRAPHE = { nodes: [{ id: 'n1', type: 'message', position: { x: 0, y: 0 }, data: { code: 'nod_itest_9f_01', text: 'Bonjour' } }], edges: [] };
+  const VIDE = { nodes: [], edges: [] };
+
+  type Cas = { nom: string; cause: 'scenario_supprime' | 'scenario_non_publie' | null; meta?: boolean };
+  const CAS: Cas[] = [
+    { nom: 'lancer_publie', cause: null },
+    // La cible est saisie telle quelle, et `z.string().uuid()` accepte des majuscules, que le moteur lance très bien.
+    { nom: 'lancer_majuscules', cause: null },
+    { nom: 'lancer_vide', cause: 'scenario_non_publie' },
+    // Jamais publié : un brouillon à côté ne change rien, le moteur ne lit que le graphe publié.
+    { nom: 'lancer_brouillon', cause: 'scenario_non_publie' },
+    { nom: 'lancer_sans_liste', cause: 'scenario_non_publie' },
+    { nom: 'lancer_supprime', cause: 'scenario_supprime' },
+    { nom: 'lancer_ailleurs', cause: 'scenario_supprime' },
+    { nom: 'lancer_shopify', cause: 'scenario_supprime' },
+    { nom: 'lancer_systeme', cause: 'scenario_supprime' },
+    // Une cible réécrite à la main, qui n'est pas un uuid : jamais convertie, rien ne lève, l'outil est dit mort.
+    { nom: 'lancer_illisible', cause: 'scenario_supprime' },
+    { nom: 'lancer_cible_vide', cause: 'scenario_supprime' },
+    { nom: 'lancer_sans_cible', cause: 'scenario_supprime' },
+    { nom: 'lancer_nombre', cause: 'scenario_supprime' },
+    { nom: 'lancer_presque', cause: 'scenario_supprime' },
+    // ⚠️ Une forme que Postgres lirait mais que Zod n'écrit jamais (`z.string().uuid()` à la création) : dite morte.
+    { nom: 'lancer_accolades', cause: 'scenario_supprime' },
+    { nom: 'bloc_publie', cause: null },
+    { nom: 'bloc_supprime', cause: 'scenario_supprime' },
+    { nom: 'bloc_vide', cause: 'scenario_non_publie' },
+    // L'outil enchaîné n'est pas refusé d'emblée par son résolveur (ses étapes partent, la dernière échoue) : inchangé.
+    { nom: 'enchainer_supprime', cause: null },
+    { nom: 'tag', cause: null },
+    // L'agent de Meta dit déjà un scénario disparu dans son onglet, et le publie quand même (le relais refuse) : inchangé.
+    { nom: 'meta_scenario_supprime', cause: null, meta: true },
+  ];
+
+  beforeAll(async () => {
+    pool = new Pool({ connectionString: url, ssl: pgSsl(), max: 4 });
+    catalogue = new PgToolCatalog(pool);
+    tenantId = (await pool.query<{ id: string }>(`insert into tenants (name) values ('itest-9f') returning id`)).rows[0]!.id;
+    autreTenantId = (await pool.query<{ id: string }>(`insert into tenants (name) values ('itest-9f-autre') returning id`)).rows[0]!.id;
+    adminId = (await pool.query<{ id: string }>(
+      `insert into users (tenant_id, email, role, password_hash) values ($1, 'itest-9f@example.test', 'admin', 'x') returning id`, [tenantId],
+    )).rows[0]!.id;
+    agentId = (await pool.query<{ id: string }>(
+      `insert into agents (tenant_id, label, mention_ia, modele) values ($1, 'itest-9f', 'IA', 'm') returning id`, [tenantId],
+    )).rows[0]!.id;
+    const scenario = async (nom: string, o: { graphe?: unknown; brouillon?: unknown; rayon?: string; systeme?: string; tenant?: string } = {}): Promise<string> =>
+      (await pool.query<{ id: string }>(
+        `insert into workflows (tenant_id, name, graph, draft_graph, rayon, systeme) values ($1, $2, $3::jsonb, $4::jsonb, $5, $6) returning id`,
+        [o.tenant ?? tenantId, nom, JSON.stringify(o.graphe ?? GRAPHE), o.brouillon === undefined ? null : JSON.stringify(o.brouillon),
+          o.rayon ?? 'general', o.systeme ?? null],
+      )).rows[0]!.id;
+    scn.publie = await scenario('itest-9f-publie');
+    scn.vide = await scenario('itest-9f-vide', { graphe: VIDE });
+    scn.brouillon = await scenario('itest-9f-brouillon', { graphe: VIDE, brouillon: GRAPHE });
+    scn.sansListe = await scenario('itest-9f-sans-liste', { graphe: {} });
+    scn.supprime = await scenario('itest-9f-supprime');
+    scn.ailleurs = await scenario('itest-9f-ailleurs', { tenant: autreTenantId });
+    scn.shopify = await scenario('itest-9f-shopify', { rayon: 'shopify' });
+    scn.systeme = await scenario('itest-9f-systeme', { systeme: 'repondeur' });
+    // Le cycle de vie, plus bas : un scénario supprimé APRÈS la pose de l'outil, un autre publié après.
+    scn.aSupprimer = await scenario('itest-9f-a-supprimer');
+    scn.aPublier = await scenario('itest-9f-a-publier', { graphe: VIDE, brouillon: GRAPHE });
+    await pool.query('delete from workflows where id = $1', [scn.supprime]);
+
+    const outil = async (name: string, binding: Record<string, unknown>, meta = false): Promise<string> => {
+      const id = (await pool.query<{ id: string }>(
+        `insert into agent_tools (tenant_id, agent_id, origin, name, title, description, ne_pas_utiliser, risk, binding, pour_agent_meta)
+         values ($1, $2, 'mba', $3, $3, 'd', '', 'irreversible', $4::jsonb, $5) returning id`,
+        [tenantId, meta ? null : agentId, name, JSON.stringify(binding), meta],
+      )).rows[0]!.id;
+      await pool.query(
+        'insert into agent_tool_consommateurs (tenant_id, tool_id, consommateur, tool_name) values ($1, $2, $3, $4)',
+        [tenantId, id, meta ? consommateurMba(NUMERO) : consommateurAgent(agentId), name],
+      );
+      return id;
+    };
+    const lancer = (wf: string) => ({ handler: 'lancer_scenario', workflowId: wf });
+    const bloc = (wf: string) => ({ handler: 'envoyer_bloc', workflowId: wf, code: 'nod_itest_9f_01' });
+    ids.lancer_publie = await outil('lancer_publie', lancer(scn.publie));
+    ids.lancer_majuscules = await outil('lancer_majuscules', lancer(scn.publie.toUpperCase()));
+    ids.lancer_vide = await outil('lancer_vide', lancer(scn.vide));
+    ids.lancer_brouillon = await outil('lancer_brouillon', lancer(scn.brouillon));
+    ids.lancer_sans_liste = await outil('lancer_sans_liste', lancer(scn.sansListe));
+    ids.lancer_supprime = await outil('lancer_supprime', lancer(scn.supprime));
+    ids.lancer_ailleurs = await outil('lancer_ailleurs', lancer(scn.ailleurs));
+    ids.lancer_shopify = await outil('lancer_shopify', lancer(scn.shopify));
+    ids.lancer_systeme = await outil('lancer_systeme', lancer(scn.systeme));
+    ids.lancer_illisible = await outil('lancer_illisible', lancer('pas-un-uuid'));
+    ids.lancer_cible_vide = await outil('lancer_cible_vide', lancer(''));
+    ids.lancer_sans_cible = await outil('lancer_sans_cible', { handler: 'lancer_scenario' });
+    ids.lancer_nombre = await outil('lancer_nombre', { handler: 'lancer_scenario', workflowId: 42 });
+    ids.lancer_presque = await outil('lancer_presque', lancer(`${scn.publie.slice(0, -1)}g`));
+    ids.lancer_accolades = await outil('lancer_accolades', lancer(`{${scn.publie}}`));
+    ids.bloc_publie = await outil('bloc_publie', bloc(scn.publie));
+    ids.bloc_supprime = await outil('bloc_supprime', bloc(scn.supprime));
+    ids.bloc_vide = await outil('bloc_vide', bloc(scn.vide));
+    ids.enchainer_supprime = await outil('enchainer_supprime', { handler: 'enchainer', etapes: [{ type: 'scenario', workflowId: scn.supprime }] });
+    ids.tag = await outil('tag', { handler: 'poser_tag', tag: 'vip' });
+    ids.meta_scenario_supprime = await outil('meta_scenario_supprime', { handler: 'scenario_fixe', workflowId: scn.supprime }, true);
+    ids.cycle_supprime = await outil('cycle_supprime', lancer(scn.aSupprimer));
+    ids.cycle_publie = await outil('cycle_publie', bloc(scn.aPublier));
+  });
+
+  afterAll(async () => {
+    if (tenantId) await pool.query('delete from tenants where id = $1', [tenantId]);
+    if (autreTenantId) await pool.query('delete from tenants where id = $1', [autreTenantId]);
+    await pool.end();
+  });
+
+  const ligne = async (id: string, meta = false) =>
+    (await catalogue.listToutesConsommateur(tenantId, meta ? consommateurMba(NUMERO) : consommateurAgent(agentId))).find((o) => o.id === id)!;
+
+  it.each(CAS)('$nom : la cause de l’écran, le texte de get_agent et celui de l’onglet Outils', async ({ nom, cause, meta }) => {
+    const o = await ligne(ids[nom]!, meta);
+    expect(o.inappelable?.cause ?? null).toBe(cause);
+    const texteGetAgent = etatOutil(o).inappelable;
+    const texteOnglet = raisonInappelable({ origin: o.origin, inappelable: o.inappelable })?.fr ?? null;
+    if (cause === 'scenario_supprime') {
+      expect(texteGetAgent).toBe('le scénario que vise cet outil n’existe plus dans les scénarios de cet espace : choisissez-en un autre, ou retirez l’outil');
+      expect(texteOnglet).toBe('Le scénario que vise cet outil n’existe plus dans les scénarios de cet espace : choisissez-en un autre (« Modifier »), ou retirez l’outil.');
+    } else if (cause === 'scenario_non_publie') {
+      expect(texteGetAgent).toBe('le scénario que vise cet outil est vide ou n’est pas publié : publiez-le, ou choisissez-en un autre');
+      expect(texteOnglet).toBe('Le scénario que vise cet outil est vide ou n’est pas publié : publiez-le, ou choisissez-en un autre (« Modifier »).');
+    } else {
+      expect(texteGetAgent).toBeNull();
+      expect(texteOnglet).toBeNull();
+    }
+  });
+
+  it.each(CAS.filter((c) => !c.meta))('$nom : l’activation et ce que voit le modèle suivent la même cause', async ({ nom, cause }) => {
+    const id = ids[nom]!;
+    const conso = consommateurAgent(agentId);
+    if (cause === null) {
+      expect(await catalogue.activerConsommateur(tenantId, conso, id, true, adminId)).not.toBeNull();
+    } else {
+      await expect(catalogue.activerConsommateur(tenantId, conso, id, true, adminId)).rejects.toBeInstanceOf(OutilNonActivable);
+      // Activé avant que son scénario ne soit supprimé ou vidé : la base le garde actif, l'écran le dit, le modèle ne le voit plus.
+      await pool.query(
+        `update agent_tool_consommateurs set actif = true, active_par = $3, active_le = now()
+          where tenant_id = $1 and tool_id = $2 and consommateur = $4`, [tenantId, id, adminId, conso]);
+    }
+    expect((await catalogue.listActifs(tenantId, agentId)).some((o) => o.id === id)).toBe(cause === null);
+    // La lecture NON filtrée (le relais) le trouve toujours : le résolveur le refuserait en le disant.
+    expect((await catalogue.listActifsConsommateur(tenantId, conso)).some((o) => o.id === id)).toBe(true);
+    // Désactiver reste possible : c'est le geste qui reste au client.
+    expect(await catalogue.activerConsommateur(tenantId, conso, id, false, adminId)).not.toBeNull();
+  });
+
+  it('🔴 le refus d’activation dit la cause, mot pour mot', async () => {
+    await expect(catalogue.activerConsommateur(tenantId, consommateurAgent(agentId), ids.lancer_supprime!, true, adminId))
+      .rejects.toThrow('le scénario que vise cet outil n’existe plus dans les scénarios de cet espace : choisissez-en un autre, ou retirez l’outil');
+    await expect(catalogue.activerConsommateur(tenantId, consommateurAgent(agentId), ids.bloc_vide!, true, adminId))
+      .rejects.toThrow('le scénario que vise cet outil est vide ou n’est pas publié : publiez-le, ou choisissez-en un autre');
+  });
+
+  it('🔴 le cycle de vie : appelable, puis mort quand son scénario est supprimé ; mort, puis appelable quand le sien est publié', async () => {
+    expect((await ligne(ids.cycle_supprime!)).inappelable).toBeNull();
+    await pool.query('delete from workflows where id = $1', [scn.aSupprimer]);
+    expect((await ligne(ids.cycle_supprime!)).inappelable).toEqual({ cause: 'scenario_supprime' });
+
+    expect((await ligne(ids.cycle_publie!)).inappelable).toEqual({ cause: 'scenario_non_publie' });
+    await pool.query('update workflows set graph = draft_graph where id = $1', [scn.aPublier]);
+    expect((await ligne(ids.cycle_publie!)).inappelable).toBeNull();
+  });
+
+  it('l’agent de Meta : son outil sur un scénario supprimé part toujours chez Meta (le relais le refuse), comme avant', async () => {
+    const o = await ligne(ids.meta_scenario_supprime!, true);
+    expect(o.inappelable).toBeNull();
+    expect((await outilsAPublier([o], async () => null)).map((x) => x.id)).toEqual([o.id]);
+  });
+
+  /**
+   * 🔴 LE CHEMIN DE CHAQUE TOUR PREND LA CLÉ (relecture de la 9f). `listActifs` est lu à chaque tour de chaque agent : la
+   * cible se lit par la clé primaire de `workflows`, jamais en parcourant les scénarios de l'espace. La requête RÉELLE,
+   * captée sur un pool espion, puis son plan sur un espace qui a des scénarios et des statistiques fraîches (posés dans
+   * une transaction annulée) : sur une base de banc presque vide, l'index de l'espace coûte autant que la clé et le plan
+   * ne dirait rien. Comparée en texte (`w.id::text`), la cible ne pouvait prendre que l'index de l'espace.
+   */
+  it('🔴 le plan de ce que voit le modèle lit le scénario visé par sa clé primaire', async () => {
+    const vues: Array<{ text: string; values: unknown[] }> = [];
+    const espion = { query: (text: string, values: unknown[]) => { vues.push({ text, values }); return pool.query(text, values); } } as unknown as Pool;
+    await new PgToolCatalog(espion).listActifs(tenantId, agentId);
+    const requete = vues.find((v) => v.text.includes('from workflows w'));
+    expect(requete).toBeDefined();
+    const client = await pool.connect();
+    try {
+      await client.query('begin');
+      await client.query(
+        `insert into workflows (tenant_id, name) select $1, 'itest-9f-plan-' || g from generate_series(1, 500) g`, [tenantId],
+      );
+      await client.query('analyze workflows');
+      await client.query('set local enable_seqscan = off');
+      const plan = (await client.query<{ 'QUERY PLAN': string }>(`explain (costs off) ${requete!.text}`, requete!.values))
+        .rows.map((r) => r['QUERY PLAN']).join(' | ');
+      // Un parcours d'index ou un parcours bitmap, selon la version de Postgres : la clé primaire, en tout cas.
+      expect(plan).toMatch(/(Index Scan using|Index Only Scan using|Bitmap Index Scan on) workflows_pkey/);
+      expect(plan).not.toMatch(/Index Scan using workflows_tenant_idx on workflows w/);
+    } finally {
+      await client.query('rollback');
+      client.release();
+    }
+  });
+
+  it('le faux du moteur (`tests/agent-inappelable-scenario.test.ts`) relit la vraie lecture : ni un autre espace, ni le système', async () => {
+    const store = new PgWorkflowStore(pool);
+    expect(await store.getById(scn.publie!, tenantId)).not.toBeNull();
+    expect(await store.getById(scn.ailleurs!, tenantId)).toBeNull();
+    expect(await store.getById(scn.ailleurs!, autreTenantId)).not.toBeNull();
+    expect(await store.getById(scn.systeme!, tenantId)).toBeNull();
+    expect((await store.getById(scn.shopify!, tenantId))?.rayon).toBe('shopify');
   });
 });

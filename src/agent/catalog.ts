@@ -134,8 +134,10 @@ export interface OutilComplet extends OutilDefini {
 /**
  * 🔴 POURQUOI UN OUTIL N'EST PAS APPELABLE, c'est-à-dire ce que son résolveur refuserait à cause de son état : marqué
  * non activable à l'import, disparu de son serveur MCP, ou sa source (serveur MCP, connecteur HTTP) en brouillon,
- * éteinte ou du mauvais type. Ce qui dépend de l'appel lui-même (requête effacée, connecteur sans champ à lire) reste
- * au seul résolveur.
+ * éteinte ou du mauvais type ; depuis la livraison 9f de B10, l'outil d'un agent IA qui envoie un bloc d'un
+ * scénario ou le lance (`envoyer_bloc`, `lancer_scenario`) quand ce scénario est supprimé, ou vide (jamais publié),
+ * deux refus du moteur (« ce scénario n’existe plus », « le scénario est vide »). Ce qui dépend de l'appel lui-même
+ * (requête effacée, connecteur sans champ à lire, bloc disparu d'un scénario publié) reste au seul résolveur.
  *
  * Calculé par le catalogue (`CAUSE_INAPPELABLE`, `catalog.pg.ts`) et JAMAIS par un appelant (règle unique du
  * 2026-10-02) : cette décision vivait à cinq endroits, en trois versions qui se contredisaient, et un outil mort
@@ -144,7 +146,9 @@ export interface OutilComplet extends OutilDefini {
 export type Inappelable =
   | { cause: 'non_activable'; detail: string }
   | { cause: 'disparu' }
-  | { cause: 'source_inactive' };
+  | { cause: 'source_inactive' }
+  | { cause: 'scenario_supprime' }
+  | { cause: 'scenario_non_publie' };
 
 /**
  * Le texte d'une cause, pour l'écran et pour un refus. Une cause, un texte : l'activation et la vue de l'agent de
@@ -159,6 +163,13 @@ export function messageInappelable(i: Inappelable, origine: OrigineOutil): strin
       return origine === 'mcp'
         ? 'le serveur MCP de cet outil n’est pas actif : activez-le dans Tools > Connecteurs MCP'
         : 'le connecteur de cet outil n’est pas actif : activez-le dans Tools > Connecteurs API';
+    // Supprimé, mais aussi d'un autre rayon que le Builder, le scénario système ou une cible illisible : le moteur ne
+    // le trouve pas parmi les scénarios qu'il lance (relecture de la 9f).
+    case 'scenario_supprime':
+      return 'le scénario que vise cet outil n’existe plus dans les scénarios de cet espace : choisissez-en un autre, '
+        + 'ou retirez l’outil';
+    case 'scenario_non_publie':
+      return 'le scénario que vise cet outil est vide ou n’est pas publié : publiez-le, ou choisissez-en un autre';
   }
 }
 

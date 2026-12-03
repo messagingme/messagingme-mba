@@ -11,6 +11,7 @@ import { blocResultatOutil, peutPasserLaMain, ressembleAUnBlocOutil, promptSyste
 import type { EquipePourPrompt } from './disponibilite-equipe';
 import { SORTIE_PLAFOND } from '../../web/lib/partage/sorties-agent';
 import { prixClientMicroEur } from './devise';
+import { sansNoteRecopiee } from './memoire';
 
 /**
  * Le cerveau réel : la boucle qui transforme un historique en une décision, partagée par le bac à sable et
@@ -262,8 +263,14 @@ export async function penserTrace(
     if (usage.coutMicroEur > 0) throw new TourInterrompu(err, usage);
     throw err;
   }
-  // La boucle a plusieurs sorties ; le texte n'en a qu'une : un chemin ajouté demain y passe aussi.
-  return { ...decision, texte: pourLeContact(decision.texte, annoncerIa ? agent.mentionIa : null) };
+  // La boucle a plusieurs sorties ; le texte n'en a qu'une : un chemin ajouté demain y passe aussi. 🔴 Une note d'un
+  // modèle envoyé que le modèle recopie (`sansNoteRecopiee`, la sœur de `ressembleAUnBlocOutil`) en est coupée et
+  // signalée : elle ne part jamais au contact (B10, relecture de la 9f).
+  const { texte, coupee } = sansNoteRecopiee(decision.texte);
+  if (coupee) {
+    deps.alerter?.(`agent ${input.agentId} : le modèle a recopié la note d’un modèle envoyé, coupée de sa réponse`);
+  }
+  return { ...decision, texte: pourLeContact(texte, annoncerIa ? agent.mentionIa : null) };
 }
 
 /** La boucle elle-même. `usage` est muté : c'est ce qui permet à `penserTrace` de le rattraper quand la
