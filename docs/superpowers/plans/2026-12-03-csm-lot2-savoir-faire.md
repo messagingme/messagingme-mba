@@ -177,6 +177,46 @@ de la console du lot 4 liront la même source.
   besoin encore à écrire : elle lit l'espace, dit le mode et le bilan, pose ses questions, tient la fiche, et s'arrête
   sur la conduite hors catalogue sans rien écrire ni envoyer.
 - Déploiement : aucun.
+- Fait à la livraison 2 (2026-12-03) : ce qui a été tranché en écrivant, les points marqués (à confirmer) étant des
+  décisions prises seul. **La méthode** (`src/csm/methode.ts`, `methode()`) : le texte source, en français ; il parle au
+  CSM au vouvoiement et lui fait vouvoyer la personne en français (à confirmer). Ses parties : lire l'espace et le bilan
+  de santé d'abord (`get_setup_state` à chaque reprise, `nom_espace` et `list_members` avant d'écrire) ; la table des
+  modes et du bilan, GÉNÉRÉE depuis `modes.ts` (`tableDesModes`, une ligne par étape de séance puis une par
+  avertissement, avec les noms des modes du cadrage, `NOMS_DES_MODES`, et le sens de chaque place, `SENS_DES_PLACES`,
+  chacun tenu par un `satisfies Record`) ; les trois modes, les modes 1 et 2 renvoyés à la compétence `mise-en-service`,
+  les premiers scénarios passant par le catalogue comme un projet ; le mode qui change en route ; l'entretien, temps par
+  temps (découvrir, qualifier, proposer deux ou trois niveaux, faire choisir, annoncer le plan, exécuter en brouillon
+  sans redemander, tester par la simulation des deux cas types puis le téléphone proposé, montrer le bouton par
+  `propose_go_live`, dire « actif » sur `get_go_live` seulement, relire les premiers envois, récapituler) ; faire ou
+  faire faire, un secret jamais dans la conversation, un paiement confirmé par le serveur ; l'offre au-dessus, d'une
+  offre au plus, construite après l'abonnement payé (pour le Pro `subscribe_pro`, le Business demandé à Messaging Me par
+  `contact_support`, puisque `subscribe_pro` le refuse) ; les quatre règles de nommage, la borne et les noms réservés
+  lus dans leurs constantes ; les deux leçons du pilote ; le hors catalogue au Support, `contact_support` avec l'accord
+  de la personne (à confirmer), la fiche jointe ; « Pourquoi un numéro britannique ? » renvoyé à la compétence `faq`,
+  sans le fond. **La fiche de besoin** (`src/csm/fiche-besoin.ts`) : un `z.strictObject` à chaque niveau et son JSON
+  Schema dérivé par `z.toJSONSchema` (`SCHEMA_FICHE_BESOIN`), que la compétence montre en entier (à confirmer). Ses clés
+  en français et tirets bas, comme les sorties des outils : `demande`, `besoin` (l'identifiant du besoin reconnu, ou
+  `null` hors du catalogue, une clé de plus que la liste du plan, à confirmer), `mode`, `contexte` (l'espace, l'offre,
+  l'étape, les alertes dites), `prerequis_verifies` (le prérequis, l'outil qui l'a vérifié, ce qu'il a montré),
+  `niveaux_proposes` (titre, offre, limites), `niveau_choisi` (son rang), `plan`, `actions` (chacune avec l'état du
+  panneau du cadrage : `propose`, `valide`, `construit`, `teste`, `en_ligne`), `ecrans`, `questions_ouvertes`. Ses
+  bornes vivent dans `BORNES_FICHE` (à confirmer), ses énumérations se lisent dans le code (les modes et les étapes de
+  `modes.ts`, les offres de `DROITS`, les besoins du catalogue) ; aucune règle que le JSON Schema ne dirait. **La
+  consigne** (`scripts/csm/consigne.ts`) : `consigneDuCsm()` assemble la méthode, la fiche et le catalogue ; un besoin
+  relu y entre toujours, un premier jet avec l'option `premiersJets`, un besoin à écrire jamais (il se conduit hors du
+  catalogue). L'offre affichée vit ICI, seul endroit qui puisse importer `offreDeLaCarte` : celle de chaque niveau,
+  dérivée de ses outils, et les offres dans l'ordre en tête du catalogue, chacune avec son prix tiré de ses constantes
+  (`PRIX_PRO_HT_CENTIMES` et `ESSAI_PRO_JOURS`, `PRIX_BUSINESS_HT_CENTIMES` ; la Free « gratuite », l'Entreprise « sur
+  devis », faute de constante, à confirmer), par un `satisfies Record<Offre, string>`. Un niveau dit sa fiche d'aide par
+  son titre et, publique, son adresse sur la vitrine ; la compétence qui le mène ; ce qu'il pose ; sa recette type.
+  `skillDuCsm()` en fait un `SKILL.md` au format du plugin : la compétence `accompagner` (le nom de la livraison 9), sa
+  description générée depuis les titres du catalogue, sans `allowed-tools` (la 9 en décidera, à confirmer). Lancé seul
+  (`npm run csm:consigne -- <dossier> [--premiers-jets]`, un script npm comme les autres générateurs), le script écrit
+  `<dossier>/SKILL.md` et refuse un dossier de `plugin/` (`refusDeLaCible`). **La garde**
+  (`tests/csm-methode.test.ts`) : la logique de `tests/plugin.test.ts`, étendue aux noms que déclarent le résultat
+  entier de `get_setup_state`, les modes et le bilan, les actions de la mise en ligne, les noms réservés, la fiche et le
+  catalogue (ses états, ses identifiants, les noms qu'il pose), et qui lit un chemin à points segment par segment
+  (`bien_demarrer.scenario_ou_campagne`) ; chaque partie de la méthode doit nommer les outils de sa décision.
 
 **3 à 7. Un besoin par livraison** : agenda (faire prendre rendez-vous), qualification de leads, relance de devis ou de
 panier, rappel de rendez-vous (pris ailleurs), répondeur hors horaires (décision 1 ; la relance de panier aiguille vers

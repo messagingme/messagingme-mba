@@ -1,0 +1,347 @@
+import { describe, it, expect } from 'vitest';
+import { OUTILS } from '../src/mcp/outils';
+import { CATALOGUE_MCP } from '../web/lib/partage/catalogue-mcp';
+import { TYPES_ACTION, TYPES_ENVOI } from '../web/lib/partage/mise-en-ligne';
+import { AVERTISSEMENTS, OUTILS_DE_L_ETAPE, bienDemarrerDe, etatMiseEnService } from '../src/mcp/mise-en-service';
+import { STATUT_PAR_CODE } from '../src/api/erreurs';
+import { OUTILS_SURS } from '../src/agent/reglages';
+import { CLES_RESERVEES } from '../src/agent/enchainement';
+import { ESSAI_PRO_JOURS, PRIX_BUSINESS_HT_CENTIMES, PRIX_PRO_HT_CENTIMES } from '../src/offres/offres';
+import { CATALOGUE, LONGUEUR_NOM_MAX } from '../src/csm/catalogue';
+import { MODE_DE_L_ETAPE, PLACE_DE_L_AVERTISSEMENT } from '../src/csm/modes';
+import { NOMS_DES_MODES, SENS_DES_PLACES, methode, tableDesModes } from '../src/csm/methode';
+import { BORNES_FICHE, SCHEMA_FICHE_BESOIN, ficheBesoinSchema, type FicheBesoin } from '../src/csm/fiche-besoin';
+import type { Besoin, BesoinEcrit, Niveau } from '../src/csm/types';
+import { consigneDuCsm, offreEtPrix, refusDeLaCible, skillDuCsm } from '../scripts/csm/consigne';
+import { offreDeLaCarte } from '../scripts/vitrine/offres-outils';
+
+/**
+ * LA MÉTHODE, LA FICHE DE BESOIN ET LA CONSIGNE DU CSM (lot 2 du CSM virtuel, livraison 2). Ce que la compétence générée
+ * dit, vérifié contre le code : chaque nom en code existe (la logique de `tests/plugin.test.ts`, étendue aux noms que le
+ * catalogue et la fiche déclarent), aucun prix de Meta, la table des modes égale à `modes.ts`, chaque borne de la fiche
+ * annoncée dans son JSON Schema, l'offre et le prix de chaque niveau tirés du code, la consigne déterministe. Aucun
+ * besoin n'étant écrit, l'assemblage d'un besoin se prouve sur un catalogue de démonstration défini ici.
+ */
+
+/*
+ * LE CATALOGUE DE DÉMONSTRATION, sans valeur de conseil : un besoin relu, un premier jet, un besoin à écrire. Le relu a
+ * deux niveaux d'offres différentes, une recette type, une compétence qui le mène et des noms qu'il pose.
+ */
+const SIMPLE: Niveau = {
+  titre: 'Simple',
+  solution: 'Un modèle avec un bouton « Prendre rendez-vous » qui ouvre l’agenda.',
+  prerequis: [{ quoi: 'Un numéro connecté', verifiePar: 'get_setup_state' }],
+  outils: ['list_templates', 'create_template'],
+  gestesDeLaPersonne: [],
+  auOui: [],
+  test: { comment: 'Le modèle approuvé par Meta.', outils: ['get_template_status'] },
+  limites: ['Le rendez-vous pris ne revient pas dans Messaging Me.'],
+  fiche: 'faire-approuver-un-modele',
+  etiquettes: [],
+  champs: [],
+};
+const SUIVI: Niveau = {
+  titre: 'Suivi',
+  solution: 'L’agenda prévient Messaging Me de chaque réservation, qui la rappelle la veille.',
+  prerequis: [{ quoi: 'Un modèle de rappel approuvé par Meta', verifiePar: 'list_templates' }],
+  outils: ['list_tags', 'list_fields', 'create_incoming_webhook', 'create_scenario', 'simulate_scenario', 'propose_go_live'],
+  gestesDeLaPersonne: ['Coller l’adresse du webhook dans son agenda.'],
+  auOui: ['publier', 'configuration_automation'],
+  test: { comment: 'Les deux cas types simulés, puis une fausse réservation.', outils: ['simulate_scenario', 'get_incoming_webhook'] },
+  limites: ['Un agenda qui n’envoie pas de webhook ne prévient de rien.'],
+  fiche: 'recevoir-des-donnees-par-webhook',
+  competence: 'shopify',
+  recette: { nom: 'Rappel (démonstration)', entree: { action: [{ etiquette: 'rdv_reserve' }, { champ: 'statut_rdv', valeur: 'reserve' }] } },
+  etiquettes: [{ nom: 'rdv_reserve', luPar: 'l’automation « un tag est posé » du rappel' }],
+  champs: [{ nom: 'statut_rdv', luPar: 'la condition du scénario de rappel' }],
+};
+const RELU: BesoinEcrit = {
+  id: 'demo_relu',
+  titre: 'Un besoin relu de démonstration',
+  etat: 'relu',
+  declencheurs: ['Je voudrais que mes clients prennent rendez-vous.'],
+  questions: ['Quel agenda utilisez-vous ?'],
+  casTypes: [
+    { client: 'Une kinésithérapeute sur Calendly.', contact: 'Un patient clique sur le bouton.', attendu: 'Le niveau 1.' },
+    { client: 'Un garage sans agenda en ligne.', contact: 'Un client écrit une question.', attendu: 'Le niveau 2.' },
+  ],
+  niveaux: [SIMPLE, SUIVI],
+};
+const JET: BesoinEcrit = { ...RELU, id: 'demo_jet', titre: 'Un premier jet de démonstration', etat: 'premier_jet' };
+const A_ECRIRE: Besoin = { id: 'demo_a_ecrire', titre: 'Un besoin à écrire de démonstration', etat: 'a_ecrire' };
+const DEMO: readonly Besoin[] = [RELU, JET, A_ECRIRE];
+
+/** Les clés d'un objet rendu, à toute profondeur (le premier élément d'une liste). */
+const clesRendues = (o: unknown): string[] => (o !== null && typeof o === 'object')
+  ? Object.entries(o).flatMap(([k, v]) => [k, ...clesRendues(Array.isArray(v) ? v[0] : v)]) : [];
+
+/** Les noms et les valeurs qu'un JSON Schema déclare : ses propriétés, ses énumérations. */
+const nomsDuSchema = (s: unknown): string[] => {
+  if (s === null || typeof s !== 'object') return [];
+  const n = s as { properties?: Record<string, unknown>; enum?: unknown[]; items?: unknown; anyOf?: unknown[] };
+  return [
+    ...Object.keys(n.properties ?? {}), ...(n.enum ?? []).filter((v): v is string => typeof v === 'string'),
+    ...Object.values(n.properties ?? {}).flatMap(nomsDuSchema), ...nomsDuSchema(n.items), ...(n.anyOf ?? []).flatMap(nomsDuSchema),
+  ];
+};
+
+/**
+ * Ce que la consigne peut nommer en code : ce que `tests/plugin.test.ts` reconnaît (les outils, leurs arguments et leurs
+ * valeurs, les étapes et les avertissements de `get_setup_state`, ce qu'il rend, les outils sûrs, les codes de refus),
+ * plus ce que le CSM déclare : le résultat entier de `get_setup_state` (son nom d'espace et « Bien démarrer »), les modes,
+ * les places au bilan, les actions de la mise en ligne, les noms réservés, la fiche de besoin, et du catalogue ses états,
+ * ses identifiants et les noms que ses niveaux posent.
+ */
+function connus(catalogue: readonly Besoin[]): Set<string> {
+  const resultat = {
+    nom_espace: 'Espace',
+    ...etatMiseEnService({
+      offre: { offre: 'free', fonctions: [] }, soldeMicroEur: 0,
+      numero: { fourni: '+44', code: null, connecte: { chiffres: '44', aActiver: false, paiementBloque: true }, abonnement: null, inclusDansLePro: false },
+      agents: [{ id: 'a', label: 'A', status: 'draft', nbManques: 1 }],
+      reglages: { mbaEnabled: false, repondeurMode: 'equipe', repondeurAgentId: null, repondeurWorkflowId: null, repondeurAdresseId: null },
+      widgets: [{ id: 'w', nom: 'W', actif: true }],
+      creditIa: { illimite: true, plafondAtteint: false },
+    }),
+    bien_demarrer: bienDemarrerDe({ numero: true, outil: false, scenarioOuCampagne: false, agent: false, bulle: false }),
+  };
+  const proprietes = (o: (typeof OUTILS)[number]) => (o.entree as { properties?: Record<string, { enum?: unknown[]; items?: { enum?: unknown[] } }> }).properties ?? {};
+  const ecrits = catalogue.filter((b): b is BesoinEcrit => b.etat !== 'a_ecrire');
+  return new Set<string>([
+    ...Object.keys(CATALOGUE_MCP), ...Object.keys(OUTILS_DE_L_ETAPE), ...AVERTISSEMENTS, ...clesRendues(resultat),
+    ...OUTILS.flatMap((o) => Object.keys(proprietes(o))),
+    ...OUTILS.flatMap((o) => Object.values(proprietes(o)).flatMap((p) => [...(p.enum ?? []), ...(p.items?.enum ?? [])]))
+      .filter((v): v is string => typeof v === 'string'),
+    ...OUTILS_SURS, ...Object.keys(STATUT_PAR_CODE),
+    ...Object.keys(MODE_DE_L_ETAPE), ...Object.values(MODE_DE_L_ETAPE), ...Object.keys(PLACE_DE_L_AVERTISSEMENT),
+    ...TYPES_ACTION, ...TYPES_ENVOI, ...CLES_RESERVEES, ...nomsDuSchema(SCHEMA_FICHE_BESOIN),
+    'a_ecrire', 'premier_jet', 'relu',
+    ...catalogue.map((b) => b.id), ...ecrits.flatMap((b) => b.niveaux.flatMap((n) => [...n.etiquettes, ...n.champs].map((p) => p.nom))),
+  ]);
+}
+
+/** Les noms en code inconnus d'un texte : la logique de `tests/plugin.test.ts`, chemins à points compris (`a_b.c_d`). */
+function inconnus(texte: string, catalogue: readonly Besoin[]): string[] {
+  const c = connus(catalogue);
+  const noms = [...texte.matchAll(/`([a-z]+(?:[_.][a-z]+)+)`/g)].flatMap((m) => m[1]!.split('.')).filter((n) => n.includes('_'));
+  return [...new Set(noms.filter((n) => !c.has(n)))];
+}
+
+/** Les textes que les gardes lisent : la consigne du vrai catalogue (avec et sans premiers jets), et celle du catalogue de démonstration. */
+const TEXTES: ReadonlyArray<[string, string, readonly Besoin[]]> = [
+  ['la consigne', consigneDuCsm(), CATALOGUE],
+  ['la consigne d’essai', consigneDuCsm({ premiersJets: true }), CATALOGUE],
+  ['la consigne de démonstration', consigneDuCsm({ premiersJets: true, catalogue: DEMO }), DEMO],
+];
+
+describe('ce que la consigne nomme', () => {
+  it('🔴 chaque nom en code est un nom que le code porte, ou que le catalogue et la fiche déclarent', () => {
+    for (const [nom, texte, catalogue] of TEXTES) expect(inconnus(texte, catalogue), nom).toEqual([]);
+  });
+
+  it('🔴 un nom inconnu, ou un chemin à points dont un segment l’est, est vu', () => {
+    expect(inconnus('Appelez `get_setup_stat`, puis lisez `bien_demarrer.scenario_ou_campagn`.', CATALOGUE))
+      .toEqual(['get_setup_stat', 'scenario_ou_campagn']);
+    // Ce que le catalogue déclare n'est connu que de lui : un nom posé par un autre catalogue reste inconnu.
+    expect(inconnus('Posez `rdv_reserve`.', CATALOGUE)).toEqual(['rdv_reserve']);
+    expect(inconnus('Posez `rdv_reserve`.', DEMO)).toEqual([]);
+  });
+
+  it('🔴 aucun prix de Meta (des centimes par message) : la règle de `tests/plugin.test.ts`', () => {
+    for (const [nom, texte] of TEXTES) expect(texte, nom).not.toMatch(/\b0[,.]\d|\bcts?\b|centimes?|\bcents?\b|\$\s*\d|\d\s*\$/);
+  });
+
+  it('🔴 chaque partie de la méthode dit sa décision par ses outils, et la convention par ses constantes', () => {
+    const m = methode();
+    /** Une partie de la méthode, de son titre au suivant. */
+    const partie = (titre: string): string => {
+      const i = m.indexOf(`## ${titre}\n`);
+      expect(i, titre).toBeGreaterThanOrEqual(0);
+      const j = m.indexOf('\n## ', i + 1);
+      return m.slice(i, j < 0 ? undefined : j);
+    };
+    const attendus: Record<string, readonly string[]> = {
+      'Lire l’espace, et le bilan de santé d’abord': ['`get_setup_state`', '`list_members`'],
+      'Mener l’entretien': [
+        '`simulate_scenario`', '`get_scenario_test_link`', '`propose_go_live`', '« Activer sur WhatsApp »', '`get_go_live`',
+        '`list_delivery_errors`', '`get_contact_journey`',
+      ],
+      'Faire ou faire faire': ['`get_plan`'],
+      'L’offre d’un niveau': ['`subscribe_pro`', '`get_plan`'],
+      'Nommer les étiquettes et les champs': [
+        '`list_tags`', '`list_fields`', `${LONGUEUR_NOM_MAX} caractères au plus`, ...CLES_RESERVEES.map((c) => `\`${c}\``),
+      ],
+      'Les leçons du pilote': ['`get_scenario_templates`', '`propose_go_live`', '`control_conversation`', '`hand_back`'],
+      'Hors du catalogue': ['`contact_support`', 'la compétence `faq`'],
+    };
+    for (const [titre, mots] of Object.entries(attendus)) for (const mot of mots) expect(partie(titre), `${titre} : ${mot}`).toContain(mot);
+  });
+});
+
+describe('la table des modes et du bilan', () => {
+  /** Les lignes `| \`clé\` | valeur |` qui suivent un en-tête, jusqu'à la première ligne qui n'en est pas une. */
+  function lignes(texte: string, entete: string): Array<[string, string]> {
+    const suite = texte.split('\n');
+    const i = suite.indexOf(entete);
+    expect(i, entete).toBeGreaterThanOrEqual(0);
+    const out: Array<[string, string]> = [];
+    for (const l of suite.slice(i + 2)) {
+      const m = /^\| `([a-z_]+)` \| (.+) \|$/.exec(l);
+      if (!m) break;
+      out.push([m[1]!, m[2]!]);
+    }
+    return out;
+  }
+
+  it('🔴 la consigne porte la table générée, et chaque étape et chaque avertissement y ont la place que modes.ts leur donne', () => {
+    const texte = consigneDuCsm();
+    expect(texte).toContain(tableDesModes());
+    expect(lignes(texte, '| Étape | Mode |'))
+      .toEqual(Object.entries(MODE_DE_L_ETAPE).map(([etape, mode]) => [etape, NOMS_DES_MODES[mode]]));
+    expect(lignes(texte, '| Avertissement de `get_setup_state` | Au bilan |'))
+      .toEqual(Object.entries(PLACE_DE_L_AVERTISSEMENT).map(([code, place]) => [code, SENS_DES_PLACES[place]]));
+  });
+});
+
+describe('la fiche de besoin', () => {
+  type Borne = [chemin: string, annonce: string];
+
+  /** Ce que Zod APPLIQUE, chemin par chemin ; une règle (`refine`) n'a rien qui l'annonce. */
+  function appliquees(s: unknown, chemin: string, out: Borne[]): Borne[] {
+    const d = (s as { _zod?: { def?: any } })?._zod?.def;
+    if (!d) return out;
+    if (d.type === 'nullable' || d.type === 'optional' || d.type === 'default') return appliquees(d.innerType, chemin, out);
+    if (d.type === 'object') {
+      if (d.catchall?._zod?.def?.type === 'never') out.push([chemin, 'additionalProperties']);
+      for (const [k, v] of Object.entries(d.shape as Record<string, unknown>)) appliquees(v, chemin ? `${chemin}.${k}` : k, out);
+    }
+    if (d.type === 'enum') out.push([chemin, 'enum']);
+    for (const c of d.checks ?? []) {
+      const cd = c?._zod?.def ?? c;
+      const liste = d.type === 'array';
+      if (cd.check === 'max_length') out.push([chemin, liste ? 'maxItems' : 'maxLength']);
+      else if (cd.check === 'min_length') out.push([chemin, liste ? 'minItems' : 'minLength']);
+      else if (cd.check === 'string_format' && cd.format === 'regex') out.push([chemin, 'pattern']);
+      else if (cd.check === 'number_format') out.push([chemin, 'integer']);
+      else if (cd.check === 'greater_than') out.push([chemin, cd.inclusive ? 'minimum' : 'exclusiveMinimum']);
+      else if (cd.check === 'less_than') out.push([chemin, cd.inclusive ? 'maximum' : 'exclusiveMaximum']);
+      else out.push([chemin, `règle ${String(cd.check)}`]);
+    }
+    if (d.type === 'array') appliquees(d.element, `${chemin}[]`, out);
+    return out;
+  }
+
+  /** Ce que le JSON Schema ANNONCE, chemin par chemin (une valeur nulle permise se lit dans son `anyOf`). */
+  function annoncees(n: unknown, chemin: string, out: Map<string, Set<string>>): Map<string, Set<string>> {
+    if (n === null || typeof n !== 'object') return out;
+    const s = n as Record<string, unknown>;
+    const ici = out.get(chemin) ?? new Set<string>();
+    for (const k of ['maxLength', 'minLength', 'pattern', 'maxItems', 'minItems', 'minimum', 'maximum', 'exclusiveMinimum', 'exclusiveMaximum', 'enum']) {
+      if (k in s) ici.add(k);
+    }
+    if (s.type === 'integer') ici.add('integer');
+    if (s.additionalProperties === false) ici.add('additionalProperties');
+    out.set(chemin, ici);
+    for (const b of (s.anyOf as unknown[] | undefined) ?? []) annoncees(b, chemin, out);
+    for (const [k, v] of Object.entries((s.properties as Record<string, unknown> | undefined) ?? {})) annoncees(v, chemin ? `${chemin}.${k}` : k, out);
+    if (s.items) annoncees(s.items, `${chemin}[]`, out);
+    return out;
+  }
+
+  it('🔴 chaque borne que Zod applique est annoncée dans le JSON Schema que la compétence montre', () => {
+    const appliquee = appliquees(ficheBesoinSchema, '', []);
+    // Sous ce seuil, c'est l'extracteur qui ne lit plus les internes de Zod : le dire plutôt que passer à vide.
+    expect(appliquee.length, 'l’extracteur ne lit plus les bornes de Zod').toBeGreaterThanOrEqual(40);
+    const promis = annoncees(SCHEMA_FICHE_BESOIN, '', new Map());
+    const muettes = appliquee.filter(([chemin, annonce]) => !promis.get(chemin)?.has(annonce));
+    expect(muettes, `bornes jamais annoncées : ${muettes.map(([c, a]) => `${c}/${a}`).join(', ')}`).toEqual([]);
+  });
+
+  /** Une fiche remplie, qui passe. */
+  const FICHE: FicheBesoin = {
+    demande: 'Je voudrais que mes clients prennent rendez-vous sur WhatsApp.',
+    besoin: 'agenda',
+    mode: 'projet',
+    contexte: { espace: 'Cabinet Martin', offre: 'pro', etape: 'pret', alertes: ['carte_meta_a_regler'] },
+    prerequis_verifies: [{ quoi: 'Un numéro connecté', verifie_par: 'get_setup_state', rempli: true }],
+    niveaux_proposes: [{ titre: 'Simple', offre: 'free', limites: 'Le rendez-vous pris ne revient pas.' }],
+    niveau_choisi: 1,
+    plan: ['Un modèle avec un bouton vers l’agenda.'],
+    actions: [{ quoi: 'Créer le modèle', etat: 'construit' }],
+    ecrans: [{ quoi: 'Le modèle', ou: 'Contenu > Modèles' }],
+    questions_ouvertes: [],
+  };
+
+  it('une fiche remplie passe ; 🔴 une clé inconnue est refusée à chaque niveau, une valeur hors énumération aussi', () => {
+    expect(ficheBesoinSchema.safeParse(FICHE).success).toBe(true);
+    const refusee = (f: unknown) => ficheBesoinSchema.safeParse(f).success;
+    expect(refusee({ ...FICHE, note: 'x' })).toBe(false);
+    expect(refusee({ ...FICHE, contexte: { ...FICHE.contexte, note: 'x' } })).toBe(false);
+    expect(refusee({ ...FICHE, actions: [{ ...FICHE.actions[0], note: 'x' }] })).toBe(false);
+    expect(refusee({ ...FICHE, actions: [{ quoi: 'Créer le modèle', etat: 'fini' }] })).toBe(false);
+    expect(refusee({ ...FICHE, mode: 'autre' })).toBe(false);
+    expect(refusee({ ...FICHE, besoin: 'inconnu' })).toBe(false);
+    expect(refusee({ ...FICHE, niveau_choisi: BORNES_FICHE.niveaux + 1 })).toBe(false);
+  });
+
+  it('🔴 ses énumérations se lisent dans le code : les modes, les étapes et les besoins du catalogue', () => {
+    const props = (SCHEMA_FICHE_BESOIN as { properties: Record<string, any> }).properties;
+    expect(props.mode.enum).toEqual([...new Set(Object.values(MODE_DE_L_ETAPE))]);
+    expect(props.contexte.properties.etape.enum).toEqual(Object.keys(MODE_DE_L_ETAPE));
+    expect(props.besoin.anyOf[0].enum).toEqual(CATALOGUE.map((b) => b.id));
+  });
+});
+
+describe('l’assemblage de la consigne', () => {
+  it('🔴 les besoins relus seulement ; les premiers jets aussi pour une compétence d’essai ; un besoin à écrire jamais', () => {
+    const seule = consigneDuCsm({ catalogue: DEMO });
+    const essai = consigneDuCsm({ catalogue: DEMO, premiersJets: true });
+    expect(seule).toContain(RELU.titre);
+    expect(seule).not.toContain(JET.titre);
+    expect(essai).toContain(`${JET.titre} (\`${JET.id}\`), premier jet`);
+    for (const t of [seule, essai]) expect(t).not.toContain(A_ECRIRE.titre);
+    expect(consigneDuCsm({ catalogue: [A_ECRIRE] })).toContain('Aucun besoin n’y est encore écrit');
+  });
+
+  it('🔴 chaque niveau porte son offre et son prix, tirés du code', () => {
+    const texte = consigneDuCsm({ catalogue: DEMO });
+    // Les prix recalculés ici depuis leurs constantes, jamais lus dans la consigne.
+    const pro = `Pro (${PRIX_PRO_HT_CENTIMES.mois / 100} € HT par mois, essai de ${ESSAI_PRO_JOURS} jours)`;
+    expect(offreDeLaCarte({ outils: SIMPLE.outils })).toBe('base');
+    expect(offreDeLaCarte({ outils: SUIVI.outils })).toBe('pro');
+    expect(texte).toContain(`#### Niveau 1 : ${SIMPLE.titre}. Offre Free (gratuite)`);
+    expect(texte).toContain(`#### Niveau 2 : ${SUIVI.titre}. Offre ${pro}`);
+    expect(offreEtPrix('pro')).toBe(pro);
+    expect(texte).toContain(`Business (${PRIX_BUSINESS_HT_CENTIMES.mois / 100} € HT par mois)`);
+  });
+
+  it('un niveau dit sa fiche d’aide par son titre, publique ou non, la compétence qui le mène, ce qu’il pose et sa recette', () => {
+    const texte = consigneDuCsm({ catalogue: DEMO });
+    expect(texte).toContain('la fiche d’aide « Recevoir des données par webhook » (https://app.messagingme.fr/aide/recevoir-des-donnees-par-webhook/)');
+    expect(texte).toContain('la compétence `shopify` le mène déjà');
+    expect(texte).toContain('l’étiquette `rdv_reserve`, lu par l’automation « un tag est posé » du rappel');
+    expect(texte).toContain(JSON.stringify(SUIVI.recette, null, 2));
+  });
+
+  it('🔴 la consigne est déterministe : deux appels, le même texte', () => {
+    expect(consigneDuCsm()).toBe(consigneDuCsm());
+    expect(consigneDuCsm({ catalogue: DEMO, premiersJets: true })).toBe(consigneDuCsm({ catalogue: DEMO, premiersJets: true }));
+    expect(skillDuCsm({ premiersJets: true })).toBe(skillDuCsm({ premiersJets: true }));
+  });
+
+  it('🔴 la compétence a le format de celles du plugin : son nom, une description en YAML sûr', () => {
+    const [, entete = ''] = /^---\n([\s\S]*?)\n---\n/.exec(skillDuCsm()) ?? [];
+    const champ = (c: string) => new RegExp(`^${c}: (.*)$`, 'm').exec(entete)?.[1]?.trim();
+    expect(champ('name')).toBe('accompagner');
+    expect((champ('description') ?? '').length).toBeGreaterThan(40);
+    expect(champ('description')).not.toMatch(/: | #/);
+    for (const b of CATALOGUE) expect(champ('description'), b.id).toContain(b.titre.slice(1));
+  });
+
+  it('🔴 rien dans plugin/ avant la livraison 9 : le script refuse d’y écrire, et écrit ailleurs', () => {
+    expect(refusDeLaCible('plugin')).not.toBeNull();
+    expect(refusDeLaCible('plugin/skills/accompagner')).not.toBeNull();
+    expect(refusDeLaCible('../essai/accompagner')).toBeNull();
+    expect(refusDeLaCible('plugin-essai')).toBeNull();
+  });
+});

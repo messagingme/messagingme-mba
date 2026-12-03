@@ -5,6 +5,88 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-03 : CSM virtuel, lot 2 (livraison 2) : la méthode, la fiche de besoin et la compétence générée
+
+Plan : `docs/superpowers/plans/2026-12-03-csm-lot2-savoir-faire.md`, livraison 2, et son paragraphe « Fait à la
+livraison 2 ». La livraison 1 a posé la forme d'un besoin, sa garde et les modes ; celle-ci écrit comment le CSM mène
+une séance, ce qu'il en note, et la consigne qui assemble le tout en compétence de Claude Code. Confiée à un
+implémenteur dans sa propre copie ; la relecture indépendante du code du lot a lieu une fois, à la livraison 9.
+Production : non, rien n'emprunte ce module avant la publication du plugin.
+
+**La méthode** (`src/csm/methode.ts`), le texte source, en français : le CSM lit l'espace d'abord (`get_setup_state` à
+chaque reprise, le nom de l'espace et `list_members` avant d'écrire), dit le bilan de santé avant la demande, quel que
+soit le mode, et lit le mode dans l'étape de l'outil. La table des modes et du bilan se GÉNÈRE depuis `modes.ts`
+(`tableDesModes` : une ligne par étape de séance, puis une par avertissement), avec les noms des modes du cadrage et le
+sens de chaque place au bilan, chacun tenu par un `satisfies Record` : un mode ou une place neufs ne compilent pas sans
+eux. Les modes 1 et 2 restent à la compétence `mise-en-service`, qui les mène ; les premiers scénarios passent par le
+catalogue, comme un projet, et le mode change en route. L'entretien suit le cadrage : découvrir, qualifier par la
+lecture de chaque prérequis, proposer deux ou trois niveaux avec leur offre et leurs limites, faire choisir, annoncer le
+plan, construire en brouillon sans redemander, tester par la simulation des deux cas types puis proposer le téléphone
+sans l'exiger (décision 4), montrer le bouton par `propose_go_live`, dire « actif » sur la foi de `get_go_live`
+seulement, relire les premiers envois (`list_delivery_errors`, `get_contact_journey`), récapituler la fiche et les
+écrans. Puis faire ou faire faire (un paiement, un OAuth, un secret, un STOP et le oui restent à la personne ; un secret
+ne passe jamais par la conversation ; un paiement se confirme par le serveur) ; l'offre au-dessus, d'une offre au plus,
+construite seulement après l'abonnement payé (décision 3 : le Pro par `subscribe_pro`, le Business demandé à Messaging
+Me, que `subscribe_pro` refuse) ; les quatre règles de nommage, la borne et les noms réservés lus dans leurs constantes
+(décision 7) ; les deux leçons du pilote (un modèle approuvé avant le bouton ; la conversation d'essai finie à l'équipe
+rendue par `control_conversation` et `hand_back`) ; le hors catalogue au Support, `contact_support` avec l'accord de la
+personne et la fiche jointe (décision 6) ; « Pourquoi un numéro britannique ? » renvoyé à la compétence `faq`, sans le
+fond (décision 5).
+
+**La fiche de besoin** (`src/csm/fiche-besoin.ts`) : un `z.strictObject` à chaque niveau, et son JSON Schema dérivé par
+`z.toJSONSchema` (`SCHEMA_FICHE_BESOIN`), que la compétence montre. La demande dans les mots de la personne, le besoin
+reconnu (ou `null` hors du catalogue), le mode, le contexte de l'espace (son nom, son offre, l'étape, les alertes
+dites), les prérequis vérifiés (par quel outil, et ce qu'il a montré), les niveaux proposés (titre, offre, limites) et
+le rang du choisi, le plan, l'état de chaque action (ceux du panneau du cadrage : proposée, validée, construite, testée,
+en ligne), les écrans, les questions ouvertes. Ses bornes vivent dans `BORNES_FICHE` ; ses énumérations se lisent dans
+le code (les modes et les étapes de `modes.ts`, les offres de `DROITS`, les besoins du catalogue) ; aucune règle que le
+JSON Schema ne dirait. ⚠️ `z.toJSONSchema` annonce `additionalProperties: false` pour un `z.object` comme pour un
+`z.strictObject` (mesuré), alors qu'un `z.object` accepte une clé inconnue en la retirant : la rigueur se prouve donc
+par un refus, à chaque niveau de la fiche, pas par le JSON Schema.
+
+**La consigne** (`scripts/csm/consigne.ts`) : `consigneDuCsm()` assemble la méthode, la fiche et le catalogue. Un besoin
+relu y entre toujours, un premier jet avec l'option `premiersJets` (la compétence d'essai), un besoin à écrire jamais :
+il se conduit hors du catalogue. 🔴 L'offre affichée vit ici, le seul endroit qui puisse importer `offreDeLaCarte`
+(`src/` n'importe rien de `scripts/`) : celle de chaque niveau, dérivée de ses outils, et les offres dans l'ordre en
+tête du catalogue, chacune avec son prix tiré de ses constantes, par un `satisfies Record<Offre, string>` (une offre
+neuve ne compile pas sans son prix). Un niveau dit aussi sa fiche d'aide par son titre (et son adresse sur la vitrine
+quand elle est publique), la compétence qui le mène, ce qu'il pose et sa recette type. `skillDuCsm()` en fait le
+`SKILL.md` de la compétence `accompagner`, au format du plugin, sa description générée depuis les titres du catalogue.
+Lancé seul (`npm run csm:consigne -- <dossier> [--premiers-jets]`), le script écrit `<dossier>/SKILL.md` et refuse tout
+dossier de `plugin/` (`refusDeLaCible`) : la compétence n'y entrera qu'à la livraison 9. La compétence d'essai, premiers
+jets compris, est écrite pour l'essai à blanc ; aucun besoin n'étant encore écrit, elle conduit toute demande hors du
+catalogue.
+
+**La garde** (`tests/csm-methode.test.ts`) : chaque nom en code de la consigne existe, par la logique de
+`tests/plugin.test.ts` étendue aux noms que déclarent le résultat entier de `get_setup_state`, les modes et le bilan,
+les actions de la mise en ligne, les noms réservés, la fiche et le catalogue, un chemin à points
+(`bien_demarrer.scenario_ou_campagne`) lu segment par segment ; aucun prix de Meta ; la table des modes égale à
+`modes.ts`, ligne à ligne ; chaque borne que Zod applique annoncée dans le JSON Schema (un extracteur des internes de
+Zod, avec son compte plancher, et une règle `refine` toujours dite muette) ; la fiche refuse une clé inconnue à chaque
+niveau et une valeur hors énumération ; ses énumérations égales au code ; les besoins que la consigne porte selon leur
+état ; l'offre et le prix de chaque niveau recalculés depuis leurs constantes ; chaque partie de la méthode nomme les
+outils de sa décision ; le déterminisme (deux appels, le même texte) ; le format de la compétence (son nom, une
+description qui ne casse pas son en-tête YAML) ; le refus d'écrire dans `plugin/`. Aucun besoin n'étant écrit,
+l'assemblage d'un besoin se prouve sur un catalogue de démonstration défini dans le test : un besoin relu, un premier
+jet, un besoin à écrire.
+
+Preuves : PREUVES_A_COMPLETER
+
+**Ce qui reste ouvert.** Les décisions prises seul, à confirmer à la relecture, sont marquées dans le paragraphe du
+plan. Deux puces de `todo.md` sortent avec cette livraison (`csm2l2-todo.md` : la compétence qui apprend le bouton, lot
+C ; la conversation d'essai rendue au répondeur, B9) ; la sous-puce du lot D sur `plugin/README.md` attend la livraison
+9. L'essai à blanc suit, sur la SANDBOX, depuis la compétence d'essai : une séance Claude Code reçoit un besoin encore à
+écrire, lit l'espace, dit le mode et le bilan, pose ses questions, tient la fiche, et s'arrête sur la conduite hors
+catalogue sans rien écrire ni envoyer.
+
+### Sortis de `todo.md` le 2026-12-03 (la méthode de la livraison 2 les dit) : texte d'origine
+
+- La compétence du plugin n'apprend pas encore le bouton : depuis B4, les descriptions des outils le disent (écrire en
+  brouillon, puis `propose_go_live`) ; la compétence du CSM l'apprendra avec le pilote (B9).
+- Après un essai par le lien de test qui finit à l'équipe, la conversation reste tenue par un humain : le répondeur ne
+  reprend le même numéro qu'une fois la conversation rendue (`control_conversation`, `hand_back`). La compétence du CSM
+  le dit, ou la mise en ligne rend elle-même les conversations de test.
+
 ## 2026-12-03 (soir) : CSM virtuel, le lot 1 FERMÉ, ses livraisons 9d à 9g en production
 
 Les quatre livraisons ouvertes après la clôture annoncée le matin (9d, la campagne de scénario figée sur son ouverture ;

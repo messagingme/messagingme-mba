@@ -939,9 +939,6 @@ renommage, les clés des champs supprimés), le BSUID noté en partie dans la pa
 
 ## 🟡 CSM virtuel, B9 (le pilote) : ce qu'il a appris (2026-11-26)
 
-- Après un essai par le lien de test qui finit à l'équipe, la conversation reste tenue par un humain : le répondeur ne
-  reprend le même numéro qu'une fois la conversation rendue (`control_conversation`, `hand_back`). La compétence du CSM
-  le dit, ou la mise en ligne rend elle-même les conversations de test.
 - Les plafonds n'ont pas à bouger pour un CSM : une mise en service complète fait 16 appels MCP en 5 minutes, 4
   écritures, aucune opération coûteuse (300 par minute et par personne, 10 coûteuses par minute et par espace).
 
@@ -1021,8 +1018,6 @@ renommage, les clés des champs supprimés), le BSUID noté en partie dans la pa
 - Le récapitulatif écrit par le serveur est en français seulement : la console anglaise le montre tel quel.
 - Les mises en ligne gardent les graphes montrés (`actions`) sans durée de rétention : une purge (90 jours ?) à décider.
 - Les versions d'un scénario ne se voient pas dans la console (le cadrage les y veut) : un écran et sa route, avec B10.
-- La compétence du plugin n'apprend pas encore le bouton : depuis B4, les descriptions des outils le disent (écrire en
-  brouillon, puis `propose_go_live`) ; la compétence du CSM l'apprendra avec le pilote (B9).
 - De la relecture du lot C (aucun rouge ; réglés avant de pousser : la reprise après un refus noté, l'offre revérifiée
   pour toute action, la lecture sans `as`, la version du plugin, quatre commentaires périmés). Reste :
   - « Reprendre » n'a ni échéance ni revérification : une exécution coupée, reprise des jours plus tard, republie le
