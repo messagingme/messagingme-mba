@@ -5,6 +5,26 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-03 : Groupes de l'Inbox, lots 2, 3 et 4 en production
+
+- **Lot 2** (`1758b8e18`, run 46957433468, `migration=avant`), en production à 06 h 23 UTC : 0334 à 0338 relues en base
+  point par point (colonnes et défauts, contraintes sous leur nom, clés étrangères en `ON DELETE SET NULL`, index partiels
+  `indisvalid`, aucune conversation à une personne ET à un groupe, les neuf espaces sur les défauts des règles) ; le vrai
+  code de l'image joué en lecture seule sur quatre espaces (liste, compteurs, « À traiter », non-lus, groupes), sans
+  erreur. La session du CSM a déployé sa livraison 9 par-dessus (`ff3f7779a`) avant les lots 3 et 4.
+- **Lots 3 et 4** (`97c6957dd` puis `9de6c3157`, run 47060370519, `migration=aucune`), en production à 08 h 30 UTC.
+  Poussés par-dessus la 9c, dix fichiers fusionnés à trois voies (campagnes, graphe, parité des champs, docs
+  générées). L'arbre EXACT de chaque poussée a été construit d'abord par les commits d'essai du script (le lot 4 posé
+  sur le commit d'essai du lot 3), extrait dans une copie et vérifié (typecheck, lint, auto-attaque, suites racine et
+  console, banc), et chaque poussée n'est partie que si son arbre avait le même identifiant que l'arbre testé. Au
+  banc, deux tests de verrou (`numero-delie`, `campagne-fil-de-l-eau`) échouaient aussi sur la référence, sans ces
+  lots : une limite du banc, qui ne joue qu'une requête à la fois ; la CI les a jugés verts sur un vrai Postgres. CI
+  verte job par job, déploiement lancé par le script de suivi. Après : `/health` 200, les trois conteneurs sur l'image ;
+  le vrai code joué en lecture seule sur sept espaces sans erreur, et sur le seul qui a des agents ou des managers, la
+  personne voit exactement ce que voit un admin sous les règles par défaut (liste, total, « À traiter », lignes du
+  menu) ; `aide:charger` à `9de6c3157` : 378 lignes, 0 retirée.
+- **Reste** : les essais réels 330 (lots 2 et 3) et 331 (lot 4), sur un espace de test en Business.
+
 ## 2026-12-03 : Groupes de l'Inbox, lot 4 : ce que chaque rôle voit
 
 Plan : `docs/superpowers/plans/2026-12-02-groupes-affectation.md` (lot 4). Aucune migration : les quatre colonnes de

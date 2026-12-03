@@ -11,6 +11,10 @@ jaunes sont corrigés dans le lot. Restent :
 - **Une conversation ouverte qui devient invisible** (réaffectée hors de ce que l'acteur voit) reste affichée avec ses
   messages déjà chargés, et le fil relu toutes les 4 s rend un 404 sous un bandeau d'erreur générique. Rien de nouveau
   ne fuit ; la fermer avec une phrase qui le dit serait plus juste.
+- **La recette de Claude ne pose ni groupe ni personne sur le bloc « Assigner à un groupe/agent »**
+  (`src/workflow/recette-graphe.ts` : « un passage à l'équipe avec une suite ou une affectation » y est indescriptible) :
+  le CSM virtuel monte un parcours qui rend la conversation au pot commun, et le groupe se choisit dans l'éditeur de la
+  console. La limite valait déjà pour une personne. À ouvrir si le CSM doit monter des parcours qui répartissent.
 
 ## 🟡 Groupes de l'Inbox, lot 3 : ce qui reste de la relecture (2026-12-02, aucun rouge ouvert)
 
