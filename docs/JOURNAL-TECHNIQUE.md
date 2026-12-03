@@ -5,6 +5,98 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-03 : CSM virtuel, lot 2 (livraison 1) : le socle du savoir-faire, la forme d'un besoin, sa garde et les trois modes
+
+Plan : `docs/superpowers/plans/2026-12-03-csm-lot2-savoir-faire.md`, livraison 1, et son paragraphe « Fait à la
+livraison 1 ». Le lot 2 donne au CSM le savoir-faire qui lui manque pour conseiller avant d'exécuter : un catalogue de
+solutions, écrit une fois dans `src/csm/`, vérifié contre le code par la CI, relu par Messaging Me. Cette livraison en
+pose la forme, la garde et les modes ; les cinq besoins s'écrivent aux livraisons 3 à 7, la méthode et la compétence
+générée à la 2. Confiée à un implémenteur dans sa propre copie ; la relecture indépendante du code du lot a lieu une
+fois, en fin de lot (livraison 9). Production : non, rien n'emprunte ce module avant la publication du plugin.
+
+**La forme d'un besoin** (`src/csm/types.ts`). Un besoin est à écrire (identifiant, titre, déclencheurs au plus) ou
+écrit, en premier jet ou relu sur la parole de Julien (déclencheurs et questions de découverte jamais vides, deux cas
+types, deux à quatre niveaux). Un cas type porte le client du CSM, que le banc du lot 3 jouera, un de ses contacts, que
+`simulate_scenario` jouera à l'essai réel, et ce qu'on attend. Un niveau porte sa solution ; ses prérequis, chacun avec
+l'outil qui le vérifie ; ses outils dans l'ordre, typés `NomOutilMcp` (un outil inconnu ne compile pas) ; les gestes de
+la personne ; ce qui part au oui, typé par les actions de la mise en ligne (`DemandeAction`) ; son test ; ses limites ;
+la fiche d'aide qui permet de le retoucher seul ; une recette type facultative (`Recette`) ; les étiquettes et les
+champs qu'il pose, chacun avec ce qui le lit ; et, facultative, la compétence du plugin qui le mène déjà, l'aiguillage
+de la relance de panier vers `shopify` (décision 1). 🔴 Aucun champ d'offre ni de prix : l'offre d'un niveau se dérive
+de ses outils (`offreDeLaCarte`), là où on l'affiche, et `src/` n'importe rien de `scripts/`. Ce qu'aucune lecture de
+l'espace ne vérifie (un lien d'agenda, le webhook d'un agenda, une clé chez un tiers) n'est pas un prérequis : c'est un
+geste de la personne, que le test vérifie ensuite.
+
+**Le catalogue** (`src/csm/catalogue.ts`, un fichier par besoin dans `src/csm/besoins/`) : les cinq besoins de la
+décision 1, dans l'ordre du cadrage, à écrire : `agenda`, `qualification_leads`, `relance_devis_panier`,
+`rappel_rendez_vous`, `repondeur_hors_horaires`, chacun avec deux déclencheurs dans les mots d'un client.
+
+**La convention de nommage** (décision 7), dans le même fichier, pour le nom d'une étiquette, d'un champ et
+l'identifiant d'un besoin. Sa borne, `LONGUEUR_NOM_MAX`, est la plus stricte de celles du code (un geste de l'agent IA,
+une étiquette du mini-CRM, un champ d'une recette), calculée par `Math.min` sur leurs constantes, jamais recopiée.
+`refusDuNom` lit « minuscules et tirets bas » dans le code plutôt que dans une expression écrite à part : un nom que
+`slugify` laisse tel quel (la clé que `create_field` tire d'un libellé) et que `CLE_CHAMP_DEMANDE_RE` accepte (une
+lettre en tête, la clé d'une question de l'agent IA) ; ni `message` ni `deja_demande` (`CLES_RESERVEES`, les paramètres
+de l'outil enchaîné). Des quatre règles de l'état des lieux du cadrage, deux deviennent mécaniques : un geste n'existe
+que si quelque chose le lit (`luPar`, jamais vide) ; réutiliser avant de créer (un niveau qui pose une étiquette cite
+`list_tags`, un champ `list_fields`). « Nommer ce qui s'est produit » reste à la relecture : aucune liste de mots
+interdits ne le dit sans erreur (un webhook d'agenda peut poser `rdv_reserve` en disant vrai, un geste de l'agent IA
+non). « Dire ce qu'on pose, sans redemander » est la méthode, à la livraison 2. Le serveur ne change pas.
+
+**La garde du catalogue** (`tests/csm-catalogue.test.ts`). Aucun besoin n'étant écrit, chaque garde se prouve d'abord
+sur un besoin de démonstration défini dans le test, sans valeur de conseil (un bon qui passe à deux comme à quatre
+niveaux, et pour chaque garde un mauvais qui échoue avec son seul message), puis s'applique aux cinq besoins : chaque
+outil cité est servi ; chaque prérequis se vérifie par une lecture, la marque étant l'annotation `readOnlyHint` de
+l'outil, lue comme `tests/plugin.test.ts` le fait pour `allowed-tools` ; l'offre de chaque niveau se dérive par
+`offreDeLaCarte` ; chaque fiche d'aide et chaque compétence citées existent ; chaque recette type passe `lireRecette`,
+et ce qu'elle pose, à toute profondeur, est déclaré ; chaque nom suit la convention et quelque chose le lit, et un
+niveau qui pose des étiquettes ou des champs lit aussi ceux de l'espace ; aucun prix n'est écrit (€, euro, centime) ; un
+besoin écrit a deux à quatre niveaux et ses deux cas types. La borne y est recalculée depuis les mêmes constantes, et
+comparée.
+
+**Les trois modes et le bilan de santé** (`src/csm/modes.ts`), deux fonctions pures sur le résultat de
+`get_setup_state`. `modeDeSeance` : les deux étapes du numéro sont le mode 1 (brancher) ; celles de l'agent IA, du
+répondeur et de la bulle, et les premiers scénarios, le mode 2 (prendre en main) ; `pret` le mode 3 (projet). Les
+premiers scénarios, que le cadrage voulait ajouter à l'outil, sont lus dans `bien_demarrer.scenario_ou_campagne`
+(`etapeDeSeance` : prêt sans scénario publié ni campagne lancée) ; une checklist illisible laisse l'étape de l'outil.
+`bilanDeSante` range chaque avertissement : une alerte passe avant la demande de la personne, quel que soit le mode (la
+carte chez Meta, les deux crédits épuisés, le numéro coupé ou en sommeil, le répondeur gelé par l'offre, le plafond de
+l'IA d'une Entreprise), dans l'ordre de l'outil ; `numero_a_activer` est l'étape que le mode 1 mène, le bilan ne le
+redit pas ; une lecture manquée se dit et se relit, par sa source, comme la checklist ou le nom de l'espace illisibles ;
+un avertissement inconnu, celui d'un serveur plus récent, est une alerte (`Object.hasOwn`, jamais `in`). 🔴 Chaque étape
+a son mode et chaque avertissement sa place par un `satisfies Record` : une étape ou un avertissement neuf de
+`get_setup_state` ne compile pas tant qu'on n'a pas décidé. `tests/csm-modes.test.ts` construit chaque cas par
+`etatMiseEnService` sur de fausses lectures, complétées comme `lireMiseEnService` les complète (`bienDemarrerDe`).
+
+Preuves : 60 mutations nommées (`mutations-csm2l1.mjs`), toutes rouges, chaque fichier restauré et vérifié par md5, et
+les fichiers touchés relus par md5 avant et après la série : huit de la convention (la borne la plus large, la borne qui
+oublie les gestes de l'agent IA, la borne recopiée, la longueur plus jugée, un tag à tiret qui passe, la convention sans
+`slugify`, sans la clé d'une question, les deux noms réservés qui passent), quatre du catalogue (un besoin de la
+décision 1 qui manque, un identifiant à tiret, un prix dans un déclencheur, un besoin passé au premier jet sans son
+contenu), dix-huit de la garde (chaque garde ôtée l'une après l'autre, la marque d'une lecture prise ailleurs que dans
+`readOnlyHint`, la recette type relue en surface seulement), quatre de ce que le type tient seul (un outil inconnu du
+catalogue MCP, des limites vides, une action au oui inconnue, un besoin écrit sans question), vingt-six des modes (une
+étape sans mode, une étape et un avertissement neufs de `get_setup_state` sans décision ; les premiers scénarios
+ignorés, inversés, ou pris d'une checklist illisible ; le mode de chaque cas ; la place de chaque avertissement ;
+l'avertissement inconnu tu, `in` au lieu d'`Object.hasOwn`, la source d'une lecture manquée perdue, la checklist et le
+nom de l'espace illisibles tus, l'ordre de l'outil perdu) ; huit se jouent au typecheck, et chacune y rend son erreur à
+l'endroit attendu (`src/csm/modes.ts` pour une étape ou un avertissement neuf). Deux retouches ont suivi la série (un
+commentaire de `modes.ts`, `EtatBesoin` dérivé de `Besoin`) : aucune mutation ne les touche, leurs passages ont été
+recomptés sur le code final, et le typecheck, le lint et les deux tests ont été rejoués après elles. Les deux fichiers
+de la livraison : 34 tests verts. Typecheck et lint de la racine verts, l'auto-attaque inchangée (2 514 sondes, aucune
+trouvaille). La suite racine entière, sur un poste chargé par les sessions voisines : 1 189 fichiers, 1 175 verts ; 21
+030 tests verts, 3 ignorés, 37 rouges dans 14 fichiers, dont 26 délais de 5 s dépassés (les lectures hors de la boucle
+d'événements, l'import d'un CSV, la Fonction JS, les plafonds partagés). Rejoués seuls, douze de ces fichiers sont
+verts, `mcp-agent` l'est au second rejeu, et le cas de `mcp-fiches-import` déjà relevé comme lent (« un import qui
+effacerait les plus anciens ») passe avec un délai de 60 s, en 8 s sur ce poste. Aucun d'eux n'importe `src/csm/`, que
+seuls les deux tests de la livraison lisent. Aucun fichier hors de `src/csm/` et de ces deux tests ; aucune migration,
+aucune route, aucun outil, rien dans `plugin/`, `site/` ni `web/`.
+
+**Ce qui reste ouvert.** Les décisions prises seul, à confirmer à la relecture, sont marquées dans le paragraphe du
+plan. L'essai réel de la livraison suit, sur la SANDBOX : son `get_setup_state`, lu par Claude et passé à `modeDeSeance`
+et à `bilanDeSante`, dont Julien dit si le mode et le bilan sont ceux qu'il attend. Le module se documente à la
+livraison 9 (`documentation.md`).
+
 ## 2026-12-03 : Groupes de l'Inbox, « Modifier », « Supprimer » et « Enregistrer » (retour de l'essai réel)
 
 Console seule, publiée par Vercel au push, aucune route touchée. Deux remarques de Julien pendant les essais 330 et 331 :

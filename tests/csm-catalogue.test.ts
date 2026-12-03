@@ -1,0 +1,277 @@
+import { describe, it, expect } from 'vitest';
+import { readdirSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { OUTILS } from '../src/mcp/outils';
+import { offreDeLaCarte } from '../scripts/vitrine/offres-outils';
+import { LONGUEUR_CHAMP_MAX, lireRecette, sousEtapes, type Etape, type Recette } from '../src/workflow/recette';
+import { BORNES_GESTE } from '../src/agent/gestes';
+import { LONGUEUR_MAX_ETIQUETTE } from '../src/crm/poser-etiquette';
+import { CATALOGUE, LONGUEUR_NOM_MAX, refusDuNom } from '../src/csm/catalogue';
+import type { Besoin, BesoinEcrit, Niveau } from '../src/csm/types';
+import type { NomOutilMcp } from '../web/lib/partage/catalogue-mcp';
+
+/**
+ * LA GARDE DU CATALOGUE DU CSM (lot 2 du CSM virtuel, livraison 1) : ce que le type d'un besoin ne peut pas dire, vérifié
+ * sur chaque besoin du catalogue. Aucun n'est encore écrit (livraisons 3 à 7) : chaque garde se prouve d'abord sur un
+ * besoin de DÉMONSTRATION défini ici, un bon qui passe et, pour chaque garde, un mauvais qui échoue avec son seul message ;
+ * puis elle s'applique au vrai catalogue, où chaque besoin écrit tombera dessous sans rien ajouter ici.
+ */
+
+/** Les outils que le serveur MCP sert. */
+const SERVIS = new Set<string>(OUTILS.map((o) => o.nom));
+/** La marque d'une lecture : l'annotation `readOnlyHint` de l'outil, lue comme `tests/plugin.test.ts` (allowed-tools). */
+const LECTURES = new Set<string>(OUTILS.filter((o) => o.annotations.readOnlyHint === true).map((o) => o.nom));
+const FICHES = new Set(readdirSync(resolve(__dirname, '..', 'docs', 'aide', 'fiches'))
+  .filter((f) => f.endsWith('.md')).map((f) => f.slice(0, -'.md'.length)));
+const COMPETENCES = new Set(readdirSync(resolve(__dirname, '..', 'plugin', 'skills')));
+/** La plus stricte des bornes du code sur un nom d'étiquette ou de champ, recalculée ici depuis ses constantes. */
+const BORNE = Math.min(BORNES_GESTE.tag, BORNES_GESTE.champ, LONGUEUR_MAX_ETIQUETTE, LONGUEUR_CHAMP_MAX);
+/** Un prix écrit à la main : l'offre d'un niveau et son prix se tirent du code, là où on les affiche. */
+const PRIX = /€|\beuros?\b|centimes?/i;
+
+/** Ce qu'une recette type pose, à toute profondeur : les étiquettes d'une Action, les champs qu'elle remplit. */
+function posesDeLaRecette(r: Recette): { etiquettes: Set<string>; champs: Set<string> } {
+  const etiquettes = new Set<string>();
+  const champs = new Set<string>();
+  const visiter = (e: Etape): void => {
+    if ('action' in e) {
+      for (const o of e.action) {
+        if ('etiquette' in o) etiquettes.add(o.etiquette);
+        if ('champ' in o) champs.add(o.champ);
+      }
+    }
+    if ('question' in e && e.question.champ !== undefined) champs.add(e.question.champ);
+    if ('extraire' in e) for (const l of e.extraire.lignes) champs.add(l.champ);
+    if ('appel_api' in e && e.appel_api.champ !== undefined) champs.add(e.appel_api.champ);
+    if ('fonction_js' in e) champs.add(e.fonction_js.champ);
+    sousEtapes(e).forEach(visiter);
+  };
+  visiter(r.entree);
+  return { etiquettes, champs };
+}
+
+function defautsDuNiveau(n: Niveau): string[] {
+  const d: string[] = [];
+  for (const o of new Set([...n.outils, ...n.prerequis.map((p) => p.verifiePar), ...n.test.outils])) {
+    if (!SERVIS.has(o)) d.push(`outil inconnu, ${o}`);
+  }
+  // « Jamais une solution dont le prérequis n'est pas vérifié », rendue mécanique.
+  for (const p of n.prerequis) {
+    if (SERVIS.has(p.verifiePar) && !LECTURES.has(p.verifiePar)) d.push(`« ${p.quoi} » vérifié par ${p.verifiePar}, qui n’est pas une lecture`);
+  }
+  try {
+    offreDeLaCarte({ outils: n.outils });
+  } catch (e) {
+    d.push(`son offre ne se dérive pas de ses outils (${e instanceof Error ? e.message : String(e)})`);
+  }
+  if (!FICHES.has(n.fiche)) d.push(`fiche d’aide introuvable, ${n.fiche}`);
+  if (n.competence !== undefined && !COMPETENCES.has(n.competence)) d.push(`compétence du plugin introuvable, ${n.competence}`);
+  if (n.recette !== undefined) {
+    const lue = lireRecette(n.recette);
+    if (!lue.ok) d.push(`recette type refusée (${lue.message})`);
+  }
+  // La convention de nommage (décision 7) et ses quatre règles : le nom, ce qui le lit, la lecture de ce qui existe.
+  for (const p of [...n.etiquettes, ...n.champs]) {
+    const refus = refusDuNom(p.nom);
+    if (refus !== null) d.push(`« ${p.nom} » : ${refus}`);
+    if (p.luPar.trim() === '') d.push(`« ${p.nom} » : rien ne le lit`);
+  }
+  if (n.etiquettes.length > 0 && !n.outils.includes('list_tags')) d.push('pose des étiquettes sans lire celles de l’espace (list_tags)');
+  if (n.champs.length > 0 && !n.outils.includes('list_fields')) d.push('pose des champs sans lire ceux de l’espace (list_fields)');
+  if (n.recette !== undefined) {
+    const poses = posesDeLaRecette(n.recette);
+    for (const e of poses.etiquettes) if (!n.etiquettes.some((x) => x.nom === e)) d.push(`la recette type pose l’étiquette ${e} sans la déclarer`);
+    for (const c of poses.champs) if (!n.champs.some((x) => x.nom === c)) d.push(`la recette type pose le champ ${c} sans le déclarer`);
+  }
+  return d;
+}
+
+/** Les défauts d'un besoin, un message chacun ; aucun pour un besoin qui tient. */
+function defauts(b: Besoin): string[] {
+  const d: string[] = [];
+  const refusId = refusDuNom(b.id);
+  if (refusId !== null) d.push(`identifiant « ${b.id} » : ${refusId}`);
+  if (PRIX.test(JSON.stringify(b))) d.push('un prix écrit à la main : l’offre et son prix se tirent du code');
+  if (b.etat === 'a_ecrire') return d;
+  if (b.niveaux.length < 2 || b.niveaux.length > 4) d.push(`deux à quatre niveaux, pas ${b.niveaux.length}`);
+  if (b.casTypes.length !== 2) d.push(`deux cas types, pas ${b.casTypes.length}`);
+  b.niveaux.forEach((n, i) => d.push(...defautsDuNiveau(n).map((x) => `niveau ${i + 1} : ${x}`)));
+  return d;
+}
+
+/*
+ * LE BESOIN DE DÉMONSTRATION, sans aucune valeur de conseil : il ne sert qu'à prouver chaque garde dans les deux sens.
+ */
+const RECETTE: Recette = {
+  nom: 'Rappel de rendez-vous (démonstration)',
+  entree: {
+    question: { texte: 'Votre rendez-vous tient-il toujours ?', champ: 'reponse_rdv' },
+    suite: { action: [{ etiquette: 'rdv_reserve' }, { champ: 'statut_rdv', valeur: 'reserve' }] },
+  },
+};
+const SIMPLE: Niveau = {
+  titre: 'Simple',
+  solution: 'Un modèle avec un bouton « Prendre rendez-vous » qui ouvre l’agenda.',
+  prerequis: [{ quoi: 'Un numéro connecté', verifiePar: 'get_setup_state' }],
+  outils: ['list_templates', 'create_template'],
+  gestesDeLaPersonne: ['Donner son lien de réservation.'],
+  auOui: [],
+  test: { comment: 'Le modèle approuvé par Meta.', outils: ['get_template_status'] },
+  limites: ['Le rendez-vous pris ne revient pas dans Messaging Me.'],
+  fiche: 'faire-approuver-un-modele',
+  etiquettes: [],
+  champs: [],
+};
+const SUIVI: Niveau = {
+  titre: 'Suivi',
+  solution: 'L’agenda prévient Messaging Me de chaque réservation, qui la confirme et la rappelle la veille.',
+  prerequis: [{ quoi: 'Un modèle de rappel approuvé par Meta', verifiePar: 'list_templates' }],
+  outils: ['list_tags', 'list_fields', 'create_incoming_webhook', 'create_scenario', 'simulate_scenario', 'propose_go_live'],
+  gestesDeLaPersonne: ['Coller l’adresse du webhook dans son agenda.'],
+  auOui: ['publier'],
+  test: { comment: 'Les deux cas types simulés, puis une fausse réservation.', outils: ['simulate_scenario', 'get_incoming_webhook'] },
+  limites: ['Un agenda qui n’envoie pas de webhook ne prévient de rien.'],
+  fiche: 'recevoir-des-donnees-par-webhook',
+  recette: RECETTE,
+  etiquettes: [{ nom: 'rdv_reserve', luPar: 'l’automation « un tag est posé » du rappel' }],
+  champs: [
+    { nom: 'reponse_rdv', luPar: 'la condition du scénario de rappel' },
+    { nom: 'statut_rdv', luPar: 'la cible de la campagne de relance' },
+  ],
+};
+const BON: BesoinEcrit = {
+  id: 'demonstration',
+  titre: 'Un besoin de démonstration',
+  etat: 'premier_jet',
+  declencheurs: ['Je voudrais que mes clients prennent rendez-vous.'],
+  questions: ['Quel agenda utilisez-vous ?'],
+  casTypes: [
+    { client: 'Une kinésithérapeute sur Calendly.', contact: 'Un patient clique sur le bouton.', attendu: 'Le niveau 1 ; le parcours se termine.' },
+    { client: 'Un garage sans agenda en ligne.', contact: 'Un client écrit une question.', attendu: 'Le niveau 2 ; l’équipe reprend.' },
+  ],
+  niveaux: [SIMPLE, SUIVI],
+};
+/** Le besoin de démonstration, un de ses niveaux changé. */
+const avecNiveau = (i: number, n: Partial<Niveau>): BesoinEcrit => ({
+  ...BON, niveaux: BON.niveaux.map((x, j) => (j === i ? { ...x, ...n } : x)),
+});
+const LIT = 'la cible de la campagne de relance';
+
+describe('la convention de nommage du CSM (décision 7)', () => {
+  it('🔴 sa borne est la plus stricte des bornes du code (gestes, étiquettes, champs d’une recette), jamais recopiée', () => {
+    expect(LONGUEUR_NOM_MAX).toBe(BORNE);
+  });
+
+  it('un nom en minuscules et tirets bas passe, jusqu’à la borne comprise', () => {
+    for (const nom of ['rdv_demande', 'devis_demande', 'relance_j1', 'a'.repeat(BORNE)]) expect(refusDuNom(nom), nom).toBeNull();
+  });
+
+  it('🔴 un tiret, une majuscule, un accent, deux tirets bas, un tiret bas au bord, un chiffre en tête ou un nom vide sont refusés', () => {
+    for (const nom of ['lead-chaud', 'Lead_chaud', 'rdv_demandé', 'rdv__demande', '_rdv', 'rdv_', '1rdv', 'rdv demande', '']) {
+      expect(refusDuNom(nom), nom).toMatch(/^pas en minuscules et tirets bas/);
+    }
+  });
+
+  it('🔴 un caractère de plus que la borne est refusé', () => {
+    expect(refusDuNom('a'.repeat(BORNE + 1))).toBe(`plus de ${BORNE} caractères`);
+  });
+
+  it('🔴 ni message ni deja_demande : l’outil enchaîné de l’agent IA les prend pour ses paramètres', () => {
+    for (const nom of ['message', 'deja_demande']) expect(refusDuNom(nom), nom).toMatch(/^réservé à l’agent IA/);
+  });
+});
+
+describe('la garde d’un besoin, prouvée sur un besoin de démonstration', () => {
+  it('le bon besoin passe chaque garde, à deux comme à quatre niveaux', () => {
+    expect(defauts(BON)).toEqual([]);
+    expect(defauts({ ...BON, niveaux: [SIMPLE, SUIVI, SIMPLE, SUIVI] })).toEqual([]);
+  });
+
+  it('🔴 un identifiant hors de la convention', () => {
+    expect(defauts({ ...BON, id: 'demo-agenda' })).toEqual([expect.stringMatching(/^identifiant « demo-agenda » : pas en minuscules et tirets bas/)]);
+  });
+
+  it('🔴 un prix écrit à la main, même dans une limite', () => {
+    expect(defauts(avecNiveau(0, { limites: ['Un modèle de plus à 5 € par mois.'] })))
+      .toEqual(['un prix écrit à la main : l’offre et son prix se tirent du code']);
+  });
+
+  it('🔴 un besoin écrit a deux à quatre niveaux', () => {
+    expect(defauts({ ...BON, niveaux: [SIMPLE] })).toEqual(['deux à quatre niveaux, pas 1']);
+    expect(defauts({ ...BON, niveaux: [SIMPLE, SUIVI, SIMPLE, SUIVI, SIMPLE] })).toEqual(['deux à quatre niveaux, pas 5']);
+  });
+
+  it('🔴 un besoin écrit a ses deux cas types', () => {
+    expect(defauts({ ...BON, casTypes: BON.casTypes.slice(0, 1) })).toEqual(['deux cas types, pas 1']);
+  });
+
+  it('🔴 un outil que le serveur ne sert pas', () => {
+    expect(defauts(avecNiveau(0, { test: { ...SIMPLE.test, outils: ['outil_fantome' as NomOutilMcp] } })))
+      .toEqual(['niveau 1 : outil inconnu, outil_fantome']);
+  });
+
+  it('🔴 un prérequis vérifié par une écriture : jamais une solution dont le prérequis n’est pas vérifié', () => {
+    expect(defauts(avecNiveau(0, { prerequis: [{ quoi: 'Un modèle approuvé', verifiePar: 'create_template' }] })))
+      .toEqual(['niveau 1 : « Un modèle approuvé » vérifié par create_template, qui n’est pas une lecture']);
+  });
+
+  it('🔴 un niveau dont l’offre ne se dérive pas de ses outils (offreDeLaCarte)', () => {
+    expect(defauts(avecNiveau(0, { outils: [] }))).toEqual([expect.stringMatching(/^niveau 1 : son offre ne se dérive pas de ses outils/)]);
+  });
+
+  it('🔴 une fiche d’aide qui n’existe pas', () => {
+    expect(defauts(avecNiveau(0, { fiche: 'fiche-fantome' }))).toEqual(['niveau 1 : fiche d’aide introuvable, fiche-fantome']);
+  });
+
+  it('🔴 la compétence qui mène un niveau : celle du plugin passe, une inconnue est refusée', () => {
+    expect(defauts(avecNiveau(0, { competence: 'shopify' }))).toEqual([]);
+    expect(defauts(avecNiveau(0, { competence: 'fantome' }))).toEqual(['niveau 1 : compétence du plugin introuvable, fantome']);
+  });
+
+  it('🔴 une recette type que lireRecette refuse', () => {
+    expect(defauts(avecNiveau(1, { recette: { ...RECETTE, nom: '' } }))).toEqual(['niveau 2 : recette type refusée (nom : vide)']);
+  });
+
+  it('🔴 une étiquette à tiret, comme celles du pilote (lead-chaud)', () => {
+    const n = { outils: ['list_tags', ...SIMPLE.outils] as NomOutilMcp[], etiquettes: [{ nom: 'lead-chaud', luPar: LIT }] };
+    expect(defauts(avecNiveau(0, n))).toEqual([expect.stringMatching(/^niveau 1 : « lead-chaud » : pas en minuscules et tirets bas/)]);
+  });
+
+  it('🔴 un nom d’un caractère de plus que la borne, et un champ réservé', () => {
+    const outils = ['list_fields', ...SIMPLE.outils] as NomOutilMcp[];
+    const long = 'a'.repeat(BORNE + 1);
+    expect(defauts(avecNiveau(0, { outils, champs: [{ nom: long, luPar: LIT }] }))).toEqual([`niveau 1 : « ${long} » : plus de ${BORNE} caractères`]);
+    expect(defauts(avecNiveau(0, { outils, champs: [{ nom: 'message', luPar: LIT }] })))
+      .toEqual([expect.stringMatching(/^niveau 1 : « message » : réservé à l’agent IA/)]);
+  });
+
+  it('🔴 un nom que rien ne lit : un geste n’existe que si quelque chose le lit', () => {
+    const n = { outils: ['list_tags', ...SIMPLE.outils] as NomOutilMcp[], etiquettes: [{ nom: 'lead_chaud', luPar: '  ' }] };
+    expect(defauts(avecNiveau(0, n))).toEqual(['niveau 1 : « lead_chaud » : rien ne le lit']);
+  });
+
+  it('🔴 réutiliser avant de créer : poser des étiquettes ou des champs sans lire ceux de l’espace', () => {
+    expect(defauts(avecNiveau(0, { etiquettes: [{ nom: 'lead_chaud', luPar: LIT }] })))
+      .toEqual(['niveau 1 : pose des étiquettes sans lire celles de l’espace (list_tags)']);
+    expect(defauts(avecNiveau(0, { champs: [{ nom: 'statut_lead', luPar: LIT }] })))
+      .toEqual(['niveau 1 : pose des champs sans lire ceux de l’espace (list_fields)']);
+  });
+
+  it('🔴 ce que la recette type pose, à toute profondeur, est déclaré', () => {
+    expect(defauts(avecNiveau(1, { etiquettes: [] }))).toEqual(['niveau 2 : la recette type pose l’étiquette rdv_reserve sans la déclarer']);
+    expect(defauts(avecNiveau(1, { champs: SUIVI.champs.slice(0, 1) })))
+      .toEqual(['niveau 2 : la recette type pose le champ statut_rdv sans le déclarer']);
+  });
+});
+
+describe('le catalogue', () => {
+  it('les cinq besoins de la décision 1, dans l’ordre du cadrage, chacun une fois', () => {
+    const ids = CATALOGUE.map((b) => b.id);
+    expect(ids).toEqual(['agenda', 'qualification_leads', 'relance_devis_panier', 'rappel_rendez_vous', 'repondeur_hors_horaires']);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it('🔴 chaque besoin passe la garde', () => {
+    for (const b of CATALOGUE) expect(defauts(b), b.id).toEqual([]);
+  });
+});

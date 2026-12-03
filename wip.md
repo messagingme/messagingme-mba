@@ -40,7 +40,9 @@ En cours, chacun dans sa copie et en parallèle, au plan `docs/superpowers/plans
 Le lot 2 du CSM virtuel, le savoir-faire (un catalogue de cinq besoins, la méthode d'entretien, les trois modes, la
 fiche de besoin, la compétence `accompagner` publiée à la fin), a son plan,
 `docs/superpowers/plans/2026-12-03-csm-lot2-savoir-faire.md`, avec les huit décisions de Julien du 2026-12-03. Sa
-livraison 1, le socle (la forme d'un besoin, sa garde, les modes), est en cours.
+livraison 1, le socle (la forme d'un besoin, sa garde, les modes), est sur main ; la livraison 2 (la méthode
+d'entretien, la fiche de besoin et la compétence générée) est en cours, et les premiers jets des cinq besoins
+(livraisons 3 à 7) partent en parallèle.
 
 ## LE CENTRE D'AIDE (EN COURS)
 

@@ -113,6 +113,49 @@ de la console du lot 4 liront la même source.
 - Essai réel : le `get_setup_state` de la SANDBOX, lu par Claude et passé à `modeDeSeance` : mode et bilan sont ceux que
   Julien attend.
 - Déploiement : aucun, la CI suffit.
+- Fait à la livraison 1 (2026-12-03) : ce qui a été tranché en écrivant, les points marqués (à confirmer) étant des
+  décisions prises seul. **La forme** (`src/csm/types.ts`) : un besoin est `a_ecrire` (identifiant, titre, déclencheurs
+  au plus) ou écrit, `premier_jet` ou `relu` (déclencheurs et questions de découverte jamais vides, par le type ; deux
+  cas types et deux à quatre niveaux, comptés par la garde). Un cas type porte le client du CSM (que le banc du lot 3
+  jouera), un de ses contacts (que `simulate_scenario` jouera à l'essai réel) et ce qu'on attend (à confirmer). Un
+  niveau porte son titre court (celui du tableau du cadrage), sa solution, ses prérequis (`quoi`, `verifiePar`, un
+  `NomOutilMcp`), ses outils dans l'ordre, les gestes de la personne, ce qui part au oui (`DemandeAction['type']`), son
+  test (ce qu'on regarde et ses outils), ses limites (jamais vides), sa fiche d'aide (son nom dans `docs/aide/fiches/`),
+  une recette type facultative (`Recette`), ses étiquettes et ses champs (`NomPose` : le nom et ce qui le lit), et la
+  compétence du plugin qui le mène déjà, facultative : c'est l'aiguillage de la relance de panier vers `shopify`
+  (décision 1), seul moyen pour la livraison 5 de le dire sans retoucher le type (à confirmer). Aucun champ d'offre ni
+  de prix : l'offre se dérive des outils par `offreDeLaCarte`, que seul le test importe. ⚠️ Conséquence pour les
+  livraisons 3 à 7 : ce qu'aucune lecture de l'espace ne vérifie (le lien d'agenda, le webhook d'un agenda, la clé d'API
+  d'un tiers, les prérequis du tableau du cadrage) n'est pas un prérequis mais un geste de la personne, vérifié ensuite
+  par le test (`get_incoming_webhook` montre le dernier envoi reçu). **Le catalogue** (`src/csm/catalogue.ts`, un
+  fichier par besoin dans `src/csm/besoins/`) : `agenda`, `qualification_leads`, `relance_devis_panier`,
+  `rappel_rendez_vous`, `repondeur_hors_horaires`, dans l'ordre du cadrage, `a_ecrire`, chacun avec deux déclencheurs
+  dans les mots d'un client, premier jet à relire avec son besoin. **La convention de nommage** (décision 7), dans
+  `src/csm/catalogue.ts`, pour une étiquette, un champ et l'identifiant d'un besoin : `LONGUEUR_NOM_MAX`, la plus
+  stricte de `BORNES_GESTE` (étiquette et champ), `LONGUEUR_MAX_ETIQUETTE` et `LONGUEUR_CHAMP_MAX`, calculée par
+  `Math.min`, une seule pour les étiquettes et les champs (à confirmer) ; `refusDuNom` lit « minuscules et tirets bas »
+  dans le code : un nom que `slugify` laisse tel quel (la clé que `create_field` dérive d'un libellé) et que
+  `CLE_CHAMP_DEMANDE_RE` accepte (une lettre en tête, la clé d'une question de l'agent IA), donc des chiffres après la
+  première lettre et un seul tiret bas entre deux mots (à confirmer) ; ni `message` ni `deja_demande`
+  (`CLES_RESERVEES`). Des quatre règles de l'état des lieux, deux deviennent mécaniques (à confirmer) : un geste
+  n'existe que si quelque chose le lit (`luPar` non vide), et réutiliser avant de créer (un niveau qui pose une
+  étiquette cite `list_tags`, un champ `list_fields`). « Ce qui s'est produit » reste à la relecture : aucune liste de
+  mots interdits, un webhook d'agenda peut dire vrai en posant `rdv_reserve` quand un geste de l'agent IA ne le peut
+  pas ; « dire ce qu'on pose, sans redemander » est la méthode (livraison 2), servie par `luPar`. **La garde**
+  (`tests/csm-catalogue.test.ts`) : la marque d'une lecture est l'annotation `readOnlyHint` de l'outil, lue comme
+  `tests/plugin.test.ts` le fait pour `allowed-tools` ; un outil inconnu ne compile pas (`NomOutilMcp`), et la garde
+  vérifie encore qu'il est servi. En plus de celles du plan, un prix écrit à la main (€, euro, centime, n'importe où
+  dans le besoin) est refusé, et ce que la recette type pose, à toute profondeur (une Action, une Question, une
+  extraction, un appel API, une Fonction JS), est déclaré dans le niveau (à confirmer). **Les modes**
+  (`src/csm/modes.ts`) : `EtapeDeSeance` ajoute `premiers_scenarios` aux étapes de `get_setup_state` : `pret` sans
+  scénario publié ni campagne lancée (`bien_demarrer.scenario_ou_campagne` faux) ; les deux étapes du numéro sont le
+  mode `brancher`, celles de l'agent IA, du répondeur et de la bulle et les premiers scénarios `prendre_en_main`, `pret`
+  le `projet`. La checklist illisible laisse l'étape de l'outil (à confirmer). Au bilan (`alerte`, `etape`, `relire`) :
+  `numero_a_activer` est une `etape` (le mode 1 le mène, le bilan ne le redit pas), `lecture_manquee` se `relire` (sa
+  source), tous les autres sont des alertes, y compris ceux que le cadrage ne citait pas (`credit_epuise`,
+  `repondeur_gele_par_l_offre`, `numero_en_sommeil`, `plafond_ia_atteint`, à confirmer), dans l'ordre de l'outil ; un
+  avertissement inconnu (un serveur plus récent) est une alerte ; la checklist ou le nom de l'espace illisibles (`null`)
+  sont à relire. Le mode se lit sur ce qui a été lu, le bilan disant d'abord ce qu'il faut relire.
 
 **2. La méthode, la fiche de besoin et la compétence générée.** Production : non.
 - Fait : la méthode du cadrage (découvrir, qualifier, proposer deux ou trois niveaux avec leurs limites, faire choisir,
