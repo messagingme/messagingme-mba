@@ -27,6 +27,10 @@
   qui peut déjà différer de celle de leur préparation.
 - Le scénario d'un étage RCS « message et scénario » qui n'est pas celui de la campagne n'est comparé à rien : rien de
   lui n'a été figé à la création (comme avant la 9d). À regarder avec la campagne de bloc.
+- La raison d'un refus dit « le scénario a été republié avec un autre modèle d'ouverture » même quand il n'ouvre plus
+  par un modèle (essai réel 332, le 2026-12-03 : « … et le scénario ouvre maintenant par un message de session ») : dire
+  « avec une autre ouverture » quand la nouvelle n'est pas un modèle (`src/workflow/ouverture-api.ts`, le texte de
+  `OuvertureChangee`).
 
 ## 🟡 L'agent IA voit ce qui est vraiment parti, et dit l'outil qu'il ne peut plus appeler (B10, livraison 9f) : ce qui reste (2026-12-03)
 

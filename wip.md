@@ -18,31 +18,19 @@
 | CI | lue job par job sur `gh run view <id> --json jobs`, jamais sur le code de sortie du watch ; un rouge `toomanyrequests` (Docker Hub) n'a rien vérifié ; un rouge `unauthorized` sur la connexion à Docker Hub = jeton expiré ou révoqué, ou secret absent (CLAUDE.md) |
 | Le récit | les lots déployés sont sortis de ce fichier le 2026-10-10, texte d'origine, vers [docs/JOURNAL-TECHNIQUE.md](docs/JOURNAL-TECHNIQUE.md) ; les essais dus vivent dans `docs/prive/ESSAIS-REELS.md`, les restes dans [todo.md](todo.md) |
 
-## LE CSM VIRTUEL, APRÈS LE LOT 1 (EN COURS)
+## LE CSM VIRTUEL, LOT 2 (EN COURS)
 
-Le lot 1 « tout en outils » est clos : en production depuis le 2026-12-02, sa livraison 9 (les modèles au format
-complet, les campagnes de Claude réglées comme la console, la campagne de scénario) depuis le 2026-12-03, et chacun de
-ses essais réels est fait. Son récit : [docs/JOURNAL-TECHNIQUE.md](docs/JOURNAL-TECHNIQUE.md), aux 2026-12-02 et
-2026-12-03.
+Le lot 1 « tout en outils » est FERMÉ le 2026-12-03 : ses dernières livraisons (9d à 9g) sont en production depuis ce
+jour, leurs essais réels faits (`docs/prive/ESSAIS-REELS.md`, 332). Ce qui en reste est au `todo.md`, et rien ne rouvre
+le lot 1 : un constat nouveau va au backlog ou au lot 2. Son récit :
+[docs/JOURNAL-TECHNIQUE.md](docs/JOURNAL-TECHNIQUE.md), aux 2026-12-02 et 2026-12-03.
 
-En cours, chacun dans sa copie et en parallèle, au plan `docs/superpowers/plans/2026-11-26-csm-lot1-i-reste-du-lot.md` :
-- 9d, la campagne de scénario figée sur son modèle d’ouverture, dans le moteur des campagnes donc pour la console aussi,
-  et une campagne dont le scénario a été supprimé qui ne part plus comme une campagne de modèle (décision de Julien du
-  2026-12-03) ;
-- 9e, le réessai d’un 131049 (la limite de Meta), qui n’a jamais lieu en production : l’heure de Paris lue « 10 h »,
-  donc `NaN` (mesuré dans `mba-worker` le 2026-12-03, aucun destinataire en attente de relance), et une borne d’âge à la
-  relance ;
-- 9f, l’agent IA qui lit le texte d’un modèle envoyé au lieu de son libellé « Template « nom » » (recopié par MUTIMUT à
-  l’essai réel R2), et l’outil d’agent qui vise un scénario supprimé, dit inappelable ;
-- 9g, la durée de validité d’un modèle relue par Claude (`get_template_status`), et ce que la mesure de l’essai 327 a
-  montré : Meta garde la durée d’un modèle corrigé sans elle.
-
-Le lot 2 du CSM virtuel, le savoir-faire (un catalogue de cinq besoins, la méthode d'entretien, les trois modes, la
-fiche de besoin, la compétence `accompagner` publiée à la fin), a son plan,
-`docs/superpowers/plans/2026-12-03-csm-lot2-savoir-faire.md`, avec les huit décisions de Julien du 2026-12-03. Sa
-livraison 1, le socle (la forme d'un besoin, sa garde, les modes), est sur main ; la livraison 2 (la méthode
-d'entretien, la fiche de besoin et la compétence générée) est en cours, et les premiers jets des cinq besoins
-(livraisons 3 à 7) partent en parallèle.
+Le lot 2, le savoir-faire (un catalogue de cinq besoins, la méthode d'entretien, les trois modes, la fiche de besoin, la
+compétence `accompagner` publiée à la fin) : plan `docs/superpowers/plans/2026-12-03-csm-lot2-savoir-faire.md`, avec les
+huit décisions de Julien du 2026-12-03. La livraison 1, le socle, est sur main. La livraison 2 (la méthode, la fiche de
+besoin, la compétence générée) et les premiers jets des cinq besoins (livraisons 3 à 7) sont écrits, à vérifier et
+pousser ; ensuite, la relecture des cinq besoins par Julien, la réponse juridique du numéro britannique (livraison 8),
+un essai réel par besoin, puis la publication (livraison 9).
 
 ## LE CENTRE D'AIDE (EN COURS)
 

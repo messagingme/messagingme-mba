@@ -5,6 +5,58 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-03 (soir) : CSM virtuel, le lot 1 FERMÉ, ses livraisons 9d à 9g en production
+
+Les quatre livraisons ouvertes après la clôture annoncée le matin (9d, la campagne de scénario figée sur son ouverture ;
+9e, la relance des 131049 enfin réelle ; 9f, l'agent IA et les modèles envoyés ; 9g, la durée relue), chacune relue une
+fois, sont parties ensemble vers 17 h (run 47143517653, `631a52370`, `migration=aucune`, approuvé par Julien), après la
+migration 0339 poussée seule et déployée avant leur code (run 47115268742). Vérifié : `/health` 200, les trois
+conteneurs de la machine des workers sur `631a52370` ; la sonde de la 9e (la relance du matin, par le vrai code : la
+règle en place, aucun 131049 en échec, donc rien à relancer) et celle de la 9d (`getCampaign` et `etatPourConfirmation`
+par le vrai code sur les dernières campagnes, sans 42703) ; le bot d'aide rechargé depuis l'image déployée (378 lignes,
+0 retirée) ; le plugin inchangé, rien à publier.
+
+Les essais réels (`docs/prive/ESSAIS-REELS.md`, 332), sur la SANDBOX : 9g, la durée relue (3600 pour un modèle réglé à
+une heure, le défaut d'un utility pour l'autre) ; 9f, l'outil qui vise un scénario supprimé dit inappelable, et R2
+rejoué : MUTIMUT répond à Julien sans recopier ni le libellé du modèle ni la note ; 9d, une campagne de scénario
+programmée, le scénario republié avec un message de session en ouverture avant son départ : rien n'est parti, l'échec
+porte sa raison, sans code de Meta. Relevé en passant, au backlog : la raison dit « un autre modèle d'ouverture » même
+quand la nouvelle ouverture n'est pas un modèle.
+
+Le même après-midi, huit agents en parallèle (les correctifs des 9d à 9g, la livraison 2 du lot 2 et cinq rédacteurs de
+besoins), chacun lançant la suite racine, ont fait planter puis redémarrer le poste de Julien : tous coupés, rien de
+perdu (les copies intactes, aucune mutation restée appliquée). Deux règles en sortent, dites par Julien : deux agents à
+la fois au plus, la suite entière une fois en fin de lot ; et un lot annoncé fini est FERMÉ, ce qu'on trouve après va au
+backlog ou au lot suivant, jamais en « livraison 9h » du lot fermé (« c'est interminable le lot 1 »).
+
+### Sorti de `wip.md` le 2026-12-03 (soir) : les livraisons 9d à 9g, texte d'origine
+
+#### LE CSM VIRTUEL, APRÈS LE LOT 1 (EN COURS)
+
+Le lot 1 « tout en outils » est clos : en production depuis le 2026-12-02, sa livraison 9 (les modèles au format
+complet, les campagnes de Claude réglées comme la console, la campagne de scénario) depuis le 2026-12-03, et chacun de
+ses essais réels est fait. Son récit : [docs/JOURNAL-TECHNIQUE.md](docs/JOURNAL-TECHNIQUE.md), aux 2026-12-02 et
+2026-12-03.
+
+En cours, chacun dans sa copie et en parallèle, au plan `docs/superpowers/plans/2026-11-26-csm-lot1-i-reste-du-lot.md` :
+- 9d, la campagne de scénario figée sur son modèle d’ouverture, dans le moteur des campagnes donc pour la console aussi,
+  et une campagne dont le scénario a été supprimé qui ne part plus comme une campagne de modèle (décision de Julien du
+  2026-12-03) ;
+- 9e, le réessai d’un 131049 (la limite de Meta), qui n’a jamais lieu en production : l’heure de Paris lue « 10 h »,
+  donc `NaN` (mesuré dans `mba-worker` le 2026-12-03, aucun destinataire en attente de relance), et une borne d’âge à la
+  relance ;
+- 9f, l’agent IA qui lit le texte d’un modèle envoyé au lieu de son libellé « Template « nom » » (recopié par MUTIMUT à
+  l’essai réel R2), et l’outil d’agent qui vise un scénario supprimé, dit inappelable ;
+- 9g, la durée de validité d’un modèle relue par Claude (`get_template_status`), et ce que la mesure de l’essai 327 a
+  montré : Meta garde la durée d’un modèle corrigé sans elle.
+
+Le lot 2 du CSM virtuel, le savoir-faire (un catalogue de cinq besoins, la méthode d'entretien, les trois modes, la
+fiche de besoin, la compétence `accompagner` publiée à la fin), a son plan,
+`docs/superpowers/plans/2026-12-03-csm-lot2-savoir-faire.md`, avec les huit décisions de Julien du 2026-12-03. Sa
+livraison 1, le socle (la forme d'un besoin, sa garde, les modes), est sur main ; la livraison 2 (la méthode
+d'entretien, la fiche de besoin et la compétence générée) est en cours, et les premiers jets des cinq besoins
+(livraisons 3 à 7) partent en parallèle.
+
 ## 2026-12-03 : CSM virtuel, lot I (B10, livraison 9d) : la campagne de scénario figée sur son modèle d'ouverture, refusée pour de bon contact par contact quand son scénario ouvre autrement, et son scénario supprimé, qui ne part plus en modèle au nom vide
 
 Plan : `docs/superpowers/plans/2026-11-26-csm-lot1-i-reste-du-lot.md`, livraison 9, paragraphes « Pour 9d » et
