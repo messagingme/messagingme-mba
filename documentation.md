@@ -2272,8 +2272,25 @@ Les colonnes citées sont celles dont le comportement dépend. La forme complèt
   `cibleAutorisee`) et la carte HubSpot les appellent ; la console ne fait que suivre les drapeaux. Les deux règles de
   réaffectation (`agents_peuvent_reaffecter`, `managers_hors_groupes`, 0334) se lisent et s'écrivent par
   `GET` et `PATCH /tenants/:tenantId/regles-affectation` (module des groupes : admins, fonction `groupes`, journal
-  `settings.regles_affectation`) et par `get_inbox_settings` / `update_inbox_settings` (refusées en Pro). Leurs
-  défauts (`REGLES_PAR_DEFAUT`) sont le comportement d'avant les groupes.
+  `settings.regles_affectation`) et par `get_inbox_settings` / `update_inbox_settings` (refusées en Pro), comme les
+  quatre règles de visibilité (`visibilite_agents`, `visibilite_agents_non_affectees`, `visibilite_managers`,
+  `visibilite_managers_non_affectees`, 0334 ; côté Claude `agents_see`, `agents_see_unassigned`, `managers_see`,
+  `managers_see_unassigned`). Leurs défauts (`REGLES_PAR_DEFAUT`) sont le comportement d'avant les groupes.
+- 🔴 **UNE CONVERSATION INVISIBLE EST UNE CONVERSATION INCONNUE** (visibilité par rôle, lot 4 des groupes). `voit` a
+  deux jumelles SQL dans `src/inbox/assignment.ts` : `visibiliteSql` (ce que l'acteur voit : la liste, les compteurs
+  du menu, « À traiter ») et `ecritureSql` (ce qu'il voit ET peut écrire : le panneau Détail et le badge des
+  non-lus). `tests/integration/inbox-visibilite.integration.test.ts` les tient égales à `voit` et `peutEcrire`,
+  conversation par conversation, sur une table de cas. Chaque route `:conversationId` de l'Inbox passe par
+  `etapeVisibilite` (`src/http/inbox.ts`), posée EN DERNIER par un `onRoute` limité au module, après `etapeEspace`
+  et `etapeOffre` : invisible = 404 « conversation inconnue », comme une conversation d'un autre espace ; un admin
+  passe sans lecture. `tests/inbox-visibilite-routes.test.ts` liste ces routes depuis Fastify (une route ajoutée y
+  entre seule) et `tests/scope-tenant.test.ts` n'admet cette étape finale que sur elles. Les lignes du menu de gauche
+  (`parMembre`, `parGroupe`) et `voitNonAffectees` suivent `lignesVisibles`. Les compteurs sont gardés 5 s PAR
+  ACTEUR (`cleActeur`, invalidés par préfixe d'espace ; les admins, qui voient tout, partagent une entrée), la portée
+  aussi, par acteur toujours : une règle changée ou un membre retiré d'un groupe mord en 5 s au plus sur les accès, 10 s
+  sur les compteurs. Un identifiant de conversation que `estUuid` refuse rend 404 à qui n'est pas admin : Postgres
+  lirait la forme sans tirets ou entre accolades comme le même uuid. Les outils MCP agissent en administrateur, la
+  visibilité ne les concerne pas.
   🔴 **La liste est UNE, et trois choses en dérivent** : `ECRANS_ENCADREMENT` / `accesAutorise`
   (`web/lib/nav.ts`) servent la garde d'accès de la console, le FILTRAGE du menu, et la carte du bot d'aide.
   Côté serveur, la garde correspondante est `requireEncadrement` (`src/server.ts`). Les deux moitiés doivent
@@ -2867,8 +2884,8 @@ Les colonnes citées sont celles dont le comportement dépend. La forme complèt
   (`sortie_agent`, sa règle d'arrêt dans la cause, écrit par `sortirDuBlocAgent`), et le bloc « Envoyer au MBA »
   qui a trouvé l'agent de Meta éteint (`mba_indisponible`, 0217, `noterMbaIndisponible`, le scénario dans la cause). Lu par
   `GET /tenants/:tenantId/conversations/:conversationId/detail` (`PgInboxStore.detailConversation`), les 50
-  derniers, sous la visibilité de `src/inbox/assignment.ts` (`visibiliteSql`) : un agent ne lit que les siennes
-  et le pot commun, sinon 404. Deux règles d'écriture, tenues par `PgInboxStore` et par lui seul :
+  derniers, sous la règle d'écriture de `src/inbox/assignment.ts` (`ecritureSql`) : un acteur n'y lit que ce qu'il
+  voit et peut écrire, sinon 404. Deux règles d'écriture, tenues par `PgInboxStore` et par lui seul :
   - **l'événement s'écrit DANS la requête du changement** (une CTE), jamais dans une seconde : deux écritures
     laisseraient une fenêtre où l'un existe sans l'autre. `tests/inbox-evenements.test.ts` compte, dans chaque
     écriture, autant d'`insert into conversation_evenements` que de requêtes ;

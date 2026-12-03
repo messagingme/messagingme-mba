@@ -3,6 +3,10 @@ import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
 import { Pool } from 'pg';
 import { pgSsl } from '../../src/db/ssl';
 import { PgInboxStore, type ConversationSummary } from '../../src/inbox/store.pg';
+import { porteeAdmin } from '../../src/inbox/assignment';
+
+/** La portée d'un admin : les compteurs de tout l'espace, comme avant la visibilité par acteur (lot 4 des groupes). */
+const TOUT_L_ESPACE = porteeAdmin({ userId: null, role: 'admin' });
 
 /**
  * LE STATUT « URGENT » D'UNE CONVERSATION (migration 0216, RC2, plan docs/superpowers/plans/2026-10-06-rc2-statut-urgent.md).
@@ -125,7 +129,7 @@ describe.skipIf(!url)('le statut « urgent » d’une conversation', () => {
       expect(await etat(b.id)).toEqual({ urgente_le: null, urgente_par: null });
       expect(await types(b.id)).toEqual([]);
       // Et la frise du panneau Détail la lit comme un geste automatique, pas comme un « ancien collaborateur ».
-      const detail = await store.detailConversation(tenantId, a.id, { userId: null, role: 'admin' });
+      const detail = await store.detailConversation(tenantId, a.id, await store.porteeDe(tenantId, { userId: null, role: 'admin' }));
       expect(detail?.historique.map((h) => ({ type: h.type, acteur: h.acteur, cause: h.cause }))).toEqual([
         { type: 'urgente', acteur: null, cause: 'automatique : agent IA Sophie' },
       ]);
@@ -154,7 +158,7 @@ describe.skipIf(!url)('le statut « urgent » d’une conversation', () => {
         { type: 'urgence_levee', acteur_id: jean, cause: null },
         { type: 'traitee', acteur_id: jean, cause: null },
       ]);
-      expect((await store.compterConversations(tenantId)).urgentes).toBe(0);
+      expect((await store.compterConversations(tenantId, TOUT_L_ESPACE)).urgentes).toBe(0);
     });
 
     it('l’archivage aussi', async () => {
@@ -190,7 +194,7 @@ describe.skipIf(!url)('le statut « urgent » d’une conversation', () => {
       // Une urgente archivée par un chemin qui ne la lève pas (écrite à la main) : le dossier l'exclut comme les autres.
       await pool.query('update conversations set urgente_le = now(), archived_at = now() where id = $1', [rangee.id]);
       expect((await store.listConversations(tenantId, { urgentes: true })).map((c) => c.id)).toEqual([urgente.id]);
-      expect((await store.compterConversations(tenantId)).urgentes).toBe(1);
+      expect((await store.compterConversations(tenantId, TOUT_L_ESPACE)).urgentes).toBe(1);
       // Pas exclusif : elle reste dans « Tout ».
       expect((await store.listConversations(tenantId)).some((c) => c.id === urgente.id)).toBe(true);
     });
@@ -277,7 +281,7 @@ describe.skipIf(!url)('le statut « urgent » d’une conversation', () => {
       expect(await store.marquerUrgente(autreTenantId, c.id, false, { collaborateur: null })).toBe(false);
       expect((await etat(c.id)).urgente_par).toBe(marie);
       expect(await store.listConversations(autreTenantId, { urgentes: true })).toEqual([]);
-      expect((await store.compterConversations(autreTenantId)).urgentes).toBe(0);
+      expect((await store.compterConversations(autreTenantId, TOUT_L_ESPACE)).urgentes).toBe(0);
     });
 
     it('🔴 un collaborateur d’un AUTRE espace n’est jamais inscrit comme auteur', async () => {

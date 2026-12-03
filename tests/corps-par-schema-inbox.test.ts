@@ -32,6 +32,7 @@ import { aplatir } from './parite/schemas';
 
 const SECRET = 'test-secret';
 const MSG = '22222222-2222-4222-8222-222222222222';
+const CONV = '44444444-4444-4444-8444-444444444444';
 let adminTok = '';
 let agentTok = '';
 beforeAll(async () => {
@@ -92,14 +93,14 @@ function inbox(o: { affecteA?: string } = {}) {
   const conversations: ConversationsTest = {
     ...inboxDepInerte,
     listConversations: async () => [],
-    getConversationContext: async (id) => (id === 'c1' ? { waId: '33611', windowOpen: true, lastInboundAt: '2026-12-01T00:00:00.000Z' } : null),
+    getConversationContext: async (id) => (id === CONV ? { waId: '33611', windowOpen: true, lastInboundAt: '2026-12-01T00:00:00.000Z' } : null),
     getMessages: async () => [],
     getControlOwner: async () => 'app_workflow',
     markConversationRead: async () => {},
     recordOutbound: async (...args) => { releve.traces.push(args); },
     // `undefined` : une conversation inconnue, où l'affectation ne se prononce pas (`refusAffectation`).
-    getAssignee: async (_t, id) => (id === 'c1' ? (o.affecteA ?? null) : undefined),
-    cibleDe: async (_t, id) => (id === 'c1' ? { assignedTo: o.affecteA ?? null, assignedGroup: null } : undefined),
+    getAssignee: async (_t, id) => (id === CONV ? (o.affecteA ?? null) : undefined),
+    cibleDe: async (_t, id) => (id === CONV ? { assignedTo: o.affecteA ?? null, assignedGroup: null } : undefined),
     setAssignee: async (_t, _c, assignee) => { releve.affectations.push(assignee); return assignee !== 'u-etranger'; },
   };
   const deps: InboxRouteDeps = {
@@ -148,21 +149,21 @@ describe('🔴 chaque route lit son corps par le schéma que la parité des cham
   it('chaque route l’applique pendant un vrai appel, au corps entier, et ce qui part suit ce que le schéma rend', async () => {
     const { server, releve } = inbox();
     const cas: Array<{ schema: Espionnable; methode: 'POST' | 'PATCH'; chemin: string; corps: Record<string, unknown>; rendu: unknown; effet: () => unknown; attendu: unknown }> = [
-      { schema: corpsAffectation, methode: 'PATCH', chemin: 'c1/assignee', corps: { assignee: 'u2' }, rendu: { assignee: 'u-rendu' }, effet: () => releve.affectations.at(-1), attendu: 'u-rendu' },
+      { schema: corpsAffectation, methode: 'PATCH', chemin: `${CONV}/assignee`, corps: { assignee: 'u2' }, rendu: { assignee: 'u-rendu' }, effet: () => releve.affectations.at(-1), attendu: 'u-rendu' },
       {
-        schema: corpsReponse, methode: 'POST', chemin: 'c1/reply', corps: { text: 'Merci !' }, rendu: { text: 'Texte rendu', redactionOrigine: 'Origine rendue' },
+        schema: corpsReponse, methode: 'POST', chemin: `${CONV}/reply`, corps: { text: 'Merci !' }, rendu: { text: 'Texte rendu', redactionOrigine: 'Origine rendue' },
         // Ce qui part, et la trace : la rédaction d'origine en 10e position.
         effet: () => [releve.reponses.at(-1), releve.traces.at(-1)?.[9]], attendu: ['Texte rendu', 'Origine rendue'],
       },
       {
-        schema: corpsEnvoiModele, methode: 'POST', chemin: 'c1/send-template', corps: MODELE_SERVICE,
+        schema: corpsEnvoiModele, methode: 'POST', chemin: `${CONV}/send-template`, corps: MODELE_SERVICE,
         rendu: { templateName: 'facture', language: 'en', bodyParams: ['F-12'], headerMediaUrl: 'https://cdn.example.com/f.pdf', headerFormat: 'DOCUMENT', templateCategory: 'marketing' },
         effet: () => releve.modeles.at(-1),
         attendu: { name: 'facture', language: 'en', bodyParams: ['F-12'], headerMediaUrl: 'https://cdn.example.com/f.pdf', headerFormat: 'DOCUMENT', templateCategory: 'marketing' },
       },
-      { schema: corpsLancementScenario, methode: 'POST', chemin: 'c1/workflow', corps: { workflowId: WF }, rendu: { workflowId: 'wf-rendu' }, effet: () => releve.scenarios.at(-1), attendu: 'wf-rendu' },
+      { schema: corpsLancementScenario, methode: 'POST', chemin: `${CONV}/workflow`, corps: { workflowId: WF }, rendu: { workflowId: 'wf-rendu' }, effet: () => releve.scenarios.at(-1), attendu: 'wf-rendu' },
       {
-        schema: corpsTranscription, methode: 'POST', chemin: `c1/messages/${MSG}/transcrire`, corps: { traduire: 'fr' }, rendu: { traduire: 'en' },
+        schema: corpsTranscription, methode: 'POST', chemin: `${CONV}/messages/${MSG}/transcrire`, corps: { traduire: 'fr' }, rendu: { traduire: 'en' },
         effet: () => releve.transcriptions.at(-1), attendu: 'en',
       },
     ];
@@ -176,7 +177,7 @@ describe('🔴 chaque route lit son corps par le schéma que la parité des cham
     }
     // Sans corps (la transcription sans traduction de la console), le schéma lit un objet vide.
     const espion = vi.spyOn(corpsTranscription, 'safeParse');
-    expect((await appel(server, 'POST', `c1/messages/${MSG}/transcrire`, SANS_CORPS)).statut).toBe(200);
+    expect((await appel(server, 'POST', `${CONV}/messages/${MSG}/transcrire`, SANS_CORPS)).statut).toBe(200);
     expect(espion).toHaveBeenCalledWith({});
     await server.close();
   });
@@ -208,9 +209,9 @@ describe('l’affectation répond comme avant', () => {
 
   it('la console : un membre, ou null qui libère ; l’identifiant passe tel quel, une clé inconnue est ignorée', async () => {
     const { server, releve } = inbox();
-    expect(await appel(server, 'PATCH', 'c1/assignee', { assignee: 'u2' })).toEqual({ statut: 200, corps: { conversationId: 'c1', assignee: 'u2' } });
-    expect(await appel(server, 'PATCH', 'c1/assignee', { assignee: null })).toEqual({ statut: 200, corps: { conversationId: 'c1', assignee: null } });
-    expect(await appel(server, 'PATCH', 'c1/assignee', { assignee: ' u2 ', inconnue: 1 })).toEqual({ statut: 200, corps: { conversationId: 'c1', assignee: ' u2 ' } });
+    expect(await appel(server, 'PATCH', `${CONV}/assignee`, { assignee: 'u2' })).toEqual({ statut: 200, corps: { conversationId: CONV, assignee: 'u2' } });
+    expect(await appel(server, 'PATCH', `${CONV}/assignee`, { assignee: null })).toEqual({ statut: 200, corps: { conversationId: CONV, assignee: null } });
+    expect(await appel(server, 'PATCH', `${CONV}/assignee`, { assignee: ' u2 ', inconnue: 1 })).toEqual({ statut: 200, corps: { conversationId: CONV, assignee: ' u2 ' } });
     expect(releve.affectations).toEqual(['u2', null, ' u2 ']);
     await server.close();
   });
@@ -220,7 +221,7 @@ describe('l’affectation répond comme avant', () => {
     // Un corps qui porte les deux cibles (lot 3 des groupes) : ambigu, jamais lu comme une libération.
     for (const corps of [{}, { assignee: '' }, { assignee: '   ' }, { assignee: 5 }, { assignee: false }, { assignee: ['u2'] }, 'u2', null, [], SANS_CORPS,
       { assignee: null, groupe: '22222222-2222-4222-8222-222222222222' }, { assignee: 'u2', groupe: '22222222-2222-4222-8222-222222222222' }]) {
-      expect(await appel(server, 'PATCH', 'c1/assignee', corps), nom(corps)).toEqual(REQUIS);
+      expect(await appel(server, 'PATCH', `${CONV}/assignee`, corps), nom(corps)).toEqual(REQUIS);
     }
     expect(releve.affectations).toEqual([]);
     await server.close();
@@ -228,8 +229,8 @@ describe('l’affectation répond comme avant', () => {
 
   it('le rôle avant le corps, le corps avant le membre', async () => {
     const { server, releve } = inbox();
-    expect(await appel(server, 'PATCH', 'c1/assignee', { assignee: 5 }, agentTok)).toEqual({ statut: 403, corps: { error: 'réservé aux managers et aux admins' } });
-    expect(await appel(server, 'PATCH', 'c1/assignee', { assignee: 'u-etranger' }))
+    expect(await appel(server, 'PATCH', `${CONV}/assignee`, { assignee: 5 }, agentTok)).toEqual({ statut: 403, corps: { error: 'réservé aux managers et aux admins' } });
+    expect(await appel(server, 'PATCH', `${CONV}/assignee`, { assignee: 'u-etranger' }))
       .toEqual({ statut: 404, corps: { error: 'conversation inconnue, ou membre étranger à cet espace' } });
     expect(releve.affectations).toEqual(['u-etranger']);
     await server.close();
@@ -240,7 +241,7 @@ describe('la réponse répond comme avant', () => {
   it('la console : le texte seul, ou le texte traduit et ce que l’opérateur avait écrit', async () => {
     const { server, releve } = inbox();
     for (const corps of [{ text: 'Merci !' }, { text: 'Hello, I am looking into it.', redactionOrigine: 'Bonjour, je regarde ça.' }]) {
-      expect(await appel(server, 'POST', 'c1/reply', corps)).toEqual({ statut: 200, corps: { messageId: 'wamid.OUT', journal: 'recorded' } });
+      expect(await appel(server, 'POST', `${CONV}/reply`, corps)).toEqual({ statut: 200, corps: { messageId: 'wamid.OUT', journal: 'recorded' } });
     }
     expect(releve.reponses).toEqual(['Merci !', 'Hello, I am looking into it.']);
     // La trace : ce qui part en 2e position, la rédaction d'origine en 10e.
@@ -259,7 +260,7 @@ describe('la réponse répond comme avant', () => {
       { text: 'Hi', redactionOrigine: 'o'.repeat(TEXTE_MAX_CARACTERES), inconnue: 1 },
       { text: 'Hi', redactionOrigine: emojis },
     ];
-    for (const corps of cas) expect((await appel(server, 'POST', 'c1/reply', corps)).statut, nom(corps).slice(0, 80)).toBe(200);
+    for (const corps of cas) expect((await appel(server, 'POST', `${CONV}/reply`, corps)).statut, nom(corps).slice(0, 80)).toBe(200);
     expect(releve.reponses).toEqual(['  Merci  ', long, 'Hi', 'Hi']);
     expect(releve.traces.map((t) => t[9])).toEqual(['Bonjour', null, 'o'.repeat(TEXTE_MAX_CARACTERES), emojis]);
     await server.close();
@@ -280,7 +281,7 @@ describe('la réponse répond comme avant', () => {
       [{ text: 'Hi', redactionOrigine: `${'😀'.repeat(TEXTE_MAX_CARACTERES / 2)}x` }, ORIGINE],
     ];
     for (const [corps, phrase] of cas) {
-      expect(await appel(server, 'POST', 'c1/reply', corps), nom(corps).slice(0, 80)).toEqual({ statut: 400, corps: { error: phrase } });
+      expect(await appel(server, 'POST', `${CONV}/reply`, corps), nom(corps).slice(0, 80)).toEqual({ statut: 400, corps: { error: phrase } });
     }
     expect(releve.reponses).toEqual([]);
     await server.close();
@@ -288,9 +289,9 @@ describe('la réponse répond comme avant', () => {
 
   it('le corps avant l’affectation : un agent devant le fil d’un collègue', async () => {
     const { server, releve } = inbox({ affecteA: 'u-autre' });
-    expect(await appel(server, 'POST', 'c1/reply', { text: '  ' }, agentTok)).toEqual({ statut: 400, corps: { error: 'text requis' } });
-    expect(await appel(server, 'POST', 'c1/reply', { text: 'Hi', redactionOrigine: 5 }, agentTok)).toEqual({ statut: 400, corps: { error: 'redactionOrigine invalide' } });
-    expect(await appel(server, 'POST', 'c1/reply', { text: 'Hi' }, agentTok)).toEqual(AFFECTEE_A_UN_AUTRE);
+    expect(await appel(server, 'POST', `${CONV}/reply`, { text: '  ' }, agentTok)).toEqual({ statut: 400, corps: { error: 'text requis' } });
+    expect(await appel(server, 'POST', `${CONV}/reply`, { text: 'Hi', redactionOrigine: 5 }, agentTok)).toEqual({ statut: 400, corps: { error: 'redactionOrigine invalide' } });
+    expect(await appel(server, 'POST', `${CONV}/reply`, { text: 'Hi' }, agentTok)).toEqual(AFFECTEE_A_UN_AUTRE);
     expect(releve.reponses).toEqual([]);
     await server.close();
   });
@@ -300,7 +301,7 @@ describe('l’envoi d’un modèle répond comme avant', () => {
   it('la console : le modèle, sa langue, ses variables, sa catégorie en minuscules, et le média de son en-tête', async () => {
     const { server, releve } = inbox();
     for (const corps of [MODELE_SIMPLE, MODELE_SERVICE, MODELE_IMAGE, MODELE_DOCUMENT, MODELE_AUTHENTIFICATION]) {
-      expect(await appel(server, 'POST', 'c1/send-template', corps), corps.templateName).toEqual({ statut: 200, corps: { messageId: 'wamid.TPL', journal: 'recorded' } });
+      expect(await appel(server, 'POST', `${CONV}/send-template`, corps), corps.templateName).toEqual({ statut: 200, corps: { messageId: 'wamid.TPL', journal: 'recorded' } });
     }
     expect(releve.modeles).toStrictEqual([
       { name: 'bienvenue', language: 'fr', bodyParams: [] },
@@ -329,7 +330,7 @@ describe('l’envoi d’un modèle répond comme avant', () => {
       { templateName: 'promo', language: 'fr', headerMediaUrl: null, headerFormat: null, templateCategory: null },
       { templateName: 'promo', language: 'fr', headerMediaUrl: ['https://cdn.example.com/a.jpg'], headerFormat: ['IMAGE'], templateCategory: ['utility'] },
     ];
-    for (const corps of cas) expect((await appel(server, 'POST', 'c1/send-template', corps)).statut, nom(corps)).toBe(200);
+    for (const corps of cas) expect((await appel(server, 'POST', `${CONV}/send-template`, corps)).statut, nom(corps)).toBe(200);
     expect(releve.modeles).toStrictEqual([
       { name: ' promo ', language: ' fr ', bodyParams: [], headerMediaUrl: ' https://cdn.example.com/a.mp4 ', headerFormat: 'VIDEO', templateCategory: 'marketing' },
       { name: 'promo', language: 'fr', bodyParams: ['', ' a '] },
@@ -354,7 +355,7 @@ describe('l’envoi d’un modèle répond comme avant', () => {
       [{ templateName: 'promo', language: 'fr', bodyParams: { 0: 'Marie' } }, VARIABLES],
     ];
     for (const [corps, phrase] of cas) {
-      expect(await appel(server, 'POST', 'c1/send-template', corps), nom(corps)).toEqual({ statut: 400, corps: { error: phrase } });
+      expect(await appel(server, 'POST', `${CONV}/send-template`, corps), nom(corps)).toEqual({ statut: 400, corps: { error: phrase } });
     }
     expect(releve.modeles).toEqual([]);
     await server.close();
@@ -364,8 +365,8 @@ describe('l’envoi d’un modèle répond comme avant', () => {
     const { server, releve } = inbox({ affecteA: 'u-autre' });
     expect(await appel(server, 'POST', 'inconnue/send-template', {})).toEqual({ statut: 400, corps: { error: 'templateName requis' } });
     expect(await appel(server, 'POST', 'inconnue/send-template', MODELE_SIMPLE)).toEqual({ statut: 404, corps: { error: 'conversation inconnue' } });
-    expect(await appel(server, 'POST', 'c1/send-template', { templateName: 'promo' }, agentTok)).toEqual({ statut: 400, corps: { error: 'language requis' } });
-    expect(await appel(server, 'POST', 'c1/send-template', MODELE_SIMPLE, agentTok)).toEqual(AFFECTEE_A_UN_AUTRE);
+    expect(await appel(server, 'POST', `${CONV}/send-template`, { templateName: 'promo' }, agentTok)).toEqual({ statut: 400, corps: { error: 'language requis' } });
+    expect(await appel(server, 'POST', `${CONV}/send-template`, MODELE_SIMPLE, agentTok)).toEqual(AFFECTEE_A_UN_AUTRE);
     expect(releve.modeles).toEqual([]);
     await server.close();
   });
@@ -374,10 +375,10 @@ describe('l’envoi d’un modèle répond comme avant', () => {
 describe('le lancement d’un scénario répond comme avant', () => {
   it('la console : l’identifiant du scénario choisi, passé tel quel ; une clé inconnue ignorée', async () => {
     const { server, releve } = inbox();
-    expect(await appel(server, 'POST', 'c1/workflow', { workflowId: WF })).toEqual({ statut: 200, corps: { ok: true } });
-    expect(await appel(server, 'POST', 'c1/workflow', { workflowId: ` ${WF} `, inconnue: 1 })).toEqual({ statut: 200, corps: { ok: true } });
-    expect(await appel(server, 'POST', 'c1/workflow', { workflowId: 'inconnu' })).toEqual({ statut: 404, corps: { error: 'scénario inconnu' } });
-    expect(await appel(server, 'POST', 'c1/workflow', { workflowId: 'vide' })).toEqual({ statut: 422, corps: { error: 'ce scénario est vide' } });
+    expect(await appel(server, 'POST', `${CONV}/workflow`, { workflowId: WF })).toEqual({ statut: 200, corps: { ok: true } });
+    expect(await appel(server, 'POST', `${CONV}/workflow`, { workflowId: ` ${WF} `, inconnue: 1 })).toEqual({ statut: 200, corps: { ok: true } });
+    expect(await appel(server, 'POST', `${CONV}/workflow`, { workflowId: 'inconnu' })).toEqual({ statut: 404, corps: { error: 'scénario inconnu' } });
+    expect(await appel(server, 'POST', `${CONV}/workflow`, { workflowId: 'vide' })).toEqual({ statut: 422, corps: { error: 'ce scénario est vide' } });
     expect(releve.scenarios).toEqual([WF, ` ${WF} `, 'inconnu', 'vide']);
     await server.close();
   });
@@ -386,17 +387,17 @@ describe('le lancement d’un scénario répond comme avant', () => {
     const { server, releve } = inbox({ affecteA: 'u-autre' });
     const REQUIS = { statut: 400, corps: { error: 'workflowId requis' } };
     for (const corps of [{}, { workflowId: '' }, { workflowId: '  ' }, { workflowId: 5 }, { workflowId: null }, { workflowId: [WF] }, WF, null, [], SANS_CORPS]) {
-      expect(await appel(server, 'POST', 'c1/workflow', corps, agentTok), nom(corps)).toEqual(REQUIS);
+      expect(await appel(server, 'POST', `${CONV}/workflow`, corps, agentTok), nom(corps)).toEqual(REQUIS);
     }
     expect(await appel(server, 'POST', 'inconnue/workflow', { scenario: WF })).toEqual(REQUIS);
-    expect(await appel(server, 'POST', 'c1/workflow', { workflowId: WF }, agentTok)).toEqual(AFFECTEE_A_UN_AUTRE);
+    expect(await appel(server, 'POST', `${CONV}/workflow`, { workflowId: WF }, agentTok)).toEqual(AFFECTEE_A_UN_AUTRE);
     expect(releve.scenarios).toEqual([]);
     await server.close();
   });
 });
 
 describe('la transcription répond comme avant', () => {
-  const URL_VOCAL = `c1/messages/${MSG}/transcrire`;
+  const URL_VOCAL = `${CONV}/messages/${MSG}/transcrire`;
 
   it('la console : sans corps, elle transcrit sans traduire ; avec la langue de lecture, elle traduit', async () => {
     const { server, releve } = inbox();

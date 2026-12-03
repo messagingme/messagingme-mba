@@ -26,6 +26,11 @@ export interface AffectationFaite {
   nom: string | null;
   /** Le groupe qui garde désormais la conversation (sa règle n'a choisi personne), ou `null`. */
   groupe: { id: string; nom: string } | null;
+  /**
+   * L'affectation est à la SESSION : « Je m'en occupe », que le serveur pose toujours sur celui qui la demande.
+   * Sans lui, l'agent qui vient de prendre une conversation la verrait « confiée à un autre », réponse fermée.
+   */
+  moi?: true;
 }
 
 /** La valeur de l'option « Désaffecter » : jamais un identifiant de membre (un uuid). */
@@ -94,12 +99,15 @@ export function AffectationDuFil({ session, conversation, peutPrendre, onAffecte
   async function prendre(): Promise<void> {
     setBusy(true); setRefus(null);
     try {
-      await prendreConversationPourMoi(session.tenantId, conversation.id);
+      const r = await prendreConversationPourMoi(session.tenantId, conversation.id);
+      // La conversation ouverte prend aussitôt son nouvel état (lot 4), même si elle quitte « Non affecté ». Sans nom (une
+      // API d'avant le lot 4), « Vous » : c'est vrai, là où un nom vide afficherait « Membre retiré ».
+      onAffecte({ assignee: r.assignee, nom: r.assigneeNom ?? t('Vous', 'You'), groupe: null, moi: true });
     } catch (err) {
       setRefus(err instanceof Error ? err.message : t('Impossible de prendre cette conversation.', 'Could not take this conversation.'));
+      onChange();
     } finally {
       setBusy(false);
-      onChange();
     }
   }
 

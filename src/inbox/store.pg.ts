@@ -6,7 +6,7 @@ import { MATCH_BY_WAID_SQL } from '../crm/contact-store.pg';
 import { parcoursTientLeFilSql, DELAI_PARCOURS_TIENT_LE_FIL_MS, MARGE_DEMARRAGE_PARCOURS } from './parcours-tient-le-fil';
 import { vautReponseDeLEquipe, type OrigineMessage } from './origine';
 import {
-  porteeAdmin, visibiliteSql, voitTout, REGLES_PAR_DEFAUT, VISIBILITES_AGENTS, VISIBILITES_MANAGERS,
+  porteeAdmin, visibiliteSql, ecritureSql, lignesVisibles, REGLES_PAR_DEFAUT, VISIBILITES_AGENTS, VISIBILITES_MANAGERS,
   type ActeurConversation, type CibleConversation, type PorteeActeur, type VisibiliteAgents, type VisibiliteManagers,
 } from './assignment';
 import { choisirDestinataire } from './distribution';
@@ -115,9 +115,11 @@ export interface CompteursInbox {
   traitees: number;
   /** Non archivées et confiées à personne. */
   nonAffectees: number;
+  /** L'acteur voit-il le pot commun (lot 4) ? Sinon l'écran ne montre pas la ligne « Non affecté ». */
+  voitNonAffectees?: boolean;
   /**
-   * Tous les membres de l'espace, y compris ceux qui n'ont aucune conversation. `nonLues` : celles qui lui sont
-   * affectées et ont un message entrant pas encore ouvert ; son nom passe en gras tant qu'il en reste.
+   * Les membres de l'espace que l'acteur voit, y compris ceux qui n'ont aucune conversation. `nonLues` : celles qui lui
+   * sont affectées et ont un message entrant pas encore ouvert ; son nom passe en gras tant qu'il en reste.
    */
   parMembre: Array<{ userId: string; nom: string; n: number; nonLues: number }>;
   /** La charge de chaque groupe (0334) : les conversations qu'il garde, ni à personne ni à un membre. */
@@ -158,6 +160,11 @@ export interface ListConversationsOptions {
   affectee?: string | 'aucune';
   /** Les conversations laissées à ce groupe (0334, `?groupe=<id>`). */
   groupe?: string;
+  /**
+   * 🔴 Ce que voit cet acteur (lot 4 des groupes, `visibiliteSql`) : la route de l'Inbox la passe TOUJOURS. Absente,
+   * toutes les conversations de l'espace : pour les lecteurs sans acteur de console (Claude, l'API publique, les tâches).
+   */
+  visibilite?: PorteeActeur;
   /**
    * Le dossier « Signalé » : l'union du signalement posé à la main (`signalee_le`) et du constat d'injure de
    * l'analyse.
@@ -1139,6 +1146,8 @@ export class PgInboxStore implements InboxStore {
     const limit = Math.min(Math.max(Math.trunc(opts.limit ?? 100), 1), 200);
     const params: unknown[] = [tenantId];
     const where: string[] = ['c.tenant_id = $1'];
+    // Ce que voit l'acteur (lot 4), avant tout dossier : une conversation invisible n'existe pour lui dans aucun.
+    if (opts.visibilite !== undefined) where.push(visibiliteSql(opts.visibilite, params));
 
     /**
      * Une conversation par son identifiant, avant tout filtre de dossier (`ListConversationsOptions.id`). Une
@@ -1329,12 +1338,14 @@ export class PgInboxStore implements InboxStore {
   }
 
   /**
-   * 🔴 Nombre de conversations non lues visibles par cet acteur (pastille de l'onglet Inbox), selon la règle de
-   * `peutEcrire` : le pot commun pour tout le monde, le reste pour son affectataire, tout pour un manager ou un
-   * admin. `acteur` est obligatoire, sans défaut : un oubli rendrait la pastille de l'espace à qui n'a pas le
-   * droit de la voir.
+   * 🔴 Nombre de conversations non lues qui CONCERNENT cet acteur (pastille de l'onglet Inbox), selon la règle de
+   * `peutEcrire` (`ecritureSql`) : pour un agent, les siennes, le pot commun et les conversations de ses groupes, parmi
+   * celles qu'il voit ; pour l'encadrement, tout ce qu'il voit. `portee` est obligatoire, sans défaut : un oubli rendrait
+   * la pastille de l'espace à qui n'a pas le droit de la voir.
    */
-  async countUnread(tenantId: string, acteur: ActeurConversation): Promise<number> {
+  async countUnread(tenantId: string, portee: PorteeActeur): Promise<number> {
+    const params: unknown[] = [tenantId];
+    const concerne = ecritureSql(portee, params);
     const res = await this.pool.query<{ n: string }>(
       // Les mêmes exclusions que la liste (archivées, bloquées) : une pastille qui compte ce que l'écran ne
       // montre pas ne peut plus être éteinte.
@@ -1342,10 +1353,8 @@ export class PgInboxStore implements InboxStore {
          from conversations c
          left join contacts ct on ct.id = c.contact_id
         where c.tenant_id = $1 and c.archived_at is null and ct.blocked_at is null
-          and ${visibiliteSql('$2', '$3')} and ${UNREAD_SQL}`,
-      // L'identifiant ne sert qu'à un acteur qui ne voit pas tout : l'identité d'observation de /ops n'est pas
-      // un uuid et ferait planter la conversion `::uuid` de `visibiliteSql`.
-      [tenantId, voitTout(acteur), voitTout(acteur) ? null : acteur.userId],
+          and ${concerne} and ${UNREAD_SQL}`,
+      params,
     );
     return Number(res.rows[0]?.n ?? 0);
   }
@@ -1354,8 +1363,15 @@ export class PgInboxStore implements InboxStore {
    * Les compteurs du menu de dossiers, en une requête pour tous les dossiers et une seconde pour la charge :
    * des chiffres lus à des instants différents ne s'accorderaient pas à l'écran. Les contacts bloqués sont
    * exclus partout, comme dans la liste, et « Tout » exclut les archivées.
+   *
+   * 🔴 POUR UN ACTEUR (lot 4 des groupes, spec § 7.5) : chaque chiffre ne compte que ce qu'il voit (`visibiliteSql`), et
+   * la charge ne rend que les lignes que sa visibilité lui ouvre (`lignesVisibles`) : un agent en « les siennes » n'y a
+   * que son nom. `voitNonAffectees` dit à l'écran s'il montre la ligne du pot commun.
    */
-  async compterConversations(tenantId: string): Promise<CompteursInbox> {
+  async compterConversations(tenantId: string, portee: PorteeActeur): Promise<CompteursInbox> {
+    const params: unknown[] = [tenantId];
+    const visible = visibiliteSql(portee, params);
+    const lignes = lignesVisibles(portee);
     const res = await this.pool.query<{
       tout: string; a_traiter: string; a_traiter_non_lues: string; urgentes: string; signalees: string; archivees: string; traitees: string; non_affectees: string;
     }>(
@@ -1371,13 +1387,17 @@ export class PgInboxStore implements InboxStore {
          count(*) filter (where c.archived_at is null and c.assigned_to is null and c.assigned_group is null)::text as non_affectees
          from conversations c
          left join contacts ct on ct.id = c.contact_id
-        where c.tenant_id = $1 and ct.blocked_at is null`,
-      [tenantId],
+        where c.tenant_id = $1 and ct.blocked_at is null and ${visible}`,
+      params,
     );
     /**
-     * La charge par membre : tous les membres de l'espace, y compris à zéro (c'est l'information cherchée).
-     * Tri par nombre puis par nom, pour que deux membres à égalité ne changent pas de place.
+     * La charge par membre : tous les membres de l'espace, y compris à zéro (c'est l'information cherchée), parmi ceux
+     * que l'acteur voit. Une ligne visible ne compte que des conversations qu'il voit (les siennes, celles de ses
+     * collègues en « collègues », toutes en « entreprise »). Tri par nombre puis par nom, pour que deux membres à égalité
+     * ne changent pas de place.
      */
+    const paramsMembres: unknown[] = [tenantId];
+    if (!lignes.tousLesMembres) paramsMembres.push([...lignes.membres]);
     const membres = await this.pool.query<{ user_id: string; nom: string | null; email: string; n: string; non_lues: string }>(
       `select u.id as user_id, u.name as nom, u.email,
               count(c.id) filter (where c.archived_at is null and ct.blocked_at is null)::text as n,
@@ -1385,13 +1405,15 @@ export class PgInboxStore implements InboxStore {
          from users u
          left join conversations c on c.assigned_to = u.id and c.tenant_id = $1
          left join contacts ct on ct.id = c.contact_id
-        where u.tenant_id = $1
+        where u.tenant_id = $1${lignes.tousLesMembres ? '' : ' and u.id = any($2::uuid[])'}
         group by u.id, u.name, u.email
         order by count(c.id) filter (where c.archived_at is null and ct.blocked_at is null) desc,
                  coalesce(u.name, u.email) asc`,
-      [tenantId],
+      paramsMembres,
     );
-    /** La charge de chaque groupe : les conversations qu'il garde, y compris à zéro, par nom. */
+    /** La charge de chaque groupe que l'acteur voit : les conversations qu'il garde, y compris à zéro, par nom. */
+    const paramsGroupes: unknown[] = [tenantId];
+    if (!lignes.tousLesGroupes) paramsGroupes.push([...lignes.groupes]);
     const groupes = await this.pool.query<{ groupe_id: string; nom: string; n: string; non_lues: string }>(
       `select g.id as groupe_id, g.nom,
               count(c.id) filter (where c.archived_at is null and ct.blocked_at is null)::text as n,
@@ -1399,10 +1421,10 @@ export class PgInboxStore implements InboxStore {
          from groupes g
          left join conversations c on c.assigned_group = g.id and c.tenant_id = $1
          left join contacts ct on ct.id = c.contact_id
-        where g.tenant_id = $1
+        where g.tenant_id = $1${lignes.tousLesGroupes ? '' : ' and g.id = any($2::uuid[])'}
         group by g.id, g.nom
         order by lower(g.nom), g.id`,
-      [tenantId],
+      paramsGroupes,
     );
     const r = res.rows[0];
     return {
@@ -1414,6 +1436,7 @@ export class PgInboxStore implements InboxStore {
       archivees: Number(r?.archivees ?? 0),
       traitees: Number(r?.traitees ?? 0),
       nonAffectees: Number(r?.non_affectees ?? 0),
+      voitNonAffectees: lignes.nonAffectees,
       // Le nom affichable, jamais vide : un membre sans nom se reconnaît à son e-mail.
       parMembre: membres.rows.map((m) => ({ userId: m.user_id, nom: m.nom ?? m.email, n: Number(m.n), nonLues: Number(m.non_lues) })),
       parGroupe: groupes.rows.map((g) => ({ groupeId: g.groupe_id, nom: g.nom, n: Number(g.n), nonLues: Number(g.non_lues) })),
@@ -1424,7 +1447,10 @@ export class PgInboxStore implements InboxStore {
    * Nombre de conversations « À traiter », pour le compteur de l'onglet, calculé en base et non sur la page
    * chargée.
    */
-  async countATraiter(tenantId: string): Promise<number> {
+  async countATraiter(tenantId: string, portee: PorteeActeur): Promise<number> {
+    // Ce que l'acteur voit (lot 4 des groupes), comme le dossier « À traiter » de sa liste.
+    const params: unknown[] = [tenantId];
+    const visible = visibiliteSql(portee, params);
     const res = await this.pool.query<{ n: string }>(
       // Les mêmes exclusions que le menu et la liste (archivées, bloquées). La route qui l'expose n'a plus
       // d'appelant, mais une route qui rendrait un chiffre faux serait un piège pour qui la rebranchera.
@@ -1432,8 +1458,8 @@ export class PgInboxStore implements InboxStore {
          from conversations c
          left join contacts ct on ct.id = c.contact_id
         where c.tenant_id = $1 and ${A_TRAITER_SQL}
-          and c.archived_at is null and ct.blocked_at is null`,
-      [tenantId],
+          and c.archived_at is null and ct.blocked_at is null and ${visible}`,
+      params,
     );
     return Number(res.rows[0]?.n ?? 0);
   }
@@ -1735,7 +1761,9 @@ export class PgInboxStore implements InboxStore {
                 where m.tenant_id = $1 and m.user_id = $2::uuid) as collegues
          from (select 1) x
          left join tenant_settings ts on ts.tenant_id = $1`,
-      [tenantId, acteur.userId],
+      // Un identifiant qui n'est pas un uuid (clé d'API, identité d'observation de /ops) n'est membre de rien : passé à
+      // `::uuid`, il ferait échouer la lecture entière.
+      [tenantId, acteur.userId !== null && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(acteur.userId) ? acteur.userId : null],
     );
     const r = res.rows[0];
     const d = REGLES_PAR_DEFAUT;
@@ -1882,14 +1910,13 @@ export class PgInboxStore implements InboxStore {
    * (cadrage du 2026-09-28). `null` = inconnue dans cet espace, OU invisible de cet acteur, et les deux se disent
    * pareil (404) : un agent n'apprend pas qu'une conversation existe chez un collègue.
    *
-   * 🔴 LA VISIBILITÉ EST CELLE DE `src/inbox/assignment.ts` (`visibiliteSql`, la même règle que `peutEcrire`) :
-   * l'encadrement voit tout, un agent les siennes et le pot commun. L'identifiant ne part en `::uuid` que pour un
-   * acteur qui ne voit pas tout, et seulement s'il en est un : une clé d'API ou l'identité d'observation de /ops
-   * ferait sinon échouer la requête au lieu de ne rien montrer.
+   * 🔴 LA RÈGLE EST CELLE DE `peutEcrire` (`ecritureSql`, `src/inbox/assignment.ts`) : l'encadrement, tout ce qu'il voit ;
+   * un agent, parmi ce qu'il voit, les siennes, le pot commun et les conversations de ses groupes, comme avant les groupes.
+   * Un identifiant d'acteur qui n'est pas un uuid (clé d'API, identité d'observation de /ops) ne part jamais en `::uuid`.
    */
-  async detailConversation(tenantId: string, conversationId: string, acteur: ActeurConversation): Promise<DetailConversation | null> {
-    const tout = voitTout(acteur);
-    const moi = !tout ? colonnesAuteur({ collaborateur: acteur.userId }).acteur : null;
+  async detailConversation(tenantId: string, conversationId: string, portee: PorteeActeur): Promise<DetailConversation | null> {
+    const params: unknown[] = [conversationId, tenantId];
+    const concerne = ecritureSql(portee, params);
     const res = await this.pool.query<{
       id: string; wa_id: string; contact_id: string | null; nom: string | null; prenom: string | null;
       telephone: string | null; email: string | null; tags: string[] | null; desabonne: boolean | null;
@@ -1908,8 +1935,8 @@ export class PgInboxStore implements InboxStore {
          left join users u on u.id = c.assigned_to and u.tenant_id = c.tenant_id
          left join groupes gr on gr.id = c.assigned_group and gr.tenant_id = c.tenant_id
          left join conversation_analysis a on a.conversation_id = c.id
-        where c.id = $1 and c.tenant_id = $2 and ${visibiliteSql('$3', '$4')}`,
-      [conversationId, tenantId, tout, moi],
+        where c.id = $1 and c.tenant_id = $2 and ${concerne}`,
+      params,
     );
     const r = res.rows[0];
     if (!r) return null;

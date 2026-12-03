@@ -83,8 +83,8 @@ export const groupesMcpInertes: GroupesMcpDep = {
   modifier: neDevraitPasEtreAppelee('groupes.modifier'), supprimer: neDevraitPasEtreAppelee('groupes.supprimer'),
   poserMembre: neDevraitPasEtreAppelee('groupes.poserMembre'), retirerMembre: neDevraitPasEtreAppelee('groupes.retirerMembre'),
   // Les deux règles de réaffectation (lot 3) : la lecture rend les défauts, l'écriture lève.
-  reglesDeReaffectation: async () => ({ agentsPeuventReaffecter: false, managersHorsGroupes: true }),
-  poserReglesDeReaffectation: neDevraitPasEtreAppelee('groupes.poserReglesDeReaffectation'),
+  reglesAffectation: async () => ({ ...REGLES_PAR_DEFAUT }),
+  poserReglesAffectation: neDevraitPasEtreAppelee('groupes.poserReglesAffectation'),
 };
 
 export const compteInerte: Pick<AccountRouteDeps, 'photoNumero' | 'hubspotPortal'> = {

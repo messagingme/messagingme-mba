@@ -2217,8 +2217,10 @@ scénario : le formulaire est celui de Contenu > Templates, sans le nom, que le 
   ⚠️ **Tous les membres sont listés, y compris ceux à zéro** : c'est ce qui répond à la question du manager,
   et ne montrer que ceux qui ont du travail rendrait invisible celui qu'on cherche précisément parce qu'il
   n'en a pas. Une conversation archivée ne compte dans la charge de personne.
-  ⚠️ **Section réservée aux administrateurs et aux managers**, c'est-à-dire à ceux qui peuvent déjà affecter
-  une conversation. Un opérateur ne voit pas la charge de ses collègues.
+  ⚠️ **Depuis le 2026-12-03, la section s'ouvre à tous les rôles, et chacun n'y voit que ce que la visibilité lui
+  ouvre** (Business et Entreprise, section des groupes) : un agent réglé sur « Les siennes » n'y trouve que son
+  nom, et « Non affecté » seulement si la case du pot commun est cochée ; un admin y voit tout le monde. Elle était
+  avant réservée aux administrateurs et aux managers.
 - ⏳ **Le glisser-déposer vers Archivé n'existe pas**, et c'est un choix : la case à cocher rend déjà le
   geste. Il s'ajoutera si l'usage le réclame.
 - ✅ **Effacer le contenu d'une conversation** (2026-09-02), réservé aux administrateurs. Ce sont les messages
@@ -2233,7 +2235,8 @@ scénario : le formulaire est celui de Contenu > Templates, sans le nom, que le 
 - ✅ **Affecter une conversation à quelqu'un** (2026-08-21) : depuis le fil, un **manager** ou un admin choisit
   le membre qui s'en occupe, ou la laisse libre. Tant qu'une conversation n'est affectée à personne, **tout le
   monde peut y répondre**, agents compris. Dès qu'elle est affectée, **seul l'agent désigné** répond ; les
-  autres la voient toujours, avec le nom de celui qui la suit à la place de la zone de réponse. Un manager ou
+  autres qui la voient (selon la visibilité, section des groupes) trouvent le nom de celui qui la suit à la place
+  de la zone de réponse. Un manager ou
   un admin peuvent toujours reprendre la main. C'est la première capacité réelle du rôle manager.
   ⚠️ À ne pas confondre avec « qui tient le fil » (le scénario, un humain, l'agent Meta) : une conversation
   peut très bien être confiée à quelqu'un ET suivie par le scénario. L'affectation dit qui s'en occupe, pas
@@ -2241,10 +2244,11 @@ scénario : le formulaire est celui de Contenu > Templates, sans le nom, que le 
   Depuis le 2026-12-02, un **badge** à côté du nom du client dit à qui elle est (le prénom, ou « Non affectée »),
   pour tous les rôles, et le menu d'affectation, qui commence par **« Désaffecter »**, le met à jour aussitôt, y
   compris depuis le dossier « Non affecté » d'où la conversation sort (elle y restait affichée « non affectée »).
+  « Je m'en occupe » fait de même depuis le 2026-12-03 : le badge prend aussitôt le nom de l'agent.
   En Business et Entreprise, le menu propose aussi les **groupes**, avant les personnes : confier à un groupe
   applique sa règle, l'agent choisi s'affiche aussitôt, ou le badge dit **« Groupe Support »** quand le groupe garde
-  la conversation. Un membre du groupe y répond et la prend ; un agent hors du groupe la voit, avec le nom du groupe
-  à la place de la zone de réponse. Chacun ne voit dans le menu que les personnes et les groupes que les règles
+  la conversation. Un membre du groupe y répond et la prend ; un agent hors du groupe qui la voit trouve le nom du
+  groupe à la place de la zone de réponse. Chacun ne voit dans le menu que les personnes et les groupes que les règles
   de réaffectation lui ouvrent.
 - ✅ **Liste allégée et complète** (2026-08-21) : la vignette ne répète plus le début du dernier message (le
   fil est juste à côté), et le clic sur le **nom** ouvre la fiche du contact sans quitter la conversation.
@@ -2388,7 +2392,19 @@ scénario : le formulaire est celui de Contenu > Templates, sans le nom, que le 
   affecter hors de ses groupes** (activé par défaut ; coupé, il ne confie qu'aux membres et aux groupes de ses
   groupes, ou à tous s'il n'est dans aucun). Les admins affectent partout. Chaque changement va au Journal des
   actions. Depuis Claude : `get_inbox_settings` et `update_inbox_settings` (`agents_can_reassign`,
-  `managers_outside_groups`, refusés en Pro). Ce que chaque rôle **voit** dans l'Inbox arrive avec le lot suivant.
+  `managers_outside_groups`, refusés en Pro).
+- ✅ **Ce que chacun voit** (2026-12-03, même section de Paramètres, renommée « Affectation et visibilité »,
+  administrateurs, Business et Entreprise). Pour les **agents**, quatre choix : **les siennes**, **les siennes et
+  celles de ses groupes** (celles qu'un de ses groupes garde sans les avoir confiées), **+ celles de ses collègues de
+  groupe**, ou **toute l'entreprise** (par défaut). Pour les **managers**, deux : **celles de ses groupes, affectées ou
+  non** (les siennes, celles que ses groupes gardent, celles de ses collègues de groupe), ou **toute l'entreprise** (par
+  défaut). Chaque rôle a sa case **« Et les conversations non affectées »**, cochée par défaut. Les admins voient tout.
+  Une conversation qu'un membre ne voit pas **n'existe pas pour lui** : ni dans ses dossiers, ni dans ses compteurs,
+  ni dans le menu de gauche, ni par son adresse (l'API répond « conversation inconnue »). Les défauts reproduisent le
+  comportement d'avant. Chaque changement va au Journal des actions. Depuis Claude : `get_inbox_settings` et
+  `update_inbox_settings` (`agents_see` : `own`, `groups`, `colleagues`, `company` ; `managers_see` : `groups`,
+  `company` ; `agents_see_unassigned`, `managers_see_unassigned`), refusés en Pro. Claude agit en administrateur :
+  ces règles ne restreignent pas ce qu'il lit.
 
 ## Modération : signaler et bloquer
 

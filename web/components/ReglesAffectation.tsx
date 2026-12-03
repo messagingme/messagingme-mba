@@ -2,7 +2,10 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { lireReglesAffectation, poserReglesAffectation, type ReglesDeReaffectation } from '@/lib/api/groupes';
+import {
+  lireReglesAffectation, poserReglesAffectation, VISIBILITES_AGENTS, VISIBILITES_MANAGERS,
+  type ReglesAffectation as Regles, type VisibiliteAgents, type VisibiliteManagers,
+} from '@/lib/api/groupes';
 import { useT } from '@/lib/i18n';
 import { routeInconnue } from '@/lib/canaux-services';
 import { nomDeLOffre, offreQuiOuvre } from '@/lib/offre';
@@ -11,12 +14,39 @@ import { classesBouton } from './Bouton';
 import { Icone } from './Icone';
 import { Toggle } from './Toggle';
 
+type T = ReturnType<typeof useT>;
+
+function libelleVueAgents(v: VisibiliteAgents, t: T): string {
+  return v === 'siennes' ? t('Les siennes', 'Their own')
+    : v === 'groupes' ? t('Les siennes et celles de ses groupes', 'Their own and their groups’')
+      : v === 'collegues' ? t('Les siennes, celles de ses groupes et de ses collègues de groupe', 'Their own, their groups’ and their group colleagues’')
+        : t('Toute l’entreprise', 'The whole company');
+}
+
+function aideVueAgents(v: VisibiliteAgents, t: T): string {
+  return v === 'siennes' ? t('Les conversations qui lui sont affectées.', 'The conversations assigned to them.')
+    : v === 'groupes' ? t('Plus celles qu’un de ses groupes garde sans les avoir confiées à quelqu’un.', 'Plus those one of their groups holds without handing them to anyone.')
+      : v === 'collegues' ? t('Plus celles affectées aux membres de ses groupes.', 'Plus those assigned to the members of their groups.')
+        : t('Toutes les conversations affectées, à qui que ce soit.', 'Every assigned conversation, whoever has it.');
+}
+
+function libelleVueManagers(v: VisibiliteManagers, t: T): string {
+  return v === 'groupes' ? t('Celles de ses groupes, affectées ou non', 'Their groups’, assigned or not') : t('Toute l’entreprise', 'The whole company');
+}
+
+function aideVueManagers(v: VisibiliteManagers, t: T): string {
+  return v === 'groupes'
+    ? t('Les siennes, celles que ses groupes gardent et celles de ses collègues de groupe.', 'Their own, those their groups hold and those of their group colleagues.')
+    : t('Toutes les conversations affectées, à qui que ce soit.', 'Every assigned conversation, whoever has it.');
+}
+
 /**
- * LES DEUX RÈGLES DE RÉAFFECTATION, PARAMÈTRES > GÉNÉRAL (plan `docs/superpowers/plans/2026-12-02-groupes-affectation.md`,
- * lot 3) : un agent peut-il réaffecter ce qui lui est confié, un manager peut-il affecter hors de ses groupes. Elles n'ont
- * de sens qu'avec les groupes : admins seulement, Business et Entreprise, comme la carte Groupes ; fermée en Pro avec
- * l'offre qui l'ouvre, absente si l'API déployée ne connaît pas encore la route. Le refus réel vient du serveur
- * (`src/http/groupes.ts`), les règles elles-mêmes de `src/inbox/assignment.ts`.
+ * LES SIX RÈGLES DE L’ESPACE, PARAMÈTRES > GÉNÉRAL (plan `docs/superpowers/plans/2026-12-02-groupes-affectation.md`,
+ * lots 3 et 4) : qui réaffecte (un agent ce qui lui est confié, un manager hors de ses groupes) et ce que voient agents et
+ * managers. Elles n’ont de sens qu’avec les groupes : admins seulement, Business et Entreprise, comme la carte Groupes ;
+ * fermée en Pro avec l’offre qui l’ouvre, absente si l’API déployée ne connaît pas encore la route. Le refus réel vient du
+ * serveur (`src/http/groupes.ts`), les règles elles-mêmes de `src/inbox/assignment.ts`, et la visibilité se tient sur
+ * chaque lecture de l’Inbox : l’écran ne fait que la régler.
  *
  * ⚠️ OPTIMISTE, comme la prise par les agents : on bascule tout de suite, et on revient en arrière si le serveur refuse.
  */
@@ -24,7 +54,7 @@ export function ReglesAffectation({ tenantId }: { tenantId: string }) {
   const t = useT();
   const vue = useOffre(tenantId);
   const ouverte = vue ? vue.fonctions.has('groupes') : null;
-  const [regles, setRegles] = useState<ReglesDeReaffectation | null>(null);
+  const [regles, setRegles] = useState<Regles | null>(null);
   const [absente, setAbsente] = useState(false);
   const [statut, setStatut] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
 
@@ -41,19 +71,19 @@ export function ReglesAffectation({ tenantId }: { tenantId: string }) {
     return () => { vivant = false; };
   }, [tenantId, ouverte]);
 
-  const basculer = useCallback((cle: keyof ReglesDeReaffectation) => {
+  const poser = useCallback((patch: Partial<Regles>) => {
     if (regles === null) return;
     const avant = regles;
-    const valeur = !regles[cle];
-    setRegles({ ...regles, [cle]: valeur });
+    setRegles({ ...regles, ...patch });
     setStatut('saving');
-    poserReglesAffectation(tenantId, { [cle]: valeur })
+    poserReglesAffectation(tenantId, patch)
       .then((r) => { setRegles(r); setStatut('saved'); })
       .catch(() => { setRegles(avant); setStatut('error'); });
   }, [regles, tenantId]);
 
   if (ouverte === null || absente) return null;
   const carte = 'rounded-carte border border-ink-200 bg-white p-5';
+  const titre = t('Affectation et visibilité', 'Assignment and visibility');
   if (!ouverte) {
     const offre = vue ? offreQuiOuvre(vue, 'groupes') : null;
     // Aucune offre ne l'ouvre : l'API déployée ne connaît pas encore la fonction. Ne rien dire plutôt qu'un faux refus.
@@ -61,34 +91,46 @@ export function ReglesAffectation({ tenantId }: { tenantId: string }) {
     return (
       <section className={carte} data-testid="param-regles-affectation-fermee">
         <h3 className="flex items-center gap-2 text-sm font-semibold text-ink-900">
-          <Icone nom="cadenas" className="text-ink-400" />{t('Réaffectation des conversations', 'Reassigning conversations')}
+          <Icone nom="cadenas" className="text-ink-400" />{titre}
         </h3>
         <p className="mt-1 text-sm text-ink-500">
-          {t(`Régler qui peut confier une conversation à qui, groupe par groupe, fait partie de l’offre ${nomDeLOffre(offre, t)}.`,
-            `Setting who can hand a conversation to whom, group by group, is part of the ${nomDeLOffre(offre, t)} plan.`)}
+          {t(`Régler qui peut confier une conversation à qui, et ce que voit chacun, groupe par groupe, fait partie de l’offre ${nomDeLOffre(offre, t)}.`,
+            `Setting who can hand a conversation to whom, and what each person sees, group by group, is part of the ${nomDeLOffre(offre, t)} plan.`)}
         </p>
         <Link href="/offre" className={`${classesBouton('secondaire', 'petite')} mt-3`}>{t('Voir les offres', 'See the plans')}</Link>
       </section>
     );
   }
 
-  const libelle = statut === 'saving' ? t('enregistrement…', 'saving…') : statut === 'saved' ? t('enregistré', 'saved') : statut === 'error' ? t('erreur', 'error') : '';
-  const ligne = (cle: keyof ReglesDeReaffectation, testid: string, titre: string, aide: string) => (
+  const occupe = statut === 'saving';
+  const libelle = occupe ? t('enregistrement…', 'saving…') : statut === 'saved' ? t('enregistré', 'saved') : statut === 'error' ? t('erreur', 'error') : '';
+  const ligne = (cle: 'agentsPeuventReaffecter' | 'managersHorsGroupes', testid: string, intitule: string, aide: string) => (
     <div className="flex items-start justify-between gap-3">
       <div className="min-w-0">
-        <p className="text-sm font-medium text-ink-900">{titre}</p>
+        <p className="text-sm font-medium text-ink-900">{intitule}</p>
         <p className="mt-0.5 text-sm text-ink-500">{aide}</p>
       </div>
       {regles !== null && (
-        <Toggle testid={testid} checked={regles[cle]} onChange={() => basculer(cle)} disabled={statut === 'saving'} libelle={titre} />
+        <Toggle testid={testid} checked={regles[cle]} onChange={() => poser({ [cle]: !regles[cle] })} disabled={occupe} libelle={intitule} />
       )}
     </div>
   );
+  const nonAffectees = (cle: 'visibiliteAgentsNonAffectees' | 'visibiliteManagersNonAffectees', testid: string, coche: boolean) => (
+    <label className="mt-2 flex items-center gap-2 text-sm text-ink-900">
+      <input type="checkbox" data-testid={testid} checked={coche} disabled={occupe}
+        onChange={(e) => poser({ [cle]: e.target.checked })} className="accent-brand-500" />
+      {t('Et les conversations non affectées', 'And unassigned conversations')}
+    </label>
+  );
+  // La visibilité ne se règle que si l'API la connaît (lot 4) : d'une API d'avant, la section garde ses deux interrupteurs.
+  const visibilite = regles !== null && regles.visibiliteAgents !== undefined && regles.visibiliteManagers !== undefined
+    ? { agents: regles.visibiliteAgents, managers: regles.visibiliteManagers }
+    : null;
 
   return (
     <section className={carte} data-testid="param-regles-affectation">
       <div className="flex items-start justify-between gap-3">
-        <h3 className="text-sm font-semibold text-ink-900">{t('Réaffectation des conversations', 'Reassigning conversations')}</h3>
+        <h3 className="text-sm font-semibold text-ink-900">{titre}</h3>
         <span className={`text-xs ${statut === 'error' ? 'text-danger' : 'text-ink-500'}`}>{libelle}</span>
       </div>
       <div className="mt-3 space-y-4">
@@ -100,6 +142,51 @@ export function ReglesAffectation({ tenantId }: { tenantId: string }) {
           t('Un manager peut affecter hors de ses groupes', 'A manager can assign outside their groups'),
           t('Désactivé, un manager ne confie une conversation qu’aux membres et aux groupes de ses groupes (à toute l’équipe s’il n’est dans aucun groupe). Les admins affectent partout.',
             'Off, a manager only hands a conversation to the members and groups of their groups (to the whole team if they are in no group). Admins assign everywhere.'))}
+
+        {visibilite !== null && regles !== null && (
+          <>
+            <fieldset data-testid="param-visibilite-agents">
+              <legend className="text-sm font-medium text-ink-900">{t('Ce que voit un agent', 'What an agent sees')}</legend>
+              <div className="mt-1 space-y-1">
+                {VISIBILITES_AGENTS.map((v) => (
+                  <label key={v} className="flex items-start gap-2 text-sm text-ink-900">
+                    <input type="radio" name="visibilite-agents" data-testid={`param-visibilite-agents-${v}`}
+                      checked={visibilite.agents === v} disabled={occupe}
+                      onChange={() => poser({ visibiliteAgents: v })} className="mt-1 accent-brand-500" />
+                    <span>
+                      <span className="font-medium">{libelleVueAgents(v, t)}</span>
+                      <span className="block text-xs text-ink-500">{aideVueAgents(v, t)}</span>
+                    </span>
+                  </label>
+                ))}
+              </div>
+              {nonAffectees('visibiliteAgentsNonAffectees', 'param-visibilite-agents-non-affectees', regles.visibiliteAgentsNonAffectees !== false)}
+            </fieldset>
+
+            <fieldset data-testid="param-visibilite-managers">
+              <legend className="text-sm font-medium text-ink-900">{t('Ce que voit un manager', 'What a manager sees')}</legend>
+              <div className="mt-1 space-y-1">
+                {VISIBILITES_MANAGERS.map((v) => (
+                  <label key={v} className="flex items-start gap-2 text-sm text-ink-900">
+                    <input type="radio" name="visibilite-managers" data-testid={`param-visibilite-managers-${v}`}
+                      checked={visibilite.managers === v} disabled={occupe}
+                      onChange={() => poser({ visibiliteManagers: v })} className="mt-1 accent-brand-500" />
+                    <span>
+                      <span className="font-medium">{libelleVueManagers(v, t)}</span>
+                      <span className="block text-xs text-ink-500">{aideVueManagers(v, t)}</span>
+                    </span>
+                  </label>
+                ))}
+              </div>
+              {nonAffectees('visibiliteManagersNonAffectees', 'param-visibilite-managers-non-affectees', regles.visibiliteManagersNonAffectees !== false)}
+            </fieldset>
+
+            <p className="text-xs text-ink-500">
+              {t('Les admins voient et affectent toutes les conversations. Une conversation qu’un membre ne voit pas n’existe pas pour lui : ni dans sa liste, ni dans ses compteurs, ni par son adresse.',
+                'Admins see and assign every conversation. A conversation a member cannot see does not exist for them: not in their list, not in their counters, not by its address.')}
+            </p>
+          </>
+        )}
       </div>
     </section>
   );

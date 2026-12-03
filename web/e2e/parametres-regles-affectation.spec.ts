@@ -25,7 +25,10 @@ const vue = (offre: 'pro' | 'business') => ({
   sieges: null, prixSiege: { moisCentimes: 1500, anCentimes: 15000 }, upgradeUrl: 'https://console.e2e.test/offre',
 });
 
-async function monter(page: Page, o: { role?: string; offre?: 'pro' | 'business'; refus?: boolean } = {}) {
+/** Les six règles d'une API du lot 4 ; sans `visibilite`, la réponse d'une API d'avant (les deux règles du lot 3). */
+const VISIBILITE = { visibiliteAgents: 'entreprise', visibiliteAgentsNonAffectees: true, visibiliteManagers: 'entreprise', visibiliteManagersNonAffectees: true };
+
+async function monter(page: Page, o: { role?: string; offre?: 'pro' | 'business'; refus?: boolean; visibilite?: boolean } = {}) {
   const role = o.role ?? 'admin';
   const patches: unknown[] = [];
   const lectures: string[] = [];
@@ -40,9 +43,9 @@ async function monter(page: Page, o: { role?: string; offre?: 'pro' | 'business'
       if (req.method() === 'PATCH') {
         patches.push(req.postDataJSON());
         if (o.refus) return json({ error: 'refusé' }, 500);
-        return json({ agentsPeuventReaffecter: false, managersHorsGroupes: true, ...(req.postDataJSON() as object) });
+        return json({ agentsPeuventReaffecter: false, managersHorsGroupes: true, ...(o.visibilite ? VISIBILITE : {}), ...(req.postDataJSON() as object) });
       }
-      return json({ agentsPeuventReaffecter: false, managersHorsGroupes: true });
+      return json({ agentsPeuventReaffecter: false, managersHorsGroupes: true, ...(o.visibilite ? VISIBILITE : {}) });
     }
     if (chemin === '/tenants/t-e2e/offre') return json(vue(o.offre ?? 'business'));
     if (chemin.endsWith('/settings/agents-peuvent-prendre')) return json({ actif: false });
@@ -95,5 +98,46 @@ test.describe('Paramètres : la réaffectation des conversations (lot 3 des grou
     await expect(page.getByTestId('param-prise-agents')).toBeVisible();
     await expect(page.getByTestId('param-regles-affectation')).toHaveCount(0);
     await expect(page.getByTestId('param-regles-affectation-fermee')).toHaveCount(0);
+  });
+});
+
+test.describe('Paramètres : ce que voient agents et managers (lot 4 des groupes)', () => {
+  test('🔴 un admin règle la visibilité, un réglage à la fois, tel que le serveur l’attend', async ({ page }) => {
+    const patches = await monter(page, { visibilite: true });
+    const section = page.getByTestId('param-regles-affectation');
+    await expect(section).toContainText(/Affectation et visibilité|Assignment and visibility/);
+    // Les défauts : toute l'entreprise, pot commun compris (le comportement d'avant les groupes).
+    await expect(page.getByTestId('param-visibilite-agents-entreprise')).toBeChecked();
+    await expect(page.getByTestId('param-visibilite-managers-entreprise')).toBeChecked();
+    await expect(page.getByTestId('param-visibilite-agents-non-affectees')).toBeChecked();
+
+    await page.getByTestId('param-visibilite-agents-siennes').check();
+    await expect.poll(() => patches.length, { timeout: 10_000 }).toBe(1);
+    expect(patches[0]).toEqual({ visibiliteAgents: 'siennes' });
+    await expect(page.getByTestId('param-visibilite-agents-siennes')).toBeChecked();
+
+    await page.getByTestId('param-visibilite-agents-non-affectees').uncheck();
+    await expect.poll(() => patches.length, { timeout: 10_000 }).toBe(2);
+    expect(patches[1]).toEqual({ visibiliteAgentsNonAffectees: false });
+
+    await page.getByTestId('param-visibilite-managers-groupes').check();
+    await expect.poll(() => patches.length, { timeout: 10_000 }).toBe(3);
+    expect(patches[2]).toEqual({ visibiliteManagers: 'groupes' });
+    // Un manager n'a que deux vues : celles de ses groupes, ou toute l'entreprise.
+    await expect(page.getByTestId('param-visibilite-managers').locator('input[type=radio]')).toHaveCount(2);
+  });
+
+  test('un refus du serveur remet le choix d’avant et le dit', async ({ page }) => {
+    await monter(page, { visibilite: true, refus: true });
+    await page.getByTestId('param-visibilite-agents-groupes').check();
+    await expect(page.getByTestId('param-regles-affectation')).toContainText(/erreur|error/);
+    await expect(page.getByTestId('param-visibilite-agents-entreprise')).toBeChecked();
+  });
+
+  test('🔴 d’une API d’avant la visibilité : les deux interrupteurs, aucun choix que le serveur refuserait', async ({ page }) => {
+    await monter(page);
+    await expect(page.getByTestId('param-agents-reaffectent-toggle')).toBeVisible();
+    await expect(page.getByTestId('param-visibilite-agents')).toHaveCount(0);
+    await expect(page.getByTestId('param-visibilite-managers')).toHaveCount(0);
   });
 });

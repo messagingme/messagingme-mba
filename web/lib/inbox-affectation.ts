@@ -32,7 +32,7 @@ export function libelleAffectation(c: Pick<Conversation, 'assignedTo' | 'assigne
  * faux, et la liste rechargée dit la vérité.
  */
 export function apresAffectation(
-  c: Conversation, r: { assignee: string | null; nom: string | null; groupe?: { id: string; nom: string } | null },
+  c: Conversation, r: { assignee: string | null; nom: string | null; groupe?: { id: string; nom: string } | null; moi?: boolean },
 ): Conversation {
   /**
    * Une personne OU un groupe, jamais les deux (0334). Les drapeaux calculés par le serveur pour l'ANCIEN état sont
@@ -44,7 +44,8 @@ export function apresAffectation(
     ...c,
     assignedTo: r.assignee, assignedToName: r.assignee === null ? null : r.nom,
     assignedGroup: groupe?.id ?? null, assignedGroupName: groupe?.nom ?? null,
-    assignedToMe: false, peutAffecter: undefined, peutPrendre: undefined, peutEcrire: undefined,
+    // « À moi » seulement quand l'écran le SAIT (la prise) : la session ne porte pas l'identifiant du membre.
+    assignedToMe: r.assignee !== null && r.moi === true, peutAffecter: undefined, peutPrendre: undefined, peutEcrire: undefined,
   };
 }
 

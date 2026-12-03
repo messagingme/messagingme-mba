@@ -188,7 +188,8 @@ describe('prendre une conversation de son groupe', () => {
     const { a } = monter({
       cible: { assignedTo: null, assignedGroup: G1 },
       inbox: {
-        cibleDe: async () => (lectures++ === 0 ? { assignedTo: null, assignedGroup: G1 } : { assignedTo: null, assignedGroup: G2 }),
+        // Deux lectures avant l'écriture (l'étape de visibilité du lot 4, puis la route), la troisième après.
+        cibleDe: async () => (lectures++ < 2 ? { assignedTo: null, assignedGroup: G1 } : { assignedTo: null, assignedGroup: G2 }),
         prendreSiLibre: async () => false,
       },
     });

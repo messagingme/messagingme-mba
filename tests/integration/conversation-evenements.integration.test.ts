@@ -353,7 +353,7 @@ describe.skipIf(!url)('le journal des événements d’une conversation', () => 
       const id = await idDe();
       await store.setAssignee(tenantId, id, marie, OPERATEUR());
       await store.setAssignee(tenantId, id, jean, OPERATEUR());
-      const d = await store.detailConversation(tenantId, id, ADMIN());
+      const d = await store.detailConversation(tenantId, id, await store.porteeDe(tenantId, ADMIN()));
       expect(d?.identite).toMatchObject({
         waId: WA, nom: 'Durand', prenom: 'Léa', telephone: `+${WA}`, email: 'lea@exemple.fr',
         tags: ['vip', 'salon'], desabonne: true, bloque: false,
@@ -379,7 +379,7 @@ describe.skipIf(!url)('le journal des événements d’une conversation', () => 
                  2, '{}'::jsonb, 'aucune', 0.9, 'ok', 'itest', 'itest', 'Demande les horaires du samedi.')`,
         [id, tenantId],
       );
-      expect((await store.detailConversation(tenantId, id, ADMIN()))?.resume).toBe('Demande les horaires du samedi.');
+      expect((await store.detailConversation(tenantId, id, await store.porteeDe(tenantId, ADMIN())))?.resume).toBe('Demande les horaires du samedi.');
     });
 
     it('🔴 un collaborateur supprimé devient « ancien collaborateur », une cause reste une cause', async () => {
@@ -389,7 +389,7 @@ describe.skipIf(!url)('le journal des événements d’une conversation', () => 
       await store.setAssignee(tenantId, id, parti, { collaborateur: parti });
       await store.archiverConversation(tenantId, id, true, AUTO);
       await pool.query('delete from users where id = $1', [parti]);
-      const h = (await store.detailConversation(tenantId, id, ADMIN()))?.historique ?? [];
+      const h = (await store.detailConversation(tenantId, id, await store.porteeDe(tenantId, ADMIN())))?.historique ?? [];
       expect(h.map((e) => [e.type, e.acteur, e.cible])).toEqual([
         ['archivee', null, null],
         ['assignee', { ancien: true }, { ancien: true }],
@@ -401,7 +401,7 @@ describe.skipIf(!url)('le journal des événements d’une conversation', () => 
       const id = await idDe();
       await store.archiverConversation(tenantId, id, true, { collaborateur: 'apikey:itest' });
       expect(await journal(id)).toEqual([{ type: 'archivee', acteur_id: null, cible_id: null, cause: CAUSE_CLE_API }]);
-      const h = (await store.detailConversation(tenantId, id, ADMIN()))?.historique ?? [];
+      const h = (await store.detailConversation(tenantId, id, await store.porteeDe(tenantId, ADMIN())))?.historique ?? [];
       expect(h.map((e) => [e.acteur, e.cause])).toEqual([[null, CAUSE_CLE_API]]);
     });
 
@@ -416,7 +416,7 @@ describe.skipIf(!url)('le journal des événements d’une conversation', () => 
          values ($1, $2, 'assignee', $3, $3, 'état au déploiement')`,
         [tenantId, id, etranger],
       );
-      const h = (await store.detailConversation(tenantId, id, ADMIN()))?.historique ?? [];
+      const h = (await store.detailConversation(tenantId, id, await store.porteeDe(tenantId, ADMIN())))?.historique ?? [];
       expect(h.map((e) => [e.acteur, e.cible])).toEqual([[{ ancien: true }, { ancien: true }]]);
       expect(JSON.stringify(h)).not.toContain('Nom Étranger');
     });
@@ -426,7 +426,7 @@ describe.skipIf(!url)('le journal des événements d’une conversation', () => 
       const id = await idDe();
       await store.prendreSiLibre(tenantId, id, marie);
       await store.setAssignee(tenantId, id, jean, OPERATEUR());
-      const h = (await store.detailConversation(tenantId, id, ADMIN()))?.historique ?? [];
+      const h = (await store.detailConversation(tenantId, id, await store.porteeDe(tenantId, ADMIN())))?.historique ?? [];
       expect(h.map((e) => [e.cible, e.prise])).toEqual([[{ nom: 'Jean' }, false], [{ nom: 'Marie' }, true]]);
     });
 
@@ -434,14 +434,14 @@ describe.skipIf(!url)('le journal des événements d’une conversation', () => 
       await entrant('wamid.ev-63');
       const id = await idDe();
       const agent = (userId: string) => ({ userId, role: 'agent' });
-      expect(await store.detailConversation(tenantId, id, agent(jean))).not.toBeNull(); // pot commun
+      expect(await store.detailConversation(tenantId, id, await store.porteeDe(tenantId, agent(jean)))).not.toBeNull(); // pot commun
       await store.setAssignee(tenantId, id, marie, OPERATEUR());
-      expect(await store.detailConversation(tenantId, id, agent(marie))).not.toBeNull();
-      expect(await store.detailConversation(tenantId, id, agent(jean))).toBeNull();
+      expect(await store.detailConversation(tenantId, id, await store.porteeDe(tenantId, agent(marie)))).not.toBeNull();
+      expect(await store.detailConversation(tenantId, id, await store.porteeDe(tenantId, agent(jean)))).toBeNull();
       // Une identité qui n'est pas un uuid ne fait pas échouer la requête : elle ne voit que le pot commun.
-      expect(await store.detailConversation(tenantId, id, { userId: 'apikey:x', role: 'api' })).toBeNull();
-      expect(await store.detailConversation(tenantId, id, ADMIN())).not.toBeNull();
-      expect(await store.detailConversation(autreTenantId, id, ADMIN())).toBeNull();
+      expect(await store.detailConversation(tenantId, id, await store.porteeDe(tenantId, { userId: 'apikey:x', role: 'api' }))).toBeNull();
+      expect(await store.detailConversation(tenantId, id, await store.porteeDe(tenantId, ADMIN()))).not.toBeNull();
+      expect(await store.detailConversation(autreTenantId, id, await store.porteeDe(autreTenantId, ADMIN()))).toBeNull();
     });
   });
 

@@ -83,6 +83,13 @@ describe('apresAffectation : la conversation ouverte prend son nouvel état tout
     expect(apresAffectation(conv({ assignedToMe: true }), { assignee: 'u3', nom: 'Chloé' }).assignedToMe).toBe(false);
   });
 
+  it('🔴 la prise (« Je m’en occupe ») est à moi : la réponse reste ouverte à l’agent qui vient de la prendre (lot 4)', () => {
+    const apres = apresAffectation(conv({ peutPrendre: true, peutEcrire: true }), { assignee: 'u9', nom: 'Alice', groupe: null, moi: true });
+    expect(apres).toMatchObject({ assignedTo: 'u9', assignedToName: 'Alice', assignedToMe: true, peutPrendre: undefined, peutEcrire: undefined });
+    // Le drapeau ne fabrique pas « à moi » sur une désaffectation.
+    expect(apresAffectation(conv(), { assignee: null, nom: null, moi: true }).assignedToMe).toBe(false);
+  });
+
   it('le reste de la conversation ne bouge pas', () => {
     const avant = conv({ traitee: true });
     const apres = apresAffectation(avant, { assignee: 'u2', nom: 'Bob' });

@@ -1,6 +1,6 @@
 ---
 slug: reply-in-the-inbox
-traduit_de: 5ec6a5
+traduit_de: f4efb3
 ---
 # Reply to a customer in the Inbox
 
@@ -71,8 +71,8 @@ keeps it. A conversation can be assigned to a person and run by a scenario at th
 questions. Only managers and admins distribute conversations, unless an administrator opens reassigning to agents:
 an agent then hands their own to the members and groups of their groups. If your workspace allows it (a setting
 in Settings), an agent sees “I’ll take it” on a conversation nobody has, or one a group of theirs keeps, and can
-assign it to themselves. The members of a group answer the conversations it keeps; an agent outside the group sees
-them, with the group’s name in place of the reply box.
+assign it to themselves: the badge shows their name right away. The members of a group answer the conversations it
+keeps; an agent outside the group who sees them finds the group’s name in place of the reply box.
 
 ## The folders
 
@@ -91,8 +91,10 @@ them, with the group’s name in place of the reply box.
 - **Flagged**: those where a message insults the business, detected automatically, plus those you flagged
   yourself.
 - **Archived**: what you have filed away. Unlike “Done”, an archived conversation no longer appears in “All”.
-- **Assignment** (managers and admins): “Unassigned”, then, after a line, one line per group (“Group Support”, the
-  conversations it keeps) and one per team member.
+- **Assignment**: “Unassigned”, then, after a line, one line per group (“Group Support”, the conversations it keeps)
+  and one per team member. Each person only finds what they can see: on the Business and Enterprise plans, an
+  administrator sets what agents and managers see, in Settings > General (“Assignment and visibility”). An agent
+  who only sees their own finds only their name there.
 
 **What is in bold**: “To handle”, and the name of a team member or a group under “Assignment”, are in bold as long as they contain a
 conversation whose customer’s last message has not been opened yet. The bold goes away as soon as someone on the

@@ -268,7 +268,7 @@ export async function confierAuGroupe(tenantId: string, conversationId: string, 
  * l'affectataire dans la session, jamais dans une requête : il n'y a donc rien à lui passer. Rejette une
  * `ApiError` 409 quand un collègue l'a prise entre-temps.
  */
-export function prendreConversationPourMoi(tenantId: string, conversationId: string): Promise<{ conversationId: string; assignee: string }> {
+export function prendreConversationPourMoi(tenantId: string, conversationId: string): Promise<{ conversationId: string; assignee: string; assigneeNom?: string | null }> {
   return request(`/tenants/${tenantId}/conversations/${conversationId}/assignee/moi`, { method: 'POST' });
 }
 /**
@@ -466,6 +466,11 @@ export interface CompteursInbox {
   nonAffectees: number;
   /** `nonLues` : ses conversations au message entrant pas encore ouvert ; son nom passe en gras tant qu'il en reste. */
   parMembre: Array<{ userId: string; nom: string; n: number; nonLues: number }>;
+  /**
+   * L'acteur voit-il le pot commun (lot 4) ? Absent : une API d'avant la visibilité, qui rend les compteurs de tout
+   * l'espace ; l'écran garde alors la règle d'avant (la section Affectation à l'encadrement seul).
+   */
+  voitNonAffectees?: boolean;
   /** Les conversations que chaque groupe garde (lot 3 des groupes). Vide sans groupe, ou d'une API d'avant. */
   parGroupe: Array<{ groupeId: string; nom: string; n: number; nonLues: number }>;
 }
@@ -480,6 +485,7 @@ export async function countConversationsParDossier(tenantId: string): Promise<Co
   return {
     tout: n(r?.tout), aTraiter: n(r?.aTraiter), aTraiterNonLues: n(r?.aTraiterNonLues), urgentes: n(r?.urgentes), signalees: n(r?.signalees),
     archivees: n(r?.archivees), traitees: n(r?.traitees), nonAffectees: n(r?.nonAffectees),
+    ...(typeof r?.voitNonAffectees === 'boolean' ? { voitNonAffectees: r.voitNonAffectees } : {}),
     // Vérifié et non casté : ce tableau vient du réseau, et l'écran fait `.map` dessus pendant le rendu.
     parMembre: Array.isArray(r?.parMembre) ? r.parMembre.map((m) => ({ ...m, nonLues: n((m as { nonLues?: unknown }).nonLues) })) : [],
     parGroupe: Array.isArray(r?.parGroupe) ? r.parGroupe.flatMap((g) => {

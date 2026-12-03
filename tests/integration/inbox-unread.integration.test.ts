@@ -4,15 +4,15 @@ import { Pool } from 'pg';
 import { pgSsl } from '../../src/db/ssl';
 import { PgInboxStore } from '../../src/inbox/store.pg';
 import { PgWorkflowRunStore } from '../../src/workflow/run-store.pg';
-import { voitTout, type ActeurConversation } from '../../src/inbox/assignment';
+import type { ActeurConversation } from '../../src/inbox/assignment';
 
 /**
- * L'ANCIENNE règle des compteurs et du panneau Détail (`visibiliteSql`), gardée jusqu'au lot 4 des groupes qui la remplace
- * par la visibilité réglée par l'espace : l'encadrement voit tout, un agent le pot commun et les siennes. C'était aussi
- * celle de `peutEcrire` avant les groupes, que ce test confrontait au SQL.
+ * Ce qui CONCERNE un acteur sans groupe, avec les règles par défaut de l'espace (`ecritureSql`, lot 4 des groupes) :
+ * l'encadrement voit tout, un agent le pot commun et les siennes. C'est la règle d'avant les groupes, que les réglages par
+ * défaut reproduisent ; la visibilité réglée a sa propre table de cas (`inbox-visibilite.integration.test.ts`).
  */
 const ancienneVisibilite = (a: ActeurConversation, assignee: string | null): boolean =>
-  voitTout(a) || assignee === null || (a.userId !== null && assignee === a.userId);
+  a.role === 'admin' || a.role === 'manager' || assignee === null || (a.userId !== null && assignee === a.userId);
 
 const url = process.env.DATABASE_URL ?? '';
 
@@ -59,7 +59,7 @@ describe.skipIf(!url)('PgInboxStore : conversations non lues (Supabase)', () => 
 
   it('un message ENTRANT sur un fil jamais ouvert -> non lu', async () => {
     await conversationAvec('33600000001', 'in');
-    expect(await store.countUnread(tenantId, ADMIN)).toBe(1);
+    expect(await store.countUnread(tenantId, await store.porteeDe(tenantId, ADMIN))).toBe(1);
     const liste = await store.listConversations(tenantId);
     expect(liste.find((c) => c.waId === '33600000001')?.unread).toBe(true);
   });
@@ -67,7 +67,7 @@ describe.skipIf(!url)('PgInboxStore : conversations non lues (Supabase)', () => 
   it('nos propres envois ne rendent PAS un fil non lu (sinon toute campagne allumerait le compteur)', async () => {
     await conversationAvec('33600000002', 'out');
     // Toujours 1 : seule la conversation entrante du test précédent compte.
-    expect(await store.countUnread(tenantId, ADMIN)).toBe(1);
+    expect(await store.countUnread(tenantId, await store.porteeDe(tenantId, ADMIN))).toBe(1);
     const liste = await store.listConversations(tenantId);
     expect(liste.find((c) => c.waId === '33600000002')?.unread).toBe(false);
   });
@@ -77,7 +77,7 @@ describe.skipIf(!url)('PgInboxStore : conversations non lues (Supabase)', () => 
       `select id from conversations where tenant_id = $1 and wa_id = '33600000001'`, [tenantId],
     )).rows[0]!.id;
     await store.markConversationRead(tenantId, conv);
-    expect(await store.countUnread(tenantId, ADMIN)).toBe(0);
+    expect(await store.countUnread(tenantId, await store.porteeDe(tenantId, ADMIN))).toBe(0);
   });
 
   it('un NOUVEAU message entrant après lecture rallume le compteur', async () => {
@@ -88,7 +88,7 @@ describe.skipIf(!url)('PgInboxStore : conversations non lues (Supabase)', () => 
       `insert into conversation_messages (conversation_id, direction, type, body) values ($1, 'in', 'text', 'encore')`,
       [conv],
     );
-    expect(await store.countUnread(tenantId, ADMIN)).toBe(1);
+    expect(await store.countUnread(tenantId, await store.porteeDe(tenantId, ADMIN))).toBe(1);
   });
 
   it('marquer lu depuis un AUTRE tenant ne touche rien (isolation)', async () => {
@@ -98,7 +98,7 @@ describe.skipIf(!url)('PgInboxStore : conversations non lues (Supabase)', () => 
         `select id from conversations where tenant_id = $1 and wa_id = '33600000001'`, [tenantId],
       )).rows[0]!.id;
       await store.markConversationRead(autre, conv);
-      expect(await store.countUnread(tenantId, ADMIN)).toBe(1); // toujours non lu : le tenant ne correspondait pas
+      expect(await store.countUnread(tenantId, await store.porteeDe(tenantId, ADMIN))).toBe(1); // toujours non lu : le tenant ne correspondait pas
     } finally {
       await pool.query('delete from tenants where id = $1', [autre]);
     }
@@ -111,8 +111,8 @@ describe.skipIf(!url)('PgInboxStore : conversations non lues (Supabase)', () => 
         `insert into conversations (tenant_id, wa_id) values ($1, '33699999999') returning id`, [autre],
       )).rows[0]!.id;
       await pool.query(`insert into conversation_messages (conversation_id, direction, type, body) values ($1, 'in', 'text', 'chez le voisin')`, [conv]);
-      expect(await store.countUnread(tenantId, ADMIN)).toBe(1); // inchangé
-      expect(await store.countUnread(autre, ADMIN)).toBe(1);
+      expect(await store.countUnread(tenantId, await store.porteeDe(tenantId, ADMIN))).toBe(1); // inchangé
+      expect(await store.countUnread(autre, await store.porteeDe(autre, ADMIN))).toBe(1);
     } finally {
       await pool.query('delete from tenants where id = $1', [autre]);
     }
@@ -164,19 +164,19 @@ describe.skipIf(!url)('PgInboxStore : conversations non lues (Supabase)', () => 
 
     it('🔴 un AGENT ne voit que le pot commun et ce qui lui revient', async () => {
       // Deux sur trois pour Anne : la non affectée et la sienne. Celle de Bruno ne l'allume pas.
-      expect(await store.countUnread(espace, { userId: anne, role: 'agent' })).toBe(2);
-      expect(await store.countUnread(espace, { userId: bruno, role: 'agent' })).toBe(2);
+      expect(await store.countUnread(espace, await store.porteeDe(espace, { userId: anne, role: 'agent' }))).toBe(2);
+      expect(await store.countUnread(espace, await store.porteeDe(espace, { userId: bruno, role: 'agent' }))).toBe(2);
     });
 
     it('🔴 un MANAGER et un ADMIN voient tout', async () => {
-      expect(await store.countUnread(espace, { userId: cheffe, role: 'manager' })).toBe(3);
-      expect(await store.countUnread(espace, { userId: null, role: 'admin' })).toBe(3);
+      expect(await store.countUnread(espace, await store.porteeDe(espace, { userId: cheffe, role: 'manager' }))).toBe(3);
+      expect(await store.countUnread(espace, await store.porteeDe(espace, { userId: null, role: 'admin' }))).toBe(3);
     });
 
     it('🔴 l’OBSERVATION depuis /ops (un admin dont l’identifiant n’est PAS un uuid) voit tout, sans planter', async () => {
       // `observerTenant` signe une session `userId: 'ops-observation'` : avant le correctif, la requête
       // convertissait cet identifiant en uuid même pour un acteur qui voit tout, et rendait 22P02 (500 à l'écran).
-      expect(await store.countUnread(espace, { userId: 'ops-observation', role: 'admin' })).toBe(3);
+      expect(await store.countUnread(espace, await store.porteeDe(espace, { userId: 'ops-observation', role: 'admin' }))).toBe(3);
     });
 
     it('⚠️ une conversation NON AFFECTÉE allume la pastille de TOUT LE MONDE', async () => {
@@ -192,7 +192,7 @@ describe.skipIf(!url)('PgInboxStore : conversations non lues (Supabase)', () => 
         await pool.query(
           `insert into conversation_messages (conversation_id, direction, type, body) values ($1, 'in', 'text', 'x')`, [conv],
         );
-        expect(await store.countUnread(seule, { userId: 'e1f0c0de-0000-4000-8000-000000000001', role: 'agent' })).toBe(1);
+        expect(await store.countUnread(seule, await store.porteeDe(seule, { userId: 'e1f0c0de-0000-4000-8000-000000000001', role: 'agent' }))).toBe(1);
       } finally {
         await pool.query('delete from tenants where id = $1', [seule]);
       }
@@ -251,7 +251,7 @@ describe.skipIf(!url)('PgInboxStore : conversations non lues (Supabase)', () => 
         { userId: null, role: 'admin' },
       ]) {
         const attendu = lignes.filter((l) => ancienneVisibilite(acteur, l.assigned_to)).length;
-        expect(await store.countUnread(espace, acteur), `${acteur.role} ${acteur.userId ?? '-'}`).toBe(attendu);
+        expect(await store.countUnread(espace, await store.porteeDe(espace, acteur)), `${acteur.role} ${acteur.userId ?? '-'}`).toBe(attendu);
       }
     });
   });

@@ -1,18 +1,29 @@
 # todo.md : backlog
 
+## 🟡 Groupes de l'Inbox, lot 4 (visibilité par rôle) : ce qui reste de la relecture (2026-12-03, rouge corrigé)
+
+Le rouge (un identifiant de conversation sans tirets ou entre accolades contournait l'étape de visibilité) et quatre
+jaunes sont corrigés dans le lot. Restent :
+- **L'écran de conformité** (`GET .../refus-possibles`, `src/http/contacts.ts`) montre aux managers le texte des messages
+  entrants récents de tout l'espace, même à un manager réglé sur « celles de ses groupes ». Ce n'est pas une route de
+  conversation et la spec ne le tranche pas : le filtrer par la visibilité, ou le réserver aux admins. À décider avec
+  Julien avant qu'un espace ne restreigne ses managers.
+- **Une conversation ouverte qui devient invisible** (réaffectée hors de ce que l'acteur voit) reste affichée avec ses
+  messages déjà chargés, et le fil relu toutes les 4 s rend un 404 sous un bandeau d'erreur générique. Rien de nouveau
+  ne fuit ; la fermer avec une phrase qui le dit serait plus juste.
+
 ## 🟡 Groupes de l'Inbox, lot 3 : ce qui reste de la relecture (2026-12-02, aucun rouge ouvert)
 
 Les autres jaunes sont corrigés dans le lot. Restent :
-- **La portée de l'acteur sans cache** (`PgInboxStore.porteeDe`) : une requête de plus par liste, par écriture et par carte
-  HubSpot pour chaque non-admin. Le plan prévoyait 5 s par acteur : à poser avec le lot 4 (visibilité), qui la lit sur
-  chaque route de lecture et décidera de son invalidation.
 - **Une course étroite sur `PATCH .../assignee`** : le droit se juge sur une lecture faite hors de l'écriture ; un agent
   autorisé à réaffecter peut écraser une réaffectation faite au même instant par un manager. Correctif : une écriture
   conditionnelle sur la cible lue (`where assigned_to is not distinct from $ancien and assigned_group is not distinct from
   $ancienGroupe`), 409 sinon.
 - **La carte HubSpot juge le rôle ENREGISTRÉ, pas le rôle effectif** (`personneDe`, `src/http/hubspot-conversation.ts`) :
   en Pro, un membre enregistré `agent` y est jugé agent alors que la console le tient pour admin. Antérieur au lot ; la
-  carte ne connaît que les fonctions de l'offre (`deps.fonctions`), pas son nom (`roleEffectif` le demande).
+  carte ne connaît que les fonctions de l'offre (`deps.fonctions`), pas son nom (`roleEffectif` le demande). Le lot 4
+  l'élargit : la visibilité y suit aussi le rôle enregistré, donc un « agent » d'un espace repassé en Pro qui garde en
+  base des règles restreintes se voit refuser une réponse depuis HubSpot.
 - **Un bloc qui vise un groupe dans un espace repassé en Pro** garde son groupe : le scénario continue d'y envoyer (sans
   candidat en Pro, le groupe garde la conversation), alors que la console ferme les groupes. À trancher avec Julien si
   le cas se présente.

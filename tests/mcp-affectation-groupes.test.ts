@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { OUTILS, type DepsMcp, type PersonneMcp } from '../src/mcp/outils';
 import type { ConversationSummary, ListConversationsOptions } from '../src/inbox/store.pg';
 import { DROITS } from '../src/offres/offres';
+import { REGLES_PAR_DEFAUT, type ReglesAffectation } from '../src/inbox/assignment';
 
 /**
  * LES OUTILS DE CLAUDE ET LES GROUPES DE L'INBOX (plan `docs/superpowers/plans/2026-12-02-groupes-affectation.md`, lot 3,
@@ -24,7 +25,7 @@ function monter(o: { offre?: 'pro' | 'business'; envoi?: Envoi; groupeDeLaConver
   const appels: unknown[][] = [];
   const listes: ListConversationsOptions[] = [];
   const traces: unknown[][] = [];
-  const regles = { agentsPeuventReaffecter: false, managersHorsGroupes: true };
+  const regles: ReglesAffectation = { ...REGLES_PAR_DEFAUT };
   const offre = o.offre ?? 'business';
   const deps = {
     offres: { offreDe: async () => ({ offre, droits: DROITS[offre], retourEnBaseLe: null }) },
@@ -59,8 +60,8 @@ function monter(o: { offre?: 'pro' | 'business'; envoi?: Envoi; groupeDeLaConver
     compte: {
       equipe: {
         groupes: {
-          reglesDeReaffectation: async () => ({ ...regles }),
-          poserReglesDeReaffectation: async (t: string, patch: Partial<typeof regles>) => {
+          reglesAffectation: async () => ({ ...regles }),
+          poserReglesAffectation: async (t: string, patch: Partial<ReglesAffectation>) => {
             appels.push(['poserRegles', t, patch]);
             Object.assign(regles, patch);
             return { ...regles };
@@ -141,6 +142,7 @@ describe('les deux règles de réaffectation dans les réglages de l’Inbox', (
   it('get_inbox_settings les rend avec les autres réglages', async () => {
     expect(await appeler(monter().deps, 'get_inbox_settings', {})).toEqual({
       agents_can_take: false, handback_seconds: null, agents_can_reassign: false, managers_outside_groups: true,
+      agents_see: 'company', agents_see_unassigned: true, managers_see: 'company', managers_see_unassigned: true,
     });
   });
 
@@ -148,6 +150,7 @@ describe('les deux règles de réaffectation dans les réglages de l’Inbox', (
     const { deps, appels } = monter();
     expect(await appeler(deps, 'update_inbox_settings', { agents_can_reassign: true })).toEqual({
       agents_can_take: false, handback_seconds: null, agents_can_reassign: true, managers_outside_groups: true,
+      agents_see: 'company', agents_see_unassigned: true, managers_see: 'company', managers_see_unassigned: true,
     });
     expect(appels).toEqual([['poserRegles', T, { agentsPeuventReaffecter: true }]]);
   });
@@ -156,8 +159,7 @@ describe('les deux règles de réaffectation dans les réglages de l’Inbox', (
     const { deps, traces } = monter();
     await appeler(deps, 'update_inbox_settings', { managers_outside_groups: false });
     expect(traces).toEqual([[T, { userId: MEMBRE, email: null }, 'settings.regles_affectation', { kind: 'tenant', id: T }, {
-      avant: { agentsPeuventReaffecter: false, managersHorsGroupes: true },
-      apres: { agentsPeuventReaffecter: false, managersHorsGroupes: false }, via: 'mcp',
+      avant: REGLES_PAR_DEFAUT, apres: { ...REGLES_PAR_DEFAUT, managersHorsGroupes: false }, via: 'mcp',
     }]]);
     await appeler(deps, 'update_inbox_settings', { managers_outside_groups: false });
     expect(traces).toHaveLength(1);
@@ -175,5 +177,22 @@ describe('les deux règles de réaffectation dans les réglages de l’Inbox', (
 
   it('une règle qui n’est pas un booléen est refusée', async () => {
     await expect(appeler(monter().deps, 'update_inbox_settings', { agents_can_reassign: 'oui' })).rejects.toMatchObject({ code: 'invalid_args' });
+  });
+});
+
+describe('la visibilité réglée depuis Claude (lot 4)', () => {
+  it('🔴 les vues se donnent en anglais et se posent traduites ; rendues telles qu’on les a données', async () => {
+    const { deps, appels } = monter();
+    const r = await appeler(deps, 'update_inbox_settings', { agents_see: 'own', agents_see_unassigned: false, managers_see: 'groups' });
+    expect(appels).toEqual([['poserRegles', T, { visibiliteAgents: 'siennes', visibiliteAgentsNonAffectees: false, visibiliteManagers: 'groupes' }]]);
+    expect(r).toMatchObject({ agents_see: 'own', agents_see_unassigned: false, managers_see: 'groups', managers_see_unassigned: true });
+  });
+
+  it('une vue hors de sa liste est refusée ; en Pro, la vue est refusée par l’offre avant toute écriture', async () => {
+    await expect(appeler(monter().deps, 'update_inbox_settings', { agents_see: 'everything' })).rejects.toMatchObject({ code: 'invalid_args' });
+    await expect(appeler(monter().deps, 'update_inbox_settings', { managers_see: 'own' })).rejects.toMatchObject({ code: 'invalid_args' });
+    const pro = monter({ offre: 'pro' });
+    await expect(appeler(pro.deps, 'update_inbox_settings', { agents_see: 'own' })).rejects.toMatchObject({ code: 'plan_required' });
+    expect(pro.appels).toEqual([]);
   });
 });

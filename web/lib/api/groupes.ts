@@ -78,21 +78,46 @@ export function retirerMembreGroupe(tenantId: string, groupeId: string, userId: 
 }
 
 /** Les deux règles de réaffectation (lot 3, Paramètres > Général) : admins seulement, Business et Entreprise. */
-export interface ReglesDeReaffectation {
+/** Ce que voit un agent (lot 4) : les siennes, + celles de ses groupes, + celles de ses collègues de groupe, ou tout. */
+export type VisibiliteAgents = 'siennes' | 'groupes' | 'collegues' | 'entreprise';
+/** Ce que voit un manager : celles de ses groupes, affectées ou non, ou toute l’entreprise. */
+export type VisibiliteManagers = 'groupes' | 'entreprise';
+export const VISIBILITES_AGENTS: readonly VisibiliteAgents[] = ['siennes', 'groupes', 'collegues', 'entreprise'];
+export const VISIBILITES_MANAGERS: readonly VisibiliteManagers[] = ['groupes', 'entreprise'];
+
+/** Les six règles de l’espace (`src/inbox/assignment.ts`, `ReglesAffectation`), réglées par un admin dans Paramètres > Général. */
+export interface ReglesAffectation {
   agentsPeuventReaffecter: boolean;
   managersHorsGroupes: boolean;
+  /**
+   * Les quatre réglages de visibilité, ABSENTS d’une API d’avant le lot 4 (la console part au push, l’API à son
+   * déploiement) : l’écran n’en montre alors pas les choix, plutôt qu’un réglage que le serveur refuserait.
+   */
+  visibiliteAgents?: VisibiliteAgents;
+  visibiliteAgentsNonAffectees?: boolean;
+  visibiliteManagers?: VisibiliteManagers;
+  visibiliteManagersNonAffectees?: boolean;
 }
 
-function lireRegles(v: unknown): ReglesDeReaffectation {
-  const o = (v ?? {}) as { agentsPeuventReaffecter?: unknown; managersHorsGroupes?: unknown };
+function lireRegles(v: unknown): ReglesAffectation {
+  const o = (v ?? {}) as Record<string, unknown>;
   // Les défauts du serveur pour une réponse illisible : le comportement d’avant les groupes.
-  return { agentsPeuventReaffecter: o.agentsPeuventReaffecter === true, managersHorsGroupes: o.managersHorsGroupes !== false };
+  const regles: ReglesAffectation = { agentsPeuventReaffecter: o.agentsPeuventReaffecter === true, managersHorsGroupes: o.managersHorsGroupes !== false };
+  const agents = VISIBILITES_AGENTS.find((x) => x === o.visibiliteAgents);
+  const managers = VISIBILITES_MANAGERS.find((x) => x === o.visibiliteManagers);
+  // Les quatre ensemble ou aucun : une moitié de visibilité ne se règle pas.
+  if (agents === undefined || managers === undefined) return regles;
+  return {
+    ...regles,
+    visibiliteAgents: agents, visibiliteAgentsNonAffectees: o.visibiliteAgentsNonAffectees !== false,
+    visibiliteManagers: managers, visibiliteManagersNonAffectees: o.visibiliteManagersNonAffectees !== false,
+  };
 }
 
-export async function lireReglesAffectation(tenantId: string): Promise<ReglesDeReaffectation> {
+export async function lireReglesAffectation(tenantId: string): Promise<ReglesAffectation> {
   return lireRegles(await request<unknown>(`/tenants/${tenantId}/regles-affectation`));
 }
 
-export async function poserReglesAffectation(tenantId: string, patch: Partial<ReglesDeReaffectation>): Promise<ReglesDeReaffectation> {
+export async function poserReglesAffectation(tenantId: string, patch: Partial<ReglesAffectation>): Promise<ReglesAffectation> {
   return lireRegles(await request<unknown>(`/tenants/${tenantId}/regles-affectation`, { method: 'PATCH', body: JSON.stringify(patch) }));
 }

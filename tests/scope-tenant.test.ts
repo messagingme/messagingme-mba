@@ -314,14 +314,22 @@ describe('🔴 sur le serveur construit : chaque route :tenantId refuse une sess
     // Lot 6 : l'étape d'offre d'un module gardé se pose JUSTE APRÈS l'étape d'espace, par le même poseur, et nulle part
     // ailleurs. L'isolation reste donc décidée avant l'offre, et l'offre jamais lue pour un espace étranger.
     const estEtapeOffre = (f: unknown): boolean => typeof f === 'function' && f.name === 'etapeOffreDuModule';
+    // Lot 4 des groupes : l'étape de visibilité de l'Inbox (« invisible = inconnue ») se pose en DERNIER, après l'espace et
+    // l'offre, sur les seules routes de l'Inbox qui prennent une conversation : elle lit une conversation d'un espace déjà
+    // vérifié, et jamais pour une offre qui refuse.
+    const estEtapeVisibilite = (f: unknown): boolean => typeof f === 'function' && f.name === 'etapeVisibilite';
     const fautes: string[] = [];
     for (const r of s.routes) {
-      const chaine = enChaine(r.options.preHandler);
+      const toute = enChaine(r.options.preHandler);
+      const visibilites = toute.filter(estEtapeVisibilite).length;
+      const visibiliteJuste = visibilites === 0
+        || (visibilites === 1 && estEtapeVisibilite(toute.at(-1)) && r.module === 'inbox' && r.chemin.includes(':conversationId'));
+      const chaine = visibilites === 1 && estEtapeVisibilite(toute.at(-1)) ? toute.slice(0, -1) : toute;
       const n = chaine.filter((f) => f === etapeEspace).length;
       const offres = chaine.filter(estEtapeOffre).length;
       const attendue = r.acces === 'tenant' && porteUnEspace(r);
       const enDernier = chaine.at(-1) === etapeEspace || (chaine.at(-2) === etapeEspace && estEtapeOffre(chaine.at(-1)) && offres === 1);
-      const juste = attendue ? n === 1 && enDernier && chaine.length >= 2 : n === 0 && offres === 0;
+      const juste = visibiliteJuste && (attendue ? n === 1 && enDernier && chaine.length >= 2 : n === 0 && offres === 0);
       if (!juste) fautes.push(`${r.module} (${r.acces}) ${r.methode} ${r.chemin} : ${chaine.length} maillon(s), étape x${n}`);
     }
     expect(fautes, `chaînes fautives : ${fautes.join(' ; ')}`).toEqual([]);

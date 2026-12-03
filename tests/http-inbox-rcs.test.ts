@@ -9,6 +9,7 @@ import { inboxDepInerte, inboxInerte } from './routes-inertes';
 import { filiereApiSeule, aucunPremierMessage } from './gardes';
 
 const SECRET = 'test-secret';
+const CONV = '44444444-4444-4444-8444-444444444444';
 let token = '';
 beforeAll(async () => {
   token = await signSession({ userId: 'u1', tenantId: 't1', role: 'admin' }, SECRET);
@@ -29,7 +30,7 @@ function app(over: Partial<Omit<InboxRouteDeps, 'inbox'>> & { inbox?: Partial<In
     inbox: {
       ...inboxDepInerte,
       listConversations: async () => [],
-      getConversationContext: async (id) => (id === 'c1' ? { waId: '33611', windowOpen, lastInboundAt: null } : null),
+      getConversationContext: async (id) => (id === CONV ? { waId: '33611', windowOpen, lastInboundAt: null } : null),
       recordOutbound: async (_id, body, _msg, origine, type, _cat, _name, sender, canal) => {
         journal.push({ body, type, canal, sender: sender ?? null, origine });
       },
@@ -52,7 +53,7 @@ function app(over: Partial<Omit<InboxRouteDeps, 'inbox'>> & { inbox?: Partial<In
 }
 
 const envoi = (payload: Record<string, unknown> = { rcsMessageId: 'lib-1' }) =>
-  ({ method: 'POST' as const, url: '/tenants/t1/conversations/c1/send-rcs', ...auth(), payload });
+  ({ method: 'POST' as const, url: `/tenants/t1/conversations/${CONV}/send-rcs`, ...auth(), payload });
 
 describe('Envoyer un RCS depuis l inbox', () => {
   /**
@@ -168,7 +169,7 @@ describe('Envoyer un RCS depuis l inbox', () => {
     const { a, journal } = app({ inbox: { getAssignee: async () => 'u-affecte', cibleDe: async () => ({ assignedTo: 'u-affecte', assignedGroup: null }), setAssignee: async () => true } });
     const r = await a.inject({
       method: 'POST',
-      url: '/tenants/t1/conversations/c1/send-rcs',
+      url: `/tenants/t1/conversations/${CONV}/send-rcs`,
       headers: { 'content-type': 'application/json', authorization: `Bearer ${jetonAgent}` },
       payload: { rcsMessageId: 'lib-1' },
     });
@@ -187,7 +188,7 @@ describe('Envoyer un RCS depuis l inbox', () => {
  * que le template dit deja quel champ l'alimente.
  */
 describe('Variables d un template resolues pour la conversation', () => {
-  const url = '/tenants/t1/conversations/c1/template-params?name=rdv&language=fr&count=2';
+  const url = `/tenants/t1/conversations/${CONV}/template-params?name=rdv&language=fr&count=2`;
 
   it('rend les valeurs DEJA remplies, et le libelle du champ qui les alimente', async () => {
     const { a } = app({
@@ -205,8 +206,8 @@ describe('Variables d un template resolues pour la conversation', () => {
 
   it('refuse une demande mal formee, et une conversation d un autre workspace', async () => {
     const { a } = app();
-    expect((await a.inject({ method: 'GET', url: '/tenants/t1/conversations/c1/template-params?count=2', ...auth() })).statusCode).toBe(400);
-    expect((await a.inject({ method: 'GET', url: '/tenants/t1/conversations/c1/template-params?name=rdv&language=fr&count=99', ...auth() })).statusCode).toBe(400);
+    expect((await a.inject({ method: 'GET', url: `/tenants/t1/conversations/${CONV}/template-params?count=2`, ...auth() })).statusCode).toBe(400);
+    expect((await a.inject({ method: 'GET', url: `/tenants/t1/conversations/${CONV}/template-params?name=rdv&language=fr&count=99`, ...auth() })).statusCode).toBe(400);
     expect((await a.inject({ method: 'GET', url: '/tenants/t1/conversations/inconnue/template-params?name=rdv&language=fr&count=1', ...auth() })).statusCode).toBe(404);
     await a.close();
   });

@@ -237,8 +237,8 @@ Les outils marqués « connexion OAuth requise » agissent au nom d’une person
 | update_conversation | mcp:write | Archiver, signaler, marquer urgente, traitée ou lue une conversation, comme ses boutons. |
 | transcribe_message | mcp:write connexion OAuth requise | Transcrire le vocal d’un message, et le traduire si besoin ; payé sur le crédit IA, une seule fois. |
 | get_message_media | mcp:read | Voir la photo qu’un contact a envoyée ; un autre fichier s’ouvre dans la console. |
-| get_inbox_settings | mcp:read | Qui peut prendre une conversation du pot commun, le délai avant que l’automatique reprenne la main, et qui peut réaffecter. |
-| update_inbox_settings | mcp:write connexion OAuth requise | Régler qui peut prendre une conversation, le délai de reprise et qui peut réaffecter ; seul ce qui est donné change. |
+| get_inbox_settings | mcp:read | Qui peut prendre une conversation du pot commun, le délai avant que l’automatique reprenne la main, qui peut réaffecter, et ce que voit chaque rôle. |
+| update_inbox_settings | mcp:write connexion OAuth requise | Régler qui peut prendre une conversation, le délai de reprise, qui peut réaffecter et ce que voit chaque rôle ; seul ce qui est donné change. |
 | erase_conversation_messages | mcp:write connexion OAuth requise | Préparer l’effacement des messages d’une conversation ; rien ne part avant le clic d’un admin, et rien ne les rattrape. |
 | get_conversation_insights | mcp:read | Ce que l’analyse a compris des conversations : sentiment, intentions, résolution, sujets, et la satisfaction et l’urgence par maille. |
 

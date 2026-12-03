@@ -12,6 +12,7 @@ import { MediaExpire, MIMES_AFFICHABLES, typeNu } from '../inbox/media-entrant';
 import { signatureImage } from '../agent/setup/piece-jointe';
 import { MediaTropGros } from '../meta/media';
 import { corpsRefusFonction } from '../offres/refus';
+import type { ReglesAffectation, VisibiliteAgents, VisibiliteManagers } from '../inbox/assignment';
 import { journaliser } from '../lib/journal';
 import type { V1ConversationsRouteDeps } from '../http/v1-conversations';
 import { adresseEcran, ECRANS, LISTES } from './ecran';
@@ -54,6 +55,51 @@ export const TAILLE_MAX_IMAGE_MCP = 750_000;
 const lecture = (title: string): AnnotationsMcp => ({ title, readOnlyHint: true, openWorldHint: false });
 const CONVERSATION = { type: 'string' as const, minLength: 1, maxLength: 100, description: 'The conversation id (list_conversations).' };
 const INCONNUE = 'conversation inconnue dans cet espace';
+
+/**
+ * LES RÈGLES DES GROUPES POUR CLAUDE (lots 3 et 4) : les six règles de l'espace sous des noms anglais, et leurs valeurs de
+ * visibilité traduites dans les deux sens. Une valeur inconnue est refusée par le schéma de l'outil (`enum`) ; celle-ci
+ * ne la voit donc jamais.
+ */
+const VUE_AGENTS: Record<string, VisibiliteAgents> = { own: 'siennes', groups: 'groupes', colleagues: 'collegues', company: 'entreprise' };
+const VUE_MANAGERS: Record<string, VisibiliteManagers> = { groups: 'groupes', company: 'entreprise' };
+const CLES_DES_REGLES = ['agentsPeuventReaffecter', 'managersHorsGroupes', 'visibiliteAgents', 'visibiliteAgentsNonAffectees',
+  'visibiliteManagers', 'visibiliteManagersNonAffectees'] as const satisfies ReadonlyArray<keyof ReglesAffectation>;
+const enAnglais = (table: Record<string, string>, v: string): string => Object.entries(table).find(([, x]) => x === v)?.[0] ?? v;
+
+function reglesPourClaude(r: ReglesAffectation) {
+  return {
+    agents_can_reassign: r.agentsPeuventReaffecter, managers_outside_groups: r.managersHorsGroupes,
+    agents_see: enAnglais(VUE_AGENTS, r.visibiliteAgents), agents_see_unassigned: r.visibiliteAgentsNonAffectees,
+    managers_see: enAnglais(VUE_MANAGERS, r.visibiliteManagers), managers_see_unassigned: r.visibiliteManagersNonAffectees,
+  };
+}
+
+/** Les règles données à `update_inbox_settings`, traduites ; une valeur de visibilité hors de sa liste est refusée. */
+function reglesDeClaude(args: Record<string, unknown>): Partial<ReglesAffectation> {
+  const vue = <T>(cle: string, table: Record<string, T>): T | undefined => {
+    const v = args[cle];
+    if (v === undefined) return undefined;
+    if (typeof v !== 'string' || !Object.hasOwn(table, v)) {
+      throw new RefusOutil(`${cle} : ${Object.keys(table).join(', ')}`, 'invalid_args');
+    }
+    return table[v];
+  };
+  const patch: Partial<ReglesAffectation> = {};
+  const reaffecter = booleen(args, 'agents_can_reassign');
+  const horsGroupes = booleen(args, 'managers_outside_groups');
+  const agents = vue('agents_see', VUE_AGENTS);
+  const agentsPot = booleen(args, 'agents_see_unassigned');
+  const managers = vue('managers_see', VUE_MANAGERS);
+  const managersPot = booleen(args, 'managers_see_unassigned');
+  if (reaffecter !== undefined) patch.agentsPeuventReaffecter = reaffecter;
+  if (horsGroupes !== undefined) patch.managersHorsGroupes = horsGroupes;
+  if (agents !== undefined) patch.visibiliteAgents = agents;
+  if (agentsPot !== undefined) patch.visibiliteAgentsNonAffectees = agentsPot;
+  if (managers !== undefined) patch.visibiliteManagers = managers;
+  if (managersPot !== undefined) patch.visibiliteManagersNonAffectees = managersPot;
+  return patch;
+}
 
 export const OUTILS_INBOX: OutilMcp[] = [
   {
@@ -249,16 +295,16 @@ export const OUTILS_INBOX: OutilMcp[] = [
       + 'Meta\'s agent stay silent after a person takes over; 0: never automatically, null: the server default). The '
       + 'delay is shown in the console with the settings of Meta\'s agent (Business and Enterprise), not in a Pro workspace. '
       + 'With groups (Business and Enterprise): agents_can_reassign (an agent can hand a conversation assigned to them to '
-      + 'the members and groups of their groups, or to anyone when in no group) and managers_outside_groups (a manager can '
-      + 'assign outside their groups). In Pro every member is an admin: they change nothing.',
+      + 'the members and groups of their groups, or to anyone when in no group), managers_outside_groups (a manager can '
+      + 'assign outside their groups), and what each role sees in the Inbox: agents_see (own: theirs; groups: theirs and '
+      + 'their groups\'; colleagues: also their group colleagues\'; company: all) with agents_see_unassigned, managers_see '
+      + '(groups: their groups and their colleagues\'; company: all) with managers_see_unassigned. Admins see everything. '
+      + 'In Pro every member is an admin: they change nothing.',
     annotations: lecture('Read the inbox settings'),
     entree: { type: 'object', properties: {}, additionalProperties: false },
     async executer(deps, tenantId) {
-      const [r, regles] = await Promise.all([deps.reglagesInbox.get(tenantId), deps.compte.equipe.groupes.reglesDeReaffectation(tenantId)]);
-      return {
-        agents_can_take: r.agentsPeuventPrendre, handback_seconds: r.controlHandbackSeconds,
-        agents_can_reassign: regles.agentsPeuventReaffecter, managers_outside_groups: regles.managersHorsGroupes,
-      };
+      const [r, regles] = await Promise.all([deps.reglagesInbox.get(tenantId), deps.compte.equipe.groupes.reglesAffectation(tenantId)]);
+      return { agents_can_take: r.agentsPeuventPrendre, handback_seconds: r.controlHandbackSeconds, ...reglesPourClaude(regles) };
     },
   },
   {
@@ -266,8 +312,9 @@ export const OUTILS_INBOX: OutilMcp[] = [
     fonction: 'inbox',
     description: 'Sets who can take a conversation from the shared pool (agents_can_take) and the handback delay '
       + '(handback_seconds: 0 to 604800, 0 for never automatically, null for the server default), as the settings screens '
-      + 'do; and, with groups (Business and Enterprise only, refused in Pro), agents_can_reassign and '
-      + 'managers_outside_groups. Only the fields provided change, what is omitted is not touched. Returns all the settings.',
+      + 'do; and, with groups (Business and Enterprise only, refused in Pro), agents_can_reassign, managers_outside_groups, '
+      + 'agents_see, agents_see_unassigned, managers_see and managers_see_unassigned (get_inbox_settings says what they '
+      + 'mean). Only the fields provided change, what is omitted is not touched. Returns all the settings.',
     annotations: ecriture('Update the inbox settings', true, false),
     entree: {
       type: 'object',
@@ -276,6 +323,10 @@ export const OUTILS_INBOX: OutilMcp[] = [
         handback_seconds: { type: ['integer', 'null'], minimum: 0, maximum: MAX_REPRISE_S, description: 'Seconds; 0: never automatically; null: the server default.' },
         agents_can_reassign: { type: 'boolean', description: 'true: an agent can reassign a conversation assigned to them (Business and Enterprise).' },
         managers_outside_groups: { type: 'boolean', description: 'true: a manager can assign outside their groups (Business and Enterprise).' },
+        agents_see: { type: 'string', enum: Object.keys(VUE_AGENTS), description: 'What agents see in the Inbox (Business and Enterprise).' },
+        agents_see_unassigned: { type: 'boolean', description: 'true: agents also see the conversations assigned to nobody.' },
+        managers_see: { type: 'string', enum: Object.keys(VUE_MANAGERS), description: 'What managers see in the Inbox (Business and Enterprise).' },
+        managers_see_unassigned: { type: 'boolean', description: 'true: managers also see the conversations assigned to nobody.' },
       },
       additionalProperties: false,
     },
@@ -283,13 +334,13 @@ export const OUTILS_INBOX: OutilMcp[] = [
     async executer(deps, tenantId, args, personne) {
       signataire(personne);
       const prendre = booleen(args, 'agents_can_take');
-      const reaffecter = booleen(args, 'agents_can_reassign');
-      const horsGroupes = booleen(args, 'managers_outside_groups');
-      if (prendre === undefined && args.handback_seconds === undefined && reaffecter === undefined && horsGroupes === undefined) {
-        throw new RefusOutil('rien à changer : agents_can_take, handback_seconds, agents_can_reassign ou managers_outside_groups', 'invalid_args');
+      const patch = reglesDeClaude(args);
+      if (prendre === undefined && args.handback_seconds === undefined && Object.keys(patch).length === 0) {
+        throw new RefusOutil('rien à changer : agents_can_take, handback_seconds, ou une règle des groupes (agents_can_reassign, '
+          + 'managers_outside_groups, agents_see, agents_see_unassigned, managers_see, managers_see_unassigned)', 'invalid_args');
       }
-      // Les deux règles de réaffectation n'ont de sens qu'avec les groupes : en Pro, le refus de l'offre, AVANT toute écriture.
-      if ((reaffecter !== undefined || horsGroupes !== undefined) && !(await deps.offres.offreDe(tenantId)).droits.fonctions.has('groupes')) {
+      // Les règles des groupes n'ont de sens qu'avec eux : en Pro, le refus de l'offre, AVANT toute écriture.
+      if (Object.keys(patch).length > 0 && !(await deps.offres.offreDe(tenantId)).droits.fonctions.has('groupes')) {
         const r = corpsRefusFonction('groupes');
         throw new RefusOutil(r.error, 'plan_required', { cause: r.code, action: r.upgradeUrl });
       }
@@ -298,24 +349,18 @@ export const OUTILS_INBOX: OutilMcp[] = [
         if (!r.ok) throw new RefusOutil(r.erreur, 'invalid_args');
       }
       if (prendre !== undefined) await deps.reglagesInbox.setAgentsPeuventPrendre(tenantId, prendre);
-      if (reaffecter !== undefined || horsGroupes !== undefined) {
-        const avant = await deps.compte.equipe.groupes.reglesDeReaffectation(tenantId);
-        const posees = await deps.compte.equipe.groupes.poserReglesDeReaffectation(tenantId, {
-          ...(reaffecter !== undefined ? { agentsPeuventReaffecter: reaffecter } : {}),
-          ...(horsGroupes !== undefined ? { managersHorsGroupes: horsGroupes } : {}),
-        });
+      if (Object.keys(patch).length > 0) {
+        const avant = await deps.compte.equipe.groupes.reglesAffectation(tenantId);
+        const posees = await deps.compte.equipe.groupes.poserReglesAffectation(tenantId, patch);
         // La même trace que la route de la console (`settings.regles_affectation`, avant et après), en plus de celle de
-        // toute écriture de Claude (`mcp.ecriture`) qui ne dit que l'outil : qui a ouvert la réaffectation se retrouve.
-        if (avant.agentsPeuventReaffecter !== posees.agentsPeuventReaffecter || avant.managersHorsGroupes !== posees.managersHorsGroupes) {
+        // toute écriture de Claude (`mcp.ecriture`) qui ne dit que l'outil : qui a ouvert la réaffectation ou la vue se retrouve.
+        if (CLES_DES_REGLES.some((k) => avant[k] !== posees[k])) {
           await deps.journal(tenantId, { userId: personne?.userId ?? null, email: null }, 'settings.regles_affectation',
             { kind: 'tenant', id: tenantId }, { avant, apres: posees, via: 'mcp' });
         }
       }
-      const [apres, regles] = await Promise.all([deps.reglagesInbox.get(tenantId), deps.compte.equipe.groupes.reglesDeReaffectation(tenantId)]);
-      return {
-        agents_can_take: apres.agentsPeuventPrendre, handback_seconds: apres.controlHandbackSeconds,
-        agents_can_reassign: regles.agentsPeuventReaffecter, managers_outside_groups: regles.managersHorsGroupes,
-      };
+      const [apres, regles] = await Promise.all([deps.reglagesInbox.get(tenantId), deps.compte.equipe.groupes.reglesAffectation(tenantId)]);
+      return { agents_can_take: apres.agentsPeuventPrendre, handback_seconds: apres.controlHandbackSeconds, ...reglesPourClaude(regles) };
     },
   },
 ];

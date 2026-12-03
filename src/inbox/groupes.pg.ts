@@ -1,5 +1,8 @@
 import type { Pool } from 'pg';
-import { REGLES_PAR_DEFAUT, type ReglesAffectation } from './assignment';
+import {
+  REGLES_PAR_DEFAUT, VISIBILITES_AGENTS, VISIBILITES_MANAGERS,
+  type ReglesAffectation, type VisibiliteAgents, type VisibiliteManagers,
+} from './assignment';
 
 /**
  * LES GROUPES DE L'INBOX (plan `docs/superpowers/plans/2026-12-02-groupes-affectation.md`, lot 2, migration 0334) : des
@@ -20,8 +23,23 @@ export const NOM_GROUPE_MAX = 60;
 export const POIDS_MAX = 100;
 export const POIDS_DEFAUT = 100;
 
-/** Les deux règles de réaffectation (lot 3, Paramètres > Général) : agents qui réaffectent, managers hors de leurs groupes. */
-export type ReglesDeReaffectation = Pick<ReglesAffectation, 'agentsPeuventReaffecter' | 'managersHorsGroupes'>;
+/** Les six colonnes des règles de l'espace (0334), lues sous leurs noms courts. */
+const COLONNES_REGLES = 'agents_peuvent_reaffecter as a, managers_hors_groupes as m, visibilite_agents as va, '
+  + 'visibilite_agents_non_affectees as vna, visibilite_managers as vm, visibilite_managers_non_affectees as vmna';
+interface LigneRegles { a: boolean; m: boolean; va: string; vna: boolean; vm: string; vmna: boolean }
+
+/** Une ligne de réglages, ou son absence (les défauts) ; une valeur de visibilité inconnue retombe sur son défaut. */
+function reglesDeLaLigne(l: LigneRegles | undefined): ReglesAffectation {
+  const d = REGLES_PAR_DEFAUT;
+  if (!l) return { ...d };
+  return {
+    agentsPeuventReaffecter: l.a, managersHorsGroupes: l.m,
+    visibiliteAgents: (VISIBILITES_AGENTS as readonly string[]).includes(l.va) ? l.va as VisibiliteAgents : d.visibiliteAgents,
+    visibiliteAgentsNonAffectees: l.vna,
+    visibiliteManagers: (VISIBILITES_MANAGERS as readonly string[]).includes(l.vm) ? l.vm as VisibiliteManagers : d.visibiliteManagers,
+    visibiliteManagersNonAffectees: l.vmna,
+  };
+}
 
 export interface MembreDeGroupe {
   userId: string;
@@ -164,34 +182,37 @@ export class PgGroupesStore {
   }
 
   /**
-   * LES DEUX RÈGLES DE RÉAFFECTATION (lot 3, Paramètres > Général) : un agent peut-il réaffecter ce qui lui est confié, un
-   * manager peut-il affecter hors de ses groupes. Lues avec leurs défauts (ceux de 0334, `REGLES_PAR_DEFAUT`) tant que
-   * l'espace n'a pas de ligne de réglages. La portée d'un acteur les relit dans sa propre requête (`PgInboxStore.porteeDe`).
+   * LES RÈGLES D'AFFECTATION ET DE VISIBILITÉ DE L'ESPACE (lots 3 et 4, Paramètres > Général) : qui réaffecte (agents,
+   * managers hors de leurs groupes) et ce que voient les agents et les managers. Lues avec leurs défauts (ceux de 0334,
+   * `REGLES_PAR_DEFAUT`, le comportement d'avant) tant que l'espace n'a pas de ligne de réglages ; une valeur de visibilité
+   * inconnue retombe sur son défaut, comme dans la portée d'un acteur (`PgInboxStore.porteeDe`), qui les relit elle-même.
    */
-  async reglesDeReaffectation(tenantId: string): Promise<ReglesDeReaffectation> {
-    const r = await this.pool.query<{ a: boolean; m: boolean }>(
-      `select agents_peuvent_reaffecter as a, managers_hors_groupes as m from tenant_settings where tenant_id = $1`, [tenantId],
-    );
-    const l = r.rows[0];
-    return l
-      ? { agentsPeuventReaffecter: l.a, managersHorsGroupes: l.m }
-      : { agentsPeuventReaffecter: REGLES_PAR_DEFAUT.agentsPeuventReaffecter, managersHorsGroupes: REGLES_PAR_DEFAUT.managersHorsGroupes };
+  async reglesAffectation(tenantId: string): Promise<ReglesAffectation> {
+    const r = await this.pool.query<LigneRegles>(`select ${COLONNES_REGLES} from tenant_settings where tenant_id = $1`, [tenantId]);
+    return reglesDeLaLigne(r.rows[0]);
   }
 
-  /** Pose l'une, l'autre ou les deux règles, sans toucher aux autres réglages de l'espace, et rend l'état après. */
-  async poserReglesDeReaffectation(tenantId: string, patch: Partial<ReglesDeReaffectation>): Promise<ReglesDeReaffectation> {
-    // La ligne de l'espace d'abord, avec les défauts de la migration, puis les seules règles nommées.
+  /** Pose les seules règles données, sans toucher aux autres réglages de l'espace, et rend l'état après. */
+  async poserReglesAffectation(tenantId: string, patch: Partial<ReglesAffectation>): Promise<ReglesAffectation> {
+    // La ligne de l'espace d'abord, avec les défauts de la migration, puis les seules règles nommées (`coalesce`).
     await this.pool.query(`insert into tenant_settings (tenant_id) values ($1) on conflict (tenant_id) do nothing`, [tenantId]);
-    const r = await this.pool.query<{ a: boolean; m: boolean }>(
+    const r = await this.pool.query<LigneRegles>(
       `update tenant_settings
           set agents_peuvent_reaffecter = coalesce($2, agents_peuvent_reaffecter),
               managers_hors_groupes = coalesce($3, managers_hors_groupes),
+              visibilite_agents = coalesce($4, visibilite_agents),
+              visibilite_agents_non_affectees = coalesce($5, visibilite_agents_non_affectees),
+              visibilite_managers = coalesce($6, visibilite_managers),
+              visibilite_managers_non_affectees = coalesce($7, visibilite_managers_non_affectees),
               updated_at = now()
         where tenant_id = $1
-        returning agents_peuvent_reaffecter as a, managers_hors_groupes as m`,
-      [tenantId, patch.agentsPeuventReaffecter ?? null, patch.managersHorsGroupes ?? null],
+        returning ${COLONNES_REGLES}`,
+      [
+        tenantId, patch.agentsPeuventReaffecter ?? null, patch.managersHorsGroupes ?? null,
+        patch.visibiliteAgents ?? null, patch.visibiliteAgentsNonAffectees ?? null,
+        patch.visibiliteManagers ?? null, patch.visibiliteManagersNonAffectees ?? null,
+      ],
     );
-    const l = r.rows[0]!;
-    return { agentsPeuventReaffecter: l.a, managersHorsGroupes: l.m };
+    return reglesDeLaLigne(r.rows[0]);
   }
 }

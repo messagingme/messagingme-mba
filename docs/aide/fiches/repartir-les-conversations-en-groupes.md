@@ -1,6 +1,6 @@
 ---
 source_section: Groupes et règles d'affectation
-source_empreinte: 4586fb
+source_empreinte: f8b10c
 ---
 # Répartir les conversations en groupes
 
@@ -35,7 +35,8 @@ conversation dit « Groupe Sinistres ». Un groupe sans agent actif et déjà co
 menu de gauche de l'Inbox, une ligne au nom de chaque groupe montre ce qu'il garde. Ses membres y répondent, et la
 prennent avec « Je m'en occupe » si votre espace le permet.
 
-**Qui peut réaffecter.** Dans Paramètres > Général, deux réglages des administrateurs :
+**Qui peut réaffecter.** Dans Paramètres > Général, section « Affectation et visibilité », deux réglages des
+administrateurs :
 - « Un agent peut réaffecter une conversation qui lui est confiée », coupé au départ : activé, il la confie aux
   membres et aux groupes de ses groupes, ou à toute l'équipe s'il n'est dans aucun groupe ;
 - « Un manager peut affecter hors de ses groupes », activé au départ : coupé, il ne confie qu'aux membres et aux
@@ -43,5 +44,16 @@ prennent avec « Je m'en occupe » si votre espace le permet.
 
 Les administrateurs affectent partout.
 
+**Qui voit quoi.** Dans la même section, un administrateur choisit ce que voient les agents et les managers dans
+l'Inbox :
+- un agent voit **les siennes**, **les siennes et celles de ses groupes** (celles qu'un de ses groupes garde sans les
+  avoir confiées), **les siennes, celles de ses groupes et de ses collègues de groupe**, ou **toute l'entreprise** ;
+- un manager voit **celles de ses groupes, affectées ou non**, ou **toute l'entreprise** ;
+- chacun a sa case « Et les conversations non affectées ».
+
+Au départ, tout le monde voit toute l'entreprise, non affectées comprises. Les administrateurs voient tout. Une
+conversation qu'un membre ne voit pas n'apparaît ni dans ses dossiers, ni dans ses compteurs, ni dans le menu de gauche
+de son Inbox.
+
 Les mêmes gestes se font depuis Claude, connecté à votre espace : lister, créer, modifier ou supprimer un groupe, lui
-confier une conversation, et régler ces deux règles.
+confier une conversation, et régler ces règles, visibilité comprise.

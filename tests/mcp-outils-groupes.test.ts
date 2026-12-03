@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { OUTILS, type DepsMcp } from '../src/mcp/outils';
 import type { Groupe, RegleGroupe } from '../src/inbox/groupes.pg';
 import type { GroupesMcpDep } from '../src/mcp/outils-groupes';
+import { REGLES_PAR_DEFAUT, type ReglesAffectation } from '../src/inbox/assignment';
 
 /**
  * LES GROUPES DE L'INBOX DEPUIS CLAUDE (plan `docs/superpowers/plans/2026-12-02-groupes-affectation.md`, lot 2) : les
@@ -52,12 +53,12 @@ class FauxGroupes implements GroupesMcpDep {
     return true;
   }
   /** Les deux règles de réaffectation (lot 3) : `get_inbox_settings` et `update_inbox_settings`, `tests/mcp-affectation-groupes.test.ts`. */
-  regles = { agentsPeuventReaffecter: false, managersHorsGroupes: true };
-  async reglesDeReaffectation(tenant: string) { return tenant === T ? { ...this.regles } : { agentsPeuventReaffecter: false, managersHorsGroupes: true }; }
-  async poserReglesDeReaffectation(tenant: string, patch: Partial<{ agentsPeuventReaffecter: boolean; managersHorsGroupes: boolean }>) {
+  regles: ReglesAffectation = { ...REGLES_PAR_DEFAUT };
+  async reglesAffectation(tenant: string): Promise<ReglesAffectation> { return tenant === T ? { ...this.regles } : { ...REGLES_PAR_DEFAUT }; }
+  async poserReglesAffectation(tenant: string, patch: Partial<ReglesAffectation>): Promise<ReglesAffectation> {
     this.appels.push(`regles ${JSON.stringify(patch)}`);
     if (tenant === T) Object.assign(this.regles, patch);
-    return this.reglesDeReaffectation(tenant);
+    return this.reglesAffectation(tenant);
   }
   async retirerMembre(tenant: string, id: string, userId: string): Promise<boolean> {
     this.appels.push(`retirer ${userId}`);

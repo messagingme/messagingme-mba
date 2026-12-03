@@ -1,7 +1,7 @@
 ---
 ecran: inbox
 source_section: Inbox
-source_empreinte: 8fdda1
+source_empreinte: a1065e
 publique: oui
 rubrique: parler-aux-clients
 rang: 1
@@ -81,8 +81,9 @@ garde. Une conversation peut être confiée à une personne et tenue par un scé
 questions différentes. Seuls les managers et les admins distribuent les conversations, sauf si un administrateur
 ouvre la réaffectation aux agents : un agent confie alors les siennes aux membres et aux groupes de ses groupes. Si
 votre espace l'autorise (réglage dans Paramètres), un agent voit « Je m'en occupe » sur une conversation que
-personne n'a, ou qu'un de ses groupes garde, et peut se l'affecter. Les membres d'un groupe répondent aux
-conversations qu'il garde ; un agent hors du groupe les voit, avec le nom du groupe à la place de la zone de réponse.
+personne n'a, ou qu'un de ses groupes garde, et peut se l'affecter : le badge prend aussitôt son nom. Les membres d'un
+groupe répondent aux conversations qu'il garde ; un agent hors du groupe qui les voit trouve le nom du groupe à la
+place de la zone de réponse.
 
 ## Les dossiers
 
@@ -103,8 +104,10 @@ conversations qu'il garde ; un agent hors du groupe les voit, avec le nom du gro
   avez signalées vous-même.
 - **Archivé** : ce que vous avez rangé. Contrairement à « Traité », une conversation archivée n'apparaît
   plus dans « Tout ».
-- **Affectation** (managers et admins) : « Non affecté », puis, après un trait, une ligne par groupe (« Groupe
-  Support », les conversations qu'il garde) et une par collaborateur.
+- **Affectation** : « Non affecté », puis, après un trait, une ligne par groupe (« Groupe Support », les
+  conversations qu'il garde) et une par collaborateur. Chacun n'y trouve que ce qu'il voit : en offre Business et
+  Entreprise, un administrateur règle ce que voient agents et managers, dans Paramètres > Général (« Affectation et
+  visibilité »). Un agent qui ne voit que les siennes n'y trouve que son nom.
 
 **Ce qui est en gras** : « À traiter », et le nom d'un collaborateur ou d'un groupe dans « Affectation », passent en gras tant
 qu'ils contiennent une conversation dont le dernier message du client n'a pas encore été ouvert. Le gras s'éteint

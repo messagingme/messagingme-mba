@@ -4,6 +4,10 @@ import { Pool } from 'pg';
 import { pgSsl } from '../../src/db/ssl';
 import { PgInboxStore } from '../../src/inbox/store.pg';
 import { PgGroupesStore } from '../../src/inbox/groupes.pg';
+import { porteeAdmin } from '../../src/inbox/assignment';
+
+/** La portée d'un admin : les compteurs de tout l'espace, comme avant la visibilité par acteur (lot 4 des groupes). */
+const TOUT_L_ESPACE = porteeAdmin({ userId: null, role: 'admin' });
 
 const url = process.env.DATABASE_URL ?? '';
 
@@ -174,7 +178,7 @@ describe.skipIf(!url)('PgInboxStore.envoyerAuGroupe et l’exclusivité personne
     const c2 = await visible();
     await inbox.setAssignee(t, c2.id, bruno, PAR);
     expect((await inbox.listConversations(t, { limit: 50, affectee: bruno })).map((x) => x.id)).toContain(c2.id);
-    const compte = await inbox.compterConversations(t);
+    const compte = await inbox.compterConversations(t, TOUT_L_ESPACE);
     expect(compte.parGroupe?.find((x) => x.groupeId === g)).toMatchObject({ nom: 'Dossier', n: 1 });
   });
 
@@ -182,7 +186,7 @@ describe.skipIf(!url)('PgInboxStore.envoyerAuGroupe et l’exclusivité personne
     const g = await groupe('Détail', 'aucune', [alice]);
     const c = await conversation();
     await inbox.envoyerAuGroupe(t, { conversationId: c.id }, g, PAR);
-    const d = await inbox.detailConversation(t, c.id, { userId: null, role: 'admin' });
+    const d = await inbox.detailConversation(t, c.id, await inbox.porteeDe(t, { userId: null, role: 'admin' }));
     expect(d?.groupe).toEqual({ id: g, nom: 'Détail' });
     expect(d?.historique[0]).toMatchObject({ type: 'affectee_groupe', groupe: { nom: 'Détail' } });
   });

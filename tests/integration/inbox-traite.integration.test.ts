@@ -3,6 +3,10 @@ import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
 import { Pool } from 'pg';
 import { pgSsl } from '../../src/db/ssl';
 import { PgInboxStore } from '../../src/inbox/store.pg';
+import { porteeAdmin } from '../../src/inbox/assignment';
+
+/** La portée d'un admin : les compteurs de tout l'espace, comme avant la visibilité par acteur (lot 4 des groupes). */
+const TOUT_L_ESPACE = porteeAdmin({ userId: null, role: 'admin' });
 
 /**
  * Le statut « Traité » d'une conversation (colonne `traitee_le`, migration 0160, demande de Julien du
@@ -66,7 +70,7 @@ describe.skipIf(!url)('le statut « Traité » d une conversation', () => {
     // Sans ce cas, tous les suivants pourraient passer sur une conversation qui n'a jamais été dans le
     // dossier, et « elle en sort » ne prouverait rien.
     expect(await ids({ aTraiter: true })).toEqual([convId]);
-    expect((await store.compterConversations(tenantId)).aTraiter).toBe(1);
+    expect((await store.compterConversations(tenantId, TOUT_L_ESPACE)).aTraiter).toBe(1);
   });
 
   it('🔴 marquer « Traité » sort d’« À traiter », laisse dans « Tout », et remplit « Traité »', async () => {
@@ -75,7 +79,7 @@ describe.skipIf(!url)('le statut « Traité » d une conversation', () => {
     // L'arbitrage qui distingue « Traité » d'« Archivé » : la conversation reste dans « Tout ».
     expect(await ids()).toEqual([convId]);
     expect(await ids({ traitees: true })).toEqual([convId]);
-    const c = await store.compterConversations(tenantId);
+    const c = await store.compterConversations(tenantId, TOUT_L_ESPACE);
     expect({ tout: c.tout, aTraiter: c.aTraiter, traitees: c.traitees }).toEqual({ tout: 1, aTraiter: 0, traitees: 1 });
     // Et la ligne le dit, pour la pastille.
     expect((await store.listConversations(tenantId))[0]!.traitee).toBe(true);
@@ -166,7 +170,7 @@ describe.skipIf(!url)('le statut « Traité » d une conversation', () => {
     await store.marquerTraitee(tenantId, convId, true, { collaborateur: null });
     await store.archiverConversation(tenantId, convId, true, { collaborateur: null });
     expect(await ids({ traitees: true })).toEqual([]);
-    const c = await store.compterConversations(tenantId);
+    const c = await store.compterConversations(tenantId, TOUT_L_ESPACE);
     expect({ traitees: c.traitees, archivees: c.archivees }).toEqual({ traitees: 0, archivees: 1 });
     // Et le message du contact efface les DEUX rangements d'un coup.
     await store.recordInbound(tenantId, entrant('wamid.itest-traite-archive', 'coucou'));

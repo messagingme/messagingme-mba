@@ -3,6 +3,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { Pool } from 'pg';
 import { pgSsl } from '../../src/db/ssl';
 import { PgGroupesStore } from '../../src/inbox/groupes.pg';
+import { REGLES_PAR_DEFAUT } from '../../src/inbox/assignment';
 
 const url = process.env.DATABASE_URL ?? '';
 
@@ -143,17 +144,20 @@ describe.skipIf(!url)('PgGroupesStore et la migration 0334', () => {
       .rejects.toMatchObject({ code: '23514' });
   });
 
-  it('🔴 les deux règles de réaffectation : défauts sans ligne, écriture partielle, rien chez le voisin (lot 3)', async () => {
+  it('🔴 les six règles de l’espace : défauts sans ligne, écriture partielle, rien chez le voisin (lots 3 et 4)', async () => {
     const seul = (await pool.query<{ id: string }>(`insert into tenants (name) values ('itest-groupes-regles') returning id`)).rows[0]!.id;
     try {
       // Sans ligne de réglages : les défauts, le comportement d'avant.
-      expect(await store.reglesDeReaffectation(seul)).toEqual({ agentsPeuventReaffecter: false, managersHorsGroupes: true });
-      // Une seule règle nommée : la ligne naît, l'autre garde son défaut.
-      expect(await store.poserReglesDeReaffectation(seul, { agentsPeuventReaffecter: true })).toEqual({ agentsPeuventReaffecter: true, managersHorsGroupes: true });
-      expect(await store.poserReglesDeReaffectation(seul, { managersHorsGroupes: false })).toEqual({ agentsPeuventReaffecter: true, managersHorsGroupes: false });
-      expect(await store.reglesDeReaffectation(seul)).toEqual({ agentsPeuventReaffecter: true, managersHorsGroupes: false });
+      expect(await store.reglesAffectation(seul)).toEqual(REGLES_PAR_DEFAUT);
+      // Une seule règle nommée : la ligne naît, les autres gardent leur défaut.
+      expect(await store.poserReglesAffectation(seul, { agentsPeuventReaffecter: true })).toEqual({ ...REGLES_PAR_DEFAUT, agentsPeuventReaffecter: true });
+      const vue = { managersHorsGroupes: false, visibiliteAgents: 'siennes' as const, visibiliteAgentsNonAffectees: false, visibiliteManagers: 'groupes' as const };
+      expect(await store.poserReglesAffectation(seul, vue)).toEqual({ ...REGLES_PAR_DEFAUT, agentsPeuventReaffecter: true, ...vue });
+      expect(await store.reglesAffectation(seul)).toEqual({ ...REGLES_PAR_DEFAUT, agentsPeuventReaffecter: true, ...vue });
       // L'espace voisin n'a pas bougé.
-      expect(await store.reglesDeReaffectation(a)).toEqual({ agentsPeuventReaffecter: false, managersHorsGroupes: true });
+      expect(await store.reglesAffectation(a)).toEqual(REGLES_PAR_DEFAUT);
+      // Une valeur de visibilité refusée par la base (CHECK de 0334) : rien n'est écrit.
+      await expect(store.poserReglesAffectation(seul, { visibiliteAgents: 'tout' as never })).rejects.toMatchObject({ code: '23514' });
     } finally {
       await pool.query('delete from tenants where id = $1', [seul]);
     }

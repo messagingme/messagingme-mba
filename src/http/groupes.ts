@@ -4,7 +4,8 @@ import type { Guard } from '../auth/middleware';
 import { makeJournal, type AuditSink } from '../audit/journal';
 import { objetOuNull } from '../webhooks/json';
 import { espaceVerifie, estUuid } from './scope';
-import { NOM_GROUPE_MAX, POIDS_MAX, REGLES_GROUPE, type Groupe, type NomPris, type RegleGroupe, type ReglesDeReaffectation } from '../inbox/groupes.pg';
+import { NOM_GROUPE_MAX, POIDS_MAX, REGLES_GROUPE, type Groupe, type NomPris, type RegleGroupe } from '../inbox/groupes.pg';
+import { VISIBILITES_AGENTS, VISIBILITES_MANAGERS, type ReglesAffectation, type VisibiliteAgents, type VisibiliteManagers } from '../inbox/assignment';
 
 /**
  * LES GROUPES DE L'INBOX, PAGE COMPTE & ÉQUIPE (plan `docs/superpowers/plans/2026-12-02-groupes-affectation.md`, lot 2).
@@ -28,8 +29,8 @@ export interface GroupesDep {
   supprimer(tenantId: string, groupeId: string): Promise<{ rendues: number } | null>;
   poserMembre(tenantId: string, groupeId: string, userId: string, poids?: number): Promise<boolean>;
   retirerMembre(tenantId: string, groupeId: string, userId: string): Promise<boolean>;
-  reglesDeReaffectation(tenantId: string): Promise<ReglesDeReaffectation>;
-  poserReglesDeReaffectation(tenantId: string, patch: Partial<ReglesDeReaffectation>): Promise<ReglesDeReaffectation>;
+  reglesAffectation(tenantId: string): Promise<ReglesAffectation>;
+  poserReglesAffectation(tenantId: string, patch: Partial<ReglesAffectation>): Promise<ReglesAffectation>;
 }
 
 export interface GroupesRouteDeps {
@@ -52,11 +53,22 @@ export const corpsModificationGroupe = z.object({
 /** `PUT .../groupes/:groupeId/membres/:userId` : le poids du tirage au hasard (0 à 100), facultatif. */
 export const corpsMembreGroupe = z.object({ poids: z.number().int().min(0).max(POIDS_MAX).optional() }).strict();
 
-/** `PATCH .../regles-affectation` : l'une, l'autre ou les deux règles de réaffectation ; au moins l'une. */
+/**
+ * `PATCH .../regles-affectation` : une ou plusieurs des six règles de l'espace (lots 3 et 4) ; au moins l'une. Qui
+ * réaffecte, et ce que voient les agents et les managers (`src/inbox/assignment.ts`).
+ */
 export const corpsReglesAffectation = z.object({
   agentsPeuventReaffecter: z.boolean().optional(),
   managersHorsGroupes: z.boolean().optional(),
-}).strict().refine((c) => c.agentsPeuventReaffecter !== undefined || c.managersHorsGroupes !== undefined, { message: 'une règle requise' });
+  visibiliteAgents: z.enum(VISIBILITES_AGENTS as [VisibiliteAgents, ...VisibiliteAgents[]]).optional(),
+  visibiliteAgentsNonAffectees: z.boolean().optional(),
+  visibiliteManagers: z.enum(VISIBILITES_MANAGERS as [VisibiliteManagers, ...VisibiliteManagers[]]).optional(),
+  visibiliteManagersNonAffectees: z.boolean().optional(),
+}).strict().refine((c) => Object.values(c).some((v) => v !== undefined), { message: 'une règle requise' });
+
+/** Les six règles, dans l'ordre : une écriture n'entre au journal que si l'une d'elles a changé. */
+const CLES_DES_REGLES = ['agentsPeuventReaffecter', 'managersHorsGroupes', 'visibiliteAgents', 'visibiliteAgentsNonAffectees',
+  'visibiliteManagers', 'visibiliteManagersNonAffectees'] as const satisfies ReadonlyArray<keyof ReglesAffectation>;
 
 const NOM_PRIS = 'Un autre groupe de l’espace porte déjà ce nom.';
 const INCONNU = 'Groupe inconnu.';
@@ -67,17 +79,21 @@ export function registerGroupes(app: FastifyInstance, deps: GroupesRouteDeps, ga
 
   app.get('/tenants/:tenantId/regles-affectation', opts, async (req, reply) => {
     const tenant = espaceVerifie(req);
-    return reply.code(200).send(await deps.groupes.reglesDeReaffectation(tenant));
+    return reply.code(200).send(await deps.groupes.reglesAffectation(tenant));
   });
 
   /** Une règle changée passe au journal avec son état avant et après ; une écriture qui ne change rien n'y laisse rien. */
   app.patch('/tenants/:tenantId/regles-affectation', opts, async (req, reply) => {
     const tenant = espaceVerifie(req);
     const lu = corpsReglesAffectation.safeParse(objetOuNull(req.body) ?? {});
-    if (!lu.success) return reply.code(400).send({ error: 'agentsPeuventReaffecter ou managersHorsGroupes (booléens) attendu.' });
-    const avant = await deps.groupes.reglesDeReaffectation(tenant);
-    const apres = await deps.groupes.poserReglesDeReaffectation(tenant, lu.data);
-    if (avant.agentsPeuventReaffecter !== apres.agentsPeuventReaffecter || avant.managersHorsGroupes !== apres.managersHorsGroupes) {
+    if (!lu.success) {
+      return reply.code(400).send({
+        error: `Une règle au moins : agentsPeuventReaffecter, managersHorsGroupes, visibiliteAgentsNonAffectees, visibiliteManagersNonAffectees (booléens), visibiliteAgents (${VISIBILITES_AGENTS.join(', ')}) ou visibiliteManagers (${VISIBILITES_MANAGERS.join(', ')}).`,
+      });
+    }
+    const avant = await deps.groupes.reglesAffectation(tenant);
+    const apres = await deps.groupes.poserReglesAffectation(tenant, lu.data);
+    if (CLES_DES_REGLES.some((k) => avant[k] !== apres[k])) {
       await journal(tenant, req, 'settings.regles_affectation', { kind: 'tenant', id: tenant }, { avant, apres });
     }
     return reply.code(200).send(apres);

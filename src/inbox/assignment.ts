@@ -140,16 +140,85 @@ export function porteeAdmin(acteur: ActeurConversation): PorteeActeur {
 }
 
 /**
- * Voit-on tout, quelle que soit l'affectation ? Managers et admins. ⚠️ ANCIENNE RÈGLE, gardée jusqu'au lot 4 pour le
- * panneau Détail et le compteur des non-lus (`visibiliteSql`), que la visibilité par règles d'espace remplacera.
+ * L'identifiant de l'acteur tel que la base peut le comparer : un uuid, sinon rien. Une clé d'API (`apikey:...`) ou
+ * l'identité d'observation de /ops n'en sont pas : passés à `::uuid`, ils feraient échouer la requête entière.
  */
-export function voitTout(acteur: ActeurConversation): boolean {
-  return acteur.role === 'admin' || acteur.role === 'manager';
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const idComparable = (p: PorteeActeur): string | null => (p.acteur.userId !== null && UUID.test(p.acteur.userId) ? p.acteur.userId : null);
+
+/** Le mode de visibilité de l'acteur, managers ramenés au vocabulaire des agents (`groupes` d'un manager = `collegues`). */
+function modeDe(p: PorteeActeur): VisibiliteAgents {
+  if (estManager(p)) return p.regles.visibiliteManagers === 'entreprise' ? 'entreprise' : 'collegues';
+  return p.regles.visibiliteAgents;
 }
 
 /**
- * ⚠️ ANCIENNE RÈGLE, en SQL, gardée jusqu'au lot 4 (`c` = alias de `conversations`) : encadrement, pot commun, ou à moi.
+ * LA JUMELLE SQL DE `voit` (lot 4, spec § 7.2), pour la liste, les compteurs et les dossiers : un fragment sur l'alias `c`
+ * de `conversations`. Les valeurs de la portée sont connues ici : elles entrent dans `params` (le fragment numérote ses
+ * paramètres à la suite), et le fragment ne garde que les branches qui s'appliquent, sans condition évaluée par ligne.
+ * 🔴 Elle doit rendre le MÊME verdict que `voit`, conversation par conversation :
+ * `tests/integration/inbox-visibilite.integration.test.ts` les compare sur une table de cas.
  */
-export function visibiliteSql(paramVoitTout: string, paramUserId: string): string {
-  return `(${paramVoitTout}::boolean or c.assigned_to is null or c.assigned_to = ${paramUserId}::uuid)`;
+export function visibiliteSql(p: PorteeActeur, params: unknown[]): string {
+  if (estAdmin(p)) return 'true';
+  const nonAffectees = estManager(p) ? p.regles.visibiliteManagersNonAffectees : p.regles.visibiliteAgentsNonAffectees;
+  const mode = modeDe(p);
+  const branches: string[] = [];
+  if (nonAffectees) branches.push('(c.assigned_to is null and c.assigned_group is null)');
+  const moi = idComparable(p);
+  if (moi !== null) {
+    params.push(moi);
+    branches.push(`c.assigned_to = $${params.length}::uuid`);
+  }
+  if (mode === 'entreprise') {
+    branches.push('(c.assigned_to is not null or c.assigned_group is not null)');
+  } else if (mode !== 'siennes') {
+    if (p.mesGroupes.size > 0) {
+      params.push([...p.mesGroupes]);
+      branches.push(`c.assigned_group = any($${params.length}::uuid[])`);
+    }
+    if (mode === 'collegues' && p.mesCollegues.size > 0) {
+      params.push([...p.mesCollegues]);
+      branches.push(`c.assigned_to = any($${params.length}::uuid[])`);
+    }
+  }
+  return branches.length === 0 ? 'false' : `(${branches.join(' or ')})`;
+}
+
+/**
+ * LA JUMELLE SQL DE `peutEcrire`, pour ce qui « me concerne » : le panneau Détail et la pastille des non-lus. Un agent
+ * n'y a que les siennes, le pot commun et les conversations de ses groupes, comme avant les groupes (encadrement, pot
+ * commun, ou à moi) ; l'encadrement, tout ce qu'il voit. Même table de cas que `visibiliteSql`.
+ */
+export function ecritureSql(p: PorteeActeur, params: unknown[]): string {
+  const voir = visibiliteSql(p, params);
+  if (estAdmin(p) || estManager(p)) return voir;
+  const branches = ['(c.assigned_to is null and c.assigned_group is null)'];
+  const moi = idComparable(p);
+  if (moi !== null) {
+    params.push(moi);
+    branches.push(`c.assigned_to = $${params.length}::uuid`);
+  }
+  if (p.mesGroupes.size > 0) {
+    params.push([...p.mesGroupes]);
+    branches.push(`(c.assigned_to is null and c.assigned_group = any($${params.length}::uuid[]))`);
+  }
+  return `(${voir} and (${branches.join(' or ')}))`;
+}
+
+/**
+ * Les lignes de la section Affectation de la colonne de gauche (spec § 7.5) : quels membres et quels groupes l'acteur
+ * voit-il, et le pot commun ? Un admin et le mode `entreprise` : tout ; `collegues` : lui, ses collègues et ses groupes ;
+ * `groupes` : lui et ses groupes ; `siennes` : lui seul.
+ */
+export function lignesVisibles(p: PorteeActeur): { tousLesMembres: boolean; membres: ReadonlySet<string>; tousLesGroupes: boolean; groupes: ReadonlySet<string>; nonAffectees: boolean } {
+  const id = idComparable(p);
+  const moi = new Set(id === null ? [] : [id]);
+  if (estAdmin(p)) return { tousLesMembres: true, membres: moi, tousLesGroupes: true, groupes: new Set(), nonAffectees: true };
+  const nonAffectees = estManager(p) ? p.regles.visibiliteManagersNonAffectees : p.regles.visibiliteAgentsNonAffectees;
+  const mode = modeDe(p);
+  if (mode === 'entreprise') return { tousLesMembres: true, membres: moi, tousLesGroupes: true, groupes: new Set(), nonAffectees };
+  if (mode === 'siennes') return { tousLesMembres: false, membres: moi, tousLesGroupes: false, groupes: new Set(), nonAffectees };
+  const membres = mode === 'collegues' ? new Set([...moi, ...p.mesCollegues]) : moi;
+  return { tousLesMembres: false, membres, tousLesGroupes: false, groupes: p.mesGroupes, nonAffectees };
 }

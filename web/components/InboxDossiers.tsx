@@ -135,15 +135,22 @@ export function InboxDossiers({ dossier, compteurs, peutVoirAffectation, onChang
         ))}
       </div>
 
-      {peutVoirAffectation && (
+      {/* Ouverte à tous les rôles quand l'API dit ce que chacun voit (lot 4 : elle ne rend que ses lignes) ; d'une API
+          d'avant, qui rend la charge de toute l'équipe, à l'encadrement seul, comme avant. */}
+      {(peutVoirAffectation || compteurs.voitNonAffectees !== undefined) && (
         <div className="flex flex-col gap-0.5">
           <p className={titreSection} data-testid="inbox-titre-affectation">
             {t('Affectation', 'Assignment')}
           </p>
-          <Entree cle="nonAffectees" label={libelleDossier('nonAffectees', compteurs, t)} n={compteurs.nonAffectees} cible="nonAffectees" />
-          {/* Un séparateur, puis une ligne par groupe, puis une par collaborateur (Julien, 2026-12-02). Chaque groupe y est,
-              y compris à zéro, comme les membres. */}
-          <hr className="my-1 border-ink-200" data-testid="inbox-separateur-affectation" />
+          {/* « Non affecté », un séparateur, puis une ligne par groupe, puis une par collaborateur (Julien, 2026-12-02).
+              Chaque groupe y est, y compris à zéro, comme les membres. Le pot commun et son séparateur s'effacent pour
+              qui ne le voit pas (lot 4) : un séparateur sous le titre ne séparerait rien. */}
+          {compteurs.voitNonAffectees !== false && (
+            <>
+              <Entree cle="nonAffectees" label={libelleDossier('nonAffectees', compteurs, t)} n={compteurs.nonAffectees} cible="nonAffectees" />
+              <hr className="my-1 border-ink-200" data-testid="inbox-separateur-affectation" />
+            </>
+          )}
           {compteurs.parGroupe.map((g) => (
             <Entree key={g.groupeId} cle={`groupe-${g.groupeId}`} label={libelleDossier({ groupe: g.groupeId }, compteurs, t)} n={g.n} cible={{ groupe: g.groupeId }} nonLues={g.nonLues} />
           ))}

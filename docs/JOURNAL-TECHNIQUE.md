@@ -5,6 +5,62 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-03 : Groupes de l'Inbox, lot 4 : ce que chaque rôle voit
+
+Plan : `docs/superpowers/plans/2026-12-02-groupes-affectation.md` (lot 4). Aucune migration : les quatre colonnes de
+visibilité existent depuis 0334 (lot 2), et leurs défauts reproduisent le comportement d'avant. Part après le lot 3
+(`migration=aucune`).
+
+- **Les jumelles SQL** (`src/inbox/assignment.ts`) : `visibiliteSql` (ce que l'acteur voit) et `ecritureSql` (ce qu'il
+  voit ET peut écrire) remplacent l'ancien `visibiliteSql` (pot commun et les siennes) et `voitTout` ; `lignesVisibles`
+  dit les lignes du menu de gauche. Un identifiant d'acteur qui n'est pas un uuid compte comme absent (jamais casté).
+- **Le magasin lit pour un acteur** : la liste (`visibilite`), les compteurs du menu (lignes filtrées, `voitNonAffectees`)
+  et « À traiter » suivent `visibiliteSql` ; le badge des non-lus et le panneau Détail suivent `ecritureSql`, ce qui leur
+  garde, aux défauts, le comportement d'avant.
+- **Les routes** : chaque route `:conversationId` de l'Inbox passe par `etapeVisibilite`, posée EN DERNIER au montage par
+  un `onRoute` limité au module (après `etapeEspace` et `etapeOffre`), 404 « conversation inconnue ». C'est l'écart au
+  plan, qui prévoyait une portée passée à chaque fonction d'ouverture (`src/inbox/ouverture.ts`) : une seule garde,
+  qu'une route ajoutée reçoit sans y penser, et que `tests/inbox-visibilite-routes.test.ts` vérifie en listant les
+  routes depuis Fastify. Les compteurs sont mis en cache par acteur (préfixe d'espace pour l'invalidation), la portée
+  5 s ; la prise rend le nom de qui l'a prise.
+- **Les règles** : `GET` et `PATCH /regles-affectation`, `get_inbox_settings` et `update_inbox_settings` portent les six
+  règles (côté Claude, des valeurs anglaises : `own`, `groups`, `colleagues`, `company`) ; le journal
+  `settings.regles_affectation` les six, avant et après.
+- **La console** : la section « Affectation » du menu de gauche s'ouvre à tous les rôles quand l'API dit ce que chacun
+  voit (d'une API d'avant, l'encadrement seul, comme avant) ; « Non affecté » et son séparateur pour qui voit le pot
+  commun seulement ; « Je m'en occupe » pose aussitôt le nom ET « à moi » (sans ce drapeau, la barre de réponse se
+  fermait à l'agent qui venait de prendre la conversation, vu en relisant `fermeeCarAffectee` ; sans nom, d'une API
+  d'avant, le badge dit « Vous » et non « Membre retiré ») ; Paramètres > Général : la section « Affectation et
+  visibilité », quatre choix pour les agents, deux pour les managers, une case « non affectées » chacun, absents d'une
+  API qui ne les rend pas.
+- **Preuves dans les deux sens** (script, md5 avant et après) : l'étape de visibilité retirée, les routes rendent la
+  conversation d'un collègue (`tests/inbox-visibilite-routes.test.ts`) ; les jumelles contre les règles pures, 42 cas
+  au banc PGlite (la branche « collègues » retirée : 10 rouges ; la case « non affectées » ignorée : 18 rouges) ;
+  `apresAffectation` sans le drapeau « à moi » (unitaire) ; la route de la prise qui rendrait le nom d'un autre membre
+  (unitaire) ; la prise revenue à l'ancien geste, l'e2e voit « Non affectée » au lieu du nom, le bug d'origine. e2e
+  contre la console construite : l'Inbox selon la visibilité (4), la section de Paramètres (7), les groupes du lot 3 (6).
+- **Banc PGlite** (les 41 tests d'intégration qui touchent l'Inbox et les groupes) : une attente d'isolation périmée par
+  le champ neuf (`voitNonAffectees`), corrigée ; le test « Performance » (une demande rouverte) rouge une fois sous
+  charge, vert seul deux fois sur le lot 4 et une fois sur le lot 3, sans lien avec la visibilité.
+- **Suite racine** : deux rouges, l'attente périmée de la prise (sans le nom), corrigée pour vérifier le nom de la
+  session ; un délai dépassé en local (`mcp-fiches-import`), vert seul.
+- **Relecture indépendante** : un rouge, corrigé dans le lot. `etapeVisibilite` laissait passer un identifiant que
+  `estUuid` refuse, or Postgres lit aussi comme uuid la forme sans tirets et la forme entre accolades (mesuré au banc) :
+  un agent restreint lisait le fil d'un collègue sous cette forme, l'archivait, le marquait lu, et un manager borné à
+  ses groupes pouvait se l'affecter. L'étape rend 404 à un tel identifiant pour qui n'est pas admin, l'affectation pour
+  tous ; `tests/inbox-visibilite-routes.test.ts` appelle chaque route sous les deux formes (rouge sans le correctif, vert
+  avec, pour l'étape comme pour l'affectation). Les tests qui appelaient les routes avec `c1` (pas un uuid) sous un
+  jeton d'agent passaient par ce trou (`http-inbox`, `corps-par-schema-inbox`, `http-inbox-rcs`) : ils visent un vrai uuid. Jaunes corrigés : les admins partagent de
+  nouveau l'entrée des compteurs (la clé par acteur la leur avait retirée, et en Pro toute l'équipe relançait trois
+  requêtes), un test tenant les deux sens ; la borne du cache de la portée, qui DÉCIDE (404, prise, réaffectation), est
+  écrite à côté de lui et au manuel (5 s sur les accès, 10 s sur les compteurs) ; le Journal des actions dit « règles
+  d'affectation et de visibilité » ; le retour arrière d'une image d'avant est écrit dans `DEPLOY.md` (les règles
+  restent en base mais ne filtrent plus). Le reste va au backlog (`todo.md`) : l'écran de conformité à trancher, la
+  conversation ouverte devenue invisible, la carte HubSpot au rôle enregistré.
+- **Doc** : fiches `repondre-dans-l-inbox` (publique, anglais, pages régénérées) et `repartir-les-conversations-en-groupes`,
+  empreintes ; `features.md` ; le manuel (l'invariant « une conversation invisible est une conversation inconnue ») ;
+  la description courte de `get_inbox_settings` et `update_inbox_settings` dit la visibilité (`npm run doc:md`).
+
 ## 2026-12-02 : Groupes de l'Inbox, lot 3 : confier une conversation à un groupe, et qui peut réaffecter
 
 Plan : `docs/superpowers/plans/2026-12-02-groupes-affectation.md` (lot 3). Aucune migration : le lot lit et écrit ce que

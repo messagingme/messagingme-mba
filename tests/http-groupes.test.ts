@@ -6,6 +6,7 @@ import type { UserAuthStore, EmailIdentity } from '../src/auth/store';
 import type { GroupesDep, GroupesRouteDeps } from '../src/http/groupes';
 import type { Groupe } from '../src/inbox/groupes.pg';
 import { DROITS, type Offre } from '../src/offres/offres';
+import { REGLES_PAR_DEFAUT } from '../src/inbox/assignment';
 
 /**
  * LES ROUTES DES GROUPES DE L'INBOX (plan `docs/superpowers/plans/2026-12-02-groupes-affectation.md`, lot 2) : admins
@@ -38,10 +39,10 @@ function app(opts: { offre?: Offre; groupes?: Partial<GroupesDep> } = {}) {
     supprimer: async (t, id) => { appels.push(['supprimer', t, id]); return id === G1 ? { rendues: 2 } : null; },
     poserMembre: async (t, id, u, poids) => { appels.push(['poserMembre', t, id, u, poids]); return id === G1 && u === U1; },
     retirerMembre: async (t, id, u) => { appels.push(['retirerMembre', t, id, u]); return id === G1 && u === U1; },
-    reglesDeReaffectation: async (t) => { appels.push(['regles', t]); return { agentsPeuventReaffecter: false, managersHorsGroupes: true }; },
-    poserReglesDeReaffectation: async (t, patch) => {
+    reglesAffectation: async (t) => { appels.push(['regles', t]); return { ...REGLES_PAR_DEFAUT }; },
+    poserReglesAffectation: async (t, patch) => {
       appels.push(['poserRegles', t, patch]);
-      return { agentsPeuventReaffecter: patch.agentsPeuventReaffecter ?? false, managersHorsGroupes: patch.managersHorsGroupes ?? true };
+      return { ...REGLES_PAR_DEFAUT, ...patch };
     },
     ...opts.groupes,
   };
@@ -206,7 +207,7 @@ describe('les deux règles de réaffectation (lot 3, Paramètres > Général)', 
     const { server, appels } = app();
     const res = await server.inject({ method: 'GET', url: '/tenants/t1/regles-affectation', ...h('admin') });
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toEqual({ agentsPeuventReaffecter: false, managersHorsGroupes: true });
+    expect(res.json()).toEqual(REGLES_PAR_DEFAUT);
     expect(appels).toEqual([['regles', 't1']]);
     await server.close();
   });
@@ -215,11 +216,11 @@ describe('les deux règles de réaffectation (lot 3, Paramètres > Général)', 
     const { server, appels, journal } = app();
     const res = await server.inject({ method: 'PATCH', url: '/tenants/t1/regles-affectation', payload: { agentsPeuventReaffecter: true }, ...h('admin') });
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toEqual({ agentsPeuventReaffecter: true, managersHorsGroupes: true });
+    expect(res.json()).toEqual({ ...REGLES_PAR_DEFAUT, agentsPeuventReaffecter: true });
     expect(appels).toContainEqual(['poserRegles', 't1', { agentsPeuventReaffecter: true }]);
     expect(journal).toEqual([{
       action: 'settings.regles_affectation', target: { kind: 'tenant', id: 't1' },
-      detail: { avant: { agentsPeuventReaffecter: false, managersHorsGroupes: true }, apres: { agentsPeuventReaffecter: true, managersHorsGroupes: true } },
+      detail: { avant: REGLES_PAR_DEFAUT, apres: { ...REGLES_PAR_DEFAUT, agentsPeuventReaffecter: true } },
     }]);
     const pareil = await server.inject({ method: 'PATCH', url: '/tenants/t1/regles-affectation', payload: { managersHorsGroupes: true }, ...h('admin') });
     expect(pareil.statusCode).toBe(200);
@@ -229,10 +230,24 @@ describe('les deux règles de réaffectation (lot 3, Paramètres > Général)', 
 
   it('un corps vide, une clé inconnue ou une valeur non booléenne : 400, rien n’est écrit', async () => {
     const { server, appels } = app();
-    for (const payload of [{}, { autre: true }, { agentsPeuventReaffecter: 'oui' }, { managersHorsGroupes: null }]) {
+    for (const payload of [{}, { autre: true }, { agentsPeuventReaffecter: 'oui' }, { managersHorsGroupes: null },
+      { visibiliteAgents: 'tout' }, { visibiliteManagers: 'collegues' }, { visibiliteAgentsNonAffectees: 'non' }]) {
       expect((await server.inject({ method: 'PATCH', url: '/tenants/t1/regles-affectation', payload, ...h('admin') })).statusCode).toBe(400);
     }
     expect(appels).toEqual([]);
+    await server.close();
+  });
+});
+
+describe('la visibilité réglée par la même route (lot 4)', () => {
+  it('🔴 un admin règle ce que voient agents et managers ; le journal porte les six règles avant et après', async () => {
+    const { server, appels, journal } = app();
+    const corps = { visibiliteAgents: 'siennes', visibiliteAgentsNonAffectees: false, visibiliteManagers: 'groupes', visibiliteManagersNonAffectees: false };
+    const res = await server.inject({ method: 'PATCH', url: '/tenants/t1/regles-affectation', payload: corps, ...h('admin') });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ ...REGLES_PAR_DEFAUT, ...corps });
+    expect(appels).toContainEqual(['poserRegles', 't1', corps]);
+    expect(journal).toEqual([{ action: 'settings.regles_affectation', target: { kind: 'tenant', id: 't1' }, detail: { avant: REGLES_PAR_DEFAUT, apres: { ...REGLES_PAR_DEFAUT, ...corps } } }]);
     await server.close();
   });
 });

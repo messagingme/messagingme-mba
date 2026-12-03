@@ -420,6 +420,17 @@ machine des workers) : `update conversations set assigned_group = null where id 
 assigned_group is not null limit 5000)`, à répéter jusqu'à `UPDATE 0`. Aucune donnée perdue : la frise garde l'événement
 `affectee_groupe`.
 
+## ⚠️ Retour arrière d'une image d'avant la visibilité par rôle (groupes de l'Inbox, lot 4, 2026-12-03)
+
+Une image d'avant ce lot ne lit pas les quatre règles de visibilité (`visibilite_agents`, `visibilite_managers` et leurs
+cases « non affectées ») : elles restent en base, mais la liste, le fil, le détail et les compteurs ne filtrent plus, et
+un agent réglé sur « les siennes » revoit toute l'entreprise jusqu'au redéploiement. Remettre les règles sur « toute
+l'entreprise » n'y change rien : c'est l'image qui ne filtre pas. Avant un tel retour arrière, prévenir les
+administrateurs des espaces qui ont restreint la visibilité (`select tenant_id from tenant_settings where
+visibilite_agents <> 'entreprise' or visibilite_managers <> 'entreprise' or not visibilite_agents_non_affectees or not
+visibilite_managers_non_affectees`, en lecture, depuis la machine des workers). Rien à migrer : ce lot n'ajoute aucune
+colonne, et la console de ce lot, face à une API d'avant, cache les choix de visibilité et garde l'écran d'avant.
+
 ## ⚠️ Le rechargement nginx n'est plus nécessaire depuis le 2026-10-03, mais s'il sert, il vient APRÈS le `healthy`
 
 Les routes de `mba.` et d'`api.` nomment `mba-api` par une variable, que nginx relit seul (résolveur de Docker,

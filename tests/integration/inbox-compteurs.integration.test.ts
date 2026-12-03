@@ -3,6 +3,10 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { Pool } from 'pg';
 import { pgSsl } from '../../src/db/ssl';
 import { PgInboxStore } from '../../src/inbox/store.pg';
+import { porteeAdmin } from '../../src/inbox/assignment';
+
+/** La portée d'un admin : les compteurs de tout l'espace, comme avant la visibilité par acteur (lot 4 des groupes). */
+const TOUT_L_ESPACE = porteeAdmin({ userId: null, role: 'admin' });
 
 /**
  * Les compteurs du menu de dossiers de l'Inbox.
@@ -162,13 +166,13 @@ describe.skipIf(!url)('compteurs du menu de dossiers', () => {
 
     it('🔴 dès que l’HUMAIN répond, le fil SORT du dossier (mais reste dans Tout)', async () => {
       const id = await filTenu('33610000002');
-      const avant = await store.compterConversations(espace);
+      const avant = await store.compterConversations(espace, TOUT_L_ESPACE);
       expect(await dansLeDossier(id)).toBe(true);
 
       await store.recordOutbound(id, 'je regarde ça', 'm-out-1', 'humain');
 
       expect(await dansLeDossier(id)).toBe(false);
-      const apres = await store.compterConversations(espace);
+      const apres = await store.compterConversations(espace, TOUT_L_ESPACE);
       expect(apres.aTraiter).toBe(avant.aTraiter - 1);
       // ⚠️ ET IL RESTE DANS « TOUT » : on ne le range pas, on cesse seulement de le RÉCLAMER.
       expect(apres.tout).toBe(avant.tout);
@@ -283,7 +287,7 @@ describe.skipIf(!url)('compteurs du menu de dossiers', () => {
   });
 
   it('🔴 les compteurs portent sur TOUTE la base, et s’accordent entre eux', async () => {
-    const c = await store.compterConversations(tenantId);
+    const c = await store.compterConversations(tenantId, TOUT_L_ESPACE);
     expect(c.tout).toBe(4);
     expect(c.aTraiter).toBe(2);
     expect(c.signalees).toBe(1);
@@ -295,7 +299,7 @@ describe.skipIf(!url)('compteurs du menu de dossiers', () => {
   });
 
   it('🔴 « Tout » EXCLUT les archivées : sinon deux dossiers compteraient la même conversation', async () => {
-    const c = await store.compterConversations(tenantId);
+    const c = await store.compterConversations(tenantId, TOUT_L_ESPACE);
     // Cinq conversations visibles en tout (la bloquée ne compte pas), réparties SANS recouvrement.
     expect(c.tout + c.archivees).toBe(5);
   });
@@ -325,7 +329,7 @@ describe.skipIf(!url)('compteurs du menu de dossiers', () => {
   it('🔴 un contact BLOQUÉ ne compte NULLE PART, comme il n’apparaît nulle part', async () => {
     // C'est la correction : l'ancien `countATraiter` comptait cette conversation (elle est `app_human`)
     // alors que la liste ne la montre pas. Le compteur dépassait donc le nombre de lignes affichées.
-    const c = await store.compterConversations(tenantId);
+    const c = await store.compterConversations(tenantId, TOUT_L_ESPACE);
     const vues = (await store.listConversations(tenantId)).map((x) => x.id);
     expect(vues).not.toContain(convBloquee);
     expect(c.aTraiter).toBe(2); // et non 3
@@ -335,7 +339,7 @@ describe.skipIf(!url)('compteurs du menu de dossiers', () => {
   it('🔴 la charge par membre liste TOUS les membres, y compris ceux à ZÉRO', async () => {
     // C'est ce qui répond à la question du manager : un collaborateur sans conversation est une
     // information, et ne le montrer que lorsqu'il en a le rendrait invisible au moment où on le cherche.
-    const c = await store.compterConversations(tenantId);
+    const c = await store.compterConversations(tenantId, TOUT_L_ESPACE);
     // Aucun message dans ce décor : rien de non lu (le cas a son propre test, « le gras du menu »).
     expect(c.parMembre).toEqual([
       { userId: jean, nom: 'Jean', n: 2, nonLues: 0 },
@@ -346,7 +350,7 @@ describe.skipIf(!url)('compteurs du menu de dossiers', () => {
   it('une conversation ARCHIVÉE ne compte pas dans la charge de son affectataire', async () => {
     // Jean en a trois affectées, dont une archivée : sa charge est de deux. Une charge qui compterait le
     // rangé annoncerait du travail qui n'existe plus.
-    const c = await store.compterConversations(tenantId);
+    const c = await store.compterConversations(tenantId, TOUT_L_ESPACE);
     expect(c.parMembre.find((m) => m.userId === jean)?.n).toBe(2);
   });
 
@@ -386,7 +390,7 @@ describe.skipIf(!url)('compteurs du menu de dossiers', () => {
       await poser('33700000002', { archivee: true });  // rangée -> ne compte pas
       await poser('33700000003', { bloque: true });    // bloquée -> ne compte pas
 
-      expect(await store2.countUnread(t2, { userId: null, role: 'admin' })).toBe(1);
+      expect(await store2.countUnread(t2, TOUT_L_ESPACE)).toBe(1);
     } finally {
       await pool.query('delete from tenants where id = $1', [t2]);
     }
@@ -429,13 +433,13 @@ describe.skipIf(!url)('compteurs du menu de dossiers', () => {
       await poser('33800000003', {});                                   // non lue, à personne
       await poser('33800000004', { affectee: paul, archivee: true });   // rangée : ne compte pas
 
-      const avant = await store3.compterConversations(t3);
+      const avant = await store3.compterConversations(t3, TOUT_L_ESPACE);
       expect(avant.aTraiter).toBe(3);
       expect(avant.aTraiterNonLues).toBe(2);
       expect(avant.parMembre).toEqual([{ userId: paul, nom: 'Paul', n: 2, nonLues: 1 }]);
 
       await store3.markConversationRead(t3, aOuvrir);
-      const apres = await store3.compterConversations(t3);
+      const apres = await store3.compterConversations(t3, TOUT_L_ESPACE);
       expect(apres.aTraiterNonLues).toBe(1);
       expect(apres.parMembre).toEqual([{ userId: paul, nom: 'Paul', n: 2, nonLues: 0 }]);
     } finally {
@@ -449,9 +453,9 @@ describe.skipIf(!url)('compteurs du menu de dossiers', () => {
       `insert into tenants (name) values ('itest-inbox-compteurs-autre') returning id`,
     )).rows[0]!.id;
     try {
-      const c = await store.compterConversations(autre);
+      const c = await store.compterConversations(autre, TOUT_L_ESPACE);
       // `parGroupe` (lot 3 des groupes) : aucun groupe d'un autre espace n'y apparaît non plus.
-      expect(c).toEqual({ tout: 0, aTraiter: 0, aTraiterNonLues: 0, urgentes: 0, signalees: 0, archivees: 0, traitees: 0, nonAffectees: 0, parMembre: [], parGroupe: [] });
+      expect(c).toEqual({ tout: 0, aTraiter: 0, aTraiterNonLues: 0, urgentes: 0, signalees: 0, archivees: 0, traitees: 0, nonAffectees: 0, voitNonAffectees: true, parMembre: [], parGroupe: [] });
     } finally {
       await pool.query('delete from tenants where id = $1', [autre]);
     }
@@ -526,7 +530,7 @@ describe.skipIf(!url)('signalement manuel : deux sources, une union', () => {
   });
 
   it('🔴 le dossier montre l’UNION, et ne compte personne deux fois', async () => {
-    const c = await store.compterConversations(tenantId);
+    const c = await store.compterConversations(tenantId, TOUT_L_ESPACE);
     expect(c.signalees).toBe(3); // IA seule + humain seul + les deux, JAMAIS 4
     const liste = await store.listConversations(tenantId, { signalees: true });
     expect(liste.map((x) => x.id).sort()).toEqual([parIA, parHumain, parLesDeux].sort());
@@ -557,7 +561,7 @@ describe.skipIf(!url)('signalement manuel : deux sources, une union', () => {
       'select signalee_le, signalee_par from conversations where id = $1', [parHumain],
     );
     expect(r.rows[0]).toEqual({ signalee_le: null, signalee_par: null });
-    expect((await store.compterConversations(tenantId)).signalees).toBe(2);
+    expect((await store.compterConversations(tenantId, TOUT_L_ESPACE)).signalees).toBe(2);
     await store.signalerConversation(tenantId, parHumain, true, { collaborateur: operateur }); // fixture remise d'aplomb
   });
 

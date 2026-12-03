@@ -485,6 +485,23 @@ describe('inbox : conversations non lues', () => {
     await a.close();
   });
 
+  it('🔴 deux admins partagent le comptage (ils voient tout) ; deux agents, jamais : chacun le sien (lot 4)', async () => {
+    let comptages = 0;
+    const a = app({ inbox: { countUnread: async (_t: string, portee: { acteur: { userId: string | null } }) => { comptages += 1; return portee.acteur.userId === 'u-agent-1' ? 1 : 2; } } });
+    const lire = async (userId: string, role: string): Promise<number> => {
+      const jeton = await signSession({ userId, tenantId: 't1', role }, SECRET);
+      return (await a.inject({ method: 'GET', url: '/tenants/t1/conversations/unread-count', headers: { authorization: `Bearer ${jeton}` } })).json<{ count: number }>().count;
+    };
+    await lire('u-admin-1', 'admin');
+    await lire('u-admin-2', 'admin');
+    expect(comptages).toBe(1);
+    // Le chiffre d'un agent est le sien : servi à un autre, il dirait ce que cet autre ne voit pas.
+    expect(await lire('u-agent-1', 'agent')).toBe(1);
+    expect(await lire('u-agent-2', 'agent')).toBe(2);
+    expect(comptages).toBe(3);
+    await a.close();
+  });
+
   it('marquer un fil comme lu -> le compteur suivant RECOMPTE (la pastille retombe tout de suite)', async () => {
     let restants = 7;
     let comptages = 0;
@@ -679,7 +696,12 @@ describe('GET /conversations — pagination et filtre', () => {
   /** Capture les options reçues par le store. */
   function espion() {
     const recus: Array<unknown> = [];
-    const a = app({ inbox: { listConversations: async (_t: string, opts?: unknown) => { recus.push(opts); return []; } } });
+    const a = app({ inbox: { listConversations: async (_t: string, opts?: unknown) => {
+      // La portée de l'acteur, que la route pose toujours (lot 4), se vérifie à part : ici, les seuls dossiers.
+      const { visibilite: _portee, ...dossiers } = (opts ?? {}) as Record<string, unknown>;
+      recus.push(dossiers);
+      return [];
+    } } });
     return { a, recus };
   }
 
@@ -770,13 +792,15 @@ describe('affectation des conversations', () => {
   });
   const comme = (jeton: string) => ({ headers: { 'content-type': 'application/json', authorization: `Bearer ${jeton}` } });
 
-  /** App dont la conversation `c1` est affectée à `assignee`. */
+  /** App dont la conversation `CONV` est affectée à `assignee`. */
   function appAvecAffectation(assignee: string | null) {
     const poses: Array<{ id: string; assignee: string | null; par: AuteurDuChangement }> = [];
     const a = app({
       inbox: {
         getAssignee: async () => assignee,
         cibleDe: async () => { const x = assignee; return x === undefined ? undefined : { assignedTo: x, assignedGroup: null }; },
+        // La conversation sous son vrai identifiant : un `c1` (pas un uuid) serait refusé par l'étape de visibilité (lot 4).
+        getConversationContext: async (id: string) => (id === CONV ? { waId: '33611', windowOpen: true, lastInboundAt: '2026-07-06T00:00:00.000Z' } : null),
         setAssignee: async (_t: string, id: string, who: string | null, par: AuteurDuChangement) => { poses.push({ id, assignee: who, par }); return true; },
       },
       // Câblé comme en production : sans lui la route rend 503 « indisponible sur cette instance » AVANT
@@ -788,21 +812,21 @@ describe('affectation des conversations', () => {
 
   it('conversation NON affectée : un agent quelconque peut répondre', async () => {
     const { a } = appAvecAffectation(null);
-    const res = await a.inject({ method: 'POST', url: '/tenants/t1/conversations/c1/reply', ...comme(jetons.autre), payload: { text: 'bonjour' } });
+    const res = await a.inject({ method: 'POST', url: `/tenants/t1/conversations/${CONV}/reply`, ...comme(jetons.autre), payload: { text: 'bonjour' } });
     expect(res.statusCode).toBe(200);
     await a.close();
   });
 
   it('affectée : l’agent DÉSIGNÉ peut répondre', async () => {
     const { a } = appAvecAffectation('u-affecte');
-    const res = await a.inject({ method: 'POST', url: '/tenants/t1/conversations/c1/reply', ...comme(jetons.affecte), payload: { text: 'bonjour' } });
+    const res = await a.inject({ method: 'POST', url: `/tenants/t1/conversations/${CONV}/reply`, ...comme(jetons.affecte), payload: { text: 'bonjour' } });
     expect(res.statusCode).toBe(200);
     await a.close();
   });
 
   it('🔴 affectée : un AUTRE agent est refusé par le SERVEUR (403)', async () => {
     const { a } = appAvecAffectation('u-affecte');
-    const res = await a.inject({ method: 'POST', url: '/tenants/t1/conversations/c1/reply', ...comme(jetons.autre), payload: { text: 'coucou' } });
+    const res = await a.inject({ method: 'POST', url: `/tenants/t1/conversations/${CONV}/reply`, ...comme(jetons.autre), payload: { text: 'coucou' } });
     expect(res.statusCode).toBe(403);
     expect(res.json<{ code: string }>().code).toBe('assigned_to_other');
     await a.close();
@@ -812,12 +836,12 @@ describe('affectation des conversations', () => {
     // Les trois routes écrivent au client : protéger la seule réponse texte laisserait deux portes ouvertes.
     const { a } = appAvecAffectation('u-affecte');
     const tpl = await a.inject({
-      method: 'POST', url: '/tenants/t1/conversations/c1/send-template', ...comme(jetons.autre),
+      method: 'POST', url: `/tenants/t1/conversations/${CONV}/send-template`, ...comme(jetons.autre),
       payload: { templateName: 'promo', language: 'fr' },
     });
     expect(tpl.statusCode).toBe(403);
     const wf = await a.inject({
-      method: 'POST', url: '/tenants/t1/conversations/c1/workflow', ...comme(jetons.autre),
+      method: 'POST', url: `/tenants/t1/conversations/${CONV}/workflow`, ...comme(jetons.autre),
       payload: { workflowId: 'wf1' },
     });
     expect(wf.statusCode).toBe(403);
@@ -826,18 +850,18 @@ describe('affectation des conversations', () => {
 
   it('un MANAGER peut toujours reprendre la main sur une conversation affectée à un autre', async () => {
     const { a } = appAvecAffectation('u-affecte');
-    const res = await a.inject({ method: 'POST', url: '/tenants/t1/conversations/c1/reply', ...comme(jetons.manager), payload: { text: 'je reprends' } });
+    const res = await a.inject({ method: 'POST', url: `/tenants/t1/conversations/${CONV}/reply`, ...comme(jetons.manager), payload: { text: 'je reprends' } });
     expect(res.statusCode).toBe(200);
     await a.close();
   });
 
   it('un manager affecte ; un agent ne peut pas', async () => {
     const { a, poses } = appAvecAffectation(null);
-    const ok = await a.inject({ method: 'PATCH', url: '/tenants/t1/conversations/c1/assignee', ...comme(jetons.manager), payload: { assignee: 'u-affecte' } });
+    const ok = await a.inject({ method: 'PATCH', url: `/tenants/t1/conversations/${CONV}/assignee`, ...comme(jetons.manager), payload: { assignee: 'u-affecte' } });
     expect(ok.statusCode).toBe(200);
-    expect(poses).toEqual([{ id: 'c1', assignee: 'u-affecte', par: { collaborateur: 'u-manager' } }]);
+    expect(poses).toEqual([{ id: CONV, assignee: 'u-affecte', par: { collaborateur: 'u-manager' } }]);
 
-    const ko = await a.inject({ method: 'PATCH', url: '/tenants/t1/conversations/c1/assignee', ...comme(jetons.autre), payload: { assignee: 'u-autre' } });
+    const ko = await a.inject({ method: 'PATCH', url: `/tenants/t1/conversations/${CONV}/assignee`, ...comme(jetons.autre), payload: { assignee: 'u-autre' } });
     expect(ko.statusCode).toBe(403);
     expect(poses).toHaveLength(1); // rien d'écrit sur le refus
     await a.close();
@@ -855,7 +879,7 @@ describe('affectation des conversations', () => {
       },
     });
     await a.inject({ method: 'GET', url: '/tenants/t1/conversations/counts', ...comme(jetons.manager) });
-    const affectation = await a.inject({ method: 'PATCH', url: '/tenants/t1/conversations/c1/assignee', ...comme(jetons.manager), payload: { assignee: 'u-affecte' } });
+    const affectation = await a.inject({ method: 'PATCH', url: `/tenants/t1/conversations/${CONV}/assignee`, ...comme(jetons.manager), payload: { assignee: 'u-affecte' } });
     await a.inject({ method: 'GET', url: '/tenants/t1/conversations/counts', ...comme(jetons.manager) });
     expect(affectation.statusCode).toBe(200);
     expect(lectures).toBe(2);
@@ -864,7 +888,7 @@ describe('affectation des conversations', () => {
 
   it('`assignee: null` libère la conversation', async () => {
     const { a, poses } = appAvecAffectation('u-affecte');
-    const res = await a.inject({ method: 'PATCH', url: '/tenants/t1/conversations/c1/assignee', ...comme(jetons.manager), payload: { assignee: null } });
+    const res = await a.inject({ method: 'PATCH', url: `/tenants/t1/conversations/${CONV}/assignee`, ...comme(jetons.manager), payload: { assignee: null } });
     expect(res.statusCode).toBe(200);
     expect(poses[0]?.assignee).toBeNull();
     await a.close();
@@ -875,7 +899,7 @@ describe('affectation des conversations', () => {
     // un `null` explicite.
     const { a, poses } = appAvecAffectation('u-affecte');
     for (const assignee of [undefined, '', '   ', 42, {}, []]) {
-      const res = await a.inject({ method: 'PATCH', url: '/tenants/t1/conversations/c1/assignee', ...comme(jetons.manager), payload: { assignee } });
+      const res = await a.inject({ method: 'PATCH', url: `/tenants/t1/conversations/${CONV}/assignee`, ...comme(jetons.manager), payload: { assignee } });
       expect(res.statusCode).toBe(400);
     }
     expect(poses).toEqual([]);
@@ -883,9 +907,10 @@ describe('affectation des conversations', () => {
   });
 
   it('🔴 sans dépendance câblée, tout le monde écrit (comportement d’avant l’affectation)', async () => {
-    // Une instance dont le store n'expose pas l'affectation ne doit pas se retrouver à tout bloquer.
-    const a = app();
-    const res = await a.inject({ method: 'POST', url: '/tenants/t1/conversations/c1/reply', ...comme(jetons.autre), payload: { text: 'bonjour' } });
+    // Une instance dont le store n'expose pas l'affectation ne doit pas se retrouver à tout bloquer. La conversation sous
+    // son vrai identifiant : un `c1` serait refusé par l'étape de visibilité (lot 4).
+    const a = app({ inbox: { getConversationContext: async (id: string) => (id === CONV ? { waId: '33611', windowOpen: true, lastInboundAt: '2026-07-06T00:00:00.000Z' } : null) } });
+    const res = await a.inject({ method: 'POST', url: `/tenants/t1/conversations/${CONV}/reply`, ...comme(jetons.autre), payload: { text: 'bonjour' } });
     expect(res.statusCode).toBe(200);
     await a.close();
   });
@@ -1035,7 +1060,7 @@ describe('signaler à la main, et prendre le fil', () => {
 
   it('🔴 ouvert aux OPÉRATEURS : ranger sa boîte n’est pas une décision d’administration', async () => {
     const a = app({ inbox: { signalerConversation: async () => true } });
-    expect((await a.inject({ method: 'POST', url: `/tenants/t1/conversations/c1/signaler`, ...authAgent() })).statusCode).toBe(200);
+    expect((await a.inject({ method: 'POST', url: `/tenants/t1/conversations/${CONV}/signaler`, ...authAgent() })).statusCode).toBe(200);
   });
 
   it('conversation inconnue -> 404, jamais un 200 qui annoncerait un rangement qui n’a pas eu lieu', async () => {
@@ -1073,16 +1098,15 @@ describe('signaler à la main, et prendre le fil', () => {
   });
 
   it('🔴 un AGENT peut marquer urgente la conversation confiée à un collègue (même règle que le signalement)', async () => {
-    // L'affectation décide qui ÉCRIT au client, pas qui peut alerter l'équipe : la route ne la consulte pas.
-    let lue = false;
+    // L'affectation décide qui ÉCRIT au client, pas qui peut alerter l'équipe : une conversation que l'agent VOIT (les
+    // règles par défaut : toute l'entreprise) se marque, même confiée à un collègue. La visibilité (lot 4) lit la cible
+    // pour décider de la voir, jamais pour refuser à cause de l'affectation.
     const a = app({ inbox: {
       marquerUrgente: async () => true,
-      getAssignee: async () => { lue = true; return 'u-collegue'; },
-      cibleDe: async () => { lue = true; return { assignedTo: 'u-collegue', assignedGroup: null }; },
+      cibleDe: async () => ({ assignedTo: 'u-collegue', assignedGroup: null }),
     } });
     const res = await a.inject({ method: 'POST', url: `/tenants/t1/conversations/${CONV}/urgent`, ...authAgent() });
     expect(res.statusCode).toBe(200);
-    expect(lue).toBe(false);
     await a.close();
   });
 
@@ -1404,6 +1428,7 @@ describe('un agent PREND une conversation du pot commun (migration 0160)', () =>
         getAssignee: async () => (o.assignee === undefined ? null : o.assignee),
         cibleDe: async () => { const x = (o.assignee === undefined ? null : o.assignee); return x === undefined ? undefined : { assignedTo: x, assignedGroup: null }; },
         prendreSiLibre: async (_t, id, userId) => { prises.push({ id, userId }); return o.prendre ?? true; },
+        membresPourAffectation: async () => [{ id: 'u-agent', nom: 'Alice Agent' }, { id: 'u-quelqu-un-dautre', nom: 'Bob' }],
       },
       agentsPeuventPrendre: async () => o.reglage,
     });
@@ -1416,7 +1441,8 @@ describe('un agent PREND une conversation du pot commun (migration 0160)', () =>
     const { a, prises } = monter({ reglage: true });
     const res = await a.inject({ method: 'POST', url, ...comme(jetons.agent), payload: { assignee: 'u-quelqu-un-dautre' } });
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toEqual({ conversationId: CONV, assignee: 'u-agent' });
+    // Le nom rendu est celui de la session (lot 4) : la conversation ouverte le montre aussitôt.
+    expect(res.json()).toEqual({ conversationId: CONV, assignee: 'u-agent', assigneeNom: 'Alice Agent' });
     expect(prises).toEqual([{ id: CONV, userId: 'u-agent' }]);
   });
 
@@ -1522,7 +1548,11 @@ describe('les filtres de la liste arrivent au magasin', () => {
   const vus: Array<Record<string, unknown>> = [];
   const espion = () => app({
     inbox: {
-      listConversations: async (_t, opts) => { vus.push({ ...(opts ?? {}) }); return []; },
+      listConversations: async (_t, opts) => {
+        const { visibilite: _portee, ...dossiers } = (opts ?? {}) as Record<string, unknown>;
+        vus.push(dossiers);
+        return [];
+      },
     },
   });
 
@@ -1588,9 +1618,9 @@ describe('GET detail d’une conversation', () => {
     historique: [],
   };
 
-  it('rend le détail du dépôt, et lui passe l’acteur de la session', async () => {
+  it('rend le détail du dépôt, et lui passe la portée de l’acteur de la session', async () => {
     const acteurs: unknown[] = [];
-    const a = app({ inbox: { detailConversation: async (_t, _id, acteur) => { acteurs.push(acteur); return DETAIL; } } });
+    const a = app({ inbox: { detailConversation: async (_t, _id, portee) => { acteurs.push(portee.acteur); return DETAIL; } } });
     const res = await a.inject({ method: 'GET', url: `/tenants/t1/conversations/${CONV}/detail`, ...authAgent() });
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual(DETAIL);

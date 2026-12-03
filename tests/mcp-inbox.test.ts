@@ -5,6 +5,7 @@ import { TAILLE_MAX_IMAGE_MCP } from '../src/mcp/outils-inbox';
 import { CreditEpuise, PlafondIaAtteint, RienATranscrire } from '../src/inbox/transcrire';
 import { MediaTropGros } from '../src/meta/media';
 import { MediaExpire } from '../src/inbox/media-entrant';
+import { REGLES_PAR_DEFAUT } from '../src/inbox/assignment';
 
 /**
  * L'INBOX DEPUIS CLAUDE (lot 1 du CSM virtuel, B10, livraison 2a) : les marques d'une conversation sont les MÊMES
@@ -70,7 +71,7 @@ function monter(o: { transcrire?: (id: string, cible: string | null) => Promise<
     marquesConversation: marques,
     reglagesInbox: reglages,
     // Les deux règles de réaffectation (lot 3 des groupes), lues avec les autres réglages : leurs défauts ici.
-    compte: { equipe: { groupes: { reglesDeReaffectation: async () => ({ agentsPeuventReaffecter: false, managersHorsGroupes: true }) } } },
+    compte: { equipe: { groupes: { reglesAffectation: async () => ({ ...REGLES_PAR_DEFAUT }) } } },
     ouvrirConversation: async (tenant: string, id: string) => {
       // Comme Postgres : un identifiant qui n'est pas un uuid fait lever la requête (22P02).
       if (!/^[0-9a-f-]{36}$/.test(id)) throw new Error('22P02 : invalid input syntax for type uuid');
@@ -178,7 +179,10 @@ describe('l’Inbox depuis Claude (CSM, B10, livraison 2a)', () => {
 
   it('get_inbox_settings et update_inbox_settings : les réglages de l’écran, seul ce qui est donné change, la reprise bornée', async () => {
     const { deps, reglages } = monter();
-    const regles = { agents_can_reassign: false, managers_outside_groups: true };
+    const regles = {
+      agents_can_reassign: false, managers_outside_groups: true,
+      agents_see: 'company', agents_see_unassigned: true, managers_see: 'company', managers_see_unassigned: true,
+    };
     expect(await outil('get_inbox_settings').executer(deps, T, {}, MOI)).toEqual({ agents_can_take: false, handback_seconds: null, ...regles });
     expect(await outil('update_inbox_settings').executer(deps, T, { handback_seconds: 3600 }, MOI)).toEqual({ agents_can_take: false, handback_seconds: 3600, ...regles });
     expect(reglages.ecrits).toEqual([`${T}:reprise:3600`]);

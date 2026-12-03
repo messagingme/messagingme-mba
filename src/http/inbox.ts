@@ -77,11 +77,11 @@ export interface InboxDep extends ConversationsRepondre {
    */
   ouvrirConversationDuContact(tenantId: string, contactId: string): Promise<string | null>;
   /** Nombre de conversations non lues (pastille du menu). 0 -> la pastille ne s'affiche pas. */
-  countUnread(tenantId: string, acteur: { userId: string | null; role: string | null }): Promise<number>;
+  countUnread(tenantId: string, portee: PorteeActeur): Promise<number>;
   /** Nombre de conversations « À traiter ». */
-  countATraiter(tenantId: string): Promise<number>;
+  countATraiter(tenantId: string, portee: PorteeActeur): Promise<number>;
   /** Les compteurs du menu de dossiers, plus la charge par membre. */
-  compterConversations(tenantId: string): Promise<CompteursInbox>;
+  compterConversations(tenantId: string, portee: PorteeActeur): Promise<CompteursInbox>;
   /**
    * Range une conversation dans Archivé, ou l'en sort. `false` = inconnue dans cet espace -> 404. `par` : qui le
    * fait, pour le journal du panneau Détail (les écritures de l'Inbox disent toutes qui les demande).
@@ -132,7 +132,7 @@ export interface InboxDep extends ConversationsRepondre {
    * inconnue dans cet espace OU invisible de cet acteur (la règle de `src/inbox/assignment.ts`) : les deux
    * rendent 404, un agent n'apprend pas qu'une conversation existe chez un collègue.
    */
-  detailConversation(tenantId: string, conversationId: string, acteur: { userId: string | null; role: string | null }): Promise<DetailConversation | null>;
+  detailConversation(tenantId: string, conversationId: string, portee: PorteeActeur): Promise<DetailConversation | null>;
 }
 
 export interface InboxRouteDeps extends DepsRepondre {
@@ -418,26 +418,71 @@ export function registerInbox(
   // compteurs (non-lus, à traiter, menu de dossiers), d'où la seconde instance juste en dessous.
   const compteurs = cacheCourt<number>(COMPTEURS_TTL_MS);
   /**
-   * 🔴 La clé porte l'utilisateur : la pastille est celle de chaque membre, et une clé sur le seul espace
-   * servirait au second le chiffre du premier.
+   * 🔴 Depuis le lot 4 des groupes, CHAQUE compteur est celui d'un acteur (ce qu'il voit) : sa clé porte le rôle et
+   * l'utilisateur, et une clé sur le seul espace servirait au second le chiffre du premier.
    */
-  const cleUnread = (tenant: string, userId: string | null): string => `unread:${tenant}:${userId ?? '-'}`;
-  const cleATraiter = (tenant: string): string => `todo:${tenant}`;
+  const cleActeur = (req: FastifyRequest): string => `${req.auth?.role ?? '-'}:${req.auth?.userId ?? '-'}`;
+  /**
+   * Sauf pour les admins : ils voient tout, et leurs compteurs ne dépendent que de l'espace (`visibiliteSql` rend `true`,
+   * `lignesVisibles` toutes les lignes), donc ils partagent une entrée, comme avant le lot 4. En Pro, c'est toute
+   * l'équipe. ⚠️ Jamais pour la PORTÉE (`porteeDeLaRequete`) : elle porte l'identité de l'acteur (« à moi »).
+   */
+  const cleCompteurs = (req: FastifyRequest): string => (req.auth?.role === 'admin' ? 'admin' : cleActeur(req));
+  const cleUnread = (tenant: string, req: FastifyRequest): string => `unread:${tenant}:${cleCompteurs(req)}`;
+  const cleATraiter = (tenant: string, req: FastifyRequest): string => `todo:${tenant}:${cleCompteurs(req)}`;
   /**
    * Le même mécanisme, une seconde instance : le menu de dossiers rend un objet, pas un nombre, et le cache est
    * typé. Ce qui compte est qu'il n'y ait qu'un endroit où l'on invalide, juste en dessous.
    */
   const compteursMenu = cacheCourt<CompteursInbox>(COMPTEURS_TTL_MS);
-  const cleMenu = (tenant: string): string => `menu:${tenant}`;
+  const cleMenu = (tenant: string, req: FastifyRequest): string => `menu:${tenant}:${cleCompteurs(req)}`;
   /** Une écriture vient de changer ce que les compteurs disent : tous repartent en base au prochain appel.
   *  Un compteur oublié ici resterait juste assez longtemps pour qu'on le croie. */
   const invaliderCompteurs = (tenant: string): void => {
-    // Par préfixe pour les non-lus : la clé porte l'utilisateur, donc invalider `unread:<espace>` tout court ne
-    // toucherait aucune entrée.
+    // Par préfixe : chaque clé porte l'acteur, donc invalider `unread:<espace>` tout court ne toucherait aucune entrée.
     compteurs.invaliderPrefixe(`unread:${tenant}:`);
-    compteurs.invalider(cleATraiter(tenant));
-    compteursMenu.invalider(cleMenu(tenant));
+    compteurs.invaliderPrefixe(`todo:${tenant}:`);
+    compteursMenu.invaliderPrefixe(`menu:${tenant}:`);
   };
+  /**
+   * LA PORTÉE DE L'ACTEUR (lot 4) : ses groupes, ses collègues et les règles de l'espace, gardés cinq secondes par acteur
+   * (la liste se relit toutes les quinze secondes, chaque route d'une conversation la lit). ⚠️ C'est l'EXCEPTION à la
+   * règle de `cacheCourt` (« jamais une décision ») : la portée décide des 404, de la prise et de la réaffectation, et
+   * c'est voulu, avec sa borne. Retirer quelqu'un d'un groupe ou resserrer une règle mord en cinq secondes au plus sur
+   * chaque copie de l'API (aucune invalidation ne traverserait les copies), dix sur les compteurs, calculés avec une
+   * portée qui a jusqu'à cinq secondes puis gardés cinq secondes.
+   */
+  const portees = cacheCourt<PorteeActeur>(COMPTEURS_TTL_MS);
+  const porteeDeLaRequete = (req: FastifyRequest, tenant: string): Promise<PorteeActeur> => {
+    const acteur = { userId: req.auth?.userId ?? null, role: req.auth?.role ?? null };
+    return portees.lire(`${tenant}:${cleActeur(req)}`, () => deps.inbox.porteeDe(tenant, acteur));
+  };
+  /**
+   * 🔴 UNE CONVERSATION INVISIBLE EST UNE CONVERSATION INCONNUE (lot 4, spec § 7.5). Chaque route de ce module qui prend
+   * une conversation (`:conversationId`) passe par cette étape, posée APRÈS la garde, `etapeEspace` et l'étape d'offre
+   * (un crochet `onRoute` enregistré après le leur), et répond 404 comme pour une conversation d'un autre espace. Une
+   * conversation inconnue passe : la route répond comme avant. Un admin voit tout.
+   * 🔴 Un identifiant que `estUuid` refuse est INCONNU, jamais ignoré (relecture du lot 4) : Postgres lit aussi comme
+   * uuid la forme sans tirets et la forme entre accolades (`uuid_in`), et une route qui cherche `where id = $2`
+   * trouverait la vraie conversation sans que cette étape l'ait jugée.
+   * `tests/inbox-visibilite-routes.test.ts` appelle chaque route du module : une route ajoutée demain y entre seule.
+   */
+  const etapeVisibilite = async (req: FastifyRequest, reply: FastifyReply): Promise<void> => {
+    if (reply.sent) return;
+    const { conversationId } = (req.params ?? {}) as { conversationId?: string };
+    if (conversationId === undefined || req.auth?.role === 'admin') return;
+    if (!estUuid(conversationId)) { await reply.code(404).send({ error: 'conversation inconnue' }); return; }
+    const tenant = espaceVerifie(req);
+    const cible = await deps.inbox.cibleDe(tenant, conversationId);
+    if (cible === undefined) return;
+    if (!voit(await porteeDeLaRequete(req, tenant), cible)) await reply.code(404).send({ error: 'conversation inconnue' });
+  };
+  let poserVisibilite = true;
+  app.addHook('onRoute', (r) => {
+    if (!poserVisibilite || !r.path.includes(':conversationId')) return;
+    const chaine = r.preHandler === undefined ? [] : Array.isArray(r.preHandler) ? r.preHandler : [r.preHandler];
+    r.preHandler = [...chaine, etapeVisibilite];
+  });
 
   /**
    * Le réglage « les agents peuvent prendre », lu seulement quand il décide de quelque chose. La liste ne tombe
@@ -500,6 +545,9 @@ export function registerInbox(
       // ou mal formé = non urgent, le rang de toute conversation pour une console d'avant 0216.
       opts.before = { at: q.beforeAt, id: q.beforeId, urgente: q.beforeUrgente === '1' || q.beforeUrgente === 'true' };
     }
+    // 🔴 Ce que voit l'acteur (lot 4 des groupes) : la liste ne rend que cela, quel que soit le dossier demandé.
+    const portee = await porteeDeLaRequete(req, tenant);
+    opts.visibilite = portee;
     const conversations = await deps.inbox.listConversations(tenant, opts);
     // `assignedToMe` est calculé ici plutôt que déduit à l'écran : la session du navigateur ne porte pas
     // d'identifiant d'utilisateur, et le serveur sait déjà qui appelle.
@@ -515,7 +563,6 @@ export function registerInbox(
      * (`src/inbox/assignment.ts`) : affecter (le menu), prendre (« Je m'en occupe »). Le drapeau global `peutPrendre`
      * reste, pour le pot commun, lu par une console publiée avant ce lot.
      */
-    const portee = await deps.inbox.porteeDe(tenant, acteur);
     const cible = (c: { assignedTo: string | null; assignedGroup?: string | null }): CibleConversation =>
       ({ assignedTo: c.assignedTo, assignedGroup: c.assignedGroup ?? null });
     return reply.code(200).send({
@@ -539,7 +586,8 @@ export function registerInbox(
     const tenant = espaceVerifie(req);
     // `deps.inbox.compterConversations(...)` dans la fermeture, jamais une référence détachée : même raison que
     // pour `todo-count` juste en dessous.
-    const compte = await compteursMenu.lire(cleMenu(tenant), () => deps.inbox.compterConversations(tenant));
+    const portee = await porteeDeLaRequete(req, tenant);
+    const compte = await compteursMenu.lire(cleMenu(tenant, req), () => deps.inbox.compterConversations(tenant, portee));
     return reply.code(200).send(compte);
   });
 
@@ -742,7 +790,8 @@ export function registerInbox(
     const tenant = espaceVerifie(req);
     // `deps.inbox.countATraiter(...)` dans la fermeture, jamais une référence détachée : un store de production y
     // perdrait son `this`.
-    const count = await compteurs.lire(cleATraiter(tenant), () => deps.inbox.countATraiter(tenant));
+    const portee = await porteeDeLaRequete(req, tenant);
+    const count = await compteurs.lire(cleATraiter(tenant, req), () => deps.inbox.countATraiter(tenant, portee));
     return reply.code(200).send({ count });
   });
 
@@ -753,8 +802,8 @@ export function registerInbox(
    */
   app.get('/tenants/:tenantId/conversations/unread-count', opts, async (req, reply) => {
     const tenant = espaceVerifie(req);
-    const acteur = { userId: req.auth?.userId ?? null, role: req.auth?.role ?? null };
-    const count = await compteurs.lire(cleUnread(tenant, acteur.userId), () => deps.inbox.countUnread(tenant, acteur));
+    const portee = await porteeDeLaRequete(req, tenant);
+    const count = await compteurs.lire(cleUnread(tenant, req), () => deps.inbox.countUnread(tenant, portee));
     return reply.code(200).send({ count });
   });
 
@@ -829,8 +878,7 @@ export function registerInbox(
     const tenant = espaceVerifie(req);
     const { conversationId } = req.params as { conversationId: string };
     if (!estUuid(conversationId)) return reply.code(404).send({ error: 'conversation inconnue' });
-    const acteur = { userId: req.auth?.userId ?? null, role: req.auth?.role ?? null };
-    const detail = await deps.inbox.detailConversation(tenant, conversationId, acteur);
+    const detail = await deps.inbox.detailConversation(tenant, conversationId, await porteeDeLaRequete(req, tenant));
     if (!detail) return reply.code(404).send({ error: 'conversation inconnue' });
     return reply.code(200).send(detail);
   });
@@ -845,7 +893,7 @@ export function registerInbox(
     // `undefined` (conversation inconnue) est laissé aux gardes existantes des routes, qui rendent un 404
     // plus précis. On ne se prononce que sur une conversation qui existe.
     if (cible === undefined) return null;
-    const portee = await deps.inbox.porteeDe(tenant, { userId: req.auth?.userId ?? null, role: req.auth?.role ?? null });
+    const portee = await porteeDeLaRequete(req, tenant);
     if (peutEcrire(portee, cible)) return null;
     return cible.assignedGroup !== null
       ? 'Cette conversation est confiée à un groupe dont vous n’êtes pas membre.'
@@ -859,7 +907,7 @@ export function registerInbox(
    */
   app.get('/tenants/:tenantId/conversations/membres-affectables', opts, async (req, reply) => {
     const tenant = espaceVerifie(req);
-    const portee = await deps.inbox.porteeDe(tenant, { userId: req.auth?.userId ?? null, role: req.auth?.role ?? null });
+    const portee = await porteeDeLaRequete(req, tenant);
     const role = portee.acteur.role;
     // L'encadrement distribue ; un agent seulement si l'espace l'autorise à réaffecter les siennes (lot 3 des groupes).
     if (role !== 'admin' && role !== 'manager' && !portee.regles.agentsPeuventReaffecter) {
@@ -888,7 +936,7 @@ export function registerInbox(
     const acteur = { userId: req.auth?.userId ?? null, role: req.auth?.role ?? null };
     const actuel = await deps.inbox.cibleDe(tenant, conversationId);
     if (actuel === undefined) return reply.code(404).send({ error: 'conversation inconnue' });
-    const portee = await deps.inbox.porteeDe(tenant, acteur);
+    const portee = await porteeDeLaRequete(req, tenant);
     if (!voit(portee, actuel)) return reply.code(404).send({ error: 'conversation inconnue' });
     if (actuel.assignedTo !== null) return reply.code(409).send({ error: 'Un collègue s’occupe déjà de cette conversation.', code: 'deja_prise' });
     const reglage = await reglagePrise(tenant, acteur);
@@ -915,7 +963,10 @@ export function registerInbox(
       return reply.code(409).send({ error: 'Un collègue s’occupe déjà de cette conversation.', code: 'deja_prise' });
     }
     invaliderCompteurs(tenant); // « Non affectées » et la charge de l'agent viennent de changer.
-    return reply.code(200).send({ conversationId, assignee: acteur.userId });
+    // Le nom de qui l'a prise (lot 4) : la conversation ouverte le montre aussitôt, même si elle quitte le dossier affiché
+    // (« Non affecté »), comme après une affectation par le menu. Introuvable : `null`, la liste rechargée le dira.
+    const nom = (await deps.inbox.membresPourAffectation(tenant)).find((m) => m.id === acteur.userId)?.nom ?? null;
+    return reply.code(200).send({ conversationId, assignee: acteur.userId, assigneeNom: nom });
   });
 
   /**
@@ -924,14 +975,17 @@ export function registerInbox(
   app.patch('/tenants/:tenantId/conversations/:conversationId/assignee', opts, async (req, reply) => {
     const tenant = espaceVerifie(req);
     const { conversationId } = req.params as { conversationId: string };
-    const portee = await deps.inbox.porteeDe(tenant, { userId: req.auth?.userId ?? null, role: req.auth?.role ?? null });
+    // Un identifiant mal formé est une conversation inconnue, jamais le pot commun : sous sa forme sans tirets ou entre
+    // accolades, l'écriture trouverait la vraie conversation (relecture du lot 4). L'étape de visibilité le dit déjà à qui
+    // n'est pas admin ; ici, pour tous.
+    if (!estUuid(conversationId)) return reply.code(404).send({ error: 'conversation inconnue' });
+    const portee = await porteeDeLaRequete(req, tenant);
     /**
      * L'ORDRE DES REFUS D'AVANT : les droits, puis le corps, puis la conversation inconnue (l'écriture rend le 404). Une
-     * conversation inconnue (ou un identifiant mal formé, jamais lu en base) se juge donc comme une conversation à personne ;
-     * une conversation qui existe mais que l'acteur ne voit pas rend le même 404 qu'une inconnue.
+     * conversation inconnue se juge donc comme une conversation à personne ; une conversation qui existe mais que
+     * l'acteur ne voit pas rend le même 404 qu'une inconnue.
      */
-    const cibleActuelle = (estUuid(conversationId) ? await deps.inbox.cibleDe(tenant, conversationId) : undefined)
-      ?? { assignedTo: null, assignedGroup: null };
+    const cibleActuelle = (await deps.inbox.cibleDe(tenant, conversationId)) ?? { assignedTo: null, assignedGroup: null };
     if (!voit(portee, cibleActuelle)) return reply.code(404).send({ error: 'conversation inconnue' });
     if (!peutReaffecter(portee, cibleActuelle)) {
       const encadrement = portee.acteur.role === 'admin' || portee.acteur.role === 'manager';
@@ -1173,4 +1227,6 @@ export function registerInbox(
     return reply.code(200).send({ controlOwner: owner });
   });
 
+  // Les routes du module sont posées : l'étape de visibilité ne s'ajoute à aucune route d'un module monté après lui.
+  poserVisibilite = false;
 }

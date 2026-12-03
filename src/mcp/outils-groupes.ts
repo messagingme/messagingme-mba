@@ -16,7 +16,7 @@ import type { GroupesDep } from '../http/groupes';
  * dans l'espace. Un jeton OAuth n'est valable que pour un administrateur effectif, et les routes sont aux admins.
  */
 export type GroupesMcpDep = Pick<GroupesDep, 'lister' | 'creer' | 'modifier' | 'supprimer' | 'poserMembre' | 'retirerMembre'
-  | 'reglesDeReaffectation' | 'poserReglesDeReaffectation'>;
+  | 'reglesAffectation' | 'poserReglesAffectation'>;
 
 const lecture = (title: string): AnnotationsMcp => ({ title, readOnlyHint: true, openWorldHint: false });
 
