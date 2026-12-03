@@ -4,7 +4,7 @@ import type { Guard } from '../auth/middleware';
 import { makeJournal, type AuditSink } from '../audit/journal';
 import { objetOuNull } from '../webhooks/json';
 import { espaceVerifie, estUuid } from './scope';
-import { NOM_GROUPE_MAX, POIDS_MAX, REGLES_GROUPE, type Groupe, type NomPris, type RegleGroupe } from '../inbox/groupes.pg';
+import { NOM_GROUPE_MAX, POIDS_MAX, REGLES_GROUPE, type Groupe, type NomPris, type RegleGroupe, type ReglesDeReaffectation } from '../inbox/groupes.pg';
 
 /**
  * LES GROUPES DE L'INBOX, PAGE COMPTE & ÉQUIPE (plan `docs/superpowers/plans/2026-12-02-groupes-affectation.md`, lot 2).
@@ -15,6 +15,9 @@ import { NOM_GROUPE_MAX, POIDS_MAX, REGLES_GROUPE, type Groupe, type NomPris, ty
  * au montage (`src/server.ts`), pas ici.
  *
  * Chaque écriture passe au journal d'audit, signée de son auteur ; le détail ne porte jamais le nom du groupe.
+ *
+ * Les DEUX RÈGLES DE RÉAFFECTATION (lot 3, Paramètres > Général) vivent ici aussi : elles n'ont de sens qu'avec les
+ * groupes, et partagent leur garde (admins) et leur offre (Business et Entreprise).
  */
 
 /** Ce que les routes lisent et écrivent des groupes : le magasin `PgGroupesStore`, passé entier (ses méthodes lisent `this`). */
@@ -25,6 +28,8 @@ export interface GroupesDep {
   supprimer(tenantId: string, groupeId: string): Promise<{ rendues: number } | null>;
   poserMembre(tenantId: string, groupeId: string, userId: string, poids?: number): Promise<boolean>;
   retirerMembre(tenantId: string, groupeId: string, userId: string): Promise<boolean>;
+  reglesDeReaffectation(tenantId: string): Promise<ReglesDeReaffectation>;
+  poserReglesDeReaffectation(tenantId: string, patch: Partial<ReglesDeReaffectation>): Promise<ReglesDeReaffectation>;
 }
 
 export interface GroupesRouteDeps {
@@ -47,12 +52,36 @@ export const corpsModificationGroupe = z.object({
 /** `PUT .../groupes/:groupeId/membres/:userId` : le poids du tirage au hasard (0 à 100), facultatif. */
 export const corpsMembreGroupe = z.object({ poids: z.number().int().min(0).max(POIDS_MAX).optional() }).strict();
 
+/** `PATCH .../regles-affectation` : l'une, l'autre ou les deux règles de réaffectation ; au moins l'une. */
+export const corpsReglesAffectation = z.object({
+  agentsPeuventReaffecter: z.boolean().optional(),
+  managersHorsGroupes: z.boolean().optional(),
+}).strict().refine((c) => c.agentsPeuventReaffecter !== undefined || c.managersHorsGroupes !== undefined, { message: 'une règle requise' });
+
 const NOM_PRIS = 'Un autre groupe de l’espace porte déjà ce nom.';
 const INCONNU = 'Groupe inconnu.';
 
 export function registerGroupes(app: FastifyInstance, deps: GroupesRouteDeps, gardeAdmin: Guard): void {
   const journal = makeJournal(deps.audit);
   const opts = { preHandler: gardeAdmin };
+
+  app.get('/tenants/:tenantId/regles-affectation', opts, async (req, reply) => {
+    const tenant = espaceVerifie(req);
+    return reply.code(200).send(await deps.groupes.reglesDeReaffectation(tenant));
+  });
+
+  /** Une règle changée passe au journal avec son état avant et après ; une écriture qui ne change rien n'y laisse rien. */
+  app.patch('/tenants/:tenantId/regles-affectation', opts, async (req, reply) => {
+    const tenant = espaceVerifie(req);
+    const lu = corpsReglesAffectation.safeParse(objetOuNull(req.body) ?? {});
+    if (!lu.success) return reply.code(400).send({ error: 'agentsPeuventReaffecter ou managersHorsGroupes (booléens) attendu.' });
+    const avant = await deps.groupes.reglesDeReaffectation(tenant);
+    const apres = await deps.groupes.poserReglesDeReaffectation(tenant, lu.data);
+    if (avant.agentsPeuventReaffecter !== apres.agentsPeuventReaffecter || avant.managersHorsGroupes !== apres.managersHorsGroupes) {
+      await journal(tenant, req, 'settings.regles_affectation', { kind: 'tenant', id: tenant }, { avant, apres });
+    }
+    return reply.code(200).send(apres);
+  });
 
   app.get('/tenants/:tenantId/groupes', opts, async (req, reply) => {
     const tenant = espaceVerifie(req);

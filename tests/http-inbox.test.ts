@@ -776,6 +776,7 @@ describe('affectation des conversations', () => {
     const a = app({
       inbox: {
         getAssignee: async () => assignee,
+        cibleDe: async () => { const x = assignee; return x === undefined ? undefined : { assignedTo: x, assignedGroup: null }; },
         setAssignee: async (_t: string, id: string, who: string | null, par: AuteurDuChangement) => { poses.push({ id, assignee: who, par }); return true; },
       },
       // Câblé comme en production : sans lui la route rend 503 « indisponible sur cette instance » AVANT
@@ -1077,6 +1078,7 @@ describe('signaler à la main, et prendre le fil', () => {
     const a = app({ inbox: {
       marquerUrgente: async () => true,
       getAssignee: async () => { lue = true; return 'u-collegue'; },
+      cibleDe: async () => { lue = true; return { assignedTo: 'u-collegue', assignedGroup: null }; },
     } });
     const res = await a.inject({ method: 'POST', url: `/tenants/t1/conversations/${CONV}/urgent`, ...authAgent() });
     expect(res.statusCode).toBe(200);
@@ -1400,6 +1402,7 @@ describe('un agent PREND une conversation du pot commun (migration 0160)', () =>
     const a = app({
       inbox: {
         getAssignee: async () => (o.assignee === undefined ? null : o.assignee),
+        cibleDe: async () => { const x = (o.assignee === undefined ? null : o.assignee); return x === undefined ? undefined : { assignedTo: x, assignedGroup: null }; },
         prendreSiLibre: async (_t, id, userId) => { prises.push({ id, userId }); return o.prendre ?? true; },
       },
       agentsPeuventPrendre: async () => o.reglage,
@@ -1441,7 +1444,7 @@ describe('un agent PREND une conversation du pot commun (migration 0160)', () =>
 
   it('conversation inconnue ou identifiant mal formé : 404', async () => {
     const { a } = monter({ reglage: true, assignee: undefined });
-    const inconnue = app({ inbox: { getAssignee: async () => undefined, prendreSiLibre: async () => true }, agentsPeuventPrendre: async () => true });
+    const inconnue = app({ inbox: { getAssignee: async () => undefined, cibleDe: async () => undefined, prendreSiLibre: async () => true }, agentsPeuventPrendre: async () => true });
     expect((await inconnue.inject({ method: 'POST', url, ...comme(jetons.agent) })).statusCode).toBe(404);
     expect((await a.inject({ method: 'POST', url: '/tenants/t1/conversations/pas-un-uuid/assignee/moi', ...comme(jetons.agent) })).statusCode).toBe(404);
   });
@@ -1478,6 +1481,7 @@ describe('un agent PREND une conversation du pot commun (migration 0160)', () =>
     const a = app({
       inbox: {
         getAssignee: async () => null,
+        cibleDe: async () => ({ assignedTo: null, assignedGroup: null }),
         prendreSiLibre: async (_t, id) => { prises.push(id); return true; },
       },
       agentsPeuventPrendre: async () => { throw new Error('base'); },
@@ -1501,7 +1505,7 @@ describe('un agent PREND une conversation du pot commun (migration 0160)', () =>
     const a = app({ inbox: { membresPourAffectation: async () => [{ id: 'u-jean', nom: 'Jean' }] } });
     const m = await a.inject({ method: 'GET', url: '/tenants/t1/conversations/membres-affectables', ...comme(jetons.manager) });
     expect(m.statusCode).toBe(200);
-    expect(m.json()).toEqual({ membres: [{ id: 'u-jean', nom: 'Jean' }] });
+    expect(m.json()).toEqual({ membres: [{ id: 'u-jean', nom: 'Jean' }], groupes: [] });
     expect((await a.inject({ method: 'GET', url: '/tenants/t1/conversations/membres-affectables', ...comme(jetons.agent) })).statusCode).toBe(403);
   });
 });

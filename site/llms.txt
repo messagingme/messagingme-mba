@@ -151,8 +151,8 @@
 - [The Condition block](https://app.messagingme.fr/en/help/condition-block/) : Routes the contact according to their state: their tags, their fields, their consent, the day or the time.
 - [Le bloc Attente](https://app.messagingme.fr/aide/bloc-attente/) : Met le parcours en pause : pour une durée, jusqu'à une date, ou jusqu'aux prochaines heures d'ouverture.
 - [The Wait block](https://app.messagingme.fr/en/help/wait-block/) : Pauses the journey: for a length of time, until a date, or until the next business hours.
-- [Le bloc Assigner à un agent](https://app.messagingme.fr/aide/bloc-assigner/) : Arrête le parcours et passe la conversation à votre équipe, dans « À traiter » : à un membre choisi, ou au pot commun.
-- [The Assign to an agent block](https://app.messagingme.fr/en/help/assign-to-an-agent-block/) : Stops the journey and hands the conversation to your team, in "To handle": to a chosen member, or to the shared pool.
+- [Le bloc Assigner à un groupe/agent](https://app.messagingme.fr/aide/bloc-assigner/) : Arrête le parcours et passe la conversation à votre équipe, dans « À traiter » : à un membre choisi, à un groupe, ou au pot commun.
+- [The Assign to a group/agent block](https://app.messagingme.fr/en/help/assign-to-an-agent-block/) : Stops the journey and hands the conversation to your team, in "To handle": to a chosen member, to a group, or to the shared pool.
 - [Le bloc Envoyer au MBA](https://app.messagingme.fr/aide/bloc-envoyer-au-mba/) : Arrête le parcours et confie la conversation à l'agent de Meta, quel que soit celui qui répond d'habitude à vos clients.
 - [The Send to MBA block](https://app.messagingme.fr/en/help/send-to-mba-block/) : Stops the journey and hands the conversation to Meta's agent, whoever usually answers your customers.
 - [Le bloc Aller à](https://app.messagingme.fr/aide/bloc-aller-a/) : Envoie le contact sur un autre bloc, de ce scénario ou d'un autre, par exemple pour revenir au menu.

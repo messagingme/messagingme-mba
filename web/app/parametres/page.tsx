@@ -11,6 +11,7 @@ import { inputClsAuto } from '@/lib/ui';
 import { BlockedContacts } from '@/components/BlockedContacts';
 import { Toggle } from '@/components/Toggle';
 import { RemplacementContacts } from '@/components/RemplacementContacts';
+import { ReglesAffectation } from '@/components/ReglesAffectation';
 import { Bouton } from '@/components/Bouton';
 import { IntroPage, TitrePage } from '@/components/TitrePage';
 import { Squelette } from '@/components/Squelette';
@@ -89,8 +90,8 @@ function SectionPriseAgents({ tenantId }: { tenantId: string }) {
           <h3 className="text-sm font-semibold text-ink-900">{t('Les agents peuvent prendre une conversation non affectée', 'Agents can take an unassigned conversation')}</h3>
           <p className="mt-1 text-sm text-ink-500">
             {t(
-              'Un agent voit alors « Je m’en occupe » sur une conversation sans responsable. Seuls les managers et les admins peuvent ensuite la réaffecter.',
-              'An agent then sees “I’ll take it” on an unowned conversation. Only managers and admins can reassign it afterwards.',
+              'Un agent voit alors « Je m’en occupe » sur une conversation sans responsable, ou laissée à l’un de ses groupes. Prendre n’est pas réaffecter : la passer ensuite à un collègue reste le geste des managers et des admins, sauf si un admin l’ouvre aux agents.',
+              'An agent then sees “I’ll take it” on an unowned conversation, or one left to one of their groups. Taking is not reassigning: handing it to a colleague afterwards stays with managers and admins, unless an admin opens it to agents.',
             )}
           </p>
         </div>
@@ -319,6 +320,9 @@ function Parametres({ tenantId }: { tenantId: string }) {
 
           {/* La prise d'une conversation par un agent : la même section que celle du manager. */}
           <SectionPriseAgents tenantId={tenantId} />
+
+          {/* Les deux règles de réaffectation, avec les groupes : Business et Entreprise (lot 3 des groupes). */}
+          <ReglesAffectation tenantId={tenantId} />
 
           {/* L'espace plein, en Business et en Entreprise : le plus ancien laisse sa place (lot 2 du 2026-11-24). */}
           <RemplacementContacts tenantId={tenantId} />

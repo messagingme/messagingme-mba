@@ -324,6 +324,25 @@ describe.skipIf(!url)('l assignation d une reponse de campagne', () => {
     });
 
     /**
+     * 🔴 UNE CONVERSATION LAISSÉE À UN GROUPE EST DÉJÀ À QUELQU'UN (lot 3 des groupes) : la campagne ne la décide plus,
+     * comme une conversation affectée à une personne. Sans ce filtre, chaque message du contact consommerait un rang du
+     * tour de rôle que `assignerSiLibre` refuserait ensuite, et décalerait la répartition de toute l'équipe. Les deux
+     * sens : la campagne est retenue tant que la conversation est libre.
+     */
+    it('une conversation laissée à un groupe n’est plus décidée par la campagne', async () => {
+      const numero = '33600000161';
+      const { contactId, conversationId } = await contactEtConversation(numero);
+      const versInbox = await campagne('inbox groupe', 'inbox');
+      await servi(versInbox, contactId, numero, '2026-08-01T10:00:00Z');
+      expect((await repo.campagneAssignanteDuContact(tenantId, numero))?.campaignId).toBe(versInbox);
+      const groupe = (await pool.query<{ id: string }>(
+        `insert into groupes (tenant_id, nom) values ($1, 'Support campagne') returning id`, [tenantId],
+      )).rows[0]!.id;
+      await pool.query(`update conversations set assigned_group = $2 where id = $1`, [conversationId, groupe]);
+      expect(await repo.campagneAssignanteDuContact(tenantId, numero)).toBeNull();
+    });
+
+    /**
      * 🔴 RÈGLE 2 : `premiereReponse` DIT SI LE MESSAGE TRAITÉ EST LA PREMIÈRE RÉPONSE DEPUIS L'ENVOI. La requête
      * compte les entrants postérieurs à `sent_at` ; celui qu'on traite est déjà enregistré (`recordInbound` passe
      * avant l'affectation), d'où « au plus un ». Les entrants sont écrits par le VRAI `recordInbound`, qui date à

@@ -13,7 +13,7 @@ import { bancDuFil } from './banc-du-fil';
  *
  * La règle tient en une phrase : on relâche exactement quand le parcours se termine sans attendre de choix du
  * client. Une étape qui offre des boutons garde la main (la réponse doit nous revenir pour être appariée), un
- * bloc « Assigner à un agent » la donne à un humain, et la minuterie s'en occupe ensuite.
+ * bloc « Assigner à un groupe/agent » la donne à un humain, et la minuterie s'en occupe ensuite.
  */
 
 const n = (id: string, type: string, data: Record<string, unknown> = {}) =>
@@ -89,7 +89,7 @@ describe('release : quand le parcours se termine', () => {
     expect(releases).toEqual([]);
   });
 
-  it('un parcours qui atteint le bloc « Assigner à un agent » ne relâche PAS', async () => {
+  it('un parcours qui atteint le bloc « Assigner à un groupe/agent » ne relâche PAS', async () => {
     // Le fil va à un humain : le rendre à l'agent au premier « ok merci » du client défairait l'assignation.
     const graph = g([n('n1', 'quick_message', { body: 'x', quickReplies: [{ text: 'Oui' }] }), n('n2', 'inbox')], [['n1', 'n2', 'Oui']]);
     const { ex, releases, etats } = executeur(graph, { mbaActif: true });

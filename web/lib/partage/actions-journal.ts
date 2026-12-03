@@ -100,6 +100,8 @@ const CATALOGUE_ACTIONS_AUDIT = {
   'groupe.supprime': ['Groupe supprimé', 'Group deleted'],
   'groupe.membre_pose': ['Membre mis dans un groupe, ou son poids changé', 'Member put in a group, or their weight changed'],
   'groupe.membre_retire': ['Membre retiré d’un groupe', 'Member removed from a group'],
+  // Les deux règles de réaffectation (lot 3, Paramètres > Général) : le détail porte leur état avant et après, deux booléens.
+  'settings.regles_affectation': ['Règles de réaffectation de l’Inbox changées', 'Inbox reassignment rules changed'],
   // Sur un compte existant seulement : une adresse inconnue n'a pas d'espace où écrire la tentative.
   'connexion.echouee': ['Connexion refusée', 'Sign-in failed'],
   'cle_api.creee': ['Clé d’API créée', 'API key created'],

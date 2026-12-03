@@ -4,7 +4,15 @@ import { Pool } from 'pg';
 import { pgSsl } from '../../src/db/ssl';
 import { PgInboxStore } from '../../src/inbox/store.pg';
 import { PgWorkflowRunStore } from '../../src/workflow/run-store.pg';
-import { peutEcrire } from '../../src/inbox/assignment';
+import { voitTout, type ActeurConversation } from '../../src/inbox/assignment';
+
+/**
+ * L'ANCIENNE règle des compteurs et du panneau Détail (`visibiliteSql`), gardée jusqu'au lot 4 des groupes qui la remplace
+ * par la visibilité réglée par l'espace : l'encadrement voit tout, un agent le pot commun et les siennes. C'était aussi
+ * celle de `peutEcrire` avant les groupes, que ce test confrontait au SQL.
+ */
+const ancienneVisibilite = (a: ActeurConversation, assignee: string | null): boolean =>
+  voitTout(a) || assignee === null || (a.userId !== null && assignee === a.userId);
 
 const url = process.env.DATABASE_URL ?? '';
 
@@ -228,7 +236,7 @@ describe.skipIf(!url)('PgInboxStore : conversations non lues (Supabase)', () => 
       }
     });
 
-    it('🔴 le SQL et `peutEcrire` rendent le MÊME verdict sur les mêmes lignes', async () => {
+    it('🔴 le SQL et la règle (ancienne, jusqu’au lot 4) rendent le MÊME verdict sur les mêmes lignes', async () => {
       // La règle est écrite DEUX fois (une fonction pour les routes, un fragment SQL pour les compteurs) :
       // c'est assumé, mais ça ne tient que si les deux disent la même chose. Ce test les confronte sur
       // toutes les combinaisons qui existent dans l'espace de ce test.
@@ -242,7 +250,7 @@ describe.skipIf(!url)('PgInboxStore : conversations non lues (Supabase)', () => 
         { userId: cheffe, role: 'manager' },
         { userId: null, role: 'admin' },
       ]) {
-        const attendu = lignes.filter((l) => peutEcrire(acteur, l.assigned_to)).length;
+        const attendu = lignes.filter((l) => ancienneVisibilite(acteur, l.assigned_to)).length;
         expect(await store.countUnread(espace, acteur), `${acteur.role} ${acteur.userId ?? '-'}`).toBe(attendu);
       }
     });

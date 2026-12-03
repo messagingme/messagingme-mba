@@ -857,7 +857,7 @@ Agent : **Inbox** seule. Menu **Compte** en haut à droite (**toggle langue FR/E
   le champ**, sans attendre l'enregistrement du scénario. Les anciens blocs « ajout de tag » se comportent de la
   même façon. Dérivés des contacts + tags déclarés.
 - ✅ **Blocs** (menu Contenu, 2026-07-17) : liste à plat de TOUS les blocs de tous les scénarios, **filtrable par
-  type** (Envoi template / Message rapide / Question / Formulaire / Action / Condition / Attente / Assigner à un agent / Message RCS / Envoi de mail / Agent IA / Inbox ; les anciens blocs « Ajout de
+  type** (Envoi template / Message rapide / Question / Formulaire / Action / Condition / Attente / Assigner à un groupe/agent / Message RCS / Envoi de mail / Agent IA / Inbox ; les anciens blocs « Ajout de
   tag » et « Ajout de champ » n'ont plus de filtre dédié mais restent affichés avec leur libellé d'origine),
   présentée en colonnes **Type | Nom | Scénario | Code**. La colonne **Nom** affiche le **nom libre** donné au bloc
   dans le scénario (champ « Nom du bloc », optionnel, ex. « Relance J+3 »), à défaut un résumé automatique de son
@@ -1353,8 +1353,8 @@ de scénario envoie un mail à l'adresse portée par la fiche du contact.
 
 - ✅ **Constructeur de workflow visuel** : (...) Blocs proposés : **Envoi template**, **Message
   rapide**, **Question**, **Formulaire** (envoie un WhatsApp Flow), **Action** (tag / champ /
-  consentement), **Condition** (aiguillage), **Attente**, **Assigner à un agent** (passe la main
-  à un humain). Trois blocs sont présentés **à part et grisés** tant que ce qui les alimente
+  consentement), **Condition** (aiguillage), **Attente**, **Assigner à un groupe/agent** (passe la main
+  à un humain : un membre, un groupe dont la règle choisit l'agent, ou le pot commun). Trois blocs sont présentés **à part et grisés** tant que ce qui les alimente
   n'existe pas, chacun avec l'infobulle qui dit où l'activer : **Message RCS** (tant qu'aucun
   agent RCS n'est déposé), **Envoi de mail** (tant qu'aucune boîte email n'est connectée) et
   **Agent IA** (tant qu'aucun agent n'est actif). Les anciens blocs « ajout de tag » et « ajout
@@ -2135,8 +2135,9 @@ scénario : le formulaire est celui de Contenu > Templates, sans le nom, que le 
 - ✅ **« JE M'EN OCCUPE » : UN AGENT PREND UNE CONVERSATION DU POT COMMUN** (2026-09-19, déployé le jour
   même, essai réel à faire). Réglage dans **Paramètres**, à la main des **admins et des managers** :
   « Les agents peuvent prendre une conversation non affectée ». Activé, un agent voit **« Je m'en occupe »** sur
-  une conversation que personne n'a, et se l'affecte. Il ne peut **jamais** la passer à un collègue ni la
-  rendre au pot commun : seuls les managers et les admins distribuent (arbitrage du 2026-09-19). Si un
+  une conversation que personne n'a, ou qu'un de ses groupes garde, et se l'affecte. Prendre n'est pas réaffecter :
+  la passer ensuite à un collègue reste le geste des managers et des admins (arbitrage du 2026-09-19), sauf si un
+  admin l'ouvre aux agents (les règles de réaffectation, Business et Entreprise, section des groupes). Si un
   collègue l'a prise une seconde avant, l'écran le dit. Coupé (par défaut), rien ne change.
   ⚠️ Un manager qui ouvre Paramètres n'y voit **que ce réglage** : le fuseau, les horaires, les prix et le
   reste restent aux admins.
@@ -2210,7 +2211,9 @@ scénario : le formulaire est celui de Contenu > Templates, sans le nom, que le 
   n'apparaissent pourtant nulle part depuis le 2026-08-21 : c'est corrigé au passage, et son chiffre peut
   donc avoir baissé.
 - ✅ **LA CHARGE PAR COLLABORATEUR** (2026-09-08), sous le menu : **Non affecté (N)** puis un membre par
-  ligne avec son nombre de conversations. Cliquer sur un nom montre ses conversations.
+  ligne avec son nombre de conversations. Cliquer sur un nom montre ses conversations. Depuis le 2026-12-02, un
+  séparateur suit « Non affecté », puis une ligne par **groupe** (« Groupe Support (N) », les conversations qu'il
+  garde, en gras s'il en reste une non lue), avant les collaborateurs.
   ⚠️ **Tous les membres sont listés, y compris ceux à zéro** : c'est ce qui répond à la question du manager,
   et ne montrer que ceux qui ont du travail rendrait invisible celui qu'on cherche précisément parce qu'il
   n'en a pas. Une conversation archivée ne compte dans la charge de personne.
@@ -2238,6 +2241,11 @@ scénario : le formulaire est celui de Contenu > Templates, sans le nom, que le 
   Depuis le 2026-12-02, un **badge** à côté du nom du client dit à qui elle est (le prénom, ou « Non affectée »),
   pour tous les rôles, et le menu d'affectation, qui commence par **« Désaffecter »**, le met à jour aussitôt, y
   compris depuis le dossier « Non affecté » d'où la conversation sort (elle y restait affichée « non affectée »).
+  En Business et Entreprise, le menu propose aussi les **groupes**, avant les personnes : confier à un groupe
+  applique sa règle, l'agent choisi s'affiche aussitôt, ou le badge dit **« Groupe Support »** quand le groupe garde
+  la conversation. Un membre du groupe y répond et la prend ; un agent hors du groupe la voit, avec le nom du groupe
+  à la place de la zone de réponse. Chacun ne voit dans le menu que les personnes et les groupes que les règles
+  de réaffectation lui ouvrent.
 - ✅ **Liste allégée et complète** (2026-08-21) : la vignette ne répète plus le début du dernier message (le
   fil est juste à côté), et le clic sur le **nom** ouvre la fiche du contact sans quitter la conversation.
   Surtout, la liste ne s'arrête plus à cent : un bouton « Charger plus » va chercher la suite, le filtre
@@ -2365,8 +2373,22 @@ scénario : le formulaire est celui de Contenu > Templates, sans le nom, que le 
   automatiquement ; ses managers et ses admins le supervisent. Supprimer un groupe rend ses conversations aux non
   affectées, et un membre qui quitte un groupe garde les siennes. Les mêmes gestes depuis Claude (`list_groups`,
   `create_group`, `update_group`, `delete_group`). En Pro, la carte est fermée, avec le lien vers l'offre : tout membre
-  y est administrateur. L'envoi d'une conversation à un groupe (bloc de scénario, menu de l'Inbox) arrive avec le lot
-  suivant du même plan.
+  y est administrateur.
+- ✅ **Envoyer une conversation à un groupe** (2026-12-02, Business et Entreprise) : depuis le menu d'affectation de
+  l'Inbox, depuis le bloc **« Assigner à un groupe/agent »** d'un scénario (le choix « Un groupe », à côté des
+  membres et du pot commun), ou depuis Claude (`assign_conversation` avec `group_id`). La règle du groupe s'applique
+  à cet instant : « pas d'affectation » le laisse garder la conversation (badge « Groupe Support », une ligne à son
+  nom dans le menu de gauche) ; « au hasard » et « chacun son tour » la donnent tout de suite à un agent du groupe,
+  actif et déjà connecté. Sans agent pour la recevoir, le groupe la garde. Une conversation va à une personne OU à
+  un groupe, jamais aux deux. Un groupe supprimé depuis : le bloc le signale, et la conversation reste au pot commun.
+  Claude filtre et lit aussi le groupe d'une conversation (`list_conversations` avec `group_id`, `get_conversation`).
+- ✅ **Les deux règles de réaffectation** (2026-12-02, Paramètres > Général, administrateurs, Business et
+  Entreprise) : **un agent peut réaffecter une conversation qui lui est confiée** (coupé par défaut ; activé, aux
+  membres et aux groupes de ses groupes, ou à toute l'équipe s'il n'est dans aucun groupe) ; **un manager peut
+  affecter hors de ses groupes** (activé par défaut ; coupé, il ne confie qu'aux membres et aux groupes de ses
+  groupes, ou à tous s'il n'est dans aucun). Les admins affectent partout. Chaque changement va au Journal des
+  actions. Depuis Claude : `get_inbox_settings` et `update_inbox_settings` (`agents_can_reassign`,
+  `managers_outside_groups`, refusés en Pro). Ce que chaque rôle **voit** dans l'Inbox arrive avec le lot suivant.
 
 ## Modération : signaler et bloquer
 

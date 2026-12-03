@@ -5,6 +5,60 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-02 : Groupes de l'Inbox, lot 3 : confier une conversation à un groupe, et qui peut réaffecter
+
+Plan : `docs/superpowers/plans/2026-12-02-groupes-affectation.md` (lot 3). Aucune migration : le lot lit et écrit ce que
+0334 à 0338 (lot 2) ont posé, et part donc APRÈS leur application en production (`migration=aucune`).
+
+- **Les règles pures** (`src/inbox/assignment.ts`) : `voit`, `peutEcrire`, `peutPrendre`, `peutReaffecter`,
+  `cibleAutorisee` sur une `PorteeActeur` lue en une requête (`PgInboxStore.porteeDe`), défauts = le comportement d'avant
+  (`REGLES_PAR_DEFAUT`). `voitTout` et `visibiliteSql` restent jusqu'au lot 4.
+- **L'envoi à un groupe** (`PgInboxStore.envoyerAuGroupe`) : une transaction, le groupe `for update` (deux envois
+  simultanés vont à deux agents, prouvé sur le banc), le choix pur `choisirDestinataire` (`src/inbox/distribution.ts`),
+  l'écriture exclusive et son événement. Tous les écrivains de `assigned_to` vident ou exigent vide `assigned_group`
+  (`tests/affectation-exclusive.test.ts` les inventorie) ; une campagne ne prend plus une conversation qu'un groupe garde
+  (`assignerSiLibre`, `campagneAssignanteDuContact`, sinon chaque message consommait un rang du tour de rôle).
+- **Les routes** : `PATCH .../assignee` accepte `{ groupe }` et rend l'état final, dans l'ordre des refus d'avant ;
+  `membres-affectables` rend `{ membres, groupes }` filtrés ; la liste porte `peutAffecter`, `peutPrendre`, `peutEcrire`
+  par conversation et le filtre `?groupe=` ; la prise d'une conversation de son groupe ; la carte HubSpot suit
+  `peutEcrire`. `GET` et `PATCH /regles-affectation` (module des groupes : admins, Business et Entreprise, journal
+  `settings.regles_affectation`).
+- **Le scénario** : le bloc devient « Assigner à un groupe/agent » (`data.groupeA`, exclusif avec `assigneA`) ; le moteur,
+  l'exécuteur (trois appels) et le câblage passent par `envoyerAuGroupe` ; la vue de Claude, la recette (laissée à
+  l'éditeur) et la duplication entre espaces (le groupe débranché) le connaissent. L'éditeur propose les groupes, signale
+  un groupe supprimé, et les dit fermés en Pro (`web/lib/cible-du-bloc.ts`).
+- **La console** : badge « Groupe <nom> », menu « Désaffecter » puis groupes puis personnes, une ligne par groupe sous
+  « Non affecté », barre de réponse ouverte par `peutEcrire` ; la section « Réaffectation des conversations » de
+  Paramètres. Chaque lecture neuve tolère une API qui ne la connaît pas encore (la console part au push).
+- **Claude** : `assign_conversation` avec `group_id` (refusé en Pro), `list_conversations` (`group_id`, `assigned_group`,
+  `assigned_group_id`), `get_conversation` (`assigned_group`), `get_inbox_settings` et `update_inbox_settings`
+  (`agents_can_reassign`, `managers_outside_groups`, refusés en Pro avant toute écriture). Le motif d'uuid annoncé par
+  l'outil est dérivé de Zod (la parité des champs comparait le motif de la route).
+- **Fusion avec la livraison 9b** (CSM) : `assignerSiLibre` garde le fragment `MEMBRE_QUI_RECOIT_SQL` ET
+  `assigned_group is null` ; `setAssigneeByWaId` passe par ce fragment (le point que la 9b avait laissé à ce lot).
+- **Preuves dans les deux sens** (script, md5 avant et après) : le câblage, l'exécuteur, le moteur, la duplication, la
+  recette, le filtre de la campagne (banc PGlite) et l'exclusivité du choix de l'éditeur rougissent chacun leur test.
+  e2e contre la console construite : l'éditeur du bloc (3), l'Inbox avec les groupes (6), la section de Paramètres (4).
+- **Relevé au banc PGlite** (les vingt tests d'intégration qui touchent ces requêtes) : les filtres par membre et par
+  groupe de `listConversations` plantaient en « cannot cast type integer to uuid », un `$` de paramètre perdu par un
+  script d'édition (`String.replace` change `$$` en `$`). Invisibles des tests unitaires (faux magasin) et des e2e (faux
+  serveur), ils cassaient le clic sur un collaborateur du menu de gauche. Corrigés, et un test d'intégration neuf les
+  exécute (rouge sans le `$`, vert avec) ; aucun autre `$$` perdu, compté fichier par fichier contre origin.
+- **Relecture indépendante** : aucun rouge ouvert (le seul vu était le `$` perdu, déjà corrigé). Jaunes corrigés dans le
+  lot : le groupe verrouillé en `for no key update` (en `for update`, il interbloquait avec une désaffectation de la même
+  conversation, dont l'événement pose `for key share` sur le groupe ; deux envois simultanés vont toujours à deux agents,
+  banc) ; un corps d'affectation qui porte `assignee` ET `groupe` refusé au lieu d'être lu comme une libération ; l'envoi
+  à un groupe et la liste des groupes refusés en Pro par l'offre, comme `assign_conversation` (`registerInbox` reçoit
+  l'offre) ; un `groupeA` qui n'est pas un uuid ne part pas (pot commun, sans panne après la clôture du parcours) ; les
+  deux refus de la prise disent la vraie raison (le groupe, ou l'autre groupe) ; une règle changée par Claude laisse
+  `settings.regles_affectation` avec avant et après ; les descriptions des outils disent les groupes ; le retour arrière
+  d'une image d'avant le lot est écrit dans `DEPLOY.md`. Le reste va au backlog (`todo.md`). La console publiée au push
+  laisse poser un groupe sur un bloc que l'ancien moteur ignore jusqu'au déploiement de l'API : déployée dans la foulée.
+- **Doc** : fiches `bloc-assigner` (publique, anglais, pages régénérées), `creer-un-scenario`, `bloc-envoi-template`,
+  `repondre-dans-l-inbox`, `repartir-les-conversations-en-groupes` ; 21 fiches réempreintées après relecture ;
+  `features.md`, le manuel (l'invariant « un agent prend ; il ne réaffecte que si un admin l'y autorise »), et le
+  miroir de 0335 sur la liste des types d'événements (`tests/migration-0335.test.ts`).
+
 ## 2026-12-02 : CSM virtuel, lot I (B10, livraison 9c) : la campagne de scénario depuis Claude, ses refus, tout ce qu'elle enverra dit par la page du oui, et le scénario porté par la garde du clic
 
 Plan : `docs/superpowers/plans/2026-11-26-csm-lot1-i-reste-du-lot.md`, livraison 9, paragraphe « Pour 9c » et sa

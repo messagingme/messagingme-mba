@@ -9,7 +9,7 @@ export type { WorkflowNodeType } from '../../web/lib/partage/blocs';
 // Les types de bloc (`WORKFLOW_NODE_TYPES`) sont partagés avec la console. Ce que chacun fait ici :
 // `action` = bloc unifié (tag, champ) via `data.actionKind` ; `tag`/`field` restent lus pour les scénarios
 // existants, la palette ne crée plus que `action`.
-// `inbox` = « Assigner à un agent » : le scénario s'arrête et la conversation passe à un humain (« À traiter »).
+// `inbox` = « Assigner à un groupe/agent » : le scénario s'arrête et la conversation passe à un humain (« À traiter »).
 // Il ne coupe pas l'agent de Meta lui-même (c'est le message qui le précède qui a pris le fil) : il revendique
 // le fil pour l'humain, ce qui suffit à ce que la règle du hors-script ne le rende plus à l'agent.
 // `mba_handoff` / `mba_disable` : retirés du produit, le moteur les traverse en passe-plat. Ils restent acceptés

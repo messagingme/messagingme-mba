@@ -34,6 +34,9 @@ export const TYPES_EVENEMENT = [
   'assignee', 'desassignee', 'prise_mba', 'rendue_mba', 'passee_par_mba',
   'traitee', 'non_traitee', 'archivee', 'desarchivee', 'signalee', 'designalee', 'rouverte',
   'escaladee', 'rendue_scenario', 'sortie_agent', 'urgente', 'urgence_levee', 'mba_indisponible', 'action_agent',
+  // 0335 (groupes, lot 2) : la conversation envoyée à un groupe, qui la garde (règle « aucune », ou aucun agent éligible).
+  // Une distribution à un agent écrit l'`assignee` habituel, son groupe dans `groupe`.
+  'affectee_groupe',
 ] as const;
 export type TypeEvenement = (typeof TYPES_EVENEMENT)[number];
 
@@ -57,6 +60,11 @@ export interface EvenementConversation {
   cause: string | null;
   /** Une assignation qui en remplace une autre : l'écran dit « réassignée ». */
   reassignation: boolean;
+  /**
+   * Le groupe en jeu (0335) : celui qui garde la conversation (`affectee_groupe`), ou celui qui l'a distribuée à la cible
+   * (`assignee`). `{ supprime: true }` : le groupe n'existe plus. `null` : aucun groupe.
+   */
+  groupe?: { nom: string } | { supprime: true } | null;
   /**
    * Une assignation que le collaborateur s'est faite à lui-même (acteur = cible) : une PRISE, que l'écran dit
    * « Prise en charge » au lieu de « Assignée à Marie, par Marie ».
@@ -83,6 +91,8 @@ export interface DetailConversation {
   resume: string | null;
   /** À qui la conversation est confiée, `null` = personne. */
   assignation: { userId: string; nom: string } | null;
+  /** Le groupe qui la garde (0334), `null` = aucun. Jamais en même temps qu'une `assignation` (CHECK d'exclusivité). */
+  groupe?: { id: string; nom: string } | null;
   /** Les 50 derniers événements, du plus récent au plus ancien. */
   historique: EvenementConversation[];
 }

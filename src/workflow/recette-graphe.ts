@@ -995,7 +995,8 @@ function lireGraphe(g: WorkflowGraph, chemins: Map<string, WorkflowNode>, emprei
     const suiteLibre = (): Lu<Etape | undefined> => (libre[0] ? lire(libre[0].target, [...ici, 's']) : { ok: true, valeur: undefined });
 
     if (n.type === 'inbox') {
-      if (aretes.length > 0 || (typeof n.data.assigneA === 'string' && n.data.assigneA.trim() !== '')) return indescriptible('un passage à l’équipe avec une suite ou une affectation');
+      const nomme = (v: unknown): boolean => typeof v === 'string' && v.trim() !== '';
+      if (aretes.length > 0 || nomme(n.data.assigneA) || nomme(n.data.groupeA)) return indescriptible('un passage à l’équipe avec une suite ou une affectation');
       return { ok: true, valeur: { humain: {} } };
     }
 

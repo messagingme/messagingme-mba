@@ -11,6 +11,7 @@ import { parCause } from '../inbox/evenements';
 import { MediaExpire, MIMES_AFFICHABLES, typeNu } from '../inbox/media-entrant';
 import { signatureImage } from '../agent/setup/piece-jointe';
 import { MediaTropGros } from '../meta/media';
+import { corpsRefusFonction } from '../offres/refus';
 import { journaliser } from '../lib/journal';
 import type { V1ConversationsRouteDeps } from '../http/v1-conversations';
 import { adresseEcran, ECRANS, LISTES } from './ecran';
@@ -246,12 +247,18 @@ export const OUTILS_INBOX: OutilMcp[] = [
     description: 'Who can take a conversation from the shared pool (agents_can_take: an agent can assign themself a '
       + 'conversation nobody has; never reassign one), and the handback delay (handback_seconds: how long scenarios and '
       + 'Meta\'s agent stay silent after a person takes over; 0: never automatically, null: the server default). The '
-      + 'delay is shown in the console with the settings of Meta\'s agent (Business and Enterprise), not in a Pro workspace.',
+      + 'delay is shown in the console with the settings of Meta\'s agent (Business and Enterprise), not in a Pro workspace. '
+      + 'With groups (Business and Enterprise): agents_can_reassign (an agent can hand a conversation assigned to them to '
+      + 'the members and groups of their groups, or to anyone when in no group) and managers_outside_groups (a manager can '
+      + 'assign outside their groups). In Pro every member is an admin: they change nothing.',
     annotations: lecture('Read the inbox settings'),
     entree: { type: 'object', properties: {}, additionalProperties: false },
     async executer(deps, tenantId) {
-      const r = await deps.reglagesInbox.get(tenantId);
-      return { agents_can_take: r.agentsPeuventPrendre, handback_seconds: r.controlHandbackSeconds };
+      const [r, regles] = await Promise.all([deps.reglagesInbox.get(tenantId), deps.compte.equipe.groupes.reglesDeReaffectation(tenantId)]);
+      return {
+        agents_can_take: r.agentsPeuventPrendre, handback_seconds: r.controlHandbackSeconds,
+        agents_can_reassign: regles.agentsPeuventReaffecter, managers_outside_groups: regles.managersHorsGroupes,
+      };
     },
   },
   {
@@ -259,13 +266,16 @@ export const OUTILS_INBOX: OutilMcp[] = [
     fonction: 'inbox',
     description: 'Sets who can take a conversation from the shared pool (agents_can_take) and the handback delay '
       + '(handback_seconds: 0 to 604800, 0 for never automatically, null for the server default), as the settings screens '
-      + 'do. Only the fields provided change, what is omitted is not touched. Returns both settings.',
+      + 'do; and, with groups (Business and Enterprise only, refused in Pro), agents_can_reassign and '
+      + 'managers_outside_groups. Only the fields provided change, what is omitted is not touched. Returns all the settings.',
     annotations: ecriture('Update the inbox settings', true, false),
     entree: {
       type: 'object',
       properties: {
         agents_can_take: { type: 'boolean', description: 'true: an agent can take a conversation nobody has.' },
         handback_seconds: { type: ['integer', 'null'], minimum: 0, maximum: MAX_REPRISE_S, description: 'Seconds; 0: never automatically; null: the server default.' },
+        agents_can_reassign: { type: 'boolean', description: 'true: an agent can reassign a conversation assigned to them (Business and Enterprise).' },
+        managers_outside_groups: { type: 'boolean', description: 'true: a manager can assign outside their groups (Business and Enterprise).' },
       },
       additionalProperties: false,
     },
@@ -273,16 +283,39 @@ export const OUTILS_INBOX: OutilMcp[] = [
     async executer(deps, tenantId, args, personne) {
       signataire(personne);
       const prendre = booleen(args, 'agents_can_take');
-      if (prendre === undefined && args.handback_seconds === undefined) {
-        throw new RefusOutil('rien à changer : agents_can_take ou handback_seconds', 'invalid_args');
+      const reaffecter = booleen(args, 'agents_can_reassign');
+      const horsGroupes = booleen(args, 'managers_outside_groups');
+      if (prendre === undefined && args.handback_seconds === undefined && reaffecter === undefined && horsGroupes === undefined) {
+        throw new RefusOutil('rien à changer : agents_can_take, handback_seconds, agents_can_reassign ou managers_outside_groups', 'invalid_args');
+      }
+      // Les deux règles de réaffectation n'ont de sens qu'avec les groupes : en Pro, le refus de l'offre, AVANT toute écriture.
+      if ((reaffecter !== undefined || horsGroupes !== undefined) && !(await deps.offres.offreDe(tenantId)).droits.fonctions.has('groupes')) {
+        const r = corpsRefusFonction('groupes');
+        throw new RefusOutil(r.error, 'plan_required', { cause: r.code, action: r.upgradeUrl });
       }
       if (args.handback_seconds !== undefined) {
         const r = await reglerReprise(deps.reglagesInbox, tenantId, args.handback_seconds);
         if (!r.ok) throw new RefusOutil(r.erreur, 'invalid_args');
       }
       if (prendre !== undefined) await deps.reglagesInbox.setAgentsPeuventPrendre(tenantId, prendre);
-      const apres = await deps.reglagesInbox.get(tenantId);
-      return { agents_can_take: apres.agentsPeuventPrendre, handback_seconds: apres.controlHandbackSeconds };
+      if (reaffecter !== undefined || horsGroupes !== undefined) {
+        const avant = await deps.compte.equipe.groupes.reglesDeReaffectation(tenantId);
+        const posees = await deps.compte.equipe.groupes.poserReglesDeReaffectation(tenantId, {
+          ...(reaffecter !== undefined ? { agentsPeuventReaffecter: reaffecter } : {}),
+          ...(horsGroupes !== undefined ? { managersHorsGroupes: horsGroupes } : {}),
+        });
+        // La même trace que la route de la console (`settings.regles_affectation`, avant et après), en plus de celle de
+        // toute écriture de Claude (`mcp.ecriture`) qui ne dit que l'outil : qui a ouvert la réaffectation se retrouve.
+        if (avant.agentsPeuventReaffecter !== posees.agentsPeuventReaffecter || avant.managersHorsGroupes !== posees.managersHorsGroupes) {
+          await deps.journal(tenantId, { userId: personne?.userId ?? null, email: null }, 'settings.regles_affectation',
+            { kind: 'tenant', id: tenantId }, { avant, apres: posees, via: 'mcp' });
+        }
+      }
+      const [apres, regles] = await Promise.all([deps.reglagesInbox.get(tenantId), deps.compte.equipe.groupes.reglesDeReaffectation(tenantId)]);
+      return {
+        agents_can_take: apres.agentsPeuventPrendre, handback_seconds: apres.controlHandbackSeconds,
+        agents_can_reassign: regles.agentsPeuventReaffecter, managers_outside_groups: regles.managersHorsGroupes,
+      };
     },
   },
 ];

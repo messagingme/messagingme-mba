@@ -368,8 +368,8 @@ describe('les libellés suivent la langue de la console', () => {
 
   it('🔴 le titre de repli d’un bloc vient de NODE_META, pas d’une chaîne en dur', () => {
     const g = { nodes: [n('a', 'inbox'), n('b', 'wait'), n('c', 'condition')], edges: [] };
-    expect(blocsDuScenario(g, 'en').map((b) => b.titre)).toEqual(['Assign to an agent', 'Wait', 'Condition']);
-    expect(blocsDuScenario(g, 'fr').map((b) => b.titre)).toEqual(['Assigner à un agent', 'Attente', 'Condition']);
+    expect(blocsDuScenario(g, 'en').map((b) => b.titre)).toEqual(['Assign to a group/agent', 'Wait', 'Condition']);
+    expect(blocsDuScenario(g, 'fr').map((b) => b.titre)).toEqual(['Assigner à un groupe/agent', 'Attente', 'Condition']);
   });
 
   it('🔴 `titrePropre` distingue un nom SAISI d’un simple nom de type', () => {

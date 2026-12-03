@@ -1,7 +1,7 @@
 ---
 description: Create a WhatsApp scenario: place and connect the blocks, try it on your phone, put it live, file it, then the guide of each block.
 slug: create-a-scenario
-traduit_de: 5040e2
+traduit_de: c110b0
 ---
 # Create a scenario
 
@@ -56,7 +56,7 @@ Each one has its guide, in the palette order.
 - **Action**: tags, fields, consent. "The Action block".
 - **Condition**: route the contact according to their state. "The Condition block".
 - **Wait**: a pause, until a date or business hours. "The Wait block".
-- **Assign to an agent**: hand the conversation to your team. "The Assign to an agent block".
+- **Assign to a group/agent**: hand the conversation to your team. "The Assign to a group/agent block".
 - **Send to MBA**: hand the conversation to Meta's agent. "The Send to MBA block".
 - **Go to**: carry on at another block, here or elsewhere. "The Go to block".
 - **JS function**: transform a field with JavaScript. "The JS function block".

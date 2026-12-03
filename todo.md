@@ -1,5 +1,22 @@
 # todo.md : backlog
 
+## 🟡 Groupes de l'Inbox, lot 3 : ce qui reste de la relecture (2026-12-02, aucun rouge ouvert)
+
+Les autres jaunes sont corrigés dans le lot. Restent :
+- **La portée de l'acteur sans cache** (`PgInboxStore.porteeDe`) : une requête de plus par liste, par écriture et par carte
+  HubSpot pour chaque non-admin. Le plan prévoyait 5 s par acteur : à poser avec le lot 4 (visibilité), qui la lit sur
+  chaque route de lecture et décidera de son invalidation.
+- **Une course étroite sur `PATCH .../assignee`** : le droit se juge sur une lecture faite hors de l'écriture ; un agent
+  autorisé à réaffecter peut écraser une réaffectation faite au même instant par un manager. Correctif : une écriture
+  conditionnelle sur la cible lue (`where assigned_to is not distinct from $ancien and assigned_group is not distinct from
+  $ancienGroupe`), 409 sinon.
+- **La carte HubSpot juge le rôle ENREGISTRÉ, pas le rôle effectif** (`personneDe`, `src/http/hubspot-conversation.ts`) :
+  en Pro, un membre enregistré `agent` y est jugé agent alors que la console le tient pour admin. Antérieur au lot ; la
+  carte ne connaît que les fonctions de l'offre (`deps.fonctions`), pas son nom (`roleEffectif` le demande).
+- **Un bloc qui vise un groupe dans un espace repassé en Pro** garde son groupe : le scénario continue d'y envoyer (sans
+  candidat en Pro, le groupe garde la conversation), alors que la console ferme les groupes. À trancher avec Julien si
+  le cas se présente.
+
 
 ## 🟡 La campagne de scénario depuis Claude (B10, livraison 9c) : la relecture (2026-12-02, un rouge corrigé)
 
@@ -30,8 +47,6 @@
   « À traiter », quand la campagne dit les confier à une personne. Aucune fuite (`assignerSiLibre` refuse ce membre, la
   page du oui dit qu'il ne reçoit plus rien) : l'intégrité de la campagne seule. Correctif : la juger dans
   `preparerCampagne` par une lecture des membres scopée à l'espace, sur la règle `MEMBRE_QUI_RECOIT_SQL`, refusée sinon.
-- La règle de la personne qui reçoit, recopiée à la main dans `setAssigneeByWaId` (`src/inbox/store.pg.ts`, vers la
-  ligne 493) : pris par le lot 3 des groupes de l'Inbox. Correctif : `MEMBRE_QUI_RECOIT_SQL('u', '$1')` à sa place.
 
 ## 🟡 CSM virtuel, lot I (B10, livraison 9a, les modèles au format complet) : ce qui reste de la relecture (2026-12-02)
 

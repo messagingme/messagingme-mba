@@ -87,8 +87,8 @@ export function devenirEffectif(c: Pick<CampagneAssignante, 'devenir' | 'assigna
 }
 
 /**
- * « Cette personne reçoit-elle une conversation de cet espace ? » : un membre de l'espace, non désactivé. Une règle, deux
- * lecteurs : l'affectation (`assignerSiLibre`, `src/inbox/store.pg.ts`) et la page du oui d'une campagne qui la dit
+ * « Cette personne reçoit-elle une conversation de cet espace ? » : un membre de l'espace, non désactivé. Une règle, trois
+ * lecteurs : l'affectation (`assignerSiLibre` et celle d'un scénario, `setAssigneeByWaId`, `src/inbox/store.pg.ts`) et la page du oui d'une campagne qui la dit
  * (`etatPourConfirmation`, B10, livraison 9b) ; recopiée, la page pourrait nommer une personne qui ne recevra rien. `u`
  * est l'alias de `users`, `espace` l'expression de l'espace (un paramètre, ou une colonne) : des constantes du code,
  * jamais une entrée.

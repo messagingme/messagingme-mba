@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { REGLES_PAR_DEFAUT } from '../src/inbox/assignment';
 import { randomBytes } from 'node:crypto';
 import { buildServer } from '../src/server';
 import { FakeQueue } from './fake-queue';
@@ -191,6 +192,10 @@ function app(o: Options = {}) {
       },
       getControlOwner: async () => 'app_human',
       getAssignee: async (tenantId, conversationId) => (conversationId === C1 && tenantId === T1 ? (o.assignee ?? null) : undefined),
+      // Les groupes (lot 3) : la même conversation, sans groupe ; la portée des défauts (le comportement d'avant).
+      cibleDe: async (tenantId, conversationId) => (conversationId === C1 && tenantId === T1
+        ? { assignedTo: o.assignee ?? null, assignedGroup: null } : undefined),
+      porteeDe: async (_t, acteur) => ({ acteur, mesGroupes: new Set(), mesCollegues: new Set(), regles: REGLES_PAR_DEFAUT }),
     },
     escaladeeLe: async () => new Date('2026-10-24T10:05:00.000Z'),
     membres: async (tenantId) => (tenantId === T1 ? MEMBRES : []),

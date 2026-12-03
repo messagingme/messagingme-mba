@@ -76,3 +76,23 @@ export function poserMembreGroupe(tenantId: string, groupeId: string, userId: st
 export function retirerMembreGroupe(tenantId: string, groupeId: string, userId: string): Promise<{ groupeId: string; userId: string }> {
   return request(`/tenants/${tenantId}/groupes/${groupeId}/membres/${userId}`, { method: 'DELETE' });
 }
+
+/** Les deux règles de réaffectation (lot 3, Paramètres > Général) : admins seulement, Business et Entreprise. */
+export interface ReglesDeReaffectation {
+  agentsPeuventReaffecter: boolean;
+  managersHorsGroupes: boolean;
+}
+
+function lireRegles(v: unknown): ReglesDeReaffectation {
+  const o = (v ?? {}) as { agentsPeuventReaffecter?: unknown; managersHorsGroupes?: unknown };
+  // Les défauts du serveur pour une réponse illisible : le comportement d’avant les groupes.
+  return { agentsPeuventReaffecter: o.agentsPeuventReaffecter === true, managersHorsGroupes: o.managersHorsGroupes !== false };
+}
+
+export async function lireReglesAffectation(tenantId: string): Promise<ReglesDeReaffectation> {
+  return lireRegles(await request<unknown>(`/tenants/${tenantId}/regles-affectation`));
+}
+
+export async function poserReglesAffectation(tenantId: string, patch: Partial<ReglesDeReaffectation>): Promise<ReglesDeReaffectation> {
+  return lireRegles(await request<unknown>(`/tenants/${tenantId}/regles-affectation`, { method: 'PATCH', body: JSON.stringify(patch) }));
+}

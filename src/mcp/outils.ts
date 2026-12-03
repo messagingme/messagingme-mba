@@ -1,6 +1,8 @@
 import { ficheOutilMcp, MAX_MESSAGES_MCP as LIMITE_MESSAGES_MCP, type ScopeMcp } from '../../web/lib/partage/catalogue-mcp';
 import type { ConversationSummary, ConversationMessage, ListConversationsOptions, ControlOwner } from '../inbox/store.pg';
 import { RECHERCHE_CONVERSATIONS_MAX } from '../inbox/store.pg';
+import type { InboxDep } from '../http/inbox';
+import { z } from 'zod';
 import type { MessagesTraduits } from '../inbox/ouverture';
 import { LOT_CARACTERES_MAX, TRADUCTIONS_MAX_PAR_REQUETE, estLangueConsole } from '../traduction/traduire';
 import type { AnalyseEtResume, BulkEdits, BulkTarget, ContactRow, ContactFilters, IssueActionEnMasse } from '../crm/contact-store.pg';
@@ -137,6 +139,13 @@ export interface DepsMcp extends DepsRepondre, DepsChampsMcp, DepsFichesMcp, Dep
     getControlOwner(tenantId: string, waId: string): Promise<ControlOwner>;
     getAssignee(tenantId: string, conversationId: string): Promise<string | null | undefined>;
     setAssignee(tenantId: string, conversationId: string, assignee: string | null, par: AuteurDuChangement): Promise<boolean>;
+    /**
+     * Les groupes (lot 3 des groupes) : confier à un groupe par le MÊME chemin que la console (`assign_conversation`), et
+     * dire quel groupe garde une conversation (`get_conversation`). Le magasin `PgInboxStore`, passé entier.
+     */
+    envoyerAuGroupe: InboxDep['envoyerAuGroupe'];
+    cibleDe: InboxDep['cibleDe'];
+    groupesPourAffectation: InboxDep['groupesPourAffectation'];
     /** Les fiches de conversations désignées par l'assistant (`tag_contacts`), dans l'espace seulement. */
     contactIdsDesConversations(tenantId: string, conversationIds: string[]): Promise<string[]>;
   };
@@ -406,6 +415,14 @@ function lireCurseurDeListe(brut: unknown): { at: string; id: string; urgente: b
 }
 
 /** Un membre de l'Inbox, tel que `list_conversations` l'annonce : l'identifiant d'un membre, ou « aucune ». */
+/**
+ * L'identifiant d'un groupe (lot 3 des groupes), tel que la route d'affectation le valide (`corpsAffectation`,
+ * `z.string().uuid()`) : son motif est DÉRIVÉ de Zod, jamais recopié, pour que l'outil annonce exactement ce que la route
+ * applique (`tests/parite-champs.test.ts`).
+ */
+const MOTIF_UUID = (z.toJSONSchema(z.string().uuid()) as { pattern?: string }).pattern;
+const GROUPE_ID = (description: string) => ({ type: 'string' as const, format: 'uuid', ...(MOTIF_UUID ? { pattern: MOTIF_UUID } : {}), description });
+
 const MOTIF_AFFECTEE = '^(aucune|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$';
 
 /**
@@ -415,17 +432,23 @@ const MOTIF_AFFECTEE = '^(aucune|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0
  * la loupe est refusée au-delà de la borne que le magasin couperait, jamais coupée en silence. Un dossier à `null` est
  * absent, comme les autres arguments de la liste (`booleen` le refuserait, relecture de la 8b).
  */
-function dossiersDeLaListe(args: Record<string, unknown>): Pick<ListConversationsOptions, 'urgentes' | 'signalees' | 'archivees' | 'traitees' | 'affectee' | 'recherche'> {
+function dossiersDeLaListe(args: Record<string, unknown>): Pick<ListConversationsOptions, 'urgentes' | 'signalees' | 'archivees' | 'traitees' | 'affectee' | 'groupe' | 'recherche'> {
   const oui = (cle: string): boolean => args[cle] !== null && booleen(args, cle) === true;
   const affectee = args.assigned_to;
   if (affectee !== undefined && affectee !== null && affectee !== 'aucune' && !estUuid(affectee)) {
     throw new RefusOutil('assigned_to : l’identifiant d’un membre (list_members), ou « aucune »', 'invalid_args');
+  }
+  // Le dossier d'un groupe (lot 3 des groupes) : son identifiant (list_groups), comme le filtre `?groupe=` de la route.
+  const groupe = args.group_id;
+  if (groupe !== undefined && groupe !== null && !estUuid(groupe)) {
+    throw new RefusOutil('group_id : l’identifiant d’un groupe (list_groups)', 'invalid_args');
   }
   const q = args.q;
   if (q !== undefined && q !== null && (typeof q !== 'string' || q.trim().length > RECHERCHE_CONVERSATIONS_MAX)) {
     throw new RefusOutil(`q : un texte de ${RECHERCHE_CONVERSATIONS_MAX} caractères au plus`, 'invalid_args');
   }
   return {
+    ...(typeof groupe === 'string' ? { groupe } : {}),
     ...(oui('urgent') ? { urgentes: true } : {}),
     ...(oui('flagged') ? { signalees: true } : {}),
     ...(oui('archived') ? { archivees: true } : {}),
@@ -661,11 +684,13 @@ export const OUTILS: OutilMcp[] = [
       + 'The folders of the Inbox narrow the list as its tabs do: `urgent`, `flagged` (by hand, or found abusive by the '
       + 'analysis), `done`, and `archived`: without it, conversations ARCHIVED from the Inbox are left out (they still '
       + 'exist, only filed away, and a message from the contact brings them back). `assigned_to` keeps those of one '
-      + 'member (an id from list_members), or with aucune those assigned to nobody; `q` searches the contact\'s name, the '
+      + 'member (an id from list_members), or with aucune those assigned to nobody; `group_id` keeps those a group keeps '
+      + '(an id from list_groups: no one in it took them yet); `q` searches the contact\'s name, the '
       + 'number and the last message. All of them combine. `since` and `until` keep the conversations whose LAST message '
       + 'falls in that period; to go through a whole period, pass `next_cursor` back as `cursor` until it is absent. '
       + 'Each conversation gives its `contact_id`, which `tag_contacts` accepts, and the member it is assigned to: '
-      + '`assigned_to` (their name) and `assigned_to_id` (their id, the one the `assigned_to` filter takes).',
+      + '`assigned_to` (their name) and `assigned_to_id` (their id, the one the `assigned_to` filter takes); or the group '
+      + 'that keeps it: `assigned_group` (its name) and `assigned_group_id`.',
     annotations: lecture('List conversations'),
     entree: {
       type: 'object',
@@ -680,6 +705,7 @@ export const OUTILS: OutilMcp[] = [
           type: 'string', pattern: MOTIF_AFFECTEE,
           description: 'A member id (list_members): only the conversations assigned to them; aucune: those assigned to nobody.',
         },
+        group_id: GROUPE_ID('A group id (list_groups): only the conversations that group keeps (Business and Enterprise).'),
         q: {
           type: 'string', maxLength: RECHERCHE_CONVERSATIONS_MAX,
           description: `Text searched in the contact's name, the number (its digits) and the preview of the last message, ${RECHERCHE_CONVERSATIONS_MAX} characters at most.`,
@@ -718,6 +744,9 @@ export const OUTILS: OutilMcp[] = [
           assigned_to: c.assignedToName ?? c.assignedTo,
           // L'identifiant du membre, celui que le filtre `assigned_to` prend (relecture de la 8b) : le nom ne s'y repasse pas.
           assigned_to_id: c.assignedTo,
+          // Le groupe qui la garde, exclusif avec le membre (0334) : son nom, et l'identifiant que le filtre `group_id` prend.
+          assigned_group: c.assignedGroupName ?? c.assignedGroup ?? null,
+          assigned_group_id: c.assignedGroup ?? null,
         })),
         ...(dernier?.curseur ? { next_cursor: curseurDeListe(dernier.curseur, dernier.id, dernier.urgente === true) } : {}),
       };
@@ -727,7 +756,8 @@ export const OUTILS: OutilMcp[] = [
     ...ficheOutilMcp('get_conversation'),
     fonction: null,
     description:
-      'Details of a conversation: the contact, who handles it, who it is assigned to, and above all whether the '
+      'Details of a conversation: the contact, who handles it, who it is assigned to (a member, or the group that keeps '
+      + 'it: assigned_group), and above all whether the '
       + '24-hour customer service window is OPEN. Outside this window, WhatsApp forbids any free-form message: this '
       + 'tool tells whether a reply can go out, before one is attempted. agent_actions: the latest actions an AI agent '
       + `triggered in it (${ACTIONS_DE_LA_CONVERSATION} at most, most recent first), with the collected fields.`,
@@ -740,12 +770,17 @@ export const OUTILS: OutilMcp[] = [
     async executer(deps, tenantId, args) {
       const id = texteObligatoire(args, 'conversation_id', 100);
       const ctx = await contexteOuRefus(deps, tenantId, id);
-      const [owner, assignee, actions, filiere] = await Promise.all([
+      const [owner, assignee, actions, filiere, cible] = await Promise.all([
         deps.inbox.getControlOwner(tenantId, ctx.waId),
         deps.inbox.getAssignee(tenantId, id),
         deps.agentIa.actions.listerDeLaConversation(tenantId, id, ACTIONS_DE_LA_CONVERSATION),
         deps.application.filiere(tenantId),
+        deps.inbox.cibleDe(tenantId, id),
       ]);
+      // Le groupe qui garde la conversation (lot 3 des groupes), nommé : une lecture de plus, seulement s'il y en a un.
+      const idGroupe = cible?.assignedGroup ?? null;
+      const groupe = idGroupe === null ? null
+        : { id: idGroupe, name: (await deps.inbox.groupesPourAffectation(tenantId)).find((g) => g.id === idGroupe)?.nom ?? null };
       return {
         conversation_id: id,
         phone: ctx.waId,
@@ -762,6 +797,7 @@ export const OUTILS: OutilMcp[] = [
         last_inbound_at: ctx.lastInboundAt,
         handled_by: owner ?? null,
         assigned_to: assignee ?? null,
+        assigned_group: groupe,
         agent_actions: actions.map((a) => ({ action_id: a.actionId, name: a.nom, at: a.at, fields: a.champs })),
       };
     },
@@ -1165,20 +1201,48 @@ export const OUTILS: OutilMcp[] = [
     fonction: 'inbox',
     description:
       'Assigns a conversation to a workspace member, or releases it with member_id = null. The member id comes from '
-      + 'list_members.',
+      + 'list_members. Or hands it to a GROUP with group_id instead of member_id (list_groups, Business and Enterprise): '
+      + 'the group\'s rule picks the agent, or the group keeps it until a manager hands it out or a member takes it. '
+      + 'Returns the final state: assigned_to (the member, or null) and assigned_group (the group that keeps it, or null).',
     // Destructrice : elle REMPLACE l'assignation en place, qui n'est gardée nulle part ailleurs.
     annotations: { title: 'Assign a conversation', readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
     entree: {
       type: 'object',
       properties: {
         conversation_id: CONVERSATION_ID,
-        member_id: { type: ['string', 'null'], minLength: 1, description: 'The member id, or null to release the conversation.' },
+        member_id: { type: ['string', 'null'], minLength: 1, description: 'The member id, or null to release the conversation. Not with group_id.' },
+        group_id: GROUPE_ID('The group id (list_groups), instead of member_id: its rule picks the agent.'),
       },
-      required: ['conversation_id', 'member_id'],
+      required: ['conversation_id'],
     },
     ecran: (args) => ECRANS.conversation(args.conversation_id),
     async executer(deps, tenantId, args, personne) {
       const id = texteObligatoire(args, 'conversation_id', 100);
+      // Avec un jeton OAuth, la personne qui l'a autorisé est l'acteur. Avec une clé, pas un collaborateur : un
+      // agent tiers. `assigned_by` reste nul, et la frise du panneau Détail le dit par sa cause au lieu d'afficher
+      // « ancien collaborateur ».
+      const par = personne ? { collaborateur: personne.userId } : parCause('agent tiers (MCP)');
+      // UNE cible : un membre (ou null pour libérer), OU un groupe. Les deux, ou aucun : refusé, jamais deviné.
+      if ((args.group_id === undefined) === (args.member_id === undefined)) {
+        throw new RefusOutil('donnez member_id (ou null pour libérer) OU group_id, pas les deux', 'invalid_args');
+      }
+      if (args.group_id !== undefined) {
+        if (!estUuid(args.group_id)) throw new RefusOutil('paramètre « group_id » invalide : l’identifiant d’un groupe (list_groups)', 'invalid_args');
+        // Les groupes sont du Business et de l'Entreprise : en Pro, le refus de l'offre, avec son lien.
+        if (!(await deps.offres.offreDe(tenantId)).droits.fonctions.has('groupes')) {
+          const r = corpsRefusFonction('groupes');
+          throw new RefusOutil(r.error, 'plan_required', { cause: r.code, action: r.upgradeUrl });
+        }
+        if (!estUuid(id)) throw new RefusOutil('conversation inconnue dans cet espace', 'not_found');
+        const r = await deps.inbox.envoyerAuGroupe(tenantId, { conversationId: id }, args.group_id, par);
+        if (r === null) throw new RefusOutil('conversation inconnue dans cet espace', 'not_found');
+        if (r === 'groupe_inconnu') throw new RefusOutil('groupe inconnu dans cet espace (list_groups)', 'not_found');
+        // L'état final : la personne que la règle du groupe a choisie, ou le groupe qui garde la conversation.
+        return {
+          conversation_id: id, assigned_to: r.personne?.id ?? null,
+          assigned_group: r.personne === null ? { id: r.groupe.id, name: r.groupe.nom } : null,
+        };
+      }
       const brut = args.member_id;
       // `null` explicite = libérer. Toute autre forme qu'une chaîne non vide est refusée, l'absence comprise : une
       // valeur bancale ou oubliée ne doit pas devenir une libération silencieuse, qui rouvre le fil à tout le monde.
@@ -1186,13 +1250,10 @@ export const OUTILS: OutilMcp[] = [
         throw new RefusOutil('paramètre « member_id » invalide (identifiant de membre, ou null pour libérer)', 'invalid_args');
       }
       const membre = typeof brut === 'string' ? brut.trim() : null;
-      // Avec un jeton OAuth, la personne qui l'a autorisé est l'acteur. Avec une clé, pas un collaborateur : un
-      // agent tiers. `assigned_by` reste nul, et la frise du panneau Détail le dit par sa cause au lieu d'afficher
-      // « ancien collaborateur ».
-      const par = personne ? { collaborateur: personne.userId } : parCause('agent tiers (MCP)');
       const ok = await deps.inbox.setAssignee(tenantId, id, membre, par);
       if (!ok) throw new RefusOutil('conversation inconnue, ou membre étranger à cet espace', 'not_found');
-      return { conversation_id: id, assigned_to: membre };
+      // Une personne vide le groupe (0334) : l'état final n'en a plus.
+      return { conversation_id: id, assigned_to: membre, assigned_group: null };
     },
   },
   {

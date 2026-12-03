@@ -1,4 +1,5 @@
 import type { AuditSink } from '../src/audit/journal';
+import { REGLES_PAR_DEFAUT } from '../src/inbox/assignment';
 import type { GroupesMcpDep } from '../src/mcp/outils-groupes';
 import type { DepsEnvoisAuOui } from '../src/mise-en-ligne/envois';
 import type { PgWorkflowStore } from '../src/workflow/store.pg';
@@ -81,6 +82,9 @@ export const groupesMcpInertes: GroupesMcpDep = {
   lister: neDevraitPasEtreAppelee('groupes.lister'), creer: neDevraitPasEtreAppelee('groupes.creer'),
   modifier: neDevraitPasEtreAppelee('groupes.modifier'), supprimer: neDevraitPasEtreAppelee('groupes.supprimer'),
   poserMembre: neDevraitPasEtreAppelee('groupes.poserMembre'), retirerMembre: neDevraitPasEtreAppelee('groupes.retirerMembre'),
+  // Les deux règles de réaffectation (lot 3) : la lecture rend les défauts, l'écriture lève.
+  reglesDeReaffectation: async () => ({ agentsPeuventReaffecter: false, managersHorsGroupes: true }),
+  poserReglesDeReaffectation: neDevraitPasEtreAppelee('groupes.poserReglesDeReaffectation'),
 };
 
 export const compteInerte: Pick<AccountRouteDeps, 'photoNumero' | 'hubspotPortal'> = {
@@ -354,7 +358,8 @@ export const inboxInerte: Pick<InboxRouteDeps,
 export const inboxDepInerte: Pick<InboxDep,
   'effacerMessages' | 'ouvrirConversationDuContact' | 'countUnread' | 'countATraiter' | 'compterConversations'
   | 'archiverConversation' | 'signalerConversation' | 'marquerUrgente' | 'marquerTraitee' | 'getAssignee' | 'setAssignee'
-  | 'prendreSiLibre' | 'membresPourAffectation' | 'detailConversation'> = {
+  | 'prendreSiLibre' | 'membresPourAffectation' | 'detailConversation'
+  | 'cibleDe' | 'porteeDe' | 'groupesPourAffectation' | 'envoyerAuGroupe'> = {
   effacerMessages: neDevraitPasEtreAppelee('effacerMessages'),
   ouvrirConversationDuContact: async () => null,
   // Absents : 0, la pastille ne s'affichait pas.
@@ -374,6 +379,12 @@ export const inboxDepInerte: Pick<InboxDep,
   membresPourAffectation: async () => [],
   // Absente : la route n'existait pas, l'écran repliait le panneau. `null` rend le même 404.
   detailConversation: async () => null,
+  // Les groupes (lot 3) : absents, le comportement d'avant. Une conversation inconnue (`undefined`) n'est jugée par
+  // aucune garde d'écriture ; la portée est celle des défauts de 0334 ; aucun groupe à viser.
+  cibleDe: async () => undefined,
+  porteeDe: async (_t, acteur) => ({ acteur, mesGroupes: new Set(), mesCollegues: new Set(), regles: REGLES_PAR_DEFAUT }),
+  groupesPourAffectation: async () => [],
+  envoyerAuGroupe: neDevraitPasEtreAppelee('envoyerAuGroupe'),
 };
 
 export const liensInertes: Pick<LiensDep, 'resoudreJeton' | 'lienDuPanier'> = {
@@ -621,12 +632,17 @@ export const scenariosInertes: Pick<WorkflowRouteDeps, 'audit' | 'declareTags' |
   modelesDeBloc: modelesDeBlocInertes,
 };
 
-export const mcpInerte: Pick<DepsMcp['inbox'], 'getControlOwner' | 'getAssignee' | 'setAssignee' | 'contactIdsDesConversations'> = {
+export const mcpInerte: Pick<DepsMcp['inbox'], 'getControlOwner' | 'getAssignee' | 'setAssignee' | 'contactIdsDesConversations'
+  | 'cibleDe' | 'groupesPourAffectation' | 'envoyerAuGroupe'> = {
   getControlOwner: async () => 'app_workflow',
   // Une lecture : aucune conversation ne désigne de contact dans ces montages (`tag_contacts`).
   contactIdsDesConversations: async () => [],
   getAssignee: async () => undefined,
   setAssignee: neDevraitPasEtreAppelee('setAssignee'),
+  // Les groupes (lot 3) : aucune conversation n'est gardée par un groupe dans ces montages ; confier est une écriture.
+  cibleDe: async () => undefined,
+  groupesPourAffectation: async () => [],
+  envoyerAuGroupe: neDevraitPasEtreAppelee('envoyerAuGroupe'),
 };
 
 /**

@@ -79,14 +79,22 @@ export function nomDe(q: QuiEvenement, t: T): string | null {
 /** La phrase d'un événement, sans son auteur ni sa date (l'écran les pose à côté). */
 export function libelleEvenement(e: EvenementConversation, t: T): string {
   const cible = nomDe(e.cible, t) ?? t('un collaborateur', 'a teammate');
+  // Le groupe en jeu (0335) : nommé, ou supprimé depuis.
+  const groupe = e.groupe ? ('supprime' in e.groupe ? t('un groupe supprimé', 'a deleted group') : e.groupe.nom) : null;
   switch (e.type) {
-    case 'assignee':
+    case 'assignee': {
       // Une prise (le collaborateur se l'assigne lui-même) : « Prise en charge », et la ligne d'origine dit par qui.
       // « Assignée à Marie · par Marie » disait le fait sans dire le geste.
       if (e.prise) return t('Prise en charge', 'Taken on');
-      return e.reassignation ? t(`Réassignée à ${cible}`, `Reassigned to ${cible}`) : t(`Assignée à ${cible}`, `Assigned to ${cible}`);
+      const phrase = e.reassignation ? t(`Réassignée à ${cible}`, `Reassigned to ${cible}`) : t(`Assignée à ${cible}`, `Assigned to ${cible}`);
+      // Distribuée par un groupe (sa règle) : le groupe se dit après la personne.
+      return groupe !== null ? t(`${phrase} (groupe ${groupe})`, `${phrase} (group ${groupe})`) : phrase;
+    }
     case 'desassignee':
+      if (e.cible === null && groupe !== null) return t(`Désassignée (était au groupe ${groupe})`, `Unassigned (was with group ${groupe})`);
       return t(`Désassignée (était à ${cible})`, `Unassigned (was ${cible})`);
+    case 'affectee_groupe':
+      return t(`Envoyée au groupe ${groupe ?? ''}`.trimEnd(), `Sent to group ${groupe ?? ''}`.trimEnd());
     case 'prise_mba':
       return e.cause === CAUSE_AMORCAGE
         ? t('Tenue par l’équipe', 'Held by the team')

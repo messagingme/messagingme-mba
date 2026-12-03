@@ -13,7 +13,7 @@ import { Icone, type NomIcone, type TailleIcone } from '@/components/Icone';
  * Les dessins viennent de la famille d'icônes de la console (`components/Icone.tsx`, Phosphor) depuis le
  * 2026-09-25 : ils étaient tracés à la main, en traits de 1,8, à côté d'icônes qui n'avaient pas la même
  * épaisseur. Un même geste garde son dessin partout : « transfert à un humain » est le casque du bloc
- * « Assigner à un agent » du builder.
+ * « Assigner à un groupe/agent » du builder.
  */
 export function IconeOutil({ signe, taille = 'ligne', className }: { signe: SigneOutil; taille?: TailleIcone; className?: string }) {
   return <Icone nom={DESSINS[signe]} taille={taille} {...(className ? { className } : {})} />;

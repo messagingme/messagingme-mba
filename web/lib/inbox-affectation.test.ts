@@ -37,6 +37,33 @@ describe('libelleAffectation : ce que dit le badge', () => {
   });
 });
 
+describe('les groupes (lot 3) : le badge et l’état après une affectation', () => {
+  it('🔴 une conversation que garde un groupe : « Groupe <nom> » ; la personne passe avant le groupe', () => {
+    expect(libelleAffectation(conv({ assignedGroup: 'g-1', assignedGroupName: 'Support' }), t)).toBe('Groupe Support');
+    expect(libelleAffectation(conv({ assignedGroup: 'g-1', assignedGroupName: null }), t)).toBe('Groupe');
+    expect(libelleAffectation(conv({ assignedTo: 'u2', assignedToName: 'Bob', assignedGroup: 'g-1', assignedGroupName: 'Support' }), t)).toBe('Bob');
+  });
+
+  it('🔴 confiée au groupe qui la garde : le groupe posé, la personne vidée', () => {
+    const apres = apresAffectation(conv({ assignedTo: 'u2', assignedToName: 'Bob' }), { assignee: null, nom: null, groupe: { id: 'g-1', nom: 'Support' } });
+    expect(apres).toMatchObject({ assignedTo: null, assignedToName: null, assignedGroup: 'g-1', assignedGroupName: 'Support' });
+    expect(libelleAffectation(apres, t)).toBe('Groupe Support');
+  });
+
+  it('🔴 la règle du groupe a choisi quelqu’un, ou un membre est choisi : le groupe se vide (jamais les deux)', () => {
+    const avant = conv({ assignedGroup: 'g-1', assignedGroupName: 'Support' });
+    expect(apresAffectation(avant, { assignee: 'u2', nom: 'Bob', groupe: null })).toMatchObject({ assignedTo: 'u2', assignedGroup: null, assignedGroupName: null });
+    // Un groupe rendu AVEC une personne (réponse incohérente) : la personne gagne, comme en base.
+    expect(apresAffectation(avant, { assignee: 'u2', nom: 'Bob', groupe: { id: 'g-1', nom: 'Support' } })).toMatchObject({ assignedTo: 'u2', assignedGroup: null });
+    expect(apresAffectation(avant, { assignee: null, nom: null })).toMatchObject({ assignedTo: null, assignedGroup: null });
+  });
+
+  it('les drapeaux du serveur, calculés pour l’ANCIEN état, sont retirés jusqu’à la liste rechargée', () => {
+    const apres = apresAffectation(conv({ peutAffecter: true, peutPrendre: true, peutEcrire: true }), { assignee: 'u2', nom: 'Bob', groupe: null });
+    expect([apres.peutAffecter, apres.peutPrendre, apres.peutEcrire]).toEqual([undefined, undefined, undefined]);
+  });
+});
+
 describe('apresAffectation : la conversation ouverte prend son nouvel état tout de suite', () => {
   it('🔴 affectée à un membre : l’identifiant et le nom sont posés', () => {
     const apres = apresAffectation(conv(), { assignee: 'u2', nom: 'Bob' });
@@ -59,7 +86,11 @@ describe('apresAffectation : la conversation ouverte prend son nouvel état tout
   it('le reste de la conversation ne bouge pas', () => {
     const avant = conv({ traitee: true });
     const apres = apresAffectation(avant, { assignee: 'u2', nom: 'Bob' });
-    expect({ ...apres, assignedTo: avant.assignedTo, assignedToName: avant.assignedToName, assignedToMe: avant.assignedToMe }).toEqual(avant);
+    // Les champs d'affectation (le groupe compris, lot 3) sont remis à leur valeur d'avant : tout le reste doit être identique.
+    expect({
+      ...apres, assignedTo: avant.assignedTo, assignedToName: avant.assignedToName, assignedToMe: avant.assignedToMe,
+      assignedGroup: avant.assignedGroup, assignedGroupName: avant.assignedGroupName,
+    }).toEqual(avant);
   });
 });
 

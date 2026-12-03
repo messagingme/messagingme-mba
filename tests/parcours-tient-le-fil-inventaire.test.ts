@@ -76,7 +76,7 @@ const CLASSEMENT: Record<string, 'automatique' | 'deliberee' | 'parole-de-meta'>
   prisEnEcrivant: 'deliberee', // un opérateur répond dans l'Inbox
   reprendreLaMain: 'deliberee', // « Reprendre la main »
   rendreApresParcours: 'deliberee', // la fin du parcours lui-même
-  passerAUnHumain: 'deliberee', // le bloc « Assigner à un agent », l'agent IA qui passe la main
+  passerAUnHumain: 'deliberee', // le bloc « Assigner à un groupe/agent », l'agent IA qui passe la main
   envoyerAuMba: 'deliberee', // le bloc « Envoyer au MBA »
   // La parole de Meta : son agent tient le fil chez lui, notre colonne suit la réalité.
   entrantEnStandby: 'parole-de-meta',

@@ -98,7 +98,8 @@ function sortDuBloc(n: WorkflowNode): SortDuBloc {
   const d = n.data;
   switch (n.type) {
     case 'aller_a': return debrancher(d, ['cible', 'cibleLibelle'], 'aller_a');
-    case 'inbox': return debrancher(d, ['assigneA', 'assigneNom'], 'assignation');
+    // Le membre comme le groupe sont de l'espace d'origine : le bloc arrive au pot commun dans l'autre.
+    case 'inbox': return debrancher(d, ['assigneA', 'assigneNom', 'groupeA', 'groupeNom'], 'assignation');
     case 'agent': return debrancher(d, ['agentId', 'agentLabel'], 'agent');
     case 'http': return debrancher(d, ['requestId', 'requeteLabel'], 'appel_api', [texte(d.champCible)]);
     case 'email': {

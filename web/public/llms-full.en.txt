@@ -5545,19 +5545,19 @@ Tools marked "OAuth connection required" act on behalf of a person: an API key d
 
 | Tool | Scope | What it does |
 | --- | --- | --- |
-| list_conversations | mcp:read | Conversations, most recently active first, over a period if needed, by folder (urgent, flagged, done, archived), by member or by search, with each one’s contact. |
-| get_conversation | mcp:read | Thread details, and whether the 24 h window is open. |
+| list_conversations | mcp:read | Conversations, most recently active first, over a period if needed, by folder (urgent, flagged, done, archived), by member, by group or by search, with each one’s contact. |
+| get_conversation | mcp:read | Thread details, the member or group it is assigned to, and whether the 24 h window is open. |
 | get_messages | mcp:read | The last 50 messages of a thread, oldest first, and before to go further back; the received messages translated into French or English on request, from the AI credit. |
 | reply_in_open_window | mcp:write | Reply, only while the 24 h window is open; on a number linked by QR code, outside the window, a reply to a customer who wrote is queued; this number never writes first. |
 | send_message | mcp:write | Send within the 24-hour window an image, a document, a location, buttons, a list or a link button, in Meta’s format. |
 | control_conversation | mcp:write | Take over a thread, or hand it back to the automatic responder, which answers the next message. |
 | tag_conversation | mcp:write | Add tags to a thread’s contact. |
-| assign_conversation | mcp:write | Assign a thread to a member, or release it. |
+| assign_conversation | mcp:write | Assign a thread to a member or a group, or release it. |
 | update_conversation | mcp:write | Archive, flag, mark urgent, done or read a conversation, as its buttons do. |
 | transcribe_message | mcp:write OAuth connection required | Transcribe the voice message of a message, and translate it if needed; paid from the AI credit, once. |
 | get_message_media | mcp:read | See the photo a contact sent; any other file opens in the console. |
-| get_inbox_settings | mcp:read | Who can take a conversation from the shared pool, and the delay before the automation takes it back. |
-| update_inbox_settings | mcp:write OAuth connection required | Set who can take a conversation and the handback delay; only what is given changes. |
+| get_inbox_settings | mcp:read | Who can take a conversation from the shared pool, the delay before the automation takes it back, and who can reassign. |
+| update_inbox_settings | mcp:write OAuth connection required | Set who can take a conversation, the handback delay and who can reassign; only what is given changes. |
 | erase_conversation_messages | mcp:write OAuth connection required | Prepare the erasure of the messages of a conversation; nothing goes before an admin clicks, and nothing brings them back. |
 | get_conversation_insights | mcp:read | What the analysis understood of conversations: sentiment, intents, resolution, topics, and satisfaction and urgency over time. |
 

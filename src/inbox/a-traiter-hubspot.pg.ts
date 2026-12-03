@@ -68,6 +68,8 @@ export interface LigneATraiter {
   fenetreOuverte: boolean;
   finFenetre: string | null;
   affecteA: string | null;
+  /** Le groupe qui garde la conversation (0334), `null` = aucun. */
+  groupe?: string | null;
   urgente: boolean;
 }
 
@@ -91,11 +93,11 @@ export class PgATraiterHubspot {
   async lister(tenantId: string, limite: number): Promise<{ total: number; lignes: LigneATraiter[] }> {
     const res = await this.pool.query<{
       id: string; wa_id: string; profile_name: string | null; phone_e164: string | null; last_preview: string | null;
-      attend_depuis: Date; escaladee: boolean; dernier_entrant: Date | null; assigned_to: string | null; urgente: boolean;
+      attend_depuis: Date; escaladee: boolean; dernier_entrant: Date | null; assigned_to: string | null; assigned_group: string | null; urgente: boolean;
       total: string;
     }>(
       `with retenues as (
-         select c.id, c.wa_id, c.last_preview, c.assigned_to, c.escaladee_le, c.last_message_at,
+         select c.id, c.wa_id, c.last_preview, c.assigned_to, c.assigned_group, c.escaladee_le, c.last_message_at,
                 (c.urgente_le is not null) as urgente, ct.profile_name, ct.phone_e164
            from conversations c
            left join contacts ct on ct.id = c.contact_id
@@ -107,7 +109,7 @@ export class PgATraiterHubspot {
        )
        select d.id, d.wa_id, d.profile_name, d.phone_e164, d.last_preview, d.attend_depuis, (d.escaladee_le is not null) as escaladee,
               ${dernierEntrant('d.id')} as dernier_entrant,
-              d.assigned_to, d.urgente, count(*) over () as total
+              d.assigned_to, d.assigned_group, d.urgente, count(*) over () as total
          from datees d
         order by d.urgente desc, d.attend_depuis asc, d.id asc
         limit $2`,
@@ -129,6 +131,8 @@ export class PgATraiterHubspot {
           fenetreOuverte: fin !== null && fin.getTime() > maintenant,
           finFenetre: fin ? fin.toISOString() : null,
           affecteA: r.assigned_to,
+          // Le groupe qui la garde (0334) : la règle d'écriture en dépend (`peutEcrire`), la carte n'en affiche rien.
+          groupe: r.assigned_group,
           urgente: r.urgente === true,
         };
       }),

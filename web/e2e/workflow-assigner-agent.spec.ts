@@ -36,7 +36,7 @@ async function ouvrirBuilder(page: import('@playwright/test').Page, initial: Gra
   await page.goto('/workflows?open=wf1');
 }
 
-test.describe('Builder : plus de bloc MBA, et « Assigner à un agent »', () => {
+test.describe('Builder : plus de bloc MBA, et « Assigner à un groupe/agent »', () => {
   test('🔴 les deux blocs MBA ont disparu de la palette', async ({ page }) => {
     await ouvrirBuilder(page, { nodes: [{ id: 't', type: 'template', position: { x: 0, y: 0 }, data: { templateName: 'promo' } }], edges: [] });
     // La palette est bien rendue (sinon l'absence des blocs ne prouverait rien).
@@ -45,11 +45,11 @@ test.describe('Builder : plus de bloc MBA, et « Assigner à un agent »', () =>
     await expect(page.getByTestId('add-node-mba_disable')).toHaveCount(0);
   });
 
-  test('le bloc qui passe le fil à un humain s’appelle « Assigner à un agent »', async ({ page }) => {
+  test('le bloc qui passe le fil à un humain s’appelle « Assigner à un groupe/agent »', async ({ page }) => {
     await ouvrirBuilder(page, { nodes: [], edges: [] });
     const bloc = page.getByTestId('add-node-inbox');
     await expect(bloc).toBeVisible();
-    await expect(bloc).toContainText(/Assigner à un agent|Assign to an agent/);
+    await expect(bloc).toContainText(/Assigner à un groupe\/agent|Assign to a group\/agent/);
   });
 
   test('🔴 un ancien scénario contenant un bloc MBA reste AFFICHABLE et ENREGISTRABLE', async ({ page }) => {

@@ -142,4 +142,20 @@ describe.skipIf(!url)('PgGroupesStore et la migration 0334', () => {
     await expect(pool.query(`update tenant_settings set visibilite_agents = 'tout' where tenant_id = $1`, [a]))
       .rejects.toMatchObject({ code: '23514' });
   });
+
+  it('🔴 les deux règles de réaffectation : défauts sans ligne, écriture partielle, rien chez le voisin (lot 3)', async () => {
+    const seul = (await pool.query<{ id: string }>(`insert into tenants (name) values ('itest-groupes-regles') returning id`)).rows[0]!.id;
+    try {
+      // Sans ligne de réglages : les défauts, le comportement d'avant.
+      expect(await store.reglesDeReaffectation(seul)).toEqual({ agentsPeuventReaffecter: false, managersHorsGroupes: true });
+      // Une seule règle nommée : la ligne naît, l'autre garde son défaut.
+      expect(await store.poserReglesDeReaffectation(seul, { agentsPeuventReaffecter: true })).toEqual({ agentsPeuventReaffecter: true, managersHorsGroupes: true });
+      expect(await store.poserReglesDeReaffectation(seul, { managersHorsGroupes: false })).toEqual({ agentsPeuventReaffecter: true, managersHorsGroupes: false });
+      expect(await store.reglesDeReaffectation(seul)).toEqual({ agentsPeuventReaffecter: true, managersHorsGroupes: false });
+      // L'espace voisin n'a pas bougé.
+      expect(await store.reglesDeReaffectation(a)).toEqual({ agentsPeuventReaffecter: false, managersHorsGroupes: true });
+    } finally {
+      await pool.query('delete from tenants where id = $1', [seul]);
+    }
+  });
 });

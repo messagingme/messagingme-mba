@@ -168,7 +168,7 @@ export function passeSansAttente(node: WorkflowNode, ctx?: EvalContext): boolean
 
 /** Le nom d'un bloc qui attend, dans le refus de publication. Les libellés de la console (`web/lib/nodeMeta.ts`). */
 const NOM_DU_BLOC: Partial<Record<WorkflowNodeType, string>> = {
-  template: 'Envoi template', quick_message: 'Message rapide', inbox: 'Assigner à un agent', flow: 'Formulaire',
+  template: 'Envoi template', quick_message: 'Message rapide', inbox: 'Assigner à un groupe/agent', flow: 'Formulaire',
   question: 'Question', wait: 'Attente', rcs_message: 'Message RCS', agent: 'Agent IA', aller_a: 'Aller à',
   vers_mba: 'Envoyer au MBA',
 };
@@ -483,7 +483,7 @@ export type WalkRest =
    * Conversation remontée à l'humain (terminal). `assigneA` voyage avec le statut : l'exécuteur n'a pas le
    * nœud sous la main quand il escalade, et une seconde lecture du graphe pourrait diverger.
    */
-  | { status: 'inbox'; assigneA?: string | null }
+  | { status: 'inbox'; assigneA?: string | null; groupeA?: string | null }
   /**
    * Bloc « Aller à » dont la cible n'est PAS dans ce graphe (un autre scénario, un bloc disparu, ou aucune : `''`).
    * Une main rendue, comme `agent_turn` : le walk est pur et ne lit qu'un graphe. L'exécuteur clôt le parcours et en
@@ -1064,6 +1064,10 @@ export function walk(graph: WorkflowGraph, startNodeId: string, ctx?: EvalContex
 
     if (node.type === 'inbox') {
       const a = typeof node.data.assigneA === 'string' ? node.data.assigneA.trim() : '';
+      // Un groupe (lot 3 des groupes) : sa règle choisira la personne, ou il gardera la conversation. Exclusif avec le
+      // membre ; si un graphe portait les deux, le groupe l'emporte (l'éditeur ne pose jamais les deux).
+      const g = typeof node.data.groupeA === 'string' ? node.data.groupeA.trim() : '';
+      if (g !== '') return { actions, rest: { status: 'inbox', assigneA: null, groupeA: g } };
       return { actions, rest: { status: 'inbox', assigneA: a === '' ? null : a } };
     }
     // « Envoyer au MBA » (RC6) : terminal, l'exécuteur fait l'IO (la liste de l'agent de Meta, `release`, l'événement).

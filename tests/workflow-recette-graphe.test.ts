@@ -222,6 +222,10 @@ describe('decompilerGraphe et l’empreinte', () => {
     expect(decompilerGraphe(rejoint)).toMatchObject({ ok: false, code: 'scenario_not_describable' });
     const isole: WorkflowGraph = { ...g, nodes: [...g.nodes, { id: 'seul', type: 'inbox', position: { x: 5, y: 5 }, data: {} }] };
     expect(decompilerGraphe(isole)).toMatchObject({ ok: false, code: 'scenario_not_describable' });
+    // Un passage à l'équipe qui nomme un groupe (lot 3 des groupes) reste laissé à l'éditeur, comme celui qui nomme un membre.
+    expect(decompilerGraphe(g).ok).toBe(true);
+    const versGroupe: WorkflowGraph = { ...g, nodes: g.nodes.map((n) => (n.type === 'inbox' ? { ...n, data: { ...n.data, groupeA: 'g-1', groupeNom: 'Support' } } : n)) };
+    expect(decompilerGraphe(versGroupe)).toMatchObject({ ok: false, code: 'scenario_not_describable' });
   });
 });
 

@@ -62,6 +62,20 @@ export interface Conversation {
   /** Nom du membre affecté, pour l'afficher sans un second appel. */
   assignedToName?: string | null;
   /**
+   * Le GROUPE qui garde la conversation (lot 3 des groupes), exclusif avec `assignedTo` : sa règle « aucune » la laisse
+   * au groupe, qu'un manager répartit ou qu'un membre prend. Absent (API d'avant) = aucun groupe.
+   */
+  assignedGroup?: string | null;
+  assignedGroupName?: string | null;
+  /**
+   * Ce que je peux faire de CETTE conversation, calculé par le serveur avec les règles qui gardent ses routes
+   * (`src/inbox/assignment.ts`) : l'affecter (le menu), la prendre (« Je m'en occupe »), y répondre (la barre de réponse).
+   * Absents (API d'avant) : l'écran retombe sur la règle d'avant, par le rôle.
+   */
+  peutAffecter?: boolean;
+  peutPrendre?: boolean;
+  peutEcrire?: boolean;
+  /**
    * Cette conversation m'est-elle affectée ? Calculé par le SERVEUR, qui seul connaît l'identifiant de
    * l'appelant : la session du navigateur ne porte que l'email et le rôle.
    */
@@ -178,6 +192,8 @@ export function listConversations(
      */
     before?: { at: string; id: string; urgente?: boolean };
     aTraiter?: boolean; urgentes?: boolean; affectee?: string | 'aucune'; signalees?: boolean; archivees?: boolean; traitees?: boolean; id?: string;
+    /** Le dossier d'un groupe (lot 3 des groupes) : les conversations qu'il garde. */
+    groupe?: string;
     /** La loupe : nom, numéro ou dernier message. Combinée au dossier. */
     recherche?: string;
   } = {},
@@ -200,6 +216,7 @@ export function listConversations(
   // Le dossier « Urgent » (migration 0216). Il n'exclut PAS de « Tout ».
   if (opts.urgentes) p.set('urgentes', '1');
   if (opts.affectee !== undefined) p.set('affectee', opts.affectee);
+  if (opts.groupe !== undefined) p.set('groupe', opts.groupe);
   if (opts.signalees) p.set('signalees', '1');
   // Le dossier ARCHIVÉ. Absent = les dossiers ordinaires, qui excluent les archivées.
   if (opts.archivees) p.set('archivees', '1');
@@ -230,6 +247,23 @@ export function setConversationAssignee(tenantId: string, conversationId: string
   return request(`/tenants/${tenantId}/conversations/${conversationId}/assignee`, { method: 'PATCH', body: JSON.stringify({ assignee }) });
 }
 /**
+ * CONFIER une conversation à un GROUPE (lot 3 des groupes) : sa règle choisit la personne (`assignee`), ou le groupe la
+ * garde (`groupe`). Le serveur rend l'état final, que l'écran pose tel quel sur la conversation ouverte.
+ */
+export async function confierAuGroupe(tenantId: string, conversationId: string, groupeId: string): Promise<{
+  assignee: string | null; assigneeNom: string | null; groupe: { id: string; nom: string } | null;
+}> {
+  const r = await request<{ assignee?: unknown; assigneeNom?: unknown; groupe?: unknown }>(
+    `/tenants/${tenantId}/conversations/${conversationId}/assignee`, { method: 'PATCH', body: JSON.stringify({ groupe: groupeId }) },
+  );
+  const g = r?.groupe as { id?: unknown; nom?: unknown } | null | undefined;
+  return {
+    assignee: typeof r?.assignee === 'string' ? r.assignee : null,
+    assigneeNom: typeof r?.assigneeNom === 'string' ? r.assigneeNom : null,
+    groupe: g && typeof g.id === 'string' && typeof g.nom === 'string' ? { id: g.id, nom: g.nom } : null,
+  };
+}
+/**
  * PRENDRE une conversation du pot commun : se l'affecter à SOI (migration 0160). Le serveur prend
  * l'affectataire dans la session, jamais dans une requête : il n'y a donc rien à lui passer. Rejette une
  * `ApiError` 409 quand un collègue l'a prise entre-temps.
@@ -238,15 +272,20 @@ export function prendreConversationPourMoi(tenantId: string, conversationId: str
   return request(`/tenants/${tenantId}/conversations/${conversationId}/assignee/moi`, { method: 'POST' });
 }
 /**
- * Les membres à qui l'encadrement peut confier une conversation.
+ * Les membres ET les groupes à qui je peux confier une conversation, déjà filtrés par le serveur avec la règle de
+ * l'affectation (`cibleAutorisee`) : un manager borné à ses groupes ne voit qu'eux.
  *
  * 🔴 LE SÉLECTEUR LISAIT `listUsers` (`GET /users`), RÉSERVÉ AUX ADMINS : chez un manager, la liste revenait
  * vide et il ne pouvait affecter à personne. Cette route-ci suit la règle de l'affectation.
  */
-export async function listMembresAffectables(tenantId: string): Promise<Array<{ id: string; nom: string }>> {
-  const r = await request<{ membres?: unknown }>(`/tenants/${tenantId}/conversations/membres-affectables`);
-  // Vérifié et non casté : ce tableau vient du réseau, et le sélecteur fait `.map` dessus pendant le rendu.
-  return Array.isArray(r?.membres) ? (r.membres as Array<{ id: string; nom: string }>) : [];
+export async function listCiblesAffectables(tenantId: string): Promise<{ membres: Array<{ id: string; nom: string }>; groupes: Array<{ id: string; nom: string }> }> {
+  const r = await request<{ membres?: unknown; groupes?: unknown }>(`/tenants/${tenantId}/conversations/membres-affectables`);
+  // Vérifié élément par élément : ces tableaux viennent du réseau, et le sélecteur fait `.map` dessus pendant le rendu.
+  const liste = (v: unknown): Array<{ id: string; nom: string }> => (Array.isArray(v) ? v : []).flatMap((x) => {
+    const o = x as { id?: unknown; nom?: unknown } | null;
+    return o && typeof o.id === 'string' && typeof o.nom === 'string' ? [{ id: o.id, nom: o.nom }] : [];
+  });
+  return { membres: liste(r?.membres), groupes: liste(r?.groupes) };
 }
 /**
  * MODÉRATION : bloque ou débloque un contact.
@@ -427,6 +466,8 @@ export interface CompteursInbox {
   nonAffectees: number;
   /** `nonLues` : ses conversations au message entrant pas encore ouvert ; son nom passe en gras tant qu'il en reste. */
   parMembre: Array<{ userId: string; nom: string; n: number; nonLues: number }>;
+  /** Les conversations que chaque groupe garde (lot 3 des groupes). Vide sans groupe, ou d'une API d'avant. */
+  parGroupe: Array<{ groupeId: string; nom: string; n: number; nonLues: number }>;
 }
 
 /**
@@ -441,6 +482,10 @@ export async function countConversationsParDossier(tenantId: string): Promise<Co
     archivees: n(r?.archivees), traitees: n(r?.traitees), nonAffectees: n(r?.nonAffectees),
     // Vérifié et non casté : ce tableau vient du réseau, et l'écran fait `.map` dessus pendant le rendu.
     parMembre: Array.isArray(r?.parMembre) ? r.parMembre.map((m) => ({ ...m, nonLues: n((m as { nonLues?: unknown }).nonLues) })) : [],
+    parGroupe: Array.isArray(r?.parGroupe) ? r.parGroupe.flatMap((g) => {
+      const o = g as { groupeId?: unknown; nom?: unknown; n?: unknown; nonLues?: unknown } | null;
+      return o && typeof o.groupeId === 'string' && typeof o.nom === 'string' ? [{ groupeId: o.groupeId, nom: o.nom, n: n(o.n), nonLues: n(o.nonLues) }] : [];
+    }) : [],
   };
 }
 

@@ -156,7 +156,11 @@ function contenu(n: WorkflowNode): Record<string, unknown> {
     case 'extraire':
       return { source: ouNull(d.champSource), lines: lignesDuBloc(d).map((l) => ({ path: l.chemin, take: l.mesure, field: l.champCible })) };
     case 'aller_a': return { target_code: ouNull(d.cible), target: ouNull(d.cibleLibelle) };
-    case 'inbox': return { assigned_to: ouNull(d.assigneA) };
+    case 'inbox': {
+      // Le groupe (lot 3 des groupes) l'emporte sur le membre, comme dans le moteur (`walk`) : la vue dit ce qui se fera.
+      const groupe = ouNull(d.groupeA);
+      return groupe !== null ? { assigned_to: null, assigned_group: groupe } : { assigned_to: ouNull(d.assigneA) };
+    }
     case 'vers_mba':
     case 'mba_handoff':
     case 'mba_disable':

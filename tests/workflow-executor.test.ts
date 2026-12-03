@@ -167,6 +167,22 @@ describe('WorkflowExecutor', () => {
     expect(drapeaux).toEqual([true]);
   });
 
+  it('🔴 un bloc qui nomme un groupe : l’exécuteur le relaie au passage à l’équipe, au démarrage comme à la reprise (lot 3 des groupes)', async () => {
+    const recus: unknown[][] = [];
+    const escalateToHuman: WorkflowExecutorDeps['escalateToHuman'] = async (...a) => { recus.push(a); };
+    const direct: WorkflowGraph = { nodes: [n('t', 'tag', { tag: 'vip' }), n('ib', 'inbox', { groupeA: 'g-1' })], edges: [e('e1', 't', 'ib')] };
+    await make(direct, { escalateToHuman }).ex.demarrer('campagne_scenario', 't1', 'wf1', direct, { waId: '33600', contactId: 'c1' });
+    const apresReponse: WorkflowGraph = {
+      nodes: [n('tpl', 'template', { templateName: 'promo', language: 'fr' }), n('ib', 'inbox', { groupeA: 'g-2' })],
+      edges: [e('e1', 'tpl', 'ib')],
+    };
+    const { ex } = make(apresReponse, { escalateToHuman });
+    await ex.demarrer('campagne_scenario', 't1', 'wf2', apresReponse, { waId: '33601', contactId: 'c2' });
+    await ex.advance('t1', '33601', 'msg1');
+    // Le membre (3e argument) reste vide, le groupe (7e) est celui du bloc.
+    expect(recus.map((a) => [a[1], a[2], a[6]])).toEqual([['33600', null, 'g-1'], ['33601', null, 'g-2']]);
+  });
+
   it('🔴 start : un scénario qui ouvre sur « passer à un humain » SANS rien envoyer n escalade PAS', async () => {
     // Le chemin des CAMPAGNES. Une escalade est collante (le balayage ne rend plus le fil à l'agent de Meta
     // tant que personne n'a répondu) : un scénario qui ouvre directement sur le bloc en poserait une PAR

@@ -165,7 +165,7 @@ describe('Envoyer un RCS depuis l inbox', () => {
    */
   it('REFUSE a un AGENT le fil confie a un autre', async () => {
     const jetonAgent = await signSession({ userId: 'u-autre', tenantId: 't1', role: 'agent' }, SECRET);
-    const { a, journal } = app({ inbox: { getAssignee: async () => 'u-affecte', setAssignee: async () => true } });
+    const { a, journal } = app({ inbox: { getAssignee: async () => 'u-affecte', cibleDe: async () => ({ assignedTo: 'u-affecte', assignedGroup: null }), setAssignee: async () => true } });
     const r = await a.inject({
       method: 'POST',
       url: '/tenants/t1/conversations/c1/send-rcs',

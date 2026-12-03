@@ -297,6 +297,17 @@ describe('walk', () => {
     expect(r.rest).toEqual({ status: 'inbox', assigneA: null });
   });
 
+  it('🔴 un bloc qui nomme un groupe : le groupe voyage avec le statut, sans personne (lot 3 des groupes)', () => {
+    const versGroupe: WorkflowGraph = { nodes: [n('ib', 'inbox', { groupeA: ' g-1 ', groupeNom: 'Support' })], edges: [] };
+    expect(walk(versGroupe, 'ib').rest).toEqual({ status: 'inbox', assigneA: null, groupeA: 'g-1' });
+    // Un graphe qui porterait les deux (l'éditeur ne le fait jamais) : le groupe l'emporte.
+    const lesDeux: WorkflowGraph = { nodes: [n('ib', 'inbox', { groupeA: 'g-1', assigneA: 'u-1' })], edges: [] };
+    expect(walk(lesDeux, 'ib').rest).toEqual({ status: 'inbox', assigneA: null, groupeA: 'g-1' });
+    // Un groupe vidé dans l'éditeur : on retombe sur le membre.
+    const vide: WorkflowGraph = { nodes: [n('ib', 'inbox', { groupeA: '  ', assigneA: 'u-1' })], edges: [] };
+    expect(walk(vide, 'ib').rest).toEqual({ status: 'inbox', assigneA: 'u-1' });
+  });
+
   it('tag sans arête sortante -> done', () => {
     const g: WorkflowGraph = { nodes: [n('t', 'tag', { tag: 'x' })], edges: [] };
     expect(walk(g, 't').rest).toEqual({ status: 'done' });

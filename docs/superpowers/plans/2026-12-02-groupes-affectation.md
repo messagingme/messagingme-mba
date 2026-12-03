@@ -276,8 +276,9 @@ for update`, candidats (rôle effectif `agent`, actifs, déjà connectés, membr
   l'agent qui peut réaffecter.
 - [ ] La liste ajoute à chaque conversation `assignedGroup`, `assignedGroupName`, `peutAffecter` ; accepte
   `?groupe=<id>` ; `refusAffectation` et la prise passent par les nouvelles règles.
-- [ ] `GET` et `PUT /tenants/:tenantId/regles-affectation` (admin, fonction `groupes`) pour les deux règles de
-  réaffectation, à l'historique des réglages.
+- [ ] `GET` et `PATCH /tenants/:tenantId/regles-affectation` (écriture partielle : seules les règles données changent) (admin, fonction `groupes`) pour les deux règles de
+  réaffectation, au journal des actions (`settings.regles_affectation` ; l'historique des réglages ne couvre que l'agent
+  de Meta et les agents IA).
 - [ ] `tests/http-inbox.test.ts` : agent sans droit 403 ; agent permis, sa conversation, cible collègue 200, cible hors
   de ses groupes 403 ; manager borné 403 hors de ses groupes ; admin partout ; cible groupe = `envoyerAuGroupe`.
 
@@ -359,7 +360,7 @@ membre, invalidées par préfixe).
 
 ### Tâche 4.4 : régler la visibilité
 
-- [ ] `PUT /regles-affectation` accepte les quatre réglages de visibilité ; la section de Paramètres montre les deux
+- [ ] `PATCH /regles-affectation` accepte les quatre réglages de visibilité ; la section de Paramètres montre les deux
   groupes de choix et leurs cases ; `get_inbox_settings` et `update_inbox_settings` les portent. Tests, e2e,
   régénérations.
 

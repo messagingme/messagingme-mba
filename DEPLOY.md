@@ -409,6 +409,17 @@ jsonb_build_array('Le détail de cet envoi (son destinataire, ses valeurs) a ét
 (actions @> '[{"type": "modele"}]' or actions @> '[{"type": "envoi_scenario"}]') and empreinte <> 'expurgee'`. Depuis ce
 lot, une action inconnue échoue fermée (`action_inconnue`) : un retour arrière ultérieur vers une image qui l'a est sûr.
 
+## ⚠️ Retour arrière d'une image d'avant l'envoi à un groupe (groupes de l'Inbox, lot 3, 2026-12-02)
+
+Une fois ce lot en production, des conversations sont gardées par un groupe (`conversations.assigned_group`). Une image
+d'avant (lot 2 ou plus ancienne) pose `assigned_to` sans vider le groupe (`setAssigneeByWaId`, `assignerSiLibre`,
+`setAssignee`, `prendreSiLibre`) : la contrainte `conversations_cible_unique_check` (0334) refuserait en 23514 chaque
+affectation d'une conversation gardée par un groupe (bloc de scénario, réponse de campagne dans le worker, menu de la
+console, prise). Avant d'y revenir, rendre ces conversations au pot commun, par lots (commande pour Julien, depuis la
+machine des workers) : `update conversations set assigned_group = null where id in (select id from conversations where
+assigned_group is not null limit 5000)`, à répéter jusqu'à `UPDATE 0`. Aucune donnée perdue : la frise garde l'événement
+`affectee_groupe`.
+
 ## ⚠️ Le rechargement nginx n'est plus nécessaire depuis le 2026-10-03, mais s'il sert, il vient APRÈS le `healthy`
 
 Les routes de `mba.` et d'`api.` nomment `mba-api` par une variable, que nginx relit seul (résolveur de Docker,

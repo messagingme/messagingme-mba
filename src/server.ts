@@ -867,7 +867,7 @@ export function modulesDeRoutes(
     entree('templates', 'tenant', deps.templates, (app, d, g) => registerTemplates(app, d, g.auth)),
     // Deux gardes : l'inbox est ouverte a tout compte authentifie, mais l'effacement du contenu d'une
     // conversation est reserve aux administrateurs. Un operateur repond aux clients, il n'efface pas des traces.
-    entree('inbox', 'tenant', deps.inbox, (app, d, g) => registerInbox(app, d, g.auth, g.admin, g.limiteCouteuse), toutes('inbox')),
+    entree('inbox', 'tenant', deps.inbox, (app, d, g) => registerInbox(app, d, g.auth, g.admin, g.offres, g.limiteCouteuse), toutes('inbox')),
     entree('hubspotEvents', 'signature-service', deps.hubspotEvents, (app, d) => registerHubspotEvents(app, d)),
     // Autorité = la signature du connecteur ; l'offre et le réglage se lisent dans le module (l'étape d'offre ne s'y applique pas).
     entree('hubspotConversation', 'signature-service', deps.hubspotConversation, (app, d) => registerHubspotConversation(app, d)),

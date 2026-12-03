@@ -1,7 +1,7 @@
 ---
 description: The Send template block of a WhatsApp scenario: choose the approved template, connect its variables, its buttons and what follows.
 slug: send-template-block
-traduit_de: 9444f3
+traduit_de: 588d4f
 ---
 # The Send template block
 
@@ -88,7 +88,7 @@ does the same. "Submit to Meta" sends it for review
 - A carousel or an image, video or document header is created in Content > Templates.
 
 **8. Plan for a failed delivery.** Every Send template block has a red "If delivery fails" output: connect it to the
-fallback, for example an RCS message, an e-mail or "Assign to an agent".
+fallback, for example an RCS message, an e-mail or "Assign to a group/agent".
 
 - The journey takes it when WhatsApp could not deliver the template: a number without WhatsApp, a phone unreachable for
   too long. A template delivered but never read does not take it.

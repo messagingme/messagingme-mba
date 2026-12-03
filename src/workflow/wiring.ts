@@ -41,6 +41,7 @@ import { creerReveilCourt } from './reveil-court';
 import { buildRcsStack } from '../rcs/factory';
 import { urlRappelRcs } from '../rcs/callback';
 import { adressesPubliques } from '../lib/adresses-publiques';
+import { estUuid } from '../http/scope';
 import { waIdOfTarget } from '../crm/identity';
 import { PgRcsAgentStore } from '../rcs/store.pg';
 import { PgTrackedLinkStore } from '../links/tracked-links.pg';
@@ -470,7 +471,7 @@ export function buildWorkflowRuntime(deps: WorkflowRuntimeDeps) {
     // Un run qui atteint un bloc `inbox` remonte la conversation à un humain, seulement si le fil était encore aux
     // robots, puis pose l'affectataire désigné par le bloc. `escalade` est relayé, jamais décidé ici : c'est
     // l'exécuteur qui sait si quelqu'un attend une réponse.
-    escalateToHuman: async (tenant, waId, assigneA, escalade, workflowId, prevenir) => {
+    escalateToHuman: async (tenant, waId, assigneA, escalade, workflowId, prevenir, groupeA) => {
       // La cause que la frise du panneau Détail affiche à la place d'un auteur : le NOM du scénario, pour le passage
       // à l'équipe (l'événement `escaladee`, migration 0194, qui ouvre une demande du Quantitatif > Performance) et
       // pour l'affectation. Lu à CHAQUE passage : depuis le 2026-09-29, tout passage d'un robot à l'équipe écrit
@@ -483,7 +484,14 @@ export function buildWorkflowRuntime(deps: WorkflowRuntimeDeps) {
       const designe = await workflowStore.designation(workflowId, tenant).catch(() => null);
       const cause = automatique(designationDuScenario(designe, workflowId));
       const bascule = await fil.passerAUnHumain(tenant, waId, { escalade, cause });
-      if (assigneA) await inboxStore.setAssigneeByWaId(tenant, waId, assigneA, cause);
+      /**
+       * Le groupe (lot 3 des groupes) : sa règle choisit la personne, ou il garde la conversation, par le même chemin que
+       * la console (`envoyerAuGroupe`). Supprimé depuis : la conversation reste au pot commun, comme pour un membre retiré.
+       */
+      // Un identifiant qui n'est pas un uuid (graphe retouché à la main) ferait lever la requête APRÈS la clôture du
+      // parcours (relecture du lot 3) : il vaut un groupe inconnu, la conversation reste au pot commun.
+      if (groupeA) { if (estUuid(groupeA)) await inboxStore.envoyerAuGroupe(tenant, { waId }, groupeA, { cause }); }
+      else if (assigneA) await inboxStore.setAssigneeByWaId(tenant, waId, assigneA, cause);
       // L'e-mail aux admins (lot 7) : seulement si le fil a vraiment basculé, que quelqu'un attend (`escalade`), et que
       // l'exécuteur l'autorise (`prevenir` : jamais d'un démarrage de masse, d'un réveil ni d'un saut). `prevenirEquipe`
       // vérifie en plus que le contact vient d'écrire.

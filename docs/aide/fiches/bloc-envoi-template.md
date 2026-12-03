@@ -2,7 +2,7 @@
 description: Le bloc Envoi template d'un scénario WhatsApp : choisir le template approuvé, relier ses variables, ses boutons et ce qui suit.
 ecran: workflows
 source_section: Automatisations (menu « Scénario », ex-« Flow ») | Écrire un template depuis un scénario
-source_empreinte: 60a23a | 560aee
+source_empreinte: 814037 | 560aee
 publique: oui
 rubrique: construire-un-scenario
 rang: 2
@@ -93,7 +93,7 @@ en validation (quelques minutes à quelques heures), et le bloc le prend aussit�
 - Un carousel ou un en-tête image, vidéo ou document se crée dans Contenu > Templates.
 
 **8. Prévoir l'échec de livraison.** Chaque bloc Envoi template a une sortie rouge « En cas d'échec » : reliez-la au
-repli, par exemple un message RCS, un e-mail ou « Assigner à un agent ».
+repli, par exemple un message RCS, un e-mail ou « Assigner à un groupe/agent ».
 
 - Le parcours la prend quand WhatsApp n'a pas pu livrer le template : numéro sans WhatsApp, téléphone injoignable trop
   longtemps. Un template livré mais jamais lu ne la prend pas.

@@ -24,11 +24,13 @@ import type { CompteursInbox } from '@/lib/api/inbox';
  */
 export type DossierInbox =
   | 'toutes' | 'aTraiter' | 'urgentes' | 'traitees' | 'signalees' | 'archivees' | 'nonAffectees'
-  | { membre: string };
+  | { membre: string } | { groupe: string };
 
 /** Deux dossiers sont-ils le même ? Les objets ne se comparent pas avec `===`. */
 export function memeDossier(a: DossierInbox, b: DossierInbox): boolean {
-  if (typeof a === 'object' && typeof b === 'object') return a.membre === b.membre;
+  if (typeof a === 'object' && typeof b === 'object') {
+    return 'membre' in a ? 'membre' in b && a.membre === b.membre : 'groupe' in b && a.groupe === b.groupe;
+  }
   return a === b;
 }
 
@@ -42,9 +44,14 @@ export function memeDossier(a: DossierInbox, b: DossierInbox): boolean {
  */
 export function libelleDossier(d: DossierInbox, compteurs: CompteursInbox, t: (fr: string, en?: string) => string): string {
   if (typeof d === 'object') {
+    if ('groupe' in d) {
+      // « Groupe <nom> » : la même phrase que le badge de la conversation, et le groupe ne se confond pas avec une personne.
+      const nom = compteurs.parGroupe.find((g) => g.groupeId === d.groupe)?.nom;
+      return nom ? t(`Groupe ${nom}`, `Group ${nom}`) : t('Groupe', 'Group');
+    }
     return compteurs.parMembre.find((m) => m.userId === d.membre)?.nom ?? t('Collaborateur', 'Teammate');
   }
-  const table: Record<Exclude<DossierInbox, { membre: string }>, string> = {
+  const table: Record<Exclude<DossierInbox, object>, string> = {
     toutes: t('Tout', 'All'),
     aTraiter: t('À traiter', 'To handle'),
     urgentes: t('Urgent', 'Urgent'),
@@ -134,6 +141,12 @@ export function InboxDossiers({ dossier, compteurs, peutVoirAffectation, onChang
             {t('Affectation', 'Assignment')}
           </p>
           <Entree cle="nonAffectees" label={libelleDossier('nonAffectees', compteurs, t)} n={compteurs.nonAffectees} cible="nonAffectees" />
+          {/* Un séparateur, puis une ligne par groupe, puis une par collaborateur (Julien, 2026-12-02). Chaque groupe y est,
+              y compris à zéro, comme les membres. */}
+          <hr className="my-1 border-ink-200" data-testid="inbox-separateur-affectation" />
+          {compteurs.parGroupe.map((g) => (
+            <Entree key={g.groupeId} cle={`groupe-${g.groupeId}`} label={libelleDossier({ groupe: g.groupeId }, compteurs, t)} n={g.n} cible={{ groupe: g.groupeId }} nonLues={g.nonLues} />
+          ))}
           {/* TOUS les membres, y compris à ZÉRO : un collaborateur sans conversation est une information pour
               un manager, et ne le montrer que lorsqu'il a du travail le rendrait invisible au moment précis
               où on le cherche. */}

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { listMembresAffectables, prendreConversationPourMoi, setConversationAssignee, type Conversation } from '@/lib/api';
+import { confierAuGroupe, listCiblesAffectables, prendreConversationPourMoi, setConversationAssignee, type Conversation } from '@/lib/api';
 import type { Session } from '@/lib/session';
 import { useT } from '@/lib/i18n';
 import { libelleAffectation } from '@/lib/inbox-affectation';
@@ -24,15 +24,19 @@ import { libelleAffectation } from '@/lib/inbox-affectation';
 export interface AffectationFaite {
   assignee: string | null;
   nom: string | null;
+  /** Le groupe qui garde désormais la conversation (sa règle n'a choisi personne), ou `null`. */
+  groupe: { id: string; nom: string } | null;
 }
 
 /** La valeur de l'option « Désaffecter » : jamais un identifiant de membre (un uuid). */
 const DESAFFECTER = '__desaffecter__';
+/** Le préfixe d'une option de groupe : un groupe et un membre ont tous deux un uuid. */
+const GROUPE = 'groupe:';
 
-/** Le badge d'affectation de l'en-tête, pour TOUS les rôles : le nom de la personne, ou « Non affectée ». */
+/** Le badge d'affectation de l'en-tête, pour TOUS les rôles : le nom de la personne, le groupe, ou « Non affectée ». */
 export function BadgeAffectation({ conversation, className = '' }: { conversation: Conversation; className?: string }) {
   const t = useT();
-  const affectee = (conversation.assignedTo ?? null) !== null;
+  const affectee = (conversation.assignedTo ?? null) !== null || (conversation.assignedGroup ?? null) !== null;
   return (
     <span
       data-testid="assignment-badge"
@@ -50,7 +54,10 @@ export function BadgeAffectation({ conversation, className = '' }: { conversatio
  */
 export function AffectationDuFil({ session, conversation, peutPrendre, onAffecte, onChange }: {
   session: Session; conversation: Conversation;
-  /** Le serveur dit que je peux PRENDRE une conversation du pot commun (migration 0160). */
+  /**
+   * Le serveur dit que je peux PRENDRE une conversation du pot commun (migration 0160). Le drapeau de la conversation
+   * (`conversation.peutPrendre`, lot 3 des groupes) l'emporte : il sait aussi qu'un membre prend celle de son groupe.
+   */
   peutPrendre: boolean;
   /** Une affectation vient de réussir : la page la pose sur la conversation ouverte, puis recharge la liste. */
   onAffecte: (r: AffectationFaite) => void;
@@ -58,21 +65,25 @@ export function AffectationDuFil({ session, conversation, peutPrendre, onAffecte
   onChange: () => void;
 }) {
   const t = useT();
-  const peutAffecter = session.role === 'admin' || session.role === 'manager';
+  // Le drapeau du serveur d'abord (un agent que l'espace autorise à réaffecter les siennes) ; à défaut, la règle par le rôle.
+  const peutAffecter = conversation.peutAffecter ?? (session.role === 'admin' || session.role === 'manager');
+  const peutPrendreIci = conversation.peutPrendre ?? peutPrendre;
   const [membres, setMembres] = useState<Array<{ id: string; nom: string }>>([]);
+  const [groupes, setGroupes] = useState<Array<{ id: string; nom: string }>>([]);
   const [busy, setBusy] = useState(false);
   const [refus, setRefus] = useState<string | null>(null);
   const affecte = conversation.assignedTo ?? null;
+  const groupeActuel = conversation.assignedGroup ?? null;
 
   useEffect(() => {
     if (!peutAffecter) return;
     /**
-     * 🔴 `listMembresAffectables` ET PAS `listUsers` (2026-09-19) : `GET /users` est réservé aux admins, et le menu
+     * 🔴 `listCiblesAffectables` ET PAS `listUsers` (2026-09-19) : `GET /users` est réservé aux admins, et le menu
      * d'un manager revenait vide. Validé côté client : une réponse mal formée ne fait tomber que ce menu.
      */
-    listMembresAffectables(session.tenantId)
-      .then((m) => setMembres(m))
-      .catch(() => setMembres([]));
+    listCiblesAffectables(session.tenantId)
+      .then((c) => { setMembres(c.membres); setGroupes(c.groupes); })
+      .catch(() => { setMembres([]); setGroupes([]); });
   }, [session.tenantId, peutAffecter]);
 
   /**
@@ -94,11 +105,17 @@ export function AffectationDuFil({ session, conversation, peutPrendre, onAffecte
 
   async function choisir(valeur: string): Promise<void> {
     if (valeur === '') return;
-    const assignee = valeur === DESAFFECTER ? null : valeur;
     setBusy(true); setRefus(null);
     try {
+      if (valeur.startsWith(GROUPE)) {
+        // La règle du groupe choisit la personne, ou le groupe garde la conversation : le serveur rend l'état final.
+        const r = await confierAuGroupe(session.tenantId, conversation.id, valeur.slice(GROUPE.length));
+        onAffecte({ assignee: r.assignee, nom: r.assigneeNom, groupe: r.groupe });
+        return;
+      }
+      const assignee = valeur === DESAFFECTER ? null : valeur;
       await setConversationAssignee(session.tenantId, conversation.id, assignee);
-      onAffecte({ assignee, nom: assignee === null ? null : membres.find((m) => m.id === assignee)?.nom ?? null });
+      onAffecte({ assignee, nom: assignee === null ? null : membres.find((m) => m.id === assignee)?.nom ?? null, groupe: null });
     } catch (err) {
       setRefus(err instanceof Error ? err.message : t('Affectation impossible.', 'Could not assign.'));
       onChange();
@@ -116,7 +133,7 @@ export function AffectationDuFil({ session, conversation, peutPrendre, onAffecte
   if (!peutAffecter) {
     // Personne ne l'a, et l'espace permet aux agents de se servir : le bouton. Rien d'autre n'est offert, ni la passer
     // à un collègue ni la rendre ensuite : prendre n'est pas réaffecter.
-    if (affecte === null && peutPrendre) {
+    if (affecte === null && peutPrendreIci) {
       return (
         <span className="flex items-center gap-1.5">
           <button
@@ -146,8 +163,16 @@ export function AffectationDuFil({ session, conversation, peutPrendre, onAffecte
       >
         {/* Le libellé du menu fermé, caché de la liste ouverte : elle commence par « Désaffecter » (Julien, 2026-12-02). */}
         <option value="" disabled hidden>{t('Affecter…', 'Assign…')}</option>
-        {affecte !== null && <option value={DESAFFECTER}>{t('Désaffecter', 'Unassign')}</option>}
-        {/* L'affectataire actuel n'est pas proposé : le badge le nomme déjà, et le choisir ne changerait rien. */}
+        {(affecte !== null || groupeActuel !== null) && <option value={DESAFFECTER}>{t('Désaffecter', 'Unassign')}</option>}
+        {/* Les groupes, puis les personnes (Julien, 2026-12-02). La cible actuelle n'est pas proposée : le badge la nomme
+            déjà, et la choisir ne changerait rien. */}
+        {groupes.some((g) => g.id !== groupeActuel) && (
+          <optgroup label={t('Groupes', 'Groups')}>
+            {groupes.filter((g) => g.id !== groupeActuel).map((g) => (
+              <option key={g.id} value={`${GROUPE}${g.id}`}>{g.nom}</option>
+            ))}
+          </optgroup>
+        )}
         {membres.filter((m) => m.id !== affecte).map((m) => (
           <option key={m.id} value={m.id}>{m.nom}</option>
         ))}

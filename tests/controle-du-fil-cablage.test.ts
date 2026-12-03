@@ -87,7 +87,10 @@ function cablageDuScenario(
   const inerte = {} as never;
   const { executor } = buildWorkflowRuntime({
     pool: inerte, queue: { enqueue: async () => {} }, dryRun: true, repo: inerte, contactStore: inerte,
-    inboxStore: { setAssigneeByWaId: async (...a: unknown[]) => { appels.push(['affecter', ...a]); return true; } } as never,
+    inboxStore: {
+      setAssigneeByWaId: async (...a: unknown[]) => { appels.push(['affecter', ...a]); return true; },
+      envoyerAuGroupe: async (...a: unknown[]) => { appels.push(['groupe', ...a]); return null; },
+    } as never,
     settingsStore: inerte,
     // `designation` et pas `getById` : celle-ci cache le scénario système du répondeur (lot 5).
     workflowStore: { designation: async (id: string, t: string) => { appels.push(['nom', id, t]); return lireNom(); } } as never,
@@ -173,6 +176,27 @@ describe('le câblage d’un scénario nomme le scénario à CHAQUE passage à l
       // Quelqu'un attend et le fil a basculé : les admins sont prévenus (lot 7).
       ['prevenir', 't1', 'w'],
     ]);
+  });
+
+  it('🔴 un bloc qui nomme un groupe passe par `envoyerAuGroupe`, avec la même cause, jamais par l’affectation à une personne (lot 3 des groupes)', async () => {
+    // La règle du groupe choisit la personne (ou le groupe garde la conversation) par le MÊME chemin que la console :
+    // l'affectation directe poserait un membre absent (`null`) et laisserait la conversation au pot commun.
+    const { escalateToHuman, appels } = cablageDuScenario();
+    const G = '44444444-4444-4444-8444-444444444444';
+    await escalateToHuman('t1', 'w', null, true, 'wf-1', true, G);
+    expect(appels.slice(1)).toEqual([
+      ['passer', 't1', 'w', { escalade: true, cause: 'automatique : scénario Bienvenue' }],
+      ['groupe', 't1', { waId: 'w' }, G, { cause: 'automatique : scénario Bienvenue' }],
+      ['prevenir', 't1', 'w'],
+    ]);
+  });
+
+  it('un identifiant de groupe qui n’est pas un uuid ne part pas : la conversation reste au pot commun, sans panne', async () => {
+    // Un graphe retouché à la main : la requête lèverait (22P02) APRÈS la clôture du parcours (relecture du lot 3).
+    const { escalateToHuman, appels } = cablageDuScenario();
+    await escalateToHuman('t1', 'w', null, true, 'wf-1', true, 'support');
+    expect(appels.some((a) => a[0] === 'groupe' || a[0] === 'affecter')).toBe(false);
+    expect(appels.some((a) => a[0] === 'passer')).toBe(true);
   });
 
   it('🔴 le scénario système du répondeur (lot 5) se dit « Répondeur automatique », jamais par son identifiant', async () => {

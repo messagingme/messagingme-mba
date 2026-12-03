@@ -1,12 +1,17 @@
 import { z } from 'zod';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Guard, PreHandler } from '../auth/middleware';
+import type { SourceOffres } from '../offres/offre.pg';
+import { STATUT_REFUS_OFFRE, corpsRefusFonction } from '../offres/refus';
 import type { ConversationSummary, ListConversationsOptions, CompteursInbox } from '../inbox/store.pg';
 import type { OutboundCarouselCard } from '../meta/template-components';
 import { espaceVerifie, nonEmpty, estUuid } from './scope';
 import { objetOuNull } from '../webhooks/json';
 import { RCS_TEXTE_MAX } from '../../web/lib/partage/rcs';
-import { peutEcrire, peutAffecter, peutPrendre } from '../inbox/assignment';
+import {
+  cibleAutorisee, peutEcrire, peutPrendre, peutReaffecter, voit,
+  type ActeurConversation, type CibleAffectation, type CibleConversation, type PorteeActeur,
+} from '../inbox/assignment';
 import { gardeEtendue } from '../auth/middleware';
 import { cacheCourt } from '../lib/cache-court';
 import { journaliser } from '../lib/journal';
@@ -106,7 +111,17 @@ export interface InboxDep extends ConversationsRepondre {
    * Prend une conversation du pot commun pour `userId`, seulement si elle est à personne. `false` = inconnue ou
    * déjà prise : la route relit l'affectation pour dire lequel.
    */
-  prendreSiLibre(tenantId: string, conversationId: string, userId: string): Promise<boolean>;
+  prendreSiLibre(tenantId: string, conversationId: string, userId: string, groupesPermis?: readonly string[] | null): Promise<boolean>;
+  /** À qui est la conversation : la personne et le groupe (0334). `undefined` = inconnue dans cet espace. */
+  cibleDe(tenantId: string, conversationId: string): Promise<CibleConversation | undefined>;
+  /** Ce que les règles savent de l'acteur : les règles de l'espace, ses groupes, ses collègues (`src/inbox/assignment.ts`). */
+  porteeDe(tenantId: string, acteur: ActeurConversation): Promise<PorteeActeur>;
+  /** Les groupes de l'espace, cibles du menu d'affectation (filtrées ensuite par les règles). */
+  groupesPourAffectation(tenantId: string): Promise<Array<{ id: string; nom: string }>>;
+  /** Envoie la conversation au groupe, qui la distribue selon sa règle (spec § 7.3). */
+  envoyerAuGroupe(
+    tenantId: string, ref: { conversationId: string }, groupeId: string, par: AuteurDuChangement,
+  ): Promise<{ groupe: { id: string; nom: string }; personne: { id: string; nom: string } | null } | 'groupe_inconnu' | null>;
   /**
    * Les membres à qui l'encadrement peut confier une conversation (id + nom affichable). Une liste vide : le
    * sélecteur ne propose que « Non affectée ».
@@ -303,9 +318,16 @@ const texteNonBlanc = z.string().min(1).refine(nonEmpty);
 
 /**
  * `PATCH .../assignee` : un membre, ou `null` explicite qui libère (`assign_conversation`, `member_id`). Toute autre
- * forme est refusée, l'absence comprise : une valeur bancale ne doit pas devenir une libération silencieuse.
+ * forme est refusée, l'absence comprise : une valeur bancale ne doit pas devenir une libération silencieuse. Une clé
+ * inconnue reste ignorée (le contrat d'avant), SAUF l'autre cible : un corps qui porte `assignee` ET `groupe` est
+ * ambigu, et refusé plutôt que lu comme une libération (relecture du lot 3 des groupes).
  */
-export const corpsAffectation = z.object({ assignee: texteNonBlanc.nullable() });
+export const corpsAffectation = z.union([
+  // `.optional()` : en Zod 4, une clé `z.undefined()` seule reste exigée ; absente elle passe, présente elle refuse.
+  z.object({ assignee: texteNonBlanc.nullable(), groupe: z.undefined().optional() }),
+  // Un groupe (lot 3 des groupes) : sa règle décide de la personne, ou le groupe garde la conversation.
+  z.object({ groupe: z.string().uuid(), assignee: z.undefined().optional() }),
+]);
 
 /**
  * `POST .../reply` : le texte qui part (`reply_in_open_window`, `send_message`), et ce que l'opérateur avait écrit avant
@@ -354,7 +376,17 @@ export const corpsTranscription = z.object({ traduire: z.enum(LANGUES_DE_LECTURE
  * Boîte de réception : lister/lire une conversation, répondre (texte dans la fenêtre 24 h,
  * template hors fenêtre). Lectures + réponse ouvertes à tout compte authentifié.
  */
-export function registerInbox(app: FastifyInstance, deps: InboxRouteDeps, garde: PreHandler, gardeAdmin: Guard, limiteCouteuse?: PreHandler): void {
+export function registerInbox(
+  app: FastifyInstance, deps: InboxRouteDeps, garde: PreHandler, gardeAdmin: Guard,
+  /**
+   * L'offre de l'espace (lot 3 des groupes) : les groupes sont du Business et de l'Entreprise. Le module reste ouvert dès
+   * le Pro (l'affectation à un membre en est), donc l'envoi à un groupe et la liste des groupes s'y vérifient route par route.
+   */
+  offres: SourceOffres,
+  limiteCouteuse?: PreHandler,
+): void {
+  /** L'espace a-t-il les groupes ? Sinon, ni proposés ni acceptés, comme les refuse `assign_conversation`. */
+  const groupesOuverts = async (tenant: string): Promise<boolean> => (await offres.offreDe(tenant)).droits.fonctions.has('groupes');
   const opts = { preHandler: garde };
   /**
    * 🔴 La garde des gestes qui coûtent de l'argent réel : la transcription appelle un modèle payé sur notre clé.
@@ -416,7 +448,7 @@ export function registerInbox(app: FastifyInstance, deps: InboxRouteDeps, garde:
     tenant: string,
     acteur: { userId: string | null; role: string | null },
   ): Promise<boolean | null> {
-    if (peutAffecter(acteur)) return false;
+    if (acteur.role === 'admin' || acteur.role === 'manager') return false;
     try {
       return await deps.agentsPeuventPrendre(tenant);
     } catch (err) {
@@ -433,7 +465,7 @@ export function registerInbox(app: FastifyInstance, deps: InboxRouteDeps, garde:
     const q = (req.query ?? {}) as {
       limit?: unknown; beforeAt?: unknown; beforeId?: unknown; beforeUrgente?: unknown; id?: unknown;
       aTraiter?: unknown; urgentes?: unknown; signalees?: unknown; archivees?: unknown; traitees?: unknown; affectee?: unknown;
-      q?: unknown;
+      q?: unknown; groupe?: unknown;
     };
     const opts: ListConversationsOptions = {};
     /**
@@ -458,6 +490,8 @@ export function registerInbox(app: FastifyInstance, deps: InboxRouteDeps, garde:
      * lire. `'aucune'` est une valeur, le dossier « Non affectées », pas une absence.
      */
     if (typeof q.affectee === 'string' && q.affectee !== '') opts.affectee = q.affectee;
+    // Le dossier d'un groupe (`?groupe=<id>`, lot 3 des groupes). `estUuid` : mal formé, il est ignoré.
+    if (typeof q.groupe === 'string' && estUuid(q.groupe)) opts.groupe = q.groupe;
     // La loupe de l'Inbox (`?q=`). Bornée et nettoyée par le magasin ; la route ne lit que sa forme.
     if (typeof q.q === 'string' && q.q.trim() !== '') opts.recherche = q.q;
     // Le curseur n'a de sens qu'entier : une moitié rendrait une page arbitraire, donc on exige les deux.
@@ -476,9 +510,24 @@ export function registerInbox(app: FastifyInstance, deps: InboxRouteDeps, garde:
      * (`peutPrendre`), sur une conversation à personne : sinon l'écran proposerait un geste que le serveur refuse.
      */
     const reglage = await reglagePrise(tenant, acteur);
+    /**
+     * Ce que l'acteur peut faire de CHAQUE conversation, calculé par les règles qui gardent les routes d'écriture
+     * (`src/inbox/assignment.ts`) : affecter (le menu), prendre (« Je m'en occupe »). Le drapeau global `peutPrendre`
+     * reste, pour le pot commun, lu par une console publiée avant ce lot.
+     */
+    const portee = await deps.inbox.porteeDe(tenant, acteur);
+    const cible = (c: { assignedTo: string | null; assignedGroup?: string | null }): CibleConversation =>
+      ({ assignedTo: c.assignedTo, assignedGroup: c.assignedGroup ?? null });
     return reply.code(200).send({
-      conversations: conversations.map((c) => ({ ...c, assignedToMe: moi !== null && c.assignedTo === moi })),
-      peutPrendre: peutPrendre(acteur, null, reglage === true),
+      conversations: conversations.map((c) => ({
+        ...c,
+        assignedToMe: moi !== null && c.assignedTo === moi,
+        peutAffecter: peutReaffecter(portee, cible(c)),
+        peutPrendre: peutPrendre(portee, cible(c), reglage === true),
+        // La barre de réponse : ouverte si le serveur acceptera la réponse (une conversation de mon groupe, par exemple).
+        peutEcrire: peutEcrire(portee, cible(c)),
+      })),
+      peutPrendre: peutPrendre(portee, { assignedTo: null, assignedGroup: null }, reglage === true),
     });
   });
 
@@ -792,12 +841,15 @@ export function registerInbox(app: FastifyInstance, deps: InboxRouteDeps, garde:
    * barrière empêche d'appeler l'API directement.
    */
   async function refusAffectation(req: FastifyRequest, tenant: string, conversationId: string): Promise<string | null> {
-    const assignee = await deps.inbox.getAssignee(tenant, conversationId);
+    const cible = await deps.inbox.cibleDe(tenant, conversationId);
     // `undefined` (conversation inconnue) est laissé aux gardes existantes des routes, qui rendent un 404
     // plus précis. On ne se prononce que sur une conversation qui existe.
-    if (assignee === undefined) return null;
-    if (peutEcrire({ userId: req.auth?.userId ?? null, role: req.auth?.role ?? null }, assignee)) return null;
-    return 'Cette conversation est affectée à un autre membre de l’équipe.';
+    if (cible === undefined) return null;
+    const portee = await deps.inbox.porteeDe(tenant, { userId: req.auth?.userId ?? null, role: req.auth?.role ?? null });
+    if (peutEcrire(portee, cible)) return null;
+    return cible.assignedGroup !== null
+      ? 'Cette conversation est confiée à un groupe dont vous n’êtes pas membre.'
+      : 'Cette conversation est affectée à un autre membre de l’équipe.';
   }
 
   /**
@@ -807,10 +859,21 @@ export function registerInbox(app: FastifyInstance, deps: InboxRouteDeps, garde:
    */
   app.get('/tenants/:tenantId/conversations/membres-affectables', opts, async (req, reply) => {
     const tenant = espaceVerifie(req);
-    if (!peutAffecter({ userId: req.auth?.userId ?? null, role: req.auth?.role ?? null })) {
+    const portee = await deps.inbox.porteeDe(tenant, { userId: req.auth?.userId ?? null, role: req.auth?.role ?? null });
+    const role = portee.acteur.role;
+    // L'encadrement distribue ; un agent seulement si l'espace l'autorise à réaffecter les siennes (lot 3 des groupes).
+    if (role !== 'admin' && role !== 'manager' && !portee.regles.agentsPeuventReaffecter) {
       return reply.code(403).send({ error: 'réservé aux managers et aux admins' });
     }
-    return reply.code(200).send({ membres: await deps.inbox.membresPourAffectation(tenant) });
+    // Hors Business et Entreprise, aucun groupe n'est proposé (un espace repassé en Pro garde les siens en base).
+    const [membres, groupes] = await Promise.all([
+      deps.inbox.membresPourAffectation(tenant),
+      groupesOuverts(tenant).then((ouverts) => (ouverts ? deps.inbox.groupesPourAffectation(tenant) : [])),
+    ]);
+    return reply.code(200).send({
+      membres: membres.filter((m) => cibleAutorisee(portee, { membre: m.id })),
+      groupes: groupes.filter((g) => cibleAutorisee(portee, { groupe: g.id })),
+    });
   });
 
   /**
@@ -823,20 +886,32 @@ export function registerInbox(app: FastifyInstance, deps: InboxRouteDeps, garde:
     const { conversationId } = req.params as { conversationId: string };
     if (!estUuid(conversationId)) return reply.code(404).send({ error: 'conversation inconnue' });
     const acteur = { userId: req.auth?.userId ?? null, role: req.auth?.role ?? null };
-    const actuel = await deps.inbox.getAssignee(tenant, conversationId);
+    const actuel = await deps.inbox.cibleDe(tenant, conversationId);
     if (actuel === undefined) return reply.code(404).send({ error: 'conversation inconnue' });
-    if (actuel !== null) return reply.code(409).send({ error: 'Un collègue s’occupe déjà de cette conversation.', code: 'deja_prise' });
+    const portee = await deps.inbox.porteeDe(tenant, acteur);
+    if (!voit(portee, actuel)) return reply.code(404).send({ error: 'conversation inconnue' });
+    if (actuel.assignedTo !== null) return reply.code(409).send({ error: 'Un collègue s’occupe déjà de cette conversation.', code: 'deja_prise' });
     const reglage = await reglagePrise(tenant, acteur);
     // Illisible : on refuse sans affirmer que l'espace l'interdit, ce qui serait peut-être faux. 409, pas 5xx.
     if (reglage === null) {
       return reply.code(409).send({ error: 'Le réglage de votre espace est momentanément illisible, réessayez dans un instant.', code: 'reglage_illisible' });
     }
-    if (!peutPrendre(acteur, null, reglage)) {
-      return reply.code(403).send({ error: 'Votre espace ne permet pas aux agents de prendre une conversation. Un manager peut vous l’affecter.' });
+    if (!peutPrendre(portee, actuel, reglage)) {
+      // La vraie raison (relecture du lot 3) : l'espace permet aux agents de prendre, mais la conversation est gardée par
+      // un groupe dont l'agent n'est pas membre ; sinon, c'est le réglage de l'espace.
+      return reply.code(403).send({ error: reglage
+        ? 'Cette conversation est confiée à un groupe dont vous n’êtes pas membre. Un manager peut vous l’affecter.'
+        : 'Votre espace ne permet pas aux agents de prendre une conversation. Un manager peut vous l’affecter.' });
     }
     // `acteur.userId` est non nul ici : `peutPrendre` l'exige.
-    if (!(await deps.inbox.prendreSiLibre(tenant, conversationId, acteur.userId!))) {
-      // Prise entre notre lecture et notre écriture : un collègue a été plus rapide.
+    // L'encadrement prend la conversation d'un groupe quelconque ; un agent, celle d'un de ses groupes seulement.
+    const encadrement = acteur.role === 'admin' || acteur.role === 'manager';
+    if (!(await deps.inbox.prendreSiLibre(tenant, conversationId, acteur.userId!, encadrement ? null : [...portee.mesGroupes]))) {
+      // Changée entre notre lecture et notre écriture : un collègue l'a prise, ou elle est partie à un autre groupe.
+      const apres = await deps.inbox.cibleDe(tenant, conversationId);
+      if (apres !== undefined && apres.assignedTo === null && apres.assignedGroup !== actuel.assignedGroup) {
+        return reply.code(409).send({ error: 'Cette conversation vient d’être confiée à un autre groupe.', code: 'autre_groupe' });
+      }
       return reply.code(409).send({ error: 'Un collègue s’occupe déjà de cette conversation.', code: 'deja_prise' });
     }
     invaliderCompteurs(tenant); // « Non affectées » et la charge de l'agent viennent de changer.
@@ -848,18 +923,53 @@ export function registerInbox(app: FastifyInstance, deps: InboxRouteDeps, garde:
    */
   app.patch('/tenants/:tenantId/conversations/:conversationId/assignee', opts, async (req, reply) => {
     const tenant = espaceVerifie(req);
-    if (!peutAffecter({ userId: req.auth?.userId ?? null, role: req.auth?.role ?? null })) {
-      return reply.code(403).send({ error: 'réservé aux managers et aux admins' });
-    }
     const { conversationId } = req.params as { conversationId: string };
+    const portee = await deps.inbox.porteeDe(tenant, { userId: req.auth?.userId ?? null, role: req.auth?.role ?? null });
+    /**
+     * L'ORDRE DES REFUS D'AVANT : les droits, puis le corps, puis la conversation inconnue (l'écriture rend le 404). Une
+     * conversation inconnue (ou un identifiant mal formé, jamais lu en base) se juge donc comme une conversation à personne ;
+     * une conversation qui existe mais que l'acteur ne voit pas rend le même 404 qu'une inconnue.
+     */
+    const cibleActuelle = (estUuid(conversationId) ? await deps.inbox.cibleDe(tenant, conversationId) : undefined)
+      ?? { assignedTo: null, assignedGroup: null };
+    if (!voit(portee, cibleActuelle)) return reply.code(404).send({ error: 'conversation inconnue' });
+    if (!peutReaffecter(portee, cibleActuelle)) {
+      const encadrement = portee.acteur.role === 'admin' || portee.acteur.role === 'manager';
+      return reply.code(403).send({ error: !encadrement && !portee.regles.agentsPeuventReaffecter
+        ? 'réservé aux managers et aux admins'
+        : 'Vous ne pouvez réaffecter que les conversations qui vous sont confiées.' });
+    }
     // `null` explicite = libérer. Toute autre forme qu'une chaîne non vide est refusée (`corpsAffectation`) : une valeur
     // bancale ne doit pas se traduire par une libération silencieuse, qui rouvrirait la conversation à tous.
     const lu = corpsAffectation.safeParse(objetOuNull(req.body) ?? {});
-    if (!lu.success) return reply.code(400).send({ error: 'assignee requis (identifiant de membre, ou null pour libérer)' });
-    const { assignee } = lu.data;
+    if (!lu.success) {
+      return reply.code(400).send({ error: 'assignee requis (identifiant de membre, ou null pour libérer), ou groupe (identifiant d’un groupe), pas les deux' });
+    }
+    const vers: CibleAffectation = typeof lu.data.groupe === 'string' ? { groupe: lu.data.groupe }
+      : typeof lu.data.assignee === 'string' ? { membre: lu.data.assignee } : null;
+    // Les groupes sont du Business et de l'Entreprise : en Pro, le refus de l'offre, comme `assign_conversation`.
+    if (vers !== null && 'groupe' in vers && !(await groupesOuverts(tenant))) {
+      return reply.code(STATUT_REFUS_OFFRE).send(corpsRefusFonction('groupes'));
+    }
+    if (!cibleAutorisee(portee, vers)) {
+      return reply.code(403).send({ error: 'Vous ne pouvez confier cette conversation qu’aux membres et aux groupes de vos groupes.' });
+    }
+    if (vers !== null && 'groupe' in vers) {
+      const r = await deps.inbox.envoyerAuGroupe(tenant, { conversationId }, vers.groupe, parLaSession(req));
+      if (r === null) return reply.code(404).send({ error: 'conversation inconnue' });
+      if (r === 'groupe_inconnu') return reply.code(404).send({ error: 'groupe inconnu dans cet espace' });
+      invaliderCompteurs(tenant);
+      // L'état final : la personne que la règle du groupe a choisie, ou le groupe qui garde la conversation.
+      return reply.code(200).send({
+        conversationId, assignee: r.personne?.id ?? null, assigneeNom: r.personne?.nom ?? null,
+        groupe: r.personne === null ? r.groupe : null,
+      });
+    }
+    const assignee = vers === null ? null : vers.membre;
     const ok = await deps.inbox.setAssignee(tenant, conversationId, assignee, parLaSession(req));
     if (!ok) return reply.code(404).send({ error: 'conversation inconnue, ou membre étranger à cet espace' });
     invaliderCompteurs(tenant); // « Non affectées » et la charge par membre viennent de changer.
+    // La réponse d'avant, au champ près : une console publiée avant ce lot la lit telle quelle.
     return reply.code(200).send({ conversationId, assignee });
   });
 

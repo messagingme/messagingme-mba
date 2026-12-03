@@ -1,10 +1,14 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { WorkflowBuilder } from '@/components/WorkflowBuilder';
 import { getSettings, getWorkflow, grapheEditable, listEmailAccounts, type WorkflowSummary } from '@/lib/api';
 import { listAgents, type AgentResume } from '@/lib/api-agent';
 import { listUsers, type AdminUser } from '@/lib/api/compte';
+import { listGroupes } from '@/lib/api/groupes';
+import type { GroupeDuBloc, GroupesDuBloc } from '@/lib/cible-du-bloc';
+import { offreQuiOuvre } from '@/lib/offre';
+import { useOffre } from '@/lib/use-offre';
 import { listRequetes, type RequeteApi } from '@/lib/api-agent-requetes';
 import { listSources } from '@/lib/api-agent-sources';
 import { useT } from '@/lib/i18n';
@@ -47,6 +51,23 @@ export function ScenarioOuvert({ tenantId, workflow, departs, entete, plein = fa
    * refusera est une invitation à l'échec.
    */
   const [membres, setMembres] = useState<AdminUser[] | null>(null);
+  /**
+   * Les GROUPES de l'Inbox, pour le même sélecteur (lot 3 des groupes) : lus quand l'offre les ouvre (Business et
+   * Entreprise) ; fermés, l'offre qui les ouvre ; inconnus tant que l'offre ou la liste n'est pas lue, ou si la lecture
+   * échoue (la route est réservée aux admins, l'API déployée peut ne pas la connaître encore) : rien n'est alors affirmé.
+   */
+  const vueOffre = useOffre(tenantId);
+  const groupesOuverts = vueOffre ? vueOffre.fonctions.has('groupes') : null;
+  const [listeGroupes, setListeGroupes] = useState<GroupeDuBloc[] | null>(null);
+  useEffect(() => {
+    if (groupesOuverts !== true) return;
+    void listGroupes(tenantId).then((l) => setListeGroupes(l.map((g) => ({ id: g.id, nom: g.nom })))).catch(() => {});
+  }, [tenantId, groupesOuverts]);
+  const groupes = useMemo((): GroupesDuBloc => {
+    if (groupesOuverts === true) return listeGroupes ? { etat: 'ouverts', liste: listeGroupes } : null;
+    const offre = groupesOuverts === false && vueOffre ? offreQuiOuvre(vueOffre, 'groupes') : null;
+    return offre ? { etat: 'fermes', offre } : null;
+  }, [groupesOuverts, listeGroupes, vueOffre]);
   /** Les appels de Tools > Connecteurs API : ils GATENT le bloc « Appel API » et alimentent son sélecteur. */
   const [requetes, setRequetes] = useState<Array<RequeteApi & { systeme?: string }> | null>(null);
   const test = useTestDeScenario(tenantId);
@@ -90,7 +111,7 @@ export function ScenarioOuvert({ tenantId, workflow, departs, entete, plein = fa
         <WorkflowBuilder
           key={workflow.id} tenantId={tenantId} workflowId={workflow.id} initialGraph={grapheEditable(workflow)}
           brouillonInitial={Boolean(workflow.draftGraph)} publieLe={workflow.publishedAt ?? null} mbaEnabled={mbaEnabled}
-          rcsEnabled={rcsEnabled} emailEnabled={emailEnabled} agents={agents} membres={membres} requetes={requetes}
+          rcsEnabled={rcsEnabled} emailEnabled={emailEnabled} agents={agents} membres={membres} groupes={groupes} requetes={requetes}
           onTesterBloc={ouvrirTestDepuisBloc} departs={departs ?? undefined} {...(workflow.rayon ? { rayon: workflow.rayon } : {})}
         />
       </div>

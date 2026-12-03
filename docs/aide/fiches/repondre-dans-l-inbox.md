@@ -1,7 +1,7 @@
 ---
 ecran: inbox
 source_section: Inbox
-source_empreinte: 39ad7f
+source_empreinte: 8fdda1
 publique: oui
 rubrique: parler-aux-clients
 rang: 1
@@ -67,7 +67,7 @@ rouvrir la conversation.
 
 **4. Ranger ou confier.** Le menu « Ranger dans… », en haut de la conversation ouverte, la marque « Traité »,
 l'archive ou la marque urgente ; le menu d'affectation la confie à quelqu'un. À côté du nom du client, un badge
-dit à qui elle est : le prénom de la personne, ou « Non affectée ».
+dit à qui elle est : le prénom de la personne, « Groupe Support » quand un groupe la garde, ou « Non affectée ».
 
 « Ranger dans… » propose les destinations qui auront un effet visible depuis l'endroit où vous êtes. C'est
 aussi là qu'on la marque urgente (« Marquer urgent ») ou qu'on retire l'urgence (« Plus urgent »), et n'importe
@@ -75,11 +75,14 @@ qui dans l'équipe peut le faire. Vous pouvez aussi cocher plusieurs conversatio
 apparaît au-dessus et agit sur toute la sélection.
 
 Le menu d'affectation est indépendant du rangement. Il commence par « Désaffecter » quand la conversation est
-déjà confiée, puis propose les membres de l'équipe ; le badge change dès que c'est fait. Une conversation peut
-être confiée à une personne et tenue par un scénario en même temps : ce sont deux questions différentes. Seuls les
-managers et les admins distribuent les conversations. Si votre espace l'autorise (réglage dans Paramètres), un agent voit « Je m'en
-occupe » sur une conversation que personne n'a, et peut se l'affecter ; il ne peut ni la passer à un collègue ni
-la rendre ensuite.
+déjà confiée, puis propose les groupes (offre Business et Entreprise) et les membres de l'équipe ; le badge change
+dès que c'est fait. Confier à un groupe applique sa règle : un agent du groupe la reçoit aussitôt, ou le groupe la
+garde. Une conversation peut être confiée à une personne et tenue par un scénario en même temps : ce sont deux
+questions différentes. Seuls les managers et les admins distribuent les conversations, sauf si un administrateur
+ouvre la réaffectation aux agents : un agent confie alors les siennes aux membres et aux groupes de ses groupes. Si
+votre espace l'autorise (réglage dans Paramètres), un agent voit « Je m'en occupe » sur une conversation que
+personne n'a, ou qu'un de ses groupes garde, et peut se l'affecter. Les membres d'un groupe répondent aux
+conversations qu'il garde ; un agent hors du groupe les voit, avec le nom du groupe à la place de la zone de réponse.
 
 ## Les dossiers
 
@@ -100,8 +103,10 @@ la rendre ensuite.
   avez signalées vous-même.
 - **Archivé** : ce que vous avez rangé. Contrairement à « Traité », une conversation archivée n'apparaît
   plus dans « Tout ».
+- **Affectation** (managers et admins) : « Non affecté », puis, après un trait, une ligne par groupe (« Groupe
+  Support », les conversations qu'il garde) et une par collaborateur.
 
-**Ce qui est en gras** : « À traiter », et le nom d'un collaborateur dans « Affectation », passent en gras tant
+**Ce qui est en gras** : « À traiter », et le nom d'un collaborateur ou d'un groupe dans « Affectation », passent en gras tant
 qu'ils contiennent une conversation dont le dernier message du client n'a pas encore été ouvert. Le gras s'éteint
 dès que quelqu'un de l'équipe ouvre le fil.
 

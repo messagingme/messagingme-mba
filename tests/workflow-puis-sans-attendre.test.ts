@@ -117,7 +117,7 @@ describe('refusSuiteQuiAttend : la publication dit le montage au lieu de le lais
       ['flow', { flowId: 'f1' }, 'un bloc Formulaire'],
       ['agent', { agentId: 'a1' }, 'un bloc Agent IA'],
       ['wait', { delay: 2, unit: 'hours' }, 'un bloc Attente'],
-      ['inbox', {}, 'un bloc Assigner à un agent'],
+      ['inbox', {}, 'un bloc Assigner à un groupe/agent'],
       ['rcs_message', { text: 'Salut' }, 'un bloc Message RCS'],
       ['aller_a', { cible: 'nod_x' }, 'un bloc Aller à'],
       ['vers_mba', {}, 'un bloc Envoyer au MBA'],

@@ -5,7 +5,13 @@ import type { InboxStore, InboundMessage } from '../webhooks/inbound';
 import { MATCH_BY_WAID_SQL } from '../crm/contact-store.pg';
 import { parcoursTientLeFilSql, DELAI_PARCOURS_TIENT_LE_FIL_MS, MARGE_DEMARRAGE_PARCOURS } from './parcours-tient-le-fil';
 import { vautReponseDeLEquipe, type OrigineMessage } from './origine';
-import { visibiliteSql, voitTout, type ActeurConversation } from './assignment';
+import {
+  porteeAdmin, visibiliteSql, voitTout, REGLES_PAR_DEFAUT, VISIBILITES_AGENTS, VISIBILITES_MANAGERS,
+  type ActeurConversation, type CibleConversation, type PorteeActeur, type VisibiliteAgents, type VisibiliteManagers,
+} from './assignment';
+import { choisirDestinataire } from './distribution';
+import type { RegleGroupe } from './groupes.pg';
+import { roleAdminEffectifSql } from '../offres/membres';
 import { MEDIA_EXPIRE_SQL } from './media-entrant';
 import { MEMBRE_QUI_RECOIT_SQL } from './assignation-campagne';
 import { dureeConservationSql } from './retention';
@@ -60,6 +66,12 @@ export interface ConversationSummary {
   /** Nom du membre affecté, pour l'afficher sans un second aller-retour. */
   assignedToName: string | null;
   /**
+   * Le groupe qui garde la conversation (0334), `null` = aucun. Jamais avec `assignedTo` (CHECK d'exclusivité). Toujours
+   * rendu par `listConversations` ; optionnel pour les lecteurs, qui lisent une absence comme « aucun groupe ».
+   */
+  assignedGroup?: string | null;
+  assignedGroupName?: string | null;
+  /**
    * La conversation a-t-elle été signalée à la main ? Distinct du dossier « Signalé », qui montre aussi le
    * constat de l'analyse : l'écran ne doit proposer « ne plus signaler » que sur un signalement manuel.
    * Optionnel, lu comme `false`.
@@ -108,6 +120,8 @@ export interface CompteursInbox {
    * affectées et ont un message entrant pas encore ouvert ; son nom passe en gras tant qu'il en reste.
    */
   parMembre: Array<{ userId: string; nom: string; n: number; nonLues: number }>;
+  /** La charge de chaque groupe (0334) : les conversations qu'il garde, ni à personne ni à un membre. */
+  parGroupe?: Array<{ groupeId: string; nom: string; n: number; nonLues: number }>;
 }
 
 /** Options de lecture de l'inbox, toutes optionnelles : sans elles, la première page. */
@@ -142,6 +156,8 @@ export interface ListConversationsOptions {
    * ne s'est vu confier. Absent = toutes, affectées ou non.
    */
   affectee?: string | 'aucune';
+  /** Les conversations laissées à ce groupe (0334, `?groupe=<id>`). */
+  groupe?: string;
   /**
    * Le dossier « Signalé » : l'union du signalement posé à la main (`signalee_le`) et du constat d'injure de
    * l'analyse.
@@ -486,11 +502,11 @@ export class PgInboxStore implements InboxStore {
       // L'ancien affectataire est lu dans un sous-select VERROUILLÉ (`for no key update`, cf. la classe) : c'est la
       // valeur que l'update remplace, même sous une écriture concurrente, pas celle d'un instantané périmé.
       `with maj as (
-         update conversations c set assigned_to = $3::uuid, assigned_at = now(), assigned_by = null
+         update conversations c set assigned_to = $3::uuid, assigned_group = null, assigned_at = now(), assigned_by = null
            from (select id as avant_id, assigned_to as ancien
                    from conversations where tenant_id = $1 and wa_id = $2 for no key update) avant
           where c.id = avant.avant_id
-            and exists (select 1 from users u where u.id = $3::uuid and u.tenant_id = $1 and u.disabled_at is null)
+            and exists (select 1 from users u where u.id = $3::uuid and ${MEMBRE_QUI_RECOIT_SQL('u', '$1')})
          returning c.id, avant.ancien
        ),
        evenement as (
@@ -511,12 +527,14 @@ export class PgInboxStore implements InboxStore {
    * peuvent pas écrire toutes les deux. 🔴 Même garde d'espace que sa jumelle. `assigned_by` reste NULL.
    * `cause` REQUISE (« automatique : campagne Rentrée ») ; une écriture qui a lieu est toujours un changement. La
    * personne qui reçoit (`MEMBRE_QUI_RECOIT_SQL`) est celle que la page du oui d'une campagne nomme (B10, livraison 9b).
+   * `assigned_group is null` l'accompagne (lot 3 des groupes, 0334) : une conversation laissée à un groupe est déjà à
+   * quelqu'un, et la contrainte d'exclusivité refuserait d'y poser une personne sans vider le groupe.
    */
   async assignerSiLibre(tenantId: string, waId: string, assignee: string, cause: string): Promise<boolean> {
     const res = await this.pool.query(
       `with maj as (
          update conversations set assigned_to = $3::uuid, assigned_at = now(), assigned_by = null
-          where tenant_id = $1 and wa_id = $2 and assigned_to is null
+          where tenant_id = $1 and wa_id = $2 and assigned_to is null and assigned_group is null
             and exists (select 1 from users u where u.id = $3::uuid and ${MEMBRE_QUI_RECOIT_SQL('u', '$1')})
          returning id
        ),
@@ -1175,10 +1193,16 @@ export class PgInboxStore implements InboxStore {
     // Le prédicat de l'index partiel `conversations_urgentes_idx` (migration 0216), mot pour mot.
     if (opts.urgentes === true) where.push('c.urgente_le is not null');
     if (opts.affectee === 'aucune') {
-      where.push('c.assigned_to is null');
+      // « Non affectées » : ni à une personne, ni à un groupe (Julien, 2026-12-02).
+      where.push('c.assigned_to is null and c.assigned_group is null');
     } else if (opts.affectee !== undefined) {
       params.push(opts.affectee);
       where.push(`c.assigned_to = $${params.length}::uuid`);
+    }
+    if (opts.groupe !== undefined) {
+      params.push(opts.groupe);
+      // Le prédicat de l'index partiel `conversations_assigned_group_idx` (0337) est impliqué par l'égalité.
+      where.push(`c.assigned_group = $${params.length}::uuid`);
     }
     /**
      * 🔴 « À TRAITER » MET LES URGENTES EN TÊTE (migration 0216), et c'est le SEUL dossier qui le fait : les autres
@@ -1204,12 +1228,13 @@ export class PgInboxStore implements InboxStore {
     const res = await this.pool.query<{
       id: string; wa_id: string; profile_name: string | null; last_preview: string | null; last_message_at: Date; curseur: string;
       contact_id: string | null; control_owner: ControlOwner; unread: boolean; assigned_to: string | null; assigned_name: string | null;
+      assigned_group: string | null; assigned_group_name: string | null;
       signalee_main: boolean; traitee: boolean; urgente: boolean; a_traiter: boolean; signalee: boolean; archivee: boolean;
     }>(
       // curseur : le même instant que last_message_at, en texte à la microseconde (`ConversationSummary.curseur`).
       `select c.id, c.wa_id, c.contact_id, ct.profile_name, c.last_preview, c.last_message_at, c.control_owner,
               to_char(c.last_message_at at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as curseur,
-              ${UNREAD_SQL} as unread, c.assigned_to,
+              ${UNREAD_SQL} as unread, c.assigned_to, c.assigned_group, g.nom as assigned_group_name,
               -- ⚠️ coalesce ET NON u.name SEUL : sans nom, l ecran affichait « suivi par … », c est-a-dire
               -- rien du tout, alors qu il a toujours l adresse sous la main. Le repli est le meme que partout
               -- ailleurs (charge par membre, selecteur d affectation) : un nom si on en a un, l adresse sinon.
@@ -1229,6 +1254,7 @@ export class PgInboxStore implements InboxStore {
        from conversations c
        left join contacts ct on ct.id = c.contact_id
        left join users u on u.id = c.assigned_to
+       left join groupes g on g.id = c.assigned_group and g.tenant_id = c.tenant_id
        where ${where.join(' and ')}
        order by ${urgentesEnTete ? '(c.urgente_le is not null) desc, ' : ''}c.last_message_at desc, c.id desc
        limit $${params.length}`,
@@ -1246,6 +1272,8 @@ export class PgInboxStore implements InboxStore {
       unread: r.unread,
       assignedTo: r.assigned_to,
       assignedToName: r.assigned_name,
+      assignedGroup: r.assigned_group,
+      assignedGroupName: r.assigned_group_name,
       signaleeMain: r.signalee_main === true,
       traitee: r.traitee === true,
       urgente: r.urgente === true,
@@ -1340,7 +1368,7 @@ export class PgInboxStore implements InboxStore {
            select 1 from conversation_analysis a where a.conversation_id = c.id and a.abusive)))::text as signalees,
          count(*) filter (where c.archived_at is not null)::text as archivees,
          count(*) filter (where c.archived_at is null and c.traitee_le is not null)::text as traitees,
-         count(*) filter (where c.archived_at is null and c.assigned_to is null)::text as non_affectees
+         count(*) filter (where c.archived_at is null and c.assigned_to is null and c.assigned_group is null)::text as non_affectees
          from conversations c
          left join contacts ct on ct.id = c.contact_id
         where c.tenant_id = $1 and ct.blocked_at is null`,
@@ -1363,6 +1391,19 @@ export class PgInboxStore implements InboxStore {
                  coalesce(u.name, u.email) asc`,
       [tenantId],
     );
+    /** La charge de chaque groupe : les conversations qu'il garde, y compris à zéro, par nom. */
+    const groupes = await this.pool.query<{ groupe_id: string; nom: string; n: string; non_lues: string }>(
+      `select g.id as groupe_id, g.nom,
+              count(c.id) filter (where c.archived_at is null and ct.blocked_at is null)::text as n,
+              count(c.id) filter (where c.archived_at is null and ct.blocked_at is null and ${UNREAD_SQL})::text as non_lues
+         from groupes g
+         left join conversations c on c.assigned_group = g.id and c.tenant_id = $1
+         left join contacts ct on ct.id = c.contact_id
+        where g.tenant_id = $1
+        group by g.id, g.nom
+        order by lower(g.nom), g.id`,
+      [tenantId],
+    );
     const r = res.rows[0];
     return {
       tout: Number(r?.tout ?? 0),
@@ -1375,6 +1416,7 @@ export class PgInboxStore implements InboxStore {
       nonAffectees: Number(r?.non_affectees ?? 0),
       // Le nom affichable, jamais vide : un membre sans nom se reconnaît à son e-mail.
       parMembre: membres.rows.map((m) => ({ userId: m.user_id, nom: m.nom ?? m.email, n: Number(m.n), nonLues: Number(m.non_lues) })),
+      parGroupe: groupes.rows.map((g) => ({ groupeId: g.groupe_id, nom: g.nom, n: Number(g.n), nonLues: Number(g.non_lues) })),
     };
   }
 
@@ -1582,16 +1624,16 @@ export class PgInboxStore implements InboxStore {
     if (assignee === null) {
       const res = await this.pool.query(
         `with maj as (
-           update conversations c set assigned_to = null, assigned_at = null, assigned_by = null
-             from (select id as avant_id, assigned_to as ancien
+           update conversations c set assigned_to = null, assigned_group = null, assigned_at = null, assigned_by = null
+             from (select id as avant_id, assigned_to as ancien, assigned_group as ancien_groupe
                      from conversations where id = $1 and tenant_id = $2 for no key update) avant
             where c.id = avant.avant_id
-           returning c.id, avant.ancien
+           returning c.id, avant.ancien, avant.ancien_groupe
          ),
          evenement as (
-           insert into conversation_evenements (tenant_id, conversation_id, type, acteur_id, cible_id, cause)
-           select $2, maj.id, 'desassignee', ${acteurSql('$3', '$2')}, maj.ancien, $4::text
-             from maj where maj.ancien is not null
+           insert into conversation_evenements (tenant_id, conversation_id, type, acteur_id, cible_id, groupe_id, cause)
+           select $2, maj.id, 'desassignee', ${acteurSql('$3', '$2')}, maj.ancien, maj.ancien_groupe, $4::text
+             from maj where maj.ancien is not null or maj.ancien_groupe is not null
          )
          select id from maj`,
         [conversationId, tenantId, auteur.acteur, auteur.cause],
@@ -1601,7 +1643,7 @@ export class PgInboxStore implements InboxStore {
     const res = await this.pool.query(
       // `assigned_by` reçoit l'acteur résolu dans l'espace : c'était l'identifiant brut de la session.
       `with maj as (
-         update conversations c set assigned_to = $3::uuid, assigned_at = now(), assigned_by = ${acteurSql('$4', '$2')}
+         update conversations c set assigned_to = $3::uuid, assigned_group = null, assigned_at = now(), assigned_by = ${acteurSql('$4', '$2')}
            from (select id as avant_id, assigned_to as ancien
                    from conversations where id = $1 and tenant_id = $2 for no key update) avant
           where c.id = avant.avant_id
@@ -1627,11 +1669,13 @@ export class PgInboxStore implements InboxStore {
    * dire 404 ou 409). Une prise qui a lieu est toujours un changement : son événement porte l'agent comme
    * acteur ET comme cible, que la lecture marque `prise` et que la frise dit « Prise en charge », par lui.
    */
-  async prendreSiLibre(tenantId: string, conversationId: string, userId: string): Promise<boolean> {
+  async prendreSiLibre(tenantId: string, conversationId: string, userId: string, groupesPermis: readonly string[] | null = []): Promise<boolean> {
     const res = await this.pool.query(
+      // La condition sur le groupe est dans le `where` : une conversation passée entre-temps à un autre groupe n'est pas prise.
       `with maj as (
-         update conversations set assigned_to = $3::uuid, assigned_at = now(), assigned_by = $3::uuid
+         update conversations set assigned_to = $3::uuid, assigned_group = null, assigned_at = now(), assigned_by = $3::uuid
           where id = $1 and tenant_id = $2 and assigned_to is null
+            and (assigned_group is null or $4::uuid[] is null or assigned_group = any($4::uuid[]))
             and exists (select 1 from users u where u.id = $3::uuid and u.tenant_id = $2 and u.disabled_at is null)
          returning id
        ),
@@ -1640,7 +1684,7 @@ export class PgInboxStore implements InboxStore {
          select $2, maj.id, 'assignee', $3::uuid, $3::uuid from maj
        )
        select id from maj`,
-      [conversationId, tenantId, userId],
+      [conversationId, tenantId, userId, groupesPermis === null ? null : [...groupesPermis]],
     );
     return (res.rowCount ?? 0) > 0;
   }
@@ -1659,6 +1703,164 @@ export class PgInboxStore implements InboxStore {
       [tenantId],
     );
     return res.rows;
+  }
+
+  /** Les groupes de l'espace, par nom : les cibles « groupe » du menu d'affectation (filtrées ensuite par les règles). */
+  async groupesPourAffectation(tenantId: string): Promise<Array<{ id: string; nom: string }>> {
+    const res = await this.pool.query<{ id: string; nom: string }>(
+      `select id, nom from groupes where tenant_id = $1 order by lower(nom), id`,
+      [tenantId],
+    );
+    return res.rows;
+  }
+
+  /**
+   * CE QUE LES RÈGLES SAVENT DE L'ACTEUR (`src/inbox/assignment.ts`) : les six règles de l'espace (0334), ses groupes et ses
+   * collègues (les membres de ses groupes, lui compris). Une requête. Un admin effectif n'en a pas besoin. Une ligne de
+   * réglages absente, ou une valeur inconnue, vaut le défaut : le comportement d'avant les groupes.
+   */
+  async porteeDe(tenantId: string, acteur: ActeurConversation): Promise<PorteeActeur> {
+    if (acteur.role === 'admin') return porteeAdmin(acteur);
+    const res = await this.pool.query<{
+      agents_peuvent_reaffecter: boolean | null; managers_hors_groupes: boolean | null;
+      visibilite_agents: string | null; visibilite_agents_non_affectees: boolean | null;
+      visibilite_managers: string | null; visibilite_managers_non_affectees: boolean | null;
+      groupes: string[] | null; collegues: string[] | null;
+    }>(
+      `select ts.agents_peuvent_reaffecter, ts.managers_hors_groupes, ts.visibilite_agents, ts.visibilite_agents_non_affectees,
+              ts.visibilite_managers, ts.visibilite_managers_non_affectees,
+              (select array_agg(m.groupe_id) from groupe_membres m where m.tenant_id = $1 and m.user_id = $2::uuid) as groupes,
+              (select array_agg(distinct c.user_id) from groupe_membres m
+                 join groupe_membres c on c.groupe_id = m.groupe_id and c.tenant_id = m.tenant_id
+                where m.tenant_id = $1 and m.user_id = $2::uuid) as collegues
+         from (select 1) x
+         left join tenant_settings ts on ts.tenant_id = $1`,
+      [tenantId, acteur.userId],
+    );
+    const r = res.rows[0];
+    const d = REGLES_PAR_DEFAUT;
+    const va = r?.visibilite_agents;
+    const vm = r?.visibilite_managers;
+    return {
+      acteur,
+      mesGroupes: new Set(r?.groupes ?? []),
+      mesCollegues: new Set(r?.collegues ?? []),
+      regles: {
+        agentsPeuventReaffecter: r?.agents_peuvent_reaffecter ?? d.agentsPeuventReaffecter,
+        managersHorsGroupes: r?.managers_hors_groupes ?? d.managersHorsGroupes,
+        visibiliteAgents: (VISIBILITES_AGENTS as readonly string[]).includes(va ?? '') ? va as VisibiliteAgents : d.visibiliteAgents,
+        visibiliteAgentsNonAffectees: r?.visibilite_agents_non_affectees ?? d.visibiliteAgentsNonAffectees,
+        visibiliteManagers: (VISIBILITES_MANAGERS as readonly string[]).includes(vm ?? '') ? vm as VisibiliteManagers : d.visibiliteManagers,
+        visibiliteManagersNonAffectees: r?.visibilite_managers_non_affectees ?? d.visibiliteManagersNonAffectees,
+      },
+    };
+  }
+
+  /** À qui est la conversation : la personne et le groupe. `undefined` = inconnue dans cet espace. */
+  async cibleDe(tenantId: string, conversationId: string): Promise<CibleConversation | undefined> {
+    const res = await this.pool.query<{ assigned_to: string | null; assigned_group: string | null }>(
+      `select assigned_to, assigned_group from conversations where id = $1 and tenant_id = $2`,
+      [conversationId, tenantId],
+    );
+    const r = res.rows[0];
+    return r ? { assignedTo: r.assigned_to, assignedGroup: r.assigned_group } : undefined;
+  }
+
+  /**
+   * ENVOYER UNE CONVERSATION À UN GROUPE (spec § 7.3) : le scénario, la route d'affectation et l'outil MCP passent par ici.
+   *
+   * Une transaction sur UN client : la ligne du groupe est verrouillée (`for no key update`), ce qui sérialise les
+   * distributions d'un même groupe : deux envois simultanés à un groupe « chacun son tour » de deux agents vont à deux
+   * agents. 🔴 Pas `for update` (relecture du lot 3) : il bloquerait le `for key share` que la clé étrangère d'un événement
+   * pose sur le groupe, et une désaffectation de la même conversation (conversation verrouillée, puis événement qui nomme
+   * le groupe) prendrait les deux verrous dans l'ordre inverse : interblocage. La doctrine des verrous de la classe. Les
+   * candidats sont les membres dont le rôle EFFECTIF est `agent`, actifs, déjà connectés une fois (le critère des
+   * campagnes, `membresAffectables`) ; `choisirDestinataire` choisit. Un destinataire reçoit la conversation (`assigned_to`,
+   * le groupe vidé) et sa date de réception avance ; personne (règle `aucune`, ou aucun candidat) : le groupe la garde
+   * (`assigned_group`, la personne vidée). L'événement s'écrit dans la même transaction, seulement si la cible change.
+   *
+   * `'groupe_inconnu'` : le groupe n'est pas de l'espace (supprimé depuis) ; rien n'est écrit, l'appelant décide.
+   * `null` : la conversation est inconnue dans l'espace.
+   */
+  async envoyerAuGroupe(
+    tenantId: string,
+    ref: { conversationId: string } | { waId: string },
+    groupeId: string,
+    par: AuteurDuChangement,
+    aleatoire: () => number = Math.random,
+  ): Promise<{ groupe: { id: string; nom: string }; personne: { id: string; nom: string } | null } | 'groupe_inconnu' | null> {
+    const auteur = colonnesAuteur(par);
+    const client = await this.pool.connect();
+    try {
+      await client.query('begin');
+      const g = (await client.query<{ id: string; nom: string; regle: RegleGroupe }>(
+        `select id, nom, regle from groupes where id = $1 and tenant_id = $2 for no key update`,
+        [groupeId, tenantId],
+      )).rows[0];
+      if (!g) { await client.query('rollback'); return 'groupe_inconnu'; }
+      const parId = 'conversationId' in ref;
+      const conv = (await client.query<{ id: string; ancien: string | null; ancien_groupe: string | null }>(
+        `select id, assigned_to as ancien, assigned_group as ancien_groupe from conversations
+          where tenant_id = $1 and ${parId ? 'id = $2::uuid' : 'wa_id = $2'} for no key update`,
+        [tenantId, parId ? ref.conversationId : ref.waId],
+      )).rows[0];
+      if (!conv) { await client.query('rollback'); return null; }
+      const candidats = (await client.query<{ user_id: string; poids: number; derniere_reception_le: Date | null; entre_le: Date }>(
+        `select m.user_id, m.poids, m.derniere_reception_le, m.entre_le
+           from groupe_membres m
+           join users u on u.id = m.user_id and u.tenant_id = m.tenant_id
+          where m.groupe_id = $1 and m.tenant_id = $2
+            and u.role = 'agent' and not ${roleAdminEffectifSql('u')}
+            and u.disabled_at is null and u.last_login_at is not null and not u.invitation_en_attente`,
+        [g.id, tenantId],
+      )).rows;
+      const qui = choisirDestinataire(g.regle, candidats.map((c) => ({
+        userId: c.user_id, poids: c.poids, derniereReceptionLe: c.derniere_reception_le, entreLe: c.entre_le,
+      })), aleatoire);
+      let personne: { id: string; nom: string } | null = null;
+      if (qui !== null) {
+        await client.query(
+          `update conversations set assigned_to = $3::uuid, assigned_group = null, assigned_at = now(), assigned_by = ${acteurSql('$4', '$2')}
+            where id = $1 and tenant_id = $2`,
+          [conv.id, tenantId, qui, auteur.acteur],
+        );
+        await client.query(
+          `update groupe_membres set derniere_reception_le = now() where groupe_id = $1 and user_id = $2::uuid and tenant_id = $3`,
+          [g.id, qui, tenantId],
+        );
+        if (conv.ancien !== qui) {
+          await client.query(
+            `insert into conversation_evenements (tenant_id, conversation_id, type, acteur_id, cible_id, groupe_id, cause)
+             values ($1, $2, 'assignee', ${acteurSql('$3', '$1')}, $4::uuid, $5, $6::text)`,
+            [tenantId, conv.id, auteur.acteur, qui, g.id, auteur.cause],
+          );
+        }
+        const nom = (await client.query<{ nom: string }>(
+          `select coalesce(nullif(name, ''), email) as nom from users where id = $1::uuid and tenant_id = $2`, [qui, tenantId],
+        )).rows[0]?.nom ?? '';
+        personne = { id: qui, nom };
+      } else {
+        await client.query(
+          `update conversations set assigned_to = null, assigned_group = $3::uuid, assigned_at = now(), assigned_by = ${acteurSql('$4', '$2')}
+            where id = $1 and tenant_id = $2`,
+          [conv.id, tenantId, g.id, auteur.acteur],
+        );
+        if (conv.ancien !== null || conv.ancien_groupe !== g.id) {
+          await client.query(
+            `insert into conversation_evenements (tenant_id, conversation_id, type, acteur_id, groupe_id, cause)
+             values ($1, $2, 'affectee_groupe', ${acteurSql('$3', '$1')}, $4::uuid, $5::text)`,
+            [tenantId, conv.id, auteur.acteur, g.id, auteur.cause],
+          );
+        }
+      }
+      await client.query('commit');
+      return { groupe: { id: g.id, nom: g.nom }, personne };
+    } catch (err) {
+      await client.query('rollback').catch(() => {});
+      throw err;
+    } finally {
+      client.release();
+    }
   }
 
   /**
@@ -1692,16 +1894,19 @@ export class PgInboxStore implements InboxStore {
       id: string; wa_id: string; contact_id: string | null; nom: string | null; prenom: string | null;
       telephone: string | null; email: string | null; tags: string[] | null; desabonne: boolean | null;
       bloque: boolean | null; assigned_to: string | null; assigne_nom: string | null; resume: string | null;
+      assigned_group: string | null; groupe_nom: string | null;
     }>(
       // Le contact est relu DANS l'espace et vivant : une fiche supprimée ne prête plus son identité. `name`
       // et `phone` sont des colonnes, `prenom` et `email` des clés du jsonb (champs système, `src/crm/fields.ts`).
       `select c.id, c.wa_id, ct.id as contact_id, ct.profile_name as nom, ct.fields ->> 'prenom' as prenom,
               ct.phone_e164 as telephone, ct.fields ->> 'email' as email, ct.tags,
               (ct.opt_in_status = 'opted_out') as desabonne, (ct.blocked_at is not null) as bloque,
-              c.assigned_to, coalesce(nullif(u.name, ''), u.email) as assigne_nom, a.summary as resume
+              c.assigned_to, coalesce(nullif(u.name, ''), u.email) as assigne_nom, a.summary as resume,
+              c.assigned_group, gr.nom as groupe_nom
          from conversations c
          left join contacts ct on ct.id = c.contact_id and ct.tenant_id = c.tenant_id and ct.deleted_at is null
          left join users u on u.id = c.assigned_to and u.tenant_id = c.tenant_id
+         left join groupes gr on gr.id = c.assigned_group and gr.tenant_id = c.tenant_id
          left join conversation_analysis a on a.conversation_id = c.id
         where c.id = $1 and c.tenant_id = $2 and ${visibiliteSql('$3', '$4')}`,
       [conversationId, tenantId, tout, moi],
@@ -1713,7 +1918,7 @@ export class PgInboxStore implements InboxStore {
       id: string; type: TypeEvenement; at: Date; cause: string | null;
       acteur_id: string | null; acteur_trouve: boolean; acteur_nom: string | null;
       cible_id: string | null; cible_trouvee: boolean; cible_nom: string | null;
-      reassignation: boolean;
+      reassignation: boolean; groupe_id: string | null; groupe_trouve: boolean; groupe_nom: string | null;
     }>(
       // La réassignation se lit sur l'événement d'assignation qui PRÉCÈDE celui-ci dans toute la vie de la
       // conversation, pas seulement dans les 50 rendus : servie par l'index (conversation_id, at desc, id desc).
@@ -1724,6 +1929,7 @@ export class PgInboxStore implements InboxStore {
       `select e.id::text as id, e.type, e.at, e.cause,
               e.acteur_id, (ua.id is not null) as acteur_trouve, coalesce(nullif(ua.name, ''), ua.email) as acteur_nom,
               e.cible_id, (uc.id is not null) as cible_trouvee, coalesce(nullif(uc.name, ''), uc.email) as cible_nom,
+              e.groupe_id, (ge.id is not null) as groupe_trouve, ge.nom as groupe_nom,
               (e.type = 'assignee' and coalesce((
                  select p.type = 'assignee'
                    from conversation_evenements p
@@ -1735,6 +1941,7 @@ export class PgInboxStore implements InboxStore {
          from conversation_evenements e
          left join users ua on ua.id = e.acteur_id and ua.tenant_id = e.tenant_id
          left join users uc on uc.id = e.cible_id and uc.tenant_id = e.tenant_id
+         left join groupes ge on ge.id = e.groupe_id and ge.tenant_id = e.tenant_id
         where e.conversation_id = $1 and e.tenant_id = $2
         order by e.at desc, e.id desc
         limit $3`,
@@ -1753,11 +1960,17 @@ export class PgInboxStore implements InboxStore {
       const acteurVu: QuiEvenement = e.acteur_id !== null
         ? (e.acteur_trouve ? { nom: e.acteur_nom ?? '' } : { ancien: true })
         : e.cause === null ? { ancien: true } : null;
+      // Une désassignation d'un GROUPE (0335) n'a pas de personne pour cible : le groupe la dit, pas « ancien collaborateur ».
       const cibleVue: QuiEvenement = !assignation ? null
-        : e.cible_id !== null && e.cible_trouvee ? { nom: e.cible_nom ?? '' } : { ancien: true };
+        : e.cible_id === null && e.groupe_id !== null ? null
+          : e.cible_id !== null && e.cible_trouvee ? { nom: e.cible_nom ?? '' } : { ancien: true };
       return {
         id: e.id, type: e.type, at: e.at.toISOString(), acteur: acteurVu, cible: cibleVue,
         cause: e.cause, reassignation: e.reassignation === true,
+        // Le groupe : nommé s'il existe encore ; supprimé depuis (`on delete set null`) pour l'envoi à un groupe.
+        groupe: e.groupe_id !== null
+          ? (e.groupe_trouve ? { nom: e.groupe_nom ?? '' } : { supprime: true })
+          : e.type === 'affectee_groupe' ? { supprime: true } : null,
         // Une assignation que le collaborateur se fait à lui-même : l'écran dit « Prise en charge ».
         prise: e.type === 'assignee' && e.acteur_id !== null && e.acteur_id === e.cible_id,
       };
@@ -1778,6 +1991,7 @@ export class PgInboxStore implements InboxStore {
       },
       resume: r.resume,
       assignation: r.assigned_to !== null ? { userId: r.assigned_to, nom: r.assigne_nom ?? '' } : null,
+      groupe: r.assigned_group !== null ? { id: r.assigned_group, nom: r.groupe_nom ?? '' } : null,
       historique,
     };
   }

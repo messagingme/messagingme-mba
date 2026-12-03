@@ -6,7 +6,7 @@ import { verifyRequest } from '../lib/signature';
 import { journaliser } from '../lib/journal';
 import type { Fonction } from '../offres/offres';
 import { corpsRefusFonction } from '../offres/refus';
-import { peutEcrire, type ActeurConversation } from '../inbox/assignment';
+import { peutEcrire, type ActeurConversation, type CibleConversation, type PorteeActeur } from '../inbox/assignment';
 import { empreinte, repondreDansLaFenetre, type DepsRepondre, type RefusReponse } from '../inbox/repondre';
 import { refuserTropDeRequetes } from '../auth/rate-limit';
 import type { PlafondPartage } from '../auth/plafond-partage';
@@ -67,6 +67,10 @@ export interface HubspotConversationDeps {
     getControlOwner(tenantId: string, waId: string): Promise<ControlOwner>;
     /** `undefined` : conversation inconnue de l'espace. */
     getAssignee(tenantId: string, conversationId: string): Promise<string | null | undefined>;
+    /** La personne et le groupe de la conversation (0334) ; `undefined` : inconnue de l'espace. */
+    cibleDe(tenantId: string, conversationId: string): Promise<CibleConversation | undefined>;
+    /** Ce que les règles savent de l'auteur : celles de l'espace, ses groupes, ses collègues (`src/inbox/assignment.ts`). */
+    porteeDe(tenantId: string, acteur: ActeurConversation): Promise<PorteeActeur>;
   };
   /** Depuis quand la conversation attend une personne (`getEtatPassage`), `null` si personne n'attend. */
   escaladeeLe(tenantId: string, waId: string): Promise<Date | null>;
@@ -286,14 +290,18 @@ export function registerHubspotConversation(app: FastifyInstance, deps: HubspotC
   async function gardes(reply: FastifyReply, tenantId: string, conversationId: string, auteurEmail: string | null) {
     if (!(await gardesEspace(reply, tenantId))) return null;
     const ctx = await deps.inbox.getConversationContext(conversationId, tenantId);
-    const assignee = ctx ? await deps.inbox.getAssignee(tenantId, conversationId) : undefined;
-    if (!ctx || assignee === undefined) {
+    const cible = ctx ? await deps.inbox.cibleDe(tenantId, conversationId) : undefined;
+    if (!ctx || cible === undefined) {
       reply.code(404).send({ error: 'conversation inconnue', code: 'conversation_not_found' });
       return null;
     }
+    const assignee = cible.assignedTo;
     // Lus une fois, et seulement s'il y a une adresse à reconnaître ou un affectataire à nommer.
     const membres = auteurEmail !== null || assignee !== null ? await deps.membres(tenantId) : [];
-    return { ctx, assignee, membres, personne: personneDe(membres, auteurEmail) };
+    const personne = personneDe(membres, auteurEmail);
+    // Les règles de l'Inbox (groupes, lot 3) : la même portée que la console, pour la même décision.
+    const portee = await deps.inbox.porteeDe(tenantId, personne.acteur);
+    return { ctx, assignee, cible, portee, membres, personne };
   }
 
   function personneDe(membres: Awaited<ReturnType<HubspotConversationDeps['membres']>>, auteurEmail: string | null): Personne {
@@ -338,7 +346,7 @@ export function registerHubspotConversation(app: FastifyInstance, deps: HubspotC
       reply.code(403).send({ error: 'L’envoi de modèles depuis HubSpot n’est pas branché pour cet espace (Tools > Intégrations > HubSpot).', code: 'modeles_hubspot_eteints' });
       return null;
     }
-    if (!peutEcrire(g.personne.acteur, g.assignee)) {
+    if (!peutEcrire(g.portee, g.cible)) {
       reply.code(403).send(refusAffectation);
       return null;
     }
@@ -402,13 +410,14 @@ export function registerHubspotConversation(app: FastifyInstance, deps: HubspotC
     // Lus une fois, et seulement s'il y a une adresse à reconnaître ou un affectataire à nommer.
     const membres = auteurEmail !== null || lignes.some((l) => l.affecteA !== null) ? await deps.membres(tenantId) : [];
     const { acteur } = personneDe(membres, auteurEmail);
+    const portee = await deps.inbox.porteeDe(tenantId, acteur);
     return reply.code(200).send({
       total,
       conversations: lignes.map((l) => ({
         ...l,
         affecteA: affectataire(membres, l.affecteA),
         // Ce que la page propose à CETTE personne ; STOP et bloqué sont déjà hors de la liste, l'envoi les relit.
-        peutRepondre: peutEcrire(acteur, l.affecteA),
+        peutRepondre: peutEcrire(portee, { assignedTo: l.affecteA, assignedGroup: l.groupe ?? null }),
       })),
     });
   });
@@ -444,7 +453,7 @@ export function registerHubspotConversation(app: FastifyInstance, deps: HubspotC
       contactDesabonne: desabonne,
       contactBloque: bloque,
       // Ce que la carte propose à CETTE personne : les mêmes règles que la réponse et le modèle, posées à nouveau à l'envoi.
-      peutRepondre: !desabonne && !bloque && peutEcrire(g.personne.acteur, g.assignee),
+      peutRepondre: !desabonne && !bloque && peutEcrire(g.portee, g.cible),
       // Comme l'analyse poussée (`buildEvent`) : seulement une adresse https, celle qu'une carte peut ouvrir.
       lien: lien.startsWith('https://') ? lien : null,
       messages: rendus.map((m) => ({
@@ -465,7 +474,7 @@ export function registerHubspotConversation(app: FastifyInstance, deps: HubspotC
 
     const g = await gardes(reply, tenantId, conversationId, auteurEmail);
     if (!g) return reply;
-    if (!peutEcrire(g.personne.acteur, g.assignee)) return reply.code(403).send(refusAffectation);
+    if (!peutEcrire(g.portee, g.cible)) return reply.code(403).send(refusAffectation);
     /**
      * 🔴 HUBSPOT NE RÉPOND JAMAIS À UN CONTACT QUI A DIT STOP (décision de Julien, 2026-10-26, qui amende la décision 5
      * pour HubSpot seul). La console, elle, laisse un membre accuser réception d'un désabonnement ; ici, l'auteur peut
@@ -552,7 +561,7 @@ export function registerHubspotConversation(app: FastifyInstance, deps: HubspotC
     const g = await gardes(reply, tenantId, conversationId, auteurEmail);
     if (!g) return reply;
     // Rendre la main à un robot une conversation qu'un collègue tient, c'est la lui retirer : la règle de la réponse.
-    if (!peutEcrire(g.personne.acteur, g.assignee)) return reply.code(403).send(refusAffectation);
+    if (!peutEcrire(g.portee, g.cible)) return reply.code(403).send(refusAffectation);
 
     /**
      * 🔴 UNE CLÉ, UN GESTE (lot 3, relecture du lot 2). Au-delà de 8 s, le connecteur rend 504 et `hubspot.fetch` rejoue :

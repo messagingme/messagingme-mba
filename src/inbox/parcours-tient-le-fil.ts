@@ -32,7 +32,7 @@
  * (`ordinaires`) : elle coexiste avec un parcours d'événement (décisions 34 et 35).
  *
  * Ce que la règle ne garde PAS, délibérément : les gestes d'un humain (un opérateur qui prend ou rend la main, HubSpot
- * qui ferme le fil), ceux du scénario lui-même (« Assigner à un agent », « Envoyer au MBA », sa fin), et le `standby`
+ * qui ferme le fil), ceux du scénario lui-même (« Assigner à un groupe/agent », « Envoyer au MBA », sa fin), et le `standby`
  * de Meta, qui dit une réalité (son agent tient le fil chez lui) au lieu d'en décider une.
  */
 

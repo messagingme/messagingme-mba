@@ -216,6 +216,8 @@ describe('la vue d’un graphe, bloc par bloc (B10, livraison 7g-6)', () => {
         noeud('j1', 'js', { js: 'return valeur * 2;', champSource: 'total', champCible: 'double' }),
         noeud('f1', 'flow', { flowId: '1234', flowName: 'Inscription', body: 'Remplissez', cta: 'Ouvrir', rangement: { email: 'email_pro' } }),
         noeud('i1', 'inbox', { assigneA: 'u-1' }),
+        // Le groupe l'emporte sur le membre, comme dans le moteur (lot 3 des groupes).
+        noeud('i2', 'inbox', { assigneA: 'u-1', groupeA: 'g-1', groupeNom: 'Support' }),
         noeud('r1', 'rcs_message', { text: 'Bonjour', suggestions: [{ text: 'Oui', postbackData: 'p' }] }),
         noeud('q1', 'quick_message', { body: 'Une question ?', quickReplies: ['Oui', 'Non'], lienActif: true, lienTexte: 'Voir', lienUrl: 'https://x.fr' }),
       ],
@@ -232,6 +234,7 @@ describe('la vue d’un graphe, bloc par bloc (B10, livraison 7g-6)', () => {
       j1: { code: 'return valeur * 2;', source: 'total', field: 'double' },
       f1: { form_id: '1234', form: 'Inscription', text: 'Remplissez', button: 'Ouvrir', answers_to_fields: { email: 'email_pro' } },
       i1: { assigned_to: 'u-1' },
+      i2: { assigned_to: null, assigned_group: 'g-1' },
       r1: { text: 'Bonjour', image: null, suggestions: ['Oui'] },
       q1: { text: 'Une question ?', file: null, quick_replies: ['Oui', 'Non'], link: { text: 'Voir', url: 'https://x.fr' } },
     });
@@ -359,7 +362,7 @@ const HOSTILES: Record<WorkflowNodeType, Array<Record<string, unknown>>> = {
   js: [{ js: 'return 1;', champSource: 's', champCible: 'c', cle: F('js-extra') }],
   extraire: [{ champSource: 's', lignes: [{ chemin: 'a.b', mesure: 'nombre', champCible: 'c', z: F('ligne-extra') }] }],
   aller_a: [{ cible: 'nod_x', cibleLibelle: 'Menu', z: F('aller-extra') }],
-  inbox: [{ assigneA: 'u-1', assigneNom: F('assigne-nom-ou-email') }],
+  inbox: [{ assigneA: 'u-1', assigneNom: F('assigne-nom-ou-email') }, { groupeA: 'g-1', groupeNom: F('groupe-nom') }],
   vers_mba: [{ z: F('vers-mba') }],
   mba_handoff: [{ z: F('mba-handoff') }],
   mba_disable: [{ z: F('mba-disable') }],

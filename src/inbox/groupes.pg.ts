@@ -1,4 +1,5 @@
 import type { Pool } from 'pg';
+import { REGLES_PAR_DEFAUT, type ReglesAffectation } from './assignment';
 
 /**
  * LES GROUPES DE L'INBOX (plan `docs/superpowers/plans/2026-12-02-groupes-affectation.md`, lot 2, migration 0334) : des
@@ -18,6 +19,9 @@ export const REGLES_GROUPE: readonly RegleGroupe[] = ['aucune', 'hasard', 'tour_
 export const NOM_GROUPE_MAX = 60;
 export const POIDS_MAX = 100;
 export const POIDS_DEFAUT = 100;
+
+/** Les deux règles de réaffectation (lot 3, Paramètres > Général) : agents qui réaffectent, managers hors de leurs groupes. */
+export type ReglesDeReaffectation = Pick<ReglesAffectation, 'agentsPeuventReaffecter' | 'managersHorsGroupes'>;
 
 export interface MembreDeGroupe {
   userId: string;
@@ -157,5 +161,37 @@ export class PgGroupesStore {
       [groupeId, userId, tenantId],
     );
     return (res.rowCount ?? 0) > 0;
+  }
+
+  /**
+   * LES DEUX RÈGLES DE RÉAFFECTATION (lot 3, Paramètres > Général) : un agent peut-il réaffecter ce qui lui est confié, un
+   * manager peut-il affecter hors de ses groupes. Lues avec leurs défauts (ceux de 0334, `REGLES_PAR_DEFAUT`) tant que
+   * l'espace n'a pas de ligne de réglages. La portée d'un acteur les relit dans sa propre requête (`PgInboxStore.porteeDe`).
+   */
+  async reglesDeReaffectation(tenantId: string): Promise<ReglesDeReaffectation> {
+    const r = await this.pool.query<{ a: boolean; m: boolean }>(
+      `select agents_peuvent_reaffecter as a, managers_hors_groupes as m from tenant_settings where tenant_id = $1`, [tenantId],
+    );
+    const l = r.rows[0];
+    return l
+      ? { agentsPeuventReaffecter: l.a, managersHorsGroupes: l.m }
+      : { agentsPeuventReaffecter: REGLES_PAR_DEFAUT.agentsPeuventReaffecter, managersHorsGroupes: REGLES_PAR_DEFAUT.managersHorsGroupes };
+  }
+
+  /** Pose l'une, l'autre ou les deux règles, sans toucher aux autres réglages de l'espace, et rend l'état après. */
+  async poserReglesDeReaffectation(tenantId: string, patch: Partial<ReglesDeReaffectation>): Promise<ReglesDeReaffectation> {
+    // La ligne de l'espace d'abord, avec les défauts de la migration, puis les seules règles nommées.
+    await this.pool.query(`insert into tenant_settings (tenant_id) values ($1) on conflict (tenant_id) do nothing`, [tenantId]);
+    const r = await this.pool.query<{ a: boolean; m: boolean }>(
+      `update tenant_settings
+          set agents_peuvent_reaffecter = coalesce($2, agents_peuvent_reaffecter),
+              managers_hors_groupes = coalesce($3, managers_hors_groupes),
+              updated_at = now()
+        where tenant_id = $1
+        returning agents_peuvent_reaffecter as a, managers_hors_groupes as m`,
+      [tenantId, patch.agentsPeuventReaffecter ?? null, patch.managersHorsGroupes ?? null],
+    );
+    const l = r.rows[0]!;
+    return { agentsPeuventReaffecter: l.a, managersHorsGroupes: l.m };
   }
 }

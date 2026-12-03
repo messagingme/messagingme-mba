@@ -424,7 +424,14 @@ export interface WorkflowExecutorDeps {
    * événements d'automation) ; faux pour un démarrage de masse (campagne, « Aller à » de masse), un réveil ou un saut,
    * qui tombent pour des milliers de contacts à la fois. Requis : chaque appel décide, aucun n'hérite d'un défaut.
    */
-  escalateToHuman(tenantId: string, waId: string, assigneA: string | null, escalade: boolean, workflowId: string, prevenir: boolean): Promise<void>;
+  escalateToHuman(
+    tenantId: string, waId: string, assigneA: string | null, escalade: boolean, workflowId: string, prevenir: boolean,
+    /**
+     * Le groupe désigné par le bloc (lot 3 des groupes), exclusif avec `assigneA` : sa règle choisit la personne, ou il
+     * garde la conversation. Absent pour tout passage qui n'est pas un bloc « Assigner à un groupe/agent ».
+     */
+    groupeA?: string | null,
+  ): Promise<void>;
   /**
    * Joue un appel de la bibliothèque (Tools > Connecteurs API) pour ce contact, et rend ce qu'il faut ranger
    * dans un champ. Injectée, comme tout ce qui touche le réseau. Absente -> le bloc « Appel HTTP » ne fait
@@ -1508,7 +1515,7 @@ export class WorkflowExecutor {
     await this.journaliserRefus(tenantId, waId, origine, refusDesBlocs, 'partiel');
     await this.apresSommeil(tenantId, run.id, etat, canal, run.lastMessageId ?? null, graph);
     if (rest.status === 'inbox') {
-      await this.deps.escalateToHuman(tenantId, waId, rest.assigneA ?? null, true, run.workflowId, false);
+      await this.deps.escalateToHuman(tenantId, waId, rest.assigneA ?? null, true, run.workflowId, false, rest.groupeA ?? null);
     }
     if (rest.status === 'done') await this.rendreLaMainAMba(tenantId, waId);
     // « Envoyer au MBA » au réveil, après l'écriture qui a clos ce parcours : jamais de second rendu.
@@ -2229,7 +2236,7 @@ export class WorkflowExecutor {
     // qui n'a rien reçu, donc n'attend rien. La conversation passe quand même à `app_human`. Lot 5 (jaune de 4a) : un
     // parcours d'événement né sur un bloc DÉJÀ envoyé (`deja_envoye`) a son premier template parti, par le moteur de campagne.
     if (rest.status === 'inbox') {
-      await this.deps.escalateToHuman(tenantId, contact.waId, rest.assigneA ?? null, partis > 0 || opts.dejaEnvoye !== undefined, workflowId, politique.publieLesEtiquettes);
+      await this.deps.escalateToHuman(tenantId, contact.waId, rest.assigneA ?? null, partis > 0 || opts.dejaEnvoye !== undefined, workflowId, politique.publieLesEtiquettes, rest.groupeA ?? null);
     }
     if (rest.status === 'done') await this.rendreLaMainAMba(tenantId, contact.waId);
     // « Envoyer au MBA » dès le démarrage : aucun parcours n'est créé (`done`), le contact va à l'agent de Meta.
@@ -2915,7 +2922,7 @@ export class WorkflowExecutor {
     // pris (perdue = un autre traitement tient le parcours, la ligne dirait faux).
     if (ecrit) await this.journaliserRefus(tenantId, waId, origine, refusDesBlocs, 'partiel');
     if (rest.status === 'inbox') {
-      await this.deps.escalateToHuman(tenantId, waId, rest.assigneA ?? null, true, run.workflowId, true);
+      await this.deps.escalateToHuman(tenantId, waId, rest.assigneA ?? null, true, run.workflowId, true, rest.groupeA ?? null);
     }
     /**
      * « Aller à » vers un autre scénario, après l'écriture qui a clos CE parcours, et seulement si elle a réussi : perdue,

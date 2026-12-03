@@ -2253,6 +2253,27 @@ Les colonnes citées sont celles dont le comportement dépend. La forme complèt
   `assigned_group is not null`, mot pour mot dans les requêtes qu'il sert) et `conversation_evenements_groupe_idx` (0338,
   sans lui supprimer un groupe parcourrait toute la table des événements). `conversation_evenements` est altérée par sa
   propre migration (0335) : jamais deux verrous forts tenus ensemble sur les deux tables chaudes.
+  `tests/affectation-exclusive.test.ts` lit chaque instruction SQL de `src/` qui pose `assigned_to` et exige qu'elle
+  nomme `assigned_group` (pour le vider, ou pour l'exiger vide) : la contrainte n'existe pas dans un faux magasin.
+- 🔴 **L'ENVOI À UN GROUPE EST UN SEUL CHEMIN** : `PgInboxStore.envoyerAuGroupe`, pour le menu de l'Inbox (`PATCH
+  .../assignee` avec `{ groupe }`), le bloc de scénario (`data.groupeA`, exclusif avec `assigneA` ; le moteur fait gagner
+  le groupe si un graphe portait les deux) et Claude (`assign_conversation` avec `group_id`). Une transaction : la
+  ligne du groupe `for update` (deux envois simultanés au même groupe se suivent, donc vont à deux agents), la
+  conversation `for no key update`, les candidats (rôle effectif `agent`, actifs, déjà connectés, membres), le choix
+  par `choisirDestinataire` (`src/inbox/distribution.ts`, pur : hasard pondéré dans un ordre stable, tour de rôle sur
+  `derniere_reception_le` puis `entre_le` puis l'identifiant), puis l'écriture exclusive et son événement (`assignee`
+  avec `groupe_id`, ou `affectee_groupe` quand le groupe garde). Sans candidat, le groupe garde ; un groupe inconnu
+  rend `groupe_inconnu` et n'écrit rien. Une campagne ne prend pas une conversation qu'un groupe garde
+  (`assignerSiLibre`, `campagneAssignanteDuContact` : `assigned_group is null`).
+- 🔴 **LES RÈGLES D'AFFECTATION SONT PURES ET UNIQUES** (`src/inbox/assignment.ts`) : `voit`, `peutEcrire`,
+  `peutPrendre`, `peutReaffecter`, `cibleAutorisee`, sur une `PorteeActeur` (rôle effectif, groupes et collègues de
+  l'acteur, règles de l'espace) que `PgInboxStore.porteeDe` lit en une requête. Les routes d'écriture, la liste (ses
+  drapeaux `peutAffecter`, `peutPrendre`, `peutEcrire` par conversation), `membres-affectables` (filtrés par
+  `cibleAutorisee`) et la carte HubSpot les appellent ; la console ne fait que suivre les drapeaux. Les deux règles de
+  réaffectation (`agents_peuvent_reaffecter`, `managers_hors_groupes`, 0334) se lisent et s'écrivent par
+  `GET` et `PATCH /tenants/:tenantId/regles-affectation` (module des groupes : admins, fonction `groupes`, journal
+  `settings.regles_affectation`) et par `get_inbox_settings` / `update_inbox_settings` (refusées en Pro). Leurs
+  défauts (`REGLES_PAR_DEFAUT`) sont le comportement d'avant les groupes.
   🔴 **La liste est UNE, et trois choses en dérivent** : `ECRANS_ENCADREMENT` / `accesAutorise`
   (`web/lib/nav.ts`) servent la garde d'accès de la console, le FILTRAGE du menu, et la carte du bot d'aide.
   Côté serveur, la garde correspondante est `requireEncadrement` (`src/server.ts`). Les deux moitiés doivent
@@ -3053,9 +3074,12 @@ Les colonnes citées sont celles dont le comportement dépend. La forme complèt
   PDF, le reste devient `application/octet-stream`. Une URL `blob:` vit dans l'origine de la session : un vocal annoncé
   `text/html` y exécutait son script dès qu'on ouvrait son adresse (mesuré, `web/e2e/inbox-vocal.spec.ts`).
   Plafond propre, `MEDIA_ENTRANT_TAILLE_MAX_KO`, indépendant de la transcription.
-- 🔴 **UN AGENT PEUT PRENDRE, JAMAIS RÉAFFECTER** : `peutPrendre` (`src/inbox/assignment.ts`), conversation à
-  personne et `agents_peuvent_prendre` activé (ou encadrement). L'écriture est CONDITIONNELLE
-  (`prendreSiLibre`, `assigned_to is null` dans le `where`) ; la liste rend `peutPrendre` par la même règle.
+- 🔴 **UN AGENT PREND ; IL NE RÉAFFECTE QUE SI UN ADMIN L'Y AUTORISE** : `peutPrendre` (`src/inbox/assignment.ts`),
+  conversation à personne ou gardée par un de ses groupes, et `agents_peuvent_prendre` activé (ou encadrement).
+  L'écriture est CONDITIONNELLE (`prendreSiLibre`, `assigned_to is null` et le groupe permis dans le `where`) ; la
+  liste rend `peutPrendre` par la même règle. Réaffecter : `peutReaffecter`, ses propres conversations seulement, et
+  seulement si `agents_peuvent_reaffecter` (Business et Entreprise, coupé par défaut), vers les cibles de
+  `cibleAutorisee` (les membres et groupes de ses groupes, tout le monde s'il n'est dans aucun).
 - 🔴 **`control_owner` et `assigned_to` sont ORTHOGONAUX** : le premier dit QU'EST-CE QUI parle (scénario,
   humain, agent Meta), le second QUEL HUMAIN s'en occupe. Une conversation peut être affectée ET tenue par le
   scénario. La règle d'accès vit dans `src/inbox/assignment.ts`, PURE, et ne reçoit même pas `control_owner` :

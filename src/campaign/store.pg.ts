@@ -1061,8 +1061,9 @@ export class PgCampaignRepo {
    *
    * `cv.assigned_to is null` est dans le `where` de la sous-requête et doit y rester : le rang du tour de rôle est
    * pris avant `assigner`, donc sans ce filtre chaque message d'un contact déjà assigné consommerait un rang et
-   * décalerait la répartition de toute l'équipe. `c.tenant_id = $1` y reste aussi : un filtre d'isolation se pose
-   * avant de choisir la ligne, pas après.
+   * décalerait la répartition de toute l'équipe. `cv.assigned_group is null` l'accompagne (lot 3 des groupes) : une
+   * conversation laissée à un groupe est déjà à quelqu'un, et `assignerSiLibre` la refuserait après avoir pris le rang.
+   * `c.tenant_id = $1` y reste aussi : un filtre d'isolation se pose avant de choisir la ligne, pas après.
    *
    * Index : l'unique `(tenant_id, wa_id)` rend la conversation, puis `campaign_recipients_contact_idx`
    * (`contact_id, sent_at desc`) ses destinataires triés, la clé primaire de `campaigns` et celle de
@@ -1095,7 +1096,7 @@ export class PgCampaignRepo {
              from conversations cv
              join campaign_recipients r on r.contact_id = cv.contact_id
              join campaigns c on c.id = r.campaign_id
-            where cv.tenant_id = $1 and cv.wa_id = $2 and cv.assigned_to is null
+            where cv.tenant_id = $1 and cv.wa_id = $2 and cv.assigned_to is null and cv.assigned_group is null
               and c.tenant_id = $1 and r.sent_at is not null
             order by r.sent_at desc
             limit 1

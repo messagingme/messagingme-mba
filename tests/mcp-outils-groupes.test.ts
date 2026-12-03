@@ -51,6 +51,14 @@ class FauxGroupes implements GroupesMcpDep {
     if (m) m.poids = poids ?? m.poids; else g.membres.push({ userId, nom: userId === ALICE ? 'Alice' : 'Marc', role: 'agent', poids: poids ?? 100, desactive: false });
     return true;
   }
+  /** Les deux règles de réaffectation (lot 3) : `get_inbox_settings` et `update_inbox_settings`, `tests/mcp-affectation-groupes.test.ts`. */
+  regles = { agentsPeuventReaffecter: false, managersHorsGroupes: true };
+  async reglesDeReaffectation(tenant: string) { return tenant === T ? { ...this.regles } : { agentsPeuventReaffecter: false, managersHorsGroupes: true }; }
+  async poserReglesDeReaffectation(tenant: string, patch: Partial<{ agentsPeuventReaffecter: boolean; managersHorsGroupes: boolean }>) {
+    this.appels.push(`regles ${JSON.stringify(patch)}`);
+    if (tenant === T) Object.assign(this.regles, patch);
+    return this.reglesDeReaffectation(tenant);
+  }
   async retirerMembre(tenant: string, id: string, userId: string): Promise<boolean> {
     this.appels.push(`retirer ${userId}`);
     const g = this.groupes.find((x) => x.id === id);

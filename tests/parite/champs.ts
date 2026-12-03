@@ -362,7 +362,7 @@ export const CHAMPS: Readonly<Record<string, Corps>> = {
   // route par la conversation de son adresse.
   'POST /conversations/:conversationId/prendre': SANS_CORPS,
   'POST /conversations/:conversationId/assignee/moi': SANS_CORPS,
-  'PATCH /conversations/:conversationId/assignee': { schema: corpsAffectation, noms: { assignee: 'member_id' } },
+  'PATCH /conversations/:conversationId/assignee': { schema: corpsAffectation, noms: { assignee: 'member_id', groupe: 'group_id' } },
   'POST /conversations/:conversationId/reply': {
     schema: corpsReponse,
     absents: {

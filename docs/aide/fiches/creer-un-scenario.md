@@ -2,7 +2,7 @@
 description: Créer un scénario WhatsApp : poser et relier les blocs, l'essayer sur son téléphone, le mettre en ligne, le ranger, puis la fiche de chaque bloc.
 ecran: workflows
 source_section: Automatisations (menu « Scénario », ex-« Flow »)
-source_empreinte: 60a23a
+source_empreinte: 814037
 publique: oui
 rubrique: construire-un-scenario
 rang: 1
@@ -63,7 +63,7 @@ Chacun a sa fiche, dans l'ordre de la palette.
 - **Action** : des étiquettes, des champs, le consentement. « Le bloc Action ».
 - **Condition** : aiguiller le contact selon son état. « Le bloc Condition ».
 - **Attente** : une pause, jusqu'à une date ou aux heures d'ouverture. « Le bloc Attente ».
-- **Assigner à un agent** : passer la conversation à votre équipe. « Le bloc Assigner à un agent ».
+- **Assigner à un groupe/agent** : passer la conversation à votre équipe. « Le bloc Assigner à un groupe/agent ».
 - **Envoyer au MBA** : confier la conversation à l'agent de Meta. « Le bloc Envoyer au MBA ».
 - **Aller à** : continuer sur un autre bloc, d'ici ou d'ailleurs. « Le bloc Aller à ».
 - **Fonction JS** : transformer un champ par du JavaScript. « Le bloc Fonction JS ».

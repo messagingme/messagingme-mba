@@ -99,6 +99,7 @@ function inbox(o: { affecteA?: string } = {}) {
     recordOutbound: async (...args) => { releve.traces.push(args); },
     // `undefined` : une conversation inconnue, où l'affectation ne se prononce pas (`refusAffectation`).
     getAssignee: async (_t, id) => (id === 'c1' ? (o.affecteA ?? null) : undefined),
+    cibleDe: async (_t, id) => (id === 'c1' ? { assignedTo: o.affecteA ?? null, assignedGroup: null } : undefined),
     setAssignee: async (_t, _c, assignee) => { releve.affectations.push(assignee); return assignee !== 'u-etranger'; },
   };
   const deps: InboxRouteDeps = {
@@ -203,7 +204,7 @@ describe('🔴 chaque route lit son corps par le schéma que la parité des cham
 // ----- (2) Rien ne change dans ce que la route répond, ni dans ce qu'elle fait partir. -----
 
 describe('l’affectation répond comme avant', () => {
-  const REQUIS = { statut: 400, corps: { error: 'assignee requis (identifiant de membre, ou null pour libérer)' } };
+  const REQUIS = { statut: 400, corps: { error: 'assignee requis (identifiant de membre, ou null pour libérer), ou groupe (identifiant d’un groupe), pas les deux' } };
 
   it('la console : un membre, ou null qui libère ; l’identifiant passe tel quel, une clé inconnue est ignorée', async () => {
     const { server, releve } = inbox();
@@ -216,7 +217,9 @@ describe('l’affectation répond comme avant', () => {
 
   it('🔴 toute autre forme est refusée, l’absence et un corps qui n’est pas un objet compris : jamais une libération silencieuse', async () => {
     const { server, releve } = inbox();
-    for (const corps of [{}, { assignee: '' }, { assignee: '   ' }, { assignee: 5 }, { assignee: false }, { assignee: ['u2'] }, 'u2', null, [], SANS_CORPS]) {
+    // Un corps qui porte les deux cibles (lot 3 des groupes) : ambigu, jamais lu comme une libération.
+    for (const corps of [{}, { assignee: '' }, { assignee: '   ' }, { assignee: 5 }, { assignee: false }, { assignee: ['u2'] }, 'u2', null, [], SANS_CORPS,
+      { assignee: null, groupe: '22222222-2222-4222-8222-222222222222' }, { assignee: 'u2', groupe: '22222222-2222-4222-8222-222222222222' }]) {
       expect(await appel(server, 'PATCH', 'c1/assignee', corps), nom(corps)).toEqual(REQUIS);
     }
     expect(releve.affectations).toEqual([]);

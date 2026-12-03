@@ -130,8 +130,8 @@ async function appliquerRangement(tenantId: string, conversationId: string, acti
   return null;
 }
 
-function dossierEnParams(d: DossierInbox): { aTraiter?: boolean; urgentes?: boolean; traitees?: boolean; signalees?: boolean; archivees?: boolean; affectee?: string | 'aucune' } {
-  if (typeof d === 'object') return { affectee: d.membre };
+function dossierEnParams(d: DossierInbox): { aTraiter?: boolean; urgentes?: boolean; traitees?: boolean; signalees?: boolean; archivees?: boolean; affectee?: string | 'aucune'; groupe?: string } {
+  if (typeof d === 'object') return 'membre' in d ? { affectee: d.membre } : { groupe: d.groupe };
   if (d === 'aTraiter') return { aTraiter: true };
   if (d === 'urgentes') return { urgentes: true };
   if (d === 'traitees') return { traitees: true };
@@ -285,7 +285,7 @@ function InboxInner({ session }: { session: Session }) {
    * sélection faite dans un autre dossier ferait ranger des lignes qu'on ne voit plus.
    */
   const [cochees, setCochees] = useState<Set<string>>(new Set());
-  const [compteurs, setCompteurs] = useState<CompteursInbox>({ tout: 0, aTraiter: 0, aTraiterNonLues: 0, urgentes: 0, signalees: 0, archivees: 0, traitees: 0, nonAffectees: 0, parMembre: [] });
+  const [compteurs, setCompteurs] = useState<CompteursInbox>({ tout: 0, aTraiter: 0, aTraiterNonLues: 0, urgentes: 0, signalees: 0, archivees: 0, traitees: 0, nonAffectees: 0, parMembre: [], parGroupe: [] });
   const [rangementEnCours, setRangementEnCours] = useState(false);
   /**
    * Qui voit la charge par collaborateur.
@@ -1291,11 +1291,13 @@ function Thread({ session, conversation, dossier, peutPrendre, onSent, onRange, 
    * Un champ ABSENT vaut « pas d'affectation » : une instance serveur antérieure à cette fonctionnalité ne
    * doit fermer la réponse à personne. On ne ferme que sur une affectation explicitement connue.
    */
-  const fermeeCarAffectee =
-    (conversation.assignedTo ?? null) !== null
-    && conversation.assignedToMe !== true
-    && session.role !== 'admin'
-    && session.role !== 'manager';
+  const fermeeCarAffectee = conversation.peutEcrire !== undefined
+    // Le serveur le dit (lot 3 des groupes) : une conversation d'un de mes groupes s'ouvre, celle d'un autre groupe non.
+    ? !conversation.peutEcrire
+    : (conversation.assignedTo ?? null) !== null
+      && conversation.assignedToMe !== true
+      && session.role !== 'admin'
+      && session.role !== 'manager';
   const [error, setError] = useState<string | null>(null);
   const [journalManquant, setJournalManquant] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -1919,10 +1921,15 @@ function Thread({ session, conversation, dossier, peutPrendre, onSent, onRange, 
       */}
       {fermeeCarAffectee ? (
         <div className="border-t border-ink-100 p-3 text-center text-sm text-ink-500" data-testid="assigned-elsewhere">
-          {t(
-            `Cette conversation est suivie par ${conversation.assignedToName ?? 'un autre membre'}. Un manager peut vous l’affecter.`,
-            `This conversation is handled by ${conversation.assignedToName ?? 'another member'}. A manager can assign it to you.`,
-          )}
+          {(conversation.assignedTo ?? null) === null && (conversation.assignedGroup ?? null) !== null
+            ? t(
+              `Cette conversation est confiée au groupe ${conversation.assignedGroupName ?? ''}. Un manager peut vous l’affecter.`,
+              `This conversation is with the ${conversation.assignedGroupName ?? ''} group. A manager can assign it to you.`,
+            )
+            : t(
+              `Cette conversation est suivie par ${conversation.assignedToName ?? 'un autre membre'}. Un manager peut vous l’affecter.`,
+              `This conversation is handled by ${conversation.assignedToName ?? 'another member'}. A manager can assign it to you.`,
+            )}
         </div>
       ) : windowOpen ? (
         // `flex-wrap` et le champ en tête sur un téléphone : trois icônes, le champ, « Traduire » et « Envoyer »

@@ -1,6 +1,6 @@
 ---
 slug: reply-in-the-inbox
-traduit_de: 09fac6
+traduit_de: 5ec6a5
 ---
 # Reply to a customer in the Inbox
 
@@ -58,18 +58,21 @@ comes back fully translated, without you having to reopen the conversation.
 
 **4. File or assign.** The “File in…” menu, at the top of the open conversation, marks it “Done”, archives it or
 marks it urgent; the assignment menu hands it to someone. Next to the customer’s name, a badge says whose it is:
-the person’s first name, or “Unassigned”.
+the person’s first name, “Group Support” when a group keeps it, or “Unassigned”.
 
 “File in…” offers the destinations that will have a visible effect from where you are. It is also where you mark it
 urgent (“Mark as urgent”) or remove the urgency (“No longer urgent”), and anyone on the team can do it. You can also
 tick several conversations in the list: the same menu appears above and acts on the whole selection.
 
 The assignment menu is independent of filing. It starts with “Unassign” when the conversation is already
-assigned, then lists the team members; the badge changes as soon as it is done. A conversation can be assigned to
-a person and run by a scenario at the same time: they are two different questions. Only managers and admins
-distribute conversations. If your
-workspace allows it (a setting in Settings), an agent sees “I’ll take it” on a conversation nobody has, and can
-assign it to themselves; they can neither pass it to a colleague nor give it back afterwards.
+assigned, then lists the groups (Business and Enterprise plans) and the team members; the badge changes as soon as
+it is done. Handing it to a group applies the group’s rule: an agent of the group gets it right away, or the group
+keeps it. A conversation can be assigned to a person and run by a scenario at the same time: they are two different
+questions. Only managers and admins distribute conversations, unless an administrator opens reassigning to agents:
+an agent then hands their own to the members and groups of their groups. If your workspace allows it (a setting
+in Settings), an agent sees “I’ll take it” on a conversation nobody has, or one a group of theirs keeps, and can
+assign it to themselves. The members of a group answer the conversations it keeps; an agent outside the group sees
+them, with the group’s name in place of the reply box.
 
 ## The folders
 
@@ -88,8 +91,10 @@ assign it to themselves; they can neither pass it to a colleague nor give it bac
 - **Flagged**: those where a message insults the business, detected automatically, plus those you flagged
   yourself.
 - **Archived**: what you have filed away. Unlike “Done”, an archived conversation no longer appears in “All”.
+- **Assignment** (managers and admins): “Unassigned”, then, after a line, one line per group (“Group Support”, the
+  conversations it keeps) and one per team member.
 
-**What is in bold**: “To handle”, and a team member’s name under “Assignment”, are in bold as long as they contain a
+**What is in bold**: “To handle”, and the name of a team member or a group under “Assignment”, are in bold as long as they contain a
 conversation whose customer’s last message has not been opened yet. The bold goes away as soon as someone on the
 team opens the thread.
 

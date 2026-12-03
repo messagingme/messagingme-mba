@@ -84,14 +84,15 @@ describe('migration 0217', () => {
     expect(commentaires).toContain('-- select repondeur_mode, count(*) from public.tenant_settings group by 1 order by 1;');
   });
 
-  it('🔴 le CHECK des types est EXACTEMENT la liste du code, sous le nom que 0192 a posé, `mba_indisponible` en dernier', () => {
+  it('🔴 le CHECK des types est la liste du code moins ce que 0232 et 0335 ont ajouté, sous le nom que 0192 a posé, `mba_indisponible` en dernier', () => {
     const i = instructions.indexOf('alter table conversation_evenements drop constraint if exists conversation_evenements_type_check');
     expect(i).toBeGreaterThan(-1);
     const pose = instructions[i + 1] ?? '';
     expect(pose).toMatch(/^alter table conversation_evenements add constraint conversation_evenements_type_check check \(type in \(/);
     const types = [...pose.matchAll(/'([a-z_]+)'/g)].map((m) => m[1]);
-    // 0232 le repose avec `action_agent` en dernier (`tests/migration-0232.test.ts`) : 0217 garde la liste d'alors.
-    expect(types).toEqual(TYPES_EVENEMENT.filter((t) => t !== 'action_agent'));
+    // 0232 le repose avec `action_agent` en dernier (`tests/migration-0232.test.ts`), puis 0335 avec `affectee_groupe` :
+    // 0217 garde la liste d'alors.
+    expect(types).toEqual(TYPES_EVENEMENT.filter((t) => t !== 'action_agent' && t !== 'affectee_groupe'));
     expect(types.at(-1)).toBe('mba_indisponible');
   });
 

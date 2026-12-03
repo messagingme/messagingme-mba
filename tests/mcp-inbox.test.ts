@@ -69,6 +69,8 @@ function monter(o: { transcrire?: (id: string, cible: string | null) => Promise<
     },
     marquesConversation: marques,
     reglagesInbox: reglages,
+    // Les deux règles de réaffectation (lot 3 des groupes), lues avec les autres réglages : leurs défauts ici.
+    compte: { equipe: { groupes: { reglesDeReaffectation: async () => ({ agentsPeuventReaffecter: false, managersHorsGroupes: true }) } } },
     ouvrirConversation: async (tenant: string, id: string) => {
       // Comme Postgres : un identifiant qui n'est pas un uuid fait lever la requête (22P02).
       if (!/^[0-9a-f-]{36}$/.test(id)) throw new Error('22P02 : invalid input syntax for type uuid');
@@ -176,11 +178,12 @@ describe('l’Inbox depuis Claude (CSM, B10, livraison 2a)', () => {
 
   it('get_inbox_settings et update_inbox_settings : les réglages de l’écran, seul ce qui est donné change, la reprise bornée', async () => {
     const { deps, reglages } = monter();
-    expect(await outil('get_inbox_settings').executer(deps, T, {}, MOI)).toEqual({ agents_can_take: false, handback_seconds: null });
-    expect(await outil('update_inbox_settings').executer(deps, T, { handback_seconds: 3600 }, MOI)).toEqual({ agents_can_take: false, handback_seconds: 3600 });
+    const regles = { agents_can_reassign: false, managers_outside_groups: true };
+    expect(await outil('get_inbox_settings').executer(deps, T, {}, MOI)).toEqual({ agents_can_take: false, handback_seconds: null, ...regles });
+    expect(await outil('update_inbox_settings').executer(deps, T, { handback_seconds: 3600 }, MOI)).toEqual({ agents_can_take: false, handback_seconds: 3600, ...regles });
     expect(reglages.ecrits).toEqual([`${T}:reprise:3600`]);
     expect(await outil('update_inbox_settings').executer(deps, T, { agents_can_take: true, handback_seconds: null }, MOI))
-      .toEqual({ agents_can_take: true, handback_seconds: null });
+      .toEqual({ agents_can_take: true, handback_seconds: null, ...regles });
     for (const args of [{}, { handback_seconds: 604_801 }, { handback_seconds: 1.5 }, { agents_can_take: 'oui' }]) {
       await expect(outil('update_inbox_settings').executer(deps, T, args, MOI), JSON.stringify(args)).rejects.toMatchObject({ code: 'invalid_args' });
     }

@@ -51,7 +51,14 @@ for (const locale of ['fr', 'en'] as Locale[]) {
         const url = route.request().url();
         const json = (b: unknown) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(b) });
         if (/\/conversations\/c1\/detail$/.test(url)) return json(DETAIL);
-        if (/\/conversations\/counts/.test(url)) return json({ tout: 5, aTraiter: 2, signalees: 0, archivees: 0, traitees: 3, nonAffectees: 2, parMembre: [] });
+        // La charge, comme dans un vrai espace : les collaborateurs (y compris à zéro) et un groupe, sous « Non affecté ».
+        if (/\/conversations\/counts/.test(url)) {
+          return json({
+            tout: 5, aTraiter: 2, signalees: 0, archivees: 0, traitees: 3, nonAffectees: 2,
+            parMembre: [{ userId: 'u1', nom: 'Léa Martin', n: 2, nonLues: 0 }, { userId: 'u2', nom: 'Tom Lefèvre', n: 1, nonLues: 0 }],
+            parGroupe: [{ groupeId: 'g1', nom: 'Support', n: 0, nonLues: 0 }],
+          });
+        }
         if (/\/conversations\/c1\/messages/.test(url)) {
           return json({ messages: MESSAGES, windowOpen: true, controlOwner: 'app_human', waId: '33639980101', lastInboundAt: '2026-10-21T08:42:00Z' });
         }

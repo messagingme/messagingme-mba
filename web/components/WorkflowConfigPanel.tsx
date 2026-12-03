@@ -2,7 +2,10 @@
 
 import type { TemplateSummary, FlowSummary, TagCount, UserFieldDef, EmailAccount, EmailTemplate, RcsMessage, WorkflowNodeType } from '@/lib/api';
 import type { AgentResume } from '@/lib/api-agent';
+import Link from 'next/link';
 import { useT } from '@/lib/i18n';
+import { nomDeLOffre } from '@/lib/offre';
+import { cibleDisparue, groupesProposes, patchDuChoix, PREFIXE_GROUPE, valeurDuSelecteur, type GroupesDuBloc } from '@/lib/cible-du-bloc';
 import { nodeMetaOf } from '@/lib/nodeMeta';
 import { MAX_DESTINATAIRES_EMAIL } from '@/lib/partage/blocs';
 import { MAX_REPONSES_RAPIDES, MAX_TEXTE_REPONSE_RAPIDE, TEXTE_MAX_AVEC_FICHIER_OU_BOUTON, TEXTE_MAX_SIMPLE } from '@/lib/partage/message-rapide';
@@ -487,7 +490,7 @@ function AdresseDuLien({ valeur, fields, onChange }: {
 }
 
 export function ConfigPanel({
-  node, tenantId, workflowId, blocsDuScenario = [], isRoot, campaignEligible, onPatch, onDelete, templates, flows, tags, fields, usageChamps, emailAccounts, emailTemplates, rcsMessages, agents, membres, requetes, onCommitTag, onCreerChamp, mbaEnabled, alerteFenetre = null,
+  node, tenantId, workflowId, blocsDuScenario = [], isRoot, campaignEligible, onPatch, onDelete, templates, flows, tags, fields, usageChamps, emailAccounts, emailTemplates, rcsMessages, agents, membres, groupes = null, requetes, onCommitTag, onCreerChamp, mbaEnabled, alerteFenetre = null,
   tousLesTemplates, modelesDeBloc, onEcrireModele, donneesEvenement, rayon,
 }: {
   /**
@@ -528,6 +531,8 @@ export function ConfigPanel({
   agents: AgentResume[] | null;
   /** Membres de l'équipe, pour l'affectation du bloc « passer à un humain ». `null` = pas encore chargés. */
   membres?: Array<{ id: string; name: string | null; email: string }> | null;
+  /** Les groupes de l'Inbox pour le même bloc (lot 3 des groupes) : leur liste, l'offre qui les ouvre, ou `null` (inconnus). */
+  groupes?: GroupesDuBloc;
   /** Appels déclarés dans Tools > Connecteurs API, pour le bloc « Appel API ». `null` = pas encore chargés. */
   requetes?: Array<{ id: string; label: string; methode: string; chemin: string; systeme?: string }> | null;
   onCommitTag: (tag: string) => void;
@@ -1102,32 +1107,42 @@ export function ConfigPanel({
       {wfType === 'inbox' && (
         <div className="flex flex-col gap-2">
           <label className="text-xs font-medium text-ink-900">{t('Affecter à', 'Assign to')}</label>
+          {/* Un membre, un groupe (lot 3 des groupes) ou le pot commun, exclusifs : chaque choix réécrit les quatre clés
+              (`patchDuChoix`), et le nom est copié à côté de l'identifiant pour qu'un départ ne laisse pas un identifiant nu. */}
           <select
             data-testid="inbox-node-assignee"
             className={`${cls} bg-white`}
-            value={String(d.assigneA ?? '')}
-            onChange={(e) => {
-              const choisi = (membres ?? []).find((m) => m.id === e.target.value);
-              // Le NOM est copié dans le graphe à côté de l'identifiant, comme le bloc agent copie ses
-              // sorties : l'écran doit pouvoir dire « affecté à Anne » sans relire la liste des membres, et un
-              // membre parti ne doit pas transformer le bloc en identifiant nu.
-              onPatch(choisi
-                ? { assigneA: choisi.id, assigneNom: choisi.name ?? choisi.email }
-                : { assigneA: '', assigneNom: '' });
-            }}
+            value={valeurDuSelecteur(d)}
+            onChange={(e) => onPatch(patchDuChoix(e.target.value, membres ?? [], groupesProposes(d, groupes)))}
           >
             <option value="">{t('personne en particulier (pot commun)', 'no one in particular (shared pool)')}</option>
-            {(membres ?? []).map((m) => <option key={m.id} value={m.id}>{m.name ?? m.email}</option>)}
+            {groupesProposes(d, groupes).length > 0 && (
+              <optgroup label={t('Un groupe (sa règle choisit l’agent)', 'A group (its rule picks the agent)')}>
+                {groupesProposes(d, groupes).map((g) => <option key={g.id} value={`${PREFIXE_GROUPE}${g.id}`}>{g.nom}</option>)}
+              </optgroup>
+            )}
+            <optgroup label={t('Un membre', 'A member')}>
+              {(membres ?? []).map((m) => <option key={m.id} value={m.id}>{m.name ?? m.email}</option>)}
+            </optgroup>
           </select>
-          {/* ⚠️ Un membre choisi puis RÉVOQUÉ disparaît de la liste : le sélecteur retomberait sur « pot
-              commun » sans rien dire, alors que le graphe porte toujours son identifiant. On le dit.
-              `membres !== null` : sur une liste pas encore arrivée, l'affirmer serait un mensonge. */}
-          {membres != null && String(d.assigneA ?? '') !== '' && !membres.some((m) => m.id === d.assigneA) && (
-            <p className="text-xs text-danger" data-testid="inbox-node-assignee-parti">
-              {t(
-                `« ${String(d.assigneNom ?? d.assigneA)} » n’est plus un membre actif : la conversation ira au pot commun.`,
-                `“${String(d.assigneNom ?? d.assigneA)}” is no longer an active member: the conversation will go to the shared pool.`,
-              )}
+          {/* ⚠️ Un membre RÉVOQUÉ ou un groupe SUPPRIMÉ disparaît de la liste : le sélecteur retomberait sur « pot commun »
+              sans rien dire, alors que le graphe porte toujours son identifiant. On le dit, seulement sur une liste connue. */}
+          {(() => {
+            const partie = cibleDisparue(d, membres, groupes);
+            if (!partie) return null;
+            return (
+              <p className="text-xs text-danger" data-testid="inbox-node-assignee-parti">
+                {partie.genre === 'groupe'
+                  ? t(`Le groupe « ${partie.nom} » n’existe plus : la conversation ira au pot commun.`, `The “${partie.nom}” group no longer exists: the conversation will go to the shared pool.`)
+                  : t(`« ${partie.nom} » n’est plus un membre actif : la conversation ira au pot commun.`, `“${partie.nom}” is no longer an active member: the conversation will go to the shared pool.`)}
+              </p>
+            );
+          })()}
+          {groupes?.etat === 'fermes' && (
+            <p className="text-xs text-ink-500" data-testid="inbox-node-groupes-fermes">
+              {t(`Confier la conversation à un groupe fait partie de l’offre ${nomDeLOffre(groupes.offre, t)}.`,
+                `Handing the conversation to a group is part of the ${nomDeLOffre(groupes.offre, t)} plan.`)}{' '}
+              <Link href="/offre" className="underline">{t('Voir les offres', 'See the plans')}</Link>
             </p>
           )}
         </div>

@@ -35,6 +35,7 @@ const STATS = lot7('les statistiques des conversations et des parcours des offre
 const RAPPORTS = lot7('les rapports programmés des parcours');
 const GROUPES = lot7('les groupes de l’Inbox (Compte & équipe) et leurs membres : servis dès leur livraison par list_groups, create_group, update_group et delete_group (plan du 2026-12-02, lot 2)');
 const AIDE = lot7('le bot d’aide de la console et ses fiches');
+const REGLES_AFFECTATION = lot7('les deux règles de réaffectation de l’Inbox (Paramètres > Général) : servies dès leur livraison par get_inbox_settings et update_inbox_settings (agents_can_reassign, managers_outside_groups), plan du 2026-12-02, lot 3');
 
 export const OFFRES_SUPERIEURES: Readonly<Record<string, RouteOffreSuperieure>> = {
 
@@ -45,6 +46,8 @@ export const OFFRES_SUPERIEURES: Readonly<Record<string, RouteOffreSuperieure>> 
   'DELETE /groupes/:groupeId': GROUPES,
   'PUT /groupes/:groupeId/membres/:userId': GROUPES,
   'DELETE /groupes/:groupeId/membres/:userId': GROUPES,
+  'GET /regles-affectation': REGLES_AFFECTATION,
+  'PATCH /regles-affectation': REGLES_AFFECTATION,
 
   // le RCS
   'GET /rcs-messages': RCS,

@@ -39,6 +39,12 @@ describe('copierGraphe : ce qui pointe l’espace source est débranché et list
     expect(r.debranches).toEqual([{ nodeId: 'i1', nom: expect.any(String), type: 'inbox', raison: 'assignation' }]);
   });
 
+  it('« assigner à » un groupe : le groupe retiré aussi, la conversation ira au pot commun (lot 3 des groupes)', () => {
+    const r = copierGraphe(g([n('i1', 'inbox', { groupeA: '7a2d4e5f-2222-4222-8222-222222222222', groupeNom: 'Support' })]), DEST);
+    expect(bloc(r.graphe, 'i1').data).toMatchObject({ groupeA: '', groupeNom: '' });
+    expect(r.debranches).toEqual([{ nodeId: 'i1', nom: expect.any(String), type: 'inbox', raison: 'assignation' }]);
+  });
+
   it('agent, appel API, e-mail et Flow : références vidées, chacun sous sa raison', () => {
     const r = copierGraphe(g([
       n('g1', 'agent', { agentId: 'a-1', agentLabel: 'Conseiller', sorties: [{ code: 'rdv', libelle: 'RDV' }] }),

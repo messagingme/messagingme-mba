@@ -2,7 +2,7 @@
 description: Le bloc Agent IA d'un scénario WhatsApp : confier plusieurs échanges à un agent, relier ses règles d'arrêt et ses cinq sorties automatiques.
 ecran: workflows
 source_section: Automatisations (menu « Scénario », ex-« Flow »)
-source_empreinte: 60a23a
+source_empreinte: 814037
 publique: oui
 rubrique: construire-un-scenario
 rang: 15

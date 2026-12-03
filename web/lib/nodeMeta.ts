@@ -10,7 +10,7 @@ export const NODE_META: Record<WorkflowNodeType, { icone: NomIcone; label: [stri
   quick_message: { icone: 'automation', label: ['Message rapide', 'Quick message'] },
   // Ce bloc EST l'« assigner à un agent » : il passe le fil à un humain et le fait apparaître dans
   // « À traiter ». Il s'appelait « Inbox », un nom de destination qui ne disait pas ce qu'il FAIT.
-  inbox: { icone: 'humain', label: ['Assigner à un agent', 'Assign to an agent'] },
+  inbox: { icone: 'humain', label: ['Assigner à un groupe/agent', 'Assign to a group/agent'] },
   flow: { icone: 'formulaire', label: ['Formulaire', 'Form'] },
   question: { icone: 'question', label: ['Question', 'Question'] },
   tag: { icone: 'etiquette', label: ['Ajout de tag', 'Add tag'] }, // legacy : plus dans la palette, gardé pour le rendu des anciens blocs

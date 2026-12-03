@@ -41,7 +41,7 @@ export function estActionRangement(v: string): v is ActionRangement {
  * déclarer ici casse la COMPILATION. Sans ça, un dossier neuf hériterait en silence des destinations du cas
  * par défaut, qui n'ont aucune raison de lui convenir.
  */
-export type DossierLike = 'toutes' | 'aTraiter' | 'urgentes' | 'traitees' | 'signalees' | 'archivees' | 'nonAffectees' | { membre: string };
+export type DossierLike = 'toutes' | 'aTraiter' | 'urgentes' | 'traitees' | 'signalees' | 'archivees' | 'nonAffectees' | { membre: string } | { groupe: string };
 
 /** Le libellé d'un geste, écrit UNE fois pour les deux menus. */
 export function libelleRangement(a: ActionRangement, t: (fr: string, en?: string) => string): string {

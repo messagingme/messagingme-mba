@@ -15,7 +15,8 @@ import type { GroupesDep } from '../http/groupes';
  * Direct, au nom de la personne, comme renommer ou rétrograder un membre : composer un groupe ne fait entrer personne
  * dans l'espace. Un jeton OAuth n'est valable que pour un administrateur effectif, et les routes sont aux admins.
  */
-export type GroupesMcpDep = Pick<GroupesDep, 'lister' | 'creer' | 'modifier' | 'supprimer' | 'poserMembre' | 'retirerMembre'>;
+export type GroupesMcpDep = Pick<GroupesDep, 'lister' | 'creer' | 'modifier' | 'supprimer' | 'poserMembre' | 'retirerMembre'
+  | 'reglesDeReaffectation' | 'poserReglesDeReaffectation'>;
 
 const lecture = (title: string): AnnotationsMcp => ({ title, readOnlyHint: true, openWorldHint: false });
 

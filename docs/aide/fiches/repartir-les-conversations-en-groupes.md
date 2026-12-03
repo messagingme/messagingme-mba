@@ -1,6 +1,6 @@
 ---
 source_section: Groupes et règles d'affectation
-source_empreinte: 01027d
+source_empreinte: 4586fb
 ---
 # Répartir les conversations en groupes
 
@@ -28,4 +28,20 @@ des agents, et seulement pour la règle « au hasard ».
 **Supprimer un groupe.** « Supprimer le groupe », en bas du groupe ouvert : la confirmation dit combien de conversations
 attendaient au niveau du groupe. Elles reviennent dans les non affectées ; ses membres gardent les leurs.
 
-Les mêmes gestes se font depuis Claude, connecté à votre espace : lister, créer, modifier ou supprimer un groupe.
+**Envoyer une conversation à un groupe.** Dans l'Inbox, le menu d'affectation de la conversation ouverte propose les
+groupes avant les personnes. Dans un scénario, le bloc « Assigner à un groupe/agent » propose aussi les groupes. La
+règle du groupe s'applique à cet instant : la conversation part à un agent, ou le groupe la garde, et le badge de la
+conversation dit « Groupe Sinistres ». Un groupe sans agent actif et déjà connecté garde la conversation. Dans le
+menu de gauche de l'Inbox, une ligne au nom de chaque groupe montre ce qu'il garde. Ses membres y répondent, et la
+prennent avec « Je m'en occupe » si votre espace le permet.
+
+**Qui peut réaffecter.** Dans Paramètres > Général, deux réglages des administrateurs :
+- « Un agent peut réaffecter une conversation qui lui est confiée », coupé au départ : activé, il la confie aux
+  membres et aux groupes de ses groupes, ou à toute l'équipe s'il n'est dans aucun groupe ;
+- « Un manager peut affecter hors de ses groupes », activé au départ : coupé, il ne confie qu'aux membres et aux
+  groupes de ses groupes, ou à toute l'équipe s'il n'est dans aucun groupe.
+
+Les administrateurs affectent partout.
+
+Les mêmes gestes se font depuis Claude, connecté à votre espace : lister, créer, modifier ou supprimer un groupe, lui
+confier une conversation, et régler ces deux règles.
