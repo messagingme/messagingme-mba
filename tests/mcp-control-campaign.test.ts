@@ -22,6 +22,8 @@ const EN_PAUSE: EtatConfirme = {
   paramMapping: [], recipientCount: 2, status: 'paused', ratePerMinute: 60, reessayer: true,
   heuresOuvrees: false, rattrapageHorsHoraires: true, devenir: null, assignation: null, assignationUserId: null, assignationEmail: null,
   assignationNom: null, repondeur: null, repondeurAgentId: null, repondeurAgentNom: null,
+  // Une campagne de modèle : ni scénario (B10, livraison 9c).
+  workflowId: null, scenario: null,
 };
 
 function deps(o: {
@@ -86,9 +88,27 @@ describe('control_campaign : les freins et la reprise (marche arrière, tâche 5
     expect(r).toMatchObject({ campaign_id: ID, status: 'paused', recipients_waiting: 2, pause_reason: 'debit', go_live: { bouton: 'Reprendre l’envoi à 2 contacts' } });
     expect(r).not.toHaveProperty('confirmation_code');
     // Le oui garde l'état en pause relu en base (B8) ; plus aucun code n'est posé.
-    expect((await oui.deps.store.lire(T, r.go_live.go_live_id))!.actions).toEqual([{ type: 'campagne', campagne: ID, nom: expect.any(String), reprise: true, etat: EN_PAUSE, motif: 'debit', jusqua: null }]);
+    expect((await oui.deps.store.lire(T, r.go_live.go_live_id))!.actions).toEqual([{ type: 'campagne', campagne: ID, nom: expect.any(String), reprise: true, etat: EN_PAUSE, motif: 'debit', jusqua: null, tiers: [] }]);
     expect(poses).toEqual([]);
     expect(trace).toEqual([]);
+  });
+
+  it('prepare_resume d’une campagne de scénario : son scénario relu en base, jamais un modèle vide (relecture de la 9c)', async () => {
+    const graphe = { nodes: [{ id: 't1', type: 'template' as const, position: { x: 0, y: 0 }, data: { templateName: 'relance_panier', language: 'fr' } }], edges: [] };
+    const etat: EtatConfirme = {
+      ...EN_PAUSE, templateName: '', templateLanguage: '', workflowId: 'c0c0c0c0-0000-4000-8000-000000000001',
+      scenario: { nom: 'Relance panier', version: 3, publieeLe: '2026-12-01T09:00:00.000Z', graphe },
+    };
+    const { d } = deps({ etat });
+    const r = await outil.executer(d, T, { campaign_id: ID, action: 'prepare_resume' }, PERSONNE) as Record<string, unknown>;
+    expect(r).toMatchObject({
+      template: null, scenario: { id: 'c0c0c0c0-0000-4000-8000-000000000001', name: 'Relance panier', version: 3, published_at: '2026-12-01T09:00:00.000Z' },
+      recipients_waiting: 2,
+    });
+    // Une campagne de modèle garde son modèle, et aucun scénario.
+    const modele = await outil.executer(deps().d, T, { campaign_id: ID, action: 'prepare_resume' }, PERSONNE) as Record<string, unknown>;
+    expect(modele).toMatchObject({ template: { name: 'promo_ete', language: 'fr' } });
+    expect(modele).not.toHaveProperty('scenario');
   });
 
   it('🔴 seule une campagne en pause se reprend : aucun code pour une autre, et jamais le conseil de la suspendre', async () => {

@@ -3655,6 +3655,33 @@ aussi tout faire depuis la console, sans Claude Code (2026-10-22, voir la carte 
   compris) ne lance rien. La reprise d'une campagne en pause hors des heures d'ouverture dit qu'elle reprend seule à
   l'ouverture, et quand. La campagne au fil de l'eau (nourrie par un webhook) et la chaîne de repli (RCS, e-mail)
   restent à la console.
+  Depuis le 2026-12-02 au soir (lot 1 du CSM virtuel, B10, livraison 9c), Claude prépare aussi une campagne de scénario,
+  comme l'assistant de la console (« Modèle et scénario ») : chaque contact démarre un scénario publié du constructeur,
+  qui ouvre par son modèle approuvé, dont la catégorie chez Meta fait celle de la campagne. Claude donne les variables
+  de ce modèle d'ouverture comme pour une campagne de modèle, ou laisse celles choisies dans son bloc d'ouverture quand
+  elles les couvrent toutes, comme l'assistant les pose ; un champ que l'espace n'a pas, choisi dans ce bloc, est nommé
+  dans le refus. La campagne part du numéro d'où le scénario envoie, le plus ancien de l'espace : Claude n'en choisit
+  pas d'autre. Les refus sont ceux de la console, avec sa phrase : un scénario qui ouvre par un message rapide, une
+  question, un formulaire ou un agent IA, qui attend avant son premier envoi, qui saute vers un autre scénario, ou qui
+  peut ouvrir sur plusieurs modèles ou sur un modèle pas encore choisi ; un scénario jamais publié, ou qui ouvre par un
+  message RCS, aussi. La page du clic dit tout ce que le scénario enverra : son nom et la version en ligne, son modèle
+  d'ouverture et ses variables (fixées avec sa catégorie au moment de la préparation, ce qu'elle dit aussi), puis chaque
+  envoi possible de son parcours (les modèles, les messages, les questions, les formulaires, un message RCS et le modèle
+  qui part à sa place quand le contact n'est pas joignable en RCS, une conversation avec un agent IA, et hors de
+  WhatsApp chaque e-mail et chaque appel API, avec ce qu'ils emportent), le passage à l'équipe ou à l'agent de Meta et
+  un accord de la fiche changé ; un bloc qu'elle ne sait pas décrire, un saut vers un autre scénario ou les outils d'un
+  agent (lancer un scénario, envoyer un bloc, appeler une API) se disent, avec le conseil d'ouvrir le scénario ou
+  l'agent dans la console avant de cliquer. Le bouton devient « Lancer le scénario pour N contacts ». Le scénario est lu
+  au départ de chaque contact, puis à chacune de ses étapes : republié après le clic, c'est sa nouvelle version qui joue
+  pour la suite, et la page le dit. Un scénario republié, modifié, renommé ou supprimé entre la préparation et le clic
+  rend le clic caduc (rien ne part, Claude la prépare à nouveau) ; un brouillon du scénario, ou des blocs seulement
+  déplacés, non. Un scénario republié pendant que Claude prépare la campagne la fait refuser, sans rien créer. Le débit,
+  le réessai et les heures ouvrées se règlent comme pour une campagne de modèle ; aux heures ouvrées, seuls les départs
+  attendent l'ouverture, la suite du parcours partant à son heure, sauf une Attente réglée sur les heures ouvrées ; le
+  réessai ne rattrape pourtant aucun message du scénario (un échec de livraison arrive au fil de la conversation, pas à
+  la campagne), et ni la page ni le récapitulatif de Claude ne le promettent. Les réponses vont au scénario tant que son
+  parcours les attend, puis au répondeur de l'espace : réponses à l'équipe, répartition et répondeur sont refusés avec
+  un scénario, comme l'assistant de la console ne les propose pas.
 - ✅ **Claude cible par achats, pays et activité** (2026-11-03, offre Pro) : « mes clients qui ont commandé deux fois en
   90 jours », « les Belges inactifs depuis trois mois », « ceux qui n'ont rien acheté depuis six mois ». `find_contacts`,
   `tag_contacts`, `set_contact_field` et `prepare_campaign` prennent les commandes Shopify payées (nombre, dépense dans la

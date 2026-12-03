@@ -101,3 +101,16 @@ export function parseGraph(v: unknown): WorkflowGraph | null {
 
   return { nodes, edges };
 }
+
+/**
+ * Le graphe sans la disposition de ses blocs (`position` à zéro), que le moteur ne lit jamais : deux graphes qui n'en
+ * diffèrent que par elle jouent la même chose (la règle de `forme`, `src/workflow/store.pg.ts`). La garde du clic d'une
+ * campagne de scénario le porte (B10, livraison 9c) : déplacer un bloc ne rend pas son clic caduc. Défensive : une
+ * ancienne ligne peut porter un graphe sans `nodes` ou sans `edges`, qui se lit vide.
+ */
+export function sansDisposition(g: WorkflowGraph): WorkflowGraph {
+  return {
+    nodes: Array.isArray(g.nodes) ? g.nodes.map((n) => ({ ...n, position: { x: 0, y: 0 } })) : [],
+    edges: Array.isArray(g.edges) ? g.edges : [],
+  };
+}

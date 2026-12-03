@@ -282,7 +282,7 @@ describe('le consentement posé en masse, au oui (CSM, B10, livraison 7g-4)', ()
     // sélection d'une suppression est lue, et rien n'est relevé ni exécuté.
     const inconnue = { type: 'inconnue', contacts: [A] } as never;
     const fonctions: ReadonlySet<Fonction> = new Set<Fonction>(['console']);
-    expect(await releverEnvoi(envoisAuOuiInertes, T, fonctions, inconnue, CTX.maintenant)).toEqual({ ok: false, statut: 400, erreur: ACTION_INCONNUE });
+    expect(await releverEnvoi(envoisAuOuiInertes, T, fonctions, inconnue, CTX.maintenant, monter().deps.tiers)).toEqual({ ok: false, statut: 400, erreur: ACTION_INCONNUE });
     expect(await executerEnvoi(envoisAuOuiInertes, T, inconnue, { auth: ADMIN }, sansTrace, CTX))
       .toEqual({ ok: false, code: 'action_inconnue', message: ACTION_INCONNUE });
   });

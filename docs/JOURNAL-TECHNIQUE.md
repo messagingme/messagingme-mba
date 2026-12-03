@@ -5,6 +5,133 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-02 : CSM virtuel, lot I (B10, livraison 9c) : la campagne de scénario depuis Claude, ses refus, tout ce qu'elle enverra dit par la page du oui, et le scénario porté par la garde du clic
+
+Plan : `docs/superpowers/plans/2026-11-26-csm-lot1-i-reste-du-lot.md`, livraison 9, paragraphe « Pour 9c » et sa
+relecture. La décision de Julien du 2026-12-02 au soir sur le dernier réglage que la 8c-4 avait mis en attente d'une
+décision de produit (`workflowId`), sur le modèle des 8d et 9b : un réglage de la console pris par `prepare_campaign`,
+montré par la page du oui, porté par la garde du clic, lu en base par la règle même qui l'applique. Confiée à un
+implémenteur dans sa propre copie ; relecture, fusion, push et déploiement restent ceux de la session qui livre.
+
+**(1) Les refus de la console, par la même règle.** `prepare_campaign` prend `scenario` (le nom des outils de scénario,
+`SCENARIO` exporté de `src/mcp/outils-scenarios.ts` : un identifiant ou un code `scn_`), lu par la lecture de ces outils
+(`lireParApi` : un scénario du constructeur, de l'espace du jeton) ; il exclut le modèle (`template_name` et
+`template_language`, exigés sans lui comme avant ; `required` quitte le schéma). Avant le plafond et Meta : l'offre des
+scénarios (le refus de la route), un scénario jamais publié (`conflict`, une campagne lançant la version en ligne), puis
+les refus de la route par sa règle même, sortie de `preparerCampagne` en une fonction partagée (`refusDOuverture`,
+`src/http/preparation-campagne.ts`), rendus avec leur phrase (`refusDe`, 400), et une ouverture RCS, que l'assistant
+refuse à son étape Contenu. Son modèle d'ouverture est celui que lit un envoi (`modeleDOuverture`, comme `POST
+/v1/sends`), jugé chez Meta par `modeleEnvoyable`, qui donne la catégorie. Les variables se donnent comme pour une
+campagne de modèle ; omises, les champs choisis dans le bloc d'ouverture en tiennent lieu s'ils les couvrent toutes, ce
+que l'assistant pré-remplit. La route reçoit `workflowId` et aucun modèle. Depuis la relecture : la campagne part du
+plus ancien numéro de l'espace, celui d'où le moteur des scénarios envoie (`getTenantPhoneNumberId`), et un autre
+`phone_number_id` est refusé ; les champs du bloc d'ouverture passent le contrôle de B0d ; un scénario republié entre la
+lecture de l'outil et la création fait retirer le brouillon neuf, et l'outil refuse (`conflict`).
+
+**(2) La page du oui dit tout ce que le scénario enverra.** Le scénario, sa version en ligne et sa date ; le moment où
+le moteur le lit ; son modèle d'ouverture, sa catégorie et ses variables (source et repli, par position), et ce que la
+campagne fixe (ses variables et sa catégorie, sur ce modèle d'ouverture) ; puis chaque envoi possible du parcours,
+dérivé du graphe publié par un module pur (`envoisDuParcours`, `src/workflow/envois-du-parcours.ts`, la lecture même du
+moteur, `actionOf`, bloc par bloc et par ses conversions, tous les blocs, chaque envoi une fois, hors le seul modèle
+qu'elle nomme à part, celui d'une ouverture WhatsApp lisible : le repli d'une ouverture RCS se dit) : modèles, messages,
+questions, formulaires, message RCS, conversation avec un agent IA ; la garde marketing des modèles suivants (après une
+ouverture RCS ou illisible, le premier modèle du départ part comme une ouverture, sans vérifier l'accord) ; hors de
+WhatsApp, chaque e-mail et chaque appel API nommés comme à la publication (`ceQuiPart`, 7g-8, par les MÊMES dépôts,
+`DepsMisesEnLigne.tiers` passé à `releverEnvoi`) ; le passage à l'équipe ou à l'agent de Meta ; les outils d'un agent IA
+ou de l'agent de Meta, qu'elle ne décrit pas ; un accord de la fiche changé ; la reprise du fil, la phrase de l'envoi
+d'un scénario à une personne (`REPRISE_DU_FIL`). 🔴 Jamais un silence : un « Aller à » vers un autre scénario et un bloc
+d'un type inconnu se disent, avec le conseil d'ouvrir le scénario avant de cliquer ; un parcours sans autre envoi le
+dit ; un texte de plus de 1 024 caractères est coupé, la coupure dite. Le bouton : « Lancer le scénario pour N contacts
+». La reprise d'une campagne de scénario en pause redit son parcours.
+
+**(3) La garde du clic porte le scénario.** Ce que la campagne lance, mesuré au banc : le graphe PUBLIÉ, jamais le
+brouillon, lu par `lancements.lancer` au départ de chaque destinataire, puis relu à chacune de ses étapes
+(`grapheDuRun`, rien n'est figé pour une campagne) ; la page le dit plutôt que de changer le moteur. `EtatConfirme`
+gagne `workflowId` (la colonne que lit le moteur) et `scenario` (son nom, sa dernière version de `workflow_versions` et
+sa date, son graphe publié sans disposition, `sansDisposition`), lus par `etatPourConfirmation` comme le moteur lit la
+ligne (de CET espace, hors scénario système) ; la garde porte aussi ce qui part hors de WhatsApp (`tiers`). Republié,
+modifié, renommé ou supprimé entre le bouton et le clic, le clic est caduc, et une exécution coupée ne relance rien sur
+un scénario changé ; un appel ou un modèle d'e-mail changé aussi. Un brouillon du scénario ou des blocs seulement
+déplacés ne changent rien. Une campagne dont la ligne n'est plus un scénario de l'espace est refusée à la préparation du
+oui.
+
+**(4) Les réglages des 8d et 9b.** Le débit, le réessai et les heures ouvrées (et leur rattrapage) partent comme dans la
+console, qui les envoie aussi pour un scénario ; aux heures ouvrées, seuls les départs attendent l'ouverture, ce que la
+page et la description disent. Ne s'y appliquent pas : les réponses à l'équipe, la répartition et le répondeur, que
+l'assistant ne pose jamais quand l'étage ouvre un scénario (c'est lui qui répond, puis le répondeur de l'espace) :
+refusés avec un scénario, jamais ignorés ; et le réessai, que la campagne porte mais qui n'atteint aucun message du
+scénario (son destinataire porte un identifiant de démarrage, `wf-…`, que l'accusé d'échec de Meta ne retrouve pas) : la
+page et la description le disent, prouvé au banc. Le récapitulatif de l'outil rend le modèle d'ouverture et le scénario
+relu en base, sans `responder`, `replies_to`, `assignment` ni `retry_failures` ; la reprise de `control_campaign`
+(`prepare_resume`) rend le scénario, jamais un modèle vide.
+
+**La parité des champs.** `workflowId` quitte les absents en attente pour un nom (`scenario`), aucun écart neuf ;
+c'était le dernier `EN_ATTENTE`, dont la constante part. La description de la console (`web/lib/mcp-outils.ts`) dit la
+campagne de scénario après son premier « ; », que la vitrine coupe : seules les pages des développeurs changent
+(`doc:md`).
+
+**Ce qui reste ouvert.** ⚠️ Au déploiement, un bouton de campagne ou de reprise préparé avant et cliqué après est refusé
+(« ce qui vous a été montré a changé depuis ») : son empreinte n'avait ni le scénario ni ce qui part hors de WhatsApp ;
+rien ne part, Claude le prépare à nouveau. Au backlog (`todo.md`), de la relecture : figer le modèle d'ouverture d'une
+campagne de scénario dans le moteur (une décision de Julien) ; vérifier si Meta rend 131026 dès l'envoi ; la reprise
+d'une campagne à chaîne de repli et une publication programmée du scénario, que la page ne dit pas ; une campagne dont
+le scénario est supprimé, qui part ensuite en campagne de modèle au nom vide.
+
+**La relecture (2026-12-02) : un rouge, onze jaunes.** 🔴 La page taisait le modèle de repli d'un scénario qui ouvre en
+RCS : `envoisDuParcours` retirait le premier modèle de `scanOpening` quel que soit le canal, alors que la page ne le
+nomme à part que pour une ouverture WhatsApp lisible. Le module ne retire plus que le bloc nommé à part
+(`envoisDuParcours(graphe, exclu)`), et la page dit l'accord que ce premier modèle ne vérifie pas ; prouvé par un test
+de la page (une ouverture RCS, une ouverture illisible) et un du module, rouges sans le correctif, et par cinq
+mutations. Les jaunes corrigés : le numéro d'un scénario (le plus ancien de l'espace, un autre refusé), la course
+pendant la préparation (le brouillon neuf retiré, l'ancien gardé), ce que la campagne fixe, les outils des agents, les
+heures ouvrées d'un scénario, le réessai retiré du récapitulatif, les champs du bloc d'ouverture au contrôle de B0d, les
+conversions du moteur dans `envois-du-parcours.ts`, et le scénario dans la reprise de `control_campaign` ; chacun par un
+test vu rouge sans son correctif, et ses mutations (trente de plus, deux autres réancrées).
+
+Preuves : 106 mutations nommées (`mutations-b10m3.mjs`), toutes rouges sur le code final, chaque fichier restauré et
+vérifié par md5. Les 76 de la livraison : vingt-trois de la campagne de scénario de `prepare_campaign` (chacun des refus
+de la règle partagée, l'outil qui ne la lirait pas, l'ouverture RCS, le scénario jamais publié, lu hors de l'espace du
+jeton ou hors de l'offre, un modèle en plus, un réglage de la réponse, le scénario non passé à la route, le modèle lu
+chez Meta, les champs du bloc d'ouverture, le schéma qui exigerait encore le modèle, le récapitulatif, la parité),
+trente-quatre de la page (chaque phrase, le parcours, ce qui part hors de WhatsApp et sa lecture dans l'espace, le
+silence sur un saut ou un bloc inconnu, la coupure d'un texte, le lancement daté et aux heures ouvrées, la reprise, le
+réessai qui serait promis, le bouton et sa borne de 80, le nom de l'action, et six du module pur `envoisDuParcours`),
+dix de la garde (l'état relu : la jointure, son espace, le scénario système, la dernière version, le brouillon, la
+disposition, la colonne ; l'exécution reprise ; l'empreinte), une des réglages (les heures ouvrées d'un scénario), et
+huit du banc, dont deux qui faussent le moteur sans le changer ici (s'il lançait le brouillon, ou si l'accusé d'échec de
+Meta retrouvait un destinataire de scénario, le test le verrait) ; deux d'entre elles réancrées par la relecture (le
+bloc que la page nomme à part, la garde d'accord des modèles suivants). Les trente de la relecture : quatre de R1 sur la
+page (le repli d'une ouverture RCS ou illisible retiré, le modèle d'ouverture redit, l'accord d'une ouverture RCS dit
+comme celui d'une ouverture WhatsApp, la place du repli tue), deux de ce que la campagne fixe (tu, ou dit sans modèle
+d'ouverture lisible), deux des outils des agents, deux des heures ouvrées (la page, la description), cinq du numéro (le
+refus faute de `phone_number_id`, un autre numéro accepté, le numéro pris dans la demande, le premier listé, la
+description), quatre de la course (la garde, la disposition comparée, le brouillon neuf laissé, l'ancien retiré avant la
+relecture), une du réessai annoncé, deux des champs (ceux du bloc non contrôlés, ceux donnés perdus en route), deux des
+conversions du moteur, deux de la reprise de `control_campaign` (le modèle vide, le scénario absent), et quatre au banc
+(le numéro le plus ancien, la course, la disposition comparée, le réessai annoncé) ; vingt se jouent sur le banc PGlite.
+Sur le code d'avant la livraison (`mutations-b10m3.mjs --avant`, les neuf fichiers touchés remis à leur version de
+l'index, le module neuf mis de côté, les miens restaurés, md5 vérifié) : rouges, les douze tests neufs de
+`prepare_campaign` (et les trois tests du schéma de la 8d et de la 9b, dont l'attente de `required` change), huit des
+dix tests neufs de la page, la parité des champs, le module pur (absent), les deux tests de la reprise de
+`control_campaign` (la garde y porte désormais ce qui part hors de WhatsApp), les deux tests de l'état relu au banc et
+cinq des six du banc de la campagne de scénario ; verts, comme il se doit, l'empreinte (`canonique` prend tout l'état),
+à l'unitaire la garde du clic sur un scénario changé et l'exécution reprise (le faux magasin de la page rend déjà le
+scénario, c'est le vrai qui ne le lisait pas : rouge au banc), et au banc la mesure de ce que lance le moteur, qui ne
+change pas (la mutation du lanceur la tient). La suite racine entière, sur le code final et les pages régénérées : 1 181
+fichiers, 1 180 verts, 20 951 tests verts, 3 ignorés, 1 rouge, un délai de 5 s dépassé sous la charge
+(`mcp-fiches-import`, « un import qui effacerait les plus anciens », le même qu'à la première passe et qu'à la 9b) :
+rejoué seul, au délai de 5 s, ses 14 tests sont verts (l'import en 1,7 s). Les fichiers de la livraison et leurs voisins
+y sont verts (les 40 fichiers qui lisent ce qu'elle touche, 853 tests). Typecheck et lint de la racine, l'auto-attaque
+(2 507 sondes, aucune trouvaille), la régénération (cas, anglais, plugin, aide, contrat du SDK, documentation des
+outils : seules `web/public/developers/mcp.md`, `mcp.en.md`, `llms-full.txt` et `llms-full.en.txt` changent, d'une ligne
+chacune, celle de `prepare_campaign` ; la vitrine ne change pas, sa phrase étant coupée avant le premier « ; »), et la
+console (typecheck, lint, 124 fichiers et 1 434 tests verts). Sur le banc PGlite, tous verts :
+`campagne-claude-scenario` (6 tests), `campagne-confirmation` (7), `campagne-claude-reglages` (3),
+`campagne-claude-reessai` (2), `mises-en-ligne` (10), `scenarios-api` (7) et `workflow-versions` (6). ⚠️ Le banc a été
+joué depuis un dossier à part (`banc-b10m3`, PGlite 0.6.1 et pgvector 0.1.1, copié de `banc-b10m2`). Aucune migration ;
+dans la console, une phrase de `web/lib/mcp-outils.ts` et les pages qu'elle génère. L'essai réel suit le déploiement,
+sur la SANDBOX (le paragraphe du plan).
+
 ## 2026-12-02 : CSM virtuel, lot I (B10, livraison 9b) : les campagnes de Claude réglées comme la console, heures ouvrées, réponses à l'équipe et leur répartition, dites par la page du oui
 
 Plan : `docs/superpowers/plans/2026-11-26-csm-lot1-i-reste-du-lot.md`, livraison 9, paragraphe « Pour 9b » et sa

@@ -5,7 +5,12 @@ import { PREFIXE_ENVOI_API } from '../api/cible-rcs';
 import { compteurEnvoiRefuse, type CibleJugee, type RapportEnvoi, type ReponseEnvoi, type ResultatEnvoiPublic } from '../api/envoi-public';
 import { DUREE_CLE_IDEMPOTENCE_MS } from '../api/idempotence';
 import { makeJournal, type AuditSink } from '../audit/journal';
-import { canonique, type EtatConfirme } from '../campaign/confirmation';
+import { canonique, type EtatConfirme, type ScenarioDeCampagne } from '../campaign/confirmation';
+import { ceQuiPart, type DepsCeQuiPart } from './ce-qui-part';
+import { envoisDuParcours, type EnvoiDuParcours } from '../workflow/envois-du-parcours';
+import { modeleDOuverture } from '../workflow/ouverture-api';
+import { scanOpening } from '../workflow/engine';
+import type { ParamSource, TemplateParam } from '../crm/template';
 import { lancerCampagne, type DepsLancement } from '../campaign/lancement';
 import { RETRYABLE_TEMPLATE_VAR_CODES, type EtatRenvoi, type RetryReset } from '../campaign/store.pg';
 import { raisonDuRenvoiFerme, renvoiOuvert } from '../campaign/renvoi';
@@ -41,7 +46,7 @@ import { modifierModeleEmail, supprimerBoite, supprimerModeleEmail, templatePatc
 import { publierFormulaire, supprimerFormulaire, type FlowRouteDeps, type FlowsDep } from '../http/flows';
 import { supprimerWidget, type DepsGestionWidgets } from '../widgets/gestion';
 import { refusDeSuppression, supprimerScenarioDeLaConsole, type WorkflowRouteDeps } from '../http/workflows';
-import type { OutilQuiVise, PgWorkflowStore } from '../workflow/store.pg';
+import { canalDOuverture, type OutilQuiVise, type PgWorkflowStore } from '../workflow/store.pg';
 import { ecransLisibles, refusDeMetaFormulaire, type ConditionLisible, type EcranLisible } from '../flow/lecture';
 import { WHATSAPP_OPTIN_FIELD_KEY } from '../crm/fields';
 import { libelleDEcran, libelleFinal, type FlowFieldType } from '../meta/flow-json';
@@ -401,8 +406,14 @@ export type EnvoiGarde =
   /**
    * `motif` : celui de la pause d'une reprise (`null` pour un brouillon) ; il est montré, gardé, et relu à l'exécution.
    * `jusqua` : son échéance, en ISO (`null` sans échéance, et pour un brouillon), montrée et gardée (relecture de la 9b).
+   * `tiers` : ce que le scénario d'une campagne de scénario fait partir hors de WhatsApp (`ceQuiPart`, B10, livraison 9c),
+   * vide pour une campagne de modèle ; montré, et relu au clic avec le reste (un appel ou un modèle d'e-mail changé depuis
+   * le bouton rend le clic caduc).
    */
-  | { type: 'campagne'; campagne: string; nom: string; reprise: boolean; etat: EtatConfirme; motif: MotifDePause | null; jusqua: string | null }
+  | {
+    type: 'campagne'; campagne: string; nom: string; reprise: boolean; etat: EtatConfirme; motif: MotifDePause | null; jusqua: string | null;
+    tiers: string[];
+  }
   | { type: 'suppression'; contacts: string[]; nom: string }
   /**
    * Le consentement en masse (B10, livraison 7g-4). `contacts` : les fiches VIVANTES de la cible, figées à la préparation et
@@ -621,10 +632,12 @@ const dateDeParis = (iso: string): string => new Intl.DateTimeFormat('fr-FR', {
 
 /**
  * Relit ce qu'un envoi ferait, sans rien écrire. La préparation et le clic passent par elle : le clic refuse ce que la
- * préparation aurait refusé, et l'empreinte de ce qui est gardé dit si l'état a bougé depuis.
+ * préparation aurait refusé, et l'empreinte de ce qui est gardé dit si l'état a bougé depuis. `tiers` : ce qui nomme ce
+ * qu'un scénario fait partir hors de WhatsApp (`ceQuiPart`, les MÊMES dépôts que la page d'une publication), pour une
+ * campagne de scénario (B10, livraison 9c).
  */
 export async function releverEnvoi(
-  deps: DepsEnvoisAuOui, tenant: string, fonctions: ReadonlySet<Fonction>, d: DemandeEnvoi, maintenant: number,
+  deps: DepsEnvoisAuOui, tenant: string, fonctions: ReadonlySet<Fonction>, d: DemandeEnvoi, maintenant: number, tiers: DepsCeQuiPart,
 ): Promise<Issue<EnvoiGarde>> {
   if (d.type === 'modele' || d.type === 'envoi_scenario') return releverIndividuel(deps, tenant, fonctions, d);
   if (d.type === 'consentement_contacts') return releverConsentement(deps, tenant, fonctions, d);
@@ -705,11 +718,19 @@ export async function releverEnvoi(
       const h = await deps.horaires.horairesEffectifs(tenant);
       if (!horairesExploitables(h.timezone, h.businessHours)) return refus(409, REFUS_HEURES_SANS_OUVERTURE);
     }
+    // 🔴 Une campagne de scénario (B10, livraison 9c) dont la ligne n'est plus celle que le moteur lancerait (d'un autre
+    // espace, système) : rien ne partirait, et la page ne saurait rien en dire. Supprimé, le scénario a vidé la colonne.
+    if (etat.workflowId !== null && etat.scenario === null) {
+      return refus(409, 'le scénario de cette campagne n’est plus un scénario de cet espace : rien ne partirait. Préparez-la à nouveau.');
+    }
     return {
       ok: true,
       valeur: {
-        type: 'campagne', campagne: d.campagne, nom: `la campagne du modèle « ${etat.templateName} »`, reprise: etat.status === 'paused', etat,
-        motif, jusqua,
+        type: 'campagne', campagne: d.campagne,
+        nom: etat.scenario === null ? `la campagne du modèle « ${etat.templateName} »` : `la campagne du scénario « ${etat.scenario.nom} »`,
+        reprise: etat.status === 'paused', etat, motif, jusqua,
+        // Ce que son scénario fait partir hors de WhatsApp, nommé comme à sa publication (7g-8) : un e-mail, un appel API.
+        tiers: etat.scenario === null ? [] : await ceQuiPart(tiers, tenant, etat.scenario.graphe),
       },
     };
   }
@@ -2392,6 +2413,14 @@ export function libelleEnvoi(g: EnvoiGarde): string {
   if (g.type === 'suppression_scenario') return 'Supprimer le scénario';
   if (g.type === 'suppression_widget') return 'Supprimer la bulle';
   const n = pluriel(g.etat.recipientCount, 'contact');
+  // Une campagne de scénario (B10, livraison 9c) : le clic démarre le scénario pour chacun, comme le bouton d'un scénario
+  // envoyé à une personne. Aux heures ouvrées, « pendant les heures d’ouverture », sans « de l’espace » : 70 caractères au
+  // plus pour 20 000 contacts, sous la borne du libellé (80, 0316).
+  if (g.etat.scenario !== null) {
+    if (g.reprise) return `Reprendre le scénario pour ${n}`;
+    if (g.etat.prevueLe !== null) return `Programmer le scénario pour ${n}`;
+    return g.etat.heuresOuvrees ? `Lancer le scénario pour ${n}, pendant les heures d’ouverture` : `Lancer le scénario pour ${n}`;
+  }
   if (g.reprise) return `Reprendre l’envoi à ${n}`;
   if (g.etat.prevueLe !== null) return `Programmer l’envoi à ${n}`;
   // Aux heures ouvrées, le clic ne fait partir qu'à l'ouverture (relecture de la 9b) : le bouton le dit (68 caractères au
@@ -2401,6 +2430,13 @@ export function libelleEnvoi(g: EnvoiGarde): string {
 
 /** Ce que la page et le bouton disent d'une campagne aux heures ouvrées (relecture de la 9b). */
 const PENDANT_LES_HEURES = 'pendant les heures d’ouverture de l’espace';
+
+/**
+ * La phrase de la reprise du fil d'un scénario qui part (la politique `campagne_scenario`, qu'un envoi à une personne et
+ * une campagne de scénario partagent : `reprise: 'oui'`, `sessionRemplacee`, `devantUnEvenement: 'remplace'`), une fois
+ * écrite pour leurs deux pages.
+ */
+const REPRISE_DU_FIL = 'Il reprend la conversation à l’équipe ou à l’agent IA qui la tenait, et remplace un scénario en cours.';
 
 /** Ce que la page montre au-dessus du bouton, écrit ici (le CSM ne choisit pas les mots de ce qui vaut accord). */
 export function recapitulatifEnvoi(g: EnvoiGarde): string[] {
@@ -2416,7 +2452,7 @@ export function recapitulatifEnvoi(g: EnvoiGarde): string[] {
     }
     return [
       `Le ${g.nom.replace(/^le /, '')} démarre pour le ${g.destinataire}${avec}, dès votre clic : son premier message part (${g.categorie}), et les réponses suivent le scénario.`,
-      'Il reprend la conversation à l’équipe ou à l’agent IA qui la tenait, et remplace un scénario en cours.',
+      REPRISE_DU_FIL,
       accord,
     ];
   }
@@ -2652,8 +2688,28 @@ export function recapitulatifEnvoi(g: EnvoiGarde): string[] {
     ];
   }
   const e = g.etat;
-  const modele = `le modèle « ${e.templateName} » (${e.templateLanguage}, ${e.category})`;
   const n = pluriel(e.recipientCount, 'contact');
+  // Une campagne de scénario (B10, livraison 9c) : le scénario et sa version, son ouverture et ses variables, puis tout ce
+  // que son parcours peut faire partir, à la reprise d'une pause aussi (republié depuis la préparation, c'est la version en
+  // ligne qui joue).
+  if (e.scenario !== null) {
+    const s = e.scenario;
+    const parcours = lignesDuParcours(s, e, g.tiers);
+    if (g.reprise) {
+      const jusqua = g.jusqua === null ? null : new Date(g.jusqua);
+      return [
+        `La campagne du scénario ${nomSur(s.nom)} (${versionEnMots(s)}), en pause, reprend : ${n} en attente le démarrent ${e.heuresOuvrees ? PENDANT_LES_HEURES : 'maintenant'}.`,
+        ...(g.motif === null ? [] : [`Elle s’était arrêtée : ${messageDePause(g.motif, jusqua, undefined)}`]),
+        ...parcours,
+      ];
+    }
+    const scenario = `le scénario ${nomSur(s.nom)} (${versionEnMots(s)}) pour ${n}`;
+    const debut = e.prevueLe !== null
+      ? `La campagne démarre ${scenario}, le ${dateDeParis(e.prevueLe)}.`
+      : `La campagne démarre ${scenario}, ${e.heuresOuvrees ? `dès votre clic, ${PENDANT_LES_HEURES}` : 'dès votre clic'}. Un message parti ne se rattrape pas.`;
+    return [debut, ...parcours, ...cadenceDe(e), reponsesDe(e)];
+  }
+  const modele = `le modèle « ${e.templateName} » (${e.templateLanguage}, ${e.category})`;
   if (g.reprise) {
     // Pourquoi elle s'est arrêtée : une pause pour la qualité du numéro demande de le vérifier avant de reprendre. Avec son
     // échéance (relecture de la 9b) : sans elle, une pause hors des heures d'ouverture se dirait sans reprise possible. Aux
@@ -2681,18 +2737,155 @@ function cadenceDe(e: EtatConfirme): string[] {
     e.ratePerMinute === null ? 'Elle part au débit par défaut des campagnes.' : `Elle part à ${pluriel(e.ratePerMinute, 'message')} par minute au plus.`,
     // Les heures ouvrées (9b), ce que le moteur en fait : hors des heures, une pause jusqu'à l'ouverture suivante, que le
     // balayage de reprise lève seul (`withinBusinessHours`, `prochaineOuverture`).
+    // Une campagne de scénario (relecture de la 9c) : seuls les départs passent par le moteur des campagnes, qui attend
+    // l'ouverture ; la suite du parcours part à son heure (une réponse, un réveil), sauf une Attente réglée sur les heures
+    // ouvrées (`waitMode` `heures_ouvrees`).
     e.heuresOuvrees
-      ? 'Elle n’envoie que pendant les heures d’ouverture de l’espace (Paramètres) : lancée hors de ces heures, ou interrompue par la fermeture, elle attend l’ouverture suivante et reprend seule.'
+      ? (e.scenario !== null
+        ? 'Elle ne fait démarrer les contacts que pendant les heures d’ouverture de l’espace (Paramètres) : lancée hors de ces '
+          + 'heures, ou interrompue par la fermeture, elle attend l’ouverture suivante et reprend seule. Seuls les départs '
+          + 'attendent : les étapes suivantes du parcours partent à leur heure, sauf une Attente réglée sur les heures ouvrées.'
+        : 'Elle n’envoie que pendant les heures d’ouverture de l’espace (Paramètres) : lancée hors de ces heures, ou interrompue par la fermeture, elle attend l’ouverture suivante et reprend seule.')
       : 'Elle envoie à toute heure, sans attendre les heures d’ouverture de l’espace.',
     // 🔴 Ne dit que ce qui se fait (relecture de la 8d) : le seul échec que le balayage reprend aujourd'hui (`runRetrySweep`),
     // le numéro non délivrable (131026), et ce qu'il fait d'un second échec (`listRetry131026SecondFail` : la fiche, et
     // HubSpot s'il est relié). La relance d'une limite de Meta (131049) ne part jamais, la fenêtre du matin du worker se
     // lisant mal (`isMorningParis`, `src/worker.ts`) : la page ne la promet pas. Sans le rattrapage à toute heure (9b, une
     // campagne aux heures ouvrées), le balayage attend l'ouverture de l'espace (`fenetreOuverte`) : la phrase le dit.
-    e.reessayer
-      ? `Un envoi vers un numéro non délivrable est réessayé une fois${e.rattrapageHorsHoraires ? '' : ', pendant les heures d’ouverture de l’espace'} ; s’il échoue encore, le numéro est marqué injoignable.`
-      : 'Un envoi qui échoue n’est pas réessayé.',
+    // 🔴 Une campagne de scénario (B10, livraison 9c) : son destinataire porte un identifiant de démarrage (`wf-…`, le moteur),
+    // jamais celui du message que le scénario envoie, et l'accusé d'échec de Meta (131026) ne la retrouve pas
+    // (`updateDeliveryByMessageId`) : le balayage ne voit rien à réessayer, sa case cochée ou non, comme dans la console.
+    e.scenario !== null
+      ? 'Un message du scénario que Meta n’arrive pas à livrer n’est pas réessayé : son échec arrive au fil de la conversation, pas à la campagne.'
+      : e.reessayer
+        ? `Un envoi vers un numéro non délivrable est réessayé une fois${e.rattrapageHorsHoraires ? '' : ', pendant les heures d’ouverture de l’espace'} ; s’il échoue encore, le numéro est marqué injoignable.`
+        : 'Un envoi qui échoue n’est pas réessayé.',
   ];
+}
+
+/** Le plus long texte d'un message que la page cite en entier : au-delà, il est coupé, et la page le dit. */
+const TEXTE_CITE_MAX = 1024;
+
+/** Un texte de message cité : sans caractère qui déguise, sur une ligne, coupé au-delà de `TEXTE_CITE_MAX`, la coupure dite. */
+function cite(t: string): string {
+  const propre = texteMontre(t);
+  if (propre.length <= TEXTE_CITE_MAX) return `« ${propre} »`;
+  const fin = estDemiHaut(propre.charCodeAt(TEXTE_CITE_MAX - 1)) ? TEXTE_CITE_MAX - 1 : TEXTE_CITE_MAX;
+  return `« ${propre.slice(0, fin)}… » (coupé ici : ${propre.length} caractères en tout, que le scénario montre dans la console)`;
+}
+
+/** « 1 décembre 2026 » : le jour de Paris, comme le récapitulatif d'une restauration le dit. */
+const jourDeParis = (iso: string): string => new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(iso));
+
+/** « sa version 3, publiée le 1 décembre 2026 » : celle que le moteur lit aujourd'hui. */
+const versionEnMots = (s: ScenarioDeCampagne): string =>
+  (s.version === null ? 'sa version en ligne' : `sa version ${s.version}${s.publieeLe === null ? '' : `, publiée le ${jourDeParis(s.publieeLe)}`}`);
+
+/** D'où une variable du modèle d'ouverture tire sa valeur, pour chaque contact (`resolveTemplateParams`). */
+function sourceEnMots(s: ParamSource): string {
+  switch (s.type) {
+    case 'attribute': return s.key === 'name' ? 'le nom du contact' : s.key === 'phone' ? 'le numéro du contact' : 'l’identifiant WhatsApp du contact';
+    case 'field': return `le champ ${nomSur(s.key)} de sa fiche`;
+    case 'literal': return nomSur(s.value);
+    case 'now': return 'la date du jour';
+    case 'variable': return `la variable ${nomSur(s.key)}`;
+  }
+}
+
+/** Les variables du modèle d'ouverture, dans l'ordre de leurs positions, avec leur repli. */
+const variablesEnMots = (p: readonly TemplateParam[]): string => (p.length === 0 ? 'sans variable' : `avec ${[...p]
+  .sort((a, b) => a.position - b.position)
+  .map((x) => `{{${x.position}}} = ${sourceEnMots(x.source)}${x.fallback ? ` (sinon ${nomSur(x.fallback)})` : ''}`)
+  .join(', ')}`);
+
+/** Un envoi vers le contact, en mots ; `null` pour ce qui n'en est pas un (dit à part). */
+function envoiEnMots(x: EnvoiDuParcours): string | null {
+  switch (x.quoi) {
+    case 'modele': return `le modèle ${nomSur(x.nom)} (${texteMontre(x.langue)})`;
+    case 'message': {
+      const avec = [...(x.visuel ? ['un visuel'] : []), ...(x.lien ? ['un bouton de lien'] : []), ...(x.choix > 0 ? [x.choix > 1 ? `${x.choix} réponses rapides` : '1 réponse rapide'] : [])];
+      return `le message ${cite(x.texte)}${avec.length > 0 ? `, avec ${avec.join(' et ')}` : ''}`;
+    }
+    case 'question': return `la question ${cite(x.texte)}${x.choix > 0 ? ` (${x.choix} choix)` : ''}`;
+    case 'formulaire': return `le formulaire ${nomSur(x.nom)}`;
+    case 'rcs': return `un message RCS ${cite(x.texte)}, si le contact est joignable en RCS`;
+    case 'agent_ia': return `une conversation avec l’agent IA ${nomSur(x.nom)}, qui lui écrit lui-même`;
+    case 'equipe':
+    case 'agent_meta':
+    case 'accord':
+    case 'autre_scenario':
+    case 'inconnu':
+      return null;
+  }
+}
+
+/**
+ * Ce que la page dit du scénario d'une campagne (B10, livraison 9c, décision de Julien du 2026-12-02) : à quel moment le
+ * moteur le lit, son modèle d'ouverture et ses variables, puis TOUT ce que son parcours peut faire partir, lu dans son
+ * graphe publié (`envoisDuParcours`, la lecture du moteur, bloc par bloc), hors de WhatsApp compris (`tiers`, `ceQuiPart`).
+ * 🔴 Jamais un silence : un bloc qu'elle ne sait pas décrire, ou un « Aller à » vers un autre scénario, se dit, avec le geste
+ * à faire avant de cliquer.
+ */
+function lignesDuParcours(s: ScenarioDeCampagne, e: EtatConfirme, tiers: readonly string[]): string[] {
+  // Ce que le moteur lit, et quand (`lancements.lancer`, puis `grapheDuRun` à chaque reprise) : rien ne fige la version
+  // d'une campagne ; la garde du clic porte celle qu'elle montre.
+  const lignes = ['Le scénario est lu au départ de chaque contact, puis à chacune de ses étapes : republié après votre clic, c’est sa nouvelle version qui joue pour la suite.'];
+  const canal = canalDOuverture(s.graphe);
+  const ouverture = canal === 'whatsapp' ? modeleDOuverture(s.graphe) : null;
+  lignes.push(ouverture !== null
+    ? `Il ouvre par le modèle ${nomSur(ouverture.templateName)} (${texteMontre(ouverture.language)}, ${e.category}), ${variablesEnMots(e.paramMapping)}.`
+    : canal === 'rcs'
+      ? 'Il ouvre par un message RCS.'
+      : 'Son ouverture ne se lit pas dans la version en ligne : ouvrez le scénario dans la console avant de cliquer.');
+  // Ce que la campagne fige, elle (relecture de la 9c) : les variables résolues par destinataire et la catégorie, posées à
+  // sa création sur CE modèle d'ouverture, que le moteur ne compare jamais à l'ouverture en ligne.
+  if (ouverture !== null) {
+    lignes.push('Ses variables et sa catégorie sont fixées aujourd’hui sur ce modèle : si le scénario est republié avec un autre '
+      + 'modèle d’ouverture, c’est ce nouveau modèle qui partira, avec ces variables et sans nouvelle vérification de l’accord.');
+  }
+  // 🔴 Le bloc que la page vient de nommer À PART, et lui seul (relecture de la 9c) : le modèle d'une ouverture WhatsApp
+  // lisible. Ouverte en RCS ou illisible, rien n'est exclu : le modèle qui part à la place d'un RCS non joignable se dit.
+  const envois = envoisDuParcours(s.graphe, ouverture !== null ? scanOpening(s.graphe).firstTemplate?.id ?? null : null);
+  const versLeContact = envois.flatMap((x) => { const m = envoiEnMots(x); return m === null ? [] : [m]; });
+  lignes.push(versLeContact.length > 0
+    ? `Selon chaque contact et ses réponses, son parcours peut ensuite lui envoyer : ${versLeContact.join(' ; ')}.`
+    : 'Son parcours ne lui envoie rien d’autre par WhatsApp.');
+  // La garde marketing d'une campagne de scénario (`accord_fiche_sauf_ouverture`) : exigée, sauf pour le PREMIER modèle
+  // qu'envoie le départ (`apply`, `sauf_ouverture`), le modèle d'ouverture d'une ouverture WhatsApp ; après une ouverture
+  // RCS, c'est le premier modèle que sa marche atteint (à la place du RCS non joignable, ou après lui).
+  if (envois.some((x) => x.quoi === 'modele')) {
+    lignes.push(ouverture !== null
+      ? 'Plus loin dans le parcours, un modèle marketing ne part qu’à un contact qui a donné son accord.'
+      : 'Le premier modèle que son départ envoie part comme une ouverture, sans vérifier l’accord du contact'
+        + `${canal === 'rcs' ? ' (après le message RCS, ou à sa place quand le RCS ne joint pas le contact)' : ''} ; un modèle `
+        + 'marketing envoyé plus loin ne part qu’à un contact qui a donné son accord.');
+  }
+  if (tiers.length > 0) lignes.push(`Hors de WhatsApp, il fait partir ${tiers.join(' ; ')}.`);
+  const passages = [
+    ...(envois.some((x) => x.quoi === 'equipe') ? ['à l’équipe (« Assigner à un agent »)'] : []),
+    ...(envois.some((x) => x.quoi === 'agent_meta') ? ['à l’agent de Meta (« Envoyer au MBA »), qui répond aussitôt s’il est allumé, sinon l’équipe'] : []),
+  ];
+  if (passages.length > 0) lignes.push(`Il peut passer la conversation ${passages.join(', ou ')}.`);
+  // Les outils d'un agent, que cette page ne décrit pas (relecture de la 9c) : un agent IA de chaque bloc, l'agent de Meta
+  // une fois. Ce qu'ils lancent n'est pas lu ici, comme un « Aller à » vers un autre scénario.
+  const OUTILS = '(lancer un scénario, envoyer un bloc, appeler une API), que cette page ne décrit pas';
+  for (const x of envois) {
+    if (x.quoi === 'agent_ia') lignes.push(`L’agent IA ${nomSur(x.nom)} peut aussi se servir de ses outils ${OUTILS} : ouvrez-le dans la console avant de cliquer.`);
+  }
+  if (envois.some((x) => x.quoi === 'agent_meta')) {
+    lignes.push(`L’agent de Meta peut aussi se servir de ses outils ${OUTILS} : ouvrez ses réglages dans la console avant de cliquer.`);
+  }
+  for (const x of envois) {
+    if (x.quoi === 'accord') lignes.push(`Il peut changer l’accord de la fiche : la passer en ${x.valeur === 'opted_in' ? 'opt-in' : 'opt-out'} (bloc Action).`);
+    if (x.quoi === 'autre_scenario') {
+      lignes.push(`Il peut continuer dans un autre scénario (« Aller à » vers ${nomSur(x.cible)}), dont les envois ne sont pas décrits ici : ouvrez-le dans la console avant de cliquer.`);
+    }
+    if (x.quoi === 'inconnu') {
+      lignes.push(`Un bloc de type ${nomSur(x.type)} ne se décrit pas ici : il peut envoyer un message. Ouvrez le scénario dans la console avant de cliquer.`);
+    }
+  }
+  lignes.push(REPRISE_DU_FIL);
+  return lignes;
 }
 
 /**
@@ -2704,6 +2897,12 @@ function cadenceDe(e: EtatConfirme): string[] {
  * ne la retient pas) ; l'agent de Meta éteint et l'agent IA inactif laissent la conversation à l'équipe (la remise).
  */
 function reponsesDe(e: EtatConfirme): string {
+  // Une campagne de scénario (B10, livraison 9c) ne porte ni devenir, ni répartition, ni répondeur (la console ne les pose
+  // pas, `prepare_campaign` les refuse) : le parcours tient le fil tant qu'il attend (`parcours-tient-le-fil.ts`), puis la
+  // conversation revient à la règle de toute conversation.
+  if (e.scenario !== null) {
+    return 'Quand un contact répond, le scénario lui répond tant que son parcours attend une réponse ; ensuite, le répondeur de l’espace (Accueil) prend la main, comme pour toute conversation.';
+  }
   const { devenir, prendreLeFil } = devenirEffectif(e);
   if (devenir === 'inbox') {
     const ou = e.assignation === 'personne'

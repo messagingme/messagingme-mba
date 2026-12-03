@@ -1,6 +1,26 @@
 # todo.md : backlog
 
 
+## 🟡 La campagne de scénario depuis Claude (B10, livraison 9c) : la relecture (2026-12-02, un rouge corrigé)
+
+- Figer le modèle d'ouverture d'une campagne de scénario dans le moteur : une décision de Julien. Ses variables résolues
+  et sa catégorie sont posées à la préparation, sur le modèle d'ouverture d'alors, et le moteur lance l'ouverture EN
+  LIGNE sans l'y comparer (la page du oui le dit). Republié avec un autre modèle d'ouverture : d'un autre nombre de
+  variables, il échoue pour tous en 132000 ; du même nombre, il part avec un contenu jamais montré ; passé de utility à
+  marketing, il part sans vérification de l'accord. Correctif : poser le modèle d'ouverture dans `template_name` et
+  `template_language` à la création, et refuser un démarrage `campagne_scenario` dont l'ouverture en ligne diffère.
+- Vérifier si Meta rend 131026 dès l'envoi, et pas seulement par l'accusé : une `MetaApiError` remonterait alors au
+  moteur des campagnes, son `error_code` 131026 serait pris par `listRetry131026`, et le scénario redémarrerait une fois
+  pour ce contact, quand la page dit qu'un message du scénario n'est jamais réessayé. Sinon, ou dans le doute, exclure
+  `workflow_id` non nul de `listAutoRetry`.
+- La page de la reprise d'une campagne de la console à chaîne de repli ne dit pas ses étages 2 et 3 ; celle d'une
+  campagne de scénario ne dit pas une publication programmée du scénario, en attente, qui changerait sa version en
+  ligne.
+- Une campagne de scénario programmée ou en pause dont le scénario est supprimé (0024 vide `workflow_id`) part ensuite
+  en campagne de modèle au nom vide (`contenuDeLEtage`, `src/campaign/engine.ts`), et sa reprise depuis Claude se
+  propose comme celle d'un modèle sans nom. Correctif : refuser, au moteur et au oui, une campagne sans modèle ni
+  scénario.
+
 ## 🟡 Les campagnes de Claude réglées comme la console (B10, livraison 9b) : la relecture (2026-12-02, aucun rouge)
 
 - `POST /campaigns` ne juge pas la personne d'une répartition (`src/http/preparation-campagne.ts`, `assignationUserId`,

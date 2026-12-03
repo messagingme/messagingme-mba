@@ -1224,7 +1224,9 @@ la route de la console accepte. Le câblage passe au oui les MÊMES objets que l
 - 🔴 le numéro, les valeurs et le numéro masqué montré ne vivent dans le oui que le temps du clic : `terminer` les
   efface (avec le récapitulatif et l'empreinte) dans la requête qui ferme le oui, et le balayage horaire du worker
   (`expurgerEchues`, tâche `mises-en-ligne-expurgees`) quand le bouton a expiré ou que le clic est trop ancien pour
-  reprendre. Une campagne et une suppression ne gardent que des identifiants.
+  reprendre. Une campagne et une suppression ne gardent aucune donnée de contact : des identifiants, et pour une
+  campagne l'état que sa page montre (le nom et l'adresse de la personne d'une répartition, et depuis la livraison 9c de
+  B10 le graphe publié de son scénario et ce qu'il fait partir hors de WhatsApp).
 - 🔴 une action que la version en service ne connaît pas (écrite par une image plus récente, relue après un retour
   arrière) échoue fermée (`action_inconnue`) : prise pour une publication, elle publierait un brouillon sans contrôle
   (le retour arrière vers une image d'avant ce lot : `DEPLOY.md`).
@@ -8166,6 +8168,48 @@ Ajouté par le lot 4 de l'API publique :
    `contact_ids` se résout DANS l'espace (`contactIdsForTarget`) et une liste qui n'y désigne personne est refusée ;
    sur un espace à plusieurs numéros, `prepare_campaign` exige `phone_number_id` ; un brouillon qui n'aurait aucun
    destinataire est supprimé aussitôt et refusé avec ses motifs.
+
+   Depuis la livraison 9c de B10 (décision de Julien du 2026-12-02), `prepare_campaign` prépare aussi une campagne de
+   scénario, celle de l'assistant (« Modèle et scénario ») : `scenario`, l'identifiant ou le code `scn_` d'un scénario
+   du Builder lu dans l'espace du jeton par `lireParApi`, comme les outils de scénario (un scénario Shopify ou HubSpot,
+   que la console accepte, y est inconnu), exclusif du modèle et passé à la route sous `workflowId`, sans modèle. Avant
+   le plafond et Meta : l'offre `scenarios`, un graphe publié vide (`conflict`), la règle d'ouverture de la route,
+   sortie de `preparerCampagne` en `refusDOuverture` (`src/http/preparation-campagne.ts` : même phrase, même rang, 400,
+   que la route rejuge sur le graphe qu'elle relit), et une ouverture RCS (`canalDOuverture`), que l'assistant refuse
+   aussi. Le modèle d'ouverture est celui de `modeleDOuverture`, jugé chez Meta par `modeleEnvoyable`, qui donne la
+   catégorie ; sans `variables`, les champs choisis dans le bloc d'ouverture en tiennent lieu s'ils couvrent les
+   positions 1 à N (`duBloc`, comme `POST /v1/sends`, point 36), et passent le contrôle des champs des variables données
+   (B0d : un champ que l'espace n'a pas est nommé dans le refus, `not_found`). Le débit, le réessai et les heures
+   ouvrées partent comme dans la console ; les réponses à l'équipe, la répartition et le répondeur sont refusés
+   (`invalid_args`) : le scénario répond tant que son parcours attend, puis le répondeur de l'espace. Le récapitulatif
+   de l'outil ne rend ni le réessai ni ce que devient une réponse, et la reprise de `control_campaign`
+   (`prepare_resume`) rend le scénario d'une campagne de scénario, jamais un modèle vide. 🔴 Le graphe relu après la
+   création doit être celui que l'outil a jugé (comparé sans disposition) : republié pendant la préparation, le
+   brouillon neuf est retiré et l'outil refuse (`conflict`), avant que l'ancien d'un `replaces` ne parte. L'état relu
+   porte alors `workflowId` (la colonne que lit le moteur) et `scenario` (`ScenarioDeCampagne` : la ligne de l'espace
+   hors scénario système, comme `getById` la lit au départ de chaque parcours, son nom, la dernière version de
+   `workflow_versions` et sa date, son graphe PUBLIÉ sans disposition, `sansDisposition` de `src/workflow/graph.ts`) ;
+   la garde du clic porte aussi ce que le scénario fait partir hors de WhatsApp (`ceQuiPart`, relu au clic, pas par une
+   exécution reprise). Republié, modifié, renommé ou supprimé depuis le bouton, le clic est `modifiee` ; un brouillon ou
+   des blocs seulement déplacés ne changent rien ; une campagne dont la ligne n'est plus un scénario de l'espace est
+   refusée dès la préparation du oui (409). La page, au lancement comme à la reprise, dit le scénario et sa version, son
+   modèle d'ouverture et ses variables, puis chaque envoi possible de son graphe publié, tous les blocs, joignables ou
+   non, chacun une fois, hors de WhatsApp compris (`envoisDuParcours`, `src/workflow/envois-du-parcours.ts`, bloc par
+   bloc par la lecture de `actionOf` et les conversions du moteur) ; seul en sort le bloc qu'elle nomme à part, le
+   modèle d'une ouverture WhatsApp lisible : le modèle de repli d'une ouverture RCS, ou celui d'une ouverture illisible,
+   y est dit, avec l'accord du contact qu'il ne vérifie pas, le premier modèle du départ partant comme une ouverture. Un
+   « Aller à » vers un autre scénario, un type inconnu et les outils d'un agent IA ou de l'agent de Meta (lancer un
+   scénario, envoyer un bloc, appeler une API), qu'elle ne décrit pas, se disent, avec le conseil d'ouvrir le scénario
+   ou l'agent dans la console. Elle ne promet pas le réessai : le destinataire d'une campagne de scénario porte
+   `wf-<id>`, que l'accusé d'échec de Meta ne retrouve pas. Aux heures ouvrées, seuls les départs attendent
+   l'ouverture : la suite du parcours part à son heure, sauf une Attente réglée sur les heures ouvrées, ce que la page
+   et la description de `business_hours_only` disent. 🔴 Rien n'est figé : le moteur relit le graphe publié au départ de
+   chaque contact puis à chacune de ses étapes (`campagne_scenario`, `graphe: 'publie'`), mais les variables résolues et
+   la catégorie sont posées à la préparation, sur le modèle d'ouverture d'alors, que le moteur ne compare pas à
+   l'ouverture en ligne (`todo.md`) ; la page dit la relecture, et ce qui est fixé. ⚠️ Un scénario envoie depuis le plus
+   ancien numéro de l'espace (`getTenantPhoneNumberId`), jamais depuis le `phone_number_id` de sa campagne (`todo.md`) :
+   `prepare_campaign` prend donc ce numéro pour une campagne de scénario, et refuse tout autre `phone_number_id`
+   (l'exigence d'un `phone_number_id` sur un espace à plusieurs numéros ne vaut que pour une campagne de modèle).
 57. **Les champs depuis l'assistant n'ont aucune logique propre** (`src/mcp/outils-champs.ts`). `list_fields` lit le
    référentiel comme `GET /v1/fields` ; `create_field` appelle `creerChamp` (`src/http/fields.ts`), celle de l'écran
    Contenu et de `POST /v1/fields` (clé dérivée du libellé, champ de base refusé) ; tous deux sont ouverts à toutes les
@@ -8615,7 +8659,9 @@ avec elle) garde son test de parité.
 | `src/rcs/message-entrant.ts` -> `traiterMessageEntrantRcs` | 🔴 le traitement d'une réponse RCS, une fois le rappel smsmode authentifié par la route, dans cet ordre : STOP (opt-out et signal) avant toute autre écriture, Inbox, fiche contact puis automation, signal de réponse, reprise du scénario. Automations et scénario sont secondaires : leur panne ne fait pas rejouer un rappel dont l'opt-out et l'Inbox sont écrits. `src/index.ts` ne fait que le câbler ; `tests/rcs-message-entrant.test.ts` exécute l'ordre |
 | `src/stripe/traitement-abonnements.ts` -> `creerTraitementAbonnements` | le cycle de vie des abonnements Stripe (le Pro, le numéro fourni) : classement des événements, lecture de leurs objets, transitions, effets rejouables. La route `credit-stripe.ts` garde signature, enveloppe, mode, aiguillage et HTTP ; la recharge du crédit IA vit dans `traitement-recharge.ts` (§ 8, la recharge par Stripe) |
 | `src/stripe/traitement-recharge.ts` -> `creerTraitementRecharge` | la recharge du crédit IA par Stripe : la session Checkout lue, reconnue comme une de nos recharges, payée, au montant HT de son offre et pour cet espace, puis créditée une fois (idempotence par session) ; l'argent encaissé sans crédit (offre inconnue, espace supprimé) alerte. `src/http/credit-stripe.ts` garde la signature, l'enveloppe, le mode et l'aiguillage, et traduit l'issue (422 seulement pour une session illisible) |
-| `src/http/preparation-campagne.ts` -> `preparerCampagne` | toutes les validations et lectures de la création d'une campagne, sans aucune écriture ; `src/campaign/create.ts` écrit (§ 4.2) |
+| `src/http/preparation-campagne.ts` -> `preparerCampagne`, `refusDOuverture` | toutes les validations et lectures de la création d'une campagne, sans aucune écriture ; `src/campaign/create.ts` écrit (§ 4.2). `refusDOuverture` : pourquoi un scénario ne peut pas ouvrir une campagne, dans la phrase de la route, que `prepare_campaign` juge aussi avant Meta (une règle, deux lecteurs) |
+| `src/workflow/envois-du-parcours.ts` -> `envoisDuParcours` | ce que le graphe publié d'un scénario peut faire partir vers un contact, bloc par bloc par la lecture de `actionOf` et les conversions du moteur (`String(x ?? '')`), tous les blocs, chacun une fois, un type inconnu et un saut vers un autre scénario compris, hors le seul bloc que la page nomme à part (`exclu` : le modèle d'une ouverture WhatsApp lisible) : la page du oui d'une campagne de scénario. Pur ; hors de WhatsApp, c'est `ceQuiPart` |
+| `src/workflow/graph.ts` -> `sansDisposition` | le graphe sans la position de ses blocs (la règle de `forme`) : ce que porte la garde du clic d'une campagne de scénario, et ce que `prepare_campaign` compare au graphe relu après la création |
 | `src/campaign/lancement.ts` -> `lancerCampagne` | le lancement d'une campagne (programmer à une date, ou lever la pause puis enfiler le run dans le groupe de l'espace) : le bouton « Lancer » de la console et `launch_campaign` de l'assistant |
 | `src/campaign/confirmation.ts`, `confirmation.pg.ts` | la marque d'un brouillon préparé par l'assistant (`campagne_confirmations`, que seul `replaces` remplace) et l'empreinte de l'état ; le code n'est plus délivré depuis B8 (le oui, `src/mise-en-ligne/envois.ts`) |
 | `src/mcp/cible.ts` -> `lireCibleMcp` | la cible d'un outil de campagne de l'assistant, devant `parseBulkTarget` : jamais sans critère, jamais tronquée, l'analyse réservée à l'Entreprise, un critère de commande refusé sans boutique, une exclusion jamais seule (étiquettes, injoignables, champ qui « ne contient pas »), une étiquette d'exclusion ou un champ inconnus de l'espace refusés, une valeur mal formée refusée là où le mini-CRM la jetterait ; un segment enregistré (`saved_segment`, seul) relu par `relireFiltres`, puis ses critères traduits par `criteresDesFiltres` et rejoués par cette même lecture pour ses seuls REFUS (un segment illisible, ou que le chemin inverse ne sait pas dire, en `conflict`) : 🔴 ce qui s'applique, ce sont les filtres STOCKÉS, comme dans la console, le rejeu rognant et retypant la valeur d'un champ que la console compare brute |

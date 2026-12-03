@@ -217,40 +217,10 @@ export async function preparerCampagne(body: unknown, tenantId: string, deps: Pr
     if (!graph) {
       return refuser(400, { error: 'workflowId inconnu pour ce tenant' });
     }
-    // Une campagne part sur une audience froide : le premier message doit être un template. On juge sur ce qui
-    // ouvre réellement (un tag, une action ou une condition avant n'envoient rien), pas sur le type du 1er bloc.
-    const scan = scanOpening(graph);
-    if (scan.sessionOpen) {
-      return refuser(400, { error: "Ce scénario ouvre par un message rapide, une question ou un formulaire, qui exigent que le contact ait écrit dans les 24 h. Une campagne part sur une audience froide : il lui faut un envoi de template en ouverture." });
-    }
-    if (scan.waitBeforeTemplate) {
-      return refuser(400, { error: "Ce scénario attend avant son premier envoi : rien ne partirait au lancement. Pour différer une campagne, utilise « Plus tard » au moment de la lancer." });
-    }
-    // Un « Aller à » vers un autre scénario avant tout envoi (RC5) : l'ouverture se joue dans un graphe que cette
-    // garde ne lit pas, et la campagne ne saurait ni quel template paramétrer, ni si un message de session part.
-    if (scan.sautsHorsScenario.length > 0) {
-      return refuser(400, { error: "Ce scénario saute vers un autre scénario (« Aller à ») avant son premier envoi : une campagne doit ouvrir sur un envoi de ce scénario. Choisis directement le scénario d'arrivée." });
-    }
-    const lues = refusDonneesDEvenement(graph, 'Ce scénario');
-    if (lues) return refuser(400, { error: lues });
-    // Un bloc RCS configuré ouvre à froid : il ne passe pas par WhatsApp, donc aucune fenêtre de 24 h ne
-    // s'y applique. Exiger un template en ouverture fermait la porte à toute campagne RCS par scénario.
-    if (!scan.firstTemplate && !scan.rcsOpen) {
-      return refuser(400, { error: 'Le scénario doit ouvrir par un envoi : un template WhatsApp, ou un message RCS.' });
-    }
-    // Les trois contrôles suivants portent sur le template d'ouverture, s'il y en a un (un scénario qui ouvre en
-    // RCS n'en a pas). Chaque refus doit être rendu explicitement, sinon la préparation pourrait produire
-    // une campagne incomplète.
-    if (scan.firstTemplate) {
-      if (scan.ambiguousTemplate) {
-        return refuser(400, { error: "Ce scénario peut ouvrir sur plusieurs templates différents : impossible de savoir lequel paramétrer pour la campagne." });
-      }
-      // `unnamedOpeningTemplate` couvre aussi les branches : une condition dont une sortie mène à un template
-      // sans nom laisserait ces destinataires sans message, tout en les comptant « envoyés ».
-      if (scan.unnamedOpeningTemplate || String(scan.firstTemplate.data.templateName ?? '').trim() === '') {
-        return refuser(400, { error: "Un template d'ouverture du scénario n'est pas encore choisi." });
-      }
-    }
+    // Ce qui ouvre la campagne, jugé par la règle partagée avec `prepare_campaign` (B10, livraison 9c) : chaque refus
+    // garde sa phrase, son rang et son statut.
+    const ouverture = refusDOuverture(graph);
+    if (ouverture) return refuser(400, { error: ouverture });
   } else if (!isRcs) {
     if (!nonEmpty(lu.templateName.data)) return refuser(400, { error: 'templateName ou workflowId requis' });
     if (!nonEmpty(lu.templateLanguage.data)) return refuser(400, { error: 'templateLanguage requis' });
@@ -505,6 +475,48 @@ export async function preparerCampagne(body: unknown, tenantId: string, deps: Pr
   };
 
   return { ok: true, input };
+}
+
+/**
+ * POURQUOI CE SCÉNARIO NE PEUT PAS OUVRIR UNE CAMPAGNE, ou `null` (sa phrase, telle que la route la rend en 400). Une
+ * campagne part sur une audience froide : le premier message doit être un template. On juge sur ce qui ouvre réellement
+ * (un tag, une action ou une condition avant n'envoient rien), pas sur le type du 1er bloc. 🔴 UNE règle, deux lecteurs :
+ * la route (`preparerCampagne`) et `prepare_campaign` (B10, livraison 9c, décision de Julien du 2026-12-02), qui la juge
+ * avant de lire chez Meta le modèle d'ouverture, puis passe par `preparerCampagne`, qui la rejuge : recopiée, Claude
+ * dirait un autre refus que la console.
+ */
+export function refusDOuverture(graph: WorkflowGraph): string | null {
+  const scan = scanOpening(graph);
+  if (scan.sessionOpen) {
+    return "Ce scénario ouvre par un message rapide, une question ou un formulaire, qui exigent que le contact ait écrit dans les 24 h. Une campagne part sur une audience froide : il lui faut un envoi de template en ouverture.";
+  }
+  if (scan.waitBeforeTemplate) {
+    return "Ce scénario attend avant son premier envoi : rien ne partirait au lancement. Pour différer une campagne, utilise « Plus tard » au moment de la lancer.";
+  }
+  // Un « Aller à » vers un autre scénario avant tout envoi (RC5) : l'ouverture se joue dans un graphe que cette
+  // garde ne lit pas, et la campagne ne saurait ni quel template paramétrer, ni si un message de session part.
+  if (scan.sautsHorsScenario.length > 0) {
+    return "Ce scénario saute vers un autre scénario (« Aller à ») avant son premier envoi : une campagne doit ouvrir sur un envoi de ce scénario. Choisis directement le scénario d'arrivée.";
+  }
+  const lues = refusDonneesDEvenement(graph, 'Ce scénario');
+  if (lues) return lues;
+  // Un bloc RCS configuré ouvre à froid : il ne passe pas par WhatsApp, donc aucune fenêtre de 24 h ne
+  // s'y applique. Exiger un template en ouverture fermait la porte à toute campagne RCS par scénario.
+  if (!scan.firstTemplate && !scan.rcsOpen) return 'Le scénario doit ouvrir par un envoi : un template WhatsApp, ou un message RCS.';
+  // Les deux contrôles suivants portent sur le template d'ouverture, s'il y en a un (un scénario qui ouvre en
+  // RCS n'en a pas). Chaque refus doit être rendu explicitement, sinon la préparation pourrait produire
+  // une campagne incomplète.
+  if (scan.firstTemplate) {
+    if (scan.ambiguousTemplate) {
+      return "Ce scénario peut ouvrir sur plusieurs templates différents : impossible de savoir lequel paramétrer pour la campagne.";
+    }
+    // `unnamedOpeningTemplate` couvre aussi les branches : une condition dont une sortie mène à un template
+    // sans nom laisserait ces destinataires sans message, tout en les comptant « envoyés ».
+    if (scan.unnamedOpeningTemplate || String(scan.firstTemplate.data.templateName ?? '').trim() === '') {
+      return "Un template d'ouverture du scénario n'est pas encore choisi.";
+    }
+  }
+  return null;
 }
 
 /**

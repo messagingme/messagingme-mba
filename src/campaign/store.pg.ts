@@ -4,7 +4,7 @@ import { MOTIFS_DE_PAUSE, type MotifDePause } from './pause';
 import type { Campaign, CampaignStatus, CampaignCategory, Recipient, QualityRating } from './types';
 import type { CampaignStore, RecipientStore, QualityProvider, EcartALEnvoi } from './engine';
 import type { BuildContact, BuiltRecipient, ChampsFiche, ContactEnvoi } from './build';
-import type { WorkflowGraph } from '../workflow/graph';
+import { sansDisposition, type WorkflowGraph } from '../workflow/graph';
 import { resolveTemplateParams, type TemplateParam } from '../crm/template';
 import { MATCH_BY_WAID_SQL } from '../crm/contact-store.pg';
 import type { EtatConfirme } from './confirmation';
@@ -507,7 +507,10 @@ export class PgCampaignRepo {
    * le moteur, le balayage et la réponse d'un contact au premier étage (`campagneAssignanteDuContact`,
    * `repondeurDeLaReponse`), et la personne par la condition même de l'affectation (`MEMBRE_QUI_RECOIT_SQL`), son adresse
    * et son nom de la même jointure ; l'agent IA désigné, nommé seulement s'il est un agent actif de cet espace (relecture
-   * de la 9b : désactivé, il ne répondrait pas, et le démarreur donnerait la conversation à l'équipe).
+   * de la 9b : désactivé, il ne répondrait pas, et le démarreur donnerait la conversation à l'équipe). Le scénario d'une
+   * campagne de scénario (B10, livraison 9c) : `workflow_id`, la colonne que lit le moteur, puis la ligne comme
+   * `lancements.lancer` la lit au départ de chaque parcours (`PgWorkflowStore.getById` : de CET espace, hors scénario
+   * système, son graphe PUBLIÉ), sa version en ligne (la dernière de `workflow_versions`) et sa date.
    */
   async etatPourConfirmation(tenantId: string, campaignId: string): Promise<EtatConfirme | null> {
     const res = await this.pool.query<{
@@ -515,18 +518,25 @@ export class PgCampaignRepo {
       param_mapping: TemplateParam[] | null; status: string; en_attente: string; rate_per_minute: number | null; reessayer: boolean;
       business_hours_only: boolean; rattrapage_hors_horaires: boolean; devenir: string | null; assignation: string | null;
       assignation_user_id: string | null; assignation_email: string | null; assignation_nom: string | null; repondeur: string | null;
-      repondeur_agent_id: string | null; repondeur_agent_nom: string | null;
+      repondeur_agent_id: string | null; repondeur_agent_nom: string | null; workflow_id: string | null; scenario_nom: string | null;
+      scenario_graphe: WorkflowGraph | null; scenario_version: number | null; scenario_publiee_le: Date | null;
     }>(
       `select c.template_name, c.template_language, c.category, c.prevue_le, c.param_mapping, c.status,
               (select count(*) from campaign_recipients r where r.campaign_id = c.id and r.status = 'pending')::text as en_attente,
               c.rate_per_minute, ${REESSAI_EFFECTIF_SQL} as reessayer,
               c.business_hours_only, c.rattrapage_hors_horaires, e.devenir, c.assignation, c.assignation_user_id,
-              u.email as assignation_email, u.name as assignation_nom, e.repondeur, e.repondeur_agent_id, a.label as repondeur_agent_nom
+              u.email as assignation_email, u.name as assignation_nom, e.repondeur, e.repondeur_agent_id, a.label as repondeur_agent_nom,
+              c.workflow_id, w.name as scenario_nom, w.graph as scenario_graphe, v.numero as scenario_version,
+              v.publiee_le as scenario_publiee_le
        from campaigns c
          left join tenant_settings ts on ts.tenant_id = c.tenant_id
          left join campaign_etages e on e.campaign_id = c.id and e.rang = ${RANG_INITIAL}
          left join users u on u.id = c.assignation_user_id and ${MEMBRE_QUI_RECOIT_SQL('u', 'c.tenant_id')}
          left join agents a on a.id = e.repondeur_agent_id and a.tenant_id = c.tenant_id and a.status = 'active'
+         left join workflows w on w.id = c.workflow_id and w.tenant_id = c.tenant_id and w.systeme is null
+         left join lateral (
+           select x.numero, x.publiee_le from workflow_versions x where x.workflow_id = w.id order by x.numero desc limit 1
+         ) v on true
        where c.id = $1 and c.tenant_id = $2`,
       [campaignId, tenantId],
     );
@@ -543,6 +553,12 @@ export class PgCampaignRepo {
       assignationUserId: r.assignation_user_id, assignationEmail: r.assignation_email, assignationNom: r.assignation_nom,
       repondeur: r.repondeur === 'mba' || r.repondeur === 'agent' ? r.repondeur : null, repondeurAgentId: r.repondeur_agent_id,
       repondeurAgentNom: r.repondeur_agent_nom,
+      workflowId: r.workflow_id,
+      // La ligne absente (supprimée, d'un autre espace, système) : rien à lancer, la page le dit et le clic refuse.
+      scenario: r.workflow_id === null || r.scenario_nom === null ? null : {
+        nom: r.scenario_nom, version: r.scenario_version, publieeLe: r.scenario_publiee_le ? r.scenario_publiee_le.toISOString() : null,
+        graphe: sansDisposition(r.scenario_graphe ?? { nodes: [], edges: [] }),
+      },
     };
   }
 

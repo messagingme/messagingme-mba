@@ -4,6 +4,8 @@ import { Pool } from 'pg';
 import { pgSsl } from '../../src/db/ssl';
 import { PgConfirmations } from '../../src/campaign/confirmation.pg';
 import { PgCampaignRepo } from '../../src/campaign/store.pg';
+import { PgWorkflowStore } from '../../src/workflow/store.pg';
+import type { WorkflowGraph } from '../../src/workflow/graph';
 
 const url = process.env.DATABASE_URL ?? '';
 
@@ -53,8 +55,50 @@ describe.skipIf(!url)('PgConfirmations (Postgres)', () => {
       // Les défauts de la table, et aucun étage (B10, livraison 9b).
       heuresOuvrees: false, rattrapageHorsHoraires: false, devenir: null, assignation: null, assignationUserId: null, assignationEmail: null,
       assignationNom: null, repondeur: null, repondeurAgentId: null, repondeurAgentNom: null,
+      // Une campagne de modèle : ni scénario (B10, livraison 9c).
+      workflowId: null, scenario: null,
     });
     expect(await campagnes.etatPourConfirmation(autreTenant, campaignId)).toBeNull();
+  });
+
+  it('🔴 le scénario d’une campagne de scénario (B10, livraison 9c) : la ligne de CET espace hors système, sa dernière version et sa date, son graphe publié sans disposition ; ni brouillon, ni autre espace, ni scénario système', async () => {
+    const scenarios = new PgWorkflowStore(pool);
+    /** `d` : le décalage des blocs ; à zéro, la forme que la garde porte (sa disposition ne compte pas). */
+    const g = (corps: string, d: number): WorkflowGraph => ({
+      nodes: [
+        { id: 't1', type: 'template', position: { x: d, y: d }, data: { templateName: 'relance', language: 'fr' } },
+        { id: 'm1', type: 'quick_message', position: { x: d, y: 2 * d }, data: { body: corps } },
+      ],
+      edges: [{ id: 'e1', source: 't1', target: 'm1' }],
+    });
+    const publie = async (t: string, nom: string): Promise<string> => {
+      const { id } = await scenarios.insert(t, nom, g('v1', 40), 'general');
+      await scenarios.publish(id, t);
+      return id;
+    };
+    const campagne = async (wf: string): Promise<string> => (await pool.query<{ id: string }>(
+      `insert into campaigns (tenant_id, phone_number_id, name, category, template_name, template_language, workflow_id)
+       values ($1, 'pn-conf', 'scénario', 'utility', '', '', $2) returning id`,
+      [tenantId, wf],
+    )).rows[0]!.id;
+    const wf = await publie(tenantId, 'itest conf 9c');
+    await scenarios.update(wf, tenantId, { graph: g('v2', 40) });
+    await scenarios.publish(wf, tenantId);
+    // Un brouillon de plus, jamais publié : ce n'est pas ce que la campagne lancerait.
+    await scenarios.update(wf, tenantId, { graph: g('brouillon', 40) });
+    const c = await campagne(wf);
+    const v2 = (await pool.query<{ publiee_le: Date }>(`select publiee_le from workflow_versions where workflow_id = $1 and numero = 2`, [wf])).rows[0]!;
+    expect(await campagnes.etatPourConfirmation(tenantId, c)).toMatchObject({
+      templateName: '', templateLanguage: '', workflowId: wf,
+      scenario: { nom: 'itest conf 9c', version: 2, publieeLe: v2.publiee_le.toISOString(), graphe: g('v2', 0) },
+    });
+    // La ligne d'un AUTRE espace (la clé étrangère ne scope pas l'espace), ou le scénario système du répondeur : rien que le
+    // moteur lancerait pour cet espace ; la page refuse alors la campagne.
+    const ailleurs = await publie(autreTenant, 'itest conf 9c ailleurs');
+    const systeme = await scenarios.assurerScenarioSysteme(tenantId, 'repondeur');
+    for (const id of [ailleurs, systeme]) {
+      expect(await campagnes.etatPourConfirmation(tenantId, await campagne(id)), id).toMatchObject({ workflowId: id, scenario: null });
+    }
   });
 
   it('🔴 les heures, le devenir, la répartition et le répondeur que la page du oui dit (B10, livraison 9b) : la campagne et son PREMIER étage, la personne seulement si elle reçoit une conversation de CET espace', async () => {

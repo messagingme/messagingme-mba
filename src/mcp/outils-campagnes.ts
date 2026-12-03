@@ -9,12 +9,17 @@ import { CLES_ACTIVITE, CLES_COMMANDES, CLES_LISANT_LA_REPONSE, CLES_SEGMENT, OP
 import { LONGUEUR_MAX_ETIQUETTE, nettoyerEtiquettes } from '../crm/poser-etiquette';
 import { MAX_TAGS } from '../crm/contact-filters';
 import { estUuid } from '../http/scope';
-import { ASSIGNATIONS, preparerCampagne, type PreparationCampagneDeps } from '../http/preparation-campagne';
+import { ASSIGNATIONS, preparerCampagne, refusDOuverture, type PreparationCampagneDeps } from '../http/preparation-campagne';
+import { STATUT_REFUS_OFFRE, corpsRefusFonction } from '../offres/refus';
+import { modeleDOuverture } from '../workflow/ouverture-api';
+import { canalDOuverture } from '../workflow/store.pg';
+import { sansDisposition, type WorkflowGraph } from '../workflow/graph';
+import { SCENARIO } from './outils-scenarios';
 import { arreterCampagne, type CampagnesDep } from '../http/campaigns';
 import { createCampaignWithRecipients, type CampaignRepoLike } from '../campaign/create';
 import type { DepsLancement } from '../campaign/lancement';
 import { eurosDisponibles, eurosManquants, messageManqueCredit } from '../credit-whatsapp/estimation';
-import { empreinteEtat, type ConfirmationStore, type EtatConfirme } from '../campaign/confirmation';
+import { canonique, empreinteEtat, type ConfirmationStore, type EtatConfirme } from '../campaign/confirmation';
 import { modeleEnvoyable, numeroDEnvoi, type DepsModeleEnvoyable } from '../api/modele-envoi';
 import { validateParamMapping } from '../crm/template';
 import type { PhoneNumberRow } from '../campaign/store.pg';
@@ -61,6 +66,15 @@ export interface DepsCampagnesMcp {
 
 /** Les noms des premiers destinataires, montrés pour vérifier la cible (décision de Julien : cinq). */
 export const NOMS_DU_RECAPITULATIF = 5;
+
+/**
+ * Le scénario d'une campagne de scénario, relu en base, comme les récapitulatifs le rendent (`prepare_campaign`, et la
+ * reprise de `control_campaign`, B10, livraison 9c) : la version que la campagne lancerait, jamais un modèle vide.
+ */
+const scenarioRelu = (etat: EtatConfirme): { scenario?: { id: string | null; name: string; version: number | null; published_at: string | null } } =>
+  (etat.scenario === null ? {} : {
+    scenario: { id: etat.workflowId, name: etat.scenario.nom, version: etat.scenario.version, published_at: etat.scenario.publieeLe },
+  });
 export const LONGUEUR_MAX_NOM_MODELE = 512;
 export const LONGUEUR_MAX_LANGUE = 15;
 export const LONGUEUR_MAX_NOM_CAMPAGNE = 120;
@@ -331,7 +345,14 @@ export const OUTILS_CAMPAGNES: OutilMcp[] = [
     description:
       'Prepares a WhatsApp template campaign WITHOUT sending anything: it creates a draft, visible in the console '
       + '(Campaigns), for a target (the criteria of find_contacts, analysis on the Enterprise plan, or a list of contacts or '
-      + 'conversations), an APPROVED template and its variables, now or at a date. Like a campaign of the console, it '
+      + 'conversations), an APPROVED template and its variables, now or at a date. Or a scenario campaign: scenario instead '
+      + 'of the template, and each recipient starts the PUBLISHED version of that scenario, which opens with its approved '
+      + 'template (variables: those of that opening template); the same refusals as the console (a scenario that opens with '
+      + 'a session message, waits before its first send, jumps to another scenario, or may open with several templates). '
+      + 'Its yes page says the version, the opening template and every send of the journey, emails and API calls '
+      + 'included. A scenario answers the replies itself: replies_to, assignment and responder are refused with it, and its '
+      + 'summary leaves out the retry, which reaches none of its messages; it sends from the workspace\'s oldest number, the '
+      + 'one its scenario sends from. Like a campaign of the console, it '
       + `sends at ${DEBIT_PAR_DEFAUT_CAMPAGNE} messages per minute at most and retries the sends that fail, unless rate_per_minute `
       + 'or retry_failures say otherwise, and it sends at any hour, unless business_hours_only keeps it to the workspace\'s '
       + 'opening hours. The replies go to the workspace\'s automatic responder, unless responder picks the Meta Business '
@@ -347,8 +368,17 @@ export const OUTILS_CAMPAGNES: OutilMcp[] = [
     entree: {
       type: 'object',
       properties: {
-        template_name: { type: 'string', minLength: 1, maxLength: LONGUEUR_MAX_NOM_MODELE, description: 'An APPROVED template (list_templates).' },
-        template_language: { type: 'string', minLength: 1, maxLength: LONGUEUR_MAX_LANGUE, description: 'Its language code, e.g. "fr".' },
+        template_name: { type: 'string', minLength: 1, maxLength: LONGUEUR_MAX_NOM_MODELE, description: 'An APPROVED template (list_templates). Required without scenario, refused with it.' },
+        template_language: { type: 'string', minLength: 1, maxLength: LONGUEUR_MAX_LANGUE, description: 'Its language code, e.g. "fr". Required without scenario, refused with it.' },
+        // La campagne de scénario de l'assistant de la console (B10, livraison 9c), sous le nom des outils de scénario.
+        scenario: {
+          ...SCENARIO,
+          description: 'Instead of template_name and template_language: a scenario of the Builder (its id or scn_ code: '
+            + 'list_scenarios, get_scenario). Each recipient starts its PUBLISHED version, read at each start and at each '
+            + 'next step of the journey: published again after the click, its new version plays from then on. It must open '
+            + 'with an approved template (never a quick message, a question, a form, an AI agent, a wait or a "Go to" '
+            + 'first): that template gives the category, and variables are its variables.',
+        },
         variables: {
           type: 'array',
           items: {
@@ -364,7 +394,9 @@ export const OUTILS_CAMPAGNES: OutilMcp[] = [
             },
             required: ['position', 'source'],
           },
-          description: 'One entry per variable of the template body, as in the console. Omit for a template without variables.',
+          description: 'One entry per variable of the template body, as in the console. Omit for a template without variables. '
+            + 'With scenario: the variables of its opening template; omitted, the fields chosen in its opening block are '
+            + 'used when they cover every variable, as the console sets them.',
         },
         scheduled_for: {
           type: 'string',
@@ -382,7 +414,9 @@ export const OUTILS_CAMPAGNES: OutilMcp[] = [
           // Ne dit que ce qui se fait (relecture de la 8d) : la relance d'un envoi bloqué par une limite de Meta (131049) ne
           // part jamais aujourd'hui, la fenêtre du matin du worker se lisant mal (`isMorningParis`, `src/worker.ts`).
           description: 'Retry the sends that fail, as the retry box of the console does: a send to an undeliverable number '
-            + 'is tried once more, and the number is marked unreachable if it fails again. Omitted: true, its default.',
+            + 'is tried once more, and the number is marked unreachable if it fails again. Omitted: true, its default. A '
+            + 'scenario campaign keeps the box as the console does, but it reaches none of the scenario\'s messages: a '
+            + 'message Meta cannot deliver comes back to the conversation, not to the campaign, and is not retried.',
         },
         // Les heures ouvrées de l'étape Canal de la console (B10, livraison 9b), à son défaut ; le rattrapage s'en dérive.
         business_hours_only: {
@@ -390,11 +424,18 @@ export const OUTILS_CAMPAGNES: OutilMcp[] = [
           description: 'Send only during the workspace\'s opening hours (get_business_hours), as the box of that name in the '
             + 'console: started outside them, or stopped by the closing time, the campaign waits for the next opening and '
             + 'resumes by itself; the retry of a failed send waits for the opening hours too. Omitted: false, its default: '
-            + 'it sends, and retries, at any hour. Refused when the opening hours set for the workspace open no day: the '
-            + 'campaign would never leave (hours never set are the server\'s, which do open).',
+            + 'it sends, and retries, at any hour. With scenario, only the starts wait for the opening hours: the next steps '
+            + 'of the scenario leave at their own time, unless a Wait block is set to the opening hours. Refused when the '
+            + 'opening hours set for the workspace open no day: the campaign would never leave (hours never set are the '
+            + 'server\'s, which do open).',
         },
         name: { type: 'string', minLength: 1, maxLength: LONGUEUR_MAX_NOM_CAMPAGNE, description: 'The campaign name in the console. Default: the template name.' },
-        phone_number_id: { type: 'string', description: 'Required when the workspace has several WhatsApp numbers (the refusal lists them); otherwise its number.' },
+        phone_number_id: {
+          type: 'string',
+          description: 'Required when the workspace has several WhatsApp numbers (the refusal lists them); otherwise its number. '
+            + 'With scenario, the campaign sends from the workspace\'s oldest number, the one its scenario sends from: omit '
+            + 'it, or give that number (any other is refused).',
+        },
         replaces: { type: 'string', format: 'uuid', description: 'A draft prepared here before and never launched: it is deleted once the new one exists.' },
         // Le couple de la console (plan du 2026-10-30) : ce que l'écran sait dire, Claude doit pouvoir le dire. Les valeurs
         // sont celles que la validation accepte (`REPONDEURS_ETAGE`), jamais recopiées.
@@ -436,28 +477,47 @@ export const OUTILS_CAMPAGNES: OutilMcp[] = [
         ...CHAMPS_CIBLE_FILTRES,
         ...CHAMPS_CIBLE_IDENTIFIANTS,
       },
-      required: ['template_name', 'template_language'],
+      // Ni l'un ni l'autre n'est requis seul (B10, livraison 9c) : le modèle (template_name et template_language), ou un
+      // scenario ; l'outil refuse l'absence des deux, et les deux ensemble.
     },
     ecran: () => LISTES.campagnes,
     async executer(deps, tenantId, args, personne) {
       signataire(personne);
       const c = deps.campagnes;
-      const templateName = texteObligatoire(args, 'template_name', LONGUEUR_MAX_NOM_MODELE);
-      const templateLanguage = texteObligatoire(args, 'template_language', LONGUEUR_MAX_LANGUE);
-      const nom = args.name === undefined || args.name === null
-        ? `${templateName} (assistant)`
-        : texteObligatoire(args, 'name', LONGUEUR_MAX_NOM_CAMPAGNE);
+      // Un modèle, ou un scénario (B10, livraison 9c) : jamais les deux, comme la formule de l'assistant de la console
+      // (« Modèle seul », « Modèle et scénario ») ; `null` vaut une absence. Sans scénario, le modèle est exigé, comme avant.
+      const donne = (cle: string): boolean => args[cle] !== undefined && args[cle] !== null;
+      const scenarioRef = donne('scenario') ? texteObligatoire(args, 'scenario', 100) : null;
+      if (scenarioRef !== null && (donne('template_name') || donne('template_language'))) {
+        throw new RefusOutil('scenario, ou template_name et template_language : une campagne ouvre par le modèle de son scénario, ou par un modèle, jamais les deux', 'invalid_args');
+      }
+      const templateName = scenarioRef === null ? texteObligatoire(args, 'template_name', LONGUEUR_MAX_NOM_MODELE) : null;
+      const templateLanguage = scenarioRef === null ? texteObligatoire(args, 'template_language', LONGUEUR_MAX_LANGUE) : null;
+      // 🔴 Ce qui ne vaut pas pour une campagne de scénario : c'est le scénario qui répond (ses blocs, « Assigner à un agent »
+      // pour l'équipe), et l'assistant de la console ne pose alors aucune de ces questions (`entreeDeCreation`,
+      // `assignationProposable`, `repondeurAEnvoyer`). Refusé, jamais ignoré : Claude croirait l'avoir réglé.
+      if (scenarioRef !== null) {
+        for (const cle of ['replies_to', 'assignment', 'assignment_member_id', 'responder', 'responder_agent_id']) {
+          if (donne(cle)) {
+            throw new RefusOutil(`${cle} : sans objet pour une campagne de scénario, c’est le scénario qui répond aux réponses (ses blocs, et « Assigner à un agent » pour l’équipe), comme dans la console`, 'invalid_args');
+          }
+        }
+      }
+      const nomDonne = args.name === undefined || args.name === null ? null : texteObligatoire(args, 'name', LONGUEUR_MAX_NOM_CAMPAGNE);
       const paramMapping = validateParamMapping(args.variables ?? []);
       if (paramMapping === null) throw new RefusOutil('paramètre « variables » : une entrée par variable, positions 1..N, sources valides', 'invalid_args');
       // Le champ visé existe (lot 1 du CSM virtuel, B0d) : une faute de frappe ferait partir la campagne avec une variable
       // vide, que la console évite par sa liste déroulante. Les champs de base (prénom, e-mail) existent avant d'avoir servi.
-      const visees = paramMapping.flatMap((p) => (p.source.type === 'field' ? [p.source.key] : []));
-      if (visees.length > 0) {
+      // Le même contrôle juge les champs choisis dans le bloc d'ouverture d'un scénario (relecture de la 9c).
+      const champsInconnus = async (ps: NonNullable<typeof paramMapping>): Promise<string[]> => {
+        const visees = ps.flatMap((p) => (p.source.type === 'field' ? [p.source.key] : []));
+        if (visees.length === 0) return [];
         const connues = new Set([...SOCLE_FIELDS.map((s) => s.key), ...(await deps.champs.list(tenantId)).map((c) => c.key)]);
-        const inconnues = visees.filter((k) => !connues.has(k));
-        if (inconnues.length > 0) {
-          throw new RefusOutil(`paramètre « variables » : champ inconnu (${inconnues.join(', ')}) ; list_fields donne les champs de l’espace, create_field en crée un`, 'not_found');
-        }
+        return visees.filter((k) => !connues.has(k));
+      };
+      const inconnues = await champsInconnus(paramMapping);
+      if (inconnues.length > 0) {
+        throw new RefusOutil(`paramètre « variables » : champ inconnu (${inconnues.join(', ')}) ; list_fields donne les champs de l’espace, create_field en crée un`, 'not_found');
       }
       const prevueLe = dateAvecFuseau(args, 'scheduled_for') ?? null;
       if (prevueLe !== null && prevueLe.getTime() <= Date.now()) throw new RefusOutil('paramètre « scheduled_for » : la date est passée', 'invalid_args');
@@ -528,16 +588,70 @@ export const OUTILS_CAMPAGNES: OutilMcp[] = [
       }
 
       const numeros = await c.route.repo.listPhoneNumbers(tenantId);
+      const numeroEnMots = (id: string): string => {
+        const n = numeros.find((x) => x.id === id);
+        return `${id} = ${n?.displayPhoneNumber ?? n?.verifiedName ?? '?'}`;
+      };
       const demande = typeof args.phone_number_id === 'string' ? args.phone_number_id : undefined;
-      if (demande === undefined && numeros.length > 1) {
-        throw new RefusOutil(`cet espace a plusieurs numéros WhatsApp : précisez phone_number_id (${numeros.map((n) => `${n.id} = ${n.displayPhoneNumber ?? n.verifiedName ?? '?'}`).join(', ')})`, 'invalid_args');
+      // Un scénario n'a pas à choisir : il envoie depuis son numéro, plus bas (relecture de la 9c).
+      if (scenarioRef === null && demande === undefined && numeros.length > 1) {
+        throw new RefusOutil(`cet espace a plusieurs numéros WhatsApp : précisez phone_number_id (${numeros.map((n) => numeroEnMots(n.id)).join(', ')})`, 'invalid_args');
+      }
+
+      /**
+       * LA CAMPAGNE DE SCÉNARIO (B10, livraison 9c, décision de Julien du 2026-12-02) : chaque destinataire démarre le
+       * scénario, qui ouvre par son modèle. Un scénario du Builder de CET espace (la lecture des outils de scénario,
+       * `lireParApi`), dont la version en ligne est celle qu'une campagne lance ; jugé avant le plafond et la lecture chez Meta
+       * par la règle même de la route (`refusDOuverture`, que `preparerCampagne` rejuge plus bas) : la même phrase que la
+       * console. Une ouverture RCS est refusée comme dans l'assistant de la console (une campagne WhatsApp ; le RCS est au
+       * lot 7). Son modèle d'ouverture est celui qu'un envoi lit (`modeleDOuverture`, comme `POST /v1/sends`).
+       */
+      let scenario: { id: string; nom: string; graphe: WorkflowGraph; ouverture: NonNullable<ReturnType<typeof modeleDOuverture>>; numero: string } | null = null;
+      if (scenarioRef !== null) {
+        if (!fonctions.has('scenarios')) refusDe({ ok: false, status: STATUT_REFUS_OFFRE, body: corpsRefusFonction('scenarios') });
+        const ligne = await deps.scenariosApi.scenarios.lireParApi(tenantId, scenarioRef);
+        if (ligne === null) throw new RefusOutil('scenario : aucun scénario de cet espace sous cet identifiant ou ce code (list_scenarios)', 'not_found');
+        if ((ligne.graph.nodes?.length ?? 0) === 0) {
+          throw new RefusOutil(`scenario : « ${ligne.name} » n’a pas de version publiée, et une campagne lance la version en ligne : publiez-le d’abord (propose_go_live)`, 'conflict');
+        }
+        const refusDuScenario = refusDOuverture(ligne.graph);
+        if (refusDuScenario !== null) refusDe({ ok: false, status: 400, body: { error: refusDuScenario } });
+        if (canalDOuverture(ligne.graph) === 'rcs') {
+          throw new RefusOutil('scenario : ce scénario ouvre par un message RCS, il ne peut donc pas ouvrir une campagne WhatsApp. Choisissez-en un qui démarre par un modèle approuvé.', 'invalid_args');
+        }
+        const ouverture = modeleDOuverture(ligne.graph);
+        if (ouverture === null) throw new RefusOutil('scenario : le modèle d’ouverture de ce scénario n’a pas pu être identifié', 'invalid_args');
+        // 🔴 Le numéro d'un scénario (relecture de la 9c) : son moteur envoie depuis le plus ancien numéro de l'espace
+        // (`getTenantPhoneNumberId`, `numeroDeLEspace` de `src/socle.ts`), jamais depuis le `phone_number_id` de sa campagne.
+        // La campagne porte donc celui-là, et un autre demandé est refusé en le nommant : Claude croirait l'avoir choisi.
+        const sien = await numeroDEnvoi(c.modeles, tenantId, undefined);
+        if ('refus' in sien) refusDe(sien);
+        if (demande !== undefined && demande !== sien.phoneNumberId) {
+          throw new RefusOutil(`phone_number_id : un scénario envoie depuis le plus ancien numéro de l’espace (${numeroEnMots(sien.phoneNumberId)}), jamais depuis un autre : retirez phone_number_id, ou donnez ce numéro`, 'invalid_args');
+        }
+        scenario = { id: ligne.id, nom: ligne.name, graphe: ligne.graph, ouverture, numero: sien.phoneNumberId };
       }
 
       await plafondCouteux(deps, tenantId);
-      const modele = await modeleEnvoyable(c.modeles, tenantId, templateName, templateLanguage, paramMapping, 'modèle');
+      // Le modèle, ou celui qui ouvre le scénario, lu chez Meta comme `POST /v1/sends` le lit : sa catégorie fait celle de la
+      // campagne. Les variables d'un scénario sont celles de son modèle d'ouverture ; sans elles, les champs choisis dans son
+      // bloc d'ouverture en tiennent lieu s'ils les couvrent toutes, comme l'assistant de la console les pose (`duBloc`).
+      const modele = scenario === null
+        ? await modeleEnvoyable(c.modeles, tenantId, templateName ?? '', templateLanguage ?? '', paramMapping, 'modèle')
+        : await modeleEnvoyable(c.modeles, tenantId, scenario.ouverture.templateName, scenario.ouverture.language, paramMapping, 'modèle d’ouverture du scénario', scenario.ouverture.sources);
       if ('refus' in modele) refusDe(modele);
-      const numero = await numeroDEnvoi(c.modeles, tenantId, demande);
+      // 🔴 Les champs choisis dans le bloc d'ouverture passent le contrôle des variables données (relecture de la 9c) : un
+      // champ supprimé depuis écarterait chaque destinataire « sans la valeur d'une variable », au lieu d'être nommé.
+      if (modele.params) {
+        const duBloc = await champsInconnus(modele.params);
+        if (duBloc.length > 0) {
+          throw new RefusOutil(`scenario : champ inconnu (${duBloc.join(', ')}) choisi dans le bloc d’ouverture du scénario ; list_fields donne les champs de l’espace, create_field en crée un, ou donnez variables`, 'not_found');
+        }
+      }
+      const variables = modele.params ?? paramMapping;
+      const numero = scenario === null ? await numeroDEnvoi(c.modeles, tenantId, demande) : { phoneNumberId: scenario.numero };
       if ('refus' in numero) refusDe(numero);
+      const nom = nomDonne ?? `${scenario?.nom ?? templateName ?? ''} (assistant)`;
 
       /**
        * Qui répond aux réponses (plan du 2026-10-30) : passé tel quel à `preparerCampagne`, qui le juge par la règle de la
@@ -554,7 +668,10 @@ export const OUTILS_CAMPAGNES: OutilMcp[] = [
       // Le chemin de la console, mot pour mot : la même validation, la même résolution de cible, le même plafond.
       // La catégorie est celle du modèle chez Meta (spec, choix 4) : l'assistant ne la choisit pas.
       const prepare = await preparerCampagne({
-        phoneNumberId: numero.phoneNumberId, name: nom, category: modele.categorie, templateName, templateLanguage, paramMapping,
+        phoneNumberId: numero.phoneNumberId, name: nom, category: modele.categorie,
+        // Un scénario sous le nom de la route (`workflowId`), et alors aucun modèle : la route n'en lirait aucun.
+        ...(scenario === null ? { templateName, templateLanguage } : { workflowId: scenario.id }),
+        paramMapping: variables,
         contactTarget: cible, ratePerMinute: debit, reessayer,
         // 🔴 Les heures ouvrées et le rattrapage, le couple que l'assistant de la console écrit (`entreeDeCreation` :
         // `rattrapageHorsHoraires: !heuresOuvrees`, B10, livraison 9b), jamais un autre. Le rattrapage à toute heure
@@ -573,6 +690,16 @@ export const OUTILS_CAMPAGNES: OutilMcp[] = [
       }, tenantId, c.route);
       if (!prepare.ok) refusDe(prepare);
       const cree = await createCampaignWithRecipients({ ...prepare.input, prevueLe }, c.route.repo);
+      // L'état RELU en base : celui que le oui garde, et que le clic relira.
+      const etat = await c.route.repo.etatPourConfirmation(tenantId, cree.campaignId);
+      // 🔴 Le scénario relu est celui que l'outil a jugé (relecture de la 9c) : republié entre sa lecture et la création, la
+      // campagne porterait les variables et la catégorie d'un autre modèle d'ouverture, que la page montrerait. Comparé sans
+      // la position des blocs (`sansDisposition`, la règle de la garde du clic) ; le brouillon est retiré, l'ancien reste.
+      if (scenario !== null && (etat === null || etat.workflowId !== scenario.id || etat.scenario === null
+        || canonique(etat.scenario.graphe) !== canonique(sansDisposition(scenario.graphe)))) {
+        await c.route.repo.deleteDraftCampaign(cree.campaignId, tenantId);
+        throw new RefusOutil(`scenario : « ${scenario.nom} » a changé pendant la préparation (republié, modifié ou supprimé) : rien n’a été créé, préparez à nouveau`, 'conflict');
+      }
       const ecartes = (motif: string): number => cree.skipped.filter((s) => s.reason === motif).length;
       const vises = prepare.input.contactIds?.length ?? 0;
       // Bloqués, supprimés, sans numéro, doublons : écartés à la création sans motif propre (constat 4).
@@ -588,8 +715,6 @@ export const OUTILS_CAMPAGNES: OutilMcp[] = [
       // L'ancien brouillon part APRÈS que le nouveau existe : un échec laisse deux brouillons, jamais zéro.
       const remplacement = remplace === null ? undefined : { campaign_id: remplace, deleted: await c.route.repo.deleteDraftCampaign(remplace, tenantId) };
 
-      // L'état RELU en base : celui que le oui garde, et que le clic relira.
-      const etat = await c.route.repo.etatPourConfirmation(tenantId, cree.campaignId);
       // La confirmation n'est plus un code qu'on recopie : elle reste la MARQUE d'un brouillon de l'assistant, que seul
       // `replaces` peut remplacer (0245).
       const pose = etat === null ? null : await c.confirmations.poser(tenantId, cree.campaignId, empreinteEtat(etat));
@@ -606,25 +731,28 @@ export const OUTILS_CAMPAGNES: OutilMcp[] = [
       return {
         campaign_id: cree.campaignId,
         status: 'draft',
-        template: `${templateName} (${templateLanguage})`,
+        // Le modèle, ou celui qui ouvre le scénario ; le scénario et la version que la campagne lancerait, relus en base.
+        template: scenario === null ? `${templateName} (${templateLanguage})` : `${scenario.ouverture.templateName} (${scenario.ouverture.language})`,
+        ...scenarioRelu(etat),
         category: modele.categorie,
         scheduled_for: prevueLe === null ? null : { iso: prevueLe.toISOString(), paris: dateDeParis(prevueLe) },
         targeted: prepare.input.contactIds?.length ?? 0,
         will_send: partiront,
         excluded: { not_opted_in: ecartes('not_opted_in'), missing_variable: ecartes('missing_variable'), unsubscribed: desabonnes, other: autres },
         phone_number: numeros.find((n) => n.id === numero.phoneNumberId)?.displayPhoneNumber ?? numero.phoneNumberId,
-        // Qui répondra : `null` = le répondeur de l'espace. Ce que la campagne porte, relu dans l'entrée validée.
-        responder: prepare.input.repondeur ?? null,
+        // Qui répondra : `null` = le répondeur de l'espace. Ce que la campagne porte, relu dans l'entrée validée. Une campagne de
+        // scénario n'en porte pas (B10, livraison 9c) : c'est le scénario qui répond.
+        ...(etat.scenario === null ? { responder: prepare.input.repondeur ?? null } : {}),
         ...(prepare.input.repondeurAgentId ? { responder_agent_id: prepare.input.repondeurAgentId } : {}),
-        // Le débit et le réessai que la campagne porte, relus en base : ce que la page du oui dit (B10, livraison 8d).
+        // Le débit et le réessai que la campagne porte, relus en base : ce que la page du oui dit (B10, livraison 8d). Le
+        // réessai ne touche aucun message d'un scénario (relecture de la 9c) : annoncé, il serait cru, comme le répondeur.
         rate_per_minute: etat.ratePerMinute,
-        retry_failures: etat.reessayer,
+        ...(etat.scenario === null ? { retry_failures: etat.reessayer } : {}),
         // Les heures, ce que devient une réponse (par la règle de la réponse) et sa répartition, relus en base comme la page
-        // du oui les dit (B10, livraison 9b).
+        // du oui les dit (B10, livraison 9b) ; ni l'un ni l'autre pour une campagne de scénario (9c).
         business_hours_only: etat.heuresOuvrees,
-        replies_to: devenirEffectif(etat).devenir,
-        assignment: etat.assignation,
-        ...(etat.assignation === 'personne' ? {
+        ...(etat.scenario === null ? { replies_to: devenirEffectif(etat).devenir, assignment: etat.assignation } : {}),
+        ...(etat.scenario === null && etat.assignation === 'personne' ? {
           assignment_member_id: etat.assignationUserId, assignment_member_email: etat.assignationEmail, assignment_member_name: etat.assignationNom,
         } : {}),
         ...(modelesDuMois ? { monthly_templates: { limit: modelesDuMois.max, remaining: modelesDuMois.reste, needed: modelesDuMois.demandes } } : {}),
@@ -782,7 +910,9 @@ export const OUTILS_CAMPAGNES: OutilMcp[] = [
       return {
         campaign_id: campaignId,
         status: 'paused',
-        template: { name: etat.templateName, language: etat.templateLanguage },
+        // Une campagne de scénario n'a pas de modèle : son scénario, relu en base (relecture de la 9c).
+        template: etat.scenario === null ? { name: etat.templateName, language: etat.templateLanguage } : null,
+        ...scenarioRelu(etat),
         category: etat.category,
         recipients_waiting: etat.recipientCount,
         // Un volume, jamais un montant, comme le récapitulatif de `prepare_campaign`.

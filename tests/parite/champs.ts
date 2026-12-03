@@ -110,12 +110,6 @@ const DROITS_DE_LA_CONSOLE = ['mcp:read', 'mcp:write', 'webhooks:write', 'contac
 const DROITS_DE_LA_CONSOLE_RAISON = '🔴 un accès plus large que celui d’une application (MCP, webhooks, administration des contacts, '
   + 'scénarios) : une telle clé se crée dans la console (spec offres v2), celle que crée Claude passant par la conversation';
 /**
- * Un réglage d'un modèle ou d'une campagne que l'outil ne prend pas, en attente d'une décision de produit (B10, livraison
- * 8c-4) : les décisions attendues sont listées au paragraphe « Pour 8c-4 » du plan
- * (`docs/superpowers/plans/2026-11-26-csm-lot1-i-reste-du-lot.md`).
- */
-const EN_ATTENTE = 'en attente d’une décision de produit (paragraphe « Pour 8c-4 » du plan 2026-11-26-csm-lot1-i-reste-du-lot)';
-/**
  * Un modèle de la console, comparé au format de Meta que `create_template` et `update_template` annoncent (B10, livraison
  * 9a, décision de Julien du 2026-12-02) : chaque champ à sa place dans le corps de Meta, composant par composant (la
  * mise à plat par formes de l'entrée des outils, `components[]<BODY>`), la durée de validité comprise. Les boutons se
@@ -523,21 +517,22 @@ export const CHAMPS: Readonly<Record<string, Corps>> = {
   // réessai des échecs, décidés le 2026-12-02 (B10, livraison 8d) : rate_per_minute et retry_failures, aux défauts de la
   // console (60 par minute, réessai coché), que la page du oui montre. Les heures ouvrées, les réponses à l'équipe et leur
   // répartition, décidées le même jour (B10, livraison 9b) : business_hours_only, replies_to, assignment et
-  // assignment_member_id, sous les valeurs de la route, que la page du oui montre aussi.
+  // assignment_member_id, sous les valeurs de la route, que la page du oui montre aussi. La campagne de scénario, décidée
+  // le même soir (B10, livraison 9c) : scenario, un scénario du Builder (son identifiant ou son code, résolu dans l'espace),
+  // dont la page du oui dit la version, l'ouverture et chaque envoi du parcours.
   'POST /campaigns': {
     schema: corpsCampagne,
     noms: {
       paramMapping: 'variables', 'paramMapping[]': 'variables[]', repondeur: 'responder', repondeurAgentId: 'responder_agent_id', contactTarget: '',
       ratePerMinute: 'rate_per_minute', reessayer: 'retry_failures',
       businessHoursOnly: 'business_hours_only', devenir: 'replies_to', assignation: 'assignment', assignationUserId: 'assignment_member_id',
+      workflowId: 'scenario',
     },
     absents: {
       category: 'la catégorie est celle du modèle chez Meta (spec de prepare_campaign, choix 4) : l’outil la lit, il ne la choisit pas',
       channel: RCS_LOT_7,
       rcsAgentId: RCS_LOT_7,
       rcsMessage: RCS_LOT_7,
-      workflowId: 'une campagne qui démarre un scénario pour chaque destinataire (send_scenario_to_contact le fait pour une '
-        + `personne, au oui) : ${EN_ATTENTE}`,
       webhookId: 'une campagne au fil de l’eau, que les arrivées d’un webhook entrant alimentent : elle reste à la console, décision de '
         + 'Julien du 2026-12-02 (B10, livraison 9b) : rare, et longue à dire sur une page de oui (une campagne sans fin, qui écrit à '
         + 'chaque contact qui arrive)',

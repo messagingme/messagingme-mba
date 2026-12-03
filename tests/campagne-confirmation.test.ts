@@ -14,7 +14,14 @@ const ETAT: EtatConfirme = {
   ratePerMinute: 60, reessayer: true,
   heuresOuvrees: true, rattrapageHorsHoraires: false, devenir: 'inbox', assignation: 'personne',
   assignationUserId: '99999999-9999-4999-8999-999999999999', assignationEmail: 'julien@exemple.test', assignationNom: 'Julien',
-  repondeur: null, repondeurAgentId: null, repondeurAgentNom: null,
+  repondeur: null, repondeurAgentId: null, repondeurAgentNom: null, workflowId: null, scenario: null,
+};
+
+/** Le scénario d'une campagne de scénario (B10, livraison 9c), tel que la base le relit. */
+const SCENARIO = '77777777-0000-4000-8000-000000000001';
+const DE_SCENARIO: NonNullable<EtatConfirme['scenario']> = {
+  nom: 'Relance', version: 3, publieeLe: '2026-12-01T09:00:00.000Z',
+  graphe: { nodes: [{ id: 't1', type: 'template', position: { x: 0, y: 0 }, data: { templateName: 'relance', language: 'fr' } }], edges: [] },
 };
 
 describe('empreinteEtat', () => {
@@ -35,8 +42,20 @@ describe('empreinteEtat', () => {
       { repondeurAgentId: '77777777-7777-4777-8777-777777777777' },
       // La relecture de la 9b : l'adresse de la personne, et le nom de l'agent IA désigné tant qu'il est actif.
       { assignationEmail: 'julien.m@exemple.test' }, { assignationEmail: null }, { repondeurAgentNom: 'Léa' },
+      // B10, livraison 9c : une campagne de scénario, son scénario.
+      { workflowId: SCENARIO }, { scenario: DE_SCENARIO },
     ];
     for (const v of variantes) expect(empreinteEtat({ ...ETAT, ...v }), JSON.stringify(v)).not.toBe(empreinteEtat(ETAT));
+  });
+
+  it('🔴 le scénario d’une campagne de scénario : sa version, son nom, sa date et son graphe changent l’empreinte (B10, livraison 9c)', () => {
+    const base: EtatConfirme = { ...ETAT, templateName: '', templateLanguage: '', workflowId: SCENARIO, scenario: DE_SCENARIO };
+    const variantes: Array<Partial<NonNullable<EtatConfirme['scenario']>>> = [
+      { version: 4 }, { version: null }, { nom: 'Relance 2' }, { publieeLe: '2026-12-02T09:00:00.000Z' },
+      { graphe: { nodes: [...DE_SCENARIO.graphe.nodes, { id: 'm1', type: 'quick_message', position: { x: 0, y: 0 }, data: { body: 'Merci' } }], edges: [] } },
+    ];
+    for (const v of variantes) expect(empreinteEtat({ ...base, scenario: { ...DE_SCENARIO, ...v } }), JSON.stringify(v)).not.toBe(empreinteEtat(base));
+    expect(empreinteEtat({ ...base, workflowId: null, scenario: null })).not.toBe(empreinteEtat(base));
   });
 });
 

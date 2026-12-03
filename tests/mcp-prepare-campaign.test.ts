@@ -18,6 +18,10 @@ import { DEVENIRS } from '../src/campaign/etages';
 import { ASSIGNATIONS } from '../src/http/preparation-campagne';
 import { REFUS_HEURES_SANS_OUVERTURE } from '../src/campaign/pause';
 import type { BusinessHours } from '../src/workflow/conditions';
+import { sansDisposition, type WorkflowGraph, type WorkflowNode } from '../src/workflow/graph';
+import { preparerCampagne, type PreparationCampagneDeps } from '../src/http/preparation-campagne';
+import { STATUT_REFUS_OFFRE } from '../src/offres/refus';
+import { APPEL_DECLARE, BOITE_EMAIL, MODELE_EMAIL } from './mise-en-ligne-fixtures';
 
 /**
  * `prepare_campaign` (plan « Campagnes depuis Claude », tâche 7) : la campagne complète NON lancée, par le chemin de la
@@ -56,6 +60,54 @@ const OUVERT = { closed: false, open: '09:00', close: '18:00' };
 const FERME = { closed: true, open: '', close: '' };
 const HEURES_DU_SERVEUR: BusinessHours = { '0': FERME, '1': OUVERT, '2': OUVERT, '3': OUVERT, '4': OUVERT, '5': OUVERT, '6': FERME };
 const JAMAIS_OUVERT: BusinessHours = Object.fromEntries(['0', '1', '2', '3', '4', '5', '6'].map((j) => [j, FERME])) as BusinessHours;
+
+/**
+ * Les scénarios du Builder (B10, livraison 9c) : un qui ouvre par un modèle approuvé, ceux que la règle de la route refuse
+ * (`refusDOuverture`), un qui ouvre en RCS, un jamais publié, un qui choisit ses champs dans son bloc d'ouverture, et un
+ * d'un AUTRE espace. Lus par l'identifiant ou le code, dans l'espace du jeton, comme `lireParApi`.
+ */
+const noeud = (id: string, type: WorkflowNode['type'], data: Record<string, unknown>): WorkflowNode => ({ id, type, position: { x: 40, y: 80 }, data });
+const fleche = (source: string, target: string, sourceHandle?: string) => ({ id: `${source}>${target}>${sourceHandle ?? ''}`, source, target, ...(sourceHandle ? { sourceHandle } : {}) });
+const OUVRANT = (nom: string, o: Record<string, unknown> = {}): WorkflowNode =>
+  noeud('t1', 'template', { templateName: nom, language: 'fr', templateButtons: [{ type: 'QUICK_REPLY', text: 'Oui' }], ...o });
+const SC = {
+  relance: 'c0c0c0c0-0000-4000-8000-000000000001', session: 'c0c0c0c0-0000-4000-8000-000000000002', attente: 'c0c0c0c0-0000-4000-8000-000000000003',
+  saut: 'c0c0c0c0-0000-4000-8000-000000000004', ambigu: 'c0c0c0c0-0000-4000-8000-000000000005', sansNom: 'c0c0c0c0-0000-4000-8000-000000000006',
+  rcs: 'c0c0c0c0-0000-4000-8000-000000000007', vide: 'c0c0c0c0-0000-4000-8000-000000000008', champs: 'c0c0c0c0-0000-4000-8000-000000000009',
+  ailleurs: 'c0c0c0c0-0000-4000-8000-00000000000a', ville: 'c0c0c0c0-0000-4000-8000-00000000000b',
+} as const;
+interface LigneScenario { id: string; tenantId: string; code: string; name: string; graph: WorkflowGraph }
+const RELANCE: WorkflowGraph = {
+  nodes: [
+    OUVRANT('relance_panier'), noeud('m1', 'quick_message', { body: 'Merci, à bientôt !' }), noeud('t2', 'template', { templateName: 'suivi_commande', language: 'fr' }),
+    noeud('h1', 'http', { requestId: APPEL_DECLARE }),
+    noeud('e1', 'email', { emailAccountId: BOITE_EMAIL, templateId: MODELE_EMAIL, to: { kind: 'field', field: 'email' } }), noeud('i1', 'inbox', {}),
+  ],
+  edges: [fleche('t1', 'm1', 'btn:0'), fleche('m1', 't2'), fleche('t2', 'h1'), fleche('h1', 'e1'), fleche('e1', 'i1')],
+};
+const SCENARIOS: LigneScenario[] = [
+  { id: SC.relance, tenantId: T, code: 'scn_t_relance', name: 'Relance panier', graph: RELANCE },
+  { id: SC.session, tenantId: T, code: 'scn_t_session', name: 'Bonjour', graph: { nodes: [noeud('m1', 'quick_message', { body: 'Bonjour' }), OUVRANT('x')], edges: [fleche('m1', 't1')] } },
+  { id: SC.attente, tenantId: T, code: 'scn_t_attente', name: 'Plus tard', graph: { nodes: [noeud('w', 'wait', { delay: 2, unit: 'hours' }), OUVRANT('x')], edges: [fleche('w', 't1')] } },
+  { id: SC.saut, tenantId: T, code: 'scn_t_saut', name: 'Saut', graph: { nodes: [noeud('a', 'aller_a', { cible: 'nod_t_ailleurs_01' })], edges: [] } },
+  {
+    id: SC.ambigu, tenantId: T, code: 'scn_t_ambigu', name: 'Deux portes',
+    graph: {
+      nodes: [noeud('c', 'condition', { match: 'all', clauses: [] }), noeud('ta', 'template', { templateName: 'a', language: 'fr' }), noeud('tb', 'template', { templateName: 'b', language: 'fr' })],
+      edges: [fleche('c', 'ta', 'true'), fleche('c', 'tb', 'false')],
+    },
+  },
+  { id: SC.sansNom, tenantId: T, code: 'scn_t_sansnom', name: 'À finir', graph: { nodes: [noeud('t1', 'template', { templateName: '', language: 'fr' })], edges: [] } },
+  { id: SC.rcs, tenantId: T, code: 'scn_t_rcs', name: 'RCS', graph: { nodes: [noeud('r', 'rcs_message', { text: 'Bonjour en RCS' })], edges: [] } },
+  { id: SC.vide, tenantId: T, code: 'scn_t_vide', name: 'Brouillon seul', graph: { nodes: [], edges: [] } },
+  { id: SC.champs, tenantId: T, code: 'scn_t_champs', name: 'Bienvenue', graph: { nodes: [OUVRANT('bienvenue', { variables: [{ position: 1, source: { type: 'attribute', key: 'name' } }] })], edges: [] } },
+  { id: SC.ailleurs, tenantId: AUTRE, code: 'scn_a_relance', name: 'Relance ailleurs', graph: RELANCE },
+  // Un champ de l'espace choisi dans le bloc d'ouverture (relecture de la 9c).
+  {
+    id: SC.ville, tenantId: T, code: 'scn_t_ville', name: 'Par ville',
+    graph: { nodes: [OUVRANT('par_ville', { variables: [{ position: 1, source: { type: 'field', key: 'ville' } }] })], edges: [] },
+  },
+];
 
 const contact = (id: string, opt: 'opted_in' | 'unknown', nom: string): BuildContact =>
   ({ id, phone_e164: `+3360000${id.slice(-4)}`, profile_name: nom, optInStatus: opt, fields: {} } as unknown as BuildContact);
@@ -110,6 +162,13 @@ function deps(o: {
         repondeur: input.devenir === 'mba' ? input.repondeur ?? null : null,
         repondeurAgentId: input.devenir === 'mba' && input.repondeur === 'agent' ? input.repondeurAgentId ?? null : null,
         repondeurAgentNom: null,
+        // Le scénario d'une campagne de scénario (B10, livraison 9c), comme la base le relit : la ligne de l'espace, son graphe
+        // publié sans disposition, sa dernière version.
+        workflowId: input.workflowId ?? null,
+        scenario: (() => {
+          const s = input.workflowId === undefined ? undefined : SCENARIOS.find((x) => x.id === input.workflowId && x.tenantId === input.tenantId);
+          return s === undefined ? null : { nom: s.name, version: 3, publieeLe: '2026-12-01T09:00:00.000Z', graphe: sansDisposition(s.graph) };
+        })(),
       });
       return { campaignId: NEUF, recipientCount: recipients.length };
     },
@@ -135,6 +194,16 @@ function deps(o: {
       reglages: { get: async (t: string) => { lus.push(`heures ${t}`); return { agentTransfertMode: null, timezone: 'Europe/Paris', businessHours: o.horaires ?? HEURES_DU_SERVEUR }; } },
     },
     contacts: { contactIdsForTarget: async (_t: string, cible: BulkTarget) => ('ids' in cible ? cible.ids : []) },
+    // Les scénarios du Builder, par l'identifiant ou le code, dans l'espace demandé (`PgWorkflowStore.lireParApi`, B10, 9c).
+    scenariosApi: {
+      scenarios: {
+        lireParApi: async (t: string, ref: string) => {
+          lus.push(`scenario ${t}`);
+          const s = SCENARIOS.find((x) => x.tenantId === t && (x.id === ref || x.code === ref));
+          return s ? { ...s, rayon: 'general', origine: 'api', draftGraph: null, createdAt: '', updatedAt: '' } : null;
+        },
+      },
+    },
     campagnes: {
       route: {
         repo,
@@ -146,7 +215,8 @@ function deps(o: {
         rcs: { belongsToTenant: async () => false },
         emailTemplateBelongsToTenant: async () => false,
         webhookUsableByTenant: async () => false,
-        getWorkflowGraph: async () => null,
+        // Le graphe PUBLIÉ du scénario, scopé à l'espace, comme la route le lit (`getById(...).graph`).
+        getWorkflowGraph: async (id: string, t: string) => SCENARIOS.find((s) => s.id === id && s.tenantId === t)?.graph ?? null,
         offres: { offreDe: async () => ({ droits: { fonctions: DROITS.pro.fonctions } }) },
       },
       modeles: {
@@ -429,7 +499,8 @@ describe('prepare_campaign : qui répond quand un contact répond', () => {
     expect(p.responder?.description).toMatch(/set_default_responder/);
     expect(p.responder?.description).toMatch(/ACTIVE AI agent/);
     expect(p.responder_agent_id?.format).toBe('uuid');
-    expect(outil.entree.required).toEqual(['template_name', 'template_language']);
+    // Le modèle, ou un scénario (B10, livraison 9c) : ni l'un ni l'autre n'est requis seul, l'outil refuse l'absence des deux.
+    expect(outil.entree.required).toBeUndefined();
   });
 });
 
@@ -509,7 +580,8 @@ describe('prepare_campaign : le débit et le réessai des échecs de la console'
     expect(p.retry_failures?.description).toMatch(/a send to an undeliverable number is tried once more, and the number is marked unreachable if it fails again\. Omitted: true/);
     expect(p.retry_failures?.description).not.toMatch(/limit of Meta/);
     expect(outil.description).toMatch(/60 messages per minute at most and retries the sends that fail/);
-    expect(outil.entree.required).toEqual(['template_name', 'template_language']);
+    // Le modèle, ou un scénario (B10, livraison 9c) : ni l'un ni l'autre n'est requis seul, l'outil refuse l'absence des deux.
+    expect(outil.entree.required).toBeUndefined();
   });
 
   it('🔴 le rattrapage de ses échecs à toute heure, comme la console heures ouvrées décochées : la préparation le reçoit (relecture de la 8d)', async () => {
@@ -689,6 +761,232 @@ describe('prepare_campaign : les heures ouvrées, les réponses à l’équipe e
     expect(p.assignment_member_id?.description).toMatch(/list_members/);
     expect(outil.description).toMatch(/business_hours_only/);
     expect(outil.description).toMatch(/replies_to "inbox" gives them to the team, shared by assignment/);
-    expect(outil.entree.required).toEqual(['template_name', 'template_language']);
+    // Le modèle, ou un scénario (B10, livraison 9c) : ni l'un ni l'autre n'est requis seul, l'outil refuse l'absence des deux.
+    expect(outil.entree.required).toBeUndefined();
+  });
+});
+
+/**
+ * LA CAMPAGNE DE SCÉNARIO DEPUIS CLAUDE (B10, livraison 9c, décision de Julien du 2026-12-02) : `prepare_campaign` prend un
+ * scénario (`workflowId` côté route), comme l'assistant de la console ; chaque destinataire démarre le scénario, qui ouvre par
+ * son modèle. Les mêmes refus que la console, par la même règle (`refusDOuverture`) ; les variables de son modèle
+ * d'ouverture, comme pour une campagne de modèle ; les réglages des 8d et 9b qui valent pour un scénario, et le refus de
+ * ceux qui n'y valent pas (le scénario répond lui-même) ; la page du oui dit tout ce que le scénario enverra.
+ */
+describe('prepare_campaign : la campagne de scénario (B10, livraison 9c)', () => {
+  const CIBLE = { tags: ['retard'] };
+  /** Les lectures du modèle chez Meta, comptées. */
+  const meta = (d: DepsMcp): string[] => {
+    const lues: string[] = [];
+    const m = d.campagnes.modeles as unknown as { lireModele: (t: string, n: string, l: string) => Promise<LectureModele> };
+    const lire = m.lireModele;
+    m.lireModele = async (t, n, l) => { lues.push(`${n} (${l})`); return lire(t, n, l); };
+    return lues;
+  };
+
+  it('🔴 un scénario au lieu du modèle : la campagne le démarre, sous le nom de la route, et ouvre par son modèle lu chez Meta', async () => {
+    for (const ref of [SC.relance, 'scn_t_relance']) {
+      const { d, crees, trace, lus } = deps({ modele: { statut: 'approuve', categorie: 'marketing', variables: 1 } });
+      const lues = meta(d);
+      const r = (await outil.executer(d, T, { ...CIBLE, scenario: ref, variables: VARIABLES }, PERSONNE)) as Record<string, unknown>;
+      // Le scénario sous `workflowId`, aucun modèle (la route n'en lit aucun), la catégorie de son modèle d'ouverture chez Meta.
+      expect(crees[0], ref).toMatchObject({ workflowId: SC.relance, templateName: '', templateLanguage: '', category: 'marketing', paramMapping: VARIABLES, name: 'Relance panier (assistant)' });
+      expect(lues, ref).toEqual(['relance_panier (fr)']);
+      expect(lus, ref).toEqual([`scenario ${T}`]);
+      expect(trace, ref).toEqual(['plafond', 'creation', 'code']);
+      // Le récapitulatif : le modèle qui ouvre, le scénario et sa version relus en base ; rien de ce qui ne vaut pas pour lui.
+      expect(r, ref).toMatchObject({
+        template: 'relance_panier (fr)', category: 'marketing', scenario: { id: SC.relance, name: 'Relance panier', version: 3, published_at: '2026-12-01T09:00:00.000Z' },
+      });
+      for (const cle of ['responder', 'replies_to', 'assignment', 'assignment_member_id', 'retry_failures']) expect(r, `${ref} ${cle}`).not.toHaveProperty(cle);
+    }
+  });
+
+  it('🔴 les refus de la console, par la même règle : la phrase de la route, avant le plafond et Meta, rien n’est créé', async () => {
+    // Les phrases de la console, qu'un refus de la route rend tel quel.
+    const PHRASES: Record<string, RegExp> = {
+      [SC.session]: /ouvre par un message rapide, une question ou un formulaire/, [SC.attente]: /attend avant son premier envoi/,
+      [SC.saut]: /saute vers un autre scénario/, [SC.ambigu]: /plusieurs templates différents/, [SC.sansNom]: /n'est pas encore choisi/,
+    };
+    for (const id of [SC.session, SC.attente, SC.saut, SC.ambigu, SC.sansNom]) {
+      const { d, crees, trace } = deps();
+      const lues = meta(d);
+      // La route de la console, sur le même scénario : 400, et sa phrase.
+      const route = await preparerCampagne(
+        { category: 'utility', phoneNumberId: 'pn-1', name: 'console', workflowId: id, contactIds: [C1] }, T, d.campagnes.route as unknown as PreparationCampagneDeps,
+      );
+      expect(route.ok ? null : route.status, id).toBe(400);
+      const phrase = route.ok ? '' : (route.body as { error: string }).error;
+      expect(phrase, id).toMatch(PHRASES[id]!);
+      await expect(outil.executer(d, T, { ...CIBLE, scenario: id }, PERSONNE), id).rejects.toMatchObject({ code: 'invalid_args', message: phrase });
+      expect([crees, trace, lues], id).toEqual([[], [], []]);
+    }
+  });
+
+  it('🔴 un scénario qui ouvre en RCS, jamais publié, d’un autre espace ou inconnu : refusé avant le plafond, rien n’est créé', async () => {
+    const cas: Array<[string, string, RegExp]> = [
+      [SC.rcs, 'invalid_args', /ouvre par un message RCS/], [SC.vide, 'conflict', /pas de version publiée.*propose_go_live/],
+      [SC.ailleurs, 'not_found', /list_scenarios/], ['scn_a_relance', 'not_found', /list_scenarios/], ['c0c0c0c0-0000-4000-8000-0000000000ff', 'not_found', /list_scenarios/],
+    ];
+    for (const [ref, code, phrase] of cas) {
+      const { d, crees, trace, lus } = deps();
+      const lues = meta(d);
+      await expect(outil.executer(d, T, { ...CIBLE, scenario: ref }, PERSONNE), ref).rejects.toMatchObject({ code, message: expect.stringMatching(phrase) });
+      // Lu dans l'espace du JETON, jamais dans celui du scénario.
+      expect([crees, trace, lues, lus], ref).toEqual([[], [], [], [`scenario ${T}`]]);
+    }
+  });
+
+  it('🔴 hors de l’offre des scénarios : refusé avec le lien de l’offre, avant toute lecture du scénario', async () => {
+    const { d, crees, lus } = deps();
+    (d as unknown as { offres: unknown }).offres = { offreDe: async () => ({ droits: { fonctions: new Set(['console']) } }) };
+    await expect(outil.executer(d, T, { ...CIBLE, scenario: SC.relance }, PERSONNE)).rejects.toMatchObject({ code: 'plan_required', precisions: { action: expect.stringContaining('/offre') } });
+    expect([crees, lus]).toEqual([[], []]);
+    // La même phrase que la route, au même statut.
+    const route = await preparerCampagne({ category: 'utility', phoneNumberId: 'pn-1', name: 'x', workflowId: SC.relance, contactIds: [C1] }, T, {
+      ...(d.campagnes.route as unknown as PreparationCampagneDeps), offres: { offreDe: async () => ({ droits: { fonctions: new Set(['console']) } }) },
+    } as unknown as PreparationCampagneDeps);
+    expect(route.ok ? null : route.status).toBe(STATUT_REFUS_OFFRE);
+  });
+
+  it('🔴 un scénario ET un modèle, ou un réglage de la réponse : refusés avant toute lecture, rien n’est créé', async () => {
+    for (const args of [
+      { template_name: 'promo' }, { template_language: 'fr' }, { template_name: 'promo', template_language: 'fr' },
+      { replies_to: 'inbox' }, { replies_to: 'mba' }, { assignment: 'tour_de_role' }, { assignment_member_id: JULIEN },
+      { responder: 'mba' }, { responder: 'agent', responder_agent_id: '66666666-6666-4666-8666-666666666666' }, { responder_agent_id: '66666666-6666-4666-8666-666666666666' },
+    ]) {
+      const { d, crees, trace, lus } = deps();
+      await expect(outil.executer(d, T, { ...CIBLE, scenario: SC.relance, ...args }, PERSONNE), JSON.stringify(args)).rejects.toMatchObject({ code: 'invalid_args' });
+      expect([crees, trace, lus], JSON.stringify(args)).toEqual([[], [], []]);
+    }
+    // `null` vaut une absence ; sans scénario ni modèle, le modèle est exigé comme avant.
+    const nuls = deps();
+    await outil.executer(nuls.d, T, { ...CIBLE, scenario: SC.relance, variables: VARIABLES, template_name: null, replies_to: null, responder: null }, PERSONNE);
+    expect(nuls.crees[0]).toMatchObject({ workflowId: SC.relance });
+    await expect(outil.executer(deps().d, T, CIBLE, PERSONNE)).rejects.toThrow(/template_name/);
+  });
+
+  it('les variables de son modèle d’ouverture : données, elles priment ; omises, les champs de son bloc d’ouverture, s’ils les couvrent', async () => {
+    const bloc = deps();
+    await outil.executer(bloc.d, T, { ...CIBLE, scenario: SC.champs }, PERSONNE);
+    expect(bloc.crees[0]!.paramMapping).toEqual([{ position: 1, source: { type: 'attribute', key: 'name' } }]);
+    const donnees = deps();
+    const fixe = [{ position: 1, source: { type: 'literal', value: 'Bonjour' } }];
+    await outil.executer(donnees.d, T, { ...CIBLE, scenario: SC.champs, variables: fixe }, PERSONNE);
+    expect(donnees.crees[0]!.paramMapping).toEqual(fixe);
+    // Un modèle à une variable, que ni Claude ni le bloc ne remplissent : Meta refuserait chaque message.
+    const rien = deps();
+    await expect(outil.executer(rien.d, T, { ...CIBLE, scenario: SC.relance }, PERSONNE)).rejects.toThrow(/modèle d’ouverture du scénario relance_panier attend 1 variable/);
+    expect(rien.crees).toHaveLength(0);
+  });
+
+  it('🔴 les réglages des 8d et 9b qui valent pour un scénario partent comme dans la console : le débit, le réessai, les heures ouvrées', async () => {
+    const { d, crees } = deps();
+    const r = (await outil.executer(d, T, { ...CIBLE, scenario: SC.relance, variables: VARIABLES, rate_per_minute: 20, retry_failures: false, business_hours_only: true }, PERSONNE)) as Record<string, unknown>;
+    expect(crees[0]).toMatchObject({ ratePerMinute: 20, reessayer: false, businessHoursOnly: true, rattrapageHorsHoraires: false });
+    for (const cle of ['devenir', 'repondeur', 'assignation', 'assignationUserId']) expect(crees[0], cle).not.toHaveProperty(cle);
+    expect(r).toMatchObject({ rate_per_minute: 20, business_hours_only: true });
+    // 🔴 Le réessai ne touche aucun message d'un scénario : le récapitulatif ne l'annonce pas (relecture de la 9c).
+    expect(r).not.toHaveProperty('retry_failures');
+    // À leurs défauts, ceux de la console : 60 par minute, le réessai coché, à toute heure.
+    const defauts = deps();
+    await outil.executer(defauts.d, T, { ...CIBLE, scenario: SC.relance, variables: VARIABLES }, PERSONNE);
+    expect(defauts.crees[0]).toMatchObject({ ratePerMinute: 60, reessayer: true, rattrapageHorsHoraires: true });
+    expect(defauts.crees[0]).not.toHaveProperty('businessHoursOnly');
+  });
+
+  it('🔴 la page du oui dit le scénario et sa version, son ouverture et ses variables, et chaque envoi de son parcours, hors de WhatsApp compris', async () => {
+    const { d, oui } = deps();
+    const r = (await outil.executer(d, T, { ...CIBLE, scenario: SC.relance, variables: VARIABLES }, PERSONNE)) as { go_live: { go_live_id: string; bouton: string } };
+    const v = await lireVue(oui.deps, T, r.go_live.go_live_id);
+    if (!v.ok) throw new Error(v.erreur);
+    expect(v.valeur.libelle).toBe('Lancer le scénario pour 2 contacts');
+    const page = v.valeur.recapitulatif;
+    expect(page[0]).toBe('La campagne démarre le scénario « Relance panier » (sa version 3, publiée le 1 décembre 2026) pour 2 contacts, dès votre clic. Un message parti ne se rattrape pas.');
+    expect(page).toContain('Il ouvre par le modèle « relance_panier » (fr, utility), avec {{1}} = le nom du contact.');
+    expect(page).toContain('Selon chaque contact et ses réponses, son parcours peut ensuite lui envoyer : le message « Merci, à bientôt ! » ; le modèle « suivi_commande » (fr).');
+    const tout = page.join('\n');
+    expect(tout).toContain('Hors de WhatsApp, il fait partir l’appel « Chercher une commande » (GET api.boutique.fr)');
+    expect(tout).toContain('l’e-mail « Confirmation », de contact@boutique.fr à l’adresse du champ « email » du contact');
+    expect(tout).toContain('Il peut passer la conversation à l’équipe (« Assigner à un agent »).');
+    expect(tout).toContain('Quand un contact répond, le scénario lui répond tant que son parcours attend une réponse');
+  });
+
+  it('🔴 le numéro d’un scénario : le plus ancien de l’espace, celui d’où son moteur envoie ; un autre est refusé en le nommant (relecture de la 9c)', async () => {
+    const LISTE = [
+      { id: 'pn-1', displayPhoneNumber: '+33 5 25 68 02 47', verifiedName: 'Démo' }, { id: 'pn-2', displayPhoneNumber: '+33 6 11 22 33 44', verifiedName: 'Boutique' },
+    ];
+    // Plusieurs numéros, aucun demandé : pas de refus, le plus ancien (`getTenantPhoneNumberId`), que le récapitulatif nomme.
+    const sans = deps({ numerosListe: LISTE, numeros: ['pn-2', 'pn-1'] });
+    const r = (await outil.executer(sans.d, T, { ...CIBLE, scenario: SC.relance, variables: VARIABLES }, PERSONNE)) as Record<string, unknown>;
+    expect(sans.crees[0]).toMatchObject({ phoneNumberId: 'pn-2' });
+    expect(r.phone_number).toBe('+33 6 11 22 33 44');
+    // Le même, demandé : accepté.
+    const meme = deps({ numerosListe: LISTE, numeros: ['pn-2', 'pn-1'] });
+    await outil.executer(meme.d, T, { ...CIBLE, scenario: SC.relance, variables: VARIABLES, phone_number_id: 'pn-2' }, PERSONNE);
+    expect(meme.crees[0]).toMatchObject({ phoneNumberId: 'pn-2' });
+    // Un autre, de l'espace ou non : refusé avant le plafond et Meta, en nommant le numéro d'où le scénario enverrait.
+    for (const demande of ['pn-1', 'pn-inconnu']) {
+      const autre = deps({ numerosListe: LISTE, numeros: ['pn-2', 'pn-1'] });
+      const lues = meta(autre.d);
+      await expect(outil.executer(autre.d, T, { ...CIBLE, scenario: SC.relance, variables: VARIABLES, phone_number_id: demande }, PERSONNE), demande)
+        .rejects.toMatchObject({ code: 'invalid_args', message: expect.stringMatching(/plus ancien numéro de l’espace \(pn-2 = \+33 6 11 22 33 44\)/) });
+      expect([autre.crees, autre.trace, lues], demande).toEqual([[], [], []]);
+    }
+    // Une campagne de modèle, elle, choisit toujours son numéro : sans phone_number_id, refusée avec la liste.
+    await expect(outil.executer(deps({ numerosListe: LISTE }).d, T, BASE, PERSONNE)).rejects.toThrow(/plusieurs numéros WhatsApp/);
+  });
+
+  it('🔴 le scénario republié pendant la préparation : le brouillon neuf est retiré, l’ancien reste, aucun oui (relecture de la 9c)', async () => {
+    const { d, crees, supprimes, poses } = deps({ ancien: { tenant: T, confirme: true, status: 'draft' } });
+    const repo = d.campagnes.route.repo as unknown as { etatPourConfirmation: (t: string, id: string) => Promise<EtatConfirme | null> };
+    const lire = repo.etatPourConfirmation;
+    // Entre la lecture de l'outil et la création, un bloc de plus en ligne : la base relit ce graphe-là.
+    const encore: WorkflowNode = { id: 'm9', type: 'quick_message', position: { x: 0, y: 0 }, data: { body: 'Encore' } };
+    repo.etatPourConfirmation = async (t, id) => {
+      const e = await lire(t, id);
+      return e?.scenario && id === NEUF ? { ...e, scenario: { ...e.scenario, graphe: { ...e.scenario.graphe, nodes: [...e.scenario.graphe.nodes, encore] } } } : e;
+    };
+    await expect(outil.executer(d, T, { ...CIBLE, scenario: SC.relance, variables: VARIABLES, replaces: ANCIEN }, PERSONNE))
+      .rejects.toMatchObject({ code: 'conflict', message: expect.stringMatching(/« Relance panier » a changé pendant la préparation/) });
+    expect(crees).toHaveLength(1);
+    // Le neuf seul : l'ancien brouillon n'est jamais retiré sur ce refus (deux brouillons au pire, jamais zéro).
+    expect(supprimes).toEqual([NEUF]);
+    expect(poses).toEqual([]);
+    // Supprimé entre-temps : la colonne vidée par la clé étrangère, le même refus.
+    const vide = deps();
+    const r2 = vide.d.campagnes.route.repo as unknown as { etatPourConfirmation: (t: string, id: string) => Promise<EtatConfirme | null> };
+    const lire2 = r2.etatPourConfirmation;
+    r2.etatPourConfirmation = async (t, id) => { const e = await lire2(t, id); return e && { ...e, workflowId: null, scenario: null }; };
+    await expect(outil.executer(vide.d, T, { ...CIBLE, scenario: SC.relance, variables: VARIABLES }, PERSONNE)).rejects.toMatchObject({ code: 'conflict' });
+    expect(vide.supprimes).toEqual([NEUF]);
+  });
+
+  it('🔴 un champ du bloc d’ouverture que l’espace n’a pas : nommé dans le refus, rien n’est créé (relecture de la 9c)', async () => {
+    const { d, crees } = deps({ champs: [] });
+    await expect(outil.executer(d, T, { ...CIBLE, scenario: SC.ville }, PERSONNE))
+      .rejects.toMatchObject({ code: 'not_found', message: expect.stringMatching(/champ inconnu \(ville\) choisi dans le bloc d’ouverture du scénario/) });
+    expect(crees).toEqual([]);
+    // Le champ existe, et les fiches le portent : la campagne se prépare avec les champs de son bloc.
+    const ok = deps({ champs: ['ville'] });
+    (ok.d.campagnes.route.repo as unknown as { listContactsForBuildByIds: (t: string, ids: string[]) => Promise<BuildContact[]> }).listContactsForBuildByIds = async (_t, ids) =>
+      [contact(C1, 'opted_in', 'Léa'), contact(C2, 'unknown', 'Hugo')].map((c) => ({ ...c, fields: { ville: 'Lyon' } })).filter((c) => ids.includes(c.id));
+    await outil.executer(ok.d, T, { ...CIBLE, scenario: SC.ville }, PERSONNE);
+    expect(ok.crees[0]!.paramMapping).toEqual([{ position: 1, source: { type: 'field', key: 'ville' } }]);
+  });
+
+  it('le schéma annonce le scénario, sous les bornes des outils de scénario, et ni le modèle ni le scénario n’est requis seul', () => {
+    const p = outil.entree.properties;
+    expect(p.scenario).toMatchObject({ type: 'string', minLength: 1, maxLength: 100 });
+    expect(p.scenario?.description).toMatch(/PUBLISHED version, read at each start and at each next step/);
+    expect(p.template_name?.description).toMatch(/Required without scenario, refused with it/);
+    expect(p.variables?.description).toMatch(/fields chosen in its opening block/);
+    expect(p.retry_failures?.description).toMatch(/reaches none of the scenario's messages/);
+    // Les heures ouvrées et le numéro d'un scénario (relecture de la 9c).
+    expect(p.business_hours_only?.description).toMatch(/With scenario, only the starts wait for the opening hours: the next steps of the scenario leave at their own time, unless a Wait block is set to the opening hours/);
+    expect(p.phone_number_id?.description).toMatch(/With scenario, the campaign sends from the workspace's oldest number, the one its scenario sends from/);
+    expect(outil.description).toMatch(/Or a scenario campaign/);
+    expect(outil.description).toMatch(/summary leaves out the retry, which reaches none of its messages; it sends from the workspace's oldest number/);
+    expect(outil.entree.required).toBeUndefined();
   });
 });

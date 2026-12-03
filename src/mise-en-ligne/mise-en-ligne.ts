@@ -121,7 +121,9 @@ async function relever(deps: DepsMisesEnLigne, tenant: string, demandes: readonl
   if (envoi !== undefined) {
     if (demandes.length !== 1) return refus(400, 'un envoi est seul dans sa mise en ligne');
     const offre = await deps.repondeur.offres.offreDe(tenant);
-    const r = await releverEnvoi(deps.envois, tenant, offre.droits.fonctions, envoi, deps.maintenant());
+    // Ce que le scénario d'une campagne fait partir hors de WhatsApp (B10, livraison 9c) : nommé par les MÊMES dépôts que
+    // la page d'une publication (`tiers`).
+    const r = await releverEnvoi(deps.envois, tenant, offre.droits.fonctions, envoi, deps.maintenant(), deps.tiers);
     return r.ok ? { ok: true, valeur: { gardees: [r.valeur], contexte: [] } } : r;
   }
   // L'offre, pour TOUTE action (publier, restaurer, répondeur : la fonction des scénarios, comme « Publier » de la

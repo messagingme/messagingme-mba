@@ -2,6 +2,7 @@ import { randomInt } from 'node:crypto';
 import { sha256Hex } from '../lib/signature';
 import type { CampaignCategory } from './types';
 import type { TemplateParam } from '../crm/template';
+import type { WorkflowGraph } from '../workflow/graph';
 
 /**
  * LA MARQUE D'UNE CAMPAGNE PRÉPARÉE PAR L'ASSISTANT (spec « Campagnes depuis Claude »). Le code que Claude recopiait a
@@ -68,6 +69,33 @@ export interface EtatConfirme {
    * l'équipe recevrait la conversation (relecture de la 9b).
    */
   repondeurAgentNom: string | null;
+  /**
+   * Le scénario que la campagne démarre pour chaque destinataire (B10, livraison 9c) : `campaigns.workflow_id`, la colonne
+   * que lit le moteur ; `null` pour une campagne de modèle. Un scénario supprimé depuis la vide (`on delete set null`).
+   */
+  workflowId: string | null;
+  /** Ce scénario tel que le moteur le lancera ; `null` sans scénario. */
+  scenario: ScenarioDeCampagne | null;
+}
+
+/**
+ * Le scénario d'une campagne, lu comme le moteur le lit au départ de CHAQUE parcours, puis à chacune de ses étapes
+ * (`lancements.lancer` puis `grapheDuRun` : la ligne de l'espace par `getById`, hors scénario système, son graphe PUBLIÉ, que
+ * rien ne fige pour une campagne) : la page du oui le dit, et le clic le relit (B10, livraison 9c).
+ */
+export interface ScenarioDeCampagne {
+  nom: string;
+  /**
+   * La version en ligne et sa date (`workflow_versions`, la dernière : le déclencheur de 0315 en pose une à chaque écriture
+   * qui change ce qui joue) ; `null` sans version (un graphe vide, jamais publié).
+   */
+  version: number | null;
+  publieeLe: string | null;
+  /**
+   * Le graphe publié, ses blocs sans leur position (`position` à zéro) : déplacer un bloc ne change pas ce qui part, et ne
+   * rend pas le clic caduc ; tout autre changement de ce qui joue, si.
+   */
+  graphe: WorkflowGraph;
 }
 
 /**

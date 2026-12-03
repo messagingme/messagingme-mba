@@ -230,7 +230,8 @@ const RECETTE: Record<'nom' | 'entree', ProprieteEntree> = {
   entree: { type: 'object', description: `The first step of the scenario. ${FORME_ETAPE}` },
 };
 
-const SCENARIO: ProprieteEntree = {
+/** Un scénario du Builder désigné par son identifiant ou son code ; repris par `prepare_campaign` (B10, livraison 9c). */
+export const SCENARIO: ProprieteEntree = {
   type: 'string', minLength: 1, maxLength: 100,
   description: 'The scenario id, or its scn_ code (create_scenario, get_scenario, list_scenarios).',
 };
