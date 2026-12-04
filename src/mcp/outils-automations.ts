@@ -76,6 +76,9 @@ const CLES_DE_CONFIG: Readonly<Record<(typeof TYPES_CREABLES_ICI)[number], reado
   ctwa_ad: ['adId'],
   risque_eleve: [],
   agent_action: ['actionId'],
+  calendly_rdv_pris: [],
+  calendly_rdv_annule: [],
+  calendly_rdv_deplace: [],
 };
 const CLES_DE_FILTRE = ['cle', 'op', 'valeur'];
 

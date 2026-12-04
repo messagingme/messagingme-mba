@@ -114,6 +114,7 @@ export const HORS_ESPACE: Readonly<Record<string, HorsEspace>> = {
   'POST /webhooks/stripe': tiers('les webhooks de paiement de Stripe, signés'),
   'POST /webhooks/resend': tiers('les retours d’envoi des e-mails, de Resend, signés'),
   'POST /shopify/webhooks': tiers('les webhooks de Shopify, signés'),
+  'POST /calendly/webhooks/:compteId': tiers('les webhooks de Calendly, signés par la clé de l’abonnement du compte'),
   'POST /hubspot/deal-stage': HUBSPOT,
   'POST /hubspot/conversation/a-traiter': HUBSPOT,
   'POST /hubspot/conversation/fil': HUBSPOT,

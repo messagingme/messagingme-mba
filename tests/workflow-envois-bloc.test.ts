@@ -74,6 +74,7 @@ function monter(over: Partial<DepsEnvoisDeBloc> = {}) {
     varsDuContact: vi.fn(async () => ({})),
     inboxStore: { recordOutboundByWaId: vi.fn(async (...a: unknown[]) => { journal.push(a); }) },
     ecranDEntree: vi.fn(async () => 'FORM'),
+    marquerLienDeBouton: vi.fn(async (_t: string, _w: string, url: string) => url),
     ...over,
   };
   return { envois: creerEnvoisDeBloc(deps), deps, appels, journal };

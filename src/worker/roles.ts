@@ -115,6 +115,8 @@ export const TACHES_PAR_ROLE: Record<string, Appartenance> = {
   'abonnements-numero': 'principal',
   // La reprise des numéros fournis qui n'ont jamais servi (plan du 2026-11-18), à côté des abonnements du numéro.
   'numeros-inutilises': 'principal',
+  // L'intégration Calendly (plan 2026-12-04-integration-calendly.md) : la surveillance des abonnements et le rattrapage.
+  'calendly-surveillance': 'principal',
   // La clôture des tâches HubSpot et la relance (lot 2b de la reprise humaine, 2026-10-26).
   'hubspot-clotures': 'principal',
   // L'Inbox HubSpot : les messages des espaces branchés partent au connecteur (2026-11-06).

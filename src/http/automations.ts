@@ -209,7 +209,7 @@ function validateTriggerConfig(kind: AutomationTriggerKind, cfg: Record<string, 
     // exclues de cette liste. En créer une ici ferait une automation active que son écran ne montre pas.
     return 'un déclencheur « webhook » se configure depuis l’écran Tools > Webhooks';
   }
-  // new_contact et risque_eleve : aucune config. Un type ajouté à `AUTOMATION_TRIGGER_KINDS` sans branche arrive
+  // new_contact, risque_eleve et les trois déclencheurs Calendly : aucune config. Un type ajouté à `AUTOMATION_TRIGGER_KINDS` sans branche arrive
   // ici : se demander alors ce qu'il exige (analyse_devient l'a fait, juste au-dessus).
   return null;
 }

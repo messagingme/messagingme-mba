@@ -4,7 +4,8 @@ import { estCleFiltrable, evaluerFiltreFiche, lireFiltreFiche, type FiltreFiche 
 import type { TypeDeLancementAutomatisme } from '../workflow/lancements';
 import type { Rayon } from '../workflow/rayon';
 import {
-  AUTOMATION_TRIGGER_KINDS, OPERATEURS_CONVERSATION_ANALYSEE, OPERATEURS_DEVIENT, type AutomationTriggerKind,
+  AUTOMATION_TRIGGER_KINDS, OPERATEURS_CONVERSATION_ANALYSEE, OPERATEURS_DEVIENT, estDeclencheurCalendly, type AutomationTriggerKind,
+  type DeclencheurCalendly,
 } from '../../web/lib/partage/automations';
 
 /**
@@ -179,7 +180,9 @@ export type AutomationEvent =
   /** Le contact vient de passer en risque de désengagement élevé (balayage de nuit). */
   | { kind: 'risque_eleve'; waId: string }
   /** Un agent IA a déclenché une action (`actionId` : l'outil qui la porte) dans la conversation de ce contact. */
-  | { kind: 'agent_action'; waId: string; actionId: string };
+  | { kind: 'agent_action'; waId: string; actionId: string }
+  /** La fiche d'un contact a changé de RDV Calendly (pris, annulé, déplacé) : un seul déclencheur par changement. */
+  | { kind: 'calendly'; waId: string; declencheur: DeclencheurCalendly };
 
 /**
  * Un filtre de dernière analyse écrit dans une config (`{cle, op, valeur}`), relu par la règle des filtres de
@@ -283,6 +286,10 @@ export function matchesTrigger(a: AutomationRow, ev: AutomationEvent): boolean {
     // L'échéance a été tranchée par le balayage (fuseau, tirs précédents) : la recalculer la ferait diverger,
     // l'événement désigne donc son automation.
     return a.id === ev.automationId;
+  }
+  if (estDeclencheurCalendly(a.triggerKind)) {
+    // Aucune config : l'intégration n'émet qu'au changement de la fiche, et le déclencheur porte le changement.
+    return ev.kind === 'calendly' && ev.declencheur === a.triggerKind;
   }
   if (a.triggerKind === 'risque_eleve') {
     // Aucune config : c'est le balayage qui a constaté le passage, et il ne l'émet qu'une fois par passage.

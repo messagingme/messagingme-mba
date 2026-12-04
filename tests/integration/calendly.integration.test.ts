@@ -1,0 +1,110 @@
+import '../../src/charger-env';
+import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { Pool } from 'pg';
+import { pgSsl } from '../../src/db/ssl';
+import { PgCalendlyStore } from '../../src/calendly/store.pg';
+import { PgContactStore } from '../../src/crm/contact-store.pg';
+
+const url = process.env.DATABASE_URL ?? '';
+
+/**
+ * LE MAGASIN DE CALENDLY CONTRE UNE VRAIE BASE (tâches 3 et 4 du plan `2026-12-04-integration-calendly.md`) : un compte
+ * par cible, les branchements par espace, la fiche cherchée parmi les SEULS espaces branchés, le rangement sous le verrou
+ * d'une fiche, l'écriture des champs, et la purge RGPD qui efface les RDV d'une fiche.
+ */
+describe.skipIf(!url)('le magasin Calendly', () => {
+  let pool: Pool;
+  let magasin: PgCalendlyStore;
+  let t1: string;
+  let t2: string;
+  let fiche: string;
+  const cible = (n: string) => `https://api.calendly.com/itest-calendly/${n}`;
+  const inv = (n: string) => `https://api.calendly.com/scheduled_events/E/invitees/itest-${n}`;
+
+  beforeAll(async () => {
+    pool = new Pool({ connectionString: url, ssl: pgSsl() });
+    magasin = new PgCalendlyStore(pool);
+    t1 = (await pool.query<{ id: string }>(`insert into tenants (name) values ('itest-calendly-1') returning id`)).rows[0]!.id;
+    t2 = (await pool.query<{ id: string }>(`insert into tenants (name) values ('itest-calendly-2') returning id`)).rows[0]!.id;
+    fiche = (await pool.query<{ id: string }>(
+      `insert into contacts (tenant_id, phone_e164, fields) values ($1, '+33600000777', '{"prenom":"Lea"}') returning id`, [t1],
+    )).rows[0]!.id;
+  });
+
+  afterAll(async () => {
+    await pool.query(`delete from calendly_comptes where cible_uri like 'https://api.calendly.com/itest-calendly/%'`);
+    await pool.query('delete from tenants where id = any($1::uuid[])', [[t1, t2]]);
+    await pool.end();
+  });
+
+  it('🔴 un compte par cible : un second jeton de la même organisation retrouve le même compte', async () => {
+    const a = await magasin.trouverOuCreerCompte({ portee: 'organization', cibleUri: cible('org'), organisationUri: cible('org'), nom: 'A' });
+    const b = await magasin.trouverOuCreerCompte({ portee: 'organization', cibleUri: cible('org'), organisationUri: cible('org'), nom: 'B' });
+    expect(b.id).toBe(a.id);
+    expect(b.nom).toBe('B');
+    expect(b.abonnementEtat).toBe('aucun');
+  });
+
+  it('🔴 brancher, lire, débrancher : les espaces restants se comptent, le jeton refusé ne sert plus', async () => {
+    const c = await magasin.trouverOuCreerCompte({ portee: 'user', cibleUri: cible('u1'), organisationUri: cible('org'), nom: 'U' });
+    await magasin.brancher(t1, c.id, 'v1.jeton-1', null);
+    await magasin.brancher(t2, c.id, 'v1.jeton-2', null);
+    expect((await magasin.espacesDuCompte(c.id)).sort()).toEqual([t1, t2].sort());
+    expect((await magasin.branchementsDeLEspace(t1)).map((b) => b.compteId)).toContain(c.id);
+    expect(await magasin.compteDuWebhook(c.id)).toEqual({ cleSignatureChiffree: null, branchements: 2 });
+    expect(await magasin.marquerJetonRefuse(t1, c.id)).toBe(true);
+    expect((await magasin.jetonDuCompte(c.id))?.tenantId).toBe(t2);
+    expect(await magasin.debrancher(t1, c.id)).toEqual({ jetonChiffre: 'v1.jeton-1', restants: 1 });
+    expect(await magasin.debrancher(t1, c.id)).toBeNull();
+  });
+
+  it('🔴 la fiche ne se cherche que parmi les espaces donnés, et jamais supprimée', async () => {
+    expect(await magasin.ficheParmi([t1], fiche)).toEqual({ tenantId: t1, contactId: fiche });
+    expect(await magasin.ficheParmi([t2], fiche)).toBeNull();
+    expect(await magasin.ficheParmi([], fiche)).toBeNull();
+    expect(await magasin.ficheParmi([t1], 'pas-un-uuid')).toBeNull();
+  });
+
+  it('🔴 sous le verrou de la fiche : ranger, remplacer, écrire et retirer des champs ; rejouer ne double rien', async () => {
+    const c = await magasin.trouverOuCreerCompte({ portee: 'organization', cibleUri: cible('org-rdv'), organisationUri: cible('org-rdv'), nom: 'R' });
+    const ecrire = (n: string, actif: boolean, remplace: string | null = null) => magasin.avecFiche(t1, fiche, async (f) => {
+      await f.ranger({ inviteUri: inv(n), inviteId: n, compteId: c.id, debut: new Date('2026-12-10T09:00:00Z'), conseiller: 'Jean', typeRdv: null, actif, remplaceParUri: remplace });
+    });
+    await ecrire('A', true);
+    await ecrire('A', true);
+    await magasin.avecFiche(t1, fiche, async (f) => {
+      await f.marquerRemplace(inv('A'), inv('B'));
+      await f.ecrireChamps({ calendly_rdv_pris: 'Oui', calendly_invite: 'B' }, ['prenom_absent']);
+    });
+    const rdv = await magasin.avecFiche(t1, fiche, (f) => f.rdv());
+    expect(rdv.map((r) => [r.inviteId, r.actif, r.remplaceParUri])).toEqual([['A', false, inv('B')]]);
+    const champs = (await pool.query<{ fields: Record<string, string> }>('select fields from contacts where id = $1', [fiche])).rows[0]!.fields;
+    expect(champs).toMatchObject({ prenom: 'Lea', calendly_rdv_pris: 'Oui', calendly_invite: 'B' });
+    await magasin.avecFiche(t1, fiche, (f) => f.ecrireChamps({ calendly_rdv_pris: 'Non' }, ['calendly_invite']));
+    const apres = (await pool.query<{ fields: Record<string, string> }>('select fields from contacts where id = $1', [fiche])).rows[0]!.fields;
+    expect(apres.calendly_invite).toBeUndefined();
+    expect(apres.calendly_rdv_pris).toBe('Non');
+  });
+
+  it('🔴 un rattrapage demandé se prend une seule fois, et deux demandes gardent la date la plus ancienne', async () => {
+    const c = await magasin.trouverOuCreerCompte({ portee: 'user', cibleUri: cible('u-ratt'), organisationUri: cible('org'), nom: 'X' });
+    await magasin.demanderRattrapage(c.id, new Date('2026-11-20T00:00:00Z'));
+    await magasin.demanderRattrapage(c.id, new Date('2026-11-01T00:00:00Z'));
+    await magasin.demanderRattrapage(c.id, new Date('2026-11-25T00:00:00Z'));
+    expect(await magasin.prendreRattrapage(c.id)).toEqual(new Date('2026-11-01T00:00:00Z'));
+    expect(await magasin.prendreRattrapage(c.id)).toBeNull();
+  });
+
+  it('🔴 la purge RGPD d’une fiche efface ses RDV Calendly', async () => {
+    const c = await magasin.trouverOuCreerCompte({ portee: 'organization', cibleUri: cible('org-purge'), organisationUri: cible('org-purge'), nom: 'P' });
+    const autre = (await pool.query<{ id: string }>(
+      `insert into contacts (tenant_id, phone_e164) values ($1, '+33600000778') returning id`, [t1],
+    )).rows[0]!.id;
+    await magasin.avecFiche(t1, autre, (f) => f.ranger({
+      inviteUri: inv('P'), inviteId: 'P', compteId: c.id, debut: new Date('2026-12-10T09:00:00Z'), conseiller: null, typeRdv: null, actif: true, remplaceParUri: null,
+    }));
+    expect((await pool.query('select 1 from calendly_rdv where contact_id = $1', [autre])).rowCount).toBe(1);
+    await new PgContactStore(pool).purgeMany(t1, [autre]);
+    expect((await pool.query('select 1 from calendly_rdv where contact_id = $1', [autre])).rowCount).toBe(0);
+  });
+});

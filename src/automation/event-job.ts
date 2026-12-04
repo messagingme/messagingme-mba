@@ -1,4 +1,5 @@
 import type { AutomationEvent } from './match';
+import { estDeclencheurCalendly } from '../../web/lib/partage/automations';
 
 /**
  * File `automation-event` : le pont entre les processus. L'API peut poser un tag, mais seul le worker sait
@@ -93,6 +94,12 @@ export function parseAutomationEventJob(raw: unknown): AutomationEventJob | null
     const actionId = typeof e.actionId === 'string' ? e.actionId.trim() : '';
     if (actionId === '') return null;
     return { tenantId: j.tenantId, event: { kind: 'agent_action', waId, actionId } };
+  }
+  if (e.kind === 'calendly') {
+    // Le déclencheur est le seul discriminant, et sa liste est fermée : un autre texte ne déclenche rien.
+    const declencheur = typeof e.declencheur === 'string' ? e.declencheur.trim() : '';
+    if (!estDeclencheurCalendly(declencheur)) return null;
+    return { tenantId: j.tenantId, event: { kind: 'calendly', waId, declencheur } };
   }
   if (e.kind === 'risque_eleve') {
     // Le contact suffit : le passage a déjà été constaté (et plafonné) par le balayage qui publie.

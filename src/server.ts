@@ -12,6 +12,8 @@ import { registerCampaigns } from './http/campaigns';
 import { registerRcsMessages } from './http/rcs-messages';
 import { registerRcsChannel } from './http/rcs-channel';
 import { registerIntegrationBatch } from './http/integration-batch';
+import { registerIntegrationCalendly } from './http/integration-calendly';
+import { registerCalendlyWebhooks, type CalendlyWebhooksRouteDeps } from './http/calendly-webhooks';
 import { registerKlaviyo, type KlaviyoRouteDeps } from './http/klaviyo';
 import { registerEvenements, type EvenementsRouteDeps } from './http/evenements';
 import { registerSalesforce } from './http/salesforce';
@@ -159,6 +161,7 @@ import type { CampaignRouteDeps } from './http/campaigns';
 import type { RcsMessageRouteDeps } from './http/rcs-messages';
 import type { RcsChannelRouteDeps } from './http/rcs-channel';
 import type { IntegrationBatchRouteDeps } from './http/integration-batch';
+import type { IntegrationCalendlyRouteDeps } from './http/integration-calendly';
 import type { SalesforceRouteDeps } from './http/salesforce';
 import type { RcsCallbackRouteDeps } from './http/rcs-callback';
 import type { RcsMediaRouteDeps } from './http/rcs-media';
@@ -286,6 +289,10 @@ export interface ServerDeps {
   integrationBatch?: IntegrationBatchRouteDeps;
   /** Tools > Intégrations > Klaviyo (lot B) : la clé, l'attestation, les segments suivis. Admin, lecture comprise. */
   klaviyo?: KlaviyoRouteDeps;
+  /** Tools > Intégrations > Calendly : les comptes branchés par leur jeton. Admin, lecture comprise. */
+  integrationCalendly?: IntegrationCalendlyRouteDeps;
+  /** Les webhooks de Calendly, signés par la clé de l'abonnement de chaque compte. */
+  calendlyWebhooks?: CalendlyWebhooksRouteDeps;
   /** Développeurs > Webhooks sortants (lot 12). */
   evenements?: EvenementsRouteDeps;
   /**
@@ -858,6 +865,8 @@ export function modulesDeRoutes(
     entree('integrationBatch', 'tenant', deps.integrationBatch, (app, d, g) => registerIntegrationBatch(app, d, g.admin), toutes('crm')),
     // Klaviyo (lot B) : Pro et au-delà, la console elle-même (décision de Julien du 2026-12-04, aucune fonction neuve).
     entree('klaviyo', 'tenant', deps.klaviyo, (app, d, g) => registerKlaviyo(app, d, g.admin, g.limiteCouteuse), toutes('console')),
+    // Calendly : Pro et au-delà, la console elle-même, comme Klaviyo (décision de Julien du 2026-12-04, aucune fonction neuve).
+    entree('integrationCalendly', 'tenant', deps.integrationCalendly, (app, d, g) => registerIntegrationCalendly(app, d, g.admin, g.limiteCouteuse), toutes('console')),
     // Une LIMITE de l'offre, pas une fonction : la Base y a droit (une adresse), d'où aucun `toutes`.
     entree('evenements', 'tenant', deps.evenements, (app, d, g) => registerEvenements(app, d, g.admin, g.limiteCouteuse)),
     entree('salesforce', 'tenant', deps.salesforce, (app, d, g) => registerSalesforce(app, d, g.admin, g.limiteCouteuse), toutes('crm')),
@@ -882,6 +891,8 @@ export function modulesDeRoutes(
     entree('stripeWebhook', 'signature-service', deps.stripeWebhook, (app, d) => registerStripeWebhook(app, d)),
     // Les webhooks Shopify : autorité = le HMAC du corps brut, avec le secret de la boutique de `X-Shopify-Shop-Domain`.
     entree('shopifyWebhooks', 'signature-service', deps.shopifyWebhooks, (app, d) => registerShopifyWebhooks(app, d)),
+    // Les webhooks de Calendly : signés par la clé de l'abonnement du compte ; le traitement relit l'offre de l'espace.
+    entree('calendlyWebhooks', 'signature-service', deps.calendlyWebhooks, (app, d) => registerCalendlyWebhooks(app, d)),
     // Les webhooks des numéros portés par 360dialog : autorité = le Basic du numéro, vérifié avant toute lecture.
     entree('receiver360', 'signature-service', deps.receiver360, (app, d) => registerReceiver360(app, d)),
     // Ce que deviennent les e-mails du produit (lot 7), signé par Resend (Svix).

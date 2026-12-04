@@ -64,6 +64,12 @@ export interface LinksRouteDeps {
    * de l'autoscaler) perdrait le clic attribué que l'outil du client attend, sans aucune trace.
    */
   enVol: Pick<TravauxEnVol, 'suivre'>;
+  /**
+   * L'adresse d'une page de réservation Calendly, marquée de la fiche de celui qui clique quand l'espace a branché
+   * Calendly (`src/calendly/marque.ts`) ; toute autre adresse telle quelle. Requise : c'est le chemin des boutons de
+   * modèle (`tests/calendly-marque-chemins.test.ts`).
+   */
+  marquerLienCalendly(tenantId: string, contactId: string, url: string): Promise<string>;
 }
 
 /** Un code est 12 caractères base32 minuscules. Tout le reste est refusé sans toucher la base. */
@@ -219,6 +225,12 @@ export function registerLinks(app: FastifyInstance, deps: LinksRouteDeps): void 
     // Nos UTM, APRÈS les champs, pour un lien de modèle d'un espace qui a une boutique Shopify : Shopify les relit dans le
     // parcours de la commande, et c'est la preuve de la vente (plan 2026-10-28, tâche 6a). Jamais par-dessus ceux du marchand.
     if (lien.boutique && lien.modele) location = avecUtm(location, lien.modele);
+    // L'intégration Calendly : la fiche de celui qui clique, sur une page de réservation, si l'espace a branché Calendly.
+    // Une panne rend l'adresse telle quelle : le contact part quand même, sa réservation sera seulement ignorée.
+    if (resolution !== null) {
+      const avant = location;
+      location = await deps.marquerLienCalendly(lien.tenantId, resolution.contactId, location).catch(() => avant);
+    }
 
     // 302 et non 301 : un 301 est mis en cache par le navigateur, qui n'appellerait plus jamais notre route.
     // On perdrait tous les clics suivants de la même personne, et on ne pourrait plus changer la destination.

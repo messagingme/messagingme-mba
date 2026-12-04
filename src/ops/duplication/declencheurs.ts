@@ -80,6 +80,10 @@ export function copierDeclencheurs(duScenario: readonly AutomationRow[], deLaDes
       case 'conversation_analyzed':
       case 'analyse_devient':
       case 'risque_eleve':
+      // Sans réglage : ils suivent les RDV Calendly des fiches de l'espace où ils arrivent.
+      case 'calendly_rdv_pris':
+      case 'calendly_rdv_annule':
+      case 'calendly_rdv_deplace':
         break;
       default: {
         const jamais: never = a.triggerKind;

@@ -37,6 +37,8 @@ import type { OutboundCarouselCard } from '../meta/template-components';
 import { WorkflowExecutor } from './executor';
 import { creerLancements } from './lancements';
 import { creerEnvoisDeBloc, type TplInfo } from './envois-bloc';
+import { creerMarqueurCalendly } from '../calendly/marque';
+import { PgCalendlyStore } from '../calendly/store.pg';
 import { creerReveilCourt } from './reveil-court';
 import { buildRcsStack } from '../rcs/factory';
 import { urlRappelRcs } from '../rcs/callback';
@@ -331,9 +333,17 @@ export function buildWorkflowRuntime(deps: WorkflowRuntimeDeps) {
   // Les quatre envois WhatsApp d'un bloc (modèle, message rapide, question, formulaire) vivent dans leur module,
   // exécuté par ses tests. Il reçoit d'ici ce qui est partagé : le client de l'espace (la réponse d'un agent IA
   // l'emprunte) et le cache des templates (les campagnes et l'API le lisent).
+  // L'intégration Calendly : le bouton d'un message rapide vers une page de réservation porte la fiche du contact, quand
+  // l'espace a branché Calendly (`src/calendly/marque.ts`). Le MAGASIN entier, ses méthodes lisent `this.pool`.
+  const calendlyPourMarque = new PgCalendlyStore(pool);
+  const marqueurCalendly = creerMarqueurCalendly({
+    espaceABranchement: (tenant) => calendlyPourMarque.espaceABranchement(tenant),
+    ficheDuWaId: (tenant, waId) => contactStore.findIdByWaId(tenant, waId),
+  });
   const envois = creerEnvoisDeBloc({
     dryRun, clientWhatsApp, templateVarInfo, prepareCarouselMedia, prepareHeaderMedia, prepareFichierDuBloc, preparerDocumentDuContact,
     trackedLinks, hintStore, contactStore, varsDuContact, inboxStore, ecranDEntree,
+    marquerLienDeBouton: (tenant, waId, url) => marqueurCalendly.parWaId(tenant, waId, url),
   });
 
   // Contexte d'évaluation du contact (état CRM + fuseau/horaires du tenant). Partagé par les blocs `condition`

@@ -21,6 +21,9 @@ const EXEMPLES: AutomationEvent[] = [
   { kind: 'avant_date', waId: '1', automationId: 'a', valeur: '2026-11-18T10:00:00Z' },
   { kind: 'risque_eleve', waId: '1' },
   { kind: 'agent_action', waId: '1', actionId: 'x' },
+  { kind: 'calendly', waId: '1', declencheur: 'calendly_rdv_pris' },
+  { kind: 'calendly', waId: '1', declencheur: 'calendly_rdv_annule' },
+  { kind: 'calendly', waId: '1', declencheur: 'calendly_rdv_deplace' },
 ];
 
 describe('🔴 la fenêtre au départ, alignée sur le moteur des automations', () => {

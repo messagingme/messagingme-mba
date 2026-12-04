@@ -1936,6 +1936,9 @@ function declencheurEnMots(
         ? `un deal HubSpot qui atteint l’étape ${nomSur(cfg.stageLabel)}`
         : 'un deal HubSpot qui atteint l’étape choisie';
     case 'webhook': return 'un appel de son webhook entrant';
+    case 'calendly_rdv_pris': return 'un rendez-vous Calendly pris par un contact';
+    case 'calendly_rdv_annule': return 'le rendez-vous Calendly d’un contact annulé';
+    case 'calendly_rdv_deplace': return 'le rendez-vous Calendly d’un contact déplacé';
   }
 }
 

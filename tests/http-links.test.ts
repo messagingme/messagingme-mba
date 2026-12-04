@@ -46,6 +46,7 @@ function app(over: Partial<LiensDep & Pick<LinksRouteDeps, 'signalerClic' | 'enV
       return false;
     }),
     enVol: enVol ?? creerTravauxEnVol(),
+    marquerLienCalendly: async (_t, _c, url) => url,
   };
   return { server: buildServer({ queue: new FakeQueue(), links }), cap };
 }

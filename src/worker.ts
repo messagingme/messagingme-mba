@@ -153,6 +153,9 @@ import { lireConsommationEquipe, creerVeilleVercel } from './agent/llm/consommat
 import { fetchGet } from './lib/http-get';
 import { CLE_REFUS_GLOBAL } from './auth/plafond-global';
 import { decryptSecret, encryptSecret } from './crypto/secretbox';
+import { PgCalendlyStore } from './calendly/store.pg';
+import { fetchCalendly } from './calendly/api';
+import { surveillerComptes } from './calendly/surveillance';
 import { DryRunSender } from './campaign/dry-run-sender';
 import type { MessageSender } from './campaign/engine';
 import type { Campaign } from './campaign/types';
@@ -1800,6 +1803,35 @@ export async function demarrerWorker(): Promise<void> {
     prosAAnnoncer: () => abonnementsPro.aAnnoncer(),
     noterAnnonce: (abonnementId) => abonnementsPro.noterAnnonce(abonnementId),
   }), { immediat: true, enEchec: echecDeBalayage('abonnements-numero', 'sweeper:abonnements-numero', 'balayage des abonnements du numéro') });
+
+  /**
+   * L'intégration Calendly (plan 2026-12-04-integration-calendly.md, tâche 7) : la surveillance des abonnements et le
+   * rattrapage, toutes les 15 minutes, UNE copie à la fois (verrou du magasin). Le traitement d'un invité est celui de
+   * l'API (`src/calendly/traitement.ts`), câblé ici avec les mêmes sources. Le magasin entier : ses méthodes lisent
+   * `this.pool`.
+   */
+  const calendlyStore = new PgCalendlyStore(pool);
+  taches.programmer('calendly-surveillance', 15 * 60_000, async () => {
+    await calendlyStore.avecVerrouSurveillance(() => surveillerComptes({
+      magasin: calendlyStore,
+      http: fetchCalendly,
+      chiffrer: (clair) => encryptSecret(clair, config.ENCRYPTION_KEY),
+      dechiffrer: (chiffre) => decryptSecret(chiffre, config.ENCRYPTION_KEY),
+      baseApi: config.PUBLIC_API_URL,
+      traitement: {
+        magasin: calendlyStore,
+        consoleOuverte: async (t) => (await offres.offreDe(t)).droits.fonctions.has('console'),
+        fuseauDe: async (t) => (await settingsStore.horairesEffectifs(t)).timezone,
+        enfilerEvenement: async (tenantId, contactId, declencheur) => {
+          const waId = await contactStore.waIdOfContact(tenantId, contactId);
+          if (waId) await enfilerEvenementAutomation(queue, { tenantId, event: { kind: 'calendly', waId, declencheur } } satisfies AutomationEventJob);
+        },
+      },
+      journal: journalAppels,
+      // eslint-disable-next-line no-console
+      log: (m) => console.warn(m),
+    }, new Date()));
+  }, { enEchec: echecDeBalayage('calendly-surveillance', 'sweeper:calendly', 'surveillance des abonnements Calendly') });
 
   /**
    * La reprise des numéros fournis qui n'ont jamais servi (plan du 2026-11-18, `src/numero/reprise-inutilises.ts`) : toutes

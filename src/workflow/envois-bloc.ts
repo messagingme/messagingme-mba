@@ -117,6 +117,12 @@ export interface DepsEnvoisDeBloc {
    * illisible : l'envoi retombe alors sur `FORM`, l'écran de nos flows.
    */
   ecranDEntree(tenant: string, flowId: string): Promise<string>;
+  /**
+   * L'adresse du bouton de lien d'un message rapide, marquée pour l'intégration Calendly (`src/calendly/marque.ts`) :
+   * l'identifiant de la fiche du contact en `utm_content` quand l'espace a branché Calendly ; toute autre adresse telle
+   * quelle. Requise : c'est le seul chemin qui envoie un bouton de lien de session (`tests/calendly-marque-chemins.test.ts`).
+   */
+  marquerLienDeBouton(tenant: string, waId: string, url: string): Promise<string>;
 }
 
 /**
@@ -374,8 +380,10 @@ export function creerEnvoisDeBloc(deps: DepsEnvoisDeBloc): EnvoisDeBloc {
       // Le bouton de lien passe en premier et ne cohabite pas avec des réponses rapides (`button` et `cta_url`
       // sont deux types de messages chez Meta ; le moteur vide déjà `buttons`). Un interactif exige un bouton :
       // fichier sans bouton = média légendé ; ni fichier ni bouton = texte simple.
-      const res = lien
-        ? await client.sendCtaUrl(waId, body, lien, enTete)
+      // Une page de réservation Calendly porte la marque de la fiche (intégration Calendly, tâche 5).
+      const lienEnvoye = lien ? { ...lien, url: await deps.marquerLienDeBouton(tenant, waId, lien.url) } : null;
+      const res = lienEnvoye
+        ? await client.sendCtaUrl(waId, body, lienEnvoye, enTete)
         : utilisables
           ? await client.sendInteractive(waId, body, buttons, enTete)
           : enTete

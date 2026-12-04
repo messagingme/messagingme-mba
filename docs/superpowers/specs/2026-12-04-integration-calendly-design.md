@@ -73,6 +73,11 @@ webhook payloads change when invitees reschedule events », schéma du webhook),
   access tokens » des outils de développeur). Portée `organization` (jeton d'un administrateur ou du propriétaire : toutes
   les réservations de ses membres), `group` (administrateur de l'organisation ou du groupe) ou `user` (tout membre, pour
   lui-même). Sans le droit, 403. Événements `invitee.created` et `invitee.canceled`.
+- 🔴 **Depuis 2026, un jeton personnel neuf n'a AUCUN accès sans les droits (scopes) cochés à sa création**
+  (« Scopes » sur developer.calendly.com, relu le 2026-12-04) : `users:read` (`GET /users/me`), `organizations:read`
+  (le rôle), `webhooks:write` (créer, lire, supprimer l'abonnement ; il inclut `webhooks:read`), `scheduled_events:read`
+  (le rattrapage, et la lecture des invités qu'exige la réception des livraisons). Un droit manquant rend 403 ; la carte
+  nomme alors les quatre. Un jeton créé avant la règle garde l'accès complet.
 - 🔴 **Sans `signing_key`, un abonnement créé avec un jeton personnel n'est PAS signé du tout.** La clé est donc fournie à
   la création ; Calendly ne la rend jamais ensuite : elle se garde chez nous, chiffrée. La signature :
   `Calendly-Webhook-Signature: t=<horodatage unix>,v1=<hex>`, où `v1` = HMAC-SHA256 de la clé sur `"<t>." + corps brut`

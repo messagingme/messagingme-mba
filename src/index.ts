@@ -268,6 +268,10 @@ import { assurerCleGateway, creerAssureurDeCle, remonterPlafondApresRecharge, re
 import { decryptSecret, encryptSecret } from './crypto/secretbox';
 import { FILE_KLAVIYO, cablerSynchroKlaviyo } from './klaviyo/synchro';
 import { PgKlaviyoStore } from './klaviyo/klaviyo.pg';
+import { PgCalendlyStore } from './calendly/store.pg';
+import { fetchCalendly } from './calendly/api';
+import { traiterInvite, type DepsTraitementCalendly } from './calendly/traitement';
+import { creerMarqueurCalendly } from './calendly/marque';
 import { resolutionPublique } from './lib/adresse-privee';
 import { FILE_EVENEMENTS_ENVOI, appelProduction } from './evenements/envoi';
 import type { DepsGestionEvenements } from './evenements/gestion';
@@ -2805,6 +2809,25 @@ async function main(): Promise<void> {
     brancheeSurConsentement: async (tenant, requestId) => (await settingsStore.get(tenant)).optoutRequestId === requestId,
   };
 
+  // L'intégration Calendly (plan 2026-12-04-integration-calendly.md) : UN magasin pour la carte et la réception, et le
+  // traitement d'un invité, celui du webhook comme du rattrapage (le worker câble le sien pour la surveillance).
+  const calendlyStore = new PgCalendlyStore(pool);
+  // Le marquage des liens de réservation (tâche 5) : la redirection des boutons de modèle connaît la fiche qui clique.
+  const marqueurCalendly = creerMarqueurCalendly({
+    espaceABranchement: (tenant) => calendlyStore.espaceABranchement(tenant),
+    ficheDuWaId: (tenant, waId) => contactStore.findIdByWaId(tenant, waId),
+  });
+  const traitementCalendly: DepsTraitementCalendly = {
+    magasin: calendlyStore,
+    consoleOuverte: async (tenant) => (await offres.offreDe(tenant)).droits.fonctions.has('console'),
+    fuseauDe: async (tenant) => (await settingsStore.horairesEffectifs(tenant)).timezone,
+    // L'événement se range par le numéro WhatsApp de la fiche (`waIdOfContact`, la règle de routage de référence).
+    enfilerEvenement: async (tenantId, contactId, declencheur) => {
+      const waId = await contactStore.waIdOfContact(tenantId, contactId);
+      if (waId) await enfilerEvenementAutomation(queue, { tenantId, event: { kind: 'calendly', waId, declencheur } } satisfies AutomationEventJob);
+    },
+  };
+
   const app = buildServer({
     /**
      * 🔴 Le compteur des plafonds de débit, PARTAGÉ par toutes les copies de l'API (migration 0186). Oublié,
@@ -2964,6 +2987,7 @@ async function main(): Promise<void> {
       liens: trackedLinkStore,
       // Le clic attribué devient un signal. L'espace vient du lien, comme pour le clic.
       signalerClic: (tenant, contactId, code) => emetteur.emettreSignal(tenant, signalDuClic(contactId, code)),
+      marquerLienCalendly: (tenant, contactId, url) => marqueurCalendly.parFiche(tenant, contactId, url),
       /**
        * La sortie « A clique sur le lien » d'un bloc de scenario (2026-11-30) : le clic fait repartir le parcours qui
        * attend sur le bloc. Le numero WhatsApp vient de la fiche (`waIdOfContact`, la regle de routage de reference) :
@@ -3878,6 +3902,27 @@ async function main(): Promise<void> {
         return fait;
       },
       audit: auditSink,
+    },
+    // Tools > Intégrations > Calendly : le jeton lu chez Calendly puis chiffré ici, l'abonnement partagé par compte.
+    // L'adresse du webhook se dérive de PUBLIC_API_URL (vide : la carte dit que l'instance ne le permet pas).
+    integrationCalendly: {
+      branchement: {
+        magasin: calendlyStore,
+        champs: fieldStore,
+        http: fetchCalendly,
+        chiffrer: (clair) => encryptSecret(clair, config.ENCRYPTION_KEY),
+        dechiffrer: (chiffre) => decryptSecret(chiffre, config.ENCRYPTION_KEY),
+        baseApi: config.PUBLIC_API_URL,
+      },
+      chiffrementPret,
+      audit: auditSink,
+    },
+    // Les webhooks de Calendly : la clé de l'abonnement du compte, le traitement dans la requête.
+    calendlyWebhooks: {
+      compte: (id) => calendlyStore.compteDuWebhook(id),
+      dechiffrer: (chiffre) => decryptSecret(chiffre, config.ENCRYPTION_KEY),
+      traiter: (compteId, evenement, invite) => traiterInvite(traitementCalendly, compteId, evenement, invite, 'webhook', new Date()),
+      noterReception: (id) => calendlyStore.noterReception(id),
     },
     // Tools > Intégrations > Klaviyo (lot B) : la clé essayée puis chiffrée, l'attestation, les segments suivis. Le MÊME
     // câblage que le worker (`cablerSynchroKlaviyo`), qui lit Klaviyo ; les magasins ENTIERS, leurs méthodes lisent `this`.

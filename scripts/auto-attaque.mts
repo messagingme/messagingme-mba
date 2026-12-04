@@ -70,6 +70,7 @@ import type { StripeWebhookRouteDeps } from '../src/http/credit-stripe';
 import type { ResendWebhookRouteDeps } from '../src/http/webhook-resend';
 import type { Receiver360Deps } from '../src/webhooks/receiver-360dialog';
 import type { ShopifyWebhooksRouteDeps } from '../src/http/shopify-webhooks';
+import type { CalendlyWebhooksRouteDeps } from '../src/http/calendly-webhooks';
 import type { OtpPontRouteDeps } from '../src/http/otp-pont';
 import type { IncidentsRapportRouteDeps } from '../src/http/incidents-rapport';
 import type { IncidentsDecisionRouteDeps } from '../src/http/incidents-decision';
@@ -415,6 +416,14 @@ const FAUSSES_AUTORITES: Readonly<Record<string, unknown>> = {
     },
     traiter: async () => { throw new Error('auto-attaque : le traitement n’est jamais atteint'); },
   } satisfies ShopifyWebhooksRouteDeps,
+  // Les webhooks Calendly : tout compte a une VRAIE clé, sans quoi la comparaison de la signature ne serait jamais
+  // exercée. Une signature absente ou fausse doit tomber avant le traitement (sonde 12).
+  calendlyWebhooks: {
+    compte: async () => ({ cleSignatureChiffree: 'chiffree', branchements: 1 }),
+    dechiffrer: () => SECRET_SERVICE,
+    traiter: async () => { throw new Error('auto-attaque : le traitement n’est jamais atteint'); },
+    noterReception: async () => { throw new Error('auto-attaque : la réception n’est jamais notée'); },
+  } satisfies CalendlyWebhooksRouteDeps,
   // Le webhook de Resend (lot 7) : un VRAI secret (au format Svix), et un journal qui ne note rien. Une signature
   // fausse ou absente doit tomber avant lui (sonde 12).
   resendWebhook: {
