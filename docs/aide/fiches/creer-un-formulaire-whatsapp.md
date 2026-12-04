@@ -1,7 +1,7 @@
 ---
 ecran: flows
 source_section: Formulaires WhatsApp (WhatsApp Flows, menu Contenu)
-source_empreinte: 2473a2
+source_empreinte: 80ea56
 ---
 # Créer un formulaire WhatsApp
 
@@ -49,3 +49,13 @@ il s'attache à un modèle et s'envoie dans un scénario comme les autres, mais 
 fiches contact que s'il part d'un bloc Formulaire**, qui range ce que vous y choisissez, et son aperçu reste
 indisponible. Pour un formulaire qui remplit les fiches partout, construisez-le ici. Rien n'est supprimé automatiquement : un formulaire
 que Meta ne liste plus vous est signalé, la suppression reste votre décision.
+
+**Écrire le formulaire en JSON.** Pour ce que le constructeur ne sait pas faire (une liste dont les choix dépendent
+d'une réponse précédente, des conditions, plusieurs chemins), « Créer en JSON » ouvre un éditeur où vous écrivez ou
+collez le Flow JSON de Meta, qui part tel quel dans votre compte WhatsApp. Il ne doit appeler aucun serveur : les
+listes qui changent passent par `update_data`, pas par `data_exchange`. Si Meta le refuse, chaque erreur s'affiche
+avec sa ligne, et un clic vous y amène. Un brouillon écrit en JSON se modifie en JSON ; le lien « JSON » de chaque
+carte montre le JSON d'un formulaire existant pour en partir. Ses réponses se rangent dans la fiche depuis le bloc
+Formulaire d'un scénario, comme pour un formulaire importé ; une case de consentement écrite en JSON n'inscrit
+personne au marketing. Pour l'attacher au bouton d'un modèle, nommez son premier écran `FORM`. Publié, il évolue par
+« Dupliquer », qui en fait une copie JSON.

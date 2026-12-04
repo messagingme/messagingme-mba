@@ -86,6 +86,18 @@ export class FauxMetaFormulaires {
     this.appel(`updateDraft ${id}`);
     this.envoyes.push(structuredClone(input));
   }
+  /** Ce que chaque envoi d'un Flow JSON écrit à la main a porté chez Meta, texte compris. */
+  readonly textes: Array<{ id: string; texte: string }> = [];
+  /** Le Flow JSON que Meta rend à la lecture. */
+  jsonGarde: unknown = { version: '7.2', screens: [{ id: 'ACCUEIL', layout: { type: 'SingleColumnLayout', children: [] } }] };
+  async createRaw(_waba: string, name: string, texte: string) {
+    this.appel(`createRaw ${name}`); this.n += 1;
+    const id = `900000000000000${this.n}`;
+    this.textes.push({ id, texte });
+    return { id, status: 'DRAFT' };
+  }
+  async updateDraftRaw(id: string, texte: string) { this.appel(`updateDraftRaw ${id}`); this.textes.push({ id, texte }); }
+  async flowJson(id: string) { this.appel(`flowJson ${id}`); return structuredClone(this.jsonGarde); }
   async publish(id: string) { this.appel(`publish ${id}`); }
   async delete(id: string) { this.appel(`delete ${id}`); }
   async deprecate(id: string) { this.appel(`deprecate ${id}`); }

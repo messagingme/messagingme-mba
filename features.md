@@ -1103,6 +1103,18 @@ En haut de l'onglet **Historique** d'une fiche contact, deux chiffres face à fa
   Meta ne renvoie pas la structure d'un formulaire (l'écran le dit au moment de l'import). Pour un formulaire
   qui remplit les fiches, il faut le construire ici. Rien n'est supprimé automatiquement : un formulaire que
   Meta ne liste plus est signalé, la suppression reste une décision manuelle.
+- ✅ **Formulaire écrit en JSON** (2026-12-04) : « **Créer en JSON** » à côté de « Créer un formulaire » ouvre un
+  éditeur où l'on écrit (ou colle) le **Flow JSON de Meta**, envoyé tel quel au compte WhatsApp, en brouillon. Pour ce
+  que le constructeur ne sait pas faire : une **liste qui change selon une réponse** (`update_data`), des conditions
+  `If` et `Switch`, plusieurs chemins entre écrans. **Sans serveur** : un JSON qui appelle un endpoint
+  (`data_exchange`, `data_api_version`) est refusé avant Meta. Un refus de Meta s'affiche erreur par erreur, avec sa
+  **ligne**, et un clic y mène. Un brouillon écrit en JSON (ou créé dans WhatsApp Manager) se **modifie en JSON** ;
+  le lien « **JSON** » de chaque carte ouvre le JSON de n'importe quel formulaire pour en créer un nouveau. Il se
+  publie, s'envoie et se supprime comme les autres, et ses réponses se rangent dans la fiche depuis le **bloc
+  Formulaire** d'un scénario, comme un formulaire importé ; une case de consentement écrite en JSON n'inscrit personne
+  au marketing. Pour l'attacher au bouton d'un modèle, son premier écran s'appelle `FORM`. « Dupliquer » en fait une
+  copie JSON (le chemin pour faire évoluer un formulaire JSON publié). Claude le crée et le modifie aussi
+  (`flow_json`), mais il se publie dans la console.
 
 ## E-mail (menu Tools > SMTP email, menu Contenu > Modèles d'email)
 

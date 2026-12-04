@@ -909,6 +909,18 @@ jamais à deux endroits, et décider et écrire au même endroit fait qu'une ava
 le perd pas. Le consentement reste au formulaire (il tient au composant OptIn). ⚠️ Limite acceptée : une redélivrance
 APRÈS que le parcours a quitté le bloc retombe sur le seul réglage du formulaire.
 
+🔴 **Un formulaire ÉCRIT EN JSON est un formulaire du Business Manager né dans la console** (2026-12-04). Le corps de
+`POST /flows` ou `PATCH /flows/:id` qui porte `flow_json` prend l'autre chemin (`creerFormulaireEnJson`,
+`modifierFormulaireEnJson`, `src/http/flows.ts`) : le Flow JSON part chez Meta TEL QUEL (`createRaw`,
+`updateDraftRaw` : le texte, jamais reformaté, pour que `line_start` et `column_start` des `validation_errors` désignent
+ce que la personne voit ; un objet reçu se met en forme sur deux espaces), et la ligne s'écrit par `insertExternal`,
+donc sans `ref`, sans structure ni `mapping`. Tout le reste est le circuit des formulaires importés (sorties lues chez
+Meta, rangement par le bloc). Refusé avant Meta (`lireFlowJsonSaisi`) : un JSON illisible, sans `version` ni `screens`,
+au-delà d'1 Mo (413), ou qui appelle un serveur (`appelleUnEndpoint` : `data_api_version`, ou une action
+`data_exchange` sur le parcours borné des sorties). Seul un brouillon sans `ref` se remplace en JSON : celui du
+constructeur garderait en base une structure que Meta n'a plus (409). Le refus de Meta revient en 422 avec
+`erreurs: [{ message, ligne?, colonne? }]`. `GET /flows/:id/json` rend le JSON gardé chez Meta et `modifiable`.
+
 🔴 **Le bloc Condition a des FAMILLES** (RC5, `src/workflow/conditions.ts`). `data.familles` : 10 au plus, chacune
 `{ code, nom, groupe }`, son groupe de clauses en ET ou en OU. Le moteur les teste dans l'ordre et suit la PREMIÈRE
 vraie, sinon « Sinon » (`sortieDeCondition`). Une famille sort par une poignée tirée de son CODE, jamais de sa place

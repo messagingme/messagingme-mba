@@ -26,13 +26,34 @@ export interface FlowSummary {
   categories: string[];
 }
 
+/** Une erreur de validation de Meta, avec sa position dans le texte envoyé quand Meta la donne. */
+export interface ErreurDeFlowJson { message: string; ligne?: number; colonne?: number }
+
 /** Flow JSON refusé par Meta à la création (validation_errors non vide). Ne devrait pas arriver avec
- *  notre générateur (validé), mais on le remonte plutôt que de laisser un DRAFT invalide silencieux. */
+ *  notre générateur (validé), mais on le remonte plutôt que de laisser un DRAFT invalide silencieux. Un JSON écrit à la
+ *  main (`createRaw`) en produit, lui : `details` garde la ligne et la colonne, que Meta compte dans le texte envoyé. */
 export class FlowJsonInvalidError extends Error {
-  constructor(public readonly errors: string[]) {
+  public readonly details: ErreurDeFlowJson[];
+  constructor(public readonly errors: string[], details?: ErreurDeFlowJson[]) {
     super(`flow_json refusé par Meta: ${errors.join(' | ')}`);
     this.name = 'FlowJsonInvalidError';
+    this.details = details ?? errors.map((message) => ({ message }));
   }
+}
+
+/** Ce que Meta rend dans `validation_errors` : lu champ par champ, rien n'est supposé. */
+interface ErreurDeValidationMeta { message?: unknown; error?: unknown; line_start?: unknown; column_start?: unknown }
+
+/** Les erreurs de validation de Meta, rendues lisibles ; `null` s'il n'y en a pas. */
+function refusDeValidation(brutes: unknown): FlowJsonInvalidError | null {
+  if (!Array.isArray(brutes) || brutes.length === 0) return null;
+  const details = (brutes as ErreurDeValidationMeta[]).map((e) => {
+    const message = typeof e?.message === 'string' ? e.message : typeof e?.error === 'string' ? e.error : 'erreur';
+    const ligne = typeof e?.line_start === 'number' && e.line_start > 0 ? e.line_start : undefined;
+    const colonne = typeof e?.column_start === 'number' && e.column_start > 0 ? e.column_start : undefined;
+    return { message, ...(ligne !== undefined ? { ligne } : {}), ...(colonne !== undefined ? { colonne } : {}) };
+  });
+  return new FlowJsonInvalidError(details.map((d) => d.message), details);
 }
 
 /** Les fichiers d'un flow (`GET /{flow}/assets`), lus champ par champ : seul le flow_json nous sert. */
@@ -94,17 +115,26 @@ export class MetaFlowClient {
   /** POST /{waba}/flows : name + categories:['LEAD_GENERATION'] + flow_json (en chaîne). Statut initial DRAFT. */
   async create(wabaId: string, input: CreateFlowInput): Promise<{ id: string; status: string }> {
     const flowJson = buildFlowScreens(input.name, input.screens, this.flowJsonVersion, input.ref, input.cta);
+    return this.createRaw(wabaId, input.name, JSON.stringify(flowJson));
+  }
+
+  /**
+   * Crée un brouillon à partir d'un flow_json DÉJÀ en texte, envoyé tel quel : celui qu'on a écrit à la main dans la
+   * console (`creerFormulaireEnJson`). Le texte n'est pas reformaté, pour que la ligne et la colonne des erreurs de Meta
+   * désignent ce que la personne voit.
+   */
+  async createRaw(wabaId: string, name: string, texte: string): Promise<{ id: string; status: string }> {
     const json = (await this.call(this.urlCompte(wabaId), {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ name: input.name, categories: ['LEAD_GENERATION'], flow_json: JSON.stringify(flowJson) }),
-    })) as { id?: string; validation_errors?: Array<{ message?: string; error?: string }> };
-    const errs = json.validation_errors ?? [];
-    if (errs.length > 0) {
+      body: JSON.stringify({ name, categories: ['LEAD_GENERATION'], flow_json: texte }),
+    })) as { id?: string; validation_errors?: unknown };
+    const refus = refusDeValidation(json.validation_errors);
+    if (refus) {
       // Meta a créé le brouillon malgré ses erreurs : sans le supprimer, il garderait le nom (un second essai sous le même
       // nom serait refusé) et reviendrait au rafraîchissement. Au mieux : son refus éventuel ne masque pas les erreurs.
       if (json.id) await this.delete(json.id).catch(() => undefined);
-      throw new FlowJsonInvalidError(errs.map((e) => e.message ?? e.error ?? 'erreur'));
+      throw refus;
     }
     return { id: json.id ?? '', status: 'DRAFT' };
   }
@@ -116,16 +146,21 @@ export class MetaFlowClient {
    */
   async updateDraft(flowId: string, input: CreateFlowInput): Promise<void> {
     const flowJson = buildFlowScreens(input.name, input.screens, this.flowJsonVersion, input.ref, input.cta);
+    await this.updateDraftRaw(flowId, JSON.stringify(flowJson));
+  }
+
+  /** Remplace le flow_json d'un brouillon par un texte envoyé tel quel (même raison que `createRaw`). */
+  async updateDraftRaw(flowId: string, texte: string): Promise<void> {
     const fd = new FormData();
     fd.append('asset_type', 'FLOW_JSON');
     fd.append('name', 'flow.json');
-    fd.append('file', new Blob([JSON.stringify(flowJson)], { type: 'application/json' }), 'flow.json');
+    fd.append('file', new Blob([texte], { type: 'application/json' }), 'flow.json');
     const json = (await this.call(this.urlFlow(flowId, '/assets'), {
       method: 'POST',
       body: fd,
-    })) as { validation_errors?: Array<{ message?: string; error?: string }> };
-    const errs = json.validation_errors ?? [];
-    if (errs.length > 0) throw new FlowJsonInvalidError(errs.map((e) => e.message ?? e.error ?? 'erreur'));
+    })) as { validation_errors?: unknown };
+    const refus = refusDeValidation(json.validation_errors);
+    if (refus) throw refus;
   }
 
   /** POST /{flow}/publish : DRAFT -> PUBLISHED, irréversible côté Meta. */
@@ -171,6 +206,16 @@ export class MetaFlowClient {
     const { json, status } = await this.lireFlowJson(flowId);
     if (json === null || typeof json !== 'object') throw new Error(`flow ${flowId} : flow_json illisible (HTTP ${status})`);
     return sortiesDuFlowJson(json);
+  }
+
+  /**
+   * Le flow_json d'un flow, tel que Meta le garde, pour l'éditeur JSON de la console et `get_whatsapp_form`. Mêmes
+   * erreurs que `ecranDEntree`, jamais une `MetaApiError`.
+   */
+  async flowJson(flowId: string): Promise<unknown> {
+    const { json, status } = await this.lireFlowJson(flowId);
+    if (json === null || typeof json !== 'object') throw new Error(`flow ${flowId} : flow_json illisible (HTTP ${status})`);
+    return json;
   }
 
   /** Le flow_json d'un flow, par `GET /{flow}/assets` puis le fichier désigné ; `json` nul s'il est illisible. */

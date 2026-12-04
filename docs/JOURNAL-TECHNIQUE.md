@@ -5,6 +5,16 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-04 : un formulaire WhatsApp s'écrit en JSON
+
+Demande de Julien : des formulaires compliqués, avec des listes qui changent selon une réponse, écrits en JSON dans
+Contenu > Formulaires et remontés dans le compte Meta, sans endpoint (pas le montage de Keolis Auxerre). Le chemin
+court était déjà là : un formulaire du Business Manager a tout son circuit (sorties lues dans son JSON chez Meta,
+rangement par le bloc Formulaire), donc un formulaire écrit en JSON en devient un, sans migration. Bouton « Créer en
+JSON », éditeur dont les erreurs de Meta mènent à leur ligne (le texte part sans être reformaté pour ça), lien « JSON »
+sur chaque carte pour partir d'un existant, `flow_json` sur les outils de Claude. Refus avant Meta d'un JSON qui
+appelle un serveur. Plan : `docs/superpowers/plans/2026-12-04-formulaire-en-json.md`.
+
 ## 2026-12-04 : le connecteur d'API par client et secret (OAuth client credentials), et la migration 0341
 
 Décision de Julien le jour même, après la table des CRM du CSM : Salesforce, Zoho CRM et Sellsy n'acceptent qu'OAuth

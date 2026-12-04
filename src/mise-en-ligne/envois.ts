@@ -1703,7 +1703,7 @@ async function releverPublicationFormulaire(deps: DepsEnvoisAuOui, tenant: strin
   if (!f) return refus(404, FORMULAIRE_INTROUVABLE);
   if (f.status === 'PUBLISHED') return refus(409, 'ce formulaire est déjà publié');
   if (!f.screens || !f.ref) {
-    return refus(409, 'ce formulaire a été construit hors de Messaging Me : la page du oui ne saurait montrer ce qu’il demande. Il se publie dans la console (Formulaires)');
+    return refus(409, 'ce formulaire n’a pas été construit avec le constructeur (écrit en JSON, ou dans WhatsApp Manager) : la page du oui ne saurait montrer ce qu’il demande. Il se publie dans la console (Formulaires)');
   }
   return {
     ok: true,

@@ -573,8 +573,9 @@ export const CHAMPS: Readonly<Record<string, Corps>> = {
   // Les formulaires WhatsApp (B10, livraison 7c) : la route lit son corps à la main (`parseFlowBody`, `src/http/flows.ts`) ;
   // l'outil annonce les mêmes clés, `save_to` et `visible_if` dans les éléments, refuse toute autre clé et une image
   // (elle se pose dans la console), puis passe par la MÊME lecture.
-  'POST /flows': { aLaMain: 'corps lu par parseFlowBody, sans schéma Zod : create_whatsapp_form en annonce les clés et refuse les autres' },
-  'PATCH /flows/:flowId': { aLaMain: 'corps lu par parseFlowBody, sans schéma Zod : update_whatsapp_form en annonce les clés et refuse les autres' },
+  // Un corps qui porte `flow_json` prend l'autre lecture (`lireFlowJsonSaisi`, 2026-12-04), que les outils annoncent aussi.
+  'POST /flows': { aLaMain: 'corps lu par parseFlowBody, ou par lireFlowJsonSaisi avec flow_json, sans schéma Zod : create_whatsapp_form en annonce les clés et refuse les autres' },
+  'PATCH /flows/:flowId': { aLaMain: 'corps lu par parseFlowBody, ou par lireFlowJsonSaisi avec flow_json, sans schéma Zod : update_whatsapp_form en annonce les clés et refuse les autres' },
   'POST /flows/:flowId/duplicate': SANS_CORPS,
   'POST /flows/refresh': SANS_CORPS,
   // Publier : rien dans le corps ; le formulaire publié est celui que montre la page du oui (`publish_whatsapp_form`).

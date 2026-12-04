@@ -3,8 +3,8 @@ import type { OutilMcp, ProprieteEntree } from './outils';
 import { RefusOutil, valeurOuRefus } from './saisie';
 import { ecriture, lecture, personneRequise } from './outils-agent';
 import {
-  creerFormulaireDepuisSaisie, dupliquerFormulaire, lireSortiesDuFormulaire, modifierBrouillon, rafraichirFormulaires,
-  supprimerFormulaire, type FlowRouteDeps, type FlowsDep,
+  creerFormulaireDepuisSaisie, creerFormulaireEnJson, dupliquerFormulaire, lireJsonDuFormulaire, lireSortiesDuFormulaire,
+  modifierBrouillon, modifierFormulaireEnJson, rafraichirFormulaires, supprimerFormulaire, type FlowRouteDeps, type FlowsDep,
 } from '../http/flows';
 import { FLOW_FIELD_TYPES, MAX_SCREENS } from '../meta/flow-json';
 import { FormulaireDistantNonConfirme } from '../flow/lifecycle';
@@ -95,6 +95,15 @@ const ECRANS: ProprieteEntree = {
   },
 };
 const NOM: ProprieteEntree = { type: 'string', minLength: 1, description: 'The form name, unique in the WhatsApp account.' };
+const FLOW_JSON: ProprieteEntree = {
+  type: 'string', minLength: 1,
+  description: 'Instead of screens: the full Flow JSON of Meta, as text, sent to Meta as is. Use it for what screens cannot '
+    + 'express (If, Switch, update_data lists that change with an earlier answer, navigate between screens). It must not call '
+    + 'a server (no data_exchange, no data_api_version): there is no endpoint. Images are added in the console. Its answers '
+    + 'are saved by the "Form" block of a scenario; an OptIn written here subscribes nobody to marketing. To attach it to '
+    + 'a template button, name its first screen FORM. It is published in the console (Forms), not by publish_whatsapp_form. '
+    + 'Meta refusals come back with their line.',
+};
 const CTA: ProprieteEntree = { type: 'string', minLength: 1, maxLength: 30, description: 'The label of the final button (cut at 30 characters; default "Envoyer").' };
 
 const CLES_ECRAN = new Set(['title', 'cta', 'elements']);
@@ -134,6 +143,28 @@ function elementDeLaRoute(e: unknown, ou: string): unknown {
   if (el.visible_if !== null && typeof el.visible_if === 'object') cleInconnue(el.visible_if, CLES_CONDITION, `${ou}.visible_if`);
   const { save_to: saveTo, visible_if: visibleIf, ...reste } = el;
   return { ...reste, ...(saveTo !== undefined ? { saveTo } : {}), ...(visibleIf !== undefined ? { visibleIf } : {}) };
+}
+
+/**
+ * Le Flow JSON rendu à Claude, sans le base64 de ses images : il ne passe pas par la conversation (comme la liste), et
+ * une image se pose dans la console. Un texte illisible revient tel quel.
+ */
+function sansImages(texte: string): string {
+  let json: unknown;
+  try {
+    json = JSON.parse(texte);
+  } catch {
+    return texte;
+  }
+  const visiter = (v: unknown, p: number): void => {
+    if (p > 30 || v === null || typeof v !== 'object') return;
+    if (Array.isArray(v)) { for (const e of v) visiter(e, p + 1); return; }
+    const o = v as Record<string, unknown>;
+    if (o.type === 'Image' && typeof o.src === 'string') o.src = '(image omise : elle se pose dans la console)';
+    for (const e of Object.values(o)) visiter(e, p + 1);
+  };
+  visiter(json, 0);
+  return JSON.stringify(json, null, 2);
 }
 
 /** Un geste qui parle à Meta : son issue, ou le refus de Meta dit tel quel ; une panne lève. */
@@ -217,12 +248,27 @@ export const OUTILS_FORMULAIRES: OutilMcp[] = [
       + 'presence: it is added in the console), and the outputs it returns with the contact field each is saved in. For a '
       + 'form built in WhatsApp Manager, screens is null and the outputs are read at Meta.',
     annotations: lecture('Read a WhatsApp form'),
-    entree: { type: 'object', properties: { form_id: FORMULAIRE }, required: ['form_id'], additionalProperties: false },
+    entree: {
+      type: 'object',
+      properties: {
+        form_id: FORMULAIRE,
+        with_flow_json: { type: 'boolean', description: 'Also return its Flow JSON as Meta keeps it (read at Meta), and whether it can be replaced with update_whatsapp_form and flow_json.' },
+      },
+      required: ['form_id'],
+      additionalProperties: false,
+    },
     async executer(deps, tenantId, args) {
       const d = deps.formulaires;
       const id = idDuFormulaire(args);
       const f = await d.flows.getById(id, tenantId);
       if (!f) throw new RefusOutil(FORMULAIRE_INCONNU_ICI, 'not_found');
+      let json: { flow_json: string; flow_json_editable: boolean } | null = null;
+      if (args.with_flow_json === true) {
+        const lu = await lireJsonDuFormulaire(d, tenantId, id);
+        if (!lu.ok && lu.statut === 422) throw new RefusOutil(lu.erreur, 'unavailable');
+        const v = valeurOuRefus(lu);
+        json = { flow_json: sansImages(v.flow_json), flow_json_editable: v.modifiable };
+      }
       const lues = await lireSortiesDuFormulaire(d, tenantId, id);
       // Une lecture refusée chez Meta (422) est une indisponibilité, pas une erreur d'arguments.
       if (!lues.ok && lues.statut === 422) throw new RefusOutil(lues.erreur, 'unavailable');
@@ -233,6 +279,7 @@ export const OUTILS_FORMULAIRES: OutilMcp[] = [
           screens: f.screens ? ecransLisibles(f.screens, f.mapping ?? {}) : null,
           outputs: sorties.sorties.map((s) => ({ key: s.cle, label: s.libelle, saved_in: s.cible === '' ? null : s.cible })),
           outputs_read_at: sorties.source === 'meta' ? 'meta' : 'here',
+          ...(json ?? {}),
         },
       };
     },
@@ -243,17 +290,23 @@ export const OUTILS_FORMULAIRES: OutilMcp[] = [
     description:
       'Creates a WhatsApp form, as the console Forms page does: a DRAFT at Meta, which reaches nobody until it is published '
       + '(publish_whatsapp_form). Give a name, the screens and, if wanted, the final button. Each answer is saved in a contact '
-      + 'field: save_to names it, otherwise a field named after the question is created. Returns the form and its fields.',
+      + 'field: save_to names it, otherwise a field named after the question is created. Or give flow_json instead of screens '
+      + 'and cta, for a form beyond what screens express. Returns the form and its fields (its outputs for a Flow JSON).',
     annotations: ecriture('Create a WhatsApp form', false, true),
     entree: {
       type: 'object',
-      properties: { name: NOM, screens: ECRANS, cta: CTA },
-      required: ['name', 'screens'],
+      properties: { name: NOM, screens: ECRANS, cta: CTA, flow_json: FLOW_JSON },
+      required: ['name'],
       additionalProperties: false,
     },
     ecran: () => LISTES.formulaires,
     async executer(deps, tenantId, args, personne) {
       personneRequise(personne);
+      if (args.flow_json !== undefined) {
+        if (args.cta !== undefined) throw new RefusOutil('cta : il s’écrit dans le Flow JSON (Footer)', 'invalid_args');
+        return { formulaire: await chezMeta(() => creerFormulaireEnJson(deps.formulaires, tenantId, { name: args.name, flow_json: args.flow_json, screens: args.screens })) };
+      }
+      if (args.screens === undefined) throw new RefusOutil('screens ou flow_json requis', 'invalid_args');
       const ecrans = ecransDeLaRoute(args.screens);
       await ciblesConnues(deps.formulaires, tenantId, args.screens);
       const cree = await chezMeta(() => creerFormulaireDepuisSaisie(deps.formulaires, tenantId, { name: args.name, screens: ecrans, cta: args.cta }));
@@ -266,13 +319,14 @@ export const OUTILS_FORMULAIRES: OutilMcp[] = [
     description:
       'Replaces a DRAFT form, as the console Forms page does: its name, screens and final button are replaced by those given, '
       + 'so give them all back (get_whatsapp_form returns them in this shape). A published form no longer changes: '
-      + 'duplicate_whatsapp_form makes a draft of it. A draft that carries an image is changed in the console. Returns the '
+      + 'duplicate_whatsapp_form makes a draft of it. A draft that carries an image is changed in the console. A draft not '
+      + 'built with screens (written in Flow JSON, or in WhatsApp Manager) is replaced with flow_json alone. Returns the '
       + 'form and its fields.',
     annotations: ecriture('Replace a WhatsApp form draft', true, true),
     entree: {
       type: 'object',
-      properties: { form_id: FORMULAIRE, name: NOM, screens: ECRANS, cta: CTA },
-      required: ['form_id', 'name', 'screens'],
+      properties: { form_id: FORMULAIRE, name: NOM, screens: ECRANS, cta: CTA, flow_json: FLOW_JSON },
+      required: ['form_id'],
       additionalProperties: false,
     },
     ecran: () => LISTES.formulaires,
@@ -282,6 +336,11 @@ export const OUTILS_FORMULAIRES: OutilMcp[] = [
       const id = idDuFormulaire(args);
       const f = await d.flows.getById(id, tenantId);
       if (!f) throw new RefusOutil(FORMULAIRE_INCONNU_ICI, 'not_found');
+      if (args.flow_json !== undefined) {
+        if (args.name !== undefined || args.cta !== undefined) throw new RefusOutil('avec flow_json, ni name ni cta : tout s’écrit dans le Flow JSON', 'invalid_args');
+        return { formulaire: await chezMeta(() => modifierFormulaireEnJson(d, tenantId, id, { flow_json: args.flow_json, screens: args.screens })) };
+      }
+      if (args.name === undefined || args.screens === undefined) throw new RefusOutil('name et screens requis, ou flow_json seul', 'invalid_args');
       // Son image ne revient pas par la conversation : la remplacer depuis ici l'effacerait.
       if (porteUneImage(f.screens)) {
         throw new RefusOutil(`ce brouillon porte une image ; ${IMAGE_EN_CONSOLE}, et il se modifie là`, 'conflict', { action: adresseEcran(LISTES.formulaires) });

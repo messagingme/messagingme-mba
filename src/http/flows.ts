@@ -4,6 +4,9 @@ import type { FastifyInstance } from 'fastify';
 import { fieldsOfScreens, isFlowFieldType, isChoiceFieldType, MAX_SCREENS } from '../meta/flow-json';
 import type { FlowElementInput, FlowField, FlowScreenInput, FlowScreenDef, FlowFieldElInput, VisibleIfInput } from '../meta/flow-json';
 import type { MetaFlowClient } from '../meta/flows';
+import { FlowJsonInvalidError, type ErreurDeFlowJson } from '../meta/flows';
+import { appelleUnEndpoint, porteUnRefInterne, sansRefInterne, sortiesDuFlowJson, type SortieFormulaire } from '../meta/flow-sorties';
+import { messageDe } from '../lib/erreur';
 import type { FlowRow } from '../flow/store.pg';
 import type { UserFieldDef } from '../crm/types';
 import { preparerFormulaire } from '../flow/preparation';
@@ -143,8 +146,9 @@ const INVALID_ELEMENTS = 'screens/elements invalide (1 à 10 écrans, chacun >= 
 export const FORMULAIRE_INCONNU = 'flow inconnu';
 const SANS_WABA = 'aucun WABA pour ce tenant';
 
-/** Ce que la création, la modification et la duplication rendent : le formulaire et ses champs, dans l'ordre. */
-export interface FormulaireEcrit { id: string; status: string; name: string; fields: FlowField[] }
+/** Ce que la création, la modification et la duplication rendent : le formulaire et ses champs, dans l'ordre. Un
+ *  formulaire écrit en JSON n'a pas de champs en base : `outputs` dit alors ce que sa réponse portera. */
+export interface FormulaireEcrit { id: string; status: string; name: string; fields: FlowField[]; outputs?: SortieFormulaire[] }
 
 /** Les éléments qu'un formulaire renvoie et le champ de la fiche où chacun s'écrit (`source` : d'où vient la lecture). */
 export interface SortiesLues { source: 'messagingme' | 'meta'; sorties: Array<{ cle: string; libelle: string; cible: string }> }
@@ -230,20 +234,40 @@ export async function modifierBrouillon(
 
 /** « Dupliquer pour modifier » : clone un formulaire en un nouveau brouillon (ref frais). Meta avant le store. */
 export async function dupliquerFormulaire(
-  deps: Pick<FlowRouteDeps, 'meta' | 'repo' | 'persistance'> & { flows: Pick<FlowsDep, 'getById' | 'list'> }, tenant: string, flowId: string,
+  deps: Pick<FlowRouteDeps, 'meta' | 'repo' | 'persistance' | 'insertExternalFlow'> & { flows: Pick<FlowsDep, 'getById' | 'list'> }, tenant: string, flowId: string,
 ): Promise<Issue<FormulaireEcrit>> {
   const source = await deps.flows.getById(flowId, tenant);
   if (!source) return refus(404, FORMULAIRE_INCONNU);
-  if (!source.screens) return refus(422, 'flow sans elements : duplication indisponible (flow antérieur au modèle riche)');
+  if (!source.screens && source.ref !== null) return refus(422, 'flow sans elements : duplication indisponible (flow antérieur au modèle riche)');
 
   const wabaId = await deps.repo.getTenantWabaId(tenant);
   if (!wabaId) return refus(400, SANS_WABA);
 
-  const ref = randomUUID(); // index unique sur ref -> jamais réutiliser celui de la source
   // Nom de flow unique par WABA (Meta l'exige) : « X (copie) », puis « X (copie 2) »... si déjà pris.
   const taken = new Set((await deps.flows.list(tenant)).map((f) => f.name));
   let name = `${source.name} (copie)`;
   for (let n = 2; taken.has(name); n += 1) name = `${source.name} (copie ${n})`;
+
+  // Sans structure ici (écrit en JSON, ou dans le Business Manager) : la copie est son JSON, lu chez Meta. C'est la
+  // seule façon de faire évoluer un formulaire JSON publié.
+  if (!source.screens) {
+    const meta = await deps.meta.flowClientForTenant(tenant);
+    let json: unknown;
+    try {
+      json = sansRefInterne(await meta.flowJson(flowId));
+    } catch (err) {
+      journaliser('warn', 'formulaire_json_illisible', { tenantId: tenant, flowId, err });
+      return refus(422, 'Impossible de lire ce formulaire chez Meta. Réessayez dans un instant.');
+    }
+    try {
+      return await enregistrerBrouillonJson(deps, meta, wabaId, tenant, name, JSON.stringify(json, null, 2), json);
+    } catch (err) {
+      if (err instanceof FlowJsonInvalidError) return refusDuJson(err);
+      throw err;
+    }
+  }
+
+  const ref = randomUUID(); // index unique sur ref -> jamais réutiliser celui de la source
   const mapping = source.mapping ?? {};
   const cta = source.cta ?? undefined;
   const meta = await deps.meta.flowClientForTenant(tenant);
@@ -254,6 +278,168 @@ export async function dupliquerFormulaire(
     { name, screens: source.screens, ref, ...(cta ? { cta } : {}) },
   );
   return { ok: true, valeur: { id, status, name, fields: fieldsOfScreens(source.screens) } };
+}
+
+/*
+ * LE FORMULAIRE ÉCRIT EN JSON (Julien, 2026-12-04) : un Flow JSON de Meta, écrit à la main dans la console ou par Claude,
+ * qui part tel quel chez Meta. Il devient un formulaire SANS structure en base (`ref` nul), exactement comme un formulaire
+ * du Business Manager : la liste, la publication, la suppression, la lecture de ses sorties et leur rangement par le bloc
+ * Formulaire d'un scénario existent déjà pour eux. Ce qu'il ne peut pas : appeler un serveur (Messaging Me n'en fournit
+ * pas), et se modifier s'il vient du constructeur (sa structure en base divergerait de ce que Meta garde).
+ */
+
+/** Plafond d'un flow_json saisi : une image fait jusqu'à 400 Ko en base64, et la route accepte 7 Mo de corps. */
+export const FLOW_JSON_MAX_OCTETS = 4 * 1024 * 1024;
+
+/** Ce que la lecture d'un flow_json saisi rend : le texte envoyé à Meta et sa lecture. */
+interface FlowJsonLu { texte: string; objet: Record<string, unknown> }
+
+/**
+ * Un flow_json saisi : un texte, gardé TEL QUEL (les lignes des erreurs de Meta désignent alors ce que la personne a
+ * écrit), ou un objet, mis en forme. Refusé avant Meta : illisible, trop gros, sans `version` ni `screens`, ou qui
+ * appelle un serveur.
+ */
+export function lireFlowJsonSaisi(brut: unknown): Issue<FlowJsonLu> {
+  let texte: string;
+  let objet: unknown;
+  if (typeof brut === 'string') {
+    texte = brut;
+    if (Buffer.byteLength(texte, 'utf8') > FLOW_JSON_MAX_OCTETS) return refus(413, 'flow_json trop gros : 4 Mo au plus');
+    try {
+      objet = JSON.parse(texte);
+    } catch (err) {
+      return refus(400, `JSON illisible : ${messageDe(err)}`);
+    }
+  } else if (brut !== null && typeof brut === 'object' && !Array.isArray(brut)) {
+    objet = brut;
+    texte = JSON.stringify(brut, null, 2);
+    if (Buffer.byteLength(texte, 'utf8') > FLOW_JSON_MAX_OCTETS) return refus(413, 'flow_json trop gros : 4 Mo au plus');
+  } else {
+    return refus(400, 'flow_json requis : le Flow JSON de Meta, en texte ou en objet');
+  }
+  const o = objet as { version?: unknown; screens?: unknown } | null;
+  if (o === null || typeof o !== 'object' || Array.isArray(o) || typeof o.version !== 'string' || !Array.isArray(o.screens) || o.screens.length === 0) {
+    return refus(400, 'flow_json doit être un objet avec "version" (texte) et "screens" (au moins un écran)');
+  }
+  if (porteUnRefInterne(o)) {
+    return refus(400, '« _ref » est une clé interne des formulaires du constructeur : retirez-la du payload de complete.');
+  }
+  if (appelleUnEndpoint(o)) {
+    return refus(400, 'Ce formulaire appelle un serveur (data_exchange ou data_api_version) : Messaging Me ne fournit pas d’endpoint. Passez par navigate, update_data et complete.');
+  }
+  return { ok: true, valeur: { texte, objet: o as Record<string, unknown> } };
+}
+
+/**
+ * Le refus de Meta sur un JSON écrit à la main : 422, et chaque erreur avec sa ligne quand Meta la donne. `suite` : ce
+ * que la modification d'un brouillon ajoute (Meta peut garder le JSON refusé comme brouillon, à vérifier).
+ */
+function refusDuJson(err: FlowJsonInvalidError, suite = '') {
+  const n = err.details.length;
+  const premiere = err.details[0];
+  const ou = premiere?.ligne !== undefined ? ` (ligne ${premiere.ligne})` : '';
+  return refus(422, `Meta refuse ce JSON${n > 1 ? ` (${n} erreurs)` : ''} : ${premiere?.message ?? 'erreur'}${ou}${suite}`, { erreurs: err.details satisfies ErreurDeFlowJson[] });
+}
+
+/**
+ * Crée le brouillon chez Meta puis sa ligne, sans structure. Meta d'abord, comme la création du constructeur : une ligne
+ * qui ne s'écrit pas laisserait un brouillon que personne ne voit, il est retiré et la panne remonte. `false` peut venir
+ * d'un « Rafraîchir » du même espace qui a importé l'id entre les deux (relecture du 2026-12-04) : la ligne est alors la
+ * nôtre, et c'est un succès. Lève `FlowJsonInvalidError` sur un refus de Meta.
+ */
+async function enregistrerBrouillonJson(
+  deps: Pick<FlowRouteDeps, 'insertExternalFlow'> & { flows: Pick<FlowsDep, 'getById'> }, meta: MetaFlowClient,
+  wabaId: string, tenant: string, name: string, texte: string, objet: unknown,
+): Promise<Issue<FormulaireEcrit>> {
+  const { id } = await meta.createRaw(wabaId, name, texte);
+  let ecrit = false;
+  try {
+    ecrit = (await deps.insertExternalFlow(tenant, { id, name, status: 'DRAFT' })) || (await deps.flows.getById(id, tenant)) !== null;
+  } finally {
+    if (!ecrit) await meta.delete(id).catch(() => undefined);
+  }
+  if (!ecrit) throw new Error(`formulaire ${id} créé chez Meta mais pas enregistré ici : retiré chez Meta`);
+  return { ok: true, valeur: { id, status: 'DRAFT', name, fields: [], outputs: sortiesDuFlowJson(objet) } };
+}
+
+/** Le corps porte-t-il un flow_json ? C'est lui qui choisit le chemin JSON, à la création comme à la modification. */
+export const porteUnFlowJson = (saisie: unknown): boolean =>
+  saisie !== null && typeof saisie === 'object' && (saisie as { flow_json?: unknown }).flow_json !== undefined;
+
+/** Crée un formulaire à partir d'un Flow JSON : un brouillon chez Meta, puis sa ligne, sans structure en base. */
+export async function creerFormulaireEnJson(
+  deps: Pick<FlowRouteDeps, 'meta' | 'repo' | 'insertExternalFlow'> & { flows: Pick<FlowsDep, 'getById'> }, tenant: string, saisie: unknown,
+): Promise<Issue<FormulaireEcrit>> {
+  const b = (saisie ?? {}) as { name?: unknown; flow_json?: unknown; screens?: unknown; elements?: unknown };
+  if (!nonEmpty(b.name)) return refus(400, 'name requis');
+  if (b.screens !== undefined || b.elements !== undefined) return refus(400, 'flow_json OU screens, pas les deux');
+  const lu = lireFlowJsonSaisi(b.flow_json);
+  if (!lu.ok) return lu;
+  const name = b.name.trim();
+
+  const wabaId = await deps.repo.getTenantWabaId(tenant);
+  if (!wabaId) return refus(400, SANS_WABA);
+
+  const meta = await deps.meta.flowClientForTenant(tenant);
+  try {
+    return await enregistrerBrouillonJson(deps, meta, wabaId, tenant, name, lu.valeur.texte, lu.valeur.objet);
+  } catch (err) {
+    if (err instanceof FlowJsonInvalidError) return refusDuJson(err);
+    throw err;
+  }
+}
+
+/** Remplace le Flow JSON d'un brouillon sans structure en base (écrit en JSON, ou créé dans le Business Manager). */
+export async function modifierFormulaireEnJson(
+  deps: Pick<FlowRouteDeps, 'meta'> & { flows: Pick<FlowsDep, 'getById'> }, tenant: string, flowId: string, saisie: unknown,
+): Promise<Issue<FormulaireEcrit>> {
+  const b = (saisie ?? {}) as { flow_json?: unknown; screens?: unknown; elements?: unknown };
+  if (b.screens !== undefined || b.elements !== undefined) return refus(400, 'flow_json OU screens, pas les deux');
+  const lu = lireFlowJsonSaisi(b.flow_json);
+  if (!lu.ok) return lu;
+
+  const existing = await deps.flows.getById(flowId, tenant);
+  if (!existing) return refus(404, FORMULAIRE_INCONNU);
+  if (existing.status === 'PUBLISHED') return refus(409, 'flow publié : immuable. Utilisez « Dupliquer pour modifier ».');
+  if (existing.ref !== null) {
+    return refus(409, 'formulaire du constructeur : il se modifie dans le constructeur. Pour le reprendre en JSON, créez-en une copie en JSON.');
+  }
+
+  try {
+    await (await deps.meta.flowClientForTenant(tenant)).updateDraftRaw(flowId, lu.valeur.texte);
+  } catch (err) {
+    if (err instanceof FlowJsonInvalidError) return refusDuJson(err, '. Le brouillon chez Meta peut garder cette version : corrigez puis enregistrez de nouveau.');
+    throw err;
+  }
+  return { ok: true, valeur: { id: flowId, status: 'DRAFT', name: existing.name, fields: [], outputs: sortiesDuFlowJson(lu.valeur.objet) } };
+}
+
+/**
+ * Le Flow JSON d'un formulaire, tel que Meta le garde, mis en forme : l'éditeur JSON de la console et `get_whatsapp_form`.
+ * `modifiable` : un brouillon sans structure en base, le seul qu'on remplace en JSON. Lecture refusée : 422 (voir
+ * `lireSortiesDuFormulaire`).
+ */
+export async function lireJsonDuFormulaire(
+  deps: Pick<FlowRouteDeps, 'meta'> & { flows: Pick<FlowsDep, 'getById'> }, tenant: string, flowId: string,
+): Promise<Issue<{ id: string; name: string; status: FlowRow['status']; flow_json: string; modifiable: boolean }>> {
+  const flow = await deps.flows.getById(flowId, tenant);
+  if (!flow) return refus(404, FORMULAIRE_INCONNU);
+  let json: unknown;
+  try {
+    json = await (await deps.meta.flowClientForTenant(tenant)).flowJson(flowId);
+  } catch (err) {
+    journaliser('warn', 'formulaire_json_illisible', { tenantId: tenant, flowId, err });
+    return refus(422, 'Impossible de lire ce formulaire chez Meta. Réessayez dans un instant.');
+  }
+  return {
+    ok: true,
+    valeur: {
+      id: flow.id, name: flow.name, status: flow.status,
+      // Sans `_ref` : le JSON d'un formulaire du constructeur ne sert ici qu'à en créer un autre (`porteUnRefInterne`).
+      flow_json: JSON.stringify(sansRefInterne(json), null, 2),
+      modifiable: flow.status === 'DRAFT' && flow.ref === null,
+    },
+  };
 }
 
 /**
@@ -392,13 +578,17 @@ export function registerFlows(app: FastifyInstance, deps: FlowRouteDeps, garde: 
   const params = (req: { params: unknown }): string => (req.params as { flowId: string }).flowId;
 
   app.post('/tenants/:tenantId/flows', opts, async (req, reply) => {
-    const r = await creerFormulaireDepuisSaisie(deps, espaceVerifie(req), req.body);
+    const tenant = espaceVerifie(req);
+    const r = porteUnFlowJson(req.body) ? await creerFormulaireEnJson(deps, tenant, req.body) : await creerFormulaireDepuisSaisie(deps, tenant, req.body);
     return r.ok ? reply.code(201).send(r.valeur) : reply.code(r.statut).send(corpsDuRefus(r));
   });
 
   // Édition d'un flow DRAFT : réécrit le flow_json (/assets multipart) + le store. PUBLISHED -> 409 (immuable).
   app.patch('/tenants/:tenantId/flows/:flowId', opts, async (req, reply) => {
-    const r = await modifierBrouillon(deps, espaceVerifie(req), params(req), req.body);
+    const tenant = espaceVerifie(req);
+    const r = porteUnFlowJson(req.body)
+      ? await modifierFormulaireEnJson(deps, tenant, params(req), req.body)
+      : await modifierBrouillon(deps, tenant, params(req), req.body);
     return r.ok ? reply.code(200).send(r.valeur) : reply.code(r.statut).send(corpsDuRefus(r));
   });
 
@@ -420,6 +610,13 @@ export function registerFlows(app: FastifyInstance, deps: FlowRouteDeps, garde: 
 
   app.get('/tenants/:tenantId/flows/:flowId/sorties', opts, async (req, reply) => {
     const r = await lireSortiesDuFormulaire(deps, espaceVerifie(req), params(req));
+    return r.ok ? reply.code(200).send(r.valeur) : reply.code(r.statut).send(corpsDuRefus(r));
+  });
+
+  // Le Flow JSON d'un formulaire, lu chez Meta : l'éditeur JSON (modifier un brouillon sans structure, ou partir d'un
+  // formulaire existant pour en créer un autre).
+  app.get('/tenants/:tenantId/flows/:flowId/json', opts, async (req, reply) => {
+    const r = await lireJsonDuFormulaire(deps, espaceVerifie(req), params(req));
     return r.ok ? reply.code(200).send(r.valeur) : reply.code(r.statut).send(corpsDuRefus(r));
   });
 

@@ -297,6 +297,8 @@ export const ADRESSES: Readonly<Record<string, Decision>> = {
   'GET /flows': outil('list_whatsapp_forms'),
   'POST /flows/refresh': outil('refresh_whatsapp_forms'),
   'GET /flows/:flowId/sorties': outil('get_whatsapp_form'),
+  // Le Flow JSON d'un formulaire (2026-12-04) : `get_whatsapp_form` avec `with_flow_json`.
+  'GET /flows/:flowId/json': outil('get_whatsapp_form'),
   'POST /flows/:flowId/publish': outil('publish_whatsapp_form'),
   'DELETE /flows/:flowId': outil('delete_whatsapp_form'),
 

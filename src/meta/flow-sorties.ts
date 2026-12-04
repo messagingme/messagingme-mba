@@ -24,22 +24,32 @@ export interface SortieFormulaire {
 }
 
 const PROFONDEUR_MAX = 30;
-const NOEUDS_MAX = 5_000;
+/** Les nœuds mis en file, TABLEAUX COMPRIS. Large : un formulaire « région puis ville » porte ses listes en `data`, que
+ *  le parcours en largeur visite avant le `Footer` ; le parcours étant linéaire, la borne ne coûte rien. */
+const NOEUDS_MAX = 50_000;
 const NOM = /^[A-Za-z0-9_]{1,80}$/;
 
 type Obj = Record<string, unknown>;
 const estObj = (v: unknown): v is Obj => v !== null && typeof v === 'object' && !Array.isArray(v);
 
-/** Tous les objets du flow_json, en largeur, bornés. */
+/**
+ * Tous les objets du flow_json, en largeur, bornés. 🔴 LINÉAIRE : la file se lit par un indice, jamais par `shift()`
+ * (quadratique sur une grande file), et la borne compte tout nœud mis en file, tableaux compris. Le JSON vient aussi
+ * d'un client (`lireFlowJsonSaisi`) : 1 Mo de tableaux vides gelait l'API plus d'une minute (relecture du 2026-12-04).
+ */
 function objets(racine: unknown): Obj[] {
   const out: Obj[] = [];
   const file: Array<{ v: unknown; p: number }> = [{ v: racine, p: 0 }];
-  while (file.length > 0 && out.length < NOEUDS_MAX) {
-    const { v, p } = file.shift()!;
+  for (let i = 0; i < file.length; i += 1) {
+    const { v, p } = file[i]!;
     if (p > PROFONDEUR_MAX) continue;
-    const enfants = Array.isArray(v) ? v : estObj(v) ? Object.values(v) : [];
     if (estObj(v)) out.push(v);
-    for (const e of enfants) if (e !== null && typeof e === 'object') file.push({ v: e, p: p + 1 });
+    if (file.length >= NOEUDS_MAX) continue;
+    const enfants = Array.isArray(v) ? v : estObj(v) ? Object.values(v) : [];
+    for (const e of enfants) {
+      if (file.length >= NOEUDS_MAX) break;
+      if (e !== null && typeof e === 'object') file.push({ v: e, p: p + 1 });
+    }
   }
   return out;
 }
@@ -95,4 +105,35 @@ export function sortiesDuFlowJson(flowJson: unknown): SortieFormulaire[] {
     }
   }
   return out;
+}
+
+/**
+ * Un flow_json qui appelle un serveur : `data_api_version` en tête, ou une action `data_exchange` n'importe où. Messaging
+ * Me ne fournit pas d'endpoint : un tel flow passerait la validation de Meta en brouillon et ne marcherait jamais. Même
+ * parcours borné que les sorties ; une action sans `payload` compte aussi (`data_exchange` n'en exige pas).
+ */
+export function appelleUnEndpoint(flowJson: unknown): boolean {
+  if (estObj(flowJson) && flowJson.data_api_version !== undefined) return true;
+  for (const o of objets(flowJson)) {
+    for (const [k, v] of Object.entries(o)) {
+      if (k.startsWith('on-') && estObj(v) && v.name === 'data_exchange') return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * `_ref` dans le `payload` d'un `complete` : la clé que le constructeur grave pour retrouver SON formulaire à la réponse
+ * (`findByRef`). Recopiée dans un JSON écrit à la main, elle ferait ranger les réponses de la copie selon la source, case
+ * de consentement comprise (relecture du 2026-12-04) : refusée à l'écriture, retirée à la lecture.
+ */
+export function porteUnRefInterne(flowJson: unknown): boolean {
+  return objets(flowJson).some((o) => actionsDe(o).some((a) => a.name === 'complete' && '_ref' in a.payload));
+}
+
+/** Une copie du flow_json sans `_ref` dans ses `complete` : le JSON d'un formulaire du constructeur, prêt à recopier. */
+export function sansRefInterne(flowJson: unknown): unknown {
+  const copie: unknown = structuredClone(flowJson);
+  for (const o of objets(copie)) for (const a of actionsDe(o)) if (a.name === 'complete') delete a.payload._ref;
+  return copie;
 }
