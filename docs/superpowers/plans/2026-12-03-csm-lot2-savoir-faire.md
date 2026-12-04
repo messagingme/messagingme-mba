@@ -381,6 +381,12 @@ fiche publique.
 - Tests : `tests/plugin-faq.test.ts` (sorties égales à la génération), ceux de la vitrine.
 - Essai réel : la page développeurs en ligne la montre (curl), et une séance Claude Code y répond.
 - Déploiement : la vitrine au push ; la compétence `faq` à la prochaine publication du plugin.
+- **Livrée le 2026-12-04 (`fedd29491`).** L'entrée `numero-britannique` de `scripts/plugin/faq.ts`, en français et en
+  anglais, texte validé par Julien sans la phrase sur l'attribution des numéros français (non établie) ; « tout de
+  suite » plutôt que « dès le paiement », le numéro étant inclus sans paiement en formule Pro. Régénérés : la
+  compétence `faq`, les deux pages développeurs et leur balisage FAQPage, et tout le centre d'aide, dont la recherche
+  du menu porte les mots de la FAQ sur chaque page (`npm run vitrine:aide`, que ce plan ne prévoyait pas). Essai réel :
+  les pages en ligne la montrent (essai 339) ; la réponse dans Claude Code attend la publication du plugin (livraison 9).
 
 **9. La clôture et la publication (décision 2).** Production : oui, le plugin public.
 - Fait : la garde de fin (chaque besoin du catalogue `relu`, la méthode relue) ; la relecture indépendante du code du lot (socle,

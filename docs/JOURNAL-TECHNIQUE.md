@@ -5,6 +5,20 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-04 : « Pourquoi un numéro britannique ? » dans la FAQ (CSM, lot 2, livraison 8)
+
+La réponse publique de la décision 5 du lot 2 (`fedd29491`) : une entrée de la FAQ (`scripts/plugin/faq.ts`), en
+français et en anglais, sans nommer le fournisseur. Claude en a proposé le premier jet depuis les faits publiés ;
+Julien l'a validé sans la phrase sur l'attribution des numéros français, qui n'était pas établie. « Tout de suite » a
+remplacé « dès le paiement » : en formule Pro, le numéro s'obtient sans rien payer.
+
+- Régénérés : la compétence `faq` du plugin, le bloc FAQ des deux pages développeurs et leur balisage FAQPage, et les
+  118 pages du centre d'aide. Le plan ne prévoyait que les deux premiers : le centre d'aide affiche la même FAQ, et la
+  recherche du menu de chaque page en porte les mots, donc une entrée change toutes ses pages (le manuel le dit
+  désormais, au point 53).
+- Essai réel (339) : les pages développeurs et le centre d'aide en ligne portent l'entrée, dans les deux langues. La
+  réponse dans Claude Code attend la publication du plugin, avec la compétence `accompagner` (livraison 9).
+
 ## 2026-12-04 : Klaviyo, lot B : la migration 0342, puis le serveur des segments (B1)
 
 Décision de Julien du jour (« A, puis B, puis C », Pro et au-delà) ; plan `docs/superpowers/plans/2026-12-04-klaviyo-lot-b-segments.md`,

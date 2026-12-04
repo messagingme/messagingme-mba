@@ -40,8 +40,9 @@ français dans la confirmation de l'agenda et dans le rappel (« lundi 7 décemb
 joué dans le vrai bac à sable). Puis (décisions 11 et 12) : le catalogue neutre, qui parle du CSM et plus de Claude ;
 la qualification des leads refaite autour de l'agent IA ; le septième besoin et la famille CRM de la table (neuf CRM,
 plus Axonaut et Sellsy, avec ce que notre connecteur d'API y fait, et les passerelles Make et n8n qui répondent à la
-place d'un CRM qu'aucun de nos modes n'appelle). Reste : les remarques de Julien, la réponse juridique du numéro britannique (livraison
-8), un essai réel par besoin, puis la publication (livraison 9).
+place d'un CRM qu'aucun de nos modes n'appelle). Reste : les remarques de Julien, un essai réel par besoin, puis la publication (livraison 9). La livraison 8,
+« Pourquoi un numéro britannique ? », est en ligne dans la FAQ de la vitrine depuis le 2026-12-04 (`fedd29491`) ;
+la compétence `faq` du plugin la recevra avec cette publication.
 
 ## KLAVIYO, LOT B : LES SEGMENTS KLAVIYO EN AUDIENCES (EN COURS)
 
