@@ -1184,6 +1184,19 @@ h1{grid-column:1 / -1;grid-row:1;position:relative;z-index:1;font-size:clamp(2.3
 .bt-dedans ul{margin-bottom:16px}
 .bt-solutions + .appels{margin-top:28px}
 .bt-solutions + .appels .bouton-trait{border-color:rgb(1 6 48 / .35)}
+/* Boutiques Shopify, « Vos segments » : les segments importés et ceux créés ici, côte à côte ; dessous, en pleine
+   largeur, la vraie capture du volet Shopify du mini CRM. */
+.bt-segments{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(28px,4vw,56px);align-items:start;margin-top:36px}
+.bt-segments h3{margin:0 0 14px;font-size:1.1rem}
+.bt-importes{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.bt-importes li{display:flex;gap:10px;align-items:flex-start;color:var(--muted)}
+.bt-importes .ic{flex:none;margin-top:.3em;color:var(--action-ink)}
+.bt-criteres{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
+.bt-criteres li{padding:7px 14px;border:1px solid rgb(255 255 255 / .22);border-radius:999px;background:rgb(255 255 255 / .05);font-size:.9rem}
+#segments .bt-note .bt-offre{margin:0 6px 0 0}
+.bt-segments-capture{margin:36px 0 0;max-width:1120px}
+.bt-segments-capture .bt-fenetre{box-shadow:0 40px 80px -40px rgb(0 0 0 / .8)}
+@media (max-width:900px){.bt-segments{grid-template-columns:minmax(0,1fr)}}
 /* Les demandes à Claude, telles qu’on les tape dans Claude Code (Boutiques Shopify). */
 .bt-exemples{list-style:none;margin:0 0 32px;padding:0;display:flex;flex-wrap:wrap;gap:10px}
 .bt-exemples li{padding:10px 16px;border:1px dashed rgb(111 194 254 / .45);border-radius:14px;background:rgb(0 2 20 / .35);font-family:var(--mono);font-size:.9rem}

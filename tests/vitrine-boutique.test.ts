@@ -1,11 +1,13 @@
 import { describe, it, expect } from 'vitest';
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import { PRIX_NUMERO_HT_CENTIMES } from '../src/stripe/abonnement';
 import { OFFRES_RECHARGE } from '../src/stripe/offres';
 import { TEXTES_BOUTIQUES } from '../scripts/vitrine/boutique-textes';
 import { PRIX_NUMERO_AFFICHE_HT_CENTIMES } from '../scripts/vitrine/tunnel-textes';
 import { ENTREES } from '../web/lib/registre-vitrine';
 import { fichierDe } from '../scripts/vitrine/cas';
-import { lire, pagesHtml, texte } from './vitrine-lecture';
+import { SITE, lire, pagesHtml, texte } from './vitrine-lecture';
 import { FAQ } from '../scripts/plugin/faq';
 import { OUTILS } from '../src/mcp/outils';
 import { DROITS, ESSAI_PRO_JOURS, PRIX_PRO_HT_CENTIMES, type Offre } from '../src/offres/offres';
@@ -109,6 +111,19 @@ describe('la page Boutiques Shopify', () => {
     }
   });
 
+  it('« Vos segments » porte l’étiquette de l’offre qui les cible, et la vraie capture du volet Shopify (Julien, 2026-12-04)', () => {
+    // Cibler, enregistrer un segment, en faire une campagne : relu dans les outils qui le font.
+    expect(offreDes(['find_contacts', 'create_saved_segment', 'prepare_campaign'])).toBe('pro');
+    for (const langue of ['fr', 'en'] as const) {
+      const s = section(langue, 'segments');
+      expect(s, langue).toContain(etiquetteDOffre('pro', langue));
+      // L'image de l'étape 10 de la fiche d'aide, versionnée par son contenu : une capture absente n'aurait pas d'empreinte.
+      const src = s.match(/<img src="([^"?]+)\?v=[0-9a-f]{8}"/)?.[1];
+      expect(src, langue).toBe(`/img/aide/brancher-ma-boutique-shopify/etape-10${langue === 'en' ? '-en' : ''}.webp`);
+      expect(existsSync(join(SITE, src!.slice(1))), langue).toBe(true);
+    }
+  });
+
   it('🔴 la solution Pro dit les chiffres de la grille, et la Free qu’elle se pilote sans la console', () => {
     // Ce que la solution affirme sans chiffre : le relire si la grille change.
     expect(DROITS.pro.limites.badge).toBe(false);
@@ -145,6 +160,8 @@ describe('la page Boutiques Shopify', () => {
     const cartes = (t: typeof fr) => t.ventes.cartes.map((c) => `${c.icone}|${c.pro ? 'pro' : ''}`);
     expect(cartes(en)).toEqual(cartes(fr));
     expect(en.mcp.exemples.length).toBe(fr.mcp.exemples.length);
+    expect(en.segments.importes.liste.length).toBe(fr.segments.importes.liste.length);
+    expect(en.segments.crees.liste.length).toBe(fr.segments.crees.liste.length);
     const solutions = (t: typeof fr) => t.commencer.solutions.map((s) => `${s.nom}|${s.offre}|${s.liste.length}|${s.intro ? 1 : 0}`);
     expect(solutions(en)).toEqual(solutions(fr));
   });

@@ -9,6 +9,7 @@
 import { ACCUEIL, fichierDe, fil, page } from './cas';
 import type { Langue } from './cas-textes';
 import { insecables } from './guide-meta';
+import { versionnee } from './images';
 import { etiquetteDOffre } from './offres-outils';
 import { TEXTES_BOUTIQUES, type Carte, type Solution, type TexteBoutique } from './boutique-textes';
 import { sectionTunnel } from './tunnel';
@@ -61,6 +62,46 @@ const icone = (nom: string) => `<span class="bt-ic"><svg class="ic" aria-hidden=
 const carte = (langue: Langue) => (c: Carte) => c.pro
   ? `        <li class="bt-payante"><div class="bt-carte-tete">${icone(c.icone)}${etiquetteDOffre('pro', langue)}</div><h3>${c.titre}</h3><p>${c.texte}</p></li>`
   : `        <li>${icone(c.icone)}<h3>${c.titre}</h3><p>${c.texte}</p></li>`;
+
+/**
+ * La vraie capture du volet Shopify du mini CRM, celle de l'étape 10 de la fiche d'aide « Brancher ma boutique
+ * Shopify » (`npm run aide:captures`) : refaite là-bas, elle change ici à la génération suivante (`versionnee`).
+ */
+const CAPTURE_SEGMENTS: Readonly<Record<Langue, string>> = {
+  fr: '/img/aide/brancher-ma-boutique-shopify/etape-10.webp', en: '/img/aide/brancher-ma-boutique-shopify/etape-10-en.webp',
+};
+
+/** Les segments : ceux importés de Shopify, ceux créés ici, la capture du volet ; l'étiquette de l'offre qui les ouvre. */
+const segments = (t: TexteBoutique, langue: Langue): string[] => {
+  const s = t.segments;
+  const coche = '<svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>';
+  return [
+    '  <section class="f-bloc" id="segments">',
+    '    <div class="cadre">',
+    `      <p class="f-surtitre">${s.surtitre}</p>`,
+    `      <h2 class="f-titre">${deux(s.titre)}</h2>`,
+    `      <p class="f-texte">${s.texte}</p>`,
+    '      <div class="bt-segments">',
+    '        <div>',
+    `          <h3>${s.importes.titre}</h3>`,
+    '          <ul class="bt-importes">',
+    ...s.importes.liste.map((x) => `            <li>${coche}${x}</li>`),
+    '          </ul>',
+    '        </div>',
+    '        <div>',
+    `          <h3>${s.crees.titre}</h3>`,
+    '          <ul class="bt-criteres">',
+    ...s.crees.liste.map((x) => `            <li>${x}</li>`),
+    '          </ul>',
+    '        </div>',
+    '      </div>',
+    `      <p class="bt-note">${etiquetteDOffre('pro', langue)} ${s.note}</p>`,
+    // En pleine largeur : à côté des listes, l'écran de la console ne se lisait pas.
+    `      <figure class="bt-segments-capture"><span class="bt-fenetre"><img src="${versionnee(CAPTURE_SEGMENTS[langue])}" alt="${s.capture}" width="1280" height="800" loading="lazy"></span></figure>`,
+    '    </div>',
+    '  </section>',
+  ];
+};
 
 /** Les deux boutons de la page : « Démarrer » (le tunnel) et « Démo ». */
 const appels = (t: TexteBoutique, langue: Langue, retrait: string): string[] => [
@@ -117,6 +158,8 @@ function mainBoutique(t: TexteBoutique, langue: Langue, adresse: string): string
     '      </ul>',
     '    </div>',
     '  </section>',
+    '',
+    ...segments(t, langue),
     '',
     '  <section class="f-bloc f-film" id="claude">',
     '    <div class="cadre">',

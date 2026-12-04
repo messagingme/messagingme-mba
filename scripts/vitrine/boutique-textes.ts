@@ -44,6 +44,17 @@ export interface TexteBoutique {
   readonly telephone: { readonly aria: string; readonly boutique: string; readonly compte: string; readonly jour: string; readonly bulles: readonly BulleTel[] };
   readonly ventes: { readonly surtitre: string; readonly titre: readonly [string, string]; readonly cartes: readonly Carte[] };
   /**
+   * Les segments (Julien, 2026-12-04 : « on ne parle pas assez des segments ») : ceux importés de Shopify, ceux créés ici
+   * à partir des commandes, et la vraie capture du volet Shopify du mini CRM (celle de l'étape 10 de la fiche d'aide).
+   * Cibler un segment, l'enregistrer, en faire une campagne : formule Pro (`find_contacts`, `create_saved_segment`).
+   */
+  readonly segments: {
+    readonly surtitre: string; readonly titre: readonly [string, string]; readonly texte: string;
+    readonly importes: { readonly titre: string; readonly liste: readonly string[] };
+    readonly crees: { readonly titre: string; readonly liste: readonly string[] };
+    readonly note: string; readonly capture: string;
+  };
+  /**
    * Le pilotage par MCP dans Claude Code : des demandes telles qu'on les tape, puis le film (fait le 2026-10-28 dans
    * `~/engageme-motion/engageme-cas-shopify` : `site/films/<nom>`, `-en` et `-9x16`), qui sert aussi d'image de partage.
    * `film.texte` ne s'affiche pas : il décrit le film dans le JSON-LD.
@@ -99,6 +110,34 @@ const fr = (): TexteBoutique => {
         { titre: 'Ce que WhatsApp vous rapporte', texte: 'Le chiffre d’affaires des commandes payées après un message WhatsApp, source par source : relance de panier, campagne, agent IA.', icone: 'i-chart-line-up' },
       ],
     },
+    segments: {
+      surtitre: 'Vos segments',
+      titre: ['Vos clients Shopify,', 'en segments prêts à cibler.'],
+      texte: 'Importez les segments que vous avez créés dans Shopify, ou créez les vôtres à partir des commandes. Enregistrés sous un nom, ils se recalculent à chaque campagne : le nouveau client qui en remplit les critères y entre tout seul.',
+      importes: {
+        titre: 'Importés de Shopify',
+        liste: [
+          'Vos segments Shopify, 20 suivis au plus, relus chaque jour',
+          'Les étiquettes de vos clients : VIP, grossiste…',
+          'Vos commandes passées, jusqu’à 24&nbsp;mois',
+        ],
+      },
+      crees: {
+        titre: 'Créés ici, en quelques clics',
+        liste: [
+          'Deux commandes en 90&nbsp;jours',
+          'Plus de 200&nbsp;€ dépensés',
+          'Rien commandé depuis 6&nbsp;mois',
+          'A acheté le sérum, pas la crème',
+          'Dernier sérum il y a 60 à 120&nbsp;jours',
+          'A acheté dans la collection Été',
+          'A écrit sans commander',
+          'A cliqué sans commander',
+        ],
+      },
+      note: 'Vos segments ciblent vos campagnes, dans la console comme dans Claude Code.',
+      capture: 'Le mini CRM de la console, volet Shopify : les clients qui ont passé au moins 2 commandes payées sur les 90 derniers jours',
+    },
     mcp: {
       surtitre: 'Avec Claude Code',
       titre: ['Toutes vos intégrations Shopify,', 'pilotées par MCP dans Claude Code.'],
@@ -139,7 +178,8 @@ const fr = (): TexteBoutique => {
           numero: 'Solution 2', nom: 'Pro', prix: euros(PRIX_PRO_HT_CENTIMES.mois, 'fr'), detail: `par mois, ${ESSAI_PRO_JOURS}&nbsp;jours d’essai la première fois`, offre: 'pro',
           intro: 'Tout ce que fait Free, et :',
           liste: [
-            'Vos promotions en campagne, aux clients choisis par leurs commandes',
+            'Vos segments : ceux de Shopify, et les vôtres par commandes, dépense, produits ou collections, enregistrés sous un nom',
+            'Vos promotions en campagne, à ces segments',
             'La console : l’Inbox de votre équipe et la carte de votre boutique',
             'Votre ROI : le chiffre d’affaires de chaque campagne en face de son coût, et le travail de votre agent IA en chiffres',
             'La bulle WhatsApp sans la mention « Propulsé par Messaging Me »',
@@ -157,7 +197,8 @@ const fr = (): TexteBoutique => {
         { id: 'faq-prix', q: 'Combien coûte la relance des paniers abandonnés ?', r: `0&nbsp;€ d’abonnement avec l’offre Free. Meta facture chaque message envoyé à votre boutique, sans supplément de notre part ; avec la ligne de crédit (formule Pro ou Business), vous les prépayez chez Messaging Me, à un prix tout compris. Il vous faut un numéro relié par Meta (le vôtre, ou un numéro fourni à ${numero} par mois), et votre agent IA consomme un crédit prépayé.` },
         { id: 'faq-app', q: 'Faut-il installer une app de l’App Store de Shopify ?', r: 'Non. L’app se crée dans votre propre organisation Shopify, sans validation de Shopify : Claude la crée pour vous, ou la console vous guide en cinq minutes. Vous n’avez qu’à cliquer « Installer ».' },
         { id: 'faq-reponse', q: 'Qui répond quand le client répond à la relance ?', r: 'Celui que vous avez choisi : votre agent IA, avec ce qu’il sait de votre boutique, ou votre équipe. Sans la réponse, l’agent vous passe la main.' },
-        { id: 'faq-promotion', q: 'Puis-je envoyer une promotion à mes clients ?', r: 'Oui, avec la formule Pro, depuis la console ou Claude Code : vous choisissez vos clients par étiquette, ou par leurs commandes (combien, pour quel montant, la dernière quand), vous voyez qui recevra la campagne, et rien ne part sans votre oui. Seuls ceux qui ont accepté WhatsApp la reçoivent, et un STOP est toujours respecté. En formule Free, vous envoyez un message à un client à la fois.' },
+        { id: 'faq-promotion', q: 'Puis-je envoyer une promotion à mes clients ?', r: 'Oui, avec la formule Pro, depuis la console ou Claude Code : vous choisissez vos clients par segment (importé de Shopify ou créé ici), par étiquette, ou par leurs commandes (combien, pour quel montant, la dernière quand), vous voyez qui recevra la campagne, et rien ne part sans votre oui. Seuls ceux qui ont accepté WhatsApp la reçoivent, et un STOP est toujours respecté. En formule Free, vous envoyez un message à un client à la fois.' },
+        { id: 'faq-segments', q: 'Puis-je reprendre mes segments Shopify ?', r: 'Oui, en formule Pro : vous choisissez les segments de votre boutique à suivre, 20 au plus, et leurs membres se relisent chaque jour. Vous les ciblez dans vos campagnes, seuls ou avec vos propres critères (commandes, dépense, produits, collections), et vous enregistrez le tout sous un nom.' },
         { id: 'faq-chiffre', q: 'Comment savoir ce que WhatsApp me rapporte ?', r: 'Dès l’offre Free, en le demandant à Claude Code : le chiffre d’affaires des commandes payées dans les 5&nbsp;jours après un message WhatsApp, source par source (relance de panier, campagne, agent IA), dont la part prouvée (le panier relancé lui-même payé, ou une visite venue d’un lien WhatsApp), et vos paniers relancés et récupérés. En formule Pro, la console met en face le coût de vos messages et votre ROI.' },
         { id: 'faq-repondre', q: 'Puis-je répondre moi-même à mes clients ?', r: 'Oui. En formule Pro, vous et votre équipe répondez depuis l’Inbox de la console, et vous reprenez la main sur votre agent IA quand vous le voulez. En formule Free, vous le demandez à Claude : il vous montre qui vous a écrit, et vous répondez dans les 24&nbsp;heures qui suivent leur message.' },
         { id: 'faq-numero', q: 'Quel numéro WhatsApp utiliser ?', r: `Celui que le guide ci-dessus vous donne, en quelques questions. Les messages de votre boutique partent d’un numéro API, relié par Meta : votre numéro libre, un numéro fourni à ${numero} par mois (inclus en formule Pro), ou le numéro de votre application WhatsApp Business, que vous gardez. Pas de compte Meta Business ? La fenêtre de Meta le crée en chemin.` },
@@ -209,6 +250,34 @@ const en = (): TexteBoutique => {
         { titre: 'What WhatsApp brings you', texte: 'The revenue from orders paid after a WhatsApp message, source by source: checkout reminder, campaign, AI agent.', icone: 'i-chart-line-up' },
       ],
     },
+    segments: {
+      surtitre: 'Your segments',
+      titre: ['Your Shopify customers,', 'in segments ready to target.'],
+      texte: 'Import the segments you built in Shopify, or create your own from orders. Saved under a name, they are recalculated at each campaign: a new customer who meets the criteria joins on their own.',
+      importes: {
+        titre: 'Imported from Shopify',
+        liste: [
+          'Your Shopify segments, up to 20 followed, read again every day',
+          'Your customers’ tags: VIP, wholesale…',
+          'Your past orders, up to 24 months',
+        ],
+      },
+      crees: {
+        titre: 'Created here, in a few clicks',
+        liste: [
+          'Two orders in 90 days',
+          'Over €200 spent',
+          'Nothing ordered for 6 months',
+          'Bought the serum, not the cream',
+          'Last serum 60 to 120 days ago',
+          'Bought in the Summer collection',
+          'Wrote without ordering',
+          'Clicked without ordering',
+        ],
+      },
+      note: 'Your segments target your campaigns, in the console as in Claude Code.',
+      capture: 'The console’s mini CRM, Shopify panel: the customers with at least 2 paid orders over the last 90 days',
+    },
     mcp: {
       surtitre: 'With Claude Code',
       titre: ['All your Shopify integrations,', 'run through MCP in Claude Code.'],
@@ -249,7 +318,8 @@ const en = (): TexteBoutique => {
           numero: 'Option 2', nom: 'Pro', prix: euros(PRIX_PRO_HT_CENTIMES.mois, 'en'), detail: `a month, a ${ESSAI_PRO_JOURS}-day trial the first time`, offre: 'pro',
           intro: 'Everything Free does, and:',
           liste: [
-            'Your promotions as campaigns, to customers picked by their orders',
+            'Your segments: Shopify’s, and your own by orders, spend, products or collections, saved under a name',
+            'Your promotions as campaigns, to these segments',
             'The console: your team’s Inbox and your store’s card',
             'Your ROI: each campaign’s revenue against its cost, and your AI agent’s work in figures',
             'The WhatsApp bubble without the “Powered by Messaging Me” line',
@@ -267,7 +337,8 @@ const en = (): TexteBoutique => {
         { id: 'faq-prix', q: 'How much does the abandoned checkout reminder cost?', r: `€0 a month with the Free plan. Meta bills each message sent to your store, with no surcharge from us; with the credit line (Pro or Business plan), you prepay them at Messaging Me, at an all-inclusive price. You need a number connected through Meta (yours, or a provided number at ${numero} a month), and your AI agent uses prepaid credit.` },
         { id: 'faq-app', q: 'Do I need to install an app from the Shopify App Store?', r: 'No. The app is created in your own Shopify organization, with no Shopify review: Claude creates it for you, or the console walks you through it in five minutes. All you have to do is click “Install”.' },
         { id: 'faq-reponse', q: 'Who answers when the customer replies to the reminder?', r: 'The one you chose: your AI agent, with what it knows about your store, or your team. Without the answer, the agent hands over to you.' },
-        { id: 'faq-promotion', q: 'Can I send a promotion to my customers?', r: 'Yes, with the Pro plan, from the console or Claude Code: you pick your customers by tag, or by their orders (how many, for how much, the last one when), you see who will receive the campaign, and nothing goes out without your yes. Only those who accepted WhatsApp receive it, and a STOP is always respected. With the Free plan, you send a message to one customer at a time.' },
+        { id: 'faq-promotion', q: 'Can I send a promotion to my customers?', r: 'Yes, with the Pro plan, from the console or Claude Code: you pick your customers by segment (imported from Shopify or created here), by tag, or by their orders (how many, for how much, the last one when), you see who will receive the campaign, and nothing goes out without your yes. Only those who accepted WhatsApp receive it, and a STOP is always respected. With the Free plan, you send a message to one customer at a time.' },
+        { id: 'faq-segments', q: 'Can I use my Shopify segments?', r: 'Yes, with the Pro plan: you choose the segments of your store to follow, up to 20, and their members are read again every day. You target them in your campaigns, alone or with your own criteria (orders, spend, products, collections), and you save the whole under a name.' },
         { id: 'faq-chiffre', q: 'How do I know what WhatsApp brings me?', r: 'From the Free plan, by asking Claude Code: the revenue from orders paid within 5 days after a WhatsApp message, source by source (checkout reminder, campaign, AI agent), with its proven part (the reminded checkout itself paid, or a visit from a WhatsApp link), and your checkouts reminded and recovered. With Pro, the console sets the cost of your messages and your ROI against it.' },
         { id: 'faq-repondre', q: 'Can I reply to my customers myself?', r: 'Yes. With Pro, you and your team reply from the console’s Inbox, and you take over from your AI agent whenever you want. With Free, you ask Claude: it shows you who wrote to you, and you reply within 24 hours of their message.' },
         { id: 'faq-numero', q: 'Which WhatsApp number should I use?', r: `The one the guide above gives you, in a few questions. Your store’s messages go out from an API number, connected through Meta: your available number, a provided number at ${numero} a month (included in Pro), or the number of your WhatsApp Business app, which you keep. No Meta Business account? Meta’s window creates it along the way.` },

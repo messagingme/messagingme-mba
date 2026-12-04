@@ -173,8 +173,12 @@ Code) : `app.messagingme.fr/solutions/shopify/`, jumelle `/en/solutions/shopify-
 les secteurs. D'abord « Augmentez vos ventes sur votre boutique Shopify », avec le téléphone de la relance et les
 boutons « Démarrer » et « Démo de 15 min ». Puis « Ce que nous faisons », huit cartes : le panier abandonné, la commande
 payée, la commande expédiée, l'agent IA qui connaît le catalogue, la bulle WhatsApp, les promotions (marquées « Offre
-Pro »), les clients abonnés, le chiffre d'affaires rapporté. Puis « Toutes vos intégrations Shopify, pilotées par MCP
-dans Claude Code » : quatre demandes telles qu'on les tape, le film (la boutique branchée en parlant à Claude Code, puis
+Pro »), les clients abonnés, le chiffre d'affaires rapporté. Puis « Vos segments » (formule Pro, son étiquette dessus) :
+ceux importés de Shopify (les segments suivis, les étiquettes des clients, les commandes passées jusqu'à 24 mois), ceux
+créés à partir des commandes, en exemples (deux commandes en 90 jours, plus de 200 € dépensés, un produit acheté sans
+l'autre, le réassort, une collection, a écrit ou a cliqué sans commander), enregistrés sous un nom pour les campagnes,
+et la vraie capture du volet Shopify du mini CRM (celle de l'étape 10 de la fiche d'aide). Puis « Toutes vos
+intégrations Shopify, pilotées par MCP dans Claude Code » : quatre demandes telles qu'on les tape, le film (la boutique branchée en parlant à Claude Code, puis
 la relance, la question et la commande ; en 9:16 au téléphone, son affiche sert d'image de partage) et le lien de la doc
 MCP. Puis « Comment commencer ? » : deux solutions, Free et Pro, dont le contenu se déplie (« Ce qu'il y a dedans »),
 chacune avec son bouton « Démarrer », qui ouvre le tunnel du numéro de la page avec cette offre déjà choisie, et le

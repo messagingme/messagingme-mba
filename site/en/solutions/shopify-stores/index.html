@@ -94,7 +94,15 @@
      "name": "Can I send a promotion to my customers?",
      "acceptedAnswer": {
       "@type": "Answer",
-      "text": "Yes, with the Pro plan, from the console or Claude Code: you pick your customers by tag, or by their orders (how many, for how much, the last one when), you see who will receive the campaign, and nothing goes out without your yes. Only those who accepted WhatsApp receive it, and a STOP is always respected. With the Free plan, you send a message to one customer at a time."
+      "text": "Yes, with the Pro plan, from the console or Claude Code: you pick your customers by segment (imported from Shopify or created here), by tag, or by their orders (how many, for how much, the last one when), you see who will receive the campaign, and nothing goes out without your yes. Only those who accepted WhatsApp receive it, and a STOP is always respected. With the Free plan, you send a message to one customer at a time."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Can I use my Shopify segments?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Yes, with the Pro plan: you choose the segments of your store to follow, up to 20, and their members are read again every day. You target them in your campaigns, alone or with your own criteria (orders, spend, products, collections), and you save the whole under a name."
      }
     },
     {
@@ -410,6 +418,39 @@
     </div>
   </section>
 
+  <section class="f-bloc" id="segments">
+    <div class="cadre">
+      <p class="f-surtitre">Your segments</p>
+      <h2 class="f-titre">Your Shopify customers, <span class="sec-accent">in segments ready to target.</span></h2>
+      <p class="f-texte">Import the segments you built in Shopify, or create your own from orders. Saved under a name, they are recalculated at each campaign: a new customer who meets the criteria joins on their own.</p>
+      <div class="bt-segments">
+        <div>
+          <h3>Imported from Shopify</h3>
+          <ul class="bt-importes">
+            <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Your Shopify segments, up to 20 followed, read again every day</li>
+            <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Your customers’ tags: VIP, wholesale…</li>
+            <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Your past orders, up to 24 months</li>
+          </ul>
+        </div>
+        <div>
+          <h3>Created here, in a few clicks</h3>
+          <ul class="bt-criteres">
+            <li>Two orders in 90 days</li>
+            <li>Over €200 spent</li>
+            <li>Nothing ordered for 6 months</li>
+            <li>Bought the serum, not the cream</li>
+            <li>Last serum 60 to 120 days ago</li>
+            <li>Bought in the Summer collection</li>
+            <li>Wrote without ordering</li>
+            <li>Clicked without ordering</li>
+          </ul>
+        </div>
+      </div>
+      <p class="bt-note"><span class="bt-offre" data-etiquette="pro">Pro plan</span> Your segments target your campaigns, in the console as in Claude Code.</p>
+      <figure class="bt-segments-capture"><span class="bt-fenetre"><img src="/img/aide/brancher-ma-boutique-shopify/etape-10-en.webp?v=62e19c6f" alt="The console’s mini CRM, Shopify panel: the customers with at least 2 paid orders over the last 90 days" width="1280" height="800" loading="lazy"></span></figure>
+    </div>
+  </section>
+
   <section class="f-bloc f-film" id="claude">
     <div class="cadre">
       <p class="f-surtitre">With Claude Code</p>
@@ -458,7 +499,8 @@
             <summary>What’s included</summary>
             <p>Everything Free does, and:</p>
             <ul>
-              <li>Your promotions as campaigns, to customers picked by their orders</li>
+              <li>Your segments: Shopify’s, and your own by orders, spend, products or collections, saved under a name</li>
+              <li>Your promotions as campaigns, to these segments</li>
               <li>The console: your team’s Inbox and your store’s card</li>
               <li>Your ROI: each campaign’s revenue against its cost, and your AI agent’s work in figures</li>
               <li>The WhatsApp bubble without the “Powered by Messaging Me” line</li>
@@ -986,7 +1028,8 @@
         <details id="faq-prix"><summary>How much does the abandoned checkout reminder cost?</summary><p>€0 a month with the Free plan. Meta bills each message sent to your store, with no surcharge from us; with the credit line (Pro or Business plan), you prepay them at Messaging Me, at an all-inclusive price. You need a number connected through Meta (yours, or a provided number at €3.50 a month), and your AI agent uses prepaid credit.</p></details>
         <details id="faq-app"><summary>Do I need to install an app from the Shopify App Store?</summary><p>No. The app is created in your own Shopify organization, with no Shopify review: Claude creates it for you, or the console walks you through it in five minutes. All you have to do is click “Install”.</p></details>
         <details id="faq-reponse"><summary>Who answers when the customer replies to the reminder?</summary><p>The one you chose: your AI agent, with what it knows about your store, or your team. Without the answer, the agent hands over to you.</p></details>
-        <details id="faq-promotion"><summary>Can I send a promotion to my customers?</summary><p>Yes, with the Pro plan, from the console or Claude Code: you pick your customers by tag, or by their orders (how many, for how much, the last one when), you see who will receive the campaign, and nothing goes out without your yes. Only those who accepted WhatsApp receive it, and a STOP is always respected. With the Free plan, you send a message to one customer at a time.</p></details>
+        <details id="faq-promotion"><summary>Can I send a promotion to my customers?</summary><p>Yes, with the Pro plan, from the console or Claude Code: you pick your customers by segment (imported from Shopify or created here), by tag, or by their orders (how many, for how much, the last one when), you see who will receive the campaign, and nothing goes out without your yes. Only those who accepted WhatsApp receive it, and a STOP is always respected. With the Free plan, you send a message to one customer at a time.</p></details>
+        <details id="faq-segments"><summary>Can I use my Shopify segments?</summary><p>Yes, with the Pro plan: you choose the segments of your store to follow, up to 20, and their members are read again every day. You target them in your campaigns, alone or with your own criteria (orders, spend, products, collections), and you save the whole under a name.</p></details>
         <details id="faq-chiffre"><summary>How do I know what WhatsApp brings me?</summary><p>From the Free plan, by asking Claude Code: the revenue from orders paid within 5 days after a WhatsApp message, source by source (checkout reminder, campaign, AI agent), with its proven part (the reminded checkout itself paid, or a visit from a WhatsApp link), and your checkouts reminded and recovered. With Pro, the console sets the cost of your messages and your ROI against it.</p></details>
         <details id="faq-repondre"><summary>Can I reply to my customers myself?</summary><p>Yes. With Pro, you and your team reply from the console’s Inbox, and you take over from your AI agent whenever you want. With Free, you ask Claude: it shows you who wrote to you, and you reply within 24 hours of their message.</p></details>
         <details id="faq-numero"><summary>Which WhatsApp number should I use?</summary><p>The one the guide above gives you, in a few questions. Your store’s messages go out from an API number, connected through Meta: your available number, a provided number at €3.50 a month (included in Pro), or the number of your WhatsApp Business app, which you keep. No Meta Business account? Meta’s window creates it along the way.</p></details>
