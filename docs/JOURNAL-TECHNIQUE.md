@@ -28,7 +28,14 @@ court était déjà là : un formulaire du Business Manager a tout son circuit (
 rangement par le bloc Formulaire), donc un formulaire écrit en JSON en devient un, sans migration. Bouton « Créer en
 JSON », éditeur dont les erreurs de Meta mènent à leur ligne (le texte part sans être reformaté pour ça), lien « JSON »
 sur chaque carte pour partir d'un existant, `flow_json` sur les outils de Claude. Refus avant Meta d'un JSON qui
-appelle un serveur. Plan : `docs/superpowers/plans/2026-12-04-formulaire-en-json.md`.
+appelle un serveur. Plan : `docs/superpowers/plans/2026-12-04-formulaire-en-json.md`. Serveur `99f4ad62a`, déployé avec
+la 0342 de Klaviyo (run 47365032971, migration avant) ; console `c4ffd3349`, poussée après la fin du déploiement.
+Relecture : le parcours borné du JSON était quadratique (`file.shift()`, tableaux non comptés), un JSON piégé de 1 Mo
+gelait l'API plus d'une minute ; linéaire depuis, test vu à 174 s sur l'ancien parcours. Essai réel le jour même :
+formulaire « région puis ville » créé par Claude sur la SANDBOX, accepté par Meta sans erreur (une liste déroulante dont
+chaque choix porte `on-select-action` `update_data` vers les données de l'écran), publié, envoyé au numéro d'essai comme
+le fait un bloc (écran `FORM`, aucune donnée initiale) : la liste des villes se remplit au choix de la région, et la
+réponse est revenue. Non relu : son contenu en base, la sonde ayant été refusée par le garde-fou du mode automatique.
 
 ## 2026-12-04 : le connecteur d'API par client et secret (OAuth client credentials), et la migration 0341
 
