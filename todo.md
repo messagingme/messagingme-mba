@@ -9,6 +9,10 @@
 - **Une modification refusée par Meta reste peut-être son brouillon** (`updateDraftRaw`) : non mesuré. Le refus le dit
   (« le brouillon chez Meta peut garder cette version ») ; à trancher à la première occasion par un `GET /{flow}/assets`
   après un refus.
+- **Une publication lente se montre en brouillon, et la republier rend l'anglais de Meta** (vu le 2026-12-04, 1 fois sur
+  12) : la page rechargée avant la fin de `publish` montre « Brouillon » ; « Publier » de nouveau rend « Meta: Flow cannot
+  be published as it's not in DRAFT state ». « Rafraîchir » remet « Publié ». Traiter ce refus comme un succès (relire le
+  statut chez Meta, `markPublished`) et le dire en français.
 - **Le plafond de `flow_json` depuis Claude** est celui de la route MCP (environ 1 Mo d'enveloppe), sous les 4 Mo de la
   console : la description dit qu'une image se pose dans la console, ce qui suffit tant qu'aucun client n'écrit de très
   gros JSON par Claude.
