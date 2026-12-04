@@ -40,6 +40,12 @@ export const CLES_SEGMENT = {
    */
   segmentShopify: 'segment_segment_shopify',
   /**
+   * Intégration Klaviyo, lot B, livraison B2 : les segments que le marchand a construits DANS KLAVIYO et qu'il suit, leurs
+   * profils rattachés aux fiches par la synchronisation (`klaviyo_segment_membres`). Pas une boutique : ni Shopify ni ses
+   * commandes.
+   */
+  segmentKlaviyo: 'segment_segment_klaviyo',
+  /**
    * Segments Shopify enrichis, lot 4 : les deux boutons prêts, valeur `true` et rien d'autre. Un message reçu (ou un
    * clic attribué) connu, et aucune commande enregistrée pour la fiche dans l'espace.
    */
@@ -144,6 +150,19 @@ export interface EtiquettesShopifyVisees { etiquettes: string[]; mode: 'toutes' 
 export interface SegmentsShopifyVises { segments: string[]; mode: 'toutes' | 'une' }
 
 /**
+ * « Membre du segment Klaviyo » (intégration Klaviyo, lot B2) : de TOUS ces segments (`toutes`) ou de l'un d'eux (`une`),
+ * suivis et lus, tels que la dernière lecture complète de chacun les a rendus. Les identifiants sont ceux de Klaviyo
+ * (`MOTIF_ID_KLAVIYO`).
+ */
+export interface SegmentsKlaviyoVises { segments: string[]; mode: 'toutes' | 'une' }
+
+/**
+ * L'identifiant Klaviyo d'un segment ou d'un profil : des lettres et des chiffres, jamais un chemin ni une adresse. La règle
+ * de la validation, du schéma de l'outil MCP, et des colonnes de la migration 0342 (`src/klaviyo/bornes.ts` la reprend).
+ */
+export const MOTIF_ID_KLAVIYO = '^[A-Za-z0-9]{1,64}$';
+
+/**
  * Bornes d'une donnée cliente, refusées au-delà (jamais tronquées : un critère tronqué vise une autre population).
  * `etiquetteShopifyMax` est la borne de Shopify, lue dans sa documentation (REST Admin 2026-10, ressource Customer, mise à
  * jour d'un client : « Each tag can have up to 255 characters »), comptée en caractères (points de code), comme le CHECK de
@@ -154,6 +173,8 @@ export const BORNES_SEGMENTS = {
   etiquettesShopifyMax: 20, etiquetteShopifyMax: 255,
   /** Les segments Shopify suivis par espace (lot 6c, question 11 de la spec), et donc visés par un critère. */
   segmentsShopifyMax: 20,
+  /** Les segments Klaviyo suivis par espace (lot B de Klaviyo, la règle de Shopify), et donc visés par un critère. */
+  segmentsKlaviyoMax: 20,
 } as const;
 
 /** Ce que l'API sait cibler pour un espace (`GET /tenants/:id/contacts/segments`). */
@@ -194,6 +215,11 @@ export interface SuiviSegmentsVue {
    * critère de segment Shopify.
    */
   segmentsShopify?: boolean;
+  /**
+   * L'API sait cibler par segment Klaviyo (lot B2) et lister les segments lus (`GET .../contacts/segments/segments-klaviyo`).
+   * 🔴 Absent d'une API plus ancienne : la console ne propose alors aucun critère de segment Klaviyo.
+   */
+  segmentsKlaviyo?: boolean;
   /**
    * L'API sait cibler la dernière commande face à la dernière analyse (lot 7b), ET l'espace a la fonction `analyse` et
    * une boutique. 🔴 Absent d'une API plus ancienne (elle refuserait la clé) ou d'un espace sans l'analyse (le critère y
@@ -300,7 +326,8 @@ export function plagePosee(p: Plage | undefined): boolean {
  */
 export function filtreSegment(
   cle: CleSegment,
-  valeur: PlageSurJours | number | string[] | AchatsVises | Reassort | CollectionsVisees | EtiquettesShopifyVisees | SegmentsShopifyVises | RapportAnalyseCommande | true,
+  valeur: PlageSurJours | number | string[] | AchatsVises | Reassort | CollectionsVisees | EtiquettesShopifyVisees | SegmentsShopifyVises
+    | SegmentsKlaviyoVises | RapportAnalyseCommande | true,
 ): ContactFieldFilter {
   return { key: cle, op: OP_SEGMENT, value: JSON.stringify(valeur) };
 }

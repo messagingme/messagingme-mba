@@ -48,6 +48,7 @@ import { depsScenarios } from './aide/scenarios-api';
 import type { DepsReprise } from '../src/shopify/reprise';
 import type { DepsCollections } from '../src/shopify/collections';
 import type { DepsEtiquettes } from '../src/shopify/etiquettes';
+import type { DepsSynchroKlaviyo } from '../src/klaviyo/synchro';
 
 /**
  * LES DÉPENDANCES DE ROUTES DEVENUES REQUISES, EN VALEURS INERTES NOMMÉES (lot 3 de l'audit ponytail, 2026-09-26).
@@ -1449,7 +1450,46 @@ export const etiquettesInertes: DepsEtiquettes = {
   enfiler: neDevraitPasEtreAppelee('shopify.etiquettes.enfiler'),
 };
 
+/**
+ * L'intégration Klaviyo (lot B) : rien de branché, aucun segment ; rien ne s'appelle chez Klaviyo, ne s'écrit ni ne
+ * s'enfile.
+ */
+export const klaviyoInerte: DepsSynchroKlaviyo = {
+  magasin: {
+    etat: async () => null,
+    cleChiffree: async () => null,
+    brancher: neDevraitPasEtreAppelee('klaviyo.brancher'),
+    debrancher: async () => false,
+    refuserCle: neDevraitPasEtreAppelee('klaviyo.refuserCle'),
+    attester: neDevraitPasEtreAppelee('klaviyo.attester'),
+    attestation: async () => null,
+    demander: async () => null,
+    annulerDemande: neDevraitPasEtreAppelee('klaviyo.annulerDemande'),
+    dues: async () => [],
+    prendre: async () => null,
+    relacher: neDevraitPasEtreAppelee('klaviyo.relacher'),
+    finir: neDevraitPasEtreAppelee('klaviyo.finir'),
+    ecrireSegments: neDevraitPasEtreAppelee('klaviyo.ecrireSegments'),
+    suivre: neDevraitPasEtreAppelee('klaviyo.suivre'),
+    prochainSegment: neDevraitPasEtreAppelee('klaviyo.prochainSegment'),
+    ecrirePage: neDevraitPasEtreAppelee('klaviyo.ecrirePage'),
+    segments: async () => [],
+  },
+  http: { get: neDevraitPasEtreAppelee('klaviyo.http.get') },
+  chiffrer: neDevraitPasEtreAppelee('klaviyo.chiffrer'),
+  dechiffrer: neDevraitPasEtreAppelee('klaviyo.dechiffrer'),
+  fichesParNumeros: neDevraitPasEtreAppelee('klaviyo.fichesParNumeros'),
+  numerosEnRefus: neDevraitPasEtreAppelee('klaviyo.numerosEnRefus'),
+  effacements: neDevraitPasEtreAppelee('klaviyo.effacements'),
+  purgesAvantTrace: neDevraitPasEtreAppelee('klaviyo.purgesAvantTrace'),
+  places: neDevraitPasEtreAppelee('klaviyo.places'),
+  enfiler: neDevraitPasEtreAppelee('klaviyo.enfiler'),
+};
+
 /** Le connecteur Shopify (2026-10-21) : aucune boutique, et rien ne s'écrit. */
+/** L'intégration Klaviyo de l'assistant (lot B2) : rien de branché. */
+export const mcpKlaviyoInerte: Pick<DepsMcp, 'klaviyo'> = { klaviyo: klaviyoInerte };
+
 export const mcpShopifyInerte: Pick<DepsMcp, 'shopify' | 'achatsShopify'> = {
   shopify: {
     store: {

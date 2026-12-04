@@ -8,7 +8,7 @@ import type { UserFieldStore } from '../src/crm/fields';
 import type { UserFieldDef } from '../src/crm/types';
 import type { ContactFilters } from '../src/crm/contact-store.pg';
 import type { ImportRouteDeps } from '../src/http/import';
-import { collectionsInertes, etiquettesInertes, journalMuet } from './routes-inertes';
+import { collectionsInertes, etiquettesInertes, journalMuet, klaviyoInerte } from './routes-inertes';
 import { MIDI_COLLECTIONS, T_COLLECTIONS, monterCollections } from './collections-faux';
 import { traiterCollections } from '../src/shopify/collections';
 import { MIDI_ETIQUETTES, monterEtiquettes } from './etiquettes-faux';
@@ -113,6 +113,7 @@ function inject(
       audit: journalMuet,
       collections: collections ?? collectionsInertes,
       etiquettesShopify: etiquettesShopify ?? etiquettesInertes,
+      klaviyo: klaviyoInerte,
       fonctions: async () => fonctions,
       ...(journal ? { audit: async (_t: string, actor: { userId: string | null }, action: string, target: { kind: string; id: string }, detail: Record<string, unknown> = {}) => { journal.push({ action, target, detail, actor }); } } : {}),
     },
@@ -265,6 +266,8 @@ describe('POST /tenants/:tenantId/contacts/import', { timeout: 30_000 }, () => {
       etiquettesShopify: true,
       // 🔴 Et celle du critère de segment Shopify (lot 6c), de même.
       segmentsShopify: true,
+      // 🔴 Et celle du critère de segment Klaviyo (lot B2 de Klaviyo), de même.
+      segmentsKlaviyo: true,
       // 🔴 Et celle de la commande face à la dernière analyse (lot 7b) : l'Entreprise, avec une boutique.
       analyseCommandes: true,
       // Les pastilles des deux boutons prêts (lot 4) : le faux compte rend 3.

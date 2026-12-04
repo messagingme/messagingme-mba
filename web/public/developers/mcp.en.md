@@ -349,6 +349,15 @@ Tools marked "OAuth connection required" act on behalf of a person: an API key d
 | withdraw_shopify_consent | mcp:write OAuth connection required | Withdraw the Shopify customers consent attestation: the automations on turn off. |
 | get_shopify_purchases | mcp:read OAuth connection required | The Shopify purchases of a contact: their orders, checkouts, and what WhatsApp brought in. |
 
+### Klaviyo
+
+| Tool | Scope | What it does |
+| --- | --- | --- |
+| get_klaviyo_state | mcp:read OAuth connection required | The Klaviyo state: connected or not, the key refused, the consent attestation, the last sync and the account’s segments. |
+| connect_klaviyo | mcp:write OAuth connection required | Connect Klaviyo with a private key, tried before it is kept, and the attestation of the profiles’ consent. |
+| sync_klaviyo_segments | mcp:write OAuth connection required | Choose the followed Klaviyo segments and read them: their profiles with a usable mobile become contacts, targetable in campaigns. |
+| disconnect_klaviyo | mcp:write OAuth connection required | Disconnect Klaviyo: the key, the followed segments and their members go, the contacts created stay. |
+
 ### Webhooks
 
 | Tool | Scope | What it does |

@@ -274,6 +274,15 @@ export const CONSTRUIRE: readonly FamilleCapacites[] = [
       },
       {
         texte: {
+          fr: 'Votre compte Klaviyo branché par Claude : vos segments Klaviyo deviennent des audiences de campagnes WhatsApp.',
+          en: 'Your Klaviyo account connected by Claude: your Klaviyo segments become WhatsApp campaign audiences.',
+        },
+        icone: 'megaphone',
+        lien: { page: { fr: '/solutions/klaviyo/', en: '/en/solutions/klaviyo/' } },
+        outils: ['connect_klaviyo', 'sync_klaviyo_segments'],
+      },
+      {
+        texte: {
           fr: 'Le rappel la veille du rendez-vous : le client confirme ou décale d’un bouton.',
           en: 'The reminder the day before the appointment: the customer confirms or reschedules with one button.',
         },

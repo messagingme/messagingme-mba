@@ -55,6 +55,17 @@ l'attente de `tests/vitrine-boutique.test.ts`.
 - **C, les signaux WhatsApp dans Klaviyo** : le second adaptateur du dictionnaire, à côté de Batch, qui ne pousse que
   vers un profil connu de Klaviyo et n'en crée jamais un (Klaviyo facture au profil actif).
 
+## 🟡 Klaviyo, lot B, livraison B2 (le critère et Claude) : ce qui reste de la relecture (2026-12-04, aucun rouge)
+
+- **Les audiences Meta contournent la garde des critères** : `src/pubs/audiences.pg.ts` appelle `buildContactWhere` sans
+  passer par `exigerSegmentsShopifyLus`, et `src/http/pubs.ts` ne fait que `normalizeContactFilters`. Un critère de
+  collection, d'étiquette ou de segment Shopify, et désormais de segment Klaviyo, y passe sans le refus « pas lu, plus
+  suivi » : une audience partielle ou vide, jamais tout l'espace. À brancher sur la même garde.
+- **La liste des segments Klaviyo du volet des filtres** (`GET .../contacts/segments/segments-klaviyo`, module d'import)
+  n'est pas gardée par la fonction `console` comme la carte : un admin hors Pro y lit un état vide. Sans effet, à aligner.
+- **Un segment enregistré par Claude avec `klaviyo_segments`** s'applique dans la liste des contacts sans qu'aucun volet de
+  la console ne le montre encore : B2-console l'affiche.
+
 ## 🟡 Klaviyo, lot B, livraison B1 (le serveur) : ce qui reste de la relecture (2026-12-04, aucun rouge)
 
 Deux jaunes corrigés avant la poussée (l'essai de la clé borné à un réessai court, une page qui rend son propre curseur

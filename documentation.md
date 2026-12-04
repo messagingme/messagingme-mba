@@ -180,7 +180,7 @@ Où regarder avant de modifier quoi que ce soit.
 | **Webhooks entrants** | un tiers poste du JSON, ou un formulaire lu en objet (`lireFormulaire`, crochets à la façon de PHP, clés `__proto__`, `constructor`, `prototype` ignorées ; lecteur propre à `/w/:code` par `routesDeFormulaire`, ailleurs un formulaire reste refusé en 415), on en fait un contact et un événement | `src/webhook-entrant/` | `/webhooks` | `webhooks` | |
 | **Webhooks sortants** | l'application du client reçoit les événements, signés et réessayés 24 h (§ 6) | `src/evenements/`, `src/http/evenements.ts`, `src/mcp/outils-evenements.ts` | `/developers/evenements` | `adresses_evenements`, `envois_evenements` | `evenements-distribution`, `evenements-envoi` |
 | **Connecteur HubSpot** | import de listes, étapes de deal, la tâche d'un passage à l'équipe (`push-handoff`, ci-dessous § 6), le choix des fonctions par le client (§ 6) | `src/hubspot/`, `src/crm/hubspot-service.ts`, `src/analysis/push-handoff.ts`, `src/http/hubspot-choix.ts` | `/tuto-hubspot`, Tools > Intégrations | `tenant_settings` (`hubspot_*`) | `hubspot-catchup`, `push-handoff` |
-| **Intégration Klaviyo** | un flow Klaviyo envoie un modèle (par `POST /v1/sends`) ; les segments Klaviyo suivis deviennent des fiches et leurs membres (§ 5, les tables `klaviyo_*`) | `src/klaviyo/`, `src/http/klaviyo.ts` | `/automations/klaviyo`, `/integrations` | `integration_klaviyo`, `klaviyo_attestations`, `klaviyo_segments`, `klaviyo_segment_membres`, `klaviyo_profils` | `klaviyo-segments`, minuterie `klaviyo-relecture` |
+| **Intégration Klaviyo** | un flow Klaviyo envoie un modèle (par `POST /v1/sends`) ; les segments Klaviyo suivis deviennent des fiches et leurs membres (§ 5, les tables `klaviyo_*`) | `src/klaviyo/`, `src/http/klaviyo.ts`, `src/mcp/outils-klaviyo.ts` | `/automations/klaviyo`, `/integrations` | `integration_klaviyo`, `klaviyo_attestations`, `klaviyo_segments`, `klaviyo_segment_membres`, `klaviyo_profils` | `klaviyo-segments`, minuterie `klaviyo-relecture` |
 | **Publicités Click-to-WhatsApp** | connecter le compte publicitaire, créer (image ou vidéo, audiences), publier, suivre, router le prospect | `src/pubs/`, `src/meta/pubs*.ts`, `src/http/pubs.ts` | `/publicites` | `pub_connexion`, `publicites`, `pubs_brouillons`, `pubs_connues`, `arrivees_pub`, `audiences_pub` | balayage de suivi, file `audience-push` |
 | **Widget WhatsApp** | une bulle sur le site du client qui ouvre WhatsApp avec une phrase, et ce qui se passe quand cette phrase arrive | `src/widgets/`, `src/http/widgets.ts`, `src/http/widget-public.ts` | `/widgets` | `widgets`, `widget_tirs` | aucune : une étape de `processInbound` |
 | **API publique v1** | ce qu'un intégrateur du client appelle, son contrat OpenAPI (`GET /openapi.json`, dérivé de `src/api/openapi/`), et le SDK TypeScript qui en tire ses types (`sdk/`, publié par `.github/workflows/sdk.yml` dans le dépôt public `messagingme-sdk`) | `src/api/`, `src/http/v1-*.ts`, `src/http/openapi.ts`, `sdk/`, `scripts/sdk-contrat.ts` | `/developers` | `api_keys`, `api_idempotency` | |
@@ -4235,8 +4235,23 @@ Klaviyo (lot A) n'a pas de table : il passe par `POST /v1/sends` (`lancerEnvoiPu
   au même mobile font une fiche et deux liens.
 - 🔴 **les membres d'un segment ne sont remplacés qu'à la fin d'une lecture complète** : chaque page date ses membres
   (`vu_le`), la dernière efface ceux d'avant `lecture_debut` et écrit les comptes (`membres` : les profils lus ;
-  `fiches` : les fiches membres). Une lecture interrompue (clé refusée, panne, budget épuisé) garde l'ancienne cible
+  `fiches` : les fiches membres). Une lecture en cours ou interrompue (clé refusée, panne, budget épuisé) ne rétrécit jamais
+  la cible : les membres d'avant restent et les profils déjà lus s'y ajoutent ; elle garde l'ancienne cible
   entière, et le segment se dit `partiel`.
+- 🔴 **le critère « segment Klaviyo »** (lot B2, `segment_segment_klaviyo`, `CLES_SEGMENT.segmentKlaviyo` ; `{ segments: 1 à 20
+  identifiants Klaviyo, mode: toutes | une }`, `lireSegmentsKlaviyo`, la borne et le motif dans `web/lib/partage/segments.ts`,
+  que `src/klaviyo/bornes.ts` reprend) : `ficheDansLeSegmentKlaviyo` (`klaviyo_segment_membres`, `tenant_id = $1`, servi par
+  la clé primaire), une sous-requête par segment avec « toutes ». Il est REFUSÉ en nommant le segment, jamais « personne »,
+  pour un segment inconnu de l'espace (Klaviyo débranché compris), supprimé chez Klaviyo, plus suivi ou jamais lu
+  (`refusDesSegmentsKlaviyo`, `src/klaviyo/garde.ts`, sans autre dépendance, dans `exigerSegmentsShopifyLus` de
+  `PgContactStore`, le passage obligé de toute lecture par filtres). Une clé refusée depuis ne l'empêche pas : les membres
+  restent (ceux d'avant la lecture interrompue, et ceux qu'elle avait déjà lus). `GET .../contacts/segments` l'annonce (`segmentsKlaviyo: true`), et
+  `GET .../contacts/segments/segments-klaviyo` rend la vue de la carte au volet des filtres (module d'import, admin).
+- **Claude** (lot B2, `src/mcp/outils-klaviyo.ts`, fonction `console`, au nom d'une personne) : `get_klaviyo_state`,
+  `connect_klaviyo` (la clé et `profiles_consent_attested`, exigé, l'attestation historisée avec l'origine `claude_code`),
+  `disconnect_klaviyo`, `sync_klaviyo_segments` (`segments` : le choix exact, puis une lecture) ; les MÊMES fonctions que la
+  carte (`src/klaviyo/synchro.ts`), sur le MÊME câblage (`depsKlaviyo`, `src/index.ts`). Le critère se pose par
+  `klaviyo_segments` dans la cible (`src/mcp/cible.ts`). La clé ne revient dans aucune réponse.
 - `purgeMany` efface les appartenances de la fiche et le lien de son profil (migration BLOQUANTE). `tenant_id = $1` sur
   chaque requête du magasin (`src/klaviyo/klaviyo.pg.ts`), sauf `dues`, la relecture quotidienne, transverse et nommée.
 

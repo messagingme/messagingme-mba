@@ -15,7 +15,7 @@ import { refusSaisieJson } from '../src/crm/fields';
 import { CORPS_OPAQUE_5XX } from '../web/lib/partage/textes-serveur';
 import { DROITS } from '../src/offres/offres';
 import { CLES_SEGMENT, filtreSegment } from '../web/lib/partage/segments';
-import { collectionsInertes, contactsDepInerte, contactsInertes, etiquettesInertes, historiqueContactInerte, journalMuet } from './routes-inertes';
+import { collectionsInertes, contactsDepInerte, contactsInertes, etiquettesInertes, historiqueContactInerte, journalMuet, klaviyoInerte } from './routes-inertes';
 // Les schémas de la livraison 8c-3 : les parties (1) et (3) seulement (la partie (2) se joue aussi sur le code d'avant).
 import { corpsBlocage, corpsEnMasse, corpsPurge, saisieDeContact } from '../src/http/contacts';
 import { corpsApercuImport, saisieImportCsv } from '../src/http/import';
@@ -138,6 +138,7 @@ function importation() {
     audit: journalMuet,
     collections: collectionsInertes,
     etiquettesShopify: etiquettesInertes,
+    klaviyo: klaviyoInerte,
     fonctions: async () => DROITS.entreprise.fonctions,
   };
   return { server: buildServer({ queue: new FakeQueue(), auth: authentification(), plafonds: SANS_PLAFOND, import: deps }), releve };

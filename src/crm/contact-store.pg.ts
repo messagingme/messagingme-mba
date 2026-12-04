@@ -13,11 +13,12 @@ import { journaliser } from '../lib/journal';
 import type { LigneDeLaListe } from '../mba/liste';
 import type { CleFicheFixe } from './champs-fiche';
 import { clauseFiltreFiche, estCleFiltrable, estOperateurFicheSeul } from './filtre-fiche';
-import { clauseSegment, collectionsDesFiltres, etiquettesShopifyDesFiltres, segmentsShopifyDesFiltres, type SuiviSegments } from './segments';
+import { clauseSegment, collectionsDesFiltres, etiquettesShopifyDesFiltres, segmentsKlaviyoDesFiltres, segmentsShopifyDesFiltres, type SuiviSegments } from './segments';
 import { estCleSegment, type ProduitVuVue } from '../../web/lib/partage/segments';
 import { FiltreContactInvalide } from './contact-filters';
 import { refusDesCollections } from '../shopify/collections.pg';
 import { refusDesEtiquettesShopify, refusDesSegmentsShopify } from '../shopify/etiquettes-garde';
+import { refusDesSegmentsKlaviyo } from '../klaviyo/garde';
 import { COLONNES_ANALYSE_FICHE, analyseDeLaLigne, type AnalyseDeFiche, type LigneAnalyseFiche } from '../analysis/fiche';
 import { LimiteOffreError } from '../offres/refus';
 import { droitsDe, estOffre, offreRemplaceLesAnciens, type LimiteContacts } from '../offres/offres';
@@ -1723,7 +1724,8 @@ export class PgContactStore implements ContactStore {
    * quand aucune lecture des collections n'a abouti pour l'espace ou qu'une collection demandée n'est pas connue
    * (`refusDesCollections`) ; de même le critère d'étiquette Shopify (lot 6b) tant qu'aucune synchronisation des étiquettes
    * n'a abouti (`refusDesEtiquettesShopify`), et le critère de segment Shopify (lot 6c) tant qu'un segment visé n'est pas
-   * suivi et lu (`refusDesSegmentsShopify`). Le refus est un `FiltreContactInvalide` : 400 aux routes, refus de l'outil au
+   * suivi et lu (`refusDesSegmentsShopify`), et le critère de segment Klaviyo (lot B2 de Klaviyo) de même
+   * (`refusDesSegmentsKlaviyo`). Le refus est un `FiltreContactInvalide` : 400 aux routes, refus de l'outil au
    * MCP. Sans ces critères, rien n'est lu. `tests/collections-refus.test.ts` et `tests/etiquettes-refus.test.ts` exigent
    * qu'aucune lecture de ce magasin ne l'esquive.
    */
@@ -1740,7 +1742,8 @@ export class PgContactStore implements ContactStore {
   private async exigerSegmentsShopifyLus(tenantId: string, filters: ContactFilters): Promise<void> {
     const refus = await refusDesCollections(this.pool, tenantId, collectionsDesFiltres(filters.fieldFilters))
       ?? await refusDesEtiquettesShopify(this.pool, tenantId, etiquettesShopifyDesFiltres(filters.fieldFilters))
-      ?? await refusDesSegmentsShopify(this.pool, tenantId, segmentsShopifyDesFiltres(filters.fieldFilters));
+      ?? await refusDesSegmentsShopify(this.pool, tenantId, segmentsShopifyDesFiltres(filters.fieldFilters))
+      ?? await refusDesSegmentsKlaviyo(this.pool, tenantId, segmentsKlaviyoDesFiltres(filters.fieldFilters));
     if (refus !== null) throw new FiltreContactInvalide(refus);
   }
 

@@ -27,14 +27,14 @@ export interface KlaviyoRouteDeps {
 }
 
 /** Le corps du branchement, lu comme une entrée externe. `.strict()` : une clé inconnue est une faute, pas un ajout. */
-const corpsCle = z.object({
+export const corpsCleKlaviyo = z.object({
   cle: z.string().min(1).max(300),
   attestation: z.boolean(),
   langue: z.enum(['fr', 'en']).default('fr'),
 }).strict();
 
 /** Le choix des segments : des identifiants Klaviyo ; au-delà de 20, la fonction refuse avec sa phrase. */
-const corpsSegments = z.object({
+export const corpsSegmentsKlaviyo = z.object({
   suivis: z.array(z.string().regex(new RegExp(MOTIF_ID_KLAVIYO))).max(200),
 }).strict();
 
@@ -61,7 +61,7 @@ export function registerKlaviyo(app: FastifyInstance, deps: KlaviyoRouteDeps, ga
 
   app.put('/tenants/:tenantId/integrations/klaviyo/cle', optsLourds, async (req, reply) => {
     const tenant = espaceVerifie(req);
-    const corps = corpsCle.safeParse(req.body ?? {});
+    const corps = corpsCleKlaviyo.safeParse(req.body ?? {});
     if (!corps.success) return reply.code(400).send({ error: raisonCorps(corps.error) });
     const avant = await deps.synchro.magasin.etat(tenant);
     const r = await brancherKlaviyo(deps.synchro, tenant, { ...corps.data, par: req.auth?.userId ?? null, origine: 'console' });
@@ -79,7 +79,7 @@ export function registerKlaviyo(app: FastifyInstance, deps: KlaviyoRouteDeps, ga
 
   app.put('/tenants/:tenantId/integrations/klaviyo/segments', optsLourds, async (req, reply) => {
     const tenant = espaceVerifie(req);
-    const corps = corpsSegments.safeParse(req.body ?? {});
+    const corps = corpsSegmentsKlaviyo.safeParse(req.body ?? {});
     if (!corps.success) return reply.code(400).send({ error: raisonCorps(corps.error) });
     return repondre(reply, await suivreSegmentsKlaviyo(deps.synchro, tenant, corps.data.suivis));
   });

@@ -5,6 +5,39 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-04 : Klaviyo, lot B, livraison B2 : le critère « segment Klaviyo » et les outils de Claude
+
+Suite de B1 (le serveur) et de B1-console (le volet de Tools > Intégrations), même plan, même méthode ; demande de Julien :
+« enchaîne sur B2 après la console ». Découpée comme B1 : le serveur et Claude d'abord (B2), le volet Klaviyo des filtres
+de la console après son déploiement (B2-console).
+
+- **Le critère** `segment_segment_klaviyo` (`CLES_SEGMENT.segmentKlaviyo`) : sa forme (1 à 20 identifiants Klaviyo, « dans
+  tous » ou « dans l'un d'eux ») refusée au moindre défaut, sa clause sur `klaviyo_segment_membres` qui nomme l'espace, et
+  sa garde (`src/klaviyo/garde.ts`) qui le REFUSE en nommant le segment (inconnu, supprimé chez Klaviyo, plus suivi, jamais
+  lu), jamais « personne », dans le passage obligé des lectures par filtres. La borne et le motif d'identifiant vivent dans
+  `web/lib/partage/segments.ts`, que `src/klaviyo/bornes.ts` reprend : une seule source.
+- **Le volet des filtres** reçoit sa liste (`GET .../contacts/segments/segments-klaviyo`, la vue de la carte, sans la clé)
+  et l'annonce (`segmentsKlaviyo` dans `GET .../contacts/segments`) ; la console s'en servira à B2-console.
+- **Claude** : `klaviyo_segments` dans la cible de `find_contacts`, `tag_contacts` et `prepare_campaign`, et quatre outils
+  (`get_klaviyo_state`, `connect_klaviyo` avec `profiles_consent_attested` exigé et l'origine `claude_code`,
+  `disconnect_klaviyo`, `sync_klaviyo_segments` qui porte le choix des segments). Ils remplacent les cinq exclusions de la
+  parité des adresses ; la parité des champs et des critères les tient. La recette d'un outil ajouté : la doc générée de
+  la console (`doc:md`), le compte des outils des tarifs (Pro 237, Business 241, Entreprise 242) et sa page anglaise, la
+  famille « Klaviyo » des outils, le README du plugin (0.3.107).
+- **La documentation** : `features.md` a sa section « Klaviyo : les segments deviennent des audiences », couverte par une
+  fiche d'aide privée neuve, « Cibler un segment Klaviyo » (publique avec le filtre de la console) ; la fiche du lot A a
+  reçu sa nouvelle empreinte après relecture (seule la ligne « lots B et C pas encore livrés » de sa section a changé).
+- **Klaviyo n'est plus un « outil tiers » que la doc tait** (`tests/outils-tiers.ts`) : la règle du 2026-09-24 visait l'outil du
+  client dans une documentation générique ; Klaviyo est désormais une intégration livrée, nommée comme Shopify (jamais dans
+  la liste). Décision prise en écrivant B2, la raison écrite dans le fichier.
+- Vérifié : le typage, les deux lints, l'auto-attaque (2 550 sondes, aucune trouvaille), la suite racine et celle de la
+  console, le banc PGlite (treize tests, dont le critère appliqué, refusé et étanche entre deux espaces), cinq mutations
+  attrapées chacune par son test. Les délais dépassés de la suite racine (deux tests lents, connus) passent rejoués seuls.
+- Une relecture indépendante : aucun rouge. Corrigés avant la poussée : la promesse qu'une lecture interrompue « garde
+  l'ancienne cible » (elle ne retire personne, mais les profils déjà lus s'ajoutent : `features.md`, le manuel et les
+  descriptions des outils le disent désormais), et la description des segments enregistrés de Claude, qui ne distinguait
+  pas les segments Klaviyo. Les autres sont au backlog (`todo.md`).
+
 ## 2026-12-04 : « Pourquoi un numéro britannique ? » dans la FAQ (CSM, lot 2, livraison 8)
 
 La réponse publique de la décision 5 du lot 2 (`fedd29491`) : une entrée de la FAQ (`scripts/plugin/faq.ts`), en

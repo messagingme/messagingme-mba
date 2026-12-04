@@ -1,8 +1,9 @@
 import { getCountryCallingCode, isSupportedCountry, parsePhoneNumberFromString } from 'libphonenumber-js';
 import metadonnees from 'libphonenumber-js/min/metadata';
 import {
-  CLES_SEGMENT, MOTIF_ID_COLLECTION, OP_SEGMENT, plagePosee, type AchatsVises, type CleSegment, type CollectionsVisees,
-  type EtiquettesShopifyVisees, type Plage, type PlageSurJours, type ProduitVise, type Reassort, type SegmentsShopifyVises,
+  CLES_SEGMENT, MOTIF_ID_COLLECTION, MOTIF_ID_KLAVIYO, OP_SEGMENT, plagePosee, type AchatsVises, type CleSegment, type CollectionsVisees,
+  type EtiquettesShopifyVisees, type Plage, type PlageSurJours, type ProduitVise, type Reassort, type SegmentsKlaviyoVises,
+  type SegmentsShopifyVises,
 } from '../../web/lib/partage/segments';
 import type { ContactFieldFilter } from '../../web/lib/partage/contact-filters';
 
@@ -241,6 +242,39 @@ export function segmentsShopifyDesFiltres(fieldFilters: readonly ContactFieldFil
   return [...new Set(ids)];
 }
 
+/**
+ * Les fiches membres de l'un de ces segments Klaviyo (intégration Klaviyo, lot B2), telles que la dernière lecture complète
+ * de chacun les a rendues. La sous-requête nomme l'espace ; la clé primaire de `klaviyo_segment_membres` (migration 0342,
+ * `(tenant_id, segment_id, contact_id)`) la sert. Exporté pour le test qui tient ce contrat.
+ */
+export function ficheDansLeSegmentKlaviyo(segments: readonly string[], add: (v: unknown) => string): string {
+  return `id in (select m.contact_id from klaviyo_segment_membres m where m.tenant_id = $1 `
+    + `and m.segment_id in (${segments.map((x) => add(x)).join(', ')}))`;
+}
+
+/** Une valeur « membre du segment Klaviyo » déjà validée, ou `null` (qui vise PERSONNE). */
+function segmentsKlaviyoLus(v: unknown): SegmentsKlaviyoVises | null {
+  if (v === null || typeof v !== 'object' || Array.isArray(v)) return null;
+  const e = v as Partial<SegmentsKlaviyoVises>;
+  const motif = new RegExp(MOTIF_ID_KLAVIYO);
+  return Array.isArray(e.segments) && e.segments.length > 0 && e.segments.every((x) => typeof x === 'string' && motif.test(x))
+    && (e.mode === 'toutes' || e.mode === 'une')
+    ? { segments: e.segments, mode: e.mode } : null;
+}
+
+/**
+ * Les segments Klaviyo que des filtres visent (lot B2) : `PgContactStore` exige, avant toute lecture, que chacun soit
+ * suivi, encore chez Klaviyo et lu au moins une fois. Une valeur illisible n'en vise aucun (elle vise personne).
+ */
+export function segmentsKlaviyoDesFiltres(fieldFilters: readonly ContactFieldFilter[] | undefined): string[] {
+  const ids = (fieldFilters ?? []).filter((f) => f.key === CLES_SEGMENT.segmentKlaviyo && f.op === OP_SEGMENT).flatMap((f) => {
+    let v: unknown;
+    try { v = JSON.parse(f.value) as unknown; } catch { return []; }
+    return segmentsKlaviyoLus(v)?.segments ?? [];
+  });
+  return [...new Set(ids)];
+}
+
 /** Les jours depuis la dernière commande : exige une commande connue. */
 function clauseDerniereCommande(p: Plage, add: (v: unknown) => string): string {
   const bornes = [
@@ -309,6 +343,15 @@ export function clauseSegment(cle: CleSegment, valeur: string, add: (v: unknown)
       return g.mode === 'une'
         ? ficheDansLeSegmentShopify(g.segments, add)
         : `(${g.segments.map((x) => ficheDansLeSegmentShopify([x], add)).join(' and ')})`;
+    }
+    case CLES_SEGMENT.segmentKlaviyo: {
+      // Membre de CHACUN des segments Klaviyo (une sous-requête par segment, jointes par `and`) ou de l'un d'eux. Que chacun
+      // soit suivi et lu est exigé AVANT (`PgContactStore`, refus) : ici, un segment lu à zéro fiche ne trouve personne.
+      const g = segmentsKlaviyoLus(v);
+      if (!g) return 'false';
+      return g.mode === 'une'
+        ? ficheDansLeSegmentKlaviyo(g.segments, add)
+        : `(${g.segments.map((x) => ficheDansLeSegmentKlaviyo([x], add)).join(' and ')})`;
     }
     case CLES_SEGMENT.reassort: {
       // Le DERNIER achat de ce produit dans la plage : exige un achat connu (« il y a au moins 180 jours » ne retient pas

@@ -14,7 +14,7 @@ import * as catalogue from '../src/mcp/outils';
 import { API_SCOPES } from '../web/lib/partage/droits-api';
 import { cleApiDeTest, aucunJetonOauth } from './aide/cle-api';
 import { NumeroDelieError, MESSAGE_NUMERO_DELIE, NumeroSuspenduError, MESSAGE_NUMERO_SUSPENDU } from '../src/meta/numero-delie';
-import { mcpAgentInerte, mcpNumeroInerte, mcpDerouleInerte, mcpPrerequisInerte, mcpEvenementsInertes, mcpChiffresInertes, mcpMessagesInertes, mcpOffreInerte, mcpCampagnesInertes, mcpChampsInertes, mcpFichesInertes, mcpInboxInertes, mcpAgentReglagesInertes, mcpConnecteursInertes, mcpAppelsInertes, mcpServeursMcpInertes, mcpSuppressionInerte, mcpShopifyInerte, mcpFilInerte, mcpJournalMuet, mcpMisesEnLigneInertes, mcpInerte, mcpWidgetsInertes, scenariosApiInerte } from './routes-inertes';
+import { mcpAgentInerte, mcpNumeroInerte, mcpDerouleInerte, mcpPrerequisInerte, mcpEvenementsInertes, mcpChiffresInertes, mcpMessagesInertes, mcpOffreInerte, mcpCampagnesInertes, mcpChampsInertes, mcpFichesInertes, mcpInboxInertes, mcpAgentReglagesInertes, mcpConnecteursInertes, mcpAppelsInertes, mcpServeursMcpInertes, mcpSuppressionInerte, mcpShopifyInerte, mcpKlaviyoInerte, mcpFilInerte, mcpJournalMuet, mcpMisesEnLigneInertes, mcpInerte, mcpWidgetsInertes, scenariosApiInerte } from './routes-inertes';
 import { creerPoseEtiquette, LONGUEUR_MAX_ETIQUETTE } from '../src/crm/poser-etiquette';
 import { DROITS } from '../src/offres/offres';
 import { MetaTemplateClient, type FetchLike, type TemplateSummary } from '../src/meta/templates';
@@ -151,6 +151,7 @@ function app(
     ...mcpFichesInertes, ...mcpInboxInertes, ...mcpAgentReglagesInertes, ...mcpConnecteursInertes, ...mcpAppelsInertes, ...mcpServeursMcpInertes,
     ...mcpSuppressionInerte,
     ...mcpShopifyInerte,
+    ...mcpKlaviyoInerte,
     ...mcpFilInerte,
     ...mcpJournalMuet,
     ...mcpMisesEnLigneInertes,
@@ -1141,6 +1142,11 @@ describe('serveur MCP : cohérence du catalogue', () => {
       // La synchronisation des étiquettes (segments Shopify, lot 6b) : rejouée, elle allume ce qui l'est déjà et relit les
       // mêmes étiquettes, une synchronisation à la fois ; elle lit chez Shopify.
       sync_shopify_customer_tags: [true, true, true],
+      // L'intégration Klaviyo (lot B2) : brancher et rebrancher donnent le même état et essaient la clé chez Klaviyo ;
+      // synchroniser relit les mêmes segments, une synchronisation à la fois ; débrancher ne touche personne hors de l'espace.
+      connect_klaviyo: [true, true, true],
+      sync_klaviyo_segments: [true, true, true],
+      disconnect_klaviyo: [true, true, false],
       // Offres v2 : une clé de plus à chaque appel, rien chez un tiers ; le Pro ouvre une session chez Stripe à chaque appel.
       create_api_key: [true, false, false],
       subscribe_pro: [true, false, true],
@@ -1346,6 +1352,8 @@ const FONCTION_DES_OUTILS: Readonly<Record<string, string>> = {
   retry_campaign_recipient: 'console',
   // Les segments enregistrés (CSM, B10, livraison 7g-5) : la fonction console, comme la liste des contacts qui les montre.
   list_saved_segments: 'console', create_saved_segment: 'console', update_saved_segment: 'console', delete_saved_segment: 'console',
+  // L'intégration Klaviyo (lot B2) : Pro et au-delà, comme ses routes (`toutes('console')`).
+  get_klaviyo_state: 'console', connect_klaviyo: 'console', disconnect_klaviyo: 'console', sync_klaviyo_segments: 'console',
   // Les champs (2026-10-20) : remplir un champ en masse est une action de la console ; lister et créer suivent l'API.
   set_contact_field: 'console',
   // Le consentement en masse (CSM, B10, livraison 7g-4) : l'action en masse de la liste des contacts, comme set_contact_field.

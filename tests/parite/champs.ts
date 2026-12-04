@@ -37,6 +37,7 @@ import { saisieAchatWhatsapp } from '../../src/stripe/achat-whatsapp';
 import { saisieDeCreation as creationWidget, saisieDeModification as modificationWidget } from '../../src/widgets/gestion';
 import { corpsBlocage, corpsEnMasse, corpsPurge, saisieDeContact } from '../../src/http/contacts';
 import { corpsApercuImport, saisieImportCsv } from '../../src/http/import';
+import { corpsCleKlaviyo, corpsSegmentsKlaviyo } from '../../src/http/klaviyo';
 import { saisieFicheOperateur } from '../../src/crm/editer-fiche-operateur';
 import type { Correspondance } from './schemas';
 
@@ -208,6 +209,14 @@ export const CHAMPS: Readonly<Record<string, Corps>> = {
   'PUT /integrations/shopify/etiquettes': { schema: corpsEtiquettes, noms: { allumee: 'enabled' } },
   'POST /integrations/shopify/etiquettes/synchro': { schema: corpsSynchroEtiquettes },
   'PUT /integrations/shopify/segments': { schema: corpsSegments },
+  // Klaviyo (lot B2) : la clé et l'attestation, les segments suivis ; débrancher et synchroniser n'ont pas de corps.
+  'PUT /integrations/klaviyo/cle': {
+    schema: corpsCleKlaviyo, noms: { cle: 'private_key', attestation: 'profiles_consent_attested' },
+    absents: { langue: 'la langue de la phrase historisée : la console envoie la sienne, Claude atteste dans la phrase française' },
+  },
+  'DELETE /integrations/klaviyo': SANS_CORPS,
+  'PUT /integrations/klaviyo/segments': { schema: corpsSegmentsKlaviyo, noms: { suivis: 'segments', 'suivis[]': 'segments[]' } },
+  'POST /integrations/klaviyo/synchroniser': SANS_CORPS,
   // Le chantier Shopify à part est fini le 2026-11-26 : l'interrupteur d'une automation, son délai, et l'attestation.
   'PUT /integrations/shopify/lignes/:evenement': { schema: corpsLigne, noms: { actif: 'active', delaiMinutes: 'delay_minutes', agentId: 'agent_id' } },
   'PATCH /integrations/shopify/messages/:evenement': {

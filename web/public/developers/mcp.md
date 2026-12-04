@@ -349,6 +349,15 @@ Les outils marqués « connexion OAuth requise » agissent au nom d’une person
 | withdraw_shopify_consent | mcp:write connexion OAuth requise | Retirer l’attestation du consentement des clients Shopify : les automations allumées s’éteignent. |
 | get_shopify_purchases | mcp:read connexion OAuth requise | Les achats Shopify d’une fiche : ses commandes, ses paniers, ce que WhatsApp a rapporté. |
 
+### Klaviyo
+
+| Outil | Droit | Ce qu’il fait |
+| --- | --- | --- |
+| get_klaviyo_state | mcp:read connexion OAuth requise | L’état de Klaviyo : branché ou non, la clé refusée, l’attestation du consentement, la dernière synchronisation et les segments du compte. |
+| connect_klaviyo | mcp:write connexion OAuth requise | Brancher Klaviyo avec une clé privée, essayée avant d’être gardée, et l’attestation du consentement des profils. |
+| sync_klaviyo_segments | mcp:write connexion OAuth requise | Choisir les segments Klaviyo suivis et les lire : leurs profils au mobile utilisable deviennent des contacts, ciblables en campagne. |
+| disconnect_klaviyo | mcp:write connexion OAuth requise | Débrancher Klaviyo : la clé, les segments suivis et leurs membres partent, les contacts créés restent. |
+
 ### Webhooks
 
 | Outil | Droit | Ce qu’il fait |

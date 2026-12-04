@@ -3392,7 +3392,32 @@ scénario, comment importer des contacts.
   de produit rend le JSON illisible (400, que Klaviyo classe en « Skipped ») ; un profil sans téléphone est écarté sans
   erreur ; un 429 (plafond par minute) est réessayé par Klaviyo jusqu'à 17 fois sur 24 h. La page le dit.
 - La forme du corps vit dans `web/lib/klaviyo-flow.ts`, tenue par `tests/klaviyo-flow-corps.test.ts`. Les segments
-  Klaviyo en audiences et la remontée des événements WhatsApp dans Klaviyo sont les lots B et C, pas encore livrés.
+  Klaviyo en audiences sont la section suivante ; la remontée des événements WhatsApp dans Klaviyo (lot C) n'est pas
+  encore livrée.
+
+## Klaviyo : les segments deviennent des audiences (Tools > Intégrations > Klaviyo)
+
+- ✅ **Brancher Klaviyo** (lot B de l'intégration Klaviyo, 2026-12-04) : dans Tools > Intégrations > Klaviyo, un admin
+  colle une clé PRIVÉE de Klaviyo (Settings > API keys, droits Segments et Profiles en lecture) et coche l'attestation :
+  les profils des segments qu'il suivra ont accepté de recevoir ses messages WhatsApp. La clé est essayée chez Klaviyo
+  avant d'être gardée, chiffrée, et ne se réaffiche jamais ; une clé refusée (révoquée, sans les droits) se dit sur la
+  carte, avec le champ d'une nouvelle clé. Pro et au-delà. Rien ne s'écrit jamais chez Klaviyo. Depuis Claude :
+  `connect_klaviyo` (l'attestation y est exigée, une fois que le marchand l'a confirmée lui-même), `get_klaviyo_state`,
+  `disconnect_klaviyo`.
+- ✅ **Suivre des segments** : la carte liste les segments du compte Klaviyo ; l'admin en coche 20 au plus, et
+  « Synchroniser maintenant » les lit, en arrière-plan ; ils sont relus chaque jour. Chaque profil au mobile utilisable
+  rejoint la fiche de son numéro, ou en crée une, consentante sur la foi de l'attestation et étiquetée « Klaviyo », dans la
+  limite de contacts de l'offre ; une fiche qui existait est reliée sans être touchée. Un contact supprimé de l'espace
+  n'est jamais recréé, ni un numéro qui a dit STOP. La carte compte, par segment, ses contacts, ses profils sans mobile et
+  ceux au-delà de la limite de l'offre. Depuis Claude : `sync_klaviyo_segments` (avec `segments` pour le choix).
+- ✅ **Cibler un segment Klaviyo, depuis Claude** : le critère `klaviyo_segments` de `find_contacts`, `tag_contacts` et
+  `prepare_campaign`, dans tous les segments donnés ou dans l'un d'eux. Refusé pour un segment pas suivi, pas encore lu
+  ou supprimé chez Klaviyo, en le nommant ; jamais « personne ». Une lecture ne retire personne avant sa fin : pendant
+  qu'elle tourne, ou si elle est interrompue (clé révoquée, panne), les membres d'avant restent et les profils déjà lus
+  s'ajoutent ; seule une lecture complète retire ceux qui ont quitté le segment. Le même critère dans les filtres des contacts et
+  de l'audience des campagnes de la console est la livraison suivante.
+- **Débrancher** (la carte, ou `disconnect_klaviyo`) efface la clé, les segments suivis et leurs membres ; les contacts
+  déjà créés restent, avec leur consentement et leur étiquette.
 
 ## Boutique Shopify : les messages de commande sur WhatsApp (Claude Code ou console, 2026-10-21)
 

@@ -1880,6 +1880,19 @@ async function main(): Promise<void> {
     lignes: modelesDeBlocStore,
     programmerOubli: (job, quand) => queue.enqueue(FILE_OUBLI_MODELE, job, { groupId: job.tenantId, startAfter: quand }),
   };
+  /**
+   * L'intégration Klaviyo (lot B) : UN câblage (`cablerSynchroKlaviyo`, le même que le worker), partagé par la carte de
+   * Tools > Intégrations, le volet des filtres et les outils de Claude. Les magasins ENTIERS, leurs méthodes lisent `this`.
+   */
+  const depsKlaviyo = cablerSynchroKlaviyo({
+    pool,
+    magasin: new PgKlaviyoStore(pool, contactStore),
+    contacts: contactStore,
+    http: fetchGet,
+    chiffrer: (cle) => encryptSecret(cle, config.ENCRYPTION_KEY),
+    dechiffrer: (cleChiffree) => decryptSecret(cleChiffree, config.ENCRYPTION_KEY),
+    enfiler: async (job, quand) => { await queue.enqueue(FILE_KLAVIYO, job, { groupId: job.tenantId, ...(quand ? { startAfter: quand } : {}) }); },
+  });
   const gestionShopify: DepsGestionShopify = {
     store: shopifyStore,
     verifier: (domaine, clientId, secret) => verifierBoutique(domaine, clientId, secret),
@@ -2939,6 +2952,8 @@ async function main(): Promise<void> {
       collections: gestionShopify.collections,
       // Les étiquettes Shopify lues (lot 6b) : le MÊME objet que la carte et `get_shopify_state`.
       etiquettesShopify: gestionShopify.etiquettes,
+      // Les segments Klaviyo lus (lot B2) : le MÊME câblage que la carte Klaviyo et `get_klaviyo_state`.
+      klaviyo: depsKlaviyo,
       // L'annonce du critère « commande et dernière analyse » (lot 7b) : seulement à l'offre qui a l'analyse.
       fonctions: async (t) => (await offres.offreDe(t)).droits.fonctions,
     },
@@ -3866,18 +3881,7 @@ async function main(): Promise<void> {
     },
     // Tools > Intégrations > Klaviyo (lot B) : la clé essayée puis chiffrée, l'attestation, les segments suivis. Le MÊME
     // câblage que le worker (`cablerSynchroKlaviyo`), qui lit Klaviyo ; les magasins ENTIERS, leurs méthodes lisent `this`.
-    klaviyo: {
-      synchro: cablerSynchroKlaviyo({
-        pool,
-        magasin: new PgKlaviyoStore(pool, contactStore),
-        contacts: contactStore,
-        http: fetchGet,
-        chiffrer: (cle) => encryptSecret(cle, config.ENCRYPTION_KEY),
-        dechiffrer: (cleChiffree) => decryptSecret(cleChiffree, config.ENCRYPTION_KEY),
-        enfiler: async (job, quand) => { await queue.enqueue(FILE_KLAVIYO, job, { groupId: job.tenantId, ...(quand ? { startAfter: quand } : {}) }); },
-      }),
-      audit: auditSink,
-    },
+    klaviyo: { synchro: depsKlaviyo, audit: auditSink },
     // Tools > Intégrations > Salesforce, monté seulement quand la clé d'app est posée (sinon 404, et la
     // carte de la console ne s'affiche pas).
     // 🔴 Le secret de chaque org est tiré par la connexion, chiffré dans le store et posé dans l'org : aucune
@@ -4503,6 +4507,8 @@ async function main(): Promise<void> {
         modeles: { ...creationModeles, lister: listerModeles, oublier: oublierModeles, grilleMeta: () => reglagesCreditWhatsapp.grilleEnVigueur() },
         // Le connecteur Shopify (2026-10-21) : la MÊME gestion que la carte de la console.
         shopify: gestionShopify,
+        // L'intégration Klaviyo (lot B2) : le MÊME câblage que la carte de la console.
+        klaviyo: depsKlaviyo,
         // Les achats Shopify d'une fiche (B10, livraison 7f-2) : la MÊME lecture que l'onglet Shopify de la fiche.
         achatsShopify: (tenant, contactId) => ventesStore.achatsDuContact(tenant, contactId),
         // Le statut d'un message (lot 13) : la MÊME lecture que `GET /v1/messages/{id}`.

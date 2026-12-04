@@ -83,7 +83,7 @@ export const OUTILS_SEGMENTS: OutilMcp[] = [
       + 'contacts: targeted with saved_segment (find_contacts, prepare_campaign, tag_contacts, set_contact_field), it reaches '
       + 'the contacts who match them at that moment. unreadable: its stored criteria no longer pass (a criterion withdrawn, a '
       + 'value no longer accepted); it never applies, and unreadable_reason says why. Not the Shopify segments '
-      + '(shopify_segments).',
+      + '(shopify_segments), nor the Klaviyo segments (klaviyo_segments).',
     annotations: lecture('List saved segments'),
     entree: { type: 'object', properties: {}, additionalProperties: false },
     async executer(deps, tenantId) {

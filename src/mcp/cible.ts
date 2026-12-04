@@ -18,9 +18,9 @@ import { corpsRefusFonction } from '../offres/refus';
 import type { Fonction } from '../offres/offres';
 import type { ProprieteEntree } from './outils';
 import { RefusOutil } from './saisie';
-import { BORNES_SEGMENTS, CLES_SEGMENT, MOTIF_ID_COLLECTION, OP_SEGMENT, type CleSegment, RAPPORTS_ANALYSE_COMMANDE, estCleSegment,
+import { BORNES_SEGMENTS, CLES_SEGMENT, MOTIF_ID_COLLECTION, MOTIF_ID_KLAVIYO, OP_SEGMENT, type CleSegment, RAPPORTS_ANALYSE_COMMANDE, estCleSegment,
   type AchatsVises, type CollectionsVisees, type EtiquettesShopifyVisees, type PlageSurJours, type ProduitVise, type Reassort,
-  type SegmentsShopifyVises,
+  type SegmentsKlaviyoVises, type SegmentsShopifyVises,
 } from '../../web/lib/partage/segments';
 import type { SuiviSegments } from '../crm/segments';
 
@@ -225,6 +225,25 @@ export const CHAMPS_CIBLE_SEGMENTS: Record<string, ProprieteEntree> = {
       + 'To freeze the target of a campaign, tag its contacts first (tag_contacts with this criterion), then target that '
       + 'Messaging Me tag. Needs the Shopify store.',
   },
+  klaviyo_segments: {
+    type: 'object',
+    properties: {
+      ids: {
+        type: 'array', minItems: 1, maxItems: BORNES_SEGMENTS.segmentsKlaviyoMax, items: { type: 'string', pattern: MOTIF_ID_KLAVIYO },
+        description: `1 to ${BORNES_SEGMENTS.segmentsKlaviyoMax} Klaviyo segment ids, letters and digits (id in get_klaviyo_state segments.list).`,
+      },
+      mode: { type: 'string', enum: ['all', 'any'], description: '"all" (default): in every segment; "any": in at least one.' },
+    },
+    required: ['ids'],
+    additionalProperties: false,
+    description: 'Contacts in these segments built by the merchant IN KLAVIYO, with the profiles read from Klaviyo for each '
+      + 'segment (the last complete reading: read_at in get_klaviyo_state segments.list; a reading never removes anyone '
+      + 'before its end, while it runs or after it was cut the profiles already read are added); a profile with a usable '
+      + 'mobile is matched to the record of that number. Not the Messaging Me tags, nor anything from Shopify. Refused for a '
+      + `segment that is not followed (sync_klaviyo_segments with segments follows up to ${BORNES_SEGMENTS.segmentsKlaviyoMax}), `
+      + 'not read yet, or deleted in Klaviyo. To freeze the target of a campaign, tag its contacts first (tag_contacts with '
+      + 'this criterion), then target that Messaging Me tag. Needs Klaviyo connected (connect_klaviyo).',
+  },
   wrote_without_order: {
     type: 'boolean', enum: [true],
     description: 'One-click segment, the console button "Wrote without ordering": contacts who sent at least one message '
@@ -318,7 +337,7 @@ export const CHAMPS_CIBLE_FILTRES: Record<string, ProprieteEntree> = {
     },
     description: `Enterprise plan only. Filters on each contact's latest conversation analysis: ${AIDE_ANALYSE}. `
       + `${MAX_FIELD_FILTERS} filters at most in all, the orders, spent, days_since_last_order, bought, not_bought, `
-      + 'days_since_product, collections, shopify_tags, shopify_segments, wrote_without_order, clicked_without_order, order_vs_analysis, '
+      + 'days_since_product, collections, shopify_tags, shopify_segments, klaviyo_segments, wrote_without_order, clicked_without_order, order_vs_analysis, '
       + 'active_within_days, inactive_for_days, replied_within_days, clicked_within_days, clicked_without_reply_days and '
       + 'countries criteria and the fields filters included.',
   },
@@ -564,6 +583,7 @@ const ARGUMENT_DU_SEGMENT: { readonly [K in CleSegment]: (v: never) => readonly 
   [CLES_SEGMENT.collection]: (v: CollectionsVisees) => ['collections', { ids: v.collections, ...avecJours(v.jours) }],
   [CLES_SEGMENT.etiquetteShopify]: (v: EtiquettesShopifyVisees) => ['shopify_tags', { tags: v.etiquettes, ...(v.mode === 'une' ? { mode: 'any' } : {}) }],
   [CLES_SEGMENT.segmentShopify]: (v: SegmentsShopifyVises) => ['shopify_segments', { ids: v.segments, ...(v.mode === 'une' ? { mode: 'any' } : {}) }],
+  [CLES_SEGMENT.segmentKlaviyo]: (v: SegmentsKlaviyoVises) => ['klaviyo_segments', { ids: v.segments, ...(v.mode === 'une' ? { mode: 'any' } : {}) }],
   [CLES_SEGMENT.ecritSansCommande]: () => ['wrote_without_order', true],
   [CLES_SEGMENT.clicSansCommande]: () => ['clicked_without_order', true],
   [CLES_SEGMENT.commandeVsAnalyse]: (v: string) => ['order_vs_analysis', v],
@@ -717,6 +737,7 @@ async function lireCriteresDeBase(
 
 const CLES_SEGMENTS = [
   'orders', 'spent', 'days_since_last_order', 'bought', 'not_bought', 'days_since_product', 'collections', 'shopify_tags', 'shopify_segments',
+  'klaviyo_segments',
   'wrote_without_order', 'clicked_without_order', 'order_vs_analysis', 'active_within_days', 'inactive_for_days',
   'replied_within_days', 'clicked_within_days', 'clicked_without_reply_days', 'countries',
 ] as const;
@@ -810,6 +831,19 @@ async function lireSegmentsMcp(
     if (present(brut.mode) && brut.mode !== 'all' && brut.mode !== 'any') throw new RefusOutil('paramètre « shopify_segments » : mode "all" ou "any"', 'invalid_args');
     return { segments: brut.ids, mode: brut.mode === 'any' ? 'une' : 'toutes' };
   };
+  /**
+   * « Est dans le segment Klaviyo » (lot B2 de Klaviyo) : `ids` et `mode` dans la forme de la console (`segments`, `mode`).
+   * Que chaque segment soit suivi, lu et encore chez Klaviyo se juge en base, à la lecture des contacts (`PgContactStore`).
+   * Pas une boutique : aucune exigence de Shopify.
+   */
+  const segmentsKlaviyo = (): unknown => {
+    const v = args.klaviyo_segments;
+    if (typeof v !== 'object' || v === null || Array.isArray(v)) return v;
+    const brut = v as Record<string, unknown>;
+    seules('klaviyo_segments', brut, ['ids', 'mode']);
+    if (present(brut.mode) && brut.mode !== 'all' && brut.mode !== 'any') throw new RefusOutil('paramètre « klaviyo_segments » : mode "all" ou "any"', 'invalid_args');
+    return { segments: brut.ids, mode: brut.mode === 'any' ? 'une' : 'toutes' };
+  };
   if (CLES_COMMANDES_MCP.some((k) => present(args[k])) && (await deps.contacts.suiviSegments(tenantId)).boutique === null) {
     throw new RefusOutil('aucune boutique Shopify dans cet espace : les critères de commande (orders, spent, days_since_last_order, '
       + 'bought, not_bought, days_since_product, collections, wrote_without_order, clicked_without_order, order_vs_analysis) et les étiquettes '
@@ -827,6 +861,7 @@ async function lireSegmentsMcp(
     ...(present(args.collections) ? [entree(CLES_SEGMENT.collection, collections())] : []),
     ...(present(args.shopify_tags) ? [entree(CLES_SEGMENT.etiquetteShopify, etiquettesShopify())] : []),
     ...(present(args.shopify_segments) ? [entree(CLES_SEGMENT.segmentShopify, segmentsShopify())] : []),
+    ...(present(args.klaviyo_segments) ? [entree(CLES_SEGMENT.segmentKlaviyo, segmentsKlaviyo())] : []),
     // Les boutons prêts passent tels quels : `lireSegment` refuse tout ce qui n'est pas `true`, en le nommant.
     ...(present(args.wrote_without_order) ? [entree(CLES_SEGMENT.ecritSansCommande, args.wrote_without_order)] : []),
     ...(present(args.clicked_without_order) ? [entree(CLES_SEGMENT.clicSansCommande, args.clicked_without_order)] : []),

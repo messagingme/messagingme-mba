@@ -78,6 +78,8 @@ import { OUTILS_APPELS, type DepsAppelsMcp } from './outils-appels';
 import { OUTILS_SERVEURS_MCP, type DepsServeursMcp } from './outils-serveurs-mcp';
 import { OUTILS_SUPPRESSION, type DepsSuppressionMcp } from './outils-suppression';
 import { OUTILS_SHOPIFY } from './outils-shopify';
+import { OUTILS_KLAVIYO } from './outils-klaviyo';
+import type { DepsSynchroKlaviyo } from '../klaviyo/synchro';
 import type { DepsGestionShopify } from '../shopify/gestion';
 import type { AchatsShopifyVue } from '../../web/lib/partage/achats-shopify';
 import type { VueOffre } from '../offres/vue';
@@ -257,6 +259,8 @@ export interface DepsMcp extends DepsRepondre, DepsChampsMcp, DepsFichesMcp, Dep
   modeles: DepsModelesMcp;
   /** Le connecteur Shopify : la MÊME gestion que la carte de la console. */
   shopify: DepsGestionShopify;
+  /** L'intégration Klaviyo (lot B2) : le MÊME câblage que la carte de la console (`cablerSynchroKlaviyo`). */
+  klaviyo: DepsSynchroKlaviyo;
   /** Les achats Shopify d'une fiche (B10, livraison 7f-2) : la MÊME lecture que l'onglet Shopify de la fiche de la console. */
   achatsShopify(tenantId: string, contactId: string): Promise<AchatsShopifyVue | null>;
   /**
@@ -1627,6 +1631,7 @@ export const OUTILS: OutilMcp[] = [
   ...OUTILS_SERVEURS_MCP,
   // Le connecteur Shopify (2026-10-21) : `src/mcp/outils-shopify.ts`.
   ...OUTILS_SHOPIFY,
+  ...OUTILS_KLAVIYO,
   // Les chiffres de l'espace, pour les graphiques de Claude (2026-10-13) : leur fichier, `src/mcp/outils-chiffres.ts`.
   ...OUTILS_CHIFFRES,
   // La clé de l'application et le paiement du Pro, depuis Claude (spec offres v2) : leur fichier, `src/mcp/outils-offre.ts`.

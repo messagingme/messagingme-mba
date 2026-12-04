@@ -3,7 +3,9 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import { Pool } from 'pg';
 import { pgSsl } from '../../src/db/ssl';
-import { PgContactStore } from '../../src/crm/contact-store.pg';
+import { PgContactStore, type ContactFilters } from '../../src/crm/contact-store.pg';
+import { FiltreContactInvalide } from '../../src/crm/contact-filters';
+import { CLES_SEGMENT, filtreSegment } from '../../web/lib/partage/segments';
 import { PgKlaviyoStore } from '../../src/klaviyo/klaviyo.pg';
 import {
   CLE_REFUSEE, PASSAGE_KLAVIYO_MS, SANS_ATTESTATION, TEXTE_ATTESTATION_KLAVIYO, cablerSynchroKlaviyo, suivreSegmentsKlaviyo,
@@ -293,6 +295,39 @@ describe.skipIf(!url)('la synchronisation des segments Klaviyo (Postgres)', () =
     expect(await membres(b.t, 'Commun')).toEqual(['+33600000081']);
     expect((await pool.query(`select 1 from klaviyo_profils where tenant_id = $1`, [b.t])).rowCount).toBe(1);
     expect(await magasin.debrancher(a.t)).toBe(false);
+  });
+
+  it('🔴 le critère « segment Klaviyo » : appliqué une fois lu, dans tous ou l’un d’eux ; refusé non suivi ou pas lu ; jamais un autre espace', async () => {
+    const compte = (): SegmentSimule[] => [
+      { id: 'Vip', nom: 'VIP', pages: [[{ id: 'V1', tel: '+33600000201' }, { id: 'V2', tel: '+33600000202' }]] },
+      { id: 'Pan', nom: 'Paniers', pages: [[{ id: 'P1', tel: '+33600000202' }, { id: 'P2', tel: '+33600000203' }]] },
+      { id: 'Neuf', nom: 'Neuf', pages: [[{ id: 'N1', tel: '+33600000204' }]] },
+    ];
+    const ici = await monter(compte());
+    const ailleurs = await monter(compte());
+    await synchroniser(ici);
+    await suivre(ici, ['Vip', 'Pan']);
+    await synchroniser(ailleurs);
+    await suivre(ailleurs, ['Vip']);
+    const F = (segments: string[], mode: 'toutes' | 'une' = 'toutes'): ContactFilters => ({ fieldFilters: [filtreSegment(CLES_SEGMENT.segmentKlaviyo, { segments, mode })] });
+    const qui = async (t: string, f: ContactFilters): Promise<string[]> => {
+      const lignes = await contacts.query(t, f, 500, 0);
+      expect(await contacts.count(t, f)).toBe(lignes.length);
+      return lignes.map((c) => c.phoneE164 ?? '').sort();
+    };
+    expect(await qui(ici.t, F(['Vip']))).toEqual(['+33600000201', '+33600000202']);
+    expect(await qui(ici.t, F(['Vip', 'Pan']))).toEqual(['+33600000202']);
+    expect(await qui(ici.t, F(['Vip', 'Pan'], 'une'))).toEqual(['+33600000201', '+33600000202', '+33600000203']);
+    // 🔴 Refusé, jamais « personne » : un segment pas suivi, ou inconnu de l'espace.
+    await expect(contacts.query(ici.t, F(['Neuf']), 500, 0)).rejects.toThrow(FiltreContactInvalide);
+    await expect(contacts.count(ici.t, F(['Neuf']))).rejects.toThrow(/« Neuf » n’est pas suivi/);
+    await expect(contacts.count(ici.t, F(['Inconnu']))).rejects.toThrow(/n’est pas connu de cet espace/);
+    // L'autre espace, aux mêmes identifiants : ses membres à lui, et « Paniers » qu'il ne suit pas y est refusé.
+    expect(await qui(ailleurs.t, F(['Vip']))).toEqual(['+33600000201', '+33600000202']);
+    expect((await contacts.query(ailleurs.t, F(['Vip']), 500, 0)).every((c) => c.id !== undefined)).toBe(true);
+    await expect(contacts.count(ailleurs.t, F(['Pan']))).rejects.toThrow(/« Paniers » n’est pas suivi/);
+    const idsIci = new Set((await contacts.query(ici.t, F(['Vip']), 500, 0)).map((c) => c.id));
+    for (const c of await contacts.query(ailleurs.t, F(['Vip']), 500, 0)) expect(idsIci.has(c.id)).toBe(false);
   });
 
   it('🔴 une synchronisation à la fois : un second passage ne prend pas le bail ; un bail mort se reprend, l’ancien jeton n’écrit plus rien', async () => {

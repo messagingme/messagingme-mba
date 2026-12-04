@@ -369,6 +369,14 @@ export const CATALOGUE_MCP = {
   resume_shopify_store: { scope: 'mcp:write', exigePersonne: true },
   withdraw_shopify_consent: { scope: 'mcp:write', exigePersonne: true },
   get_shopify_purchases: { scope: 'mcp:read', exigePersonne: true },
+  /**
+   * L'intégration Klaviyo (lot B, livraison B2) : les MÊMES gestes que Tools > Intégrations > Klaviyo, au nom d'une
+   * personne, comme le connecteur Shopify (la clé privée et l'attestation du consentement des profils), Pro et au-delà.
+   */
+  get_klaviyo_state: { scope: 'mcp:read', exigePersonne: true },
+  connect_klaviyo: { scope: 'mcp:write', exigePersonne: true },
+  disconnect_klaviyo: { scope: 'mcp:write', exigePersonne: true },
+  sync_klaviyo_segments: { scope: 'mcp:write', exigePersonne: true },
 } as const satisfies Record<string, { scope: ScopeMcp; exigePersonne?: true }>;
 
 export type NomOutilMcp = keyof typeof CATALOGUE_MCP;

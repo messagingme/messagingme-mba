@@ -20,6 +20,7 @@ import {
   CLES_SEGMENT, filtreSegment, type BoutonsSansCommandeVue, type ProduitVuVue, type SuiviSegmentsVue,
 } from '../../web/lib/partage/segments';
 import { journaliser } from '../lib/journal';
+import { lireKlaviyo, type DepsSynchroKlaviyo } from '../klaviyo/synchro';
 import { messageDe } from '../lib/erreur';
 import { nettoyerEtiquettes } from '../crm/poser-etiquette';
 import { makeJournal, type AuditSink } from '../audit/journal';
@@ -61,6 +62,11 @@ export interface ImportRouteDeps extends ImportDeps {
    * et la carte : une LECTURE seule, qui n'enfile rien (la synchronisation s'allume sur la carte).
    */
   etiquettesShopify: Pick<DepsEtiquettes, 'magasin' | 'maintenant'>;
+  /**
+   * Les segments Klaviyo lus et l'état de leur synchronisation (intégration Klaviyo, lot B2), pour le volet Klaviyo des
+   * filtres : une LECTURE seule, la vue de la carte (la clé n'y est jamais).
+   */
+  klaviyo: Pick<DepsSynchroKlaviyo, 'magasin' | 'maintenant'>;
   /**
    * Journal d'audit (les fixtures qui ne l'observent pas passent `journalMuet`). Un import fait entrer des personnes
    * par milliers : sans trace, personne ne peut dire d'où vient un contact ni qui l'a chargé.
@@ -329,6 +335,8 @@ export function registerImport(app: FastifyInstance, deps: ImportRouteDeps, gard
       etiquettesShopify: true,
       // Le critère de segment Shopify et la liste des segments lus (lot 6c) : de même.
       segmentsShopify: true,
+      // Le critère de segment Klaviyo et la liste des segments lus (lot B2 de Klaviyo) : de même.
+      segmentsKlaviyo: true,
       ...(analyseCommandes ? { analyseCommandes: true } : {}),
       ...(boutons ? { boutons } : {}),
     };
@@ -378,6 +386,15 @@ export function registerImport(app: FastifyInstance, deps: ImportRouteDeps, gard
    */
   app.get('/tenants/:tenantId/contacts/segments/segments-shopify', opts, async (req, reply) => {
     return reply.code(200).send(await lireSegments(deps.etiquettesShopify, espaceVerifie(req)));
+  });
+
+  /**
+   * Les segments Klaviyo lus (intégration Klaviyo, lot B2), pour le critère « est dans le segment Klaviyo » des filtres : la
+   * MÊME vue que la carte de Tools > Intégrations (`lireKlaviyo`), suivis d'abord, avec l'état de la synchronisation ; la clé
+   * n'y est jamais. Une lecture seule.
+   */
+  app.get('/tenants/:tenantId/contacts/segments/segments-klaviyo', opts, async (req, reply) => {
+    return reply.code(200).send(await lireKlaviyo(deps.klaviyo, espaceVerifie(req)));
   });
 
   // Compteur seul (rapide) : « N contacts correspondent » avant de fixer le débit / lancer.

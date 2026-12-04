@@ -7,6 +7,11 @@
  * ⚠️ UNE SEULE LISTE, partagée par `tests/api-exemples.test.ts` (la page et ses exemples) et
  * `tests/web-signaux-parite.test.ts` (la section « Ce que nous remontons ») : deux copies divergeraient, et la
  * plus courte laisserait passer un nom que l'autre refuse.
+ *
+ * Klaviyo en est sorti le 2026-12-04 (intégration Klaviyo, lot B2) : c'est désormais une intégration que nous livrons,
+ * avec sa carte dans Tools > Intégrations et ses outils de Claude (`get_klaviyo_state`...), nommée comme Shopify, qui
+ * n'a jamais été dans cette liste. La décision de Julien de la construire (« A, puis B, puis C », le même jour) l'emporte
+ * sur celle du 2026-09-24, prise quand Klaviyo n'était qu'un outil du client parmi d'autres.
  */
 export const OUTILS_TIERS: ReadonlyArray<readonly [string, RegExp]> = [
   ['Batch', /(?<![/\w])batch(?!\w)/i],
@@ -14,7 +19,6 @@ export const OUTILS_TIERS: ReadonlyArray<readonly [string, RegExp]> = [
   ['Salesforce', /Salesforce|SFMC/],
   ['Splio', /Splio/i],
   ['HubSpot', /HubSpot/i],
-  ['Klaviyo', /Klaviyo/i],
   ['Braze', /Braze/i],
   ['Zapier', /Zapier/i],
   ['smsmode', /smsmode/i],

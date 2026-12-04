@@ -2,7 +2,7 @@
 description: Un flow Klaviyo envoie un modèle WhatsApp ou lance un scénario par son action Webhook : la console vous donne l'adresse, la clé et le corps à coller.
 ecran: automations-klaviyo
 source_section: Klaviyo : envoyer un modèle WhatsApp depuis un flow (Scénario > Automation > Klaviyo)
-source_empreinte: b5e243
+source_empreinte: f1d0e2
 publique: oui
 rubrique: parler-aux-clients
 rang: 22

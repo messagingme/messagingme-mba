@@ -147,14 +147,13 @@ export const ADRESSES: Readonly<Record<string, Decision>> = {
   'POST /integrations/shopify/etiquettes/synchro': outil('sync_shopify_customer_tags'),
   'PUT /integrations/shopify/segments': outil('sync_shopify_customer_tags'),
 
-  // Klaviyo (intégration Klaviyo, lot B, livraison B1 : le serveur seul). Les outils de Claude qui servent ces cinq routes
-  // arrivent à la livraison B2 (plan `docs/superpowers/plans/2026-12-04-klaviyo-lot-b-segments.md`, tâche 7), qui remplace
-  // ces exclusions par leurs outils ; la console les appelle dès B1-console.
-  'GET /integrations/klaviyo': exclue('l’état de Klaviyo : son outil de Claude arrive à la livraison B2 de Klaviyo'),
-  'PUT /integrations/klaviyo/cle': exclue('le branchement de Klaviyo : son outil de Claude arrive à la livraison B2 de Klaviyo'),
-  'DELETE /integrations/klaviyo': exclue('le débranchement de Klaviyo : son outil de Claude arrive à la livraison B2 de Klaviyo'),
-  'PUT /integrations/klaviyo/segments': exclue('les segments Klaviyo suivis : leur outil de Claude arrive à la livraison B2 de Klaviyo'),
-  'POST /integrations/klaviyo/synchroniser': exclue('la synchronisation Klaviyo : son outil de Claude arrive à la livraison B2 de Klaviyo'),
+  // Klaviyo (intégration Klaviyo, lot B) : les routes de la carte (B1) et la liste du volet des filtres (B2), servies par
+  // les quatre outils de B2 ; le choix des segments suivis passe par `sync_klaviyo_segments` avec `segments`.
+  'GET /integrations/klaviyo': outil('get_klaviyo_state'),
+  'PUT /integrations/klaviyo/cle': outil('connect_klaviyo'),
+  'DELETE /integrations/klaviyo': outil('disconnect_klaviyo'),
+  'PUT /integrations/klaviyo/segments': outil('sync_klaviyo_segments'),
+  'POST /integrations/klaviyo/synchroniser': outil('sync_klaviyo_segments'),
 
   // L'abonnement du numéro fourni (abonnementNumero)
   'GET /abonnement-numero': outil('get_number_subscription'),
@@ -375,6 +374,7 @@ export const ADRESSES: Readonly<Record<string, Decision>> = {
   // Les étiquettes Shopify lues et l'état de leur synchronisation (lot 6b) : `get_shopify_state` les rend (shopify_tags).
   'GET /contacts/segments/etiquettes-shopify': outil('get_shopify_state'),
   'GET /contacts/segments/segments-shopify': outil('get_shopify_state'),
+  'GET /contacts/segments/segments-klaviyo': outil('get_klaviyo_state'),
   'GET /contacts/count': outil('find_contacts'),
   'GET /contacts/ids': outil('find_contacts'),
   'POST /contacts/import/preview': outil('preview_contacts_import'),

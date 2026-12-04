@@ -4,12 +4,14 @@
  * la migration égale à ces nombres.
  */
 
-/** Au plus autant de segments suivis par espace : la règle des segments Shopify. */
-export const SEGMENTS_KLAVIYO_MAX = 20;
+import { BORNES_SEGMENTS, MOTIF_ID_KLAVIYO as MOTIF_PARTAGE } from '../../web/lib/partage/segments';
+
+/** Au plus autant de segments suivis par espace : la règle des segments Shopify, tenue par le module partagé. */
+export const SEGMENTS_KLAVIYO_MAX = BORNES_SEGMENTS.segmentsKlaviyoMax;
 /** Le nom d'un segment, coupé à cette longueur à l'écriture. */
 export const NOM_SEGMENT_KLAVIYO_MAX = 255;
 /** Un identifiant Klaviyo (segment ou profil) : des lettres et des chiffres, jamais un chemin ni une adresse. */
-export const MOTIF_ID_KLAVIYO = '^[A-Za-z0-9]{1,64}$';
+export const MOTIF_ID_KLAVIYO = MOTIF_PARTAGE;
 /** Le curseur de la page suivante (`page[cursor]` de `links.next`). */
 export const CURSEUR_KLAVIYO_MAX = 2000;
 /** Le nom du compte Klaviyo, affiché sur la carte. */
