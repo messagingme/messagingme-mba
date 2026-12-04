@@ -78,7 +78,11 @@ export interface EtapeAgent {
   /** Le modèle ou un envoi a échoué (`sortie:echec`). */
   si_echec?: Etape;
 }
-export interface EtapeHumain { humain: Record<string, never> }
+/**
+ * Le passage à l'équipe (bloc « Assigner à un groupe/agent ») : à un membre de l'espace, à un groupe (Business et
+ * Entreprise, sa règle choisit qui), ou au pot commun sans l'un ni l'autre. Jamais les deux (0334).
+ */
+export interface EtapeHumain { humain: { membre?: string; groupe?: string } }
 /** Une ligne du menu d'une Question : ce que le contact choisit, et la suite de ce choix. */
 export interface LigneMenu { titre: string; description?: string; suite: Etape }
 export type UniteEcheance = (typeof QUESTION_UNITS)[number];
@@ -323,7 +327,7 @@ const MESSAGE = z.object({
   }).strict().optional(),
 }).strict();
 const AGENT = z.object({ agent_id: z.uuid() }).strict();
-const HUMAIN = z.object({}).strict();
+const HUMAIN = z.object({ membre: z.uuid().optional(), groupe: z.uuid().optional() }).strict();
 const BRANCHE = z.object({ texte: z.string(), suite: z.unknown() }).strict();
 const QUESTION = z.object({
   texte: z.string(),
@@ -871,7 +875,12 @@ function lireEtape(brut: unknown, chemin: string, profondeur: number, compte: Co
   if (forme === 'condition') return lireCondition(objet, chemin, profondeur, compte, lireSiPresente);
   if (forme === 'humain') {
     const h = lireAvec(HUMAIN, objet.humain, `${chemin}.humain`);
-    return h.ok ? { ok: true, valeur: { humain: {} } } : h;
+    if (!h.ok) return h;
+    // En minuscules : la base rend les identifiants ainsi, et un uuid en majuscules désigne le même membre.
+    const membre = h.valeur.membre?.toLowerCase();
+    const groupe = h.valeur.groupe?.toLowerCase();
+    if (membre !== undefined && groupe !== undefined) return refus(`${chemin}.humain`, 'une personne (membre) OU un groupe (groupe), jamais les deux');
+    return { ok: true, valeur: { humain: { ...(membre !== undefined ? { membre } : {}), ...(groupe !== undefined ? { groupe } : {}) } } };
   }
   if (forme === 'question') return lireQuestion(objet, chemin, profondeur, compte, lireSiPresente);
   if (forme === 'action') {
@@ -1077,7 +1086,10 @@ const etapeDoc = z.union([
     si_plafond: suiteDoc.optional().describe('With sorties: turns, tool calls or budget exhausted.'),
     si_echec: suiteDoc.optional().describe('With sorties: the model or a send failed.'),
   }),
-  z.strictObject({ humain: z.strictObject({}).describe('Hands the conversation to the team; it ends the scenario.') }),
+  z.strictObject({ humain: z.strictObject({
+    membre: z.uuid().optional().describe('A member of the workspace (list_members): the conversation is assigned to them.'),
+    groupe: z.uuid().optional().describe('A group of the workspace (list_groups, Business and Enterprise plans): its rule picks who takes the conversation, or the group keeps it.'),
+  }).describe('Hands the conversation to the team; it ends the scenario. With membre or groupe (never both), it goes to that member or group; without either, to the shared pool.') }),
   z.strictObject({
     question: z.strictObject({
       texte: z.string().min(1).max(TEXTE_QUESTION_MAX).describe('The question sent to the contact, who answers it.'),
@@ -1220,6 +1232,8 @@ export function referencesDe(entree: Etape): {
   boites: string[]; modelesEmail: string[]; appels: string[];
   /** Une Attente datée : elle se juge contre l'heure et le fuseau de l'espace (`compilerAttente`). */
   attenteDatee: boolean;
+  /** Les membres et les groupes que vise un passage à l'équipe (bloc « Assigner ») : de l'espace, ou refusés. */
+  membres: string[]; groupes: string[];
 } {
   const templates = new Map<string, { nom: string; langue: string }>();
   const agents = new Set<string>();
@@ -1229,6 +1243,8 @@ export function referencesDe(entree: Etape): {
   const boites = new Set<string>();
   const modelesEmail = new Set<string>();
   const appels = new Set<string>();
+  const membres = new Set<string>();
+  const groupes = new Set<string>();
   let attenteDatee = false;
   const visiter = (e: Etape): void => {
     if ('template' in e) {
@@ -1238,6 +1254,9 @@ export function referencesDe(entree: Etape): {
       if (e.message.fichier) fichiers.add(e.message.fichier.url);
     } else if ('agent' in e) {
       agents.add(e.agent.agent_id);
+    } else if ('humain' in e) {
+      if (e.humain.membre !== undefined) membres.add(e.humain.membre);
+      if (e.humain.groupe !== undefined) groupes.add(e.humain.groupe);
     } else if ('question' in e) {
       if (e.question.champ) champs.add(e.question.champ);
     } else if ('action' in e) {
@@ -1270,7 +1289,7 @@ export function referencesDe(entree: Etape): {
   };
   visiter(entree);
   return { templates: [...templates.values()], agents: [...agents], champs: [...champs], fichiers: [...fichiers], formulaires: [...formulaires],
-    boites: [...boites], modelesEmail: [...modelesEmail], appels: [...appels], attenteDatee,
+    boites: [...boites], modelesEmail: [...modelesEmail], appels: [...appels], attenteDatee, membres: [...membres], groupes: [...groupes],
   };
 }
 

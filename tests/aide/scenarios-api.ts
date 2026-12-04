@@ -70,6 +70,8 @@ export const FORMULAIRE_BROUILLON = '9876543210';
 export const BOITE = '0b0b0b0b-1111-4222-8333-444444444444';
 export const MODELE_EMAIL = '0e0e0e0e-1111-4222-8333-444444444444';
 export const APPEL = '0a0a0a0a-1111-4222-8333-444444444444';
+export const MEMBRE_AFFECTE = '7a1b2c3d-4e5f-4a6b-8c7d-8e9f0a1b2c3d';
+export const GROUPE_AFFECTE = '8b2c3d4e-5f6a-4b7c-9d8e-9f0a1b2c3d4e';
 
 export function depsScenarios(over: Partial<DepsScenariosApi> = {}) {
   const store = magasin();
@@ -88,10 +90,13 @@ export function depsScenarios(over: Partial<DepsScenariosApi> = {}) {
   const boitesEmail = vi.fn(async () => [{ id: BOITE }]);
   const modelesEmail = vi.fn(async () => [{ id: MODELE_EMAIL }]);
   const appels = vi.fn(async () => [{ id: APPEL, label: 'Chercher une commande' }]);
+  // Les cibles du bloc « Assigner » : un membre actif et un groupe de l'espace, lus seulement quand un bloc les nomme.
+  const membres = vi.fn(async () => [{ id: MEMBRE_AFFECTE, nom: 'Alice Martin' }]);
+  const groupes = vi.fn(async () => [{ id: GROUPE_AFFECTE, nom: 'Sinistres' }]);
   const d: DepsScenariosApi = {
     // Le faux est générique à la main ; `vi.fn` efface le paramètre de type de `remplacerPublieParApi`.
     scenarios: store as unknown as MagasinScenariosApi,
-    offres: { offreDe: async () => ({ droits: { fonctions: new Set(['scenarios', 'email', 'console']) } }) as never },
+    offres: { offreDe: async () => ({ droits: { fonctions: new Set(['scenarios', 'email', 'console', 'groupes']) } }) as never },
     templates,
     indices: { listerParEspace: async () => [{ name: 'relance', language: 'fr', position: 1, source: { type: 'field', key: 'prenom' } }] },
     agents: async () => [{ id: AGENT, label: 'Conseiller', actif: true, sorties: [] }],
@@ -101,12 +106,14 @@ export function depsScenarios(over: Partial<DepsScenariosApi> = {}) {
     boitesEmail,
     modelesEmail,
     appels,
+    membres,
+    groupes,
     verifierFichier: async () => null,
     tenantCode: async () => 't1',
     journal,
     ...over,
   };
-  return { d, store, journal, templates, champs, formulaires, fuseau, boitesEmail, modelesEmail, appels };
+  return { d, store, journal, templates, champs, formulaires, fuseau, boitesEmail, modelesEmail, appels, membres, groupes };
 }
 
 export const recette = (entree: unknown = {

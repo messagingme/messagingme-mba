@@ -1,6 +1,6 @@
 ---
 source_section: Groupes et règles d'affectation
-source_empreinte: f8b10c
+source_empreinte: 36379b
 publique: oui
 rubrique: parler-aux-clients
 rang: 21
@@ -72,4 +72,4 @@ non affectées comprises : rien ne change tant que vous ne restreignez pas.
 affectées ; la confirmation dit combien. Retirer quelqu'un d'un groupe ne lui retire pas les conversations qui lui sont
 déjà confiées. En offre Pro, tout membre est administrateur : la carte Groupes s'affiche fermée, avec le lien vers
 l'offre. Les mêmes gestes se font depuis Claude, connecté à votre espace : lister, créer, modifier ou supprimer un
-groupe, lui confier une conversation, et régler ces règles.
+groupe, lui confier une conversation, régler ces règles, et monter un scénario dont le bloc « Assigner » vise un groupe.

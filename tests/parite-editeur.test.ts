@@ -43,6 +43,7 @@ const arete = (source: string, target: string, sourceHandle?: string): WorkflowE
   ({ id: `${source}-${target}-${sourceHandle ?? 'suite'}`, source, target, ...(sourceHandle === undefined ? {} : { sourceHandle }) });
 const BONJOUR = bloc('m', 'quick_message', { body: 'Bonjour' });
 const MEMBRE = '5b0c1d2e-3f40-4a5b-8c6d-7e8f9a0b1c2d';
+const GROUPE = '6c1d2e3f-4051-4b6c-9d7e-8f9a0b1c2d3e';
 
 const EXEMPLES: Readonly<Record<Entree, Exemple>> = {
   aller_a: {
@@ -83,9 +84,9 @@ const EXEMPLES: Readonly<Record<Entree, Exemple>> = {
       edges: [arete('q', 'h'), ...(avec ? [arete('q', 'f', SORTIE_FICHIER)] : [])],
     }),
   },
-  affectation: {
-    motif: 'un passage à l’équipe avec une suite ou une affectation',
-    graphe: (avec) => ({ nodes: [BONJOUR, bloc('h', 'inbox', avec ? { assigneA: MEMBRE } : {})], edges: [arete('m', 'h')] }),
+  affectation_double: {
+    motif: 'un passage à l’équipe qui vise à la fois une personne et un groupe',
+    graphe: (avec) => ({ nodes: [BONJOUR, bloc('h', 'inbox', avec ? { assigneA: MEMBRE, groupeA: GROUPE } : { assigneA: MEMBRE })], edges: [arete('m', 'h')] }),
   },
   rangement_du_formulaire: {
     motif: 'un formulaire dont les réponses se rangent autrement pour ce scénario',

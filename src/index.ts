@@ -1725,6 +1725,9 @@ async function main(): Promise<void> {
     boitesEmail: (tenant) => emailAccounts.list(tenant),
     modelesEmail: (tenant) => emailTemplates.list(tenant),
     appels: (tenant) => agentRequetes.libelles(tenant),
+    // Les MÊMES listes que le menu d'affectation de l'Inbox : un membre actif, un groupe de l'espace.
+    membres: (tenant) => inboxStore.membresPourAffectation(tenant),
+    groupes: (tenant) => inboxStore.groupesPourAffectation(tenant),
     verifierFichier: (tenant, url) => verifierFichierDuBloc(
       { lireFichier: (t, code) => rcsMediaStore.lireDeLEspace(t, code), telecharger: telechargerEnteteProduction }, tenant, url),
     places: placesDeTelechargement,

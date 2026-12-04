@@ -1,7 +1,7 @@
 ---
 description: Groups in the Inbox: the team members who handle one topic, and a rule that hands each WhatsApp conversation to the right agent.
 slug: share-out-conversations-in-groups
-traduit_de: b560fc
+traduit_de: 989c51
 ---
 # Share out conversations in groups
 
@@ -67,4 +67,4 @@ unassigned included: nothing changes until you restrict it.
 confirmation says how many. Removing someone from a group does not take away the conversations already assigned to
 them. On the Pro plan, every member is an administrator: the Groups card shows closed, with the link to the plan. The
 same actions work from Claude, connected to your workspace: list, create, edit or delete a group, hand it a
-conversation, and set these rules.
+conversation, set these rules, and build a scenario whose “Assign” block targets a group.

@@ -2415,6 +2415,10 @@ scénario : le formulaire est celui de Contenu > Templates, sans le nom, que le 
   actif et déjà connecté. Sans agent pour la recevoir, le groupe la garde. Une conversation va à une personne OU à
   un groupe, jamais aux deux. Un groupe supprimé depuis : le bloc le signale, et la conversation reste au pot commun.
   Claude filtre et lit aussi le groupe d'une conversation (`list_conversations` avec `group_id`, `get_conversation`).
+  Depuis le 2026-12-04, un scénario écrit par Claude ou par l'API (`create_scenario`, `update_scenario`,
+  `POST /v1/scenarios`) pose aussi un membre ou un groupe sur son bloc « Assigner », et Claude le relit : le CSM
+  virtuel monte seul un parcours qui confie la conversation au bon groupe. Un groupe y est refusé en Pro, un
+  identifiant inconnu de l'espace aussi.
 - ✅ **Les deux règles de réaffectation** (2026-12-02, Paramètres > Général, administrateurs, Business et
   Entreprise) : **un agent peut réaffecter une conversation qui lui est confiée** (coupé par défaut ; activé, aux
   membres et aux groupes de ses groupes, ou à toute l'équipe s'il n'est dans aucun groupe) ; **un manager peut
@@ -6985,7 +6989,8 @@ chemin pour elle. Chacun devient un outil, qui appelle la fonction du bouton de 
 - **Lire tout scénario, et supprimer un scénario de la console, depuis Claude** (2026-12-02, formule Pro et au-delà, comme
   le Builder ; lot 1 du CSM virtuel, B10, livraison 7g-6) : Claude relit n'importe quel scénario (`get_scenario`). Ce
   qu'une recette ne sait pas dire (un « Aller à », des branches qui se rejoignent, un carrousel, le fichier attendu d'une
-  question, l'affectation à un membre, une condition sur le consentement, un message RCS, l'envoi au MBA...) se lit quand
+  question, un bloc « Assigner » qui vise à la fois une personne et un groupe, une condition sur le consentement, un
+  message RCS, l'envoi au MBA...) se lit quand
   même, bloc par bloc : ce que fait chaque bloc, et où mène chacune de ses sorties (pour un carrousel, la carte et le
   bouton) ; le réécrire reste à l'éditeur de la console, et Claude le dit. Il dit aussi ce qui lance le scénario : ses
   départs tels que le Builder les montre, ce qui l'utilise (automations, campagnes programmées, bulles, publicités, liens

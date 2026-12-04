@@ -139,6 +139,8 @@ describe('referencesDe', () => {
       modelesEmail: [],
       appels: [],
       attenteDatee: false,
+      membres: [],
+      groupes: [],
     });
   });
 });

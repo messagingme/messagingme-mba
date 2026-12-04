@@ -6384,9 +6384,22 @@
                         "properties": {
                           "humain": {
                             "type": "object",
-                            "properties": {},
+                            "properties": {
+                              "membre": {
+                                "description": "A member of the workspace (list_members): the conversation is assigned to them.",
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              "groupe": {
+                                "description": "A group of the workspace (list_groups, Business and Enterprise plans): its rule picks who takes the conversation, or the group keeps it.",
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              }
+                            },
                             "additionalProperties": false,
-                            "description": "Hands the conversation to the team; it ends the scenario."
+                            "description": "Hands the conversation to the team; it ends the scenario. With membre or groupe (never both), it goes to that member or group; without either, to the shared pool."
                           }
                         },
                         "required": [
@@ -8186,9 +8199,22 @@
                         "properties": {
                           "humain": {
                             "type": "object",
-                            "properties": {},
+                            "properties": {
+                              "membre": {
+                                "description": "A member of the workspace (list_members): the conversation is assigned to them.",
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              "groupe": {
+                                "description": "A group of the workspace (list_groups, Business and Enterprise plans): its rule picks who takes the conversation, or the group keeps it.",
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              }
+                            },
                             "additionalProperties": false,
-                            "description": "Hands the conversation to the team; it ends the scenario."
+                            "description": "Hands the conversation to the team; it ends the scenario. With membre or groupe (never both), it goes to that member or group; without either, to the shared pool."
                           }
                         },
                         "required": [

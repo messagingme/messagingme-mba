@@ -5,6 +5,20 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-04 : la recette de Claude et de l'API pose un membre ou un groupe sur le bloc « Assigner »
+
+Demande de Julien (le CSM virtuel doit monter un parcours qui confie la conversation à un groupe). `{ "humain": { "membre" } }`
+ou `{ "groupe" }`, jamais les deux, identifiant lu en minuscules : le bloc reçoit les clés du panneau (`assigneA` et
+`assigneNom`, ou `groupeA` et `groupeNom`), le membre actif et le groupe sont vérifiés dans l'espace (les listes du menu
+d'affectation, `membresPourAffectation` et `groupesPourAffectation`, lues seulement quand un bloc les nomme), un groupe
+est refusé hors Business et Entreprise (`plan_feature_unavailable`), et la recette relit ce qu'elle pose. Seul un bloc
+de la console qui vise une personne ET un groupe reste à l'éditeur (parité `affectation_double`). La description de
+l'étape que lit Claude (`FORME_ETAPE`), celle de `get_scenario`, la doc de `/v1/scenarios`, le contrat du SDK, la fiche
+publique des groupes (français et anglais) et `features.md` le disent. Preuves dans les deux sens (script, md5) : l'offre
+du groupe retirée, un membre inconnu accepté, le groupe perdu à la relecture rougissent chacun un test. Relecture
+indépendante : aucun rouge ; jaunes corrigés (la description lue par Claude, qui n'aurait jamais fait découvrir l'option ;
+la doc publique ; deux textes devenus faux ; un uuid en majuscules) ; deux au backlog.
+
 ## 2026-12-04 : Groupes de l'Inbox, la fiche publique « Répartir les conversations en groupes »
 
 Julien : rien sur le site n'expliquait ce qu'est un groupe, à quoi il sert ni comment le créer (seule la fiche du bloc

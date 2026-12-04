@@ -4183,8 +4183,19 @@ export interface operations {
                             [key: string]: unknown;
                         };
                     } | {
-                        /** @description Hands the conversation to the team; it ends the scenario. */
-                        humain: Record<string, never>;
+                        /** @description Hands the conversation to the team; it ends the scenario. With membre or groupe (never both), it goes to that member or group; without either, to the shared pool. */
+                        humain: {
+                            /**
+                             * Format: uuid
+                             * @description A member of the workspace (list_members): the conversation is assigned to them.
+                             */
+                            membre?: string;
+                            /**
+                             * Format: uuid
+                             * @description A group of the workspace (list_groups, Business and Enterprise plans): its rule picks who takes the conversation, or the group keeps it.
+                             */
+                            groupe?: string;
+                        };
                     } | {
                         question: {
                             /** @description The question sent to the contact, who answers it. */
@@ -4782,8 +4793,19 @@ export interface operations {
                             [key: string]: unknown;
                         };
                     } | {
-                        /** @description Hands the conversation to the team; it ends the scenario. */
-                        humain: Record<string, never>;
+                        /** @description Hands the conversation to the team; it ends the scenario. With membre or groupe (never both), it goes to that member or group; without either, to the shared pool. */
+                        humain: {
+                            /**
+                             * Format: uuid
+                             * @description A member of the workspace (list_members): the conversation is assigned to them.
+                             */
+                            membre?: string;
+                            /**
+                             * Format: uuid
+                             * @description A group of the workspace (list_groups, Business and Enterprise plans): its rule picks who takes the conversation, or the group keeps it.
+                             */
+                            groupe?: string;
+                        };
                     } | {
                         question: {
                             /** @description The question sent to the contact, who answers it. */

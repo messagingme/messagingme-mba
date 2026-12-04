@@ -72,6 +72,9 @@ export interface DepsScenariosApi {
   modelesEmail(tenantId: string): Promise<ReadonlyArray<{ id: string }>>;
   /** Les appels déclarés dans Connecteurs API, leur identifiant et leur libellé, que le bloc recopie (7g-8). */
   appels(tenantId: string): Promise<ReadonlyArray<{ id: string; label: string }>>;
+  /** Les membres actifs de l'espace et ses groupes, cibles du bloc « Assigner » : les mêmes que son menu d'affectation. */
+  membres(tenantId: string): Promise<ReadonlyArray<{ id: string; nom: string }>>;
+  groupes(tenantId: string): Promise<ReadonlyArray<{ id: string; nom: string }>>;
   /** La raison d'un refus du fichier, ou `null` : `verifierFichierDuBloc`, le chemin de l'envoi. */
   verifierFichier(tenantId: string, url: string): Promise<string | null>;
   /**
@@ -206,8 +209,13 @@ async function preparer(deps: DepsScenariosApi, tenantId: string, corps: unknown
     const offre = await horsOffre(deps, tenantId, 'console');
     if (offre) return offre;
   }
+  // Un groupe se vise en Business et Entreprise, comme dans le panneau du bloc et `assign_conversation`.
+  if (noms.groupes.length > 0) {
+    const offre = await horsOffre(deps, tenantId, 'groupes');
+    if (offre) return offre;
+  }
   const maintenant = deps.maintenant ?? Date.now;
-  const [templates, indices, agents, champs, formulaires, fuseau, boites, modelesEmail, appels] = await Promise.all([
+  const [templates, indices, agents, champs, formulaires, fuseau, boites, modelesEmail, appels, membres, groupes] = await Promise.all([
     noms.templates.length > 0 ? deps.templates(tenantId) : Promise.resolve([]),
     noms.templates.length > 0 ? deps.indices.listerParEspace(tenantId) : Promise.resolve([]),
     noms.agents.length > 0 ? deps.agents(tenantId) : Promise.resolve([]),
@@ -217,6 +225,8 @@ async function preparer(deps: DepsScenariosApi, tenantId: string, corps: unknown
     noms.boites.length > 0 ? deps.boitesEmail(tenantId) : Promise.resolve([]),
     noms.modelesEmail.length > 0 ? deps.modelesEmail(tenantId) : Promise.resolve([]),
     noms.appels.length > 0 ? deps.appels(tenantId) : Promise.resolve([]),
+    noms.membres.length > 0 ? deps.membres(tenantId) : Promise.resolve([]),
+    noms.groupes.length > 0 ? deps.groupes(tenantId) : Promise.resolve([]),
   ]);
   const refs: ReferencesResolues = {
     templates: new Map(noms.templates.map(({ nom, langue }) => [
@@ -235,6 +245,8 @@ async function preparer(deps: DepsScenariosApi, tenantId: string, corps: unknown
     boitesEmail: new Set(boites.map((b) => b.id)),
     modelesEmail: new Set(modelesEmail.map((m) => m.id)),
     appels: new Map(appels.map((a) => [a.id, { label: a.label }])),
+    membres: new Map(membres.map((m) => [m.id, m.nom])),
+    groupes: new Map(groupes.map((g) => [g.id, g.nom])),
   };
   const compile = compilerRecette(recette.entree, refs, precedent);
   if (!compile.ok) return echec(compile.code, compile.message, { chemin: compile.chemin });

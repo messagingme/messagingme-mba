@@ -73,7 +73,8 @@ export const RESTE_A_L_EDITEUR = {
   // Ses réponses rapides vivent dans ses cartes (`card:<i>:btn:<j>`) ; `create_scenario` refuse un template carrousel.
   carrousel: { bloc: 'un template carrousel, et la suite d’un bouton de ses cartes', raison: DECISION_Q1A },
   fichier_attendu: { bloc: 'une Question qui attend un fichier (sa sortie « Fichier reçu »)', raison: DECISION_Q1A },
-  affectation: { bloc: 'l’affectation à un membre d’un bloc « Assigner à un agent »', raison: DECISION_Q1A },
+  // La recette pose et relit un membre OU un groupe (2026-12-04) ; les deux à la fois ne viennent que d'une donnée bancale.
+  affectation_double: { bloc: 'un bloc « Assigner » qui vise à la fois une personne et un groupe', raison: DECISION_Q1A },
   // 🔴 Il peut retirer une case de consentement au rangement du formulaire (7g-7).
   rangement_du_formulaire: { bloc: 'le rangement des réponses propre à un bloc Formulaire', raison: CONSENTEMENT },
   // Avant la 7g déjà, la décision 26 du menu « Scénario » (lot 2) : ce délai ne se règle que dans la console.

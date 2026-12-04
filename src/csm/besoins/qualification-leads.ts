@@ -8,8 +8,8 @@ import type { Besoin, Niveau, NomPose, Prerequis } from '../types';
  * Le niveau 1 est le parcours du pilote B9 (essai 290), à deux écarts près : ses étiquettes suivent la convention
  * (`lead_chaud`, `lead_froid`, plus de tiret), et la recette type trie sur le délai, pas sur le budget : un montant
  * écrit ici tomberait sous la garde des prix, et le CSM écrit les tranches de budget du client quand c'est son critère.
- * La répartition entre commerciaux n'y est pas : les groupes sont en Business, et la recette ne sait pas affecter le
- * passage à l'équipe (`todo.md`, « La recette de Claude ne pose ni groupe ni personne »).
+ * La répartition entre commerciaux n'y est pas : les groupes sont en Business ; depuis le 2026-12-04 la recette sait
+ * viser un groupe ou un membre au passage à l'équipe (`{ humain: { groupe } }`), à poser quand l'espace en a un.
  */
 
 const CHAMP_BESOIN: NomPose = {

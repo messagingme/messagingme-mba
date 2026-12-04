@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { z } from 'zod';
 import type { WorkflowEdge, WorkflowGraph, WorkflowNode } from './graph';
 import { MAX_NODES } from './graph';
 import { parseParamHints, type ParamSource } from '../crm/template';
@@ -83,6 +84,12 @@ export interface ReferencesResolues {
    * sans eux elle est refusée. Lus seulement pour une recette qui en porte une (`referencesDe`).
    */
   horloge?: { maintenant: number; fuseau: string };
+  /**
+   * Les membres actifs de l'espace (identifiant vers nom affichable) et ses groupes (Business et Entreprise), lus seulement
+   * pour une recette dont un passage à l'équipe les nomme : le bloc « Assigner » recopie le nom, comme son panneau.
+   */
+  membres?: ReadonlyMap<string, string>;
+  groupes?: ReadonlyMap<string, string>;
   /** Les boîtes d'envoi de l'espace, par identifiant (7g-8) : un bloc E-mail n'envoie que par l'une d'elles. */
   boitesEmail: ReadonlySet<string>;
   /** Les modèles d'e-mail de l'espace, par identifiant (7g-8). */
@@ -347,7 +354,21 @@ function relier(chantier: Chantier, source: string, cible: string, handle?: stri
 
 /** Compile une étape et rend l'id de son bloc. */
 function compilerEtape(e: Etape, chemin: string, cheminArbre: Chemin, profondeur: number, refs: ReferencesResolues, chantier: Chantier): Lu<string> {
-  if ('humain' in e) return { ok: true, valeur: poser(chantier, cheminArbre, 'inbox', profondeur, {}) };
+  if ('humain' in e) {
+    // Les clés du panneau (`web/lib/cible-du-bloc.ts`) : l'identifiant et le nom recopié, un membre OU un groupe.
+    const { membre, groupe } = e.humain;
+    if (membre !== undefined) {
+      const nom = refs.membres?.get(membre);
+      if (nom === undefined) return refus(`${chemin}.humain.membre`, 'aucun membre actif de cet espace ne porte cet identifiant (list_members)', 'invalid_body');
+      return { ok: true, valeur: poser(chantier, cheminArbre, 'inbox', profondeur, { assigneA: membre, assigneNom: nom }) };
+    }
+    if (groupe !== undefined) {
+      const nom = refs.groupes?.get(groupe);
+      if (nom === undefined) return refus(`${chemin}.humain.groupe`, 'aucun groupe de cet espace ne porte cet identifiant (list_groups)', 'invalid_body');
+      return { ok: true, valeur: poser(chantier, cheminArbre, 'inbox', profondeur, { groupeA: groupe, groupeNom: nom }) };
+    }
+    return { ok: true, valeur: poser(chantier, cheminArbre, 'inbox', profondeur, {}) };
+  }
 
   if ('agent' in e) return compilerAgent(e, chemin, cheminArbre, profondeur, refs, chantier);
   if ('condition' in e) return compilerCondition(e, chemin, cheminArbre, profondeur, refs, chantier);
@@ -995,8 +1016,16 @@ function lireGraphe(g: WorkflowGraph, chemins: Map<string, WorkflowNode>, emprei
     const suiteLibre = (): Lu<Etape | undefined> => (libre[0] ? lire(libre[0].target, [...ici, 's']) : { ok: true, valeur: undefined });
 
     if (n.type === 'inbox') {
-      const nomme = (v: unknown): boolean => typeof v === 'string' && v.trim() !== '';
-      if (aretes.length > 0 || nomme(n.data.assigneA) || nomme(n.data.groupeA)) return indescriptible('un passage à l’équipe avec une suite ou une affectation');
+      if (aretes.length > 0) return indescriptible('un passage à l’équipe avec une suite');
+      // Un membre ou un groupe (lot 4 du CSM des groupes) : la recette les relit, tant que c'est un identifiant qu'elle sait
+      // reposer ; l'un ET l'autre, ou une valeur qui n'en est pas un, restent à l'éditeur.
+      const lu = (v: unknown): string | null | undefined => (typeof v !== 'string' || v.trim() === '' ? null : z.uuid().safeParse(v.trim()).success ? v.trim() : undefined);
+      const membre = lu(n.data.assigneA);
+      const groupe = lu(n.data.groupeA);
+      if (membre === undefined || groupe === undefined) return indescriptible('un passage à l’équipe qui vise une personne ou un groupe illisible');
+      if (membre !== null && groupe !== null) return indescriptible('un passage à l’équipe qui vise à la fois une personne et un groupe');
+      if (groupe !== null) return { ok: true, valeur: { humain: { groupe } } };
+      if (membre !== null) return { ok: true, valeur: { humain: { membre } } };
       return { ok: true, valeur: { humain: {} } };
     }
 
