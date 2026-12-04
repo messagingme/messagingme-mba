@@ -1,0 +1,22 @@
+/**
+ * LES BORNES DE L'INTÉGRATION KLAVIYO (lot B, plan `docs/superpowers/plans/2026-12-04-klaviyo-lot-b-segments.md`), celles
+ * des colonnes de la migration 0342. Le code qui écrit ces colonnes les respecte ; `tests/migration-0342.test.ts` tient
+ * la migration égale à ces nombres.
+ */
+
+/** Au plus autant de segments suivis par espace : la règle des segments Shopify. */
+export const SEGMENTS_KLAVIYO_MAX = 20;
+/** Le nom d'un segment, coupé à cette longueur à l'écriture. */
+export const NOM_SEGMENT_KLAVIYO_MAX = 255;
+/** Un identifiant Klaviyo (segment ou profil) : des lettres et des chiffres, jamais un chemin ni une adresse. */
+export const MOTIF_ID_KLAVIYO = '^[A-Za-z0-9]{1,64}$';
+/** Le curseur de la page suivante (`page[cursor]` de `links.next`). */
+export const CURSEUR_KLAVIYO_MAX = 2000;
+/** Le nom du compte Klaviyo, affiché sur la carte. */
+export const COMPTE_KLAVIYO_MAX = 255;
+/** Le texte de l'attestation, gardé tel que le marchand l'a vu. */
+export const TEXTE_ATTESTATION_KLAVIYO_MAX = 1000;
+/** Le message d'une synchronisation en échec, affiché sur la carte. */
+export const MESSAGE_SYNCHRO_KLAVIYO_MAX = 500;
+/** La clé privée une fois chiffrée (`ENCRYPTION_KEY`) : une clé `pk_` fait une quarantaine de caractères en clair. */
+export const CLE_CHIFFREE_KLAVIYO_MAX = 2000;
