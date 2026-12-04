@@ -74,6 +74,17 @@ n'arrive sur `main`, parce que ce code la lit sur un chemin chaud (exigé par la
 application. Puis C1-console : la section « Événements WhatsApp » de la carte et la fiche publique. L'essai réel demande
 un compte Klaviyo.
 
+## L'INTÉGRATION CALENDLY, POUR EDUSERVICES (CONSOLE POUSSÉE, DÉPLOIEMENT À APPROUVER)
+
+Plan `docs/superpowers/plans/2026-12-04-integration-calendly.md`, spec du même jour, décidée par Julien le 2026-12-04 (Pro
+et au-delà). 0343 est en production et relue en base ; le serveur aussi, depuis le 2026-12-04 à 22 h 16 UTC (run
+47430905272, route sondée : 401). Le lot console (la carte, les trois déclencheurs, les quinze jaunes du serveur, 0345,
+`get_calendly_state`, la fiche publique « Brancher Calendly » et ses captures, la carte de la page Intégrations) est
+poussé en `f12220262` (revue finale de `972c776d2` : aucun rouge, ses jaunes dans `todo.md`), à déployer en
+`migration=avant`, puis le plugin 0.3.108. Reste l'essai réel (`docs/prive/ESSAIS-REELS.md`, 342). Ensuite : Google
+Sheets (plan `docs/superpowers/plans/2026-12-04-integration-google-sheets.md`), avec les jaunes Calendly, puis la mise
+en service d'Eduservices (cadrage dans `docs/prive/`).
+
 ## LE CENTRE D'AIDE (EN COURS)
 
 Le plan : [docs/superpowers/plans/2026-10-20-centre-d-aide.md](docs/superpowers/plans/2026-10-20-centre-d-aide.md) ; ce

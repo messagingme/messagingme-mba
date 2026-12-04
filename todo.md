@@ -1,5 +1,35 @@
 # todo.md : backlog
 
+## 🟡 Calendly, lot console (et jaunes du serveur) : ce qui reste de la revue finale (2026-12-04, aucun rouge)
+
+Plan `docs/superpowers/plans/2026-12-04-integration-calendly.md`, revue finale de `972c776d2` (11 jaunes ouverts, le
+logo fermé dans le lot). À faire avec le prochain lot de fonctionnalité (Google Sheets, pour Eduservices) :
+- « Relire l'historique » sur un an est TOUJOURS refusé : la carte envoie la date d'il y a 365 jours, lue à minuit UTC,
+  plus ancienne que la borne du serveur (`src/calendly/branchement.ts`, `demanderRattrapageCalendly`). Comparer au début
+  du jour UTC, et un test sur la borne.
+- Un abonnement `desactive` qui ne se rétablira jamais (le jeton relu ne couvre plus la même cible) se dit « se
+  rétablit » sur la carte et `restoring` à Claude (`src/calendly/surveillance.ts`). Sur un écart de cible, écarter ce
+  branchement (jeton refusé) et passer au jeton suivant ; pour la portée `user`, accepter le même utilisateur promu
+  administrateur. Cas Eduservices : un compte d'organisation partagé par douze espaces.
+- Le repli `old_invitee` suppose l'ancien invité déjà rangé, ce que l'ordre du rattrapage (début croissant) ne garantit
+  pas pour un report vers un créneau plus tôt fait avant le branchement : rejouer en fin de passe les ignorés sans
+  marque qui portent un `old_invitee`. Rouge si l'essai réel montre que Calendly ne recopie pas la marque sur un report.
+- La reprise d'un rattrapage au dernier début lu suppose `min_start_time` inclusif ; l'OpenAPI dit « after » :
+  reprendre à « dernier début moins 1 s », et un test à débuts égaux de part et d'autre de la coupure.
+- `ensure` de pg-boss passe par le pool prêté DANS `avecFiche` à la première livraison d'un processus : préparer
+  `automation-event` au démarrage.
+- `noterIgnore(...).catch(() => undefined)` est muet (`src/calendly/traitement.ts`) : journaliser.
+- La fiche « Brancher Calendly » (FR, EN) et la description de `get_calendly_state` ne citent que deux chemins de
+  rattachement ; il y en a quatre (`POST /v1/messages` et `send_message` aussi).
+- Le niveau « Suivi » du besoin agenda : la voie Calendly n'est que dans un commentaire (`src/csm/besoins/agenda.ts`),
+  la fiche, le test et la recette restent ceux du webhook ; aucun test ne tient « mène à l'intégration ».
+- Un cas Calendly dans `tests/automation-runner.test.ts` (jaune 7 du serveur) ; `aSuivre` journalisé quand une passe
+  de rattrapage s'arrête au plafond (jaune 4).
+- Textes du plan restés intermédiaires : « jamais 410 », « ignorés sur sept jours », les signatures de `lireCompte` et
+  `creerAbonnement`, une section citée qui n'existe pas, « deux chemins » dans `marque.ts`, `store.pg.ts` sans 0345, et
+  la section Déploiement qui ne dit pas que ce lot redéploie en `migration=avant` (0345).
+- Pas embarqué : une page « Calendly depuis Claude Code » dans l'aide du site (Shopify seul en a une).
+
 ## 🟡 CSM virtuel, lot 0 (l'onglet Activation de `/ops`) : ce qui reste de la relecture (2026-12-04, deux rouges corrigés dans le lot)
 
 Plan `docs/superpowers/plans/2026-12-04-csm-lot0-activation.md`. Corrigés avant le push : la route absente de la table
@@ -122,11 +152,9 @@ peut faire partir les confirmations du besoin « agenda » vers n'importe quel n
 Make, qui sait poser `X-Webhook-Secret`. Décision de Julien du 2026-12-04 : plus tard (le risque est faible, l'adresse
 est secrète et ses appels plafonnés). Le jour venu : un mode « signature de l'éditeur » sur le webhook entrant
 (`src/http/webhook-entrant.ts`), Calendly d'abord, la clé de signature saisie dans la console.
-Si l'intégration Calendly native est décidée puis livrée (spec
-`docs/superpowers/specs/2026-12-04-integration-calendly-design.md`, en attente de Julien), elle remplace ce chemin : la
-ligne `calendly` de `src/csm/outils-du-client.ts` et le niveau « Suivi » du besoin agenda y mènent (le jeton collé dans
-Tools > Intégrations, le rendez-vous rangé sur la fiche par l'identifiant glissé dans le lien, sans question téléphone
-ni webhook entrant).
+L'intégration Calendly native est livrée (2026-12-04, Pro et au-delà) et remplace ce chemin pour Calendly : la ligne
+`calendly` de `src/csm/outils-du-client.ts` et le niveau « Suivi » du besoin agenda y mènent. Reste ouvert pour les
+autres agendas qui signent leurs appels, et pour un client Calendly qui garderait un webhook entrant.
 
 ## 🟡 Un caractère nul dans une valeur reçue par un webhook entrant fait échouer l'écriture du contact (relecture du 2026-12-04)
 
