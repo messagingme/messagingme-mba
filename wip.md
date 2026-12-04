@@ -43,6 +43,15 @@ plus Axonaut et Sellsy, avec ce que notre connecteur d'API y fait, et les passer
 place d'un CRM qu'aucun de nos modes n'appelle). Reste : les remarques de Julien, la réponse juridique du numéro britannique (livraison
 8), un essai réel par besoin, puis la publication (livraison 9).
 
+## KLAVIYO, LOT B : LES SEGMENTS KLAVIYO EN AUDIENCES (EN COURS)
+
+Plan `docs/superpowers/plans/2026-12-04-klaviyo-lot-b-segments.md`, décidé par Julien le 2026-12-04 (« A, puis B, puis C »,
+Pro et au-delà). Le lot A (un flow Klaviyo envoie un modèle) est en production ; son récit est au journal, même date. B0,
+la migration 0342, est en production et relue en base. B1, le serveur, est poussé et attend son déploiement. Restent :
+B1-console (le volet de Tools > Intégrations > Klaviyo, poussé APRÈS le déploiement de B1), B2 (le critère « Segments
+Klaviyo » des filtres et des campagnes, les cinq outils de Claude qui remplacent les exclusions de
+`tests/parite/adresses.ts`, l'aide), puis l'essai réel avec un compte Klaviyo (`docs/prive/ESSAIS-REELS.md`, 337).
+
 ## LE CENTRE D'AIDE (EN COURS)
 
 Le plan : [docs/superpowers/plans/2026-10-20-centre-d-aide.md](docs/superpowers/plans/2026-10-20-centre-d-aide.md) ; ce

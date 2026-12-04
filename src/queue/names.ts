@@ -7,7 +7,7 @@
  * Les files travaillées par le worker. `analyze-conversation` et `push-analysis` ne sont enregistrées que si la
  * fonction est activée, mais la file existe côté /ops même désactivée : on les liste inconditionnellement.
  */
-export const BASE_QUEUES = ['webhook', 'webhook-status', 'campaign-run', 'analyze-conversation', 'push-analysis', 'hubspot-catchup', 'push-handoff', 'automation-event', 'agent-turn', 'optout-poussee', 'hubspot-stop', 'signaux-batch', 'evenements-distribution', 'evenements-envoi', 'emails-produit', 'application-entrant', 'shopify-oubli-modele', 'application-premier-message', 'shopify-preuve-utm', 'conversions-meta', 'agent-evenement-issue', 'shopify-sans-whatsapp', 'shopify-reprise', 'shopify-collections', 'shopify-etiquettes', 'mba-retrait-stop', 'audience-push'] as const;
+export const BASE_QUEUES = ['webhook', 'webhook-status', 'campaign-run', 'analyze-conversation', 'push-analysis', 'hubspot-catchup', 'push-handoff', 'automation-event', 'agent-turn', 'optout-poussee', 'hubspot-stop', 'signaux-batch', 'evenements-distribution', 'evenements-envoi', 'emails-produit', 'application-entrant', 'shopify-oubli-modele', 'application-premier-message', 'shopify-preuve-utm', 'conversions-meta', 'agent-evenement-issue', 'shopify-sans-whatsapp', 'shopify-reprise', 'shopify-collections', 'shopify-etiquettes', 'mba-retrait-stop', 'audience-push', 'klaviyo-segments'] as const;
 
 /**
  * Le nom de la DLQ d'une file, défini une seule fois : `PgBossQueue.ensure()` l'importe pour la créer, donc le nom
@@ -85,6 +85,9 @@ export const QUEUE_POLLING_SECONDS: Record<(typeof BASE_QUEUES)[number], number>
   // La poussee d'un segment en audience Meta (2026-12-01) : un job par paquet de 10 000 empreintes, qui se reenfile.
   // Cinq secondes decident donc du DEBIT de la poussee, pas d'une latence ressentie : personne ne regarde l'ecran.
   'audience-push': 5,
+  // La synchronisation des segments Klaviyo (intégration Klaviyo, lot B) : lancée par le marchand (branchement, choix des
+  // segments, « maintenant ») ou par la relecture quotidienne ; dix secondes avant la première page ne se ressentent pas.
+  'klaviyo-segments': 10,
 };
 
 /**
@@ -124,6 +127,7 @@ export const FILES_NOTIFIEES: Record<(typeof BASE_QUEUES)[number], boolean> = {
   'shopify-etiquettes': false, // la synchronisation des étiquettes Shopify : un travail de fond, sa cadence suffit (2026-11-24)
   'mba-retrait-stop': false, // part à son heure (`startAfter`, 2 min après le STOP), qu'aucun réveil n'avance (2026-11-26)
   'audience-push': false, // travail de fond servi par le role `analyse`, qui n'ecoute pas les notifications (2026-12-01)
+  'klaviyo-segments': false, // la synchronisation des segments Klaviyo : un travail de fond, sa cadence suffit (2026-12-04)
 };
 
 /**

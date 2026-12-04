@@ -12,6 +12,7 @@ import { registerCampaigns } from './http/campaigns';
 import { registerRcsMessages } from './http/rcs-messages';
 import { registerRcsChannel } from './http/rcs-channel';
 import { registerIntegrationBatch } from './http/integration-batch';
+import { registerKlaviyo, type KlaviyoRouteDeps } from './http/klaviyo';
 import { registerEvenements, type EvenementsRouteDeps } from './http/evenements';
 import { registerSalesforce } from './http/salesforce';
 import { registerShopify, type ShopifyRouteDeps } from './http/shopify';
@@ -283,6 +284,8 @@ export interface ServerDeps {
   rcsChannel?: RcsChannelRouteDeps;
   /** Tools > Intégrations > Batch : l'outil qui reçoit les signaux. Admin, lecture comprise. */
   integrationBatch?: IntegrationBatchRouteDeps;
+  /** Tools > Intégrations > Klaviyo (lot B) : la clé, l'attestation, les segments suivis. Admin, lecture comprise. */
+  klaviyo?: KlaviyoRouteDeps;
   /** Développeurs > Webhooks sortants (lot 12). */
   evenements?: EvenementsRouteDeps;
   /**
@@ -853,6 +856,8 @@ export function modulesDeRoutes(
     entree('rcsMessages', 'tenant', deps.rcsMessages, (app, d, g) => registerRcsMessages(app, d, g.auth), toutes('rcs')),
     entree('rcsChannel', 'tenant', deps.rcsChannel, (app, d, g) => registerRcsChannel(app, d, g.auth), toutes('rcs')),
     entree('integrationBatch', 'tenant', deps.integrationBatch, (app, d, g) => registerIntegrationBatch(app, d, g.admin), toutes('crm')),
+    // Klaviyo (lot B) : Pro et au-delà, la console elle-même (décision de Julien du 2026-12-04, aucune fonction neuve).
+    entree('klaviyo', 'tenant', deps.klaviyo, (app, d, g) => registerKlaviyo(app, d, g.admin, g.limiteCouteuse), toutes('console')),
     // Une LIMITE de l'offre, pas une fonction : la Base y a droit (une adresse), d'où aucun `toutes`.
     entree('evenements', 'tenant', deps.evenements, (app, d, g) => registerEvenements(app, d, g.admin, g.limiteCouteuse)),
     entree('salesforce', 'tenant', deps.salesforce, (app, d, g) => registerSalesforce(app, d, g.admin, g.limiteCouteuse), toutes('crm')),

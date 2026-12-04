@@ -47,11 +47,24 @@ l'attente de `tests/vitrine-boutique.test.ts`.
 
 ## Klaviyo, lots B et C (spec `docs/superpowers/specs/2026-12-04-integration-klaviyo-design.md`, décidés le 2026-12-04)
 
-- **B, les segments Klaviyo en audiences** : la clé privée dans Tools > Intégrations > Klaviyo, les segments suivis (20 au
-  plus) relus la nuit, le bloc « Segments Klaviyo » des filtres du mini-CRM et des campagnes, le critère
-  `klaviyo_segments` pour Claude. Calqué sur les segments Shopify (lot 6c).
+- **B, les segments Klaviyo en audiences** : en cours depuis le 2026-12-04, son état est dans `wip.md`.
 - **C, les signaux WhatsApp dans Klaviyo** : le second adaptateur du dictionnaire, à côté de Batch, qui ne pousse que
   vers un profil connu de Klaviyo et n'en crée jamais un (Klaviyo facture au profil actif).
+
+## 🟡 Klaviyo, lot B, livraison B1 (le serveur) : ce qui reste de la relecture (2026-12-04, aucun rouge)
+
+Deux jaunes corrigés avant la poussée (l'essai de la clé borné à un réessai court, une page qui rend son propre curseur
+traitée en panne). Restent, à emporter avec la prochaine livraison du lot B :
+- **Un segment suivi pendant une synchronisation qui tourne** n'est lu par elle que si sa boucle n'a pas encore fini ;
+  sinon, il attend la relecture quotidienne. La fenêtre tient entre le dernier `prochainSegment` et `finir`.
+- **Un bail qui expire entre `prendre` et `etat`** (`traiterKlaviyo`) laisse la synchronisation sans porteur : elle
+  reprend au bout de 15 minutes, sur un geste du marchand ou la relecture quotidienne. Même chose chez Shopify.
+- **Une exception qui sort de `passage`** (base en panne, réessais de pg-boss épuisés) n'écrit aucune issue : la carte dit
+  « en cours » un quart d'heure, puis plus rien. Même modèle que Shopify.
+- **Un segment au nom vide ou à l'identifiant hors motif**, écarté par le client, passerait pour supprimé chez Klaviyo :
+  marqué disparu, ses membres partent. Théorique (Klaviyo nomme ses segments), mais une réponse 200 tronquée le ferait.
+- **Le critère qui vise un segment disparu est refusé en le nommant** : à prouver avec le critère, livraison B2 (cas 4 du
+  « Review Focus » du plan) ; et la reprise après `relacher` n'a pas de test propre.
 
 ## 🟡 Calendly en direct sur un webhook entrant reste sans secret (relevé le 2026-12-04, lot 2 du CSM)
 

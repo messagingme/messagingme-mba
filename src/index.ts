@@ -266,6 +266,8 @@ import { PgConversationsV1 } from './api/conversations-v1.pg';
 import type { DepsRepondre } from './inbox/repondre';
 import { assurerCleGateway, creerAssureurDeCle, remonterPlafondApresRecharge, remonterPlafondCle, revoquerCleGateway, type DepsProvisionCle } from './agent/provisionner-cle';
 import { decryptSecret, encryptSecret } from './crypto/secretbox';
+import { FILE_KLAVIYO, cablerSynchroKlaviyo } from './klaviyo/synchro';
+import { PgKlaviyoStore } from './klaviyo/klaviyo.pg';
 import { resolutionPublique } from './lib/adresse-privee';
 import { FILE_EVENEMENTS_ENVOI, appelProduction } from './evenements/envoi';
 import type { DepsGestionEvenements } from './evenements/gestion';
@@ -3860,6 +3862,20 @@ async function main(): Promise<void> {
         espacesBatch.invalider('actifs');
         return fait;
       },
+      audit: auditSink,
+    },
+    // Tools > Intégrations > Klaviyo (lot B) : la clé essayée puis chiffrée, l'attestation, les segments suivis. Le MÊME
+    // câblage que le worker (`cablerSynchroKlaviyo`), qui lit Klaviyo ; les magasins ENTIERS, leurs méthodes lisent `this`.
+    klaviyo: {
+      synchro: cablerSynchroKlaviyo({
+        pool,
+        magasin: new PgKlaviyoStore(pool, contactStore),
+        contacts: contactStore,
+        http: fetchGet,
+        chiffrer: (cle) => encryptSecret(cle, config.ENCRYPTION_KEY),
+        dechiffrer: (cleChiffree) => decryptSecret(cleChiffree, config.ENCRYPTION_KEY),
+        enfiler: async (job, quand) => { await queue.enqueue(FILE_KLAVIYO, job, { groupId: job.tenantId, ...(quand ? { startAfter: quand } : {}) }); },
+      }),
       audit: auditSink,
     },
     // Tools > Intégrations > Salesforce, monté seulement quand la clé d'app est posée (sinon 404, et la

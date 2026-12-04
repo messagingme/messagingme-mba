@@ -36,6 +36,8 @@ const ATTENDU: Record<string, string> = {
   pubs: 'publicites', workflowReports: 'performance_lab', channelsMe: 'chaines', email: 'email',
   // Les groupes de l'Inbox (Compte & équipe, plan du 2026-12-02) : Business et Entreprise, où les rôles existent.
   groupes: 'groupes',
+  // Klaviyo (lot B, décision de Julien du 2026-12-04) : Pro et au-delà, la console elle-même, aucune fonction propre.
+  klaviyo: 'console',
 };
 
 function source(offre: Offre): SourceOffres & { lectures: number } {

@@ -44,7 +44,7 @@
 1. **Un segment de 50 000 profils** : une passe de synchronisation a un budget de temps (`PASSAGE_KLAVIYO_MS`, celui de Shopify) ; au-delà, le curseur est gardé et la passe se ré-enfile ; les membres d'avant restent jusqu'à la fin de la lecture complète. Test : trois pages lues en deux passes donnent les mêmes membres qu'en une.
 2. **La clé révoquée en pleine lecture** : 401 à la page 3 : segment marqué `partiel`, membres d'avant gardés, intégration en état « clé refusée », aucune suppression. Test sur le faux transport.
 3. **Le même mobile sur deux profils** : une seule fiche, deux liens profil ; le segment compte deux membres Klaviyo et une fiche. Test du store.
-4. **Un segment supprimé chez Klaviyo** : `absent_le` posé à la relecture de la liste, ses membres partent, le critère qui le vise est refusé en le nommant. Test du critère.
+4. **Un segment supprimé chez Klaviyo** : `absent_le` posé à la relecture de la liste, ses membres partent, le critère qui le vise est refusé en le nommant. Test du critère (le critère arrive à B2 : B1 prouve la disparition et ses membres).
 5. **La limite de contacts atteinte** (Pro, 1 000 fiches) : les profils en trop sont comptés (« N profils non importés : limite de votre offre »), aucune fiche créée au-delà, et les fiches existantes restent membres. Test de la synchronisation.
 
 ---
@@ -103,7 +103,7 @@
 
 ### Tâche 7 (B2) : le critère, Claude, les filtres, l'aide
 
-**Files:** Modify `src/crm/segments.ts`, `src/crm/contact-filters.ts` (`CLES_SEGMENT.segmentKlaviyo`, refus nommé comme `lireSegmentsShopify`), `web/lib/partage/segments.ts` et `web/lib/segments.ts` (parité), `src/mcp/cible.ts` (`klaviyo_segments`, ses trois tables de parité, mémoire `csm-virtuel-lot1`), un outil d'état Claude (`get_klaviyo_state` : branchement, segments, ids ; recette de `catalogue-mcp-doc-md`) ; Create `web/components/FiltresSegmentsKlaviyo.tsx`, l'onglet Klaviyo de l'audience ; `features.md`, `documentation.md`, la fiche d'aide « Envoyer un WhatsApp depuis un flow Klaviyo » complétée ou une fiche « Cibler un segment Klaviyo » ; Test `tests/crm-segments-klaviyo.test.ts`, `web/e2e/filtres-klaviyo.spec.ts`.
+**Files:** Modify `src/crm/segments.ts`, `src/crm/contact-filters.ts` (`CLES_SEGMENT.segmentKlaviyo`, refus nommé comme `lireSegmentsShopify`), `web/lib/partage/segments.ts` et `web/lib/segments.ts` (parité), `src/mcp/cible.ts` (`klaviyo_segments`, ses trois tables de parité, mémoire `csm-virtuel-lot1`), les outils de Claude qui servent les cinq routes de B1 et remplacent leurs exclusions dans `tests/parite/adresses.ts` (l'état `get_klaviyo_state` : branchement, segments, ids ; le branchement avec l'attestation, origine `claude_code` ; le débranchement ; les segments suivis ; la synchronisation ; recette de `catalogue-mcp-doc-md`) ; Create `web/components/FiltresSegmentsKlaviyo.tsx`, l'onglet Klaviyo de l'audience ; `features.md`, `documentation.md`, la fiche d'aide « Envoyer un WhatsApp depuis un flow Klaviyo » complétée ou une fiche « Cibler un segment Klaviyo » ; Test `tests/crm-segments-klaviyo.test.ts`, `web/e2e/filtres-klaviyo.spec.ts`.
 
 - [ ] Le critère : « dans tous » et « dans l'un d'eux », refusé pour un segment pas lu, plus suivi ou disparu (jamais « personne »), « Copier en étiquette Messaging Me » ; parité console et Claude prouvée dans les deux sens.
 - [ ] Relecture indépendante de B2 ; déploiement ; console poussée après ; `aide:charger` ; essai réel de la section « Méthode de livraison ».

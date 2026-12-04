@@ -39,6 +39,8 @@ import { FILE_COLLECTIONS, cablerCollections, traiterCollections } from './shopi
 import { PgCollectionsStore } from './shopify/collections.pg';
 import { FILE_ETIQUETTES, cablerEtiquettes, relancerEtiquettesDues, traiterEtiquettes } from './shopify/etiquettes';
 import { PgEtiquettesStore } from './shopify/etiquettes.pg';
+import { FILE_KLAVIYO, cablerSynchroKlaviyo, relancerKlaviyoDues, traiterKlaviyo } from './klaviyo/synchro';
+import { PgKlaviyoStore } from './klaviyo/klaviyo.pg';
 import type { SansWhatsappSink } from './webhooks/delivery';
 import { FILE_ISSUE_EVENEMENT, traiterIssueEvenement } from './mba/issue-evenement';
 import { FILE_RETRAIT_STOP, creerOptOutEntrant, traiterRetraitStop } from './mba/retrait-stop';
@@ -150,7 +152,7 @@ import { PgIncidentsStore } from './ops/incidents.pg';
 import { lireConsommationEquipe, creerVeilleVercel } from './agent/llm/consommation-equipe';
 import { fetchGet } from './lib/http-get';
 import { CLE_REFUS_GLOBAL } from './auth/plafond-global';
-import { decryptSecret } from './crypto/secretbox';
+import { decryptSecret, encryptSecret } from './crypto/secretbox';
 import { DryRunSender } from './campaign/dry-run-sender';
 import type { MessageSender } from './campaign/engine';
 import type { Campaign } from './campaign/types';
@@ -638,6 +640,23 @@ export async function demarrerWorker(): Promise<void> {
     enfiler: async (job, quand) => { await queue.enqueue(FILE_ETIQUETTES, job, { groupId: job.tenantId, ...(quand ? { startAfter: quand } : {}) }); },
   });
   await queue.work(FILE_ETIQUETTES, async (data) => { await traiterEtiquettes(depsEtiquettes, data); });
+
+  /**
+   * La synchronisation des segments Klaviyo (intégration Klaviyo, lot B) : le MÊME câblage que l'API
+   * (`cablerSynchroKlaviyo`), qui la lance au branchement, au choix des segments et sur « Synchroniser maintenant ». Le
+   * job tient la synchronisation par un bail, se réenfile après deux minutes ; la relecture quotidienne part de son
+   * balayage horaire, plus bas. Les magasins ENTIERS, leurs méthodes lisent `this`.
+   */
+  const depsKlaviyo = cablerSynchroKlaviyo({
+    pool,
+    magasin: new PgKlaviyoStore(pool, contactStore),
+    contacts: contactStore,
+    http: fetchGet,
+    chiffrer: (cle) => encryptSecret(cle, config.ENCRYPTION_KEY),
+    dechiffrer: (cleChiffree) => decryptSecret(cleChiffree, config.ENCRYPTION_KEY),
+    enfiler: async (job, quand) => { await queue.enqueue(FILE_KLAVIYO, job, { groupId: job.tenantId, ...(quand ? { startAfter: quand } : {}) }); },
+  });
+  await queue.work(FILE_KLAVIYO, async (data) => { await traiterKlaviyo(depsKlaviyo, data); });
 
   /**
    * L'issue d'un événement envoyé à l'agent de Meta, relue 20 s après, et une relance sur une panne passagère de Meta
@@ -1970,6 +1989,16 @@ export async function demarrerWorker(): Promise<void> {
     return n + p + j.commandes + j.envois + e;
   };
   taches.programmer('shopify-evenements', 60 * 60 * 1000, shopifySweep, { immediat: true, enEchec: echecDeBalayage('shopify-sweep', 'sweeper:shopify') });
+
+  // La relecture quotidienne des segments Klaviyo (intégration Klaviyo, lot B) : les espaces branchés hors Free qui suivent
+  // un segment, une synchronisation au plus toutes les 24 h. Une passe par heure ; jamais tous les espaces d'un coup.
+  const klaviyoSweep = async (): Promise<number> => {
+    const n = await relancerKlaviyoDues(depsKlaviyo);
+    // eslint-disable-next-line no-console
+    if (n > 0) console.log(`klaviyo-relecture: ${n} synchronisation(s) des segments Klaviyo relancée(s)`);
+    return n;
+  };
+  taches.programmer('klaviyo-relecture', 60 * 60 * 1000, klaviyoSweep, { immediat: true, enEchec: echecDeBalayage('klaviyo-relecture', 'sweeper:klaviyo') });
 
   // RGPD : le dernier payload d'un webhook entrant est du JSON tiers, potentiellement personnel. Il ne sert
   // qu'au mapping dans l'écran et au débogage ; après une semaine sans appel, il est effacé.

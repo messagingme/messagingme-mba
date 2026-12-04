@@ -21,6 +21,7 @@ import { FILE_ISSUE_EVENEMENT } from '../src/mba/issue-evenement';
 import { FILE_HUBSPOT_STOP } from '../src/crm/hubspot-stop';
 import { FILE_RETRAIT_STOP } from '../src/mba/retrait-stop';
 import { FILE_AUDIENCE_PUSH } from '../src/pubs/audience-liste';
+import { FILE_KLAVIYO } from '../src/klaviyo/synchro';
 import { FILE_CONVERSIONS_META } from '../src/pub/conversions-meta';
 
 /**
@@ -69,6 +70,7 @@ describe('queue names (source unique)', () => {
       if (name === 'FILE_HUBSPOT_STOP') return FILE_HUBSPOT_STOP;
       if (name === 'FILE_RETRAIT_STOP') return FILE_RETRAIT_STOP;
       if (name === 'FILE_AUDIENCE_PUSH') return FILE_AUDIENCE_PUSH;
+      if (name === 'FILE_KLAVIYO') return FILE_KLAVIYO;
       throw new Error(`constante de file inconnue du test : ${name} (ajoute sa résolution ici)`);
     });
     const worked = [...new Set([...literals, ...resolved])];
@@ -104,6 +106,7 @@ describe('queue names (source unique)', () => {
       FILE_HUBSPOT_STOP,
       FILE_RETRAIT_STOP,
       FILE_AUDIENCE_PUSH,
+      FILE_KLAVIYO,
     };
     const resolus = new Set([...literals, ...viaConst.map((n) => RESOLUTION[n] ?? n)]);
     for (const q of BASE_QUEUES) {

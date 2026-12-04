@@ -2303,6 +2303,10 @@ export class PgContactStore implements ContactStore {
       await client.query(`delete from shopify_fiches_cherchees where tenant_id = $1 and contact_id = any($2::uuid[])`, [tenantId, ids]);
       // Les segments Shopify (lot 6c, migration 0327) : les appartenances de la fiche, jamais le segment lui-même.
       await client.query(`delete from shopify_segment_membres where tenant_id = $1 and contact_id = any($2::uuid[])`, [tenantId, ids]);
+      // Klaviyo (lot B, migration 0342) : les appartenances de la fiche aux segments Klaviyo, et le lien de son profil
+      // Klaviyo (le lot C ne remonte un signal que vers un profil connu ici). Jamais le segment lui-même.
+      await client.query(`delete from klaviyo_segment_membres where tenant_id = $1 and contact_id = any($2::uuid[])`, [tenantId, ids]);
+      await client.query(`delete from klaviyo_profils where tenant_id = $1 and contact_id = any($2::uuid[])`, [tenantId, ids]);
 
       // La ligne de campagne reste (statut, horodatage, livraison) ; son numéro et ses variables partent :
       // `resolved_params` porte les valeurs injectées (typiquement le prénom), `variables` ce que l'intégrateur a

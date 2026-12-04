@@ -5,6 +5,38 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-04 : Klaviyo, lot B : la migration 0342, puis le serveur des segments (B1)
+
+Décision de Julien du jour (« A, puis B, puis C », Pro et au-delà) ; plan `docs/superpowers/plans/2026-12-04-klaviyo-lot-b-segments.md`,
+méthode « implémenteur par lot et revue humaine du diff ». Livré en quatre temps, chacun poussé seul : B0 la migration,
+B1 le serveur, B1-console le volet de Tools > Intégrations, B2 le critère et les outils de Claude.
+
+- **B0, la migration 0342** (`cde4be3ba`, poussée seule) : cinq tables (`integration_klaviyo`, `klaviyo_attestations`,
+  `klaviyo_segments`, `klaviyo_segment_membres`, `klaviyo_profils`), BLOQUANTE parce que `purgeMany` et le débranchement
+  les nomment. Prouvée avant la poussée sur le banc PGlite, dans les deux sens. Déployée par le run 47365032971 d'une
+  session voisine (`migration=avant`, approuvé par Julien), avec le lot qu'elle portait. Relue en base le même jour, en
+  lecture seule par `mba-worker` : appliquée à 15:29:38 UTC, colonnes, types, nullabilités et défauts conformes au fichier,
+  chaque contrainte sous son nom (dont les CHECK d'identifiant et d'état), les clés étrangères en cascade (`confdeltype`
+  c), la composite `klaviyo_segment_membres_segment_fkey` comprise, les trois index secondaires, les cinq tables vides.
+- **B1, le serveur** : le client Klaviyo en lecture (en-têtes et révision épinglés, refus nommés, `Retry-After`), le
+  magasin calqué sur les segments Shopify (bail et jeton, membres remplacés à la dernière page seulement), la
+  synchronisation par passages de deux minutes, les cinq routes de Tools > Intégrations > Klaviyo (admin, Pro et
+  au-delà), la file `klaviyo-segments` et la relecture quotidienne. `HttpGet` rend désormais les en-têtes de la réponse
+  (le `Retry-After` d'un 429) ; un faux qui ne les rend pas reste assignable.
+- Deux décisions prises en écrivant le lot, par analogie avec celles de Julien pour le rattrapage Shopify : un numéro
+  effacé de l'espace n'est JAMAIS recréé par la synchronisation, quelle que soit la date (Klaviyo ne date pas le
+  consentement d'un profil), et la page d'un espace plein se réécrit sans création plutôt que de faire de la place en
+  effaçant les plus anciens. Une fiche existante est reliée sans être touchée (son accord reste le sien).
+- Vérifié : le client par huit tests et deux mutations ; le magasin et le job contre le vrai `pg` sur le banc PGlite
+  (douze tests, dont les cinq cas du « Review Focus » du plan) et neuf mutations, chacune attrapée par son test ; les
+  routes par sept tests ; la suite racine, typecheck, lint et auto-attaque (2 539 sondes, aucune trouvaille). Les cinq
+  routes sont déclarées dans la parité des adresses par une exclusion qui renvoie à B2, où leurs outils de Claude les
+  remplaceront, et dans la garde des offres (fonction `console`).
+- Une relecture indépendante : aucun rouge. Deux jaunes corrigés avant la poussée : l'essai de la clé au branchement
+  borné à un réessai court (pendant une panne de Klaviyo, la route aurait attendu deux minutes, et Cloudflare aurait
+  remplacé la phrase par sa page), et une page qui rend son propre curseur traitée en panne (sinon, une lecture sans
+  fin de passage en passage). Les autres sont au backlog (`todo.md`).
+
 ## 2026-12-04 : le secret du client part en en-tête Basic (l'essai réel sur Zoho)
 
 L'essai réel du mode « Client et secret (OAuth) » (1fba7f032) sur un compte Zoho CRM gratuit de Julien, la SANDBOX :

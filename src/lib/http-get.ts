@@ -3,7 +3,11 @@
  * Meta) : ses consommateurs n'ont besoin que d'un GET, et l'injecter les rend testables sans réseau.
  */
 export interface HttpGet {
-  get(url: string, headers: Record<string, string>, opts?: { signal?: AbortSignal }): Promise<{ status: number; json: unknown }>;
+  /**
+   * `headers` (noms en minuscules) est facultatif : seul le client Klaviyo le lit (`Retry-After` d'un 429), et un faux
+   * qui ne le rend pas reste assignable.
+   */
+  get(url: string, headers: Record<string, string>, opts?: { signal?: AbortSignal }): Promise<{ status: number; json: unknown; headers?: Record<string, string> }>;
 }
 
 /**
@@ -20,6 +24,6 @@ export const fetchGet: HttpGet = {
     } catch {
       json = null;
     }
-    return { status: res.status, json };
+    return { status: res.status, json, headers: Object.fromEntries(res.headers) };
   },
 };

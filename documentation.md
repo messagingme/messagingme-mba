@@ -180,6 +180,7 @@ Où regarder avant de modifier quoi que ce soit.
 | **Webhooks entrants** | un tiers poste du JSON, ou un formulaire lu en objet (`lireFormulaire`, crochets à la façon de PHP, clés `__proto__`, `constructor`, `prototype` ignorées ; lecteur propre à `/w/:code` par `routesDeFormulaire`, ailleurs un formulaire reste refusé en 415), on en fait un contact et un événement | `src/webhook-entrant/` | `/webhooks` | `webhooks` | |
 | **Webhooks sortants** | l'application du client reçoit les événements, signés et réessayés 24 h (§ 6) | `src/evenements/`, `src/http/evenements.ts`, `src/mcp/outils-evenements.ts` | `/developers/evenements` | `adresses_evenements`, `envois_evenements` | `evenements-distribution`, `evenements-envoi` |
 | **Connecteur HubSpot** | import de listes, étapes de deal, la tâche d'un passage à l'équipe (`push-handoff`, ci-dessous § 6), le choix des fonctions par le client (§ 6) | `src/hubspot/`, `src/crm/hubspot-service.ts`, `src/analysis/push-handoff.ts`, `src/http/hubspot-choix.ts` | `/tuto-hubspot`, Tools > Intégrations | `tenant_settings` (`hubspot_*`) | `hubspot-catchup`, `push-handoff` |
+| **Intégration Klaviyo** | un flow Klaviyo envoie un modèle (par `POST /v1/sends`) ; les segments Klaviyo suivis deviennent des fiches et leurs membres (§ 5, les tables `klaviyo_*`) | `src/klaviyo/`, `src/http/klaviyo.ts` | `/automations/klaviyo`, `/integrations` | `integration_klaviyo`, `klaviyo_attestations`, `klaviyo_segments`, `klaviyo_segment_membres`, `klaviyo_profils` | `klaviyo-segments`, minuterie `klaviyo-relecture` |
 | **Publicités Click-to-WhatsApp** | connecter le compte publicitaire, créer (image ou vidéo, audiences), publier, suivre, router le prospect | `src/pubs/`, `src/meta/pubs*.ts`, `src/http/pubs.ts` | `/publicites` | `pub_connexion`, `publicites`, `pubs_brouillons`, `pubs_connues`, `arrivees_pub`, `audiences_pub` | balayage de suivi, file `audience-push` |
 | **Widget WhatsApp** | une bulle sur le site du client qui ouvre WhatsApp avec une phrase, et ce qui se passe quand cette phrase arrive | `src/widgets/`, `src/http/widgets.ts`, `src/http/widget-public.ts` | `/widgets` | `widgets`, `widget_tirs` | aucune : une étape de `processInbound` |
 | **API publique v1** | ce qu'un intégrateur du client appelle, son contrat OpenAPI (`GET /openapi.json`, dérivé de `src/api/openapi/`), et le SDK TypeScript qui en tire ses types (`sdk/`, publié par `.github/workflows/sdk.yml` dans le dépôt public `messagingme-sdk`) | `src/api/`, `src/http/v1-*.ts`, `src/http/openapi.ts`, `sdk/`, `scripts/sdk-contrat.ts` | `/developers` | `api_keys`, `api_idempotency` | |
@@ -4180,6 +4181,64 @@ dans `PgShopifyStore`. Le jeton rendu n'est ni gardé ni renouvelé : les webhoo
 `boutiqueParDomaine` et `couperParDomaine` (le domaine DONNE l'espace), `purgerEvenements`, `reclamerPaniersDus` (qui
 joint chaque panier à sa boutique et à sa ligne par `tenant_id`), `purgerPaniers` et `attentesAnciennes` (l'ancien filet
 de l'activation, sans appelant depuis le lot 5b : à retirer avec l'écran d'avant).
+
+### Les tables `klaviyo_*` (l'intégration Klaviyo)
+
+Les segments qu'un marchand construit DANS KLAVIYO deviennent des fiches et des audiences (intégration Klaviyo, lot B,
+migration 0342, plan `docs/superpowers/plans/2026-12-04-klaviyo-lot-b-segments.md`). Calqué sur les segments Shopify (lot
+6c), sur une source neuve : l'API Klaviyo, lue avec la clé privée du marchand. L'envoi d'un modèle depuis un flow
+Klaviyo (lot A) n'a pas de table : il passe par `POST /v1/sends` (`lancerEnvoiPublic`).
+
+- **le client** (`src/klaviyo/client.ts`) : `https://a.klaviyo.com/api`, en-têtes `Authorization: Klaviyo-API-Key`,
+  `revision` épinglée (`REVISION_KLAVIYO`, nulle part ailleurs), `accept: application/vnd.api+json`. Hôte fixe : `fetch`
+  avec `withRetry`, pas la garde d'adresse publique. Lecture seule : `listerSegments` (toutes les pages), `pageProfils`
+  (100 profils, `phone_number`, `first_name` et `last_name` seulement), `testerCle`. Les refus se nomment et ne lèvent
+  jamais : `cle` (401, mesuré le 2026-12-04 pour une clé fausse ou absente), `droits` (403), `panne` (le reste, dont une
+  réponse que Zod refuse et un lien de page suivante hors de `a.klaviyo.com`). 429 et 5xx se rejouent, `Retry-After`
+  respecté.
+- **le branchement** (`PUT .../integrations/klaviyo/cle`, `{ cle, attestation: true, langue }`, admin, sous le plafond
+  des routes coûteuses) : la clé ESSAYÉE chez Klaviyo AVANT d'être gardée (un refus sort en 422 lisible, rien n'est
+  écrit), l'attestation historisée MOT POUR MOT (`TEXTE_ATTESTATION_KLAVIYO`, `klaviyo_attestations`, jamais réécrite :
+  la dernière ligne cochée est celle en vigueur ; la vue rend la phrase, `texteAttestation`, que la console affiche sans en
+  garder de copie), la clé chiffrée par `ENCRYPTION_KEY`, jamais réaffichée ni
+  journalisée, puis une synchronisation qui lit la liste des segments. `integration_klaviyo.etat` : `branchee`, ou
+  `cle_refusee` (un 401 ou un 403 en synchronisation : tout s'arrête, rien n'est effacé, et ni « Synchroniser
+  maintenant » ni la relecture quotidienne ne relancent avant une clé neuve). `compte` reste vide (aucun droit
+  `accounts:read` demandé). Débrancher (`DELETE`) efface la clé, les segments, leurs membres et les profils reliés ;
+  l'historique des attestations reste. Au journal des actions : `integration.modifiee` (`quoi` : `branchement` ou
+  `cle_remplacee`) et `integration.debranchee`, cible `integration` / `klaviyo`. Les routes sont montées par
+  `toutes('console')` : Pro et au-delà, aucune fonction d'offre propre.
+- **la synchronisation** (`src/klaviyo/synchro.ts`, file `klaviyo-segments`, rôle `analyse`) : 🔴 un BAIL (`prendre`, un
+  jeton, `bail_jusqua`, 180 s), et chaque écriture verrouille d'abord la ligne de l'intégration par ce jeton (`tenir`) :
+  un porteur dont le bail a été repris, ou dont le branchement a été effacé, n'écrit plus rien. Un passage lit d'abord la
+  clé et l'attestation EN VIGUEUR (sans elle : issue `sans_attestation`, rien n'est lu chez Klaviyo), relit la liste des
+  segments (toujours complète : un segment absent est marqué `absent_le`, ses membres partent, son nom reste), puis
+  chaque segment SUIVI (20 au plus, `SEGMENTS_KLAVIYO_MAX`) pas encore lu dans cette synchronisation, page après page,
+  repris à son curseur (`curseur is not distinct from` le curseur lu, comme Shopify). Au-delà de `PASSAGE_KLAVIYO_MS`
+  (deux minutes), le passage rend son bail et se réenfile. Un segment introuvable (404, supprimé depuis la lecture de la
+  liste) est sauté ; une autre panne clôt la synchronisation en `erreur`. La relecture quotidienne (minuterie
+  `klaviyo-relecture`, rôle `principal`, `dues`) reprend les espaces branchés hors Free qui suivent un segment, une fois
+  par 24 h.
+- 🔴 **ce qu'une page fait des profils** (`preparerPage`, puis `ecrirePage` en UNE transaction sous le jeton) : un profil
+  sans mobile utilisable (absent, invalide, ou fixe au sens de `estUnFixe`) est COMPTÉ (`sans_mobile`), jamais gardé ; un
+  mobile qui a déjà sa fiche ACTIVE s'y relie sans la toucher (ni son accord, ni ses étiquettes, ni son nom) ; un mobile
+  inconnu fonde une fiche par `upsertManyByPhone` (consentante sous l'attestation, source « synchronisation Klaviyo,
+  attestation du AAAA-MM-JJ », étiquette « Klaviyo », autorité `import` qui garde un STOP), dans les places de l'offre
+  (au-delà : COMPTÉ `hors_limite`). Dans la transaction d'une page, `verifierPlaceContacts` ne fait JAMAIS de place en
+  effaçant les plus anciens (il ne le fait qu'hors de la transaction d'un appelant) : une limite remplie entre le compte
+  et l'écriture lève `LimiteOffreError`, et la page se réécrit sans aucune création. 🔴 Jamais fondée : la fiche d'un
+  numéro effacé de l'espace (`numeros_effaces`, quelle que soit la date : Klaviyo ne dit pas quand le profil aurait
+  consenti de nouveau), d'un numéro de la liste de refus (une fiche effacée en STOP), ni aucune dans un espace qui a
+  purgé une fiche avant que la trace des effacements existe (`TRACE_DES_EFFACEMENTS_DEPUIS`) ; ces profils ne sont pas
+  comptés, ils restent hors du segment. Chaque profil relié écrit `klaviyo_profils` (le profil Klaviyo de la fiche : le
+  lot C ne remontera un signal que vers un profil connu ici, et ne créera jamais de profil chez Klaviyo) ; deux profils
+  au même mobile font une fiche et deux liens.
+- 🔴 **les membres d'un segment ne sont remplacés qu'à la fin d'une lecture complète** : chaque page date ses membres
+  (`vu_le`), la dernière efface ceux d'avant `lecture_debut` et écrit les comptes (`membres` : les profils lus ;
+  `fiches` : les fiches membres). Une lecture interrompue (clé refusée, panne, budget épuisé) garde l'ancienne cible
+  entière, et le segment se dit `partiel`.
+- `purgeMany` efface les appartenances de la fiche et le lien de son profil (migration BLOQUANTE). `tenant_id = $1` sur
+  chaque requête du magasin (`src/klaviyo/klaviyo.pg.ts`), sauf `dues`, la relecture quotidienne, transverse et nommée.
 
 ---
 

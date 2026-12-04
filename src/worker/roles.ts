@@ -86,6 +86,9 @@ export const FILES_PAR_ROLE: Record<NomDeFile, Appartenance> = {
   // après l'autre, exactement la famille de `shopify-reprise`. Personne n'attend derrière, et un paquet lent ne doit
   // pas retarder un message entrant.
   'audience-push': 'analyse',
+  // La synchronisation des segments Klaviyo (intégration Klaviyo, lot B) : des pages de profils lues chez Klaviyo, personne
+  // n'attend derrière, et une page lente ne doit pas retarder un message entrant.
+  'klaviyo-segments': 'analyse',
   'push-analysis': 'analyse',
   'hubspot-catchup': 'analyse',
 };
@@ -159,6 +162,8 @@ export const TACHES_PAR_ROLE: Record<string, Appartenance> = {
   'reveil-parcours': 'principal',
   'risque-desengagement': 'principal',
   'shopify-evenements': 'principal',
+  // La relecture quotidienne des segments Klaviyo (lot B) : elle enfile, la file `klaviyo-segments` (rôle analyse) lit.
+  'klaviyo-relecture': 'principal',
   'statut-numeros': 'principal',
   'suivi-pubs': 'principal',
   'tours-agent-bloques': 'principal',

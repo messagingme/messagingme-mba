@@ -147,6 +147,15 @@ export const ADRESSES: Readonly<Record<string, Decision>> = {
   'POST /integrations/shopify/etiquettes/synchro': outil('sync_shopify_customer_tags'),
   'PUT /integrations/shopify/segments': outil('sync_shopify_customer_tags'),
 
+  // Klaviyo (intégration Klaviyo, lot B, livraison B1 : le serveur seul). Les outils de Claude qui servent ces cinq routes
+  // arrivent à la livraison B2 (plan `docs/superpowers/plans/2026-12-04-klaviyo-lot-b-segments.md`, tâche 7), qui remplace
+  // ces exclusions par leurs outils ; la console les appelle dès B1-console.
+  'GET /integrations/klaviyo': exclue('l’état de Klaviyo : son outil de Claude arrive à la livraison B2 de Klaviyo'),
+  'PUT /integrations/klaviyo/cle': exclue('le branchement de Klaviyo : son outil de Claude arrive à la livraison B2 de Klaviyo'),
+  'DELETE /integrations/klaviyo': exclue('le débranchement de Klaviyo : son outil de Claude arrive à la livraison B2 de Klaviyo'),
+  'PUT /integrations/klaviyo/segments': exclue('les segments Klaviyo suivis : leur outil de Claude arrive à la livraison B2 de Klaviyo'),
+  'POST /integrations/klaviyo/synchroniser': exclue('la synchronisation Klaviyo : son outil de Claude arrive à la livraison B2 de Klaviyo'),
+
   // L'abonnement du numéro fourni (abonnementNumero)
   'GET /abonnement-numero': outil('get_number_subscription'),
 
