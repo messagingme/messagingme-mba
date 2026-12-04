@@ -349,9 +349,18 @@ describe('l’assemblage de la consigne', () => {
     }
     for (const p of PASSERELLES) expect(texte, p.id).toContain(`#### ${p.nom}\n`);
     expect(texte).toContain('Vérifié le 2026-12-04 : ');
-    // Le besoin qui dépend d'un agenda renvoie à la table, avant ses niveaux.
-    const agenda = texte.slice(texte.indexOf('(`agenda`)'), texte.indexOf('#### Niveau 1', texte.indexOf('(`agenda`)')));
-    expect(agenda).toContain('demandez quel agenda la personne utilise, et avec quelle offre');
+    // Chaque besoin qui dépend d'un outil du client renvoie à la table, avant ses niveaux, en nommant sa famille.
+    const avantLesNiveaux = (id: string): string => {
+      const debut = texte.indexOf(`(\`${id}\`)`);
+      return texte.slice(debut, texte.indexOf('#### Niveau 1', debut));
+    };
+    expect(avantLesNiveaux('agenda')).toContain('quand le besoin passe par son agenda, demandez lequel la personne utilise');
+    expect(avantLesNiveaux('qualification_leads')).toContain('quand le besoin passe par son formulaire, demandez lequel');
+    // Chaque famille a sa section, et la ligne de ses outils dit ce qui arrive à ranger.
+    expect(texte).toContain('### Les agendas\n');
+    expect(texte).toContain('### Les formulaires\n');
+    expect(texte).toContain('- L’heure : En heure universelle');
+    expect(texte).toContain('- Les réponses : Une liste « fields »');
     // Un besoin sans outil du client n'y renvoie pas.
     expect(consigneDuCsm({ catalogue: DEMO })).not.toContain('Son outil : ');
   });

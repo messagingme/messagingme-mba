@@ -218,8 +218,9 @@ const PROSPECTS_RECUS: Niveau = {
   gestesDeLaPersonne: [
     'Affirmer que les prospects transmis ont accepté d’être contactés sur WhatsApp : le consentement du webhook est le '
       + 'sien, jamais déduit.',
-    'Coller l’adresse du webhook dans son formulaire ou son outil (Make, n8n, Zapier, son CRM), puis envoyer un '
-      + 'prospect d’essai avec son propre numéro.',
+    'Brancher l’adresse du webhook sur son formulaire, de la façon que Claude indique pour son outil (un réglage du '
+      + 'formulaire, une extension ou une passerelle comme Make), puis envoyer un prospect d’essai avec son propre '
+      + 'numéro.',
     'Cliquer sur les deux boutons : la mise en ligne du parcours, puis le webhook qui le lance.',
     'Reprendre les prospects sérieux dans « À traiter ».',
   ],
@@ -262,7 +263,7 @@ export const QUALIFICATION_LEADS: Besoin = {
   questions: [
     'Qui vous écrit sur WhatsApp : surtout de nouveaux prospects, ou aussi vos clients pour leurs questions ?',
     'D’où viennent vos prospects : ils vous écrivent d’eux-mêmes (votre site, votre fiche Google, une publicité), ou '
-      + 'ils remplissent un formulaire que vous recevez ailleurs ?',
+      + 'ils remplissent un formulaire que vous recevez ailleurs (lequel, et avec quelle offre ?) ?',
     'À quoi reconnaissez-vous un prospect sérieux : un délai proche, un budget, une zone, un type de projet ?',
     'Que doit-il arriver à un prospect sérieux, et aux autres : un appel de votre équipe, un simple remerciement, une '
       + 'relance plus tard ?',
@@ -270,6 +271,7 @@ export const QUALIFICATION_LEADS: Besoin = {
       + 'avant lui ?',
     'Combien de demandes recevez-vous par jour, et qui les reprend dans votre équipe ?',
   ],
+  outilsDuClient: ['formulaire'],
   casTypes: [
     {
       client: 'Une entreprise de rénovation de salles de bain, deux personnes, offre Pro, sans agent IA : les '

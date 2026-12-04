@@ -17,7 +17,7 @@ import { CATALOGUE } from '../../src/csm/catalogue';
 import { SCHEMA_FICHE_BESOIN } from '../../src/csm/fiche-besoin';
 import { methode } from '../../src/csm/methode';
 import {
-  FAMILLES_OUTIL, MOT_DE_LA_FAMILLE, OUTILS_DU_CLIENT, PASSERELLES, PLURIEL_DE_LA_FAMILLE,
+  FAMILLES_OUTIL, LIBELLE_DES_DONNEES, MOT_DE_LA_FAMILLE, OUTILS_DU_CLIENT, PASSERELLES, PLURIEL_DE_LA_FAMILLE,
   type OutilDuClient, type Passerelle, type Source, type Voie,
 } from '../../src/csm/outils-du-client';
 import type { Besoin, BesoinEcrit, Niveau, NomPose } from '../../src/csm/types';
@@ -119,9 +119,9 @@ function sectionDuBesoin(b: BesoinEcrit): string[] {
     ...b.questions.map((q) => `- ${q}`),
     '',
     ...(familles.length === 0 ? [] : [
-      `Son outil : avant de proposer un niveau, demandez quel ${familles.map((f) => MOT_DE_LA_FAMILLE[f]).join(' et quel ')} `
-        + 'la personne utilise, et avec quelle offre, puis lisez sa ligne dans « Les outils du client » (plus bas) : elle '
-        + 'dit comment le brancher, et ce qu’il ne sait pas faire.',
+      `Son outil : quand le besoin passe par son ${familles.map((f) => MOT_DE_LA_FAMILLE[f]).join(' ou son ')}, demandez `
+        + 'lequel la personne utilise, et avec quelle offre, puis lisez sa ligne dans « Les outils du client » (plus bas) '
+        + 'avant de proposer un niveau : elle dit comment le brancher, et ce qu’il ne sait pas faire.',
       '',
     ]),
     ...b.niveaux.flatMap((n, i) => sectionDuNiveau(n, i + 1)),
@@ -153,7 +153,7 @@ function sectionDeLOutil(o: OutilDuClient): string[] {
     `- Comment il prévient : ${finie(o.prevenir)}`,
     `- Le secret d’en-tête : ${finie(o.secret)}`,
     `- Le numéro de portable : ${finie(o.telephone)}`,
-    `- L’heure : ${finie(o.heure)}`,
+    `- ${LIBELLE_DES_DONNEES[o.famille]} : ${finie(o.donnees)}`,
     `- Par une passerelle : ${finie(o.passerelles)}`,
     ...(o.pieges.length === 0 ? [] : ['- Ce qui surprend :', ...sousListe(o.pieges)]),
     `- ${verifie(o.sources)}`,
@@ -177,17 +177,18 @@ export function sectionDesOutils(): string[] {
   return [
     '## Les outils du client',
     '',
-    'Un besoin qui s’appuie sur un outil que la personne a déjà (son agenda) se conseille selon cet outil : demandez',
-    'lequel, et avec quelle offre, puis lisez sa ligne. « En direct » : l’outil prévient lui-même notre webhook entrant.',
-    '« Par une passerelle » : la personne monte Make, n8n, Zapier ou Power Automate entre les deux, et y colle l’adresse',
-    'et le secret. « Aucune voie » : ni confirmation ni rappel, seulement le lien sous un bouton, ou le formulaire.',
+    'Un besoin qui s’appuie sur un outil que la personne a déjà (son agenda, son formulaire) se conseille selon cet',
+    'outil : demandez lequel, et avec quelle offre, puis lisez sa ligne. « En direct » : l’outil prévient lui-même notre',
+    'webhook entrant. « Par une passerelle » : la personne monte Make, n8n, Zapier ou Power Automate entre les deux, et y',
+    'colle l’adresse et le secret. « Aucune voie » : rien n’arrive de cet outil ; le besoin se fait sans lui (pour un',
+    'agenda, le lien de sa page sous un bouton).',
     '',
     '- Notre webhook entrant reçoit un POST au corps JSON. Il ne répond à aucune validation, ne relit aucune API, ne lit',
     '  pas un corps en formulaire, peut exiger un secret dans l’en-tête X-Webhook-Secret, et range le contact par son',
-    '  numéro de portable, qui doit être dans l’appel.',
+    '  numéro de portable, qui doit être dans l’appel ; un numéro sans indicatif se lit comme un numéro français.',
     '- Chaque ligne a été vérifiée à la source, à la date dite. Un éditeur change ses offres : une ligne vérifiée il y a',
-    '  plus de six mois se revérifie sur sa source avant d’être dite. Ce qui est « non vérifié » se constate sur la',
-    '  réservation d’essai (`get_incoming_webhook`), et ne se promet pas avant.',
+    '  plus de six mois se revérifie sur sa source avant d’être dite. Ce qui est « non vérifié » se constate sur l’envoi',
+    '  d’essai (`get_incoming_webhook`), et ne se promet pas avant.',
     '- Un outil absent de la table se vérifie dans sa documentation avant d’en rien promettre.',
     '',
     ...FAMILLES_OUTIL.flatMap((f) => [

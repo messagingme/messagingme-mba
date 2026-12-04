@@ -7,7 +7,7 @@ import { LONGUEUR_CHAMP_MAX, lireRecette, sousEtapes, type Etape, type Recette }
 import { BORNES_GESTE } from '../src/agent/gestes';
 import { LONGUEUR_MAX_ETIQUETTE } from '../src/crm/poser-etiquette';
 import { CATALOGUE, LONGUEUR_NOM_MAX, refusDuNom } from '../src/csm/catalogue';
-import { OUTILS_DU_CLIENT, PASSERELLES } from '../src/csm/outils-du-client';
+import { FAMILLES_OUTIL, OUTILS_DU_CLIENT, PASSERELLES } from '../src/csm/outils-du-client';
 import type { Besoin, BesoinEcrit, Niveau } from '../src/csm/types';
 import type { NomOutilMcp } from '../web/lib/partage/catalogue-mcp';
 
@@ -287,7 +287,7 @@ describe('la table des outils du client', () => {
     for (const id of ids) expect(refusDuNom(id), id).toBeNull();
     expect(new Set(ids).size).toBe(ids.length);
     for (const o of OUTILS_DU_CLIENT) {
-      for (const t of [o.nom, o.prevenir, o.secret, o.telephone, o.heure, o.passerelles, ...o.pieges]) {
+      for (const t of [o.nom, o.prevenir, o.secret, o.telephone, o.donnees, o.passerelles, ...o.pieges]) {
         expect(t.trim(), o.id).not.toBe('');
       }
     }
@@ -302,6 +302,10 @@ describe('la table des outils du client', () => {
         expect(Number.isNaN(Date.parse(s.lue)), x.id).toBe(false);
       }
     }
+  });
+
+  it('🔴 chaque famille a ses outils : une section vide ne s’écrit pas dans la consigne', () => {
+    for (const f of FAMILLES_OUTIL) expect(OUTILS_DU_CLIENT.some((o) => o.famille === f), f).toBe(true);
   });
 
   it('🔴 un besoin qui dépend d’un outil du client trouve sa famille dans la table', () => {
