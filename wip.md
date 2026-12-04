@@ -25,13 +25,20 @@ jour, leurs essais réels faits (`docs/prive/ESSAIS-REELS.md`, 332). Ce qui en r
 le lot 1 : un constat nouveau va au backlog ou au lot 2. Son récit :
 [docs/JOURNAL-TECHNIQUE.md](docs/JOURNAL-TECHNIQUE.md), aux 2026-12-02 et 2026-12-03.
 
-Le lot 2, le savoir-faire (un catalogue de cinq besoins, la méthode d'entretien, les trois modes, la fiche de besoin, la
+Le lot 2, le savoir-faire (un catalogue de six besoins, la méthode d'entretien, les trois modes, la fiche de besoin, la
 compétence `accompagner` publiée à la fin) : plan `docs/superpowers/plans/2026-12-03-csm-lot2-savoir-faire.md`, avec les
-huit décisions de Julien du 2026-12-03. Les livraisons 1 (le socle) et 2 (la méthode, la fiche de besoin, la compétence
+neuf décisions de Julien du 2026-12-03. Les livraisons 1 (le socle) et 2 (la méthode, la fiche de besoin, la compétence
 générée) sont sur main, et les premiers jets des six besoins (les livraisons 3 à 7, et « Démarrer avec sa boutique
-Shopify », décidé par Julien le 2026-12-03 au soir), à l'état `premier_jet`, aussi ;
-ensuite, la relecture des cinq besoins par Julien, la réponse juridique du numéro britannique (livraison 8),
-un essai réel par besoin, puis la publication (livraison 9).
+Shopify », décidé par Julien le 2026-12-03 au soir), à l'état `premier_jet`, aussi. Julien les relit sur
+https://claude.ai/artifact/SnuA7kRTmguFNLNGUVHcYW, et ses remarques se reportent dans `src/csm/besoins/`.
+
+À reprendre avec la relecture : la mise en forme de la compétence générée ; et, à la demande de Julien du 2026-12-04,
+chaque besoin revu à l'aune des outils que le client a déjà (quel agenda, quel formulaire, quel CRM). Une table des
+outils du client, vérifiée à la source et datée (Calendly a ouvert ses webhooks à l'offre gratuite le 2026-11-06), dit
+pour chacun comment il prévient une adresse : en direct, par une passerelle comme Make, ou pas du tout ; les agendas
+d'abord. La confirmation du besoin « agenda » dira le jour et l'heure : un bloc « Fonction JS » les met en français,
+mesuré sur le vrai bac à sable. Ensuite, la réponse juridique du numéro britannique (livraison 8), un essai réel par
+besoin, puis la publication (livraison 9).
 
 ## LE CENTRE D'AIDE (EN COURS)
 

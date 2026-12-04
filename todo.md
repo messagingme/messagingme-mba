@@ -1,5 +1,14 @@
 # todo.md : backlog
 
+## 🟡 Calendly en direct sur un webhook entrant reste sans secret (relevé le 2026-12-04, lot 2 du CSM)
+
+Calendly ne pose aucun en-tête à soi sur ses appels : il les signe (`Calendly-Webhook-Signature`,
+`t=<horodatage>,v1=<HMAC-SHA256 de « horodatage.corps »>`, avec une clé posée à la création de l'abonnement). Branché
+en direct sur un webhook entrant, qui ne lit que `X-Webhook-Secret`, il reste donc sans secret : qui connaît l'adresse
+peut faire partir les confirmations du besoin « agenda » vers n'importe quel numéro. Parade d'aujourd'hui : passer par
+Make, qui sait poser `X-Webhook-Secret`. À décider par Julien : un mode « signature de l'éditeur » sur le webhook
+entrant (`src/http/webhook-entrant.ts`), Calendly d'abord.
+
 ## 🟡 La campagne de scénario figée sur son modèle d'ouverture (B10, livraison 9d) : ce qui reste (2026-12-03)
 
 - La coupure sur taux d'échec, et le motif qu'elle donne. Scénario : une grosse campagne figée, son scénario republié
