@@ -99,10 +99,9 @@ webhook payloads change when invitees reschedule events », schéma du webhook),
 - Hôte fixe `api.calendly.com` : `fetch` avec `withRetry`, pas la garde d'adresse publique (comme Batch et Klaviyo).
 - Le jeton se chiffre par `ENCRYPTION_KEY`, ne se réaffiche jamais, et son branchement comme son débranchement entrent
   au journal des actions.
-- Offre : Pro et au-delà, une fonction d'offre neuve dans `FONCTIONS` et `DROITS` (`src/offres/offres.ts`, Pro,
-  Business et Entreprise), son miroir `FONCTIONS_OFFRE` (`web/lib/offre.ts`), tenue par `tests/offres-fonctions.test.ts`,
-  `tests/offres-console-parite.test.ts` et `tests/parite/offres-superieures.ts`. La Free voit la carte et le lien vers
-  le Pro.
+- Offre : Pro et au-delà, par la fonction `console` (la console elle-même), SANS fonction d'offre neuve, comme Klaviyo
+  (décision de Julien du 2026-12-04 pour Klaviyo, reprise ici) : `toutes('console')` sur les routes d'espace, rien à
+  ajouter à `src/offres/offres.ts` ni à la parité des offres. La Free voit la carte et le lien vers le Pro.
 - Les gardes du dépôt qu'un module de routes neuf doit satisfaire : `tests/scope-tenant.test.ts` (les routes d'espace),
   `tests/parite-hors-espace.test.ts` (la route signée et sa raison), `tests/parite-adresses.test.ts`, et l'auto-attaque
   (`npm run auto-attaque`, jouée par le job `unit`) : un module hors classe `tenant` y déclare sa fausse autorité dans
@@ -153,8 +152,8 @@ demande (non-objectif de ce lot).
 ### Brancher un compte (Tools > Intégrations, volet « Calendly »)
 
 - Le modèle est Batch, l'intégration « clé collée » du dépôt : secret chiffré par `encryptSecret` (`src/crypto/secretbox.ts`)
-  et jamais rendu, module `src/http/integration-<nom>.ts` monté sous la garde admin avec sa fonction d'offre
-  (`entree(…, 'tenant', …, toutes(<fonction>))` dans `src/server.ts`), corps lu par Zod `.strict()`, journal
+  et jamais rendu, module `src/http/integration-<nom>.ts` monté sous la garde admin
+  (`entree(…, 'tenant', …, toutes('console'))` dans `src/server.ts`), corps lu par Zod `.strict()`, journal
   `integration.branchee` / `integration.modifiee` / `integration.debranchee`, carte dans un `VoletIntegration` de
   `web/app/integrations/page.tsx` gardée par `useFermeture`. Différence avec Batch : plusieurs comptes par espace, et un
   même compte dans plusieurs espaces.
@@ -201,8 +200,8 @@ demande (non-objectif de ce lot).
 
 - Une route par compte, `POST` sur une adresse dérivée de `PUBLIC_API_URL` (jamais du domaine de la console), de classe
   `signature-service` dans le registre `modulesDeRoutes`, avec sa raison dans `tests/parite/hors-espace.ts`. Ces
-  modules n'ont ni garde, ni étape d'espace, ni étape d'offre : le handler relit lui-même la fonction d'offre de chaque
-  espace (comme `src/http/hubspot-events.ts`). Le corps brut est déjà rangé dans `req.rawBody` par l'analyseur JSON de
+  modules n'ont ni garde, ni étape d'espace, ni étape d'offre : le handler vérifie lui-même que l'espace a la fonction
+  `console` (comme `src/http/hubspot-events.ts` vérifie `crm`). Le corps brut est déjà rangé dans `req.rawBody` par l'analyseur JSON de
   `registerReceiver`.
 - Elle vérifie la signature avec la clé du compte, refuse un horodatage trop vieux (180 s, comme les exemples de
   Calendly) et une signature fausse (jamais par un 410), puis TRAITE dans la requête, comme Shopify et Stripe : aucune
@@ -249,7 +248,7 @@ partir une rafale de messages sur des RDV passés.
 
 ## Ce qui reste au constructeur
 
-- Les noms des tables, de la file, de la fonction d'offre et des clés de champs.
+- Les noms des tables et des clés de champs.
 - La forme exacte de ce que la fiche garde pour les boutons « Déplacer » et « Annuler » d'un modèle.
 - Le pas de la surveillance des abonnements, et le délai de fraîcheur de la signature.
 - La forme de l'outil d'état de Claude (outil neuf, ou extension d'un existant).

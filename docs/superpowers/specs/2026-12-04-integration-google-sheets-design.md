@@ -88,10 +88,11 @@ Picker, « Usage limits » de Sheets, « Using OAuth 2.0 »), sauf ce qui est ma
   donc aucune table neuve n'est nommée par la purge.
 - Le résumé n'existe qu'après l'analyse de la conversation, qui tourne quand elle est retombée inactive (15 à 20 minutes) :
   l'action écrit le dernier résumé disponible, ou laisse la cellule vide.
-- Offre : Pro et au-delà, une fonction d'offre neuve dans `FONCTIONS` et `DROITS` (`src/offres/offres.ts`) et son miroir
-  `FONCTIONS_OFFRE` (`web/lib/offre.ts`), tenue par `tests/offres-fonctions.test.ts`, `tests/offres-console-parite.test.ts`
-  et `tests/parite/offres-superieures.ts`. La Free voit la carte et le lien vers le Pro ; l'action n'est pas proposée
-  dans l'éditeur d'une offre qui ne l'ouvre pas, et le serveur la refuse à l'enregistrement comme à l'exécution.
+- Offre : Pro et au-delà, par la fonction `console` (la console elle-même), SANS fonction d'offre neuve, comme Klaviyo
+  (décision de Julien du 2026-12-04 pour Klaviyo, reprise ici) : `toutes('console')` sur les routes d'espace, rien à
+  ajouter à `src/offres/offres.ts` ni à la parité des offres. La Free voit la carte et le lien vers le Pro ; l'action
+  n'est pas proposée dans l'éditeur d'une offre sans la console, et le serveur la refuse à l'enregistrement comme à
+  l'exécution.
 - La fonction livrée embarque tout : sa section de `features.md`, sa fiche d'aide, le manuel, la page Intégrations de la
   vitrine, et les outils de Claude (l'action dans les outils de scénario, la simulation, un état de l'intégration).
 
@@ -177,7 +178,7 @@ Picker, « Usage limits » de Sheets, « Using OAuth 2.0 »), sauf ce qui est ma
 
 ## Ce qui reste au constructeur
 
-- Les noms des tables, de la file, de la fonction d'offre et de l'action.
+- Les noms des tables, de la file et de l'action.
 - Le projet Google qui porte l'app OAuth, et la forme de l'outil d'état de Claude.
 - Le mécanisme qui sérialise les écritures d'une Sheet, tant que deux écritures ne peuvent pas créer deux lignes.
 - La façon de répartir le plafond du projet Google entre les comptes, tant qu'aucun client ne bloque les autres.
