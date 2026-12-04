@@ -116,8 +116,11 @@
   (mémoire `catalogue-mcp-doc-md`) : `doc:md`, la vitrine qui compte les outils (`vitrine:cas`, les tarifs et leur dictionnaire
   anglais), `FONCTION_DES_OUTILS`, les familles d'outils du plugin. Puis `features.md`, l'aide, la documentation.
 - **B2-console** : le volet Klaviyo des filtres (mini-CRM et audience des campagnes), poussé APRÈS le déploiement de B2.
+  Écrit `web/components/FiltresKlaviyo.tsx` (et non `FiltresSegmentsKlaviyo.tsx`) : un volet à lui dans le panneau partagé,
+  à côté du volet Shopify. **Pas d'onglet « Klaviyo » dans l'audience** (décidé le 2026-12-04) : la liste de contacts de
+  l'audience montre déjà ce volet, et un onglet ajouterait une source de brouillon sur le chemin de l'envoi.
 
-- [ ] Le critère : « dans tous » et « dans l'un d'eux », refusé pour un segment pas lu, plus suivi ou disparu (jamais « personne »), « Copier en étiquette Messaging Me » ; parité console et Claude prouvée dans les deux sens.
+- [x] Le critère : « dans tous » et « dans l'un d'eux », refusé pour un segment pas lu, plus suivi ou disparu (jamais « personne »), « Copier en étiquette Messaging Me » ; parité console et Claude prouvée dans les deux sens.
 - [ ] Relecture indépendante de B2 ; déploiement ; console poussée après ; `aide:charger` ; essai réel de la section « Méthode de livraison ».
 
 ## Hors lot

@@ -16,6 +16,14 @@ describe('l’annonce de la commande face à la dernière analyse (lot 7b)', () 
   });
 });
 
+describe('l’annonce des segments Klaviyo (intégration Klaviyo, lot B)', () => {
+  it('🔴 lue seulement en toutes lettres : sans elle, le volet Klaviyo des filtres ne lit rien', () => {
+    const base = { boutique: null, activiteCompleteDepuis: '2026-11-03' };
+    expect(suiviSegmentsDe({ ...base, segmentsKlaviyo: true })).toMatchObject({ segmentsKlaviyo: true });
+    for (const v of ['true', 1, {}, null]) expect(suiviSegmentsDe({ ...base, segmentsKlaviyo: v }), JSON.stringify(v)).not.toHaveProperty('segmentsKlaviyo');
+  });
+});
+
 describe('suiviSegmentsDe', () => {
   it('🔴 lot 7c : « a écrit », « a cliqué », « sans jamais écrire » ne s’annoncent que sur une date en texte', () => {
     const base = { boutique: null, activiteCompleteDepuis: '2026-11-03' };

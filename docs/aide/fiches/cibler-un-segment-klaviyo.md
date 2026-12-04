@@ -1,7 +1,13 @@
 ---
+description: Vos segments Klaviyo deviennent des audiences WhatsApp : une clé privée en lecture, les segments à suivre, puis le volet Klaviyo de vos filtres.
 ecran: integrations
 source_section: Klaviyo : les segments deviennent des audiences (Tools > Intégrations > Klaviyo)
-source_empreinte: 3c8dac
+source_empreinte: c205c5
+publique: oui
+rubrique: parler-aux-clients
+rang: 23
+captures: non
+offre: pro
 ---
 # Cibler un segment Klaviyo
 
@@ -22,9 +28,16 @@ segments et leurs contacts sont gardés.
 à suivre, 20 au plus, puis « Enregistrer les segments suivis » : leur lecture part en arrière-plan. Ils sont relus chaque
 jour, et « Synchroniser maintenant » les relit tout de suite.
 
-**4. Cibler.** Chaque profil au mobile utilisable rejoint le contact de son numéro, ou en crée un, consentant sur la foi
-de votre attestation et étiqueté « Klaviyo ». Depuis Claude, demandez par exemple une campagne pour les contacts du
-segment « Paniers abandonnés » : il cible ce segment par son identifiant, et vous montre l'audience avant l'envoi.
+Chaque profil au mobile utilisable rejoint le contact de son numéro, ou en crée un, consentant sur la foi de votre
+attestation et étiqueté « Klaviyo ».
+
+**4. Cibler.** Dans le mini-CRM, ouvrez les filtres, dépliez le volet Klaviyo et cliquez « Cibler » sur un segment
+lu. Ciblez-en plusieurs, puis choisissez « tous » ou « l'un d'eux ». L'audience d'une campagne a le même volet, dans sa
+liste de contacts.
+
+« Copier en étiquette Messaging Me » pose une étiquette sur les contacts du segment, une fois : elle ne suit pas Klaviyo
+ensuite. Depuis Claude, demandez par exemple une campagne pour le segment « Paniers abandonnés » : il le cible, et vous
+montre l'audience avant l'envoi.
 
 **Bon à savoir.** Un contact supprimé de votre espace n'est jamais recréé, ni un numéro qui a dit STOP. Au-delà de la
 limite de contacts de votre offre, les profils en trop sont comptés sur la carte, jamais ajoutés. Un segment pas encore

@@ -3410,12 +3410,14 @@ scénario, comment importer des contacts.
   limite de contacts de l'offre ; une fiche qui existait est reliée sans être touchée. Un contact supprimé de l'espace
   n'est jamais recréé, ni un numéro qui a dit STOP. La carte compte, par segment, ses contacts, ses profils sans mobile et
   ceux au-delà de la limite de l'offre. Depuis Claude : `sync_klaviyo_segments` (avec `segments` pour le choix).
-- ✅ **Cibler un segment Klaviyo, depuis Claude** : le critère `klaviyo_segments` de `find_contacts`, `tag_contacts` et
-  `prepare_campaign`, dans tous les segments donnés ou dans l'un d'eux. Refusé pour un segment pas suivi, pas encore lu
-  ou supprimé chez Klaviyo, en le nommant ; jamais « personne ». Une lecture ne retire personne avant sa fin : pendant
-  qu'elle tourne, ou si elle est interrompue (clé révoquée, panne), les membres d'avant restent et les profils déjà lus
-  s'ajoutent ; seule une lecture complète retire ceux qui ont quitté le segment. Le même critère dans les filtres des contacts et
-  de l'audience des campagnes de la console est la livraison suivante.
+- ✅ **Cibler un segment Klaviyo** : dans les filtres des contacts et de l'audience d'une campagne (sa liste de contacts),
+  le volet Klaviyo liste les segments suivis ; « Cibler » en ajoute un au filtre, dans tous les segments choisis ou dans
+  l'un d'eux, et « Copier en étiquette Messaging Me » pose une étiquette sur leurs contacts, une fois, sans suivi ensuite.
+  Sans Klaviyo branché, pas de volet, sauf pour montrer un critère déjà posé (un segment enregistré) et le retirer. Depuis
+  Claude : le critère `klaviyo_segments` de `find_contacts`, `tag_contacts` et `prepare_campaign`. Refusé pour un segment
+  pas suivi, pas encore lu ou supprimé chez Klaviyo, en le nommant ; jamais « personne ». Une lecture ne retire personne
+  avant sa fin : pendant qu'elle tourne, ou si elle est interrompue (clé révoquée, panne), les membres d'avant restent et
+  les profils déjà lus s'ajoutent ; seule une lecture complète retire ceux qui ont quitté le segment.
 - **Débrancher** (la carte, ou `disconnect_klaviyo`) efface la clé, les segments suivis et leurs membres ; les contacts
   déjà créés restent, avec leur consentement et leur étiquette.
 

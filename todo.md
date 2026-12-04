@@ -55,6 +55,18 @@ l'attente de `tests/vitrine-boutique.test.ts`.
 - **C, les signaux WhatsApp dans Klaviyo** : le second adaptateur du dictionnaire, à côté de Batch, qui ne pousse que
   vers un profil connu de Klaviyo et n'en crée jamais un (Klaviyo facture au profil actif).
 
+## 🟡 Klaviyo, lot B, livraison B2-console (le volet des filtres) : ce qui reste de la relecture (2026-12-04, aucun rouge)
+
+- **Après « Copier en étiquette Messaging Me »**, ni la liste des contacts ni les suggestions d'étiquettes ne se
+  rechargent (comme le volet des segments Shopify) : la colonne des étiquettes reste périmée jusqu'au rechargement suivant.
+- **La liste des segments Klaviyo n'a pas de cache par espace**, contrairement à l'annonce (`suiviSegmentsDe`) : relue à
+  chaque montage du panneau ; la relecture de 5 s continue volet replié (24 au plus) ; un changement d'espace sans remontage
+  montrerait un instant la liste de l'ancien (le serveur refuse ses identifiants : aucune fuite).
+- **La copie compte le nom de l'étiquette en unités UTF-16** et le coupe à 64 (comme Shopify) : un émoji coupé en deux
+  donnerait un nom invalide.
+- **Une relecture qui échoue pendant une synchronisation** fait disparaître le volet sans message (sauf critère posé).
+- **E2e manquants** : le 403 d'un membre avec un critère posé, le plafond de 20 segments.
+
 ## 🟡 Klaviyo, lot B, livraison B2 (le critère et Claude) : ce qui reste de la relecture (2026-12-04, aucun rouge)
 
 - **Les audiences Meta contournent la garde des critères** : `src/pubs/audiences.pg.ts` appelle `buildContactWhere` sans
@@ -63,8 +75,6 @@ l'attente de `tests/vitrine-boutique.test.ts`.
   suivi » : une audience partielle ou vide, jamais tout l'espace. À brancher sur la même garde.
 - **La liste des segments Klaviyo du volet des filtres** (`GET .../contacts/segments/segments-klaviyo`, module d'import)
   n'est pas gardée par la fonction `console` comme la carte : un admin hors Pro y lit un état vide. Sans effet, à aligner.
-- **Un segment enregistré par Claude avec `klaviyo_segments`** s'applique dans la liste des contacts sans qu'aucun volet de
-  la console ne le montre encore : B2-console l'affiche.
 
 ## 🟡 Klaviyo, lot B, livraison B1 (le serveur) : ce qui reste de la relecture (2026-12-04, aucun rouge)
 

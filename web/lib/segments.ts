@@ -1,4 +1,5 @@
 import { request } from './http';
+import { integrationKlaviyoDe, type IntegrationKlaviyoVue } from './api-klaviyo';
 import {
   BORNES_SEGMENTS, MOTIF_ID_COLLECTION, type BoutonsSansCommandeVue, type CollectionLueVue, type CollectionsLuesVue, type EtiquetteShopifyVue,
   type EtiquettesShopifyLuesVue, type LectureCollectionsVue, type PlageSurJours, type ProduitVuVue, type SegmentShopifyVue,
@@ -22,6 +23,8 @@ export function suiviSegmentsDe(v: unknown): SuiviSegmentsVue | null {
     ...(o.etiquettesShopify === true ? { etiquettesShopify: true } : {}),
     // Le critère de segment Shopify (lot 6c), de même.
     ...(o.segmentsShopify === true ? { segmentsShopify: true } : {}),
+    // Le critère de segment Klaviyo (intégration Klaviyo, lot B) : la liste du volet Klaviyo des filtres, de même.
+    ...(o.segmentsKlaviyo === true ? { segmentsKlaviyo: true } : {}),
     // La dernière commande face à la dernière analyse (lot 7b), de même.
     ...(o.analyseCommandes === true ? { analyseCommandes: true } : {}),
     // « A écrit », « a cliqué », « a cliqué sans jamais écrire » (lot 7c) : seulement si l'API dit depuis quand.
@@ -205,6 +208,19 @@ export function segmentsShopifyLusDe(v: unknown): SegmentsShopifyLusVue | null {
 export async function chargerSegmentsShopify(tenantId: string): Promise<SegmentsShopifyLusVue | null> {
   try {
     return segmentsShopifyLusDe(await request<unknown>(`/tenants/${tenantId}/contacts/segments/segments-shopify`));
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Les segments Klaviyo lus et l'état de leur synchronisation (lot B2 de Klaviyo), pour le volet Klaviyo des filtres : la
+ * MÊME vue que la carte de Tools > Intégrations, par la route des segments (`GET .../contacts/segments/segments-klaviyo`) ;
+ * `null` si la route ne répond pas (une API plus ancienne, un membre qui n'est pas admin). Une lecture seule.
+ */
+export async function chargerSegmentsKlaviyo(tenantId: string): Promise<IntegrationKlaviyoVue | null> {
+  try {
+    return integrationKlaviyoDe(await request<unknown>(`/tenants/${tenantId}/contacts/segments/segments-klaviyo`));
   } catch {
     return null;
   }

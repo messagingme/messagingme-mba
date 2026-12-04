@@ -50,9 +50,10 @@ Plan `docs/superpowers/plans/2026-12-04-klaviyo-lot-b-segments.md`, décidé par
 Pro et au-delà). Le lot A (un flow Klaviyo envoie un modèle) est en production ; son récit est au journal, même date. B0,
 la migration 0342, est en production et relue en base. B1, le serveur, est en production depuis le 2026-12-04 (run 47373535985, sondé), et
 B1-console, le volet de Tools > Intégrations > Klaviyo, le suit (en ligne). B2, le critère « segment Klaviyo » et les
-quatre outils de Claude, est poussé et attend son déploiement. Restent : B2-console, le filtre « Segments Klaviyo » des
-contacts et de l'audience des campagnes (la fiche « Cibler un segment Klaviyo » devient alors publique), puis l'essai
-réel avec un compte Klaviyo (`docs/prive/ESSAIS-REELS.md`, 337).
+quatre outils de Claude, attend l'approbation de son déploiement (run 47396374983, épinglé sur 19f664648 ; la sonde et le
+plugin 0.3.107 suivent). B2-console, le volet Klaviyo des filtres et la fiche publique « Cibler un segment Klaviyo », est
+poussé : le volet reste invisible tant que l'API de B2 n'annonce pas la liste. Reste l'essai réel avec un compte Klaviyo
+(`docs/prive/ESSAIS-REELS.md`, 337), puis le lot C.
 
 ## LE CENTRE D'AIDE (EN COURS)
 

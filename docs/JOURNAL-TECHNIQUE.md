@@ -5,6 +5,39 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-04 : Klaviyo, lot B, livraison B2-console : le volet Klaviyo des filtres, et la fiche publique
+
+Dernière livraison du lot B dans la console (même plan, même demande de Julien : « enchaîne sur B2 après la console »),
+poussée pendant que le déploiement de B2 attendait son approbation, et non après comme prévu : la console ne lit la liste
+que sur l'annonce de l'API, que seule celle de B2 envoie, donc le volet reste invisible jusqu'au déploiement.
+
+- **Le volet Klaviyo des filtres** (`web/components/FiltresKlaviyo.tsx`, dans le panneau partagé du mini-CRM et de la
+  liste de contacts de l'audience d'une campagne) : les segments suivis et lus se ciblent, un par un ou cumulés (« tous »
+  ou « l'un d'eux »), ou se copient en étiquette Messaging Me par l'action en masse. Sans Klaviyo branché, pas de volet,
+  sauf pour montrer et retirer un critère déjà posé (un segment enregistré, par Claude par exemple) : le jaune de B2 qui
+  disait ce critère invisible dans la console est fermé. Pas d'onglet « Klaviyo » dans l'audience, décidé en écrivant
+  B2-console : la liste de contacts montre déjà le volet, et un onglet ajouterait une source de brouillon sur le chemin de
+  l'envoi.
+- **L'e2e a trouvé un trou que rien d'autre ne voyait** : la console jetait l'annonce `segmentsKlaviyo` de l'API
+  (`suiviSegmentsDe` ne garde chaque annonce qu'en toutes lettres, une par une), donc le volet ne lisait jamais sa liste.
+  Corrigé, et tenu par un test unitaire.
+- **La CI de la console de B2 était rouge** (e94d2a3ce) : l'e2e des pages de la documentation garde sa propre copie de la
+  liste des outils tiers, où Klaviyo était resté, et la page MCP le nomme désormais. Corrigé seul avant le déploiement
+  (54e8d18f0) ; `tests/outils-tiers-parite.test.ts` exige depuis les mêmes noms dans les deux listes (vérifié dans les deux
+  sens). Ce correctif a lui-même rendu `main` rouge au typage (le test neuf, joué par vitest seul, qui ne type pas), réparé
+  par 19f664648 ; une session voisine a retenu son push le temps de la réparation.
+- **La fiche « Cibler un segment Klaviyo » est publique** (rubrique « Parler aux clients », rang 23, sans capture, offre
+  Pro), en français et en anglais (`/en/help/target-a-klaviyo-segment/`), relue sur le volet ; `features.md` dit le filtre de
+  la console.
+- Vérifié : le typage et le lint de la console, sa suite (1 450 tests), la suite racine (les délais dépassés de deux
+  fichiers lents passent rejoués seuls), les e2e du volet (8) et des écrans du même panneau (225 en tout) sur la console
+  construite, trois mutations attrapées chacune par son test (volet caché malgré un critère posé, segment ciblé deux fois,
+  volet montré sans branchement).
+- Une relecture indépendante : aucun rouge. Corrigés avant la poussée : un critère Klaviyo illisible (un segment enregistré
+  abîmé) gardait le volet caché, il le montre désormais avec « Retirer » (tenu par un e2e), et les libellés d'accessibilité
+  des boutons. Les autres sont au backlog (`todo.md`). La suite racine a aussi relevé la description de la fiche, trop
+  longue pour les moteurs (177 caractères, ramenée à 144), et le compte des pages du centre d'aide (50).
+
 ## 2026-12-04 : Klaviyo, lot B, livraison B2 : le critère « segment Klaviyo » et les outils de Claude
 
 Suite de B1 (le serveur) et de B1-console (le volet de Tools > Intégrations), même plan, même méthode ; demande de Julien :

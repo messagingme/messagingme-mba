@@ -4247,6 +4247,13 @@ Klaviyo (lot A) n'a pas de table : il passe par `POST /v1/sends` (`lancerEnvoiPu
   `PgContactStore`, le passage obligé de toute lecture par filtres). Une clé refusée depuis ne l'empêche pas : les membres
   restent (ceux d'avant la lecture interrompue, et ceux qu'elle avait déjà lus). `GET .../contacts/segments` l'annonce (`segmentsKlaviyo: true`), et
   `GET .../contacts/segments/segments-klaviyo` rend la vue de la carte au volet des filtres (module d'import, admin).
+- **Le volet Klaviyo des filtres** (B2-console, `web/components/FiltresKlaviyo.tsx`, dans `ContactFilterPanel` : le mini-CRM
+  et la liste de contacts de l'audience d'une campagne, sans onglet à lui) : il ne lit la liste que sur l'annonce
+  (`suiviSegmentsDe` ne garde `segmentsKlaviyo` qu'en toutes lettres) ou pour nommer un critère déjà posé, et ne se montre
+  que Klaviyo branché, OU un critère posé (un segment enregistré, Klaviyo débranché depuis) : il s'ouvre alors, pour qu'on
+  voie pourquoi la liste a maigri et qu'on le retire. Seuls les segments suivis et lus se ciblent ; « Copier en étiquette
+  Messaging Me » est l'action en masse `add_tag` sur ce seul segment, sans poser de critère. Pendant une lecture, la liste
+  se relit toutes les 5 s, deux minutes au plus.
 - **Claude** (lot B2, `src/mcp/outils-klaviyo.ts`, fonction `console`, au nom d'une personne) : `get_klaviyo_state`,
   `connect_klaviyo` (la clé et `profiles_consent_attested`, exigé, l'attestation historisée avec l'origine `claude_code`),
   `disconnect_klaviyo`, `sync_klaviyo_segments` (`segments` : le choix exact, puis une lecture) ; les MÊMES fonctions que la

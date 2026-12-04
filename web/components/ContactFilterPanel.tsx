@@ -13,6 +13,7 @@ import { useChampsFiltrables } from '@/lib/use-champs-filtrables';
 import { useSegments } from '@/lib/use-segments';
 import { FiltresAchatsActivite } from '@/components/FiltresAchatsActivite';
 import { FiltresShopify } from '@/components/FiltresShopify';
+import { FiltresKlaviyo } from '@/components/FiltresKlaviyo';
 import { estCleSegment } from '@/lib/partage/segments';
 import { SegmentsEnregistres } from '@/components/SegmentsEnregistres';
 
@@ -25,8 +26,8 @@ import { SegmentsEnregistres } from '@/components/SegmentsEnregistres';
  * Filtres : nom, opt-in, joignabilité, niveau de risque de désengagement, téléphone (commence par / contient),
  * tags (possède ET/OU + ne possède pas), champs perso répétables (contient / ne contient pas / égal / vide /
  * rempli), un contrôle Email dédié, les champs de la dernière analyse (lot 2b « Tout sur la fiche »), l'activité
- * (segments, 2026-10-31 : `FiltresAchatsActivite`) et le volet Shopify (commandes de la boutique, 2026-11-21 :
- * `FiltresShopify`).
+ * (segments, 2026-10-31 : `FiltresAchatsActivite`), le volet Shopify (commandes de la boutique, 2026-11-21 :
+ * `FiltresShopify`) et le volet Klaviyo (les segments Klaviyo suivis, 2026-12-04 : `FiltresKlaviyo`).
  */
 export function ContactFilterPanel({ tenantId, filters, onChange, userFields, tagSuggestions, onClear, lignes, voletShopifyOuvert = false }: {
   /** L'espace, pour lire la liste des champs de la fiche : elle seule dit quels filtres d'analyse l'API sait appliquer. */
@@ -264,6 +265,7 @@ export function ContactFilterPanel({ tenantId, filters, onChange, userFields, ta
           critère posé reste visible. Chacun reçoit TOUS les critères de segment et ne remplace que les siens. */}
       <FiltresAchatsActivite segments={segmentRows} onChange={(s) => ecrireFiltres(fieldRows, analyseRows, emailRow, s)} suivi={suivi} />
       <FiltresShopify tenantId={tenantId} segments={segmentRows} onChange={(s) => ecrireFiltres(fieldRows, analyseRows, emailRow, s)} suivi={suivi} ouvert={voletShopifyOuvert} />
+      <FiltresKlaviyo tenantId={tenantId} segments={segmentRows} onChange={(s) => ecrireFiltres(fieldRows, analyseRows, emailRow, s)} suivi={suivi} />
 
       <div className="flex justify-end border-t border-ink-100 pt-2">
         <button type="button" onClick={onClear} className="text-xs text-ink-500 hover:text-danger">{t('Réinitialiser les filtres', 'Reset filters')}</button>
