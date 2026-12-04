@@ -1,7 +1,9 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { Guard } from '../auth/middleware';
-import { LabelSourceDejaPris, SourcePorteDesAppels, type AuthSource, type ConfigOAuth, type SourceVue } from '../agent/sources';
+import {
+  estOAuth, LabelSourceDejaPris, MOTIF_PREFIXE_JETON, SourcePorteDesAppels, type AuthSource, type ConfigOAuth, type SourceVue,
+} from '../agent/sources';
 import {
   preparerCreationSource,
   preparerPatchSource,
@@ -53,13 +55,18 @@ const LABEL = z.string().trim().min(1).max(80);
 const URL_BASE = z.string().trim().min(1).max(500);
 const SECRET = z.string().trim().min(1).max(500);
 const NOM_ENTETE = z.string().trim().regex(/^[A-Za-z0-9-]{1,64}$/, 'nom d’en-tête invalide');
-const AUTH = z.enum(['none', 'bearer', 'header', 'oauth_password']);
-/** La connexion OAuth sans le mot de passe (le secret). L'adresse du jeton est vérifiée par `source-configuration`. */
+const AUTH = z.enum(['none', 'bearer', 'header', 'oauth_password', 'oauth_client']);
+/**
+ * La connexion OAuth sans son secret (le mot de passe, ou le secret du client). L'adresse du jeton est vérifiée par
+ * `source-configuration`, qui exige aussi l'identifiant en `oauth_password` (le client et son secret n'en ont pas).
+ * Le préfixe absent vaut `Bearer` ; présent, c'est un mot seul (l'écran n'envoie pas un champ vide).
+ */
 const OAUTH = z.object({
   tokenUrl: URL_BASE,
   clientId: z.string().trim().min(1).max(200),
-  username: z.string().trim().min(1).max(200),
+  username: z.string().trim().max(200).default(''),
   scope: z.string().trim().max(200).default(''),
+  prefixe: z.string().trim().regex(MOTIF_PREFIXE_JETON, 'préfixe du jeton invalide : un mot, sans espace').optional(),
 });
 
 export const creationSchema = z.object({
@@ -117,7 +124,7 @@ export async function creerSystemeHttp(deps: AgentSourcesRouteDeps, tenant: stri
     const source = await deps.sources.creer(tenant, {
       kind: 'http', label, baseUrl, authKind,
       ...(authHeaderName ? { authHeaderName } : {}),
-      ...(authKind === 'oauth_password' && oauth ? { oauth } : {}),
+      ...(estOAuth(authKind) && oauth ? { oauth } : {}),
       ...(authSecret ? { authSecret } : {}),
     });
     // L'hôte, pas l'adresse complète : il répond à « où partent les données » sans graver le chemin.

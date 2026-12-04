@@ -251,6 +251,39 @@ describe.skipIf(!url)('sources externes d outils (Postgres)', () => {
       values ($1, 'http', 'sans-secret-brouillon', 'https://x.fr', 'oauth_password', '{}'::jsonb)`, [tenantId])).resolves.toBeDefined();
   });
 
+  it('🔴 une source par client et secret : la connexion se relit sans identifiant ni secret, préfixe compris (0341)', async () => {
+    const oauth = {
+      tokenUrl: 'https://accounts.zoho.eu/oauth/v2/token?soid=ZohoCRM.600123', clientId: '1000.ABC', username: '',
+      scope: 'ZohoCRM.modules.contacts.READ', prefixe: 'Zoho-oauthtoken',
+    };
+    const s = await sources.creer(tenantId, {
+      kind: 'http', label: 'Zoho CRM', baseUrl: 'https://www.zohoapis.eu/crm/v8', authKind: 'oauth_client', oauth, authSecret: 'secret-du-client',
+    });
+    expect(s.authKind).toBe('oauth_client');
+    expect(s.oauth).toEqual(oauth);
+    expect(JSON.stringify(s)).not.toContain('secret-du-client');
+    const brut = await pool.query<{ auth_secret_enc: string; auth_oauth: unknown }>('select auth_secret_enc, auth_oauth from agent_tool_sources where id = $1', [s.id]);
+    expect(brut.rows[0]!.auth_secret_enc).not.toContain('secret-du-client');
+    expect(JSON.stringify(brut.rows[0]!.auth_oauth)).not.toContain('secret-du-client');
+    expect(await sources.pourAppel(tenantId, s.id)).toMatchObject({ authKind: 'oauth_client', oauth, authSecret: 'secret-du-client' });
+    // Passer au mot de passe : la connexion se remplace, le mode et le secret suivent.
+    const enMotDePasse = await sources.patch(tenantId, s.id, {
+      authKind: 'oauth_password', oauth: { ...oauth, username: 'demo' }, authSecret: 'mot-de-passe',
+    });
+    expect(enMotDePasse).toMatchObject({ authKind: 'oauth_password', oauth: { username: 'demo' } });
+  });
+
+  it('🔴 la base accepte le mode oauth_client à la même condition que le mot de passe, et refuse un mode inconnu (0341)', async () => {
+    await expect(pool.query(`insert into agent_tool_sources (tenant_id, kind, label, base_url, auth_kind, auth_secret_enc)
+      values ($1, 'http', 'client-sans-connexion', 'https://x.fr', 'oauth_client', 'chiffre')`, [tenantId])).rejects.toThrow();
+    await expect(pool.query(`insert into agent_tool_sources (tenant_id, kind, label, base_url, auth_kind, auth_oauth, status)
+      values ($1, 'http', 'client-sans-secret', 'https://x.fr', 'oauth_client', '{}'::jsonb, 'active')`, [tenantId])).rejects.toThrow();
+    await expect(pool.query(`insert into agent_tool_sources (tenant_id, kind, label, base_url, auth_kind, auth_oauth)
+      values ($1, 'http', 'client-brouillon', 'https://x.fr', 'oauth_client', '{}'::jsonb)`, [tenantId])).resolves.toBeDefined();
+    await expect(pool.query(`insert into agent_tool_sources (tenant_id, kind, label, base_url, auth_kind, auth_oauth)
+      values ($1, 'http', 'mode-inconnu', 'https://x.fr', 'oauth_jwt', '{}'::jsonb)`, [tenantId])).rejects.toThrow();
+  });
+
   it('un corps « formulaire » se relit avec ses cases fichier (0325)', async () => {
     const s = await sources.creer(tenantId, { kind: 'http', label: 'Formulaire', baseUrl: 'https://f.client.fr', authKind: 'none' });
     const requetes = new PgRequeteStore(pool);

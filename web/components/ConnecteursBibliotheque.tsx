@@ -229,32 +229,49 @@ export function ConnecteursBibliotheque({ tenantId }: { tenantId: string }) {
 
 interface ModificationSource { label?: string; baseUrl?: string; authHeaderName?: string; oauth?: ConfigOAuth }
 
-/** Les quatre champs d'une connexion OAuth, à la création comme en modification. */
-function ChampsOAuth({ valeur, onChange, prefixe }: { valeur: ConfigOAuth; onChange: (v: ConfigOAuth) => void; prefixe: string }) {
+type ModeOAuth = 'oauth_password' | 'oauth_client';
+const estModeOAuth = (k: AuthSource): k is ModeOAuth => k === 'oauth_password' || k === 'oauth_client';
+
+/**
+ * Les champs d'une connexion OAuth, à la création comme en modification. Le client et son secret n'ont pas
+ * d'identifiant de compte ; le mot devant le jeton ne sert qu'aux systèmes qui refusent `Bearer` (Zoho).
+ */
+function ChampsOAuth({ mode, valeur, onChange, prefixe }: {
+  mode: ModeOAuth; valeur: ConfigOAuth; onChange: (v: ConfigOAuth) => void; prefixe: string;
+}) {
   const t = useT();
   const champ = (cle: keyof ConfigOAuth, libelle: string, aide?: string) => (
     <label className="text-xs text-ink-500">
       {libelle}
       <input className={`${inputCls} mt-1`} data-testid={`${prefixe}-oauth-${cle}`} autoComplete="off"
-        value={valeur[cle]} onChange={(e) => onChange({ ...valeur, [cle]: e.target.value })} />
+        value={valeur[cle] ?? ''} onChange={(e) => onChange({ ...valeur, [cle]: e.target.value })} />
       {aide && <span className="mt-1 block text-xs text-ink-500">{aide}</span>}
     </label>
   );
   return (
     <>
-      {champ('tokenUrl', t('Adresse du jeton (HTTPS, publique)', 'Token address (HTTPS, public)'),
-        t('Là où nous demandons le jeton avec l’identifiant et le mot de passe. Il se renouvelle seul.', 'Where we request the token with the username and password. It renews on its own.'))}
+      {champ('tokenUrl', t('Adresse du jeton (HTTPS, publique)', 'Token address (HTTPS, public)'), mode === 'oauth_client'
+        ? t('Là où nous demandons le jeton avec le client_id et son secret. Il se renouvelle seul. Un paramètre que votre système exige s’y écrit (Zoho : ?soid=ZohoCRM.<identifiant>).',
+          'Where we request the token with the client_id and its secret. It renews on its own. A parameter your system requires goes in it (Zoho: ?soid=ZohoCRM.<id>).')
+        : t('Là où nous demandons le jeton avec l’identifiant et le mot de passe. Il se renouvelle seul.', 'Where we request the token with the username and password. It renews on its own.'))}
       {champ('clientId', 'client_id')}
-      {champ('username', t('Identifiant', 'Username'))}
+      {mode === 'oauth_password' && champ('username', t('Identifiant', 'Username'))}
       {champ('scope', t('Scope (facultatif)', 'Scope (optional)'))}
+      {champ('prefixe', t('Mot devant le jeton (facultatif)', 'Word before the token (optional)'),
+        t('Bearer si vous le laissez vide ; Zoho exige Zoho-oauthtoken.', 'Bearer if left empty; Zoho requires Zoho-oauthtoken.'))}
     </>
   );
 }
 
-const oauthNettoye = (o: ConfigOAuth): ConfigOAuth => ({
-  tokenUrl: o.tokenUrl.trim(), clientId: o.clientId.trim(), username: o.username.trim(), scope: o.scope.trim(),
-});
-const oauthComplet = (o: ConfigOAuth): boolean => o.tokenUrl.trim() !== '' && o.clientId.trim() !== '' && o.username.trim() !== '';
+const oauthNettoye = (o: ConfigOAuth): ConfigOAuth => {
+  const prefixe = (o.prefixe ?? '').trim();
+  return {
+    tokenUrl: o.tokenUrl.trim(), clientId: o.clientId.trim(), username: o.username.trim(), scope: o.scope.trim(),
+    ...(prefixe !== '' ? { prefixe } : {}),
+  };
+};
+const oauthComplet = (o: ConfigOAuth, mode: AuthSource): boolean =>
+  o.tokenUrl.trim() !== '' && o.clientId.trim() !== '' && (mode !== 'oauth_password' || o.username.trim() !== '');
 
 function Source({ source, busy, epreuve, onEprouver, onPatch, onModifier, onSupprimer }: {
   source: SourceAgent;
@@ -297,7 +314,7 @@ function Source({ source, busy, epreuve, onEprouver, onPatch, onModifier, onSupp
   }
   const editionValide = edition !== null && edition.label.trim() !== '' && edition.baseUrl.trim() !== ''
     && (source.authKind !== 'header' || edition.entete.trim() !== '')
-    && (!edition.oauth || oauthComplet(edition.oauth));
+    && (!edition.oauth || oauthComplet(edition.oauth, source.authKind));
 
   async function enregistrer() {
     if (enregistrement) return;
@@ -326,7 +343,9 @@ function Source({ source, busy, epreuve, onEprouver, onPatch, onModifier, onSupp
                 ? t('Jeton (Bearer)', 'Token (Bearer)')
                 : source.authKind === 'oauth_password'
                   ? t(`Identifiant et mot de passe (OAuth) : ${source.oauth?.username ?? ''}`, `Username and password (OAuth): ${source.oauth?.username ?? ''}`)
-                  : t(`En-tête ${source.authHeaderName ?? ''}`, `Header ${source.authHeaderName ?? ''}`)}
+                  : source.authKind === 'oauth_client'
+                    ? t(`Client et secret (OAuth) : ${source.oauth?.clientId ?? ''}`, `Client ID and secret (OAuth): ${source.oauth?.clientId ?? ''}`)
+                    : t(`En-tête ${source.authHeaderName ?? ''}`, `Header ${source.authHeaderName ?? ''}`)}
           </p>
         </div>
         <div className="flex shrink-0 gap-2">
@@ -385,8 +404,8 @@ function Source({ source, busy, epreuve, onEprouver, onPatch, onModifier, onSupp
               </span>
             </label>
           )}
-          {edition.oauth && (
-            <ChampsOAuth valeur={edition.oauth} prefixe={`source-edition-${source.id}`} onChange={(oauth) => setEdition({ ...edition, oauth })} />
+          {edition.oauth && estModeOAuth(source.authKind) && (
+            <ChampsOAuth mode={source.authKind} valeur={edition.oauth} prefixe={`source-edition-${source.id}`} onChange={(oauth) => setEdition({ ...edition, oauth })} />
           )}
           {erreurEdition && <MbaNotice kind="error" testid={`source-edition-erreur-${source.id}`}>{erreurEdition}</MbaNotice>}
           <div className="flex gap-2">
@@ -479,7 +498,9 @@ function Source({ source, busy, epreuve, onEprouver, onPatch, onModifier, onSupp
                 ? t('Nouveau jeton', 'New token')
                 : source.authKind === 'oauth_password'
                   ? t('Nouveau mot de passe', 'New password')
-                  : t(`Nouveau secret pour l’en-tête ${source.authHeaderName ?? ''}`, `New secret for header ${source.authHeaderName ?? ''}`)}
+                  : source.authKind === 'oauth_client'
+                    ? t('Nouveau secret client', 'New client secret')
+                    : t(`Nouveau secret pour l’en-tête ${source.authHeaderName ?? ''}`, `New secret for header ${source.authHeaderName ?? ''}`)}
               <input
                 type="password" autoComplete="off" className={`${inputCls} mt-1`}
                 data-testid={`source-secret-${source.id}`}
@@ -499,11 +520,14 @@ function Source({ source, busy, epreuve, onEprouver, onPatch, onModifier, onSupp
           </div>
           {/* 🔴 Où ce secret partira, sous les yeux de la personne qui le colle (B10, livraison 4a) : l'adresse d'un système
               déclaré depuis Claude n'a encore été vue par personne, et une consigne glissée dans une conversation pourrait
-              l'avoir choisie. Un mot de passe OAuth part vers l'adresse du jeton, une clé vers l'adresse de base. */}
+              l'avoir choisie. Un mot de passe ou un secret de client OAuth part vers l'adresse du jeton, une clé vers l'adresse
+              de base. */}
           <p className="text-xs text-ink-700" data-testid={`source-secret-destination-${source.id}`}>
             {source.authKind === 'oauth_password'
               ? t(`Ce mot de passe sera envoyé à ${source.oauth?.tokenUrl ?? ''} pour obtenir le jeton.`, `This password will be sent to ${source.oauth?.tokenUrl ?? ''} to get the token.`)
-              : t(`Ce secret sera envoyé à ${source.baseUrl} avec chaque appel.`, `This secret will be sent to ${source.baseUrl} with each call.`)}
+              : source.authKind === 'oauth_client'
+                ? t(`Ce secret sera envoyé à ${source.oauth?.tokenUrl ?? ''} pour obtenir le jeton.`, `This secret will be sent to ${source.oauth?.tokenUrl ?? ''} to get the token.`)
+                : t(`Ce secret sera envoyé à ${source.baseUrl} avec chaque appel.`, `This secret will be sent to ${source.baseUrl} with each call.`)}
           </p>
           <p className="text-xs text-ink-500" data-testid={`source-secret-aide-${source.id}`}>
             {source.aAuthentification
@@ -546,10 +570,17 @@ function NouvelleSource({ busy, onCreer }: {
       </label>
       <label className="text-xs text-ink-500">
         {t('Authentification', 'Authentication')}
-        <select className={`${inputCls} mt-1`} data-testid="source-auth" value={authKind} onChange={(e) => setAuthKind(e.target.value as AuthSource)}>
+        <select className={`${inputCls} mt-1`} data-testid="source-auth" value={authKind} onChange={(e) => {
+          const suivant = e.target.value as AuthSource;
+          setAuthKind(suivant);
+          // Le scope `openid` est le défaut d'un Keycloak par mot de passe ; un client et son secret n'en a pas (Salesforce
+          // en refuse un, Zoho exige le sien).
+          if (suivant === 'oauth_client' && oauth.scope === 'openid') setOauth({ ...oauth, scope: '' });
+        }}>
           <option value="bearer">{t('Jeton (Bearer)', 'Token (Bearer)')}</option>
           <option value="header">{t('En-tête nommé', 'Named header')}</option>
           <option value="oauth_password">{t('Identifiant et mot de passe (OAuth)', 'Username and password (OAuth)')}</option>
+          <option value="oauth_client">{t('Client et secret (OAuth)', 'Client ID and secret (OAuth)')}</option>
           <option value="none">{t('Aucune', 'None')}</option>
         </select>
       </label>
@@ -559,10 +590,11 @@ function NouvelleSource({ busy, onCreer }: {
           <input className={`${inputCls} mt-1`} data-testid="source-entete" value={authHeaderName} onChange={(e) => setAuthHeaderName(e.target.value)} />
         </label>
       )}
-      {authKind === 'oauth_password' && <ChampsOAuth valeur={oauth} prefixe="source" onChange={setOauth} />}
+      {estModeOAuth(authKind) && <ChampsOAuth mode={authKind} valeur={oauth} prefixe="source" onChange={setOauth} />}
       {authKind !== 'none' && (
         <label className="text-xs text-ink-500">
-          {authKind === 'oauth_password' ? t('Mot de passe', 'Password') : t('Secret', 'Secret')}
+          {authKind === 'oauth_password' ? t('Mot de passe', 'Password')
+            : authKind === 'oauth_client' ? t('Secret du client', 'Client secret') : t('Secret', 'Secret')}
           <input type="password" autoComplete="off" className={`${inputCls} mt-1`} data-testid="source-secret" value={authSecret} onChange={(e) => setAuthSecret(e.target.value)} />
           <span className="mt-1 block text-xs text-ink-500">
             {t('Chiffré chez nous, jamais réaffiché.', 'Encrypted on our side, never displayed again.')}
@@ -571,11 +603,12 @@ function NouvelleSource({ busy, onCreer }: {
       )}
       <Bouton
         data-testid="source-creer"
-        disabled={busy || label.trim() === '' || baseUrl.trim() === '' || (authKind === 'oauth_password' && !oauthComplet(oauth))}
+        disabled={busy || label.trim() === '' || baseUrl.trim() === '' || (estModeOAuth(authKind) && !oauthComplet(oauth, authKind))}
         onClick={() => onCreer({
           label: label.trim(), baseUrl: baseUrl.trim(), authKind,
           ...(authKind === 'header' ? { authHeaderName: authHeaderName.trim() } : {}),
-          ...(authKind === 'oauth_password' ? { oauth: oauthNettoye(oauth) } : {}),
+          // Le client et son secret n'ont pas d'identifiant : un reste tapé en mode mot de passe ne part pas.
+          ...(estModeOAuth(authKind) ? { oauth: { ...oauthNettoye(oauth), ...(authKind === 'oauth_client' ? { username: '' } : {}) } } : {}),
           ...(authKind !== 'none' ? { authSecret: authSecret.trim() } : {}),
         })}
         className="self-start"

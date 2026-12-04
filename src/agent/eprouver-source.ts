@@ -46,7 +46,7 @@ export function creerEprouverSource(deps: EprouverSourceDeps): (tenant: string, 
     // les appels ne savent pas authentifier.
     const auth = await jetons.entetes(src);
     if (!auth.ok) {
-      const erreur = auth.erreur === 'auth' ? 'connexion refusée (identifiant ou mot de passe)' : 'jeton indisponible';
+      const erreur = auth.erreur === 'auth' ? 'connexion refusée (identifiants ou secret)' : 'jeton indisponible';
       await deps.sources.marquerEpreuve(tenant, id, false, erreur);
       return { ok: false, erreur };
     }

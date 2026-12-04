@@ -50,10 +50,11 @@ export type Voie = (typeof VOIES)[number];
 
 /**
  * Les modes de notre connecteur d'API (`create_connector_system`), sous leur libellé de la console : « Jeton (Bearer) »,
- * « En-tête nommé », « Identifiant et mot de passe (OAuth) ». `aucun` : aucun ne convient ; l'agent passe alors par
- * une passerelle qui répond (`Passerelle.repondre`), ou par notre intégration native quand l'offre l'inclut.
+ * « En-tête nommé », « Identifiant et mot de passe (OAuth) », « Client et secret (OAuth) » (depuis le 2026-12-04, plan
+ * `2026-12-04-connecteur-oauth-client.md`). `aucun` : aucun ne convient ; l'agent passe alors par une passerelle qui
+ * répond (`Passerelle.repondre`), ou par notre intégration native quand l'offre l'inclut.
  */
-export const MODES_API = ['bearer', 'header', 'oauth_password', 'aucun'] as const;
+export const MODES_API = ['bearer', 'header', 'oauth_password', 'oauth_client', 'aucun'] as const;
 export type ModeApi = (typeof MODES_API)[number];
 
 /**
@@ -668,9 +669,11 @@ export const OUTILS_DU_CLIENT: readonly OutilDuClient[] = [
       lue('https://docs.sellsy.com/api/v2/'),
     ],
     api: {
-      mode: 'aucun',
-      acces: 'OAuth 2 seulement, un client créé depuis https://www.sellsy.fr/developer/api-v2 (client credentials en '
-        + '« Personal », authorization code avec PKCE sinon) ; aucune clé fixe : une passerelle qui répond.',
+      mode: 'oauth_client',
+      acces: 'Un client « Personal », créé depuis https://www.sellsy.fr/developer/api-v2 (les clients « Private » et '
+        + '« Public » exigent une redirection, que notre connecteur ne fait pas) ; l’adresse du jeton '
+        + 'https://login.sellsy.com/oauth2/access-tokens. Sa doc envoie un corps JSON, notre connecteur un formulaire, la '
+        + 'norme : à constater sur l’épreuve, sinon une passerelle qui répond.',
       recherche: 'POST /v2/contacts/search, filtres « mobile_number » ou « phone_number » (+33…) ; les particuliers, POST '
         + '/v2/individuals/search : filtres non vérifiés.',
       lecture: 'Opportunités, factures, commentaires (POST /v2/opportunities/search, POST /v2/invoices/search, GET '
@@ -912,14 +915,15 @@ export const OUTILS_DU_CLIENT: readonly OutilDuClient[] = [
     pieges: [
       'L’API n’est comprise qu’en Enterprise, Unlimited, Developer et Performance ; en Professional, c’est une option '
         + 'payante (« Web Services API ») ; jamais en Group ni en Essentials. Starter Suite et Pro Suite : non vérifié.',
-      'Son flux par identifiant et mot de passe exige un client_secret, que notre connecteur n’envoie pas ; il est bloqué '
-        + 'par défaut dans les orgs créées depuis Summer ’23, et Salesforce le retire le 2027-02-20.',
+      'Son flux par identifiant et mot de passe exige un client_secret, que ce mode n’envoie pas, et Salesforce le '
+        + 'retire le 2027-02-20 : le client et son secret, jamais l’identifiant et le mot de passe.',
     ],
     api: {
-      mode: 'aucun',
-      acces: 'OAuth 2.0 seulement, par des flux que notre connecteur ne fait pas (client credentials, ou web server avec '
-        + 'PKCE) : une passerelle qui répond (Make, connexion « Salesforce (client credentials) »), ou notre intégration '
-        + 'native.',
+      mode: 'oauth_client',
+      acces: 'Une External Client App avec le flux « client credentials » activé et un utilisateur d’intégration (l’app '
+        + 'agit en son nom) ; l’adresse du jeton https://<My Domain>.my.salesforce.com/services/oauth2/token (jamais '
+        + 'login.salesforce.com) ; aucun scope (Salesforce le refuse : les droits se donnent à l’app). Le jeton ne dit pas '
+        + 'sa durée : il se redemande souvent. Ou notre intégration native, sur l’offre qui l’inclut.',
       recherche: 'GET /services/data/v68.0/parameterizedSearch/?q=<numéro>&in=PHONE&sobject=Contact&sobject=Lead, ou en '
         + 'SOSL « FIND {…} IN PHONE FIELDS » ; le rapprochement de +33 et de 06 : non vérifié.',
       lecture: 'Par SOQL (GET /services/data/v68.0/query?q=…), 2 000 lignes par lot ; les requêtes sur Opportunity, Task '
@@ -994,13 +998,17 @@ export const OUTILS_DU_CLIENT: readonly OutilDuClient[] = [
     passerelles: 'Make, app Zoho CRM : « Search Objects », « Get an Object », « Create an Object », « Update an Object », '
       + '« List Related Record », « Make an API Call » (aucun module de note).',
     pieges: [
-      'Son jeton vaut une heure, et l’en-tête qui le porte est « Zoho-oauthtoken », pas « Bearer ».',
+      'Son jeton vaut une heure, et l’en-tête qui le porte est « Zoho-oauthtoken », pas « Bearer » : le mot devant le '
+        + 'jeton se règle sur le système.',
       'L’offre Free n’a que 5 000 crédits d’API par 24 heures.',
     ],
     api: {
-      mode: 'aucun',
-      acces: 'OAuth 2.0 seulement, sur toutes les éditions, Free comprise (un « Self Client », en client credentials) : '
-        + 'aucun accès par mot de passe, et un en-tête que notre connecteur ne pose pas : une passerelle qui répond.',
+      mode: 'oauth_client',
+      acces: 'Sur toutes les éditions, Free comprise : un « Self Client » de la console des développeurs de Zoho ; '
+        + 'l’adresse du jeton du centre de données du compte, son soid dedans '
+        + '(https://accounts.zoho.eu/oauth/v2/token?soid=ZohoCRM.<identifiant de l’organisation>), un scope exigé '
+        + '(ZohoCRM.modules.contacts.READ), et « Zoho-oauthtoken » comme mot devant le jeton. Sa doc passe les paramètres '
+        + 'dans l’adresse, notre connecteur le secret dans le corps : à constater sur l’épreuve. Jeton d’une heure.',
       recherche: 'GET /crm/v8/Contacts/search?phone=<numéro>, sur tous les champs téléphone, ou criteria=(Mobile:equals:…) '
         + '; la forme exacte : non vérifié.',
       lecture: 'Les listes liées d’une fiche : GET /crm/v8/Contacts/{id}/{liste liée}?fields=… ; leurs noms (affaires, '

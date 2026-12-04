@@ -754,14 +754,19 @@ pièce d'identité ne doit pas devenir une donnée de fiche (console, export, AP
 disparaît d'une liste (`construireCorps`, `variablesJson`). La route la réserve à l'origine `champ` et au corps JSON brut ;
 `paramsDuConnecteur` et le relais du MBA ne l'exposent jamais au modèle.
 
-🔴 **Une source `oauth_password` ne porte pas de jeton, elle le DEMANDE** (`src/agent/jeton-oauth.ts`, migration 0325).
-`agent_tool_sources.auth_oauth` garde ce qui n'est pas secret (adresse du jeton, `client_id`, identifiant, scope), le
-mot de passe reste dans `auth_secret_enc`. `jetonsOAuth.entetes(source)` est le point de passage UNIQUE des en-têtes
+🔴 **Une source OAuth ne porte pas de jeton, elle le DEMANDE** (`src/agent/jeton-oauth.ts`, migrations 0325 et 0341),
+par un identifiant et un mot de passe (`oauth_password`, `grant_type=password`) ou par un client et son secret
+(`oauth_client`, `grant_type=client_credentials` : Salesforce, Zoho CRM, Sellsy ; `estOAuth` les nomme ensemble).
+`agent_tool_sources.auth_oauth` garde ce qui n'est pas secret (adresse du jeton, `client_id`, identifiant vide pour un
+client, scope, et le mot devant le jeton quand ce n'est pas `Bearer` : Zoho), le mot de passe ou le secret du client
+reste dans `auth_secret_enc` et part dans le CORPS de la demande, jamais dans l'adresse, qui part telle quelle (le
+`soid` de Zoho y voyage). Changer de mode quand le secret change de rôle (clé, mot de passe, secret de client) le fait
+ressaisir (`secret_a_ressaisir`). `jetonsOAuth.entetes(source)` est le point de passage UNIQUE des en-têtes
 d'authentification pour le résolveur, l'épreuve et l'essai (tout mode ; les autres délèguent à `enTetesAuthSource`).
 Le jeton se demande par le transport des connecteurs (adresse publique vérifiée, pas de redirection, lecture bornée),
 se garde EN MÉMOIRE par copie jusqu'à `expires_in` moins 30 s, sous une EMPREINTE de la configuration (un mot de passe
 changé ne réutilise pas l'ancien jeton), une seule demande en vol par source ; un 401 ou 403 de l'API l'oublie. Un
-jeton refusé n'envoie AUCUN appel au système du client. Un serveur MCP ne peut pas être `oauth_password` (route).
+jeton refusé n'envoie AUCUN appel au système du client. Un serveur MCP n'a aucun des deux modes OAuth (route).
 
 🔴 **Le canal est porté par le PARCOURS, pas par le bloc** (`workflow_runs.channel`). Un bloc « message
 rapide » dit l'INTENTION, pas le tuyau : WhatsApp et RCS savent tous deux le faire. Un bloc RCS réellement

@@ -2,7 +2,7 @@ import type { Pool } from 'pg';
 import { encryptSecret, decryptSecret } from '../crypto/secretbox';
 import { config } from '../config';
 import {
-  LabelSourceDejaPris, SourcePorteDesAppels,
+  estOAuth, LabelSourceDejaPris, MOTIF_PREFIXE_JETON, SourcePorteDesAppels,
   type AuthSource, type ConfigOAuth, type CreationSource, type KindSource, type PatchSource,
   type SourceAppel, type SourceStore, type SourceVue, type StatutSource,
 } from './sources';
@@ -43,16 +43,21 @@ interface LigneVue {
 }
 
 /**
- * La connexion OAuth relue en base, défensivement : un objet incomplet vaut `null`, et l'appel refusera faute de
- * connexion plutôt que d'envoyer un formulaire à moitié rempli.
+ * La connexion OAuth relue en base, défensivement, selon le mode : un objet incomplet vaut `null` (l'identifiant n'est
+ * exigé qu'en `oauth_password`), et l'appel refusera faute de connexion plutôt que d'envoyer un formulaire à moitié
+ * rempli ; un préfixe hors du motif est oublié, jamais posé dans l'en-tête.
  */
-export function lireOAuth(v: unknown): ConfigOAuth | null {
-  if (v === null || typeof v !== 'object' || Array.isArray(v)) return null;
+export function lireOAuth(v: unknown, authKind: AuthSource): ConfigOAuth | null {
+  if (!estOAuth(authKind) || v === null || typeof v !== 'object' || Array.isArray(v)) return null;
   const o = v as Record<string, unknown>;
   const texte = (x: unknown): string | null => (typeof x === 'string' ? x : null);
-  const tokenUrl = texte(o.tokenUrl); const clientId = texte(o.clientId); const username = texte(o.username);
-  if (!tokenUrl || !clientId || !username) return null;
-  return { tokenUrl, clientId, username, scope: texte(o.scope) ?? '' };
+  const tokenUrl = texte(o.tokenUrl); const clientId = texte(o.clientId); const username = texte(o.username) ?? '';
+  if (!tokenUrl || !clientId || (authKind === 'oauth_password' && !username)) return null;
+  const prefixe = texte(o.prefixe);
+  return {
+    tokenUrl, clientId, username, scope: texte(o.scope) ?? '',
+    ...(prefixe !== null && MOTIF_PREFIXE_JETON.test(prefixe) ? { prefixe } : {}),
+  };
 }
 
 function versVue(r: LigneVue): SourceVue {
@@ -64,7 +69,7 @@ function versVue(r: LigneVue): SourceVue {
     baseUrl: r.base_url,
     authKind: r.auth_kind as AuthSource,
     authHeaderName: r.auth_header_name,
-    oauth: r.auth_kind === 'oauth_password' ? lireOAuth(r.auth_oauth) : null,
+    oauth: lireOAuth(r.auth_oauth, r.auth_kind as AuthSource),
     aAuthentification: r.a_auth,
     secretPublie: r.secret_publie,
     status: r.status as StatutSource,
@@ -123,7 +128,7 @@ export class PgSourceStore implements SourceStore {
        )
        select ${COLS} from nouvelle s`,
       [tenantId, input.kind, input.label, input.baseUrl, input.authKind, input.authHeaderName ?? null, secret,
-        input.authKind === 'oauth_password' && input.oauth ? JSON.stringify(input.oauth) : null],
+        estOAuth(input.authKind) && input.oauth ? JSON.stringify(input.oauth) : null],
     ).catch(surLabelDejaPris(input.label));
     return versVue(res.rows[0]!);
   }
@@ -136,8 +141,8 @@ export class PgSourceStore implements SourceStore {
     if (patch.baseUrl !== undefined) push('base_url', patch.baseUrl);
     if (patch.authKind !== undefined) push('auth_kind', patch.authKind);
     if (patch.authHeaderName !== undefined) push('auth_header_name', patch.authHeaderName);
-    // La connexion OAuth suit le mode : quitter `oauth_password` l'efface, une connexion fournie la remplace entière.
-    if (patch.authKind !== undefined && patch.authKind !== 'oauth_password') push('auth_oauth', null);
+    // La connexion OAuth suit le mode : quitter les modes OAuth l'efface, une connexion fournie la remplace entière.
+    if (patch.authKind !== undefined && !estOAuth(patch.authKind)) push('auth_oauth', null);
     else if (patch.oauth !== undefined) push('auth_oauth', JSON.stringify(patch.oauth));
     if (patch.status !== undefined) push('status', patch.status);
     // Branches exclusives : deux `if` indépendants pousseraient deux fois `auth_secret_enc` dans le même
@@ -192,7 +197,7 @@ export class PgSourceStore implements SourceStore {
       baseUrl: r.base_url,
       authKind: r.auth_kind as AuthSource,
       authHeaderName: r.auth_header_name,
-      oauth: r.auth_kind === 'oauth_password' ? lireOAuth(r.auth_oauth) : null,
+      oauth: lireOAuth(r.auth_oauth, r.auth_kind as AuthSource),
       authSecret: r.auth_secret_enc ? decryptSecret(r.auth_secret_enc, config.ENCRYPTION_KEY) : null,
       status: r.status as StatutSource,
     };

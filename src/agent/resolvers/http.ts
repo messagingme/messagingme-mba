@@ -281,7 +281,7 @@ export function creerAppelConnecteur(deps: DepsResolveurHttp): (p: AppelConnecte
     if (!auth.ok) {
       // Le jeton n'a pas pu être obtenu : aucun appel ne part vers le système du client. La source est marquée, pour
       // que l'écran montre une connexion morte avant qu'un contact ne la découvre.
-      await deps.sources.marquerEpreuve(ctx.tenantId, source.id, false, auth.erreur === 'auth' ? 'connexion refusée (identifiant ou mot de passe)' : 'jeton indisponible').catch(() => {});
+      await deps.sources.marquerEpreuve(ctx.tenantId, source.id, false, auth.erreur === 'auth' ? 'connexion refusée (identifiants ou secret)' : 'jeton indisponible').catch(() => {});
       const cle = auth.erreur === 'auth' ? 'auth' : auth.erreur === 'interne' ? 'interne' : 'indispo';
       return { ok: false, contenu: { erreur: MESSAGES[cle] }, erreur: `jeton_${auth.erreur}` };
     }

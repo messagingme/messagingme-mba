@@ -1,7 +1,7 @@
 ---
 description: Connect your CRM or shop: declare the system, set up a call, try it, then give it to an AI agent or a scenario.
 slug: connect-an-api-connector
-traduit_de: 10e4de
+traduit_de: 0a14ae
 ---
 # Connect an API connector
 
@@ -13,10 +13,14 @@ piece of information or to send one.
 its authentication, then "Connect".
 
 - The address is HTTPS and public: your agents will never call anywhere outside it.
-- Authentication is a token (Bearer), a named header, a username and password (OAuth), or none. The secret is
-  encrypted on our side and is never shown again, not even to us: to change it, type the new one then "Replace".
+- Authentication is a token (Bearer), a named header, a username and password (OAuth), a client ID and secret
+  (OAuth), or none. The secret is encrypted on our side and is never shown again, not even to us: to change it, type
+  the new one then "Replace".
 - With "Username and password (OAuth)", also give the token address, the client_id and the username: Messaging Me
   requests the token and renews it on its own.
+- With "Client ID and secret (OAuth)" (Salesforce, Zoho CRM, Sellsy), give the token address and the client_id, then
+  paste the client secret. A parameter your system requires goes in the token address (Zoho:
+  ?soid=ZohoCRM.<id>); fill in "Word before the token" only if your system refuses Bearer (Zoho: Zoho-oauthtoken).
 - A system is shared by the whole workspace: its line says how many agents, calls and scenarios use it.
 
 **2. Test it, then activate it.** Expand the system, enter a path of your API, then "Test". The verdict shows with its

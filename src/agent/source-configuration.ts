@@ -1,5 +1,5 @@
 import { construireCible } from './http-cible';
-import type { AuthSource, ConfigOAuth, PatchSource, SourceVue } from './sources';
+import { estOAuth, type AuthSource, type ConfigOAuth, type PatchSource, type SourceVue } from './sources';
 
 /**
  * Configuration commune aux sources d'outils HTTP et MCP.
@@ -13,8 +13,9 @@ type MotifRefusConfigurationSource =
   | 'secret_requis'
   | 'entete_requis'
   | 'oauth_requis'
+  | 'oauth_client_requis'
   | 'oauth_adresse_refusee'
-  | 'oauth_mot_de_passe_requis';
+  | 'secret_a_ressaisir';
 
 interface RefusConfigurationSource {
   ok: false;
@@ -44,11 +45,21 @@ const ERREURS: Record<MotifRefusConfigurationSource, string> = {
   secret_requis: 'un secret est requis pour ce mode d’authentification',
   entete_requis: 'le nom de l’en-tête est requis',
   oauth_requis: 'l’adresse du jeton, le client_id et l’identifiant sont requis',
+  oauth_client_requis: 'l’adresse du jeton et le client_id sont requis',
   oauth_adresse_refusee: 'adresse du jeton refusée : elle doit être publique et en HTTPS',
-  // Changer de mode vers ou depuis OAuth réutiliserait le secret dans un autre rôle : un mot de passe qui partirait
-  // comme jeton Bearer, ou un jeton qui servirait de mot de passe.
-  oauth_mot_de_passe_requis: 'changer de mode vers ou depuis « identifiant et mot de passe » demande de saisir à nouveau le secret',
+  // Changer le rôle du secret le réutiliserait ailleurs : un mot de passe ou un secret de client qui partirait comme
+  // jeton Bearer, ou une clé qui servirait de mot de passe.
+  secret_a_ressaisir: 'ce changement de mode donne un autre rôle au secret (clé, mot de passe ou secret du client) : '
+    + 'saisissez-le à nouveau',
 };
+
+/** Le rôle du secret selon le mode : une clé (Bearer ou en-tête), un mot de passe, ou le secret d'un client OAuth. */
+function roleDuSecret(authKind: AuthSource): 'aucun' | 'cle' | 'mot_de_passe' | 'secret_client' {
+  if (authKind === 'none') return 'aucun';
+  if (authKind === 'oauth_password') return 'mot_de_passe';
+  if (authKind === 'oauth_client') return 'secret_client';
+  return 'cle';
+}
 
 function refuser(motif: MotifRefusConfigurationSource): RefusConfigurationSource {
   return { ok: false, motif, erreur: ERREURS[motif] };
@@ -80,11 +91,11 @@ function verifierAuthentification(
   // de l'en-tête, la configuration OAuth), ne s'attend pas.
   if (!aSecret && cleExigee) return refuser('secret_requis');
   if (authKind === 'header' && !authHeaderName) return refuser('entete_requis');
-  if (authKind === 'oauth_password') {
-    if (!oauth || !oauth.tokenUrl || !oauth.clientId || !oauth.username) return refuser('oauth_requis');
-    // La même garde que l'adresse de base : le jeton se demande depuis notre infrastructure, avec le mot de passe.
-    if (!verifierAdresseSource(oauth.tokenUrl).ok) return refuser('oauth_adresse_refusee');
-  }
+  if (authKind === 'oauth_password' && (!oauth || !oauth.tokenUrl || !oauth.clientId || !oauth.username)) return refuser('oauth_requis');
+  // Le client et son secret n'ont pas d'identifiant de compte : seuls l'adresse et le client_id sont exigés.
+  if (authKind === 'oauth_client' && (!oauth || !oauth.tokenUrl || !oauth.clientId)) return refuser('oauth_client_requis');
+  // La même garde que l'adresse de base : le jeton se demande depuis notre infrastructure, avec le secret.
+  if (estOAuth(authKind) && oauth && !verifierAdresseSource(oauth.tokenUrl).ok) return refuser('oauth_adresse_refusee');
   return null;
 }
 
@@ -127,10 +138,12 @@ export function preparerPatchSource(
   const authKind = patch.authKind ?? actuelle.authKind;
   const authHeaderName = patch.authHeaderName !== undefined ? patch.authHeaderName : actuelle.authHeaderName;
   const aSecret = patch.authSecret !== undefined ? Boolean(patch.authSecret) : actuelle.aAuthentification;
-  const versOuDepuisOAuth = authKind !== actuelle.authKind
-    && (authKind === 'oauth_password' || actuelle.authKind === 'oauth_password');
-  // Sans secret enregistré (un brouillon déclaré sans sa clé), aucun ne changerait de rôle : rien à ressaisir.
-  if (versOuDepuisOAuth && authKind !== 'none' && !patch.authSecret && actuelle.aAuthentification) return refuser('oauth_mot_de_passe_requis');
+  // Le rôle que le secret ENREGISTRÉ tenait : depuis `none`, il n'en tenait aucun, rien ne change de rôle.
+  const roleAvant = roleDuSecret(actuelle.authKind);
+  const changeDeRole = roleAvant !== 'aucun' && roleDuSecret(authKind) !== roleAvant;
+  // Sans secret enregistré (un brouillon déclaré sans sa clé), aucun ne changerait de rôle : rien à ressaisir. Entre
+  // Bearer et en-tête, le secret reste une clé : il suit.
+  if (changeDeRole && authKind !== 'none' && !patch.authSecret && actuelle.aAuthentification) return refuser('secret_a_ressaisir');
   const oauth = patch.oauth !== undefined ? patch.oauth : (authKind === actuelle.authKind ? actuelle.oauth : null);
   // 🔴 La clé n'est exigée que d'un système ACTIF, sur son statut effectif après écriture : un brouillon déclaré sans elle
   // se renomme ou se corrige, il ne s'active pas avant qu'elle soit collée.

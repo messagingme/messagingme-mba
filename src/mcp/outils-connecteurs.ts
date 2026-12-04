@@ -6,7 +6,7 @@ import {
   creerSystemeHttp, eprouverSystemeHttp, modifierSystemeHttp, supprimerSystemeHttp, systemesHttp, type AgentSourcesRouteDeps,
 } from '../http/agent-sources';
 import type { Issue } from '../lib/issue';
-import type { SourceVue } from '../agent/sources';
+import { MOTIF_PREFIXE_JETON, type SourceVue } from '../agent/sources';
 import { adresseEcran, LISTES } from './ecran';
 
 /**
@@ -40,34 +40,45 @@ const BASE_URL: ProprieteEntree = {
     + 'in the console only.',
 };
 const AUTH: ProprieteEntree = {
-  type: 'string', enum: ['none', 'bearer', 'header', 'oauth_password'],
+  type: 'string', enum: ['none', 'bearer', 'header', 'oauth_password', 'oauth_client'],
   description: 'How it authenticates: none; bearer (an Authorization: Bearer key); header (the key in the header named by '
-    + 'auth_header_name); oauth_password (a token asked with a username and a password).',
+    + 'auth_header_name); oauth_password (a token asked with a username and a password); oauth_client (a token asked '
+    + 'with a client_id and its client secret, the OAuth client credentials grant: Salesforce, Zoho CRM, Sellsy).',
 };
 const ENTETE: ProprieteEntree = {
   type: 'string', pattern: '^[A-Za-z0-9-]{1,64}$', description: 'For auth header: the header that carries the key (X-Api-Key).',
 };
-/** Les champs de la connexion OAuth qu'un outil accepte : jamais le mot de passe. */
-const CHAMPS_OAUTH = ['token_url', 'client_id', 'username', 'scope'] as const;
+/** Les champs de la connexion OAuth qu'un outil accepte : jamais le mot de passe ni le secret du client. */
+const CHAMPS_OAUTH = ['token_url', 'client_id', 'username', 'scope', 'prefix'] as const;
 const OAUTH: ProprieteEntree = {
   type: 'object',
-  description: 'For auth oauth_password: the connection, without its password (pasted on the console page, like a key). '
-    + 'Set once with the system: its token address changes in the console only.',
+  description: 'For auth oauth_password or oauth_client: the connection, without its password or client secret (pasted on '
+    + 'the console page, like a key). Set once with the system: its token address changes in the console only.',
   properties: {
-    token_url: { type: 'string', minLength: 1, maxLength: 500, description: 'The address that gives the token, public and in HTTPS.' },
+    token_url: {
+      type: 'string', minLength: 1, maxLength: 500,
+      description: 'The address that gives the token, public and in HTTPS, sent as written: a parameter the system asks '
+        + 'for goes in it (Zoho: ...?soid=ZohoCRM.<org id>).',
+    },
     client_id: { type: 'string', minLength: 1, maxLength: 200, description: 'The client_id.' },
-    username: { type: 'string', minLength: 1, maxLength: 200, description: 'The username.' },
-    scope: { type: 'string', maxLength: 200, description: 'The scope, when the system asks for one.' },
+    username: { type: 'string', maxLength: 200, description: 'The username: required for oauth_password, none for oauth_client.' },
+    scope: { type: 'string', maxLength: 200, description: 'The scope, when the system asks for one (Zoho does, Salesforce refuses one).' },
+    prefix: {
+      type: 'string', pattern: MOTIF_PREFIXE_JETON.source, maxLength: 40,
+      description: 'The word before the token in the Authorization header, when the system wants another than Bearer '
+        + '(Zoho: Zoho-oauthtoken). Absent: Bearer.',
+    },
   },
-  required: ['token_url', 'client_id', 'username'],
+  required: ['token_url', 'client_id'],
   additionalProperties: false,
 };
 
 const page = (): string => adresseEcran(LISTES.connecteurs);
 
 /** Une clé proposée à Claude : refusée, avec ce qu'il faut faire à la place. */
-const PHRASE_CLE = 'une clé, un jeton ou un mot de passe ne passe jamais par Claude : la personne le colle sur la page '
-  + 'Connecteurs API de la console (le système déplié, « Nouveau jeton » ou « Nouveau mot de passe », puis « Remplacer »)';
+const PHRASE_CLE = 'une clé, un jeton, un mot de passe ou un secret de client ne passe jamais par Claude : la personne le '
+  + 'colle sur la page Connecteurs API de la console (le système déplié, « Nouveau jeton », « Nouveau mot de passe » ou '
+  + '« Nouveau secret client », puis « Remplacer »)';
 const phraseCle = (inconnues: readonly string[]): string | undefined =>
   (inconnues.some((k) => /secret|key|cle|token|jeton|password|mot_de_passe/i.test(k)) ? PHRASE_CLE : undefined);
 
@@ -84,6 +95,7 @@ function oauthDeLaRoute(o: unknown): unknown {
   }
   return Object.fromEntries([
     ['tokenUrl', c.get('token_url')], ['clientId', c.get('client_id')], ['username', c.get('username')], ['scope', c.get('scope')],
+    ['prefixe', c.get('prefix')],
   ].filter(([, v]) => v !== undefined));
 }
 
@@ -113,7 +125,9 @@ function ouRefus<T>(r: Issue<T>): T {
 /** Ce que Claude dit de la clé d'un système : rien à coller, ou la page et le geste exact de la personne. */
 function cleDe(s: SourceVue): { a_coller: false } | { a_coller: true; page: string; consigne: string } {
   if (s.authKind === 'none' || s.aAuthentification) return { a_coller: false };
-  const champ = s.authKind === 'oauth_password' ? '« Nouveau mot de passe »' : s.authKind === 'bearer' ? '« Nouveau jeton »' : '« Nouveau secret pour l’en-tête »';
+  const champ = s.authKind === 'oauth_password' ? '« Nouveau mot de passe »'
+    : s.authKind === 'oauth_client' ? '« Nouveau secret client »'
+      : s.authKind === 'bearer' ? '« Nouveau jeton »' : '« Nouveau secret pour l’en-tête »';
   return {
     a_coller: true, page: page(),
     consigne: `Écris ce lien EN ENTIER à la personne, seul sur sa ligne : ${page()} . Sur la page Connecteurs API, elle clique le `

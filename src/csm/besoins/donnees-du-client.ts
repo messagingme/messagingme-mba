@@ -152,7 +152,8 @@ const OUTIL_MAISON: Niveau = {
   },
   limites: [
     'Il faut quelqu’un qui modifie le code de l’outil et l’héberge, si ses routes n’existent pas encore.',
-    'Une API qui n’accepte ni jeton, ni en-tête, ni identifiant et mot de passe ne se branche pas en direct : une '
+    'Une API qui n’accepte ni jeton, ni en-tête, ni OAuth (identifiant et mot de passe, ou client et secret) ne se '
+      + 'branche pas en direct : une '
       + 'passerelle qui répond, ou une route de plus.',
     'Notre connecteur attend dix secondes au plus.',
     'Chaque échange de l’agent consomme du crédit IA.',

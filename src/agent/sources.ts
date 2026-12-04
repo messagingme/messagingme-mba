@@ -11,20 +11,41 @@
  */
 
 export type KindSource = 'http' | 'mcp';
-export type AuthSource = 'none' | 'bearer' | 'header' | 'oauth_password';
+/**
+ * Deux modes OAuth, dont le jeton se demande (`src/agent/jeton-oauth.ts`) : `oauth_password`, par un identifiant et un
+ * mot de passe (`grant_type=password`, Keycloak et ses pareils) ; `oauth_client`, par un client et son secret
+ * (`grant_type=client_credentials` : Salesforce, Zoho CRM, Sellsy).
+ */
+export type AuthSource = 'none' | 'bearer' | 'header' | 'oauth_password' | 'oauth_client';
+
+/** Les modes dont le jeton se demande, et qui portent donc une `ConfigOAuth`. */
+export const estOAuth = (authKind: AuthSource): authKind is 'oauth_password' | 'oauth_client' =>
+  authKind === 'oauth_password' || authKind === 'oauth_client';
 
 /**
- * Ce qui n'est PAS secret dans une connexion OAuth par identifiant et mot de passe (`grant_type=password`, Keycloak
- * et ses pareils) : lisible à l'écran. Le mot de passe est le secret de la source, chiffré comme les autres
- * (`auth_secret_enc`). Le jeton obtenu n'est jamais stocké : `src/agent/jeton-oauth.ts` le garde en mémoire.
+ * Le mot posé devant le jeton dans l'en-tête Authorization : un mot seul, jamais une espace ni un retour à la ligne, qui
+ * fabriqueraient un second en-tête. Absent, c'est `Bearer`, la norme ; Zoho exige `Zoho-oauthtoken`.
+ */
+export const MOTIF_PREFIXE_JETON = /^[A-Za-z][A-Za-z0-9._-]{0,39}$/;
+
+/**
+ * Ce qui n'est PAS secret dans une connexion OAuth : lisible à l'écran. Le secret (le mot de passe, ou le secret du
+ * client) est celui de la source, chiffré comme les autres (`auth_secret_enc`). Le jeton obtenu n'est jamais stocké :
+ * `src/agent/jeton-oauth.ts` le garde en mémoire.
  */
 export interface ConfigOAuth {
-  /** L'adresse où demander le jeton, publique et en HTTPS, vérifiée comme l'adresse de base. */
+  /**
+   * L'adresse où demander le jeton, publique et en HTTPS, vérifiée comme l'adresse de base. Elle part telle quelle, ses
+   * paramètres compris : le `soid` de Zoho y voyage (`…/oauth/v2/token?soid=ZohoCRM.<id>`).
+   */
   tokenUrl: string;
   clientId: string;
+  /** L'identifiant du compte, exigé en `oauth_password` ; vide en `oauth_client`, qui n'en a pas. */
   username: string;
-  /** Vide = aucun `scope` envoyé. */
+  /** Vide = aucun `scope` envoyé (Salesforce les refuse ; Zoho en exige un). */
   scope: string;
+  /** Le mot devant le jeton (`MOTIF_PREFIXE_JETON`). Absent = `Bearer`. */
+  prefixe?: string;
 }
 export type StatutSource = 'draft' | 'active' | 'disabled';
 
@@ -37,7 +58,7 @@ export interface SourceVue {
   baseUrl: string;
   authKind: AuthSource;
   authHeaderName: string | null;
-  /** La connexion OAuth, sans le mot de passe. `null` hors du mode `oauth_password`. */
+  /** La connexion OAuth, sans son secret. `null` hors des modes OAuth (`estOAuth`). */
   oauth: ConfigOAuth | null;
   /** Le secret existe-t-il. Sa valeur ne sort jamais du serveur. */
   aAuthentification: boolean;
@@ -70,7 +91,7 @@ export interface SourceAppel {
   baseUrl: string;
   authKind: AuthSource;
   authHeaderName: string | null;
-  /** Pour `oauth_password` : `authSecret` est alors le mot de passe. */
+  /** Pour un mode OAuth : `authSecret` est alors le mot de passe (`oauth_password`) ou le secret du client (`oauth_client`). */
   oauth: ConfigOAuth | null;
   authSecret: string | null;
   status: StatutSource;
@@ -91,7 +112,7 @@ export interface PatchSource {
   baseUrl?: string;
   authKind?: AuthSource;
   authHeaderName?: string | null;
-  /** Absent = inchangé. Remplacée entière : ses quatre morceaux vont ensemble. */
+  /** Absent = inchangé. Remplacée entière : ses morceaux vont ensemble. */
   oauth?: ConfigOAuth;
   /** Absent = inchangé. Un secret qu'on ne renvoie pas ne doit pas s'effacer parce qu'on a renommé la source. */
   authSecret?: string;

@@ -145,6 +145,7 @@ const MOT_DU_MODE = {
   bearer: 'le mode « Jeton (Bearer) »',
   header: 'le mode « En-tête nommé »',
   oauth_password: 'le mode « Identifiant et mot de passe (OAuth) »',
+  oauth_client: 'le mode « Client et secret (OAuth) »',
   aucun: 'aucun de nos modes',
 } as const satisfies Record<ModeApi, string>;
 

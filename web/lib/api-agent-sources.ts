@@ -12,17 +12,21 @@ import { request } from './http';
  * porter sa propre adresse, et c'est voulu.
  */
 
-export type AuthSource = 'none' | 'bearer' | 'header' | 'oauth_password';
+export type AuthSource = 'none' | 'bearer' | 'header' | 'oauth_password' | 'oauth_client';
 
 /**
- * Une connexion par identifiant et mot de passe (OAuth, `grant_type=password`) : ce qui n'est pas secret. Le mot de
- * passe est le secret de la source, jamais renvoyé ; le serveur demande le jeton et le renouvelle seul.
+ * Une connexion OAuth, par identifiant et mot de passe (`oauth_password`, `grant_type=password`) ou par client et secret
+ * (`oauth_client`, `grant_type=client_credentials`) : ce qui n'est pas secret. Le mot de passe ou le secret du client est
+ * le secret de la source, jamais renvoyé ; le serveur demande le jeton et le renouvelle seul.
  */
 export interface ConfigOAuth {
   tokenUrl: string;
   clientId: string;
+  /** Exigé par le mot de passe ; vide pour le client et son secret. */
   username: string;
   scope: string;
+  /** Le mot devant le jeton dans l'en-tête, quand le système veut un autre que `Bearer` (Zoho : `Zoho-oauthtoken`). */
+  prefixe?: string;
 }
 export type StatutSource = 'draft' | 'active' | 'disabled';
 
@@ -33,7 +37,7 @@ export interface SourceAgent {
   baseUrl: string;
   authKind: AuthSource;
   authHeaderName: string | null;
-  /** `null` hors du mode `oauth_password`. */
+  /** `null` hors des deux modes OAuth. */
   oauth: ConfigOAuth | null;
   aAuthentification: boolean;
   status: StatutSource;

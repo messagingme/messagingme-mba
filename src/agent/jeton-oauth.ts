@@ -1,24 +1,28 @@
 import { createHash } from 'node:crypto';
 import { enTetesAuthSource } from './http-cible';
-import type { SourceAppel } from './sources';
+import { estOAuth, type SourceAppel } from './sources';
 import { transportConnecteurHttp, type TransportConnecteurHttp } from './transport-connecteur-http';
 
 /**
- * LES EN-TÊTES D'AUTHENTIFICATION D'UNE SOURCE, jeton OAuth compris (plan 2026-11-25, essai Everial).
+ * LES EN-TÊTES D'AUTHENTIFICATION D'UNE SOURCE, jeton OAuth compris (plan 2026-11-25, essai Everial ; plan
+ * 2026-12-04, le client et son secret).
  *
- * Une source `oauth_password` ne porte pas de jeton : elle porte un identifiant et un mot de passe, et le jeton se
- * demande au serveur d'autorisation du client (`grant_type=password`), puis expire. Ce module le demande, le garde EN
- * MÉMOIRE jusqu'à son échéance (moins une marge), et le pose en `Authorization: Bearer`. Les autres modes passent par
- * `enTetesAuthSource`, inchangé : un seul point d'entrée pour le résolveur et l'épreuve de source.
+ * Une source OAuth ne porte pas de jeton : elle porte de quoi le demander au serveur d'autorisation du client, puis il
+ * expire. En `oauth_password`, un identifiant et un mot de passe (`grant_type=password`) ; en `oauth_client`, un client
+ * et son secret (`grant_type=client_credentials` : Salesforce, Zoho CRM, Sellsy). Ce module le demande, le garde EN
+ * MÉMOIRE jusqu'à son échéance (moins une marge), et le pose dans `Authorization`, derrière `Bearer` ou le préfixe de la
+ * connexion (`Zoho-oauthtoken`). Les autres modes passent par `enTetesAuthSource`, inchangé : un seul point d'entrée
+ * pour le résolveur et l'épreuve de source.
  *
- * 🔴 Le jeton et le mot de passe ne sortent jamais d'ici : ni journal, ni erreur, ni base. Une erreur ne dit que sa
- * catégorie (`auth`, `indispo`, `interne`, `illisible`), que l'appelant traduit en message sûr.
+ * 🔴 Le jeton et le secret (mot de passe ou secret du client) ne sortent jamais d'ici : ni journal, ni erreur, ni base.
+ * Une erreur ne dit que sa catégorie (`auth`, `indispo`, `interne`, `illisible`), que l'appelant traduit en message sûr.
  * 🔴 La demande passe par le transport des connecteurs : adresse publique vérifiée à la résolution ET à la connexion,
- * redirection refusée, lecture bornée. Le mot de passe ne part donc jamais vers l'intérieur du réseau.
+ * redirection refusée, lecture bornée. Le secret ne part donc jamais vers l'intérieur du réseau. Il part dans le CORPS
+ * (RFC 6749, 4.3.2 et 4.4.2), jamais dans l'adresse : celle-ci ne porte que ce que la personne y a écrit (le `soid` de Zoho).
  *
  * Le cache est par copie de l'API (pas en base) : au pire, chaque copie demande son propre jeton. Il est rangé par
- * source et invalidé par l'EMPREINTE de la configuration (adresse, client, identifiant, scope, mot de passe) : un mot de
- * passe changé à l'écran ne réutilise pas le jeton de l'ancien.
+ * source et invalidé par l'EMPREINTE de la configuration (mode, adresse, client, identifiant, scope, secret) : un secret
+ * changé à l'écran ne réutilise pas le jeton de l'ancien.
  */
 
 export type RefusJeton = 'auth' | 'indispo' | 'interne' | 'illisible';
@@ -58,8 +62,21 @@ export interface DepsJetons {
 function empreinte(source: SourceAppel): string {
   const o = source.oauth;
   return createHash('sha256')
-    .update(JSON.stringify([o?.tokenUrl, o?.clientId, o?.username, o?.scope, source.authSecret]))
+    .update(JSON.stringify([source.authKind, o?.tokenUrl, o?.clientId, o?.username, o?.scope, source.authSecret]))
     .digest('hex');
+}
+
+/**
+ * Le formulaire de la demande, selon le mode. Le client et son secret ne portent ni identifiant ni mot de passe, et le
+ * mot de passe ne porte pas de secret de client : chaque mode n'envoie que ce que sa norme prévoit.
+ */
+function formulaireDeLaDemande(source: SourceAppel): URLSearchParams {
+  const o = source.oauth!;
+  const formulaire = source.authKind === 'oauth_client'
+    ? new URLSearchParams({ grant_type: 'client_credentials', client_id: o.clientId, client_secret: source.authSecret ?? '' })
+    : new URLSearchParams({ grant_type: 'password', client_id: o.clientId, username: o.username, password: source.authSecret ?? '' });
+  if (o.scope !== '') formulaire.set('scope', o.scope);
+  return formulaire;
 }
 
 export function creerFournisseurJetons(deps: DepsJetons = {}): FournisseurJetons {
@@ -70,26 +87,19 @@ export function creerFournisseurJetons(deps: DepsJetons = {}): FournisseurJetons
   const enVol = new Map<string, { empreinte: string; promesse: Promise<{ ok: true; jeton: string } | { ok: false; erreur: RefusJeton }> }>();
 
   async function demander(source: SourceAppel, cle: string): Promise<{ ok: true; jeton: string } | { ok: false; erreur: RefusJeton }> {
-    const o = source.oauth!;
-    const formulaire = new URLSearchParams({
-      grant_type: 'password',
-      client_id: o.clientId,
-      username: o.username,
-      password: source.authSecret ?? '',
-    });
-    if (o.scope !== '') formulaire.set('scope', o.scope);
     const r = await transport.executer({
-      url: o.tokenUrl,
+      url: source.oauth!.tokenUrl,
       methode: 'POST',
       entetes: { accept: 'application/json', 'content-type': 'application/x-www-form-urlencoded' },
-      corps: formulaire.toString(),
+      corps: formulaireDeLaDemande(source).toString(),
       signal: AbortSignal.timeout(DELAI_JETON_MS),
       lecture: { nature: 'texte', maxOctets: MAX_OCTETS_JETON },
     });
     if (r.nature === 'adresse_refusee') return { ok: false, erreur: 'interne' };
     if (r.nature !== 'reponse') return { ok: false, erreur: r.nature === 'corps_trop_gros' || r.nature === 'corps_interrompu' ? 'illisible' : 'indispo' };
     // Keycloak rend 401 sur un mauvais mot de passe et 400 (`invalid_grant`, `unauthorized_client`) sur un compte ou un
-    // client refusé : dans les deux cas, ce sont les identifiants du connecteur qui sont en cause.
+    // client refusé, Salesforce et Zoho 400 (`invalid_client`) sur un secret faux : dans tous les cas, ce sont les
+    // identifiants du connecteur qui sont en cause.
     if (r.httpStatus === 400 || r.httpStatus === 401 || r.httpStatus === 403) {
       if (refus.size >= MAX_JETONS) refus.clear();
       refus.set(cle, { empreinte: empreinte(source), jusqua: maintenant() + PAUSE_APRES_REFUS_MS });
@@ -98,7 +108,14 @@ export function creerFournisseurJetons(deps: DepsJetons = {}): FournisseurJetons
     if (r.httpStatus < 200 || r.httpStatus >= 300) return { ok: false, erreur: 'indispo' };
     let corps: unknown;
     try { corps = JSON.parse(r.texte ?? ''); } catch { return { ok: false, erreur: 'illisible' }; }
-    const c = (corps ?? {}) as { access_token?: unknown; expires_in?: unknown };
+    const c = (corps ?? {}) as { access_token?: unknown; expires_in?: unknown; error?: unknown };
+    // Zoho répond 200 avec `{"error":"invalid_client"}` sur un secret faux : c'est un refus des identifiants, pas une
+    // réponse illisible, et il prend la même pause, sinon chaque appel d'un agent redemanderait un jeton refusé.
+    if (typeof c.error === 'string' && c.access_token === undefined) {
+      if (refus.size >= MAX_JETONS) refus.clear();
+      refus.set(cle, { empreinte: empreinte(source), jusqua: maintenant() + PAUSE_APRES_REFUS_MS });
+      return { ok: false, erreur: 'auth' };
+    }
     // Le jeton part dans un en-tête : un retour à la ligne y fabriquerait un second en-tête.
     if (typeof c.access_token !== 'string' || c.access_token === '' || /[^\x21-\x7e]/.test(c.access_token)) {
       return { ok: false, erreur: 'illisible' };
@@ -113,7 +130,7 @@ export function creerFournisseurJetons(deps: DepsJetons = {}): FournisseurJetons
 
   return {
     async entetes(source) {
-      if (source.authKind !== 'oauth_password') return { ok: true, entetes: enTetesAuthSource(source) };
+      if (!estOAuth(source.authKind)) return { ok: true, entetes: enTetesAuthSource(source) };
       if (!source.oauth || !source.authSecret) return { ok: false, erreur: 'auth' };
       const cle = source.id;
       const e = empreinte(source);
@@ -136,7 +153,8 @@ export function creerFournisseurJetons(deps: DepsJetons = {}): FournisseurJetons
         if (!r.ok) return r;
         jeton = r.jeton;
       }
-      return { ok: true, entetes: { accept: 'application/json', authorization: `Bearer ${jeton}` } };
+      // Le préfixe a été relu en base contre son motif (`lireOAuth`) : un mot seul, jamais une espace ni un retour à la ligne.
+      return { ok: true, entetes: { accept: 'application/json', authorization: `${source.oauth.prefixe ?? 'Bearer'} ${jeton}` } };
     },
     oublier(sourceId) {
       caches.delete(sourceId);

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { creerFournisseurJetons, MARGE_JETON_MS, PAUSE_APRES_REFUS_MS } from '../src/agent/jeton-oauth';
+import { creerFournisseurJetons, DUREE_JETON_DEFAUT_MS, MARGE_JETON_MS, PAUSE_APRES_REFUS_MS } from '../src/agent/jeton-oauth';
 import type { SourceAppel } from '../src/agent/sources';
 import type { AppelTransportConnecteur, ResultatTransportConnecteur, TransportConnecteurHttp } from '../src/agent/transport-connecteur-http';
 import { preparerCreationSource, preparerPatchSource } from '../src/agent/source-configuration';
@@ -122,6 +122,103 @@ describe('le jeton OAuth d’un connecteur', () => {
   });
 });
 
+describe('la connexion OAuth relue en base (lireOAuth)', async () => {
+  const { lireOAuth } = await import('../src/agent/sources.pg');
+  const brute = { tokenUrl: 'https://auth.exemple.com/token', clientId: 'api', username: '', scope: '' };
+
+  it('le client et son secret se relisent sans identifiant ; le mot de passe, jamais sans', () => {
+    expect(lireOAuth(brute, 'oauth_client')).toEqual(brute);
+    expect(lireOAuth(brute, 'oauth_password')).toBeNull();
+    expect(lireOAuth({ ...brute, username: 'demo' }, 'oauth_password')).toEqual({ ...brute, username: 'demo' });
+    expect(lireOAuth(brute, 'bearer')).toBeNull();
+  });
+
+  it('🔴 un préfixe relu hors de son motif est oublié, jamais posé dans l’en-tête (un second en-tête s’y glisserait)', () => {
+    expect(lireOAuth({ ...brute, prefixe: 'Zoho-oauthtoken' }, 'oauth_client')).toEqual({ ...brute, prefixe: 'Zoho-oauthtoken' });
+    for (const prefixe of ['Bearer\r\nX-Evil: 1', 'Zoho oauthtoken', '', 42]) {
+      expect(lireOAuth({ ...brute, prefixe }, 'oauth_client'), JSON.stringify(prefixe)).toEqual(brute);
+    }
+  });
+});
+
+/** Le client et son secret (plan 2026-12-04) : Salesforce, Zoho CRM, Sellsy. */
+describe('le jeton d’un connecteur par client et secret', () => {
+  const client = (o: Partial<SourceAppel> = {}): SourceAppel => source({
+    authKind: 'oauth_client',
+    oauth: { tokenUrl: 'https://accounts.zoho.eu/oauth/v2/token?soid=ZohoCRM.600123', clientId: '1000.ABC', username: '', scope: '' },
+    authSecret: 'secret-du-client',
+    ...o,
+  });
+
+  it('le demande par grant_type=client_credentials, le secret dans le corps, sans identifiant ni mot de passe', async () => {
+    const t = transport([jeton('abc', 3600)]);
+    const r = await creerFournisseurJetons({ transport: t }).entetes(client());
+    expect(r).toEqual({ ok: true, entetes: { accept: 'application/json', authorization: 'Bearer abc' } });
+    const a = t.appels[0]!;
+    expect(a.methode).toBe('POST');
+    expect(a.entetes['content-type']).toBe('application/x-www-form-urlencoded');
+    expect(Object.fromEntries(new URLSearchParams(String(a.corps ?? ''))))
+      .toEqual({ grant_type: 'client_credentials', client_id: '1000.ABC', client_secret: 'secret-du-client' });
+  });
+
+  it('🔴 l’adresse part telle que la personne l’a écrite (le soid de Zoho), et le secret n’y entre jamais', async () => {
+    const t = transport([jeton('abc', 3600)]);
+    await creerFournisseurJetons({ transport: t }).entetes(client());
+    expect(t.appels[0]!.url).toBe('https://accounts.zoho.eu/oauth/v2/token?soid=ZohoCRM.600123');
+    expect(t.appels[0]!.url).not.toContain('secret-du-client');
+  });
+
+  it('envoie le scope quand il y en a un (Zoho en exige un)', async () => {
+    const t = transport([jeton('abc', 3600)]);
+    const oauth = { tokenUrl: 'https://accounts.zoho.eu/oauth/v2/token', clientId: 'c', username: '', scope: 'ZohoCRM.modules.contacts.READ' };
+    await creerFournisseurJetons({ transport: t }).entetes(client({ oauth }));
+    expect(new URLSearchParams(String(t.appels[0]!.corps ?? '')).get('scope')).toBe('ZohoCRM.modules.contacts.READ');
+  });
+
+  it('pose le jeton derrière le préfixe de la connexion (Zoho-oauthtoken), Bearer sinon', async () => {
+    const t = transport([jeton('abc', 3600)]);
+    const oauth = { tokenUrl: 'https://accounts.zoho.eu/oauth/v2/token', clientId: 'c', username: '', scope: 's', prefixe: 'Zoho-oauthtoken' };
+    expect(await creerFournisseurJetons({ transport: t }).entetes(client({ oauth })))
+      .toEqual({ ok: true, entetes: { accept: 'application/json', authorization: 'Zoho-oauthtoken abc' } });
+  });
+
+  it('🔴 passer d’un mode OAuth à l’autre ne réutilise pas le jeton de l’autre (l’empreinte porte le mode)', async () => {
+    const t = transport([jeton('j1', 3600), jeton('j2', 3600)]);
+    const f = creerFournisseurJetons({ transport: t });
+    const oauth = { tokenUrl: 'https://auth.exemple.com/token', clientId: 'api', username: 'demo', scope: '' };
+    await f.entetes(source({ oauth, authSecret: 'meme-secret' }));
+    expect(await f.entetes(client({ oauth, authSecret: 'meme-secret' }))).toMatchObject({ ok: true, entetes: { authorization: 'Bearer j2' } });
+    expect(new URLSearchParams(String(t.appels[1]!.corps ?? '')).get('grant_type')).toBe('client_credentials');
+  });
+
+  it('un secret de client refusé (400 invalid_client) n’est pas redemandé pendant la pause, et ne fuit pas', async () => {
+    const t = transport([{ nature: 'reponse', httpStatus: 400, texte: '{"error":"invalid_client"}', dureeMs: 0 }]);
+    const f = creerFournisseurJetons({ transport: t });
+    const r = await f.entetes(client());
+    expect(r).toEqual({ ok: false, erreur: 'auth' });
+    expect(JSON.stringify(r)).not.toContain('secret-du-client');
+    expect(await f.entetes(client())).toEqual({ ok: false, erreur: 'auth' });
+    expect(t.appels).toHaveLength(1);
+  });
+
+  it('🔴 un refus rendu en 200 (Zoho : {"error":"invalid_client"}) est un refus, avec sa pause : pas une demande par appel', async () => {
+    const t = transport([{ nature: 'reponse', httpStatus: 200, texte: '{"error":"invalid_client"}', dureeMs: 0 }]);
+    const f = creerFournisseurJetons({ transport: t });
+    expect(await f.entetes(client())).toEqual({ ok: false, erreur: 'auth' });
+    expect(await f.entetes(client())).toEqual({ ok: false, erreur: 'auth' });
+    expect(t.appels).toHaveLength(1);
+  });
+
+  it('sans durée annoncée (Salesforce), garde le jeton la durée par défaut', async () => {
+    let maintenant = 1_000_000;
+    const t = transport([jeton('j1'), jeton('j2')]);
+    const f = creerFournisseurJetons({ transport: t, maintenant: () => maintenant });
+    expect(await f.entetes(client())).toMatchObject({ ok: true, entetes: { authorization: 'Bearer j1' } });
+    maintenant += DUREE_JETON_DEFAUT_MS;
+    expect(await f.entetes(client())).toMatchObject({ ok: true, entetes: { authorization: 'Bearer j2' } });
+  });
+});
+
 describe('la configuration d’une source OAuth', () => {
   const oauth = { tokenUrl: 'https://auth.exemple.com/token', clientId: 'api', username: 'demo', scope: '' };
 
@@ -137,13 +234,40 @@ describe('la configuration d’une source OAuth', () => {
 
   it('passer vers ou depuis OAuth exige de ressaisir le secret (un mot de passe ne part jamais comme jeton)', () => {
     const bearer = { baseUrl: 'https://api.exemple.com', authKind: 'bearer' as const, authHeaderName: null, aAuthentification: true, oauth: null, status: 'active' as const };
-    expect(preparerPatchSource(bearer, { authKind: 'oauth_password', oauth })).toMatchObject({ ok: false, motif: 'oauth_mot_de_passe_requis' });
+    expect(preparerPatchSource(bearer, { authKind: 'oauth_password', oauth })).toMatchObject({ ok: false, motif: 'secret_a_ressaisir' });
     expect(preparerPatchSource(bearer, { authKind: 'oauth_password', oauth, authSecret: 'x' }).ok).toBe(true);
     const enOAuth = { ...bearer, authKind: 'oauth_password' as const, oauth };
-    expect(preparerPatchSource(enOAuth, { authKind: 'bearer' })).toMatchObject({ ok: false, motif: 'oauth_mot_de_passe_requis' });
+    expect(preparerPatchSource(enOAuth, { authKind: 'bearer' })).toMatchObject({ ok: false, motif: 'secret_a_ressaisir' });
     expect(preparerPatchSource(enOAuth, { authKind: 'none' }).ok).toBe(true);
     // Rester en OAuth sans rien ressaisir garde la connexion existante.
     expect(preparerPatchSource(enOAuth, { label: 'x' } as never).ok).toBe(true);
+  });
+
+  it('le client et son secret : l’adresse du jeton et le client_id exigés, aucun identifiant', () => {
+    const client = { tokenUrl: 'https://login.sellsy.com/oauth2/access-tokens', clientId: 'c', username: '', scope: '' };
+    expect(preparerCreationSource({ baseUrl: 'https://api.sellsy.com/v2', authKind: 'oauth_client', oauth: client, authSecret: 'x' }).ok).toBe(true);
+    expect(preparerCreationSource({ baseUrl: 'https://api.sellsy.com/v2', authKind: 'oauth_client', authSecret: 'x' }))
+      .toMatchObject({ ok: false, motif: 'oauth_client_requis' });
+    expect(preparerCreationSource({ baseUrl: 'https://api.sellsy.com/v2', authKind: 'oauth_client', oauth: { ...client, clientId: '' }, authSecret: 'x' }))
+      .toMatchObject({ ok: false, motif: 'oauth_client_requis' });
+    // Le mot de passe, lui, garde son identifiant exigé.
+    expect(preparerCreationSource({ baseUrl: 'https://api.exemple.com', authKind: 'oauth_password', oauth: client, authSecret: 'x' }))
+      .toMatchObject({ ok: false, motif: 'oauth_requis' });
+    expect(preparerCreationSource({ baseUrl: 'https://api.sellsy.com/v2', authKind: 'oauth_client', oauth: { ...client, tokenUrl: 'https://10.0.0.1/token' }, authSecret: 'x' }))
+      .toMatchObject({ ok: false, motif: 'oauth_adresse_refusee' });
+  });
+
+  it('🔴 le secret change de rôle entre le mot de passe et le secret du client : il se ressaisit ; entre Bearer et en-tête, il suit', () => {
+    const client = { tokenUrl: 'https://login.sellsy.com/oauth2/access-tokens', clientId: 'c', username: '', scope: '' };
+    const base = { baseUrl: 'https://api.exemple.com', authHeaderName: null, aAuthentification: true, status: 'active' as const };
+    const enMotDePasse = { ...base, authKind: 'oauth_password' as const, oauth };
+    expect(preparerPatchSource(enMotDePasse, { authKind: 'oauth_client', oauth: client })).toMatchObject({ ok: false, motif: 'secret_a_ressaisir' });
+    expect(preparerPatchSource(enMotDePasse, { authKind: 'oauth_client', oauth: client, authSecret: 'x' }).ok).toBe(true);
+    const enClient = { ...base, authKind: 'oauth_client' as const, oauth: client };
+    expect(preparerPatchSource(enClient, { authKind: 'bearer' })).toMatchObject({ ok: false, motif: 'secret_a_ressaisir' });
+    expect(preparerPatchSource(enClient, { label: 'x' } as never).ok).toBe(true);
+    const enBearer = { ...base, authKind: 'bearer' as const, oauth: null };
+    expect(preparerPatchSource(enBearer, { authKind: 'header', authHeaderName: 'X-Api-Key' }).ok).toBe(true);
   });
 });
 

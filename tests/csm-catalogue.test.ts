@@ -303,8 +303,7 @@ describe('la table des outils du client', () => {
     for (const o of OUTILS_DU_CLIENT.filter((x) => x.famille === 'crm')) expect(o.api, o.id).toBeDefined();
   });
 
-  it('🔴 un outil qu’aucun de nos modes n’appelle a sa passerelle qui répond', () => {
-    expect(OUTILS_DU_CLIENT.some((o) => o.api?.mode === 'aucun')).toBe(true);
+  it('🔴 un outil qu’aucun de nos modes n’appelle, ou un outil maison, a une passerelle qui répond à sa place', () => {
     expect(PASSERELLES.some((p) => p.repondre !== undefined)).toBe(true);
   });
 

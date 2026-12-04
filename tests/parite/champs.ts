@@ -94,6 +94,7 @@ const CONFIRMATION_DU_OUI = '🔴 la confirmation explicite de la console : depu
 /** Les noms d'un système connecté dans ses outils (B10, livraison 4a), en snake_case comme les autres arguments. */
 const NOMS_SYSTEME = {
   baseUrl: 'base_url', authKind: 'auth', authHeaderName: 'auth_header_name', 'oauth.tokenUrl': 'oauth.token_url', 'oauth.clientId': 'oauth.client_id',
+  'oauth.prefixe': 'oauth.prefix',
 };
 const CLE_ABSENTE = '🔴 la clé ne passe jamais par Claude : la personne la colle sur la page Connecteurs API, puis active le système (0331)';
 /** Le mode d'authentification d'un serveur MCP déclaré depuis Claude (B10, livraison 4c). */

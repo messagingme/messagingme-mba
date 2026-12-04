@@ -134,6 +134,30 @@ describe('les systèmes connectés des agents depuis Claude (CSM, B10, livraison
     expect(libre.cle).toEqual({ a_coller: false });
   });
 
+  it('create_connector_system : le client et son secret, sans identifiant, préfixe compris ; « Nouveau secret client » à coller', async () => {
+    const { deps, sources } = monter();
+    const r = await outil('create_connector_system').executer(deps, T, {
+      label: 'Zoho CRM', base_url: 'https://www.zohoapis.eu/crm/v8', auth: 'oauth_client',
+      oauth: { token_url: 'https://accounts.zoho.eu/oauth/v2/token?soid=ZohoCRM.600123', client_id: '1000.ABC', scope: 'ZohoCRM.modules.contacts.READ', prefix: 'Zoho-oauthtoken' },
+    }, MOI) as { cle: { a_coller: boolean; consigne: string } };
+    expect(sources.creations[0]).toMatchObject({
+      authKind: 'oauth_client',
+      oauth: { tokenUrl: 'https://accounts.zoho.eu/oauth/v2/token?soid=ZohoCRM.600123', clientId: '1000.ABC', username: '', prefixe: 'Zoho-oauthtoken' },
+    });
+    expect(r.cle.consigne).toMatch(/« Nouveau secret client »/);
+  });
+
+  it('🔴 create_connector_system : un préfixe qui n’est pas un mot seul est refusé (il fabriquerait un second en-tête)', async () => {
+    const { deps, sources } = monter();
+    for (const prefix of ['Zoho oauthtoken', 'Bearer\r\nX-Evil: 1', '']) {
+      await expect(outil('create_connector_system').executer(deps, T, {
+        label: 'Zoho CRM', base_url: 'https://www.zohoapis.eu/crm/v8', auth: 'oauth_client',
+        oauth: { token_url: 'https://accounts.zoho.eu/oauth/v2/token', client_id: '1000.ABC', prefix },
+      }, MOI), JSON.stringify(prefix)).rejects.toMatchObject({ code: 'invalid_args' });
+    }
+    expect(sources.creations).toEqual([]);
+  });
+
   it('create_connector_system : les refus de la route, avec la page de la console', async () => {
     const { deps, sources } = monter();
     for (const [args, code] of [

@@ -4123,7 +4123,7 @@ aussi tout faire depuis la console, sans Claude Code (2026-10-22, voir la carte 
   pas un agent en particulier. L'écran dit combien d'agents s'en servent, ce qui évite de supprimer un système
   en cassant les autres.
 - ✅ **Déclarer un système** : un nom, une adresse de base en HTTPS, et son mode d'authentification (jeton,
-  en-tête nommé, **identifiant et mot de passe (OAuth)**, ou aucune). Le secret est chiffré chez nous et **n'est
+  en-tête nommé, **identifiant et mot de passe (OAuth)**, **client et secret (OAuth)**, ou aucune). Le secret est chiffré chez nous et **n'est
   jamais réaffiché** : un champ laissé vide veut dire « inchangé ».
 - ✅ **Identifiant et mot de passe (OAuth)** (2026-11-25) : pour un système qui délivre un jeton qui expire
   (Keycloak et ses pareils, `grant_type=password`). On déclare l'adresse du jeton (HTTPS, publique), le `client_id`,
@@ -4131,6 +4131,13 @@ aussi tout faire depuis la console, sans Claude Code (2026-10-22, voir la carte 
   jeton, le garde jusqu'à son échéance et en redemande un tout seul ; un jeton refusé par le système est oublié aussitôt.
   Identifiant ou mot de passe refusés : l'appel ne part pas, et le connecteur passe au rouge avec la raison. Passer
   d'un autre mode à celui-ci (ou l'inverse) demande de ressaisir le secret.
+- ✅ **Client et secret (OAuth)** (2026-12-04) : pour un système qui délivre son jeton à une application, sans compte
+  d'utilisateur (`grant_type=client_credentials` : Salesforce, Zoho CRM, Sellsy). On déclare l'adresse du jeton, le
+  `client_id`, un scope facultatif, et le secret du client, collé sur la page comme toute clé ; le jeton se demande, se
+  garde et se renouvelle comme celui du mode par mot de passe. Un paramètre que le système exige s'écrit dans l'adresse
+  du jeton (Zoho : `?soid=ZohoCRM.<identifiant>`), et le mot devant le jeton se règle quand le système refuse `Bearer`
+  (Zoho : `Zoho-oauthtoken`). Passer d'un mode à un autre dont le secret n'a pas le même rôle (une clé, un mot de passe,
+  un secret de client) demande de le ressaisir.
 - ✅ **Modifier un système branché** (2026-11-11) : son nom, son adresse de base et le nom de son en-tête, par
   « Modifier » dans sa fiche, sans le supprimer (ce que ses appels et ses scénarios interdiraient). Une nouvelle
   adresse est revérifiée (publique, en HTTPS) et vaut **tout de suite pour chaque appel** de ce système, agents et

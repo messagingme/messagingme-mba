@@ -2,7 +2,7 @@
 description: Brancher votre CRM ou votre boutique : déclarer le système, mettre au point un appel, l'essayer, puis le donner à un agent IA ou à un scénario.
 ecran: connecteurs
 source_section: Brancher vos systèmes : les connecteurs API (menu « Tools » > Connecteurs API)
-source_empreinte: 3c13fd
+source_empreinte: 1691c1
 publique: oui
 rubrique: parler-aux-clients
 rang: 13
@@ -17,11 +17,15 @@ de Meta et vos scénarios s'en servent pour lire une information ou en envoyer u
 de votre API, son authentification, puis « Brancher ».
 
 - L'adresse est en HTTPS et publique : vos agents n'appelleront jamais ailleurs que sous elle.
-- L'authentification est un jeton (Bearer), un en-tête nommé, un identifiant et un mot de passe (OAuth), ou aucune.
-  Le secret est chiffré chez nous et ne se réaffiche jamais, pas même pour nous : pour en changer, tapez le nouveau
-  puis « Remplacer ».
+- L'authentification est un jeton (Bearer), un en-tête nommé, un identifiant et un mot de passe (OAuth), un client et
+  son secret (OAuth), ou aucune. Le secret est chiffré chez nous et ne se réaffiche jamais, pas même pour nous : pour
+  en changer, tapez le nouveau puis « Remplacer ».
 - Avec « Identifiant et mot de passe (OAuth) », donnez aussi l'adresse du jeton, le client_id et l'identifiant :
   Messaging Me demande le jeton et le renouvelle tout seul.
+- Avec « Client et secret (OAuth) » (Salesforce, Zoho CRM, Sellsy), donnez l'adresse du jeton et le client_id, puis
+  collez le secret du client. Un paramètre que votre système exige s'écrit dans l'adresse du jeton (Zoho :
+  ?soid=ZohoCRM.<identifiant>) ; « Mot devant le jeton » se remplit seulement si votre système refuse Bearer (Zoho :
+  Zoho-oauthtoken).
 - Un système est commun à tout l'espace : sa ligne dit combien d'agents, d'appels et de scénarios s'en servent.
 
 **2. L'éprouver, puis l'activer.** Dépliez le système, donnez un chemin de votre API, puis « Éprouver ». Le verdict
