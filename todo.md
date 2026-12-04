@@ -9,6 +9,15 @@ peut faire partir les confirmations du besoin « agenda » vers n'importe quel n
 Make, qui sait poser `X-Webhook-Secret`. À décider par Julien : un mode « signature de l'éditeur » sur le webhook
 entrant (`src/http/webhook-entrant.ts`), Calendly d'abord.
 
+## 🟡 Le webhook entrant refuse un corps en formulaire : quatre outils de clients passent par une passerelle (relevé le 2026-12-04, lot 2 du CSM)
+
+La route `/w/:code` (`src/http/webhook-entrant.ts`) n'a aucun lecteur de corps `application/x-www-form-urlencoded` :
+Fastify répond 415 avant le webhook. La table des outils du client (`src/csm/outils-du-client.ts`) en tire quatre
+passerelles qu'un lecteur de formulaire éviterait : l'appel d'essai de WooCommerce à l'activation (`webhook_id=N`, il
+attend un 2xx), le panier abandonné de l'extension CartFlows (avec le téléphone et le lien de reprise), le webhook de
+Sellsy (en formulaire par défaut) et l'action « Webhook » d'Elementor (observée en formulaire). À décider par Julien :
+lire ce corps comme du JSON plat, avec la même borne de taille et le même mapping.
+
 ## 🟡 La campagne de scénario figée sur son modèle d'ouverture (B10, livraison 9d) : ce qui reste (2026-12-03)
 
 - La coupure sur taux d'échec, et le motif qu'elle donne. Scénario : une grosse campagne figée, son scénario republié

@@ -17,18 +17,20 @@
  * `normalizePhone(…, 'FR')`).
  */
 
-/** Ce que l'outil tient chez le client. Les agendas et les formulaires ; les devis et les boutiques ensuite. */
-export const FAMILLES_OUTIL = ['agenda', 'formulaire'] as const;
+/** Ce que l'outil tient chez le client : son agenda, ses formulaires, ses devis, sa boutique en ligne. */
+export const FAMILLES_OUTIL = ['agenda', 'formulaire', 'devis', 'boutique'] as const;
 export type FamilleOutil = (typeof FAMILLES_OUTIL)[number];
 
-/** Le mot qui nomme la famille dans une phrase (« son agenda »), et son pluriel, le titre de sa section. */
-export const MOT_DE_LA_FAMILLE = { agenda: 'agenda', formulaire: 'formulaire' } as const satisfies Record<FamilleOutil, string>;
+/** La famille dans une phrase, avec son possessif (« son agenda », « sa boutique »), et son pluriel, le titre de sa section. */
+export const MOT_DE_LA_FAMILLE = {
+  agenda: 'son agenda', formulaire: 'son formulaire', devis: 'son logiciel de devis', boutique: 'sa boutique en ligne',
+} as const satisfies Record<FamilleOutil, string>;
 export const PLURIEL_DE_LA_FAMILLE = {
-  agenda: 'agendas', formulaire: 'formulaires',
+  agenda: 'agendas', formulaire: 'formulaires', devis: 'logiciels de devis', boutique: 'boutiques en ligne',
 } as const satisfies Record<FamilleOutil, string>;
 /** Ce qui arrive à ranger, selon la famille : le libellé de sa ligne dans la consigne. */
 export const LIBELLE_DES_DONNEES = {
-  agenda: 'L’heure', formulaire: 'Les réponses',
+  agenda: 'L’heure', formulaire: 'Les réponses', devis: 'Le devis', boutique: 'Le panier et la commande',
 } as const satisfies Record<FamilleOutil, string>;
 
 /**
@@ -567,6 +569,217 @@ export const OUTILS_DU_CLIENT: readonly OutilDuClient[] = [
       lue('https://knowledge.hubspot.com/fr/workflows/how-do-i-use-webhooks-with-hubspot-workflows'),
       lue('https://knowledge.hubspot.com/forms/edit-form-fields'),
       lue('https://knowledge.hubspot.com/properties/phone-number-property-validation'),
+    ],
+  },
+  {
+    id: 'axonaut',
+    nom: 'Axonaut',
+    famille: 'devis',
+    voie: 'passerelle',
+    prevenir: 'Il prévient une adresse (« Settings », « API », « Webhooks », « Add an app », « Callback URL », « Subscribed '
+      + 'topics »), à la création d’un devis et à la réponse du client ; l’API est comprise dans les formules TPE et PME. '
+      + 'Mais le devis ne porte pas le portable du client : une passerelle relit sa fiche, puis appelle notre webhook.',
+    secret: 'Non documenté : par la passerelle.',
+    telephone: 'Sur la fiche de l’employé du client (« cellphone_number »), tel que saisi (0605040302), pas sur le devis.',
+    donnees: 'Son statut (« accepted », « refused », « pending »), sa date d’envoi, ses montants et le lien de son portail '
+      + 'client (« customer_portal_url ») se relisent par l’API ; ce que porte l’appel du webhook n’est pas vérifié.',
+    passerelles: 'Make (« Watch Created Quotations », instantané, puis la lecture de l’employé), Zapier (« New '
+      + 'Quotation »).',
+    pieges: [
+      'Modifier un devis remet à zéro son envoi et sa signature : un même devis peut repartir.',
+      'Accepter un devis crée une commande.',
+    ],
+    sources: [
+      lue('https://axonaut.com/api/v2/doc.json'),
+      lue('https://doc.ibexa.co/projects/connect/en/latest/apps/axonaut/'),
+      lue('https://axonaut.com/content/prix'),
+    ],
+  },
+  {
+    id: 'sellsy',
+    nom: 'Sellsy',
+    famille: 'devis',
+    voie: 'passerelle',
+    prevenir: 'Il prévient une adresse (« Menu », « Réglages », « Portail développeurs », « Webhooks », administrateurs '
+      + 'seulement), sur des événements dont ceux des devis, mais en formulaire par défaut : le JSON ne se choisit qu’à '
+      + 'la création par son API. Par une passerelle, qui relit aussi le contact.',
+    secret: 'Non : aucun en-tête à soi (il signe par « X-Webhook-Signature »).',
+    telephone: 'Non vérifié : la passerelle le relit sur la fiche du contact.',
+    donnees: 'Non vérifié, lien public du devis compris : à lire sur l’appel d’essai.',
+    passerelles: 'Ni Make ni Zapier n’ont de déclencheur de devis Sellsy : son webhook vers Make (« Custom webhook »), '
+      + 'Zapier (« Catch Hook ») ou n8n (« Webhook »), qui relit le contact.',
+    pieges: ['Sellsy n’attend pas de réponse et ne rejoue pas un appel perdu.'],
+    sources: [
+      lue('https://help.sellsy.com/fr/articles/5876622-webhooks'),
+      lue('https://docs.sellsy.com/api/v2/changelog.html'),
+      lue('https://apps.make.com/sellsy'),
+    ],
+  },
+  {
+    id: 'pennylane',
+    nom: 'Pennylane',
+    famille: 'devis',
+    voie: 'passerelle',
+    prevenir: 'Pas pour un devis : ses webhooks (en bêta, par l’API seulement, abonnement Essentiel ou plus) n’ont aucun '
+      + 'événement de devis. Par une passerelle, à la création du devis ; son acceptation ne se lit qu’en le relisant.',
+    secret: 'Par la passerelle.',
+    telephone: 'Non : le devis ne porte que l’identifiant du client, et la passerelle relit sa fiche.',
+    donnees: 'Son statut (« pending », « accepted », « denied », « invoiced », « expired ») se relit par l’API ; le lien de '
+      + 'son fichier expire en 30 minutes : il ne part pas dans un message.',
+    passerelles: 'Zapier (« New Quote V2 »), n8n (« Schedule Trigger » et « HTTP Request » sur le journal des devis), '
+      + 'Make (aucun déclencheur : « List all Quotes », planifié).',
+    pieges: [],
+    sources: [
+      lue('https://pennylane.readme.io/docs/webhooks'),
+      lue('https://pennylane.readme.io/reference/getquote'),
+      lue('https://zapier.com/apps/pennylane/integrations'),
+    ],
+  },
+  {
+    id: 'quickbooks',
+    nom: 'QuickBooks Online',
+    famille: 'devis',
+    voie: 'passerelle',
+    prevenir: 'Par une application de développeur Intuit seulement (aucun écran dans QuickBooks), avec un identifiant à '
+      + 'relire par l’API : notre webhook ne s’en sert pas. Par une passerelle.',
+    secret: 'Par la passerelle.',
+    telephone: 'Non relevé sur le devis (le client et son e-mail) : la passerelle relit sa fiche.',
+    donnees: 'Le statut du devis (« TxnStatus » : Accepted, Rejected, Pending…), relu par la passerelle.',
+    passerelles: 'Zapier (« New Estimate », « Estimate Emailed », « Updated Estimate » filtré sur le statut), n8n (le nœud '
+      + 'QuickBooks Online, interrogé).',
+    pieges: [],
+    sources: [
+      lue('https://static.developer.intuit.com/output_html/qbo/docs/develop/webhooks/configure-webhooks.html'),
+      lue('https://zapier.com/apps/quickbooks/integrations'),
+    ],
+  },
+  {
+    id: 'obat',
+    nom: 'Obat',
+    famille: 'devis',
+    voie: 'aucune',
+    prevenir: 'Ni webhook, ni API publique, ni passerelle : la relance se programme à la main, la date du devis notée sur '
+      + 'la fiche du client.',
+    secret: 'Sans objet.',
+    telephone: 'Sans objet.',
+    donnees: 'Sans objet.',
+    passerelles: 'Aucune.',
+    pieges: [],
+    sources: [lue('https://www.obat.fr/devis-factures/'), lue('https://www.obat.fr/signature-electronique/')],
+  },
+  {
+    id: 'tolteck',
+    nom: 'Tolteck',
+    famille: 'devis',
+    voie: 'aucune',
+    prevenir: 'Ni webhook, ni API, ni passerelle : la relance se programme à la main, la date du devis notée sur la fiche '
+      + 'du client.',
+    secret: 'Sans objet.',
+    telephone: 'Sans objet.',
+    donnees: 'Sans objet.',
+    passerelles: 'Aucune.',
+    pieges: [],
+    sources: [lue('https://help.tolteck.com/en/collections/356953-how-to-use-tolteck')],
+  },
+  {
+    id: 'batappli',
+    nom: 'Batappli',
+    famille: 'devis',
+    voie: 'aucune',
+    prevenir: 'Ni webhook, ni API, ni passerelle (ses devis se partagent par e-mail ou par lien) : la relance se programme '
+      + 'à la main, la date du devis notée sur la fiche du client.',
+    secret: 'Sans objet.',
+    telephone: 'Sans objet.',
+    donnees: 'Sans objet.',
+    passerelles: 'Aucune.',
+    pieges: [],
+    sources: [lue('https://www.batappli.fr/questions-frequentes-faq')],
+  },
+  {
+    id: 'shopify',
+    nom: 'Shopify',
+    famille: 'boutique',
+    voie: 'direct',
+    prevenir: 'Branché par Messaging Me lui-même, sans webhook à poser : l’application de la boutique, que la compétence '
+      + '`shopify` installe, remonte les paniers abandonnés et les commandes.',
+    secret: 'Sans objet : c’est notre propre branchement.',
+    telephone: 'Celui que le client a donné à la boutique.',
+    donnees: 'La compétence `shopify` règle la relance du panier et les messages de commande.',
+    passerelles: 'Aucune.',
+    pieges: [],
+    sources: [lue('https://app.messagingme.fr/shopify/console/')],
+  },
+  {
+    id: 'woocommerce',
+    nom: 'WooCommerce',
+    famille: 'boutique',
+    voie: 'passerelle',
+    prevenir: 'Ses commandes partent en webhook, gratuitement (« WooCommerce », « Settings », « Advanced », « Webhooks » : '
+      + '« Name », « Status », « Topic », « Delivery URL », « Secret »), en JSON complet ; mais son appel d’essai, à '
+      + 'l’activation, part en formulaire, que notre webhook refuse. Le panier abandonné n’a aucun webhook dans '
+      + 'WooCommerce : l’extension gratuite « Cart Abandonment Recovery » (CartFlows) en envoie un, en formulaire, avec le '
+      + 'téléphone et le lien du panier. Les deux par une passerelle.',
+    secret: 'Par la passerelle : l’écran de WooCommerce ne pose aucun en-tête à soi.',
+    telephone: '« billing.phone » de la commande, tel que saisi ; chez CartFlows, « phone_number », seulement si le client '
+      + 'l’a tapé au paiement.',
+    donnees: 'La commande : son statut (« processing » ou « completed » pour une commande payée) et son lien de paiement '
+      + '(« payment_url ») ; le panier de CartFlows : son lien de reprise (« checkout_url »), son total, ses produits.',
+    passerelles: 'Commande : Make (« New Event », instantané, ou « Watch Orders »), n8n (« WooCommerce Trigger »), '
+      + 'Zapier (« Order », avec l’extension payante « WooCommerce Zapier »). Panier : le webhook de CartFlows vers Make '
+      + '(« Custom webhook ») ou n8n (« Webhook »), puis notre webhook.',
+    pieges: [
+      'Une commande créée l’est avant le paiement (statut « pending ») : une commande payée se lit à son statut.',
+      'CartFlows compte un panier abandonné au bout de 10 minutes au moins, et peut envoyer deux fois la commande finie.',
+      'Le webhook de WooCommerce se désactive après cinq échecs de suite.',
+    ],
+    sources: [
+      lue('https://woocommerce.com/document/webhooks/'),
+      lue('https://wordpress.org/plugins/woo-cart-abandonment-recovery/'),
+      lue('https://cartflows.com/docs/configuring-cart-abandonment-recovery-settings/'),
+      lue('https://woocommerce.com/document/automatewoo/abandoned-cart/'),
+    ],
+  },
+  {
+    id: 'prestashop',
+    nom: 'PrestaShop',
+    famille: 'boutique',
+    voie: 'passerelle',
+    prevenir: 'Aucun webhook dans PrestaShop : les paniers abandonnés ne se voient que dans « Commandes », « Paniers », et '
+      + 'le module communautaire « ps_webhooks » poste ses objets sans téléphone ni abandon. Par une passerelle qui '
+      + 'interroge la boutique (sa clé de Webservice) et relit l’adresse du client.',
+    secret: 'Par la passerelle.',
+    telephone: 'Dans l’adresse du client (« phone », « phone_mobile »), tel que saisi, pas dans la commande.',
+    donnees: 'Un panier sans commande se juge abandonné dans la passerelle : PrestaShop ne le dit pas.',
+    passerelles: 'Make (« Watch Orders », « Watch Carts »), n8n (« Schedule Trigger » et « HTTP Request » sur le '
+      + 'Webservice).',
+    pieges: ['Chaque modification d’un panier fait un appel : l’abandon se calcule dans la passerelle.'],
+    sources: [
+      lue('https://docs.prestashop-project.org/1.7-documentation/user-guide/selling/managing-orders/shopping-carts'),
+      lue('https://github.com/prestaalba/ps_webhooks'),
+      lue('https://apps.make.com/prestashop'),
+    ],
+  },
+  {
+    id: 'wix_boutique',
+    nom: 'Wix (boutique)',
+    famille: 'boutique',
+    voie: 'passerelle',
+    prevenir: 'Par une automation Wix (« Automations », « + Create Automation », déclencheur « An order is placed » ou « The '
+      + 'Checkout page is abandoned », action « Send HTTP request », « Webhook URL ») ; le type du corps n’est pas '
+      + 'documenté : à essayer en direct, sinon une passerelle.',
+    secret: 'Aucun en-tête décrit : sans secret, ou par une passerelle.',
+    telephone: '« contactDetails.phone » dans le panier abandonné, sans forme imposée ; sa présence dans l’automation n’est '
+      + 'pas vérifiée.',
+    donnees: 'Le lien de reprise du panier (« checkoutUrl ») existe ; sa présence dans l’automation n’est pas vérifiée.',
+    passerelles: 'Zapier (« Checkout abandoned », « Order placed »), Make (« Watch Orders »).',
+    pieges: [
+      'Un panier compte comme abandonné après une heure sans changement, et seulement si Wix a l’e-mail du client : il '
+        + 'n’a pas toujours le téléphone.',
+    ],
+    sources: [
+      lue('https://support.wix.com/en/article/wix-stores-managing-abandoned-carts'),
+      lue('https://support.wix.com/en/article/the-new-automation-builder-sending-data-via-webhook'),
+      lue('https://zapier.com/apps/wix/integrations'),
     ],
   },
 ];

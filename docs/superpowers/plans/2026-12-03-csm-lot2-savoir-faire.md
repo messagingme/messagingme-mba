@@ -37,9 +37,10 @@ clos le 2026-12-03.
 10. Chaque besoin se revoit à l'aune des outils que le client a déjà (demande du 2026-12-04, à la relecture de
     l'agenda) : le CSM demande lequel et avec quelle offre, puis lit sa ligne dans une table des outils du client,
     vérifiée à la source et datée (`src/csm/outils-du-client.ts`), qui dit comment le brancher à notre webhook
-    entrant. Les agendas (dix outils et quatre passerelles) et les formulaires (douze, publicités de Meta comprises),
-    lus le 2026-12-04, puis les outils de devis et les boutiques. Et une confirmation de rendez-vous dit le jour et
-    l'heure : le bloc « Fonction JS » des recettes les met en français (`src/csm/date-lisible.ts`).
+    entrant. Les agendas (dix outils et quatre passerelles), les formulaires (douze, publicités de Meta comprises), les
+    logiciels de devis (sept) et les boutiques en ligne (quatre, Shopify compris), lus le 2026-12-04. Et une
+    confirmation de rendez-vous dit le jour et l'heure : le bloc « Fonction JS » des recettes les met en français
+    (`src/csm/date-lisible.ts`).
 
 ## Le but
 

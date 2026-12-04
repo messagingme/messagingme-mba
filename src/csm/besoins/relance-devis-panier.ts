@@ -87,13 +87,13 @@ export const RELANCE_DEVIS_PANIER: Besoin = {
   ],
   questions: [
     'Que voulez-vous relancer : des devis envoyés, ou des paniers abandonnés de votre boutique en ligne ?',
-    'Pour un panier : votre boutique est-elle sur Shopify, ou sur une autre plateforme ?',
-    'Pour un devis : avec quel outil le faites-vous, et sait-il prévenir une autre application quand un '
-      + 'devis part ?',
+    'Pour un panier : votre boutique est-elle sur Shopify, ou sur une autre plateforme (laquelle ?) ?',
+    'Pour un devis : avec quel logiciel le faites-vous, et avec quelle offre ?',
     'Combien de devis envoyez-vous par semaine, et au bout de combien de jours les relancez-vous aujourd’hui ?',
     'Avez-vous le mobile de vos clients, et ont-ils accepté de recevoir vos messages sur WhatsApp ?',
     'Quand un client répond à la relance, qui lui répond : vous, votre équipe, ou votre agent IA ?',
   ],
+  outilsDuClient: ['devis', 'boutique'],
   casTypes: [
     {
       client: 'Un menuisier-agenceur en offre Pro : il fait ses devis dans son logiciel de facturation et les '
@@ -202,9 +202,10 @@ export const RELANCE_DEVIS_PANIER: Besoin = {
         'propose_go_live', 'list_automations', 'create_automation', 'update_automation',
       ],
       gestesDeLaPersonne: [
-        'Coller l’adresse du webhook dans son logiciel de devis (ou l’outil qui le relie), pour qu’il l’appelle '
-          + 'à chaque devis envoyé : le téléphone du client, son nom, la date et l’heure d’envoi, le numéro et '
-          + 'le lien du devis.',
+        'Brancher l’adresse du webhook sur son logiciel de devis, de la façon que Claude indique pour son outil (le '
+          + 'plus souvent une passerelle comme Make, qui relit aussi le portable du client), pour qu’il l’appelle à '
+          + 'chaque devis envoyé : le téléphone du client, son nom, la date et l’heure d’envoi, le numéro et le lien du '
+          + 'devis.',
         'Envoyer un devis d’essai : Claude lit ce que le logiciel a envoyé, puis range chaque valeur à sa place.',
         'Dire si les clients de ce logiciel ont accepté ses messages WhatsApp : le webhook le déclare en son nom.',
         'Si un devis est signé avant la relance, vider « Devis envoyé le » sur la fiche du client.',

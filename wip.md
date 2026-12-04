@@ -33,12 +33,11 @@ Shopify », décidé par Julien le 2026-12-03 au soir), à l'état `premier_jet`
 https://claude.ai/artifact/SnuA7kRTmguFNLNGUVHcYW, et ses remarques se reportent dans `src/csm/besoins/`.
 
 Fait le 2026-12-04, pendant la relecture (décision 10 du plan) : la compétence générée remise en forme (des listes en
-puces, l'accord de « lue par »), la table des outils du client avec ses agendas (dix outils et quatre passerelles) et
-ses formulaires (douze, publicités de Meta comprises), lus à la source (`src/csm/outils-du-client.ts`), et la date en
+puces, l'accord de « lue par »), la table des outils du client (`src/csm/outils-du-client.ts`) : agendas, formulaires,
+logiciels de devis et boutiques en ligne, lus à la source, chaque besoin qui en dépend y renvoyant ; et la date en
 français dans la confirmation de l'agenda et dans le rappel (« lundi 7 décembre à 14 h », `src/csm/date-lisible.ts`,
-joué dans le vrai bac à sable). Reste : les outils de devis et les boutiques dans la table (la recherche tourne), les
-remarques de Julien, la réponse juridique du numéro britannique (livraison 8), un essai réel par besoin, puis la
-publication (livraison 9).
+joué dans le vrai bac à sable). Reste : les remarques de Julien, la réponse juridique du numéro britannique (livraison
+8), un essai réel par besoin, puis la publication (livraison 9).
 
 ## LE CENTRE D'AIDE (EN COURS)
 

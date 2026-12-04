@@ -354,11 +354,14 @@ describe('l’assemblage de la consigne', () => {
       const debut = texte.indexOf(`(\`${id}\`)`);
       return texte.slice(debut, texte.indexOf('#### Niveau 1', debut));
     };
-    expect(avantLesNiveaux('agenda')).toContain('quand le besoin passe par son agenda, demandez lequel la personne utilise');
-    expect(avantLesNiveaux('qualification_leads')).toContain('quand le besoin passe par son formulaire, demandez lequel');
+    expect(avantLesNiveaux('agenda')).toContain('quand le besoin passe par son agenda, demandez quel outil la personne utilise');
+    expect(avantLesNiveaux('qualification_leads')).toContain('quand le besoin passe par son formulaire, demandez quel outil');
+    expect(avantLesNiveaux('relance_devis_panier'))
+      .toContain('quand le besoin passe par son logiciel de devis ou sa boutique en ligne, demandez quel outil');
     // Chaque famille a sa section, et la ligne de ses outils dit ce qui arrive à ranger.
-    expect(texte).toContain('### Les agendas\n');
-    expect(texte).toContain('### Les formulaires\n');
+    for (const s of ['agendas', 'formulaires', 'logiciels de devis', 'boutiques en ligne']) {
+      expect(texte, s).toContain(`### Les ${s}\n`);
+    }
     expect(texte).toContain('- L’heure : En heure universelle');
     expect(texte).toContain('- Les réponses : Une liste « fields »');
     // Un besoin sans outil du client n'y renvoie pas.

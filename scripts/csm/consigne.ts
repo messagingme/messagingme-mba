@@ -119,8 +119,8 @@ function sectionDuBesoin(b: BesoinEcrit): string[] {
     ...b.questions.map((q) => `- ${q}`),
     '',
     ...(familles.length === 0 ? [] : [
-      `Son outil : quand le besoin passe par son ${familles.map((f) => MOT_DE_LA_FAMILLE[f]).join(' ou son ')}, demandez `
-        + 'lequel la personne utilise, et avec quelle offre, puis lisez sa ligne dans « Les outils du client » (plus bas) '
+      `Son outil : quand le besoin passe par ${familles.map((f) => MOT_DE_LA_FAMILLE[f]).join(' ou ')}, demandez quel `
+        + 'outil la personne utilise, et avec quelle offre, puis lisez sa ligne dans « Les outils du client » (plus bas) '
         + 'avant de proposer un niveau : elle dit comment le brancher, et ce qu’il ne sait pas faire.',
       '',
     ]),
@@ -177,7 +177,8 @@ export function sectionDesOutils(): string[] {
   return [
     '## Les outils du client',
     '',
-    'Un besoin qui s’appuie sur un outil que la personne a déjà (son agenda, son formulaire) se conseille selon cet',
+    'Un besoin qui s’appuie sur un outil que la personne a déjà (son agenda, son formulaire, son logiciel de devis, sa',
+    'boutique en ligne) se conseille selon cet',
     'outil : demandez lequel, et avec quelle offre, puis lisez sa ligne. « En direct » : l’outil prévient lui-même notre',
     'webhook entrant. « Par une passerelle » : la personne monte Make, n8n, Zapier ou Power Automate entre les deux, et y',
     'colle l’adresse et le secret. « Aucune voie » : rien n’arrive de cet outil ; le besoin se fait sans lui (pour un',
