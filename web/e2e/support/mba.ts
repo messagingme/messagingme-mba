@@ -55,6 +55,8 @@ export interface MbaFixtures {
   preview?: Record<string, unknown>;
   importResult?: Record<string, unknown>;
   testReply?: Record<string, unknown>;
+  /** Les essais gardés de l'onglet Tester (`GET .../test/essais`), du plus récent au plus ancien. Vide par défaut. */
+  essaisTest?: unknown[];
   /** Les DELETE de connaissance réussissent chez Meta mais rendent l'avertissement du journal local. */
   historiqueIndisponible?: boolean;
   /** Court-circuite le routage par défaut. Rendre `true` si l'appel a été traité. */
@@ -251,6 +253,8 @@ export async function mockMba(page: Page, f: MbaFixtures = {}): Promise<Appel[]>
         if (method === 'GET') return json({ files: collections.files });
         return json(ecrire('files', method, url, { id: 'file-neuf', file_name: (body ?? {}).fileName, indexationInconnue: true }), method === 'POST' ? 201 : 200);
       }
+      // AVANT `/test`, qui le contient : sans cet ordre, l'historique recevrait une réponse d'essai.
+      if (url.includes('/test/essais')) return json({ essais: f.essaisTest ?? [] });
       if (url.includes('/test')) return json(f.testReply ?? { agent_response: 'Bonjour, comment puis-je aider ?', conversation_id: 'conv-1' });
     }
 

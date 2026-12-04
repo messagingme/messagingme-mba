@@ -65,6 +65,7 @@ import { modeleDOuverture } from './workflow/ouverture-api';
 import { PgSourceStore } from './agent/sources.pg';
 import { PgRequeteStore } from './agent/requetes.pg';
 import { PgTestRunStore } from './agent/test-runs.pg';
+import { PgEssaisMbaStore } from './mba/essais.pg';
 import { PgDepotAide } from './aide/fiches.pg';
 import { PgEmailAccountStore } from './email/account-store.pg';
 import { PgEmailTemplateStore } from './email/template-store.pg';
@@ -431,6 +432,8 @@ export function construireSocle({ pool, queue, config }: DepsSocle) {
   // agent, un bloc de scénario ou la poussée d'un opt-out désigne au lieu de le redécrire.
   const agentRequetes = new PgRequeteStore(pool);
   const essaisStore = new PgTestRunStore(pool);
+  // Les essais de l'onglet « Tester » de l'agent de Meta : l'API les écrit et les relit, le worker les purge.
+  const essaisMbaStore = new PgEssaisMbaStore(pool);
   // Les fiches du mode d'emploi de la console : l'API y cherche, le worker les vectorise.
   const depotAide = new PgDepotAide(pool);
 
@@ -817,7 +820,7 @@ export function construireSocle({ pool, queue, config }: DepsSocle) {
     inboxStore, settingsStore, flowStore, idempotencyStore, auditStore, erreursLivraison, echecsMessages,
     poolAttentesStore, httpLatencesStore, mesuresTachesStore, mesuresFilesStore, santeStore, memoireWorkersStore, seuilsStore, nodeEventStore, trackedLinkStore, webhookStore, verrousCourts, compteurDebit, phoneStatusStore, opsStore, heartbeatStore,
     workflowStore, automationStore, agentStore, knowledgeStore, rechercheSemantique, toolCatalog, journalAppels,
-    credits, reglagesCreditWhatsapp, creditWhatsapp, lignesCreditWhatsapp, optionsCreditWhatsapp, agentSources, agentRequetes, essaisStore, depotAide, emailAccounts, emailTemplates, emailResolver,
+    credits, reglagesCreditWhatsapp, creditWhatsapp, lignesCreditWhatsapp, optionsCreditWhatsapp, agentSources, agentRequetes, essaisStore, essaisMbaStore, depotAide, emailAccounts, emailTemplates, emailResolver,
     wabaDeLEspace, numeroDelieStore, gardeNumeroDelie, gardeNumeroSuspendu, numeroBloqueDeLEspace, gardeCreditWhatsapp, creditWhatsappBloque, ajustementCreditWhatsapp, conditionsCreditWhatsapp, alertesCreditWhatsapp, estimerCreditCampagne, esCredentialsStore, metaCredentials, metaFactory, listeDeLAgent,
     connexionsPub, connexionPub, publicites, clientPubs, clientCreationPubs, workflowRuntime, fil, alerteCredit, offres, quotaModeles,
     emailsProduit, emetteurEmails, envoisResend, paiementRefuse, optionSansDroit, optionArretee, prevenirEquipe, lienConversation,

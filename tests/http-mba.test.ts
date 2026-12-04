@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll } from 'vitest';
+import { describe, it, expect, beforeAll, vi } from 'vitest';
 import { buildServer } from '../src/server';
 import { FakeQueue } from './fake-queue';
 import { signSession } from '../src/auth/token';
@@ -7,6 +7,9 @@ import { MbaClient } from '../src/mba/client';
 import type { MbaRouteDeps } from '../src/http/mba';
 import type { ChoixMessagePassage, MbaHandoffMode } from '../src/settings/store.pg';
 import { MetaApiError } from '../src/meta/errors';
+import type { EssaiMba, EssaiMbaAEcrire } from '../src/mba/essais';
+import { ESSAIS_AFFICHES, RETENTION_ESSAIS_JOURS } from '../src/agent/test-runs';
+import { readFileSync } from 'node:fs';
 import { mbaInerte } from './routes-inertes';
 import { csvLent, retardPendant } from './boucle';
 
@@ -598,6 +601,118 @@ describe('routes MBA : sites, fichiers, bac à sable', () => {
     const res = await server.inject({ method: 'POST', url: url('/test'), ...h(adminTok), payload: { message: 'Bonjour' } });
     expect(res.json()).toMatchObject({ agent_response: 'Bonjour', conversation_id: 'c1' });
     await server.close();
+  });
+});
+
+/** Un historique d'essais qui note ce qu'on lui écrit et ce qu'on lui demande, dans l'ordre des appels Meta. */
+function historique(ordre: string[] = []) {
+  const ecrits: Array<{ tenant: string; pn: string; essai: EssaiMbaAEcrire }> = [];
+  const lectures: unknown[][] = [];
+  const essais: MbaRouteDeps['essais'] = {
+    ecrire: async (tenant, pn, essai) => { ordre.push('ecrire'); ecrits.push({ tenant, pn, essai }); },
+    lister: async (...args) => { lectures.push(args); return [] as EssaiMba[]; },
+  };
+  return { essais, ecrits, lectures };
+}
+
+describe('bac à sable : l’historique des essais', () => {
+  it('écrit le tour APRÈS la réponse de Meta, message nettoyé, conversation rendue par Meta', async () => {
+    const ordre: string[] = [];
+    const h0 = historique(ordre);
+    const { server } = app({ test: () => { ordre.push('meta'); return { agent_response: 'Bonjour', conversation_id: 'c1' }; } }, { essais: h0.essais });
+    const res = await server.inject({ method: 'POST', url: url('/test'), ...h(adminTok), payload: { message: '  Bonjour  ' } });
+    expect(res.statusCode).toBe(200);
+    expect(ordre).toEqual(['meta', 'ecrire']);
+    expect(h0.ecrits).toEqual([{ tenant: 't1', pn: PN, essai: {
+      conversationId: 'c1', message: 'Bonjour', reponse: 'Bonjour', raisonPassage: null, raisonSansReponse: null,
+    } }]);
+    await server.close();
+  });
+
+  it('sans conversation rendue, garde celle envoyée ; garde les raisons ; ce qui n’est pas du texte devient nul', async () => {
+    const h0 = historique();
+    const { server } = app({ test: () => ({ agent_response: 42, handoff_reason: 'customer_request', no_response_reason: ['x'] }) }, { essais: h0.essais });
+    await server.inject({ method: 'POST', url: url('/test'), ...h(adminTok), payload: { message: 'Un conseiller', conversationId: 'conv-envoyee' } });
+    expect(h0.ecrits[0]?.essai).toEqual({
+      conversationId: 'conv-envoyee', message: 'Un conseiller', reponse: null, raisonPassage: 'customer_request', raisonSansReponse: null,
+    });
+    await server.close();
+  });
+
+  it('🔴 la réponse attend l’écriture : l’écran relit l’historique juste après et doit y trouver ce tour', async () => {
+    let ecrit = false;
+    const { server } = app({}, { essais: { ecrire: async () => { await new Promise((r) => setTimeout(r, 30)); ecrit = true; }, lister: async () => [] } });
+    const res = await server.inject({ method: 'POST', url: url('/test'), ...h(adminTok), payload: { message: 'Bonjour' } });
+    expect(res.statusCode).toBe(200);
+    expect(ecrit).toBe(true);
+    await server.close();
+  });
+
+  it('une conversation envoyée de plus de 256 caractères est refusée, sans appel à Meta ni écriture', async () => {
+    const h0 = historique();
+    const { server, appels } = app({}, { essais: h0.essais });
+    const res = await server.inject({ method: 'POST', url: url('/test'), ...h(adminTok), payload: { message: 'Bonjour', conversationId: 'c'.repeat(257) } });
+    expect(res.statusCode).toBe(400);
+    expect(appels.filter((a) => a.m === 'test')).toEqual([]);
+    expect(h0.ecrits).toEqual([]);
+    await server.close();
+  });
+
+  it('🔴 un historique en panne ne coûte pas la réponse : elle part, la panne est journalisée', async () => {
+    const erreurs = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const { server } = app({}, { essais: { ecrire: async () => { throw new Error('base indisponible'); }, lister: async () => [] } });
+      const res = await server.inject({ method: 'POST', url: url('/test'), ...h(adminTok), payload: { message: 'Bonjour' } });
+      expect(res.statusCode).toBe(200);
+      expect(res.json()).toMatchObject({ agent_response: 'Bonjour', conversation_id: 'c1' });
+      expect(erreurs.mock.calls.some((c) => String(c[0]).includes('ESSAI NON ARCHIVÉ'))).toBe(true);
+      await server.close();
+    } finally {
+      erreurs.mockRestore();
+    }
+  });
+
+  it('une panne de Meta n’écrit rien', async () => {
+    const h0 = historique();
+    const { server } = app({ test: () => { throw new MetaApiError(400, { message: 'refusé', type: 'MbaError' }); } }, { essais: h0.essais });
+    const res = await server.inject({ method: 'POST', url: url('/test'), ...h(adminTok), payload: { message: 'Bonjour' } });
+    expect(res.statusCode).not.toBe(200);
+    expect(h0.ecrits).toEqual([]);
+    await server.close();
+  });
+
+  it('GET rend les derniers essais de CE numéro de CET espace, sans parler à Meta', async () => {
+    const lus: EssaiMba[] = [{ id: 'e1', conversationId: 'c1', message: 'Bonjour', reponse: 'Salut', raisonPassage: null, raisonSansReponse: null, createdAt: '2026-12-04T10:00:00.000Z' }];
+    const lectures: unknown[][] = [];
+    const { server } = app({}, {
+      essais: { ecrire: async () => {}, lister: async (...args) => { lectures.push(args); return lus; } },
+      meta: {
+        mbaClientForTenant: async () => { throw new Error('aucun appel à Meta attendu'); },
+        phoneClientForTenant: async () => { throw new Error('aucun appel à Meta attendu'); },
+      },
+    });
+    const res = await server.inject({ method: 'GET', url: url('/test/essais'), ...h(adminTok) });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ essais: lus });
+    expect(lectures).toEqual([['t1', PN, ESSAIS_AFFICHES]]);
+    await server.close();
+  });
+
+  it('🔴 GET : le numéro d’un autre espace rend 404 sans rien lire, un agent est refusé', async () => {
+    const h0 = historique();
+    const { server } = app({}, { essais: h0.essais });
+    expect((await server.inject({ method: 'GET', url: '/tenants/t1/mba/999/test/essais', ...h(adminTok) })).statusCode).toBe(404);
+    expect((await server.inject({ method: 'GET', url: url('/test/essais'), ...h(agentTok) })).statusCode).toBe(403);
+    expect((await server.inject({ method: 'GET', url: url('/test/essais'), ...h(autreTok) })).statusCode).toBe(403);
+    expect(h0.lectures).toEqual([]);
+    await server.close();
+  });
+
+  it('l’écran annonce la rétention que le balayage applique', () => {
+    // Les deux builds ne partagent pas la constante : un historique qui s'efface sans prévenir fait croire à une perte.
+    const ecran = readFileSync(new URL('../web/components/MbaTestPanel.tsx', import.meta.url), 'utf8');
+    expect(ecran).toContain(`gardés ${RETENTION_ESSAIS_JOURS} jours`);
+    expect(ecran).toContain(`kept for ${RETENTION_ESSAIS_JOURS} days`);
   });
 });
 

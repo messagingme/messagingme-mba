@@ -1,6 +1,6 @@
 ---
 slug: meta-business-agent
-traduit_de: aee875
+traduit_de: 788ba2
 description: The Meta Business Agent, WhatsApp’s responder: when it answers, how to set it up, its cap, and how to take back control.
 ---
 # Meta’s responder: what it is for, and how to set it up
@@ -59,7 +59,8 @@ used to be called “Skills”), Interactive messages (the buttons, lists, links
 itself when the situation you describe comes up, keeping the conversation), Tools (what the agent is allowed to
 do: set a tag, save a piece of information, send a block, start a scenario, call a system you connected), Files
 (up to 100 MB of knowledge documents), Websites (the pages it will read), History and Test (a sandbox where you
-talk to it without using up a billed conversation).
+talk to it without using up a billed conversation; your tries stay there for 14 days, grouped by conversation and
+visible to every admin of the workspace).
 This menu sits as a column to the left of the content; on a phone, it becomes the horizontal bar at the top
 again.
 

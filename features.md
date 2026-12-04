@@ -6096,6 +6096,16 @@ lui : cette page en garde **le seul exemplaire**.
 - ⚠️ **Réservé aux administrateurs** : il porte le contenu des éléments supprimés, donc il ne peut pas être plus
   lisible que ce qu'il décrit.
 
+### Onglet « Tester » : vos essais restent (2026-12-04)
+
+**À quoi ça sert.** Régler l'agent, c'est reposer la même question après avoir changé une consigne, et comparer.
+
+- ✅ **Vos essais sont gardés 14 jours** et remontrés sous la conversation en cours quand vous revenez sur l'onglet,
+  d'un navigateur à l'autre : tous les administrateurs de l'espace les voient. Ils sont rangés par conversation, la
+  plus récente d'abord, avec les passages à un humain et les absences de réponse.
+- ✅ **« Nouvelle conversation » n'efface plus rien** : la conversation terminée rejoint les essais précédents.
+- ⚠️ **Une ancienne conversation ne se reprend pas** : un nouveau message ouvre une nouvelle conversation chez Meta.
+
 ### Reprendre la main sur l'agent de Meta
 
 Dans l'Inbox, sur une conversation que l'agent de Meta tient, le bouton **« Reprendre la main »** la lui

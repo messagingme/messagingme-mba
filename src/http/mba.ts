@@ -24,6 +24,8 @@ import {
   type MutationConnaissanceMba, type ResultatMutationConnaissance,
 } from '../mba/connaissance';
 import { messageDe } from '../lib/erreur';
+import type { EssaisMbaStore } from '../mba/essais';
+import { ESSAIS_AFFICHES } from '../agent/test-runs';
 
 /**
  * Configuration du Meta Business Agent depuis la console : base de connaissance (informations business, FAQ,
@@ -99,6 +101,11 @@ export interface MbaRouteDeps {
      */
     estPublie(tenantId: string, flowId: string): Promise<boolean>;
   };
+  /**
+   * Les essais de l'onglet « Tester » (`src/mba/essais.ts`) : écrits après chaque réponse du bac à sable, relus au retour
+   * sur l'onglet. Requis : un câblage qui l'oublierait ne compile pas.
+   */
+  essais: Pick<EssaisMbaStore, 'ecrire' | 'lister'>;
   stats: {
     /**
      * Les messages écrits par l'agent de Meta, depuis toujours. Par espace et non par numéro : `conversations`
@@ -164,20 +171,34 @@ async function avecMessageEnBase(
   return choix === null ? settings : { ...settings, handoff: { ...choix } };
 }
 
-/** Contexte commun à toutes les routes : tenant vérifié, numéro vérifié, client prêt. null = déjà répondu. */
-async function contexte(
+/** Tenant vérifié, numéro vérifié comme étant le sien. null = déjà répondu (404). */
+async function numeroVerifie(
   req: FastifyRequest,
   reply: FastifyReply,
   deps: MbaRouteDeps,
-): Promise<{ tenant: string; pn: string; client: MbaClient } | null> {
+): Promise<{ tenant: string; pn: string } | null> {
   const tenant = espaceVerifie(req);
   const { phoneNumberId } = req.params as { phoneNumberId: string };
   if (!(await deps.repo.phoneNumberBelongsToTenant(phoneNumberId, tenant))) {
     await reply.code(404).send({ error: 'numéro inconnu pour ce tenant' });
     return null;
   }
-  return { tenant, pn: phoneNumberId, client: await deps.meta.mbaClientForTenant(tenant) };
+  return { tenant, pn: phoneNumberId };
 }
+
+/** Contexte commun aux routes qui parlent à Meta : numéro vérifié, client prêt. null = déjà répondu. */
+async function contexte(
+  req: FastifyRequest,
+  reply: FastifyReply,
+  deps: MbaRouteDeps,
+): Promise<{ tenant: string; pn: string; client: MbaClient } | null> {
+  const n = await numeroVerifie(req, reply, deps);
+  if (!n) return null;
+  return { ...n, client: await deps.meta.mbaClientForTenant(n.tenant) };
+}
+
+/** Meta rend ces champs sans contrat vérifié : on ne garde que du texte. */
+const texteOuNul = (v: unknown): string | null => (typeof v === 'string' ? v : null);
 
 /** L'adapter HTTP fournit l'identité ; le module possède l'écriture Meta et sa règle d'historique. */
 async function appliquerDepuisFormulaire(
@@ -974,7 +995,38 @@ export function registerMba(app: FastifyInstance, deps: MbaRouteDeps, garde: Gua
     if (!nonEmpty(b.message)) return reply.code(400).send({ error: 'message requis' });
     if (b.message.length > 4096) return reply.code(400).send({ error: 'message trop long (max 4096 caractères)' });
     const conversationId = nonEmpty(b.conversationId) ? b.conversationId : undefined;
-    return reply.code(200).send(await ctx.client.test(ctx.pn, b.message.trim(), conversationId));
+    // Gardé tel quel quand Meta n'en rend pas : borné comme le message, jamais un texte sans fin en base.
+    if (conversationId !== undefined && conversationId.length > 256) return reply.code(400).send({ error: 'conversationId trop long (max 256 caractères)' });
+    const message = b.message.trim();
+    const rep = await ctx.client.test(ctx.pn, message, conversationId);
+    /**
+     * L'historique s'écrit après la réponse et ne peut pas la faire échouer, comme les essais de l'agent IA
+     * (`src/agent/essai.ts`) : on journalise et on rend la réponse. L'attente est voulue, l'écran relit l'historique
+     * juste après. La conversation retenue est celle que Meta rend, sinon celle qu'on lui a envoyée.
+     */
+    try {
+      await deps.essais.ecrire(ctx.tenant, ctx.pn, {
+        conversationId: texteOuNul(rep.conversation_id) ?? conversationId ?? null,
+        message,
+        reponse: texteOuNul(rep.agent_response),
+        raisonPassage: texteOuNul(rep.handoff_reason),
+        raisonSansReponse: texteOuNul(rep.no_response_reason),
+      });
+    } catch (err) {
+      // eslint-disable-next-line no-console
+      console.error(`mba: ESSAI NON ARCHIVÉ pour le tenant ${ctx.tenant}`, messageDe(err));
+    }
+    return reply.code(200).send(rep);
+  });
+
+  /**
+   * Les derniers tours d'essai de ce numéro, du plus récent au plus ancien : 200 avec une liste vide, jamais 404 pour
+   * « rien encore ». Lus chez nous seulement : aucun appel à Meta, donc pas de client.
+   */
+  app.get(`${base}/test/essais`, g, async (req, reply) => {
+    const n = await numeroVerifie(req, reply, deps);
+    if (!n) return;
+    return reply.code(200).send({ essais: await deps.essais.lister(n.tenant, n.pn, ESSAIS_AFFICHES) });
   });
 
   /**

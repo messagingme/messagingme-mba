@@ -2,7 +2,7 @@
 description: Le Meta Business Agent, le répondeur de WhatsApp : quand il répond, comment le régler, son plafond, et comment reprendre la main.
 ecran: mba-settings
 source_section: MBA, le répondeur de Meta (menu « AI Agent » > MBA)
-source_empreinte: f6eaf6
+source_empreinte: 4bbb2c
 publique: oui
 rubrique: parler-aux-clients
 rang: 11
@@ -68,7 +68,8 @@ formulaires et carrousels que l'agent envoie lui-même quand la situation que vo
 la conversation), Outils (ce que l'agent a le droit de faire : poser une étiquette, enregistrer une
 information, envoyer un bloc, lancer un scénario, appeler un système que vous avez connecté), Fichiers
 (jusqu'à 100 Mo de documents de connaissance), Sites web (les pages qu'il va lire), Historique et Tester (un
-bac à sable où vous lui parlez sans consommer de conversation facturée).
+bac à sable où vous lui parlez sans consommer de conversation facturée ; vos essais y restent 14 jours, rangés par
+conversation et visibles par tous les administrateurs de l'espace).
 Ce menu se range en colonne à gauche du contenu ; sur un téléphone, il redevient la barre horizontale du
 haut.
 

@@ -399,7 +399,7 @@ export const relaisMbaInerte: Pick<MbaRelaisDeps, 'journaliserForme' | 'resolveu
   resolveurMcp: neDevraitPasEtreAppelee('resolveurMcp'),
 };
 
-export const mbaInerte: Pick<MbaRouteDeps, 'journaliserSuppression' | 'reglages' | 'stats' | 'attendre' | 'formulaires'> = {
+export const mbaInerte: Pick<MbaRouteDeps, 'journaliserSuppression' | 'reglages' | 'stats' | 'attendre' | 'formulaires' | 'essais'> = {
   journaliserSuppression: async () => {},
   formulaires: { estPublie: neDevraitPasEtreAppelee('formulaires.estPublie') },
   reglages: {
@@ -410,6 +410,8 @@ export const mbaInerte: Pick<MbaRouteDeps, 'journaliserSuppression' | 'reglages'
     poserMessagePassage: neDevraitPasEtreAppelee('reglages.poserMessagePassage'),
   },
   stats: { messagesEcritsParMba: async () => 0 },
+  // L'historique des essais : rien d'écrit, rien à relire.
+  essais: { ecrire: async () => {}, lister: async () => [] },
   // Sans attente : la seconde relecture de l'audience à l'allumage part tout de suite.
   attendre: async () => {},
 };

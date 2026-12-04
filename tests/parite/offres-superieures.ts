@@ -20,7 +20,7 @@ export interface RouteOffreSuperieure {
 const lot7 = (quoi: string): RouteOffreSuperieure => ({ quoi });
 // L'agent de Meta et le RCS emportent au lot 7 leurs blocs de scénario, que la recette ne dit pas (B10, livraison 8e) ;
 // les autres blocs qu'elle ne dit pas sont laissés à l'éditeur (`RESTE_A_L_EDITEUR`, `tests/parite/adresses.ts`).
-const MBA = lot7('l’agent de Meta (Meta Business Agent) : budget, statut, réglages, déploiement, fiche, FAQ, compétences, messages interactifs, sites, fichiers, essai et activation ; et l’envoi au MBA d’un scénario (son bloc « Envoyer au MBA »), que la recette ne dit pas');
+const MBA = lot7('l’agent de Meta (Meta Business Agent) : budget, statut, réglages, déploiement, fiche, FAQ, compétences, messages interactifs, sites, fichiers, essai et ses essais gardés, activation ; et l’envoi au MBA d’un scénario (son bloc « Envoyer au MBA »), que la recette ne dit pas');
 const MBA_ASSISTANT = lot7('l’assistant de configuration de l’agent de Meta');
 const MBA_OUTILS = lot7('les outils de l’agent de Meta (blocs, serveurs MCP, activation)');
 const MBA_PUBLICATION = lot7('la publication de l’agent de Meta');
@@ -193,5 +193,6 @@ export const OFFRES_SUPERIEURES: Readonly<Record<string, RouteOffreSuperieure>> 
   'POST /mba/:phoneNumberId/files': MBA,
   'DELETE /mba/:phoneNumberId/files/:fileId': MBA,
   'POST /mba/:phoneNumberId/test': MBA,
+  'GET /mba/:phoneNumberId/test/essais': MBA,
   'PUT /mba-activation': MBA,
 };

@@ -272,7 +272,7 @@ export async function demarrerWorker(): Promise<void> {
     inboxStore, settingsStore, flowStore, idempotencyStore, auditStore, erreursLivraison, echecsMessages,
     poolAttentesStore, httpLatencesStore, mesuresTachesStore, mesuresFilesStore, memoireWorkersStore, seuilsStore, nodeEventStore, trackedLinkStore, webhookStore, verrousCourts, compteurDebit, phoneStatusStore, numeroDelieStore, opsStore,
     heartbeatStore, workflowStore, automationStore, agentStore, knowledgeStore, rechercheSemantique, toolCatalog,
-    journalAppels, credits, agentSources, agentRequetes, essaisStore, depotAide, metaFactory, connexionsPub, connexionPub,
+    journalAppels, credits, agentSources, agentRequetes, essaisStore, essaisMbaStore, depotAide, metaFactory, connexionsPub, connexionPub,
     publicites, clientPubs, clientCreationPubs, workflowRuntime, clesGateway, provisionCle, accesCreditIa, fil, listeDeLAgent, alerteCredit, numeroBloqueDeLEspace, creditWhatsappBloque, ajustementCreditWhatsapp, estimerCreditCampagne, offres,
     reglagesCreditWhatsapp, conditionsCreditWhatsapp, alertesCreditWhatsapp,
     emailsProduit, emetteurEmails, envoisResend, prevenirEquipe, lienConversation, quotaModeles, comptesApplication, clientApplication,
@@ -2140,6 +2140,9 @@ export async function demarrerWorker(): Promise<void> {
     // clients (ni contact ni `wa_id`, seulement ce que l'administrateur a tapé).
     await etape('essais', `essai(s) d’agent effacé(s) (au-delà de ${RETENTION_ESSAIS_JOURS} j)`,
       () => essaisStore.purger(RETENTION_ESSAIS_JOURS));
+    // Ceux de l'onglet « Tester » de l'agent de Meta, mêmes règles. Une étape à part : son échec n'arrête pas l'autre.
+    await etape('essais-mba', `essai(s) de l’agent de Meta effacé(s) (au-delà de ${RETENTION_ESSAIS_JOURS} j)`,
+      () => essaisMbaStore.purger(RETENTION_ESSAIS_JOURS));
     // Les appels captés par le pont du code (lot 3a) : un code ne vaut que dix minutes, la transcription ne sert plus
     // qu'au dépannage. Rétention courte et en dur, comme les essais.
     await etape('codes', `appel(s) capté(s) effacé(s) (au-delà de ${RETENTION_CODES_VERIFICATION_JOURS} j)`,

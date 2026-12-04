@@ -393,6 +393,49 @@ export function testMbaAgent(tenantId: string, phoneNumberId: string, message: s
   });
 }
 
+/** Un tour d'essai gardé par le serveur (`src/mba/essais.ts`) : le message envoyé, ce que l'agent en a fait. */
+export interface EssaiMba {
+  id: string;
+  /** Celui de Meta : il regroupe les tours d'une conversation. `null` quand Meta n'en a rendu aucun. */
+  conversationId: string | null;
+  message: string;
+  reponse: string | null;
+  raisonPassage: string | null;
+  raisonSansReponse: string | null;
+  createdAt: string;
+}
+
+/**
+ * Les derniers tours d'essai de ce numéro, du plus récent au plus ancien. ⚠️ Le tableau est vérifié, pas supposé :
+ * tant que l'API qui sert cette route n'est pas déployée (la console part avant elle), la réponse est un 404 ou autre
+ * chose, et l'historique n'est qu'une commodité.
+ */
+export async function listerEssaisMba(tenantId: string, phoneNumberId: string): Promise<EssaiMba[]> {
+  const r = await request<{ essais?: unknown }>(`${base(tenantId, phoneNumberId)}/test/essais`);
+  return Array.isArray(r?.essais) ? (r.essais as EssaiMba[]) : [];
+}
+
+/** Une conversation d'essai : ses tours dans l'ordre où ils ont été joués. */
+export interface ConversationMba {
+  cle: string;
+  tours: EssaiMba[];
+}
+
+/**
+ * Regroupe les tours (du plus récent au plus ancien, tels que le serveur les rend) par conversation : la plus récente
+ * d'abord, ses tours dans l'ordre. `sauf` écarte la conversation affichée au-dessus, pour ne pas la montrer deux fois.
+ * Un tour sans conversation de Meta forme la sienne.
+ */
+export function conversationsMba(essais: EssaiMba[], sauf?: string): ConversationMba[] {
+  const parCle = new Map<string, EssaiMba[]>();
+  for (const e of essais) {
+    if (sauf !== undefined && e.conversationId === sauf) continue;
+    const cle = e.conversationId ?? `essai:${e.id}`;
+    parCle.set(cle, [...(parCle.get(cle) ?? []), e]);
+  }
+  return [...parCle].map(([cle, tours]) => ({ cle, tours: tours.reverse() }));
+}
+
 /** Ce que la route d'activation a RÉELLEMENT fait. Rendu tel quel par le serveur, rien à déduire ici. */
 export interface ResultatActivationMba {
   enabled: boolean;
