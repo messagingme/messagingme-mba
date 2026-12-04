@@ -1,5 +1,6 @@
 import type { AutomationEvent } from './match';
 import { estDeclencheurCalendly } from '../../web/lib/partage/automations';
+import type { ExecuteurSql } from '../queue/queue';
 
 /**
  * File `automation-event` : le pont entre les processus. L'API peut poser un tag, mais seul le worker sait
@@ -29,15 +30,23 @@ export const AUTOMATION_EVENT_QUEUE = 'automation-event';
  * et il déclare les options, pour qu'un groupe passé ne disparaisse pas en silence.
  */
 export interface FileDEvenements {
-  enqueue(name: string, data: unknown, opts?: { groupId?: string; startAfter?: Date }): Promise<void>;
+  enqueue(name: string, data: unknown, opts?: { groupId?: string; startAfter?: Date; dansLaTransaction?: ExecuteurSql }): Promise<void>;
 }
 
 /**
  * `depart` : l'événement n'est pas traité avant cet instant (le balayage du risque, pour partir à l'ouverture
  * de l'espace et non à 3 h du matin). Absent = tout de suite.
+ * `dansLaTransaction` : l'événement est écrit par la transaction de l'appelant, et n'existe qu'avec l'état qu'elle
+ * valide (Calendly : la fiche et son déclencheur, `src/calendly/traitement.ts`). Absente = sa propre écriture.
  */
-export async function enfilerEvenementAutomation(queue: FileDEvenements, job: AutomationEventJob, depart?: Date): Promise<void> {
-  await queue.enqueue(AUTOMATION_EVENT_QUEUE, job, { groupId: job.tenantId, ...(depart !== undefined ? { startAfter: depart } : {}) });
+export async function enfilerEvenementAutomation(
+  queue: FileDEvenements, job: AutomationEventJob, depart?: Date, dansLaTransaction?: ExecuteurSql,
+): Promise<void> {
+  await queue.enqueue(AUTOMATION_EVENT_QUEUE, job, {
+    groupId: job.tenantId,
+    ...(depart !== undefined ? { startAfter: depart } : {}),
+    ...(dansLaTransaction ? { dansLaTransaction } : {}),
+  });
 }
 
 /**

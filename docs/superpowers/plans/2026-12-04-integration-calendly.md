@@ -188,17 +188,21 @@ Relecture indépendante unique du serveur (tâches 1 à 7) : 0 rouge, 15 jaunes.
 prochain lot de fonctionnalité, celui de la carte (tâche 8). 🔴 Les cinq premiers sont à régler AVANT d'ouvrir la carte
 aux clients ; le premier se tranche par l'essai réel (un report fait depuis l'e-mail de Calendly, pas depuis notre bouton).
 
-1. **Le report sans marque** (`traitement.ts`, `fiche.ts`) : si Calendly ne recopie pas `utm_content` sur l'invité d'un
+**Les cinq premiers sont faits (2026-12-04 au soir)**, chacun avec un test vu rouge sans son correctif ; ils partent avec
+la carte. Reste ouvert sur le premier : la borne de durée d'un remplacé, sans effet tant que rien ne recalcule une fiche
+hors d'une livraison de son contact (le remplaçant arrive désormais par son ancien invité).
+
+1. ✅ **Le report sans marque** (`traitement.ts`, `fiche.ts`) : si Calendly ne recopie pas `utm_content` sur l'invité d'un
    report, le nouvel invité est ignoré et l'ancien compte pour toujours. Reprendre la fiche de l'ancien invité par
    `old_invitee` (parmi les espaces du compte), et borner la durée où un remplacé compte.
-2. **Le déclencheur perdu** (`traitement.ts`) : la fiche est validée avant l'enfilement de l'événement ; un enfilement
+2. ✅ **Le déclencheur perdu** (`traitement.ts` ; fait : l'événement s'écrit DANS la transaction de la fiche, option `db` de pg-boss, `dansLaTransaction`) : la fiche est validée avant l'enfilement de l'événement ; un enfilement
    raté rend 500, Calendly rejoue, l'état ne change plus et le déclencheur ne repart jamais. Enfiler avant la validation,
    ou poser une marque « déclencheur dû » que la surveillance rejoue.
-3. **Le rattrapage perdu** (`surveillance.ts`) : `prendreRattrapage` efface la demande avant le travail ; une erreur de
+3. ✅ **Le rattrapage perdu** (`surveillance.ts`) : `prendreRattrapage` efface la demande avant le travail ; une erreur de
    `traiterInvite` la perd. La reposer sur tout échec, et faire lever la passe à la fin si un compte a échoué (alerte).
-4. **Le rattrapage tronqué** (`surveillance.ts`, `api.ts`) : 200 pages au plus, puis « terminé » sans le dire. Au plafond,
+4. ✅ **Le rattrapage tronqué** (`surveillance.ts`, `api.ts`) : 200 pages au plus, puis « terminé » sans le dire. Au plafond,
    reposer la demande depuis le dernier rendez-vous lu et journaliser ; borner la fenêtre lue à chaque passe.
-5. **Un RDV qui survit à la purge** (`store.pg.ts`, `avecFiche`) : revérifier la fiche vivante juste après le verrou
+5. ✅ **Un RDV qui survit à la purge** (`store.pg.ts`, `avecFiche`) : revérifier la fiche vivante juste après le verrou
    (`deleted_at is null`, `for share`) et ne rien écrire si elle a disparu.
 6. **Le 410** (`calendly-webhooks.ts`) : rendu aussi pour un compte sans clé ou sans branchement, donc pendant le
    branchement (l'abonnement est créé avant que sa clé soit rangée). Ne rendre 410 que si la ligne du compte a disparu,

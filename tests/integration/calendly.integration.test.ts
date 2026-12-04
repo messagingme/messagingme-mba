@@ -77,7 +77,7 @@ describe.skipIf(!url)('le magasin Calendly', () => {
       await f.ecrireChamps({ calendly_rdv_pris: 'Oui', calendly_invite: 'B' }, ['prenom_absent']);
     });
     const rdv = await magasin.avecFiche(t1, fiche, (f) => f.rdv());
-    expect(rdv.map((r) => [r.inviteId, r.actif, r.remplaceParUri])).toEqual([['A', false, inv('B')]]);
+    expect(rdv?.map((r) => [r.inviteId, r.actif, r.remplaceParUri])).toEqual([['A', false, inv('B')]]);
     const champs = (await pool.query<{ fields: Record<string, string> }>('select fields from contacts where id = $1', [fiche])).rows[0]!.fields;
     expect(champs).toMatchObject({ prenom: 'Lea', calendly_rdv_pris: 'Oui', calendly_invite: 'B' });
     await magasin.avecFiche(t1, fiche, (f) => f.ecrireChamps({ calendly_rdv_pris: 'Non' }, ['calendly_invite']));
@@ -86,13 +86,52 @@ describe.skipIf(!url)('le magasin Calendly', () => {
     expect(apres.calendly_rdv_pris).toBe('Non');
   });
 
-  it('🔴 un rattrapage demandé se prend une seule fois, et deux demandes gardent la date la plus ancienne', async () => {
+  it('🔴 la demande de rattrapage se lit sans se retirer ; elle ne se solde ou n’avance que si personne ne l’a changée', async () => {
     const c = await magasin.trouverOuCreerCompte({ portee: 'user', cibleUri: cible('u-ratt'), organisationUri: cible('org'), nom: 'X' });
     await magasin.demanderRattrapage(c.id, new Date('2026-11-20T00:00:00Z'));
     await magasin.demanderRattrapage(c.id, new Date('2026-11-01T00:00:00Z'));
     await magasin.demanderRattrapage(c.id, new Date('2026-11-25T00:00:00Z'));
-    expect(await magasin.prendreRattrapage(c.id)).toEqual(new Date('2026-11-01T00:00:00Z'));
-    expect(await magasin.prendreRattrapage(c.id)).toBeNull();
+    const lue = await magasin.lireRattrapage(c.id);
+    expect(lue).toEqual(new Date('2026-11-01T00:00:00Z'));
+    expect(await magasin.lireRattrapage(c.id)).toEqual(lue);
+    // Une demande plus ancienne arrivée pendant le rattrapage survit à son solde.
+    await magasin.demanderRattrapage(c.id, new Date('2026-10-01T00:00:00Z'));
+    await magasin.solderRattrapage(c.id, lue!);
+    expect(await magasin.lireRattrapage(c.id)).toEqual(new Date('2026-10-01T00:00:00Z'));
+    await magasin.avancerRattrapage(c.id, new Date('2026-10-01T00:00:00Z'), new Date('2026-11-15T00:00:00Z'));
+    expect(await magasin.lireRattrapage(c.id)).toEqual(new Date('2026-11-15T00:00:00Z'));
+    await magasin.avancerRattrapage(c.id, new Date('2026-10-01T00:00:00Z'), new Date('2026-12-01T00:00:00Z'));
+    expect(await magasin.lireRattrapage(c.id)).toEqual(new Date('2026-11-15T00:00:00Z'));
+    await magasin.solderRattrapage(c.id, new Date('2026-11-15T00:00:00Z'));
+    expect(await magasin.lireRattrapage(c.id)).toBeNull();
+  });
+
+  it('🔴 une fiche supprimée entre sa recherche et son verrou : avecFiche n’écrit rien et rend null', async () => {
+    const morte = (await pool.query<{ id: string }>(
+      `insert into contacts (tenant_id, phone_e164, deleted_at) values ($1, '+33600000779', now()) returning id`, [t1],
+    )).rows[0]!.id;
+    let appele = false;
+    expect(await magasin.avecFiche(t1, morte, async () => { appele = true; return 'ecrit'; })).toBeNull();
+    expect(appele).toBe(false);
+  });
+
+  it('🔴 la fiche d’un invité déjà rangé (l’ancien invité d’un report), parmi les espaces donnés seulement', async () => {
+    const c = await magasin.trouverOuCreerCompte({ portee: 'organization', cibleUri: cible('org-report'), organisationUri: cible('org-report'), nom: 'R2' });
+    await magasin.avecFiche(t1, fiche, (f) => f.ranger({
+      inviteUri: inv('L'), inviteId: 'L', compteId: c.id, debut: new Date('2026-12-10T09:00:00Z'), conseiller: null, typeRdv: null, actif: true, remplaceParUri: null,
+    }));
+    expect(await magasin.ficheDeLInvite([t1], inv('L'))).toEqual({ tenantId: t1, contactId: fiche });
+    expect(await magasin.ficheDeLInvite([t2], inv('L'))).toBeNull();
+    expect(await magasin.ficheDeLInvite([t1], inv('inconnu'))).toBeNull();
+  });
+
+  it('🔴 sous le verrou, le numéro de la fiche se lit par la transaction, et la transaction se prête à la file', async () => {
+    const lu = await magasin.avecFiche(t1, fiche, async (f) => ({
+      waId: await f.waId(),
+      dansLaTransaction: (await f.transaction.executeSql('select count(*)::int as n from calendly_rdv where contact_id = $1', [fiche])).rows,
+    }));
+    expect(lu?.waId).toBe('33600000777');
+    expect(lu?.dansLaTransaction).toEqual([{ n: expect.any(Number) }]);
   });
 
   it('🔴 la purge RGPD d’une fiche efface ses RDV Calendly', async () => {

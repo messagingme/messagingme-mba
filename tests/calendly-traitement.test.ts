@@ -10,6 +10,9 @@ import type { RdvAEcrire, RdvStocke } from '../src/calendly/store.pg';
 const MAINTENANT = new Date('2026-12-04T12:00:00Z');
 const FICHE = '11111111-1111-4111-8111-111111111111';
 const AUTRE_FICHE = '22222222-2222-4222-8222-222222222222';
+const WA_ID = '33600000001';
+/** La transaction que le faux magasin prête au travail : l'événement doit y partir. */
+const TX = { executeSql: async () => ({ rows: [] }) };
 const inv = (id: string) => `https://api.calendly.com/scheduled_events/E/invitees/${id}`;
 
 function rdv(id: string, debut: string, o: Partial<RdvStocke> = {}): RdvStocke {
@@ -25,13 +28,17 @@ function invite(id: string, debut: string, o: Partial<InviteCalendly> = {}): Inv
   } as InviteCalendly;
 }
 
-/** Un magasin en mémoire : les espaces de chaque compte, les fiches de chaque espace, les RDV et les champs. */
-function monter(o: { consoleOuverte?: boolean } = {}) {
+/**
+ * Un magasin en mémoire : les espaces de chaque compte, les fiches de chaque espace, les RDV et les champs. Sa « transaction »
+ * s'annule comme la vraie : un travail qui lève ne laisse rien. `ficheSupprimee` : la fiche a disparu avant le verrou.
+ */
+function monter(o: { consoleOuverte?: boolean; ficheSupprimee?: boolean; sansNumero?: boolean; enfilementEnPanne?: () => boolean } = {}) {
   const espacesParCompte = new Map<string, string[]>([['compte-a', ['t1']], ['compte-org', ['t1', 't2']]]);
   const fiches = new Map<string, string>([[FICHE, 't1'], [AUTRE_FICHE, 't3']]);
   const rdvs: RdvAEcrire[] = [];
   const champs = new Map<string, Record<string, string>>();
-  const evenements: { tenantId: string; contactId: string; declencheur: string }[] = [];
+  const evenements: { tenantId: string; waId: string; declencheur: string; dansLaTransaction: boolean }[] = [];
+  let transactionOuverte = false;
   const deps: DepsTraitementCalendly = {
     magasin: {
       async espacesDuCompte(c) { return espacesParCompte.get(c) ?? []; },
@@ -39,8 +46,16 @@ function monter(o: { consoleOuverte?: boolean } = {}) {
         const t = fiches.get(contactId);
         return t && espaces.includes(t) ? { tenantId: t, contactId } : null;
       },
+      async ficheDeLInvite(espaces, inviteUri) {
+        return espaces.includes('t1') && rdvs.some((r) => r.inviteUri === inviteUri) ? { tenantId: 't1', contactId: FICHE } : null;
+      },
       async avecFiche(tenantId, contactId, travail) {
-        return travail({
+        if (o.ficheSupprimee) return null;
+        const avantRdvs = rdvs.map((r) => ({ ...r }));
+        const avantChamps = new Map([...champs].map(([k, v]) => [k, { ...v }]));
+        transactionOuverte = true;
+        try {
+          return await travail({
           async rdv() { return rdvs.map(({ compteId: _c, ...r }) => ({ ...r })); },
           async ranger(r) {
             const i = rdvs.findIndex((x) => x.inviteUri === r.inviteUri);
@@ -56,12 +71,25 @@ function monter(o: { consoleOuverte?: boolean } = {}) {
             for (const k of retirer) delete avant[k];
             champs.set(`${tenantId}|${contactId}`, { ...avant, ...poser });
           },
-        });
+          async waId() { return o.sansNumero ? null : WA_ID; },
+          transaction: TX,
+          });
+        } catch (e) {
+          rdvs.splice(0, rdvs.length, ...avantRdvs);
+          champs.clear();
+          for (const [k, v] of avantChamps) champs.set(k, v);
+          throw e;
+        } finally {
+          transactionOuverte = false;
+        }
       },
     },
     consoleOuverte: async () => o.consoleOuverte ?? true,
     fuseauDe: async () => 'Europe/Paris',
-    enfilerEvenement: async (tenantId, contactId, declencheur) => { evenements.push({ tenantId, contactId, declencheur }); },
+    enfilerEvenement: async (tenantId, waId, declencheur, dansLaTransaction) => {
+      if (o.enfilementEnPanne?.()) throw new Error('file indisponible');
+      evenements.push({ tenantId, waId, declencheur, dansLaTransaction: transactionOuverte && dansLaTransaction === TX });
+    },
   };
   const fiche = () => champs.get(`t1|${FICHE}`) ?? {};
   return { deps, rdvs, evenements, fiche };
@@ -130,7 +158,50 @@ describe('traiterInvite', () => {
       calendly_rdv_pris: 'Oui', calendly_date_rdv: '2026-12-10T09:00:00.000Z', calendly_conseiller: 'Jean Conseil',
       calendly_type_rdv: 'Entretien découverte', calendly_invite: 'A',
     });
-    expect(evenements).toEqual([{ tenantId: 't1', contactId: FICHE, declencheur: 'calendly_rdv_pris' }]);
+    expect(evenements).toEqual([{ tenantId: 't1', waId: WA_ID, declencheur: 'calendly_rdv_pris', dansLaTransaction: true }]);
+  });
+
+  it('🔴 un enfilement en échec annule la fiche avec lui : le rejeu de Calendly fait repartir le déclencheur', async () => {
+    let panne = true;
+    const { deps, evenements, fiche, rdvs } = monter({ enfilementEnPanne: () => panne });
+    await expect(traiter(deps, 'cree', invite('A', '2026-12-10T09:00:00Z'))).rejects.toThrow('file indisponible');
+    expect(rdvs).toHaveLength(0);
+    expect(fiche().calendly_rdv_pris).toBeUndefined();
+    panne = false;
+    await traiter(deps, 'cree', invite('A', '2026-12-10T09:00:00Z'));
+    expect(evenements.map((e) => [e.declencheur, e.dansLaTransaction])).toEqual([['calendly_rdv_pris', true]]);
+  });
+
+  it('🔴 une fiche supprimée ou purgée entre sa recherche et son verrou : rien n’est écrit, l’invité est ignoré', async () => {
+    const { deps, rdvs, evenements } = monter({ ficheSupprimee: true });
+    expect(await traiter(deps, 'cree', invite('A', '2026-12-10T09:00:00Z'))).toEqual({ issue: 'ignore', raison: 'fiche_inconnue' });
+    expect(rdvs).toHaveLength(0);
+    expect(evenements).toHaveLength(0);
+  });
+
+  it('une fiche sans numéro WhatsApp se range, sans événement', async () => {
+    const { deps, evenements, fiche } = monter({ sansNumero: true });
+    const r = await traiter(deps, 'cree', invite('A', '2026-12-10T09:00:00Z'));
+    expect(r).toMatchObject({ issue: 'range', declencheur: 'calendly_rdv_pris' });
+    expect(fiche().calendly_rdv_pris).toBe('Oui');
+    expect(evenements).toHaveLength(0);
+  });
+
+  it('🔴 le nouvel invité d’un report sans marque prend la fiche de son ancien invité : un seul « déplacé »', async () => {
+    const { deps, evenements, fiche } = monter();
+    await traiter(deps, 'cree', invite('A', '2026-12-10T09:00:00Z'));
+    await traiter(deps, 'annule', invite('A', '2026-12-10T09:00:00Z', { rescheduled: true, new_invitee: inv('B') }));
+    const r = await traiter(deps, 'cree', invite('B', '2026-12-12T15:00:00Z', { tracking: null, old_invitee: inv('A') }));
+    expect(r).toMatchObject({ issue: 'range', tenantId: 't1', contactId: FICHE, declencheur: 'calendly_rdv_deplace' });
+    expect(fiche()).toMatchObject({ calendly_rdv_pris: 'Oui', calendly_date_rdv: '2026-12-12T15:00:00.000Z', calendly_invite: 'B' });
+    expect(evenements.map((e) => e.declencheur)).toEqual(['calendly_rdv_pris', 'calendly_rdv_deplace']);
+  });
+
+  it('un invité sans marque dont l’ancien invité n’a jamais été rangé reste ignoré', async () => {
+    const { deps, rdvs } = monter();
+    const r = await traiter(deps, 'cree', invite('B', '2026-12-12T15:00:00Z', { tracking: null, old_invitee: inv('INCONNU') }));
+    expect(r).toEqual({ issue: 'ignore', raison: 'sans_marque' });
+    expect(rdvs).toHaveLength(0);
   });
 
   it('🔴 une annulation : Non, la date retirée, « RDV annulé »', async () => {
@@ -204,5 +275,21 @@ describe('traiterInvite', () => {
     expect(evenements).toHaveLength(0);
     await traiter(deps, 'cree', invite('FUTUR', '2026-12-20T09:00:00Z'), 'rattrapage');
     expect(evenements.map((e) => e.declencheur)).toEqual(['calendly_rdv_pris']);
+  });
+});
+
+describe('le câblage de l’événement Calendly', () => {
+  /**
+   * 🔴 Une flèche à trois paramètres est assignable au contrat qui en déclare quatre : l'ancien câblage
+   * `(tenantId, contactId, declencheur)` compilait encore, lisait le numéro comme un identifiant de fiche et enfilait hors
+   * de la transaction. Le compilateur ne voit rien ; ce test lit les deux câblages, API et worker.
+   */
+  it('🔴 l’API et le worker enfilent par le numéro reçu, DANS la transaction de la fiche', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { join } = await import('node:path');
+    for (const f of ['src/index.ts', 'src/worker.ts']) {
+      const source = readFileSync(join(__dirname, '..', f), 'utf8');
+      expect(source, f).toMatch(/enfilerEvenement: \(tenantId, waId, declencheur, dansLaTransaction\) => enfilerEvenementAutomation\(\s*queue, \{ tenantId, event: \{ kind: 'calendly', waId, declencheur \} \} satisfies AutomationEventJob, undefined, dansLaTransaction,/);
+    }
   });
 });

@@ -1,5 +1,7 @@
 import type { Pool, PoolClient } from 'pg';
 import { enTransaction } from '../db/transaction';
+import { waIdOf } from '../crm/identity';
+import type { ExecuteurSql } from '../queue/queue';
 import type { PorteeCalendly } from './api';
 
 /**
@@ -59,6 +61,10 @@ export interface FicheVerrouillee {
   /** L'ancien invité d'un report : remplacé, il cesse de compter (son remplaçant, présent, compte à sa place). */
   marquerRemplace(ancienUri: string, nouveauUri: string): Promise<void>;
   ecrireChamps(poser: Record<string, string>, retirer: readonly string[]): Promise<void>;
+  /** Le numéro WhatsApp de la fiche (`waIdOf`, la règle de routage de référence), lu par la transaction. */
+  waId(): Promise<string | null>;
+  /** La transaction de la fiche, pour y écrire l'événement de son déclencheur (`enfilerEvenementAutomation`). */
+  transaction: ExecuteurSql;
 }
 
 interface LigneCompte {
@@ -157,16 +163,36 @@ export class PgCalendlyStore {
     );
   }
 
-  /** Prend la demande de rattrapage (et la retire) : une seule copie de la surveillance la sert. */
-  async prendreRattrapage(compteId: string): Promise<Date | null> {
-    const res = await this.pool.query<{ depuis: Date | null }>(
-      `update calendly_comptes c set rattrapage_depuis = null
-         from (select id, rattrapage_depuis from calendly_comptes where id = $1 for update) avant
-        where c.id = avant.id and avant.rattrapage_depuis is not null
-        returning avant.rattrapage_depuis as depuis`,
-      [compteId],
-    );
+  /**
+   * La demande de rattrapage d'un compte, LUE sans être retirée : elle reste posée tant que le rattrapage n'a pas abouti
+   * (`solderRattrapage`). Une demande retirée avant le travail était perdue au premier échec. Une seule copie de la
+   * surveillance la sert à la fois (`avecVerrouSurveillance`) : c'est le verrou qui tient lieu de bail.
+   */
+  async lireRattrapage(compteId: string): Promise<Date | null> {
+    const res = await this.pool.query<{ depuis: Date | null }>(`select rattrapage_depuis as depuis from calendly_comptes where id = $1`, [compteId]);
     return res.rows[0]?.depuis ?? null;
+  }
+
+  /**
+   * Retire la demande servie, SEULEMENT si elle n'a pas changé pendant le rattrapage : une demande plus ancienne posée
+   * entre-temps (« Relire l'historique ») reste pour la passe suivante. La date relue n'a que des millisecondes, d'où la
+   * fenêtre d'une milliseconde.
+   */
+  async solderRattrapage(compteId: string, depuis: Date): Promise<void> {
+    await this.pool.query(
+      `update calendly_comptes set rattrapage_depuis = null
+        where id = $1 and rattrapage_depuis between $2::timestamptz - interval '1 millisecond' and $2::timestamptz + interval '1 millisecond'`,
+      [compteId, depuis],
+    );
+  }
+
+  /** Un rattrapage arrêté au plafond d'une passe : la demande avance au dernier RDV lu, si personne ne l'a changée. */
+  async avancerRattrapage(compteId: string, depuis: Date, reprise: Date): Promise<void> {
+    await this.pool.query(
+      `update calendly_comptes set rattrapage_depuis = $3::timestamptz
+        where id = $1 and rattrapage_depuis between $2::timestamptz - interval '1 millisecond' and $2::timestamptz + interval '1 millisecond'`,
+      [compteId, depuis, reprise],
+    );
   }
 
   async noterReception(compteId: string): Promise<void> {
@@ -262,10 +288,36 @@ export class PgCalendlyStore {
     return r ? { tenantId: r.tenant_id, contactId: r.id } : null;
   }
 
-  /** Travaille sur UNE fiche sous son verrou, toutes les requêtes par le client qui le tient. */
-  async avecFiche<T>(tenantId: string, contactId: string, travail: (f: FicheVerrouillee) => Promise<T>): Promise<T> {
+  /**
+   * La fiche d'un invité déjà rangé (l'ancien invité d'un report, quand Calendly n'a pas recopié la marque sur le
+   * nouveau), parmi les espaces donnés seulement ; une fiche supprimée ne compte pas.
+   */
+  async ficheDeLInvite(espaces: readonly string[], inviteUri: string): Promise<{ tenantId: string; contactId: string } | null> {
+    if (espaces.length === 0) return null;
+    const res = await this.pool.query<{ tenant_id: string; contact_id: string }>(
+      `select r.tenant_id, r.contact_id from calendly_rdv r
+         join contacts c on c.tenant_id = r.tenant_id and c.id = r.contact_id and c.deleted_at is null
+        where r.invite_uri = $1 and r.tenant_id = any($2::uuid[])`,
+      [inviteUri, espaces],
+    );
+    const r = res.rows[0];
+    return r ? { tenantId: r.tenant_id, contactId: r.contact_id } : null;
+  }
+
+  /**
+   * Travaille sur UNE fiche sous son verrou, toutes les requêtes par le client qui le tient. Rend `null` SANS RIEN
+   * ÉCRIRE quand la fiche a été supprimée ou purgée depuis qu'on l'a trouvée : `for share` la relit vivante APRÈS le
+   * verrou et la garde telle jusqu'à la validation. La purge prend ses fiches `for update` avant d'effacer leurs RDV :
+   * elle passe donc avant (la fiche n'est plus vivante ici) ou après (elle efface ce qu'on vient d'écrire), jamais entre.
+   */
+  async avecFiche<T>(tenantId: string, contactId: string, travail: (f: FicheVerrouillee) => Promise<T>): Promise<T | null> {
     return enTransaction(this.pool, async (client) => {
       await client.query(VERROU_FICHE_SQL, [contactId]);
+      const vivante = await client.query(
+        `select 1 from contacts where tenant_id = $1 and id = $2 and deleted_at is null for share`,
+        [tenantId, contactId],
+      );
+      if (vivante.rows.length === 0) return null;
       return travail(ficheSur(client, tenantId, contactId));
     });
   }
@@ -313,5 +365,14 @@ function ficheSur(client: PoolClient, tenantId: string, contactId: string): Fich
         [tenantId, contactId, JSON.stringify(poser), [...retirer]],
       );
     },
+    async waId() {
+      const res = await client.query<{ phone_e164: string | null; bsuid: string | null }>(
+        `select phone_e164, bsuid from contacts where tenant_id = $1 and id = $2 and deleted_at is null`,
+        [tenantId, contactId],
+      );
+      const r = res.rows[0];
+      return r ? waIdOf(r.phone_e164, r.bsuid) : null;
+    },
+    transaction: { executeSql: (text, values) => client.query(text, values) },
   };
 }

@@ -1,3 +1,11 @@
+/**
+ * La connexion d'une transaction OUVERTE par l'appelant, sous la forme que pg-boss sait employer (`executeSql`). Un job
+ * enfilé par elle n'existe qu'à la validation de cette transaction, et disparaît avec son annulation.
+ */
+export interface ExecuteurSql {
+  executeSql(text: string, values?: unknown[]): Promise<{ rows: unknown[] }>;
+}
+
 /** Abstraction de file de jobs : mockable en test (FakeQueue), implémentée par pg-boss. */
 export interface Queue {
   start(): Promise<void>;
@@ -19,8 +27,10 @@ export interface Queue {
      * les signaux de geste devant un arriéré d'accusés (`PRIORITE_SIGNAL`).
      * `startAfter` : le job n'est pas pris avant cet instant. Un job différé reste soumis à la rétention de
      * pg-boss (14 jours dans l'état « créé ») : ce n'est pas un agenda.
+     * `dansLaTransaction` : le job est écrit par la transaction de l'appelant (`ExecuteurSql`), donc validé ou annulé
+     * avec elle. Absente = sa propre écriture, tout de suite.
      */
-    opts?: { expireInSeconds?: number; groupId?: string; priority?: number; startAfter?: Date },
+    opts?: { expireInSeconds?: number; groupId?: string; priority?: number; startAfter?: Date; dansLaTransaction?: ExecuteurSql },
   ): Promise<void>;
   /**
    * Enregistre un worker qui traite les jobs de la file `name`.

@@ -2822,11 +2822,10 @@ async function main(): Promise<void> {
     magasin: calendlyStore,
     consoleOuverte: async (tenant) => (await offres.offreDe(tenant)).droits.fonctions.has('console'),
     fuseauDe: async (tenant) => (await settingsStore.horairesEffectifs(tenant)).timezone,
-    // L'événement se range par le numéro WhatsApp de la fiche (`waIdOfContact`, la règle de routage de référence).
-    enfilerEvenement: async (tenantId, contactId, declencheur) => {
-      const waId = await contactStore.waIdOfContact(tenantId, contactId);
-      if (waId) await enfilerEvenementAutomation(queue, { tenantId, event: { kind: 'calendly', waId, declencheur } } satisfies AutomationEventJob);
-    },
+    // L'événement part DANS la transaction de la fiche, par le numéro qu'elle y a lu (`traiterInvite`, `waIdOf`).
+    enfilerEvenement: (tenantId, waId, declencheur, dansLaTransaction) => enfilerEvenementAutomation(
+      queue, { tenantId, event: { kind: 'calendly', waId, declencheur } } satisfies AutomationEventJob, undefined, dansLaTransaction,
+    ),
   };
 
   const app = buildServer({

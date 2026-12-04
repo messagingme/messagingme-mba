@@ -1,6 +1,6 @@
 import { PgBoss } from 'pg-boss';
 import type { ConstructorOptions, MaintenanceOptions, SchedulingOptions, WorkOptions } from 'pg-boss';
-import type { Queue } from './queue';
+import type { ExecuteurSql, Queue } from './queue';
 import {
   BATTEMENT_SECONDES, DELAI_REJEU_VIDAGE_SECONDES, MONITEUR_FILES_SECONDES, RAFRAICHISSEMENT_BATTEMENT_SECONDES, SURVEILLANCE_FILES_SECONDES,
   dlqName, filetNotifieSecondes, notifieePour, pollingSecondsFor, rejeuDansLeGroupe, seuilRafalePour, videeEnContinu,
@@ -441,13 +441,17 @@ export class PgBossQueue implements Queue {
   async enqueue(
     name: string,
     data: unknown,
-    opts?: { expireInSeconds?: number; groupId?: string; priority?: number; startAfter?: Date },
+    opts?: { expireInSeconds?: number; groupId?: string; priority?: number; startAfter?: Date; dansLaTransaction?: ExecuteurSql },
   ): Promise<void> {
     await this.ensure(name);
     // `expireInSeconds` par job : dimensionne la durée max d'un run de campagne throttlé, sinon un run long
     // expirerait et serait rejoué en parallèle. `groupId` -> `group.id` : l'espace, sur lequel `work` plafonne la
     // concurrence. `priority` : voir `sendOptions` et `PRIORITE_SIGNAL`.
-    await this.boss.send(name, data as object, sendOptions(opts));
+    // `dansLaTransaction` -> `db` de pg-boss : l'insertion du job passe par la transaction de l'appelant.
+    await this.boss.send(name, data as object, {
+      ...sendOptions(opts),
+      ...(opts?.dansLaTransaction ? { db: opts.dansLaTransaction } : {}),
+    });
   }
 
   /**

@@ -20,7 +20,13 @@ function compte(o: Partial<CompteStocke> = {}): CompteStocke {
   };
 }
 
-function monter(o: { compte?: CompteStocke; espaces?: string[]; etatAbonnement?: 'active' | 'disabled' | 401; rattrapage?: Date | null; pageInvites?: number } = {}) {
+/** Un rendez-vous du faux Calendly ; seul E1 a des invités (I1 marqué, I2 sans marque). */
+const rendezVous = (n: number, debut: string) => ({ uri: `https://api.calendly.com/scheduled_events/E${n}`, start_time: debut, name: 'Entretien' });
+
+function monter(o: {
+  compte?: CompteStocke; espaces?: string[]; etatAbonnement?: 'active' | 'disabled' | 401; rattrapage?: Date | null; pageInvites?: number;
+  rendezVous?: { uri: string; start_time: string; name: string }[]; parPage?: number; pagesParPasse?: number; traitementEnPanne?: boolean;
+} = {}) {
   const appels: { methode: Methode; url: string; corps: unknown }[] = [];
   const journal: { tenantId: string; source: string; statut?: string }[] = [];
   const rdvs: RdvAEcrire[] = [];
@@ -40,7 +46,16 @@ function monter(o: { compte?: CompteStocke; espaces?: string[]; etatAbonnement?:
       if (u.pathname === '/organization_memberships') return { status: 200, json: { collection: [{ role: 'owner' }] } };
       if (methode === 'POST') return { status: 201, json: { resource: { uri: 'https://api.calendly.com/webhook_subscriptions/W-NEUF', callback_url: (corps as { url: string }).url, state: 'active' } } };
       if (u.pathname === '/scheduled_events') {
-        return { status: 200, json: { collection: [{ uri: EVT, start_time: '2026-12-20T09:00:00.000000Z', name: 'Entretien' }], pagination: { next_page_token: null } } };
+        // Comme Calendly : à partir de `min_start_time`, par début croissant, une page après l'autre.
+        const min = new Date(u.searchParams.get('min_start_time') ?? 0).getTime();
+        const tous = (o.rendezVous ?? [rendezVous(1, '2026-12-20T09:00:00.000000Z')]).filter((e) => new Date(e.start_time).getTime() >= min);
+        const parPage = o.parPage ?? 100;
+        const debut = Number(u.searchParams.get('page_token') ?? '0');
+        const suivant = debut + parPage < tous.length ? String(debut + parPage) : null;
+        return { status: 200, json: { collection: tous.slice(debut, debut + parPage), pagination: { next_page_token: suivant } } };
+      }
+      if (/^\/scheduled_events\/E[2-9]\/invitees$/.test(u.pathname)) {
+        return { status: 200, json: { collection: [], pagination: { next_page_token: null } } };
       }
       if (u.pathname === '/scheduled_events/E1/invitees') {
         if (o.pageInvites === 500) return { status: 400, json: null };
@@ -63,8 +78,11 @@ function monter(o: { compte?: CompteStocke; espaces?: string[]; etatAbonnement?:
       async poserAbonnement(_id, a) { c = { ...c, abonnementUri: a.uri, abonnementEtat: a.etat, cleSignatureChiffree: a.cleChiffree }; },
       async supprimerCompte() { supprime = true; },
       async demanderRattrapage(_id, depuis) { rattrapages.push(depuis); rattrapage = rattrapage && rattrapage < depuis ? rattrapage : depuis; },
-      async prendreRattrapage() { const d = rattrapage; rattrapage = null; return d; },
+      async lireRattrapage() { return rattrapage; },
+      async solderRattrapage(_id, depuis) { if (rattrapage?.getTime() === depuis.getTime()) rattrapage = null; },
+      async avancerRattrapage(_id, depuis, reprise) { if (rattrapage?.getTime() === depuis.getTime()) rattrapage = reprise; },
     },
+    ...(o.pagesParPasse ? { pagesParPasse: o.pagesParPasse } : {}),
     http,
     chiffrer: (x) => `chiffre:${x}`,
     dechiffrer: (x) => x.replace(/^chiffre:/, ''),
@@ -73,12 +91,16 @@ function monter(o: { compte?: CompteStocke; espaces?: string[]; etatAbonnement?:
       magasin: {
         async espacesDuCompte() { return ['t1']; },
         async ficheParmi(_e, contactId) { return contactId === FICHE ? { tenantId: 't1', contactId } : null; },
+        async ficheDeLInvite() { return null; },
         async avecFiche(_t, _c, travail) {
+          if (o.traitementEnPanne) throw new Error('base indisponible');
           return travail({
             async rdv() { return rdvs.map(({ compteId: _x, ...r }) => r); },
             async ranger(r) { const i = rdvs.findIndex((x) => x.inviteUri === r.inviteUri); if (i >= 0) rdvs[i] = r; else rdvs.push(r); },
             async marquerRemplace() {},
             async ecrireChamps() {},
+            async waId() { return '33600000001'; },
+            transaction: { executeSql: async () => ({ rows: [] }) },
           });
         },
       },
@@ -91,7 +113,7 @@ function monter(o: { compte?: CompteStocke; espaces?: string[]; etatAbonnement?:
       async clore(i) { const d = journal[journal.length - 1]; if (d) d.statut = i.status; },
     },
   };
-  return { deps, appels, journal, rdvs, rattrapages, etat: () => c, supprime: () => supprime };
+  return { deps, appels, journal, rdvs, rattrapages, etat: () => c, supprime: () => supprime, rattrapage: () => rattrapage };
 }
 
 describe('surveillerComptes', () => {
@@ -130,18 +152,42 @@ describe('surveillerComptes', () => {
     expect(journal).toEqual([{ tenantId: 't1', source: 'calendly', statut: 'refuse' }]);
   });
 
-  it('🔴 le rattrapage range les invités marqués et ignore les autres, par le même traitement que le webhook', async () => {
-    const { deps, rdvs } = monter({ rattrapage: new Date('2026-11-04T00:00:00Z') });
+  it('🔴 le rattrapage range les invités marqués et ignore les autres, par le même traitement que le webhook, puis se solde', async () => {
+    const { deps, rdvs, rattrapage } = monter({ rattrapage: new Date('2026-11-04T00:00:00Z') });
     const b = await surveillerComptes(deps, MAINTENANT);
-    expect(b).toMatchObject({ ranges: 1, ignores: 1 });
+    expect(b).toMatchObject({ ranges: 1, ignores: 1, aSuivre: 0 });
     expect(rdvs.map((r) => [r.inviteId, r.actif])).toEqual([['I1', true]]);
+    expect(rattrapage()).toBeNull();
   });
 
-  it('un rattrapage interrompu par une panne se repose pour le passage suivant', async () => {
+  it('🔴 un rattrapage interrompu par une panne de Calendly garde sa demande pour la passe suivante', async () => {
     const depuis = new Date('2026-11-04T00:00:00Z');
-    const { deps, rattrapages, journal } = monter({ rattrapage: depuis, pageInvites: 500 });
+    const { deps, rattrapages, journal, rattrapage } = monter({ rattrapage: depuis, pageInvites: 500 });
     await surveillerComptes(deps, MAINTENANT);
-    expect(rattrapages).toEqual([depuis]);
+    expect(rattrapage()).toEqual(depuis);
+    expect(rattrapages).toEqual([]);
     expect(journal.map((j) => j.statut)).toEqual(['erreur_outil']);
+  });
+
+  it('🔴 une erreur du traitement garde la demande posée, et la passe lève pour que le worker alerte', async () => {
+    const depuis = new Date('2026-11-04T00:00:00Z');
+    const { deps, rattrapage } = monter({ rattrapage: depuis, traitementEnPanne: true });
+    await expect(surveillerComptes(deps, MAINTENANT)).rejects.toThrow(/1 compte\(s\) Calendly en échec/);
+    expect(rattrapage()).toEqual(depuis);
+  });
+
+  it('🔴 au plafond d’une passe, la demande avance au dernier RDV lu, et la passe suivante finit sans rien sauter', async () => {
+    const { deps, appels, rattrapage } = monter({
+      rattrapage: new Date('2026-11-04T00:00:00Z'), parPage: 1, pagesParPasse: 2,
+      rendezVous: [rendezVous(1, '2026-12-20T09:00:00Z'), rendezVous(2, '2026-12-21T09:00:00Z'), rendezVous(3, '2026-12-22T09:00:00Z')],
+    });
+    const premiere = await surveillerComptes(deps, MAINTENANT);
+    expect(premiere.aSuivre).toBe(1);
+    expect(rattrapage()).toEqual(new Date('2026-12-21T09:00:00Z'));
+    const seconde = await surveillerComptes(deps, MAINTENANT);
+    expect(seconde.aSuivre).toBe(0);
+    expect(rattrapage()).toBeNull();
+    const lus = appels.map((a) => new URL(a.url).pathname).filter((p) => p.endsWith('/invitees')).map((p) => p.split('/')[2]);
+    expect(lus).toEqual(['E1', 'E2', 'E2', 'E3']);
   });
 });

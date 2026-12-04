@@ -15,21 +15,29 @@ import type { CompteStocke, PgCalendlyStore } from './store.pg';
  *     compte s'arrête jusqu'à un jeton neuf ;
  *   - un rattrapage demandé (branchement, « Relire l'historique », recréation) relit les rendez-vous et leurs invités,
  *     et passe chacun par le MÊME traitement que le webhook (origine `rattrapage` : pas de déclencheur pour un RDV passé).
+ *     🔴 La demande RESTE POSÉE jusqu'à ce qu'il aboutisse : un refus, une panne ou une erreur la laissent à la passe
+ *     suivante (le verrou de la surveillance tient lieu de bail). Une passe lit au plus `PAGES_PAR_PASSE` pages par
+ *     compte, et la demande avance alors au dernier RDV lu : jamais un « terminé » sur une lecture tronquée.
+ *   - une erreur inattendue sur un compte n'arrête pas les autres, puis la passe LÈVE : le worker alerte.
  */
 
 export const NOM_APPEL_CALENDLY = 'Calendly';
 const JOUR_MS = 86_400_000;
+/** Pages de rendez-vous (100 chacune) lues au plus par compte et par passe : la passe reste courte, la suite attend. */
+export const PAGES_PAR_PASSE = 20;
 
 export interface DepsSurveillanceCalendly {
   magasin: Pick<PgCalendlyStore,
     | 'comptes' | 'espacesDuCompte' | 'jetonDuCompte' | 'marquerJetonRefuse' | 'poserAbonnement' | 'supprimerCompte'
-    | 'demanderRattrapage' | 'prendreRattrapage'>;
+    | 'demanderRattrapage' | 'lireRattrapage' | 'solderRattrapage' | 'avancerRattrapage'>;
   http: HttpCalendly;
   chiffrer(clair: string): string;
   dechiffrer(chiffre: string): string;
   baseApi: string;
   traitement: DepsTraitementCalendly;
   journal: Pick<JournalAppels, 'ouvrir' | 'clore'>;
+  /** Le plafond de pages par compte et par passe ; `PAGES_PAR_PASSE` par défaut. */
+  pagesParPasse?: number;
   log?: (ligne: string) => void;
 }
 
@@ -40,7 +48,11 @@ export interface BilanSurveillance {
   refuses: number;
   ranges: number;
   ignores: number;
+  /** Les rattrapages arrêtés au plafond de la passe, qui reprendront à la suivante. */
+  aSuivre: number;
 }
+
+export type IssueRattrapage = { issue: 'fini' } | { issue: 'refus'; refus: RefusCalendly } | { issue: 'a_suivre'; reprise: Date };
 
 const schemaRendezVous = z.object({
   uri: z.string().refine((u) => estUriCalendly(u)),
@@ -75,23 +87,31 @@ async function traiterRefus(deps: DepsSurveillanceCalendly, tenantId: string, co
   await journaliser(deps, tenantId, 'erreur_outil', r.statut, 'Calendly n’a pas répondu comme prévu à la surveillance de l’abonnement.');
 }
 
-/** Relit l'historique d'un compte depuis `depuis`, page après page, et range chaque invité marqué. */
+/**
+ * Relit l'historique d'un compte depuis `depuis`, page après page (rendez-vous par début croissant), et range chaque
+ * invité marqué. Au plafond de la passe, la suite reprend au dernier RDV lu : relire celui-là ne coûte rien (ranger un
+ * invité deux fois réécrit la même ligne).
+ */
 export async function rattraper(
   deps: DepsSurveillanceCalendly, compte: CompteStocke, jeton: string, depuis: Date, maintenant: Date, bilan: BilanSurveillance,
-): Promise<RefusCalendly | null> {
+): Promise<IssueRattrapage> {
+  const plafond = deps.pagesParPasse ?? PAGES_PAR_PASSE;
   let page: string | null = null;
-  for (let n = 0; n < PAGES_MAX; n += 1) {
+  let dernierDebut: Date | null = null;
+  for (let n = 0; n < plafond; n += 1) {
     const r = await pageRendezVous(deps.http, jeton, {
       portee: compte.portee, organisationUri: compte.organisationUri, utilisateurUri: compte.cibleUri, depuis, page,
     });
-    if (!r.ok) return r;
+    if (!r.ok) return { issue: 'refus', refus: r };
     for (const brut of r.rendezVous) {
       const rdv = schemaRendezVous.safeParse(brut);
       if (!rdv.success) { bilan.ignores += 1; continue; }
+      const debut = new Date(rdv.data.start_time);
+      if (!Number.isNaN(debut.getTime())) dernierDebut = debut;
       let pageInv: string | null = null;
       for (let m = 0; m < PAGES_MAX; m += 1) {
         const inv = await pageInvites(deps.http, jeton, rdv.data.uri, pageInv);
-        if (!inv.ok) return inv;
+        if (!inv.ok) return { issue: 'refus', refus: inv };
         for (const i of inv.invites) {
           const invite = schemaInviteCalendly.safeParse({ ...(typeof i === 'object' && i !== null ? i : {}), scheduled_event: rdv.data });
           if (!invite.success) { bilan.ignores += 1; continue; }
@@ -104,13 +124,17 @@ export async function rattraper(
       }
     }
     page = r.suivant;
-    if (!page) return null;
+    if (!page) return { issue: 'fini' };
   }
-  return null;
+  if (dernierDebut && dernierDebut.getTime() > depuis.getTime()) return { issue: 'a_suivre', reprise: dernierDebut };
+  // Une passe entière de rendez-vous à la même minute : rien ne permet d'avancer, on le dit au lieu de boucler.
+  deps.log?.(`calendly-surveillance : compte ${compte.id} : rattrapage arrêté au plafond sans pouvoir avancer depuis ${depuis.toISOString()}`);
+  return { issue: 'fini' };
 }
 
 export async function surveillerComptes(deps: DepsSurveillanceCalendly, maintenant: Date): Promise<BilanSurveillance> {
-  const bilan: BilanSurveillance = { comptes: 0, supprimes: 0, recrees: 0, refuses: 0, ranges: 0, ignores: 0 };
+  const bilan: BilanSurveillance = { comptes: 0, supprimes: 0, recrees: 0, refuses: 0, ranges: 0, ignores: 0, aSuivre: 0 };
+  const echecs: string[] = [];
   for (const compte of await deps.magasin.comptes()) {
     bilan.comptes += 1;
     try {
@@ -142,18 +166,26 @@ export async function surveillerComptes(deps: DepsSurveillanceCalendly, maintena
         await deps.magasin.demanderRattrapage(compte.id, reprise);
       }
 
-      const depuis = await deps.magasin.prendreRattrapage(compte.id);
+      // La demande est LUE, pas prise : elle ne se retire qu'au bout d'un rattrapage abouti.
+      const depuis = await deps.magasin.lireRattrapage(compte.id);
       if (depuis) {
-        const refus = await rattraper(deps, compte, jeton, depuis, maintenant, bilan);
-        if (refus) {
-          // Le rattrapage reprendra au passage suivant : la demande est reposée avant de signaler.
-          await deps.magasin.demanderRattrapage(compte.id, depuis);
-          await traiterRefus(deps, jet.tenantId, compte, refus, bilan);
+        const r = await rattraper(deps, compte, jeton, depuis, maintenant, bilan);
+        if (r.issue === 'refus') {
+          await traiterRefus(deps, jet.tenantId, compte, r.refus, bilan);
+        } else if (r.issue === 'a_suivre') {
+          await deps.magasin.avancerRattrapage(compte.id, depuis, r.reprise);
+          bilan.aSuivre += 1;
+        } else {
+          await deps.magasin.solderRattrapage(compte.id, depuis);
         }
       }
     } catch (e) {
+      echecs.push(compte.id);
       deps.log?.(`calendly-surveillance : compte ${compte.id} : ${e instanceof Error ? e.message : String(e)}`);
     }
+  }
+  if (echecs.length > 0) {
+    throw new Error(`${echecs.length} compte(s) Calendly en échec (${echecs.join(', ')}) ; leur rattrapage reste demandé`);
   }
   return bilan;
 }

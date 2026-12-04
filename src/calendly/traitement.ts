@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { ExecuteurSql } from '../queue/queue';
 import { estUriCalendly, idDeUri } from './api';
 import { champsDeLaFiche, declencheurDe, etatDeLaFiche, type DeclencheurCalendly, type EtatFiche } from './fiche';
 import type { PgCalendlyStore } from './store.pg';
@@ -7,12 +8,16 @@ import type { PgCalendlyStore } from './store.pg';
  * RANGER UN INVITÉ CALENDLY SUR SA FICHE (tâche 4 du plan `2026-12-04-integration-calendly.md`). Le même traitement sert
  * le webhook et le rattrapage, en cinq temps :
  *   1. `tracking.utm_content` désigne la fiche, cherchée PARMI LES SEULS espaces branchés au compte qui a reçu la
- *      réservation (`tenant_id` dans chaque requête) ; sans lui, ou sans fiche : ignoré ;
+ *      réservation (`tenant_id` dans chaque requête). Le nouvel invité d'un report sans marque prend la fiche de son
+ *      ancien invité (`old_invitee`, déjà rangé) ; sinon, sans marque ou sans fiche : ignoré ;
  *   2. l'invité est rangé (une ligne par invité ; le rejouer réécrit la même ligne) ;
  *   3. une annulation marquée `rescheduled` garde son RDV tant que le remplaçant n'est pas arrivé ;
  *   4. la fiche se recalcule depuis tous les RDV du contact ;
  *   5. au plus un déclencheur, tiré de l'état de la fiche avant et après ; pendant un rattrapage, seulement pour un RDV
  *      encore à venir (relire l'historique ne fait pas partir de messages sur des RDV passés).
+ * 🔴 L'événement du déclencheur s'écrit DANS la transaction de la fiche : il n'existe qu'avec l'état qui l'a fait naître.
+ * Enfilé après la validation, un échec le perdait pour de bon (Calendly rejouait sur une fiche déjà à jour, donc sans
+ * changement ni déclencheur) ; enfilé à part avant elle, l'automation pouvait lire une fiche pas encore écrite.
  */
 
 const texte = z.string().max(500).nullable().optional();
@@ -45,12 +50,12 @@ export type EvenementInvite = 'cree' | 'annule';
 export type Origine = 'webhook' | 'rattrapage';
 
 export interface DepsTraitementCalendly {
-  magasin: Pick<PgCalendlyStore, 'espacesDuCompte' | 'ficheParmi' | 'avecFiche'>;
+  magasin: Pick<PgCalendlyStore, 'espacesDuCompte' | 'ficheParmi' | 'ficheDeLInvite' | 'avecFiche'>;
   /** L'offre de l'espace ouvre-t-elle la console (Pro et au-delà) ? Une route signée n'a pas d'étape d'offre. */
   consoleOuverte(tenantId: string): Promise<boolean>;
   fuseauDe(tenantId: string): Promise<string>;
-  /** Enfile l'événement d'automation du déclencheur, pour cette fiche. */
-  enfilerEvenement(tenantId: string, contactId: string, declencheur: DeclencheurCalendly): Promise<void>;
+  /** Enfile l'événement d'automation du déclencheur, par le numéro de la fiche, DANS la transaction donnée. */
+  enfilerEvenement(tenantId: string, waId: string, declencheur: DeclencheurCalendly, dansLaTransaction: ExecuteurSql): Promise<void>;
 }
 
 export type IssueTraitement =
@@ -68,17 +73,20 @@ export async function traiterInvite(
   maintenant: Date,
 ): Promise<IssueTraitement> {
   const marque = (invite.tracking?.utm_content ?? '').trim();
-  if (marque === '') return { issue: 'ignore', raison: 'sans_marque' };
-  const fiche = await deps.magasin.ficheParmi(await deps.magasin.espacesDuCompte(compteId), marque);
-  if (!fiche) return { issue: 'ignore', raison: 'fiche_inconnue' };
-  if (!(await deps.consoleOuverte(fiche.tenantId))) return { issue: 'ignore', raison: 'hors_offre' };
+  const espaces = await deps.magasin.espacesDuCompte(compteId);
+  let fiche = marque === '' ? null : await deps.magasin.ficheParmi(espaces, marque);
+  // Un report : Calendly peut ne pas recopier la marque sur le nouvel invité. Sa fiche est celle de l'ancien, déjà rangé.
+  if (!fiche && invite.old_invitee) fiche = await deps.magasin.ficheDeLInvite(espaces, invite.old_invitee);
+  if (!fiche) return { issue: 'ignore', raison: marque === '' ? 'sans_marque' : 'fiche_inconnue' };
+  const { tenantId, contactId } = fiche;
+  if (!(await deps.consoleOuverte(tenantId))) return { issue: 'ignore', raison: 'hors_offre' };
   const debut = new Date(invite.scheduled_event.start_time);
   if (Number.isNaN(debut.getTime())) return { issue: 'ignore', raison: 'date_illisible' };
-  const fuseau = await deps.fuseauDe(fiche.tenantId);
+  const fuseau = await deps.fuseauDe(tenantId);
   const hote = (invite.scheduled_event.event_memberships ?? []).map((m) => (m.user_name ?? '').trim()).find((n) => n !== '') ?? null;
   const annule = evenement === 'annule' || invite.status === 'canceled';
 
-  const { avant, apres, rdvApres } = await deps.magasin.avecFiche(fiche.tenantId, fiche.contactId, async (f) => {
+  const fait = await deps.magasin.avecFiche(tenantId, contactId, async (f) => {
     const avant = etatDeLaFiche(await f.rdv(), maintenant);
     await f.ranger({
       inviteUri: invite.uri,
@@ -97,14 +105,19 @@ export async function traiterInvite(
     const apres = etatDeLaFiche(rdvApres, maintenant);
     const champs = champsDeLaFiche(apres, fuseau);
     await f.ecrireChamps(champs.poser, champs.retirer);
-    return { avant, apres, rdvApres };
-  });
 
-  let declencheur = declencheurDe(avant, apres, rdvApres);
-  if (declencheur && origine === 'rattrapage') {
-    const quand = rdvDuDeclencheur(declencheur, avant, apres);
-    if (!quand || quand.getTime() < maintenant.getTime()) declencheur = null;
-  }
-  if (declencheur) await deps.enfilerEvenement(fiche.tenantId, fiche.contactId, declencheur);
-  return { issue: 'range', tenantId: fiche.tenantId, contactId: fiche.contactId, declencheur };
+    let declencheur = declencheurDe(avant, apres, rdvApres);
+    if (declencheur && origine === 'rattrapage') {
+      const quand = rdvDuDeclencheur(declencheur, avant, apres);
+      if (!quand || quand.getTime() < maintenant.getTime()) declencheur = null;
+    }
+    if (declencheur) {
+      const waId = await f.waId();
+      if (waId) await deps.enfilerEvenement(tenantId, waId, declencheur, f.transaction);
+    }
+    return { declencheur };
+  });
+  // La fiche a été supprimée ou purgée entre sa recherche et son verrou : rien n'a été écrit.
+  if (!fait) return { issue: 'ignore', raison: 'fiche_inconnue' };
+  return { issue: 'range', tenantId, contactId, declencheur: fait.declencheur };
 }

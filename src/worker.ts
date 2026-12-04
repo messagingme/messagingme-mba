@@ -1822,10 +1822,10 @@ export async function demarrerWorker(): Promise<void> {
         magasin: calendlyStore,
         consoleOuverte: async (t) => (await offres.offreDe(t)).droits.fonctions.has('console'),
         fuseauDe: async (t) => (await settingsStore.horairesEffectifs(t)).timezone,
-        enfilerEvenement: async (tenantId, contactId, declencheur) => {
-          const waId = await contactStore.waIdOfContact(tenantId, contactId);
-          if (waId) await enfilerEvenementAutomation(queue, { tenantId, event: { kind: 'calendly', waId, declencheur } } satisfies AutomationEventJob);
-        },
+        // L'événement part DANS la transaction de la fiche, par le numéro qu'elle y a lu (`traiterInvite`, `waIdOf`).
+        enfilerEvenement: (tenantId, waId, declencheur, dansLaTransaction) => enfilerEvenementAutomation(
+          queue, { tenantId, event: { kind: 'calendly', waId, declencheur } } satisfies AutomationEventJob, undefined, dansLaTransaction,
+        ),
       },
       journal: journalAppels,
       // eslint-disable-next-line no-console
