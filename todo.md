@@ -66,8 +66,16 @@ l'attente de `tests/vitrine-boutique.test.ts`.
 ## Klaviyo, lots B et C (spec `docs/superpowers/specs/2026-12-04-integration-klaviyo-design.md`, décidés le 2026-12-04)
 
 - **B, les segments Klaviyo en audiences** : en cours depuis le 2026-12-04, son état est dans `wip.md`.
-- **C, les signaux WhatsApp dans Klaviyo** : le second adaptateur du dictionnaire, à côté de Batch, qui ne pousse que
-  vers un profil connu de Klaviyo et n'en crée jamais un (Klaviyo facture au profil actif).
+- **C, les signaux WhatsApp dans Klaviyo** : en cours depuis le 2026-12-04 (plan
+  `docs/superpowers/plans/2026-12-04-klaviyo-lot-c-signaux.md`), son état est dans `wip.md`.
+- **L'état de la fiche en propriétés du profil Klaviyo** (`em_last_intent`, `em_risk_level`... ; la spec du lot C les
+  prévoyait) : écarté du lot C tant qu'on n'a pas MESURÉ sur un compte Klaviyo si `attributes.properties` d'un
+  `PATCH /api/profiles/{id}` remplace les propriétés du marchand ou les complète (la documentation ne le dit pas ; seul
+  `meta.patch_properties.unset` est décrit). Remplacer effacerait ses propriétés. Mesure : un profil d'essai avec une
+  propriété à lui, un PATCH d'une autre, relire le profil.
+- **Chercher le profil Klaviyo d'une fiche par son téléphone** (lecture seule, `GET /api/profiles` filtré) pour remonter
+  les signaux d'un contact qui n'est dans aucun segment suivi : écarté du lot C (une lecture par fiche inconnue, et un
+  cache de « pas trouvé » à tenir). À faire si un marchand bute sur « signaux sans profil ».
 
 ## 🟡 Klaviyo, lot B, livraison B2-console (le volet des filtres) : ce qui reste de la relecture (2026-12-04, aucun rouge)
 

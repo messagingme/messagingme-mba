@@ -34,6 +34,8 @@ mapping lui-même dans Tools > Webhooks entrants.
 - 🔴 Un critère « Segment Klaviyo » qui rend « personne » au lieu d'être refusé quand le segment n'est pas lu : une
   campagne partirait vers zéro destinataire sans le dire (même règle que Shopify).
 - Un contact STOP réabonné par un import ou un flow Klaviyo.
+- 🔴 Des propriétés du profil Klaviyo du marchand effacées par celles qu'on y écrit (ajouté le 2026-12-04 au plan du lot C :
+  la documentation ne dit pas si `attributes.properties` remplace ou complète).
 
 ## Contraintes
 
@@ -125,8 +127,9 @@ est déjà écrit pour recevoir une destination par adaptateur.
   `batch.ts` et `travail-batch.ts`. Même ligne de réglage que le lot B, avec un interrupteur « Envoyer les événements
   WhatsApp à Klaviyo » et l'option du résumé (décochée par défaut, comme Batch).
 - Chaque événement part en `POST /api/events` : nom de métrique = nom du dictionnaire (`em_replied`...), propriétés = ses
-  champs, `unique_id` = `em_event_id`, `time` = l'heure où il s'est produit. L'état courant de la fiche (`em_*`) part en
-  propriétés du profil.
+  champs, `unique_id` = `em_event_id`, `time` = l'heure où il s'est produit. ~~L'état courant de la fiche (`em_*`) part en
+  propriétés du profil.~~ Écarté du lot C le 2026-12-04 (décision 1 de son plan) : la documentation ne dit pas si des
+  propriétés écrites remplacent celles du marchand ; elles attendent une mesure sur un compte (`todo.md`).
 - 🔴 **Identité** : le profil est désigné par son `id` Klaviyo lu dans `klaviyo_profils`, jamais par le téléphone ni
   l'e-mail, qui feraient créer un profil. Une fiche sans profil n'est pas poussée, et l'écran du réglage compte ces
   signaux. La règle d'identité aujourd'hui écrite en dur pour Batch (`identifiantPoussable`, `src/signaux/completer.ts`)

@@ -62,7 +62,17 @@ B1-console, le volet de Tools > Intégrations > Klaviyo, le suit (en ligne). B2,
 quatre outils de Claude, attend l'approbation de son déploiement (run 47396374983, épinglé sur 19f664648 ; la sonde et le
 plugin 0.3.107 suivent). B2-console, le volet Klaviyo des filtres et la fiche publique « Cibler un segment Klaviyo », est
 poussé : le volet reste invisible tant que l'API de B2 n'annonce pas la liste. Reste l'essai réel avec un compte Klaviyo
-(`docs/prive/ESSAIS-REELS.md`, 337), puis le lot C.
+(`docs/prive/ESSAIS-REELS.md`, 337).
+
+## KLAVIYO, LOT C : LES SIGNAUX WHATSAPP DANS KLAVIYO (EN COURS)
+
+Plan `docs/superpowers/plans/2026-12-04-klaviyo-lot-c-signaux.md` (même décision de Julien, « A, puis B, puis C »).
+Les événements seuls : l'état de la fiche en propriétés du profil attend une mesure (décision 1 du plan, `todo.md`).
+C0, la migration 0344 seule, est poussée : elle s'applique en production (`migration=avant`) AVANT que le code de C1
+n'arrive sur `main`, parce que ce code la lit sur un chemin chaud (exigé par la relecture de C1). C1, le serveur
+(l'adaptateur et sa file `signaux-klaviyo`, la route de l'interrupteur), est écrit, testé et relu, et attend cette
+application. Puis C1-console : la section « Événements WhatsApp » de la carte et la fiche publique. L'essai réel demande
+un compte Klaviyo.
 
 ## LE CENTRE D'AIDE (EN COURS)
 

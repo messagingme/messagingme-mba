@@ -30,8 +30,9 @@
 
 ## Livraisons, dans l'ordre (chacune pousse seule)
 
-1. **C1, le serveur** : migration 0344, champs communs, identité par adaptateur, adaptateur, travail, destination, route et vue ; déployé en `migration=avant` (approbation de Julien). La migration n'ajoute que des colonnes à défaut constant, qu'aucun ancien code ne lit, sur une table qui n'est ni nommée par la purge ni écrite par un chemin chaud : elle part avec son code (pas de C0).
-2. **C1-console, la carte** : la section « Événements WhatsApp » de Tools > Intégrations > Klaviyo, la fiche d'aide publique, `features.md`. Poussée après C1 : inerte tant que l'API déployée n'annonce pas `signaux` dans sa vue (la console ne montre la section que sur cette annonce, comme le volet Klaviyo des filtres), donc sans fenêtre où l'écran appelle une route absente.
+1. **C0, la migration 0344 seule** : poussée, puis appliquée en production (`migration=avant`, approbation de Julien) AVANT que le code de C1 n'arrive sur `main`. ⚠️ Ce plan disait d'abord « pas de C0 », sur un seul sens de la question (l'ancien code survit à 0344, c'est vrai). La relecture de C1 a posé l'autre : le code de C1 ne survit PAS sans elle. `PgKlaviyoStore.etat` et `brancher` nomment ses colonnes (la carte du lot B, le branchement, les outils de Claude et la relecture de nuit tomberaient en 42703), et l'émetteur des signaux, sur le chemin chaud, les lit à chaque signal. Une session voisine qui déploierait un commit postérieur à C1 en `migration=aucune` casserait le lot B en ligne : c'est la règle du `CLAUDE.md`, une migration qu'un chemin chaud nomme part SEULE.
+2. **C1, le serveur** : champs communs, identité par adaptateur, adaptateur, travail, destination, route et vue ; poussé quand 0344 est appliquée en production, puis déployé (approbation de Julien).
+3. **C1-console, la carte** : la section « Événements WhatsApp » de Tools > Intégrations > Klaviyo, la fiche d'aide publique, `features.md`. Poussée après C1 : inerte tant que l'API déployée n'annonce pas `signaux` dans sa vue (la console ne montre la section que sur cette annonce, comme le volet Klaviyo des filtres), donc sans fenêtre où l'écran appelle une route absente.
 
 ## Global Constraints
 
@@ -136,9 +137,16 @@
 
 - `docs/aide/fiches/envoyer-les-evenements-whatsapp-a-klaviyo.md` (publique, offre Pro, sans capture), sa version anglaise, le registre de `tests/aide-fiches-format.test.ts`, `npm run vitrine:aide`, le compte des pages de `tests/vitrine-aide.test.ts`, description de 160 caractères au plus ; la phrase du droit Events dans les consignes de clé de la carte.
 - `features.md` (la section Klaviyo), l'empreinte de la fiche relue (`tests/aide-proposer.test.ts`).
+- 🔴 **Les promesses devenues fausses** (relevées en écrivant C1) : « Nothing is ever written in Klaviyo » dans la
+  description de `connect_klaviyo` (`src/mcp/outils-klaviyo.ts`) et « Rien ne s'écrit chez Klaviyo » dans la fiche
+  « Cibler un segment Klaviyo » (et sa version anglaise, et leurs pages générées) : la lecture des segments n'écrit rien,
+  la remontée écrit des événements. Les reformuler dans cette livraison, celle qui rend l'interrupteur atteignable.
+  ⚠️ La description de l'outil change le plugin (`npm run plugin:generer`, `doc:md`, `vitrine:cas`, montée de version) :
+  seulement après la publication du plugin de B2, sinon son suivi refuse de publier (`plugin/` aurait bougé).
 - Après le push : `aide:charger` en production (montage de `docs/aide` du commit, DEPLOY.md).
 
 ## Déploiement
 
-- C1 : CI verte job par job, puis `gh workflow run deploy-scaleway.yml --ref main -f migration=avant -f commit=<sha>`, approbation de Julien. Après : la route répond 401 sans session (elle existe), colonnes relues en base sur la machine, sonde de la file vide. Aucun plugin à publier (aucun outil de Claude).
+- C0 : CI verte job par job, puis `gh workflow run deploy-scaleway.yml --ref main -f migration=avant -f commit=<sha de C0>` quand la file des déploiements n'a aucun run en attente qu'il remplacerait, approbation de Julien. Après : colonnes, défauts et contraintes relus en base sur la machine (`npm run migrations`, puis les colonnes sous leur nom). Les sessions voisines sont prévenues : tout déploiement d'un commit à partir de C0 peut prendre `migration=avant` sans risque pour l'ancien code.
+- C1 : poussé une fois 0344 relue en base ; CI verte job par job, puis le déploiement épinglé (`migration=aucune`), approbation de Julien. Après : la route répond 401 sans session (elle existe), sonde de la file vide. Aucun plugin à publier (aucun outil de Claude).
 - C1-console : poussée après le push de C1, CI de la console verte ; la section apparaît avec le déploiement de C1.

@@ -22,3 +22,9 @@ export const TEXTE_ATTESTATION_KLAVIYO_MAX = 1000;
 export const MESSAGE_SYNCHRO_KLAVIYO_MAX = 500;
 /** La clé privée une fois chiffrée (`ENCRYPTION_KEY`) : une clé `pk_` fait une quarantaine de caractères en clair. */
 export const CLE_CHIFFREE_KLAVIYO_MAX = 2000;
+/**
+ * Les causes d'une suspension de la remontée des signaux (lot C, migration 0344, `tests/migration-0344.test.ts`) : `cle`, Klaviyo
+ * a refusé la clé (401) ; `droits`, elle n'a pas le droit d'écrire des événements (403).
+ */
+export const CAUSES_REFUS_SIGNAUX_KLAVIYO = ['cle', 'droits'] as const;
+export type CauseRefusSignauxKlaviyo = (typeof CAUSES_REFUS_SIGNAUX_KLAVIYO)[number];
