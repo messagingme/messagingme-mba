@@ -84,8 +84,9 @@ webhook payloads change when invitees reschedule events », schéma du webhook),
   (les octets reçus, avant toute lecture du JSON). Les exemples de Calendly refusent un horodatage de plus de 180 s.
   `v1` ne sert pas de clé d'idempotence.
 - Les paramètres `utm_*` de l'adresse de réservation reviennent dans l'objet `tracking` de l'invité (`utm_campaign`,
-  `utm_source`, `utm_medium`, `utm_content`, `utm_term`, `salesforce_uuid`) : vérifié dans le webhook. Dans la réponse de
-  `GET /scheduled_events/{uuid}/invitees` (le rattrapage) : à relire dans l'OpenAPI avant le plan.
+  `utm_source`, `utm_medium`, `utm_content`, `utm_term`, `salesforce_uuid`) : vérifié dans le webhook. La liste des
+  invités d'un rendez-vous (`GET /scheduled_events/{uuid}/invitees`, le rattrapage) rend le même objet Invitee ; l'essai
+  réel le confirme (une réservation d'avant le branchement, remontée par le rattrapage).
 - Un report fait deux livraisons : `invitee.canceled` de l'ancien invité (`rescheduled: true`, `new_invitee` = adresse du
   nouveau), et `invitee.created` du nouveau (`old_invitee` = adresse de l'ancien). La doc les donne dans cet ordre ; la
   fiche Calendly du CSM le dit non garanti, et le traitement ne compte pas dessus. Deux invités distincts : ne pas les
@@ -98,9 +99,10 @@ webhook payloads change when invitees reschedule events », schéma du webhook),
 - Livraison : délais de 10 s pour se connecter et de 15 s pour lire ; toute réponse hors 2xx (redirection comprise) est un
   échec, réessayé avec un délai croissant pendant 24 h au plus ; ensuite l'abonnement passe `state: disabled` et il faut le
   SUPPRIMER puis en créer un neuf (`retry_started_at` date le premier échec non résolu). 🔴 **Une réponse 410 supprime
-  l'abonnement sur-le-champ, sans nouvel essai** : notre route ne répond jamais 410.
-- Paramètres de `GET /scheduled_events` (organisation, utilisateur, bornes de date, statut, pagination) : à relire dans
-  l'OpenAPI avant le plan.
+  l'abonnement sur-le-champ, sans nouvel essai** : notre route ne le rend que pour un compte disparu de chez nous (un
+  compte sans clé ou sans branchement rend 401, Calendly réessaie : décision du 2026-12-04, jaune 6 de la relecture).
+- `GET /scheduled_events` : `organization` (portée organisation) ou `user` (un conseiller), `min_start_time`, `sort=
+  start_time:asc`, `count` (100 au plus) et `page_token` ; le rattrapage lit par passes et reprend au dernier début lu.
 - Hôte fixe `api.calendly.com` : `fetch` avec `withRetry`, pas la garde d'adresse publique (comme Batch et Klaviyo).
 - Le jeton se chiffre par `ENCRYPTION_KEY`, ne se réaffiche jamais, et son branchement comme son débranchement entrent
   au journal des actions.
@@ -159,7 +161,7 @@ demande (non-objectif de ce lot).
 - Le modèle est Batch, l'intégration « clé collée » du dépôt : secret chiffré par `encryptSecret` (`src/crypto/secretbox.ts`)
   et jamais rendu, module `src/http/integration-<nom>.ts` monté sous la garde admin
   (`entree(…, 'tenant', …, toutes('console'))` dans `src/server.ts`), corps lu par Zod `.strict()`, journal
-  `integration.branchee` / `integration.modifiee` / `integration.debranchee`, carte dans un `VoletIntegration` de
+  `integration.modifiee` / `integration.debranchee`, carte dans un `VoletIntegration` de
   `web/app/integrations/page.tsx` gardée par `useFermeture`. Différence avec Batch : plusieurs comptes par espace, et un
   même compte dans plusieurs espaces.
 - On colle un jeton personnel. Le test lit le compte (`GET /users/me`, puis son organisation et son rôle) et affiche ce
