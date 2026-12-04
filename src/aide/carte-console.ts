@@ -14,6 +14,7 @@ export const CARTE_CONSOLE: EcranAide[] = [
   {"cle":"api-keys","href":"/developers/keys","fr":"Clés d'API","en":"API keys","acces":"admin","chemin":["Developers"]},
   {"cle":"automations","href":"/automations","fr":"Autres","en":"Other","acces":"admin","chemin":["Scénario","Automation"]},
   {"cle":"automations-hubspot","href":"/automations/hubspot","fr":"HubSpot","en":"HubSpot","acces":"admin","chemin":["Scénario","Automation"]},
+  {"cle":"automations-klaviyo","href":"/automations/klaviyo","fr":"Klaviyo","en":"Klaviyo","acces":"admin","chemin":["Scénario","Automation"]},
   {"cle":"automations-shopify","href":"/automations/shopify","fr":"Shopify","en":"Shopify","acces":"admin","chemin":["Scénario","Automation"]},
   {"cle":"campagnes","href":"/campaigns","fr":"Campagnes","en":"Campaigns","acces":"admin","chemin":[]},
   {"cle":"chaine","href":"/chaine","fr":"Chaîne","en":"Channel","acces":"admin","chemin":[]},

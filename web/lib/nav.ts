@@ -353,8 +353,9 @@ export function arbresNav(t: Traducteur, badgeInbox = 0): ListesNav {
     /**
      * 🔴 « SCÉNARIO » REMPLACE « AUTOMATION » (menu « Scénario », lot 7 ; spec du 2026-11-18, § 2, cadrée avec Julien) :
      * le **Builder** (l'ancien Contenu > Scénario, déplacé) et l'**Automation**, rangée PAR SOURCE. Shopify n'apparaît
-     * qu'avec une boutique (`navSansShopify`), HubSpot qu'avec un portail relié (`navSansHubspot`) ; « Autres » (les
-     * automations du Builder) toujours, donc le groupe n'est jamais vide.
+     * qu'avec une boutique (`navSansShopify`), HubSpot qu'avec un portail relié (`navSansHubspot`) ; Klaviyo toujours (lot A
+     * de l'intégration Klaviyo : un flow Klaviyo appelle l'API, rien à brancher avant) ; « Autres » (les automations du
+     * Builder) toujours, donc le groupe n'est jamais vide.
      * ⚠️ AUCUNE ADRESSE NE BOUGE : `/workflows` et `/automations` gardent leur page et leur clé. Un favori ou un lien
      * d'e-mail rouvre la même page, sous son nouveau chemin. Les rôles suivent `automations` : réservé aux admins.
      */
@@ -363,6 +364,7 @@ export function arbresNav(t: Traducteur, badgeInbox = 0): ListesNav {
       { key: 'automation', label: t('Automation', 'Automation'), children: [
         { key: 'automations-shopify', href: '/automations/shopify', label: t('Shopify', 'Shopify') },
         { key: 'automations-hubspot', href: '/automations/hubspot', label: t('HubSpot', 'HubSpot') },
+        { key: 'automations-klaviyo', href: '/automations/klaviyo', label: t('Klaviyo', 'Klaviyo') },
         { key: 'automations', href: '/automations', label: t('Autres', 'Other') },
       ] },
     ] },

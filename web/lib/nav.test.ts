@@ -324,7 +324,7 @@ describe('le menu « Scénario »', () => {
   const t = (fr: string) => fr;
   const feuille = (e: NavEntree) => ({ key: e.key, href: e.href, label: e.label, enfants: e.children?.length ?? 0 });
   const scenario = () => arbresNav(t).console.find((e) => e.key === 'scenario');
-  const NOUVELLES = ['automations-shopify', 'automations-hubspot', 'automations'] as const;
+  const NOUVELLES = ['automations-shopify', 'automations-hubspot', 'automations-klaviyo', 'automations'] as const;
 
   it('🔴 il prend la place d’« Automation » dans la liste du haut : après Publicités, avant AI Agent, un groupe à icône', () => {
     const cles = arbresNav(t).console.map((e) => e.key);
@@ -335,15 +335,16 @@ describe('le menu « Scénario »', () => {
     expect(scenario()?.icone).toBe('scenario');
   });
 
-  it('🔴 son arbre : Builder, puis Automation rangée par source (Shopify, HubSpot, Autres), à leurs adresses', () => {
+  it('🔴 son arbre : Builder, puis Automation rangée par source (Shopify, HubSpot, Klaviyo, Autres), à leurs adresses', () => {
     expect((scenario()?.children ?? []).map(feuille)).toEqual([
       { key: 'workflows', href: '/workflows', label: 'Builder', enfants: 0 },
-      { key: 'automation', href: undefined, label: 'Automation', enfants: 3 },
+      { key: 'automation', href: undefined, label: 'Automation', enfants: 4 },
     ]);
     const automation = scenario()?.children?.find((e) => e.key === 'automation');
     expect((automation?.children ?? []).map(feuille)).toEqual([
       { key: 'automations-shopify', href: '/automations/shopify', label: 'Shopify', enfants: 0 },
       { key: 'automations-hubspot', href: '/automations/hubspot', label: 'HubSpot', enfants: 0 },
+      { key: 'automations-klaviyo', href: '/automations/klaviyo', label: 'Klaviyo', enfants: 0 },
       { key: 'automations', href: '/automations', label: 'Autres', enfants: 0 },
     ]);
   });
@@ -352,7 +353,7 @@ describe('le menu « Scénario »', () => {
     const en = arbresNav((_fr, anglais) => anglais).console.find((e) => e.key === 'scenario');
     expect(en?.label).toBe('Scenario');
     expect(en?.children?.map((e) => e.label)).toEqual(['Builder', 'Automation']);
-    expect(en?.children?.[1]?.children?.map((e) => e.label)).toEqual(['Shopify', 'HubSpot', 'Other']);
+    expect(en?.children?.[1]?.children?.map((e) => e.label)).toEqual(['Shopify', 'HubSpot', 'Klaviyo', 'Other']);
   });
 
   it('🔴 le Builder a QUITTÉ Contenu : une seule entrée vers /workflows dans toute la barre, et les adresses ne bougent pas', () => {
@@ -430,10 +431,10 @@ describe('navSansShopify et navSansHubspot', () => {
     expect(cles(navSansHubspot(tout(), true))).toEqual(cles(tout()));
   });
 
-  it('les deux à la fois : Automation garde « Autres », à son adresse', () => {
+  it('les deux à la fois : Automation garde Klaviyo (rien à brancher avant) et « Autres », à leurs adresses', () => {
     const haut = navSansHubspot(navSansShopify(arbresNav(t).console, false), false);
     const automation = haut.find((e) => e.key === 'scenario')?.children?.find((e) => e.key === 'automation');
-    expect(automation?.children?.map((e) => [e.key, e.href])).toEqual([['automations', '/automations']]);
+    expect(automation?.children?.map((e) => [e.key, e.href])).toEqual([['automations-klaviyo', '/automations/klaviyo'], ['automations', '/automations']]);
   });
 });
 
@@ -501,7 +502,7 @@ describe('la barre selon l’offre', () => {
     // Les écrans d'une Free (spec offres v2) sont ouverts à toutes les offres, et eux seuls.
     for (const cle of ECRANS_FREE) expect(fonctionDeLaPage(toutes(), cle), cle).toBeNull();
     // Le reste exige la console : un écran sans fonction propre, une page hors de la barre, une clé inconnue.
-    for (const cle of ['contacts', 'campagnes', 'automations', 'automations-shopify', 'automations-hubspot', 'agents', 'templates', 'widgets', 'webhooks-sortants', 'admin', 'inconnue']) {
+    for (const cle of ['contacts', 'campagnes', 'automations', 'automations-shopify', 'automations-hubspot', 'automations-klaviyo', 'agents', 'templates', 'widgets', 'webhooks-sortants', 'admin', 'inconnue']) {
       expect(fonctionDeLaPage(toutes(), cle), cle).toBe('console');
     }
   });
