@@ -45,6 +45,11 @@ peut faire partir les confirmations du besoin « agenda » vers n'importe quel n
 Make, qui sait poser `X-Webhook-Secret`. Décision de Julien du 2026-12-04 : plus tard (le risque est faible, l'adresse
 est secrète et ses appels plafonnés). Le jour venu : un mode « signature de l'éditeur » sur le webhook entrant
 (`src/http/webhook-entrant.ts`), Calendly d'abord, la clé de signature saisie dans la console.
+Si l'intégration Calendly native est décidée puis livrée (spec
+`docs/superpowers/specs/2026-12-04-integration-calendly-design.md`, en attente de Julien), elle remplace ce chemin : la
+ligne `calendly` de `src/csm/outils-du-client.ts` et le niveau « Suivi » du besoin agenda y mènent (le jeton collé dans
+Tools > Intégrations, le rendez-vous rangé sur la fiche par l'identifiant glissé dans le lien, sans question téléphone
+ni webhook entrant).
 
 ## 🟡 Un caractère nul dans une valeur reçue par un webhook entrant fait échouer l'écriture du contact (relecture du 2026-12-04)
 
