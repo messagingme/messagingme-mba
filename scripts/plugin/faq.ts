@@ -267,6 +267,18 @@ export const FAQ: readonly EntreeFaq[] = [
     source: 'src/stripe/abonnement.ts (PRIX_NUMERO_HT_CENTIMES) ; src/offres/offres.ts (numeroInclus) ; src/offres/numero-inclus.ts (inclutLeNumero, l’essai du Pro)',
   },
   {
+    id: 'numero-britannique',
+    question: { fr: 'Pourquoi un numéro britannique ?', en: 'Why a UK number?' },
+    reponse: {
+      fr: 'Un numéro britannique s’obtient sans formalité : nous en gardons une réserve, et le vôtre vous est attribué tout de suite, sans dossier ni délai. Le pays du numéro ne change rien pour WhatsApp : il écrit à vos clients en France comme ailleurs. Vous voulez un numéro français ? Apportez le vôtre : un numéro qui ne sert dans aucune application WhatsApp, ou celui de votre application WhatsApp Business.',
+      en: 'A UK number comes with no paperwork: we keep a pool of them, and yours is assigned right away, with no file and no wait. The number’s country changes nothing for WhatsApp: it writes to your customers wherever they are. Want a number from your own country? Bring your own: a number used in no WhatsApp app, or your WhatsApp Business app’s number.',
+    },
+    // Décision 5 du lot 2 du CSM : une réponse publique, sans nommer le fournisseur, dont Julien a validé le fond
+    // (2026-12-04, sans la phrase sur l'attribution des numéros français, non établie). « Tout de suite » plutôt que
+    // « dès le paiement » : en formule Pro, le numéro s'obtient sans rien payer.
+    source: 'docs/aide/fiches/numero-fourni-par-messaging-me.md (le numéro britannique de notre réserve) ; la décision 5 du lot 2 du CSM (docs/superpowers/plans/2026-12-03-csm-lot2-savoir-faire.md), texte validé par Julien le 2026-12-04 ; « sans formalité » mesuré chez notre fournisseur à l’achat de la réserve',
+  },
+  {
     id: 'combien-de-messages',
     question: { fr: 'Combien de messages puis-je envoyer ?', en: 'How many messages can I send?' },
     reponse: {

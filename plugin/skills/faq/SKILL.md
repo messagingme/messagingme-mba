@@ -225,6 +225,14 @@ No: it is rented for €3.50 a month, included in Pro. During the Pro trial, it 
 
 Non : il est loué 3,50 € par mois, inclus en formule Pro. Pendant l’essai de la formule Pro, il se paie 3,50 €, déduits de votre première facture de formule Pro, et non remboursés si vous ne la gardez pas au bout de l’essai. Un numéro que vous apportez reste à vous.
 
+## Why a UK number?
+
+A UK number comes with no paperwork: we keep a pool of them, and yours is assigned right away, with no file and no wait. The number’s country changes nothing for WhatsApp: it writes to your customers wherever they are. Want a number from your own country? Bring your own: a number used in no WhatsApp app, or your WhatsApp Business app’s number.
+
+**FR · Pourquoi un numéro britannique ?**
+
+Un numéro britannique s’obtient sans formalité : nous en gardons une réserve, et le vôtre vous est attribué tout de suite, sans dossier ni délai. Le pays du numéro ne change rien pour WhatsApp : il écrit à vos clients en France comme ailleurs. Vous voulez un numéro français ? Apportez le vôtre : un numéro qui ne sert dans aucune application WhatsApp, ou celui de votre application WhatsApp Business.
+
 ## How many messages can I send?
 
 Three limits. The plan’s: 1,000 templates a month on Free, unlimited on Pro; replies within the 24-hour window never count. The API’s: a daily quota per workspace, set by the plan, where templates and replies are counted separately (sending templates never takes the room of replies), raised on request; beyond it, the quota_exceeded refusal until the next day. And Meta’s, which sets what a number can send and raises it with its quality.
