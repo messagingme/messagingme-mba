@@ -5,6 +5,46 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-04 : le connecteur d'API par client et secret (OAuth client credentials), et la migration 0341
+
+Décision de Julien le jour même, après la table des CRM du CSM : Salesforce, Zoho CRM et Sellsy n'acceptent qu'OAuth
+par un client et son secret, que le connecteur ne savait pas demander (il ne connaissait que l'identifiant et le mot de
+passe, `oauth_password`). Plan `docs/superpowers/plans/2026-12-04-connecteur-oauth-client.md`.
+
+- Le mode neuf `oauth_client` (« Client et secret (OAuth) ») : `grant_type=client_credentials`, le secret dans le corps,
+  l'adresse du jeton envoyée telle quelle (le `soid` de Zoho y voyage), le même cache et la même pause après refus que
+  le mot de passe. Le mot devant le jeton se règle (`Zoho-oauthtoken`), un mot seul vérifié trois fois (route, outil MCP,
+  relecture en base). Le secret qui change de rôle (clé, mot de passe, secret de client) se ressaisit (`secret_a_ressaisir`).
+- Lu à la source avant d'écrire : Salesforce (corps ou Basic, aucun scope, pas d'`expires_in`, External Client App et
+  utilisateur d'intégration), Sellsy (client « Personal » seulement, exemple en JSON), Zoho (paramètres montrés dans
+  l'adresse, `soid` exigé, jeton d'une heure, et une erreur rendue en 200 : `{"error":"invalid_client"}`, traitée en refus
+  avec sa pause après la relecture).
+- La migration 0341 recrée les deux CHECK de `agent_tool_sources` sous leurs noms, relus en production avant (11 sources,
+  toutes dans les sur-ensembles ; aucune transaction longue ; dernière appliquée 0340).
+- Vérifié : huit mutations du code et une de la migration (banc PGlite), chacune attrapée par son test ; une relecture
+  indépendante, aucun rouge, deux jaunes corrigés avant la poussée (le message « identifiant ou mot de passe » devenu
+  « identifiants ou secret », et le refus de Zoho rendu en 200).
+- Déployé le 2026-12-04 (run 47353748929, `migration=avant`, approuvé par Julien), commit 1fba7f032 : les deux CHECK
+  relus en base sous leurs noms, `oauth_client` admis, 0341 appliquée ; les 11 sources relues par le vrai code
+  (`PgSourceStore.lister`, en lecture seule), la connexion du mode par mot de passe intacte ; l'aide rechargée depuis
+  l'image déployée (387 lignes, aucune retirée). Reste l'essai réel sur un compte Zoho gratuit.
+
+## 2026-12-04 : CSM virtuel, lot 2 : un catalogue neutre, la qualification par l'agent IA, et un septième besoin
+
+À la relecture de Julien (décisions 11 et 12 du plan `2026-12-03-csm-lot2-savoir-faire.md`), commit fed840f47, sans
+déploiement (le catalogue ne sert que la compétence générée et ses tests).
+
+- Le catalogue parle du CSM, plus de Claude : la même source servira l'agent de la console (lot 4) et Claude ou Codex,
+  donc un client du Pro sans Claude et un utilisateur de Claude reçoivent les mêmes réponses.
+- « Qualifier des leads » passe par l'agent IA (avant l'équipe, en conversation, prospects reçus) ; le parcours de tri
+  scripté du pilote sort du catalogue.
+- Septième besoin, « Répondre avec les données du client » : la fiche (commandes Shopify comprises), le CRM en lecture
+  puis en écriture par le connecteur d'API, l'outil maison. La table des outils du client gagne la famille CRM (neuf
+  CRM, plus Axonaut et Sellsy), lue à la source par un agent : le mode de notre connecteur, la clé et son écran, la
+  recherche par numéro, la lecture, l'écriture ; et la passerelle Make ou n8n qui répond à la place d'un CRM qu'aucun de
+  nos modes n'appelle. Ce constat (Salesforce, Zoho CRM, Sellsy en OAuth client credentials) a fait décider le lot
+  suivant, le même jour.
+
 ## 2026-12-04 : la page Boutiques Shopify montre les segments
 
 Demande de Julien (« on ne parle pas assez des segments ») : une section « Vos segments » entre « Ce que nous faisons »
