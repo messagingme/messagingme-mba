@@ -1,7 +1,7 @@
 ---
 description: A Klaviyo flow sends a WhatsApp template or starts a scenario through its Webhook action: the console gives you the address, the key and the body to paste.
 slug: send-whatsapp-from-a-klaviyo-flow
-traduit_de: a128aa
+traduit_de: 9d0237
 ---
 # Send a WhatsApp message from a Klaviyo flow
 
@@ -29,8 +29,10 @@ If you lose it, create a new one in the same place; the old one stays valid unti
 keys. Revoke it too if it gets out of Klaviyo.
 
 **4. Paste into Klaviyo.** In Klaviyo, open Flows then your flow and drag the "Webhook" action. Paste the address into
-"Destination URL", add the header with "+ Add Headers" (Key: Authorization, Value: the copied value), paste the body
-into "Body", then "Save".
+"Destination URL", add two headers with "+ Add Headers" (Key: Content-Type, Value: application/json; then Key:
+Authorization, Value: the copied value), paste the body into "Body", then "Save".
+
+Without the Content-Type header, Klaviyo does not send the body as JSON, and every call is refused.
 
 Klaviyo requires two-step authentication, and a Manager, Admin or Owner role, to add a webhook.
 

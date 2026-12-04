@@ -9,6 +9,7 @@ import { IntegrationAutomatisation } from '@/components/IntegrationAutomatisatio
 import { ReglageIntegrationBatch } from '@/components/ReglageIntegrationBatch';
 import { ReglageHubspot } from '@/components/ReglageHubspot';
 import { ReglageSalesforce } from '@/components/ReglageSalesforce';
+import { IntegrationKlaviyo } from '@/components/IntegrationKlaviyo';
 import { ReglageShopify } from '@/components/ReglageShopify';
 
 /**
@@ -58,6 +59,11 @@ function Integrations({ tenantId }: { tenantId: string }) {
         <VoletIntegration cle="shopify" logo="/logos/shopify-noir.svg" logoLarge nom="Shopify"
           resume={t('Commandes, expéditions et paniers abandonnés sur WhatsApp.', 'Orders, shipping and abandoned carts on WhatsApp.')}>
           <ReglageShopify tenantId={tenantId} siAbsente={enTravaux} />
+        </VoletIntegration>
+        {/* Klaviyo (lot A, 2026-12-04) : à côté de Shopify, l'outil e-mail de la boutique. Le volet oriente, rien ne se branche. */}
+        <VoletIntegration cle="klaviyo" logo="/logos/klaviyo.svg" logoLarge nom="Klaviyo"
+          resume={t('Vos flows Klaviyo envoient des messages WhatsApp.', 'Your Klaviyo flows send WhatsApp messages.')}>
+          <IntegrationKlaviyo />
         </VoletIntegration>
         {/* L'outil qui reçoit les signaux (lot 6 de l'API publique). */}
         <VoletIntegration cle="batch" logo="/logos/batch.svg" logoLarge nom="Batch"

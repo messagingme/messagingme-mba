@@ -2,7 +2,7 @@
 description: Un flow Klaviyo envoie un modèle WhatsApp ou lance un scénario par son action Webhook : la console vous donne l'adresse, la clé et le corps à coller.
 ecran: automations-klaviyo
 source_section: Klaviyo : envoyer un modèle WhatsApp depuis un flow (Scénario > Automation > Klaviyo)
-source_empreinte: a0a317
+source_empreinte: b5e243
 publique: oui
 rubrique: parler-aux-clients
 rang: 22
@@ -36,8 +36,10 @@ Perdue, vous en créez une nouvelle au même endroit ; l'ancienne reste valable 
 Developers > Clés d'API. Révoquez-la aussi si elle circule hors de Klaviyo.
 
 **4. Coller dans Klaviyo.** Dans Klaviyo, ouvrez Flows puis votre flow et faites glisser l'action « Webhook ». Collez
-l'adresse dans « Destination URL », ajoutez l'en-tête par « + Add Headers » (Key : Authorization, Value : la valeur
-copiée), collez le corps dans « Body », puis « Save ».
+l'adresse dans « Destination URL », ajoutez deux en-têtes par « + Add Headers » (Key : Content-Type, Value :
+application/json ; puis Key : Authorization, Value : la valeur copiée), collez le corps dans « Body », puis « Save ».
+
+Sans l'en-tête Content-Type, Klaviyo n'envoie pas le corps en JSON, et chaque appel est refusé.
 
 Klaviyo demande la double authentification, et un rôle Manager, Admin ou Owner, pour ajouter un webhook.
 

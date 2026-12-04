@@ -75,6 +75,9 @@ test('🔴 un modèle à deux variables : le corps relie le prénom et la donné
   await expect(corps).toContainText('"value": "{{ event.extra.checkout_url }}"');
   await expect(corps).not.toContainText('consent');
   await expect(page.getByTestId('klaviyo-adresse')).toHaveText(/\/v1\/sends$/);
+  // 🔴 Le type du corps d'abord : Klaviyo ne le pose pas, et l'API refuserait chaque appel en 415.
+  await expect(page.getByTestId('klaviyo-entete-type-nom')).toHaveText('Content-Type');
+  await expect(page.getByTestId('klaviyo-entete-type-valeur')).toHaveText('application/json');
   await expect(page.getByTestId('klaviyo-entete-nom')).toHaveText('Authorization');
   await page.getByTestId('klaviyo-creer-cle').click();
   await expect(page.getByTestId('klaviyo-entete-valeur')).toHaveText('Bearer mba_cle_de_test');

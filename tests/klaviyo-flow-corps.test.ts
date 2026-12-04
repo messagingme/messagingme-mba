@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  cheminEvenementValide, corpsDuFlow, texteDuCorps, type ChoixFlow, type CibleFlow,
+  cheminEvenementValide, corpsDuFlow, enTetesDuWebhook, texteDuCorps, type ChoixFlow, type CibleFlow,
 } from '../web/lib/klaviyo-flow';
 import { schemaCorps, schemaDestinataire } from '../src/api/envoi-public';
 import { validateParamMapping } from '../src/crm/template';
@@ -136,5 +136,12 @@ describe('le corps fabriqué pour un flow Klaviyo', () => {
     expect(() => corpsDuFlow(choix({ cible: modele(1), valeurs: [{ kind: 'evenement', chemin: 'a b' }], replis: [''] }))).toThrow();
     expect(() => corpsDuFlow(choix({ cible: { ...modele(0), id: '' } as CibleFlow }))).toThrow();
     expect(() => corpsDuFlow(choix({ cible: { kind: 'scenario', code: '' } }))).toThrow();
+  });
+
+  it('🔴 les en-têtes : Content-Type JSON d’abord (Klaviyo ne le pose pas, l’API refuserait en 415), puis la clé', () => {
+    expect(enTetesDuWebhook('mba_cle')).toEqual([
+      { cle: 'Content-Type', valeur: 'application/json' },
+      { cle: 'Authorization', valeur: 'Bearer mba_cle' },
+    ]);
   });
 });

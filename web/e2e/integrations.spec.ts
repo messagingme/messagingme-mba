@@ -44,7 +44,7 @@ test('🔴 « Intégrations » est la première entrée de Tools, et la page por
   await expect(page.getByRole('heading', { name: 'Intégrations', level: 1 })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Intégrations', exact: true })).toHaveAttribute('href', '/integrations');
   // Un volet par outil, replié : on déplie celui qu'on règle.
-  for (const cle of ['shopify', 'batch', 'hubspot', 'salesforce', 'dynamics', 'automatisation']) {
+  for (const cle of ['shopify', 'klaviyo', 'batch', 'hubspot', 'salesforce', 'dynamics', 'automatisation']) {
     await expect(page.getByTestId(`volet-${cle}`)).not.toHaveAttribute('open', /.*/);
   }
   await expect(page.getByTestId('integration-hubspot')).toBeHidden();
@@ -109,4 +109,13 @@ test('Make, n8n, Zapier : le volet oriente, sens par sens, vers les écrans qui 
   await expect(lien('automatisation-webhook-sortant')).toHaveAttribute('href', '/developers/evenements');
   await expect(lien('automatisation-connecteur')).toHaveAttribute('href', '/connecteurs');
   await expect(volet.getByTestId('automatisation-guide')).toHaveAttribute('href', 'https://app.messagingme.fr/aide/brancher-make-n8n-ou-zapier/');
+});
+
+test('Klaviyo : le volet oriente vers la page d’envoi depuis un flow et vers le guide', async ({ page }) => {
+  await monter(page);
+  await page.goto('/integrations#integration-klaviyo');
+  const volet = page.getByTestId('volet-klaviyo');
+  await expect(volet).toHaveAttribute('open', '');
+  await expect(volet.getByTestId('klaviyo-envoi-flow').getByRole('link')).toHaveAttribute('href', '/automations/klaviyo');
+  await expect(volet.getByTestId('klaviyo-guide')).toHaveAttribute('href', 'https://app.messagingme.fr/aide/envoyer-un-whatsapp-depuis-un-flow-klaviyo/');
 });

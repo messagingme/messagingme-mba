@@ -8,7 +8,7 @@ import { varCountOf } from '@/lib/fields';
 import { BASE } from '@/lib/http';
 import { useT } from '@/lib/i18n';
 import {
-  DROITS_CLE_KLAVIYO, NOM_CLE_KLAVIYO, TAGS_PROFIL, cheminEvenementValide, texteDuCorps,
+  DROITS_CLE_KLAVIYO, NOM_CLE_KLAVIYO, TAGS_PROFIL, cheminEvenementValide, enTetesDuWebhook, texteDuCorps,
   type CibleFlow, type CleProfil, type ValeurVariable,
 } from '@/lib/klaviyo-flow';
 import { inputCls } from '@/lib/ui';
@@ -24,6 +24,8 @@ import { Squelette } from '@/components/Squelette';
 
 /** L'adresse que Klaviyo appelle : l'API publique, jamais la console (`/v1` n'est pas servi par Vercel). */
 const ADRESSE_ENVOI = `${BASE.startsWith('http') ? BASE : API_PUBLIQUE}/v1/sends`;
+/** Les deux en-têtes, dans l'ordre de `enTetesDuWebhook` : le type du corps, puis la clé (dont la valeur attend sa création). */
+const [EN_TETE_TYPE, EN_TETE_CLE] = enTetesDuWebhook('') as [{ cle: string; valeur: string }, { cle: string; valeur: string }];
 
 type Sorte = 'modele' | 'scenario';
 interface Ligne { sorte: ValeurVariable['kind']; cle: CleProfil; chemin: string; texte: string; repli: string }
@@ -206,11 +208,19 @@ export function AutomationsKlaviyo({ tenantId }: { tenantId: string }) {
         <h2 className="text-sm font-medium text-ink-900">{t('3. À coller dans l’action Webhook du flow', '3. To paste into the flow’s Webhook action')}</h2>
         <Copiable titre="Destination URL" valeur={ADRESSE_ENVOI} testid="klaviyo-adresse" />
         <div className="space-y-2">
-          <p className="text-sm text-ink-900">{t('En-tête (« + Add Headers »)', 'Header (“+ Add Headers”)')}</p>
-          <Copiable titre="Key" valeur="Authorization" testid="klaviyo-entete-nom" />
+          <p className="text-sm text-ink-900">{t('Premier en-tête (« + Add Headers »)', 'First header (“+ Add Headers”)')}</p>
+          <Copiable titre="Key" valeur={EN_TETE_TYPE.cle} testid="klaviyo-entete-type-nom" />
+          <Copiable titre="Value" valeur={EN_TETE_TYPE.valeur} testid="klaviyo-entete-type-valeur" />
+          <p className="text-sm text-ink-500">
+            {t('Indispensable : sans lui, Klaviyo n’envoie pas le corps en JSON et chaque appel est refusé.', 'Required: without it, Klaviyo does not send the body as JSON and every call is refused.')}
+          </p>
+        </div>
+        <div className="space-y-2">
+          <p className="text-sm text-ink-900">{t('Second en-tête (« + Add Headers » à nouveau)', 'Second header (“+ Add Headers” again)')}</p>
+          <Copiable titre="Key" valeur={EN_TETE_CLE.cle} testid="klaviyo-entete-nom" />
           {cleCreee ? (
             <>
-              <Copiable titre="Value" valeur={`Bearer ${cleCreee}`} testid="klaviyo-entete-valeur" />
+              <Copiable titre="Value" valeur={enTetesDuWebhook(cleCreee)[1]!.valeur} testid="klaviyo-entete-valeur" />
               <p className="text-sm text-danger-700">{t('Copiez-la maintenant : elle ne se réaffichera pas.', 'Copy it now: it will not be shown again.')}</p>
             </>
           ) : (
@@ -238,8 +248,8 @@ export function AutomationsKlaviyo({ tenantId }: { tenantId: string }) {
           : <p className="text-sm text-ink-500">{t('Le corps s’affiche quand le message et ses variables sont choisis.', 'The body appears once the message and its variables are chosen.')}</p>}
         <p className="text-sm text-ink-500">
           {t(
-            'Dans Klaviyo : Flows > votre flow, faites glisser l’action « Webhook », collez l’adresse dans « Destination URL », ajoutez l’en-tête par « + Add Headers », collez le corps dans « Body », puis « Save ».',
-            'In Klaviyo: Flows > your flow, drag the “Webhook” action, paste the address into “Destination URL”, add the header with “+ Add Headers”, paste the body into “Body”, then “Save”.',
+            'Dans Klaviyo : Flows > votre flow, faites glisser l’action « Webhook », collez l’adresse dans « Destination URL », ajoutez les deux en-têtes par « + Add Headers », collez le corps dans « Body », puis « Save ».',
+            'In Klaviyo: Flows > your flow, drag the “Webhook” action, paste the address into “Destination URL”, add both headers with “+ Add Headers”, paste the body into “Body”, then “Save”.',
           )}
         </p>
       </section>

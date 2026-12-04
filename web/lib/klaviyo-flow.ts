@@ -55,6 +55,19 @@ export const DROITS_CLE_KLAVIYO = ['sends:create'] as const;
 /** La source de l'accord marketing attesté, gardée sur la fiche. */
 export const SOURCE_ACCORD_KLAVIYO = 'klaviyo';
 
+/**
+ * Les deux en-têtes à poser dans l'action Webhook (« + Add Headers »), dans l'ordre. 🔴 Klaviyo ne pose pas
+ * `Content-Type` de lui-même : sans `application/json`, l'API refuse le corps en 415 avant même de lire la clé (mesuré
+ * le 2026-12-04 sur api.messagingme.app : 415 pour un formulaire ou un corps sans type, 401 sans clé pour du JSON). Sans
+ * ce premier en-tête, chaque passage du flow échouait.
+ */
+export function enTetesDuWebhook(valeurDeCle: string): ReadonlyArray<{ cle: string; valeur: string }> {
+  return [
+    { cle: 'Content-Type', valeur: 'application/json' },
+    { cle: 'Authorization', valeur: `Bearer ${valeurDeCle}` },
+  ];
+}
+
 const TELEPHONE = '{{ person.phone_number }}';
 const CHEMIN_MAX = 100;
 const CHEMIN = /^[A-Za-z0-9_]+(\.[A-Za-z0-9_]+)*$/;
