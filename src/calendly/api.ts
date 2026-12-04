@@ -18,7 +18,11 @@ export const API_CALENDLY = 'https://api.calendly.com';
 export const EVENEMENTS_ABONNES = ['invitee.created', 'invitee.canceled'] as const;
 /** Une page, le plafond de l'API pour les rendez-vous et leurs invités. */
 export const PAGE_CALENDLY = 100;
-/** Un rattrapage s'arrête là : 200 pages de 100, bien au-delà de trente jours d'un vrai compte. */
+/**
+ * Le plafond d'une liste paginée de Calendly (les invités d'un rendez-vous, les abonnements d'une portée) : 200 pages de
+ * 100. Les rendez-vous d'un rattrapage, eux, se lisent par passes (`PAGES_PAR_PASSE`, `surveillance.ts`), jusqu'à un an
+ * en arrière avec « Relire l'historique ».
+ */
 export const PAGES_MAX = 200;
 const DELAI_MS = 15_000;
 const URI_MAX = 500;

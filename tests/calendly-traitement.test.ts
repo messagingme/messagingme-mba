@@ -39,6 +39,7 @@ function monter(o: { consoleOuverte?: boolean; ficheSupprimee?: boolean; sansNum
   const champs = new Map<string, Record<string, string>>();
   const evenements: { tenantId: string; waId: string; declencheur: string; dansLaTransaction: boolean }[] = [];
   let transactionOuverte = false;
+  let ignores = 0;
   const deps: DepsTraitementCalendly = {
     magasin: {
       async espacesDuCompte(c) { return espacesParCompte.get(c) ?? []; },
@@ -46,6 +47,7 @@ function monter(o: { consoleOuverte?: boolean; ficheSupprimee?: boolean; sansNum
         const t = fiches.get(contactId);
         return t && espaces.includes(t) ? { tenantId: t, contactId } : null;
       },
+      async noterIgnore() { ignores += 1; },
       async ficheDeLInvite(espaces, inviteUri) {
         return espaces.includes('t1') && rdvs.some((r) => r.inviteUri === inviteUri) ? { tenantId: 't1', contactId: FICHE } : null;
       },
@@ -92,7 +94,7 @@ function monter(o: { consoleOuverte?: boolean; ficheSupprimee?: boolean; sansNum
     },
   };
   const fiche = () => champs.get(`t1|${FICHE}`) ?? {};
-  return { deps, rdvs, evenements, fiche };
+  return { deps, rdvs, evenements, fiche, ignores: () => ignores };
 }
 const traiter = (deps: DepsTraitementCalendly, ev: 'cree' | 'annule', i: InviteCalendly, origine: 'webhook' | 'rattrapage' = 'webhook', compte = 'compte-a') =>
   traiterInvite(deps, compte, ev, i, origine, MAINTENANT);
@@ -195,6 +197,15 @@ describe('traiterInvite', () => {
     expect(r).toMatchObject({ issue: 'range', tenantId: 't1', contactId: FICHE, declencheur: 'calendly_rdv_deplace' });
     expect(fiche()).toMatchObject({ calendly_rdv_pris: 'Oui', calendly_date_rdv: '2026-12-12T15:00:00.000Z', calendly_invite: 'B' });
     expect(evenements.map((e) => e.declencheur)).toEqual(['calendly_rdv_pris', 'calendly_rdv_deplace']);
+  });
+
+  it('🔴 une réservation ignorée au webhook est comptée pour la carte ; relue au rattrapage, elle ne l’est pas une seconde fois', async () => {
+    const { deps, ignores } = monter();
+    await traiter(deps, 'cree', invite('X', '2026-12-10T09:00:00Z', { tracking: null }));
+    await traiter(deps, 'cree', invite('Y', '2026-12-10T09:00:00Z', { tracking: { utm_content: AUTRE_FICHE } }));
+    expect(ignores()).toBe(2);
+    await traiter(deps, 'cree', invite('X', '2026-12-10T09:00:00Z', { tracking: null }), 'rattrapage');
+    expect(ignores()).toBe(2);
   });
 
   it('un invité sans marque dont l’ancien invité n’a jamais été rangé reste ignoré', async () => {

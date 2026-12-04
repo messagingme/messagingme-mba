@@ -50,7 +50,7 @@ export type EvenementInvite = 'cree' | 'annule';
 export type Origine = 'webhook' | 'rattrapage';
 
 export interface DepsTraitementCalendly {
-  magasin: Pick<PgCalendlyStore, 'espacesDuCompte' | 'ficheParmi' | 'ficheDeLInvite' | 'avecFiche'>;
+  magasin: Pick<PgCalendlyStore, 'espacesDuCompte' | 'ficheParmi' | 'ficheDeLInvite' | 'avecFiche' | 'noterIgnore'>;
   /** L'offre de l'espace ouvre-t-elle la console (Pro et au-delà) ? Une route signée n'a pas d'étape d'offre. */
   consoleOuverte(tenantId: string): Promise<boolean>;
   fuseauDe(tenantId: string): Promise<string>;
@@ -68,6 +68,18 @@ function rdvDuDeclencheur(d: DeclencheurCalendly, avant: EtatFiche, apres: EtatF
   return r?.debut ?? null;
 }
 
+/**
+ * Une réservation qui ne se rattache à aucune fiche : la carte la compte (`noterIgnore`), au webhook seulement (relire
+ * l'historique la compterait une seconde fois). Un compte raté ne fait pas rejouer la livraison : c'est un chiffre de la
+ * carte, pas une donnée.
+ */
+async function ignorer(
+  deps: DepsTraitementCalendly, compteId: string, origine: Origine, raison: 'sans_marque' | 'fiche_inconnue',
+): Promise<IssueTraitement> {
+  if (origine === 'webhook') await deps.magasin.noterIgnore(compteId).catch(() => undefined);
+  return { issue: 'ignore', raison };
+}
+
 export async function traiterInvite(
   deps: DepsTraitementCalendly, compteId: string, evenement: EvenementInvite, invite: InviteCalendly, origine: Origine,
   maintenant: Date,
@@ -77,7 +89,7 @@ export async function traiterInvite(
   let fiche = marque === '' ? null : await deps.magasin.ficheParmi(espaces, marque);
   // Un report : Calendly peut ne pas recopier la marque sur le nouvel invité. Sa fiche est celle de l'ancien, déjà rangé.
   if (!fiche && invite.old_invitee) fiche = await deps.magasin.ficheDeLInvite(espaces, invite.old_invitee);
-  if (!fiche) return { issue: 'ignore', raison: marque === '' ? 'sans_marque' : 'fiche_inconnue' };
+  if (!fiche) return ignorer(deps, compteId, origine, marque === '' ? 'sans_marque' : 'fiche_inconnue');
   const { tenantId, contactId } = fiche;
   if (!(await deps.consoleOuverte(tenantId))) return { issue: 'ignore', raison: 'hors_offre' };
   const debut = new Date(invite.scheduled_event.start_time);
@@ -118,6 +130,6 @@ export async function traiterInvite(
     return { declencheur };
   });
   // La fiche a été supprimée ou purgée entre sa recherche et son verrou : rien n'a été écrit.
-  if (!fait) return { issue: 'ignore', raison: 'fiche_inconnue' };
+  if (!fait) return ignorer(deps, compteId, origine, 'fiche_inconnue');
   return { issue: 'range', tenantId, contactId, declencheur: fait.declencheur };
 }

@@ -134,6 +134,22 @@ describe.skipIf(!url)('le magasin Calendly', () => {
     expect(lu?.dansLaTransaction).toEqual([{ n: expect.any(Number) }]);
   });
 
+  it('🔴 la carte : les ignorés du compte, et des RDV comptés sur leur PREMIER rangement, qu’une relivraison ne rajeunit pas', async () => {
+    const c = await magasin.trouverOuCreerCompte({ portee: 'organization', cibleUri: cible('org-carte'), organisationUri: cible('org-carte'), nom: 'C' });
+    await magasin.brancher(t1, c.id, 'v1.jeton-carte', null);
+    await magasin.noterIgnore(c.id);
+    await magasin.noterIgnore(c.id);
+    const ranger = () => magasin.avecFiche(t1, fiche, (f) => f.ranger({
+      inviteUri: inv('CARTE'), inviteId: 'CARTE', compteId: c.id, debut: new Date('2026-12-10T09:00:00Z'), conseiller: null, typeRdv: null, actif: true, remplaceParUri: null,
+    }));
+    await ranger();
+    await pool.query(`update calendly_rdv set recu_le = now() - interval '10 days' where invite_uri = $1`, [inv('CARTE')]);
+    await ranger();
+    const vue = (await magasin.branchementsDeLEspace(t1)).find((b) => b.compteId === c.id);
+    expect(vue).toMatchObject({ ignores: 2, rdvSeptJours: 0 });
+    expect(vue?.dernierIgnoreLe).not.toBeNull();
+  });
+
   it('🔴 la purge RGPD d’une fiche efface ses RDV Calendly', async () => {
     const c = await magasin.trouverOuCreerCompte({ portee: 'organization', cibleUri: cible('org-purge'), organisationUri: cible('org-purge'), nom: 'P' });
     const autre = (await pool.query<{ id: string }>(

@@ -223,6 +223,14 @@ function CompteCalendly({ compte: c, enCours, onRelire, onDebrancher }: {
         </Bouton>
       </div>
       {etat}
+      {c.ignores > 0 && (
+        <p className="text-xs text-ink-500" data-testid="calendly-ignores">
+          {t(
+            `${c.ignores} réservation${c.ignores > 1 ? 's' : ''} de ce compte n’${c.ignores > 1 ? 'ont' : 'a'} pu se rattacher à aucun contact : le lien Calendly n’est pas parti d’un bouton de Messaging Me, ou le contact n’est dans aucun espace branché${c.dernierIgnoreLe ? ` (dernière le ${date(c.dernierIgnoreLe)})` : ''}.`,
+            `${c.ignores} booking${c.ignores > 1 ? 's' : ''} of this account could not be matched to any contact: the Calendly link did not go out in a Messaging Me button, or the contact is in no connected workspace${c.dernierIgnoreLe ? ` (last on ${date(c.dernierIgnoreLe)})` : ''}.`,
+          )}
+        </p>
+      )}
       {!c.jetonRefuse && (
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-sm text-ink-700">{t('Relire l’historique :', 'Read the history again:')}</span>

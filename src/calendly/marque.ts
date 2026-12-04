@@ -1,4 +1,5 @@
 import { UTM_MEDIUM, UTM_SOURCE } from '../links/utm';
+import { journaliser } from '../lib/journal';
 
 /**
  * MARQUER UN LIEN DE RÉSERVATION CALENDLY (tâche 5 du plan `2026-12-04-integration-calendly.md`). L'identifiant de la
@@ -70,7 +71,9 @@ export function creerMarqueurCalendly(deps: DepsMarqueur) {
     if (!estLienCalendly(url)) return url;
     try {
       return (await branche(tenantId)) ? marquerLienCalendly(url, contactId) : url;
-    } catch {
+    } catch (e: unknown) {
+      // Le lien part non marqué plutôt que pas du tout : la réservation sera ignorée, et la carte la comptera.
+      journaliser('warn', 'calendly_marque_impossible', { tenantId, erreur: e instanceof Error ? e.message : String(e) });
       return url;
     }
   };
@@ -80,7 +83,8 @@ export function creerMarqueurCalendly(deps: DepsMarqueur) {
       if (!(await branche(tenantId))) return url;
       const fiche = await deps.ficheDuWaId(tenantId, waId);
       return fiche ? marquerLienCalendly(url, fiche) : url;
-    } catch {
+    } catch (e: unknown) {
+      journaliser('warn', 'calendly_marque_impossible', { tenantId, erreur: e instanceof Error ? e.message : String(e) });
       return url;
     }
   };

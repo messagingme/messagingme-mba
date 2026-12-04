@@ -37,8 +37,11 @@ export interface VueBranchement {
   jetonRefuse: boolean;
   brancheLe: string;
   derniereReceptionLe: string | null;
-  /** Les RDV rangés dans CET espace depuis sept jours. */
+  /** Les RDV rangés dans CET espace depuis sept jours (leur premier rangement, qui ne bouge plus). */
   rdvSeptJours: number;
+  /** Les réservations de ce compte ignorées (sans marque, ou d'une fiche inconnue), tous espaces confondus. */
+  ignores: number;
+  dernierIgnoreLe: string | null;
 }
 
 export interface RdvStocke {
@@ -90,9 +93,10 @@ export class PgCalendlyStore {
   async branchementsDeLEspace(tenantId: string): Promise<VueBranchement[]> {
     const res = await this.pool.query<{
       compte_id: string; nom: string; portee: PorteeCalendly; abonnement_etat: EtatAbonnement; jeton_refuse_le: Date | null;
-      branche_le: Date; derniere_reception_le: Date | null; rdv: number;
+      branche_le: Date; derniere_reception_le: Date | null; rdv: number; ignores_total: number; dernier_ignore_le: Date | null;
     }>(
       `select b.compte_id, c.nom, c.portee, c.abonnement_etat, b.jeton_refuse_le, b.branche_le, c.derniere_reception_le,
+              c.ignores_total, c.dernier_ignore_le,
               (select count(*) from calendly_rdv r
                 where r.tenant_id = b.tenant_id and r.compte_id = b.compte_id and r.recu_le > now() - interval '7 days')::int as rdv
          from calendly_branchements b
@@ -104,6 +108,7 @@ export class PgCalendlyStore {
     return res.rows.map((r) => ({
       compteId: r.compte_id, nom: r.nom, portee: r.portee, abonnementEtat: r.abonnement_etat, jetonRefuse: r.jeton_refuse_le !== null,
       brancheLe: r.branche_le.toISOString(), derniereReceptionLe: r.derniere_reception_le?.toISOString() ?? null, rdvSeptJours: r.rdv,
+      ignores: r.ignores_total, dernierIgnoreLe: r.dernier_ignore_le?.toISOString() ?? null,
     }));
   }
 
@@ -192,6 +197,13 @@ export class PgCalendlyStore {
       `update calendly_comptes set rattrapage_depuis = $3::timestamptz
         where id = $1 and rattrapage_depuis between $2::timestamptz - interval '1 millisecond' and $2::timestamptz + interval '1 millisecond'`,
       [compteId, depuis, reprise],
+    );
+  }
+
+  /** Une réservation ignorée par le webhook (sans marque, ou d'une fiche inconnue) : comptée pour la carte (0344). */
+  async noterIgnore(compteId: string): Promise<void> {
+    await this.pool.query(
+      `update calendly_comptes set ignores_total = ignores_total + 1, dernier_ignore_le = now() where id = $1`, [compteId],
     );
   }
 
@@ -341,12 +353,14 @@ function ficheSur(client: PoolClient, tenantId: string, contactId: string): Fich
     },
     async ranger(r) {
       // Un invité reste attaché à sa fiche : un `invite_uri` déjà rangé ailleurs n'est pas déplacé (le `where` du conflit).
+      // `recu_le` est son PREMIER rangement et ne bouge plus : la carte compte les RDV rangés sur sept jours, qu'une
+      // relivraison ou un rattrapage ne doivent pas rajeunir.
       await client.query(
         `insert into calendly_rdv (invite_uri, tenant_id, contact_id, compte_id, invite_id, debut, conseiller, type_rdv, actif, remplace_par_uri)
          values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
          on conflict (invite_uri) do update set debut = excluded.debut, conseiller = excluded.conseiller,
            type_rdv = excluded.type_rdv, actif = excluded.actif,
-           remplace_par_uri = coalesce(excluded.remplace_par_uri, calendly_rdv.remplace_par_uri), recu_le = now()
+           remplace_par_uri = coalesce(excluded.remplace_par_uri, calendly_rdv.remplace_par_uri)
          where calendly_rdv.tenant_id = excluded.tenant_id and calendly_rdv.contact_id = excluded.contact_id`,
         [r.inviteUri, tenantId, contactId, r.compteId, r.inviteId, r.debut, r.conseiller, r.typeRdv, r.actif, r.remplaceParUri],
       );

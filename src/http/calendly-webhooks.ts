@@ -10,10 +10,12 @@ import { schemaInviteCalendly, schemaLivraisonCalendly, type EvenementInvite, ty
  * l'espace lui-même.
  *
  * Les réponses, et ce que Calendly en fait (relevé le 2026-12-04, « Webhooks overview ») :
- *   - 401 : signature absente, fausse ou périmée. Calendly réessaie, puis désactive l'abonnement au bout de 24 h ;
- *   - 410 : le compte n'existe plus chez nous, ou plus aucun espace ne l'a branché. 🔴 Calendly SUPPRIME alors
- *     l'abonnement sur-le-champ : c'est voulu pour un abonnement orphelin, et JAMAIS rendu pour un compte vivant (une
- *     panne de lecture rend 500, pas 410) ;
+ *   - 401 : signature absente, fausse ou périmée, ou un compte qui n'a pas (encore) de clé ou plus de branchement : un
+ *     abonnement tout juste créé dont la clé n'est pas encore rangée, ou un compte que la surveillance va effacer.
+ *     Calendly réessaie, puis désactive l'abonnement au bout de 24 h ;
+ *   - 410 : la ligne du compte a disparu chez nous (débranché partout, effacé par la surveillance). 🔴 Calendly SUPPRIME
+ *     alors l'abonnement sur-le-champ : c'est voulu pour un abonnement orphelin, et JAMAIS rendu pour un compte qui existe
+ *     (une panne de lecture rend 500, pas 410) ;
  *   - 500 : une panne de notre côté ; Calendly réessaie pendant 24 h ;
  *   - 200 : rangé, ou ignoré exprès (un autre événement, un invité sans notre marque, une livraison illisible mais
  *     signée : la rejouer ne la rendrait pas lisible).
@@ -44,9 +46,8 @@ export function registerCalendlyWebhooks(app: FastifyInstance, deps: CalendlyWeb
     const compteId = (req.params as { compteId?: unknown }).compteId;
     if (typeof compteId !== 'string' || !UUID.test(compteId)) return reply.code(410).send({ error: 'abonnement inconnu' });
     const compte = await deps.compte(compteId);
-    if (!compte || compte.branchements === 0 || !compte.cleSignatureChiffree) {
-      return reply.code(410).send({ error: 'abonnement inconnu' });
-    }
+    if (!compte) return reply.code(410).send({ error: 'abonnement inconnu' });
+    if (compte.branchements === 0 || !compte.cleSignatureChiffree) return reply.code(401).send({ error: 'abonnement pas prêt' });
 
     const brut = (req as AvecCorpsBrut).rawBody;
     if (!brut) return reply.code(401).send({ error: 'signature fausse' });

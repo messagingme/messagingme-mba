@@ -25,6 +25,7 @@ const rendezVous = (n: number, debut: string) => ({ uri: `https://api.calendly.c
 
 function monter(o: {
   compte?: CompteStocke; espaces?: string[]; etatAbonnement?: 'active' | 'disabled' | 401; rattrapage?: Date | null; pageInvites?: number;
+  creationRefusee?: boolean; roleRelu?: 'owner' | 'user'; baseApi?: string;
   rendezVous?: { uri: string; start_time: string; name: string }[]; parPage?: number; pagesParPasse?: number; traitementEnPanne?: boolean;
 } = {}) {
   const appels: { methode: Methode; url: string; corps: unknown }[] = [];
@@ -43,7 +44,8 @@ function monter(o: {
       }
       if (methode === 'DELETE') return { status: 204, json: null };
       if (u.pathname === '/users/me') return { status: 200, json: { resource: { uri: 'https://api.calendly.com/users/U', name: 'Admin', current_organization: ORG } } };
-      if (u.pathname === '/organization_memberships') return { status: 200, json: { collection: [{ role: 'owner' }] } };
+      if (u.pathname === '/organization_memberships') return { status: 200, json: { collection: [{ role: o.roleRelu ?? 'owner' }] } };
+      if (methode === 'POST' && o.creationRefusee) return { status: 400, json: { title: 'Invalid Argument' } };
       if (methode === 'POST') return { status: 201, json: { resource: { uri: 'https://api.calendly.com/webhook_subscriptions/W-NEUF', callback_url: (corps as { url: string }).url, state: 'active' } } };
       if (u.pathname === '/scheduled_events') {
         // Comme Calendly : à partir de `min_start_time`, par début croissant, une page après l'autre.
@@ -76,6 +78,7 @@ function monter(o: {
       async jetonDuCompte() { return refuse ? null : { tenantId: 't1', jetonChiffre: 'chiffre:jeton' }; },
       async marquerJetonRefuse() { if (refuse) return false; refuse = true; return true; },
       async poserAbonnement(_id, a) { c = { ...c, abonnementUri: a.uri, abonnementEtat: a.etat, cleSignatureChiffree: a.cleChiffree }; },
+      async poserEtatAbonnement(_id, etat) { c = { ...c, abonnementEtat: etat }; },
       async supprimerCompte() { supprime = true; },
       async demanderRattrapage(_id, depuis) { rattrapages.push(depuis); rattrapage = rattrapage && rattrapage < depuis ? rattrapage : depuis; },
       async lireRattrapage() { return rattrapage; },
@@ -86,12 +89,13 @@ function monter(o: {
     http,
     chiffrer: (x) => `chiffre:${x}`,
     dechiffrer: (x) => x.replace(/^chiffre:/, ''),
-    baseApi: 'https://api.messagingme.app',
+    baseApi: o.baseApi ?? 'https://api.messagingme.app',
     traitement: {
       magasin: {
         async espacesDuCompte() { return ['t1']; },
         async ficheParmi(_e, contactId) { return contactId === FICHE ? { tenantId: 't1', contactId } : null; },
         async ficheDeLInvite() { return null; },
+        async noterIgnore() {},
         async avecFiche(_t, _c, travail) {
           if (o.traitementEnPanne) throw new Error('base indisponible');
           return travail({
@@ -143,6 +147,28 @@ describe('surveillerComptes', () => {
     expect(rattrapages[0]).toEqual(new Date('2026-12-01T00:00:00Z'));
     // Le rattrapage demandé s'est joué dans le même passage : l'invité marqué est rangé.
     expect(b.ranges).toBe(1);
+  });
+
+  it('🔴 une recréation refusée par Calendly : le compte passe désactivé, signalé UNE fois au journal', async () => {
+    const { deps, journal, etat } = monter({ etatAbonnement: 'disabled', creationRefusee: true });
+    await surveillerComptes(deps, MAINTENANT);
+    expect(etat().abonnementEtat).toBe('desactive');
+    await surveillerComptes(deps, MAINTENANT);
+    expect(journal.map((j) => j.statut)).toEqual(['erreur_outil']);
+  });
+
+  it('🔴 un jeton relu qui ne couvre plus la même cible : rien n’est recréé ailleurs, le compte passe désactivé', async () => {
+    const { deps, appels, etat, journal } = monter({ etatAbonnement: 'disabled', roleRelu: 'user' });
+    await surveillerComptes(deps, MAINTENANT);
+    expect(appels.filter((a) => a.methode === 'POST')).toHaveLength(0);
+    expect(etat().abonnementEtat).toBe('desactive');
+    expect(journal.map((j) => j.statut)).toEqual(['erreur_outil']);
+  });
+
+  it('sans adresse publique de l’API, aucun abonnement n’est recréé (Calendly livrerait nulle part)', async () => {
+    const { deps, appels } = monter({ etatAbonnement: 'disabled', baseApi: '' });
+    await surveillerComptes(deps, MAINTENANT);
+    expect(appels.filter((a) => a.methode === 'POST' || a.methode === 'DELETE')).toHaveLength(0);
   });
 
   it('🔴 un jeton refusé : branchement marqué, UNE ligne au journal (source calendly), pas une par passage', async () => {

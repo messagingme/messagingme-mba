@@ -45,7 +45,7 @@ export function magasinEnMemoire() {
   let n = 0;
   const vue = (tenantId: string): VueBranchement[] => [...branchements.values()].filter((b) => b.tenantId === tenantId).map((b) => {
     const c = comptes.get(b.compteId)!;
-    return { compteId: c.id, nom: c.nom, portee: c.portee, abonnementEtat: c.abonnementEtat, jetonRefuse: false, brancheLe: 'x', derniereReceptionLe: null, rdvSeptJours: 0 };
+    return { compteId: c.id, nom: c.nom, portee: c.portee, abonnementEtat: c.abonnementEtat, jetonRefuse: false, brancheLe: 'x', derniereReceptionLe: null, rdvSeptJours: 0, ignores: 0, dernierIgnoreLe: null };
   });
   const magasin: DepsBranchementCalendly['magasin'] = {
     async branchementsDeLEspace(t) { return vue(t); },

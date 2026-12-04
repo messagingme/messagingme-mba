@@ -28,7 +28,7 @@ export const PAGES_PAR_PASSE = 20;
 
 export interface DepsSurveillanceCalendly {
   magasin: Pick<PgCalendlyStore,
-    | 'comptes' | 'espacesDuCompte' | 'jetonDuCompte' | 'marquerJetonRefuse' | 'poserAbonnement' | 'supprimerCompte'
+    | 'comptes' | 'espacesDuCompte' | 'jetonDuCompte' | 'marquerJetonRefuse' | 'poserAbonnement' | 'poserEtatAbonnement' | 'supprimerCompte'
     | 'demanderRattrapage' | 'lireRattrapage' | 'solderRattrapage' | 'avancerRattrapage'>;
   http: HttpCalendly;
   chiffrer(clair: string): string;
@@ -153,12 +153,30 @@ export async function surveillerComptes(deps: DepsSurveillanceCalendly, maintena
         if (!lu.ok) { await traiterRefus(deps, jet.tenantId, compte, lu, bilan); continue; }
         aRecreer = lu.abonnement === null || lu.abonnement.etat === 'disabled';
       }
+      // Un abonnement qui ne se recrée pas passe `desactive` (la carte le dit) ; il se signale au journal UNE fois, à son
+      // passage dans cet état, puis chaque passe réessaie en silence.
+      const desactiver = async (httpStatus: number, erreur: string): Promise<void> => {
+        if (compte.abonnementEtat === 'desactive') return;
+        await deps.magasin.poserEtatAbonnement(compte.id, 'desactive');
+        await journaliser(deps, jet.tenantId, 'erreur_outil', httpStatus, erreur);
+      };
+      if (aRecreer && deps.baseApi.trim() === '') {
+        // Sans adresse publique de l'API (`PUBLIC_API_URL`), Calendly livrerait nulle part : rien n'est recréé.
+        deps.log?.(`calendly-surveillance : compte ${compte.id} : PUBLIC_API_URL vide, abonnement non recréé`);
+        aRecreer = false;
+      }
       if (aRecreer) {
         const c = await lireCompte(deps.http, jeton);
         if (!c.ok) { await traiterRefus(deps, jet.tenantId, compte, c, bilan); continue; }
+        // Le jeton relu ne couvre plus la même cible (un rôle changé, une autre organisation) : recréer l'abonnement
+        // ailleurs ferait remonter d'autres agendas sous ce compte. On s'arrête, et on le dit.
+        if (c.compte.portee !== compte.portee || c.compte.cibleUri !== compte.cibleUri) {
+          await desactiver(409, 'Le jeton de ce compte Calendly ne couvre plus la même organisation ou le même conseiller : rebranchez-le dans Tools > Intégrations > Calendly.');
+          continue;
+        }
         const pose = await poserAbonnementNeuf(deps, compte, jeton, c.compte);
         if (!pose.ok) {
-          await journaliser(deps, jet.tenantId, 'erreur_outil', pose.statut, `Abonnement Calendly non recréé : ${pose.message}`);
+          await desactiver(pose.statut, `Abonnement Calendly non recréé : ${pose.message}`);
           continue;
         }
         bilan.recrees += 1;

@@ -11,6 +11,7 @@ import type { EvenementInvite, InviteCalendly } from '../src/calendly/traitement
  */
 const COMPTE = '0f9a1c2e-0000-4000-8000-0000000000c1';
 const ORPHELIN = '0f9a1c2e-0000-4000-8000-0000000000c2';
+const SANS_CLE = '0f9a1c2e-0000-4000-8000-0000000000ee';
 const CLE = 'cle-de-signature';
 const MAINTENANT = 1_765_000_000_000;
 const INVITE = {
@@ -28,7 +29,8 @@ function monter(traiter?: CalendlyWebhooksRouteDeps['traiter']) {
   const receptions: string[] = [];
   const deps: CalendlyWebhooksRouteDeps = {
     compte: async (id) => (id === COMPTE ? { cleSignatureChiffree: 'chiffree', branchements: 2 }
-      : id === ORPHELIN ? { cleSignatureChiffree: 'chiffree', branchements: 0 } : null),
+      : id === ORPHELIN ? { cleSignatureChiffree: 'chiffree', branchements: 0 }
+        : id === SANS_CLE ? { cleSignatureChiffree: null, branchements: 1 } : null),
     dechiffrer: () => CLE,
     traiter: traiter ?? (async (compteId, evenement, invite) => { traites.push({ compteId, evenement, invite }); }),
     noterReception: async (id) => { receptions.push(id); },
@@ -70,11 +72,14 @@ describe('POST /calendly/webhooks/:compteId', () => {
     expect(traites).toHaveLength(0);
   });
 
-  it('🔴 un compte inconnu ou sans branchement : 410 (Calendly supprime l’abonnement orphelin) ; jamais pour un compte vivant', async () => {
+  it('🔴 un compte disparu : 410 (Calendly supprime l’abonnement orphelin) ; un compte qui existe ne le reçoit jamais', async () => {
     const { app, traites } = monter();
     const corps = JSON.stringify({ event: 'invitee.created', payload: INVITE });
-    expect((await poster(app, ORPHELIN, corps, signer(corps))).statusCode).toBe(410);
     expect((await poster(app, '0f9a1c2e-0000-4000-8000-0000000000ff', corps, signer(corps))).statusCode).toBe(410);
+    // Plus aucun branchement (la surveillance va l'effacer), ou une clé pas encore rangée (un abonnement tout juste créé) :
+    // 401, Calendly réessaiera ; un 410 supprimerait l'abonnement d'un compte qu'on est en train de brancher.
+    expect((await poster(app, ORPHELIN, corps, signer(corps))).statusCode).toBe(401);
+    expect((await poster(app, SANS_CLE, corps, signer(corps))).statusCode).toBe(401);
     expect(traites).toHaveLength(0);
   });
 

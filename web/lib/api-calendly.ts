@@ -31,6 +31,9 @@ export interface CompteCalendlyVue {
   derniereReceptionLe: string | null;
   /** Les RDV rangés dans CET espace depuis sept jours. */
   rdvSeptJours: number;
+  /** Les réservations de ce compte qui n'ont pu se rattacher à aucun contact, tous espaces confondus (API d'après 0344). */
+  ignores: number;
+  dernierIgnoreLe: string | null;
 }
 
 export interface IntegrationCalendlyVue {
@@ -56,6 +59,8 @@ function compteDe(v: unknown): CompteCalendlyVue | null {
     brancheLe: texte(c.brancheLe),
     derniereReceptionLe: texte(c.derniereReceptionLe),
     rdvSeptJours: nombre(c.rdvSeptJours),
+    ignores: nombre(c.ignores),
+    dernierIgnoreLe: texte(c.dernierIgnoreLe),
   };
 }
 
