@@ -3343,6 +3343,32 @@ scénario, comment importer des contacts.
 - Réservé aux **admins** (côté serveur, pas seulement dans l'écran) : une adresse de webhook est un pouvoir
   d'écriture sur le mini-CRM, et un pouvoir d'envoi quand un scénario y est attaché.
 
+## Klaviyo : envoyer un modèle WhatsApp depuis un flow (Scénario > Automation > Klaviyo)
+
+- ✅ **Un flow Klaviyo envoie un modèle WhatsApp, ou lance un scénario** (lot A de l'intégration Klaviyo, 2026-12-04,
+  spec `docs/superpowers/specs/2026-12-04-integration-klaviyo-design.md`). La page Scénario > Automation > Klaviyo,
+  toujours dans la barre (aucun branchement avant), fabrique les trois éléments que le marchand colle dans l'action
+  « Webhook » de son flow : l'adresse (`/v1/sends` de l'API publique), l'en-tête `Authorization` et le corps JSON.
+  **Aucune route propre** : l'envoi passe par l'API publique, avec tous ses contrôles (catégorie lue chez Meta, STOP et
+  blocage relus à l'envoi, numéro délié, fiche créée pour un numéro inconnu) et ses limites (plafond d'appels par minute
+  et quota quotidien de modèles de l'offre). Ouvert là où la console l'est : Pro et au-delà.
+- ✅ **Le choix** : un modèle approuvé (qui a son identifiant Meta), ou un scénario qui a un code. Pour un modèle, chaque
+  variable se relie au prénom, au nom, à l'e-mail ou au téléphone du profil Klaviyo, à une donnée de l'événement
+  déclencheur (un chemin, `extra.checkout_url`), ou à un texte fixe, avec un repli facultatif. Un scénario part sans
+  variables : le cœur n'en accepte pas pour un scénario, et son modèle d'ouverture se remplit depuis la fiche.
+- ✅ **Le marketing est attesté** : « Envoi marketing » coché, le destinataire porte l'accord avec la source `klaviyo`,
+  comme l'envoi marketing d'un workflow HubSpot ; décoché, un modèle Marketing est refusé. Un STOP reste infranchissable.
+- ✅ **Pas deux fois le même message au même contact en 24 h** : la clé d'idempotence du corps est
+  `klaviyo:<téléphone>:<identifiant Meta du modèle | code du scénario>`. Un second passage le même jour avec d'autres
+  valeurs rend `idempotency_key_reused`, et rien ne part ; un réessai de Klaviyo au même corps rejoue le rapport.
+- ✅ **La clé** : « Créer la clé Klaviyo » crée une clé d'API nommée `Klaviyo`, au seul droit `sends:create`, montrée une
+  fois ; une clé `Klaviyo` déjà active fait proposer « Créer une nouvelle clé ». Elle compte dans les clés de l'offre.
+- ⚠️ **Ce que Klaviyo fait du corps** : il insère les valeurs BRUTES, donc un guillemet double dans un prénom ou un nom
+  de produit rend le JSON illisible (400, que Klaviyo classe en « Skipped ») ; un profil sans téléphone est écarté sans
+  erreur ; un 429 (plafond par minute) est réessayé par Klaviyo jusqu'à 17 fois sur 24 h. La page le dit.
+- La forme du corps vit dans `web/lib/klaviyo-flow.ts`, tenue par `tests/klaviyo-flow-corps.test.ts`. Les segments
+  Klaviyo en audiences et la remontée des événements WhatsApp dans Klaviyo sont les lots B et C, pas encore livrés.
+
 ## Boutique Shopify : les messages de commande sur WhatsApp (Claude Code ou console, 2026-10-21)
 
 Le marchand branche sa boutique Shopify depuis Claude Code, sans taper une commande : la skill `shopify` du plugin crée

@@ -29,8 +29,9 @@ describe('le centre d’aide de la vitrine', () => {
     // 22 avec « Le bloc Message rapide », première fiche par bloc du constructeur (2026-11-17) ; 27 avec les cinq du lot 2 ;
     // 38 avec les dix du lot 3 et « Créer un scénario », devenue publique ; 39 avec « Brancher un connecteur API » (2026-11-19) ;
     // 43 avec les quatre fiches par sujet de l'agent IA (base de connaissance, outils, essai, modèle et crédit), le même jour ;
-    // 46 avec Make, n8n, Zapier et les deux sens du webhook (2026-11-20) ; 47 avec « Bien démarrer » (2026-11-24).
-    expect(centre.length).toBe(48);
+    // 46 avec Make, n8n, Zapier et les deux sens du webhook (2026-11-20) ; 47 avec « Bien démarrer » (2026-11-24) ;
+    // 49 avec « Envoyer un WhatsApp depuis un flow Klaviyo » (lot A de l'intégration Klaviyo, 2026-12-04).
+    expect(centre.length).toBe(49);
     // L’accueil, le guide du numéro et le dépannage (lot 4a), les pages composées de sources (4a-2), une page par fiche,
     // une par page Claude Code : dans chaque langue.
     expect(generees.length).toBe(2 * (1 + 2 + PAGES_SOURCES.length + centre.length + PAGES_CLAUDE.length));

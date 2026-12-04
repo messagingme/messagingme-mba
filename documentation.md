@@ -8272,6 +8272,10 @@ Ajouté par le lot 4 de l'API publique :
    cible par ses pièces, sans rien écrire (`jugerCible`). L'outil refuse les valeurs que Meta refuserait à l'envoi
    (retour à la ligne, tabulation, cinq espaces de suite), et le oui construit le corps de l'API pour une personne, ses
    valeurs en sources `literal`.
+   Un flow Klaviyo l'atteint par la route, sans route propre : Scénario > Automation > Klaviyo fabrique le corps de
+   `POST /v1/sends` (`web/lib/klaviyo-flow.ts`, parité avec les schémas du serveur par `tests/klaviyo-flow-corps.test.ts`),
+   un destinataire `{{ person.phone_number }}`, les valeurs en sources `literal`, et la clé
+   `klaviyo:<téléphone>:<identifiant Meta du modèle | code du scénario>`, qui vaut « pas deux fois en 24 h ».
 56. **Une campagne depuis l'assistant passe par la console, et ne part que sur le clic d'un admin (le oui, B8)**
    (`src/mcp/outils-campagnes.ts`, spec `docs/superpowers/specs/2026-10-20-campagnes-depuis-claude-design.md`). Les
    quatre outils sont gardés par la fonction `console` (celle des campagnes de l'écran) ; les filtres d'analyse, par
