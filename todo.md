@@ -1,5 +1,19 @@
 # todo.md : backlog
 
+## 🟡 CSM virtuel, lot 0 (l'onglet Activation de `/ops`) : ce qui reste de la relecture (2026-12-04, deux rouges corrigés dans le lot)
+
+Plan `docs/superpowers/plans/2026-12-04-csm-lot0-activation.md`. Corrigés avant le push : la route absente de la table
+de parité hors espace, « a payé » lu sur la date de fin (un essai fini en impayé comptait converti), les adresses des
+membres envoyées au navigateur, les premiers messages lus par un `min` sur tout l'espace, le test de cohorte exposé à la
+limite sur une base partagée. Reste :
+- Changer vite de fenêtre empile des lectures (jusqu'à 20 s chacune) : la console abandonne la réponse, pas la requête.
+  Un `AbortController` sur l'appel, et l'annulation côté serveur si la requête est fermée.
+- Un numéro déconnecté sort du compte (sa ligne `phone_numbers` est supprimée) : l'écran le dit. Le dater par
+  l'historique, s'il en existe un jour un.
+- L'étape « premiers scénarios et automatismes » de `get_setup_state`, demandée par le cadrage : hors du lot 0, elle
+  change l'outil du CSM et ira avec le lot qui le touche.
+- Le plan d'exécution de la requête sur le plus gros espace (Groupama PJ) : à mesurer par la sonde de l'essai réel.
+
 ## 🟡 Le formulaire écrit en JSON : ce qui reste de la relecture (2026-12-04, un rouge corrigé dans le lot)
 
 - **Le bouton FLOW d'un modèle ouvre toujours l'écran `FORM`** (`mapButton`, `src/meta/templates.ts`) : un formulaire

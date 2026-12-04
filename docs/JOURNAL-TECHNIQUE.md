@@ -5,6 +5,29 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-04 : CSM virtuel, lot 0 : l'onglet « Activation » de /ops (poussé, à déployer)
+
+Le lot 0 du programme du CSM, « mesurer le point de départ » (`94c44e3e0`, plan
+`docs/superpowers/plans/2026-12-04-csm-lot0-activation.md`), lancé le soir à la demande de Julien pendant que le lot 2
+attend sa relecture. Ses décisions ont été prises en son absence et sont à revoir avec lui : les étapes mesurées, la
+cohorte (30, 90 ou 365 jours), les états de l'essai Pro, nos espaces masqués par défaut.
+
+- Une route `session-ops` en lecture seule (`GET /ops/activation`), une requête sous un délai de 20 s posé en
+  `set local`, l'onglet qui dit « pas encore disponible » tant que l'API n'est pas déployée. Aucune migration.
+- La relecture indépendante a trouvé deux rouges, corrigés avant le push : la route manquait à la table de parité
+  hors espace (la CI aurait été rouge), et « a payé » se lisait sur la date de FIN, si bien qu'un essai dont la
+  première facture échoue, fini par Stripe des jours plus tard après ses relances, comptait converti. Il se lit
+  désormais sur la période payée (`periode_fin`), que seule une facture payée repousse. Quatre jaunes corrigés aussi
+  (les adresses des membres ne vont plus au navigateur, les premiers messages se cherchent conversation par
+  conversation, la note du numéro déconnecté, le test de cohorte libéré de la limite) ; le reste au `todo.md`.
+- Tests vérifiés dans les deux sens : dix-neuf mutations, chacune vue rouge, fichiers restaurés à l'empreinte près.
+  L'intégration jouée sur le banc PGlite (toutes les migrations, le vrai `pg`), l'e2e de l'onglet sur un build de
+  production servi sur le port 3105 : le 3000 du poste était pris par le serveur d'une autre session, que
+  Playwright aurait réutilisé, testant le code d'un autre.
+- Reste : le déploiement (`migration=aucune`, l'approbation de Julien, derrière ceux de Klaviyo et de Calendly), puis
+  l'essai réel 340 (une sonde du vrai code en production, comparée à des comptes faits à la main, puis Julien sur
+  `/ops?tab=activation`).
+
 ## 2026-12-04 : Klaviyo, lot B, livraison B2-console : le volet Klaviyo des filtres, et la fiche publique
 
 Dernière livraison du lot B dans la console (même plan, même demande de Julien : « enchaîne sur B2 après la console »),

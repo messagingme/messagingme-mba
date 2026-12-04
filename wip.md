@@ -18,6 +18,15 @@
 | CI | lue job par job sur `gh run view <id> --json jobs`, jamais sur le code de sortie du watch ; un rouge `toomanyrequests` (Docker Hub) n'a rien vérifié ; un rouge `unauthorized` sur la connexion à Docker Hub = jeton expiré ou révoqué, ou secret absent (CLAUDE.md) |
 | Le récit | les lots déployés sont sortis de ce fichier le 2026-10-10, texte d'origine, vers [docs/JOURNAL-TECHNIQUE.md](docs/JOURNAL-TECHNIQUE.md) ; les essais dus vivent dans `docs/prive/ESSAIS-REELS.md`, les restes dans [todo.md](todo.md) |
 
+## LE CSM VIRTUEL, LOT 0 : L'ONGLET ACTIVATION DE /OPS (EN COURS)
+
+Lancé le 2026-12-04 au soir à la demande de Julien, pendant que le lot 2 attend sa relecture : où les espaces
+s'arrêtent dans la mise en service, et combien d'essais Pro passent au payant (plan
+`docs/superpowers/plans/2026-12-04-csm-lot0-activation.md`, ses décisions prises en son absence à revoir avec lui). Une
+lecture seule, sans migration, poussée (`94c44e3e0`). Reste : son déploiement (`migration=aucune`, l'approbation de
+Julien), puis l'essai réel 340 (une sonde du vrai code en production, comparée à des comptes faits à la main, puis
+Julien sur `/ops?tab=activation`).
+
 ## LE CSM VIRTUEL, LOT 2 (EN COURS)
 
 Le lot 1 « tout en outils » est FERMÉ le 2026-12-03 : ses dernières livraisons (9d à 9g) sont en production depuis ce
