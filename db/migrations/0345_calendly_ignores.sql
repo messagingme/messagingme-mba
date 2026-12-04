@@ -1,4 +1,4 @@
--- 0344_calendly_ignores.sql : les reservations Calendly ignorees, comptees par compte (plan
+-- 0345_calendly_ignores.sql : les reservations Calendly ignorees, comptees par compte (plan
 -- docs/superpowers/plans/2026-12-04-integration-calendly.md, jaune 8 de la relecture du serveur).
 --
 -- Une reservation recue sans la marque de Messaging Me (le lien Calendly n'est pas parti d'un bouton de la console), ou

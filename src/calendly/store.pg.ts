@@ -200,7 +200,7 @@ export class PgCalendlyStore {
     );
   }
 
-  /** Une réservation ignorée par le webhook (sans marque, ou d'une fiche inconnue) : comptée pour la carte (0344). */
+  /** Une réservation ignorée par le webhook (sans marque, ou d'une fiche inconnue) : comptée pour la carte (0345). */
   async noterIgnore(compteId: string): Promise<void> {
     await this.pool.query(
       `update calendly_comptes set ignores_total = ignores_total + 1, dernier_ignore_le = now() where id = $1`, [compteId],

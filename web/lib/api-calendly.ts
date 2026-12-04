@@ -31,7 +31,7 @@ export interface CompteCalendlyVue {
   derniereReceptionLe: string | null;
   /** Les RDV rangés dans CET espace depuis sept jours. */
   rdvSeptJours: number;
-  /** Les réservations de ce compte qui n'ont pu se rattacher à aucun contact, tous espaces confondus (API d'après 0344). */
+  /** Les réservations de ce compte qui n'ont pu se rattacher à aucun contact, tous espaces confondus (API d'après 0345). */
   ignores: number;
   dernierIgnoreLe: string | null;
 }

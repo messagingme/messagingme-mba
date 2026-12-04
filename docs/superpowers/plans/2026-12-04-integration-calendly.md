@@ -213,7 +213,7 @@ hors d'une livraison de son contact (le remplaçant arrive désormais par son an
    401 sinon ; écrire la décision dans la spec (qui dit « jamais 410 »).
 7. ✅ **Le refus d'une automation Calendly sans branchement** (`src/http/automations.ts`) n'existe pas, et `create_automation`
    ne nomme pas les trois types ; aucun cas Calendly dans les tests des automations, de `event-job` ni du `runner`.
-8. ✅ **Les chiffres de la carte** (fait : `recu_le` n'est plus rajeuni ; les ignorés du webhook comptés par compte, migration 0344, `migration=avant`) (`store.pg.ts`) : les RDV ignorés ne sont comptés nulle part, et « rangés sur sept jours »
+8. ✅ **Les chiffres de la carte** (fait : `recu_le` n'est plus rajeuni ; les ignorés du webhook comptés par compte, migration 0345, `migration=avant`) (`store.pg.ts`) : les RDV ignorés ne sont comptés nulle part, et « rangés sur sept jours »
    se compte sur `recu_le`, remis à `now()` à chaque relivraison et rattrapage. Un compteur d'ignorés par compte et par
    jour, une date de premier rangement qui ne bouge plus.
 9. ✅ **L'état `desactive` jamais écrit** (fait, signalé une fois à son passage) : l'écrire quand la recréation échoue, `actif` après une recréation réussie ;

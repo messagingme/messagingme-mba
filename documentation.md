@@ -4267,7 +4267,7 @@ Klaviyo (lot A) n'a pas de table : il passe par `POST /v1/sends` (`lancerEnvoiPu
 ### Les tables `calendly_*` (l'intégration Calendly)
 
 Les rendez-vous pris sur Calendly remontent sur la fiche du contact et déclenchent des automations (migrations 0343 et
-0344, plan `docs/superpowers/plans/2026-12-04-integration-calendly.md`, spec du même jour). Pro et au-delà :
+0345, plan `docs/superpowers/plans/2026-12-04-integration-calendly.md`, spec du même jour). Pro et au-delà :
 `toutes('console')`, aucune fonction d'offre propre.
 
 - **les tables** : `calendly_comptes` (un compte par cible, `(portee, cible_uri)` unique : une organisation, ou un
