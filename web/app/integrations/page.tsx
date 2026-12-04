@@ -10,6 +10,7 @@ import { ReglageIntegrationBatch } from '@/components/ReglageIntegrationBatch';
 import { ReglageHubspot } from '@/components/ReglageHubspot';
 import { ReglageSalesforce } from '@/components/ReglageSalesforce';
 import { IntegrationKlaviyo } from '@/components/IntegrationKlaviyo';
+import { IntegrationCalendly } from '@/components/IntegrationCalendly';
 import { ReglageShopify } from '@/components/ReglageShopify';
 
 /**
@@ -49,8 +50,8 @@ function Integrations({ tenantId }: { tenantId: string }) {
         <TitrePage>{t('Intégrations', 'Integrations')}</TitrePage>
         <IntroPage>
           {t(
-            'Les outils de votre entreprise que Messaging Me alimente : votre outil marketing, votre CRM et votre boutique.',
-            'The business tools Messaging Me feeds: your marketing tool, your CRM and your store.',
+            'Les outils de votre entreprise que Messaging Me alimente : votre outil marketing, votre agenda, votre CRM et votre boutique.',
+            'The business tools Messaging Me feeds: your marketing tool, your calendar, your CRM and your store.',
           )}
         </IntroPage>
       </header>
@@ -65,6 +66,12 @@ function Integrations({ tenantId }: { tenantId: string }) {
         <VoletIntegration cle="klaviyo" logo="/logos/klaviyo.svg" logoLarge nom="Klaviyo"
           resume={t('Vos flows Klaviyo envoient des WhatsApp, vos segments deviennent des audiences.', 'Your Klaviyo flows send WhatsApp messages, your segments become audiences.')}>
           <IntegrationKlaviyo tenantId={tenantId} />
+        </VoletIntegration>
+        {/* Calendly (2026-12-04) : les rendez-vous pris sur Calendly remontent sur la fiche et déclenchent les automations.
+            Pro et au-delà ; plusieurs comptes par espace (une organisation, ou un jeton par conseiller). */}
+        <VoletIntegration cle="calendly" logo="/logos/calendly.svg" nom="Calendly"
+          resume={t('Les rendez-vous pris sur Calendly remontent sur la fiche et déclenchent vos automations.', 'Meetings booked on Calendly reach the contact record and start your automations.')}>
+          <IntegrationCalendly tenantId={tenantId} />
         </VoletIntegration>
         {/* L'outil qui reçoit les signaux (lot 6 de l'API publique). */}
         <VoletIntegration cle="batch" logo="/logos/batch.svg" logoLarge nom="Batch"

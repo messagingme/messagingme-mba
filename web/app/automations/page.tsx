@@ -11,6 +11,8 @@ import {
   type Automation, type AutomationTriggerKind, type WorkflowSummary, type HubspotDealPipeline, type UserFieldDef,
 } from '@/lib/api';
 import { listActionsAgent, type ActionAgentMenu } from '@/lib/api/integrations';
+import { lireCalendly } from '@/lib/api-calendly';
+import { estDeclencheurCalendly } from '@/lib/partage/automations';
 import { useFermeture } from '@/lib/use-offre';
 import { nomDeLOffre, offreQuiOuvre } from '@/lib/offre';
 import { Bouton } from '@/components/Bouton';
@@ -116,6 +118,14 @@ function AutomationsInner({ session }: { session: Session }) {
   // Une lecture ratée n'est pas « aucune action » : une automation existante ne se dit alors pas « supprimée ».
   const [actionsIllisibles, setActionsIllisibles] = useState(false);
   const [actionId, setActionId] = useState('');
+  // Calendly (plan du 2026-12-04) : ses trois déclencheurs ne s'offrent qu'à un espace qui a branché un compte. Une lecture
+  // refusée (offre, rôle) ou ratée se lit « aucun compte » : une automation Calendly existante garde son option.
+  const [calendlyBranche, setCalendlyBranche] = useState(false);
+  useEffect(() => {
+    let vivant = true;
+    lireCalendly(session.tenantId).then((v) => { if (vivant) setCalendlyBranche(v.comptes.length > 0); }).catch(() => {});
+    return () => { vivant = false; };
+  }, [session.tenantId]);
   // La case « J'atteste avoir l'accord marketing… » (décisions 6 et B du 2026-11-02) : le serveur pose qui et quand.
   const [accordMarketing, setAccordMarketing] = useState(false);
 
@@ -357,6 +367,9 @@ function AutomationsInner({ session }: { session: Session }) {
       return `${String(c.delai ?? '')} ${String(c.unite ?? '')} ${sens} « ${champ} »`;
     }
     if (a.triggerKind === 'risque_eleve') return t('le risque de désengagement d’un contact devient élevé', 'a contact’s disengagement risk becomes high');
+    if (a.triggerKind === 'calendly_rdv_pris') return t('un rendez-vous Calendly est pris', 'a Calendly meeting is booked');
+    if (a.triggerKind === 'calendly_rdv_deplace') return t('un rendez-vous Calendly est déplacé', 'a Calendly meeting is rescheduled');
+    if (a.triggerKind === 'calendly_rdv_annule') return t('un rendez-vous Calendly est annulé', 'a Calendly meeting is canceled');
     if (a.triggerKind === 'agent_action') {
       const action = actionsAgent.find((x) => x.id === a.triggerConfig.actionId);
       if (action) return t(`l’agent IA ${action.agent} déclenche l’action « ${action.nom} »`, `AI agent ${action.agent} triggers the action “${action.nom}”`);
@@ -437,6 +450,14 @@ function AutomationsInner({ session }: { session: Session }) {
               <option value="avant_date">{t('un délai avant ou après une date enregistrée', 'a delay before or after a stored date')}</option>
               <option value="ctwa_ad">{t('le contact arrive d’une publicité WhatsApp', 'the contact comes from a WhatsApp ad')}</option>
               <option value="risque_eleve">{t('le risque de désengagement d’un contact devient élevé', 'a contact’s disengagement risk becomes high')}</option>
+              {/* Offert dès qu'un compte Calendly est branché (Tools > Intégrations), et toujours pour une automation qui en a déjà un. */}
+              {(calendlyBranche || estDeclencheurCalendly(triggerKind)) && (
+                <>
+                  <option value="calendly_rdv_pris">{t('un rendez-vous Calendly est pris', 'a Calendly meeting is booked')}</option>
+                  <option value="calendly_rdv_deplace">{t('un rendez-vous Calendly est déplacé', 'a Calendly meeting is rescheduled')}</option>
+                  <option value="calendly_rdv_annule">{t('un rendez-vous Calendly est annulé', 'a Calendly meeting is canceled')}</option>
+                </>
+              )}
               {/* Offert dès qu'un agent IA porte une action (et toujours pour une automation qui en a déjà une). */}
               {(actionsAgent.length > 0 || triggerKind === 'agent_action') && (
                 <option value="agent_action">{t('un agent IA déclenche une action', 'an AI agent triggers an action')}</option>
