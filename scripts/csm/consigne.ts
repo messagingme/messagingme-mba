@@ -18,7 +18,7 @@ import { SCHEMA_FICHE_BESOIN } from '../../src/csm/fiche-besoin';
 import { methode } from '../../src/csm/methode';
 import {
   FAMILLES_OUTIL, LIBELLE_DES_DONNEES, MOT_DE_LA_FAMILLE, OUTILS_DU_CLIENT, PASSERELLES, PLURIEL_DE_LA_FAMILLE,
-  type OutilDuClient, type Passerelle, type Source, type Voie,
+  type ApiDuClient, type ModeApi, type OutilDuClient, type Passerelle, type Source, type Voie,
 } from '../../src/csm/outils-du-client';
 import type { Besoin, BesoinEcrit, Niveau, NomPose } from '../../src/csm/types';
 import { DROITS, ESSAI_PRO_JOURS, PRIX_BUSINESS_HT_CENTIMES, PRIX_PRO_HT_CENTIMES, type Offre } from '../../src/offres/offres';
@@ -140,6 +140,21 @@ const SENS_DE_LA_VOIE = {
   aucune: 'aucune voie',
 } as const satisfies Record<Voie, string>;
 
+/** Le mode de notre connecteur, sous son libellé de la console. */
+const MOT_DU_MODE = {
+  bearer: 'le mode « Jeton (Bearer) »',
+  header: 'le mode « En-tête nommé »',
+  oauth_password: 'le mode « Identifiant et mot de passe (OAuth) »',
+  aucun: 'aucun de nos modes',
+} as const satisfies Record<ModeApi, string>;
+
+const lignesDeLApi = (a: ApiDuClient): string[] => [
+  `- Par notre connecteur d’API, ${MOT_DU_MODE[a.mode]} : ${finie(a.acces)}`,
+  `- Le retrouver par son numéro : ${finie(a.recherche)}`,
+  `- Ce que l’agent peut y lire : ${finie(a.lecture)}`,
+  `- Ce qu’il peut y écrire : ${finie(a.ecriture)}`,
+];
+
 /** La date de lecture et les pages d'une ligne : « Vérifié le 2026-12-04 : https://…, https://…. ». */
 function verifie(sources: readonly Source[]): string {
   const dates = [...new Set(sources.map((s) => s.lue))].sort();
@@ -155,6 +170,7 @@ function sectionDeLOutil(o: OutilDuClient): string[] {
     `- Le numéro de portable : ${finie(o.telephone)}`,
     `- ${LIBELLE_DES_DONNEES[o.famille]} : ${finie(o.donnees)}`,
     `- Par une passerelle : ${finie(o.passerelles)}`,
+    ...(o.api === undefined ? [] : lignesDeLApi(o.api)),
     ...(o.pieges.length === 0 ? [] : ['- Ce qui surprend :', ...sousListe(o.pieges)]),
     `- ${verifie(o.sources)}`,
     '',
@@ -167,6 +183,7 @@ function sectionDeLaPasserelle(p: Passerelle): string[] {
     '',
     `- Pour envoyer à notre webhook : ${finie(p.envoyer)}`,
     `- Le délai : ${finie(p.delai)}`,
+    ...(p.repondre === undefined ? [] : [`- Pour répondre à l’agent IA (servir d’API) : ${finie(p.repondre)}`]),
     `- ${verifie(p.sources)}`,
     '',
   ];
@@ -177,9 +194,9 @@ export function sectionDesOutils(): string[] {
   return [
     '## Les outils du client',
     '',
-    'Un besoin qui s’appuie sur un outil que la personne a déjà (son agenda, son formulaire, son logiciel de devis, sa',
-    'boutique en ligne) se conseille selon cet',
-    'outil : demandez lequel, et avec quelle offre, puis lisez sa ligne. « En direct » : l’outil prévient lui-même notre',
+    `Un besoin qui s’appuie sur un outil que la personne a déjà (${FAMILLES_OUTIL.map((f) => MOT_DE_LA_FAMILLE[f]).join(', ')})`,
+    'se conseille selon cet outil : demandez lequel, et avec quelle offre, puis lisez sa ligne. « En direct » : l’outil',
+    'prévient lui-même notre',
     'webhook entrant. « Par une passerelle » : la personne monte Make, n8n, Zapier ou Power Automate entre les deux, et y',
     'colle l’adresse et le secret. « Aucune voie » : rien n’arrive de cet outil ; le besoin se fait sans lui (pour un',
     'agenda, le lien de sa page sous un bouton).',
@@ -191,6 +208,24 @@ export function sectionDesOutils(): string[] {
     '  plus de six mois se revérifie sur sa source avant d’être dite. Ce qui est « non vérifié » se constate sur l’envoi',
     '  d’essai (`get_incoming_webhook`), et ne se promet pas avant.',
     '- Un outil absent de la table se vérifie dans sa documentation avant d’en rien promettre.',
+    '',
+    'Dans l’autre sens, l’agent IA lit et écrit chez l’outil pendant la conversation, par notre connecteur d’API (Tools >',
+    'Connecteurs API : `create_connector_system`, `create_connector_call`, puis `attach_connector_call`). La ligne d’un',
+    'outil dit le mode qui lui convient ; quand aucun ne convient, une passerelle qui répond sert d’API à l’agent (Make',
+    'ou n8n, leur ligne dit comment), ou notre intégration native quand l’offre de l’espace l’inclut.',
+    '',
+    '- La clé se crée chez l’outil, avec les seuls droits utiles (la lecture, quand l’agent n’écrit rien), et se colle',
+    '  dans la console, jamais dans la conversation.',
+    '- Le client se retrouve par son numéro, pris sur la fiche (« numéro du contact » : l’indicatif sans « + »,',
+    '  33612345678), jamais donné par l’agent : sinon un contact obtiendrait les données d’un autre. Un « + » s’écrit',
+    '  devant la pastille quand l’outil l’attend. Un outil qui ne retrouve pas cette forme (il garde le numéro tel que',
+    '  saisi, ou sans l’indicatif) retrouve le client par son identifiant chez lui, rangé dans un champ de la fiche par',
+    '  l’import des contacts ou par le webhook de l’outil : l’appel le prend alors dans ce champ.',
+    '- Notre connecteur attend dix secondes au plus ; un appel qui écrit (POST, PUT, PATCH) s’essaie dans la console,',
+    '  devant la personne, parce qu’il écrit pour de vrai.',
+    '- Un outil maison, ou absent de la table : sa documentation d’API se lit avant d’en rien promettre. Sans API',
+    '  utilisable, la personne la fait écrire par son développeur, ou par son Claude ou son Codex ouvert dans le projet',
+    '  de l’outil : deux routes suffisent, retrouver un client par son numéro et écrire une note.',
     '',
     ...FAMILLES_OUTIL.flatMap((f) => [
       `### Les ${PLURIEL_DE_LA_FAMILLE[f]}`,

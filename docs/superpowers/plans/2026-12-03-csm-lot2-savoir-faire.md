@@ -41,6 +41,15 @@ clos le 2026-12-03.
     logiciels de devis (sept) et les boutiques en ligne (quatre, Shopify compris), lus le 2026-12-04. Et une
     confirmation de rendez-vous dit le jour et l'heure : le bloc « Fonction JS » des recettes les met en français
     (`src/csm/date-lisible.ts`).
+11. Le catalogue parle du CSM, jamais de Claude (2026-12-04, à la lecture du document) : la même source sert la
+    compétence de Claude Code (ou de Codex) et l'agent de la console du lot 4, donc un client du Pro sans Claude et un
+    utilisateur de Claude reçoivent les mêmes réponses ; seul un geste qui passe par le Claude du client (ouvert dans
+    le projet de son application) le nomme. La qualification des leads se joue dans l'agent IA, plus dans un parcours
+    scripté. Le savoir-faire du CSM est servi en ressource par le MCP au lot 4, comme prévu.
+12. Un septième besoin (2026-12-04) : répondre avec les données du client. L'agent IA lit la fiche (les commandes
+    Shopify comprises), puis le CRM du client par notre connecteur d'API, et y écrit ce que la conversation a appris ;
+    un outil maison se branche par sa documentation, ou reçoit deux routes écrites par son développeur, ou par le
+    Claude ou le Codex du client. La table des outils gagne la famille CRM, lue à la source le 2026-12-04.
 
 ## Le but
 
@@ -263,19 +272,18 @@ fiche publique.
   Microsoft, que les connecteurs (clé, en-tête, identifiant et mot de passe) ne branchent pas. Une fiche manque pour
   retoucher seul le Suivi (champs, webhook, modèles, scénarios, automation) : son texte est proposé, le niveau cite en
   attendant « Recevoir des données par webhook ».
-- **Premier jet de Qualifier des leads (2026-12-03).** Quatre niveaux. « Simple » : le parcours du pilote B9 en
-  répondeur (le projet, puis le délai ; un projet proche à l'équipe, une prise d'information remerciée, la relance à
-  deux heures), au clic « publier » et « repondeur ». « Avant l'équipe » : l'outil « Qualifier et transférer » de
-  l'agent IA, sans tri et sans bouton. « Dans la conversation » : l'agent IA lance le même tri (« Lancer un scénario »),
-  son autonomie cochée par la personne dans la console. « Prospects reçus » : un webhook entrant, au consentement
-  affirmé par la personne, ouvre le tri par un modèle approuvé, en deux clics. Deux écarts au pilote : ses étiquettes
-  deviennent `lead_chaud` et `lead_froid`, et la recette type trie sur le délai, le budget du pilote (« Plus de 1 000
-  € ») tombant sous la garde des prix. Laissés dehors : la répartition entre commerciaux (les groupes, en Business),
-  faute de recette qui affecte le passage à l'équipe (`todo.md`) ; l'automation « nouveau contact », variante du niveau
-  1 qui garde le répondeur (à trancher) ; le formulaire WhatsApp, le même tri pour plus de gestes (un brouillon chez
-  Meta, sa publication) et des réponses que la simulation ne joue pas ; l'envoi au CRM par un connecteur API, propre à
-  chaque CRM, sa clé collée et son appel d'écriture essayé dans la console (hors parcours type, au Support) ; l'e-mail
-  au commercial, une boîte SMTP à brancher pour peu de gain, les administrateurs étant déjà prévenus par e-mail.
+- **Premier jet de Qualifier des leads (2026-12-03, refait le 2026-12-04 autour de l'agent IA, décision 11).** Trois
+  niveaux, sans recette type. « Avant l'équipe » (Free) : l'outil « Qualifier et transférer » de l'agent IA, qui pose
+  les questions de la personne en un message quand un prospect demande un devis ou quelqu'un, puis transfère.
+  « En conversation » (Free) : l'objectif de l'agent dit les critères du client (délai, budget, zone), des outils
+  « Enregistrer une information sur le contact » les rangent sur la fiche, « Poser un tag sur le contact » trie
+  (`lead_chaud`, `lead_froid`),
+  « Lire la fiche du contact » reconnaît un client qui revient, achats Shopify compris, et la règle de passage à
+  l'équipe vise le prospect sérieux. « Prospects reçus » (Pro) : un webhook entrant, au consentement affirmé par la
+  personne, envoie un modèle approuvé ; à la réponse, l'agent du niveau 2 prend la conversation et lit ce que le
+  formulaire a rangé. Sorti du catalogue : le parcours de tri du pilote B9 (le CSM le construit si on le lui demande).
+  Laissés dehors : la répartition entre commerciaux (les groupes, en Business et Entreprise) ; le formulaire WhatsApp ;
+  l'e-mail au commercial, les administrateurs étant déjà prévenus par e-mail. L'envoi au CRM est devenu le besoin 7.
 - Premier jet de Relancer un devis ou un panier (2026-12-03) : quatre niveaux, l'offre dérivée de leurs outils.
   **Simple** (Free), un modèle de relance que la personne envoie depuis l'Inbox, ou que Claude prépare au oui
   (`modele`), pour un devis ou le panier de toute boutique. **Programmée** (Pro), la date d'envoi du devis notée sur la
@@ -346,6 +354,21 @@ fiche publique.
   et dernière conversation » (`order_vs_analysis`, Entreprise, deux offres au-dessus du Pro, décision 3). Une fiche
   manque (« Relancer mes clients Shopify par leurs achats », segments enregistrés compris) : son texte attend Julien, le
   niveau 3 cite « Lancer une campagne » en attendant.
+- **Premier jet de Répondre avec les données du client (2026-12-04), le septième besoin (décision 12).** Quatre
+  niveaux, dans `src/csm/besoins/donnees-du-client.ts`, l'offre dérivée de leurs outils. **La fiche** (Free) : « Lire
+  la fiche du contact » rend à l'agent le nom, les champs, la dernière analyse et, boutique Shopify branchée, les
+  commandes récentes et le lien de suivi du dernier colis. **Son CRM, en lecture** (Pro) : un système du connecteur
+  d'API, la clé collée dans la console, une recherche du client par son numéro pris sur la fiche (jamais donné par
+  l'agent), les champs utiles choisis, l'appel donné à l'agent. **Son CRM, en écriture** (Pro) : une note, un prospect,
+  une mise à jour, chaque appel qui écrit essayé dans la console par la personne. **Son outil maison** (Pro) : sa
+  documentation lue, ou deux routes à écrire (retrouver un client par son numéro, écrire une note). La famille `crm` de
+  la table des outils porte, pour neuf CRM (HubSpot, Salesforce, Pipedrive, Zoho CRM, Dynamics 365, Odoo, Brevo,
+  noCRM.io, monday) et pour Axonaut et Sellsy, un bloc `api` : le mode de notre connecteur, la clé et son écran, la
+  recherche par numéro, la lecture, l'écriture. Salesforce, Zoho CRM et Sellsy n'acceptent qu'OAuth en client
+  credentials ou avec redirection, qu'aucun de nos modes ne fait : une passerelle Make ou n8n qui répond sert d'API à
+  l'agent (`Passerelle.repondre`), ou l'intégration native de l'offre qui l'inclut. Au bac à sable, « Lire la fiche du
+  contact » rend un inconnu et un appel qui porte une donnée du contact est simulé : la vraie lecture se constate par
+  `test_connector_call` avec le numéro de la personne, puis sur une vraie conversation.
 
 **8. Le numéro britannique (décision 5).** Production : oui, la vitrine.
 - Fait : une entrée de la FAQ, « Pourquoi un numéro britannique ? », sans nommer le partenaire : Claude en propose le
@@ -360,7 +383,7 @@ fiche publique.
 - Déploiement : la vitrine au push ; la compétence `faq` à la prochaine publication du plugin.
 
 **9. La clôture et la publication (décision 2).** Production : oui, le plugin public.
-- Fait : la garde de fin (les cinq besoins `relu`, la méthode relue) ; la relecture indépendante du code du lot (socle,
+- Fait : la garde de fin (chaque besoin du catalogue `relu`, la méthode relue) ; la relecture indépendante du code du lot (socle,
   consigne, gardes), une seule ; puis `generer.ts` écrit la compétence `accompagner` dans `plugin/skills/`,
   `plugin.json` monte, `plugin/README.md` dit la mise en ligne d'un clic ; `features.md` (serveur MCP), `documentation.md`
   (le module `src/csm/` et ses gardes), le journal, `wip.md`, `todo.md`.

@@ -283,7 +283,7 @@ describe('la fiche de besoin', () => {
     expect(refusee({ ...FICHE, actions: [{ quoi: 'Créer le modèle', etat: 'fini' }] })).toBe(false);
     expect(refusee({ ...FICHE, mode: 'autre' })).toBe(false);
     expect(refusee({ ...FICHE, besoin: 'inconnu' })).toBe(false);
-    expect(refusee({ ...FICHE, outils_du_client: [{ ...FICHE.outils_du_client[0], famille: 'crm' }] })).toBe(false);
+    expect(refusee({ ...FICHE, outils_du_client: [{ ...FICHE.outils_du_client[0], famille: 'tableur' }] })).toBe(false);
     expect(refusee({ ...FICHE, niveau_choisi: BORNES_FICHE.niveaux + 1 })).toBe(false);
   });
 

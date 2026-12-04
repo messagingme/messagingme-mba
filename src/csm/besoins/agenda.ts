@@ -157,10 +157,10 @@ export const AGENDA: Besoin = {
         'update_automation',
       ],
       gestesDeLaPersonne: [
-        'Brancher l’adresse donnée par Claude sur votre agenda, de la façon qu’il vous indique pour votre outil (un '
+        'Brancher l’adresse donnée par le CSM sur votre agenda, de la façon qu’il vous indique pour votre outil (un '
           + 'écran, une commande ou une passerelle comme Make), pour les réservations et les annulations, et y faire '
           + 'demander le numéro de portable.',
-        'Faire une réservation d’essai avec votre propre portable, pour que Claude lise ce que l’agenda envoie.',
+        'Faire une réservation d’essai avec votre propre portable, pour que le CSM lise ce que l’agenda envoie.',
         'Dire si votre page de réservation recueille l’accord marketing de vos clients : sans lui, rien n’est déclaré, '
           + 'et la confirmation et le rappel, des modèles Service, partent quand même.',
       ],
@@ -238,10 +238,10 @@ export const AGENDA: Besoin = {
       ],
       gestesDeLaPersonne: [
         'Créer une clé d’API dans votre outil de réservation, et la coller sur la page Connecteurs API de la '
-          + 'console : elle ne passe jamais par Claude.',
+          + 'console : elle ne passe jamais par le CSM.',
         'Essayer dans la console l’appel qui réserve (l’essai réserve pour de vrai), puis annuler ce rendez-vous '
           + 'dans votre agenda.',
-        'Relire ce que chaque outil enverra à votre agenda (le nom et le numéro du contact), avant que Claude les '
+        'Relire ce que chaque outil enverra à votre agenda (le nom et le numéro du contact), avant que le CSM les '
           + 'active à votre nom.',
       ],
       auOui: [],

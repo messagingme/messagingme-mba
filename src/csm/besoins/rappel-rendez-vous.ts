@@ -244,7 +244,7 @@ const RETOUR: Niveau = {
       + 'la conversation, puis activer le système. Avec Make, n8n ou Zapier : y monter le scénario qui reçoit la '
       + 'réponse et met le rendez-vous à jour, puis donner son adresse de réception au CSM.',
     'Essayer chaque appel dans la console, sur un rendez-vous d’essai : un appel qui écrit modifie l’outil pour de '
-      + 'vrai, il ne s’essaie pas depuis Claude.',
+      + 'vrai, il ne s’essaie pas depuis le CSM.',
     'Cliquer « Publier les modifications » pour le scénario complété.',
   ],
   auOui: ['publier'],

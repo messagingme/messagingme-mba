@@ -10,8 +10,8 @@ import type { Besoin } from '../types';
  *
  * Les niveaux 2 et 3 partagent leur mécanique : un champ « date et heure » (`devis_envoye_le`) que la personne
  * remplit (niveau 2) ou que son logiciel de devis remplit par un webhook (niveau 3), lu par une automation « après
- * une date » (`avant_date`, sens « après ») qui lance la relance. Pas une étiquette : posée par Claude, elle ne
- * déclencherait rien (`tag_conversation`, `tag_contacts`), quand une date s'écrit par la fiche, par Claude ou par un
+ * une date » (`avant_date`, sens « après ») qui lance la relance. Pas une étiquette : posée par le CSM, elle ne
+ * déclencherait rien (`tag_conversation`, `tag_contacts`), quand une date s'écrit par la fiche, par le CSM ou par un
  * webhook, et qu'une date vidée annule la relance sans laisser d'état à nettoyer au devis suivant.
  */
 
@@ -109,7 +109,7 @@ export const RELANCE_DEVIS_PANIER: Besoin = {
         + 'paniers sans commande. « Je voudrais relancer les paniers abandonnés de ma boutique. »',
       contact: 'Un client laisse son panier après avoir saisi son téléphone au paiement ; la relance arrive '
         + 'après le délai réglé, il touche le bouton qui rouvre son panier et commande.',
-      attendu: 'Le niveau 4 : Claude suit la compétence shopify, qui branche la boutique et allume la relance '
+      attendu: 'Le niveau 4 : le CSM suit la compétence shopify, qui branche la boutique et allume la relance '
         + 'après l’attestation du marchand ; le panier relancé puis payé compte parmi les paniers récupérés.',
     },
   ],
@@ -118,13 +118,13 @@ export const RELANCE_DEVIS_PANIER: Besoin = {
       titre: 'Simple',
       solution: 'Un modèle de relance approuvé par Meta, avec des réponses en un clic, que vous envoyez '
         + 'vous-même au client dont le devis (ou le panier) attend, depuis sa conversation dans l’Inbox ; '
-        + 'Claude peut aussi préparer chaque envoi, que vous validez d’un clic.',
+        + 'le CSM peut aussi préparer chaque envoi, que vous validez d’un clic.',
       prerequis: [{ quoi: 'Un numéro WhatsApp connecté', verifiePar: 'get_setup_state' }],
       outils: ['list_templates', 'create_template', 'get_template_status', 'send_template_to_contact'],
       gestesDeLaPersonne: [
         'Au moment de relancer, envoyer le modèle depuis la conversation du client dans l’Inbox de la console (ou '
           + 'depuis sa fiche, « Ouvrir la conversation »).',
-        'Ou demander à Claude de préparer l’envoi, puis cliquer son bouton : ce clic déclare que le client a '
+        'Ou demander au CSM de préparer l’envoi, puis cliquer son bouton : ce clic déclare que le client a '
           + 'accepté vos messages.',
       ],
       auOui: ['modele'],
@@ -135,7 +135,7 @@ export const RELANCE_DEVIS_PANIER: Besoin = {
       },
       limites: [
         'Rien ne part tout seul : chaque relance est un geste, et un devis oublié n’est pas relancé.',
-        'Sans la console, chaque relance passe par Claude et le bouton de son envoi.',
+        'Sans la console (depuis Claude ou Codex), chaque relance passe par le CSM et le bouton de son envoi.',
         'Les réponses en un clic n’ont pas de suite : elles arrivent dans la conversation, où l’équipe ou le '
           + 'répondeur les prend.',
         'Pour un panier, c’est à vous de repérer dans votre boutique les paniers abandonnés et le téléphone du '
@@ -149,7 +149,7 @@ export const RELANCE_DEVIS_PANIER: Besoin = {
     },
     {
       titre: 'Programmée',
-      solution: 'Vous notez la date d’envoi du devis sur la fiche du client, ou vous la dites à Claude, et '
+      solution: 'Vous notez la date d’envoi du devis sur la fiche du client, ou vous la dites au CSM, et '
         + 'Messaging Me le relance tout seul quelques jours après, sauf s’il vous a écrit entre-temps ; ses '
         + 'réponses en un clic passent à votre équipe.',
       prerequis: [{ quoi: 'Un numéro WhatsApp connecté', verifiePar: 'get_setup_state' }],
@@ -160,10 +160,10 @@ export const RELANCE_DEVIS_PANIER: Besoin = {
       ],
       gestesDeLaPersonne: [
         'Après chaque devis envoyé, remplir « Devis envoyé le » sur la fiche du client, son nom compris, dans la '
-          + 'console, ou le dire à Claude.',
+          + 'console, ou le dire au CSM.',
         'Si le devis est signé avant la relance, vider ce champ : rien ne part.',
         'Si Meta classe le modèle en Marketing : cocher, dans la console, la case d’accord marketing de '
-          + 'l’automation, seulement si ses clients ont accepté ses messages (Claude ne la coche jamais).',
+          + 'l’automation, seulement si ses clients ont accepté ses messages (le CSM ne la coche jamais).',
       ],
       auOui: ['publier', 'configuration_automation'],
       test: {
@@ -202,11 +202,11 @@ export const RELANCE_DEVIS_PANIER: Besoin = {
         'propose_go_live', 'list_automations', 'create_automation', 'update_automation',
       ],
       gestesDeLaPersonne: [
-        'Brancher l’adresse du webhook sur son logiciel de devis, de la façon que Claude indique pour son outil (le '
+        'Brancher l’adresse du webhook sur son logiciel de devis, de la façon que le CSM indique pour son outil (le '
           + 'plus souvent une passerelle comme Make, qui relit aussi le portable du client), pour qu’il l’appelle à '
           + 'chaque devis envoyé : le téléphone du client, son nom, la date et l’heure d’envoi, le numéro et le lien du '
           + 'devis.',
-        'Envoyer un devis d’essai : Claude lit ce que le logiciel a envoyé, puis range chaque valeur à sa place.',
+        'Envoyer un devis d’essai : le CSM lit ce que le logiciel a envoyé, puis range chaque valeur à sa place.',
         'Dire si les clients de ce logiciel ont accepté ses messages WhatsApp : le webhook le déclare en son nom.',
         'Si un devis est signé avant la relance, vider « Devis envoyé le » sur la fiche du client.',
       ],
@@ -244,18 +244,18 @@ export const RELANCE_DEVIS_PANIER: Besoin = {
       titre: 'Panier Shopify',
       solution: 'Votre boutique Shopify prévient Messaging Me de chaque panier abandonné, et une relance '
         + 'WhatsApp part au client après le délai que vous réglez, avec un bouton qui rouvre son panier ; '
-        + 'Claude suit sa compétence shopify, qui branche la boutique et règle la relance.',
+        + 'le CSM suit sa compétence shopify, qui branche la boutique et règle la relance.',
       prerequis: [{
         quoi: 'Un numéro WhatsApp connecté par l’API officielle, pas relié par QR code',
         verifiePar: 'get_setup_state',
       }],
       outils: ['get_shopify_state', 'connect_shopify', 'get_template_status', 'set_shopify_message'],
       gestesDeLaPersonne: [
-        'Se connecter à Shopify avec le compte qui gère la boutique, dans la fenêtre que Claude ouvre, puis '
+        'Se connecter à Shopify avec le compte qui gère la boutique, dans la fenêtre que le CSM ouvre, puis '
           + 'cliquer « Installer » sur le lien qu’il donne.',
         'Rendre le téléphone obligatoire au paiement, dans les réglages du paiement de Shopify.',
         'Attester une fois que les clients de la boutique ont accepté ses messages WhatsApp, offres comprises : '
-          + 'Claude ne répond jamais à sa place.',
+          + 'le CSM ne répond jamais à sa place.',
       ],
       auOui: [],
       test: {

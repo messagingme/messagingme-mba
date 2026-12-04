@@ -15,22 +15,30 @@
  * 2026-12-04, `lireFormulaire` ; pas un multipart), ne répond à aucune validation, ne relit aucune API, peut exiger un
  * secret dans l'en-tête X-Webhook-Secret, et range le contact par son numéro de portable, un numéro sans indicatif étant
  * lu comme français (`src/http/webhook-entrant.ts`, `normalizePhone(…, 'FR')`).
+ *
+ * L'autre sens, depuis le 2026-12-04 (demande de Julien : « que le bot soit au courant », son CRM compris) : l'agent IA
+ * lit et écrit chez l'outil pendant la conversation, par notre connecteur d'API (Tools > Connecteurs API). Le bloc `api`
+ * d'une ligne dit le mode de notre connecteur qui lui convient, ou `aucun` (alors une passerelle qui répond, ou notre
+ * intégration native), comment retrouver le client par son numéro, ce qui se lit et ce qui s'écrit. Il est obligatoire
+ * pour un CRM, permis ailleurs (un logiciel de devis qui tient aussi les clients).
  */
 
-/** Ce que l'outil tient chez le client : son agenda, ses formulaires, ses devis, sa boutique en ligne. */
-export const FAMILLES_OUTIL = ['agenda', 'formulaire', 'devis', 'boutique'] as const;
+/** Ce que l'outil tient chez le client : son agenda, ses formulaires, ses devis, sa boutique en ligne, ses clients. */
+export const FAMILLES_OUTIL = ['agenda', 'formulaire', 'devis', 'boutique', 'crm'] as const;
 export type FamilleOutil = (typeof FAMILLES_OUTIL)[number];
 
 /** La famille dans une phrase, avec son possessif (« son agenda », « sa boutique »), et son pluriel, le titre de sa section. */
 export const MOT_DE_LA_FAMILLE = {
   agenda: 'son agenda', formulaire: 'son formulaire', devis: 'son logiciel de devis', boutique: 'sa boutique en ligne',
+  crm: 'son CRM',
 } as const satisfies Record<FamilleOutil, string>;
 export const PLURIEL_DE_LA_FAMILLE = {
-  agenda: 'agendas', formulaire: 'formulaires', devis: 'logiciels de devis', boutique: 'boutiques en ligne',
+  agenda: 'agendas', formulaire: 'formulaires', devis: 'logiciels de devis', boutique: 'boutiques en ligne', crm: 'CRM',
 } as const satisfies Record<FamilleOutil, string>;
 /** Ce qui arrive à ranger, selon la famille : le libellé de sa ligne dans la consigne. */
 export const LIBELLE_DES_DONNEES = {
   agenda: 'L’heure', formulaire: 'Les réponses', devis: 'Le devis', boutique: 'Le panier et la commande',
+  crm: 'Ce que son webhook envoie',
 } as const satisfies Record<FamilleOutil, string>;
 
 /**
@@ -39,6 +47,30 @@ export const LIBELLE_DES_DONNEES = {
  */
 export const VOIES = ['direct', 'passerelle', 'aucune'] as const;
 export type Voie = (typeof VOIES)[number];
+
+/**
+ * Les modes de notre connecteur d'API (`create_connector_system`), sous leur libellé de la console : « Jeton (Bearer) »,
+ * « En-tête nommé », « Identifiant et mot de passe (OAuth) ». `aucun` : aucun ne convient ; l'agent passe alors par
+ * une passerelle qui répond (`Passerelle.repondre`), ou par notre intégration native quand l'offre l'inclut.
+ */
+export const MODES_API = ['bearer', 'header', 'oauth_password', 'aucun'] as const;
+export type ModeApi = (typeof MODES_API)[number];
+
+/**
+ * Ce que l'agent IA fait chez l'outil pendant une conversation, par notre connecteur d'API : retrouver le client par son
+ * numéro, lire ce que l'outil sait de lui, y écrire. Vérifié à la source, comme le reste de la ligne.
+ */
+export interface ApiDuClient {
+  mode: ModeApi;
+  /** Sur quelle offre, la clé créée où (l'écran exact), l'en-tête qui la porte, ses plafonds. */
+  acces: string;
+  /** Retrouver le client par son numéro : la requête, et la forme du numéro qu'elle attend. */
+  recherche: string;
+  /** Ce que l'agent peut lire de plus : ses affaires, ses notes, ses factures. */
+  lecture: string;
+  /** Ce qu'il peut écrire : une note de la conversation, une affaire, le contact. */
+  ecriture: string;
+}
 
 /** Une page officielle, et le jour où elle a été lue (AAAA-MM-JJ). */
 export interface Source {
@@ -64,6 +96,8 @@ export interface OutilDuClient {
   passerelles: string;
   /** Ce qui surprend : un report en deux appels, un réessai, une réservation de groupe. */
   pieges: readonly string[];
+  /** Ce que l'agent IA y lit et y écrit par notre connecteur d'API : obligatoire pour un CRM, permis ailleurs. */
+  api?: ApiDuClient;
   sources: readonly [Source, ...Source[]];
 }
 
@@ -74,6 +108,11 @@ export interface Passerelle {
   envoyer: string;
   /** Le délai entre la réservation et l'appel, quand il compte. */
   delai: string;
+  /**
+   * Pour servir d'API à l'agent IA, quand l'outil n'en a pas une que notre connecteur sait appeler : recevoir son appel,
+   * interroger l'outil, lui répondre, dans les dix secondes que notre connecteur attend.
+   */
+  repondre?: string;
   sources: readonly [Source, ...Source[]];
 }
 
@@ -593,7 +632,19 @@ export const OUTILS_DU_CLIENT: readonly OutilDuClient[] = [
       lue('https://axonaut.com/api/v2/doc.json'),
       lue('https://doc.ibexa.co/projects/connect/en/latest/apps/axonaut/'),
       lue('https://axonaut.com/content/prix'),
+      lue('https://support.axonaut.com/connectez-axonaut/axonaut-zapier-connectez-vos-meilleurs-logiciels/'),
     ],
+    api: {
+      mode: 'header',
+      acces: 'Compris dans toutes les formules : « la clé à molette en haut à droite », puis « API » ; l’en-tête '
+        + 'userApiKey.',
+      recherche: 'GET /api/v2/employees?phone=<texte>, une recherche par morceau du texte saisi : un numéro noté '
+        + '« 06 12 34 56 78 » ne contient ni 0612345678 ni 33612345678 ; à constater sur un vrai client.',
+      lecture: 'Par société : ses factures, opportunités, événements et devis (GET /api/v2/companies/{companyId}/invoices, '
+        + '/opportunities, /events, /quotations).',
+      ecriture: 'Un événement (POST /api/v2/events, nature 1 réunion, 3 appel, 5 SMS, 6 note), une opportunité, une '
+        + 'tâche, l’employé (PATCH /api/v2/employees/{employeeId}).',
+    },
   },
   {
     id: 'sellsy',
@@ -614,7 +665,19 @@ export const OUTILS_DU_CLIENT: readonly OutilDuClient[] = [
       lue('https://help.sellsy.com/fr/articles/5876622-webhooks'),
       lue('https://docs.sellsy.com/api/v2/changelog.html'),
       lue('https://apps.make.com/sellsy'),
+      lue('https://docs.sellsy.com/api/v2/'),
     ],
+    api: {
+      mode: 'aucun',
+      acces: 'OAuth 2 seulement, un client créé depuis https://www.sellsy.fr/developer/api-v2 (client credentials en '
+        + '« Personal », authorization code avec PKCE sinon) ; aucune clé fixe : une passerelle qui répond.',
+      recherche: 'POST /v2/contacts/search, filtres « mobile_number » ou « phone_number » (+33…) ; les particuliers, POST '
+        + '/v2/individuals/search : filtres non vérifiés.',
+      lecture: 'Opportunités, factures, commentaires (POST /v2/opportunities/search, POST /v2/invoices/search, GET '
+        + '/v2/comments) ; le filtre par contact : non vérifié.',
+      ecriture: 'Un commentaire (POST /v2/comments, « description » et « related »), une opportunité, une tâche, un '
+        + 'rendez-vous (POST /v2/calendar-events).',
+    },
   },
   {
     id: 'pennylane',
@@ -785,6 +848,364 @@ export const OUTILS_DU_CLIENT: readonly OutilDuClient[] = [
       lue('https://zapier.com/apps/wix/integrations'),
     ],
   },
+  {
+    id: 'hubspot_crm',
+    nom: 'HubSpot',
+    famille: 'crm',
+    voie: 'direct',
+    prevenir: 'Par un workflow, action « Send a webhook », sur les offres Data Hub Professional ou Enterprise : un POST au '
+      + 'corps JSON, toutes les propriétés de la fiche ou un corps personnalisé ; relances pendant 3 jours, aucune sur '
+      + 'un 4XX sauf 429. Notre intégration native existe aussi (Paramètres > Intégrations, volet HubSpot) : son volet dit '
+      + 'l’offre qui l’inclut.',
+    secret: 'Oui : l’authentification « API key » de l’action se place en « Request header », sous le nom choisi, donc '
+      + 'X-Webhook-Secret.',
+    telephone: 'Dans « phone » ou « mobilephone », tel que saisi.',
+    donnees: 'La fiche en JSON, toutes ses propriétés, ou le corps personnalisé du workflow.',
+    passerelles: 'Inutile pour l’API ; pour prévenir sans Data Hub Professional, une passerelle (ses déclencheurs '
+      + 'HubSpot : non vérifié).',
+    pieges: [
+      'Depuis le 2026-10-26, une app privée ne se crée plus : un nouveau client crée une clé de service, et les apps '
+        + 'privées qui existent continuent de marcher.',
+      'La recherche par téléphone ne garde que l’indicatif régional et le numéro local, sans l’indicatif pays : la forme '
+        + 'qui retrouve un mobile français est à constater sur un vrai client.',
+      'Une clé de service ne sert pas aux webhooks.',
+    ],
+    api: {
+      mode: 'bearer',
+      acces: 'Une clé de service : « Development > Keys > Service keys », « Create service key », puis « Add new scope » '
+        + '(crm.objects.contacts.read, et l’écriture seulement si l’agent écrit) et « Create » ; réservé aux super admins '
+        + 'et à qui a « Developer tools access ». Sur l’offre gratuite : non vérifié. 100 appels par 10 secondes en Free '
+        + 'et Starter, 190 au-delà.',
+      recherche: 'POST /crm/objects/2026-09/contacts/search (l’ancien /crm/v3/objects/contacts/search reste servi), sur '
+        + '« phone » ou « mobilephone » ; 5 requêtes par seconde.',
+      lecture: 'La fiche et ses affaires (GET /crm/v3/objects/contacts/{id}?associations=deals), ses objets liés (GET '
+        + '/crm/objects/2026-09/contacts/{id}/associations/{type}), une note (GET /crm/v3/objects/notes/{id}) ; '
+        + 'commandes et factures : non vérifié.',
+      ecriture: 'Une note (POST /crm/v3/objects/notes, « hs_timestamp » requis, « hs_note_body », associée au contact par '
+        + 'le type 202), le contact (PATCH /crm/v3/objects/contacts/{id}).',
+    },
+    sources: [
+      lue('https://developers.hubspot.com/docs/apps/legacy-apps/private-apps/overview'),
+      lue('https://developers.hubspot.com/docs/apps/developer-platform/build-apps/authentication/account-service-keys'),
+      lue('https://developers.hubspot.com/changelog/service-keys'),
+      lue('https://developers.hubspot.com/docs/api-reference/search/guide'),
+      lue('https://developers.hubspot.com/docs/api-reference/crm-contacts-v3/guide'),
+      lue('https://developers.hubspot.com/docs/api-reference/crm-notes-v3/guide'),
+      lue('https://developers.hubspot.com/docs/api-reference/crm-associations-v4/guide'),
+      lue('https://knowledge.hubspot.com/workflows/how-do-i-use-webhooks-with-hubspot-workflows'),
+    ],
+  },
+  {
+    id: 'salesforce',
+    nom: 'Salesforce',
+    famille: 'crm',
+    voie: 'direct',
+    prevenir: 'Par un Flow, action « HTTP Callout », qui appelle une adresse par une Named Credential ; la forme du corps : '
+      + 'non vérifié. L’« Outbound Messaging » envoie du SOAP, que notre webhook ne lit pas. Notre intégration native '
+      + 'existe aussi (Paramètres > Intégrations, volet Salesforce) : son volet dit l’offre qui l’inclut.',
+    secret: 'Oui, par la Named Credential (protocole « Custom ») : un en-tête à soi, donc X-Webhook-Secret.',
+    telephone: 'Dans les champs téléphone du contact ou du prospect (MobilePhone, Phone), tels que saisis.',
+    donnees: 'Ce que le Flow met dans son appel.',
+    passerelles: 'Make, app Salesforce : « Search records (SOQL) », « Search records (SOSL) », « Get a record », « Create '
+      + 'a record », « Update a record », « Make an API Call », avec la connexion « Salesforce » ou « Salesforce (client '
+      + 'credentials) ».',
+    pieges: [
+      'L’API n’est comprise qu’en Enterprise, Unlimited, Developer et Performance ; en Professional, c’est une option '
+        + 'payante (« Web Services API ») ; jamais en Group ni en Essentials. Starter Suite et Pro Suite : non vérifié.',
+      'Son flux par identifiant et mot de passe exige un client_secret, que notre connecteur n’envoie pas ; il est bloqué '
+        + 'par défaut dans les orgs créées depuis Summer ’23, et Salesforce le retire le 2027-02-20.',
+    ],
+    api: {
+      mode: 'aucun',
+      acces: 'OAuth 2.0 seulement, par des flux que notre connecteur ne fait pas (client credentials, ou web server avec '
+        + 'PKCE) : une passerelle qui répond (Make, connexion « Salesforce (client credentials) »), ou notre intégration '
+        + 'native.',
+      recherche: 'GET /services/data/v68.0/parameterizedSearch/?q=<numéro>&in=PHONE&sobject=Contact&sobject=Lead, ou en '
+        + 'SOSL « FIND {…} IN PHONE FIELDS » ; le rapprochement de +33 et de 06 : non vérifié.',
+      lecture: 'Par SOQL (GET /services/data/v68.0/query?q=…), 2 000 lignes par lot ; les requêtes sur Opportunity, Task '
+        + 'et Event : non vérifié.',
+      ecriture: 'POST /services/data/v68.0/sobjects/<Objet>/, PATCH /services/data/v68.0/sobjects/<Objet>/<id>.',
+    },
+    sources: [
+      lue('https://help.salesforce.com/s/articleView?id=000385436&type=1'),
+      lue('https://help.salesforce.com/s/articleView?id=xcloud.remoteaccess_oauth_username_password_flow.htm&type=5'),
+      lue('https://help.salesforce.com/s/articleView?id=xcloud.remoteaccess_oauth_flows.htm&type=5'),
+      lue('https://help.salesforce.com/s/articleView?id=005461287&type=1'),
+      lue('https://developer.salesforce.com/docs/platform/api-rest/guide/resources-search-parameterized-get.html'),
+      lue('https://developer.salesforce.com/docs/platform/api-rest/guide/resources-query.html'),
+      lue('https://developer.salesforce.com/docs/platform/api/guide/sforce-api-om-outboundmessaging-understanding.html'),
+      lue('https://help.salesforce.com/s/articleView?id=platform.flow_http_callout_configure.htm&type=5'),
+      lue('https://help.salesforce.com/s/articleView?id=xcloud.nc_custom_headers_and_api_keys.htm&type=5'),
+      lue('https://apps.make.com/salesforce'),
+    ],
+  },
+  {
+    id: 'pipedrive',
+    nom: 'Pipedrive',
+    famille: 'crm',
+    voie: 'direct',
+    prevenir: 'De lui-même : « Settings > Tools and apps > Webhooks », ou par l’API (POST /v1/webhooks) ; un POST JSON '
+      + 'avec « meta », « data » (l’objet après modification) et « previous ». L’offre requise : non vérifié.',
+    secret: 'Non : seule une authentification HTTP Basic, aucun en-tête à soi. Le webhook reste sans secret, ou passe par '
+      + 'une passerelle.',
+    telephone: 'Dans les téléphones de la personne, tels que saisis.',
+    donnees: 'L’objet modifié en JSON (« data »), et son état d’avant (« previous »).',
+    passerelles: 'Inutile : son API et ses webhooks suffisent.',
+    pieges: [
+      'Un webhook est supprimé après 3 jours consécutifs sans livraison réussie : un webhook arrêté chez nous le coupe '
+        + 'pour de bon.',
+      'Le jeton n’apparaît pas si l’ensemble d’autorisations de l’utilisateur ne le permet pas.',
+    ],
+    api: {
+      mode: 'header',
+      acces: 'Sur les offres Lite, Growth, Premium et Ultimate (l’offre gratuite : non vérifié) : le jeton personnel, '
+        + '« Paramètres > Préférences personnelles > API », dans l’en-tête x-api-token. Un budget par jour de 30 000 jetons, '
+        + 'multiplié selon l’offre (Lite 1, Growth 2, Premium 5, Ultimate 7) et par le nombre de sièges.',
+      recherche: 'GET /api/v2/persons/search?term=<numéro>&fields=phone&exact_match=true, 20 jetons par recherche, 10 '
+        + 'recherches par 2 secondes ; la forme du numéro attendue : non vérifié.',
+      lecture: 'Ses affaires (GET /api/v2/deals?person_id=), ses activités (GET /api/v2/activities?person_id=), ses notes '
+        + '(GET /api/v1/notes?person_id=).',
+      ecriture: 'Une note (POST /api/v1/notes, « content » et « person_id »), une affaire (POST /api/v2/deals, « title » '
+        + 'et « person_id »), une activité ou un rendez-vous (POST /api/v2/activities), la personne (PATCH '
+        + '/api/v2/persons/{id}).',
+    },
+    sources: [
+      lue('https://pipedrive.readme.io/docs/core-api-concepts-authentication'),
+      lue('https://support.pipedrive.com/fr/article/how-can-i-find-my-personal-api-key'),
+      lue('https://pipedrive.readme.io/docs/core-api-concepts-rate-limiting'),
+      lue('https://developers.pipedrive.com/docs/api/v1/Persons'),
+      lue('https://developers.pipedrive.com/docs/api/v1/Deals'),
+      lue('https://developers.pipedrive.com/docs/api/v1/Notes'),
+      lue('https://developers.pipedrive.com/docs/api/v1/Activities'),
+      lue('https://pipedrive.readme.io/docs/guide-for-webhooks-v2'),
+    ],
+  },
+  {
+    id: 'zoho_crm',
+    nom: 'Zoho CRM',
+    famille: 'crm',
+    voie: 'direct',
+    prevenir: 'Par une règle de workflow, action webhook, absente de l’offre Free : un corps JSON ou en formulaire, avec '
+      + 'les champs choisis ; au plus 25 000 appels par jour en Standard, 50 000 en Professional.',
+    secret: 'Oui : des en-têtes à soi en POST, en valeur fixe, donc X-Webhook-Secret.',
+    telephone: 'Dans les champs téléphone de la fiche (Phone, Mobile), tels que saisis, à placer dans le corps du '
+      + 'webhook.',
+    donnees: 'Les champs de la fiche choisis dans le webhook.',
+    passerelles: 'Make, app Zoho CRM : « Search Objects », « Get an Object », « Create an Object », « Update an Object », '
+      + '« List Related Record », « Make an API Call » (aucun module de note).',
+    pieges: [
+      'Son jeton vaut une heure, et l’en-tête qui le porte est « Zoho-oauthtoken », pas « Bearer ».',
+      'L’offre Free n’a que 5 000 crédits d’API par 24 heures.',
+    ],
+    api: {
+      mode: 'aucun',
+      acces: 'OAuth 2.0 seulement, sur toutes les éditions, Free comprise (un « Self Client », en client credentials) : '
+        + 'aucun accès par mot de passe, et un en-tête que notre connecteur ne pose pas : une passerelle qui répond.',
+      recherche: 'GET /crm/v8/Contacts/search?phone=<numéro>, sur tous les champs téléphone, ou criteria=(Mobile:equals:…) '
+        + '; la forme exacte : non vérifié.',
+      lecture: 'Les listes liées d’une fiche : GET /crm/v8/Contacts/{id}/{liste liée}?fields=… ; leurs noms (affaires, '
+        + 'factures) : non vérifié.',
+      ecriture: 'Une note : POST /crm/v8/Contacts/{id}/Notes (« Note_Title », « Note_Content ») ; le reste : non vérifié.',
+    },
+    sources: [
+      lue('https://www.zoho.com/crm/developer/docs/api/v8/search-records.html'),
+      lue('https://www.zoho.com/crm/developer/docs/api/v8/api-limits.html'),
+      lue('https://www.zoho.com/crm/developer/docs/api/v8/client-credentials.html'),
+      lue('https://www.zoho.com/crm/developer/docs/api/v8/get-related-records.html'),
+      lue('https://www.zoho.com/crm/developer/docs/api/v8/create-notes.html'),
+      lue('https://www.zoho.com/crm/developer/docs/api/v8/create-webhook.html'),
+      lue('https://www.zoho.com/crm/comparison.html'),
+      lue('https://apps.make.com/zohocrm'),
+    ],
+  },
+  {
+    id: 'dynamics_365',
+    nom: 'Microsoft Dynamics 365',
+    famille: 'crm',
+    voie: 'direct',
+    prevenir: 'Ses webhooks s’enregistrent avec l’outil Plugin Registration, un geste de développeur : un POST JSON, 60 '
+      + 'secondes de délai, une seule nouvelle tentative (sur 502, 503 ou 504). Notre intégration native existe aussi '
+      + '(Paramètres > Intégrations, volet Dynamics 365) : son volet dit l’offre qui l’inclut.',
+    secret: 'Oui : l’authentification « HttpHeader » pose des paires clé et valeur à soi, donc X-Webhook-Secret.',
+    telephone: 'Dans mobilephone, telephone1 ou telephone2, du texte libre sans normalisation ; dans le webhook, '
+      + 'seulement s’il a changé ou si une image de l’entité le déclare.',
+    donnees: 'Les attributs en liste de paires clé et valeur : que notre webhook sache les ranger reste à essayer.',
+    passerelles: 'Make, app Microsoft Dynamics 365 CRM : « Search Records », « Get a Record », « Create a Record », '
+      + '« Update a Record », « Watch Records », « Make an API Call ».',
+    pieges: [
+      'L’accès par mot de passe échoue sur un compte soumis à la MFA, un compte personnel ou une fédération AD FS, et '
+        + 'Microsoft le déconseille : alors une passerelle.',
+      'Le compte qui sert à l’agent consomme une licence payante.',
+    ],
+    api: {
+      mode: 'oauth_password',
+      acces: 'Avec les licences Sales Professional, Enterprise ou Premium : une application enregistrée dans Entra ID, '
+        + 'client public, permission déléguée « Access Dynamics 365 as organization users » ; l’adresse du jeton '
+        + 'https://login.microsoftonline.com/{tenant}/oauth2/v2.0/token, le scope <adresse de '
+        + 'l’environnement>/user_impersonation, un compte sans MFA. L’adresse de base : <adresse de '
+        + 'l’environnement>/api/data/v9.2/.',
+      recherche: 'GET …/contacts?$select=fullname,mobilephone&$filter=mobilephone eq \'%2B33612345678\', le « + » encodé '
+        + 'en %2B ; contains, startswith et endswith existent.',
+      lecture: 'Une table liée, filtrée par sa colonne de recherche (_<colonne>_value eq <id>) ; les colonnes des '
+        + 'opportunités, activités et factures : non vérifié.',
+      ecriture: 'Une note (POST …/annotations, « subject », « notetext », « objectid_contact@odata.bind » vers '
+        + '/contacts(<id>)), le contact (PATCH …/contacts(<id>)).',
+    },
+    sources: [
+      lue('https://learn.microsoft.com/en-us/power-platform/admin/api-request-limits-allocations'),
+      lue('https://learn.microsoft.com/en-us/power-apps/developer/data-platform/authenticate-oauth'),
+      lue('https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth-ropc'),
+      lue('https://learn.microsoft.com/en-us/power-apps/developer/data-platform/webapi/query/filter-rows'),
+      lue('https://learn.microsoft.com/en-us/power-apps/developer/data-platform/reference/entities/contact'),
+      lue('https://learn.microsoft.com/en-us/power-apps/developer/data-platform/reference/entities/annotation'),
+      lue('https://learn.microsoft.com/en-us/power-apps/developer/data-platform/use-webhooks'),
+      lue('https://apps.make.com/microsoft-dynamics-365-crm'),
+    ],
+  },
+  {
+    id: 'odoo',
+    nom: 'Odoo',
+    famille: 'crm',
+    voie: 'direct',
+    prevenir: 'Par Studio, « Automations », action « Send Webhook Notification » : un POST des champs choisis ; ni le '
+      + 'format ni une authentification ne sont décrits. Installer Studio fait passer l’abonnement en offre Custom.',
+    secret: 'Non décrit : le webhook reste sans secret.',
+    telephone: 'Dans « phone » du contact (res.partner), tel que saisi ; sa recherche, elle, le normalise.',
+    donnees: 'Les champs choisis dans l’action.',
+    passerelles: 'Make ou n8n passent par la même API, donc la même offre : non vérifié passerelle par passerelle.',
+    pieges: [
+      'L’API externe n’existe que sur l’offre Custom, ni One App Free ni Standard.',
+      'Une clé d’API vit 3 mois au plus, et ne s’affiche qu’une fois : à renouveler avant, sinon l’agent ne lit plus '
+        + 'rien.',
+      'XML-RPC et JSON-RPC sont retirés en Odoo Online 21.1 (hiver 2027) : seule l’API JSON-2 d’Odoo 19 compte.',
+    ],
+    api: {
+      mode: 'bearer',
+      acces: 'En offre Custom, Odoo 19 : « Preferences > Account Security > New API Key » (une description et une durée, '
+        + '3 mois au plus) ; l’en-tête Authorization: bearer <clé>, et X-Odoo-Database en en-tête de l’appel si le '
+        + 'serveur héberge plusieurs bases.',
+      recherche: 'POST /json/2/res.partner/search_read, domaine [["phone_mobile_search","=","+33612345678"]] : Odoo '
+        + 'retire espaces, points, tirets et parenthèses, et tient +33 et 0033 pour équivalents ; l’opérateur exact '
+        + 'accepté : non vérifié.',
+      lecture: 'Ses pistes et opportunités : POST /json/2/crm.lead/search_read, domaine [["partner_id","=",<id>]] ; '
+        + 'commandes, factures et activités : non vérifié.',
+      ecriture: 'Le contact (POST /json/2/res.partner/write), une piste ou une opportunité (POST /json/2/crm.lead/create, '
+        + '« type » lead ou opportunity) ; une note : non vérifié.',
+    },
+    sources: [
+      lue('https://www.odoo.com/documentation/19.0/developer/reference/external_api.html'),
+      lue('https://www.odoo.com/pricing-plan'),
+      lue('https://raw.githubusercontent.com/odoo/odoo/19.0/addons/phone_validation/models/mail_thread_phone.py'),
+      lue('https://raw.githubusercontent.com/odoo/odoo/19.0/addons/crm/models/crm_lead.py'),
+      lue('https://raw.githubusercontent.com/odoo/odoo/19.0/odoo/addons/base/models/ir_http.py'),
+      lue('https://www.odoo.com/documentation/19.0/applications/studio/automated_actions.html'),
+    ],
+  },
+  {
+    id: 'brevo',
+    nom: 'Brevo',
+    famille: 'crm',
+    voie: 'direct',
+    prevenir: 'Par l’API (POST /v3/webhooks), sur des événements marketing (contactUpdated, contactDeleted, listAddition, '
+      + 'unsubscribed…), aucun du CRM (une affaire) ; la forme du corps : non vérifié.',
+    secret: 'Oui : des en-têtes à soi (« headers »), donc X-Webhook-Secret.',
+    telephone: 'L’attribut SMS du contact, avec l’indicatif.',
+    donnees: 'Le contact et son événement ; la forme : non vérifié.',
+    passerelles: 'Inutile : son API et ses webhooks suffisent.',
+    pieges: [
+      'Brevo autorise d’abord les adresses IP qui l’appellent, puis, après 30 jours sans IP nouvelle, bloque toute IP '
+        + 'inconnue (« Settings > Security > Authorized IPs ») : un appel refusé du jour au lendemain se règle là.',
+      'Hors contacts, 100 appels par heure sur l’offre de base ; les appels du CRM n’y sont pas listés : non vérifié.',
+    ],
+    api: {
+      mode: 'header',
+      acces: 'Sur tous les comptes, Free compris : « SMTP & API », onglet « API keys », « Generate a new API key » ; '
+        + 'l’en-tête api-key, l’adresse https://api.brevo.com.',
+      recherche: 'GET /v3/contacts/<numéro>?identifierType=phone_id, avec l’indicatif (33612345678, +33612345678 ou '
+        + '0033612345678).',
+      lecture: 'Ses affaires : GET /v3/crm/deals?filters[linkedContactsIds]=<id> ; notes, tâches, commandes : non '
+        + 'vérifié.',
+      ecriture: 'Une note (POST /v3/crm/notes, « text » et « contactIds »), une affaire (POST /v3/crm/deals, « name » et '
+        + '« linkedContactsIds »), le contact (POST /v3/contacts avec updateEnabled).',
+    },
+    sources: [
+      lue('https://developers.brevo.com/docs/api-key-authentication'),
+      lue('https://help.brevo.com/hc/en-us/articles/5740111683858'),
+      lue('https://developers.brevo.com/reference/getcontactinfo-1'),
+      lue('https://developers.brevo.com/reference/createcontact'),
+      lue('https://developers.brevo.com/reference/get_crm-deals'),
+      lue('https://developers.brevo.com/reference/post_crm-notes'),
+      lue('https://developers.brevo.com/reference/createwebhook'),
+      lue('https://developers.brevo.com/docs/api-limits'),
+    ],
+  },
+  {
+    id: 'nocrm',
+    nom: 'noCRM.io',
+    famille: 'crm',
+    voie: 'direct',
+    prevenir: 'De lui-même, sur Expert et Dream : « Admin Panel > Webhooks », ou POST /api/v2/webhooks ; des événements '
+      + 'comme lead.creation et lead.status.changed, avec « id », « event », « data » et une signature dans le corps.',
+    secret: 'Non : aucun en-tête à soi (la signature est dans le corps).',
+    telephone: 'Sur le lead, tel que saisi ; aucune recherche par téléphone ne le retrouve.',
+    donnees: 'Le lead en JSON (« data »).',
+    passerelles: 'Inutile pour l’accès.',
+    pieges: [
+      'Aucune recherche de lead par téléphone : l’agent ne le retrouve que par l’identifiant du lead rangé sur la fiche '
+        + '(son webhook l’apporte).',
+      'L’offre Starter n’a pas d’API.',
+    ],
+    api: {
+      mode: 'header',
+      acces: 'Sur Expert (2 000 requêtes par jour) et Dream : « Admin Panel > API Keys », « Create an API Key » ; l’en-tête '
+        + 'X-API-KEY, l’adresse https://<sous-domaine>.nocrm.io/api/v2.',
+      recherche: 'Aucune par téléphone : GET /api/v2/leads filtre l’e-mail, le statut, les étiquettes.',
+      lecture: 'Un lead : GET /api/v2/leads/{id}.',
+      ecriture: 'Un lead (POST /api/v2/leads, « title » et « description »), sa mise à jour (PUT /api/v2/leads/{id}), un '
+        + 'commentaire (POST /api/v2/leads/{id}/comments).',
+    },
+    sources: [
+      lue('https://www.nocrm.io/api'),
+      lue('https://help.nocrm.io/en/articles/40-direct-integrations-with-api'),
+      lue('https://www.nocrm.io/en/pricing'),
+    ],
+  },
+  {
+    id: 'monday',
+    nom: 'monday sales CRM',
+    famille: 'crm',
+    voie: 'passerelle',
+    prevenir: 'Ses webhooks exigent qu’on renvoie un « challenge » à leur création, ce que notre webhook ne fait pas : par '
+      + 'une passerelle.',
+    secret: 'Par la passerelle.',
+    telephone: 'Dans la colonne téléphone, avec l’indicatif (+12025550169) et un code pays.',
+    donnees: 'Ce que la passerelle lit de l’élément.',
+    passerelles: 'Make, app monday.com : « Watch Board’s Items » (instantané) ou « Watch Board’s Column Values », puis '
+      + 'un module HTTP vers notre webhook.',
+    pieges: [
+      'Son API est en GraphQL : une seule adresse (POST https://api.monday.com/v2), la requête dans le corps.',
+      'Un plafond d’appels par jour selon l’offre : 200 en Free, 1 000 en Standard, 10 000 en Pro, 25 000 en Enterprise.',
+    ],
+    api: {
+      mode: 'header',
+      acces: 'Sur toutes les offres : le jeton personnel (photo de profil > « Developers » > « API token » > « Show ») ; '
+        + 'l’en-tête Authorization, sans « Bearer » : le mode « En-tête nommé », au nom Authorization.',
+      recherche: 'Une requête items_page, « query_params » avec l’opérateur contains_text sur la colonne téléphone.',
+      lecture: 'Les notes d’un élément (updates), son activité (timeline_item) ; les affaires liées au contact : non '
+        + 'vérifié.',
+      ecriture: 'create_item, change_multiple_column_values, une note (create_update), une activité '
+        + '(create_timeline_item).',
+    },
+    sources: [
+      lue('https://developer.monday.com/api-reference/docs/authentication'),
+      lue('https://developer.monday.com/api-reference/docs/rate-limits'),
+      lue('https://developer.monday.com/api-reference/reference/phone'),
+      lue('https://developer.monday.com/api-reference/reference/items'),
+      lue('https://developer.monday.com/api-reference/reference/updates'),
+      lue('https://developer.monday.com/api-reference/reference/webhooks'),
+      lue('https://apps.make.com/monday'),
+    ],
+  },
 ];
 
 export const PASSERELLES: readonly Passerelle[] = [
@@ -795,9 +1216,15 @@ export const PASSERELLES: readonly Passerelle[] = [
       + 'application/JSON ; sur l’offre gratuite, non vérifié au sens strict.',
     delai: 'En offre gratuite, un scénario planifié tourne toutes les 15 minutes au mieux ; un déclencheur instantané '
       + '(par webhook, comme celui de Calendly) part tout de suite.',
+    repondre: 'Le module « Custom webhook », protégé par sa clé d’API (l’en-tête x-make-apikey : le mode « En-tête '
+      + 'nommé » de notre connecteur), puis les modules de l’outil, puis « Webhook response » (« Status », « Body » en '
+      + 'JSON, l’en-tête Content-Type à application/json). Make attend 40 secondes, notre connecteur 10 : le chemin '
+      + 'jusqu’à la réponse reste court.',
     sources: [
       lue('https://apps.make.com/http'),
       lue('https://academy-content.make.com/courses/make-basics-modules/05-scheduling-your-scenario/'),
+      lue('https://apps.make.com/gateway'),
+      lue('https://help.make.com/webhooks'),
     ],
   },
   {
@@ -806,9 +1233,15 @@ export const PASSERELLES: readonly Passerelle[] = [
     envoyer: 'Le nœud « HTTP Request », avec « Send Headers » et « Send Body » en JSON, sur toutes les offres, '
       + 'auto-hébergé compris.',
     delai: 'Selon le déclencheur de l’outil.',
+    repondre: 'Le nœud « Webhook », « Authentication » en « Header Auth » (le nom et la valeur de l’en-tête : le mode '
+      + '« En-tête nommé » de notre connecteur) et « Respond » sur « Using \'Respond to Webhook\' node », puis les nœuds '
+      + 'de l’outil, puis « Respond to Webhook ».',
     sources: [
       lue('https://docs.n8n.io/integrations/builtin/core-nodes/n8n-nodes-base.httprequest/'),
       lue('https://n8n.io/pricing/'),
+      lue('https://docs.n8n.io/integrations/builtin/core-nodes/n8n-nodes-base.webhook'),
+      lue('https://docs.n8n.io/integrations/builtin/core-nodes/n8n-nodes-base.respondtowebhook'),
+      lue('https://docs.n8n.io/integrations/builtin/credentials/webhook'),
     ],
   },
   {

@@ -266,12 +266,14 @@ describe('la garde d’un besoin, prouvée sur un besoin de démonstration', () 
 });
 
 describe('le catalogue', () => {
-  it('les six besoins, chacun une fois : la décision 1 dans l’ordre du cadrage, puis le 2026-12-03 au soir', () => {
+  it('les sept besoins, chacun une fois : la décision 1 dans l’ordre du cadrage, puis les 2026-12-03 et 04', () => {
     const ids = CATALOGUE.map((b) => b.id);
     expect(ids).toEqual([
       'agenda', 'qualification_leads', 'relance_devis_panier', 'rappel_rendez_vous', 'repondeur_hors_horaires',
       // Le sixième, décidé par Julien le 2026-12-03 au soir : démarrer avec sa boutique Shopify.
       'boutique_shopify',
+      // Le septième, le 2026-12-04 : répondre avec les données du client, sa fiche et son CRM.
+      'donnees_du_client',
     ]);
     expect(new Set(ids).size).toBe(ids.length);
   });
@@ -287,11 +289,23 @@ describe('la table des outils du client', () => {
     for (const id of ids) expect(refusDuNom(id), id).toBeNull();
     expect(new Set(ids).size).toBe(ids.length);
     for (const o of OUTILS_DU_CLIENT) {
-      for (const t of [o.nom, o.prevenir, o.secret, o.telephone, o.donnees, o.passerelles, ...o.pieges]) {
+      const api = o.api === undefined ? [] : [o.api.acces, o.api.recherche, o.api.lecture, o.api.ecriture];
+      for (const t of [o.nom, o.prevenir, o.secret, o.telephone, o.donnees, o.passerelles, ...o.pieges, ...api]) {
         expect(t.trim(), o.id).not.toBe('');
       }
     }
-    for (const p of PASSERELLES) for (const t of [p.nom, p.envoyer, p.delai]) expect(t.trim(), p.id).not.toBe('');
+    for (const p of PASSERELLES) {
+      for (const t of [p.nom, p.envoyer, p.delai, p.repondre ?? 'absente']) expect(t.trim(), p.id).not.toBe('');
+    }
+  });
+
+  it('🔴 chaque CRM dit ce que l’agent y fait par notre connecteur d’API : son bloc api', () => {
+    for (const o of OUTILS_DU_CLIENT.filter((x) => x.famille === 'crm')) expect(o.api, o.id).toBeDefined();
+  });
+
+  it('🔴 un outil qu’aucun de nos modes n’appelle a sa passerelle qui répond', () => {
+    expect(OUTILS_DU_CLIENT.some((o) => o.api?.mode === 'aucun')).toBe(true);
+    expect(PASSERELLES.some((p) => p.repondre !== undefined)).toBe(true);
   });
 
   it('🔴 chaque ligne cite ses pages, en https, et le jour où elles ont été lues', () => {

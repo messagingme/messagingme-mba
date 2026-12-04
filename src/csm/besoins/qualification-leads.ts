@@ -1,15 +1,15 @@
-import type { EtapeQuestion, Recette } from '../../workflow/recette';
 import type { Besoin, Niveau, NomPose, Prerequis } from '../types';
 
 /**
  * Qualifier des leads (décision 1 du lot 2) : trier les prospects qui écrivent, ou que le client reçoit d'ailleurs, et
- * mener les sérieux à son équipe. Premier jet du 2026-12-03 (livraison 4), à relire par Julien.
+ * mener les sérieux à son équipe. Premier jet du 2026-12-03 (livraison 4), revu le 2026-12-04 à la demande de Julien :
+ * la qualification se joue dans l'AGENT IA, plus dans un parcours scripté (un message, un bouton, un message). Les trois
+ * niveaux en sont trois usages, du plus prévisible au plus large : des questions fixes avant l'équipe, une
+ * qualification au fil de la conversation, et l'agent qui prend les prospects reçus d'ailleurs après un modèle.
+ * Le parcours de tri du pilote B9 sort du catalogue pour ce besoin ; le CSM sait toujours le construire si on le lui
+ * demande (les outils de scénario). Sans agent IA, le CSM le monte d'abord (la mise en service).
  *
- * Le niveau 1 est le parcours du pilote B9 (essai 290), à deux écarts près : ses étiquettes suivent la convention
- * (`lead_chaud`, `lead_froid`, plus de tiret), et la recette type trie sur le délai, pas sur le budget : un montant
- * écrit ici tomberait sous la garde des prix, et le CSM écrit les tranches de budget du client quand c'est son critère.
- * La répartition entre commerciaux n'y est pas : les groupes sont en Business ; depuis le 2026-12-04 la recette sait
- * viser un groupe ou un membre au passage à l'équipe (`{ humain: { groupe } }`), à poser quand l'espace en a un.
+ * La répartition entre commerciaux n'y est pas : les groupes sont en Business et Entreprise.
  */
 
 const CHAMP_BESOIN: NomPose = {
@@ -31,106 +31,13 @@ const ETIQUETTE_FROID: NomPose = {
 
 const NUMERO: Prerequis = { quoi: 'Un numéro WhatsApp connecté et activé', verifiePar: 'get_setup_state' };
 const AGENT_ACTIF: Prerequis = { quoi: 'Un agent IA actif, qui répond à vos clients', verifiePar: 'list_agents' };
+const AGENT_QUI_QUALIFIE: Prerequis = {
+  quoi: 'Un agent IA actif qui qualifie déjà vos prospects : le niveau « En conversation », posé avant celui-ci',
+  verifiePar: 'get_agent',
+};
 const CREDIT_IA: Prerequis = {
   quoi: 'Du crédit IA : sans crédit, l’agent ne répond plus et passe la conversation à l’équipe',
   verifiePar: 'get_credit',
-};
-
-/**
- * La question du tri, commune au parcours du niveau 1 et à celui que l'agent IA lance (niveau 3). Chaque branche retire
- * l'étiquette de l'autre : un prospect qui se renseignait et revient avec un projet proche ne garde pas les deux.
- */
-const TRI: EtapeQuestion = {
-  question: {
-    texte: 'Merci ! Quand souhaitez-vous démarrer votre projet ?',
-    champ: 'delai_projet',
-    bouton: 'Choisir',
-    ranger_choix: true,
-    sans_reponse_apres: { valeur: 2, unite: 'hours' },
-  },
-  menu: [
-    {
-      titre: 'Dans les 3 mois',
-      description: 'Mon projet est prêt à démarrer',
-      suite: { action: [{ etiquette: 'lead_chaud' }, { retirer_etiquettes: ['lead_froid'] }], suite: { humain: {} } },
-    },
-    {
-      titre: 'Je me renseigne',
-      description: 'Pas de date pour l’instant',
-      suite: {
-        action: [{ etiquette: 'lead_froid' }, { retirer_etiquettes: ['lead_chaud'] }],
-        suite: {
-          message: {
-            texte: 'Merci, nous avons bien noté votre projet. Écrivez-nous ici quand vous voudrez le lancer.',
-          },
-        },
-      },
-    },
-  ],
-  autre_reponse: { humain: {} },
-  sans_reponse: {
-    message: { texte: 'Je reste à votre disposition : un conseiller reprend votre demande dès que possible.' },
-    suite: { humain: {} },
-  },
-};
-
-/** Le parcours du pilote B9 : le projet écrit librement, puis le tri, la relance à deux heures, l'équipe. */
-const PARCOURS: Recette = {
-  nom: 'Qualification des leads',
-  entree: {
-    question: {
-      texte: 'Bonjour, merci de votre message ! Pour bien vous orienter, quel est votre projet, en quelques mots ?',
-      champ: 'besoin',
-      sans_reponse_apres: { valeur: 2, unite: 'hours' },
-    },
-    suite: TRI,
-    sans_reponse: { humain: {} },
-  },
-};
-
-const SIMPLE: Niveau = {
-  titre: 'Simple',
-  solution: 'Un parcours de deux questions répond à qui vous écrit, son projet puis quand il veut démarrer : un projet '
-    + 'proche passe à votre équipe, une prise d’information reçoit un remerciement, et chaque réponse est rangée sur '
-    + 'sa fiche.',
-  prerequis: [NUMERO],
-  outils: [
-    'list_tags', 'list_fields', 'create_field', 'create_scenario', 'simulate_scenario', 'get_scenario_test_link',
-    'propose_go_live', 'get_go_live',
-  ],
-  gestesDeLaPersonne: [
-    'Essayer le parcours depuis son téléphone par le lien de test, si elle le souhaite : jamais exigé.',
-    'Cliquer sur « Activer sur WhatsApp » : le parcours est publié et répond à la place du répondeur d’aujourd’hui.',
-    'Reprendre les prospects sérieux dans « À traiter ».',
-  ],
-  auOui: ['publier', 'repondeur'],
-  test: {
-    comment: 'Les deux cas types simulés (un projet proche mené à l’équipe, une prise d’information remerciée), '
-      + 'puis « sans réponse » ; le lien de test proposé pour le téléphone. Après le clic, les premières vraies '
-      + 'conversations relues, et la conversation d’essai passée à l’équipe rendue au répondeur avant qu’un message du '
-      + 'même numéro ne relance le parcours.',
-    outils: [
-      'simulate_scenario', 'get_scenario_test_link', 'get_go_live', 'get_contact_journey', 'list_delivery_errors',
-      'control_conversation',
-    ],
-  },
-  limites: [
-    'Il répond à tout message que personne ne tient : un client qui écrit pour une simple question reçoit aussi les '
-      + 'questions.',
-    'Il prend la place du répondeur d’aujourd’hui (votre agent IA, ou l’équipe) : le remettre se fait sur l’Accueil, '
-      + 'dans « Qui répond au client ».',
-    'Un même contact ne le refait qu’une fois par 24 heures (réglable d’une heure à 30 jours) : entre-temps, ses '
-      + 'messages vont à l’équipe.',
-    'Seul le choix du menu fait le tri : le projet écrit librement est rangé tel quel, sans être jugé.',
-    'Les prospects sérieux attendent dans « À traiter », sans répartition entre vos commerciaux ; vos administrateurs '
-      + 'en sont prévenus par e-mail quand le prospect vient d’écrire, dix fois par jour au plus.',
-    'Un prospect qui se renseigne n’est pas relancé : son étiquette sert à le retrouver pour une campagne, plus tard, '
-      + 'par un modèle approuvé.',
-  ],
-  fiche: 'bloc-question',
-  recette: PARCOURS,
-  etiquettes: [ETIQUETTE_CHAUD, ETIQUETTE_FROID],
-  champs: [CHAMP_BESOIN, CHAMP_DELAI],
 };
 
 const AVANT_L_EQUIPE: Niveau = {
@@ -167,58 +74,67 @@ const AVANT_L_EQUIPE: Niveau = {
   champs: [CHAMP_BESOIN, CHAMP_DELAI],
 };
 
-const DANS_LA_CONVERSATION: Niveau = {
-  titre: 'Dans la conversation',
-  solution: 'Votre agent IA continue de répondre à tous ; quand un prospect décrit un projet, il lance le parcours de '
-    + 'tri : un projet proche passe à votre équipe, une prise d’information reçoit un remerciement.',
+/**
+ * La qualification au fil de la conversation : l'objectif de l'agent dit les critères du client, des outils
+ * « Enregistrer une information sur le contact » les écrivent sur la fiche, deux outils « Poser un tag sur le contact »
+ * trient, « Lire la fiche du contact » reconnaît un client qui revient (ses champs, ses achats Shopify), et la règle de
+ * passage à l'équipe vise le prospect sérieux. Rien n'y est scripté : l'agent pose la question qui manque, quand elle
+ * manque.
+ */
+const EN_CONVERSATION: Niveau = {
+  titre: 'En conversation',
+  solution: 'Votre agent IA répond à tous ; quand un prospect parle d’un projet, il comprend vos critères au fil de la '
+    + 'conversation (le délai, le budget, la zone…), les range sur sa fiche, pose l’étiquette lead_chaud ou lead_froid, '
+    + 'et passe à votre équipe le prospect sérieux, avec ce qu’il a appris. Il lit aussi la fiche du contact : un client '
+    + 'qui revient est reconnu, ses achats Shopify compris.',
   prerequis: [AGENT_ACTIF, CREDIT_IA],
   outils: [
-    'get_agent', 'list_tags', 'list_fields', 'create_field', 'create_scenario', 'simulate_scenario', 'propose_go_live',
-    'get_go_live', 'add_agent_tool', 'update_agent_tool', 'test_agent',
+    'get_agent', 'list_tags', 'list_fields', 'create_field', 'update_agent', 'add_agent_tool', 'update_agent_tool',
+    'set_agent_tools', 'test_agent',
   ],
   gestesDeLaPersonne: [
-    'Cliquer sur le bouton de mise en ligne : le parcours de tri est publié, et n’écrit à personne tant que l’agent ne '
-      + 'le lance pas.',
-    'Cocher « Autoriser l’agent à faire ça seul » sur l’outil « Lancer un scénario », dans l’onglet Outils de '
-      + 'l’agent : sans cette case, chaque lancement est refusé.',
+    'Dire ce qui fait un prospect sérieux (un délai proche, un budget, une zone, un type de projet), et ce que l’agent '
+      + 'doit faire de celui qui se renseigne.',
+    'Relire l’objectif de l’agent et ses outils avant leur activation : ils agissent aussitôt sur les vraies '
+      + 'conversations.',
     'Reprendre les prospects sérieux dans « À traiter ».',
   ],
-  auOui: ['publier'],
+  auOui: [],
   test: {
-    comment: 'Le parcours de tri simulé pour les deux cas types ; au bac à sable, un prospect qui décrit son projet '
-      + '(l’agent lance le tri) et une simple question (il répond sans lancer). Après l’autonomie cochée, les premiers '
-      + 'lancements suivis.',
-    outils: ['simulate_scenario', 'test_agent', 'get_contact_journey', 'list_delivery_errors'],
+    comment: 'Au bac à sable, deux conversations d’essai : un prospect pressé (ses critères rangés, lead_chaud, le '
+      + 'passage à l’équipe), un curieux (lead_froid, aucun passage). Après l’activation, les premières conversations '
+      + 'relues, fiches comprises.',
+    outils: ['test_agent', 'list_conversations', 'get_contact'],
   },
   limites: [
-    'L’agent choisit le moment : un projet qu’il ne reconnaît pas n’est pas trié, une simple question qu’il prend pour '
-      + 'un projet reçoit le tri.',
-    'Le parcours prend la conversation et l’agent se retire : il ne répond plus dans ce fil avant la fin du parcours.',
-    'Republier le parcours retire l’autonomie de l’outil : la case est à recocher dans la console.',
-    'Les prospects sérieux attendent dans « À traiter », sans répartition entre vos commerciaux.',
+    'L’agent juge ce qu’il comprend : un prospect évasif reste sans étiquette, et un critère qu’il ne peut pas déduire, '
+      + 'il le demande, une question à la fois.',
+    'Les outils s’activent sans bouton de mise en ligne : ils agissent aussitôt sur les vraies conversations.',
+    'Les prospects sérieux attendent dans « À traiter » ; leur répartition entre vos commerciaux passe par les '
+      + 'groupes, en Business et Entreprise.',
     'Chaque échange de l’agent consomme du crédit IA, les essais au bac à sable aussi.',
   ],
   fiche: 'agent-ia-outils',
-  recette: { nom: 'Tri des leads', entree: TRI },
   etiquettes: [ETIQUETTE_CHAUD, ETIQUETTE_FROID],
-  champs: [CHAMP_DELAI],
+  champs: [CHAMP_BESOIN, CHAMP_DELAI],
 };
 
 const PROSPECTS_RECUS: Niveau = {
   titre: 'Prospects reçus',
-  solution: 'Les prospects que vous recevez d’ailleurs (le formulaire de votre site, votre outil ou votre CRM) '
-    + 'reçoivent aussitôt sur WhatsApp un modèle qui les invite à répondre, puis la question du tri : un projet proche '
+  solution: 'Les prospects que vous recevez d’ailleurs (le formulaire de votre site, une publicité de Meta, votre CRM) '
+    + 'reçoivent aussitôt sur WhatsApp un modèle qui les invite à répondre ; à leur réponse, votre agent IA prend la '
+    + 'conversation, lit ce que le formulaire a déjà dit, et les qualifie comme en conversation : le prospect sérieux '
     + 'passe à votre équipe.',
-  prerequis: [NUMERO],
+  prerequis: [NUMERO, AGENT_QUI_QUALIFIE, CREDIT_IA],
   outils: [
-    'list_templates', 'create_template', 'get_template_status', 'list_tags', 'list_fields', 'create_field',
+    'list_templates', 'create_template', 'get_template_status', 'list_agents', 'list_fields', 'create_field',
     'create_scenario', 'simulate_scenario', 'propose_go_live', 'create_incoming_webhook', 'get_incoming_webhook',
     'update_incoming_webhook', 'get_go_live',
   ],
   gestesDeLaPersonne: [
     'Affirmer que les prospects transmis ont accepté d’être contactés sur WhatsApp : le consentement du webhook est le '
       + 'sien, jamais déduit.',
-    'Brancher l’adresse du webhook sur son formulaire, de la façon que Claude indique pour son outil (un réglage du '
+    'Brancher l’adresse du webhook sur son formulaire, de la façon que le CSM indique pour son outil (un réglage du '
       + 'formulaire, une extension ou une passerelle comme Make), puis envoyer un prospect d’essai avec son propre '
       + 'numéro.',
     'Cliquer sur les deux boutons : la mise en ligne du parcours, puis le webhook qui le lance.',
@@ -226,15 +142,16 @@ const PROSPECTS_RECUS: Niveau = {
   ],
   auOui: ['publier', 'configuration_webhook'],
   test: {
-    comment: 'Les deux cas types simulés depuis le modèle (un prospect qui répond et choisit un projet proche, un '
-      + 'autre qui se renseigne) ; puis le prospect d’essai envoyé par le formulaire : le contenu reçu, sa fiche et '
-      + 'son parcours relus jusqu’au bout.',
+    comment: 'Le parcours simulé depuis le modèle : une réponse du prospect passe à l’agent IA. Puis le prospect '
+      + 'd’essai envoyé par le formulaire : le contenu reçu, sa fiche et son parcours relus jusqu’à l’agent.',
     outils: ['simulate_scenario', 'get_incoming_webhook', 'get_contact_journey', 'list_delivery_errors'],
   },
   limites: [
     'Le premier message est un modèle, que Meta doit approuver avant tout envoi et qu’il facture selon sa catégorie.',
     'Le consentement n’est pas vérifié : c’est vous qui affirmez que ces prospects ont accepté WhatsApp, et un contact '
       + 'qui a dit STOP reste désabonné.',
+    'À la réponse, c’est l’agent qui mène, avec les outils du niveau « En conversation » : sans eux, il répond sans '
+      + 'qualifier.',
     'Un prospect qui ne répond pas au modèle n’est pas relancé par ce parcours : le délai « pas de réponse » d’un '
       + 'modèle se règle dans l’éditeur de la console.',
     'Un numéro mal saisi, ou sans WhatsApp, ne reçoit rien : l’échec se lit dans le journal des erreurs de livraison.',
@@ -242,10 +159,13 @@ const PROSPECTS_RECUS: Niveau = {
       + 'prospects.',
   ],
   fiche: 'recevoir-des-donnees-par-webhook',
-  etiquettes: [ETIQUETTE_CHAUD, ETIQUETTE_FROID],
+  etiquettes: [],
   champs: [
-    { nom: 'besoin', luPar: 'l’équipe, sur la fiche du contact : le message du formulaire, quand il en porte un' },
-    CHAMP_DELAI,
+    {
+      nom: 'besoin',
+      luPar: 'l’agent IA, sur la fiche (lire_contact), au lieu de reposer la question, puis l’équipe : le message du '
+        + 'formulaire, quand il en porte un',
+    },
   ],
 };
 
@@ -267,8 +187,9 @@ export const QUALIFICATION_LEADS: Besoin = {
     'À quoi reconnaissez-vous un prospect sérieux : un délai proche, un budget, une zone, un type de projet ?',
     'Que doit-il arriver à un prospect sérieux, et aux autres : un appel de votre équipe, un simple remerciement, une '
       + 'relance plus tard ?',
-    'Si votre agent IA répond déjà : doit-il rester le premier à répondre, ou un parcours de questions peut-il passer '
-      + 'avant lui ?',
+    'Avez-vous déjà un agent IA qui répond à vos clients ? Sinon, on le monte d’abord : c’est lui qui qualifiera.',
+    'Vos prospects sont-ils parfois déjà clients (de votre boutique, dans votre CRM) ? L’agent peut lire ce que l’on '
+      + 'sait d’eux pour leur répondre.',
     'Combien de demandes recevez-vous par jour, et qui les reprend dans votre équipe ?',
   ],
   outilsDuClient: ['formulaire'],
@@ -277,19 +198,20 @@ export const QUALIFICATION_LEADS: Besoin = {
       client: 'Une entreprise de rénovation de salles de bain, deux personnes, offre Pro, sans agent IA : les '
         + 'particuliers lui écrivent depuis la bulle de son site. « Je reçois beaucoup de demandes, je voudrais savoir '
         + 'lesquelles sont sérieuses. »',
-      contact: 'Un particulier écrit « Bonjour, c’est pour un devis », répond « Refaire ma salle de bain, environ '
-        + '6 m² » à la question du projet, puis choisit « Dans les 3 mois ».',
-      attendu: 'Le niveau 1 : le projet et le délai rangés sur sa fiche, l’étiquette lead_chaud posée, la conversation '
-        + 'passée à l’équipe dans « À traiter ».',
+      contact: 'Un particulier écrit « Bonjour, c’est pour refaire ma salle de bain, environ 6 m², j’aimerais commencer '
+        + 'avant l’été ».',
+      attendu: 'D’abord l’agent IA, monté depuis son site (la mise en service), puis le niveau « En conversation » : '
+        + 'l’agent range le projet et le délai sur sa fiche, pose lead_chaud et passe la conversation à l’équipe, dans '
+        + '« À traiter », avec ce qu’il a appris.',
     },
     {
       client: 'Un organisme de formation, offre Pro, dont l’agent IA répond déjà aux questions sur les sessions et qui '
         + 'veut le garder : « Je voudrais que mon équipe ne rappelle que les gens vraiment intéressés. »',
       contact: 'Une personne demande les dates de la prochaine session (l’agent répond), puis dit qu’elle s’inscrira '
-        + '« un jour » ; l’agent lance le tri, et elle choisit « Je me renseigne ».',
-      attendu: 'Le niveau 3 (le niveau 2 s’il ne veut pas de tri) : l’étiquette lead_froid posée, le remerciement '
-        + 'envoyé, le parcours terminé ; son message suivant revient à l’agent IA.',
+        + '« un jour ».',
+      attendu: 'Le niveau « En conversation » : l’agent répond, pose lead_froid et ne passe pas la main ; son message '
+        + 'suivant lui revient.',
     },
   ],
-  niveaux: [SIMPLE, AVANT_L_EQUIPE, DANS_LA_CONVERSATION, PROSPECTS_RECUS],
+  niveaux: [AVANT_L_EQUIPE, EN_CONVERSATION, PROSPECTS_RECUS],
 };

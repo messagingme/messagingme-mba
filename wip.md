@@ -25,18 +25,22 @@ jour, leurs essais réels faits (`docs/prive/ESSAIS-REELS.md`, 332). Ce qui en r
 le lot 1 : un constat nouveau va au backlog ou au lot 2. Son récit :
 [docs/JOURNAL-TECHNIQUE.md](docs/JOURNAL-TECHNIQUE.md), aux 2026-12-02 et 2026-12-03.
 
-Le lot 2, le savoir-faire (un catalogue de six besoins, la méthode d'entretien, les trois modes, la fiche de besoin, la
+Le lot 2, le savoir-faire (un catalogue de sept besoins, la méthode d'entretien, les trois modes, la fiche de besoin, la
 compétence `accompagner` publiée à la fin) : plan `docs/superpowers/plans/2026-12-03-csm-lot2-savoir-faire.md`, avec les
 décisions de Julien des 2026-12-03 et 04. Les livraisons 1 (le socle) et 2 (la méthode, la fiche de besoin, la compétence
-générée) sont sur main, et les premiers jets des six besoins (les livraisons 3 à 7, et « Démarrer avec sa boutique
-Shopify », décidé par Julien le 2026-12-03 au soir), à l'état `premier_jet`, aussi. Julien les relit sur
+générée) sont sur main, et les premiers jets des sept besoins (les livraisons 3 à 7, « Démarrer avec sa boutique
+Shopify », décidé par Julien le 2026-12-03 au soir, et « Répondre avec les données du client », le 2026-12-04), à
+l'état `premier_jet`, aussi. Julien les relit sur
 https://claude.ai/artifact/SnuA7kRTmguFNLNGUVHcYW, et ses remarques se reportent dans `src/csm/besoins/`.
 
 Fait le 2026-12-04, pendant la relecture (décision 10 du plan) : la compétence générée remise en forme (des listes en
 puces, l'accord de « lue par »), la table des outils du client (`src/csm/outils-du-client.ts`) : agendas, formulaires,
 logiciels de devis et boutiques en ligne, lus à la source, chaque besoin qui en dépend y renvoyant ; et la date en
 français dans la confirmation de l'agenda et dans le rappel (« lundi 7 décembre à 14 h », `src/csm/date-lisible.ts`,
-joué dans le vrai bac à sable). Reste : les remarques de Julien, la réponse juridique du numéro britannique (livraison
+joué dans le vrai bac à sable). Puis (décisions 11 et 12) : le catalogue neutre, qui parle du CSM et plus de Claude ;
+la qualification des leads refaite autour de l'agent IA ; le septième besoin et la famille CRM de la table (neuf CRM,
+plus Axonaut et Sellsy, avec ce que notre connecteur d'API y fait, et les passerelles Make et n8n qui répondent à la
+place d'un CRM qu'aucun de nos modes n'appelle). Reste : les remarques de Julien, la réponse juridique du numéro britannique (livraison
 8), un essai réel par besoin, puis la publication (livraison 9).
 
 ## LE CENTRE D'AIDE (EN COURS)

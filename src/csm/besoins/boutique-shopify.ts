@@ -50,15 +50,15 @@ const MESSAGES_DE_COMMANDE: Niveau = {
     'import_shopify_customers',
   ],
   gestesDeLaPersonne: [
-    'Se connecter à Shopify avec le compte qui gère la boutique, dans la fenêtre que Claude ouvre, puis cliquer '
+    'Se connecter à Shopify avec le compte qui gère la boutique, dans la fenêtre que le CSM ouvre, puis cliquer '
       + '« Installer » sur le lien qu’il donne (en Pro, la carte Shopify de la console, Tools > Intégrations, mène '
       + 'au même branchement).',
     'Rendre le téléphone obligatoire au paiement, dans les réglages du paiement de Shopify.',
-    'Attester une fois que les clients de la boutique ont accepté ses messages WhatsApp, offres comprises : Claude '
+    'Attester une fois que les clients de la boutique ont accepté ses messages WhatsApp, offres comprises : le CSM '
       + 'cite la phrase et ne répond jamais à sa place.',
     'Dire quels messages allumer, et le délai de la relance du panier.',
     'Choisir combien de clients abonnés à son marketing importer, une fois les places de son offre lues : importés '
-      + 'par Claude, ils arrivent consentants, sur sa déclaration.',
+      + 'par le CSM, ils arrivent consentants, sur sa déclaration.',
   ],
   auOui: [],
   test: {
@@ -73,7 +73,7 @@ const MESSAGES_DE_COMMANDE: Niveau = {
     'Une commande ou un panier sans téléphone ne reçoit rien : le téléphone doit être obligatoire au paiement.',
     'Rien ne part sans l’attestation, ni à un client qui a dit STOP ; chaque message rend la fiche du client '
       + 'consentante, campagnes comprises, sur la foi de cette attestation.',
-    'Claude ne règle que le premier message de chaque automation : la suite (un rappel après une attente, une '
+    'Le CSM ne règle que le premier message de chaque automation : la suite (un rappel après une attente, une '
       + 'réponse à un bouton, une demande d’avis) se construit dans la console, en Pro ; en Free, seul le premier '
       + 'message part.',
     'Les messages et les clients importés comptent dans votre offre (modèles du mois, limite de contacts) : '
@@ -155,11 +155,11 @@ const REACHAT_ET_RECONQUETE: Niveau = {
   ],
   gestesDeLaPersonne: [
     'Attester, si ce n’est pas fait, que les clients de la boutique ont accepté ses messages WhatsApp, offres '
-      + 'comprises : le rattrapage crée les fiches de ses acheteurs sur sa foi, et Claude ne répond jamais à sa '
+      + 'comprises : le rattrapage crée les fiches de ses acheteurs sur sa foi, et le CSM ne répond jamais à sa '
       + 'place.',
     'Dire oui au rattrapage des commandes passées, une fois ses chiffres lus : les fiches qu’il crée prennent des '
       + 'places de son offre.',
-    'Si l’app de sa boutique est ancienne, approuver sur le lien que Claude donne les droits qu’il lui ajoute : '
+    'Si l’app de sa boutique est ancienne, approuver sur le lien que le CSM donne les droits qu’il lui ajoute : '
       + 'lire les produits, et les commandes plus anciennes.',
     'Choisir chaque cible et son message : le produit et son délai de réassort, l’ancienneté de la dernière '
       + 'commande, ceux qui ont écrit sans jamais commander, l’offre s’il y en a une.',
@@ -176,7 +176,7 @@ const REACHAT_ET_RECONQUETE: Niveau = {
   limites: [
     LIMITE_CAMPAGNE_UNE_FOIS,
     'Une demande d’avis qui part seule après chaque commande est la suite de l’automation de la commande : elle se '
-      + 'construit dans la console (Scénario > Automation > Shopify), Claude ne l’écrit pas.',
+      + 'construit dans la console (Scénario > Automation > Shopify), le CSM ne l’écrit pas.',
     'Seules les commandes connues comptent : payées depuis le branchement, plus celles qu’un rattrapage relit ; sa '
       + 'fenêtre remonte plus loin en Pro quand l’app de la boutique en a le droit, et l’aperçu la dit.',
     'Un client n’entre dans une cible que par une fiche à son numéro : une commande sans téléphone n’en fait pas.',
@@ -223,7 +223,7 @@ const SEGMENTS_SHOPIFY: Niveau = {
     'Trois listes à ne jamais confondre : vos étiquettes Messaging Me, les étiquettes de vos clients dans Shopify, '
       + 'et vos segments Shopify ; un même mot des deux côtés fait deux critères.',
     'Un segment compte tel que sa dernière lecture l’a lu, une fois par jour ; une étiquette aussi pour une '
-      + 'boutique branchée par Claude : un client étiqueté ce matin dans Shopify n’y est peut-être pas encore.',
+      + 'boutique branchée par le CSM : un client étiqueté ce matin dans Shopify n’y est peut-être pas encore.',
     'Aucune fiche n’est créée : un client de la boutique sans fiche à son numéro dans Messaging Me n’est dans '
       + 'aucune cible.',
     'Un nombre limité de segments se suit à la fois ; un segment qu’on cesse de suivre perd ses membres, et un '
@@ -274,7 +274,7 @@ export const BOUTIQUE_SHOPIFY: Besoin = {
       contact: 'Une cliente commande un collier avec son mobile : elle reçoit la confirmation au paiement, puis '
         + 'l’avis d’expédition avec le lien de suivi. Une autre laisse son panier : la relance arrive après le délai '
         + 'réglé, et elle touche « Reprendre mon panier ».',
-      attendu: 'Le niveau 1 : Claude suit la compétence shopify, fait rendre le téléphone obligatoire et demande '
+      attendu: 'Le niveau 1 : le CSM suit la compétence shopify, fait rendre le téléphone obligatoire et demande '
         + 'l’attestation sans jamais la donner ; les trois messages approuvés par Meta, puis allumés. La commande '
         + 'payée fait une ligne dans Campagnes, et le panier relancé puis payé compte parmi les paniers récupérés.',
     },
