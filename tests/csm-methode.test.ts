@@ -10,6 +10,7 @@ import { ESSAI_PRO_JOURS, PRIX_BUSINESS_HT_CENTIMES, PRIX_PRO_HT_CENTIMES } from
 import { CATALOGUE, LONGUEUR_NOM_MAX } from '../src/csm/catalogue';
 import { MODE_DE_L_ETAPE, PLACE_DE_L_AVERTISSEMENT } from '../src/csm/modes';
 import { NOMS_DES_MODES, SENS_DES_PLACES, methode, tableDesModes } from '../src/csm/methode';
+import { OUTILS_DU_CLIENT, PASSERELLES } from '../src/csm/outils-du-client';
 import { BORNES_FICHE, SCHEMA_FICHE_BESOIN, ficheBesoinSchema, type FicheBesoin } from '../src/csm/fiche-besoin';
 import type { Besoin, BesoinEcrit, Niveau } from '../src/csm/types';
 import { consigneDuCsm, offreEtPrix, refusDeLaCible, skillDuCsm } from '../scripts/csm/consigne';
@@ -263,6 +264,7 @@ describe('la fiche de besoin', () => {
     besoin: 'agenda',
     mode: 'projet',
     contexte: { espace: 'Cabinet Martin', offre: 'pro', etape: 'pret', alertes: ['carte_meta_a_regler'] },
+    outils_du_client: [{ famille: 'agenda', outil: 'Calendly', offre: 'Free' }],
     prerequis_verifies: [{ quoi: 'Un numéro connecté', verifie_par: 'get_setup_state', rempli: true }],
     niveaux_proposes: [{ titre: 'Simple', offre: 'free', limites: 'Le rendez-vous pris ne revient pas.' }],
     niveau_choisi: 1,
@@ -281,6 +283,7 @@ describe('la fiche de besoin', () => {
     expect(refusee({ ...FICHE, actions: [{ quoi: 'Créer le modèle', etat: 'fini' }] })).toBe(false);
     expect(refusee({ ...FICHE, mode: 'autre' })).toBe(false);
     expect(refusee({ ...FICHE, besoin: 'inconnu' })).toBe(false);
+    expect(refusee({ ...FICHE, outils_du_client: [{ ...FICHE.outils_du_client[0], famille: 'crm' }] })).toBe(false);
     expect(refusee({ ...FICHE, niveau_choisi: BORNES_FICHE.niveaux + 1 })).toBe(false);
   });
 
@@ -319,8 +322,38 @@ describe('l’assemblage de la consigne', () => {
     const texte = consigneDuCsm({ catalogue: DEMO });
     expect(texte).toContain('la fiche d’aide « Recevoir des données par webhook » (https://app.messagingme.fr/aide/recevoir-des-donnees-par-webhook/)');
     expect(texte).toContain('la compétence `shopify` le mène déjà');
-    expect(texte).toContain('l’étiquette `rdv_reserve`, lu par l’automation « un tag est posé » du rappel');
+    expect(texte).toContain('l’étiquette `rdv_reserve`, lue par l’automation « un tag est posé » du rappel.');
+    expect(texte).toContain('le champ `statut_rdv`, lu par la condition du scénario de rappel.');
     expect(texte).toContain(JSON.stringify(SUIVI.recette, null, 2));
+  });
+
+  it('🔴 la mise en forme : aucun point doublé hors des blocs de code, et chaque liste d’un niveau en puces', () => {
+    for (const [nom, texte] of TEXTES) {
+      const horsCode = texte.replace(/```[\s\S]*?```/g, '');
+      expect([...horsCode.matchAll(/[^.]\.\.(?!\.)/g)].map((m) => m[0]), nom).toEqual([]);
+      // Un élément peut écrire un « ; » : aucune liste d'un niveau ne se joint plus par « ; ».
+      expect(horsCode, nom).not.toMatch(/^- (Ses limites|Ce que la personne fait|Ce qu’il pose) : .+ ; /m);
+    }
+    const texte = consigneDuCsm({ catalogue: DEMO });
+    expect(texte).toContain('- Ses limites :\n  - Le rendez-vous pris ne revient pas dans Messaging Me.');
+    expect(texte).toContain('- Le test : Le modèle approuvé par Meta. Ses outils : `get_template_status`.');
+    expect(texte).toContain('- Les prérequis, chacun vérifié par sa lecture :\n  - Un numéro connecté (`get_setup_state`).');
+  });
+
+  it('🔴 la table des outils du client : chaque outil et chaque passerelle, sa date et ses pages, et le besoin qui y renvoie', () => {
+    const texte = consigneDuCsm({ premiersJets: true });
+    expect(texte).toContain('## Les outils du client');
+    for (const o of OUTILS_DU_CLIENT) {
+      expect(texte, o.id).toContain(`#### ${o.nom} : `);
+      for (const s of o.sources) expect(texte, o.id).toContain(s.url);
+    }
+    for (const p of PASSERELLES) expect(texte, p.id).toContain(`#### ${p.nom}\n`);
+    expect(texte).toContain('Vérifié le 2026-12-04 : ');
+    // Le besoin qui dépend d'un agenda renvoie à la table, avant ses niveaux.
+    const agenda = texte.slice(texte.indexOf('(`agenda`)'), texte.indexOf('#### Niveau 1', texte.indexOf('(`agenda`)')));
+    expect(agenda).toContain('demandez quel agenda la personne utilise, et avec quelle offre');
+    // Un besoin sans outil du client n'y renvoie pas.
+    expect(consigneDuCsm({ catalogue: DEMO })).not.toContain('Son outil : ');
   });
 
   it('🔴 la consigne est déterministe : deux appels, le même texte', () => {

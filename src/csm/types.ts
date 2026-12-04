@@ -1,6 +1,7 @@
 import type { NomOutilMcp } from '../../web/lib/partage/catalogue-mcp';
 import type { DemandeAction } from '../mise-en-ligne/mise-en-ligne';
 import type { Recette } from '../workflow/recette';
+import type { FamilleOutil } from './outils-du-client';
 
 /**
  * LA FORME D'UN BESOIN DU CATALOGUE DE SOLUTIONS DU CSM (lot 2 du CSM virtuel, livraison 1, plan
@@ -106,6 +107,11 @@ export interface BesoinEcrit extends BesoinCommun {
   declencheurs: readonly [string, ...string[]];
   /** Les questions de découverte, avant de proposer des niveaux. */
   questions: readonly [string, ...string[]];
+  /**
+   * Les outils du client dont le besoin dépend (son agenda) : le CSM demande lequel, et avec quelle offre, puis lit sa
+   * ligne dans la table des outils du client (`outils-du-client.ts`) avant de proposer un niveau.
+   */
+  outilsDuClient?: readonly FamilleOutil[];
   casTypes: readonly CasType[];
   niveaux: readonly Niveau[];
 }

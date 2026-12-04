@@ -34,6 +34,12 @@ clos le 2026-12-03.
    démarrer avec sa boutique Shopify, c'est-à-dire brancher la boutique, ses parcours, son agent IA qui lit les
    commandes, ses segments et ses ciblages ; la compétence `shopify` du plugin en mène une partie, le besoin y renvoie.
    Le lot 2 a une relecture et un essai réel de plus, sur un espace qui a une boutique.
+10. Chaque besoin se revoit à l'aune des outils que le client a déjà (demande du 2026-12-04, à la relecture de
+    l'agenda) : le CSM demande lequel et avec quelle offre, puis lit sa ligne dans une table des outils du client,
+    vérifiée à la source et datée (`src/csm/outils-du-client.ts`), qui dit comment le brancher à notre webhook
+    entrant. Les agendas d'abord (dix outils et quatre passerelles, lus le 2026-12-04), puis les formulaires et les
+    CRM. Et une confirmation de rendez-vous dit le jour et l'heure : le bloc « Fonction JS » des recettes les met en
+    français (`src/csm/date-lisible.ts`).
 
 ## Le but
 

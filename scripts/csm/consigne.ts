@@ -16,6 +16,10 @@ import { lireFicheDuDepot } from '../../src/aide/fiches';
 import { CATALOGUE } from '../../src/csm/catalogue';
 import { SCHEMA_FICHE_BESOIN } from '../../src/csm/fiche-besoin';
 import { methode } from '../../src/csm/methode';
+import {
+  FAMILLES_OUTIL, MOT_DE_LA_FAMILLE, OUTILS_DU_CLIENT, PASSERELLES, PLURIEL_DE_LA_FAMILLE,
+  type OutilDuClient, type Passerelle, type Source, type Voie,
+} from '../../src/csm/outils-du-client';
 import type { Besoin, BesoinEcrit, Niveau, NomPose } from '../../src/csm/types';
 import { DROITS, ESSAI_PRO_JOURS, PRIX_BUSINESS_HT_CENTIMES, PRIX_PRO_HT_CENTIMES, type Offre } from '../../src/offres/offres';
 import { VITRINE_AIDE } from '../../web/lib/partage/aide-connexion';
@@ -55,24 +59,41 @@ function ficheDAide(nom: string): string {
 }
 
 const enCode = (noms: readonly string[]): string => noms.map((n) => `\`${n}\``).join(', ');
-const poses = (sorte: string, noms: readonly NomPose[]): string[] => noms.map((p) => `${sorte} \`${p.nom}\`, lu par ${p.luPar}`);
+/** L'étiquette est lue, le champ est lu : l'accord suit le nom. */
+const poses = (sorte: string, participe: string, noms: readonly NomPose[]): string[] =>
+  noms.map((p) => `${sorte} \`${p.nom}\`, ${participe} par ${p.luPar}`);
+
+/** Une phrase finie : un point au bout, sauf si elle finit déjà sur une ponctuation finale (guillemet fermant compris). */
+export function finie(texte: string): string {
+  const t = texte.trim();
+  return /[.!?…]$/.test(t.replace(/[\s»)]+$/u, '')) && !/\)$/.test(t) ? t : `${t}.`;
+}
+
+/**
+ * Une liste en puces sous sa ligne : chaque élément garde sa ponctuation, aucun séparateur ne se confond avec un « ; »
+ * écrit dans un élément, et aucun point ne s'ajoute à un point.
+ */
+const sousListe = (elements: readonly string[]): string[] => elements.map((e) => `  - ${finie(e)}`);
+
+/** Une ligne et sa liste, ou sa phrase quand la liste est vide. */
+const listeOu = (titre: string, elements: readonly string[], siVide: string): string[] =>
+  elements.length === 0 ? [`- ${titre} : ${siVide}.`] : [`- ${titre} :`, ...sousListe(elements)];
 
 function sectionDuNiveau(n: Niveau, rang: number): string[] {
-  const ce = [...poses('l’étiquette', n.etiquettes), ...poses('le champ', n.champs)];
+  const ce = [...poses('l’étiquette', 'lue', n.etiquettes), ...poses('le champ', 'lu', n.champs)];
   return [
     `#### Niveau ${rang} : ${n.titre}. Offre ${offreEtPrix(offreDeLaCarte({ outils: n.outils }))}`,
     '',
-    `- La solution : ${n.solution}`,
-    `- Les prérequis, chacun vérifié par sa lecture : ${n.prerequis.length === 0 ? 'aucun'
-      : n.prerequis.map((p) => `${p.quoi} (\`${p.verifiePar}\`)`).join(' ; ')}.`,
+    `- La solution : ${finie(n.solution)}`,
+    ...listeOu('Les prérequis, chacun vérifié par sa lecture', n.prerequis.map((p) => `${p.quoi} (\`${p.verifiePar}\`)`), 'aucun'),
     `- Ce que vous faites, dans l’ordre : ${enCode(n.outils)}.`,
-    `- Ce que la personne fait : ${n.gestesDeLaPersonne.length === 0 ? 'rien d’autre que le oui' : n.gestesDeLaPersonne.join(' ; ')}.`,
+    ...listeOu('Ce que la personne fait', n.gestesDeLaPersonne, 'rien d’autre que le oui'),
     `- Ce qui part au oui : ${n.auOui.length === 0 ? 'rien, aucun bouton' : enCode(n.auOui)}.`,
-    `- Le test : ${n.test.comment} (${enCode(n.test.outils)}).`,
-    `- Ses limites : ${n.limites.join(' ; ')}.`,
+    `- Le test : ${finie(n.test.comment)} Ses outils : ${enCode(n.test.outils)}.`,
+    ...listeOu('Ses limites', n.limites, 'aucune'),
     `- Pour le retoucher seul : la fiche d’aide ${ficheDAide(n.fiche)}.`,
     ...(n.competence === undefined ? [] : [`- Ce niveau, la compétence \`${n.competence}\` le mène déjà : suivez-la.`]),
-    ...(ce.length === 0 ? [] : [`- Ce qu’il pose : ${ce.join(' ; ')}.`]),
+    ...(ce.length === 0 ? [] : ['- Ce qu’il pose :', ...sousListe(ce)]),
     ...(n.recette === undefined ? [] : [
       '- Sa recette type, pour `create_scenario` en brouillon, à adapter à l’espace :',
       '',
@@ -85,20 +106,98 @@ function sectionDuNiveau(n: Niveau, rang: number): string[] {
 }
 
 function sectionDuBesoin(b: BesoinEcrit): string[] {
+  const familles = b.outilsDuClient ?? [];
   return [
     `### ${b.titre} (\`${b.id}\`)${b.etat === 'premier_jet' ? ', premier jet' : ''}`,
     '',
-    `Ce que la personne dit : ${b.declencheurs.map((d) => `« ${d} »`).join(' ; ')}.`,
+    'Ce que la personne dit :',
+    '',
+    ...b.declencheurs.map((d) => `- « ${d} »`),
     '',
     'Les questions de découverte :',
     '',
     ...b.questions.map((q) => `- ${q}`),
     '',
+    ...(familles.length === 0 ? [] : [
+      `Son outil : avant de proposer un niveau, demandez quel ${familles.map((f) => MOT_DE_LA_FAMILLE[f]).join(' et quel ')} `
+        + 'la personne utilise, et avec quelle offre, puis lisez sa ligne dans « Les outils du client » (plus bas) : elle '
+        + 'dit comment le brancher, et ce qu’il ne sait pas faire.',
+      '',
+    ]),
     ...b.niveaux.flatMap((n, i) => sectionDuNiveau(n, i + 1)),
     'Les deux cas types, à jouer par `simulate_scenario` :',
     '',
-    ...b.casTypes.map((c, i) => `${i + 1}. Le client : ${c.client} Son contact : ${c.contact} On attend : ${c.attendu}`),
+    ...b.casTypes.map((c, i) =>
+      `${i + 1}. Le client : ${finie(c.client)} Son contact : ${finie(c.contact)} On attend : ${finie(c.attendu)}`),
     '',
+  ];
+}
+
+/** Ce qu'une voie veut dire, dans le titre de la ligne d'un outil. */
+const SENS_DE_LA_VOIE = {
+  direct: 'en direct',
+  passerelle: 'par une passerelle',
+  aucune: 'aucune voie',
+} as const satisfies Record<Voie, string>;
+
+/** La date de lecture et les pages d'une ligne : « Vérifié le 2026-12-04 : https://…, https://…. ». */
+function verifie(sources: readonly Source[]): string {
+  const dates = [...new Set(sources.map((s) => s.lue))].sort();
+  return `Vérifié le ${dates.join(', le ')} : ${sources.map((s) => s.url).join(', ')}.`;
+}
+
+function sectionDeLOutil(o: OutilDuClient): string[] {
+  return [
+    `#### ${o.nom} : ${SENS_DE_LA_VOIE[o.voie]}`,
+    '',
+    `- Comment il prévient : ${finie(o.prevenir)}`,
+    `- Le secret d’en-tête : ${finie(o.secret)}`,
+    `- Le numéro de portable : ${finie(o.telephone)}`,
+    `- L’heure : ${finie(o.heure)}`,
+    `- Par une passerelle : ${finie(o.passerelles)}`,
+    ...(o.pieges.length === 0 ? [] : ['- Ce qui surprend :', ...sousListe(o.pieges)]),
+    `- ${verifie(o.sources)}`,
+    '',
+  ];
+}
+
+function sectionDeLaPasserelle(p: Passerelle): string[] {
+  return [
+    `#### ${p.nom}`,
+    '',
+    `- Pour envoyer à notre webhook : ${finie(p.envoyer)}`,
+    `- Le délai : ${finie(p.delai)}`,
+    `- ${verifie(p.sources)}`,
+    '',
+  ];
+}
+
+/** La table des outils du client (`src/csm/outils-du-client.ts`), que les besoins renvoient lire. */
+export function sectionDesOutils(): string[] {
+  return [
+    '## Les outils du client',
+    '',
+    'Un besoin qui s’appuie sur un outil que la personne a déjà (son agenda) se conseille selon cet outil : demandez',
+    'lequel, et avec quelle offre, puis lisez sa ligne. « En direct » : l’outil prévient lui-même notre webhook entrant.',
+    '« Par une passerelle » : la personne monte Make, n8n, Zapier ou Power Automate entre les deux, et y colle l’adresse',
+    'et le secret. « Aucune voie » : ni confirmation ni rappel, seulement le lien sous un bouton, ou le formulaire.',
+    '',
+    '- Notre webhook entrant reçoit un POST au corps JSON. Il ne répond à aucune validation, ne relit aucune API, ne lit',
+    '  pas un corps en formulaire, peut exiger un secret dans l’en-tête X-Webhook-Secret, et range le contact par son',
+    '  numéro de portable, qui doit être dans l’appel.',
+    '- Chaque ligne a été vérifiée à la source, à la date dite. Un éditeur change ses offres : une ligne vérifiée il y a',
+    '  plus de six mois se revérifie sur sa source avant d’être dite. Ce qui est « non vérifié » se constate sur la',
+    '  réservation d’essai (`get_incoming_webhook`), et ne se promet pas avant.',
+    '- Un outil absent de la table se vérifie dans sa documentation avant d’en rien promettre.',
+    '',
+    ...FAMILLES_OUTIL.flatMap((f) => [
+      `### Les ${PLURIEL_DE_LA_FAMILLE[f]}`,
+      '',
+      ...OUTILS_DU_CLIENT.filter((o) => o.famille === f).flatMap(sectionDeLOutil),
+    ]),
+    '### Les passerelles',
+    '',
+    ...PASSERELLES.flatMap(sectionDeLaPasserelle),
   ];
 }
 
@@ -128,6 +227,7 @@ export function consigneDuCsm(options: OptionsConsigne = {}): string {
     ...(besoins.length === 0
       ? ['Aucun besoin n’y est encore écrit : toute demande se conduit hors du catalogue (plus haut).', '']
       : besoins.flatMap(sectionDuBesoin)),
+    ...sectionDesOutils(),
   ].join('\n');
 }
 

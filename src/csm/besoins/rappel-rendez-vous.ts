@@ -1,4 +1,5 @@
 import type { Etape } from '../../workflow/recette';
+import { CODE_DATE_LISIBLE } from '../date-lisible';
 import type { Besoin, Niveau, NomPose } from '../types';
 
 /**
@@ -14,7 +15,9 @@ import type { Besoin, Niveau, NomPose } from '../types';
  *
  * Ce que le premier jet a trouvé en lisant le code, et que les niveaux disent :
  * - une variable de modèle rend la valeur brute d'un champ (`src/crm/template.ts`) : une date et heure s'y lirait
- *   « 2026-12-04T10:30 ». Le message dit donc le jour en mots, et l'heure vient d'un champ texte écrit par la source ;
+ *   « 2026-12-04T10:30 ». Le bloc « Fonction JS » du rappel la met en français (`CODE_DATE_LISIBLE`, demande de Julien
+ *   du 2026-12-04), et le message dit « vendredi 4 décembre à 10 h 30 » ; un échec du bloc vide son champ, et le
+ *   rappel qui ne part pas va à l'équipe (`si_echec`) ;
  * - une fiche ne porte qu'une date : le rendez-vous reçu en dernier remplace le précédent ;
  * - le webhook écrit des valeurs, il n'en efface aucune (`extraireDuPayload`) : un rendez-vous annulé dans l'outil se
  *   reconnaît à son statut, rangé dans un champ et lu par une condition en tête du rappel ;
@@ -22,9 +25,12 @@ import type { Besoin, Niveau, NomPose } from '../types';
  *   du scénario, et un scénario publié entre-temps ferait refuser son clic.
  */
 
-/** Les noms que les niveaux posent : la date, l'heure et le statut du rendez-vous, puis la réponse du client. */
+/** Les noms que les niveaux posent : la date (et sa forme lisible) et le statut du rendez-vous, puis la réponse du client. */
 const DATE_RDV: NomPose = { nom: 'date_rdv', luPar: 'le déclencheur « avant une date » de l’automation de rappel' };
-const HEURE_RDV: NomPose = { nom: 'heure_rdv', luPar: 'la variable de l’heure dans le modèle de rappel' };
+const DATE_LISIBLE: NomPose = {
+  nom: 'date_rdv_lisible',
+  luPar: 'la variable du modèle de rappel, qui dit le jour et l’heure (« vendredi 4 décembre à 10 h 30 »)',
+};
 const STATUT_RDV: NomPose = {
   nom: 'statut_rdv',
   luPar: 'la condition en tête du scénario de rappel, qui n’écrit pas à un rendez-vous annulé',
@@ -39,41 +45,49 @@ const ANNULATION: NomPose = {
 };
 
 /**
+ * Le modèle de rappel et ses deux réponses : une réponse écrite (« je serai en retard ») et un rappel que WhatsApp n'a
+ * pas pu livrer vont à l'équipe.
+ */
+const MODELE_DE_RAPPEL: Etape = {
+  template: {
+    nom: 'rappel_rendez_vous',
+    langue: 'fr',
+    variables: { 1: { attribut: 'name' }, 2: { champ: DATE_LISIBLE.nom } },
+  },
+  boutons: [
+    {
+      texte: 'Je confirme',
+      suite: {
+        action: [{ etiquette: CONFIRME.nom }],
+        suite: { message: { texte: 'Merci, c’est noté. À bientôt !' } },
+      },
+    },
+    {
+      texte: 'Je dois annuler',
+      suite: {
+        action: [{ etiquette: ANNULATION.nom }],
+        suite: {
+          message: {
+            texte: 'C’est noté, merci de nous avoir prévenus. Nous revenons vers vous pour un autre créneau.',
+          },
+          suite: { humain: {} },
+        },
+      },
+    },
+  ],
+  autre_reponse: { humain: {} },
+  si_echec: { humain: {} },
+};
+
+/**
  * Le rappel, commun aux niveaux 1 et 2. Les étiquettes d'un rendez-vous précédent tombent d'abord : elles ne disent
- * rien de celui-ci. Une réponse écrite (« je serai en retard ») et un rappel que WhatsApp n'a pas pu livrer vont à
- * l'équipe.
+ * rien de celui-ci. Puis la date se met en français dans le champ que le modèle lit.
  */
 const RAPPEL: Etape = {
   action: [{ retirer_etiquettes: [CONFIRME.nom, ANNULATION.nom] }],
   suite: {
-    template: {
-      nom: 'rappel_rendez_vous',
-      langue: 'fr',
-      variables: { 1: { attribut: 'name' }, 2: { champ: HEURE_RDV.nom } },
-    },
-    boutons: [
-      {
-        texte: 'Je confirme',
-        suite: {
-          action: [{ etiquette: CONFIRME.nom }],
-          suite: { message: { texte: 'Merci, c’est noté. À bientôt !' } },
-        },
-      },
-      {
-        texte: 'Je dois annuler',
-        suite: {
-          action: [{ etiquette: ANNULATION.nom }],
-          suite: {
-            message: {
-              texte: 'C’est noté, merci de nous avoir prévenus. Nous revenons vers vous pour un autre créneau.',
-            },
-            suite: { humain: {} },
-          },
-        },
-      },
-    ],
-    autre_reponse: { humain: {} },
-    si_echec: { humain: {} },
+    fonction_js: { code: CODE_DATE_LISIBLE, source: DATE_RDV.nom, champ: DATE_LISIBLE.nom },
+    suite: MODELE_DE_RAPPEL,
   },
 };
 
@@ -157,14 +171,14 @@ const SIMPLE: Niveau = {
       + 'l’ancienne date, et un rendez-vous annulé reçoit quand même le sien, sauf si l’on vide sa date sur la '
       + 'fiche du client.',
     'La date s’écrit au format international dans le fichier (2026-12-04 10:30) : 04/12/2026 est refusé, faute de '
-      + 'savoir si c’est le 4 décembre ou le 12 avril. Le message ne la montre pas (elle s’y lirait '
-      + '2026-12-04T10:30) : il dit le jour en mots (« demain ») et l’heure, prise dans une colonne texte du fichier.',
+      + 'savoir si c’est le 4 décembre ou le 12 avril. Le message la dit en toutes lettres (« vendredi 4 décembre à '
+      + '10 h 30 »).',
     ...LIMITES_DU_RAPPEL,
   ],
   fiche: 'declencher-un-scenario-automatiquement',
   recette: { nom: 'Rappel de rendez-vous', entree: RAPPEL },
   etiquettes: [CONFIRME, ANNULATION],
-  champs: [DATE_RDV, HEURE_RDV],
+  champs: [DATE_RDV, DATE_LISIBLE],
 };
 
 const BRANCHE: Niveau = {
@@ -204,15 +218,12 @@ const BRANCHE: Niveau = {
     'Un rendez-vous annulé n’est écarté que si l’outil prévient aussi des annulations et dit le statut du '
       + 'rendez-vous à chaque envoi, réservation comprise : le webhook écrit des valeurs sans jamais en effacer, et '
       + 'un statut « annulé » resté sur la fiche bloquerait les rappels suivants de ce client.',
-    'L’heure n’entre dans le message que si l’outil l’envoie lisible (10:30) : une date internationale seule se '
-      + 'remet en forme dans Make, n8n ou Zapier, sinon le rappel part sans l’heure (un modèle sans cette '
-      + 'variable).',
     ...LIMITES_DU_RAPPEL,
   ],
   fiche: 'recevoir-des-donnees-par-webhook',
   recette: { nom: 'Rappel de rendez-vous', entree: RAPPEL_BRANCHE },
   etiquettes: [CONFIRME, ANNULATION],
-  champs: [DATE_RDV, HEURE_RDV, STATUT_RDV],
+  champs: [DATE_RDV, DATE_LISIBLE, STATUT_RDV],
 };
 
 const RETOUR: Niveau = {
@@ -312,7 +323,8 @@ export const RAPPEL_RENDEZ_VOUS: Besoin = {
     'Mes rendez-vous sont dans mon logiciel ; je voudrais que mes clients confirment ou annulent sur WhatsApp.',
   ],
   questions: [
-    'Où vos rendez-vous sont-ils pris et notés : un agenda en ligne, un logiciel de votre métier, un tableur ?',
+    'Où vos rendez-vous sont-ils pris et notés : un agenda en ligne (lequel, et avec quelle offre ?), un logiciel de '
+      + 'votre métier, un tableur ?',
     'Cet outil sait-il prévenir une autre application à chaque rendez-vous (un webhook, ou Make, n8n, Zapier), ou '
       + 'seulement exporter un fichier ?',
     'Le portable de chaque client y est-il noté, avec son indicatif ?',
@@ -324,6 +336,7 @@ export const RAPPEL_RENDEZ_VOUS: Besoin = {
       + 'la lire dans Messaging Me ?',
     'Avez-vous votre propre application, qui tient vos rendez-vous, avec quelqu’un qui en modifie le code ?',
   ],
+  outilsDuClient: ['agenda'],
   casTypes: [
     {
       client: 'Une kinésithérapeute installée seule, une soixantaine de séances par semaine dans son logiciel de '

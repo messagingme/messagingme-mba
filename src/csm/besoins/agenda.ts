@@ -1,3 +1,4 @@
+import { CODE_DATE_LISIBLE } from '../date-lisible';
 import type { Besoin } from '../types';
 
 /**
@@ -9,8 +10,10 @@ import type { Besoin } from '../types';
  *  - le « Formulaire » du cadrage sort : un formulaire WhatsApp ne lit pas les créneaux d'un agenda (aucun formulaire
  *    relié à un serveur ne se construit ici). À sa place, la demande par formulaire que l'équipe confirme, pour qui
  *    n'a pas d'agenda en ligne ; plus simple que le suivi, elle passe au deuxième rang.
- * Une date part brute dans une variable de modèle (le champ tel qu'il est rangé, au format international) : la
- * confirmation et le rappel ne disent donc ni le jour ni l'heure.
+ * Une date arrive au format international, souvent en heure universelle, et une variable de modèle la montrerait telle
+ * quelle : le bloc « Fonction JS » de la recette du Suivi la met en français (`CODE_DATE_LISIBLE`), et la confirmation
+ * dit le jour et l'heure (demande de Julien du 2026-12-04). Un échec du bloc vide son champ : la confirmation part
+ * alors sans l'heure plutôt que pas du tout.
  */
 
 /** Ce que `get_setup_state` dit des modèles : ni `carte_meta_a_regler`, ni `credit_whatsapp_epuise`. */
@@ -28,17 +31,17 @@ export const AGENDA: Besoin = {
     'Est-ce que mon agent peut prendre les rendez-vous lui-même ?',
   ],
   questions: [
-    'Comment vos clients prennent-ils rendez-vous aujourd’hui : un outil de réservation en ligne (lequel ?), le '
-      + 'téléphone, un agenda papier ?',
+    'Comment vos clients prennent-ils rendez-vous aujourd’hui : un outil de réservation en ligne (lequel, et avec '
+      + 'quelle offre ?), le téléphone, un agenda papier ?',
     'Avez-vous une page de réservation, avec une adresse que l’on peut donner à vos clients ?',
-    'Votre outil de réservation peut-il prévenir une autre application à chaque réservation et à chaque annulation '
-      + '(un webhook) ? Demande-t-il le numéro de portable ?',
+    'Votre outil de réservation demande-t-il le numéro de portable de vos clients ?',
     'Que doit recevoir votre client sur WhatsApp : seulement de quoi réserver, ou aussi une confirmation et un '
       + 'rappel ?',
     'Votre agent IA doit-il proposer les créneaux libres et réserver lui-même ? Votre outil de réservation a-t-il '
       + 'une API, avec une clé ?',
     'Sans agenda en ligne : qui confirme les demandes dans votre équipe, et en combien de temps ?',
   ],
+  outilsDuClient: ['agenda'],
   casTypes: [
     {
       client: 'Une ostéopathe seule à son cabinet, en offre Pro, dont l’agent IA répond déjà sur WhatsApp ; ses '
@@ -139,7 +142,8 @@ export const AGENDA: Besoin = {
     {
       titre: 'Suivi',
       solution: 'Votre agenda prévient Messaging Me de chaque réservation et de chaque annulation : le contact '
-        + 'reçoit une confirmation sur WhatsApp, puis un rappel la veille, à durée de validité courte pour ne jamais '
+        + 'reçoit sur WhatsApp une confirmation qui dit le jour et l’heure (« lundi 7 décembre à 14 h »), puis un '
+        + 'rappel la veille, à durée de validité courte pour ne jamais '
         + 'arriver après le rendez-vous, dont le bouton « Je dois annuler » passe la conversation à votre équipe. Il '
         + 'complète le Simple sans l’exiger.',
       prerequis: [
@@ -153,7 +157,8 @@ export const AGENDA: Besoin = {
         'update_automation',
       ],
       gestesDeLaPersonne: [
-        'Coller l’adresse donnée par Claude dans votre agenda, pour les réservations et les annulations, et y faire '
+        'Brancher l’adresse donnée par Claude sur votre agenda, de la façon qu’il vous indique pour votre outil (un '
+          + 'écran, une commande ou une passerelle comme Make), pour les réservations et les annulations, et y faire '
           + 'demander le numéro de portable.',
         'Faire une réservation d’essai avec votre propre portable, pour que Claude lise ce que l’agenda envoie.',
         'Dire si votre page de réservation recueille l’accord marketing de vos clients : sans lui, rien n’est déclaré, '
@@ -169,8 +174,6 @@ export const AGENDA: Besoin = {
       limites: [
         'Votre agenda doit prévenir une adresse (un webhook) à chaque réservation, avec le numéro du contact : tous '
           + 'ne le font pas.',
-        'La confirmation et le rappel ne disent ni le jour ni l’heure : une date part telle que l’agenda l’envoie '
-          + '(2026-12-04T09:00:00Z, souvent en heure universelle), ce qui ne se lit pas dans un message.',
         'Une réservation prise moins d’un jour avant n’a pas de rappel : une échéance déjà passée n’envoie rien.',
         'Tant qu’un membre de votre équipe tient la conversation, ni la confirmation ni le rappel ne partent.',
         'Une annulation n’efface le rappel que si l’agenda la signale ; un report, souvent une annulation et une '
@@ -179,8 +182,9 @@ export const AGENDA: Besoin = {
       fiche: 'recevoir-des-donnees-par-webhook',
       // Le scénario que lance chaque appel du webhook. « cancel » est un exemple : la valeur se lit dans l'appel réel
       // de l'agenda (get_incoming_webhook). Le rappel est un second scénario, lancé par l'automation « 1 jour avant
-      // date_rdv » : le modèle rappel_rdv (Service, validité de 12 heures au plus), dont le bouton « Je dois
-      // annuler » mène à l'équipe. Ni l'un ni l'autre ne se disent ailleurs : le type n'a pas de note de construction.
+      // date_rdv » : le modèle rappel_rdv (Service, validité de 12 heures au plus), dont la variable lit
+      // date_rdv_lisible et dont le bouton « Je dois annuler » mène à l'équipe. Ni l'un ni l'autre ne se disent
+      // ailleurs : le type n'a pas de note de construction.
       recette: {
         nom: 'Réservation reçue',
         entree: {
@@ -189,12 +193,30 @@ export const AGENDA: Besoin = {
             clauses: [{ champ: 'evenement_agenda', operateur: 'contains', valeur: 'cancel' }],
             suite: { action: [{ vider_champs: ['date_rdv'] }] },
           }],
-          sinon: { template: { nom: 'confirmation_rdv', langue: 'fr' } },
+          sinon: {
+            fonction_js: { code: CODE_DATE_LISIBLE, source: 'date_rdv', champ: 'date_rdv_lisible' },
+            suite: {
+              condition: [{
+                nom: 'Date illisible',
+                clauses: [{ champ: 'date_rdv_lisible', operateur: 'empty' }],
+                suite: {
+                  template: { nom: 'confirmation_rdv', langue: 'fr', variables: { 1: { texte: 'à la date choisie' } } },
+                },
+              }],
+              sinon: {
+                template: { nom: 'confirmation_rdv', langue: 'fr', variables: { 1: { champ: 'date_rdv_lisible' } } },
+              },
+            },
+          },
         },
       },
       etiquettes: [],
       champs: [
         { nom: 'date_rdv', luPar: 'l’automation « 1 jour avant date_rdv », qui envoie le rappel' },
+        {
+          nom: 'date_rdv_lisible',
+          luPar: 'la variable des modèles confirmation_rdv et rappel_rdv, qui disent le jour et l’heure',
+        },
         {
           nom: 'evenement_agenda',
           luPar: 'la condition du scénario « Réservation reçue » : une annulation efface date_rdv',

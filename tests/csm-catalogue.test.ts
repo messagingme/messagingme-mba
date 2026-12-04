@@ -7,6 +7,7 @@ import { LONGUEUR_CHAMP_MAX, lireRecette, sousEtapes, type Etape, type Recette }
 import { BORNES_GESTE } from '../src/agent/gestes';
 import { LONGUEUR_MAX_ETIQUETTE } from '../src/crm/poser-etiquette';
 import { CATALOGUE, LONGUEUR_NOM_MAX, refusDuNom } from '../src/csm/catalogue';
+import { OUTILS_DU_CLIENT, PASSERELLES } from '../src/csm/outils-du-client';
 import type { Besoin, BesoinEcrit, Niveau } from '../src/csm/types';
 import type { NomOutilMcp } from '../web/lib/partage/catalogue-mcp';
 
@@ -277,5 +278,37 @@ describe('le catalogue', () => {
 
   it('🔴 chaque besoin passe la garde', () => {
     for (const b of CATALOGUE) expect(defauts(b), b.id).toEqual([]);
+  });
+});
+
+describe('la table des outils du client', () => {
+  it('🔴 chaque outil et chaque passerelle : un identifiant au nom du CSM, unique, et chaque ligne remplie', () => {
+    const ids = [...OUTILS_DU_CLIENT, ...PASSERELLES].map((x) => x.id);
+    for (const id of ids) expect(refusDuNom(id), id).toBeNull();
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const o of OUTILS_DU_CLIENT) {
+      for (const t of [o.nom, o.prevenir, o.secret, o.telephone, o.heure, o.passerelles, ...o.pieges]) {
+        expect(t.trim(), o.id).not.toBe('');
+      }
+    }
+    for (const p of PASSERELLES) for (const t of [p.nom, p.envoyer, p.delai]) expect(t.trim(), p.id).not.toBe('');
+  });
+
+  it('🔴 chaque ligne cite ses pages, en https, et le jour où elles ont été lues', () => {
+    for (const x of [...OUTILS_DU_CLIENT, ...PASSERELLES]) {
+      for (const s of x.sources) {
+        expect(s.url, x.id).toMatch(/^https:\/\/\S+$/);
+        expect(s.lue, x.id).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+        expect(Number.isNaN(Date.parse(s.lue)), x.id).toBe(false);
+      }
+    }
+  });
+
+  it('🔴 un besoin qui dépend d’un outil du client trouve sa famille dans la table', () => {
+    const familles = new Set(OUTILS_DU_CLIENT.map((o) => o.famille));
+    for (const b of CATALOGUE) {
+      if (b.etat === 'a_ecrire') continue;
+      for (const f of b.outilsDuClient ?? []) expect(familles.has(f), `${b.id} : ${f}`).toBe(true);
+    }
   });
 });

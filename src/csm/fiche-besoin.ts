@@ -3,6 +3,7 @@ import { DROITS, type Offre } from '../offres/offres';
 import { offrePublique } from '../offres/vue';
 import { CATALOGUE } from './catalogue';
 import { MODE_DE_L_ETAPE } from './modes';
+import { FAMILLES_OUTIL } from './outils-du-client';
 
 /**
  * LA FICHE DE BESOIN DU CSM (lot 2 du CSM virtuel, livraison 2 ; cadrage, « Catalogue de solutions, méthode d'entretien,
@@ -64,6 +65,11 @@ export const ficheBesoinSchema = z.strictObject({
     etape: z.enum(ETAPES).describe('L’étape de la séance : celle de get_setup_state, ou premiers_scenarios.'),
     alertes: liste(texte()).describe('Les alertes du bilan de santé, dites avant la demande.'),
   }).describe('L’espace, tel que get_setup_state le lit au démarrage.'),
+  outils_du_client: liste(z.strictObject({
+    famille: z.enum(FAMILLES_OUTIL).describe('Ce que l’outil tient chez la personne.'),
+    outil: texte().describe('L’outil, tel que la personne le nomme : Calendly, Google Agenda.'),
+    offre: texte().nullable().describe('Son offre chez l’éditeur quand elle compte (Calendly Free), ou null.'),
+  })).describe('Les outils que la personne a déjà et dont le besoin dépend, lus dans « Les outils du client ».'),
   prerequis_verifies: liste(z.strictObject({
     quoi: texte().describe('Le prérequis, tel que le catalogue le dit.'),
     verifie_par: z.string().max(BORNES_FICHE.outil).regex(MOTIF_OUTIL).describe('L’outil de lecture qui l’a vérifié.'),

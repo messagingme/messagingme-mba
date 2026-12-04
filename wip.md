@@ -27,18 +27,17 @@ le lot 1 : un constat nouveau va au backlog ou au lot 2. Son récit :
 
 Le lot 2, le savoir-faire (un catalogue de six besoins, la méthode d'entretien, les trois modes, la fiche de besoin, la
 compétence `accompagner` publiée à la fin) : plan `docs/superpowers/plans/2026-12-03-csm-lot2-savoir-faire.md`, avec les
-neuf décisions de Julien du 2026-12-03. Les livraisons 1 (le socle) et 2 (la méthode, la fiche de besoin, la compétence
+décisions de Julien des 2026-12-03 et 04. Les livraisons 1 (le socle) et 2 (la méthode, la fiche de besoin, la compétence
 générée) sont sur main, et les premiers jets des six besoins (les livraisons 3 à 7, et « Démarrer avec sa boutique
 Shopify », décidé par Julien le 2026-12-03 au soir), à l'état `premier_jet`, aussi. Julien les relit sur
 https://claude.ai/artifact/SnuA7kRTmguFNLNGUVHcYW, et ses remarques se reportent dans `src/csm/besoins/`.
 
-À reprendre avec la relecture : la mise en forme de la compétence générée ; et, à la demande de Julien du 2026-12-04,
-chaque besoin revu à l'aune des outils que le client a déjà (quel agenda, quel formulaire, quel CRM). Une table des
-outils du client, vérifiée à la source et datée (Calendly a ouvert ses webhooks à l'offre gratuite le 2026-11-06), dit
-pour chacun comment il prévient une adresse : en direct, par une passerelle comme Make, ou pas du tout ; les agendas
-d'abord. La confirmation du besoin « agenda » dira le jour et l'heure : un bloc « Fonction JS » les met en français,
-mesuré sur le vrai bac à sable. Ensuite, la réponse juridique du numéro britannique (livraison 8), un essai réel par
-besoin, puis la publication (livraison 9).
+Fait le 2026-12-04, pendant la relecture (décision 10 du plan) : la compétence générée remise en forme (des listes en
+puces, l'accord de « lue par »), la table des outils du client avec ses agendas (dix outils et quatre passerelles, lus
+à la source, `src/csm/outils-du-client.ts`), et la date en français dans la confirmation de l'agenda et dans le rappel
+(« lundi 7 décembre à 14 h », `src/csm/date-lisible.ts`, joué dans le vrai bac à sable). Reste : les formulaires et
+les CRM dans la table, les remarques de Julien, la réponse juridique du numéro britannique (livraison 8), un essai
+réel par besoin, puis la publication (livraison 9).
 
 ## LE CENTRE D'AIDE (EN COURS)
 
