@@ -216,10 +216,10 @@ hors d'une livraison de son contact (le remplaçant arrive désormais par son an
    `poserEtatAbonnement` n'a aucun appelant.
 10. ✅ **La recréation qui change de portée** (fait ; la `PUBLIC_API_URL` du worker se relit à la sonde d'après le déploiement) (`surveillance.ts`) : refuser quand la portée ou la cible du jeton relu diffère
     du compte ; refuser une `PUBLIC_API_URL` vide côté worker (et la vérifier dans le `.env.prod` de mm-workers).
-11. **Deux chemins `cta_url` non marqués** : `POST /v1/messages` et l'envoi du MCP (`corpsPourMeta`). Les marquer par
+11. ✅ **Deux chemins `cta_url` non marqués** (fait : `marquerCorpsDeMessage` dans `envoyerMessage`, l'inventaire de tous les fichiers qui nomment `cta_url`) : `POST /v1/messages` et l'envoi du MCP (`corpsPourMeta`). Les marquer par
     `parWaId`, étendre l'inventaire à toute construction de `cta_url` ; corriger le commentaire « seul chemin » de
     `envois-bloc.ts`. Les boutons de l'agent de Meta partent de chez Meta : le dire dans la fiche d'aide.
-12. **Les tests du marquage** ne lisent que le texte : des faux qui modifient l'adresse, une assertion sur ce que reçoit
+12. ✅ **Les tests du marquage** ne lisent que le texte : des faux qui modifient l'adresse, une assertion sur ce que reçoit
     `sendCtaUrl` et sur l'en-tête `location` ; une fiche supprimée dans le test d'intégration (titre « jamais supprimée »).
 13. ✅ **Le silence du marqueur** : ses deux `catch` rendent le lien non marqué sans trace ; les journaliser.
 14. **Ce plan et la spec** décrivent des noms qui ne sont pas ceux du code (`JetonCalendlyRefuse`, `listerRendezVous`,

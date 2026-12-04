@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { creerMarqueurCalendly, estLienCalendly, marquerLienCalendly } from '../src/calendly/marque';
+import { creerMarqueurCalendly, estLienCalendly, marquerLienCalendly, marquerCorpsDeMessage } from '../src/calendly/marque';
 
 /** Marquer un lien de réservation Calendly (tâche 5 du plan `2026-12-04-integration-calendly.md`). */
 const FICHE = '11111111-1111-4111-8111-111111111111';
@@ -76,5 +76,27 @@ describe('creerMarqueurCalendly', () => {
       ficheDuWaId: async () => FICHE,
     });
     expect(await m.parFiche('t1', FICHE, 'https://calendly.com/a')).toBe('https://calendly.com/a');
+  });
+});
+
+describe('marquerCorpsDeMessage (POST /v1/messages, send_message de Claude)', () => {
+  const marquer = async (url: string) => (url.includes('calendly.com') ? `${url}?utm_content=FICHE` : url);
+  const lien = (url: string) => ({
+    type: 'interactive',
+    interactive: { type: 'cta_url', body: { text: 'Prenez rendez-vous' }, action: { name: 'cta_url', parameters: { display_text: 'Réserver', url } } },
+  });
+
+  it('🔴 le bouton de lien Calendly part marqué, le reste du corps intact', async () => {
+    const r = await marquerCorpsDeMessage(lien('https://calendly.com/jean/30min'), marquer);
+    expect(r).toEqual(lien('https://calendly.com/jean/30min?utm_content=FICHE'));
+  });
+
+  it('une autre adresse, un autre interactif ou un texte repartent tels quels (le même objet)', async () => {
+    const autre = lien('https://client.fr/promo');
+    expect(await marquerCorpsDeMessage(autre, marquer)).toBe(autre);
+    const boutons = { type: 'interactive', interactive: { type: 'button', body: { text: 'x' }, action: { buttons: [] } } };
+    expect(await marquerCorpsDeMessage(boutons, marquer)).toBe(boutons);
+    const texte = { type: 'text', text: { body: 'https://calendly.com/jean' } };
+    expect(await marquerCorpsDeMessage(texte, marquer)).toBe(texte);
   });
 });

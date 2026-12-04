@@ -120,7 +120,8 @@ export interface DepsEnvoisDeBloc {
   /**
    * L'adresse du bouton de lien d'un message rapide, marquée pour l'intégration Calendly (`src/calendly/marque.ts`) :
    * l'identifiant de la fiche du contact en `utm_content` quand l'espace a branché Calendly ; toute autre adresse telle
-   * quelle. Requise : c'est le seul chemin qui envoie un bouton de lien de session (`tests/calendly-marque-chemins.test.ts`).
+   * quelle. Requise : c'est le chemin des boutons de lien des scénarios ; l'API publique et Claude passent par
+   * `envoyerMessage` (`marquerCorpsDeMessage`). L'inventaire : `tests/calendly-marque-chemins.test.ts`.
    */
   marquerLienDeBouton(tenant: string, waId: string, url: string): Promise<string>;
 }

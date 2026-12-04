@@ -36,6 +36,28 @@ describe('les chemins d’un bouton de lien portent la marque Calendly', () => {
     expect(lire('src/http/links.ts')).toMatch(/deps\.marquerLienCalendly\(lien\.tenantId, resolution\.contactId, location\)/);
   });
 
+  it('🔴 l’envoi au format de Meta (API publique, Claude) marque son bouton de lien', () => {
+    expect(lire('src/index.ts')).toMatch(/const marque = await marquerCorpsDeMessage\(corps, \(url\) => marqueurCalendly\.parWaId\(tenant, to, url\)\);\s*return \(await client\.sendMessage\(to, marque\)\)\.messageId;/);
+  });
+
+  it('🔴 chaque fichier qui nomme un bouton de lien (`cta_url`) est connu, avec ce qui le marque', () => {
+    const CONNUS: Record<string, string> = {
+      'src/calendly/marque.ts': 'le marquage lui-même (marquerCorpsDeMessage)',
+      'src/api/message-meta.ts': 'le schéma de POST /v1/messages et de send_message : marqué à l’envoi (envoyerMessage, src/index.ts)',
+      'src/mcp/outils.ts': 'la description de send_message : même envoi',
+      'src/meta/client.ts': 'sendCtaUrl, appelé par envois-bloc seul (le premier cas)',
+      'src/workflow/envois-bloc.ts': 'marqué par marquerLienDeBouton',
+      'src/workflow/engine.ts': 'des commentaires',
+      'src/webhooks/echo-interactif.ts': 'la lecture des échos, rien ne part',
+      'src/mba/client.ts': 'une action de l’agent de Meta : son bouton part de chez Meta, non marqué (dit dans la fiche d’aide)',
+    };
+    const nommant = fichiersTs(join(RACINE, 'src'))
+      .filter((f) => readFileSync(f, 'utf8').includes('cta_url'))
+      .map((f) => relative(RACINE, f).replace(/\\/g, '/'))
+      .sort();
+    expect(nommant).toEqual(Object.keys(CONNUS).sort());
+  });
+
   it('🔴 les deux chemins sont câblés au vrai marqueur, en production', () => {
     expect(lire('src/workflow/wiring.ts')).toMatch(/marquerLienDeBouton: \(tenant, waId, url\) => marqueurCalendly\.parWaId\(tenant, waId, url\)/);
     expect(lire('src/index.ts')).toMatch(/marquerLienCalendly: \(tenant, contactId, url\) => marqueurCalendly\.parFiche\(tenant, contactId, url\)/);

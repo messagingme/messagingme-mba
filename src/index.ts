@@ -272,7 +272,7 @@ import { PgKlaviyoStore } from './klaviyo/klaviyo.pg';
 import { PgCalendlyStore } from './calendly/store.pg';
 import { fetchCalendly } from './calendly/api';
 import { traiterInvite, type DepsTraitementCalendly } from './calendly/traitement';
-import { creerMarqueurCalendly } from './calendly/marque';
+import { creerMarqueurCalendly, marquerCorpsDeMessage } from './calendly/marque';
 import { resolutionPublique } from './lib/adresse-privee';
 import { FILE_EVENEMENTS_ENVOI, appelProduction } from './evenements/envoi';
 import type { DepsGestionEvenements } from './evenements/gestion';
@@ -865,7 +865,9 @@ async function main(): Promise<void> {
    */
   const envoyerMessage = async (tenant: string, phoneNumberId: string, to: string, corps: Record<string, unknown>) => {
     const client = await metaFactory.clientForTenant(tenant, phoneNumberId);
-    return (await client.sendMessage(to, corps)).messageId;
+    // Un bouton de lien Calendly part marqué pour le contact (`to`, son numéro), comme celui d'un scénario.
+    const marque = await marquerCorpsDeMessage(corps, (url) => marqueurCalendly.parWaId(tenant, to, url));
+    return (await client.sendMessage(to, marque)).messageId;
   };
 
   /**

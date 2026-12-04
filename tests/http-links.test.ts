@@ -27,9 +27,9 @@ interface Capture {
   reveils: Array<{ tenantId: string; contactId: string; code: string; cible: unknown }>;
 }
 
-function app(over: Partial<LiensDep & Pick<LinksRouteDeps, 'signalerClic' | 'enVol' | 'reveillerSurClic'>> = {}): { server: ReturnType<typeof buildServer>; cap: Capture } {
+function app(over: Partial<LiensDep & Pick<LinksRouteDeps, 'signalerClic' | 'enVol' | 'reveillerSurClic' | 'marquerLienCalendly'>> = {}): { server: ReturnType<typeof buildServer>; cap: Capture } {
   const cap: Capture = { clics: [], lus: [], signaux: [], reveils: [] };
-  const { signalerClic, enVol, reveillerSurClic, ...liens } = over;
+  const { signalerClic, enVol, reveillerSurClic, marquerLienCalendly, ...liens } = over;
   const links: LinksRouteDeps = {
     liens: {
       ...liensInertes,
@@ -46,12 +46,25 @@ function app(over: Partial<LiensDep & Pick<LinksRouteDeps, 'signalerClic' | 'enV
       return false;
     }),
     enVol: enVol ?? creerTravauxEnVol(),
-    marquerLienCalendly: async (_t, _c, url) => url,
+    marquerLienCalendly: marquerLienCalendly ?? (async (_t, _c, url) => url),
   };
   return { server: buildServer({ queue: new FakeQueue(), links }), cap };
 }
 
 describe('redirection publique /r/:code', () => {
+  it('🔴 un clic d’un contact connu : la redirection porte l’adresse marquée pour lui (Calendly)', async () => {
+    const jeton = 'abcdefghjkmnpqrs';
+    const marques: Array<[string, string, string]> = [];
+    const { server } = app({
+      resoudreJeton: async () => ({ contactId: 'contact-1', champs: null }),
+      marquerLienCalendly: async (t, c, url) => { marques.push([t, c, url]); return `${url}?utm_content=contact-1`; },
+    });
+    const res = await server.inject({ method: 'GET', url: `/r/${CODE}/${jeton}` });
+    expect(res.statusCode).toBe(302);
+    expect(res.headers.location).toBe('https://client.fr/promo?utm_content=contact-1');
+    expect(marques).toEqual([['t1', 'contact-1', 'https://client.fr/promo']]);
+  });
+
   it('🔴 code connu -> 302 vers la destination, et UN clic compté', async () => {
     const { server, cap } = app();
     const res = await server.inject({ method: 'GET', url: `/r/${CODE}` });

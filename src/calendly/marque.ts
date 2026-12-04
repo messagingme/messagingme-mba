@@ -90,3 +90,22 @@ export function creerMarqueurCalendly(deps: DepsMarqueur) {
   };
   return { parFiche, parWaId };
 }
+
+/**
+ * Le corps d'un message au FORMAT DE META (`POST /v1/messages`, `send_message` de Claude) : son bouton de lien
+ * (`interactive.type = "cta_url"`) part marqué comme celui d'un scénario. `marquer` décide (une page Calendly d'un espace
+ * branché) ; tout autre corps, ou une adresse inchangée, repart tel quel.
+ */
+export async function marquerCorpsDeMessage(
+  corps: Record<string, unknown>, marquer: (url: string) => Promise<string>,
+): Promise<Record<string, unknown>> {
+  if (corps.type !== 'interactive') return corps;
+  const interactif = corps.interactive;
+  if (interactif === null || typeof interactif !== 'object') return corps;
+  const i = interactif as { type?: unknown; action?: { parameters?: Record<string, unknown> } & Record<string, unknown> };
+  const url = i.action?.parameters?.url;
+  if (i.type !== 'cta_url' || typeof url !== 'string') return corps;
+  const marquee = await marquer(url);
+  if (marquee === url) return corps;
+  return { ...corps, interactive: { ...i, action: { ...i.action, parameters: { ...i.action?.parameters, url: marquee } } } };
+}

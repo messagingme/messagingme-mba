@@ -63,6 +63,10 @@ describe.skipIf(!url)('le magasin Calendly', () => {
     expect(await magasin.ficheParmi([t2], fiche)).toBeNull();
     expect(await magasin.ficheParmi([], fiche)).toBeNull();
     expect(await magasin.ficheParmi([t1], 'pas-un-uuid')).toBeNull();
+    const supprimee = (await pool.query<{ id: string }>(
+      `insert into contacts (tenant_id, phone_e164, deleted_at) values ($1, '+33600000780', now()) returning id`, [t1],
+    )).rows[0]!.id;
+    expect(await magasin.ficheParmi([t1], supprimee)).toBeNull();
   });
 
   it('🔴 sous le verrou de la fiche : ranger, remplacer, écrire et retirer des champs ; rejouer ne double rien', async () => {

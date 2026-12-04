@@ -601,6 +601,13 @@ describe('sendQuickMessage', () => {
     expect(appels).toEqual([['sendCtaUrl', W, 'La brochure', LIEN, undefined]]);
   });
 
+  it('🔴 le bouton de lien part avec l’adresse MARQUÉE, pas celle du bloc', async () => {
+    const { envois, appels, deps } = monter({ marquerLienDeBouton: vi.fn(async (_t: string, _w: string, url: string) => `${url}?utm_content=FICHE`) });
+    await envois.sendQuickMessage(T, W, 'La brochure', [], undefined, LIEN);
+    expect(deps.marquerLienDeBouton).toHaveBeenCalledWith(T, W, LIEN.url);
+    expect(appels).toEqual([['sendCtaUrl', W, 'La brochure', { ...LIEN, url: `${LIEN.url}?utm_content=FICHE` }, undefined]]);
+  });
+
   it('un bloc à lien et à visuel porte le visuel en en-tête du `cta_url`', async () => {
     const { envois, appels } = monter();
     await envois.sendQuickMessage(T, W, 'La brochure', [], 'https://console/v.jpg', LIEN);
