@@ -52,5 +52,7 @@
  {"fr": "Une campagne WhatsApp cible directement une liste HubSpot, et vos workflows envoient des modèles et lancent des scénarios.", "en": "A WhatsApp campaign targets a HubSpot list directly, and your workflows send templates and launch scenarios."},
  {"fr": "Tout ce que fait l’app HubSpot, et comment la brancher en quelques minutes.", "en": "Everything the HubSpot app does, and how to connect it in a few minutes."},
  {"fr": "La fiche d’un contact dans HubSpot, avec la carte Messaging Me : la conversation WhatsApp, l’analyse et la réponse du conseiller.", "en": "A contact record in HubSpot, with the Messaging Me card: the WhatsApp conversation, the analysis and the advisor’s reply."},
- {"fr": "L’analyse de la conversation dans la carte Messaging Me : la demande de devis, l’action suggérée et ses boutons Créer le devis, Rappeler, Escalader vers un humain.", "en": "The conversation’s analysis in the Messaging Me card: the quote request, the suggested action and its Create the quote, Call back and Escalate to a human buttons."}
+ {"fr": "L’analyse de la conversation dans la carte Messaging Me : la demande de devis, l’action suggérée et ses boutons Créer le devis, Rappeler, Escalader vers un humain.", "en": "The conversation’s analysis in the Messaging Me card: the quote request, the suggested action and its Create the quote, Call back and Escalate to a human buttons."},
+ {"fr":"Les rendez-vous pris sur Calendly remontent sur la fiche du contact et déclenchent vos messages WhatsApp&nbsp;: la confirmation, le rappel, la relance.","en":"Meetings booked on Calendly land on the contact’s record and trigger your WhatsApp messages: the confirmation, the reminder, the follow-up."},
+ {"fr":"Le guide Calendly","en":"The Calendly guide"}
 ]

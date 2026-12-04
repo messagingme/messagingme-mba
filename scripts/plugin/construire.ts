@@ -283,6 +283,15 @@ export const CONSTRUIRE: readonly FamilleCapacites[] = [
       },
       {
         texte: {
+          fr: 'Calendly branché à votre espace : Claude monte la confirmation et le rappel WhatsApp de chaque rendez-vous pris.',
+          en: 'Calendly connected to your workspace: Claude builds the WhatsApp confirmation and reminder of each meeting booked.',
+        },
+        icone: 'clock',
+        lien: { page: { fr: '/aide/brancher-calendly/', en: '/en/help/connect-calendly/' } },
+        outils: ['get_calendly_state', 'create_automation'],
+      },
+      {
+        texte: {
           fr: 'Le rappel la veille du rendez-vous : le client confirme ou décale d’un bouton.',
           en: 'The reminder the day before the appointment: the customer confirms or reschedules with one button.',
         },
