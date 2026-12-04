@@ -4264,6 +4264,53 @@ Klaviyo (lot A) n'a pas de table : il passe par `POST /v1/sends` (`lancerEnvoiPu
 
 ---
 
+### Les tables `calendly_*` (l'intégration Calendly)
+
+Les rendez-vous pris sur Calendly remontent sur la fiche du contact et déclenchent des automations (migrations 0343 et
+0344, plan `docs/superpowers/plans/2026-12-04-integration-calendly.md`, spec du même jour). Pro et au-delà :
+`toutes('console')`, aucune fonction d'offre propre.
+
+- **les tables** : `calendly_comptes` (un compte par cible, `(portee, cible_uri)` unique : une organisation, ou un
+  conseiller ; son abonnement Calendly, son état `aucun` / `actif` / `desactive`, sa clé de signature chiffrée, sa
+  dernière réception, la demande de rattrapage `rattrapage_depuis`, les réservations ignorées `ignores_total`) ;
+  `calendly_branchements` (clé `(tenant_id, compte_id)` : le jeton chiffré de l'espace, `jeton_refuse_le`) ;
+  `calendly_rdv` (clé `invite_uri` : la fiche, le début, le conseiller, le type, `actif`, `remplace_par_uri`, et
+  `recu_le`, le PREMIER rangement, qui ne bouge plus). Un même compte sert plusieurs espaces sur UN abonnement.
+- **le client** (`src/calendly/api.ts`) : `https://api.calendly.com`, hôte fixe, `withRetry`. Les refus se nomment
+  (`RefusCalendly` : `jeton`, `droits`, `conflit`, `panne`) et ne lèvent jamais. Un jeton sans droits cochés n'a
+  aucun accès depuis 2026 : le refus nomme les quatre (`DROITS_DU_JETON`).
+- **le branchement** (`src/calendly/branchement.ts`, routes `/tenants/:tenantId/integrations/calendly`, admin, plafond
+  des routes coûteuses) : le jeton lu (`/users/me`, rôle dans l'organisation : propriétaire ou administrateur =
+  portée organisation), le compte retrouvé ou créé, l'abonnement créé avec une `signing_key` tirée au hasard (un 409 :
+  supprimé puis recréé), un rattrapage de trente jours demandé. Débrancher le dernier espace supprime l'abonnement. Au
+  journal : `integration.modifiee` (`compte_branche`, `historique_relu`) et `integration.debranchee`.
+- **la réception** (`POST /calendly/webhooks/:compteId`, classe `signature-service`) : la signature
+  `Calendly-Webhook-Signature` (HMAC-SHA256 de `"<t>." + corps brut`, 180 s) avant toute lecture. 401 : signature
+  absente, fausse ou périmée, ou un compte sans clé ou sans branchement ; 🔴 410 SEULEMENT pour un compte disparu de
+  chez nous (Calendly supprime alors l'abonnement sur-le-champ) ; 500 sur une panne ; 200 sinon.
+- 🔴 **le rangement** (`src/calendly/traitement.ts`) : `tracking.utm_content` désigne la fiche, cherchée parmi les SEULS
+  espaces branchés au compte ; le nouvel invité d'un report sans marque prend la fiche de son ancien invité
+  (`old_invitee`, `ficheDeLInvite`). Sous le verrou de la fiche (`avecFiche` : verrou consultatif PUIS `for share` sur
+  la fiche vivante, rien d'écrit si elle a été supprimée ou purgée), l'invité est rangé, la fiche RECALCULÉE depuis tous
+  ses RDV (`src/calendly/fiche.ts`, l'ordre des livraisons ne compte pas), ses champs `calendly_*` écrits, et
+  l'événement de son déclencheur enfilé DANS LA MÊME TRANSACTION (`dansLaTransaction`, l'option `db` de pg-boss) : il
+  n'existe qu'avec l'état qui l'a fait naître. Une réservation sans fiche est comptée (`noterIgnore`, webhook seul).
+- **le marquage** (`src/calendly/marque.ts`) : une page Calendly reçoit `utm_content` = l'identifiant de la fiche, si
+  l'espace a branché Calendly, sur trois chemins : le bouton d'un message rapide (`marquerLienDeBouton`), la redirection
+  d'un lien suivi `/r/` (`marquerLienCalendly`), et l'envoi au format de Meta de `POST /v1/messages` et `send_message`
+  (`marquerCorpsDeMessage`). L'inventaire de tous les fichiers qui nomment `cta_url` : `tests/calendly-marque-chemins.test.ts`.
+  Les boutons de l'agent de Meta partent de chez Meta, non marqués.
+- **les déclencheurs** : `calendly_rdv_pris`, `calendly_rdv_deplace`, `calendly_rdv_annule`, au plus un par changement
+  de fiche ; « déplacé » seulement pour un vrai report. Fenêtre fermée au départ. Refusés à la création tant qu'aucun
+  compte n'est branché (`calendlyBranche`).
+- **la surveillance** (minuterie `calendly-surveillance`, 15 min, rôle `principal`, une copie à la fois) : un compte
+  sans branchement est supprimé ; un abonnement `disabled` ou disparu est supprimé puis recréé (clé neuve), sauf si le
+  jeton relu ne couvre plus la même cible ou que `PUBLIC_API_URL` est vide ; un échec passe le compte `desactive`,
+  signalé une fois au journal des erreurs système (source `calendly`). 🔴 Le rattrapage LIT sa demande et ne la solde
+  qu'au bout (un échec la laisse) ; il lit `PAGES_PAR_PASSE` pages par passe, puis la demande avance au dernier RDV lu.
+  Une erreur sur un compte fait lever la passe : le worker alerte.
+- **la purge** RGPD efface les `calendly_rdv` des fiches purgées (`purgerDans`).
+
 ## 6. Asynchrone, concurrence, idempotence
 
 ### Les files

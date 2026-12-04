@@ -3423,6 +3423,31 @@ scénario, comment importer des contacts.
 - **Débrancher** (la carte, ou `disconnect_klaviyo`) efface la clé, les segments suivis et leurs membres ; les contacts
   déjà créés restent, avec leur consentement et leur étiquette.
 
+## Calendly : les rendez-vous remontent sur la fiche (Tools > Intégrations > Calendly)
+
+- ✅ **Brancher Calendly** (2026-12-04) : dans Tools > Intégrations > Calendly, un admin colle un jeton personnel de
+  Calendly (menu du profil > Developer > Personal access tokens, droits users:read, organizations:read, webhooks:write et
+  scheduled_events:read cochés). Le jeton d'un administrateur de l'organisation Calendly couvre tous ses conseillers ;
+  sinon, un jeton par conseiller. Plusieurs comptes par espace, et un même compte dans plusieurs espaces (un seul
+  abonnement chez Calendly). Le jeton est essayé avant d'être gardé, chiffré, et ne se réaffiche jamais ; un jeton refusé
+  se dit sur la carte. Pro et au-delà. Les rendez-vous des trente derniers jours se relisent au branchement.
+- ✅ **Les rendez-vous remontent sur la fiche** : un rendez-vous compte quand il est pris par un lien Calendly parti dans
+  un bouton de lien de Messaging Me (message rapide d'un scénario, bouton de modèle, `POST /v1/messages`, `send_message`
+  de Claude) : le lien y reçoit de quoi reconnaître le contact. La fiche porte « RDV pris (Calendly) » (Oui ou Non), la
+  date (champ date et heure), la date en clair (« lundi 7 décembre à 14 h »), le conseiller, le type de rendez-vous et
+  son identifiant (pour un bouton de modèle « Déplacer » ou « Annuler »). Un déplacement change la date sans passer par
+  Non ; une annulation remet Non ; deux rendez-vous : la fiche montre le prochain. Une réservation qui ne se rattache à
+  aucun contact (un lien partagé autrement) est comptée sur la carte, ignorée.
+- ✅ **Trois déclencheurs d'automation** : « un rendez-vous Calendly est pris », « … est déplacé », « … est annulé ». Ils
+  s'offrent dès qu'un compte est branché, et se refusent sinon. Le scénario part fenêtre fermée : il commence par un
+  modèle. Les rappels se posent avec le déclencheur « délai avant une date » sur la date du RDV. Depuis Claude : les trois
+  types de `create_automation`.
+- ✅ **Relire l'historique et surveiller** : « Relire l'historique » relit un compte sur 30 jours à un an. Toutes les 15
+  minutes, la surveillance recrée un abonnement que Calendly a coupé et relit ce qui a manqué ; un jeton révoqué se dit sur
+  la carte et au journal des erreurs.
+- **Débrancher** : les nouveaux rendez-vous de ce compte ne remontent plus dans l'espace ; les fiches gardent ce qu'elles
+  ont reçu. Les boutons de lien de l'agent de Meta partent de chez Meta : ils ne portent pas la marque.
+
 ## Boutique Shopify : les messages de commande sur WhatsApp (Claude Code ou console, 2026-10-21)
 
 Le marchand branche sa boutique Shopify depuis Claude Code, sans taper une commande : la skill `shopify` du plugin crée

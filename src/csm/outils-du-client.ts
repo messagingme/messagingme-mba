@@ -126,7 +126,11 @@ export const OUTILS_DU_CLIENT: readonly OutilDuClient[] = [
     nom: 'Calendly',
     famille: 'agenda',
     voie: 'direct',
-    prevenir: 'De lui-même, sur toutes les offres, Free comprise, depuis le 2026-11-06 : une réservation, une annulation, '
+    prevenir: 'Sur l’offre Pro de Messaging Me et au-delà, par notre intégration native (Tools > Intégrations > '
+      + 'Calendly, depuis le 2026-12-04) : la personne y colle un jeton personnel, et les rendez-vous pris par le lien '
+      + 'envoyé dans un bouton de Messaging Me remontent sur la fiche (RDV pris, date, conseiller) et déclenchent les '
+      + 'automations « RDV pris », « déplacé », « annulé », sans webhook à poser. Sinon, de lui-même, sur toutes les '
+      + 'offres de Calendly, Free comprise, depuis le 2026-11-06 : une réservation, une annulation, '
       + 'en JSON avec le détail. Le webhook ne se pose depuis aucun écran : il se crée par l’API de Calendly, avec un '
       + 'jeton personnel du client (ses outils de développeur, onglet « Personal access tokens »). Le plus simple est '
       + 'une passerelle, qui le crée pour lui ; sinon une commande que vous préparez et que la personne lance avec son '
@@ -134,7 +138,8 @@ export const OUTILS_DU_CLIENT: readonly OutilDuClient[] = [
     secret: 'Non : Calendly signe ses appels (« Calendly-Webhook-Signature ») sans poser d’en-tête à soi. En direct, le '
       + 'webhook reste sans secret, et qui connaît son adresse peut faire partir des confirmations : dites-le, et '
       + 'proposez une passerelle à qui veut le secret.',
-    telephone: 'Pas d’office. Une question d’invité de type « Phone number », ajoutée au formulaire de réservation (toutes '
+    telephone: 'Avec notre intégration, inutile : le lien envoyé porte le contact. Sinon, pas d’office. Une question '
+      + 'd’invité de type « Phone number », ajoutée au formulaire de réservation (toutes '
       + 'les offres), arrive dans « questions_and_answers », repérée par le texte exact de la question. Le numéro des '
       + 'rappels SMS (« text_reminder_number », offres payantes) n’est jamais obligatoire. Rendre la question '
       + 'obligatoire : non vérifié, à constater dans le formulaire.',
@@ -146,6 +151,8 @@ export const OUTILS_DU_CLIENT: readonly OutilDuClient[] = [
         + 'garanti : rangez « rescheduled », et ne laissez pas cette annulation effacer la date du nouveau rendez-vous.',
       'Calendly réessaie pendant 24 h, puis désactive l’abonnement : un webhook arrêté chez nous le coupe pour de bon.',
       'L’aide de Make dit encore que l’offre gratuite de Calendly n’a pas de webhooks : elle est périmée.',
+      'Avec notre intégration, seul un rendez-vous pris par un lien parti d’un bouton de Messaging Me se rattache à un '
+        + 'contact : un lien partagé autrement est compté sur la carte, ignoré.',
     ],
     sources: [
       lue('https://community.calendly.com/developer-faq-62/scheduling-api-post-invitees-and-webhooks-now-available-on-the-free-plan-6162'),
@@ -153,6 +160,7 @@ export const OUTILS_DU_CLIENT: readonly OutilDuClient[] = [
       lue('https://developer.calendly.com/openapi/calendly-api.yaml'),
       lue('https://developer.calendly.com/docs/api-guides/see-how-webhook-payloads-change-when-invitees-reschedule-events'),
       lue('https://developer.calendly.com/docs/webhooks/overview'),
+      lue('https://app.messagingme.fr/aide/brancher-calendly/'),
     ],
   },
   {
