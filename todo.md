@@ -1,5 +1,11 @@
 # todo.md : backlog
 
+## 🟡 L'historique de l'onglet « Tester » de l'agent de Meta : ce qui reste de la relecture (2026-12-04, aucun rouge)
+
+- **20 tours, pas 20 conversations** (`ESSAIS_AFFICHES`, `GET .../mba/:pn/test/essais`) : la plus ancienne conversation
+  affichée peut être coupée de ses premiers tours sans que l'écran le dise. Si ça gêne : lire plus de lignes et couper à
+  une frontière de conversation.
+
 ## 🟡 La démo Shopify en page de réservation de 15 minutes (décision de Julien, 2026-12-04)
 
 Le bouton « Démo de 15 min » de la page Boutiques Shopify mène au formulaire de contact pré-rempli (« démo Shopify de 15

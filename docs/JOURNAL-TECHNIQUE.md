@@ -5,6 +5,25 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-04 : l'onglet « Tester » de l'agent de Meta garde ses essais (migration 0340)
+
+Demande de Julien du jour : l'onglet ne gardait rien, revenir dessus le trouvait vide. Conception approuvée (sur le
+serveur, comme les essais de l'agent IA : 20 tours affichés, 14 jours), spec et plan du jour, en direct avec une
+relecture. Livré par `727e067a3` : la table `mba_test_runs` (0340) ; le tour écrit après la réponse de Meta, attendu et
+sous `try` (un historique en panne ne coûte jamais la réponse) ; `GET .../mba/:pn/test/essais`, sans appel à Meta
+(`numeroVerifie`, extrait de `contexte`) ; l'étape `essais-mba` du balayage de rétention ; l'écran range l'historique
+par conversation et tait l'absence de la route, la console partant avant l'API. Mesuré sur le banc PGlite : son horloge
+départage mal deux écritures coup sur coup, le test d'ordre pose donc ses heures. Relecture indépendante : aucun rouge ;
+ses jaunes corrigés avant le push (l'attente de l'écriture et une borne de 256 sur `conversationId` tenues par des
+tests, « Nouvelle conversation » grisé pendant un envoi, un identifiant de test propre à l'historique, un e2e de la
+route absente), la troncature de la plus ancienne conversation au backlog. Sept mutations des routes et cinq du store,
+toutes vues (script, md5). Ma poussée a annulé la CI de `fed840f47` (session CSM, concurrence de `main`), faute d'en
+avoir lu le verdict avant de pousser : celle de `727e067a3`, qui le contient, a valu pour les deux. CI verte job par
+job ; déployé par le run 47332562626 (`migration=avant`, approuvé par Julien) : 0340 relue en base (colonnes, clé en
+cascade, index valide qui sert la lecture du vrai code), `/health` à 200, les workers sur `727e067a3`, le bot d'aide
+rechargé par le déploiement (381 lignes, 0 retirée). L'essai réel (registre, 335) revient à Julien : la console n'est
+pas connectée dans le navigateur de Claude.
+
 ## 2026-12-04 : la page Boutiques Shopify vend d'abord, Claude Code ensuite
 
 Demande de Julien (« trop orientée autour de Claude Code ») : la page suit désormais son ordre, « Augmentez vos ventes
