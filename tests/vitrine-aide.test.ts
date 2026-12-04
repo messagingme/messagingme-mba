@@ -30,7 +30,7 @@ describe('le centre d’aide de la vitrine', () => {
     // 38 avec les dix du lot 3 et « Créer un scénario », devenue publique ; 39 avec « Brancher un connecteur API » (2026-11-19) ;
     // 43 avec les quatre fiches par sujet de l'agent IA (base de connaissance, outils, essai, modèle et crédit), le même jour ;
     // 46 avec Make, n8n, Zapier et les deux sens du webhook (2026-11-20) ; 47 avec « Bien démarrer » (2026-11-24).
-    expect(centre.length).toBe(47);
+    expect(centre.length).toBe(48);
     // L’accueil, le guide du numéro et le dépannage (lot 4a), les pages composées de sources (4a-2), une page par fiche,
     // une par page Claude Code : dans chaque langue.
     expect(generees.length).toBe(2 * (1 + 2 + PAGES_SOURCES.length + centre.length + PAGES_CLAUDE.length));
@@ -169,7 +169,8 @@ describe('le centre d’aide de la vitrine', () => {
     // fiches webhook, dans les deux langues (le même jour : recevoir 6, envoyer 4) ; 408 avec l'étape « Rattraper les
     // commandes des 60 derniers jours » de « Brancher ma boutique Shopify », dans les deux langues (2026-11-23, segments
     // Shopify enrichis, lot 5) ; 420 avec les six étapes de « Bien démarrer », dans les deux langues (2026-11-24).
-    expect(vues).toBe(420);
+    // 428 avec les quatre étapes des groupes de l'Inbox, dans les deux langues (2026-12-04).
+    expect(vues).toBe(428);
   });
 
   it('chaque page de la vitrine mène au centre d’aide et au blog par « Ressources », au bureau et dans le burger, et à l’aide en pied de page', () => {

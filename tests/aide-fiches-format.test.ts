@@ -190,6 +190,8 @@ describe('les fiches publiques', () => {
     // « Bien démarrer » (2026-11-24, guide de démarrage) : la checklist de la console et son film, choisie par Julien.
     'bien-demarrer': ['demarrer-console', 2],
     'repondre-dans-l-inbox': ['parler-aux-clients', 1],
+    // Les groupes de l'Inbox, rendus publics le 2026-12-04 (Julien : rien sur le site n'expliquait ce qu'est un groupe).
+    'repartir-les-conversations-en-groupes': ['parler-aux-clients', 21],
     'la-fenetre-de-24-heures': ['parler-aux-clients', 2],
     'faire-approuver-un-modele': ['parler-aux-clients', 3],
     'importer-mes-contacts': ['parler-aux-clients', 4],

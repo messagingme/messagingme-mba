@@ -5,6 +5,16 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-04 : Groupes de l'Inbox, la fiche publique « Répartir les conversations en groupes »
+
+Julien : rien sur le site n'expliquait ce qu'est un groupe, à quoi il sert ni comment le créer (seule la fiche du bloc
+« Assigner » y était ; celle des groupes n'existait que dans l'aide de la console). Réécrite et rendue publique, en
+français et en anglais : à quoi sert un groupe, le créer, ses membres et ses trois règles, qui reçoit (les agents déjà
+connectés, le poids), lui envoyer des conversations (Inbox, bloc de scénario, menu de gauche), qui réaffecte et ce que
+voit chacun ; quatre captures par langue (`web/e2e/captures/repartir-les-conversations-en-groupes.capture.ts`), pages
+du centre d'aide, plan du site et llms.txt régénérés. Leçon : la revue de fin de lot vérifiait que les fiches
+existantes étaient à jour, pas qu'un client trouvait sur le site de quoi comprendre la fonction.
+
 ## 2026-12-03 (soir) : CSM virtuel, lot 2 : un sixième besoin, démarrer avec sa boutique Shopify
 
 À la lecture du document de relecture des cinq besoins, Julien a relevé le besoin qui manquait : un marchand Shopify qui
