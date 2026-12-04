@@ -19,9 +19,10 @@ export type OrigineOutil = 'mba' | 'http' | 'mcp';
  * Qui a déclenché un appel de connecteur, liste fermée gardée par un CHECK en base. À ne pas confondre avec
  * `OrigineOutil` (la nature de l'outil) : ceci dit quel chemin du produit a passé l'appel. `signaux` : la
  * poussée des signaux vers l'outil branché dans Tools > Intégrations, dont l'échec est de même nature
- * (le système du client a refusé).
+ * (le système du client a refusé). `calendly` : l'intégration Calendly (jeton refusé, abonnement recréé, migration
+ * 0343).
  */
-export const SOURCES_APPEL = ['agent', 'scenario', 'optout', 'mba', 'signaux'] as const;
+export const SOURCES_APPEL = ['agent', 'scenario', 'optout', 'mba', 'signaux', 'calendly'] as const;
 
 /** Dérivé du tableau, pas l'inverse : le tableau est ce que `tests/sources-appel-parite.test.ts` compare au
  *  CHECK de `agent_tool_calls.source`. */
