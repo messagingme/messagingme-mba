@@ -5,6 +5,34 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-04 : le webhook entrant lit aussi un formulaire (WooCommerce, CartFlows, Sellsy, Elementor)
+
+Décision de Julien du jour (« Oui, maintenant »), tirée de la table des outils du client du CSM : quatre outils de
+clients postent en `application/x-www-form-urlencoded`, que `POST /w/:code` refusait en 415, d'où une passerelle
+payante. Livré par `aac152c89` (plan `docs/superpowers/plans/2026-12-04-webhook-entrant-formulaire.md`, en direct avec
+une relecture) : `lireFormulaire` lit les crochets à la façon de PHP, ignore `__proto__`, `constructor` et
+`prototype`, borne la profondeur et refuse les listes creuses ; la route est montée par `routesDeFormulaire`, dont le
+lecteur reste propre à elle (415 ailleurs) ; un JSON posté sous l'étiquette d'un formulaire rend 400 avec la raison.
+Mesuré pendant le lot : la borne d'une route (`bodyLimit`) prime sur celle du lecteur de corps, si bien que la borne
+passée au lecteur ne servait à rien ; elle est retirée, et un test (un formulaire de 100 000 octets passe) tient la
+borne de la route. Relecture indépendante : aucun rouge ; ses jaunes peu coûteux corrigés, le caractère nul au
+backlog. Sept mutations vues (script, md5). CI verte job par job ; déployé par le run 47310865995 (`migration=aucune`,
+approuvé par Julien), API à 200, les trois conteneurs de la machine des workers sur `aac152c89` ; le bot d'aide
+rechargé (381 lignes, 0 retirée). Essai réel sur la SANDBOX (registre, 333) : le ping de WooCommerce rend 200, le
+panier à plat et les crochets encodés trouvent le téléphone, le JSON mal étiqueté rend 400, un formulaire ailleurs
+rend 415, le contenu gardé est l'objet lu ; le webhook d'essai éteint.
+
+## 2026-12-04 : CSM virtuel, lot 2 : la table des outils du client, la date du rendez-vous en français
+
+À la relecture de l'agenda, Julien demande que chaque besoin tienne compte des outils que le client a déjà (décision
+10 du plan du lot 2). Trois commits, CI verte chacun : `446737fd4` (la table et ses dix agendas, la date en français
+par le bloc « Fonction JS », joué dans QuickJS, et la compétence en listes en puces), `15680dba0` (douze formulaires,
+le besoin « qualifier des leads » relié), `235ea2d25` (sept logiciels de devis, quatre boutiques, la relance reliée).
+Chaque ligne lue à la source le jour même par trois agents de recherche (un à la fois ou deux au plus) : Calendly a
+ouvert ses webhooks à l'offre gratuite le 2026-11-06, quand l'aide de Make disait encore le contraire. Le document de
+relecture de Julien a reçu un onglet de synthèse. `src/csm/` n'est lu que par le générateur : rien n'a été déployé
+pour eux, sinon par les déploiements suivants.
+
 ## 2026-12-04 : la recette de Claude et de l'API pose un membre ou un groupe sur le bloc « Assigner »
 
 Demande de Julien (le CSM virtuel doit monter un parcours qui confie la conversation à un groupe). `{ "humain": { "membre" } }`
