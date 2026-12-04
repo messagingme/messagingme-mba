@@ -3,9 +3,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { AppShell } from '@/components/AppShell';
 import { FlowBuilder } from '@/components/FlowBuilder';
+import { FlowJsonEditeur } from '@/components/FlowJsonEditeur';
 import { FlowScreen, fromFlowElements } from '@/components/FlowScreen';
 import type { Session } from '@/lib/session';
-import { listFlows, publishFlow, duplicateFlow, deleteFlow, refreshFlows, type FlowSummary } from '@/lib/api';
+import { listFlows, publishFlow, duplicateFlow, deleteFlow, refreshFlows, getFlowJson, type FlowSummary } from '@/lib/api';
 import { messageRafraichissement } from '@/lib/flows-refresh';
 import { useT } from '@/lib/i18n';
 import { Bouton } from '@/components/Bouton';
@@ -26,6 +27,8 @@ function FlowsInner({ session }: { session: Session }) {
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState<FlowSummary | null>(null);
   const [creating, setCreating] = useState(false);
+  /** L'éditeur JSON ouvert : une création (vide, ou partie d'un formulaire existant) ou la modification d'un brouillon. */
+  const [enJson, setEnJson] = useState<{ mode: 'create' | 'edit'; flowId?: string; name: string; json: string } | null>(null);
   const [preview, setPreview] = useState<FlowSummary | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [note, setNote] = useState<string | null>(null);
@@ -88,9 +91,31 @@ function FlowsInner({ session }: { session: Session }) {
       const res = await duplicateFlow(session.tenantId, f.id);
       const list = await load();
       const created = list.find((x) => x.id === res.id);
-      if (created) setEditing(created); // ouvre le nouveau DRAFT pour modification immédiate
+      // Ouvre le nouveau DRAFT pour modification immédiate : dans le constructeur, ou en JSON pour la copie d'un
+      // formulaire sans structure ici (écrit en JSON ou dans WhatsApp Manager).
+      if (created) {
+        if (created.screens && created.screens.length > 0) setEditing(created);
+        else await ouvrirJson(created, true);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : t('Duplication impossible', 'Duplication failed'));
+    }
+  }
+
+  /**
+   * Ouvre le JSON d'un formulaire, lu chez Meta. `modifier` : un brouillon sans structure ici (écrit en JSON ou dans
+   * WhatsApp Manager) se modifie en JSON ; tout autre formulaire s'ouvre en création d'une copie.
+   */
+  async function ouvrirJson(f: FlowSummary, modifier: boolean) {
+    setError(null);
+    setNote(null);
+    try {
+      const lu = await getFlowJson(session.tenantId, f.id);
+      setEnJson(modifier && lu.modifiable
+        ? { mode: 'edit', flowId: f.id, name: f.name, json: lu.flow_json }
+        : { mode: 'create', name: `${f.name} (copie)`, json: lu.flow_json });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t('Lecture du JSON impossible', 'Could not read the JSON'));
     }
   }
 
@@ -148,13 +173,31 @@ function FlowsInner({ session }: { session: Session }) {
           </div>
           <FlowBuilder tenantId={session.tenantId} onCreated={() => { void load(); setCreating(false); }} />
         </div>
+      ) : enJson ? (
+        <div className="rounded-carte border border-brand-200 bg-brand-50/40 p-5">
+          <div className="mb-3 flex items-center justify-between">
+            <div className="text-sm font-semibold text-ink-900">
+              {enJson.mode === 'edit' ? t(`Modifier « ${enJson.name} » en JSON`, `Edit “${enJson.name}” in JSON`) : t('Nouveau formulaire en JSON', 'New form in JSON')}
+            </div>
+            <button onClick={() => setEnJson(null)} className="text-xs text-ink-500 hover:text-ink-900">{t('Fermer', 'Close')}</button>
+          </div>
+          <FlowJsonEditeur
+            key={enJson.flowId ?? `nouveau-${enJson.name}`}
+            tenantId={session.tenantId}
+            mode={enJson.mode}
+            flowId={enJson.flowId}
+            initialName={enJson.mode === 'create' ? enJson.name : ''}
+            initialJson={enJson.json}
+            onDone={() => { void load(); setEnJson(null); }}
+          />
+        </div>
       ) : null}
 
       {/* La liste des formuaires existants n'a rien à faire SOUS le formulaire de création : elle répète ce que
           l'écran d'entrée montre déjà, et elle noie le travail en cours. On la masque donc pendant la création
           comme pendant l'édition, exactement comme le bouton « Créer un formulaire » juste en dessous. Le
           compteur disparaît avec elle : il n'a de sens qu'en face de la liste. */}
-      {!creating && !editing && (
+      {!creating && !editing && !enJson && (
         <div>
           <div className="mb-3 flex items-center justify-between">
             <span className="text-sm font-semibold text-ink-900">{t('Formulaires', 'Forms')} ({flows.length})</span>
@@ -170,6 +213,9 @@ function FlowsInner({ session }: { session: Session }) {
               </Bouton>
               {/* Le compte-rendu du rafraîchissement parle de la LISTE : le laisser au-dessus du constructeur
                   en ferait un message sans objet. */}
+              <Bouton variante="secondaire" onClick={() => { setNote(null); setEnJson({ mode: 'create', name: '', json: '' }); }}
+                title={t('Écrire le Flow JSON de Meta : listes qui changent selon une réponse, conditions, plusieurs chemins', 'Write Meta’s Flow JSON: lists that change with an answer, conditions, several paths')}
+              >{t('Créer en JSON', 'Create in JSON')}</Bouton>
               <Bouton onClick={() => { setNote(null); setCreating(true); }}><Icone nom="ajouter" />{t('Créer un formulaire', 'Create a form')}</Bouton>
             </div>
           </div>
@@ -179,7 +225,7 @@ function FlowsInner({ session }: { session: Session }) {
             <p className="px-4 py-10 text-center text-sm text-ink-500">{t("Aucun formulaire pour l’instant.", 'No forms yet.')}</p>
           ) : (
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
-              {flows.map((f) => <FlowCard key={f.id} flow={f} onPreview={() => setPreview(f)} onEdit={() => { setNote(null); setEditing(f); }} onPublish={() => publish(f)} onDuplicate={() => duplicate(f)} onDelete={() => remove(f)} />)}
+              {flows.map((f) => <FlowCard key={f.id} flow={f} onPreview={() => setPreview(f)} onEdit={() => { setNote(null); setEditing(f); }} onPublish={() => publish(f)} onDuplicate={() => duplicate(f)} onDelete={() => remove(f)} onJson={(modifier) => void ouvrirJson(f, modifier)} />)}
             </div>
           )}
         </div>
@@ -190,9 +236,11 @@ function FlowsInner({ session }: { session: Session }) {
 }
 
 /** Carte de la galerie : miniature du vrai écran WhatsApp (peek du haut), nom dessous, statut + actions. */
-function FlowCard({ flow: f, onPreview, onEdit, onPublish, onDuplicate, onDelete }: {
+function FlowCard({ flow: f, onPreview, onEdit, onPublish, onDuplicate, onDelete, onJson }: {
   flow: FlowSummary;
   onPreview: () => void; onEdit: () => void; onPublish: () => void; onDuplicate: () => void; onDelete: () => void;
+  /** Ouvre son JSON : `true` pour le modifier (brouillon sans structure ici), `false` pour en créer une copie. */
+  onJson: (modifier: boolean) => void;
 }) {
   const t = useT();
   // Miniature = écran 1 seulement (crop) ; pas de resolveLabel -> pas de badge de condition dans la miniature.
@@ -217,12 +265,13 @@ function FlowCard({ flow: f, onPreview, onEdit, onPublish, onDuplicate, onDelete
           <>
             {first
               ? <button onClick={onEdit} className="font-medium text-brand-600 hover:text-brand-700">{t('Modifier', 'Edit')}</button>
-              : <span className="text-ink-500" title={t("Formulaire non construit dans la console (importé de WhatsApp Manager, ou antérieur au modèle riche) : Meta n’en renvoie pas la structure. À recréer ici pour le modifier.", 'Form not built in the console (imported from WhatsApp Manager, or predating the rich model): Meta does not return its structure. Recreate it here to edit it.')}>{t('Modifier', 'Edit')}</span>}
+              : <button onClick={() => onJson(true)} className="font-medium text-brand-600 hover:text-brand-700" title={t('Formulaire écrit en JSON ou dans WhatsApp Manager : il se modifie en JSON', 'Form written in JSON or in WhatsApp Manager: it is edited in JSON')}>{t('Modifier', 'Edit')}</button>}
             <button onClick={onPublish} className="font-medium text-brand-600 hover:text-brand-700">{t('Publier', 'Publish')}</button>
           </>
         ) : (
           <button onClick={onDuplicate} className="font-medium text-brand-600 hover:text-brand-700" title={t('Un formulaire publié est immuable : on en crée une copie modifiable', 'A published form is immutable: an editable copy is created')}>{t('Dupliquer', 'Duplicate')}</button>
         )}
+        <button onClick={() => onJson(false)} className="font-medium text-brand-600 hover:text-brand-700" title={t('Voir son Flow JSON et en créer un nouveau formulaire', 'View its Flow JSON and create a new form from it')}>JSON</button>
         <button onClick={onDelete} className="font-medium text-danger hover:text-danger-700">{t('Supprimer', 'Delete')}</button>
       </div>
     </div>

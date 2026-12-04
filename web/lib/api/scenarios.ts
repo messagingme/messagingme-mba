@@ -101,6 +101,20 @@ export function createFlow(tenantId: string, input: { name: string; screens: Flo
 export function updateFlow(tenantId: string, flowId: string, input: { name: string; screens: FlowScreenInput[]; cta?: string }): Promise<{ id: string; status: string; name: string; fields: FlowField[] }> {
   return request(`/tenants/${tenantId}/flows/${flowId}`, { method: 'PATCH', body: JSON.stringify(input) });
 }
+/** Une erreur de Meta sur un Flow JSON écrit à la main, avec sa position dans le texte envoyé quand Meta la donne. */
+export interface ErreurFlowJson { message: string; ligne?: number; colonne?: number }
+/** Crée un formulaire à partir d'un Flow JSON de Meta, envoyé tel quel. 422 avec `erreurs` si Meta le refuse. */
+export function createFlowJson(tenantId: string, input: { name: string; flow_json: string }): Promise<{ id: string; status: string; name: string }> {
+  return request(`/tenants/${tenantId}/flows`, { method: 'POST', body: JSON.stringify(input) });
+}
+/** Remplace le Flow JSON d'un brouillon sans structure en base (écrit en JSON, ou créé dans le Business Manager). */
+export function updateFlowJson(tenantId: string, flowId: string, flowJson: string): Promise<{ id: string; status: string; name: string }> {
+  return request(`/tenants/${tenantId}/flows/${encodeURIComponent(flowId)}`, { method: 'PATCH', body: JSON.stringify({ flow_json: flowJson }) });
+}
+/** Le Flow JSON d'un formulaire tel que Meta le garde ; `modifiable` : un brouillon qui se remplace en JSON. */
+export function getFlowJson(tenantId: string, flowId: string): Promise<{ id: string; name: string; status: 'DRAFT' | 'PUBLISHED'; flow_json: string; modifiable: boolean }> {
+  return request(`/tenants/${tenantId}/flows/${encodeURIComponent(flowId)}/json`);
+}
 /** « Dupliquer pour modifier » : clone un flow (publié ou draft) en un nouveau DRAFT éditable. */
 export function duplicateFlow(tenantId: string, flowId: string): Promise<{ id: string; status: string; name: string; fields: FlowField[] }> {
   return request(`/tenants/${tenantId}/flows/${flowId}/duplicate`, { method: 'POST' });
