@@ -232,7 +232,7 @@
     });
   } catch (e) {}
   // Venu d'un bouton « Demander une démo » : le message est pré-rempli avec la fonctionnalité, si rien n'est déjà
-  // écrit. Seules les quatre pages connues : aucun texte n'est recopié de l'adresse. La page anglaise
+  // écrit. Seules les pages connues : aucun texte n'est recopié de l'adresse. La page anglaise
   // (`<html lang="en">`) a ses phrases ; les clés restent les adresses françaises, que ses liens gardent.
   var EN = document.documentElement.lang === 'en';
   var DEMOS = EN ? {
@@ -241,18 +241,26 @@
     'chaines-whatsapp': 'WhatsApp Channels',
     'conversations-en-actions': 'Conversation analysis',
     'whatsapp-et-rcs': 'WhatsApp and RCS',
-    'pilotage-des-couts': 'Cost control'
+    'pilotage-des-couts': 'Cost control',
+    'hubspot': 'HubSpot integration',
+    'salesforce': 'Salesforce'
   } : {
     'campagnes-et-scenarios': 'Campagnes et scénarios',
     'publicites-click-to-whatsapp': 'Publicités Click-to-WhatsApp',
     'chaines-whatsapp': 'Chaînes WhatsApp',
     'conversations-en-actions': 'Analyse de conversations',
     'whatsapp-et-rcs': 'WhatsApp et RCS',
-    'pilotage-des-couts': 'Pilotage des coûts'
+    'pilotage-des-couts': 'Pilotage des coûts',
+    'hubspot': 'Intégration HubSpot',
+    'salesforce': 'Salesforce'
   };
-  var demo = DEMOS[new URLSearchParams(location.search).get('demo')];
+  var cle = new URLSearchParams(location.search).get('demo');
+  var demo = DEMOS[cle];
   var message = form.querySelector('textarea[name="message"]');
-  if (demo && message && !message.value) message.value = EN ? 'Hello, I would like a demo of Messaging Me: ' + demo + '.' : 'Bonjour, je souhaite une démo de Messaging Me : ' + demo + '.';
+  // La démo Shopify dure 15 minutes et commence par la boutique (Julien, 2026-12-04) : le message le dit, et laisse
+  // l'adresse de la boutique à écrire.
+  if (cle === 'shopify' && message && !message.value) message.value = EN ? 'Hello, I would like a 15-minute Shopify demo of Messaging Me. My store: ' : 'Bonjour, je souhaite une démo Shopify de Messaging Me, de 15 minutes. Ma boutique : ';
+  else if (demo && message && !message.value) message.value = EN ? 'Hello, I would like a demo of Messaging Me: ' + demo + '.' : 'Bonjour, je souhaite une démo de Messaging Me : ' + demo + '.';
   // Venu du centre d'aide (« Une question sans réponse ? ») : le message cite l'adresse de la page. Seul un NOM de page
   // passe (lettres, chiffres, tirets), jamais un texte libre recopié de l'adresse, comme pour les démos.
   var aide = new URLSearchParams(location.search).get('aide');

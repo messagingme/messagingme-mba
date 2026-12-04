@@ -1,5 +1,12 @@
 # todo.md : backlog
 
+## 🟡 La démo Shopify en page de réservation de 15 minutes (décision de Julien, 2026-12-04)
+
+Le bouton « Démo de 15 min » de la page Boutiques Shopify mène au formulaire de contact pré-rempli (« démo Shopify de 15
+minutes, ma boutique : »). Julien a choisi une page de réservation de 15 minutes (Google Agenda ou Calendly) : dès qu'il
+en donne l'adresse, elle remplace `DEMO_SHOPIFY` dans `scripts/vitrine/boutique.ts`, puis `npm run vitrine:cas` et
+l'attente de `tests/vitrine-boutique.test.ts`.
+
 ## 🟡 Calendly en direct sur un webhook entrant reste sans secret (relevé le 2026-12-04, lot 2 du CSM)
 
 Calendly ne pose aucun en-tête à soi sur ses appels : il les signe (`Calendly-Webhook-Signature`,

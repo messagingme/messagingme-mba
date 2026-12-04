@@ -168,19 +168,19 @@ vers la carte. Son coût et son coût par lead sont ceux de la page Pilotage des
 mouvement réduit, seule la carte de l'analyse s'affiche. La ligne de retour mène, depuis la vitrine anglaise, à la
 version anglaise du site institutionnel.
 
-✅ **La vitrine a sa page Boutiques Shopify** (2026-10-24) : `app.messagingme.fr/solutions/shopify/`, jumelle
-`/en/solutions/shopify-stores/`, au menu « Solutions » après les secteurs. Pour les marchands : la relance de panier et
-les messages de commande sur WhatsApp, branchés en le demandant à Claude Code avec l'offre Free (0 € d'abonnement), ou
-depuis la console avec le Pro. Le scénario du panier abandonné en cinq temps, puis son film (depuis le 2026-10-28 : la
-boutique et le WhatsApp branchés en parlant à Claude Code, puis la relance, la question et la commande sur le téléphone ;
-en 9:16 au téléphone, et son affiche sert d'image de partage de la page), ce qui se branche, puis « Tout ce que
-Claude fait pour votre boutique » (2026-10-29) : trois besoins (répondre, vendre et faire revenir, piloter), chaque carte
-avec les outils MCP qui la font et l'étiquette de l'offre qui l'ouvre, calculée depuis le serveur MCP (« Offre Free »,
-« Offre Pro », « Offre Entreprise »), les cartes au-delà de la Free mises en avant, et sous les besoins « Ce que le Pro
-ajoute » et son bouton « Essayer Pro 14 jours ». Viennent ensuite tous les outils de Claude, un volet replié par
-famille, chacun avec sa phrase et son offre, et le lien de la doc MCP. Puis le tunnel du numéro WhatsApp, le même que
-sur la page « Démarrer » (voir ci-dessous), dont la demande à coller parle de la boutique. Suivent les quatre étapes
-depuis Claude Code, le prix et une FAQ.
+✅ **La vitrine a sa page Boutiques Shopify** (2026-10-24, refaite le 2026-12-04 pour vendre plutôt que décrire Claude
+Code) : `app.messagingme.fr/solutions/shopify/`, jumelle `/en/solutions/shopify-stores/`, au menu « Solutions » après
+les secteurs. D'abord « Augmentez vos ventes sur votre boutique Shopify », avec le téléphone de la relance et les
+boutons « Démarrer » et « Démo de 15 min ». Puis « Ce que nous faisons », huit cartes : le panier abandonné, la commande
+payée, la commande expédiée, l'agent IA qui connaît le catalogue, la bulle WhatsApp, les promotions (marquées « Offre
+Pro »), les clients abonnés, le chiffre d'affaires rapporté. Puis « Toutes vos intégrations Shopify, pilotées par MCP
+dans Claude Code » : quatre demandes telles qu'on les tape, le film (la boutique branchée en parlant à Claude Code, puis
+la relance, la question et la commande ; en 9:16 au téléphone, son affiche sert d'image de partage) et le lien de la doc
+MCP. Puis « Comment commencer ? » : deux solutions, Free et Pro, dont le contenu se déplie (« Ce qu'il y a dedans »),
+chacune avec son bouton « Démarrer », qui ouvre le tunnel du numéro de la page avec cette offre déjà choisie, et le
+bouton « Démo de 15 min » : le formulaire de contact, son message pré-rempli « démo Shopify de 15 minutes, ma
+boutique : ». Enfin le tunnel du numéro WhatsApp, le même que sur la page « Démarrer » (voir ci-dessous), dont la
+demande à coller parle de la boutique, et une FAQ.
 
 ✅ **La vitrine a sa page « Démarrer » et un tunnel du numéro commun** (2026-10-30, redessiné le 2026-11-16) :
 `app.messagingme.fr/demarrer/`, jumelle `/en/get-started/`, au bouton « Démarrer » de l'en-tête de chaque page. Titre :
