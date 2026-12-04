@@ -5,6 +5,21 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-04 : le secret du client part en en-tête Basic (l'essai réel sur Zoho)
+
+L'essai réel du mode « Client et secret (OAuth) » (1fba7f032) sur un compte Zoho CRM gratuit de Julien, la SANDBOX :
+refusé avec le bon secret (`invalid_client_secret`). Mesuré par des commandes que Julien a lancées, chacune n'affichant
+que le code d'erreur de Zoho, jamais le jeton : Zoho ne lit PAS le secret dans le corps de la demande ; il l'accepte
+dans l'adresse et en en-tête `Basic`. De faux identifiants ne pouvaient pas le montrer : le client_id, lui, est lu dans
+le corps, et un secret absent ou faux donne le même refus.
+
+- Le connecteur envoie désormais le client et son secret en `Basic` (RFC 6749, 2.3.1, que tout serveur doit accepter ;
+  Salesforce aussi), le corps ne portant que le type de demande et le scope. Le mot de passe (`oauth_password`) garde
+  son formulaire, que Keycloak lit.
+- L'essai bute encore sur l'organisation Zoho (`no_org` avec un secret accepté) : un réglage du compte de test.
+- Leçon : un essai avec de faux identifiants prouve le chemin, pas ce que le serveur lit ; le code d'erreur obtenu par
+  la personne avec le vrai secret, sans que le secret passe ailleurs que chez elle, a tranché en trois commandes.
+
 ## 2026-12-04 : un formulaire WhatsApp s'écrit en JSON
 
 Demande de Julien : des formulaires compliqués, avec des listes qui changent selon une réponse, écrits en JSON dans

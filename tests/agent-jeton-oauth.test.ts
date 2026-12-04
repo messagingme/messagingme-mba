@@ -150,22 +150,31 @@ describe('le jeton d’un connecteur par client et secret', () => {
     ...o,
   });
 
-  it('le demande par grant_type=client_credentials, le secret dans le corps, sans identifiant ni mot de passe', async () => {
+  it('🔴 le demande par grant_type=client_credentials, le client et son secret en en-tête Basic (Zoho ne lit pas le corps)', async () => {
     const t = transport([jeton('abc', 3600)]);
     const r = await creerFournisseurJetons({ transport: t }).entetes(client());
     expect(r).toEqual({ ok: true, entetes: { accept: 'application/json', authorization: 'Bearer abc' } });
     const a = t.appels[0]!;
     expect(a.methode).toBe('POST');
     expect(a.entetes['content-type']).toBe('application/x-www-form-urlencoded');
-    expect(Object.fromEntries(new URLSearchParams(String(a.corps ?? ''))))
-      .toEqual({ grant_type: 'client_credentials', client_id: '1000.ABC', client_secret: 'secret-du-client' });
+    expect(a.entetes.authorization).toBe(`Basic ${Buffer.from('1000.ABC:secret-du-client').toString('base64')}`);
+    // Le corps ne porte que le type de demande : ni le client, ni son secret, ni identifiant ni mot de passe.
+    expect(Object.fromEntries(new URLSearchParams(String(a.corps ?? '')))).toEqual({ grant_type: 'client_credentials' });
   });
 
-  it('🔴 l’adresse part telle que la personne l’a écrite (le soid de Zoho), et le secret n’y entre jamais', async () => {
+  it('🔴 l’adresse part telle que la personne l’a écrite (le soid de Zoho), et le secret n’y entre jamais, ni dans le corps', async () => {
     const t = transport([jeton('abc', 3600)]);
     await creerFournisseurJetons({ transport: t }).entetes(client());
     expect(t.appels[0]!.url).toBe('https://accounts.zoho.eu/oauth/v2/token?soid=ZohoCRM.600123');
     expect(t.appels[0]!.url).not.toContain('secret-du-client');
+    expect(String(t.appels[0]!.corps ?? '')).not.toContain('secret-du-client');
+  });
+
+  it('le mot de passe, lui, garde son formulaire, sans en-tête Basic (Keycloak le lit là)', async () => {
+    const t = transport([jeton('abc', 300)]);
+    await creerFournisseurJetons({ transport: t }).entetes(source());
+    expect(t.appels[0]!.entetes.authorization).toBeUndefined();
+    expect(new URLSearchParams(String(t.appels[0]!.corps ?? '')).get('password')).toBe('mot-de-passe');
   });
 
   it('envoie le scope quand il y en a un (Zoho en exige un)', async () => {

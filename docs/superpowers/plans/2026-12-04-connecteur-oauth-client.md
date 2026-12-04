@@ -20,6 +20,9 @@ Lu à la source le 2026-12-04 :
   envoie un corps JSON, le corps en formulaire (la norme, RFC 6749) n'y est pas dit : l'essai le tranchera.
 - Zoho : `POST {accounts}/oauth/v2/token`, `grant_type`, `client_id`, `client_secret`, `scope` exigé, `soid`
   (`ZohoCRM.<zsoid>`) ; jeton d'une heure ; la doc montre les paramètres dans l'adresse, le corps n'y est pas dit.
+  Mesuré à l'essai réel (2026-12-04) : Zoho ne lit PAS le secret dans le corps (`invalid_client_secret`), il l'accepte
+  dans l'adresse et en en-tête `Basic` ; il rend ses refus en 200 (`{"error":…}`). Le secret du client part donc en
+  `Basic`, la voie que la RFC 6749 (2.3.1) oblige tout serveur à accepter, et que Salesforce accepte aussi.
 
 ## Tâches
 

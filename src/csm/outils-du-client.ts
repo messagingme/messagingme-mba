@@ -672,8 +672,8 @@ export const OUTILS_DU_CLIENT: readonly OutilDuClient[] = [
       mode: 'oauth_client',
       acces: 'Un client « Personal », créé depuis https://www.sellsy.fr/developer/api-v2 (les clients « Private » et '
         + '« Public » exigent une redirection, que notre connecteur ne fait pas) ; l’adresse du jeton '
-        + 'https://login.sellsy.com/oauth2/access-tokens. Sa doc envoie un corps JSON, notre connecteur un formulaire, la '
-        + 'norme : à constater sur l’épreuve, sinon une passerelle qui répond.',
+        + 'https://login.sellsy.com/oauth2/access-tokens. Sa doc envoie le secret dans un corps JSON, notre connecteur en '
+        + 'en-tête Basic, la norme : à constater sur l’épreuve, sinon une passerelle qui répond.',
       recherche: 'POST /v2/contacts/search, filtres « mobile_number » ou « phone_number » (+33…) ; les particuliers, POST '
         + '/v2/individuals/search : filtres non vérifiés.',
       lecture: 'Opportunités, factures, commentaires (POST /v2/opportunities/search, POST /v2/invoices/search, GET '
@@ -1007,8 +1007,9 @@ export const OUTILS_DU_CLIENT: readonly OutilDuClient[] = [
       acces: 'Sur toutes les éditions, Free comprise : un « Self Client » de la console des développeurs de Zoho ; '
         + 'l’adresse du jeton du centre de données du compte, son soid dedans '
         + '(https://accounts.zoho.eu/oauth/v2/token?soid=ZohoCRM.<identifiant de l’organisation>), un scope exigé '
-        + '(ZohoCRM.modules.contacts.READ), et « Zoho-oauthtoken » comme mot devant le jeton. Sa doc passe les paramètres '
-        + 'dans l’adresse, notre connecteur le secret dans le corps : à constater sur l’épreuve. Jeton d’une heure.',
+        + '(ZohoCRM.modules.contacts.READ), et « Zoho-oauthtoken » comme mot devant le jeton. Notre connecteur envoie le '
+        + 'secret en en-tête Basic, que Zoho accepte (il ne le lit pas dans le corps : mesuré le 2026-12-04). Jeton d’une '
+        + 'heure.',
       recherche: 'GET /crm/v8/Contacts/search?phone=<numéro>, sur tous les champs téléphone, ou criteria=(Mobile:equals:…) '
         + '; la forme exacte : non vérifié.',
       lecture: 'Les listes liées d’une fiche : GET /crm/v8/Contacts/{id}/{liste liée}?fields=… ; leurs noms (affaires, '

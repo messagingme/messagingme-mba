@@ -17,8 +17,11 @@ import { transportConnecteurHttp, type TransportConnecteurHttp } from './transpo
  * 🔴 Le jeton et le secret (mot de passe ou secret du client) ne sortent jamais d'ici : ni journal, ni erreur, ni base.
  * Une erreur ne dit que sa catégorie (`auth`, `indispo`, `interne`, `illisible`), que l'appelant traduit en message sûr.
  * 🔴 La demande passe par le transport des connecteurs : adresse publique vérifiée à la résolution ET à la connexion,
- * redirection refusée, lecture bornée. Le secret ne part donc jamais vers l'intérieur du réseau. Il part dans le CORPS
- * (RFC 6749, 4.3.2 et 4.4.2), jamais dans l'adresse : celle-ci ne porte que ce que la personne y a écrit (le `soid` de Zoho).
+ * redirection refusée, lecture bornée. Le secret ne part donc jamais vers l'intérieur du réseau, et jamais dans l'adresse :
+ * celle-ci ne porte que ce que la personne y a écrit (le `soid` de Zoho). Le mot de passe part dans le corps (RFC 6749,
+ * 4.3.2). Le secret du client part en en-tête `Basic` (RFC 6749, 2.3.1 : tout serveur DOIT l'accepter), jamais dans le
+ * corps : Zoho ne l'y lit pas (mesuré le 2026-12-04 à l'essai réel, `invalid_client_secret` dans le corps, accepté en
+ * Basic), et Salesforce accepte les deux.
  *
  * Le cache est par copie de l'API (pas en base) : au pire, chaque copie demande son propre jeton. Il est rangé par
  * source et invalidé par l'EMPREINTE de la configuration (mode, adresse, client, identifiant, scope, secret) : un secret
@@ -67,16 +70,21 @@ function empreinte(source: SourceAppel): string {
 }
 
 /**
- * Le formulaire de la demande, selon le mode. Le client et son secret ne portent ni identifiant ni mot de passe, et le
- * mot de passe ne porte pas de secret de client : chaque mode n'envoie que ce que sa norme prévoit.
+ * La demande du jeton, selon le mode : son formulaire et ses en-têtes. Le mot de passe part dans le formulaire avec
+ * l'identifiant et le client_id ; le client et son secret partent en en-tête `Basic` (client_id:secret, en base64), le
+ * formulaire ne portant que le type de demande et le scope. Chaque mode n'envoie que ce que sa norme prévoit.
  */
-function formulaireDeLaDemande(source: SourceAppel): URLSearchParams {
+function demandeDuJeton(source: SourceAppel): { corps: string; entetes: Record<string, string> } {
   const o = source.oauth!;
+  const entetes: Record<string, string> = { accept: 'application/json', 'content-type': 'application/x-www-form-urlencoded' };
   const formulaire = source.authKind === 'oauth_client'
-    ? new URLSearchParams({ grant_type: 'client_credentials', client_id: o.clientId, client_secret: source.authSecret ?? '' })
+    ? new URLSearchParams({ grant_type: 'client_credentials' })
     : new URLSearchParams({ grant_type: 'password', client_id: o.clientId, username: o.username, password: source.authSecret ?? '' });
   if (o.scope !== '') formulaire.set('scope', o.scope);
-  return formulaire;
+  if (source.authKind === 'oauth_client') {
+    entetes.authorization = `Basic ${Buffer.from(`${o.clientId}:${source.authSecret ?? ''}`, 'utf8').toString('base64')}`;
+  }
+  return { corps: formulaire.toString(), entetes };
 }
 
 export function creerFournisseurJetons(deps: DepsJetons = {}): FournisseurJetons {
@@ -87,11 +95,12 @@ export function creerFournisseurJetons(deps: DepsJetons = {}): FournisseurJetons
   const enVol = new Map<string, { empreinte: string; promesse: Promise<{ ok: true; jeton: string } | { ok: false; erreur: RefusJeton }> }>();
 
   async function demander(source: SourceAppel, cle: string): Promise<{ ok: true; jeton: string } | { ok: false; erreur: RefusJeton }> {
+    const demande = demandeDuJeton(source);
     const r = await transport.executer({
       url: source.oauth!.tokenUrl,
       methode: 'POST',
-      entetes: { accept: 'application/json', 'content-type': 'application/x-www-form-urlencoded' },
-      corps: formulaireDeLaDemande(source).toString(),
+      entetes: demande.entetes,
+      corps: demande.corps,
       signal: AbortSignal.timeout(DELAI_JETON_MS),
       lecture: { nature: 'texte', maxOctets: MAX_OCTETS_JETON },
     });

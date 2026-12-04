@@ -759,8 +759,9 @@ par un identifiant et un mot de passe (`oauth_password`, `grant_type=password`) 
 (`oauth_client`, `grant_type=client_credentials` : Salesforce, Zoho CRM, Sellsy ; `estOAuth` les nomme ensemble).
 `agent_tool_sources.auth_oauth` garde ce qui n'est pas secret (adresse du jeton, `client_id`, identifiant vide pour un
 client, scope, et le mot devant le jeton quand ce n'est pas `Bearer` : Zoho), le mot de passe ou le secret du client
-reste dans `auth_secret_enc` et part dans le CORPS de la demande, jamais dans l'adresse, qui part telle quelle (le
-`soid` de Zoho y voyage). Changer de mode quand le secret change de rôle (clé, mot de passe, secret de client) le fait
+reste dans `auth_secret_enc`. Le mot de passe part dans le CORPS de la demande ; le secret du client en en-tête
+`Basic` (RFC 6749, 2.3.1), jamais dans le corps, que Zoho ne lit pas (mesuré à l'essai réel du 2026-12-04) ; ni l'un ni
+l'autre jamais dans l'adresse, qui part telle quelle (le `soid` de Zoho y voyage). Changer de mode quand le secret change de rôle (clé, mot de passe, secret de client) le fait
 ressaisir (`secret_a_ressaisir`). `jetonsOAuth.entetes(source)` est le point de passage UNIQUE des en-têtes
 d'authentification pour le résolveur, l'épreuve et l'essai (tout mode ; les autres délèguent à `enTetesAuthSource`).
 Le jeton se demande par le transport des connecteurs (adresse publique vérifiée, pas de redirection, lecture bornée),
