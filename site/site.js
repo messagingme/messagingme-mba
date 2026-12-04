@@ -244,6 +244,7 @@
     'pilotage-des-couts': 'Cost control',
     'hubspot': 'HubSpot integration',
     'salesforce': 'Salesforce',
+    'dynamics': 'Dynamics 365',
     'klaviyo': 'Klaviyo'
   } : {
     'campagnes-et-scenarios': 'Campagnes et scénarios',
@@ -254,6 +255,7 @@
     'pilotage-des-couts': 'Pilotage des coûts',
     'hubspot': 'Intégration HubSpot',
     'salesforce': 'Salesforce',
+    'dynamics': 'Dynamics 365',
     'klaviyo': 'Klaviyo'
   };
   var cle = new URLSearchParams(location.search).get('demo');

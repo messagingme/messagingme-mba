@@ -43,6 +43,7 @@ export const JUMELLES: Readonly<Record<string, string>> = {
   '/solutions/shopify/': '/en/solutions/shopify-stores/',
   '/solutions/deep-hubspot-integration/': '/en/solutions/deep-hubspot-integration/',
   '/solutions/salesforce/': '/en/solutions/salesforce/',
+  '/solutions/dynamics-365/': '/en/solutions/dynamics-365/',
   '/solutions/klaviyo/': '/en/solutions/klaviyo/',
   '/cas-d-usage/rappels-rendez-vous/': '/en/use-cases/appointment-reminders/',
   '/cas-d-usage/notifications-de-commande/': '/en/use-cases/order-notifications/',
@@ -82,7 +83,7 @@ export const JUMELLES: Readonly<Record<string, string>> = {
  */
 const ECRITES_A_LA_MAIN = new Set(['/developpeurs/', '/developpeurs/compte-meta-business/']);
 /** Les pages de Solutions écrites à la main en français seulement, que l'outil traduit : les pages CRM de `hubspot-textes.ts`. */
-const SOLUTIONS_A_TRADUIRE = new Set(['/solutions/deep-hubspot-integration/', '/solutions/salesforce/', '/solutions/klaviyo/']);
+const SOLUTIONS_A_TRADUIRE = new Set(['/solutions/deep-hubspot-integration/', '/solutions/salesforce/', '/solutions/dynamics-365/', '/solutions/klaviyo/']);
 /**
  * Les pages de cas et leur carrefour ont leurs deux langues dans `scripts/vitrine/cas-textes.ts`, la page « Démarrer »
  * dans `tunnel-textes.ts` (npm run vitrine:cas) ;
