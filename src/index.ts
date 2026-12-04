@@ -271,6 +271,7 @@ import { FILE_KLAVIYO, cablerSynchroKlaviyo } from './klaviyo/synchro';
 import { PgKlaviyoStore } from './klaviyo/klaviyo.pg';
 import { PgCalendlyStore } from './calendly/store.pg';
 import { fetchCalendly } from './calendly/api';
+import { calendlyBranchable } from './calendly/branchement';
 import { traiterInvite, type DepsTraitementCalendly } from './calendly/traitement';
 import { creerMarqueurCalendly, marquerCorpsDeMessage } from './calendly/marque';
 import { resolutionPublique } from './lib/adresse-privee';
@@ -4560,6 +4561,8 @@ async function main(): Promise<void> {
         shopify: gestionShopify,
         // L'intégration Klaviyo (lot B2) : le MÊME câblage que la carte de la console.
         klaviyo: depsKlaviyo,
+        // L'intégration Calendly (tâche 9) : la MÊME lecture que la carte, le magasin ENTIER (ses méthodes lisent `this`).
+        calendly: { magasin: calendlyStore, disponible: calendlyBranchable(chiffrementPret, config.PUBLIC_API_URL) },
         // Les achats Shopify d'une fiche (B10, livraison 7f-2) : la MÊME lecture que l'onglet Shopify de la fiche.
         achatsShopify: (tenant, contactId) => ventesStore.achatsDuContact(tenant, contactId),
         // Le statut d'un message (lot 13) : la MÊME lecture que `GET /v1/messages/{id}`.

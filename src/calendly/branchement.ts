@@ -43,6 +43,12 @@ export const RATTRAPAGE_BRANCHEMENT_JOURS = 30;
 export const RATTRAPAGE_MAX_JOURS = 365;
 const JOUR_MS = 86_400_000;
 
+/** L'instance sait-elle brancher un compte ? Le chiffrement du jeton, et l'adresse publique de l'API d'où se dérive le
+ * webhook. Le MÊME calcul pour la carte et pour Claude (`get_calendly_state`). */
+export function calendlyBranchable(chiffrementPret: boolean, baseApi: string): boolean {
+  return chiffrementPret && baseApi.trim() !== '';
+}
+
 export function adresseWebhookCalendly(baseApi: string, compteId: string): string {
   return `${baseApi.trim().replace(/\/+$/, '')}/calendly/webhooks/${compteId}`;
 }

@@ -186,6 +186,10 @@ agenda (`src/csm/besoins/agenda.ts`), qui mènent désormais à l'intégration (
 les trois déclencheurs dans `create_automation` (tâche 6) et un état de l'intégration, avec ce que les gardes du
 catalogue MCP exigent d'un outil neuf.
 
+Fait le 2026-12-04 : `get_calendly_state` (`src/mcp/outils-calendly.ts`, l'état de la carte et les clés des champs ;
+« relire l'historique » reste dans la carte), le niveau « Suivi » qui mène à l'intégration, les tarifs et le plugin
+(0.3.108). Restent la page Intégrations de la vitrine et les captures de la fiche, qui attendent le logo.
+
 ## Jaunes de la relecture du serveur (2026-12-04), à faire avec le lot de la console
 
 Relecture indépendante unique du serveur (tâches 1 à 7) : 0 rouge, 15 jaunes. Règle du dépôt : ils partent avec le

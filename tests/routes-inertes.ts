@@ -1489,6 +1489,8 @@ export const klaviyoInerte: DepsSynchroKlaviyo = {
 /** Le connecteur Shopify (2026-10-21) : aucune boutique, et rien ne s'écrit. */
 /** L'intégration Klaviyo de l'assistant (lot B2) : rien de branché. */
 export const mcpKlaviyoInerte: Pick<DepsMcp, 'klaviyo'> = { klaviyo: klaviyoInerte };
+/** L'intégration Calendly de l'assistant (tâche 9 du plan Calendly) : aucun compte branché, l'instance sait brancher. */
+export const mcpCalendlyInerte: Pick<DepsMcp, 'calendly'> = { calendly: { magasin: { branchementsDeLEspace: async () => [] }, disponible: true } };
 
 export const mcpShopifyInerte: Pick<DepsMcp, 'shopify' | 'achatsShopify'> = {
   shopify: {

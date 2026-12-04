@@ -3441,7 +3441,8 @@ scénario, comment importer des contacts.
 - ✅ **Trois déclencheurs d'automation** : « un rendez-vous Calendly est pris », « … est déplacé », « … est annulé ». Ils
   s'offrent dès qu'un compte est branché, et se refusent sinon. Le scénario part fenêtre fermée : il commence par un
   modèle. Les rappels se posent avec le déclencheur « délai avant une date » sur la date du RDV. Depuis Claude : les trois
-  types de `create_automation`.
+  types de `create_automation`, et l'état de l'intégration (`get_calendly_state` : les comptes branchés et les clés des
+  champs que les RDV remplissent ; brancher et débrancher restent dans la console).
 - ✅ **Relire l'historique et surveiller** : « Relire l'historique » relit un compte sur 30 jours à un an. Toutes les 15
   minutes, la surveillance recrée un abonnement que Calendly a coupé et relit ce qui a manqué ; un jeton révoqué se dit sur
   la carte et au journal des erreurs.

@@ -4,7 +4,7 @@ import { gardeEtendue, type Guard, type PreHandler } from '../auth/middleware';
 import { makeJournal, type AuditSink } from '../audit/journal';
 import { espaceVerifie } from './scope';
 import {
-  brancherCalendly, debrancherCalendly, demanderRattrapageCalendly, type DepsBranchementCalendly, type IssueCalendly,
+  brancherCalendly, calendlyBranchable, debrancherCalendly, demanderRattrapageCalendly, type DepsBranchementCalendly, type IssueCalendly,
 } from '../calendly/branchement';
 
 /**
@@ -35,7 +35,7 @@ export function registerIntegrationCalendly(
   // Brancher et relire appellent Calendly plusieurs fois : sous le plafond des routes coûteuses, comme Klaviyo.
   const optsLourds = gardeEtendue(garde, limiteCouteuse);
   const journal = makeJournal(deps.audit);
-  const disponible = deps.chiffrementPret && deps.branchement.baseApi.trim() !== '';
+  const disponible = calendlyBranchable(deps.chiffrementPret, deps.branchement.baseApi);
   const repondre = <T>(reply: { code(n: number): { send(b: unknown): unknown } }, r: IssueCalendly<T>) =>
     (r.ok ? reply.code(200).send({ disponible, comptes: r.valeur }) : reply.code(r.statut).send({ error: r.message }));
   const compteDe = (params: unknown): string | null => {

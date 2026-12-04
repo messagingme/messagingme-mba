@@ -141,7 +141,8 @@ export const AGENDA: Besoin = {
     },
     {
       titre: 'Suivi',
-      solution: 'Votre agenda prévient Messaging Me de chaque réservation et de chaque annulation : le contact '
+      solution: 'Votre agenda prévient Messaging Me de chaque réservation et de chaque annulation (Calendly par notre '
+        + 'intégration, sans webhook à poser ; un autre agenda par son webhook) : le contact '
         + 'reçoit sur WhatsApp une confirmation qui dit le jour et l’heure (« lundi 7 décembre à 14 h »), puis un '
         + 'rappel la veille, à durée de validité courte pour ne jamais '
         + 'arriver après le rendez-vous, dont le bouton « Je dois annuler » passe la conversation à votre équipe. Il '
@@ -151,13 +152,15 @@ export const AGENDA: Besoin = {
         { quoi: MODELES_QUI_PARTENT, verifiePar: 'get_setup_state' },
       ],
       outils: [
-        'list_fields', 'create_field', 'list_templates', 'create_template', 'create_incoming_webhook',
+        'get_calendly_state', 'list_fields', 'create_field', 'list_templates', 'create_template', 'create_incoming_webhook',
         'get_incoming_webhook', 'update_incoming_webhook', 'create_scenario', 'simulate_scenario',
         'get_template_status', 'list_automations', 'create_automation', 'propose_go_live', 'update_incoming_webhook',
         'update_automation',
       ],
       gestesDeLaPersonne: [
-        'Brancher l’adresse donnée par le CSM sur votre agenda, de la façon qu’il vous indique pour votre outil (un '
+        'Avec Calendly : coller un jeton personnel dans Tools > Intégrations > Calendly (il ne passe jamais par le CSM), '
+          + 'et envoyer votre lien de réservation dans un bouton de Messaging Me.',
+        'Avec un autre agenda : brancher l’adresse donnée par le CSM sur votre agenda, de la façon qu’il vous indique pour votre outil (un '
           + 'écran, une commande ou une passerelle comme Make), pour les réservations et les annulations, et y faire '
           + 'demander le numéro de portable.',
         'Faire une réservation d’essai avec votre propre portable, pour que le CSM lise ce que l’agenda envoie.',
@@ -172,8 +175,9 @@ export const AGENDA: Besoin = {
         outils: ['simulate_scenario', 'get_incoming_webhook', 'get_contact_journey', 'list_delivery_errors'],
       },
       limites: [
-        'Votre agenda doit prévenir une adresse (un webhook) à chaque réservation, avec le numéro du contact : tous '
-          + 'ne le font pas.',
+        'Hors Calendly, votre agenda doit prévenir une adresse (un webhook) à chaque réservation, avec le numéro du '
+          + 'contact : tous ne le font pas.',
+        'Avec Calendly, seul un rendez-vous pris par le lien d’un bouton de Messaging Me se rattache au contact.',
         'Une réservation prise moins d’un jour avant n’a pas de rappel : une échéance déjà passée n’envoie rien.',
         'Tant qu’un membre de votre équipe tient la conversation, ni la confirmation ni le rappel ne partent.',
         'Une annulation n’efface le rappel que si l’agenda la signale ; un report, souvent une annulation et une '
@@ -184,7 +188,9 @@ export const AGENDA: Besoin = {
       // de l'agenda (get_incoming_webhook). Le rappel est un second scénario, lancé par l'automation « 1 jour avant
       // date_rdv » : le modèle rappel_rdv (Service, validité de 12 heures au plus), dont la variable lit
       // date_rdv_lisible et dont le bouton « Je dois annuler » mène à l'équipe. Ni l'un ni l'autre ne se disent
-      // ailleurs : le type n'a pas de note de construction.
+      // ailleurs : le type n'a pas de note de construction. Avec Calendly, ni webhook ni cette recette : les automations
+      // calendly_rdv_pris, calendly_rdv_deplace et calendly_rdv_annule lancent les scénarios, le rappel est un avant_date
+      // sur calendly_date_rdv, et la date en clair est déjà sur la fiche (get_calendly_state, contact_fields).
       recette: {
         nom: 'Réservation reçue',
         entree: {

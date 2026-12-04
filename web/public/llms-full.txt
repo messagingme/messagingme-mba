@@ -5678,6 +5678,12 @@ Les outils marqués « connexion OAuth requise » agissent au nom d’une person
 | sync_klaviyo_segments | mcp:write connexion OAuth requise | Choisir les segments Klaviyo suivis et les lire : leurs profils au mobile utilisable deviennent des contacts, ciblables en campagne. |
 | disconnect_klaviyo | mcp:write connexion OAuth requise | Débrancher Klaviyo : la clé, les segments suivis et leurs membres partent, les contacts créés restent. |
 
+### Calendly
+
+| Outil | Droit | Ce qu’il fait |
+| --- | --- | --- |
+| get_calendly_state | mcp:read connexion OAuth requise | L’état de Calendly : les comptes branchés, leur abonnement, un jeton refusé, les rendez-vous reçus et ignorés, et les champs que les rendez-vous remplissent. |
+
 ### Webhooks
 
 | Outil | Droit | Ce qu’il fait |

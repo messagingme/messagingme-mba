@@ -154,11 +154,11 @@ export const ADRESSES: Readonly<Record<string, Decision>> = {
   'DELETE /integrations/klaviyo': outil('disconnect_klaviyo'),
   'PUT /integrations/klaviyo/segments': outil('sync_klaviyo_segments'),
   'POST /integrations/klaviyo/synchroniser': outil('sync_klaviyo_segments'),
-  // Calendly (plan docs/superpowers/plans/2026-12-04-integration-calendly.md) : son état et son historique arrivent à Claude
-  // avec la tâche 9 ; le jeton, lui, ne passe jamais par une conversation.
-  'GET /integrations/calendly': exclue('l’état de Calendly : son outil de Claude arrive à la tâche 9 du plan Calendly'),
+  // Calendly (plan docs/superpowers/plans/2026-12-04-integration-calendly.md) : son état arrive à Claude avec la tâche 9 ;
+  // le jeton, lui, ne passe jamais par une conversation.
+  'GET /integrations/calendly': outil('get_calendly_state'),
   'POST /integrations/calendly': humain('le jeton Calendly se colle dans la console : un secret ne passe jamais par une conversation'),
-  'POST /integrations/calendly/:compteId/rattrapage': exclue('relire l’historique Calendly : son outil de Claude arrive à la tâche 9 du plan Calendly'),
+  'POST /integrations/calendly/:compteId/rattrapage': exclue('relire l’historique d’un compte Calendly : un geste rare de la carte, le branchement relit déjà trente jours'),
   'DELETE /integrations/calendly/:compteId': humain('débrancher Calendly coupe la remontée des rendez-vous : un geste de l’admin, dans la console'),
 
   // L'abonnement du numéro fourni (abonnementNumero)

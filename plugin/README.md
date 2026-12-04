@@ -191,6 +191,7 @@ The tools of the MCP server, by family:
 - **Chat bubble**: `list_widgets`, `create_widget`, `update_widget`, `delete_widget`
 - **Shopify store**: `connect_shopify`, `set_shopify_message`, `get_shopify_state`, `preview_shopify_customers`, `import_shopify_customers`, `preview_shopify_order_history`, `import_shopify_order_history`, `get_shopify_order_history`, `sync_shopify_customer_tags`, `disconnect_shopify`, `resume_shopify_store`, `withdraw_shopify_consent`, `get_shopify_purchases`
 - **Klaviyo**: `get_klaviyo_state`, `connect_klaviyo`, `sync_klaviyo_segments`, `disconnect_klaviyo`
+- **Calendly**: `get_calendly_state`
 - **Webhooks**: `create_webhook_endpoint`, `list_webhook_endpoints`, `update_webhook_endpoint`, `delete_webhook_endpoint`, `send_test_event`, `get_webhook_deliveries`, `replay_webhook_delivery`, `replay_failed_deliveries`, `list_incoming_webhooks`, `get_incoming_webhook`, `create_incoming_webhook`, `update_incoming_webhook`, `delete_incoming_webhook`, `set_incoming_webhook_secret`, `erase_incoming_webhook_payload`
 - **Email**: `list_email_accounts`, `update_email_account`, `delete_email_account`, `test_email_account`, `list_email_templates`, `create_email_template`, `update_email_template`, `delete_email_template`
 - **WhatsApp forms**: `list_whatsapp_forms`, `get_whatsapp_form`, `create_whatsapp_form`, `update_whatsapp_form`, `duplicate_whatsapp_form`, `refresh_whatsapp_forms`, `publish_whatsapp_form`, `delete_whatsapp_form`

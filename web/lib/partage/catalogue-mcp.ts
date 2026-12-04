@@ -377,6 +377,11 @@ export const CATALOGUE_MCP = {
   connect_klaviyo: { scope: 'mcp:write', exigePersonne: true },
   disconnect_klaviyo: { scope: 'mcp:write', exigePersonne: true },
   sync_klaviyo_segments: { scope: 'mcp:write', exigePersonne: true },
+  /**
+   * L'intégration Calendly (tâche 9 du plan Calendly) : son état seul, au nom d'une personne comme la carte, réservée aux
+   * admins. Brancher et débrancher restent dans la console : un jeton ne passe jamais par une conversation.
+   */
+  get_calendly_state: { scope: 'mcp:read', exigePersonne: true },
 } as const satisfies Record<string, { scope: ScopeMcp; exigePersonne?: true }>;
 
 export type NomOutilMcp = keyof typeof CATALOGUE_MCP;

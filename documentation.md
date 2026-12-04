@@ -4303,6 +4303,10 @@ Les rendez-vous pris sur Calendly remontent sur la fiche du contact et déclench
 - **les déclencheurs** : `calendly_rdv_pris`, `calendly_rdv_deplace`, `calendly_rdv_annule`, au plus un par changement
   de fiche ; « déplacé » seulement pour un vrai report. Fenêtre fermée au départ. Refusés à la création tant qu'aucun
   compte n'est branché (`calendlyBranche`).
+- **Claude** (`src/mcp/outils-calendly.ts`) : `get_calendly_state`, la vue de la carte (jamais un jeton) et les clés des
+  champs `calendly_*` que les RDV remplissent. Ni branchement ni débranchement par un outil (`tests/parite/adresses.ts`) :
+  un jeton ne passe jamais par une conversation. « L'instance sait brancher » est UN calcul, `calendlyBranchable`, pour
+  la carte et pour l'outil.
 - **la surveillance** (minuterie `calendly-surveillance`, 15 min, rôle `principal`, une copie à la fois) : un compte
   sans branchement est supprimé ; un abonnement `disabled` ou disparu est supprimé puis recréé (clé neuve), sauf si le
   jeton relu ne couvre plus la même cible ou que `PUBLIC_API_URL` est vide ; un échec passe le compte `desactive`,

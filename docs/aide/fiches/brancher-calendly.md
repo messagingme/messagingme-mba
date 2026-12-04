@@ -2,7 +2,7 @@
 description: Les rendez-vous pris sur Calendly remontent sur la fiche du contact et déclenchent vos automations : un jeton personnel, puis votre lien dans un bouton.
 ecran: integrations
 source_section: Calendly : les rendez-vous remontent sur la fiche (Tools > Intégrations > Calendly)
-source_empreinte: f65dcb
+source_empreinte: dd188d
 publique: oui
 rubrique: parler-aux-clients
 rang: 24

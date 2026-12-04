@@ -5677,6 +5677,12 @@ Tools marked "OAuth connection required" act on behalf of a person: an API key d
 | sync_klaviyo_segments | mcp:write OAuth connection required | Choose the followed Klaviyo segments and read them: their profiles with a usable mobile become contacts, targetable in campaigns. |
 | disconnect_klaviyo | mcp:write OAuth connection required | Disconnect Klaviyo: the key, the followed segments and their members go, the contacts created stay. |
 
+### Calendly
+
+| Tool | Scope | What it does |
+| --- | --- | --- |
+| get_calendly_state | mcp:read OAuth connection required | The Calendly state: the connected accounts, their subscription, a refused token, the bookings received and ignored, and the fields the bookings fill. |
+
 ### Webhooks
 
 | Tool | Scope | What it does |
