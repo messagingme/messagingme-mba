@@ -4740,12 +4740,16 @@ boîte par sous-menu.
 
 ## Exploitation `/ops` (interne, hors console client)
 
-- ✅ **Six onglets, Santé d'abord** (refonte, du 2026-10-27 au 2026-10-30). **Santé** s'ouvre en premier et se lit au
+- ✅ **Sept onglets, Santé d'abord** (refonte, du 2026-10-27 au 2026-10-30). **Santé** s'ouvre en premier et se lit au
   téléphone : une pastille par brique (API, workers et leur mémoire, machine des workers, base et son processeur,
   messages entrants, accusés de Meta, porte HubSpot), une jauge de marge, les derniers signaux de Meta et les incidents
   des 24 heures, dont les alertes Telegram envoyées. **Capacité** : trente jours de courbes (copies de l'API, retard des
   files, mesures Scaleway de la base et de la machine des workers, mémoire des workers), leurs seuils en pointillés, et
-  le coût Scaleway du mois avec sa projection. **Clients** : la table des espaces et ses fenêtres. **Crédits** : ce
+  le coût Scaleway du mois avec sa projection. **Clients** : la table des espaces et ses fenêtres. **Activation** (lot 0
+  du CSM virtuel, 2026-12-04) : jusqu'où vont les espaces créés dans les 30, 90 ou 365 derniers jours (numéro relié,
+  agent IA actif, scénario publié, automation allumée, bulle posée, modèle envoyé, conversation entrante), chacun avec
+  ses étapes en J+n depuis l'inscription, l'état de son essai Pro, et le taux de passage de l'essai au payant ; nos
+  propres espaces (une adresse @messagingme.fr) sont masqués par défaut. **Crédits** : ce
   qu'il faut facturer à chaque Entreprise, le mois en cours et le précédent, et la somme de leurs plafonds IA face au
   budget d'équipe de Vercel. **Réglages** : les seuils, la grille de prix, les numéros fournis, les adresses
   d'exploitation. **Dupliquer** : la copie d'un scénario dans un autre espace (ci-dessous).

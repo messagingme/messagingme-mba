@@ -397,6 +397,8 @@ const FAUSSES_AUTORITES: Readonly<Record<string, unknown>> = {
   } satisfies IncidentsDecisionRouteDeps,
   // La réserve de numéros fournis : même session d'exploitation que `/ops`, vérifiée avant toute dépendance.
   opsNumeros: inconnu('opsNumeros'),
+  // L'activation des espaces (lot 0 du CSM virtuel) : même session d'exploitation, vérifiée avant toute dépendance.
+  opsActivation: inconnu('opsActivation'),
   // Les e-mails du produit dans /ops (lot 7) : même session d'exploitation, vérifiée avant toute dépendance.
   opsEmails: inconnu('opsEmails'),
   // Le lien de désinscription (lot 7) : la vérification du jeton est la dépendance que la sonde 11 atteint ; elle ne

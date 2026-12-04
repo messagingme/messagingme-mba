@@ -1,0 +1,92 @@
+import { test, expect } from './aide/test';
+
+/**
+ * L'ONGLET « ACTIVATION » DE `/ops` (lot 0 du CSM virtuel ; route `GET /ops/activation`, tenue côté serveur par
+ * `tests/ops-activation.test.ts` et `tests/integration/ops-activation.integration.test.ts`).
+ *
+ * Ce que ces tests protègent à l'écran : l'entonnoir et le taux de passage au payant calculés sur les espaces AFFICHÉS
+ * (masquer les nôtres les retire des deux), la ligne d'un espace avec ses étapes en J+n, la fenêtre demandée à la
+ * route, et une API plus ancienne qui dit « pas encore disponible » au lieu d'une erreur brute.
+ */
+const SESSION_OPS = { token: 'session-ops-e2e', email: 'exploitant@e2e.test' };
+const GENERE = '2026-12-04T12:00:00.000Z';
+const VIDE = { numero: null, agent: null, scenario: null, automation: null, bulle: null, modele: null, conversation: null };
+const CLIENT = {
+  id: 't-boulangerie', code: 'BOUL', nom: 'Boulangerie Martin', creeLe: '2026-11-20T09:00:00.000Z', offre: 'pro',
+  notre: false, numeroStatut: 'CONNECTED',
+  essai: { etat: 'en_cours', finLe: '2026-12-08T09:00:00.000Z' },
+  etapes: { ...VIDE, numero: '2026-11-21T10:00:00.000Z', modele: '2026-11-25T10:00:00.000Z' },
+};
+const PERDU = {
+  id: 't-garage', code: 'GARA', nom: 'Garage Durand', creeLe: '2026-10-20T09:00:00.000Z', offre: 'base',
+  notre: false, numeroStatut: null,
+  essai: { etat: 'perdu', finLe: '2026-11-03T09:00:00.000Z' }, etapes: VIDE,
+};
+const NOTRE = {
+  id: 't-sandbox', code: 'SAND', nom: 'SANDBOX', creeLe: '2026-11-01T09:00:00.000Z', offre: 'pro',
+  notre: true, numeroStatut: 'CONNECTED',
+  essai: { etat: 'converti', finLe: '2026-11-15T09:00:00.000Z' },
+  etapes: { ...VIDE, numero: '2026-11-01T10:00:00.000Z', agent: '2026-11-02T10:00:00.000Z' },
+};
+const vue = (jours: number) => ({ jours, genereLe: GENERE, tronquee: false, espaces: [CLIENT, PERDU, NOTRE] });
+
+async function ouvrir(page: import('@playwright/test').Page, o: { status?: number; body?: unknown } = {}) {
+  const fenetres: string[] = [];
+  await page.addInitScript((s) => window.localStorage.setItem('mba.sessionOps', JSON.stringify(s)), SESSION_OPS);
+  await page.route('**/api/backend/**', async (route) => {
+    const url = new URL(route.request().url());
+    const json = (b: unknown, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(b) });
+    if (url.pathname.endsWith('/ops/activation')) {
+      const jours = url.searchParams.get('jours') ?? '';
+      fenetres.push(jours);
+      return json(o.body ?? vue(Number(jours)), o.status ?? 200);
+    }
+    return json({});
+  });
+  await page.goto('/ops?tab=activation');
+  return fenetres;
+}
+
+test.describe('Ops : l’onglet Activation', () => {
+  test('🔴 l’entonnoir et le taux se calculent sans nos espaces, puis avec quand on les montre', async ({ page }) => {
+    await ouvrir(page);
+    await expect(page.getByTestId('mba-tab-activation')).toHaveAttribute('aria-selected', 'true');
+    // Nos espaces masqués par défaut : deux espaces, un numéro relié, un essai converti exclu, donc un perdu sur un tranché.
+    await expect(page.getByTestId('ops-activation-etape-inscription')).toContainText('2');
+    await expect(page.getByTestId('ops-activation-etape-numero')).toContainText(/1\s·\s50\s?%/);
+    await expect(page.getByTestId('ops-activation-taux')).toHaveText(/0\s?%/);
+    await expect(page.getByTestId('ops-activation-ligne-t-sandbox')).toHaveCount(0);
+
+    await page.getByTestId('ops-activation-masquer').uncheck();
+    await expect(page.getByTestId('ops-activation-etape-inscription')).toContainText('3');
+    await expect(page.getByTestId('ops-activation-taux')).toHaveText(/50\s?%/);
+    await expect(page.getByTestId('ops-activation-ligne-t-sandbox')).toBeVisible();
+  });
+
+  test('🔴 la ligne d’un espace : son essai, et chaque étape en J+n depuis l’inscription', async ({ page }) => {
+    await ouvrir(page);
+    const l = page.getByTestId('ops-activation-ligne-t-boulangerie');
+    await expect(l).toContainText('Boulangerie Martin');
+    await expect(l.getByTestId('ops-activation-etat-essai')).toContainText('En cours');
+    await expect(l.getByTestId('ops-activation-numero')).toHaveText('J+1');
+    await expect(l.getByTestId('ops-activation-modele')).toHaveText('J+5');
+    await expect(l.getByTestId('ops-activation-agent')).toHaveText('·');
+  });
+
+  test('la fenêtre demandée part à la route : 90 jours à l’ouverture, puis celle choisie', async ({ page }) => {
+    const fenetres = await ouvrir(page);
+    await expect(page.getByTestId('ops-activation-table')).toBeVisible();
+    await page.getByTestId('ops-activation-jours').selectOption('365');
+    await expect.poll(() => fenetres).toEqual(['90', '365']);
+  });
+
+  test('une lecture en échec (503) : l’écran le dit, sans planter', async ({ page }) => {
+    await ouvrir(page, { status: 503, body: { error: 'activation illisible pour le moment' } });
+    await expect(page.getByTestId('ops-activation-erreur')).toContainText(/Activation illisible/);
+  });
+
+  test('une API plus ancienne (404) : « pas encore disponible », pas une erreur brute', async ({ page }) => {
+    await ouvrir(page, { status: 404, body: { message: 'Route GET:/ops/activation not found' } });
+    await expect(page.getByTestId('ops-activation-erreur')).toContainText(/pas encore disponible/);
+  });
+});

@@ -7658,6 +7658,33 @@ tracé à jeton (`/r/<code>/{{1}}`) et ne voit jamais le champ.
   un bouton à champs fait REFUSER la soumission (422 lisible) au lieu du repli sur l'adresse saisie, qui enverrait
   `{cle}` en clair chez Meta.
 
+### L'activation des espaces (onglet « Activation » de `/ops`)
+
+Le lot 0 du CSM virtuel (plan `docs/superpowers/plans/2026-12-04-csm-lot0-activation.md`) : où les espaces s'arrêtent
+dans la mise en service, et combien d'essais Pro passent au payant. Une route `session-ops`, en lecture seule, dans un
+module à part (`src/http/ops-activation.ts`, entrée `opsActivation` du registre) : `GET /ops/activation?jours=30|90|365`
+(90 par défaut, toute autre valeur en 400, une lecture en échec en 503). La lecture (`src/ops/activation.pg.ts`) tient en
+une requête, dans une transaction en lecture seule sous un délai de 20 s posé en `set local`, sur les espaces créés dans
+la fenêtre, au plus `LIMITE_ESPACES_ACTIVATION` (au-delà, `tronquee` le dit). Les étapes, les états de l'essai, l'entonnoir et le filtre de nos
+espaces s'écrivent une fois, dans `web/lib/partage/activation.ts`, que le serveur et la console importent.
+- Les étapes et ce qui les date : le numéro (première ligne `phone_numbers` ; un numéro déconnecté sort du compte, sa
+  ligne est supprimée), l'agent IA actif (`agents.status`, daté de sa création : une borne basse), le scénario publié
+  (`workflows.published_at`, hors scénario système du répondeur), l'automation allumée (`automations.enabled`, datée de
+  sa création), la bulle (`widgets`), le modèle envoyé (un message sortant de type `template`) et la conversation
+  entrante (un message reçu), ces deux derniers hors conversations d'essai (`is_test`) et cherchés conversation par
+  conversation (`order by created_at limit 1` sur l'index `(conversation_id, created_at)`), jamais par un `min` sur tous
+  les messages de l'espace. Le modèle approuvé ne se lit pas en base : le premier modèle envoyé le remplace.
+- L'essai Pro (`etatDeLEssai`) se lit sur les abonnements `livemode` de `abonnements_offre` : `en_cours`, `converti`,
+  `impaye` (l'essai passé, l'abonnement vivant sans rien avoir payé : sa première facture se joue encore), `perdu`,
+  `paye_sans_essai`, `aucun`. 🔴 « A payé » (`aPaye`) se lit sur la fin de la période payée (`periode_fin`, repoussée par
+  chaque facture payée, jamais par un échec), jamais sur la date de fin : un essai dont la première facture échoue finit
+  des jours après son terme, Stripe ayant réessayé, sans avoir rien payé. Le taux de passage se calcule sur les essais
+  tranchés (convertis sur convertis et perdus).
+- Nos espaces (`notre`) : jugé en base, un membre actif à l'adresse `DOMAINE_INTERNE` ; les adresses ne sortent pas du
+  serveur. Aucun drapeau ne distingue en base les autres espaces d'essai.
+Tenu par `tests/ops-activation.test.ts`, `tests/integration/ops-activation.integration.test.ts` et
+`web/e2e/ops-activation.spec.ts`.
+
 ### Dupliquer un scénario dans un autre espace
 
 L'onglet « Dupliquer » de `/ops` (`web/components/OpsDuplication.tsx`) : espace source, scénario, espace de destination,

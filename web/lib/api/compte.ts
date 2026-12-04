@@ -13,6 +13,7 @@ import type { LoginResult, EtapeSecondFacteur } from './auth';
 import type { ImportReport } from './contacts';
 // La grille de prix : le TYPE vit avec les autres types de stats, les deux appels d'exploitation ici.
 import type { DailyPoint, GrillePrix } from './stats';
+import type { CohorteJours, VueActivation } from '../partage/activation';
 
 // --- Accueil : profil courant + statut compte WhatsApp ---
 
@@ -786,6 +787,11 @@ export interface VueCreditsOps {
 /** Lue à l'ouverture de l'onglet « Crédits » ; 404 sur une API plus ancienne (la console part avant l'API). */
 export function getOpsCredits(sessionOps: string): Promise<VueCreditsOps> {
   return appelOps(sessionOps, '/ops/credits');
+}
+
+/** Lue à l'ouverture de l'onglet « Activation » (lot 0 du CSM virtuel) ; 404 sur une API plus ancienne. */
+export function getOpsActivation(sessionOps: string, jours: CohorteJours): Promise<VueActivation> {
+  return appelOps(sessionOps, `/ops/activation?jours=${jours}`);
 }
 
 /** Un espace de l'onglet « Dupliquer » : sans WABA, il ne peut pas recevoir de copie. */

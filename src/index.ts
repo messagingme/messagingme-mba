@@ -10,6 +10,7 @@ import { lireJetonPiece } from './workflow/piece-lien';
 import type { DepsPubInscription } from './pub/inscription';
 import { puisSignaler } from './pub/declencheurs';
 import { surveillerOps } from './ops/tentatives';
+import { PgActivationStore } from './ops/activation.pg';
 import { envoyerTelegram, envoyerTelegramDetaille, sendTelegram, brancherLibelleur, repondreClic } from './ops/telegram';
 import { creerLibelleurEspaces } from './ops/libelle-espaces';
 import { creerVerificateurTurnstile } from './auth/turnstile';
@@ -4270,6 +4271,8 @@ async function main(): Promise<void> {
         ? { client: creerClientDidww({ cle: config.DIDWW_API_KEY, url: config.DIDWW_API_URL }), trunkId: config.DIDWW_TRUNK_OTP_ID }
         : null,
     },
+    // L'activation des espaces dans `/ops` (lot 0 du CSM virtuel) : une lecture seule, bornée et sous délai.
+    opsActivation: { lecteur: new PgActivationStore(pool) },
     support: depsSupport,
     // Le contrat OpenAPI (lot 16) : il ne dépend que du code, `GET /openapi.json` le sert tel quel.
     openapi: { contrat: contratOpenapi },

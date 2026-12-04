@@ -213,6 +213,8 @@ export const HORS_ESPACE: Readonly<Record<string, HorsEspace>> = {
   'GET /ops/numeros-fournis': OPS,
   'POST /ops/numeros-fournis': OPS,
   'POST /ops/numeros-fournis/:id/sortir': OPS,
+  // L'activation des espaces (lot 0 du CSM virtuel), en lecture seule.
+  'GET /ops/activation': OPS,
   'GET /ops/emails': OPS,
   'PUT /ops/emails/:cle/actif': OPS,
   'PUT /ops/emails/:cle/:langue': OPS,
