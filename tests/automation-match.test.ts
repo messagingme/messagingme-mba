@@ -158,6 +158,24 @@ describe('déclencheur « risque élevé » (lot 7, balayage de nuit)', () => {
   });
 });
 
+describe('les trois déclencheurs Calendly (plan du 2026-12-04)', () => {
+  const evenement = (declencheur: 'calendly_rdv_pris' | 'calendly_rdv_annule' | 'calendly_rdv_deplace'): AutomationEvent =>
+    ({ kind: 'calendly', waId: '33611', declencheur });
+
+  it('🔴 chacun répond à SON événement, à aucun des deux autres, ni à rien d’autre', () => {
+    const types = ['calendly_rdv_pris', 'calendly_rdv_annule', 'calendly_rdv_deplace'] as const;
+    for (const t of types) {
+      expect(isAutomationTriggerKind(t)).toBe(true);
+      const a = auto({ triggerKind: t, triggerConfig: {} });
+      for (const u of types) expect(matchesTrigger(a, evenement(u)), `${t} / ${u}`).toBe(t === u);
+      for (const ev of [msg('rdv'), { kind: 'tag_added', waId: '33611', tag: t }, { kind: 'risque_eleve', waId: '33611' }] as AutomationEvent[]) {
+        expect(matchesTrigger(a, ev), `${t} / ${ev.kind}`).toBe(false);
+      }
+    }
+    expect(matchesTrigger(auto({ triggerKind: 'risque_eleve', triggerConfig: {} }), evenement('calendly_rdv_pris'))).toBe(false);
+  });
+});
+
 describe('anti-rebond par défaut, selon le déclencheur', () => {
   it('🔴 30 jours pour « risque élevé », 7 pour « un champ d’analyse devient », le défaut de l’instance pour tous les autres', () => {
     expect(ANTI_REBOND_RISQUE_ELEVE_SECONDES).toBe(30 * 24 * 3600);

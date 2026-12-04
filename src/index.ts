@@ -2305,6 +2305,8 @@ async function main(): Promise<void> {
     champsDeLEspace: (tenant) => fieldStore.list(tenant),
     // Les déclencheurs nés d'une analyse ne se créent qu'où l'analyse tourne (spec offres v2, livraison 5).
     analyseOuverte: async (tenant) => (await offres.offreDe(tenant)).droits.fonctions.has('analyse'),
+    // Les trois déclencheurs Calendly, seulement là où un compte est branché (plan du 2026-12-04). Le magasin entier.
+    calendlyBranche: (tenant) => calendlyStore.espaceABranchement(tenant),
   } satisfies AutomationRouteDeps;
 
   /**

@@ -109,6 +109,7 @@ export function monterAutomations() {
     actionsDeLEspace: async (tenant) => (tenant === T ? [{ id: ACTION, nom: 'résiliation', agentId: 'ag1', agent: 'Accueil' }] : []),
     champsDeLEspace: async (tenant) => (tenant === T ? [{ key: 'rdv', type: 'datetime' }, { key: 'ville', type: 'text' }] : []),
     analyseOuverte: async () => true,
+    calendlyBranche: async (tenant) => tenant === T,
   };
   const oui: DepsEnvoisAuOui['automations'] = {
     route,

@@ -20,6 +20,13 @@ describe('parseAutomationEventJob', () => {
       .toEqual({ tenantId: 't1', event: { kind: 'risque_eleve', waId: '33611' } });
   });
 
+  it('accepte un rendez-vous Calendly ; un déclencheur inconnu ou sans numéro est écarté', () => {
+    expect(parseAutomationEventJob({ tenantId: 't1', event: { kind: 'calendly', waId: '33611', declencheur: 'calendly_rdv_deplace' } }))
+      .toEqual({ tenantId: 't1', event: { kind: 'calendly', waId: '33611', declencheur: 'calendly_rdv_deplace' } });
+    expect(parseAutomationEventJob({ tenantId: 't1', event: { kind: 'calendly', waId: '33611', declencheur: 'calendly_rdv_oublie' } })).toBeNull();
+    expect(parseAutomationEventJob({ tenantId: 't1', event: { kind: 'calendly', waId: '', declencheur: 'calendly_rdv_pris' } })).toBeNull();
+  });
+
   it('accepte un tag posé', () => {
     expect(parseAutomationEventJob({ tenantId: 't1', event: { kind: 'tag_added', waId: '33611', tag: 'vip' } }))
       .toEqual({ tenantId: 't1', event: { kind: 'tag_added', waId: '33611', tag: 'vip' } });

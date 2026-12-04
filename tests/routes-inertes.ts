@@ -1238,7 +1238,7 @@ function automationsInertes(nom: string): AutomationRouteDeps {
       create: neDevraitPasEtreAppelee(`${nom}.create`), update: neDevraitPasEtreAppelee(`${nom}.update`), remove: neDevraitPasEtreAppelee(`${nom}.remove`),
     },
     actionsDeLEspace: async () => [], champsDeLEspace: async () => [], scenarioDuRayon: async () => false,
-    graphesPublies: async () => new Map(), analyseOuverte: async () => false,
+    graphesPublies: async () => new Map(), analyseOuverte: async () => false, calendlyBranche: async () => false,
   };
 }
 

@@ -12,6 +12,7 @@ import type { ActionDeLEspace } from '../agent/actions.pg';
 import type { UserFieldDef } from '../crm/types';
 import { refusFonction } from '../offres/refus';
 import { corpsDuRefus, refus, type Issue } from '../lib/issue';
+import { estDeclencheurCalendly } from '../../web/lib/partage/automations';
 import { espaceVerifie, estUuid, nonEmpty } from './scope';
 import type { WorkflowGraph } from '../workflow/graph';
 import { avertissementDeLAutomation } from '../workflow/fenetre-moteur';
@@ -78,6 +79,11 @@ export interface AutomationRouteDeps {
    * 5) ? Un déclencheur né d'une analyse ne se crée pas sans elle : l'automation ne partirait jamais.
    */
   analyseOuverte(tenantId: string): Promise<boolean>;
+  /**
+   * L'espace a-t-il branché au moins un compte Calendly (`PgCalendlyStore.espaceABranchement`) ? Sans lui, une automation
+   * « RDV pris, déplacé, annulé » ne partirait jamais (plan du 2026-12-04, jaune 7).
+   */
+  calendlyBranche(tenantId: string): Promise<boolean>;
 }
 
 /**
@@ -228,6 +234,9 @@ async function validateTriggerReferences(
   }
   if (kind === 'agent_action' && !(await deps.actionsDeLEspace(tenant)).some((a) => a.id === cfg.actionId)) {
     return 'actionId inconnu pour cet espace';
+  }
+  if (estDeclencheurCalendly(kind) && !(await deps.calendlyBranche(tenant))) {
+    return 'aucun compte Calendly n’est branché sur cet espace : branchez-en un dans Tools > Intégrations > Calendly';
   }
   return null;
 }

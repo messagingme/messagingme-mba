@@ -36,7 +36,7 @@ const ACTION_T1 = '0b7e2c1a-4d5e-4f60-8a9b-1c2d3e4f5a6b';
 
 function app(
   over: Partial<AutomationsDep> = {},
-  refs: Partial<Pick<AutomationRouteDeps, 'actionsDeLEspace' | 'champsDeLEspace' | 'analyseOuverte' | 'graphesPublies'>> = {},
+  refs: Partial<Pick<AutomationRouteDeps, 'actionsDeLEspace' | 'champsDeLEspace' | 'analyseOuverte' | 'graphesPublies' | 'calendlyBranche'>> = {},
 ) {
   const cap = {
     created: [] as Array<{ tenant: string; input: AutomationInput }>,
@@ -64,6 +64,8 @@ function app(
     champsDeLEspace: async (tenant) => (tenant === 't1' ? [{ key: 'rdv', type: 'datetime' }, { key: 'ville', type: 'text' }] : []),
     // Par défaut l'analyse est ouverte (une Entreprise) : les cas qui la ferment le disent.
     analyseOuverte: async () => true,
+    // Par défaut Calendly est branché sur t1 : le cas qui le débranche le dit.
+    calendlyBranche: async (tenant) => tenant === 't1',
     ...refs,
   };
   return { server: buildServer({ queue: new FakeQueue(), auth: { users: noUsers, secret: SECRET }, automations: deps }), cap };
@@ -161,6 +163,10 @@ describe('routes automations', () => {
       { ...VALID, triggerKind: 'conversation_analyzed', triggerConfig: { sentiment: 'negatif', filtres: [{ cle: 'analyse_urgence', op: 'gte', valeur: '7' }, { cle: 'analyse_satisfaction', op: 'empty' }] } },
       // Une action de l'agent IA (2026-10-13), désignée par l'outil qui la porte.
       { ...VALID, triggerKind: 'agent_action', triggerConfig: { actionId: ACTION_T1 } },
+      // Les trois déclencheurs Calendly (2026-12-04), t1 ayant un compte branché.
+      { ...VALID, triggerKind: 'calendly_rdv_pris', triggerConfig: {} },
+      { ...VALID, triggerKind: 'calendly_rdv_deplace', triggerConfig: {} },
+      { ...VALID, triggerKind: 'calendly_rdv_annule', triggerConfig: {} },
     ];
     for (const payload of ok) {
       const res = await server.inject({ method: 'POST', url: '/tenants/t1/automations', ...h(adminTok), payload });
@@ -182,6 +188,17 @@ describe('routes automations', () => {
     expect(inconnue.json().error).toContain('inconnu');
     expect(mauvaisType.json().error).toContain('date et heure');
     expect(cap.created).toHaveLength(1);
+    expect(cap.updated).toEqual([]);
+    await server.close();
+  });
+
+  it('🔴 sans compte Calendly branché, une automation Calendly n’est ni créée ni modifiée : elle ne partirait jamais', async () => {
+    const { server, cap } = app({}, { calendlyBranche: async () => false });
+    const post = await server.inject({ method: 'POST', url: '/tenants/t1/automations', ...h(adminTok), payload: { ...VALID, triggerKind: 'calendly_rdv_pris', triggerConfig: {} } });
+    const patch = await server.inject({ method: 'PATCH', url: '/tenants/t1/automations/a1', ...h(adminTok), payload: { triggerKind: 'calendly_rdv_annule', triggerConfig: {} } });
+    expect([post.statusCode, patch.statusCode]).toEqual([400, 400]);
+    expect(post.json().error).toContain('Calendly');
+    expect(cap.created).toEqual([]);
     expect(cap.updated).toEqual([]);
     await server.close();
   });

@@ -207,7 +207,7 @@ hors d'une livraison de son contact (le remplaçant arrive désormais par son an
 6. ✅ **Le 410** (fait : 410 seulement pour une ligne de compte disparue, 401 sinon) (`calendly-webhooks.ts`) : rendu aussi pour un compte sans clé ou sans branchement, donc pendant le
    branchement (l'abonnement est créé avant que sa clé soit rangée). Ne rendre 410 que si la ligne du compte a disparu,
    401 sinon ; écrire la décision dans la spec (qui dit « jamais 410 »).
-7. **Le refus d'une automation Calendly sans branchement** (`src/http/automations.ts`) n'existe pas, et `create_automation`
+7. ✅ **Le refus d'une automation Calendly sans branchement** (`src/http/automations.ts`) n'existe pas, et `create_automation`
    ne nomme pas les trois types ; aucun cas Calendly dans les tests des automations, de `event-job` ni du `runner`.
 8. ✅ **Les chiffres de la carte** (fait : `recu_le` n'est plus rajeuni ; les ignorés du webhook comptés par compte, migration 0344, `migration=avant`) (`store.pg.ts`) : les RDV ignorés ne sont comptés nulle part, et « rangés sur sept jours »
    se compte sur `recu_le`, remis à `now()` à chaque relivraison et rattrapage. Un compteur d'ignorés par compte et par

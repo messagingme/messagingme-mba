@@ -40,12 +40,14 @@ const DECLENCHEUR: ProprieteEntree = {
     + 'contact), tag_added (a tag is added to a contact), conversation_analyzed or analyse_devient (from the analysis of the '
     + 'conversations, Enterprise plan), avant_date (a delay before or after a date stored on the contact), ctwa_ad (the contact '
     + 'comes from a WhatsApp ad), risque_eleve (the disengagement risk of a contact becomes high), agent_action (an AI agent '
-    + 'triggers an action).',
+    + 'triggers an action), calendly_rdv_pris, calendly_rdv_deplace or calendly_rdv_annule (a Calendly meeting of the contact '
+    + 'is booked, rescheduled or canceled; refused while no Calendly account is connected, in Tools > Integrations).',
 };
 const CONFIG: ProprieteEntree = {
   type: 'object',
   description: 'The settings of the trigger, given with trigger_kind, under these keys. keyword: { keywords: [words], mode: '
-    + '"contains" (default) or "equals" }, case and accents ignored. new_contact, risque_eleve: {}. tag_added: { tag }. '
+    + '"contains" (default) or "equals" }, case and accents ignored. new_contact, risque_eleve and the three calendly_ kinds: {}. '
+    + 'tag_added: { tag }. '
     + 'conversation_analyzed: { sentiment: "negatif", "neutre" or "positif", unresolvedOnly: true, filtres: [{ cle, op, valeur }], '
     + 'at most 10 }, each one optional. analyse_devient: { cle, op, valeur }, what the latest analysis of a contact becomes. '
     + `An analysis filter: cle among ${CLES_FILTRABLES.join(', ')}; op in (valeur: values separated by commas), gte or lte `
