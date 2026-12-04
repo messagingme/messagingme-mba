@@ -1,5 +1,22 @@
 # todo.md : backlog
 
+## 🟡 Le formulaire écrit en JSON : ce qui reste de la relecture (2026-12-04, un rouge corrigé dans le lot)
+
+- **Le bouton FLOW d'un modèle ouvre toujours l'écran `FORM`** (`mapButton`, `src/meta/templates.ts`) : un formulaire
+  JSON dont le premier écran porte un autre nom ne s'attache pas à un modèle. L'éditeur, la fiche et l'outil le disent
+  (« nommez son premier écran FORM ») ; dériver l'écran par `ecranDEntree`, comme le fait déjà le bloc Formulaire, si un
+  client y bute.
+- **Une modification refusée par Meta reste peut-être son brouillon** (`updateDraftRaw`) : non mesuré. Le refus le dit
+  (« le brouillon chez Meta peut garder cette version ») ; à trancher à la première occasion par un `GET /{flow}/assets`
+  après un refus.
+- **Le plafond de `flow_json` depuis Claude** est celui de la route MCP (environ 1 Mo d'enveloppe), sous les 4 Mo de la
+  console : la description dit qu'une image se pose dans la console, ce qui suffit tant qu'aucun client n'écrit de très
+  gros JSON par Claude.
+- **Hors lot, déjà vrai par le Business Manager** : `processFlowCompletions` range une réponse selon le `_ref` qu'elle
+  porte, sans vérifier que le numéro qui la reçoit est celui de l'espace du formulaire. Le lot refuse `_ref` dans un JSON
+  saisi et le retire d'une copie ; un `_ref` est un uuid aléatoire jamais montré. À fermer en comparant l'espace du
+  numéro et celui du formulaire, si la réponse d'un formulaire du Business Manager le justifie.
+
 ## 🟡 L'historique de l'onglet « Tester » de l'agent de Meta : ce qui reste de la relecture (2026-12-04, aucun rouge)
 
 - **20 tours, pas 20 conversations** (`ESSAIS_AFFICHES`, `GET .../mba/:pn/test/essais`) : la plus ancienne conversation
