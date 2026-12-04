@@ -243,7 +243,8 @@
     'whatsapp-et-rcs': 'WhatsApp and RCS',
     'pilotage-des-couts': 'Cost control',
     'hubspot': 'HubSpot integration',
-    'salesforce': 'Salesforce'
+    'salesforce': 'Salesforce',
+    'klaviyo': 'Klaviyo'
   } : {
     'campagnes-et-scenarios': 'Campagnes et scénarios',
     'publicites-click-to-whatsapp': 'Publicités Click-to-WhatsApp',
@@ -252,7 +253,8 @@
     'whatsapp-et-rcs': 'WhatsApp et RCS',
     'pilotage-des-couts': 'Pilotage des coûts',
     'hubspot': 'Intégration HubSpot',
-    'salesforce': 'Salesforce'
+    'salesforce': 'Salesforce',
+    'klaviyo': 'Klaviyo'
   };
   var cle = new URLSearchParams(location.search).get('demo');
   var demo = DEMOS[cle];

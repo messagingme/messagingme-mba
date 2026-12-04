@@ -816,6 +816,8 @@ h1{grid-column:1 / -1;grid-row:1;position:relative;z-index:1;font-size:clamp(2.3
 .integ-carte p{margin:0;color:var(--muted)}
 .integ-lien{display:inline-flex;align-items:center;gap:6px;margin-top:auto;padding-top:6px;color:var(--action-ink);font-weight:700}
 .integ-logo img{display:block;width:34px;height:34px}
+/* Le logo-mot de Klaviyo (2026-12-04), en largeur comme celui de Shopify : ses proportions, 581 sur 172. */
+.integ-logo .logo-klaviyo{width:101px;height:30px}
 .integ-grille li.integ-large{grid-column:1 / -1}
 /* « Messaging Me s'installe dans votre CRM » (2026-11-06) : un onglet par CRM (décision de Julien), des boutons radio
    comme la bascule WhatsApp et RCS de l'accueil, donc sans script. Chaque onglet montre la fenêtre du CRM (rendue

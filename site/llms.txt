@@ -62,6 +62,8 @@
 - [Deep HubSpot integration](https://app.messagingme.fr/en/solutions/deep-hubspot-integration/) : Every WhatsApp conversation comes back analyzed in HubSpot and becomes an action.
 - [Salesforce](https://app.messagingme.fr/solutions/salesforce/) : Marketing, ventes, service client : chaque conversation WhatsApp arrive dans Salesforce, analysée, et devient une action.
 - [Salesforce](https://app.messagingme.fr/en/solutions/salesforce/) : Marketing, sales, customer service: every WhatsApp conversation reaches Salesforce analyzed and becomes an action.
+- [Klaviyo](https://app.messagingme.fr/solutions/klaviyo/) : Vos flows Klaviyo envoient des messages WhatsApp, vos segments deviennent des campagnes, et chaque réponse revient sur le profil.
+- [Klaviyo](https://app.messagingme.fr/en/solutions/klaviyo/) : Your Klaviyo flows send WhatsApp messages, your segments become campaigns, and every reply comes back to the profile.
 
 ## Aide
 
