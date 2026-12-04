@@ -287,7 +287,7 @@ export const CONSTRUIRE: readonly FamilleCapacites[] = [
           en: 'Calendly connected to your workspace: Claude builds the WhatsApp confirmation and reminder of each meeting booked.',
         },
         icone: 'clock',
-        lien: { page: { fr: '/aide/brancher-calendly/', en: '/en/help/connect-calendly/' } },
+        lien: { page: { fr: '/integrations/', en: '/en/integrations/' } },
         outils: ['get_calendly_state', 'create_automation'],
       },
       {

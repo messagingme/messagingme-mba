@@ -171,8 +171,9 @@ describe('le centre d’aide de la vitrine', () => {
     // fiches webhook, dans les deux langues (le même jour : recevoir 6, envoyer 4) ; 408 avec l'étape « Rattraper les
     // commandes des 60 derniers jours » de « Brancher ma boutique Shopify », dans les deux langues (2026-11-23, segments
     // Shopify enrichis, lot 5) ; 420 avec les six étapes de « Bien démarrer », dans les deux langues (2026-11-24).
-    // 428 avec les quatre étapes des groupes de l'Inbox, dans les deux langues (2026-12-04).
-    expect(vues).toBe(428);
+    // 428 avec les quatre étapes des groupes de l'Inbox, dans les deux langues (2026-12-04) ; 436 avec les quatre de
+    // « Brancher Calendly » (2026-12-05).
+    expect(vues).toBe(436);
   });
 
   it('chaque page de la vitrine mène au centre d’aide et au blog par « Ressources », au bureau et dans le burger, et à l’aide en pied de page', () => {

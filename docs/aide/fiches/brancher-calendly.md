@@ -7,7 +7,6 @@ publique: oui
 rubrique: parler-aux-clients
 rang: 24
 prerequis: connecter-mon-numero-whatsapp
-captures: non
 offre: pro
 bouton_console: Brancher Calendly dans la console
 ancre_console: integration-calendly

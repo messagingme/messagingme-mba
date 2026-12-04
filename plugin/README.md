@@ -130,7 +130,7 @@ Each line leads to its page: the use case with its film and its code, or the doc
 - [Order tracking when it ships, and the AI agent if the customer replies.](https://app.messagingme.fr/en/use-cases/order-notifications/)
 - [Your Shopify store connected by Claude: order confirmation, shipping notice, checkout reminder, and your subscribed customers imported.](https://app.messagingme.fr/en/solutions/shopify-stores/) (`connect_shopify`, `set_shopify_message`, `import_shopify_customers`)
 - [Your Klaviyo account connected by Claude: your Klaviyo segments become WhatsApp campaign audiences.](https://app.messagingme.fr/en/solutions/klaviyo/) (`connect_klaviyo`, `sync_klaviyo_segments`; Pro plan)
-- [Calendly connected to your workspace: Claude builds the WhatsApp confirmation and reminder of each meeting booked.](https://app.messagingme.fr/en/help/connect-calendly/) (`get_calendly_state`, `create_automation`; Pro plan)
+- [Calendly connected to your workspace: Claude builds the WhatsApp confirmation and reminder of each meeting booked.](https://app.messagingme.fr/en/integrations/) (`get_calendly_state`, `create_automation`; Pro plan)
 - [The reminder the day before the appointment: the customer confirms or reschedules with one button.](https://app.messagingme.fr/en/use-cases/appointment-reminders/)
 - [The welcome message at sign-up, with a button to the first use of your product.](https://app.messagingme.fr/en/use-cases/saas-onboarding-activation/)
 - [The failed payment reminder, with the link to update the card.](https://app.messagingme.fr/en/use-cases/failed-payment-recovery/)

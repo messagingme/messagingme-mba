@@ -290,7 +290,7 @@ describe('les fiches publiques', () => {
 
   it('les pages sans capture et sans mention d’offre sont celles prévues', () => {
     expect(publiques.filter((f) => !f.publication.captures).map((f) => f.cle).sort())
-      .toEqual(['brancher-calendly', 'brancher-make-n8n-ou-zapier', 'ce-qu-il-faut-chez-meta', 'cibler-un-segment-klaviyo', 'creer-une-publicite', 'envoyer-un-message-rcs',
+      .toEqual(['brancher-make-n8n-ou-zapier', 'ce-qu-il-faut-chez-meta', 'cibler-un-segment-klaviyo', 'creer-une-publicite', 'envoyer-un-message-rcs',
         'envoyer-un-whatsapp-depuis-un-flow-klaviyo', 'integrer-whatsapp-a-hubspot', 'la-fenetre-de-24-heures', 'poser-une-bulle-whatsapp-sur-mon-site',
         'publier-sur-ma-chaine-whatsapp']);
     // Connecter son numéro et garder son application se font depuis Claude Code (Free) ou l'Accueil, ouvert à la
