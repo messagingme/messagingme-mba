@@ -3,7 +3,7 @@ import { test, expect, type Page } from './aide/test';
 /**
  * LE MENU « SCÉNARIO » DANS LA BARRE (menu « Scénario », lot 7 ; spec du 2026-11-18, § 2) : il remplace « Automation »,
  * porte le Builder (l'ancien Contenu > Scénario) et l'Automation rangée par source, Shopify avec une boutique, HubSpot
- * avec un portail relié, Autres toujours. L'arbre et ses filtres sont tenus sans navigateur (`web/lib/nav.test.ts`) ; ici,
+ * avec un portail relié, Klaviyo et Autres toujours (Klaviyo : lot A de l'intégration, rien à brancher avant). L'arbre et ses filtres sont tenus sans navigateur (`web/lib/nav.test.ts`) ; ici,
  * on regarde ce que la barre MONTRE : le groupe ouvert sur la page, l'entrée éclairée, et les sources selon ce que l'API
  * dit de l'espace.
  */
@@ -41,13 +41,13 @@ const adressesDuGroupe = (page: Page, cle: string) =>
   page.getByTestId(`nav-groupe-${cle}`).locator('xpath=..').locator('a').evaluateAll((liens) => liens.map((a) => a.getAttribute('href')));
 
 test.describe('Barre : le menu « Scénario »', () => {
-  test('🔴 sur Autres : Scénario et Automation ouverts, Autres éclairé ; Shopify et HubSpot avec leur source, dans l’ordre', async ({ page }) => {
+  test('🔴 sur Autres : Scénario et Automation ouverts, Autres éclairé ; Shopify et HubSpot avec leur source, Klaviyo, dans l’ordre', async ({ page }) => {
     await monter(page, { boutique: true, portail: true, ecran: '/automations' });
     await expect(page.getByTestId('nav-groupe-scenario')).toHaveAttribute('aria-expanded', 'true');
     await expect(page.getByTestId('nav-groupe-automation')).toHaveAttribute('aria-expanded', 'true');
     // Relu jusqu'à l'accord : la page lit aussi les réglages, sa réponse peut précéder celle de la barre.
-    await expect.poll(() => adressesDuGroupe(page, 'automation')).toEqual(['/automations/shopify', '/automations/hubspot', '/automations']);
-    await expect.poll(() => adressesDuGroupe(page, 'scenario')).toEqual(['/workflows', '/automations/shopify', '/automations/hubspot', '/automations']);
+    await expect.poll(() => adressesDuGroupe(page, 'automation')).toEqual(['/automations/shopify', '/automations/hubspot', '/automations/klaviyo', '/automations']);
+    await expect.poll(() => adressesDuGroupe(page, 'scenario')).toEqual(['/workflows', '/automations/shopify', '/automations/hubspot', '/automations/klaviyo', '/automations']);
     const autres = page.locator('aside').getByRole('link', { name: 'Autres', exact: true });
     await expect(autres).toHaveAttribute('href', '/automations');
     await expect(autres).toHaveClass(/bg-brand-50/);
@@ -55,10 +55,10 @@ test.describe('Barre : le menu « Scénario »', () => {
     await expect(page.locator('aside').getByRole('link', { name: 'Automation', exact: true })).toHaveCount(0);
   });
 
-  test('🔴 sans boutique ni portail : ni Shopify ni HubSpot, Autres reste', async ({ page }) => {
+  test('🔴 sans boutique ni portail : ni Shopify ni HubSpot, Klaviyo et Autres restent', async ({ page }) => {
     await monter(page, { boutique: false, portail: false, ecran: '/automations' });
     await expect(page.getByTestId('nav-groupe-automation')).toHaveAttribute('aria-expanded', 'true');
-    await expect.poll(() => adressesDuGroupe(page, 'automation')).toEqual(['/automations']);
+    await expect.poll(() => adressesDuGroupe(page, 'automation')).toEqual(['/automations/klaviyo', '/automations']);
     await expect(page.locator('aside a[href="/automations/shopify"]')).toHaveCount(0);
     await expect(page.locator('aside a[href="/automations/hubspot"]')).toHaveCount(0);
   });

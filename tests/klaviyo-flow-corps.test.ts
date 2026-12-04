@@ -44,7 +44,8 @@ describe('le corps fabriqué pour un flow Klaviyo', () => {
       { position: 2, source: { type: 'literal', value: 'https://boutique.fr/panier/1' } },
     ]);
     expect(schemaDestinataire.safeParse(destinataireDe(corps)).data).toEqual({ phone: TELEPHONE });
-    expect(cleIdempotence(undefined, corps)).toEqual({ ok: true, cle: `klaviyo:${TELEPHONE}:${ID_MODELE}` });
+    const cle = cleIdempotence(undefined, corps);
+    expect(cle.ok && cle.cle).toMatch(new RegExp(`^klaviyo:\\+33633921577:${ID_MODELE}:[0-9a-f]{8}$`));
     expect(corps.target).toEqual({ template: { name: 'relance_panier', language: 'fr' } });
   });
 
@@ -73,7 +74,8 @@ describe('le corps fabriqué pour un flow Klaviyo', () => {
     expect(utilitaire.category).toBe('utility');
     expect(utilitaire).not.toHaveProperty('params');
     expect(schemaCorps.safeParse(utilitaire).success).toBe(true);
-    expect(cleIdempotence(undefined, utilitaire)).toEqual({ ok: true, cle: `klaviyo:${TELEPHONE}:scn_abc` });
+    const cle = cleIdempotence(undefined, utilitaire);
+    expect(cle.ok && cle.cle).toMatch(/^klaviyo:\+33633921577:scn_abc:[0-9a-f]{8}$/);
     const marketing = rendre(texteDuCorps(choix({ cible: { kind: 'scenario', code: 'scn_abc' }, marketing: true })), { 'person.phone_number': TELEPHONE });
     expect(marketing.category).toBe('marketing');
   });
@@ -90,6 +92,20 @@ describe('le corps fabriqué pour un flow Klaviyo', () => {
     const second = rendre(texteDuCorps(c), { 'person.phone_number': TELEPHONE, 'event.extra.checkout_url': 'https://boutique.fr/2' });
     expect(premier.idempotencyKey).toBe(second.idempotencyKey);
     expect(premier.params).not.toEqual(second.params);
+  });
+
+  it('🔴 un réglage corrigé change la clé, le même réglage la garde : un essai raté se refait tout de suite', () => {
+    const base = choix({ cible: modele(1), valeurs: [{ kind: 'profil', cle: 'first_name' }], replis: [''] });
+    const cle = (c: ChoixFlow) => corpsDuFlow(c).idempotencyKey;
+    expect(cle(base)).toBe(cle({ ...base, valeurs: [{ kind: 'profil', cle: 'first_name' }] }));
+    for (const autre of [
+      { ...base, marketing: true },
+      { ...base, valeurs: [{ kind: 'profil', cle: 'last_name' } as const] },
+      { ...base, replis: ['client'] },
+      { ...base, cible: { ...modele(1), id: '999' } },
+    ]) expect(cle(autre)).not.toBe(cle(base));
+    expect(corpsDuFlow(choix({ cible: { kind: 'scenario', code: 'scn_abc' } })).idempotencyKey)
+      .not.toBe(corpsDuFlow(choix({ cible: { kind: 'scenario', code: 'scn_abc' }, marketing: true })).idempotencyKey);
   });
 
   it('un repli saisi part en `fallback` de sa position ; un repli vide n’ajoute rien', () => {

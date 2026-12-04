@@ -38,7 +38,15 @@ async function monter(page: Page, o: { cles?: unknown[] } = {}) {
       ] }));
     }
     if (chemin.endsWith(`/tenants/${TENANT}/workflows`)) {
-      return route.fulfill(json({ workflows: [{ id: 'w1', name: 'Bienvenue', code: 'scn_bienvenue' }, { id: 'w2', name: 'Sans code', code: null }] }));
+      const publie = '2026-12-01T10:00:00Z';
+      return route.fulfill(json({ workflows: [
+        { id: 'w1', name: 'Bienvenue', code: 'scn_bienvenue', publishedAt: publie, campaignEligible: true, canalOuverture: 'whatsapp' },
+        // Pas proposés : sans code, jamais publié, ouvert par un message libre, ouvert en RCS.
+        { id: 'w2', name: 'Sans code', code: null, publishedAt: publie, campaignEligible: true, canalOuverture: 'whatsapp' },
+        { id: 'w3', name: 'Brouillon', code: 'scn_brouillon', publishedAt: null, campaignEligible: true, canalOuverture: 'whatsapp' },
+        { id: 'w4', name: 'Message libre', code: 'scn_libre', publishedAt: publie, campaignEligible: false, canalOuverture: null },
+        { id: 'w5', name: 'RCS', code: 'scn_rcs', publishedAt: publie, campaignEligible: true, canalOuverture: 'rcs' },
+      ] }));
     }
     if (chemin.endsWith(`/tenants/${TENANT}/api-keys`)) {
       if (route.request().method() === 'POST') {
@@ -62,7 +70,7 @@ test('🔴 un modèle à deux variables : le corps relie le prénom et la donné
   await expect(page.getByTestId('klaviyo-corps')).toHaveCount(0);
   await page.getByPlaceholder('extra.checkout_url').fill('extra.checkout_url');
   const corps = page.getByTestId('klaviyo-corps');
-  await expect(corps).toContainText('"idempotencyKey": "klaviyo:{{ person.phone_number }}:111"');
+  await expect(corps).toContainText(/"idempotencyKey": "klaviyo:\{\{ person\.phone_number \}\}:111:[0-9a-f]{8}"/);
   await expect(corps).toContainText('"value": "{{ person.first_name }}"');
   await expect(corps).toContainText('"value": "{{ event.extra.checkout_url }}"');
   await expect(corps).not.toContainText('consent');
@@ -89,7 +97,7 @@ test('une clé « Klaviyo » active existe déjà : la page propose d’en crée
   await expect(page.getByTestId('klaviyo-creer-cle')).toHaveText('Créer une nouvelle clé');
 });
 
-test('🔴 un scénario : son code, la catégorie marketing et l’accord attesté quand la case est cochée', async ({ page }) => {
+test('🔴 un scénario : seuls ceux qui peuvent partir à froid, son code, la catégorie marketing et l’accord attesté', async ({ page }) => {
   await monter(page);
   await page.goto('/automations/klaviyo');
   await page.getByRole('radio', { name: 'Un scénario' }).check();

@@ -58,7 +58,10 @@ export function AutomationsKlaviyo({ tenantId }: { tenantId: string }) {
     const [m, s, k] = await Promise.all([listTemplates(tenantId), listWorkflows(tenantId), listApiKeys(tenantId)]);
     // Un modèle sans identifiant Meta (ancienne réponse) ne peut pas porter la clé anti-doublon : il n'est pas proposé.
     setModeles(m.templates.filter((x) => x.status === 'APPROVED' && x.id !== ''));
-    setScenarios(s.workflows.filter((w) => typeof w.code === 'string' && w.code !== ''));
+    // Seuls ceux qui peuvent partir à froid : publiés, ouverts par un modèle WhatsApp (la règle des campagnes, calculée
+    // par le serveur). Un autre serait proposé, puis refusé à chaque passage du flow (relecture du 2026-12-04).
+    setScenarios(s.workflows.filter((w) => typeof w.code === 'string' && w.code !== '' && !!w.publishedAt
+      && w.campaignEligible === true && w.canalOuverture !== 'rcs'));
     setCleExistante(k.keys.some((c) => c.name === NOM_CLE_KLAVIYO && c.revokedAt === null));
   }, [tenantId]);
   const { chargement, erreur } = useChargement(charger);
@@ -130,13 +133,13 @@ export function AutomationsKlaviyo({ tenantId }: { tenantId: string }) {
         ) : (
           <>
             <select className={inputCls} value={scenarioCode} onChange={(e) => setScenarioCode(e.target.value)} data-testid="klaviyo-scenario">
-              <option value="">{scenarios.length === 0 ? t('Aucun scénario', 'No scenario') : t('Choisissez un scénario', 'Choose a scenario')}</option>
+              <option value="">{scenarios.length === 0 ? t('Aucun scénario publié qui commence par un modèle', 'No published scenario starting with a template') : t('Choisissez un scénario', 'Choose a scenario')}</option>
               {scenarios.map((w) => <option key={w.id} value={w.code ?? ''}>{w.name}</option>)}
             </select>
             <p className="text-sm text-ink-500">
               {t(
-                'Le scénario doit commencer par un modèle approuvé. Ses variables se remplissent avec la fiche du contact : les données de l’événement Klaviyo n’atteignent qu’un modèle envoyé seul.',
-                'The scenario must start with an approved template. Its variables are filled from the contact record: Klaviyo event data only reaches a template sent on its own.',
+                'Seuls les scénarios publiés qui commencent par un modèle WhatsApp sont proposés. Leurs variables se remplissent avec la fiche du contact : les données de l’événement Klaviyo n’atteignent qu’un modèle envoyé seul.',
+                'Only published scenarios that start with a WhatsApp template are offered. Their variables are filled from the contact record: Klaviyo event data only reaches a template sent on its own.',
               )}
             </p>
           </>
@@ -218,7 +221,10 @@ export function AutomationsKlaviyo({ tenantId }: { tenantId: string }) {
                     'Une clé « Klaviyo » existe déjà : reprenez la valeur collée dans vos autres flows. Perdue ? Créez-en une nouvelle ; l’ancienne reste valable jusqu’à ce que vous la révoquiez dans Developers > Clés d’API.',
                     'A “Klaviyo” key already exists: reuse the value pasted in your other flows. Lost it? Create a new one; the old one stays valid until you revoke it in Developers > API keys.',
                   )
-                  : t('La valeur est une clé d’API qui ne sert qu’à envoyer. Créez-la une fois, pour tous vos flows.', 'The value is an API key that can only send. Create it once, for all your flows.')}
+                  : t(
+                    'La valeur est une clé d’API limitée aux envois (modèles, messages et scénarios), sans lecture de vos contacts. Créez-la une fois, pour tous vos flows, et révoquez-la dans Developers > Clés d’API si elle circule hors de Klaviyo.',
+                    'The value is an API key limited to sending (templates, messages and scenarios), with no access to read your contacts. Create it once, for all your flows, and revoke it in Developers > API keys if it gets out of Klaviyo.',
+                  )}
               </p>
               <Bouton variante={cleExistante ? 'secondaire' : 'principal'} enCours={creation} disabled={creation} onClick={() => { void creerCle(); }} data-testid="klaviyo-creer-cle">
                 {cleExistante ? t('Créer une nouvelle clé', 'Create a new key') : t('Créer la clé Klaviyo', 'Create the Klaviyo key')}
@@ -245,8 +251,8 @@ export function AutomationsKlaviyo({ tenantId }: { tenantId: string }) {
           'A profile without a phone number receives nothing: add the “Phone Number is set” filter to the flow.',
         )}</p>
         <p>{t(
-          'Un même contact ne reçoit pas deux fois le même message en 24 heures : un second passage le même jour (deux commandes, par exemple) n’envoie rien.',
-          'The same contact does not get the same message twice within 24 hours: a second pass on the same day (two orders, for example) sends nothing.',
+          'Un même contact ne reçoit pas deux fois le même message en 24 heures : un second passage le même jour (deux commandes, par exemple) n’envoie rien, et l’activité du webhook chez Klaviyo le montre en échec (422), c’est voulu. Un réglage modifié ici (la case, une variable) donne un nouveau corps à coller, et repart aussitôt.',
+          'The same contact does not get the same message twice within 24 hours: a second pass on the same day (two orders, for example) sends nothing, and the webhook activity in Klaviyo shows it as failed (422), on purpose. A setting changed here (the box, a variable) gives a new body to paste, which goes out right away.',
         )}</p>
         <p>{t(
           'Klaviyo insère les valeurs telles quelles : un guillemet double dans un prénom ou un nom de produit rend l’appel illisible, et ce message ne part pas. L’activité du webhook chez Klaviyo le montre.',

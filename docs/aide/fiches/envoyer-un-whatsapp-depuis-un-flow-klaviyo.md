@@ -2,7 +2,7 @@
 description: Un flow Klaviyo envoie un modèle WhatsApp ou lance un scénario par son action Webhook : la console vous donne l'adresse, la clé et le corps à coller.
 ecran: automations-klaviyo
 source_section: Klaviyo : envoyer un modèle WhatsApp depuis un flow (Scénario > Automation > Klaviyo)
-source_empreinte: 242e1a
+source_empreinte: a0a317
 publique: oui
 rubrique: parler-aux-clients
 rang: 22
@@ -14,8 +14,8 @@ offre: pro
 Un panier abandonné, une commande, une entrée dans un segment : votre flow Klaviyo envoie un modèle WhatsApp, ou lance
 un scénario, au profil qui le traverse. Rien à installer : l'action Webhook du flow appelle Messaging Me.
 
-**1. Choisir ce qui part.** Dans Scénario > Automation > Klaviyo, choisissez un modèle approuvé, ou un scénario qui
-commence par un modèle approuvé. Pour un modèle Marketing, cochez « Envoi marketing » : vous attestez alors que ces
+**1. Choisir ce qui part.** Dans Scénario > Automation > Klaviyo, choisissez un modèle approuvé, ou un scénario publié qui
+commence par un modèle WhatsApp (les autres ne sont pas proposés). Pour un modèle Marketing, cochez « Envoi marketing » : vous attestez alors que ces
 personnes ont accepté vos messages marketing sur WhatsApp.
 
 Sans cette case, un modèle Marketing est refusé. Un contact qui a dit STOP ne reçoit rien, même avec elle.
@@ -28,11 +28,12 @@ Les données de l'événement se lisent dans l'activité du flow, chez Klaviyo. 
 pas. Un scénario prend ses valeurs sur la fiche du contact : seul un modèle envoyé seul reçoit les données de
 l'événement.
 
-**3. Créer la clé.** « Créer la clé Klaviyo » crée une clé d'API qui ne sert qu'à envoyer, une fois pour tous vos
-flows. Copiez sa valeur tout de suite : elle ne se réaffiche pas.
+**3. Créer la clé.** « Créer la clé Klaviyo » crée une clé d'API limitée aux envois (modèles, messages et
+scénarios), sans lecture de vos contacts, une fois pour tous vos flows. Copiez sa valeur tout de suite : elle ne se
+réaffiche pas.
 
 Perdue, vous en créez une nouvelle au même endroit ; l'ancienne reste valable jusqu'à ce que vous la révoquiez dans
-Developers > Clés d'API.
+Developers > Clés d'API. Révoquez-la aussi si elle circule hors de Klaviyo.
 
 **4. Coller dans Klaviyo.** Dans Klaviyo, ouvrez Flows puis votre flow et faites glisser l'action « Webhook ». Collez
 l'adresse dans « Destination URL », ajoutez l'en-tête par « + Add Headers » (Key : Authorization, Value : la valeur
@@ -41,6 +42,7 @@ copiée), collez le corps dans « Body », puis « Save ».
 Klaviyo demande la double authentification, et un rôle Manager, Admin ou Owner, pour ajouter un webhook.
 
 **Bon à savoir.** Un profil sans téléphone ne reçoit rien : ajoutez au flow le filtre « Phone Number is set ». Un même
-contact ne reçoit pas deux fois le même message en 24 heures. Un guillemet double dans une valeur (un prénom, un nom de
+contact ne reçoit pas deux fois le même message en 24 heures : Klaviyo montre alors un échec (422) dans l'activité du
+webhook, c'est voulu. Un réglage modifié dans la console donne un nouveau corps, qui part aussitôt. Un guillemet double dans une valeur (un prénom, un nom de
 produit) empêche ce message de partir. Les envois apparaissent dans Campagnes ; au-delà du plafond d'envois de votre
 offre, Klaviyo réessaie pendant 24 heures.

@@ -3352,17 +3352,23 @@ scénario, comment importer des contacts.
   **Aucune route propre** : l'envoi passe par l'API publique, avec tous ses contrôles (catégorie lue chez Meta, STOP et
   blocage relus à l'envoi, numéro délié, fiche créée pour un numéro inconnu) et ses limites (plafond d'appels par minute
   et quota quotidien de modèles de l'offre). Ouvert là où la console l'est : Pro et au-delà.
-- ✅ **Le choix** : un modèle approuvé (qui a son identifiant Meta), ou un scénario qui a un code. Pour un modèle, chaque
-  variable se relie au prénom, au nom, à l'e-mail ou au téléphone du profil Klaviyo, à une donnée de l'événement
-  déclencheur (un chemin, `extra.checkout_url`), ou à un texte fixe, avec un repli facultatif. Un scénario part sans
-  variables : le cœur n'en accepte pas pour un scénario, et son modèle d'ouverture se remplit depuis la fiche.
+- ✅ **Le choix** : un modèle approuvé (qui a son identifiant Meta), ou un scénario publié, qui a un code et ouvre par un
+  modèle WhatsApp (`campaignEligible`, la règle des campagnes) : un autre serait refusé à chaque passage du flow. Pour un
+  modèle, chaque variable se relie au prénom, au nom, à l'e-mail ou au téléphone du profil Klaviyo, à une donnée de
+  l'événement déclencheur (un chemin, `extra.checkout_url`), ou à un texte fixe, avec un repli facultatif. Un scénario
+  part sans variables : le cœur n'en accepte pas pour un scénario, et son modèle d'ouverture se remplit depuis la fiche.
 - ✅ **Le marketing est attesté** : « Envoi marketing » coché, le destinataire porte l'accord avec la source `klaviyo`,
   comme l'envoi marketing d'un workflow HubSpot ; décoché, un modèle Marketing est refusé. Un STOP reste infranchissable.
-- ✅ **Pas deux fois le même message au même contact en 24 h** : la clé d'idempotence du corps est
-  `klaviyo:<téléphone>:<identifiant Meta du modèle | code du scénario>`. Un second passage le même jour avec d'autres
-  valeurs rend `idempotency_key_reused`, et rien ne part ; un réessai de Klaviyo au même corps rejoue le rapport.
+- ✅ **Pas deux fois le même message, du même réglage, au même contact en 24 h** : la clé d'idempotence du corps est
+  `klaviyo:<téléphone>:<identifiant Meta du modèle | code du scénario>:<empreinte du réglage>`. Un second passage le
+  même jour avec d'autres valeurs rend 422 `idempotency_key_reused` (Klaviyo l'affiche en échec dans l'activité du
+  webhook, la page le dit), et rien ne part ; un réessai de Klaviyo au même corps rejoue le rapport. L'empreinte est
+  celle du corps sans sa clé : un réglage corrigé (la case marketing, une variable) donne une clé neuve, donc un essai
+  raté se refait tout de suite au lieu d'attendre 24 h.
 - ✅ **La clé** : « Créer la clé Klaviyo » crée une clé d'API nommée `Klaviyo`, au seul droit `sends:create`, montrée une
   fois ; une clé `Klaviyo` déjà active fait proposer « Créer une nouvelle clé ». Elle compte dans les clés de l'offre.
+  ⚠️ Ce droit couvre aussi les messages libres (`/v1/messages`) et le lancement de tout scénario : la page le dit, et
+  invite à révoquer une clé qui circulerait hors de Klaviyo.
 - ⚠️ **Ce que Klaviyo fait du corps** : il insère les valeurs BRUTES, donc un guillemet double dans un prénom ou un nom
   de produit rend le JSON illisible (400, que Klaviyo classe en « Skipped ») ; un profil sans téléphone est écarté sans
   erreur ; un 429 (plafond par minute) est réessayé par Klaviyo jusqu'à 17 fois sur 24 h. La page le dit.

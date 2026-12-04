@@ -13,9 +13,10 @@
  *   - chaque variable d'un modèle en source `literal` : un appel n'a qu'un destinataire, et le cœur refuse des variables
  *     par destinataire sur un scénario. Klaviyo insère la valeur BRUTE : un guillemet double dans un prénom rend le JSON
  *     illisible (la page le dit) ;
- *   - la clé `klaviyo:<téléphone>:<identifiant Meta du modèle | code du scénario>` : sa vie de 24 h vaut « pas deux fois
- *     le même message au même contact en 24 h », la règle de l'action de workflow HubSpot. L'identifiant plutôt que le
- *     nom : un nom va jusqu'à 512 caractères, la clé s'arrête à 255 ;
+ *   - la clé `klaviyo:<téléphone>:<identifiant Meta du modèle | code du scénario>:<empreinte du réglage>` : sa vie de 24 h
+ *     vaut « pas deux fois le même message, du même réglage, au même contact en 24 h », la règle de l'action de workflow
+ *     HubSpot. Un second passage aux valeurs différentes prend 422 `idempotency_key_reused` (Klaviyo l'affiche en échec,
+ *     la page le dit). L'identifiant plutôt que le nom : un nom va jusqu'à 512 caractères, la clé s'arrête à 255 ;
  *   - « Envoi marketing » : le marchand atteste l'accord, le destinataire le porte avec la source `klaviyo` ; le cœur ne
  *     l'écrit jamais sur une fiche STOP.
  */
@@ -75,6 +76,26 @@ export function valeurKlaviyo(v: ValeurVariable): string {
 }
 
 /** Le corps à coller dans l'action Webhook. Lève sur un choix que le serveur refuserait. */
+/**
+ * L'empreinte du RÉGLAGE (le corps sans sa clé, variables Klaviyo non remplies), FNV-1a sur 32 bits : la clé la porte
+ * pour qu'un réglage corrigé reparte tout de suite (relecture du 2026-12-04). Sans elle, un essai raté (case marketing
+ * oubliée, variable vide) scellait la clé du contact, et l'essai corrigé, d'un autre corps, prenait 422
+ * `idempotency_key_reused` pendant 24 h. Le même réglage garde la même clé : la garde des 24 h tient pour lui.
+ */
+function empreinteDuReglage(corpsSansCle: Record<string, unknown>): string {
+  const texte = JSON.stringify(corpsSansCle);
+  let h = 0x811c9dc5;
+  for (let i = 0; i < texte.length; i += 1) {
+    h ^= texte.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return h.toString(16).padStart(8, '0');
+}
+
+function avecCle(reference: string, corpsSansCle: Record<string, unknown>): Record<string, unknown> {
+  return { idempotencyKey: `klaviyo:${TELEPHONE}:${reference}:${empreinteDuReglage(corpsSansCle)}`, ...corpsSansCle };
+}
+
 export function corpsDuFlow(choix: ChoixFlow): Record<string, unknown> {
   const destinataire = {
     phone: TELEPHONE,
@@ -83,12 +104,11 @@ export function corpsDuFlow(choix: ChoixFlow): Record<string, unknown> {
   const { cible } = choix;
   if (cible.kind === 'scenario') {
     if (cible.code.trim() === '') throw new Error('scénario sans code');
-    return {
-      idempotencyKey: `klaviyo:${TELEPHONE}:${cible.code}`,
+    return avecCle(cible.code, {
       target: { scenario: cible.code },
       category: choix.marketing ? 'marketing' : 'utility',
       recipients: [destinataire],
-    };
+    });
   }
   if (cible.id.trim() === '') throw new Error('modèle sans identifiant Meta');
   if (choix.valeurs.length !== cible.nbVariables) {
@@ -98,12 +118,11 @@ export function corpsDuFlow(choix: ChoixFlow): Record<string, unknown> {
     const repli = (choix.replis[i] ?? '').trim();
     return { position: i + 1, source: { type: 'literal', value: valeurKlaviyo(v) }, ...(repli ? { fallback: repli } : {}) };
   });
-  return {
-    idempotencyKey: `klaviyo:${TELEPHONE}:${cible.id}`,
+  return avecCle(cible.id, {
     target: { template: { name: cible.name, language: cible.language } },
     recipients: [destinataire],
     ...(params.length > 0 ? { params } : {}),
-  };
+  });
 }
 
 export function texteDuCorps(choix: ChoixFlow): string {

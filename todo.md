@@ -7,6 +7,29 @@ minutes, ma boutique : »). Julien a choisi une page de réservation de 15 minut
 en donne l'adresse, elle remplace `DEMO_SHOPIFY` dans `scripts/vitrine/boutique.ts`, puis `npm run vitrine:cas` et
 l'attente de `tests/vitrine-boutique.test.ts`.
 
+## 🟡 Klaviyo, lot A (un flow Klaviyo envoie un modèle) : ce qui reste de la relecture (2026-12-04, aucun rouge)
+
+- **Un envoi à zéro destinataire scelle la clé et laisse une campagne vide** (`lancerEnvoiPublic` appelé par `/v1/sends`,
+  sans `sansCampagneVide`) : un profil sans téléphone, un modèle Marketing sans la case ou une variable vide sans repli
+  laissent une ligne vide dans Campagnes et consomment une unité du quota d'envois de l'API ; le même réglage ne repart
+  vers ce contact qu'après 24 h. L'empreinte du réglage dans la clé règle déjà le cas d'un réglage corrigé ; le reste
+  demande un adaptateur serveur qui passe `sansCampagneVide` (approche A2 de la spec), si un marchand y bute.
+- **Le droit `sends:create` de la clé « Klaviyo » couvre aussi `/v1/messages` (texte libre) et le lancement de tout
+  scénario** : la page et la fiche le disent ; un droit plus étroit (modèles seulement) se crée si un marchand le demande.
+- **Aucun test ne fait passer le corps rendu dans `lancerEnvoiPublic`** : la parité de `tests/klaviyo-flow-corps.test.ts`
+  s'arrête aux schémas. Un test d'intégration prouverait le rejeu au même corps, le 422 à un autre corps, l'écart
+  `no_consent` d'un modèle Marketing sans la case et le destinataire écarté d'un `phone` vide.
+- **Un guillemet double dans une valeur Klaviyo** rend le corps illisible (400, « Skipped » chez Klaviyo) : chercher
+  pendant l'essai réel 335 un filtre d'échappement que Klaviyo applique dans un corps JSON.
+
+## Klaviyo, lots B et C (spec `docs/superpowers/specs/2026-12-04-integration-klaviyo-design.md`, décidés le 2026-12-04)
+
+- **B, les segments Klaviyo en audiences** : la clé privée dans Tools > Intégrations > Klaviyo, les segments suivis (20 au
+  plus) relus la nuit, le bloc « Segments Klaviyo » des filtres du mini-CRM et des campagnes, le critère
+  `klaviyo_segments` pour Claude. Calqué sur les segments Shopify (lot 6c).
+- **C, les signaux WhatsApp dans Klaviyo** : le second adaptateur du dictionnaire, à côté de Batch, qui ne pousse que
+  vers un profil connu de Klaviyo et n'en crée jamais un (Klaviyo facture au profil actif).
+
 ## 🟡 Calendly en direct sur un webhook entrant reste sans secret (relevé le 2026-12-04, lot 2 du CSM)
 
 Calendly ne pose aucun en-tête à soi sur ses appels : il les signe (`Calendly-Webhook-Signature`,

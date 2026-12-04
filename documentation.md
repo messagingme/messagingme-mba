@@ -8275,7 +8275,8 @@ Ajouté par le lot 4 de l'API publique :
    Un flow Klaviyo l'atteint par la route, sans route propre : Scénario > Automation > Klaviyo fabrique le corps de
    `POST /v1/sends` (`web/lib/klaviyo-flow.ts`, parité avec les schémas du serveur par `tests/klaviyo-flow-corps.test.ts`),
    un destinataire `{{ person.phone_number }}`, les valeurs en sources `literal`, et la clé
-   `klaviyo:<téléphone>:<identifiant Meta du modèle | code du scénario>`, qui vaut « pas deux fois en 24 h ».
+   `klaviyo:<téléphone>:<identifiant Meta du modèle | code du scénario>:<empreinte du réglage>`, qui vaut « pas deux
+   fois le même réglage en 24 h » ; l'empreinte (le corps sans sa clé) laisse repartir aussitôt un réglage corrigé.
 56. **Une campagne depuis l'assistant passe par la console, et ne part que sur le clic d'un admin (le oui, B8)**
    (`src/mcp/outils-campagnes.ts`, spec `docs/superpowers/specs/2026-10-20-campagnes-depuis-claude-design.md`). Les
    quatre outils sont gardés par la fonction `console` (celle des campagnes de l'écran) ; les filtres d'analyse, par
