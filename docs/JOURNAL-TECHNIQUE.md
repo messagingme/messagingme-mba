@@ -5,6 +5,22 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-04 : la page Boutiques Shopify vend d'abord, Claude Code ensuite
+
+Demande de Julien (« trop orientée autour de Claude Code ») : la page suit désormais son ordre, « Augmentez vos ventes
+sur votre boutique Shopify », ce que nous faisons en huit cartes (les promotions marquées « Offre Pro »), le pilotage par
+MCP dans Claude Code avec le film, puis « Comment commencer ? » en deux solutions dépliables, Free et Pro, chacune avec
+son « Démarrer » (le tunnel du numéro de la page, l'offre choisie par `?offre=`), et « Démo de 15 min ». Pour la démo,
+Julien a choisi une page de réservation de 15 minutes ; en attendant son adresse, le bouton ouvre le formulaire de
+contact pré-rempli « démo Shopify de 15 minutes, ma boutique : » (`todo.md`). Retirés : le problème, le scénario,
+« Tout ce que Claude fait » et la liste des outils, les quatre étapes, le bouton console, et leurs styles. Au passage,
+la FAQ ne dit plus que l'agent IA n'a pas accès aux commandes (faux depuis le 2026-11-23), et les boutons « Démo » des
+pages HubSpot et Salesforce, dont `site.js` ne connaissait pas la clé, pré-remplissent enfin le formulaire. Mesuré
+pendant le lot : un lien `?offre=…#numero` relatif est refusé sous `/en/` par `tests/vitrine-langues.test.ts`, d'où
+l'adresse entière de la page. Construit dans une copie d'origin (le dossier partagé avait 88 commits de retard), rendu
+vérifié au bureau, au téléphone et en anglais avant le oui de Julien ; le nouveau test vu en échec sur le lien de la
+démo et l'offre de « Démarrer » mutés. `e3088014a`, en ligne 30 secondes après le push.
+
 ## 2026-12-04 : le webhook entrant lit aussi un formulaire (WooCommerce, CartFlows, Sellsy, Elementor)
 
 Décision de Julien du jour (« Oui, maintenant »), tirée de la table des outils du client du CSM : quatre outils de
