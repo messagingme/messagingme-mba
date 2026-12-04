@@ -182,6 +182,47 @@ agenda (`src/csm/besoins/agenda.ts`), qui mènent désormais à l'intégration (
 les trois déclencheurs dans `create_automation` (tâche 6) et un état de l'intégration, avec ce que les gardes du
 catalogue MCP exigent d'un outil neuf.
 
+## Jaunes de la relecture du serveur (2026-12-04), à faire avec le lot de la console
+
+Relecture indépendante unique du serveur (tâches 1 à 7) : 0 rouge, 15 jaunes. Règle du dépôt : ils partent avec le
+prochain lot de fonctionnalité, celui de la carte (tâche 8). 🔴 Les cinq premiers sont à régler AVANT d'ouvrir la carte
+aux clients ; le premier se tranche par l'essai réel (un report fait depuis l'e-mail de Calendly, pas depuis notre bouton).
+
+1. **Le report sans marque** (`traitement.ts`, `fiche.ts`) : si Calendly ne recopie pas `utm_content` sur l'invité d'un
+   report, le nouvel invité est ignoré et l'ancien compte pour toujours. Reprendre la fiche de l'ancien invité par
+   `old_invitee` (parmi les espaces du compte), et borner la durée où un remplacé compte.
+2. **Le déclencheur perdu** (`traitement.ts`) : la fiche est validée avant l'enfilement de l'événement ; un enfilement
+   raté rend 500, Calendly rejoue, l'état ne change plus et le déclencheur ne repart jamais. Enfiler avant la validation,
+   ou poser une marque « déclencheur dû » que la surveillance rejoue.
+3. **Le rattrapage perdu** (`surveillance.ts`) : `prendreRattrapage` efface la demande avant le travail ; une erreur de
+   `traiterInvite` la perd. La reposer sur tout échec, et faire lever la passe à la fin si un compte a échoué (alerte).
+4. **Le rattrapage tronqué** (`surveillance.ts`, `api.ts`) : 200 pages au plus, puis « terminé » sans le dire. Au plafond,
+   reposer la demande depuis le dernier rendez-vous lu et journaliser ; borner la fenêtre lue à chaque passe.
+5. **Un RDV qui survit à la purge** (`store.pg.ts`, `avecFiche`) : revérifier la fiche vivante juste après le verrou
+   (`deleted_at is null`, `for share`) et ne rien écrire si elle a disparu.
+6. **Le 410** (`calendly-webhooks.ts`) : rendu aussi pour un compte sans clé ou sans branchement, donc pendant le
+   branchement (l'abonnement est créé avant que sa clé soit rangée). Ne rendre 410 que si la ligne du compte a disparu,
+   401 sinon ; écrire la décision dans la spec (qui dit « jamais 410 »).
+7. **Le refus d'une automation Calendly sans branchement** (`src/http/automations.ts`) n'existe pas, et `create_automation`
+   ne nomme pas les trois types ; aucun cas Calendly dans les tests des automations, de `event-job` ni du `runner`.
+8. **Les chiffres de la carte** (`store.pg.ts`) : les RDV ignorés ne sont comptés nulle part, et « rangés sur sept jours »
+   se compte sur `recu_le`, remis à `now()` à chaque relivraison et rattrapage. Un compteur d'ignorés par compte et par
+   jour, une date de premier rangement qui ne bouge plus.
+9. **L'état `desactive` jamais écrit** : l'écrire quand la recréation échoue, `actif` après une recréation réussie ;
+   `poserEtatAbonnement` n'a aucun appelant.
+10. **La recréation qui change de portée** (`surveillance.ts`) : refuser quand la portée ou la cible du jeton relu diffère
+    du compte ; refuser une `PUBLIC_API_URL` vide côté worker (et la vérifier dans le `.env.prod` de mm-workers).
+11. **Deux chemins `cta_url` non marqués** : `POST /v1/messages` et l'envoi du MCP (`corpsPourMeta`). Les marquer par
+    `parWaId`, étendre l'inventaire à toute construction de `cta_url` ; corriger le commentaire « seul chemin » de
+    `envois-bloc.ts`. Les boutons de l'agent de Meta partent de chez Meta : le dire dans la fiche d'aide.
+12. **Les tests du marquage** ne lisent que le texte : des faux qui modifient l'adresse, une assertion sur ce que reçoit
+    `sendCtaUrl` et sur l'en-tête `location` ; une fiche supprimée dans le test d'intégration (titre « jamais supprimée »).
+13. **Le silence du marqueur** : ses deux `catch` rendent le lien non marqué sans trace ; les journaliser.
+14. **Ce plan et la spec** décrivent des noms qui ne sont pas ceux du code (`JetonCalendlyRefuse`, `listerRendezVous`,
+    `comptes.pg.ts`, `schemaWebhookCalendly`, les signatures de `traiterInvite` et `declencheurDe`, `integration.branchee`)
+    et gardent leurs deux « à relire » : les remettre à l'état du code, avec la source de `min_start_time` et du tri.
+15. **Le commentaire de `api.ts`** (« bien au-delà de trente jours ») oublie les 365 jours de « Relire l'historique ».
+
 ## Tests
 
 Unitaires et intégration ci-dessus ; chaque garde neuve vérifiée dans les deux sens (le code fautif remis, l'échec et
