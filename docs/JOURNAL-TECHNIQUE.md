@@ -5,6 +5,19 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-04 : la page Boutiques Shopify montre les segments
+
+Demande de Julien (« on ne parle pas assez des segments ») : une section « Vos segments » entre « Ce que nous faisons »
+et le pilotage par MCP. Ceux importés de Shopify (segments suivis, étiquettes des clients, commandes passées jusqu'à
+24 mois), ceux créés à partir des commandes en exemples, enregistrés sous un nom, l'étiquette « Offre Pro » (cibler et
+enregistrer sont des outils du Pro, relu dans leur fonction par le test), et la vraie capture du volet Shopify du mini
+CRM : celle de l'étape 10 de la fiche d'aide, versionnée par son contenu, donc refaite là-bas, elle suit ici. La
+solution Pro et la FAQ le disent aussi. Sa question, vérifiée dans le code : un segment enregistré garde les critères
+Shopify (le bouton vit dans le même panneau que le volet, le serveur les relit avec le même analyseur, l'audience d'une
+campagne passe par le même panneau, et un test l'exerce depuis Claude) ; pas d'essai réel, la SANDBOX n'a pas de
+boutique. Rejoué deux fois sur des commits de pairs (Klaviyo, agent de Meta) sans écart à la régénération ; le test vu
+en échec sur une capture absente. `549261fa4`.
+
 ## 2026-12-04 : l'onglet « Tester » de l'agent de Meta garde ses essais (migration 0340)
 
 Demande de Julien du jour : l'onglet ne gardait rien, revenir dessus le trouvait vide. Conception approuvée (sur le
