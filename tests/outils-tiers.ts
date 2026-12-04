@@ -6,7 +6,8 @@
  *
  * ⚠️ UNE SEULE LISTE, partagée par `tests/api-exemples.test.ts` (la page et ses exemples) et
  * `tests/web-signaux-parite.test.ts` (la section « Ce que nous remontons ») : deux copies divergeraient, et la
- * plus courte laisserait passer un nom que l'autre refuse.
+ * plus courte laisserait passer un nom que l'autre refuse. La seule copie, dans l'e2e des pages de la documentation
+ * (`web/e2e/developers-api.spec.ts`, qui ne lit pas `tests/`), est tenue par `tests/outils-tiers-parite.test.ts`.
  *
  * Klaviyo en est sorti le 2026-12-04 (intégration Klaviyo, lot B2) : c'est désormais une intégration que nous livrons,
  * avec sa carte dans Tools > Intégrations et ses outils de Claude (`get_klaviyo_state`...), nommée comme Shopify, qui
