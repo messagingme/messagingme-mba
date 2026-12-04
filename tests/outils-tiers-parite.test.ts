@@ -12,7 +12,7 @@ describe('la copie de la liste des outils tiers dans l’e2e de la documentation
     const source = readFileSync(new URL('../web/e2e/developers-api.spec.ts', import.meta.url), 'utf8');
     const m = /^const OUTILS_TIERS = \/(.+)\/i;$/m.exec(source);
     expect(m, 'la constante OUTILS_TIERS de l’e2e').not.toBeNull();
-    const alternatives = m![1].split('|');
+    const alternatives = (m?.[1] ?? '').split('|');
     // Chaque nom de la copie est refusé par la liste racine...
     for (const a of alternatives) expect(OUTILS_TIERS.some(([, motif]) => motif.test(a)), a).toBe(true);
     // ... et chaque outil de la liste racine, Batch à part, a son nom dans la copie.
