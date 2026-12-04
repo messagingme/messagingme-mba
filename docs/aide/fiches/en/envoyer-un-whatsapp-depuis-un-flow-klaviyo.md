@@ -1,15 +1,15 @@
 ---
 description: A Klaviyo flow sends a WhatsApp template or starts a scenario through its Webhook action: the console gives you the address, the key and the body to paste.
 slug: send-whatsapp-from-a-klaviyo-flow
-traduit_de: 9d0237
+traduit_de: 706744
 ---
 # Send a WhatsApp message from a Klaviyo flow
 
 An abandoned cart, an order, a profile joining a segment: your Klaviyo flow sends a WhatsApp template, or starts a
 scenario, to the profile going through it. Nothing to install: the flow's Webhook action calls Messaging Me.
 
-**1. Choose what goes out.** In Scenario > Automation > Klaviyo, choose an approved template, or a published scenario that
-starts with a WhatsApp template (the others are not offered). For a Marketing template, tick "Marketing send": you then confirm that these people agreed
+**1. Choose what goes out.** Open Tools > Integrations > Klaviyo, then "Klaviyo automation" (once Klaviyo is connected,
+also in Scenario > Automation). Choose an approved template, or a published scenario that starts with a WhatsApp template. For a Marketing template, tick "Marketing send": you then confirm that these people agreed
 to receive your marketing messages on WhatsApp.
 
 Without this box, a Marketing template is refused. A contact who replied STOP receives nothing, even with it.

@@ -20,8 +20,9 @@ import { Icone } from './Icone';
 import { UtiliserAvecIA } from './UtiliserAvecIA';
 import { useT } from '@/lib/i18n';
 import { repeterAvecGigue } from '@/lib/poll';
-import { arbresNav, groupesAOuvrir, ongletDeLaPage, accesAutorise, navPourRole, navPourOffre, navSansHubspot, navSansShopify, fonctionDeLaPage, premiereDestination, type NavEntree, type Onglet } from '@/lib/nav';
+import { arbresNav, groupesAOuvrir, ongletDeLaPage, accesAutorise, navPourRole, navPourOffre, navSansHubspot, navSansKlaviyo, navSansShopify, fonctionDeLaPage, premiereDestination, type NavEntree, type Onglet } from '@/lib/nav';
 import { lireShopify } from '@/lib/api-shopify';
+import { KLAVIYO_BRANCHEMENT_EVENT, lireKlaviyo, type BranchementKlaviyo } from '@/lib/api-klaviyo';
 import { useOffre } from '@/lib/use-offre';
 import { ACCES_SUSPENDU_EVENT, OFFRE_REFUSEE_EVENT, phraseInclusDans, phraseSansAdresse, type FonctionOffre, type RefusOffre } from '@/lib/offre';
 
@@ -54,6 +55,11 @@ export const UNREAD_CHANGED_EVENT = 'mba:unread-changed';
 const BOUTIQUE_PAR_ESPACE = new Map<string, boolean>();
 /** Un portail HubSpot relié par espace, lu une fois par chargement de la console (l'entrée Scénario > Automation > HubSpot). */
 const PORTAIL_PAR_ESPACE = new Map<string, boolean>();
+/**
+ * Klaviyo branché par espace (l'entrée Scénario > Automation > Klaviyo), lu une fois par chargement de la console, puis
+ * tenu à jour par l'annonce d'un branchement ou d'un débranchement depuis la carte (`KLAVIYO_BRANCHEMENT_EVENT`).
+ */
+const KLAVIYO_PAR_ESPACE = new Map<string, boolean>();
 
 /**
  * Coquille commune : garde d'auth + RBAC, SIDEBAR gauche (nav rôle-aware) + header (menu Compte à droite)
@@ -85,6 +91,8 @@ export function AppShell({ active, fullBleed = false, pleineLargeur = false, fon
   const [boutique, setBoutique] = useState<boolean | null>(null);
   /** Un portail HubSpot est-il relié à l'espace ? `null` tant que ce n'est pas lu : l'entrée reste cachée. */
   const [portail, setPortail] = useState<boolean | null>(null);
+  /** Klaviyo est-il branché dans Tools > Intégrations ? `null` tant que ce n'est pas lu : l'entrée reste cachée. */
+  const [klaviyo, setKlaviyo] = useState<boolean | null>(null);
   // Session tombée : on l'apprend par l'événement émis au premier 401 (cf. `lib/api.ts`).
   const [sessionExpiree, setSessionExpiree] = useState(false);
   // Le dernier refus de l'offre (402, lot 6) : la phrase du serveur, affichée en bandeau avec le lien vers `/offre`.
@@ -247,6 +255,31 @@ export function AppShell({ active, fullBleed = false, pleineLargeur = false, fon
     return () => { alive = false; };
   }, [session, lireLePortail]);
 
+  // Scénario > Automation > Klaviyo n'existe qu'avec Klaviyo branché (décision de Julien, 2026-12-04). Lu comme le portail
+  // HubSpot (sur la Console, par un admin dont l'offre l'ouvre : la carte est une route d'admin de la console), par la vue
+  // de la carte. Une fois par espace ; une panne cache l'entrée sans rien retenir.
+  useEffect(() => {
+    if (!session || !lireLePortail) return;
+    const connu = KLAVIYO_PAR_ESPACE.get(session.tenantId);
+    if (connu !== undefined) { setKlaviyo(connu); return; }
+    let alive = true;
+    lireKlaviyo(session.tenantId)
+      .then((v) => { KLAVIYO_PAR_ESPACE.set(session.tenantId, v.branchee); if (alive) setKlaviyo(v.branchee); })
+      .catch(() => { if (alive) setKlaviyo(false); });
+    return () => { alive = false; };
+  }, [session, lireLePortail]);
+
+  // Brancher ou débrancher Klaviyo sur la carte fait apparaître ou disparaître l'entrée tout de suite, sans recharger.
+  useEffect(() => {
+    const change = (e: Event): void => {
+      const d = (e as CustomEvent<BranchementKlaviyo>).detail;
+      KLAVIYO_PAR_ESPACE.set(d.tenantId, d.branchee);
+      if (session?.tenantId === d.tenantId) setKlaviyo(d.branchee);
+    };
+    window.addEventListener(KLAVIYO_BRANCHEMENT_EVENT, change);
+    return () => window.removeEventListener(KLAVIYO_BRANCHEMENT_EVENT, change);
+  }, [session]);
+
   useEffect(() => {
     const refuse = (e: Event): void => setRefusOffre((e as CustomEvent<RefusOffre>).detail);
     window.addEventListener(OFFRE_REFUSEE_EVENT, refuse);
@@ -338,12 +371,15 @@ export function AppShell({ active, fullBleed = false, pleineLargeur = false, fon
    * passer aussi au corps affichait « Developers » deux fois sur la Console. Attrapé par l'E2E, qui a refusé
    * un sélecteur résolvant à deux éléments.
    */
-  // Les entrées d'une source (Shopify, HubSpot) suivent sa présence. ⚠️ Sauf celle de la PAGE OUVERTE : arrivée par un
+  // Les entrées d'une source (Shopify, HubSpot, Klaviyo) suivent sa présence. ⚠️ Sauf celle de la PAGE OUVERTE : arrivée par un
   // lien ou un favori sans la source, ou avec une source branchée depuis la dernière lecture (retenue par espace jusqu'au
   // prochain chargement), la page reste située dans la barre, éclairée, au lieu d'un groupe ouvert sur rien.
-  const consoleDuCorps = navSansHubspot(
-    navSansShopify(NAV_CONSOLE, boutique === true || active === 'automations-shopify'),
-    portail === true || active === 'automations-hubspot',
+  const consoleDuCorps = navSansKlaviyo(
+    navSansHubspot(
+      navSansShopify(NAV_CONSOLE, boutique === true || active === 'automations-shopify'),
+      portail === true || active === 'automations-hubspot',
+    ),
+    klaviyo === true || active === 'automations-klaviyo',
   );
   const NAV_DU_CORPS: Record<Onglet, NavEntree[]> = { console: consoleDuCorps, inbox: NAV_INBOX, perf: navSansShopify(NAV_PERF, boutique === true) };
   // 🔴 FILTRÉ PAR RÔLE, PAR LA MÊME FONCTION QUE LA GARDE. Un manager ne doit pas voir une liste de dossiers

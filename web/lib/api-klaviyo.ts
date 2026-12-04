@@ -14,6 +14,17 @@ import { request } from './http';
 
 const base = (tenantId: string): string => `/tenants/${tenantId}/integrations/klaviyo`;
 
+/**
+ * Un branchement a changé (brancher, débrancher) : la barre (`AppShell`) en suit l'entrée Scénario > Automation > Klaviyo
+ * sans recharger la page, au lieu de garder sa lecture d'avant.
+ */
+export const KLAVIYO_BRANCHEMENT_EVENT = 'mba:klaviyo-branchement';
+export interface BranchementKlaviyo { tenantId: string; branchee: boolean }
+function annoncerBranchement(tenantId: string, branchee: boolean): void {
+  if (typeof window === 'undefined') return;
+  window.dispatchEvent(new CustomEvent<BranchementKlaviyo>(KLAVIYO_BRANCHEMENT_EVENT, { detail: { tenantId, branchee } }));
+}
+
 export interface SegmentKlaviyoVue {
   segmentId: string;
   nom: string;
@@ -105,13 +116,17 @@ export async function lireKlaviyo(tenantId: string): Promise<IntegrationKlaviyoV
 
 /** Brancher, ou remplacer la clé : Klaviyo l'essaie avant que le serveur la garde ; l'attestation est requise. */
 export async function brancherKlaviyo(tenantId: string, cle: string, langue: 'fr' | 'en'): Promise<IntegrationKlaviyoVue> {
-  return integrationKlaviyoDe(await request<unknown>(`${base(tenantId)}/cle`, {
+  const vue = integrationKlaviyoDe(await request<unknown>(`${base(tenantId)}/cle`, {
     method: 'PUT', body: JSON.stringify({ cle, attestation: true, langue }),
   }));
+  annoncerBranchement(tenantId, vue.branchee);
+  return vue;
 }
 
 export async function debrancherKlaviyo(tenantId: string): Promise<IntegrationKlaviyoVue> {
-  return integrationKlaviyoDe(await request<unknown>(base(tenantId), { method: 'DELETE' }));
+  const vue = integrationKlaviyoDe(await request<unknown>(base(tenantId), { method: 'DELETE' }));
+  annoncerBranchement(tenantId, vue.branchee);
+  return vue;
 }
 
 export async function suivreSegmentsKlaviyo(tenantId: string, suivis: readonly string[]): Promise<GesteKlaviyo> {

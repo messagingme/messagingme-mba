@@ -2,7 +2,7 @@
 description: Un flow Klaviyo envoie un modèle WhatsApp ou lance un scénario par son action Webhook : la console vous donne l'adresse, la clé et le corps à coller.
 ecran: automations-klaviyo
 source_section: Klaviyo : envoyer un modèle WhatsApp depuis un flow (Scénario > Automation > Klaviyo)
-source_empreinte: f1d0e2
+source_empreinte: 872c59
 publique: oui
 rubrique: parler-aux-clients
 rang: 22
@@ -14,8 +14,8 @@ offre: pro
 Un panier abandonné, une commande, une entrée dans un segment : votre flow Klaviyo envoie un modèle WhatsApp, ou lance
 un scénario, au profil qui le traverse. Rien à installer : l'action Webhook du flow appelle Messaging Me.
 
-**1. Choisir ce qui part.** Dans Scénario > Automation > Klaviyo, choisissez un modèle approuvé, ou un scénario publié qui
-commence par un modèle WhatsApp (les autres ne sont pas proposés). Pour un modèle Marketing, cochez « Envoi marketing » : vous attestez alors que ces
+**1. Choisir ce qui part.** Ouvrez Tools > Intégrations > Klaviyo, puis « Automation Klaviyo » (Klaviyo branché, aussi
+dans Scénario > Automation). Choisissez un modèle approuvé, ou un scénario publié qui commence par un modèle WhatsApp. Pour un modèle Marketing, cochez « Envoi marketing » : vous attestez alors que ces
 personnes ont accepté vos messages marketing sur WhatsApp.
 
 Sans cette case, un modèle Marketing est refusé. Un contact qui a dit STOP ne reçoit rien, même avec elle.

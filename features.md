@@ -3362,12 +3362,14 @@ scénario, comment importer des contacts.
 ## Klaviyo : envoyer un modèle WhatsApp depuis un flow (Scénario > Automation > Klaviyo)
 
 - ✅ **Un flow Klaviyo envoie un modèle WhatsApp, ou lance un scénario** (lot A de l'intégration Klaviyo, 2026-12-04,
-  spec `docs/superpowers/specs/2026-12-04-integration-klaviyo-design.md`). La page Scénario > Automation > Klaviyo,
-  toujours dans la barre (aucun branchement avant), fabrique les trois éléments que le marchand colle dans l'action
+  spec `docs/superpowers/specs/2026-12-04-integration-klaviyo-design.md`). La page Scénario > Automation > Klaviyo
+  fabrique les trois éléments que le marchand colle dans l'action
   « Webhook » de son flow : l'adresse (`/v1/sends` de l'API publique), deux en-têtes (`Content-Type: application/json`
   puis `Authorization`) et le corps JSON. 🔴 Klaviyo ne pose pas `Content-Type` de lui-même : sans lui, l'API refuse le
   corps en 415 avant même de lire la clé (mesuré le 2026-12-04), donc chaque passage du flow échouait. Tools >
-  Intégrations a aussi une carte Klaviyo, qui mène à cette page et au guide (rien à y brancher au lot A).
+  Intégrations a aussi une carte Klaviyo, qui mène à cette page et au guide, sans rien à y brancher. L'entrée Scénario >
+  Automation > Klaviyo n'apparaît dans la barre qu'une fois Klaviyo branché sur cette carte (décision de Julien,
+  2026-12-04), comme Shopify avec une boutique et HubSpot avec un portail ; avant, la carte mène à la page.
   **Aucune route propre** : l'envoi passe par l'API publique, avec tous ses contrôles (catégorie lue chez Meta, STOP et
   blocage relus à l'envoi, numéro délié, fiche créée pour un numéro inconnu) et ses limites (plafond d'appels par minute
   et quota quotidien de modèles de l'offre). Ouvert là où la console l'est : Pro et au-delà.

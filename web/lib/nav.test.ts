@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { readFile } from 'node:fs/promises';
-import { accesAutorise, arbresNav, cheminDeNav, contientLaCle, fonctionDeLaPage, groupesAOuvrir, navPourOffre, navPourRole, navSansHubspot, navSansShopify, ongletDeLaPage, premiereDestination, ECRANS_FREE, ONGLETS, type NavEntree, type Onglet } from './nav';
+import { accesAutorise, arbresNav, cheminDeNav, contientLaCle, fonctionDeLaPage, groupesAOuvrir, navPourOffre, navPourRole, navSansHubspot, navSansKlaviyo, navSansShopify, ongletDeLaPage, premiereDestination, ECRANS_FREE, ONGLETS, type NavEntree, type Onglet } from './nav';
 
 /**
  * La chaîne d'ancêtres d'une page dans la barre de navigation.
@@ -409,9 +409,10 @@ describe('le menu « Scénario »', () => {
 
 /**
  * 🔴 UNE ENTRÉE PAR SOURCE, ET SEULEMENT AVEC SA SOURCE (spec du menu « Scénario », § 2) : Shopify avec une boutique,
- * HubSpot avec un portail relié. « Autres » reste toujours : le groupe Automation n'est jamais vide.
+ * HubSpot avec un portail relié, Klaviyo une fois branché (décision de Julien, 2026-12-04). « Autres » reste toujours : le
+ * groupe Automation n'est jamais vide.
  */
-describe('navSansShopify et navSansHubspot', () => {
+describe('navSansShopify, navSansHubspot et navSansKlaviyo', () => {
   const t = (fr: string) => fr;
   const cles = (items: NavEntree[]): string[] => items.flatMap((e) => [e.key, ...cles(e.children ?? [])]);
   const tout = () => {
@@ -421,7 +422,7 @@ describe('navSansShopify et navSansHubspot', () => {
 
   it('🔴 sans boutique, les DEUX entrées Shopify disparaissent, Quantitatif et Automation, à toute profondeur', () => {
     // Présentes d'abord : sans elles, le filtre passerait sur une barre qui ne les a jamais eues.
-    expect(cles(tout())).toEqual(expect.arrayContaining(['quanti-shopify', 'automations-shopify', 'automations-hubspot']));
+    expect(cles(tout())).toEqual(expect.arrayContaining(['quanti-shopify', 'automations-shopify', 'automations-hubspot', 'automations-klaviyo']));
     expect(cles(navSansShopify(tout(), false))).toEqual(cles(tout()).filter((k) => k !== 'quanti-shopify' && k !== 'automations-shopify'));
     expect(cles(navSansShopify(tout(), true))).toEqual(cles(tout()));
   });
@@ -431,10 +432,17 @@ describe('navSansShopify et navSansHubspot', () => {
     expect(cles(navSansHubspot(tout(), true))).toEqual(cles(tout()));
   });
 
-  it('les deux à la fois : Automation garde Klaviyo (rien à brancher avant) et « Autres », à leurs adresses', () => {
-    const haut = navSansHubspot(navSansShopify(arbresNav(t).console, false), false);
-    const automation = haut.find((e) => e.key === 'scenario')?.children?.find((e) => e.key === 'automation');
-    expect(automation?.children?.map((e) => [e.key, e.href])).toEqual([['automations-klaviyo', '/automations/klaviyo'], ['automations', '/automations']]);
+  it('🔴 sans Klaviyo branché, son entrée disparaît, et rien d’autre ; branché, tout reste', () => {
+    expect(cles(navSansKlaviyo(tout(), false))).toEqual(cles(tout()).filter((k) => k !== 'automations-klaviyo'));
+    expect(cles(navSansKlaviyo(tout(), true))).toEqual(cles(tout()));
+  });
+
+  it('les trois à la fois : Automation garde « Autres », à son adresse ; avec Klaviyo seul branché, Klaviyo puis Autres', () => {
+    const automationDe = (items: NavEntree[]) => items.find((e) => e.key === 'scenario')?.children?.find((e) => e.key === 'automation');
+    const sans = navSansKlaviyo(navSansHubspot(navSansShopify(arbresNav(t).console, false), false), false);
+    expect(automationDe(sans)?.children?.map((e) => [e.key, e.href])).toEqual([['automations', '/automations']]);
+    const avecKlaviyo = navSansKlaviyo(navSansHubspot(navSansShopify(arbresNav(t).console, false), false), true);
+    expect(automationDe(avecKlaviyo)?.children?.map((e) => [e.key, e.href])).toEqual([['automations-klaviyo', '/automations/klaviyo'], ['automations', '/automations']]);
   });
 });
 

@@ -240,6 +240,16 @@ export function navSansHubspot(items: NavEntree[], portail: boolean): NavEntree[
   return portail ? items : sansCles(items, ['automations-hubspot']);
 }
 
+/**
+ * Scénario > Automation > Klaviyo n'apparaît qu'une fois Klaviyo branché dans Tools > Intégrations > Klaviyo (décision de
+ * Julien, 2026-12-04) : sans lui, l'entrée disparaît. L'envoi depuis un flow (lot A) reste joignable avant tout branchement
+ * par la carte Klaviyo, qui mène à sa page. `branchee` vient de la lecture de la carte ; une panne de cette lecture cache
+ * l'entrée aussi.
+ */
+export function navSansKlaviyo(items: NavEntree[], branchee: boolean): NavEntree[] {
+  return branchee ? items : sansCles(items, ['automations-klaviyo']);
+}
+
 /** La première adresse ouverte d'un arbre, dans l'ordre de la barre : la destination d'un onglet. `null` si aucune. */
 export function premiereDestination(items: NavEntree[]): string | null {
   for (const item of items) {
@@ -353,9 +363,9 @@ export function arbresNav(t: Traducteur, badgeInbox = 0): ListesNav {
     /**
      * 🔴 « SCÉNARIO » REMPLACE « AUTOMATION » (menu « Scénario », lot 7 ; spec du 2026-11-18, § 2, cadrée avec Julien) :
      * le **Builder** (l'ancien Contenu > Scénario, déplacé) et l'**Automation**, rangée PAR SOURCE. Shopify n'apparaît
-     * qu'avec une boutique (`navSansShopify`), HubSpot qu'avec un portail relié (`navSansHubspot`) ; Klaviyo toujours (lot A
-     * de l'intégration Klaviyo : un flow Klaviyo appelle l'API, rien à brancher avant) ; « Autres » (les automations du
-     * Builder) toujours, donc le groupe n'est jamais vide.
+     * qu'avec une boutique (`navSansShopify`), HubSpot qu'avec un portail relié (`navSansHubspot`), Klaviyo qu'une fois
+     * branché dans Tools > Intégrations (`navSansKlaviyo`, décision de Julien du 2026-12-04 ; avant, la carte Klaviyo mène à
+     * sa page) ; « Autres » (les automations du Builder) toujours, donc le groupe n'est jamais vide.
      * ⚠️ AUCUNE ADRESSE NE BOUGE : `/workflows` et `/automations` gardent leur page et leur clé. Un favori ou un lien
      * d'e-mail rouvre la même page, sous son nouveau chemin. Les rôles suivent `automations` : réservé aux admins.
      */

@@ -5,6 +5,26 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-04 : Klaviyo : l'entrée Scénario > Automation > Klaviyo seulement Klaviyo branché ; B2 en production
+
+Demande de Julien, le soir même : « tant que Klaviyo n'est pas enclenché dans Tools, il ne faut pas faire apparaître
+Klaviyo dans Scénario > Automation > Klaviyo ». L'entrée suit désormais le branchement, comme Shopify avec une boutique et
+HubSpot avec un portail (`navSansKlaviyo`, `web/lib/nav.ts`), au lieu d'être toujours là (le lot A l'avait voulue visible
+parce que l'envoi depuis un flow ne demande rien à brancher). Livré en direct : un écran, réversible, sans envoi.
+
+- La coque lit la vue de la carte Klaviyo une fois par espace, comme le portail HubSpot ; brancher ou débrancher sur la
+  carte l'annonce (`KLAVIYO_BRANCHEMENT_EVENT`, émis par le client de la carte), et l'entrée apparaît ou disparaît sans
+  recharger. La page elle-même reste joignable : la carte Klaviyo y mène avant tout branchement, et elle garde son entrée,
+  éclairée, quand on y arrive par ce lien.
+- La fiche « Envoyer un WhatsApp depuis un flow Klaviyo » passe par la carte à son étape 1 ; `features.md` le dit.
+- Vérifié : le filtre (`web/lib/nav.test.ts`), l'e2e du menu Scénario (sans Klaviyo, seul « Autres » reste ; branché
+  depuis la carte, l'entrée apparaît sans recharger ; la page arrivée par le lien garde son entrée) et ceux des pages
+  Klaviyo, sur la console construite.
+
+**B2 en production** le même soir, à 21 h 48 UTC (run 47396374983, approuvé par Julien) : la route du volet des filtres
+répond 401 au lieu de 404, l'image en service est `19f664648`, le plugin 0.3.107 est publié (run 47432215738) et le bot
+d'aide a rechargé les fiches de `d94bbebea` (394 lignes). Le volet Klaviyo des filtres (B2-console) est donc visible.
+
 ## 2026-12-04 : CSM virtuel, lot 0 : l'onglet « Activation » de /ops (poussé, à déployer)
 
 Le lot 0 du programme du CSM, « mesurer le point de départ » (`94c44e3e0`, plan
