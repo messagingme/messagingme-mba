@@ -6,17 +6,15 @@ Calendly ne pose aucun en-tête à soi sur ses appels : il les signe (`Calendly-
 `t=<horodatage>,v1=<HMAC-SHA256 de « horodatage.corps »>`, avec une clé posée à la création de l'abonnement). Branché
 en direct sur un webhook entrant, qui ne lit que `X-Webhook-Secret`, il reste donc sans secret : qui connaît l'adresse
 peut faire partir les confirmations du besoin « agenda » vers n'importe quel numéro. Parade d'aujourd'hui : passer par
-Make, qui sait poser `X-Webhook-Secret`. À décider par Julien : un mode « signature de l'éditeur » sur le webhook
-entrant (`src/http/webhook-entrant.ts`), Calendly d'abord.
+Make, qui sait poser `X-Webhook-Secret`. Décision de Julien du 2026-12-04 : plus tard (le risque est faible, l'adresse
+est secrète et ses appels plafonnés). Le jour venu : un mode « signature de l'éditeur » sur le webhook entrant
+(`src/http/webhook-entrant.ts`), Calendly d'abord, la clé de signature saisie dans la console.
 
-## 🟡 Le webhook entrant refuse un corps en formulaire : quatre outils de clients passent par une passerelle (relevé le 2026-12-04, lot 2 du CSM)
+## 🟡 Un caractère nul dans une valeur reçue par un webhook entrant fait échouer l'écriture du contact (relecture du 2026-12-04)
 
-La route `/w/:code` (`src/http/webhook-entrant.ts`) n'a aucun lecteur de corps `application/x-www-form-urlencoded` :
-Fastify répond 415 avant le webhook. La table des outils du client (`src/csm/outils-du-client.ts`) en tire quatre
-passerelles qu'un lecteur de formulaire éviterait : l'appel d'essai de WooCommerce à l'activation (`webhook_id=N`, il
-attend un 2xx), le panier abandonné de l'extension CartFlows (avec le téléphone et le lien de reprise), le webhook de
-Sellsy (en formulaire par défaut) et l'action « Webhook » d'Elementor (observée en formulaire). À décider par Julien :
-lire ce corps comme du JSON plat, avec la même borne de taille et le même mapping.
+Un `%00` dans un formulaire (ou `\u0000` dans un JSON, possible avant ce lot) arrive jusqu'à `ecrireContact` : Postgres
+refuse le texte (22021) et la route rend une erreur 500 au tiers, qui réessaie. À faire : retirer les caractères nuls des
+valeurs extraites (`extraireDuPayload`), pour les deux formats, avec un test de la route.
 
 ## 🟡 La campagne de scénario figée sur son modèle d'ouverture (B10, livraison 9d) : ce qui reste (2026-12-03)
 

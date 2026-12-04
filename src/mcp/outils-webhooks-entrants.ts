@@ -148,7 +148,7 @@ export const OUTILS_WEBHOOKS_ENTRANTS: OutilMcp[] = [
     fonction: 'console',
     description:
       'The workspace\'s incoming webhooks, as the console Webhooks page shows them: the addresses that a tool (a website '
-      + 'form, an automation tool, a CRM, an application) calls with POST and a JSON body. Each one with whether it is '
+      + 'form, an automation tool, a CRM, an application) calls with POST and a JSON or form body. Each one with whether it is '
       + 'active, whether a call must carry its secret (has_secret), its mapping (path in the received JSON, target), '
       + 'whether a call creates unknown contacts and declares their consent, the scenario it starts (scenario_id), the date '
       + 'of its last call and the contacts it created. The address is not given here: it opens the door to whoever has '
@@ -185,7 +185,8 @@ export const OUTILS_WEBHOOKS_ENTRANTS: OutilMcp[] = [
     fonction: 'console',
     description:
       'Creates an incoming webhook, as the console Webhooks page does: an address that a tool (a website form, an '
-      + 'automation tool, a CRM, an application) calls with POST and a JSON body; each call files the values its mapping points to '
+      + 'automation tool, a CRM, an application) calls with POST and a JSON body, or a form body (application/x-www-form-urlencoded, '
+      + 'its keys read as JSON paths: billing[phone] is billing.phone); each call files the values its mapping points to '
       + 'into the contact its phone designates. Returns its id and its address (url), ONCE: give it to the tool, or put '
       + 'it in the application\'s environment, never in public code; afterwards an administrator copies it from the '
       + 'console Webhooks page. To build the mapping, have the tool send one real call, '
@@ -218,7 +219,7 @@ export const OUTILS_WEBHOOKS_ENTRANTS: OutilMcp[] = [
       return {
         webhook_id: r.id, url: r.url, name: r.input.name, enabled: r.input.enabled, creates_contacts: r.input.createContact,
         opt_in: r.input.optIn, mapping: r.input.mapping.map((m) => ({ path: m.chemin, target: m.cible })),
-        a_faire: 'Donner l’adresse à l’outil (méthode POST, corps JSON), lui faire envoyer un vrai appel, puis lire ce qu’il a '
+        a_faire: 'Donner l’adresse à l’outil (méthode POST, corps JSON ou formulaire), lui faire envoyer un vrai appel, puis lire ce qu’il a '
           + 'envoyé (get_incoming_webhook) et ranger ses valeurs (update_incoming_webhook, mapping).',
       };
     },

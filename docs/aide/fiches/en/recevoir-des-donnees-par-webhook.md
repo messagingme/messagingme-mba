@@ -1,7 +1,7 @@
 ---
 description: Receive data from Make, n8n, Zapier or a form through an incoming webhook: the address, the test, where each value goes, the contact.
 slug: receive-data-by-webhook
-traduit_de: 69b5be
+traduit_de: 22d27f
 ---
 # Receive data by webhook
 
@@ -14,7 +14,7 @@ there when something happens on its side, and you choose, by clicking, where eac
   to it.
 
 **2. Give the address to your tool.** Open the webhook: "Copy" the address in the section "1. The address to give your
-tool", and paste it into your tool, as a POST with a JSON body.
+tool", and paste it into your tool, as a POST, with a JSON or form body.
 
 - The address works as a key. A secret, to put in a header, is optional: "Generate a secret", then copy it right away,
   it is never shown again.

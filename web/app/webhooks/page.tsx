@@ -359,7 +359,7 @@ function Detail({
       {/* 1. L'adresse ------------------------------------------------------------------------------ */}
       <div className={cardCls}>
         <h4 className="text-sm font-medium text-ink-900">{t('1. L’adresse à donner à votre outil', '1. The address to give your tool')}</h4>
-        <p className="mt-1 text-sm text-ink-500">{t('Méthode POST, corps JSON.', 'POST method, JSON body.')}</p>
+        <p className="mt-1 text-sm text-ink-500">{t('Méthode POST, corps JSON ou formulaire.', 'POST method, JSON or form body.')}</p>
         <div className="mt-2 flex items-center gap-2">
           <code className="min-w-0 flex-1 overflow-x-auto rounded-controle bg-ink-50 px-3 py-2 font-mono text-xs text-ink-900" data-testid="webhook-url">{hook.url}</code>
           <Bouton variante="secondaire"

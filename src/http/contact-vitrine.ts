@@ -44,12 +44,19 @@ export const uneLigne = (s: string): string => s.replace(/\s+/g, ' ').trim();
 
 /**
  * Monte des routes qui lisent un formulaire HTML natif. Le lecteur n'existe que dans cette portée : ailleurs, un corps
- * urlencoded reste refusé (415). Partagé par les formulaires de la vitrine (contact, livre blanc).
+ * urlencoded reste refusé (415). Partagé par les formulaires de la vitrine (contact, livre blanc), à plat, et par le
+ * webhook entrant, qui y passe son lecteur à crochets (`lireFormulaire`). La borne de 64 000 octets vaut pour une route
+ * qui n'en pose pas : celle d'une route (`bodyLimit`) prime sur celle du lecteur, mesuré le 2026-12-04.
  */
-export function routesDeFormulaire(app: FastifyInstance, monter: (portee: FastifyInstance) => void): void {
+export function routesDeFormulaire(
+  app: FastifyInstance,
+  monter: (portee: FastifyInstance) => void,
+  options: { lire?: (corps: string) => unknown } = {},
+): void {
+  const lire = options.lire ?? ((corps: string): unknown => Object.fromEntries(new URLSearchParams(corps)));
   void app.register(async (portee) => {
     portee.addContentTypeParser('application/x-www-form-urlencoded', { parseAs: 'string', bodyLimit: 64_000 }, (_req, corps, fait) => {
-      fait(null, Object.fromEntries(new URLSearchParams(String(corps))));
+      fait(null, lire(String(corps)));
     });
     monter(portee);
   });

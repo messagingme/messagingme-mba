@@ -11,10 +11,10 @@
  * d'essai (`get_incoming_webhook`). Les noms d'écrans, d'offres et de déclencheurs sont ceux des éditeurs, tels quels.
  * `tests/csm-catalogue.test.ts` garde la forme de chaque ligne.
  *
- * Notre côté, qui décide de la voie : le webhook entrant reçoit un POST au corps JSON, ne répond à aucune validation, ne
- * relit aucune API, ne lit pas un corps en formulaire, peut exiger un secret dans l'en-tête X-Webhook-Secret, et range le
- * contact par son numéro de portable, un numéro sans indicatif étant lu comme français (`src/http/webhook-entrant.ts`,
- * `normalizePhone(…, 'FR')`).
+ * Notre côté, qui décide de la voie : le webhook entrant reçoit un POST au corps JSON ou en formulaire (depuis le
+ * 2026-12-04, `lireFormulaire` ; pas un multipart), ne répond à aucune validation, ne relit aucune API, peut exiger un
+ * secret dans l'en-tête X-Webhook-Secret, et range le contact par son numéro de portable, un numéro sans indicatif étant
+ * lu comme français (`src/http/webhook-entrant.ts`, `normalizePhone(…, 'FR')`).
  */
 
 /** Ce que l'outil tient chez le client : son agenda, ses formulaires, ses devis, sa boutique en ligne. */
@@ -226,8 +226,8 @@ export const OUTILS_DU_CLIENT: readonly OutilDuClient[] = [
     nom: 'Acuity Scheduling',
     famille: 'agenda',
     voie: 'passerelle',
-    prevenir: 'Il prévient une adresse (« Integrations », réglage Webhook), mais en formulaire et avec des identifiants '
-      + 'seulement, à relire par son API : notre webhook ne lit pas ce corps. Par une passerelle.',
+    prevenir: 'Il prévient une adresse (« Integrations », réglage Webhook), mais avec des identifiants seulement, à '
+      + 'relire par son API, que notre webhook ne relit pas : ni le portable ni l’heure n’y sont. Par une passerelle.',
     secret: 'Par la passerelle.',
     telephone: '« phone », quand « Require phone number » est coché (« Scheduling Page », « Settings », « Booking '
       + 'behavior »).',
@@ -469,13 +469,13 @@ export const OUTILS_DU_CLIENT: readonly OutilDuClient[] = [
     id: 'elementor',
     nom: 'Elementor (WordPress)',
     famille: 'formulaire',
-    voie: 'passerelle',
-    prevenir: 'Son action « Webhook » (« Actions After Submit » du widget Form, offre Advanced Solo au moins, pas '
-      + 'Essential) envoie un corps qu’aucune page officielle ne décrit, observé en formulaire : notre webhook ne le '
-      + 'lit pas. Par une passerelle.',
-    secret: 'Par la passerelle.',
+    voie: 'direct',
+    prevenir: 'De lui-même, par son action « Webhook » (« Actions After Submit » du widget Form, offre Advanced Solo au '
+      + 'moins, pas Essential) : un corps qu’aucune page officielle ne décrit, observé en formulaire, que notre webhook '
+      + 'lit depuis le 2026-12-04. À constater sur la réponse d’essai.',
+    secret: 'Non : aucun en-tête à soi. En direct, sans secret ; avec le secret, une passerelle.',
     telephone: 'Le champ « Tel », à cocher « Required », tel que tapé.',
-    donnees: 'Par la passerelle, à relire sur la réponse d’essai.',
+    donnees: 'Observées rangées par libellé de champ, avec « form_id » et « form_name » : à relire sur la réponse d’essai.',
     passerelles: 'Make (« Watch Forms »), Zapier (« Webhooks by Zapier », « Catch Hook »), n8n (nœud « Webhook » ; sa '
       + 'lecture d’un corps en formulaire n’est pas vérifiée).',
     pieges: [],
@@ -601,8 +601,9 @@ export const OUTILS_DU_CLIENT: readonly OutilDuClient[] = [
     famille: 'devis',
     voie: 'passerelle',
     prevenir: 'Il prévient une adresse (« Menu », « Réglages », « Portail développeurs », « Webhooks », administrateurs '
-      + 'seulement), sur des événements dont ceux des devis, mais en formulaire par défaut : le JSON ne se choisit qu’à '
-      + 'la création par son API. Par une passerelle, qui relit aussi le contact.',
+      + 'seulement), sur des événements dont ceux des devis, en formulaire par défaut, que notre webhook lit depuis le '
+      + '2026-12-04 ; mais le portable du contact n’y est pas vérifié. Par une passerelle, qui relit le contact, tant que '
+      + 'l’appel d’essai ne montre pas le portable.',
     secret: 'Non : aucun en-tête à soi (il signe par « X-Webhook-Signature »).',
     telephone: 'Non vérifié : la passerelle le relit sur la fiche du contact.',
     donnees: 'Non vérifié, lien public du devis compris : à lire sur l’appel d’essai.',
@@ -713,20 +714,22 @@ export const OUTILS_DU_CLIENT: readonly OutilDuClient[] = [
     id: 'woocommerce',
     nom: 'WooCommerce',
     famille: 'boutique',
-    voie: 'passerelle',
-    prevenir: 'Ses commandes partent en webhook, gratuitement (« WooCommerce », « Settings », « Advanced », « Webhooks » : '
-      + '« Name », « Status », « Topic », « Delivery URL », « Secret »), en JSON complet ; mais son appel d’essai, à '
-      + 'l’activation, part en formulaire, que notre webhook refuse. Le panier abandonné n’a aucun webhook dans '
+    voie: 'direct',
+    prevenir: 'De lui-même, gratuitement : ses commandes partent en webhook (« WooCommerce », « Settings », « Advanced », '
+      + '« Webhooks » : « Name », « Status », « Topic », « Delivery URL », « Secret »), en JSON complet, et son appel '
+      + 'd’essai à l’activation, en formulaire, est lu depuis le 2026-12-04. Le panier abandonné n’a aucun webhook dans '
       + 'WooCommerce : l’extension gratuite « Cart Abandonment Recovery » (CartFlows) en envoie un, en formulaire, avec le '
-      + 'téléphone et le lien du panier. Les deux par une passerelle.',
-    secret: 'Par la passerelle : l’écran de WooCommerce ne pose aucun en-tête à soi.',
+      + 'téléphone et le lien du panier (« WooCommerce », « Cart Abandonment », « Integrations », « Webhook », « Enable '
+      + 'Webhook »).',
+    secret: 'Non : ni l’écran de WooCommerce ni CartFlows ne posent d’en-tête à soi. En direct, sans secret ; avec le '
+      + 'secret, une passerelle.',
     telephone: '« billing.phone » de la commande, tel que saisi ; chez CartFlows, « phone_number », seulement si le client '
       + 'l’a tapé au paiement.',
     donnees: 'La commande : son statut (« processing » ou « completed » pour une commande payée) et son lien de paiement '
       + '(« payment_url ») ; le panier de CartFlows : son lien de reprise (« checkout_url »), son total, ses produits.',
-    passerelles: 'Commande : Make (« New Event », instantané, ou « Watch Orders »), n8n (« WooCommerce Trigger »), '
-      + 'Zapier (« Order », avec l’extension payante « WooCommerce Zapier »). Panier : le webhook de CartFlows vers Make '
-      + '(« Custom webhook ») ou n8n (« Webhook »), puis notre webhook.',
+    passerelles: 'Pour le secret seulement. Commande : Make (« New Event », instantané, ou « Watch Orders »), n8n '
+      + '(« WooCommerce Trigger »), Zapier (« Order », avec l’extension payante « WooCommerce Zapier »). Panier : le '
+      + 'webhook de CartFlows vers Make (« Custom webhook ») ou n8n (« Webhook »).',
     pieges: [
       'Une commande créée l’est avant le paiement (statut « pending ») : une commande payée se lit à son statut.',
       'CartFlows compte un panier abandonné au bout de 10 minutes au moins, et peut envoyer deux fois la commande finie.',

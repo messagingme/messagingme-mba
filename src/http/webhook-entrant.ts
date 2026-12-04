@@ -1,16 +1,19 @@
-import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { sha256Hex, timingSafeEqualStr } from '../lib/signature';
 import { normalizePhone } from '../crm/phone';
 import { waIdOf } from '../crm/identity';
+import { lireFormulaire } from '../webhook-entrant/formulaire';
 import { extraireDuPayload } from '../webhook-entrant/mapping';
 import type { WebhookPublic } from '../webhook-entrant/modele';
 import { ClesResolues, RateLimiter, avertissementBorne, consommerEnSilence } from '../auth/rate-limit';
 import { messageDe } from '../lib/erreur';
+import { routesDeFormulaire } from './contact-vitrine';
 
 /**
  * Route publique des webhooks entrants : `POST /w/:code`. Un outil tiers (Zapier, Make, un CRM, un formulaire)
- * y poste du JSON ; on en extrait des valeurs vers des champs de contact et on publie l'événement qui déclenchera
- * le scénario configuré. Quatre règles :
+ * y poste du JSON, ou un formulaire (`application/x-www-form-urlencoded`, lu comme un JSON par `lireFormulaire`,
+ * décision du 2026-12-04 : WooCommerce, CartFlows, Sellsy, Elementor) ; on en extrait des valeurs vers des champs de
+ * contact et on publie l'événement qui déclenchera le scénario configuré. Quatre règles :
  *  1. 🔴 L'espace vient du code, jamais du corps : cette URL est remise à un tiers quelconque.
  *  2. Aucune décision ici : ce sont les garde-fous de `runAutomations` qui décident si un scénario part.
  *  3. Toujours 200 sur un appel bien formé, même quand rien n'a été fait (un tiers qui reçoit une erreur réessaie
@@ -27,6 +30,21 @@ const CODE_RE = /^[0-9a-hjkmnp-tv-z]{26}$/;
 
 /** Corps accepté. Au-delà, ce n'est plus un événement, c'est un export. */
 export const TAILLE_MAX_CORPS = 128_000;
+
+const CORPS_VIDE = 'corps vide : postez un objet JSON ou un formulaire';
+
+/**
+ * La marque d'un JSON posté sous l'étiquette d'un formulaire (relecture du 2026-12-04) : lu en formulaire, il deviendrait
+ * une clé illisible ou une seule clé sans valeur, et la route rendrait un 200 qui ne trouve rien. On le dit au tiers.
+ */
+const JSON_EN_FORMULAIRE = Symbol('json-en-formulaire');
+
+/** Le lecteur des formulaires de cette route : `lireFormulaire`, sauf pour un corps qui commence comme un JSON. */
+const lireCorpsFormulaire = (corps: string): unknown => (/^\s*[{[]/.test(corps) ? JSON_EN_FORMULAIRE : lireFormulaire(corps));
+
+/** Le corps est-il un formulaire ? Le type seul, sans ses paramètres (`; charset=UTF-8`). */
+const estFormulaire = (type: string | undefined): boolean =>
+  (type ?? '').split(';')[0]!.trim().toLowerCase() === 'application/x-www-form-urlencoded';
 
 /** Ce que la route sait faire écrire, sans savoir comment. */
 export interface WebhooksEntrantsDep {
@@ -107,7 +125,7 @@ export function registerWebhookEntrant(app: FastifyInstance, deps: WebhookEntran
     'webhook entrant : budget des codes jamais vus épuisé (CODES_INCONNUS_PAR_MINUTE), des codes inconnus reçoivent 429',
   );
 
-  app.post('/w/:code', { bodyLimit: TAILLE_MAX_CORPS }, async (req, reply) => {
+  const recevoir = async (req: FastifyRequest, reply: FastifyReply) => {
     const { code } = req.params as { code: string };
     const normalise = typeof code === 'string' ? code.trim().toLowerCase() : '';
 
@@ -154,15 +172,25 @@ export function registerWebhookEntrant(app: FastifyInstance, deps: WebhookEntran
       }
     }
 
-    // Le parser JSON global transforme un corps invalide en `{}` sans lever (il est écrit pour le webhook Meta,
-    // où la signature tranche ensuite) : c'est le corps brut qui tranche.
-    const raw = (req as WithRawBody).rawBody;
-    if (!raw || raw.length === 0) return reply.code(400).send({ error: 'corps vide : postez un objet JSON' });
-    try {
-      JSON.parse(raw.toString('utf8'));
-    } catch {
-      // 400 et pas 200 : ici l'intégrateur doit voir son erreur, et il n'y a rien à enregistrer comme payload.
-      return reply.code(400).send({ error: 'corps JSON invalide' });
+    if (estFormulaire(req.headers['content-type'])) {
+      // Lu par le lecteur de cette seule route (`lireFormulaire`), qui ne lève jamais : un formulaire sans clé lisible
+      // est un corps vide, comme un corps absent (que Fastify ne fait pas lire).
+      const lu = req.body;
+      if (lu === JSON_EN_FORMULAIRE) {
+        return reply.code(400).send({ error: 'corps JSON envoyé comme formulaire : déclarez-le en application/json' });
+      }
+      if (typeof lu !== 'object' || lu === null || Object.keys(lu).length === 0) return reply.code(400).send({ error: CORPS_VIDE });
+    } else {
+      // Le parser JSON global transforme un corps invalide en `{}` sans lever (il est écrit pour le webhook Meta,
+      // où la signature tranche ensuite) : c'est le corps brut qui tranche.
+      const raw = (req as WithRawBody).rawBody;
+      if (!raw || raw.length === 0) return reply.code(400).send({ error: CORPS_VIDE });
+      try {
+        JSON.parse(raw.toString('utf8'));
+      } catch {
+        // 400 et pas 200 : ici l'intégrateur doit voir son erreur, et il n'y a rien à enregistrer comme payload.
+        return reply.code(400).send({ error: 'corps JSON invalide' });
+      }
     }
     const payload = req.body;
 
@@ -248,5 +276,11 @@ export function registerWebhookEntrant(app: FastifyInstance, deps: WebhookEntran
     }
 
     return reply.code(200).send(reponse);
-  });
+  };
+
+  // La route lit aussi un formulaire, dans sa seule portée (`routesDeFormulaire`) : ailleurs, un corps urlencoded reste
+  // refusé (415). Sa borne (`TAILLE_MAX_CORPS`) vaut pour les deux formats : celle d'une route prime sur celle du lecteur.
+  routesDeFormulaire(app, (portee) => {
+    portee.post('/w/:code', { bodyLimit: TAILLE_MAX_CORPS }, recevoir);
+  }, { lire: lireCorpsFormulaire });
 }

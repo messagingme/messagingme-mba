@@ -3,7 +3,7 @@ import { buildServer } from '../src/server';
 import { FakeQueue } from './fake-queue';
 import { RateLimiter } from '../src/auth/rate-limit';
 import { sha256Hex } from '../src/lib/signature';
-import type { WebhookEntrantRouteDeps, WebhooksEntrantsDep } from '../src/http/webhook-entrant';
+import { TAILLE_MAX_CORPS, type WebhookEntrantRouteDeps, type WebhooksEntrantsDep } from '../src/http/webhook-entrant';
 import type { WebhookPublic } from '../src/webhook-entrant/modele';
 
 const CODE = 'ab12cd34ef56gh78jk90mn12pq';
@@ -543,6 +543,141 @@ describe('webhook entrant : le frein des codes jamais vus', () => {
     const { server, cap } = app(HOOK, { budgetInconnus: new RateLimiter(0, 60_000) });
     for (let i = 0; i < 10; i += 1) expect((await post(server, CORPS, {}, invente(i))).statusCode).toBe(404);
     expect(cap.lus).toHaveLength(10);
+    await server.close();
+  });
+});
+
+/** Un appel en formulaire, comme le postent WooCommerce, CartFlows, Sellsy ou Elementor. */
+const postFormulaire = (server: ReturnType<typeof buildServer>, corps: string, headers: Record<string, string> = {}) =>
+  server.inject({
+    method: 'POST',
+    url: `/w/${CODE}`,
+    headers: { 'content-type': 'application/x-www-form-urlencoded; charset=UTF-8', ...headers },
+    payload: corps,
+  });
+
+describe('webhook entrant : un corps en formulaire (décision du 2026-12-04)', () => {
+  it('🔴 un panier abandonné à la façon de CartFlows écrit le contact, range son champ et publie', async () => {
+    const hook: WebhookPublic = {
+      ...HOOK,
+      automationId: 'auto1',
+      mapping: [
+        { chemin: 'phone_number', cible: 'sys:phone' },
+        { chemin: 'first_name', cible: 'sys:name' },
+        { chemin: 'checkout_url', cible: 'field:lien_panier' },
+      ],
+    };
+    const { server, cap } = app(hook);
+    const res = await postFormulaire(server, 'first_name=Marie&phone_number=06+12+34+56+78'
+      + '&checkout_url=https%3A%2F%2Fboutique.fr%2Fpanier%3Fid%3D42');
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({ ok: true, contact: 'cree', champs: 1, scenario: 'publie' });
+    expect(cap.ecrits[0]).toMatchObject({
+      phone: '+33612345678', name: 'Marie', fields: { lien_panier: 'https://boutique.fr/panier?id=42' },
+    });
+    // Le contenu reçu est gardé lu, en objet : c'est sur lui que l'écran construit le mapping.
+    expect(cap.appels[0]!.payload).toEqual({
+      first_name: 'Marie', phone_number: '06 12 34 56 78', checkout_url: 'https://boutique.fr/panier?id=42',
+    });
+    expect(cap.publies).toHaveLength(1);
+    await server.close();
+  });
+
+  it('🔴 l’appel d’essai de WooCommerce à l’activation (webhook_id=1) rend 200, et son contenu est gardé', async () => {
+    // WooCommerce n'active son webhook que si cet appel rend un 2xx : un 415 le laissait en erreur.
+    const { server, cap } = app();
+    const res = await postFormulaire(server, 'webhook_id=1');
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({ ok: true, contact: 'absent', raison: 'aucun téléphone dans cet appel' });
+    expect(cap.appels[0]!.payload).toEqual({ webhook_id: '1' });
+    await server.close();
+  });
+
+  it('les crochets, encodés ou non, se lisent par les mêmes chemins qu’un JSON', async () => {
+    const { server, cap } = app();
+    for (const corps of [
+      'client[tel]=06+12+34+56+78&client[nom]=Marie+Durand&lignes[0][ref]=A-1',
+      'client%5Btel%5D=06+12+34+56+78&client%5Bnom%5D=Marie+Durand&lignes%5B0%5D%5Bref%5D=A-1',
+    ]) {
+      const res = await postFormulaire(server, corps);
+      expect(res.statusCode, corps).toBe(200);
+    }
+    for (const e of cap.ecrits) {
+      expect(e).toMatchObject({ phone: '+33612345678', name: 'Marie Durand', fields: { reference: 'A-1' } });
+    }
+    expect(cap.ecrits).toHaveLength(2);
+    await server.close();
+  });
+
+  it('🔴 le secret reste exigé pour un formulaire', async () => {
+    const { server, cap } = app({ ...HOOK, secretHash: sha256Hex(SECRET) });
+    expect((await postFormulaire(server, 'client[tel]=0612345678')).statusCode).toBe(401);
+    expect((await postFormulaire(server, 'client[tel]=0612345678', { 'x-webhook-secret': SECRET })).statusCode).toBe(200);
+    expect(cap.ecrits).toHaveLength(1);
+    await server.close();
+  });
+
+  it('un formulaire vide, ou sans aucune clé lisible, est refusé (400), sans rien garder', async () => {
+    const { server, cap } = app();
+    for (const corps of ['', '__proto__[x]=1', '[sans-nom]=1']) {
+      const res = await postFormulaire(server, corps);
+      expect(res.statusCode, corps).toBe(400);
+    }
+    expect(cap.appels).toEqual([]);
+    await server.close();
+  });
+
+  it('un type écrit en majuscules, avec ses paramètres, se lit aussi', async () => {
+    const { server, cap } = app();
+    const res = await postFormulaire(server, 'client[tel]=0612345678', {
+      'content-type': 'Application/X-WWW-Form-Urlencoded; Charset=UTF-8',
+    });
+    expect(res.statusCode).toBe(200);
+    expect(cap.ecrits).toHaveLength(1);
+    await server.close();
+  });
+
+  it('un formulaire sous la borne du webhook passe, même au-delà de celle des formulaires de la vitrine', async () => {
+    const { server, cap } = app();
+    const res = await postFormulaire(server, `client[tel]=0612345678&note=${'x'.repeat(100_000)}`);
+    expect(res.statusCode).toBe(200);
+    expect(cap.ecrits).toHaveLength(1);
+    await server.close();
+  });
+
+  it('🔴 un formulaire au-delà de la borne de taille est refusé (413), sans rien garder', async () => {
+    const { server, cap } = app();
+    const res = await postFormulaire(server, `client[tel]=0612345678&note=${'x'.repeat(TAILLE_MAX_CORPS)}`);
+    expect(res.statusCode).toBe(413);
+    expect(cap.appels).toEqual([]);
+    await server.close();
+  });
+
+  it('🔴 une clé dangereuse n’atteint pas la route : le reste du formulaire est lu, sans pollution', async () => {
+    const { server, cap } = app();
+    const res = await postFormulaire(server, '__proto__[pollue]=1&constructor[prototype][pollue]=1&client[tel]=0612345678');
+    expect(res.statusCode).toBe(200);
+    expect(cap.ecrits).toHaveLength(1);
+    expect(({} as Record<string, unknown>).pollue).toBeUndefined();
+    await server.close();
+  });
+
+  it('un JSON posté sous l’étiquette d’un formulaire est refusé (400), avec la raison', async () => {
+    const { server, cap } = app();
+    const res = await postFormulaire(server, JSON.stringify(CORPS));
+    expect(res.statusCode).toBe(400);
+    expect(res.json().error).toContain('application/json');
+    expect(cap.appels).toEqual([]);
+    await server.close();
+  });
+
+  it('🔴 le lecteur ne vaut que pour cette route : une autre refuse toujours un formulaire (415)', async () => {
+    const { server } = app();
+    server.post('/temoin-json', async () => ({ ok: true }));
+    const res = await server.inject({
+      method: 'POST', url: '/temoin-json', headers: { 'content-type': 'application/x-www-form-urlencoded' }, payload: 'a=1',
+    });
+    expect(res.statusCode).toBe(415);
     await server.close();
   });
 });

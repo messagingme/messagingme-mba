@@ -3279,10 +3279,12 @@ scénario, comment importer des contacts.
 
 ## Webhooks entrants (menu Tools)
 
-- ✅ **Recevoir du JSON d'un outil tiers** (2026-08-23) : la console donne une **adresse** qu'on colle dans
-  Zapier, Make, un CRM ou le formulaire de son site. L'outil y poste du JSON quand il se passe quelque chose
-  chez lui (un formulaire soumis, une commande passée, un devis signé). C'est l'inverse de l'API publique :
-  là, c'est le tiers qui nous appelle, sans rien avoir à programmer.
+- ✅ **Recevoir du JSON ou un formulaire d'un outil tiers** (2026-08-23 ; le formulaire depuis le 2026-12-04) : la
+  console donne une **adresse** qu'on colle dans Zapier, Make, un CRM ou le formulaire de son site. L'outil y poste
+  du JSON, ou un formulaire (le format de WooCommerce, de l'extension CartFlows, de Sellsy ou d'Elementor), quand il
+  se passe quelque chose chez lui (un formulaire soumis, une commande passée, un panier abandonné, un devis signé).
+  Un formulaire s'affiche en arbre comme un JSON. C'est l'inverse de l'API publique : là, c'est le tiers qui nous
+  appelle, sans rien avoir à programmer.
 - ✅ **On choisit où va chaque valeur, en cliquant**. Le parcours est en trois temps, assumé par l'écran :
   (1) on crée le webhook et on copie l'adresse ; (2) on déclenche un envoi de test depuis son outil ;
   (3) le contenu reçu s'affiche **en arbre**, et chaque valeur porte un bouton « Attacher… » qui l'envoie

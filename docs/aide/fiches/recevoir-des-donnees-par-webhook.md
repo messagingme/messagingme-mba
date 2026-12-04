@@ -2,7 +2,7 @@
 description: Recevoir les données de Make, n8n, Zapier ou d’un formulaire par un webhook entrant : l’adresse, l’essai, où va chaque valeur, le contact.
 ecran: webhooks
 source_section: Webhooks entrants (menu Tools)
-source_empreinte: de4822
+source_empreinte: e73184
 publique: oui
 comment_faire: oui
 rubrique: parler-aux-clients
@@ -20,7 +20,7 @@ fiche du contact.
   y est attaché.
 
 **2. Donner l'adresse à votre outil.** Ouvrez le webhook : « Copier » l'adresse de la rubrique « 1. L'adresse à donner
-à votre outil », et collez-la dans votre outil, en POST avec un corps JSON.
+à votre outil », et collez-la dans votre outil, en POST, avec un corps JSON ou un formulaire.
 
 - L'adresse fait office de clé. Un secret, à poser dans un en-tête, est facultatif : « Générer un secret », puis
   copiez-le tout de suite, il ne se réaffiche jamais.
