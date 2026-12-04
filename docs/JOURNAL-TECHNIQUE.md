@@ -50,6 +50,13 @@ B1 le serveur, B1-console le volet de Tools > Intégrations, B2 le critère et l
   borné à un réessai court (pendant une panne de Klaviyo, la route aurait attendu deux minutes, et Cloudflare aurait
   remplacé la phrase par sa page), et une page qui rend son propre curseur traitée en panne (sinon, une lecture sans
   fin de passage en passage). Les autres sont au backlog (`todo.md`).
+- **B1 déployé le 2026-12-04** (`562b52570`, run 47373535985, `migration=aucune`, approuvé par Julien), et sondé en
+  lecture seule : `/health` 200, la route Klaviyo sans session en 401 (montée), la révision du worker `562b52570`, la
+  file `klaviyo-segments` et sa DLQ créées, les cinq tables lues (vides), les deux requêtes de la purge jouées à vide.
+- **B1-console**, poussé après : le volet de Tools > Intégrations > Klaviyo (`web/components/IntegrationKlaviyo.tsx`,
+  `web/lib/api-klaviyo.ts`) : la clé privée et la case d'attestation (la phrase vient du serveur, `texteAttestation`), les
+  segments à cocher, « Synchroniser maintenant », la clé refusée, le débranchement confirmé ; un e2e sur serveur simulé
+  (`web/e2e/integrations-klaviyo.spec.ts`) et un test du lecteur de réponse (`web/lib/api-klaviyo.test.ts`).
 
 ## 2026-12-04 : le secret du client part en en-tête Basic (l'essai réel sur Zoho)
 

@@ -105,6 +105,18 @@
 
 **Files:** Modify `src/crm/segments.ts`, `src/crm/contact-filters.ts` (`CLES_SEGMENT.segmentKlaviyo`, refus nommé comme `lireSegmentsShopify`), `web/lib/partage/segments.ts` et `web/lib/segments.ts` (parité), `src/mcp/cible.ts` (`klaviyo_segments`, ses trois tables de parité, mémoire `csm-virtuel-lot1`), les outils de Claude qui servent les cinq routes de B1 et remplacent leurs exclusions dans `tests/parite/adresses.ts` (l'état `get_klaviyo_state` : branchement, segments, ids ; le branchement avec l'attestation, origine `claude_code` ; le débranchement ; les segments suivis ; la synchronisation ; recette de `catalogue-mcp-doc-md`) ; Create `web/components/FiltresSegmentsKlaviyo.tsx`, l'onglet Klaviyo de l'audience ; `features.md`, `documentation.md`, la fiche d'aide « Envoyer un WhatsApp depuis un flow Klaviyo » complétée ou une fiche « Cibler un segment Klaviyo » ; Test `tests/crm-segments-klaviyo.test.ts`, `web/e2e/filtres-klaviyo.spec.ts`.
 
+**Découpage (décidé le 2026-12-04, comme B1) : deux livraisons.**
+- **B2, le serveur et Claude** : le critère `segment_segment_klaviyo` (`CLES_SEGMENT.segmentKlaviyo`, `SegmentsKlaviyoVises`, la
+  borne de 20 et le motif d'identifiant dans `web/lib/partage/segments.ts`, dont `src/klaviyo/bornes.ts` les tient), sa garde
+  (`src/klaviyo/garde.ts`), sa clause (`klaviyo_segment_membres`), la liste du volet des filtres
+  (`GET .../contacts/segments/segments-klaviyo`, à côté de celle de Shopify), `segmentsKlaviyo` dans `SuiviSegmentsVue`,
+  `klaviyo_segments` dans la cible de Claude, et QUATRE outils : `get_klaviyo_state`, `connect_klaviyo` (la clé et
+  l'attestation, origine `claude_code`), `disconnect_klaviyo`, `sync_klaviyo_segments` (avec `segments`, le choix des segments
+  suivis, comme `sync_shopify_customer_tags`). Ils remplacent les cinq exclusions de `tests/parite/adresses.ts`. Leur recette
+  (mémoire `catalogue-mcp-doc-md`) : `doc:md`, la vitrine qui compte les outils (`vitrine:cas`, les tarifs et leur dictionnaire
+  anglais), `FONCTION_DES_OUTILS`, les familles d'outils du plugin. Puis `features.md`, l'aide, la documentation.
+- **B2-console** : le volet Klaviyo des filtres (mini-CRM et audience des campagnes), poussé APRÈS le déploiement de B2.
+
 - [ ] Le critère : « dans tous » et « dans l'un d'eux », refusé pour un segment pas lu, plus suivi ou disparu (jamais « personne »), « Copier en étiquette Messaging Me » ; parité console et Claude prouvée dans les deux sens.
 - [ ] Relecture indépendante de B2 ; déploiement ; console poussée après ; `aide:charger` ; essai réel de la section « Méthode de livraison ».
 

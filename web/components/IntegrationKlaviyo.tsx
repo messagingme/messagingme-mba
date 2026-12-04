@@ -1,16 +1,28 @@
 'use client';
 
 import Link from 'next/link';
-import { useT } from '@/lib/i18n';
-import { classesBouton } from '@/components/Bouton';
+import { useCallback, useEffect, useState } from 'react';
+import { useLocale, useT } from '@/lib/i18n';
+import { formatDate, hourMin } from '@/lib/day';
+import { inputCls } from '@/lib/ui';
+import { Bouton, classesBouton } from '@/components/Bouton';
+import { useConfirmation } from '@/components/Confirmation';
+import { routeInconnue } from '@/lib/canaux-services';
+import {
+  brancherKlaviyo, debrancherKlaviyo, lireKlaviyo, suivreSegmentsKlaviyo, synchroniserKlaviyo, type IntegrationKlaviyoVue,
+} from '@/lib/api-klaviyo';
+
+/** Une synchronisation qui tourne : le volet la relit à ce rythme, jusqu'à sa fin. */
+const RELECTURE_MS = 10_000;
 
 /**
- * LE VOLET « KLAVIYO » DE TOOLS > INTÉGRATIONS (lot A de l'intégration Klaviyo, 2026-12-04, demande de Julien). Comme
- * celui de Make, n8n et Zapier, il n'ajoute aucune mécanique : un flow Klaviyo appelle l'API, rien ne se branche avant.
- * Il oriente vers la page qui fabrique ce qu'on colle dans le flow, et vers la fiche du centre d'aide
- * (`docs/aide/fiches/envoyer-un-whatsapp-depuis-un-flow-klaviyo.md`). Le lot B y posera la clé Klaviyo (segments).
+ * LE VOLET « KLAVIYO » DE TOOLS > INTÉGRATIONS. Deux usages, l'un sous l'autre :
+ * - l'envoi depuis un flow (lot A, 2026-12-04) : rien ne se branche, un flow Klaviyo appelle l'API ; le volet oriente
+ *   vers la page qui fabrique ce qu'on colle dans le flow, et vers la fiche du centre d'aide ;
+ * - les segments (lot B, livraison B1-console) : la clé privée collée avec l'attestation du consentement des profils, les
+ *   segments suivis (20 au plus), « Synchroniser maintenant », le débranchement (`SegmentsKlaviyo`).
  */
-export function IntegrationKlaviyo() {
+export function IntegrationKlaviyo({ tenantId }: { tenantId: string }) {
   const t = useT();
   return (
     <div className="space-y-4" data-testid="integration-klaviyo">
@@ -25,6 +37,7 @@ export function IntegrationKlaviyo() {
           {t('Automation Klaviyo', 'Klaviyo automation')}
         </Link>
       </div>
+      <SegmentsKlaviyo tenantId={tenantId} />
       <a
         href={t('https://app.messagingme.fr/aide/envoyer-un-whatsapp-depuis-un-flow-klaviyo/', 'https://app.messagingme.fr/en/help/send-whatsapp-from-a-klaviyo-flow/')}
         target="_blank" rel="noopener noreferrer" data-testid="klaviyo-guide"
@@ -32,6 +45,278 @@ export function IntegrationKlaviyo() {
       >
         {t('Le guide pas à pas', 'The step-by-step guide')}
       </a>
+    </div>
+  );
+}
+
+/**
+ * LES SEGMENTS KLAVIYO (lot B ; les routes : `src/http/klaviyo.ts`). Non branché, ou la clé refusée par Klaviyo : le champ
+ * de la clé privée et la case d'attestation, dont la phrase vient du serveur (`texteAttestation`, celle qu'il historisera
+ * mot pour mot). Branché : l'état de la synchronisation, les segments à cocher, « Synchroniser maintenant », le
+ * débranchement (confirmé : la clé, les segments et leurs membres partent).
+ *
+ * 🔴 LA CLÉ NE REVIENT JAMAIS À L'ÉCRAN : le serveur ne la rend pas, et celle qu'on vient de coller est effacée du champ
+ * dès le branchement. ⚠️ `autoComplete="new-password"`, pas `off` : Chrome ignore `off` sur un champ mot de passe, et y
+ * remplirait le mot de passe de la console.
+ * Rien quand l'API est plus ancienne que l'écran (404 du routeur).
+ */
+function SegmentsKlaviyo({ tenantId }: { tenantId: string }) {
+  const t = useT();
+  const { locale } = useLocale();
+  const confirmer = useConfirmation();
+  const [vue, setVue] = useState<IntegrationKlaviyoVue | null | 'absente' | 'erreur'>(null);
+  const [cle, setCle] = useState('');
+  const [atteste, setAtteste] = useState(false);
+  const [choix, setChoix] = useState<Set<string> | null>(null);
+  const [enCours, setEnCours] = useState(false);
+  const [message, setMessage] = useState<{ genre: 'ok' | 'erreur'; texte: string } | null>(null);
+  const [tour, setTour] = useState(0);
+
+  const relire = useCallback(() => lireKlaviyo(tenantId)
+    .then((v) => setVue(v))
+    .catch((e: unknown) => setVue(routeInconnue(e) ? 'absente' : 'erreur'))
+    .finally(() => setTour((n) => n + 1)), [tenantId]);
+
+  useEffect(() => { void relire(); }, [relire]);
+  const v = vue !== null && vue !== 'absente' && vue !== 'erreur' ? vue : null;
+  useEffect(() => {
+    if (!v?.synchro.enCours) return undefined;
+    const minuterie = setTimeout(() => { void relire(); }, RELECTURE_MS);
+    return () => clearTimeout(minuterie);
+  }, [v?.synchro.enCours, tour, relire]);
+
+  if (vue === 'absente') return null;
+  const date = (iso: string): string => `${formatDate(iso, locale)} ${hourMin(iso, locale)}`;
+  const echec = (e: unknown, repli: string) => setMessage({ genre: 'erreur', texte: e instanceof Error ? e.message : repli });
+
+  const geste = async (travail: () => Promise<void>): Promise<void> => {
+    setEnCours(true);
+    setMessage(null);
+    try {
+      await travail();
+    } finally {
+      setEnCours(false);
+    }
+  };
+
+  const brancher = () => geste(async () => {
+    try {
+      setVue(await brancherKlaviyo(tenantId, cle.trim(), locale === 'en' ? 'en' : 'fr'));
+      setCle('');
+      setAtteste(false);
+      setChoix(null);
+      setMessage({ genre: 'ok', texte: t(
+        'Klaviyo est branché : la liste de vos segments se lit en arrière-plan, puis cochez ceux à suivre.',
+        'Klaviyo is connected: your segments list is read in the background, then tick the ones to follow.',
+      ) });
+    } catch (e: unknown) {
+      echec(e, t('Branchement impossible', 'Unable to connect'));
+    }
+  });
+
+  const synchroniser = () => geste(async () => {
+    try {
+      const { vue: rendue, lancee } = await synchroniserKlaviyo(tenantId);
+      setVue(rendue);
+      setMessage({ genre: 'ok', texte: lancee
+        ? t('La synchronisation tourne en arrière-plan.', 'The sync runs in the background.')
+        : t('Une synchronisation tourne déjà.', 'A sync is already running.') });
+    } catch (e: unknown) {
+      echec(e, t('Synchronisation impossible', 'Unable to sync'));
+    }
+  });
+
+  const debrancher = async () => {
+    if (!(await confirmer({ titre: t('Débrancher Klaviyo', 'Disconnect Klaviyo'), message: t(
+      'Débrancher Klaviyo ? La clé, les segments suivis et leurs membres seront effacés. Les contacts déjà créés restent dans votre espace.',
+      'Disconnect Klaviyo? The key, the followed segments and their members will be erased. Contacts already created stay in your workspace.',
+    ), confirmer: t('Débrancher', 'Disconnect') }))) return;
+    await geste(async () => {
+      try {
+        setVue(await debrancherKlaviyo(tenantId));
+        setChoix(null);
+      } catch (e: unknown) {
+        echec(e, t('Débranchement impossible', 'Unable to disconnect'));
+      }
+    });
+  };
+
+  const formulaire = (refusee: boolean) => (
+    <div className="space-y-3" data-testid="klaviyo-cle-formulaire">
+      <label className="block text-sm text-ink-900">
+        {t('Clé privée Klaviyo', 'Klaviyo private key')}
+        <input
+          type="password" autoComplete="new-password" placeholder="pk_…" value={cle} disabled={enCours}
+          onChange={(e) => setCle(e.target.value)} data-testid="klaviyo-cle" className={`${inputCls} mt-1`}
+        />
+        <span className="mt-1 block text-xs text-ink-500">
+          {t(
+            'Dans Klaviyo : Settings > API keys > Create Private API Key, avec Segments et Profiles en lecture (Read Access).',
+            'In Klaviyo: Settings > API keys > Create Private API Key, with Segments and Profiles read access.',
+          )}
+        </span>
+      </label>
+      <label className="flex items-start gap-2 text-sm text-ink-900">
+        <input
+          type="checkbox" className="mt-0.5 h-4 w-4 rounded-controle border-ink-300" checked={atteste} disabled={enCours}
+          onChange={(e) => setAtteste(e.target.checked)} data-testid="klaviyo-attestation"
+        />
+        <span>{v?.texteAttestation[locale === 'en' ? 'en' : 'fr']}</span>
+      </label>
+      <Bouton type="button" taille="petite" disabled={enCours || cle.trim() === '' || !atteste} onClick={() => void brancher()} data-testid="klaviyo-brancher">
+        {refusee ? t('Remplacer la clé', 'Replace the key') : t('Brancher Klaviyo', 'Connect Klaviyo')}
+      </Bouton>
+    </div>
+  );
+
+  const corps = (() => {
+    if (vue === null) return <p className="text-sm text-ink-500">{t('Lecture…', 'Loading…')}</p>;
+    if (vue === 'erreur' || v === null) return <p className="text-sm text-ink-500">{t('État inconnu : la lecture a échoué.', 'Unknown state: the read failed.')}</p>;
+    if (!v.branchee) return formulaire(false);
+
+    const listes = v.segments.filter((s) => !s.absent);
+    const suivisLus = new Set(listes.filter((s) => s.suivi).map((s) => s.segmentId));
+    const coches = choix ?? suivisLus;
+    const change = coches.size !== suivisLus.size || [...coches].some((id) => !suivisLus.has(id));
+    const basculer = (id: string) => {
+      const suivant = new Set(coches);
+      if (suivant.has(id)) suivant.delete(id);
+      else if (suivant.size < v.segmentsMax) suivant.add(id);
+      setChoix(suivant);
+    };
+    const enregistrer = () => geste(async () => {
+      try {
+        const { vue: rendue, lancee } = await suivreSegmentsKlaviyo(tenantId, [...coches]);
+        setVue(rendue);
+        setChoix(null);
+        setMessage({ genre: 'ok', texte: coches.size === 0
+          ? t('Plus aucun segment suivi.', 'No segment followed any more.')
+          : lancee
+            ? t('Segments suivis enregistrés : la lecture de leurs profils tourne en arrière-plan.', 'Followed segments saved: reading their profiles runs in the background.')
+            : t('Segments suivis enregistrés : ils seront lus à la prochaine synchronisation.', 'Followed segments saved: they will be read at the next sync.') });
+      } catch (e: unknown) {
+        echec(e, t('Réglage impossible', 'Unable to save'));
+      }
+    });
+    const disparus = v.segments.filter((s) => s.absent && s.suivi);
+
+    return (
+      <div className="space-y-3">
+        {v.etat === 'cle_refusee' ? (
+          <>
+            <p className="rounded-controle border border-danger-500 px-3 py-2 text-sm text-danger" data-testid="klaviyo-cle-refusee">
+              {t(
+                'Klaviyo a refusé la clé (révoquée, ou sans les droits de lecture) : collez une nouvelle clé privée. Vos segments et leurs membres sont gardés.',
+                'Klaviyo rejected the key (revoked, or without read access): paste a new private key. Your segments and their members are kept.',
+              )}
+            </p>
+            {formulaire(true)}
+          </>
+        ) : (
+          <p className="text-sm text-ink-500" data-testid="klaviyo-synchro">
+            {v.synchro.enCours
+              ? t('Synchronisation en cours…', 'Sync in progress…')
+              : v.synchro.synchroLe
+                ? t(
+                  `Dernière synchronisation le ${date(v.synchro.synchroLe)} : ${v.synchro.profilsLus} profils lus, ${v.synchro.fichesCreees} contacts créés.`,
+                  `Last sync on ${date(v.synchro.synchroLe)}: ${v.synchro.profilsLus} profiles read, ${v.synchro.fichesCreees} contacts created.`,
+                )
+                : t('Branché : la première synchronisation lit vos segments.', 'Connected: the first sync reads your segments.')}
+          </p>
+        )}
+        {v.synchro.refus && v.etat !== 'cle_refusee' && (
+          <p className="rounded-controle border border-danger-500 px-3 py-2 text-sm text-danger" data-testid="klaviyo-synchro-refus">{v.synchro.refus.message}</p>
+        )}
+        {v.attestation && (
+          <p className="text-xs text-ink-500" data-testid="klaviyo-attestation-en-vigueur">
+            {v.attestation.email
+              ? t(`Consentement des profils attesté le ${date(v.attestation.le)} par ${v.attestation.email}.`, `Profile consent confirmed on ${date(v.attestation.le)} by ${v.attestation.email}.`)
+              : t(`Consentement des profils attesté le ${date(v.attestation.le)}.`, `Profile consent confirmed on ${date(v.attestation.le)}.`)}
+          </p>
+        )}
+
+        <div className="space-y-1" data-testid="klaviyo-segments">
+          <p className="text-sm font-medium text-ink-900">
+            {t(`Segments Klaviyo à suivre, ${v.segmentsMax} au plus`, `Klaviyo segments to follow, ${v.segmentsMax} at most`)}
+          </p>
+          <p className="text-xs text-ink-500">
+            {t(
+              'Leurs profils au mobile utilisable deviennent des contacts, relus chaque jour : vous les ciblez dans vos campagnes.',
+              'Their profiles with a usable mobile become contacts, read again every day: you target them in your campaigns.',
+            )}
+          </p>
+          {listes.length === 0 ? (
+            <p className="text-sm text-ink-500" data-testid="klaviyo-segments-aucun">
+              {t('Aucun segment lu dans votre compte Klaviyo : la prochaine synchronisation les liste.', 'No segment read in your Klaviyo account yet: the next sync lists them.')}
+            </p>
+          ) : (
+            <ul className="space-y-0.5">
+              {listes.map((s) => (
+                <li key={s.segmentId}>
+                  <label className="flex items-start gap-2 text-sm text-ink-700">
+                    <input
+                      type="checkbox" className="mt-0.5" checked={coches.has(s.segmentId)} disabled={enCours}
+                      onChange={() => basculer(s.segmentId)} data-testid="klaviyo-segment"
+                    />
+                    <span>
+                      {s.nom}
+                      {s.suivi && (
+                        <span className="text-ink-400">
+                          {s.luLe
+                            ? ` · ${t(`${s.fiches} contacts`, `${s.fiches} contacts`)} · ${t(`lu le ${formatDate(s.luLe, locale)}`, `read on ${formatDate(s.luLe, locale)}`)}`
+                              + (s.sansMobile > 0 ? ` · ${t(`${s.sansMobile} sans mobile`, `${s.sansMobile} without a mobile`)}` : '')
+                              + (s.horsLimite > 0 ? ` · ${t(`${s.horsLimite} au-delà de la limite de votre offre`, `${s.horsLimite} beyond your plan’s limit`)}` : '')
+                              + (s.partiel ? t(', dernière lecture inachevée', ', last reading unfinished') : '')
+                            : ` · ${t('pas encore lu', 'not read yet')}`}
+                        </span>
+                      )}
+                    </span>
+                  </label>
+                </li>
+              ))}
+            </ul>
+          )}
+          {disparus.length > 0 && (
+            <p className="text-xs text-ink-500" data-testid="klaviyo-segments-disparus">
+              {t(
+                `Supprimé chez Klaviyo, plus suivi : ${disparus.map((s) => s.nom).join(', ')}.`,
+                `Deleted in Klaviyo, no longer followed: ${disparus.map((s) => s.nom).join(', ')}.`,
+              )}
+            </p>
+          )}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {change && (
+            <Bouton type="button" taille="petite" disabled={enCours} onClick={() => void enregistrer()} data-testid="klaviyo-segments-enregistrer">
+              {t('Enregistrer les segments suivis', 'Save the followed segments')}
+            </Bouton>
+          )}
+          {v.etat === 'branchee' && (
+            <Bouton type="button" taille="petite" variante="secondaire" disabled={enCours || v.synchro.enCours} onClick={() => void synchroniser()} data-testid="klaviyo-synchroniser">
+              {t('Synchroniser maintenant', 'Sync now')}
+            </Bouton>
+          )}
+          <Bouton type="button" taille="petite" variante="secondaire" disabled={enCours} onClick={() => void debrancher()} data-testid="klaviyo-debrancher">
+            {t('Débrancher', 'Disconnect')}
+          </Bouton>
+        </div>
+      </div>
+    );
+  })();
+
+  return (
+    <div className="space-y-3 border-t border-ink-100 pt-4" data-testid="klaviyo-segments-volet">
+      <p className="text-sm text-ink-700">
+        {t(
+          'Vos segments Klaviyo deviennent des audiences WhatsApp : branchez votre compte avec une clé privée, puis choisissez les segments à suivre.',
+          'Your Klaviyo segments become WhatsApp audiences: connect your account with a private key, then choose the segments to follow.',
+        )}
+      </p>
+      {corps}
+      {message && (
+        <p className={`text-sm ${message.genre === 'ok' ? 'text-ink-700' : 'text-danger'}`} data-testid="klaviyo-message">{message.texte}</p>
+      )}
     </div>
   );
 }

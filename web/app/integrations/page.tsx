@@ -60,10 +60,11 @@ function Integrations({ tenantId }: { tenantId: string }) {
           resume={t('Commandes, expéditions et paniers abandonnés sur WhatsApp.', 'Orders, shipping and abandoned carts on WhatsApp.')}>
           <ReglageShopify tenantId={tenantId} siAbsente={enTravaux} />
         </VoletIntegration>
-        {/* Klaviyo (lot A, 2026-12-04) : à côté de Shopify, l'outil e-mail de la boutique. Le volet oriente, rien ne se branche. */}
+        {/* Klaviyo (2026-12-04) : à côté de Shopify, l'outil e-mail de la boutique. L'envoi depuis un flow ne branche rien (lot A) ;
+            les segments suivis se branchent par une clé privée (lot B). */}
         <VoletIntegration cle="klaviyo" logo="/logos/klaviyo.svg" logoLarge nom="Klaviyo"
-          resume={t('Vos flows Klaviyo envoient des messages WhatsApp.', 'Your Klaviyo flows send WhatsApp messages.')}>
-          <IntegrationKlaviyo />
+          resume={t('Vos flows Klaviyo envoient des WhatsApp, vos segments deviennent des audiences.', 'Your Klaviyo flows send WhatsApp messages, your segments become audiences.')}>
+          <IntegrationKlaviyo tenantId={tenantId} />
         </VoletIntegration>
         {/* L'outil qui reçoit les signaux (lot 6 de l'API publique). */}
         <VoletIntegration cle="batch" logo="/logos/batch.svg" logoLarge nom="Batch"
