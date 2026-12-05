@@ -53,7 +53,10 @@ const nextConfig = {
       "default-src 'self'",
       // Next injecte des scripts en ligne (hydratation, chargeur). `unsafe-inline` reste le premier relachement a
       // retirer, le jour ou on passera aux nonces (ils imposent le rendu a la demande de chaque page sur Vercel).
-      "script-src 'self' 'unsafe-inline' https://connect.facebook.net https://accounts.google.com https://challenges.cloudflare.com",
+      // `apis.google.com` : le chargeur du sélecteur de fichiers de Google (`api.js`, puis son module `picker`), ouvert par la
+      // carte Google Sheets de Tools > Intégrations. Mesuré dans un vrai navigateur le 2026-12-05, sous cette politique : sans
+      // lui, `api.js` est bloqué ; avec lui et `docs.google.com` en `frame-src`, aucune violation et le sélecteur s'affiche.
+      "script-src 'self' 'unsafe-inline' https://connect.facebook.net https://accounts.google.com https://challenges.cloudflare.com https://apis.google.com",
       // La feuille de style du bouton Google Sign-In, à l'adresse que Google documente pour une CSP. Vue dans un vrai
       // navigateur sur la page de connexion : les e2e simulent Google et ne la chargent jamais.
       "style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style",
@@ -73,7 +76,8 @@ const nextConfig = {
       `connect-src 'self'${origineApi ? ` ${origineApi}` : ''} https://graph.facebook.com https://www.facebook.com https://connect.facebook.net https://accounts.google.com`,
       // Le défi Turnstile de l'inscription (lot identité B) : son script et son cadre, les deux valeurs que Cloudflare
       // documente pour une CSP sans nonce (developers.cloudflare.com/turnstile/reference/content-security-policy).
-      "frame-src https://connect.facebook.net https://accounts.google.com https://business.facebook.com https://challenges.cloudflare.com",
+      // `docs.google.com` : le cadre du sélecteur de fichiers de Google (`docs.google.com/picker`), carte Google Sheets.
+      "frame-src https://connect.facebook.net https://accounts.google.com https://business.facebook.com https://challenges.cloudflare.com https://docs.google.com",
       "font-src 'self' data:",
       "base-uri 'self'",
       "form-action 'self'",

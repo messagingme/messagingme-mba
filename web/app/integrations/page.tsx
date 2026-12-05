@@ -11,6 +11,7 @@ import { ReglageHubspot } from '@/components/ReglageHubspot';
 import { ReglageSalesforce } from '@/components/ReglageSalesforce';
 import { IntegrationKlaviyo } from '@/components/IntegrationKlaviyo';
 import { IntegrationCalendly } from '@/components/IntegrationCalendly';
+import { IntegrationGoogleSheets } from '@/components/IntegrationGoogleSheets';
 import { ReglageShopify } from '@/components/ReglageShopify';
 
 /**
@@ -50,8 +51,8 @@ function Integrations({ tenantId }: { tenantId: string }) {
         <TitrePage>{t('Intégrations', 'Integrations')}</TitrePage>
         <IntroPage>
           {t(
-            'Les outils de votre entreprise que Messaging Me alimente : votre outil marketing, votre agenda, votre CRM et votre boutique.',
-            'The business tools Messaging Me feeds: your marketing tool, your calendar, your CRM and your store.',
+            'Les outils de votre entreprise que Messaging Me alimente : votre outil marketing, votre agenda, vos tableurs, votre CRM et votre boutique.',
+            'The business tools Messaging Me feeds: your marketing tool, your calendar, your spreadsheets, your CRM and your store.',
           )}
         </IntroPage>
       </header>
@@ -72,6 +73,12 @@ function Integrations({ tenantId }: { tenantId: string }) {
         <VoletIntegration cle="calendly" logo="/logos/calendly.svg" nom="Calendly"
           resume={t('Les rendez-vous pris sur Calendly remontent sur la fiche et déclenchent vos automations.', 'Meetings booked on Calendly reach the contact record and start your automations.')}>
           <IntegrationCalendly tenantId={tenantId} />
+        </VoletIntegration>
+        {/* Google Sheets (2026-12-05) : les scénarios écrivent la ligne d'un contact dans une Sheet choisie du Drive. Pro et
+            au-delà ; un compte Google par espace, le droit `drive.file` (seules les Sheets choisies s'ouvrent). */}
+        <VoletIntegration cle="google-sheets" logo="/logos/google-sheets.svg" nom="Google Sheets"
+          resume={t('Vos scénarios écrivent la ligne d’un contact dans une Sheet de votre Drive.', 'Your scenarios write a contact’s row in a Sheet of your Drive.')}>
+          <IntegrationGoogleSheets tenantId={tenantId} />
         </VoletIntegration>
         {/* L'outil qui reçoit les signaux (lot 6 de l'API publique). */}
         <VoletIntegration cle="batch" logo="/logos/batch.svg" logoLarge nom="Batch"

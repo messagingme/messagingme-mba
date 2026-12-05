@@ -20,6 +20,7 @@ import { SORTIE_ENSUITE } from '@/lib/partage/sortie-ensuite';
 import { SORTIE_NON_LIVRE } from '@/lib/partage/sortie-non-livre';
 import { handleClicLien } from '@/lib/partage/sortie-clic-lien';
 import { champsAVider, etiquettesARetirer, sousActions } from '@/lib/partage/actions-bloc';
+import { reglageSheets } from '@/lib/partage/action-sheets';
 import { ouvreUneSortie } from '@/lib/rcs-boutons';
 import { sortiesDuBloc, type EmailRecipientData } from '@/lib/workflow-canevas';
 import { brand, ink } from '@/lib/couleurs';
@@ -74,6 +75,10 @@ function summaryOf(data: Record<string, unknown>, t: (fr: string, en?: string) =
       }
       if (kind === 'set_optin') return t('passer en opt-in', 'mark as opted in');
       if (kind === 'set_optout') return t('passer en opt-out', 'mark as opted out');
+      if (kind === 'google_sheets') {
+        const r = reglageSheets(sa);
+        return r ? `Google Sheets : ${r.spreadsheetNom ?? r.spreadsheetId} › ${r.onglet}` : t('écrire dans Google Sheets…', 'write to Google Sheets…');
+      }
       return t('choisir une action…', 'choose an action…');
     };
     return sousActions(data).map(resume).join(' · ');

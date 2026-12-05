@@ -38,6 +38,7 @@ import { Icone } from '@/components/Icone';
 import { CHAMP_MAINTENANT, nomDeParametreSur } from '@/lib/partage/fonction-js';
 import { champsAVider, etiquettesARetirer, sousActions, type SousAction } from '@/lib/partage/actions-bloc';
 import { GENRES_PAR_DEFAUT, GENRES_PIECE, type GenrePiece } from '@/lib/partage/question-piece';
+import { ActionGoogleSheets, CLES_ACTION_SHEETS } from '@/components/ActionGoogleSheets';
 
 /**
  * Le panneau de DROITE : la configuration du bloc sélectionné, un cas par nature de bloc.
@@ -85,7 +86,7 @@ function TagPicker({ label, value, tags, onChange, onCommit }: {
 
 /** Les clés qu'une action porte à plat dans `data` : effacées quand la première action est retirée et que la suivante
  *  prend sa place, sinon un reste de l'ancienne (une valeur, une liste) se mêlerait à la nouvelle. */
-const CLES_D_UNE_ACTION = ['actionKind', 'tag', 'tags', 'fieldKey', 'fieldLabel', 'key', 'champs', 'valueKind', 'value'] as const;
+const CLES_D_UNE_ACTION = ['actionKind', 'tag', 'tags', 'fieldKey', 'fieldLabel', 'key', 'champs', 'valueKind', 'value', ...CLES_ACTION_SHEETS] as const;
 /** Au-delà, un bloc ne se lit plus d'un coup d'œil : mieux vaut deux blocs. */
 const MAX_ACTIONS_PAR_BLOC = 10;
 
@@ -94,7 +95,8 @@ const MAX_ACTIONS_PAR_BLOC = 10;
  * trois blocs). La première reste à plat dans `data`, les suivantes vivent dans `data.suite`
  * (`web/lib/partage/actions-bloc.ts`, lu aussi par le moteur).
  */
-function ActionsDuBloc({ d, tags, fields, onPatch, onCommitTag }: {
+function ActionsDuBloc({ tenantId, d, tags, fields, onPatch, onCommitTag }: {
+  tenantId: string;
   d: Record<string, unknown>;
   tags: TagCount[];
   fields: UserFieldDef[];
@@ -123,6 +125,7 @@ function ActionsDuBloc({ d, tags, fields, onPatch, onCommitTag }: {
             </div>
           )}
           <EditeurAction
+            tenantId={tenantId}
             sa={sa}
             tags={tags}
             fields={fields}
@@ -141,7 +144,8 @@ function ActionsDuBloc({ d, tags, fields, onPatch, onCommitTag }: {
 }
 
 /** Une action du bloc : son choix, puis ce qu'il y a à régler pour elle. */
-function EditeurAction({ sa, tags, fields, onPatch, onCommitTag }: {
+function EditeurAction({ tenantId, sa, tags, fields, onPatch, onCommitTag }: {
+  tenantId: string;
   sa: SousAction;
   tags: TagCount[];
   fields: UserFieldDef[];
@@ -163,6 +167,7 @@ function EditeurAction({ sa, tags, fields, onPatch, onCommitTag }: {
           <option value="clear_field">{t('Vider des champs', 'Clear fields')}</option>
           <option value="set_optin">{t('Passer en opt-in', 'Mark as opted in')}</option>
           <option value="set_optout">{t('Passer en opt-out', 'Mark as opted out')}</option>
+          <option value="google_sheets">{t('Écrire dans Google Sheets', 'Write to Google Sheets')}</option>
         </select>
       </div>
       {kind === 'set_optin' || kind === 'set_optout' ? (
@@ -185,6 +190,8 @@ function EditeurAction({ sa, tags, fields, onPatch, onCommitTag }: {
         <EtiquettesARetirer sa={sa} tags={tags} onPatch={onPatch} />
       ) : kind === 'clear_field' ? (
         <ChampsAVider sa={sa} fields={fields} onPatch={onPatch} />
+      ) : kind === 'google_sheets' ? (
+        <ActionGoogleSheets tenantId={tenantId} sa={sa} fields={fields} onPatch={onPatch} />
       ) : (
         <FieldValueEditor d={sa} fields={fields} onPatch={onPatch} avecValeur />
       )}
@@ -1091,7 +1098,7 @@ export function ConfigPanel({
         />
       )}
       {wfType === 'field' && <FieldValueEditor d={d} fields={fields} onPatch={onPatch} avecValeur />}
-      {wfType === 'action' && <ActionsDuBloc d={d} tags={tags} fields={fields} onPatch={onPatch} onCommitTag={onCommitTag} />}
+      {wfType === 'action' && <ActionsDuBloc tenantId={tenantId} d={d} tags={tags} fields={fields} onPatch={onPatch} onCommitTag={onCommitTag} />}
       {wfType === 'condition' && (
         // Les familles du bloc (RC5) : un bloc d'avant en a une, « Si réunie », et s'écrit sous sa forme d'origine
         // tant qu'on ne lui en ajoute pas d'autre (`ecrireFamilles`).
