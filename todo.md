@@ -24,6 +24,12 @@ suppressions, les refus lisibles, l'import borné par appel, les listes bornées
   lecteur tourne hors du fil principal. Elle reprend celle de `lectureCsv`, qui en a un.
 - `get_meta_agent` lit les réglages chez Meta deux fois (l'état puis la complétude).
 
+## 🟡 Un test au bord de son délai (mesuré le 2026-12-05)
+
+- `tests/mcp-fiches-import.test.ts`, « import_contacts : un import qui effacerait les plus anciens est refusé avec leur
+  nombre, et passe avec delete_oldest » : 4,8 à 5,0 s lancé seul sur le poste, pour un délai de 5 s ; il échoue seul sur
+  `origin/main` (5 015 ms). Trouver ce qui le rend lent avant de lui donner un délai propre, jamais l'affaiblir.
+
 ## 🟡 Google Sheets : ce qui reste de la revue finale (2026-12-05, deux rouges corrigés dans le lot)
 
 Plan `docs/superpowers/plans/2026-12-04-integration-google-sheets.md`, revue finale de `d9f0cba01` (20 jaunes ouverts). À

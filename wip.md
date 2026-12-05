@@ -80,20 +80,23 @@ poussé en `f12220262` (revue finale de `972c776d2` : aucun rouge, ses jaunes da
 depuis le 2026-12-05 (run unique 47462760013, 0345 relue en base), et le plugin 0.3.108, qui porte sa ligne, est publié
 (run 47512470371). Reste l'essai réel (`docs/prive/ESSAIS-REELS.md`, 344).
 
-## L'INTÉGRATION GOOGLE SHEETS, POUR EDUSERVICES (0346 EN PRODUCTION, LE CODE POUSSÉ, À DÉPLOYER)
+## L'INTÉGRATION GOOGLE SHEETS, POUR EDUSERVICES (EN PRODUCTION, RESTENT LES RÉGLAGES GOOGLE ET L'ESSAI RÉEL)
 
 Plan `docs/superpowers/plans/2026-12-04-integration-google-sheets.md`, spec du même jour (Pro et au-delà, OAuth sur le
-compte Google du client, droit `drive.file` et sélecteur de Google). 0346 (les tables `google_*`), poussée seule en
-`b5c5787c9`, est en production depuis le 2026-12-05 (run unique 47462760013) et relue en base. Le reste est poussé :
-les routes de la carte,
-l'action « Écrire dans Google Sheets » et sa file `google-sheets`, la carte et le panneau de la console, la CSP (mesurée
-dans un vrai navigateur), `get_google_sheets_state`, l'opération `ecrire_sheet` de la recette, la fiche publique
-« Écrire dans Google Sheets » (FR et EN, sans capture pour l'instant). Revue finale faite : deux rouges
-corrigés dans le lot, aucun ouvert, ses jaunes dans `todo.md`. Restent : le déploiement, le logo officiel (accord de
-Julien pour le télécharger), la carte de la vitrine et les captures, puis les gestes de Julien chez Google (application, écran de consentement publié, API Sheets, Drive et
-Picker, clé d'API restreinte, origine de la console, `GOOGLE_CLIENT_SECRET` et les deux valeurs publiques posées au
-conteneur et à la machine des workers) et l'essai réel (`docs/prive/ESSAIS-REELS.md`, 345). Ensuite : la mise en service d'Eduservices (cadrage dans
-`docs/prive/`).
+compte Google du client, droit `drive.file` et sélecteur de Google). En production depuis le 2026-12-05 : 0346 le matin
+(run unique 47462760013), le code à 11 h 54 UTC (run 47515369185, `857749707`, relu : route, workers, vrai magasin,
+file `google-sheets`, fiche d'aide). Revue finale faite : deux rouges corrigés dans le lot, ses jaunes dans `todo.md`.
+Rien ne s'active encore : sans les trois valeurs de Google, la carte dit l'intégration indisponible. Restent, dans
+l'ordre :
+1. Julien chez Google : les API Sheets, Drive et Picker activées, le droit `drive.file` ajouté, le client Web de la
+   console (URI de redirection, un secret neuf), une clé d'API restreinte au Picker et aux sites (console, ancien nom,
+   `docs.google.com`), le numéro du projet.
+2. Julien les pose : `node docs/prive/google/poser-google.cjs` (la machine des workers, `GOOGLE_CLIENT_ID` vérifié des
+   deux côtés avant d'écrire), puis les trois secrets du conteneur `mba-api` dans la console de Scaleway, que le script
+   attend. Claude vérifie ensuite la carte disponible.
+3. Le plugin 0.3.109 (sa ligne Google Sheets), publié quand la carte est disponible ; le logo officiel (accord de Julien),
+   la carte de la vitrine et les captures de la fiche.
+4. L'essai réel (`docs/prive/ESSAIS-REELS.md`, 345), puis la mise en service d'Eduservices (cadrage dans `docs/prive/`).
 
 ## LE CENTRE D'AIDE (EN COURS)
 

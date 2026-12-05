@@ -5,6 +5,30 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-05 : Google Sheets en production, le code (les réglages de Google restent à poser)
+
+Le lot Google Sheets (`857749707`, plan `docs/superpowers/plans/2026-12-04-integration-google-sheets.md`) est en
+production depuis 11 h 54 UTC (run 47515369185, `migration=aucune` : 0346 était appliquée le matin). Revue finale
+attestée sur la tête recalée : deux rouges corrigés dans le lot (« Connecter Google » figé quand la connexion à la console
+avait déjà chargé le script de Google ; le même compte Google dans deux espaces, que Google ne sert qu'au premier
+consentement), vingt jaunes au backlog. CI verte job par job : unit, integration et securite à la racine, les deux moitiés
+de l'e2e de la console.
+
+- Relu en lecture seule : la route de la carte répond 401 sans session (404 avant) ; les trois conteneurs de la machine
+  tournent sur `857749707` ; le vrai `PgConnexionsGoogle`, lu sur un client tenu dans une transaction en lecture seule,
+  rend en 73 ms une vue vide, aucune Sheet et aucun jeton à prêter ; la file `google-sheets` et sa file d'échecs existent ;
+  la fiche « Écrire dans Google Sheets » est chargée dans l'index du bot d'aide.
+- Rien ne s'active encore : sans `GOOGLE_CLIENT_SECRET`, `GOOGLE_PICKER_API_KEY` et `GOOGLE_PROJECT_NUMBER`, la carte
+  dit l'intégration indisponible. `GOOGLE_CLIENT_ID`, lui, est déjà posé des deux côtés (relevé par les noms). Leur pose :
+  `docs/prive/google/poser-google.cjs` pour la machine (les valeurs demandées sans écho), la console de Scaleway pour les
+  secrets du conteneur : l'API de Scaleway ne dit pas si un envoi partiel de secrets fusionne ou remplace la table, et un
+  remplacement effacerait la base, Stripe et Meta.
+- Le plugin 0.3.109 attend la carte disponible : sa ligne Google Sheets renvoie vers la page Intégrations de la vitrine,
+  qui n'a pas encore la carte (le logo attend l'accord de Julien).
+- Mesuré avant le push, chaque fichier lancé seul : le test `delete_oldest` de `tests/mcp-fiches-import.test.ts` échoue
+  sur `origin/main` sans le lot (5 015 ms pour un délai de 5 000) et passe avec lui (4 781 ms). Les deux autres délais
+  dépassés de la suite complète sont plus courts avec le lot. Une fragilité de `main`, au backlog.
+
 ## 2026-12-05 : le déploiement unique : la console Calendly, 0345 et 0346, avec Klaviyo C1 et l'agent de Meta du CSM
 
 Le run 47462760013 (`migration=avant`, épinglé sur `6595713c0`), approuvé par Julien, a mis en production en un clic le
