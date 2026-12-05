@@ -18,14 +18,19 @@
 | CI | lue job par job sur `gh run view <id> --json jobs`, jamais sur le code de sortie du watch ; un rouge `toomanyrequests` (Docker Hub) n'a rien vérifié ; un rouge `unauthorized` sur la connexion à Docker Hub = jeton expiré ou révoqué, ou secret absent (CLAUDE.md) |
 | Le récit | les lots déployés sont sortis de ce fichier le 2026-10-10, texte d'origine, vers [docs/JOURNAL-TECHNIQUE.md](docs/JOURNAL-TECHNIQUE.md) ; les essais dus vivent dans `docs/prive/ESSAIS-REELS.md`, les restes dans [todo.md](todo.md) |
 
-## LE CSM VIRTUEL, LOT 0 : L'ONGLET ACTIVATION DE /OPS (EN COURS)
+## LE CSM VIRTUEL, LOT 7 : LES OFFRES SUPÉRIEURES EN OUTILS, D'ABORD L'AGENT DE META (EN COURS)
 
-Lancé le 2026-12-04 au soir à la demande de Julien, pendant que le lot 2 attend sa relecture : où les espaces
-s'arrêtent dans la mise en service, et combien d'essais Pro passent au payant (plan
-`docs/superpowers/plans/2026-12-04-csm-lot0-activation.md`, ses décisions prises en son absence à revoir avec lui). Une
-lecture seule, sans migration, poussée (`94c44e3e0`). Reste : son déploiement (`migration=aucune`, l'approbation de
-Julien), puis l'essai réel 340 (une sonde du vrai code en production, comparée à des comptes faits à la main, puis
-Julien sur `/ops?tab=activation`).
+Plan `docs/superpowers/plans/2026-12-04-csm-lot7-agent-meta.md`, ordre validé par Julien le 2026-12-04 : l'agent de
+Meta en quatre livraisons, puis les autres offres. La 7.1 (état, fiche d'activité, FAQ, compétences, bac à sable) est
+poussée (`56d1740e7`) ; reste son déploiement (`migration=aucune`), le plugin 0.3.108, puis l'essai réel 341. Suivante :
+la 7.2 (messages interactifs, sites, documents).
+
+## LE CSM VIRTUEL, LOT 0 : L'ONGLET ACTIVATION DE /OPS (EN PRODUCTION, UN ESSAI À FINIR)
+
+En production depuis le 2026-12-04 au soir (run 47430905272). Ses décisions, prises en l'absence de Julien, sont à
+revoir avec lui (plan `docs/superpowers/plans/2026-12-04-csm-lot0-activation.md`). L'essai réel 340 a fait ses deux
+premiers points (sonde du vrai code, aucun écart avec les comptes faits à la main) ; reste le troisième : Julien ouvre
+`/ops?tab=activation`.
 
 ## LE CSM VIRTUEL, LOT 2 (EN COURS)
 

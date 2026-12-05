@@ -1,5 +1,17 @@
 # todo.md : backlog
 
+## 🟡 CSM virtuel, lot 7, livraison 7.1 (l'agent de Meta depuis Claude) : ce qui reste de la relecture (2026-12-05, aucun rouge)
+
+Plan `docs/superpowers/plans/2026-12-04-csm-lot7-agent-meta.md`. Corrigés dans la livraison : la signature `mcp` des
+suppressions, les refus lisibles, l'import borné par appel, les listes bornées, `contact_info` strict. Reste :
+- Modifier une entrée de FAQ (console et outil) l'envoie à Meta sans ses `metadata`, alors que le PUT de Meta remplace
+  l'entrée : elles se perdent. L'import, lui, les repasse. Antérieur au lot.
+- L'import de FAQ de la console n'a pas de borne d'écritures : une personne qui relance après un délai de la passerelle
+  peut créer des doublons, comme l'outil avant sa borne. Antérieur au lot.
+- La traduction des refus du lecteur d'un import (CSV démesuré, lecture interrompue) n'a pas de test d'outil : le
+  lecteur tourne hors du fil principal. Elle reprend celle de `lectureCsv`, qui en a un.
+- `get_meta_agent` lit les réglages chez Meta deux fois (l'état puis la complétude).
+
 ## 🟡 Calendly, lot console (et jaunes du serveur) : ce qui reste de la revue finale (2026-12-04, aucun rouge)
 
 Plan `docs/superpowers/plans/2026-12-04-integration-calendly.md`, revue finale de `972c776d2` (11 jaunes ouverts, le

@@ -5,6 +5,41 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-05 : CSM virtuel : le lot 0 en production, et le lot 7 commencé par l'agent de Meta (livraison 7.1)
+
+**Le lot 0 est en production** depuis le 2026-12-04 à 22 h 16 UTC, porté par le déploiement unique que la session
+Klaviyo a lancé pour sa livraison C0 (run 47430905272, image `69a7d0f76`, `migration=avant` pour 0343 et 0344), avec
+l'accord écrit de chaque session dont il emportait le lot : un clic de Julien au lieu de trois. L'essai réel 340 a
+joué ses deux premiers points par une sonde du vrai magasin en production (`docs/prive/sondes/sonde-activation-340.mjs`,
+par `tsx`, en lecture seule) : 30 espaces créés en 365 jours, lus en 292 ms, aucun écart avec des comptes faits à la
+main sur la SANDBOX et sur un espace client au Pro (essai converti, `periode_fin` un mois après la fin de l'essai) ;
+le plan d'exécution de toute la fenêtre tient en 207 ms. Reste le point 3, Julien sur `/ops?tab=activation`.
+
+**Le lot 7 commence** (plan `docs/superpowers/plans/2026-12-04-csm-lot7-agent-meta.md`), sur le oui de Julien et dans
+l'ordre qu'il a validé : l'agent de Meta d'abord (47 routes), les publicités en dernier. Sa liste de travail est la
+table des 127 routes Business et Entreprise (`tests/parite/offres-superieures.ts`), qui prend la forme de celle du
+lot 1 : une route servie y nomme ses outils. Livraison 7.1 (`56d1740e7`) : quinze outils pour l'état de l'agent, sa
+fiche d'activité, sa FAQ (et son import), ses compétences et le bac à sable, qui appellent les gestes que
+`src/http/mba.ts` exporte désormais (les routes les appellent aussi, sans rien changer à ce qu'elles rendent), sur le
+câblage `depsMba` de `src/index.ts` ; le numéro se résout côté serveur, aucun outil n'en reçoit.
+
+- La relecture indépendante n'a trouvé aucun rouge, mais la suite racine en avait quatre, dus à la livraison et vus
+  avant le push : une apostrophe typographique dans une description anglaise (le répertoire de Claude la refuse), la
+  famille de modification des trois `update_*`, la liste des outils qui exigent une personne, et la ligne du README du
+  plugin que chaque famille d'outils doit avoir. Ses jaunes, corrigés dans la livraison : les suppressions faites par
+  Claude signées `mcp` (l'onglet Historique dit « par Claude », comme pour la connaissance de l'agent IA) ; les refus
+  rendus lisibles (un numéro relié par 360dialog, le lecteur d'un import, le débit et les pannes de Meta) ; l'import
+  borné à 50 écritures par appel, parce qu'un import coupé par la passerelle puis relancé par l'agent recréerait ce que
+  le premier n'avait pas encore écrit ; les listes bornées (la FAQ page par page, un extrait des longues compétences, un
+  aperçu plafonné) ; aucune tâche annoncée pour un agent que Meta n'a pas ouvert ; `contact_info` strict ; le numéro
+  vérifié avant de lire une page tierce.
+- Tests vérifiés dans les deux sens : 24/24 mutations vues rouges, fichiers restaurés à l'empreinte près.
+- Piège : le test des bornes lit la source COMPILÉE de chaque `executer`, et la compilation y écrit `5000` en `5e3`,
+  qu'il ne sait pas lire. Une borne passée à `entierBorne` ou `texteObligatoire` s'écrit en clair sous une forme que
+  la compilation garde (`9999`, `4096`), ou par une constante exportée de `src/mcp/outils.ts`.
+- Reste : le déploiement (`migration=aucune`), la publication du plugin 0.3.108, puis l'essai réel 341 sur l'agent de
+  Meta de la SANDBOX ; la livraison 7.2 (messages interactifs, sites, documents).
+
 ## 2026-12-04 : Klaviyo : l'entrée Scénario > Automation > Klaviyo seulement Klaviyo branché ; B2 en production
 
 Demande de Julien, le soir même : « tant que Klaviyo n'est pas enclenché dans Tools, il ne faut pas faire apparaître
