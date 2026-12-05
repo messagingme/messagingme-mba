@@ -1,5 +1,17 @@
 # todo.md : backlog
 
+## 🟡 CSM virtuel, lot 7, livraison 7.2 (messages interactifs, sites, documents de l'agent de Meta) : ce qui reste de la relecture (2026-12-05, aucun rouge)
+
+Corrigés dans la livraison : le contenu des documents vérifié, le dépôt sans corps, le plafond des opérations lourdes,
+la phrase du type changé, les consignes coupées en liste, les descriptions, les trous des tests. Reste :
+- Quand Meta rend une réponse d'écriture illisible et que la relecture échoue, `MbaClient` rend un message de repli
+  (type `cta_url`, titre et consigne vides) que l'outil rend comme l'état réel ; la console, elle, relit la liste. Rare.
+- `uploadFile` n'a pas de délai : un dépôt bloqué chez Meta garde sa place de téléchargement.
+- La phrase publique de l'agent de Meta (`scripts/plugin/construire.ts`, reprise par le README du plugin et la page
+  Développeurs de la vitrine) ne cite que la fiche, la FAQ et les compétences : la compléter est un changement de la
+  vitrine, à montrer à Julien.
+- Un dépôt de 20 Mo fait une troisième copie des octets pour le `Blob`.
+
 ## 🟡 CSM virtuel, lot 7, livraison 7.1 (l'agent de Meta depuis Claude) : ce qui reste de la relecture (2026-12-05, aucun rouge)
 
 Plan `docs/superpowers/plans/2026-12-04-csm-lot7-agent-meta.md`. Corrigés dans la livraison : la signature `mcp` des

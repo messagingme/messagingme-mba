@@ -5,6 +5,26 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-05 : CSM virtuel, lot 7, livraison 7.2 : les messages interactifs, les sites et les documents de l'agent de Meta depuis Claude
+
+Dix outils de plus (`6595713c0`, plan `docs/superpowers/plans/2026-12-04-csm-lot7-agent-meta.md`), sur les gestes
+des onglets de la console : un message interactif validé par la règle commune (`validerCreation`, `validerModification` :
+titre en slug, consigne bornée en octets, formulaire publié de l'espace pour le seul type `flow`, type et formulaire
+jamais changés), un site par son adresse, un document déposé depuis son adresse publique HTTPS. Les trois suppressions
+se journalisent, signées `mcp`. Vingt-sept des quarante-sept routes de l'agent de Meta sont servies.
+
+- Le document se télécharge par le chemin gardé de `add_media` (aucune redirection, aucune adresse interne, une place
+  de téléchargement par copie) et compte au plafond des opérations lourdes, comme lui.
+- La relecture indépendante n'a trouvé aucun rouge. Ses jaunes, corrigés dans la livraison : le contenu d'un document
+  vérifié sur ses premiers octets (un lien de partage qui AFFICHE un PDF rend une page web, que Meta aurait acceptée en
+  PDF sans jamais pouvoir la lire), un dépôt accepté sans corps lisible qui reste un dépôt fait (rejoué, il aurait
+  doublé le document), le plafond des opérations lourdes, la phrase de la console quand on tente de changer le type
+  d'un message, les consignes des messages coupées en liste comme celles des compétences, des descriptions qui ne
+  promettent plus un effet immédiat pour ce que Meta lit plus tard, et cinq trous des tests.
+- Tests vérifiés dans les deux sens : 23/23 mutations vues rouges, fichiers restaurés à l'empreinte près.
+- Reste : le déploiement (le run unique de la nuit porte la 7.1 ; la 7.2 part au suivant), le plugin, puis l'essai
+  réel 342 sur l'agent de Meta de la SANDBOX ; la livraison 7.3 (réglages, allumage et plafond au oui, tableau).
+
 ## 2026-12-05 : CSM virtuel : le lot 0 en production, et le lot 7 commencé par l'agent de Meta (livraison 7.1)
 
 **Le lot 0 est en production** depuis le 2026-12-04 à 22 h 16 UTC, porté par le déploiement unique que la session
