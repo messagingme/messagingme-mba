@@ -118,6 +118,13 @@ import type { ContactVitrineDeps } from './http/contact-vitrine';
 import { depotSandbox, soumissionHubspot } from './http/livre-blanc-vitrine';
 import type { ShopifyWebhooksRouteDeps } from './http/shopify-webhooks';
 import { PgShopifyStore } from './shopify/store.pg';
+import { PgWooStore } from './woocommerce/store.pg';
+import type { DepsGestionWoo } from './woocommerce/gestion';
+import { sonderBoutique, supprimerWebhook as supprimerWebhookWoo } from './woocommerce/api';
+import { FILE_WOO_BRANCHEMENT } from './woocommerce/finalisation';
+import type { WooRouteDeps } from './http/woocommerce';
+import type { WooPubliquesRouteDeps } from './http/woocommerce-publiques';
+import type { WooWebhooksRouteDeps } from './http/woocommerce-webhooks';
 import { PgVentesStore } from './shopify/ventes.pg';
 import { PgJoignabiliteStore } from './shopify/joignabilite.pg';
 import { chiffreVentes } from './shopify/chiffre';
@@ -1887,6 +1894,18 @@ async function main(): Promise<void> {
    * worker serait une liste tenue à la main. Shopify réessaie ce qui n'a pas reçu de 2xx, il tient lieu de file.
    */
   const shopifyStore = new PgShopifyStore(pool, config.ENCRYPTION_KEY);
+  // L'intégration WooCommerce (lot 1, 2026-12-05) : le magasin ENTIER (ses méthodes lisent `this`) ; la boutique est
+  // appelée par `fetchPublic`, le défaut des fonctions de `src/woocommerce/api.ts`.
+  const wooStore = new PgWooStore(pool, config.ENCRYPTION_KEY);
+  const gestionWoo: DepsGestionWoo = {
+    store: wooStore,
+    shopifyPresente: async (tenantId) => (await shopifyStore.lire(tenantId)) !== null,
+    sonder: (adresse) => sonderBoutique(adresse),
+    supprimerWebhook: (adresse, cles, id) => supprimerWebhookWoo(adresse, cles, id),
+    chiffrementPret,
+    baseApi: config.PUBLIC_API_URL,
+    baseConsole: config.APP_URL,
+  };
   /**
    * Les lignes d'Automation > HubSpot (menu « Scénario », lot 6b) : l'écran, l'action des workflows, le circuit d'étape et
    * le balayage des rendez-vous lisent le MÊME magasin, passé entier (ses méthodes lisent `this.pool`).
@@ -4007,6 +4026,14 @@ async function main(): Promise<void> {
       boutiques: shopifyStore,
       traiter: (b, sujet, corps) => traiterWebhookShopify(traitementShopify, b, sujet, corps),
     } satisfies ShopifyWebhooksRouteDeps,
+    // Tools > Intégrations > WooCommerce (lot 1) : l'état, la demande de branchement, le débranchement, l'attestation.
+    woocommerce: { gestion: gestionWoo, audit: auditSink } satisfies WooRouteDeps,
+    // Le retour de WooCommerce : le jeton à usage unique fait garder les clés, la finalisation part en file (worker).
+    woocommercePubliques: {
+      retour: { store: wooStore, enfiler: async (job) => { await queue.enqueue(FILE_WOO_BRANCHEMENT, job, { groupId: job.tenantId }); } },
+    } satisfies WooPubliquesRouteDeps,
+    // Les webhooks des boutiques WooCommerce : le chemin opaque donne la boutique, son secret vérifie la signature.
+    woocommerceWebhooks: { boutiques: wooStore } satisfies WooWebhooksRouteDeps,
     rcsChannel: {
       audit: auditSink,
       agents: workflowRuntime.rcsStack.agents,

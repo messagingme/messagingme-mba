@@ -20,6 +20,9 @@ import { registerEvenements, type EvenementsRouteDeps } from './http/evenements'
 import { registerSalesforce } from './http/salesforce';
 import { registerShopify, type ShopifyRouteDeps } from './http/shopify';
 import { registerShopifyWebhooks, type ShopifyWebhooksRouteDeps } from './http/shopify-webhooks';
+import { registerWoo, type WooRouteDeps } from './http/woocommerce';
+import { registerWooPubliques, type WooPubliquesRouteDeps } from './http/woocommerce-publiques';
+import { registerWooWebhooks, type WooWebhooksRouteDeps } from './http/woocommerce-webhooks';
 import { registerRcsCallback } from './http/rcs-callback';
 import { registerRcsMedia } from './http/rcs-media';
 import { registerTemplates } from './http/templates';
@@ -308,6 +311,12 @@ export interface ServerDeps {
   shopify?: ShopifyRouteDeps;
   /** Les webhooks de toutes les boutiques Shopify branchées, signés avec le secret de chaque boutique. */
   shopifyWebhooks?: ShopifyWebhooksRouteDeps;
+  /** Tools > Intégrations > WooCommerce (lot 1, 2026-12-05) : l'état, la demande de branchement, le débranchement, l'attestation. */
+  woocommerce?: WooRouteDeps;
+  /** Le retour de WooCommerce (les clés, autorisées par le jeton à usage unique) et la page de retour de Claude Code. */
+  woocommercePubliques?: WooPubliquesRouteDeps;
+  /** Les webhooks des boutiques WooCommerce, signés avec le secret que nous leur avons donné. */
+  woocommerceWebhooks?: WooWebhooksRouteDeps;
   /** Rappels smsmode du canal RCS (livraison + réponses). Publique : le code d'URL porte le workspace. */
   rcsCallback?: RcsCallbackRouteDeps;
   /** Visuels des messages RCS : téléversement admin, et service public du fichier (`/m/<code>.jpg`). */
@@ -882,6 +891,8 @@ export function modulesDeRoutes(
     entree('salesforce', 'tenant', deps.salesforce, (app, d, g) => registerSalesforce(app, d, g.admin, g.limiteCouteuse), toutes('crm')),
     // Shopify : ouvert à toutes les offres (décision de Julien), donc sans `toutes` ; la Free, sans console, passe par le MCP.
     entree('shopify', 'tenant', deps.shopify, (app, d, g) => registerShopify(app, d, g.admin, g.limiteCouteuse)),
+    // WooCommerce (lot 1, 2026-12-05) : comme Shopify, ouvert à toutes les offres, sans `toutes` ; la Free passe par le MCP.
+    entree('woocommerce', 'tenant', deps.woocommerce, (app, d, g) => registerWoo(app, d, g.admin, g.limiteCouteuse)),
     // Visuels RCS : monté avec `auth` alors qu'il porte aussi une route publique `/m/<code>.<ext>`. Les gardes
     // sont posées par route (`preHandler`), donc la lecture reste ouverte : l'opérateur télécom télécharge
     // l'image sans session.
@@ -901,6 +912,11 @@ export function modulesDeRoutes(
     entree('stripeWebhook', 'signature-service', deps.stripeWebhook, (app, d) => registerStripeWebhook(app, d)),
     // Les webhooks Shopify : autorité = le HMAC du corps brut, avec le secret de la boutique de `X-Shopify-Shop-Domain`.
     entree('shopifyWebhooks', 'signature-service', deps.shopifyWebhooks, (app, d) => registerShopifyWebhooks(app, d)),
+    // Les webhooks WooCommerce : autorité = le HMAC du corps brut, avec le secret de la boutique de leur chemin opaque.
+    entree('woocommerceWebhooks', 'signature-service', deps.woocommerceWebhooks, (app, d) => registerWooWebhooks(app, d)),
+    // Le retour de WooCommerce : autorité = le jeton à usage unique du corps (lié à un espace et à une adresse) ; la page
+    // de retour est statique.
+    entree('woocommercePubliques', 'anonyme', deps.woocommercePubliques, (app, d) => registerWooPubliques(app, d)),
     // Les webhooks de Calendly : signés par la clé de l'abonnement du compte ; le traitement relit l'offre de l'espace.
     entree('calendlyWebhooks', 'signature-service', deps.calendlyWebhooks, (app, d) => registerCalendlyWebhooks(app, d)),
     // Les webhooks des numéros portés par 360dialog : autorité = le Basic du numéro, vérifié avant toute lecture.

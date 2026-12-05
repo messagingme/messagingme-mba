@@ -178,6 +178,9 @@ export async function connecterShopify(
   const issue = await deps.store.connecter(tenantId, {
     domaine, clientId, secretClair: secret, nom: v.nom, pays: v.pays, devise: v.devise, par, origine: origineRetenue,
   });
+  if (issue === 'autre_plateforme') {
+    return refus(409, 'Cet espace a déjà eu une boutique WooCommerce : une seule boutique par espace, même débranchée. Branchez cette boutique dans un autre espace.');
+  }
   if (issue === 'boutique_ailleurs') {
     return refus(409, 'Cette boutique est déjà branchée à un autre espace Messaging Me : coupez-la d’abord dans cet espace.');
   }

@@ -166,7 +166,12 @@ sessions voisines), `src/queue/names.ts`, `tests/parite/hors-espace.ts` (les tro
 une clé jamais dans une réponse ; `tests/scope-tenant.test.ts`, `tests/queue-names.test.ts` et `npm run auto-attaque`
 verts.
 
-### 6. Les outils de Claude
+### 6. Les outils de Claude (REPORTÉE au lot 2, 2026-12-05)
+
+Reportée pendant l'exécution : un outil ajouté au catalogue entre dans des pages PUBLIQUES (les tarifs de la vitrine
+comptent les outils de chaque offre, la doc des développeurs les liste), ce que « rien n'est annoncé avant le lot 2 »
+interdit. Les outils partent avec l'annonce du lot 2 ; l'essai réel du lot 1 se fait par la console. Ce qui suit reste le
+contenu prévu.
 
 **Fichiers :** créer `src/mcp/outils-woocommerce.ts` ; modifier les montages et le catalogue que les gardes du MCP
 exigent d'un outil neuf (fiches, `FONCTION_DES_OUTILS`, doc générée, tarifs, dictionnaire), `tests/routes-inertes.ts` ;
@@ -222,7 +227,20 @@ compilateur : le jeton à usage unique, la preuve des clés contre l'adresse du 
 feature-loop, car ce qui compte se juge sur une vraie boutique, ni workflow.
 
 L'essai réel qui clôt le lot se fait sur la boutique d'essai en ligne (Julien crée le compte chez l'hébergeur, Claude
-monte la boutique) : branchement depuis Claude Code, l'écran « Approuver » qui nomme l'espace, l'e-mail reçu à l'adresse
-de la boutique, les deux webhooks visibles dans WooCommerce > Réglages > Avancé > Webhooks et « Actifs » après leur ping ;
-débranchement (webhooks et clé partis) ; branchement depuis la console ; un retour forgé (jeton inconnu, puis clés d'une
-autre boutique avec un vrai jeton) refusé, et la clé révoquée côté WooCommerce si la boutique le fait.
+monte la boutique) : branchement depuis la console (les outils de Claude sont au lot 2), l'écran « Approuver » qui
+nomme l'espace, l'e-mail reçu à l'adresse de la boutique, les deux webhooks visibles dans WooCommerce > Réglages > Avancé
+> Webhooks et « Actifs » après leur ping ; débranchement (nos webhooks partis ; la clé REST reste, aucune API ne la
+supprime, et la carte dit laquelle révoquer) ; un retour forgé (jeton inconnu, puis clés d'une autre boutique avec un vrai
+jeton) refusé, et la clé révoquée côté WooCommerce si la boutique le fait ; la taille de l'index `/wp-json/` de la boutique
+mesurée, entier et réduit par `_fields`.
+
+## Écarts au plan, décidés pendant l'exécution (2026-12-05)
+
+- La tâche 6 (les outils de Claude) part au lot 2, avec l'annonce publique (voir la tâche).
+- « Une plateforme par espace » côté Shopify : relue dans la transaction de `PgShopifyStore.connecter` (un résultat
+  `autre_plateforme`), plutôt qu'une dépendance `autrePlateforme` de plus dans `DepsGestionShopify` ; les deux magasins
+  prennent le verrou de la ligne de l'espace (`for no key update`).
+- Trois fichiers de routes au lieu de deux : la réception des webhooks (`signature-service`) et le retour avec sa page
+  (`anonyme`) n'ont pas la même classe d'accès au registre.
+- Les jaunes de la relecture indépendante qui touchaient l'essai réel ou la sécurité sont corrigés dans le lot (le
+  journal les nomme), le reste est au backlog (`todo.md`).

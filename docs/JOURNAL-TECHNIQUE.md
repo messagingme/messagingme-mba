@@ -5,6 +5,42 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-05 : WooCommerce, lot 1 (le branchement) : la migration 0347, puis le serveur
+
+Spec `docs/superpowers/specs/2026-12-04-integration-woocommerce-design.md` (décisions de Julien du 2026-12-04 : compléter
+l'offre, une v1 limitée aux commandes et sans extension, la construction B), plan
+`docs/superpowers/plans/2026-12-05-woocommerce-lot-1-branchement.md`. Le lot a été écrit dans une copie à part, sur
+`origin/main`, l'arbre partagé ayant 163 commits de retard et du travail d'autres sessions sur le câblage.
+
+- **Les outils de Claude ont quitté le lot 1 en cours de route** : un outil ajouté entre dans les tarifs de la vitrine et
+  la doc publique des développeurs, et le plan disait « rien n'est annoncé avant le lot 2 ». Ils partent avec le lot 2 ;
+  l'essai réel du lot 1 se fait par la console.
+- **La relecture indépendante du serveur** : aucun rouge, quinze jaunes. Le premier aurait fait échouer l'essai réel :
+  l'index complet de `/wp-json/` dépasse souvent 1 Mo, la sonde l'aurait pris pour un site qui n'est pas WordPress
+  (corrigé : `_fields=name,namespaces`, borne de 8 Mo). Corrigés aussi dans le lot : une demande « en cours » à vie, un
+  second e-mail au rejeu, un relais d'envoi par des branchements en boucle (trois e-mails par jour au plus), « une
+  plateforme par espace » sans verrou, une phrase de refus qui menait à une impasse, un faux diagnostic sur une API
+  fermée aux visiteurs, un webhook désactivé repris sans réactivation, trois tests qui ne prouvaient pas ce qu'ils
+  disaient. Le reste au backlog.
+- **Dix-sept mutations**, chacune vue rouge par son test puis restaurée à l'identique (empreintes md5) : signature,
+  ping, relecture du secret sans cache, redirection revérifiée, second essai en paramètres, clés en lecture seule, clés
+  éprouvées contre l'adresse du jeton, jeton servi deux fois, une plateforme par espace des deux côtés, borne des
+  e-mails, réactivation, index au-delà de 1 Mo, borne de « en cours », e-mail réarmé.
+- Deux tests de la suite complète dépassent leur délai de 5 s sur le poste dans un code que le lot ne touche pas
+  (`tests/mcp-agent.test.ts`, `tests/mcp-fiches-import.test.ts`) ; `delete_oldest` échoue aussi sur la base sans le
+  lot (5 018 ms). La fragilité est déjà au backlog.
+
+### 0347_woocommerce
+
+Les trois tables du branchement : `woocommerce_boutiques`, `woocommerce_autorisations`, `woocommerce_attestations`.
+Poussée seule (`863674153`, CI verte job par job), appliquée avant son code par le run 47519828192 (`migration=avant`,
+approuvé par Julien ; « 1 migration(s) appliquée(s) ») : le code du lot fait lire `woocommerce_boutiques` à
+`connecterShopify`, qui échouerait en 42P01 sans elle. Relue en base point par point, en lecture seule depuis la machine
+des workers (`docs/prive/sondes/sonde-0347-woocommerce.cjs`) : les 37 colonnes, leurs types, nullabilités et défauts ;
+les 26 contraintes sous leur nom, dont les trois clés étrangères en cascade depuis `tenants`, les deux uniques
+(`adresse`, `reception`) et les bornes par `char_length` (aucune répétition `{n}` dans une regex) ; les sept index ;
+aucune ligne.
+
 ## 2026-12-05 : Google Sheets en production, le code (les réglages de Google restent à poser)
 
 Le lot Google Sheets (`857749707`, plan `docs/superpowers/plans/2026-12-04-integration-google-sheets.md`) est en

@@ -4382,6 +4382,61 @@ Les scénarios écrivent la ligne d'un contact dans une Sheet du Drive du client
   `google_sheets`).
 - **la console** : la CSP autorise `apis.google.com` (le script du sélecteur) et `docs.google.com` (son cadre).
 
+### Les tables `woocommerce_*` (l'intégration WooCommerce)
+
+Une boutique WooCommerce se branche par l'écran « Approuver » de son propre WordPress, sans extension (migration 0347,
+plan `docs/superpowers/plans/2026-12-05-woocommerce-lot-1-branchement.md`, spec
+`docs/superpowers/specs/2026-12-04-integration-woocommerce-design.md`). Ouverte à toutes les offres comme Shopify (aucune
+`toutes(...)` au registre), la carte de la console en Pro. Le lot 1 BRANCHE : aucun message ne part encore, et les outils
+de Claude arrivent avec les automations (lot 2), parce qu'un outil ajouté entre dans les tarifs et la doc publics.
+
+- **les tables** : `woocommerce_boutiques` (clé `tenant_id` : une boutique par espace ; `adresse` canonique et unique,
+  une boutique dans un seul espace ; les clés REST chiffrées, effacées à la coupure ; le secret de nos webhooks chiffré ;
+  `reception`, le chemin opaque de nos webhooks ; leurs identifiants chez la boutique ; `etat` `connectee` / `coupee` ;
+  `avis_envoye_le`) ; `woocommerce_autorisations` (une demande : l'EMPREINTE SHA-256 du jeton, 30 minutes, un seul
+  usage ; les clés reçues attendent chiffrées la finalisation, effacées ensuite, réussite ou échec) ;
+  `woocommerce_attestations` (l'attestation du consentement, en ajout seul, la phrase de Shopify).
+- 🔴 **une plateforme par espace** : une boutique Shopify de l'espace, même coupée, refuse WooCommerce, et inversement.
+  Les deux magasins le relisent DANS la transaction qui écrit, sous le verrou de la ligne de l'espace
+  (`tenants ... for no key update`, qui ne gêne pas les clés étrangères). Aucune voie ne supprime une ligne coupée : le
+  refus dit d'utiliser un autre espace.
+- **l'adresse** (`src/woocommerce/adresse.ts`) : HTTPS seulement (`http://` est relevé), hôte en minuscules, sans port ni
+  identifiants, sous-dossier gardé, sans barre finale ; `/wp-admin` et `/wp-json` retirés ; `urlRecuperable` exigé.
+- **le client** (`src/woocommerce/api.ts`, inventaire de `tests/lib-adresse-privee.test.ts`) : `fetchPublic`,
+  `redirect: 'manual'`, chaque corps par `lireCorpsBorne` (1 Mo). L'index `/wp-json/` se demande réduit
+  (`_fields=name,namespaces`), entier il dépasse souvent 1 Mo (borne de 8 Mo pour un WordPress qui ignore `_fields`) ;
+  la sonde suit UNE redirection, revérifiée. Authentification basique en HTTPS ; un 401 qui ne dit pas la clé fausse
+  (l'hébergeur a retiré `Authorization`) refait l'appel avec la clé en paramètres. Les refus se nomment (`RefusWoo` :
+  `permaliens`, `absente`, `cles`, `droits`, `interdite`, `panne`) et ne lèvent jamais.
+- **la demande** (`demanderBranchement`, `POST /tenants/:tenantId/integrations/woocommerce`, admin, plafond des routes
+  coûteuses) : l'adresse sondée (WordPress répond et annonce `wc/v3`), un jeton de 32 octets lié à l'espace et à
+  l'adresse, le lien `<boutique>/wc-auth/v1/authorize` (`scope=read_write`, le jeton en `user_id`). `app_name` nomme
+  l'espace (« Messaging Me, espace « <nom> » », 60 caractères) : l'écran de WordPress dit À QUI la boutique se donne.
+  `return_url` : la carte de la console, ou `GET /woocommerce/retour` (page statique de l'API) pour Claude Code.
+- 🔴 **le retour** (`POST /woocommerce/autorisation`, classe `anonyme`, dans `OUVERTES` de l'auto-attaque) : le serveur
+  de la boutique y poste les clés. Seul un jeton vivant et jamais servi les fait garder (une mise à jour conditionnelle
+  unique) ; `key_permissions` doit valoir `read_write`. Rien d'autre dans la requête : WooCommerce attend la réponse avant
+  de rendre la main au marchand. Un refus fait révoquer la clé par WooCommerce (à confirmer par l'essai réel).
+- **la finalisation** (`src/woocommerce/finalisation.ts`, file `woocommerce-branchement`, rôle `principal`, notifiée) :
+  les clés éprouvées par `lireReglages` contre l'adresse DU JETON (des clés d'une autre boutique ne branchent rien), la
+  boutique branchée, nos webhooks `order.created` et `order.updated` vers `<PUBLIC_API_URL>/woocommerce/webhooks/<reception>`
+  (un des nôtres déjà présent est repris, réactivé s'il est désactivé), l'e-mail de sécurité, la demande close. Une panne
+  de la boutique lève (pg-boss rejoue) ; « en cours » ne dure que 15 minutes après le retour, et une demande jamais close
+  perd ses clés à la demande suivante de l'espace, au-delà d'une heure.
+- 🔴 **l'e-mail de sécurité** : à l'adresse e-mail des réglages de la boutique, une fois par branchement (un rebranchement
+  de la même boutique branchée ne le réarme pas), dans la langue de qui a demandé, par `envoisResend.produit` hors
+  catalogue (le destinataire n'est pas une identité) ; il dit la boutique, l'espace, la date, et le geste pour révoquer la
+  clé. Au-delà de trois branchements réussis sur 24 heures, rien ne part : l'adresse est choisie par le propriétaire de la
+  boutique, et nous ne sommes pas un relais.
+- **la réception** (`POST /woocommerce/webhooks/:reception`, classe `signature-service`) : le chemin (32 hexadécimaux)
+  trouve la boutique et son secret AVANT le corps (cache d'une minute, relu sans cache après une signature valide) ;
+  `X-WC-Webhook-Signature`, HMAC-SHA256 du corps brut en base64. 🔴 Le ping de création (formulaire `webhook_id=<n>`,
+  sans signature, un analyseur de formulaire posé pour cette seule route) reçoit 200, sans quoi WooCommerce refuse de
+  créer le webhook. Une boutique coupée reçoit 200. Au lot 1, un événement signé est accusé et ignoré.
+- **débrancher** (`DELETE .../integrations/woocommerce`) : nos webhooks supprimés chez la boutique au mieux, les clés
+  effacées. Aucune API ne supprime la clé REST chez WooCommerce : son nom est rendu (`cleARevoquer`) pour que le marchand
+  la supprime (WooCommerce > Réglages > Avancé > API REST).
+
 ## 6. Asynchrone, concurrence, idempotence
 
 ### Les files

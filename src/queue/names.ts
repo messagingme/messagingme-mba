@@ -7,7 +7,7 @@
  * Les files travaillées par le worker. `analyze-conversation` et `push-analysis` ne sont enregistrées que si la
  * fonction est activée, mais la file existe côté /ops même désactivée : on les liste inconditionnellement.
  */
-export const BASE_QUEUES = ['webhook', 'webhook-status', 'campaign-run', 'analyze-conversation', 'push-analysis', 'hubspot-catchup', 'push-handoff', 'automation-event', 'agent-turn', 'optout-poussee', 'hubspot-stop', 'signaux-batch', 'evenements-distribution', 'evenements-envoi', 'emails-produit', 'application-entrant', 'shopify-oubli-modele', 'application-premier-message', 'shopify-preuve-utm', 'conversions-meta', 'agent-evenement-issue', 'shopify-sans-whatsapp', 'shopify-reprise', 'shopify-collections', 'shopify-etiquettes', 'mba-retrait-stop', 'audience-push', 'klaviyo-segments', 'signaux-klaviyo', 'google-sheets'] as const;
+export const BASE_QUEUES = ['webhook', 'webhook-status', 'campaign-run', 'analyze-conversation', 'push-analysis', 'hubspot-catchup', 'push-handoff', 'automation-event', 'agent-turn', 'optout-poussee', 'hubspot-stop', 'signaux-batch', 'evenements-distribution', 'evenements-envoi', 'emails-produit', 'application-entrant', 'shopify-oubli-modele', 'application-premier-message', 'shopify-preuve-utm', 'conversions-meta', 'agent-evenement-issue', 'shopify-sans-whatsapp', 'shopify-reprise', 'shopify-collections', 'shopify-etiquettes', 'mba-retrait-stop', 'audience-push', 'klaviyo-segments', 'signaux-klaviyo', 'google-sheets', 'woocommerce-branchement'] as const;
 
 /**
  * Le nom de la DLQ d'une file, défini une seule fois : `PgBossQueue.ensure()` l'importe pour la créer, donc le nom
@@ -92,6 +92,9 @@ export const QUEUE_POLLING_SECONDS: Record<(typeof BASE_QUEUES)[number], number>
   // Les écritures dans Google Sheets (intégration Google Sheets) : une ligne par passage d'un parcours, que personne ne
   // regarde arriver ; cinq secondes ne se ressentent pas, et le débit de Google (60 par minute et par compte) borne le reste.
   'google-sheets': 5,
+  // La finalisation d'un branchement WooCommerce (lot 1, 2026-12-05) : le marchand vient de cliquer « Approuver » et
+  // regarde la carte ou Claude Code, qui relit l'état ; rare (un job par branchement) -> 2 s, et notifiée.
+  'woocommerce-branchement': 2,
 };
 
 /**
@@ -134,6 +137,7 @@ export const FILES_NOTIFIEES: Record<(typeof BASE_QUEUES)[number], boolean> = {
   'audience-push': false, // travail de fond servi par le role `analyse`, qui n'ecoute pas les notifications (2026-12-01)
   'klaviyo-segments': false, // la synchronisation des segments Klaviyo : un travail de fond, sa cadence suffit (2026-12-04)
   'google-sheets': false, // une ligne écrite dans une Sheet : personne n'attend derrière, sa cadence suffit (2026-12-05)
+  'woocommerce-branchement': true, // le marchand vient de cliquer « Approuver » et attend que sa boutique soit branchée (2026-12-05)
 };
 
 /**

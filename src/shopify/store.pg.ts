@@ -117,8 +117,11 @@ export interface Connexion {
   origine: OrigineBoutique;
 }
 
-/** `boutique_ailleurs` : un autre espace tient cette boutique, connectée. */
-export type IssueConnexionBoutique = 'ok' | 'boutique_ailleurs';
+/**
+ * `boutique_ailleurs` : un autre espace tient cette boutique, connectée. `autre_plateforme` : l'espace a une boutique
+ * WooCommerce, même coupée (une plateforme par espace, intégration WooCommerce, lot 1, 2026-12-05).
+ */
+export type IssueConnexionBoutique = 'ok' | 'boutique_ailleurs' | 'autre_plateforme';
 
 /** Ce que le paiement dit d'une commande (`orders/paid`) : le montant reste un texte décimal, comme Shopify le donne. */
 export interface DetailsCommande {
@@ -252,6 +255,10 @@ export class PgShopifyStore {
 
   private connecterDansUneTransaction(tenantId: string, c: Connexion, secret: string): Promise<IssueConnexionBoutique> {
     return enTransaction(this.pool, async (client): Promise<IssueConnexionBoutique> => {
+      // 🔴 Une plateforme par espace : relue DANS la transaction qui écrit, sous le verrou de la ligne de l'espace que le
+      // magasin WooCommerce prend aussi (`no key update` : les clés étrangères qui la lisent ne sont pas gênées).
+      await client.query(`select 1 from tenants where id = $1 for no key update`, [tenantId]);
+      if ((await client.query(`select 1 from woocommerce_boutiques where tenant_id = $1`, [tenantId])).rowCount !== 0) return 'autre_plateforme';
       const tenue = (await client.query<{ tenant_id: string; etat: EtatBoutique }>(
         `select tenant_id, etat from shopify_boutiques where domaine = $1 for update`, [c.domaine],
       )).rows[0];

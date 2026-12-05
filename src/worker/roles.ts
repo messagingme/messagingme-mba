@@ -71,6 +71,9 @@ export const FILES_PAR_ROLE: Record<NomDeFile, Appartenance> = {
   'shopify-preuve-utm': 'principal',
   // La fiche née d'un envoi Shopify, supprimée au premier 131026 (segments Shopify, lot 2a) : la limite de contacts attend.
   'shopify-sans-whatsapp': 'principal',
+  // La finalisation d'un branchement WooCommerce (lot 1, 2026-12-05) : le marchand vient de cliquer « Approuver » et
+  // attend sa boutique branchée ; un job par branchement, quelques appels à sa boutique.
+  'woocommerce-branchement': 'principal',
   // Le passage à l'équipe poussé à HubSpot (2026-10-23) : un client attend un humain derrière, pas une analyse.
   'push-handoff': 'principal',
   // L'analyse et ce qu'elle alimente : personne n'attend derrière, et c'est ce qui appelle les modèles.

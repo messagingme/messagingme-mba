@@ -71,6 +71,8 @@ import type { ResendWebhookRouteDeps } from '../src/http/webhook-resend';
 import type { Receiver360Deps } from '../src/webhooks/receiver-360dialog';
 import type { ShopifyWebhooksRouteDeps } from '../src/http/shopify-webhooks';
 import type { CalendlyWebhooksRouteDeps } from '../src/http/calendly-webhooks';
+import type { WooWebhooksRouteDeps } from '../src/http/woocommerce-webhooks';
+import type { WooPubliquesRouteDeps } from '../src/http/woocommerce-publiques';
 import type { OtpPontRouteDeps } from '../src/http/otp-pont';
 import type { IncidentsRapportRouteDeps } from '../src/http/incidents-rapport';
 import type { IncidentsDecisionRouteDeps } from '../src/http/incidents-decision';
@@ -426,6 +428,12 @@ const FAUSSES_AUTORITES: Readonly<Record<string, unknown>> = {
     traiter: async () => { throw new Error('auto-attaque : le traitement n’est jamais atteint'); },
     noterReception: async () => { throw new Error('auto-attaque : la réception n’est jamais notée'); },
   } satisfies CalendlyWebhooksRouteDeps,
+  // Les webhooks WooCommerce : toute boutique a un VRAI secret. Le chemin bidon de la sonde (un uuid) n'a pas la forme
+  // d'un chemin de réception : la route refuse avant de comparer, et `tests/http-woocommerce-publiques.test.ts` exerce la
+  // comparaison (sonde 12).
+  woocommerceWebhooks: {
+    boutiques: { parReception: async () => ({ tenantId: randomUUID(), etat: 'connectee', secret: SECRET_SERVICE }) },
+  } satisfies WooWebhooksRouteDeps,
   // Le webhook de Resend (lot 7) : un VRAI secret (au format Svix), et un journal qui ne note rien. Une signature
   // fausse ou absente doit tomber avant lui (sonde 12).
   resendWebhook: {
@@ -488,6 +496,17 @@ const FAUSSES_AUTORITES: Readonly<Record<string, unknown>> = {
     enabled: false,
     envoyer: async () => { throw new Error('auto-attaque : le formulaire de contact n’envoie rien'); },
   } satisfies ContactVitrineDeps,
+  // Le retour de WooCommerce : public par nature, son autorité est le jeton à usage unique du corps. Sa fausse autorité ne
+  // connaît aucun jeton : rien n'est gardé, rien ne part en file.
+  woocommercePubliques: {
+    retour: {
+      store: {
+        recevoirAutorisation: async () => ({ issue: 'inconnue' as const }),
+        finirAutorisation: async () => { throw new Error('auto-attaque : aucune demande n’est close'); },
+      },
+      enfiler: async () => { throw new Error('auto-attaque : rien ne part en file'); },
+    },
+  } satisfies WooPubliquesRouteDeps,
   // Le formulaire du livre blanc : public par nature lui aussi. Sa fausse autorité ne transmet RIEN : un HubSpot qui
   // accepte sans rien envoyer, aucun espace de dépôt, et le courriel de secours coupé.
   livreBlancVitrine: {
@@ -674,6 +693,11 @@ const OUVERTES: ReadonlyArray<{ motif: RegExp; raison: string }> = [
   // Les rapports CSP : un navigateur les poste sans session ni cookie. La route ne rend jamais rien (204) et ne retient
   // que les pages de nos origines, sans donnée personnelle.
   { motif: /^\/csp-rapports$/, raison: 'rapports CSP des navigateurs de la console, sans réponse ni donnée personnelle' },
+  // Le branchement WooCommerce (lot 1, 2026-12-05) : le serveur de la boutique poste les clés après « Approuver », sans
+  // session ; rien n'est gardé sans le jeton à usage unique du corps, lié à un espace et à une adresse. La page de retour
+  // de Claude Code est statique : elle ne lit que `success`.
+  { motif: /^\/woocommerce\/autorisation$/, raison: 'retour de WooCommerce : autorisé par le jeton à usage unique du corps, pas par une session' },
+  { motif: /^\/woocommerce\/retour$/, raison: 'page statique de retour du marchand venu de Claude Code, sans donnée' },
   // L'OAuth devant `/mcp` : par construction, personne n'a encore de jeton quand il les appelle. Chacune est autorisée
   // par ce qu'elle reçoit (une demande signée, un code, un jeton, une preuve Google signée), attaqué par la sonde 14.
   { motif: /^\/\.well-known\/oauth-(protected-resource(\/mcp)?|authorization-server)$/, raison: 'métadonnées OAuth publiques (RFC 9728, RFC 8414)' },

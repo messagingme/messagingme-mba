@@ -18,6 +18,14 @@
 | CI | lue job par job sur `gh run view <id> --json jobs`, jamais sur le code de sortie du watch ; un rouge `toomanyrequests` (Docker Hub) n'a rien vérifié ; un rouge `unauthorized` sur la connexion à Docker Hub = jeton expiré ou révoqué, ou secret absent (CLAUDE.md) |
 | Le récit | les lots déployés sont sortis de ce fichier le 2026-10-10, texte d'origine, vers [docs/JOURNAL-TECHNIQUE.md](docs/JOURNAL-TECHNIQUE.md) ; les essais dus vivent dans `docs/prive/ESSAIS-REELS.md`, les restes dans [todo.md](todo.md) |
 
+## WOOCOMMERCE, LOT 1 : LE BRANCHEMENT (EN COURS)
+
+Spec `docs/superpowers/specs/2026-12-04-integration-woocommerce-design.md`, plan
+`docs/superpowers/plans/2026-12-05-woocommerce-lot-1-branchement.md`. La migration 0347 est en production (relue en
+base) ; le serveur du branchement est relu (aucun rouge, les jaunes utiles corrigés dans le lot) et part sur `main`, puis
+en production. Restent : la carte de la console (après le déploiement du serveur), l'essai réel sur une boutique d'essai
+en ligne (Julien crée le compte chez l'hébergeur), puis le lot 2. Rien n'est annoncé avant le lot 2.
+
 ## LE CSM VIRTUEL, LOT 7 : LES OFFRES SUPÉRIEURES EN OUTILS, D'ABORD L'AGENT DE META (EN COURS)
 
 Plan `docs/superpowers/plans/2026-12-04-csm-lot7-agent-meta.md`, ordre validé par Julien le 2026-12-04 : l'agent de

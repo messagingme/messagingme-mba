@@ -47,6 +47,21 @@ describe.skipIf(!url)('le store Shopify', () => {
     expect(brut.secret_chiffre).not.toContain('shpss_itest');
   });
 
+  it('🔴 un espace qui a une boutique WooCommerce, même coupée, ne branche pas Shopify (une plateforme par espace)', async () => {
+    const W = (await pool.query<{ id: string }>(`insert into tenants (name) values ('itest-shopify-woo') returning id`)).rows[0]!.id;
+    try {
+      await pool.query(
+        `insert into woocommerce_boutiques (tenant_id, adresse, secret_webhooks_chiffre, reception, etat, origine)
+         values ($1, $2, 'x', $3, 'coupee', 'console')`,
+        [W, `https://itest-${randomUUID().slice(0, 8)}.exemple.fr`, randomBytes(16).toString('hex')],
+      );
+      expect(await store.connecter(W, { ...connexion(), domaine: `itest-${randomUUID().slice(0, 8)}.myshopify.com` })).toBe('autre_plateforme');
+      expect(await store.lire(W)).toBeNull();
+    } finally {
+      await pool.query('delete from tenants where id = $1', [W]);
+    }
+  });
+
   it('🔴 une boutique connectée ailleurs est refusée ; coupée, elle se reprend et l’autre espace perd son branchement', async () => {
     expect(await store.connecter(B, connexion())).toBe('boutique_ailleurs');
     // Un message de l'ancien assistant, posé directement : plus rien ne l'écrit depuis le lot 5, la reprise l'efface encore.

@@ -24,6 +24,20 @@ suppressions, les refus lisibles, l'import borné par appel, les listes bornées
   lecteur tourne hors du fil principal. Elle reprend celle de `lectureCsv`, qui en a un.
 - `get_meta_agent` lit les réglages chez Meta deux fois (l'état puis la complétude).
 
+## 🟡 WooCommerce, lot 1 (le branchement) : ce qui reste de la relecture (2026-12-05, aucun rouge)
+
+Spec `docs/superpowers/specs/2026-12-04-integration-woocommerce-design.md`, plan
+`docs/superpowers/plans/2026-12-05-woocommerce-lot-1-branchement.md`. Les lots 2 (les deux automations, les outils de
+Claude reportés du lot 1, la skill du plugin, l'annonce publique) et 3 (rattrapage, segments, achats sur la fiche et dans
+l'agent) sont décrits dans la spec.
+- une boutique coupée dont nos webhooks n'ont pas pu être supprimés continue de nous livrer (200, ignoré) ; ses clés
+  étant effacées à la coupure, seul le marchand peut les retirer (WooCommerce > Réglages > Avancé > Webhooks) : la carte
+  et l'outil du lot 2 doivent le dire, comme ils disent la clé REST à révoquer (`cleARevoquer`) ;
+- une demande dont la finalisation finit dans la file des morts ne perd ses clés en attente qu'à la demande suivante de
+  l'espace (au-delà d'une heure) : un balayage périodique les effacerait sans attendre ;
+- `PUBLIC_API_URL` vide côté worker : la boutique se branche sans webhooks et c'est journalisé
+  (`woocommerce_sans_adresse_publique`) ; le relire sur la machine à la sonde d'après le déploiement.
+
 ## 🟡 Un test au bord de son délai (mesuré le 2026-12-05)
 
 - `tests/mcp-fiches-import.test.ts`, « import_contacts : un import qui effacerait les plus anciens est refusé avec leur

@@ -42,6 +42,9 @@ import { PgEtiquettesStore } from './shopify/etiquettes.pg';
 import { FILE_KLAVIYO, cablerSynchroKlaviyo, relancerKlaviyoDues, traiterKlaviyo } from './klaviyo/synchro';
 import { cablerTravailSheets, traiterTravailSheets } from './google/cablage-travail';
 import { FILE_GOOGLE_SHEETS } from './google/travail';
+import { PgWooStore } from './woocommerce/store.pg';
+import { FILE_WOO_BRANCHEMENT, finaliserBranchement, jobBranchementWoo } from './woocommerce/finalisation';
+import { creerWebhook, lireReglages, listerNosWebhooks, reactiverWebhook, sonderBoutique } from './woocommerce/api';
 import { PgKlaviyoStore } from './klaviyo/klaviyo.pg';
 import type { SansWhatsappSink } from './webhooks/delivery';
 import { FILE_ISSUE_EVENEMENT, traiterIssueEvenement } from './mba/issue-evenement';
@@ -674,6 +677,31 @@ export async function demarrerWorker(): Promise<void> {
     reenfiler: async (travail, quand) => { await queue.enqueue(FILE_GOOGLE_SHEETS, travail, { groupId: travail.tenantId, startAfter: quand }); },
   });
   await queue.work(FILE_GOOGLE_SHEETS, async (data) => { await traiterTravailSheets(depsSheets, data); });
+
+  /**
+   * La finalisation d'un branchement WooCommerce (lot 1, 2026-12-05), enfilée par le retour de WooCommerce
+   * (`POST /woocommerce/autorisation`) : les clés éprouvées contre l'adresse du jeton, la boutique branchée, nos webhooks,
+   * l'e-mail de sécurité. Une panne de la boutique lève : pg-boss rejoue le job. Le magasin passe ENTIER (ses méthodes
+   * lisent `this`).
+   */
+  const wooStore = new PgWooStore(pool, config.ENCRYPTION_KEY);
+  await queue.work(FILE_WOO_BRANCHEMENT, async (data) => {
+    const job = jobBranchementWoo.safeParse(data);
+    if (!job.success) {
+      journaliser('warn', 'woocommerce_job_illisible', {});
+      return;
+    }
+    await finaliserBranchement({
+      store: wooStore,
+      sonder: (adresse) => sonderBoutique(adresse),
+      lireReglages: (adresse, cles) => lireReglages(adresse, cles),
+      listerNosWebhooks: (adresse, cles, url) => listerNosWebhooks(adresse, cles, url),
+      creerWebhook: (adresse, cles, w) => creerWebhook(adresse, cles, w),
+      reactiverWebhook: (adresse, cles, id) => reactiverWebhook(adresse, cles, id),
+      envoyerEmail: envoisResend ? (message) => envoisResend.produit(message) : null,
+      baseApi: config.PUBLIC_API_URL,
+    }, job.data);
+  });
 
   /**
    * L'issue d'un événement envoyé à l'agent de Meta, relue 20 s après, et une relance sur une panne passagère de Meta

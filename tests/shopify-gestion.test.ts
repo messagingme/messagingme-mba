@@ -58,7 +58,7 @@ const VUE: VueBoutique = {
 const PERSONNE = { userId: 'u1', autorisationId: 'aut-1' } as never;
 
 function monter(o: {
-  boutique?: VueBoutique | null; modele?: LectureModele; ailleurs?: boolean; verif?: Awaited<ReturnType<DepsGestionShopify['verifier']>>;
+  boutique?: VueBoutique | null; modele?: LectureModele; ailleurs?: boolean; autrePlateforme?: boolean; verif?: Awaited<ReturnType<DepsGestionShopify['verifier']>>;
   jeton?: Awaited<ReturnType<DepsGestionShopify['jeton']>>; abonnement?: Awaited<ReturnType<DepsGestionShopify['abonner']>>;
   acces?: Awaited<ReturnType<DepsGestionShopify['store']['acces']>>;
   anciens?: MessageBranche[]; filiere?: Filiere | null; modeles?: TemplateSummary[]; arretLeve?: boolean;
@@ -73,7 +73,7 @@ function monter(o: {
   const deps: DepsGestionShopify = {
     store: {
       lire: () => lignes.store.lire(),
-      connecter: async (_t, c) => { journal.connexions.push(c); if (o.ailleurs) return 'boutique_ailleurs'; lignes.store.vue = { ...VUE, domaine: c.domaine }; return 'ok'; },
+      connecter: async (_t, c) => { journal.connexions.push(c); if (o.ailleurs) return 'boutique_ailleurs'; if (o.autrePlateforme) return 'autre_plateforme'; lignes.store.vue = { ...VUE, domaine: c.domaine }; return 'ok'; },
       couper: async () => {
         journal.coupes += 1;
         const v = lignes.store.vue;
@@ -164,6 +164,13 @@ describe('connecter une boutique', () => {
   it('une boutique tenue par un autre espace : 409, avec la phrase', async () => {
     const { deps } = monter({ ailleurs: true });
     expect(await connecterShopify(deps, T, { boutique: 'b.myshopify.com', clientId: 'cid', secret: 's' }, null, 'claude_code')).toMatchObject({ ok: false, statut: 409 });
+  });
+
+  it('🔴 un espace qui a une boutique WooCommerce : 409, une seule boutique par espace (WooCommerce, lot 1)', async () => {
+    const { deps } = monter({ autrePlateforme: true });
+    const r = await connecterShopify(deps, T, { boutique: 'b.myshopify.com', clientId: 'cid', secret: 's' }, null, 'console');
+    expect(r).toMatchObject({ ok: false, statut: 409 });
+    expect(r.ok ? '' : r.message).toContain('WooCommerce');
   });
 });
 

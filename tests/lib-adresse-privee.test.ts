@@ -338,6 +338,8 @@ describe('inventaire : chaque appel vers une URL client passe par le fetch véri
     ['src/shopify/collections-lues.ts', 'la lecture des collections des produits d’une boutique Shopify (segments Shopify, lot 6a)', true],
     ['src/shopify/etiquettes-lues.ts', 'la lecture des étiquettes des clients d’une boutique Shopify (segments Shopify, lot 6b)', true],
     ['src/shopify/abonnements.ts', 'l’abonnement des webhooks d’une boutique branchée par la console (2026-10-22)', true],
+    // L'adresse de la boutique est saisie librement par le marchand (WooCommerce, lot 1, 2026-12-05).
+    ['src/woocommerce/api.ts', 'le client de l’API REST d’une boutique WooCommerce (adresse saisie par le marchand)', true],
   ] as const;
 
   for (const [fichier, quoi, sansFetchNu] of CHEMINS) {
