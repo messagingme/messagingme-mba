@@ -49,12 +49,17 @@ export class GoogleEnPanne extends Error {
 
 /**
  * Les refus de l'échange, nommés pour la console : `code` (code expiré, déjà utilisé, ou d'un autre client), `sans_jeton`
- * (Google n'a pas rendu de jeton de rafraîchissement), `droit` (accès à Drive décoché), `identite` (jeton d'identité
- * absent, invalide, ou adresse non vérifiée), `panne` (Google indisponible, instance sans client OAuth).
+ * (Google n'a pas rendu de jeton de rafraîchissement, et aucun autre espace n'en prête un : la route le décide),
+ * `droit` (accès à Drive décoché), `identite` (jeton d'identité absent, invalide, ou adresse non vérifiée), `panne`
+ * (Google indisponible, instance sans client OAuth).
  */
 export type RefusEchangeGoogle = 'code' | 'sans_jeton' | 'droit' | 'identite' | 'panne';
 export type IssueEchangeGoogle =
-  | { ok: true; jetonRafraichissement: string; email: string }
+  /**
+   * `jetonRafraichissement` vaut `null` quand Google n'en rend pas : il ne le rend qu'au PREMIER consentement d'un compte, et
+   * le client « code » de GIS ne sait pas forcer ce consentement. L'identité, elle, est toujours vérifiée.
+   */
+  | { ok: true; jetonRafraichissement: string | null; email: string }
   | { ok: false; cause: RefusEchangeGoogle };
 
 const schemaJetons = z.object({
@@ -98,11 +103,10 @@ export async function echangerCode(cfg: ConfigOauthGoogle, code: string, origine
   if (r.status !== 200) return { ok: false, cause: 'panne' };
   const jetons = schemaJetons.safeParse(r.json);
   if (!jetons.success) return { ok: false, cause: 'panne' };
-  if (!jetons.data.refresh_token) return { ok: false, cause: 'sans_jeton' };
   if (!(jetons.data.scope ?? '').split(' ').includes(DROIT_DRIVE_FILE)) return { ok: false, cause: 'droit' };
   const identite = await (cfg.verifierIdentite ?? verifyGoogleIdToken)(jetons.data.id_token ?? '', cfg.clientId);
   if (!identite || !identite.emailVerified) return { ok: false, cause: 'identite' };
-  return { ok: true, jetonRafraichissement: jetons.data.refresh_token, email: identite.email };
+  return { ok: true, jetonRafraichissement: jetons.data.refresh_token ?? null, email: identite.email };
 }
 
 export interface JetonsGoogle {

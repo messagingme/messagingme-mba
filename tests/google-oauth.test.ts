@@ -51,9 +51,12 @@ describe('echangerCode', () => {
     }]);
   });
 
-  it('🔴 chaque refus se nomme : code périmé, pas de jeton de rafraîchissement, Drive décoché, identité invalide', async () => {
+  it('🔴 chaque refus se nomme : code périmé, Drive décoché, identité invalide ; sans jeton de rafraîchissement, l’adresse vérifiée revient seule', async () => {
     expect(await echangerCode(config(fauxGoogle([{ status: 400, json: { error: 'invalid_grant' } }]).http), 'c')).toEqual({ ok: false, cause: 'code' });
-    expect(await echangerCode(config(fauxGoogle([jetons({ refresh_token: undefined })]).http), 'c')).toEqual({ ok: false, cause: 'sans_jeton' });
+    // Google ne rend le jeton de rafraîchissement qu'au premier consentement : la route décide (le prêt d'un autre espace).
+    expect(await echangerCode(config(fauxGoogle([jetons({ refresh_token: undefined })]).http), 'c')).toEqual({ ok: true, jetonRafraichissement: null, email: 'ecole@exemple.fr' });
+    // Sans jeton, l'identité reste exigée : c'est elle qui ouvre le prêt.
+    expect(await echangerCode(config(fauxGoogle([jetons({ refresh_token: undefined, id_token: 'id-faux' })]).http), 'c')).toEqual({ ok: false, cause: 'identite' });
     expect(await echangerCode(config(fauxGoogle([jetons({ scope: 'openid email' })]).http), 'c')).toEqual({ ok: false, cause: 'droit' });
     expect(await echangerCode(config(fauxGoogle([jetons({ id_token: 'id-faux' })]).http), 'c')).toEqual({ ok: false, cause: 'identite' });
     expect(await echangerCode(config(fauxGoogle([jetons({ id_token: undefined })]).http), 'c')).toEqual({ ok: false, cause: 'identite' });

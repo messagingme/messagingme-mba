@@ -32,7 +32,7 @@ const ecriture = (over: Record<string, unknown> = {}) => ({
   ],
   ...over,
 });
-const action = (e: Record<string, unknown> = ecriture()): Etape => ({ message: { texte: 'Bonjour' }, suite: { action: [{ ecrire_sheet: e }], suite: humain } } as Etape);
+const action = (e: Record<string, unknown> = ecriture()): Etape => ({ message: { texte: 'Bonjour' }, suite: { action: [{ ecrire_sheet: e }], suite: humain } } as unknown as Etape);
 const lue = (entree: unknown) => lireRecette({ nom: 'x', entree });
 const compile = (e: Etape): WorkflowGraph => {
   const r = compilerRecette(e, refs(), null);

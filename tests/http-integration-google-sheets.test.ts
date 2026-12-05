@@ -60,6 +60,7 @@ function magasinEnMemoire() {
       return { jetonChiffre: c.jetonChiffre, email: c.email };
     },
     autresEspacesDuCompte: async (t, email) => [...connexions.values()].filter((c) => c.tenantId !== t && c.email === email).length,
+    jetonDuMemeCompte: async (t, email) => [...connexions.values()].find((c) => c.tenantId !== t && c.email.toLowerCase() === email.toLowerCase() && c.etat === 'valide')?.jetonChiffre ?? null,
     sheets: async (t) => [...(sheets.get(t)?.values() ?? [])],
     sheet: async (t, id) => sheets.get(t)?.get(id) ?? null,
     choisirSheet: async (t, id, nom) => {
@@ -73,7 +74,7 @@ function magasinEnMemoire() {
 }
 
 /** Un faux Google : les jetons, la révocation, et une Sheet accessible (SHEET) à deux onglets. */
-function fauxGoogle(o: { email?: string; refus?: boolean; codeRefuse?: boolean; postmessageRefuse?: boolean } = {}) {
+function fauxGoogle(o: { email?: string; refus?: boolean; codeRefuse?: boolean; postmessageRefuse?: boolean; sansRafraichissement?: boolean } = {}) {
   const appels: Array<{ url: string; form: Record<string, string> }> = [];
   const compte = { email: o.email ?? 'ecole@exemple.fr' };
   let n = 0;
@@ -86,7 +87,10 @@ function fauxGoogle(o: { email?: string; refus?: boolean; codeRefuse?: boolean; 
         if (o.codeRefuse) return json(400, { error: 'invalid_grant' });
         if (o.postmessageRefuse && form.redirect_uri === 'postmessage') return json(400, { error: 'redirect_uri_mismatch' });
         n += 1;
-        return json(200, { access_token: `acces-${n}`, expires_in: 3600, refresh_token: `rafraichissement-${n}`, scope: `openid email ${DROIT_DRIVE_FILE}`, id_token: compte.email });
+        return json(200, {
+          access_token: `acces-${n}`, expires_in: 3600, scope: `openid email ${DROIT_DRIVE_FILE}`, id_token: compte.email,
+          ...(o.sansRafraichissement ? {} : { refresh_token: `rafraichissement-${n}` }),
+        });
       }
       if (url === 'https://oauth2.googleapis.com/token') {
         return o.refus ? json(400, { error: 'invalid_grant' }) : json(200, { access_token: `acces-de-${form.refresh_token}`, expires_in: 3600 });
@@ -229,6 +233,32 @@ describe('Tools > Intégrations > Google Sheets', () => {
     await partage.app.inject({ method: 'DELETE', url: `${URL_T1}/connexion`, ...en(admin) });
     expect(partage.google.revocations()).toBe(0);
     expect(partage.audit.at(-1)?.detail).toEqual({ quoi: 'compte_google_deconnecte', revoque: false });
+  });
+
+  it('🔴 le même compte Google dans un deuxième espace : Google ne rend plus de jeton, l’espace qui l’a déjà prête le sien', async () => {
+    const { app, audit, mem } = monter({ google: fauxGoogle({ sansRafraichissement: true }) });
+    // Le campus 1 (t2) a connecté ce compte le premier : son jeton est valide.
+    await mem.magasin.ranger('t2', { email: 'Ecole@Exemple.fr', connectePar: 'u9', jetonChiffre: 'chiffre:jeton-du-campus-1' });
+    const r = await connecter(app);
+    expect(r.statusCode).toBe(200);
+    expect(r.json().connexion).toMatchObject({ email: 'ecole@exemple.fr', etat: 'valide', estMoi: true });
+    expect(mem.connexions.get('t1')?.jetonChiffre).toBe('chiffre:jeton-du-campus-1');
+    expect(r.body).not.toContain('jeton-du-campus-1');
+    expect(audit.at(-1)?.detail).toEqual({ quoi: 'compte_google_connecte', sheetsRetirees: 0, jetonPartage: true });
+  });
+
+  it('🔴 sans jeton rendu ni prêté (aucun autre espace, ou son accès refusé) : 400 nommé, rien n’est rangé', async () => {
+    const seul = monter({ google: fauxGoogle({ sansRafraichissement: true }) });
+    const r = await connecter(seul.app);
+    expect(r.statusCode).toBe(400);
+    expect(r.json().error).toMatch(/accès durable/);
+    expect(seul.mem.connexions.size).toBe(0);
+    // Un autre espace dont Google a retiré l'accès ne prête rien : son jeton ne vaut plus.
+    const refuse = monter({ google: fauxGoogle({ sansRafraichissement: true }) });
+    await refuse.mem.magasin.ranger('t2', { email: 'ecole@exemple.fr', connectePar: 'u9', jetonChiffre: 'chiffre:retire' });
+    await refuse.mem.magasin.refuser('t2', 'chiffre:retire');
+    expect((await connecter(refuse.app)).statusCode).toBe(400);
+    expect(refuse.mem.connexions.has('t1')).toBe(false);
   });
 
   it('reconnecter un AUTRE compte Google retire les Sheets du premier (il ne les ouvre pas), et le journal les compte', async () => {

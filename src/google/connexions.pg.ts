@@ -129,6 +129,21 @@ export class PgConnexionsGoogle {
    * compte, pas à un seul jeton : débrancher un espace ne révoque que si aucun autre ne s'en sert (un client qui connecte
    * le même compte dans ses douze campus). Un nombre seulement : rien d'un autre espace ne sort.
    */
+  /**
+   * Le jeton chiffré d'une connexion VALIDE du même compte Google dans un AUTRE espace, ou `null`. 🔴 Lecture entre espaces
+   * voulue, et gardée par la route : elle ne sert qu'après un échange dont Google a VÉRIFIÉ l'adresse, c'est-à-dire au
+   * titulaire du compte, qui vient de consentir à la même application. Google ne rend le jeton de rafraîchissement qu'au
+   * premier consentement : sans ce prêt, un client à plusieurs campus ne connecterait qu'un espace.
+   */
+  async jetonDuMemeCompte(tenantId: string, email: string): Promise<string | null> {
+    const r = await this.pool.query<{ jeton_chiffre: string }>(
+      `select jeton_chiffre from google_connexions
+        where lower(email) = lower($2) and tenant_id <> $1 and etat = 'valide' order by connecte_le desc limit 1`,
+      [tenantId, email],
+    );
+    return r.rows[0]?.jeton_chiffre ?? null;
+  }
+
   async autresEspacesDuCompte(tenantId: string, email: string): Promise<number> {
     const r = await this.pool.query<{ n: number }>(
       'select count(*)::int as n from google_connexions where lower(email) = lower($2) and tenant_id <> $1', [tenantId, email],

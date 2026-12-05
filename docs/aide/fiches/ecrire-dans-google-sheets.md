@@ -21,8 +21,9 @@ Avant de commencer, écrivez les en-têtes de vos colonnes sur la première lign
 colonne pour le téléphone, puis celles à remplir (Prénom, Formation, Résumé, Date…).
 
 **1. Connecter Google.** Dans Tools > Intégrations, dépliez Google Sheets, puis « Connecter Google ». Choisissez le compte
-dans la fenêtre de Google et autorisez l'accès. Messaging Me n'ouvre que les fichiers que vous lui choisissez : rien
-d'autre de votre Drive.
+dans la fenêtre de Google et acceptez l'accès. Messaging Me n'ouvre que les fichiers que vous lui choisissez : rien
+d'autre de votre Drive. Connectez le compte dans chaque espace qui écrit dans une Sheet : le même compte peut servir
+plusieurs espaces.
 
 **2. Choisir la Sheet.** Dans la même carte, « Ajouter une Sheet » ouvre le sélecteur de Google : choisissez votre Sheet.
 Seul le membre qui a connecté le compte ouvre le sélecteur, puisqu'il montre son Drive.
@@ -35,5 +36,6 @@ calculée (téléphone, date de l'écriture, résumé de la conversation, nom de
 chaque passage » en ajoute une à chaque fois. Les colonnes se retrouvent par leur en-tête : déplacez-les ou ajoutez-en
 sans toucher au scénario, mais un en-tête renommé arrête l'écriture, et la raison va au journal des erreurs. Le scénario
 n'attend pas : la ligne s'écrit quelques secondes après. Une Sheet partagée par plusieurs espaces prend une colonne de
-l'espace : la ligne se retrouve alors par le téléphone et l'espace. Déconnecter arrête toutes les écritures ; vos
-fichiers restent dans votre Drive.
+l'espace : la ligne se retrouve alors par le téléphone et l'espace. Une ligne écrite dans votre Sheet n'est pas effacée
+quand une fiche est supprimée : elle vit dans votre Drive. Déconnecter arrête toutes les écritures ; vos fichiers restent
+dans votre Drive.

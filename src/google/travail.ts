@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { MODES_SHEETS } from '../../web/lib/partage/action-sheets';
+import { horodatageIso } from '../lib/horodatage-iso';
 
 /**
  * LE TRAVAIL D'ÉCRITURE D'UNE LIGNE (intégration Google Sheets, tâches 5 et 6 du plan
@@ -27,7 +28,7 @@ export const schemaTravailSheets = z.object({
   /** Une valeur par en-tête, figée au passage, colonnes de repérage comprises. */
   cellules: z.array(z.object({ entete: z.string().min(1).max(200), valeur: z.string().max(50_000) })).min(1).max(40),
   /** Le premier essai : au-delà de 24 h de reprises, l'écriture échoue au journal. */
-  premierEssai: z.string().datetime(),
+  premierEssai: horodatageIso(),
   /** Le nombre de reports pour cause de débit ou de Google occupé : il fixe le prochain délai. */
   reports: z.number().int().min(0).max(1000).default(0),
 }).strict();

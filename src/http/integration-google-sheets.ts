@@ -22,8 +22,8 @@ import { avecJetonGoogle, googleSheetsDisponible, ongletsDeLaSheet, type DepsLec
  */
 export interface IntegrationGoogleSheetsRouteDeps {
   magasin: Pick<PgConnexionsGoogle,
-    | 'vue' | 'connexion' | 'ranger' | 'refuser' | 'supprimer' | 'autresEspacesDuCompte' | 'sheets' | 'sheet' | 'choisirSheet'
-    | 'retirerSheet'>;
+    | 'vue' | 'connexion' | 'ranger' | 'refuser' | 'supprimer' | 'autresEspacesDuCompte' | 'jetonDuMemeCompte' | 'sheets' | 'sheet'
+    | 'choisirSheet' | 'retirerSheet'>;
   oauth: ConfigOauthGoogle;
   /** Les jetons d'accès de CE processus, le même cache que les écritures du worker n'ont pas : un par processus. */
   jetons: JetonsGoogle;
@@ -92,10 +92,14 @@ export function registerIntegrationGoogleSheets(
     const origine = corps.data.origine !== undefined && deps.originesConsole.includes(corps.data.origine) ? corps.data.origine : null;
     const r = await echangerCode(deps.oauth, corps.data.code, origine);
     if (!r.ok) return refuser(reply, ...MESSAGES_REFUS[r.cause]);
-    const { sheetsRetirees } = await deps.magasin.ranger(tenant, {
-      email: r.email, connectePar: req.auth?.userId ?? null, jetonChiffre: deps.chiffrer(r.jetonRafraichissement),
-    });
-    await journal(tenant, req, 'integration.modifiee', CIBLE, { quoi: 'compte_google_connecte', sheetsRetirees });
+    // 🔴 Google ne rend le jeton de rafraîchissement qu'au premier consentement d'un compte : le même compte, déjà connecté
+    // dans un autre espace (un client à plusieurs campus), prête le sien. Sans ce prêt, le deuxième espace était refusé,
+    // et le conseil de révoquer l'accès chez Google coupait le premier (revue finale du lot).
+    const partage = r.jetonRafraichissement === null;
+    const jetonChiffre = r.jetonRafraichissement !== null ? deps.chiffrer(r.jetonRafraichissement) : await deps.magasin.jetonDuMemeCompte(tenant, r.email);
+    if (jetonChiffre === null) return refuser(reply, ...MESSAGES_REFUS.sans_jeton);
+    const { sheetsRetirees } = await deps.magasin.ranger(tenant, { email: r.email, connectePar: req.auth?.userId ?? null, jetonChiffre });
+    await journal(tenant, req, 'integration.modifiee', CIBLE, { quoi: 'compte_google_connecte', sheetsRetirees, ...(partage ? { jetonPartage: true } : {}) });
     return reply.code(200).send(await vue(tenant, req));
   });
 

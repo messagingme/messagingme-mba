@@ -65,7 +65,7 @@
      "@type": "HowToStep",
      "position": 1,
      "name": "Connect Google",
-     "text": "In Tools > Integrations, expand Google Sheets, then \"Connect Google\". Pick the account in Google's window and allow access. Messaging Me only opens the files you pick for it: nothing else in your Drive.",
+     "text": "In Tools > Integrations, expand Google Sheets, then \"Connect Google\". Pick the account in Google's window and accept access. Messaging Me only opens the files you pick for it: nothing else in your Drive. Connect the account in each workspace that writes to a Sheet: the same account can serve several workspaces.",
      "url": "https://app.messagingme.fr/en/help/write-to-google-sheets/#etape-1"
     },
     {
@@ -418,10 +418,10 @@
     </nav>
     <article class="aide-article">
       <div class="aide-prose"><p>Before you start, write your column headers on the first row of the tab, in Google Sheets: one column for the phone, then the ones to fill (First name, Program, Summary, Date…).</p></div>
-      <div class="aide-etape sans-capture" id="etape-1"><div><h3>1. Connect Google</h3><p>In Tools &gt; Integrations, expand Google Sheets, then "Connect Google". Pick the account in Google's window and allow access. Messaging Me only opens the files you pick for it: nothing else in your Drive.</p></div></div>
+      <div class="aide-etape sans-capture" id="etape-1"><div><h3>1. Connect Google</h3><p>In Tools &gt; Integrations, expand Google Sheets, then "Connect Google". Pick the account in Google's window and accept access. Messaging Me only opens the files you pick for it: nothing else in your Drive. Connect the account in each workspace that writes to a Sheet: the same account can serve several workspaces.</p></div></div>
       <div class="aide-etape sans-capture" id="etape-2"><div><h3>2. Pick the Sheet</h3><p>In the same card, "Add a Sheet" opens Google's file picker: pick your Sheet. Only the member who connected the account opens the picker, since it shows their Drive.</p></div></div>
       <div class="aide-etape sans-capture" id="etape-3"><div><h3>3. Set up the action</h3><p>In a scenario, add an Action block, then "Write to Google Sheets". Pick the Sheet, the tab and the phone column, then, under each header, what is written there: a contact field, a computed value (phone, date written, conversation summary, workspace name) or a fixed text.</p></div></div>
-      <div class="aide-encadre"><strong>Good to know</strong> "Update the contact's row, or add it" keeps one row per contact; "Add a row on every pass" adds one each time. Columns are found by their header: move them or add some without touching the scenario, but a renamed header stops the write, and the reason goes to the error log. The scenario does not wait: the row is written a few seconds later. A Sheet shared by several workspaces takes a workspace column: the row is then found by phone and workspace. Disconnecting stops every write; your files stay in your Drive.</div>
+      <div class="aide-encadre"><strong>Good to know</strong> "Update the contact's row, or add it" keeps one row per contact; "Add a row on every pass" adds one each time. Columns are found by their header: move them or add some without touching the scenario, but a renamed header stops the write, and the reason goes to the error log. The scenario does not wait: the row is written a few seconds later. A Sheet shared by several workspaces takes a workspace column: the row is then found by phone and workspace. A row written in your Sheet is not erased when a contact is deleted: it lives in your Drive. Disconnecting stops every write; your files stay in your Drive.</div>
       <div class="aide-pied-page">
         <a class="aide-precedente" href="/en/help/send-whatsapp-events-to-klaviyo/">Previous: Send WhatsApp events to Klaviyo</a>
         <a class="aide-suivante" href="/en/help/create-a-scenario/">Next: Create a scenario</a>
