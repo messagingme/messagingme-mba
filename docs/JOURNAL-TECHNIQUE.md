@@ -53,6 +53,14 @@ l'offre, une v1 limitée aux commandes et sans extension, la construction B), pl
 - Deux tests de la suite complète dépassent leur délai de 5 s sur le poste dans un code que le lot ne touche pas
   (`tests/mcp-agent.test.ts`, `tests/mcp-fiches-import.test.ts`) ; `delete_oldest` échoue aussi sur la base sans le
   lot (5 018 ms). La fragilité est déjà au backlog.
+- **En production** : le serveur (`e2fb06c8d`) par le run groupé 47527383799, épinglé sur `719d4d4a8` (la 7.3 du CSM,
+  par-dessus ; `migration=aucune`, approuvé par Julien), qui remplaçait mon run 47526179132, annulé avant toute
+  approbation. Relu en ligne : la page de retour (200), une signature fausse (401), le ping de création (200), un retour
+  illisible (400) ou à jeton inconnu (401), la carte sans session (401) ; dans le worker : le code du lot, la file
+  `woocommerce-branchement` et sa file d'échecs, `PUBLIC_API_URL` posée. La carte de la console (`51eb7646b`) a suivi le
+  déploiement, CI racine et console vertes job par job. Aucun logo de WooCommerce : les règles de marque d'Automattic
+  l'interdisent sans licence (spec, contraintes) ; le volet porte un signe de la famille d'icônes.
+- Reste l'essai réel, sur une boutique d'essai OVH (`woo-test.messagingme.fr`) que Julien commande.
 
 ### 0347_woocommerce
 

@@ -21,10 +21,10 @@
 ## WOOCOMMERCE, LOT 1 : LE BRANCHEMENT (EN COURS)
 
 Spec `docs/superpowers/specs/2026-12-04-integration-woocommerce-design.md`, plan
-`docs/superpowers/plans/2026-12-05-woocommerce-lot-1-branchement.md`. La migration 0347 est en production (relue en
-base) ; le serveur du branchement est relu (aucun rouge, les jaunes utiles corrigés dans le lot) et part sur `main`, puis
-en production. Restent : la carte de la console (après le déploiement du serveur), l'essai réel sur une boutique d'essai
-en ligne (Julien crée le compte chez l'hébergeur), puis le lot 2. Rien n'est annoncé avant le lot 2.
+`docs/superpowers/plans/2026-12-05-woocommerce-lot-1-branchement.md`. La migration 0347, le serveur et la carte de la
+console sont en production (le récit : journal du 2026-12-05). Reste l'essai réel, sur une boutique d'essai OVH
+(`woo-test.messagingme.fr`, Julien la commande et s'y connecte dans le navigateur intégré), puis le lot 2. Rien n'est
+annoncé avant le lot 2.
 
 ## LE CSM VIRTUEL, LOT 7 : LES OFFRES SUPÉRIEURES EN OUTILS, D'ABORD L'AGENT DE META (EN COURS)
 
