@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { completerSignal, type FicheDuSignal, type LecturesSignal } from '../src/signaux/completer';
+import { TOUTES_POUSSABLES, completerSignal, type FicheDuSignal, type LecturesSignal } from '../src/signaux/completer';
+import { POUSSABLE_BATCH } from '../src/signaux/batch';
 import { signalAnalyse, signalDeLAccuse, signalDeLaReponse, signalDesabonnement, signalDuClic, signalRisque } from '../src/signaux/emetteur';
 import { SOURCE_STOP_RCS, type AnalyseDuSignal, type Signal } from '../src/signaux/types';
 
@@ -38,9 +39,12 @@ const accuse = (status: 'delivered' | 'failed'): Signal => signalDeLAccuse({
   motif: status === 'failed' ? '131026 Message undeliverable' : null, codeMeta: status === 'failed' ? 131026 : null, le: null,
 }, 'whatsapp')!;
 
+/** Les cas d'avant le lot C Klaviyo, sous la règle d'identité qui était alors lue en dur : celle de Batch. */
+const completerBatch = (l: LecturesSignal, t: string, s: Signal) => completerSignal(l, t, s, POUSSABLE_BATCH);
+
 describe('completerSignal : relire ce que le chemin chaud ne portait pas', () => {
   it('un accusé : la fiche par son wa_id, l’origine du message et son envoi', async () => {
-    const r = await completerSignal(lectures().l, T, accuse('delivered'));
+    const r = await completerBatch(lectures().l, T, accuse('delivered'));
     // La dernière analyse de la fiche voyage avec le contact : c'est elle que le lot envoie en attributs.
     // Et le lien du fil, que les webhooks portent (`conversation_url`).
     expect(r?.contact).toEqual({
@@ -51,39 +55,39 @@ describe('completerSignal : relire ce que le chemin chaud ne portait pas', () =>
   });
 
   it('un échec garde son motif et son code', async () => {
-    const r = await completerSignal(lectures().l, T, accuse('failed'));
+    const r = await completerBatch(lectures().l, T, accuse('failed'));
     expect(r?.contenu).toEqual({ nom: 'em_message_failed', canal: 'whatsapp', origine: 'campagne', sendId: S, motif: '131026 Message undeliverable', codeMeta: 131026 });
   });
 
   it('une réponse garde son bouton', async () => {
-    const r = await completerSignal(lectures().l, T, signalDeLaReponse({ messageId: 'wamid.in', waId: '336', bouton: 'Oui' }, 'rcs'));
+    const r = await completerBatch(lectures().l, T, signalDeLaReponse({ messageId: 'wamid.in', waId: '336', bouton: 'Oui' }, 'rcs'));
     expect(r?.contenu).toEqual({ nom: 'em_replied', canal: 'rcs', bouton: 'Oui' });
   });
 
   it('un clic : la fiche par son identifiant, le template et la destination du lien', async () => {
-    const r = await completerSignal(lectures().l, T, signalDuClic(C, 'ab12cd34ef56'));
+    const r = await completerBatch(lectures().l, T, signalDuClic(C, 'ab12cd34ef56'));
     expect(r?.contenu).toEqual({ nom: 'em_link_clicked', lien: 'ab12cd34ef56', template: 'promo', destination: 'https://client.fr/promo' });
-    const inconnu = await completerSignal(lectures({ lien: async () => null }).l, T, signalDuClic(C, 'ab12cd34ef56'));
+    const inconnu = await completerBatch(lectures({ lien: async () => null }).l, T, signalDuClic(C, 'ab12cd34ef56'));
     expect(inconnu?.contenu).toEqual({ nom: 'em_link_clicked', lien: 'ab12cd34ef56', template: null, destination: null });
   });
 
   it('un désabonnement dit sa source : celle de la fiche, ou le STOP RCS', async () => {
-    expect((await completerSignal(lectures().l, T, signalDesabonnement('336', 'whatsapp')))?.contenu)
+    expect((await completerBatch(lectures().l, T, signalDesabonnement('336', 'whatsapp')))?.contenu)
       .toEqual({ nom: 'em_opted_out', canal: 'whatsapp', source: 'whatsapp_stop' });
-    expect((await completerSignal(lectures().l, T, signalDesabonnement('336', 'rcs')))?.contenu)
+    expect((await completerBatch(lectures().l, T, signalDesabonnement('336', 'rcs')))?.contenu)
       .toEqual({ nom: 'em_opted_out', canal: 'rcs', source: SOURCE_STOP_RCS });
   });
 
   it('🔴 un désabonnement posé par la console ou l’API n’a PAS de canal : personne n’a écrit STOP', async () => {
     for (const source of ['crm', 'api', 'webhook:formulaire-site']) {
       const l = lectures({ ficheParWaId: async () => ({ ...FICHE, optInSource: source }) }).l;
-      expect((await completerSignal(l, T, signalDesabonnement('336', 'whatsapp')))?.contenu, source)
+      expect((await completerBatch(l, T, signalDesabonnement('336', 'whatsapp')))?.contenu, source)
         .toEqual({ nom: 'em_opted_out', canal: null, source });
     }
   });
 
   it('une conversation analysée : la fiche par la conversation, et l’analyse relue', async () => {
-    const r = await completerSignal(lectures().l, T, signalAnalyse(CONV));
+    const r = await completerBatch(lectures().l, T, signalAnalyse(CONV));
     expect(r?.contenu).toEqual({ nom: 'em_conversation_analyzed', analyse: ANALYSE });
   });
 
@@ -91,21 +95,21 @@ describe('completerSignal : relire ce que le chemin chaud ne portait pas', () =>
     const lus: string[] = [];
     const { l } = lectures({ ficheParId: async () => { lus.push('fiche'); return FICHE; } });
     const s = signalRisque({ contactId: C, ancien: 'moyen', nouveau: 'eleve', score: 70, raisons: ['silence_60j', 'non_lu'] }, new Date('2026-09-25T03:00:00.000Z'));
-    const r = await completerSignal(l, T, s);
+    const r = await completerBatch(l, T, s);
     expect(lus).toEqual(['fiche']);
     expect(r?.le).toBe('2026-09-25T03:00:00.000Z');
     expect(r?.contenu).toEqual({ nom: 'em_risk_changed', niveau: 'eleve', ancienNiveau: 'moyen', score: 70, raisons: ['silence_60j', 'non_lu'] });
     // Fiche supprimée depuis : plus rien à pousser.
-    expect(await completerSignal(lectures({ ficheParId: async () => null }).l, T, s)).toBeNull();
+    expect(await completerBatch(lectures({ ficheParId: async () => null }).l, T, s)).toBeNull();
     // L'identifiant est stable pour un même calcul, et opaque.
     expect(signalRisque({ contactId: C, ancien: 'moyen', nouveau: 'eleve', score: 70, raisons: [] }, new Date('2026-09-25T03:00:00.000Z')).id).toBe(s.id);
     expect(s.id).toMatch(/^[0-9a-f]{32}$/);
   });
 
   it('plus rien à pousser : fiche supprimée, conversation inconnue, analyse disparue', async () => {
-    expect(await completerSignal(lectures({ ficheParWaId: async () => null }).l, T, accuse('delivered'))).toBeNull();
-    expect(await completerSignal(lectures({ waIdDeLaConversation: async () => null }).l, T, signalAnalyse(CONV))).toBeNull();
-    expect(await completerSignal(lectures({ analyse: async () => null }).l, T, signalAnalyse(CONV))).toBeNull();
+    expect(await completerBatch(lectures({ ficheParWaId: async () => null }).l, T, accuse('delivered'))).toBeNull();
+    expect(await completerBatch(lectures({ waIdDeLaConversation: async () => null }).l, T, signalAnalyse(CONV))).toBeNull();
+    expect(await completerBatch(lectures({ analyse: async () => null }).l, T, signalAnalyse(CONV))).toBeNull();
   });
 
   it('🔴 une fiche SANS identifiant externe : rien de ce qui ne sert qu’à la poussée n’est relu, et elle reste comptable', async () => {
@@ -120,10 +124,10 @@ describe('completerSignal : relire ce que le chemin chaud ne portait pas', () =>
         lien: async () => { lus.push('lien'); return { template: 'promo', destination: 'https://client.fr/promo' }; },
         analyse: async () => { lus.push('analyse'); return ANALYSE; },
       });
-      const livre = await completerSignal(l, T, accuse('delivered'));
-      const echec = await completerSignal(l, T, accuse('failed'));
-      const clic = await completerSignal(l, T, signalDuClic(C, 'ab12cd34ef56'));
-      const analyse = await completerSignal(l, T, signalAnalyse(CONV));
+      const livre = await completerBatch(l, T, accuse('delivered'));
+      const echec = await completerBatch(l, T, accuse('failed'));
+      const clic = await completerBatch(l, T, signalDuClic(C, 'ab12cd34ef56'));
+      const analyse = await completerBatch(l, T, signalAnalyse(CONV));
       expect(lus, String(externalId)).toEqual(['analyse']);
       // Non nuls : c'est ce qui permet à l'adaptateur de les COMPTER (`sansIdentifiant`) au lieu de les perdre.
       expect(livre?.contenu).toEqual({ nom: 'em_message_delivered', canal: 'whatsapp', origine: null, sendId: null });
@@ -134,9 +138,29 @@ describe('completerSignal : relire ce que le chemin chaud ne portait pas', () =>
     }
   });
 
+  it('🔴 la règle d’identité est celle de l’adaptateur : elle seule décide de relire le contexte et le lien (lot C Klaviyo)', async () => {
+    const lus: string[] = [];
+    const vues: string[] = [];
+    const { l } = lectures({
+      contexteDuMessage: async () => { lus.push('contexte'); return { origine: 'campagne', sendId: S }; },
+      lien: async () => { lus.push('lien'); return { template: 'promo', destination: 'https://client.fr/promo' }; },
+    });
+    // Une règle asynchrone (Klaviyo lit le profil de la fiche) qui dit NON, sur une fiche que Batch pousserait : rien relu.
+    const non = async (f: FicheDuSignal) => { vues.push(f.contactId); return false; };
+    expect((await completerSignal(l, T, accuse('delivered'), non))?.contenu).toMatchObject({ origine: null, sendId: null });
+    expect((await completerSignal(l, T, signalDuClic(C, 'ab12cd34ef56'), non))?.contenu).toMatchObject({ template: null, destination: null });
+    expect(lus).toEqual([]);
+    expect(vues).toEqual([C, C]);
+    // Une règle qui dit OUI sur une fiche SANS identifiant externe (les webhooks sortants) : tout est relu.
+    const sansId = lectures({ ficheParWaId: async () => ({ ...FICHE, externalId: null }), ficheParId: async () => ({ ...FICHE, externalId: null }) });
+    expect((await completerSignal(sansId.l, T, accuse('delivered'), TOUTES_POUSSABLES))?.contenu).toMatchObject({ origine: 'campagne', sendId: S });
+    expect((await completerSignal(sansId.l, T, signalDuClic(C, 'ab12cd34ef56'), TOUTES_POUSSABLES))?.contenu)
+      .toMatchObject({ template: 'promo', destination: 'https://client.fr/promo' });
+  });
+
   it('🔴 chaque lecture reçoit l’espace du JOB, jamais un autre', async () => {
     const { l, tenants } = lectures();
-    for (const s of [accuse('delivered'), signalDuClic(C, 'ab12cd34ef56'), signalAnalyse(CONV)]) await completerSignal(l, T, s);
+    for (const s of [accuse('delivered'), signalDuClic(C, 'ab12cd34ef56'), signalAnalyse(CONV)]) await completerBatch(l, T, s);
     expect(tenants.length).toBeGreaterThan(0);
     expect(new Set(tenants)).toEqual(new Set([T]));
   });

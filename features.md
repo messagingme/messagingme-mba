@@ -3403,7 +3403,7 @@ scénario, comment importer des contacts.
   colle une clé PRIVÉE de Klaviyo (Settings > API keys, droits Segments et Profiles en lecture) et coche l'attestation :
   les profils des segments qu'il suivra ont accepté de recevoir ses messages WhatsApp. La clé est essayée chez Klaviyo
   avant d'être gardée, chiffrée, et ne se réaffiche jamais ; une clé refusée (révoquée, sans les droits) se dit sur la
-  carte, avec le champ d'une nouvelle clé. Pro et au-delà. Rien ne s'écrit jamais chez Klaviyo. Depuis Claude :
+  carte, avec le champ d'une nouvelle clé. Pro et au-delà. La lecture des segments n'écrit rien chez Klaviyo. Depuis Claude :
   `connect_klaviyo` (l'attestation y est exigée, une fois que le marchand l'a confirmée lui-même), `get_klaviyo_state`,
   `disconnect_klaviyo`.
 - ✅ **Suivre des segments** : la carte liste les segments du compte Klaviyo ; l'admin en coche 20 au plus, et
@@ -3422,6 +3422,26 @@ scénario, comment importer des contacts.
   les profils déjà lus s'ajoutent ; seule une lecture complète retire ceux qui ont quitté le segment.
 - **Débrancher** (la carte, ou `disconnect_klaviyo`) efface la clé, les segments suivis et leurs membres ; les contacts
   déjà créés restent, avec leur consentement et leur étiquette.
+
+## Klaviyo : les événements WhatsApp remontent sur les profils (Tools > Intégrations > Klaviyo)
+
+- ✅ **Envoyer les événements WhatsApp à Klaviyo** (lot C de l'intégration Klaviyo, 2026-12-04) : sur la carte Klaviyo,
+  une fois Klaviyo branché, l'interrupteur « Envoyer les événements WhatsApp à Klaviyo » fait arriver chaque événement
+  (réponse, message délivré, lu ou en échec, lien cliqué, désabonnement, conversation analysée, risque de
+  désengagement) dans l'activité du profil Klaviyo du contact, sous son nom `em_*` et avec ses détails, les mêmes que
+  reçoit tout outil branché. Les flows et les segments du marchand s'en servent dans Klaviyo. Éteint par défaut ; Pro et
+  au-delà.
+- ✅ **Jamais un profil créé chez Klaviyo** : un événement ne part que vers un profil que la console connaît déjà, relié
+  par les segments suivis. Le signal d'un contact sans profil connu est compté sur la carte (« signaux de contacts sans
+  profil Klaviyo relié »), jamais envoyé : suivre un segment qui contient ce contact peut le relier.
+- ✅ **Le résumé des conversations**, qui contient des propos des clients, ne part que si l'admin coche « Joindre le
+  résumé de chaque conversation analysée ».
+- ✅ **La clé** doit avoir Events en accès complet (Full Access), en plus de Segments et Profiles en lecture. Une clé
+  refusée, ou sans ce droit, arrête l'envoi : la carte le dit, avec le champ d'une nouvelle clé, et les segments ne sont
+  pas touchés. « Remplacer la clé » en colle une avec ce droit sans attendre un refus. La carte compte les événements
+  envoyés et date le dernier.
+- Un événement arrivé plus de 24 heures après les faits (après une panne) s'enregistre sans déclencher de flow.
+  L'interrupteur vit sur la carte, sans outil de Claude (comme Batch).
 
 ## Calendly : les rendez-vous remontent sur la fiche (Tools > Intégrations > Calendly)
 

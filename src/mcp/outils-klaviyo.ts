@@ -75,14 +75,16 @@ export const OUTILS_KLAVIYO: OutilMcp[] = [
     fonction: 'console',
     description:
       'Connects the merchant\'s Klaviyo account, or replaces its key, with a PRIVATE API key the merchant creates in Klaviyo '
-      + '(Settings > API keys > Create Private API Key, with Segments and Profiles read access; it starts with pk_). The key '
+      + '(Settings > API keys > Create Private API Key, with Segments and Profiles read access, and Events full access to also '
+      + 'send WhatsApp events; it starts with pk_). The key '
       + 'is tried with Klaviyo before it is kept, encrypted, and is never returned; a refusal says why (wrong key, missing '
       + 'access). profiles_consent_attested true is REQUIRED, and only once the merchant has confirmed themself, in this '
       + 'conversation, that the profiles of the segments they will follow agreed to receive their WhatsApp messages, offers '
       + 'included: it records their attestation (who, when, the exact wording), and the records the sync creates are opted in '
       + 'on its faith. Never answer for the merchant. A first sync then lists the segments (get_klaviyo_state); '
-      + 'sync_klaviyo_segments chooses those to follow. Nothing is ever written in Klaviyo. Counts toward the workspace\'s '
-      + 'heavy operations.',
+      + 'sync_klaviyo_segments chooses those to follow. Reading segments writes nothing in Klaviyo; WhatsApp events go to '
+      + 'known Klaviyo profiles only once the merchant turns them on, on the Klaviyo card of the console (never a new '
+      + 'profile). Counts toward the workspace\'s heavy operations.',
     annotations: { title: 'Connect Klaviyo', readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
     entree: {
       type: 'object',

@@ -73,11 +73,10 @@ quatre outils de Claude, est en production depuis le 2026-12-04 à 21 h 48 UTC (
 
 Plan `docs/superpowers/plans/2026-12-04-klaviyo-lot-c-signaux.md` (même décision de Julien, « A, puis B, puis C »).
 Les événements seuls : l'état de la fiche en propriétés du profil attend une mesure (décision 1 du plan, `todo.md`).
-C0, la migration 0344 seule, est poussée : elle s'applique en production (`migration=avant`) AVANT que le code de C1
-n'arrive sur `main`, parce que ce code la lit sur un chemin chaud (exigé par la relecture de C1). C1, le serveur
-(l'adaptateur et sa file `signaux-klaviyo`, la route de l'interrupteur), est écrit, testé et relu, et attend cette
-application. Puis C1-console : la section « Événements WhatsApp » de la carte et la fiche publique. L'essai réel demande
-un compte Klaviyo.
+C0, la migration 0344 seule, est en production (run groupé 47430905272) et relue en base. C1, le serveur (l'adaptateur
+et sa file `signaux-klaviyo`, la route de l'interrupteur), et C1-console, la section « Événements WhatsApp » de la carte
+et la fiche publique « Envoyer les événements WhatsApp à Klaviyo », sont poussés ensemble et attendent le déploiement
+de la tête (`migration=aucune`), qui charge aussi la fiche. L'essai réel demande un compte Klaviyo.
 
 ## L'INTÉGRATION CALENDLY, POUR EDUSERVICES (CONSOLE POUSSÉE, DÉPLOIEMENT À APPROUVER)
 

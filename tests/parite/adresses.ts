@@ -154,6 +154,9 @@ export const ADRESSES: Readonly<Record<string, Decision>> = {
   'DELETE /integrations/klaviyo': outil('disconnect_klaviyo'),
   'PUT /integrations/klaviyo/segments': outil('sync_klaviyo_segments'),
   'POST /integrations/klaviyo/synchroniser': outil('sync_klaviyo_segments'),
+  // Lot C : la remontée des signaux, sans outil exprès (comme Batch).
+  'PUT /integrations/klaviyo/signaux': humain('envoyer les événements WhatsApp des contacts dans Klaviyo, et coché le résumé de leurs '
+    + 'conversations : la décision de l’admin, sur la carte qui montre ce qui part'),
   // Calendly (plan docs/superpowers/plans/2026-12-04-integration-calendly.md) : son état arrive à Claude avec la tâche 9 ;
   // le jeton, lui, ne passe jamais par une conversation.
   'GET /integrations/calendly': outil('get_calendly_state'),

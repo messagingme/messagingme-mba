@@ -6,7 +6,7 @@ import type { UserAuthStore, EmailIdentity } from '../src/auth/store';
 import type { KlaviyoRouteDeps } from '../src/http/klaviyo';
 import type { AttestationKlaviyo, EtatKlaviyo, MagasinKlaviyo, SegmentKlaviyoEnBase } from '../src/klaviyo/klaviyo.pg';
 import { PAS_BRANCHE, TEXTE_ATTESTATION_KLAVIYO, type JobKlaviyo } from '../src/klaviyo/synchro';
-import { fauxKlaviyo } from './klaviyo-faux';
+import { SIGNAUX_ETEINTS, fauxKlaviyo } from './klaviyo-faux';
 
 /**
  * LES ROUTES DE TOOLS > INTÉGRATIONS > KLAVIYO (lot B, tâche 5), sur le vrai serveur et les vraies fonctions de la
@@ -38,7 +38,7 @@ function magasinEnMemoire(connus: string[] = []) {
     brancher: async (_t, c) => {
       cle = c;
       etat = { etat: 'branchee', refusCleLe: null, brancheeLe: new Date('2026-12-04T10:00:00Z'), synchroLe: null, demandeeLe: null, enCoursDepuis: null,
-        majLe: new Date('2026-12-04T10:00:00Z'), issue: null, issueLe: null, message: null, profilsLus: 0, fichesCreees: 0, tenue: false };
+        majLe: new Date('2026-12-04T10:00:00Z'), issue: null, issueLe: null, message: null, profilsLus: 0, fichesCreees: 0, tenue: false, signaux: SIGNAUX_ETEINTS };
     },
     debrancher: async () => { const avait = etat !== null; etat = null; cle = null; return avait; },
     refuserCle: async () => undefined,
@@ -62,13 +62,21 @@ function magasinEnMemoire(connus: string[] = []) {
       segmentId: id, nom: `Segment ${id}`, suivi: suivis.has(id), absent: false, luLe: null, partiel: false, membres: 0, fiches: 0, sansMobile: 0, horsLimite: 0,
     })),
   };
-  return { magasin, attestations, cle: () => cle };
+  /** Le réglage de la remontée (lot C), sur la même ligne : `false` sans branchement, comme le vrai magasin. */
+  const regler = (r: { actifs: boolean; resume: boolean }): boolean => {
+    if (etat === null) return false;
+    etat = { ...etat, signaux: { ...etat.signaux, ...r } };
+    return true;
+  };
+  return { magasin, attestations, cle: () => cle, regler };
 }
 
 function monter(o: { statutKlaviyo?: number; connus?: string[] } = {}) {
   const m = magasinEnMemoire(o.connus);
   const jobs: JobKlaviyo[] = [];
   const audit: Array<{ action: string; cible: unknown; detail: unknown }> = [];
+  /** Les invalidations du cache des espaces actifs de l'émetteur (lot C). */
+  const invalidations = { n: 0 };
   const http = o.statutKlaviyo === undefined
     ? fauxKlaviyo([{ id: 'Vip', nom: 'VIP', pages: [] }])
     : { async get() { return { status: o.statutKlaviyo!, json: { errors: [] } }; } };
@@ -80,9 +88,10 @@ function monter(o: { statutKlaviyo?: number; connus?: string[] } = {}) {
       enfiler: async (job) => { jobs.push(job); }, retry: { maxRetries: 0, sleep: async () => undefined },
     },
     audit: async (_t, _acteur, action, cible, detail) => { audit.push({ action, cible, detail }); },
+    signaux: { regler: async (_t, r) => m.regler(r), invalider: () => { invalidations.n += 1; } },
   };
   const app = buildServer({ queue: new FakeQueue(), auth: { users: noUsers, secret: SECRET }, klaviyo: deps });
-  return { app, m, jobs, audit };
+  return { app, m, jobs, audit, invalidations };
 }
 
 describe('Tools > Intégrations > Klaviyo', () => {
@@ -165,5 +174,55 @@ describe('Tools > Intégrations > Klaviyo', () => {
     expect(r.statusCode).toBe(200);
     expect(r.json()).toMatchObject({ branchee: false });
     expect(audit.at(-1)).toEqual({ action: 'integration.debranchee', cible: { kind: 'integration', id: 'klaviyo' }, detail: {} });
+  });
+
+  describe('la remontée des signaux WhatsApp (lot C)', () => {
+    it('🔴 la vue l’annonce : `null` sans branchement, éteinte au branchement ; une API qui l’annonce porte la route', async () => {
+      const { app } = monter();
+      expect((await app.inject({ method: 'GET', url: URL, ...en(admin) })).json().signaux).toBeNull();
+      const b = await app.inject({ method: 'PUT', url: `${URL}/cle`, ...en(admin), payload: { cle: CLE, attestation: true } });
+      expect(b.json().signaux).toEqual({ actifs: false, resume: false, refus: null, envoyes: 0, envoyesLe: null, sansProfil: 0, sansProfilLe: null });
+    });
+
+    it('🔴 l’interrupteur : réservé aux admins, refusé sans branchement, posé, journalisé, et le cache de l’émetteur invalidé', async () => {
+      const { app, audit, invalidations } = monter();
+      const corps = { actifs: true, resume: false };
+      expect((await app.inject({ method: 'PUT', url: `${URL}/signaux`, ...en(agent), payload: corps })).statusCode).toBe(403);
+      const sans = await app.inject({ method: 'PUT', url: `${URL}/signaux`, ...en(admin), payload: corps });
+      expect(sans.statusCode).toBe(409);
+      expect(sans.json().error).toBe(PAS_BRANCHE);
+      expect(invalidations.n).toBe(0);
+      await app.inject({ method: 'PUT', url: `${URL}/cle`, ...en(admin), payload: { cle: CLE, attestation: true } });
+      const avant = invalidations.n;
+      const r = await app.inject({ method: 'PUT', url: `${URL}/signaux`, ...en(admin), payload: { actifs: true, resume: true } });
+      expect(r.statusCode).toBe(200);
+      expect(r.json().signaux).toMatchObject({ actifs: true, resume: true, refus: null });
+      expect(invalidations.n).toBe(avant + 1);
+      expect(audit.at(-1)).toEqual({
+        action: 'integration.modifiee', cible: { kind: 'integration', id: 'klaviyo' }, detail: { quoi: 'evenements', actifs: true, resume: true },
+      });
+    });
+
+    it('un corps mal formé : 400, rien d’écrit ni d’invalidé', async () => {
+      const { app, invalidations } = monter();
+      await app.inject({ method: 'PUT', url: `${URL}/cle`, ...en(admin), payload: { cle: CLE, attestation: true } });
+      const avant = invalidations.n;
+      for (const payload of [{ actifs: true }, { actifs: 'oui', resume: false }, { actifs: true, resume: false, autre: 1 }]) {
+        expect((await app.inject({ method: 'PUT', url: `${URL}/signaux`, ...en(admin), payload })).statusCode, JSON.stringify(payload)).toBe(400);
+      }
+      expect(invalidations.n).toBe(avant);
+      expect((await app.inject({ method: 'GET', url: URL, ...en(admin) })).json().signaux.actifs).toBe(false);
+    });
+
+    it('🔴 une clé neuve (qui lève une suspension) et le débranchement invalident aussi le cache ; une clé refusée, non', async () => {
+      const { app, invalidations } = monter();
+      await app.inject({ method: 'PUT', url: `${URL}/cle`, ...en(admin), payload: { cle: CLE, attestation: true } });
+      expect(invalidations.n).toBe(1);
+      await app.inject({ method: 'DELETE', url: URL, ...en(admin) });
+      expect(invalidations.n).toBe(2);
+      const refusee = monter({ statutKlaviyo: 401 });
+      await refusee.app.inject({ method: 'PUT', url: `${URL}/cle`, ...en(admin), payload: { cle: CLE, attestation: true } });
+      expect(refusee.invalidations.n).toBe(0);
+    });
   });
 });

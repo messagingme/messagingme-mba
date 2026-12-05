@@ -2,7 +2,7 @@
 description: Vos segments Klaviyo deviennent des audiences WhatsApp : une clé privée en lecture, les segments à suivre, puis le volet Klaviyo de vos filtres.
 ecran: integrations
 source_section: Klaviyo : les segments deviennent des audiences (Tools > Intégrations > Klaviyo)
-source_empreinte: c205c5
+source_empreinte: 57ac15
 publique: oui
 rubrique: parler-aux-clients
 rang: 23
@@ -12,10 +12,11 @@ offre: pro
 # Cibler un segment Klaviyo
 
 Vos segments Klaviyo deviennent des audiences WhatsApp : leurs profils entrent dans vos contacts, et vous les ciblez dans
-vos campagnes. Rien ne s'écrit chez Klaviyo.
+vos campagnes. La lecture des segments n'écrit rien chez Klaviyo.
 
 **1. Créer la clé privée dans Klaviyo.** Dans Klaviyo, ouvrez Settings, puis API keys, et cliquez « Create Private API
-Key ». Donnez l'accès en lecture (Read Access) à Segments et à Profiles, puis copiez la clé : elle commence par pk_.
+Key ». Donnez l'accès en lecture (Read Access) à Segments et à Profiles, et Events en accès complet (Full Access) pour
+envoyer aussi les événements WhatsApp, puis copiez la clé : elle commence par pk_.
 
 **2. Brancher Klaviyo.** Dans Tools > Intégrations, dépliez Klaviyo, collez la clé, cochez l'attestation, puis « Brancher
 Klaviyo ». Vous attestez que les profils des segments que vous suivrez ont accepté de recevoir vos messages WhatsApp. La

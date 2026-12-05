@@ -65,7 +65,7 @@
      "@type": "HowToStep",
      "position": 1,
      "name": "Create the private key in Klaviyo",
-     "text": "In Klaviyo, open Settings, then API keys, and click \"Create Private API Key\". Give read access (Read Access) to Segments and Profiles, then copy the key: it starts with pk_.",
+     "text": "In Klaviyo, open Settings, then API keys, and click \"Create Private API Key\". Give read access (Read Access) to Segments and Profiles, and Events full access (Full Access) to also send WhatsApp events, then copy the key: it starts with pk_.",
      "url": "https://app.messagingme.fr/en/help/target-a-klaviyo-segment/#etape-1"
     },
     {
@@ -331,7 +331,7 @@
   <div>
     <p class="aide-fil"><a href="/en/help/">Help</a> › <a href="/en/help/#parler-aux-clients">Talk to customers</a> › Target a Klaviyo segment</p>
     <h1><span class="f-surtitre"><svg class="ic" aria-hidden="true"><use href="#i-file-text"/></svg>Help</span> Target a Klaviyo segment</h1>
-    <p class="chapeau">Your Klaviyo segments become WhatsApp audiences: their profiles join your contacts, and you target them in your campaigns. Nothing is written in Klaviyo.</p>
+    <p class="chapeau">Your Klaviyo segments become WhatsApp audiences: their profiles join your contacts, and you target them in your campaigns. Reading the segments writes nothing in Klaviyo.</p>
     <p class="aide-offre">With the Pro plan, or during the 14-day Pro trial.</p>
     <div class="appels">
       <a class="bouton bouton-plein" href="https://console.messagingme.app/integrations?lang=en">Open “Integrations” in the console</a>
@@ -394,8 +394,9 @@
         <a href="/en/help/send-events-to-your-tool/" data-mots="send events to your tool an outgoing webhook sends to an address of your choice make n8n zapier your application every event you tick for the whole workspace with no scenario to build each send carries the contact s record">Send events to your tool</a>
         <a href="/en/help/share-out-conversations-in-groups/" data-mots="share out conversations in groups a group gathers the team members who handle the same topic and decides who takes care of each conversation business and enterprise plans">Share out conversations in groups</a>
         <a href="/en/help/send-whatsapp-from-a-klaviyo-flow/" data-mots="send a whatsapp message from a klaviyo flow an abandoned cart an order a profile joining a segment your klaviyo flow sends a whatsapp template or starts a scenario to the profile going through it nothing to install the flow s webhook action calls messaging me">Send a WhatsApp message from a Klaviyo flow</a>
-        <a href="/en/help/target-a-klaviyo-segment/" data-mots="target a klaviyo segment your klaviyo segments become whatsapp audiences their profiles join your contacts and you target them in your campaigns nothing is written in klaviyo" class="actif" aria-current="page">Target a Klaviyo segment</a>
+        <a href="/en/help/target-a-klaviyo-segment/" data-mots="target a klaviyo segment your klaviyo segments become whatsapp audiences their profiles join your contacts and you target them in your campaigns reading the segments writes nothing in klaviyo" class="actif" aria-current="page">Target a Klaviyo segment</a>
         <a href="/en/help/connect-calendly/" data-mots="connect calendly meetings your contacts book on calendly reach their contact record booked or not the date the host they start your automations to confirm remind or follow up on whatsapp">Connect Calendly</a>
+        <a href="/en/help/send-whatsapp-events-to-klaviyo/" data-mots="send whatsapp events to klaviyo what happens on whatsapp reaches klaviyo a reply a message read a link clicked an unsubscribe a conversation analyzed each event is added to the activity of the contact s profile and your klaviyo flows and segments use it">Send WhatsApp events to Klaviyo</a>
       </div>
       <div class="aide-rubrique"><p class="aide-nav-titre">Build a scenario</p>
         <a href="/en/help/create-a-scenario/" data-mots="create a scenario a scenario chains blocks on a canvas the contact moves from block to block you build it as a draft try it on your phone then put it live">Create a scenario</a>
@@ -421,7 +422,7 @@
       </div>
     </nav>
     <article class="aide-article">
-      <div class="aide-etape sans-capture" id="etape-1"><div><h3>1. Create the private key in Klaviyo</h3><p>In Klaviyo, open Settings, then API keys, and click "Create Private API Key". Give read access (Read Access) to Segments and Profiles, then copy the key: it starts with pk_.</p></div></div>
+      <div class="aide-etape sans-capture" id="etape-1"><div><h3>1. Create the private key in Klaviyo</h3><p>In Klaviyo, open Settings, then API keys, and click "Create Private API Key". Give read access (Read Access) to Segments and Profiles, and Events full access (Full Access) to also send WhatsApp events, then copy the key: it starts with pk_.</p></div></div>
       <div class="aide-etape sans-capture" id="etape-2"><div><h3>2. Connect Klaviyo</h3><p>In Tools &gt; Integrations, expand Klaviyo, paste the key, tick the attestation, then "Connect Klaviyo". You confirm that the profiles of the segments you will follow agreed to receive your WhatsApp messages. The key is tried with Klaviyo before it is kept, and is never shown again.</p><details class="aide-detail"><summary>In detail</summary><p>A refused key (revoked, or without both accesses) shows on the card: paste a new key in the same place, your segments and their contacts are kept.</p></details></div></div>
       <div class="aide-etape sans-capture" id="etape-3"><div><h3>3. Choose the segments</h3><p>The list of your Klaviyo segments appears a few moments after connecting. Tick the ones to follow, 20 at most, then "Save the followed segments": they are read in the background. They are read again every day, and "Sync now" reads them right away.</p><details class="aide-detail"><summary>In detail</summary><p>Each profile with a usable mobile number joins the contact with that number, or creates one, consenting on the strength of your attestation and tagged "Klaviyo".</p></details></div></div>
       <div class="aide-etape sans-capture" id="etape-4"><div><h3>4. Target</h3><p>In the mini-CRM, open the filters, expand the Klaviyo section and click "Target" on a segment that has been read. Target several, then choose "all of them" or "any of them". A campaign's audience has the same section, in its contact list.</p><details class="aide-detail"><summary>In detail</summary><p>"Copy as a Messaging Me tag" adds a tag to the segment's contacts, once: it does not follow Klaviyo afterwards. From Claude, ask for example for a campaign for the "Abandoned carts" segment: it targets it, and shows you the audience before sending.</p></details></div></div>

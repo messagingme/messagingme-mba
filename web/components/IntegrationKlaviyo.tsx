@@ -9,18 +9,21 @@ import { Bouton, classesBouton } from '@/components/Bouton';
 import { useConfirmation } from '@/components/Confirmation';
 import { routeInconnue } from '@/lib/canaux-services';
 import {
-  brancherKlaviyo, debrancherKlaviyo, lireKlaviyo, suivreSegmentsKlaviyo, synchroniserKlaviyo, type IntegrationKlaviyoVue,
+  brancherKlaviyo, debrancherKlaviyo, lireKlaviyo, reglerSignauxKlaviyo, suivreSegmentsKlaviyo, synchroniserKlaviyo,
+  type IntegrationKlaviyoVue, type SignauxKlaviyoVue,
 } from '@/lib/api-klaviyo';
 
 /** Une synchronisation qui tourne : le volet la relit à ce rythme, jusqu'à sa fin. */
 const RELECTURE_MS = 10_000;
 
 /**
- * LE VOLET « KLAVIYO » DE TOOLS > INTÉGRATIONS. Deux usages, l'un sous l'autre :
+ * LE VOLET « KLAVIYO » DE TOOLS > INTÉGRATIONS. Trois usages, l'un sous l'autre :
  * - l'envoi depuis un flow (lot A, 2026-12-04) : rien ne se branche, un flow Klaviyo appelle l'API ; le volet oriente
  *   vers la page qui fabrique ce qu'on colle dans le flow, et vers la fiche du centre d'aide ;
  * - les segments (lot B, livraison B1-console) : la clé privée collée avec l'attestation du consentement des profils, les
- *   segments suivis (20 au plus), « Synchroniser maintenant », le débranchement (`SegmentsKlaviyo`).
+ *   segments suivis (20 au plus), « Synchroniser maintenant », le débranchement (`SegmentsKlaviyo`) ;
+ * - les événements WhatsApp (lot C, livraison C1-console) : la remontée des signaux vers les profils Klaviyo connus
+ *   (`EvenementsKlaviyo`), sur l'annonce de l'API.
  */
 export function IntegrationKlaviyo({ tenantId }: { tenantId: string }) {
   const t = useT();
@@ -53,7 +56,8 @@ export function IntegrationKlaviyo({ tenantId }: { tenantId: string }) {
  * LES SEGMENTS KLAVIYO (lot B ; les routes : `src/http/klaviyo.ts`). Non branché, ou la clé refusée par Klaviyo : le champ
  * de la clé privée et la case d'attestation, dont la phrase vient du serveur (`texteAttestation`, celle qu'il historisera
  * mot pour mot). Branché : l'état de la synchronisation, les segments à cocher, « Synchroniser maintenant », le
- * débranchement (confirmé : la clé, les segments et leurs membres partent).
+ * débranchement (confirmé : la clé, les segments et leurs membres partent), et la section des événements WhatsApp du
+ * lot C (`EvenementsKlaviyo`), qui reçoit le formulaire de clé pour remplacer une clé sans attendre un refus.
  *
  * 🔴 LA CLÉ NE REVIENT JAMAIS À L'ÉCRAN : le serveur ne la rend pas, et celle qu'on vient de coller est effacée du champ
  * dès le branchement. ⚠️ `autoComplete="new-password"`, pas `off` : Chrome ignore `off` sur un champ mot de passe, et y
@@ -100,15 +104,19 @@ function SegmentsKlaviyo({ tenantId }: { tenantId: string }) {
   };
 
   const brancher = () => geste(async () => {
+    // Une clé qui en remplace une autre n'est pas un premier branchement : le message ne redit pas « cochez les segments ».
+    const remplacee = v?.branchee === true;
     try {
       setVue(await brancherKlaviyo(tenantId, cle.trim(), locale === 'en' ? 'en' : 'fr'));
       setCle('');
       setAtteste(false);
       setChoix(null);
-      setMessage({ genre: 'ok', texte: t(
-        'Klaviyo est branché : la liste de vos segments se lit en arrière-plan, puis cochez ceux à suivre.',
-        'Klaviyo is connected: your segments list is read in the background, then tick the ones to follow.',
-      ) });
+      setMessage({ genre: 'ok', texte: remplacee
+        ? t('Clé remplacée : la synchronisation et l’envoi des événements reprennent avec elle.', 'Key replaced: the sync and the sending of events resume with it.')
+        : t(
+          'Klaviyo est branché : la liste de vos segments se lit en arrière-plan, puis cochez ceux à suivre.',
+          'Klaviyo is connected: your segments list is read in the background, then tick the ones to follow.',
+        ) });
     } catch (e: unknown) {
       echec(e, t('Branchement impossible', 'Unable to connect'));
     }
@@ -126,10 +134,28 @@ function SegmentsKlaviyo({ tenantId }: { tenantId: string }) {
     }
   });
 
+  /** La remontée des signaux (lot C) : l'interrupteur et l'option du résumé, un geste chacun, et son message à lui. */
+  const regler = (r: { actifs: boolean; resume: boolean }, quoi: 'actifs' | 'resume') => geste(async () => {
+    try {
+      setVue(await reglerSignauxKlaviyo(tenantId, r));
+      const messages = {
+        actifs: r.actifs
+          ? t('Les événements WhatsApp partent vers Klaviyo.', 'WhatsApp events now go to Klaviyo.')
+          : t('Les événements WhatsApp ne partent plus vers Klaviyo.', 'WhatsApp events no longer go to Klaviyo.'),
+        resume: r.resume
+          ? t('Le résumé des conversations analysées part avec les événements.', 'The summary of analyzed conversations goes with the events.')
+          : t('Le résumé des conversations ne part plus.', 'The conversation summary no longer goes out.'),
+      };
+      setMessage({ genre: 'ok', texte: messages[quoi] });
+    } catch (e: unknown) {
+      echec(e, t('Réglage impossible', 'Unable to save'));
+    }
+  });
+
   const debrancher = async () => {
     if (!(await confirmer({ titre: t('Débrancher Klaviyo', 'Disconnect Klaviyo'), message: t(
-      'Débrancher Klaviyo ? La clé, les segments suivis et leurs membres seront effacés. Les contacts déjà créés restent dans votre espace.',
-      'Disconnect Klaviyo? The key, the followed segments and their members will be erased. Contacts already created stay in your workspace.',
+      'Débrancher Klaviyo ? La clé, les segments suivis et leurs membres seront effacés, et l’envoi des événements WhatsApp s’arrête (ses comptes repartent de zéro). Les contacts déjà créés restent dans votre espace.',
+      'Disconnect Klaviyo? The key, the followed segments and their members will be erased, and sending WhatsApp events stops (its counts start again from zero). Contacts already created stay in your workspace.',
     ), confirmer: t('Débrancher', 'Disconnect') }))) return;
     await geste(async () => {
       try {
@@ -151,8 +177,8 @@ function SegmentsKlaviyo({ tenantId }: { tenantId: string }) {
         />
         <span className="mt-1 block text-xs text-ink-500">
           {t(
-            'Dans Klaviyo : Settings > API keys > Create Private API Key, avec Segments et Profiles en lecture (Read Access).',
-            'In Klaviyo: Settings > API keys > Create Private API Key, with Segments and Profiles read access.',
+            'Dans Klaviyo : Settings > API keys > Create Private API Key, avec Segments et Profiles en lecture (Read Access), et Events en accès complet (Full Access) pour envoyer les événements WhatsApp.',
+            'In Klaviyo: Settings > API keys > Create Private API Key, with Segments and Profiles read access, and Events full access to send WhatsApp events.',
           )}
         </span>
       </label>
@@ -301,6 +327,14 @@ function SegmentsKlaviyo({ tenantId }: { tenantId: string }) {
             {t('Débrancher', 'Disconnect')}
           </Bouton>
         </div>
+
+        {v.signaux && (
+          <EvenementsKlaviyo
+            s={v.signaux} enCours={enCours} date={date} regler={(r, quoi) => void regler(r, quoi)}
+            // Une clé refusée par la synchronisation montre déjà son formulaire en tête : pas deux.
+            formulaireCle={v.etat === 'branchee' ? formulaire(true) : null}
+          />
+        )}
       </div>
     );
   })();
@@ -317,6 +351,106 @@ function SegmentsKlaviyo({ tenantId }: { tenantId: string }) {
       {message && (
         <p className={`text-sm ${message.genre === 'ok' ? 'text-ink-700' : 'text-danger'}`} data-testid="klaviyo-message">{message.texte}</p>
       )}
+    </div>
+  );
+}
+
+/**
+ * LES ÉVÉNEMENTS WHATSAPP DANS KLAVIYO (lot C, livraison C1-console ; la route : `PUT .../klaviyo/signaux`). Montrés
+ * seulement sur l'annonce de l'API (`signaux`). Chaque événement part sur le profil Klaviyo CONNU du contact (relié par les
+ * segments suivis), jamais un profil créé : le texte le dit, et le compte des signaux sans profil le rappelle. Une remontée
+ * suspendue (clé refusée, ou sans le droit Events) se lève en collant une nouvelle clé ; « Remplacer la clé » le permet
+ * aussi sans attendre un refus (une clé branchée sans le droit Events). `formulaireCle` à `null` : la clé refusée par la
+ * synchronisation montre déjà son formulaire en tête de carte, et la section y renvoie.
+ */
+function EvenementsKlaviyo({ s, enCours, date, regler, formulaireCle }: {
+  s: SignauxKlaviyoVue;
+  enCours: boolean;
+  date: (iso: string) => string;
+  regler: (r: { actifs: boolean; resume: boolean }, quoi: 'actifs' | 'resume') => void;
+  formulaireCle: React.ReactNode;
+}) {
+  const t = useT();
+  const [remplacer, setRemplacer] = useState(false);
+  const enTete = formulaireCle === null;
+  const ou = enTete ? t('en haut de la carte', 'at the top of the card') : t('ci-dessous', 'below');
+  return (
+    <div className="space-y-2 border-t border-ink-100 pt-3" data-testid="klaviyo-evenements">
+      <p className="text-sm font-medium text-ink-900">{t('Événements WhatsApp dans Klaviyo', 'WhatsApp events in Klaviyo')}</p>
+      <p className="text-xs text-ink-500">
+        {t(
+          'Réponse, message lu, lien cliqué, désabonnement, conversation analysée : chaque événement arrive dans l’activité du profil Klaviyo du contact, pour vos flows et vos segments. Seulement pour les contacts que Klaviyo connaît déjà, ceux de vos segments suivis : aucun profil n’est créé.',
+          'Reply, message read, link clicked, unsubscribe, conversation analyzed: each event lands in the activity of the contact’s Klaviyo profile, for your flows and segments. Only for contacts Klaviyo already knows, those of your followed segments: no profile is created.',
+        )}
+      </p>
+      <label className="flex items-start gap-2 text-sm text-ink-900">
+        <input
+          type="checkbox" className="mt-0.5" checked={s.actifs} disabled={enCours}
+          onChange={(e) => regler({ actifs: e.target.checked, resume: s.resume }, 'actifs')} data-testid="klaviyo-evenements-actifs"
+        />
+        <span>{t('Envoyer les événements WhatsApp à Klaviyo', 'Send WhatsApp events to Klaviyo')}</span>
+      </label>
+      <label className="flex items-start gap-2 text-sm text-ink-700">
+        <input
+          type="checkbox" className="mt-0.5" checked={s.resume} disabled={enCours || !s.actifs}
+          onChange={(e) => regler({ actifs: s.actifs, resume: e.target.checked }, 'resume')} data-testid="klaviyo-evenements-resume"
+        />
+        <span>
+          {t(
+            'Joindre le résumé de chaque conversation analysée : il contient des propos de vos clients.',
+            'Attach the summary of each analyzed conversation: it contains your customers’ words.',
+          )}
+        </span>
+      </label>
+      {s.refus ? (
+        <div className="space-y-3">
+          <p className="rounded-controle border border-danger-500 px-3 py-2 text-sm text-danger" data-testid="klaviyo-evenements-refus">
+            {s.refus.cause === 'droits'
+              ? t(
+                `La clé Klaviyo n’a pas le droit d’écrire des événements : ils ne partent plus. Créez une clé avec Events en accès complet (Full Access), en plus de Segments et Profiles en lecture, puis collez-la ${ou}.`,
+                `The Klaviyo key may not write events: they no longer go out. Create a key with Events full access, on top of Segments and Profiles read access, then paste it ${ou}.`,
+              )
+              : t(
+                `Klaviyo a refusé la clé : les événements ne partent plus. Collez une nouvelle clé privée ${ou}.`,
+                `Klaviyo rejected the key: events no longer go out. Paste a new private key ${ou}.`,
+              )}
+          </p>
+          {formulaireCle}
+        </div>
+      ) : !enTete && (
+        <div className="space-y-3">
+          <button
+            type="button" className="text-xs font-medium text-brand-600 hover:underline" disabled={enCours}
+            onClick={() => setRemplacer((r) => !r)} data-testid="klaviyo-evenements-remplacer"
+          >
+            {remplacer ? t('Garder la clé actuelle', 'Keep the current key') : t('Remplacer la clé', 'Replace the key')}
+          </button>
+          {remplacer && formulaireCle}
+        </div>
+      )}
+      <p className="text-xs text-ink-500" data-testid="klaviyo-evenements-comptes">
+        {s.envoyes > 0 && s.envoyesLe
+          ? (s.envoyes === 1
+            ? t(`1 événement envoyé, le ${date(s.envoyesLe)}.`, `1 event sent, on ${date(s.envoyesLe)}.`)
+            : t(`${s.envoyes} événements envoyés, le dernier le ${date(s.envoyesLe)}.`, `${s.envoyes} events sent, the last one on ${date(s.envoyesLe)}.`))
+          : t('Aucun événement envoyé pour l’instant.', 'No event sent yet.')}
+        {s.sansProfil > 0 && ` ${s.sansProfil === 1
+          ? t(
+            '1 signal d’un contact sans profil Klaviyo relié, jamais envoyé : suivre un segment qui contient ce contact peut le relier.',
+            '1 signal from a contact with no linked Klaviyo profile, never sent: following a segment that contains this contact can link it.',
+          )
+          : t(
+            `${s.sansProfil} signaux de contacts sans profil Klaviyo relié, jamais envoyés : suivre un segment qui contient ces contacts peut les relier.`,
+            `${s.sansProfil} signals from contacts with no linked Klaviyo profile, never sent: following a segment that contains these contacts can link them.`,
+          )}`}
+      </p>
+      <a
+        href={t('https://app.messagingme.fr/aide/envoyer-les-evenements-whatsapp-a-klaviyo/', 'https://app.messagingme.fr/en/help/send-whatsapp-events-to-klaviyo/')}
+        target="_blank" rel="noopener noreferrer" data-testid="klaviyo-evenements-guide"
+        className="inline-block text-xs font-medium text-brand-600 hover:underline"
+      >
+        {t('Le guide des événements WhatsApp', 'The WhatsApp events guide')}
+      </a>
     </div>
   );
 }

@@ -65,7 +65,7 @@
      "@type": "HowToStep",
      "position": 1,
      "name": "Créer la clé privée dans Klaviyo",
-     "text": "Dans Klaviyo, ouvrez Settings, puis API keys, et cliquez « Create Private API Key ». Donnez l'accès en lecture (Read Access) à Segments et à Profiles, puis copiez la clé : elle commence par pk_.",
+     "text": "Dans Klaviyo, ouvrez Settings, puis API keys, et cliquez « Create Private API Key ». Donnez l'accès en lecture (Read Access) à Segments et à Profiles, et Events en accès complet (Full Access) pour envoyer aussi les événements WhatsApp, puis copiez la clé : elle commence par pk_.",
      "url": "https://app.messagingme.fr/aide/cibler-un-segment-klaviyo/#etape-1"
     },
     {
@@ -331,7 +331,7 @@
   <div>
     <p class="aide-fil"><a href="/aide/">Aide</a> › <a href="/aide/#parler-aux-clients">Parler aux clients</a> › Cibler un segment Klaviyo</p>
     <h1><span class="f-surtitre"><svg class="ic" aria-hidden="true"><use href="#i-file-text"/></svg>Aide</span> Cibler un segment Klaviyo</h1>
-    <p class="chapeau">Vos segments Klaviyo deviennent des audiences WhatsApp&nbsp;: leurs profils entrent dans vos contacts, et vous les ciblez dans vos campagnes. Rien ne s'écrit chez Klaviyo.</p>
+    <p class="chapeau">Vos segments Klaviyo deviennent des audiences WhatsApp&nbsp;: leurs profils entrent dans vos contacts, et vous les ciblez dans vos campagnes. La lecture des segments n'écrit rien chez Klaviyo.</p>
     <p class="aide-offre">Avec l’offre Pro, ou pendant l’essai Pro de 14 jours.</p>
     <div class="appels">
       <a class="bouton bouton-plein" href="https://console.messagingme.app/integrations">Ouvrir «&nbsp;Intégrations&nbsp;» dans la console</a>
@@ -394,8 +394,9 @@
         <a href="/aide/envoyer-les-evenements-a-votre-outil/" data-mots="envoyer les evenements a votre outil un webhook sortant envoie a une adresse de votre choix make n8n zapier votre application chaque evenement que vous cochez pour tout l espace sans scenario a construire chaque envoi porte la fiche du contact">Envoyer les événements à votre outil</a>
         <a href="/aide/repartir-les-conversations-en-groupes/" data-mots="repartir les conversations en groupes un groupe reunit les membres de l equipe qui traitent un meme sujet et decide qui s occupe de chaque conversation offres business et entreprise">Répartir les conversations en groupes</a>
         <a href="/aide/envoyer-un-whatsapp-depuis-un-flow-klaviyo/" data-mots="envoyer un whatsapp depuis un flow klaviyo un panier abandonne une commande une entree dans un segment votre flow klaviyo envoie un modele whatsapp ou lance un scenario au profil qui le traverse rien a installer l action webhook du flow appelle messaging me">Envoyer un WhatsApp depuis un flow Klaviyo</a>
-        <a href="/aide/cibler-un-segment-klaviyo/" data-mots="cibler un segment klaviyo vos segments klaviyo deviennent des audiences whatsapp leurs profils entrent dans vos contacts et vous les ciblez dans vos campagnes rien ne s ecrit chez klaviyo" class="actif" aria-current="page">Cibler un segment Klaviyo</a>
+        <a href="/aide/cibler-un-segment-klaviyo/" data-mots="cibler un segment klaviyo vos segments klaviyo deviennent des audiences whatsapp leurs profils entrent dans vos contacts et vous les ciblez dans vos campagnes la lecture des segments n ecrit rien chez klaviyo" class="actif" aria-current="page">Cibler un segment Klaviyo</a>
         <a href="/aide/brancher-calendly/" data-mots="brancher calendly les rendez vous que vos contacts prennent sur calendly remontent sur leur fiche pris ou non la date le conseiller ils declenchent vos automations pour confirmer rappeler ou relancer sur whatsapp">Brancher Calendly</a>
+        <a href="/aide/envoyer-les-evenements-whatsapp-a-klaviyo/" data-mots="envoyer les evenements whatsapp a klaviyo ce qui se passe sur whatsapp arrive dans klaviyo une reponse un message lu un lien clique un desabonnement une conversation analysee chaque evenement s ajoute a l activite du profil du contact et vos flows et vos segments klaviyo s en servent">Envoyer les événements WhatsApp à Klaviyo</a>
       </div>
       <div class="aide-rubrique"><p class="aide-nav-titre">Construire un scénario</p>
         <a href="/aide/creer-un-scenario/" data-mots="creer un scenario un scenario enchaine des blocs sur une toile le contact avance de bloc en bloc vous le construisez en brouillon vous l essayez sur votre telephone puis vous le mettez en ligne">Créer un scénario</a>
@@ -421,7 +422,7 @@
       </div>
     </nav>
     <article class="aide-article">
-      <div class="aide-etape sans-capture" id="etape-1"><div><h3>1. Créer la clé privée dans Klaviyo</h3><p>Dans Klaviyo, ouvrez Settings, puis API keys, et cliquez «&nbsp;Create Private API Key&nbsp;». Donnez l'accès en lecture (Read Access) à Segments et à Profiles, puis copiez la clé&nbsp;: elle commence par pk_.</p></div></div>
+      <div class="aide-etape sans-capture" id="etape-1"><div><h3>1. Créer la clé privée dans Klaviyo</h3><p>Dans Klaviyo, ouvrez Settings, puis API keys, et cliquez «&nbsp;Create Private API Key&nbsp;». Donnez l'accès en lecture (Read Access) à Segments et à Profiles, et Events en accès complet (Full Access) pour envoyer aussi les événements WhatsApp, puis copiez la clé&nbsp;: elle commence par pk_.</p></div></div>
       <div class="aide-etape sans-capture" id="etape-2"><div><h3>2. Brancher Klaviyo</h3><p>Dans Tools &gt; Intégrations, dépliez Klaviyo, collez la clé, cochez l'attestation, puis «&nbsp;Brancher Klaviyo&nbsp;». Vous attestez que les profils des segments que vous suivrez ont accepté de recevoir vos messages WhatsApp. La clé est essayée chez Klaviyo avant d'être gardée, et ne se réaffiche jamais.</p><details class="aide-detail"><summary>En détail</summary><p>Une clé refusée (révoquée, ou sans les deux accès) se dit sur la carte&nbsp;: collez une nouvelle clé au même endroit, vos segments et leurs contacts sont gardés.</p></details></div></div>
       <div class="aide-etape sans-capture" id="etape-3"><div><h3>3. Choisir les segments</h3><p>La liste de vos segments Klaviyo apparaît quelques instants après le branchement. Cochez ceux à suivre, 20 au plus, puis «&nbsp;Enregistrer les segments suivis&nbsp;»&nbsp;: leur lecture part en arrière-plan. Ils sont relus chaque jour, et «&nbsp;Synchroniser maintenant&nbsp;» les relit tout de suite.</p><details class="aide-detail"><summary>En détail</summary><p>Chaque profil au mobile utilisable rejoint le contact de son numéro, ou en crée un, consentant sur la foi de votre attestation et étiqueté «&nbsp;Klaviyo&nbsp;».</p></details></div></div>
       <div class="aide-etape sans-capture" id="etape-4"><div><h3>4. Cibler</h3><p>Dans le mini-CRM, ouvrez les filtres, dépliez le volet Klaviyo et cliquez «&nbsp;Cibler&nbsp;» sur un segment lu. Ciblez-en plusieurs, puis choisissez «&nbsp;tous&nbsp;» ou «&nbsp;l'un d'eux&nbsp;». L'audience d'une campagne a le même volet, dans sa liste de contacts.</p><details class="aide-detail"><summary>En détail</summary><p>«&nbsp;Copier en étiquette Messaging Me&nbsp;» pose une étiquette sur les contacts du segment, une fois&nbsp;: elle ne suit pas Klaviyo ensuite. Depuis Claude, demandez par exemple une campagne pour le segment «&nbsp;Paniers abandonnés&nbsp;»&nbsp;: il le cible, et vous montre l'audience avant l'envoi.</p></details></div></div>

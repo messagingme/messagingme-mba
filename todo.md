@@ -119,6 +119,32 @@ l'attente de `tests/vitrine-boutique.test.ts`.
   les signaux d'un contact qui n'est dans aucun segment suivi : écarté du lot C (une lecture par fiche inconnue, et un
   cache de « pas trouvé » à tenir). À faire si un marchand bute sur « signaux sans profil ».
 
+## 🟡 Klaviyo, lot C, livraison C1-console (la carte) : ce qui reste de la relecture (2026-12-04, aucun rouge)
+
+- **Une mise à jour perdue entre deux écrans** : chaque case de la section renvoie l'AUTRE réglage tel qu'affiché. Deux
+  admins, deux onglets, ou une relecture de la carte (synchronisation en cours) revenue après le geste : un écran périmé
+  peut renvoyer `resume: true` qu'un autre venait de décocher. Corps partiel côté route (le seul champ changé), ou
+  ignorer une relecture partie avant le dernier geste.
+- **L'ordre de publication** : la fiche publique (`site/`, déployée au push) et le bot d'aide décrivent la section dès le
+  push, alors qu'elle n'apparaît qu'au déploiement de l'API qui l'annonce. Tenu le 2026-12-04 par un déploiement lancé
+  dans la foulée du push ; à refaire ainsi pour une fiche qui décrit un écran annoncé par l'API.
+
+## 🟡 Klaviyo, lot C, livraison C1 (le serveur) : ce qui reste de la relecture (2026-12-04, aucun rouge dans le code)
+
+- **Une clé remplacée par celle d'un AUTRE compte Klaviyo** garde les liens `klaviyo_profils` de l'ancien compte : les
+  événements partent vers des `id` que le nouveau compte ne connaît pas, Klaviyo rend 202 et les perd, et ils sont comptés
+  « envoyés ». Vider les liens quand le compte change, ou le dire sur la carte.
+- **Le débit** : un événement par appel, l'un après l'autre, un job à la fois par espace. Une campagne de 10 000 messages
+  (environ 25 000 accusés) fait plus d'une heure d'arriéré pour l'espace, et des accusés peuvent partir en `backfill`
+  passé 24 heures. À mesurer à l'essai réel ; sinon quelques appels en parallèle par job, ou l'API en masse.
+- **`connect_klaviyo` et `disconnect_klaviyo` (Claude)** n'invalident pas le cache des espaces actifs de l'émetteur de
+  l'API : une minute de retard, sans effet nuisible.
+- **Batch a le trou d'offre que la remontée Klaviyo n'a plus** : `PgIntegrationBatchStore.espacesActifs` ignore l'offre,
+  donc un espace retombé en Free continue de pousser vers Batch, sans carte pour l'éteindre. Klaviyo filtre par
+  `offre_de_l_espace`.
+- **Un `id` seul ne crée jamais de profil ?** Très probable (l'id est généré par Klaviyo, la documentation le range parmi
+  les identifiants), jamais écrit en toutes lettres : compter les profils du compte avant et après l'essai réel.
+
 ## 🟡 Klaviyo, lot B, livraison B2-console (le volet des filtres) : ce qui reste de la relecture (2026-12-04, aucun rouge)
 
 - **Après « Copier en étiquette Messaging Me »**, ni la liste des contacts ni les suggestions d'étiquettes ne se

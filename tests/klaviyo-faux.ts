@@ -1,5 +1,11 @@
 import type { HttpGet } from '../src/lib/http-get';
 import { API_KLAVIYO } from '../src/klaviyo/client';
+import type { EtatSignauxKlaviyo } from '../src/klaviyo/klaviyo.pg';
+
+/** La remontée des signaux d'un espace qui vient de brancher Klaviyo (lot C) : éteinte, sans refus ni compte. */
+export const SIGNAUX_ETEINTS: EtatSignauxKlaviyo = {
+  actifs: false, resume: false, refus: null, refusLe: null, envoyes: 0, envoyesLe: null, sansProfil: 0, sansProfilLe: null,
+};
 
 /**
  * UN COMPTE KLAVIYO SIMULÉ, derrière le vrai client (`src/klaviyo/client.ts`) : la liste des segments (10 par page, comme

@@ -111,12 +111,14 @@ import { lireContexteAvecReglages } from './agent/contexte';
 import { creerTravailPousseeOptOut, FILE_POUSSEE_OPTOUT } from './crm/poussee-optout';
 import { cacheCourt } from './lib/cache-court';
 import { PgSignauxStore } from './signaux/store.pg';
-import { completerSignal } from './signaux/completer';
+import { TOUTES_POUSSABLES, completerSignal } from './signaux/completer';
 import { creerPuitsSignauxMeta, signalAnalyse } from './signaux/emetteur';
-import { FILE_SIGNAUX_BATCH, pousserVersBatch } from './signaux/batch';
+import { FILE_SIGNAUX_BATCH, POUSSABLE_BATCH, pousserVersBatch } from './signaux/batch';
 import { FILE_EVENEMENTS_DISTRIBUTION, creerTravailDistribution, distribuerEvenementEspace, type DepsDistributionEspace } from './evenements/distribution';
 import { FILE_EVENEMENTS_ENVOI, appelProduction, creerTravailEnvoi } from './evenements/envoi';
 import { creerTravailSignauxBatch } from './signaux/travail-batch';
+import { FILE_SIGNAUX_KLAVIYO, pousserEvenementKlaviyo } from './signaux/klaviyo';
+import { creerTravailSignauxKlaviyo } from './signaux/travail-klaviyo';
 import { creerResolveurHttp } from './agent/resolvers/http';
 import { creerResolveurMcp } from './agent/resolvers/mcp';
 import { creerResolveurMba } from './agent/resolvers/mba';
@@ -272,7 +274,7 @@ export async function demarrerWorker(): Promise<void> {
    * qui suit ne vit que dans le worker : ses files, ses balayages et ce qu'ils sont seuls à lire.
    */
   const {
-    dryRun, transport, repo, recipientStore, integrationBatch, espacesBatch, emetteur, contactStore, fieldStore,
+    dryRun, transport, repo, recipientStore, integrationBatch, espacesBatch, signauxKlaviyo, espacesKlaviyo, emetteur, contactStore, fieldStore,
     adressesEvenements, envoisEvenements,
     inboxStore, settingsStore, flowStore, idempotencyStore, auditStore, erreursLivraison, echecsMessages,
     poolAttentesStore, httpLatencesStore, mesuresTachesStore, mesuresFilesStore, memoireWorkersStore, seuilsStore, nodeEventStore, trackedLinkStore, webhookStore, verrousCourts, compteurDebit, phoneStatusStore, numeroDelieStore, opsStore,
@@ -1244,13 +1246,39 @@ export async function demarrerWorker(): Promise<void> {
         suspendu: s.refusClesLe !== null,
       };
     },
-    completer: (t, s) => completerSignal(signauxStore, t, s),
+    completer: (t, s) => completerSignal(signauxStore, t, s, POUSSABLE_BATCH),
     pousser: (requete, cles) => pousserVersBatch(requete, cles, transport),
     batch: integrationBatch,
     suspendre: async (t) => {
       await integrationBatch.suspendre(t);
       espacesBatch.invalider('actifs');
     },
+    journal: journalAppels,
+    // eslint-disable-next-line no-console
+    log: (m) => console.warn(m),
+  }), { concurrency: 2, groupConcurrency: 1 });
+
+  /**
+   * File signaux-klaviyo (intégration Klaviyo, lot C) : le second adaptateur, sur le modèle de `signaux-batch` (un job à la
+   * fois par espace, la priorité des réponses devant l'arriéré d'accusés). Un événement par appel, sur le profil Klaviyo
+   * CONNU de la fiche (`klaviyo_profils`), jamais un profil créé. Consommée sans condition : le travail relit le réglage. La
+   * clé est déchiffrée à chaque job, et gardée chiffrée pour ne suspendre que CELLE que Klaviyo a refusée. Le magasin passe
+   * ENTIER (ses méthodes lisent `this`).
+   */
+  await queue.work(FILE_SIGNAUX_KLAVIYO, creerTravailSignauxKlaviyo({
+    reglage: async (t) => {
+      const r = await signauxKlaviyo.reglage(t);
+      if (r === null) return null;
+      return { ...r, cle: decryptSecret(r.cleChiffree, config.ENCRYPTION_KEY) };
+    },
+    completer: (t, s, poussable) => completerSignal(signauxStore, t, s, poussable),
+    profilDeLaFiche: (t, contactId) => signauxKlaviyo.profilDeLaFiche(t, contactId),
+    pousser: (corps, cle) => pousserEvenementKlaviyo(transport, cle, corps),
+    suspendre: async (t, cause, cleChiffree) => {
+      await signauxKlaviyo.suspendre(t, cause, cleChiffree);
+      espacesKlaviyo.invalider('actifs');
+    },
+    noter: (t, n) => signauxKlaviyo.noter(t, n),
     journal: journalAppels,
     // eslint-disable-next-line no-console
     log: (m) => console.warn(m),
@@ -1266,7 +1294,7 @@ export async function demarrerWorker(): Promise<void> {
   await queue.work(FILE_EVENEMENTS_DISTRIBUTION, creerTravailDistribution({
     ...depsDistributionEspace,
     // La relecture complète : un webhook désigne la fiche par notre identifiant, pas par celui d'un outil.
-    completer: (t, s) => completerSignal(signauxStore, t, s, { contexteComplet: true }),
+    completer: (t, s) => completerSignal(signauxStore, t, s, TOUTES_POUSSABLES),
     messageRecu: (t, m) => envoisEvenements.messageRecu(t, m),
   }), { concurrency: 2, groupConcurrency: 1 });
   await queue.work(FILE_EVENEMENTS_ENVOI, creerTravailEnvoi({

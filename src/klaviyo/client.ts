@@ -6,7 +6,8 @@ import { CURSEUR_KLAVIYO_MAX, MOTIF_ID_KLAVIYO, NOM_SEGMENT_KLAVIYO_MAX } from '
 /**
  * LE CLIENT DE L'API KLAVIYO (intégration Klaviyo, lot B, plan `docs/superpowers/plans/2026-12-04-klaviyo-lot-b-segments.md`,
  * tâche 2). Lecture seule : la liste des segments et les profils d'un segment, avec la clé privée du marchand (droits
- * `segments:read` et `profiles:read`). Klaviyo est un hôte fixe : `fetch` avec `withRetry`, pas la garde d'adresse publique.
+ * `segments:read` et `profiles:read`). Ses en-têtes (`entetesKlaviyo`) servent aussi à l'ÉCRITURE des événements de la
+ * remontée des signaux (lot C, `src/signaux/klaviyo.ts`, droit `events:write`). Klaviyo est un hôte fixe : `fetch` avec `withRetry`, pas la garde d'adresse publique.
  *
  * Les refus se nomment, et ne lèvent jamais : `cle` (401, mesuré le 2026-12-04 pour une clé fausse ou absente), `droits`
  * (403, une clé valide sans les droits de lecture), `panne` (tout le reste : un autre 4xx, un 5xx ou un 429 qui dure, une

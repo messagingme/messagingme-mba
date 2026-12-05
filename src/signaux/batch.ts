@@ -1,9 +1,8 @@
 import { z } from 'zod';
 import { parseRetryAfter, withRetry, type HttpTransport, type RetryOpts } from '../meta/http';
-import {
-  CHAMP_ID_EVENEMENT, MORCEAUX_RESUME, borneTexte, identifiantPoussable, morceauxDuResume,
-  type ChampEvenement, type ContenuSignal, type NomEvenement, type SignalComplet,
-} from './types';
+import { champsDuSignal, propre, type Brut, type ValeurSignal } from './champs';
+import type { Poussable } from './completer';
+import { borneTexte, identifiantPoussable, type SignalComplet } from './types';
 
 /**
  * L'adaptateur Batch : le dictionnaire des signaux traduit pour l'API Profils de Batch.
@@ -34,7 +33,7 @@ export const BATCH_MAX_TEXTE = 300;
  */
 export const BATCH_FENETRE_EVENEMENT_MS = 24 * 60 * 60_000 - 5 * 60_000;
 
-export type ValeurBatch = string | number | boolean;
+export type ValeurBatch = ValeurSignal;
 export interface EvenementBatch {
   name: string;
   time: string;
@@ -62,35 +61,8 @@ export interface OptionsBatch {
   evenementsDepuis?: string;
 }
 
-type Brut = Record<string, ValeurBatch | null | undefined>;
-/** Les champs d'un événement, nommés par le dictionnaire : un nom qui n'y figure pas ne compile pas (`satisfies`). */
-type Champs<N extends NomEvenement> = Partial<Record<ChampEvenement<N>, ValeurBatch | null>>;
-
+/** Un message de Batch, recopié dans le journal : borné comme un texte d'attribut. */
 const borne = (v: string): string => borneTexte(v, BATCH_MAX_TEXTE);
-
-/**
- * 🔴 Une adresse ne se coupe pas : coupée, elle mène ailleurs ou nulle part. Au-delà de la borne des textes, le
- * champ est omis (`propre` écarte `null`).
- */
-const adresseEntiere = (v: string | null): string | null => (v !== null && v.length <= BATCH_MAX_TEXTE ? v : null);
-
-/**
- * Retire ce qui ne s'écrit pas chez l'outil et borne les textes. L'absence (`null`) et le texte vide sont écartés
- * tous les deux : Batch refuserait un texte vide attribut par attribut, en « succès partiel » dans le journal.
- */
-function propre(o: Brut): Record<string, ValeurBatch> {
-  const out: Record<string, ValeurBatch> = {};
-  for (const [k, v] of Object.entries(o)) {
-    if (v === null || v === undefined) continue;
-    if (typeof v === 'string') {
-      if (v.trim() === '') continue;
-      out[k] = borne(v);
-    } else {
-      out[k] = v;
-    }
-  }
-  return out;
-}
 
 /**
  * L'état de la fiche relu au moment de pousser (`completerSignal`) : identifiant et consentement courants, justes
@@ -154,62 +126,19 @@ function attributsEffaces(s: SignalComplet): Record<string, null> {
 }
 
 /**
- * Les champs d'un événement, sous les noms du dictionnaire : un champ renommé ou inventé ne compile pas
- * (`satisfies`), et `tests/signaux-batch.test.ts` vérifie qu'il n'en manque aucun.
+ * `time` est la date du signal, et les champs ceux de tout outil (`champsDuSignal`, résumé compris s'il est coché). La
+ * traduction reste pure : c'est l'option `evenementsDepuis`, calculée par le travail de la file, qui écarte un événement
+ * trop vieux (`versBatch`).
  */
-function attributsDEvenement(c: ContenuSignal): Brut {
-  switch (c.nom) {
-    case 'em_message_delivered':
-      return { canal: c.canal, origine: c.origine, send_id: c.sendId } satisfies Champs<'em_message_delivered'>;
-    case 'em_message_read':
-      return { canal: c.canal, origine: c.origine, send_id: c.sendId } satisfies Champs<'em_message_read'>;
-    case 'em_message_failed':
-      return { canal: c.canal, origine: c.origine, send_id: c.sendId, motif: c.motif, code_meta: c.codeMeta } satisfies Champs<'em_message_failed'>;
-    case 'em_replied':
-      return { canal: c.canal, bouton: c.bouton } satisfies Champs<'em_replied'>;
-    case 'em_link_clicked':
-      return { lien: c.lien, template: c.template, destination: adresseEntiere(c.destination) } satisfies Champs<'em_link_clicked'>;
-    case 'em_opted_out':
-      return { canal: c.canal, source: c.source } satisfies Champs<'em_opted_out'>;
-    case 'em_conversation_analyzed':
-      return {
-        intent: c.analyse.intent,
-        sentiment: c.analyse.sentiment,
-        satisfaction: c.analyse.satisfaction,
-        urgence: c.analyse.urgence,
-        resolved: c.analyse.resolved,
-        topic: c.analyse.topic,
-        action_suggestion: c.analyse.actionSuggestion,
-        handled_by: c.analyse.handledBy,
-        exchanges_count: c.analyse.exchangesCount,
-      } satisfies Champs<'em_conversation_analyzed'>;
-    case 'em_risk_changed':
-      return {
-        niveau: c.niveau,
-        ancien_niveau: c.ancienNiveau,
-        score: c.score,
-        raisons: c.raisons.join(','),
-      } satisfies Champs<'em_risk_changed'>;
-  }
+function evenement(s: SignalComplet, o: OptionsBatch): EvenementBatch {
+  return { name: s.contenu.nom, time: s.le, attributes: champsDuSignal(s, o) };
 }
 
 /**
- * `time` est la date du signal. La traduction reste pure : c'est l'option `evenementsDepuis`, calculée par le
- * travail de la file, qui écarte un événement trop vieux (`versBatch`).
+ * La règle d'identité de Batch, passée au complément (`completerSignal`) : une fiche se pousse sous son `externalId`, la
+ * même règle que `versBatch` (`identifiantPoussable`, écrite une fois).
  */
-function evenement(s: SignalComplet, o: OptionsBatch): EvenementBatch {
-  const c = s.contenu;
-  const brut: Brut = { [CHAMP_ID_EVENEMENT]: s.id, ...attributsDEvenement(c) };
-  // 🔴 Le résumé contient des propos du client : il ne part que si l'espace l'a demandé. En morceaux de 300
-  // caractères au plus (`summary_1` à `summary_3`), le résumé pouvant atteindre 800.
-  if (c.nom === 'em_conversation_analyzed' && o.resume && c.analyse.summary) {
-    morceauxDuResume(c.analyse.summary).forEach((m, i) => {
-      const cle = MORCEAUX_RESUME[i];
-      if (cle !== undefined) brut[cle] = m;
-    });
-  }
-  return { name: c.nom, time: s.le, attributes: propre(brut) };
-}
+export const POUSSABLE_BATCH: Poussable = (fiche) => identifiantPoussable(fiche) !== null;
 
 /**
  * Traduit des signaux complets en corps d'appels à `POST /profiles/update`. Pure : aucune lecture, aucune date.

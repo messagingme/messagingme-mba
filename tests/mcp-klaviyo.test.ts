@@ -4,7 +4,7 @@ import type { DepsMcp, OutilMcp } from '../src/mcp/outils';
 import { RefusOutil } from '../src/mcp/saisie';
 import type { AttestationKlaviyo, EtatKlaviyo, MagasinKlaviyo, SegmentKlaviyoEnBase } from '../src/klaviyo/klaviyo.pg';
 import { TEXTE_ATTESTATION_KLAVIYO, type DepsSynchroKlaviyo } from '../src/klaviyo/synchro';
-import { fauxKlaviyo } from './klaviyo-faux';
+import { SIGNAUX_ETEINTS, fauxKlaviyo } from './klaviyo-faux';
 
 /**
  * LES QUATRE OUTILS KLAVIYO DE CLAUDE (lot B, livraison B2), sur les vraies fonctions de la synchronisation, devant un
@@ -28,7 +28,7 @@ function monter(o: { connus?: string[]; plafond?: boolean } = {}) {
     brancher: async (_t, c) => {
       cle = c;
       etat = { etat: 'branchee', refusCleLe: null, brancheeLe: new Date('2026-12-04T10:00:00Z'), synchroLe: null, demandeeLe: null, enCoursDepuis: null,
-        majLe: new Date(), issue: null, issueLe: null, message: null, profilsLus: 0, fichesCreees: 0, tenue: false };
+        majLe: new Date(), issue: null, issueLe: null, message: null, profilsLus: 0, fichesCreees: 0, tenue: false, signaux: SIGNAUX_ETEINTS };
     },
     debrancher: async () => { const avait = etat !== null; etat = null; cle = null; return avait; },
     refuserCle: async () => undefined,

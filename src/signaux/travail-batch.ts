@@ -1,7 +1,7 @@
 import type { JournalAppels, StatutAppel } from '../agent/catalog';
 import { HttpTimeoutError } from '../meta/http';
 import { BATCH_FENETRE_EVENEMENT_MS, BatchApiError, versBatch, type ClesBatch, type ProfilBatch } from './batch';
-import { NOM_APPEL_SIGNAUX, schemaJobSignaux, type Signal, type SignalComplet } from './types';
+import { NOM_APPEL_SIGNAUX, neutraliserOutil, schemaJobSignaux, type Signal, type SignalComplet } from './types';
 import { texteDe } from '../lib/erreur';
 
 /** Le réglage d'un espace, déchiffré par le câblage. `suspendu` = l'outil a refusé les clés. */
@@ -24,17 +24,6 @@ export interface DepsTravailBatch {
   log?: (message: string) => void;
 }
 
-/**
- * Le texte recopié dans le journal des erreurs ne nomme pas l'outil : ce journal est un écran de la marque, et le
- * nom de l'outil est réservé à l'écran de réglage de son adaptateur (comme `NOM_APPEL_SIGNAUX`). Le texte vient
- * en partie de l'outil (détail d'un 4xx, raison d'un succès partiel) ou porte son adresse : on neutralise les
- * deux, quelle que soit la casse, et le reste du message passe tel quel.
- */
-function neutraliserOutil(message: string): string {
-  return message
-    .replace(/https?:\/\/\S*batch\S*/gi, 'l’adresse de l’outil')
-    .replace(/batch/gi, 'outil');
-}
 
 /**
  * Le travail de la file `signaux-batch`. Un job = un espace, de 1 à `SIGNAUX_PAR_JOB` signaux, complétés un par un
@@ -71,7 +60,7 @@ export function creerTravailSignauxBatch(deps: DepsTravailBatch): (data: unknown
       });
       await deps.journal.clore({
         tenantId, id, status: statut, ...(httpStatus !== undefined ? { httpStatus } : {}),
-        dureeMs: maintenant() - debut, erreur: neutraliserOutil(erreur).slice(0, 500),
+        dureeMs: maintenant() - debut, erreur: neutraliserOutil(erreur, 'batch').slice(0, 500),
       });
     } catch (err) {
       deps.log?.(`signaux-batch: journal impossible pour ${tenantId}: ${texteDe(err)}`);

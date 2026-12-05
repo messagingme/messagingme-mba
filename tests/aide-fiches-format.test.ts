@@ -222,6 +222,8 @@ describe('les fiches publiques', () => {
     'cibler-un-segment-klaviyo': ['parler-aux-clients', 23],
     // Calendly (2026-12-04) : les rendez-vous sur la fiche, publiée sans capture d'abord, comme Klaviyo.
     'brancher-calendly': ['parler-aux-clients', 24],
+    // Klaviyo, lot C (2026-12-04) : les événements WhatsApp sur les profils Klaviyo, publiée sans capture avec la carte.
+    'envoyer-les-evenements-whatsapp-a-klaviyo': ['parler-aux-clients', 25],
     // Le Crédit WhatsApp, à la vente le 2026-11-11 (aide à la connexion, lot 3v-2d), après la connexion du numéro.
     'payer-ses-messages-sans-carte-chez-meta': ['demarrer-console', 4],
     // Le mode op D, un numéro fourni par la fenêtre de Meta, avec sa vidéo (lot 6, 2026-11-13) : à côté du mode op A.
@@ -290,8 +292,8 @@ describe('les fiches publiques', () => {
 
   it('les pages sans capture et sans mention d’offre sont celles prévues', () => {
     expect(publiques.filter((f) => !f.publication.captures).map((f) => f.cle).sort())
-      .toEqual(['brancher-make-n8n-ou-zapier', 'ce-qu-il-faut-chez-meta', 'cibler-un-segment-klaviyo', 'creer-une-publicite', 'envoyer-un-message-rcs',
-        'envoyer-un-whatsapp-depuis-un-flow-klaviyo', 'integrer-whatsapp-a-hubspot', 'la-fenetre-de-24-heures', 'poser-une-bulle-whatsapp-sur-mon-site',
+      .toEqual(['brancher-make-n8n-ou-zapier', 'ce-qu-il-faut-chez-meta', 'cibler-un-segment-klaviyo', 'creer-une-publicite',
+        'envoyer-les-evenements-whatsapp-a-klaviyo', 'envoyer-un-message-rcs', 'envoyer-un-whatsapp-depuis-un-flow-klaviyo', 'integrer-whatsapp-a-hubspot', 'la-fenetre-de-24-heures', 'poser-une-bulle-whatsapp-sur-mon-site',
         'publier-sur-ma-chaine-whatsapp']);
     // Connecter son numéro et garder son application se font depuis Claude Code (Free) ou l'Accueil, ouvert à la
     // Free (`ECRANS_FREE`, `MODULES_OUVERTS_AU_FREE`) : aucune offre à dire.

@@ -1,15 +1,16 @@
 import { SOURCE_STOP_WHATSAPP } from '../crm/consentement';
 import {
-  SOURCE_STOP_RCS, identifiantPoussable, type AnalyseDuSignal, type CanalSignal, type ContactDuSignal, type Signal, type SignalComplet,
+  SOURCE_STOP_RCS, type AnalyseDuSignal, type CanalSignal, type ContactDuSignal, type Signal, type SignalComplet,
 } from './types';
 
 /**
  * Relire ce que le signal ne transporte pas, au moment de pousser et jamais sur le chemin chaud : la fiche et son
- * consentement courant, l'origine et l'envoi d'un message, le lien cliqué, l'analyse. Aucun outil n'est nommé ici.
+ * consentement courant, l'origine et l'envoi d'un message, le lien cliqué, l'analyse. Le code n'y dépend d'aucun outil.
  *
- * Une seule règle d'identité y est lue en dur, celle de l'adaptateur actuel (`identifiantPoussable` : une fiche
- * ne se pousse que sous son `externalId`). Un adaptateur qui désignerait un profil autrement devra passer son
- * critère en paramètre, sinon il recevrait des signaux amputés pour les fiches sans `externalId`, en silence.
+ * 🔴 LA RÈGLE D'IDENTITÉ EST CELLE DE L'ADAPTATEUR, et il la passe (`Poussable`, paramètre requis) : Batch pousse une fiche
+ * sous son `externalId` (`identifiantPoussable`), Klaviyo vers son profil connu, les webhooks sortants toujours (ils
+ * désignent la fiche par notre identifiant). Lue ici en dur, elle amputerait en silence les signaux d'un adaptateur qui
+ * désigne autrement (spec Klaviyo, lot C).
  *
  * `null` = plus rien à pousser (fiche supprimée, conversation ou analyse disparue) : ce n'est pas un échec.
  */
@@ -52,20 +53,21 @@ async function ficheDu(l: LecturesSignal, tenantId: string, s: Signal): Promise<
 /** Ce qu'un accusé porte quand son message n'a pas été relu : ni origine, ni envoi. */
 const SANS_CONTEXTE = { origine: null, sendId: null } as const;
 
-/**
- * `contexteComplet` : relire le contexte d'un message et le lien d'un clic même pour une fiche sans identifiant
- * externe. Les webhooks sortants le demandent : ils désignent une fiche par son identifiant à nous, pas par celui
- * d'un outil, donc la règle de Batch (`identifiantPoussable`) n'a pas à les amputer.
- */
+/** La règle d'identité d'un adaptateur : cette fiche sera-t-elle poussée ? (synchrone, ou une lecture). */
+export type Poussable = (fiche: FicheDuSignal) => boolean | Promise<boolean>;
+
+/** La règle des webhooks sortants : ils désignent une fiche par notre identifiant, donc toutes se poussent. */
+export const TOUTES_POUSSABLES: Poussable = () => true;
+
 export async function completerSignal(
-  l: LecturesSignal, tenantId: string, s: Signal, opts: { contexteComplet?: boolean } = {},
+  l: LecturesSignal, tenantId: string, s: Signal, poussableSelon: Poussable,
 ): Promise<SignalComplet | null> {
   const fiche = await ficheDu(l, tenantId, s);
   if (fiche === null) return null;
-  // Une fiche sans identifiant externe sera seulement comptée : on ne relit pas pour elle le contexte d'un message
-  // (un accusé de campagne en produit des milliers) ni le lien d'un clic. L'analyse se relit quand même : son
-  // absence veut dire « plus rien à pousser ». Règle d'identité lue en dur, cf. l'en-tête du fichier.
-  const poussable = opts.contexteComplet === true || identifiantPoussable(fiche) !== null;
+  // Une fiche que l'adaptateur ne poussera pas sera seulement comptée : on ne relit pas pour elle le contexte d'un message
+  // (un accusé de campagne en produit des milliers) ni le lien d'un clic. L'analyse se relit quand même : son absence
+  // veut dire « plus rien à pousser ».
+  const poussable = await poussableSelon(fiche);
   const base = {
     id: s.id,
     le: s.le,

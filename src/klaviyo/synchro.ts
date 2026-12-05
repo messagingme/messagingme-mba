@@ -13,9 +13,10 @@ import { messageDe } from '../lib/erreur';
 import { SEGMENTS_KLAVIYO_MAX } from './bornes';
 import { listerSegments, pageProfils, testerCle, type ProfilKlaviyo, type RefusKlaviyo } from './client';
 import {
-  BAIL_KLAVIYO_SECONDES, type AttestationKlaviyo, type EtatKlaviyo, type IssueSynchroKlaviyo, type MagasinKlaviyo,
-  type OrigineAttestationKlaviyo, type PageKlaviyoAEcrire, type SegmentKlaviyoEnBase,
+  BAIL_KLAVIYO_SECONDES, type AttestationKlaviyo, type EtatKlaviyo, type EtatSignauxKlaviyo, type IssueSynchroKlaviyo,
+  type MagasinKlaviyo, type OrigineAttestationKlaviyo, type PageKlaviyoAEcrire, type SegmentKlaviyoEnBase,
 } from './klaviyo.pg';
+import type { CauseRefusSignauxKlaviyo } from '../signaux/integration-klaviyo.pg';
 
 /**
  * LA SYNCHRONISATION DES SEGMENTS KLAVIYO (lot B, plan `docs/superpowers/plans/2026-12-04-klaviyo-lot-b-segments.md`,
@@ -171,7 +172,42 @@ export interface IntegrationKlaviyoVue {
   };
   segments: SegmentKlaviyoVue[];
   segmentsMax: number;
+  /**
+   * La remontée des signaux WhatsApp vers Klaviyo (lot C) ; `null` sans branchement. Son ANNONCE : une API plus ancienne ne
+   * la porte pas, et la console ne montre la section que si elle est là.
+   */
+  signaux: SignauxKlaviyoVue | null;
 }
+
+export interface SignauxKlaviyoVue {
+  actifs: boolean;
+  resume: boolean;
+  /** La suspension (clé refusée, droit d'écrire des événements manquant), et le geste qui la lève. */
+  refus: { cause: CauseRefusSignauxKlaviyo; message: string; le: string } | null;
+  envoyes: number;
+  envoyesLe: string | null;
+  /** Les signaux d'une fiche sans profil Klaviyo connu, jamais poussés. */
+  sansProfil: number;
+  sansProfilLe: string | null;
+}
+
+/** La remontée suspendue sur un 401 : la clé ne vaut plus rien, la synchronisation des segments le dira aussi. */
+export const SIGNAUX_CLE_REFUSEE = 'Klaviyo a refusé la clé : les événements WhatsApp ne partent plus. Collez une nouvelle clé privée dans '
+  + 'Tools > Intégrations > Klaviyo.';
+/** Sur un 403 : la clé lit les segments, mais n'a pas le droit d'écrire des événements. */
+export const SIGNAUX_DROITS_MANQUANTS = 'La clé Klaviyo n’a pas le droit d’écrire des événements : les événements WhatsApp ne partent plus. '
+  + 'Créez une clé avec Events en accès complet (Full Access), en plus de Segments et Profiles en lecture, puis collez-la ici.';
+const MESSAGES_SIGNAUX: Readonly<Record<CauseRefusSignauxKlaviyo, string>> = { cle: SIGNAUX_CLE_REFUSEE, droits: SIGNAUX_DROITS_MANQUANTS };
+
+const vueSignaux = (s: EtatSignauxKlaviyo): SignauxKlaviyoVue => ({
+  actifs: s.actifs,
+  resume: s.resume,
+  refus: s.refus === null ? null : { cause: s.refus, message: MESSAGES_SIGNAUX[s.refus], le: (s.refusLe ?? new Date(0)).toISOString() },
+  envoyes: s.envoyes,
+  envoyesLe: s.envoyesLe?.toISOString() ?? null,
+  sansProfil: s.sansProfil,
+  sansProfilLe: s.sansProfilLe?.toISOString() ?? null,
+});
 
 const vueSegment = (s: SegmentKlaviyoEnBase): SegmentKlaviyoVue => ({ ...s, luLe: s.luLe?.toISOString() ?? null });
 
@@ -191,6 +227,7 @@ export function vueKlaviyo(
     synchro: { synchroLe: e?.synchroLe?.toISOString() ?? null, enCours, refus, profilsLus: e?.profilsLus ?? 0, fichesCreees: e?.fichesCreees ?? 0 },
     segments: e === null ? [] : segments.map(vueSegment),
     segmentsMax: SEGMENTS_KLAVIYO_MAX,
+    signaux: e === null ? null : vueSignaux(e.signaux),
   };
 }
 

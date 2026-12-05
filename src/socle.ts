@@ -8,6 +8,8 @@ import { PgCampaignRepo, PgRecipientStore } from './campaign/store.pg';
 import { PgIntegrationBatchStore } from './signaux/integration-batch.pg';
 import { creerEmetteur, annoncerAussiAuxSignaux, DUREE_CACHE_ESPACES_ACTIFS_MS } from './signaux/emetteur';
 import { FILE_SIGNAUX_BATCH } from './signaux/batch';
+import { PgSignauxKlaviyoStore } from './signaux/integration-klaviyo.pg';
+import { FILE_SIGNAUX_KLAVIYO } from './signaux/klaviyo';
 import { PgAdressesEvenementsStore, PgEnvoisEvenementsStore } from './evenements/store.pg';
 import { FILE_EVENEMENTS_DISTRIBUTION } from './evenements/distribution';
 import { TYPE_DU_SIGNAL } from './evenements/types';
@@ -184,6 +186,12 @@ export function construireSocle({ pool, queue, config }: DepsSocle) {
   const integrationBatch = new PgIntegrationBatchStore(pool);
   const espacesBatch = cacheCourt<ReadonlySet<string>>(DUREE_CACHE_ESPACES_ACTIFS_MS);
   /**
+   * Klaviyo (lot C) : le second adaptateur, sur la ligne du branchement Klaviyo du lot B. Même cache court ; l'API l'invalide
+   * à chaque geste de la carte (interrupteur, clé, débranchement), d'où `espacesKlaviyo` rendu.
+   */
+  const signauxKlaviyo = new PgSignauxKlaviyoStore(pool);
+  const espacesKlaviyo = cacheCourt<ReadonlySet<string>>(DUREE_CACHE_ESPACES_ACTIFS_MS);
+  /**
    * Les webhooks sortants (lot 12) : une destination de plus, qui ne reçoit que les signaux qu'une adresse ACTIVE de
    * l'espace a cochés (les accusés d'une campagne, décochés par défaut, n'entrent pas dans sa file). Même cache court ;
    * l'API l'invalide à chaque écriture d'une adresse (d'où `espacesEvenements` rendu).
@@ -197,6 +205,7 @@ export function construireSocle({ pool, queue, config }: DepsSocle) {
   const emetteur = creerEmetteur({
     destinations: [
       { file: FILE_SIGNAUX_BATCH, espacesActifs: () => espacesBatch.lire('actifs', () => integrationBatch.espacesActifs()) },
+      { file: FILE_SIGNAUX_KLAVIYO, espacesActifs: () => espacesKlaviyo.lire('actifs', () => signauxKlaviyo.espacesActifs()) },
       {
         file: FILE_EVENEMENTS_DISTRIBUTION,
         espacesActifs: async () => new Set((await typesEcoutes()).keys()),
@@ -815,7 +824,7 @@ export function construireSocle({ pool, queue, config }: DepsSocle) {
     : null;
 
   return {
-    clesGateway, provisionCle, accesCreditIa, dryRun, transport, repo, recipientStore, integrationBatch, espacesBatch, emetteur, contactStore, fieldStore,
+    clesGateway, provisionCle, accesCreditIa, dryRun, transport, repo, recipientStore, integrationBatch, espacesBatch, signauxKlaviyo, espacesKlaviyo, emetteur, contactStore, fieldStore,
     adressesEvenements, envoisEvenements, espacesEvenements,
     inboxStore, settingsStore, flowStore, idempotencyStore, auditStore, erreursLivraison, echecsMessages,
     poolAttentesStore, httpLatencesStore, mesuresTachesStore, mesuresFilesStore, santeStore, memoireWorkersStore, seuilsStore, nodeEventStore, trackedLinkStore, webhookStore, verrousCourts, compteurDebit, phoneStatusStore, opsStore, heartbeatStore,

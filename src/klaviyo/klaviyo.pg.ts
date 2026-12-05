@@ -2,6 +2,7 @@ import type { Pool, PoolClient } from 'pg';
 import { enTransaction } from '../db/transaction';
 import { ficheActive, type PgContactStore } from '../crm/contact-store.pg';
 import { synchroVivante } from '../shopify/etiquettes-garde';
+import type { CauseRefusSignauxKlaviyo } from '../signaux/integration-klaviyo.pg';
 import { MESSAGE_SYNCHRO_KLAVIYO_MAX, NOM_SEGMENT_KLAVIYO_MAX, SEGMENTS_KLAVIYO_MAX } from './bornes';
 import type { SegmentKlaviyo } from './client';
 
@@ -58,6 +59,22 @@ export interface EtatKlaviyo {
   fichesCreees: number;
   /** Un job tient la synchronisation : son bail court encore. */
   tenue: boolean;
+  /** La remontée des signaux WhatsApp vers Klaviyo (lot C, migration 0344), sur la même ligne. */
+  signaux: EtatSignauxKlaviyo;
+}
+
+/** Le réglage et les comptes de la remontée (`src/signaux/integration-klaviyo.pg.ts` les écrit). */
+export interface EtatSignauxKlaviyo {
+  actifs: boolean;
+  resume: boolean;
+  /** La suspension : Klaviyo a refusé la clé (401) ou son droit d'écrire des événements (403). */
+  refus: CauseRefusSignauxKlaviyo | null;
+  refusLe: Date | null;
+  envoyes: number;
+  envoyesLe: Date | null;
+  /** Les signaux d'une fiche sans profil Klaviyo connu, jamais poussés. */
+  sansProfil: number;
+  sansProfilLe: Date | null;
 }
 
 /** L'attestation EN VIGUEUR se lit dans la DERNIÈRE ligne de l'historique : cochée, elle vaut. */
@@ -146,6 +163,9 @@ interface LigneEtat {
   etat: 'branchee' | 'cle_refusee'; refus_cle_le: Date | null; branchee_le: Date; synchro_le: Date | null; demandee_le: Date | null;
   en_cours_depuis: Date | null; maj_le: Date; issue: IssueSynchroKlaviyo | null; issue_le: Date | null; message: string | null;
   profils_lus: number; fiches_creees: number; tenue: boolean;
+  signaux: boolean; signaux_resume: boolean; signaux_refus: CauseRefusSignauxKlaviyo | null; signaux_refus_le: Date | null;
+  /** `bigint` : node-pg le rend en texte, d'où le `::text` explicite et le `Number` de la lecture. */
+  signaux_envoyes: string; signaux_envoyes_le: Date | null; signaux_sans_profil: string; signaux_sans_profil_le: Date | null;
 }
 
 export class PgKlaviyoStore implements MagasinKlaviyo {
@@ -158,7 +178,9 @@ export class PgKlaviyoStore implements MagasinKlaviyo {
   async etat(tenantId: string): Promise<EtatKlaviyo | null> {
     const res = await this.pool.query<LigneEtat>(
       `select e.etat, e.refus_cle_le, e.branchee_le, e.synchro_le, e.demandee_le, e.en_cours_depuis, e.maj_le, e.issue, e.issue_le,
-              e.message, e.profils_lus, e.fiches_creees, (e.bail_jusqua is not null and e.bail_jusqua > now()) as tenue
+              e.message, e.profils_lus, e.fiches_creees, (e.bail_jusqua is not null and e.bail_jusqua > now()) as tenue,
+              e.signaux, e.signaux_resume, e.signaux_refus, e.signaux_refus_le, e.signaux_envoyes::text as signaux_envoyes,
+              e.signaux_envoyes_le, e.signaux_sans_profil::text as signaux_sans_profil, e.signaux_sans_profil_le
          from integration_klaviyo e where e.tenant_id = $1`,
       [tenantId],
     );
@@ -167,6 +189,11 @@ export class PgKlaviyoStore implements MagasinKlaviyo {
       etat: r.etat, refusCleLe: r.refus_cle_le, brancheeLe: r.branchee_le, synchroLe: r.synchro_le, demandeeLe: r.demandee_le,
       enCoursDepuis: r.en_cours_depuis, majLe: r.maj_le, issue: r.issue, issueLe: r.issue_le, message: r.message,
       profilsLus: r.profils_lus, fichesCreees: r.fiches_creees, tenue: r.tenue,
+      signaux: {
+        actifs: r.signaux, resume: r.signaux_resume, refus: r.signaux_refus, refusLe: r.signaux_refus_le,
+        envoyes: Number(r.signaux_envoyes), envoyesLe: r.signaux_envoyes_le,
+        sansProfil: Number(r.signaux_sans_profil), sansProfilLe: r.signaux_sans_profil_le,
+      },
     } : null;
   }
 
@@ -178,13 +205,14 @@ export class PgKlaviyoStore implements MagasinKlaviyo {
 
   /**
    * Branche l'espace, ou remplace sa clé : elle arrive CHIFFRÉE et déjà acceptée par Klaviyo (la route l'a essayée). Une clé
-   * neuve lève le refus de l'ancienne ; les segments lus restent, la synchronisation suivante relit la liste.
+   * neuve lève le refus de l'ancienne, celui de la synchronisation comme celui de la remontée des signaux (lot C) ; les
+   * segments lus restent, la synchronisation suivante relit la liste ; l'interrupteur de la remontée garde sa position.
    */
   async brancher(tenantId: string, cleChiffree: string): Promise<void> {
     await this.pool.query(
       `insert into integration_klaviyo (tenant_id, cle_chiffree) values ($1, $2)
        on conflict (tenant_id) do update set cle_chiffree = excluded.cle_chiffree, etat = 'branchee', refus_cle_le = null,
-         branchee_le = now(), maj_le = now()`,
+         signaux_refus = null, signaux_refus_le = null, branchee_le = now(), maj_le = now()`,
       [tenantId, cleChiffree],
     );
   }

@@ -1,15 +1,16 @@
 ---
 description: Your Klaviyo segments become WhatsApp audiences: a private read key, the segments to follow, then the Klaviyo section of your filters.
 slug: target-a-klaviyo-segment
-traduit_de: ecccd4
+traduit_de: 875be5
 ---
 # Target a Klaviyo segment
 
 Your Klaviyo segments become WhatsApp audiences: their profiles join your contacts, and you target them in your
-campaigns. Nothing is written in Klaviyo.
+campaigns. Reading the segments writes nothing in Klaviyo.
 
 **1. Create the private key in Klaviyo.** In Klaviyo, open Settings, then API keys, and click "Create Private API Key".
-Give read access (Read Access) to Segments and Profiles, then copy the key: it starts with pk_.
+Give read access (Read Access) to Segments and Profiles, and Events full access (Full Access) to also send WhatsApp
+events, then copy the key: it starts with pk_.
 
 **2. Connect Klaviyo.** In Tools > Integrations, expand Klaviyo, paste the key, tick the attestation, then "Connect
 Klaviyo". You confirm that the profiles of the segments you will follow agreed to receive your WhatsApp messages. The

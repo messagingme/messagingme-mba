@@ -391,7 +391,7 @@ async function main(): Promise<void> {
    * Tout ce qui suit ne vit que dans l'API.
    */
   const {
-    transport, repo, recipientStore, integrationBatch, espacesBatch, emetteur, contactStore, fieldStore, inboxStore,
+    transport, repo, recipientStore, integrationBatch, espacesBatch, signauxKlaviyo, espacesKlaviyo, emetteur, contactStore, fieldStore, inboxStore,
     adressesEvenements, envoisEvenements, espacesEvenements,
     settingsStore, flowStore, idempotencyStore, auditStore, erreursLivraison, echecsMessages, poolAttentesStore,
     httpLatencesStore, mesuresTachesStore, mesuresFilesStore, santeStore, memoireWorkersStore, seuilsStore, nodeEventStore, trackedLinkStore, webhookStore, verrousCourts, compteurDebit, phoneStatusStore, opsStore, heartbeatStore, workflowStore,
@@ -3941,7 +3941,12 @@ async function main(): Promise<void> {
     },
     // Tools > Intégrations > Klaviyo (lot B) : la clé essayée puis chiffrée, l'attestation, les segments suivis. Le MÊME
     // câblage que le worker (`cablerSynchroKlaviyo`), qui lit Klaviyo ; les magasins ENTIERS, leurs méthodes lisent `this`.
-    klaviyo: { synchro: depsKlaviyo, audit: auditSink },
+    // La remontée des signaux (lot C) : le réglage sur la même ligne, et le cache de l'émetteur de CE processus à invalider.
+    klaviyo: {
+      synchro: depsKlaviyo,
+      audit: auditSink,
+      signaux: { regler: (t, r) => signauxKlaviyo.regler(t, r), invalider: () => espacesKlaviyo.invalider('actifs') },
+    },
     // Tools > Intégrations > Salesforce, monté seulement quand la clé d'app est posée (sinon 404, et la
     // carte de la console ne s'affiche pas).
     // 🔴 Le secret de chaque org est tiré par la connexion, chiffré dans le store et posé dans l'org : aucune

@@ -15,6 +15,7 @@ function sansCommentaires(source: string): string {
 }
 const api = sansCommentaires(readFileSync(new URL('../src/index.ts', import.meta.url), 'utf8'));
 const messageRcs = sansCommentaires(readFileSync(new URL('../src/rcs/message-entrant.ts', import.meta.url), 'utf8'));
+const socle = sansCommentaires(readFileSync(new URL('../src/socle.ts', import.meta.url), 'utf8'));
 
 describe('le câblage des signaux dans l’API', () => {
   it('🔴 le rapport de livraison RCS remonte ses accusés', () => {
@@ -35,6 +36,11 @@ describe('le câblage des signaux dans l’API', () => {
 
   it('🔴 le réglage invalide le cache de l’émetteur de l’API (enregistrer ET débrancher)', () => {
     expect(api.match(/espacesBatch\.invalider\('actifs'\)/g)?.length ?? 0).toBeGreaterThanOrEqual(2);
+  });
+
+  it('🔴 Klaviyo (lot C) : la carte invalide le cache de SA destination, celui que le socle a rendu', () => {
+    expect(api).toMatch(/signaux: \{ regler: \(t, r\) => signauxKlaviyo\.regler\(t, r\), invalider: \(\) => espacesKlaviyo\.invalider\('actifs'\) \}/);
+    expect(socle).toMatch(/\{ file: FILE_SIGNAUX_KLAVIYO, espacesActifs: \(\) => espacesKlaviyo\.lire\('actifs', \(\) => signauxKlaviyo\.espacesActifs\(\)\) \}/);
   });
 });
 
@@ -77,5 +83,17 @@ describe('le câblage des signaux dans le worker', () => {
 
   it('la file des signaux est consommée', () => {
     expect(worker).toMatch(/queue\.work\(FILE_SIGNAUX_BATCH, creerTravailSignauxBatch\(/);
+    expect(worker).toMatch(/queue\.work\(FILE_SIGNAUX_KLAVIYO, creerTravailSignauxKlaviyo\(/);
+  });
+
+  it('🔴 chaque adaptateur passe SA règle d’identité au complément (lot C) : Batch la sienne, les webhooks « toutes », Klaviyo la sienne', () => {
+    expect(worker).toMatch(/completer: \(t, s\) => completerSignal\(signauxStore, t, s, POUSSABLE_BATCH\)/);
+    expect(worker).toMatch(/completer: \(t, s\) => completerSignal\(signauxStore, t, s, TOUTES_POUSSABLES\)/);
+    // Celle de Klaviyo est construite par son travail (le profil connu de la fiche), et le câblage la transmet telle quelle.
+    expect(worker).toMatch(/completer: \(t, s, poussable\) => completerSignal\(signauxStore, t, s, poussable\)/);
+  });
+
+  it('🔴 Klaviyo : une suspension invalide le cache du worker tout de suite', () => {
+    expect(worker).toMatch(/await signauxKlaviyo\.suspendre\(t, cause, cleChiffree\);\s*espacesKlaviyo\.invalider\('actifs'\);/);
   });
 });

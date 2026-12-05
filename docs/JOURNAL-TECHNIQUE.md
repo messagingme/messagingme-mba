@@ -40,6 +40,73 @@ câblage `depsMba` de `src/index.ts` ; le numéro se résout côté serveur, auc
 - Reste : le déploiement (`migration=aucune`), la publication du plugin 0.3.108, puis l'essai réel 341 sur l'agent de
   Meta de la SANDBOX ; la livraison 7.2 (messages interactifs, sites, documents).
 
+## 2026-12-04 : Klaviyo, lot C, livraison C1-console : la section « Événements WhatsApp » et la fiche publique
+
+La console de la remontée des signaux vers Klaviyo (même plan), poussée avec le serveur : la section ne s'affiche que sur
+l'annonce de l'API (`signaux` dans la vue de la carte), que seule l'API de C1 envoie.
+
+- **La section « Événements WhatsApp dans Klaviyo »** de la carte (`web/components/IntegrationKlaviyo.tsx`) :
+  l'interrupteur, l'option du résumé (grisée tant que l'envoi est éteint), les comptes (événements envoyés et date du
+  dernier, signaux sans profil et comment les inclure). Une remontée suspendue dit sa cause (clé refusée, ou sans le droit
+  Events) et offre le champ d'une nouvelle clé : jusqu'ici, ce champ n'apparaissait que si la synchronisation des segments
+  avait elle-même refusé la clé, et un refus des seuls événements n'aurait laissé que « Débrancher ». Les cases montrent
+  l'état du serveur : elles ne basculent qu'à sa réponse.
+- La consigne de la clé ajoute le droit Events en accès complet ; la fiche « Cibler un segment Klaviyo » et `features.md`
+  ne promettent plus que « rien ne s'écrit chez Klaviyo » (la lecture des segments n'écrit rien).
+- **La fiche publique « Envoyer les événements WhatsApp à Klaviyo »** (rang 24, sans capture, offre Pro), en anglais aussi
+  (`/en/help/send-whatsapp-events-to-klaviyo/`), et sa section de `features.md` ; les pages de l'aide régénérées, le compte
+  des pages du centre passe à 51.
+- Vérifié : typage et lint de la console, son test du lecteur, l'e2e de la section (7 cas) et ceux de la carte et des
+  intégrations sur la console construite ; les tests de la vitrine et de l'aide ; deux mutations (le lecteur de l'annonce,
+  le résumé qui n'envoie pas le clic), chacune vue rouge, la console reconstruite sur le code restauré. Relecture indépendante : aucun rouge. Corrigés
+  avant le push : « Remplacer la clé » sans attendre un refus (une clé branchée sans le droit Events n'avait d'autre
+  issue qu'un premier refus ou le débranchement), le renvoi au formulaire quand il est en tête de carte, les comptes au
+  singulier, un message par geste, la confirmation du débranchement, le droit Events dans la description de
+  `connect_klaviyo` et à l'étape 1 des segments ; deux jaunes au `todo.md`.
+
+## 2026-12-04 : Klaviyo, lot C, livraisons C0 et C1 : les signaux WhatsApp remontent en événements Klaviyo (le serveur)
+
+Le lot C de l'intégration Klaviyo (plan `docs/superpowers/plans/2026-12-04-klaviyo-lot-c-signaux.md`, décision de Julien
+« A, puis B, puis C »), enchaîné sur le lot B. C1 est le serveur ; la carte (C1-console) suit. Inerte tant que personne ne
+coche l'interrupteur de la carte.
+
+- **Le second adaptateur du dictionnaire des signaux**, à côté de Batch : un événement Klaviyo par signal
+  (`POST /api/events`), sur le profil Klaviyo CONNU de la fiche (`klaviyo_profils`, relié par les segments suivis du
+  lot B), désigné par son seul `id` : jamais un profil créé (Klaviyo facture au profil actif). `unique_id` =
+  `em_event_id`, `backfill` au-delà de 24 heures (enregistré sans déclencher de flow). File `signaux-klaviyo`.
+- **Décision prise en écrivant le plan : les événements seuls.** La spec prévoyait l'état de la fiche en propriétés du
+  profil ; la documentation de Klaviyo, lue le jour même, ne dit pas si des propriétés écrites remplacent celles du
+  marchand ou les complètent, et remplacer les effacerait. Elles attendent une mesure sur un compte (`todo.md`).
+- **La règle d'identité devient celle de chaque adaptateur**, comme la spec l'annonçait : `completerSignal` exige la sienne
+  (Batch son `externalId`, les webhooks sortants toutes les fiches, Klaviyo le profil connu). **Les champs d'un
+  événement sortent de `batch.ts`** vers `src/signaux/champs.ts`, communs aux deux outils ; un test tient les propriétés
+  Klaviyo égales aux attributs Batch, la documentation publique promettant les mêmes.
+- **La relecture indépendante n'a trouvé aucun rouge dans le code, et un rouge dans l'ORDRE.** Le plan disait « pas de
+  C0 » en n'ayant posé qu'un sens de la question (l'ancien code survit à 0344). L'autre sens : le code de C1 ne survit
+  pas sans elle, car la carte du lot B (`PgKlaviyoStore.etat`, `brancher`) et l'émetteur des signaux, sur le chemin chaud,
+  nomment ses colonnes. Une session voisine qui aurait déployé un commit postérieur en `migration=aucune` aurait cassé le
+  lot B en ligne. D'où C0 (`69a7d0f76`), la migration seule, appliquée par le run groupé 47430905272 avant que C1
+  n'arrive sur `main`. Ses jaunes corrigés avant le push : l'offre (un espace retombé en Free ne pousse plus, sans carte
+  pour l'éteindre), le pouls de la synchronisation des segments (`maj_le`) laissé intact par l'interrupteur, une
+  contrainte qui pose la cause et la date d'un refus ensemble, des textes faux ; le reste au `todo.md`.
+- La description de `connect_klaviyo` (« Nothing is ever written in Klaviyo ») dit désormais que la lecture des segments
+  n'écrit rien et que les événements partent seulement si le marchand les allume. Route `PUT
+  .../integrations/klaviyo/signaux` (admin), sans outil de Claude exprès, comme Batch (décision écrite dans la table de
+  parité des adresses).
+- Vérifié : typage, lint, la suite racine entière, l'auto-attaque (2 576 sondes, aucune trouvaille), l'intégration Klaviyo
+  sur le banc PGlite (toutes les migrations, le vrai `pg`), treize mutations chacune vue rouge puis restaurée à l'empreinte
+  près.
+
+### 0344_klaviyo_signaux (C0)
+
+Des colonnes sur `integration_klaviyo` (l'interrupteur et le résumé éteints par défaut, la suspension et sa date, posées
+ensemble par une contrainte, les comptes), à défaut constant : aucune réécriture de la table, et l'ancien code ne les lit
+pas. Poussée seule (`69a7d0f76`, CI verte job par job), appliquée en `migration=avant` par le run groupé 47430905272
+(B2, le serveur Calendly, le lot 0 du CSM et C0, sur le commit de C0 ; il a remplacé en file le run de Calendly, avec
+l'accord des deux sessions voisines). Relue en base point par point le même soir (en lecture seule, depuis la machine) : les
+huit colonnes avec leurs types, nullabilités et défauts, les quatre contraintes sous leur nom, validées ; aucune ligne,
+aucun espace n'ayant encore branché Klaviyo en production.
+
 ## 2026-12-04 : Klaviyo : l'entrée Scénario > Automation > Klaviyo seulement Klaviyo branché ; B2 en production
 
 Demande de Julien, le soir même : « tant que Klaviyo n'est pas enclenché dans Tools, il ne faut pas faire apparaître

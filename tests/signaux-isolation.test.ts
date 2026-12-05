@@ -40,4 +40,14 @@ describe('isolation des lectures des signaux', () => {
     expect(sansFiltre).toHaveLength(1);
     expect(sansFiltre[0]).toMatch(/select tenant_id from integration_batch where refus_cles_le is null/);
   });
+
+  it('🔴 PgSignauxKlaviyoStore (lot C) : une seule lecture sans filtre d’espace, celle des espaces actifs', () => {
+    const rs = requetes('src/signaux/integration-klaviyo.pg.ts');
+    // Six requêtes : reglage, regler, suspendre, noter, profilDeLaFiche, espacesActifs. Moins, c'est qu'une requête échappe
+    // au balayage.
+    expect(rs.length).toBe(6);
+    const sansFiltre = rs.filter((r) => /\bwhere\b/i.test(r) && !/tenant_id = \$1/.test(r));
+    expect(sansFiltre).toHaveLength(1);
+    expect(sansFiltre[0]).toMatch(/select tenant_id from integration_klaviyo where signaux and signaux_refus is null and offre_de_l_espace\(tenant_id\) <> 'base'/);
+  });
 });

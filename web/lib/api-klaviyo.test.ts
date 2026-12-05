@@ -42,4 +42,31 @@ describe('la vue Klaviyo lue par la console', () => {
     expect(integrationKlaviyoDe({ branchee: true, etat: 'autre' }).etat).toBeNull();
     expect(integrationKlaviyoDe({ branchee: false, etat: 'branchee' })).toMatchObject({ branchee: false, etat: null });
   });
+
+  describe('l’annonce de la remontée des signaux (lot C)', () => {
+    it('🔴 absente (une API plus ancienne), illisible ou sans branchement : `null`, et la section reste cachée', () => {
+      expect(integrationKlaviyoDe({ branchee: true, etat: 'branchee' }).signaux).toBeNull();
+      for (const signaux of [null, 'oui', [], {}, { actifs: 'true', resume: false }, { actifs: true }, { actifs: 1, resume: 0 }]) {
+        expect(integrationKlaviyoDe({ branchee: true, etat: 'branchee', signaux }).signaux, JSON.stringify(signaux)).toBeNull();
+      }
+      expect(integrationKlaviyoDe({ branchee: false, signaux: { actifs: true, resume: true } }).signaux).toBeNull();
+    });
+
+    it('annoncée : lue champ par champ ; une cause de refus inconnue n’est pas un refus ; un compte négatif ramené à zéro', () => {
+      const v = integrationKlaviyoDe({
+        branchee: true, etat: 'branchee',
+        signaux: {
+          actifs: true, resume: false, refus: { cause: 'droits', message: 'm', le: '2026-12-04T11:00:00.000Z' },
+          envoyes: 12, envoyesLe: '2026-12-04T12:00:00.000Z', sansProfil: -3, sansProfilLe: null,
+        },
+      });
+      expect(v.signaux).toEqual({
+        actifs: true, resume: false, refus: { cause: 'droits', le: '2026-12-04T11:00:00.000Z' },
+        envoyes: 12, envoyesLe: '2026-12-04T12:00:00.000Z', sansProfil: 0, sansProfilLe: null,
+      });
+      expect(integrationKlaviyoDe({
+        branchee: true, etat: 'branchee', signaux: { actifs: false, resume: false, refus: { cause: 'autre' } },
+      }).signaux?.refus).toBeNull();
+    });
+  });
 });

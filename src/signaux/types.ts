@@ -100,6 +100,17 @@ export type ChampEvenement<N extends NomEvenement> = (typeof CHAMPS_EVENEMENT)[N
 export const NOM_APPEL_SIGNAUX = 'Outil branché (Tools > Intégrations) : mise à jour des profils';
 
 /**
+ * Le texte recopié dans le journal des erreurs ne nomme pas l'outil, pour la même raison que `NOM_APPEL_SIGNAUX`. Le texte
+ * vient en partie de l'outil (détail d'un 4xx, raison d'un succès partiel) ou porte son adresse : on neutralise les deux,
+ * quelle que soit la casse, et le reste du message passe tel quel. `outil` : son nom en lettres simples (`batch`, `klaviyo`).
+ */
+export function neutraliserOutil(message: string, outil: string): string {
+  return message
+    .replace(new RegExp(`https?://\\S*${outil}\\S*`, 'gi'), 'l’adresse de l’outil')
+    .replace(new RegExp(outil, 'gi'), 'outil');
+}
+
+/**
  * Au plus autant de signaux par job : une action en masse (désabonnement de milliers de fiches) s'enfile en
  * quelques jobs, et non en un enfilement par fiche.
  */

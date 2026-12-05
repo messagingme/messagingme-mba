@@ -5,7 +5,7 @@ import { request } from './http';
 /**
  * TOOLS > INTÉGRATIONS > KLAVIYO, LES SEGMENTS (lot B, livraison B1-console ; les routes : `src/http/klaviyo.ts`) : l'état
  * du branchement, la clé privée collée avec l'attestation, les segments suivis, « Synchroniser maintenant », le
- * débranchement.
+ * débranchement ; et, au lot C, la remontée des signaux WhatsApp (`signaux` dans la vue, `reglerSignauxKlaviyo`).
  *
  * ⚠️ Importé EN DIRECT (`@/lib/api-klaviyo`), jamais ajouté au barrel `lib/api.ts`, comme `api-shopify`.
  * ⚠️ UNE RÉPONSE INATTENDUE (un proxy qui rend `{}`, une API plus ancienne que l'écran) se lit « non branché », jamais
@@ -60,6 +60,25 @@ export interface IntegrationKlaviyoVue {
   };
   segments: SegmentKlaviyoVue[];
   segmentsMax: number;
+  /**
+   * La remontée des signaux WhatsApp vers Klaviyo (lot C). `null` : non branché, ou une API plus ancienne que l'écran, qui
+   * ne l'annonce pas : la section ne s'affiche alors pas, et son geste n'est jamais appelé.
+   */
+  signaux: SignauxKlaviyoVue | null;
+}
+
+export interface SignauxKlaviyoVue {
+  /** L'interrupteur « Envoyer les événements WhatsApp à Klaviyo ». */
+  actifs: boolean;
+  /** Joindre le résumé des conversations analysées (des propos des clients). */
+  resume: boolean;
+  /** La remontée suspendue : `cle` (Klaviyo a refusé la clé), `droits` (la clé n'a pas le droit Events). */
+  refus: { cause: 'cle' | 'droits'; le: string } | null;
+  envoyes: number;
+  envoyesLe: string | null;
+  /** Les signaux d'un contact sans profil Klaviyo connu (dans aucun segment suivi), jamais envoyés. */
+  sansProfil: number;
+  sansProfilLe: string | null;
 }
 
 const objet = (v: unknown): Record<string, unknown> => (v !== null && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, unknown> : {});
@@ -74,6 +93,23 @@ function segmentDe(v: unknown): SegmentKlaviyoVue | null {
   return {
     segmentId, nom, suivi: s.suivi === true, absent: s.absent === true, luLe: texte(s.luLe), partiel: s.partiel === true,
     membres: nombre(s.membres), fiches: nombre(s.fiches), sansMobile: nombre(s.sansMobile), horsLimite: nombre(s.horsLimite),
+  };
+}
+
+/** L'annonce de la remontée : lue seulement si ses deux réglages sont des booléens, sinon `null` (section cachée). */
+function signauxDe(v: unknown): SignauxKlaviyoVue | null {
+  const s = objet(v);
+  if (typeof s.actifs !== 'boolean' || typeof s.resume !== 'boolean') return null;
+  const refus = objet(s.refus);
+  const cause = refus.cause === 'cle' || refus.cause === 'droits' ? refus.cause : null;
+  return {
+    actifs: s.actifs,
+    resume: s.resume,
+    refus: cause !== null ? { cause, le: texte(refus.le) ?? '' } : null,
+    envoyes: nombre(s.envoyes),
+    envoyesLe: texte(s.envoyesLe),
+    sansProfil: nombre(s.sansProfil),
+    sansProfilLe: texte(s.sansProfilLe),
   };
 }
 
@@ -103,6 +139,7 @@ export function integrationKlaviyoDe(v: unknown): IntegrationKlaviyoVue {
     },
     segments: Array.isArray(r.segments) ? r.segments.map(segmentDe).filter((s): s is SegmentKlaviyoVue => s !== null) : [],
     segmentsMax: nombre(r.segmentsMax) || 20,
+    signaux: branchee ? signauxDe(r.signaux) : null,
   };
 }
 
@@ -131,6 +168,11 @@ export async function debrancherKlaviyo(tenantId: string): Promise<IntegrationKl
 
 export async function suivreSegmentsKlaviyo(tenantId: string, suivis: readonly string[]): Promise<GesteKlaviyo> {
   return gesteDe(await request<unknown>(`${base(tenantId)}/segments`, { method: 'PUT', body: JSON.stringify({ suivis }) }));
+}
+
+/** La remontée des signaux (lot C) : l'interrupteur et l'option du résumé. Seulement si la vue l'a annoncée. */
+export async function reglerSignauxKlaviyo(tenantId: string, r: { actifs: boolean; resume: boolean }): Promise<IntegrationKlaviyoVue> {
+  return integrationKlaviyoDe(await request<unknown>(`${base(tenantId)}/signaux`, { method: 'PUT', body: JSON.stringify(r) }));
 }
 
 export async function synchroniserKlaviyo(tenantId: string): Promise<GesteKlaviyo> {

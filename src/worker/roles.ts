@@ -49,6 +49,8 @@ export const FILES_PAR_ROLE: Record<NomDeFile, Appartenance> = {
   // Le désabonnement WhatsApp vers HubSpot (2026-11-12), à côté de la poussée du refus vers le système du client.
   'hubspot-stop': 'principal',
   'signaux-batch': 'principal',
+  // Le second adaptateur des signaux (intégration Klaviyo, lot C) : le travail de Batch, vers un autre outil.
+  'signaux-klaviyo': 'principal',
   // Les webhooks sortants (lot 12) : l'application d'un client attend derrière.
   'evenements-distribution': 'principal',
   'evenements-envoi': 'principal',

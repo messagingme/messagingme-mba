@@ -5,7 +5,7 @@ import {
   DROITS_AU_BRANCHEMENT, TEXTE_ATTESTATION_KLAVIYO, brancherKlaviyo, numeroUtilisable, preparerPage, synchroniserKlaviyo,
   traiterKlaviyo, vueKlaviyo, type DepsSynchroKlaviyo,
 } from '../src/klaviyo/synchro';
-import { fauxKlaviyo } from './klaviyo-faux';
+import { SIGNAUX_ETEINTS, fauxKlaviyo } from './klaviyo-faux';
 
 /**
  * LA SYNCHRONISATION KLAVIYO sans base (lot B, tâche 4) : ce qu'une page fait des profils (`preparerPage`), le branchement
@@ -40,7 +40,7 @@ function magasinFaux(sur: Partial<MagasinKlaviyo> = {}): MagasinKlaviyo {
 }
 
 const etatBranche = { etat: 'branchee' as const, refusCleLe: null, brancheeLe: new Date(), synchroLe: null, demandeeLe: null, enCoursDepuis: null,
-  majLe: new Date(), issue: null, issueLe: null, message: null, profilsLus: 0, fichesCreees: 0, tenue: false };
+  majLe: new Date(), issue: null, issueLe: null, message: null, profilsLus: 0, fichesCreees: 0, tenue: false, signaux: SIGNAUX_ETEINTS };
 
 function deps(sur: Partial<DepsSynchroKlaviyo> = {}): DepsSynchroKlaviyo {
   return {
