@@ -8,6 +8,7 @@ import { tagsInGraph } from '../../workflow/tags-du-graphe';
 import { parseParamHints } from '../../crm/template';
 import { isSystemFieldKey } from '../../crm/fields';
 import { sousActions, champsAVider } from '../../../web/lib/partage/actions-bloc';
+import { reglageSheets } from '../../../web/lib/partage/action-sheets';
 import { lignesDuBloc } from '../../../web/lib/partage/extraire-json';
 
 /**
@@ -29,7 +30,7 @@ import { lignesDuBloc } from '../../../web/lib/partage/extraire-json';
  */
 
 /** `template` (lot 3) : un template absent de la destination, ni coché ni recréable ; son nom est vidé. */
-export type RaisonDebranche = 'aller_a' | 'assignation' | 'agent' | 'appel_api' | 'email' | 'flow' | 'template';
+export type RaisonDebranche = 'aller_a' | 'assignation' | 'agent' | 'appel_api' | 'email' | 'flow' | 'template' | 'google_sheets';
 
 export interface BlocDebranche { nodeId: string; nom: string; type: WorkflowNodeType; raison: RaisonDebranche }
 
@@ -115,11 +116,23 @@ function sortDuBloc(n: WorkflowNode): SortDuBloc {
       return { ...recopie(d, champs), ...(nom !== '' ? { template: { nom, langue: String(d.language ?? 'fr') } } : {}) };
     }
     case 'question': return recopie(d, [reglagesQuestion(n).champ ?? '']);
-    case 'action': return recopie(d, sousActions(d).flatMap((sa) => {
-      if (sa.actionKind === 'set_field') return [texte(sa.fieldKey ?? sa.key)];
-      if (sa.actionKind === 'clear_field') return champsAVider(sa).map((c) => c.key);
-      return [];
-    }));
+    case 'action': {
+      const sas = sousActions(d);
+      const champs = sas.flatMap((sa) => {
+        if (sa.actionKind === 'set_field') return [texte(sa.fieldKey ?? sa.key)];
+        if (sa.actionKind === 'clear_field') return champsAVider(sa).map((c) => c.key);
+        if (sa.actionKind === 'google_sheets') return (reglageSheets(sa)?.colonnes ?? []).flatMap((c) => (c.source.type === 'champ' ? [c.source.cle] : []));
+        return [];
+      });
+      // Une Sheet est choisie par l'espace d'origine, avec SON compte Google : l'écriture arrive à régler (sans Sheet),
+      // son onglet et ses colonnes gardés pour la Sheet que l'autre espace choisira.
+      const pointait = sas.some((sa) => sa.actionKind === 'google_sheets' && texte(sa.spreadsheetId) !== '');
+      const sansSheet = (sa: Record<string, unknown>): Record<string, unknown> => (sa.actionKind === 'google_sheets' ? { ...sa, spreadsheetId: '', spreadsheetNom: '' } : sa);
+      const data = Array.isArray(d.suite)
+        ? { ...sansSheet(d), suite: d.suite.map((x: unknown) => (x !== null && typeof x === 'object' && !Array.isArray(x) ? sansSheet(x as Record<string, unknown>) : x)) }
+        : sansSheet(d);
+      return { data, raison: pointait ? 'google_sheets' : null, champs };
+    }
     case 'field': return recopie(d, [texte(d.fieldKey ?? d.key)]);
     case 'condition': return recopie(d, famillesDeCondition(d).flatMap((f) => clesDesClauses(f.groupe.clauses)));
     // La source d'un bloc JS ancien vit encore dans `data.code`, que la copie refait : elle passe dans `data.js` avant.

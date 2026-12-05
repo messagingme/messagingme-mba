@@ -163,6 +163,26 @@ describe('🔴 le Crédit WhatsApp à sec au MILIEU d’un bloc ne rejoue rien',
     expect(m.mesures).toEqual(['q sent', 'q2 failed', 'em failed']);
   });
 
+  it('🔴 après le refus, l’écriture dans Google Sheets qui suit n’est pas enfilée : la reprise du bloc l’écrirait deux fois', async () => {
+    const sheets = {
+      actionKind: 'google_sheets', spreadsheetId: '1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789', onglet: 'Leads', colonneTelephone: 'Téléphone',
+      colonnes: [{ entete: 'Nom', source: { type: 'texte', valeur: 'x' } }],
+    };
+    const graphe: WorkflowGraph = {
+      nodes: [
+        n('w', 'wait', { delay: 1, unit: 'days' }), n('q', 'quick_message', { body: 'Bonjour' }), n('q2', 'quick_message', { body: 'Et aussi' }),
+        n('gs', 'action', sheets),
+      ],
+      edges: [{ id: 'e1', source: 'w', target: 'q' }, { id: 'e2', source: 'q', target: 'q2' }, { id: 'e3', source: 'q2', target: 'gs' }],
+    };
+    const m = monde(graphe, { messages: 1 });
+    const ecrits: string[] = [];
+    m.deps.ecrireDansSheets = async (_t, waId) => { ecrits.push(waId); };
+    await m.executor.resume(RUN);
+    expect(m.effets).toEqual(['message 33611']);
+    expect(ecrits).toEqual([]);
+  });
+
   it('une autre exception au milieu d’un bloc remonte toujours telle quelle', async () => {
     const m = monde(RAPIDE_PUIS_MODELE, { messages: 1 });
     m.deps.sendTemplate = async () => { throw new Error('panne réseau'); };

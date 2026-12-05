@@ -7,7 +7,7 @@
  * Les files travaillées par le worker. `analyze-conversation` et `push-analysis` ne sont enregistrées que si la
  * fonction est activée, mais la file existe côté /ops même désactivée : on les liste inconditionnellement.
  */
-export const BASE_QUEUES = ['webhook', 'webhook-status', 'campaign-run', 'analyze-conversation', 'push-analysis', 'hubspot-catchup', 'push-handoff', 'automation-event', 'agent-turn', 'optout-poussee', 'hubspot-stop', 'signaux-batch', 'evenements-distribution', 'evenements-envoi', 'emails-produit', 'application-entrant', 'shopify-oubli-modele', 'application-premier-message', 'shopify-preuve-utm', 'conversions-meta', 'agent-evenement-issue', 'shopify-sans-whatsapp', 'shopify-reprise', 'shopify-collections', 'shopify-etiquettes', 'mba-retrait-stop', 'audience-push', 'klaviyo-segments', 'signaux-klaviyo'] as const;
+export const BASE_QUEUES = ['webhook', 'webhook-status', 'campaign-run', 'analyze-conversation', 'push-analysis', 'hubspot-catchup', 'push-handoff', 'automation-event', 'agent-turn', 'optout-poussee', 'hubspot-stop', 'signaux-batch', 'evenements-distribution', 'evenements-envoi', 'emails-produit', 'application-entrant', 'shopify-oubli-modele', 'application-premier-message', 'shopify-preuve-utm', 'conversions-meta', 'agent-evenement-issue', 'shopify-sans-whatsapp', 'shopify-reprise', 'shopify-collections', 'shopify-etiquettes', 'mba-retrait-stop', 'audience-push', 'klaviyo-segments', 'signaux-klaviyo', 'google-sheets'] as const;
 
 /**
  * Le nom de la DLQ d'une file, défini une seule fois : `PgBossQueue.ensure()` l'importe pour la créer, donc le nom
@@ -89,6 +89,9 @@ export const QUEUE_POLLING_SECONDS: Record<(typeof BASE_QUEUES)[number], number>
   // La synchronisation des segments Klaviyo (intégration Klaviyo, lot B) : lancée par le marchand (branchement, choix des
   // segments, « maintenant ») ou par la relecture quotidienne ; dix secondes avant la première page ne se ressentent pas.
   'klaviyo-segments': 10,
+  // Les écritures dans Google Sheets (intégration Google Sheets) : une ligne par passage d'un parcours, que personne ne
+  // regarde arriver ; cinq secondes ne se ressentent pas, et le débit de Google (60 par minute et par compte) borne le reste.
+  'google-sheets': 5,
 };
 
 /**
@@ -130,7 +133,20 @@ export const FILES_NOTIFIEES: Record<(typeof BASE_QUEUES)[number], boolean> = {
   'mba-retrait-stop': false, // part à son heure (`startAfter`, 2 min après le STOP), qu'aucun réveil n'avance (2026-11-26)
   'audience-push': false, // travail de fond servi par le role `analyse`, qui n'ecoute pas les notifications (2026-12-01)
   'klaviyo-segments': false, // la synchronisation des segments Klaviyo : un travail de fond, sa cadence suffit (2026-12-04)
+  'google-sheets': false, // une ligne écrite dans une Sheet : personne n'attend derrière, sa cadence suffit (2026-12-05)
 };
+
+/**
+ * Combien de temps une file garde un travail FINI (`deleteAfterSeconds` de pg-boss, 7 jours sinon) : au plus court pour
+ * une file dont les travaux portent des données personnelles sortantes (le téléphone, un nom, un résumé de conversation,
+ * vers Google Sheets). Posé à chaque préparation de la file (`src/queue/pgboss.ts`), comme le battement de cœur.
+ */
+export const CONSERVATION_APRES_FIN_SECONDES: Partial<Record<(typeof BASE_QUEUES)[number], number>> = {
+  'google-sheets': 3600,
+};
+export function conservationApresFin(queue: string): number | null {
+  return CONSERVATION_APRES_FIN_SECONDES[queue as (typeof BASE_QUEUES)[number]] ?? null;
+}
 
 /**
  * Seuil de rafale : au-delà de ce nombre de jobs prêts, la file cesse d'attendre entre deux prises et se vide à

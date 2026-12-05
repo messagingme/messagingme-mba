@@ -7,6 +7,9 @@ import { executerFonctionJs } from './fonction-js';
 import { PgSourceStore } from '../agent/sources.pg';
 import { PgRequeteStore } from '../agent/requetes.pg';
 import { PgJournalAppels } from '../agent/catalog.pg';
+import { creerEcritureSheetsScenario } from '../google/ecriture-scenario';
+import { PgConnexionsGoogle } from '../google/connexions.pg';
+import { FILE_GOOGLE_SHEETS } from '../google/travail';
 import { PgWorkflowStore, designationDuScenario } from './store.pg';
 import { PgShopifyStore } from '../shopify/store.pg';
 import { parcoursShopifyEncoreVoulu } from '../shopify/parcours-voulu';
@@ -633,6 +636,25 @@ export function buildWorkflowRuntime(deps: WorkflowRuntimeDeps) {
       pieces: piecesQuestion,
       secretPiece: config.AUTH_SECRET,
       baseApi: adressesApi.avecPrefixe,
+    }),
+    /**
+     * L'écriture dans Google Sheets (plan 2026-12-04-integration-google-sheets.md) : l'offre et la Sheet de l'espace
+     * vérifiées, les valeurs FIGÉES au passage (champs, dernier résumé, téléphone, nom de l'espace), le travail enfilé ; le
+     * worker écrit (`src/google/travail-ecriture.ts`). Groupé par espace : un espace qui écrit beaucoup ne retient pas les autres.
+     */
+    ecrireDansSheets: creerEcritureSheetsScenario({
+      aLaConsole: async (t) => (await deps.offres.offreDe(t)).droits.fonctions.has('console'),
+      sheetChoisie: async (t, id) => (await new PgConnexionsGoogle(pool).sheet(t, id)) !== null,
+      contact: async (t, waId) => {
+        const etat = await contactStore.getContactStateByWaId(t, waId);
+        // Sans téléphone (un contact connu par son seul identifiant Meta), aucune ligne ne pourrait se retrouver : rien.
+        return etat?.phone ? { telephone: etat.phone, champs: etat.fields } : null;
+      },
+      resume: async (t, waId) => (await contactStore.analyseEtResumeParWaId(t, waId))?.resume ?? null,
+      nomEspace: async (t) => (await pool.query<{ name: string }>('select name from tenants where id = $1', [t])).rows[0]?.name ?? '',
+      fuseau: async (t) => (await settingsStore.horairesEffectifs(t)).timezone,
+      enfiler: async (travail) => { await deps.queue.enqueue(FILE_GOOGLE_SHEETS, travail, { groupId: travail.tenantId }); },
+      journal: new PgJournalAppels(pool),
     }),
     // Retrait : même normalisation que l'ajout (`normaliserEtiquette`). Le référentiel n'est pas touché (retirer
     // une étiquette d'un contact ne la dé-déclare pas).

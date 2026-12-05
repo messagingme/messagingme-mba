@@ -20,6 +20,7 @@ import { SORTIE_ENSUITE } from '../../web/lib/partage/sortie-ensuite';
 import { SORTIE_NON_LIVRE } from '../../web/lib/partage/sortie-non-livre';
 import { estSortieClicLien, handleClicLien } from '../../web/lib/partage/sortie-clic-lien';
 import { champsAVider, etiquettesARetirer, sousActions, type SousAction } from '../../web/lib/partage/actions-bloc';
+import { reglageSheets, type ReglageSheets } from '../../web/lib/partage/action-sheets';
 import { extraireDuJson, lignesDuBloc, type LigneExtraction } from '../../web/lib/partage/extraire-json';
 import { canonicalizeFieldValue, validateFieldValue } from '../crm/fields';
 import type { UserFieldType } from '../crm/types';
@@ -76,6 +77,12 @@ export type WorkflowAction =
   | { kind: 'extraireJson'; champSource: string; lignes: LigneExtraction[] }
   /** Consentement marketing posé par un scénario. Les deux sens, comme depuis la fiche et l'action en masse. */
   | { kind: 'optIn'; value: 'opted_in' | 'opted_out' }
+  /**
+   * Action « Écrire dans Google Sheets » (plan `2026-12-04-integration-google-sheets.md`) : la ligne du contact dans une
+   * Sheet choisie par l'espace. L'action porte le RÉGLAGE, pas les valeurs : l'exécuteur les fige au passage (les champs
+   * du moment, le dernier résumé) et enfile l'écriture ; le parcours continue sans l'attendre.
+   */
+  | ({ kind: 'googleSheets' } & ReglageSheets)
   /** `sources` = champ choisi dans le bloc pour certaines variables, par-dessus ceux du template. Absent = ceux du
    *  template seuls. */
   | { kind: 'sendTemplate'; templateName: string; language: string; buttons: WorkflowButton[]; sources?: Array<{ position: number; source: ParamSource }> }
@@ -98,6 +105,9 @@ export type WorkflowAction =
    */
   | { kind: 'sendQuestion'; body: string; buttonLabel: string; rows: QuestionRow[] }
   | SendEmailAction;
+
+/** L'action « Écrire dans Google Sheets » : son réglage, tel que l'exécuteur le fige et l'enfile. */
+export type ActionSheets = Extract<WorkflowAction, { kind: 'googleSheets' }>;
 
 /** Une ligne du menu d'un bloc Question. `title` est ce que le contact lit, `description` est facultative. */
 export interface QuestionRow {
@@ -792,6 +802,11 @@ function actionsDeLaSousAction(sa: SousAction, ctx?: EvalContext): WorkflowActio
   // (l'upsert d'import ne fait jamais régresser un statut), typiquement derrière un mot-clé « STOP ».
   if (kind === 'set_optin') return [{ kind: 'optIn', value: 'opted_in' }];
   if (kind === 'set_optout') return [{ kind: 'optIn', value: 'opted_out' }];
+  // Une écriture à moitié réglée (Sheet, onglet, repérage ou colonnes manquants) ne fait rien, comme un bloc non configuré.
+  if (kind === 'google_sheets') {
+    const reglage = reglageSheets(sa);
+    return reglage ? [{ kind: 'googleSheets', ...reglage }] : [];
+  }
   return [];
 }
 

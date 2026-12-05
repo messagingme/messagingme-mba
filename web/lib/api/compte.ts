@@ -800,7 +800,7 @@ export interface EspaceDuplicationOps { id: string; nom: string; waba: boolean }
 /** Les trois choix de l'onglet « Dupliquer ». */
 export interface ChoixDuplicationOps { source: string; scenarioId: string; destination: string }
 
-export type RaisonDebrancheOps = 'aller_a' | 'assignation' | 'agent' | 'appel_api' | 'email' | 'flow' | 'template';
+export type RaisonDebrancheOps = 'aller_a' | 'assignation' | 'agent' | 'appel_api' | 'email' | 'flow' | 'template' | 'google_sheets';
 export type RaisonRetraitOps = 'mot_cle_pris' | 'nouveau_contact_existe' | 'lie_a_la_source';
 
 /** Le récapitulatif d'une duplication (`POST /ops/duplication/apercu`), calculé sans rien écrire. */

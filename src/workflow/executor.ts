@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { walk, entryNode, nextNode, nextNodeByHandle, nextNodeSansHandle, aSortieNonLivre, etapeOffreUnChoix, actionOf, waitMode, problemeLienBouton, lienPourLeContact, pauseEnSecondes, questionRows, valeurPourCible, delaiSansReponseMs } from './engine';
 import type { WalkStep } from './engine';
-import type { WorkflowAction, WalkRest, WorkflowButton, SendEmailAction, QuestionRow, LienBouton } from './engine';
+import type { WorkflowAction, WalkRest, WorkflowButton, SendEmailAction, QuestionRow, LienBouton, ActionSheets } from './engine';
 import type { WorkflowGraph, WorkflowNode, WorkflowNodeType } from './graph';
 import { CHAMP_MAINTENANT } from '../../web/lib/partage/fonction-js';
 import { renderText } from '../crm/render';
@@ -440,6 +440,12 @@ export interface WorkflowExecutorDeps {
    * compte) ; un champ `json` reçoit la réponse entière ; tout autre, les champs de réponse du connecteur.
    */
   appelHttp?(tenantId: string, waId: string, requestId: string, champCible: string): Promise<{ ok: boolean; valeur: string }>;
+  /**
+   * L'écriture dans Google Sheets (plan `2026-12-04-integration-google-sheets.md`) : FIGE les valeurs au passage (les
+   * champs du moment, le dernier résumé, le téléphone, le nom de l'espace, la date) et ENFILE le travail d'écriture ; le
+   * parcours continue sans l'attendre. Refusée (au journal) pour un espace sans la console. Absente -> rien.
+   */
+  ecrireDansSheets?(tenantId: string, waId: string, action: ActionSheets, ou: { workflowId: string | null; nodeId: string }): Promise<void>;
   /**
    * Exécute le JavaScript d'un bloc « Fonction JS » dans un bac à sable. Injectée : elle charge un module
    * WebAssembly que les tests de scénario n'ont pas à payer. Absente -> le bloc ne fait rien.
@@ -955,7 +961,7 @@ export class WorkflowExecutor {
        * partent pas : le crédit ne couvrirait pas les envois, et le reste du bloc est refusé avec eux. Les étiquettes et
        * les champs se posent encore, comme après un désabonnement : le parcours avance, et une condition plus loin les lit.
        */
-      if (refusCredit !== null && (EST_UN_ENVOI.has(a.kind) || a.kind === 'appelHttp')) {
+      if (refusCredit !== null && (EST_UN_ENVOI.has(a.kind) || a.kind === 'appelHttp' || a.kind === 'googleSheets')) {
         if (EST_UN_ENVOI.has(a.kind)) await this.mesurer(tenantId, workflowId, nodeId, waId, 'failed');
         continue;
       }
@@ -1064,6 +1070,16 @@ export class WorkflowExecutor {
         }
       }
       else if (a.kind === 'clearField') await this.deps.clearField(tenantId, waId, a.key);
+      /**
+       * L'écriture dans Google Sheets : figée et enfilée, jamais attendue. Ni la garde STOP ni le crédit WhatsApp (ce n'est
+       * pas un message), mais une ligne écrite chez Google ne se reprend pas : un effet irréversible, comme un appel d'API.
+       */
+      else if (a.kind === 'googleSheets') {
+        if (this.deps.ecrireDansSheets) {
+          await this.deps.ecrireDansSheets(tenantId, waId, a, { workflowId: workflowId ?? null, nodeId });
+          irreversibles += 1;
+        }
+      }
       else if (a.kind === 'optIn') await this.deps.setOptIn(tenantId, waId, a.value);
       // Best-effort strict, contrairement aux canaux WhatsApp/RCS : un envoi email raté est journalisé mais
       // n'arrête jamais le parcours ni ne compte comme un refus.

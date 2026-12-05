@@ -6,6 +6,7 @@ import { reglagesQuestion } from './question-piece';
 import { CODE_BLOC_RE, summarize } from './node-list';
 import { entreeDuGraphe } from '../../web/lib/partage/ouverture-scenario';
 import { champsAVider, etiquettesARetirer, sousActions } from '../../web/lib/partage/actions-bloc';
+import { reglageSheets } from '../../web/lib/partage/action-sheets';
 import { lignesDuBloc } from '../../web/lib/partage/extraire-json';
 import { rangementDuBloc } from '../../web/lib/partage/rangement-formulaire';
 
@@ -93,6 +94,19 @@ function operation(sa: Record<string, unknown>): Record<string, unknown> {
     case 'set_field': {
       const special = sa.valueKind === 'now' || sa.valueKind === 'derniere_saisie' ? texte(sa.valueKind) : null;
       return { kind, field: champ, ...(special === null ? { value: texte(sa.value) } : { value_from: special }) };
+    }
+    case 'google_sheets': {
+      // Une écriture à moitié réglée se dit telle quelle : Claude voit ce qui manque.
+      const r = reglageSheets(sa);
+      if (r === null) return { kind, incomplete: true, spreadsheet_id: ouNull(sa.spreadsheetId), tab: ouNull(sa.onglet) };
+      return {
+        kind, spreadsheet_id: r.spreadsheetId, spreadsheet_name: r.spreadsheetNom, tab: r.onglet, mode: r.mode,
+        phone_column: r.colonneTelephone, workspace_column: r.colonneEspace,
+        columns: r.colonnes.map((c) => ({
+          header: c.entete,
+          ...(c.source.type === 'champ' ? { field: c.source.cle } : c.source.type === 'calcul' ? { computed: c.source.valeur } : { text: c.source.valeur }),
+        })),
+      };
     }
     default: return { kind };
   }

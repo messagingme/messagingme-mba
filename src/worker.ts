@@ -40,6 +40,8 @@ import { PgCollectionsStore } from './shopify/collections.pg';
 import { FILE_ETIQUETTES, cablerEtiquettes, relancerEtiquettesDues, traiterEtiquettes } from './shopify/etiquettes';
 import { PgEtiquettesStore } from './shopify/etiquettes.pg';
 import { FILE_KLAVIYO, cablerSynchroKlaviyo, relancerKlaviyoDues, traiterKlaviyo } from './klaviyo/synchro';
+import { cablerTravailSheets, traiterTravailSheets } from './google/cablage-travail';
+import { FILE_GOOGLE_SHEETS } from './google/travail';
 import { PgKlaviyoStore } from './klaviyo/klaviyo.pg';
 import type { SansWhatsappSink } from './webhooks/delivery';
 import { FILE_ISSUE_EVENEMENT, traiterIssueEvenement } from './mba/issue-evenement';
@@ -662,6 +664,16 @@ export async function demarrerWorker(): Promise<void> {
     enfiler: async (job, quand) => { await queue.enqueue(FILE_KLAVIYO, job, { groupId: job.tenantId, ...(quand ? { startAfter: quand } : {}) }); },
   });
   await queue.work(FILE_KLAVIYO, async (data) => { await traiterKlaviyo(depsKlaviyo, data); });
+
+  /**
+   * Les écritures dans Google Sheets (intégration Google Sheets) : enfilées au passage d'un parcours (le câblage de
+   * l'exécuteur, `src/workflow/wiring.ts`), écrites ici, une Sheet à la fois ; un report se réenfile à son heure.
+   */
+  const depsSheets = cablerTravailSheets({
+    pool, offres, config,
+    reenfiler: async (travail, quand) => { await queue.enqueue(FILE_GOOGLE_SHEETS, travail, { groupId: travail.tenantId, startAfter: quand }); },
+  });
+  await queue.work(FILE_GOOGLE_SHEETS, async (data) => { await traiterTravailSheets(depsSheets, data); });
 
   /**
    * L'issue d'un événement envoyé à l'agent de Meta, relue 20 s après, et une relance sur une panne passagère de Meta

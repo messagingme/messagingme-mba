@@ -266,6 +266,7 @@ function raisonDebranche(r: RaisonDebrancheOps, t: Traduire): string {
     case 'appel_api': return t('appel API débranché', 'API call unplugged');
     case 'email': return t('e-mail débranché (boîte et modèle)', 'email unplugged (mailbox and template)');
     case 'flow': return t('Flow débranché', 'Flow unplugged');
+    case 'google_sheets': return t('Sheet Google à choisir : celle de l’espace d’origine n’est pas reprise', 'Google Sheet to choose: the source workspace’s one is not carried over');
     case 'template': return t('template à choisir : absent de la destination, et pas recréé', 'template to choose: missing in the destination, and not recreated');
   }
 }

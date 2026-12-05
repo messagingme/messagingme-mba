@@ -3,7 +3,7 @@ import type { ConstructorOptions, MaintenanceOptions, SchedulingOptions, WorkOpt
 import type { ExecuteurSql, Queue } from './queue';
 import {
   BATTEMENT_SECONDES, DELAI_REJEU_VIDAGE_SECONDES, MONITEUR_FILES_SECONDES, RAFRAICHISSEMENT_BATTEMENT_SECONDES, SURVEILLANCE_FILES_SECONDES,
-  dlqName, filetNotifieSecondes, notifieePour, pollingSecondsFor, rejeuDansLeGroupe, seuilRafalePour, videeEnContinu,
+  conservationApresFin, dlqName, filetNotifieSecondes, notifieePour, pollingSecondsFor, rejeuDansLeGroupe, seuilRafalePour, videeEnContinu,
 } from './names';
 import { pgSsl } from '../db/ssl';
 import { SONDE_TCP } from '../db/sonde-tcp';
@@ -433,6 +433,9 @@ export class PgBossQueue implements Queue {
     // Le battement de cœur, par `updateQueue` pour la même raison : posé sur `createQueue`, il n'atteindrait aucune
     // file existante. Les tâches le recopient de leur file à la création (`BATTEMENT_SECONDES`, `names.ts`).
     await this.boss.updateQueue(name, { heartbeatSeconds: BATTEMENT_SECONDES });
+    // Un travail fini qui porte des données personnelles sortantes ne se garde pas sept jours (`CONSERVATION_APRES_FIN_SECONDES`).
+    const conservation = conservationApresFin(name);
+    if (conservation !== null) await this.boss.updateQueue(name, { deleteAfterSeconds: conservation });
     // Une file vidée en continu relit aussitôt une tâche en échec : sans délai, ses rejeux s'enchaîneraient en une
     // seconde jusqu'à la file d'échec (`DELAI_REJEU_VIDAGE_SECONDES`).
     if (videeEnContinu(name)) await this.boss.updateQueue(name, { retryDelay: DELAI_REJEU_VIDAGE_SECONDES });

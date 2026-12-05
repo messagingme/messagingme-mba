@@ -2,6 +2,7 @@ import type { WorkflowNodeType } from './graph';
 import type { WorkflowRow } from './store.pg';
 import { famillesDeCondition } from './conditions';
 import { champsAVider, etiquettesARetirer, sousActions } from '../../web/lib/partage/actions-bloc';
+import { reglageSheets } from '../../web/lib/partage/action-sheets';
 
 /**
  * Un node aplati depuis les graphes de workflows, pour l'affichage « Contenu > Blocs ».
@@ -89,6 +90,10 @@ export function summarize(type: WorkflowNodeType, data: Record<string, unknown>)
         if (kind === 'clear_field') { const c = Array.isArray(sa.champs) ? champsAVider(sa).map((x) => s(x.label || x.key)) : key === '' ? [] : [key]; return c.length === 0 ? '' : `${c.join(', ')} (vidé${c.length > 1 ? 's' : ''})`; }
         if (kind === 'set_optin') return 'passer en opt-in';
         if (kind === 'set_optout') return 'passer en opt-out';
+        if (kind === 'google_sheets') {
+          const r = reglageSheets(sa);
+          return r === null ? '' : `Google Sheets « ${r.spreadsheetNom ?? r.spreadsheetId} » > ${r.onglet}`;
+        }
         return '';
       };
       out = sousActions(data).map(resume).filter((x) => x !== '').join(' · ');

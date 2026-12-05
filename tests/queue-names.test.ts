@@ -23,6 +23,7 @@ import { FILE_RETRAIT_STOP } from '../src/mba/retrait-stop';
 import { FILE_AUDIENCE_PUSH } from '../src/pubs/audience-liste';
 import { FILE_KLAVIYO } from '../src/klaviyo/synchro';
 import { FILE_SIGNAUX_KLAVIYO } from '../src/signaux/klaviyo';
+import { FILE_GOOGLE_SHEETS } from '../src/google/travail';
 import { FILE_CONVERSIONS_META } from '../src/pub/conversions-meta';
 
 /**
@@ -73,6 +74,7 @@ describe('queue names (source unique)', () => {
       if (name === 'FILE_AUDIENCE_PUSH') return FILE_AUDIENCE_PUSH;
       if (name === 'FILE_KLAVIYO') return FILE_KLAVIYO;
       if (name === 'FILE_SIGNAUX_KLAVIYO') return FILE_SIGNAUX_KLAVIYO;
+      if (name === 'FILE_GOOGLE_SHEETS') return FILE_GOOGLE_SHEETS;
       throw new Error(`constante de file inconnue du test : ${name} (ajoute sa résolution ici)`);
     });
     const worked = [...new Set([...literals, ...resolved])];
@@ -110,6 +112,7 @@ describe('queue names (source unique)', () => {
       FILE_AUDIENCE_PUSH,
       FILE_KLAVIYO,
       FILE_SIGNAUX_KLAVIYO,
+      FILE_GOOGLE_SHEETS,
     };
     const resolus = new Set([...literals, ...viaConst.map((n) => RESOLUTION[n] ?? n)]);
     for (const q of BASE_QUEUES) {

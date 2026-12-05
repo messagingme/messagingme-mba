@@ -91,6 +91,9 @@ export const FILES_PAR_ROLE: Record<NomDeFile, Appartenance> = {
   // La synchronisation des segments Klaviyo (intégration Klaviyo, lot B) : des pages de profils lues chez Klaviyo, personne
   // n'attend derrière, et une page lente ne doit pas retarder un message entrant.
   'klaviyo-segments': 'analyse',
+  // Les écritures dans Google Sheets (intégration Google Sheets) : des appels à Google, une ligne à la fois par Sheet ;
+  // personne n'attend derrière, et une Sheet lente ne doit pas retarder un message entrant.
+  'google-sheets': 'analyse',
   'push-analysis': 'analyse',
   'hubspot-catchup': 'analyse',
 };

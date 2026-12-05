@@ -190,6 +190,11 @@ function effetDe(a: WorkflowAction, bloc?: WorkflowNode): EffetSimule {
       return { non_joue: `e-mail du modèle ${a.templateId} par la boîte ${a.emailAccountId}, vers ${vers} : jamais envoyé en simulation` };
     }
     case 'optIn': return { non_joue: `consentement : ${a.value}` };
+    case 'googleSheets': {
+      // La Sheet par son nom, recopié par la console au choix ; à défaut, son identifiant.
+      const sheet = a.spreadsheetNom ?? a.spreadsheetId;
+      return { non_joue: `écriture dans Google Sheets « ${sheet} », onglet « ${a.onglet} » (${a.colonnes.length} colonne${a.colonnes.length > 1 ? 's' : ''}) : jamais jouée en simulation` };
+    }
     default: return { non_joue: `une action « ${(a as { kind: string }).kind} »` };
   }
 }
