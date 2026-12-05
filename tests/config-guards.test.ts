@@ -146,6 +146,18 @@ describe('gardes de config en production', () => {
     expect(schema.safeParse(prodEnv).success).toBe(true);
   });
 
+  it('🔴 Google Sheets : le secret exige son client OAuth, et le numéro du projet est un nombre (plan du 2026-12-04)', () => {
+    // Un secret sans identifiant ne rafraîchirait aucun jeton : chaque écriture d'une Sheet échouerait au journal. Valeurs
+    // fabriquées, aucune vraie clé ici.
+    asProd();
+    const secret = ['GOCSPX', 'x'.repeat(28)].join('-');
+    expect(errPaths(schema.safeParse({ ...prodEnv, GOOGLE_CLIENT_SECRET: secret }))).toContain('GOOGLE_CLIENT_SECRET');
+    expect(schema.safeParse({ ...prodEnv, GOOGLE_CLIENT_ID: '123-abc.apps.googleusercontent.com', GOOGLE_CLIENT_SECRET: secret }).success).toBe(true);
+    expect(errPaths(schema.safeParse({ ...prodEnv, GOOGLE_PROJECT_NUMBER: 'projet-123' }))).toContain('GOOGLE_PROJECT_NUMBER');
+    expect(schema.safeParse({ ...prodEnv, GOOGLE_PROJECT_NUMBER: '123456789012' }).success).toBe(true);
+    expect(schema.safeParse(prodEnv).success).toBe(true);
+  });
+
   it('🔴 la ligne du partenaire : adresse https, émetteur et secret ensemble, ou aucun (plan du 2026-11-12)', () => {
     // Valeurs fabriquées : aucune vraie adresse ni vrai secret du partenaire dans le dépôt.
     asProd();

@@ -272,6 +272,9 @@ import { PgKlaviyoStore } from './klaviyo/klaviyo.pg';
 import { PgCalendlyStore } from './calendly/store.pg';
 import { fetchCalendly } from './calendly/api';
 import { calendlyBranchable } from './calendly/branchement';
+import { PgConnexionsGoogle } from './google/connexions.pg';
+import { fetchGoogle } from './google/http';
+import { creerJetonsGoogle, type ConfigOauthGoogle } from './google/oauth';
 import { traiterInvite, type DepsTraitementCalendly } from './calendly/traitement';
 import { creerMarqueurCalendly, marquerCorpsDeMessage } from './calendly/marque';
 import { resolutionPublique } from './lib/adresse-privee';
@@ -2850,6 +2853,11 @@ async function main(): Promise<void> {
   // L'intégration Calendly (plan 2026-12-04-integration-calendly.md) : UN magasin pour la carte et la réception, et le
   // traitement d'un invité, celui du webhook comme du rattrapage (le worker câble le sien pour la surveillance).
   const calendlyStore = new PgCalendlyStore(pool);
+  // Google Sheets (plan 2026-12-04-integration-google-sheets.md) : la connexion de chaque espace, l'OAuth du MÊME client
+  // que la connexion à la console, et les jetons d'accès de CE processus (le worker a les siens).
+  const googleConnexions = new PgConnexionsGoogle(pool);
+  const oauthGoogle: ConfigOauthGoogle = { clientId: config.GOOGLE_CLIENT_ID, clientSecret: config.GOOGLE_CLIENT_SECRET, http: fetchGoogle };
+  const jetonsGoogle = creerJetonsGoogle(oauthGoogle);
   // Le marquage des liens de réservation (tâche 5) : la redirection des boutons de modèle connaît la fiche qui clique.
   const marqueurCalendly = creerMarqueurCalendly({
     espaceABranchement: (tenant) => calendlyStore.espaceABranchement(tenant),
@@ -3920,6 +3928,19 @@ async function main(): Promise<void> {
     },
     // Tools > Intégrations > Calendly : le jeton lu chez Calendly puis chiffré ici, l'abonnement partagé par compte.
     // L'adresse du webhook se dérive de PUBLIC_API_URL (vide : la carte dit que l'instance ne le permet pas).
+    // Tools > Intégrations > Google Sheets : le compte Google de l'espace (flux « code »), ses Sheets. Le jeton de
+    // rafraîchissement chiffré ici ; la clé d'API et le numéro du projet du sélecteur sont publics, servis par la route.
+    integrationGoogleSheets: {
+      magasin: googleConnexions,
+      oauth: oauthGoogle,
+      jetons: jetonsGoogle,
+      http: fetchGoogle,
+      chiffrer: (clair) => encryptSecret(clair, config.ENCRYPTION_KEY),
+      dechiffrer: (chiffre) => decryptSecret(chiffre, config.ENCRYPTION_KEY),
+      chiffrementPret,
+      selecteur: { cleApi: config.GOOGLE_PICKER_API_KEY, numeroProjet: config.GOOGLE_PROJECT_NUMBER },
+      audit: auditSink,
+    },
     integrationCalendly: {
       branchement: {
         magasin: calendlyStore,

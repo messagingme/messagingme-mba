@@ -417,6 +417,19 @@ export const schema = z.object({
   /** Client OAuth Google (public) pour « se connecter avec Google ». Vide -> bouton Google masqué (pas de crash). */
   GOOGLE_CLIENT_ID: z.string().default(''),
   /**
+   * L'intégration Google Sheets (plan `2026-12-04-integration-google-sheets.md`) : le secret du MÊME client OAuth que la
+   * connexion à la console, posé par Julien (conteneur ET `.env.prod` de la machine des workers, qui rafraîchit les
+   * jetons). 🔴 Côté serveur uniquement, jamais en `NEXT_PUBLIC_`. Vide : l'intégration est absente de l'instance, et la
+   * carte le dit.
+   */
+  GOOGLE_CLIENT_SECRET: z.string().default(''),
+  /**
+   * Le sélecteur de fichiers de Google (Picker) : une clé d'API restreinte au Picker et aux sites de la console, et le
+   * numéro du projet Google. Publiques, servies par la route de l'intégration : jamais en `NEXT_PUBLIC_*`, figé au build.
+   */
+  GOOGLE_PICKER_API_KEY: z.string().default(''),
+  GOOGLE_PROJECT_NUMBER: z.string().default(''),
+  /**
    * URL publique du front. Base des liens envoyés par e-mail (invitation `/invite/<jeton>`, réinitialisation
    * `/reset/<jeton>`), qui sont des pages de la console, pas des routes d'API.
    */
@@ -898,6 +911,13 @@ export const schema = z.object({
     // ne connaît pas le mode de la clé, donc ne peut pas refuser un événement de l'autre mode.
     if ((c.STRIPE_SECRET_KEY === '') !== (c.STRIPE_WEBHOOK_SECRET === '')) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, path: [c.STRIPE_SECRET_KEY === '' ? 'STRIPE_SECRET_KEY' : 'STRIPE_WEBHOOK_SECRET'], message: 'STRIPE_SECRET_KEY et STRIPE_WEBHOOK_SECRET se posent ensemble (ou aucun des deux)' });
+    }
+    // Google Sheets : le secret ne sert qu'avec l'identifiant de son client OAuth ; le numéro du projet est un nombre.
+    if (c.GOOGLE_CLIENT_SECRET !== '' && c.GOOGLE_CLIENT_ID === '') {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['GOOGLE_CLIENT_SECRET'], message: 'GOOGLE_CLIENT_SECRET exige GOOGLE_CLIENT_ID (le même client OAuth)' });
+    }
+    if (c.GOOGLE_PROJECT_NUMBER !== '' && !/^[0-9]{1,30}$/.test(c.GOOGLE_PROJECT_NUMBER)) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['GOOGLE_PROJECT_NUMBER'], message: 'GOOGLE_PROJECT_NUMBER est le numéro du projet Google, des chiffres seulement' });
     }
     // La ligne du partenaire : les trois ensemble. Une adresse sans secret ferait partir des appels refusés à chaque pose ;
     // un secret court se devine (le partenaire en remet un de 128 caractères hexadécimaux).

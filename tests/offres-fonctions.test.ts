@@ -39,6 +39,7 @@ const ATTENDU: Record<string, string> = {
   // Klaviyo (lot B, décision de Julien du 2026-12-04) : Pro et au-delà, la console elle-même, aucune fonction propre.
   klaviyo: 'console',
   integrationCalendly: 'console',
+  integrationGoogleSheets: 'console',
 };
 
 function source(offre: Offre): SourceOffres & { lectures: number } {

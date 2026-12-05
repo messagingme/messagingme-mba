@@ -13,6 +13,7 @@ import { registerRcsMessages } from './http/rcs-messages';
 import { registerRcsChannel } from './http/rcs-channel';
 import { registerIntegrationBatch } from './http/integration-batch';
 import { registerIntegrationCalendly } from './http/integration-calendly';
+import { registerIntegrationGoogleSheets, type IntegrationGoogleSheetsRouteDeps } from './http/integration-google-sheets';
 import { registerCalendlyWebhooks, type CalendlyWebhooksRouteDeps } from './http/calendly-webhooks';
 import { registerKlaviyo, type KlaviyoRouteDeps } from './http/klaviyo';
 import { registerEvenements, type EvenementsRouteDeps } from './http/evenements';
@@ -292,6 +293,8 @@ export interface ServerDeps {
   klaviyo?: KlaviyoRouteDeps;
   /** Tools > Intégrations > Calendly : les comptes branchés par leur jeton. Admin, lecture comprise. */
   integrationCalendly?: IntegrationCalendlyRouteDeps;
+  /** Tools > Intégrations > Google Sheets (plan 2026-12-04-integration-google-sheets.md). */
+  integrationGoogleSheets?: IntegrationGoogleSheetsRouteDeps;
   /** Les webhooks de Calendly, signés par la clé de l'abonnement de chaque compte. */
   calendlyWebhooks?: CalendlyWebhooksRouteDeps;
   /** Développeurs > Webhooks sortants (lot 12). */
@@ -872,6 +875,8 @@ export function modulesDeRoutes(
     entree('klaviyo', 'tenant', deps.klaviyo, (app, d, g) => registerKlaviyo(app, d, g.admin, g.limiteCouteuse), toutes('console')),
     // Calendly : Pro et au-delà, la console elle-même, comme Klaviyo (décision de Julien du 2026-12-04, aucune fonction neuve).
     entree('integrationCalendly', 'tenant', deps.integrationCalendly, (app, d, g) => registerIntegrationCalendly(app, d, g.admin, g.limiteCouteuse), toutes('console')),
+    // Google Sheets : Pro et au-delà, la console elle-même, comme Calendly et Klaviyo (aucune fonction d'offre neuve).
+    entree('integrationGoogleSheets', 'tenant', deps.integrationGoogleSheets, (app, d, g) => registerIntegrationGoogleSheets(app, d, g.admin, g.limiteCouteuse), toutes('console')),
     // Une LIMITE de l'offre, pas une fonction : la Base y a droit (une adresse), d'où aucun `toutes`.
     entree('evenements', 'tenant', deps.evenements, (app, d, g) => registerEvenements(app, d, g.admin, g.limiteCouteuse)),
     entree('salesforce', 'tenant', deps.salesforce, (app, d, g) => registerSalesforce(app, d, g.admin, g.limiteCouteuse), toutes('crm')),
