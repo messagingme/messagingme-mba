@@ -29,10 +29,9 @@ annoncé avant le lot 2.
 ## LE CSM VIRTUEL, LOT 7 : LES OFFRES SUPÉRIEURES EN OUTILS, D'ABORD L'AGENT DE META (EN COURS)
 
 Plan `docs/superpowers/plans/2026-12-04-csm-lot7-agent-meta.md`, ordre validé par Julien le 2026-12-04 : l'agent de
-Meta en cinq livraisons, puis les autres offres. Les 7.1 à 7.3 sont en production (la 7.3 par le run 47527383799, plugin
-0.3.109) ; les essais réels 341 et 342 sont faits, le 346 attend la reconnexion du serveur mba dans Claude Code. La 7.4
-(ses outils et le mode de passage, `8b411af73`) attend son déploiement, puis le plugin et l'essai réel 347. Suivante : la
-7.5 (la publication au oui, le bloc « Envoyer au MBA » dans la recette).
+Meta en cinq livraisons, puis les autres offres. Les 7.1 à 7.4 sont en production (la 7.4 par le run 47537530348,
+plugin 0.3.110) ; les essais réels 341 et 342 sont faits, les 346 (la 7.3) et 347 (la 7.4) attendent la reconnexion du
+serveur mba dans Claude Code. Suivante : la 7.5 (la publication au oui, le bloc « Envoyer au MBA » dans la recette).
 
 ## LE CSM VIRTUEL, LOT 0 : L'ONGLET ACTIVATION DE /OPS (EN PRODUCTION, UN ESSAI À FINIR)
 

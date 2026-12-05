@@ -33,6 +33,9 @@ coupée en deux.
 - Tests vérifiés dans les deux sens : 26/26 mutations vues rouges, fichiers restaurés à l'empreinte près.
 - Reste : le déploiement, le plugin, l'essai réel 347 sur la SANDBOX (et le 346 de la 7.3, qui attend la reconnexion
   du serveur mba), puis la livraison 7.5.
+- En production le même jour : le run 47537530348, épinglé sur `8b411af73`, sans migration (santé de l'API et
+  révision des workers relues) ; le plugin 0.3.110 publié, comparé blob par blob à `plugin/`. Restent les essais
+  réels 346 et 347, qui attendent la reconnexion du serveur mba dans Claude Code, puis la livraison 7.5.
 
 ## 2026-12-05 : CSM virtuel, lot 7, livraison 7.3 : régler, allumer et plafonner l'agent de Meta depuis Claude, et son tableau
 
