@@ -250,8 +250,11 @@ export function valeurMutation(resultat: ResultatMutationConnaissance): unknown 
   return { ...valeur, avertissements: ['historique_indisponible'] };
 }
 
-/** Le message interactif reste hors du module de connaissance, mais garde la même prélecture best-effort. */
-async function supprimerMessageInteractifAvecTrace(
+/**
+ * Le message interactif reste hors du module de connaissance, mais garde la même prélecture best-effort. Exporté pour
+ * `delete_meta_agent_interactive_message` (lot 7 du CSM, livraison 7.2).
+ */
+export async function supprimerMessageInteractifAvecTrace(
   deps: MbaRouteDeps,
   tenant: string,
   acteurId: string | null,

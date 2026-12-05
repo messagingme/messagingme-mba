@@ -403,6 +403,20 @@ export const CATALOGUE_MCP = {
   delete_meta_agent_skill: { scope: 'mcp:write', exigePersonne: true },
   test_meta_agent: { scope: 'mcp:write', exigePersonne: true },
   list_meta_agent_tests: { scope: 'mcp:read' },
+  /**
+   * Le reste de sa connaissance (livraison 7.2) : ses messages interactifs, ses sites et ses documents, mêmes règles. Un
+   * document se dépose depuis une adresse publique, que le serveur télécharge comme `add_media`.
+   */
+  list_meta_agent_interactive_messages: { scope: 'mcp:read' },
+  create_meta_agent_interactive_message: { scope: 'mcp:write', exigePersonne: true },
+  update_meta_agent_interactive_message: { scope: 'mcp:write', exigePersonne: true },
+  delete_meta_agent_interactive_message: { scope: 'mcp:write', exigePersonne: true },
+  list_meta_agent_websites: { scope: 'mcp:read' },
+  add_meta_agent_website: { scope: 'mcp:write', exigePersonne: true },
+  delete_meta_agent_website: { scope: 'mcp:write', exigePersonne: true },
+  list_meta_agent_files: { scope: 'mcp:read' },
+  add_meta_agent_file: { scope: 'mcp:write', exigePersonne: true },
+  delete_meta_agent_file: { scope: 'mcp:write', exigePersonne: true },
 } as const satisfies Record<string, { scope: ScopeMcp; exigePersonne?: true }>;
 
 export type NomOutilMcp = keyof typeof CATALOGUE_MCP;

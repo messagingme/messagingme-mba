@@ -1,8 +1,17 @@
 import { ficheOutilMcp } from '../../web/lib/partage/catalogue-mcp';
-import { CORPS_SKILL_MAX, DESCRIPTION_SKILL_MAX, TITRE_SKILL_MAX, TITRE_SKILL_RE } from '../../web/lib/partage/agent-meta';
+import {
+  CORPS_SKILL_MAX, DESCRIPTION_SKILL_MAX, EXTENSIONS_FICHIER, MAX_FICHIER, TITRE_SKILL_MAX, TITRE_SKILL_RE, extensionCoherente,
+  tailleFichierOk,
+} from '../../web/lib/partage/agent-meta';
+import { ID_FORMULAIRE_MESSAGE_RE } from '../../web/lib/partage/messages-interactifs';
+import {
+  CONSIGNE_MAX, ID_MESSAGE_RE, TITRE_MAX, TITRE_RE, TYPES_MESSAGE_INTERACTIF, validerCreation, validerModification,
+  type MessageInteractif,
+} from '../mba/messages-interactifs';
 import type { DepsMcp, OutilMcp, ProprieteEntree } from './outils';
 import { RefusOutil, entierBorne, refusDuCoeur, texteObligatoire } from './saisie';
-import { ecriture, lecture, personneRequise } from './outils-agent';
+import { ecriture, lecture, personneRequise, plafondCouteux } from './outils-agent';
+import { typeImage } from '../rcs/image';
 import { PAS_POUR_360DIALOG } from './outils-prerequis';
 import { ECRANS } from './ecran';
 import { MetaApiError } from '../meta/errors';
@@ -10,19 +19,19 @@ import { CompteChez360dialog } from '../meta/credentials';
 import { texteDe } from '../lib/erreur';
 import { RefusConnaissanceMba } from '../mba/connaissance';
 import { normaliser, planifierImport, type FaqRow } from '../mba/faq-import';
-import type { AgentSettings, BusinessInfo, Faq, MbaClient, Skill } from '../mba/client';
+import type { AgentSettings, BusinessInfo, Faq, KnowledgeFile, MbaClient, Skill, Website } from '../mba/client';
 import type { CompletionMba, EtatTache, TacheMba } from '../mba/completion';
 import { ESSAIS_AFFICHES } from '../agent/test-runs';
 import {
   CONVERSATION_ESSAI_MAX, MAX_CHAMP_ACTIVITE, MAX_CHAMP_CONTACT, MAX_IMPORT, MESSAGE_ESSAI_MAX,
   agentIdDe, appliquerDepuisFormulaire, appliquerImportFaq, champTexte, essayerMba, extraireImportFaq, lireCompletionMba,
-  lireEtatMba, lireFaq, lireSkill, valeurMutation,
+  lireEtatMba, lireFaq, lireSkill, supprimerMessageInteractifAvecTrace, valeurMutation,
 } from '../http/mba';
 
 /**
- * L'AGENT DE META DEPUIS CLAUDE (lot 7 du CSM virtuel, livraison 7.1, plan
- * `docs/superpowers/plans/2026-12-04-csm-lot7-agent-meta.md`) : son état, sa fiche d'activité, sa FAQ, ses consignes et
- * le bac à sable, par les MÊMES gestes que ses onglets de la console (`src/http/mba.ts`, qui les exporte) et le MÊME
+ * L'AGENT DE META DEPUIS CLAUDE (lot 7 du CSM virtuel, livraisons 7.1 et 7.2, plan
+ * `docs/superpowers/plans/2026-12-04-csm-lot7-agent-meta.md`) : son état, sa fiche d'activité, sa FAQ, ses consignes, le
+ * bac à sable (7.1), puis ses messages interactifs, ses sites et ses documents (7.2), par les MÊMES gestes que ses onglets de la console (`src/http/mba.ts`, qui les exporte) et le MÊME
  * câblage (`MbaRouteDeps`, au journal des suppressions près, signé `mcp`). Fonction d'offre `agent_meta` (Business et
  * Entreprise) : en Pro, l'outil reste listé et refuse avec le lien de l'offre.
  *
@@ -229,6 +238,88 @@ async function lignesDeLImport(deps: DepsMcp, args: Record<string, unknown>): Pr
 
 const SANS_ARGUMENT = { type: 'object' as const, properties: {}, additionalProperties: false as const };
 const EN_DIRECT = ' Takes effect at once in the answers of a switched-on agent, as in the console.';
+
+// ---------- Livraison 7.2 : les messages interactifs, les sites et les documents ----------
+
+const vueMessage = (m: MessageInteractif, entier = true): Record<string, unknown> => ({
+  message_id: m.id,
+  title: m.titre,
+  type: m.type,
+  active: m.actif,
+  instructions: entier ? m.consigne : m.consigne.slice(0, EXTRAIT_INSTRUCTIONS),
+  ...(entier ? {} : { instructions_truncated: m.consigne.length > EXTRAIT_INSTRUCTIONS }),
+  form_id: m.formulaireId,
+  created_at: m.creeLe ? new Date(m.creeLe * 1000).toISOString() : null,
+  updated_at: m.modifieLe ? new Date(m.modifieLe * 1000).toISOString() : null,
+});
+const vueSite = (w: Website): Record<string, unknown> => ({
+  website_id: w.id ?? null, url: w.url, crawl_status: w.crawl_status ?? null, pages_crawled: w.pages_crawled ?? null,
+  last_crawled_at: w.last_crawled_at ?? null,
+});
+const vueFichier = (f: KnowledgeFile): Record<string, unknown> => ({
+  file_id: f.id, file_name: f.file_name ?? null, status: f.status ?? null, created_at: f.created_at ?? null,
+});
+
+const ID_MESSAGE: ProprieteEntree = {
+  type: 'string', minLength: 1, maxLength: 200, pattern: ID_MESSAGE_RE.source,
+  description: 'The interactive message id, from list_meta_agent_interactive_messages.',
+};
+const TITRE_MESSAGE: ProprieteEntree = {
+  type: 'string', minLength: 1, maxLength: TITRE_MAX, pattern: TITRE_RE.source,
+  description: `Lowercase letters, digits and hyphens, e.g. booking-buttons; ${TITRE_MAX} bytes at most.`,
+};
+const CONSIGNE_MESSAGE: ProprieteEntree = {
+  type: 'string', minLength: 1, maxLength: CONSIGNE_MAX,
+  description: 'WHEN the agent sends this component and WHAT it puts in it (the buttons, the list, the link), in natural '
+    + `language; ${CONSIGNE_MAX} bytes at most, an accented letter counting two.`,
+};
+const URL_SITE: ProprieteEntree = {
+  type: 'string', minLength: 1, maxLength: 2048, pattern: '^https?://', description: 'The full address of the site, e.g. https://www.example.com.',
+};
+const URL_FICHIER: ProprieteEntree = {
+  type: 'string', minLength: 1, maxLength: 2048, pattern: '^https://',
+  description: 'The public HTTPS address of the file, its final one (a redirection is not followed).',
+};
+
+/** Les refus de la validation commune nomment les champs de la console : l'outil les nomme comme ses paramètres. */
+function enParametres(erreur: string): string {
+  return erreur
+    .replace(/^titre\b/, 'title')
+    .replace(/^consigne\b/, 'instructions')
+    .replace(/^actif\b/, 'active')
+    .replace(/^un formulaire/, 'form_id : un formulaire');
+}
+
+function idMessage(args: Record<string, unknown>): string {
+  const id = texteObligatoire(args, 'message_id', 200);
+  if (!ID_MESSAGE_RE.test(id)) throw new RefusOutil('identifiant de message interactif invalide (list_meta_agent_interactive_messages)', 'invalid_args');
+  return id;
+}
+
+/** Le type d'un document se lit sur l'extension de son nom, comme la console l'exige (`extensionCoherente`). */
+function typeDuDocument(nom: string): string | null {
+  const ext = (nom.split('.').pop() ?? '').toLowerCase();
+  const mime = Object.keys(EXTENSIONS_FICHIER).find((m) => extensionCoherente(`x.${ext}`, m));
+  return mime ?? null;
+}
+const FORMATS_DOCUMENT = [...new Set(Object.values(EXTENSIONS_FICHIER))].join(', ');
+
+const commencePar = (o: Buffer, sig: readonly number[]): boolean => o.length >= sig.length && sig.every((b, i) => o[i] === b);
+/**
+ * Le contenu téléchargé est-il bien du type que son nom annonce ? Le nom seul ne prouve rien : un lien de partage qui
+ * AFFICHE le fichier rend une page web, que Meta accepterait en PDF sans jamais pouvoir la lire. Les signatures : PDF,
+ * images (`typeImage`), ZIP pour docx et xlsx, OLE2 pour doc ; un CSV ne commence pas par une balise ni ne porte d'octet nul.
+ */
+function contenuConforme(mime: string, o: Buffer): boolean {
+  if (mime === 'application/pdf') return o.subarray(0, 5).toString('latin1') === '%PDF-';
+  if (mime === 'image/png' || mime === 'image/jpeg') return typeImage(o) === mime;
+  if (mime === 'application/msword') return commencePar(o, [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]);
+  if (mime === 'text/csv') {
+    const debut = o.subarray(0, 1024);
+    return !debut.includes(0) && !/^\uFEFF?\s*</.test(debut.toString('utf8'));
+  }
+  return commencePar(o, [0x50, 0x4b, 0x03, 0x04]);
+}
 
 export const OUTILS_AGENT_META: OutilMcp[] = [
   {
@@ -615,6 +706,250 @@ export const OUTILS_AGENT_META: OutilMcp[] = [
           hand_off_reason: e.raisonPassage, no_response_reason: e.raisonSansReponse,
         })),
       };
+    },
+  },
+
+  {
+    ...ficheOutilMcp('list_meta_agent_interactive_messages'),
+    fonction: 'agent_meta',
+    description:
+      'Lists the interactive messages of the Meta Business Agent (console Interactive messages tab): WhatsApp components '
+      + 'the agent composes itself in its answers (reply buttons, list, link button, form, image, location, location '
+      + 'request, carousels), each with its instructions (when to send it and what to put in it), whether it is active, '
+      + `and the form it opens (type flow). The list gives the first ${EXTRAIT_INSTRUCTIONS} characters of the instructions `
+      + '(instructions_truncated); message_id gives that one message in full.',
+    annotations: lecture('List the Meta Business Agent interactive messages', true),
+    entree: {
+      type: 'object',
+      properties: { message_id: { ...ID_MESSAGE, description: 'Gives that one message with its instructions in full.' } },
+      additionalProperties: false,
+    },
+    async executer(deps, tenantId, args) {
+      const voulu = args.message_id === undefined ? undefined : idMessage(args);
+      const ctx = await contexteMeta(deps, tenantId);
+      const tous = await chezMeta(() => ctx.client.listMessagesInteractifs(ctx.pn));
+      const messages = Array.isArray(tous) ? tous : [];
+      if (voulu === undefined) return { interactive_messages: messages.map((m) => vueMessage(m, false)) };
+      const m = messages.find((x) => x.id === voulu);
+      if (!m) throw new RefusOutil('message interactif inconnu de cet agent (list_meta_agent_interactive_messages)', 'not_found');
+      return { interactive_messages: [vueMessage(m)] };
+    },
+  },
+  {
+    ...ficheOutilMcp('create_meta_agent_interactive_message'),
+    fonction: 'agent_meta',
+    description:
+      'Creates an interactive message of the Meta Business Agent, as the console does: a title, a type, and its '
+      + 'instructions. A flow message opens a WhatsApp form: form_id is required for it, refused for any other type, and '
+      + 'must be a PUBLISHED form of the workspace (list_whatsapp_forms). The type and the form never change afterwards.'
+      + EN_DIRECT,
+    annotations: ecriture('Create a Meta Business Agent interactive message', false, true),
+    entree: {
+      type: 'object',
+      properties: {
+        title: TITRE_MESSAGE,
+        type: { type: 'string', enum: [...TYPES_MESSAGE_INTERACTIF], description: 'The WhatsApp component.' },
+        instructions: CONSIGNE_MESSAGE,
+        form_id: {
+          type: 'string', minLength: 1, maxLength: 20, pattern: ID_FORMULAIRE_MESSAGE_RE.source,
+          description: 'The Meta id of a published WhatsApp form of the workspace, for type flow only (list_whatsapp_forms).',
+        },
+      },
+      required: ['title', 'type', 'instructions'],
+      additionalProperties: false,
+    },
+    ecran: () => ECRANS.agentMeta('messages_interactifs'),
+    async executer(deps, tenantId, args, personne) {
+      personneRequise(personne);
+      const v = validerCreation({ titre: args.title, type: args.type, consigne: args.instructions, formulaireId: args.form_id });
+      if (!v.ok) throw new RefusOutil(enParametres(v.erreur), 'invalid_args');
+      const ctx = await contexteMeta(deps, tenantId);
+      // 🔴 Filtré sur l'espace en base, comme la route : un message ne peut ouvrir que les formulaires publiés de SON espace.
+      if (v.valeur.formulaireId !== null && !(await deps.agentMeta.formulaires.estPublie(tenantId, v.valeur.formulaireId))) {
+        throw new RefusOutil('form_id : ce formulaire n’est pas un formulaire publié de cet espace (list_whatsapp_forms)', 'invalid_args');
+      }
+      return vueMessage(await chezMeta(() => ctx.client.creerMessageInteractif(ctx.pn, v.valeur)));
+    },
+  },
+  {
+    ...ficheOutilMcp('update_meta_agent_interactive_message'),
+    fonction: 'agent_meta',
+    description:
+      'Updates an interactive message of the Meta Business Agent (message_id from list_meta_agent_interactive_messages), '
+      + 'as the console does: only the fields provided change, among its title, its instructions and whether it is active '
+      + '(active false: the agent no longer sends it). Its type and its form never change: delete it and create another.'
+      + EN_DIRECT,
+    annotations: ecriture('Update a Meta Business Agent interactive message', true, true),
+    phraseClesInconnues: (inconnues) => (inconnues.some((c) => c === 'type' || c === 'form_id')
+      ? 'le type et le formulaire ne se changent pas : supprimez ce message et recréez-le'
+      : undefined),
+    entree: {
+      type: 'object',
+      properties: {
+        message_id: ID_MESSAGE,
+        title: TITRE_MESSAGE,
+        instructions: CONSIGNE_MESSAGE,
+        active: { type: 'boolean', description: 'Whether the agent may send it.' },
+      },
+      required: ['message_id'],
+      additionalProperties: false,
+    },
+    ecran: () => ECRANS.agentMeta('messages_interactifs'),
+    async executer(deps, tenantId, args, personne) {
+      personneRequise(personne);
+      const id = idMessage(args);
+      const voulu: Record<string, unknown> = {};
+      if (args.title !== undefined) voulu.titre = args.title;
+      if (args.instructions !== undefined) voulu.consigne = args.instructions;
+      if (args.active !== undefined) voulu.actif = args.active;
+      if (Object.keys(voulu).length === 0) throw new RefusOutil('rien à changer : title, instructions ou active', 'invalid_args');
+      const v = validerModification(voulu);
+      if (!v.ok) throw new RefusOutil(enParametres(v.erreur), 'invalid_args');
+      const ctx = await contexteMeta(deps, tenantId);
+      return vueMessage(await chezMeta(() => ctx.client.modifierMessageInteractif(ctx.pn, id, v.valeur)));
+    },
+  },
+  {
+    ...ficheOutilMcp('delete_meta_agent_interactive_message'),
+    fonction: 'agent_meta',
+    description: 'Deletes an interactive message of the Meta Business Agent (message_id from '
+      + 'list_meta_agent_interactive_messages). Meta keeps no copy: it stays readable in the History tab of the console.'
+      + EN_DIRECT,
+    annotations: ecriture('Delete a Meta Business Agent interactive message', true, true),
+    entree: { type: 'object', properties: { message_id: ID_MESSAGE }, required: ['message_id'], additionalProperties: false },
+    ecran: () => ECRANS.agentMeta('messages_interactifs'),
+    async executer(deps, tenantId, args, personne) {
+      const p = personneRequise(personne);
+      const id = idMessage(args);
+      const ctx = await contexteMeta(deps, tenantId);
+      return chezMeta(() => supprimerMessageInteractifAvecTrace(
+        deps.agentMeta, tenantId, p.userId, id,
+        () => ctx.client.listMessagesInteractifs(ctx.pn),
+        () => ctx.client.supprimerMessageInteractif(ctx.pn, id),
+      ));
+    },
+  },
+  {
+    ...ficheOutilMcp('list_meta_agent_websites'),
+    fonction: 'agent_meta',
+    description: 'Lists the websites Meta reads for the Meta Business Agent knowledge (console Websites tab), each with '
+      + 'where Meta stands in reading it (crawl_status, pages_crawled, last_crawled_at).',
+    annotations: lecture('List the Meta Business Agent websites', true),
+    entree: SANS_ARGUMENT,
+    async executer(deps, tenantId) {
+      const ctx = await contexteMeta(deps, tenantId);
+      const sites = await chezMeta(() => ctx.client.listWebsites(ctx.pn));
+      return { websites: (Array.isArray(sites) ? sites : []).map(vueSite) };
+    },
+  },
+  {
+    ...ficheOutilMcp('add_meta_agent_website'),
+    fonction: 'agent_meta',
+    description: 'Adds a website to the Meta Business Agent knowledge, as the console does, by its full address. Meta reads '
+      + 'it afterwards: list_meta_agent_websites tells where it stands.',
+    annotations: ecriture('Add a Meta Business Agent website', false, true),
+    entree: { type: 'object', properties: { url: URL_SITE }, required: ['url'], additionalProperties: false },
+    ecran: () => ECRANS.agentMeta('sites'),
+    async executer(deps, tenantId, args, personne) {
+      const p = personneRequise(personne);
+      const url = texteObligatoire(args, 'url', 2048);
+      const ctx = await contexteMeta(deps, tenantId);
+      return valeurMutation(await chezMeta(() => appliquerDepuisFormulaire(deps.agentMeta, ctx, p.userId, { type: 'site.ajouter', url })));
+    },
+  },
+  {
+    ...ficheOutilMcp('delete_meta_agent_website'),
+    fonction: 'agent_meta',
+    description: 'Removes a website from the Meta Business Agent knowledge (website_id from list_meta_agent_websites). It '
+      + 'stays readable in the History tab of the console.' + EN_DIRECT,
+    annotations: ecriture('Remove a Meta Business Agent website', true, true),
+    entree: { type: 'object', properties: { website_id: ID_META('website', 'list_meta_agent_websites') }, required: ['website_id'], additionalProperties: false },
+    ecran: () => ECRANS.agentMeta('sites'),
+    async executer(deps, tenantId, args, personne) {
+      const p = personneRequise(personne);
+      const id = texteObligatoire(args, 'website_id', 200);
+      const ctx = await contexteMeta(deps, tenantId);
+      return valeurMutation(await chezMeta(() => appliquerDepuisFormulaire(deps.agentMeta, ctx, p.userId, { type: 'site.supprimer', id })));
+    },
+  },
+  {
+    ...ficheOutilMcp('list_meta_agent_files'),
+    fonction: 'agent_meta',
+    description: 'Lists the documents of the Meta Business Agent knowledge (console Files tab), each with its name. Meta '
+      + 'gives no reading status for a document, and its content does not read back.',
+    annotations: lecture('List the Meta Business Agent files', true),
+    entree: SANS_ARGUMENT,
+    async executer(deps, tenantId) {
+      const ctx = await contexteMeta(deps, tenantId);
+      const fichiers = await chezMeta(() => ctx.client.listFiles(ctx.pn));
+      return { files: (Array.isArray(fichiers) ? fichiers : []).map(vueFichier) };
+    },
+  },
+  {
+    ...ficheOutilMcp('add_meta_agent_file'),
+    fonction: 'agent_meta',
+    description:
+      'Adds a document to the Meta Business Agent knowledge from its public HTTPS address, as the console Files tab does '
+      + 'from the computer. The server downloads it (no redirection followed, an address inside a private network '
+      + `refused), ${MAX_FICHIER / 1024 / 1024} MB at most. Its type is read from the extension of name, as in the console: `
+      + `${FORMATS_DOCUMENT}, and its content must match (a sharing link that SHOWS the file returns a web page, refused). `
+      + 'Counts toward the heavy operations of the workspace. Meta reads it afterwards: accepting the file does not say it '
+      + 'has read it, indexing_unknown says so.',
+    annotations: ecriture('Add a Meta Business Agent file', false, true),
+    entree: {
+      type: 'object',
+      properties: {
+        url: URL_FICHIER,
+        name: { type: 'string', minLength: 1, maxLength: 120, description: `The file name with its extension (${FORMATS_DOCUMENT}), e.g. "Price list 2027.pdf".` },
+      },
+      required: ['url', 'name'],
+      additionalProperties: false,
+    },
+    ecran: () => ECRANS.agentMeta('fichiers'),
+    async executer(deps, tenantId, args, personne) {
+      personneRequise(personne);
+      const url = texteObligatoire(args, 'url', 2048);
+      const nom = texteObligatoire(args, 'name', 120);
+      const mime = typeDuDocument(nom);
+      if (mime === null) throw new RefusOutil(`format non accepté par Meta : le nom doit finir par ${FORMATS_DOCUMENT}`, 'unsupported');
+      const ctx = await contexteMeta(deps, tenantId);
+      // Le plafond des opérations lourdes de l'espace, comme `add_media` sur le même chemin de téléchargement.
+      await plafondCouteux(deps, tenantId);
+      const rendre = deps.medias.places.prendre();
+      if (rendre === null) throw new RefusOutil('trop de fichiers en cours de téléchargement, réessayez dans un instant', 'rate_limited', { reessayerDansS: 2 });
+      try {
+        const lu = await deps.medias.telecharger(url, MAX_FICHIER);
+        if ('refus' in lu) {
+          throw new RefusOutil(`fichier : ${lu.refus}`, lu.refus.startsWith('fichier trop lourd') ? 'too_large' : 'invalid_args');
+        }
+        if (lu.octets.length === 0) throw new RefusOutil('fichier vide', 'invalid_args');
+        if (!tailleFichierOk(lu.octets.length)) throw new RefusOutil(`fichier trop lourd (${MAX_FICHIER / 1024 / 1024} Mo au plus)`, 'too_large');
+        if (!contenuConforme(mime, lu.octets)) {
+          throw new RefusOutil(`l’adresse ne rend pas un fichier ${EXTENSIONS_FICHIER[mime]} : sans doute une page web (un lien de partage qui affiche le fichier au lieu de le télécharger)`, 'unsupported');
+        }
+        const octets = lu.octets;
+        const cree = await chezMeta(() => ctx.client.uploadFile(ctx.pn, nom, new Blob([new Uint8Array(octets)], { type: mime })));
+        // Un dépôt accepté par Meta veut dire « fichier reçu », pas « contenu exploitable » : aucun champ ne dit l'indexation.
+        // Un 201 sans corps lisible : le dépôt est fait, la console le tolère aussi.
+        return { file: cree !== null && typeof cree === 'object' ? vueFichier(cree) : null, indexing_unknown: true };
+      } finally {
+        rendre();
+      }
+    },
+  },
+  {
+    ...ficheOutilMcp('delete_meta_agent_file'),
+    fonction: 'agent_meta',
+    description: 'Removes a document from the Meta Business Agent knowledge (file_id from list_meta_agent_files). It stays '
+      + 'named in the History tab of the console.' + EN_DIRECT,
+    annotations: ecriture('Remove a Meta Business Agent file', true, true),
+    entree: { type: 'object', properties: { file_id: ID_META('file', 'list_meta_agent_files') }, required: ['file_id'], additionalProperties: false },
+    ecran: () => ECRANS.agentMeta('fichiers'),
+    async executer(deps, tenantId, args, personne) {
+      const p = personneRequise(personne);
+      const id = texteObligatoire(args, 'file_id', 200);
+      const ctx = await contexteMeta(deps, tenantId);
+      return valeurMutation(await chezMeta(() => appliquerDepuisFormulaire(deps.agentMeta, ctx, p.userId, { type: 'fichier.supprimer', id })));
     },
   },
 ];

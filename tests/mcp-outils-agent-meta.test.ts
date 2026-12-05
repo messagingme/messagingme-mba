@@ -9,6 +9,8 @@ import { MetaApiError } from '../src/meta/errors';
 import type { AgentSettings, BusinessInfo, Faq, MbaClient, Skill } from '../src/mba/client';
 import type { MbaRouteDeps } from '../src/http/mba';
 import type { EssaiMba, EssaiMbaAEcrire } from '../src/mba/essais';
+import type { KnowledgeFile, Website } from '../src/mba/client';
+import type { CreationMessageInteractif, MessageInteractif, ModificationMessageInteractif } from '../src/mba/messages-interactifs';
 
 /**
  * L'AGENT DE META DEPUIS CLAUDE (lot 7 du CSM, livraison 7.1, plan `docs/superpowers/plans/2026-12-04-csm-lot7-agent-meta.md`) :
@@ -84,8 +86,52 @@ class FauxMeta {
     this.ecrire(`deleteSkill ${pn} ${id}`);
     this.skills = this.skills.filter((s) => s.id !== id);
   }
-  async listWebsites(): Promise<[]> { return []; }
-  async listFiles(): Promise<[]> { return []; }
+  /** Le 2026-12-01 à minuit UTC, en secondes Unix, comme Meta date les messages interactifs. */
+  messages: MessageInteractif[] = [{
+    id: 'm1', titre: 'boutons-rdv', type: 'interactive_reply_buttons', actif: true,
+    consigne: 'Quand : le client veut un rendez-vous\nTrois boutons : matin, midi, soir.', formulaireId: null, creeLe: 1796083200, modifieLe: 1796083200,
+  }];
+  websites: Website[] = [];
+  files: KnowledgeFile[] = [{ id: 'd0', file_name: 'ancien.pdf', status: 'ready' }];
+  async listMessagesInteractifs(pn: string): Promise<MessageInteractif[]> { this.appels.push(`listMessagesInteractifs ${pn}`); return structuredClone(this.messages); }
+  async creerMessageInteractif(pn: string, c: CreationMessageInteractif): Promise<MessageInteractif> {
+    this.ecrire(`creerMessageInteractif ${pn} ${c.titre} ${c.type} ${c.formulaireId ?? '-'}`);
+    const m: MessageInteractif = { id: `m${this.messages.length + 1}`, titre: c.titre, type: c.type, actif: true, consigne: c.consigne, formulaireId: c.formulaireId, creeLe: 1796083200, modifieLe: 1796083200 };
+    this.messages.push(m);
+    return structuredClone(m);
+  }
+  async modifierMessageInteractif(pn: string, id: string, v: ModificationMessageInteractif): Promise<MessageInteractif> {
+    this.ecrire(`modifierMessageInteractif ${pn} ${id} ${JSON.stringify(v)}`);
+    const m = this.messages.find((x) => x.id === id)!;
+    Object.assign(m, v.titre === undefined ? {} : { titre: v.titre }, v.consigne === undefined ? {} : { consigne: v.consigne }, v.actif === undefined ? {} : { actif: v.actif });
+    return structuredClone(m);
+  }
+  async supprimerMessageInteractif(pn: string, id: string): Promise<void> {
+    this.ecrire(`supprimerMessageInteractif ${pn} ${id}`);
+    this.messages = this.messages.filter((x) => x.id !== id);
+  }
+  async listWebsites(pn: string): Promise<Website[]> { this.appels.push(`listWebsites ${pn}`); return structuredClone(this.websites); }
+  async createWebsite(pn: string, url: string): Promise<Website> {
+    this.ecrire(`createWebsite ${pn} ${url}`);
+    const w: Website = { id: `w${this.websites.length + 1}`, url, crawl_status: 'pending' };
+    this.websites.push(w);
+    return structuredClone(w);
+  }
+  async deleteWebsite(pn: string, id: string): Promise<void> {
+    this.ecrire(`deleteWebsite ${pn} ${id}`);
+    this.websites = this.websites.filter((x) => x.id !== id);
+  }
+  async listFiles(pn: string): Promise<KnowledgeFile[]> { this.appels.push(`listFiles ${pn}`); return structuredClone(this.files); }
+  async uploadFile(pn: string, nom: string, contenu: Blob): Promise<KnowledgeFile> {
+    this.ecrire(`uploadFile ${pn} ${nom} ${contenu.type} ${contenu.size}`);
+    const d: KnowledgeFile = { id: 'd1', file_name: nom, status: 'processing' };
+    this.files.push(d);
+    return structuredClone(d);
+  }
+  async deleteFile(pn: string, id: string): Promise<void> {
+    this.ecrire(`deleteFile ${pn} ${id}`);
+    this.files = this.files.filter((x) => x.id !== id);
+  }
   async test(pn: string, message: string, conversationId?: string): Promise<Record<string, unknown>> {
     this.ecrire(`test ${pn} ${message} ${conversationId ?? '-'}`);
     return { agent_response: 'Nous ouvrons à 9 h.', conversation_id: conversationId ?? 'conv-1', quick_replies: ['Merci'] };
@@ -95,6 +141,16 @@ class FauxMeta {
 interface Banc {
   deps: DepsMcp;
   meta: FauxMeta;
+  /** Les adresses téléchargées, le refus du prochain téléchargement, et les places de téléchargement prises. */
+  telechargements: string[];
+  refusTelechargement: string | null;
+  /** Ce que rend le prochain téléchargement, un PDF par défaut. */
+  contenu: Buffer;
+  placeLibre: boolean;
+  places: number;
+  /** Le plafond des opérations lourdes : ouvert ou non, et ses consommations. */
+  plafondLibre: boolean;
+  consommations: number;
   suppressions: Array<Parameters<MbaRouteDeps['journaliserSuppression']>[1]>;
   essais: EssaiMbaAEcrire[];
   clientsOuverts: string[];
@@ -131,7 +187,8 @@ function banc(o: { numero?: string | null; messages?: () => Promise<number>; ess
       poserMessagePassage: async () => { throw new Error('inutile ici'); },
     },
     attendre: async () => {},
-    formulaires: { estPublie: async () => false },
+    // Le seul formulaire publié de l'espace : 123.
+    formulaires: { estPublie: async (tenant: string, flowId: string) => tenant === T && flowId === '123' },
     essais: {
       ecrire: async (tenant: string, pn: string, e: EssaiMbaAEcrire) => {
         expect([tenant, pn]).toEqual([T, PN]);
@@ -145,7 +202,18 @@ function banc(o: { numero?: string | null; messages?: () => Promise<number>; ess
     },
     stats: { messagesEcritsParMba: o.messages ?? (async () => 42) },
   } satisfies MbaRouteDeps;
-  return { deps: { agentMeta } as unknown as DepsMcp, meta, suppressions, essais, clientsOuverts };
+  const b: Banc = { deps: {} as DepsMcp, meta, suppressions, essais, clientsOuverts, telechargements: [], refusTelechargement: null, contenu: Buffer.from('%PDF-1.7'), placeLibre: true, places: 0, plafondLibre: true, consommations: 0 };
+  const medias = {
+    telecharger: async (url: string, plafond: number) => {
+      expect(plafond).toBe(20 * 1024 * 1024);
+      b.telechargements.push(url);
+      return b.refusTelechargement === null ? { octets: b.contenu } : { refus: b.refusTelechargement };
+    },
+    places: { prendre: () => { if (!b.placeLibre) return null; b.places += 1; return () => { b.places -= 1; }; } },
+  };
+  const couteux = { consommer: async (tenant: string) => { expect(tenant).toBe(T); b.consommations += 1; return { accepte: b.plafondLibre, attenteMs: 1000 }; } };
+  b.deps = { agentMeta, medias, couteux } as unknown as DepsMcp;
+  return b;
 }
 
 async function refus(promesse: Promise<unknown>): Promise<RefusOutil> {
@@ -449,5 +517,150 @@ describe('le bac à sable', () => {
       }],
     });
     expect(b.clientsOuverts).toEqual([]);
+  });
+});
+
+describe('les messages interactifs (livraison 7.2)', () => {
+  it('se listent tels que la console les montre', async () => {
+    const b = banc();
+    expect(await outil('list_meta_agent_interactive_messages').executer(b.deps, T, {}, null)).toEqual({
+      interactive_messages: [{
+        message_id: 'm1', title: 'boutons-rdv', type: 'interactive_reply_buttons', active: true,
+        instructions: 'Quand : le client veut un rendez-vous\nTrois boutons : matin, midi, soir.', instructions_truncated: false,
+        form_id: null, created_at: '2026-12-01T00:00:00.000Z', updated_at: '2026-12-01T00:00:00.000Z',
+      }],
+    });
+  });
+
+  it('la liste coupe les longues consignes, message_id rend la consigne entière', async () => {
+    const b = banc();
+    b.meta.messages[0]!.consigne = 'y'.repeat(700);
+    const l = outil('list_meta_agent_interactive_messages');
+    const liste = await l.executer(b.deps, T, {}, null) as { interactive_messages: Array<{ instructions: string; instructions_truncated: boolean }> };
+    expect([liste.interactive_messages[0]!.instructions.length, liste.interactive_messages[0]!.instructions_truncated]).toEqual([500, true]);
+    const un = await l.executer(b.deps, T, { message_id: 'm1' }, null) as { interactive_messages: Array<Record<string, unknown>> };
+    expect(un.interactive_messages[0]).toMatchObject({ instructions: 'y'.repeat(700) });
+    expect(un.interactive_messages[0]).not.toHaveProperty('instructions_truncated');
+    expect((await refus(l.executer(b.deps, T, { message_id: 'm9' }, null))).code).toBe('not_found');
+  });
+
+  it('se créent comme dans la console, et un formulaire doit être un formulaire publié de l’espace', async () => {
+    const b = banc();
+    const c = outil('create_meta_agent_interactive_message');
+    const ok = await c.executer(b.deps, T, { title: 'Avis', type: 'cta_url', instructions: 'Un lien vers les avis.' }, PERSONNE);
+    expect(ok).toMatchObject({ message_id: 'm2', title: 'avis', type: 'cta_url', active: true, form_id: null });
+    expect(b.meta.appels).toContain(`creerMessageInteractif ${PN} avis cta_url -`);
+    expect((await refus(c.executer(b.deps, T, { title: 'devis', type: 'flow', instructions: 'Le devis.', form_id: '999' }, PERSONNE))).message)
+      .toContain('form_id : ce formulaire n’est pas un formulaire publié de cet espace');
+    expect(b.meta.appels.filter((a) => a.startsWith('creerMessageInteractif')), 'le refus du formulaire passe avant Meta').toEqual([`creerMessageInteractif ${PN} avis cta_url -`]);
+    expect((await refus(c.executer(b.deps, T, { title: 'devis', type: 'flow', instructions: 'Le devis.' }, PERSONNE))).message)
+      .toBe('form_id : un formulaire est requis pour un message de type formulaire');
+    await c.executer(b.deps, T, { title: 'devis', type: 'flow', instructions: 'Le devis.', form_id: '123' }, PERSONNE);
+    expect(b.meta.appels).toContain(`creerMessageInteractif ${PN} devis flow 123`);
+    expect((await refus(c.executer(b.deps, T, { title: 'x', type: 'sondage', instructions: 'Q' }, PERSONNE))).message).toContain('type inconnu');
+    expect((await refus(c.executer(b.deps, T, { title: 'x', type: 'image', instructions: 'é'.repeat(10_001) }, PERSONNE))).message)
+      .toMatch(/^instructions trop long/);
+  });
+
+  it('une modification ne change que les champs fournis, jamais le type', async () => {
+    const b = banc();
+    const u = outil('update_meta_agent_interactive_message');
+    await u.executer(b.deps, T, { message_id: 'm1', active: false }, PERSONNE);
+    expect(b.meta.appels).toContain(`modifierMessageInteractif ${PN} m1 {"actif":false}`);
+    expect((await refus(u.executer(b.deps, T, { message_id: 'm1' }, PERSONNE))).message).toContain('rien à changer');
+    expect((await refus(u.executer(b.deps, T, { message_id: '../x', title: 'a' }, PERSONNE))).message).toContain('identifiant de message interactif invalide');
+    expect(u.phraseClesInconnues?.(['type'])).toBe('le type et le formulaire ne se changent pas : supprimez ce message et recréez-le');
+    expect(u.phraseClesInconnues?.(['couleur'])).toBeUndefined();
+  });
+
+  it('🔴 une suppression laisse sa ligne à l’historique', async () => {
+    const b = banc();
+    expect(await outil('delete_meta_agent_interactive_message').executer(b.deps, T, { message_id: 'm1' }, PERSONNE)).toEqual({ deleted: 'm1' });
+    expect(b.suppressions).toMatchObject([{ element: 'message_interactif', cible: 'm1', libelle: 'Message interactif : boutons-rdv', acteurId: MOI }]);
+  });
+});
+
+describe('les sites et les documents (livraison 7.2)', () => {
+  it('un site s’ajoute par son adresse, se liste avec sa lecture par Meta, et sa suppression se journalise', async () => {
+    const b = banc();
+    await outil('add_meta_agent_website').executer(b.deps, T, { url: 'https://www.velos.fr' }, PERSONNE);
+    expect(await outil('list_meta_agent_websites').executer(b.deps, T, {}, null)).toEqual({
+      websites: [{ website_id: 'w1', url: 'https://www.velos.fr', crawl_status: 'pending', pages_crawled: null, last_crawled_at: null }],
+    });
+    expect((await refus(outil('add_meta_agent_website').executer(b.deps, T, { url: 'velos' }, PERSONNE))).message).toContain('URL invalide');
+    await outil('delete_meta_agent_website').executer(b.deps, T, { website_id: 'w1' }, PERSONNE);
+    expect(b.suppressions).toMatchObject([{ element: 'site', cible: 'w1', libelle: 'Site : https://www.velos.fr', acteurId: MOI }]);
+  });
+
+  it('un document se télécharge depuis son adresse, se dépose avec le type de son extension, et Meta ne dit pas l’avoir lu', async () => {
+    const b = banc();
+    const r = await outil('add_meta_agent_file').executer(b.deps, T, { url: 'https://cdn.velos.fr/tarifs.pdf', name: 'Tarifs 2027.pdf' }, PERSONNE);
+    expect(r).toEqual({ file: { file_id: 'd1', file_name: 'Tarifs 2027.pdf', status: 'processing', created_at: null }, indexing_unknown: true });
+    expect(b.telechargements).toEqual(['https://cdn.velos.fr/tarifs.pdf']);
+    expect(b.meta.appels).toContain(`uploadFile ${PN} Tarifs 2027.pdf application/pdf 8`);
+    expect([b.places, b.consommations]).toEqual([0, 1]);
+    expect(await outil('list_meta_agent_files').executer(b.deps, T, {}, null)).toEqual({
+      files: [{ file_id: 'd0', file_name: 'ancien.pdf', status: 'ready', created_at: null }, { file_id: 'd1', file_name: 'Tarifs 2027.pdf', status: 'processing', created_at: null }],
+    });
+  });
+
+  it('le type d’un document se lit sur son extension, et son contenu doit y répondre', async () => {
+    const b = banc();
+    const a = outil('add_meta_agent_file');
+    b.contenu = Buffer.from([0x50, 0x4b, 0x03, 0x04, 0x14, 0x00]);
+    await a.executer(b.deps, T, { url: 'https://cdn.velos.fr/guide', name: 'Guide.docx' }, PERSONNE);
+    b.contenu = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00]);
+    await a.executer(b.deps, T, { url: 'https://cdn.velos.fr/photo', name: 'Atelier.JPEG' }, PERSONNE);
+    expect(b.meta.appels.filter((x) => x.startsWith('uploadFile'))).toEqual([
+      `uploadFile ${PN} Guide.docx application/vnd.openxmlformats-officedocument.wordprocessingml.document 6`,
+      `uploadFile ${PN} Atelier.JPEG image/jpeg 5`,
+    ]);
+    b.contenu = Buffer.from('<!DOCTYPE html><html>Drive</html>');
+    const page = await refus(a.executer(b.deps, T, { url: 'https://drive.example.com/view', name: 'Tarifs.pdf' }, PERSONNE));
+    expect([page.code, page.message]).toEqual(['unsupported', 'l’adresse ne rend pas un fichier pdf : sans doute une page web (un lien de partage qui affiche le fichier au lieu de le télécharger)']);
+    b.contenu = Buffer.alloc(0);
+    expect((await refus(a.executer(b.deps, T, { url: 'https://cdn.velos.fr/vide.pdf', name: 'vide.pdf' }, PERSONNE))).message).toBe('fichier vide');
+    expect(b.places).toBe(0);
+  });
+
+  it('un dépôt passe par le plafond des opérations lourdes, après le numéro et avant le téléchargement', async () => {
+    const sans = banc({ numero: null });
+    expect((await refus(outil('add_meta_agent_file').executer(sans.deps, T, { url: 'https://cdn.velos.fr/a.pdf', name: 'a.pdf' }, PERSONNE))).code).toBe('conflict');
+    expect([sans.telechargements, sans.consommations]).toEqual([[], 0]);
+    const b = banc();
+    b.plafondLibre = false;
+    expect((await refus(outil('add_meta_agent_file').executer(b.deps, T, { url: 'https://cdn.velos.fr/a.pdf', name: 'a.pdf' }, PERSONNE))).code).toBe('rate_limited');
+    expect([b.telechargements, b.places]).toEqual([[], 0]);
+  });
+
+  it('un dépôt que Meta accepte sans corps lisible reste un dépôt fait', async () => {
+    const b = banc();
+    (b.meta as unknown as { uploadFile: () => Promise<null> }).uploadFile = async () => null;
+    expect(await outil('add_meta_agent_file').executer(b.deps, T, { url: 'https://cdn.velos.fr/a.pdf', name: 'a.pdf' }, PERSONNE)).toEqual({ file: null, indexing_unknown: true });
+  });
+
+  it('chaque onglet qu’une écriture ouvre existe dans la page de l’agent de Meta', () => {
+    const page = readFileSync(resolve(__dirname, '../web/app/mba/parametres/page.tsx'), 'utf8');
+    const onglets = /const ONGLETS = \[([^\]]+)\] as const;/.exec(page)?.[1];
+    expect(onglets, 'la liste des onglets de la page n’est plus là où ce test la cherche').toBeTruthy();
+    for (const o of ['business', 'faq', 'competences', 'test', 'messages_interactifs', 'sites', 'fichiers']) expect(onglets, o).toContain(`'${o}'`);
+  });
+
+  it('refuse une extension que Meta ne prend pas, un fichier refusé au téléchargement, et sans place libre', async () => {
+    const b = banc();
+    const a = outil('add_meta_agent_file');
+    expect((await refus(a.executer(b.deps, T, { url: 'https://cdn.velos.fr/notes.txt', name: 'notes.txt' }, PERSONNE))).code).toBe('unsupported');
+    expect(b.telechargements).toEqual([]);
+    b.refusTelechargement = 'fichier trop lourd (20 Mo au plus)';
+    expect((await refus(a.executer(b.deps, T, { url: 'https://cdn.velos.fr/gros.pdf', name: 'gros.pdf' }, PERSONNE))).code).toBe('too_large');
+    expect(b.places).toBe(0);
+    b.placeLibre = false;
+    expect((await refus(a.executer(b.deps, T, { url: 'https://cdn.velos.fr/a.pdf', name: 'a.pdf' }, PERSONNE))).code).toBe('rate_limited');
+  });
+
+  it('🔴 la suppression d’un document se journalise', async () => {
+    const b = banc();
+    await outil('delete_meta_agent_file').executer(b.deps, T, { file_id: 'd0' }, PERSONNE);
+    expect(b.suppressions).toMatchObject([{ element: 'fichier', cible: 'd0', libelle: 'Document : ancien.pdf', acteurId: MOI }]);
   });
 });

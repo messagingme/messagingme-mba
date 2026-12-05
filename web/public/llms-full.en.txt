@@ -5560,6 +5560,16 @@ Tools marked "OAuth connection required" act on behalf of a person: an API key d
 | delete_meta_agent_skill | mcp:write OAuth connection required | Delete a Meta Business Agent skill; the history keeps it. |
 | test_meta_agent | mcp:write OAuth connection required | Try the Meta Business Agent in Meta’s sandbox, with no real recipient. |
 | list_meta_agent_tests | mcp:read | The latest Meta Business Agent tests. |
+| list_meta_agent_interactive_messages | mcp:read | The Meta Business Agent interactive messages: buttons, list, link, form, carousel. |
+| create_meta_agent_interactive_message | mcp:write OAuth connection required | Create a Meta Business Agent interactive message, and say when it sends it. |
+| update_meta_agent_interactive_message | mcp:write OAuth connection required | Update a Meta Business Agent interactive message, or turn it off. |
+| delete_meta_agent_interactive_message | mcp:write OAuth connection required | Delete a Meta Business Agent interactive message; the history keeps it. |
+| list_meta_agent_websites | mcp:read | The websites Meta reads for its agent, and where it stands. |
+| add_meta_agent_website | mcp:write OAuth connection required | Add a website to the Meta Business Agent knowledge. |
+| delete_meta_agent_website | mcp:write OAuth connection required | Remove a website from the Meta Business Agent knowledge. |
+| list_meta_agent_files | mcp:read | The documents of the Meta Business Agent knowledge. |
+| add_meta_agent_file | mcp:write OAuth connection required | Add a document to the Meta Business Agent knowledge, from its address. |
+| delete_meta_agent_file | mcp:write OAuth connection required | Remove a document from the Meta Business Agent knowledge. |
 
 ### Conversations
 

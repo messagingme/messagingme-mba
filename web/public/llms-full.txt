@@ -5561,6 +5561,16 @@ Les outils marqués « connexion OAuth requise » agissent au nom d’une person
 | delete_meta_agent_skill | mcp:write connexion OAuth requise | Supprimer une compétence de l’agent de Meta ; l’historique la garde. |
 | test_meta_agent | mcp:write connexion OAuth requise | Essayer l’agent de Meta dans le bac à sable de Meta, sans destinataire réel. |
 | list_meta_agent_tests | mcp:read | Les derniers essais de l’agent de Meta. |
+| list_meta_agent_interactive_messages | mcp:read | Les messages interactifs de l’agent de Meta : boutons, liste, lien, formulaire, carrousel. |
+| create_meta_agent_interactive_message | mcp:write connexion OAuth requise | Créer un message interactif de l’agent de Meta, et dire quand il l’envoie. |
+| update_meta_agent_interactive_message | mcp:write connexion OAuth requise | Modifier un message interactif de l’agent de Meta, ou l’éteindre. |
+| delete_meta_agent_interactive_message | mcp:write connexion OAuth requise | Supprimer un message interactif de l’agent de Meta ; l’historique le garde. |
+| list_meta_agent_websites | mcp:read | Les sites que Meta lit pour l’agent de Meta, et où il en est. |
+| add_meta_agent_website | mcp:write connexion OAuth requise | Ajouter un site à la connaissance de l’agent de Meta. |
+| delete_meta_agent_website | mcp:write connexion OAuth requise | Retirer un site de la connaissance de l’agent de Meta. |
+| list_meta_agent_files | mcp:read | Les documents de la connaissance de l’agent de Meta. |
+| add_meta_agent_file | mcp:write connexion OAuth requise | Déposer un document dans la connaissance de l’agent de Meta, depuis son adresse. |
+| delete_meta_agent_file | mcp:write connexion OAuth requise | Retirer un document de la connaissance de l’agent de Meta. |
 
 ### Conversations
 

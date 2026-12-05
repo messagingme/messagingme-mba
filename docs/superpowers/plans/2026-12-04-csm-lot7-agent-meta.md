@@ -92,3 +92,43 @@ une consigne, supprimer l'entrée de FAQ, puis retrouver les deux suppressions d
 ### Déploiement
 
 Aucune migration. L'API par `deploy-scaleway.yml` (`migration=aucune`), puis le plugin (`plugin.yml`, version montée).
+
+## Livraison 7.2 : le reste de sa connaissance
+
+### Les dix outils (fonction d'offre `agent_meta`)
+
+| Outil | Routes servies | Nature |
+|---|---|---|
+| `list_meta_agent_interactive_messages` | `GET .../messages-interactifs` | lecture |
+| `create_meta_agent_interactive_message` | `POST .../messages-interactifs` | écriture |
+| `update_meta_agent_interactive_message` | `PUT .../messages-interactifs/:messageId` | écriture |
+| `delete_meta_agent_interactive_message` | `DELETE .../messages-interactifs/:messageId` | écriture |
+| `list_meta_agent_websites` | `GET .../websites` | lecture |
+| `add_meta_agent_website`, `delete_meta_agent_website` | `POST`, `DELETE .../websites` | écriture |
+| `list_meta_agent_files` | `GET .../files` | lecture |
+| `add_meta_agent_file`, `delete_meta_agent_file` | `POST`, `DELETE .../files` | écriture |
+
+### Les règles, en plus de celles de la 7.1
+
+1. **Un message interactif se valide comme dans la console** (`validerCreation`, `validerModification`) : le titre en
+   slug, la consigne bornée en octets (un caractère accentué en compte deux), le formulaire requis pour le seul type
+   `flow` et vérifié en base comme un formulaire PUBLIÉ de l'espace ; ni le type ni le formulaire ne se changent après
+   coup (Meta l'ignorerait en silence). Sa suppression se journalise comme dans la console.
+2. **Un document se dépose depuis une adresse publique HTTPS**, jamais en contenu dans l'appel : le serveur le télécharge
+   par le chemin de `add_media` (aucune redirection suivie, aucune adresse interne, une place de téléchargement à la
+   fois par copie), au plafond de la console (20 Mo). Son type se lit sur l'extension du nom, comme la console l'exige
+   (pdf, doc, docx, png, jpg, csv, xlsx). Un dépôt accepté ne dit pas que Meta l'a indexé : l'outil le dit.
+3. **Un site s'ajoute par son adresse complète**, comme dans la console ; Meta le lit ensuite (`crawl_status`).
+
+### Tests
+
+`tests/mcp-outils-agent-meta.test.ts`, sur le même faux client de Meta : les trois familles, les refus de la console
+(formulaire d'un autre espace ou non publié, type changé, adresse refusée, extension inconnue, fichier trop lourd),
+l'historique de chaque suppression, et la parité des dix routes.
+
+### Méthode et essai réel
+
+La même que la 7.1 (implémenteur, une relecture indépendante, mutations), pour les mêmes raisons. Essai réel 342 sur
+l'agent de Meta de la SANDBOX : un site ajouté puis retiré, un document déposé depuis une adresse publique puis retiré,
+un message interactif à boutons créé, essayé au bac à sable, éteint puis supprimé, et les trois suppressions dans
+l'onglet Historique.

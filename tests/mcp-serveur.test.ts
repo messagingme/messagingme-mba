@@ -1172,20 +1172,30 @@ describe('serveur MCP : cohérence du catalogue', () => {
       update_meta_agent_skill: [true, true, true],
       delete_meta_agent_skill: [true, true, true],
       test_meta_agent: [true, false, true],
+      // Livraison 7.2 : un message, un site ou un document de plus à chaque création ; reposer les mêmes champs ou supprimer de
+      // nouveau ne change plus rien.
+      create_meta_agent_interactive_message: [true, false, true],
+      update_meta_agent_interactive_message: [true, true, true],
+      delete_meta_agent_interactive_message: [true, true, true],
+      add_meta_agent_website: [true, false, true],
+      delete_meta_agent_website: [true, true, true],
+      add_meta_agent_file: [true, false, true],
+      delete_meta_agent_file: [true, true, true],
     });
-    // Une lecture ne touche personne hors de l'espace, à DOUZE exceptions nommées : `preview_site` va lire un site tiers,
+    // Une lecture ne touche personne hors de l'espace, à QUINZE exceptions nommées : `preview_site` va lire un site tiers,
     // `preview_shopify_customers` les clients de la boutique chez Shopify (lot 3), `preview_shopify_order_history` ses
     // commandes (segments Shopify, lot 5), `get_account_status` relit le compte WhatsApp chez Meta (CSM, B7),
     // `get_contact_report` demande à Meta les tarifs qui chiffrent les envois d'une fiche (CSM, B10), `get_billing` lit
     // les factures et le tarif chez Stripe (CSM, B10, livraison 6a), et `get_template_stats` rend la facture de Meta
     // elle-même (CSM, B10, livraison 7f-1), quand `get_message_stats`, `get_campaign_stats` et `get_roi_stats` n'en tirent
     // qu'une estimation, calculée chez nous depuis des tarifs en cache. Les cinq lectures de l'agent de Meta (lot 7 du CSM,
-    // livraison 7.1) le lisent chez Meta, et l'aperçu d'un import de sa FAQ peut aller lire une page tierce ; ses essais
-    // gardés, eux, se lisent chez nous.
+    // livraison 7.1) le lisent chez Meta, comme les trois listes de la 7.2, et l'aperçu d'un import de sa FAQ peut aller lire
+    // une page tierce ; ses essais gardés, eux, se lisent chez nous.
     const lecturesEnMondeOuvert = OUTILS.filter((x) => x.annotations.readOnlyHint && x.annotations.openWorldHint).map((o) => o.nom);
     expect(lecturesEnMondeOuvert.sort()).toEqual([
       'get_account_status', 'get_billing', 'get_contact_report', 'get_meta_agent', 'get_meta_agent_business_info',
-      'get_template_stats', 'list_meta_agent_faq', 'list_meta_agent_skills', 'preview_meta_agent_faq_import',
+      'get_template_stats', 'list_meta_agent_faq', 'list_meta_agent_files', 'list_meta_agent_interactive_messages',
+      'list_meta_agent_skills', 'list_meta_agent_websites', 'preview_meta_agent_faq_import',
       'preview_shopify_customers', 'preview_shopify_order_history', 'preview_site',
     ]);
   });
@@ -1356,6 +1366,8 @@ const FONCTION_DES_OUTILS: Readonly<Record<string, string>> = {
   delete_meta_agent_faq: 'agent_meta', preview_meta_agent_faq_import: 'agent_meta', import_meta_agent_faq: 'agent_meta',
   list_meta_agent_skills: 'agent_meta', add_meta_agent_skill: 'agent_meta', update_meta_agent_skill: 'agent_meta',
   delete_meta_agent_skill: 'agent_meta', test_meta_agent: 'agent_meta', list_meta_agent_tests: 'agent_meta',
+  // Le reste de sa connaissance (livraison 7.2).
+  list_meta_agent_interactive_messages: 'agent_meta', create_meta_agent_interactive_message: 'agent_meta', update_meta_agent_interactive_message: 'agent_meta', delete_meta_agent_interactive_message: 'agent_meta', list_meta_agent_websites: 'agent_meta', add_meta_agent_website: 'agent_meta', delete_meta_agent_website: 'agent_meta', list_meta_agent_files: 'agent_meta', add_meta_agent_file: 'agent_meta', delete_meta_agent_file: 'agent_meta',
   get_message_media: 'inbox',
   erase_conversation_messages: 'inbox',
   // Les chiffres du Pro (2026-10-13) : la fonction statistiques ; get_message_stats reste ouvert (l'essentiel en Free).

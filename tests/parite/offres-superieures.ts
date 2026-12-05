@@ -24,8 +24,9 @@ const lot7 = (quoi: string): RouteOffreSuperieure => ({ quoi });
 const outil = (...outils: string[]): RouteOffreSuperieure => ({ outils });
 // L'agent de Meta et le RCS emportent au lot 7 leurs blocs de scénario, que la recette ne dit pas (B10, livraison 8e) ;
 // les autres blocs qu'elle ne dit pas sont laissés à l'éditeur (`RESTE_A_L_EDITEUR`, `tests/parite/adresses.ts`).
-// L'état, la fiche d'activité, la FAQ, les compétences et le bac à sable de l'agent de Meta sont servis (livraison 7.1).
-const MBA = lot7('l’agent de Meta (Meta Business Agent) : plafond, réglages, allumage, messages interactifs, sites, fichiers, tableau des 30 jours ; et l’envoi au MBA d’un scénario (son bloc « Envoyer au MBA »), que la recette ne dit pas');
+// L'état, la fiche d'activité, la FAQ, les compétences et le bac à sable de l'agent de Meta sont servis (livraison 7.1),
+// ses messages interactifs, ses sites et ses documents aussi (livraison 7.2).
+const MBA = lot7('l’agent de Meta (Meta Business Agent) : plafond, réglages, allumage, tableau des 30 jours ; et l’envoi au MBA d’un scénario (son bloc « Envoyer au MBA »), que la recette ne dit pas');
 const MBA_ASSISTANT = lot7('l’assistant de configuration de l’agent de Meta');
 const MBA_OUTILS = lot7('les outils de l’agent de Meta (blocs, serveurs MCP, activation)');
 const MBA_PUBLICATION = lot7('la publication de l’agent de Meta');
@@ -187,16 +188,16 @@ export const OFFRES_SUPERIEURES: Readonly<Record<string, RouteOffreSuperieure>> 
   'POST /mba/:phoneNumberId/skills': outil('add_meta_agent_skill'),
   'PUT /mba/:phoneNumberId/skills/:skillId': outil('update_meta_agent_skill'),
   'DELETE /mba/:phoneNumberId/skills/:skillId': outil('delete_meta_agent_skill'),
-  'GET /mba/:phoneNumberId/messages-interactifs': MBA,
-  'POST /mba/:phoneNumberId/messages-interactifs': MBA,
-  'PUT /mba/:phoneNumberId/messages-interactifs/:messageId': MBA,
-  'DELETE /mba/:phoneNumberId/messages-interactifs/:messageId': MBA,
-  'GET /mba/:phoneNumberId/websites': MBA,
-  'POST /mba/:phoneNumberId/websites': MBA,
-  'DELETE /mba/:phoneNumberId/websites/:websiteId': MBA,
-  'GET /mba/:phoneNumberId/files': MBA,
-  'POST /mba/:phoneNumberId/files': MBA,
-  'DELETE /mba/:phoneNumberId/files/:fileId': MBA,
+  'GET /mba/:phoneNumberId/messages-interactifs': outil('list_meta_agent_interactive_messages'),
+  'POST /mba/:phoneNumberId/messages-interactifs': outil('create_meta_agent_interactive_message'),
+  'PUT /mba/:phoneNumberId/messages-interactifs/:messageId': outil('update_meta_agent_interactive_message'),
+  'DELETE /mba/:phoneNumberId/messages-interactifs/:messageId': outil('delete_meta_agent_interactive_message'),
+  'GET /mba/:phoneNumberId/websites': outil('list_meta_agent_websites'),
+  'POST /mba/:phoneNumberId/websites': outil('add_meta_agent_website'),
+  'DELETE /mba/:phoneNumberId/websites/:websiteId': outil('delete_meta_agent_website'),
+  'GET /mba/:phoneNumberId/files': outil('list_meta_agent_files'),
+  'POST /mba/:phoneNumberId/files': outil('add_meta_agent_file'),
+  'DELETE /mba/:phoneNumberId/files/:fileId': outil('delete_meta_agent_file'),
   'POST /mba/:phoneNumberId/test': outil('test_meta_agent'),
   'GET /mba/:phoneNumberId/test/essais': outil('list_meta_agent_tests'),
   'PUT /mba-activation': MBA,

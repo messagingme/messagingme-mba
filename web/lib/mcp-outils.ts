@@ -272,6 +272,16 @@ const TEXTES_MCP = {
   delete_meta_agent_skill: ['Supprimer une compétence de l’agent de Meta ; l’historique la garde.', 'Delete a Meta Business Agent skill; the history keeps it.'],
   test_meta_agent: ['Essayer l’agent de Meta dans le bac à sable de Meta, sans destinataire réel.', 'Try the Meta Business Agent in Meta’s sandbox, with no real recipient.'],
   list_meta_agent_tests: ['Les derniers essais de l’agent de Meta.', 'The latest Meta Business Agent tests.'],
+  list_meta_agent_interactive_messages: ['Les messages interactifs de l’agent de Meta : boutons, liste, lien, formulaire, carrousel.', 'The Meta Business Agent interactive messages: buttons, list, link, form, carousel.'],
+  create_meta_agent_interactive_message: ['Créer un message interactif de l’agent de Meta, et dire quand il l’envoie.', 'Create a Meta Business Agent interactive message, and say when it sends it.'],
+  update_meta_agent_interactive_message: ['Modifier un message interactif de l’agent de Meta, ou l’éteindre.', 'Update a Meta Business Agent interactive message, or turn it off.'],
+  delete_meta_agent_interactive_message: ['Supprimer un message interactif de l’agent de Meta ; l’historique le garde.', 'Delete a Meta Business Agent interactive message; the history keeps it.'],
+  list_meta_agent_websites: ['Les sites que Meta lit pour l’agent de Meta, et où il en est.', 'The websites Meta reads for its agent, and where it stands.'],
+  add_meta_agent_website: ['Ajouter un site à la connaissance de l’agent de Meta.', 'Add a website to the Meta Business Agent knowledge.'],
+  delete_meta_agent_website: ['Retirer un site de la connaissance de l’agent de Meta.', 'Remove a website from the Meta Business Agent knowledge.'],
+  list_meta_agent_files: ['Les documents de la connaissance de l’agent de Meta.', 'The documents of the Meta Business Agent knowledge.'],
+  add_meta_agent_file: ['Déposer un document dans la connaissance de l’agent de Meta, depuis son adresse.', 'Add a document to the Meta Business Agent knowledge, from its address.'],
+  delete_meta_agent_file: ['Retirer un document de la connaissance de l’agent de Meta.', 'Remove a document from the Meta Business Agent knowledge.'],
 } satisfies Record<NomOutilMcp, readonly [string, string]>;
 
 export const OUTILS_MCP: OutilDocumente[] = (Object.keys(TEXTES_MCP) as NomOutilMcp[]).map((nom) => {

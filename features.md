@@ -6888,7 +6888,10 @@ Informations, FAQ, Compétences et Tester de la console.
   passage à l'équipe), ce qui reste à faire, et le nombre de messages qu'il a écrits.
 - **Écrire sa connaissance** : la fiche d'activité champ par champ ; la FAQ, entrée par entrée ou par import (une
   liste, un CSV ou une page), avec un aperçu qui dit ce qui serait créé et changé sans rien écrire ; les compétences
-  (quand les appliquer, et quoi faire), que Meta relit avant qu'elles agissent.
+  (quand les appliquer, et quoi faire), que Meta relit avant qu'elles agissent ; les sites que Meta lit ; les documents,
+  déposés depuis leur adresse publique (pdf, doc, docx, png, jpg, csv ou xlsx, 20 Mo au plus).
+- **Ses messages interactifs** : les boutons, la liste, le lien, le formulaire (un formulaire publié de l'espace), le
+  carrousel qu'il compose lui-même dans ses réponses, avec ce qui dit quand les envoyer ; les éteindre ou les supprimer.
 - **L'essayer** dans le bac à sable de Meta, sans destinataire réel et sans l'allumer, puis relire les derniers essais.
 
 **Les garde-fous.** Claude agit sur l'agent du numéro de l'espace, jamais sur un autre. Chaque écriture se fait au nom
@@ -6896,10 +6899,10 @@ de la personne connectée, comme depuis la console, et vaut tout de suite pour u
 lisible dans l'onglet Historique : chez Meta, elle est définitive. En Pro, ces outils restent visibles et renvoient à
 l'offre Business.
 
-**Ce qui reste à la console pour l'instant** : les réglages et l'allumage de l'agent, son plafond, ses messages
-interactifs, ses sites, ses documents et ses outils (lot 7 du CSM, livraisons suivantes).
+**Ce qui reste à la console pour l'instant** : les réglages et l'allumage de l'agent, son plafond et ses outils (lot 7
+du CSM, livraisons suivantes).
 
-**Statut** : écrit le 2026-12-04, en ligne au déploiement de l'API qui le porte.
+**Statut** : écrit les 4 et 5 décembre 2026 ; chaque partie en ligne au déploiement de l'API qui la porte.
 
 ### Les chiffres de l'espace, pour les graphiques de Claude (2026-10-13)
 
