@@ -3939,6 +3939,11 @@ async function main(): Promise<void> {
       dechiffrer: (chiffre) => decryptSecret(chiffre, config.ENCRYPTION_KEY),
       chiffrementPret,
       selecteur: { cleApi: config.GOOGLE_PICKER_API_KEY, numeroProjet: config.GOOGLE_PROJECT_NUMBER },
+      // La même liste que les rapports CSP : les pages de la console, d'où part la fenêtre de connexion de Google.
+      originesConsole: [...new Set([
+        ...config.CORS_ORIGINS.split(',').map((o) => o.trim()).filter((o) => o !== ''),
+        ...(URL.canParse(config.APP_URL) ? [new URL(config.APP_URL).origin] : []),
+      ])],
       audit: auditSink,
     },
     integrationCalendly: {

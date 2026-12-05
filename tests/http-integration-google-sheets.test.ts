@@ -73,7 +73,7 @@ function magasinEnMemoire() {
 }
 
 /** Un faux Google : les jetons, la révocation, et une Sheet accessible (SHEET) à deux onglets. */
-function fauxGoogle(o: { email?: string; refus?: boolean; codeRefuse?: boolean } = {}) {
+function fauxGoogle(o: { email?: string; refus?: boolean; codeRefuse?: boolean; postmessageRefuse?: boolean } = {}) {
   const appels: Array<{ url: string; form: Record<string, string> }> = [];
   const compte = { email: o.email ?? 'ecole@exemple.fr' };
   let n = 0;
@@ -84,6 +84,7 @@ function fauxGoogle(o: { email?: string; refus?: boolean; codeRefuse?: boolean }
       const json = (status: number, j: unknown) => ({ status, json: j, headers: {} });
       if (url === 'https://oauth2.googleapis.com/token' && form.grant_type === 'authorization_code') {
         if (o.codeRefuse) return json(400, { error: 'invalid_grant' });
+        if (o.postmessageRefuse && form.redirect_uri === 'postmessage') return json(400, { error: 'redirect_uri_mismatch' });
         n += 1;
         return json(200, { access_token: `acces-${n}`, expires_in: 3600, refresh_token: `rafraichissement-${n}`, scope: `openid email ${DROIT_DRIVE_FILE}`, id_token: compte.email });
       }
@@ -117,6 +118,7 @@ function monter(o: { secret?: string; google?: ReturnType<typeof fauxGoogle> } =
     magasin: mem.magasin, oauth, jetons: creerJetonsGoogle(oauth), http: google.http,
     chiffrer: (c) => `chiffre:${c}`, dechiffrer: (c) => c.replace(/^chiffre:/, ''), chiffrementPret: true,
     selecteur: { cleApi: 'cle-du-selecteur', numeroProjet: '123456789012' },
+    originesConsole: ['https://console.messagingme.app'],
     audit: async (_t, _acteur, action, cible, detail) => { audit.push({ action, cible, detail }); },
   };
   const app = buildServer({ queue: new FakeQueue(), auth: { users: noUsers, secret: SECRET }, integrationGoogleSheets: deps });
@@ -161,6 +163,18 @@ describe('Tools > Intégrations > Google Sheets', () => {
     expect(sans.google.appels).toHaveLength(0);
     expect((await sans.app.inject({ method: 'GET', url: URL_T1, ...en(admin) })).json()).toMatchObject({ disponible: false, selecteur: null });
     expect((await refuse.app.inject({ method: 'POST', url: `${URL_T1}/connexion`, ...en(admin), payload: { code: 'c', autre: 1 } })).statusCode).toBe(400);
+  });
+
+  it('🔴 l’origine d’un échange n’est reprise que si c’est une page de la console', async () => {
+    // Google refuse postmessage : seule une origine de la console donne un second essai.
+    const { app, google } = monter({ google: fauxGoogle({ postmessageRefuse: true }) });
+    const etrangere = await app.inject({ method: 'POST', url: `${URL_T1}/connexion`, ...en(admin), payload: { code: 'c', origine: 'https://attaquant.exemple' } });
+    expect(etrangere.statusCode).toBe(400);
+    const console_ = await app.inject({ method: 'POST', url: `${URL_T1}/connexion`, ...en(admin), payload: { code: 'c', origine: 'https://console.messagingme.app' } });
+    expect(console_.statusCode).toBe(200);
+    expect(google.appels.filter((a) => a.form.grant_type === 'authorization_code').map((a) => a.form.redirect_uri))
+      .toEqual(['postmessage', 'postmessage', 'https://console.messagingme.app']);
+    expect(JSON.stringify(google.appels)).not.toContain('attaquant');
   });
 
   it('🔴 le jeton du sélecteur : au seul membre qui a connecté le compte', async () => {

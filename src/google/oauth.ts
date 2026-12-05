@@ -75,14 +75,22 @@ async function poster(cfg: ConfigOauthGoogle, url: string, form: Record<string, 
   }, cfg.retry);
 }
 
-/** Le code de la fenêtre surgissante contre un jeton de rafraîchissement et l'adresse du compte. Ne lève jamais. */
-export async function echangerCode(cfg: ConfigOauthGoogle, code: string): Promise<IssueEchangeGoogle> {
+/**
+ * Le code de la fenêtre surgissante contre un jeton de rafraîchissement et l'adresse du compte. Ne lève jamais.
+ *
+ * L'adresse de retour de l'échange : `postmessage`, l'usage du flux en fenêtre surgissante ; si Google la refuse
+ * (`redirect_uri_mismatch`), l'origine de la page de la console qui a ouvert la fenêtre, comme le dit le guide du code
+ * model. `origine` n'arrive ici que vérifiée contre la liste des origines de la console (la route).
+ */
+export async function echangerCode(cfg: ConfigOauthGoogle, code: string, origine: string | null = null): Promise<IssueEchangeGoogle> {
   if (cfg.clientId === '' || cfg.clientSecret === '') return { ok: false, cause: 'panne' };
+  const echanger = (redirectUri: string) => poster(cfg, JETONS, {
+    code, client_id: cfg.clientId, client_secret: cfg.clientSecret, redirect_uri: redirectUri, grant_type: 'authorization_code',
+  });
   let r: ReponseGoogle;
   try {
-    r = await poster(cfg, JETONS, {
-      code, client_id: cfg.clientId, client_secret: cfg.clientSecret, redirect_uri: 'postmessage', grant_type: 'authorization_code',
-    });
+    r = await echanger('postmessage');
+    if (r.status === 400 && origine !== null && schemaErreur.safeParse(r.json).data?.error === 'redirect_uri_mismatch') r = await echanger(origine);
   } catch {
     return { ok: false, cause: 'panne' };
   }

@@ -36,10 +36,12 @@ export interface IntegrationGoogleSheetsRouteDeps {
   chiffrementPret: boolean;
   /** Les valeurs publiques du sélecteur de Google : la clé d'API restreinte et le numéro du projet. */
   selecteur: { cleApi: string; numeroProjet: string };
+  /** Les origines de la console (`CORS_ORIGINS` et `APP_URL`) : la seule origine qu'un échange de code peut nommer. */
+  originesConsole: readonly string[];
   audit: AuditSink;
 }
 
-const corpsCode = z.object({ code: z.string().trim().min(1).max(2000) }).strict();
+const corpsCode = z.object({ code: z.string().trim().min(1).max(2000), origine: z.string().trim().max(200).optional() }).strict();
 const corpsSheet = z.object({ spreadsheetId: z.string().trim().regex(MOTIF_ID_SHEET) }).strict();
 /** Les onglets lus pour le panneau de l'action : au-delà, une Sheet n'est plus un fichier de suivi. */
 export const ONGLETS_MAX = 50;
@@ -119,7 +121,9 @@ export function registerIntegrationGoogleSheets(
     const corps = corpsCode.safeParse(req.body ?? {});
     if (!corps.success) return refuser(reply, 400, 'code : le code de la fenêtre de connexion Google est requis.');
     if (!disponible) return refuser(reply, 503, 'La connexion à Google n’est pas configurée sur cette instance.');
-    const r = await echangerCode(deps.oauth, corps.data.code);
+    // L'origine de la page n'est reprise que si c'est une page de la console : jamais une adresse de retour choisie ailleurs.
+    const origine = corps.data.origine !== undefined && deps.originesConsole.includes(corps.data.origine) ? corps.data.origine : null;
+    const r = await echangerCode(deps.oauth, corps.data.code, origine);
     if (!r.ok) return refuser(reply, ...MESSAGES_REFUS[r.cause]);
     const { sheetsRetirees } = await deps.magasin.ranger(tenant, {
       email: r.email, connectePar: req.auth?.userId ?? null, jetonChiffre: deps.chiffrer(r.jetonRafraichissement),

@@ -60,6 +60,21 @@ describe('echangerCode', () => {
     expect(await echangerCode(config(fauxGoogle([{ status: 200, json: { inattendu: true } }]).http), 'c')).toEqual({ ok: false, cause: 'panne' });
   });
 
+  it('🔴 postmessage refusé par Google : l’échange reprend avec l’origine de la console, et elle seule', async () => {
+    const g = fauxGoogle([{ status: 400, json: { error: 'redirect_uri_mismatch' } }, jetons()]);
+    const r = await echangerCode(config(g.http), 'c', 'https://console.messagingme.app');
+    expect(r.ok).toBe(true);
+    expect(g.appels.map((x) => x.form.redirect_uri)).toEqual(['postmessage', 'https://console.messagingme.app']);
+    // Sans origine, pas de second essai : le refus se nomme.
+    const sans = fauxGoogle([{ status: 400, json: { error: 'redirect_uri_mismatch' } }, jetons()]);
+    expect(await echangerCode(config(sans.http), 'c')).toEqual({ ok: false, cause: 'code' });
+    expect(sans.appels).toHaveLength(1);
+    // Un code périmé ne déclenche pas de second essai.
+    const perime = fauxGoogle([{ status: 400, json: { error: 'invalid_grant' } }, jetons()]);
+    expect(await echangerCode(config(perime.http), 'c', 'https://console.messagingme.app')).toEqual({ ok: false, cause: 'code' });
+    expect(perime.appels).toHaveLength(1);
+  });
+
   it('une adresse non vérifiée chez Google est refusée', async () => {
     const r = await echangerCode(config(fauxGoogle([jetons()]).http, {
       verifierIdentite: async () => ({ email: 'x@exemple.fr', name: null, emailVerified: false, sub: '2' }),
