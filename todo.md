@@ -24,6 +24,52 @@ suppressions, les refus lisibles, l'import borné par appel, les listes bornées
   lecteur tourne hors du fil principal. Elle reprend celle de `lectureCsv`, qui en a un.
 - `get_meta_agent` lit les réglages chez Meta deux fois (l'état puis la complétude).
 
+## 🟡 Google Sheets : ce qui reste de la revue finale (2026-12-05, deux rouges corrigés dans le lot)
+
+Plan `docs/superpowers/plans/2026-12-04-integration-google-sheets.md`, revue finale de `f77266d3d` (20 jaunes ouverts). À
+faire avec le prochain lot de fonctionnalité ; ceux marqués (E) touchent la mise en service d'Eduservices :
+- (E) Le nom d'onglet est rogné (`trim`) par le moteur et la recette (`web/lib/partage/action-sheets.ts`,
+  `src/workflow/recette.ts`), gardé exact par la console et Google : un onglet suivi d'une espace échoue en « onglet
+  introuvable ». Vérifier qu'il n'est pas vide après `trim`, garder le nom exact.
+- (E) La colonne de l'espace peut être celle du téléphone par la recette et `reglageSheets` (la console l'empêche) : le
+  nom de l'espace remplace le téléphone et chaque passage ajoute une ligne. Un `refine` dans `ECRITURE_SHEET`, et
+  ignorer une telle colonne dans `reglageSheets`.
+- (E) Au déploiement : `GOOGLE_CLIENT_SECRET` posé sur la machine des workers sans `GOOGLE_CLIENT_ID` y fait refuser le
+  démarrage (`src/config.ts`), toutes les files arrêtées. Vérifier `GOOGLE_CLIENT_ID` sur la machine avant d'y poser le
+  secret.
+- (E) Une panne de base dans `ecrireDansSheets` remonte de la boucle des effets (`src/workflow/executor.ts`), là où
+  l'e-mail et l'Appel API ne bloquent jamais : la reprise renverrait un message déjà parti. Un `try/catch` qui journalise.
+- (E) En campagne, l'écriture tient 30 lignes par minute et par compte en mise à jour (deux lectures par écriture, 60
+  lectures par minute) : le dire dans l'éditeur et la fiche.
+- `groupId: travail.tenantId` n'est lu par rien (`src/worker.ts`) : une seule boucle pour l'instance, et le commentaire
+  « un espace ne retient pas les autres » de `src/workflow/wiring.ts` est faux. Un compte saturé recycle ses travaux au
+  début de chaque minute (`travail-ecriture.ts`) : étaler les reports, et fixer une concurrence par groupe si l'équité
+  entre espaces est voulue. `workflowId` et `nodeId` voyagent sans être lus : le journal pourrait nommer le scénario.
+- Le rafraîchissement du jeton : un `TimeoutError` ou une panne réseau qui survit aux reprises n'est ni `GoogleOccupe` ni
+  `GoogleEnPanne` (`src/google/oauth.ts`) : pg-boss rejoue cinq fois puis range en DLQ, sans ligne au journal, et la
+  promesse des 24 h ne tient pas. Classer comme `appeler` (`src/google/sheets.ts`). Un worker sans secret se reporte 24 h
+  au lieu d'échouer avec sa cause.
+- Pas de garde d'ordre : un travail reporté (jusqu'à 30 min) peut écraser une valeur plus récente du même contact. Porter
+  l'instant figé et refuser un travail plus ancien, ou le dire au manuel.
+- `:append` rejoué par `withRetry` sur un 5xx (`src/google/sheets.ts`) : deux lignes possibles. Pas de reprise interne
+  pour l'ajout ; le report relit la colonne de repérage.
+- `:append` vise `A1` et envoie une ligne depuis la colonne A : décalée si la colonne A n'a pas d'en-tête. À vérifier à
+  l'essai réel ; partir du premier en-tête et contrôler `updatedRange`.
+- Un contact connu par son seul BSUID n'est jamais écrit, et rien ne le dit (`src/workflow/wiring.ts`) : un refus au journal.
+- Le worker ne relit pas la fiche avant d'écrire : un travail en attente écrit les données d'une fiche purgée entre-temps.
+  La DLQ garde les charges sept jours (`src/queue/pgboss.ts`, sans `deleteAfterSeconds`).
+- Deux `catch` muets : `noterEchecSheets` (`src/google/ecriture-scenario.ts`) et le 502 générique de `avecJetonGoogle`
+  (`src/google/lecture.ts`), qui couvre aussi un défaut de notre code : `journaliser('error', …)`.
+- Les onglets se relisent à chaque ouverture du panneau, sous le plafond coûteux de l'espace : un cache court par Sheet.
+- La simulation ne montre pas la ligne qu'elle écrirait (`src/workflow/simulation.ts`), comme la spec le veut.
+- La carte ne dit « quoi refaire » que pour un compte refusé, pas pour une Sheet supprimée, un onglet renommé ou un en-tête
+  disparu ; les doublons ne vont qu'au journal du processus.
+- Le « Nom WhatsApp » (`profile_name`) n'est pas une source : le moteur ne reçoit que `etat.fields`.
+- La fiche « Bloc Action » (FR, EN) annonce « six actions » : il y en a sept ; sa description ignore l'écriture dans une Sheet.
+- Le double essai `postmessage` puis origine de la console (`src/google/oauth.ts`) : élaguer après l'essai réel, avec son test.
+- Le logo officiel et la carte de la vitrine (`site/integrations/`), puis les captures de la fiche : à l'accord de Julien
+  pour le logo, avant la publication du plugin 0.3.109.
+
 ## 🟡 Calendly, lot console (et jaunes du serveur) : ce qui reste de la revue finale (2026-12-04, aucun rouge)
 
 Plan `docs/superpowers/plans/2026-12-04-integration-calendly.md`, revue finale de `972c776d2` (11 jaunes ouverts, le
