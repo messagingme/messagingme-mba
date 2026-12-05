@@ -22,9 +22,9 @@
 
 Plan `docs/superpowers/plans/2026-12-04-csm-lot7-agent-meta.md`, ordre validé par Julien le 2026-12-04 : l'agent de
 Meta en quatre livraisons, puis les autres offres. La 7.1 (état, fiche d'activité, FAQ, compétences, bac à sable,
-`56d1740e7`) part dans le run unique de la nuit (47458520976, à approuver) ; la 7.2 (messages interactifs, sites,
-documents, `6595713c0`) au déploiement suivant. Puis le plugin 0.3.108 et les essais réels 341 et 342. Suivante : la
-7.3 (réglages, allumage et plafond au oui d'un admin, tableau des 30 jours).
+`56d1740e7`) et la 7.2 (messages interactifs, sites, documents, `6595713c0`) sont en production depuis le 2026-12-05
+(run unique 47462760013), et le plugin 0.3.108 est publié (run 47512470371). Restent les essais réels 341 et 342.
+Suivante : la 7.3 (réglages, allumage et plafond au oui d'un admin, tableau des 30 jours).
 
 ## LE CSM VIRTUEL, LOT 0 : L'ONGLET ACTIVATION DE /OPS (EN PRODUCTION, UN ESSAI À FINIR)
 
@@ -70,28 +70,29 @@ remontent en événements sur les profils Klaviyo déjà connus, sans jamais en 
 un compte Klaviyo (`docs/prive/ESSAIS-REELS.md`, 337 pour A, 343 pour B et C), et la mesure qui décidera de l'état de la
 fiche en propriétés du profil (`todo.md`).
 
-## L'INTÉGRATION CALENDLY, POUR EDUSERVICES (CONSOLE DANS LE DÉPLOIEMENT UNIQUE)
+## L'INTÉGRATION CALENDLY, POUR EDUSERVICES (EN PRODUCTION, RESTE L'ESSAI RÉEL)
 
 Plan `docs/superpowers/plans/2026-12-04-integration-calendly.md`, spec du même jour, décidée par Julien le 2026-12-04 (Pro
 et au-delà). 0343 est en production et relue en base ; le serveur aussi, depuis le 2026-12-04 à 22 h 16 UTC (run
 47430905272, route sondée : 401). Le lot console (la carte, les trois déclencheurs, les quinze jaunes du serveur, 0345,
 `get_calendly_state`, la fiche publique « Brancher Calendly » et ses captures, la carte de la page Intégrations) est
-poussé en `f12220262` (revue finale de `972c776d2` : aucun rouge, ses jaunes dans `todo.md`). Il part dans le déploiement
-unique (run 47462760013, épinglé sur `6595713c0`, `migration=avant` pour 0345 et 0346, avec Klaviyo C1 et les
-livraisons 7.1 et 7.2 du CSM), puis le plugin 0.3.108. Reste l'essai réel (`docs/prive/ESSAIS-REELS.md`, 342).
+poussé en `f12220262` (revue finale de `972c776d2` : aucun rouge, ses jaunes dans `todo.md`). Il est en production
+depuis le 2026-12-05 (run unique 47462760013, 0345 relue en base), et le plugin 0.3.108, qui porte sa ligne, est publié
+(run 47512470371). Reste l'essai réel (`docs/prive/ESSAIS-REELS.md`, 344).
 
-## L'INTÉGRATION GOOGLE SHEETS, POUR EDUSERVICES (CODE ÉCRIT, 0346 DANS LE DÉPLOIEMENT UNIQUE)
+## L'INTÉGRATION GOOGLE SHEETS, POUR EDUSERVICES (0346 EN PRODUCTION, LE CODE POUSSÉ, À DÉPLOYER)
 
 Plan `docs/superpowers/plans/2026-12-04-integration-google-sheets.md`, spec du même jour (Pro et au-delà, OAuth sur le
-compte Google du client, droit `drive.file` et sélecteur de Google). 0346 (les tables `google_*`) est poussée seule en
-`b5c5787c9` et part dans le déploiement unique. Le reste est écrit et testé, pas encore poussé : les routes de la carte,
+compte Google du client, droit `drive.file` et sélecteur de Google). 0346 (les tables `google_*`), poussée seule en
+`b5c5787c9`, est en production depuis le 2026-12-05 (run unique 47462760013) et relue en base. Le reste est poussé :
+les routes de la carte,
 l'action « Écrire dans Google Sheets » et sa file `google-sheets`, la carte et le panneau de la console, la CSP (mesurée
 dans un vrai navigateur), `get_google_sheets_state`, l'opération `ecrire_sheet` de la recette, la fiche publique
-« Écrire dans Google Sheets » (FR et EN, sans capture pour l'instant). Restent : le logo officiel (accord de Julien
-pour le télécharger), la carte de la vitrine et les captures, la revue finale, le push APRÈS 0346 en production, le
-déploiement, puis les gestes de Julien chez Google (application, écran de consentement publié, API Sheets, Drive et
+« Écrire dans Google Sheets » (FR et EN, sans capture pour l'instant). Revue finale faite : deux rouges
+corrigés dans le lot, aucun ouvert, ses jaunes dans `todo.md`. Restent : le déploiement, le logo officiel (accord de
+Julien pour le télécharger), la carte de la vitrine et les captures, puis les gestes de Julien chez Google (application, écran de consentement publié, API Sheets, Drive et
 Picker, clé d'API restreinte, origine de la console, `GOOGLE_CLIENT_SECRET` et les deux valeurs publiques posées au
-conteneur et à la machine des workers) et l'essai réel. Ensuite : la mise en service d'Eduservices (cadrage dans
+conteneur et à la machine des workers) et l'essai réel (`docs/prive/ESSAIS-REELS.md`, 345). Ensuite : la mise en service d'Eduservices (cadrage dans
 `docs/prive/`).
 
 ## LE CENTRE D'AIDE (EN COURS)

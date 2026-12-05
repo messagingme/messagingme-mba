@@ -26,7 +26,7 @@ suppressions, les refus lisibles, l'import borné par appel, les listes bornées
 
 ## 🟡 Google Sheets : ce qui reste de la revue finale (2026-12-05, deux rouges corrigés dans le lot)
 
-Plan `docs/superpowers/plans/2026-12-04-integration-google-sheets.md`, revue finale de `f77266d3d` (20 jaunes ouverts). À
+Plan `docs/superpowers/plans/2026-12-04-integration-google-sheets.md`, revue finale de `d9f0cba01` (20 jaunes ouverts). À
 faire avec le prochain lot de fonctionnalité ; ceux marqués (E) touchent la mise en service d'Eduservices :
 - (E) Le nom d'onglet est rogné (`trim`) par le moteur et la recette (`web/lib/partage/action-sheets.ts`,
   `src/workflow/recette.ts`), gardé exact par la console et Google : un onglet suivi d'une espace échoue en « onglet

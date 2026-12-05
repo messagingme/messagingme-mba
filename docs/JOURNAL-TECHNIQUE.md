@@ -5,6 +5,36 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-05 : le déploiement unique : la console Calendly, 0345 et 0346, avec Klaviyo C1 et l'agent de Meta du CSM
+
+Le run 47462760013 (`migration=avant`, épinglé sur `6595713c0`), approuvé par Julien, a mis en production en un clic le
+lot console de Calendly, Klaviyo C1 et C1-console, les livraisons 7.1 et 7.2 du lot 7 du CSM, et deux migrations
+appliquées à 9 h 19 UTC : 0345 (Calendly) et 0346 (Google Sheets, seule, avant son code). Il remplaçait le run
+47458520976, annulé avant toute approbation pour emporter aussi la 7.2, avec l'accord écrit des sessions dont il
+emportait les lots. Construction et déploiement réussis job par job ; la route des webhooks de Calendly répond 401 sans
+signature.
+
+Le plugin 0.3.108 est publié ensuite (run 47512470371, tête `b4d377af6`) : la ligne Calendly et la famille de l'agent de
+Meta. Ses 17 fichiers sont identiques à `plugin/` de cette tête. La session du CSM, qui devait le publier, n'était plus
+ouverte.
+
+### 0345_calendly_ignores
+
+Deux colonnes sur `calendly_comptes` : le compte des réservations ignorées (défaut constant 0) et la date de la dernière.
+Instantanées, en `migration=avant` : le code neuf les écrit, l'ancien les ignore. Renumérotée de 0344 en 0345
+(`e893ded95`), Klaviyo C0 ayant pris 0344. Relue en base point par point, en lecture seule depuis la machine des
+workers : `ignores_total` integer NOT NULL défaut 0, `dernier_ignore_le` timestamptz nullable sans défaut ; aucune ligne,
+aucun compte Calendly n'étant encore branché en production.
+
+### 0346_google_sheets
+
+Les deux tables de Google Sheets : `google_connexions` (le compte Google d'un espace, son jeton de rafraîchissement
+chiffré) et `google_sheets` (les Sheets choisies). Poussée seule (`b5c5787c9`, CI verte) et appliquée avant son code,
+que le chemin chaud des scénarios lira. Relue en base point par point : les onze colonnes avec leurs types, nullabilités
+et défauts ; les onze contraintes sous leur nom, dont les trois clés étrangères et leur règle de suppression (cascade
+depuis `tenants` et `google_connexions`, `set null` depuis `users`) et le CHECK qui lie l'état refusé à sa date ; aucune
+ligne. Le chemin chaud se relit par le vrai code au déploiement de Google Sheets.
+
 ## 2026-12-05 : Klaviyo, lot C en production : les événements WhatsApp remontent dans Klaviyo
 
 C1 et C1-console (`57b052546`) sont en production depuis le 2026-12-05 à 9 h 24 UTC. Ils sont partis dans le
