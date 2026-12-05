@@ -1,5 +1,14 @@
 # todo.md : backlog
 
+## 🟡 CSM virtuel, lot 7, livraison 7.3 (réglages, interrupteur, plafond, tableau de l'agent de Meta) : ce qui reste de la relecture (2026-12-05, deux rouges corrigés)
+
+- `replace_other_caps` vaut pour les plafonds VUS à la lecture : un plafond ajouté chez Meta entre la lecture et
+  l'écriture serait effacé (fenêtre de quelques centaines de millisecondes). Piste : comparer à la relecture.
+- `AudienceNonConfirmee` (la liste pas encore relue chez Meta à l'allumage) devient « Meta a refusé » par l'outil,
+  comme par l'Accueil, quand la route `rollout` dit « réessayez » ; et l'outil ne journalise pas la cause d'un refus,
+  que la route écrit.
+- La validation des réglages est écrite deux fois (la route et l'outil) : elle peut vivre dans `appliquerReglagesMba`.
+
 ## 🟡 CSM virtuel, lot 7, livraison 7.2 (messages interactifs, sites, documents de l'agent de Meta) : ce qui reste de la relecture (2026-12-05, aucun rouge)
 
 Corrigés dans la livraison : le contenu des documents vérifié, le dépôt sans corps, le plafond des opérations lourdes,

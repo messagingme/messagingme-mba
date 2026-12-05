@@ -5,6 +5,30 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-05 : CSM virtuel, lot 7, livraison 7.3 : régler, allumer et plafonner l'agent de Meta depuis Claude, et son tableau
+
+Cinq outils de plus (`719d4d4a8`, plan `docs/superpowers/plans/2026-12-04-csm-lot7-agent-meta.md`) : les réglages
+(phrases interdites, relance, message du passage à l'équipe), l'interrupteur, le plafond et le tableau des 30 jours,
+sur les gestes de la console, extraits de leurs routes (`appliquerReglagesMba`, `entrepriseDeLEspace`,
+`lireTableauMba`, les deux phrases de l'interrupteur) sans changer ce que la console voit, vérifié route par route à la
+relecture. Trente-trois des quarante-sept routes de l'agent de Meta sont servies ; restent ses outils, leur
+publication et son assistant (7.4), qui emportent le bloc « Envoyer au MBA » et le mode de passage à l'équipe.
+
+- Décision écrite dans le plan : l'allumage et le plafond partent sans le oui d'un admin, comme `set_default_responder`.
+- La relecture indépendante a trouvé deux rouges, corrigés avant le push. **L'interrupteur change aussi le répondeur**
+  (`setMbaEnabled`) : allumé quand l'équipe répond, l'agent devient le répondeur et répond à TOUS les clients, alors
+  que la description disait l'inverse et que le faux du banc n'appliquait pas la règle ; l'outil le dit désormais,
+  rend le répondeur relu, et le banc applique la règle. **Un plafond en réponses (`ai_turn`) vaut par conversation et
+  ne borne pas la dépense** (Meta, et la console depuis le 2026-10-02) : l'outil le présentait comme un plafond de
+  dépense et pouvait remplacer sans garde le plafond en jetons, seule borne de la dépense ; la vue porte
+  `spending_cap`, et ce remplacement demande `replace_spending_cap`.
+- Jaunes corrigés dans la livraison : l'interrupteur du passage à l'équipe retiré de l'outil (il suit le mode de
+  l'espace, que le balayage réapplique), la phrase de 360dialog, `remove_cap` à `false` refusé, le plafond partagé
+  par les numéros d'autres espaces dit, la constante `MBA` devenue morte rejointe à `MBA_OUTILS` (sans quoi le lot
+  pouvait se dire fini sans le bloc), les deux refus de la route de l'interrupteur testés.
+- Tests vérifiés dans les deux sens : 27/27 mutations vues rouges, fichiers restaurés à l'empreinte près.
+- Reste : le déploiement, le plugin, l'essai réel 346 sur la SANDBOX, puis la livraison 7.4.
+
 ## 2026-12-05 : WooCommerce, lot 1 (le branchement) : la migration 0347, puis le serveur
 
 Spec `docs/superpowers/specs/2026-12-04-integration-woocommerce-design.md` (décisions de Julien du 2026-12-04 : compléter
