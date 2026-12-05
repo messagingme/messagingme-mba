@@ -257,6 +257,21 @@ const TEXTES_MCP = {
   update_automation: ['Modifier une automation ; l’allumer, ou changer une automation allumée, se fait au clic d’un admin.', 'Change an automation; turning it on, or changing one that is on, happens at the click of an admin.'],
   delete_automation: ['Supprimer une automation ; son scénario reste.', 'Delete an automation; its scenario stays.'],
   delete_whatsapp_form: ['Supprimer un brouillon de formulaire WhatsApp ; un formulaire publié se retire au clic d’un admin.', 'Delete a WhatsApp form draft; a published form is withdrawn at an admin’s click.'],
+  get_meta_agent: ['L’agent de Meta du numéro : ouvert par Meta, configuré, allumé, ses réglages et ce qui reste à faire.', 'The Meta Business Agent of the number: opened by Meta, set up, switched on, its settings and what is left to do.'],
+  get_meta_agent_business_info: ['La fiche d’activité dont l’agent de Meta tire ses réponses.', 'The business info the Meta Business Agent answers from.'],
+  update_meta_agent_business_info: ['Modifier la fiche d’activité de l’agent de Meta, champ par champ.', 'Update the Meta Business Agent business info, field by field.'],
+  list_meta_agent_faq: ['La FAQ de l’agent de Meta, et le nombre de ses entrées.', 'The Meta Business Agent FAQ, and how many entries it has.'],
+  add_meta_agent_faq: ['Ajouter une question et sa réponse à la FAQ de l’agent de Meta.', 'Add a question and its answer to the Meta Business Agent FAQ.'],
+  update_meta_agent_faq: ['Remplacer une question et sa réponse de la FAQ de l’agent de Meta.', 'Replace a question and its answer in the Meta Business Agent FAQ.'],
+  delete_meta_agent_faq: ['Supprimer une entrée de la FAQ de l’agent de Meta ; l’historique la garde.', 'Delete a Meta Business Agent FAQ entry; the history keeps it.'],
+  preview_meta_agent_faq_import: ['Voir ce qu’un import de FAQ créerait et changerait, sans rien écrire.', 'See what a FAQ import would create and change, without writing anything.'],
+  import_meta_agent_faq: ['Importer une FAQ dans l’agent de Meta : une liste, un CSV ou une page.', 'Import a FAQ into the Meta Business Agent: a list, a CSV or a page.'],
+  list_meta_agent_skills: ['Les compétences de l’agent de Meta, et leur état de relecture chez Meta.', 'The Meta Business Agent skills, and where Meta stands in reviewing them.'],
+  add_meta_agent_skill: ['Ajouter une compétence à l’agent de Meta : quand l’appliquer, et quoi faire.', 'Add a skill to the Meta Business Agent: when to apply it, and what to do.'],
+  update_meta_agent_skill: ['Remplacer une compétence de l’agent de Meta.', 'Replace a Meta Business Agent skill.'],
+  delete_meta_agent_skill: ['Supprimer une compétence de l’agent de Meta ; l’historique la garde.', 'Delete a Meta Business Agent skill; the history keeps it.'],
+  test_meta_agent: ['Essayer l’agent de Meta dans le bac à sable de Meta, sans destinataire réel.', 'Try the Meta Business Agent in Meta’s sandbox, with no real recipient.'],
+  list_meta_agent_tests: ['Les derniers essais de l’agent de Meta.', 'The latest Meta Business Agent tests.'],
 } satisfies Record<NomOutilMcp, readonly [string, string]>;
 
 export const OUTILS_MCP: OutilDocumente[] = (Object.keys(TEXTES_MCP) as NomOutilMcp[]).map((nom) => {

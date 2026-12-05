@@ -21,6 +21,8 @@ export const LISTES = {
   /** L'Accueil, où vit la carte « Qui répond au client » (`set_default_responder`). */
   accueil: '/accueil',
   agents: '/agents',
+  /** L'agent de Meta et ses onglets (lot 7 du CSM, livraison 7.1) : `ECRANS.agentMeta` y ouvre le bon. */
+  agentMeta: '/mba/parametres',
   campagnes: '/campaigns',
   champs: '/fields',
   cles: '/developers/keys',
@@ -74,6 +76,8 @@ export const ECRANS = {
     const a = ident(agentId);
     return a === null ? LISTES.agents : `/agents?id=${a}${onglet === undefined ? '' : `&tab=${onglet}`}`;
   },
+  /** L'onglet de l'agent de Meta que lit sa page (`ONGLETS` de `web/app/mba/parametres/page.tsx`). */
+  agentMeta: (onglet: 'business' | 'faq' | 'competences' | 'test'): string => `${LISTES.agentMeta}?tab=${onglet}`,
   conversation: (conversationId: unknown): string => {
     const c = ident(conversationId);
     return c === null ? LISTES.inbox : `/inbox?c=${c}`;

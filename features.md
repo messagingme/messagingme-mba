@@ -6857,6 +6857,30 @@ fonctions de la console, avec les mêmes contrôles : l'agent se retrouve à l'i
   client ») : il répond alors à tout message que personne ne tient, et l'agent de Meta, s'il est allumé, reste en veille.
   Les descriptions des outils le disent à Claude, qui n'annoncera pas en service un agent qui n'est ni l'un ni l'autre.
 
+### L'agent de Meta depuis Claude (Business et Entreprise, 2026-12-04)
+
+**À quoi ça sert.** Régler l'agent de Meta du numéro sans ouvrir la console : Claude lit où il en est, écrit sa fiche
+d'activité, sa FAQ et ses compétences, puis l'essaie dans le bac à sable de Meta, comme les onglets Vue d'ensemble,
+Informations, FAQ, Compétences et Tester de la console.
+
+**Ce que Claude sait faire de l'agent de Meta.**
+- **Le lire** : ouvert par Meta sur le numéro ou non, configuré, allumé, ses réglages (phrases interdites, relance,
+  passage à l'équipe), ce qui reste à faire, et le nombre de messages qu'il a écrits.
+- **Écrire sa connaissance** : la fiche d'activité champ par champ ; la FAQ, entrée par entrée ou par import (une
+  liste, un CSV ou une page), avec un aperçu qui dit ce qui serait créé et changé sans rien écrire ; les compétences
+  (quand les appliquer, et quoi faire), que Meta relit avant qu'elles agissent.
+- **L'essayer** dans le bac à sable de Meta, sans destinataire réel et sans l'allumer, puis relire les derniers essais.
+
+**Les garde-fous.** Claude agit sur l'agent du numéro de l'espace, jamais sur un autre. Chaque écriture se fait au nom
+de la personne connectée, comme depuis la console, et vaut tout de suite pour un agent allumé. Une suppression reste
+lisible dans l'onglet Historique : chez Meta, elle est définitive. En Pro, ces outils restent visibles et renvoient à
+l'offre Business.
+
+**Ce qui reste à la console pour l'instant** : les réglages et l'allumage de l'agent, son plafond, ses messages
+interactifs, ses sites, ses documents et ses outils (lot 7 du CSM, livraisons suivantes).
+
+**Statut** : écrit le 2026-12-04, en ligne au déploiement de l'API qui le porte.
+
 ### Les chiffres de l'espace, pour les graphiques de Claude (2026-10-13)
 
 **À quoi ça sert.** On demande à Claude « fais-moi un graphique de mes envois du mois » ou « comment évolue la

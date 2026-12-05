@@ -1492,6 +1492,25 @@ export const mcpKlaviyoInerte: Pick<DepsMcp, 'klaviyo'> = { klaviyo: klaviyoIner
 /** L'intégration Calendly de l'assistant (tâche 9 du plan Calendly) : aucun compte branché, l'instance sait brancher. */
 export const mcpCalendlyInerte: Pick<DepsMcp, 'calendly'> = { calendly: { magasin: { branchementsDeLEspace: async () => [] }, disponible: true } };
 
+/**
+ * L'agent de Meta côté outils (lot 7 du CSM, livraison 7.1) : le câblage de son écran, inerte. Ses outils ont leur
+ * fichier, `tests/mcp-outils-agent-meta.test.ts`, qui monte un faux client de Meta.
+ */
+export const mcpAgentMetaInerte: Pick<DepsMcp, 'agentMeta'> = {
+  agentMeta: {
+    ...mbaInerte,
+    meta: {
+      mbaClientForTenant: neDevraitPasEtreAppelee('meta.mbaClientForTenant'),
+      phoneClientForTenant: neDevraitPasEtreAppelee('meta.phoneClientForTenant'),
+    },
+    repo: {
+      getTenantPhoneNumberId: async () => null,
+      getTenantWabaId: async () => null,
+      phoneNumberBelongsToTenant: async () => false,
+    },
+  },
+};
+
 export const mcpShopifyInerte: Pick<DepsMcp, 'shopify' | 'achatsShopify'> = {
   shopify: {
     store: {

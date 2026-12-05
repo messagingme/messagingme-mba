@@ -222,6 +222,26 @@ Les outils marqués « connexion OAuth requise » agissent au nom d’une person
 | import_site | mcp:write connexion OAuth requise | Importer les pages d’un site en connaissance ; une page relue remplace ses fiches. |
 | import_document_text | mcp:write connexion OAuth requise | Importer le texte d’un document sous son nom, rangé comme un document déposé. |
 
+### Agent de Meta
+
+| Outil | Droit | Ce qu’il fait |
+| --- | --- | --- |
+| get_meta_agent | mcp:read | L’agent de Meta du numéro : ouvert par Meta, configuré, allumé, ses réglages et ce qui reste à faire. |
+| get_meta_agent_business_info | mcp:read | La fiche d’activité dont l’agent de Meta tire ses réponses. |
+| update_meta_agent_business_info | mcp:write connexion OAuth requise | Modifier la fiche d’activité de l’agent de Meta, champ par champ. |
+| list_meta_agent_faq | mcp:read | La FAQ de l’agent de Meta, et le nombre de ses entrées. |
+| add_meta_agent_faq | mcp:write connexion OAuth requise | Ajouter une question et sa réponse à la FAQ de l’agent de Meta. |
+| update_meta_agent_faq | mcp:write connexion OAuth requise | Remplacer une question et sa réponse de la FAQ de l’agent de Meta. |
+| delete_meta_agent_faq | mcp:write connexion OAuth requise | Supprimer une entrée de la FAQ de l’agent de Meta ; l’historique la garde. |
+| preview_meta_agent_faq_import | mcp:read connexion OAuth requise | Voir ce qu’un import de FAQ créerait et changerait, sans rien écrire. |
+| import_meta_agent_faq | mcp:write connexion OAuth requise | Importer une FAQ dans l’agent de Meta : une liste, un CSV ou une page. |
+| list_meta_agent_skills | mcp:read | Les compétences de l’agent de Meta, et leur état de relecture chez Meta. |
+| add_meta_agent_skill | mcp:write connexion OAuth requise | Ajouter une compétence à l’agent de Meta : quand l’appliquer, et quoi faire. |
+| update_meta_agent_skill | mcp:write connexion OAuth requise | Remplacer une compétence de l’agent de Meta. |
+| delete_meta_agent_skill | mcp:write connexion OAuth requise | Supprimer une compétence de l’agent de Meta ; l’historique la garde. |
+| test_meta_agent | mcp:write connexion OAuth requise | Essayer l’agent de Meta dans le bac à sable de Meta, sans destinataire réel. |
+| list_meta_agent_tests | mcp:read | Les derniers essais de l’agent de Meta. |
+
 ### Conversations
 
 | Outil | Droit | Ce qu’il fait |

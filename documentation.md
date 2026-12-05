@@ -7603,6 +7603,11 @@ une liste fermée qui va avec leur classe d'accès, et aucune n'est sous `/tenan
 requête qu'une route servie apprend à lire prend donc sa ligne elle aussi, sinon le job `unit` est rouge
 (`tests/parite-lectures.test.ts`, `tests/parite-hors-espace.test.ts`).
 
+Les routes Business et Entreprise ont leur table, `tests/parite/offres-superieures.ts`, la liste de travail du lot 7 du
+CSM : chaque route y dit ce qu'un outil devra en exposer, ou les outils qui la servent (l'état, la fiche d'activité, la
+FAQ, les compétences et le bac à sable de l'agent de Meta depuis la livraison 7.1). `tests/parite-offres-superieures.test.ts`
+exige que chaque outil nommé existe et porte une fonction d'offre fermée au Pro, comme la route.
+
 ---
 
 ## 10. Exploitation
@@ -8923,7 +8928,8 @@ avec elle) garde son test de parité.
 | `src/account/connexion-numero.ts` -> `connecterNumero`, `demanderCodeNumero`, `activerNumero` | 🔴 le protocole de connexion d'un numéro : échange du code Meta, découverte du WABA et du numéro, preuve d'appartenance, rattachement à l'espace, abonnement aux webhooks, enregistrement, identifiants et PIN, crédit offert, demande de code (délai partagé entre copies, `cleDemandeCode`), vérification et activation. `src/http/embedded-signup.ts` traduit les issues |
 | `src/numero/reserve.ts` -> `servirLAttente`, `droitAuNumero`, `numerosDisponibles` | la réserve de numéros fournis : un numéro qui y revient (rendu, remplacé sans code lu, repris inutilisé, libéré, sorti d'un espace supprimé ou déconnecté, déclaré dans `/ops`) va à l'abonné qui attend le sien depuis le plus longtemps, jamais à celui qui vient de le rendre. `servirLAttente` ne lève jamais : le geste d'avant a réussi. Pas de numéro avant le paiement, et un Pro ne prend pas celui d'un abonné qui attend |
 | `src/mba/client.ts` -> `ecrireRolloutPuisDrapeau` | « Meta d'abord, nous ensuite » pour l'allumage de l'agent de Meta (route `PUT .../rollout`, assistant) : un refus de Meta ne laisse pas notre drapeau dire le contraire. `appliquerActivation` reçoit les deux écritures en dépendances séparées |
-| `src/mba/connaissance.ts` -> `appliquerMutationConnaissance` | les écritures de connaissance de l'agent de Meta, communes à la console et à l'assistant : véritable `agent_id` des consignes, lecture-fusion-écriture de la fiche d'activité, URL, identifiants opaques et politique d'historique après succès Meta |
+| `src/mba/connaissance.ts` -> `appliquerMutationConnaissance` | les écritures de connaissance de l'agent de Meta, communes à la console, à l'assistant et aux outils de Claude : véritable `agent_id` des consignes, lecture-fusion-écriture de la fiche d'activité, URL, identifiants opaques et politique d'historique après succès Meta |
+| `src/http/mba.ts` -> `lireEtatMba`, `lireCompletionMba`, `lireFaq`, `lireSkill`, `extraireImportFaq`, `appliquerImportFaq`, `essayerMba`, `appliquerDepuisFormulaire` | les gestes des onglets de l'agent de Meta, que ses routes et ses outils de Claude (`src/mcp/outils-agent-meta.ts`) appellent tous deux, sur le MÊME câblage (`depsMba` de `src/index.ts`) ; un outil résout le numéro de l'espace côté serveur et n'en reçoit jamais |
 | `src/mba/handoff.ts` -> `reglerModeHandoff`, `reconcilierHandoffSurHoraires` | le passage de main à l'agent de Meta : le choix en base, son application chez Meta et sa réconciliation (`mba_handoff_mode`, § 5) |
 | `src/flow/preparation.ts`, `src/flow/lifecycle.ts` | un formulaire WhatsApp : la préparation SANS écriture (écrans, mappings, champs CRM à assurer, rien de partiel sur un refus), puis l'ordre des effets chez Meta et en base (invariant 59) |
 | `src/agent/setup/tour-entretien.ts` -> `creerTourEntretien` | un tour de l'entretien de configuration d'un agent : chargement, budget, contexte, appel du modèle, validation de la proposition, progression des questions, fusion des réponses, synthèse finale, comptabilisation, persistance, import différé du site retenu. `src/http/agent-setup.ts` traduit l'issue |

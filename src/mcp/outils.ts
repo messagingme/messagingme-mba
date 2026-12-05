@@ -42,6 +42,8 @@ import { OUTILS_OFFRE, type DepsGestionOffreMcp, type DepsOffreMcp, type DepsOpt
 import { OUTILS_COMPTE, type DepsCompteMcp } from './outils-compte';
 import { OUTILS_EQUIPE } from './outils-equipe';
 import { OUTILS_GROUPES } from './outils-groupes';
+import { OUTILS_AGENT_META } from './outils-agent-meta';
+import type { MbaRouteDeps } from '../http/mba';
 import { OUTILS_GESTES_NUMERO } from './outils-numero-gestes';
 import { roleEffectif } from '../offres/membres';
 import type { UserRow } from '../user/store.pg';
@@ -260,6 +262,11 @@ export interface DepsMcp extends DepsRepondre, DepsChampsMcp, DepsFichesMcp, Dep
   modeles: DepsModelesMcp;
   /** Le connecteur Shopify : la MÊME gestion que la carte de la console. */
   shopify: DepsGestionShopify;
+  /**
+   * L'agent de Meta (lot 7 du CSM, livraison 7.1) : le câblage de son écran, le MÊME objet que ses routes (`src/index.ts`),
+   * passé entier. Ses outils (`src/mcp/outils-agent-meta.ts`) appellent les gestes que `src/http/mba.ts` exporte.
+   */
+  agentMeta: MbaRouteDeps;
   /** L'intégration Klaviyo (lot B2) : le MÊME câblage que la carte de la console (`cablerSynchroKlaviyo`). */
   klaviyo: DepsSynchroKlaviyo;
   /** L'intégration Calendly (tâche 9 du plan Calendly) : la MÊME lecture que la carte de la console. */
@@ -1658,6 +1665,8 @@ export const OUTILS: OutilMcp[] = [
   ...OUTILS_MEDIAS,
   // Le oui de mise en ligne et les versions de scénario (lot 1 du CSM virtuel, B2 et B3) : `src/mcp/outils-mise-en-ligne.ts`.
   ...OUTILS_MISE_EN_LIGNE,
+  // L'agent de Meta (lot 7 du CSM, livraison 7.1) : `src/mcp/outils-agent-meta.ts`.
+  ...OUTILS_AGENT_META,
 ];
 
 /**

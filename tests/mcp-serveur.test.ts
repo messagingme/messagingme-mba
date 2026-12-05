@@ -14,7 +14,7 @@ import * as catalogue from '../src/mcp/outils';
 import { API_SCOPES } from '../web/lib/partage/droits-api';
 import { cleApiDeTest, aucunJetonOauth } from './aide/cle-api';
 import { NumeroDelieError, MESSAGE_NUMERO_DELIE, NumeroSuspenduError, MESSAGE_NUMERO_SUSPENDU } from '../src/meta/numero-delie';
-import { mcpAgentInerte, mcpNumeroInerte, mcpDerouleInerte, mcpPrerequisInerte, mcpEvenementsInertes, mcpChiffresInertes, mcpMessagesInertes, mcpOffreInerte, mcpCampagnesInertes, mcpChampsInertes, mcpFichesInertes, mcpInboxInertes, mcpAgentReglagesInertes, mcpConnecteursInertes, mcpAppelsInertes, mcpServeursMcpInertes, mcpSuppressionInerte, mcpShopifyInerte, mcpKlaviyoInerte, mcpCalendlyInerte, mcpFilInerte, mcpJournalMuet, mcpMisesEnLigneInertes, mcpInerte, mcpWidgetsInertes, scenariosApiInerte } from './routes-inertes';
+import { mcpAgentInerte, mcpNumeroInerte, mcpAgentMetaInerte, mcpDerouleInerte, mcpPrerequisInerte, mcpEvenementsInertes, mcpChiffresInertes, mcpMessagesInertes, mcpOffreInerte, mcpCampagnesInertes, mcpChampsInertes, mcpFichesInertes, mcpInboxInertes, mcpAgentReglagesInertes, mcpConnecteursInertes, mcpAppelsInertes, mcpServeursMcpInertes, mcpSuppressionInerte, mcpShopifyInerte, mcpKlaviyoInerte, mcpCalendlyInerte, mcpFilInerte, mcpJournalMuet, mcpMisesEnLigneInertes, mcpInerte, mcpWidgetsInertes, scenariosApiInerte } from './routes-inertes';
 import { creerPoseEtiquette, LONGUEUR_MAX_ETIQUETTE } from '../src/crm/poser-etiquette';
 import { DROITS } from '../src/offres/offres';
 import { MetaTemplateClient, type FetchLike, type TemplateSummary } from '../src/meta/templates';
@@ -140,6 +140,7 @@ function app(
     ...mcpWidgetsInertes,
     ...mcpAgentInerte,
     ...mcpNumeroInerte,
+    ...mcpAgentMetaInerte,
     ...mcpDerouleInerte,
     ...mcpPrerequisInerte,
     ...mcpEvenementsInertes,
@@ -1159,18 +1160,33 @@ describe('serveur MCP : cohérence du catalogue', () => {
       request_number_code: [true, false, true],
       activate_number: [true, false, true],
       contact_support: [true, false, true],
+      // L'agent de Meta (lot 7 du CSM, livraison 7.1) : chaque écriture se fait chez Meta (monde ouvert, comme les modèles) ;
+      // une entrée ou une compétence de plus à chaque ajout, un essai de plus à chaque tour ; reposer la même fiche, la même
+      // entrée ou la même compétence, supprimer de nouveau ou rejouer un import ne change plus rien.
+      update_meta_agent_business_info: [true, true, true],
+      add_meta_agent_faq: [true, false, true],
+      update_meta_agent_faq: [true, true, true],
+      delete_meta_agent_faq: [true, true, true],
+      import_meta_agent_faq: [true, true, true],
+      add_meta_agent_skill: [true, false, true],
+      update_meta_agent_skill: [true, true, true],
+      delete_meta_agent_skill: [true, true, true],
+      test_meta_agent: [true, false, true],
     });
-    // Une lecture ne touche personne hors de l'espace, à SEPT exceptions nommées : `preview_site` va lire un site tiers,
+    // Une lecture ne touche personne hors de l'espace, à DOUZE exceptions nommées : `preview_site` va lire un site tiers,
     // `preview_shopify_customers` les clients de la boutique chez Shopify (lot 3), `preview_shopify_order_history` ses
     // commandes (segments Shopify, lot 5), `get_account_status` relit le compte WhatsApp chez Meta (CSM, B7),
     // `get_contact_report` demande à Meta les tarifs qui chiffrent les envois d'une fiche (CSM, B10), `get_billing` lit
     // les factures et le tarif chez Stripe (CSM, B10, livraison 6a), et `get_template_stats` rend la facture de Meta
     // elle-même (CSM, B10, livraison 7f-1), quand `get_message_stats`, `get_campaign_stats` et `get_roi_stats` n'en tirent
-    // qu'une estimation, calculée chez nous depuis des tarifs en cache.
+    // qu'une estimation, calculée chez nous depuis des tarifs en cache. Les cinq lectures de l'agent de Meta (lot 7 du CSM,
+    // livraison 7.1) le lisent chez Meta, et l'aperçu d'un import de sa FAQ peut aller lire une page tierce ; ses essais
+    // gardés, eux, se lisent chez nous.
     const lecturesEnMondeOuvert = OUTILS.filter((x) => x.annotations.readOnlyHint && x.annotations.openWorldHint).map((o) => o.nom);
     expect(lecturesEnMondeOuvert.sort()).toEqual([
-      'get_account_status', 'get_billing', 'get_contact_report', 'get_template_stats', 'preview_shopify_customers',
-      'preview_shopify_order_history', 'preview_site',
+      'get_account_status', 'get_billing', 'get_contact_report', 'get_meta_agent', 'get_meta_agent_business_info',
+      'get_template_stats', 'list_meta_agent_faq', 'list_meta_agent_skills', 'preview_meta_agent_faq_import',
+      'preview_shopify_customers', 'preview_shopify_order_history', 'preview_site',
     ]);
   });
 
@@ -1334,6 +1350,12 @@ const FONCTION_DES_OUTILS: Readonly<Record<string, string>> = {
   update_conversation: 'inbox', transcribe_message: 'inbox', get_inbox_settings: 'inbox', update_inbox_settings: 'inbox',
   // Les groupes de l'Inbox (plan du 2026-12-02, lot 2) : Business et Entreprise, comme leurs routes.
   list_groups: 'groupes', create_group: 'groupes', update_group: 'groupes', delete_group: 'groupes',
+  // L'agent de Meta (lot 7 du CSM, livraison 7.1) : Business et Entreprise, comme ses routes.
+  get_meta_agent: 'agent_meta', get_meta_agent_business_info: 'agent_meta', update_meta_agent_business_info: 'agent_meta',
+  list_meta_agent_faq: 'agent_meta', add_meta_agent_faq: 'agent_meta', update_meta_agent_faq: 'agent_meta',
+  delete_meta_agent_faq: 'agent_meta', preview_meta_agent_faq_import: 'agent_meta', import_meta_agent_faq: 'agent_meta',
+  list_meta_agent_skills: 'agent_meta', add_meta_agent_skill: 'agent_meta', update_meta_agent_skill: 'agent_meta',
+  delete_meta_agent_skill: 'agent_meta', test_meta_agent: 'agent_meta', list_meta_agent_tests: 'agent_meta',
   get_message_media: 'inbox',
   erase_conversation_messages: 'inbox',
   // Les chiffres du Pro (2026-10-13) : la fonction statistiques ; get_message_stats reste ouvert (l'essentiel en Free).

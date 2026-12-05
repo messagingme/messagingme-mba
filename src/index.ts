@@ -192,7 +192,7 @@ import { RateLimiter } from './auth/rate-limit';
 import { resolveTenantCode } from './ids/tenant-code';
 import { MetaEmbeddedSignupClient } from './meta/embedded-signup';
 import { setTimeout as dormir } from 'node:timers/promises';
-import { activationPour } from './http/mba';
+import { activationPour, type MbaRouteDeps } from './http/mba';
 import type { DepsReglageRepondeur } from './repondeur/reglage';
 import { PgVersionsScenario } from './workflow/versions.pg';
 import { PgDeroule } from './workflow/deroule.pg';
@@ -1756,6 +1756,38 @@ async function main(): Promise<void> {
     telechargerEntete: telechargerEnteteProduction,
     deposerEntete: enteteDeModele,
     placesEntete: placesDeTelechargement,
+  };
+
+  /**
+   * Seules les suppressions de l'agent de Meta sont journalisées : chez Meta une suppression est définitive et cette ligne
+   * en est le seul exemplaire, alors qu'une création ratée se refait. Une par porte, comme pour la connaissance de l'agent
+   * IA : la console signe `formulaire`, le serveur MCP `mcp` (l'historique dit alors « par Claude »).
+   */
+  const journaliserSuppressionMba = (origine: Exclude<Origine, 'assistant'>): MbaRouteDeps['journaliserSuppression'] =>
+    (tenant, l) => historiqueStore.ecrire(tenant, {
+      surface: 'mba', surfaceId: null, element: l.element, operation: 'suppression',
+      cible: l.cible, libelle: l.libelle, avant: l.avant, apres: null,
+      origine, acteurEmail: null, acteurId: l.acteurId,
+    });
+  /**
+   * Le câblage de l'agent de Meta : ses routes (`registerMba`) et ses outils (`agentMeta` du serveur MCP, lot 7 du CSM,
+   * livraison 7.1) reçoivent le MÊME objet, au journal des suppressions près. Une seconde construction ferait un jour
+   * écrire un outil autrement que l'écran.
+   */
+  const depsMba: MbaRouteDeps = {
+    journaliserSuppression: journaliserSuppressionMba('formulaire'),
+    meta: metaFactory,
+    // Le numéro se résout ici, côté serveur : c'est ce qui rend la route d'activation possible (côté
+    // navigateur, l'état du compte n'est pas toujours arrivé au moment du clic).
+    repo,
+    fetchUrl: fetchUrlBorne(),
+    reglages: settingsStore,
+    // 🔴 Filtré sur l'espace en base : un message interactif ne peut ouvrir que les formulaires publiés de SON espace.
+    formulaires: { estPublie: (tenant, flowId) => flowStore.isPublished(flowId, tenant) },
+    stats: statsStore,
+    // Les essais de l'onglet « Tester » : écrits après chaque réponse du bac à sable, relus au retour sur l'onglet.
+    essais: essaisMbaStore,
+    attendre: (ms) => dormir(ms),
   };
 
   /**
@@ -3523,29 +3555,7 @@ async function main(): Promise<void> {
     // de la plupart de ces routes, la surface MBA étant indexée par numéro chez Meta, pas par tenant.
     // `PUT /tenants/:id/mba-activation` fait exception : elle résout le numéro elle-même et s'isole par
     // `scopeTenant`.
-    mba: {
-      /**
-       * Seules les suppressions sont journalisées depuis les onglets : chez Meta une suppression est
-       * définitive et cette ligne en est le seul exemplaire, alors qu'une création ratée se refait.
-       */
-      journaliserSuppression: (tenant, l) => historiqueStore.ecrire(tenant, {
-        surface: 'mba', surfaceId: null, element: l.element, operation: 'suppression',
-        cible: l.cible, libelle: l.libelle, avant: l.avant, apres: null,
-        origine: 'formulaire', acteurEmail: null, acteurId: l.acteurId,
-      }),
-      meta: metaFactory,
-      // Le numéro se résout ici, côté serveur : c'est ce qui rend la route d'activation possible (côté
-      // navigateur, l'état du compte n'est pas toujours arrivé au moment du clic).
-      repo,
-      fetchUrl: fetchUrlBorne(),
-      reglages: settingsStore,
-      // 🔴 Filtré sur l'espace en base : un message interactif ne peut ouvrir que les formulaires publiés de SON espace.
-      formulaires: { estPublie: (tenant, flowId) => flowStore.isPublished(flowId, tenant) },
-      stats: statsStore,
-      // Les essais de l'onglet « Tester » : écrits après chaque réponse du bac à sable, relus au retour sur l'onglet.
-      essais: essaisMbaStore,
-      attendre: (ms) => dormir(ms),
-    },
+    mba: depsMba,
     // Agents IA, en lecture : la palette du builder a besoin de la liste pour proposer le bloc.
     agents: agentsDeLaConsole,
     /**
@@ -4563,6 +4573,8 @@ async function main(): Promise<void> {
         klaviyo: depsKlaviyo,
         // L'intégration Calendly (tâche 9) : la MÊME lecture que la carte, le magasin ENTIER (ses méthodes lisent `this`).
         calendly: { magasin: calendlyStore, disponible: calendlyBranchable(chiffrementPret, config.PUBLIC_API_URL) },
+        // L'agent de Meta (lot 7 du CSM, livraison 7.1) : le MÊME câblage que ses routes ; ses suppressions signées `mcp`.
+        agentMeta: { ...depsMba, journaliserSuppression: journaliserSuppressionMba('mcp') },
         // Les achats Shopify d'une fiche (B10, livraison 7f-2) : la MÊME lecture que l'onglet Shopify de la fiche.
         achatsShopify: (tenant, contactId) => ventesStore.achatsDuContact(tenant, contactId),
         // Le statut d'un message (lot 13) : la MÊME lecture que `GET /v1/messages/{id}`.

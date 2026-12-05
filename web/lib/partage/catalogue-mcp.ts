@@ -382,6 +382,27 @@ export const CATALOGUE_MCP = {
    * admins. Brancher et débrancher restent dans la console : un jeton ne passe jamais par une conversation.
    */
   get_calendly_state: { scope: 'mcp:read', exigePersonne: true },
+  /**
+   * L'agent de Meta (lot 7 du CSM, livraison 7.1), Business et Entreprise : les MÊMES gestes que ses onglets Vue
+   * d'ensemble, Informations, FAQ, Compétences et Tester. Les lectures sont ouvertes à toute connexion, comme
+   * `list_knowledge` ; les écritures et l'essai se font au nom d'une personne, comme les formulaires de la console.
+   */
+  get_meta_agent: { scope: 'mcp:read' },
+  get_meta_agent_business_info: { scope: 'mcp:read' },
+  update_meta_agent_business_info: { scope: 'mcp:write', exigePersonne: true },
+  list_meta_agent_faq: { scope: 'mcp:read' },
+  add_meta_agent_faq: { scope: 'mcp:write', exigePersonne: true },
+  update_meta_agent_faq: { scope: 'mcp:write', exigePersonne: true },
+  delete_meta_agent_faq: { scope: 'mcp:write', exigePersonne: true },
+  /** L'aperçu d'un import va chercher une page quand la source est une adresse : au nom d'une personne, comme `preview_site`. */
+  preview_meta_agent_faq_import: { scope: 'mcp:read', exigePersonne: true },
+  import_meta_agent_faq: { scope: 'mcp:write', exigePersonne: true },
+  list_meta_agent_skills: { scope: 'mcp:read' },
+  add_meta_agent_skill: { scope: 'mcp:write', exigePersonne: true },
+  update_meta_agent_skill: { scope: 'mcp:write', exigePersonne: true },
+  delete_meta_agent_skill: { scope: 'mcp:write', exigePersonne: true },
+  test_meta_agent: { scope: 'mcp:write', exigePersonne: true },
+  list_meta_agent_tests: { scope: 'mcp:read' },
 } as const satisfies Record<string, { scope: ScopeMcp; exigePersonne?: true }>;
 
 export type NomOutilMcp = keyof typeof CATALOGUE_MCP;

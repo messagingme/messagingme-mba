@@ -10,17 +10,22 @@
  * `tests/parite-offres-superieures.test.ts` exige EXACTEMENT les routes que l'inventaire trouve fermées au Pro : une route
  * Business ou Entreprise ajoutée sans entrée casse la CI, une route rouverte au Pro doit sortir d'ici pour entrer dans
  * `ADRESSES`. Ce n'est pas une liste de travail du lot 1 : c'est celle du lot 7.
+ *
+ * Deux formes, comme la table du lot 1 pendant qu'il avançait (plan `docs/superpowers/plans/2026-12-04-csm-lot7-agent-meta.md`) :
+ * `quoi`, ce qu'un outil devra exposer (la route attend sa livraison), et `outils`, les outils qui la servent. Le test
+ * exige que chaque outil nommé existe et porte une fonction d'offre fermée au Pro, comme la route.
  */
 
-export interface RouteOffreSuperieure {
-  /** Ce qu'un outil devra exposer, au lot 7. */
-  readonly quoi: string;
-}
+export type RouteOffreSuperieure =
+  | { readonly quoi: string }
+  | { readonly outils: readonly string[] };
 
 const lot7 = (quoi: string): RouteOffreSuperieure => ({ quoi });
+const outil = (...outils: string[]): RouteOffreSuperieure => ({ outils });
 // L'agent de Meta et le RCS emportent au lot 7 leurs blocs de scénario, que la recette ne dit pas (B10, livraison 8e) ;
 // les autres blocs qu'elle ne dit pas sont laissés à l'éditeur (`RESTE_A_L_EDITEUR`, `tests/parite/adresses.ts`).
-const MBA = lot7('l’agent de Meta (Meta Business Agent) : budget, statut, réglages, déploiement, fiche, FAQ, compétences, messages interactifs, sites, fichiers, essai et ses essais gardés, activation ; et l’envoi au MBA d’un scénario (son bloc « Envoyer au MBA »), que la recette ne dit pas');
+// L'état, la fiche d'activité, la FAQ, les compétences et le bac à sable de l'agent de Meta sont servis (livraison 7.1).
+const MBA = lot7('l’agent de Meta (Meta Business Agent) : plafond, réglages, allumage, messages interactifs, sites, fichiers, tableau des 30 jours ; et l’envoi au MBA d’un scénario (son bloc « Envoyer au MBA »), que la recette ne dit pas');
 const MBA_ASSISTANT = lot7('l’assistant de configuration de l’agent de Meta');
 const MBA_OUTILS = lot7('les outils de l’agent de Meta (blocs, serveurs MCP, activation)');
 const MBA_PUBLICATION = lot7('la publication de l’agent de Meta');
@@ -165,23 +170,23 @@ export const OFFRES_SUPERIEURES: Readonly<Record<string, RouteOffreSuperieure>> 
   'GET /mba-budget': MBA,
   'PUT /mba-budget': MBA,
   'GET /mba-insights': MBA,
-  'GET /mba/:phoneNumberId/completion': MBA,
-  'GET /mba/:phoneNumberId/messages': MBA,
-  'GET /mba/:phoneNumberId/status': MBA,
+  'GET /mba/:phoneNumberId/completion': outil('get_meta_agent'),
+  'GET /mba/:phoneNumberId/messages': outil('get_meta_agent'),
+  'GET /mba/:phoneNumberId/status': outil('get_meta_agent'),
   'PATCH /mba/:phoneNumberId/settings': MBA,
   'PUT /mba/:phoneNumberId/rollout': MBA,
-  'GET /mba/:phoneNumberId/business-info': MBA,
-  'PATCH /mba/:phoneNumberId/business-info': MBA,
-  'GET /mba/:phoneNumberId/faq': MBA,
-  'POST /mba/:phoneNumberId/faq': MBA,
-  'PUT /mba/:phoneNumberId/faq/:faqId': MBA,
-  'DELETE /mba/:phoneNumberId/faq/:faqId': MBA,
-  'POST /mba/:phoneNumberId/faq/preview': MBA,
-  'POST /mba/:phoneNumberId/faq/import': MBA,
-  'GET /mba/:phoneNumberId/skills': MBA,
-  'POST /mba/:phoneNumberId/skills': MBA,
-  'PUT /mba/:phoneNumberId/skills/:skillId': MBA,
-  'DELETE /mba/:phoneNumberId/skills/:skillId': MBA,
+  'GET /mba/:phoneNumberId/business-info': outil('get_meta_agent_business_info'),
+  'PATCH /mba/:phoneNumberId/business-info': outil('update_meta_agent_business_info'),
+  'GET /mba/:phoneNumberId/faq': outil('list_meta_agent_faq'),
+  'POST /mba/:phoneNumberId/faq': outil('add_meta_agent_faq'),
+  'PUT /mba/:phoneNumberId/faq/:faqId': outil('update_meta_agent_faq'),
+  'DELETE /mba/:phoneNumberId/faq/:faqId': outil('delete_meta_agent_faq'),
+  'POST /mba/:phoneNumberId/faq/preview': outil('preview_meta_agent_faq_import'),
+  'POST /mba/:phoneNumberId/faq/import': outil('import_meta_agent_faq'),
+  'GET /mba/:phoneNumberId/skills': outil('list_meta_agent_skills'),
+  'POST /mba/:phoneNumberId/skills': outil('add_meta_agent_skill'),
+  'PUT /mba/:phoneNumberId/skills/:skillId': outil('update_meta_agent_skill'),
+  'DELETE /mba/:phoneNumberId/skills/:skillId': outil('delete_meta_agent_skill'),
   'GET /mba/:phoneNumberId/messages-interactifs': MBA,
   'POST /mba/:phoneNumberId/messages-interactifs': MBA,
   'PUT /mba/:phoneNumberId/messages-interactifs/:messageId': MBA,
@@ -192,7 +197,7 @@ export const OFFRES_SUPERIEURES: Readonly<Record<string, RouteOffreSuperieure>> 
   'GET /mba/:phoneNumberId/files': MBA,
   'POST /mba/:phoneNumberId/files': MBA,
   'DELETE /mba/:phoneNumberId/files/:fileId': MBA,
-  'POST /mba/:phoneNumberId/test': MBA,
-  'GET /mba/:phoneNumberId/test/essais': MBA,
+  'POST /mba/:phoneNumberId/test': outil('test_meta_agent'),
+  'GET /mba/:phoneNumberId/test/essais': outil('list_meta_agent_tests'),
   'PUT /mba-activation': MBA,
 };

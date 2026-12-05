@@ -5541,6 +5541,26 @@ Tools marked "OAuth connection required" act on behalf of a person: an API key d
 | import_site | mcp:write OAuth connection required | Import a site’s pages as knowledge; a page read again replaces its entries. |
 | import_document_text | mcp:write OAuth connection required | Import a document’s text under its name, filed like an uploaded document. |
 
+### Meta Business Agent
+
+| Tool | Scope | What it does |
+| --- | --- | --- |
+| get_meta_agent | mcp:read | The Meta Business Agent of the number: opened by Meta, set up, switched on, its settings and what is left to do. |
+| get_meta_agent_business_info | mcp:read | The business info the Meta Business Agent answers from. |
+| update_meta_agent_business_info | mcp:write OAuth connection required | Update the Meta Business Agent business info, field by field. |
+| list_meta_agent_faq | mcp:read | The Meta Business Agent FAQ, and how many entries it has. |
+| add_meta_agent_faq | mcp:write OAuth connection required | Add a question and its answer to the Meta Business Agent FAQ. |
+| update_meta_agent_faq | mcp:write OAuth connection required | Replace a question and its answer in the Meta Business Agent FAQ. |
+| delete_meta_agent_faq | mcp:write OAuth connection required | Delete a Meta Business Agent FAQ entry; the history keeps it. |
+| preview_meta_agent_faq_import | mcp:read OAuth connection required | See what a FAQ import would create and change, without writing anything. |
+| import_meta_agent_faq | mcp:write OAuth connection required | Import a FAQ into the Meta Business Agent: a list, a CSV or a page. |
+| list_meta_agent_skills | mcp:read | The Meta Business Agent skills, and where Meta stands in reviewing them. |
+| add_meta_agent_skill | mcp:write OAuth connection required | Add a skill to the Meta Business Agent: when to apply it, and what to do. |
+| update_meta_agent_skill | mcp:write OAuth connection required | Replace a Meta Business Agent skill. |
+| delete_meta_agent_skill | mcp:write OAuth connection required | Delete a Meta Business Agent skill; the history keeps it. |
+| test_meta_agent | mcp:write OAuth connection required | Try the Meta Business Agent in Meta’s sandbox, with no real recipient. |
+| list_meta_agent_tests | mcp:read | The latest Meta Business Agent tests. |
+
 ### Conversations
 
 | Tool | Scope | What it does |

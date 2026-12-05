@@ -152,7 +152,15 @@ function refusPlafond(err: unknown): string | null {
 }
 
 /** Au-delà, ce n'est plus un import de FAQ : Meta prévient qu'« a few hundred » dégrade déjà les réponses. */
-const MAX_IMPORT = 500;
+export const MAX_IMPORT = 500;
+
+/** Les bornes d'un champ de la fiche d'activité, et d'un champ de son contact : la route et l'outil les appliquent. */
+export const MAX_CHAMP_ACTIVITE = 5000;
+export const MAX_CHAMP_CONTACT = 1000;
+
+/** Les bornes d'un essai du bac à sable : le message joué et l'identifiant de conversation gardé en base. */
+export const MESSAGE_ESSAI_MAX = 4096;
+export const CONVERSATION_ESSAI_MAX = 256;
 
 const DATA_URL_RE = /^data:([a-z0-9.+/-]+);base64,([A-Za-z0-9+/=]+)$/i;
 
@@ -161,7 +169,7 @@ const DATA_URL_RE = /^data:([a-z0-9.+/-]+);base64,([A-Za-z0-9+/=]+)$/i;
  * lui, l'écran annonçait « aucun choix » hors horaires. Sans `enabled`, qu'on ne connaît pas : l'écran ne lit que le
  * choix et le texte. Un bloc visible reste celui de Meta, qui est ce qui s'applique.
  */
-async function avecMessageEnBase(
+export async function avecMessageEnBase(
   settings: AgentSettings | null,
   deps: Pick<MbaRouteDeps, 'reglages'>,
   tenantId: string,
@@ -200,9 +208,13 @@ async function contexte(
 /** Meta rend ces champs sans contrat vérifié : on ne garde que du texte. */
 const texteOuNul = (v: unknown): string | null => (typeof v === 'string' ? v : null);
 
-/** L'adapter HTTP fournit l'identité ; le module possède l'écriture Meta et sa règle d'historique. */
-async function appliquerDepuisFormulaire(
-  deps: MbaRouteDeps,
+/**
+ * L'adapter HTTP fournit l'identité ; le module possède l'écriture Meta et sa règle d'historique. Exporté pour les outils
+ * de l'agent de Meta (lot 7 du CSM, livraison 7.1) : un outil écrit comme un formulaire de la console, au nom de la
+ * personne, avec la MÊME règle (seules les suppressions se journalisent).
+ */
+export async function appliquerDepuisFormulaire(
+  deps: Pick<MbaRouteDeps, 'journaliserSuppression'>,
   ctx: { tenant: string; pn: string; client: MbaClient },
   acteurId: string | null,
   mutation: MutationConnaissanceMba,
@@ -232,7 +244,7 @@ async function appliquerDepuisFormulaire(
   );
 }
 
-function valeurMutation(resultat: ResultatMutationConnaissance): unknown {
+export function valeurMutation(resultat: ResultatMutationConnaissance): unknown {
   if (resultat.historique !== 'indisponible') return resultat.valeur;
   const valeur = typeof resultat.valeur === 'object' && resultat.valeur !== null ? resultat.valeur : { valeur: resultat.valeur };
   return { ...valeur, avertissements: ['historique_indisponible'] };
@@ -269,13 +281,13 @@ async function supprimerMessageInteractifAvecTrace(
  * Meta écrit sous « les settings les plus récemment créés », donc potentiellement sous une configuration qui
  * n'est pas celle qu'on croit piloter. null = numéro pas encore onboardé côté Meta.
  */
-async function agentIdDe(client: MbaClient, pn: string): Promise<string | null> {
+export async function agentIdDe(client: Pick<MbaClient, 'getSettings'>, pn: string): Promise<string | null> {
   const s = await client.getSettings(pn);
   return typeof s?.agent_id === 'string' ? s.agent_id : null;
 }
 
 /** Chaîne bornée, ou undefined si absente. `null` (effacement explicite) est distingué de l'absence. */
-function champTexte(v: unknown, max: number): { error: string } | { valeur: string | undefined } {
+export function champTexte(v: unknown, max: number): { error: string } | { valeur: string | undefined } {
   if (v === undefined) return { valeur: undefined };
   if (v === null) return { valeur: '' };
   if (typeof v !== 'string') return { error: 'texte attendu' };
@@ -283,10 +295,13 @@ function champTexte(v: unknown, max: number): { error: string } | { valeur: stri
   return { valeur: v };
 }
 
-/** Extraction des Q/R d'un corps de requête : `items`, `csv` (texte collé ou fichier) ou `url`. */
-async function extraire(
+/**
+ * Extraction des Q/R d'un corps de requête : `items`, `csv` (texte collé ou fichier) ou `url`. Exportée pour les outils
+ * de l'import (`preview_meta_agent_faq_import`, `import_meta_agent_faq`), qui reçoivent les mêmes trois sources.
+ */
+export async function extraireImportFaq(
   corps: Record<string, unknown>,
-  deps: MbaRouteDeps,
+  deps: Pick<MbaRouteDeps, 'fetchUrl'>,
 ): Promise<{ error: string; code: number } | { lignes: FaqRow[]; source: string }> {
   if (Array.isArray(corps.items)) {
     return { lignes: extraireDepuisJson(corps.items), source: 'items' };
@@ -319,6 +334,166 @@ async function extraire(
   }
 
   return { error: 'source requise : items, csv ou url', code: 400 };
+}
+
+/**
+ * L'état de l'agent sur un numéro, ce que l'écran affiche à l'ouverture et que `get_meta_agent` rend : l'agent est-il
+ * ouvert par Meta sur ce numéro, et dans quel état. `eligible` et `settings` sont lus séparément parce qu'ils échouent
+ * séparément : un numéro éligible mais pas encore onboardé renvoie `settings: null`, ce qui n'est pas une erreur mais une
+ * étape.
+ */
+export async function lireEtatMba(
+  deps: Pick<MbaRouteDeps, 'reglages'>,
+  ctx: { tenant: string; pn: string; client: Pick<MbaClient, 'isEligible' | 'getSettings'> },
+): Promise<{ phoneNumberId: string; eligible: boolean; onboarded: boolean; agentId: string | null; settings: AgentSettings | null }> {
+  const eligible = await ctx.client.isEligible(ctx.pn).catch(() => false);
+  const settings = eligible ? await ctx.client.getSettings(ctx.pn).catch(() => null) : null;
+  return {
+    phoneNumberId: ctx.pn,
+    eligible,
+    onboarded: settings !== null,
+    agentId: typeof settings?.agent_id === 'string' ? settings.agent_id : null,
+    settings: await avecMessageEnBase(settings, deps, ctx.tenant),
+  };
+}
+
+/**
+ * « Où en est la configuration », en une lecture (sémantique de l'écran de Meta, « 4 of 5 tasks completed »), pour la
+ * route et `get_meta_agent`. Six lectures en `allSettled` : une route de Meta en erreur ne prive pas des autres. Un échec
+ * devient `null`, que `calculerCompletion` traduit en « pas lu », jamais en « à faire ». Sans agent créé, les compétences
+ * n'existent pas : `null` aussi.
+ */
+export async function lireCompletionMba(client: MbaClient, pn: string): Promise<ReturnType<typeof calculerCompletion>> {
+  const settings = await client.getSettings(pn).catch(() => null);
+  const agentId = typeof settings?.agent_id === 'string' ? settings.agent_id : null;
+  const [bi, faqs, skills, sites, fichiers] = await Promise.all([
+    client.getBusinessInfo(pn).catch(() => null),
+    client.listFaqs(pn).catch(() => null),
+    agentId ? client.listSkills(pn, agentId).catch(() => null) : Promise.resolve(null),
+    client.listWebsites(pn).catch(() => null),
+    client.listFiles(pn).catch(() => null),
+  ]);
+  return calculerCompletion({ settings, businessInfo: bi, faqs, skills, websites: sites, files: fichiers });
+}
+
+/** Question et réponse sont toutes deux obligatoires, à la création comme à la modification (schéma Meta). */
+export function lireFaq(body: unknown): { error: string } | { faq: Faq } {
+  const b = (body ?? {}) as Record<string, unknown>;
+  if (!nonEmpty(b.question)) return { error: 'question requise' };
+  if (!nonEmpty(b.answer)) return { error: 'answer requise' };
+  return { faq: { question: b.question.trim(), answer: b.answer.trim() } };
+}
+
+/** Une consigne (« skill ») : titre en minuscules, chiffres et tirets, déclencheur et corps bornés comme chez Meta. */
+export function lireSkill(body: unknown): { error: string } | { skill: Skill } {
+  const b = (body ?? {}) as Record<string, unknown>;
+  if (!nonEmpty(b.title)) return { error: 'title requis' };
+  const title = b.title.trim().toLowerCase();
+  if (title.length > TITRE_SKILL_MAX) return { error: `title trop long (max ${TITRE_SKILL_MAX} caractères)` };
+  if (!titreSkillValide(title)) return { error: 'title invalide (minuscules, chiffres et tirets, ex. « politique-de-retour »)' };
+  if (!nonEmpty(b.description)) return { error: 'description requise (elle dit QUAND appliquer la consigne)' };
+  if (b.description.length > DESCRIPTION_SKILL_MAX) return { error: `description trop longue (max ${DESCRIPTION_SKILL_MAX} caractères)` };
+  if (!nonEmpty(b.skill)) return { error: 'skill requis (les instructions elles-mêmes)' };
+  if (b.skill.length > CORPS_SKILL_MAX) return { error: `skill trop long (max ${CORPS_SKILL_MAX} caractères)` };
+  return { skill: { title, description: b.description.trim(), skill: b.skill.trim() } };
+}
+
+/** Ce qu'un import de FAQ a fait, tel que la route et `import_meta_agent_faq` le rendent. */
+export interface ImportFaqFait {
+  created: number;
+  updated: number;
+  unchanged: number;
+  remaining: number;
+  ids: { created: string[]; updated: string[] };
+  failed: { question: string; error: string } | null;
+}
+
+/**
+ * Applique un import de FAQ (route et `import_meta_agent_faq`). Meta n'a pas de création en lot : N appels séquentiels
+ * (concurrence 1, le 429 est le risque principal). Arrêt à la première erreur en rendant ce qui a été appliqué : le plan
+ * étant calculé par comparaison, relancer reprend là où ça s'est arrêté. `maxEcritures` arrête aussi après ce nombre
+ * d'écritures, sans échec : l'outil s'en sert pour tenir sous le délai de la passerelle ; la route n'en pose pas.
+ */
+export async function appliquerImportFaq(
+  deps: Pick<MbaRouteDeps, 'journaliserSuppression'>,
+  ctx: { tenant: string; pn: string; client: MbaClient },
+  acteurId: string | null,
+  lignes: FaqRow[],
+  o: { maxEcritures?: number } = {},
+): Promise<ImportFaqFait> {
+  const max = o.maxEcritures ?? Infinity;
+  const plan = planifierImport(await ctx.client.listFaqs(ctx.pn), lignes);
+  const cree: string[] = [];
+  const misAJour: string[] = [];
+  // Compté à part des identifiants : Meta n'est pas tenu de renvoyer un `id`, et une entrée bel et bien
+  // créée dont l'id manque ne doit pas être recomptée comme « restant à faire » au prochain passage.
+  let creees = 0;
+  let echec: { question: string; error: string } | null = null;
+
+  for (const f of plan.aCreer) {
+    if (creees >= max) break;
+    try {
+      const r = await appliquerDepuisFormulaire(deps, ctx, acteurId, { type: 'faq.ajouter', valeur: f });
+      creees += 1;
+      const id = (r.valeur as { id?: unknown } | null)?.id;
+      if (typeof id === 'string') cree.push(id);
+    } catch (err) {
+      echec = { question: f.question, error: err instanceof Error ? err.message : 'erreur inconnue' };
+      break;
+    }
+  }
+  if (!echec) {
+    for (const f of plan.aMettreAJour) {
+      if (creees + misAJour.length >= max) break;
+      try {
+        await appliquerDepuisFormulaire(deps, ctx, acteurId, { type: 'faq.modifier', id: f.id, valeur: f });
+        misAJour.push(f.id);
+      } catch (err) {
+        echec = { question: f.question, error: err instanceof Error ? err.message : 'erreur inconnue' };
+        break;
+      }
+    }
+  }
+  return {
+    created: creees,
+    updated: misAJour.length,
+    unchanged: plan.inchangees,
+    remaining: plan.aCreer.length - creees + (plan.aMettreAJour.length - misAJour.length),
+    ids: { created: cree, updated: misAJour },
+    failed: echec,
+  };
+}
+
+/**
+ * Un tour du bac à sable (onglet « Tester » et `test_meta_agent`) : joué contre l'agent sans destinataire réel et sans
+ * l'allumer. Meta écrit deux fois dans sa doc que les jetons consommés ici ne sont pas facturés : c'est le seul moyen
+ * honnête de vérifier une configuration avant de l'exposer à un client.
+ */
+export async function essayerMba(
+  deps: Pick<MbaRouteDeps, 'essais'>,
+  ctx: { tenant: string; pn: string; client: Pick<MbaClient, 'test'> },
+  message: string,
+  conversationId: string | undefined,
+): Promise<Awaited<ReturnType<MbaClient['test']>>> {
+  const rep = await ctx.client.test(ctx.pn, message, conversationId);
+  /**
+   * L'historique s'écrit après la réponse et ne peut pas la faire échouer, comme les essais de l'agent IA
+   * (`src/agent/essai.ts`) : on journalise et on rend la réponse. L'attente est voulue, l'écran relit l'historique
+   * juste après. La conversation retenue est celle que Meta rend, sinon celle qu'on lui a envoyée.
+   */
+  try {
+    await deps.essais.ecrire(ctx.tenant, ctx.pn, {
+      conversationId: texteOuNul(rep.conversation_id) ?? conversationId ?? null,
+      message,
+      reponse: texteOuNul(rep.agent_response),
+      raisonPassage: texteOuNul(rep.handoff_reason),
+      raisonSansReponse: texteOuNul(rep.no_response_reason),
+    });
+  } catch (err) {
+    // eslint-disable-next-line no-console
+    console.error(`mba: ESSAI NON ARCHIVÉ pour le tenant ${ctx.tenant}`, messageDe(err));
+  }
+  return rep;
 }
 
 /**
@@ -447,27 +622,11 @@ export function registerMba(app: FastifyInstance, deps: MbaRouteDeps, garde: Gua
 
   // ---------- État général ----------
 
-  /**
-   * « Où en est la configuration », en une lecture (sémantique de l'écran de Meta, « 4 of 5 tasks completed »).
-   * Six lectures en `allSettled` : une route de Meta en erreur ne prive pas l'écran des autres. Un échec devient
-   * `null`, que `calculerCompletion` traduit en « pas lu », jamais en « à faire ». Sans agent créé, les
-   * compétences n'existent pas : `null` aussi.
-   */
+  /** « Où en est la configuration » (`lireCompletionMba`, partagée avec `get_meta_agent`). */
   app.get(`${base}/completion`, g, async (req, reply) => {
     const ctx = await contexte(req, reply, deps);
     if (!ctx) return;
-    const settings = await ctx.client.getSettings(ctx.pn).catch(() => null);
-    const agentId = typeof settings?.agent_id === 'string' ? settings.agent_id : null;
-    const [bi, faqs, skills, sites, fichiers] = await Promise.all([
-      ctx.client.getBusinessInfo(ctx.pn).catch(() => null),
-      ctx.client.listFaqs(ctx.pn).catch(() => null),
-      agentId ? ctx.client.listSkills(ctx.pn, agentId).catch(() => null) : Promise.resolve(null),
-      ctx.client.listWebsites(ctx.pn).catch(() => null),
-      ctx.client.listFiles(ctx.pn).catch(() => null),
-    ]);
-    return reply.code(200).send(calculerCompletion({
-      settings, businessInfo: bi, faqs, skills, websites: sites, files: fichiers,
-    }));
+    return reply.code(200).send(await lireCompletionMba(ctx.client, ctx.pn));
   });
 
   /**
@@ -480,23 +639,11 @@ export function registerMba(app: FastifyInstance, deps: MbaRouteDeps, garde: Gua
     return reply.code(200).send({ messages: await deps.stats.messagesEcritsParMba(ctx.tenant) });
   });
 
-  /**
-   * Ce que l'écran affiche à l'ouverture : l'agent est-il ouvert par Meta sur ce numéro, et dans quel état.
-   * `eligible` et `settings` sont lus séparément parce qu'ils échouent séparément : un numéro éligible mais
-   * pas encore onboardé renvoie `settings: null`, ce qui n'est pas une erreur mais une étape.
-   */
+  /** Ce que l'écran affiche à l'ouverture (`lireEtatMba`, partagée avec `get_meta_agent`). */
   app.get(`${base}/status`, g, async (req, reply) => {
     const ctx = await contexte(req, reply, deps);
     if (!ctx) return;
-    const eligible = await ctx.client.isEligible(ctx.pn).catch(() => false);
-    const settings = eligible ? await ctx.client.getSettings(ctx.pn).catch(() => null) : null;
-    return reply.code(200).send({
-      phoneNumberId: ctx.pn,
-      eligible,
-      onboarded: settings !== null,
-      agentId: typeof settings?.agent_id === 'string' ? settings.agent_id : null,
-      settings: await avecMessageEnBase(settings, deps, ctx.tenant),
-    });
+    return reply.code(200).send(await lireEtatMba(deps, ctx));
   });
 
   /**
@@ -629,7 +776,7 @@ export function registerMba(app: FastifyInstance, deps: MbaRouteDeps, garde: Gua
     ];
     const patch: BusinessInfo = {};
     for (const [cible, clef] of champs) {
-      const r = champTexte(b[clef], 5000);
+      const r = champTexte(b[clef], MAX_CHAMP_ACTIVITE);
       if ('error' in r) return reply.code(400).send({ error: `${clef} : ${r.error}` });
       if (r.valeur !== undefined) (patch as Record<string, unknown>)[cible] = r.valeur;
     }
@@ -642,7 +789,7 @@ export function registerMba(app: FastifyInstance, deps: MbaRouteDeps, garde: Gua
       const c = contact as Record<string, unknown>;
       const sortie: Record<string, string> = {};
       for (const clef of ['email', 'hours_of_operation', 'address'] as const) {
-        const r = champTexte(c[clef], 1000);
+        const r = champTexte(c[clef], MAX_CHAMP_CONTACT);
         if ('error' in r) return reply.code(400).send({ error: `contact.${clef} : ${r.error}` });
         if (r.valeur !== undefined) sortie[clef] = r.valeur;
       }
@@ -666,14 +813,6 @@ export function registerMba(app: FastifyInstance, deps: MbaRouteDeps, garde: Gua
     // faut que l'écran puisse le montrer en permanence plutôt que de le découvrir dans la qualité des réponses.
     return reply.code(200).send({ faqs, count: Array.isArray(faqs) ? faqs.length : 0 });
   });
-
-  /** Question et réponse sont toutes deux obligatoires, à la création comme à la modification (schéma Meta). */
-  function lireFaq(body: unknown): { error: string } | { faq: Faq } {
-    const b = (body ?? {}) as Record<string, unknown>;
-    if (!nonEmpty(b.question)) return { error: 'question requise' };
-    if (!nonEmpty(b.answer)) return { error: 'answer requise' };
-    return { faq: { question: b.question.trim(), answer: b.answer.trim() } };
-  }
 
   app.post(`${base}/faq`, g, async (req, reply) => {
     const ctx = await contexte(req, reply, deps);
@@ -715,7 +854,7 @@ export function registerMba(app: FastifyInstance, deps: MbaRouteDeps, garde: Gua
   app.post(`${base}/faq/preview`, g, async (req, reply) => {
     const ctx = await contexte(req, reply, deps);
     if (!ctx) return;
-    const extrait = await extraire((req.body ?? {}) as Record<string, unknown>, deps);
+    const extrait = await extraireImportFaq((req.body ?? {}) as Record<string, unknown>, deps);
     if ('error' in extrait) return reply.code(extrait.code).send({ error: extrait.error });
     const lignes = normaliser(extrait.lignes);
     if (lignes.length === 0) {
@@ -728,65 +867,21 @@ export function registerMba(app: FastifyInstance, deps: MbaRouteDeps, garde: Gua
     return reply.code(200).send({ source: extrait.source, total: lignes.length, ...plan });
   });
 
-  /**
-   * Applique l'import. Meta n'a pas de création en lot : N appels séquentiels (concurrence 1, le 429 est le risque
-   * principal). Arrêt à la première erreur en rendant ce qui a été appliqué : le plan étant calculé par comparaison,
-   * relancer reprend là où ça s'est arrêté.
-   */
+  /** Applique l'import (`appliquerImportFaq`, partagée avec `import_meta_agent_faq`) ; 207 quand il s'est arrêté en route. */
   app.post(`${base}/faq/import`, g, async (req, reply) => {
     const ctx = await contexte(req, reply, deps);
     if (!ctx) return;
-    const extrait = await extraire((req.body ?? {}) as Record<string, unknown>, deps);
+    const extrait = await extraireImportFaq((req.body ?? {}) as Record<string, unknown>, deps);
     if ('error' in extrait) return reply.code(extrait.code).send({ error: extrait.error });
     const lignes = normaliser(extrait.lignes);
     if (lignes.length === 0) return reply.code(422).send({ error: 'aucune paire question/réponse trouvée dans cette source' });
     if (lignes.length > MAX_IMPORT) {
       return reply.code(422).send({ error: `${lignes.length} questions trouvées, maximum ${MAX_IMPORT} par import` });
     }
-
-    const plan = planifierImport(await ctx.client.listFaqs(ctx.pn), lignes);
-    const cree: string[] = [];
-    const misAJour: string[] = [];
-    // Compté à part des identifiants : Meta n'est pas tenu de renvoyer un `id`, et une entrée bel et bien
-    // créée dont l'id manque ne doit pas être recomptée comme « restant à faire » au prochain passage.
-    let creees = 0;
-    let echec: { question: string; error: string } | null = null;
-
-    for (const f of plan.aCreer) {
-      try {
-        const r = await appliquerDepuisFormulaire(deps, ctx, req.auth?.userId ?? null, {
-          type: 'faq.ajouter', valeur: f,
-        });
-        creees += 1;
-        const id = (r.valeur as { id?: unknown } | null)?.id;
-        if (typeof id === 'string') cree.push(id);
-      } catch (err) {
-        echec = { question: f.question, error: err instanceof Error ? err.message : 'erreur inconnue' };
-        break;
-      }
-    }
-    if (!echec) {
-      for (const f of plan.aMettreAJour) {
-        try {
-          await appliquerDepuisFormulaire(deps, ctx, req.auth?.userId ?? null, {
-            type: 'faq.modifier', id: f.id, valeur: f,
-          });
-          misAJour.push(f.id);
-        } catch (err) {
-          echec = { question: f.question, error: err instanceof Error ? err.message : 'erreur inconnue' };
-          break;
-        }
-      }
-    }
-
-    return reply.code(echec ? 207 : 200).send({
+    const fait = await appliquerImportFaq(deps, ctx, req.auth?.userId ?? null, lignes);
+    return reply.code(fait.failed ? 207 : 200).send({
       source: extrait.source,
-      created: creees,
-      updated: misAJour.length,
-      unchanged: plan.inchangees,
-      remaining: plan.aCreer.length - creees + (plan.aMettreAJour.length - misAJour.length),
-      ids: { created: cree, updated: misAJour },
-      failed: echec,
+      ...fait,
     });
   });
 
@@ -799,19 +894,6 @@ export function registerMba(app: FastifyInstance, deps: MbaRouteDeps, garde: Gua
     if (agentId === null) return reply.code(200).send({ skills: [], agentId: null });
     return reply.code(200).send({ skills: await ctx.client.listSkills(ctx.pn, agentId), agentId });
   });
-
-  function lireSkill(body: unknown): { error: string } | { skill: Skill } {
-    const b = (body ?? {}) as Record<string, unknown>;
-    if (!nonEmpty(b.title)) return { error: 'title requis' };
-    const title = b.title.trim().toLowerCase();
-    if (title.length > TITRE_SKILL_MAX) return { error: `title trop long (max ${TITRE_SKILL_MAX} caractères)` };
-    if (!titreSkillValide(title)) return { error: 'title invalide (minuscules, chiffres et tirets, ex. « politique-de-retour »)' };
-    if (!nonEmpty(b.description)) return { error: 'description requise (elle dit QUAND appliquer la consigne)' };
-    if (b.description.length > DESCRIPTION_SKILL_MAX) return { error: `description trop longue (max ${DESCRIPTION_SKILL_MAX} caractères)` };
-    if (!nonEmpty(b.skill)) return { error: 'skill requis (les instructions elles-mêmes)' };
-    if (b.skill.length > CORPS_SKILL_MAX) return { error: `skill trop long (max ${CORPS_SKILL_MAX} caractères)` };
-    return { skill: { title, description: b.description.trim(), skill: b.skill.trim() } };
-  }
 
   app.post(`${base}/skills`, g, async (req, reply) => {
     const ctx = await contexte(req, reply, deps);
@@ -983,40 +1065,17 @@ export function registerMba(app: FastifyInstance, deps: MbaRouteDeps, garde: Gua
 
   // ---------- Bac à sable ----------
 
-  /**
-   * Joue un message contre l'agent sans destinataire réel et sans l'allumer. Meta écrit deux fois dans sa doc
-   * que les jetons consommés ici ne sont pas facturés : c'est le seul moyen honnête de vérifier une
-   * configuration avant de l'exposer à un client.
-   */
+  /** Joue un message contre l'agent sans l'allumer, puis l'archive (`essayerMba`, partagée avec `test_meta_agent`). */
   app.post(`${base}/test`, g, async (req, reply) => {
     const ctx = await contexte(req, reply, deps);
     if (!ctx) return;
     const b = (req.body ?? {}) as Record<string, unknown>;
     if (!nonEmpty(b.message)) return reply.code(400).send({ error: 'message requis' });
-    if (b.message.length > 4096) return reply.code(400).send({ error: 'message trop long (max 4096 caractères)' });
+    if (b.message.length > MESSAGE_ESSAI_MAX) return reply.code(400).send({ error: `message trop long (max ${MESSAGE_ESSAI_MAX} caractères)` });
     const conversationId = nonEmpty(b.conversationId) ? b.conversationId : undefined;
     // Gardé tel quel quand Meta n'en rend pas : borné comme le message, jamais un texte sans fin en base.
-    if (conversationId !== undefined && conversationId.length > 256) return reply.code(400).send({ error: 'conversationId trop long (max 256 caractères)' });
-    const message = b.message.trim();
-    const rep = await ctx.client.test(ctx.pn, message, conversationId);
-    /**
-     * L'historique s'écrit après la réponse et ne peut pas la faire échouer, comme les essais de l'agent IA
-     * (`src/agent/essai.ts`) : on journalise et on rend la réponse. L'attente est voulue, l'écran relit l'historique
-     * juste après. La conversation retenue est celle que Meta rend, sinon celle qu'on lui a envoyée.
-     */
-    try {
-      await deps.essais.ecrire(ctx.tenant, ctx.pn, {
-        conversationId: texteOuNul(rep.conversation_id) ?? conversationId ?? null,
-        message,
-        reponse: texteOuNul(rep.agent_response),
-        raisonPassage: texteOuNul(rep.handoff_reason),
-        raisonSansReponse: texteOuNul(rep.no_response_reason),
-      });
-    } catch (err) {
-      // eslint-disable-next-line no-console
-      console.error(`mba: ESSAI NON ARCHIVÉ pour le tenant ${ctx.tenant}`, messageDe(err));
-    }
-    return reply.code(200).send(rep);
+    if (conversationId !== undefined && conversationId.length > CONVERSATION_ESSAI_MAX) return reply.code(400).send({ error: `conversationId trop long (max ${CONVERSATION_ESSAI_MAX} caractères)` });
+    return reply.code(200).send(await essayerMba(deps, ctx, b.message.trim(), conversationId));
   });
 
   /**

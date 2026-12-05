@@ -233,6 +233,15 @@ export const CONSTRUIRE: readonly FamilleCapacites[] = [
       },
       {
         texte: {
+          fr: 'L’agent de Meta du numéro, en Business et Entreprise : sa fiche d’activité, sa FAQ et ses compétences, essayées dans le bac à sable de Meta.',
+          en: 'The Meta Business Agent of the number, on Business and Enterprise: its business info, FAQ and skills, tried in Meta’s sandbox.',
+        },
+        icone: 'robot',
+        lien: { outil: 'get_meta_agent' },
+        outils: ['get_meta_agent', 'add_meta_agent_faq', 'add_meta_agent_skill', 'test_meta_agent'],
+      },
+      {
+        texte: {
           fr: 'Vos conversations lues et répondues depuis Claude, dans la fenêtre de 24 heures ou par un modèle, puis la main rendue au répondeur automatique.',
           en: 'Your conversations read and answered from Claude, within the 24-hour window or with a template, then handed back to the automatic responder.',
         },

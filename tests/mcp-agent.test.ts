@@ -30,6 +30,7 @@ import { OUTILS_CHAMPS } from '../src/mcp/outils-champs';
 import { OUTILS_SHOPIFY } from '../src/mcp/outils-shopify';
 import { OUTILS_KLAVIYO } from '../src/mcp/outils-klaviyo';
 import { OUTILS_CALENDLY } from '../src/mcp/outils-calendly';
+import { OUTILS_AGENT_META } from '../src/mcp/outils-agent-meta';
 import { OUTILS_SUPPRESSION } from '../src/mcp/outils-suppression';
 import { descriptionBuyCredit, saisieBuyCredit, type DepsAgentMcp } from '../src/mcp/outils-agent';
 import { MESSAGE_OPERATIONS_LOURDES } from '../src/auth/plafond-partage';
@@ -60,7 +61,7 @@ import { cleApiDeTest } from './aide/cle-api';
 import { contactsV1Muets } from './aide/contacts-v1';
 import { bornesDesChamps, bornesZod, champsDe, muettes, type Borne } from './aide/bornes-zod';
 import { jamaisDesabonne } from './consentement';
-import { creditIaPrepaye, creditWhatsappInerte, journalMuet, mcpNumeroInerte, mcpDerouleInerte, mcpPrerequisInerte, mcpEvenementsInertes, mcpChiffresInertes, mcpMessagesInertes, mcpOffreInerte, mcpCampagnesInertes, mcpChampsInertes, mcpFichesInertes, mcpInboxInertes, mcpAgentReglagesInertes, mcpConnecteursInertes, mcpAppelsInertes, mcpServeursMcpInertes, mcpSuppressionInerte, mcpShopifyInerte, mcpKlaviyoInerte, mcpCalendlyInerte, mcpFilInerte, mcpJournalMuet, mcpMisesEnLigneInertes, mcpEtiquettesInertes, mcpInerte, mcpWidgetsInertes, scenariosApiInerte } from './routes-inertes';
+import { creditIaPrepaye, creditWhatsappInerte, journalMuet, mcpNumeroInerte, mcpAgentMetaInerte, mcpDerouleInerte, mcpPrerequisInerte, mcpEvenementsInertes, mcpChiffresInertes, mcpMessagesInertes, mcpOffreInerte, mcpCampagnesInertes, mcpChampsInertes, mcpFichesInertes, mcpInboxInertes, mcpAgentReglagesInertes, mcpConnecteursInertes, mcpAppelsInertes, mcpServeursMcpInertes, mcpSuppressionInerte, mcpShopifyInerte, mcpKlaviyoInerte, mcpCalendlyInerte, mcpFilInerte, mcpJournalMuet, mcpMisesEnLigneInertes, mcpEtiquettesInertes, mcpInerte, mcpWidgetsInertes, scenariosApiInerte } from './routes-inertes';
 import { SANS_MCP } from './outils-mcp';
 import { AUCUN_GESTE, GESTE_MUET } from './gestes';
 import { offresToutOuvert, filiereApiSeule, aucunPremierMessage } from './gardes';
@@ -441,6 +442,7 @@ function monter(o: Options & { usage?: GardeUsageMemoire } = {}) {
 
   const mcp: CablageMcp = {
     ...mcpNumeroInerte,
+    ...mcpAgentMetaInerte,
     ...mcpDerouleInerte,
     ...mcpPrerequisInerte,
     ...mcpEvenementsInertes,
@@ -560,6 +562,8 @@ const OUTILS_DU_NUMERO = new Set([
     ...OUTILS_SEGMENTS,
     // Les groupes de l'Inbox (plan du 2026-12-02, lot 2) : `tests/mcp-outils-groupes.test.ts`.
     ...OUTILS_GROUPES,
+    // L'agent de Meta (lot 7 du CSM, livraison 7.1) : `tests/mcp-outils-agent-meta.test.ts`.
+    ...OUTILS_AGENT_META,
   ].map((o) => o.nom),
   'block_contact',
   // Supprimer une bulle (B10, livraison 7e-2) : `tests/mise-en-ligne-widgets.test.ts`.

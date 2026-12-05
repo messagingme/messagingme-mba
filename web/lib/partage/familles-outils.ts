@@ -32,6 +32,7 @@ export const FAMILLES_OUTILS: ReadonlyArray<{ readonly titre: string; readonly t
     ],
   },
   { titre: 'Agent knowledge', titreFr: 'Connaissance de l’agent IA', outils: ['list_knowledge', 'add_knowledge', 'update_knowledge', 'delete_knowledge', 'preview_site', 'import_site', 'import_document_text'] },
+  { titre: 'Meta Business Agent', titreFr: 'Agent de Meta', outils: ['get_meta_agent', 'get_meta_agent_business_info', 'update_meta_agent_business_info', 'list_meta_agent_faq', 'add_meta_agent_faq', 'update_meta_agent_faq', 'delete_meta_agent_faq', 'preview_meta_agent_faq_import', 'import_meta_agent_faq', 'list_meta_agent_skills', 'add_meta_agent_skill', 'update_meta_agent_skill', 'delete_meta_agent_skill', 'test_meta_agent', 'list_meta_agent_tests'] },
   {
     titre: 'Conversations', titreFr: 'Conversations',
     outils: [

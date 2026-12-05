@@ -41,7 +41,7 @@ export const SUJET_SUPPORT_MAX = SUBJECT_MAX;
 export const MESSAGE_SUPPORT_MAX = MESSAGE_MAX;
 
 /** La phrase de la console pour un numéro relié par 360dialog (`src/server.ts`) : rien ne part chez Meta. */
-const PAS_POUR_360DIALOG = 'Cette fonction n’est pas disponible pour un numéro relié par 360dialog.';
+export const PAS_POUR_360DIALOG = 'Cette fonction n’est pas disponible pour un numéro relié par 360dialog.';
 
 /** Un service du numéro qui parle à Meta : un compte 360dialog devient le refus lisible de la console, pas une panne. */
 async function chezMeta<T>(appel: () => Promise<T>): Promise<T> {

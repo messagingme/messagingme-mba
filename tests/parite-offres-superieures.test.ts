@@ -2,6 +2,8 @@ import { describe, it, expect, beforeAll } from 'vitest';
 import { routesDeConsole, type RouteDeConsole } from './parite/inventaire';
 import { ADRESSES } from './parite/adresses';
 import { OFFRES_SUPERIEURES } from './parite/offres-superieures';
+import { OUTILS } from '../src/mcp/outils';
+import { DROITS } from '../src/offres/offres';
 
 /**
  * LES ROUTES BUSINESS ET ENTREPRISE (lot 1 du CSM virtuel, plan
@@ -35,6 +37,18 @@ describe('les routes Business et Entreprise : chacune nommée, pour le lot 7', (
 
   it('aucune route n’est à la fois dans les deux tables, et chaque entrée dit ce qu’il faudra exposer', () => {
     expect(Object.keys(OFFRES_SUPERIEURES).filter((c) => Object.hasOwn(ADRESSES, c))).toEqual([]);
-    expect(Object.entries(OFFRES_SUPERIEURES).filter(([, r]) => r.quoi.trim().length < 10).map(([c]) => c)).toEqual([]);
+    expect(Object.entries(OFFRES_SUPERIEURES).filter(([, r]) => 'quoi' in r && r.quoi.trim().length < 10).map(([c]) => c)).toEqual([]);
+  });
+
+  it('🔴 une route servie nomme des outils qui existent, chacun fermé au Pro comme elle (lot 7)', () => {
+    const servies = Object.entries(OFFRES_SUPERIEURES).filter(([, r]) => 'outils' in r);
+    expect(servies.length, 'la garde de la garde : la livraison 7.1 sert des routes').toBeGreaterThan(0);
+    const fautes = servies.flatMap(([cle, r]) => ('outils' in r ? r.outils : []).flatMap((nom) => {
+      const o = OUTILS.find((x) => x.nom === nom);
+      if (!o) return [`${cle} : l’outil ${nom} n’existe pas`];
+      if (o.fonction === null || DROITS.pro.fonctions.has(o.fonction)) return [`${cle} : ${nom} est ouvert au Pro, la route ne l’est pas`];
+      return [];
+    }));
+    expect(fautes).toEqual([]);
   });
 });
