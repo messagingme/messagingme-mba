@@ -3469,6 +3469,35 @@ scénario, comment importer des contacts.
 - **Débrancher** : les nouveaux rendez-vous de ce compte ne remontent plus dans l'espace ; les fiches gardent ce qu'elles
   ont reçu. Les boutons de lien de l'agent de Meta partent de chez Meta : ils ne portent pas la marque.
 
+## Google Sheets : les scénarios écrivent la ligne d'un contact (Tools > Intégrations > Google Sheets)
+
+- ✅ **Connecter Google** (2026-12-05) : dans Tools > Intégrations > Google Sheets, un admin connecte un compte Google par
+  la fenêtre de Google. L'accès demandé ne porte que sur les fichiers choisis dans Messaging Me : rien d'autre du Drive
+  n'est lu. Un compte par espace ; un même compte peut servir plusieurs espaces. L'accès est gardé chiffré et ne se
+  réaffiche jamais ; un accès retiré chez Google (mot de passe changé, accès révoqué) se dit sur la carte, qui propose de
+  reconnecter. Pro et au-delà.
+- ✅ **Choisir ses Sheets** : « Ajouter une Sheet » ouvre le sélecteur de Google sur le Drive du compte connecté, au seul
+  membre qui l'a connecté ; les autres admins voient la liste, retirent une Sheet ou déconnectent le compte. Seules les
+  Sheets choisies ici reçoivent une écriture.
+- ✅ **L'action « Écrire dans Google Sheets »** (bloc Action d'un scénario) : la Sheet, l'onglet, le mode (mettre à jour
+  la ligne du contact ou l'ajouter ; ajouter une ligne à chaque passage ; mettre à jour seulement), la colonne du
+  téléphone (la ligne du contact se retrouve par elle, écrite à chaque passage), une colonne de l'espace facultative (une
+  Sheet partagée par plusieurs espaces : la ligne se retrouve par le téléphone et l'espace), puis, sous chaque en-tête de
+  la première ligne de l'onglet, un champ de la fiche, une valeur calculée (téléphone, date de l'écriture, résumé de la
+  conversation, nom de l'espace) ou un texte fixe. Les colonnes se retrouvent par le texte de leur en-tête : le client
+  déplace ou ajoute des colonnes sans toucher au scénario. Un onglet ou un en-tête disparu se montre en rouge.
+- ✅ **L'écriture ne retient pas le parcours** : le scénario continue aussitôt, la ligne s'écrit quelques secondes après.
+  Deux passages du même contact en même temps ne font qu'une ligne. Google occupé ou en panne : l'écriture se réessaie
+  pendant 24 heures. Une Sheet retirée, un onglet ou un en-tête disparu, un compte déconnecté ou un espace sorti de
+  l'offre : rien ne s'écrit, et la raison va au journal des erreurs système.
+- ✅ **Depuis Claude** : `get_google_sheets_state` (le compte, les Sheets choisies, les onglets d'une Sheet et leurs
+  en-têtes) et l'opération `ecrire_sheet` d'une Action dans la recette d'un scénario (`create_scenario`,
+  `update_scenario`, `/v1/scenarios`). Connecter un compte et choisir une Sheet restent des gestes de l'admin dans la
+  console.
+- **Déconnecter** : toutes les écritures s'arrêtent et les Sheets sont retirées de l'espace ; les fichiers restent dans le
+  Drive. L'accès de Messaging Me au compte n'est révoqué chez Google que si aucun autre espace ne s'en sert. Un scénario
+  dupliqué vers un autre espace garde l'action, sans sa Sheet, à rechoisir.
+
 ## Boutique Shopify : les messages de commande sur WhatsApp (Claude Code ou console, 2026-10-21)
 
 Le marchand branche sa boutique Shopify depuis Claude Code, sans taper une commande : la skill `shopify` du plugin crée

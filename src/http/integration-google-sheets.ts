@@ -75,7 +75,7 @@ export function registerIntegrationGoogleSheets(
   };
   const refuser = (reply: FastifyReply, statut: number, message: string) => reply.code(statut).send({ error: message });
   // Les lectures au nom de l'espace : le même chemin que l'outil de Claude (`src/google/lecture.ts`).
-  const lecture: DepsLectureGoogle = { magasin: deps.magasin, jetons: deps.jetons, http: deps.http, dechiffrer: deps.dechiffrer, retry: deps.oauth.retry };
+  const lecture: DepsLectureGoogle = { magasin: deps.magasin, jetons: deps.jetons, http: deps.http, dechiffrer: (c) => deps.dechiffrer(c), retry: deps.oauth.retry };
   const avecJeton = <T>(tenant: string, geste: (jeton: string) => Promise<T>) => avecJetonGoogle(lecture, tenant, geste);
 
   app.get('/tenants/:tenantId/integrations/google-sheets', opts, async (req, reply) => {

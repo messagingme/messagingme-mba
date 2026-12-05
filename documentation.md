@@ -4335,6 +4335,53 @@ Les rendez-vous pris sur Calendly remontent sur la fiche du contact et déclench
   Une erreur sur un compte fait lever la passe : le worker alerte.
 - **la purge** RGPD efface les `calendly_rdv` des fiches purgées (`purgerDans`).
 
+### Les tables `google_*` (l'intégration Google Sheets)
+
+Les scénarios écrivent la ligne d'un contact dans une Sheet du Drive du client (migration 0346, plan
+`docs/superpowers/plans/2026-12-04-integration-google-sheets.md`, spec du même jour). Pro et au-delà :
+`toutes('console')`, aucune fonction d'offre propre.
+
+- **les tables** : `google_connexions` (clé `tenant_id` : UN compte Google par espace, son adresse, le membre qui l'a
+  connecté, le jeton de rafraîchissement chiffré, `etat` `valide` / `refuse` et `refuse_le`, liés par un CHECK) ;
+  `google_sheets` (clé `(tenant_id, spreadsheet_id)` : les Sheets choisies et leur nom relu chez Google au choix,
+  emportées en cascade avec la connexion de l'espace). Aucune donnée d'un contact : la purge ne les nomme pas.
+- **l'OAuth** (`src/google/oauth.ts`) : le client JavaScript de Google en flux « code », fenêtre surgissante, droit
+  `drive.file` (l'app n'ouvre que les fichiers choisis dans le sélecteur) avec `openid email`. L'échange essaie
+  `redirect_uri=postmessage`, puis l'origine de la console sur `redirect_uri_mismatch` (une origine de `CORS_ORIGINS` ou
+  d'`APP_URL`, jamais une autre). Les jetons d'accès vivent en cache par processus (`creerJetonsGoogle`, une demande en
+  vol par connexion) ; un `invalid_grant` marque la connexion refusée. Débrancher ne révoque chez Google que si aucun
+  autre espace n'a connecté le même compte. Variables : `GOOGLE_CLIENT_ID` (celui de la connexion à la console),
+  `GOOGLE_CLIENT_SECRET` (secret, au conteneur et à la machine des workers), `GOOGLE_PICKER_API_KEY` et
+  `GOOGLE_PROJECT_NUMBER` (publiques, servies au sélecteur). Sans l'une d'elles, la carte dit l'intégration indisponible
+  (`googleSheetsDisponible`, `src/google/lecture.ts`).
+- **les routes** (`src/http/integration-google-sheets.ts`, `/tenants/:tenantId/integrations/google-sheets`, admin,
+  plafond des routes coûteuses sur ce qui appelle Google) : l'état, connecter (le code), déconnecter, le jeton du
+  sélecteur (au SEUL membre qui a connecté le compte), choisir et retirer une Sheet, les onglets d'une Sheet et leurs
+  en-têtes (`ongletsDeLaSheet`, le même chemin que l'outil de Claude). Au journal : `integration.modifiee` et
+  `integration.debranchee`, cible `google-sheets`, sans l'adresse ni le jeton.
+- **l'action** (`actionKind: 'google_sheets'` d'un bloc Action, forme `web/lib/partage/action-sheets.ts`, lue par le
+  moteur, la console et la recette) : la dépendance `ecrireDansSheets` de l'exécuteur
+  (`src/google/ecriture-scenario.ts`) vérifie l'offre et que la Sheet est choisie DANS l'espace, fige les valeurs du
+  moment (champs de la fiche, dernier résumé, téléphone, nom de l'espace, date dans le fuseau de l'espace) et enfile.
+  Elle compte parmi les gestes irréversibles du bloc et se saute sur un refus de crédit. Un refus (offre, Sheet non
+  choisie) va au journal des appels, source `scenario`, statut `refuse`, sans donnée du contact.
+- 🔴 **l'écriture** (file `google-sheets`, rôle `analyse`, sondage de 5 s, jobs gardés une heure après leur fin ;
+  `src/google/travail-ecriture.ts`) : sous un verrou consultatif PAR SHEET, pris sans attendre (occupé : reporté de
+  `REPORT_VERROU_MS`), les en-têtes lus, la ligne cherchée par le téléphone normalisé (et l'espace, si une colonne
+  l'écrit), puis ajoutée (`append`, `INSERT_ROWS`) ou mise à jour (`batchUpdate`), toujours en `RAW`. Le débit
+  (`compteurs_debit`) : 60 lectures et 60 écritures par minute et par compte Google, 300 appels pour le projet. Google
+  occupé (429, 5xx, réseau) : reporté avec un délai croissant (`delaiDeReport`) pendant 24 h au plus ; au-delà, ou sur
+  un refus définitif (Sheet inaccessible, onglet ou en-tête introuvable, connexion refusée), l'échec va au journal des
+  appels (`erreur_outil`).
+- **Claude** (`src/mcp/outils-google-sheets.ts`) : `get_google_sheets_state` (le compte, les Sheets, et avec
+  `spreadsheet_id` les onglets et leurs en-têtes, sous le plafond des opérations lourdes) ; l'opération `ecrire_sheet`
+  d'une Action dans la recette (`src/workflow/recette.ts`, `recette-graphe.ts`), qui ne vise qu'une Sheet choisie dans
+  l'espace et publie sans brouillon (un admin a choisi la Sheet pour cet usage). Connecter et choisir restent dans la
+  console (`tests/parite/adresses.ts`).
+- **la duplication** d'un scénario vers un autre espace retire la Sheet de l'action et garde le reste (raison
+  `google_sheets`).
+- **la console** : la CSP autorise `apis.google.com` (le script du sélecteur) et `docs.google.com` (son cadre).
+
 ## 6. Asynchrone, concurrence, idempotence
 
 ### Les files

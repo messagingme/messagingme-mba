@@ -32,8 +32,9 @@ describe('le centre d’aide de la vitrine', () => {
     // 46 avec Make, n8n, Zapier et les deux sens du webhook (2026-11-20) ; 47 avec « Bien démarrer » (2026-11-24) ;
     // 49 avec « Envoyer un WhatsApp depuis un flow Klaviyo » (lot A de l'intégration Klaviyo, 2026-12-04) ; 50 avec
     // « Cibler un segment Klaviyo » (lot B, le même jour) ; 51 avec « Brancher Calendly » (le même jour) ; 52 avec
-    // « Envoyer les événements WhatsApp à Klaviyo » (lot C de Klaviyo, le même jour).
-    expect(centre.length).toBe(52);
+    // « Envoyer les événements WhatsApp à Klaviyo » (lot C de Klaviyo, le même jour) ; 53 avec « Écrire dans Google Sheets »
+    // (intégration Google Sheets, 2026-12-05).
+    expect(centre.length).toBe(53);
     // L’accueil, le guide du numéro et le dépannage (lot 4a), les pages composées de sources (4a-2), une page par fiche,
     // une par page Claude Code : dans chaque langue.
     expect(generees.length).toBe(2 * (1 + 2 + PAGES_SOURCES.length + centre.length + PAGES_CLAUDE.length));
