@@ -6,7 +6,6 @@ source_empreinte: 57ac15
 publique: oui
 rubrique: parler-aux-clients
 rang: 23
-captures: non
 offre: pro
 ---
 # Cibler un segment Klaviyo

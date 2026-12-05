@@ -6,7 +6,6 @@ source_empreinte: d3b928
 publique: oui
 rubrique: parler-aux-clients
 rang: 25
-captures: non
 offre: pro
 ---
 # Envoyer les événements WhatsApp à Klaviyo

@@ -159,15 +159,24 @@ export const NAVIGATEUR: Readonly<Record<Locale, { locale: string; timezoneId: s
  * `fleche` (fiches des blocs de scénario, 2026-11-17) : une flèche et un cadre sur le `pointeur`, dessinés dans la page
  * juste avant la photo, APRÈS le défilement, pour qu'ils tombent sur l'élément tel qu'il est photographié. Une option :
  * les captures des autres fiches ne changent pas.
+ *
+ * `contexte` (fiches Klaviyo, 2026-12-05) : le bloc que la photo fléchée montre EN ENTIER autour du geste (la section, le
+ * formulaire qui le porte), centré dans la fenêtre à la place de `zone`. Sans lui, une cible étroite au bord d'un bloc
+ * large coupait ses lignes, et une cible près du haut faisait entrer la barre de la console dans la photo.
  */
 export async function capturer(
   page: Page, cle: string, numero: number | string, locale: Locale, zone?: Locator, ou: 'haut' | 'bas' = 'haut', pointeur?: Locator,
-  fleche = false,
+  fleche = false, contexte?: Locator,
 ): Promise<void> {
   await page.waitForLoadState('networkidle');
   // Aucun champ en cours de saisie sur une capture : le curseur et la sélection ne disent rien au lecteur.
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-  if (zone) {
+  if (contexte) {
+    await contexte.evaluate((e) => {
+      const r = e.getBoundingClientRect();
+      window.scrollTo(0, Math.max(0, r.top + window.scrollY - (window.innerHeight - r.height) / 2));
+    });
+  } else if (zone) {
     await zone.evaluate((e, bas) => {
       const r = e.getBoundingClientRect();
       const cible = bas ? r.bottom + window.scrollY - window.innerHeight + 60 : r.top + window.scrollY - 130;
@@ -181,7 +190,12 @@ export async function capturer(
   // La flèche cadre la photo sur ce qu'elle montre : dans la page d'aide, une capture de toute la console est réduite au
   // tiers, et l'élément visé y devient illisible. Le cadre garde le format 16:10 des autres captures.
   const vue = page.viewportSize();
-  const cadre = fleche && pointeur && vue ? cadrer(await pointeur.evaluate(poserFleche), vue) : undefined;
+  let cadre: Boite | undefined;
+  if (fleche && pointeur && vue) {
+    const autour = await pointeur.evaluate(poserFleche);
+    const bloc = contexte ? await contexte.boundingBox() : null;
+    cadre = cadrer(bloc ? reunir(autour, bloc) : autour, vue);
+  }
   await page.screenshot({ path: `${nom}.png`, ...(cadre ? { clip: cadre } : {}) });
   if (cadre) await page.evaluate(() => document.getElementById('fleche-capture')?.remove());
   const boite = async (l?: Locator) => {
@@ -193,6 +207,12 @@ export async function capturer(
 }
 
 type Boite = { x: number; y: number; width: number; height: number };
+
+/** La plus petite boîte qui contient les deux. */
+function reunir(a: Boite, b: Boite): Boite {
+  const x = Math.min(a.x, b.x), y = Math.min(a.y, b.y);
+  return { x, y, width: Math.max(a.x + a.width, b.x + b.width) - x, height: Math.max(a.y + a.height, b.y + b.height) - y };
+}
 
 /**
  * La zone photographiée autour de la flèche et de sa cible : 640 x 400 au moins (le double en pixels, le scénario
@@ -213,10 +233,14 @@ function cadrer(b: Boite, vue: { width: number; height: number }): Boite {
  * flèche oblique venue du côté le plus libre de la fenêtre. Corail sur halo blanc : il tranche sur le bleu de la console
  * sans se lire comme une erreur de l'écran. Fixe et sans clic, retiré par `capturer` après la photo. Rend la boîte qui
  * contient la cible ET la flèche, que `cadrer` photographie.
+ *
+ * Une cible plus large que la moitié de la fenêtre (un champ ou une ligne sur toute la largeur) n'a que son cadre, qui
+ * suffit à la désigner : la queue d'une flèche venue du côté tombait dans la barre de gauche (fiches Klaviyo, 2026-12-05).
  */
 function poserFleche(cible: Element): { x: number; y: number; width: number; height: number } {
   const r = cible.getBoundingClientRect();
   const largeur = window.innerWidth;
+  const large = r.width > largeur / 2;
   const cy = r.top + r.height / 2;
   const parLaGauche = r.left + r.width / 2 > largeur / 2;
   const pointe = { x: parLaGauche ? r.left - 12 : r.right + 12, y: cy };
@@ -232,11 +256,14 @@ function poserFleche(cible: Element): { x: number; y: number; width: number; hei
   const tete = (d: number, a: number) => `${pointe.x - d * Math.cos(angle - a)},${pointe.y - d * Math.sin(angle - a)}`;
   const traits = (couleur: string, epaisseur: number) => [
     `<rect x="${r.left - 6}" y="${r.top - 6}" width="${r.width + 12}" height="${r.height + 12}" rx="10" fill="none" stroke="${couleur}" stroke-width="${epaisseur}"/>`,
-    `<line x1="${queue.x}" y1="${queue.y}" x2="${pointe.x}" y2="${pointe.y}" stroke="${couleur}" stroke-width="${epaisseur + 2}" stroke-linecap="round"/>`,
-    `<polygon points="${pointe.x},${pointe.y} ${tete(22, 0.45)} ${tete(22, -0.45)}" fill="${couleur}" stroke="${couleur}" stroke-width="${epaisseur - 2}" stroke-linejoin="round"/>`,
+    ...(large ? [] : [
+      `<line x1="${queue.x}" y1="${queue.y}" x2="${pointe.x}" y2="${pointe.y}" stroke="${couleur}" stroke-width="${epaisseur + 2}" stroke-linecap="round"/>`,
+      `<polygon points="${pointe.x},${pointe.y} ${tete(22, 0.45)} ${tete(22, -0.45)}" fill="${couleur}" stroke="${couleur}" stroke-width="${epaisseur - 2}" stroke-linejoin="round"/>`,
+    ]),
   ].join('');
   svg.innerHTML = traits('#FFFFFF', 7) + traits('#E4604A', 4);
   document.body.appendChild(svg);
+  if (large) return { x: r.left - 10, y: r.top - 10, width: r.width + 20, height: r.height + 20 };
   const gauche = Math.min(r.left - 10, queue.x - 10);
   const haut = Math.min(r.top - 10, queue.y - 10);
   return { x: gauche, y: haut, width: Math.max(r.right + 10, queue.x + 10) - gauche, height: Math.max(r.bottom + 10, queue.y + 10) - haut };

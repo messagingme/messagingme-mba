@@ -6,7 +6,6 @@ source_empreinte: 13dbbd
 publique: oui
 rubrique: parler-aux-clients
 rang: 22
-captures: non
 offre: pro
 ---
 # Envoyer un WhatsApp depuis un flow Klaviyo
