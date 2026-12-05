@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  etatsChezMeta, effacementsImprevus, nomTechniqueDepuisTitre, consigneIncomplete, TEXTES_PAR_TYPE, PLACEHOLDER,
+  etatsChezMeta, effacementsImprevus, ecrituresImprevues, nomTechniqueDepuisTitre, consigneIncomplete, TEXTES_PAR_TYPE, PLACEHOLDER,
   chezMetaSansLigne, valeursPermises,
 } from './mba-outils';
 import type { OutilMbaVue } from './partage/outils-mba';
@@ -88,6 +88,19 @@ describe('les effacements que personne n’a demandés', () => {
     ];
     expect(effacementsImprevus(g, new Set()).map((x) => `${x.type}:${x.nom}`))
       .toEqual(['outil_supprimer:EngageMe', 'connecteur_supprimer:testUCHAT']);
+  });
+
+  it('🔴 un outil créé ou modifié ailleurs (par Claude) et pas encore envoyé se nomme : seul celui du geste part sans question (7.5)', () => {
+    const g = [
+      { type: 'connecteur_creer' as const, nom: 'EngageMe' },
+      { type: 'outil_creer' as const, nom: 'marquer_vip' },
+      { type: 'outil_creer' as const, nom: 'envoyer_brochure' },
+      { type: 'outil_modifier' as const, nom: 'suivi_commande' },
+      { type: 'outil_supprimer' as const, nom: 'main_levee' },
+    ];
+    expect(ecrituresImprevues(g, new Set(['marquer_vip'])).map((x) => x.nom)).toEqual(['envoyer_brochure', 'suivi_commande']);
+    // Le connecteur part avec n'importe quel outil, et un effacement se dit à part (`effacementsImprevus`).
+    expect(ecrituresImprevues(g, new Set(['marquer_vip', 'envoyer_brochure', 'suivi_commande']))).toEqual([]);
   });
 });
 

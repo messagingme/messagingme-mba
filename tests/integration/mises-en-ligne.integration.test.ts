@@ -200,6 +200,26 @@ describe.skipIf(!url)('les mises en ligne (Postgres)', () => {
     expect(await store().lire(tenantId, pub.id)).toMatchObject({ actions: ACTIONS, empreinte: 'e1' });
   });
 
+  it('🔴 prolonger repousse le bail sous son seul jeton, sans rien noter : une action longue garde la main (livraison 7.5)', async () => {
+    const id = await acceptee();
+    const j = randomUUID();
+    await store().reclamer(tenantId, id, j, 120);
+    // Le bail presque échu : un autre jeton ne le repousse pas, le porteur si, et rien n'est noté pour autant.
+    await pool.query(`update mises_en_ligne set execution_bail = now() + interval '1 second' where id = $1`, [id]);
+    expect(await store().prolonger(tenantId, id, randomUUID(), 120)).toBe(false);
+    expect(await store().prolonger(autreTenant, id, j, 120)).toBe(false);
+    expect(await store().prolonger(tenantId, id, j, 120)).toBe(true);
+    const { rows } = await pool.query<{ reste: number }>(
+      `select extract(epoch from execution_bail - now())::int as reste from mises_en_ligne where id = $1`, [id],
+    );
+    expect(rows[0]!.reste).toBeGreaterThan(100);
+    expect((await store().lire(tenantId, id))?.resultat).toEqual([]);
+    // Échu, puis repris par un autre : l'ancien porteur ne prolonge plus.
+    await pool.query(`update mises_en_ligne set execution_bail = now() - interval '1 second' where id = $1`, [id]);
+    expect(await store().reclamer(tenantId, id, randomUUID(), 120)).not.toBeNull();
+    expect(await store().prolonger(tenantId, id, j, 120)).toBe(false);
+  });
+
   it('relâcher rend le bail tout de suite, sous son seul jeton', async () => {
     const id = await acceptee();
     const j = randomUUID();

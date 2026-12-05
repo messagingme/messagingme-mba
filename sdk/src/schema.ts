@@ -4101,7 +4101,7 @@ export interface operations {
                         /** @description One branch per QUICK_REPLY button of the template, named by its exact text; every quick reply needs one. */
                         boutons?: {
                             texte: string;
-                            /** @description Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition. */
+                            /** @description Another step, of the same shape as entree: exactly one of template, message, agent, humain, vers_mba, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition. */
                             suite: {
                                 [key: string]: unknown;
                             };
@@ -4117,7 +4117,7 @@ export interface operations {
                         /** @description The contact tapped a LINK (URL) button of the template: one branch per link button, named by its exact text, each optional. Only a link our redirection tracks wakes it (a template created in the console or through the API); a click does not reopen the 24-hour window. */
                         si_clic?: {
                             texte: string;
-                            /** @description Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition. */
+                            /** @description Another step, of the same shape as entree: exactly one of template, message, agent, humain, vers_mba, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition. */
                             suite: {
                                 [key: string]: unknown;
                             };
@@ -4134,7 +4134,7 @@ export interface operations {
                         /** @description Up to 3 quick replies, distinct, in the order the contact sees them. */
                         reponses?: {
                             texte: string;
-                            /** @description Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition. */
+                            /** @description Another step, of the same shape as entree: exactly one of template, message, agent, humain, vers_mba, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition. */
                             suite: {
                                 [key: string]: unknown;
                             };
@@ -4157,7 +4157,7 @@ export interface operations {
                         sorties?: {
                             /** @description The code of a stop rule of the agent (get_agent), never humain, sans_source, plafond or echec. */
                             code: string;
-                            /** @description Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition. */
+                            /** @description Another step, of the same shape as entree: exactly one of template, message, agent, humain, vers_mba, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition. */
                             suite: {
                                 [key: string]: unknown;
                             };
@@ -4197,6 +4197,9 @@ export interface operations {
                             groupe?: string;
                         };
                     } | {
+                        /** @description Hands the conversation to Meta's agent (the "Send to MBA" block, nothing to set): it ends the scenario, and the agent answers the contact's last message at once, whoever answers the workspace. Switched off (get_meta_agent), the conversation goes to the team instead. */
+                        vers_mba: Record<string, never>;
+                    } | {
                         question: {
                             /** @description The question sent to the contact, who answers it. */
                             texte: string;
@@ -4217,7 +4220,7 @@ export interface operations {
                         menu?: {
                             titre: string;
                             description?: string;
-                            /** @description Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition. */
+                            /** @description Another step, of the same shape as entree: exactly one of template, message, agent, humain, vers_mba, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition. */
                             suite: {
                                 [key: string]: unknown;
                             };
@@ -4745,7 +4748,7 @@ export interface operations {
                         /** @description One branch per QUICK_REPLY button of the template, named by its exact text; every quick reply needs one. */
                         boutons?: {
                             texte: string;
-                            /** @description Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition. */
+                            /** @description Another step, of the same shape as entree: exactly one of template, message, agent, humain, vers_mba, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition. */
                             suite: {
                                 [key: string]: unknown;
                             };
@@ -4761,7 +4764,7 @@ export interface operations {
                         /** @description The contact tapped a LINK (URL) button of the template: one branch per link button, named by its exact text, each optional. Only a link our redirection tracks wakes it (a template created in the console or through the API); a click does not reopen the 24-hour window. */
                         si_clic?: {
                             texte: string;
-                            /** @description Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition. */
+                            /** @description Another step, of the same shape as entree: exactly one of template, message, agent, humain, vers_mba, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition. */
                             suite: {
                                 [key: string]: unknown;
                             };
@@ -4778,7 +4781,7 @@ export interface operations {
                         /** @description Up to 3 quick replies, distinct, in the order the contact sees them. */
                         reponses?: {
                             texte: string;
-                            /** @description Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition. */
+                            /** @description Another step, of the same shape as entree: exactly one of template, message, agent, humain, vers_mba, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition. */
                             suite: {
                                 [key: string]: unknown;
                             };
@@ -4801,7 +4804,7 @@ export interface operations {
                         sorties?: {
                             /** @description The code of a stop rule of the agent (get_agent), never humain, sans_source, plafond or echec. */
                             code: string;
-                            /** @description Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition. */
+                            /** @description Another step, of the same shape as entree: exactly one of template, message, agent, humain, vers_mba, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition. */
                             suite: {
                                 [key: string]: unknown;
                             };
@@ -4841,6 +4844,9 @@ export interface operations {
                             groupe?: string;
                         };
                     } | {
+                        /** @description Hands the conversation to Meta's agent (the "Send to MBA" block, nothing to set): it ends the scenario, and the agent answers the contact's last message at once, whoever answers the workspace. Switched off (get_meta_agent), the conversation goes to the team instead. */
+                        vers_mba: Record<string, never>;
+                    } | {
                         question: {
                             /** @description The question sent to the contact, who answers it. */
                             texte: string;
@@ -4861,7 +4867,7 @@ export interface operations {
                         menu?: {
                             titre: string;
                             description?: string;
-                            /** @description Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition. */
+                            /** @description Another step, of the same shape as entree: exactly one of template, message, agent, humain, vers_mba, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition. */
                             suite: {
                                 [key: string]: unknown;
                             };

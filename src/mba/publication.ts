@@ -12,6 +12,7 @@
  * Idempotente : publier deux fois de suite ne produit aucun geste au second passage.
  */
 
+import { z } from 'zod';
 import type { VariableDeclaree } from '../agent/requetes';
 import { ENTETE_CONTACT_META, cheminOutilRelais } from './relais';
 
@@ -71,6 +72,24 @@ export type Geste =
   | { type: 'outil_creer'; outilId: string; nom: string }
   | { type: 'outil_modifier'; outilMetaId: string; outilId: string; nom: string }
   | { type: 'outil_supprimer'; connecteurId: string; outilMetaId: string; nom: string };
+
+/** Les noms et identifiants d'un geste, tels que Meta et notre catalogue les donnent : bornés, jamais vides. */
+const TEXTE_DE_GESTE = z.string().min(1).max(500);
+/** Le plan qu'une console renvoie (lot 7 du CSM, livraison 7.5) ne dépasse pas ce nombre de gestes. */
+export const GESTES_MAX = 1000;
+
+/**
+ * Un geste tel que la console le renvoie, la forme exacte de `Geste` : le plan confirmé que la publication ne dépassera
+ * pas. Lu par `safeParse` à la route, jamais par un `as` (une entrée venue d'un navigateur).
+ */
+export const schemaGeste = z.discriminatedUnion('type', [
+  z.strictObject({ type: z.literal('connecteur_creer'), nom: TEXTE_DE_GESTE }),
+  z.strictObject({ type: z.literal('connecteur_modifier'), connecteurId: TEXTE_DE_GESTE, nom: TEXTE_DE_GESTE }),
+  z.strictObject({ type: z.literal('connecteur_supprimer'), connecteurId: TEXTE_DE_GESTE, nom: TEXTE_DE_GESTE, oublierCle: z.boolean() }),
+  z.strictObject({ type: z.literal('outil_creer'), outilId: TEXTE_DE_GESTE, nom: TEXTE_DE_GESTE }),
+  z.strictObject({ type: z.literal('outil_modifier'), outilMetaId: TEXTE_DE_GESTE, outilId: TEXTE_DE_GESTE, nom: TEXTE_DE_GESTE }),
+  z.strictObject({ type: z.literal('outil_supprimer'), connecteurId: TEXTE_DE_GESTE, outilMetaId: TEXTE_DE_GESTE, nom: TEXTE_DE_GESTE }),
+]) satisfies z.ZodType<Geste>;
 
 export interface EtatMeta {
   connecteurs: ConnecteurChezMeta[];
@@ -186,6 +205,22 @@ export function planifierPublication(relais: RelaisAPublier, outils: OutilAPubli
     }
   }
   return gestes;
+}
+
+/**
+ * Les outils qu'une publication écrit chez Meta et qui agissent sans retour quand l'agent les appelle (`irreversible` : ils
+ * envoient au client, ou effacent chez un tiers), par leur titre et leur nom chez Meta (celui que les gestes portent),
+ * triés par titre. La page du oui (`publication_mba`) et l'aperçu de Claude (`get_meta_agent_publication`) les nomment par
+ * elle (lot 7 du CSM virtuel, livraison 7.5).
+ */
+export function outilsSansRetour(
+  gestes: readonly Geste[], outils: ReadonlyArray<{ name: string; title: string; risque: string }>,
+): Array<{ titre: string; nom: string }> {
+  const ecrits = new Set(gestes.filter((g) => g.type === 'outil_creer' || g.type === 'outil_modifier').map((g) => g.nom));
+  return outils
+    .filter((o) => ecrits.has(o.name) && o.risque === 'irreversible')
+    .map((o) => ({ titre: o.title, nom: o.name }))
+    .sort((a, b) => a.titre.localeCompare(b.titre, 'fr') || a.nom.localeCompare(b.nom));
 }
 
 /** Une valeur ramenée à ses seules clés non nulles, triées : deux formes équivalentes deviennent égales. */

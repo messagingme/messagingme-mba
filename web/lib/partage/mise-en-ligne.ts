@@ -23,7 +23,7 @@ export const TYPES_ACTION = ['publier', 'restaurer', 'repondeur'] as const;
  * `revoke_authorized_app`, `invite_member`, `set_member_role`, `set_member_disabled`, `remove_member`, `set_number_link`,
  * `disconnect_number`, `update_incoming_webhook`, `delete_incoming_webhook`, `set_incoming_webhook_secret`,
  * `delete_email_account`, `update_email_template`, `delete_email_template`, `publish_whatsapp_form`,
- * `delete_whatsapp_form`, `update_automation`, `delete_scenario`, `delete_widget`), jamais par
+ * `delete_whatsapp_form`, `update_automation`, `delete_scenario`, `delete_widget`, `publish_meta_agent_tools`), jamais par
  * `propose_go_live`, et chacun est SEUL dans sa mise en ligne.
  */
 export const TYPES_ENVOI = [
@@ -36,6 +36,7 @@ export const TYPES_ENVOI = [
   'publication_formulaire', 'retrait_formulaire',
   'configuration_automation', 'suppression_scenario',
   'suppression_widget',
+  'publication_mba',
 ] as const;
 export type TypeAction = (typeof TYPES_ACTION)[number] | (typeof TYPES_ENVOI)[number];
 
@@ -120,6 +121,12 @@ export type ResultatAction =
   | { ok: true; etat: 'automation_modifiee' | 'automation_deja_modifiee' }
   /** Un scénario de la console supprimé (B10, livraison 7g-6) par CETTE exécution, ou déjà (une reprise, la console). */
   | { ok: true; etat: 'scenario_supprime' | 'scenario_deja_supprime' }
+  /**
+   * Les outils de l'agent de Meta envoyés chez Meta (lot 7 du CSM virtuel, livraison 7.5) : `gestes`, ceux que CETTE
+   * exécution a faits ; `mba_deja_publie`, une reprise qui n'a plus rien à envoyer.
+   */
+  | { ok: true; etat: 'mba_publie'; gestes: number }
+  | { ok: true; etat: 'mba_deja_publie' }
   /** Une bulle supprimée (B10, livraison 7e-2) par CETTE exécution, ou déjà (une reprise, l'écran Widgets). */
   | { ok: true; etat: 'bulle_supprimee' | 'bulle_deja_supprimee' }
   /**

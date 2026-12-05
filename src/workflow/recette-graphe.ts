@@ -375,6 +375,8 @@ function compilerEtape(e: Etape, chemin: string, cheminArbre: Chemin, profondeur
     }
     return { ok: true, valeur: poser(chantier, cheminArbre, 'inbox', profondeur, {}) };
   }
+  // Le bloc « Envoyer au MBA » (livraison 7.5) : aucun réglage, aucune sortie, comme la console le pose.
+  if ('vers_mba' in e) return { ok: true, valeur: poser(chantier, cheminArbre, 'vers_mba', profondeur, {}) };
 
   if ('agent' in e) return compilerAgent(e, chemin, cheminArbre, profondeur, refs, chantier);
   if ('condition' in e) return compilerCondition(e, chemin, cheminArbre, profondeur, refs, chantier);
@@ -1075,6 +1077,13 @@ function lireGraphe(g: WorkflowGraph, chemins: Map<string, WorkflowNode>, emprei
       if (groupe !== null) return { ok: true, valeur: { humain: { groupe } } };
       if (membre !== null) return { ok: true, valeur: { humain: { membre } } };
       return { ok: true, valeur: { humain: {} } };
+    }
+
+    // Le bloc « Envoyer au MBA » (livraison 7.5) : terminal, sans réglage ; ce que la console range dans ses données
+    // (un libellé) ne change rien à ce qu'il fait.
+    if (n.type === 'vers_mba') {
+      if (aretes.length > 0) return indescriptible('un envoi à l’agent de Meta avec une suite');
+      return { ok: true, valeur: { vers_mba: {} } };
     }
 
     if (n.type === 'agent') return lireAgentDuGraphe(n, aretes, ici);

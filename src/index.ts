@@ -200,7 +200,7 @@ import { resolveTenantCode } from './ids/tenant-code';
 import { MetaEmbeddedSignupClient } from './meta/embedded-signup';
 import { setTimeout as dormir } from 'node:timers/promises';
 import { activationPour, type MbaRouteDeps } from './http/mba';
-import type { MbaOutilsDeps } from './http/mba-outils';
+import { listerOutilsMba, type MbaOutilsDeps } from './http/mba-outils';
 import type { MbaHandoffMode } from './settings/store.pg';
 import type { DepsReglageRepondeur } from './repondeur/reglage';
 import { PgVersionsScenario } from './workflow/versions.pg';
@@ -2612,6 +2612,12 @@ async function main(): Promise<void> {
       suppressionScenario: { route: depsEditeurScenarios, attaches: workflowStore },
       // La suppression d'une bulle (B10, livraison 7e-2) : la MÊME gestion que l'écran Widgets et ses outils.
       widgets: widgetsDeLaConsole.gestion,
+      // La publication de l'agent de Meta (lot 7 du CSM, livraison 7.5) : la MÊME façade que l'onglet Outils (son verrou
+      // compris), et ses outils tels que la console les liste, d'où viennent leur titre et leur risque.
+      agentMeta: {
+        publication: publicationMba,
+        outils: async (tenant) => (await listerOutilsMba(depsMbaOutils, tenant)).outils,
+      },
     },
     audit: auditSink,
     maintenant: () => Date.now(),
@@ -4653,6 +4659,8 @@ async function main(): Promise<void> {
         agentMeta: { ...depsMba, journaliserSuppression: journaliserSuppressionMba('mcp') },
         mbaOutils: depsMbaOutils,
         reglerMbaHandoff,
+        // La publication de l'agent de Meta (livraison 7.5) : la MÊME façade que la route de l'onglet Outils, pour l'aperçu.
+        mbaPublication: publicationMba,
         // Les achats Shopify d'une fiche (B10, livraison 7f-2) : la MÊME lecture que l'onglet Shopify de la fiche.
         achatsShopify: (tenant, contactId) => ventesStore.achatsDuContact(tenant, contactId),
         // Le statut d'un message (lot 13) : la MÊME lecture que `GET /v1/messages/{id}`.

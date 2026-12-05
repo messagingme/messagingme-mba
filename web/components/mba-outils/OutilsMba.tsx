@@ -8,7 +8,7 @@ import {
 } from '@/lib/api-mba-outils';
 import type { OutilMbaVue, OutilMcpProposable, TypeOutilMba } from '@/lib/partage/outils-mba';
 import {
-  TEXTES_PAR_TYPE, chezMetaSansLigne, effacementsImprevus, etatsChezMeta, type EtatChezMeta,
+  TEXTES_PAR_TYPE, chezMetaSansLigne, ecrituresImprevues, effacementsImprevus, etatsChezMeta, type EtatChezMeta,
 } from '@/lib/mba-outils';
 import { IconeOutil } from '@/components/IconeOutil';
 import { ChoixTypeOutil } from './ChoixTypeOutil';
@@ -106,8 +106,9 @@ export function OutilsMba({ tenantId, isAdmin }: { tenantId: string; isAdmin: bo
   useEffect(() => { void charger(); }, [charger]);
 
   /**
-   * Envoie chez Meta tout ce qui attend. Seuls les effacements d'OUTILS que ce geste n'a pas demandés se
-   * confirment (`outilsAttendus`) ; notre connecteur `EngageMe` est toujours attendu (`effacementsImprevus`).
+   * Envoie chez Meta tout ce qui attend. Ce que ce geste n'a pas demandé (`outilsAttendus`) se confirme en le nommant :
+   * les effacements d'outils (`effacementsImprevus`, notre connecteur `EngageMe` toujours attendu), et depuis la livraison
+   * 7.5 les outils créés ou modifiés ailleurs, par Claude notamment (`ecrituresImprevues`).
    */
   const envoyer = async (outilsAttendus: ReadonlySet<string>): Promise<boolean> => {
     if (envoiRef.current) return false;
@@ -118,15 +119,26 @@ export function OutilsMba({ tenantId, isAdmin }: { tenantId: string; isAdmin: bo
       const plan = (await apercuPublicationMba(tenantId)).gestes ?? [];
       if (plan.length === 0) return true;
       const imprevus = effacementsImprevus(plan, outilsAttendus);
-      if (imprevus.length > 0) {
-        const liste = imprevus.map((g) => `- ${g.nom}`).join('\n');
-        const ok = await confirmer({ titre: t('Supprimer chez Meta', 'Delete at Meta'), message: t(
-          `Cet envoi va aussi supprimer chez Meta :\n\n${liste}\n\nContinuer ?`,
-          `This will also delete at Meta:\n\n${liste}\n\nContinue?`,
-        ), confirmer: t('Continuer', 'Continue') });
+      const ecritures = ecrituresImprevues(plan, outilsAttendus);
+      if (imprevus.length > 0 || ecritures.length > 0) {
+        const liste = (gs: readonly GestePublication[]): string => gs.map((g) => `- ${g.nom}`).join('\n');
+        const fr = [
+          ...(ecritures.length > 0 ? [`Cet envoi emporte aussi ce qui attendait d’être envoyé :\n\n${liste(ecritures)}`] : []),
+          ...(imprevus.length > 0 ? [`Cet envoi va aussi supprimer chez Meta :\n\n${liste(imprevus)}`] : []),
+        ];
+        const en = [
+          ...(ecritures.length > 0 ? [`This also sends what was waiting to be sent:\n\n${liste(ecritures)}`] : []),
+          ...(imprevus.length > 0 ? [`This will also delete at Meta:\n\n${liste(imprevus)}`] : []),
+        ];
+        const ok = await confirmer({
+          titre: imprevus.length > 0 ? t('Supprimer chez Meta', 'Delete at Meta') : t('Envoyer chez Meta', 'Send to Meta'),
+          message: t(`${fr.join('\n\n')}\n\nContinuer ?`, `${en.join('\n\n')}\n\nContinue?`),
+          confirmer: t('Continuer', 'Continue'),
+        });
         if (!ok) return false;
       }
-      await publierChezMeta(tenantId);
+      // Le plan confirmé part avec l'envoi : le serveur ne fera rien de plus (un outil arrivé entre-temps fait refuser).
+      await publierChezMeta(tenantId, plan);
       // 🔴 La dispense s'éteint DÈS que le retrait est parti, sans attendre la relecture du plan : si celle-ci
       // échouait, le nom restait dispensé, et un outil ajouté plus tard à la main sous ce nom serait parti sans
       // être nommé (relecture du 2026-09-22).
@@ -206,9 +218,9 @@ export function OutilsMba({ tenantId, isAdmin }: { tenantId: string; isAdmin: bo
       return;
     }
     // Occupé jusqu'à la fin de l'envoi, comme le formulaire : un « Supprimer » pendant la relecture qui suit serait
-    // confirmé comme un effacement imprévu.
+    // confirmé comme un effacement imprévu. Son nom est attendu : sa création chez Meta est ce que le geste demande.
     try {
-      await apresEnregistrement(new Set());
+      await apresEnregistrement(new Set([o.name]));
     } finally {
       setEnregistrementEnCours(false);
     }
@@ -223,7 +235,7 @@ export function OutilsMba({ tenantId, isAdmin }: { tenantId: string; isAdmin: bo
       return;
     }
     await chargerListe();
-    await envoyer(new Set());
+    await envoyer(new Set([o.name]));
   };
 
   if (outils === null) return null;
@@ -339,7 +351,10 @@ export function OutilsMba({ tenantId, isAdmin }: { tenantId: string; isAdmin: bo
           {outils.map((o) => (
             <LigneOutil key={o.id} o={o} t={t} isAdmin={isAdmin} etat={etats === null ? 'chargement' : (etats.get(o.id) ?? 'inconnu')}
               occupe={occupe} envoiEnCours={envoiEnCours}
-              onEnvoyer={() => { void envoyer(new Set()); }}
+              onEnvoyer={() => {
+                // Un outil qui ne part plus chez Meta (sa cible a disparu) n'y a qu'un retrait à faire : il se confirme en le nommant.
+                void envoyer(o.publiable ? new Set([o.name]) : new Set());
+              }}
               onRetirer={() => { void envoyer(new Set([o.name])); }}
               onModifier={() => { if (o.type !== 'inconnu' && o.type !== 'mcp') setMode({ vue: 'form', type: o.type, outil: o }); }}
               onSupprimer={() => { void supprimer(o); }}

@@ -4606,7 +4606,9 @@ côté » s'y ajoutent le 2026-09-22** (lots 3 et 4) ; leur essai réel en conve
   c'est fait. Ne passe pas la main pour cette demande. » l'a déclenché au premier essai.
 - ✅ **Enregistrer envoie, et « À envoyer » renvoie** (depuis le 2026-09-21, voir l'onglet ci-dessus). L'envoi
   ne s'arrête pour demander confirmation que s'il doit SUPPRIMER chez Meta quelque chose que ce geste n'a pas
-  demandé, en le nommant. Pendant l'aller-retour, l'écran le dit, et un second clic n'envoie rien.
+  demandé, ou y envoyer un outil qui attendait d'être envoyé et que ce geste ne concerne pas (préparé par Claude, par
+  exemple : 2026-12-05), en le nommant. Rien ne part au-delà de ce qui a été confirmé : un outil arrivé entre-temps fait
+  refuser l'envoi. Pendant l'aller-retour, l'écran le dit, et un second clic n'envoie rien.
 - ⚠️ **Messaging Me fait foi, la publication ÉCRASE.** Un connecteur ou un outil ajouté à la main dans WhatsApp
   Manager sera SUPPRIMÉ à la publication suivante. L'écran le dit, et l'aperçu le montre avant le clic.
 - ✅ **Publier deux fois de suite ne produit aucun geste** : la publication se réconcilie sur les noms, et
@@ -6940,15 +6942,20 @@ lit son tableau des 30 jours et lui donne ses outils, comme les onglets de la co
   l'espace, ou un outil d'un serveur MCP de l'espace ; les corriger, les retirer, rallumer celui qui s'est éteint au
   départ de son auteur. Ce que fait un outil est fixé par Claude au nom de la personne, jamais par l'agent. Meta ne
   le connaît qu'une fois envoyé : l'onglet Outils le montre « À envoyer » jusque-là.
+- **Les envoyer chez Meta**, comme « Envoyer à Meta » de l'onglet Outils, au clic d'un administrateur : Claude dit
+  d'abord ce que l'envoi changerait (chaque outil créé, mis à jour ou retiré, et tout connecteur que Messaging Me n'a
+  pas créé, supprimé chez Meta avec ses outils), puis prépare un bouton. Sa page nomme aussi la clé posée et les
+  outils qui agissent sans retour une fois que l'agent peut les appeler. Rien ne part au-delà de ce que la page a
+  montré : un outil de plus ou de moins depuis, ou devenu irréversible, fait refuser le clic. Une panne en route (Meta
+  injoignable) laisse le bouton reprenable, sans refaire ce qui a réussi.
 
 **Les garde-fous.** Claude agit sur l'agent du numéro de l'espace, jamais sur un autre. Chaque écriture se fait au nom
 de la personne connectée, comme depuis la console. Sa connaissance et ses réglages valent tout de suite pour un agent
 allumé, ses outils une fois envoyés chez Meta ; un outil qui envoie au client (un bloc, un scénario) ne change pas de
-cible et ne se rallume pas depuis Claude, qui en crée un autre. Une suppression de sa connaissance reste lisible dans
-l'onglet Historique : chez Meta, elle est définitive. En Pro, ces outils restent visibles et renvoient à
-l'offre Business.
-
-**Ce qui reste à la console pour l'instant** : l'envoi de ses outils chez Meta (lot 7 du CSM, livraison 7.5).
+cible et ne se rallume pas depuis Claude, qui en crée un autre. Leur envoi chez Meta, qui ne se rattrape pas, attend
+le clic d'un administrateur ; un enregistrement dans l'onglet Outils nomme aussi, avant de partir, ceux que Claude a
+préparés. Une suppression de sa connaissance reste lisible dans l'onglet Historique : chez Meta, elle est définitive.
+En Pro, ces outils restent visibles et renvoient à l'offre Business.
 
 **Statut** : écrit les 4 et 5 décembre 2026 ; chaque partie en ligne au déploiement de l'API qui la porte.
 
@@ -7209,12 +7216,13 @@ chemin pour elle. Chacun devient un outil, qui appelle la fonction du bouton de 
   réécriture. Une condition sur le consentement reste à la console : le consentement n'entre jamais dans une recette.
   `simulate_scenario` joue la condition sur le contact fictif ; il ne joue jamais l'agent, le nomme, et suit la sortie
   qu'on lui dit (`sortie_agent`) ; après un transfert à un humain, il dit l'équipe. « Aller à », les branches qui se
-  rejoignent et le carrousel restent à l'éditeur.
+  rejoignent et le carrousel restent à l'éditeur. Depuis le 2026-12-05 (lot 7 du CSM, livraison 7.5), Claude pose aussi
+  le bloc « Envoyer au MBA » : le parcours s'arrête et l'agent de Meta prend la conversation (éteint, l'équipe).
 - **Lire tout scénario, et supprimer un scénario de la console, depuis Claude** (2026-12-02, formule Pro et au-delà, comme
   le Builder ; lot 1 du CSM virtuel, B10, livraison 7g-6) : Claude relit n'importe quel scénario (`get_scenario`). Ce
   qu'une recette ne sait pas dire (un « Aller à », des branches qui se rejoignent, un carrousel, le fichier attendu d'une
   question, un bloc « Assigner » qui vise à la fois une personne et un groupe, une condition sur le consentement, un
-  message RCS, l'envoi au MBA...) se lit quand
+  message RCS...) se lit quand
   même, bloc par bloc : ce que fait chaque bloc, et où mène chacune de ses sorties (pour un carrousel, la carte et le
   bouton) ; le réécrire reste à l'éditeur de la console, et Claude le dit. Il dit aussi ce qui lance le scénario : ses
   départs tels que le Builder les montre, ce qui l'utilise (automations, campagnes programmées, bulles, publicités, liens

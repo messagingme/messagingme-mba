@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import type { EmailIdentity, UserAuthStore } from '../src/auth/store';
 import { signSession } from '../src/auth/token';
 import { refus } from '../src/lib/issue';
-import type { PublicationMba } from '../src/mba/orchestration-publication';
+import type { OptionsPublication, PublicationMba } from '../src/mba/orchestration-publication';
 import type { Geste } from '../src/mba/publication';
 import { buildServer } from '../src/server';
 import { FakeQueue } from './fake-queue';
@@ -21,14 +21,14 @@ const h = () => ({ headers: { authorization: `Bearer ${adminTok}` } });
 
 function monter(over: Partial<PublicationMba> = {}) {
   const apercus: string[] = [];
-  const publications: Array<{ tenantId: string; acteurId: string | null }> = [];
+  const publications: Array<{ tenantId: string; acteurId: string | null; options: OptionsPublication }> = [];
   const publication: PublicationMba = {
     apercevoir: async (tenantId) => {
       apercus.push(tenantId);
       return { ok: true, valeur: { gestes: [GESTE], phoneNumberId: 'pn1' } };
     },
-    publier: async (tenantId, acteurId) => {
-      publications.push({ tenantId, acteurId });
+    publier: async (tenantId, acteurId, options) => {
+      publications.push({ tenantId, acteurId, options });
       return { ok: true, valeur: { faits: [GESTE] } };
     },
     ...over,
@@ -65,7 +65,30 @@ describe('les routes de publication Meta', () => {
     const res = await f.app.inject({ method: 'POST', url: `/tenants/${TENANT}/mba-publication`, ...h() });
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual({ faits: [GESTE] });
-    expect(f.publications).toEqual([{ tenantId: TENANT, acteurId: 'u1' }]);
+    // Une console d'avant la livraison 7.5 n'envoie pas son plan : le plan recalculé part, comme avant.
+    expect(f.publications).toEqual([{ tenantId: TENANT, acteurId: 'u1', options: { attendu: null, avantChaqueGeste: null } }]);
+  });
+
+  it('🔴 POST transmet le plan que la console a montré : la publication ne fera rien de plus (livraison 7.5)', async () => {
+    const f = monter();
+    const montre: Geste[] = [GESTE, { type: 'outil_creer', outilId: 'o1', nom: 'marquer_vip' }];
+    const res = await f.app.inject({ method: 'POST', url: `/tenants/${TENANT}/mba-publication`, ...h(), payload: { attendu: montre } });
+    expect(res.statusCode).toBe(200);
+    expect(f.publications).toEqual([{ tenantId: TENANT, acteurId: 'u1', options: { attendu: montre, avantChaqueGeste: null } }]);
+  });
+
+  it('🔴 un plan mal formé est refusé avant la façade : rien ne part', async () => {
+    const f = monter();
+    for (const payload of [
+      { attendu: [{ type: 'outil_creer', nom: 'sans_identifiant' }] },
+      { attendu: [{ ...GESTE, en_trop: 1 }] },
+      { attendu: 'tout' },
+      { autre: [] },
+    ]) {
+      const res = await f.app.inject({ method: 'POST', url: `/tenants/${TENANT}/mba-publication`, ...h(), payload });
+      expect(res.statusCode, JSON.stringify(payload)).toBe(400);
+    }
+    expect(f.publications).toEqual([]);
   });
 
   it('traduit les refus explicables en 409 avec leurs détails', async () => {

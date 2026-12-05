@@ -265,6 +265,8 @@ Les outils marqués « connexion OAuth requise » agissent au nom d’une person
 | delete_meta_agent_tool | mcp:write connexion OAuth requise | Retirer un outil de l’agent de Meta. |
 | reactivate_meta_agent_tool | mcp:write connexion OAuth requise | Rallumer un outil de l’agent de Meta éteint au départ de son auteur. |
 | set_meta_agent_hand_off_mode | mcp:write connexion OAuth requise | Quand l’agent de Meta passe la main à l’équipe : toujours, jamais ou aux heures d’ouverture. |
+| get_meta_agent_publication | mcp:read | Ce que l’envoi des outils de l’agent de Meta changerait chez Meta, sans rien écrire. |
+| publish_meta_agent_tools | mcp:write connexion OAuth requise | Préparer l’envoi chez Meta des outils de l’agent de Meta : il part au clic d’un administrateur. |
 
 ### Conversations
 

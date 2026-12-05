@@ -9,7 +9,7 @@ import {
   ETIQUETTE_MAX, LIGNES_EXTRACTION_MAX, LIGNES_MENU_MAX, LISTE_OPERATION_MAX, LONGUEUR_CHAMP_MAX, LONGUEUR_URL_FICHIER_MAX,
   MAX_BOUTONS_TEMPLATE, MAX_FICHIERS_RECETTE, MAX_TEXTE_BOUTON_TEMPLATE, NOM_SCENARIO_MAX, OPERATIONS_MAX, PROFONDEUR_MAX_RECETTE,
   REMPLIR_AVEC, SECONDES_ATTENTE_MAX, TEXTE_FORMULAIRE_MAX, TEXTE_QUESTION_MAX, TITRE_LIGNE_MAX, UNITES_ATTENTE, UNITES_ECHEANCE,
-  VALEUR_CHAMP_RECETTE_MAX, schemaRecetteDoc,
+  VALEUR_CHAMP_RECETTE_MAX, FORMES_ETAPE, schemaRecetteDoc,
 } from '../src/workflow/recette';
 import { MAX_NODES } from '../src/workflow/graph';
 import { SORTIE_MAX } from '../src/workflow/simulation';
@@ -127,6 +127,10 @@ describe('les outils MCP des scénarios', () => {
     }
     // update_scenario annonce la même recette.
     expect(JSON.stringify(outil('update_scenario').entree.properties.entree)).toBe(JSON.stringify(outil('create_scenario').entree.properties.entree));
+  });
+  it('🔴 chaque forme d’étape que la recette lit est dite au modèle (livraison 7.5 : « vers_mba » ne l’était pas)', () => {
+    const forme = String(outil('create_scenario').entree.properties.entree!.description);
+    for (const f of FORMES_ETAPE) expect(forme, `la forme « ${f} » manque à la description de create_scenario`).toContain(`{ "${f}"`);
   });
 
   it('🔴 relecture de la 7g-7 : les textes disent ce que la recette garantit, et ce qu’elle laisse au refus', () => {

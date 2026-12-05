@@ -28,6 +28,9 @@ import {
 } from '../http/mba-outils';
 import { BORNES_OUTIL_MBA, type CibleVue, type OutilMbaVue, type TypeOutilMba } from '../../web/lib/partage/outils-mba';
 import { modeEffectif } from '../repondeur/mode';
+import { proposer } from '../mise-en-ligne/mise-en-ligne';
+import { boutonDuOui } from './outils-mise-en-ligne';
+import { NOM_CONNECTEUR_RELAIS, outilsSansRetour, type Geste } from '../mba/publication';
 import { FENETRES_BUDGET, UNITES_BUDGET, type FenetreBudget, type UniteBudget } from '../mba/client';
 import { normaliser, planifierImport, type FaqRow } from '../mba/faq-import';
 import type { AgentSettings, BusinessInfo, Faq, KnowledgeFile, MbaClient, Skill, Website } from '../mba/client';
@@ -45,7 +48,8 @@ import {
  * L'AGENT DE META DEPUIS CLAUDE (lot 7 du CSM virtuel, livraisons 7.1 et 7.2, plan
  * `docs/superpowers/plans/2026-12-04-csm-lot7-agent-meta.md`) : son état, sa fiche d'activité, sa FAQ, ses consignes, le
  * bac à sable (7.1), ses messages interactifs, ses sites et ses documents (7.2), ses réglages, son interrupteur, son
- * plafond et son tableau des 30 jours (7.3), ses outils et quand il passe la main (7.4), par les MÊMES gestes que ses onglets de la console (`src/http/mba.ts`, qui les exporte) et le MÊME
+ * plafond et son tableau des 30 jours (7.3), ses outils et quand il passe la main (7.4), leur envoi chez Meta, au oui d'un
+ * admin (7.5), par les MÊMES gestes que ses onglets de la console (`src/http/mba.ts`, qui les exporte) et le MÊME
  * câblage (`MbaRouteDeps`, au journal des suppressions près, signé `mcp`). Fonction d'offre `agent_meta` (Business et
  * Entreprise) : en Pro, l'outil reste listé et refuse avec le lien de l'offre.
  *
@@ -387,8 +391,8 @@ const enParametresReglages = (e: string): string =>
 // ---------- Livraison 7.4 : ses outils (l'onglet Outils), et quand il passe la main ----------
 
 const BO = BORNES_OUTIL_MBA;
-const A_ENVOYER = ' Meta only knows it once sent: the console Tools tab lists what waits under "To send" (a save made in the '
-  + 'console sends it).';
+const A_ENVOYER = ' Meta only knows it once sent: the console Tools tab lists what waits under "To send", and '
+  + 'publish_meta_agent_tools prepares sending it (a save made in the console sends it too, naming what else goes).';
 const OUTIL_MBA_ID: ProprieteEntree = {
   type: 'string', format: 'uuid', minLength: 1, maxLength: 100, description: 'The tool id (list_meta_agent_tools).',
 };
@@ -535,6 +539,20 @@ async function outilApres(deps: DepsMcp, tenantId: string, id: string): Promise<
     return null;
   }
 }
+
+// ---------- Livraison 7.5 : leur envoi chez Meta, au oui d'un admin ----------
+
+const QUE_PREPARE_ICI = 'Nothing changes before an administrator clicks the button of go_live in the console (Claude cannot '
+  + 'click it): show the summary, then give the link. Returns the summary and go_live.';
+const CHANGEMENTS: Readonly<Record<Geste['type'], string>> = {
+  connecteur_creer: 'create_connector', connecteur_modifier: 'update_connector', connecteur_supprimer: 'delete_connector',
+  outil_creer: 'create_tool', outil_modifier: 'update_tool', outil_supprimer: 'delete_tool',
+};
+const vueGestePublication = (g: Geste): Record<string, unknown> => ({
+  change: CHANGEMENTS[g.type],
+  name: g.nom,
+  ...(g.type === 'connecteur_supprimer' && g.nom !== NOM_CONNECTEUR_RELAIS ? { not_ours: true } : {}),
+});
 
 export const OUTILS_AGENT_META: OutilMcp[] = [
   {
@@ -1635,6 +1653,52 @@ export const OUTILS_AGENT_META: OutilMcp[] = [
       const pn = await deps.agentMeta.repo.getTenantPhoneNumberId(tenantId);
       const r = await deps.reglerMbaHandoff(tenantId, mode as MbaHandoffMode);
       return { mode, at_meta: pn === null ? 'no_number' : r.appliqueChezMeta ? 'applied' : 'not_applied' };
+    },
+  },
+  {
+    ...ficheOutilMcp('get_meta_agent_publication'),
+    fonction: 'agent_meta',
+    description:
+      'What sending the Meta Business Agent tools to Meta would change, as the console Tools tab computes it before "Send '
+      + 'to Meta", nothing written: each change in the order it would be made (create_connector, update_connector, '
+      + 'delete_connector, create_tool, update_tool, delete_tool) with its name. A connector at Meta that Messaging Me did '
+      + 'not create (not_ours: an old setup, or one added by hand at Meta) is deleted with its tools. irreversible: the '
+      + 'tools written at Meta (title, name) that act without return once the agent calls them (they send to the customer, or delete at '
+      + 'a third party). No change: Meta already has the tools as they are here. publish_meta_agent_tools prepares the '
+      + 'sending. Refused for a number linked through 360dialog.',
+    annotations: lecture('Preview sending the Meta Business Agent tools', true),
+    entree: SANS_ARGUMENT,
+    async executer(deps, tenantId) {
+      await numeroMeta(deps, tenantId);
+      await refusSi360dialog(deps, tenantId);
+      const apercu = valeurOuRefus(await chezMeta(() => deps.mbaPublication.apercevoir(tenantId)));
+      const outils = (await listerOutilsMba(deps.mbaOutils, tenantId)).outils;
+      return {
+        changes: apercu.gestes.map(vueGestePublication),
+        irreversible: outilsSansRetour(apercu.gestes, outils).map((o) => ({ title: o.titre, name: o.nom })),
+      };
+    },
+  },
+  {
+    ...ficheOutilMcp('publish_meta_agent_tools'),
+    fonction: 'agent_meta',
+    description:
+      'Prepares sending the Meta Business Agent tools to Meta, as "Send to Meta" in the console Tools tab: the page of the '
+      + 'click lists each change (get_meta_agent_publication), names any connector at Meta that Messaging Me did not create '
+      + '(deleted with its tools, and what it held with it), the key set on the EngageMe connector (the agent calls the tools '
+      + 'with it, on behalf of any contact who writes), and the tools that act without return once the agent calls them in '
+      + 'real conversations. Refused when there is nothing to send. At the click, nothing goes beyond what was shown: a tool '
+      + 'added or removed since, or one that became irreversible, makes the click refuse (a text edited since goes as it is '
+      + 'then). ' + QUE_PREPARE_ICI,
+    annotations: ecriture('Prepare sending the Meta Business Agent tools to Meta', false, false),
+    entree: SANS_ARGUMENT,
+    ecran: () => ECRANS.agentMeta('outils'),
+    async executer(deps, tenantId, _args, personne) {
+      const p = personneRequise(personne);
+      await numeroMeta(deps, tenantId);
+      await refusSi360dialog(deps, tenantId);
+      const oui = valeurOuRefus(await chezMeta(() => proposer(deps.misesEnLigne, tenantId, p, [{ type: 'publication_mba' }])));
+      return { recapitulatif: oui.recapitulatif, go_live: boutonDuOui(oui) };
     },
   },
 ];

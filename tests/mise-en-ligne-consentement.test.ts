@@ -31,7 +31,10 @@ const APPEL = '11111111-1111-4111-8111-111111111111';
 /** Un autre appel de l'espace, du MÊME libellé : seul son identifiant le distingue. */
 const AUTRE_APPEL = '22222222-2222-4222-8222-222222222222';
 const OUI = '33333333-3333-4333-8333-333333333333';
-const CTX: ContexteExecution = { miseEnLigne: OUI, cle: `oui:${OUI}:1`, accepteeLe: '2026-11-24T10:00:00.000Z', maintenant: Date.parse('2026-11-24T10:00:00.000Z') };
+const CTX: ContexteExecution = {
+  miseEnLigne: OUI, cle: `oui:${OUI}:1`, accepteeLe: '2026-11-24T10:00:00.000Z', maintenant: Date.parse('2026-11-24T10:00:00.000Z'),
+  prolonger: async () => true,
+};
 /** Qui lève un STOP : la phrase partagée avec la console. */
 const QUI_LEVE = quiLeveUnStop((fr) => fr);
 

@@ -297,6 +297,8 @@ const TEXTES_MCP = {
   delete_meta_agent_tool: ['Retirer un outil de l’agent de Meta.', 'Remove a Meta Business Agent tool.'],
   reactivate_meta_agent_tool: ['Rallumer un outil de l’agent de Meta éteint au départ de son auteur.', 'Switch back on a Meta Business Agent tool that went off when its author left.'],
   set_meta_agent_hand_off_mode: ['Quand l’agent de Meta passe la main à l’équipe : toujours, jamais ou aux heures d’ouverture.', 'When the Meta Business Agent hands over to the team: always, never or during opening hours.'],
+  get_meta_agent_publication: ['Ce que l’envoi des outils de l’agent de Meta changerait chez Meta, sans rien écrire.', 'What sending the Meta Business Agent tools would change at Meta, nothing written.'],
+  publish_meta_agent_tools: ['Préparer l’envoi chez Meta des outils de l’agent de Meta : il part au clic d’un administrateur.', 'Prepare sending the Meta Business Agent tools to Meta: it goes at an administrator’s click.'],
 } satisfies Record<NomOutilMcp, readonly [string, string]>;
 
 export const OUTILS_MCP: OutilDocumente[] = (Object.keys(TEXTES_MCP) as NomOutilMcp[]).map((nom) => {

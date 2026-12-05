@@ -84,6 +84,12 @@ export interface EtapeAgent {
  * Entreprise, sa règle choisit qui), ou au pot commun sans l'un ni l'autre. Jamais les deux (0334).
  */
 export interface EtapeHumain { humain: { membre?: string; groupe?: string } }
+/**
+ * L'envoi à l'agent de Meta (bloc « Envoyer au MBA », lot 7 du CSM virtuel, livraison 7.5) : le parcours s'arrête et
+ * l'agent de Meta prend la conversation, quel que soit le répondeur de l'espace ; éteint, elle va à l'équipe. Le bloc n'a
+ * aucun réglage et aucune sortie : la forme est un objet vide, terminale comme `humain`.
+ */
+export interface EtapeVersMba { vers_mba: Record<string, never> }
 /** Une ligne du menu d'une Question : ce que le contact choisit, et la suite de ce choix. */
 export interface LigneMenu { titre: string; description?: string; suite: Etape }
 export type UniteEcheance = (typeof QUESTION_UNITS)[number];
@@ -200,7 +206,7 @@ export interface FamilleCondition { nom?: string; combiner?: 'any'; clauses: Cla
  */
 export interface EtapeCondition { condition: FamilleCondition[]; sinon?: Etape }
 export type Etape =
-  | EtapeTemplate | EtapeMessage | EtapeAgent | EtapeHumain | EtapeQuestion | EtapeAction | EtapeAttente | EtapeFormulaire
+  | EtapeTemplate | EtapeMessage | EtapeAgent | EtapeHumain | EtapeVersMba | EtapeQuestion | EtapeAction | EtapeAttente | EtapeFormulaire
   | EtapeExtraire | EtapeEmail | EtapeAppelApi | EtapeFonctionJs | EtapeCondition;
 export interface Recette { nom: string; entree: Etape }
 
@@ -343,6 +349,8 @@ const MESSAGE = z.object({
 }).strict();
 const AGENT = z.object({ agent_id: z.uuid() }).strict();
 const HUMAIN = z.object({ membre: z.uuid().optional(), groupe: z.uuid().optional() }).strict();
+/** Le bloc « Envoyer au MBA » n'a aucun réglage : un objet vide, et rien d'autre. */
+const VERS_MBA = z.object({}).strict();
 const BRANCHE = z.object({ texte: z.string(), suite: z.unknown() }).strict();
 const QUESTION = z.object({
   texte: z.string(),
@@ -435,6 +443,7 @@ const CLES_ETAPE = {
   message: ['message', 'reponses', 'autre_reponse', 'suite'],
   agent: ['agent', 'sorties', ...SORTIES_RESERVEES_AGENT.map((s) => s.cle)],
   humain: ['humain'],
+  vers_mba: ['vers_mba'],
   question: ['question', 'menu', 'autre_reponse', 'suite', 'sans_reponse'],
   action: ['action', 'suite'],
   attente: ['attente', 'suite'],
@@ -446,6 +455,12 @@ const CLES_ETAPE = {
   condition: ['condition', 'sinon'],
 } as const;
 type Forme = keyof typeof CLES_ETAPE;
+/**
+ * Les formes qu'une étape peut prendre, telles que la lecture les connaît : la description que Claude lit pour écrire
+ * un scénario (`src/mcp/outils-scenarios.ts`) doit les dire toutes, et `tests/mcp-outils-scenarios.test.ts` l'exige (la
+ * livraison 7.5 du lot 7 avait appris `vers_mba` à la lecture sans le dire au modèle).
+ */
+export const FORMES_ETAPE: readonly string[] = Object.keys(CLES_ETAPE);
 
 /** Le chemin d'un problème Zod, à la suite de celui de l'objet lu. */
 function cheminDe(base: string, morceaux: ReadonlyArray<PropertyKey>): string {
@@ -911,7 +926,7 @@ function lireEtape(brut: unknown, chemin: string, profondeur: number, compte: Co
   const objet = brut as Record<string, unknown>;
   const formes = (Object.keys(CLES_ETAPE) as Forme[]).filter((f) => f in objet);
   if (formes.length !== 1) {
-    return refus(chemin, 'exactement une forme attendue parmi template, message, agent, humain, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition');
+    return refus(chemin, 'exactement une forme attendue parmi template, message, agent, humain, vers_mba, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition');
   }
   const forme = formes[0]!;
   const permises: readonly string[] = CLES_ETAPE[forme];
@@ -930,6 +945,11 @@ function lireEtape(brut: unknown, chemin: string, profondeur: number, compte: Co
     const groupe = h.valeur.groupe?.toLowerCase();
     if (membre !== undefined && groupe !== undefined) return refus(`${chemin}.humain`, 'une personne (membre) OU un groupe (groupe), jamais les deux');
     return { ok: true, valeur: { humain: { ...(membre !== undefined ? { membre } : {}), ...(groupe !== undefined ? { groupe } : {}) } } };
+  }
+  if (forme === 'vers_mba') {
+    const v = lireAvec(VERS_MBA, objet.vers_mba, `${chemin}.vers_mba`);
+    if (!v.ok) return v;
+    return { ok: true, valeur: { vers_mba: {} } };
   }
   if (forme === 'question') return lireQuestion(objet, chemin, profondeur, compte, lireSiPresente);
   if (forme === 'action') {
@@ -1066,7 +1086,7 @@ export function lireRecette(brut: unknown): Lu<Recette> {
  * récursif (chaque référence doit se résoudre dans le document) : l'étape d'entrée est décrite en entier, une étape
  * imbriquée est un objet de la même forme. Les bornes sont les constantes de `lireRecette`, qui reste le seul juge.
  */
-const suiteDoc = z.record(z.string(), z.unknown()).describe('Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition.');
+const suiteDoc = z.record(z.string(), z.unknown()).describe('Another step, of the same shape as entree: exactly one of template, message, agent, humain, vers_mba, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition.');
 /** Une condition (7g-9), telle que le contrat la décrit ; `lireClause` reste le seul juge. */
 const clauseDoc = z.union([
   z.strictObject({
@@ -1139,6 +1159,7 @@ const etapeDoc = z.union([
     membre: z.uuid().optional().describe('A member of the workspace (list_members): the conversation is assigned to them.'),
     groupe: z.uuid().optional().describe('A group of the workspace (list_groups, Business and Enterprise plans): its rule picks who takes the conversation, or the group keeps it.'),
   }).describe('Hands the conversation to the team; it ends the scenario. With membre or groupe (never both), it goes to that member or group; without either, to the shared pool.') }),
+  z.strictObject({ vers_mba: z.strictObject({}).describe('Hands the conversation to Meta\'s agent (the "Send to MBA" block, nothing to set): it ends the scenario, and the agent answers the contact\'s last message at once, whoever answers the workspace. Switched off (get_meta_agent), the conversation goes to the team instead.') }),
   z.strictObject({
     question: z.strictObject({
       texte: z.string().min(1).max(TEXTE_QUESTION_MAX).describe('The question sent to the contact, who answers it.'),

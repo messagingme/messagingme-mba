@@ -45,6 +45,7 @@ import { OUTILS_GROUPES } from './outils-groupes';
 import { OUTILS_AGENT_META } from './outils-agent-meta';
 import type { MbaRouteDeps } from '../http/mba';
 import type { MbaOutilsDeps } from '../http/mba-outils';
+import type { PublicationMba } from '../mba/orchestration-publication';
 import type { MbaHandoffMode } from '../settings/store.pg';
 import { OUTILS_GESTES_NUMERO } from './outils-numero-gestes';
 import { roleEffectif } from '../offres/membres';
@@ -277,6 +278,11 @@ export interface DepsMcp extends DepsRepondre, DepsChampsMcp, DepsFichesMcp, Dep
   mbaOutils: MbaOutilsDeps;
   /** Le mode de passage à l'équipe de l'agent de Meta : la MÊME fonction que la route de l'onglet Activation (7.4). */
   reglerMbaHandoff(tenantId: string, mode: MbaHandoffMode): Promise<{ appliqueChezMeta: boolean }>;
+  /**
+   * La publication de l'agent de Meta (lot 7 du CSM, livraison 7.5) : la MÊME façade que la route de l'onglet Outils
+   * (`publicationMba`), pour l'aperçu. La publication elle-même passe par le oui (`misesEnLigne`).
+   */
+  mbaPublication: PublicationMba;
   /** L'intégration Klaviyo (lot B2) : le MÊME câblage que la carte de la console (`cablerSynchroKlaviyo`). */
   klaviyo: DepsSynchroKlaviyo;
   /** L'intégration Calendly (tâche 9 du plan Calendly) : la MÊME lecture que la carte de la console. */

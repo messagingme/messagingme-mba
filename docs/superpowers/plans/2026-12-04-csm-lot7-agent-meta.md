@@ -266,26 +266,79 @@ puis supprimé, les outils MCP proposables lus, le mode de passage lu, changé p
 
 ## Livraison 7.5 : les publier, et l'envoyer depuis un scénario
 
+### Les outils (fonction d'offre `agent_meta`)
+
+| Outil | Routes servies | Nature |
+|---|---|---|
+| `get_meta_agent_publication` | `GET /mba-publication` | lecture |
+| `publish_meta_agent_tools` | `POST /mba-publication` | au oui d'un admin |
+
 ### La publication, au oui d'un admin
 
-`get_meta_agent_publication` lit l'aperçu (`GET /mba-publication`, ce que la publication ferait chez Meta) ;
-`publish_meta_agent_tools` (`POST /mba-publication`) prépare un oui, et la publication part au clic de l'admin, par
-`publicationMba.publier`, le geste de la console. Au oui, à la différence de l'allumage et du plafond (7.3), parce
-qu'elle ne se rattrape pas et touche les clients : elle supprime chez Meta tout connecteur qui n'est pas le nôtre (ceux
-qui portaient le secret du client), pose une clé qui agit au nom de n'importe quel contact, et rend appelables dans les
-vraies conversations des outils qui envoient au client. Un nouveau geste au oui, `publication_mba`, sur le modèle de
-`publication_formulaire` : relevé et empreinte des gestes de l'aperçu, récapitulatif qui nomme chaque connecteur
-supprimé, exécution qui relève à nouveau et refuse ce qui a changé ; aucune migration (les actions sont un jsonb). ⚠️ Le
-bail d'exécution d'un oui (120 s) est plus court qu'une publication lente : il se prolonge à chaque geste.
+`get_meta_agent_publication` lit l'aperçu (`publicationMba.apercevoir`, ce que la publication ferait chez Meta), chaque
+geste nommé, et dit pour chaque outil s'il envoie au client. `publish_meta_agent_tools` prépare un oui ; la publication part
+au clic de l'admin, par `publicationMba.publier`, le geste de la console. Au oui, à la différence de l'allumage et du
+plafond (7.3), parce qu'elle ne se rattrape pas et touche les clients : elle supprime chez Meta tout connecteur qui n'est
+pas le nôtre (ceux qui portaient le secret du client), pose une clé qui agit au nom de n'importe quel contact, et rend
+appelables dans les vraies conversations des outils qui envoient au client.
+
+1. **Un nouvel envoi au oui, `publication_mba`**, sur le modèle de `publication_formulaire`, seul dans sa mise en ligne,
+   aucune migration (les actions sont un jsonb). Le relevé garde le plan (les gestes de l'aperçu) et les outils qui
+   envoient au client ; un plan vide est refusé (rien à envoyer). Le récapitulatif nomme chaque geste, chaque connecteur
+   supprimé, la clé posée et les outils qui envoient au client.
+2. **Ce qui part est ce qui a été montré.** Le clic relève à nouveau (l'empreinte porte le plan) ; puis `publier`, sous son
+   verrou, recalcule le plan et refuse, sans rien écrire, tout geste qui n'était pas dans celui montré. Un plan plus court
+   passe : une reprise après une coupure n'a plus à refaire ce qui a réussi.
+3. **Le bail du oui (120 s) se prolonge à chaque geste** (`prolonger`, nouvelle méthode du dépôt des mises en ligne, passée
+   à l'exécution) : une publication lente ne laisse pas une reprise démarrer une seconde exécution. Perdu, la publication
+   s'arrête avant le geste suivant.
+4. **360dialog** : l'aperçu et la préparation refusent avec la phrase des autres outils de l'agent (`refusSi360dialog`).
+5. **Les descriptions des outils de la 7.4** renvoient à `publish_meta_agent_tools` pour l'envoi.
+
+### La console nomme ce qu'elle envoie sans qu'on le lui ait demandé (décision du 2026-12-05)
+
+La question laissée par la 7.4 : un enregistrement dans l'onglet Outils envoie TOUT ce qui attend, dont les outils créés
+par Claude, sans les nommer ; sa confirmation ne nommait que les effacements imprévus. Tranché : elle nomme aussi les
+créations et modifications d'outils que le geste n'a pas demandées (`gestesImprevus`, `web/lib/mba-outils.ts`), et chaque
+geste de l'onglet dit les noms qu'il attend (l'outil enregistré, ajouté, rallumé ou envoyé). Raison : sans quoi un outil de
+Claude qui envoie au client entrait en service au premier enregistrement d'un autre, sans que personne l'ait vu ; le oui
+n'aurait plus été la seule porte. Le connecteur `EngageMe` reste attendu, comme aujourd'hui.
+
+### Ce que la relecture a ajouté (aucun rouge)
+
+- **Une panne laisse le oui reprenable** : les refus de la façade portent leur cause, et une panne en route (une
+  publication déjà en cours, un verrou ou un bail perdu, Meta injoignable : `CAUSES_DE_PANNE`) lève au lieu de clore le
+  oui en échec ; le bail du oui suit celui du verrou de la publication (dix minutes), pour qu'un geste lent ne laisse pas
+  une reprise buter sur le verrou de sa propre exécution.
+- **La console renvoie le plan qu'elle a fait confirmer** (`attendu`, corps de `POST /mba-publication`) : un outil arrivé
+  entre la confirmation et l'envoi fait refuser au lieu de partir sans avoir été nommé. Les options de la façade sont
+  requises, chaque porte dit les siennes.
+- **Claude lit la forme `vers_mba`** dans la description de `create_scenario`, et un test exige que chaque forme que la
+  recette lit y soit dite.
+- **Ce qui est gardé est dit tel quel** : un outil de plus ou de moins, ou devenu irréversible, fait refuser le clic ; le
+  texte d'un outil ne fait pas partie de la page et part tel qu'il est au clic.
 
 ### Le bloc « Envoyer au MBA » dans la recette
 
-La recette des scénarios apprend le bloc `vers_mba`, terminal comme `humain` : une forme de plus dans `recette.ts` et
-`recette-graphe.ts`, sans toucher aux empreintes des recettes existantes. `tests/parite-editeur.test.ts` le retire alors
-de `TYPES_HORS_RECETTE`, et son texte quitte `MBA_PUBLICATION`.
+La recette des scénarios apprend la forme `{ "vers_mba": {} }`, terminale comme `humain` et sans réglage (le bloc n'en a
+pas) : `recette.ts` (le type, la lecture, le schéma annoncé), `recette-graphe.ts` (la compilation, la relecture, qui refuse
+un tel bloc suivi d'une suite), sans toucher aux empreintes des recettes existantes. Aucune garde d'offre, comme la palette
+de la console : éteint, le bloc passe la conversation à l'équipe. `tests/parite-editeur.test.ts` le retire de
+`TYPES_HORS_RECETTE`, la description de `get_scenario` cesse de le nommer, et la table des offres supérieures n'a plus de
+`quoi` pour l'agent de Meta.
+
+### Tests
+
+`tests/mise-en-ligne-agent-meta.test.ts` : l'aperçu lu et nommé, le oui préparé (relevé, récapitulatif, bouton),
+le plan vide refusé, le clic qui exécute par la façade, le plan changé refusé au clic, un geste non montré refusé sous le
+verrou, le plan plus court accepté, le bail prolongé à chaque geste et la publication arrêtée quand il est perdu, la
+fonction d'offre relue à l'exécution, 360dialog. `tests/mba-publication-orchestration` (ou son équivalent) pour `attendu`
+et le crochet avant chaque geste. L'intégration du dépôt pour `prolonger`. `web/lib/mba-outils.test.ts` pour
+`gestesImprevus`. Les recettes : un aller-retour `vers_mba` (compilé, relu à l'identique), refusé avec une suite ou une
+clé de trop. La parité : les deux routes servies, plus aucun `quoi` pour l'agent de Meta.
 
 ### Méthode et essai réel
 
-Implémenteur, une relecture indépendante, mutations. Essai réel sur la SANDBOX : l'aperçu lu, une publication préparée,
-cliquée par Julien, ses gestes relus chez Meta ; un scénario au seul bloc « Envoyer au MBA » écrit par Claude, relu
-dans la console.
+Implémenteur, une relecture indépendante, mutations : la publication touche les clients et ne se rattrape pas. Essai réel
+348 sur la SANDBOX : l'aperçu lu, une publication préparée, cliquée par Julien, ses gestes relus chez Meta ; un scénario
+au seul bloc « Envoyer au MBA » écrit par Claude, relu dans la console.

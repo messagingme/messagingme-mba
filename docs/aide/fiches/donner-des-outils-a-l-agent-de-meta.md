@@ -1,7 +1,7 @@
 ---
 ecran: mba-settings
 source_section: L'onglet « Outils » de l'agent de Meta (Meta Business Agent > Paramètres > Outils)
-source_empreinte: 792a4d
+source_empreinte: f66555
 ---
 # Donner des outils à l'agent de Meta
 
@@ -52,7 +52,9 @@ Meta et son message lui est transmis : il y répond aussitôt, au lieu d'attendr
 
 **Enregistrer, c'est envoyer à Meta.** Créer, modifier ou supprimer un outil le porte chez Meta dans le même
 geste. Si l'envoi échoue, votre enregistrement n'est pas défait : la ligne reste « À envoyer », qui est un
-bouton. Il envoie tout ce qui attend, parce que Meta ne reçoit qu'une publication entière.
+bouton. Il envoie tout ce qui attend, parce que Meta ne reçoit qu'une publication entière : un outil en attente
+d'envoi que votre geste ne concerne pas (préparé par Claude, par exemple) vous est donc nommé avant de partir, et rien
+d'autre ne part.
 
 **Écrivez « Quand l'appeler » comme une consigne, pas comme un constat.** C'est cette phrase qui décide si
 l'agent appelle l'outil, et ses propres réflexes peuvent l'emporter sur une description vague. « Le client

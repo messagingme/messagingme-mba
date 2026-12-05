@@ -223,6 +223,9 @@ const FORME_ETAPE = 'A step is an object with EXACTLY ONE of these forms. '
   + '"is_weekend" or "is_one_of" with "jours": 0 (Sunday) to 6 }, { "heures_ouvrees": "within" or "outside" }, { "heure": "HH:MM", '
   + '"operateur": "before" or "after" }, { "coordonnees": "has_phone", "has_email" or "has_bsuid" }. A value is compared as '
   + 'written and never empty. Never the contact\'s consent: a condition on it stays in the console. '
+  + '(14) { "vers_mba": {} }: hands the conversation to Meta\'s agent (the "Send to MBA" block, nothing to set): it ends '
+  + 'the scenario, and the agent answers the contact\'s last message at once, whoever answers the workspace; switched off '
+  + '(get_meta_agent), the conversation goes to the team instead. '
   + `At most ${PROFONDEUR_MAX_RECETTE} steps deep, ${MAX_NODES} steps and ${MAX_FICHIERS_RECETTE} distinct files.`;
 
 const RECETTE: Record<'nom' | 'entree', ProprieteEntree> = {
@@ -358,7 +361,7 @@ export const OUTILS_SCENARIOS: OutilMcp[] = [
       + 'a draft, or whose published version a recipe cannot say), and brouillon, the draft waiting to be published, with '
       + 'its own recette and empreinte (null without draft; brouillonNonDecrit: a draft from the console that a recipe '
       + 'cannot say). What a recipe cannot say (a "Go to" step, branches that join, a carousel, a file awaited by a '
-      + 'question, a team hand-off aimed at both a member and a group, a condition on consent, RCS, sending to Meta\'s agent...) is read anyway, as a '
+      + 'question, a team hand-off aimed at both a member and a group, a condition on consent, RCS...) is read anyway, as a '
       + 'read-only view: graph (the published version) and draft_graph (the draft), null when a recipe says them. Each '
       + 'holds not_describable (why; only the console editor rewrites it, update_scenario cannot), entry (the id of the '
       + 'first block) and blocks: id, code (nod_), type, name, summary (its line in the console), content (what it does) '

@@ -1194,21 +1194,23 @@ describe('serveur MCP : cohérence du catalogue', () => {
       delete_meta_agent_tool: [true, true, false],
       reactivate_meta_agent_tool: [true, true, false],
       set_meta_agent_hand_off_mode: [true, true, true],
+      // Livraison 7.5 : l'envoi chez Meta se PRÉPARE (le oui d'un admin), rien ne sort de l'espace avant son clic.
+      publish_meta_agent_tools: [true, false, false],
     });
-    // Une lecture ne touche personne hors de l'espace, à DIX-HUIT exceptions nommées : `preview_site` va lire un site tiers,
+    // Une lecture ne touche personne hors de l'espace, à DIX-NEUF exceptions nommées : `preview_site` va lire un site tiers,
     // `preview_shopify_customers` les clients de la boutique chez Shopify (lot 3), `preview_shopify_order_history` ses
     // commandes (segments Shopify, lot 5), `get_account_status` relit le compte WhatsApp chez Meta (CSM, B7),
     // `get_contact_report` demande à Meta les tarifs qui chiffrent les envois d'une fiche (CSM, B10), `get_billing` lit
     // les factures et le tarif chez Stripe (CSM, B10, livraison 6a), et `get_template_stats` rend la facture de Meta
     // elle-même (CSM, B10, livraison 7f-1), quand `get_message_stats`, `get_campaign_stats` et `get_roi_stats` n'en tirent
     // qu'une estimation, calculée chez nous depuis des tarifs en cache. Les cinq lectures de l'agent de Meta (lot 7 du CSM,
-    // livraison 7.1) le lisent chez Meta, comme les trois listes de la 7.2, son plafond et son tableau (7.3), et l'aperçu d'un import de sa FAQ peut aller lire
+    // livraison 7.1) le lisent chez Meta, comme les trois listes de la 7.2, son plafond et son tableau (7.3), l'aperçu de son envoi (7.5), et l'aperçu d'un import de sa FAQ peut aller lire
     // une page tierce ; ses essais gardés, eux, se lisent chez nous. `get_google_sheets_state` lit chez Google, sur demande,
     // les onglets d'une Sheet choisie et leurs en-têtes (intégration Google Sheets, tâche 8).
     const lecturesEnMondeOuvert = OUTILS.filter((x) => x.annotations.readOnlyHint && x.annotations.openWorldHint).map((o) => o.nom);
     expect(lecturesEnMondeOuvert.sort()).toEqual([
       'get_account_status', 'get_billing', 'get_contact_report', 'get_google_sheets_state', 'get_meta_agent', 'get_meta_agent_budget',
-      'get_meta_agent_business_info', 'get_meta_agent_stats', 'get_template_stats', 'list_meta_agent_faq', 'list_meta_agent_files',
+      'get_meta_agent_business_info', 'get_meta_agent_publication', 'get_meta_agent_stats', 'get_template_stats', 'list_meta_agent_faq', 'list_meta_agent_files',
       'list_meta_agent_interactive_messages', 'list_meta_agent_skills', 'list_meta_agent_websites',
       'preview_meta_agent_faq_import',
       'preview_shopify_customers', 'preview_shopify_order_history', 'preview_site',
@@ -1388,6 +1390,8 @@ const FONCTION_DES_OUTILS: Readonly<Record<string, string>> = {
   list_meta_agent_tools: 'agent_meta', list_meta_agent_tool_blocks: 'agent_meta', list_meta_agent_mcp_tools: 'agent_meta',
   add_meta_agent_mcp_tool: 'agent_meta', add_meta_agent_tool: 'agent_meta', update_meta_agent_tool: 'agent_meta',
   delete_meta_agent_tool: 'agent_meta', reactivate_meta_agent_tool: 'agent_meta', set_meta_agent_hand_off_mode: 'agent_meta',
+  // Leur envoi chez Meta, au oui d'un admin (livraison 7.5).
+  get_meta_agent_publication: 'agent_meta', publish_meta_agent_tools: 'agent_meta',
   get_message_media: 'inbox',
   erase_conversation_messages: 'inbox',
   // Les chiffres du Pro (2026-10-13) : la fonction statistiques ; get_message_stats reste ouvert (l'essentiel en Free).

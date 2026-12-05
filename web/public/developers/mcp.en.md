@@ -265,6 +265,8 @@ Tools marked "OAuth connection required" act on behalf of a person: an API key d
 | delete_meta_agent_tool | mcp:write OAuth connection required | Remove a Meta Business Agent tool. |
 | reactivate_meta_agent_tool | mcp:write OAuth connection required | Switch back on a Meta Business Agent tool that went off when its author left. |
 | set_meta_agent_hand_off_mode | mcp:write OAuth connection required | When the Meta Business Agent hands over to the team: always, never or during opening hours. |
+| get_meta_agent_publication | mcp:read | What sending the Meta Business Agent tools would change at Meta, nothing written. |
+| publish_meta_agent_tools | mcp:write OAuth connection required | Prepare sending the Meta Business Agent tools to Meta: it goes at an administrator’s click. |
 
 ### Conversations
 

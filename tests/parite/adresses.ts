@@ -61,9 +61,9 @@ interface BlocDeLEditeur {
  * `tests/parite-editeur.test.ts` lie chaque entrée à un graphe minimal de la console que `decompilerGraphe` refuse pour
  * elle (`scenario_not_describable`), et le même graphe sans le bloc se décrit : le jour où la recette apprend l'un d'eux,
  * le test rougit et dit de retirer son entrée (et le bloc de la liste que nomme la description de `get_scenario`, qui en
- * cite une partie). Le bloc « Message RCS » et l'envoi à l'agent de Meta (« Envoyer au MBA »), que la recette ne dit pas
- * non plus, ne sont pas laissés à l'éditeur : ils attendent le lot 7, où `OFFRES_SUPERIEURES` les nomme
- * (`tests/parite/offres-superieures.ts`, `RCS` et `MBA_PUBLICATION`).
+ * cite une partie). Le bloc « Message RCS », que la recette ne dit pas non plus, n'est pas laissé à l'éditeur : il attend
+ * le lot 7, où `OFFRES_SUPERIEURES` le nomme (`tests/parite/offres-superieures.ts`, `RCS`). L'envoi à l'agent de Meta
+ * (« Envoyer au MBA ») y est entré avec la livraison 7.5 du lot 7 (`{ "vers_mba": {} }`).
  */
 export const RESTE_A_L_EDITEUR = {
   // Le saut vers un bloc de n'importe quel scénario de l'espace, par son code public (RC5).
@@ -611,7 +611,7 @@ export const ADRESSES: Readonly<Record<string, Decision>> = {
   // « A cliqué sur le lien » et le champ rempli par la date ou la dernière saisie avec la 7g-7 (B10) ; l'E-mail, l'Appel API
   // et la Fonction JS avec la 7g-8 ; la Condition et les suites des sorties d'un agent avec la 7g-9. Décision écrite (B10,
   // livraison 8e) : ce qu'elle ne dit pas reste à l'éditeur, bloc par bloc (`RESTE_A_L_EDITEUR`), sauf le bloc « Message
-  // RCS » et l'envoi à l'agent de Meta, au lot 7 (`OFFRES_SUPERIEURES`, `RCS` et `MBA_PUBLICATION`).
+  // RCS », au lot 7 (`OFFRES_SUPERIEURES`, `RCS`) ; l'envoi à l'agent de Meta y est entré avec la livraison 7.5 du lot 7.
   'POST /workflows': outil('create_scenario'),
   'POST /workflows/:id/duplicate': outil('duplicate_scenario'),
   'GET /workflows': outil('list_scenarios'),

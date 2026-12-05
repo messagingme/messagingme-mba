@@ -83,6 +83,18 @@ export function effacementsImprevus(gestes: readonly GestePublication[], outilsA
     || (g.type === 'connecteur_supprimer' && g.nom !== CONNECTEUR_RELAIS));
 }
 
+/**
+ * Les outils que la prochaine publication CRÉERAIT ou METTRAIT À JOUR chez Meta sans que le geste en cours l'ait demandé
+ * (lot 7 du CSM virtuel, livraison 7.5) : eux aussi se font confirmer, en les nommant.
+ *
+ * 🔴 UN ENVOI EMPORTE TOUT CE QUI ATTEND, dont les outils que Claude a créés ou corrigés et qu'il n'a pas envoyés (leur envoi
+ * passe par le oui d'un administrateur). Ne nommer que les effacements faisait entrer en service un outil de Claude, qui
+ * envoie peut-être au client, au premier enregistrement d'un autre outil, sans que personne l'ait vu.
+ */
+export function ecrituresImprevues(gestes: readonly GestePublication[], outilsAttendus: ReadonlySet<string>): GestePublication[] {
+  return gestes.filter((g) => (g.type === 'outil_creer' || g.type === 'outil_modifier') && !outilsAttendus.has(g.nom));
+}
+
 /** Le nom vu par l'agent de Meta, calculé depuis le titre (même règle que les codes de sortie). */
 export function nomTechniqueDepuisTitre(titre: string): string {
   return normaliserCodeSortie(titre);

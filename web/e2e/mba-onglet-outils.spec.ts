@@ -68,6 +68,8 @@ async function monterOutils(page: Page, m: Monture = {}) {
   const ecrits: Array<{ method: string; url: string; body: Record<string, unknown> | null }> = [];
   const ordre: string[] = [];
   let publications = 0;
+  /** Le corps de chaque envoi chez Meta : le plan que l'écran a fait confirmer (livraison 7.5). */
+  const corpsPublications: unknown[] = [];
   const blocsDemandes: Array<string | null> = [];
   await mockMba(page, {
     custom: async (route, method, url, body) => {
@@ -79,6 +81,7 @@ async function monterOutils(page: Page, m: Monture = {}) {
           return true;
         }
         publications += 1;
+        corpsPublications.push(body);
         ordre.push('publication');
         if (m.retenirPublication) await m.retenirPublication;
         const echoue = typeof m.publicationEchoue === 'function' ? m.publicationEchoue() : m.publicationEchoue;
@@ -142,7 +145,7 @@ async function monterOutils(page: Page, m: Monture = {}) {
       return false;
     },
   });
-  return { ecrits, ordre, publications: () => publications, blocsDemandes };
+  return { ecrits, ordre, publications: () => publications, blocsDemandes, corpsPublications: () => corpsPublications };
 }
 
 test.describe('MBA Paramètres : onglet Outils', () => {
@@ -537,6 +540,42 @@ test.describe('MBA Paramètres : onglet Outils', () => {
     expect(m.ordre).toEqual(['DELETE', 'publication']);
     expect(dialogues).toHaveLength(1);
     expect(dialogues[0]).toContain('Suivi de commande');
+  });
+
+  test('🔴 un outil créé ailleurs (par Claude) et pas encore envoyé se nomme avant de partir avec celui qu’on enregistre (7.5)', async ({ page }) => {
+    const dialogues = await repondreAutomatiquement(page, () => true);
+    const m = await monterOutils(page, {
+      outils: [], tags: [{ tag: 'vip', count: 3 }],
+      gestes: [{ type: 'outil_creer', nom: 'marquer_vip' }, { type: 'outil_creer', nom: 'envoyer_brochure' }],
+    });
+    await page.goto('/mba/parametres?tab=outils');
+    await page.getByTestId('mba-outils-ajouter').click();
+    await page.getByTestId('mba-type-tag').click();
+    await page.getByTestId('mba-cible-tag').fill('vip');
+    await page.getByTestId('mba-form-titre').fill('Marquer VIP');
+    await page.getByTestId('mba-form-quand').fill(CONSIGNE);
+    await page.getByTestId('mba-form-enregistrer').click();
+
+    await expect.poll(() => m.publications()).toBe(1);
+    expect(dialogues).toHaveLength(1);
+    expect(dialogues[0]).toContain('- envoyer_brochure');
+    expect(dialogues[0]).not.toContain('marquer_vip');
+    // Le plan confirmé part avec l'envoi : le serveur ne fera rien de plus.
+    expect(m.corpsPublications()).toEqual([{ attendu: [{ type: 'outil_creer', nom: 'marquer_vip' }, { type: 'outil_creer', nom: 'envoyer_brochure' }] }]);
+  });
+
+  test('🔴 un outil qui ne part plus chez Meta (sa cible a disparu) mais que Meta liste encore : « À envoyer » confirme son retrait en le nommant', async ({ page }) => {
+    const dialogues = await repondreAutomatiquement(page, () => true);
+    const m = await monterOutils(page, {
+      outils: [{ ...OUTIL, publiable: false, cible: { type: 'connecteur', requeteId: 'REQ9', libelle: null },
+        cibleManquante: 'l’appel de cet outil a été supprimé dans Connecteurs API' }],
+      gestes: [{ type: 'outil_supprimer', nom: 'suivi_commande' }],
+    });
+    await page.goto('/mba/parametres?tab=outils');
+    await page.getByTestId('mba-outil-envoyer-o1').click();
+    await expect.poll(() => m.publications()).toBe(1);
+    expect(dialogues).toHaveLength(1);
+    expect(dialogues[0]).toContain('- suivi_commande');
   });
 
   test('🔴 un effacement IMPRÉVU chez Meta se fait confirmer, en le nommant', async ({ page }) => {

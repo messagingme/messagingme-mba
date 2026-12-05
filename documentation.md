@@ -1278,12 +1278,22 @@ changé, même à nombres égaux, celle de l'état que l'écriture leur laissera
 sans réécrire, et pour un retrait l'appel prévenu de chaque désabonnement, par son identifiant et son libellé ;
 l'exécution relit les fiches et l'appel, et n'écrit rien sur un état qui n'est plus celui du clic ; la trace
 `contact.optin` ou `contact.optout` au nom de l'admin qui clique, avec `via: 'mise_en_ligne'` et l'identifiant du oui ;
-la fonction `console`), partent sur
+la fonction `console`), et la publication de l'agent de Meta (lot 7 du CSM, livraison 7.5, action `publication_mba`,
+préparée par `publish_meta_agent_tools` : la MÊME façade que l'onglet Outils, `publicationMba`, son verrou compris ; la
+garde porte le plan de l'aperçu, et la page nomme chaque geste, tout connecteur que nous n'avons pas créé, la clé posée et
+les outils `irreversible` qu'elle écrit chez Meta, `outilsSansRetour`, `src/mba/publication.ts` ; l'exécution passe à
+`publier` le plan montré, `attendu`, et la façade refuse sous son verrou, sans rien écrire, tout geste recalculé qui n'y
+était pas, `plan_change`, quand un plan plus court passe, une reprise n'ayant plus à refaire ce qui a réussi ; une panne
+en route, `CAUSES_DE_PANNE` (une publication déjà en cours, un verrou ou un bail perdu, Meta injoignable), LÈVE et laisse le
+oui reprenable, seul un refus le clôt ; la fonction `agent_meta`), partent sur
 le clic d'un admin, par le oui de mise en ligne (`mises_en_ligne`) :
 `src/mise-en-ligne/envois.ts` porte leur relevé (ce qui est gardé, montré, et relu au clic), leur bouton, leur
 récapitulatif et leur exécution, rejouable sans double effet ; ils n'ont aucune branche par défaut
 (un type sans sa ligne ne compile pas, `never`, et un type inconnu est refusé par la phrase `ACTION_INCONNUE`, jamais pris
-pour une suppression). Un envoi est SEUL dans sa mise en ligne. La publication d'un scénario NOMME ce qui part hors de WhatsApp (B10, livraison 7g-8,
+pour une suppression). Un envoi est SEUL dans sa mise en ligne. Une action plus longue que le bail de l'exécution
+(`BAIL_EXECUTION_S`, 120 s, renouvelé à chaque résultat noté) le repousse en cours de route par `ctx.prolonger`
+(`PgMisesEnLigne.prolonger`, sous le jeton) : la publication de l'agent de Meta le fait avant chaque geste, pour la durée
+de son verrou (`BAIL_PUBLICATION_MS`), et s'arrête quand il est perdu. La publication d'un scénario NOMME ce qui part hors de WhatsApp (B10, livraison 7g-8,
 `ceQuiPart`, `src/mise-en-ligne/ce-qui-part.ts` : chaque appel, son libellé, sa méthode, l'hôte de son système et les
 données de la fiche qu'il emporte ; chaque e-mail, sa boîte, son modèle, ses destinataires ; ce que le scénario écrit
 lui-même dans un champ qu'ils lisent ; un appel, une boîte ou un modèle supprimés), et ce qu'elle nomme entre dans
@@ -1632,6 +1642,14 @@ connecteur chez Meta, `EngageMe`, dont l'adresse est `PUBLIC_API_URL` + `/mba/re
   (`mba-publication:<espace>`, `src/db/verrous-courts.ts`), donc commun à toutes les copies de l'API ; son jeton
   de garde fait qu'une publication ne relâche que le sien. Bail de dix minutes (`BAIL_PUBLICATION_MS`) : une
   publication ordinaire dure moins d'une minute, et un bail échu en cours de route rouvrirait la course.
+- **Ce qui part chez Meta est TOUT ce qui attend**, quel que soit le geste qui publie : Meta ne reçoit qu'une
+  publication entière. La console nomme donc avant d'envoyer ce que son geste n'a pas demandé, les effacements
+  (`effacementsImprevus`) comme les outils en attente d'envoi qu'il ne concerne pas, préparés par Claude notamment
+  (`ecrituresImprevues`, `web/lib/mba-outils.ts`) ; chaque geste de l'onglet dit les noms qu'il attend. Puis elle renvoie
+  le plan confirmé (`attendu`, le corps de `POST /mba-publication`, `corpsPublicationMba` sur `schemaGeste`), que la
+  façade ne dépasse pas sous son verrou : un outil arrivé entre la confirmation et l'envoi fait refuser. Depuis Claude, la
+  publication passe par le oui d'un admin (`publication_mba`, ci-dessus) : sans ces noms, un outil de Claude entrerait en
+  service au premier enregistrement d'un autre, sans que personne l'ait vu.
 - ⚠️ `agent_tool_sources.secret_publie_le` (0129) et `marquerSecretPublie` ne sont plus lus : le secret d'un
   client ne part plus chez Meta. Colonne morte, à retirer (`todo.md`).
 
@@ -7667,7 +7685,8 @@ geste laissé à la personne, ou une exclusion motivée, chacun avec sa raison ;
 partie », le type ne le permet pas et `tests/parite-adresses.test.ts` tient ce que le compilateur ne voit pas (de même
 pour les critères d'audience et les clés de requête lues). Ce que la recette d'un scénario ne dit pas est une décision
 écrite bloc par bloc, `RESTE_A_L_EDITEUR` (chacun avec sa raison : la décision Q1 (a) de la 7g, ou le consentement, qui
-n'entre jamais dans une recette ; le bloc RCS et l'envoi au MBA relèvent du lot 7, `OFFRES_SUPERIEURES`), et
+n'entre jamais dans une recette ; le bloc RCS relève du lot 7, `OFFRES_SUPERIEURES` ; le bloc « Envoyer au MBA » s'y écrit
+`{ "vers_mba": {} }` depuis la livraison 7.5), et
 `tests/parite-editeur.test.ts` lie chaque entrée à un graphe que `decompilerGraphe` refuse pour elle : le jour où la
 recette apprend l'un de ces blocs, le job `unit` rougit et dit de retirer l'entrée.
 L'inventaire
@@ -9046,7 +9065,7 @@ avec elle) garde son test de parité.
 | `src/http/scope.ts` | `scopeTenant` (la RÈGLE d'accès tenant), `etapeEspace` et `monterAvecEtapeEspace` (où elle s'applique : au montage des modules `tenant`, jamais dans un handler), `espaceVerifie` (ce qu'un handler de route `:tenantId` lit : l'espace vérifié, et il lève sans l'étape), `nonEmpty`, `estUuid` |
 | `src/api/modele-envoi.ts` | ce qu'un envoi de l'API sait d'un template : `modeleLuDe` (la construction de la lecture partagée `templateVarInfo` ET du catalogue `/v1/templates`), `raisonNonEnvoyable` (ce qu'aucun envoi ne peut faire partir) et `verdictModele`. Le catalogue n'annonce que ce que l'envoi accepte |
 | `src/server.ts` -> `modulesDeRoutes` | 🔴 le point de passage OBLIGÉ pour monter un module de routes. Chaque entrée déclare sa `ClasseDAcces` (six valeurs, pas deux), et la couverture du garde-fou d'authentification s'en DÉRIVE au lieu d'être recopiée, comme l'étape d'espace (posée par `entree` sur les seuls modules `tenant`). Monter une route ailleurs la sort du garde-fou et de l'étape : si elle lit l'espace par `espaceVerifie`, elle rend un 500 au lieu de servir, sinon aucune erreur ne le dit |
-| `src/mba/orchestration-publication.ts` -> `PublicationMba` | 🔴 le point de passage OBLIGÉ pour apercevoir et exécuter une publication chez Meta : résolution du numéro, instantané et recalcul du plan sous verrou, contexte typé commun aux gestes, prolongation et libération du verrou, classement des échecs. `src/http/mba-publication.ts` ne fait que traduire son `Issue` en HTTP |
+| `src/mba/orchestration-publication.ts` -> `PublicationMba` | 🔴 le point de passage OBLIGÉ pour apercevoir et exécuter une publication chez Meta : résolution du numéro, instantané et recalcul du plan sous verrou, contexte typé commun aux gestes, prolongation et libération du verrou, classement des échecs ; pour le oui d'un admin, le plan montré (`attendu`, rien de plus) et le bail du oui avant chaque geste (`avantChaqueGeste`). `src/http/mba-publication.ts` ne fait que traduire son `Issue` en HTTP |
 | `src/templates/gestion.ts` | 🔴 le cycle de vie d'un modèle WhatsApp, commun à la console, l'API et MCP : vérifications préalables, création, liste et reconstruction des liens suivis, modification, suppression, statuts, gardes des campagnes actives, compensations des liens. `src/http/templates.ts` n'est qu'un adaptateur |
 | `src/api/envoi-public.ts` -> `lancerEnvoiPublic` | 🔴 le cycle d'un envoi public, commun à `/v1`, MCP, Shopify et l'action de workflow HubSpot : schéma du corps, cible, destinataires et données, consentement et quotas, plafond de destinataires, idempotence et reprise d'un rapport existant, création du lot, enfilement à reprise bornée, rapport et erreurs publiques |
 | `src/account/connexion-numero.ts` -> `connecterNumero`, `demanderCodeNumero`, `activerNumero` | 🔴 le protocole de connexion d'un numéro : échange du code Meta, découverte du WABA et du numéro, preuve d'appartenance, rattachement à l'espace, abonnement aux webhooks, enregistrement, identifiants et PIN, crédit offert, demande de code (délai partagé entre copies, `cleDemandeCode`), vérification et activation. `src/http/embedded-signup.ts` traduit les issues |

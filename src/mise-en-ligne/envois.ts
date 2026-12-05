@@ -46,6 +46,9 @@ import type { PgWebhookStore } from '../webhook-entrant/store.pg';
 import { modifierModeleEmail, supprimerBoite, supprimerModeleEmail, templatePatch } from '../http/email';
 import { publierFormulaire, supprimerFormulaire, type FlowRouteDeps, type FlowsDep } from '../http/flows';
 import { supprimerWidget, type DepsGestionWidgets } from '../widgets/gestion';
+import { BAIL_PUBLICATION_MS, CAUSES_DE_PANNE, type PublicationMba } from '../mba/orchestration-publication';
+import { NOM_CONNECTEUR_RELAIS, outilsSansRetour, type Geste } from '../mba/publication';
+import type { OutilMbaVue } from '../../web/lib/partage/outils-mba';
 import { refusDeSuppression, supprimerScenarioDeLaConsole, type WorkflowRouteDeps } from '../http/workflows';
 import { canalDOuverture, type OutilQuiVise, type PgWorkflowStore } from '../workflow/store.pg';
 import { ecransLisibles, refusDeMetaFormulaire, type ConditionLisible, type EcranLisible } from '../flow/lecture';
@@ -278,6 +281,15 @@ export interface DepsEnvoisAuOui {
       revoquer(tenantId: string, id: string): Promise<CreationsDeLApplication | null>;
     };
   };
+  /**
+   * La publication de l'agent de Meta (lot 7 du CSM virtuel, livraison 7.5) : la MÊME façade que l'onglet Outils
+   * (`publicationMba`, son verrou compris), et les outils de l'onglet tels que la console les liste (`listerOutilsMba`), d'où
+   * viennent leur titre et leur risque.
+   */
+  agentMeta: {
+    publication: PublicationMba;
+    outils(tenantId: string): Promise<ReadonlyArray<Pick<OutilMbaVue, 'name' | 'title' | 'risque'>>>;
+  };
   /** Les envois à une personne (livraison 2) : le cycle de `POST /v1/sends`, ses MÊMES dépendances que l'API. */
   individuels: {
     /** La cible jugée sans rien écrire (`jugerCible`) : à la préparation et au clic. */
@@ -322,6 +334,12 @@ export interface ContexteExecution {
   /** ISO 8601. */
   accepteeLe: string;
   maintenant: number;
+  /**
+   * Repousse le bail de l'exécution au milieu d'une action longue (lot 7 du CSM, livraison 7.5 : la publication de l'agent
+   * de Meta, geste par geste, pour la durée de son verrou). `bailS` : la durée, celle d'une action par défaut
+   * (`BAIL_EXECUTION_S`). `false` : le bail est perdu, une autre exécution a pu reprendre ; l'action s'arrête.
+   */
+  prolonger(bailS?: number): Promise<boolean>;
 }
 
 /**
@@ -400,6 +418,11 @@ export type DemandeEnvoi =
    * bulle aurait un autre code, à reposer.
    */
   | { type: 'suppression_widget'; widget: string }
+  /**
+   * Envoyer chez Meta les outils de l'agent de Meta (lot 7 du CSM virtuel, livraison 7.5), comme « Envoyer à Meta » de
+   * l'onglet Outils : ce qui part est le plan que la page a montré, jamais davantage.
+   */
+  | { type: 'publication_mba' }
   | DemandeIndividuelle;
 
 /** Ce qui est gardé, montré, et ce qui partira tel quel. */
@@ -584,6 +607,13 @@ export type EnvoiGarde =
   }
   /** Une bulle supprimée (B10, livraison 7e-2) : son nom, son code public (celui de la balise posée) et son allumage. */
   | { type: 'suppression_widget'; nom: string; widget: string; widgetNom: string; code: string; actif: boolean }
+  /**
+   * La publication de l'agent de Meta (lot 7 du CSM virtuel, livraison 7.5) : le plan montré (les gestes de l'aperçu, dans
+   * l'ordre d'exécution), le numéro, et le titre et le nom des outils écrits chez Meta qui agissent sans retour quand l'agent les
+   * appelle (`irreversible` : ils envoient au client, ou effacent chez un tiers). Tout entre dans l'empreinte : un plan changé
+   * depuis la page fait refuser le clic, et l'exécution ne fait rien qui n'y était pas (`attendu`).
+   */
+  | { type: 'publication_mba'; nom: string; phoneNumberId: string; gestes: Geste[]; sansRetour: Array<{ titre: string; nom: string }> }
   | EnvoiIndividuelGarde;
 
 /** Les quantités de l'offre qu'un pas change (B10, livraison 6a), chacune par la fonction de son écran. */
@@ -619,6 +649,7 @@ const TYPES_D_ENVOI: ReadonlySet<string> = new Set([
   'publication_formulaire', 'retrait_formulaire',
   'configuration_automation', 'suppression_scenario',
   'suppression_widget',
+  'publication_mba',
 ]);
 export const estDemandeEnvoi = (d: { type: string }): d is DemandeEnvoi => TYPES_D_ENVOI.has(d.type);
 export const estEnvoiGarde = (g: { type: string }): g is EnvoiGarde => TYPES_D_ENVOI.has(g.type);
@@ -689,6 +720,12 @@ export async function releverEnvoi(
   }
   // Les bulles (B10, livraison 7e-2) : ouvertes à toutes les offres, comme l'écran Widgets et ses outils (`fonctionDe`).
   if (d.type === 'suppression_widget') return releverSuppressionWidget(deps, tenant, d.widget);
+  if (d.type === 'publication_mba') {
+    // L'agent de Meta est une fonction du Business et de l'Entreprise, comme son onglet Outils : relue au clic aussi
+    // (`fonctionDe`).
+    if (!fonctions.has('agent_meta')) return refusFonction('agent_meta');
+    return releverPublicationMba(deps, tenant);
+  }
   if (d.type === 'campagne') {
     // Les campagnes sont une fonction de la console (Pro et au-delà), comme le bouton « Lancer » : relue au clic aussi.
     if (!fonctions.has('console')) return refusFonction('console');
@@ -2427,6 +2464,7 @@ export function libelleEnvoi(g: EnvoiGarde): string {
   // Le bouton nomme le geste, le récapitulatif le scénario (un nom dépasserait la borne du libellé, 80, 0316).
   if (g.type === 'suppression_scenario') return 'Supprimer le scénario';
   if (g.type === 'suppression_widget') return 'Supprimer la bulle';
+  if (g.type === 'publication_mba') return 'Envoyer les outils chez Meta';
   const n = pluriel(g.etat.recipientCount, 'contact');
   // Une campagne de scénario (B10, livraison 9c) : le clic démarre le scénario pour chacun, comme le bouton d'un scénario
   // envoyé à une personne. Aux heures ouvrées, « pendant les heures d’ouverture », sans « de l’espace » : 70 caractères au
@@ -2695,6 +2733,7 @@ export function recapitulatifEnvoi(g: EnvoiGarde): string[] {
   }
   if (g.type === 'configuration_automation') return recapitulatifAutomation(g);
   if (g.type === 'suppression_scenario') return recapitulatifSuppressionScenario(g);
+  if (g.type === 'publication_mba') return recapitulatifPublicationMba(g);
   if (g.type === 'suppression_widget') {
     return [
       `La bulle ${nomSur(g.widgetNom)} est supprimée dès votre clic : là où sa balise est posée, le script ne montre plus rien${g.actif ? '' : ' (elle était déjà éteinte)'}.`,
@@ -2963,6 +3002,80 @@ function reponsesDe(e: EtatConfirme): string {
   return 'Quand un contact répond, le répondeur de l’espace (Accueil) prend la main, comme pour toute conversation.';
 }
 
+// ---------- La publication de l'agent de Meta (lot 7 du CSM virtuel, livraison 7.5) ----------
+
+const RIEN_A_PUBLIER = 'rien à envoyer chez Meta : les outils de l’agent de Meta y sont déjà tels qu’ils sont ici';
+
+/**
+ * La publication relevée : l'aperçu de l'onglet Outils (`publicationMba.apercevoir`), refusé vide, et les outils écrits chez
+ * Meta qui agissent sans retour. Meta qui ne répond pas est une panne, pas un refus (`src/lib/issue.ts`) : le clic échoue,
+ * le oui reste à cliquer.
+ */
+async function releverPublicationMba(deps: DepsEnvoisAuOui, tenant: string): Promise<Issue<EnvoiGarde>> {
+  const apercu = await deps.agentMeta.publication.apercevoir(tenant);
+  if (!apercu.ok) return apercu;
+  const { gestes, phoneNumberId } = apercu.valeur;
+  if (phoneNumberId === null) return refus(409, 'aucun numéro WhatsApp connecté : il n’y a pas d’agent de Meta où publier');
+  if (gestes.length === 0) return refus(409, RIEN_A_PUBLIER);
+  const sansRetour = outilsSansRetour(gestes, await deps.agentMeta.outils(tenant));
+  return { ok: true, valeur: { type: 'publication_mba', nom: 'l’agent de Meta', phoneNumberId, gestes, sansRetour } };
+}
+
+/** Un geste de la publication, dit en mots : ce que Meta aura après le clic. */
+function ligneDeGestePublication(g: Geste): string {
+  switch (g.type) {
+    case 'connecteur_creer': return `Le connecteur ${nomSur(g.nom)} est créé chez Meta : l’agent de Meta y appelle Messaging Me, qui fait chaque appel avec la fiche du contact.`;
+    case 'connecteur_modifier': return `Le connecteur ${nomSur(g.nom)} est mis à jour chez Meta (son adresse, ou sa clé).`;
+    case 'connecteur_supprimer': return g.oublierCle
+      ? `Le connecteur ${nomSur(g.nom)} est supprimé chez Meta, et sa clé révoquée : plus aucun outil n’y est exposé.`
+      : `Le connecteur ${nomSur(g.nom)} est supprimé chez Meta, avec ses outils.`;
+    case 'outil_creer': return `L’outil ${nomSur(g.nom)} est créé chez Meta.`;
+    case 'outil_modifier': return `L’outil ${nomSur(g.nom)} est mis à jour chez Meta.`;
+    case 'outil_supprimer': return `L’outil ${nomSur(g.nom)} est retiré chez Meta.`;
+  }
+}
+
+function recapitulatifPublicationMba(g: Extract<EnvoiGarde, { type: 'publication_mba' }>): string[] {
+  const autres = g.gestes.filter((x) => x.type === 'connecteur_supprimer' && x.nom !== NOM_CONNECTEUR_RELAIS).map((x) => x.nom);
+  const cle = g.gestes.some((x) => x.type === 'connecteur_creer' || x.type === 'connecteur_modifier');
+  return [
+    'Les outils de l’agent de Meta partent chez Meta dès votre clic, tels qu’ils sont dans l’onglet Outils de la console :',
+    ...g.gestes.map(ligneDeGestePublication),
+    ...(cle
+      ? [`Une clé d’API « Agent de Meta » est posée sur le connecteur ${nomSur(NOM_CONNECTEUR_RELAIS)} : l’agent de Meta s’en sert pour appeler ces outils au nom de n’importe quel contact qui lui écrit.`]
+      : []),
+    ...(autres.length === 1
+      ? [`Le connecteur ${nomSur(autres[0]!)} n’a pas été créé par Messaging Me (un ancien branchement, ou un ajout à la main chez Meta) : ce qu’il portait (une adresse, un secret) disparaît avec lui.`]
+      : autres.length > 1
+        ? [`Les connecteurs ${autres.map(nomSur).join(', ')} n’ont pas été créés par Messaging Me (un ancien branchement, ou des ajouts à la main chez Meta) : ce qu’ils portaient (une adresse, un secret) disparaît avec eux.`]
+        : []),
+    ...(g.sansRetour.length > 0
+      ? [`${g.sansRetour.map((o) => `${nomSur(o.titre)} (${o.nom})`).join(', ')} ${g.sansRetour.length > 1 ? 'agissent sans retour dès que l’agent de Meta les appelle' : 'agit sans retour dès que l’agent de Meta l’appelle'}, dans les vraies conversations : ce qu’il fait (un message au client, un effacement chez un tiers) ne se rattrape pas.`]
+      : []),
+    'La publication ne se rattrape pas d’un clic : ce qui est supprimé chez Meta n’y revient pas.',
+  ];
+}
+
+/**
+ * Publier par la façade de l'onglet Outils, sous son verrou, le plan montré et rien de plus (`attendu`), le bail du oui
+ * gardé geste par geste, pour la durée du verrou : une reprise ne démarre pas pendant un geste lent. Un plan devenu vide
+ * est une reprise : tout était déjà parti. 🔴 Une PANNE (verrou tenu par une autre publication ou perdu, bail perdu, Meta
+ * injoignable) LÈVE : le oui reste accepté, et la page propose de reprendre ; seul un refus (un plan qui n'est plus celui
+ * montré, un refus de Meta qui ne se réessaie pas) clôt le oui en échec.
+ */
+async function executerPublicationMba(
+  deps: DepsEnvoisAuOui, tenant: string, g: Extract<EnvoiGarde, { type: 'publication_mba' }>, auteur: { auth: { userId: string } }, ctx: ContexteExecution,
+): Promise<ResultatAction> {
+  const r = await deps.agentMeta.publication.publier(tenant, auteur.auth.userId, {
+    attendu: g.gestes,
+    avantChaqueGeste: () => ctx.prolonger(BAIL_PUBLICATION_MS / 1000),
+  });
+  if (r.ok) return r.valeur.faits.length === 0 ? { ok: true, etat: 'mba_deja_publie' } : { ok: true, etat: 'mba_publie', gestes: r.valeur.faits.length };
+  const cause = typeof r.details?.cause === 'string' ? r.details.cause : null;
+  if (cause !== null && CAUSES_DE_PANNE.has(cause)) throw new Error(`publication de l’agent de Meta interrompue (${cause}) : ${r.erreur}`);
+  return { ok: false, code: cause ?? `refus_${r.statut}`, message: r.erreur };
+}
+
 /**
  * Exécute un envoi accepté. 🔴 Rejouable sans double effet, pour la reprise d'une exécution coupée : une campagne qui
  * n'est plus en brouillon ni en pause est déjà partie (par l'exécution interrompue, ou depuis la console) et n'est pas
@@ -3009,6 +3122,8 @@ export async function executerEnvoi(
   if (g.type === 'suppression_scenario') return executerSuppressionScenario(deps, tenant, g);
   // Les bulles (B10, livraison 7e-2), par la suppression de l'écran Widgets.
   if (g.type === 'suppression_widget') return executerSuppressionWidget(deps, tenant, g);
+  // L'agent de Meta (lot 7 du CSM virtuel, livraison 7.5), par la publication de l'onglet Outils, au nom de l'admin qui clique.
+  if (g.type === 'publication_mba') return executerPublicationMba(deps, tenant, g, auteur, ctx);
   if (g.type === 'campagne') {
     const destinataires = g.etat.recipientCount;
     const etat = await deps.campagnes.repo.etatPourConfirmation(tenant, g.campagne);

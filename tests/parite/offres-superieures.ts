@@ -25,14 +25,11 @@ export type RouteOffreSuperieure =
 const lot7 = (quoi: string): RouteOffreSuperieure => ({ quoi });
 const outil = (...outils: string[]): RouteOffreSuperieure => ({ outils });
 const exclue = (raison: string): RouteOffreSuperieure => ({ exclue: raison });
-// L'agent de Meta et le RCS emportent au lot 7 leurs blocs de scénario, que la recette ne dit pas (B10, livraison 8e) ;
-// les autres blocs qu'elle ne dit pas sont laissés à l'éditeur (`RESTE_A_L_EDITEUR`, `tests/parite/adresses.ts`).
+// Le RCS emporte au lot 7 son bloc de scénario, que la recette ne dit pas (B10, livraison 8e) ; celui de l'agent de Meta
+// (« Envoyer au MBA ») y est entré avec la livraison 7.5 ; les autres blocs qu'elle ne dit pas sont laissés à l'éditeur
+// (`RESTE_A_L_EDITEUR`, `tests/parite/adresses.ts`).
 // L'assistant de configuration de l'agent de Meta : chacune de ses opérations a son outil (livraisons 7.1 à 7.3).
 const MBA_ASSISTANT = exclue('l’assistant de configuration de l’agent de Meta : Claude en tient lieu, chacune de ses opérations ayant son outil, comme pour l’assistant de l’agent IA au lot 1');
-// Les routes de l'agent de Meta sont servies (livraisons 7.1 à 7.4), sauf sa publication (livraison 7.5). Son bloc de
-// scénario « Envoyer au MBA », que la recette ne dit pas, n'a aucune route : il voyage avec elle, et `RESTE_A_L_EDITEUR`
-// le renvoie ici.
-const MBA_PUBLICATION = lot7('la publication de l’agent de Meta ; et l’envoi au MBA d’un scénario (son bloc « Envoyer au MBA »), que la recette ne dit pas');
 const PUBS = lot7('les publicités Click-to-WhatsApp : connexion du compte publicitaire, brouillons, vidéos, audiences, publication et cycle de vie');
 const AUDIENCES_SEGMENT = lot7('les audiences publicitaires construites depuis un segment de contacts : la création chez Meta et le suivi de leur poussée');
 const CHANNELS_ME = lot7('Channels Me : connexion, liens, publications et demande d’activation');
@@ -86,9 +83,9 @@ export const OFFRES_SUPERIEURES: Readonly<Record<string, RouteOffreSuperieure>> 
   'GET /stats/conversations/nuage': STATS,
   'GET /stats/conversations/list': STATS,
 
-  // la publication de l’agent de Meta
-  'GET /mba-publication': MBA_PUBLICATION,
-  'POST /mba-publication': MBA_PUBLICATION,
+  // la publication de l’agent de Meta (livraison 7.5) : l'aperçu, et l'envoi au oui d'un admin
+  'GET /mba-publication': outil('get_meta_agent_publication'),
+  'POST /mba-publication': outil('publish_meta_agent_tools'),
 
   // les outils de l’agent de Meta (blocs, serveurs MCP, activation)
   'GET /mba-outils': outil('list_meta_agent_tools'),

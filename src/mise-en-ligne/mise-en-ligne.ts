@@ -70,7 +70,7 @@ export type ActionGardee =
   | EnvoiGarde;
 
 export interface DepsMisesEnLigne {
-  store: Pick<PgMisesEnLigne, 'inserer' | 'lire' | 'accepter' | 'reclamer' | 'noterResultat' | 'terminer' | 'relacher' | 'trouverProposee'>;
+  store: Pick<PgMisesEnLigne, 'inserer' | 'lire' | 'accepter' | 'reclamer' | 'noterResultat' | 'prolonger' | 'terminer' | 'relacher' | 'trouverProposee'>;
   /** Les scénarios de l'espace, système exclu (`PgWorkflowStore`, passé entier : ses méthodes lisent `this`). */
   scenarios: ScenariosAPublier & { getById(id: string, tenantId: string): Promise<WorkflowRow | null> };
   /** Les versions publiées (`PgVersionsScenario`, passé entier : ses méthodes lisent `this`). */
@@ -230,6 +230,7 @@ const demandeDe = (g: ActionGardee): DemandeAction => {
     // Le compte des contacts en cours que la page a montré : le clic le relit (relecture de la 7g-6, une baisse passe).
     case 'suppression_scenario': return { type: 'suppression_scenario', scenario: g.scenario, enCoursMontre: g.enCours };
     case 'suppression_widget': return { type: 'suppression_widget', widget: g.widget };
+    case 'publication_mba': return { type: 'publication_mba' };
   }
 };
 
@@ -348,6 +349,7 @@ async function recapitulatifDe(deps: DepsMisesEnLigne, tenant: string, gardees: 
       case 'configuration_automation':
       case 'suppression_scenario':
       case 'suppression_widget':
+      case 'publication_mba':
         lignes.push(...recapitulatifEnvoi(g));
         break;
     }
@@ -501,7 +503,11 @@ async function executer(deps: DepsMisesEnLigne, tenant: string, id: string): Pro
     const fonction = fonctionDe(prise.actions[i]!);
     try {
       // La clé d'un envoi à une personne : la même à chaque reprise de CETTE action, jamais celle d'une autre.
-      const ctx: ContexteExecution = { miseEnLigne: id, cle: `oui:${id}:${i + 1}`, accepteeLe: prise.accepteeLe, maintenant: deps.maintenant() };
+      const ctx: ContexteExecution = {
+        miseEnLigne: id, cle: `oui:${id}:${i + 1}`, accepteeLe: prise.accepteeLe, maintenant: deps.maintenant(),
+        // Une action longue (la publication de l'agent de Meta, livraison 7.5) garde le bail geste par geste.
+        prolonger: (bailS = BAIL_EXECUTION_S) => deps.store.prolonger(tenant, id, jeton, bailS),
+      };
       r = fonction !== null && !fonctions.has(fonction)
         ? { ok: false, code: 'plan_feature_unavailable', message: corpsRefusFonction(fonction).error }
         : await executerAction(deps, tenant, prise.actions[i]!, auteur, ctx);
@@ -581,6 +587,9 @@ function fonctionDe(a: ActionGardee): Fonction | null {
       return 'scenarios';
     case 'effacement_messages':
       return 'inbox';
+    // L'agent de Meta (lot 7 du CSM virtuel, livraison 7.5) : la fonction de son onglet Outils, Business et Entreprise.
+    case 'publication_mba':
+      return 'agent_meta';
     case 'publier':
     case 'restaurer':
     case 'repondeur':

@@ -437,6 +437,9 @@ export const CATALOGUE_MCP = {
   delete_meta_agent_tool: { scope: 'mcp:write', exigePersonne: true },
   reactivate_meta_agent_tool: { scope: 'mcp:write', exigePersonne: true },
   set_meta_agent_hand_off_mode: { scope: 'mcp:write', exigePersonne: true },
+  // L'agent de Meta, livraison 7.5 du lot 7 : l'aperçu de son envoi chez Meta, et l'envoi au oui d'un admin.
+  get_meta_agent_publication: { scope: 'mcp:read' },
+  publish_meta_agent_tools: { scope: 'mcp:write', exigePersonne: true },
 } as const satisfies Record<string, { scope: ScopeMcp; exigePersonne?: true }>;
 
 export type NomOutilMcp = keyof typeof CATALOGUE_MCP;

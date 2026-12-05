@@ -310,7 +310,11 @@ export function apercuPublicationMba(tenantId: string): Promise<{ gestes: GesteP
   return request<{ gestes: GestePublication[]; phoneNumberId: string | null }>(`/tenants/${tenantId}/mba-publication`);
 }
 
-/** Exécute le plan. Le serveur le RECALCULE : on ne lui renvoie pas celui qu'on a affiché. */
-export function publierChezMeta(tenantId: string): Promise<{ faits: GestePublication[] }> {
-  return request<{ faits: GestePublication[] }>(`/tenants/${tenantId}/mba-publication`, { method: 'POST' });
+/**
+ * Exécute le plan. Le serveur le RECALCULE sous son verrou, et ne fait rien de plus que `attendu`, le plan que l'écran a
+ * montré et fait confirmer (lot 7 du CSM, livraison 7.5) : un outil arrivé entre-temps (préparé par Claude) fait refuser
+ * l'envoi au lieu de partir sans avoir été nommé. Les gestes repartent tels que l'aperçu les a rendus, champs compris.
+ */
+export function publierChezMeta(tenantId: string, attendu: readonly GestePublication[]): Promise<{ faits: GestePublication[] }> {
+  return request<{ faits: GestePublication[] }>(`/tenants/${tenantId}/mba-publication`, { method: 'POST', body: JSON.stringify({ attendu }) });
 }

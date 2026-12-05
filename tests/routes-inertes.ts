@@ -760,6 +760,11 @@ export const envoisAuOuiInertes: DepsEnvoisAuOui = {
       modifier: neDevraitPasEtreAppelee('envois.widgets.modifier'), supprimer: neDevraitPasEtreAppelee('envois.widgets.supprimer'),
     },
   },
+  // La publication de l'agent de Meta (lot 7 du CSM, livraison 7.5).
+  agentMeta: {
+    publication: { apercevoir: neDevraitPasEtreAppelee('envois.agentMeta.apercevoir'), publier: neDevraitPasEtreAppelee('envois.agentMeta.publier') },
+    outils: neDevraitPasEtreAppelee('envois.agentMeta.outils'),
+  },
 };
 
 /**
@@ -771,6 +776,7 @@ export const mcpMisesEnLigneInertes: Pick<DepsMcp, 'misesEnLigne'> = {
     store: {
       inserer: neDevraitPasEtreAppelee('misesEnLigne.inserer'), lire: async () => null, accepter: neDevraitPasEtreAppelee('misesEnLigne.accepter'),
       reclamer: neDevraitPasEtreAppelee('misesEnLigne.reclamer'), noterResultat: neDevraitPasEtreAppelee('misesEnLigne.noterResultat'),
+      prolonger: neDevraitPasEtreAppelee('misesEnLigne.prolonger'),
       terminer: neDevraitPasEtreAppelee('misesEnLigne.terminer'), relacher: neDevraitPasEtreAppelee('misesEnLigne.relacher'),
       trouverProposee: neDevraitPasEtreAppelee('misesEnLigne.trouverProposee'),
     },
@@ -1506,8 +1512,9 @@ export const mcpGoogleSheetsInerte: Pick<DepsMcp, 'googleSheets'> = {
  * L'agent de Meta côté outils (lot 7 du CSM, livraisons 7.1 et 7.4) : le câblage de son écran et de son onglet Outils,
  * inertes. Ses outils ont leur fichier, `tests/mcp-outils-agent-meta.test.ts`, qui monte un faux client de Meta.
  */
-export const mcpAgentMetaInerte: Pick<DepsMcp, 'agentMeta' | 'mbaOutils' | 'reglerMbaHandoff'> = {
+export const mcpAgentMetaInerte: Pick<DepsMcp, 'agentMeta' | 'mbaOutils' | 'reglerMbaHandoff' | 'mbaPublication'> = {
   reglerMbaHandoff: neDevraitPasEtreAppelee('reglerMbaHandoff'),
+  mbaPublication: { apercevoir: neDevraitPasEtreAppelee('mbaPublication.apercevoir'), publier: neDevraitPasEtreAppelee('mbaPublication.publier') },
   mbaOutils: {
     repo: { getTenantPhoneNumberId: async () => null },
     lister: neDevraitPasEtreAppelee('mbaOutils.lister'),

@@ -199,6 +199,19 @@ export class PgMisesEnLigne {
     return (r.rowCount ?? 0) > 0;
   }
 
+  /**
+   * Repousse le bail au milieu d'une action longue, sans rien noter (lot 7 du CSM, livraison 7.5 : une publication chez
+   * Meta enchaîne ses gestes plus longtemps que le bail). `false` : on ne tient plus le bail, il faut s'arrêter.
+   */
+  async prolonger(tenantId: string, id: string, jeton: string, bailS: number): Promise<boolean> {
+    const r = await this.pool.query(
+      `update mises_en_ligne set execution_bail = now() + make_interval(secs => $4)
+        where id = $1 and tenant_id = $2 and etat = 'acceptee' and execution_jeton = $3`,
+      [id, tenantId, jeton, Math.max(1, Math.ceil(bailS))],
+    );
+    return (r.rowCount ?? 0) > 0;
+  }
+
   /** Rend le bail sans rien conclure (une panne) : la mise en ligne reste acceptée, et se reprend tout de suite. */
   async relacher(tenantId: string, id: string, jeton: string): Promise<void> {
     await this.pool.query(

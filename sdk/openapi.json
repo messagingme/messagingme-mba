@@ -6145,7 +6145,7 @@
                                     "type": "string"
                                   },
                                   "additionalProperties": {},
-                                  "description": "Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition."
+                                  "description": "Another step, of the same shape as entree: exactly one of template, message, agent, humain, vers_mba, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition."
                                 }
                               },
                               "required": [
@@ -6189,7 +6189,7 @@
                                     "type": "string"
                                   },
                                   "additionalProperties": {},
-                                  "description": "Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition."
+                                  "description": "Another step, of the same shape as entree: exactly one of template, message, agent, humain, vers_mba, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition."
                                 }
                               },
                               "required": [
@@ -6255,7 +6255,7 @@
                                     "type": "string"
                                   },
                                   "additionalProperties": {},
-                                  "description": "Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition."
+                                  "description": "Another step, of the same shape as entree: exactly one of template, message, agent, humain, vers_mba, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition."
                                 }
                               },
                               "required": [
@@ -6323,7 +6323,7 @@
                                     "type": "string"
                                   },
                                   "additionalProperties": {},
-                                  "description": "Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition."
+                                  "description": "Another step, of the same shape as entree: exactly one of template, message, agent, humain, vers_mba, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition."
                                 }
                               },
                               "required": [
@@ -6410,6 +6410,21 @@
                       {
                         "type": "object",
                         "properties": {
+                          "vers_mba": {
+                            "type": "object",
+                            "properties": {},
+                            "additionalProperties": false,
+                            "description": "Hands the conversation to Meta's agent (the \"Send to MBA\" block, nothing to set): it ends the scenario, and the agent answers the contact's last message at once, whoever answers the workspace. Switched off (get_meta_agent), the conversation goes to the team instead."
+                          }
+                        },
+                        "required": [
+                          "vers_mba"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
                           "question": {
                             "type": "object",
                             "properties": {
@@ -6487,7 +6502,7 @@
                                     "type": "string"
                                   },
                                   "additionalProperties": {},
-                                  "description": "Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition."
+                                  "description": "Another step, of the same shape as entree: exactly one of template, message, agent, humain, vers_mba, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition."
                                 }
                               },
                               "required": [
@@ -8090,7 +8105,7 @@
                                     "type": "string"
                                   },
                                   "additionalProperties": {},
-                                  "description": "Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition."
+                                  "description": "Another step, of the same shape as entree: exactly one of template, message, agent, humain, vers_mba, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition."
                                 }
                               },
                               "required": [
@@ -8134,7 +8149,7 @@
                                     "type": "string"
                                   },
                                   "additionalProperties": {},
-                                  "description": "Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition."
+                                  "description": "Another step, of the same shape as entree: exactly one of template, message, agent, humain, vers_mba, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition."
                                 }
                               },
                               "required": [
@@ -8200,7 +8215,7 @@
                                     "type": "string"
                                   },
                                   "additionalProperties": {},
-                                  "description": "Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition."
+                                  "description": "Another step, of the same shape as entree: exactly one of template, message, agent, humain, vers_mba, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition."
                                 }
                               },
                               "required": [
@@ -8268,7 +8283,7 @@
                                     "type": "string"
                                   },
                                   "additionalProperties": {},
-                                  "description": "Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition."
+                                  "description": "Another step, of the same shape as entree: exactly one of template, message, agent, humain, vers_mba, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition."
                                 }
                               },
                               "required": [
@@ -8355,6 +8370,21 @@
                       {
                         "type": "object",
                         "properties": {
+                          "vers_mba": {
+                            "type": "object",
+                            "properties": {},
+                            "additionalProperties": false,
+                            "description": "Hands the conversation to Meta's agent (the \"Send to MBA\" block, nothing to set): it ends the scenario, and the agent answers the contact's last message at once, whoever answers the workspace. Switched off (get_meta_agent), the conversation goes to the team instead."
+                          }
+                        },
+                        "required": [
+                          "vers_mba"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
                           "question": {
                             "type": "object",
                             "properties": {
@@ -8432,7 +8462,7 @@
                                     "type": "string"
                                   },
                                   "additionalProperties": {},
-                                  "description": "Another step, of the same shape as entree: exactly one of template, message, agent, humain, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition."
+                                  "description": "Another step, of the same shape as entree: exactly one of template, message, agent, humain, vers_mba, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition."
                                 }
                               },
                               "required": [

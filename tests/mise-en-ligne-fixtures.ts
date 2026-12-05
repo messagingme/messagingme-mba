@@ -130,6 +130,14 @@ export class FauxMisesEnLigne {
     return true;
   }
 
+  /** La règle de `PgMisesEnLigne.prolonger` : repousse le bail du porteur du jeton, sans rien noter. */
+  async prolonger(tenant: string, id: string, jeton: string, bailS: number): Promise<boolean> {
+    const l = this.a(tenant, id);
+    if (!l || l.etat !== 'acceptee' || l.jeton !== jeton) return false;
+    l.bail = this.horloge.now + bailS * 1000;
+    return true;
+  }
+
   async relacher(tenant: string, id: string, jeton: string): Promise<void> {
     const l = this.a(tenant, id);
     if (l && l.etat === 'acceptee' && l.jeton === jeton) Object.assign(l, { jeton: null, bail: null });
