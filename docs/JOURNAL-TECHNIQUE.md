@@ -5,6 +5,33 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-05 : CSM virtuel, lot 7, livraison 7.5 : l'envoi des outils de l'agent de Meta au oui, et « Envoyer au MBA » dans la recette
+
+La dernière livraison de l'agent de Meta (`330d02690`, plan `docs/superpowers/plans/2026-12-04-csm-lot7-agent-meta.md`) :
+`get_meta_agent_publication` lit ce que l'envoi changerait chez Meta, `publish_meta_agent_tools` le prépare au oui d'un
+admin (nouvel envoi `publication_mba`, par la MÊME façade que l'onglet Outils, son verrou compris). La page nomme
+chaque geste, le connecteur qui n'est pas le nôtre, la clé posée et les outils `irreversible` ; le clic ne publie
+rien de plus que le plan montré (`attendu`, vérifié sous le verrou), un plan plus court passant pour qu'une reprise ne
+refasse pas ce qui a réussi. La console nomme désormais les outils en attente d'envoi que son geste ne concerne pas, et
+renvoie le plan confirmé. La recette apprend `{ "vers_mba": {} }`. Les 47 routes de l'agent de Meta sont servies ou
+exclues avec leur raison : la table des offres supérieures n'a plus de `quoi` pour lui.
+
+- La relecture indépendante n'a trouvé aucun rouge. Ses onze jaunes, tous sur ce que la livraison introduit, sont
+  corrigés dans le lot : une panne en route (publication déjà en cours, verrou ou bail perdu, Meta injoignable) clôturait
+  le oui en échec, elle le laisse reprenable (les refus de la façade portent leur cause, `CAUSES_DE_PANNE`) ; le bail du
+  oui (120 s) était plus court qu'un geste lent, il suit le verrou de la publication (dix minutes) ; la console publiait le
+  plan recalculé, un outil de Claude arrivé pendant sa confirmation serait parti sans être nommé ; la description de
+  `create_scenario` ne disait pas la forme `vers_mba` (un test exige désormais chaque forme) ; « À envoyer » d'un outil
+  qui ne part plus avait perdu la confirmation de son retrait ; les options de la façade sont requises.
+- Ce qui est gardé, dit tel quel : un outil de plus ou de moins, ou devenu irréversible, fait refuser le clic ; le texte
+  d'un outil ne figure pas sur la page et part tel qu'il est au clic.
+- Le contrat de l'API publique a changé (la recette) : `npm run sdk:contrat`, sans publier le SDK, comme pour les
+  livraisons d'avant de la recette (sa publication reste au backlog).
+- Tests vérifiés dans les deux sens : 32/32 mutations vues rouges, fichiers restaurés à l'empreinte près, dont la
+  requête de `prolonger` sur le banc PGlite et trois gardes de l'onglet Outils en e2e, sur un build de production.
+- Reste : le déploiement (qui charge aussi la fiche d'aide retouchée), le plugin, puis les essais réels 346, 347 et
+  348 sur la SANDBOX, qui attendent la reconnexion du serveur mba dans Claude Code.
+
 ## 2026-12-05 : CSM virtuel, lot 7, livraison 7.4 : les outils de l'agent de Meta depuis Claude, et quand il passe la main
 
 Neuf outils de plus (`8b411af73`, plan `docs/superpowers/plans/2026-12-04-csm-lot7-agent-meta.md`) sur l'onglet

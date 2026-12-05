@@ -30,8 +30,10 @@ annoncé avant le lot 2.
 
 Plan `docs/superpowers/plans/2026-12-04-csm-lot7-agent-meta.md`, ordre validé par Julien le 2026-12-04 : l'agent de
 Meta en cinq livraisons, puis les autres offres. Les 7.1 à 7.4 sont en production (la 7.4 par le run 47537530348,
-plugin 0.3.110) ; les essais réels 341 et 342 sont faits, les 346 (la 7.3) et 347 (la 7.4) attendent la reconnexion du
-serveur mba dans Claude Code. Suivante : la 7.5 (la publication au oui, le bloc « Envoyer au MBA » dans la recette).
+plugin 0.3.110). La 7.5 (l'envoi au oui, `vers_mba` dans la recette, `330d02690`) attend son déploiement, puis le
+plugin et l'essai réel 348. Les essais réels 341 et 342 sont faits ; 346, 347 et 348 attendent la
+reconnexion du serveur mba dans Claude Code. Ensuite, l'ordre dit à Julien : un lot court « parité du lot 1 » (les six
+écarts de la note du 2026-12-05), puis le pilote Calendly après sa relecture du lot 2.
 
 ## LE CSM VIRTUEL, LOT 0 : L'ONGLET ACTIVATION DE /OPS (EN PRODUCTION, UN ESSAI À FINIR)
 
