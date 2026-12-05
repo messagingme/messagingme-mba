@@ -3394,8 +3394,7 @@ scénario, comment importer des contacts.
   de produit rend le JSON illisible (400, que Klaviyo classe en « Skipped ») ; un profil sans téléphone est écarté sans
   erreur ; un 429 (plafond par minute) est réessayé par Klaviyo jusqu'à 17 fois sur 24 h. La page le dit.
 - La forme du corps vit dans `web/lib/klaviyo-flow.ts`, tenue par `tests/klaviyo-flow-corps.test.ts`. Les segments
-  Klaviyo en audiences sont la section suivante ; la remontée des événements WhatsApp dans Klaviyo (lot C) n'est pas
-  encore livrée.
+  Klaviyo en audiences sont la section suivante, et la remontée des événements WhatsApp dans Klaviyo celle d'après.
 
 ## Klaviyo : les segments deviennent des audiences (Tools > Intégrations > Klaviyo)
 

@@ -59,17 +59,6 @@ place d'un CRM qu'aucun de nos modes n'appelle). Reste : les remarques de Julien
 « Pourquoi un numéro britannique ? », est en ligne dans la FAQ de la vitrine depuis le 2026-12-04 (`fedd29491`) ;
 la compétence `faq` du plugin la recevra avec cette publication.
 
-## KLAVIYO : LES LOTS A, B ET C EN PRODUCTION, RESTENT LES ESSAIS RÉELS
-
-Décidés par Julien le 2026-12-04 (« A, puis B, puis C », Pro et au-delà ; spec
-`docs/superpowers/specs/2026-12-04-integration-klaviyo-design.md`, plans des lots B et C dans `docs/superpowers/plans/`).
-Les trois lots sont en production, et leur récit est au journal. A : un flow Klaviyo envoie un modèle WhatsApp. B : les
-segments Klaviyo deviennent des audiences (B2 le 2026-12-04 à 21 h 48 UTC, plugin 0.3.107). C : les signaux WhatsApp
-remontent en événements sur les profils Klaviyo déjà connus, sans jamais en créer (C1 et sa carte le 2026-12-05 à
-9 h 24 UTC, run 47462760013, sondé). Aucun espace n'a encore allumé la remontée. Restent les essais réels, qui demandent
-un compte Klaviyo (`docs/prive/ESSAIS-REELS.md`, 337 pour A, 343 pour B et C), et la mesure qui décidera de l'état de la
-fiche en propriétés du profil (`todo.md`).
-
 ## L'INTÉGRATION CALENDLY, POUR EDUSERVICES (EN PRODUCTION, RESTE L'ESSAI RÉEL)
 
 Plan `docs/superpowers/plans/2026-12-04-integration-calendly.md`, spec du même jour, décidée par Julien le 2026-12-04 (Pro
