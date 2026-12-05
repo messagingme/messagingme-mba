@@ -77,7 +77,7 @@ export const ECRANS = {
     return a === null ? LISTES.agents : `/agents?id=${a}${onglet === undefined ? '' : `&tab=${onglet}`}`;
   },
   /** L'onglet de l'agent de Meta que lit sa page (`ONGLETS` de `web/app/mba/parametres/page.tsx`). */
-  agentMeta: (onglet: 'business' | 'faq' | 'competences' | 'test' | 'messages_interactifs' | 'sites' | 'fichiers'): string => `${LISTES.agentMeta}?tab=${onglet}`,
+  agentMeta: (onglet: 'business' | 'faq' | 'competences' | 'test' | 'messages_interactifs' | 'sites' | 'fichiers' | 'apercu' | 'activation'): string => `${LISTES.agentMeta}?tab=${onglet}`,
   conversation: (conversationId: unknown): string => {
     const c = ident(conversationId);
     return c === null ? LISTES.inbox : `/inbox?c=${c}`;

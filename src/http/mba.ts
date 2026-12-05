@@ -1,7 +1,9 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Guard } from '../auth/middleware';
 import { AudienceNonConfirmee, FENETRES_BUDGET, MbaClient, UNITES_BUDGET, ecrireRollout, ecrireRolloutPuisDrapeau, modifierSettings } from '../mba/client';
-import type { AgentSettings, BudgetAgent, BusinessInfo, Faq, FenetreBudget, Skill, UniteBudget } from '../mba/client';
+import type {
+  AgentSettings, BudgetAgent, BusinessInfo, Faq, FenetreBudget, InsightConversations, InsightEvenement, InsightOutil, Skill, UniteBudget,
+} from '../mba/client';
 import { ID_MESSAGE_RE, validerCreation, validerModification } from '../mba/messages-interactifs';
 import { extraireDepuisCsvHorsBoucle, extraireDepuisHtmlHorsBoucle, extraireDepuisJson, normaliser, planifierImport } from '../mba/faq-import';
 import type { FaqRow } from '../mba/faq-import';
@@ -130,7 +132,7 @@ export function trenteDerniersJours(maintenant: Date): { debut: string; fin: str
 const DELAI_INSIGHTS_MS = 8_000;
 
 /** Le premier plafond, dans nos mots ; `autres` dit combien d'autres Meta porte (posés ailleurs que chez nous). */
-function versPlafonds(budgets: readonly BudgetAgent[], entreprise: string | null): {
+export function versPlafonds(budgets: readonly BudgetAgent[], entreprise: string | null): {
   plafond: { unite: UniteBudget; fenetre: FenetreBudget; max: number } | null; autres: number; entreprise: string | null;
 } {
   const b = budgets[0];
@@ -145,7 +147,7 @@ function versPlafonds(budgets: readonly BudgetAgent[], entreprise: string | null
  * Meta refuse le plafond à un Business Manager qui ne l'a pas (403 documenté : « The agent budget API is not enabled for
  * this business integration ») : un message en français plutôt que l'anglais de Meta en 422 (relecture du 2026-10-02).
  */
-function refusPlafond(err: unknown): string | null {
+export function refusPlafond(err: unknown): string | null {
   return err instanceof MetaApiError && err.httpStatus === 403
     ? 'Meta n’ouvre pas encore le plafond de l’agent à ce Business Manager (refus 403). Le plafond se règle alors dans WhatsApp Manager.'
     : null;
@@ -499,6 +501,108 @@ export async function essayerMba(
   return rep;
 }
 
+/** Ce que dit la console quand Meta ne nomme pas le Business Manager propriétaire du compte WhatsApp. */
+export const SANS_ENTREPRISE = 'Le plafond de l’agent se règle sur le Business Manager qui possède votre compte WhatsApp, et Meta ne nous l’a pas indiqué. Reliez d’abord un numéro WhatsApp.';
+
+/**
+ * Le Business Manager propriétaire du compte WhatsApp de l'espace : c'est LUI qui porte les plafonds de l'agent, et lui que
+ * Meta facture (route `mba-budget` et outils du plafond). Relu chez Meta à chaque fois ; `null` sans compte relié ou si
+ * Meta ne le dit pas.
+ */
+export async function entrepriseDeLEspace(
+  deps: Pick<MbaRouteDeps, 'repo' | 'meta'>,
+  tenant: string,
+): Promise<{ id: string; nom: string | null } | null> {
+  const waba = await deps.repo.getTenantWabaId(tenant);
+  if (!waba) return null;
+  const info = await (await deps.meta.phoneClientForTenant(tenant)).getWabaHealth(waba);
+  return info.ownerBusinessId ? { id: info.ownerBusinessId, nom: info.ownerBusinessName ?? null } : null;
+}
+
+/**
+ * Le tableau de l'agent (Performance lab), sur les 30 derniers jours (route `mba-insights` et `get_meta_agent_stats`) :
+ * ce que Meta en dit (conversations, outils, événements) et notre compte de ses messages, avec le prix public pour une
+ * ESTIMATION de coût. Chaque lecture est indépendante : une panne devient `null`, jamais zéro, et n'éteint pas les
+ * autres. `null` : aucun numéro, rien à montrer.
+ */
+export async function lireTableauMba(deps: Pick<MbaRouteDeps, 'repo' | 'meta' | 'stats'>, tenant: string): Promise<{
+  debut: string; fin: string; conversations: InsightConversations | null; outils: InsightOutil[] | null;
+  evenements: InsightEvenement[] | null; messages: number | null; prixParMessageUsd: typeof PRIX_MESSAGE_AGENT_USD;
+} | null> {
+  const pn = await deps.repo.getTenantPhoneNumberId(tenant);
+  if (!pn) return null;
+  const client = await deps.meta.mbaClientForTenant(tenant);
+  const { debut, fin, depuis } = trenteDerniersJours(new Date());
+  const [conversations, outils, evenements, messages] = await Promise.all([
+    client.insightsConversations(pn, debut, fin, AbortSignal.timeout(DELAI_INSIGHTS_MS)).catch(() => null),
+    client.insightsOutils(pn, debut, fin, AbortSignal.timeout(DELAI_INSIGHTS_MS)).catch(() => null),
+    client.insightsEvenements(pn, debut, fin, AbortSignal.timeout(DELAI_INSIGHTS_MS)).catch(() => null),
+    deps.stats.messagesEcritsParMba(tenant, depuis).catch(() => null),
+  ]);
+  return { debut, fin, conversations, outils, evenements, messages, prixParMessageUsd: PRIX_MESSAGE_AGENT_USD };
+}
+
+/** Ce qu'une écriture des réglages demande, lu et contrôlé par l'appelant (la route, ou `update_meta_agent_settings`). */
+export interface DemandeReglagesMba {
+  neverSay?: string[];
+  followupEnabled?: boolean;
+  handoffEnabled?: boolean;
+  handoffMessage?: string;
+  handoffMessageSelection?: 'DEFAULT' | 'AGENT' | 'CUSTOM';
+}
+
+/**
+ * Les réglages de l'agent (route `settings` et `update_meta_agent_settings`) : seules les clés reconnues changent, le
+ * reste de l'objet est repassé tel quel par `modifierSettings` (le PUT de Meta est un remplacement complet). Le passage
+ * de main : ses trois champs vont dans le même sous-objet, que `modifierSettings` fusionne avec l'existant.
+ */
+export async function appliquerReglagesMba(
+  deps: Pick<MbaRouteDeps, 'reglages'>,
+  ctx: { tenant: string; pn: string; client: MbaClient },
+  d: DemandeReglagesMba,
+): Promise<{ error: string } | { settings: AgentSettings | null }> {
+  const patch: Record<string, unknown> = {};
+  if (d.neverSay !== undefined) patch.never_say_phrases = d.neverSay;
+  if (d.followupEnabled !== undefined) patch.followup = { enabled: d.followupEnabled };
+  const handoff: Record<string, unknown> = {};
+  if (d.handoffEnabled !== undefined) handoff.enabled = d.handoffEnabled;
+  if (d.handoffMessage !== undefined) {
+    // Seul, le texte changerait chez Meta et pas en base, qui le remettrait à la bascule suivante.
+    if (d.handoffMessageSelection === undefined) return { error: 'handoffMessage s’envoie avec handoffMessageSelection' };
+    handoff.message = d.handoffMessage;
+  }
+  /** Le message de passage choisi par cet appel, enregistré en base une fois accepté par Meta. */
+  let choix: ChoixMessagePassage | undefined;
+  if (d.handoffMessageSelection !== undefined) {
+    // `CUSTOM` sans texte laisserait l'agent annoncer un transfert avec on ne sait quelle phrase. On exige le
+    // texte dans le même appel plutôt que d'aller relire l'existant : la règle est prévisible.
+    if (d.handoffMessageSelection === 'CUSTOM') {
+      if (d.handoffMessage === undefined) return { error: 'handoffMessage requis avec handoffMessageSelection CUSTOM' };
+      choix = { message_selection: 'CUSTOM', message: d.handoffMessage };
+    } else {
+      choix = { message_selection: d.handoffMessageSelection };
+    }
+    handoff.message_selection = d.handoffMessageSelection;
+  }
+  if (Object.keys(handoff).length > 0) {
+    // 🔴 Meta refuse un `handoff` sans `enabled`, et cache celui d'un passage éteint : sans cette ligne, choisir le
+    // message échouait pour tout espace qui n'en avait jamais choisi (MUTAC, 2026-11-25).
+    if (handoff.enabled === undefined) handoff.enabled = await handoffVouluMaintenant(deps.reglages, ctx.tenant);
+    // 🔴 Toute écriture du bloc reprend le message de passage de la base : Meta le cache dès que le passage est éteint,
+    // et le balayage le perdait en le rallumant (MUTAC, 2026-11-26). Un choix neuf ne s'y enregistre qu'APRÈS que Meta
+    // l'a accepté : refusé mais gardé, il ferait échouer chaque bascule du balayage, qui le reprend.
+    patch.handoff = choix === undefined ? { ...(await deps.reglages.lireMessagePassage(ctx.tenant)), ...handoff } : handoff;
+  }
+  if (Object.keys(patch).length === 0) return { error: 'aucun réglage à modifier' };
+  await modifierSettings(ctx.client, ctx.pn, patch);
+  if (choix !== undefined) await deps.reglages.poserMessagePassage(ctx.tenant, choix);
+  return { settings: await avecMessageEnBase(await ctx.client.getSettings(ctx.pn), deps, ctx.tenant) };
+}
+
+/** Les deux refus de l'interrupteur (route `mba-activation` et `set_meta_agent_active`) : on n'a pas pu demander, ou Meta a dit non. */
+export const ETAT_META_ILLISIBLE = 'L’état de l’agent chez Meta n’a pas pu être lu. Rien n’a été changé, réessayez dans un instant.';
+export const META_A_REFUSE = 'Meta a refusé de changer l’état de l’agent. Rien n’a été changé de notre côté.';
+
 /**
  * Ce que l'allumage et l'extinction de l'agent de Meta demandent (`appliquerActivation`), construit UNE fois pour ses
  * deux appelants : l'interrupteur de l'Accueil (`PUT .../mba-activation`, plus bas) et « Qui répond au client » (RC6),
@@ -536,22 +640,10 @@ export function registerMba(app: FastifyInstance, deps: MbaRouteDeps, garde: Gua
 
   // ---------- Plafond et tableau de l'agent (routes de Meta relevées le 2026-10-02) ----------
 
-  /**
-   * Le Business Manager propriétaire du compte WhatsApp de l'espace : c'est LUI qui porte les plafonds de l'agent, et
-   * lui que Meta facture. Relu chez Meta à chaque fois ; `null` sans compte relié ou si Meta ne le dit pas.
-   */
-  async function entrepriseDeLEspace(tenant: string): Promise<{ id: string; nom: string | null } | null> {
-    const waba = await deps.repo.getTenantWabaId(tenant);
-    if (!waba) return null;
-    const info = await (await deps.meta.phoneClientForTenant(tenant)).getWabaHealth(waba);
-    return info.ownerBusinessId ? { id: info.ownerBusinessId, nom: info.ownerBusinessName ?? null } : null;
-  }
-  const SANS_ENTREPRISE = 'Le plafond de l’agent se règle sur le Business Manager qui possède votre compte WhatsApp, et Meta ne nous l’a pas indiqué. Reliez d’abord un numéro WhatsApp.';
-
   /** Le plafond de l'agent, pour l'onglet Activation. Les routes ne prennent pas de numéro : le serveur le résout. */
   app.get('/tenants/:tenantId/mba-budget', g, async (req, reply) => {
     const tenant = espaceVerifie(req);
-    const bm = await entrepriseDeLEspace(tenant);
+    const bm = await entrepriseDeLEspace(deps, tenant);
     if (!bm) return reply.code(409).send({ error: SANS_ENTREPRISE });
     try {
       return reply.code(200).send(versPlafonds(await (await deps.meta.mbaClientForTenant(tenant)).lireBudgets(bm.id), bm.nom));
@@ -587,7 +679,7 @@ export function registerMba(app: FastifyInstance, deps: MbaRouteDeps, garde: Gua
       }
       budgets = [{ unit_type: p.unite as UniteBudget, time_window: p.fenetre as FenetreBudget, max_budget: p.max }];
     }
-    const bm = await entrepriseDeLEspace(tenant);
+    const bm = await entrepriseDeLEspace(deps, tenant);
     if (!bm) return reply.code(409).send({ error: SANS_ENTREPRISE });
     const client = await deps.meta.mbaClientForTenant(tenant);
     try {
@@ -607,20 +699,9 @@ export function registerMba(app: FastifyInstance, deps: MbaRouteDeps, garde: Gua
    * indépendante : une panne devient `null`, jamais zéro, et n'éteint pas les autres. `numero: false` = rien à montrer.
    */
   app.get('/tenants/:tenantId/mba-insights', g, async (req, reply) => {
-    const tenant = espaceVerifie(req);
-    const pn = await deps.repo.getTenantPhoneNumberId(tenant);
-    if (!pn) return reply.code(200).send({ numero: false });
-    const client = await deps.meta.mbaClientForTenant(tenant);
-    const { debut, fin, depuis } = trenteDerniersJours(new Date());
-    const [conversations, outils, evenements, messages] = await Promise.all([
-      client.insightsConversations(pn, debut, fin, AbortSignal.timeout(DELAI_INSIGHTS_MS)).catch(() => null),
-      client.insightsOutils(pn, debut, fin, AbortSignal.timeout(DELAI_INSIGHTS_MS)).catch(() => null),
-      client.insightsEvenements(pn, debut, fin, AbortSignal.timeout(DELAI_INSIGHTS_MS)).catch(() => null),
-      deps.stats.messagesEcritsParMba(tenant, depuis).catch(() => null),
-    ]);
-    return reply.code(200).send({
-      numero: true, debut, fin, conversations, outils, evenements, messages, prixParMessageUsd: PRIX_MESSAGE_AGENT_USD,
-    });
+    const tableau = await lireTableauMba(deps, espaceVerifie(req));
+    if (tableau === null) return reply.code(200).send({ numero: false });
+    return reply.code(200).send({ numero: true, ...tableau });
   });
 
   // ---------- État général ----------
@@ -660,7 +741,7 @@ export function registerMba(app: FastifyInstance, deps: MbaRouteDeps, garde: Gua
     const ctx = await contexte(req, reply, deps);
     if (!ctx) return;
     const b = (req.body ?? {}) as Record<string, unknown>;
-    const patch: Record<string, unknown> = {};
+    const demande: DemandeReglagesMba = {};
 
     if (b.aiAudience !== undefined) {
       return reply.code(400).send({
@@ -671,60 +752,30 @@ export function registerMba(app: FastifyInstance, deps: MbaRouteDeps, garde: Gua
       if (!Array.isArray(b.neverSay) || !b.neverSay.every((p) => nonEmpty(p))) {
         return reply.code(400).send({ error: 'neverSay invalide (tableau de textes non vides)' });
       }
-      patch.never_say_phrases = (b.neverSay as string[]).map((p) => p.trim());
+      demande.neverSay = (b.neverSay as string[]).map((p) => p.trim());
     }
     if (b.followupEnabled !== undefined) {
       if (typeof b.followupEnabled !== 'boolean') return reply.code(400).send({ error: 'followupEnabled invalide (booléen)' });
-      patch.followup = { enabled: b.followupEnabled };
+      demande.followupEnabled = b.followupEnabled;
     }
-    // Passage de main. Les trois champs vont dans le même sous-objet : `modifierSettings` fusionne `handoff`
-    // avec l'existant, donc n'envoyer qu'un champ ici ne détruit pas les deux autres.
-    const handoff: Record<string, unknown> = {};
     if (b.handoffEnabled !== undefined) {
       if (typeof b.handoffEnabled !== 'boolean') return reply.code(400).send({ error: 'handoffEnabled invalide (booléen)' });
-      handoff.enabled = b.handoffEnabled;
+      demande.handoffEnabled = b.handoffEnabled;
     }
-    let texte: string | undefined;
     if (b.handoffMessage !== undefined) {
       if (!nonEmpty(b.handoffMessage)) return reply.code(400).send({ error: 'handoffMessage invalide (texte non vide)' });
-      // Seul, le texte changerait chez Meta et pas en base, qui le remettrait à la bascule suivante.
-      if (b.handoffMessageSelection === undefined) {
-        return reply.code(400).send({ error: 'handoffMessage s’envoie avec handoffMessageSelection' });
-      }
-      texte = (b.handoffMessage as string).trim();
-      handoff.message = texte;
+      demande.handoffMessage = b.handoffMessage.trim();
     }
-    /** Le message de passage choisi par cet appel, enregistré en base une fois accepté par Meta. */
-    let choix: ChoixMessagePassage | undefined;
     if (b.handoffMessageSelection !== undefined) {
       const selection = b.handoffMessageSelection;
       if (selection !== 'DEFAULT' && selection !== 'AGENT' && selection !== 'CUSTOM') {
         return reply.code(400).send({ error: "handoffMessageSelection invalide ('DEFAULT' | 'AGENT' | 'CUSTOM')" });
       }
-      // `CUSTOM` sans texte laisserait l'agent annoncer un transfert avec on ne sait quelle phrase. On exige le
-      // texte dans le même appel plutôt que d'aller relire l'existant : la règle est prévisible.
-      if (selection === 'CUSTOM') {
-        if (texte === undefined) return reply.code(400).send({ error: 'handoffMessage requis avec handoffMessageSelection CUSTOM' });
-        choix = { message_selection: 'CUSTOM', message: texte };
-      } else {
-        choix = { message_selection: selection };
-      }
-      handoff.message_selection = selection;
+      demande.handoffMessageSelection = selection;
     }
-    if (Object.keys(handoff).length > 0) {
-      // 🔴 Meta refuse un `handoff` sans `enabled`, et cache celui d'un passage éteint : sans cette ligne, choisir le
-      // message échouait pour tout espace qui n'en avait jamais choisi (MUTAC, 2026-11-25).
-      if (handoff.enabled === undefined) handoff.enabled = await handoffVouluMaintenant(deps.reglages, ctx.tenant);
-      // 🔴 Toute écriture du bloc reprend le message de passage de la base : Meta le cache dès que le passage est éteint,
-      // et le balayage le perdait en le rallumant (MUTAC, 2026-11-26). Un choix neuf ne s'y enregistre qu'APRÈS que Meta
-      // l'a accepté : refusé mais gardé, il ferait échouer chaque bascule du balayage, qui le reprend.
-      patch.handoff = choix === undefined ? { ...(await deps.reglages.lireMessagePassage(ctx.tenant)), ...handoff } : handoff;
-    }
-    if (Object.keys(patch).length === 0) return reply.code(400).send({ error: 'aucun réglage à modifier' });
-
-    await modifierSettings(ctx.client, ctx.pn, patch);
-    if (choix !== undefined) await deps.reglages.poserMessagePassage(ctx.tenant, choix);
-    return reply.code(200).send(await avecMessageEnBase(await ctx.client.getSettings(ctx.pn), deps, ctx.tenant));
+    const fait = await appliquerReglagesMba(deps, ctx, demande);
+    if ('error' in fait) return reply.code(400).send({ error: fait.error });
+    return reply.code(200).send(fait.settings);
   });
 
   /**
@@ -1111,12 +1162,12 @@ export function registerMba(app: FastifyInstance, deps: MbaRouteDeps, garde: Gua
       if (err instanceof EtatMetaIllisible) {
         // eslint-disable-next-line no-console
         console.error(`mba-activation: état illisible (${tenant}):`, err.message);
-        return reply.code(409).send({ error: 'L’état de l’agent chez Meta n’a pas pu être lu. Rien n’a été changé, réessayez dans un instant.' });
+        return reply.code(409).send({ error: ETAT_META_ILLISIBLE });
       }
       if (err instanceof MetaARefuse) {
         // eslint-disable-next-line no-console
         console.error(`mba-activation: Meta a refusé (${tenant}):`, err.message);
-        return reply.code(409).send({ error: 'Meta a refusé de changer l’état de l’agent. Rien n’a été changé de notre côté.' });
+        return reply.code(409).send({ error: META_A_REFUSE });
       }
       throw err;
     }

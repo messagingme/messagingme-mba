@@ -251,6 +251,11 @@ Tools marked "OAuth connection required" act on behalf of a person: an API key d
 | list_meta_agent_files | mcp:read | The documents of the Meta Business Agent knowledge. |
 | add_meta_agent_file | mcp:write OAuth connection required | Add a document to the Meta Business Agent knowledge, from its address. |
 | delete_meta_agent_file | mcp:write OAuth connection required | Remove a document from the Meta Business Agent knowledge. |
+| update_meta_agent_settings | mcp:write OAuth connection required | Set the Meta Business Agent: phrases it never says, follow-up, hand-off message. |
+| set_meta_agent_active | mcp:write OAuth connection required | Switch the Meta Business Agent on or off; switched on while the team answers, it becomes the responder. |
+| get_meta_agent_budget | mcp:read | The Meta Business Agent cap: in tokens, the spend; in replies, each conversation. |
+| set_meta_agent_budget | mcp:write OAuth connection required | Set or remove the Meta Business Agent cap, in tokens (the spend) or in replies (per conversation). |
+| get_meta_agent_stats | mcp:read | The Meta Business Agent dashboard over 30 days: conversations, tools, messages. |
 
 ### Conversations
 

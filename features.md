@@ -6908,8 +6908,8 @@ fonctions de la console, avec les mêmes contrôles : l'agent se retrouve à l'i
 ### L'agent de Meta depuis Claude (Business et Entreprise, 2026-12-04)
 
 **À quoi ça sert.** Régler l'agent de Meta du numéro sans ouvrir la console : Claude lit où il en est, écrit sa fiche
-d'activité, sa FAQ et ses compétences, puis l'essaie dans le bac à sable de Meta, comme les onglets Vue d'ensemble,
-Informations, FAQ, Compétences et Tester de la console.
+d'activité, sa FAQ et ses compétences, l'essaie dans le bac à sable de Meta, l'allume ou l'éteint, règle son plafond
+et lit son tableau des 30 jours, comme les onglets de la console.
 
 **Ce que Claude sait faire de l'agent de Meta.**
 - **Le lire** : ouvert par Meta sur le numéro ou non, configuré, allumé, ses réglages (phrases interdites, relance,
@@ -6921,14 +6921,26 @@ Informations, FAQ, Compétences et Tester de la console.
 - **Ses messages interactifs** : les boutons, la liste, le lien, le formulaire (un formulaire publié de l'espace), le
   carrousel qu'il compose lui-même dans ses réponses, avec ce qui dit quand les envoyer ; les éteindre ou les supprimer.
 - **L'essayer** dans le bac à sable de Meta, sans destinataire réel et sans l'allumer, puis relire les derniers essais.
+- **Ses réglages** : les phrases qu'il ne doit jamais dire, la relance d'un client qui ne répond plus, et le message
+  qui annonce le passage à l'équipe (celui de Meta, le sien ou un texte à vous). Son audience ne se règle pas : elle
+  suit le répondeur de l'espace.
+- **L'allumer ou l'éteindre**, comme l'interrupteur de l'Accueil, avec le même effet sur qui répond : allumé quand
+  l'équipe répond, il devient le répondeur de l'espace et répond à tous les clients ; avec un autre répondeur, il ne
+  prend que ce qu'un scénario lui confie. Éteint quand il répondait, l'équipe reprend.
+- **Son plafond**, tenu par Meta sur le Business Manager qui paie et partagé par tous ses numéros : le lire, le poser
+  ou le retirer, sur une période glissante d'un jour, 7, 14 ou 30 jours. En jetons, il borne la dépense ; en réponses,
+  il ne borne que chaque conversation, pas la dépense. Claude ne remplace un plafond posé ailleurs (WhatsApp Manager),
+  ou le plafond en jetons par un plafond en réponses, que si on le lui demande.
+- **Son tableau des 30 jours** : les conversations traitées et celles qui attendent l'équipe, ses outils et ses
+  événements comme Meta les compte, les messages qu'il a écrits, et le prix public de Meta pour estimer le coût.
 
 **Les garde-fous.** Claude agit sur l'agent du numéro de l'espace, jamais sur un autre. Chaque écriture se fait au nom
 de la personne connectée, comme depuis la console, et vaut tout de suite pour un agent allumé. Une suppression reste
 lisible dans l'onglet Historique : chez Meta, elle est définitive. En Pro, ces outils restent visibles et renvoient à
 l'offre Business.
 
-**Ce qui reste à la console pour l'instant** : les réglages et l'allumage de l'agent, son plafond et ses outils (lot 7
-du CSM, livraisons suivantes).
+**Ce qui reste à la console pour l'instant** : ses outils et leur publication, et quand il passe la main à l'équipe
+(toujours, jamais ou aux heures d'ouverture) (lot 7 du CSM, livraison 7.4).
 
 **Statut** : écrit les 4 et 5 décembre 2026 ; chaque partie en ligne au déploiement de l'API qui la porte.
 

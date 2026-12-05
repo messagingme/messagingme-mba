@@ -13,11 +13,14 @@ import { RefusOutil, entierBorne, refusDuCoeur, texteObligatoire } from './saisi
 import { ecriture, lecture, personneRequise, plafondCouteux } from './outils-agent';
 import { typeImage } from '../rcs/image';
 import { PAS_POUR_360DIALOG } from './outils-prerequis';
-import { ECRANS } from './ecran';
+import { ECRANS, LISTES } from './ecran';
 import { MetaApiError } from '../meta/errors';
 import { CompteChez360dialog } from '../meta/credentials';
 import { texteDe } from '../lib/erreur';
 import { RefusConnaissanceMba } from '../mba/connaissance';
+import { EtatMetaIllisible, MetaARefuse, appliquerActivation } from '../mba/activation';
+import { modeEffectif } from '../repondeur/mode';
+import { FENETRES_BUDGET, UNITES_BUDGET, type FenetreBudget, type UniteBudget } from '../mba/client';
 import { normaliser, planifierImport, type FaqRow } from '../mba/faq-import';
 import type { AgentSettings, BusinessInfo, Faq, KnowledgeFile, MbaClient, Skill, Website } from '../mba/client';
 import type { CompletionMba, EtatTache, TacheMba } from '../mba/completion';
@@ -26,12 +29,15 @@ import {
   CONVERSATION_ESSAI_MAX, MAX_CHAMP_ACTIVITE, MAX_CHAMP_CONTACT, MAX_IMPORT, MESSAGE_ESSAI_MAX,
   agentIdDe, appliquerDepuisFormulaire, appliquerImportFaq, champTexte, essayerMba, extraireImportFaq, lireCompletionMba,
   lireEtatMba, lireFaq, lireSkill, supprimerMessageInteractifAvecTrace, valeurMutation,
+  ETAT_META_ILLISIBLE, META_A_REFUSE, SANS_ENTREPRISE, activationPour, appliquerReglagesMba, entrepriseDeLEspace,
+  lireTableauMba, refusPlafond, versPlafonds, type DemandeReglagesMba,
 } from '../http/mba';
 
 /**
  * L'AGENT DE META DEPUIS CLAUDE (lot 7 du CSM virtuel, livraisons 7.1 et 7.2, plan
  * `docs/superpowers/plans/2026-12-04-csm-lot7-agent-meta.md`) : son état, sa fiche d'activité, sa FAQ, ses consignes, le
- * bac à sable (7.1), puis ses messages interactifs, ses sites et ses documents (7.2), par les MÊMES gestes que ses onglets de la console (`src/http/mba.ts`, qui les exporte) et le MÊME
+ * bac à sable (7.1), ses messages interactifs, ses sites et ses documents (7.2), ses réglages, son interrupteur, son
+ * plafond et son tableau des 30 jours (7.3), par les MÊMES gestes que ses onglets de la console (`src/http/mba.ts`, qui les exporte) et le MÊME
  * câblage (`MbaRouteDeps`, au journal des suppressions près, signé `mcp`). Fonction d'offre `agent_meta` (Business et
  * Entreprise) : en Pro, l'outil reste listé et refuse avec le lien de l'offre.
  *
@@ -320,6 +326,47 @@ function contenuConforme(mime: string, o: Buffer): boolean {
   }
   return commencePar(o, [0x50, 0x4b, 0x03, 0x04]);
 }
+
+// ---------- Livraison 7.3 : les réglages, l'interrupteur, le plafond de dépense et le tableau des 30 jours ----------
+
+const SELECTIONS_PASSAGE = ['DEFAULT', 'AGENT', 'CUSTOM'] as const;
+const VERS_CHEZ_META = { applique: 'applied', aucun_numero: 'no_number', non_eligible: 'not_eligible' } as const;
+
+/** Le refus d'un plafond que Meta ne permet pas sur ce Business Manager (403) : la phrase de la console, jamais une panne. */
+async function auPlafond<T>(appel: () => Promise<T>): Promise<T> {
+  try {
+    return await appel();
+  } catch (err) {
+    const refus = refusPlafond(err);
+    if (refus !== null) throw new RefusOutil(refus, 'conflict', { cause: 'meta_rejected' });
+    throw err;
+  }
+}
+
+async function entrepriseDuPlafond(deps: DepsMcp, tenantId: string): Promise<{ id: string; nom: string | null }> {
+  const bm = await chezMeta(() => entrepriseDeLEspace(deps.agentMeta, tenantId));
+  if (!bm) throw new RefusOutil(SANS_ENTREPRISE, 'conflict');
+  return bm;
+}
+
+/**
+ * 🔴 Les deux unités ne bornent pas la même chose (Meta, `BudgetAgent`) : en jetons, la dépense de tout le Business
+ * Manager ; en réponses, CHAQUE conversation, ce qui n'est pas un plafond de dépense (la console le dit depuis le
+ * 2026-10-02, `web/components/MbaPlafond.tsx`). La vue le porte, pour que Claude ne présente jamais l'un pour l'autre.
+ */
+const vuePlafond = (p: ReturnType<typeof versPlafonds>): Record<string, unknown> => ({
+  cap: p.plafond === null ? null : {
+    unit: p.plafond.unite, window: p.plafond.fenetre, max: p.plafond.max,
+    applies_to: p.plafond.unite === 'token' ? 'business_manager' : 'each_conversation',
+    spending_cap: p.plafond.unite === 'token',
+  },
+  other_caps: p.autres,
+  business: p.entreprise,
+});
+
+/** Les refus du geste partagé des réglages nomment les champs de la route : l'outil les nomme comme ses paramètres. */
+const enParametresReglages = (e: string): string =>
+  e.split('handoffMessageSelection').join('hand_off_message_selection').split('handoffMessage').join('hand_off_message');
 
 export const OUTILS_AGENT_META: OutilMcp[] = [
   {
@@ -656,7 +703,8 @@ export const OUTILS_AGENT_META: OutilMcp[] = [
       'Plays a customer message against the Meta Business Agent in Meta\'s sandbox, with no real recipient and without '
       + 'switching it on (Meta does not bill the sandbox): returns its answer, or why it handed the customer to a person '
       + '(hand_off_reason) or said nothing (no_response_reason). Pass back conversation_id to go on with the same test '
-      + 'conversation. Each turn is kept for list_meta_agent_tests and the console Test tab.',
+      + 'conversation. Each turn is kept for list_meta_agent_tests and the console Test tab. Meta\'s sandbox returns the text '
+      + 'of the answer only: an interactive message the agent would send does not show here.',
     annotations: ecriture('Test the Meta Business Agent', false, true),
     entree: {
       type: 'object',
@@ -950,6 +998,245 @@ export const OUTILS_AGENT_META: OutilMcp[] = [
       const id = texteObligatoire(args, 'file_id', 200);
       const ctx = await contexteMeta(deps, tenantId);
       return valeurMutation(await chezMeta(() => appliquerDepuisFormulaire(deps.agentMeta, ctx, p.userId, { type: 'fichier.supprimer', id })));
+    },
+  },
+  {
+    ...ficheOutilMcp('update_meta_agent_settings'),
+    fonction: 'agent_meta',
+    description:
+      'Changes the settings of the Meta Business Agent, as the console Overview tab does: only the fields provided change. '
+      + 'never_say_phrases: the COMPLETE list of phrases it must never say (an empty list clears it). follow_up: whether '
+      + 'it follows up a customer who stops answering. hand_off_message_selection: who writes the message announcing a '
+      + 'hand-off to the team, Meta (DEFAULT), the agent itself (AGENT) or the text of hand_off_message (CUSTOM, which '
+      + 'requires it); hand_off_message goes with hand_off_message_selection. Not set here: whether it hands over at all '
+      + '(always, never or during business hours, in the console Overview tab), and its audience, which follows the '
+      + 'workspace default responder.'
+      + EN_DIRECT,
+    annotations: ecriture('Update the Meta Business Agent settings', true, true),
+    phraseClesInconnues: (inconnues) => {
+      if (inconnues.some((c) => c === 'audience' || c === 'ai_audience')) {
+        return 'l’audience de l’agent de Meta ne se règle pas : il répond aux conversations que la plateforme lui confie, et à toutes s’il est le répondeur de l’espace (set_default_responder)';
+      }
+      if (inconnues.some((c) => c === 'hand_off_enabled' || c === 'hand_off')) {
+        return 'le passage à l’équipe (toujours, jamais ou aux heures d’ouverture) se règle dans l’onglet Aperçu de l’agent de Meta, dans la console : écrit ici chez Meta, il serait défait par le réglage de l’espace';
+      }
+      return undefined;
+    },
+    entree: {
+      type: 'object',
+      properties: {
+        never_say_phrases: { type: 'array', items: { type: 'string', minLength: 1 }, description: 'The complete list of phrases it must never say.' },
+        follow_up: { type: 'boolean', description: 'Whether it follows up a customer who stops answering.' },
+        hand_off_message_selection: { type: 'string', enum: [...SELECTIONS_PASSAGE], description: 'Who writes the hand-off message.' },
+        hand_off_message: { type: 'string', minLength: 1, description: 'The hand-off message, with hand_off_message_selection CUSTOM.' },
+      },
+      additionalProperties: false,
+    },
+    ecran: () => ECRANS.agentMeta('apercu'),
+    async executer(deps, tenantId, args, personne) {
+      personneRequise(personne);
+      const demande: DemandeReglagesMba = {};
+      if (args.never_say_phrases !== undefined) {
+        const l = args.never_say_phrases;
+        if (!Array.isArray(l) || !l.every((p) => typeof p === 'string' && p.trim() !== '')) {
+          throw new RefusOutil('paramètre « never_say_phrases » : une liste de textes non vides', 'invalid_args');
+        }
+        demande.neverSay = (l as string[]).map((p) => p.trim());
+      }
+      // 🔴 Pas d'interrupteur du passage ici (`handoffEnabled`, que la route accepte encore) : il suit le mode de l'espace
+      // (`mbaHandoffMode`), que la console règle et que le balayage réapplique (`src/mba/handoff.ts`). Écrit chez Meta par
+      // cet outil, il serait défait aux heures d'ouverture suivantes, après que l'outil a répondu « fait ».
+      if (args.follow_up !== undefined) {
+        if (typeof args.follow_up !== 'boolean') throw new RefusOutil('paramètre « follow_up » : un booléen', 'invalid_args');
+        demande.followupEnabled = args.follow_up;
+      }
+      if (args.hand_off_message !== undefined) {
+        const m = args.hand_off_message;
+        if (typeof m !== 'string' || m.trim() === '') throw new RefusOutil('paramètre « hand_off_message » : un texte non vide', 'invalid_args');
+        demande.handoffMessage = m.trim();
+      }
+      if (args.hand_off_message_selection !== undefined) {
+        const sel = args.hand_off_message_selection;
+        if (!(SELECTIONS_PASSAGE as readonly unknown[]).includes(sel)) {
+          throw new RefusOutil('paramètre « hand_off_message_selection » : DEFAULT, AGENT ou CUSTOM', 'invalid_args');
+        }
+        demande.handoffMessageSelection = sel as DemandeReglagesMba['handoffMessageSelection'];
+      }
+      if (Object.keys(demande).length === 0) throw new RefusOutil('rien à changer : au moins un réglage', 'invalid_args');
+      const ctx = await contexteMeta(deps, tenantId);
+      const fait = await chezMeta(() => appliquerReglagesMba(deps.agentMeta, ctx, demande));
+      if ('error' in fait) throw new RefusOutil(enParametresReglages(fait.error), 'invalid_args');
+      return { settings: vueReglages(fait.settings) };
+    },
+  },
+  {
+    ...ficheOutilMcp('set_meta_agent_active'),
+    fonction: 'agent_meta',
+    description:
+      'Switches the Meta Business Agent on or off at Meta, as the switch of the console Home does, with the same effect on '
+      + 'who answers customers. Switched on while the team answers (mode equipe, the default) or while the default '
+      + 'responder is gone, it BECOMES the workspace default responder and answers EVERY customer who writes, replies to '
+      + 'templates included; with another default responder (an AI agent, a scenario, an application), it stays on standby '
+      + 'and only takes the conversations a scenario sends it (its Send to MBA block). Switched off while it is the default '
+      + 'responder, the conversations go back to the team. Meta stops it on all its conversations, ongoing ones included; '
+      + 'switched on again, it only takes new ones. Say this to the person before the call. Returns its state, what was '
+      + 'done at Meta (applied; no_number or not_eligible when there is no agent to switch, and then only the workspace '
+      + 'flag and its default responder change), and responder: who answers customers after the call, as '
+      + 'set_default_responder names it (null if it could not be read).',
+    annotations: ecriture('Switch the Meta Business Agent on or off', true, true),
+    entree: {
+      type: 'object',
+      properties: { enabled: { type: 'boolean', description: 'true switches it on, false switches it off.' } },
+      required: ['enabled'],
+      additionalProperties: false,
+    },
+    ecran: () => LISTES.accueil,
+    async executer(deps, tenantId, args, personne) {
+      personneRequise(personne);
+      const enabled = args.enabled;
+      if (typeof enabled !== 'boolean') throw new RefusOutil('paramètre « enabled » : un booléen', 'invalid_args');
+      // Un numéro relié par 360dialog : la phrase des autres outils. Sans ce contrôle, l'éligibilité l'emballerait en « état
+      // illisible, réessayez » (`appliquerActivation`), qu'aucun nouvel essai ne changerait. Toute autre panne repasse là.
+      if (await deps.agentMeta.repo.getTenantPhoneNumberId(tenantId)) {
+        await deps.agentMeta.meta.mbaClientForTenant(tenantId).catch((err: unknown) => {
+          if (err instanceof CompteChez360dialog) throw new RefusOutil(PAS_POUR_360DIALOG, 'conflict');
+        });
+      }
+      let r: Awaited<ReturnType<typeof appliquerActivation>>;
+      try {
+        r = await chezMeta(() => appliquerActivation(activationPour(deps.agentMeta), tenantId, enabled));
+      } catch (err) {
+        if (err instanceof EtatMetaIllisible) throw new RefusOutil(ETAT_META_ILLISIBLE, 'unavailable');
+        if (err instanceof MetaARefuse) throw new RefusOutil(META_A_REFUSE, 'conflict', { cause: 'meta_rejected' });
+        throw err;
+      }
+      // 🔴 Notre drapeau change aussi le répondeur (`setMbaEnabled`) : allumé en mode Équipe, l'agent devient le répondeur
+      // et répond à TOUT LE MONDE ; éteint quand il l'était, l'équipe reprend. Relu après le geste, comme la console relit
+      // sa carte ; sous une offre qui a l'agent de Meta (la seule où l'outil s'exécute), donc les scénarios, `sousLOffre`
+      // n'y change rien. Une relecture ratée ne fait pas passer pour raté un geste fait.
+      const responder = await deps.agentMeta.reglages.get(tenantId).then(modeEffectif, () => null);
+      return { enabled: r.enabled, at_meta: VERS_CHEZ_META[r.chezMeta], phone_number_id: r.phoneNumberId, responder };
+    },
+  },
+  {
+    ...ficheOutilMcp('get_meta_agent_budget'),
+    fonction: 'agent_meta',
+    description:
+      'Reads the cap of the Meta Business Agent, as the console Activation tab shows it. Meta holds it on the Business '
+      + 'Manager that owns the WhatsApp account, the one Meta bills (business): all its WhatsApp numbers share it, those of '
+      + 'other workspaces included. unit token: a SPENDING cap, the tokens of every conversation of the Business Manager '
+      + 'over the window; unit ai_turn: the most replies of the agent in EACH conversation over the window, which is NOT a '
+      + 'spending cap (it does not limit the number of conversations). The window slides (one_day, seven_days, '
+      + 'fourteen_days or thirty_days); at the cap, the agent finishes its reply and hands over to the team until the window '
+      + 'slides. cap null: no cap. other_caps: how many caps Meta holds beyond the first one, set elsewhere (WhatsApp '
+      + 'Manager).',
+    annotations: lecture('Read the Meta Business Agent cap', true),
+    entree: SANS_ARGUMENT,
+    async executer(deps, tenantId) {
+      const bm = await entrepriseDuPlafond(deps, tenantId);
+      const client = await chezMeta(() => deps.agentMeta.meta.mbaClientForTenant(tenantId));
+      return vuePlafond(versPlafonds(await chezMeta(() => auPlafond(() => client.lireBudgets(bm.id))), bm.nom));
+    },
+  },
+  {
+    ...ficheOutilMcp('set_meta_agent_budget'),
+    fonction: 'agent_meta',
+    description:
+      'Sets or removes the cap of the Meta Business Agent, as the console Activation tab does: unit, window and max '
+      + 'together set it; remove_cap true removes it (no cap: Meta bills every turn of the agent). unit token is a SPENDING '
+      + 'cap across the Business Manager that Meta bills, shared by all its WhatsApp numbers, those of other workspaces '
+      + 'included; unit ai_turn bounds the replies of the agent in EACH conversation and is NOT a spending cap (it does not '
+      + 'limit the number of conversations). The window slides; at the cap, the agent finishes its reply and hands over to '
+      + 'the team. Meta REPLACES all the caps of the Business Manager at once: the call is refused when it would erase caps '
+      + 'set elsewhere (other_caps of get_meta_agent_budget) unless replace_other_caps is true, and when it would replace '
+      + 'the spending cap in tokens by a cap in replies unless replace_spending_cap is true. Returns the cap as Meta '
+      + 'applies it, read again.',
+    annotations: ecriture('Set the Meta Business Agent cap', true, true),
+    entree: {
+      type: 'object',
+      properties: {
+        unit: {
+          type: 'string', enum: [...UNITES_BUDGET],
+          description: 'token: a spending cap across the Business Manager; ai_turn: the replies of the agent in each conversation, not a spending cap.',
+        },
+        window: { type: 'string', enum: [...FENETRES_BUDGET], description: 'The sliding period the cap applies to.' },
+        max: { type: 'integer', minimum: 1, maximum: Number.MAX_SAFE_INTEGER, description: 'The cap, in units, over the window.' },
+        remove_cap: { type: 'boolean', enum: [true], description: 'Removes the cap.' },
+        replace_other_caps: { type: 'boolean', description: 'Allows erasing the caps set elsewhere.' },
+        replace_spending_cap: {
+          type: 'boolean',
+          description: 'Allows replacing the spending cap in tokens by a cap in replies, which leaves the spend without a bound.',
+        },
+      },
+      additionalProperties: false,
+    },
+    ecran: () => ECRANS.agentMeta('activation'),
+    async executer(deps, tenantId, args, personne) {
+      personneRequise(personne);
+      if (args.remove_cap !== undefined && args.remove_cap !== true) throw new RefusOutil('paramètre « remove_cap » : true, ou absent', 'invalid_args');
+      const retirer = args.remove_cap === true;
+      const fournis = (['unit', 'window', 'max'] as const).filter((c) => args[c] !== undefined);
+      if (retirer && fournis.length > 0) throw new RefusOutil('remove_cap, ou unit, window et max : pas les deux', 'invalid_args');
+      if (!retirer && fournis.length !== 3) throw new RefusOutil('unit, window et max ensemble pour poser un plafond, ou remove_cap pour le retirer', 'invalid_args');
+      let voulu: Array<{ unit_type: UniteBudget; time_window: FenetreBudget; max_budget: number }> = [];
+      if (!retirer) {
+        if (!UNITES_BUDGET.includes(args.unit as UniteBudget)) throw new RefusOutil('paramètre « unit » : token ou ai_turn', 'invalid_args');
+        if (!FENETRES_BUDGET.includes(args.window as FenetreBudget)) {
+          throw new RefusOutil('paramètre « window » : one_day, seven_days, fourteen_days ou thirty_days', 'invalid_args');
+        }
+        if (typeof args.max !== 'number' || !Number.isSafeInteger(args.max) || args.max < 1) {
+          throw new RefusOutil('paramètre « max » : un entier, au moins 1', 'invalid_args');
+        }
+        voulu = [{ unit_type: args.unit as UniteBudget, time_window: args.window as FenetreBudget, max_budget: args.max }];
+      }
+      const bm = await entrepriseDuPlafond(deps, tenantId);
+      const client = await chezMeta(() => deps.agentMeta.meta.mbaClientForTenant(tenantId));
+      // 🔴 Meta remplace TOUS les plafonds du Business Manager : un plafond posé ailleurs disparaîtrait sans que la personne
+      // l'ait su. La console le montre avant ; l'outil exige qu'on le dise.
+      const actuels = await chezMeta(() => auPlafond(() => client.lireBudgets(bm.id)));
+      if (actuels.length > 1 && args.replace_other_caps !== true) {
+        throw new RefusOutil(`Meta tient ${actuels.length - 1} autre(s) plafond(s) sur ce Business Manager, posé(s) ailleurs : les remplacer demande replace_other_caps`, 'conflict');
+      }
+      // 🔴 Un plafond en réponses ne borne que chaque conversation (`BudgetAgent`) : remplacer par lui le plafond en jetons
+      // laisserait la dépense du Business Manager sans borne, alors que la personne croit l'avoir limitée (« pas plus de 500
+      // réponses par mois »). Le retrait, lui, se demande en clair (`remove_cap`).
+      const laisseLaDepenseSansBorne = !retirer && !voulu.some((b) => b.unit_type === 'token') && actuels.some((b) => b.unit_type === 'token');
+      if (laisseLaDepenseSansBorne && args.replace_spending_cap !== true) {
+        throw new RefusOutil(
+          'le plafond en jetons borne la dépense de tout le Business Manager ; un plafond en réponses ne borne que chaque conversation, pas la dépense : '
+          + 'le mettre à sa place laisserait la dépense sans borne, ce que replace_spending_cap autorise',
+          'conflict',
+        );
+      }
+      await chezMeta(() => auPlafond(() => client.ecrireBudgets(bm.id, voulu)));
+      // Relu chez Meta : c'est ce que Meta applique qui se rend, pas ce qu'on a cru envoyer.
+      return vuePlafond(versPlafonds(await chezMeta(() => auPlafond(() => client.lireBudgets(bm.id))), bm.nom));
+    },
+  },
+  {
+    ...ficheOutilMcp('get_meta_agent_stats'),
+    fonction: 'agent_meta',
+    description:
+      'Reads the dashboard of the Meta Business Agent over the last 30 days, as the console Performance lab shows it: the '
+      + 'conversations it answered and those waiting for the team, its tools and its events as Meta counts them (in '
+      + 'Pacific days), the messages it wrote as we count them, and Meta\'s public price per message, for an ESTIMATE of '
+      + 'the cost. A reading Meta could not give is null, never 0.',
+    annotations: lecture('Read the Meta Business Agent dashboard', true),
+    entree: SANS_ARGUMENT,
+    async executer(deps, tenantId) {
+      const t = await chezMeta(() => lireTableauMba(deps.agentMeta, tenantId));
+      if (t === null) throw new RefusOutil(SANS_NUMERO, 'conflict');
+      return {
+        period: { from: t.debut, to: t.fin },
+        conversations: t.conversations === null ? null : { answered: t.conversations.traitees, waiting_for_team: t.conversations.enAttenteEquipe },
+        tools: t.outils === null ? null : t.outils.map((o) => ({
+          name: o.nom, raw_name: o.brut, conversations: o.conversations, latency_ms: o.latenceMs, success_rate: o.succes, error_rate: o.erreurs,
+          timeout_rate: o.timeouts,
+        })),
+        events: t.evenements === null ? null : t.evenements.map((e) => ({ type: e.type, received: e.recus, handled: e.traites, latency_ms: e.latenceMs })),
+        messages_written: t.messages,
+        price_per_message_usd: t.prixParMessageUsd,
+      };
     },
   },
 ];

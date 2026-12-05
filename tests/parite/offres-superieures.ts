@@ -24,11 +24,11 @@ const lot7 = (quoi: string): RouteOffreSuperieure => ({ quoi });
 const outil = (...outils: string[]): RouteOffreSuperieure => ({ outils });
 // L'agent de Meta et le RCS emportent au lot 7 leurs blocs de scénario, que la recette ne dit pas (B10, livraison 8e) ;
 // les autres blocs qu'elle ne dit pas sont laissés à l'éditeur (`RESTE_A_L_EDITEUR`, `tests/parite/adresses.ts`).
-// L'état, la fiche d'activité, la FAQ, les compétences et le bac à sable de l'agent de Meta sont servis (livraison 7.1),
-// ses messages interactifs, ses sites et ses documents aussi (livraison 7.2).
-const MBA = lot7('l’agent de Meta (Meta Business Agent) : plafond, réglages, allumage, tableau des 30 jours ; et l’envoi au MBA d’un scénario (son bloc « Envoyer au MBA »), que la recette ne dit pas');
 const MBA_ASSISTANT = lot7('l’assistant de configuration de l’agent de Meta');
-const MBA_OUTILS = lot7('les outils de l’agent de Meta (blocs, serveurs MCP, activation)');
+// Les routes de l'agent de Meta sont servies (livraisons 7.1 à 7.3), sauf ses outils, leur publication et son assistant
+// (livraison 7.4). Son bloc de scénario « Envoyer au MBA », que la recette ne dit pas, n'a aucune route : il voyage avec
+// ses outils, et `RESTE_A_L_EDITEUR` le renvoie ici.
+const MBA_OUTILS = lot7('les outils de l’agent de Meta (blocs, serveurs MCP, activation) ; et l’envoi au MBA d’un scénario (son bloc « Envoyer au MBA »), que la recette ne dit pas');
 const MBA_PUBLICATION = lot7('la publication de l’agent de Meta');
 const PUBS = lot7('les publicités Click-to-WhatsApp : connexion du compte publicitaire, brouillons, vidéos, audiences, publication et cycle de vie');
 const AUDIENCES_SEGMENT = lot7('les audiences publicitaires construites depuis un segment de contacts : la création chez Meta et le suivi de leur poussée');
@@ -168,14 +168,14 @@ export const OFFRES_SUPERIEURES: Readonly<Record<string, RouteOffreSuperieure>> 
   'GET /hubspot/deal-stages': HUBSPOT,
 
   // l’agent de Meta (Meta Business Agent)
-  'GET /mba-budget': MBA,
-  'PUT /mba-budget': MBA,
-  'GET /mba-insights': MBA,
+  'GET /mba-budget': outil('get_meta_agent_budget'),
+  'PUT /mba-budget': outil('set_meta_agent_budget'),
+  'GET /mba-insights': outil('get_meta_agent_stats'),
   'GET /mba/:phoneNumberId/completion': outil('get_meta_agent'),
   'GET /mba/:phoneNumberId/messages': outil('get_meta_agent'),
   'GET /mba/:phoneNumberId/status': outil('get_meta_agent'),
-  'PATCH /mba/:phoneNumberId/settings': MBA,
-  'PUT /mba/:phoneNumberId/rollout': MBA,
+  'PATCH /mba/:phoneNumberId/settings': outil('update_meta_agent_settings'),
+  'PUT /mba/:phoneNumberId/rollout': outil('set_meta_agent_active'),
   'GET /mba/:phoneNumberId/business-info': outil('get_meta_agent_business_info'),
   'PATCH /mba/:phoneNumberId/business-info': outil('update_meta_agent_business_info'),
   'GET /mba/:phoneNumberId/faq': outil('list_meta_agent_faq'),
@@ -200,5 +200,5 @@ export const OFFRES_SUPERIEURES: Readonly<Record<string, RouteOffreSuperieure>> 
   'DELETE /mba/:phoneNumberId/files/:fileId': outil('delete_meta_agent_file'),
   'POST /mba/:phoneNumberId/test': outil('test_meta_agent'),
   'GET /mba/:phoneNumberId/test/essais': outil('list_meta_agent_tests'),
-  'PUT /mba-activation': MBA,
+  'PUT /mba-activation': outil('set_meta_agent_active'),
 };

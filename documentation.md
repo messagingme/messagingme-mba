@@ -7728,7 +7728,7 @@ requête qu'une route servie apprend à lire prend donc sa ligne elle aussi, sin
 Les routes Business et Entreprise ont leur table, `tests/parite/offres-superieures.ts`, la liste de travail du lot 7 du
 CSM : chaque route y dit ce qu'un outil devra en exposer, ou les outils qui la servent (pour l'agent de Meta : l'état, la
 fiche d'activité, la FAQ, les compétences et le bac à sable depuis la livraison 7.1, les messages interactifs, les sites
-et les documents depuis la 7.2). `tests/parite-offres-superieures.test.ts`
+et les documents depuis la 7.2, les réglages, l'interrupteur, le plafond et le tableau des 30 jours depuis la 7.3). `tests/parite-offres-superieures.test.ts`
 exige que chaque outil nommé existe et porte une fonction d'offre fermée au Pro, comme la route.
 
 ---

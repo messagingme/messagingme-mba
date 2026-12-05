@@ -6,8 +6,9 @@ import { ECRITURES_PAR_IMPORT } from '../src/mcp/outils-agent-meta';
 import { OUTILS, type DepsMcp } from '../src/mcp/outils';
 import { RefusOutil } from '../src/mcp/saisie';
 import { MetaApiError } from '../src/meta/errors';
-import type { AgentSettings, BusinessInfo, Faq, MbaClient, Skill } from '../src/mba/client';
-import type { MbaRouteDeps } from '../src/http/mba';
+import type { AgentSettings, BudgetAgent, BusinessInfo, Faq, InsightConversations, InsightEvenement, InsightOutil, MbaClient, Skill } from '../src/mba/client';
+import { ETAT_META_ILLISIBLE, META_A_REFUSE, SANS_ENTREPRISE, type MbaRouteDeps } from '../src/http/mba';
+import type { ModeRepondeur } from '../src/repondeur/mode';
 import type { EssaiMba, EssaiMbaAEcrire } from '../src/mba/essais';
 import type { KnowledgeFile, Website } from '../src/mba/client';
 import type { CreationMessageInteractif, MessageInteractif, ModificationMessageInteractif } from '../src/mba/messages-interactifs';
@@ -48,7 +49,13 @@ class FauxMeta {
     }
   }
 
-  async isEligible(pn: string): Promise<boolean> { this.appels.push(`isEligible ${pn}`); return this.eligible; }
+  /** Levée par chaque lecture de l'éligibilité tant qu'elle est posée : la question n'a pas pu être posée. */
+  illisible: Error | null = null;
+  async isEligible(pn: string): Promise<boolean> {
+    this.appels.push(`isEligible ${pn}`);
+    if (this.illisible) throw this.illisible;
+    return this.eligible;
+  }
   async getSettings(pn: string): Promise<AgentSettings | null> { this.appels.push(`getSettings ${pn}`); return structuredClone(this.settings); }
   async getBusinessInfo(pn: string): Promise<BusinessInfo> { this.appels.push(`getBusinessInfo ${pn}`); return structuredClone(this.bi); }
   async putBusinessInfo(pn: string, info: BusinessInfo): Promise<BusinessInfo> {
@@ -136,6 +143,38 @@ class FauxMeta {
     this.ecrire(`test ${pn} ${message} ${conversationId ?? '-'}`);
     return { agent_response: 'Nous ouvrons à 9 h.', conversation_id: conversationId ?? 'conv-1', quick_replies: ['Merci'] };
   }
+  // Livraison 7.3 : les réglages, réécrits en entier comme le PUT de Meta ; le plafond, tenu par le Business Manager ; le tableau.
+  async putSettings(pn: string, s: AgentSettings, agentId?: string): Promise<{ success: true }> {
+    this.ecrire(`putSettings ${pn} ${agentId ?? '-'}`);
+    this.settings = structuredClone(s);
+    return { success: true };
+  }
+  budgets: BudgetAgent[] = [];
+  /** Levée par chaque lecture des plafonds tant qu'elle est posée. */
+  refusBudgets: Error | null = null;
+  async lireBudgets(bm: string): Promise<BudgetAgent[]> {
+    this.appels.push(`lireBudgets ${bm}`);
+    if (this.refusBudgets) throw this.refusBudgets;
+    return structuredClone(this.budgets);
+  }
+  async ecrireBudgets(bm: string, budgets: readonly BudgetAgent[]): Promise<void> {
+    this.ecrire(`ecrireBudgets ${bm} ${JSON.stringify(budgets)}`);
+    this.budgets = structuredClone([...budgets]);
+  }
+  /** Ce que rend chaque lecture du tableau ; une erreur la fait échouer. */
+  tableau: { conversations: InsightConversations | Error; outils: InsightOutil[] | Error; evenements: InsightEvenement[] | Error } = {
+    conversations: { traitees: 12, enAttenteEquipe: 3 },
+    outils: [{ nom: 'EngageMe › add_tag', brut: 'ag-1_EngageMe__add_tag', conversations: 4, latenceMs: 850, succes: 0.75, erreurs: 0.25, timeouts: 0 }],
+    evenements: [{ type: 'order_shipped', recus: 9, traites: 8, latenceMs: 1200 }],
+  };
+  private lu<V>(geste: string, v: V | Error): V {
+    this.appels.push(geste);
+    if (v instanceof Error) throw v;
+    return structuredClone(v);
+  }
+  async insightsConversations(pn: string, debut: string, fin: string): Promise<InsightConversations> { return this.lu(`insightsConversations ${pn} ${debut} ${fin}`, this.tableau.conversations); }
+  async insightsOutils(pn: string, debut: string, fin: string): Promise<InsightOutil[]> { return this.lu(`insightsOutils ${pn} ${debut} ${fin}`, this.tableau.outils); }
+  async insightsEvenements(pn: string, debut: string, fin: string): Promise<InsightEvenement[]> { return this.lu(`insightsEvenements ${pn} ${debut} ${fin}`, this.tableau.evenements); }
 }
 
 interface Banc {
@@ -154,13 +193,29 @@ interface Banc {
   suppressions: Array<Parameters<MbaRouteDeps['journaliserSuppression']>[1]>;
   essais: EssaiMbaAEcrire[];
   clientsOuverts: string[];
+  /** Notre drapeau de l'agent de Meta, chaque fois qu'il est écrit ; les messages de passage posés en base ; les comptes WhatsApp lus chez Meta. */
+  drapeaux: boolean[];
+  choixPassage: unknown[];
+  wabasLus: string[];
 }
 
-function banc(o: { numero?: string | null; messages?: () => Promise<number>; essaisEnPanne?: boolean; messageEnBase?: boolean; dialog360?: boolean } = {}): Banc {
+function banc(o: {
+  numero?: string | null; messages?: () => Promise<number>; essaisEnPanne?: boolean; messageEnBase?: boolean; dialog360?: boolean;
+  /** Le compte WhatsApp de l'espace et son Business Manager chez Meta (7.3) ; le mode de passage de main de l'espace. */
+  waba?: string | null; bm?: string | null; modePassage?: 'always' | 'never';
+  /** Qui répond au client au départ (« Qui répond au client ») : l'équipe par défaut, comme un espace neuf. */
+  repondeur?: 'equipe' | 'mba' | 'agent';
+} = {}): Banc {
   const meta = new FauxMeta();
   const suppressions: Banc['suppressions'] = [];
   const essais: EssaiMbaAEcrire[] = [];
   const clientsOuverts: string[] = [];
+  const drapeaux: boolean[] = [];
+  const choixPassage: unknown[] = [];
+  const wabasLus: string[] = [];
+  const repondeur: { mode: ModeRepondeur; mbaEnabled: boolean; agentId: string | null } = {
+    mode: o.repondeur ?? 'equipe', mbaEnabled: o.repondeur === 'mba', agentId: o.repondeur === 'agent' ? 'agent-ia-1' : null,
+  };
   const agentMeta = {
     journaliserSuppression: async (tenant: string, ligne: Banc['suppressions'][number]) => {
       expect(tenant).toBe(T);
@@ -172,19 +227,38 @@ function banc(o: { numero?: string | null; messages?: () => Promise<number>; ess
         clientsOuverts.push(tenant);
         return meta as unknown as MbaClient;
       },
-      phoneClientForTenant: async () => { throw new Error('inutile ici'); },
+      phoneClientForTenant: async (tenant: string) => {
+        expect(tenant).toBe(T);
+        return {
+          getWabaHealth: async (waba: string) => {
+            wabasLus.push(waba);
+            return o.bm === null ? {} : { ownerBusinessId: o.bm ?? 'bm-1', ownerBusinessName: 'Vélos SAS' };
+          },
+        };
+      },
     },
     repo: {
       getTenantPhoneNumberId: async (tenant: string) => (tenant === T ? (o.numero === undefined ? PN : o.numero) : null),
-      getTenantWabaId: async () => null,
+      getTenantWabaId: async (tenant: string) => (tenant === T ? (o.waba === undefined ? 'waba-1' : o.waba) : null),
       phoneNumberBelongsToTenant: async () => { throw new Error('les outils résolvent le numéro, ils ne le reçoivent pas'); },
     },
     reglages: {
-      setMbaEnabled: async () => { throw new Error('inutile ici'); },
-      get: async () => { throw new Error('inutile ici'); },
+      // 🔴 La règle de `PgTenantSettingsStore.setMbaEnabled`, dans la même écriture que le drapeau : allumer quand personne ne
+      // répond (l'équipe, ou une cible disparue) passe en mode `mba`, éteindre en mode `mba` rend la main à l'équipe.
+      setMbaEnabled: async (tenant: string, enabled: boolean) => {
+        expect(tenant).toBe(T);
+        drapeaux.push(enabled);
+        if (enabled && (repondeur.mode === 'equipe' || (repondeur.mode === 'agent' && repondeur.agentId === null))) repondeur.mode = 'mba';
+        else if (!enabled && repondeur.mode === 'mba') repondeur.mode = 'equipe';
+        repondeur.mbaEnabled = enabled;
+      },
+      get: async () => ({
+        mbaEnabled: repondeur.mbaEnabled, repondeurMode: repondeur.mode, repondeurAgentId: repondeur.agentId, repondeurWorkflowId: null,
+        repondeurAdresseId: null, mbaHandoffMode: o.modePassage ?? null,
+      }),
       horairesEffectifs: async () => { throw new Error('inutile ici'); },
       lireMessagePassage: async () => (o.messageEnBase ? { message_selection: 'CUSTOM' as const, message: 'Un conseiller vous répond.' } : null),
-      poserMessagePassage: async () => { throw new Error('inutile ici'); },
+      poserMessagePassage: async (tenant: string, choix: unknown) => { expect(tenant).toBe(T); choixPassage.push(choix); },
     },
     attendre: async () => {},
     // Le seul formulaire publié de l'espace : 123.
@@ -202,7 +276,7 @@ function banc(o: { numero?: string | null; messages?: () => Promise<number>; ess
     },
     stats: { messagesEcritsParMba: o.messages ?? (async () => 42) },
   } satisfies MbaRouteDeps;
-  const b: Banc = { deps: {} as DepsMcp, meta, suppressions, essais, clientsOuverts, telechargements: [], refusTelechargement: null, contenu: Buffer.from('%PDF-1.7'), placeLibre: true, places: 0, plafondLibre: true, consommations: 0 };
+  const b: Banc = { deps: {} as DepsMcp, meta, suppressions, essais, clientsOuverts, drapeaux, choixPassage, wabasLus, telechargements: [], refusTelechargement: null, contenu: Buffer.from('%PDF-1.7'), placeLibre: true, places: 0, plafondLibre: true, consommations: 0 };
   const medias = {
     telecharger: async (url: string, plafond: number) => {
       expect(plafond).toBe(20 * 1024 * 1024);
@@ -225,7 +299,7 @@ async function refus(promesse: Promise<unknown>): Promise<RefusOutil> {
 describe('le numéro de l’espace, résolu côté serveur', () => {
   it('sans numéro relié, chaque outil refuse en le disant, sans ouvrir de client de Meta', async () => {
     const b = banc({ numero: null });
-    for (const nom of ['get_meta_agent', 'list_meta_agent_faq', 'list_meta_agent_tests']) {
+    for (const nom of ['get_meta_agent', 'list_meta_agent_faq', 'list_meta_agent_tests', 'get_meta_agent_stats']) {
       const r = await refus(outil(nom).executer(b.deps, T, {}, PERSONNE));
       expect(r.code).toBe('conflict');
       expect(r.message).toContain('start_whatsapp_connection');
@@ -643,7 +717,7 @@ describe('les sites et les documents (livraison 7.2)', () => {
     const page = readFileSync(resolve(__dirname, '../web/app/mba/parametres/page.tsx'), 'utf8');
     const onglets = /const ONGLETS = \[([^\]]+)\] as const;/.exec(page)?.[1];
     expect(onglets, 'la liste des onglets de la page n’est plus là où ce test la cherche').toBeTruthy();
-    for (const o of ['business', 'faq', 'competences', 'test', 'messages_interactifs', 'sites', 'fichiers']) expect(onglets, o).toContain(`'${o}'`);
+    for (const o of ['business', 'faq', 'competences', 'test', 'messages_interactifs', 'sites', 'fichiers', 'apercu', 'activation']) expect(onglets, o).toContain(`'${o}'`);
   });
 
   it('refuse une extension que Meta ne prend pas, un fichier refusé au téléchargement, et sans place libre', async () => {
@@ -662,5 +736,248 @@ describe('les sites et les documents (livraison 7.2)', () => {
     const b = banc();
     await outil('delete_meta_agent_file').executer(b.deps, T, { file_id: 'd0' }, PERSONNE);
     expect(b.suppressions).toMatchObject([{ element: 'fichier', cible: 'd0', libelle: 'Document : ancien.pdf', acteurId: MOI }]);
+  });
+});
+
+describe('les réglages, l’interrupteur, le plafond et le tableau (livraison 7.3)', () => {
+  const ecrits = (b: Banc, geste: string) => b.meta.appels.filter((a) => a.startsWith(geste));
+
+  it('update_meta_agent_settings ne change que les champs donnés, et l’audience reste celle que Meta tient', async () => {
+    const b = banc();
+    const r = await outil('update_meta_agent_settings').executer(b.deps, T, { never_say_phrases: [' gratuit ', 'promo'], follow_up: true }, PERSONNE);
+    expect(ecrits(b, 'putSettings')).toEqual([`putSettings ${PN} ag-1`]);
+    expect(b.meta.settings).toEqual({
+      agent_id: 'ag-1', rollout: { enabled: true }, ai_audience: 'ALLOWLISTED_ONLY', followup: { enabled: true }, never_say_phrases: ['gratuit', 'promo'],
+    });
+    expect(r).toEqual({ settings: { switched_on: true, audience: 'ALLOWLISTED_ONLY', follow_up: true, never_say_phrases: ['gratuit', 'promo'], hand_off: null } });
+    // Une liste vide efface les phrases interdites.
+    await outil('update_meta_agent_settings').executer(b.deps, T, { never_say_phrases: [] }, PERSONNE);
+    expect(b.meta.settings?.never_say_phrases).toEqual([]);
+    expect([b.choixPassage, b.suppressions]).toEqual([[], []]);
+  });
+
+  it('le message de passage va avec son choix, CUSTOM exige le texte, et le choix accepté par Meta est gardé en base', async () => {
+    const b = banc({ modePassage: 'never' });
+    const u = outil('update_meta_agent_settings');
+    expect((await refus(u.executer(b.deps, T, { hand_off_message: 'Un conseiller arrive.' }, PERSONNE))).message)
+      .toBe('hand_off_message s’envoie avec hand_off_message_selection');
+    expect((await refus(u.executer(b.deps, T, { hand_off_message_selection: 'CUSTOM' }, PERSONNE))).message)
+      .toBe('hand_off_message requis avec hand_off_message_selection CUSTOM');
+    expect(ecrits(b, 'putSettings')).toEqual([]);
+    await u.executer(b.deps, T, { hand_off_message_selection: 'CUSTOM', hand_off_message: ' Un conseiller arrive. ' }, PERSONNE);
+    // Sans hand_off_enabled, l'interrupteur du passage suit le mode de l'espace (« jamais » ici) : Meta refuse un bloc sans lui.
+    expect(b.meta.settings?.handoff).toEqual({ enabled: false, message: 'Un conseiller arrive.', message_selection: 'CUSTOM' });
+    expect(b.choixPassage).toEqual([{ message_selection: 'CUSTOM', message: 'Un conseiller arrive.' }]);
+  });
+
+  it('🔴 un choix de message que Meta refuse n’entre pas en base, et le refus porte la phrase de Meta', async () => {
+    const b = banc();
+    b.meta.refus = new MetaApiError(400, { message: 'Invalid parameter', type: 'OAuthException', code: 100, error_user_msg: 'Message trop long.' });
+    const r = await refus(outil('update_meta_agent_settings').executer(b.deps, T, { hand_off_message_selection: 'AGENT' }, PERSONNE));
+    expect([r.code, r.message]).toEqual(['invalid_args', 'Meta a refusé : Message trop long.']);
+    expect(b.choixPassage).toEqual([]);
+  });
+
+  it('refuse sans personne, sans rien à changer, ou sur une valeur hors de son type, sans rien écrire', async () => {
+    const b = banc();
+    const u = outil('update_meta_agent_settings');
+    expect((await refus(u.executer(b.deps, T, { follow_up: true }, null))).code).toBe('forbidden');
+    expect((await refus(u.executer(b.deps, T, {}, PERSONNE))).message).toContain('rien à changer');
+    expect((await refus(u.executer(b.deps, T, { never_say_phrases: ['ok', ' '] }, PERSONNE))).code).toBe('invalid_args');
+    expect((await refus(u.executer(b.deps, T, { never_say_phrases: 'promo' }, PERSONNE))).code).toBe('invalid_args');
+    expect((await refus(u.executer(b.deps, T, { follow_up: 'oui' }, PERSONNE))).message).toContain('follow_up');
+    expect((await refus(u.executer(b.deps, T, { hand_off_message_selection: 'HUMAN' }, PERSONNE))).message).toContain('DEFAULT, AGENT ou CUSTOM');
+    expect(u.phraseClesInconnues?.(['audience'])).toContain('set_default_responder');
+    // Le passage lui-même suit le mode de l'espace, que le balayage réapplique : l'outil ne l'écrit pas chez Meta.
+    expect(u.phraseClesInconnues?.(['hand_off_enabled'])).toContain('onglet Aperçu');
+    expect(u.phraseClesInconnues?.(['couleur'])).toBeUndefined();
+    expect(ecrits(b, 'putSettings')).toEqual([]);
+  });
+
+  it('set_meta_agent_active éteint l’agent chez Meta sans toucher au reste de ses réglages, puis notre drapeau', async () => {
+    const b = banc();
+    expect(await outil('set_meta_agent_active').executer(b.deps, T, { enabled: false }, PERSONNE))
+      .toEqual({ enabled: false, at_meta: 'applied', phone_number_id: PN, responder: 'equipe' });
+    expect(b.meta.settings).toMatchObject({ rollout: { enabled: false }, never_say_phrases: ['promo'], ai_audience: 'ALLOWLISTED_ONLY', followup: { enabled: false } });
+    expect(b.drapeaux).toEqual([false]);
+  });
+
+  it('🔴 allumé quand l’équipe répond : la liste, le rollout, la consigne STOP, puis il devient le répondeur et répond à tous', async () => {
+    const b = banc();
+    b.meta.settings = { ...b.meta.settings!, rollout: { enabled: false } };
+    expect(await outil('set_meta_agent_active').executer(b.deps, T, { enabled: true }, PERSONNE))
+      .toEqual({ enabled: true, at_meta: 'applied', phone_number_id: PN, responder: 'mba' });
+    expect(b.meta.settings).toMatchObject({ rollout: { enabled: true }, ai_audience: 'EVERYONE' });
+    expect(ecrits(b, 'createSkill')).toEqual([expect.stringContaining('arret-des-messages')]);
+    expect(b.drapeaux).toEqual([true]);
+  });
+
+  it('avec un autre répondeur, allumé il reste en veille : la liste, et seuls les contacts qu’un scénario lui confie', async () => {
+    const b = banc({ repondeur: 'agent' });
+    b.meta.settings = { ...b.meta.settings!, rollout: { enabled: false } };
+    expect(await outil('set_meta_agent_active').executer(b.deps, T, { enabled: true }, PERSONNE))
+      .toEqual({ enabled: true, at_meta: 'applied', phone_number_id: PN, responder: 'agent' });
+    expect(b.meta.settings).toMatchObject({ rollout: { enabled: true }, ai_audience: 'ALLOWLISTED_ONLY' });
+  });
+
+  it('éteint quand il est le répondeur : l’équipe reprend, et son audience revient à la liste', async () => {
+    const b = banc({ repondeur: 'mba' });
+    b.meta.settings = { ...b.meta.settings!, ai_audience: 'EVERYONE' };
+    expect(await outil('set_meta_agent_active').executer(b.deps, T, { enabled: false }, PERSONNE))
+      .toEqual({ enabled: false, at_meta: 'applied', phone_number_id: PN, responder: 'equipe' });
+    expect(b.meta.settings).toMatchObject({ rollout: { enabled: false }, ai_audience: 'ALLOWLISTED_ONLY' });
+  });
+
+  it('🔴 les descriptions disent ce que l’interrupteur et le plafond font vraiment', () => {
+    expect(outil('set_meta_agent_active').description).toContain('BECOMES the workspace default responder and answers EVERY customer');
+    for (const nom of ['get_meta_agent_budget', 'set_meta_agent_budget']) {
+      const d = outil(nom).description;
+      for (const mots of ['SPENDING cap', 'EACH conversation', 'NOT a spending cap', 'other workspaces included']) expect(d, `${nom} : ${mots}`).toContain(mots);
+    }
+    expect(outil('set_meta_agent_budget').entree.properties.unit?.description).toContain('not a spending cap');
+  });
+
+  it('sans agent à piloter (aucun numéro, numéro pas ouvert par Meta), seul notre drapeau change, et l’outil le dit', async () => {
+    const sans = banc({ numero: null });
+    // Sans agent à piloter, la règle du drapeau joue quand même : l'outil rend le répondeur qui en résulte.
+    expect(await outil('set_meta_agent_active').executer(sans.deps, T, { enabled: true }, PERSONNE))
+      .toEqual({ enabled: true, at_meta: 'no_number', phone_number_id: null, responder: 'mba' });
+    expect([sans.drapeaux, sans.clientsOuverts]).toEqual([[true], []]);
+    const b = banc();
+    b.meta.eligible = false;
+    expect(await outil('set_meta_agent_active').executer(b.deps, T, { enabled: true }, PERSONNE))
+      .toEqual({ enabled: true, at_meta: 'not_eligible', phone_number_id: PN, responder: 'mba' });
+    expect([b.drapeaux, ecrits(b, 'putSettings')]).toEqual([[true], []]);
+  });
+
+  it('🔴 un état illisible ou un refus de Meta ne change rien chez nous, et se dit avec la phrase de la console', async () => {
+    const b = banc();
+    const s = outil('set_meta_agent_active');
+    b.meta.illisible = new Error('réseau');
+    const illisible = await refus(s.executer(b.deps, T, { enabled: false }, PERSONNE));
+    expect([illisible.code, illisible.message]).toEqual(['unavailable', ETAT_META_ILLISIBLE]);
+    b.meta.illisible = null;
+    b.meta.refus = new MetaApiError(400, { message: 'Invalid parameter', type: 'OAuthException', code: 100 });
+    const refuse = await refus(s.executer(b.deps, T, { enabled: false }, PERSONNE));
+    expect([refuse.code, refuse.message]).toEqual(['conflict', META_A_REFUSE]);
+    expect(b.drapeaux).toEqual([]);
+    expect((await refus(s.executer(b.deps, T, { enabled: 'oui' }, PERSONNE))).code).toBe('invalid_args');
+    expect((await refus(s.executer(b.deps, T, { enabled: true }, null))).code).toBe('forbidden');
+    expect(b.drapeaux).toEqual([]);
+  });
+
+  it('un numéro relié par 360dialog : la phrase des autres outils, jamais « réessayez », et rien d’écrit', async () => {
+    const b = banc({ dialog360: true });
+    const r = await refus(outil('set_meta_agent_active').executer(b.deps, T, { enabled: true }, PERSONNE));
+    expect([r.code, r.message]).toEqual(['conflict', 'Cette fonction n’est pas disponible pour un numéro relié par 360dialog.']);
+    expect(b.drapeaux).toEqual([]);
+  });
+
+  it('get_meta_agent_budget lit le plafond sur le Business Manager du compte WhatsApp, relu chez Meta', async () => {
+    const b = banc();
+    const g = outil('get_meta_agent_budget');
+    expect(await g.executer(b.deps, T, {}, null)).toEqual({ cap: null, other_caps: 0, business: 'Vélos SAS' });
+    b.meta.budgets = [
+      { budget_id: 'b1', unit_type: 'ai_turn', time_window: 'thirty_days', max_budget: 500 },
+      { budget_id: 'b2', unit_type: 'token', time_window: 'one_day', max_budget: 9000 },
+    ];
+    expect(await g.executer(b.deps, T, {}, null)).toEqual({
+      cap: { unit: 'ai_turn', window: 'thirty_days', max: 500, applies_to: 'each_conversation', spending_cap: false }, other_caps: 1, business: 'Vélos SAS',
+    });
+    expect([b.wabasLus, b.meta.appels]).toEqual([['waba-1', 'waba-1'], ['lireBudgets bm-1', 'lireBudgets bm-1']]);
+  });
+
+  it('sans compte relié ou sans Business Manager connu, la phrase de la console ; un 403 de Meta, la sienne', async () => {
+    for (const o of [{ waba: null }, { bm: null }]) {
+      const b = banc(o);
+      const r = await refus(outil('get_meta_agent_budget').executer(b.deps, T, {}, null));
+      expect([r.code, r.message]).toEqual(['conflict', SANS_ENTREPRISE]);
+      expect(b.meta.appels).toEqual([]);
+    }
+    const b = banc();
+    b.meta.refusBudgets = new MetaApiError(403, { message: 'The agent budget API is not enabled for this business integration', type: 'OAuthException', code: 200 });
+    for (const [nom, args] of [['get_meta_agent_budget', {}], ['set_meta_agent_budget', { remove_cap: true }]] as const) {
+      const r = await refus(outil(nom).executer(b.deps, T, args, PERSONNE));
+      expect([r.code, r.message], nom).toEqual(['conflict', 'Meta n’ouvre pas encore le plafond de l’agent à ce Business Manager (refus 403). Le plafond se règle alors dans WhatsApp Manager.']);
+    }
+    expect(ecrits(b, 'ecrireBudgets')).toEqual([]);
+  });
+
+  it('set_meta_agent_budget pose un plafond, le retire, et rend ce que Meta applique, relu', async () => {
+    const b = banc();
+    const s = outil('set_meta_agent_budget');
+    expect(await s.executer(b.deps, T, { unit: 'ai_turn', window: 'seven_days', max: 200 }, PERSONNE)).toEqual({
+      cap: { unit: 'ai_turn', window: 'seven_days', max: 200, applies_to: 'each_conversation', spending_cap: false }, other_caps: 0, business: 'Vélos SAS',
+    });
+    expect(await s.executer(b.deps, T, { remove_cap: true }, PERSONNE)).toEqual({ cap: null, other_caps: 0, business: 'Vélos SAS' });
+    expect(ecrits(b, 'ecrireBudgets')).toEqual([
+      'ecrireBudgets bm-1 [{"unit_type":"ai_turn","time_window":"seven_days","max_budget":200}]',
+      'ecrireBudgets bm-1 []',
+    ]);
+  });
+
+  it('🔴 Meta remplace TOUS les plafonds : un plafond posé ailleurs ne disparaît que sur replace_other_caps', async () => {
+    const b = banc();
+    b.meta.budgets = [
+      { unit_type: 'ai_turn', time_window: 'thirty_days', max_budget: 500 },
+      { unit_type: 'token', time_window: 'one_day', max_budget: 9000 },
+    ];
+    const s = outil('set_meta_agent_budget');
+    for (const args of [{ remove_cap: true }, { unit: 'ai_turn', window: 'seven_days', max: 100, replace_other_caps: false }]) {
+      const r = await refus(s.executer(b.deps, T, args, PERSONNE));
+      expect([r.code, r.message]).toEqual(['conflict', 'Meta tient 1 autre(s) plafond(s) sur ce Business Manager, posé(s) ailleurs : les remplacer demande replace_other_caps']);
+    }
+    expect(ecrits(b, 'ecrireBudgets')).toEqual([]);
+    await s.executer(b.deps, T, { unit: 'token', window: 'one_day', max: 1000, replace_other_caps: true }, PERSONNE);
+    expect(b.meta.budgets).toEqual([{ unit_type: 'token', time_window: 'one_day', max_budget: 1000 }]);
+  });
+
+  it('🔴 un plafond en réponses ne prend la place du plafond de dépense en jetons que sur replace_spending_cap', async () => {
+    const b = banc();
+    b.meta.budgets = [{ unit_type: 'token', time_window: 'thirty_days', max_budget: 10_000_000 }];
+    const s = outil('set_meta_agent_budget');
+    const r = await refus(s.executer(b.deps, T, { unit: 'ai_turn', window: 'thirty_days', max: 500 }, PERSONNE));
+    expect([r.code, r.message]).toEqual(['conflict', 'le plafond en jetons borne la dépense de tout le Business Manager ; un plafond en réponses ne borne que chaque conversation, pas la dépense : le mettre à sa place laisserait la dépense sans borne, ce que replace_spending_cap autorise']);
+    expect(ecrits(b, 'ecrireBudgets')).toEqual([]);
+    // Un autre plafond en jetons passe : la dépense reste bornée.
+    expect(await s.executer(b.deps, T, { unit: 'token', window: 'seven_days', max: 2_000_000 }, PERSONNE))
+      .toMatchObject({ cap: { unit: 'token', applies_to: 'business_manager', spending_cap: true } });
+    expect(await s.executer(b.deps, T, { unit: 'ai_turn', window: 'thirty_days', max: 500, replace_spending_cap: true }, PERSONNE))
+      .toMatchObject({ cap: { unit: 'ai_turn', spending_cap: false } });
+    expect(b.meta.budgets).toEqual([{ unit_type: 'ai_turn', time_window: 'thirty_days', max_budget: 500 }]);
+  });
+
+  it('refuse un plafond incomplet, mêlé à son retrait, hors de ses valeurs, ou sans personne, sans rien demander à Meta', async () => {
+    const b = banc();
+    const s = outil('set_meta_agent_budget');
+    const invalides: Array<Record<string, unknown>> = [
+      {}, { remove_cap: false }, { remove_cap: false, unit: 'ai_turn', window: 'seven_days', max: 5 },
+      { unit: 'ai_turn', window: 'seven_days' }, { remove_cap: true, max: 5 },
+      { unit: 'euro', window: 'seven_days', max: 5 }, { unit: 'ai_turn', window: 'one_week', max: 5 },
+      { unit: 'ai_turn', window: 'seven_days', max: 0 }, { unit: 'ai_turn', window: 'seven_days', max: 2.5 },
+      { unit: 'ai_turn', window: 'seven_days', max: '100' },
+    ];
+    for (const args of invalides) expect((await refus(s.executer(b.deps, T, args, PERSONNE))).code, JSON.stringify(args)).toBe('invalid_args');
+    expect((await refus(s.executer(b.deps, T, { remove_cap: true }, null))).code).toBe('forbidden');
+    expect([b.meta.appels, b.wabasLus]).toEqual([[], []]);
+  });
+
+  it('get_meta_agent_stats rend le tableau des 30 jours ; une lecture en panne vaut null sans éteindre les autres', async () => {
+    const b = banc();
+    const r = await outil('get_meta_agent_stats').executer(b.deps, T, {}, null) as { period: { from: string; to: string } };
+    expect(r).toEqual({
+      period: { from: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), to: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) },
+      conversations: { answered: 12, waiting_for_team: 3 },
+      tools: [{ name: 'EngageMe › add_tag', raw_name: 'ag-1_EngageMe__add_tag', conversations: 4, latency_ms: 850, success_rate: 0.75, error_rate: 0.25, timeout_rate: 0 }],
+      events: [{ type: 'order_shipped', received: 9, handled: 8, latency_ms: 1200 }],
+      messages_written: 42,
+      price_per_message_usd: { min: 0.04, max: 0.05 },
+    });
+    expect(b.meta.appels).toContain(`insightsConversations ${PN} ${r.period.from} ${r.period.to}`);
+    const panne = banc({ messages: async () => { throw new Error('base'); } });
+    panne.meta.tableau.outils = new Error('Meta');
+    panne.meta.tableau.conversations = new MetaApiError(500, null);
+    expect(await outil('get_meta_agent_stats').executer(panne.deps, T, {}, null))
+      .toMatchObject({ conversations: null, tools: null, events: [{ type: 'order_shipped' }], messages_written: null });
   });
 });

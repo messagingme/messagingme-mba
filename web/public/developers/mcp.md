@@ -251,6 +251,11 @@ Les outils marqués « connexion OAuth requise » agissent au nom d’une person
 | list_meta_agent_files | mcp:read | Les documents de la connaissance de l’agent de Meta. |
 | add_meta_agent_file | mcp:write connexion OAuth requise | Déposer un document dans la connaissance de l’agent de Meta, depuis son adresse. |
 | delete_meta_agent_file | mcp:write connexion OAuth requise | Retirer un document de la connaissance de l’agent de Meta. |
+| update_meta_agent_settings | mcp:write connexion OAuth requise | Régler l’agent de Meta : phrases interdites, relance, message du passage à l’équipe. |
+| set_meta_agent_active | mcp:write connexion OAuth requise | Allumer ou éteindre l’agent de Meta ; allumé quand l’équipe répond, il devient le répondeur. |
+| get_meta_agent_budget | mcp:read | Le plafond de l’agent de Meta : en jetons, la dépense ; en réponses, chaque conversation. |
+| set_meta_agent_budget | mcp:write connexion OAuth requise | Poser ou retirer le plafond de l’agent de Meta, en jetons (la dépense) ou en réponses (par conversation). |
+| get_meta_agent_stats | mcp:read | Le tableau de l’agent de Meta sur 30 jours : conversations, outils, messages. |
 
 ### Conversations
 

@@ -63,7 +63,7 @@ interface BlocDeLEditeur {
  * le test rougit et dit de retirer son entrée (et le bloc de la liste que nomme la description de `get_scenario`, qui en
  * cite une partie). Le bloc « Message RCS » et l'envoi à l'agent de Meta (« Envoyer au MBA »), que la recette ne dit pas
  * non plus, ne sont pas laissés à l'éditeur : ils attendent le lot 7, où `OFFRES_SUPERIEURES` les nomme
- * (`tests/parite/offres-superieures.ts`, `RCS` et `MBA`).
+ * (`tests/parite/offres-superieures.ts`, `RCS` et `MBA_OUTILS`).
  */
 export const RESTE_A_L_EDITEUR = {
   // Le saut vers un bloc de n'importe quel scénario de l'espace, par son code public (RC5).
@@ -610,7 +610,7 @@ export const ADRESSES: Readonly<Record<string, Decision>> = {
   // « A cliqué sur le lien » et le champ rempli par la date ou la dernière saisie avec la 7g-7 (B10) ; l'E-mail, l'Appel API
   // et la Fonction JS avec la 7g-8 ; la Condition et les suites des sorties d'un agent avec la 7g-9. Décision écrite (B10,
   // livraison 8e) : ce qu'elle ne dit pas reste à l'éditeur, bloc par bloc (`RESTE_A_L_EDITEUR`), sauf le bloc « Message
-  // RCS » et l'envoi à l'agent de Meta, au lot 7 (`OFFRES_SUPERIEURES`, `RCS` et `MBA`).
+  // RCS » et l'envoi à l'agent de Meta, au lot 7 (`OFFRES_SUPERIEURES`, `RCS` et `MBA_OUTILS`).
   'POST /workflows': outil('create_scenario'),
   'POST /workflows/:id/duplicate': outil('duplicate_scenario'),
   'GET /workflows': outil('list_scenarios'),

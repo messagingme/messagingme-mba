@@ -422,6 +422,12 @@ export const CATALOGUE_MCP = {
   list_meta_agent_files: { scope: 'mcp:read' },
   add_meta_agent_file: { scope: 'mcp:write', exigePersonne: true },
   delete_meta_agent_file: { scope: 'mcp:write', exigePersonne: true },
+  /** Ses réglages, son interrupteur, son plafond de dépense et son tableau des 30 jours (livraison 7.3). */
+  update_meta_agent_settings: { scope: 'mcp:write', exigePersonne: true },
+  set_meta_agent_active: { scope: 'mcp:write', exigePersonne: true },
+  get_meta_agent_budget: { scope: 'mcp:read' },
+  set_meta_agent_budget: { scope: 'mcp:write', exigePersonne: true },
+  get_meta_agent_stats: { scope: 'mcp:read' },
 } as const satisfies Record<string, { scope: ScopeMcp; exigePersonne?: true }>;
 
 export type NomOutilMcp = keyof typeof CATALOGUE_MCP;

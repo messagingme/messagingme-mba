@@ -747,6 +747,28 @@ describe('GET /tenants/:tenantId/mba/:phoneNumberId/messages', () => {
  * LE PLAFOND DE L'AGENT (2026-10-02). Il se règle chez Meta sur le BUSINESS MANAGER propriétaire du compte WhatsApp
  * (mesuré : le numéro rend 404), que le serveur résout lui-même ; et le POST de Meta REMPLACE tous les plafonds.
  */
+describe('PUT /tenants/:tenantId/mba-activation', () => {
+  const A = '/tenants/t1/mba-activation';
+  const corps = (enabled: boolean) => ({ ...h(adminTok), payload: JSON.stringify({ enabled }) });
+  const avecNumero = (drapeaux: boolean[]): Partial<MbaRouteDeps> => ({
+    repo: { getTenantPhoneNumberId: async () => PN, getTenantWabaId: async () => 'WABA1', phoneNumberBelongsToTenant: async () => true },
+    reglages: { ...mbaInerte.reglages, setMbaEnabled: async (_t: string, e: boolean) => { drapeaux.push(e); } },
+  });
+
+  it('🔴 un état illisible ou un refus de Meta : 409 aux mots de l’écran (les phrases que l’outil partage), et notre drapeau ne bouge pas', async () => {
+    const drapeaux: boolean[] = [];
+    const illisible = app({ isEligible: () => { throw new Error('réseau'); } }, avecNumero(drapeaux));
+    const r1 = await illisible.server.inject({ method: 'PUT', url: A, ...corps(false) });
+    expect([r1.statusCode, r1.json()]).toEqual([409, { error: 'L’état de l’agent chez Meta n’a pas pu être lu. Rien n’a été changé, réessayez dans un instant.' }]);
+    await illisible.server.close();
+    const refuse = app({ putSettings: () => { throw new Error('refus'); } }, avecNumero(drapeaux));
+    const r2 = await refuse.server.inject({ method: 'PUT', url: A, ...corps(false) });
+    expect([r2.statusCode, r2.json()]).toEqual([409, { error: 'Meta a refusé de changer l’état de l’agent. Rien n’a été changé de notre côté.' }]);
+    await refuse.server.close();
+    expect(drapeaux).toEqual([]);
+  });
+});
+
 describe('GET|PUT /tenants/:tenantId/mba-budget', () => {
   const B = '/tenants/t1/mba-budget';
   const json = (corps: unknown) => ({ ...h(adminTok), payload: JSON.stringify(corps) });

@@ -283,6 +283,11 @@ const TEXTES_MCP = {
   list_meta_agent_files: ['Les documents de la connaissance de l’agent de Meta.', 'The documents of the Meta Business Agent knowledge.'],
   add_meta_agent_file: ['Déposer un document dans la connaissance de l’agent de Meta, depuis son adresse.', 'Add a document to the Meta Business Agent knowledge, from its address.'],
   delete_meta_agent_file: ['Retirer un document de la connaissance de l’agent de Meta.', 'Remove a document from the Meta Business Agent knowledge.'],
+  update_meta_agent_settings: ['Régler l’agent de Meta : phrases interdites, relance, message du passage à l’équipe.', 'Set the Meta Business Agent: phrases it never says, follow-up, hand-off message.'],
+  set_meta_agent_active: ['Allumer ou éteindre l’agent de Meta ; allumé quand l’équipe répond, il devient le répondeur.', 'Switch the Meta Business Agent on or off; switched on while the team answers, it becomes the responder.'],
+  get_meta_agent_budget: ['Le plafond de l’agent de Meta : en jetons, la dépense ; en réponses, chaque conversation.', 'The Meta Business Agent cap: in tokens, the spend; in replies, each conversation.'],
+  set_meta_agent_budget: ['Poser ou retirer le plafond de l’agent de Meta, en jetons (la dépense) ou en réponses (par conversation).', 'Set or remove the Meta Business Agent cap, in tokens (the spend) or in replies (per conversation).'],
+  get_meta_agent_stats: ['Le tableau de l’agent de Meta sur 30 jours : conversations, outils, messages.', 'The Meta Business Agent dashboard over 30 days: conversations, tools, messages.'],
 } satisfies Record<NomOutilMcp, readonly [string, string]>;
 
 export const OUTILS_MCP: OutilDocumente[] = (Object.keys(TEXTES_MCP) as NomOutilMcp[]).map((nom) => {
