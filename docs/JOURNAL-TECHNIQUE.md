@@ -5,6 +5,35 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-05 : CSM virtuel, lot 7, livraison 7.4 : les outils de l'agent de Meta depuis Claude, et quand il passe la main
+
+Neuf outils de plus (`8b411af73`, plan `docs/superpowers/plans/2026-12-04-csm-lot7-agent-meta.md`) sur l'onglet
+Outils de l'agent de Meta : lister ses outils, les blocs d'un scénario et les outils MCP qu'on peut lui donner ; créer
+un outil (tag, champ, bloc, scénario, connecteur), donner un outil MCP, corriger, retirer, rallumer ; et le mode de
+passage à l'équipe. Les gestes sont sortis des routes de l'onglet (`src/http/mba-outils.ts`) en fonctions qui rendent
+une `Issue`, et son câblage, écrit en ligne dans `buildServer`, est devenu une constante nommée donnée aux routes et au
+serveur MCP, comme la fonction du mode de passage : la relecture a comparé les huit routes une à une, rien ne change
+pour la console. L'assistant de configuration est exclu (Claude en tient lieu), et la table des offres supérieures a
+pour cela une forme `exclue` motivée. Des quarante-sept routes de l'agent de Meta, quarante et une sont servies et
+quatre exclues ; restent sa publication (deux routes) et le bloc « Envoyer au MBA » (7.5), la 7.4 annoncée ayant été
+coupée en deux.
+
+- La relecture indépendante n'a trouvé aucun rouge, mais un argument contre « directs » : le relais relit la cible
+  d'un outil à chaque appel, donc changer la cible d'un outil déjà envoyé chez Meta vers un bloc ou un scénario, ou
+  rallumer un tel outil, enverrait aussitôt au client, sans l'envoi ni le oui. Depuis Claude, un outil bloc ou
+  scénario ne change plus de cible, aucun outil ne le devient et il ne se rallume pas ; Claude en crée un autre, qui
+  attend l'envoi.
+- Le test de parité des champs a demandé un schéma à la route du mode de passage (elle lisait son corps à la main) :
+  `corpsModePassage`, aux valeurs partagées avec son outil. `PUT /settings`, route morte, sort en exclusion motivée.
+- La 7.3 renvoyait le mode de passage à l'onglet « Aperçu » : c'est l'onglet Activation, corrigé ici.
+- Jaunes corrigés dans la livraison : 360dialog pour le mode de passage, une relecture après écriture qui ne fait plus
+  passer un geste fait pour raté (rejouée, une création butait sur son propre nom), les types de la cible, les
+  descriptions (ce qui agit aussitôt, ce qui attend l'envoi), features.md, le câblage déplacé remis en forme, et un
+  test qui lit dans `src/index.ts` que les deux portes reçoivent les mêmes objets.
+- Tests vérifiés dans les deux sens : 26/26 mutations vues rouges, fichiers restaurés à l'empreinte près.
+- Reste : le déploiement, le plugin, l'essai réel 347 sur la SANDBOX (et le 346 de la 7.3, qui attend la reconnexion
+  du serveur mba), puis la livraison 7.5.
+
 ## 2026-12-05 : CSM virtuel, lot 7, livraison 7.3 : régler, allumer et plafonner l'agent de Meta depuis Claude, et son tableau
 
 Cinq outils de plus (`719d4d4a8`, plan `docs/superpowers/plans/2026-12-04-csm-lot7-agent-meta.md`) : les réglages

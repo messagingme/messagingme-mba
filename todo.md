@@ -1,5 +1,18 @@
 # todo.md : backlog
 
+## 🟡 CSM virtuel, lot 7, livraison 7.4 (les outils de l'agent de Meta depuis Claude) : ce qui reste de la relecture (2026-12-05, aucun rouge)
+
+- **À trancher avec la 7.5** : la console envoie chez Meta, au prochain enregistrement de n'importe quel outil, ceux
+  qu'un autre (Claude) a créés ou corrigés, sans les nommer ; sa confirmation ne nomme que les effacements imprévus
+  (`web/lib/mba-outils.ts`). Le oui de la publication ne sera pas la seule porte tant qu'elle ne les nomme pas.
+- `reglerModeHandoff` rend « appliqué » sans numéro, et pour « toujours » ou « jamais » un échec chez Meta n'est
+  rattrapé par rien, alors que la route et l'écran (« sera appliqué dans quelques minutes ») le promettent. L'outil dit
+  la vraie raison ; la console, non. Antérieur à la 7.4.
+- La cible que rend `list_meta_agent_tools` (avec `label`, `scenario`, `block`) est refusée en entrée : un aller-retour
+  liste puis correction échoue, avec un message clair.
+- `update_meta_agent_tool` est annoncé sans monde ouvert, alors que la nouvelle cible tag ou champ d'un outil déjà
+  envoyé écrit aussitôt sur les fiches.
+
 ## 🟡 CSM virtuel, lot 7, livraison 7.3 (réglages, interrupteur, plafond, tableau de l'agent de Meta) : ce qui reste de la relecture (2026-12-05, deux rouges corrigés)
 
 - `replace_other_caps` vaut pour les plafonds VUS à la lecture : un plafond ajouté chez Meta entre la lecture et
