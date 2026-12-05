@@ -72,6 +72,8 @@ export const MODELE_EMAIL = '0e0e0e0e-1111-4222-8333-444444444444';
 export const APPEL = '0a0a0a0a-1111-4222-8333-444444444444';
 export const MEMBRE_AFFECTE = '7a1b2c3d-4e5f-4a6b-8c7d-8e9f0a1b2c3d';
 export const GROUPE_AFFECTE = '8b2c3d4e-5f6a-4b7c-9d8e-9f0a1b2c3d4e';
+/** Une Sheet choisie dans l'espace (intégration Google Sheets) : la seule où une Action de recette peut écrire. */
+export const SHEET_CHOISIE = '1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789';
 
 export function depsScenarios(over: Partial<DepsScenariosApi> = {}) {
   const store = magasin();
@@ -93,6 +95,8 @@ export function depsScenarios(over: Partial<DepsScenariosApi> = {}) {
   // Les cibles du bloc « Assigner » : un membre actif et un groupe de l'espace, lus seulement quand un bloc les nomme.
   const membres = vi.fn(async () => [{ id: MEMBRE_AFFECTE, nom: 'Alice Martin' }]);
   const groupes = vi.fn(async () => [{ id: GROUPE_AFFECTE, nom: 'Sinistres' }]);
+  // Les Sheets choisies dans l'espace (intégration Google Sheets), lues seulement quand une Action en nomme une.
+  const sheetsGoogle = vi.fn(async () => [{ spreadsheetId: SHEET_CHOISIE, nom: 'Suivi des leads' }]);
   const d: DepsScenariosApi = {
     // Le faux est générique à la main ; `vi.fn` efface le paramètre de type de `remplacerPublieParApi`.
     scenarios: store as unknown as MagasinScenariosApi,
@@ -108,12 +112,13 @@ export function depsScenarios(over: Partial<DepsScenariosApi> = {}) {
     appels,
     membres,
     groupes,
+    sheetsGoogle,
     verifierFichier: async () => null,
     tenantCode: async () => 't1',
     journal,
     ...over,
   };
-  return { d, store, journal, templates, champs, formulaires, fuseau, boitesEmail, modelesEmail, appels, membres, groupes };
+  return { d, store, journal, templates, champs, formulaires, fuseau, boitesEmail, modelesEmail, appels, membres, groupes, sheetsGoogle };
 }
 
 export const recette = (entree: unknown = {

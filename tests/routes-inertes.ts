@@ -1491,6 +1491,16 @@ export const klaviyoInerte: DepsSynchroKlaviyo = {
 export const mcpKlaviyoInerte: Pick<DepsMcp, 'klaviyo'> = { klaviyo: klaviyoInerte };
 /** L'intégration Calendly de l'assistant (tâche 9 du plan Calendly) : aucun compte branché, l'instance sait brancher. */
 export const mcpCalendlyInerte: Pick<DepsMcp, 'calendly'> = { calendly: { magasin: { branchementsDeLEspace: async () => [] }, disponible: true } };
+/** L'intégration Google Sheets de l'assistant (tâche 8 du plan Google Sheets) : aucun compte connecté, l'instance sait connecter. */
+export const mcpGoogleSheetsInerte: Pick<DepsMcp, 'googleSheets'> = {
+  googleSheets: {
+    magasin: { vue: async () => null, sheets: async () => [], connexion: async () => null, refuser: async () => false, sheet: async () => null },
+    jetons: { jetonAcces: async () => { throw new Error('aucun jeton Google en test'); }, oublier: () => undefined },
+    http: { requete: async () => { throw new Error('aucun appel à Google en test'); } },
+    dechiffrer: (c) => c,
+    disponible: true,
+  },
+};
 
 /**
  * L'agent de Meta côté outils (lot 7 du CSM, livraison 7.1) : le câblage de son écran, inerte. Ses outils ont leur

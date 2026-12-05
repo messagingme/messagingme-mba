@@ -4,12 +4,10 @@ import { gardeEtendue, type Guard, type PreHandler } from '../auth/middleware';
 import { makeJournal, type AuditSink } from '../audit/journal';
 import { espaceVerifie } from './scope';
 import type { HttpGoogle } from '../google/http';
-import {
-  ConnexionGoogleRefusee, DROIT_DRIVE_FILE, echangerCode, revoquerGoogle, type ConfigOauthGoogle, type JetonsGoogle,
-  type RefusEchangeGoogle,
-} from '../google/oauth';
-import { JetonGoogleExpire, MOTIF_ID_SHEET, SheetInaccessible, lireEntetesDesOnglets, lireOnglets } from '../google/sheets';
+import { DROIT_DRIVE_FILE, echangerCode, revoquerGoogle, type ConfigOauthGoogle, type JetonsGoogle, type RefusEchangeGoogle } from '../google/oauth';
+import { MOTIF_ID_SHEET, lireOnglets } from '../google/sheets';
 import type { PgConnexionsGoogle } from '../google/connexions.pg';
+import { avecJetonGoogle, googleSheetsDisponible, ongletsDeLaSheet, type DepsLectureGoogle } from '../google/lecture';
 
 /**
  * Tools > Intégrations > Google Sheets (tâche 3 du plan `2026-12-04-integration-google-sheets.md`) : connecter le compte
@@ -43,8 +41,6 @@ export interface IntegrationGoogleSheetsRouteDeps {
 
 const corpsCode = z.object({ code: z.string().trim().min(1).max(2000), origine: z.string().trim().max(200).optional() }).strict();
 const corpsSheet = z.object({ spreadsheetId: z.string().trim().regex(MOTIF_ID_SHEET) }).strict();
-/** Les onglets lus pour le panneau de l'action : au-delà, une Sheet n'est plus un fichier de suivi. */
-export const ONGLETS_MAX = 50;
 
 /** La cible du journal : l'outil se nomme, jamais son jeton ni l'adresse du compte. */
 const CIBLE = { kind: 'integration', id: 'google-sheets' };
@@ -57,8 +53,6 @@ const MESSAGES_REFUS: Record<RefusEchangeGoogle, [number, string]> = {
   panne: [502, 'Google ne répond pas : réessayez dans un instant.'],
 };
 
-type Issue<T> = { ok: true; valeur: T } | { ok: false; statut: number; message: string };
-
 export function registerIntegrationGoogleSheets(
   app: FastifyInstance, deps: IntegrationGoogleSheetsRouteDeps, garde: Guard, limiteCouteuse?: PreHandler,
 ): void {
@@ -66,8 +60,7 @@ export function registerIntegrationGoogleSheets(
   // Chaque appel à Google passe sous le plafond des routes coûteuses, comme Klaviyo et Calendly.
   const optsLourds = gardeEtendue(garde, limiteCouteuse);
   const journal = makeJournal(deps.audit);
-  const disponible = deps.chiffrementPret && deps.oauth.clientId !== '' && deps.oauth.clientSecret !== ''
-    && deps.selecteur.cleApi !== '' && deps.selecteur.numeroProjet !== '';
+  const disponible = googleSheetsDisponible({ chiffrementPret: deps.chiffrementPret, clientId: deps.oauth.clientId, clientSecret: deps.oauth.clientSecret, ...deps.selecteur });
 
   const vue = async (tenant: string, req: FastifyRequest) => {
     const connexion = await deps.magasin.vue(tenant);
@@ -81,35 +74,9 @@ export function registerIntegrationGoogleSheets(
     };
   };
   const refuser = (reply: FastifyReply, statut: number, message: string) => reply.code(statut).send({ error: message });
-
-  /**
-   * Un geste qui appelle Google avec le jeton de la connexion de l'espace. Un jeton d'accès qui ne vaut plus s'oublie et
-   * se redemande une fois ; un refus du jeton de rafraîchissement marque la connexion refusée.
-   */
-  const avecJeton = async <T>(tenant: string, geste: (jeton: string) => Promise<T>): Promise<Issue<T>> => {
-    const connexion = await deps.magasin.connexion(tenant);
-    if (!connexion) return { ok: false, statut: 409, message: 'Aucun compte Google n’est connecté à cet espace.' };
-    if (connexion.etat === 'refuse') return { ok: false, statut: 409, message: 'Google a retiré l’accès de ce compte : reconnectez-le.' };
-    const clair = deps.dechiffrer(connexion.jetonChiffre);
-    try {
-      try {
-        return { ok: true, valeur: await geste(await deps.jetons.jetonAcces(clair)) };
-      } catch (e) {
-        if (!(e instanceof JetonGoogleExpire)) throw e;
-        deps.jetons.oublier(clair);
-        return { ok: true, valeur: await geste(await deps.jetons.jetonAcces(clair)) };
-      }
-    } catch (e) {
-      if (e instanceof ConnexionGoogleRefusee) {
-        await deps.magasin.refuser(tenant, connexion.jetonChiffre);
-        return { ok: false, statut: 409, message: 'Google a retiré l’accès de ce compte : reconnectez-le.' };
-      }
-      if (e instanceof SheetInaccessible) {
-        return { ok: false, statut: 404, message: 'Cette Sheet n’est pas accessible avec ce compte Google : choisissez-la dans le sélecteur.' };
-      }
-      return { ok: false, statut: 502, message: 'Google ne répond pas : réessayez dans un instant.' };
-    }
-  };
+  // Les lectures au nom de l'espace : le même chemin que l'outil de Claude (`src/google/lecture.ts`).
+  const lecture: DepsLectureGoogle = { magasin: deps.magasin, jetons: deps.jetons, http: deps.http, dechiffrer: deps.dechiffrer, retry: deps.oauth.retry };
+  const avecJeton = <T>(tenant: string, geste: (jeton: string) => Promise<T>) => avecJetonGoogle(lecture, tenant, geste);
 
   app.get('/tenants/:tenantId/integrations/google-sheets', opts, async (req, reply) => {
     const tenant = espaceVerifie(req);
@@ -182,13 +149,7 @@ export function registerIntegrationGoogleSheets(
     const tenant = espaceVerifie(req);
     const id = (req.params as { spreadsheetId?: unknown }).spreadsheetId;
     // Seule une Sheet choisie dans CET espace se lit : l'identifiant d'une Sheet d'un autre espace ne mène à rien.
-    if (typeof id !== 'string' || !MOTIF_ID_SHEET.test(id) || !(await deps.magasin.sheet(tenant, id))) {
-      return refuser(reply, 404, 'Cette Sheet n’est pas choisie dans cet espace.');
-    }
-    const r = await avecJeton(tenant, async (jeton) => {
-      const { onglets } = await lireOnglets(deps.http, jeton, id, deps.oauth.retry);
-      return lireEntetesDesOnglets(deps.http, jeton, id, onglets.slice(0, ONGLETS_MAX), deps.oauth.retry);
-    });
+    const r = await ongletsDeLaSheet(lecture, tenant, typeof id === 'string' ? id : '');
     return r.ok ? reply.code(200).send({ onglets: r.valeur }) : refuser(reply, r.statut, r.message);
   });
 }

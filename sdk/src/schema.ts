@@ -4235,7 +4235,7 @@ export interface operations {
                             [key: string]: unknown;
                         };
                     } | {
-                        /** @description Operations played in order, never the contact's consent: add a tag, remove tags, give a field a value (written, or the date or the last input), clear fields. */
+                        /** @description Operations played in order, never the contact's consent: add a tag, remove tags, give a field a value (written, or the date or the last input), clear fields, write the contact row in a Google Sheet. */
                         action: ({
                             /** @description Adds this tag to the contact. */
                             etiquette: string;
@@ -4256,6 +4256,40 @@ export interface operations {
                             remplir_avec: "maintenant" | "derniere_saisie";
                         } | {
                             vider_champs: string[];
+                        } | {
+                            /** @description Writes the contact row in a Google Sheet (Pro plan and above): the headers come from get_google_sheets_state. */
+                            ecrire_sheet: {
+                                /** @description The id of a Sheet picked in the workspace (get_google_sheets_state, sheets[].id). */
+                                sheet: string;
+                                /** @description The tab, by its name (get_google_sheets_state with spreadsheet_id: tabs[].tab). */
+                                onglet: string;
+                                /**
+                                 * @description mettre_a_jour_ou_ajouter (default): the contact row, or a new one; ajouter: a new row on every pass; mettre_a_jour: the contact row only, nothing if none.
+                                 * @enum {string}
+                                 */
+                                mode?: "ajouter" | "mettre_a_jour_ou_ajouter" | "mettre_a_jour";
+                                /** @description The header of the column that holds the phone: always written, it finds the contact row. */
+                                colonne_telephone: string;
+                                /** @description For a Sheet shared by several workspaces: the header of the column that holds the workspace name; the row is found by phone AND workspace. */
+                                colonne_espace?: string;
+                                /** @description One entry per header of the first row of the tab, matched by its text. */
+                                colonnes: ({
+                                    entete: string;
+                                    /** @description A field of the workspace. */
+                                    champ: string;
+                                } | {
+                                    entete: string;
+                                    /**
+                                     * @description telephone, date_ecriture (date and time of the write, workspace time zone), resume (summary of the last conversation analysis), nom_espace.
+                                     * @enum {string}
+                                     */
+                                    valeur_calculee: "telephone" | "date_ecriture" | "resume" | "nom_espace";
+                                } | {
+                                    entete: string;
+                                    /** @description A fixed text; empty clears the cell. */
+                                    texte: string;
+                                })[];
+                            };
                         })[];
                         /** @description The step played right after. */
                         suite?: {
@@ -4845,7 +4879,7 @@ export interface operations {
                             [key: string]: unknown;
                         };
                     } | {
-                        /** @description Operations played in order, never the contact's consent: add a tag, remove tags, give a field a value (written, or the date or the last input), clear fields. */
+                        /** @description Operations played in order, never the contact's consent: add a tag, remove tags, give a field a value (written, or the date or the last input), clear fields, write the contact row in a Google Sheet. */
                         action: ({
                             /** @description Adds this tag to the contact. */
                             etiquette: string;
@@ -4866,6 +4900,40 @@ export interface operations {
                             remplir_avec: "maintenant" | "derniere_saisie";
                         } | {
                             vider_champs: string[];
+                        } | {
+                            /** @description Writes the contact row in a Google Sheet (Pro plan and above): the headers come from get_google_sheets_state. */
+                            ecrire_sheet: {
+                                /** @description The id of a Sheet picked in the workspace (get_google_sheets_state, sheets[].id). */
+                                sheet: string;
+                                /** @description The tab, by its name (get_google_sheets_state with spreadsheet_id: tabs[].tab). */
+                                onglet: string;
+                                /**
+                                 * @description mettre_a_jour_ou_ajouter (default): the contact row, or a new one; ajouter: a new row on every pass; mettre_a_jour: the contact row only, nothing if none.
+                                 * @enum {string}
+                                 */
+                                mode?: "ajouter" | "mettre_a_jour_ou_ajouter" | "mettre_a_jour";
+                                /** @description The header of the column that holds the phone: always written, it finds the contact row. */
+                                colonne_telephone: string;
+                                /** @description For a Sheet shared by several workspaces: the header of the column that holds the workspace name; the row is found by phone AND workspace. */
+                                colonne_espace?: string;
+                                /** @description One entry per header of the first row of the tab, matched by its text. */
+                                colonnes: ({
+                                    entete: string;
+                                    /** @description A field of the workspace. */
+                                    champ: string;
+                                } | {
+                                    entete: string;
+                                    /**
+                                     * @description telephone, date_ecriture (date and time of the write, workspace time zone), resume (summary of the last conversation analysis), nom_espace.
+                                     * @enum {string}
+                                     */
+                                    valeur_calculee: "telephone" | "date_ecriture" | "resume" | "nom_espace";
+                                } | {
+                                    entete: string;
+                                    /** @description A fixed text; empty clears the cell. */
+                                    texte: string;
+                                })[];
+                            };
                         })[];
                         /** @description The step played right after. */
                         suite?: {

@@ -11,6 +11,7 @@ import {
 import { MAX_LIGNES_EXTRACTION } from '../../web/lib/partage/extraire-json';
 import { cheminValide, LONGUEUR_CHEMIN_MAX } from '../../web/lib/partage/chemin-json';
 import { MAX_DESTINATAIRES_EMAIL } from '../../web/lib/partage/blocs';
+import { BORNES_SHEETS, MODES_SHEETS, MOTIF_SPREADSHEET_ID, VALEURS_CALCULEES, type ModeSheets, type ValeurCalculee } from '../../web/lib/partage/action-sheets';
 import { CHAMP_MAINTENANT, DELAI_JS_MS, MAX_CODE_JS } from '../../web/lib/partage/fonction-js';
 import { MAX_FAMILLES_CONDITION } from './conditions';
 import { CLES_FILTRABLES, lireFiltreFiche, operateursDuChamp } from '../crm/filtre-fiche';
@@ -117,7 +118,21 @@ export type Operation =
   | { retirer_etiquettes: string[] }
   | { champ: string; valeur: string }
   | { champ: string; remplir_avec: RemplirAvec }
-  | { vider_champs: string[] };
+  | { vider_champs: string[] }
+  | { ecrire_sheet: EcritureSheetRecette };
+/**
+ * Une colonne qu'écrit « ecrire_sheet » (intégration Google Sheets) : son en-tête, tel qu'écrit dans la première ligne de
+ * l'onglet, puis un champ de la fiche, une valeur calculée au passage, ou un texte fixe (vide : la cellule est vidée).
+ */
+export type ColonneSheetRecette = { entete: string } & ({ champ: string } | { valeur_calculee: ValeurCalculee } | { texte: string });
+/**
+ * « Écrire dans Google Sheets » (intégration Google Sheets, tâche 8) : une Sheet choisie dans l'espace
+ * (`get_google_sheets_state`), un onglet, un mode, l'en-tête de la colonne du téléphone (le repérage, toujours écrite),
+ * celui de l'espace (facultatif), et les colonnes. La forme de la console : `web/lib/partage/action-sheets.ts`.
+ */
+export interface EcritureSheetRecette {
+  sheet: string; onglet: string; mode: ModeSheets; colonne_telephone: string; colonne_espace?: string; colonnes: ColonneSheetRecette[];
+}
 export interface EtapeAction { action: Operation[]; suite?: Etape }
 export type UniteAttente = (typeof WAIT_UNITS)[number];
 /**
@@ -339,12 +354,26 @@ const QUESTION = z.object({
 const LIGNE = z.object({ titre: z.string(), description: z.string().optional(), suite: z.unknown() }).strict();
 const ETIQUETTE = z.string().trim().min(1).max(ETIQUETTE_MAX);
 const CLE_CHAMP = z.string().trim().min(1).max(LONGUEUR_CHAMP_MAX);
+const ENTETE_SHEET = z.string().trim().min(1).max(BORNES_SHEETS.enteteMax);
+const ECRITURE_SHEET = z.object({
+  sheet: z.string().trim().regex(MOTIF_SPREADSHEET_ID),
+  onglet: z.string().trim().min(1).max(BORNES_SHEETS.ongletMax),
+  mode: z.enum(MODES_SHEETS).optional(),
+  colonne_telephone: ENTETE_SHEET,
+  colonne_espace: ENTETE_SHEET.optional(),
+  colonnes: z.array(z.union([
+    z.object({ entete: ENTETE_SHEET, champ: CLE_CHAMP }).strict(),
+    z.object({ entete: ENTETE_SHEET, valeur_calculee: z.enum(VALEURS_CALCULEES) }).strict(),
+    z.object({ entete: ENTETE_SHEET, texte: z.string().max(BORNES_SHEETS.texteMax) }).strict(),
+  ])).min(1).max(BORNES_SHEETS.colonnesMax),
+}).strict();
 const OPERATION = z.union([
   z.object({ etiquette: ETIQUETTE }).strict(),
   z.object({ retirer_etiquettes: z.array(ETIQUETTE).min(1).max(LISTE_OPERATION_MAX) }).strict(),
   z.object({ champ: CLE_CHAMP, valeur: z.string().min(1).max(VALEUR_CHAMP_RECETTE_MAX) }).strict(),
   z.object({ champ: CLE_CHAMP, remplir_avec: z.enum(REMPLIR_AVEC) }).strict(),
   z.object({ vider_champs: z.array(CLE_CHAMP).min(1).max(LISTE_OPERATION_MAX) }).strict(),
+  z.object({ ecrire_sheet: ECRITURE_SHEET }).strict(),
 ]);
 const ATTENTE_DELAI = z.object({ valeur: z.number().int().min(1), unite: z.enum(UNITES_ATTENTE) }).strict();
 const ATTENTE_DATE = z.object({ date: z.string().trim().regex(DATE_ATTENTE) }).strict();
@@ -852,7 +881,27 @@ function lireAgent(
 function operationPropre(o: z.infer<typeof OPERATION>): Operation {
   if ('retirer_etiquettes' in o) return { retirer_etiquettes: [...new Set(o.retirer_etiquettes)] };
   if ('vider_champs' in o) return { vider_champs: [...new Set(o.vider_champs)] };
+  if ('ecrire_sheet' in o) return { ecrire_sheet: ecritureSheetPropre(o.ecrire_sheet) };
   return o;
+}
+
+/**
+ * Une écriture dans Google Sheets telle que la relecture la redonnera (`reglageSheets`) : le mode par défaut posé, un
+ * en-tête présent deux fois réduit à sa première colonne, et les colonnes de repérage (téléphone, espace) retirées de la
+ * liste, que le moteur écrit toujours lui-même.
+ */
+function ecritureSheetPropre(e: z.infer<typeof ECRITURE_SHEET>): EcritureSheetRecette {
+  const vus = new Set([e.colonne_telephone, ...(e.colonne_espace !== undefined ? [e.colonne_espace] : [])]);
+  const colonnes: ColonneSheetRecette[] = [];
+  for (const c of e.colonnes) {
+    if (vus.has(c.entete)) continue;
+    vus.add(c.entete);
+    colonnes.push(c);
+  }
+  return {
+    sheet: e.sheet, onglet: e.onglet, mode: e.mode ?? 'mettre_a_jour_ou_ajouter', colonne_telephone: e.colonne_telephone,
+    ...(e.colonne_espace !== undefined ? { colonne_espace: e.colonne_espace } : {}), colonnes,
+  };
 }
 
 function lireEtape(brut: unknown, chemin: string, profondeur: number, compte: Compte): Lu<Etape> {
@@ -1119,7 +1168,21 @@ const etapeDoc = z.union([
         remplir_avec: z.enum(REMPLIR_AVEC).describe('maintenant: the date and time the contact reaches the step, in the workspace time zone; derniere_saisie: the last message the contact wrote (empty if none).'),
       }),
       z.strictObject({ vider_champs: z.array(z.string().min(1).max(LONGUEUR_CHAMP_MAX)).min(1).max(LISTE_OPERATION_MAX) }),
-    ])).min(1).max(OPERATIONS_MAX).describe('Operations played in order, never the contact\'s consent: add a tag, remove tags, give a field a value (written, or the date or the last input), clear fields.'),
+      z.strictObject({
+        ecrire_sheet: z.strictObject({
+          sheet: z.string().regex(MOTIF_SPREADSHEET_ID).describe('The id of a Sheet picked in the workspace (get_google_sheets_state, sheets[].id).'),
+          onglet: z.string().min(1).max(BORNES_SHEETS.ongletMax).describe('The tab, by its name (get_google_sheets_state with spreadsheet_id: tabs[].tab).'),
+          mode: z.enum(MODES_SHEETS).optional().describe('mettre_a_jour_ou_ajouter (default): the contact row, or a new one; ajouter: a new row on every pass; mettre_a_jour: the contact row only, nothing if none.'),
+          colonne_telephone: z.string().min(1).max(BORNES_SHEETS.enteteMax).describe('The header of the column that holds the phone: always written, it finds the contact row.'),
+          colonne_espace: z.string().min(1).max(BORNES_SHEETS.enteteMax).optional().describe('For a Sheet shared by several workspaces: the header of the column that holds the workspace name; the row is found by phone AND workspace.'),
+          colonnes: z.array(z.union([
+            z.strictObject({ entete: z.string().min(1).max(BORNES_SHEETS.enteteMax), champ: z.string().min(1).max(LONGUEUR_CHAMP_MAX).describe('A field of the workspace.') }),
+            z.strictObject({ entete: z.string().min(1).max(BORNES_SHEETS.enteteMax), valeur_calculee: z.enum(VALEURS_CALCULEES).describe('telephone, date_ecriture (date and time of the write, workspace time zone), resume (summary of the last conversation analysis), nom_espace.') }),
+            z.strictObject({ entete: z.string().min(1).max(BORNES_SHEETS.enteteMax), texte: z.string().max(BORNES_SHEETS.texteMax).describe('A fixed text; empty clears the cell.') }),
+          ])).min(1).max(BORNES_SHEETS.colonnesMax).describe('One entry per header of the first row of the tab, matched by its text.'),
+        }).describe('Writes the contact row in a Google Sheet (Pro plan and above): the headers come from get_google_sheets_state.'),
+      }),
+    ])).min(1).max(OPERATIONS_MAX).describe('Operations played in order, never the contact\'s consent: add a tag, remove tags, give a field a value (written, or the date or the last input), clear fields, write the contact row in a Google Sheet.'),
     suite: suiteDoc.optional().describe('The step played right after.'),
   }),
   z.strictObject({
@@ -1234,6 +1297,8 @@ export function referencesDe(entree: Etape): {
   attenteDatee: boolean;
   /** Les membres et les groupes que vise un passage à l'équipe (bloc « Assigner ») : de l'espace, ou refusés. */
   membres: string[]; groupes: string[];
+  /** Les Sheets où écrit une Action (intégration Google Sheets) : choisies dans l'espace, ou refusées. */
+  sheets: string[];
 } {
   const templates = new Map<string, { nom: string; langue: string }>();
   const agents = new Set<string>();
@@ -1243,6 +1308,7 @@ export function referencesDe(entree: Etape): {
   const boites = new Set<string>();
   const modelesEmail = new Set<string>();
   const appels = new Set<string>();
+  const sheets = new Set<string>();
   const membres = new Set<string>();
   const groupes = new Set<string>();
   let attenteDatee = false;
@@ -1262,6 +1328,10 @@ export function referencesDe(entree: Etape): {
     } else if ('action' in e) {
       for (const o of e.action) {
         if ('champ' in o) champs.add(o.champ);
+        if ('ecrire_sheet' in o) {
+          sheets.add(o.ecrire_sheet.sheet);
+          for (const c of o.ecrire_sheet.colonnes) if ('champ' in c) champs.add(c.champ);
+        }
         if ('vider_champs' in o) for (const c of o.vider_champs) champs.add(c);
       }
     } else if ('attente' in e) {
@@ -1290,6 +1360,7 @@ export function referencesDe(entree: Etape): {
   visiter(entree);
   return { templates: [...templates.values()], agents: [...agents], champs: [...champs], fichiers: [...fichiers], formulaires: [...formulaires],
     boites: [...boites], modelesEmail: [...modelesEmail], appels: [...appels], attenteDatee, membres: [...membres], groupes: [...groupes],
+    sheets: [...sheets],
   };
 }
 

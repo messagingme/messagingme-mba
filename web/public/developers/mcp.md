@@ -394,6 +394,12 @@ Les outils marqués « connexion OAuth requise » agissent au nom d’une person
 | --- | --- | --- |
 | get_calendly_state | mcp:read connexion OAuth requise | L’état de Calendly : les comptes branchés, leur abonnement, un jeton refusé, les rendez-vous reçus et ignorés, et les champs que les rendez-vous remplissent. |
 
+### Google Sheets
+
+| Outil | Droit | Ce qu’il fait |
+| --- | --- | --- |
+| get_google_sheets_state | mcp:read connexion OAuth requise | L’état de Google Sheets : le compte Google connecté, les Sheets choisies, et les onglets d’une Sheet avec leurs en-têtes, pour régler l’action « Écrire dans Google Sheets » d’un scénario. |
+
 ### Webhooks
 
 | Outil | Droit | Ce qu’il fait |

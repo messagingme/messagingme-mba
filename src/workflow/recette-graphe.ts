@@ -6,6 +6,7 @@ import { parseParamHints, type ParamSource } from '../crm/template';
 import { entreeDuGraphe } from '../../web/lib/partage/ouverture-scenario';
 import { SORTIE_HUMAIN, SORTIE_TIMEOUT } from '../../web/lib/partage/sorties-agent';
 import { champsAVider, etiquettesARetirer, sousActions } from '../../web/lib/partage/actions-bloc';
+import { reglageSheets, type SourceColonne } from '../../web/lib/partage/action-sheets';
 import {
   ATTRIBUTS_RECETTE, type Attente, type Branche, type DestinataireEmail, type Echeance, type Etape, type EtapeAction,
   type EtapeAppelApi, type EtapeAttente, type EtapeEmail, type EtapeExtraire, type EtapeFonctionJs, type EtapeFormulaire,
@@ -90,6 +91,11 @@ export interface ReferencesResolues {
    */
   membres?: ReadonlyMap<string, string>;
   groupes?: ReadonlyMap<string, string>;
+  /**
+   * Les Sheets choisies dans l'espace (identifiant vers nom, intégration Google Sheets), lues seulement pour une recette
+   * qui en écrit une : une Action n'écrit que dans l'une d'elles, et le bloc recopie le nom, comme son panneau.
+   */
+  sheets?: ReadonlyMap<string, string>;
   /** Les boîtes d'envoi de l'espace, par identifiant (7g-8) : un bloc E-mail n'envoie que par l'une d'elles. */
   boitesEmail: ReadonlySet<string>;
   /** Les modèles d'e-mail de l'espace, par identifiant (7g-8). */
@@ -749,6 +755,32 @@ function compilerAction(e: EtapeAction, chemin: string, cheminArbre: Chemin, pro
       } else {
         sous.push({ actionKind: 'set_field', fieldKey: o.champ, fieldLabel: o.champ, value: o.valeur });
       }
+    } else if ('ecrire_sheet' in o) {
+      const s = o.ecrire_sheet;
+      const ici = `${chemin}.action[${i}].ecrire_sheet`;
+      const nom = refs.sheets?.get(s.sheet);
+      if (nom === undefined) {
+        return refus(`${ici}.sheet`, `aucune Sheet « ${s.sheet} » n’est choisie dans cet espace (get_google_sheets_state)`, 'unsendable_target');
+      }
+      for (const [j, c] of s.colonnes.entries()) {
+        if (!('champ' in c)) continue;
+        if (!refs.champs.has(c.champ)) return refus(`${ici}.colonnes[${j}].champ`, `aucun champ « ${c.champ} » dans cet espace (list_fields)`, 'field_unknown');
+        if (refs.champsJson.has(c.champ)) {
+          return refus(`${ici}.colonnes[${j}].champ`, `le champ « ${c.champ} » est de type JSON : il ne s’écrit pas dans une cellule`, 'invalid_body');
+        }
+      }
+      // Les colonnes du téléphone et de l'espace sont écrites par le moteur lui-même (`ecritureSheetPropre`) : il en faut d'autres.
+      if (s.colonnes.length === 0) {
+        return refus(`${ici}.colonnes`, 'aucune colonne à écrire en dehors de celles du téléphone et de l’espace, que le moteur écrit toujours', 'invalid_body');
+      }
+      sous.push({
+        actionKind: 'google_sheets', spreadsheetId: s.sheet, spreadsheetNom: nom, onglet: s.onglet, mode: s.mode,
+        colonneTelephone: s.colonne_telephone, ...(s.colonne_espace !== undefined ? { colonneEspace: s.colonne_espace } : {}),
+        colonnes: s.colonnes.map((c): { entete: string; source: SourceColonne } => ({
+          entete: c.entete,
+          source: 'champ' in c ? { type: 'champ', cle: c.champ } : 'valeur_calculee' in c ? { type: 'calcul', valeur: c.valeur_calculee } : { type: 'texte', valeur: c.texte },
+        })),
+      });
     } else {
       const inconnu = o.vider_champs.find((c) => !refs.champs.has(c));
       if (inconnu !== undefined) return refus(`${chemin}.action[${i}].vider_champs`, `aucun champ « ${inconnu} » dans cet espace (list_fields)`, 'field_unknown');
@@ -955,6 +987,22 @@ function operationDe(sa: Record<string, unknown>): Operation | string {
   if (kind === 'clear_field') {
     const champs = champsAVider(sa).map((c) => c.key);
     return champs.length === 0 ? 'un champ à vider vide' : { vider_champs: champs };
+  }
+  if (kind === 'google_sheets') {
+    // La lecture du moteur et de la console : une écriture à moitié réglée ne fait rien, et ne se dit pas en recette.
+    const r = reglageSheets(sa);
+    if (r === null) return 'une écriture dans Google Sheets incomplète';
+    const reperes = new Set([r.colonneTelephone, ...(r.colonneEspace !== null ? [r.colonneEspace] : [])]);
+    const colonnes = r.colonnes.filter((c) => !reperes.has(c.entete));
+    if (colonnes.length === 0) return 'une écriture dans Google Sheets sans colonne en dehors du téléphone et de l’espace';
+    return {
+      ecrire_sheet: {
+        sheet: r.spreadsheetId, onglet: r.onglet, mode: r.mode, colonne_telephone: r.colonneTelephone,
+        ...(r.colonneEspace !== null ? { colonne_espace: r.colonneEspace } : {}),
+        colonnes: colonnes.map((c) => (c.source.type === 'champ' ? { entete: c.entete, champ: c.source.cle }
+          : c.source.type === 'calcul' ? { entete: c.entete, valeur_calculee: c.source.valeur } : { entete: c.entete, texte: c.source.valeur })),
+      },
+    };
   }
   return kind === '' ? 'une action vide' : `une action « ${kind} »`;
 }

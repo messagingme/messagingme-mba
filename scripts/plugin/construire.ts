@@ -301,6 +301,15 @@ export const CONSTRUIRE: readonly FamilleCapacites[] = [
       },
       {
         texte: {
+          fr: 'Google Sheets branché à votre espace : Claude règle le scénario qui écrit la ligne de chaque contact dans votre Sheet de suivi.',
+          en: 'Google Sheets connected to your workspace: Claude sets up the scenario that writes each contact’s row in your tracking Sheet.',
+        },
+        icone: 'listChecks',
+        lien: { page: { fr: '/integrations/', en: '/en/integrations/' } },
+        outils: ['get_google_sheets_state', 'update_scenario'],
+      },
+      {
+        texte: {
           fr: 'Le rappel la veille du rendez-vous : le client confirme ou décale d’un bouton.',
           en: 'The reminder the day before the appointment: the customer confirms or reschedules with one button.',
         },

@@ -394,6 +394,12 @@ Tools marked "OAuth connection required" act on behalf of a person: an API key d
 | --- | --- | --- |
 | get_calendly_state | mcp:read OAuth connection required | The Calendly state: the connected accounts, their subscription, a refused token, the bookings received and ignored, and the fields the bookings fill. |
 
+### Google Sheets
+
+| Tool | Scope | What it does |
+| --- | --- | --- |
+| get_google_sheets_state | mcp:read OAuth connection required | The Google Sheets state: the connected Google account, the picked Sheets, and the tabs of a Sheet with their headers, to set the "Write to Google Sheets" action of a scenario. |
+
 ### Webhooks
 
 | Tool | Scope | What it does |

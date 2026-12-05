@@ -272,6 +272,7 @@ import { PgKlaviyoStore } from './klaviyo/klaviyo.pg';
 import { PgCalendlyStore } from './calendly/store.pg';
 import { fetchCalendly } from './calendly/api';
 import { calendlyBranchable } from './calendly/branchement';
+import { googleSheetsDisponible } from './google/lecture';
 import { PgConnexionsGoogle } from './google/connexions.pg';
 import { fetchGoogle } from './google/http';
 import { creerJetonsGoogle, type ConfigOauthGoogle } from './google/oauth';
@@ -1741,6 +1742,8 @@ async function main(): Promise<void> {
     // Les MÊMES listes que le menu d'affectation de l'Inbox : un membre actif, un groupe de l'espace.
     membres: (tenant) => inboxStore.membresPourAffectation(tenant),
     groupes: (tenant) => inboxStore.groupesPourAffectation(tenant),
+    // Les Sheets choisies dans l'espace (intégration Google Sheets) : la MÊME lecture que la carte ; une flèche, la méthode lit `this`.
+    sheetsGoogle: (tenant) => googleConnexions.sheets(tenant),
     verifierFichier: (tenant, url) => verifierFichierDuBloc(
       { lireFichier: (t, code) => rcsMediaStore.lireDeLEspace(t, code), telecharger: telechargerEnteteProduction }, tenant, url),
     places: placesDeTelechargement,
@@ -4604,6 +4607,13 @@ async function main(): Promise<void> {
         klaviyo: depsKlaviyo,
         // L'intégration Calendly (tâche 9) : la MÊME lecture que la carte, le magasin ENTIER (ses méthodes lisent `this`).
         calendly: { magasin: calendlyStore, disponible: calendlyBranchable(chiffrementPret, config.PUBLIC_API_URL) },
+        // L'intégration Google Sheets (tâche 8) : la MÊME lecture que la carte (`src/google/lecture.ts`), le magasin ENTIER et
+        // le MÊME cache de jetons d'accès que ses routes.
+        googleSheets: {
+          magasin: googleConnexions, jetons: jetonsGoogle, http: fetchGoogle, retry: oauthGoogle.retry,
+          dechiffrer: (chiffre) => decryptSecret(chiffre, config.ENCRYPTION_KEY),
+          disponible: googleSheetsDisponible({ chiffrementPret, clientId: oauthGoogle.clientId, clientSecret: oauthGoogle.clientSecret, cleApi: config.GOOGLE_PICKER_API_KEY, numeroProjet: config.GOOGLE_PROJECT_NUMBER }),
+        },
         // L'agent de Meta (lot 7 du CSM, livraison 7.1) : le MÊME câblage que ses routes ; ses suppressions signées `mcp`.
         agentMeta: { ...depsMba, journaliserSuppression: journaliserSuppressionMba('mcp') },
         // Les achats Shopify d'une fiche (B10, livraison 7f-2) : la MÊME lecture que l'onglet Shopify de la fiche.

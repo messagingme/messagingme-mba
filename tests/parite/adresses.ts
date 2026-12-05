@@ -165,13 +165,13 @@ export const ADRESSES: Readonly<Record<string, Decision>> = {
   'DELETE /integrations/calendly/:compteId': humain('débrancher Calendly coupe la remontée des rendez-vous : un geste de l’admin, dans la console'),
   // Google Sheets (plan docs/superpowers/plans/2026-12-04-integration-google-sheets.md) : connecter un compte et choisir une
   // Sheet passent par les fenêtres de Google, dans la console ; l'état et les onglets arrivent à Claude avec la tâche 8.
-  'GET /integrations/google-sheets': exclue('l’état de Google Sheets : son outil de Claude arrive à la tâche 8 du plan Google Sheets'),
+  'GET /integrations/google-sheets': outil('get_google_sheets_state'),
   'POST /integrations/google-sheets/connexion': humain('connecter un compte Google passe par la fenêtre de connexion de Google, dans la console'),
   'DELETE /integrations/google-sheets/connexion': humain('déconnecter le compte Google arrête les écritures de tous les scénarios : un geste de l’admin'),
   'GET /integrations/google-sheets/jeton-selecteur': humain('le sélecteur de fichiers de Google s’ouvre dans la console du membre qui a connecté le compte'),
   'POST /integrations/google-sheets/sheets': humain('une Sheet se choisit dans le sélecteur de Google (droit drive.file), dans la console'),
   'DELETE /integrations/google-sheets/sheets/:spreadsheetId': humain('retirer une Sheet arrête les écritures qui la visent : un geste de l’admin'),
-  'GET /integrations/google-sheets/sheets/:spreadsheetId/onglets': exclue('les onglets d’une Sheet : son outil de Claude arrive à la tâche 8 du plan Google Sheets'),
+  'GET /integrations/google-sheets/sheets/:spreadsheetId/onglets': outil('get_google_sheets_state'),
 
   // L'abonnement du numéro fourni (abonnementNumero)
   'GET /abonnement-numero': outil('get_number_subscription'),

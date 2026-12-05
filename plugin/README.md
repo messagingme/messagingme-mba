@@ -132,6 +132,7 @@ Each line leads to its page: the use case with its film and its code, or the doc
 - [Your Shopify store connected by Claude: order confirmation, shipping notice, checkout reminder, and your subscribed customers imported.](https://app.messagingme.fr/en/solutions/shopify-stores/) (`connect_shopify`, `set_shopify_message`, `import_shopify_customers`)
 - [Your Klaviyo account connected by Claude: your Klaviyo segments become WhatsApp campaign audiences.](https://app.messagingme.fr/en/solutions/klaviyo/) (`connect_klaviyo`, `sync_klaviyo_segments`; Pro plan)
 - [Calendly connected to your workspace: Claude builds the WhatsApp confirmation and reminder of each meeting booked.](https://app.messagingme.fr/en/integrations/) (`get_calendly_state`, `create_automation`; Pro plan)
+- [Google Sheets connected to your workspace: Claude sets up the scenario that writes each contact’s row in your tracking Sheet.](https://app.messagingme.fr/en/integrations/) (`get_google_sheets_state`, `update_scenario`; Pro plan)
 - [The reminder the day before the appointment: the customer confirms or reschedules with one button.](https://app.messagingme.fr/en/use-cases/appointment-reminders/)
 - [The welcome message at sign-up, with a button to the first use of your product.](https://app.messagingme.fr/en/use-cases/saas-onboarding-activation/)
 - [The failed payment reminder, with the link to update the card.](https://app.messagingme.fr/en/use-cases/failed-payment-recovery/)
@@ -195,6 +196,7 @@ The tools of the MCP server, by family:
 - **Shopify store**: `connect_shopify`, `set_shopify_message`, `get_shopify_state`, `preview_shopify_customers`, `import_shopify_customers`, `preview_shopify_order_history`, `import_shopify_order_history`, `get_shopify_order_history`, `sync_shopify_customer_tags`, `disconnect_shopify`, `resume_shopify_store`, `withdraw_shopify_consent`, `get_shopify_purchases`
 - **Klaviyo**: `get_klaviyo_state`, `connect_klaviyo`, `sync_klaviyo_segments`, `disconnect_klaviyo`
 - **Calendly**: `get_calendly_state`
+- **Google Sheets**: `get_google_sheets_state`
 - **Webhooks**: `create_webhook_endpoint`, `list_webhook_endpoints`, `update_webhook_endpoint`, `delete_webhook_endpoint`, `send_test_event`, `get_webhook_deliveries`, `replay_webhook_delivery`, `replay_failed_deliveries`, `list_incoming_webhooks`, `get_incoming_webhook`, `create_incoming_webhook`, `update_incoming_webhook`, `delete_incoming_webhook`, `set_incoming_webhook_secret`, `erase_incoming_webhook_payload`
 - **Email**: `list_email_accounts`, `update_email_account`, `delete_email_account`, `test_email_account`, `list_email_templates`, `create_email_template`, `update_email_template`, `delete_email_template`
 - **WhatsApp forms**: `list_whatsapp_forms`, `get_whatsapp_form`, `create_whatsapp_form`, `update_whatsapp_form`, `duplicate_whatsapp_form`, `refresh_whatsapp_forms`, `publish_whatsapp_form`, `delete_whatsapp_form`

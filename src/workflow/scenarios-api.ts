@@ -75,6 +75,8 @@ export interface DepsScenariosApi {
   /** Les membres actifs de l'espace et ses groupes, cibles du bloc « Assigner » : les mêmes que son menu d'affectation. */
   membres(tenantId: string): Promise<ReadonlyArray<{ id: string; nom: string }>>;
   groupes(tenantId: string): Promise<ReadonlyArray<{ id: string; nom: string }>>;
+  /** Les Sheets choisies dans l'espace (Tools > Intégrations > Google Sheets), où une Action peut écrire, et leur nom. */
+  sheetsGoogle(tenantId: string): Promise<ReadonlyArray<{ spreadsheetId: string; nom: string }>>;
   /** La raison d'un refus du fichier, ou `null` : `verifierFichierDuBloc`, le chemin de l'envoi. */
   verifierFichier(tenantId: string, url: string): Promise<string | null>;
   /**
@@ -209,13 +211,20 @@ async function preparer(deps: DepsScenariosApi, tenantId: string, corps: unknown
     const offre = await horsOffre(deps, tenantId, 'console');
     if (offre) return offre;
   }
+  // Une écriture dans Google Sheets, comme son action dans la console et ses routes : Pro et au-delà. Elle publie sans le
+  // clic d'un admin, à la différence d'un e-mail ou d'un appel API : elle ne vise qu'une Sheet qu'un admin a choisie
+  // lui-même dans la console pour cet usage (`refs.sheets`), jamais une adresse que la recette apporterait.
+  if (noms.sheets.length > 0) {
+    const offre = await horsOffre(deps, tenantId, 'console');
+    if (offre) return offre;
+  }
   // Un groupe se vise en Business et Entreprise, comme dans le panneau du bloc et `assign_conversation`.
   if (noms.groupes.length > 0) {
     const offre = await horsOffre(deps, tenantId, 'groupes');
     if (offre) return offre;
   }
   const maintenant = deps.maintenant ?? Date.now;
-  const [templates, indices, agents, champs, formulaires, fuseau, boites, modelesEmail, appels, membres, groupes] = await Promise.all([
+  const [templates, indices, agents, champs, formulaires, fuseau, boites, modelesEmail, appels, membres, groupes, sheets] = await Promise.all([
     noms.templates.length > 0 ? deps.templates(tenantId) : Promise.resolve([]),
     noms.templates.length > 0 ? deps.indices.listerParEspace(tenantId) : Promise.resolve([]),
     noms.agents.length > 0 ? deps.agents(tenantId) : Promise.resolve([]),
@@ -227,6 +236,7 @@ async function preparer(deps: DepsScenariosApi, tenantId: string, corps: unknown
     noms.appels.length > 0 ? deps.appels(tenantId) : Promise.resolve([]),
     noms.membres.length > 0 ? deps.membres(tenantId) : Promise.resolve([]),
     noms.groupes.length > 0 ? deps.groupes(tenantId) : Promise.resolve([]),
+    noms.sheets.length > 0 ? deps.sheetsGoogle(tenantId) : Promise.resolve([]),
   ]);
   const refs: ReferencesResolues = {
     templates: new Map(noms.templates.map(({ nom, langue }) => [
@@ -247,6 +257,7 @@ async function preparer(deps: DepsScenariosApi, tenantId: string, corps: unknown
     appels: new Map(appels.map((a) => [a.id, { label: a.label }])),
     membres: new Map(membres.map((m) => [m.id, m.nom])),
     groupes: new Map(groupes.map((g) => [g.id, g.nom])),
+    ...(noms.sheets.length > 0 ? { sheets: new Map(sheets.map((s) => [s.spreadsheetId, s.nom])) } : {}),
   };
   const compile = compilerRecette(recette.entree, refs, precedent);
   if (!compile.ok) return echec(compile.code, compile.message, { chemin: compile.chemin });

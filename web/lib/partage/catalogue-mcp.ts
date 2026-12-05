@@ -383,6 +383,11 @@ export const CATALOGUE_MCP = {
    */
   get_calendly_state: { scope: 'mcp:read', exigePersonne: true },
   /**
+   * L'intégration Google Sheets (tâche 8 du plan Google Sheets) : son état et les onglets d'une Sheet choisie, au nom d'une
+   * personne comme la carte, réservée aux admins. Connecter un compte et choisir une Sheet restent dans la console.
+   */
+  get_google_sheets_state: { scope: 'mcp:read', exigePersonne: true },
+  /**
    * L'agent de Meta (lot 7 du CSM, livraison 7.1), Business et Entreprise : les MÊMES gestes que ses onglets Vue
    * d'ensemble, Informations, FAQ, Compétences et Tester. Les lectures sont ouvertes à toute connexion, comme
    * `list_knowledge` ; les écritures et l'essai se font au nom d'une personne, comme les formulaires de la console.

@@ -6634,10 +6634,140 @@
                                     "vider_champs"
                                   ],
                                   "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "ecrire_sheet": {
+                                      "type": "object",
+                                      "properties": {
+                                        "sheet": {
+                                          "type": "string",
+                                          "pattern": "^[A-Za-z0-9_-]{10,200}$",
+                                          "description": "The id of a Sheet picked in the workspace (get_google_sheets_state, sheets[].id)."
+                                        },
+                                        "onglet": {
+                                          "type": "string",
+                                          "minLength": 1,
+                                          "maxLength": 100,
+                                          "description": "The tab, by its name (get_google_sheets_state with spreadsheet_id: tabs[].tab)."
+                                        },
+                                        "mode": {
+                                          "description": "mettre_a_jour_ou_ajouter (default): the contact row, or a new one; ajouter: a new row on every pass; mettre_a_jour: the contact row only, nothing if none.",
+                                          "type": "string",
+                                          "enum": [
+                                            "ajouter",
+                                            "mettre_a_jour_ou_ajouter",
+                                            "mettre_a_jour"
+                                          ]
+                                        },
+                                        "colonne_telephone": {
+                                          "type": "string",
+                                          "minLength": 1,
+                                          "maxLength": 200,
+                                          "description": "The header of the column that holds the phone: always written, it finds the contact row."
+                                        },
+                                        "colonne_espace": {
+                                          "description": "For a Sheet shared by several workspaces: the header of the column that holds the workspace name; the row is found by phone AND workspace.",
+                                          "type": "string",
+                                          "minLength": 1,
+                                          "maxLength": 200
+                                        },
+                                        "colonnes": {
+                                          "minItems": 1,
+                                          "maxItems": 30,
+                                          "type": "array",
+                                          "items": {
+                                            "anyOf": [
+                                              {
+                                                "type": "object",
+                                                "properties": {
+                                                  "entete": {
+                                                    "type": "string",
+                                                    "minLength": 1,
+                                                    "maxLength": 200
+                                                  },
+                                                  "champ": {
+                                                    "type": "string",
+                                                    "minLength": 1,
+                                                    "maxLength": 64,
+                                                    "description": "A field of the workspace."
+                                                  }
+                                                },
+                                                "required": [
+                                                  "entete",
+                                                  "champ"
+                                                ],
+                                                "additionalProperties": false
+                                              },
+                                              {
+                                                "type": "object",
+                                                "properties": {
+                                                  "entete": {
+                                                    "type": "string",
+                                                    "minLength": 1,
+                                                    "maxLength": 200
+                                                  },
+                                                  "valeur_calculee": {
+                                                    "type": "string",
+                                                    "enum": [
+                                                      "telephone",
+                                                      "date_ecriture",
+                                                      "resume",
+                                                      "nom_espace"
+                                                    ],
+                                                    "description": "telephone, date_ecriture (date and time of the write, workspace time zone), resume (summary of the last conversation analysis), nom_espace."
+                                                  }
+                                                },
+                                                "required": [
+                                                  "entete",
+                                                  "valeur_calculee"
+                                                ],
+                                                "additionalProperties": false
+                                              },
+                                              {
+                                                "type": "object",
+                                                "properties": {
+                                                  "entete": {
+                                                    "type": "string",
+                                                    "minLength": 1,
+                                                    "maxLength": 200
+                                                  },
+                                                  "texte": {
+                                                    "type": "string",
+                                                    "maxLength": 1000,
+                                                    "description": "A fixed text; empty clears the cell."
+                                                  }
+                                                },
+                                                "required": [
+                                                  "entete",
+                                                  "texte"
+                                                ],
+                                                "additionalProperties": false
+                                              }
+                                            ]
+                                          },
+                                          "description": "One entry per header of the first row of the tab, matched by its text."
+                                        }
+                                      },
+                                      "required": [
+                                        "sheet",
+                                        "onglet",
+                                        "colonne_telephone",
+                                        "colonnes"
+                                      ],
+                                      "additionalProperties": false,
+                                      "description": "Writes the contact row in a Google Sheet (Pro plan and above): the headers come from get_google_sheets_state."
+                                    }
+                                  },
+                                  "required": [
+                                    "ecrire_sheet"
+                                  ],
+                                  "additionalProperties": false
                                 }
                               ]
                             },
-                            "description": "Operations played in order, never the contact's consent: add a tag, remove tags, give a field a value (written, or the date or the last input), clear fields."
+                            "description": "Operations played in order, never the contact's consent: add a tag, remove tags, give a field a value (written, or the date or the last input), clear fields, write the contact row in a Google Sheet."
                           },
                           "suite": {
                             "description": "The step played right after.",
@@ -8449,10 +8579,140 @@
                                     "vider_champs"
                                   ],
                                   "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "ecrire_sheet": {
+                                      "type": "object",
+                                      "properties": {
+                                        "sheet": {
+                                          "type": "string",
+                                          "pattern": "^[A-Za-z0-9_-]{10,200}$",
+                                          "description": "The id of a Sheet picked in the workspace (get_google_sheets_state, sheets[].id)."
+                                        },
+                                        "onglet": {
+                                          "type": "string",
+                                          "minLength": 1,
+                                          "maxLength": 100,
+                                          "description": "The tab, by its name (get_google_sheets_state with spreadsheet_id: tabs[].tab)."
+                                        },
+                                        "mode": {
+                                          "description": "mettre_a_jour_ou_ajouter (default): the contact row, or a new one; ajouter: a new row on every pass; mettre_a_jour: the contact row only, nothing if none.",
+                                          "type": "string",
+                                          "enum": [
+                                            "ajouter",
+                                            "mettre_a_jour_ou_ajouter",
+                                            "mettre_a_jour"
+                                          ]
+                                        },
+                                        "colonne_telephone": {
+                                          "type": "string",
+                                          "minLength": 1,
+                                          "maxLength": 200,
+                                          "description": "The header of the column that holds the phone: always written, it finds the contact row."
+                                        },
+                                        "colonne_espace": {
+                                          "description": "For a Sheet shared by several workspaces: the header of the column that holds the workspace name; the row is found by phone AND workspace.",
+                                          "type": "string",
+                                          "minLength": 1,
+                                          "maxLength": 200
+                                        },
+                                        "colonnes": {
+                                          "minItems": 1,
+                                          "maxItems": 30,
+                                          "type": "array",
+                                          "items": {
+                                            "anyOf": [
+                                              {
+                                                "type": "object",
+                                                "properties": {
+                                                  "entete": {
+                                                    "type": "string",
+                                                    "minLength": 1,
+                                                    "maxLength": 200
+                                                  },
+                                                  "champ": {
+                                                    "type": "string",
+                                                    "minLength": 1,
+                                                    "maxLength": 64,
+                                                    "description": "A field of the workspace."
+                                                  }
+                                                },
+                                                "required": [
+                                                  "entete",
+                                                  "champ"
+                                                ],
+                                                "additionalProperties": false
+                                              },
+                                              {
+                                                "type": "object",
+                                                "properties": {
+                                                  "entete": {
+                                                    "type": "string",
+                                                    "minLength": 1,
+                                                    "maxLength": 200
+                                                  },
+                                                  "valeur_calculee": {
+                                                    "type": "string",
+                                                    "enum": [
+                                                      "telephone",
+                                                      "date_ecriture",
+                                                      "resume",
+                                                      "nom_espace"
+                                                    ],
+                                                    "description": "telephone, date_ecriture (date and time of the write, workspace time zone), resume (summary of the last conversation analysis), nom_espace."
+                                                  }
+                                                },
+                                                "required": [
+                                                  "entete",
+                                                  "valeur_calculee"
+                                                ],
+                                                "additionalProperties": false
+                                              },
+                                              {
+                                                "type": "object",
+                                                "properties": {
+                                                  "entete": {
+                                                    "type": "string",
+                                                    "minLength": 1,
+                                                    "maxLength": 200
+                                                  },
+                                                  "texte": {
+                                                    "type": "string",
+                                                    "maxLength": 1000,
+                                                    "description": "A fixed text; empty clears the cell."
+                                                  }
+                                                },
+                                                "required": [
+                                                  "entete",
+                                                  "texte"
+                                                ],
+                                                "additionalProperties": false
+                                              }
+                                            ]
+                                          },
+                                          "description": "One entry per header of the first row of the tab, matched by its text."
+                                        }
+                                      },
+                                      "required": [
+                                        "sheet",
+                                        "onglet",
+                                        "colonne_telephone",
+                                        "colonnes"
+                                      ],
+                                      "additionalProperties": false,
+                                      "description": "Writes the contact row in a Google Sheet (Pro plan and above): the headers come from get_google_sheets_state."
+                                    }
+                                  },
+                                  "required": [
+                                    "ecrire_sheet"
+                                  ],
+                                  "additionalProperties": false
                                 }
                               ]
                             },
-                            "description": "Operations played in order, never the contact's consent: add a tag, remove tags, give a field a value (written, or the date or the last input), clear fields."
+                            "description": "Operations played in order, never the contact's consent: add a tag, remove tags, give a field a value (written, or the date or the last input), clear fields, write the contact row in a Google Sheet."
                           },
                           "suite": {
                             "description": "The step played right after.",

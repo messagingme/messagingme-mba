@@ -14,7 +14,7 @@ import * as catalogue from '../src/mcp/outils';
 import { API_SCOPES } from '../web/lib/partage/droits-api';
 import { cleApiDeTest, aucunJetonOauth } from './aide/cle-api';
 import { NumeroDelieError, MESSAGE_NUMERO_DELIE, NumeroSuspenduError, MESSAGE_NUMERO_SUSPENDU } from '../src/meta/numero-delie';
-import { mcpAgentInerte, mcpNumeroInerte, mcpAgentMetaInerte, mcpDerouleInerte, mcpPrerequisInerte, mcpEvenementsInertes, mcpChiffresInertes, mcpMessagesInertes, mcpOffreInerte, mcpCampagnesInertes, mcpChampsInertes, mcpFichesInertes, mcpInboxInertes, mcpAgentReglagesInertes, mcpConnecteursInertes, mcpAppelsInertes, mcpServeursMcpInertes, mcpSuppressionInerte, mcpShopifyInerte, mcpKlaviyoInerte, mcpCalendlyInerte, mcpFilInerte, mcpJournalMuet, mcpMisesEnLigneInertes, mcpInerte, mcpWidgetsInertes, scenariosApiInerte } from './routes-inertes';
+import { mcpAgentInerte, mcpNumeroInerte, mcpAgentMetaInerte, mcpDerouleInerte, mcpPrerequisInerte, mcpEvenementsInertes, mcpChiffresInertes, mcpMessagesInertes, mcpOffreInerte, mcpCampagnesInertes, mcpChampsInertes, mcpFichesInertes, mcpInboxInertes, mcpAgentReglagesInertes, mcpConnecteursInertes, mcpAppelsInertes, mcpServeursMcpInertes, mcpSuppressionInerte, mcpShopifyInerte, mcpKlaviyoInerte, mcpCalendlyInerte, mcpGoogleSheetsInerte, mcpFilInerte, mcpJournalMuet, mcpMisesEnLigneInertes, mcpInerte, mcpWidgetsInertes, scenariosApiInerte } from './routes-inertes';
 import { creerPoseEtiquette, LONGUEUR_MAX_ETIQUETTE } from '../src/crm/poser-etiquette';
 import { DROITS } from '../src/offres/offres';
 import { MetaTemplateClient, type FetchLike, type TemplateSummary } from '../src/meta/templates';
@@ -154,6 +154,7 @@ function app(
     ...mcpShopifyInerte,
     ...mcpKlaviyoInerte,
     ...mcpCalendlyInerte,
+    ...mcpGoogleSheetsInerte,
     ...mcpFilInerte,
     ...mcpJournalMuet,
     ...mcpMisesEnLigneInertes,
@@ -1182,7 +1183,7 @@ describe('serveur MCP : cohérence du catalogue', () => {
       add_meta_agent_file: [true, false, true],
       delete_meta_agent_file: [true, true, true],
     });
-    // Une lecture ne touche personne hors de l'espace, à QUINZE exceptions nommées : `preview_site` va lire un site tiers,
+    // Une lecture ne touche personne hors de l'espace, à SEIZE exceptions nommées : `preview_site` va lire un site tiers,
     // `preview_shopify_customers` les clients de la boutique chez Shopify (lot 3), `preview_shopify_order_history` ses
     // commandes (segments Shopify, lot 5), `get_account_status` relit le compte WhatsApp chez Meta (CSM, B7),
     // `get_contact_report` demande à Meta les tarifs qui chiffrent les envois d'une fiche (CSM, B10), `get_billing` lit
@@ -1190,12 +1191,14 @@ describe('serveur MCP : cohérence du catalogue', () => {
     // elle-même (CSM, B10, livraison 7f-1), quand `get_message_stats`, `get_campaign_stats` et `get_roi_stats` n'en tirent
     // qu'une estimation, calculée chez nous depuis des tarifs en cache. Les cinq lectures de l'agent de Meta (lot 7 du CSM,
     // livraison 7.1) le lisent chez Meta, comme les trois listes de la 7.2, et l'aperçu d'un import de sa FAQ peut aller lire
-    // une page tierce ; ses essais gardés, eux, se lisent chez nous.
+    // une page tierce ; ses essais gardés, eux, se lisent chez nous. `get_google_sheets_state` lit chez Google, sur demande,
+    // les onglets d'une Sheet choisie et leurs en-têtes (intégration Google Sheets, tâche 8).
     const lecturesEnMondeOuvert = OUTILS.filter((x) => x.annotations.readOnlyHint && x.annotations.openWorldHint).map((o) => o.nom);
     expect(lecturesEnMondeOuvert.sort()).toEqual([
-      'get_account_status', 'get_billing', 'get_contact_report', 'get_meta_agent', 'get_meta_agent_business_info',
-      'get_template_stats', 'list_meta_agent_faq', 'list_meta_agent_files', 'list_meta_agent_interactive_messages',
-      'list_meta_agent_skills', 'list_meta_agent_websites', 'preview_meta_agent_faq_import',
+      'get_account_status', 'get_billing', 'get_contact_report', 'get_google_sheets_state', 'get_meta_agent',
+      'get_meta_agent_business_info', 'get_template_stats', 'list_meta_agent_faq', 'list_meta_agent_files',
+      'list_meta_agent_interactive_messages', 'list_meta_agent_skills', 'list_meta_agent_websites',
+      'preview_meta_agent_faq_import',
       'preview_shopify_customers', 'preview_shopify_order_history', 'preview_site',
     ]);
   });
@@ -1391,6 +1394,8 @@ const FONCTION_DES_OUTILS: Readonly<Record<string, string>> = {
   get_klaviyo_state: 'console', connect_klaviyo: 'console', disconnect_klaviyo: 'console', sync_klaviyo_segments: 'console',
   // L'intégration Calendly (tâche 9 du plan Calendly) : Pro et au-delà, comme ses routes (`toutes('console')`).
   get_calendly_state: 'console',
+  // L'intégration Google Sheets (tâche 8 du plan Google Sheets) : Pro et au-delà, comme ses routes (`toutes('console')`).
+  get_google_sheets_state: 'console',
   // Les champs (2026-10-20) : remplir un champ en masse est une action de la console ; lister et créer suivent l'API.
   set_contact_field: 'console',
   // Le consentement en masse (CSM, B10, livraison 7g-4) : l'action en masse de la liste des contacts, comme set_contact_field.

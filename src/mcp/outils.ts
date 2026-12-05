@@ -82,6 +82,7 @@ import { OUTILS_SUPPRESSION, type DepsSuppressionMcp } from './outils-suppressio
 import { OUTILS_SHOPIFY } from './outils-shopify';
 import { OUTILS_KLAVIYO } from './outils-klaviyo';
 import { OUTILS_CALENDLY, type DepsEtatCalendly } from './outils-calendly';
+import { OUTILS_GOOGLE_SHEETS, type DepsEtatGoogleSheets } from './outils-google-sheets';
 import type { DepsSynchroKlaviyo } from '../klaviyo/synchro';
 import type { DepsGestionShopify } from '../shopify/gestion';
 import type { AchatsShopifyVue } from '../../web/lib/partage/achats-shopify';
@@ -271,6 +272,8 @@ export interface DepsMcp extends DepsRepondre, DepsChampsMcp, DepsFichesMcp, Dep
   klaviyo: DepsSynchroKlaviyo;
   /** L'intégration Calendly (tâche 9 du plan Calendly) : la MÊME lecture que la carte de la console. */
   calendly: DepsEtatCalendly;
+  /** L'intégration Google Sheets (tâche 8 du plan Google Sheets) : la MÊME lecture que la carte de la console. */
+  googleSheets: DepsEtatGoogleSheets;
   /** Les achats Shopify d'une fiche (B10, livraison 7f-2) : la MÊME lecture que l'onglet Shopify de la fiche de la console. */
   achatsShopify(tenantId: string, contactId: string): Promise<AchatsShopifyVue | null>;
   /**
@@ -1644,6 +1647,8 @@ export const OUTILS: OutilMcp[] = [
   ...OUTILS_KLAVIYO,
   // L'intégration Calendly (tâche 9 du plan Calendly) : son état seul, `src/mcp/outils-calendly.ts`.
   ...OUTILS_CALENDLY,
+  // L'intégration Google Sheets (tâche 8 du plan Google Sheets) : son état et les onglets d'une Sheet, `src/mcp/outils-google-sheets.ts`.
+  ...OUTILS_GOOGLE_SHEETS,
   // Les chiffres de l'espace, pour les graphiques de Claude (2026-10-13) : leur fichier, `src/mcp/outils-chiffres.ts`.
   ...OUTILS_CHIFFRES,
   // La clé de l'application et le paiement du Pro, depuis Claude (spec offres v2) : leur fichier, `src/mcp/outils-offre.ts`.

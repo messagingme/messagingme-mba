@@ -141,6 +141,8 @@ describe('referencesDe', () => {
       attenteDatee: false,
       membres: [],
       groupes: [],
+      // Les Sheets où écrit une Action (intégration Google Sheets) : aucune ici.
+      sheets: [],
     });
   });
 });
