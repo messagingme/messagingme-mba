@@ -96,8 +96,12 @@ chemin que PrestaShop suivra plus tard.
   (`shopify:<boutique>`, ici `woocommerce:<boutique>`).
 - **Ce qu'une fonction embarque** : sa section de `features.md`, sa fiche d'aide, le manuel, la page de la vitrine
   (française, l'anglaise générée), la skill `woocommerce` du plugin, et pour chaque outil MCP neuf la doc générée et ses
-  montages. Le logo WooCommerce suit leurs règles de marque, lues avant la page publique. Barre touchée : `npm run
-  aide:carte`.
+  montages. Barre touchée : `npm run aide:carte`.
+- 🔴 **Aucun logo de WooCommerce, nulle part** (console, vitrine, aide, films) : les règles de marque d'Automattic
+  (woocommerce.com/style-guide, lues le 2026-12-05) interdisent ses logos sans licence. Le nom s'écrit en texte seul, pour
+  dire la compatibilité (« Messaging Me pour WooCommerce »), jamais dans le nom d'un produit ou d'une fonction, jamais
+  d'une façon qui suggère un partenariat. La console porte un signe de sa famille d'icônes. Une licence se demande à
+  trademarks@automattic.com.
 - Face au marchand, l'éditeur est Messaging Me.
 
 ## Approches

@@ -13,6 +13,7 @@ import { IntegrationKlaviyo } from '@/components/IntegrationKlaviyo';
 import { IntegrationCalendly } from '@/components/IntegrationCalendly';
 import { IntegrationGoogleSheets } from '@/components/IntegrationGoogleSheets';
 import { ReglageShopify } from '@/components/ReglageShopify';
+import { ReglageWoocommerce } from '@/components/ReglageWoocommerce';
 
 /**
  * TOOLS > INTÉGRATIONS (2026-10-26, demande de Julien) : les outils du client que la console branche. Ils vivaient dans
@@ -61,6 +62,12 @@ function Integrations({ tenantId }: { tenantId: string }) {
         <VoletIntegration cle="shopify" logo="/logos/shopify-noir.svg" logoLarge nom="Shopify"
           resume={t('Commandes, expéditions et paniers abandonnés sur WhatsApp.', 'Orders, shipping and abandoned carts on WhatsApp.')}>
           <ReglageShopify tenantId={tenantId} siAbsente={enTravaux} />
+        </VoletIntegration>
+        {/* WooCommerce (lot 1, 2026-12-05) : la boutique se branche par l'écran « Approuver » de son WordPress. 🔴 AUCUN LOGO :
+            les règles de marque d'Automattic l'interdisent sans licence, le nom s'écrit en texte seul, avec un signe de la console. */}
+        <VoletIntegration cle="woocommerce" icone="boutique" nom="WooCommerce"
+          resume={t('Votre boutique branchée par l’écran « Approuver » de son WordPress, sans rien installer.', 'Your store connected through the "Approve" screen of its WordPress, with nothing to install.')}>
+          <ReglageWoocommerce tenantId={tenantId} />
         </VoletIntegration>
         {/* Klaviyo (2026-12-04) : à côté de Shopify, l'outil e-mail de la boutique. L'envoi depuis un flow ne branche rien (lot A) ;
             les segments suivis se branchent par une clé privée (lot B). */}

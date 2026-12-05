@@ -8,7 +8,7 @@ import {
   ImageIcon, LightbulbIcon, LightningIcon, LinkIcon, ListIcon, LockIcon, MagicWandIcon, MagnifyingGlassIcon, MapPinIcon, MapTrifoldIcon, MegaphoneIcon,
   MicrophoneIcon, MinusIcon, PaperPlaneTiltIcon, PaperclipIcon, PencilSimpleIcon, PhoneIcon, PlayIcon, PlugIcon, PlusIcon,
   ProhibitIcon, PuzzlePieceIcon, QuestionIcon, RobotIcon, ShieldCheckIcon, SmileyIcon, SparkleIcon,
-  SquaresFourIcon, TagIcon, TargetIcon, TimerIcon, TrashIcon, TrayIcon, TrendDownIcon, TrendUpIcon,
+  SquaresFourIcon, StorefrontIcon, TagIcon, TargetIcon, TimerIcon, TrashIcon, TrayIcon, TrendDownIcon, TrendUpIcon,
   UploadSimpleIcon, UserIcon, UsersIcon, VideoCameraIcon, WarningIcon, WebhooksLogoIcon, XCircleIcon, XIcon,
   type Icon,
 } from '@phosphor-icons/react';
@@ -125,6 +125,8 @@ const ICONES = {
   // Les deux magasins de l'application WhatsApp Business (`MAGASINS_APPLICATION`, Julien, 2026-10-31).
   appstore: AppleLogoIcon,
   googleplay: GooglePlayLogoIcon,
+  // Une boutique dont la marque interdit son logo hors licence (WooCommerce, 2026-12-05) : son volet porte ce signe.
+  boutique: StorefrontIcon,
 } satisfies Record<NomIcone, Icon>;
 
 export type { NomIcone };

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, type ReactNode } from 'react';
 import { Icone } from '@/components/Icone';
+import type { NomIcone } from '@/lib/icones';
 
 /**
  * UN VOLET DE TOOLS > INTÉGRATIONS (2026-11-20, demande de Julien : « un peu le bordel quand tu l'ouvres ») : le logo de
@@ -17,10 +18,15 @@ import { Icone } from '@/components/Icone';
  * le masquait aussi, et l'import des clients puis le rattrapage des commandes Shopify s'ouvraient sans titre (relevé à la
  * capture d'aide du 2026-11-23).
  */
-export function VoletIntegration({ cle, logo, logoLarge = false, nom, resume, children }: {
+export function VoletIntegration({ cle, logo, icone, logoLarge = false, nom, resume, children }: {
   cle: string;
   /** Chemin d'un fichier de `web/public/logos/`, ou plusieurs pictogrammes côte à côte (Make, n8n, Zapier). */
-  logo: string | readonly string[];
+  logo?: string | readonly string[];
+  /**
+   * À la place d'un logo : un signe de la famille de la console, pour une marque qui interdit son logo sans licence
+   * (WooCommerce : le nom en texte seul, règles d'Automattic lues le 2026-12-05).
+   */
+  icone?: NomIcone;
   /** Un logo-mot (Shopify, Batch) plutôt qu'un pictogramme : affiché en largeur. Shopify exige 80 px au moins. */
   logoLarge?: boolean;
   nom: string;
@@ -44,7 +50,8 @@ export function VoletIntegration({ cle, logo, logoLarge = false, nom, resume, ch
     <details ref={ref} id={`volet-${cle}`} data-testid={`volet-${cle}`} className="group/volet rounded-carte border border-ink-200 bg-white">
       <summary className="flex cursor-pointer list-none items-center gap-4 p-5 [&::-webkit-details-marker]:hidden">
         <span className="flex h-10 w-24 shrink-0 items-center gap-2">
-          {(typeof logo === 'string' ? [logo] : logo).map((src) => (
+          {icone && <Icone nom={icone} taille="grande" className="text-ink-500" />}
+          {(logo === undefined ? [] : typeof logo === 'string' ? [logo] : logo).map((src) => (
             // eslint-disable-next-line @next/next/no-img-element -- un logo SVG de quelques Ko, sans optimisation à attendre
             <img key={src} src={src} alt="" className={logoLarge ? 'h-auto w-20' : typeof logo === 'string' ? 'h-8 w-8' : 'h-6 w-6'} />
           ))}

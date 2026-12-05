@@ -190,8 +190,9 @@ porte aucune clé.
 ### 7. La carte de la console
 
 **Fichiers :** créer `web/components/ReglageWoocommerce.tsx`, `web/lib/api-woocommerce.ts` ; modifier
-`web/app/integrations/page.tsx` (un `VoletIntegration cle="woocommerce"`, après Shopify) ; le logo officiel de
-WooCommerce (leur kit de marque, règles lues avant, accord de Julien) dans `web/public/logos/`.
+`web/app/integrations/page.tsx` (un `VoletIntegration cle="woocommerce"`, après Shopify). AUCUN logo : les règles de
+marque d'Automattic l'interdisent sans licence (lues le 2026-12-05) ; le volet accepte un signe de la famille d'icônes
+(`icone="boutique"`, Phosphor `Storefront`) à la place.
 
 **Produit :** sans boutique : l'adresse, la case de l'attestation (requise pour « Brancher », comme Shopify), puis le lien
 d'autorisation ouvert dans l'onglet ; au retour (`#integration-woocommerce`), l'état relu toutes les 3 secondes tant
