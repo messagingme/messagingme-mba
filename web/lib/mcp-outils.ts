@@ -288,6 +288,15 @@ const TEXTES_MCP = {
   get_meta_agent_budget: ['Le plafond de l’agent de Meta : en jetons, la dépense ; en réponses, chaque conversation.', 'The Meta Business Agent cap: in tokens, the spend; in replies, each conversation.'],
   set_meta_agent_budget: ['Poser ou retirer le plafond de l’agent de Meta, en jetons (la dépense) ou en réponses (par conversation).', 'Set or remove the Meta Business Agent cap, in tokens (the spend) or in replies (per conversation).'],
   get_meta_agent_stats: ['Le tableau de l’agent de Meta sur 30 jours : conversations, outils, messages.', 'The Meta Business Agent dashboard over 30 days: conversations, tools, messages.'],
+  list_meta_agent_tools: ['Les outils de l’agent de Meta, comme l’onglet Outils : tag, champ, bloc, scénario, connecteur, MCP.', 'The Meta Business Agent tools, as the Tools tab shows them: tag, field, block, scenario, connector, MCP.'],
+  list_meta_agent_tool_blocks: ['Les blocs d’un scénario publié qu’un outil de l’agent de Meta peut envoyer.', 'The blocks of a published scenario that a Meta Business Agent tool can send.'],
+  list_meta_agent_mcp_tools: ['Les outils MCP de l’espace qu’on peut donner à l’agent de Meta.', 'The workspace MCP tools that can be given to the Meta Business Agent.'],
+  add_meta_agent_mcp_tool: ['Donner un outil MCP de l’espace à l’agent de Meta.', 'Give a workspace MCP tool to the Meta Business Agent.'],
+  add_meta_agent_tool: ['Créer un outil de l’agent de Meta : poser un tag, remplir un champ, envoyer un bloc, lancer un scénario, appeler une API.', 'Create a Meta Business Agent tool: set a tag, fill a field, send a block, start a scenario, call an API.'],
+  update_meta_agent_tool: ['Corriger un outil de l’agent de Meta : ses mots ou sa cible.', 'Fix a Meta Business Agent tool: its words or its target.'],
+  delete_meta_agent_tool: ['Retirer un outil de l’agent de Meta.', 'Remove a Meta Business Agent tool.'],
+  reactivate_meta_agent_tool: ['Rallumer un outil de l’agent de Meta éteint au départ de son auteur.', 'Switch back on a Meta Business Agent tool that went off when its author left.'],
+  set_meta_agent_hand_off_mode: ['Quand l’agent de Meta passe la main à l’équipe : toujours, jamais ou aux heures d’ouverture.', 'When the Meta Business Agent hands over to the team: always, never or during opening hours.'],
 } satisfies Record<NomOutilMcp, readonly [string, string]>;
 
 export const OUTILS_MCP: OutilDocumente[] = (Object.keys(TEXTES_MCP) as NomOutilMcp[]).map((nom) => {

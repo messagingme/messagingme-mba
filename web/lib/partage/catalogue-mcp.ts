@@ -428,6 +428,15 @@ export const CATALOGUE_MCP = {
   get_meta_agent_budget: { scope: 'mcp:read' },
   set_meta_agent_budget: { scope: 'mcp:write', exigePersonne: true },
   get_meta_agent_stats: { scope: 'mcp:read' },
+  list_meta_agent_tools: { scope: 'mcp:read' },
+  list_meta_agent_tool_blocks: { scope: 'mcp:read' },
+  list_meta_agent_mcp_tools: { scope: 'mcp:read' },
+  add_meta_agent_mcp_tool: { scope: 'mcp:write', exigePersonne: true },
+  add_meta_agent_tool: { scope: 'mcp:write', exigePersonne: true },
+  update_meta_agent_tool: { scope: 'mcp:write', exigePersonne: true },
+  delete_meta_agent_tool: { scope: 'mcp:write', exigePersonne: true },
+  reactivate_meta_agent_tool: { scope: 'mcp:write', exigePersonne: true },
+  set_meta_agent_hand_off_mode: { scope: 'mcp:write', exigePersonne: true },
 } as const satisfies Record<string, { scope: ScopeMcp; exigePersonne?: true }>;
 
 export type NomOutilMcp = keyof typeof CATALOGUE_MCP;

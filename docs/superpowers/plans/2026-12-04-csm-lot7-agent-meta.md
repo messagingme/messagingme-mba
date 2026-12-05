@@ -12,17 +12,19 @@ que le lot 1).
 2. Le RCS, HubSpot, Salesforce et Batch, Channels Me, les statistiques et les rapports.
 3. Les publicités en dernier : une autre session travaille sur les audiences publicitaires.
 
-## L'agent de Meta en quatre livraisons
+## L'agent de Meta en cinq livraisons
 
 - **7.1 « Le connaître et l'essayer »** : son état, sa fiche d'activité, sa FAQ, ses consignes et le bac à sable
   (17 routes).
 - **7.2 « Le reste de sa connaissance »** : les messages interactifs, les sites et les documents (10 routes).
 - **7.3 « Le régler, l'allumer, le plafonner »** : les réglages, l'allumage et le plafond (directs, sans le oui d'un
   admin : la décision est écrite dans sa section), le tableau des 30 jours (6 routes).
-- **7.4 « Ses outils et leur publication »** : l'onglet Outils (8 routes), la publication au oui (2 routes),
-  l'assistant de configuration exclu (4 routes : Claude en tient lieu, comme pour l'agent IA au lot 1), et le bloc
-  « Envoyer au MBA » dans la recette des scénarios ; et quand l'agent passe la main à l'équipe (`PATCH
-  /settings/mba-handoff`, avec l'interrupteur de `PUT /settings`, restés au lot 7 dans la table du lot 1).
+- **7.4 « Ses outils »** : l'onglet Outils (8 routes), quand l'agent passe la main à l'équipe et l'interrupteur de
+  `PUT /settings` (deux routes restées au lot 7 dans la table du lot 1), l'assistant de configuration exclu (4 routes :
+  Claude en tient lieu, comme pour l'agent IA au lot 1).
+- **7.5 « Les publier, et l'envoyer depuis un scénario »** : la publication au oui (2 routes) et le bloc « Envoyer au
+  MBA » dans la recette des scénarios. La 7.4 annoncée portait les deux : quatorze routes, un nouveau geste au oui et
+  une forme de plus dans la recette ne tenaient pas dans une seule relecture.
 
 ## Livraison 7.1 : le connaître et l'essayer
 
@@ -198,3 +200,92 @@ La même que la 7.1 (implémenteur, une relecture indépendante, mutations), pou
 plafond touchent ce que Meta facture au client. Essai réel 346 sur la SANDBOX : les réglages lus, changés puis remis, le
 plafond lu, posé, relu puis remis tel qu'il était, l'agent éteint puis rallumé dans l'état où on l'a trouvé, et le
 tableau des 30 jours comparé à l'onglet Performance de la console.
+
+## Livraison 7.4 : ses outils
+
+### Les outils (fonction d'offre `agent_meta`)
+
+| Outil | Routes servies | Nature |
+|---|---|---|
+| `list_meta_agent_tools` | `GET /mba-outils` | lecture |
+| `list_meta_agent_tool_blocks` | `GET /mba-outils/blocs` | lecture |
+| `list_meta_agent_mcp_tools` | `GET /mba-outils/mcp` | lecture |
+| `add_meta_agent_mcp_tool` | `POST /mba-outils/mcp/:outilId` | écriture |
+| `add_meta_agent_tool` | `POST /mba-outils` | écriture |
+| `update_meta_agent_tool` | `PATCH /mba-outils/:outilId` | écriture |
+| `delete_meta_agent_tool` | `DELETE /mba-outils/:outilId` | écriture |
+| `reactivate_meta_agent_tool` | `PUT /mba-outils/:outilId/actif` | écriture |
+| `set_meta_agent_hand_off_mode` | `PATCH /settings/mba-handoff` (table du lot 1) | écriture |
+
+L'assistant de configuration (`GET`, `DELETE` et `POST /mba/assistant`, `POST /mba/assistant/appliquer`) est exclu :
+chacune de ses opérations a son outil depuis les 7.1 à 7.3, et Claude en tient lieu, comme pour l'assistant de l'agent
+IA au lot 1. La table `tests/parite/offres-superieures.ts` gagne pour cela une troisième forme, `exclue`, motivée, que
+son test lit.
+
+### Les règles, en plus de celles des 7.1 à 7.3
+
+1. **Les gestes de l'onglet sortent de leurs routes** (`src/http/mba-outils.ts`) en fonctions qui rendent une `Issue`
+   (`src/lib/issue.ts`) : la validation (les schémas, `versCibleMaison`, `cibleInvalide`), l'aiguillage par origine
+   de la modification, la branche connecteur de la création, le filtre des outils MCP. La route traduit l'issue en HTTP,
+   l'outil en refus, avec les phrases de l'écran. Le câblage, écrit en ligne dans `buildServer`, devient une constante
+   nommée, donnée aux routes et à `DepsMcp` ; les cinq montages de test reçoivent son faux inerte.
+2. **Un outil créé ou modifié n'agit chez Meta qu'après la publication** (le bouton de la console, ou la 7.5), sauf la
+   cible d'un outil maison déjà publié, que le relais relit à chaque appel. Un outil bloc ou scénario envoie au client
+   quand l'agent l'appelle, et un message parti ne se rappelle pas. Les descriptions le disent.
+3. **Le mode de passage à l'équipe** (toujours, jamais, aux heures d'ouverture) passe par `reglerModeHandoff`, le geste
+   de l'onglet Activation : en base d'abord, puis chez Meta. `get_meta_agent` le rend désormais. ⚠️ La 7.3 renvoyait ce
+   réglage à l'onglet « Aperçu » : c'est l'onglet Activation, et l'outil des réglages renvoie maintenant à
+   `set_meta_agent_hand_off_mode`.
+4. **`PUT /settings`** (le drapeau seul, que la console n'appelle plus) sort en exclusion motivée : `set_meta_agent_active`
+   écrit le même drapeau, après Meta, et la déclarer servie demanderait un schéma à une route qu'aucun écran n'emploie.
+   La route du mode de passage, elle, lit désormais son corps par un schéma exporté (`corpsModePassage`), que son outil
+   partage pour ses valeurs et que la parité des champs compare.
+5. **Directs, sans le oui**, comme les outils de l'agent IA au lot 1 : ces gestes ne touchent que notre catalogue, et ce
+   qui part chez Meta passe par la publication, au oui en 7.5. 🔴 Sauf ce qui agirait aussitôt sur un outil déjà envoyé
+   (relecture) : le relais relit la cible à chaque appel, donc depuis Claude, un outil bloc ou scénario ne change pas de
+   cible, aucun outil ne le devient, et il ne se rallume pas ; Claude en crée un autre, qui attend l'envoi. Reste pour la
+   7.5 : la console envoie au prochain enregistrement les outils créés par Claude sans les nommer (elle ne nomme que les
+   effacements imprévus) ; le oui de la 7.5 ne sera pas la seule porte tant qu'elle ne les nomme pas.
+6. **Le suivi du bloc « Envoyer au MBA »** passe de `MBA_OUTILS`, dont toutes les routes sont servies, à
+   `MBA_PUBLICATION`, jusqu'à la 7.5 ; sans quoi le lot pourrait se dire fini sans lui.
+
+### Tests
+
+`tests/mcp-outils-agent-meta-outils.test.ts`, sur un faux catalogue : chaque cible (tag, champ, bloc, scénario, connecteur),
+leurs refus aux mots de l'écran (champ absent du mini-CRM, scénario vide ou non publié, bloc qui ne s'envoie pas seul,
+requête disparue, nom déjà pris, source inactive), l'aiguillage de la modification (un outil MCP se règle ailleurs, un
+connecteur ne change pas d'appel, un outil maison ne devient pas un connecteur), le retrait, la réactivation, l'outil
+MCP proposé ; le mode de passage. `tests/http-mba-outils.test.ts` reste vert sur les routes, qui passent par les mêmes
+gestes. La parité des huit routes, des deux routes du lot 1 et de l'exclusion de l'assistant.
+
+### Méthode et essai réel
+
+La même que les 7.1 à 7.3 (implémenteur, une relecture indépendante, mutations) : un outil bloc ou scénario, une fois
+publié, envoie au client. Essai réel 347 sur la SANDBOX : les outils listés comme l'onglet, un outil tag créé, modifié
+puis supprimé, les outils MCP proposables lus, le mode de passage lu, changé puis remis.
+
+## Livraison 7.5 : les publier, et l'envoyer depuis un scénario
+
+### La publication, au oui d'un admin
+
+`get_meta_agent_publication` lit l'aperçu (`GET /mba-publication`, ce que la publication ferait chez Meta) ;
+`publish_meta_agent_tools` (`POST /mba-publication`) prépare un oui, et la publication part au clic de l'admin, par
+`publicationMba.publier`, le geste de la console. Au oui, à la différence de l'allumage et du plafond (7.3), parce
+qu'elle ne se rattrape pas et touche les clients : elle supprime chez Meta tout connecteur qui n'est pas le nôtre (ceux
+qui portaient le secret du client), pose une clé qui agit au nom de n'importe quel contact, et rend appelables dans les
+vraies conversations des outils qui envoient au client. Un nouveau geste au oui, `publication_mba`, sur le modèle de
+`publication_formulaire` : relevé et empreinte des gestes de l'aperçu, récapitulatif qui nomme chaque connecteur
+supprimé, exécution qui relève à nouveau et refuse ce qui a changé ; aucune migration (les actions sont un jsonb). ⚠️ Le
+bail d'exécution d'un oui (120 s) est plus court qu'une publication lente : il se prolonge à chaque geste.
+
+### Le bloc « Envoyer au MBA » dans la recette
+
+La recette des scénarios apprend le bloc `vers_mba`, terminal comme `humain` : une forme de plus dans `recette.ts` et
+`recette-graphe.ts`, sans toucher aux empreintes des recettes existantes. `tests/parite-editeur.test.ts` le retire alors
+de `TYPES_HORS_RECETTE`, et son texte quitte `MBA_PUBLICATION`.
+
+### Méthode et essai réel
+
+Implémenteur, une relecture indépendante, mutations. Essai réel sur la SANDBOX : l'aperçu lu, une publication préparée,
+cliquée par Julien, ses gestes relus chez Meta ; un scénario au seul bloc « Envoyer au MBA » écrit par Claude, relu
+dans la console.

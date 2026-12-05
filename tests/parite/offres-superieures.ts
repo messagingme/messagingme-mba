@@ -11,25 +11,28 @@
  * Business ou Entreprise ajoutée sans entrée casse la CI, une route rouverte au Pro doit sortir d'ici pour entrer dans
  * `ADRESSES`. Ce n'est pas une liste de travail du lot 1 : c'est celle du lot 7.
  *
- * Deux formes, comme la table du lot 1 pendant qu'il avançait (plan `docs/superpowers/plans/2026-12-04-csm-lot7-agent-meta.md`) :
- * `quoi`, ce qu'un outil devra exposer (la route attend sa livraison), et `outils`, les outils qui la servent. Le test
- * exige que chaque outil nommé existe et porte une fonction d'offre fermée au Pro, comme la route.
+ * Trois formes, comme la table du lot 1 (plan `docs/superpowers/plans/2026-12-04-csm-lot7-agent-meta.md`) : `quoi`, ce
+ * qu'un outil devra exposer (la route attend sa livraison), `outils`, les outils qui la servent, et `exclue`, une route
+ * qu'aucun outil ne servira, avec sa raison (livraison 7.4). Le test exige que chaque outil nommé existe et porte une
+ * fonction d'offre fermée au Pro, comme la route, et qu'une exclusion dise pourquoi.
  */
 
 export type RouteOffreSuperieure =
   | { readonly quoi: string }
-  | { readonly outils: readonly string[] };
+  | { readonly outils: readonly string[] }
+  | { readonly exclue: string };
 
 const lot7 = (quoi: string): RouteOffreSuperieure => ({ quoi });
 const outil = (...outils: string[]): RouteOffreSuperieure => ({ outils });
+const exclue = (raison: string): RouteOffreSuperieure => ({ exclue: raison });
 // L'agent de Meta et le RCS emportent au lot 7 leurs blocs de scénario, que la recette ne dit pas (B10, livraison 8e) ;
 // les autres blocs qu'elle ne dit pas sont laissés à l'éditeur (`RESTE_A_L_EDITEUR`, `tests/parite/adresses.ts`).
-const MBA_ASSISTANT = lot7('l’assistant de configuration de l’agent de Meta');
-// Les routes de l'agent de Meta sont servies (livraisons 7.1 à 7.3), sauf ses outils, leur publication et son assistant
-// (livraison 7.4). Son bloc de scénario « Envoyer au MBA », que la recette ne dit pas, n'a aucune route : il voyage avec
-// ses outils, et `RESTE_A_L_EDITEUR` le renvoie ici.
-const MBA_OUTILS = lot7('les outils de l’agent de Meta (blocs, serveurs MCP, activation) ; et l’envoi au MBA d’un scénario (son bloc « Envoyer au MBA »), que la recette ne dit pas');
-const MBA_PUBLICATION = lot7('la publication de l’agent de Meta');
+// L'assistant de configuration de l'agent de Meta : chacune de ses opérations a son outil (livraisons 7.1 à 7.3).
+const MBA_ASSISTANT = exclue('l’assistant de configuration de l’agent de Meta : Claude en tient lieu, chacune de ses opérations ayant son outil, comme pour l’assistant de l’agent IA au lot 1');
+// Les routes de l'agent de Meta sont servies (livraisons 7.1 à 7.4), sauf sa publication (livraison 7.5). Son bloc de
+// scénario « Envoyer au MBA », que la recette ne dit pas, n'a aucune route : il voyage avec elle, et `RESTE_A_L_EDITEUR`
+// le renvoie ici.
+const MBA_PUBLICATION = lot7('la publication de l’agent de Meta ; et l’envoi au MBA d’un scénario (son bloc « Envoyer au MBA »), que la recette ne dit pas');
 const PUBS = lot7('les publicités Click-to-WhatsApp : connexion du compte publicitaire, brouillons, vidéos, audiences, publication et cycle de vie');
 const AUDIENCES_SEGMENT = lot7('les audiences publicitaires construites depuis un segment de contacts : la création chez Meta et le suivi de leur poussée');
 const CHANNELS_ME = lot7('Channels Me : connexion, liens, publications et demande d’activation');
@@ -88,14 +91,14 @@ export const OFFRES_SUPERIEURES: Readonly<Record<string, RouteOffreSuperieure>> 
   'POST /mba-publication': MBA_PUBLICATION,
 
   // les outils de l’agent de Meta (blocs, serveurs MCP, activation)
-  'GET /mba-outils': MBA_OUTILS,
-  'GET /mba-outils/blocs': MBA_OUTILS,
-  'GET /mba-outils/mcp': MBA_OUTILS,
-  'POST /mba-outils/mcp/:outilId': MBA_OUTILS,
-  'POST /mba-outils': MBA_OUTILS,
-  'PATCH /mba-outils/:outilId': MBA_OUTILS,
-  'DELETE /mba-outils/:outilId': MBA_OUTILS,
-  'PUT /mba-outils/:outilId/actif': MBA_OUTILS,
+  'GET /mba-outils': outil('list_meta_agent_tools'),
+  'GET /mba-outils/blocs': outil('list_meta_agent_tool_blocks'),
+  'GET /mba-outils/mcp': outil('list_meta_agent_mcp_tools'),
+  'POST /mba-outils/mcp/:outilId': outil('add_meta_agent_mcp_tool'),
+  'POST /mba-outils': outil('add_meta_agent_tool'),
+  'PATCH /mba-outils/:outilId': outil('update_meta_agent_tool'),
+  'DELETE /mba-outils/:outilId': outil('delete_meta_agent_tool'),
+  'PUT /mba-outils/:outilId/actif': outil('reactivate_meta_agent_tool'),
 
   // les publicités Click-to-WhatsApp
   'GET /pubs/connexion': PUBS,

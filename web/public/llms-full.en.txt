@@ -5575,6 +5575,15 @@ Tools marked "OAuth connection required" act on behalf of a person: an API key d
 | get_meta_agent_budget | mcp:read | The Meta Business Agent cap: in tokens, the spend; in replies, each conversation. |
 | set_meta_agent_budget | mcp:write OAuth connection required | Set or remove the Meta Business Agent cap, in tokens (the spend) or in replies (per conversation). |
 | get_meta_agent_stats | mcp:read | The Meta Business Agent dashboard over 30 days: conversations, tools, messages. |
+| list_meta_agent_tools | mcp:read | The Meta Business Agent tools, as the Tools tab shows them: tag, field, block, scenario, connector, MCP. |
+| list_meta_agent_tool_blocks | mcp:read | The blocks of a published scenario that a Meta Business Agent tool can send. |
+| list_meta_agent_mcp_tools | mcp:read | The workspace MCP tools that can be given to the Meta Business Agent. |
+| add_meta_agent_mcp_tool | mcp:write OAuth connection required | Give a workspace MCP tool to the Meta Business Agent. |
+| add_meta_agent_tool | mcp:write OAuth connection required | Create a Meta Business Agent tool: set a tag, fill a field, send a block, start a scenario, call an API. |
+| update_meta_agent_tool | mcp:write OAuth connection required | Fix a Meta Business Agent tool: its words or its target. |
+| delete_meta_agent_tool | mcp:write OAuth connection required | Remove a Meta Business Agent tool. |
+| reactivate_meta_agent_tool | mcp:write OAuth connection required | Switch back on a Meta Business Agent tool that went off when its author left. |
+| set_meta_agent_hand_off_mode | mcp:write OAuth connection required | When the Meta Business Agent hands over to the team: always, never or during opening hours. |
 
 ### Conversations
 

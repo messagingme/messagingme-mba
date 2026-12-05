@@ -10,7 +10,7 @@ import { CORPS_OPTION, CORPS_PLACES } from '../../src/http/credit-whatsapp';
 import { majSchema as majEmailsSchema } from '../../src/http/emails-moi';
 import { nomEspaceSchema } from '../../src/http/users';
 import {
-  corpsAgentsPeuventPrendre, corpsHeuresOuverture, corpsMentionIa, corpsModeTransfert, corpsPousseeOptout, corpsReprise,
+  corpsAgentsPeuventPrendre, corpsHeuresOuverture, corpsMentionIa, corpsModePassage, corpsModeTransfert, corpsPousseeOptout, corpsReprise,
 } from '../../src/http/settings';
 import { corpsActivation, corpsDemandeCode } from '../../src/http/embedded-signup';
 import { corpsSupport } from '../../src/http/support';
@@ -455,6 +455,8 @@ export const CHAMPS: Readonly<Record<string, Corps>> = {
   // dans l'outil (voir ECARTS) ; les jours des heures d'ouverture s'y appellent `hours`, à côté du fuseau (6b).
   'PATCH /settings/transfert-agent': { schema: corpsModeTransfert },
   'PATCH /settings/poussee-optout': { schema: corpsPousseeOptout },
+  // Le mode de passage de l'agent de Meta (lot 7 du CSM, livraison 7.4).
+  'PATCH /settings/mba-handoff': { schema: corpsModePassage },
   'PATCH /settings/agents-peuvent-prendre': { schema: corpsAgentsPeuventPrendre, noms: { actif: 'agents_can_take' } },
   'PATCH /settings/control-handback': { schema: corpsReprise, noms: { seconds: 'handback_seconds' } },
   'PATCH /settings/business-hours': { schema: corpsHeuresOuverture, noms: { businessHours: 'hours' } },

@@ -200,6 +200,8 @@ import { resolveTenantCode } from './ids/tenant-code';
 import { MetaEmbeddedSignupClient } from './meta/embedded-signup';
 import { setTimeout as dormir } from 'node:timers/promises';
 import { activationPour, type MbaRouteDeps } from './http/mba';
+import type { MbaOutilsDeps } from './http/mba-outils';
+import type { MbaHandoffMode } from './settings/store.pg';
 import type { DepsReglageRepondeur } from './repondeur/reglage';
 import { PgVersionsScenario } from './workflow/versions.pg';
 import { PgDeroule } from './workflow/deroule.pg';
@@ -1801,6 +1803,79 @@ async function main(): Promise<void> {
     // Les essais de l'onglet « Tester » : écrits après chaque réponse du bac à sable, relus au retour sur l'onglet.
     essais: essaisMbaStore,
     attendre: (ms) => dormir(ms),
+  };
+
+  /**
+   * Le mode de passage à l'équipe de l'agent de Meta : la route des réglages (onglet Activation) et son outil de Claude
+   * (`set_meta_agent_hand_off_mode`, lot 7 du CSM, livraison 7.4) appellent la MÊME fonction. Le module possède
+   * persistance, calcul instantané et application chez Meta : aucune des deux portes ne peut en oublier une moitié.
+   */
+  const reglerMbaHandoff = (tenant: string, mode: MbaHandoffMode): Promise<{ appliqueChezMeta: boolean }> =>
+    reglerModeHandoff({ reglages: settingsStore, numeros: repo, meta: metaFactory }, tenant, mode);
+
+  /**
+   * L'onglet « Outils » de l'agent de Meta : ses routes (`registerMbaOutils`) et ses outils de Claude (`mbaOutils` du
+   * serveur MCP, lot 7 du CSM, livraison 7.4) reçoivent le MÊME objet. Le numéro est résolu ici, côté serveur, jamais
+   * porté par le navigateur ; la requête d'un connecteur est lue, pas crue sur parole : le risque et la source en dérivent.
+   */
+  const depsMbaOutils: MbaOutilsDeps = {
+    repo,
+    lister: (tenant, pn) => toolCatalog.listToutesConsommateur(tenant, consommateurMba(pn)),
+    contexte: async (tenant, outils) => {
+      // Les scénarios ne se lisent que si une ligne en désigne un : la liste porte les graphes complets.
+      const veutScenarios = outils.some((o) => {
+        const h = (o.binding as { handler?: unknown } | null)?.handler;
+        return h === 'bloc_fixe' || h === 'scenario_fixe';
+      });
+      const [requetes, champs, bibliotheque, workflows, sources] = await Promise.all([
+        agentRequetes.lister(tenant), fieldStore.list(tenant), toolCatalog.listCatalogue(tenant),
+        veutScenarios ? workflowStore.list(tenant, 'general') : Promise.resolve([]),
+        outils.some((o) => o.origin === 'mcp') ? agentSources.lister(tenant) : Promise.resolve([]),
+      ]);
+      return {
+        requetes: new Map(requetes.map((r) => [r.id, { label: r.label }])),
+        champs: new Set(champs.map((f) => f.key)),
+        bibliotheque: new Map(bibliotheque.map((o) => [o.id, o])),
+        workflows: new Map(workflows.map((w) => [w.id, { name: w.name, graph: w.graph }])),
+        serveurs: new Map(sources.map((s) => [s.id, { label: s.label }])),
+      };
+    },
+    // Le graphe publié, celui que le relais joue : jamais le brouillon. L'agent de Meta ne vise que le Builder (menu
+    // « Scénario », décision 1) : un scénario d'un autre rayon est un inconnu, sa cible est refusée et sans bloc.
+    workflow: async (tenant, id) => {
+      const w = await workflowStore.getById(id, tenant);
+      return w?.rayon === 'general' ? { name: w.name, graph: w.graph } : null;
+    },
+    blocs: async (tenant, id) => {
+      const w = await workflowStore.getById(id, tenant);
+      return w?.rayon === 'general' ? blocsProposables([{ id: w.id, name: w.name, graph: w.graph }]) : [];
+    },
+    requetes: agentRequetes,
+    champs: async (tenant) => (await fieldStore.list(tenant)).map((f) => f.key),
+    outils: toolCatalog,
+    // Deux gestes, comme l'ancienne route : créer, puis activer pour l'agent de Meta au nom de l'administrateur.
+    creerConnecteur: async (tenant, pn, outil, par) => {
+      const cree = await toolCatalog.ajouterConnecteurPourMba(tenant, pn, outil);
+      if (!cree) return null;
+      await toolCatalog.activerConsommateur(tenant, consommateurMba(pn), cree.id, true, par);
+      return { id: cree.id };
+    },
+    // `consommateurMba(pn)` et pas un agent : c'est lui qui borne la correction à un outil de ce consommateur.
+    modifierConnecteur: (tenant, pn, id, patch) => toolCatalog.patchConsommateur(tenant, consommateurMba(pn), id, patch),
+    reactiver: async (tenant, pn, id, par) =>
+      (await toolCatalog.activerConsommateur(tenant, consommateurMba(pn), id, true, par)) !== null,
+    bibliotheque: (tenant) => toolCatalog.listCatalogue(tenant),
+    offrables: (tenant, pn) => toolCatalog.offrablesPour(tenant, consommateurMba(pn)),
+    serveurs: async (tenant) => new Map((await agentSources.lister(tenant))
+      .filter((s) => s.kind === 'mcp').map((s) => [s.id, { label: s.label }])),
+    // Deux gestes, comme `creerConnecteur` : rattacher (inactif), puis activer au nom de l'administrateur. Le refus
+    // de la porte remonte avec sa raison.
+    proposerMcp: async (tenant, pn, id, par) => {
+      const r = await toolCatalog.rattacherConsommateur(tenant, consommateurMba(pn), id);
+      if (!r.ok) return r;
+      return (await toolCatalog.activerConsommateur(tenant, consommateurMba(pn), id, true, par)) !== null
+        ? r : { ok: false, refus: 'introuvable' };
+    },
   };
 
   /**
@@ -3450,11 +3525,7 @@ async function main(): Promise<void> {
       choixHubspot: (tenant) => settingsStore.lireChoixHubspot(tenant),
       // Le module possède persistance, calcul instantané et application Meta : cette route ne peut plus en
       // oublier une moitié quand la règle évolue.
-      reglerMbaHandoff: (tenant, mode) => reglerModeHandoff(
-        { reglages: settingsStore, numeros: repo, meta: metaFactory },
-        tenant,
-        mode,
-      ),
+      reglerMbaHandoff,
       /**
        * Le connecteur prévenu à chaque désabonnement : on ne rend que l'identifiant et le libellé, l'écran du
        * Consentement a besoin de nommer un appel, pas de connaître son adresse, ses en-têtes ni ce qu'il envoie.
@@ -3757,70 +3828,7 @@ async function main(): Promise<void> {
     // non par un agent dans l'URL, parce qu'une définition appartient à l'espace. Elle ne porte que la
     // lecture (la route n'appelle que `listCatalogue`) ; les routes de l'agent de Meta sont dans `mbaOutils`.
     agentCatalogue: toolCatalog,
-    /**
-     * L'onglet « Outils » de l'agent de Meta. Le numéro est résolu ici, côté serveur, jamais porté par le
-     * navigateur ; la requête d'un connecteur est lue, pas crue sur parole : le risque et la source en
-     * dérivent.
-     */
-    mbaOutils: {
-      repo,
-      lister: (tenant, pn) => toolCatalog.listToutesConsommateur(tenant, consommateurMba(pn)),
-      contexte: async (tenant, outils) => {
-        // Les scénarios ne se lisent que si une ligne en désigne un : la liste porte les graphes complets.
-        const veutScenarios = outils.some((o) => {
-          const h = (o.binding as { handler?: unknown } | null)?.handler;
-          return h === 'bloc_fixe' || h === 'scenario_fixe';
-        });
-        const [requetes, champs, bibliotheque, workflows, sources] = await Promise.all([
-          agentRequetes.lister(tenant), fieldStore.list(tenant), toolCatalog.listCatalogue(tenant),
-          veutScenarios ? workflowStore.list(tenant, 'general') : Promise.resolve([]),
-          outils.some((o) => o.origin === 'mcp') ? agentSources.lister(tenant) : Promise.resolve([]),
-        ]);
-        return {
-          requetes: new Map(requetes.map((r) => [r.id, { label: r.label }])),
-          champs: new Set(champs.map((f) => f.key)),
-          bibliotheque: new Map(bibliotheque.map((o) => [o.id, o])),
-          workflows: new Map(workflows.map((w) => [w.id, { name: w.name, graph: w.graph }])),
-          serveurs: new Map(sources.map((s) => [s.id, { label: s.label }])),
-        };
-      },
-      // Le graphe publié, celui que le relais joue : jamais le brouillon. L'agent de Meta ne vise que le Builder (menu
-      // « Scénario », décision 1) : un scénario d'un autre rayon est un inconnu, sa cible est refusée et sans bloc.
-      workflow: async (tenant, id) => {
-        const w = await workflowStore.getById(id, tenant);
-        return w?.rayon === 'general' ? { name: w.name, graph: w.graph } : null;
-      },
-      blocs: async (tenant, id) => {
-        const w = await workflowStore.getById(id, tenant);
-        return w?.rayon === 'general' ? blocsProposables([{ id: w.id, name: w.name, graph: w.graph }]) : [];
-      },
-      requetes: agentRequetes,
-      champs: async (tenant) => (await fieldStore.list(tenant)).map((f) => f.key),
-      outils: toolCatalog,
-      // Deux gestes, comme l'ancienne route : créer, puis activer pour l'agent de Meta au nom de l'administrateur.
-      creerConnecteur: async (tenant, pn, outil, par) => {
-        const cree = await toolCatalog.ajouterConnecteurPourMba(tenant, pn, outil);
-        if (!cree) return null;
-        await toolCatalog.activerConsommateur(tenant, consommateurMba(pn), cree.id, true, par);
-        return { id: cree.id };
-      },
-      // `consommateurMba(pn)` et pas un agent : c'est lui qui borne la correction à un outil de ce consommateur.
-      modifierConnecteur: (tenant, pn, id, patch) => toolCatalog.patchConsommateur(tenant, consommateurMba(pn), id, patch),
-      reactiver: async (tenant, pn, id, par) =>
-        (await toolCatalog.activerConsommateur(tenant, consommateurMba(pn), id, true, par)) !== null,
-      bibliotheque: (tenant) => toolCatalog.listCatalogue(tenant),
-      offrables: (tenant, pn) => toolCatalog.offrablesPour(tenant, consommateurMba(pn)),
-      serveurs: async (tenant) => new Map((await agentSources.lister(tenant))
-        .filter((s) => s.kind === 'mcp').map((s) => [s.id, { label: s.label }])),
-      // Deux gestes, comme `creerConnecteur` : rattacher (inactif), puis activer au nom de l'administrateur. Le refus
-      // de la porte remonte avec sa raison.
-      proposerMcp: async (tenant, pn, id, par) => {
-        const r = await toolCatalog.rattacherConsommateur(tenant, consommateurMba(pn), id);
-        if (!r.ok) return r;
-        return (await toolCatalog.activerConsommateur(tenant, consommateurMba(pn), id, true, par)) !== null
-          ? r : { ok: false, refus: 'introuvable' };
-      },
-    },
+    mbaOutils: depsMbaOutils,
     /**
      * Publication du catalogue chez Meta, sous forme de relais.
      * Le plan est recalculé au moment d'appliquer, jamais transmis par le navigateur : Meta a pu changer
@@ -4643,6 +4651,8 @@ async function main(): Promise<void> {
         },
         // L'agent de Meta (lot 7 du CSM, livraison 7.1) : le MÊME câblage que ses routes ; ses suppressions signées `mcp`.
         agentMeta: { ...depsMba, journaliserSuppression: journaliserSuppressionMba('mcp') },
+        mbaOutils: depsMbaOutils,
+        reglerMbaHandoff,
         // Les achats Shopify d'une fiche (B10, livraison 7f-2) : la MÊME lecture que l'onglet Shopify de la fiche.
         achatsShopify: (tenant, contactId) => ventesStore.achatsDuContact(tenant, contactId),
         // Le statut d'un message (lot 13) : la MÊME lecture que `GET /v1/messages/{id}`.

@@ -63,7 +63,7 @@ interface BlocDeLEditeur {
  * le test rougit et dit de retirer son entrée (et le bloc de la liste que nomme la description de `get_scenario`, qui en
  * cite une partie). Le bloc « Message RCS » et l'envoi à l'agent de Meta (« Envoyer au MBA »), que la recette ne dit pas
  * non plus, ne sont pas laissés à l'éditeur : ils attendent le lot 7, où `OFFRES_SUPERIEURES` les nomme
- * (`tests/parite/offres-superieures.ts`, `RCS` et `MBA_OUTILS`).
+ * (`tests/parite/offres-superieures.ts`, `RCS` et `MBA_PUBLICATION`).
  */
 export const RESTE_A_L_EDITEUR = {
   // Le saut vers un bloc de n'importe quel scénario de l'espace, par son code public (RC5).
@@ -495,7 +495,8 @@ export const ADRESSES: Readonly<Record<string, Decision>> = {
   // son interrupteur), le RCS et l'agent de Meta relèvent du lot 7 ; la relance automatique des échecs n'est plus un réglage
   // (aucune route ne l'écrit, elle n'est lue que pour les campagnes d'avant la case « Réessayer » de chaque campagne).
   'GET /settings': outil('get_business_hours', 'get_setup_state', 'get_inbox_settings', 'get_optout_push', 'get_ai_disclosure', 'get_agent'),
-  'PUT /settings': lot7('l’agent de Meta (son interrupteur)'),
+  // Le drapeau seul, que la console n'appelle plus : la déclarer servie lui demanderait un schéma qu'aucun écran n'emploie.
+  'PUT /settings': exclue('le drapeau seul de l’agent de Meta, que la console n’appelle plus : set_meta_agent_active l’écrit, après Meta (lot 7, livraison 7.4)'),
   'GET /settings/poussee-optout': outil('get_optout_push'),
   'PATCH /settings/poussee-optout': outil('set_optout_push'),
   'GET /settings/mention-ia': outil('get_ai_disclosure'),
@@ -509,7 +510,7 @@ export const ADRESSES: Readonly<Record<string, Decision>> = {
   'GET /settings/contacts-remplacer-anciens': lot7('Contacts : le plus ancien laisse sa place'),
   'PATCH /settings/contacts-remplacer-anciens': lot7('Contacts : le plus ancien laisse sa place'),
   'PATCH /settings/control-handback': outil('update_inbox_settings'),
-  'PATCH /settings/mba-handoff': lot7('l’agent de Meta'),
+  'PATCH /settings/mba-handoff': outil('set_meta_agent_hand_off_mode'),
   // Le fuseau seul : set_business_hours le prend sans les jours (B10, livraison 6b).
   'PATCH /settings/timezone': outil('set_business_hours'),
   'PATCH /settings/business-hours': outil('set_business_hours'),
@@ -610,7 +611,7 @@ export const ADRESSES: Readonly<Record<string, Decision>> = {
   // « A cliqué sur le lien » et le champ rempli par la date ou la dernière saisie avec la 7g-7 (B10) ; l'E-mail, l'Appel API
   // et la Fonction JS avec la 7g-8 ; la Condition et les suites des sorties d'un agent avec la 7g-9. Décision écrite (B10,
   // livraison 8e) : ce qu'elle ne dit pas reste à l'éditeur, bloc par bloc (`RESTE_A_L_EDITEUR`), sauf le bloc « Message
-  // RCS » et l'envoi à l'agent de Meta, au lot 7 (`OFFRES_SUPERIEURES`, `RCS` et `MBA_OUTILS`).
+  // RCS » et l'envoi à l'agent de Meta, au lot 7 (`OFFRES_SUPERIEURES`, `RCS` et `MBA_PUBLICATION`).
   'POST /workflows': outil('create_scenario'),
   'POST /workflows/:id/duplicate': outil('duplicate_scenario'),
   'GET /workflows': outil('list_scenarios'),

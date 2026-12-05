@@ -9,7 +9,7 @@ import {
   type MessageInteractif,
 } from '../mba/messages-interactifs';
 import type { DepsMcp, OutilMcp, ProprieteEntree } from './outils';
-import { RefusOutil, entierBorne, refusDuCoeur, texteObligatoire } from './saisie';
+import { RefusOutil, entierBorne, refusDuCoeur, texteObligatoire, valeurOuRefus } from './saisie';
 import { ecriture, lecture, personneRequise, plafondCouteux } from './outils-agent';
 import { typeImage } from '../rcs/image';
 import { PAS_POUR_360DIALOG } from './outils-prerequis';
@@ -19,6 +19,14 @@ import { CompteChez360dialog } from '../meta/credentials';
 import { texteDe } from '../lib/erreur';
 import { RefusConnaissanceMba } from '../mba/connaissance';
 import { EtatMetaIllisible, MetaARefuse, appliquerActivation } from '../mba/activation';
+import { MODE_HANDOFF_PAR_DEFAUT } from '../mba/handoff';
+import { MODES_PASSAGE_MBA } from '../http/settings';
+import type { MbaHandoffMode } from '../settings/store.pg';
+import {
+  TYPES_SAISISSABLES, blocsOutilsMba, creerOutilMba, listerOutilsMba, modifierOutilMba, outilsMcpMba, proposerOutilMcpMba,
+  reactiverOutilMba, retirerOutilMba,
+} from '../http/mba-outils';
+import { BORNES_OUTIL_MBA, type CibleVue, type OutilMbaVue, type TypeOutilMba } from '../../web/lib/partage/outils-mba';
 import { modeEffectif } from '../repondeur/mode';
 import { FENETRES_BUDGET, UNITES_BUDGET, type FenetreBudget, type UniteBudget } from '../mba/client';
 import { normaliser, planifierImport, type FaqRow } from '../mba/faq-import';
@@ -37,7 +45,7 @@ import {
  * L'AGENT DE META DEPUIS CLAUDE (lot 7 du CSM virtuel, livraisons 7.1 et 7.2, plan
  * `docs/superpowers/plans/2026-12-04-csm-lot7-agent-meta.md`) : son état, sa fiche d'activité, sa FAQ, ses consignes, le
  * bac à sable (7.1), ses messages interactifs, ses sites et ses documents (7.2), ses réglages, son interrupteur, son
- * plafond et son tableau des 30 jours (7.3), par les MÊMES gestes que ses onglets de la console (`src/http/mba.ts`, qui les exporte) et le MÊME
+ * plafond et son tableau des 30 jours (7.3), ses outils et quand il passe la main (7.4), par les MÊMES gestes que ses onglets de la console (`src/http/mba.ts`, qui les exporte) et le MÊME
  * câblage (`MbaRouteDeps`, au journal des suppressions près, signé `mcp`). Fonction d'offre `agent_meta` (Business et
  * Entreprise) : en Pro, l'outil reste listé et refuse avec le lien de l'offre.
  *
@@ -330,6 +338,14 @@ function contenuConforme(mime: string, o: Buffer): boolean {
 // ---------- Livraison 7.3 : les réglages, l'interrupteur, le plafond de dépense et le tableau des 30 jours ----------
 
 const SELECTIONS_PASSAGE = ['DEFAULT', 'AGENT', 'CUSTOM'] as const;
+
+/** Un numéro relié par 360dialog n'a pas d'agent de Meta à régler : la phrase des autres outils. Toute autre panne passe. */
+async function refusSi360dialog(deps: DepsMcp, tenantId: string): Promise<void> {
+  if (!(await deps.agentMeta.repo.getTenantPhoneNumberId(tenantId))) return;
+  await deps.agentMeta.meta.mbaClientForTenant(tenantId).catch((err: unknown) => {
+    if (err instanceof CompteChez360dialog) throw new RefusOutil(PAS_POUR_360DIALOG, 'conflict');
+  });
+}
 const VERS_CHEZ_META = { applique: 'applied', aucun_numero: 'no_number', non_eligible: 'not_eligible' } as const;
 
 /** Le refus d'un plafond que Meta ne permet pas sur ce Business Manager (403) : la phrase de la console, jamais une panne. */
@@ -368,6 +384,158 @@ const vuePlafond = (p: ReturnType<typeof versPlafonds>): Record<string, unknown>
 const enParametresReglages = (e: string): string =>
   e.split('handoffMessageSelection').join('hand_off_message_selection').split('handoffMessage').join('hand_off_message');
 
+// ---------- Livraison 7.4 : ses outils (l'onglet Outils), et quand il passe la main ----------
+
+const BO = BORNES_OUTIL_MBA;
+const A_ENVOYER = ' Meta only knows it once sent: the console Tools tab lists what waits under "To send" (a save made in the '
+  + 'console sends it).';
+const OUTIL_MBA_ID: ProprieteEntree = {
+  type: 'string', format: 'uuid', minLength: 1, maxLength: 100, description: 'The tool id (list_meta_agent_tools).',
+};
+
+/** Les mots d'un outil, aux bornes de l'onglet (`BORNES_OUTIL_MBA`) : le schéma les annonce, `texteDeLOutil` les applique. */
+const TEXTES_OUTIL_MBA: Record<string, ProprieteEntree> = {
+  name: {
+    type: 'string', pattern: '^[a-z0-9_]{1,64}$', minLength: 1, maxLength: 64,
+    description: 'The technical name the agent calls: lowercase letters, digits and underscores, unique among its tools.',
+  },
+  title: { type: 'string', minLength: 1, maxLength: BO.titre, description: 'A short title, as the console shows it.' },
+  description: { type: 'string', minLength: 1, maxLength: BO.texte, description: 'When the agent should use it.' },
+  do_not_use: { type: 'string', minLength: 1, maxLength: BO.texte, description: 'When the agent must not use it.' },
+};
+
+const SCENARIO_PUBLIE: ProprieteEntree = { type: 'string', format: 'uuid', description: 'The published scenario (list_scenarios).' };
+
+const formeCible = (
+  type: TypeOutilMba,
+  quoi: string,
+  proprietes: Record<string, ProprieteEntree>,
+  requises: string[],
+): Omit<ProprieteEntree, 'description'> => ({
+  type: 'object',
+  properties: { type: { type: 'string', enum: [type], description: quoi }, ...proprietes },
+  required: ['type', ...requises],
+  additionalProperties: false,
+});
+
+/** La cible d'un outil, fixée par l'administrateur et jamais par l'agent : une forme par type de l'onglet. */
+const CIBLE_OUTIL_MBA: ProprieteEntree = {
+  type: 'object',
+  description: 'What the tool does, fixed here and never chosen by the agent: one form per type.',
+  oneOf: [
+    formeCible('tag', 'Sets a tag on the contact.', {
+      tag: { type: 'string', minLength: 1, maxLength: BO.tag, description: 'The tag.' },
+    }, ['tag']),
+    formeCible('champ', 'Fills a contact field.', {
+      field: { type: 'string', minLength: 1, maxLength: BO.champ, description: 'The key of a contact field of the workspace (list_fields).' },
+      values: {
+        type: 'array', maxItems: BO.valeurs, items: { type: 'string', minLength: 1, maxLength: BO.valeur },
+        description: 'The values the agent chooses from; empty or absent: any value.',
+      },
+    }, ['field']),
+    formeCible('bloc', 'Sends a block of a published scenario to the customer.', {
+      workflow_id: SCENARIO_PUBLIE,
+      block_code: { type: 'string', minLength: 1, maxLength: 128, description: 'The code of the block (list_meta_agent_tool_blocks).' },
+    }, ['workflow_id', 'block_code']),
+    formeCible('scenario', 'Starts a published scenario for the customer.', { workflow_id: SCENARIO_PUBLIE }, ['workflow_id']),
+    formeCible('connecteur', 'Calls an API request of the workspace.', {
+      request_id: { type: 'string', format: 'uuid', description: 'The API request (list_connector_calls).' },
+    }, ['request_id']),
+  ],
+};
+
+/**
+ * 🔴 LES CIBLES QUI ENVOIENT AU CLIENT (relecture de la 7.4) : le relais relit la cible d'un outil à chaque appel, donc la
+ * nouvelle cible d'un outil déjà envoyé chez Meta, ou le rallumage d'un tel outil, agirait aussitôt dans les vraies
+ * conversations, sans l'envoi qui le montre. Depuis Claude, un outil bloc ou scénario n'entre en service que par l'envoi :
+ * il se crée (et attend l'envoi), il ne se recible pas et ne se rallume pas. Claude ne sait pas s'il est déjà envoyé.
+ */
+const CIBLES_QUI_ENVOIENT: ReadonlySet<string> = new Set(['bloc', 'scenario']);
+const RECIBLAGE_PAR_LA_CONSOLE = 'depuis Claude, un outil qui envoie au client (bloc ou scénario) ne change pas de cible, et un '
+  + 'outil ne devient pas un tel outil : déjà envoyé chez Meta, il agirait aussitôt dans les conversations. Créez un autre outil '
+  + '(add_meta_agent_tool), qui attend l’envoi, ou changez la cible dans l’onglet Outils de la console';
+const RALLUMAGE_PAR_LA_CONSOLE = 'depuis Claude, un outil qui envoie au client (bloc ou scénario) ne se rallume pas : déjà envoyé '
+  + 'chez Meta, il enverrait aussitôt. Rallumez-le dans l’onglet Outils de la console';
+
+/** Les clés de chaque forme de la cible : une clé d'une autre forme est refusée, jamais ignorée en silence. */
+const CLES_DE_LA_CIBLE: Record<TypeOutilMba, { permises: readonly string[]; requises: readonly string[] }> = {
+  tag: { permises: ['tag'], requises: ['tag'] },
+  champ: { permises: ['field', 'values'], requises: ['field'] },
+  bloc: { permises: ['workflow_id', 'block_code'], requises: ['workflow_id', 'block_code'] },
+  scenario: { permises: ['workflow_id'], requises: ['workflow_id'] },
+  connecteur: { permises: ['request_id'], requises: ['request_id'] },
+};
+
+/** La cible de Claude dans les mots de la console (`CibleSaisie`) : le schéma de l'onglet la valide ensuite, comme celle de l'écran. */
+function cibleDeLaConsole(t: unknown): Record<string, unknown> {
+  if (t === null || typeof t !== 'object' || Array.isArray(t)) {
+    throw new RefusOutil('paramètre « target » : un objet { type, … }', 'invalid_args');
+  }
+  const c = t as Record<string, unknown>;
+  if (!(TYPES_SAISISSABLES as readonly unknown[]).includes(c.type)) {
+    throw new RefusOutil(`target.type : ${TYPES_SAISISSABLES.join(', ')}`, 'invalid_args');
+  }
+  const type = c.type as TypeOutilMba;
+  const enTrop = Object.keys(c).filter((k) => k !== 'type' && !CLES_DE_LA_CIBLE[type].permises.includes(k));
+  if (enTrop.length > 0) throw new RefusOutil(`target.${enTrop[0]} : sans objet avec le type ${type}`, 'invalid_args');
+  const manque = CLES_DE_LA_CIBLE[type].requises.find((k) => c[k] === undefined);
+  if (manque !== undefined) throw new RefusOutil(`target.${manque} requis avec le type ${type}`, 'invalid_args');
+  for (const k of CLES_DE_LA_CIBLE[type].permises) {
+    const v = c[k];
+    if (v === undefined) continue;
+    if (k === 'values' ? !Array.isArray(v) || !v.every((x) => typeof x === 'string') : typeof v !== 'string') {
+      throw new RefusOutil(`target.${k} : ${k === 'values' ? 'une liste de textes' : 'un texte'}`, 'invalid_args');
+    }
+  }
+  switch (type) {
+    case 'tag': return { type, tag: c.tag };
+    case 'champ': return { type, champ: c.field, ...(c.values === undefined ? {} : { valeurs: c.values }) };
+    case 'bloc': return { type, workflowId: c.workflow_id, code: c.block_code };
+    case 'scenario': return { type, workflowId: c.workflow_id };
+    case 'connecteur': return { type, requeteId: c.request_id };
+  }
+}
+
+/** Un texte de l'outil : requis, ou absent s'il est facultatif ; aux bornes de l'onglet, jamais tronqué. */
+function texteDeLOutil(args: Record<string, unknown>, cle: string, maxi: number, requis: boolean): string | undefined {
+  const v = args[cle];
+  if (v === undefined && !requis) return undefined;
+  if (typeof v !== 'string' || v.trim() === '') throw new RefusOutil(`paramètre « ${cle} » requis (texte non vide)`, 'invalid_args');
+  if (v.trim().length > maxi) throw new RefusOutil(`paramètre « ${cle} » trop long (${maxi} caractères au plus)`, 'invalid_args');
+  return v.trim();
+}
+
+function vueCibleOutil(c: CibleVue): Record<string, unknown> {
+  switch (c.type) {
+    case 'tag': return { type: 'tag', tag: c.tag };
+    case 'champ': return { type: 'champ', field: c.champ, values: c.valeurs };
+    case 'bloc': return { type: 'bloc', workflow_id: c.workflowId, block_code: c.code, scenario: c.scenario, block: c.bloc };
+    case 'scenario': return { type: 'scenario', workflow_id: c.workflowId, scenario: c.scenario };
+    case 'connecteur': return { type: 'connecteur', request_id: c.requeteId, label: c.libelle };
+    case 'mcp': return { type: 'mcp', server_id: c.sourceId, server: c.serveur };
+    case 'inconnu': return { type: 'inconnu' };
+  }
+}
+
+const vueOutilMbaPourClaude = (o: OutilMbaVue): Record<string, unknown> => ({
+  tool_id: o.id, name: o.name, title: o.title, description: o.description, do_not_use: o.nePasUtiliser, active: o.actif,
+  type: o.type, target: vueCibleOutil(o.cible), risk: o.risque, target_missing: o.cibleManquante,
+  also_used_by: o.aussiUtilisePar, publishable: o.publiable,
+});
+
+/**
+ * L'outil tel que l'onglet le montre après l'écriture ; `null` s'il n'y figure plus, ou si la relecture échoue : l'écriture
+ * est faite, et la dire ratée ferait rejouer une création, qui buterait sur son propre nom (relecture de la 7.4).
+ */
+async function outilApres(deps: DepsMcp, tenantId: string, id: string): Promise<Record<string, unknown> | null> {
+  try {
+    const o = (await listerOutilsMba(deps.mbaOutils, tenantId)).outils.find((x) => x.id === id);
+    return o ? vueOutilMbaPourClaude(o) : null;
+  } catch {
+    return null;
+  }
+}
+
 export const OUTILS_AGENT_META: OutilMcp[] = [
   {
     ...ficheOutilMcp('get_meta_agent'),
@@ -377,17 +545,21 @@ export const OUTILS_AGENT_META: OutilMcp[] = [
       + 'WhatsApp from the knowledge set in the console (Meta Business Agent page). Tells whether Meta opened it on this '
       + 'number (eligible), whether it is set up (onboarded), its settings (switched_on: Meta\'s on/off switch; audience: '
       + 'ALLOWLISTED_ONLY when it only answers the conversations the platform hands it, EVERYONE when it answers everyone '
-      + 'as the workspace default responder; follow_up; never_say_phrases; hand_off), the setup tasks done and left (null '
+      + 'as the workspace default responder; follow_up; never_say_phrases; hand_off), hand_off_mode (when it hands '
+      + 'customers over to the team: always, never or business_hours, set_meta_agent_hand_off_mode; null when unknown), '
+      + 'the setup tasks done and left (null '
       + 'while Meta has not opened it on the number), and how many messages it has written (null when unknown). Its '
       + 'knowledge: get_meta_agent_business_info, list_meta_agent_faq, list_meta_agent_skills; try it with test_meta_agent.',
     annotations: lecture('Read the Meta Business Agent', true),
     entree: SANS_ARGUMENT,
     async executer(deps, tenantId) {
       const ctx = await contexteMeta(deps, tenantId);
-      const [etat, messages] = await Promise.all([
+      const [etat, messages, modePassage] = await Promise.all([
         lireEtatMba(deps.agentMeta, ctx),
         // `null` quand on ne sait pas, jamais 0 : un zéro affirmerait que l'agent n'a parlé à personne.
         deps.agentMeta.stats.messagesEcritsParMba(tenantId).catch(() => null),
+        // Le mode de l'espace, comme l'onglet Activation : sans choix, « toujours » (`MODE_HANDOFF_PAR_DEFAUT`).
+        deps.agentMeta.reglages.get(tenantId).then((r) => r.mbaHandoffMode ?? MODE_HANDOFF_PAR_DEFAUT, () => null),
       ]);
       // Un agent que Meta n'a pas ouvert n'a rien à faire : l'écran tait lui aussi ses tâches (« offert et inerte »).
       const completion = etat.eligible ? await lireCompletionMba(ctx.client, ctx.pn) : null;
@@ -399,6 +571,7 @@ export const OUTILS_AGENT_META: OutilMcp[] = [
         settings: vueReglages(etat.settings),
         setup: completion === null ? null : vueCompletion(completion),
         messages_written: messages,
+        hand_off_mode: modePassage,
       };
     },
   },
@@ -1009,8 +1182,7 @@ export const OUTILS_AGENT_META: OutilMcp[] = [
       + 'it follows up a customer who stops answering. hand_off_message_selection: who writes the message announcing a '
       + 'hand-off to the team, Meta (DEFAULT), the agent itself (AGENT) or the text of hand_off_message (CUSTOM, which '
       + 'requires it); hand_off_message goes with hand_off_message_selection. Not set here: whether it hands over at all '
-      + '(always, never or during business hours, in the console Overview tab), and its audience, which follows the '
-      + 'workspace default responder.'
+      + '(set_meta_agent_hand_off_mode), and its audience, which follows the workspace default responder.'
       + EN_DIRECT,
     annotations: ecriture('Update the Meta Business Agent settings', true, true),
     phraseClesInconnues: (inconnues) => {
@@ -1018,7 +1190,7 @@ export const OUTILS_AGENT_META: OutilMcp[] = [
         return 'l’audience de l’agent de Meta ne se règle pas : il répond aux conversations que la plateforme lui confie, et à toutes s’il est le répondeur de l’espace (set_default_responder)';
       }
       if (inconnues.some((c) => c === 'hand_off_enabled' || c === 'hand_off')) {
-        return 'le passage à l’équipe (toujours, jamais ou aux heures d’ouverture) se règle dans l’onglet Aperçu de l’agent de Meta, dans la console : écrit ici chez Meta, il serait défait par le réglage de l’espace';
+        return 'le passage à l’équipe (toujours, jamais ou aux heures d’ouverture) se règle par set_meta_agent_hand_off_mode, comme dans l’onglet Activation : écrit ici chez Meta, il serait défait par le réglage de l’espace';
       }
       return undefined;
     },
@@ -1096,12 +1268,8 @@ export const OUTILS_AGENT_META: OutilMcp[] = [
       const enabled = args.enabled;
       if (typeof enabled !== 'boolean') throw new RefusOutil('paramètre « enabled » : un booléen', 'invalid_args');
       // Un numéro relié par 360dialog : la phrase des autres outils. Sans ce contrôle, l'éligibilité l'emballerait en « état
-      // illisible, réessayez » (`appliquerActivation`), qu'aucun nouvel essai ne changerait. Toute autre panne repasse là.
-      if (await deps.agentMeta.repo.getTenantPhoneNumberId(tenantId)) {
-        await deps.agentMeta.meta.mbaClientForTenant(tenantId).catch((err: unknown) => {
-          if (err instanceof CompteChez360dialog) throw new RefusOutil(PAS_POUR_360DIALOG, 'conflict');
-        });
-      }
+      // illisible, réessayez » (`appliquerActivation`), qu'aucun nouvel essai ne changerait.
+      await refusSi360dialog(deps, tenantId);
       let r: Awaited<ReturnType<typeof appliquerActivation>>;
       try {
         r = await chezMeta(() => appliquerActivation(activationPour(deps.agentMeta), tenantId, enabled));
@@ -1237,6 +1405,236 @@ export const OUTILS_AGENT_META: OutilMcp[] = [
         messages_written: t.messages,
         price_per_message_usd: t.prixParMessageUsd,
       };
+    },
+  },
+  {
+    ...ficheOutilMcp('list_meta_agent_tools'),
+    fonction: 'agent_meta',
+    description:
+      'Lists the tools of the Meta Business Agent, active or not, as the console Tools tab shows them: home-made tools '
+      + '(tag: sets a tag on the contact; champ: fills a contact field; bloc: sends a block of a published scenario; '
+      + 'scenario: starts a published scenario), connectors (an API request of the workspace) and MCP tools. For each: '
+      + 'its name and texts, its target, risk (read, write, or irreversible: a bloc or scenario tool sends to the '
+      + 'customer), target_missing (why the agent cannot use it), also_used_by (the AI agents that share it) and '
+      + 'publishable.' + A_ENVOYER,
+    annotations: lecture('List the Meta Business Agent tools', false),
+    entree: SANS_ARGUMENT,
+    async executer(deps, tenantId) {
+      await numeroMeta(deps, tenantId);
+      return { tools: (await listerOutilsMba(deps.mbaOutils, tenantId)).outils.map(vueOutilMbaPourClaude) };
+    },
+  },
+  {
+    ...ficheOutilMcp('list_meta_agent_tool_blocks'),
+    fonction: 'agent_meta',
+    description:
+      'Lists the blocks of a published scenario of the workspace (list_scenarios) that a bloc tool of the Meta Business '
+      + 'Agent can send (add_meta_agent_tool), as the console Tools tab offers them: sendable false, with the reason, for '
+      + 'a block that cannot be sent alone. Only the scenarios of the Builder are offered: another or an unknown scenario '
+      + 'gives an empty list.',
+    annotations: lecture('List the blocks a Meta Business Agent tool can send', false),
+    entree: {
+      type: 'object',
+      properties: { workflow_id: { type: 'string', format: 'uuid', description: 'The published scenario (list_scenarios).' } },
+      required: ['workflow_id'],
+      additionalProperties: false,
+    },
+    async executer(deps, tenantId, args) {
+      const blocs = valeurOuRefus(await blocsOutilsMba(deps.mbaOutils, tenantId, args.workflow_id));
+      return {
+        blocks: blocs.map((b) => ({
+          workflow_id: b.workflowId, scenario: b.scenario, block_code: b.code, name: b.nom, type: b.type, sendable: b.envoyable, reason: b.raison,
+        })),
+      };
+    },
+  },
+  {
+    ...ficheOutilMcp('list_meta_agent_mcp_tools'),
+    fonction: 'agent_meta',
+    description:
+      'Lists the tools of the workspace MCP servers that can be given to the Meta Business Agent (add_meta_agent_mcp_tool), '
+      + 'as the console Tools tab offers them: only those offered to agents in Tools > MCP connectors, with their server, '
+      + 'risk and the AI agents that already use them. Their settings live in Tools > MCP connectors.',
+    annotations: lecture('List the MCP tools for the Meta Business Agent', false),
+    entree: SANS_ARGUMENT,
+    async executer(deps, tenantId) {
+      await numeroMeta(deps, tenantId);
+      return {
+        tools: (await outilsMcpMba(deps.mbaOutils, tenantId)).map((o) => ({
+          tool_id: o.id, name: o.name, title: o.title, description: o.description, server: o.serveur, risk: o.risque, also_used_by: o.aussiUtilisePar,
+        })),
+      };
+    },
+  },
+  {
+    ...ficheOutilMcp('add_meta_agent_mcp_tool'),
+    fonction: 'agent_meta',
+    description:
+      'Gives an MCP tool of the workspace (list_meta_agent_mcp_tools) to the Meta Business Agent, as the console Tools tab '
+      + 'does, active at once in the workspace, in the name of the person connected. Refused, with the reason, when the tool '
+      + 'is not offered to agents, already given, or when the agent already has a tool of that name.' + A_ENVOYER,
+    annotations: ecriture('Give an MCP tool to the Meta Business Agent', false, false),
+    entree: { type: 'object', properties: { tool_id: OUTIL_MBA_ID }, required: ['tool_id'], additionalProperties: false },
+    ecran: () => ECRANS.agentMeta('outils'),
+    async executer(deps, tenantId, args, personne) {
+      const p = personneRequise(personne);
+      const id = texteObligatoire(args, 'tool_id', 100);
+      await numeroMeta(deps, tenantId);
+      valeurOuRefus(await proposerOutilMcpMba(deps.mbaOutils, tenantId, id, p.userId));
+      return { tool: await outilApres(deps, tenantId, id) };
+    },
+  },
+  {
+    ...ficheOutilMcp('add_meta_agent_tool'),
+    fonction: 'agent_meta',
+    description:
+      'Creates a tool of the Meta Business Agent, as the console Tools tab does, active at once in the workspace, in the '
+      + 'name of the person connected: name (the technical name the agent calls), title, description (when the agent '
+      + 'should use it), do_not_use (when it must not), and its target, fixed here and never chosen by the agent: tag '
+      + '(sets the tag on the contact), champ (fills a contact field of the workspace, list_fields, with one of values '
+      + 'when given, any value otherwise), bloc (sends a block of a published scenario, list_meta_agent_tool_blocks), '
+      + 'scenario (starts a published scenario) or connecteur (calls an API request of the workspace, '
+      + 'list_connector_calls; its risk follows the request method). 🔴 A bloc or scenario tool sends to the customer '
+      + 'each time the agent calls it, and a message sent cannot be recalled.' + A_ENVOYER,
+    annotations: ecriture('Create a Meta Business Agent tool', false, false),
+    entree: {
+      type: 'object',
+      properties: { ...TEXTES_OUTIL_MBA, target: CIBLE_OUTIL_MBA },
+      required: ['name', 'title', 'description', 'do_not_use', 'target'],
+      additionalProperties: false,
+    },
+    ecran: () => ECRANS.agentMeta('outils'),
+    async executer(deps, tenantId, args, personne) {
+      const p = personneRequise(personne);
+      const corps = {
+        name: texteDeLOutil(args, 'name', 64, true),
+        title: texteDeLOutil(args, 'title', BO.titre, true),
+        description: texteDeLOutil(args, 'description', BO.texte, true),
+        nePasUtiliser: texteDeLOutil(args, 'do_not_use', BO.texte, true),
+        cible: cibleDeLaConsole(args.target),
+      };
+      await numeroMeta(deps, tenantId);
+      const fait = valeurOuRefus(await creerOutilMba(deps.mbaOutils, tenantId, corps, p.userId));
+      return { tool: await outilApres(deps, tenantId, fait.id) };
+    },
+  },
+  {
+    ...ficheOutilMcp('update_meta_agent_tool'),
+    fonction: 'agent_meta',
+    description:
+      'Changes a home-made tool or a connector of the Meta Business Agent, as the console Tools tab does: only the fields '
+      + 'provided change, and target, when given, replaces the whole target (a champ target without values accepts any '
+      + 'value). Refused for an MCP tool (its words live in Tools > MCP connectors), for a new target on a connector '
+      + '(create another tool for another request), for a connecteur target on a home-made tool, and for any new target '
+      + 'that is, or replaces, a bloc or scenario target (one that sends to the customer: create another tool, which waits '
+      + 'for the sending). Another new target of a tool already sent to Meta applies at once, the relay reading it on each '
+      + 'call; the words of a connector change at once for the AI agents that share it (also_used_by); its name and texts '
+      + 'reach Meta once sent.' + A_ENVOYER,
+    annotations: ecriture('Update a Meta Business Agent tool', true, false),
+    entree: {
+      type: 'object',
+      properties: { tool_id: OUTIL_MBA_ID, ...TEXTES_OUTIL_MBA, target: CIBLE_OUTIL_MBA },
+      required: ['tool_id'],
+      additionalProperties: false,
+    },
+    ecran: () => ECRANS.agentMeta('outils'),
+    async executer(deps, tenantId, args, personne) {
+      personneRequise(personne);
+      const id = texteObligatoire(args, 'tool_id', 100);
+      const corps: Record<string, unknown> = {};
+      const nom = texteDeLOutil(args, 'name', 64, false);
+      const titre = texteDeLOutil(args, 'title', BO.titre, false);
+      const description = texteDeLOutil(args, 'description', BO.texte, false);
+      const nePasUtiliser = texteDeLOutil(args, 'do_not_use', BO.texte, false);
+      if (nom !== undefined) corps.name = nom;
+      if (titre !== undefined) corps.title = titre;
+      if (description !== undefined) corps.description = description;
+      if (nePasUtiliser !== undefined) corps.nePasUtiliser = nePasUtiliser;
+      if (args.target !== undefined) corps.cible = cibleDeLaConsole(args.target);
+      await numeroMeta(deps, tenantId);
+      if (corps.cible !== undefined) {
+        const actuel = (await listerOutilsMba(deps.mbaOutils, tenantId)).outils.find((o) => o.id === id);
+        const nouveau = (corps.cible as { type: string }).type;
+        if (actuel !== undefined && (CIBLES_QUI_ENVOIENT.has(actuel.type) || CIBLES_QUI_ENVOIENT.has(nouveau))) {
+          throw new RefusOutil(RECIBLAGE_PAR_LA_CONSOLE, 'conflict');
+        }
+      }
+      valeurOuRefus(await modifierOutilMba(deps.mbaOutils, tenantId, id, corps));
+      return { tool: await outilApres(deps, tenantId, id) };
+    },
+  },
+  {
+    ...ficheOutilMcp('delete_meta_agent_tool'),
+    fonction: 'agent_meta',
+    description:
+      'Removes a tool from the Meta Business Agent, as the console Tools tab does. Its definition goes too, unless an AI '
+      + 'agent still uses it or it comes from an MCP server (definition_deleted false: it stays for them). It stops working '
+      + 'for the agent at once (the relay refuses it), and Meta deletes it at the next sending, for good: Meta never gives '
+      + 'back a deleted tool.',
+    annotations: ecriture('Remove a Meta Business Agent tool', true, false),
+    entree: { type: 'object', properties: { tool_id: OUTIL_MBA_ID }, required: ['tool_id'], additionalProperties: false },
+    ecran: () => ECRANS.agentMeta('outils'),
+    async executer(deps, tenantId, args, personne) {
+      personneRequise(personne);
+      const id = texteObligatoire(args, 'tool_id', 100);
+      await numeroMeta(deps, tenantId);
+      const issue = valeurOuRefus(await retirerOutilMba(deps.mbaOutils, tenantId, id));
+      return { deleted: id, definition_deleted: issue === 'supprime' };
+    },
+  },
+  {
+    ...ficheOutilMcp('reactivate_meta_agent_tool'),
+    fonction: 'agent_meta',
+    description:
+      'Switches back on a tool of the Meta Business Agent that went off when the person who gave it left the workspace, '
+      + 'as the console Tools tab does, in the name of the person connected; refused for a bloc or scenario tool (it would '
+      + 'send at once if already sent to Meta: switch it back on in the console Tools tab). Only switching on: a tool to '
+      + 'stop is removed (delete_meta_agent_tool).',
+    annotations: ecriture('Switch a Meta Business Agent tool back on', true, false),
+    entree: { type: 'object', properties: { tool_id: OUTIL_MBA_ID }, required: ['tool_id'], additionalProperties: false },
+    ecran: () => ECRANS.agentMeta('outils'),
+    async executer(deps, tenantId, args, personne) {
+      const p = personneRequise(personne);
+      const id = texteObligatoire(args, 'tool_id', 100);
+      await numeroMeta(deps, tenantId);
+      const actuel = (await listerOutilsMba(deps.mbaOutils, tenantId)).outils.find((o) => o.id === id);
+      if (actuel !== undefined && CIBLES_QUI_ENVOIENT.has(actuel.type)) throw new RefusOutil(RALLUMAGE_PAR_LA_CONSOLE, 'conflict');
+      // Le corps de la console (`{ valeur: true }`) : la même règle que la route, seulement rallumer.
+      valeurOuRefus(await reactiverOutilMba(deps.mbaOutils, tenantId, id, { valeur: true }, p.userId));
+      return { tool: await outilApres(deps, tenantId, id) };
+    },
+  },
+  {
+    ...ficheOutilMcp('set_meta_agent_hand_off_mode'),
+    fonction: 'agent_meta',
+    description:
+      'Sets when the Meta Business Agent hands customers over to the team, as the console Activation tab does: always, '
+      + 'never, or business_hours (only during the opening hours of the workspace, get_business_hours: the switch then '
+      + 'follows them through the day). Saved here first, then applied at Meta: at_meta applied; not_applied when Meta '
+      + 'could not take it (it stays saved here: call again to apply it, or check with get_meta_agent that Meta opened its '
+      + 'agent on the number); no_number without a WhatsApp number. Refused for a number linked through 360dialog. The '
+      + 'message announcing the hand-off is set by update_meta_agent_settings.',
+    annotations: ecriture('Set when the Meta Business Agent hands over', true, true),
+    entree: {
+      type: 'object',
+      properties: { mode: { type: 'string', enum: [...MODES_PASSAGE_MBA], description: 'always, never, or business_hours.' } },
+      required: ['mode'],
+      additionalProperties: false,
+    },
+    ecran: () => ECRANS.agentMeta('activation'),
+    async executer(deps, tenantId, args, personne) {
+      personneRequise(personne);
+      const mode = args.mode;
+      if (!(MODES_PASSAGE_MBA as readonly unknown[]).includes(mode)) {
+        throw new RefusOutil('paramètre « mode » : always, business_hours ou never', 'invalid_args');
+      }
+      // `reglerModeHandoff` avale le refus d'un numéro 360dialog et rendrait « réessayez », qu'aucun essai ne changerait.
+      await refusSi360dialog(deps, tenantId);
+      // Le geste de l'onglet Activation (`reglerMbaHandoff`) rend « appliqué » sans numéro, faute d'agent à régler :
+      // l'outil dit la vraie raison.
+      const pn = await deps.agentMeta.repo.getTenantPhoneNumberId(tenantId);
+      const r = await deps.reglerMbaHandoff(tenantId, mode as MbaHandoffMode);
+      return { mode, at_meta: pn === null ? 'no_number' : r.appliqueChezMeta ? 'applied' : 'not_applied' };
     },
   },
 ];

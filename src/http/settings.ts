@@ -125,6 +125,12 @@ export const corpsAgentsPeuventPrendre = z.object({ actif: z.boolean() });
  */
 export const corpsReprise = z.object({ seconds: z.number().int().min(0).max(MAX_REPRISE_S).nullable() });
 
+/** Quand l'agent de Meta passe la main à l'équipe : la route et son outil (`set_meta_agent_hand_off_mode`) lisent ces valeurs. */
+export const MODES_PASSAGE_MBA = ['always', 'business_hours', 'never'] as const satisfies readonly MbaHandoffMode[];
+
+/** `PATCH .../settings/mba-handoff` : le mode, rien d'autre (`set_meta_agent_hand_off_mode`, lot 7 du CSM, livraison 7.4). */
+export const corpsModePassage = z.object({ mode: z.enum(MODES_PASSAGE_MBA) });
+
 /** Une heure d'ouverture, lue comme `normalizeBusinessHours` la lit : sa forme texte (`String`), au format HH:MM. */
 const heureDOuverture = z.coerce.string().regex(HHMM);
 /**
@@ -470,10 +476,9 @@ export function registerSettings(
    */
   app.patch('/tenants/:tenantId/settings/mba-handoff', opts, async (req, reply) => {
     const tenant = espaceVerifie(req);
-    const mode = (req.body as { mode?: unknown } | null)?.mode;
-    if (mode !== 'always' && mode !== 'business_hours' && mode !== 'never') {
-      return reply.code(400).send({ error: "mode invalide ('always' | 'business_hours' | 'never')" });
-    }
+    const lu = corpsModePassage.safeParse(objetOuNull(req.body) ?? {});
+    if (!lu.success) return reply.code(400).send({ error: "mode invalide ('always' | 'business_hours' | 'never')" });
+    const { mode } = lu.data;
     const resultat = await deps.reglerMbaHandoff(tenant, mode);
     return reply.code(200).send({ mbaHandoffMode: mode, appliqueChezMeta: resultat.appliqueChezMeta });
   });

@@ -340,7 +340,7 @@ describe('get_meta_agent', () => {
     const b = banc();
     const r = await outil('get_meta_agent').executer(b.deps, T, {}, null) as Record<string, unknown>;
     expect(r).toMatchObject({
-      phone_number_id: PN, eligible: true, onboarded: true, agent_id: 'ag-1', messages_written: 42,
+      phone_number_id: PN, eligible: true, onboarded: true, agent_id: 'ag-1', messages_written: 42, hand_off_mode: 'always',
       settings: { switched_on: true, audience: 'ALLOWLISTED_ONLY', follow_up: false, never_say_phrases: ['promo'], hand_off: null },
     });
     const setup = r.setup as { tasks: Array<{ task: string; state: string }>; required_done: number };
@@ -349,8 +349,9 @@ describe('get_meta_agent', () => {
     expect(setup.tasks.every((t) => ['done', 'to_do', 'unknown'].includes(t.state))).toBe(true);
   });
 
-  it('le message de passage gardé en base quand Meta cache le bloc, comme l’écran', async () => {
-    const b = banc({ messageEnBase: true });
+  it('le message de passage gardé en base quand Meta cache le bloc, comme l’écran ; le mode de passage de l’espace', async () => {
+    const b = banc({ messageEnBase: true, modePassage: 'never' });
+    expect(await outil('get_meta_agent').executer(b.deps, T, {}, null)).toMatchObject({ hand_off_mode: 'never' });
     const r = await outil('get_meta_agent').executer(b.deps, T, {}, null) as { settings: { hand_off: unknown } };
     expect(r.settings.hand_off).toEqual({ enabled: null, message_selection: 'CUSTOM', message: 'Un conseiller vous répond.' });
   });
@@ -717,7 +718,7 @@ describe('les sites et les documents (livraison 7.2)', () => {
     const page = readFileSync(resolve(__dirname, '../web/app/mba/parametres/page.tsx'), 'utf8');
     const onglets = /const ONGLETS = \[([^\]]+)\] as const;/.exec(page)?.[1];
     expect(onglets, 'la liste des onglets de la page n’est plus là où ce test la cherche').toBeTruthy();
-    for (const o of ['business', 'faq', 'competences', 'test', 'messages_interactifs', 'sites', 'fichiers', 'apercu', 'activation']) expect(onglets, o).toContain(`'${o}'`);
+    for (const o of ['business', 'faq', 'competences', 'test', 'messages_interactifs', 'sites', 'fichiers', 'apercu', 'activation', 'outils']) expect(onglets, o).toContain(`'${o}'`);
   });
 
   it('refuse une extension que Meta ne prend pas, un fichier refusé au téléchargement, et sans place libre', async () => {
@@ -789,7 +790,7 @@ describe('les réglages, l’interrupteur, le plafond et le tableau (livraison 7
     expect((await refus(u.executer(b.deps, T, { hand_off_message_selection: 'HUMAN' }, PERSONNE))).message).toContain('DEFAULT, AGENT ou CUSTOM');
     expect(u.phraseClesInconnues?.(['audience'])).toContain('set_default_responder');
     // Le passage lui-même suit le mode de l'espace, que le balayage réapplique : l'outil ne l'écrit pas chez Meta.
-    expect(u.phraseClesInconnues?.(['hand_off_enabled'])).toContain('onglet Aperçu');
+    expect(u.phraseClesInconnues?.(['hand_off_enabled'])).toContain('set_meta_agent_hand_off_mode');
     expect(u.phraseClesInconnues?.(['couleur'])).toBeUndefined();
     expect(ecrits(b, 'putSettings')).toEqual([]);
   });

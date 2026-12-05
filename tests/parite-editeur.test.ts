@@ -24,7 +24,7 @@ type Entree = keyof typeof RESTE_A_L_EDITEUR;
 
 /**
  * Les types de bloc que la recette ne connaît pas du tout (son refus nomme le type), chacun à sa place : « Aller à » dans
- * `RESTE_A_L_EDITEUR` ; « Message RCS » et « Envoyer au MBA » au lot 7 (`OFFRES_SUPERIEURES`, `RCS` et `MBA_OUTILS`) ; les blocs
+ * `RESTE_A_L_EDITEUR` ; « Message RCS » et « Envoyer au MBA » au lot 7 (`OFFRES_SUPERIEURES`, `RCS` et `MBA_PUBLICATION`) ; les blocs
  * retirés du produit, que la palette ne pose plus (`tag` et `field`, avant le bloc Action ; `mba_handoff` et
  * `mba_disable`, que le moteur traverse).
  */
@@ -168,7 +168,7 @@ describe('ce que la recette laisse à l’éditeur : chaque entrée, un graphe q
     });
     expect([...inconnus].sort(), 'La recette ne connaît pas un type de bloc neuf : apprenez-le-lui, ou décidez-le (une entrée de '
       + 'RESTE_A_L_EDITEUR avec sa raison et son graphe, ou le lot 7) ; ou elle en a appris un : retirez-le d’ici et de sa '
-      + 'place (RESTE_A_L_EDITEUR, ou RCS et MBA_OUTILS dans tests/parite/offres-superieures.ts).').toEqual([...TYPES_HORS_RECETTE].sort());
+      + 'place (RESTE_A_L_EDITEUR, ou RCS et MBA_PUBLICATION dans tests/parite/offres-superieures.ts).').toEqual([...TYPES_HORS_RECETTE].sort());
     expect(Object.hasOwn(RESTE_A_L_EDITEUR, 'aller_a'), '« Aller à » reste à l’éditeur : sa place est son entrée').toBe(true);
   });
 

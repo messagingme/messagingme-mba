@@ -6908,12 +6908,12 @@ fonctions de la console, avec les mêmes contrôles : l'agent se retrouve à l'i
 ### L'agent de Meta depuis Claude (Business et Entreprise, 2026-12-04)
 
 **À quoi ça sert.** Régler l'agent de Meta du numéro sans ouvrir la console : Claude lit où il en est, écrit sa fiche
-d'activité, sa FAQ et ses compétences, l'essaie dans le bac à sable de Meta, l'allume ou l'éteint, règle son plafond
-et lit son tableau des 30 jours, comme les onglets de la console.
+d'activité, sa FAQ et ses compétences, l'essaie dans le bac à sable de Meta, l'allume ou l'éteint, règle son plafond,
+lit son tableau des 30 jours et lui donne ses outils, comme les onglets de la console.
 
 **Ce que Claude sait faire de l'agent de Meta.**
 - **Le lire** : ouvert par Meta sur le numéro ou non, configuré, allumé, ses réglages (phrases interdites, relance,
-  passage à l'équipe), ce qui reste à faire, et le nombre de messages qu'il a écrits.
+  passage à l'équipe et son mode), ce qui reste à faire, et le nombre de messages qu'il a écrits.
 - **Écrire sa connaissance** : la fiche d'activité champ par champ ; la FAQ, entrée par entrée ou par import (une
   liste, un CSV ou une page), avec un aperçu qui dit ce qui serait créé et changé sans rien écrire ; les compétences
   (quand les appliquer, et quoi faire), que Meta relit avant qu'elles agissent ; les sites que Meta lit ; les documents,
@@ -6933,14 +6933,22 @@ et lit son tableau des 30 jours, comme les onglets de la console.
   ou le plafond en jetons par un plafond en réponses, que si on le lui demande.
 - **Son tableau des 30 jours** : les conversations traitées et celles qui attendent l'équipe, ses outils et ses
   événements comme Meta les compte, les messages qu'il a écrits, et le prix public de Meta pour estimer le coût.
+- **Quand il passe la main à l'équipe** : toujours, jamais, ou aux heures d'ouverture de l'espace, comme l'onglet
+  Activation.
+- **Ses outils**, comme l'onglet Outils : poser une étiquette, remplir un champ du contact (parmi des valeurs
+  données ou librement), envoyer un bloc d'un scénario publié, lancer un scénario, appeler une requête d'API de
+  l'espace, ou un outil d'un serveur MCP de l'espace ; les corriger, les retirer, rallumer celui qui s'est éteint au
+  départ de son auteur. Ce que fait un outil est fixé par Claude au nom de la personne, jamais par l'agent. Meta ne
+  le connaît qu'une fois envoyé : l'onglet Outils le montre « À envoyer » jusque-là.
 
 **Les garde-fous.** Claude agit sur l'agent du numéro de l'espace, jamais sur un autre. Chaque écriture se fait au nom
-de la personne connectée, comme depuis la console, et vaut tout de suite pour un agent allumé. Une suppression reste
-lisible dans l'onglet Historique : chez Meta, elle est définitive. En Pro, ces outils restent visibles et renvoient à
+de la personne connectée, comme depuis la console. Sa connaissance et ses réglages valent tout de suite pour un agent
+allumé, ses outils une fois envoyés chez Meta ; un outil qui envoie au client (un bloc, un scénario) ne change pas de
+cible et ne se rallume pas depuis Claude, qui en crée un autre. Une suppression de sa connaissance reste lisible dans
+l'onglet Historique : chez Meta, elle est définitive. En Pro, ces outils restent visibles et renvoient à
 l'offre Business.
 
-**Ce qui reste à la console pour l'instant** : ses outils et leur publication, et quand il passe la main à l'équipe
-(toujours, jamais ou aux heures d'ouverture) (lot 7 du CSM, livraison 7.4).
+**Ce qui reste à la console pour l'instant** : l'envoi de ses outils chez Meta (lot 7 du CSM, livraison 7.5).
 
 **Statut** : écrit les 4 et 5 décembre 2026 ; chaque partie en ligne au déploiement de l'API qui la porte.
 

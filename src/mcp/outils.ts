@@ -44,6 +44,8 @@ import { OUTILS_EQUIPE } from './outils-equipe';
 import { OUTILS_GROUPES } from './outils-groupes';
 import { OUTILS_AGENT_META } from './outils-agent-meta';
 import type { MbaRouteDeps } from '../http/mba';
+import type { MbaOutilsDeps } from '../http/mba-outils';
+import type { MbaHandoffMode } from '../settings/store.pg';
 import { OUTILS_GESTES_NUMERO } from './outils-numero-gestes';
 import { roleEffectif } from '../offres/membres';
 import type { UserRow } from '../user/store.pg';
@@ -268,6 +270,13 @@ export interface DepsMcp extends DepsRepondre, DepsChampsMcp, DepsFichesMcp, Dep
    * passé entier. Ses outils (`src/mcp/outils-agent-meta.ts`) appellent les gestes que `src/http/mba.ts` exporte.
    */
   agentMeta: MbaRouteDeps;
+  /**
+   * L'onglet Outils de l'agent de Meta (lot 7 du CSM, livraison 7.4) : le MÊME objet que ses routes (`depsMbaOutils`,
+   * `src/index.ts`). Ses outils appellent les gestes que `src/http/mba-outils.ts` exporte.
+   */
+  mbaOutils: MbaOutilsDeps;
+  /** Le mode de passage à l'équipe de l'agent de Meta : la MÊME fonction que la route de l'onglet Activation (7.4). */
+  reglerMbaHandoff(tenantId: string, mode: MbaHandoffMode): Promise<{ appliqueChezMeta: boolean }>;
   /** L'intégration Klaviyo (lot B2) : le MÊME câblage que la carte de la console (`cablerSynchroKlaviyo`). */
   klaviyo: DepsSynchroKlaviyo;
   /** L'intégration Calendly (tâche 9 du plan Calendly) : la MÊME lecture que la carte de la console. */

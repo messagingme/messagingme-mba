@@ -38,6 +38,8 @@ describe('les routes Business et Entreprise : chacune nommée, pour le lot 7', (
   it('aucune route n’est à la fois dans les deux tables, et chaque entrée dit ce qu’il faudra exposer', () => {
     expect(Object.keys(OFFRES_SUPERIEURES).filter((c) => Object.hasOwn(ADRESSES, c))).toEqual([]);
     expect(Object.entries(OFFRES_SUPERIEURES).filter(([, r]) => 'quoi' in r && r.quoi.trim().length < 10).map(([c]) => c)).toEqual([]);
+    // Une exclusion dit pourquoi aucun outil ne servira la route (livraison 7.4, l'assistant de l'agent de Meta).
+    expect(Object.entries(OFFRES_SUPERIEURES).filter(([, r]) => 'exclue' in r && r.exclue.trim().length < 10).map(([c]) => c)).toEqual([]);
   });
 
   it('🔴 une route servie nomme des outils qui existent, chacun fermé au Pro comme elle (lot 7)', () => {

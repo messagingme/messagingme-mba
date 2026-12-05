@@ -5576,6 +5576,15 @@ Les outils marqués « connexion OAuth requise » agissent au nom d’une person
 | get_meta_agent_budget | mcp:read | Le plafond de l’agent de Meta : en jetons, la dépense ; en réponses, chaque conversation. |
 | set_meta_agent_budget | mcp:write connexion OAuth requise | Poser ou retirer le plafond de l’agent de Meta, en jetons (la dépense) ou en réponses (par conversation). |
 | get_meta_agent_stats | mcp:read | Le tableau de l’agent de Meta sur 30 jours : conversations, outils, messages. |
+| list_meta_agent_tools | mcp:read | Les outils de l’agent de Meta, comme l’onglet Outils : tag, champ, bloc, scénario, connecteur, MCP. |
+| list_meta_agent_tool_blocks | mcp:read | Les blocs d’un scénario publié qu’un outil de l’agent de Meta peut envoyer. |
+| list_meta_agent_mcp_tools | mcp:read | Les outils MCP de l’espace qu’on peut donner à l’agent de Meta. |
+| add_meta_agent_mcp_tool | mcp:write connexion OAuth requise | Donner un outil MCP de l’espace à l’agent de Meta. |
+| add_meta_agent_tool | mcp:write connexion OAuth requise | Créer un outil de l’agent de Meta : poser un tag, remplir un champ, envoyer un bloc, lancer un scénario, appeler une API. |
+| update_meta_agent_tool | mcp:write connexion OAuth requise | Corriger un outil de l’agent de Meta : ses mots ou sa cible. |
+| delete_meta_agent_tool | mcp:write connexion OAuth requise | Retirer un outil de l’agent de Meta. |
+| reactivate_meta_agent_tool | mcp:write connexion OAuth requise | Rallumer un outil de l’agent de Meta éteint au départ de son auteur. |
+| set_meta_agent_hand_off_mode | mcp:write connexion OAuth requise | Quand l’agent de Meta passe la main à l’équipe : toujours, jamais ou aux heures d’ouverture. |
 
 ### Conversations
 

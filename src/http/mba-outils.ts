@@ -12,7 +12,8 @@ import { entryNode } from '../workflow/engine';
 import { socleField } from '../crm/fields';
 import type { WorkflowGraph } from '../workflow/graph';
 import { BORNES_OUTIL_MBA, TYPES_OUTIL_MBA } from '../../web/lib/partage/outils-mba';
-import type { CibleSaisie, TextesOutil, TypeOutilMba } from '../../web/lib/partage/outils-mba';
+import type { CibleSaisie, OutilMbaVue, OutilMcpProposable, TextesOutil, TypeOutilMba } from '../../web/lib/partage/outils-mba';
+import { corpsDuRefus, refus, type Issue, type Refus } from '../lib/issue';
 
 /**
  * L'onglet « Outils » de l'agent de Meta : il ne parle que des outils de cet agent (la bibliothèque de l'espace
@@ -108,189 +109,260 @@ function versCibleMaison(c: Exclude<CibleSaisie, { type: 'connecteur' }>): Cible
   }
 }
 
+/** Sans numéro, pas d'agent de Meta à qui donner un outil (les outils de Claude ont leur phrase, `numeroMeta`). */
 const SANS_NUMERO = 'Aucun numéro WhatsApp connecté : il n’y a pas d’agent de Meta à qui donner cet outil.';
+
+const premiereErreur = (e: z.ZodError): string => e.issues[0]?.message ?? 'corps invalide';
+
+/** La cible d'un outil maison existe-t-elle ? `null` = oui, sinon la raison (422). */
+async function cibleInvalide(deps: Pick<MbaOutilsDeps, 'champs' | 'workflow'>, tenant: string, c: CibleSaisie): Promise<string | null> {
+  // Un champ de base écrivable (Prénom, Nom, Email) existe toujours, même avant sa première écriture (2026-10-21).
+  if (c.type === 'champ' && !socleField(c.champ) && !(await deps.champs(tenant)).includes(c.champ)) {
+    return `le champ « ${c.champ} » n’existe pas dans le mini-CRM`;
+  }
+  // Même vérification que le relais à chaque appel (`blocSeul`) : un bloc à boutons accepté ici serait ensuite
+  // refusé à chaque appel de l'agent de Meta.
+  if (c.type === 'bloc' || c.type === 'scenario') {
+    const wf = await deps.workflow(tenant, c.workflowId);
+    if (!wf) return 'ce scénario n’existe pas';
+    if (c.type === 'bloc') {
+      const r = blocSeul(wf.graph, c.code);
+      if (!r.ok) return r.raison;
+    } else if (entryNode(wf.graph) === null) {
+      return SCENARIO_VIDE;
+    }
+  }
+  return null;
+}
+
+/** Un nom déjà pris est une erreur de saisie : 409 lisible, jamais une panne. Toute autre erreur remonte. */
+function siNomPris(err: unknown): Refus {
+  if (err instanceof NomOutilDejaPris) return refus(409, err.message);
+  throw err;
+}
+
+/*
+ * LES GESTES DE L'ONGLET « OUTILS », partagés par ses routes (plus bas) et les outils de Claude (lot 7 du CSM, livraison
+ * 7.4, `src/mcp/outils-agent-meta.ts`) : la même validation, les mêmes refus dans le même ordre, les mêmes phrases.
+ * Chacun rend une `Issue` ; la route la traduit en HTTP, l'outil en refus. Le numéro est résolu ici, jamais reçu.
+ */
+
+/** Les outils de l'agent de Meta, actifs ou non, tels que l'onglet les montre ; aucun sans numéro. */
+export async function listerOutilsMba(
+  deps: Pick<MbaOutilsDeps, 'repo' | 'lister' | 'contexte'>,
+  tenant: string,
+): Promise<{ outils: OutilMbaVue[]; phoneNumberId: string | null }> {
+  const pn = await deps.repo.getTenantPhoneNumberId(tenant);
+  if (!pn) return { outils: [], phoneNumberId: null };
+  const outils = await deps.lister(tenant, pn);
+  const ctx = await deps.contexte(tenant, outils);
+  return { outils: outils.map((o) => vueOutilMba(o, ctx)), phoneNumberId: pn };
+}
+
+/** Les blocs d'un scénario publié qu'un outil peut envoyer : `[]` pour un scénario inconnu ou d'un autre rayon. */
+export async function blocsOutilsMba(deps: Pick<MbaOutilsDeps, 'blocs'>, tenant: string, workflowId: unknown): Promise<Issue<BlocPropose[]>> {
+  if (typeof workflowId !== 'string' || !estUuid(workflowId)) return refus(400, 'choisissez d’abord un scénario');
+  return { ok: true, valeur: await deps.blocs(tenant, workflowId) };
+}
+
+/**
+ * Les outils MCP que l'agent de Meta peut recevoir (2026-10-02, route A). Ils ne se créent pas ici : ils viennent d'un
+ * serveur déclaré dans « Connecteurs MCP », et c'est là que se règlent leurs paramètres.
+ */
+export async function outilsMcpMba(
+  deps: Pick<MbaOutilsDeps, 'repo' | 'offrables' | 'serveurs'>,
+  tenant: string,
+): Promise<OutilMcpProposable[]> {
+  const pn = await deps.repo.getTenantPhoneNumberId(tenant);
+  if (!pn) return [];
+  const [offrables, serveurs] = await Promise.all([deps.offrables(tenant, pn), deps.serveurs(tenant)]);
+  return outilsMcpProposables(offrables, serveurs);
+}
+
+export async function proposerOutilMcpMba(
+  deps: Pick<MbaOutilsDeps, 'repo' | 'bibliotheque' | 'proposerMcp'>,
+  tenant: string,
+  outilId: string,
+  userId: string,
+): Promise<Issue<{ id: string }>> {
+  if (!estUuid(outilId)) return refus(404, 'outil MCP introuvable');
+  if (userId === '') return refus(403, 'ajout impossible sans utilisateur identifié');
+  const pn = await deps.repo.getTenantPhoneNumberId(tenant);
+  if (!pn) return refus(409, SANS_NUMERO);
+  const outil = (await deps.bibliotheque(tenant)).find((o) => o.id === outilId);
+  // La bibliothèque est lue côté serveur : un identifiant d'outil maison ou de connecteur ne passe pas par ici.
+  if (!outil || outil.origin !== 'mcp') return refus(404, 'outil MCP introuvable');
+  /**
+   * 🔴 RIEN N'EST REVÉRIFIÉ ICI (règle unique du 2026-10-02) : la porte du catalogue refuse un outil non enregistré,
+   * mort, déjà donné ou dont l'agent de Meta porte déjà le nom (0211), et dit pourquoi. Elle refuse AVANT de rattacher un
+   * outil inappelable, donc l'activation qui suit ne laisse plus de ligne éteinte qu'aucun geste ne rallume.
+   */
+  let r: Rattachement;
+  try {
+    r = await deps.proposerMcp(tenant, pn, outil.id, userId);
+  } catch (err) {
+    if (err instanceof OutilNonActivable) return refus(409, err.raison);
+    throw err;
+  }
+  if (r.ok) return { ok: true, valeur: { id: outil.id } };
+  return refus(refusIntrouvable(r) ? 404 : 409, messageDuRefus(r));
+}
+
+/** Créer un outil : `corps` est celui de la console, lu par son schéma (`creationSchema`). */
+export async function creerOutilMba(
+  deps: Pick<MbaOutilsDeps, 'repo' | 'requetes' | 'creerConnecteur' | 'champs' | 'workflow' | 'outils'>,
+  tenant: string,
+  corps: unknown,
+  userId: string,
+): Promise<Issue<{ id: string }>> {
+  const lu = creationSchema.safeParse(corps);
+  if (!lu.success) return refus(400, premiereErreur(lu.error));
+  if (userId === '') return refus(403, 'création impossible sans utilisateur identifié');
+  const pn = await deps.repo.getTenantPhoneNumberId(tenant);
+  if (!pn) return refus(409, SANS_NUMERO);
+  const { cible, ...mots } = lu.data;
+  try {
+    if (cible.type === 'connecteur') {
+      const requete = await deps.requetes.parId(tenant, cible.requeteId);
+      if (!requete) return refus(404, 'requête introuvable');
+      // Le risque se dérive de la méthode, jamais de l'appelant. Les variables ne se recopient pas : la publication
+      // et le relais lisent la requête, et un agent IA qui partagerait l'outil aussi (`paramsDuConnecteur`).
+      const cree = await deps.creerConnecteur(tenant, pn, {
+        ...mots, sourceId: requete.sourceId, requestId: requete.id,
+        risk: risqueSelonMethode(requete.methode as MethodeConnecteur),
+      }, userId);
+      if (!cree) return refus(404, 'requête introuvable');
+      return { ok: true, valeur: { id: cree.id } };
+    }
+    const raison = await cibleInvalide(deps, tenant, cible);
+    if (raison !== null) return refus(422, raison);
+    const cree = await deps.outils.ajouterMaisonPourMba(tenant, pn, { ...mots, cible: versCibleMaison(cible) }, userId);
+    if (!cree) return refus(422, 'création refusée');
+    return { ok: true, valeur: { id: cree.id } };
+  } catch (err) {
+    // Un connecteur dont la source n'est pas active est refusé AVANT d'être créé (`ajouterConnecteurPourMba`).
+    if (err instanceof OutilNonActivable) return refus(409, err.raison);
+    return siNomPris(err);
+  }
+}
+
+/** Corriger un outil : `corps` est celui de la console, lu par son schéma (`patchSchema`). */
+export async function modifierOutilMba(
+  deps: Pick<MbaOutilsDeps, 'repo' | 'lister' | 'modifierConnecteur' | 'champs' | 'workflow' | 'outils'>,
+  tenant: string,
+  outilId: string,
+  corps: unknown,
+): Promise<Issue<{ id: string }>> {
+  if (!estUuid(outilId)) return refus(404, 'outil introuvable');
+  const lu = patchSchema.safeParse(corps);
+  if (!lu.success) return refus(400, premiereErreur(lu.error));
+  if (Object.keys(lu.data).length === 0) return refus(400, 'rien à corriger');
+  const pn = await deps.repo.getTenantPhoneNumberId(tenant);
+  if (!pn) return refus(409, SANS_NUMERO);
+  const outil = (await deps.lister(tenant, pn)).find((o) => o.id === outilId);
+  if (!outil) return refus(404, 'outil introuvable');
+  const { cible, ...mots } = lu.data;
+  // Les mots d'un outil MCP sont ceux de la bibliothèque, partagés avec les agents IA : ils se règlent dans
+  // « Connecteurs MCP », comme ses paramètres.
+  if (outil.origin === 'mcp') return refus(400, 'un outil MCP se règle dans Connecteurs MCP');
+  try {
+    if (outil.origin === 'http') {
+      // La définition d'un connecteur est partagée avec les agents IA qui l'utilisent : on ne change pas son appel.
+      if (cible) return refus(400, 'pour changer d’appel, créez un autre outil');
+      const fait = await deps.modifierConnecteur(tenant, pn, outil.id, mots);
+      return fait ? { ok: true, valeur: { id: fait.id } } : refus(404, 'outil introuvable');
+    }
+    if (cible?.type === 'connecteur') return refus(400, 'un outil maison ne devient pas un connecteur');
+    if (cible) {
+      const raison = await cibleInvalide(deps, tenant, cible);
+      if (raison !== null) return refus(422, raison);
+    }
+    const fait = await deps.outils.patchMaisonPourMba(tenant, pn, outil.id, { ...mots, ...(cible ? { cible: versCibleMaison(cible) } : {}) });
+    return fait ? { ok: true, valeur: { id: fait.id } } : refus(404, 'outil introuvable');
+  } catch (err) {
+    return siNomPris(err);
+  }
+}
+
+/** Retirer un outil de l'agent de Meta : sa définition part aussi si plus personne ne s'en sert (`retirerDeMba`). */
+export async function retirerOutilMba(
+  deps: Pick<MbaOutilsDeps, 'repo' | 'outils'>,
+  tenant: string,
+  outilId: string,
+): Promise<Issue<'supprime' | 'detache'>> {
+  if (!estUuid(outilId)) return refus(404, 'outil introuvable');
+  const pn = await deps.repo.getTenantPhoneNumberId(tenant);
+  if (!pn) return refus(409, SANS_NUMERO);
+  const issue = await deps.outils.retirerDeMba(tenant, pn, outilId);
+  return issue === 'introuvable' ? refus(404, 'outil introuvable') : { ok: true, valeur: issue };
+}
+
+/** Rallumer un outil éteint par le départ de son auteur : `corps` est celui de la console (`{ valeur: true }`). */
+export async function reactiverOutilMba(
+  deps: Pick<MbaOutilsDeps, 'repo' | 'reactiver'>,
+  tenant: string,
+  outilId: string,
+  corps: unknown,
+  userId: string,
+): Promise<Issue<{ actif: true }>> {
+  if (!estUuid(outilId)) return refus(404, 'outil introuvable');
+  // Seulement rallumer : éteindre sans retirer n'a pas d'usage à l'écran, et ferait un outil muet de plus.
+  if (!reactivationSchema.safeParse(corps).success) return refus(400, 'seule la réactivation est possible');
+  if (userId === '') return refus(403, 'réactivation impossible sans utilisateur identifié');
+  const pn = await deps.repo.getTenantPhoneNumberId(tenant);
+  if (!pn) return refus(409, SANS_NUMERO);
+  // `activerConsommateur` lève sur un outil non activable (un MCP marqué non activable) : 409 plutôt qu'une panne.
+  let fait: boolean;
+  try {
+    fait = await deps.reactiver(tenant, pn, outilId, userId);
+  } catch (err) {
+    if (err instanceof OutilNonActivable) return refus(409, err.raison);
+    throw err;
+  }
+  return fait ? { ok: true, valeur: { actif: true } } : refus(404, 'outil introuvable');
+}
 
 export function registerMbaOutils(app: FastifyInstance, deps: MbaOutilsDeps, garde: Guard): void {
   const base = '/tenants/:tenantId/mba-outils';
   const opts = { preHandler: garde };
   const utilisateur = (req: unknown): string => (req as { auth?: { userId?: string } }).auth?.userId ?? '';
-  const premiereErreur = (e: z.ZodError): string => e.issues[0]?.message ?? 'corps invalide';
+  /** Une issue en réponse : la valeur sous `code`, un refus sous son statut, avec sa phrase dans `error`. */
+  const repondre = <T>(reply: FastifyReply, r: Issue<T>, code: number, corps: (v: T) => unknown = (v) => v): FastifyReply =>
+    (r.ok ? reply.code(code).send(corps(r.valeur)) : reply.code(r.statut).send(corpsDuRefus(r)));
 
-  /** La cible d'un outil maison existe-t-elle ? `null` = oui, sinon la raison (422). */
-  const cibleInvalide = async (tenant: string, c: CibleSaisie): Promise<string | null> => {
-    // Un champ de base écrivable (Prénom, Nom, Email) existe toujours, même avant sa première écriture (2026-10-21).
-    if (c.type === 'champ' && !socleField(c.champ) && !(await deps.champs(tenant)).includes(c.champ)) {
-      return `le champ « ${c.champ} » n’existe pas dans le mini-CRM`;
-    }
-    // Même vérification que le relais à chaque appel (`blocSeul`) : un bloc à boutons accepté ici serait ensuite
-    // refusé à chaque appel de l'agent de Meta.
-    if (c.type === 'bloc' || c.type === 'scenario') {
-      const wf = await deps.workflow(tenant, c.workflowId);
-      if (!wf) return 'ce scénario n’existe pas';
-      if (c.type === 'bloc') {
-        const r = blocSeul(wf.graph, c.code);
-        if (!r.ok) return r.raison;
-      } else if (entryNode(wf.graph) === null) {
-        return SCENARIO_VIDE;
-      }
-    }
-    return null;
-  };
-
-  /** Un nom déjà pris est une erreur de saisie : 409 lisible, jamais un 500. */
-  const siNomPris = (err: unknown, reply: FastifyReply): FastifyReply => {
-    if (err instanceof NomOutilDejaPris) return reply.code(409).send({ error: err.message });
-    throw err;
-  };
-
-  app.get(base, opts, async (req, reply) => {
-    const tenant = espaceVerifie(req);
-    const pn = await deps.repo.getTenantPhoneNumberId(tenant);
-    if (!pn) return reply.code(200).send({ outils: [], phoneNumberId: null });
-    const outils = await deps.lister(tenant, pn);
-    const ctx = await deps.contexte(tenant, outils);
-    return reply.code(200).send({ outils: outils.map((o) => vueOutilMba(o, ctx)), phoneNumberId: pn });
-  });
+  app.get(base, opts, async (req, reply) => reply.code(200).send(await listerOutilsMba(deps, espaceVerifie(req))));
 
   // Déclarée avant toute route `/:outilId` en GET.
   app.get(`${base}/blocs`, opts, async (req, reply) => {
     const tenant = espaceVerifie(req);
     const workflowId = (req.query as { workflowId?: unknown } | undefined)?.workflowId;
-    if (typeof workflowId !== 'string' || !estUuid(workflowId)) return reply.code(400).send({ error: 'choisissez d’abord un scénario' });
-    return reply.code(200).send({ blocs: await deps.blocs(tenant, workflowId) });
+    return repondre(reply, await blocsOutilsMba(deps, tenant, workflowId), 200, (blocs) => ({ blocs }));
   });
 
-  /**
-   * Les outils MCP que l'agent de Meta peut recevoir (2026-10-02, route A). Ils ne se créent pas ici : ils viennent d'un
-   * serveur déclaré dans « Connecteurs MCP », et c'est là que se règlent leurs paramètres.
-   */
-  app.get(`${base}/mcp`, opts, async (req, reply) => {
-    const tenant = espaceVerifie(req);
-    const pn = await deps.repo.getTenantPhoneNumberId(tenant);
-    if (!pn) return reply.code(200).send({ outils: [] });
-    const [offrables, serveurs] = await Promise.all([deps.offrables(tenant, pn), deps.serveurs(tenant)]);
-    return reply.code(200).send({ outils: outilsMcpProposables(offrables, serveurs) });
-  });
+  app.get(`${base}/mcp`, opts, async (req, reply) => reply.code(200).send({ outils: await outilsMcpMba(deps, espaceVerifie(req)) }));
 
   app.post<{ Params: { outilId: string } }>(`${base}/mcp/:outilId`, opts, async (req, reply) => {
     const tenant = espaceVerifie(req);
-    if (!estUuid(req.params.outilId)) return reply.code(404).send({ error: 'outil MCP introuvable' });
-    const userId = utilisateur(req);
-    if (userId === '') return reply.code(403).send({ error: 'ajout impossible sans utilisateur identifié' });
-    const pn = await deps.repo.getTenantPhoneNumberId(tenant);
-    if (!pn) return reply.code(409).send({ error: SANS_NUMERO });
-    const outil = (await deps.bibliotheque(tenant)).find((o) => o.id === req.params.outilId);
-    // La bibliothèque est lue côté serveur : un identifiant d'outil maison ou de connecteur ne passe pas par ici.
-    if (!outil || outil.origin !== 'mcp') return reply.code(404).send({ error: 'outil MCP introuvable' });
-    /**
-     * 🔴 RIEN N'EST REVÉRIFIÉ ICI (règle unique du 2026-10-02) : la porte du catalogue refuse un outil non enregistré,
-     * mort, déjà donné ou dont l'agent de Meta porte déjà le nom (0211), et dit pourquoi. Elle refuse AVANT de rattacher un outil inappelable, donc l'activation qui
-     * suit ne laisse plus de ligne éteinte qu'aucun geste ne rallume.
-     */
-    let r: Rattachement;
-    try {
-      r = await deps.proposerMcp(tenant, pn, outil.id, userId);
-    } catch (err) {
-      if (err instanceof OutilNonActivable) return reply.code(409).send({ error: err.raison });
-      throw err;
-    }
-    if (r.ok) return reply.code(201).send({ id: outil.id });
-    return reply.code(refusIntrouvable(r) ? 404 : 409).send({ error: messageDuRefus(r) });
+    return repondre(reply, await proposerOutilMcpMba(deps, tenant, req.params.outilId, utilisateur(req)), 201);
   });
 
   app.post(base, opts, async (req, reply) => {
     const tenant = espaceVerifie(req);
-    const lu = creationSchema.safeParse(req.body);
-    if (!lu.success) return reply.code(400).send({ error: premiereErreur(lu.error) });
-    const userId = utilisateur(req);
-    if (userId === '') return reply.code(403).send({ error: 'création impossible sans utilisateur identifié' });
-    const pn = await deps.repo.getTenantPhoneNumberId(tenant);
-    if (!pn) return reply.code(409).send({ error: SANS_NUMERO });
-    const { cible, ...mots } = lu.data;
-    try {
-      if (cible.type === 'connecteur') {
-        const requete = await deps.requetes.parId(tenant, cible.requeteId);
-        if (!requete) return reply.code(404).send({ error: 'requête introuvable' });
-        // Le risque se dérive de la méthode, jamais du navigateur. Les variables ne se recopient pas : la publication
-        // et le relais lisent la requête, et un agent IA qui partagerait l'outil aussi (`paramsDuConnecteur`).
-        const cree = await deps.creerConnecteur(tenant, pn, {
-          ...mots, sourceId: requete.sourceId, requestId: requete.id,
-          risk: risqueSelonMethode(requete.methode as MethodeConnecteur),
-        }, userId);
-        if (!cree) return reply.code(404).send({ error: 'requête introuvable' });
-        return reply.code(201).send({ id: cree.id });
-      }
-      const raison = await cibleInvalide(tenant, cible);
-      if (raison !== null) return reply.code(422).send({ error: raison });
-      const cree = await deps.outils.ajouterMaisonPourMba(tenant, pn, { ...mots, cible: versCibleMaison(cible) }, userId);
-      if (!cree) return reply.code(422).send({ error: 'création refusée' });
-      return reply.code(201).send({ id: cree.id });
-    } catch (err) {
-      // Un connecteur dont la source n'est pas active est refusé AVANT d'être créé (`ajouterConnecteurPourMba`).
-      if (err instanceof OutilNonActivable) return reply.code(409).send({ error: err.raison });
-      return siNomPris(err, reply);
-    }
+    return repondre(reply, await creerOutilMba(deps, tenant, req.body, utilisateur(req)), 201);
   });
 
   app.patch<{ Params: { outilId: string } }>(`${base}/:outilId`, opts, async (req, reply) => {
     const tenant = espaceVerifie(req);
-    if (!estUuid(req.params.outilId)) return reply.code(404).send({ error: 'outil introuvable' });
-    const lu = patchSchema.safeParse(req.body);
-    if (!lu.success) return reply.code(400).send({ error: premiereErreur(lu.error) });
-    if (Object.keys(lu.data).length === 0) return reply.code(400).send({ error: 'rien à corriger' });
-    const pn = await deps.repo.getTenantPhoneNumberId(tenant);
-    if (!pn) return reply.code(409).send({ error: SANS_NUMERO });
-    const outil = (await deps.lister(tenant, pn)).find((o) => o.id === req.params.outilId);
-    if (!outil) return reply.code(404).send({ error: 'outil introuvable' });
-    const { cible, ...mots } = lu.data;
-    // Les mots d'un outil MCP sont ceux de la bibliothèque, partagés avec les agents IA : ils se règlent dans
-    // « Connecteurs MCP », comme ses paramètres.
-    if (outil.origin === 'mcp') return reply.code(400).send({ error: 'un outil MCP se règle dans Connecteurs MCP' });
-    try {
-      if (outil.origin === 'http') {
-        // La définition d'un connecteur est partagée avec les agents IA qui l'utilisent : on ne change pas son appel.
-        if (cible) return reply.code(400).send({ error: 'pour changer d’appel, créez un autre outil' });
-        const fait = await deps.modifierConnecteur(tenant, pn, outil.id, mots);
-        return fait ? reply.code(200).send({ id: fait.id }) : reply.code(404).send({ error: 'outil introuvable' });
-      }
-      if (cible?.type === 'connecteur') return reply.code(400).send({ error: 'un outil maison ne devient pas un connecteur' });
-      if (cible) {
-        const raison = await cibleInvalide(tenant, cible);
-        if (raison !== null) return reply.code(422).send({ error: raison });
-      }
-      const fait = await deps.outils.patchMaisonPourMba(tenant, pn, outil.id, { ...mots, ...(cible ? { cible: versCibleMaison(cible) } : {}) });
-      return fait ? reply.code(200).send({ id: fait.id }) : reply.code(404).send({ error: 'outil introuvable' });
-    } catch (err) {
-      return siNomPris(err, reply);
-    }
+    return repondre(reply, await modifierOutilMba(deps, tenant, req.params.outilId, req.body), 200);
   });
 
   app.delete<{ Params: { outilId: string } }>(`${base}/:outilId`, opts, async (req, reply) => {
-    const tenant = espaceVerifie(req);
-    if (!estUuid(req.params.outilId)) return reply.code(404).send({ error: 'outil introuvable' });
-    const pn = await deps.repo.getTenantPhoneNumberId(tenant);
-    if (!pn) return reply.code(409).send({ error: SANS_NUMERO });
-    const issue = await deps.outils.retirerDeMba(tenant, pn, req.params.outilId);
-    return issue === 'introuvable' ? reply.code(404).send({ error: 'outil introuvable' }) : reply.code(204).send();
+    const r = await retirerOutilMba(deps, espaceVerifie(req), req.params.outilId);
+    return r.ok ? reply.code(204).send() : reply.code(r.statut).send(corpsDuRefus(r));
   });
 
   app.put<{ Params: { outilId: string } }>(`${base}/:outilId/actif`, opts, async (req, reply) => {
     const tenant = espaceVerifie(req);
-    if (!estUuid(req.params.outilId)) return reply.code(404).send({ error: 'outil introuvable' });
-    // Seulement rallumer : éteindre sans retirer n'a pas d'usage à l'écran, et ferait un outil muet de plus.
-    if (!reactivationSchema.safeParse(req.body).success) return reply.code(400).send({ error: 'seule la réactivation est possible' });
-    const userId = utilisateur(req);
-    if (userId === '') return reply.code(403).send({ error: 'réactivation impossible sans utilisateur identifié' });
-    const pn = await deps.repo.getTenantPhoneNumberId(tenant);
-    if (!pn) return reply.code(409).send({ error: SANS_NUMERO });
-    // `activerConsommateur` lève sur un outil non activable (un MCP marqué non activable) : 409 plutôt qu'un 500.
-    let fait: boolean;
-    try {
-      fait = await deps.reactiver(tenant, pn, req.params.outilId, userId);
-    } catch (err) {
-      if (err instanceof OutilNonActivable) return reply.code(409).send({ error: err.raison });
-      throw err;
-    }
-    return fait ? reply.code(200).send({ actif: true }) : reply.code(404).send({ error: 'outil introuvable' });
+    return repondre(reply, await reactiverOutilMba(deps, tenant, req.params.outilId, req.body, utilisateur(req)), 200);
   });
 }

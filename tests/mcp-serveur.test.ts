@@ -1186,6 +1186,14 @@ describe('serveur MCP : cohérence du catalogue', () => {
       update_meta_agent_settings: [true, true, true],
       set_meta_agent_active: [true, true, true],
       set_meta_agent_budget: [true, true, true],
+      // Livraison 7.4 : ses outils ne touchent que notre catalogue (Meta ne les voit qu'à l'envoi) ; créer deux fois fait
+      // deux outils, ou refuse le second ; le mode de passage s'écrit chez Meta.
+      add_meta_agent_mcp_tool: [true, false, false],
+      add_meta_agent_tool: [true, false, false],
+      update_meta_agent_tool: [true, true, false],
+      delete_meta_agent_tool: [true, true, false],
+      reactivate_meta_agent_tool: [true, true, false],
+      set_meta_agent_hand_off_mode: [true, true, true],
     });
     // Une lecture ne touche personne hors de l'espace, à DIX-HUIT exceptions nommées : `preview_site` va lire un site tiers,
     // `preview_shopify_customers` les clients de la boutique chez Shopify (lot 3), `preview_shopify_order_history` ses
@@ -1376,6 +1384,10 @@ const FONCTION_DES_OUTILS: Readonly<Record<string, string>> = {
   // Le reste de sa connaissance (livraison 7.2), ses réglages, son interrupteur, son plafond et son tableau (7.3).
   list_meta_agent_interactive_messages: 'agent_meta', create_meta_agent_interactive_message: 'agent_meta', update_meta_agent_interactive_message: 'agent_meta', delete_meta_agent_interactive_message: 'agent_meta', list_meta_agent_websites: 'agent_meta', add_meta_agent_website: 'agent_meta', delete_meta_agent_website: 'agent_meta', list_meta_agent_files: 'agent_meta', add_meta_agent_file: 'agent_meta', delete_meta_agent_file: 'agent_meta',
   update_meta_agent_settings: 'agent_meta', set_meta_agent_active: 'agent_meta', get_meta_agent_budget: 'agent_meta', set_meta_agent_budget: 'agent_meta', get_meta_agent_stats: 'agent_meta',
+  // Ses outils et quand il passe la main (livraison 7.4).
+  list_meta_agent_tools: 'agent_meta', list_meta_agent_tool_blocks: 'agent_meta', list_meta_agent_mcp_tools: 'agent_meta',
+  add_meta_agent_mcp_tool: 'agent_meta', add_meta_agent_tool: 'agent_meta', update_meta_agent_tool: 'agent_meta',
+  delete_meta_agent_tool: 'agent_meta', reactivate_meta_agent_tool: 'agent_meta', set_meta_agent_hand_off_mode: 'agent_meta',
   get_message_media: 'inbox',
   erase_conversation_messages: 'inbox',
   // Les chiffres du Pro (2026-10-13) : la fonction statistiques ; get_message_stats reste ouvert (l'essentiel en Free).

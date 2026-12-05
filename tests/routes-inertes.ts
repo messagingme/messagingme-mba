@@ -1503,10 +1503,32 @@ export const mcpGoogleSheetsInerte: Pick<DepsMcp, 'googleSheets'> = {
 };
 
 /**
- * L'agent de Meta côté outils (lot 7 du CSM, livraison 7.1) : le câblage de son écran, inerte. Ses outils ont leur
- * fichier, `tests/mcp-outils-agent-meta.test.ts`, qui monte un faux client de Meta.
+ * L'agent de Meta côté outils (lot 7 du CSM, livraisons 7.1 et 7.4) : le câblage de son écran et de son onglet Outils,
+ * inertes. Ses outils ont leur fichier, `tests/mcp-outils-agent-meta.test.ts`, qui monte un faux client de Meta.
  */
-export const mcpAgentMetaInerte: Pick<DepsMcp, 'agentMeta'> = {
+export const mcpAgentMetaInerte: Pick<DepsMcp, 'agentMeta' | 'mbaOutils' | 'reglerMbaHandoff'> = {
+  reglerMbaHandoff: neDevraitPasEtreAppelee('reglerMbaHandoff'),
+  mbaOutils: {
+    repo: { getTenantPhoneNumberId: async () => null },
+    lister: neDevraitPasEtreAppelee('mbaOutils.lister'),
+    contexte: neDevraitPasEtreAppelee('mbaOutils.contexte'),
+    requetes: { parId: neDevraitPasEtreAppelee('mbaOutils.requetes.parId') },
+    champs: neDevraitPasEtreAppelee('mbaOutils.champs'),
+    outils: {
+      ajouterMaisonPourMba: neDevraitPasEtreAppelee('mbaOutils.outils.ajouterMaisonPourMba'),
+      patchMaisonPourMba: neDevraitPasEtreAppelee('mbaOutils.outils.patchMaisonPourMba'),
+      retirerDeMba: neDevraitPasEtreAppelee('mbaOutils.outils.retirerDeMba'),
+    },
+    creerConnecteur: neDevraitPasEtreAppelee('mbaOutils.creerConnecteur'),
+    modifierConnecteur: neDevraitPasEtreAppelee('mbaOutils.modifierConnecteur'),
+    reactiver: neDevraitPasEtreAppelee('mbaOutils.reactiver'),
+    workflow: neDevraitPasEtreAppelee('mbaOutils.workflow'),
+    blocs: neDevraitPasEtreAppelee('mbaOutils.blocs'),
+    bibliotheque: neDevraitPasEtreAppelee('mbaOutils.bibliotheque'),
+    offrables: neDevraitPasEtreAppelee('mbaOutils.offrables'),
+    serveurs: neDevraitPasEtreAppelee('mbaOutils.serveurs'),
+    proposerMcp: neDevraitPasEtreAppelee('mbaOutils.proposerMcp'),
+  },
   agentMeta: {
     ...mbaInerte,
     meta: {
