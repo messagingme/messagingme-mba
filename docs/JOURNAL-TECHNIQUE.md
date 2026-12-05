@@ -5,6 +5,21 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-05 : Klaviyo, lot C en production : les événements WhatsApp remontent dans Klaviyo
+
+C1 et C1-console (`57b052546`) sont en production depuis le 2026-12-05 à 9 h 24 UTC. Ils sont partis dans le
+déploiement unique de la session Calendly (run 47462760013, image `6595713c0`, `migration=avant` pour 0345 et 0346),
+qui emportait aussi la livraison 7.2 du CSM ; C0 (0344) était appliquée depuis la veille. Les trois lots Klaviyo sont
+donc en ligne.
+
+- La sonde, en lecture seule : la route de l'interrupteur répond 401 sans session (404 avant). L'image du worker contient
+  l'adaptateur, et la file `signaux-klaviyo` existe chez pg-boss. La fiche « Envoyer les événements WhatsApp à Klaviyo »
+  est chargée dans l'index du bot d'aide, et aucune migration n'attend (dernière appliquée : 0346).
+- Aucun espace n'a encore allumé la remontée : le premier événement envoyé à Klaviyo sera celui de l'essai réel (343). Il
+  demande un compte Klaviyo, et on compte ses profils avant et après pour prouver qu'aucun n'est créé.
+- Ni le plugin ni la doc générée de la console n'avaient à suivre : la description de `connect_klaviyo` est servie par
+  l'API, et la CI front était verte sur `57b052546`.
+
 ## 2026-12-05 : CSM virtuel, lot 7, livraison 7.2 : les messages interactifs, les sites et les documents de l'agent de Meta depuis Claude
 
 Dix outils de plus (`6595713c0`, plan `docs/superpowers/plans/2026-12-04-csm-lot7-agent-meta.md`), sur les gestes
