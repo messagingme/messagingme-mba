@@ -57,7 +57,7 @@ export function ChampCorpsVariables({
   // sélecteur, sinon un `{{phone}}` inséré s'afficherait en brut au lieu de « Téléphone ».
   const variables = [
     ...emailVariableFields(fields, t),
-    ...donnees.map((d) => ({ key: `shopify.${d.cle}`, label: t(...d.libelle) })),
+    ...donnees.map((d) => ({ key: `${d.source ?? 'shopify'}.${d.cle}`, label: t(...d.libelle) })),
   ];
   const trop = max !== undefined && valeur.length > max;
 

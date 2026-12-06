@@ -53,12 +53,13 @@ export function scenariosPourEtage<T extends ScenarioChoisissable>(
  *
  * ⚠️ RAYON ABSENT = LE BUILDER : une API d'avant ne rend pas le champ, et tout y est du Builder.
  */
-export type OrigineAutomation = 'shopify' | 'hubspot';
+export type OrigineAutomation = 'shopify' | 'hubspot' | 'woocommerce';
 
 /** Le groupe d'un scénario dans la liste d'un étage. */
 export function groupeDuScenario(rayon: string | undefined): string {
   if (rayon === 'shopify') return 'Automations Shopify';
   if (rayon === 'hubspot') return 'Automations HubSpot';
+  if (rayon === 'woocommerce') return 'Automations WooCommerce';
   return 'Scénarios';
 }
 
@@ -71,7 +72,7 @@ export function origineDesModeles(
   scenarios: ReadonlyArray<{ rayon?: string; modeles?: string[] }>,
 ): Record<string, OrigineAutomation> {
   const origines: Record<string, OrigineAutomation> = {};
-  for (const rayon of ['shopify', 'hubspot'] as const) {
+  for (const rayon of ['shopify', 'hubspot', 'woocommerce'] as const) {
     for (const s of scenarios) {
       if (s.rayon !== rayon) continue;
       for (const nom of s.modeles ?? []) if (!Object.hasOwn(origines, nom)) origines[nom] = rayon;
@@ -83,5 +84,5 @@ export function origineDesModeles(
 /** Le groupe d'un modèle dans la liste d'un étage. */
 export function groupeDuModele(nom: string, origines: Readonly<Record<string, OrigineAutomation>>): string {
   const o = Object.hasOwn(origines, nom) ? origines[nom] : undefined;
-  return o === 'shopify' ? 'Automations Shopify' : o === 'hubspot' ? 'Automations HubSpot' : 'Autres modèles';
+  return o === 'shopify' ? 'Automations Shopify' : o === 'hubspot' ? 'Automations HubSpot' : o === 'woocommerce' ? 'Automations WooCommerce' : 'Autres modèles';
 }

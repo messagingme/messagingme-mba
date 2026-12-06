@@ -292,6 +292,15 @@ export const CONSTRUIRE: readonly FamilleCapacites[] = [
       },
       {
         texte: {
+          fr: 'Votre boutique WooCommerce branchée par Claude, sans extension : confirmation de commande et message de commande terminée sur WhatsApp.',
+          en: 'Your WooCommerce store connected by Claude, with no plugin: order confirmation and completed order message on WhatsApp.',
+        },
+        icone: 'shoppingBag',
+        lien: { page: { fr: '/integrations/', en: '/en/integrations/' } },
+        outils: ['connect_woocommerce', 'set_woocommerce_automation'],
+      },
+      {
+        texte: {
           fr: 'Calendly branché à votre espace : Claude monte la confirmation et le rappel WhatsApp de chaque rendez-vous pris.',
           en: 'Calendly connected to your workspace: Claude builds the WhatsApp confirmation and reminder of each meeting booked.',
         },

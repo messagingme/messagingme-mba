@@ -2178,7 +2178,7 @@ function ScenarioSendPanel({
             ))}
           </select>
         )}
-        {sel?.rayon === 'shopify' && (
+        {(sel?.rayon === 'shopify' || sel?.rayon === 'woocommerce') && (
           <p className="mt-2 text-xs text-ink-500" data-testid="scenario-shopify-sans-commande">
             {t('Lancé d’ici, ce scénario n’a pas de commande derrière lui : s’il affiche un numéro de commande, un montant ou un lien de panier, il ne part pas.', 'Started from here, this scenario has no order behind it: if it shows an order number, an amount or a cart link, it will not be sent.')}
           </p>

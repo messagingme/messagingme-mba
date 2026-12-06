@@ -246,14 +246,16 @@ function WorkflowsInner({ session }: { session: Session }) {
             <div className="flex items-center justify-between">
               {/* Un scénario d'automation revient à sa page (spec 2026-11-20 § 4.4) : le rayon se lit sur le scénario, jamais dans
                   l'adresse, que les e2e figent à `/workflows?open=<id>`. */}
-              {editing.rayon === 'shopify' || editing.rayon === 'hubspot' ? (
+              {editing.rayon === 'shopify' || editing.rayon === 'hubspot' || editing.rayon === 'woocommerce' ? (
                 <button
-                  onClick={() => router.push(editing.rayon === 'shopify' ? '/automations/shopify' : '/automations/hubspot')}
+                  onClick={() => router.push(`/automations/${editing.rayon}`)}
                   className="text-sm text-brand-600 hover:underline" data-testid="workflow-retour"
                 >
                   ← {editing.rayon === 'shopify'
                     ? t('Retour aux automations Shopify', 'Back to Shopify automations')
-                    : t('Retour aux automations HubSpot', 'Back to HubSpot automations')}
+                    : editing.rayon === 'woocommerce'
+                      ? t('Retour aux automations WooCommerce', 'Back to WooCommerce automations')
+                      : t('Retour aux automations HubSpot', 'Back to HubSpot automations')}
                 </button>
               ) : (
                 <button onClick={() => { setEditing(null); void load(); }} className="text-sm text-brand-600 hover:underline" data-testid="workflow-retour">← {t('Retour aux scénarios', 'Back to scenarios')}</button>

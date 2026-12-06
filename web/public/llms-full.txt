@@ -5726,6 +5726,15 @@ Les outils marqués « connexion OAuth requise » agissent au nom d’une person
 | sync_klaviyo_segments | mcp:write connexion OAuth requise | Choisir les segments Klaviyo suivis et les lire : leurs profils au mobile utilisable deviennent des contacts, ciblables en campagne. |
 | disconnect_klaviyo | mcp:write connexion OAuth requise | Débrancher Klaviyo : la clé, les segments suivis et leurs membres partent, les contacts créés restent. |
 
+### Boutique WooCommerce
+
+| Outil | Droit | Ce qu’il fait |
+| --- | --- | --- |
+| connect_woocommerce | mcp:write connexion OAuth requise | Brancher une boutique WooCommerce : le lien de l’écran « Approuver » de WordPress, à ouvrir en administrateur ; aucune clé ne passe par Claude. |
+| set_woocommerce_automation | mcp:write connexion OAuth requise | Allumer ou éteindre un message de commande WooCommerce (payée, terminée), et attester le consentement des clients. |
+| get_woocommerce_state | mcp:read connexion OAuth requise | L’état de la boutique WooCommerce : branchée ou non, ses webhooks, l’attestation du consentement, et ses deux messages de commande. |
+| disconnect_woocommerce | mcp:write connexion OAuth requise | Débrancher la boutique WooCommerce : ses webhooks et ses clés partent, les messages s’éteignent, contacts et commandes restent. |
+
 ### Calendly
 
 | Outil | Droit | Ce qu’il fait |

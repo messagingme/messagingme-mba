@@ -38,6 +38,7 @@ import { saisieDeCreation as creationWidget, saisieDeModification as modificatio
 import { corpsBlocage, corpsEnMasse, corpsPurge, saisieDeContact } from '../../src/http/contacts';
 import { corpsApercuImport, saisieImportCsv } from '../../src/http/import';
 import { corpsCleKlaviyo, corpsSegmentsKlaviyo } from '../../src/http/klaviyo';
+import { corpsAttestation as corpsAttestationWoo, corpsDemande as corpsDemandeWoo, corpsLigne as corpsLigneWoo } from '../../src/http/woocommerce';
 import { saisieFicheOperateur } from '../../src/crm/editer-fiche-operateur';
 import type { Correspondance } from './schemas';
 
@@ -221,6 +222,15 @@ export const CHAMPS: Readonly<Record<string, Corps>> = {
   'DELETE /integrations/klaviyo': SANS_CORPS,
   'PUT /integrations/klaviyo/segments': { schema: corpsSegmentsKlaviyo, noms: { suivis: 'segments', 'suivis[]': 'segments[]' } },
   'POST /integrations/klaviyo/synchroniser': SANS_CORPS,
+  // WooCommerce (lot 2b) : l'adresse de la boutique, l'attestation et l'interrupteur d'une automation ; débrancher n'a pas
+  // de corps. L'attestation et l'interrupteur passent par le même outil, `set_woocommerce_automation`.
+  'POST /integrations/woocommerce': { schema: corpsDemandeWoo, noms: { adresse: 'store_url' } },
+  'DELETE /integrations/woocommerce': SANS_CORPS,
+  'POST /integrations/woocommerce/attestation': {
+    schema: corpsAttestationWoo, noms: { coche: 'customers_consent_attested' },
+    absents: { langue: 'la langue de la phrase historisée : la console envoie la sienne, Claude atteste dans la phrase française' },
+  },
+  'PUT /integrations/woocommerce/lignes/:evenement': { schema: corpsLigneWoo, noms: { actif: 'active' } },
   // Le chantier Shopify à part est fini le 2026-11-26 : l'interrupteur d'une automation, son délai, et l'attestation.
   'PUT /integrations/shopify/lignes/:evenement': { schema: corpsLigne, noms: { actif: 'active', delaiMinutes: 'delay_minutes', agentId: 'agent_id' } },
   'PATCH /integrations/shopify/messages/:evenement': {

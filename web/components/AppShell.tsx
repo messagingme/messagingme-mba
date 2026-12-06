@@ -20,13 +20,14 @@ import { Icone } from './Icone';
 import { UtiliserAvecIA } from './UtiliserAvecIA';
 import { useT } from '@/lib/i18n';
 import { repeterAvecGigue } from '@/lib/poll';
-import { arbresNav, groupesAOuvrir, ongletDeLaPage, accesAutorise, navPourRole, navPourOffre, navSansHubspot, navSansKlaviyo, navSansShopify, fonctionDeLaPage, premiereDestination, type NavEntree, type Onglet } from '@/lib/nav';
+import { arbresNav, groupesAOuvrir, ongletDeLaPage, accesAutorise, navPourRole, navPourOffre, navSansHubspot, navSansKlaviyo, navSansShopify, navSansWoocommerce, fonctionDeLaPage, premiereDestination, type NavEntree, type Onglet } from '@/lib/nav';
 import { lireShopify } from '@/lib/api-shopify';
 import { KLAVIYO_BRANCHEMENT_EVENT, lireKlaviyo, type BranchementKlaviyo } from '@/lib/api-klaviyo';
+import { lireWoo } from '@/lib/api-woocommerce';
 import { useOffre } from '@/lib/use-offre';
 import { ACCES_SUSPENDU_EVENT, OFFRE_REFUSEE_EVENT, phraseInclusDans, phraseSansAdresse, type FonctionOffre, type RefusOffre } from '@/lib/offre';
 
-type Tab = 'accueil' | 'perf-synthese' | 'quanti-messages' | 'quanti-couts' | 'quanti-funnel' | 'quanti-performance' | 'quanti-shopify' | 'dashboard-quali' | 'dashboard-tableaux' | 'contacts' | 'campagnes' | 'chaine' | 'publicites' | 'widgets' | 'workflows' | 'automations' | 'automations-shopify' | 'automations-hubspot' | 'automations-klaviyo' | 'mba-settings' | 'agents' | 'templates' | 'flows' | 'tags' | 'fields' | 'nodes' | 'email-templates' | 'rcs-messages' | 'inbox' | 'admin' | 'email-accounts' | 'support' | 'api-docs' | 'api-keys' | 'mcp' | 'webhooks-sortants' | 'webhooks' | 'connecteurs' | 'connecteurs-mcp' | 'integrations' | 'parametres' | 'parametres-medias' | 'parametres-factures' | 'securite' | 'securite-consentement' | 'securite-ia' | 'securite-audit' | 'securite-erreurs' | 'compte' | 'offre';
+type Tab = 'accueil' | 'perf-synthese' | 'quanti-messages' | 'quanti-couts' | 'quanti-funnel' | 'quanti-performance' | 'quanti-shopify' | 'dashboard-quali' | 'dashboard-tableaux' | 'contacts' | 'campagnes' | 'chaine' | 'publicites' | 'widgets' | 'workflows' | 'automations' | 'automations-shopify' | 'automations-hubspot' | 'automations-klaviyo' | 'automations-woocommerce' | 'mba-settings' | 'agents' | 'templates' | 'flows' | 'tags' | 'fields' | 'nodes' | 'email-templates' | 'rcs-messages' | 'inbox' | 'admin' | 'email-accounts' | 'support' | 'api-docs' | 'api-keys' | 'mcp' | 'webhooks-sortants' | 'webhooks' | 'connecteurs' | 'connecteurs-mcp' | 'integrations' | 'parametres' | 'parametres-medias' | 'parametres-factures' | 'securite' | 'securite-consentement' | 'securite-ia' | 'securite-audit' | 'securite-erreurs' | 'compte' | 'offre';
 
 // Le modèle d'entrée, le calcul de la chaîne d'ancêtres ET LES QUATRE LISTES vivent dans `lib/nav.ts` : le
 // modèle est récursif depuis que la barre a trois niveaux, et les listes ont suivi le 2026-09-11 parce que
@@ -60,6 +61,8 @@ const PORTAIL_PAR_ESPACE = new Map<string, boolean>();
  * tenu à jour par l'annonce d'un branchement ou d'un débranchement depuis la carte (`KLAVIYO_BRANCHEMENT_EVENT`).
  */
 const KLAVIYO_PAR_ESPACE = new Map<string, boolean>();
+/** Une boutique WooCommerce branchée par espace (l'entrée Scénario > Automation > WooCommerce), lue une fois par chargement. */
+const WOO_PAR_ESPACE = new Map<string, boolean>();
 
 /**
  * Coquille commune : garde d'auth + RBAC, SIDEBAR gauche (nav rôle-aware) + header (menu Compte à droite)
@@ -93,6 +96,8 @@ export function AppShell({ active, fullBleed = false, pleineLargeur = false, fon
   const [portail, setPortail] = useState<boolean | null>(null);
   /** Klaviyo est-il branché dans Tools > Intégrations ? `null` tant que ce n'est pas lu : l'entrée reste cachée. */
   const [klaviyo, setKlaviyo] = useState<boolean | null>(null);
+  /** Une boutique WooCommerce est-elle branchée ? `null` tant que ce n'est pas lu : l'entrée reste cachée. */
+  const [woo, setWoo] = useState<boolean | null>(null);
   // Session tombée : on l'apprend par l'événement émis au premier 401 (cf. `lib/api.ts`).
   const [sessionExpiree, setSessionExpiree] = useState(false);
   // Le dernier refus de l'offre (402, lot 6) : la phrase du serveur, affichée en bandeau avec le lien vers `/offre`.
@@ -280,6 +285,23 @@ export function AppShell({ active, fullBleed = false, pleineLargeur = false, fon
     return () => window.removeEventListener(KLAVIYO_BRANCHEMENT_EVENT, change);
   }, [session]);
 
+  // Scénario > Automation > WooCommerce n'existe qu'avec une boutique branchée (lot 2) : lu comme Klaviyo, par la vue de la
+  // carte, une fois par espace ; une panne cache l'entrée sans rien retenir.
+  useEffect(() => {
+    if (!session || !lireLePortail) return;
+    const connu = WOO_PAR_ESPACE.get(session.tenantId);
+    if (connu !== undefined) { setWoo(connu); return; }
+    let alive = true;
+    lireWoo(session.tenantId)
+      .then((v) => {
+        const branchee = v.boutique !== null && v.boutique.etat === 'connectee';
+        WOO_PAR_ESPACE.set(session.tenantId, branchee);
+        if (alive) setWoo(branchee);
+      })
+      .catch(() => { if (alive) setWoo(false); });
+    return () => { alive = false; };
+  }, [session, lireLePortail]);
+
   useEffect(() => {
     const refuse = (e: Event): void => setRefusOffre((e as CustomEvent<RefusOffre>).detail);
     window.addEventListener(OFFRE_REFUSEE_EVENT, refuse);
@@ -374,12 +396,15 @@ export function AppShell({ active, fullBleed = false, pleineLargeur = false, fon
   // Les entrées d'une source (Shopify, HubSpot, Klaviyo) suivent sa présence. ⚠️ Sauf celle de la PAGE OUVERTE : arrivée par un
   // lien ou un favori sans la source, ou avec une source branchée depuis la dernière lecture (retenue par espace jusqu'au
   // prochain chargement), la page reste située dans la barre, éclairée, au lieu d'un groupe ouvert sur rien.
-  const consoleDuCorps = navSansKlaviyo(
-    navSansHubspot(
-      navSansShopify(NAV_CONSOLE, boutique === true || active === 'automations-shopify'),
-      portail === true || active === 'automations-hubspot',
+  const consoleDuCorps = navSansWoocommerce(
+    navSansKlaviyo(
+      navSansHubspot(
+        navSansShopify(NAV_CONSOLE, boutique === true || active === 'automations-shopify'),
+        portail === true || active === 'automations-hubspot',
+      ),
+      klaviyo === true || active === 'automations-klaviyo',
     ),
-    klaviyo === true || active === 'automations-klaviyo',
+    woo === true || active === 'automations-woocommerce',
   );
   const NAV_DU_CORPS: Record<Onglet, NavEntree[]> = { console: consoleDuCorps, inbox: NAV_INBOX, perf: navSansShopify(NAV_PERF, boutique === true) };
   // 🔴 FILTRÉ PAR RÔLE, PAR LA MÊME FONCTION QUE LA GARDE. Un manager ne doit pas voir une liste de dossiers

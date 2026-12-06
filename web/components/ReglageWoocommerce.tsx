@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { useLocale, useT } from '@/lib/i18n';
 import { formatDate } from '@/lib/day';
@@ -142,6 +143,11 @@ function WooOuvert({ tenantId }: { tenantId: string }) {
               {t('Débrancher', 'Disconnect')}
             </Bouton>
           </div>
+          <p className="text-sm">
+            <Link href="/automations/woocommerce" className="text-brand-600 hover:underline" data-testid="woocommerce-automations">
+              {t('Régler les messages de commande', 'Set up the order messages')}
+            </Link>
+          </p>
           <p className="text-sm text-ink-700" data-testid="woocommerce-webhooks">
             {b.webhooksOk
               ? t('Les commandes de la boutique arrivent à Messaging Me.', 'The store’s orders reach Messaging Me.')

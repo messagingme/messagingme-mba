@@ -33,7 +33,8 @@ export function SelecteurVariable({
   testId: string;
   ancrage?: 'bas' | 'haut';
   className?: string;
-  /** Les données de l'événement d'un scénario Shopify (menu « Scénario », lot 5) : insérées en `{{shopify.<clé>}}`. */
+  /** Les données de l'événement d'un scénario Shopify (menu « Scénario », lot 5) : insérées en `{{shopify.<clé>}}` (ou
+   *  `{{woocommerce.<clé>}}` pour une commande WooCommerce). */
   donnees?: readonly DonneeEvenement[];
 }) {
   const t = useT();
@@ -55,13 +56,15 @@ export function SelecteurVariable({
         <Flottant onClose={() => setOuvert(false)} ancrage={ancrage}>
           {donnees.length > 0 && (
             <>
-              <p className="px-2 pt-1 text-xs font-medium text-ink-500">{t('Données Shopify', 'Shopify data')}</p>
+              <p className="px-2 pt-1 text-xs font-medium text-ink-500">
+                {donnees[0]?.source === 'woocommerce' ? t('Données WooCommerce', 'WooCommerce data') : t('Données Shopify', 'Shopify data')}
+              </p>
               {donnees.map((d) => (
                 <button
                   type="button"
                   key={d.cle}
                   data-testid={`${testId}-shopify-${d.cle}`}
-                  onClick={() => { onInsert(`shopify.${d.cle}`, t(...d.libelle)); setOuvert(false); }}
+                  onClick={() => { onInsert(`${d.source ?? 'shopify'}.${d.cle}`, t(...d.libelle)); setOuvert(false); }}
                   className="block w-full truncate rounded-controle px-2 py-1.5 text-left text-sm text-ink-900 hover:bg-brand-50"
                 >
                   {t(...d.libelle)}

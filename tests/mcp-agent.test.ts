@@ -29,6 +29,7 @@ import { OUTILS_GESTION_CAMPAGNES } from '../src/mcp/outils-campagnes-gestion';
 import { OUTILS_CHAMPS } from '../src/mcp/outils-champs';
 import { OUTILS_SHOPIFY } from '../src/mcp/outils-shopify';
 import { OUTILS_KLAVIYO } from '../src/mcp/outils-klaviyo';
+import { OUTILS_WOOCOMMERCE } from '../src/mcp/outils-woocommerce';
 import { OUTILS_CALENDLY } from '../src/mcp/outils-calendly';
 import { OUTILS_GOOGLE_SHEETS } from '../src/mcp/outils-google-sheets';
 import { OUTILS_AGENT_META } from '../src/mcp/outils-agent-meta';
@@ -62,7 +63,7 @@ import { cleApiDeTest } from './aide/cle-api';
 import { contactsV1Muets } from './aide/contacts-v1';
 import { bornesDesChamps, bornesZod, champsDe, muettes, type Borne } from './aide/bornes-zod';
 import { jamaisDesabonne } from './consentement';
-import { creditIaPrepaye, creditWhatsappInerte, journalMuet, mcpNumeroInerte, mcpAgentMetaInerte, mcpDerouleInerte, mcpPrerequisInerte, mcpEvenementsInertes, mcpChiffresInertes, mcpMessagesInertes, mcpOffreInerte, mcpCampagnesInertes, mcpChampsInertes, mcpFichesInertes, mcpInboxInertes, mcpAgentReglagesInertes, mcpConnecteursInertes, mcpAppelsInertes, mcpServeursMcpInertes, mcpSuppressionInerte, mcpShopifyInerte, mcpKlaviyoInerte, mcpCalendlyInerte, mcpGoogleSheetsInerte, mcpFilInerte, mcpJournalMuet, mcpMisesEnLigneInertes, mcpEtiquettesInertes, mcpInerte, mcpWidgetsInertes, scenariosApiInerte } from './routes-inertes';
+import { creditIaPrepaye, creditWhatsappInerte, journalMuet, mcpNumeroInerte, mcpAgentMetaInerte, mcpDerouleInerte, mcpPrerequisInerte, mcpEvenementsInertes, mcpChiffresInertes, mcpMessagesInertes, mcpOffreInerte, mcpCampagnesInertes, mcpChampsInertes, mcpFichesInertes, mcpInboxInertes, mcpAgentReglagesInertes, mcpConnecteursInertes, mcpAppelsInertes, mcpServeursMcpInertes, mcpSuppressionInerte, mcpShopifyInerte, mcpKlaviyoInerte, mcpWoocommerceInerte, mcpCalendlyInerte, mcpGoogleSheetsInerte, mcpFilInerte, mcpJournalMuet, mcpMisesEnLigneInertes, mcpEtiquettesInertes, mcpInerte, mcpWidgetsInertes, scenariosApiInerte } from './routes-inertes';
 import { SANS_MCP } from './outils-mcp';
 import { AUCUN_GESTE, GESTE_MUET } from './gestes';
 import { offresToutOuvert, filiereApiSeule, aucunPremierMessage } from './gardes';
@@ -456,6 +457,7 @@ function monter(o: Options & { usage?: GardeUsageMemoire } = {}) {
     ...mcpSuppressionInerte,
     ...mcpShopifyInerte,
     ...mcpKlaviyoInerte,
+    ...mcpWoocommerceInerte,
     ...mcpCalendlyInerte,
     ...mcpGoogleSheetsInerte,
     ...mcpFilInerte,
@@ -556,6 +558,8 @@ async function lister(server: Serveur, bearer: string): Promise<string[]> {
 const OUTILS_DU_NUMERO = new Set([
   ...[
     ...OUTILS_NUMERO, ...OUTILS_EVENEMENTS, ...OUTILS_MODELES, ...OUTILS_OFFRE, ...OUTILS_COMPTE, ...OUTILS_EQUIPE, ...OUTILS_GESTES_NUMERO, ...OUTILS_CAMPAGNES, ...OUTILS_GESTION_CAMPAGNES, ...OUTILS_CHAMPS, ...OUTILS_SHOPIFY, ...OUTILS_KLAVIYO, ...OUTILS_CALENDLY, ...OUTILS_GOOGLE_SHEETS,
+    // WooCommerce (lot 2b) : `tests/mcp-woocommerce.test.ts`.
+    ...OUTILS_WOOCOMMERCE,
     ...OUTILS_SUPPRESSION, ...OUTILS_SCENARIOS, ...OUTILS_MISE_EN_LIGNE, ...OUTILS_PREREQUIS, ...OUTILS_FICHES, ...OUTILS_INBOX,
     ...OUTILS_WEBHOOKS_ENTRANTS, ...OUTILS_EMAIL, ...OUTILS_FORMULAIRES, ...OUTILS_AUTOMATIONS, ...OUTILS_EDITEUR_SCENARIOS,
     // La médiathèque (B10, livraison 7e-2) : `tests/mcp-medias.test.ts`.

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { readFile } from 'node:fs/promises';
-import { accesAutorise, arbresNav, cheminDeNav, contientLaCle, fonctionDeLaPage, groupesAOuvrir, navPourOffre, navPourRole, navSansHubspot, navSansKlaviyo, navSansShopify, ongletDeLaPage, premiereDestination, ECRANS_FREE, ONGLETS, type NavEntree, type Onglet } from './nav';
+import { accesAutorise, arbresNav, cheminDeNav, contientLaCle, fonctionDeLaPage, groupesAOuvrir, navPourOffre, navPourRole, navSansHubspot, navSansKlaviyo, navSansWoocommerce, navSansShopify, ongletDeLaPage, premiereDestination, ECRANS_FREE, ONGLETS, type NavEntree, type Onglet } from './nav';
 
 /**
  * La chaîne d'ancêtres d'une page dans la barre de navigation.
@@ -324,7 +324,7 @@ describe('le menu « Scénario »', () => {
   const t = (fr: string) => fr;
   const feuille = (e: NavEntree) => ({ key: e.key, href: e.href, label: e.label, enfants: e.children?.length ?? 0 });
   const scenario = () => arbresNav(t).console.find((e) => e.key === 'scenario');
-  const NOUVELLES = ['automations-shopify', 'automations-hubspot', 'automations-klaviyo', 'automations'] as const;
+  const NOUVELLES = ['automations-shopify', 'automations-hubspot', 'automations-klaviyo', 'automations-woocommerce', 'automations'] as const;
 
   it('🔴 il prend la place d’« Automation » dans la liste du haut : après Publicités, avant AI Agent, un groupe à icône', () => {
     const cles = arbresNav(t).console.map((e) => e.key);
@@ -335,16 +335,17 @@ describe('le menu « Scénario »', () => {
     expect(scenario()?.icone).toBe('scenario');
   });
 
-  it('🔴 son arbre : Builder, puis Automation rangée par source (Shopify, HubSpot, Klaviyo, Autres), à leurs adresses', () => {
+  it('🔴 son arbre : Builder, puis Automation rangée par source (Shopify, HubSpot, Klaviyo, WooCommerce, Autres), à leurs adresses', () => {
     expect((scenario()?.children ?? []).map(feuille)).toEqual([
       { key: 'workflows', href: '/workflows', label: 'Builder', enfants: 0 },
-      { key: 'automation', href: undefined, label: 'Automation', enfants: 4 },
+      { key: 'automation', href: undefined, label: 'Automation', enfants: 5 },
     ]);
     const automation = scenario()?.children?.find((e) => e.key === 'automation');
     expect((automation?.children ?? []).map(feuille)).toEqual([
       { key: 'automations-shopify', href: '/automations/shopify', label: 'Shopify', enfants: 0 },
       { key: 'automations-hubspot', href: '/automations/hubspot', label: 'HubSpot', enfants: 0 },
       { key: 'automations-klaviyo', href: '/automations/klaviyo', label: 'Klaviyo', enfants: 0 },
+      { key: 'automations-woocommerce', href: '/automations/woocommerce', label: 'WooCommerce', enfants: 0 },
       { key: 'automations', href: '/automations', label: 'Autres', enfants: 0 },
     ]);
   });
@@ -353,7 +354,7 @@ describe('le menu « Scénario »', () => {
     const en = arbresNav((_fr, anglais) => anglais).console.find((e) => e.key === 'scenario');
     expect(en?.label).toBe('Scenario');
     expect(en?.children?.map((e) => e.label)).toEqual(['Builder', 'Automation']);
-    expect(en?.children?.[1]?.children?.map((e) => e.label)).toEqual(['Shopify', 'HubSpot', 'Klaviyo', 'Other']);
+    expect(en?.children?.[1]?.children?.map((e) => e.label)).toEqual(['Shopify', 'HubSpot', 'Klaviyo', 'WooCommerce', 'Other']);
   });
 
   it('🔴 le Builder a QUITTÉ Contenu : une seule entrée vers /workflows dans toute la barre, et les adresses ne bougent pas', () => {
@@ -437,11 +438,16 @@ describe('navSansShopify, navSansHubspot et navSansKlaviyo', () => {
     expect(cles(navSansKlaviyo(tout(), true))).toEqual(cles(tout()));
   });
 
-  it('les trois à la fois : Automation garde « Autres », à son adresse ; avec Klaviyo seul branché, Klaviyo puis Autres', () => {
+  it('🔴 sans boutique WooCommerce branchée, son entrée disparaît, et rien d’autre ; branchée, tout reste', () => {
+    expect(cles(navSansWoocommerce(tout(), false))).toEqual(cles(tout()).filter((k) => k !== 'automations-woocommerce'));
+    expect(cles(navSansWoocommerce(tout(), true))).toEqual(cles(tout()));
+  });
+
+  it('les quatre à la fois : Automation garde « Autres », à son adresse ; avec Klaviyo seul branché, Klaviyo puis Autres', () => {
     const automationDe = (items: NavEntree[]) => items.find((e) => e.key === 'scenario')?.children?.find((e) => e.key === 'automation');
-    const sans = navSansKlaviyo(navSansHubspot(navSansShopify(arbresNav(t).console, false), false), false);
+    const sans = navSansWoocommerce(navSansKlaviyo(navSansHubspot(navSansShopify(arbresNav(t).console, false), false), false), false);
     expect(automationDe(sans)?.children?.map((e) => [e.key, e.href])).toEqual([['automations', '/automations']]);
-    const avecKlaviyo = navSansKlaviyo(navSansHubspot(navSansShopify(arbresNav(t).console, false), false), true);
+    const avecKlaviyo = navSansWoocommerce(navSansKlaviyo(navSansHubspot(navSansShopify(arbresNav(t).console, false), false), true), false);
     expect(automationDe(avecKlaviyo)?.children?.map((e) => [e.key, e.href])).toEqual([['automations-klaviyo', '/automations/klaviyo'], ['automations', '/automations']]);
   });
 });

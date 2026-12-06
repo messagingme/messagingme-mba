@@ -250,6 +250,14 @@ export function navSansKlaviyo(items: NavEntree[], branchee: boolean): NavEntree
   return branchee ? items : sansCles(items, ['automations-klaviyo']);
 }
 
+/**
+ * Scénario > Automation > WooCommerce n'a de sens qu'avec une boutique WooCommerce branchée (intégration WooCommerce, lot 2) :
+ * sans elle, l'entrée disparaît. `branchee` vient de la lecture de la carte ; une panne de cette lecture la cache aussi.
+ */
+export function navSansWoocommerce(items: NavEntree[], branchee: boolean): NavEntree[] {
+  return branchee ? items : sansCles(items, ['automations-woocommerce']);
+}
+
 /** La première adresse ouverte d'un arbre, dans l'ordre de la barre : la destination d'un onglet. `null` si aucune. */
 export function premiereDestination(items: NavEntree[]): string | null {
   for (const item of items) {
@@ -375,6 +383,7 @@ export function arbresNav(t: Traducteur, badgeInbox = 0): ListesNav {
         { key: 'automations-shopify', href: '/automations/shopify', label: t('Shopify', 'Shopify') },
         { key: 'automations-hubspot', href: '/automations/hubspot', label: t('HubSpot', 'HubSpot') },
         { key: 'automations-klaviyo', href: '/automations/klaviyo', label: t('Klaviyo', 'Klaviyo') },
+        { key: 'automations-woocommerce', href: '/automations/woocommerce', label: t('WooCommerce', 'WooCommerce') },
         { key: 'automations', href: '/automations', label: t('Autres', 'Other') },
       ] },
     ] },

@@ -3509,6 +3509,30 @@ scénario, comment importer des contacts.
   Drive. L'accès de Messaging Me au compte n'est révoqué chez Google que si aucun autre espace ne s'en sert. Un scénario
   dupliqué vers un autre espace garde l'action, sans sa Sheet, à rechoisir.
 
+## Boutique WooCommerce : les messages de commande sur WhatsApp (console ou Claude Code, 2026-12-06)
+
+- ✅ **Brancher la boutique** : dans Tools > Intégrations > WooCommerce, ou par Claude Code (skill `woocommerce`), l'admin
+  donne l'adresse de son site WordPress ; un lien ouvre l'écran « Approuver » de SON WordPress, qui nomme l'espace
+  Messaging Me. Aucune extension à installer, aucune clé à copier : WooCommerce envoie ses clés à Messaging Me, qui les
+  éprouve, les garde chiffrées et pose deux webhooks de commande sur la boutique. Un e-mail de sécurité part à l'adresse
+  de la boutique. Une boutique dans un seul espace ; un espace qui a une boutique Shopify n'en branche pas une
+  WooCommerce. Toutes les offres.
+- ✅ **Deux messages de commande** (Scénario > Automation > WooCommerce) : « Commande payée » (une commande payée, statut
+  « En cours » ou « Terminée » ; « En attente », le virement, ne l'est pas encore) et « Commande expédiée » (une commande
+  passée en « Terminée »). Chacun est le premier message d'un scénario, un modèle Utility proposé par Messaging Me (prénom,
+  numéro de commande et, pour la commande payée, montant) et soumis à Meta dès que l'admin coche l'attestation du consentement de ses clients ; son
+  texte et la suite du scénario se règlent dans le constructeur. Un interrupteur par message ; allumer exige
+  l'attestation, et un numéro relié par QR code ne le permet pas.
+- ✅ **Un seul message par commande et par automation**, même quand WooCommerce livre la commande plusieurs fois. Une
+  commande payée avant le branchement ne fait rien partir, ni un paiement ou un passage en « Terminée » de plus de 6 heures. Toutes les 15 minutes, Messaging Me
+  relit les commandes modifiées de la boutique : ce qu'une panne a fait manquer part encore s'il a moins de 6 heures, et un
+  webhook désactivé par WooCommerce est réactivé. La commande rejoint la fiche du client (segments, chiffre attribué).
+- ✅ **Des clés révoquées chez le marchand** débranchent la boutique ; les admins reçoivent un e-mail pour la rebrancher.
+- ✅ **Depuis Claude** : `connect_woocommerce` (le lien de l'écran « Approuver »), `get_woocommerce_state`,
+  `set_woocommerce_automation` (allumer, éteindre, attester sur le oui du marchand), `disconnect_woocommerce`.
+- **Débrancher** : les webhooks et les clés partent, les messages s'éteignent ; contacts et commandes restent. La clé REST
+  se supprime chez WooCommerce (Réglages > Avancé > API REST), la carte dit son nom.
+
 ## Boutique Shopify : les messages de commande sur WhatsApp (Claude Code ou console, 2026-10-21)
 
 Le marchand branche sa boutique Shopify depuis Claude Code, sans taper une commande : la skill `shopify` du plugin crée

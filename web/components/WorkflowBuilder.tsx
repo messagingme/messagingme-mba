@@ -1,5 +1,6 @@
 'use client';
 
+import { DONNEES_WOO, LIBELLES_DONNEES_WOO } from '@/lib/partage/woocommerce-messages';
 import '@xyflow/react/dist/style.css';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { GroupesDuBloc } from '@/lib/cible-du-bloc';
@@ -149,6 +150,11 @@ export function WorkflowBuilder({ tenantId, workflowId, initialGraph, brouillonI
   // Le domaine de la boutique : l'adresse du bouton « Reprendre mon panier » d'un template écrit dans ce scénario.
   const [domaineBoutique, setDomaineBoutique] = useState<string | undefined>(undefined);
   useEffect(() => {
+    // Une commande WooCommerce (lot 2) : ses trois données, les mêmes pour ses deux automations, lues en `{{woocommerce.<clé>}}`.
+    if (rayon === 'woocommerce') {
+      setDonneesEvenement(DONNEES_WOO.map((cle) => ({ cle, libelle: LIBELLES_DONNEES_WOO[cle], source: 'woocommerce' as const })));
+      return;
+    }
     if (rayon !== 'shopify') return;
     let vivant = true;
     lireShopify(tenantId)

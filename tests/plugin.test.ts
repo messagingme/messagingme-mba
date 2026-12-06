@@ -123,9 +123,9 @@ describe('🔴 ce que la console et la vitrine font taper (lot 10, B) est ce que
 
 describe('les skills', () => {
   it('chacune a son nom, celui de son dossier, et une description', () => {
-    // Les cinq écrites à la main (le connecteur Shopify depuis le 2026-10-21), puis les commandes de cas générées depuis le
+    // Les six écrites à la main (le connecteur Shopify depuis le 2026-10-21, WooCommerce au lot 2), puis les commandes de cas générées depuis le
     // registre (lot 6 bis, livraison D).
-    expect(SKILLS.map((s) => s.nom).sort()).toEqual(['demarrer', 'faq', 'mise-en-service', 'regles-whatsapp', 'shopify', ...commandesPubliees()].sort());
+    expect(SKILLS.map((s) => s.nom).sort()).toEqual(['demarrer', 'faq', 'mise-en-service', 'regles-whatsapp', 'shopify', 'woocommerce', ...commandesPubliees()].sort());
     for (const s of SKILLS) {
       expect(s.champ('name'), s.nom).toBe(s.nom);
       expect((s.champ('description') ?? '').length, s.nom).toBeGreaterThan(40);

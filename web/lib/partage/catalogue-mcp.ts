@@ -380,6 +380,14 @@ export const CATALOGUE_MCP = {
   disconnect_klaviyo: { scope: 'mcp:write', exigePersonne: true },
   sync_klaviyo_segments: { scope: 'mcp:write', exigePersonne: true },
   /**
+   * L'intégration WooCommerce (lot 2, temps 2b) : les MÊMES gestes que la carte et l'écran Automation, au nom d'une personne,
+   * comme Shopify, toutes les offres. Aucune clé ne passe par Claude : le marchand approuve chez WordPress.
+   */
+  get_woocommerce_state: { scope: 'mcp:read', exigePersonne: true },
+  connect_woocommerce: { scope: 'mcp:write', exigePersonne: true },
+  set_woocommerce_automation: { scope: 'mcp:write', exigePersonne: true },
+  disconnect_woocommerce: { scope: 'mcp:write', exigePersonne: true },
+  /**
    * L'intégration Calendly (tâche 9 du plan Calendly) : son état seul, au nom d'une personne comme la carte, réservée aux
    * admins. Brancher et débrancher restent dans la console : un jeton ne passe jamais par une conversation.
    */

@@ -29,7 +29,7 @@ export type EtatAutomation =
  * est approuvé (allumer suffit) ; allumée, elle est en validation plutôt qu'« à compléter ». Propre à Shopify : une ligne
  * HubSpot éteinte se dit toujours « éteinte » (`etatDeLaLigne`, `hubspot-lignes.ts`).
  */
-export function etatDeLAutomation(l: LigneShopifyVue | undefined): EtatAutomation {
+export function etatDeLAutomation(l: Pick<LigneShopifyVue, 'actif' | 'modele' | 'etatChezMeta' | 'versionProgrammee'> | undefined): EtatAutomation {
   if (l === undefined) return 'a_creer';
   if (!l.actif) {
     if (l.modele !== null && l.etatChezMeta === 'APPROVED') return 'prete';
@@ -57,6 +57,8 @@ export function etatDUneLigne(l: Pick<LigneShopifyVue, 'actif' | 'modele' | 'eta
 export interface DonneeEvenement {
   cle: DonneeShopify;
   libelle: readonly [string, string];
+  /** La source des données d'un texte (`{{<source>.<clé>}}`) : Shopify par défaut, WooCommerce pour son rayon (lot 2). */
+  source?: 'woocommerce';
 }
 
 /**

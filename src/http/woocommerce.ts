@@ -21,9 +21,9 @@ export interface WooRouteDeps {
   audit: AuditSink;
 }
 
-const corpsDemande = z.object({ adresse: z.string().max(400) }).strict();
-const corpsAttestation = z.object({ coche: z.boolean(), langue: z.enum(['fr', 'en']).optional() }).strict();
-const corpsLigne = z.object({ actif: z.boolean() }).strict();
+export const corpsDemande = z.object({ adresse: z.string().max(400) }).strict();
+export const corpsAttestation = z.object({ coche: z.boolean(), langue: z.enum(['fr', 'en']).optional() }).strict();
+export const corpsLigne = z.object({ actif: z.boolean() }).strict();
 
 const CIBLE = { kind: 'integration', id: 'woocommerce' };
 

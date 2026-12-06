@@ -165,11 +165,11 @@ export const ADRESSES: Readonly<Record<string, Decision>> = {
   'DELETE /integrations/calendly/:compteId': humain('débrancher Calendly coupe la remontée des rendez-vous : un geste de l’admin, dans la console'),
   // WooCommerce, lot 1 (plan docs/superpowers/plans/2026-12-05-woocommerce-lot-1-branchement.md) : les outils de Claude
   // arrivent au lot 2 avec l'annonce publique (un outil ajouté entre dans les tarifs et la doc des développeurs).
-  'GET /integrations/woocommerce': exclue('l’état de la boutique WooCommerce : son outil de Claude arrive au lot 2, avec l’annonce publique'),
-  'POST /integrations/woocommerce': exclue('le lien de branchement d’une boutique WooCommerce : son outil de Claude arrive au lot 2'),
-  'DELETE /integrations/woocommerce': exclue('débrancher une boutique WooCommerce : son outil de Claude arrive au lot 2'),
-  'POST /integrations/woocommerce/attestation': exclue('l’attestation du consentement des clients WooCommerce : Claude la prendra au lot 2, sur le oui du marchand'),
-  'PUT /integrations/woocommerce/lignes/:evenement': exclue('l’interrupteur d’une automation WooCommerce : son outil de Claude arrive avec l’annonce (lot 2b)'),
+  'GET /integrations/woocommerce': outil('get_woocommerce_state'),
+  'POST /integrations/woocommerce': outil('connect_woocommerce'),
+  'DELETE /integrations/woocommerce': outil('disconnect_woocommerce'),
+  'POST /integrations/woocommerce/attestation': outil('set_woocommerce_automation'),
+  'PUT /integrations/woocommerce/lignes/:evenement': outil('set_woocommerce_automation'),
   // Google Sheets (plan docs/superpowers/plans/2026-12-04-integration-google-sheets.md) : connecter un compte et choisir une
   // Sheet passent par les fenêtres de Google, dans la console ; l'état et les onglets arrivent à Claude avec la tâche 8.
   'GET /integrations/google-sheets': outil('get_google_sheets_state'),

@@ -789,7 +789,10 @@ export const OUTILS_DU_CLIENT: readonly OutilDuClient[] = [
     nom: 'WooCommerce',
     famille: 'boutique',
     voie: 'direct',
-    prevenir: 'De lui-même, gratuitement : ses commandes partent en webhook (« WooCommerce », « Settings », « Advanced », '
+    prevenir: 'Branché par Messaging Me lui-même depuis le 2026-12-06 (lot 2) : la compétence `woocommerce`, ou Tools > '
+      + 'Intégrations > WooCommerce, ouvre l’écran « Approuver » de WordPress, sans extension ni clé à copier ; « Commande '
+      + 'payée » et « Commande expédiée » se règlent dans Scénario > Automation > WooCommerce. Pour un autre usage, ses '
+      + 'commandes partent aussi en webhook (« WooCommerce », « Settings », « Advanced », '
       + '« Webhooks » : « Name », « Status », « Topic », « Delivery URL », « Secret »), en JSON complet, et son appel '
       + 'd’essai à l’activation, en formulaire, est lu depuis le 2026-12-04. Le panier abandonné n’a aucun webhook dans '
       + 'WooCommerce : l’extension gratuite « Cart Abandonment Recovery » (CartFlows) en envoie un, en formulaire, avec le '

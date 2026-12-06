@@ -76,17 +76,17 @@ export function libelleDonneeShopify(cle: string | undefined, t: (fr: string, en
  * Une option du sélecteur de variable : donnée de l'ÉVÉNEMENT d'une automation Shopify (group 'evenement', lue dans la
  * commande ou le panier, jamais sur la fiche), champ de BASE (group 'base') ou champ perso (group 'custom').
  */
-export interface FieldOption { source: ParamSource; label: string; fieldType?: string; group: 'evenement' | 'base' | 'custom' }
+export interface FieldOption { source: ParamSource; label: string; fieldType?: string; group: 'evenement' | 'base' | 'custom'; fournisseur?: 'woocommerce' }
 
 /** Une donnée de l'événement que le scénario lit (`donneesDuScenario`) : sa clé et son libellé dans les deux langues. */
-export interface DonneeDuSelecteur { cle: string; libelle: readonly [string, string] }
+export interface DonneeDuSelecteur { cle: string; libelle: readonly [string, string]; source?: 'woocommerce' }
 
 /** Les options du sélecteur : les données de l'événement EN TÊTE, puis tous les champs, comme ailleurs. */
 export function optionsDuSelecteur(
   userFields: UserFieldDef[], t: (fr: string, en?: string) => string, donnees: readonly DonneeDuSelecteur[] = [],
 ): FieldOption[] {
   return [
-    ...donnees.map((d) => ({ source: { type: 'variable', key: d.cle } as ParamSource, label: t(...d.libelle), group: 'evenement' as const })),
+    ...donnees.map((d) => ({ source: { type: 'variable', key: d.cle } as ParamSource, label: t(...d.libelle), group: 'evenement' as const, ...(d.source ? { fournisseur: d.source } : {}) })),
     { source: { type: 'now' } as ParamSource, label: t('Date du jour (auto)', "Today's date (auto)"), group: 'base' as const },
     ...SYSTEM_FIELDS.map((f) => ({ source: f.source, label: t(...f.label), group: 'base' as const })),
     ...customFieldsOnly(userFields).map((f) => ({ source: { type: 'field', key: f.key } as ParamSource, label: f.label, fieldType: f.type, group: 'custom' as const })),
@@ -104,7 +104,10 @@ export function FieldPicker({ options, onPick, onClose }: {
 }) {
   const t = useT();
   const groups: Array<{ id: FieldOption['group']; label: string }> = [
-    { id: 'evenement', label: t('Données Shopify de l’événement', 'Shopify event data') },
+    {
+      id: 'evenement',
+      label: options.some((o) => o.fournisseur === 'woocommerce') ? t('Données WooCommerce de la commande', 'WooCommerce order data') : t('Données Shopify de l’événement', 'Shopify event data'),
+    },
     { id: 'base', label: t('Champs de base', 'Base fields') },
     { id: 'custom', label: t('Mes champs', 'My fields') },
   ];
@@ -285,7 +288,11 @@ export function TemplateBodyField({ state, label, placeholder, hint, max, donnee
             type="button"
             onClick={() => { setFieldPickerOpen((o) => !o); setEmojiOpen(false); }}
             className="inline-flex items-center gap-1 rounded-controle border border-ink-200 bg-white px-2 py-1 text-xs font-medium text-brand-600 hover:bg-brand-50"
-            title={donneesEvenement && donneesEvenement.length > 0 ? t('Insérer une variable (donnée Shopify ou champ du contact)', 'Insert a variable (Shopify data or contact field)') : t('Insérer une variable (champ du contact)', 'Insert a variable (contact field)')}
+            title={donneesEvenement && donneesEvenement.length > 0
+              ? (donneesEvenement[0]?.source === 'woocommerce'
+                ? t('Insérer une variable (donnée WooCommerce ou champ du contact)', 'Insert a variable (WooCommerce data or contact field)')
+                : t('Insérer une variable (donnée Shopify ou champ du contact)', 'Insert a variable (Shopify data or contact field)'))
+              : t('Insérer une variable (champ du contact)', 'Insert a variable (contact field)')}
           >
             <Icone nom="ajouter" taille="petite" />Variable
           </button>
@@ -303,7 +310,9 @@ export function TemplateBodyField({ state, label, placeholder, hint, max, donnee
       </div>
       {max !== undefined && <CompteurCaracteres reste={caracteresRestants(state.body, max)} testId="template-corps-reste" />}
       <p className="mt-1 text-xs text-ink-500">
-        {hint ?? (donneesEvenement && donneesEvenement.length > 0
+        {hint ?? (donneesEvenement && donneesEvenement.length > 0 && donneesEvenement[0]?.source === 'woocommerce'
+          ? t('« Variable » insère une donnée de la commande WooCommerce (prénom, numéro, montant) ou un champ du contact : l’exemple exigé par Meta se remplit tout seul.', '“Variable” inserts WooCommerce order data (first name, number, amount) or a contact field: the example required by Meta fills in automatically.')
+          : donneesEvenement && donneesEvenement.length > 0
           ? t('« Variable » insère une donnée Shopify de l’événement (en tête de la liste : prénom, commande, liens…) ou un champ du contact : l’exemple exigé par Meta se remplit tout seul.', '“Variable” inserts Shopify event data (top of the list: first name, order, links…) or a contact field: the example required by Meta fills in automatically.')
           : t('« Variable » insère un champ du contact (nom, prénom, email…) : l’exemple exigé par Meta se remplit tout seul.', '“Variable” inserts a contact field (name, first name, email…): the example required by Meta fills in automatically.'))}
       </p>

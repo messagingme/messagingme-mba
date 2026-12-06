@@ -5,32 +5,6 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
-## 2026-12-06 : CSM virtuel, lot « parité du lot 1 » : P1 et P2 en production, le plugin 0.3.112
-
-Plan `docs/superpowers/plans/2026-12-06-csm-parite-lot1.md`. Deux livraisons sur trois, sans migration :
-
-- P1 (`717282731`) : les fiches décochées d'une cible (`exclude_contact_ids`) et les échecs d'une campagne au-delà
-  de 100 (`list_campaign_failures`, `list_campaigns` avec `offset`). Partie en production avec le correctif de
-  l'agent IA d'une autre session (run 47679928709, épinglé sur `9b2487233`), à qui le lot a été confirmé relu, CI
-  verte et sans migration.
-- P2 (`7d8c78211`) : `rename_scenario`, le scénario de passage de main seul (ouverture nulle, un envoi le refuse
-  toujours, `scannerOuverture` inchangé) et la publication au oui d'un formulaire écrit en JSON. Run 47680981564,
-  épinglé sur `7d8c78211` ; workers relus en `7d8c78211`, `/health` 200.
-- Le plugin 0.3.112 (run 47686978298, sur `f696e9bdf`) : son README nomme les deux outils neufs ; le dépôt publié est
-  identique blob par blob au `plugin/` de `main` (17 fichiers).
-
-Les relectures : aucun rouge en P1 ni en P2, leurs jaunes corrigés dans la livraison (le plan les dit), le reste au
-backlog. P1 : 25 mutations vues rouges, dont 8 sur le banc PGlite ; P2 : 17, dont 2. La suite entière a relevé deux
-défauts de P2 avant son push, que les tests ciblés ne voyaient pas : une description qui dictait sa conduite à Claude
-(`tests/mcp-repertoire.test.ts`) et la méthode de renommage absente de l'inventaire du magasin des scénarios
-(`tests/workflow-store-systeme.test.ts`). Les essais réels de P1 et P2 restent à jouer : le serveur MCP de la session
-garde son ancien schéma tant qu'il n'est pas reconnecté.
-
-🔴 Un déploiement se lit au commit qu'il EXTRAIT, jamais à la liste des runs : `gh run list` affiche pour un
-`workflow_dispatch` la tête de `main` au lancement (ici `425fe4e5b`, deux commits WooCommerce), alors que le run
-était épinglé sur `7d8c78211` par `-f commit`. Une autre session a cru son lot parti avec ; le journal du job
-`construire` (« HEAD is now at 7d8c78211 », l'image `mba:7d8c78211…`) a tranché, et elle a lancé le sien.
-
 ## 2026-12-06 : un agent IA qui répond en appelant un outil ne restait plus muet
 
 Essai réel de Julien sur l'agent de Pigier Paris (Eduservices). À « Je suis en terminale, le commerce m'intéresse »,
@@ -219,6 +193,19 @@ livraison). Écrit dans la copie à part, sur `origin/main`.
   liste ne se lit pas (chaque panne les aurait doublés), un 403 ne coupe plus une boutique (un pare-feu en rend de
   passagers ; seul un 401 dit la clé révoquée), et une boutique coupée garde sa liste de webhooks vide. Sept mutations de
   plus, vues rouges. Le reste au backlog.
+- **En production** : le serveur (`425fe4e5b`) par le run 47685926782 (`migration=aucune`, approuvé par Julien), après le
+  déploiement du CSM (47680981564, sa livraison P2), qu'un Approve avait d'abord servi : la liste des runs montre la tête de
+  `main`, le commit construit se lit dans le job « construire » (« HEAD is now at »). Relu en ligne : l'état et
+  l'interrupteur sans session (401), un webhook à la signature fausse (401), le ping de création (200) ; dans le worker, le
+  code du lot ; en base, la boutique d'essai branchée, sans ligne ni événement.
+- **Le temps 2b** (la console, Claude, l'annonce) : l'écran Scénario > Automation > WooCommerce, son entrée de barre avec
+  une boutique branchée et le lien de la carte, le constructeur (`{{woocommerce.<donnée>}}`) ; quatre outils
+  (`connect_woocommerce`, `get_woocommerce_state`, `set_woocommerce_automation`, `disconnect_woocommerce`), la compétence
+  `woocommerce` du plugin ; `features.md`, une fiche d'aide interne (publique avec les captures de l'essai réel), la fiche
+  du catalogue du CSM, les compteurs de la page Tarifs. Relecture indépendante : aucun rouge, quatorze jaunes, dont onze
+  corrigés dans le lot (l'attestation d'une autre adresse affichée comme valable, les noms français rendus par
+  `get_woocommerce_state`, « un message par commande » faux, le montant annoncé dans les deux messages, la règle des six
+  heures mal dite pour l'expédition, les libellés Shopify de l'éditeur de template...). Six mutations vues rouges.
 
 ### 0348_woocommerce_automations
 

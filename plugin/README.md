@@ -131,6 +131,7 @@ Each line leads to its page: the use case with its film and its code, or the doc
 - [Order tracking when it ships, and the AI agent if the customer replies.](https://app.messagingme.fr/en/use-cases/order-notifications/)
 - [Your Shopify store connected by Claude: order confirmation, shipping notice, checkout reminder, and your subscribed customers imported.](https://app.messagingme.fr/en/solutions/shopify-stores/) (`connect_shopify`, `set_shopify_message`, `import_shopify_customers`)
 - [Your Klaviyo account connected by Claude: your Klaviyo segments become WhatsApp campaign audiences.](https://app.messagingme.fr/en/solutions/klaviyo/) (`connect_klaviyo`, `sync_klaviyo_segments`; Pro plan)
+- [Your WooCommerce store connected by Claude, with no plugin: order confirmation and completed order message on WhatsApp.](https://app.messagingme.fr/en/integrations/) (`connect_woocommerce`, `set_woocommerce_automation`)
 - [Calendly connected to your workspace: Claude builds the WhatsApp confirmation and reminder of each meeting booked.](https://app.messagingme.fr/en/integrations/) (`get_calendly_state`, `create_automation`; Pro plan)
 - [Google Sheets connected to your workspace: Claude sets up the scenario that writes each contact’s row in your tracking Sheet.](https://app.messagingme.fr/en/integrations/) (`get_google_sheets_state`, `update_scenario`; Pro plan)
 - [The reminder the day before the appointment: the customer confirms or reschedules with one button.](https://app.messagingme.fr/en/use-cases/appointment-reminders/)
@@ -195,6 +196,7 @@ The tools of the MCP server, by family:
 - **Chat bubble**: `list_widgets`, `create_widget`, `update_widget`, `delete_widget`
 - **Shopify store**: `connect_shopify`, `set_shopify_message`, `get_shopify_state`, `preview_shopify_customers`, `import_shopify_customers`, `preview_shopify_order_history`, `import_shopify_order_history`, `get_shopify_order_history`, `sync_shopify_customer_tags`, `disconnect_shopify`, `resume_shopify_store`, `withdraw_shopify_consent`, `get_shopify_purchases`
 - **Klaviyo**: `get_klaviyo_state`, `connect_klaviyo`, `sync_klaviyo_segments`, `disconnect_klaviyo`
+- **WooCommerce store**: `connect_woocommerce`, `set_woocommerce_automation`, `get_woocommerce_state`, `disconnect_woocommerce`
 - **Calendly**: `get_calendly_state`
 - **Google Sheets**: `get_google_sheets_state`
 - **Webhooks**: `create_webhook_endpoint`, `list_webhook_endpoints`, `update_webhook_endpoint`, `delete_webhook_endpoint`, `send_test_event`, `get_webhook_deliveries`, `replay_webhook_delivery`, `replay_failed_deliveries`, `list_incoming_webhooks`, `get_incoming_webhook`, `create_incoming_webhook`, `update_incoming_webhook`, `delete_incoming_webhook`, `set_incoming_webhook_secret`, `erase_incoming_webhook_payload`

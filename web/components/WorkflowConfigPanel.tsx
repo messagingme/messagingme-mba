@@ -567,10 +567,15 @@ export function ConfigPanel({
               'Le premier message de l’automation : il part à chaque événement HubSpot, puis la suite du scénario répond au client. Il reste un template, et rien ne mène à lui. Ses variables lisent la fiche du contact, où s’écrivent les champs HubSpot importés.',
               'The automation’s first message: it goes out on each HubSpot event, then the rest of the scenario answers the customer. It stays a template, and nothing leads to it. Its variables read the contact record, where imported HubSpot fields are written.',
             )
-            : t(
-              'Le premier message de l’automation : Shopify l’envoie à chaque événement, puis la suite du scénario répond au client. Il reste un template, et rien ne mène à lui.',
-              'The automation’s first message: Shopify sends it on each event, then the rest of the scenario answers the customer. It stays a template, and nothing leads to it.',
-            )}
+            : rayon === 'woocommerce'
+              ? t(
+                'Le premier message de l’automation : il part à chaque commande WooCommerce, puis la suite du scénario répond au client. Il reste un template, et rien ne mène à lui.',
+                'The automation’s first message: it goes out on each WooCommerce order, then the rest of the scenario answers the customer. It stays a template, and nothing leads to it.',
+              )
+              : t(
+                'Le premier message de l’automation : Shopify l’envoie à chaque événement, puis la suite du scénario répond au client. Il reste un template, et rien ne mène à lui.',
+                'The automation’s first message: Shopify sends it on each event, then the rest of the scenario answers the customer. It stays a template, and nothing leads to it.',
+              )}
         </p>
       )}
 

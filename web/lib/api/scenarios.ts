@@ -276,7 +276,7 @@ export function listWorkflows(tenantId: string, rayons?: 'tous'): Promise<{ work
  * (l'Inbox, Mes tableaux). Sans `rayon` (une API d'avant), le scénario est du Builder.
  */
 export function parRayon(workflows: WorkflowSummary[]): Array<{ rayon: string; nom: string; scenarios: WorkflowSummary[] }> {
-  return ([['general', 'Builder'], ['shopify', 'Shopify'], ['hubspot', 'HubSpot']] as const)
+  return ([['general', 'Builder'], ['shopify', 'Shopify'], ['hubspot', 'HubSpot'], ['woocommerce', 'WooCommerce']] as const)
     .map(([rayon, nom]) => ({ rayon, nom, scenarios: workflows.filter((w) => (w.rayon ?? 'general') === rayon) }))
     .filter((g) => g.scenarios.length > 0);
 }

@@ -5725,6 +5725,15 @@ Tools marked "OAuth connection required" act on behalf of a person: an API key d
 | sync_klaviyo_segments | mcp:write OAuth connection required | Choose the followed Klaviyo segments and read them: their profiles with a usable mobile become contacts, targetable in campaigns. |
 | disconnect_klaviyo | mcp:write OAuth connection required | Disconnect Klaviyo: the key, the followed segments and their members go, the contacts created stay. |
 
+### WooCommerce store
+
+| Tool | Scope | What it does |
+| --- | --- | --- |
+| connect_woocommerce | mcp:write OAuth connection required | Connect a WooCommerce store: the link to the WordPress Approve screen, opened as an administrator; no key goes through Claude. |
+| set_woocommerce_automation | mcp:write OAuth connection required | Turn a WooCommerce order message on or off (paid, completed), and attest the customers’ consent. |
+| get_woocommerce_state | mcp:read OAuth connection required | The WooCommerce store state: connected or not, its webhooks, the consent attestation, and its two order messages. |
+| disconnect_woocommerce | mcp:write OAuth connection required | Disconnect the WooCommerce store: its webhooks and keys go, the messages turn off, contacts and orders stay. |
+
 ### Calendly
 
 | Tool | Scope | What it does |

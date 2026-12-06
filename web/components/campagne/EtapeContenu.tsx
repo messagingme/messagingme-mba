@@ -656,7 +656,7 @@ function CadreWhatsApp({
           options={references.templates.map((t) => ({
             valeur: t.name, libelle: `${t.name} (${t.language})`, groupe: groupeDuModele(t.name, references.origineDesModeles ?? {}),
           }))}
-          ordreDesGroupes={['Automations Shopify', 'Automations HubSpot', 'Autres modèles']}
+          ordreDesGroupes={['Automations Shopify', 'Automations HubSpot', 'Automations WooCommerce', 'Autres modèles']}
           vide="Aucun modèle approuvé sur cet espace."
         />
       )}
@@ -1267,7 +1267,7 @@ function SelecteurScenario({
       valeur={contenu.workflowId ?? ''}
       onChange={onChange}
       options={scenariosPourEtage(references.workflows, canal).map((w) => ({ valeur: w.id, libelle: w.name, groupe: groupeDuScenario(w.rayon) }))}
-      ordreDesGroupes={['Scénarios', 'Automations Shopify', 'Automations HubSpot']}
+      ordreDesGroupes={['Scénarios', 'Automations Shopify', 'Automations HubSpot', 'Automations WooCommerce']}
       vide="Aucun scénario ne peut ouvrir cet étage."
     />
     {/*

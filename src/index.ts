@@ -4722,6 +4722,8 @@ async function main(): Promise<void> {
         shopify: gestionShopify,
         // L'intégration Klaviyo (lot B2) : le MÊME câblage que la carte de la console.
         klaviyo: depsKlaviyo,
+        // L'intégration WooCommerce (lot 2, temps 2b) : la MÊME gestion que la carte et l'écran Automation ; le magasin ENTIER.
+        woocommerce: { gestion: gestionWoo, lignes: lignesWoo, store: wooStore },
         // L'intégration Calendly (tâche 9) : la MÊME lecture que la carte, le magasin ENTIER (ses méthodes lisent `this`).
         calendly: { magasin: calendlyStore, disponible: calendlyBranchable(chiffrementPret, config.PUBLIC_API_URL) },
         // L'intégration Google Sheets (tâche 8) : la MÊME lecture que la carte (`src/google/lecture.ts`), le magasin ENTIER et

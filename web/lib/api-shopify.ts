@@ -97,7 +97,7 @@ export interface AttestationShopify {
 const texte = (v: unknown): string | null => (typeof v === 'string' ? v : null);
 
 /** L'aperçu lu défensivement : la console est publiée avant l'API, un champ absent ou mal formé ne montre rien. */
-function lireApercu(x: unknown): ApercuLigneShopify | null {
+export function lireApercu(x: unknown): ApercuLigneShopify | null {
   const a = x as Record<string, unknown> | null | undefined;
   if (!a || typeof a !== 'object' || typeof a.corps !== 'string' || a.corps.trim() === '') return null;
   return {

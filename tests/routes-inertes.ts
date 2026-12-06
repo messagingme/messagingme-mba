@@ -1517,6 +1517,42 @@ export const klaviyoInerte: DepsSynchroKlaviyo = {
 /** Le connecteur Shopify (2026-10-21) : aucune boutique, et rien ne s'écrit. */
 /** L'intégration Klaviyo de l'assistant (lot B2) : rien de branché. */
 export const mcpKlaviyoInerte: Pick<DepsMcp, 'klaviyo'> = { klaviyo: klaviyoInerte };
+/** L'intégration WooCommerce de l'assistant (lot 2, temps 2b) : aucune boutique, et rien ne s'écrit. */
+export const mcpWoocommerceInerte: Pick<DepsMcp, 'woocommerce'> = {
+  woocommerce: {
+    gestion: {
+      store: {
+        lire: async () => null, tenueAilleurs: async () => false, nomEspace: async () => null,
+        ouvrirAutorisation: neDevraitPasEtreAppelee('woocommerce.ouvrirAutorisation'), autorisation: async () => null, acces: async () => null,
+        couper: neDevraitPasEtreAppelee('woocommerce.couper'), attester: neDevraitPasEtreAppelee('woocommerce.attester'), attestation: async () => null,
+      },
+      shopifyPresente: async () => false,
+      sonder: neDevraitPasEtreAppelee('woocommerce.sonder'),
+      supprimerWebhook: neDevraitPasEtreAppelee('woocommerce.supprimerWebhook'),
+      chiffrementPret: true,
+      baseApi: 'https://api.exemple.fr',
+      baseConsole: 'https://console.exemple.fr',
+    },
+    lignes: {
+      store: {
+        lire: async () => null, lignes: async () => [], ligne: async () => null, attestation: async () => null,
+        poserLigne: neDevraitPasEtreAppelee('woocommerce.poserLigne'), allumerLigne: neDevraitPasEtreAppelee('woocommerce.allumerLigne'),
+        eteindreLigne: neDevraitPasEtreAppelee('woocommerce.eteindreLigne'),
+      },
+      workflows: {
+        insert: neDevraitPasEtreAppelee('woocommerce.workflows.insert'), publish: neDevraitPasEtreAppelee('woocommerce.workflows.publish'),
+        getById: async () => null, update: neDevraitPasEtreAppelee('woocommerce.workflows.update'),
+        publicationProgrammee: async () => null, programmer: neDevraitPasEtreAppelee('woocommerce.workflows.programmer'),
+      },
+      parcours: { arreterParcours: neDevraitPasEtreAppelee('woocommerce.arreterParcours') },
+      modeles: async () => [],
+      menage: { lignes: { desModelesDAutomation: async () => [] }, programmerOubli: neDevraitPasEtreAppelee('woocommerce.programmerOubli') },
+      creerModele: neDevraitPasEtreAppelee('woocommerce.creerModele'),
+      filiere: async () => null,
+    },
+    store: { compteurs: async () => ({}) },
+  },
+};
 /** L'intégration Calendly de l'assistant (tâche 9 du plan Calendly) : aucun compte branché, l'instance sait brancher. */
 export const mcpCalendlyInerte: Pick<DepsMcp, 'calendly'> = { calendly: { magasin: { branchementsDeLEspace: async () => [] }, disponible: true } };
 /** L'intégration Google Sheets de l'assistant (tâche 8 du plan Google Sheets) : aucun compte connecté, l'instance sait connecter. */

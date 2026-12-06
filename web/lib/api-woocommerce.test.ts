@@ -16,12 +16,26 @@ describe('lireEtatWoo', () => {
       branchable: true,
       boutique: { adresse: 'https://boutique.exemple.fr', nom: 'Boutique', etat: 'connectee', brancheeLe: '2026-12-05T10:00:00.000Z', webhooksOk: true },
       demande: { adresse: 'https://boutique.exemple.fr', enCours: false, echec: null },
-      attestation: { coche: true, email: 'admin@exemple.fr', le: '2026-12-05T10:01:00.000Z' },
+      attestation: { coche: true, email: 'admin@exemple.fr', le: '2026-12-05T10:01:00.000Z', adresse: null },
+      lignes: [],
     });
   });
 
+  it('lot 2 : les lignes des automations, une ligne inconnue ou mal formée écartée', () => {
+    const e = lireEtatWoo({ lignes: [
+      { evenement: 'commande_payee', actif: true, workflowId: 'wf1', modele: 'wc_x', etatChezMeta: 'APPROVED', versionProgrammee: false,
+        apercu: { corps: 'Bonjour {{1}}', pied: null, exemples: ['Camille'], enValidation: false } },
+      { evenement: 'order_paid', actif: true, workflowId: 'wf2' },
+      { evenement: 'commande_expediee', actif: 'oui', workflowId: 'wf3' },
+    ] });
+    expect(e.lignes).toEqual([{
+      evenement: 'commande_payee', actif: true, workflowId: 'wf1', modele: 'wc_x', etatChezMeta: 'APPROVED', versionProgrammee: false,
+      apercu: { corps: 'Bonjour {{1}}', pied: null, exemples: ['Camille'], enValidation: false },
+    }]);
+  });
+
   it('une réponse vide ou inattendue se lit « rien de branché, rien en cours »', () => {
-    const vide = { branchable: false, boutique: null, demande: null, attestation: null };
+    const vide = { branchable: false, boutique: null, demande: null, attestation: null, lignes: [] };
     expect(lireEtatWoo({})).toEqual(vide);
     expect(lireEtatWoo(null)).toEqual(vide);
     expect(lireEtatWoo([])).toEqual(vide);

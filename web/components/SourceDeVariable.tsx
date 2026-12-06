@@ -39,7 +39,7 @@ export function SourceDeVariable({ position, ligne, champs, onChange, testId, av
       >
         {avecAucun && <option value="">{t('Aucun champ', 'No field')}</option>}
         {(donnees.length > 0 || horsListe) && (
-          <optgroup label={t('Données Shopify', 'Shopify data')}>
+          <optgroup label={donnees[0]?.source === 'woocommerce' ? t('Données WooCommerce', 'WooCommerce data') : t('Données Shopify', 'Shopify data')}>
             {donnees.map((d) => <option key={d.cle} value={`var:${d.cle}`}>{t(...d.libelle)}</option>)}
             {horsListe && <option value={ligne.sel}>{donneeChoisie}</option>}
           </optgroup>
