@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import type { NeeDe } from '../src/crm/contact-store.pg';
 import { buildServer } from '../src/server';
 import { FakeQueue } from './fake-queue';
 import { sha256Hex } from '../src/lib/signature';
@@ -140,7 +141,7 @@ function app(over: Surcharges = {}, monde: Partial<Monde> = {}) {
   const cap = {
     sends: [] as Array<{ input: CreationEnvoiPublic; recipients: BuiltRecipient[] }>,
     enqueued: [] as Array<{ id: string; rate: number | null }>,
-    resolutions: [] as Array<{ cles: ClesFiche; creer: ModeCreation; neeDe?: 'shopify' }>,
+    resolutions: [] as Array<{ cles: ClesFiche; creer: ModeCreation; neeDe?: NeeDe }>,
     /** Chaque demande d'écriture de consentement qui atteint le dépôt, écrite ou non. */
     consentements: [] as Array<{ contactId: string; consent: 'opted_in' | 'opted_out'; source: string; lecturesAvant: number }>,
     /** Ce que le dépôt a VRAIMENT écrit. */

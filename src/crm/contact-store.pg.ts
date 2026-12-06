@@ -132,10 +132,11 @@ export type CreationFiche = (FicheIdentite & { created: boolean }) | 'conflit';
 
 /**
  * L'origine d'une fiche qu'un envoi vient d'INSÉRER (`contacts.nee_de`, migration 0309, segments Shopify enrichis, lot 2a),
- * ou que le rattrapage des commandes Shopify a créée (lot 5b, `LotContacts.neeDe`). Une seule valeur : le premier accusé
- * 131026 ne supprime que les fiches nées de Shopify et jamais écrites.
+ * ou que le rattrapage des commandes Shopify a créée (lot 5b, `LotContacts.neeDe`). Le premier accusé 131026 ne supprime
+ * que les fiches nées de Shopify et jamais écrites ; `woocommerce` (intégration WooCommerce, lot 2, migration 0348) marque
+ * une fiche née d'un message de commande WooCommerce, que ce ménage ne vise pas.
  */
-export type NeeDe = 'shopify';
+export type NeeDe = 'shopify' | 'woocommerce';
 
 /** Ce que rend une purge (`purgeMany`) ; `listeAgent` : les lignes de la liste de l'agent de Meta, à retirer chez Meta. */
 export interface BilanPurge {

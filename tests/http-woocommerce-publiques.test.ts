@@ -15,8 +15,8 @@ const RECEPTION = 'a'.repeat(32);
 const SECRET = 'secret-des-webhooks';
 const JETON = 'J'.repeat(43);
 
-function monter(o: { issue?: IssueReception; etat?: 'connectee' | 'coupee'; secrets?: string[] } = {}) {
-  const journal = { recues: [] as string[], enfiles: [] as unknown[], lectures: 0 };
+function monter(o: { issue?: IssueReception; etat?: 'connectee' | 'coupee'; secrets?: string[]; traitementLeve?: boolean } = {}) {
+  const journal = { recues: [] as string[], enfiles: [] as unknown[], lectures: 0, traitees: [] as Array<{ tenantId: string; adresse: string; id: number }> };
   const publiques: WooPubliquesRouteDeps = {
     retour: {
       store: {
@@ -31,8 +31,15 @@ function monter(o: { issue?: IssueReception; etat?: 'connectee' | 'coupee'; secr
       parReception: async (r) => {
         journal.lectures += 1;
         const secret = o.secrets ? o.secrets[Math.min(journal.lectures - 1, o.secrets.length - 1)]! : SECRET;
-        return r === RECEPTION ? { tenantId: T, etat: o.etat ?? 'connectee', secret } : null;
+        return r === RECEPTION
+          ? { tenantId: T, adresse: 'https://boutique.exemple.fr', etat: o.etat ?? 'connectee', secret, commandesDepuis: 0 }
+          : null;
       },
+    },
+    traiter: async (b, commande) => {
+      journal.traitees.push({ tenantId: b.tenantId, adresse: b.adresse, id: commande.id });
+      if (o.traitementLeve) return [{ automation: 'commande_payee', issue: 'a_reessayer' }];
+      return [];
     },
   };
   const app = buildServer({ queue: new FakeQueue(), woocommercePubliques: publiques, woocommerceWebhooks: webhooks });
@@ -40,7 +47,7 @@ function monter(o: { issue?: IssueReception; etat?: 'connectee' | 'coupee'; secr
 }
 
 const signer = (corps: string, secret = SECRET) => createHmac('sha256', secret).update(corps).digest('base64');
-const COMMANDE = JSON.stringify({ id: 1234, status: 'processing', billing: { phone: '+33612345678' } });
+const COMMANDE = JSON.stringify({ id: 1234, status: 'processing', total: '42.00', billing: { phone: '+33612345678' } });
 
 describe('POST /woocommerce/webhooks/:reception', () => {
   it('🔴 le ping de création : un formulaire sans signature reçoit 200, sans rien lire en base', async () => {
@@ -53,15 +60,34 @@ describe('POST /woocommerce/webhooks/:reception', () => {
     expect(journal.lectures).toBe(0);
   });
 
-  it('un événement signé avec le secret de la boutique : 200 ; une boutique coupée aussi', async () => {
+  it('un événement signé avec le secret de la boutique : 200 ; une boutique coupée aussi, sans rien traiter', async () => {
     for (const etat of ['connectee', 'coupee'] as const) {
-      const { app } = monter({ etat });
+      const { app, journal } = monter({ etat });
       const r = await app.inject({
         method: 'POST', url: `/woocommerce/webhooks/${RECEPTION}`, payload: COMMANDE,
         headers: { 'content-type': 'application/json', 'x-wc-webhook-signature': signer(COMMANDE), 'x-wc-webhook-topic': 'order.updated' },
       });
       expect(r.statusCode).toBe(200);
+      expect(journal.traitees, etat).toEqual(etat === 'connectee' ? [{ tenantId: T, adresse: 'https://boutique.exemple.fr', id: 1234 }] : []);
     }
+  });
+
+  it('🔴 lot 2 : seuls order.created et order.updated se traitent ; un corps illisible ou une panne répondent quand même 200', async () => {
+    const envoyer = (app: Awaited<ReturnType<typeof monter>>['app'], sujet: string, corps = COMMANDE) => app.inject({
+      method: 'POST', url: `/woocommerce/webhooks/${RECEPTION}`, payload: corps,
+      headers: { 'content-type': 'application/json', 'x-wc-webhook-signature': signer(corps), 'x-wc-webhook-topic': sujet },
+    });
+    const { app, journal } = monter();
+    for (const sujet of ['order.created', 'order.updated', 'order.deleted', 'product.updated']) {
+      expect((await envoyer(app, sujet)).statusCode, sujet).toBe(200);
+    }
+    expect(journal.traitees.map((t) => t.id)).toEqual([1234, 1234]);
+    expect((await envoyer(app, 'order.updated', JSON.stringify({ id: 'x' }))).statusCode).toBe(200);
+    expect((await envoyer(app, 'order.updated', '{pas du json')).statusCode).toBe(200);
+    expect(journal.traitees).toHaveLength(2);
+    // WooCommerce ne réessaie pas : un 503 ne rejouerait rien et compterait vers la désactivation du webhook.
+    const panne = monter({ traitementLeve: true });
+    expect((await envoyer(panne.app, 'order.updated')).statusCode).toBe(200);
   });
 
   it('🔴 401 : signature absente ou fausse, chemin inconnu ou mal formé, formulaire qui n’est pas un ping', async () => {

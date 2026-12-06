@@ -18,6 +18,13 @@
 | CI | lue job par job sur `gh run view <id> --json jobs`, jamais sur le code de sortie du watch ; un rouge `toomanyrequests` (Docker Hub) n'a rien vérifié ; un rouge `unauthorized` sur la connexion à Docker Hub = jeton expiré ou révoqué, ou secret absent (CLAUDE.md) |
 | Le récit | les lots déployés sont sortis de ce fichier le 2026-10-10, texte d'origine, vers [docs/JOURNAL-TECHNIQUE.md](docs/JOURNAL-TECHNIQUE.md) ; les essais dus vivent dans `docs/prive/ESSAIS-REELS.md`, les restes dans [todo.md](todo.md) |
 
+## WOOCOMMERCE, LOT 2 : LES MESSAGES DE COMMANDE (EN COURS)
+
+Plan `docs/superpowers/plans/2026-12-06-woocommerce-lot-2-messages-de-commande.md`. La migration 0348 est en production
+(relue en base). Le serveur (2a : les deux automations, le traitement des commandes, la relecture de sûreté) est écrit
+et testé, en relecture avant son déploiement. Puis 2b : la carte de la console, les outils de Claude, l'annonce, et
+l'essai réel sur `woo-test.messagingme.app` (branchée à la SANDBOX).
+
 ## LE CSM VIRTUEL : LE LOT « PARITÉ DU LOT 1 », PUIS LE LOT 2 ET LE PILOTE CALENDLY (EN COURS)
 
 Le lot 7 a fini l'agent de Meta : les 7.1 à 7.5 sont en production (la 7.5 par le run 47555563614, plugin

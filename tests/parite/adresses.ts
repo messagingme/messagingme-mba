@@ -169,6 +169,7 @@ export const ADRESSES: Readonly<Record<string, Decision>> = {
   'POST /integrations/woocommerce': exclue('le lien de branchement d’une boutique WooCommerce : son outil de Claude arrive au lot 2'),
   'DELETE /integrations/woocommerce': exclue('débrancher une boutique WooCommerce : son outil de Claude arrive au lot 2'),
   'POST /integrations/woocommerce/attestation': exclue('l’attestation du consentement des clients WooCommerce : Claude la prendra au lot 2, sur le oui du marchand'),
+  'PUT /integrations/woocommerce/lignes/:evenement': exclue('l’interrupteur d’une automation WooCommerce : son outil de Claude arrive avec l’annonce (lot 2b)'),
   // Google Sheets (plan docs/superpowers/plans/2026-12-04-integration-google-sheets.md) : connecter un compte et choisir une
   // Sheet passent par les fenêtres de Google, dans la console ; l'état et les onglets arrivent à Claude avec la tâche 8.
   'GET /integrations/google-sheets': outil('get_google_sheets_state'),

@@ -11,6 +11,7 @@ import { ORIGINE_MAX } from '../workflow/evenement';
 import type { DonneeShopify } from './donnees';
 import type { PremierBloc } from './premier-bloc';
 import type { PgShopifyStore } from './store.pg';
+import type { NeeDe } from '../crm/contact-store.pg';
 
 /**
  * L'ENVOI D'UN MESSAGE SHOPIFY, troisième adaptateur de `lancerEnvoiPublic` après `POST /v1/sends` et
@@ -56,6 +57,8 @@ export interface EnvoiShopify {
   telephone: string;
   /** La source du consentement écrit sur la fiche (`shopify:<boutique>`, bornée par `MAX_OPT_IN_SOURCE`). */
   sourceConsentement: string;
+  /** L'origine d'une fiche que ce message crée : `shopify` par défaut, `woocommerce` pour une commande WooCommerce (lot 2). */
+  neeDe?: NeeDe;
   /** Le pont du parcours d'événement (`pontDuPremierBloc`) ; absent, le premier message part seul. */
   parcoursEvenement?: ParcoursEvenementDeCampagne;
   /**
@@ -97,7 +100,7 @@ export async function envoyerShopify(envoyer: EnvoyerPublic, e: EnvoiShopify): P
   };
   const r = await envoyer(e.tenantId, corps, async () => true, {
     // `neeDe` : une fiche que ce message crée est née d'un envoi Shopify ; jamais écrite, le premier 131026 la supprime.
-    nom: e.nomLigne, sansCampagneVide: true, neeDe: 'shopify',
+    nom: e.nomLigne, sansCampagneVide: true, neeDe: e.neeDe ?? 'shopify',
     ...(e.parcoursEvenement !== undefined ? { parcoursEvenement: e.parcoursEvenement } : {}),
   });
   // Un 200 sans campagne (personne d'envoyable, `sansCampagneVide`) porte un `sendId` vide : rien à relier.

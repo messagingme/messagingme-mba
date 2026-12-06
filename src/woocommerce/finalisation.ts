@@ -76,23 +76,7 @@ export async function finaliserBranchement(deps: DepsFinalisationWoo, job: JobBr
   // l'état le dit (moins de deux webhooks).
   if (acces !== null && deps.baseApi.trim() === '') journaliser('error', 'woocommerce_sans_adresse_publique', { tenantId });
   if (acces !== null && deps.baseApi.trim() !== '') {
-    const url = adresseReceptionWoo(deps.baseApi, acces.reception);
-    const ids: number[] = [];
-    const deja = await deps.listerNosWebhooks(a.adresse, cles, url);
-    const presents = deja.ok ? deja.webhooks : [];
-    for (const topic of SUJETS_WOO) {
-      const existant = presents.find((w) => w.topic === topic);
-      if (existant) {
-        // Un des nôtres que WooCommerce a désactivé (cinq échecs de suite) : réactivé plutôt que doublé.
-        if (existant.status === 'active' || (await deps.reactiverWebhook(a.adresse, cles, existant.id)).ok) {
-          ids.push(existant.id);
-          continue;
-        }
-      }
-      const cree = await deps.creerWebhook(a.adresse, cles, { nom: `Messaging Me (${topic})`, topic, url, secret: acces.secretWebhooks });
-      if (cree.ok) ids.push(cree.id);
-      else journaliser('warn', 'woocommerce_webhook_non_cree', { tenantId, topic, cause: cree.cause });
-    }
+    const { ids } = await reprendreNosWebhooks(deps, tenantId, a.adresse, cles, adresseReceptionWoo(deps.baseApi, acces.reception), acces.secretWebhooks);
     await deps.store.noterWebhooks(tenantId, ids);
   }
 
@@ -100,6 +84,36 @@ export async function finaliserBranchement(deps: DepsFinalisationWoo, job: JobBr
   await deps.store.finirAutorisation(tenantId, empreinte, null);
   journaliser('info', 'woocommerce_branchee', { tenantId, origine: a.origine });
   return 'branchee';
+}
+
+/** Ce que la reprise de nos webhooks appelle chez la boutique (`src/woocommerce/api.ts`, liés par le câblage). */
+export type DepsWebhooksWoo = Pick<DepsFinalisationWoo, 'listerNosWebhooks' | 'creerWebhook' | 'reactiverWebhook'>;
+
+/**
+ * NOS DEUX WEBHOOKS, REPRIS (la finalisation, puis la relecture de sûreté du lot 2) : un des nôtres présent et actif est
+ * gardé, désactivé par WooCommerce (cinq échecs de suite) il est réactivé plutôt que doublé, absent il est recréé.
+ * `refus` : la liste n'a pas pu se lire (la relecture coupe la boutique sur des clés refusées) ; les créations sont
+ * tentées quand même, comme à la finalisation.
+ */
+export async function reprendreNosWebhooks(
+  deps: DepsWebhooksWoo, tenantId: string, adresse: string, cles: ClesWoo, url: string, secret: string,
+): Promise<{ ids: number[]; refus: RefusWoo | null }> {
+  const ids: number[] = [];
+  const deja = await deps.listerNosWebhooks(adresse, cles, url);
+  const presents = deja.ok ? deja.webhooks : [];
+  for (const topic of SUJETS_WOO) {
+    const existant = presents.find((w) => w.topic === topic);
+    if (existant) {
+      if (existant.status === 'active' || (await deps.reactiverWebhook(adresse, cles, existant.id)).ok) {
+        ids.push(existant.id);
+        continue;
+      }
+    }
+    const cree = await deps.creerWebhook(adresse, cles, { nom: `Messaging Me (${topic})`, topic, url, secret });
+    if (cree.ok) ids.push(cree.id);
+    else journaliser('warn', 'woocommerce_webhook_non_cree', { tenantId, topic, cause: cree.cause });
+  }
+  return { ids, refus: deja.ok ? null : deja };
 }
 
 /** L'e-mail de sécurité, réservé AVANT l'envoi : un rejeu n'en envoie jamais un second. Jamais un refus du branchement. */

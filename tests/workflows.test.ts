@@ -616,7 +616,7 @@ describe('GET /workflows : le RÉSUMÉ, jamais les graphes', () => {
     await server.close();
   });
 
-  it('🔴 le Builder seul par défaut ; `?rayons=tous` (le choix de l’Inbox) voit les trois rayons, chacun nommé', async () => {
+  it('🔴 le Builder seul par défaut ; `?rayons=tous` (le choix de l’Inbox) voit chaque rayon, chacun nommé', async () => {
     const demandes: string[] = [];
     const { server } = app({ scenarios: { listResume: async (_t, rayon) => { demandes.push(rayon); return [{ ...resumeW1, id: `w-${rayon}` }]; } } });
     const defaut = await server.inject({ method: 'GET', url: '/tenants/t1/workflows', ...h(adminTok) });
@@ -627,7 +627,7 @@ describe('GET /workflows : le RÉSUMÉ, jamais les graphes', () => {
     expect(autre.json<{ workflows: Array<{ id: string }> }>().workflows.map((w) => w.id)).toEqual(['w-general']);
     const tous = await server.inject({ method: 'GET', url: '/tenants/t1/workflows?rayons=tous', ...h(adminTok) });
     expect(tous.json<{ workflows: Array<{ id: string; rayon: string }> }>().workflows.map((w) => [w.id, w.rayon])).toEqual([
-      ['w-general', 'general'], ['w-shopify', 'shopify'], ['w-hubspot', 'hubspot'],
+      ['w-general', 'general'], ['w-shopify', 'shopify'], ['w-hubspot', 'hubspot'], ['w-woocommerce', 'woocommerce'],
     ]);
     await server.close();
   });

@@ -185,3 +185,24 @@ messages standard approuvés par Meta, l'attestation cochée, les deux automatio
 pendant la panne reçoit son message ; une commande payée il y a plus de 6 heures est enregistrée sans message ; la
 commande rejoint la fiche du contact ; puis le branchement depuis Claude Code par `connect_woocommerce`, et la fiche
 d'aide relue contre l'écran réel.
+
+## Écarts au plan (temps 2a, écrits à la livraison)
+
+- **La relecture tourne dans l'API, pas dans le worker** : elle traite les commandes, donc envoie, et l'envoi public ne
+  vit que dans l'API (comme la relance des paniers Shopify). Un tour de la minuterie de l'API sur quinze, une copie à la
+  fois par un verrou consultatif (`avecVerrouRelecture`), et non une minuterie `TACHES_PAR_ROLE` du worker.
+- **Les messages standard se proposent à l'attestation cochée**, et au premier allumage, pas à la finalisation : celle-ci
+  tourne dans le worker, qui n'a pas la porte du builder ; l'attestation est le premier geste de l'API après le
+  branchement, et elle précède tout allumage.
+- **La réception répond toujours 200** une fois la signature vérifiée, jamais 503 : WooCommerce ne réessaie pas une
+  livraison refusée (il la compte, puis désactive le webhook au cinquième refus). La relecture est le seul rejeu.
+- **`lierCommandeWoo` n'existe pas** : le traitement appelle `PgShopifyStore.lierCommande` (tables communes) avec
+  l'identifiant `wc:<id>`, sans client.
+- **Trois données, aux noms de Shopify** (`first_name`, `order_number`, `order_total`), pas `prenom`, `numero`, `montant`,
+  `boutique` : l'envoi, les variables du destinataire et le sélecteur de la console les lisent déjà.
+- **Le préfixe `WooCommerce · ` entre dans `campagneLevier` en littéral**, pas en cinquième marqueur lié : un marqueur
+  aurait décalé les paramètres des deux requêtes qui l'interpolent.
+- **Deux e-mails au catalogue** : `woocommerce_limite_contacts` (la limite de contacts, comme Shopify) et
+  `woocommerce_cles_refusees`.
+- **Le premier 131026 ne supprime pas une fiche née de WooCommerce** : le ménage de Shopify ne vise que `nee_de = 'shopify'`
+  (décision de Julien du 2026-11-23, prise pour Shopify), étendu seulement sur sa décision.

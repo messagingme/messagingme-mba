@@ -280,7 +280,7 @@ export async function reglerPause(deps: DepsLignesShopify, tenantId: string, pau
 }
 
 /** La liste des templates de l'espace chez Meta, ou `null` quand elle ne se lit pas (journalisé, jamais levé). */
-async function lireModeles(deps: DepsLignesShopify, tenantId: string): Promise<readonly TemplateSummary[] | null> {
+export async function lireModeles(deps: Pick<DepsLignesShopify, 'modeles'>, tenantId: string): Promise<readonly TemplateSummary[] | null> {
   try {
     return await deps.modeles(tenantId);
   } catch (err) {
@@ -298,7 +298,7 @@ const reponsesRapides = (boutons: ReadonlyArray<{ type: string; text: string }>)
  * template changent, comme quand le constructeur en choisit un : la sortie « Pas de réponse » (`timeoutValue`,
  * `timeoutUnit`, décision 12), le code du bloc et ce que l'éditeur y range restent (décision 7, relecture de 5b).
  */
-function avecLePremierBloc(graphe: WorkflowGraph, data: Record<string, unknown>): WorkflowGraph | null {
+export function avecLePremierBloc(graphe: WorkflowGraph, data: Record<string, unknown>): WorkflowGraph | null {
   if (blocVerrouille(graphe) === null) return null;
   const nodes: WorkflowNode[] = graphe.nodes.map((n) => (estBlocVerrouille(n) ? { ...n, data: { ...n.data, ...data, [MARQUE_PREMIER_BLOC]: true } } : n));
   return { nodes, edges: graphe.edges };
@@ -358,7 +358,7 @@ export async function brancherLePremierBloc(
 }
 
 /** Le bloc verrouillé de ce graphe nomme-t-il un template ? */
-const nommeUnModele = (g: WorkflowGraph | null | undefined): boolean => {
+export const nommeUnModele = (g: WorkflowGraph | null | undefined): boolean => {
   const bloc = g ? blocVerrouille(g) : null;
   return typeof bloc?.data.templateName === 'string' && bloc.data.templateName.trim() !== '';
 };
@@ -453,7 +453,7 @@ export interface ApercuLigne {
 const estDonnee = (k: unknown): k is DonneeShopify => typeof k === 'string' && (DONNEES_SHOPIFY as readonly string[]).includes(k);
 
 /** L'aperçu du template que nomme le bloc verrouillé de ce graphe ; `null` sans template, ou introuvable chez Meta. */
-function apercuDe(g: WorkflowGraph | null, modeles: readonly TemplateSummary[], programmee: boolean): ApercuLigne | null {
+export function apercuDe(g: WorkflowGraph | null, modeles: readonly TemplateSummary[], programmee: boolean): ApercuLigne | null {
   const bloc = g === null ? null : blocVerrouille(g);
   const nom = typeof bloc?.data.templateName === 'string' ? bloc.data.templateName.trim() : '';
   if (bloc === null || nom === '') return null;

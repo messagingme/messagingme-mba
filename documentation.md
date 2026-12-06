@@ -4459,8 +4459,9 @@ SMTP (`toutes('email')`).
 Une boutique WooCommerce se branche par l'écran « Approuver » de son propre WordPress, sans extension (migration 0347,
 plan `docs/superpowers/plans/2026-12-05-woocommerce-lot-1-branchement.md`, spec
 `docs/superpowers/specs/2026-12-04-integration-woocommerce-design.md`). Ouverte à toutes les offres comme Shopify (aucune
-`toutes(...)` au registre), la carte de la console en Pro. Le lot 1 BRANCHE : aucun message ne part encore, et les outils
-de Claude arrivent avec les automations (lot 2), parce qu'un outil ajouté entre dans les tarifs et la doc publics.
+`toutes(...)` au registre), la carte de la console en Pro. Le lot 1 BRANCHE ; le lot 2 (migration 0348, plan
+`docs/superpowers/plans/2026-12-06-woocommerce-lot-2-messages-de-commande.md`) envoie les messages de commande. Les outils
+de Claude arrivent avec l'annonce (2b), parce qu'un outil ajouté entre dans les tarifs et la doc publics.
 
 - **les tables** : `woocommerce_boutiques` (clé `tenant_id` : une boutique par espace ; `adresse` canonique et unique,
   une boutique dans un seul espace ; les clés REST chiffrées, effacées à la coupure ; le secret de nos webhooks chiffré ;
@@ -4504,10 +4505,41 @@ de Claude arrivent avec les automations (lot 2), parce qu'un outil ajouté entre
   trouve la boutique et son secret AVANT le corps (cache d'une minute, relu sans cache après une signature valide) ;
   `X-WC-Webhook-Signature`, HMAC-SHA256 du corps brut en base64. 🔴 Le ping de création (formulaire `webhook_id=<n>`,
   sans signature, un analyseur de formulaire posé pour cette seule route) reçoit 200, sans quoi WooCommerce refuse de
-  créer le webhook. Une boutique coupée reçoit 200. Au lot 1, un événement signé est accusé et ignoré.
+  créer le webhook. Une boutique coupée reçoit 200. Un `order.created` ou `order.updated` signé est traité DANS la requête
+  (`traiterCommandeWoo`), et 🔴 la réponse reste 200 quoi qu'il arrive : WooCommerce ne réessaie jamais une livraison
+  refusée, il la compte, et désactive le webhook après cinq refus de suite ; ce qui n'a pas été servi revient par la
+  relecture.
 - **débrancher** (`DELETE .../integrations/woocommerce`) : nos webhooks supprimés chez la boutique au mieux, les clés
   effacées. Aucune API ne supprime la clé REST chez WooCommerce : son nom est rendu (`cleARevoquer`) pour que le marchand
   la supprime (WooCommerce > Réglages > Avancé > API REST).
+- **les automations (lot 2)** : « Commande payée » (un paiement daté, statut « En cours » ou « Terminée » ; « En attente »,
+  le virement, ne l'est pas) et « Commande expédiée » (statut « Terminée » ; aucun lien de suivi, l'extension est payante),
+  une ligne chacune dans `woocommerce_lignes` sur un scénario du rayon 🔴 `woocommerce`, jamais celui de Shopify (type de
+  lancement `evenement_woocommerce`, règle « encore voulu » propre : boutique branchée sur la même adresse et ligne
+  allumée). La gestion (`src/woocommerce/lignes-gestion.ts`) reprend les aides de Shopify : premier bloc verrouillé,
+  message standard Utility (`TEXTES_PROPOSES_WOO`, données `first_name`, `order_number`, `order_total`, les noms de
+  Shopify) créé par la porte du builder et PROGRAMMÉ tant que Meta le valide. Il se propose à l'attestation cochée (le
+  premier geste de l'API après le branchement : la finalisation tourne dans le worker, sans la porte du builder) et au
+  premier allumage ; allumer exige l'attestation en vigueur pour cette adresse et refuse un numéro relié par QR code ;
+  l'attestation retirée éteint les lignes (`PUT .../integrations/woocommerce/lignes/:evenement`, l'état les rend).
+- 🔴 **le traitement d'une commande** (`src/woocommerce/traitement.ts`, webhook ou relecture) : rien pour une commande
+  payée avant le branchement (`commandes_depuis`), rien pour une ligne éteinte ; la réservation
+  `woocommerce:<adresse>:<automation>:<id>` (`woocommerce_evenements`, bail de 120 s) ne sert qu'une fois, puis un fait de
+  plus de 6 heures est noté `trop_ancienne` sans message. Sinon le premier bloc PUBLIÉ par l'envoi public (Shopify :
+  `envoyerPremierBloc`), fiche née `woocommerce`, consentante sur la foi de l'attestation (source `woocommerce:<adresse>`),
+  ligne de Campagnes « WooCommerce · commande payée · #57 », pont du parcours quand le bloc a une suite. La commande
+  rejoint la fiche dans les tables communes (`shopify_commandes`, identifiant `wc:<id>`), et la vente s'attribue par
+  `choisirSource` (sans panier ni UTM). Le préfixe `WooCommerce · ` est une ligne technique pour le ROI
+  (`campagneLevier`), et `ligneDuMessage` lit aussi `woocommerce_lignes`. Une adresse très longue donne une clé d'envoi
+  hachée (255 caractères au plus). Le premier 131026 ne supprime pas une fiche née de WooCommerce (le ménage ne vise que
+  `shopify`).
+- 🔴 **la relecture de sûreté** (`src/woocommerce/relecture.ts`) : dans l'API (là où vit l'envoi public, comme la relance
+  des paniers), un tour de minuterie sur quinze, une copie à la fois (`avecVerrouRelecture`, verrou consultatif). Par
+  boutique branchée : nos webhooks repris (`reprendreNosWebhooks`, partagé avec la finalisation), les commandes modifiées
+  depuis `relue_jusqua` (le branchement à la première passe, une seconde de recouvrement ; `orderby=modified`,
+  `modified_after`, `dates_are_gmt`, mesurés sur WooCommerce 11.3 ; 10 pages de 50 au plus par passe) traitées en
+  `relecture`, la marque avancée jusqu'à la dernière commande servie, jamais au-delà d'une commande à reprendre. Un 401 ou
+  un 403 coupe la boutique une fois et prévient les admins (`woocommerce_cles_refusees`) ; une panne laisse la marque.
 
 ## 6. Asynchrone, concurrence, idempotence
 

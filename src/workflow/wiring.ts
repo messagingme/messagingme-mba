@@ -15,7 +15,9 @@ import { PgWorkflowStore, designationDuScenario } from './store.pg';
 import { PgShopifyStore } from '../shopify/store.pg';
 import { parcoursShopifyEncoreVoulu } from '../shopify/parcours-voulu';
 import { PgLignesHubspot } from '../hubspot/lignes.pg';
+import { PgWooStore } from '../woocommerce/store.pg';
 import { parcoursHubspotEncoreVoulu } from '../hubspot/parcours-voulu';
+import { parcoursWooEncoreVoulu } from '../woocommerce/parcours-voulu';
 import { prefixeHubspot } from '../hubspot/origine';
 import { PgWorkflowNodeEventStore } from './node-events.pg';
 import { PgTagStore } from '../crm/tag-store.pg';
@@ -162,6 +164,7 @@ export function buildWorkflowRuntime(deps: WorkflowRuntimeDeps) {
   const shopifyPourParcours = new PgShopifyStore(deps.pool, config.ENCRYPTION_KEY);
   // Lot 6b : les lignes HubSpot que relit la même règle pour une origine `hubspot:` (`../hubspot/parcours-voulu.ts`).
   const lignesHubspotPourParcours = new PgLignesHubspot(deps.pool);
+  const wooPourParcours = new PgWooStore(deps.pool, config.ENCRYPTION_KEY);
   /**
    * Le client Meta de l'espace pour un envoi WhatsApp, ou le refus (une chaîne, comme tout `SendRefusal`)
    * quand aucun numéro n'est rattaché. `dryRun` reste chez l'appelant : certains envois refusent un bloc vide
@@ -714,11 +717,14 @@ export function buildWorkflowRuntime(deps: WorkflowRuntimeDeps) {
     blocDuMessage: (tenant, wamid) => nodeEvents.blocDuMessage(tenant, wamid),
     // Lot 5 (décisions 4 et 15) : la boutique coupée, absente ou en pause, la ligne de l'événement éteinte, ou le panier qui
     // n'est plus ouvert (une commande est née de lui) : le parcours d'événement se clôt. Un parcours ordinaire ne la lit pas.
-    // Lot 6b : une origine HubSpot relit sa ligne (éteinte, supprimée : le parcours se clôt).
+    // Lot 6b : une origine HubSpot relit sa ligne (éteinte, supprimée : le parcours se clôt). WooCommerce (lot 2) : sa
+    // boutique (débranchée, rebranchée ailleurs) et sa ligne. 🔴 Chaque source a SA branche : la règle de Shopify tient
+    // toute origine qu'elle ne connaît pas pour voulue, donc un parcours WooCommerce y survivrait à sa ligne éteinte.
     parcoursEncoreVoulu: (tenant, run) =>
       run.evenement === null ? Promise.resolve(true)
         : run.evenement.origine.startsWith(prefixeHubspot()) ? parcoursHubspotEncoreVoulu(lignesHubspotPourParcours, tenant, run.evenement.origine)
-          : parcoursShopifyEncoreVoulu(shopifyPourParcours, tenant, run.evenement.origine),
+          : run.evenement.origine.startsWith('woocommerce:') ? parcoursWooEncoreVoulu(wooPourParcours, tenant, run.evenement.origine)
+            : parcoursShopifyEncoreVoulu(shopifyPourParcours, tenant, run.evenement.origine),
     // Modèle, message rapide, question et formulaire : `src/workflow/envois-bloc.ts`, étalés tels quels. Leur
     // contrat est tenu par le type de retour de `creerEnvoisDeBloc` ; une clé réécrite APRÈS cet étalement le
     // remplacerait sans erreur de compilation, seuls les tests du vrai câblage le voient.

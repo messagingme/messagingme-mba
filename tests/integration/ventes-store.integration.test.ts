@@ -165,6 +165,26 @@ describe.skipIf(!url)('le store des ventes', () => {
     await pool.query('delete from shopify_lignes where tenant_id = $1', [T]);
   });
 
+  it('🔴 WooCommerce (lot 2) : la suite du scénario d’une ligne est une touche de son automation, et sa ligne de Campagnes n’est pas un levier', async () => {
+    await vider();
+    const wf = (await pool.query<{ id: string }>(
+      `insert into workflows (tenant_id, name, rayon) values ($1, 'itest woo', 'woocommerce') returning id`, [T],
+    )).rows[0]!.id;
+    await pool.query(`insert into woocommerce_lignes (tenant_id, evenement, workflow_id, actif) values ($1, 'commande_expediee', $2, true)`, [T, wf]);
+    await pool.query(
+      `insert into conversation_messages (conversation_id, direction, type, body, origin, statut, created_at, meta_message_id)
+       values ($1, 'out', 'text', 'x', 'scenario', 'delivered', $2, 'wamid.woo')`, [fil, ilYA(2)],
+    );
+    await pool.query(
+      `insert into workflow_node_events (tenant_id, workflow_id, node_id, wa_id, kind, meta_message_id, at) values ($1, $2, 'b2', '33600000001', 'sent', 'wamid.woo', $3)`,
+      [T, wf, ilYA(2)],
+    );
+    // Le premier message de la ligne, une ligne de Campagnes : technique, comme « Shopify · », jamais une touche.
+    await campagne('WooCommerce · commande payée · #57', { envoye: ilYA(3) });
+    expect((await store.touches(T, contact, depuis, maintenant, false)).map((t) => [t.source, t.campaignId])).toEqual([['commande_expediee', null]]);
+    await pool.query('delete from woocommerce_lignes where tenant_id = $1', [T]);
+  });
+
   it('🔴 la mesure d’un AUTRE espace ne classe jamais un message (isolation de la ligne d’un message)', async () => {
     await vider();
     const B = (await pool.query<{ id: string }>(`insert into tenants (name) values ('itest-ventes-b') returning id`)).rows[0]!.id;

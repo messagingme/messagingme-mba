@@ -17,7 +17,7 @@ import type { TypeDeLancementEvenement } from '../workflow/lancements';
  * Les types d'événement que le pont porte : ceux de la table des lancements (`TypeDeLancementEvenement`), tenus égaux par
  * `tests/campaign-engine.test.ts`. Un type ordinaire n'y entre jamais : il ne naît pas sur un bloc déjà envoyé.
  */
-const TYPES_DU_PONT = ['evenement_shopify', 'evenement_hubspot'] as const satisfies readonly TypeDeLancementEvenement[];
+const TYPES_DU_PONT = ['evenement_shopify', 'evenement_hubspot', 'evenement_woocommerce'] as const satisfies readonly TypeDeLancementEvenement[];
 
 export interface ParcoursEvenementDeCampagne {
   workflowId: string;

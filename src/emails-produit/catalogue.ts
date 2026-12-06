@@ -102,6 +102,8 @@ const DATE_LIBERATION: Variable = { description: 'Le jour où le numéro sera li
 const LIEN_OFFRE: Variable = { description: 'La page Offre de la console', forme: 'lien', exemple: 'https://console.messagingme.app/offre' };
 const LIMITE: Variable = { description: 'La limite de l’offre de l’espace', forme: 'texte', exemple: '1000' };
 const BOUTIQUE_SHOPIFY: Variable = { description: 'Le domaine de la boutique Shopify branchée', forme: 'texte', exemple: 'ma-boutique.myshopify.com' };
+const LIEN_INTEGRATIONS: Variable = { description: 'La page Intégrations de la console', forme: 'lien', exemple: 'https://console.messagingme.app/integrations' };
+const BOUTIQUE_WOO: Variable = { description: 'L’adresse de la boutique WooCommerce branchée', forme: 'texte', exemple: 'https://ma-boutique.fr' };
 const NOM_SCENARIO: Variable = { description: 'Le nom du scénario dans le constructeur', forme: 'texte', exemple: 'Relance panier' };
 const LIEN_SCENARIO: Variable = { description: 'Le scénario ouvert dans le constructeur de la console', forme: 'lien', exemple: 'https://console.messagingme.app/workflows?open=00000000-0000-0000-0000-000000000000' };
 const RAISON_MISE_EN_LIGNE: Variable = { description: 'Ce qui a empêché la mise en ligne : la raison du refus de Meta, ou la règle du constructeur', forme: 'texte', exemple: 'Meta a refusé le template « relance_panier_mi3k2x1a » (raison : INVALID_FORMAT)' };
@@ -1296,6 +1298,53 @@ export const CATALOGUE = [
           + 'store no longer go out to new customers. Customers already in your contacts still receive them.\n\nUpgrade your '
           + 'plan so every customer gets their confirmation again.',
         bouton: { libelle: 'See plans', lien: '{{lien_offre}}' },
+      },
+    },
+  },
+  {
+    cle: 'woocommerce_limite_contacts',
+    categorie: 'service',
+    aide: LIGNES_AIDE.offre,
+    nom: 'WooCommerce : messages non partis, limite de contacts',
+    quand: 'Un message de commande WooCommerce ne part pas parce que la limite de contacts de l’offre est atteinte. Une fois par mois civil.',
+    variables: { boutique: BOUTIQUE_WOO, lien_offre: LIEN_OFFRE },
+    textes: {
+      fr: {
+        sujet: 'Des clients de votre boutique WooCommerce ne reçoivent plus leurs messages',
+        corps: 'Bonjour,\n\nL’espace {{espace}} a atteint la limite de contacts de son offre : les messages de commande de la '
+          + 'boutique {{boutique}} ne partent plus vers les nouveaux clients. Les clients déjà dans vos contacts les reçoivent '
+          + 'toujours.\n\nPassez à l’offre supérieure pour que chaque client reçoive à nouveau sa confirmation.',
+        bouton: { libelle: 'Voir les offres', lien: '{{lien_offre}}' },
+      },
+      en: {
+        sujet: 'Customers of your WooCommerce store no longer receive their messages',
+        corps: 'Hello,\n\nThe {{espace}} workspace has reached its plan’s contact limit: order messages from the {{boutique}} '
+          + 'store no longer go out to new customers. Customers already in your contacts still receive them.\n\nUpgrade your '
+          + 'plan so every customer gets their confirmation again.',
+        bouton: { libelle: 'See plans', lien: '{{lien_offre}}' },
+      },
+    },
+  },
+  {
+    cle: 'woocommerce_cles_refusees',
+    categorie: 'service',
+    nom: 'WooCommerce : la boutique refuse nos clés',
+    quand: 'La relecture de sûreté reçoit un refus de la boutique WooCommerce (clés supprimées ou révoquées) : la boutique est débranchée, ses messages de commande ne partent plus. Une fois par débranchement.',
+    variables: { boutique: BOUTIQUE_WOO, lien_integrations: LIEN_INTEGRATIONS },
+    textes: {
+      fr: {
+        sujet: 'Votre boutique WooCommerce est débranchée',
+        corps: 'Bonjour,\n\nLa boutique {{boutique}} refuse désormais les clés de l’espace {{espace}} : elles ont été supprimées ou '
+          + 'révoquées dans WooCommerce. La boutique est débranchée, et ses messages de commande ne partent plus.\n\n'
+          + 'Pour les reprendre, rebranchez la boutique depuis Tools > Intégrations > WooCommerce.',
+        bouton: { libelle: 'Rebrancher la boutique', lien: '{{lien_integrations}}' },
+      },
+      en: {
+        sujet: 'Your WooCommerce store is disconnected',
+        corps: 'Hello,\n\nThe {{boutique}} store now refuses the keys of the {{espace}} workspace: they were deleted or revoked '
+          + 'in WooCommerce. The store is disconnected, and its order messages no longer go out.\n\nTo resume them, connect '
+          + 'the store again from Tools > Integrations > WooCommerce.',
+        bouton: { libelle: 'Connect the store again', lien: '{{lien_integrations}}' },
       },
     },
   },

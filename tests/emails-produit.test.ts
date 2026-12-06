@@ -49,6 +49,9 @@ describe('le catalogue', () => {
     // La variante du Pro quand l'espace a l'option (V11 du Crédit WhatsApp) : comme lui, aucune page publique ne montre la
     // carte de la formule chez nous.
     'paiement_refuse_pro_option',
+    // La boutique WooCommerce débranchée par la relecture (lot 2) : le geste est dans la console (rebrancher), et la fiche
+    // d'aide WooCommerce arrive avec l'annonce (2b).
+    'woocommerce_cles_refusees',
   ];
 
   it('🔴 chaque modèle mène à la page publique qui l’aide, ou figure parmi ceux qu’aucune page n’aide', () => {

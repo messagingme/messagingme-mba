@@ -1,6 +1,9 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
+import { journaliser } from '../lib/journal';
 import { estPingWoo, verifierSignatureWoo } from '../woocommerce/signature';
-import type { EtatBoutiqueWoo } from '../woocommerce/store.pg';
+import { lireCommandeWoo, type CommandeWoo } from '../woocommerce/commande';
+import type { ServiceWoo } from '../woocommerce/traitement';
+import type { BoutiqueDeReception } from '../woocommerce/store.pg';
 
 /**
  * LES WEBHOOKS DES BOUTIQUES WOOCOMMERCE (plan 2026-12-05, lot 1, tâche 5), classe `signature-service` du registre.
@@ -11,13 +14,20 @@ import type { EtatBoutiqueWoo } from '../woocommerce/store.pg';
  *   - 🔴 le PING de création (un formulaire `webhook_id=<n>`, sans signature) : sans 2xx, WooCommerce refuse de créer le
  *     webhook (cas 1 de « À surveiller ») ; un analyseur de formulaire est posé pour cette seule route ;
  *   - une boutique coupée : ses webhooks restés chez elle ne doivent pas se faire désactiver en boucle.
- * Au lot 1, un événement signé est accusé et ignoré : le lot 2 le traite.
+ *
+ * Lot 2 : un `order.created` ou `order.updated` signé est TRAITÉ DANS LA REQUÊTE (`traiterCommandeWoo`), comme chez
+ * Shopify : l'envoi public n'existe que dans le processus de l'API. 🔴 LA RÉPONSE EST TOUJOURS 200 une fois la signature
+ * vérifiée : WooCommerce ne réessaie jamais une livraison refusée, il la compte, et désactive le webhook après cinq refus
+ * de suite. Un 503 ne ferait donc rien rejouer et finirait par couper la boutique ; ce qui n'a pas pu être servi (une
+ * panne, une réservation tenue ailleurs) est repris par la relecture de sûreté, toutes les 15 minutes.
  */
 
 type AvecCorpsBrut = FastifyRequest & { rawBody?: Buffer };
 
 export interface WooWebhooksRouteDeps {
-  boutiques: { parReception(reception: string): Promise<{ tenantId: string; etat: EtatBoutiqueWoo; secret: string } | null> };
+  boutiques: { parReception(reception: string): Promise<BoutiqueDeReception | null> };
+  /** Le traitement d'une commande (`traiterCommandeWoo` lié à ses magasins par le câblage). */
+  traiter(b: BoutiqueDeReception, commande: CommandeWoo): Promise<ServiceWoo[]>;
   /** Durée de vie d'une entrée du cache des secrets. */
   cacheMs?: number;
   maintenant?: () => number;
@@ -31,7 +41,7 @@ const RECEPTION = /^[a-f0-9]{32}$/;
 export function registerWooWebhooks(app: FastifyInstance, deps: WooWebhooksRouteDeps): void {
   const maintenant = deps.maintenant ?? Date.now;
   const duree = deps.cacheMs ?? CACHE_MS;
-  type Connue = { tenantId: string; etat: EtatBoutiqueWoo; secret: string } | null;
+  type Connue = BoutiqueDeReception | null;
   const cache = new Map<string, { b: Connue; expire: number }>();
   const enCache = async (reception: string): Promise<Connue> => {
     const t = maintenant();
@@ -69,6 +79,22 @@ export function registerWooWebhooks(app: FastifyInstance, deps: WooWebhooksRoute
         cache.delete(reception);
         return reply.code(401).send(refus);
       }
+      const sujet = req.headers['x-wc-webhook-topic'];
+      if (b.etat !== 'connectee' || (sujet !== 'order.created' && sujet !== 'order.updated')) return reply.code(200).send({ recu: true });
+      let corps: unknown = null;
+      try {
+        corps = JSON.parse(brut.toString('utf8'));
+      } catch {
+        corps = null;
+      }
+      const commande = lireCommandeWoo(corps);
+      if (commande === null) {
+        // Un corps signé illisible : une trace, jamais un refus (cinq refus de suite désactiveraient le webhook).
+        journaliser('warn', 'woocommerce_commande_illisible', { tenantId: b.tenantId, sujet });
+        return reply.code(200).send({ recu: true });
+      }
+      const issues = await deps.traiter(b, commande);
+      if (issues.some((i) => i.issue === 'a_reessayer')) journaliser('info', 'woocommerce_commande_a_reprendre', { tenantId: b.tenantId, sujet });
       return reply.code(200).send({ recu: true });
     });
   });

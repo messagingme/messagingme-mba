@@ -36,8 +36,10 @@ describe('le périmètre des leviers, une seule définition', () => {
     expect(LEVIERS_ENVOIS).toContain(sourceDeLaLigne('lg'));
     // Les deux relances du panier (la normale, celle avec agent IA, 2026-11-20) : une seule automation, la relance.
     expect(sourceDeLaLigne('lg')).toBe("case lg.evenement when 'checkout_abandoned' then 'relance_panier' when 'checkout_abandoned_agent' then 'relance_panier' "
-      + "when 'order_paid' then 'commande_payee' "
-      + "when 'order_fulfilled' then 'commande_expediee' end");
+      + "when 'order_paid' then 'commande_payee' when 'commande_payee' then 'commande_payee' "
+      + "when 'order_fulfilled' then 'commande_expediee' when 'commande_expediee' then 'commande_expediee' end");
+    // Les lignes WooCommerce (lot 2) : la même jointure les lit, sinon la suite de leur scénario compterait comme un levier.
+    expect(ligneDuMessage('m', '$1', 'lg')).toContain('union all select tenant_id, workflow_id, evenement from woocommerce_lignes');
   });
 
   it('les valeurs liées sont celles des lignes techniques, la relance incluse et les trois préfixes exclus', () => {
@@ -47,8 +49,10 @@ describe('le périmètre des leviers, une seule définition', () => {
       api: PREFIXE_ENVOI_API,
       hubspot: PREFIXE_LIGNE_HUBSPOT,
     });
+    // 🔴 Les lignes WooCommerce (lot 2) sont techniques aussi : leur préfixe, en littéral, sinon une confirmation de commande
+    // compterait comme une campagne dans l'attribution ET dans le coût du ROI.
     expect(condTouches).toBe(
-      '(k.name = $6 or not (starts_with(k.name, $7) or starts_with(k.name, $8) or starts_with(k.name, $10)))',
+      "(k.name = $6 or not (starts_with(k.name, $7) or starts_with(k.name, $8) or starts_with(k.name, $10) or starts_with(k.name, 'WooCommerce · ')))",
     );
   });
 

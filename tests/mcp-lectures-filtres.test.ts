@@ -344,7 +344,7 @@ describe('get_messages et sa traduction par la vraie chaîne : un débit par app
   });
 });
 
-describe('list_scenarios : les trois rayons, par la fonction de la route (B10, livraison 8b)', () => {
+describe('list_scenarios : tous les rayons, par la fonction de la route (B10, livraison 8b)', () => {
   /** Le dépôt, comme le vrai : une classe dont la méthode lit `this`, pour qu'une méthode détachée lève ici. */
   class FauxScenarios {
     readonly appels: Array<[string, Rayon]> = [];
@@ -352,6 +352,7 @@ describe('list_scenarios : les trois rayons, par la fonction de la route (B10, l
       general: [{ id: 'g1', name: 'Accueil', nodeCount: 3 }],
       shopify: [{ id: 's1', name: 'Commande payée', nodeCount: 2 }],
       hubspot: [{ id: 'h1', name: 'Transaction', nodeCount: 0 }],
+      woocommerce: [{ id: 'w1', name: 'Commande expédiée', nodeCount: 1 }],
     };
     async listResume(tenant: string, rayon: Rayon) {
       this.appels.push([tenant, rayon]);
@@ -359,14 +360,15 @@ describe('list_scenarios : les trois rayons, par la fonction de la route (B10, l
     }
   }
 
-  it('🔴 rayons « tous » : les trois rayons, rayon par rayon, chaque scénario avec le sien, dans l’espace du jeton', async () => {
+  it('🔴 rayons « tous » : chaque rayon, rayon par rayon, chaque scénario avec le sien, dans l’espace du jeton', async () => {
     const scenarios = new FauxScenarios();
     const r = await appeler({ scenarios } as unknown as DepsMcp, 'list_scenarios', { rayons: 'tous' });
-    expect(scenarios.appels).toEqual([[T, 'general'], [T, 'shopify'], [T, 'hubspot']]);
+    expect(scenarios.appels).toEqual([[T, 'general'], [T, 'shopify'], [T, 'hubspot'], [T, 'woocommerce']]);
     expect(r.scenarios).toEqual([
       { id: 'g1', nom: 'Accueil', publie: true, rayon: 'general' },
       { id: 's1', nom: 'Commande payée', publie: true, rayon: 'shopify' },
       { id: 'h1', nom: 'Transaction', publie: false, rayon: 'hubspot' },
+      { id: 'w1', nom: 'Commande expédiée', publie: true, rayon: 'woocommerce' },
     ]);
   });
 

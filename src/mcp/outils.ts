@@ -1430,8 +1430,8 @@ export const OUTILS: OutilMcp[] = [
     description:
       'The workspace scenarios, most recent first: id, name (nom), and publie (true = it has a published version, so '
       + 'it can start). A widget with devenir "scenario" can only designate a published scenario: create_widget and '
-      + 'update_widget refuse the others. These are the scenarios of the Builder; rayons "tous" lists those of the three '
-      + 'rayons, each with its rayon (general for the Builder, the two others for the scenarios an automation of a '
+      + 'update_widget refuse the others. These are the scenarios of the Builder; rayons "tous" lists those of every '
+      + 'rayon, each with its rayon (general for the Builder, the others for the scenarios an automation of a '
       + 'connected tool starts), as the list of the Inbox launch shows them. The scenario tools take only those of the '
       + 'Builder: the others are built and started from their automation, in the console.',
     annotations: lecture('List scenarios'),
@@ -1439,7 +1439,7 @@ export const OUTILS: OutilMcp[] = [
       type: 'object',
       properties: {
         limit: { type: 'integer', minimum: 1, maximum: 200, description: 'Number of scenarios (1 to 200, default 100).' },
-        rayons: { type: 'string', enum: ['tous'], description: 'tous: the scenarios of the three rayons, rayon by rayon, each with its rayon.' },
+        rayons: { type: 'string', enum: ['tous'], description: 'tous: the scenarios of every rayon, rayon by rayon, each with its rayon.' },
       },
     },
     /** Borné comme `list_members`, et pour la même raison : `tronque` dit qu'il en reste. */

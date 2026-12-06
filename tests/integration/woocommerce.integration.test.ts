@@ -91,7 +91,7 @@ describe.skipIf(!url)('le magasin WooCommerce, en base', () => {
     expect(autre.secretWebhooks).not.toBe(avant.secretWebhooks);
     expect(autre.webhooks).toEqual([]);
     expect(await store.parReception(avant.reception)).toBeNull();
-    expect(await store.parReception(autre.reception)).toEqual({ tenantId: T, etat: 'connectee', secret: autre.secretWebhooks });
+    expect(await store.parReception(autre.reception)).toMatchObject({ tenantId: T, adresse: `${adresse}/autre`, etat: 'connectee', secret: autre.secretWebhooks });
   });
 
   it('🔴 l’e-mail de sécurité se réserve une fois par branchement ; un rebranchement de la MÊME boutique branchée ne le réarme pas', async () => {
@@ -143,4 +143,53 @@ describe.skipIf(!url)('le magasin WooCommerce, en base', () => {
     expect(await store.attestation(T)).toMatchObject({ coche: false, texte: 'J’atteste', adresse });
     expect(await store.attestation(AUTRE)).toBeNull();
   });
+  // ── Lot 2 : les lignes, les événements, la relecture (migration 0348). ──
+
+  it('🔴 lot 2 : une ligne naît éteinte, garde son scénario, s’allume et s’éteint une fois', async () => {
+    const wf = async (): Promise<string> => (await pool.query<{ id: string }>(
+      `insert into workflows (tenant_id, name, graph, rayon) values ($1, 'Commande payée', '{"nodes":[],"edges":[]}'::jsonb, 'woocommerce') returning id`, [T],
+    )).rows[0]!.id;
+    const W1 = await wf();
+    const W2 = await wf();
+    expect(await store.poserLigne(T, { evenement: 'commande_payee', workflowId: W1, par: null })).toMatchObject({ workflowId: W1, actif: false });
+    expect(await store.poserLigne(T, { evenement: 'commande_payee', workflowId: W2, par: null })).toMatchObject({ workflowId: W1 });
+    expect(await store.allumerLigne(T, 'commande_payee', null)).toBe(true);
+    expect(await store.allumerLigne(T, 'commande_payee', null)).toBe(false);
+    expect(await store.allumerLigne(T, 'commande_expediee', null)).toBe(false);
+    expect(await store.ligne(AUTRE, 'commande_payee')).toBeNull();
+    expect((await store.lignes(T)).map((l) => [l.evenement, l.actif])).toEqual([['commande_payee', true]]);
+    expect(await store.eteindreLigne(T, 'commande_payee', null)).toBe(true);
+    expect(await store.eteindreLigne(T, 'commande_payee', null)).toBe(false);
+  });
+
+  it('🔴 lot 2 : un événement se réserve UNE fois, même sous deux réceptions simultanées ; libéré, il se reprend', async () => {
+    const cle = `woocommerce:${adresse}:commande_payee:${randomUUID()}`;
+    const [a, b] = await Promise.all([store.reserverEvenement(T, cle, 'commande_payee'), store.reserverEvenement(T, cle, 'commande_payee')]);
+    expect([a, b].sort()).toEqual(['en_cours', 'nouveau']);
+    expect(await store.reserverEvenement(AUTRE, cle, 'commande_payee')).toBe('nouveau');
+    await store.libererEvenement(T, cle);
+    expect(await store.reserverEvenement(T, cle, 'commande_payee')).toBe('nouveau');
+    await store.noterIssue(T, cle, 'envoye');
+    expect(await store.reserverEvenement(T, cle, 'commande_payee')).toBe('servi');
+    await store.libererEvenement(T, cle);
+    expect(await store.reserverEvenement(T, cle, 'commande_payee')).toBe('servi');
+    expect((await store.compteurs(T, 1)).envoye).toBeGreaterThanOrEqual(1);
+  });
+
+  it('🔴 lot 2 : la relecture voit les boutiques branchées de tous les espaces, et sa marque n’avance que vers l’avant', async () => {
+    const ici = `${adresse}/relecture`;
+    expect(await store.connecter(T, { adresse: ici, cles: CLES, nom: null, devise: 'EUR', email: null, origine: 'console', par: null })).toBe('connectee');
+    const vue = (await store.boutiquesBranchees()).find((b) => b.tenantId === T)!;
+    expect(vue).toMatchObject({ adresse: ici, cles: CLES, etat: 'connectee', relueJusqua: null });
+    await store.noterRelecture(T, new Date('2026-12-06T12:00:00Z'));
+    await store.noterRelecture(T, new Date('2026-12-06T11:00:00Z'));
+    expect((await store.boutiquesBranchees()).find((b) => b.tenantId === T)?.relueJusqua).toBe(Date.parse('2026-12-06T12:00:00Z'));
+    const recue = await store.parReception(vue.reception);
+    expect(recue).toMatchObject({ tenantId: T, adresse: ici, etat: 'connectee' });
+    expect(typeof recue?.commandesDepuis).toBe('number');
+    await store.couper(T, 'débranchée');
+    expect((await store.boutiquesBranchees()).some((b) => b.tenantId === T)).toBe(false);
+    await pool.query('delete from woocommerce_boutiques where tenant_id = $1', [T]);
+  });
+
 });

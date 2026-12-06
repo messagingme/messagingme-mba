@@ -25,7 +25,11 @@ export type CorpsDeModele =
  * l'assistant retiré au lot 5b, `e4be79bfe^:src/shopify/preparation.ts`.)
  */
 export function versCorps(evenement: EvenementShopify, texte: string): CorpsDeModele {
-  const permises = DONNEES_PAR_EVENEMENT[evenement];
+  return versCorpsPermis(DONNEES_PAR_EVENEMENT[evenement], texte);
+}
+
+/** La même lecture sur une liste de données permises : les automations WooCommerce (lot 2) passent la leur. */
+export function versCorpsPermis(permises: readonly DonneeShopify[], texte: string): CorpsDeModele {
   const variables: DonneeShopify[] = [];
   let inconnu: string | null = null;
   const corps = texte.trim().replace(REPERE, (tout, cle: string) => {

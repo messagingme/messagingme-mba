@@ -95,6 +95,8 @@ const SCENARIOS: Record<string, Pick<WorkflowRow, 'graph' | 'draftGraph' | 'rayo
   'evt-hubspot': { graph: premierBloc(true), draftGraph: null, rayon: 'hubspot' },
   'evt-shopify-sans-retenue': { graph: premierBloc(false), draftGraph: null, rayon: 'shopify' },
   'evt-hubspot-sans-retenue': { graph: premierBloc(false), draftGraph: null, rayon: 'hubspot' },
+  'evt-woocommerce': { graph: premierBloc(true), draftGraph: null, rayon: 'woocommerce' },
+  'evt-woocommerce-sans-retenue': { graph: premierBloc(false), draftGraph: null, rayon: 'woocommerce' },
   // 🔴 Relecture de la 7g-8 : l'appel `h` est publié à l'identique, l'e-mail `m` a changé de destinataire, l'appel `h2` est neuf.
   'wf-tiers': { graph: TIERS_PUBLIE, draftGraph: TIERS_BROUILLON, rayon: 'general' },
 };
@@ -145,6 +147,8 @@ const ATTENDU: Record<TypeDeLancement, { reprise: Reprise; publie: boolean; grap
   // opérateur (décision 2), ses étiquettes publient (un envoi à UN client, même quand l'étape change en masse), le publié,
   // la fenêtre gardée.
   evenement_hubspot: { reprise: 'reprend_sauf_operateur', publie: true, graphe: 'publie', fenetre: 'gardee' },
+  // Intégration WooCommerce, lot 2 : la commande payée ou expédiée. La ligne de Shopify, mot pour mot.
+  evenement_woocommerce: { reprise: 'reprend_sauf_operateur', publie: true, graphe: 'publie', fenetre: 'gardee' },
 };
 
 /** Les deux types du saut : l'exécuteur les lance lui-même (`sauter`), sans demande à l'entrée de lancement. */
@@ -199,10 +203,13 @@ function demandeDe(type: Exclude<TypeDeLancement, TypeDuSaut>, v: Variante): Dem
       return { ...base, type, waId: WA, fenetreOuverte: true, messageDeclencheur: null };
     case 'evenement_shopify':
     case 'evenement_hubspot':
+    case 'evenement_woocommerce':
       return {
         ...base, type, waId: WA, contactId: 'c-campagne', noeudId: 'tpl', modele: { nom: 'publie', langue: 'fr' },
         evenement: {
-          origine: type === 'evenement_shopify' ? 'shopify:boutique:checkouts/create:1' : 'hubspot:4242:etape:ligne-1:deal-7:etape-9:2026-11-19',
+          origine: type === 'evenement_shopify' ? 'shopify:boutique:checkouts/create:1'
+            : type === 'evenement_woocommerce' ? 'woocommerce:https://boutique.exemple.fr:commande_payee:57'
+              : 'hubspot:4242:etape:ligne-1:deal-7:etape-9:2026-11-19',
           variables: {},
         },
       };
@@ -498,6 +505,7 @@ describe('la garde de fenêtre de 24 h', () => {
     // Nés sur un bloc déjà envoyé (départ deja_envoye) : leur garde de fenêtre se joue dans tests/workflow-parcours-evenement.test.ts.
     evenement_shopify: [],
     evenement_hubspot: [],
+    evenement_woocommerce: [],
   };
   /** La règle du plan, écrite à part de `fenetreLevee` : la comparer à elle-même ne prouverait rien. */
   const levee = (regle: Fenetre, v: Variante): boolean =>
@@ -572,7 +580,8 @@ describe('ce que l’entrée lit, et ce qu’elle transmet', () => {
         // L'Inbox aussi : un opérateur relance UN contact par un scénario Shopify ou HubSpot (Julien, 2026-11-26). Et la
         // campagne, le même jour : sans commande derrière elle (les variables du parcours y sont refusées à la création).
         const attendus = type === 'lien_de_test' || type === 'inbox' || type === 'campagne_scenario' ? [...RAYONS].sort()
-          : type === 'evenement_shopify' ? ['shopify'] : type === 'evenement_hubspot' || type === 'workflow_hubspot' ? ['hubspot'] : ['general'];
+          : type === 'evenement_shopify' ? ['shopify'] : type === 'evenement_hubspot' || type === 'workflow_hubspot' ? ['hubspot']
+            : type === 'evenement_woocommerce' ? ['woocommerce'] : ['general'];
         expect([...r].sort(), type).toEqual(attendus);
       }
     }
@@ -810,7 +819,7 @@ const GELE_EN_BASE: Record<Exclude<TypeDeLancement, TypeDuSaut>, boolean> = {
   inbox: true, agent_meta_scenario: true, agent_ia_scenario: true, agent_meta_bloc: true,
   automatisme_ordinaire: false, automatisme_chaine: false, automatisme_publicite_ou_widget: false,
   lien_de_test: true, campagne_scenario: true, campagne_bloc: true, workflow_hubspot: true,
-  repondeur: false, repondeur_scenario: true, evenement_shopify: true, evenement_hubspot: true,
+  repondeur: false, repondeur_scenario: true, evenement_shopify: true, evenement_hubspot: true, evenement_woocommerce: true,
 };
 
 describe('le gel au retour en Base (lot 6, B2a)', () => {
@@ -860,7 +869,7 @@ const MARKETING_ATTENDU: Record<TypeDeLancement, PolitiqueDeLancement['marketing
   automatisme_ordinaire: 'accord_fiche', automatisme_chaine: 'accord_fiche', automatisme_publicite_ou_widget: 'accord_fiche',
   lien_de_test: 'libre', campagne_scenario: 'accord_fiche_sauf_ouverture', campagne_bloc: 'libre', workflow_hubspot: 'libre',
   repondeur: 'libre', repondeur_scenario: 'libre', aller_a: 'libre', aller_a_masse: 'libre', evenement_shopify: 'accord_fiche',
-  evenement_hubspot: 'accord_fiche',
+  evenement_hubspot: 'accord_fiche', evenement_woocommerce: 'accord_fiche',
 };
 
 /** La catégorie que Meta rend pour le modèle du scénario : c'est elle que la garde lit, sur le cache de l'envoi. */
@@ -959,7 +968,7 @@ describe('la garde marketing, type par type (décision A)', () => {
 const DEVANT_UN_EVENEMENT_ATTENDU: Record<TypeDeLancement, PolitiqueDeLancement['devantUnEvenement']> = {
   inbox: 'remplace', lien_de_test: 'remplace', campagne_scenario: 'remplace', campagne_bloc: 'remplace', workflow_hubspot: 'remplace',
   automatisme_chaine: 'remplace', automatisme_publicite_ou_widget: 'remplace',
-  automatisme_ordinaire: 'cede', evenement_shopify: 'cede', evenement_hubspot: 'cede',
+  automatisme_ordinaire: 'cede', evenement_shopify: 'cede', evenement_hubspot: 'cede', evenement_woocommerce: 'cede',
   repondeur: 'coexiste', repondeur_scenario: 'coexiste', agent_meta_scenario: 'coexiste', agent_meta_bloc: 'coexiste',
   agent_ia_scenario: 'coexiste', aller_a: 'coexiste', aller_a_masse: 'coexiste',
 };
@@ -977,7 +986,9 @@ describe('devant un parcours d’événement : la colonne, type par type (décis
  * à UN client : il publie ses étiquettes et naît unitaire, même quand une étape change sur beaucoup de deals d'un coup.
  */
 describe('les types d’événement, nés sur le premier bloc déjà envoyé (lots 4 à 6)', () => {
-  const RAYON_DU_TYPE: Record<TypeDeLancementEvenement, 'shopify' | 'hubspot'> = { evenement_shopify: 'shopify', evenement_hubspot: 'hubspot' };
+  const RAYON_DU_TYPE: Record<TypeDeLancementEvenement, 'shopify' | 'hubspot' | 'woocommerce'> = {
+    evenement_shopify: 'shopify', evenement_hubspot: 'hubspot', evenement_woocommerce: 'woocommerce',
+  };
 
   it('chaque type d’événement a son rayon ici (un type ajouté sans ligne ferait tomber ce cas)', () => {
     expect([...TYPES_D_EVENEMENT].sort()).toEqual(Object.keys(RAYON_DU_TYPE).sort());

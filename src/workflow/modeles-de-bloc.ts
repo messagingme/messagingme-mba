@@ -323,9 +323,10 @@ export async function tenterMiseEnLigne(deps: DepsMiseEnLigne, tenantId: string,
   } catch (err) {
     journaliser('warn', 'scenario_programme_journal_echoue', { tenantId, workflowId: p.id, err: messageDe(err) });
   }
-  // 🔴 Le message standard d'une boutique (`proposerMessageStandard`, 2026-11-20) est programmé SANS auteur : sa ligne est
-  // éteinte, « vos contacts la reçoivent désormais » serait faux, et l'écran Automation > Shopify dit qu'il est prêt.
-  const messageStandard = p.par === null && p.rayon === 'shopify';
+  // 🔴 Le message standard d'une boutique (`proposerMessageStandard`, 2026-11-20 ; WooCommerce au lot 2) est programmé SANS
+  // auteur : sa ligne est éteinte, « vos contacts la reçoivent désormais » serait faux, et l'écran de l'automation dit qu'il
+  // est prêt.
+  const messageStandard = p.par === null && (p.rayon === 'shopify' || p.rayon === 'woocommerce');
   if (!messageStandard) {
     await deps.emails.emettre({
       cle: 'scenario_programme_en_ligne', tenantId, a: 'admins', occasion: `${p.id}:${p.le}`,

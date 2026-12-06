@@ -147,5 +147,6 @@ describe('les départs d’un scénario, depuis son rayon et ses lanceurs', () =
   it('un scénario Shopify ou HubSpot : fermé à l’entrée, lancé par un événement', () => {
     expect(departsDuScenario('shopify', [])).toEqual([{ noeudId: null, fenetre: 'fermee', raison: 'un événement Shopify' }]);
     expect(departsDuScenario('hubspot', [])).toEqual([{ noeudId: null, fenetre: 'fermee', raison: 'un événement HubSpot' }]);
+    expect(departsDuScenario('woocommerce', [])).toEqual([{ noeudId: null, fenetre: 'fermee', raison: 'une commande WooCommerce' }]);
   });
 });

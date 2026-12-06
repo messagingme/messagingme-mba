@@ -120,7 +120,11 @@ import type { ShopifyWebhooksRouteDeps } from './http/shopify-webhooks';
 import { PgShopifyStore } from './shopify/store.pg';
 import { PgWooStore } from './woocommerce/store.pg';
 import type { DepsGestionWoo } from './woocommerce/gestion';
-import { sonderBoutique, supprimerWebhook as supprimerWebhookWoo } from './woocommerce/api';
+import {
+  commandesModifiees, creerWebhook as creerWebhookWoo, listerNosWebhooks, reactiverWebhook as reactiverWebhookWoo, sonderBoutique,
+  supprimerWebhook as supprimerWebhookWoo,
+} from './woocommerce/api';
+import { relireBoutiques, type DepsRelectureWoo } from './woocommerce/relecture';
 import { FILE_WOO_BRANCHEMENT } from './woocommerce/finalisation';
 import type { WooRouteDeps } from './http/woocommerce';
 import type { WooPubliquesRouteDeps } from './http/woocommerce-publiques';
@@ -148,6 +152,8 @@ import { FILE_ETIQUETTES, cablerEtiquettes } from './shopify/etiquettes';
 import { PgEtiquettesStore } from './shopify/etiquettes.pg';
 import { FILE_OUBLI_MODELE } from './shopify/preparation';
 import { CHAMP_LIEN_SUIVI, traiterWebhookShopify, type DepsTraitementShopify } from './shopify/traitement';
+import { traiterCommandeWoo, type DepsTraitementWoo } from './woocommerce/traitement';
+import type { DepsLignesWoo } from './woocommerce/lignes-gestion';
 import { relancerPaniers, type DepsRelance } from './shopify/relance';
 import { effacerContacts } from './crm/effacement';
 import { signalDeLAccuse, signalDuClic } from './signaux/emetteur';
@@ -2130,6 +2136,21 @@ async function main(): Promise<void> {
     // Les étiquettes en direct (segments Shopify enrichis, lot 6d) : le magasin de la synchronisation des étiquettes.
     etiquettes: new PgEtiquettesStore(pool),
   };
+  /**
+   * Les commandes WooCommerce (intégration WooCommerce, lot 2) : le MÊME envoi, les mêmes lectures du premier bloc et les
+   * mêmes ventes que Shopify ; leurs commandes dans les tables communes, par le magasin Shopify ENTIER.
+   */
+  const traitementWoo: DepsTraitementWoo = {
+    store: wooStore, commandes: shopifyStore, ventes: ventesStore, offres, emails: emetteurEmails,
+    envoyer: traitementShopify.envoyer, filiere: traitementShopify.filiere, lectures: traitementShopify.lectures,
+    ficheParTelephone: (tenant, e164) => traitementShopify.ficheParTelephone(tenant, e164), pageOffre: traitementShopify.pageOffre,
+  };
+  /** Les lignes WooCommerce : les magasins et l'exécuteur ENTIERS ; les templates, la même liste que le catalogue. */
+  const lignesWoo: DepsLignesWoo = {
+    store: wooStore, workflows: workflowStore, parcours: workflowRuntime.executor, modeles: listerModeles, menage: menageDesModeles,
+    creerModele: (tenant, e) => creerModeleDuBloc({ gestion: depsModeles, scenarios: workflowStore, lignes: modelesDeBlocStore, maintenant: () => new Date() }, tenant, e),
+    filiere: (tenant) => comptesApplication.filiereDe(tenant),
+  };
   /** La relance des paniers abandonnés (lot 2), par le MÊME envoi que les messages de commande. */
   const relancePaniers: DepsRelance = {
     store: shopifyStore, envoyer: traitementShopify.envoyer, emails: emetteurEmails, pageOffre: traitementShopify.pageOffre,
@@ -2163,6 +2184,25 @@ async function main(): Promise<void> {
     toleranceMinutes: config.AUTOMATION_DATE_TOLERANCE_MINUTES,
   };
   let rendezVousHubspotEnCours = false;
+  /**
+   * La relecture de sûreté des boutiques WooCommerce (lot 2, tâche 6) : dans l'API, là où vit l'envoi public, toutes les
+   * 15 minutes, une copie à la fois (verrou consultatif) ; les appels à la boutique par `fetchPublic`.
+   */
+  const relectureWoo: DepsRelectureWoo = {
+    store: wooStore,
+    commandesModifiees: (adresse, cles, depuis, page) => commandesModifiees(adresse, cles, depuis, page),
+    webhooks: {
+      listerNosWebhooks: (adresse, cles, url) => listerNosWebhooks(adresse, cles, url),
+      creerWebhook: (adresse, cles, w) => creerWebhookWoo(adresse, cles, w),
+      reactiverWebhook: (adresse, cles, id) => reactiverWebhookWoo(adresse, cles, id),
+    },
+    traiter: (b, c, maintenant) => traiterCommandeWoo(traitementWoo, b, c, maintenant),
+    emails: emetteurEmails,
+    baseApi: config.PUBLIC_API_URL,
+    pageIntegrations: `${config.APP_URL.trim().replace(/\/+$/, '')}/integrations`,
+  };
+  let relectureWooEnCours = false;
+  let toursRelectureWoo = 0;
 
   /**
    * Le statut d'un template relu chez Meta, hors de tout cache : le filet des templates de bloc (lot 3) le lit. Un template
@@ -4066,13 +4106,16 @@ async function main(): Promise<void> {
       traiter: (b, sujet, corps) => traiterWebhookShopify(traitementShopify, b, sujet, corps),
     } satisfies ShopifyWebhooksRouteDeps,
     // Tools > Intégrations > WooCommerce (lot 1) : l'état, la demande de branchement, le débranchement, l'attestation.
-    woocommerce: { gestion: gestionWoo, audit: auditSink } satisfies WooRouteDeps,
+    woocommerce: { gestion: gestionWoo, lignes: lignesWoo, audit: auditSink } satisfies WooRouteDeps,
     // Le retour de WooCommerce : le jeton à usage unique fait garder les clés, la finalisation part en file (worker).
     woocommercePubliques: {
       retour: { store: wooStore, enfiler: async (job) => { await queue.enqueue(FILE_WOO_BRANCHEMENT, job, { groupId: job.tenantId }); } },
     } satisfies WooPubliquesRouteDeps,
     // Les webhooks des boutiques WooCommerce : le chemin opaque donne la boutique, son secret vérifie la signature.
-    woocommerceWebhooks: { boutiques: wooStore } satisfies WooWebhooksRouteDeps,
+    woocommerceWebhooks: {
+      boutiques: wooStore,
+      traiter: (b, commande) => traiterCommandeWoo(traitementWoo, b, commande, Date.now()),
+    } satisfies WooWebhooksRouteDeps,
     rcsChannel: {
       audit: auditSink,
       agents: workflowRuntime.rcsStack.agents,
@@ -4923,6 +4966,23 @@ async function main(): Promise<void> {
           console.error('hubspot-rdv: passage en échec:', messageDe(err));
         })
         .finally(() => { rendezVousHubspotEnCours = false; }));
+    }
+    // La relecture des boutiques WooCommerce : un tour sur quinze (quinze minutes), une copie à la fois (son verrou), et
+    // jamais deux passages qui se chevauchent dans une copie (cette garde).
+    toursRelectureWoo = (toursRelectureWoo + 1) % 15;
+    if (toursRelectureWoo === 0 && !relectureWooEnCours) {
+      relectureWooEnCours = true;
+      void travauxEnVol.suivre(wooStore.avecVerrouRelecture(() => relireBoutiques(relectureWoo, Date.now()))
+        .then((bilan) => {
+          if (bilan !== null && (bilan.commandes > 0 || bilan.coupees > 0 || bilan.pannes > 0)) {
+            journaliser('info', 'woocommerce_relecture', { ...bilan });
+          }
+        })
+        .catch((err: unknown) => {
+          // eslint-disable-next-line no-console
+          console.error('woocommerce-relecture: passage en échec:', messageDe(err));
+        })
+        .finally(() => { relectureWooEnCours = false; }));
     }
     // Un tour sur dix (dix minutes) : le filet ci-dessous.
     toursFiletAttentes = (toursFiletAttentes + 1) % 10;

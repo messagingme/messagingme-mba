@@ -3,15 +3,18 @@ import { randomBytes } from 'node:crypto';
 import { decryptSecret, encryptSecret } from '../crypto/secretbox';
 import { enTransaction } from '../db/transaction';
 import type { ClesWoo } from './api';
+import { BAIL_EVENEMENT_S, type Reservation } from '../shopify/store.pg';
+import type { AutomationWoo } from '../../web/lib/partage/woocommerce-messages';
 
 /**
  * LE MAGASIN DE L'INTÉGRATION WOOCOMMERCE (plan 2026-12-05, lot 1, tâche 3), seul à écrire les tables `woocommerce_*`
  * (migration 0347).
  *
- * 🔴 `tenant_id = $1` SUR CHAQUE REQUÊTE, sauf QUATRE exceptions nommées ici : deux lectures qui DONNENT l'espace,
- * `parReception` (le chemin d'un webhook) et `recevoirAutorisation` (le jeton que WooCommerce renvoie avec les clés) ; et
+ * 🔴 `tenant_id = $1` SUR CHAQUE REQUÊTE, sauf CINQ exceptions nommées ici : deux lectures qui DONNENT l'espace,
+ * `parReception` (le chemin d'un webhook) et `recevoirAutorisation` (le jeton que WooCommerce renvoie avec les clés) ;
  * deux regards sur l'adresse dans les AUTRES espaces, `tenueAilleurs` (un refus avant d'envoyer le marchand chez WordPress)
- * et la reprise d'une adresse coupée ailleurs dans `connecter`.
+ * et la reprise d'une adresse coupée ailleurs dans `connecter` ; et `boutiquesBranchees`, la liste de la relecture de
+ * sûreté (lot 2), qui passe sur chaque boutique branchée.
  *
  * 🔴 LES CLÉS ET LE SECRET NE SORTENT JAMAIS VERS UN ÉCRAN : `lire` ne les sélectionne pas ; `acces`,
  * `autorisationRecue` et `parReception` les rendent déchiffrés, pour appeler la boutique ou vérifier une signature, et à
@@ -66,6 +69,32 @@ export interface AutorisationRecue {
   finie: boolean;
 }
 
+/** La ligne d'une automation (lot 2, migration 0348) : son scénario du rayon `woocommerce` et son interrupteur. */
+export interface LigneWoo {
+  evenement: AutomationWoo;
+  workflowId: string;
+  actif: boolean;
+  modifieLe: string;
+}
+
+/** La boutique d'un webhook reçu : de quoi vérifier sa signature et juger ce qu'elle envoie. */
+export interface BoutiqueDeReception {
+  tenantId: string;
+  adresse: string;
+  etat: EtatBoutiqueWoo;
+  secret: string;
+  /** Une commande payée avant ce moment (le branchement) ne déclenche rien : elle relève du rattrapage. */
+  commandesDepuis: number;
+}
+
+/** Une boutique branchée, pour la relecture de sûreté : ses clés, ses webhooks et la marque de la dernière relecture. */
+export interface BoutiqueARelire extends AccesWoo {
+  tenantId: string;
+  commandesDepuis: number;
+  /** Les commandes modifiées après cet instant restent à relire ; nulle avant la première relecture. */
+  relueJusqua: number | null;
+}
+
 export type IssueReception = { issue: 'recue'; tenantId: string } | { issue: 'inconnue' | 'expiree' | 'deja' };
 export type IssueConnexionWoo = 'connectee' | 'boutique_ailleurs' | 'autre_plateforme';
 
@@ -82,6 +111,11 @@ interface LigneBoutique {
   motif_coupure: string | null; coupee_le: Date | null; branchee_le: Date; origine: OrigineWoo; webhooks: string[];
   avis_envoye_le: Date | null; commandes_depuis: Date;
 }
+
+interface LigneWooLue { evenement: AutomationWoo; workflow_id: string; actif: boolean; modifie_le: Date }
+const versLigneWoo = (r: LigneWooLue): LigneWoo => ({
+  evenement: r.evenement, workflowId: r.workflow_id, actif: r.actif, modifieLe: r.modifie_le.toISOString(),
+});
 
 /** `bigint[]` arrive en chaînes : les identifiants de WooCommerce tiennent dans un nombre. */
 const nombres = (ids: readonly (string | number)[]): number[] => ids.map(Number);
@@ -152,12 +186,176 @@ export class PgWooStore {
   }
 
   /** EXCEPTION TRANSVERSE 1 : la boutique d'un chemin de réception, qui DONNE l'espace d'un webhook, et son secret. */
-  async parReception(reception: string): Promise<{ tenantId: string; etat: EtatBoutiqueWoo; secret: string } | null> {
-    const r = (await this.pool.query<{ tenant_id: string; etat: EtatBoutiqueWoo; secret_webhooks_chiffre: string }>(
-      `select tenant_id, etat, secret_webhooks_chiffre from woocommerce_boutiques where reception = $1`,
+  async parReception(reception: string): Promise<BoutiqueDeReception | null> {
+    const r = (await this.pool.query<{ tenant_id: string; adresse: string; etat: EtatBoutiqueWoo; secret_webhooks_chiffre: string; commandes_depuis: Date }>(
+      `select tenant_id, adresse, etat, secret_webhooks_chiffre, commandes_depuis from woocommerce_boutiques where reception = $1`,
       [reception],
     )).rows[0];
-    return r ? { tenantId: r.tenant_id, etat: r.etat, secret: decryptSecret(r.secret_webhooks_chiffre, this.cle) } : null;
+    return r ? {
+      tenantId: r.tenant_id, adresse: r.adresse, etat: r.etat, secret: decryptSecret(r.secret_webhooks_chiffre, this.cle),
+      commandesDepuis: r.commandes_depuis.getTime(),
+    } : null;
+  }
+
+  /**
+   * EXCEPTION TRANSVERSE 5 : les boutiques BRANCHÉES de tous les espaces, pour la relecture de sûreté (lot 2, tâche 6).
+   * Leurs clés déchiffrées servent à appeler chaque boutique, et ne sortent vers personne. Une boutique aux clés illisibles
+   * est rendue sans clés : la relecture la passe.
+   */
+  async boutiquesBranchees(): Promise<BoutiqueARelire[]> {
+    const r = await this.pool.query<{
+      tenant_id: string; adresse: string; cles_chiffrees: string | null; secret_webhooks_chiffre: string; reception: string;
+      webhooks: string[]; etat: EtatBoutiqueWoo; commandes_depuis: Date; relue_jusqua: Date | null;
+    }>(
+      `select tenant_id, adresse, cles_chiffrees, secret_webhooks_chiffre, reception, webhooks, etat, commandes_depuis, relue_jusqua
+         from woocommerce_boutiques where etat = 'connectee' order by tenant_id`,
+    );
+    return r.rows.map((b) => {
+      let cles: ClesWoo | null = null;
+      let secretWebhooks = '';
+      try {
+        cles = this.dechiffrerCles(b.cles_chiffrees);
+        secretWebhooks = decryptSecret(b.secret_webhooks_chiffre, this.cle);
+      } catch {
+        cles = null;
+      }
+      return {
+        tenantId: b.tenant_id, adresse: b.adresse, cles, secretWebhooks, reception: b.reception, webhooks: nombres(b.webhooks),
+        etat: b.etat, commandesDepuis: b.commandes_depuis.getTime(), relueJusqua: b.relue_jusqua?.getTime() ?? null,
+      };
+    });
+  }
+
+  /**
+   * La relecture de sûreté, UNE copie de l'API à la fois : un verrou consultatif de session, pris sans attendre (une copie
+   * qui le trouve pris passe son tour). Deux copies recréeraient chacune un webhook absent, et la boutique livrerait deux
+   * fois. Le travail passe par le pool : une seule connexion est tenue par copie (le modèle de la surveillance Calendly).
+   */
+  async avecVerrouRelecture<T>(travail: () => Promise<T>): Promise<T | null> {
+    const client = await this.pool.connect();
+    try {
+      const pris = await client.query<{ ok: boolean }>("select pg_try_advisory_lock(hashtext('woocommerce-relecture')) as ok");
+      if (!pris.rows[0]?.ok) return null;
+      try {
+        return await travail();
+      } finally {
+        await client.query("select pg_advisory_unlock(hashtext('woocommerce-relecture'))");
+      }
+    } finally {
+      client.release();
+    }
+  }
+
+  /** La marque de la relecture avance, jamais ne recule (deux passes qui se croisent gardent la plus avancée). */
+  async noterRelecture(tenantId: string, jusqua: Date): Promise<void> {
+    await this.pool.query(
+      `update woocommerce_boutiques set relue_jusqua = greatest(coalesce(relue_jusqua, $2), $2) where tenant_id = $1`,
+      [tenantId, jusqua],
+    );
+  }
+
+  async noterDernierEvenement(tenantId: string): Promise<void> {
+    await this.pool.query(`update woocommerce_boutiques set dernier_evenement_le = now() where tenant_id = $1`, [tenantId]);
+  }
+
+  /** Ce que lit la règle « encore voulu » d'un parcours WooCommerce : la boutique de l'espace et la ligne de l'automation. */
+  async etatPourParcours(tenantId: string, automation: AutomationWoo): Promise<{ adresse: string | null; branchee: boolean; ligneActive: boolean }> {
+    const r = (await this.pool.query<{ adresse: string; etat: EtatBoutiqueWoo; actif: boolean | null }>(
+      `select b.adresse, b.etat, l.actif from woocommerce_boutiques b
+         left join woocommerce_lignes l on l.tenant_id = b.tenant_id and l.evenement = $2
+        where b.tenant_id = $1`,
+      [tenantId, automation],
+    )).rows[0];
+    return { adresse: r?.adresse ?? null, branchee: r?.etat === 'connectee', ligneActive: r?.actif === true };
+  }
+
+  /** Les lignes de l'espace, une par automation au plus. */
+  async lignes(tenantId: string): Promise<LigneWoo[]> {
+    const r = await this.pool.query<LigneWooLue>(
+      `select evenement, workflow_id, actif, modifie_le from woocommerce_lignes where tenant_id = $1 order by evenement`, [tenantId],
+    );
+    return r.rows.map(versLigneWoo);
+  }
+
+  async ligne(tenantId: string, evenement: AutomationWoo): Promise<LigneWoo | null> {
+    const r = (await this.pool.query<LigneWooLue>(
+      `select evenement, workflow_id, actif, modifie_le from woocommerce_lignes where tenant_id = $1 and evenement = $2`, [tenantId, evenement],
+    )).rows[0];
+    return r ? versLigneWoo(r) : null;
+  }
+
+  /** Pose la ligne, ÉTEINTE. Une ligne déjà là est rendue telle quelle : son scénario n'est jamais remplacé. */
+  async poserLigne(tenantId: string, l: { evenement: AutomationWoo; workflowId: string; par: string | null }): Promise<LigneWoo> {
+    await this.pool.query(
+      `insert into woocommerce_lignes (tenant_id, evenement, workflow_id, actif, modifie_par, modifie_le)
+       values ($1, $2, $3, false, $4, now()) on conflict (tenant_id, evenement) do nothing`,
+      [tenantId, l.evenement, l.workflowId, l.par],
+    );
+    const ligne = await this.ligne(tenantId, l.evenement);
+    if (ligne === null) throw new Error(`ligne WooCommerce ${l.evenement} introuvable après sa pose`);
+    return ligne;
+  }
+
+  /** Allume la ligne ; `false` si elle l'était déjà ou n'existe pas. */
+  async allumerLigne(tenantId: string, evenement: AutomationWoo, par: string | null): Promise<boolean> {
+    const r = await this.pool.query(
+      `update woocommerce_lignes set actif = true, modifie_par = $3, modifie_le = now() where tenant_id = $1 and evenement = $2 and not actif`,
+      [tenantId, evenement, par],
+    );
+    return (r.rowCount ?? 0) > 0;
+  }
+
+  /** Éteint la ligne ; `false` si elle l'était déjà ou n'existe pas. L'arrêt de ses parcours revient à l'appelant. */
+  async eteindreLigne(tenantId: string, evenement: AutomationWoo, par: string | null): Promise<boolean> {
+    const r = await this.pool.query(
+      `update woocommerce_lignes set actif = false, modifie_par = $3, modifie_le = now() where tenant_id = $1 and evenement = $2 and actif`,
+      [tenantId, evenement, par],
+    );
+    return (r.rowCount ?? 0) > 0;
+  }
+
+  /**
+   * Réserve un événement par sa clé métier. `nouveau` : à traiter ; `servi` : déjà traité ; `en_cours` : un autre
+   * traitement le tient. Une réservation sans issue depuis plus de `BAIL_EVENEMENT_S` se reprend (traitement mort en
+   * route ; l'envoi qu'il a pu lancer est protégé par sa clé d'idempotence).
+   */
+  async reserverEvenement(tenantId: string, cle: string, evenement: AutomationWoo): Promise<Reservation> {
+    const pose = await this.pool.query(
+      `insert into woocommerce_evenements (tenant_id, cle, evenement) values ($1, $2, $3) on conflict (tenant_id, cle) do nothing`,
+      [tenantId, cle, evenement],
+    );
+    if ((pose.rowCount ?? 0) > 0) return 'nouveau';
+    const repris = await this.pool.query(
+      `update woocommerce_evenements set maj_le = now()
+        where tenant_id = $1 and cle = $2 and issue is null and maj_le < now() - make_interval(secs => $3)`,
+      [tenantId, cle, BAIL_EVENEMENT_S],
+    );
+    if ((repris.rowCount ?? 0) > 0) return 'nouveau';
+    const r = (await this.pool.query<{ issue: string | null }>(
+      `select issue from woocommerce_evenements where tenant_id = $1 and cle = $2`, [tenantId, cle],
+    )).rows[0];
+    return r?.issue === null ? 'en_cours' : 'servi';
+  }
+
+  async noterIssue(tenantId: string, cle: string, issue: string): Promise<void> {
+    await this.pool.query(
+      `update woocommerce_evenements set issue = $3, maj_le = now() where tenant_id = $1 and cle = $2`, [tenantId, cle, issue.slice(0, 60)],
+    );
+  }
+
+  /** Une réservation abandonnée sans effet (panne avant l'envoi) : la clé repart à zéro. */
+  async libererEvenement(tenantId: string, cle: string): Promise<void> {
+    await this.pool.query(`delete from woocommerce_evenements where tenant_id = $1 and cle = $2 and issue is null`, [tenantId, cle]);
+  }
+
+  /** Les issues des `jours` derniers jours, par issue : les chiffres de l'écran et de Claude. */
+  async compteurs(tenantId: string, jours: number): Promise<Record<string, number>> {
+    const r = await this.pool.query<{ issue: string; n: string }>(
+      `select issue, count(*)::text as n from woocommerce_evenements
+        where tenant_id = $1 and issue is not null and recu_le > now() - make_interval(days => $2) group by issue`,
+      [tenantId, jours],
+    );
+    return Object.fromEntries(r.rows.map((l) => [l.issue, Number(l.n)]));
   }
 
   async ouvrirAutorisation(tenantId: string, a: { empreinte: string; adresse: string; origine: OrigineWoo; par: string | null; expireLe: Date }): Promise<void> {

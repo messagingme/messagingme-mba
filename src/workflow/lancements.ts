@@ -94,6 +94,11 @@ export const TYPES_DE_LANCEMENT = [
    * avant le lot 6b : le pont ne le pose pas encore.
    */
   'evenement_hubspot',
+  /**
+   * Le parcours d'une commande WooCommerce payée ou expédiée (intégration WooCommerce, lot 2) : il naît comme celui d'un
+   * événement Shopify, par le même pont, sur le premier bloc d'un scénario du rayon `woocommerce`.
+   */
+  'evenement_woocommerce',
 ] as const;
 export type TypeDeLancement = (typeof TYPES_DE_LANCEMENT)[number];
 
@@ -349,6 +354,8 @@ export const POLITIQUE_DE_LANCEMENT = {
    * d'événement (décision 3).
    */
   evenement_hubspot: { reprise: 'sauf_operateur', publieLesEtiquettes: true, graphe: 'publie', fenetre: 'gardee', sessionRemplacee: 'interrompue', horsOffre: 'gele', marketing: 'accord_fiche', rayons: ['hubspot'], devantUnEvenement: 'cede' },
+  /** Le parcours d'une commande WooCommerce (lot 2) : la ligne de Shopify, mot pour mot, sur le rayon `woocommerce`. */
+  evenement_woocommerce: { reprise: 'sauf_operateur', publieLesEtiquettes: true, graphe: 'publie', fenetre: 'gardee', sessionRemplacee: 'interrompue', horsOffre: 'gele', marketing: 'accord_fiche', rayons: ['woocommerce'], devantUnEvenement: 'cede' },
 } as const satisfies Record<TypeDeLancement, PolitiqueDeLancement>;
 
 /**
@@ -562,6 +569,7 @@ function departDe(demande: Exclude<DemandeDeLancement, DemandeEnvoiDeBloc | Dema
       return { depuis: 'bloc', noeudId: demande.noeudId };
     case 'evenement_shopify':
     case 'evenement_hubspot':
+    case 'evenement_woocommerce':
       return { depuis: 'deja_envoye', noeudId: demande.noeudId, modele: demande.modele, evenement: demande.evenement };
   }
 }
@@ -627,7 +635,7 @@ export function creerLancements(deps: DepsLancements): Lancements {
     // La campagne connaît la fiche ; ailleurs, le contact existe déjà (l'entrant l'a créé juste avant, ou
     // l'opérateur le regarde) et on relie le parcours à elle.
     const contactId = demande.type === 'campagne_scenario' || demande.type === 'workflow_hubspot' || demande.type === 'campagne_bloc'
-      || demande.type === 'evenement_shopify' || demande.type === 'evenement_hubspot'
+      || demande.type === 'evenement_shopify' || demande.type === 'evenement_hubspot' || demande.type === 'evenement_woocommerce'
       ? demande.contactId
       : await deps.contacts.findIdByWaId(demande.tenantId, demande.waId);
     return deps.executor.demarrer(demande.type, demande.tenantId, demande.workflowId, graphe,

@@ -162,6 +162,28 @@ publication et son assistant (7.4), qui emportent le bloc « Envoyer au MBA » e
 - Tests vérifiés dans les deux sens : 27/27 mutations vues rouges, fichiers restaurés à l'empreinte près.
 - Reste : le déploiement, le plugin, l'essai réel 346 sur la SANDBOX, puis la livraison 7.4.
 
+## 2026-12-06 : WooCommerce, lot 2 (les messages de commande) : la migration 0348, puis le serveur (2a)
+
+Plan `docs/superpowers/plans/2026-12-06-woocommerce-lot-2-messages-de-commande.md` (et ses écarts, écrits à la
+livraison). Écrit dans la copie à part, sur `origin/main`.
+
+- **Le job `integration` de la CI racine est devenu rouge pour tout le monde ce jour-là** : le test du drapeau « hors
+  rétention » (`tests/integration/stats-cout.integration.test.ts`) jugeait une campagne datée du 2026-09-07, passée le
+  2026-12-06 au-delà des 90 jours de conservation. Réparé par `e57ddea2c` (la campagne témoin envoyée « maintenant »),
+  vérifié dans les deux sens sur le banc PGlite, annoncé aux trois sessions voisines ; la 0348 s'est déployée sur ce commit.
+
+### 0348_woocommerce_automations
+
+Les lignes des deux automations (`woocommerce_lignes`), la réservation des événements (`woocommerce_evenements`, la copie
+de `shopify_evenements`), deux colonnes de `woocommerce_boutiques` (`relue_jusqua`, `dernier_evenement_le`), et les trois
+CHECK `workflows_rayon_chk`, `automations_rayon_chk`, `contacts_nee_de_check` relâchés pour `woocommerce`, reposés
+`NOT VALID` (relâcher ne rend fausse aucune ligne ; valider parcourrait `contacts` sous verrou). Poussée seule
+(`810880166`), appliquée avant son code (`migration=avant`, run 47662783936 sur `e57ddea2c`, approuvé par Julien) : le
+code neuf écrit le rayon et l'origine `woocommerce`, que les anciens CHECK refuseraient. Relue en base point par point
+(`docs/prive/sondes/sonde-0348-woocommerce.cjs`) : les 14 colonnes, leurs types, nullabilités et défauts ; les deux clés
+primaires, les trois clés étrangères en cascade, les bornes par `char_length` ; les quatre index ; les trois CHECK
+relâchés exactement, `convalidated` faux ; aucune ligne.
+
 ## 2026-12-05 : WooCommerce, lot 1 (le branchement) : la migration 0347, puis le serveur
 
 Spec `docs/superpowers/specs/2026-12-04-integration-woocommerce-design.md` (décisions de Julien du 2026-12-04 : compléter

@@ -9,6 +9,7 @@ import type { TemplateSummary } from '../src/meta/templates';
 import type { JobOubli } from '../src/shopify/preparation';
 import type { IssueCreationDeBloc } from '../src/workflow/modeles-de-bloc';
 import type { Filiere } from '../src/application/comptes';
+import type { Rayon } from '../src/workflow/rayon';
 
 /**
  * LES FAUX DES LIGNES SHOPIFY (menu « Scénario », lot 5, tâche 8), partagés par les tests de la gestion des lignes, de la
@@ -76,7 +77,7 @@ export class FauxScenarios {
   /** Les versions programmées (lot 3) : une publication à la main les annule, comme le vrai magasin. */
   programmees = new Map<string, Programmation>();
   constructor(private readonly espace = 't1') {}
-  async insert(tenantId: string, name: string, graph: WorkflowGraph, rayon: 'general' | 'shopify' | 'hubspot'): Promise<{ id: string }> {
+  async insert(tenantId: string, name: string, graph: WorkflowGraph, rayon: Rayon): Promise<{ id: string }> {
     const id = `wf-${this.parId.size + 1}`;
     this.parId.set(id, {
       id, tenantId, name, graph: { nodes: [], edges: [] }, draftGraph: graph, publishedAt: null,

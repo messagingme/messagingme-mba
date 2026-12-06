@@ -159,13 +159,15 @@ export interface Lanceur {
 }
 
 /**
- * Les départs d'un scénario (`GET /workflows/:id`) : un scénario Shopify ou HubSpot part FERMÉ, lancé par un événement ;
+ * Les départs d'un scénario (`GET /workflows/:id`) : un scénario Shopify, HubSpot ou WooCommerce part FERMÉ, lancé par un
+ * événement ;
  * un scénario du Builder part ouvert à l'entrée (mot-clé, Inbox, réponse d'un client), plus un départ FERMÉ par lanceur
  * qui ne naît pas d'un message du client (une campagne, une automation dont le déclencheur est fermé), à son bloc de départ.
  */
 export function departsDuScenario(rayon: string, lanceurs: readonly Lanceur[]): Depart[] {
   if (rayon === 'shopify') return [{ noeudId: null, fenetre: 'fermee', raison: 'un événement Shopify' }];
   if (rayon === 'hubspot') return [{ noeudId: null, fenetre: 'fermee', raison: 'un événement HubSpot' }];
+  if (rayon === 'woocommerce') return [{ noeudId: null, fenetre: 'fermee', raison: 'une commande WooCommerce' }];
   const departs: Depart[] = [{ noeudId: null, fenetre: 'ouverte', raison: '' }];
   for (const l of lanceurs) {
     if (l.type === 'campagne') departs.push({ noeudId: null, fenetre: 'fermee', raison: `la campagne « ${l.nom} »` });

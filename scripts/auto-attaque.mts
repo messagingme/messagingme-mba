@@ -432,7 +432,10 @@ const FAUSSES_AUTORITES: Readonly<Record<string, unknown>> = {
   // d'un chemin de réception : la route refuse avant de comparer, et `tests/http-woocommerce-publiques.test.ts` exerce la
   // comparaison (sonde 12).
   woocommerceWebhooks: {
-    boutiques: { parReception: async () => ({ tenantId: randomUUID(), etat: 'connectee', secret: SECRET_SERVICE }) },
+    boutiques: {
+      parReception: async () => ({ tenantId: randomUUID(), adresse: 'https://boutique.exemple.fr', etat: 'connectee', secret: SECRET_SERVICE, commandesDepuis: 0 }),
+    },
+    traiter: async () => { throw new Error('auto-attaque : le traitement n’est jamais atteint'); },
   } satisfies WooWebhooksRouteDeps,
   // Le webhook de Resend (lot 7) : un VRAI secret (au format Svix), et un journal qui ne note rien. Une signature
   // fausse ou absente doit tomber avant lui (sonde 12).

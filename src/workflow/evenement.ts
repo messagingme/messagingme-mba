@@ -78,7 +78,7 @@ export function variablesDuTexte(evenement: EvenementDuParcours | null): Record<
 }
 
 /** Une donnée d'événement lue par le TEXTE d'un bloc (`variablesDuTexte`) : `{{shopify.numero_commande}}`. */
-const CLE_DU_TEXTE = /\{\{\s*((?:shopify|hubspot)\.[A-Za-z0-9_]+)\s*\}\}/g;
+const CLE_DU_TEXTE = /\{\{\s*((?:shopify|hubspot|woocommerce)\.[A-Za-z0-9_]+)\s*\}\}/g;
 
 /**
  * Les données d'un événement que ce graphe lit, hors des variables du template d'ouverture (`ouverture`, l'identifiant de
