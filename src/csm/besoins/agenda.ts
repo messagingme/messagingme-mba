@@ -22,7 +22,7 @@ const MODELES_QUI_PARTENT = 'Des modèles qui partent : ni carte à régler chez
 export const AGENDA: Besoin = {
   id: 'agenda',
   titre: 'Faire prendre rendez-vous',
-  etat: 'premier_jet',
+  etat: 'relu',
   declencheurs: [
     'Je voudrais que mes clients prennent rendez-vous par WhatsApp.',
     'Et pour mon agenda ?',

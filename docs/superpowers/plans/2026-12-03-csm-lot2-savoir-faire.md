@@ -403,6 +403,29 @@ fiche publique.
 - Déploiement : aucune API ; `gh workflow run plugin.yml --ref main`, une fois vérifié que la tête de `main` ne porte
   aucun outil pas encore déployé (les livraisons 9d à 9g du lot 1 sont en cours).
 
+- **La relecture indépendante du code du lot (2026-12-06, sur `420062d35`) : aucun rouge, douze jaunes, tous réglés dans
+  cette livraison, avant la publication.** Le socle et ses gardes tiennent (deux vues rouges sous mutation), rien en
+  production ne lit `src/csm`, rien n'est dans `plugin/`. Les jaunes :
+  1. la compétence tient en un seul `SKILL.md` d'environ 50 000 jetons, alors que Claude Code n'en rattache que les
+     premiers milliers après une compaction : un `SKILL.md` court (la méthode, les modes, l'index des besoins) et des
+     fichiers d'appui dans son dossier, lus à la demande (un par besoin, la table des outils du client, le schéma de la
+     fiche) ; `consigneDuCsm()` reste d'un seul tenant pour les lots 3 et 4 ;
+  2. des invariants vivent dans des commentaires, hors du texte relu (le délai de la relance, `DELAI_JOURS`, que la
+     question du délai contredit ; le second scénario du rappel de l'agenda) : un champ `construction` du niveau, rendu ;
+  3. la description annonce tout le catalogue quand le corps le filtre par état : le même prédicat, et la garde de fin
+     (chaque besoin `relu`) avant que `generer.ts` écrive la compétence ;
+  4. la publication du plugin ne garde pas la compétence (`plugin.yml` ne lance que les tests du plugin, qui ignorent
+     les noms du CSM) : les tests du CSM dans le workflow, et une liste de noms connus partagée ;
+  5. les noms qu'une recette LIT (condition, fonction, champs vidés, variables) ne sont vérifiés par rien ;
+  6. les noms hors accents graves (dans les « lue par ») et les compétences nommées par la méthode échappent à la garde ;
+  7. « les deux cas types, à jouer par `simulate_scenario` » est faux pour 15 niveaux sur 26 : « par le test du niveau » ;
+  8. trois offres et un délai écrits à la main dans la table des outils : dérivés, ou retirés du texte ;
+  9. une fiche de besoin peut dépasser ce que `contact_support` accepte (environ 37 000 caractères contre 5 000) ;
+  10. la date lisible suppose l'heure d'été européenne : le dire ;
+  11. la méthode ne dit pas que `create_field` dérive la clé du libellé ;
+  12. de petits points (la lecture de `publique`, `verifie_par` en lecture seule, un outil en double dans l'agenda, le
+      commentaire d'en-tête du fichier généré).
+
 Ordre : 1, puis 2 ; 3 à 7 en parallèle dès la 1, leurs essais après la 2 ; 8 dès que Julien a validé son texte, en
 parallèle de tout ; 9 en
 dernier.

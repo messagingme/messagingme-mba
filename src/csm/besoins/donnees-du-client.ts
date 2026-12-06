@@ -166,7 +166,7 @@ const OUTIL_MAISON: Niveau = {
 export const DONNEES_DU_CLIENT: Besoin = {
   id: 'donnees_du_client',
   titre: 'Répondre avec les données du client',
-  etat: 'premier_jet',
+  etat: 'relu',
   declencheurs: [
     'Mes clients demandent où en est leur commande, et mon agent ne sait pas répondre.',
     'Je voudrais que mon agent sache à qui il parle.',

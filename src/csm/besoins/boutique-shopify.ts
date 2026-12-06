@@ -241,7 +241,7 @@ const SEGMENTS_SHOPIFY: Niveau = {
 export const BOUTIQUE_SHOPIFY: Besoin = {
   id: 'boutique_shopify',
   titre: 'Démarrer avec sa boutique Shopify',
-  etat: 'premier_jet',
+  etat: 'relu',
   declencheurs: [
     'Je vends sur Shopify : par quoi commencer avec WhatsApp ?',
     'Je voudrais brancher ma boutique Shopify à WhatsApp.',

@@ -222,7 +222,7 @@ const AGENT_LA_NUIT: Niveau = {
 export const REPONDEUR_HORS_HORAIRES: Besoin = {
   id: 'repondeur_hors_horaires',
   titre: 'Répondre hors horaires',
-  etat: 'premier_jet',
+  etat: 'relu',
   declencheurs: [
     'Répondre aux clients quand nous sommes fermés.',
     'Un message automatique le soir et le week-end.',

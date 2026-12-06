@@ -77,7 +77,7 @@ const DEVIS_ENVOYE_LE = {
 export const RELANCE_DEVIS_PANIER: Besoin = {
   id: 'relance_devis_panier',
   titre: 'Relancer un devis ou un panier',
-  etat: 'premier_jet',
+  etat: 'relu',
   declencheurs: [
     'Mes clients ne répondent pas à mes devis.',
     'Je n’ai pas le temps de relancer mes devis un par un.',

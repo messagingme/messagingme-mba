@@ -172,7 +172,7 @@ const PROSPECTS_RECUS: Niveau = {
 export const QUALIFICATION_LEADS: Besoin = {
   id: 'qualification_leads',
   titre: 'Qualifier des leads',
-  etat: 'premier_jet',
+  etat: 'relu',
   declencheurs: [
     'Je reçois beaucoup de demandes, je voudrais savoir lesquelles sont sérieuses.',
     'Poser quelques questions avant de passer la main à mon équipe.',

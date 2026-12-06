@@ -315,7 +315,7 @@ const APPLICATION: Niveau = {
 export const RAPPEL_RENDEZ_VOUS: Besoin = {
   id: 'rappel_rendez_vous',
   titre: 'Rappeler un rendez-vous pris ailleurs',
-  etat: 'premier_jet',
+  etat: 'relu',
   declencheurs: [
     'Mes clients oublient leurs rendez-vous.',
     'Envoyer un rappel la veille du rendez-vous.',
