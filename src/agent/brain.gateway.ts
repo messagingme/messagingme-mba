@@ -304,6 +304,8 @@ async function boucler(
   const exposes = outilsExposes(agent.outilsActifs, agent.sorties);
   const appels: TraceAppel[] = [];
   let appelsFaits = tour.appelsDejaFaits;
+  /** Le dernier texte écrit À CÔTÉ d'un appel d'outil pendant ce tour : le repli d'une réponse finale vide (plus bas). */
+  let texteAvecOutil = '';
 
   for (let allerRetour = 0; allerRetour < MAX_ALLERS_RETOURS; allerRetour += 1) {
     /**
@@ -338,7 +340,14 @@ async function boucler(
     usage.coutMicroEur += prixClientMicroEur(reponse.usage.coutDollars, deps.tauxEurParDollar ?? 1, commissionPct);
 
     if (reponse.appelsOutils.length === 0) {
-      const texte = reponse.texte ?? '';
+      /**
+       * 🔴 UNE RÉPONSE FINALE VIDE REPREND LE TEXTE ÉCRIT À CÔTÉ D'UN OUTIL (essai réel du 2026-12-06, Eduservices). Un
+       * modèle écrit sa réponse en même temps qu'il appelle un outil (noter le niveau d'études), puis, l'outil passé, ne
+       * rend plus rien : il a déjà répondu. Sans ce repli, ce texte, qui ne part jamais seul, se perdait et le contact
+       * restait sans réponse, la session en cours. Le texte final garde la priorité quand il en a un : celui d'à côté
+       * précède souvent le résultat de l'outil.
+       */
+      const texte = (reponse.texte ?? '').trim() === '' && texteAvecOutil !== '' ? texteAvecOutil : (reponse.texte ?? '');
       /**
        * Un texte qui porte nos délimiteurs n'est pas une réponse (le modèle a imité un bloc de résultat d'outil,
        * contenu inventé compris) : il est signalé comme une erreur de protocole, l'appelant décide. On ne le
@@ -351,6 +360,7 @@ async function boucler(
       return { texte, sortie: null, usage, appels };
     }
 
+    if ((reponse.texte ?? '').trim() !== '') texteAvecOutil = reponse.texte ?? '';
     // Le message `assistant` qui porte `tool_calls` est obligatoire, avec tous les appels de cette réponse tels
     // que le modèle les a produits : sinon le message `tool` est refusé en 400, terminal.
     messages.push({

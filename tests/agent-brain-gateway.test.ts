@@ -134,6 +134,23 @@ describe('penserTrace', () => {
     expect(avant.tool_calls).toEqual([{ id: 'c1', type: 'function', function: { name: 'mba_poser_tag', arguments: '{"tag":"vip"}' } }]);
   });
 
+  it('🔴 une réponse finale VIDE reprend le texte écrit à côté de l’outil (essai réel du 2026-12-06)', async () => {
+    // Le modèle répond ET note le niveau d'études dans la même réponse, puis ne rend plus rien après l'outil : sans
+    // repli, le contact ne recevait rien et la session restait ouverte.
+    const avecTexte: ReponseChat = { ...appelOutil('mba_poser_tag', '{"tag":"vip"}'), texte: 'Super, tu es en Terminale !' };
+    const { d } = deps([avecTexte, texte('')], undefined, SANS_ANNONCE);
+    const r = await penserTrace(entree(), TOUR, d);
+    expect(r.texte).toBe('Super, tu es en Terminale !');
+    expect(r.sortie).toBeNull();
+  });
+
+  it('le texte final, quand il existe, garde la priorité sur celui d’à côté de l’outil', async () => {
+    const avecTexte: ReponseChat = { ...appelOutil('mba_poser_tag', '{"tag":"vip"}'), texte: 'Je regarde.' };
+    const { d } = deps([avecTexte, texte('C’est noté.')], undefined, SANS_ANNONCE);
+    const r = await penserTrace(entree(), TOUR, d);
+    expect(r.texte).toBe('C’est noté.');
+  });
+
   it('🔴 une SORTIE d’outil arrête la boucle', async () => {
     const sortant: ResolveurOutil = async () => ({ contenu: { sortie: 'fini' }, sortie: 'fini' });
     const { cap, d } = deps([appelOutil('mba_poser_tag', '{"tag":"vip"}'), texte('jamais atteint')], sortant);

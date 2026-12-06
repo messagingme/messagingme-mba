@@ -5,6 +5,22 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-06 : un agent IA qui répond en appelant un outil ne restait plus muet
+
+Essai réel de Julien sur l'agent de Pigier Paris (Eduservices). À « Je suis en terminale, le commerce m'intéresse »,
+le modèle (Claude Haiku 4.5) a écrit sa réponse DANS la réponse qui appelait `noter_niveau`, puis n'a rien rendu après
+l'outil (second aller-retour en 0,6 s). Le cerveau n'envoie jamais un texte écrit à côté d'un appel : le contact n'a
+rien reçu, deux fois (17 h 01 et 17 h 07 UTC), la session restée en cours. Lu en base par une sonde en lecture seule :
+la session n'a aucun texte d'agent, et `agent_tool_calls` n'a que `noter_niveau` (ok). Le bac à sable, qui rappelle
+le modèle sur le même historique, ne le reproduisait pas : le modèle y réécrivait sa réponse.
+
+- Correctif (`src/agent/brain.gateway.ts`) : une réponse finale vide reprend le dernier texte écrit à côté d'un appel
+  pendant le tour ; un texte final non vide garde la priorité. Deux cas dans `tests/agent-brain-gateway.test.ts`, le
+  premier vérifié dans les deux sens (le repli retiré, il rend une réponse vide).
+- Le même essai a montré un défaut de montage, côté scénario et pas côté code : après la relance de 30 min, un SECOND
+  bloc agent prenait la parole sans message à traiter (il a écrit « ) »). Un bloc agent parle en entrant ; la relance
+  est désormais suivie d'un bloc Question (24 h) qui attend la réponse avant de rendre la main à l'agent.
+
 ## 2026-12-06 : Gmail dans Tools > SMTP email (« Connecter Gmail »), la migration d'abord
 
 Demande de Julien : brancher une boîte Gmail dans Tools > SMTP email. Il a choisi le bouton « Connecter Gmail » (OAuth)
