@@ -4360,6 +4360,10 @@ Les rendez-vous pris sur Calendly remontent sur la fiche du contact et déclench
   ses RDV (`src/calendly/fiche.ts`, l'ordre des livraisons ne compte pas), ses champs `calendly_*` écrits, et
   l'événement de son déclencheur enfilé DANS LA MÊME TRANSACTION (`dansLaTransaction`, l'option `db` de pg-boss) : il
   n'existe qu'avec l'état qui l'a fait naître. Une réservation sans fiche est comptée (`noterIgnore`, webhook seul).
+  🔴 Un invité annulé ou remplacé ne redevient JAMAIS actif (`actif = calendly_rdv.actif and excluded.actif`) : chez
+  Calendly une annulation est définitive (un report crée un autre invité), et Calendly réessaie une livraison ratée
+  pendant 24 h, donc un `invitee.created` relivré APRÈS l'annulation ressusciterait le RDV, avec « RDV pris » et son
+  rappel pour un RDV annulé.
 - **le marquage** (`src/calendly/marque.ts`) : une page Calendly reçoit `utm_content` = l'identifiant de la fiche, si
   l'espace a branché Calendly, sur trois chemins : le bouton d'un message rapide (`marquerLienDeBouton`), la redirection
   d'un lien suivi `/r/` (`marquerLienCalendly`), et l'envoi au format de Meta de `POST /v1/messages` et `send_message`

@@ -61,7 +61,8 @@ function monter(o: { consoleOuverte?: boolean; ficheSupprimee?: boolean; sansNum
           async rdv() { return rdvs.map(({ compteId: _c, ...r }) => ({ ...r })); },
           async ranger(r) {
             const i = rdvs.findIndex((x) => x.inviteUri === r.inviteUri);
-            if (i >= 0) rdvs[i] = { ...r, remplaceParUri: r.remplaceParUri ?? rdvs[i]!.remplaceParUri };
+            // La règle du vrai magasin : un invité annulé ou remplacé ne redevient jamais actif.
+            if (i >= 0) rdvs[i] = { ...r, actif: rdvs[i]!.actif && r.actif, remplaceParUri: r.remplaceParUri ?? rdvs[i]!.remplaceParUri };
             else rdvs.push({ ...r });
           },
           async marquerRemplace(ancien, nouveau) {
@@ -222,6 +223,26 @@ describe('traiterInvite', () => {
     expect(fiche().calendly_rdv_pris).toBe('Non');
     expect(fiche().calendly_date_rdv).toBeUndefined();
     expect(evenements.map((e) => e.declencheur)).toEqual(['calendly_rdv_pris', 'calendly_rdv_annule']);
+  });
+
+  it('🔴 la réservation relivrée APRÈS l’annulation du même invité (Calendly réessaie 24 h) : le RDV reste annulé, rien ne repart', async () => {
+    const { deps, evenements, fiche, rdvs } = monter();
+    await traiter(deps, 'cree', invite('A', '2026-12-10T09:00:00Z'));
+    await traiter(deps, 'annule', invite('A', '2026-12-10T09:00:00Z', { status: 'canceled' }));
+    await traiter(deps, 'cree', invite('A', '2026-12-10T09:00:00Z'));
+    expect(rdvs.map((r) => r.actif)).toEqual([false]);
+    expect(fiche().calendly_rdv_pris).toBe('Non');
+    expect(fiche().calendly_date_rdv).toBeUndefined();
+    expect(evenements.map((e) => e.declencheur)).toEqual(['calendly_rdv_pris', 'calendly_rdv_annule']);
+  });
+
+  it('🔴 l’annulation arrivée la première (la réservation ratée, puis réessayée) : jamais « RDV pris » pour un RDV annulé', async () => {
+    const { deps, evenements, fiche, rdvs } = monter();
+    await traiter(deps, 'annule', invite('A', '2026-12-10T09:00:00Z', { status: 'canceled' }));
+    await traiter(deps, 'cree', invite('A', '2026-12-10T09:00:00Z'));
+    expect(rdvs.map((r) => r.actif)).toEqual([false]);
+    expect(fiche().calendly_rdv_pris).toBe('Non');
+    expect(evenements).toHaveLength(0);
   });
 
   it('🔴 un report livré dans l’ordre de la doc (annulation, puis réservation) : jamais Non, un seul « déplacé »', async () => {

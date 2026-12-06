@@ -166,4 +166,25 @@ describe.skipIf(!url)('le magasin Calendly', () => {
     await new PgContactStore(pool).purgeMany(t1, [autre]);
     expect((await pool.query('select 1 from calendly_rdv where contact_id = $1', [autre])).rowCount).toBe(0);
   });
+
+  it('🔴 un invité annulé ne redevient jamais actif : une réservation relivrée après l’annulation (Calendly réessaie 24 h) le laisse annulé', async () => {
+    const c = await magasin.trouverOuCreerCompte({ portee: 'organization', cibleUri: cible('org-annule'), organisationUri: cible('org-annule'), nom: 'N' });
+    const autre = (await pool.query<{ id: string }>(
+      `insert into contacts (tenant_id, phone_e164) values ($1, '+33600000791') returning id`, [t1],
+    )).rows[0]!.id;
+    const ranger = (n: string, actif: boolean) => magasin.avecFiche(t1, autre, (f) => f.ranger({
+      inviteUri: inv(n), inviteId: n, compteId: c.id, debut: new Date('2026-12-11T09:00:00Z'), conseiller: null, typeRdv: null, actif, remplaceParUri: null,
+    }));
+    await ranger('ANNULE', true);
+    await ranger('ANNULE', false);
+    await ranger('ANNULE', true);
+    // L'annulation arrivée la première (la réservation ratée, puis réessayée) : pas davantage.
+    await ranger('ANNULE-AVANT', false);
+    await ranger('ANNULE-AVANT', true);
+    // Un invité actif relivré reste actif : la règle ne fige que l'annulation.
+    await ranger('ACTIF', true);
+    await ranger('ACTIF', true);
+    const rdv = await magasin.avecFiche(t1, autre, (f) => f.rdv());
+    expect(Object.fromEntries((rdv ?? []).map((r) => [r.inviteId, r.actif]))).toEqual({ ANNULE: false, 'ANNULE-AVANT': false, ACTIF: true });
+  });
 });

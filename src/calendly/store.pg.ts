@@ -355,11 +355,15 @@ function ficheSur(client: PoolClient, tenantId: string, contactId: string): Fich
       // Un invité reste attaché à sa fiche : un `invite_uri` déjà rangé ailleurs n'est pas déplacé (le `where` du conflit).
       // `recu_le` est son PREMIER rangement et ne bouge plus : la carte compte les RDV rangés sur sept jours, qu'une
       // relivraison ou un rattrapage ne doivent pas rajeunir.
+      // 🔴 Un invité annulé ou remplacé ne redevient JAMAIS actif : chez Calendly, une annulation est définitive (un report
+      // crée un autre invité). Calendly réessaie une livraison ratée pendant 24 h, donc un `invitee.created` peut arriver
+      // APRÈS l'annulation du même invité ; le laisser écrire `actif` ressusciterait le RDV, et « RDV pris » et son rappel
+      // partiraient pour un RDV annulé.
       await client.query(
         `insert into calendly_rdv (invite_uri, tenant_id, contact_id, compte_id, invite_id, debut, conseiller, type_rdv, actif, remplace_par_uri)
          values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
          on conflict (invite_uri) do update set debut = excluded.debut, conseiller = excluded.conseiller,
-           type_rdv = excluded.type_rdv, actif = excluded.actif,
+           type_rdv = excluded.type_rdv, actif = calendly_rdv.actif and excluded.actif,
            remplace_par_uri = coalesce(excluded.remplace_par_uri, calendly_rdv.remplace_par_uri)
          where calendly_rdv.tenant_id = excluded.tenant_id and calendly_rdv.contact_id = excluded.contact_id`,
         [r.inviteUri, tenantId, contactId, r.compteId, r.inviteId, r.debut, r.conseiller, r.typeRdv, r.actif, r.remplaceParUri],

@@ -5,6 +5,21 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-06 : Calendly, un RDV annulé ne ressuscite plus quand sa réservation est relivrée
+
+- Trouvé en préparant le pilote Calendly du CSM (cartographie du code contre le brief du 2026-12-05) : le rangement d'un
+  invité (`ranger`, `src/calendly/store.pg.ts`) écrivait `actif = excluded.actif` sans garde. Calendly réessaie une
+  livraison ratée pendant 24 h (un 500 de notre côté, un 503 de la plateforme, une réponse perdue) : un
+  `invitee.created` relivré APRÈS l'annulation du même invité remettait le RDV actif, la fiche repassait à « Oui » et
+  « RDV pris » partait, avec le rappel réarmé, pour un RDV annulé. Même chose si l'annulation arrivait la première.
+- Correctif : `actif = calendly_rdv.actif and excluded.actif` ; chez Calendly une annulation est définitive (un report
+  crée un autre invité), rien ne doit donc remettre un invité annulé ou remplacé à actif. Le faux du traitement suit la
+  même règle. Tests : `tests/integration/calendly.integration.test.ts` (la vraie requête, joué sur le banc PGlite) et
+  deux cas de `tests/calendly-traitement.test.ts` (relivraison après l'annulation, annulation arrivée la première : aucun
+  déclencheur, la fiche reste « Non »), chacun vu rouge garde retirée, avec son symptôme, puis vert.
+- Exposition en production non mesurée : la sonde en lecture seule (comptes et RDV Calendly branchés) a été refusée par
+  le garde-fou du mode auto. Aucune migration.
+
 ## 2026-12-06 : CSM virtuel, lot « parité du lot 1 » : P3 en production, le lot entier ; le lot 2 relu et réglé
 
 - P3 (`be78bbad0`) : `import_shopify_customers` prend `whatsapp_consent` (`declared` par défaut, sans question ; `none`, le
