@@ -17,8 +17,9 @@
   même règle. Tests : `tests/integration/calendly.integration.test.ts` (la vraie requête, joué sur le banc PGlite) et
   deux cas de `tests/calendly-traitement.test.ts` (relivraison après l'annulation, annulation arrivée la première : aucun
   déclencheur, la fiche reste « Non »), chacun vu rouge garde retirée, avec son symptôme, puis vert.
-- Exposition en production non mesurée : la sonde en lecture seule (comptes et RDV Calendly branchés) a été refusée par
-  le garde-fou du mode auto. Aucune migration.
+- En production le 2026-12-06 au soir : run 47700867363, épinglé sur `e183def71`, sans migration, approuvé par Julien ;
+  `/health` 200, workers relus en `e183def71`. Exposition antérieure non mesurée : la sonde en lecture seule (comptes et
+  RDV Calendly branchés) a été refusée par le garde-fou du mode auto.
 
 ## 2026-12-06 : CSM virtuel, lot « parité du lot 1 » : P3 en production, le lot entier ; le lot 2 relu et réglé
 
