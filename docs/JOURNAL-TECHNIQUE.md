@@ -5,6 +5,37 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-06 : CSM virtuel, lot 7 : la 7.5 en production, le plugin 0.3.111, et les essais réels 346 à 348 sur la SANDBOX
+
+La 7.5 est en production par le run 47555563614 (épinglé sur `330d02690`, sans migration ; les workers relus en
+`330d02690`), et le plugin 0.3.111 publié par le run 47658450339, ses fichiers identiques blob par blob à `plugin/` de
+`main`. L'agent de Meta se pilote désormais tout entier depuis Claude (livraisons 7.1 à 7.5). Les trois essais réels
+sont faits le jour même sur la SANDBOX, l'état de départ relevé, puis retrouvé point par point :
+
+- 346 (réglages, plafond, interrupteur, tableau) : une phrase interdite posée puis retirée (la fusion garde le passage
+  de main et l'audience) ; un plafond d'essai d'un milliard de jetons par jour, partagé par tout le portefeuille
+  « Messaging Me », posé, relu chez Meta, retiré ; l'interrupteur éteint puis rallumé. Rallumé pendant que l'équipe
+  répond, l'agent devient le répondeur (`setMbaEnabled`) ; « l'équipe » remise par `set_default_responder` n'a retiré
+  personne de sa liste, vide. La relance n'a pas été essayée : jamais réglée chez Meta (`follow_up` null), l'outil
+  n'écrit qu'un booléen et ne saurait la rendre à « jamais réglée ». Le tableau de Claude est égal à la carte du
+  Performance Lab (conversations, messages écrits, coût estimé, événements).
+- 347 (outils, passage de main) : un outil créé, corrigé et retiré sans jamais partir chez Meta ; les outils MCP
+  proposables lus ; le passage de main mis à « jamais » puis à « toujours ». Meta cache le bloc d'un passage éteint
+  (mesuré chez MUTAC le 2026-11-26) et la base ne garde un texte que pour un message `CUSTOM` : le texte inerte d'un
+  choix `AGENT` est revenu vide, sans effet pour le client (l'agent écrit alors le sien), puis remis mot pour mot par
+  `update_meta_agent_settings`. L'écran « À envoyer » d'un outil préparé par Claude est relu pendant le 348.
+- 348 (l'envoi au oui) : deux clics de Julien, l'envoi (le connecteur EngageMe et l'outil créés, en 8 s) puis le
+  retrait (l'outil, puis le connecteur et sa clé, plus aucun outil n'y étant exposé, en 11 s). La page du oui, l'onglet
+  Outils (« Chez Meta », « À envoyer », « Encore chez Meta, sans outil ici ») et Claude disent la même chose à chaque
+  étape, et Meta est revenu sans connecteur. Le scénario écrit par Claude montre dans le Builder le bloc « Envoyer au
+  MBA » de la palette, mais la recette refuse ce bloc SEUL (« rien ne part »), que la console publie : il a été écrit
+  derrière un message, et l'écart va au backlog avec deux autres jaunes.
+- 🔴 Évité de peu : la console du navigateur intégré garde sa session dans un stockage PARTAGÉ par toutes les sessions
+  Claude du poste. Changer d'espace pour relire la SANDBOX a basculé aussi la session Eduservices, qui écrivait dans
+  douze espaces par la même console ; elle relisait le code d'espace avant chaque écriture, et rien n'est parti au
+  mauvais endroit. Règle : on ne change pas d'espace dans une console qu'une autre session utilise ; dans le Chrome de
+  Julien, c'est lui qui change d'espace, et une relecture vérifie l'espace (le menu du compte) avant de conclure.
+
 ## 2026-12-05 : CSM virtuel, lot 7, livraison 7.5 : l'envoi des outils de l'agent de Meta au oui, et « Envoyer au MBA » dans la recette
 
 La dernière livraison de l'agent de Meta (`330d02690`, plan `docs/superpowers/plans/2026-12-04-csm-lot7-agent-meta.md`) :

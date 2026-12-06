@@ -1,5 +1,19 @@
 # todo.md : backlog
 
+## 🟡 CSM virtuel, lot 7 : ce que les essais réels 346 à 348 ont relevé (2026-12-06)
+
+- **« Envoyer au MBA » seul ne s'écrit pas depuis Claude.** `create_scenario` refuse `{ "vers_mba": {} }` en entrée
+  (« rien ne part ») : `scanOpening` (`src/workflow/engine.ts`, et `src/workflow/fenetre-moteur.ts`) ne compte comme
+  envoi de session que le bloc agent IA. La console publie ce scénario, lancé par un mot-clé. Compter `vers_mba` comme
+  un envoi de session : l'écriture passe, et un envoi exige alors la fenêtre de 24 h au lieu d'être refusé. Chemin
+  d'envoi : relecture du diff. Avec le lot « parité du lot 1 ».
+- **`get_meta_agent` dit à Claude que les outils et les connecteurs se règlent dans WhatsApp Manager** (tâches
+  facultatives `connectors` et `tools`, `src/mba/completion.ts`), faux depuis la 7.4. La console masque ces deux
+  lignes ; Claude les lit, et pourrait y renvoyer un client.
+- **Le lien d'un oui ne porte pas l'espace** : ouvert depuis une console sur un autre espace, la page dit seulement de
+  se connecter au bon (`web/app/mise-en-ligne/page.tsx`), quand le lien d'une conversation bascule seul
+  (`EspaceDuLien`). Vu à l'essai 348 : Julien a changé d'espace à la main avant de cliquer.
+
 ## 🟡 CSM virtuel, lot 7, livraison 7.4 (les outils de l'agent de Meta depuis Claude) : ce qui reste de la relecture (2026-12-05, aucun rouge)
 
 - `reglerModeHandoff` rend « appliqué » sans numéro, et pour « toujours » ou « jamais » un échec chez Meta n'est
