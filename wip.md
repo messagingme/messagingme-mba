@@ -25,26 +25,14 @@ Plan `docs/superpowers/plans/2026-12-06-woocommerce-lot-2-messages-de-commande.m
 d'aide interne) est relu ; il part après le serveur, puis l'essai réel sur `woo-test.messagingme.app` (branchée à la
 SANDBOX), et enfin l'annonce publique (fiche d'aide publique avec captures, page Intégrations de la vitrine).
 
-## LE CSM VIRTUEL : LE LOT « PARITÉ DU LOT 1 », PUIS LE LOT 2 ET LE PILOTE CALENDLY (EN COURS)
+## LE CSM VIRTUEL : LES ESSAIS DE LA PARITÉ, PUIS LA PUBLICATION DU LOT 2 ET LE PILOTE CALENDLY (EN COURS)
 
-Le lot 7 a fini l'agent de Meta : les 7.1 à 7.5 sont en production (la 7.5 par le run 47555563614, plugin
-0.3.111) et leurs essais réels faits (341, 342, 346 à 348, ces trois-là le 2026-12-06) ; les autres offres
-supérieures du plan `docs/superpowers/plans/2026-12-04-csm-lot7-agent-meta.md` viendront plus tard. Ordre dit à
-Julien le 2026-12-05 : un lot court « parité du lot 1 », puis le pilote Calendly. Julien a relu et validé les six
-besoins du lot 2 le 2026-12-06 : le lot 2 reprend (ses fiches d'aide, un essai réel par besoin, la relecture du
-code, la publication de la compétence `accompagner`).
+Le lot « parité du lot 1 » (plan `docs/superpowers/plans/2026-12-06-csm-parite-lot1.md`) est en production entier depuis
+le 2026-12-06 : P1, P2 (plugin 0.3.112) et P3. Restent ses trois essais réels (350 à 352 dans
+`docs/prive/ESSAIS-REELS.md`), une fois le serveur MCP de la session reconnecté.
 
-Les six écarts du lot « parité du lot 1 » (note du 2026-12-05, revérifiés sur `main` ce soir-là) :
-1. une cible filtrée envoyée par Claude part sans aucune exclusion, et la sélection explicite reste bornée à 500
-   contacts ;
-2. Claude ne lit que 100 échecs par campagne et 200 campagnes ;
-3. la console crée les fiches Shopify sans consentement WhatsApp, Claude non (offrir à Claude le geste le plus
-   prudent) ;
-4. la garde sur les scénarios d'origine console, à rejouer en détail ;
-5. la page du oui refuse de publier un formulaire écrit en JSON (`src/mise-en-ligne/envois.ts`) ;
-6. `update_connector_system` ne prend ni l'URL, ni le client_id, ni le scope ; changer l'URL d'un connecteur OAuth
-   envoie ses identifiants vers un autre serveur, donc depuis Claude ce sera au oui.
-Plus « Envoyer au MBA » seul, que la recette refuse (`todo.md`, les essais 346 à 348).
+Puis le lot 2 (sa section, plus bas) : ses essais réels et sa publication. Puis le pilote Calendly. Les autres offres
+supérieures du plan de l'agent de Meta (`docs/superpowers/plans/2026-12-04-csm-lot7-agent-meta.md`) viendront plus tard.
 
 ## LE CSM VIRTUEL, LOT 0 : L'ONGLET ACTIVATION DE /OPS (EN PRODUCTION, UN ESSAI À FINIR)
 
@@ -75,7 +63,9 @@ français dans la confirmation de l'agenda et dans le rappel (« lundi 7 décemb
 joué dans le vrai bac à sable). Puis (décisions 11 et 12) : le catalogue neutre, qui parle du CSM et plus de Claude ;
 la qualification des leads refaite autour de l'agent IA ; le septième besoin et la famille CRM de la table (neuf CRM,
 plus Axonaut et Sellsy, avec ce que notre connecteur d'API y fait, et les passerelles Make et n8n qui répondent à la
-place d'un CRM qu'aucun de nos modes n'appelle). Reste : les remarques de Julien, un essai réel par besoin, puis la publication (livraison 9). La livraison 8,
+place d'un CRM qu'aucun de nos modes n'appelle). Le 2026-12-06 : les sept besoins relus par Julien (`227fa02de`), puis
+les douze jaunes de la relecture indépendante du code réglés (`9a3284e48`), la compétence `accompagner` en un `SKILL.md`
+court et neuf fichiers d'appui. Reste : un essai réel par besoin, puis la publication (livraison 9). La livraison 8,
 « Pourquoi un numéro britannique ? », est en ligne dans la FAQ de la vitrine depuis le 2026-12-04 (`fedd29491`) ;
 la compétence `faq` du plugin la recevra avec cette publication.
 
