@@ -15,7 +15,7 @@ const RECEPTION = 'a'.repeat(32);
 const SECRET = 'secret-des-webhooks';
 const JETON = 'J'.repeat(43);
 
-function monter(o: { issue?: IssueReception; etat?: 'connectee' | 'coupee'; secrets?: string[]; traitementLeve?: boolean } = {}) {
+function monter(o: { issue?: IssueReception; etat?: 'connectee' | 'coupee'; secrets?: string[]; traitementLeve?: boolean; traitementPanne?: boolean } = {}) {
   const journal = { recues: [] as string[], enfiles: [] as unknown[], lectures: 0, traitees: [] as Array<{ tenantId: string; adresse: string; id: number }> };
   const publiques: WooPubliquesRouteDeps = {
     retour: {
@@ -39,6 +39,7 @@ function monter(o: { issue?: IssueReception; etat?: 'connectee' | 'coupee'; secr
     traiter: async (b, commande) => {
       journal.traitees.push({ tenantId: b.tenantId, adresse: b.adresse, id: commande.id });
       if (o.traitementLeve) return [{ automation: 'commande_payee', issue: 'a_reessayer' }];
+      if (o.traitementPanne) throw new Error('base indisponible');
       return [];
     },
   };
@@ -88,6 +89,9 @@ describe('POST /woocommerce/webhooks/:reception', () => {
     // WooCommerce ne réessaie pas : un 503 ne rejouerait rien et compterait vers la désactivation du webhook.
     const panne = monter({ traitementLeve: true });
     expect((await envoyer(panne.app, 'order.updated')).statusCode).toBe(200);
+    // Une panne qui lève (la base) aussi : la relecture reprendra la commande.
+    const leve = monter({ traitementPanne: true });
+    expect((await envoyer(leve.app, 'order.updated')).statusCode).toBe(200);
   });
 
   it('🔴 401 : signature absente ou fausse, chemin inconnu ou mal formé, formulaire qui n’est pas un ping', async () => {

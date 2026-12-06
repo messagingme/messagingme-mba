@@ -92,14 +92,17 @@ export type DepsWebhooksWoo = Pick<DepsFinalisationWoo, 'listerNosWebhooks' | 'c
 /**
  * NOS DEUX WEBHOOKS, REPRIS (la finalisation, puis la relecture de sûreté du lot 2) : un des nôtres présent et actif est
  * gardé, désactivé par WooCommerce (cinq échecs de suite) il est réactivé plutôt que doublé, absent il est recréé.
- * `refus` : la liste n'a pas pu se lire (la relecture coupe la boutique sur des clés refusées) ; les créations sont
- * tentées quand même, comme à la finalisation.
+ * `refus` : la liste n'a pas pu se lire (la relecture coupe la boutique sur des clés refusées). La finalisation tente les
+ * créations quand même ; la relecture non (`creerSansListe` faux).
  */
 export async function reprendreNosWebhooks(
   deps: DepsWebhooksWoo, tenantId: string, adresse: string, cles: ClesWoo, url: string, secret: string,
+  { creerSansListe = true }: { creerSansListe?: boolean } = {},
 ): Promise<{ ids: number[]; refus: RefusWoo | null }> {
   const ids: number[] = [];
   const deja = await deps.listerNosWebhooks(adresse, cles, url);
+  // La relecture repasse toutes les 15 minutes : créer sans avoir lu la liste doublerait nos webhooks à chaque panne.
+  if (!deja.ok && !creerSansListe) return { ids, refus: deja };
   const presents = deja.ok ? deja.webhooks : [];
   for (const topic of SUJETS_WOO) {
     const existant = presents.find((w) => w.topic === topic);

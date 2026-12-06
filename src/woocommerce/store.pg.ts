@@ -452,6 +452,17 @@ export class PgWooStore {
           if (tenue.etat === 'connectee') return 'boutique_ailleurs';
           await client.query(`delete from woocommerce_boutiques where tenant_id = $1 and adresse = $2`, [tenue.tenant_id, b.adresse]);
         }
+        // 🔴 Une AUTRE boutique (ou celle-ci après une coupure) : les lignes s'éteignent (relecture du lot 2). Allumées, elles
+        // enverraient pour une boutique dont personne n'a attesté le consentement des clients ; rallumer est un geste.
+        const avant = (await client.query<{ adresse: string; etat: EtatBoutiqueWoo }>(
+          `select adresse, etat from woocommerce_boutiques where tenant_id = $1 for update`, [tenantId],
+        )).rows[0];
+        if (avant && (avant.adresse !== b.adresse || avant.etat === 'coupee')) {
+          await client.query(
+            `update woocommerce_lignes set actif = false, modifie_par = $2::uuid, modifie_le = now() where tenant_id = $1 and actif`,
+            [tenantId, b.par],
+          );
+        }
         await client.query(
           `insert into woocommerce_boutiques
              (tenant_id, adresse, cles_chiffrees, secret_webhooks_chiffre, reception, nom, devise, email, etat, origine, branchee_par, branchee_le)
@@ -468,6 +479,8 @@ export class PgWooStore {
              webhooks = case when woocommerce_boutiques.adresse = excluded.adresse then woocommerce_boutiques.webhooks else '{}' end,
              commandes_depuis = case when woocommerce_boutiques.etat = 'coupee' or woocommerce_boutiques.adresse <> excluded.adresse
                                      then now() else woocommerce_boutiques.commandes_depuis end,
+             relue_jusqua = case when woocommerce_boutiques.etat = 'coupee' or woocommerce_boutiques.adresse <> excluded.adresse
+                                 then null else woocommerce_boutiques.relue_jusqua end,
              adresse = excluded.adresse`,
           [tenantId, b.adresse, cles, secret, reception, b.nom, b.devise, b.email, b.origine, b.par],
         );
@@ -481,7 +494,8 @@ export class PgWooStore {
   }
 
   async noterWebhooks(tenantId: string, ids: readonly number[]): Promise<void> {
-    await this.pool.query(`update woocommerce_boutiques set webhooks = $2::bigint[] where tenant_id = $1`, [tenantId, [...ids]]);
+    // Une boutique coupée entre-temps garde sa liste vide : nos webhooks n'y sont plus à nous.
+    await this.pool.query(`update woocommerce_boutiques set webhooks = $2::bigint[] where tenant_id = $1 and etat = 'connectee'`, [tenantId, [...ids]]);
   }
 
   /** Les branchements réussis de l'espace sur les dernières 24 heures (la borne des e-mails de sécurité). */
@@ -504,12 +518,19 @@ export class PgWooStore {
 
   /** Plus aucune clé ni webhook : rebrancher redemande « Approuver ». `false` si elle l'était déjà. */
   async couper(tenantId: string, motif: string): Promise<boolean> {
-    const r = await this.pool.query(
-      `update woocommerce_boutiques set etat = 'coupee', motif_coupure = $2, coupee_le = now(), cles_chiffrees = null, webhooks = '{}'
-        where tenant_id = $1 and etat <> 'coupee'`,
+    // 🔴 Les lignes s'éteignent avec la boutique, dans la même requête (relecture du lot 2 ; Shopify fait de même) : un
+    // rebranchement, même de la même adresse, ne rallume rien sans un geste.
+    const r = await this.pool.query<{ n: number }>(
+      `with c as (
+         update woocommerce_boutiques set etat = 'coupee', motif_coupure = $2, coupee_le = now(), cles_chiffrees = null, webhooks = '{}'
+          where tenant_id = $1 and etat <> 'coupee' returning tenant_id
+       ), l as (
+         update woocommerce_lignes set actif = false, modifie_le = now() where tenant_id = $1 and actif and exists (select 1 from c) returning 1
+       )
+       select (select count(*) from c)::int as n`,
       [tenantId, motif.slice(0, 200)],
     );
-    return r.rowCount === 1;
+    return r.rows[0]?.n === 1;
   }
 
   /** L'attestation, en AJOUT SEUL ; l'e-mail se lit en base depuis l'utilisateur DE CET ESPACE. */

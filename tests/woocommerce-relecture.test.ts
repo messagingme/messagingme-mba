@@ -66,6 +66,7 @@ class Monde {
   async noterIssue(_t: string, cle: string, issue: string): Promise<void> { this.issues.set(cle, issue); }
   async libererEvenement(_t: string, cle: string): Promise<void> { if (this.issues.get(cle) === null) this.issues.delete(cle); }
   async noterDernierEvenement(): Promise<void> { /* rien */ }
+  async attestation() { return { coche: true, texte: 'J’atteste…', email: null, le: 'x', adresse: ADRESSE }; }
 }
 
 function monter(m: Monde): DepsRelectureWoo {
@@ -197,11 +198,18 @@ describe('🔴 cas 5 : des clés révoquées chez le marchand', () => {
     expect(m.lectures).toHaveLength(1);
   });
 
-  it('les webhooks refusés (403, droits retirés) coupent aussi, avant toute lecture de commandes', async () => {
+  it('les webhooks refusés en 401 coupent aussi, avant toute lecture de commandes', async () => {
     const m = new Monde();
-    m.refusWebhooks = { ok: false, cause: 'droits', message: 'refusée' };
+    m.refusWebhooks = { ok: false, cause: 'cles', message: 'refusée' };
     await relireBoutiques(monter(m), MAINTENANT);
     expect([m.coupures, m.lectures.length]).toEqual([1, 0]);
+  });
+
+  it('🔴 un 403 (un pare-feu, une extension de sécurité) ne coupe jamais un client : une panne, la marque reste', async () => {
+    const m = new Monde();
+    m.refusCommandes = { ok: false, cause: 'droits', message: 'interdit' };
+    expect(await relireBoutiques(monter(m), MAINTENANT)).toMatchObject({ coupees: 0, pannes: 1 });
+    expect([m.coupures, m.emails.length, m.boutique.relueJusqua]).toEqual([0, 0, null]);
   });
 
   it('une panne (la boutique ne répond pas) ne coupe rien et laisse la marque', async () => {
@@ -213,6 +221,13 @@ describe('🔴 cas 5 : des clés révoquées chez le marchand', () => {
 });
 
 describe('nos webhooks', () => {
+  it('🔴 une liste illisible (la boutique ne répond pas) ne crée rien : sinon chaque panne doublerait nos webhooks', async () => {
+    const m = new Monde();
+    m.refusWebhooks = { ok: false, cause: 'panne', message: 'délai dépassé' };
+    await relireBoutiques(monter(m), MAINTENANT);
+    expect([m.crees, m.reactives, m.notesWebhooks, m.coupures]).toEqual([[], [], [], 0]);
+  });
+
   it('un webhook disparu est recréé, et la liste notée', async () => {
     const m = new Monde();
     m.nosWebhooks = [{ id: 11, topic: 'order.created', status: 'active' }];

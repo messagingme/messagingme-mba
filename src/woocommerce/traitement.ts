@@ -18,6 +18,7 @@ import {
   automationsDues, dateWoo, detailsDeCommandeWoo, idCommandeWoo, telephoneDeCommandeWoo, valeursDeLaCommande, type CommandeWoo,
 } from './commande';
 import { nomDansCampagnesWoo, origineWoo } from './lignes';
+import { attestationEnVigueurWoo } from './lignes-gestion';
 import type { PgWooStore } from './store.pg';
 
 /**
@@ -51,7 +52,7 @@ export interface BoutiqueWoo {
 }
 
 export interface DepsTraitementWoo {
-  store: Pick<PgWooStore, 'ligne' | 'reserverEvenement' | 'noterIssue' | 'libererEvenement' | 'noterDernierEvenement'>;
+  store: Pick<PgWooStore, 'ligne' | 'attestation' | 'reserverEvenement' | 'noterIssue' | 'libererEvenement' | 'noterDernierEvenement'>;
   /** Le magasin Shopify, ENTIER : ses tables de commandes sont communes (`shopify_commandes`, identifiants `wc:<id>`). */
   commandes: Pick<PgShopifyStore, 'lierCommande'>;
   envoyer: DepsEnvoiShopify['envoyer'];
@@ -72,7 +73,7 @@ export interface DepsTraitementWoo {
 /** Ce que devient une automation d'une commande. `a_reessayer` : un autre traitement la tient, ou une panne l'a libérée. */
 export type IssueCommandeWoo =
   | Exclude<IssueShopify, 'en_cours'> | 'sans_telephone' | 'donnee_manquante' | 'premier_message_absent' | 'trop_ancienne'
-  | 'deja_servie' | 'ligne_eteinte' | 'avant_branchement' | 'a_reessayer';
+  | 'deja_servie' | 'ligne_eteinte' | 'sans_attestation' | 'avant_branchement' | 'a_reessayer';
 
 export interface ServiceWoo { automation: AutomationWoo; issue: IssueCommandeWoo }
 
@@ -114,6 +115,9 @@ async function servir(
   const ligne = await deps.store.ligne(b.tenantId, automation);
   // Aucune ligne allumée : rien ne s'écrit, pas même une fiche (elle compterait dans la limite de l'offre).
   if (!ligne || !ligne.actif) return 'ligne_eteinte';
+  // 🔴 L'attestation EN VIGUEUR pour CETTE adresse (relecture du lot 2) : une ligne allumée pour une autre boutique de
+  // l'espace n'envoie rien ici. Rien ne s'écrit, comme pour une ligne éteinte.
+  if ((await attestationEnVigueurWoo(deps, b.tenantId, b.adresse)) === null) return 'sans_attestation';
   const cle = origineWoo(b.adresse, automation, c.id);
   const resa = await deps.store.reserverEvenement(b.tenantId, cle, automation);
   if (resa === 'servi') return 'deja_servie';

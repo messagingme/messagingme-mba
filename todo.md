@@ -79,6 +79,27 @@ suppressions, les refus lisibles, l'import borné par appel, les listes bornées
   lecteur tourne hors du fil principal. Elle reprend celle de `lectureCsv`, qui en a un.
 - `get_meta_agent` lit les réglages chez Meta deux fois (l'état puis la complétude).
 
+## 🟡 WooCommerce, lot 2 (temps 2a, le serveur) : ce qui reste de la relecture (2026-12-06)
+
+Plan `docs/superpowers/plans/2026-12-06-woocommerce-lot-2-messages-de-commande.md`. Le rouge (un envoi sans attestation
+après un rebranchement sur une autre adresse) et quatre jaunes sont corrigés dans le lot ; restent :
+- la relecture pagine par décalage (`page=N`) : une commande modifiée pendant la passe décale les pages et peut être
+  sautée ; après une longue panne d'une grosse boutique (plus de 500 commandes), les plus récentes viennent en dernier et
+  peuvent passer `trop_ancienne`. Une pagination par marque (`modified_after` relu à chaque page) le fermerait ;
+- une commande qui rend toujours `a_reessayer` bloque la relecture de sa boutique jusqu'à ses 6 heures ;
+- `CAMPAGNE_DU_MODELE` (`src/shopify/ventes.pg.ts`) n'exclut pas `WooCommerce · ` (inatteignable aujourd'hui : une
+  plateforme par espace, et la preuve par UTM est de Shopify) ;
+- aucune purge de `woocommerce_evenements` (Shopify purge `shopify_evenements`) ; croissance faible ;
+- chaque copie de l'API compte ses quinze tours : jusqu'à trois passes par quart d'heure avec trois copies (le verrou
+  n'empêche que le chevauchement) ;
+- une ligne allumée moins de 6 heures après un paiement envoie la confirmation au prochain `order.updated` (l'expédition
+  par exemple), là où Shopify ne le ferait pas ;
+- `avecVerrouRelecture` : si `pg_advisory_unlock` lève, la connexion retourne au pool verrou tenu (le modèle Calendly) ;
+  `client.release(err)` la détruirait ;
+- la liste de nos webhooks n'est pas paginée (`per_page=100`) et s'apparie à l'égalité exacte de `delivery_url` ;
+- une fiche née de WooCommerce n'est pas supprimée au premier 131026 (le ménage ne vise que `shopify`) : à étendre sur la
+  décision de Julien.
+
 ## 🟡 WooCommerce, lot 1 (le branchement) : ce qui reste de la relecture (2026-12-05, aucun rouge)
 
 Spec `docs/superpowers/specs/2026-12-04-integration-woocommerce-design.md`, plan

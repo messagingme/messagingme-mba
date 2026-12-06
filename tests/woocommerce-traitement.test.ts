@@ -37,7 +37,11 @@ const corps = (x: Record<string, unknown> = {}): CommandeWoo => lireCommandeWoo(
 class FauxStore {
   readonly issues = new Map<string, string | null>();
   readonly liberes: string[] = [];
+  attestee: { coche: boolean; adresse: string } | null = { coche: true, adresse: ADRESSE };
   constructor(private readonly allumees: ReadonlySet<AutomationWoo>, private readonly reservationForcee?: Reservation) {}
+  async attestation() {
+    return this.attestee === null ? null : { ...this.attestee, texte: 'J’atteste…', email: null, le: '2026-12-06T09:00:00.000Z' };
+  }
   async ligne(_t: string, e: AutomationWoo) {
     return { evenement: e, workflowId: `wf-${e}`, actif: this.allumees.has(e), modifieLe: '2026-12-06T00:00:00.000Z' };
   }
@@ -194,6 +198,15 @@ describe('les garde-fous', () => {
     const m = monter();
     expect(await traiterCommandeWoo(m.deps, { ...BOUTIQUE, etat: 'coupee' }, corps(), MAINTENANT)).toEqual([]);
     expect([m.envois, m.commandes.liees, m.ventes.enregistrees]).toEqual([[], [], []]);
+  });
+
+  it('🔴 une ligne allumée sans attestation pour CETTE adresse (une autre boutique de l’espace, une attestation retirée) : rien', async () => {
+    for (const attestee of [null, { coche: true, adresse: 'https://ancienne.exemple.fr' }, { coche: false, adresse: ADRESSE }]) {
+      const m = monter();
+      m.store.attestee = attestee;
+      expect(await traiterCommandeWoo(m.deps, BOUTIQUE, corps(), MAINTENANT), JSON.stringify(attestee)).toEqual([{ automation: 'commande_payee', issue: 'sans_attestation' }]);
+      expect([m.envois, [...m.store.issues.keys()]]).toEqual([[], []]);
+    }
   });
 
   it('une ligne éteinte : rien ne s’écrit pour elle', async () => {

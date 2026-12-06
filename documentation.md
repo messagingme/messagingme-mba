@@ -4522,8 +4522,11 @@ de Claude arrivent avec l'annonce (2b), parce qu'un outil ajouté entre dans les
   premier geste de l'API après le branchement : la finalisation tourne dans le worker, sans la porte du builder) et au
   premier allumage ; allumer exige l'attestation en vigueur pour cette adresse et refuse un numéro relié par QR code ;
   l'attestation retirée éteint les lignes (`PUT .../integrations/woocommerce/lignes/:evenement`, l'état les rend).
+  🔴 Débrancher éteint les lignes dans la même requête (`couper`), et rebrancher une AUTRE adresse, ou la même après une
+  coupure, les éteint aussi et remet la marque de la relecture à zéro (`connecter`) : rallumer est un geste.
 - 🔴 **le traitement d'une commande** (`src/woocommerce/traitement.ts`, webhook ou relecture) : rien pour une commande
-  payée avant le branchement (`commandes_depuis`), rien pour une ligne éteinte ; la réservation
+  payée avant le branchement (`commandes_depuis`), rien pour une ligne éteinte ni sans l'attestation en vigueur pour
+  l'adresse de la boutique ; la réservation
   `woocommerce:<adresse>:<automation>:<id>` (`woocommerce_evenements`, bail de 120 s) ne sert qu'une fois, puis un fait de
   plus de 6 heures est noté `trop_ancienne` sans message. Sinon le premier bloc PUBLIÉ par l'envoi public (Shopify :
   `envoyerPremierBloc`), fiche née `woocommerce`, consentante sur la foi de l'attestation (source `woocommerce:<adresse>`),
@@ -4538,8 +4541,9 @@ de Claude arrivent avec l'annonce (2b), parce qu'un outil ajouté entre dans les
   boutique branchée : nos webhooks repris (`reprendreNosWebhooks`, partagé avec la finalisation), les commandes modifiées
   depuis `relue_jusqua` (le branchement à la première passe, une seconde de recouvrement ; `orderby=modified`,
   `modified_after`, `dates_are_gmt`, mesurés sur WooCommerce 11.3 ; 10 pages de 50 au plus par passe) traitées en
-  `relecture`, la marque avancée jusqu'à la dernière commande servie, jamais au-delà d'une commande à reprendre. Un 401 ou
-  un 403 coupe la boutique une fois et prévient les admins (`woocommerce_cles_refusees`) ; une panne laisse la marque.
+  `relecture`, la marque avancée jusqu'à la dernière commande servie, jamais au-delà d'une commande à reprendre. Un 401
+  coupe la boutique une fois et prévient les admins (`woocommerce_cles_refusees`) ; un 403 (un pare-feu en rend de
+  passagers) et toute panne laissent la marque, sans couper. Une liste de webhooks illisible ne fait rien recréer.
 
 ## 6. Asynchrone, concurrence, idempotence
 

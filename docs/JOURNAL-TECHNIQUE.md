@@ -171,6 +171,18 @@ livraison). Écrit dans la copie à part, sur `origin/main`.
   rétention » (`tests/integration/stats-cout.integration.test.ts`) jugeait une campagne datée du 2026-09-07, passée le
   2026-12-06 au-delà des 90 jours de conservation. Réparé par `e57ddea2c` (la campagne témoin envoyée « maintenant »),
   vérifié dans les deux sens sur le banc PGlite, annoncé aux trois sessions voisines ; la 0348 s'est déployée sur ce commit.
+- **Le serveur (2a)** : le rayon `woocommerce` et son type de lancement, les lignes et leurs messages standard, le
+  traitement des commandes, la relecture de sûreté dans l'API (le détail : le manuel, § les tables `woocommerce_*`).
+  Vingt-deux mutations vues rouges puis restaurées à l'identique (empreintes md5).
+- **La relecture indépendante : un rouge**, corrigé avant le push. Une ligne allumée restait allumée quand l'espace
+  rebranchait une AUTRE boutique (`connecter` change l'adresse) ou la même après une coupure : les commandes de la
+  nouvelle boutique partaient sans attestation pour elle, fiches écrites consentantes. Désormais `couper` éteint les
+  lignes dans la même requête, `connecter` les éteint sur une autre adresse ou après une coupure (et remet la marque de la
+  relecture à zéro), et le traitement exige l'attestation en vigueur pour l'adresse de la boutique. Quatre jaunes
+  corrigés aussi : la réception répond 200 même sur une panne qui lève, la relecture ne recrée pas nos webhooks quand leur
+  liste ne se lit pas (chaque panne les aurait doublés), un 403 ne coupe plus une boutique (un pare-feu en rend de
+  passagers ; seul un 401 dit la clé révoquée), et une boutique coupée garde sa liste de webhooks vide. Sept mutations de
+  plus, vues rouges. Le reste au backlog.
 
 ### 0348_woocommerce_automations
 

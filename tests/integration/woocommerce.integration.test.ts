@@ -162,6 +162,38 @@ describe.skipIf(!url)('le magasin WooCommerce, en base', () => {
     expect(await store.eteindreLigne(T, 'commande_payee', null)).toBe(false);
   });
 
+  it('🔴 lot 2 (relecture) : débrancher éteint les lignes ; rebrancher une AUTRE adresse les éteint et remet la marque à zéro', async () => {
+    const ici = `${adresse}/lignes`;
+    const wf = (await pool.query<{ id: string }>(
+      `insert into workflows (tenant_id, name, graph, rayon) values ($1, 'Commande payée', '{"nodes":[],"edges":[]}'::jsonb, 'woocommerce') returning id`, [T],
+    )).rows[0]!.id;
+    const allumer = async (): Promise<void> => {
+      await pool.query(`insert into woocommerce_lignes (tenant_id, evenement, workflow_id, actif) values ($1, 'commande_payee', $2, true)
+                        on conflict (tenant_id, evenement) do update set actif = true`, [T, wf]);
+    };
+    const actif = async (): Promise<boolean | undefined> => (await store.ligne(T, 'commande_payee'))?.actif;
+    expect(await store.connecter(T, { adresse: ici, cles: CLES, nom: null, devise: null, email: null, origine: 'console', par: null })).toBe('connectee');
+    await allumer();
+    expect(await store.couper(T, 'débranchée')).toBe(true);
+    expect(await actif()).toBe(false);
+    expect(await store.couper(T, 'débranchée')).toBe(false);
+    // La même adresse rebranchée : rien ne se rallume sans un geste.
+    await store.connecter(T, { adresse: ici, cles: CLES, nom: null, devise: null, email: null, origine: 'console', par: null });
+    expect(await actif()).toBe(false);
+    await allumer();
+    await store.noterRelecture(T, new Date('2026-12-06T12:00:00Z'));
+    // Une autre adresse sans débrancher : les lignes s'éteignent et la marque repart du branchement.
+    await store.connecter(T, { adresse: `${ici}/autre`, cles: CLES, nom: null, devise: null, email: null, origine: 'console', par: null });
+    expect(await actif()).toBe(false);
+    expect((await store.boutiquesBranchees()).find((b) => b.tenantId === T)?.relueJusqua).toBeNull();
+    // La même adresse, toujours branchée (un rebranchement par « Approuver ») : la ligne reste allumée.
+    await allumer();
+    await store.connecter(T, { adresse: `${ici}/autre`, cles: CLES, nom: null, devise: null, email: null, origine: 'claude_code', par: null });
+    expect(await actif()).toBe(true);
+    await pool.query('delete from woocommerce_lignes where tenant_id = $1', [T]);
+    await pool.query('delete from woocommerce_boutiques where tenant_id = $1', [T]);
+  });
+
   it('🔴 lot 2 : un événement se réserve UNE fois, même sous deux réceptions simultanées ; libéré, il se reprend', async () => {
     const cle = `woocommerce:${adresse}:commande_payee:${randomUUID()}`;
     const [a, b] = await Promise.all([store.reserverEvenement(T, cle, 'commande_payee'), store.reserverEvenement(T, cle, 'commande_payee')]);

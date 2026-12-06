@@ -1,5 +1,6 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { journaliser } from '../lib/journal';
+import { messageDe } from '../lib/erreur';
 import { estPingWoo, verifierSignatureWoo } from '../woocommerce/signature';
 import { lireCommandeWoo, type CommandeWoo } from '../woocommerce/commande';
 import type { ServiceWoo } from '../woocommerce/traitement';
@@ -93,8 +94,13 @@ export function registerWooWebhooks(app: FastifyInstance, deps: WooWebhooksRoute
         journaliser('warn', 'woocommerce_commande_illisible', { tenantId: b.tenantId, sujet });
         return reply.code(200).send({ recu: true });
       }
-      const issues = await deps.traiter(b, commande);
-      if (issues.some((i) => i.issue === 'a_reessayer')) journaliser('info', 'woocommerce_commande_a_reprendre', { tenantId: b.tenantId, sujet });
+      try {
+        const issues = await deps.traiter(b, commande);
+        if (issues.some((i) => i.issue === 'a_reessayer')) journaliser('info', 'woocommerce_commande_a_reprendre', { tenantId: b.tenantId, sujet });
+      } catch (err) {
+        // Une panne (la base) : 200 quand même, la relecture reprendra la commande (cinq refus désactiveraient le webhook).
+        journaliser('error', 'woocommerce_commande_en_panne', { tenantId: b.tenantId, sujet, erreur: messageDe(err) });
+      }
       return reply.code(200).send({ recu: true });
     });
   });

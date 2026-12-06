@@ -16,8 +16,8 @@ import type { BoutiqueARelire, PgWooStore } from './store.pg';
  *     webhook (`traiterCommandeWoo`) : la réservation ne laisse servir qu'une fois, et un fait de plus de six heures est
  *     noté sans message (`trop_ancienne`, cas 4) ;
  *   - la marque avancée à la dernière commande servie, jamais au-delà d'une commande à reprendre ;
- *   - 🔴 un 401 ou un 403 (clés supprimées ou révoquées chez le marchand, cas 5) COUPE la boutique, une fois, et prévient
- *     ses administrateurs ; coupée, elle n'est plus relue. Une panne laisse la marque où elle est.
+ *   - 🔴 un 401 (clés supprimées ou révoquées chez le marchand, cas 5) COUPE la boutique, une fois, éteint ses lignes et
+ *     prévient ses administrateurs ; coupée, elle n'est plus relue. Une panne (un 403 compris) laisse la marque.
  */
 
 /** Au plus tant de pages par boutique et par passe : le reste attend la passe suivante, la marque le garde. */
@@ -41,8 +41,12 @@ export interface DepsRelectureWoo {
 
 export interface BilanRelecture { boutiques: number; commandes: number; coupees: number; pannes: number }
 
-/** Les refus qui disent que nos clés ne valent plus : la boutique se coupe. Tout autre refus est une panne. */
-const CLES_REFUSEES: ReadonlySet<RefusWoo['cause']> = new Set(['cles', 'droits']);
+/**
+ * Le refus qui dit que nos clés ne valent plus : un 401 (clé supprimée ou révoquée). La boutique se coupe. Un 403 n'y
+ * suffit pas (relecture du lot 2) : un pare-feu ou une extension de sécurité en rend un passager, et couper un client
+ * pour lui serait pire que la panne. Tout autre refus est une panne, qui laisse la marque.
+ */
+const CLES_REFUSEES: ReadonlySet<RefusWoo['cause']> = new Set(['cles']);
 
 export async function relireBoutiques(deps: DepsRelectureWoo, maintenant: number): Promise<BilanRelecture> {
   const bilan: BilanRelecture = { boutiques: 0, commandes: 0, coupees: 0, pannes: 0 };
@@ -77,7 +81,9 @@ async function relireUne(deps: DepsRelectureWoo, b: BoutiqueARelire, maintenant:
     return;
   }
   if (deps.baseApi.trim() !== '') {
-    const w = await reprendreNosWebhooks(deps.webhooks, b.tenantId, b.adresse, b.cles, adresseReceptionWoo(deps.baseApi, b.reception), b.secretWebhooks);
+    const w = await reprendreNosWebhooks(
+      deps.webhooks, b.tenantId, b.adresse, b.cles, adresseReceptionWoo(deps.baseApi, b.reception), b.secretWebhooks, { creerSansListe: false },
+    );
     if (w.refus !== null && CLES_REFUSEES.has(w.refus.cause)) {
       await couperPourCles(deps, b, w.refus, bilan);
       return;
