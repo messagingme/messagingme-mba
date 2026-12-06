@@ -119,7 +119,19 @@ l'offre, une v1 limitée aux commandes et sans extension, la construction B), pl
   `woocommerce-branchement` et sa file d'échecs, `PUBLIC_API_URL` posée. La carte de la console (`51eb7646b`) a suivi le
   déploiement, CI racine et console vertes job par job. Aucun logo de WooCommerce : les règles de marque d'Automattic
   l'interdisent sans licence (spec, contraintes) ; le volet porte un signe de la famille d'icônes.
-- Reste l'essai réel, sur une boutique d'essai OVH (`woo-test.messagingme.fr`) que Julien commande.
+- **L'essai réel, le 2026-12-06, dans la SANDBOX**, sur une boutique d'essai montée sur le VPS OVH plutôt que chez un
+  hébergeur (Julien : « au plus simple ») : `https://woo-test.messagingme.app`, WordPress 7.1 et WooCommerce 11.3 en
+  Docker, derrière NPM, le nom posé par Julien chez Cloudflare. L'index entier de `/wp-json/` y pèse 1 266 862 octets :
+  au-dessus de l'ancienne borne de 1 Mo, la sonde l'aurait refusée sans le premier jaune de la relecture ; réduit par
+  `_fields`, 380 octets. Passés : l'écran « Approve » nomme l'espace et dit que les clés partent vers
+  `api.messagingme.app` ; le branchement depuis la carte, ses deux webhooks actifs (pings de création à 200) et la clé en
+  lecture et écriture ; l'e-mail de sécurité remis à l'adresse de la boutique (Resend : delivered) ; le débranchement
+  (nos webhooks supprimés, la clé REST restée et nommée par la carte) ; un retour forgé avec un vrai jeton et des clés
+  inventées accepté puis refusé à la finalisation, rien de branché ; le rejeu du jeton refusé (401) ; un « Approve » sur
+  ce jeton déjà servi refusé par notre API, et WooCommerce a supprimé la clé qu'il venait de créer ; une demande venue
+  d'un autre espace refusée en 409 ; puis un rebranchement propre, et une commande créée dans la boutique dont les deux
+  livraisons signées (`order.created`, `order.updated`) sont parties sans aucun échec. La boutique reste branchée à la
+  SANDBOX pour les lots 2 et 3.
 
 ### 0347_woocommerce
 

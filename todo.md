@@ -55,7 +55,11 @@ l'agent) sont décrits dans la spec.
 - une demande dont la finalisation finit dans la file des morts ne perd ses clés en attente qu'à la demande suivante de
   l'espace (au-delà d'une heure) : un balayage périodique les effacerait sans attendre ;
 - `PUBLIC_API_URL` vide côté worker : la boutique se branche sans webhooks et c'est journalisé
-  (`woocommerce_sans_adresse_publique`) ; le relire sur la machine à la sonde d'après le déploiement.
+  (`woocommerce_sans_adresse_publique`) ; le relire sur la machine à la sonde d'après le déploiement ;
+- WooCommerce suffixe le nom de la clé REST (« Messaging Me, espace « X » - API (date) ») : la carte et l'e-mail de
+  sécurité nomment « Messaging Me, espace « X » ». Dire « la clé qui commence par » au lot 2 (essai réel du 2026-12-06).
+- L'essai du lot 1 est passé le 2026-12-06 (journal) : la boutique d'essai `woo-test.messagingme.app` (VPS, branchée à
+  la SANDBOX) sert aux lots 2 et 3.
 
 ## 🟡 Un test au bord de son délai (mesuré le 2026-12-05)
 
