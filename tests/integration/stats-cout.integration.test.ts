@@ -525,11 +525,22 @@ describe.skipIf(!url)('Cout : la population du tableau par campagne (Postgres re
        values ($1, $2, '33600000805', '{}'::jsonb, 'sent', now() - interval '200 days', 'wamid.vieux')`,
       [id, contactId],
     );
-    const large = { from: '2026-01-01', to: AUJ };
+    // ...et une campagne envoyee AUJOURD'HUI ne l'est pas. Datee de maintenant, jamais de `AUJ` : le 2026-12-06, les
+    // campagnes du jeu commun (envoyees le 2026-09-07) sont passees au-dela des 90 jours, et le test rougissait sans cause.
+    const recente = (await pool.query<{ id: string }>(
+      `insert into campaigns (tenant_id, name, category, channel) values ($1, 'recent-scenario', 'marketing', 'whatsapp') returning id`,
+      [tenantId],
+    )).rows[0]!.id;
+    await pool.query(
+      `insert into campaign_recipients (campaign_id, contact_id, to_e164, resolved_params, status, sent_at, message_id)
+       values ($1, $2, '33600000805', '{}'::jsonb, 'sent', now(), 'wamid.recent')`,
+      [recente, contactId],
+    );
+    // Demain, pour que le jour de Paris contienne toujours l'envoi, quelle que soit l'heure UTC du lancement.
+    const large = { from: '2026-01-01', to: new Date(Date.now() + 86_400_000).toISOString().slice(0, 10) };
     const avec = await store.getVolumeParCampagne(tenantId, large, { retentionJours: 90 });
     expect(avec.find((l) => l.campaignId === id)?.horsRetention, 'la vieille campagne est marquee').toBe(true);
-    // ...et les campagnes du jour ne le sont pas.
-    expect(avec.find((l) => l.campaignId === ids['scenario'])?.horsRetention).toBe(false);
+    expect(avec.find((l) => l.campaignId === recente)?.horsRetention, 'la campagne du jour ne l est pas').toBe(false);
   });
 
   it('🔴 retention d instance a ZERO : plus rien n est marque, c est le levier d urgence', async () => {
