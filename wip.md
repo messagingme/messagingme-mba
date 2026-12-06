@@ -27,24 +27,16 @@ l'essai réel sur `woo-test.messagingme.app` (branchée à la SANDBOX).
 
 ## LE CSM VIRTUEL : LE LOT « PARITÉ DU LOT 1 », PUIS LE LOT 2 ET LE PILOTE CALENDLY (EN COURS)
 
-Le lot 7 a fini l'agent de Meta : les 7.1 à 7.5 sont en production (la 7.5 par le run 47555563614, plugin
-0.3.111) et leurs essais réels faits (341, 342, 346 à 348, ces trois-là le 2026-12-06) ; les autres offres
-supérieures du plan `docs/superpowers/plans/2026-12-04-csm-lot7-agent-meta.md` viendront plus tard. Ordre dit à
-Julien le 2026-12-05 : un lot court « parité du lot 1 », puis le pilote Calendly. Julien a relu et validé les six
-besoins du lot 2 le 2026-12-06 : le lot 2 reprend (ses fiches d'aide, un essai réel par besoin, la relecture du
-code, la publication de la compétence `accompagner`).
+Le lot « parité du lot 1 » (plan `docs/superpowers/plans/2026-12-06-csm-parite-lot1.md`), qui rend à Claude sept gestes
+de la console : P1 (les fiches décochées d'une cible, les échecs au-delà de 100) et P2 (renommer un scénario, le passage
+de main seul, un formulaire JSON publié au oui) sont en production depuis le 2026-12-06, plugin 0.3.112 ; leurs essais
+réels restent à jouer sur la SANDBOX, une fois le serveur MCP de la session reconnecté. P3 (l'import Shopify sans
+consentement, l'adresse d'un connecteur au oui d'un admin) est codé et relu (un rouge corrigé : une adresse déguisée sur
+la page du oui), en contrôles et mutations, puis son déploiement et son essai réel.
 
-Les six écarts du lot « parité du lot 1 » (note du 2026-12-05, revérifiés sur `main` ce soir-là) :
-1. une cible filtrée envoyée par Claude part sans aucune exclusion, et la sélection explicite reste bornée à 500
-   contacts ;
-2. Claude ne lit que 100 échecs par campagne et 200 campagnes ;
-3. la console crée les fiches Shopify sans consentement WhatsApp, Claude non (offrir à Claude le geste le plus
-   prudent) ;
-4. la garde sur les scénarios d'origine console, à rejouer en détail ;
-5. la page du oui refuse de publier un formulaire écrit en JSON (`src/mise-en-ligne/envois.ts`) ;
-6. `update_connector_system` ne prend ni l'URL, ni le client_id, ni le scope ; changer l'URL d'un connecteur OAuth
-   envoie ses identifiants vers un autre serveur, donc depuis Claude ce sera au oui.
-Plus « Envoyer au MBA » seul, que la recette refuse (`todo.md`, les essais 346 à 348).
+Ensuite le lot 2 reprend, validé par Julien le 2026-12-06 (ses fiches d'aide, un essai réel par besoin, la relecture du
+code, la publication de la compétence `accompagner`), puis le pilote Calendly. Les autres offres supérieures du plan
+de l'agent de Meta (`docs/superpowers/plans/2026-12-04-csm-lot7-agent-meta.md`) viendront plus tard.
 
 ## LE CSM VIRTUEL, LOT 0 : L'ONGLET ACTIVATION DE /OPS (EN PRODUCTION, UN ESSAI À FINIR)
 

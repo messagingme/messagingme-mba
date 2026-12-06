@@ -22,13 +22,31 @@ Plan `docs/superpowers/plans/2026-12-06-gmail-smtp-email.md`.
   - Le plafond quotidien se reconnaît au seul texte « Mail sending » d'un 429 ; une autre formulation serait rejouée (deux
     reprises courtes) puis rendue « Gmail indisponible ».
 
+## 🟡 CSM virtuel, lot « parité du lot 1 » : ce que les relectures de P1 et P2 ont laissé (2026-12-06, aucun rouge)
+
+Plan `docs/superpowers/plans/2026-12-06-csm-parite-lot1.md`.
+- **La console rend une 500 sur un `excludeIds` qui n'est pas un uuid** (la cible de l'action en masse) : Claude ne
+  l'atteint pas (`lireCibleMcp` le refuse) et l'écran n'en envoie jamais ; un appel direct à la route, si.
+- **`list_campaigns` décale ses pages quand une campagne arrive** : triée par date de création, la plus récente d'abord,
+  une campagne créée entre deux pages fait relire la dernière de la précédente. Un curseur, comme `list_campaign_failures`.
+- **La page du oui d'un formulaire JSON ne nomme pas le serveur qu'il appelle** (l'`endpoint_uri` du flow chez Meta) :
+  elle dit seulement qu'il en appelle un. Le lire à la relève et le nommer.
+- **`update_scenario` peut faire d'un scénario envoyable un passage de main** pendant qu'une campagne d'avant le figeage
+  des ouvertures (9d, `ouverture_figee`) le lance : chaque destinataire suivant passerait à l'équipe ou à l'agent de
+  Meta sans recevoir de message. La console le permet déjà sur ses propres scénarios. Refuser ce passage vers une
+  ouverture nulle tant qu'une campagne active le lance, ou le dire.
+- **Une attente avant le passage de main est refusée depuis Claude, la console l'accepte** : `passeLaMain` ne vaut que
+  pour « rien ne part », et la raison d'une attente est une autre. Accepter « aucun bloc n'envoie », avec son test.
+- **Défaut ancien, hors lot, à trancher par Julien : la réponse d'un formulaire est rangée par son `_ref` sans vérifier
+  l'espace du numéro qui l'a reçue** (`findByRef`, `src/flow/store.pg.ts`, et `processFlowCompletions`,
+  `src/webhooks/flow-mapping.ts`). Exploitable seulement depuis un WABA partagé entre deux espaces : le `_ref` est un uuid
+  tiré au hasard, lisible dans le JSON d'un formulaire du même WABA ; l'éditeur JSON de Claude refuse la clé, mais un
+  formulaire dupliqué dans WhatsApp Manager la garde. Ses réponses, case de consentement comprise, iraient alors dans
+  les fiches de l'autre espace. Non mesuré : un WABA partagé existe-t-il en production. Borner la recherche à l'espace du
+  numéro destinataire.
+
 ## 🟡 CSM virtuel, lot 7 : ce que les essais réels 346 à 348 ont relevé (2026-12-06)
 
-- **« Envoyer au MBA » seul ne s'écrit pas depuis Claude.** `create_scenario` refuse `{ "vers_mba": {} }` en entrée
-  (« rien ne part ») : `scanOpening` (`src/workflow/engine.ts`, et `src/workflow/fenetre-moteur.ts`) ne compte comme
-  envoi de session que le bloc agent IA. La console publie ce scénario, lancé par un mot-clé. Compter `vers_mba` comme
-  un envoi de session : l'écriture passe, et un envoi exige alors la fenêtre de 24 h au lieu d'être refusé. Chemin
-  d'envoi : relecture du diff. Avec le lot « parité du lot 1 ».
 - **`get_meta_agent` dit à Claude que les outils et les connecteurs se règlent dans WhatsApp Manager** (tâches
   facultatives `connectors` et `tools`, `src/mba/completion.ts`), faux depuis la 7.4. La console masque ces deux
   lignes ; Claude les lit, et pourrait y renvoyer un client.

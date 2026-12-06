@@ -5,6 +5,32 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-06 : CSM virtuel, lot « parité du lot 1 » : P1 et P2 en production, le plugin 0.3.112
+
+Plan `docs/superpowers/plans/2026-12-06-csm-parite-lot1.md`. Deux livraisons sur trois, sans migration :
+
+- P1 (`717282731`) : les fiches décochées d'une cible (`exclude_contact_ids`) et les échecs d'une campagne au-delà
+  de 100 (`list_campaign_failures`, `list_campaigns` avec `offset`). Partie en production avec le correctif de
+  l'agent IA d'une autre session (run 47679928709, épinglé sur `9b2487233`), à qui le lot a été confirmé relu, CI
+  verte et sans migration.
+- P2 (`7d8c78211`) : `rename_scenario`, le scénario de passage de main seul (ouverture nulle, un envoi le refuse
+  toujours, `scannerOuverture` inchangé) et la publication au oui d'un formulaire écrit en JSON. Run 47680981564,
+  épinglé sur `7d8c78211` ; workers relus en `7d8c78211`, `/health` 200.
+- Le plugin 0.3.112 (run 47686978298, sur `f696e9bdf`) : son README nomme les deux outils neufs ; le dépôt publié est
+  identique blob par blob au `plugin/` de `main` (17 fichiers).
+
+Les relectures : aucun rouge en P1 ni en P2, leurs jaunes corrigés dans la livraison (le plan les dit), le reste au
+backlog. P1 : 25 mutations vues rouges, dont 8 sur le banc PGlite ; P2 : 17, dont 2. La suite entière a relevé deux
+défauts de P2 avant son push, que les tests ciblés ne voyaient pas : une description qui dictait sa conduite à Claude
+(`tests/mcp-repertoire.test.ts`) et la méthode de renommage absente de l'inventaire du magasin des scénarios
+(`tests/workflow-store-systeme.test.ts`). Les essais réels de P1 et P2 restent à jouer : le serveur MCP de la session
+garde son ancien schéma tant qu'il n'est pas reconnecté.
+
+🔴 Un déploiement se lit au commit qu'il EXTRAIT, jamais à la liste des runs : `gh run list` affiche pour un
+`workflow_dispatch` la tête de `main` au lancement (ici `425fe4e5b`, deux commits WooCommerce), alors que le run
+était épinglé sur `7d8c78211` par `-f commit`. Une autre session a cru son lot parti avec ; le journal du job
+`construire` (« HEAD is now at 7d8c78211 », l'image `mba:7d8c78211…`) a tranché, et elle a lancé le sien.
+
 ## 2026-12-06 : un agent IA qui répond en appelant un outil ne restait plus muet
 
 Essai réel de Julien sur l'agent de Pigier Paris (Eduservices). À « Je suis en terminale, le commerce m'intéresse »,
