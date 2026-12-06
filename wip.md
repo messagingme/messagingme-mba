@@ -82,6 +82,13 @@ poussé en `f12220262` (revue finale de `972c776d2` : aucun rouge, ses jaunes da
 depuis le 2026-12-05 (run unique 47462760013, 0345 relue en base), et le plugin 0.3.108, qui porte sa ligne, est publié
 (run 47512470371). Reste l'essai réel (`docs/prive/ESSAIS-REELS.md`, 344).
 
+## GMAIL DANS TOOLS > SMTP EMAIL (EN COURS)
+
+Plan `docs/superpowers/plans/2026-12-06-gmail-smtp-email.md`. La migration 0349 est en production (run 47664976254) ; le
+code attend son déploiement. Puis les gestes de Julien côté Google (`docs/prive/google/gmail-verification.md` : le droit
+`gmail.send`, l'adresse de retour, `GOOGLE_CLIENT_SECRET` commun avec Google Sheets, le paragraphe de confidentialité,
+la vérification) et l'essai réel de la SANDBOX.
+
 ## L'INTÉGRATION GOOGLE SHEETS, POUR EDUSERVICES (EN PRODUCTION, RESTENT LES RÉGLAGES GOOGLE ET L'ESSAI RÉEL)
 
 Plan `docs/superpowers/plans/2026-12-04-integration-google-sheets.md`, spec du même jour (Pro et au-delà, OAuth sur le

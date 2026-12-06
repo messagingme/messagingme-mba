@@ -6,6 +6,7 @@ import { signSession } from '../src/auth/token';
 import type { UserAuthStore, EmailIdentity } from '../src/auth/store';
 import type { EmailRoutesDeps, EmailAccountsDep, EmailTemplatesDep } from '../src/http/email';
 import { EmailAccountResolver } from '../src/email/resolver';
+import { gmailInutilise, revocationGmailInutilisee } from './email-faux';
 import type { EmailAccount, EmailAccountInput, EmailAccountUpdate, EmailTemplate, EmailTemplateInput, EmailTemplateUpdate } from '../src/email/types';
 import type { AuditSink } from '../src/audit/journal';
 
@@ -42,11 +43,20 @@ function fakeAccountsStore(): { dep: EmailAccountsDep; rows: Map<string, StoredA
     label !== undefined && [...rows.values()].some((r) => r.tenantId === tenantId && r.label === label && r.id !== id);
   const dep: EmailAccountsDep = {
     list: async (tenantId) => [...rows.values()].filter((r) => r.tenantId === tenantId).map(({ password: _password, ...a }) => a),
+    getById: async (tenantId, id) => {
+      const row = rows.get(id);
+      if (!row || row.tenantId !== tenantId) return null;
+      const { password: _password, ...a } = row;
+      return a;
+    },
+    getDecrypted: async (tenantId, id) => { const row = rows.get(id); return row && row.tenantId === tenantId ? { ...row } : null; },
+    creerGmail: async () => { throw new Error('aucune boîte Gmail dans cette suite'); },
+    renouvelerJetonGmail: async () => { throw new Error('aucune boîte Gmail dans cette suite'); },
     create: async (tenantId, input: EmailAccountInput) => {
       if (pris(tenantId, input.label)) throw doublon();
       const id = nextId();
       const row: StoredAccount = {
-        id, tenantId, label: input.label, host: input.host, port: input.port, secure: input.secure,
+        id, tenantId, fournisseur: 'smtp', accesRetireLe: null, label: input.label, host: input.host, port: input.port, secure: input.secure,
         username: input.username, password: input.password, fromAddress: input.fromAddress,
         fromName: input.fromName ?? null, replyTo: input.replyTo ?? null, verifiedAt: null,
         createdAt: new Date().toISOString(),
@@ -114,7 +124,7 @@ function fakeTemplatesStore(): { dep: EmailTemplatesDep; rows: Map<string, Email
 /** Vrai module d'envoi avec dépôt et transport factices : la route ne voit ni transport ni compte déchiffré. */
 function fakeResolver(accountRows: Map<string, StoredAccount>, sendMail: (msg: unknown) => Promise<unknown>): { dep: EmailRoutesDeps['resolver']; invalidated: string[] } {
   const invalidated: string[] = [];
-  const resolver = new EmailAccountResolver({
+  const resolver = new EmailAccountResolver({ gmail: gmailInutilise,
     comptes: { getDecrypted: async (tenantId, accountId) => {
       const row = accountRows.get(accountId);
       return row?.tenantId === tenantId ? { ...row } : null;
@@ -134,7 +144,11 @@ function app(sendMail: (msg: unknown) => Promise<unknown> = vi.fn().mockResolved
   const resolver = fakeResolver(accounts.rows, sendMail);
   const audits: Array<{ tenant: string; acteur: { userId: string | null; email: string | null }; action: string; cible: { kind: string; id: string }; detail: Record<string, unknown> | undefined }> = [];
   const audit: AuditSink = async (tenant, acteur, action, cible, detail) => { audits.push({ tenant, acteur, action, cible, detail }); };
-  const deps: EmailRoutesDeps = { audit, accounts: accounts.dep, templates: templates.dep, resolver: resolver.dep };
+  const deps: EmailRoutesDeps = {
+    audit, accounts: accounts.dep, templates: templates.dep, resolver: resolver.dep,
+    // Gmail indisponible ici : ses routes ont leur suite (`tests/http-email-gmail.test.ts`).
+    gmail: { oauth: { clientId: '', clientSecret: '', http: { requete: async () => { throw new Error('Google non attendu'); } } }, secretEtat: SECRET, originesConsole: [], disponible: false, revocation: revocationGmailInutilisee },
+  };
   const server = buildServer({ queue: new FakeQueue(), auth: { users: noUsers, secret: SECRET }, email: deps });
   return { server, accountRows: accounts.rows, templateRows: templates.rows, invalidated: resolver.invalidated, audits };
 }

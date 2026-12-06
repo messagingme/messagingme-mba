@@ -151,6 +151,15 @@ export class PgConnexionsGoogle {
     return r.rows[0]?.n ?? 0;
   }
 
+  /**
+   * Les connexions Google Sheets d'un compte, TOUS espaces confondus, le sien compris : la suppression d'une boîte Gmail du
+   * même compte ne révoque l'accès chez Google que s'il n'en reste aucune (`src/http/email.ts`).
+   */
+  async connexionsDuCompte(email: string): Promise<number> {
+    const r = await this.pool.query<{ n: number }>('select count(*)::int as n from google_connexions where lower(email) = lower($1)', [email]);
+    return r.rows[0]?.n ?? 0;
+  }
+
   async sheets(tenantId: string): Promise<SheetGoogle[]> {
     const r = await this.pool.query<LigneSheet>(
       'select spreadsheet_id, nom, choisie_le from google_sheets where tenant_id = $1 order by choisie_le, spreadsheet_id', [tenantId],

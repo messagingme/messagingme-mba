@@ -1,6 +1,9 @@
 import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
 import { sendSmtpEmail, buildTransport } from '../src/email/smtp';
 import { EmailAccountResolver } from '../src/email/resolver';
+import { gmailInutilise } from './email-faux';
+import { AccesGmailRetire } from '../src/email/gmail';
+import { ConnexionGoogleRefusee } from '../src/google/oauth';
 import { estRefusAdresseInterne, ouvrirSocketPublique } from '../src/lib/connexion-publique';
 import { createServer } from 'node:net';
 import type { AddressInfo } from 'node:net';
@@ -9,7 +12,7 @@ import type { DecryptedEmailAccount } from '../src/email/types';
 /** Boîte de référence, toujours avec nom d'expéditeur et reply-to (les variantes sans les deux sont
  *  construites par override ponctuel dans les tests qui en ont besoin). */
 const account: DecryptedEmailAccount = {
-  id: 'a1', tenantId: 't1', label: 'support', host: 'h', port: 465, secure: true,
+  id: 'a1', tenantId: 't1', fournisseur: 'smtp', accesRetireLe: null, label: 'support', host: 'h', port: 465, secure: true,
   username: 'u', password: 'p', fromAddress: 'support@ex.fr', fromName: 'Support',
   replyTo: 'rep@ex.fr', verifiedAt: null, createdAt: 'now',
 };
@@ -188,7 +191,7 @@ describe('buildTransport : la connexion passe par la socket vérifiée', () => {
 describe('EmailAccountResolver', () => {
   it('prépare un envoi sans exposer la boîte déchiffrée ni le transport', async () => {
     const sendMail = vi.fn().mockResolvedValue({});
-    const r = new EmailAccountResolver({
+    const r = new EmailAccountResolver({ gmail: gmailInutilise,
       comptes: { getDecrypted: vi.fn().mockResolvedValue(account) },
       buildTransport: () => ({ sendMail }) as never,
     });
@@ -207,7 +210,7 @@ describe('EmailAccountResolver', () => {
   it('met en cache l’envoi préparé par boîte : le 2e appel ne reconstruit pas et renvoie la même fonction', async () => {
     const build = vi.fn(() => ({ sendMail: vi.fn() }) as never);
     const getDecrypted = vi.fn().mockResolvedValue(account);
-    const r = new EmailAccountResolver({ comptes: { getDecrypted }, buildTransport: build });
+    const r = new EmailAccountResolver({ gmail: gmailInutilise, comptes: { getDecrypted }, buildTransport: build });
 
     const first = await r.prepareSend('t1', 'a1');
     const second = await r.prepareSend('t1', 'a1');
@@ -221,7 +224,7 @@ describe('EmailAccountResolver', () => {
   it('invalidate() force une reconstruction (nouvel appel à buildTransport et getDecrypted)', async () => {
     const build = vi.fn(() => ({ sendMail: vi.fn() }) as never);
     const getDecrypted = vi.fn().mockResolvedValue(account);
-    const r = new EmailAccountResolver({ comptes: { getDecrypted }, buildTransport: build });
+    const r = new EmailAccountResolver({ gmail: gmailInutilise, comptes: { getDecrypted }, buildTransport: build });
 
     await r.prepareSend('t1', 'a1');
     r.invalidate('a1');
@@ -235,7 +238,7 @@ describe('EmailAccountResolver', () => {
     const close = vi.fn();
     const build = vi.fn(() => ({ sendMail: vi.fn(), close }) as never);
     const getDecrypted = vi.fn().mockResolvedValue(account);
-    const r = new EmailAccountResolver({ comptes: { getDecrypted }, buildTransport: build });
+    const r = new EmailAccountResolver({ gmail: gmailInutilise, comptes: { getDecrypted }, buildTransport: build });
 
     await r.prepareSend('t1', 'a1');
     r.invalidate('a1');
@@ -249,21 +252,21 @@ describe('EmailAccountResolver', () => {
     });
     const build = vi.fn(() => ({ sendMail: vi.fn(), close }) as never);
     const getDecrypted = vi.fn().mockResolvedValue(account);
-    const r = new EmailAccountResolver({ comptes: { getDecrypted }, buildTransport: build });
+    const r = new EmailAccountResolver({ gmail: gmailInutilise, comptes: { getDecrypted }, buildTransport: build });
 
     await r.prepareSend('t1', 'a1');
     expect(() => r.invalidate('a1')).not.toThrow();
   });
 
   it("invalidate() sur une boîte jamais mise en cache ne lève pas", () => {
-    const r = new EmailAccountResolver({ comptes: { getDecrypted: vi.fn() }, buildTransport: vi.fn() });
+    const r = new EmailAccountResolver({ gmail: gmailInutilise, comptes: { getDecrypted: vi.fn() }, buildTransport: vi.fn() });
     expect(() => r.invalidate('inconnu')).not.toThrow();
   });
 
   it('boîte introuvable (getDecrypted -> null) : renvoie null et ne met rien en cache', async () => {
     const build = vi.fn(() => ({ sendMail: vi.fn() }) as never);
     const getDecrypted = vi.fn().mockResolvedValue(null);
-    const r = new EmailAccountResolver({ comptes: { getDecrypted }, buildTransport: build });
+    const r = new EmailAccountResolver({ gmail: gmailInutilise, comptes: { getDecrypted }, buildTransport: build });
 
     const result = await r.prepareSend('t1', 'inconnu');
 
@@ -282,7 +285,7 @@ describe('EmailAccountResolver : TTL du cache (borne la staleness inter-process)
     let now = 0;
     const build = vi.fn(() => ({ sendMail: vi.fn() }) as never);
     const getDecrypted = vi.fn().mockResolvedValue(account);
-    const r = new EmailAccountResolver({ comptes: { getDecrypted }, buildTransport: build, cacheTtlMs: 1000, now: () => now });
+    const r = new EmailAccountResolver({ gmail: gmailInutilise, comptes: { getDecrypted }, buildTransport: build, cacheTtlMs: 1000, now: () => now });
 
     const first = await r.prepareSend('t1', 'a1');
     now += 999; // juste avant expiration (now - at = 999 < ttl 1000)
@@ -298,7 +301,7 @@ describe('EmailAccountResolver : TTL du cache (borne la staleness inter-process)
     const close = vi.fn();
     const build = vi.fn(() => ({ sendMail: vi.fn(), close }) as never);
     const getDecrypted = vi.fn().mockResolvedValue(account);
-    const r = new EmailAccountResolver({ comptes: { getDecrypted }, buildTransport: build, cacheTtlMs: 1000, now: () => now });
+    const r = new EmailAccountResolver({ gmail: gmailInutilise, comptes: { getDecrypted }, buildTransport: build, cacheTtlMs: 1000, now: () => now });
 
     const first = await r.prepareSend('t1', 'a1');
     now += 1000; // TTL écoulé (now - at = 1000 >= ttl 1000 -> traité comme un miss)
@@ -321,7 +324,7 @@ describe('EmailAccountResolver — isolation multi-tenant (clé de cache composi
     const build = vi.fn(() => ({ sendMail: vi.fn() }) as never);
     // getDecrypted simule le scoping réel : seul le tenant propriétaire (t1) obtient un compte.
     const getDecrypted = vi.fn(async (tenantId: string) => (tenantId === 't1' ? account : null));
-    const r = new EmailAccountResolver({ comptes: { getDecrypted }, buildTransport: build });
+    const r = new EmailAccountResolver({ gmail: gmailInutilise, comptes: { getDecrypted }, buildTransport: build });
 
     const forTenantA = await r.prepareSend('t1', 'a1'); // remplit le cache pour (t1, a1)
     expect(forTenantA).not.toBeNull();
@@ -335,7 +338,7 @@ describe('EmailAccountResolver — isolation multi-tenant (clé de cache composi
   it('même couple (tenant, accountId) demandé deux fois : le hit légitime sert bien du cache (buildTransport une seule fois)', async () => {
     const build = vi.fn(() => ({ sendMail: vi.fn() }) as never);
     const getDecrypted = vi.fn().mockResolvedValue(account);
-    const r = new EmailAccountResolver({ comptes: { getDecrypted }, buildTransport: build });
+    const r = new EmailAccountResolver({ gmail: gmailInutilise, comptes: { getDecrypted }, buildTransport: build });
 
     const first = await r.prepareSend('t1', 'a1');
     const second = await r.prepareSend('t1', 'a1');
@@ -347,13 +350,41 @@ describe('EmailAccountResolver — isolation multi-tenant (clé de cache composi
   it("invalidate(accountId) supprime l'entrée composite : l'appel suivant reconstruit (buildTransport et getDecrypted rappelés)", async () => {
     const build = vi.fn(() => ({ sendMail: vi.fn() }) as never);
     const getDecrypted = vi.fn().mockResolvedValue(account);
-    const r = new EmailAccountResolver({ comptes: { getDecrypted }, buildTransport: build });
+    const r = new EmailAccountResolver({ gmail: gmailInutilise, comptes: { getDecrypted }, buildTransport: build });
 
     await r.prepareSend('t1', 'a1');
     r.invalidate('a1');
     await r.prepareSend('t1', 'a1');
 
     expect(build).toHaveBeenCalledTimes(2);
+    expect(getDecrypted).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('EmailAccountResolver : une boîte Gmail', () => {
+  const gmailBoite: DecryptedEmailAccount = { ...account, fournisseur: 'gmail', host: 'gmail.googleapis.com', port: 443, password: 'rafraichissement' };
+
+  it('n’ouvre aucun transport SMTP et envoie par l’API Gmail', async () => {
+    const build = vi.fn();
+    const requete = vi.fn(async () => ({ status: 200, json: {}, headers: {} }));
+    const r = new EmailAccountResolver({
+      comptes: { getDecrypted: vi.fn().mockResolvedValue(gmailBoite) }, buildTransport: build,
+      gmail: { jetons: { jetonAcces: async () => 'acces', oublier: () => {} }, http: { requete }, marquerAccesRetire: async () => true },
+    });
+    await (await r.prepareSend('t1', 'a1'))!({ to: 'x@ex.fr', subject: 'S', text: 'T' });
+    expect(build).not.toHaveBeenCalled();
+    expect(requete).toHaveBeenCalledWith('POST', 'https://gmail.googleapis.com/gmail/v1/users/me/messages/send', expect.anything(), expect.anything(), expect.anything());
+  });
+
+  it('un accès retiré vide l’entrée du cache : l’envoi suivant relit la boîte', async () => {
+    const getDecrypted = vi.fn().mockResolvedValue(gmailBoite);
+    const r = new EmailAccountResolver({
+      comptes: { getDecrypted }, buildTransport: vi.fn(),
+      gmail: { jetons: { jetonAcces: async () => { throw new ConnexionGoogleRefusee(); }, oublier: () => {} }, http: { requete: vi.fn() }, marquerAccesRetire: async () => true },
+    });
+    const send = (await r.prepareSend('t1', 'a1'))!;
+    await expect(send({ to: 'x@ex.fr', subject: 'S', text: 'T' })).rejects.toBeInstanceOf(AccesGmailRetire);
+    await r.prepareSend('t1', 'a1');
     expect(getDecrypted).toHaveBeenCalledTimes(2);
   });
 });

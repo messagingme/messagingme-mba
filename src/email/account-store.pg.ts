@@ -1,16 +1,18 @@
 import type { Pool } from 'pg';
 import { encryptSecret, decryptSecret } from '../crypto/secretbox';
 import { config } from '../config';
-import type { EmailAccount, DecryptedEmailAccount, EmailAccountInput, EmailAccountUpdate } from './types';
+import { HOTE_API_GMAIL, type EmailAccount, type DecryptedEmailAccount, type EmailAccountInput, type EmailAccountUpdate, type FournisseurBoite } from './types';
 import { scenariosQuiEnvoient } from './usages.pg';
 
-const COLS = `id, tenant_id, label, host, port, secure, username, from_address, from_name, reply_to,
+const COLS = `id, tenant_id, fournisseur, acces_retire_le, label, host, port, secure, username, from_address, from_name, reply_to,
   verified_at, created_at`;
 
 /** Forme brute d'une ligne `email_accounts` (colonnes de COLS, jamais le secret). */
 interface EmailAccountRow {
   id: string;
   tenant_id: string;
+  fournisseur: FournisseurBoite;
+  acces_retire_le: Date | null;
   label: string;
   host: string;
   port: number;
@@ -33,6 +35,8 @@ function toAccount(r: EmailAccountRow): EmailAccount {
   return {
     id: r.id,
     tenantId: r.tenant_id,
+    fournisseur: r.fournisseur,
+    accesRetireLe: r.acces_retire_le ? r.acces_retire_le.toISOString() : null,
     label: r.label,
     host: r.host,
     port: r.port,
@@ -116,6 +120,63 @@ export class PgEmailAccountStore {
       vals,
     );
     return rows[0] ? toAccount(rows[0]) : null;
+  }
+
+  /**
+   * Range une boîte Gmail connectée par OAuth (`src/http/email.ts`). Le jeton de rafraîchissement est chiffré ici, comme
+   * un mot de passe SMTP ; l'adresse du compte, vérifiée par Google, devient l'identifiant ET l'adresse d'envoi.
+   */
+  async creerGmail(tenantId: string, e: { label: string; email: string; jeton: string }): Promise<EmailAccount> {
+    const email = e.email.trim().toLowerCase();
+    const { rows } = await this.pool.query<EmailAccountRow>(
+      `insert into email_accounts
+         (tenant_id, fournisseur, label, host, port, secure, username, password_enc, from_address)
+       values ($1, 'gmail', $2, $3, 443, true, $4, $5, $4) returning ${COLS}`,
+      [tenantId, e.label, HOTE_API_GMAIL, email, encryptSecret(e.jeton, config.ENCRYPTION_KEY)],
+    );
+    return toAccount(rows[0]!);
+  }
+
+  /**
+   * Remplace le jeton d'une boîte Gmail reconnectée et lève l'accès retiré, si le compte connecté est bien celui de la
+   * boîte : une autre adresse changerait l'expéditeur des scénarios en silence.
+   */
+  async renouvelerJetonGmail(tenantId: string, id: string, e: { email: string; jeton: string }): Promise<'ok' | 'autre_adresse' | 'introuvable'> {
+    const { rows } = await this.pool.query<{ from_address: string }>(
+      `select from_address from email_accounts where tenant_id=$1 and id=$2 and fournisseur='gmail' and deleted_at is null`,
+      [tenantId, id],
+    );
+    const boite = rows[0];
+    if (!boite) return 'introuvable';
+    if (boite.from_address.toLowerCase() !== e.email.trim().toLowerCase()) return 'autre_adresse';
+    const { rowCount } = await this.pool.query(
+      `update email_accounts set password_enc=$3, acces_retire_le=null, updated_at=now()
+        where tenant_id=$1 and id=$2 and fournisseur='gmail' and deleted_at is null`,
+      [tenantId, id, encryptSecret(e.jeton, config.ENCRYPTION_KEY)],
+    );
+    return (rowCount ?? 0) > 0 ? 'ok' : 'introuvable';
+  }
+
+  /** Marque l'accès Gmail retiré par Google. Vrai au seul PREMIER marquage : le journal des erreurs n'en dit qu'une ligne. */
+  async marquerAccesRetire(tenantId: string, id: string): Promise<boolean> {
+    const { rowCount } = await this.pool.query(
+      `update email_accounts set acces_retire_le=now()
+        where tenant_id=$1 and id=$2 and fournisseur='gmail' and acces_retire_le is null and deleted_at is null`,
+      [tenantId, id],
+    );
+    return (rowCount ?? 0) > 0;
+  }
+
+  /**
+   * Les boîtes Gmail vivantes d'un compte Google, TOUS espaces confondus : une révocation chez Google retire à l'application
+   * tous les droits du compte, donc elle n'a lieu que si plus rien ne s'en sert. Ne rend qu'un nombre.
+   */
+  async boitesGmailDuCompte(email: string): Promise<number> {
+    const { rows } = await this.pool.query<{ n: number }>(
+      `select count(*)::int as n from email_accounts where fournisseur='gmail' and deleted_at is null and lower(from_address)=lower($1)`,
+      [email.trim()],
+    );
+    return rows[0]?.n ?? 0;
   }
 
   async softDelete(tenantId: string, id: string): Promise<boolean> {

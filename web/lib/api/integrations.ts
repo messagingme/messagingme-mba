@@ -385,6 +385,10 @@ export function createWorkflowTestLink(tenantId: string, workflowId: string): Pr
 // --- Email : boîtes SMTP du node « Envoi de mail » (Tools > SMTP email, admin-only) ---
 
 export interface EmailAccount {
+  /** `gmail` : connectée par « Connecter Gmail » (OAuth), seuls son libellé, son nom d'expéditeur et sa réponse à se modifient. */
+  fournisseur: 'smtp' | 'gmail';
+  /** Google a retiré l'accès à cette boîte Gmail (ISO) : à reconnecter. Toujours null en SMTP. */
+  accesRetireLe: string | null;
   id: string;
   label: string;
   host: string;
@@ -411,8 +415,17 @@ export interface EmailAccountInput {
   fromName?: string | null;
   replyTo?: string | null;
 }
-export function listEmailAccounts(tenantId: string): Promise<{ accounts: EmailAccount[] }> {
-  return request<{ accounts: EmailAccount[] }>(`/tenants/${tenantId}/email/accounts`);
+/** `gmailDisponible` : l'instance a son client OAuth Google, le bouton « Connecter Gmail » s'affiche. */
+export function listEmailAccounts(tenantId: string): Promise<{ accounts: EmailAccount[]; gmailDisponible: boolean }> {
+  return request<{ accounts: EmailAccount[]; gmailDisponible: boolean }>(`/tenants/${tenantId}/email/accounts`);
+}
+/** L'adresse de Google où envoyer l'admin, pour une boîte neuve ou pour reconnecter `boiteId`. */
+export function autoriserGmail(tenantId: string, corps: { origine: string; boiteId?: string }): Promise<{ adresse: string }> {
+  return request<{ adresse: string }>(`/tenants/${tenantId}/email/gmail/autorisation`, { method: 'POST', body: JSON.stringify(corps) });
+}
+/** Le retour de Google : le code et l'état passés à l'API, qui crée la boîte ou la reconnecte. */
+export function connecterGmail(tenantId: string, corps: { code: string; etat: string; origine: string }): Promise<EmailAccount> {
+  return request<EmailAccount>(`/tenants/${tenantId}/email/gmail/connexion`, { method: 'POST', body: JSON.stringify(corps) });
 }
 export function createEmailAccount(tenantId: string, input: EmailAccountInput): Promise<EmailAccount> {
   return request<EmailAccount>(`/tenants/${tenantId}/email/accounts`, { method: 'POST', body: JSON.stringify(input) });

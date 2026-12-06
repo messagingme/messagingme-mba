@@ -132,4 +132,55 @@ describe.skipIf(!url)('PgEmailAccountStore (Postgres réel, Supabase)', () => {
     const verified = await store.getById(tenantId, acc.id);
     expect(verified?.verifiedAt).not.toBeNull();
   });
+
+  it('une boîte créée par create() reste smtp, sans accès retiré', async () => {
+    const store = new PgEmailAccountStore(pool);
+    const acc = await store.create(tenantId, baseInput('smtp-fournisseur-itest', 'smtp-f@exemple.fr'));
+    expect(acc.fournisseur).toBe('smtp');
+    expect(acc.accesRetireLe).toBeNull();
+  });
+
+  it('creerGmail range une boîte gmail : point d’accès de l’API, adresse en minuscules, jeton chiffré', async () => {
+    const store = new PgEmailAccountStore(pool);
+    const acc = await store.creerGmail(tenantId, { label: 'gmail-itest', email: 'Ventes@Exemple.fr', jeton: 'jeton-rafraichissement-1' });
+    expect(acc).toMatchObject({ fournisseur: 'gmail', host: 'gmail.googleapis.com', port: 443, secure: true, username: 'ventes@exemple.fr', fromAddress: 'ventes@exemple.fr', accesRetireLe: null });
+    const dec = await store.getDecrypted(tenantId, acc.id);
+    expect(dec?.password).toBe('jeton-rafraichissement-1');
+    const brut = (await pool.query<{ password_enc: string }>('select password_enc from email_accounts where id = $1', [acc.id])).rows[0]!;
+    expect(brut.password_enc).not.toContain('jeton-rafraichissement-1');
+  });
+
+  it('marquerAccesRetire : vrai au premier marquage seulement, sans effet depuis un autre espace ; renouvelerJetonGmail le lève', async () => {
+    const store = new PgEmailAccountStore(pool);
+    const acc = await store.creerGmail(tenantId, { label: 'gmail-retire-itest', email: 'support@exemple.fr', jeton: 'jeton-avant' });
+    expect(await store.marquerAccesRetire(otherTenantId, acc.id)).toBe(false);
+    expect(await store.marquerAccesRetire(tenantId, acc.id)).toBe(true);
+    expect(await store.marquerAccesRetire(tenantId, acc.id)).toBe(false);
+    expect((await store.getById(tenantId, acc.id))?.accesRetireLe).not.toBeNull();
+
+    // Un autre compte Google : refusé, le jeton reste celui d'avant.
+    expect(await store.renouvelerJetonGmail(tenantId, acc.id, { email: 'autre@exemple.fr', jeton: 'jeton-intrus' })).toBe('autre_adresse');
+    expect((await store.getDecrypted(tenantId, acc.id))?.password).toBe('jeton-avant');
+    // Depuis un autre espace, ou sur une boîte SMTP : introuvable.
+    expect(await store.renouvelerJetonGmail(otherTenantId, acc.id, { email: 'support@exemple.fr', jeton: 'x' })).toBe('introuvable');
+    const smtp = await store.create(tenantId, baseInput('smtp-renouv-itest', 'support@exemple.fr'));
+    expect(await store.renouvelerJetonGmail(tenantId, smtp.id, { email: 'support@exemple.fr', jeton: 'x' })).toBe('introuvable');
+    // Le même compte, casse différente : renouvelé, et l'accès n'est plus retiré.
+    expect(await store.renouvelerJetonGmail(tenantId, acc.id, { email: 'Support@Exemple.FR', jeton: 'jeton-apres' })).toBe('ok');
+    const apres = await store.getDecrypted(tenantId, acc.id);
+    expect(apres?.password).toBe('jeton-apres');
+    expect(apres?.accesRetireLe).toBeNull();
+  });
+
+  it('boitesGmailDuCompte compte les boîtes gmail vivantes de tous les espaces, ni une supprimée ni une smtp', async () => {
+    const store = new PgEmailAccountStore(pool);
+    const email = 'compte-partage@exemple.fr';
+    expect(await store.boitesGmailDuCompte(email)).toBe(0);
+    await store.creerGmail(tenantId, { label: 'gmail-compte-1', email, jeton: 'a' });
+    const deux = await store.creerGmail(otherTenantId, { label: 'gmail-compte-2', email: 'Compte-Partage@exemple.fr', jeton: 'b' });
+    await store.create(tenantId, baseInput('smtp-meme-adresse', email));
+    expect(await store.boitesGmailDuCompte(email)).toBe(2);
+    await store.softDelete(otherTenantId, deux.id);
+    expect(await store.boitesGmailDuCompte(email)).toBe(1);
+  });
 });

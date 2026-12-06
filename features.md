@@ -1122,13 +1122,25 @@ Troisième canal, réservé aux scénarios : il n'existe ni campagne e-mail ni i
 de scénario envoie un mail à l'adresse portée par la fiche du contact.
 
 - ✅ **Connecter sa boîte** (menu **Tools** > **SMTP email**, admin ; c'était « Boîtes email », dans le menu du
-  compte en haut à droite, jusqu'au 2026-10-13) : on
+  compte en haut à droite, jusqu'au 2026-10-13) : par « Connecter une boîte SMTP », on
   déclare une ou plusieurs boîtes SMTP (nom d'affichage, serveur, port, identifiant, mot de
   passe, adresse d'expéditeur, nom d'expéditeur, adresse de réponse). Le mot de passe est
   **chiffré chez nous et jamais réaffiché** : un champ laissé vide à l'édition veut dire
   « inchangé ». Un bouton **« Tester »** envoie un vrai message à l'adresse de votre choix, ce
   qui est le seul moyen de savoir qu'un mot de passe d'application est bon avant qu'un client
   n'en fasse les frais.
+- ✅ **Connecter Gmail** (2026-12-06, plan `docs/superpowers/plans/2026-12-06-gmail-smtp-email.md`) : « Connecter
+  Gmail » ouvre Google, où l'admin choisit son compte (Gmail ou Google Workspace) et accepte l'envoi de mails, sans
+  mot de passe à saisir. La boîte arrive dans la liste avec la pastille « Gmail » et sert partout où sert une boîte
+  SMTP (le bloc « Envoi de mail », « Tester », les scénarios faits par Claude). Elle envoie par l'API Gmail, depuis
+  l'adresse du compte : seul l'envoi est demandé à Google, jamais la lecture de la boîte. Seuls son libellé, son nom
+  d'expéditeur et son adresse de réponse se modifient. Si Google retire l'accès (mot de passe changé, accès révoqué,
+  administrateur Workspace), la ligne dit « Accès retiré » et « Reconnecter » garde la même boîte : les scénarios
+  continuent sans retouche. Depuis un scénario, l'accès retiré et le plafond quotidien de Gmail (500 destinataires par
+  jour en gmail.com, 2 000 en Workspace) entrent au journal des erreurs système, une fois. Supprimer la boîte retire
+  l'accès chez Google, sauf si une autre boîte Gmail ou Google Sheets se sert du même compte. Tant que Google n'a pas
+  validé l'application, son écran « Google n'a pas validé cette application » passe avant l'accord (« Paramètres
+  avancés », puis « Accéder à Messaging Me »).
 - ✅ **Écrire ses modèles** (menu **Contenu > Modèles d'email**) : un nom, un sujet, un corps,
   au choix en **texte simple** ou en **HTML brut** (pour coller un mail préparé ailleurs). En
   HTML, un **aperçu** rend le mail sous son code, à chaque frappe (isolé : aucun script n'y

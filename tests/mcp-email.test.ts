@@ -3,7 +3,7 @@ import { OUTILS, outilsPour, type DepsMcp } from '../src/mcp/outils';
 import type { DepsEnvoisAuOui } from '../src/mise-en-ligne/envois';
 import { envoisAuOuiInertes } from './routes-inertes';
 import { CSM, T, monter } from './mise-en-ligne-fixtures';
-import { BX, FauxComptesEmail, FauxModelesEmail, FauxResolveurEmail, MD } from './email-faux';
+import { BX, FauxComptesEmail, FauxModelesEmail, FauxResolveurEmail, MD, revocationGmailInutilisee } from './email-faux';
 
 /**
  * LES OUTILS DE L'E-MAIL (lot 1 du CSM virtuel, B10, livraison 7b) : lire les boîtes (jamais un mot de passe) et les
@@ -21,7 +21,7 @@ function monterOutils() {
   const comptes = new FauxComptesEmail();
   const modeles = new FauxModelesEmail();
   const resolver = new FauxResolveurEmail(comptes);
-  const envois: DepsEnvoisAuOui = { ...envoisAuOuiInertes, email: { comptes, modeles, resolver } };
+  const envois: DepsEnvoisAuOui = { ...envoisAuOuiInertes, email: { comptes, modeles, resolver, revocationGmail: revocationGmailInutilisee } };
   const m = monter({ envois, offre: 'business' });
   const audit: Array<{ action: string; userId: string | null; detail?: Record<string, unknown> }> = [];
   const plafond = { accepte: true };
@@ -45,8 +45,9 @@ describe('les outils de l’e-mail (CSM, B10, livraison 7b)', () => {
     comptes.scenarios = ['Relance devis'];
     const r = await outil('list_email_accounts').executer(deps, T, {}, CSM) as { boites: Array<Record<string, unknown>> };
     expect(r.boites).toEqual([{
-      id: BX, label: 'Support', host: 'smtp.exemple.fr', port: 587, secure: false, username: 'support@exemple.fr',
-      from_address: 'support@exemple.fr', from_name: 'Support', reply_to: null, verified_at: null, scenarios: ['Relance devis'],
+      id: BX, provider: 'smtp', label: 'Support', host: 'smtp.exemple.fr', port: 587, secure: false, username: 'support@exemple.fr',
+      from_address: 'support@exemple.fr', from_name: 'Support', reply_to: null, verified_at: null, access_withdrawn_at: null,
+      scenarios: ['Relance devis'],
     }]);
     expect(JSON.stringify(r)).not.toMatch(/password|mot_de_passe/i);
   });
@@ -81,6 +82,17 @@ describe('les outils de l’e-mail (CSM, B10, livraison 7b)', () => {
     const r = await outil('update_email_account').executer(deps, T, { account_id: BX, reply_to: 'contact@exemple.fr', from_name: null }, CSM) as { boite: Record<string, unknown> };
     expect(r.boite).toMatchObject({ reply_to: 'contact@exemple.fr', from_name: null });
     expect(comptes.appels).toEqual(['update fromAddress', 'update fromName,replyTo']);
+  });
+
+  it('une boîte Gmail : la liste dit son fournisseur et son accès retiré ; son adresse d’envoi ne change pas, son libellé si', async () => {
+    const { deps, comptes } = monterOutils();
+    Object.assign(comptes.lignes.get(BX)!, { fournisseur: 'gmail', accesRetireLe: '2026-12-06T09:00:00.000Z', host: 'gmail.googleapis.com', port: 443 });
+    const l = await outil('list_email_accounts').executer(deps, T, {}, CSM) as { boites: Array<Record<string, unknown>> };
+    expect(l.boites[0]).toMatchObject({ provider: 'gmail', access_withdrawn_at: '2026-12-06T09:00:00.000Z' });
+    await expect(outil('update_email_account').executer(deps, T, { account_id: BX, from_address: 'autre@exemple.fr' }, CSM))
+      .rejects.toMatchObject({ code: 'invalid_args', message: expect.stringContaining('Gmail') });
+    const r = await outil('update_email_account').executer(deps, T, { account_id: BX, label: 'Ventes' }, CSM) as { boite: Record<string, unknown> };
+    expect(r.boite).toMatchObject({ label: 'Ventes', provider: 'gmail' });
   });
 
   it('les refus d’une modification de boîte : rien à changer, une boîte inconnue, une adresse invalide', async () => {

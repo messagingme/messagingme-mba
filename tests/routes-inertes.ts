@@ -743,7 +743,7 @@ export const envoisAuOuiInertes: DepsEnvoisAuOui = {
   // Les webhooks entrants (B10, livraison 7a).
   webhooks: { depot: webhooksInertes('envois.webhooks'), baseUrl: 'https://api.example' },
   // L'e-mail (B10, livraison 7b).
-  email: emailInerte('envois.email'),
+  email: emailInerteAuOui('envois.email'),
   // Les formulaires WhatsApp (B10, livraison 7c).
   formulaires: formulairesInertes('envois.formulaires'),
   // Les automations (B10, livraison 7d).
@@ -1202,6 +1202,16 @@ function webhooksInertes(nom: string): DepsEnvoisAuOui['webhooks']['depot'] {
 }
 
 /** L'e-mail (B10, livraison 7b) : les LECTURES rendent le vide, les ÉCRITURES lèvent. */
+/** L'e-mail du oui : les dépôts inertes, plus la lecture d'une boîte et la révocation Gmail, jamais appelées. */
+function emailInerteAuOui(nom: string): DepsEnvoisAuOui['email'] {
+  const e = emailInerte(nom);
+  return {
+    ...e,
+    comptes: { ...e.comptes, getDecrypted: neDevraitPasEtreAppelee(`${nom}.comptes.getDecrypted`) },
+    revocationGmail: { revoquer: neDevraitPasEtreAppelee(`${nom}.revocationGmail.revoquer`), usages: neDevraitPasEtreAppelee(`${nom}.revocationGmail.usages`) },
+  };
+}
+
 function emailInerte(nom: string): DepsMcp['email'] {
   return {
     comptes: {

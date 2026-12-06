@@ -5,6 +5,33 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-06 : Gmail dans Tools > SMTP email (« Connecter Gmail »), la migration d'abord
+
+Demande de Julien : brancher une boîte Gmail dans Tools > SMTP email. Il a choisi le bouton « Connecter Gmail » (OAuth)
+plutôt qu'un préréglage à mot de passe d'application, et l'ouverture à tous les espaces dès le déploiement, sans attendre
+la vérification de l'application par Google (le droit `gmail.send` est « sensible » : écran « non validée » et 100
+comptes au plus d'ici là). Conception `docs/superpowers/specs/2026-12-06-gmail-smtp-email-design.md`, plan
+`docs/superpowers/plans/2026-12-06-gmail-smtp-email.md`.
+
+- La connexion ne reprend PAS la fenêtre de Google Sheets : le client « code » de Google Identity Services n'a pas de
+  `prompt` (relevé dans sa référence), donc Google n'y rend plus de jeton durable à la deuxième connexion d'un même
+  compte. Redirection pleine page avec `prompt=consent`, état signé, retour sur `/settings/email/gmail`.
+- La révocation chez Google retire à l'application TOUS les droits du compte : supprimer une boîte Gmail ne révoque que
+  si plus rien ne s'en sert, et le débranchement de Google Sheets épargne désormais les boîtes Gmail du même compte
+  (relevé par la relecture de la conception).
+- Mesuré pour le classement des erreurs (aide de l'API Gmail) : le plafond d'envoi rend 429 « User-rate limit exceeded
+  (Mail sending) », un domaine Workspace qui bloque l'application 403 `domainPolicy`.
+
+### 0349_email_gmail
+
+Deux colonnes sur `email_accounts` : `fournisseur` (texte, `smtp` par défaut, CHECK `email_accounts_fournisseur_check`) et
+`acces_retire_le`. Vérifiée sur le banc PGlite après toutes les migrations (le test d'intégration du dépôt des boîtes
+vert), poussée seule (`1e974b07a`, après la fin de la CI d'un pair ; CI verte job par job), appliquée avant son code par
+le run 47664976254 (`migration=avant`, épinglé sur `1e974b07a`, approuvé par Julien) : le code la lira dans
+`getDecrypted`, chemin chaud du bloc « Envoi de mail ». La relecture en base depuis la machine des workers a été refusée
+par le garde-fou du mode automatique (comme le 2026-11-09) : non mesurée par Claude, la sonde
+`docs/prive/sondes/sonde-0349-email-gmail.cjs` est à lancer par Julien.
+
 ## 2026-12-06 : CSM virtuel, lot 7 : la 7.5 en production, le plugin 0.3.111, et les essais réels 346 à 348 sur la SANDBOX
 
 La 7.5 est en production par le run 47555563614 (épinglé sur `330d02690`, sans migration ; les workers relus en

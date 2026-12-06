@@ -17,8 +17,9 @@ import { avecJetonGoogle, googleSheetsDisponible, ongletsDeLaSheet, type DepsLec
  * 🔴 Réservé aux admins, lecture comprise (monté sous `g.admin`) : une connexion ouvre des fichiers du Drive du client.
  * 🔴 Le jeton de rafraîchissement ne revient jamais ; le jeton d'accès du sélecteur ne part que vers le membre qui a
  * connecté le compte (le sélecteur montre SON Drive).
- * 🔴 Débrancher ne révoque chez Google que si aucun autre espace ne se sert du même compte : la révocation retire l'accès
- * de l'app à tout le compte, et couperait les autres campus d'un même client.
+ * 🔴 Débrancher ne révoque chez Google que si aucun autre espace ne se sert du même compte, ni pour Sheets ni pour une
+ * boîte Gmail de Tools > SMTP email : la révocation retire l'accès de l'app à tout le compte, et couperait les autres campus
+ * d'un même client, ou leurs envois de mails.
  */
 export interface IntegrationGoogleSheetsRouteDeps {
   magasin: Pick<PgConnexionsGoogle,
@@ -36,6 +37,11 @@ export interface IntegrationGoogleSheetsRouteDeps {
   selecteur: { cleApi: string; numeroProjet: string };
   /** Les origines de la console (`CORS_ORIGINS` et `APP_URL`) : la seule origine qu'un échange de code peut nommer. */
   originesConsole: readonly string[];
+  /**
+   * Les boîtes Gmail vivantes du même compte Google, tous espaces (Tools > SMTP email) : la révocation leur retirerait aussi
+   * l'envoi de mails, donc le débranchement ne révoque pas tant qu'il en reste.
+   */
+  boitesGmailDuCompte(email: string): Promise<number>;
   audit: AuditSink;
 }
 
@@ -47,7 +53,7 @@ const CIBLE = { kind: 'integration', id: 'google-sheets' };
 
 const MESSAGES_REFUS: Record<RefusEchangeGoogle, [number, string]> = {
   code: [400, 'La connexion à Google n’a pas abouti (le code a expiré) : recommencez.'],
-  sans_jeton: [400, 'Google n’a pas donné d’accès durable : dans votre compte Google (Sécurité, Applications tierces), retirez l’accès de Messaging Me, puis recommencez.'],
+  sans_jeton: [400, 'Google n’a pas donné d’accès durable : dans votre compte Google (Sécurité, Applications tierces), retirez l’accès de Messaging Me, puis recommencez. Les boîtes Gmail de ce compte dans Tools > SMTP email seront alors à reconnecter.'],
   droit: [400, 'L’accès à vos fichiers Google Drive a été décoché : recommencez en le laissant coché.'],
   identite: [400, 'Google n’a pas confirmé l’adresse de ce compte : recommencez avec un compte dont l’adresse est vérifiée.'],
   panne: [502, 'Google ne répond pas : réessayez dans un instant.'],
@@ -110,7 +116,8 @@ export function registerIntegrationGoogleSheets(
       const clair = deps.dechiffrer(parti.jetonChiffre);
       deps.jetons.oublier(clair);
       // Au mieux : un échec chez Google n'empêche pas d'avoir oublié la connexion chez nous.
-      const revoque = (await deps.magasin.autresEspacesDuCompte(tenant, parti.email)) === 0 ? await revoquerGoogle(deps.oauth, clair) : false;
+      const encoreUtilise = (await deps.magasin.autresEspacesDuCompte(tenant, parti.email)) > 0 || (await deps.boitesGmailDuCompte(parti.email)) > 0;
+      const revoque = encoreUtilise ? false : await revoquerGoogle(deps.oauth, clair);
       await journal(tenant, req, 'integration.debranchee', CIBLE, { quoi: 'compte_google_deconnecte', revoque });
     }
     return reply.code(200).send(await vue(tenant, req));

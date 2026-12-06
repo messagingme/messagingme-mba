@@ -241,6 +241,8 @@ export const ADRESSES: Readonly<Record<string, Decision>> = {
   'PATCH /email/accounts/:id': outil('update_email_account'),
   'DELETE /email/accounts/:id': outil('delete_email_account'),
   'POST /email/accounts/:id/test': outil('test_email_account'),
+  'POST /email/gmail/autorisation': humain('connecter une boîte Gmail passe par la fenêtre de Google, où l’admin choisit son compte et accepte l’envoi, dans la console'),
+  'POST /email/gmail/connexion': humain('la page de retour de Google passe le code à l’API, sous la session de l’admin qui a consenti : aucun outil ne le reçoit'),
   'GET /email/templates': outil('list_email_templates'),
   'POST /email/templates': outil('create_email_template'),
   'PATCH /email/templates/:id': outil('update_email_template'),

@@ -57,8 +57,9 @@ function idDe(args: Record<string, unknown>, cle: 'account_id' | 'template_id', 
 /** Une boîte telle que l'écran la montre, jamais son mot de passe, et les scénarios qui l'utilisent. */
 function vueBoite(b: EmailAccount, scenarios: string[]) {
   return {
-    id: b.id, label: b.label, host: b.host, port: b.port, secure: b.secure, username: b.username,
-    from_address: b.fromAddress, from_name: b.fromName, reply_to: b.replyTo, verified_at: b.verifiedAt, scenarios,
+    id: b.id, provider: b.fournisseur, label: b.label, host: b.host, port: b.port, secure: b.secure, username: b.username,
+    from_address: b.fromAddress, from_name: b.fromName, reply_to: b.replyTo, verified_at: b.verifiedAt,
+    access_withdrawn_at: b.accesRetireLe, scenarios,
   };
 }
 function vueModele(m: EmailTemplate, scenarios: string[]) {
@@ -82,8 +83,11 @@ export const OUTILS_EMAIL: OutilMcp[] = [
       + 'SMTP email page shows them: server, sender address and name, reply address, the date of the last successful test, '
       + 'and the scenarios that send through each one, by their online, scheduled or draft version. A password is never '
       + 'read back. A mailbox is connected in '
-      + 'the console (SMTP email, Connect a mailbox), where its password is typed: it never goes through the assistant. Give '
-      + 'the person the values to type instead.',
+      + 'the console (SMTP email, Connect an SMTP mailbox), where its password is typed: it never goes through the assistant. Give '
+      + 'the person the values to type instead. A Gmail or Google Workspace mailbox (provider "gmail") is connected in the '
+      + 'console too, with Connect Gmail and the Google window, no password; it sends through the Gmail API (its server and '
+      + 'port are those of that API), from the address of the connected account. When Google withdraws its access (access_withdrawn_at '
+      + 'set), the person reconnects it in the console, and the scenarios keep using the same mailbox.',
     annotations: lecture('List the mailboxes'),
     entree: { type: 'object', properties: {}, additionalProperties: false },
     async executer(deps, tenantId, _args, personne) {
@@ -101,7 +105,8 @@ export const OUTILS_EMAIL: OutilMcp[] = [
     description:
       'Changes a mailbox, as the console SMTP email page does; only the fields provided change. Its server, port, security, '
       + 'username and password change in the console only: the password never goes through the assistant, and the stored one '
-      + 'would otherwise go to the new server. When scenarios send through it (by their online, scheduled or draft version), '
+      + 'would otherwise go to the new server. A Gmail mailbox keeps the address of the connected account as its sender: only its '
+      + 'label, sender name and reply address change. When scenarios send through it (by their online, scheduled or draft version), '
       + 'its sender name, sender address and reply address change in the console too (a diverted reply address would send '
       + 'the contacts\' answers elsewhere): the refusal names those scenarios. Returns the mailbox.',
     annotations: ecriture('Change a mailbox', true, false),

@@ -1001,7 +1001,7 @@ export function modulesDeRoutes(
     entree('hubspotChamps', 'tenant', deps.hubspotChamps, (app, d, g) => registerHubspotChamps(app, d, g.admin), toutes('crm')),
     entree('hubspotPipelines', 'tenant', deps.hubspotPipelines, (app, d, g) => registerHubspotPipelines(app, d, g.admin), toutes('crm')),
     entree('mba', 'tenant', deps.mba, (app, d, g) => registerMba(app, d, g.admin), toutes('agent_meta')),
-    entree('email', 'tenant', deps.email, (app, d, g) => registerEmailRoutes(app, d, g.admin), toutes('email')),
+    entree('email', 'tenant', deps.email, (app, d, g) => registerEmailRoutes(app, d, g.admin, g.limiteCouteuse), toutes('email')),
     entree('apiKeys', 'tenant', deps.apiKeys, (app, d, g) => registerApiKeys(app, d, g.admin)),
     // `admin` comme les clés d'API : seul un admin autorise Claude (décision du 2026-10-03), et la liste dit qui a
     // ouvert l'espace.

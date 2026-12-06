@@ -44,4 +44,10 @@ describe.skipIf(!url)('le jeton du même compte Google', () => {
     expect(await magasin.jetonDuMemeCompte(campus3, 'ecole@exemple.fr')).toBeNull();
     expect(await magasin.autresEspacesDuCompte(campus3, 'ecole@exemple.fr')).toBe(1);
   });
+
+  it('connexionsDuCompte compte toutes les connexions du compte, celle de l’espace lui-même comprise', async () => {
+    // Le premier test a rangé ecole@ chez campus1 et autre@ ailleurs.
+    expect(await magasin.connexionsDuCompte('ECOLE@exemple.fr')).toBe(1);
+    expect(await magasin.connexionsDuCompte('personne@exemple.fr')).toBe(0);
+  });
 });

@@ -284,7 +284,8 @@ import { calendlyBranchable } from './calendly/branchement';
 import { googleSheetsDisponible } from './google/lecture';
 import { PgConnexionsGoogle } from './google/connexions.pg';
 import { fetchGoogle } from './google/http';
-import { creerJetonsGoogle, type ConfigOauthGoogle } from './google/oauth';
+import { creerJetonsGoogle, revoquerGoogle, type ConfigOauthGoogle } from './google/oauth';
+import type { RevocationGmail } from './http/email';
 import { traiterInvite, type DepsTraitementCalendly } from './calendly/traitement';
 import { creerMarqueurCalendly, marquerCorpsDeMessage } from './calendly/marque';
 import { resolutionPublique } from './lib/adresse-privee';
@@ -2532,6 +2533,24 @@ async function main(): Promise<void> {
     }),
   } satisfies StatsRouteDeps;
 
+  /**
+   * Les pages de la console (`CORS_ORIGINS` et `APP_URL`) : la même liste que les rapports CSP. Seule base d'une adresse de
+   * retour de Google (Google Sheets, boîtes Gmail).
+   */
+  const originesConsole: readonly string[] = [...new Set([
+    ...config.CORS_ORIGINS.split(',').map((o) => o.trim()).filter((o) => o !== ''),
+    ...(URL.canParse(config.APP_URL) ? [new URL(config.APP_URL).origin] : []),
+  ])];
+  /**
+   * Les boîtes Gmail de Tools > SMTP email (plan 2026-12-06-gmail-smtp-email.md) : la révocation chez Google retire à
+   * l'application TOUS les droits du compte, donc elle n'a lieu que si plus rien ne s'en sert (une boîte Gmail ou une connexion
+   * Google Sheets, tous espaces). Des fonctions, pas des valeurs : le client OAuth et le magasin de Sheets se construisent plus
+   * bas, et ne sont lus qu'à l'appel.
+   */
+  const revocationGmail: RevocationGmail = {
+    revoquer: (jeton) => revoquerGoogle(oauthGoogle, jeton),
+    usages: async (email) => (await emailAccounts.boitesGmailDuCompte(email)) + (await googleConnexions.connexionsDuCompte(email)),
+  };
   const misesEnLigne: DepsMisesEnLigne = {
     store: new PgMisesEnLigne(pool),
     scenarios: workflowStore,
@@ -2592,7 +2611,7 @@ async function main(): Promise<void> {
       // Les webhooks entrants (B10, livraison 7a) : le MÊME dépôt que l'écran Webhooks, passé entier, et la MÊME base des adresses.
       webhooks: { depot: webhookStore, baseUrl: adressesApi.avecPrefixe },
       // L'e-mail (B10, livraison 7b) : les MÊMES dépôts que les écrans E-mail SMTP et Modèles, passés entiers, et le MÊME résolveur.
-      email: { comptes: emailAccounts, modeles: emailTemplates, resolver: emailResolver },
+      email: { comptes: emailAccounts, modeles: emailTemplates, resolver: emailResolver, revocationGmail },
       // Les formulaires WhatsApp (B10, livraison 7c) : le MÊME câblage que l'écran Formulaires.
       formulaires: depsFormulaires,
       // Les automations (B10, livraison 7d) : le MÊME câblage que l'écran Automation ; le scénario lancé, par le dépôt du
@@ -3938,7 +3957,14 @@ async function main(): Promise<void> {
     workflows: depsEditeurScenarios,
     // Node « Envoi de mail » : boîtes SMTP + modèles (Contenu), et le résolveur qu'invalident les routes
     // d'écriture pour ne jamais garder un transport périmé (hôte/mot de passe changés).
-    email: { accounts: emailAccounts, templates: emailTemplates, resolver: emailResolver, audit: auditSink },
+    email: {
+      accounts: emailAccounts, templates: emailTemplates, resolver: emailResolver, audit: auditSink,
+      // « Connecter Gmail » : le client OAuth de Google Sheets, l'état signé d'une clé dérivée de AUTH_SECRET.
+      gmail: {
+        oauth: oauthGoogle, secretEtat: config.AUTH_SECRET, originesConsole, revocation: revocationGmail,
+        disponible: chiffrementPret && config.GOOGLE_CLIENT_ID !== '' && config.GOOGLE_CLIENT_SECRET !== '',
+      },
+    },
     // 🔴 Tools > Intégrations > Batch : les clés sont chiffrées ici, jamais stockées en clair. Le cache
     // de l'émetteur de l'API est invalidé à chaque changement : brancher ou débrancher prend effet aussitôt.
     // Développeurs > Webhooks sortants (lot 12) : la gestion partagée avec les outils MCP.
@@ -3975,11 +4001,10 @@ async function main(): Promise<void> {
       dechiffrer: (chiffre) => decryptSecret(chiffre, config.ENCRYPTION_KEY),
       chiffrementPret,
       selecteur: { cleApi: config.GOOGLE_PICKER_API_KEY, numeroProjet: config.GOOGLE_PROJECT_NUMBER },
-      // La même liste que les rapports CSP : les pages de la console, d'où part la fenêtre de connexion de Google.
-      originesConsole: [...new Set([
-        ...config.CORS_ORIGINS.split(',').map((o) => o.trim()).filter((o) => o !== ''),
-        ...(URL.canParse(config.APP_URL) ? [new URL(config.APP_URL).origin] : []),
-      ])],
+      // Les pages de la console, d'où part la fenêtre de connexion de Google.
+      originesConsole,
+      // Débrancher ne révoque pas un compte qui envoie encore les mails d'une boîte Gmail.
+      boitesGmailDuCompte: (email) => emailAccounts.boitesGmailDuCompte(email),
       audit: auditSink,
     },
     integrationCalendly: {

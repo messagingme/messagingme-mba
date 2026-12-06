@@ -3,7 +3,7 @@ import { accepter, proposer, reprendre } from '../src/mise-en-ligne/mise-en-lign
 import type { DepsEnvoisAuOui } from '../src/mise-en-ligne/envois';
 import { envoisAuOuiInertes } from './routes-inertes';
 import { ADMIN, AUTRE, CSM, T, monter } from './mise-en-ligne-fixtures';
-import { BX, FauxComptesEmail, FauxModelesEmail, FauxResolveurEmail, MD } from './email-faux';
+import { BX, FauxComptesEmail, FauxModelesEmail, FauxResolveurEmail, MD, revocationGmailInutilisee } from './email-faux';
 
 /**
  * L'E-MAIL AU OUI (lot 1 du CSM virtuel, B10, livraison 7b) : supprimer une boîte d'envoi, modifier ou supprimer un modèle
@@ -15,7 +15,7 @@ function monterEmail(offre: 'business' | 'base' = 'business') {
   const comptes = new FauxComptesEmail();
   const modeles = new FauxModelesEmail();
   const resolver = new FauxResolveurEmail(comptes);
-  const envois: DepsEnvoisAuOui = { ...envoisAuOuiInertes, email: { comptes, modeles, resolver } };
+  const envois: DepsEnvoisAuOui = { ...envoisAuOuiInertes, email: { comptes, modeles, resolver, revocationGmail: revocationGmailInutilisee } };
   return { m: monter({ envois, offre }), comptes, modeles, resolver };
 }
 const modifier = (changements: Record<string, unknown>) => [{ type: 'modification_modele_email' as const, modele: MD, changements }];

@@ -1,6 +1,7 @@
 import type { Transporter } from 'nodemailer';
 import type { DecryptedEmailAccount } from './types';
 import { sendSmtpEmail, type SmtpMessage } from './smtp';
+import { AccesGmailRetire, envoyeurGmail, type DepsGmail } from './gmail';
 
 /** Un envoi préparé pour une boîte : ni son mot de passe ni son transport ne sortent du module. */
 export type PreparedEmailSender = (message: SmtpMessage) => Promise<void>;
@@ -8,6 +9,9 @@ export type PreparedEmailSender = (message: SmtpMessage) => Promise<void>;
 export interface EmailAccountResolverDeps {
   comptes: { getDecrypted(tenantId: string, accountId: string): Promise<DecryptedEmailAccount | null> };
   buildTransport(account: DecryptedEmailAccount): Transporter;
+  /** L'envoi par l'API Gmail des boîtes `fournisseur = 'gmail'` (plan 2026-12-06-gmail-smtp-email.md). Requis : une boîte
+   *  Gmail ne doit jamais retomber sur un transport SMTP. */
+  gmail: DepsGmail;
   /** TTL du cache transport en ms (défaut 5 min, comme MetaCredentialsResolver). */
   cacheTtlMs?: number;
   /** Horloge injectable (tests). */
@@ -23,7 +27,8 @@ export interface EmailAccountResolverDeps {
  * espace sans rappeler `comptes.getDecrypted`, seul point qui filtre sur l'espace.
  */
 export class EmailAccountResolver {
-  private readonly cache = new Map<string, { transport: Transporter; send: PreparedEmailSender; at: number }>();
+  /** `transport` absent pour une boîte Gmail : elle n'ouvre aucune connexion SMTP. */
+  private readonly cache = new Map<string, { transport: Transporter | null; send: PreparedEmailSender; at: number }>();
   private readonly ttl: number;
   private readonly now: () => number;
 
@@ -37,10 +42,10 @@ export class EmailAccountResolver {
   }
 
   /** Ferme un transport en best-effort puis retire l'entrée du cache (expiration TTL ou invalidate()). */
-  private closeAndDelete(key: string, transport: Transporter): void {
+  private closeAndDelete(key: string, transport: Transporter | null): void {
     try {
       // Best-effort : certains transports de test n'implémentent pas close().
-      transport.close?.();
+      transport?.close?.();
     } catch {
       /* best-effort : ne doit jamais faire échouer l'appelant */
     }
@@ -61,6 +66,20 @@ export class EmailAccountResolver {
 
     const account = await this.deps.comptes.getDecrypted(tenantId, accountId);
     if (!account) return null;
+    if (account.fournisseur === 'gmail') {
+      const gmail = envoyeurGmail(this.deps.gmail, account);
+      // Un accès retiré vide l'entrée : la reconnexion faite ailleurs (l'API) se lit dès l'envoi suivant de ce processus.
+      const send: PreparedEmailSender = async (message) => {
+        try {
+          await gmail(message);
+        } catch (err) {
+          if (err instanceof AccesGmailRetire) this.invalidate(accountId);
+          throw err;
+        }
+      };
+      this.cache.set(key, { transport: null, send, at: this.now() });
+      return send;
+    }
     const transport = this.deps.buildTransport(account);
     const send: PreparedEmailSender = (message) => sendSmtpEmail(transport, account, message);
     const entry = { transport, send, at: this.now() };

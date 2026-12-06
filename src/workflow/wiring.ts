@@ -8,6 +8,7 @@ import { PgSourceStore } from '../agent/sources.pg';
 import { PgRequeteStore } from '../agent/requetes.pg';
 import { PgJournalAppels } from '../agent/catalog.pg';
 import { creerEcritureSheetsScenario } from '../google/ecriture-scenario';
+import { creerNoteurEchecsGmail } from '../email/gmail';
 import { PgConnexionsGoogle } from '../google/connexions.pg';
 import { FILE_GOOGLE_SHEETS } from '../google/travail';
 import { PgWorkflowStore, designationDuScenario } from './store.pg';
@@ -377,6 +378,8 @@ export function buildWorkflowRuntime(deps: WorkflowRuntimeDeps) {
    * texte, corps en HTML seulement si le modèle est 'html'). `apply` garantit le best-effort : ici on rend la
    * raison sans lever sur un cas attendu (modèle ou boîte supprimé depuis, destinataire vide).
    */
+  /** Un accès Gmail retiré ou un plafond atteint, au journal des erreurs système (plan 2026-12-06-gmail-smtp-email.md). */
+  const noterEchecsGmail = creerNoteurEchecsGmail(new PgJournalAppels(pool));
   const sendEmail = async (tenant: string, waId: string, action: SendEmailAction): Promise<string | void> => {
     const template = await emailTemplates.getById(tenant, action.templateId);
     if (!template) {
@@ -405,14 +408,20 @@ export function buildWorkflowRuntime(deps: WorkflowRuntimeDeps) {
     // 🔴 Le 1er en « À », les suivants en copie cachée : les destinataires peuvent être des clients, et les
     // mettre tous en « À » exposerait leurs adresses les uns aux autres (fuite de données personnelles).
     const [premier, ...caches] = adresses;
-    await send({
-      to: premier as string,
-      ...(caches.length > 0 ? { bcc: caches } : {}),
-      subject: renderText(template.subject, vars, { html: false }),
-      ...(html
-        ? { html: renderText(template.body, vars, { html: true }) }
-        : { text: renderText(template.body, vars, { html: false }) }),
-    });
+    try {
+      await send({
+        to: premier as string,
+        ...(caches.length > 0 ? { bcc: caches } : {}),
+        subject: renderText(template.subject, vars, { html: false }),
+        ...(html
+          ? { html: renderText(template.body, vars, { html: true }) }
+          : { text: renderText(template.body, vars, { html: false }) }),
+      });
+    } catch (err) {
+      // L'échec remonte toujours à l'exécuteur (best-effort, compté) ; Gmail y ajoute sa ligne nommée au journal des erreurs.
+      await noterEchecsGmail(tenant, action.emailAccountId, err);
+      throw err;
+    }
   };
 
   // Les sessions d'agent : partagées avec le worker, qui les reçoit d'ici plutôt que d'en construire un

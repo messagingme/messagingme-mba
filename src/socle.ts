@@ -118,6 +118,8 @@ import { creerMagasinObjets, configObjets } from './lib/magasin-objets';
 import { FILE_ISSUE_EVENEMENT, programmerLecture, type DepsIssueEvenement } from './mba/issue-evenement';
 import { destinataireAgentEvent } from './mba/evenement';
 import { lienConversation as lienConversationDe } from './lib/lien-conversation';
+import { creerJetonsGoogle } from './google/oauth';
+import { fetchGoogle } from './google/http';
 
 /**
  * Ce que le socle lit de la configuration qu'on lui passe. Les autres réglages restent aux racines qui les consomment ;
@@ -129,7 +131,7 @@ export type ConfigSocle = Pick<Config,
   | 'CONTROL_HUMAN_TIMEOUT_MS' | 'AI_GATEWAY_API_KEY' | 'RESEND_API_KEY' | 'SUPPORT_FROM' | 'APP_URL'
   | 'APPLICATION_SERVICE_URL' | 'APPLICATION_SERVICE_SECRET' | 'HUBSPOT_SERVICE_URL' | 'HUBSPOT_SERVICE_SECRET'
   | 'OBJETS_POINT_ACCES' | 'OBJETS_REGION' | 'OBJETS_BUCKET' | 'OBJETS_CLE' | 'OBJETS_SECRET'
-  | 'ENTREPRISE_PLAFOND_IA_EUROS_MOIS' | 'VERCEL_API_TOKEN' | 'VERCEL_TEAM_ID' | 'EUR_PER_USD'
+  | 'ENTREPRISE_PLAFOND_IA_EUROS_MOIS' | 'VERCEL_API_TOKEN' | 'VERCEL_TEAM_ID' | 'EUR_PER_USD' | 'GOOGLE_CLIENT_ID' | 'GOOGLE_CLIENT_SECRET'
 >;
 
 export interface DepsSocle {
@@ -457,6 +459,15 @@ export function construireSocle({ pool, queue, config }: DepsSocle) {
   const emailResolver = new EmailAccountResolver({
     comptes: emailAccounts,
     buildTransport: buildEmailTransport,
+    // Les boîtes Gmail (plan 2026-12-06-gmail-smtp-email.md) : le client OAuth de Google Sheets et de la connexion à la
+    // console, ses jetons d'accès gardés par CE processus (l'API pour « Tester », le worker pour les scénarios).
+    gmail: {
+      jetons: creerJetonsGoogle({ clientId: config.GOOGLE_CLIENT_ID, clientSecret: config.GOOGLE_CLIENT_SECRET, http: fetchGoogle }),
+      http: fetchGoogle,
+      // Des reprises courtes : l'envoi se fait dans le job du scénario, que de longs `Retry-After` retiendraient.
+      retry: { maxRetries: 2, maxDelayMs: 5_000 },
+      marquerAccesRetire: (tenantId, id) => emailAccounts.marquerAccesRetire(tenantId, id),
+    },
   });
 
   /**

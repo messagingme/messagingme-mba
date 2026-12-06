@@ -1,10 +1,10 @@
 'use client';
 
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { AppShell } from '@/components/AppShell';
 import type { Session } from '@/lib/session';
 import {
-  listEmailAccounts, createEmailAccount, updateEmailAccount, deleteEmailAccount, testEmailAccount,
+  listEmailAccounts, createEmailAccount, updateEmailAccount, deleteEmailAccount, testEmailAccount, autoriserGmail,
   type EmailAccount, type EmailAccountInput,
 } from '@/lib/api';
 import { useT } from '@/lib/i18n';
@@ -21,6 +21,10 @@ import { Icone } from '@/components/Icone';
  * Écran « SMTP email » (menu Tools, admin-only ; « Boîtes email » du menu du compte jusqu'au 2026-10-13) : connecte une ou plusieurs boîtes SMTP, utilisées par le
  * node « Envoi de mail » des scénarios. Le mot de passe est chiffré côté serveur et n'est JAMAIS renvoyé : le
  * champ reste vide à l'édition, `hasPassword` sert juste d'indice « déjà défini ».
+ *
+ * « Connecter Gmail » (plan 2026-12-06-gmail-smtp-email.md) envoie l'admin chez Google ; Google le ramène sur
+ * `/settings/email/gmail`, qui crée la boîte puis revient ici avec `?gmail=connectee`. Une boîte Gmail ne modifie que son
+ * libellé, son nom d'expéditeur et sa réponse à, et se reconnecte quand Google lui retire l'accès.
  */
 export default function EmailAccountsPage() {
   return <AppShell active="email-accounts">{(session) => <EmailAccountsInner session={session} />}</AppShell>;
@@ -39,11 +43,35 @@ function EmailAccountsInner({ session }: { session: Session }) {
   const [testFor, setTestFor] = useState<string | null>(null);
   const [testTo, setTestTo] = useState('');
   const [testMsg, setTestMsg] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
+  const [gmailDisponible, setGmailDisponible] = useState(false);
+  const [gmailConnectee, setGmailConnectee] = useState(false);
 
   const charger = useCallback(async () => {
-    setAccounts((await listEmailAccounts(session.tenantId)).accounts);
+    const r = await listEmailAccounts(session.tenantId);
+    setAccounts(r.accounts);
+    setGmailDisponible(r.gmailDisponible === true);
   }, [session.tenantId]);
   const { chargement: loading, erreur: error, setErreur: setError, recharger: load } = useChargement(charger);
+
+  // Le retour de la page de Google : un mot de confirmation, puis l'adresse nettoyée (un rechargement ne le redit pas).
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('gmail') !== 'connectee') return;
+    setGmailConnectee(true);
+    window.history.replaceState(null, '', window.location.pathname);
+  }, []);
+
+  /** Envoie l'admin chez Google, pour une boîte neuve ou pour reconnecter `boiteId`. */
+  async function connecterGmail(boiteId?: string) {
+    setBusy(true);
+    setError(null);
+    try {
+      const { adresse } = await autoriserGmail(session.tenantId, { origine: window.location.origin, ...(boiteId ? { boiteId } : {}) });
+      window.location.assign(adresse);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t('Connexion à Gmail impossible', 'Unable to connect Gmail'));
+      setBusy(false);
+    }
+  }
 
   function startCreate() {
     setEditing('new');
@@ -60,6 +88,22 @@ function EmailAccountsInner({ session }: { session: Session }) {
 
   async function save() {
     const isNew = editing === 'new';
+    if (enEditionGmail && editing) {
+      // Une boîte Gmail : seuls le libellé, le nom d'expéditeur et la réponse à se modifient.
+      if (!form.label.trim()) return;
+      setBusy(true);
+      setError(null);
+      try {
+        await updateEmailAccount(session.tenantId, editing, { label: form.label, fromName: form.fromName?.trim() || null, replyTo: form.replyTo?.trim() || null });
+        cancelEdit();
+        await load();
+      } catch (err) {
+        setError(err instanceof Error ? err.message : t('Enregistrement impossible', 'Unable to save'));
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
     if (!form.label.trim() || !form.host.trim() || !form.username.trim() || !form.fromAddress.trim()) return;
     if (isNew && !form.password.trim()) return; // création : mot de passe obligatoire
     setBusy(true);
@@ -117,6 +161,7 @@ function EmailAccountsInner({ session }: { session: Session }) {
   }
 
   const isNew = editing === 'new';
+  const enEditionGmail = editing !== null && editing !== 'new' && accounts.find((a) => a.id === editing)?.fournisseur === 'gmail';
 
   return (
     <div className="max-w-formulaire space-y-6">
@@ -124,19 +169,31 @@ function EmailAccountsInner({ session }: { session: Session }) {
         <TitrePage>{t('SMTP email', 'SMTP email')}</TitrePage>
         <IntroPage>
           {t(
-            'Elles envoient les mails du bloc « Envoi de mail » des scénarios. Le mot de passe est chiffré et ne se réaffiche plus une fois enregistré.',
-            'They send the emails of the "Send email" scenario block. The password is encrypted and is never shown again once saved.',
+            'Elles envoient les mails du bloc « Envoi de mail » des scénarios. Une boîte Gmail se connecte avec Google, sans mot de passe. Pour une autre boîte, le mot de passe est chiffré et ne se réaffiche plus une fois enregistré.',
+            'They send the emails of the "Send email" scenario block. A Gmail mailbox connects with Google, without a password. For any other mailbox, the password is encrypted and is never shown again once saved.',
           )}
         </IntroPage>
       </div>
       {error && <p className="rounded-controle bg-danger-50 px-3 py-2 text-sm text-danger-700">{error}</p>}
+      {gmailConnectee && (
+        <p className="rounded-controle bg-succes-50 px-3 py-2 text-sm text-succes-700">
+          {t('Boîte Gmail connectée. Envoyez-vous un test avec « Tester ».', 'Gmail mailbox connected. Send yourself a test with “Test”.')}
+        </p>
+      )}
 
       {editing ? (
-        <AccountForm form={form} setForm={setForm} isNew={isNew} busy={busy} onSave={() => void save()} onCancel={cancelEdit} />
+        <AccountForm form={form} setForm={setForm} isNew={isNew} gmail={enEditionGmail} busy={busy} onSave={() => void save()} onCancel={cancelEdit} />
       ) : (
-        <Bouton onClick={startCreate}>
-          <Icone nom="ajouter" />{t('Connecter une boîte', 'Connect a mailbox')}
-        </Bouton>
+        <div className="flex flex-wrap gap-2">
+          {gmailDisponible && (
+            <Bouton onClick={() => void connecterGmail()} disabled={busy} enCours={busy}>
+              <Icone nom="email" />{t('Connecter Gmail', 'Connect Gmail')}
+            </Bouton>
+          )}
+          <Bouton variante={gmailDisponible ? 'secondaire' : 'principal'} onClick={startCreate}>
+            <Icone nom="ajouter" />{t('Connecter une boîte SMTP', 'Connect an SMTP mailbox')}
+          </Bouton>
+        </div>
       )}
 
       <div className="overflow-hidden rounded-carte border border-ink-200 bg-white">
@@ -160,10 +217,17 @@ function EmailAccountsInner({ session }: { session: Session }) {
             <tbody>
               {accounts.map((a) => (
                 <tr key={a.id} className="border-b border-ink-50 last:border-0">
-                  <td className="px-5 py-3 font-medium text-ink-900">{a.label}</td>
+                  <td className="px-5 py-3 font-medium text-ink-900">
+                    {a.label}
+                    {a.fournisseur === 'gmail' && (
+                      <span className="ml-2 inline-flex items-center rounded-full bg-brand-50 px-2 py-0.5 text-xs font-medium text-brand-700">Gmail</span>
+                    )}
+                  </td>
                   <td className="px-5 py-3 text-ink-500">{a.fromAddress}</td>
                   <td className="px-5 py-3">
-                    {a.verifiedAt ? (
+                    {a.accesRetireLe ? (
+                      <span className="inline-flex items-center rounded-full bg-danger-50 px-2 py-0.5 text-xs font-medium text-danger-700">{t('Accès retiré', 'Access withdrawn')}</span>
+                    ) : a.verifiedAt ? (
                       <span className="inline-flex items-center rounded-full bg-succes-50 px-2 py-0.5 text-xs font-medium text-succes-700">{t('Vérifiée', 'Verified')}</span>
                     ) : (
                       <span className="inline-flex items-center rounded-full bg-ink-100 px-2 py-0.5 text-xs font-medium text-ink-500">{t('Non testée', 'Not tested')}</span>
@@ -171,6 +235,12 @@ function EmailAccountsInner({ session }: { session: Session }) {
                   </td>
                   <td className="px-5 py-3">
                     <div className="flex items-center justify-end gap-3">
+                      {a.fournisseur === 'gmail' && (
+                        <button onClick={() => void connecterGmail(a.id)} disabled={busy}
+                          className={a.accesRetireLe ? 'font-semibold text-danger hover:underline' : 'text-ink-500 hover:text-ink-900'}>
+                          {t('Reconnecter', 'Reconnect')}
+                        </button>
+                      )}
                       <button onClick={() => startTest(a.id)} className="text-brand-600 hover:underline">{t('Tester', 'Test')}</button>
                       <button onClick={() => startEdit(a)} className="text-ink-500 hover:text-ink-900">{t('Modifier', 'Edit')}</button>
                       <button onClick={() => void remove(a)} className="text-danger hover:text-danger-500">{t('Supprimer', 'Delete')}</button>
@@ -212,16 +282,20 @@ function EmailAccountsInner({ session }: { session: Session }) {
   );
 }
 
-function AccountForm({ form, setForm, isNew, busy, onSave, onCancel }: {
+function AccountForm({ form, setForm, isNew, gmail, busy, onSave, onCancel }: {
   form: EmailAccountInput;
   setForm: (updater: (f: EmailAccountInput) => EmailAccountInput) => void;
   isNew: boolean;
+  /** Une boîte Gmail : son adresse est celle du compte connecté, son serveur celui de Google ; rien de cela ne s'édite. */
+  gmail: boolean;
   busy: boolean;
   onSave: () => void;
   onCancel: () => void;
 }) {
   const t = useT();
-  const canSave = form.label.trim() !== '' && form.host.trim() !== '' && form.username.trim() !== '' && form.fromAddress.trim() !== '' && (!isNew || form.password.trim() !== '');
+  const canSave = gmail
+    ? form.label.trim() !== ''
+    : form.label.trim() !== '' && form.host.trim() !== '' && form.username.trim() !== '' && form.fromAddress.trim() !== '' && (!isNew || form.password.trim() !== '');
 
   return (
     <div className="space-y-3 rounded-carte border border-ink-200 bg-white p-5">
@@ -232,9 +306,10 @@ function AccountForm({ form, setForm, isNew, busy, onSave, onCancel }: {
         </div>
         <div>
           <label className="mb-1 block text-xs font-medium text-ink-500">{t('Adresse d’envoi', 'Sending address')}</label>
-          <input data-testid="email-account-from" type="email" value={form.fromAddress} onChange={(e) => setForm((f) => ({ ...f, fromAddress: e.target.value }))} className={inputCls} placeholder="support@exemple.fr" />
+          <input data-testid="email-account-from" type="email" value={form.fromAddress} disabled={gmail} onChange={(e) => setForm((f) => ({ ...f, fromAddress: e.target.value }))} className={inputCls} placeholder="support@exemple.fr" />
         </div>
       </div>
+      {!gmail && (<>
       <div className="flex flex-wrap gap-3">
         <div className="min-w-[220px] flex-1">
           <label className="mb-1 block text-xs font-medium text-ink-500">{t('Hôte SMTP', 'SMTP host')}</label>
@@ -283,6 +358,7 @@ function AccountForm({ form, setForm, isNew, busy, onSave, onCancel }: {
           />
         </div>
       </div>
+      </>)}
       <div className="grid grid-cols-2 gap-3">
         <div>
           <label className="mb-1 block text-xs font-medium text-ink-500">{t('Nom affiché (optionnel)', 'Display name (optional)')}</label>

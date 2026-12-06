@@ -1,5 +1,23 @@
 import type { EmailAccount, EmailAccountUpdate, EmailTemplate, EmailTemplateInput, EmailTemplateUpdate } from '../src/email/types';
 import { T } from './mise-en-ligne-fixtures';
+import type { DepsGmail } from '../src/email/gmail';
+import type { RevocationGmail } from '../src/http/email';
+
+const SANS_GMAIL = 'aucune boîte Gmail dans ce test';
+/**
+ * L'envoi Gmail d'une suite qui n'a que des boîtes SMTP (la dépendance est requise par `EmailAccountResolver`) : s'il est
+ * appelé, c'est une erreur du test, et il le dit au lieu de cacher l'hypothèse.
+ */
+export const gmailInutilise: DepsGmail = {
+  jetons: { jetonAcces: async () => { throw new Error(SANS_GMAIL); }, oublier: () => {} },
+  http: { requete: async () => { throw new Error(SANS_GMAIL); } },
+  marquerAccesRetire: async () => { throw new Error(SANS_GMAIL); },
+};
+/** La révocation Gmail d'une suite qui n'a que des boîtes SMTP : appelée, c'est une erreur du test. */
+export const revocationGmailInutilisee: RevocationGmail = {
+  revoquer: async () => { throw new Error(SANS_GMAIL); },
+  usages: async () => { throw new Error(SANS_GMAIL); },
+};
 
 /**
  * DES FAUX DÉPÔTS DE L'E-MAIL (B10, livraison 7b), pour le oui et les outils : des CLASSES dont les méthodes lisent `this`,
@@ -10,7 +28,7 @@ export const BX = 'dddddddd-1111-4111-8111-111111111111';
 export const MD = 'eeeeeeee-2222-4222-8222-222222222222';
 
 export const BOITE: EmailAccount = {
-  id: BX, tenantId: T, label: 'Support', host: 'smtp.exemple.fr', port: 587, secure: false, username: 'support@exemple.fr',
+  id: BX, tenantId: T, fournisseur: 'smtp', accesRetireLe: null, label: 'Support', host: 'smtp.exemple.fr', port: 587, secure: false, username: 'support@exemple.fr',
   fromAddress: 'support@exemple.fr', fromName: 'Support', replyTo: null, verifiedAt: null, createdAt: '2026-11-01T10:00:00.000Z',
 };
 export const MODELE: EmailTemplate = {
@@ -32,6 +50,7 @@ export class FauxComptesEmail {
   private espace(t: string): boolean { return t === T; }
   async list(t: string) { return this.espace(t) ? [...this.lignes.values()].map((l) => ({ ...l })) : []; }
   async getById(t: string, id: string) { const l = this.espace(t) ? this.lignes.get(id) : undefined; return l ? { ...l } : null; }
+  async getDecrypted(t: string, id: string) { const l = this.espace(t) ? this.lignes.get(id) : undefined; return l ? { ...l, password: 'mot-de-passe-faux' } : null; }
   async update(t: string, id: string, patch: EmailAccountUpdate) {
     const l = this.espace(t) ? this.lignes.get(id) : undefined;
     if (!l) return null;

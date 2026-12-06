@@ -1,13 +1,17 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import type { Guard } from '../auth/middleware';
+import { gardeEtendue, type Guard, type PreHandler } from '../auth/middleware';
 import type { EmailAccountResolver } from '../email/resolver';
 import { estRefusAdresseInterne } from '../lib/connexion-publique';
 import { espaceVerifie } from './scope';
 import { messageDe } from '../lib/erreur';
 import { makeJournal, type AuditSink } from '../audit/journal';
-import { corpsDuRefus, refus, type Issue } from '../lib/issue';
+import { corpsDuRefus, refus, type Issue, type StatutRefus } from '../lib/issue';
+import { AccesGmailRetire, GmailIndisponible, PlafondGmailAtteint } from '../email/gmail';
+import { echangerCodeGmail, type ConfigOauthGoogle, type RefusEchangeGoogle } from '../google/oauth';
+import { CHEMIN_RETOUR_GMAIL, DUREE_ETAT_GMAIL_MS, adresseAutorisationGmail, lireEtatGmail, signerEtatGmail } from '../google/gmail-autorisation';
 import type {
+  DecryptedEmailAccount,
   EmailAccount,
   EmailAccountInput,
   EmailAccountUpdate,
@@ -25,6 +29,12 @@ import type {
  * livraison 7b) : `modifierBoite`, `supprimerBoite`, `testerBoite`, `creerModeleEmail`, `modifierModeleEmail`,
  * `supprimerModeleEmail`. La création d'une boîte reste à la route seule : son mot de passe se tape dans la console, il ne
  * passe jamais par Claude.
+ *
+ * Les boîtes Gmail (plan `2026-12-06-gmail-smtp-email.md`) : « Connecter Gmail » rend l'adresse de Google, avec un état
+ * signé (`src/google/gmail-autorisation.ts`) ; la page de retour de la console poste le code, et la boîte se crée, ou se
+ * reconnecte en gardant son identifiant. Une boîte Gmail ne change que son libellé, son nom d'expéditeur et sa réponse à.
+ * 🔴 Supprimer une boîte Gmail ne révoque l'accès chez Google que si plus rien ne se sert du compte (une autre boîte Gmail,
+ * une connexion Google Sheets, dans n'importe quel espace) : la révocation retire tous les droits du compte à l'application.
  */
 
 const accountCreate = z.object({
@@ -59,6 +69,10 @@ function publicAccount(a: EmailAccount): EmailAccount & { hasPassword: true } {
 /** Surface minimale du store de comptes, par interface pour rester injectable par un faux store sans Postgres. */
 export interface EmailAccountsDep {
   list(tenantId: string): Promise<EmailAccount[]>;
+  getById(tenantId: string, id: string): Promise<EmailAccount | null>;
+  getDecrypted(tenantId: string, id: string): Promise<DecryptedEmailAccount | null>;
+  creerGmail(tenantId: string, e: { label: string; email: string; jeton: string }): Promise<EmailAccount>;
+  renouvelerJetonGmail(tenantId: string, id: string, e: { email: string; jeton: string }): Promise<'ok' | 'autre_adresse' | 'introuvable'>;
   create(tenantId: string, input: EmailAccountInput): Promise<EmailAccount>;
   update(tenantId: string, id: string, patch: EmailAccountUpdate): Promise<EmailAccount | null>;
   softDelete(tenantId: string, id: string): Promise<boolean>;
@@ -72,6 +86,25 @@ export interface EmailTemplatesDep {
   softDelete(tenantId: string, id: string): Promise<boolean>;
 }
 
+/** Révoquer l'accès d'un compte Google, et compter ce qui s'en sert encore (boîtes Gmail vivantes et connexions Sheets, tous espaces). */
+export interface RevocationGmail {
+  revoquer(jeton: string): Promise<boolean>;
+  usages(email: string): Promise<number>;
+}
+
+export interface DepsRoutesGmail {
+  /** Le client OAuth de Google (celui de Google Sheets et de la connexion à la console). */
+  oauth: ConfigOauthGoogle;
+  /** Le secret qui signe l'état (`AUTH_SECRET`, une clé dérivée pour ce seul usage). */
+  secretEtat: string;
+  /** Les origines de la console : la seule base d'une adresse de retour. */
+  originesConsole: readonly string[];
+  /** Client OAuth complet et chiffrement prêt : sinon « Connecter Gmail » ne s'affiche pas. */
+  disponible: boolean;
+  revocation: RevocationGmail;
+  maintenant?: () => number;
+}
+
 export interface EmailRoutesDeps {
   accounts: EmailAccountsDep;
   templates: EmailTemplatesDep;
@@ -82,12 +115,16 @@ export interface EmailRoutesDeps {
    * détail ne porte que l'hôte, le port et si le mot de passe a changé, jamais l'identifiant ni le mot de passe.
    */
   audit: AuditSink;
+  gmail: DepsRoutesGmail;
 }
 
 /** L'auteur d'un geste : la requête de la console, ou l'administrateur au nom de qui Claude ou le oui agit. */
 type Auteur = { auth?: { userId: string } };
 
 export const BOITE_INCONNUE = 'compte introuvable';
+export const GMAIL_CHAMPS_FIGES = 'une boîte Gmail ne change que son libellé, son nom d’expéditeur et son adresse de réponse';
+/** Ce qu'une boîte Gmail ne laisse pas changer. */
+const CHAMPS_SMTP = ['host', 'port', 'secure', 'username', 'password', 'fromAddress'] as const;
 export const MODELE_EMAIL_INCONNU = 'modèle introuvable';
 /** Les index uniques de 0062 : le libellé d'une boîte et le nom d'un modèle, chacun une fois par espace. */
 const LIBELLE_PRIS = 'une autre boîte porte déjà ce libellé';
@@ -105,11 +142,16 @@ async function sansDoublon<T>(ecrire: () => Promise<T>, message: string): Promis
 
 /** Modifie une boîte : seuls les champs fournis changent ; le transport en cache est invalidé, le geste journalisé. */
 export async function modifierBoite(
-  deps: { accounts: Pick<EmailAccountsDep, 'update'>; resolver: Pick<EmailRoutesDeps['resolver'], 'invalidate'>; audit: AuditSink },
+  deps: { accounts: Pick<EmailAccountsDep, 'update' | 'getById'>; resolver: Pick<EmailRoutesDeps['resolver'], 'invalidate'>; audit: AuditSink },
   tenant: string, id: string, saisie: unknown, auteur: Auteur,
 ): Promise<Issue<EmailAccount & { hasPassword: true }>> {
   const parsed = accountPatch.safeParse(saisie);
   if (!parsed.success) return refus(400, 'compte invalide');
+  // 🔴 Une boîte Gmail parle à l'API de Google avec le compte connecté : un serveur, un identifiant ou une adresse
+  // d'envoi changés la casseraient, ou changeraient l'expéditeur des scénarios en silence.
+  if (CHAMPS_SMTP.some((c) => parsed.data[c] !== undefined) && (await deps.accounts.getById(tenant, id))?.fournisseur === 'gmail') {
+    return refus(400, GMAIL_CHAMPS_FIGES);
+  }
   const ecrit = await sansDoublon(() => deps.accounts.update(tenant, id, parsed.data), LIBELLE_PRIS);
   if (!ecrit.ok) return ecrit;
   const updated = ecrit.valeur;
@@ -126,13 +168,30 @@ export async function modifierBoite(
 
 /** Supprime une boîte (suppression douce) : les blocs qui la désignent n'envoient plus rien. */
 export async function supprimerBoite(
-  deps: { accounts: Pick<EmailAccountsDep, 'softDelete'>; resolver: Pick<EmailRoutesDeps['resolver'], 'invalidate'>; audit: AuditSink },
+  deps: {
+    accounts: Pick<EmailAccountsDep, 'softDelete' | 'getById' | 'getDecrypted'>; resolver: Pick<EmailRoutesDeps['resolver'], 'invalidate'>; audit: AuditSink;
+    revocationGmail: RevocationGmail;
+  },
   tenant: string, id: string, auteur: Auteur,
 ): Promise<Issue<null>> {
+  // Seule une boîte Gmail se déchiffre ici (son jeton, pour la révocation) : un mot de passe SMTP illisible ne doit jamais
+  // empêcher sa suppression.
+  const avant = (await deps.accounts.getById(tenant, id))?.fournisseur === 'gmail' ? await deps.accounts.getDecrypted(tenant, id) : null;
   const ok = await deps.accounts.softDelete(tenant, id);
   deps.resolver.invalidate(id);
   if (!ok) return refus(404, BOITE_INCONNUE);
-  await makeJournal(deps.audit)(tenant, auteur, 'email.boite_supprimee', { kind: 'boite_email', id });
+  let detail: Record<string, unknown> | undefined;
+  if (avant?.fournisseur === 'gmail') {
+    // Compté APRÈS la suppression : la boîte partie ne se compte plus. Au mieux : un échec chez Google n'empêche rien.
+    let revoque = false;
+    try {
+      revoque = (await deps.revocationGmail.usages(avant.fromAddress)) === 0 && (await deps.revocationGmail.revoquer(avant.password));
+    } catch {
+      revoque = false;
+    }
+    detail = { fournisseur: 'gmail', revoque };
+  }
+  await makeJournal(deps.audit)(tenant, auteur, 'email.boite_supprimee', { kind: 'boite_email', id }, detail);
   return { ok: true, valeur: null };
 }
 
@@ -157,6 +216,7 @@ export async function testerBoite(
     // eslint-disable-next-line no-console
     console.error(`email: test SMTP échoué (compte ${id}):`, messageDe(err));
     if (estRefusAdresseInterne(err)) return refus(422, 'cet hôte SMTP n’est pas joignable depuis notre infrastructure');
+    if (err instanceof AccesGmailRetire || err instanceof PlafondGmailAtteint || err instanceof GmailIndisponible) return refus(422, err.message);
     return refus(422, 'envoi de test échoué');
   }
 }
@@ -182,15 +242,105 @@ export async function supprimerModeleEmail(deps: { templates: Pick<EmailTemplate
   return (await deps.templates.softDelete(tenant, id)) ? { ok: true, valeur: null } : refus(404, MODELE_EMAIL_INCONNU);
 }
 
-export function registerEmailRoutes(app: FastifyInstance, deps: EmailRoutesDeps, garde: Guard): void {
+const corpsAutorisation = z.object({ origine: z.string().trim().min(1).max(200), boiteId: z.string().uuid().optional() }).strict();
+const corpsConnexion = z.object({
+  code: z.string().trim().min(1).max(2000), etat: z.string().trim().min(1).max(2000), origine: z.string().trim().min(1).max(200),
+}).strict();
+
+const REFUS_ECHANGE_GMAIL: Record<RefusEchangeGoogle, [StatutRefus, string]> = {
+  code: [400, 'La connexion à Google n’a pas abouti (le code a expiré ou a déjà servi) : recommencez depuis Tools > SMTP email.'],
+  sans_jeton: [400, 'Google n’a pas donné d’accès durable à cette boîte : recommencez depuis Tools > SMTP email.'],
+  droit: [400, 'L’envoi de mails a été décoché chez Google : recommencez en le laissant coché.'],
+  identite: [400, 'Google n’a pas confirmé l’adresse de ce compte : recommencez avec un compte dont l’adresse est vérifiée.'],
+  // 422 et non 5xx : Cloudflare remplacerait le corps d'un 5xx, et l'écran perdrait le message.
+  panne: [422, 'Google ne répond pas : réessayez dans un instant.'],
+};
+/** Un libellé déjà pris reçoit un suffixe : « ventes@exemple.fr (2) », jusqu'à neuf boîtes du même compte. */
+const SUFFIXES_LIBELLE = 9;
+
+/** Connecter une boîte Gmail, ou la reconnecter : le code échangé chez Google, la boîte créée ou son jeton renouvelé. */
+async function connecterGmail(
+  deps: Pick<EmailRoutesDeps, 'accounts' | 'resolver' | 'audit' | 'gmail'>, tenant: string, saisie: unknown, auteur: Auteur,
+): Promise<Issue<EmailAccount & { hasPassword: true }>> {
+  const g = deps.gmail;
+  if (!g.disponible) return refus(503, 'La connexion à Gmail n’est pas configurée sur cette instance.');
+  const corps = corpsConnexion.safeParse(saisie);
+  if (!corps.success) return refus(400, 'code, etat et origine : ceux de la page de retour de Google sont requis.');
+  const etat = lireEtatGmail(corps.data.etat, g.secretEtat, (g.maintenant ?? Date.now)());
+  if (!etat) return refus(400, 'La connexion à Google a expiré : recommencez depuis Tools > SMTP email.');
+  if (etat.tenantId !== tenant) return refus(409, 'Cette connexion a été lancée depuis un autre espace : revenez-y, ou recommencez ici.');
+  if (etat.userId !== auteur.auth?.userId) return refus(403, 'Cette connexion a été lancée par un autre membre : recommencez.');
+  if (!g.originesConsole.includes(corps.data.origine)) return refus(400, 'origine : la connexion doit revenir sur une page de la console.');
+  const boite = etat.boiteId !== null ? await deps.accounts.getById(tenant, etat.boiteId) : null;
+  if (etat.boiteId !== null && boite?.fournisseur !== 'gmail') return refus(404, BOITE_INCONNUE);
+  const r = await echangerCodeGmail(g.oauth, corps.data.code, corps.data.origine + CHEMIN_RETOUR_GMAIL);
+  if (!r.ok) return refus(...REFUS_ECHANGE_GMAIL[r.cause]);
+  const journal = makeJournal(deps.audit);
+
+  if (boite) {
+    const issue = await deps.accounts.renouvelerJetonGmail(tenant, boite.id, { email: r.email, jeton: r.jetonRafraichissement });
+    if (issue === 'autre_adresse') return refus(409, `Connectez le compte ${boite.fromAddress} : c’est celui de cette boîte.`);
+    if (issue === 'introuvable') return refus(404, BOITE_INCONNUE);
+    deps.resolver.invalidate(boite.id);
+    await journal(tenant, auteur, 'email.boite_modifiee', { kind: 'boite_email', id: boite.id }, { fournisseur: 'gmail', jetonRenouvele: true });
+    const relue = await deps.accounts.getById(tenant, boite.id);
+    return relue ? { ok: true, valeur: publicAccount(relue) } : refus(404, BOITE_INCONNUE);
+  }
+
+  const email = r.email.trim().toLowerCase();
+  for (let n = 1; n <= SUFFIXES_LIBELLE; n += 1) {
+    const label = n === 1 ? email : `${email} (${n})`;
+    const cree = await sansDoublon(() => deps.accounts.creerGmail(tenant, { label, email, jeton: r.jetonRafraichissement }), LIBELLE_PRIS);
+    if (!cree.ok && cree.statut === 409) continue;
+    if (!cree.ok) return cree;
+    await journal(tenant, auteur, 'email.boite_ajoutee', { kind: 'boite_email', id: cree.valeur.id }, { fournisseur: 'gmail' });
+    return { ok: true, valeur: publicAccount(cree.valeur) };
+  }
+  return refus(409, LIBELLE_PRIS);
+}
+
+export function registerEmailRoutes(app: FastifyInstance, deps: EmailRoutesDeps, garde: Guard, limiteCouteuse?: PreHandler): void {
   const opts = { preHandler: garde };
+  // Les deux routes de Gmail appellent Google (ou en préparent l'appel) : sous le plafond des routes coûteuses, comme Sheets.
+  const optsLourds = gardeEtendue(garde, limiteCouteuse);
   const journal = makeJournal(deps.audit);
 
   // ---- Boîtes SMTP ----
   app.get('/tenants/:tenantId/email/accounts', opts, async (req, reply) => {
     const tenant = espaceVerifie(req);
     const accounts = await deps.accounts.list(tenant);
-    return reply.code(200).send({ accounts: accounts.map(publicAccount) });
+    return reply.code(200).send({ accounts: accounts.map(publicAccount), gmailDisponible: deps.gmail.disponible });
+  });
+
+  // ---- Boîtes Gmail ----
+  app.post('/tenants/:tenantId/email/gmail/autorisation', optsLourds, async (req, reply) => {
+    const tenant = espaceVerifie(req);
+    const g = deps.gmail;
+    if (!g.disponible) return reply.code(503).send({ error: 'La connexion à Gmail n’est pas configurée sur cette instance.' });
+    const corps = corpsAutorisation.safeParse(req.body ?? {});
+    if (!corps.success || !g.originesConsole.includes(corps.data.origine)) {
+      return reply.code(400).send({ error: 'origine : la connexion doit partir d’une page de la console.' });
+    }
+    const userId = req.auth?.userId;
+    if (!userId) return reply.code(401).send({ error: 'session requise' });
+    let loginHint: string | undefined;
+    if (corps.data.boiteId !== undefined) {
+      const boite = await deps.accounts.getById(tenant, corps.data.boiteId);
+      if (boite?.fournisseur !== 'gmail') return reply.code(404).send({ error: BOITE_INCONNUE });
+      loginHint = boite.fromAddress;
+    }
+    const etat = signerEtatGmail(
+      { tenantId: tenant, userId, boiteId: corps.data.boiteId ?? null, expireA: (g.maintenant ?? Date.now)() + DUREE_ETAT_GMAIL_MS }, g.secretEtat,
+    );
+    const adresse = adresseAutorisationGmail({ clientId: g.oauth.clientId, redirectUri: corps.data.origine + CHEMIN_RETOUR_GMAIL, etat, ...(loginHint ? { loginHint } : {}) });
+    return reply.code(200).send({ adresse });
+  });
+
+  app.post('/tenants/:tenantId/email/gmail/connexion', optsLourds, async (req, reply) => {
+    const tenant = espaceVerifie(req);
+    const r = await connecterGmail(deps, tenant, req.body ?? {}, req);
+    if (!r.ok) return reply.code(r.statut).send(corpsDuRefus(r));
+    return reply.code(200).send(r.valeur);
   });
 
   app.post('/tenants/:tenantId/email/accounts', opts, async (req, reply) => {
@@ -215,7 +365,7 @@ export function registerEmailRoutes(app: FastifyInstance, deps: EmailRoutesDeps,
   app.delete('/tenants/:tenantId/email/accounts/:id', opts, async (req, reply) => {
     const tenant = espaceVerifie(req);
     const { id } = req.params as { id: string };
-    const r = await supprimerBoite(deps, tenant, id, req);
+    const r = await supprimerBoite({ ...deps, revocationGmail: deps.gmail.revocation }, tenant, id, req);
     if (!r.ok) return reply.code(r.statut).send(corpsDuRefus(r));
     return reply.code(200).send({ ok: true });
   });

@@ -108,7 +108,7 @@ function fauxGoogle(o: { email?: string; refus?: boolean; codeRefuse?: boolean; 
   return { http, appels, compte, revocations: () => appels.filter((a) => a.url.endsWith('/revoke')).length };
 }
 
-function monter(o: { secret?: string; google?: ReturnType<typeof fauxGoogle> } = {}) {
+function monter(o: { secret?: string; google?: ReturnType<typeof fauxGoogle>; boitesGmail?: string[] } = {}) {
   const google = o.google ?? fauxGoogle();
   const mem = magasinEnMemoire();
   const audit: { action: string; cible: unknown; detail: unknown }[] = [];
@@ -123,6 +123,7 @@ function monter(o: { secret?: string; google?: ReturnType<typeof fauxGoogle> } =
     chiffrer: (c) => `chiffre:${c}`, dechiffrer: (c) => c.replace(/^chiffre:/, ''), chiffrementPret: true,
     selecteur: { cleApi: 'cle-du-selecteur', numeroProjet: '123456789012' },
     originesConsole: ['https://console.messagingme.app'],
+    boitesGmailDuCompte: async (email) => (o.boitesGmail ?? []).filter((b) => b.toLowerCase() === email.toLowerCase()).length,
     audit: async (_t, _acteur, action, cible, detail) => { audit.push({ action, cible, detail }); },
   };
   const app = buildServer({ queue: new FakeQueue(), auth: { users: noUsers, secret: SECRET }, integrationGoogleSheets: deps });
@@ -233,6 +234,14 @@ describe('Tools > Intégrations > Google Sheets', () => {
     await partage.app.inject({ method: 'DELETE', url: `${URL_T1}/connexion`, ...en(admin) });
     expect(partage.google.revocations()).toBe(0);
     expect(partage.audit.at(-1)?.detail).toEqual({ quoi: 'compte_google_deconnecte', revoque: false });
+  });
+
+  it('🔴 déconnecter ne révoque pas un compte qui envoie encore les mails d’une boîte Gmail (Tools > SMTP email)', async () => {
+    const { app, google, audit } = monter({ boitesGmail: ['Ecole@Exemple.fr'] });
+    await connecter(app);
+    await app.inject({ method: 'DELETE', url: `${URL_T1}/connexion`, ...en(admin) });
+    expect(google.revocations()).toBe(0);
+    expect(audit.at(-1)?.detail).toEqual({ quoi: 'compte_google_deconnecte', revoque: false });
   });
 
   it('🔴 le même compte Google dans un deuxième espace : Google ne rend plus de jeton, l’espace qui l’a déjà prête le sien', async () => {

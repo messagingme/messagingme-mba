@@ -43,7 +43,7 @@ import { memeReglage, preparerConfigurationWebhook, reglageAEcrire } from '../we
 import { CIBLE_TELEPHONE } from '../webhook-entrant/mapping';
 import type { WebhookInput } from '../webhook-entrant/modele';
 import type { PgWebhookStore } from '../webhook-entrant/store.pg';
-import { modifierModeleEmail, supprimerBoite, supprimerModeleEmail, templatePatch } from '../http/email';
+import { modifierModeleEmail, supprimerBoite, supprimerModeleEmail, templatePatch, type RevocationGmail } from '../http/email';
 import { publierFormulaire, supprimerFormulaire, type FlowRouteDeps, type FlowsDep } from '../http/flows';
 import { supprimerWidget, type DepsGestionWidgets } from '../widgets/gestion';
 import { BAIL_PUBLICATION_MS, CAUSES_DE_PANNE, type PublicationMba } from '../mba/orchestration-publication';
@@ -225,9 +225,11 @@ export interface DepsEnvoisAuOui {
    * `modifierModeleEmail`, `supprimerModeleEmail`).
    */
   email: {
-    comptes: Pick<PgEmailAccountStore, 'getById' | 'softDelete' | 'scenariosQuiEnvoient'>;
+    comptes: Pick<PgEmailAccountStore, 'getById' | 'getDecrypted' | 'softDelete' | 'scenariosQuiEnvoient'>;
     modeles: Pick<PgEmailTemplateStore, 'getById' | 'update' | 'softDelete' | 'scenariosQuiEnvoient'>;
     resolver: Pick<EmailAccountResolver, 'invalidate'>;
+    /** La MÊME révocation que la route : une boîte Gmail supprimée au oui ne coupe pas un compte encore utilisé ailleurs. */
+    revocationGmail: RevocationGmail;
   };
   /**
    * Les formulaires WhatsApp (B10, livraison 7c) : le MÊME dépôt que l'écran Formulaires (passé entier : ses méthodes
@@ -1699,7 +1701,7 @@ async function executerEmail(
     if (!(await deps.email.comptes.getById(tenant, g.boite))) return { ok: true, etat: 'boite_deja_supprimee' };
     const releve = await releverSuppressionBoite(deps, tenant, g.boite);
     if (!releve.ok || canonique(releve.valeur) !== canonique(g)) return change;
-    const r = await supprimerBoite({ accounts: deps.email.comptes, resolver: deps.email.resolver, audit }, tenant, g.boite, auteur);
+    const r = await supprimerBoite({ accounts: deps.email.comptes, resolver: deps.email.resolver, audit, revocationGmail: deps.email.revocationGmail }, tenant, g.boite, auteur);
     return r.ok ? { ok: true, etat: 'boite_supprimee' } : { ok: true, etat: 'boite_deja_supprimee' };
   }
   const m = await deps.email.modeles.getById(tenant, g.modele);

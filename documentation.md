@@ -145,7 +145,8 @@ minuteries (`tests/worker-import.test.ts`). Lancer `src/worker.ts` directement n
 - **E-mail** : deux chemins sans rapport. **Resend** pour les mails du produit (support, formulaire de contact de
   la vitrine et secours du livre blanc, invitation, réinitialisation, et les e-mails aux admins des espaces de `src/emails-produit/`, § 6),
   destinataire et expéditeur fixés côté serveur. **nodemailer / SMTP par workspace** pour le
-  CANAL e-mail du builder, boîte déclarée par le client, mot de passe chiffré au repos.
+  CANAL e-mail du builder, boîte déclarée par le client, mot de passe chiffré au repos, ou boîte Gmail connectée par
+  OAuth Google et envoyée par l'API Gmail (§ les boîtes Gmail).
 
 ### Comment le navigateur trouve l'API
 
@@ -4400,6 +4401,49 @@ Les scénarios écrivent la ligne d'un contact dans une Sheet du Drive du client
   `google_sheets`).
 - **la console** : la CSP autorise `apis.google.com` (le script du sélecteur) et `docs.google.com` (son cadre).
 
+### Les boîtes Gmail (Tools > SMTP email)
+
+Une boîte d'envoi du bloc « Envoi de mail » connectée par OAuth Google au lieu d'un serveur SMTP (migration 0349, plan
+`docs/superpowers/plans/2026-12-06-gmail-smtp-email.md`, conception du même jour). Même fonction d'offre que les boîtes
+SMTP (`toutes('email')`).
+
+- **le rangement** : une ligne de `email_accounts` avec `fournisseur = 'gmail'` (CHECK `email_accounts_fournisseur_check`,
+  `smtp` par défaut) : les blocs, la recette, les outils de Claude et la duplication la désignent comme une boîte SMTP.
+  Ses colonnes SMTP décrivent l'API (`host = gmail.googleapis.com`, 443, `secure`), `username` et `from_address` portent
+  l'adresse du compte (minuscules), `password_enc` le jeton de rafraîchissement chiffré. `acces_retire_le` : Google a
+  refusé le jeton (`marquerAccesRetire`, vrai au seul premier marquage) ; une reconnexion l'efface.
+- **la connexion** (`src/google/gmail-autorisation.ts`, routes `POST /tenants/:tenantId/email/gmail/autorisation` et
+  `.../connexion` de `src/http/email.ts`, admin, plafond des routes coûteuses) : une redirection PLEINE PAGE vers Google,
+  droits `openid email gmail.send` (jamais `https://mail.google.com/`, restreint), `access_type=offline` et
+  `prompt=consent select_account` : Google rend un jeton de rafraîchissement à chaque connexion. Le client « code » de GIS
+  de Google Sheets n'a pas de `prompt`, d'où ce chemin à part. L'état est signé (HMAC, clé dérivée d'`AUTH_SECRET`,
+  usage `gmail:etat:v1`, dix minutes) et lie l'espace, le membre et la boîte à reconnecter ; l'adresse de retour est
+  une origine de la console (`originesConsole`) suivie de `/settings/email/gmail`, la page qui poste le code. Une
+  reconnexion garde l'identifiant de la boîte et refuse un autre compte Google (409). « Connecter Gmail » ne s'affiche
+  que si `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` et le chiffrement sont prêts (`gmailDisponible`).
+- 🔴 **l'envoi** (`src/email/gmail.ts`, branché dans `EmailAccountResolver`, dont la dépendance `gmail` est REQUISE) :
+  le message compilé par nodemailer avec `keepBcc` (l'API Gmail lit les destinataires dans les en-têtes : sans lui, les
+  copies cachées du bloc ne partiraient pas), posté à `users.messages.send` en base64url avec un jeton d'accès de
+  `JetonsGoogle` (cache par processus). Un 401 se rejoue une fois avec un jeton neuf ; `invalid_grant`, un droit
+  manquant ou un domaine Workspace qui bloque l'application (`domainPolicy`) marquent l'accès retiré
+  (`AccesGmailRetire`) ; le plafond quotidien (429 « Mail sending ») lève `PlafondGmailAtteint` sans reprise ; un refus
+  de débit (429, 403 `rateLimitExceeded`) se rejoue ; un 5xx ne se rejoue PAS (le mail est peut-être parti). Une boîte
+  déjà marquée ne sollicite plus Google.
+- **les échecs** : au bouton « Tester », un 422 avec le message ; dans un scénario, l'envoi reste au mieux (compté) et
+  `creerNoteurEchecsGmail` écrit au journal des appels (source `scenario`, `Envoi de mail : <libellé>`) l'accès retiré
+  une fois et le plafond une fois par boîte et par jour (mémoire du processus).
+- 🔴 **la révocation** : supprimer une boîte Gmail (route ou oui de Claude, `supprimerBoite`) ne révoque le compte chez
+  Google que si plus rien ne s'en sert (`RevocationGmail.usages` : boîtes Gmail vivantes et connexions Sheets, tous
+  espaces), parce qu'une révocation retire à l'application TOUS les droits du compte. Le débranchement de Google Sheets
+  applique la même règle aux boîtes Gmail (`boitesGmailDuCompte`).
+- **l'édition** : `modifierBoite` refuse `host`, `port`, `secure`, `username`, `password` et `fromAddress` sur une boîte
+  Gmail ; les outils de Claude rendent `provider` et `access_withdrawn_at`.
+- **côté Google** : le droit `gmail.send` est « sensible » : l'application doit être vérifiée par Google (vidéo,
+  politique de confidentialité, justification) ; avant, l'écran « application non validée » passe avant l'accord et
+  l'accès se limite à 100 nouveaux utilisateurs. L'API Gmail doit être activée dans le projet Google (sans elle, la
+  connexion réussit et chaque envoi rend 403), et l'adresse `/settings/email/gmail` de chaque origine de la console
+  déclarée parmi les adresses de retour du client OAuth.
+
 ### Les tables `woocommerce_*` (l'intégration WooCommerce)
 
 Une boutique WooCommerce se branche par l'écran « Approuver » de son propre WordPress, sans extension (migration 0347,
@@ -7029,7 +7073,7 @@ lirait le `.env.prod` : il borne les dégâts quel que soit le nombre de clés c
 
 **Chiffrés au repos** (AES-256-GCM, `src/crypto/secretbox.ts`, même patron partout) : les tokens business
 d'Embedded Signup (`waba_credentials`), les clés RCS par workspace (`rcs_agents.api_key_enc`), les clés AI Gateway par espace (`agent_gateway_keys.cle_chiffree`), les mots de
-passe SMTP (`email_accounts.password_enc`), les secrets de connecteur API (`agent_tool_sources`), les clés d'un
+passe SMTP et les jetons de rafraîchissement des boîtes Gmail (`email_accounts.password_enc`), les secrets de connecteur API (`agent_tool_sources`), les clés d'un
 outil qui reçoit les signaux (la table de son adaptateur, dans `src/signaux/`), le secret TOTP d'une identité
 (`identities.mfa_secret_enc`, et `mfa_secret_attente_enc` pendant l'enrôlement).
 

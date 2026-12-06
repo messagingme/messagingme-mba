@@ -1,5 +1,27 @@
 # todo.md : backlog
 
+## 🟡 Boîtes Gmail de Tools > SMTP email : laissé hors du lot (2026-12-06)
+
+Plan `docs/superpowers/plans/2026-12-06-gmail-smtp-email.md`.
+- Un échec d'une boîte SMTP ordinaire dans un scénario ne laisse toujours aucun message lisible (`src/workflow/executor.ts`,
+  branche `sendEmail` : compté, sans texte). Les boîtes Gmail écrivent l'accès retiré et le plafond au journal des
+  erreurs système ; faire de même pour un refus SMTP (authentification, hôte injoignable), une fois par boîte et par jour.
+- Les alias « Envoyer en tant que » de Gmail ne sont pas proposés : l'adresse d'envoi est celle du compte connecté.
+- Relecture du lot (aucun rouge ; quatre jaunes corrigés dans le lot : pas de reprise sur coupure réseau, reprises
+  courtes, suppression d'une boîte SMTP sans déchiffrement, refus en 422) :
+  - Gmail connecté d'abord, puis Google Sheets sur le même compte : le client « code » de Sheets n'a pas de `prompt`,
+    Google ne lui rendra probablement pas de jeton (`sans_jeton`), et son conseil (retirer l'accès chez Google) couperait
+    les boîtes Gmail. À constater à l'essai réel 349 ; correctif possible : prêter à Sheets le jeton d'une boîte Gmail du
+    même compte quand ses droits couvrent `drive.file`, ou passer Sheets à la même redirection `prompt=consent`.
+  - Des jetons valides restent en base : une boîte supprimée sans révocation (compte encore utilisé) et l'ancien jeton
+    d'une reconnexion. Google plafonne à 100 jetons par compte et par client, le plus ancien invalidé en silence (peut-être
+    celui de Sheets) : effacer le jeton d'une boîte supprimée, révoquer l'ancien à la reconnexion s'il n'est plus partagé.
+  - Le partage d'un compte se reconnaît à l'adresse, pas au `sub` de Google (un compte Workspace renommé y échappe), et
+    une connexion simultanée au comptage peut voir son jeton neuf révoqué. Rares.
+  - « Connecter Gmail » deux fois avec le même compte crée « adresse (2) » au lieu de proposer « Reconnecter ».
+  - Le plafond quotidien se reconnaît au seul texte « Mail sending » d'un 429 ; une autre formulation serait rejouée (deux
+    reprises courtes) puis rendue « Gmail indisponible ».
+
 ## 🟡 CSM virtuel, lot 7 : ce que les essais réels 346 à 348 ont relevé (2026-12-06)
 
 - **« Envoyer au MBA » seul ne s'écrit pas depuis Claude.** `create_scenario` refuse `{ "vers_mba": {} }` en entrée

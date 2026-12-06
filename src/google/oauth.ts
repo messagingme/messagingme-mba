@@ -22,6 +22,8 @@ import { DELAI_GOOGLE_MS, GoogleRejouable, type HttpGoogle, type ReponseGoogle }
  */
 
 export const DROIT_DRIVE_FILE = 'https://www.googleapis.com/auth/drive.file';
+/** L'envoi de mails seul (boîtes Gmail de Tools > SMTP email), « sensible » chez Google ; jamais `https://mail.google.com/`. */
+export const DROIT_GMAIL_SEND = 'https://www.googleapis.com/auth/gmail.send';
 const JETONS = 'https://oauth2.googleapis.com/token';
 const REVOCATION = 'https://oauth2.googleapis.com/revoke';
 /** Un jeton d'accès se renouvelle cinq minutes avant son expiration. */
@@ -88,14 +90,36 @@ async function poster(cfg: ConfigOauthGoogle, url: string, form: Record<string, 
  * model. `origine` n'arrive ici que vérifiée contre la liste des origines de la console (la route).
  */
 export async function echangerCode(cfg: ConfigOauthGoogle, code: string, origine: string | null = null): Promise<IssueEchangeGoogle> {
+  return echanger(cfg, code, origine !== null ? ['postmessage', origine] : ['postmessage'], DROIT_DRIVE_FILE);
+}
+
+/**
+ * L'échange d'une connexion Gmail (redirection pleine page, `prompt=consent`, `src/google/gmail-autorisation.ts`) : l'adresse
+ * de retour exacte de la demande, le droit `gmail.send` exigé, et un jeton de rafraîchissement exigé (`prompt=consent` le fait
+ * toujours rendre ; son absence est refusée, jamais une boîte sans accès durable).
+ */
+export async function echangerCodeGmail(
+  cfg: ConfigOauthGoogle, code: string, redirectUri: string,
+): Promise<{ ok: true; jetonRafraichissement: string; email: string } | { ok: false; cause: RefusEchangeGoogle }> {
+  const r = await echanger(cfg, code, [redirectUri], DROIT_GMAIL_SEND);
+  if (!r.ok) return r;
+  if (r.jetonRafraichissement === null) return { ok: false, cause: 'sans_jeton' };
+  return { ok: true, jetonRafraichissement: r.jetonRafraichissement, email: r.email };
+}
+
+/** L'échange commun : chaque adresse de retour essayée dans l'ordre tant que Google répond `redirect_uri_mismatch`. */
+async function echanger(cfg: ConfigOauthGoogle, code: string, adresses: readonly string[], droit: string): Promise<IssueEchangeGoogle> {
   if (cfg.clientId === '' || cfg.clientSecret === '') return { ok: false, cause: 'panne' };
-  const echanger = (redirectUri: string) => poster(cfg, JETONS, {
+  const poste = (redirectUri: string) => poster(cfg, JETONS, {
     code, client_id: cfg.clientId, client_secret: cfg.clientSecret, redirect_uri: redirectUri, grant_type: 'authorization_code',
   });
   let r: ReponseGoogle;
   try {
-    r = await echanger('postmessage');
-    if (r.status === 400 && origine !== null && schemaErreur.safeParse(r.json).data?.error === 'redirect_uri_mismatch') r = await echanger(origine);
+    r = await poste(adresses[0] ?? 'postmessage');
+    for (const suivante of adresses.slice(1)) {
+      if (!(r.status === 400 && schemaErreur.safeParse(r.json).data?.error === 'redirect_uri_mismatch')) break;
+      r = await poste(suivante);
+    }
   } catch {
     return { ok: false, cause: 'panne' };
   }
@@ -103,7 +127,7 @@ export async function echangerCode(cfg: ConfigOauthGoogle, code: string, origine
   if (r.status !== 200) return { ok: false, cause: 'panne' };
   const jetons = schemaJetons.safeParse(r.json);
   if (!jetons.success) return { ok: false, cause: 'panne' };
-  if (!(jetons.data.scope ?? '').split(' ').includes(DROIT_DRIVE_FILE)) return { ok: false, cause: 'droit' };
+  if (!(jetons.data.scope ?? '').split(' ').includes(droit)) return { ok: false, cause: 'droit' };
   const identite = await (cfg.verifierIdentite ?? verifyGoogleIdToken)(jetons.data.id_token ?? '', cfg.clientId);
   if (!identite || !identite.emailVerified) return { ok: false, cause: 'identite' };
   return { ok: true, jetonRafraichissement: jetons.data.refresh_token ?? null, email: identite.email };

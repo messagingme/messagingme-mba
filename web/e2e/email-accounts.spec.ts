@@ -172,3 +172,106 @@ test.describe('Réglages : boîtes email (SMTP)', () => {
   });
 
 });
+
+/** Une boîte Gmail connectée par « Connecter Gmail » (plan 2026-12-06-gmail-smtp-email.md). */
+function boiteGmail(over: Partial<Account> = {}): Account {
+  return baseAccount({
+    id: 'g1', fournisseur: 'gmail', accesRetireLe: null, label: 'ventes@exemple.fr', host: 'gmail.googleapis.com', port: 443,
+    username: 'ventes@exemple.fr', fromAddress: 'ventes@exemple.fr', ...over,
+  });
+}
+
+/** Le backend de l'écran, Gmail compris : la liste dit si Gmail est disponible, l'autorisation et la connexion sont notées. */
+async function mockGmail(page: import('@playwright/test').Page, accounts: Account[], gmailDisponible: boolean) {
+  await page.addInitScript((s) => window.localStorage.setItem('mba.session', JSON.stringify(s)), SESSION);
+  const autorisations: Array<Record<string, unknown>> = [];
+  const connexions: Array<Record<string, unknown>> = [];
+  const patched: Array<Record<string, unknown>> = [];
+  await page.route('https://accounts.google.com/**', (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '<p>Google</p>' }));
+  await page.route('**/api/backend/**', async (route) => {
+    const req = route.request();
+    const path = new URL(req.url()).pathname;
+    const json = (b: unknown, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(b) });
+    if (req.method() === 'POST' && path.endsWith('/email/gmail/autorisation')) {
+      autorisations.push((req.postDataJSON() ?? {}) as Record<string, unknown>);
+      return json({ adresse: 'https://accounts.google.com/o/oauth2/v2/auth?state=e2e' });
+    }
+    if (req.method() === 'POST' && path.endsWith('/email/gmail/connexion')) {
+      connexions.push((req.postDataJSON() ?? {}) as Record<string, unknown>);
+      const b = boiteGmail();
+      accounts.push(b);
+      return json(b);
+    }
+    if (req.method() === 'PATCH' && /\/email\/accounts\//.test(path)) {
+      patched.push((req.postDataJSON() ?? {}) as Record<string, unknown>);
+      return json({ ...accounts[0], ...(req.postDataJSON() as Record<string, unknown>) });
+    }
+    if (path.includes('/email/accounts')) return json({ accounts, gmailDisponible });
+    if (path.endsWith('/me')) return json({ email: 'admin@e2e.test', name: 'Jean Test', role: 'admin' });
+    return json({});
+  });
+  return { autorisations, connexions, patched };
+}
+
+test.describe('Réglages : boîtes email (Gmail)', () => {
+  test('« Connecter Gmail » ne s’affiche que si l’instance a Gmail, et part chez Google', async ({ page }) => {
+    const sans = await mockGmail(page, [], false);
+    await page.goto('/settings/email');
+    await expect(page.getByRole('button', { name: /Connecter une boîte SMTP/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Connecter Gmail' })).toHaveCount(0);
+    expect(sans.autorisations).toHaveLength(0);
+  });
+
+  test('le clic sur « Connecter Gmail » demande l’adresse de Google pour cette origine, puis y va', async ({ page }) => {
+    const { autorisations } = await mockGmail(page, [], true);
+    await page.goto('/settings/email');
+    await page.getByRole('button', { name: 'Connecter Gmail' }).click();
+    await page.waitForURL(/accounts\.google\.com/);
+    expect(autorisations).toHaveLength(1);
+    expect(String(autorisations[0]!.origine)).toMatch(/^http:\/\/(localhost|127\.0\.0\.1):\d+$/);
+  });
+
+  test('la page de retour passe code, état et origine UNE fois, puis revient à la liste avec un mot de confirmation', async ({ page }) => {
+    const { connexions } = await mockGmail(page, [], true);
+    await page.goto('/settings/email/gmail?code=code-e2e&state=etat-e2e&scope=x');
+    await page.waitForURL(/\/settings\/email(\?|$)/);
+    await expect(page.getByText('Boîte Gmail connectée')).toBeVisible();
+    await expect(page.getByText('ventes@exemple.fr').first()).toBeVisible();
+    expect(connexions).toHaveLength(1);
+    expect(connexions[0]).toMatchObject({ code: 'code-e2e', etat: 'etat-e2e' });
+    expect(String(connexions[0]!.origine)).toMatch(/^http:\/\/(localhost|127\.0\.0\.1):\d+$/);
+  });
+
+  test('un refus chez Google (ou un Workspace qui bloque l’application) se dit, avec le chemin du retour', async ({ page }) => {
+    const { connexions } = await mockGmail(page, [], true);
+    await page.goto('/settings/email/gmail?error=access_denied&state=etat-e2e');
+    await expect(page.getByText(/Google n’a pas donné l’accès à la boîte/)).toBeVisible();
+    await expect(page.getByText(/administrateur de votre Google Workspace/)).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Revenir à SMTP email' })).toBeVisible();
+    expect(connexions).toHaveLength(0);
+  });
+
+  test('une boîte Gmail : la pastille, « Reconnecter », et « Modifier » sans serveur ni mot de passe', async ({ page }) => {
+    const { patched, autorisations } = await mockGmail(page, [boiteGmail()], true);
+    await page.goto('/settings/email');
+    await expect(page.getByText('Gmail', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Modifier' }).click();
+    await expect(page.getByTestId('email-account-host')).toHaveCount(0);
+    await expect(page.getByTestId('email-account-password')).toHaveCount(0);
+    await expect(page.getByTestId('email-account-from')).toBeDisabled();
+    await page.getByTestId('email-account-label').fill('Ventes');
+    await page.getByTestId('email-account-save').click();
+    await expect.poll(() => patched.length).toBe(1);
+    expect(patched[0]).toEqual({ label: 'Ventes', fromName: null, replyTo: null });
+
+    await page.getByRole('button', { name: 'Reconnecter' }).click();
+    await page.waitForURL(/accounts\.google\.com/);
+    expect(autorisations[0]).toMatchObject({ boiteId: 'g1' });
+  });
+
+  test('une boîte dont Google a retiré l’accès l’affiche', async ({ page }) => {
+    await mockGmail(page, [boiteGmail({ accesRetireLe: '2026-12-06T09:00:00.000Z' })], true);
+    await page.goto('/settings/email');
+    await expect(page.getByText('Accès retiré')).toBeVisible();
+  });
+});
