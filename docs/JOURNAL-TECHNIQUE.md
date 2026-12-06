@@ -21,7 +21,7 @@ le modèle sur le même historique, ne le reproduisait pas : le modèle y rééc
   bloc agent prenait la parole sans message à traiter (il a écrit « ) »). Un bloc agent parle en entrant ; la relance
   est désormais suivie d'un bloc Question (24 h) qui attend la réponse avant de rendre la main à l'agent.
 
-## 2026-12-06 : Gmail dans Tools > SMTP email (« Connecter Gmail »), la migration d'abord
+## 2026-12-06 : Gmail dans Tools > SMTP email (« Connecter Gmail »), en production (les réglages Google restent à poser)
 
 Demande de Julien : brancher une boîte Gmail dans Tools > SMTP email. Il a choisi le bouton « Connecter Gmail » (OAuth)
 plutôt qu'un préréglage à mot de passe d'application, et l'ouverture à tous les espaces dès le déploiement, sans attendre
@@ -37,6 +37,14 @@ comptes au plus d'ici là). Conception `docs/superpowers/specs/2026-12-06-gmail-
   (relevé par la relecture de la conception).
 - Mesuré pour le classement des erreurs (aide de l'API Gmail) : le plafond d'envoi rend 429 « User-rate limit exceeded
   (Mail sending) », un domaine Workspace qui bloque l'application 403 `domainPolicy`.
+- Le code (`b2856b2fa`, 41 fichiers, publié en plomberie depuis une copie à part) : relecture indépendante sans rouge,
+  quatre jaunes corrigés dans le lot (aucune reprise sur coupure réseau, reprises courtes, suppression d'une boîte SMTP
+  sans déchiffrement, refus en 422), le reste au backlog. CI verte job par job (47675808586 : unit, securite,
+  integration ; 47675808620 : console 1/2 et 2/2). En production par le run 47679928709 de la session EDUServices
+  (épinglé sur `9b2487233`, qui emporte le lot, `migration=aucune`, approuvé par Julien). Relu : les deux routes
+  `/email/gmail/*` rendent 401 sans session (404 avant) ; `list_email_accounts` sur la SANDBOX, par le vrai code, rend
+  `provider: "smtp"` et `access_withdrawn_at: null` ; le bot d'aide rechargé (407 lignes). Rien ne s'active encore
+  sans `GOOGLE_CLIENT_SECRET` et le droit `gmail.send` déclaré chez Google (`docs/prive/google/gmail-verification.md`).
 
 ### 0349_email_gmail
 
@@ -44,9 +52,11 @@ Deux colonnes sur `email_accounts` : `fournisseur` (texte, `smtp` par défaut, C
 `acces_retire_le`. Vérifiée sur le banc PGlite après toutes les migrations (le test d'intégration du dépôt des boîtes
 vert), poussée seule (`1e974b07a`, après la fin de la CI d'un pair ; CI verte job par job), appliquée avant son code par
 le run 47664976254 (`migration=avant`, épinglé sur `1e974b07a`, approuvé par Julien) : le code la lira dans
-`getDecrypted`, chemin chaud du bloc « Envoi de mail ». La relecture en base depuis la machine des workers a été refusée
-par le garde-fou du mode automatique (comme le 2026-11-09) : non mesurée par Claude, la sonde
-`docs/prive/sondes/sonde-0349-email-gmail.cjs` est à lancer par Julien.
+`getDecrypted`, chemin chaud du bloc « Envoi de mail ». Le journal du run : « 0349_email_gmail.sql ... ok ». Relue en base
+point par point, en lecture seule depuis la machine des workers (`docs/prive/sondes/sonde-0349-email-gmail.cjs`, refusée
+une première fois par le garde-fou du mode automatique, passée après le déploiement du code) : `fournisseur` text NOT
+NULL défaut `'smtp'`, `acces_retire_le` timestamptz nullable sans défaut, `email_accounts_fournisseur_check`
+`CHECK (fournisseur = ANY (ARRAY['smtp', 'gmail']))` validée, les 4 boîtes existantes en `smtp`, appliquée à 15 h 37 UTC.
 
 ## 2026-12-06 : CSM virtuel, lot 7 : la 7.5 en production, le plugin 0.3.111, et les essais réels 346 à 348 sur la SANDBOX
 
