@@ -111,7 +111,7 @@ export interface Passerelle {
   delai: string;
   /**
    * Pour servir d'API à l'agent IA, quand l'outil n'en a pas une que notre connecteur sait appeler : recevoir son appel,
-   * interroger l'outil, lui répondre, dans les dix secondes que notre connecteur attend.
+   * interroger l'outil, lui répondre, dans les quelques secondes que notre connecteur attend (`timeout_ms` de l'outil).
    */
   repondre?: string;
   sources: readonly [Source, ...Source[]];
@@ -126,7 +126,7 @@ export const OUTILS_DU_CLIENT: readonly OutilDuClient[] = [
     nom: 'Calendly',
     famille: 'agenda',
     voie: 'direct',
-    prevenir: 'Sur l’offre Pro de Messaging Me et au-delà, par notre intégration native (Tools > Intégrations > '
+    prevenir: 'Quand l’offre de l’espace l’inclut (le niveau qui s’en sert dit laquelle), par notre intégration native (Tools > Intégrations > '
       + 'Calendly, depuis le 2026-12-04) : la personne y colle un jeton personnel, et les rendez-vous pris par le lien '
       + 'envoyé dans un bouton de Messaging Me remontent sur la fiche (RDV pris, date, conseiller) et déclenchent les '
       + 'automations « RDV pris », « déplacé », « annulé », sans webhook à poser. Sinon, de lui-même, sur toutes les '
@@ -294,7 +294,7 @@ export const OUTILS_DU_CLIENT: readonly OutilDuClient[] = [
     nom: 'HubSpot (réunions)',
     famille: 'agenda',
     voie: 'direct',
-    prevenir: 'Sur l’offre Entreprise de Messaging Me, sans webhook : son application HubSpot ajoute aux workflows de '
+    prevenir: 'Quand l’offre de l’espace inclut notre application HubSpot, sans webhook : elle ajoute aux workflows de '
       + 'contacts l’action « Lancer un scénario Messaging Me » (ligne « Workflows HubSpot : envoyer des modèles et '
       + 'lancer des scénarios » allumée), qu’un workflow déclenché par « Meeting booked » appelle. Sinon, l’action « Send '
       + 'a webhook » (« Data ops ») du même workflow, seulement avec Data Hub Professional ou Enterprise ; le corps : '
@@ -601,7 +601,7 @@ export const OUTILS_DU_CLIENT: readonly OutilDuClient[] = [
     nom: 'HubSpot (formulaires)',
     famille: 'formulaire',
     voie: 'direct',
-    prevenir: 'Sur l’offre Entreprise de Messaging Me, sans webhook : un workflow de contacts déclenché par la soumission '
+    prevenir: 'Quand l’offre de l’espace inclut notre application HubSpot, sans webhook : un workflow de contacts déclenché par la soumission '
       + 'du formulaire appelle l’action « Lancer un scénario Messaging Me » de notre application HubSpot. Sinon, '
       + 'l’action « Envoyer un webhook » (« Opérations de données ») du workflow, seulement avec Data Hub Pro ou '
       + 'Enterprise ; le corps : les propriétés de la fiche contact, ou « Personnaliser le corps de la demande ».',
@@ -610,7 +610,7 @@ export const OUTILS_DU_CLIENT: readonly OutilDuClient[] = [
     telephone: 'Le champ « Phone number » prend l’indicatif du pays du visiteur ; la validation du format international '
       + '(+33…) se règle sur la propriété.',
     donnees: 'Un objet plat, aux propriétés du contact choisies.',
-    passerelles: 'Sans Data Hub Pro ni l’offre Entreprise : Make (« Watch Submissions for a Form »), Zapier (« New Form '
+    passerelles: 'Sans Data Hub Pro ni notre application HubSpot : Make (« Watch Submissions for a Form »), Zapier (« New Form '
       + 'Submission ») ; n8n n’a pas d’événement de formulaire HubSpot.',
     pieges: ['HubSpot réessaie pendant trois jours, jamais sur une erreur 4XX sauf 429.'],
     sources: [

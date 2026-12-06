@@ -425,6 +425,17 @@ fiche publique.
   11. la méthode ne dit pas que `create_field` dérive la clé du libellé ;
   12. de petits points (la lecture de `publique`, `verifie_par` en lecture seule, un outil en double dans l'agenda, le
       commentaire d'en-tête du fichier généré).
+  Fait le 2026-12-06, avant les essais : la compétence en un `SKILL.md` de 171 lignes (environ 3 000 jetons) et neuf
+  fichiers d'appui (`fichiersDuCsm`), `besoinsDe` pour le corps, la description et les fichiers, les notes de construction
+  rendues (`construction`, la relance et l'agenda), les noms qu'une recette lit vérifiés (`nomsDeLaRecette`), les
+  compétences nommées vérifiées, « le test du niveau », la clé d'un champ et la borne du Support dans la méthode, le délai
+  du connecteur (8 secondes par défaut, pas dix) et les offres de la table sans chiffre écrit à la main, la règle d'heure
+  d'été de la date lisible, la lecture de `publique` par `champDeFiche`, une liste de noms partagée avec les tests du
+  plugin (`tests/csm-noms.ts`), et les tests du CSM dans `plugin.yml`. Reportés, avec leur raison : `verifie_par` en
+  énumération des lectures, au lot 4, où un agent remplit la fiche (aujourd'hui, c'est Claude, que la méthode guide) ; les
+  liens d'aide en anglais, avec les fiches anglaises du centre d'aide. Voulu, et gardé : `update_incoming_webhook` deux
+  fois dans l'agenda (sa règle, puis son scénario branché au oui). Pour le lot 4 : `consigneDuCsm` et `offreDeLaCarte`
+  vivent dans `scripts/`, hors de l'image et de ce que `src/` importe.
 
 Ordre : 1, puis 2 ; 3 à 7 en parallèle dès la 1, leurs essais après la 2 ; 8 dès que Julien a validé son texte, en
 parallèle de tout ; 9 en

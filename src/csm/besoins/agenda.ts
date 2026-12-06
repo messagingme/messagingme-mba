@@ -184,13 +184,17 @@ export const AGENDA: Besoin = {
           + 'réservation qui se suivent, se relit au premier cas réel.',
       ],
       fiche: 'recevoir-des-donnees-par-webhook',
-      // Le scénario que lance chaque appel du webhook. « cancel » est un exemple : la valeur se lit dans l'appel réel
-      // de l'agenda (get_incoming_webhook). Le rappel est un second scénario, lancé par l'automation « 1 jour avant
-      // date_rdv » : le modèle rappel_rdv (Service, validité de 12 heures au plus), dont la variable lit
-      // date_rdv_lisible et dont le bouton « Je dois annuler » mène à l'équipe. Ni l'un ni l'autre ne se disent
-      // ailleurs : le type n'a pas de note de construction. Avec Calendly, ni webhook ni cette recette : les automations
-      // calendly_rdv_pris, calendly_rdv_deplace et calendly_rdv_annule lancent les scénarios, le rappel est un avant_date
-      // sur calendly_date_rdv, et la date en clair est déjà sur la fiche (get_calendly_state, contact_fields).
+      // Le scénario que lance chaque appel du webhook ; ce que la recette ne dit pas est dans `construction`.
+      construction: [
+        'La recette est le scénario que lance chaque appel du webhook. « cancel » y est un exemple : la valeur qui signale '
+          + 'une annulation se lit dans l’appel réel de l’agenda (`get_incoming_webhook`).',
+        'Le rappel est un second scénario, lancé par une automation « 1 jour avant » le champ « date_rdv » : le modèle '
+          + '« rappel_rdv » (catégorie Service, validité de 12 heures au plus), dont la variable lit « date_rdv_lisible » et '
+          + 'dont le bouton « Je dois annuler » mène à l’équipe.',
+        'Avec Calendly, ni webhook ni cette recette : les automations de Calendly (RDV pris, déplacé, annulé) lancent les '
+          + 'scénarios, le rappel est une automation « avant une date » sur la date du rendez-vous de Calendly, et la date '
+          + 'en clair est déjà sur la fiche (`get_calendly_state`).',
+      ],
       recette: {
         nom: 'Réservation reçue',
         entree: {

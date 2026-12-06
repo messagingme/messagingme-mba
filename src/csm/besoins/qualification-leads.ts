@@ -18,15 +18,15 @@ const CHAMP_BESOIN: NomPose = {
 };
 const CHAMP_DELAI: NomPose = {
   nom: 'delai_projet',
-  luPar: 'l’équipe, sur la fiche du contact, et la cible d’une campagne (find_contacts sur ce champ)',
+  luPar: 'l’équipe, sur la fiche du contact, et la cible d’une campagne (`find_contacts` sur ce champ)',
 };
 const ETIQUETTE_CHAUD: NomPose = {
   nom: 'lead_chaud',
-  luPar: 'le nombre de prospects sérieux (list_tags compte les fiches de chaque étiquette)',
+  luPar: 'le nombre de prospects sérieux (`list_tags` compte les fiches de chaque étiquette)',
 };
 const ETIQUETTE_FROID: NomPose = {
   nom: 'lead_froid',
-  luPar: 'la cible d’une campagne de relance, plus tard (find_contacts par étiquette)',
+  luPar: 'la cible d’une campagne de relance, plus tard (`find_contacts` par étiquette)',
 };
 
 const NUMERO: Prerequis = { quoi: 'Un numéro WhatsApp connecté et activé', verifiePar: 'get_setup_state' };
@@ -163,7 +163,7 @@ const PROSPECTS_RECUS: Niveau = {
   champs: [
     {
       nom: 'besoin',
-      luPar: 'l’agent IA, sur la fiche (lire_contact), au lieu de reposer la question, puis l’équipe : le message du '
+      luPar: 'l’agent IA, sur la fiche (`lire_contact`), au lieu de reposer la question, puis l’équipe : le message du '
         + 'formulaire, quand il en porte un',
     },
   ],

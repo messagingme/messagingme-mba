@@ -51,6 +51,33 @@ function posesDeLaRecette(r: Recette): { etiquettes: Set<string>; champs: Set<st
   return { etiquettes, champs };
 }
 
+/** Les clés sous lesquelles une recette nomme un champ ou une étiquette, qu'elle les pose ou qu'elle les lise. */
+const CLES_DE_CHAMP = new Set(['champ', 'source', 'vider_champs']);
+const CLES_D_ETIQUETTE = new Set(['etiquette', 'retirer_etiquettes']);
+
+/**
+ * Ce qu'une recette type NOMME, à toute profondeur et quelle que soit l'étape (relecture du code du lot 2) : les champs
+ * d'une condition, d'une fonction, d'une action ou d'une variable, ceux qu'elle vide, les étiquettes qu'elle pose,
+ * cherche ou retire. Une faute de frappe dans un nom LU passait sinon toutes les gardes, et la recette n'était refusée
+ * qu'en production, ou acceptée sur un autre champ de l'espace.
+ */
+function nomsDeLaRecette(r: Recette): { etiquettes: Set<string>; champs: Set<string> } {
+  const etiquettes = new Set<string>();
+  const champs = new Set<string>();
+  const visiter = (o: unknown): void => {
+    if (Array.isArray(o)) { o.forEach(visiter); return; }
+    if (o === null || typeof o !== 'object') return;
+    for (const [k, v] of Object.entries(o)) {
+      const valeurs = typeof v === 'string' ? [v] : Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
+      if (CLES_DE_CHAMP.has(k)) valeurs.forEach((x) => champs.add(x));
+      if (CLES_D_ETIQUETTE.has(k)) valeurs.forEach((x) => etiquettes.add(x));
+      visiter(v);
+    }
+  };
+  visiter(r.entree);
+  return { etiquettes, champs };
+}
+
 function defautsDuNiveau(n: Niveau): string[] {
   const d: string[] = [];
   for (const o of new Set([...n.outils, ...n.prerequis.map((p) => p.verifiePar), ...n.test.outils])) {
@@ -83,6 +110,14 @@ function defautsDuNiveau(n: Niveau): string[] {
     const poses = posesDeLaRecette(n.recette);
     for (const e of poses.etiquettes) if (!n.etiquettes.some((x) => x.nom === e)) d.push(`la recette type pose l’étiquette ${e} sans la déclarer`);
     for (const c of poses.champs) if (!n.champs.some((x) => x.nom === c)) d.push(`la recette type pose le champ ${c} sans le déclarer`);
+    // Ce qu'elle lit aussi ; un champ du système (`systeme:…`) existe dans tout espace.
+    const noms = nomsDeLaRecette(n.recette);
+    for (const e of noms.etiquettes) {
+      if (!poses.etiquettes.has(e) && !n.etiquettes.some((x) => x.nom === e)) d.push(`la recette type lit l’étiquette ${e} sans la déclarer`);
+    }
+    for (const c of noms.champs) {
+      if (!c.includes(':') && !poses.champs.has(c) && !n.champs.some((x) => x.nom === c)) d.push(`la recette type lit le champ ${c} sans le déclarer`);
+    }
   }
   return d;
 }
@@ -256,6 +291,19 @@ describe('la garde d’un besoin, prouvée sur un besoin de démonstration', () 
       .toEqual(['niveau 1 : pose des étiquettes sans lire celles de l’espace (list_tags)']);
     expect(defauts(avecNiveau(0, { champs: [{ nom: 'statut_lead', luPar: LIT }] })))
       .toEqual(['niveau 1 : pose des champs sans lire ceux de l’espace (list_fields)']);
+  });
+
+  it('🔴 ce que la recette type LIT est déclaré aussi : une faute de frappe dans une condition, un champ vidé ou une étiquette retirée (relecture du lot 2)', () => {
+    const lit = (entree: Recette['entree']) => avecNiveau(1, { recette: { ...RECETTE, entree } });
+    expect(defauts(lit({ condition: [{ nom: 'Déjà répondu', clauses: [{ champ: 'reponse_rdvv', operateur: 'empty' }], suite: { humain: {} } }] } as never)))
+      .toEqual(['niveau 2 : la recette type lit le champ reponse_rdvv sans le déclarer']);
+    expect(defauts(lit({ action: [{ vider_champs: ['statut_rdvv'] }] } as never)))
+      .toEqual(['niveau 2 : la recette type lit le champ statut_rdvv sans le déclarer']);
+    expect(defauts(lit({ action: [{ retirer_etiquettes: ['rdv_reservee'] }] } as never)))
+      .toEqual(['niveau 2 : la recette type lit l’étiquette rdv_reservee sans la déclarer']);
+    // Un champ du système existe dans tout espace ; un nom déclaré passe.
+    expect(defauts(lit({ condition: [{ nom: 'Récent', clauses: [{ champ: 'systeme:dernier_message_recu', operateur: 'empty' }], suite: { humain: {} } }] } as never))).toEqual([]);
+    expect(defauts(lit({ action: [{ vider_champs: ['statut_rdv'] }, { retirer_etiquettes: ['rdv_reserve'] }] } as never))).toEqual([]);
   });
 
   it('🔴 ce que la recette type pose, à toute profondeur, est déclaré', () => {

@@ -13,7 +13,11 @@ import { NOMS_DES_MODES, SENS_DES_PLACES, methode, tableDesModes } from '../src/
 import { OUTILS_DU_CLIENT, PASSERELLES } from '../src/csm/outils-du-client';
 import { BORNES_FICHE, SCHEMA_FICHE_BESOIN, ficheBesoinSchema, type FicheBesoin } from '../src/csm/fiche-besoin';
 import type { Besoin, BesoinEcrit, Niveau } from '../src/csm/types';
-import { consigneDuCsm, offreEtPrix, refusDeLaCible, skillDuCsm } from '../scripts/csm/consigne';
+import { besoinsDe, consigneDuCsm, fichiersDuCsm, offreEtPrix, refusDeLaCible, skillDuCsm } from '../scripts/csm/consigne';
+import { nomsConnusDuCsm } from './csm-noms';
+import { MESSAGE_MAX } from '../src/http/support';
+import { readdirSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { offreDeLaCarte } from '../scripts/vitrine/offres-outils';
 
 /**
@@ -72,54 +76,8 @@ const JET: BesoinEcrit = { ...RELU, id: 'demo_jet', titre: 'Un premier jet de d�
 const A_ECRIRE: Besoin = { id: 'demo_a_ecrire', titre: 'Un besoin à écrire de démonstration', etat: 'a_ecrire' };
 const DEMO: readonly Besoin[] = [RELU, JET, A_ECRIRE];
 
-/** Les clés d'un objet rendu, à toute profondeur (le premier élément d'une liste). */
-const clesRendues = (o: unknown): string[] => (o !== null && typeof o === 'object')
-  ? Object.entries(o).flatMap(([k, v]) => [k, ...clesRendues(Array.isArray(v) ? v[0] : v)]) : [];
-
-/** Les noms et les valeurs qu'un JSON Schema déclare : ses propriétés, ses énumérations. */
-const nomsDuSchema = (s: unknown): string[] => {
-  if (s === null || typeof s !== 'object') return [];
-  const n = s as { properties?: Record<string, unknown>; enum?: unknown[]; items?: unknown; anyOf?: unknown[] };
-  return [
-    ...Object.keys(n.properties ?? {}), ...(n.enum ?? []).filter((v): v is string => typeof v === 'string'),
-    ...Object.values(n.properties ?? {}).flatMap(nomsDuSchema), ...nomsDuSchema(n.items), ...(n.anyOf ?? []).flatMap(nomsDuSchema),
-  ];
-};
-
-/**
- * Ce que la consigne peut nommer en code : ce que `tests/plugin.test.ts` reconnaît (les outils, leurs arguments et leurs
- * valeurs, les étapes et les avertissements de `get_setup_state`, ce qu'il rend, les outils sûrs, les codes de refus),
- * plus ce que le CSM déclare : le résultat entier de `get_setup_state` (son nom d'espace et « Bien démarrer »), les modes,
- * les places au bilan, les actions de la mise en ligne, les noms réservés, la fiche de besoin, et du catalogue ses états,
- * ses identifiants et les noms que ses niveaux posent.
- */
-function connus(catalogue: readonly Besoin[]): Set<string> {
-  const resultat = {
-    nom_espace: 'Espace',
-    ...etatMiseEnService({
-      offre: { offre: 'free', fonctions: [] }, soldeMicroEur: 0,
-      numero: { fourni: '+44', code: null, connecte: { chiffres: '44', aActiver: false, paiementBloque: true }, abonnement: null, inclusDansLePro: false },
-      agents: [{ id: 'a', label: 'A', status: 'draft', nbManques: 1 }],
-      reglages: { mbaEnabled: false, repondeurMode: 'equipe', repondeurAgentId: null, repondeurWorkflowId: null, repondeurAdresseId: null },
-      widgets: [{ id: 'w', nom: 'W', actif: true }],
-      creditIa: { illimite: true, plafondAtteint: false },
-    }),
-    bien_demarrer: bienDemarrerDe({ numero: true, outil: false, scenarioOuCampagne: false, agent: false, bulle: false }),
-  };
-  const proprietes = (o: (typeof OUTILS)[number]) => (o.entree as { properties?: Record<string, { enum?: unknown[]; items?: { enum?: unknown[] } }> }).properties ?? {};
-  const ecrits = catalogue.filter((b): b is BesoinEcrit => b.etat !== 'a_ecrire');
-  return new Set<string>([
-    ...Object.keys(CATALOGUE_MCP), ...Object.keys(OUTILS_DE_L_ETAPE), ...AVERTISSEMENTS, ...clesRendues(resultat),
-    ...OUTILS.flatMap((o) => Object.keys(proprietes(o))),
-    ...OUTILS.flatMap((o) => Object.values(proprietes(o)).flatMap((p) => [...(p.enum ?? []), ...(p.items?.enum ?? [])]))
-      .filter((v): v is string => typeof v === 'string'),
-    ...OUTILS_SURS, ...Object.keys(STATUT_PAR_CODE),
-    ...Object.keys(MODE_DE_L_ETAPE), ...Object.values(MODE_DE_L_ETAPE), ...Object.keys(PLACE_DE_L_AVERTISSEMENT),
-    ...TYPES_ACTION, ...TYPES_ENVOI, ...CLES_RESERVEES, ...nomsDuSchema(SCHEMA_FICHE_BESOIN),
-    'a_ecrire', 'premier_jet', 'relu',
-    ...catalogue.map((b) => b.id), ...ecrits.flatMap((b) => b.niveaux.flatMap((n) => [...n.etiquettes, ...n.champs].map((p) => p.nom))),
-  ]);
-}
+/** Ce que la consigne peut nommer en code : la liste partagée (`tests/csm-noms.ts`). */
+const connus = nomsConnusDuCsm;
 
 /** Les noms en code inconnus d'un texte : la logique de `tests/plugin.test.ts`, chemins à points compris (`a_b.c_d`). */
 function inconnus(texte: string, catalogue: readonly Besoin[]): string[] {
@@ -133,6 +91,7 @@ const TEXTES: ReadonlyArray<[string, string, readonly Besoin[]]> = [
   ['la consigne', consigneDuCsm(), CATALOGUE],
   ['la consigne d’essai', consigneDuCsm({ premiersJets: true }), CATALOGUE],
   ['la consigne de démonstration', consigneDuCsm({ premiersJets: true, catalogue: DEMO }), DEMO],
+  ['la compétence en fichiers', fichiersDuCsm().map((f) => f.contenu).join('\n'), CATALOGUE],
 ];
 
 describe('ce que la consigne nomme', () => {
@@ -383,10 +342,78 @@ describe('l’assemblage de la consigne', () => {
     for (const b of CATALOGUE) expect(champ('description'), b.id).toContain(b.titre.slice(1));
   });
 
+  it('🔴 la description et le corps portent les mêmes besoins : un premier jet n’est annoncé que dans la compétence d’essai', () => {
+    const description = (s: string) => /^description: (.*)$/m.exec(s)?.[1] ?? '';
+    expect(description(skillDuCsm({ catalogue: DEMO }))).toContain(RELU.titre.slice(1));
+    expect(description(skillDuCsm({ catalogue: DEMO }))).not.toContain(JET.titre.slice(1));
+    expect(description(skillDuCsm({ catalogue: DEMO, premiersJets: true }))).toContain(JET.titre.slice(1));
+    expect(fichiersDuCsm({ catalogue: DEMO }).map((f) => f.chemin)).toEqual(['SKILL.md', 'fiche-besoin.md', 'outils-du-client.md', 'besoins/demo_relu.md']);
+    // Sans aucun besoin porté : ni « veut » vide, ni fichier de besoin.
+    expect(description(skillDuCsm({ catalogue: [A_ECRIRE] }))).not.toMatch(/veut ,|veut $/);
+  });
+
   it('🔴 rien dans plugin/ avant la livraison 9 : le script refuse d’y écrire, et écrit ailleurs', () => {
     expect(refusDeLaCible('plugin')).not.toBeNull();
     expect(refusDeLaCible('plugin/skills/accompagner')).not.toBeNull();
     expect(refusDeLaCible('../essai/accompagner')).toBeNull();
     expect(refusDeLaCible('plugin-essai')).toBeNull();
+  });
+});
+
+describe('la compétence en fichiers (relecture du code du lot 2)', () => {
+  const fichiers = fichiersDuCsm();
+  const skill = fichiers.find((f) => f.chemin === 'SKILL.md')!.contenu;
+  const corps = (chemin: string, lignesDEntete: number) =>
+    fichiers.find((f) => f.chemin === chemin)!.contenu.split('\n').slice(lignesDEntete).join('\n').trimEnd();
+
+  it('🔴 un SKILL.md court, que Claude Code garde attaché après une compaction ; chaque besoin porté a son fichier, qu’il nomme', () => {
+    expect(skill.split('\n').length).toBeLessThan(500);
+    expect(skill.length).toBeLessThan(20_000);
+    const besoins = besoinsDe();
+    expect(besoins.length).toBeGreaterThan(0);
+    expect(fichiers.map((f) => f.chemin).sort())
+      .toEqual(['SKILL.md', 'fiche-besoin.md', 'outils-du-client.md', ...besoins.map((b) => `besoins/${b.id}.md`)].sort());
+    for (const b of besoins) expect(skill, b.id).toContain(`besoins/${b.id}.md`);
+    expect(skill).toContain('`fiche-besoin.md`');
+    expect(skill).toContain('`outils-du-client.md`');
+  });
+
+  it('🔴 rien ne se perd au découpage : chaque fichier d’appui dit ce que dit la consigne d’un seul tenant', () => {
+    const consigne = consigneDuCsm();
+    expect(consigne).toContain(corps('outils-du-client.md', 2));
+    expect(consigne).toContain(corps('fiche-besoin.md', 4));
+    for (const b of besoinsDe()) {
+      const texte = corps(`besoins/${b.id}.md`, 2).split('`outils-du-client.md`, dans le dossier de cette compétence,').join('« Les outils du client » (plus bas)');
+      expect(consigne, b.id).toContain(texte);
+    }
+    expect(skill).toContain(consigne.split('\n## La fiche de besoin')[0]!.split('\n').slice(2).join('\n'));
+  });
+
+  it('🔴 chaque compétence nommée existe : celles du plugin, et accompagner elle-même', () => {
+    const competences = new Set([...readdirSync(resolve(__dirname, '..', 'plugin', 'skills')), 'accompagner']);
+    const nommees = (texte: string) => [...texte.matchAll(/compétences? `([a-z]+(?:-[a-z]+)*)`/g)].map((m) => m[1]!);
+    for (const [nom, texte] of TEXTES) expect(nommees(texte).filter((c) => !competences.has(c)), nom).toEqual([]);
+    expect(nommees(skill)).toEqual(expect.arrayContaining(['mise-en-service', 'regles-whatsapp', 'faq']));
+    expect(nommees('suivez la compétence `mise-en-servise`').filter((c) => !competences.has(c))).toEqual(['mise-en-servise']);
+  });
+
+  it('🔴 la compétence en fichiers est déterministe', () => {
+    expect(fichiersDuCsm()).toEqual(fichiersDuCsm());
+  });
+});
+
+describe('ce que la relecture du code du lot 2 a sorti des commentaires', () => {
+  it('🔴 chaque note de construction d’un niveau est dite au CSM, dans la consigne et dans le fichier de son besoin', () => {
+    const consigne = consigneDuCsm();
+    const notes = besoinsDe().flatMap((b) => b.niveaux.flatMap((n) => (n.construction ?? []).map((x) => [b.id, x] as const)));
+    expect(notes.length).toBeGreaterThan(0);
+    for (const [id, note] of notes) {
+      expect(consigne, id).toContain(note.slice(0, 60));
+      expect(fichiersDuCsm().find((f) => f.chemin === `besoins/${id}.md`)!.contenu, id).toContain(note.slice(0, 60));
+    }
+  });
+
+  it('🔴 la méthode dit la borne du message au Support, celle que contact_support applique', () => {
+    expect(methode()).toContain(`${MESSAGE_MAX} caractères`);
   });
 });

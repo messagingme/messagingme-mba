@@ -22,6 +22,13 @@ import type { Besoin } from '../types';
  */
 const DELAI_JOURS = 3;
 
+/** Ce que la relecture du code a sorti d'un commentaire : le délai, deux fois dans ce que le CSM construit, dit au CSM. */
+const CONSTRUCTION_DU_DELAI = [
+  `La condition « a écrit depuis le devis » compte ${DELAI_JOURS} jours, le délai de l’automation qui lance la relance (`
+    + `« ${DELAI_JOURS} jours après » la date du devis). Un autre délai, celui que la personne a dit, se change aux deux `
+    + 'endroits : sinon un client qui a répondu serait relancé, ou un client muet ne le serait pas.',
+] as const;
+
 /**
  * La relance type : lancée par l'automation à l'échéance, elle ne part pas si le client a écrit depuis le devis,
  * attend les heures d'ouverture, puis envoie le modèle à trois réponses en un clic. La condition passe AVANT
@@ -65,7 +72,7 @@ const relanceDeDevis = (nom: string, modele: string, variables: Record<string, S
 
 const DEVIS_ACCEPTE = {
   nom: 'devis_accepte',
-  luPar: 'le bilan de la relance (list_tags compte les clients qui ont validé en un clic), et l’équipe, '
+  luPar: 'le bilan de la relance (`list_tags` compte les clients qui ont validé en un clic), et l’équipe, '
     + 'sur la conversation',
 } as const;
 const DEVIS_ENVOYE_LE = {
@@ -185,6 +192,7 @@ export const RELANCE_DEVIS_PANIER: Besoin = {
           + 'leur accord.',
       ],
       fiche: 'declencher-un-scenario-automatiquement',
+      construction: CONSTRUCTION_DU_DELAI,
       recette: relanceDeDevis('Relance de devis', 'relance_devis', { 1: { attribut: 'name' } }),
       etiquettes: [DEVIS_ACCEPTE],
       champs: [DEVIS_ENVOYE_LE],
@@ -230,6 +238,7 @@ export const RELANCE_DEVIS_PANIER: Besoin = {
           + 'Meta donne au modèle.',
       ],
       fiche: 'recevoir-des-donnees-par-webhook',
+      construction: CONSTRUCTION_DU_DELAI,
       recette: relanceDeDevis('Relance de devis avec son lien', 'relance_devis_lien', {
         1: { attribut: 'name' }, 2: { champ: 'numero_du_devis' }, 3: { champ: 'lien_du_devis' },
       }),

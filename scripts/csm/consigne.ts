@@ -1,6 +1,6 @@
 /**
- * `npm run csm:consigne -- <dossier> [--premiers-jets]` : écrit la consigne du CSM en compétence de Claude Code,
- * `<dossier>/SKILL.md` (lot 2 du CSM virtuel, livraison 2). `consigneDuCsm()` assemble la méthode (`src/csm/methode.ts`), la
+ * `npm run csm:consigne -- <dossier> [--premiers-jets]` : écrit la consigne du CSM en compétence de Claude Code, dans
+ * `<dossier>` : un `SKILL.md` court et ses fichiers d'appui (lot 2 du CSM virtuel, livraison 2, découpée à la 9). `consigneDuCsm()` assemble la méthode (`src/csm/methode.ts`), la
  * fiche de besoin (`src/csm/fiche-besoin.ts`) et les besoins du catalogue (`src/csm/catalogue.ts`) : les besoins relus
  * seulement, ou les premiers jets aussi pour une compétence d'essai ; un besoin à écrire n'y entre jamais, il se conduit
  * hors du catalogue. Le banc du lot 3 et l'agent du lot 4 liront la même consigne.
@@ -10,9 +10,9 @@
  * 🔴 Rien dans `plugin/` avant la livraison 9 : la publication du plugin emporte la tête de `main`.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { isAbsolute, relative, resolve } from 'node:path';
+import { dirname, isAbsolute, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { lireFicheDuDepot } from '../../src/aide/fiches';
+import { champDeFiche, lireFicheDuDepot } from '../../src/aide/fiches';
 import { CATALOGUE } from '../../src/csm/catalogue';
 import { SCHEMA_FICHE_BESOIN } from '../../src/csm/fiche-besoin';
 import { methode } from '../../src/csm/methode';
@@ -55,7 +55,7 @@ const RACINE = resolve(fileURLToPath(new URL('../..', import.meta.url)));
 function ficheDAide(nom: string): string {
   const texte = readFileSync(resolve(RACINE, 'docs', 'aide', 'fiches', `${nom}.md`), 'utf8');
   const { titre } = lireFicheDuDepot(`${nom}.md`, texte);
-  return /^publique:\s*oui\s*$/m.test(texte) ? `« ${titre} » (${VITRINE_AIDE}/aide/${nom}/)` : `« ${titre} », dans l’aide de la console`;
+  return champDeFiche(texte, 'publique') === 'oui' ? `« ${titre} » (${VITRINE_AIDE}/aide/${nom}/)` : `« ${titre} », dans l’aide de la console`;
 }
 
 const enCode = (noms: readonly string[]): string => noms.map((n) => `\`${n}\``).join(', ');
@@ -94,6 +94,7 @@ function sectionDuNiveau(n: Niveau, rang: number): string[] {
     `- Pour le retoucher seul : la fiche d’aide ${ficheDAide(n.fiche)}.`,
     ...(n.competence === undefined ? [] : [`- Ce niveau, la compétence \`${n.competence}\` le mène déjà : suivez-la.`]),
     ...(ce.length === 0 ? [] : ['- Ce qu’il pose :', ...sousListe(ce)]),
+    ...(n.construction === undefined ? [] : ['- Pour le construire juste :', ...sousListe(n.construction)]),
     ...(n.recette === undefined ? [] : [
       '- Sa recette type, pour `create_scenario` en brouillon, à adapter à l’espace :',
       '',
@@ -105,7 +106,13 @@ function sectionDuNiveau(n: Niveau, rang: number): string[] {
   ];
 }
 
-function sectionDuBesoin(b: BesoinEcrit): string[] {
+/** Où la consigne d'un seul tenant et la compétence en fichiers renvoient lire la table des outils du client. */
+const TABLE_DES_OUTILS = {
+  consigne: '« Les outils du client » (plus bas)',
+  competence: '`outils-du-client.md`, dans le dossier de cette compétence,',
+} as const;
+
+function sectionDuBesoin(b: BesoinEcrit, support: keyof typeof TABLE_DES_OUTILS = 'consigne'): string[] {
   const familles = b.outilsDuClient ?? [];
   return [
     `### ${b.titre} (\`${b.id}\`)${b.etat === 'premier_jet' ? ', premier jet' : ''}`,
@@ -120,12 +127,12 @@ function sectionDuBesoin(b: BesoinEcrit): string[] {
     '',
     ...(familles.length === 0 ? [] : [
       `Son outil : quand le besoin passe par ${familles.map((f) => MOT_DE_LA_FAMILLE[f]).join(' ou ')}, demandez quel `
-        + 'outil la personne utilise, et avec quelle offre, puis lisez sa ligne dans « Les outils du client » (plus bas) '
+        + `outil la personne utilise, et avec quelle offre, puis lisez sa ligne dans ${TABLE_DES_OUTILS[support]} `
         + 'avant de proposer un niveau : elle dit comment le brancher, et ce qu’il ne sait pas faire.',
       '',
     ]),
     ...b.niveaux.flatMap((n, i) => sectionDuNiveau(n, i + 1)),
-    'Les deux cas types, à jouer par `simulate_scenario` :',
+    'Les deux cas types, à jouer par le test du niveau choisi :',
     '',
     ...b.casTypes.map((c, i) =>
       `${i + 1}. Le client : ${finie(c.client)} Son contact : ${finie(c.contact)} On attend : ${finie(c.attendu)}`),
@@ -222,7 +229,7 @@ export function sectionDesOutils(): string[] {
     '  devant la pastille quand l’outil l’attend. Un outil qui ne retrouve pas cette forme (il garde le numéro tel que',
     '  saisi, ou sans l’indicatif) retrouve le client par son identifiant chez lui, rangé dans un champ de la fiche par',
     '  l’import des contacts ou par le webhook de l’outil : l’appel le prend alors dans ce champ.',
-    '- Notre connecteur attend dix secondes au plus ; un appel qui écrit (POST, PUT, PATCH) s’essaie dans la console,',
+    '- Notre connecteur n’attend que quelques secondes ; un appel qui écrit (POST, PUT, PATCH) s’essaie dans la console,',
     '  devant la personne, parce qu’il écrit pour de vrai.',
     '- Un outil maison, ou absent de la table : sa documentation d’API se lit avant d’en rien promettre. Sans API',
     '  utilisable, la personne la fait écrire par son développeur, ou par son Claude ou son Codex ouvert dans le projet',
@@ -239,10 +246,29 @@ export function sectionDesOutils(): string[] {
   ];
 }
 
-/** La consigne du CSM : la méthode, la fiche de besoin, puis les besoins du catalogue qu'elle porte. */
-export function consigneDuCsm(options: OptionsConsigne = {}): string {
-  const besoins = (options.catalogue ?? CATALOGUE).filter((b): b is BesoinEcrit =>
+/**
+ * Les besoins qu'une consigne ou une compétence porte : les relus, et les premiers jets pour une compétence d'essai. 🔴 Le
+ * MÊME prédicat pour le corps, la description et les fichiers (relecture du code du lot 2) : une description qui annonce
+ * un besoin que le corps tait ferait chercher à Claude un fichier absent.
+ */
+export function besoinsDe(options: OptionsConsigne = {}): BesoinEcrit[] {
+  return (options.catalogue ?? CATALOGUE).filter((b): b is BesoinEcrit =>
     b.etat === 'relu' || (b.etat === 'premier_jet' && options.premiersJets === true));
+}
+
+/** Le format de la fiche de besoin, et ce qu'on en fait. */
+const sectionDeLaFiche = (): string[] => [
+  'Tenez-la au fil de l’entretien, à ce format ; montrez-la au récapitulatif, et joignez-la au Support pour un besoin',
+  'hors du catalogue.',
+  '',
+  '```json',
+  JSON.stringify(SCHEMA_FICHE_BESOIN, null, 2),
+  '```',
+];
+
+/** La consigne du CSM, d'un seul tenant (le banc du lot 3, l'agent du lot 4) : la méthode, la fiche, puis les besoins. */
+export function consigneDuCsm(options: OptionsConsigne = {}): string {
+  const besoins = besoinsDe(options);
   const offres = (Object.keys(DROITS) as Offre[]).map(offreEtPrix).join(', ');
   return [
     '# Accompagner : le CSM de Messaging Me',
@@ -251,12 +277,7 @@ export function consigneDuCsm(options: OptionsConsigne = {}): string {
     '',
     '## La fiche de besoin',
     '',
-    'Tenez-la au fil de l’entretien, à ce format ; montrez-la au récapitulatif, et joignez-la au Support pour un besoin',
-    'hors du catalogue.',
-    '',
-    '```json',
-    JSON.stringify(SCHEMA_FICHE_BESOIN, null, 2),
-    '```',
+    ...sectionDeLaFiche(),
     '',
     '## Le catalogue de solutions',
     '',
@@ -264,31 +285,89 @@ export function consigneDuCsm(options: OptionsConsigne = {}): string {
     '',
     ...(besoins.length === 0
       ? ['Aucun besoin n’y est encore écrit : toute demande se conduit hors du catalogue (plus haut).', '']
-      : besoins.flatMap(sectionDuBesoin)),
+      : besoins.flatMap((b) => sectionDuBesoin(b))),
     ...sectionDesOutils(),
   ].join('\n');
 }
 
-/** La description de la compétence : ses déclencheurs, les besoins du catalogue, sans « : » ni « # » (son en-tête est du YAML). */
-function description(catalogue: readonly Besoin[]): string {
-  const besoins = catalogue.map((b) => b.titre.charAt(0).toLowerCase() + b.titre.slice(1)).join(', ');
+/**
+ * La description de la compétence : ses déclencheurs, les besoins qu'elle porte (ceux de son corps), sans « : » ni « # »
+ * (son en-tête est du YAML).
+ */
+function description(besoins: readonly Besoin[]): string {
+  const veut = besoins.map((b) => b.titre.charAt(0).toLowerCase() + b.titre.slice(1)).join(', ');
   return 'Le CSM de Messaging Me, qui accompagne la personne d’une demande dite en une phrase jusqu’à ce qui tourne sur '
-    + `WhatsApp, en conseillant avant d’exécuter. À utiliser quand la personne veut ${besoins}, ou demande comment faire `
-    + 'quelque chose avec Messaging Me.';
+    + `WhatsApp, en conseillant avant d’exécuter. À utiliser quand la personne ${veut === '' ? '' : `veut ${veut}, ou `}`
+    + 'demande comment faire quelque chose avec Messaging Me.';
 }
 
-/** Le `SKILL.md` de la compétence `accompagner`, au format des compétences du plugin. */
+/** L'en-tête de chaque fichier de la compétence : d'où il vient, et qu'on ne le retouche pas. */
+const GENERE = '<!-- GÉNÉRÉ depuis src/csm/ par scripts/csm/consigne.ts (dépôt messagingme-mba) : ne pas modifier à la main. -->';
+
+/**
+ * Le `SKILL.md` de la compétence `accompagner`, au format des compétences du plugin. 🔴 COURT (relecture du code du lot
+ * 2) : Claude Code ne garde attachés que ses premiers milliers de jetons après une compaction, et le charge entier à
+ * chaque déclenchement. Il porte la méthode, les modes et l'index des besoins ; le détail de chaque besoin, la table des
+ * outils du client et le format de la fiche sont des fichiers d'appui de son dossier (`fichiersDuCsm`), lus à la demande.
+ */
 export function skillDuCsm(options: OptionsConsigne = {}): string {
+  const besoins = besoinsDe(options);
+  const offres = (Object.keys(DROITS) as Offre[]).map(offreEtPrix).join(', ');
   return [
     '---',
     'name: accompagner',
-    `description: ${description(options.catalogue ?? CATALOGUE)}`,
+    `description: ${description(besoins)}`,
     '---',
     '',
-    '<!-- GÉNÉRÉ par `npm run csm:consigne` depuis src/csm/ (dépôt messagingme-mba) : ne pas modifier à la main. -->',
+    GENERE,
     '',
-    consigneDuCsm(options),
+    '# Accompagner : le CSM de Messaging Me',
+    '',
+    methode(),
+    '',
+    '## La fiche de besoin',
+    '',
+    'Tenez-la au fil de l’entretien, au format de `fiche-besoin.md`, dans le dossier de cette compétence : lisez-le avant',
+    'de la remplir. Montrez-la au récapitulatif, et joignez-la au Support pour un besoin hors du catalogue.',
+    '',
+    '## Le catalogue de solutions',
+    '',
+    `Les offres, dans l’ordre : ${offres}.`,
+    '',
+    ...(besoins.length === 0
+      ? ['Aucun besoin n’y est encore écrit : toute demande se conduit hors du catalogue (plus haut).', '']
+      : [
+        'Chaque besoin a son fichier dans le dossier de cette compétence. Quand la demande de la personne en rejoint un (ce',
+        'qu’elle dit ressemble à ce qu’il cite), lisez son fichier EN ENTIER avant de poser ses questions : il porte ses',
+        'questions de découverte, ses niveaux (leur offre, leurs prérequis, ce que vous faites, ce qui part au oui, le test,',
+        'les limites, la fiche d’aide, la recette type) et ses deux cas types.',
+        '',
+        ...besoins.map((b) => `- ${b.titre} (\`${b.id}\`, le fichier \`besoins/${b.id}.md\`) : « ${b.declencheurs[0]} »`),
+        '',
+      ]),
+    '## Les outils du client',
+    '',
+    `Un besoin qui s’appuie sur un outil que la personne a déjà (${FAMILLES_OUTIL.map((f) => MOT_DE_LA_FAMILLE[f]).join(', ')})`,
+    'se conseille selon cet outil : demandez lequel, et avec quelle offre, puis lisez sa ligne dans `outils-du-client.md`,',
+    'dans le dossier de cette compétence, avant de proposer un niveau.',
+    '',
   ].join('\n');
+}
+
+/** Un fichier de la compétence, son chemin dans son dossier. */
+export interface FichierDeCompetence { chemin: string; contenu: string }
+
+/**
+ * La compétence `accompagner` en fichiers (relecture du code du lot 2) : son `SKILL.md` court, puis ses fichiers d'appui,
+ * lus à la demande : le format de la fiche, la table des outils du client, et un fichier par besoin qu'elle porte.
+ */
+export function fichiersDuCsm(options: OptionsConsigne = {}): FichierDeCompetence[] {
+  return [
+    { chemin: 'SKILL.md', contenu: skillDuCsm(options) },
+    { chemin: 'fiche-besoin.md', contenu: [GENERE, '', '# La fiche de besoin', '', ...sectionDeLaFiche(), ''].join('\n') },
+    { chemin: 'outils-du-client.md', contenu: [GENERE, '', ...sectionDesOutils()].join('\n') },
+    ...besoinsDe(options).map((b) => ({ chemin: `besoins/${b.id}.md`, contenu: [GENERE, '', ...sectionDuBesoin(b, 'competence')].join('\n') })),
+  ];
 }
 
 /**
@@ -314,9 +393,13 @@ function main(): void {
     process.exit(2);
   }
   const cible = resolve(dossier);
-  if (!existsSync(cible)) mkdirSync(cible, { recursive: true });
-  writeFileSync(resolve(cible, 'SKILL.md'), skillDuCsm({ premiersJets: drapeaux.includes('--premiers-jets') }));
-  console.log(`${resolve(cible, 'SKILL.md')} écrit${drapeaux.length > 0 ? ', premiers jets compris' : ''}`);
+  const fichiers = fichiersDuCsm({ premiersJets: drapeaux.includes('--premiers-jets') });
+  for (const f of fichiers) {
+    const chemin = resolve(cible, f.chemin);
+    if (!existsSync(dirname(chemin))) mkdirSync(dirname(chemin), { recursive: true });
+    writeFileSync(chemin, f.contenu);
+  }
+  console.log(`${fichiers.length} fichiers écrits dans ${cible}${drapeaux.length > 0 ? ', premiers jets compris' : ''}`);
 }
 
 if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) main();

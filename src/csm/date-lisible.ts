@@ -15,7 +15,8 @@
  */
 export const CODE_DATE_LISIBLE = [
   '// La date au format international, en français et à l’heure de Paris : « lundi 7 décembre à 14 h ».',
-  '// Un autre fuseau : changer les décalages 1 (hiver) et 2 (été) de la ligne « decalage ».',
+  '// Un autre fuseau à l’heure d’été de l’Union européenne : changer les décalages 1 (hiver) et 2 (été) de la ligne « decalage ».',
+  '// Sans heure d’été (outre-mer) : le même décalage aux deux. Une autre règle (Amérique du Nord) : ses dates de bascule aussi.',
   "const s = String(valeur).trim().replace(/([+-]\\d{2})(\\d{2})$/, (t, h, m) => h + ':' + m);",
   "if (s === '') return '';",
   "const jours = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];",

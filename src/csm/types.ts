@@ -40,7 +40,8 @@ export interface NomPose {
 
 /**
  * Un cas type : un client qui a ce besoin, tel que le banc du lot 3 le jouera face au CSM, et un contact de ce client, tel
- * que `simulate_scenario` le jouera dans le niveau construit, pendant l'essai réel.
+ * que le test du niveau construit le jouera pendant l'essai réel (`simulate_scenario` pour un scénario, l'outil que le
+ * niveau nomme pour le reste : relecture du code du lot 2).
  */
 export interface CasType {
   /** Le client du CSM : son métier, ses outils, ce qu'il dit en une phrase. */
@@ -55,7 +56,7 @@ export interface CasType {
 export interface TestDuNiveau {
   /** Ce qu'on fait et ce qu'on regarde, en une ou deux phrases. */
   comment: string;
-  /** Les outils du test, dans l'ordre : `simulate_scenario` pour les deux cas types, puis ce qui relit les premiers envois. */
+  /** Les outils du test, dans l'ordre : ce qui joue les deux cas types (`simulate_scenario` pour un scénario), puis ce qui relit. */
   outils: readonly NomOutilMcp[];
 }
 
@@ -84,6 +85,12 @@ export interface Niveau {
   competence?: string;
   /** Une recette type de scénario (`create_scenario`), jugée par `lireRecette` ; ce qu'elle pose est déclaré plus bas. */
   recette?: Recette;
+  /**
+   * Ce qu'il faut savoir pour le construire juste, que ni la recette ni ses outils ne disent (relecture du code du lot 2) :
+   * un second scénario, une valeur qui doit égaler une autre. Rendu dans la compétence, donc relu avec elle ; jamais un
+   * commentaire du code, que ni le CSM ni la relecture ne lisent.
+   */
+  construction?: readonly string[];
   etiquettes: readonly NomPose[];
   champs: readonly NomPose[];
 }

@@ -10,6 +10,8 @@ import { OUTILS_SURS } from '../src/agent/reglages';
 import { QUOTAS_API_DEFAUT } from '../src/api/quotas';
 import { commandesPubliees } from '../scripts/plugin/generer';
 import { commandeLue, monterReprise, page } from './reprise-faux';
+import { nomsConnusDuCsm } from './csm-noms';
+import { CATALOGUE } from '../src/csm/catalogue';
 
 /**
  * LE PLUGIN CLAUDE CODE (lot 10), tel qu'il part dans `messagingme/messagingme-plugin` : ce dossier est copié tel
@@ -196,8 +198,11 @@ describe('les skills', () => {
       ...clesRendues(sortieApercu), ...clesRendues(sortieRattrapage),
       ...arguments_, ...valeurs, ...OUTILS_SURS, ...Object.keys(STATUT_PAR_CODE),
     ]);
+    // La compétence du CSM (lot 2) nomme aussi ce que son catalogue déclare : la liste partagée avec ses propres gardes.
+    const duCsm = new Set([...connus, ...nomsConnusDuCsm(CATALOGUE)]);
     for (const s of SKILLS) {
-      for (const m of s.corps.matchAll(/`([a-z]+(?:_[a-z]+)+)`/g)) expect(connus.has(m[1]!), `${s.nom} : ${m[1]}`).toBe(true);
+      const c = s.nom === 'accompagner' ? duCsm : connus;
+      for (const m of s.corps.matchAll(/`([a-z]+(?:_[a-z]+)+)`/g)) expect(c.has(m[1]!), `${s.nom} : ${m[1]}`).toBe(true);
     }
   });
 

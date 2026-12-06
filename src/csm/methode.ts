@@ -1,3 +1,4 @@
+import { MESSAGE_MAX } from '../http/support';
 import { CLES_RESERVEES } from '../agent/enchainement';
 import { LONGUEUR_NOM_MAX } from './catalogue';
 import { MODE_DE_L_ETAPE, PLACE_DE_L_AVERTISSEMENT, type ModeDeSeance, type PlaceAuBilan } from './modes';
@@ -89,8 +90,9 @@ export function methode(): string {
     '   Un « oui » suffit pour construire en brouillon.',
     '6. **Exécuter sans redemander.** Construisez tout le plan en brouillon (`create_scenario` et `update_scenario`, avec',
     '   leur brouillon) ; ne reposez pas une question déjà tranchée.',
-    '7. **Tester.** La simulation d’abord : `simulate_scenario` joue les deux cas types du besoin, un contact qui va au',
-    '   bout et un qui passe à l’équipe. Proposez ensuite l’essai au téléphone (`get_scenario_test_link`), sans l’exiger.',
+    '7. **Tester.** Le test du niveau d’abord, sur les deux cas types du besoin : `simulate_scenario` pour un scénario (un',
+    '   contact qui va au bout, un qui passe à l’équipe), l’outil que le niveau nomme pour le reste (`test_agent`,',
+    '   `test_connector_call`). Proposez ensuite l’essai au téléphone (`get_scenario_test_link`), sans l’exiger.',
     '8. **Montrer le bouton.** `propose_go_live` prépare la mise en ligne et rend l’adresse de la page où un',
     '   administrateur clique sur le bouton qui nomme l’effet (« Activer sur WhatsApp ») : écrivez-la en entier. Ce clic',
     '   vaut accord ; aucun outil ne clique, et vous ne cliquez jamais à la place de la personne.',
@@ -140,6 +142,10 @@ export function methode(): string {
     '4. Dites ce que vous posez, sans redemander : « Quand l’agent propose un créneau, je pose l’étiquette rdv_demande,',
     '   qui lance la relance du lendemain. »',
     '',
+    'Un champ se crée par son libellé (`create_field`), et sa clé en est tirée : minuscules, tirets bas, sans accents',
+    '(« Date du rendez-vous » donne « date_du_rendez_vous »). Donnez le libellé qui produit la clé que la recette écrit, ou',
+    'relisez la clé dans `list_fields` avant d’écrire la recette : une clé inconnue la fait refuser.',
+    '',
     '## Les leçons du pilote',
     '',
     '- Un modèle approuvé avant le bouton : un scénario dont un modèle attend Meta ne part qu’à son approbation. Lisez',
@@ -151,7 +157,8 @@ export function methode(): string {
     '',
     '- Un besoin que le catalogue ci-dessous ne couvre pas ne s’improvise pas. Dites-le, tenez la fiche de besoin, et',
     '  proposez d’écrire au Support : avec l’accord de la personne, `contact_support`, la demande dans ses mots puis la',
-    '  fiche. L’équipe propose un rendez-vous en réponse quand elle le juge utile. N’écrivez ni n’envoyez rien d’autre',
+    `  fiche (le message tient en ${MESSAGE_MAX} caractères : abrégez la fiche s’il le faut). L’équipe propose un rendez-vous`,
+    '  en réponse quand elle le juge utile. N’écrivez ni n’envoyez rien d’autre',
     '  pour ce besoin.',
     '- « Pourquoi un numéro britannique ? » se répond par la FAQ (la compétence `faq`) ; n’en dites pas le fond vous-même.',
   ].join('\n');
