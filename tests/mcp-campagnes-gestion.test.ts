@@ -49,6 +49,15 @@ class FauxDepot {
     this.ecritures.push(`delete:${id}`);
     return true;
   }
+  /** Les échecs par pages, dans l'ordre de leur identifiant, après `apres` (lot « parité du lot 1 », point 2). */
+  async listFailedRecipients(id: string, tenant: string, apres: string | null, limite: number) {
+    if (!this.noter('listFailedRecipients', tenant) || id !== C) return null;
+    const echecs = this.recipients
+      .filter((r) => r.status === 'failed' || r.deliveryStatus === 'failed')
+      .sort((a, b) => String(a.id).localeCompare(String(b.id)))
+      .filter((r) => apres === null || String(r.id) > apres);
+    return { status: this.statut, webhookId: null, recipients: echecs.slice(0, limite) } as unknown as { status: string; webhookId: null; recipients: CampaignDetail['recipients'] };
+  }
   async stopWebhookCampaign(id: string, tenant: string) {
     if (!this.noter('stopWebhookCampaign', tenant) || id !== C || !this.auFilDeLEau) return false;
     this.ecritures.push(`stop:${id}`);
@@ -114,6 +123,64 @@ describe('la gestion des campagnes depuis Claude (CSM, B10, livraison 5a)', () =
     const avant = depot.appels.length;
     await expect(outil('get_campaign').executer(deps, T, { campaign_id: 'soldes' }, MOI)).rejects.toMatchObject({ code: 'invalid_args' });
     expect(depot.appels).toHaveLength(avant);
+  });
+
+  it('list_campaigns : offset lit la page suivante, le total reste celui de l’espace', async () => {
+    const { deps, depot } = monter();
+    depot.campagnes = 260;
+    const suite = await outil('list_campaigns').executer(deps, T, { offset: 250, limit: 50 }, MOI) as { campagnes: Array<{ id: string }>; total: number };
+    expect([suite.campagnes.length, suite.total, suite.campagnes[0]!.id]).toEqual([10, 260, 'campagne-250']);
+    const audela = await outil('list_campaigns').executer(deps, T, { offset: 5000 }, MOI) as { campagnes: unknown[]; total: number };
+    expect([audela.campagnes.length, audela.total]).toEqual([0, 260]);
+  });
+
+  it('🔴 list_campaign_failures : TOUS les échecs, page par page, sans recouvrement ni trou, au-delà des 100 de get_campaign (lot « parité du lot 1 », point 2)', async () => {
+    const { deps, depot } = monter();
+    // 250 échecs (dont des échecs de remise) mêlés à des envois réussis, dans le désordre.
+    depot.recipients = Array.from({ length: 300 }, (_, i) => destinataire(300 - i, i % 6 === 0
+      ? { status: 'sent', error: null, errorCode: null }
+      : i % 6 === 1 ? { status: 'sent', error: null, errorCode: null, deliveryStatus: 'failed', deliveryError: '131026 non délivrable' } : {}));
+    const attendus = depot.recipients.filter((r) => r.status === 'failed' || r.deliveryStatus === 'failed').map((r) => String(r.id)).sort();
+    expect(attendus.length).toBe(250);
+    const lus: string[] = [];
+    let apres: string | undefined;
+    for (let tour = 0; tour < 10; tour++) {
+      const page = await outil('list_campaign_failures').executer(deps, T, { campaign_id: C, ...(apres ? { after: apres } : {}) }, MOI) as { echecs: Array<{ recipient_id: string }>; next_after: string | null; status: string };
+      lus.push(...page.echecs.map((e) => e.recipient_id));
+      if (page.next_after === null) break;
+      apres = page.next_after;
+    }
+    expect(lus).toEqual(attendus);
+    // Le 150e, que get_campaign ne montre pas, se trouve, et porte la règle du renvoi de get_campaign.
+    const loin = await outil('list_campaign_failures').executer(deps, T, { campaign_id: C, after: attendus[148], limit: 1 }, MOI) as { echecs: Array<Record<string, unknown>> };
+    expect(loin.echecs).toHaveLength(1);
+    expect(loin.echecs[0]).toMatchObject({ recipient_id: attendus[149], renvoyable: expect.any(Boolean) });
+    const parGet = await outil('get_campaign').executer(deps, T, { campaign_id: C }, MOI) as { echecs: Array<Record<string, unknown>>; echecs_tronques: boolean };
+    expect(parGet.echecs_tronques).toBe(true);
+    const page1 = await outil('list_campaign_failures').executer(deps, T, { campaign_id: C, limit: 200 }, MOI) as { echecs: Array<Record<string, unknown>>; next_after: string };
+    const page2 = await outil('list_campaign_failures').executer(deps, T, { campaign_id: C, limit: 200, after: page1.next_after }, MOI) as { echecs: Array<Record<string, unknown>> };
+    const memeLigne = [...page1.echecs, ...page2.echecs];
+    for (const e of parGet.echecs) expect(memeLigne.find((x) => x.recipient_id === e.recipient_id)).toEqual(e);
+  });
+
+  it('list_campaign_failures : 100 par défaut, 200 au plus (une page plus grande dépasserait ce que Claude Code affiche), after nul vaut une absence, une lecture sans personne ; une campagne d’ailleurs est introuvable, un curseur mal formé refusé sans lire', async () => {
+    const { deps, depot } = monter();
+    depot.recipients = Array.from({ length: 700 }, (_, i) => destinataire(i + 1));
+    const defaut = await outil('list_campaign_failures').executer(deps, T, { campaign_id: C }, MOI) as { echecs: unknown[]; next_after: string | null };
+    expect(defaut.echecs).toHaveLength(100);
+    expect(defaut.next_after).toBe(destinataire(100).id);
+    const maxi = await outil('list_campaign_failures').executer(deps, T, { campaign_id: C, limit: 1000 }, MOI) as { echecs: unknown[] };
+    expect(maxi.echecs).toHaveLength(200);
+    const nul = await outil('list_campaign_failures').executer(deps, T, { campaign_id: C, after: null }, MOI) as { echecs: Array<{ recipient_id: string }> };
+    expect(nul.echecs[0]!.recipient_id).toBe(destinataire(1).id);
+    const derniere = await outil('list_campaign_failures').executer(deps, T, { campaign_id: C, after: destinataire(650).id }, MOI) as { echecs: unknown[]; next_after: string | null };
+    expect([derniere.echecs.length, derniere.next_after]).toEqual([50, null]);
+    await expect(outil('list_campaign_failures').executer(deps, 't2', { campaign_id: C }, MOI)).rejects.toMatchObject({ code: 'not_found' });
+    const avant = depot.appels.length;
+    await expect(outil('list_campaign_failures').executer(deps, T, { campaign_id: C, after: 'la-suite' }, MOI)).rejects.toMatchObject({ code: 'invalid_args' });
+    expect(depot.appels).toHaveLength(avant);
+    expect(outil('list_campaign_failures').fonction).toBe('console');
+    expect(outilsPour({ scopes: ['mcp:read'], personne: null }).map((o) => o.nom)).toContain('list_campaign_failures');
   });
 
   it('archive_campaign : archiver puis sortir de l’archive, par la fonction de la route ; une campagne d’ailleurs ne bouge pas', async () => {

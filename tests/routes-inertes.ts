@@ -1353,6 +1353,8 @@ export const mcpCampagnesInertes: Pick<DepsMcp, 'campagnes'> = {
         // La gestion des campagnes (B10, livraison 5a).
         listCampaignSummaries: async () => [],
         getCampaignDetail: async () => null,
+        // Les échecs page par page (lot « parité du lot 1 », point 2) : une campagne inconnue.
+        listFailedRecipients: async () => null,
         stopWebhookCampaign: neDevraitPasEtreAppelee('campagnes.stopWebhookCampaign'),
         archiveCampaign: neDevraitPasEtreAppelee('campagnes.archiveCampaign'),
         unarchiveCampaign: neDevraitPasEtreAppelee('campagnes.unarchiveCampaign'),

@@ -48,6 +48,12 @@ import type { SuiviSegments } from '../crm/segments';
 
 /** Identifiants par appel : de quoi étiqueter les contacts de quelques centaines de conversations par passage (spec, choix 7). */
 export const MAX_IDENTIFIANTS_CIBLE = 500;
+/**
+ * Fiches décochées par appel (lot « parité du lot 1 », point 1) : la console envoie `{ filters, excludeIds }` quand on coche
+ * tout ce qui correspond puis qu'on en décoche quelques-unes. Cinq mille identifiants pèsent environ 200 Ko, loin du plafond
+ * d'un appel MCP ; au-delà, c'est une autre audience, qui se dit par critères.
+ */
+export const MAX_EXCLUSIONS_CIBLE = 5_000;
 
 export interface DepsCibleMcp {
   inbox: {
@@ -309,7 +315,7 @@ export const CHAMPS_CIBLE_FILTRES: Record<string, ProprieteEntree> = {
     type: 'string', minLength: 1, maxLength: MAX_NOM_SEGMENT, pattern: '\\S',
     description: 'A saved segment of the workspace, by its id or its name, case ignored (list_saved_segments): its criteria, '
       + 'applied now, so the contacts who match them at this moment, never a frozen list. It combines with no other '
-      + 'criterion of the target. Refused when the segment is unreadable, or when one of its criteria no longer passes as '
+      + 'criterion of the target, only with exclude_contact_ids where the tool takes it. Refused when the segment is unreadable, or when one of its criteria no longer passes as '
       + 'if given directly: an excluded tag or a field gone from the workspace, the latest analysis off the plan, orders '
       + 'without a Shopify store.',
   },
@@ -411,7 +417,49 @@ export const CHAMPS_CIBLE_IDENTIFIANTS: Record<string, ProprieteEntree> = {
   },
 };
 
+/**
+ * LES FICHES DÉCOCHÉES (lot « parité du lot 1 », point 1) : à part, parce que seuls les outils qui AGISSENT sur leur cible
+ * les prennent (une campagne, des étiquettes, un champ, le consentement), comme l'action en masse et la campagne de la
+ * console. Pas `find_contacts`, qui compte par les filtres seuls (son total mentirait), ni un segment enregistré, qui ne
+ * garde que des critères, ni la suppression, qui a sa propre cible.
+ */
+export const CHAMPS_CIBLE_EXCLUSIONS: Record<string, ProprieteEntree> = {
+  exclude_contact_ids: {
+    type: 'array', minItems: 1, maxItems: MAX_EXCLUSIONS_CIBLE, items: { type: 'string', format: 'uuid' },
+    description: `Contacts left out of the target, one by one, by id (contact_id of find_contacts), ${MAX_EXCLUSIONS_CIBLE} at most: `
+      + 'like unchecking a few contacts after selecting everything that matches in the console. With criteria or a '
+      + 'saved_segment, never with contact_ids or conversation_ids (take them out of the list instead), and never alone. '
+      + 'Each must be a contact of the workspace: an unknown one is refused, since it would leave out nobody. prepare_campaign '
+      + 'says how many the target lost, and which were not in it (they left out nobody: check them).',
+  },
+};
+
 const present = (v: unknown): boolean => v !== undefined && v !== null;
+
+/** Les fiches décochées d'un appel, lues sans base : une liste d'uuid, dédoublonnée, bornée. Vide si l'argument manque. */
+function exclusionsLues(v: unknown): string[] {
+  if (!present(v)) return [];
+  if (!Array.isArray(v) || v.length === 0) throw new RefusOutil('paramètre « exclude_contact_ids » : une liste d’identifiants non vide est attendue', 'invalid_args');
+  if (v.length > MAX_EXCLUSIONS_CIBLE) throw new RefusOutil(`paramètre « exclude_contact_ids » : ${MAX_EXCLUSIONS_CIBLE} identifiants au plus par appel`, 'invalid_args');
+  if (!v.every(estUuid)) throw new RefusOutil('paramètre « exclude_contact_ids » : identifiant mal formé', 'invalid_args');
+  // La base rend un uuid en minuscules : un identifiant en majuscules désigne la même fiche (relecture de P1).
+  return [...new Set((v as string[]).map((id) => id.toLowerCase()))];
+}
+
+/**
+ * 🔴 Une fiche décochée qui n'est pas dans l'espace ne retire personne : l'audience serait plus large que voulu, sans que
+ * rien ne le dise. Refusée, comme une étiquette d'exclusion inconnue. Une fiche supprimée reste connue : la décocher ne
+ * change rien, puisque la cible ne vise que les fiches vivantes.
+ */
+async function exigerExclusionsConnues(deps: DepsCibleMcp, tenantId: string, exclusions: readonly string[]): Promise<void> {
+  if (exclusions.length === 0) return;
+  const connues = new Set(await deps.contacts.contactIdsForTarget(tenantId, { ids: [...exclusions] }));
+  const inconnues = exclusions.filter((id) => !connues.has(id));
+  if (inconnues.length > 0) {
+    throw new RefusOutil(`exclude_contact_ids : ${inconnues.length} contact(s) introuvable(s) dans cet espace, ils ne retireraient `
+      + `personne (${inconnues.slice(0, 5).join(', ')}${inconnues.length > 5 ? '…' : ''})`, 'not_found');
+  }
+}
 
 function identifiants(v: unknown, cle: string): string[] {
   if (!Array.isArray(v) || v.length === 0) throw new RefusOutil(`paramètre « ${cle} » : une liste d'identifiants non vide est attendue`, 'invalid_args');
@@ -428,8 +476,10 @@ function identifiants(v: unknown, cle: string): string[] {
 export async function lireCibleMcp(
   args: Record<string, unknown>, fonctions: ReadonlySet<Fonction>, deps: DepsCibleMcp, tenantId: string, opts: { identifiants: boolean },
 ): Promise<BulkTarget> {
+  // Les fiches décochées (lot « parité du lot 1 », point 1), lues d'abord : leur forme se refuse sans base.
+  const exclusions = exclusionsLues(args.exclude_contact_ids);
   // Un segment enregistré (B10, livraison 7g-5) : seul, relu, puis ses critères rejoués par cette même lecture.
-  if (present(args.saved_segment)) return cibleDuSegment(args, fonctions, deps, tenantId);
+  if (present(args.saved_segment)) return cibleDuSegment(args, fonctions, deps, tenantId, exclusions);
   const parContacts = present(args.contact_ids);
   const parConversations = present(args.conversation_ids);
   const parFiltres = ['tags', 'tag_mode', 'opt_in', 'analysis', ...CLES_SEGMENTS, ...CLES_DE_BASE].some((k) => present(args[k]));
@@ -438,6 +488,10 @@ export async function lireCibleMcp(
     if (!opts.identifiants) throw new RefusOutil('cet outil cible par étiquettes, consentement ou analyse, pas par identifiants', 'invalid_args');
     if (parContacts && parConversations) throw new RefusOutil('contact_ids ou conversation_ids, pas les deux', 'invalid_args');
     if (parFiltres) throw new RefusOutil('une liste d’identifiants ne se combine pas avec des filtres : l’un ou l’autre', 'invalid_args');
+    if (exclusions.length > 0) {
+      throw new RefusOutil('exclude_contact_ids accompagne des critères ou un segment enregistré : avec une liste d’identifiants, '
+        + 'retirez-les de la liste', 'invalid_args');
+    }
     // Résolus DANS l'espace, aux deux portes : un identifiant d'ailleurs ne désigne personne, et une liste qui ne désigne
     // personne est refusée plutôt que de répondre « 0 » (relecture du lot des campagnes, constat 2).
     const ids = parContacts
@@ -486,6 +540,8 @@ export async function lireCibleMcp(
         ...base.filtres,
         fieldFilters: [...fieldFilters, ...segments, ...base.champs],
       },
+      // Les fiches décochées, par le même analyseur que la console (`{ filters, excludeIds }`).
+      excludeIds: exclusions,
     });
   } catch (e) {
     // Un opérateur ou une valeur que le champ ne connaît pas : la phrase du mini-CRM, telle quelle.
@@ -493,13 +549,14 @@ export async function lireCibleMcp(
     throw e;
   }
   // 🔴 Une cible sans critère n'est JAMAIS « tout le monde » ici, contrairement au « tout sélectionner » de la console ; et
-  // une exclusion seule (« tous sauf » : des étiquettes, les injoignables, un champ qui « ne contient pas ») non plus :
-  // elle viserait presque tout l'espace (B10, livraison 5b).
+  // une exclusion seule (« tous sauf » : des étiquettes, les injoignables, un champ qui « ne contient pas », des fiches
+  // décochées) non plus : elle viserait presque tout l'espace (B10, livraison 5b).
   if (cible === null || !('filters' in cible) || !filtersActive(cible.filters) || !filtresQuiSelectionnent(cible.filters)) {
-    const exclusion = EXCLUSIONS.some((k) => present(args[k])) || base.champs.some((c) => c.op === 'not_contains');
+    const exclusion = EXCLUSIONS.some((k) => present(args[k])) || exclusions.length > 0 || base.champs.some((c) => c.op === 'not_contains');
     throw new RefusOutil(`${exclusion ? 'une exclusion seule viserait presque tout l’espace : ' : ''}précisez au moins un critère qui sélectionne : tags, opt_in, analysis, `
       + `${[...CLES_SEGMENTS, ...CLES_DE_BASE.filter((k) => !(EXCLUSIONS as readonly string[]).includes(k))].join(', ')}, ou une liste de contact_ids ou de conversation_ids`, 'invalid_args');
   }
+  await exigerExclusionsConnues(deps, tenantId, exclusions);
   return cible;
 }
 
@@ -517,7 +574,7 @@ export async function lireCibleMcp(
  * déjà comme le rejeu (`buildContactWhere`, `prefixeE164`).
  */
 async function cibleDuSegment(
-  args: Record<string, unknown>, fonctions: ReadonlySet<Fonction>, deps: DepsCibleMcp, tenantId: string,
+  args: Record<string, unknown>, fonctions: ReadonlySet<Fonction>, deps: DepsCibleMcp, tenantId: string, exclusions: readonly string[],
 ): Promise<BulkTarget> {
   const autres = [...Object.keys(CHAMPS_CIBLE_FILTRES), ...Object.keys(CHAMPS_CIBLE_IDENTIFIANTS)]
     .filter((k) => k !== 'saved_segment' && present(args[k]));
@@ -541,7 +598,9 @@ async function cibleDuSegment(
     if (e instanceof RefusOutil) throw new RefusOutil(`segment enregistré « ${segment.nom} » : ${e.message}`, e.code, e.precisions);
     throw e;
   }
-  return { filters: lu.filtres, excludeIds: [] };
+  // Les fiches décochées (lot « parité du lot 1 », point 1) : le segment, moins elles, comme dans la console.
+  await exigerExclusionsConnues(deps, tenantId, exclusions);
+  return { filters: lu.filtres, excludeIds: [...exclusions] };
 }
 
 /**

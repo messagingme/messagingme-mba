@@ -343,6 +343,7 @@ Les outils marqués « connexion OAuth requise » agissent au nom d’une person
 | control_campaign | mcp:write connexion OAuth requise | Mettre en pause une campagne qui envoie, déprogrammer une campagne programmée, arrêter pour de bon une campagne au fil de l’eau, ou préparer la reprise d’une campagne en pause (un récapitulatif et le lien du bouton qui la reprend). |
 | list_campaigns | mcp:read | Les campagnes de l’espace et leur statut, ou celles de l’archive. |
 | get_campaign | mcp:read | Une campagne : sa chaîne, ses variables, ses destinataires en échec et ceux qui se renvoient. |
+| list_campaign_failures | mcp:read | Tous les destinataires en échec d’une campagne, page par page, et ceux qui se renvoient. |
 | archive_campaign | mcp:write connexion OAuth requise | Archiver une campagne, ou la sortir de l’archive ; rien ne part ni ne s’arrête. |
 | delete_campaign | mcp:write connexion OAuth requise | Supprimer une campagne qui n’a rien envoyé ; une campagne partie s’archive. |
 | retry_campaign_recipient | mcp:write connexion OAuth requise | Préparer le renvoi d’une campagne à un destinataire en échec, une fois sa fiche corrigée ; rien ne part avant le clic d’un admin. |

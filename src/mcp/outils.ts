@@ -103,6 +103,7 @@ import { lienConversationConsole } from '../lib/lien-conversation';
 
 export { RefusOutil } from './saisie';
 // Les bornes d'un fichier d'outils que `tests/mcp-serveur.test.ts` relit dans les schémas : exportées d'ici.
+export { DECALAGE_MAX_CAMPAGNES } from './outils-campagnes-gestion';
 export { MAX_CONTACTS_TROUVES, DECALAGE_MAX_CONTACTS, LONGUEUR_MAX_NOM_MODELE, LONGUEUR_MAX_LANGUE, LONGUEUR_MAX_NOM_CAMPAGNE } from './outils-campagnes';
 export { LONGUEUR_MAX_LIBELLE_CHAMP, LONGUEUR_MAX_CLE_CHAMP, LONGUEUR_MAX_VALEUR_CHAMP } from './outils-champs';
 export { LONGUEUR_MAX_ETIQUETTE_OUTIL, LONGUEUR_MAX_NOM_CONTACT, LONGUEUR_MAX_CSV_OUTIL, LONGUEUR_MAX_ID_FICHE, LONGUEUR_MAX_ID_REQUETE } from './outils-fiches';

@@ -44,6 +44,22 @@ campagnes, sans pagination ; `retry_campaign_recipient` sait renvoyer n'importe 
 fiche, préparée par Claude ; la page du oui annonce le bon nombre, Julien ne clique PAS (rien ne part) ; puis la
 lecture paginée des échecs d'une ancienne campagne de la SANDBOX, comparée à la fiche de la console.
 
+### Ce que la relecture de P1 a changé (aucun rouge)
+
+- L'exclusion n'est annoncée que par les outils qui AGISSENT sur leur cible (`prepare_campaign`, `tag_contacts`,
+  `set_contact_field`, `set_contacts_consent`) : `find_contacts` compte par les filtres seuls (son total mentirait), et
+  le dit quand on lui donne la clé ; un segment enregistré ne garde que des critères ; la suppression a sa propre cible.
+- Un identifiant en majuscules désigne la même fiche (la base les rend en minuscules). Une fiche décochée de l'espace
+  mais hors de la cible n'est pas refusée (elle peut en sortir entre la recherche et la préparation) : `prepare_campaign`
+  dit combien la cible en a perdu, et lesquelles n'y étaient pas.
+- `list_campaign_failures` rend 200 échecs par page au plus (une page de 500 dépasserait ce que Claude Code affiche d'un
+  outil), lit la population de l'échec de partout (`RECIPIENT_FAILED_SQL`), et dit qu'une campagne qui envoie encore
+  peut faire sauter un échec survenu pendant la lecture. `renvoyable` reste un booléen, la règle du serveur.
+- Le décalage de `list_campaigns` est une constante que lit le test des bornes (esbuild écrit 100000 en 1e5). Les
+  « 200 » écrits en clair restent : le même test les compare au schéma.
+- Au backlog : la console rend une 500 sur un `excludeIds` qui n'est pas un uuid (Claude ne l'atteint pas), et la
+  liste des campagnes, triée par date de création, décale ses pages quand une campagne arrive.
+
 ## Livraison P2 : les scénarios et les formulaires (points 4, 5 et 7)
 
 **Point 4, renommer un scénario publié de la console.** La console renomme d'un `PATCH` ; Claude est refusé (scénario

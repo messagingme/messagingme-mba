@@ -343,6 +343,7 @@ Tools marked "OAuth connection required" act on behalf of a person: an API key d
 | control_campaign | mcp:write OAuth connection required | Pause a sending campaign, unschedule a scheduled one, stop a webhook-fed one for good, or prepare to resume a paused one (a summary and the link of the button that resumes it). |
 | list_campaigns | mcp:read | The campaigns of the workspace and their status, or the archived ones. |
 | get_campaign | mcp:read | One campaign: its chain, its variables, its failed recipients and those that can be sent again. |
+| list_campaign_failures | mcp:read | All the failed recipients of a campaign, page by page, and those that can be sent again. |
 | archive_campaign | mcp:write OAuth connection required | Archive a campaign, or bring it back; nothing is sent or stopped. |
 | delete_campaign | mcp:write OAuth connection required | Delete a campaign that sent nothing; a campaign that sent is archived. |
 | retry_campaign_recipient | mcp:write OAuth connection required | Prepare sending a campaign again to a failed recipient, once fixed; nothing goes before an admin clicks. |

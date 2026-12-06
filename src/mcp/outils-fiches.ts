@@ -2,7 +2,7 @@ import { FICHES_DE_L_APERCU, MAX_FICHES_PAR_CONSENTEMENT, ficheOutilMcp } from '
 import type { AnnotationsMcp, OutilMcp } from './outils';
 import { RefusOutil, familleDuRefus, refusDuCoeur, texteObligatoire, valeurOuRefus } from './saisie';
 import { ecriture, LOURDE, personneRequise, plafondCouteux, signataire } from './outils-agent';
-import { CHAMPS_CIBLE_FILTRES, CHAMPS_CIBLE_IDENTIFIANTS, lireCibleMcp } from './cible';
+import { CHAMPS_CIBLE_EXCLUSIONS, CHAMPS_CIBLE_FILTRES, CHAMPS_CIBLE_IDENTIFIANTS, lireCibleMcp } from './cible';
 import {
   CHAMPS_A_RETIRER_MAX, LONGUEUR_MAX_NOM_FICHE, creerEditionFicheOperateur, type ContactsEditionOperateur,
 } from '../crm/editer-fiche-operateur';
@@ -741,6 +741,7 @@ export const OUTILS_FICHES: OutilMcp[] = [
         },
         ...CHAMPS_CIBLE_FILTRES,
         ...CHAMPS_CIBLE_IDENTIFIANTS,
+        ...CHAMPS_CIBLE_EXCLUSIONS,
       },
       required: ['consent'],
       additionalProperties: false,

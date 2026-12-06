@@ -847,7 +847,7 @@ describe('serveur MCP : cohérence du catalogue', () => {
     const campagnes = OUTILS.map((o) => o.nom).filter((n) => /campaign|campagne|broadcast/i.test(n)).sort();
     expect(campagnes).toEqual([
       'archive_campaign', 'control_campaign', 'delete_campaign', 'get_campaign', 'get_campaign_stats', 'launch_campaign',
-      'list_campaigns', 'prepare_campaign', 'retry_campaign_recipient',
+      'list_campaign_failures', 'list_campaigns', 'prepare_campaign', 'retry_campaign_recipient',
     ]);
     expect(OUTILS.find((o) => o.nom === 'retry_campaign_recipient')!.exigePersonne).toBe(true);
     const freins = OUTILS.find((o) => o.nom === 'control_campaign')!;
@@ -1407,7 +1407,7 @@ const FONCTION_DES_OUTILS: Readonly<Record<string, string>> = {
   // Les freins et la reprise (2026-10-22) : la même offre que le lancement, comme dans la console.
   control_campaign: 'console',
   // La gestion des campagnes (CSM, B10, livraison 5a) : la fonction console, comme les campagnes.
-  list_campaigns: 'console', get_campaign: 'console', archive_campaign: 'console', delete_campaign: 'console',
+  list_campaigns: 'console', get_campaign: 'console', list_campaign_failures: 'console', archive_campaign: 'console', delete_campaign: 'console',
   retry_campaign_recipient: 'console',
   // Les segments enregistrés (CSM, B10, livraison 7g-5) : la fonction console, comme la liste des contacts qui les montre.
   list_saved_segments: 'console', create_saved_segment: 'console', update_saved_segment: 'console', delete_saved_segment: 'console',

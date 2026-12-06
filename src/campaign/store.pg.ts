@@ -180,6 +180,35 @@ export interface CampaignSummary {
   archivedAt: string | null;
   counts: RecipientCounts;
 }
+/** Une page des destinataires en échec d'une campagne (`listFailedRecipients`), avec ce que la règle du renvoi lit. */
+export interface EchecsDeCampagne {
+  status: string;
+  webhookId: string | null;
+  recipients: CampaignDetail['recipients'];
+}
+
+/** Les colonnes d'un destinataire, lues par la fiche et par la liste des échecs : une seule traduction (`destinataireDeLigne`). */
+const COLONNES_DESTINATAIRE = 'id, contact_id, to_e164, status, message_id, error, error_code, sent_at, delivery_status, delivery_error';
+interface LigneDestinataire {
+  id: string; contact_id: string; to_e164: string; status: string; message_id: string | null; error: string | null;
+  error_code: number | null; sent_at: Date | null; delivery_status: string | null; delivery_error: string | null;
+}
+function destinataireDeLigne(r: LigneDestinataire): CampaignDetail['recipients'][number] {
+  return {
+    id: r.id,
+    contactId: r.contact_id,
+    toE164: r.to_e164,
+    status: r.status,
+    messageId: r.message_id,
+    error: r.error,
+    // Un code de Meta, jamais le code interne d'un refus définitif (relecture de la 9d) : sa raison est dans `error`.
+    errorCode: codeMeta(r.error_code),
+    sentAt: r.sent_at ? r.sent_at.toISOString() : null,
+    deliveryStatus: r.delivery_status,
+    deliveryError: r.delivery_error,
+  };
+}
+
 export interface CampaignDetail extends CampaignSummary {
   /**
    * La chaîne telle qu'elle a été lancée, étage par étage : ce qui a été envoyé (message, scénario, repli) doit
@@ -833,11 +862,8 @@ export class PgCampaignRepo {
     );
     const h = head.rows[0];
     if (!h) return null;
-    const recs = await this.pool.query<{
-      id: string; contact_id: string; to_e164: string; status: string; message_id: string | null; error: string | null;
-      error_code: number | null; sent_at: Date | null; delivery_status: string | null; delivery_error: string | null;
-    }>(
-      `select id, contact_id, to_e164, status, message_id, error, error_code, sent_at, delivery_status, delivery_error
+    const recs = await this.pool.query<LigneDestinataire>(
+      `select ${COLONNES_DESTINATAIRE}
        from campaign_recipients where campaign_id = $1 order by status, id limit 500`,
       [campaignId],
     );
@@ -848,20 +874,34 @@ export class PgCampaignRepo {
       chaine: chaines.get(campaignId) ?? [],
       // jsonb renvoyé déjà parsé par node-pg (comme getCampaign) ; null -> [].
       paramMapping: h.param_mapping ?? [],
-      recipients: recs.rows.map((r) => ({
-        id: r.id,
-        contactId: r.contact_id,
-        toE164: r.to_e164,
-        status: r.status,
-        messageId: r.message_id,
-        error: r.error,
-        // Un code de Meta, jamais le code interne d'un refus définitif (relecture de la 9d) : sa raison est dans `error`.
-        errorCode: codeMeta(r.error_code),
-        sentAt: r.sent_at ? r.sent_at.toISOString() : null,
-        deliveryStatus: r.delivery_status,
-        deliveryError: r.delivery_error,
-      })),
+      recipients: recs.rows.map(destinataireDeLigne),
     };
+  }
+
+  /**
+   * Les destinataires en ÉCHEC d'une campagne, par pages (lot « parité du lot 1 », point 2) : un échec d'envoi ou de
+   * remise, ce que compte `counts.failed`, dans l'ordre de leur identifiant, après `apres` (le dernier de la page
+   * précédente). La fiche n'en montre que ceux de ses 500 premières lignes, `get_campaign` les 100 premiers : cette
+   * lecture les atteint tous. null si la campagne n'est pas de l'espace. La population est celle de l'échec partout ailleurs
+   * (`RECIPIENT_FAILED_SQL`). Chaque page relit les destinataires de la campagne par l'index unique `(campaign_id,
+   * contact_id)`, filtre et trie : linéaire, ce qui suffit à une lecture par pages de 200 ; une campagne au fil de l'eau
+   * échappe au plafond de taille et peut grossir sans borne (un index partiel `(campaign_id, id)` des échecs, s'il le faut).
+   */
+  async listFailedRecipients(campaignId: string, tenantId: string, apres: string | null, limite: number): Promise<EchecsDeCampagne | null> {
+    const tete = await this.pool.query<{ status: string; webhook_id: string | null }>(
+      'select status, webhook_id from campaigns where id = $1 and tenant_id = $2',
+      [campaignId, tenantId],
+    );
+    const c = tete.rows[0];
+    if (!c) return null;
+    const res = await this.pool.query<LigneDestinataire>(
+      `select ${COLONNES_DESTINATAIRE.split(', ').map((c) => `r.${c}`).join(', ')}
+       from campaign_recipients r
+       where r.campaign_id = $1 and (${RECIPIENT_FAILED_SQL}) and ($2::uuid is null or r.id > $2::uuid)
+       order by r.id limit $3`,
+      [campaignId, apres, Math.max(1, Math.round(limite))],
+    );
+    return { status: c.status, webhookId: c.webhook_id, recipients: res.rows.map(destinataireDeLigne) };
   }
 
   /**

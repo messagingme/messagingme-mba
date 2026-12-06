@@ -85,8 +85,12 @@ const BSUID_ABSENT = '🔴 donné pour un numéro déjà connu, il remplacerait 
   + 'rattacherait les messages d’une autre personne : la console seule le saisit, get_contact le lit (B10, livraison 7g-1)';
 const CIBLE_A_PART = 'la cible de la console (ids, ou filters et excludeIds), lue par l’analyseur partagé (parseBulkTarget) : '
   + 'comparée critère par critère à la cible commune des outils par la parité des critères (tests/parite/criteres.ts), les '
-  + 'identifiants sous contact_ids ; excludeIds est la sélection de l’écran (tout cocher, puis décocher quelques fiches), '
-  + 'qu’un outil n’a pas : il désigne ses fiches par critères, ou une à une par contact_ids';
+  + 'identifiants sous contact_ids, et les fiches décochées de l’écran (excludeIds : tout cocher, puis en décocher quelques-unes) '
+  + 'sous exclude_contact_ids (lot « parité du lot 1 », point 1, tests/mcp-cible-exclusions.test.ts)';
+/** La purge n'a pas de fiches décochées : sa cible est la sienne (`src/mcp/outils-suppression.ts`), plus étroite que celle des autres outils. */
+const CIBLE_DE_LA_PURGE = 'la cible de la console (ids, ou filters et excludeIds), lue par l’analyseur partagé : une suppression désigne ses fiches '
+  + 'par étiquettes, consentement ou une à une (contact_ids), jamais par des fiches décochées : en retirer une, c’est la retirer '
+  + 'de la liste, que la page du oui montre fiche par fiche';
 const ACTION_PAR_L_OUTIL = 'le type d’action choisit l’outil : add_tag et remove_tag tag_contacts, set_field set_contact_field, '
   + 'set_optin set_contacts_consent (au oui)';
 const CONFIRMATION_DU_OUI = '🔴 la confirmation explicite de la console : depuis Claude, c’est le clic du oui préparé par '
@@ -439,7 +443,7 @@ export const CHAMPS: Readonly<Record<string, Corps>> = {
     noms: { action: '', 'action.tags': 'add_tags', 'action.tags[]': 'add_tags[]', 'action.value': 'consent' },
     absents: { target: CIBLE_A_PART, 'action.type': ACTION_PAR_L_OUTIL },
   },
-  'POST /contacts/purge': { schema: corpsPurge, absents: { confirm: CONFIRMATION_DU_OUI, target: CIBLE_A_PART } },
+  'POST /contacts/purge': { schema: corpsPurge, absents: { confirm: CONFIRMATION_DU_OUI, target: CIBLE_DE_LA_PURGE } },
   // Les segments enregistrés (B10, livraison 7g-5) : le corps se lit sans schéma (`nomValide`, `filtresValides`), et ses
   // filtres sont ceux de la console ; l'outil prend name et les critères de find_contacts, que la cible commune traduit en
   // ces filtres avant les MÊMES contrôles (`creerSegment`, `modifierSegment`).

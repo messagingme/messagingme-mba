@@ -1,7 +1,7 @@
 import { ficheOutilMcp } from '../../web/lib/partage/catalogue-mcp';
 import type { AnnotationsMcp, DepsMcp, OutilMcp } from './outils';
 import { RefusOutil, booleen, dateAvecFuseau, entierBorne, limiteEntiere, refusDuCoeur, texteObligatoire, valeurOuRefus } from './saisie';
-import { CHAMPS_CIBLE_FILTRES, CHAMPS_CIBLE_IDENTIFIANTS, lireCibleMcp } from './cible';
+import { CHAMPS_CIBLE_EXCLUSIONS, CHAMPS_CIBLE_FILTRES, CHAMPS_CIBLE_IDENTIFIANTS, lireCibleMcp } from './cible';
 import { ecriture, LOURDE, personneRequise, plafondCouteux, signataire } from './outils-agent';
 import type { AnalyseEtResume, ContactFilters } from '../crm/contact-store.pg';
 import { ACTIVITE_COMPLETE_DEPUIS, REPONSES_COMPLETES_DEPUIS, paysDuNumero } from '../crm/segments';
@@ -22,7 +22,7 @@ import { eurosDisponibles, eurosManquants, messageManqueCredit } from '../credit
 import { canonique, empreinteEtat, type ConfirmationStore, type EtatConfirme } from '../campaign/confirmation';
 import { modeleEnvoyable, numeroDEnvoi, type DepsModeleEnvoyable } from '../api/modele-envoi';
 import { validateParamMapping } from '../crm/template';
-import type { PhoneNumberRow } from '../campaign/store.pg';
+import type { EchecsDeCampagne, PhoneNumberRow } from '../campaign/store.pg';
 import { PAUSES_SANS_REPRISE, REFUS_HEURES_SANS_OUVERTURE, messageDePause, type MotifDePause } from '../campaign/pause';
 import { RELANCE_131049 } from '../campaign/retry-sweep';
 import { DEVENIRS, REPONDEURS_ETAGE } from '../campaign/etages';
@@ -57,6 +57,8 @@ export interface DepsCampagnesMcp {
         desabonnesParmiLesDestinataires(tenantId: string, campaignId: string): Promise<number>;
         /** Les numéros WhatsApp de l'espace, comme la console les liste. */
         listPhoneNumbers(tenantId: string): Promise<PhoneNumberRow[]>;
+        /** Les destinataires en échec, par pages après `apres` (`list_campaign_failures`, lot « parité du lot 1 », point 2). */
+        listFailedRecipients(campaignId: string, tenantId: string, apres: string | null, limite: number): Promise<EchecsDeCampagne | null>;
       } & Pick<CampagnesDep, 'listCampaignSummaries' | 'getCampaignDetail' | 'stopWebhookCampaign' | 'archiveCampaign' | 'unarchiveCampaign'>;
     };
     /** La lecture du modèle chez Meta et le numéro de l'espace, ceux de `POST /v1/sends`. */
@@ -264,6 +266,11 @@ export const OUTILS_CAMPAGNES: OutilMcp[] = [
       + 'or tag its contacts to freeze who they are now (tag_contacts). A topic is not filterable: to target the '
       + 'contacts who talked about something, read their conversations (list_conversations, get_messages) and tag them.',
     annotations: lecture('Find contacts'),
+    // Les fiches décochées (lot « parité du lot 1 », point 1) : pas ici, son total compte par les critères seuls.
+    phraseClesInconnues: (inconnues) => (inconnues.includes('exclude_contact_ids')
+      ? 'exclude_contact_ids ne se donne pas à find_contacts, qui compte par les critères seuls : prepare_campaign, tag_contacts, '
+        + 'set_contact_field et set_contacts_consent le prennent, et la page du oui d’une campagne dit le nombre exact'
+      : undefined),
     entree: {
       type: 'object',
       properties: {
@@ -331,6 +338,7 @@ export const OUTILS_CAMPAGNES: OutilMcp[] = [
         },
         ...CHAMPS_CIBLE_FILTRES,
         ...CHAMPS_CIBLE_IDENTIFIANTS,
+        ...CHAMPS_CIBLE_EXCLUSIONS,
       },
     },
     ecran: () => LISTES.contacts,
@@ -500,6 +508,7 @@ export const OUTILS_CAMPAGNES: OutilMcp[] = [
         },
         ...CHAMPS_CIBLE_FILTRES,
         ...CHAMPS_CIBLE_IDENTIFIANTS,
+        ...CHAMPS_CIBLE_EXCLUSIONS,
       },
       // Ni l'un ni l'autre n'est requis seul (B10, livraison 9c) : le modèle (template_name et template_language), ou un
       // scenario ; l'outil refuse l'absence des deux, et les deux ensemble.
@@ -728,6 +737,15 @@ export const OUTILS_CAMPAGNES: OutilMcp[] = [
       }
       const ecartes = (motif: string): number => cree.skipped.filter((s) => s.reason === motif).length;
       const vises = prepare.input.contactIds?.length ?? 0;
+      // 🔴 Les fiches décochées HORS de la cible (relecture de P1) : elles ne retirent personne, et la fiche qu'on voulait
+      // retirer est peut-être une autre. Dites, jamais refusées : une fiche peut sortir de la cible entre la recherche et la
+      // préparation. La cible sans elles se relit bornée à ce qu'elle peut compter au plus (la cible préparée, plus elles).
+      const filtresCible = 'filters' in cible ? cible.filters : null;
+      const decochees = 'filters' in cible ? cible.excludeIds ?? [] : [];
+      const horsCible = filtresCible === null || decochees.length === 0 ? [] : await (async () => {
+        const sans = new Set(await deps.contacts.contactIdsForTarget(tenantId, { filters: filtresCible, excludeIds: [] }, vises + decochees.length + 1));
+        return decochees.filter((id) => !sans.has(id));
+      })();
       // Bloqués, supprimés, sans numéro, doublons : écartés à la création sans motif propre (constat 4).
       const autres = Math.max(0, vises - cree.recipientCount - cree.skipped.length);
       // Les destinataires qui ont dit STOP restent inscrits mais sont écartés à l'envoi : ils comptent pour « rien ne part ».
@@ -765,6 +783,8 @@ export const OUTILS_CAMPAGNES: OutilMcp[] = [
         targeted: prepare.input.contactIds?.length ?? 0,
         will_send: partiront,
         excluded: { not_opted_in: ecartes('not_opted_in'), missing_variable: ecartes('missing_variable'), unsubscribed: desabonnes, other: autres },
+        // Les fiches décochées (lot « parité du lot 1 », point 1) : combien la cible a perdu, et celles qui n'y étaient pas.
+        ...(decochees.length > 0 ? { exclude_contact_ids: { left_out: decochees.length - horsCible.length, not_in_target: horsCible } } : {}),
         phone_number: numeros.find((n) => n.id === numero.phoneNumberId)?.displayPhoneNumber ?? numero.phoneNumberId,
         // Qui répondra : `null` = le répondeur de l'espace. Ce que la campagne porte, relu dans l'entrée validée. Une campagne de
         // scénario n'en porte pas (B10, livraison 9c) : c'est le scénario qui répond.

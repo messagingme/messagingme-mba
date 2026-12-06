@@ -2,8 +2,8 @@ import { ficheOutilMcp } from '../../web/lib/partage/catalogue-mcp';
 import type { OutilMcp, ProprieteEntree } from './outils';
 import { RefusOutil, entierBorne, familleDuRefus, valeurOuRefus } from './saisie';
 import { ecriture, lecture, personneRequise, signataire } from './outils-agent';
-import { archiverCampagne, detailCampagne, listerCampagnes, supprimerCampagne } from '../http/campaigns';
-import { RETRYABLE_TEMPLATE_VAR_CODES } from '../campaign/store.pg';
+import { archiverCampagne, detailCampagne, echecsDeCampagne, listerCampagnes, supprimerCampagne } from '../http/campaigns';
+import { RETRYABLE_TEMPLATE_VAR_CODES, type CampaignDetail } from '../campaign/store.pg';
 import { renvoiOuvert } from '../campaign/renvoi';
 import { estUuid } from '../http/scope';
 import type { Issue } from '../lib/issue';
@@ -29,9 +29,25 @@ const CAMPAGNE_ID: ProprieteEntree = {
 export const MAX_ECHECS_LUS = 100;
 /** Les campagnes qu'une liste rend, au plus : chaque envoi à une personne (l'API, une commande Shopify) en crée une. */
 export const MAX_CAMPAGNES_LUES = 200;
+/** Le décalage le plus grand de `list_campaigns` : réexporté par `outils.ts`, que le test des bornes lit (esbuild écrirait 1e5). */
+export const DECALAGE_MAX_CAMPAGNES = 100_000;
 /** Ce que disent les codes d'un échec de variable de modèle, les seuls qui se renvoient (repris par deux descriptions). */
 const CODES_RENVOYABLES = '131009 (a value refused), 132012 (a value in the wrong format) or 132000 (the number of '
   + 'parameters: the template changed, fixed in the template, not on the contact)';
+
+/**
+ * Un échec, tel que Claude le lit (`get_campaign`, `list_campaign_failures`) : `renvoyable` est la règle du SERVEUR, celle que le
+ * renvoi applique (`renvoiOuvert`, puis `resetRecipientForRetry` sur les codes `RETRYABLE_TEMPLATE_VAR_CODES`), plus stricte
+ * que le bouton « Corriger + renvoyer » de la console, qui ne regarde ni le statut de la campagne ni une fiche purgée.
+ * Écrite ici une seule fois pour les deux lectures.
+ */
+function echecVu(campagne: { status: string; webhookId: string | null }, r: CampaignDetail['recipients'][number]) {
+  return {
+    recipient_id: r.id, contact_id: r.contactId, to: r.toE164, error: r.error, error_code: r.errorCode, delivery_error: r.deliveryError,
+    renvoyable: renvoiOuvert(campagne.status, campagne.webhookId) && r.status === 'failed' && r.toE164 !== 'anonyme'
+      && r.errorCode !== null && RETRYABLE_TEMPLATE_VAR_CODES.has(r.errorCode),
+  };
+}
 
 /** Un identifiant lu sur les arguments : un uuid, ou un refus qui le dit (une campagne d'ailleurs n'existe pas). */
 function identifiant(args: Record<string, unknown>, cle: string): string {
@@ -53,20 +69,23 @@ export const OUTILS_GESTION_CAMPAGNES: OutilMcp[] = [
     description: 'The campaigns of the workspace, most recent first, as the Campaigns page lists them: name, status (draft, '
       + 'scheduled, running, paused, completed, failed), template or scenario, the counts of their recipients (pending, '
       + 'sent, failed, skipped), the scheduled date. Each send to one person (the API, a Shopify order) is a campaign too: '
-      + `limit (50 by default, ${MAX_CAMPAGNES_LUES} at most) bounds the list, and total gives their number. archived true `
-      + 'lists the archived ones instead.',
+      + `limit (50 by default, ${MAX_CAMPAGNES_LUES} at most) bounds the list, offset skips the first ones to read the next `
+      + 'page (new campaigns arrive at the top, so a page may repeat the end of the previous one), and total gives their '
+      + 'number. archived true lists the archived ones instead.',
     annotations: lecture('List the campaigns'),
     entree: {
       type: 'object',
       properties: {
         archived: { type: 'boolean', description: 'true lists the archived campaigns instead of the active ones.' },
         limit: { type: 'integer', minimum: 1, maximum: 200, description: 'How many campaigns, most recent first (50 by default).' },
+        offset: { type: 'integer', minimum: 0, maximum: DECALAGE_MAX_CAMPAGNES, description: 'How many campaigns to skip, most recent first, to read the next page (0 by default).' },
       },
       additionalProperties: false,
     },
     async executer(deps, tenantId, args) {
       const toutes = await listerCampagnes(deps.campagnes.route, tenantId, args.archived === true);
-      return { campagnes: toutes.slice(0, entierBorne(args, 'limit', 50, 1, 200)), total: toutes.length };
+      const debut = entierBorne(args, 'offset', 0, 0, DECALAGE_MAX_CAMPAGNES);
+      return { campagnes: toutes.slice(debut, debut + entierBorne(args, 'limit', 50, 1, 200)), total: toutes.length };
     },
   },
   {
@@ -74,7 +93,8 @@ export const OUTILS_GESTION_CAMPAGNES: OutilMcp[] = [
     fonction: 'console',
     description: 'One campaign, as its page shows it: its chain stage by stage (message, scenario, fallback), the variables '
       + 'of its template and where each takes its value, the counts of its recipients, and its failed recipients (sending '
-      + `or delivery failures, at most ${MAX_ECHECS_LUS}; echecs_tronques says when there are more), each with its error `
+      + `or delivery failures, at most ${MAX_ECHECS_LUS}; echecs_tronques says when there are more, and list_campaign_failures `
+      + 'reads them all, page by page), each with its error '
       + `and whether it can be sent again (renvoyable: a template variable failed, ${CODES_RENVOYABLES}, in a campaign `
       + 'running or completed, then retry_campaign_recipient). get_campaign_stats gives its delivery figures.',
     annotations: lecture('Read a campaign'),
@@ -83,15 +103,42 @@ export const OUTILS_GESTION_CAMPAGNES: OutilMcp[] = [
       const { recipients, ...campagne } = ouRefus(await detailCampagne(deps.campagnes.route, tenantId, identifiant(args, 'campaign_id')));
       // Un échec d'envoi, ou de remise (parti, puis refusé par Meta) : ce que compte `counts.failed`.
       const echecs = recipients.filter((r) => r.status === 'failed' || r.deliveryStatus === 'failed');
-      const ouverte = renvoiOuvert(campagne.status, campagne.webhookId);
       return {
         ...campagne,
-        echecs: echecs.slice(0, MAX_ECHECS_LUS).map((r) => ({
-          recipient_id: r.id, contact_id: r.contactId, to: r.toE164, error: r.error, error_code: r.errorCode, delivery_error: r.deliveryError,
-          renvoyable: ouverte && r.status === 'failed' && r.toE164 !== 'anonyme' && r.errorCode !== null && RETRYABLE_TEMPLATE_VAR_CODES.has(r.errorCode),
-        })),
+        echecs: echecs.slice(0, MAX_ECHECS_LUS).map((r) => echecVu(campagne, r)),
         echecs_tronques: Math.max(campagne.counts.failed, echecs.length) > Math.min(echecs.length, MAX_ECHECS_LUS),
       };
+    },
+  },
+  {
+    ...ficheOutilMcp('list_campaign_failures'),
+    fonction: 'console',
+    description: 'The failed recipients of a campaign (sending or delivery failures, what its failed count counts), page by '
+      + 'page in a stable order, ALL of them: get_campaign stops at the first ' + MAX_ECHECS_LUS + ', and the campaign page of the '
+      + 'console shows its first 500 lines. Each with its error and whether it can be sent again (renvoyable: a template '
+      + `variable failed, ${CODES_RENVOYABLES}, in a campaign running or completed, then retry_campaign_recipient). `
+      + 'next_after, when not null, is the after of the next page. While the campaign still sends (or a webhook still feeds it), '
+      + 'a failure that happens during the reading can fall before the cursor: read it again from the start once it is done.',
+    annotations: lecture('List the failed recipients of a campaign'),
+    entree: {
+      type: 'object',
+      properties: {
+        campaign_id: CAMPAGNE_ID,
+        after: { type: 'string', format: 'uuid', minLength: 1, maxLength: 100, description: 'The next_after of the previous page; absent for the first page.' },
+        limit: { type: 'integer', minimum: 1, maximum: 200, description: 'How many failed recipients per page (100 by default).' },
+      },
+      required: ['campaign_id'],
+      additionalProperties: false,
+    },
+    async executer(deps, tenantId, args) {
+      const campagneId = identifiant(args, 'campaign_id');
+      const apres = args.after === undefined || args.after === null ? null : identifiant(args, 'after');
+      // 200 au plus : une page de 500 dépasserait ce que Claude Code affiche d'un outil (relecture de P1).
+      const limite = entierBorne(args, 'limit', 100, 1, 200);
+      const page = ouRefus(await echecsDeCampagne(deps.campagnes.route, tenantId, campagneId, apres, limite));
+      const echecs = page.recipients.map((r) => echecVu(page, r));
+      // Une page pleine peut avoir une suite ; une page plus courte est la dernière.
+      return { campaign_id: campagneId, status: page.status, echecs, next_after: echecs.length === limite ? echecs[echecs.length - 1]!.recipient_id : null };
     },
   },
   {
@@ -141,7 +188,7 @@ export const OUTILS_GESTION_CAMPAGNES: OutilMcp[] = [
       type: 'object',
       properties: {
         campaign_id: CAMPAGNE_ID,
-        recipient_id: { type: 'string', format: 'uuid', minLength: 1, maxLength: 100, description: 'The failed recipient (get_campaign, echecs).' },
+        recipient_id: { type: 'string', format: 'uuid', minLength: 1, maxLength: 100, description: 'The failed recipient (get_campaign, echecs, or list_campaign_failures beyond its first ones).' },
       },
       required: ['campaign_id', 'recipient_id'],
       additionalProperties: false,

@@ -1,7 +1,7 @@
 import { ficheOutilMcp } from '../../web/lib/partage/catalogue-mcp';
 import type { AnnotationsMcp, OutilMcp } from './outils';
 import { RefusOutil, familleDuRefus, texteObligatoire, type CodeRefus } from './saisie';
-import { CHAMPS_CIBLE_FILTRES, CHAMPS_CIBLE_IDENTIFIANTS, lireCibleMcp } from './cible';
+import { CHAMPS_CIBLE_EXCLUSIONS, CHAMPS_CIBLE_FILTRES, CHAMPS_CIBLE_IDENTIFIANTS, lireCibleMcp } from './cible';
 import { ecriture, LOURDE, plafondCouteux, signataire } from './outils-agent';
 import { creerChamp, modifierChamp, supprimerChamp, type ChampsDep } from '../http/fields';
 import { defPourEcriture } from '../crm/fields';
@@ -169,6 +169,7 @@ export const OUTILS_CHAMPS: OutilMcp[] = [
         value: { type: 'string', minLength: 1, maxLength: LONGUEUR_MAX_VALEUR_CHAMP, description: 'The value, matching the field type (number, date, true or false, https URL, a valid JSON for a json field…). 1,000 characters at most, 16 KB for a json field.' },
         ...CHAMPS_CIBLE_FILTRES,
         ...CHAMPS_CIBLE_IDENTIFIANTS,
+        ...CHAMPS_CIBLE_EXCLUSIONS,
       },
       required: ['key', 'value'],
     },

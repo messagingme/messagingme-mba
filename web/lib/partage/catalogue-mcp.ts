@@ -308,6 +308,7 @@ export const CATALOGUE_MCP = {
    */
   list_campaigns: { scope: 'mcp:read' },
   get_campaign: { scope: 'mcp:read' },
+  list_campaign_failures: { scope: 'mcp:read' },
   archive_campaign: { scope: 'mcp:write', exigePersonne: true },
   delete_campaign: { scope: 'mcp:write', exigePersonne: true },
   retry_campaign_recipient: { scope: 'mcp:write', exigePersonne: true },

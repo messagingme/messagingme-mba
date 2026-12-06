@@ -4,7 +4,7 @@ import type { Queue } from '../queue/queue';
 import { createCampaignWithRecipients } from '../campaign/create';
 import { avertissementPalier } from '../meta/palier';
 import type { CampaignRepoLike } from '../campaign/create';
-import type { CampaignSummary, CampaignDetail, PhoneNumberRow, RetryReset } from '../campaign/store.pg';
+import type { CampaignSummary, CampaignDetail, EchecsDeCampagne, PhoneNumberRow, RetryReset } from '../campaign/store.pg';
 import { expirationDuRun, lancerCampagne } from '../campaign/lancement';
 import { messageManqueCredit, type EstimationCredit } from '../credit-whatsapp/estimation';
 import { CODE_REFUS_CREDIT } from '../credit-whatsapp/refus';
@@ -170,6 +170,18 @@ export async function listerCampagnes(deps: { repo: Pick<CampagnesDep, 'listCamp
 export async function detailCampagne(deps: { repo: Pick<CampagnesDep, 'getCampaignDetail'> }, tenant: string, campaignId: string): Promise<Issue<CampaignDetail>> {
   const detail = await deps.repo.getCampaignDetail(campaignId, tenant);
   return detail ? { ok: true, valeur: detail } : refus(404, 'campagne inconnue');
+}
+
+/**
+ * Les destinataires en échec d'une campagne, page par page (lot « parité du lot 1 », point 2) : `list_campaign_failures`,
+ * qui atteint ceux que la fiche ne montre pas (ses 500 premières lignes) et que `get_campaign` coupe (les 100 premiers).
+ */
+export async function echecsDeCampagne(
+  deps: { repo: { listFailedRecipients(campaignId: string, tenantId: string, apres: string | null, limite: number): Promise<EchecsDeCampagne | null> } },
+  tenant: string, campaignId: string, apres: string | null, limite: number,
+): Promise<Issue<EchecsDeCampagne>> {
+  const page = await deps.repo.listFailedRecipients(campaignId, tenant, apres, limite);
+  return page ? { ok: true, valeur: page } : refus(404, 'campagne inconnue');
 }
 
 /**

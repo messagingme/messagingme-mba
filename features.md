@@ -7101,8 +7101,17 @@ chemin pour elle. Chacun devient un outil, qui appelle la fonction du bouton de 
   d'une campagne en cours ou terminée, depuis Claude comme par le bouton « Corriger + renvoyer » de la console : ailleurs
   (un brouillon, une campagne programmée, en pause, échouée, ou au fil de l'eau arrêtée), il est refusé avec sa raison,
   parce que le renvoi relance la campagne, qui aurait envoyé toute sa file d'attente ou rien. La liste des campagnes se
-  borne (50 par défaut, 200 au plus, avec leur total) : chaque envoi à une personne, une commande Shopify comprise, en
-  est une.
+  borne (50 par défaut, 200 au plus, avec leur total, `offset` lisant la suite) : chaque envoi à une personne, une
+  commande Shopify comprise, en est une. Depuis le 2026-12-06, Claude lit aussi TOUS les destinataires en échec d'une
+  campagne, page par page (`list_campaign_failures`), au-delà des 100 que `get_campaign` montre et des 500 lignes de la
+  fiche de la console, chacun avec sa possibilité de renvoi.
+- **Décocher des fiches** (2026-12-06) : `prepare_campaign`, `tag_contacts`, `set_contact_field` et `set_contacts_consent`
+  retirent d'une audience par critères, ou d'un segment enregistré, des fiches désignées une à une (`exclude_contact_ids`),
+  comme on décoche des lignes après « tout sélectionner » dans la console : une audience de plus de 500 fiches reste ainsi
+  une seule campagne, et sa page du oui dit le nombre exact ; la préparation dit aussi combien de fiches la cible a
+  perdues, et celles qui n'y étaient pas (elles ne retiraient personne). 🔴 Refusé seul (« tous sauf » viserait presque tout
+  l'espace), avec une liste d'identifiants (on les retire de la liste), et pour une fiche qui n'est pas de l'espace : elle
+  ne retirerait personne, et la campagne viserait plus large que demandé.
 - **Tous les critères de la liste des contacts pour cibler** (2026-11-28) : `find_contacts` et `prepare_campaign`
   excluent aussi des étiquettes (`tags_exclude`), visent un préfixe ou des chiffres du numéro (`phone_prefix`,
   `phone_contains`), un nom (`name_search`), écartent les injoignables connus (`exclude_unreachable`), filtrent le niveau
