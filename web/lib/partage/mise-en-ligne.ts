@@ -23,7 +23,8 @@ export const TYPES_ACTION = ['publier', 'restaurer', 'repondeur'] as const;
  * `revoke_authorized_app`, `invite_member`, `set_member_role`, `set_member_disabled`, `remove_member`, `set_number_link`,
  * `disconnect_number`, `update_incoming_webhook`, `delete_incoming_webhook`, `set_incoming_webhook_secret`,
  * `delete_email_account`, `update_email_template`, `delete_email_template`, `publish_whatsapp_form`,
- * `delete_whatsapp_form`, `update_automation`, `delete_scenario`, `delete_widget`, `publish_meta_agent_tools`), jamais par
+ * `delete_whatsapp_form`, `update_automation`, `delete_scenario`, `delete_widget`, `publish_meta_agent_tools`,
+ * `update_connector_system` quand une adresse change), jamais par
  * `propose_go_live`, et chacun est SEUL dans sa mise en ligne.
  */
 export const TYPES_ENVOI = [
@@ -37,6 +38,7 @@ export const TYPES_ENVOI = [
   'configuration_automation', 'suppression_scenario',
   'suppression_widget',
   'publication_mba',
+  'configuration_connecteur',
 ] as const;
 export type TypeAction = (typeof TYPES_ACTION)[number] | (typeof TYPES_ENVOI)[number];
 
@@ -119,6 +121,8 @@ export type ResultatAction =
   | { ok: true; etat: 'formulaire_publie' | 'formulaire_deja_publie' | 'formulaire_retire' | 'formulaire_deja_retire' }
   /** Une automation allumée ou changée (B10, livraison 7d) par CETTE exécution, ou déjà dans le réglage montré. */
   | { ok: true; etat: 'automation_modifiee' | 'automation_deja_modifiee' }
+  /** L'adresse d'un système connecté changée (lot « parité du lot 1 », point 6) par CETTE exécution, ou déjà. */
+  | { ok: true; etat: 'connecteur_modifie' | 'connecteur_deja_modifie' }
   /** Un scénario de la console supprimé (B10, livraison 7g-6) par CETTE exécution, ou déjà (une reprise, la console). */
   | { ok: true; etat: 'scenario_supprime' | 'scenario_deja_supprime' }
   /**

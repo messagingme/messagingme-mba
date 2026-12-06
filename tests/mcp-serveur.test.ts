@@ -932,7 +932,7 @@ describe('serveur MCP : cohérence du catalogue', () => {
       // Les systèmes connectés (B10, livraison 4a) : déclarer en crée un de plus ; modifier et supprimer reposent un état ;
       // l'épreuve appelle pour de vrai le système du client.
       create_connector_system: [true, false, false],
-      update_connector_system: [true, true, false],
+      update_connector_system: [true, false, false],
       delete_connector_system: [true, true, false],
       test_connector_system: [true, true, true],
       // Les appels (B10, livraison 4b) : enregistrer et brancher en créent un de plus ; l'essai appelle pour de vrai.

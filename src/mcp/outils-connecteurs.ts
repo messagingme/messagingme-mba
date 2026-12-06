@@ -1,12 +1,17 @@
 import { ficheOutilMcp } from '../../web/lib/partage/catalogue-mcp';
 import type { OutilMcp, ProprieteEntree } from './outils';
-import { RefusOutil, familleDuRefus, texteObligatoire } from './saisie';
-import { ecriture, lecture, signataire } from './outils-agent';
+import { RefusOutil, familleDuRefus, texteObligatoire, valeurOuRefus } from './saisie';
+import { ecriture, lecture, personneRequise, signataire } from './outils-agent';
 import {
-  creerSystemeHttp, eprouverSystemeHttp, modifierSystemeHttp, supprimerSystemeHttp, systemesHttp, type AgentSourcesRouteDeps,
+  connecteurHttp, creerSystemeHttp, eprouverSystemeHttp, modifierSystemeHttp, patchSchema, supprimerSystemeHttp, systemesHttp,
+  type AgentSourcesRouteDeps,
 } from '../http/agent-sources';
 import type { Issue } from '../lib/issue';
 import { MOTIF_PREFIXE_JETON, type SourceVue } from '../agent/sources';
+import { preparerPatchSource } from '../agent/source-configuration';
+import { estUuid } from '../http/scope';
+import { proposer } from '../mise-en-ligne/mise-en-ligne';
+import { boutonDuOui } from './outils-mise-en-ligne';
 import { adresseEcran, LISTES } from './ecran';
 
 /**
@@ -18,9 +23,11 @@ import { adresseEcran, LISTES } from './ecran';
  *     dans la connexion OAuth) ; un système se déclare sans elle, en brouillon, et la personne la colle sur la page
  *     Connecteurs API de la console, sous l'adresse vers laquelle elle partira, puis l'active (0331 : la base refuse un
  *     système actif sans sa clé) ;
- *  2. 🔴 l'adresse d'un système, et celle de son jeton OAuth, se posent à la déclaration et ne changent plus depuis
- *     Claude, comme l'adresse d'un webhook : une consigne glissée dans une conversation lue suffirait sinon à détourner
- *     la clé, ou les données que les agents y envoient ;
+ *  2. 🔴 l'adresse d'un système, et celle de son jeton OAuth, ne changent depuis Claude qu'au CLIC d'un administrateur
+ *     (lot « parité du lot 1 », point 6, décision de Julien du 2026-12-05), sur la page de son oui qui nomme l'ancienne et
+ *     la nouvelle, ce qui y partira et les agents qui s'en servent : une consigne glissée dans une conversation lue ne
+ *     suffit pas à détourner la clé, ou les données que les agents y envoient. Le reste de la connexion OAuth (client_id,
+ *     identifiant, scope, préfixe) change sur-le-champ, fusionné avec l'existant ;
  *  3. retirer la clé d'un système (passer en `none`) se fait dans la console : elle serait détruite sans retour.
  * Fonction `console`, comme leurs routes (le module n'est pas ouvert à la Free) : la Free n'a pas la page où la clé se
  * colle, et un système qu'elle déclarerait ne s'activerait jamais.
@@ -36,8 +43,8 @@ const SYSTEME_ID: ProprieteEntree = {
 const LABEL: ProprieteEntree = { type: 'string', minLength: 1, maxLength: 80, description: 'Its name in the workspace, unique.' };
 const BASE_URL: ProprieteEntree = {
   type: 'string', minLength: 1, maxLength: 500,
-  description: 'The base address of its API, public and in HTTPS; each saved call adds its path to it. Set once: it changes '
-    + 'in the console only.',
+  description: 'The base address of its API, public and in HTTPS; each saved call adds its path to it. A later change goes '
+    + 'through an administrator\'s click (update_connector_system).',
 };
 const AUTH: ProprieteEntree = {
   type: 'string', enum: ['none', 'bearer', 'header', 'oauth_password', 'oauth_client'],
@@ -50,11 +57,7 @@ const ENTETE: ProprieteEntree = {
 };
 /** Les champs de la connexion OAuth qu'un outil accepte : jamais le mot de passe ni le secret du client. */
 const CHAMPS_OAUTH = ['token_url', 'client_id', 'username', 'scope', 'prefix'] as const;
-const OAUTH: ProprieteEntree = {
-  type: 'object',
-  description: 'For auth oauth_password or oauth_client: the connection, without its password or client secret (pasted on '
-    + 'the console page, like a key). Set once with the system: its token address changes in the console only.',
-  properties: {
+const CHAMPS_OAUTH_ENTREE: Record<string, ProprieteEntree> = {
     token_url: {
       type: 'string', minLength: 1, maxLength: 500,
       description: 'The address that gives the token, public and in HTTPS, sent as written: a parameter the system asks '
@@ -68,8 +71,25 @@ const OAUTH: ProprieteEntree = {
       description: 'The word before the token in the Authorization header, when the system wants another than Bearer '
         + '(Zoho: Zoho-oauthtoken). Absent: Bearer.',
     },
-  },
+};
+const OAUTH: ProprieteEntree = {
+  type: 'object',
+  description: 'For auth oauth_password or oauth_client: the connection, without its password or client secret (pasted on '
+    + 'the console page, like a key). A later change of its token address goes through an administrator\'s click.',
+  properties: CHAMPS_OAUTH_ENTREE,
   required: ['token_url', 'client_id'],
+  additionalProperties: false,
+};
+/**
+ * La connexion OAuth d'une modification (lot « parité du lot 1 », point 6) : ses champs donnés changent, les autres restent
+ * (`oauthFusionne`). Aucun n'est requis : un scope seul se change seul.
+ */
+const OAUTH_MODIFIEE: ProprieteEntree = {
+  type: 'object',
+  description: 'The OAuth connection fields to change, without its password or client secret: only those given change, the '
+    + 'others stay (prefix Bearer gets the default back). A new token_url goes through an administrator\'s click, like a new '
+    + 'base_url; switching auth to an OAuth mode needs token_url and client_id here.',
+  properties: CHAMPS_OAUTH_ENTREE,
   additionalProperties: false,
 };
 
@@ -116,6 +136,17 @@ function corpsDeLaRoute(args: Record<string, unknown>, permis: ReadonlyArray<key
   return corps;
 }
 
+/**
+ * La connexion OAuth d'une modification, fusionnée avec celle du système (lot « parité du lot 1 », point 6) : ses champs
+ * donnés remplacent les siens, les autres restent. Sans cela, un objet partiel aurait effacé le scope ou l'identifiant
+ * (la route remplace la connexion entière, et ses défauts valent « vide »).
+ */
+function oauthFusionne(actuel: SourceVue, donne: unknown): unknown {
+  const lu = oauthDeLaRoute(donne);
+  if (lu === null || typeof lu !== 'object' || Array.isArray(lu)) return lu;
+  return { ...(actuel.oauth ?? {}), ...(lu as Record<string, unknown>) };
+}
+
 /** Un refus de la fonction de la route, avec la page où la personne règle ce que Claude ne fait pas (la clé, l'adresse). */
 function ouRefus<T>(r: Issue<T>): T {
   if (r.ok) return r.valeur;
@@ -156,8 +187,8 @@ export const OUTILS_CONNECTEURS: OutilMcp[] = [
     description: 'Declares a system that AI agents will call (its API): its name, its base address, how it authenticates. '
       + 'Its key never goes through Claude: the system is created as a draft, and when its mode needs a key the result '
       + 'gives the console page and the exact gesture of the person, who checks the address shown there and pastes the key, '
-      + 'then activates the system. No agent calls it before. Its address, and its token address, are set here once: they '
-      + 'change in the console only. test_connector_system then checks that it answers.',
+      + 'then activates the system. No agent calls it before. A later change of its address, or of its token address, goes '
+      + 'through an administrator\'s click (update_connector_system). test_connector_system then checks that it answers.',
     annotations: ecriture('Declare a connected system', false, false),
     entree: {
       type: 'object',
@@ -178,16 +209,27 @@ export const OUTILS_CONNECTEURS: OutilMcp[] = [
     ...ficheOutilMcp('update_connector_system'),
     fonction: 'console',
     description: 'Changes a connected system, as the API connectors page does. Only the fields provided change, what is '
-      + 'omitted is not touched (auth_header_name null removes it). status active puts it into service, refused while its '
-      + 'key is missing (the person pastes it on the console page first); disabled stops it. Its address and its OAuth '
-      + 'connection change in the console only, like a webhook address; auth none on a system that holds a key is refused '
-      + '(the key would be deleted: done in the console). Its key never goes through Claude.',
-    annotations: ecriture('Update a connected system', true, false),
+      + 'omitted is not touched (auth_header_name null removes it; in oauth, only the fields given change). status active '
+      + 'puts it into service, refused while its key is missing (the person pastes it on the console page first); disabled '
+      + 'stops it. 🔴 A new address, base_url or oauth.token_url (where its key, token or secret, and the data its tools send, '
+      + 'will go), is not written here: the tool prepares the whole change for an administrator\'s click and returns its '
+      + 'summary (recapitulatif) and go_live, the button of its yes: the link of the console page that shows the old and the '
+      + 'new address, what will be sent there and the agents that use the system (Claude cannot click); get_go_live with '
+      + 'go_live_id then tells what was done. auth none on a system that holds a key is refused (the key would be deleted: '
+      + 'done in the console). Its key never goes through Claude.',
+    // Un changement d'adresse prépare un nouveau oui à chaque appel : pas idempotente.
+    annotations: ecriture('Update a connected system', false, false),
     entree: {
       type: 'object',
       properties: {
-        system_id: SYSTEME_ID, label: LABEL, auth: AUTH,
+        system_id: SYSTEME_ID, label: LABEL,
+        base_url: {
+          ...BASE_URL,
+          description: 'A new base address, public and in HTTPS: prepared for an administrator\'s click, never written directly.',
+        },
+        auth: AUTH,
         auth_header_name: { ...ENTETE, type: ['string', 'null'], description: 'For auth header: the header that carries the key; null removes it.' },
+        oauth: OAUTH_MODIFIEE,
         status: { type: 'string', enum: ['draft', 'active', 'disabled'], description: 'active puts it into service (its key is required), disabled stops it.' },
       },
       required: ['system_id'],
@@ -196,13 +238,28 @@ export const OUTILS_CONNECTEURS: OutilMcp[] = [
     phraseClesInconnues: phraseCle,
     ecran: () => LISTES.connecteurs,
     async executer(deps, tenantId, args, personne) {
-      const userId = signataire(personne);
+      const p = personneRequise(personne);
       const id = texteObligatoire(args, 'system_id', 100);
-      const corps = corpsDeLaRoute(args, ['label', 'auth', 'auth_header_name', 'status']);
+      const corps = corpsDeLaRoute(args, ['label', 'base_url', 'auth', 'auth_header_name', 'status']);
+      const actuel = estUuid(id) ? await connecteurHttp(deps.systemesApi, tenantId, id) : null;
+      if (!actuel) throw new RefusOutil('système introuvable dans cet espace (list_connector_systems)', 'not_found', { action: page() });
+      if (args.oauth !== undefined) corps.oauth = oauthFusionne(actuel, args.oauth);
       if (Object.keys(corps).length === 0) {
-        throw new RefusOutil('rien à changer : label, auth, auth_header_name ou status (l’adresse se change dans la console)', 'invalid_args');
+        throw new RefusOutil('rien à changer : label, base_url, auth, auth_header_name, oauth ou status', 'invalid_args');
       }
-      const systeme = ouRefus(await modifierSystemeHttp(deps.systemesApi, tenantId, id, corps, { auth: { userId } }, { cleGardee: true }));
+      // 🔴 Une adresse qui change (la sienne, ou celle de son jeton) : le changement ENTIER au oui d'un administrateur, jamais
+      // directement. Jugé par la MÊME règle que la page du oui (`preparerPatchSource`) ; un corps invalide passe par la route,
+      // qui le refuse sans rien écrire.
+      const lu = patchSchema.safeParse(corps);
+      const prep = lu.success ? preparerPatchSource(actuel, lu.data) : null;
+      if (prep !== null && prep.ok && (prep.adresseChangee || prep.adresseDuJetonChangee)) {
+        const oui = valeurOuRefus(await proposer(deps.misesEnLigne, tenantId, p, [{ type: 'configuration_connecteur', systeme: id, changements: corps }]));
+        return { system_id: id, recapitulatif: oui.recapitulatif, go_live: boutonDuOui(oui) };
+      }
+      // 🔴 Et la route le rejuge sur ce qu'elle relit (`adresseGardee`) : une adresse ne s'écrit jamais ici, même en course.
+      const systeme = ouRefus(await modifierSystemeHttp(
+        deps.systemesApi, tenantId, id, corps, { auth: { userId: p.userId } }, { cleGardee: true, adresseGardee: true },
+      ));
       return { systeme, cle: cleDe(systeme) };
     },
   },

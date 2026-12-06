@@ -70,6 +70,9 @@ import type { ActionDeLEspace } from '../agent/actions.pg';
 import type { ConditionGroup } from '../workflow/conditions';
 import type { WorkflowGraph } from '../workflow/graph';
 import { createHash } from 'node:crypto';
+import { connecteurHttp, modifierSystemeHttp, patchSchema, type AgentSourcesRouteDeps } from '../http/agent-sources';
+import { preparerPatchSource, verifierAdresseSource } from '../agent/source-configuration';
+import { estOAuth, type AuthSource, type ConfigOAuth, type SourceVue, type StatutSource } from '../agent/sources';
 import type { PgEmailAccountStore } from '../email/account-store.pg';
 import type { PgEmailTemplateStore } from '../email/template-store.pg';
 import type { EmailAccountResolver } from '../email/resolver';
@@ -293,6 +296,23 @@ export interface DepsEnvoisAuOui {
     publication: PublicationMba;
     outils(tenantId: string): Promise<ReadonlyArray<Pick<OutilMbaVue, 'name' | 'title' | 'risque'>>>;
   };
+  /**
+   * Les systèmes connectés des agents (lot « parité du lot 1 », point 6) : le MÊME magasin que la page Connecteurs API et
+   * `update_connector_system` (`PgSourceStore`, passé entier : ses méthodes lisent `this`), pour la MÊME écriture
+   * (`modifierSystemeHttp`) ; et les agents qui s'en servent, que la page nomme (`consommateursActifs`).
+   */
+  connecteurs: {
+    sources: AgentSourcesRouteDeps['sources'];
+    /** Le nom de chaque consommateur d'un outil ACTIF du système (le prédicat de `outilsActifs`) : un agent IA, ou `mba`. */
+    consommateurs(tenantId: string, sourceId: string): Promise<string[]>;
+    /**
+     * Les appels enregistrés de l'espace, chacun avec les scénarios dont un bloc Appel API le lance (`PgRequeteStore`, passé
+     * entier : la MÊME lecture que la ligne d'un système sur la page Connecteurs API, relecture de P3).
+     */
+    requetes: { lister(tenantId: string): Promise<ReadonlyArray<{ id: string; sourceId: string; scenarios: string[] }>> };
+    /** L'appel prévenu à chaque désabonnement (le réglage de la poussée), `null` si aucun. */
+    appelOptout(tenantId: string): Promise<string | null>;
+  };
   /** Les envois à une personne (livraison 2) : le cycle de `POST /v1/sends`, ses MÊMES dépendances que l'API. */
   individuels: {
     /** La cible jugée sans rien écrire (`jugerCible`) : à la préparation et au clic. */
@@ -410,6 +430,11 @@ export type DemandeEnvoi =
    * à part (`changementAuOui`). `changements` : le corps partiel, sous les noms de la route de l'écran.
    */
   | { type: 'configuration_automation'; automation: string; changements: Record<string, unknown> }
+  /**
+   * L'adresse d'un système connecté qui change, ou celle de son jeton (lot « parité du lot 1 », point 6) : le changement
+   * ENTIER, sous les noms de la route (`patchSchema`), que le clic écrit tel quel.
+   */
+  | { type: 'configuration_connecteur'; systeme: string; changements: Record<string, unknown> }
   /**
    * Supprimer un scénario fait dans la console (B10, livraison 7g-6) : ses parcours en cours s'arrêtent, ses versions et
    * ses statistiques partent avec lui, et ce qui le visait encore ne le lance plus. `scenario` : son identifiant.
@@ -603,6 +628,19 @@ export type EnvoiGarde =
     plafondParHeure: number; attestation: { email: string | null; le: string } | null; avertissement: string | null;
   }
   /**
+   * L'adresse d'un système connecté qui change (lot « parité du lot 1 », point 6) : 🔴 ce que la page montre, et que le clic
+   * relit : les deux adresses où partent la clé (ou le jeton, ou le secret) et les données qu'il reçoit, l'ancienne et la
+   * nouvelle de chacune ; ce qui change d'autre ; et tout ce qui l'appelle (les agents dont un outil actif l'appelle, les
+   * scénarios dont un bloc Appel API lance un de ses appels, la poussée des désabonnements). Un usage ajouté entre la page
+   * et le clic rend le clic caduc.
+   */
+  | {
+    type: 'configuration_connecteur'; nom: string; systeme: string; systemeNom: string; changements: Record<string, unknown>;
+    cle: boolean; statutAvant: StatutSource; apres: ConfigConnecteurMontree;
+    adresse: { avant: string; apres: string }; jeton: { avant: string | null; apres: string | null };
+    change: string[]; outilsActifs: number; consommateurs: string[]; scenarios: string[]; pousseeOptout: boolean;
+  }
+  /**
    * Un scénario supprimé (B10, livraison 7g-6) : son nom et son code `scn_` ; s'il a une version publiée ; et ce que la
    * suppression coupe sans que la console la refuse, tel que la page le montre : les contacts en cours dans son parcours,
    * les outils d'agent qui le visent, son lien d'essai, les brouillons qui le nomment. Tout entre dans l'empreinte : un
@@ -623,6 +661,11 @@ export type EnvoiGarde =
    */
   | { type: 'publication_mba'; nom: string; phoneNumberId: string; gestes: Geste[]; sansRetour: Array<{ titre: string; nom: string }> }
   | EnvoiIndividuelGarde;
+
+/** La configuration d'un système connecté que la page montre et que le clic relit : jamais son secret. */
+export interface ConfigConnecteurMontree {
+  label: string; baseUrl: string; authKind: AuthSource; authHeaderName: string | null; status: StatutSource; oauth: ConfigOAuth | null;
+}
 
 /** Les quantités de l'offre qu'un pas change (B10, livraison 6a), chacune par la fonction de son écran. */
 export const OBJETS_QUANTITE = ['sieges', 'packs', 'places'] as const;
@@ -658,6 +701,7 @@ const TYPES_D_ENVOI: ReadonlySet<string> = new Set([
   'configuration_automation', 'suppression_scenario',
   'suppression_widget',
   'publication_mba',
+  'configuration_connecteur',
 ]);
 export const estDemandeEnvoi = (d: { type: string }): d is DemandeEnvoi => TYPES_D_ENVOI.has(d.type);
 export const estEnvoiGarde = (g: { type: string }): g is EnvoiGarde => TYPES_D_ENVOI.has(g.type);
@@ -728,6 +772,11 @@ export async function releverEnvoi(
   }
   // Les bulles (B10, livraison 7e-2) : ouvertes à toutes les offres, comme l'écran Widgets et ses outils (`fonctionDe`).
   if (d.type === 'suppression_widget') return releverSuppressionWidget(deps, tenant, d.widget);
+  if (d.type === 'configuration_connecteur') {
+    // La page Connecteurs API est un module de la console, fermé en Free, comme ses outils : relu au clic aussi (`fonctionDe`).
+    if (!fonctions.has('console')) return refusFonction('console');
+    return releverConfigurationConnecteur(deps, tenant, d.systeme, d.changements);
+  }
   if (d.type === 'publication_mba') {
     // L'agent de Meta est une fonction du Business et de l'Entreprise, comme son onglet Outils : relue au clic aussi
     // (`fonctionDe`).
@@ -1974,6 +2023,97 @@ async function executerAutomation(
   }
 }
 
+const SYSTEME_INTROUVABLE = 'système connecté introuvable dans cet espace (list_connector_systems)';
+/** Ce que la page nomme d'un système qui change, hors de ses adresses, dans l'ordre où elle le dit. */
+const CHAMPS_DU_SYSTEME: ReadonlyArray<readonly [string, string, (c: ConfigConnecteurMontree) => unknown]> = [
+  ['label', 'son nom', (c) => c.label], ['authKind', 'son mode d’authentification', (c) => c.authKind],
+  ['authHeaderName', 'l’en-tête de sa clé', (c) => c.authHeaderName], ['status', 'son statut', (c) => c.status],
+  // Un identifiant, un scope ou un préfixe vide vaut l'absence : passer en OAuth ne « change » pas un scope qu'on ne pose pas.
+  ['clientId', 'son client_id', (c) => c.oauth?.clientId || null], ['username', 'son identifiant', (c) => c.oauth?.username || null],
+  ['scope', 'son scope', (c) => c.oauth?.scope || null], ['prefixe', 'le mot devant son jeton', (c) => c.oauth?.prefixe || null],
+];
+
+/** La configuration d'un système telle que la page la montre, sans son secret. */
+const configDe = (s: SourceVue): ConfigConnecteurMontree => ({
+  label: s.label, baseUrl: s.baseUrl, authKind: s.authKind, authHeaderName: s.authHeaderName, status: s.status, oauth: s.oauth,
+});
+
+/**
+ * Le changement relu (lot « parité du lot 1 », point 6) : le système existe DANS l'espace, le changement passe les MÊMES
+ * contrôles que la page Connecteurs API (`patchSchema`, `verifierAdresseSource`, `preparerPatchSource`), et 🔴 il change
+ * une adresse : la sienne ou celle de son jeton (sinon il se fait directement, `update_connector_system`). Une clé ne
+ * passe jamais par ce bouton, et une clé enregistrée ne se retire pas par lui (elle serait détruite, comme depuis Claude).
+ */
+async function releverConfigurationConnecteur(
+  deps: DepsEnvoisAuOui, tenant: string, systeme: string, changements: Record<string, unknown>,
+): Promise<Issue<EnvoiGarde>> {
+  const actuel = estUuid(systeme) ? await connecteurHttp(deps.connecteurs, tenant, systeme) : null;
+  if (!actuel) return refus(404, SYSTEME_INTROUVABLE);
+  const lu = patchSchema.safeParse(changements);
+  if (!lu.success) return refus(400, 'changement de système invalide');
+  const p = lu.data;
+  if (p.authSecret !== undefined) return refus(400, 'une clé ne passe jamais par ce bouton : elle se colle sur la page Connecteurs API');
+  if (p.baseUrl !== undefined) {
+    const v = verifierAdresseSource(p.baseUrl);
+    if (!v.ok) return refus(400, v.erreur);
+  }
+  if (actuel.aAuthentification && p.authKind === 'none') {
+    return refus(409, 'ce système porte une clé : la retirer la détruirait sans retour ; ce geste se fait dans la console (page Connecteurs API)');
+  }
+  const prep = preparerPatchSource(actuel, p);
+  if (!prep.ok) return refus(400, prep.erreur);
+  if (!prep.adresseChangee && !prep.adresseDuJetonChangee) {
+    return refus(409, 'ce changement ne touche aucune adresse : il se fait directement (update_connector_system)');
+  }
+  const apres: ConfigConnecteurMontree = {
+    label: p.label ?? actuel.label,
+    baseUrl: p.baseUrl ?? actuel.baseUrl,
+    authKind: prep.authKind,
+    authHeaderName: p.authHeaderName !== undefined ? p.authHeaderName : actuel.authHeaderName,
+    status: p.status ?? actuel.status,
+    oauth: estOAuth(prep.authKind) ? (p.oauth !== undefined ? p.oauth : prep.authKind === actuel.authKind ? actuel.oauth : null) : null,
+  };
+  const avant = configDe(actuel);
+  // Ce qui l'appelle hors des agents (relecture de P3) : un bloc Appel API d'un scénario, la poussée des désabonnements.
+  const appels = (await deps.connecteurs.requetes.lister(tenant)).filter((r) => r.sourceId === systeme);
+  const optout = await deps.connecteurs.appelOptout(tenant);
+  return {
+    ok: true,
+    valeur: {
+      type: 'configuration_connecteur', nom: 'l’adresse d’un système connecté changée', systeme, systemeNom: actuel.label, changements,
+      cle: actuel.aAuthentification, statutAvant: actuel.status, apres,
+      adresse: { avant: avant.baseUrl, apres: apres.baseUrl },
+      jeton: { avant: estOAuth(avant.authKind) ? avant.oauth?.tokenUrl ?? null : null, apres: apres.oauth?.tokenUrl ?? null },
+      change: CHAMPS_DU_SYSTEME.filter(([, , lire]) => canonique(lire(apres)) !== canonique(lire(avant))).map(([, nom]) => nom),
+      outilsActifs: actuel.outilsActifs,
+      consommateurs: (await deps.connecteurs.consommateurs(tenant, systeme)).map((n) => (n === 'mba' ? 'l’agent de Meta' : n)),
+      scenarios: [...new Set(appels.flatMap((r) => r.scenarios))].sort(),
+      pousseeOptout: optout !== null && appels.some((r) => r.id === optout),
+    },
+  };
+}
+
+/**
+ * Changer l'adresse d'un système, par la MÊME fonction que la page Connecteurs API (`modifierSystemeHttp`, qui rejuge le
+ * changement et le journalise au nom de l'administrateur qui clique). Un système déjà dans la configuration montrée le dit,
+ * sans rien réécrire. 🔴 Puis le relevé REJOUÉ (une reprise ne repasse pas par celui du clic) : tout ce que la page a montré
+ * doit être encore vrai, sinon rien n'est fait.
+ */
+async function executerConnecteur(
+  deps: DepsEnvoisAuOui, tenant: string, g: Extract<EnvoiGarde, { type: 'configuration_connecteur' }>,
+  auteur: { auth: { userId: string } }, audit: AuditSink,
+): Promise<ResultatAction> {
+  const actuel = await connecteurHttp(deps.connecteurs, tenant, g.systeme);
+  if (!actuel) return { ok: false, code: 'not_found', message: 'le système n’existe plus : ce bouton n’a rien fait' };
+  if (canonique(configDe(actuel)) === canonique(g.apres)) return { ok: true, etat: 'connecteur_deja_modifie' };
+  const releve = await releverConfigurationConnecteur(deps, tenant, g.systeme, g.changements);
+  if (!releve.ok || canonique(releve.valeur) !== canonique(g)) {
+    return { ok: false, code: 'modifiee', message: 'le système a changé depuis votre clic : ce bouton n’a rien fait. Demandez à Claude un nouveau bouton.' };
+  }
+  const r = await modifierSystemeHttp({ sources: deps.connecteurs.sources, audit }, tenant, g.systeme, g.changements, auteur, { cleGardee: true });
+  return r.ok ? { ok: true, etat: 'connecteur_modifie' } : { ok: false, code: r.statut === 404 ? 'not_found' : 'refuse', message: r.erreur };
+}
+
 /** Le bloc de départ d'une automation, nommé comme l'écran le montre ; `null` s'il manque à la version publiée. */
 function departNomme(graphe: WorkflowGraph, id: string | null): string | null {
   const bloc = id === null ? undefined : graphe.nodes.find((n) => n.id === id);
@@ -2152,6 +2292,74 @@ function recapitulatifSuppressionScenario(g: Extract<EnvoiGarde, { type: 'suppre
     ...(g.publie ? [`Une application qui le lance par son code (${g.code}) ou par son nom, par l’API, Make ou Zapier, reçoit une erreur.`] : []),
     'La suppression ne se rattrape pas : un scénario refait aurait un autre code, et ses blocs d’autres codes. Claude vous a montré lequel dans la conversation, avant de vous envoyer ici.',
   ];
+}
+
+/** Ce que la clé d'un système devient selon son mode, nommé comme la page Connecteurs API. */
+const SECRET_DU_MODE: Readonly<Record<AuthSource, string>> = {
+  none: '', bearer: 'sa clé', header: 'sa clé', oauth_password: 'son identifiant et son mot de passe', oauth_client: 'son client_id et son secret',
+};
+
+/**
+ * Ce que le changement d'adresse d'un système fait partir, dès le clic (lot « parité du lot 1 », point 6) : 🔴 les deux
+ * adresses, l'ancienne et la nouvelle, entières, puis ce qui y partira et qui s'en sert.
+ */
+function recapitulatifConnecteur(g: Extract<EnvoiGarde, { type: 'configuration_connecteur' }>): string[] {
+  const nom = nomSur(g.systemeNom);
+  const lignes: string[] = [];
+  if (g.adresse.avant !== g.adresse.apres) {
+    const avant = adresseMontree(g.adresse.avant);
+    const apres = adresseMontree(g.adresse.apres);
+    lignes.push((avant.hote === apres.hote
+      ? `Le système ${nom} appellera désormais ${apres.href}, au lieu de ${avant.href}, sur le même serveur ${apres.hote}.`
+      : `Le système ${nom} appellera désormais le serveur ${apres.hote} (${apres.href}), au lieu du serveur ${avant.hote} (${avant.href}).`)
+      + ' Chaque appel enregistré y ajoute son chemin, et y envoie ce qu’il transmet (les données des contacts comprises).');
+    if (g.apres.authKind === 'bearer' || g.apres.authKind === 'header') {
+      lignes.push(g.cle ? 'Sa clé, déjà enregistrée, partira avec chaque appel vers cette nouvelle adresse.' : 'Sa clé, une fois collée, partira avec chaque appel vers cette nouvelle adresse.');
+    }
+    if (estOAuth(g.apres.authKind)) lignes.push('Son jeton partira avec chaque appel vers cette nouvelle adresse.');
+  }
+  if (g.jeton.avant !== g.jeton.apres && g.jeton.apres !== null) {
+    const apres = adresseMontree(g.jeton.apres);
+    const avant = g.jeton.avant === null ? null : adresseMontree(g.jeton.avant);
+    lignes.push(avant === null
+      ? `Son jeton se demandera désormais au serveur ${apres.hote} (${apres.href}).`
+      : avant.hote === apres.hote
+        ? `Son jeton se demandera désormais à ${apres.href}, au lieu de ${avant.href}, sur le même serveur ${apres.hote}.`
+        : `Son jeton se demandera désormais au serveur ${apres.hote} (${apres.href}), au lieu du serveur ${avant.hote} (${avant.href}).`);
+    lignes.push(`${SECRET_DU_MODE[g.apres.authKind].replace(/^./, (c) => c.toUpperCase())} y partiront à chaque demande de jeton${g.cle ? '' : ', une fois le secret collé'}.`);
+  }
+  if (g.change.length > 0) lignes.push(`Ce qui change aussi : ${g.change.join(', ')}.`);
+  if (g.outilsActifs > 0) {
+    lignes.push(`${pluriel(g.outilsActifs, 'outil')} actif${g.outilsActifs > 1 ? 's' : ''} d’agent l’appelle${g.outilsActifs > 1 ? 'nt' : ''}${g.consommateurs.length > 0 ? `, pour ${g.consommateurs.map(nomSur).join(', ')}` : ''} : dès le clic, ${g.outilsActifs > 1 ? 'ils appellent' : 'il appelle'} la nouvelle adresse.`);
+  }
+  if (g.scenarios.length > 0) {
+    lignes.push(`${g.scenarios.length > 1 ? 'Les scénarios' : 'Le scénario'} ${g.scenarios.map(nomSur).join(', ')} l’appelle${g.scenarios.length > 1 ? 'nt' : ''} par un bloc Appel API : dès le clic, ${g.scenarios.length > 1 ? 'ils appellent' : 'il appelle'} la nouvelle adresse.`);
+  }
+  if (g.pousseeOptout) lignes.push('La poussée des désabonnements l’appelle à chaque STOP : dès le clic, elle part vers la nouvelle adresse.');
+  if (g.outilsActifs === 0 && g.scenarios.length === 0 && !g.pousseeOptout) {
+    lignes.push('Rien ne l’appelle aujourd’hui : ni un outil d’agent actif, ni un scénario, ni la poussée des désabonnements.');
+  }
+  if (g.apres.status === 'active') {
+    lignes.push(g.statutAvant === 'active' ? 'Le système reste actif : rien ne s’interrompt.' : 'Le système s’active dès le clic : ce qui l’appelle part aussitôt vers la nouvelle adresse.');
+  }
+  lignes.push('Vérifiez que ce sont bien les adresses que vous ou votre prestataire avez données : le nom de chaque serveur y est '
+    + 'écrit comme le réseau le lit (une lettre d’un autre alphabet y apparaît en « xn-- »). Claude vous a montré ce changement '
+    + 'dans la conversation, avant de vous envoyer ici.');
+  return lignes;
+}
+
+/**
+ * 🔴 Une adresse telle que la page la montre, et son serveur (relecture de P3) : relue par l'analyseur d'URL, comme l'appel
+ * la lira. L'hôte y est en punycode (une lettre d'un autre alphabet, qui imite une adresse connue, devient `xn--`) et un
+ * caractère invisible ou de direction y est encodé. Une adresse vérifiée à l'écriture se lit toujours ; à défaut, encodée.
+ */
+function adresseMontree(url: string): { href: string; hote: string } {
+  try {
+    const u = new URL(url);
+    return { href: u.href, hote: u.host };
+  } catch {
+    return { href: encodeURI(url), hote: 'illisible' };
+  }
 }
 
 /** Ce que l'automation fera dès le clic (B10, livraison 7d) : ce qui la déclenche, ce qu'elle lance, ce qui la borne. */
@@ -2532,6 +2740,7 @@ export function libelleEnvoi(g: EnvoiGarde): string {
   if (g.type === 'suppression_scenario') return 'Supprimer le scénario';
   if (g.type === 'suppression_widget') return 'Supprimer la bulle';
   if (g.type === 'publication_mba') return 'Envoyer les outils chez Meta';
+  if (g.type === 'configuration_connecteur') return 'Changer l’adresse du système';
   const n = pluriel(g.etat.recipientCount, 'contact');
   // Une campagne de scénario (B10, livraison 9c) : le clic démarre le scénario pour chacun, comme le bouton d'un scénario
   // envoyé à une personne. Aux heures ouvrées, « pendant les heures d’ouverture », sans « de l’espace » : 70 caractères au
@@ -2817,6 +3026,7 @@ export function recapitulatifEnvoi(g: EnvoiGarde): string[] {
     ];
   }
   if (g.type === 'configuration_automation') return recapitulatifAutomation(g);
+  if (g.type === 'configuration_connecteur') return recapitulatifConnecteur(g);
   if (g.type === 'suppression_scenario') return recapitulatifSuppressionScenario(g);
   if (g.type === 'publication_mba') return recapitulatifPublicationMba(g);
   if (g.type === 'suppression_widget') {
@@ -3209,6 +3419,8 @@ export async function executerEnvoi(
   if (g.type === 'suppression_widget') return executerSuppressionWidget(deps, tenant, g);
   // L'agent de Meta (lot 7 du CSM virtuel, livraison 7.5), par la publication de l'onglet Outils, au nom de l'admin qui clique.
   if (g.type === 'publication_mba') return executerPublicationMba(deps, tenant, g, auteur, ctx);
+  // Les systèmes connectés (lot « parité du lot 1 », point 6), par l'écriture de la page Connecteurs API, au nom de l'admin qui clique.
+  if (g.type === 'configuration_connecteur') return executerConnecteur(deps, tenant, g, auteur, audit);
   if (g.type === 'campagne') {
     const destinataires = g.etat.recipientCount;
     const etat = await deps.campagnes.repo.etatPourConfirmation(tenant, g.campagne);

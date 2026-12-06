@@ -24,8 +24,9 @@ import { transportConnecteurHttp, type TransportConnecteurHttp } from './transpo
  * Basic), et Salesforce accepte les deux.
  *
  * Le cache est par copie de l'API (pas en base) : au pire, chaque copie demande son propre jeton. Il est rangé par
- * source et invalidé par l'EMPREINTE de la configuration (mode, adresse, client, identifiant, scope, secret) : un secret
- * changé à l'écran ne réutilise pas le jeton de l'ancien.
+ * source et invalidé par l'EMPREINTE de la configuration (mode, adresse de base, adresse du jeton, client, identifiant,
+ * scope, secret) : un secret changé à l'écran ne réutilise pas le jeton de l'ancien, et 🔴 un jeton obtenu pour un système
+ * ne part pas vers une autre adresse de base, changée depuis, avant son échéance (lot « parité du lot 1 », point 6).
  */
 
 export type RefusJeton = 'auth' | 'indispo' | 'interne' | 'illisible';
@@ -65,7 +66,7 @@ export interface DepsJetons {
 function empreinte(source: SourceAppel): string {
   const o = source.oauth;
   return createHash('sha256')
-    .update(JSON.stringify([source.authKind, o?.tokenUrl, o?.clientId, o?.username, o?.scope, source.authSecret]))
+    .update(JSON.stringify([source.authKind, source.baseUrl, o?.tokenUrl, o?.clientId, o?.username, o?.scope, source.authSecret]))
     .digest('hex');
 }
 

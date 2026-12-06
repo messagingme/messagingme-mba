@@ -142,14 +142,21 @@ export interface OptionsModificationSysteme {
   /**
    * Depuis Claude (B10, livraison 4a) : retirer la clé d'un système qui en porte une (passer en `none`) est refusé. Elle
    * serait détruite sans retour, et ses appels partiraient sans authentification ; la console le fait sous les yeux de la
-   * personne. (Une adresse n'arrive jamais de Claude ici : `update_connector_system` ne la prend pas.)
+   * personne. (Une adresse n'arrive de Claude ici qu'au clic d'un administrateur, par la page de son oui.)
    */
   readonly cleGardee?: boolean;
+  /**
+   * Depuis Claude, hors du oui (lot « parité du lot 1 », point 6, relecture de P3) : un changement qui toucherait une adresse
+   * (la sienne ou celle de son jeton), jugé sur l'état relu ICI, est refusé. L'outil le juge aussi avant, sur sa propre
+   * lecture ; sans cette garde, une console qui change l'adresse du jeton entre les deux lectures la verrait remise à
+   * l'ancienne, sans clic. Le oui, lui, ne la passe pas : c'est lui qui change l'adresse.
+   */
+  readonly adresseGardee?: boolean;
 }
 
 /** Modifier un système (la route `PATCH` et `update_connector_system`) : la configuration EFFECTIVE après écriture. */
 export async function modifierSystemeHttp(
-  deps: AgentSourcesRouteDeps, tenant: string, id: string, corps: unknown, auteur: Auteur, options: OptionsModificationSysteme = {},
+  deps: Pick<AgentSourcesRouteDeps, 'audit' | 'sources'>, tenant: string, id: string, corps: unknown, auteur: Auteur, options: OptionsModificationSysteme = {},
 ): Promise<Issue<SourceVue>> {
   if (!estUuid(id)) return refus(404, INTROUVABLE);
   const parse = patchSchema.safeParse(corps ?? {});
@@ -168,13 +175,18 @@ export async function modifierSystemeHttp(
   }
   const preparation = preparerPatchSource(actuelle, p);
   if (!preparation.ok) return refus(400, preparation.erreur);
+  if (options.adresseGardee === true && (preparation.adresseChangee || preparation.adresseDuJetonChangee)) {
+    return refus(409, 'ce changement touche une adresse du système : il passe par le clic d’un administrateur (update_connector_system le prépare)');
+  }
   try {
     const source = await deps.sources.patch(tenant, id, p);
     if (!source) return refus(404, INTROUVABLE);
-    // `adresseChangee` est le fait qui compte : c'est le seul geste qui redirige tout ce qui part.
+    // `adresseChangee` est le fait qui compte : c'est le geste qui redirige tout ce qui part. L'adresse du jeton, l'autre
+    // sortie d'un connecteur OAuth (son secret y part), se dit aussi quand elle change (lot « parité du lot 1 », point 6).
     await makeJournal(deps.audit)(tenant, auteur, 'connecteur.modifie', { kind: 'connecteur', id }, {
       authKind: preparation.authKind, adresseChangee: preparation.adresseChangee,
       ...(preparation.hote !== undefined ? { hote: preparation.hote } : {}),
+      ...(preparation.adresseDuJetonChangee ? { adresseDuJetonChangee: true, hoteDuJeton: preparation.hoteDuJeton ?? null } : {}),
     });
     return { ok: true, valeur: source };
   } catch (err) {

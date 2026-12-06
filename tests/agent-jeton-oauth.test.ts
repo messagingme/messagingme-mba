@@ -64,6 +64,20 @@ describe('le jeton OAuth d’un connecteur', () => {
     expect(await f.entetes(source({ authSecret: 'nouveau' }))).toMatchObject({ ok: true, entetes: { authorization: 'Bearer j2' } });
   });
 
+  it('🔴 une adresse de base changée ne reçoit pas le jeton de l’ancienne : il se redemande (lot « parité du lot 1 », point 6)', async () => {
+    const t = transport([jeton('j1', 3600), jeton('j2', 3600)]);
+    const f = creerFournisseurJetons({ transport: t });
+    await f.entetes(source());
+    expect(await f.entetes(source({ baseUrl: 'https://ailleurs.exemple.net' }))).toMatchObject({ ok: true, entetes: { authorization: 'Bearer j2' } });
+    expect(t.appels).toHaveLength(2);
+    // Et l'adresse du jeton changée aussi : l'ancien jeton venait d'un autre serveur d'autorisation.
+    const t2 = transport([jeton('k1', 3600), jeton('k2', 3600)]);
+    const f2 = creerFournisseurJetons({ transport: t2 });
+    await f2.entetes(source());
+    const autreJeton = { tokenUrl: 'https://auth.ailleurs.net/token', clientId: 'api', username: 'demo', scope: 'openid' };
+    expect(await f2.entetes(source({ oauth: autreJeton }))).toMatchObject({ ok: true, entetes: { authorization: 'Bearer k2' } });
+  });
+
   it('oublier (après un 401 de l’API) fait redemander un jeton', async () => {
     const t = transport([jeton('j1', 300), jeton('j2', 300)]);
     const f = creerFournisseurJetons({ transport: t });

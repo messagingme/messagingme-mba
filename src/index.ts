@@ -2677,6 +2677,14 @@ async function main(): Promise<void> {
         publication: publicationMba,
         outils: async (tenant) => (await listerOutilsMba(depsMbaOutils, tenant)).outils,
       },
+      // Les systèmes connectés (lot « parité du lot 1 », point 6) : le MÊME magasin que la page Connecteurs API, passé entier
+      // (ses méthodes lisent `this`), et les agents qui s'en servent, que la page du oui nomme.
+      connecteurs: {
+        sources: agentSources,
+        consommateurs: (tenant, id) => agentSources.consommateursActifs(tenant, id),
+        requetes: agentRequetes,
+        appelOptout: async (tenant) => (await settingsStore.get(tenant)).optoutRequestId,
+      },
     },
     audit: auditSink,
     maintenant: () => Date.now(),

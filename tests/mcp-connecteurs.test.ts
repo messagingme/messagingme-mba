@@ -5,8 +5,9 @@ import { LabelSourceDejaPris, SourcePorteDesAppels, type AuthSource, type Source
 /**
  * LES SYSTÈMES CONNECTÉS DES AGENTS DEPUIS CLAUDE (lot 1 du CSM virtuel, B10, livraison 4a) : les outils passent par les
  * fonctions de leurs routes (`src/http/agent-sources.ts`), sur un faux dépôt dont les méthodes lisent `this` et notent
- * l'espace visé. 🔴 La clé ne passe jamais par Claude : aucun outil ne la prend, et l'adresse d'un système qui en porte
- * une ne change pas depuis Claude.
+ * l'espace visé. 🔴 La clé ne passe jamais par Claude : aucun outil ne la prend, et l'adresse d'un système, ou celle de son
+ * jeton, ne change depuis Claude qu'au clic d'un administrateur (lot « parité du lot 1 », point 6 :
+ * `tests/mise-en-ligne-connecteurs.test.ts`).
  */
 const T = 't1';
 const SYS = '00000000-0000-4000-8000-0000000000c1';
@@ -185,20 +186,14 @@ describe('les systèmes connectés des agents depuis Claude (CSM, B10, livraison
     expect(sources.patches).toHaveLength(1);
   });
 
-  it('🔴 update_connector_system ne change jamais une adresse : ni base_url ni oauth dans son schéma, et rien n’en part', async () => {
-    const { deps, sources } = monter();
-    expect(Object.keys(outil('update_connector_system').entree.properties)).not.toEqual(expect.arrayContaining(['base_url']));
-    expect(Object.keys(outil('update_connector_system').entree.properties)).not.toEqual(expect.arrayContaining(['oauth']));
-    // Un système SANS clé, en brouillon : même là, l'adresse ne part pas de Claude (la console seule la change).
-    sources.lignes[0] = vue({ aAuthentification: false, status: 'draft' });
-    for (const args of [
-      { system_id: SYS, base_url: 'https://ailleurs.example.com' },
-      { system_id: SYS, oauth: { token_url: 'https://ailleurs.example.com/token', client_id: 'a', username: 'b' } },
-    ]) {
-      await expect(outil('update_connector_system').executer(deps, T, args, MOI), JSON.stringify(args)).rejects.toMatchObject({ code: 'invalid_args' });
-    }
-    await outil('update_connector_system').executer(deps, T, { system_id: SYS, label: 'ERP v2', base_url: 'https://ailleurs.example.com' }, MOI);
-    expect(sources.patches).toEqual([{ label: 'ERP v2' }]);
+  it('🔴 update_connector_system annonce base_url et une connexion OAuth sans champ requis (fusionnée) ; une adresse ne s’écrit jamais directement', () => {
+    const u = outil('update_connector_system');
+    expect(Object.keys(u.entree.properties)).toEqual(['system_id', 'label', 'base_url', 'auth', 'auth_header_name', 'oauth', 'status']);
+    expect(u.entree.properties.oauth).toMatchObject({ type: 'object', additionalProperties: false });
+    expect((u.entree.properties.oauth as { required?: unknown }).required).toBeUndefined();
+    // Chaque appel qui change une adresse prépare un nouveau oui : pas idempotente. Le oui lui-même, sa page et son clic :
+    // tests/mise-en-ligne-connecteurs.test.ts.
+    expect((u.annotations as { idempotentHint?: boolean }).idempotentHint).toBe(false);
   });
 
   it('🔴 update_connector_system ne retire pas la clé d’un système (auth none) ; sans clé, le mode change', async () => {

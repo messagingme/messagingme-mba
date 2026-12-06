@@ -765,6 +765,16 @@ export const envoisAuOuiInertes: DepsEnvoisAuOui = {
     publication: { apercevoir: neDevraitPasEtreAppelee('envois.agentMeta.apercevoir'), publier: neDevraitPasEtreAppelee('envois.agentMeta.publier') },
     outils: neDevraitPasEtreAppelee('envois.agentMeta.outils'),
   },
+  connecteurs: {
+    sources: {
+      lister: neDevraitPasEtreAppelee('envois.connecteurs.lister'), parId: neDevraitPasEtreAppelee('envois.connecteurs.parId'),
+      creer: neDevraitPasEtreAppelee('envois.connecteurs.creer'), patch: neDevraitPasEtreAppelee('envois.connecteurs.patch'),
+      supprimer: neDevraitPasEtreAppelee('envois.connecteurs.supprimer'),
+    },
+    consommateurs: neDevraitPasEtreAppelee('envois.connecteurs.consommateurs'),
+    requetes: { lister: neDevraitPasEtreAppelee('envois.connecteurs.requetes') },
+    appelOptout: neDevraitPasEtreAppelee('envois.connecteurs.appelOptout'),
+  },
 };
 
 /**

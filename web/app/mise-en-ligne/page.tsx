@@ -178,6 +178,8 @@ function MiseEnLigneInner({ session }: { session: Session }) {
       case 'formulaire_deja_retire': return t('déjà retiré : rien n’a été refait', 'already withdrawn: nothing was done again');
       case 'automation_modifiee': return t('automation réglée', 'automation set');
       case 'automation_deja_modifiee': return t('déjà réglée : rien n’a été refait', 'already set: nothing was done again');
+      case 'connecteur_modifie': return t('adresse du système changée', 'system address changed');
+      case 'connecteur_deja_modifie': return t('déjà changée : rien n’a été refait', 'already changed: nothing was done again');
       case 'scenario_supprime': return t('scénario supprimé', 'scenario deleted');
       case 'scenario_deja_supprime': return t('déjà supprimé : rien n’a été refait', 'already deleted: nothing was done again');
       case 'bulle_supprimee': return t('bulle supprimée', 'widget deleted');

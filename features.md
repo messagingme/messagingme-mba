@@ -3644,9 +3644,10 @@ aussi tout faire depuis la console, sans Claude Code (2026-10-22, voir la carte 
   abonnés au marketing (e-mail ou SMS) qui ont un téléphone. Claude compte d'abord (abonnés, déjà présents, nouveaux,
   places libres de l'offre) avant que le marchand choisisse combien en importer, les plus récents d'abord ; au-delà des places
   libres, rien n'est importé. Les fiches sont étiquetées « Shopify ». Importées depuis Claude Code, elles arrivent
-  consentantes : l'accord est déclaré par le client, sous sa responsabilité, et la fiche dit qui l'a déclaré (décision de
-  Julien du 2026-10-25) ; depuis la carte de la console, elles arrivent sans consentement WhatsApp. Un STOP reste un
-  STOP, une fiche déjà présente n'est pas touchée.
+  consentantes par défaut : l'accord est déclaré par le client, sous sa responsabilité, et la fiche dit qui l'a déclaré
+  (décision de Julien du 2026-10-25) ; le marchand peut aussi les importer sans consentement, comme la carte de la
+  console, où elles arrivent toujours sans consentement WhatsApp (`whatsapp_consent: none`, 2026-12-06). Les deux
+  s'inscrivent au journal d'activité. Un STOP reste un STOP, même effacé depuis, une fiche déjà présente n'est pas touchée.
 - **Le chiffre d'affaires attribué aux envois WhatsApp** (2026-10-28 et 2026-10-30) : ce que les envois WhatsApp ont
   rapporté sur la boutique branchée, lu de trois façons : dans la console, **Performance Lab > Quantitatif > Shopify**
   (formule Pro et au-delà, entrée présente seulement pour un espace qui a une boutique) ; par Claude Code, l'outil
@@ -7395,8 +7396,11 @@ chemin pour elle. Chacun devient un outil, qui appelle la fonction du bouton de 
   la clé sur la page Connecteurs API (le système déplié, « Nouveau jeton », puis « Remplacer »), puis clique « Activer » ;
   un système actif sans clé est refusé, jusque dans la base. La page montre, sous le champ du secret, l'adresse vers
   laquelle il partira (l'adresse du jeton pour un mot de passe). Depuis Claude, l'adresse d'un système et celle de son
-  jeton se posent à la déclaration et ne changent plus, comme celle d'un webhook : elles se changent dans la console, où
-  se retire aussi une clé.
+  jeton changent au clic d'un administrateur (lot « parité du lot 1 », 2026-12-06) : la page du oui montre l'ancienne et
+  la nouvelle, ce qui y partira (la clé, le jeton ou le secret, et les données que ses outils envoient) et les agents qui
+  s'en servent, et le clic refuse un système changé depuis la page. Le client_id, l'identifiant, le scope et le mot
+  devant le jeton changent sur-le-champ, seuls les champs donnés (le reste de la connexion est gardé). Une clé se retire
+  dans la console.
 - **Les appels des systèmes connectés, et leur branchement sur un agent** (2026-11-27, les offres qui ont la console) :
   les lister (`list_connector_calls`, avec les champs et origines qu'une variable peut prendre), en enregistrer un
   (`create_connector_call`, vérifié à l'enregistrement comme dans la console : variable non déclarée, en-tête réservé,

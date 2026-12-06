@@ -214,6 +214,23 @@ export class PgSourceStore implements SourceStore {
     );
   }
 
+  /**
+   * Le nom de chaque consommateur d'un outil ACTIF de ce système, par le prédicat de `outils_actifs` (lot « parité du lot
+   * 1 », point 6) : le libellé d'un agent IA, `mba` pour l'agent de Meta. La page du oui qui change son adresse les nomme.
+   */
+  async consommateursActifs(tenantId: string, id: string): Promise<string[]> {
+    const res = await this.pool.query<{ nom: string | null }>(
+      `select distinct coalesce(a.label, case when c.consommateur like 'mba:%' then 'mba' end) as nom
+         from agent_tools t
+         join agent_tool_consommateurs c on c.tool_id = t.id and c.tenant_id = t.tenant_id
+         left join agents a on a.tenant_id = c.tenant_id and 'agent:' || a.id = c.consommateur
+        where t.tenant_id = $1 and t.source_id = $2 and c.actif
+        order by 1`,
+      [tenantId, id],
+    );
+    return res.rows.map((r) => r.nom).filter((n): n is string => n !== null);
+  }
+
   async marquerEpreuve(tenantId: string, id: string, ok: boolean, erreur?: string): Promise<void> {
     // Une réussite efface la dernière erreur : sinon l'écran afficherait indéfiniment un incident réglé.
     await this.pool.query(

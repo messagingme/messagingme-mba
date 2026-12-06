@@ -107,7 +107,6 @@ const SERVEUR_A_CLE = '🔴 la clé ne passe jamais par Claude, et aucune route 
   + 'se déclare dans la console, sa clé avec lui ; create_mcp_server pose authKind none';
 /** Un pas d'une quantité de l'offre (B10, livraison 6a) : l'outil le calcule depuis ce que la console affiche. */
 const PAS_LU = 'l’outil lit la quantité que la console affiche et prépare un pas (change : add ou remove) ; le oui la relit au clic';
-const ADRESSE_ABSENTE = '🔴 l’adresse d’un système et celle de son jeton se posent à la déclaration, puis se changent dans la console seule, comme celle d’un webhook';
 /**
  * Les droits d'une clé d'API que seule la console donne (B10, livraison 8c-1) : un droit ajouté à `API_SCOPES` sort ici
  * comme un écart neuf, et attend sa décision.
@@ -177,7 +176,8 @@ export const CHAMPS: Readonly<Record<string, Corps>> = {
   'POST /agent-sources': { schema: creationSysteme, noms: NOMS_SYSTEME, absents: { authSecret: CLE_ABSENTE } },
   'PATCH /agent-sources/:id': {
     schema: patchSysteme, noms: NOMS_SYSTEME,
-    absents: { authSecret: CLE_ABSENTE, baseUrl: ADRESSE_ABSENTE, oauth: ADRESSE_ABSENTE },
+    // L'adresse et celle du jeton (lot « parité du lot 1 », point 6) : portées par l'outil, au oui d'un administrateur.
+    absents: { authSecret: CLE_ABSENTE },
   },
   'DELETE /agent-sources/:id': SANS_CORPS,
   'POST /agent-sources/:id/epreuve': { schema: epreuveSysteme, noms: { chemin: 'path' } },

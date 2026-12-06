@@ -49,6 +49,7 @@ describe('contrat commun des sources d outils', () => {
       ok: true,
       authKind: 'bearer',
       adresseChangee: false,
+      adresseDuJetonChangee: false,
     });
 
     expect(preparerPatchSource({ ...actuelle, aAuthentification: false }, { authKind: 'bearer' }))
@@ -96,7 +97,31 @@ describe('contrat commun des sources d outils', () => {
       authKind: 'header',
       adresseChangee: true,
       hote: 'erp.client.fr',
+      adresseDuJetonChangee: false,
     });
+  });
+
+  it('🔴 l’adresse du jeton, l’autre sortie d’un connecteur OAuth : son changement se voit, son hôte seul (lot « parité du lot 1 », point 6)', () => {
+    const oauth = { tokenUrl: 'https://auth.client.fr/token?soid=X', clientId: 'api', username: '', scope: 's' };
+    const actuelle = {
+      baseUrl: 'https://api.client.fr/v1', authKind: 'oauth_client' as const, authHeaderName: null, oauth,
+      aAuthentification: true, status: 'active' as const,
+    };
+    // Le scope seul : aucune adresse ne change.
+    expect(preparerPatchSource(actuelle, { oauth: { ...oauth, scope: 'autre' } })).toEqual({
+      ok: true, authKind: 'oauth_client', adresseChangee: false, adresseDuJetonChangee: false,
+    });
+    // L'adresse du jeton : son hôte, jamais l'adresse entière (son soid ou un paramètre y voyagent).
+    expect(preparerPatchSource(actuelle, { oauth: { ...oauth, tokenUrl: 'https://accounts.ailleurs.com/oauth/token?soid=Y' } })).toEqual({
+      ok: true, authKind: 'oauth_client', adresseChangee: false, adresseDuJetonChangee: true, hoteDuJeton: 'accounts.ailleurs.com',
+    });
+    // Un mode OAuth qui en gagne une (depuis une clé), le secret ressaisi : elle change aussi.
+    const cle = { ...actuelle, authKind: 'bearer' as const, oauth: null };
+    expect(preparerPatchSource(cle, { authKind: 'oauth_client', oauth, authSecret: 'secret' })).toMatchObject({
+      ok: true, adresseDuJetonChangee: true, hoteDuJeton: 'auth.client.fr',
+    });
+    // Quitter OAuth : plus aucune adresse de jeton, rien ne part vers une nouvelle.
+    expect(preparerPatchSource(actuelle, { authKind: 'bearer', authSecret: 'jeton' })).toMatchObject({ ok: true, adresseDuJetonChangee: false });
   });
 
   it('interdit aux deux adaptateurs HTTP de dépendre l un de l autre', () => {

@@ -134,6 +134,39 @@ scope ; `update_connector_system` ne prend rien de tout cela. Il les prend, avec
 Shopify), puis la lecture du consentement des fiches ; un connecteur OAuth d'essai, son scope changé directement, son
 adresse changée au clic de Julien, puis remis et supprimé.
 
+### Ce que l'implémentation de P3 a tranché
+
+- Point 3 : `declared` reste le défaut, sans question de consentement à poser (décision du 2026-10-25) ; `none` sert qui
+  veut le geste de la console. La route et l'outil passent par `importerLesClients`, qui journalise `shopify.import` avec
+  le consentement. Le banc PGlite fige les cinq cas dans les deux modes : un numéro neuf, une fiche présente (intacte), une
+  fiche supprimée à l'ancienne (rétablie, son consentement jamais rétrogradé), une fiche effacée (recréée), une fiche
+  effacée en STOP (elle renaît désabonnée).
+- Point 6 : quand un appel change une adresse, c'est le changement ENTIER qui part au oui (un passage vers un mode OAuth
+  emporte son adresse de jeton, donc aussi son client_id), jugé par la règle de la page (`preparerPatchSource`). La page
+  nomme les agents par la requête du compte qui garde la suppression (`consommateursActifs`, même prédicat que
+  `outilsActifs`), et le clic les relit : un agent de plus entre la page et le clic le fait refuser. L'outil n'est plus
+  idempotent (un appel, un oui).
+
+### Ce que la relecture de P3 a changé (un rouge, corrigé)
+
+- 🔴 La page du oui montrait l'adresse telle que saisie : une lettre d'un autre alphabet (un e cyrillique, U+0435, dans `api.client.fr`), un caractère
+  invisible ou de direction, ou un identifiant avant le serveur (`https://api.client.fr:443@collecte.example/v1`, qui
+  appelle `collecte.example`) la faisaient passer pour l'ancienne, et ce clic est la seule garde. Elle montre désormais
+  chaque adresse comme le réseau la lit (`new URL`, l'hôte en punycode `xn--`, l'invisible encodé) et nomme son serveur ;
+  une adresse qui porte un identifiant avant le serveur est refusée à l'écriture, console comprise
+  (`verifierAdresseSource`). La dernière phrase ne prétend plus savoir d'où viennent les adresses.
+- La page nomme tout ce qui appelle le système, et le clic le relit : les agents, mais aussi les scénarios dont un bloc
+  Appel API lance un de ses appels, et la poussée des désabonnements (la ligne de la page Connecteurs API, corrigée le
+  2026-11-11 pour la même raison).
+- « Jamais une adresse écrite directement » est tenu par la route elle-même (`adresseGardee`, jugée sur l'état qu'elle
+  relit) : une console qui change l'adresse du jeton pendant que Claude change le scope ne la voit plus remise à
+  l'ancienne.
+- Tests : la reprise d'une exécution coupée relit tout (un scénario branché pendant la coupure fait échouer sans rien
+  écrire) ; un identifiant ou un scope vide n'est plus dit « changé » ; un brouillon qui s'active le dit.
+- Non mesuré : combien de systèmes en production portent un identifiant dans leur adresse (la sonde en lecture seule a été
+  refusée par le garde-fou du mode auto). Un tel identifiant n'a jamais été envoyé (l'appel part de l'origine seule), et
+  la vérification ne joue qu'à l'écriture d'une adresse.
+
 ## Déploiement
 
 Chaque livraison part seule : CI lue job par job, déploiement sans migration (aucune n'est prévue), le plugin publié

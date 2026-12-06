@@ -17,6 +17,8 @@ import type { LectureModele } from '../src/api/modele-envoi';
 import type { AccesBoutique, MessageBranche, VueBoutique } from '../src/shopify/store.pg';
 import { OUTILS, type DepsMcp } from '../src/mcp/outils';
 import { RefusOutil } from '../src/mcp/saisie';
+import { importerLesClients } from '../src/http/shopify';
+import type { AuditSink } from '../src/audit/journal';
 import type { Filiere } from '../src/application/comptes';
 import { MESSAGE_OPERATIONS_LOURDES } from '../src/auth/plafond-partage';
 import { addDays, todayParis, type DateRange } from '../src/stats/range';
@@ -693,13 +695,75 @@ describe('l’import des clients abonnés (lot 3)', () => {
     }]);
   });
 
+  /** Les dépendances MCP de l'import, et le journal d'audit qu'il écrit (le même que la route de la console). */
+  function mcpImport(deps: DepsGestionShopify) {
+    const audits: Array<{ userId: string | null; action: string; detail: Record<string, unknown> | undefined }> = [];
+    let consommees = 0;
+    const depsMcp = {
+      couteux: { consommer: async () => { consommees += 1; return { accepte: true, attenteMs: 0 }; } },
+      shopify: deps,
+      journal: async (_t: string, acteur: { userId: string | null }, action: string, _cible: unknown, detail?: Record<string, unknown>) => {
+        audits.push({ userId: acteur.userId, action, detail });
+      },
+    } as unknown as DepsMcp;
+    return { depsMcp, audits, consommees: () => consommees };
+  }
+
   it('🔴 l’outil de Claude importe au nom de la personne connectée, et dit les fiches consentantes', async () => {
     const outil = OUTILS.find((o) => o.nom === 'import_shopify_customers')!;
     const { deps, journal } = monterImport();
-    const depsMcp = { couteux: { consommer: async () => ({ accepte: true, attenteMs: 0 }) }, shopify: deps } as unknown as DepsMcp;
-    const r = await outil.executer(depsMcp, T, { max_contacts: 2 }, { userId: 'u1', autorisationId: 'aut-1' }) as { consent: string };
+    const m = mcpImport(deps);
+    const r = await outil.executer(m.depsMcp, T, { max_contacts: 2 }, { userId: 'u1', autorisationId: 'aut-1' }) as { consent: string };
     expect(journal.imports[0]).toMatchObject({ optIn: true, optInSource: 'import Shopify, déclaré dans Claude par u1' });
     expect(r.consent).toMatch(/^opted_in/);
+    // Le journal d'audit, comme la console (lot « parité du lot 1 », point 3) : le consentement déclaré y est dit.
+    expect(m.audits).toEqual([{ userId: 'u1', action: 'shopify.import', detail: { importes: 2, retablis: 0, consentement: 'declare' } }]);
+    // declared, donné, vaut l'absence.
+    const explicite = monterImport();
+    await outil.executer(mcpImport(explicite.deps).depsMcp, T, { max_contacts: 2, whatsapp_consent: 'declared' }, { userId: 'u1', autorisationId: 'aut-1' });
+    expect(explicite.journal.imports).toEqual(journal.imports);
+  });
+
+  it('🔴 whatsapp_consent none : le geste de la console, sans consentement, journalisé comme elle (lot « parité du lot 1 », point 3)', async () => {
+    const outil = OUTILS.find((o) => o.nom === 'import_shopify_customers')!;
+    const { deps, journal } = monterImport();
+    const m = mcpImport(deps);
+    const r = await outil.executer(m.depsMcp, T, { max_contacts: 2, whatsapp_consent: 'none' }, { userId: 'u1', autorisationId: 'aut-1' }) as {
+      consent: string; imported: number;
+    };
+    // L'écriture même de la route de la console (`importerClients(…, null)`) : aucun consentement, aucune source.
+    expect(journal.imports).toEqual([{
+      rows: [{ phone: '+33600000001', name: 'Le plus récent' }, { phone: '+33600000003', name: '' }],
+      mapping: { columns: { phone: { target: 'phone' }, name: { target: 'name' } } },
+      tenantId: T, optIn: false, tags: ['Shopify'], autorite: 'import',
+    }]);
+    expect(r).toMatchObject({ imported: 2, consent: expect.stringMatching(/^none: /) });
+    expect(m.audits).toEqual([{ userId: 'u1', action: 'shopify.import', detail: { importes: 2, retablis: 0, consentement: 'aucun' } }]);
+    // La route de la console écrit la même trace, sans consentement.
+    const parLaConsole = monterImport();
+    const audits: Array<[string, Record<string, unknown> | undefined]> = [];
+    const sink: AuditSink = async (_t, _a, action, _c, detail) => { audits.push([action, detail]); };
+    expect(await importerLesClients({ gestion: parLaConsole.deps, audit: sink }, T, 2, null, {})).toMatchObject({ ok: true });
+    expect(audits).toEqual([['shopify.import', { importes: 2, retablis: 0, consentement: 'aucun' }]]);
+  });
+
+  it('whatsapp_consent hors de ses deux valeurs : refusé avant de compter l’opération, rien n’est lu ni importé ; un refus n’écrit rien au journal', async () => {
+    const outil = OUTILS.find((o) => o.nom === 'import_shopify_customers')!;
+    // null vaut l'absence (le défaut, declared), comme pour les autres outils.
+    for (const v of ['opted_in', 'NONE', true, 0]) {
+      const { deps, journal } = monterImport();
+      const m = mcpImport(deps);
+      await expect(outil.executer(m.depsMcp, T, { max_contacts: 2, whatsapp_consent: v }, { userId: 'u1', autorisationId: 'aut-1' }), String(v))
+        .rejects.toThrow(RefusOutil);
+      expect([journal.lectures, journal.imports, m.audits, m.consommees()], String(v)).toEqual([[], [], [], 0]);
+    }
+    // Un import refusé (au-delà des places) n'écrit rien au journal non plus.
+    const plein = monterImport({ comptees: 99 });
+    const m = mcpImport(plein.deps);
+    await expect(outil.executer(m.depsMcp, T, { max_contacts: 2, whatsapp_consent: 'none' }, { userId: 'u1', autorisationId: 'aut-1' })).rejects.toThrow();
+    expect(m.audits).toEqual([]);
+    // Le schéma annonce les deux valeurs.
+    expect(outil.entree.properties.whatsapp_consent).toMatchObject({ type: 'string', enum: ['declared', 'none'] });
   });
 
   it('🔴 au-delà des places libres : refusé, rien n’est écrit ; le marchand gère sa limite', async () => {

@@ -2,14 +2,14 @@ import { ficheOutilMcp } from '../../web/lib/partage/catalogue-mcp';
 import type { DepsMcp, OutilMcp } from './outils';
 import { RefusOutil, entierBorne, familleDuRefus, refusDuCoeur, refusDuPlafond, texteObligatoire } from './saisie';
 import { signataire } from './outils-agent';
-import { attesterOuRetirer, mettreEnPause } from '../http/shopify';
+import { attesterOuRetirer, importerLesClients, mettreEnPause } from '../http/shopify';
 import { estUuid } from '../http/scope';
 import { journaliser } from '../lib/journal';
 import {
   AUTOMATIONS_DISPONIBLES, DELAI_PANIER_DEFAUT, DELAI_PANIER_MAX, DELAI_PANIER_MIN, DONNEES_PAR_EVENEMENT, EVENEMENTS_DISPONIBLES, LIGNE_PANIER_AGENT,
 } from '../shopify/donnees';
 import {
-  apercuImportClients, brancherMessage, connecterShopify, couperShopify, etatShopify, importerClients, IMPORT_MAX, type Issue,
+  apercuImportClients, brancherMessage, connecterShopify, couperShopify, etatShopify, IMPORT_MAX, type Issue,
 } from '../shopify/gestion';
 import type { EtatLigne } from '../shopify/lignes-gestion';
 import type { MessageBranche } from '../shopify/store.pg';
@@ -248,6 +248,9 @@ async function automations(deps: DepsMcp, tenantId: string, lignes: readonly Eta
   const scenarios = lignes.some((l) => l.blocs > 1) ? (await deps.offres.offreDe(tenantId)).droits.fonctions.has('scenarios') : true;
   return lignes.map((l) => versAutomation(l, scenarios));
 }
+
+/** Le consentement d'un import de clients depuis Claude : déclaré par la personne, ou aucun, le geste de la console. */
+export const CONSENTEMENTS_IMPORT = ['declared', 'none'] as const;
 
 export const OUTILS_SHOPIFY: OutilMcp[] = [
   {
@@ -572,32 +575,52 @@ export const OUTILS_SHOPIFY: OutilMcp[] = [
     description:
       'Imports the newest max_contacts customers of the connected Shopify store who subscribed to marketing (email or SMS), '
       + 'have a valid phone and are not in the workspace yet, as the number the user chose after preview_shopify_customers. '
-      + 'The records are tagged Shopify and opted in: importing through Claude declares, on the user\'s behalf and under '
-      + 'their responsibility, that these customers agreed to receive their WhatsApp messages (recorded with who declared '
-      + 'it); consent is not a parameter, the import records it on the user\'s behalf. A record that said STOP stays opted out. A max_contacts above the plan\'s '
-      + 'free places is refused, nothing is '
-      + `written halfway. At most ${IMPORT_MAX} per call; calling again imports the next ones without duplicates. `
-      + 'Records already in the workspace are left untouched. Counts toward the workspace\'s heavy operations.',
+      + 'The records are tagged Shopify. By default (whatsapp_consent declared) they are opted in: importing through Claude '
+      + 'declares, on the user\'s behalf and under their responsibility, that these customers agreed to receive their '
+      + 'WhatsApp messages (recorded with who declared it), so there is no consent question to ask. whatsapp_consent none '
+      + 'imports them without WhatsApp consent instead, as the console card does, for a user who wants that (an e-mail or '
+      + 'SMS agreement is not a WhatsApp one): they then get no marketing template until they agree. Either way a number '
+      + 'that said STOP stays opted out, even when its record was deleted since. A max_contacts '
+      + `above the plan's free places is refused, nothing is written halfway. At most ${IMPORT_MAX} per call; calling again imports the `
+      + 'next ones without duplicates. Records already in the workspace are left untouched. Written to the audit log. Counts '
+      + 'toward the workspace\'s heavy operations.',
     annotations: { title: 'Import the Shopify customers', readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
     entree: {
       type: 'object',
       properties: {
         max_contacts: { type: 'integer', minimum: 1, maximum: IMPORT_MAX, description: 'How many new subscribed customers to import, newest first: the number the user chose.' },
+        whatsapp_consent: {
+          type: 'string', enum: [...CONSENTEMENTS_IMPORT],
+          description: 'declared (default): the user declares that these customers agreed to receive their WhatsApp messages, '
+            + 'and they are opted in; none: imported without WhatsApp consent, as the console card does, for a user who wants that.',
+        },
       },
       required: ['max_contacts'],
       additionalProperties: false,
     },
     ecran: () => LISTES.integrations,
     async executer(deps: DepsMcp, tenantId, args, personne) {
+      // Depuis Claude, l'accord des clients importés est déclaré par le client, signé de la personne connectée (décision
+      // de Julien du 2026-10-25), sauf s'il choisit le geste de la console, sans consentement (lot « parité du lot 1 »,
+      // point 3). Vérifié ici, avant de compter l'opération : le serveur ne compare pas une valeur à l'énumération du schéma.
+      const choix = args.whatsapp_consent ?? 'declared';
+      if (typeof choix !== 'string' || !(CONSENTEMENTS_IMPORT as readonly string[]).includes(choix)) {
+        throw new RefusOutil('whatsapp_consent : declared (les clients déclarés consentants par la personne) ou none (sans consentement, comme la console)', 'invalid_args');
+      }
       const c = await deps.couteux.consommer(tenantId);
       if (!c.accepte) throw refusDuPlafond(c.attenteMs);
-      // Depuis Claude, l'accord des clients importés est déclaré par le client, signé de la personne connectée (décision
-      // de Julien du 2026-10-25) ; la console importe toujours sans consentement.
-      const b = valeur(await importerClients(deps.shopify, tenantId, args.max_contacts, signataire(personne)));
-      journaliser('info', 'mcp_shopify_clients_importes', { tenantId, userId: personne?.userId ?? null, importes: b.importes, retablis: b.retablis });
+      const userId = signataire(personne);
+      const declarePar = choix === 'declared' ? userId : null;
+      const b = valeur(await importerLesClients(
+        { gestion: deps.shopify, audit: deps.journal }, tenantId, args.max_contacts, declarePar, { auth: { userId } },
+      ));
+      journaliser('info', 'mcp_shopify_clients_importes', { tenantId, userId, importes: b.importes, retablis: b.retablis, consentement: choix });
       return {
         imported: b.importes, restored: b.retablis, left_out: b.restent, free_places_left: b.placesLibres, tag: b.etiquette,
-        complete: b.complet, consent: 'opted_in: declared by the user through Claude (a record that said STOP stays opted out)',
+        complete: b.complet,
+        consent: declarePar !== null
+          ? 'opted_in: declared by the user through Claude (a record that said STOP stays opted out)'
+          : 'none: imported without WhatsApp consent, as the console does (a record that said STOP stays opted out)',
       };
     },
   },

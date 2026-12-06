@@ -768,8 +768,21 @@ ressaisir (`secret_a_ressaisir`). `jetonsOAuth.entetes(source)` est le point de 
 d'authentification pour le résolveur, l'épreuve et l'essai (tout mode ; les autres délèguent à `enTetesAuthSource`).
 Le jeton se demande par le transport des connecteurs (adresse publique vérifiée, pas de redirection, lecture bornée),
 se garde EN MÉMOIRE par copie jusqu'à `expires_in` moins 30 s, sous une EMPREINTE de la configuration (un mot de passe
-changé ne réutilise pas l'ancien jeton), une seule demande en vol par source ; un 401 ou 403 de l'API l'oublie. Un
+changé ne réutilise pas l'ancien jeton ; 🔴 l'adresse de base y entre : un jeton obtenu ne part pas vers une adresse
+changée depuis), une seule demande en vol par source ; un 401 ou 403 de l'API l'oublie. Un
 jeton refusé n'envoie AUCUN appel au système du client. Un serveur MCP n'a aucun des deux modes OAuth (route).
+
+🔴 **Les deux adresses d'un connecteur, la sienne et celle de son jeton, ne changent depuis Claude qu'au oui d'un
+administrateur** (`configuration_connecteur`, `src/mise-en-ligne/envois.ts`) : `update_connector_system` juge le
+changement par la MÊME règle (`preparerPatchSource`, `adresseChangee` ou `adresseDuJetonChangee`) et, s'il touche une
+adresse, prépare le changement ENTIER ; la page nomme l'ancienne et la nouvelle comme le réseau les lit (`new URL` :
+l'hôte en punycode, un caractère invisible encodé) avec leur serveur, ce qui y partira, et tout ce qui l'appelle : les
+agents dont un outil actif l'appelle (`consommateursActifs`, le prédicat de `outilsActifs`), les scénarios dont un bloc Appel API
+lance un de ses appels, la poussée des désabonnements ; le clic, qui relit tout, écrit par `modifierSystemeHttp`. Hors du
+oui, la route refuse elle-même un changement d'adresse jugé sur ce qu'elle relit (`adresseGardee`), et une adresse qui porte
+un identifiant avant le serveur est refusée à l'écriture (`verifierAdresseSource`) : elle se lirait pour une autre. Le reste de la connexion OAuth change sur-le-champ, fusionné avec l'existante
+(`oauthFusionne`) : la route, elle, remplace la connexion entière, la console envoyant toujours l'objet complet. Le
+journal `connecteur.modifie` dit `adresseDuJetonChangee` et l'hôte du jeton quand elle change.
 
 🔴 **Le canal est porté par le PARCOURS, pas par le bloc** (`workflow_runs.channel`). Un bloc « message
 rapide » dit l'INTENTION, pas le tuyau : WhatsApp et RCS savent tous deux le faire. Un bloc RCS réellement
@@ -4172,8 +4185,11 @@ dans `PgShopifyStore`. Le jeton rendu n'est ni gardé ni renouvelé : les webhoo
   téléphone du CLIENT (`defaultPhoneNumber`) est retenu : `customers/redact` ne porte que lui. La lecture s'arrête à
   `BUDGET_LECTURE_MS` (le proxy coupe à 45 s) en rendant `complet: false`. Les fiches
   passent par `importContacts`, le chemin de l'import HubSpot : depuis la console SANS consentement (`optIn: false`),
-  depuis Claude consentantes (`declarePar`, la personne connectée : `optIn: true` et une source qui la nomme, décision de
-  Julien du 2026-10-25), autorité `import` (un STOP reste un STOP), étiquette `Shopify`, aucun événement d'automation.
+  depuis Claude consentantes par défaut (`declarePar`, la personne connectée : `optIn: true` et une source qui la nomme,
+  décision de Julien du 2026-10-25) ou sans consentement à son choix (`whatsapp_consent: none`, le geste de la console),
+  autorité `import` (un STOP reste un STOP, la liste de refus comprise ; un consentement déjà donné ne recule pas),
+  étiquette `Shopify`, aucun événement d'automation. Les deux chemins passent par `importerLesClients`
+  (`src/http/shopify.ts`), qui journalise `shopify.import` avec le consentement (`declare` ou `aucun`).
   L'envoi au oui de `send_template_to_contact` déclare de même l'accord de la personne (`consent: opted_in` dans le
   corps de `POST /v1/sends`, signé de la personne qui a préparé), que `appliquerConsentement` refuse sur une fiche
   désabonnée. L'aperçu compte les

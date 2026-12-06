@@ -231,6 +231,7 @@ const demandeDe = (g: ActionGardee): DemandeAction => {
     case 'suppression_scenario': return { type: 'suppression_scenario', scenario: g.scenario, enCoursMontre: g.enCours };
     case 'suppression_widget': return { type: 'suppression_widget', widget: g.widget };
     case 'publication_mba': return { type: 'publication_mba' };
+    case 'configuration_connecteur': return { type: 'configuration_connecteur', systeme: g.systeme, changements: g.changements };
   }
 };
 
@@ -350,6 +351,7 @@ async function recapitulatifDe(deps: DepsMisesEnLigne, tenant: string, gardees: 
       case 'suppression_scenario':
       case 'suppression_widget':
       case 'publication_mba':
+      case 'configuration_connecteur':
         lignes.push(...recapitulatifEnvoi(g));
         break;
     }
@@ -577,6 +579,8 @@ function fonctionDe(a: ActionGardee): Fonction | null {
     case 'retrait_secret_webhook':
     // Les automations (B10, livraison 7d) : l'écran Automation est un module de la console, fermé en Free.
     case 'configuration_automation':
+    // Les systèmes connectés (lot « parité du lot 1 », point 6) : la page Connecteurs API, un module de la console.
+    case 'configuration_connecteur':
       return 'console';
     // L'e-mail (B10, livraison 7b) : la fonction de ses écrans (E-mail SMTP, Modèles), à partir de la formule Pro.
     case 'suppression_boite_email':

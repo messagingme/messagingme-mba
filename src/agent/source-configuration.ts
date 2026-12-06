@@ -10,6 +10,7 @@ import { estOAuth, type AuthSource, type ConfigOAuth, type PatchSource, type Sou
 
 type MotifRefusConfigurationSource =
   | 'adresse_refusee'
+  | 'adresse_identifiant'
   | 'secret_requis'
   | 'entete_requis'
   | 'oauth_requis'
@@ -38,15 +39,24 @@ type PreparationPatchSource = RefusConfigurationSource | {
   adresseChangee: boolean;
   /** Présent seulement quand le patch propose une nouvelle adresse. */
   hote?: string | null;
+  /**
+   * L'adresse du jeton change, ou un mode OAuth en gagne une (lot « parité du lot 1 », point 6) : c'est l'autre sortie d'un
+   * connecteur OAuth, celle où part son secret.
+   */
+  adresseDuJetonChangee: boolean;
+  /** Présent seulement quand l'adresse du jeton change : son hôte, jamais l'adresse entière. */
+  hoteDuJeton?: string | null;
 };
 
 const ERREURS: Record<MotifRefusConfigurationSource, string> = {
   adresse_refusee: 'adresse refusée : elle doit être publique et en HTTPS',
+  adresse_identifiant: 'adresse refusée : rien avant le nom du serveur (ni identifiant ni mot de passe suivi de « @ ») ; '
+    + 'l’authentification se règle à part',
   secret_requis: 'un secret est requis pour ce mode d’authentification',
   entete_requis: 'le nom de l’en-tête est requis',
   oauth_requis: 'l’adresse du jeton, le client_id et l’identifiant sont requis',
   oauth_client_requis: 'l’adresse du jeton et le client_id sont requis',
-  oauth_adresse_refusee: 'adresse du jeton refusée : elle doit être publique et en HTTPS',
+  oauth_adresse_refusee: 'adresse du jeton refusée : elle doit être publique, en HTTPS, sans rien avant le nom du serveur',
   // Changer le rôle du secret le réutiliserait ailleurs : un mot de passe ou un secret de client qui partirait comme
   // jeton Bearer, ou une clé qui servirait de mot de passe.
   secret_a_ressaisir: 'ce changement de mode donne un autre rôle au secret (clé, mot de passe ou secret du client) : '
@@ -65,6 +75,16 @@ function refuser(motif: MotifRefusConfigurationSource): RefusConfigurationSource
   return { ok: false, motif, erreur: ERREURS[motif] };
 }
 
+/** Un identifiant ou un mot de passe avant le nom du serveur (`user:pass@`) ; une adresse illisible n'en porte pas. */
+function porteUnIdentifiant(url: string): boolean {
+  try {
+    const u = new URL(url);
+    return u.username !== '' || u.password !== '';
+  } catch {
+    return false;
+  }
+}
+
 function hoteDe(url: string): string | null {
   try { return new URL(url).host; } catch { return null; }
 }
@@ -74,6 +94,9 @@ function hoteDe(url: string): string | null {
  * PATCH de refuser une mauvaise adresse avant même de lire la source, comme le contrat HTTP historique le promet.
  */
 export function verifierAdresseSource(baseUrl: string): VerdictAdresseSource {
+  // 🔴 « https://api.client.fr:443@ailleurs.example/ » se lit comme la première adresse et appelle la seconde (l'appel part de
+  // l'origine, qui ne garde que l'hôte après le « @ ») : refusée à l'écriture (relecture de P3, lot « parité du lot 1 »).
+  if (porteUnIdentifiant(baseUrl)) return refuser('adresse_identifiant');
   const cible = construireCible({ baseUrl, binding: { methode: 'GET', chemin: '/' }, args: {} });
   return cible.ok ? { ok: true, hote: hoteDe(baseUrl) } : refuser('adresse_refusee');
 }
@@ -150,10 +173,15 @@ export function preparerPatchSource(
   const refusAuth = verifierAuthentification(authKind, aSecret, authHeaderName, oauth, (patch.status ?? actuelle.status) === 'active');
   if (refusAuth) return refusAuth;
 
+  const jetonAvant = estOAuth(actuelle.authKind) ? actuelle.oauth?.tokenUrl ?? null : null;
+  const jetonApres = estOAuth(authKind) ? oauth?.tokenUrl ?? null : null;
+  const adresseDuJetonChangee = jetonApres !== null && jetonApres !== jetonAvant;
   return {
     ok: true,
     authKind,
     adresseChangee: patch.baseUrl !== undefined && patch.baseUrl !== actuelle.baseUrl,
     ...(patch.baseUrl !== undefined ? { hote } : {}),
+    adresseDuJetonChangee,
+    ...(adresseDuJetonChangee && jetonApres !== null ? { hoteDuJeton: hoteDe(jetonApres) } : {}),
   };
 }
