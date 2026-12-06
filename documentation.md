@@ -1054,7 +1054,12 @@ Un seul service, `src/workflow/scenarios-api.ts`, que `/v1/scenarios` (`src/http
 juger, écrire et relire une recette. Deux écarts voulus, de Claude seul (B10, livraison 7g-6) : `get_scenario` lit par
 `lireScenarioEnLecture`, qui rend en vue ce que la recette ne dit pas, et y joint ce qui lance le scénario, lu par les
 fonctions de la console (ci-dessous) ; `delete_scenario` envoie un scénario de la console au oui d'un admin, par la
-suppression de la console (ci-dessous), au lieu du refus de `supprimerScenario`.
+suppression de la console (ci-dessous), au lieu du refus de `supprimerScenario`. `rename_scenario` passe par
+`renommerScenario` (le nom seul, de tout scénario du Builder, sous la règle d'unicité des écritures de l'API,
+`nomPrisSousVerrou`, l'ancien nom au journal `workflow.renomme`). 🔴 La garde d'écriture refuse ce qu'un envoi refuserait
+(`ouvertureApi`), sauf un scénario de PASSAGE DE MAIN (`passeLaMain` : rien n'en part, mais il mène à `vers_mba` ou à
+`inbox`), écrit avec une ouverture nulle ; le parcours partagé de l'ouverture (`scannerOuverture`) ne change pas, sans
+quoi l'ouverture figée des campagnes en cours (0339) se reclasserait.
 `send_scenario_to_contact` (même fichier) prépare au oui le départ d'un scénario vers UNE personne par
 `preparerEnvoiIndividuel` (`src/mcp/outils-modeles.ts`), comme `send_template_to_contact` ; le clic l'envoie avec la
 cible `scenario` et `category: utility`, que le chemin public durcit en la catégorie du template d'ouverture lue chez
@@ -1259,7 +1264,10 @@ extraites de `src/http/flows.ts` ; la page de la publication montre chaque écra
 (`ecransLisibles`, `src/flow/lecture.ts` : la cible de chaque réponse, une condition par son libellé, une image par sa
 seule présence), et la garde porte l'empreinte du contenu entier, images comprises ; au clic, le brouillon de Meta est
 réécrit depuis la ligne d'ici, dont l'empreinte est celle de la page, puis publié (un brouillon retouché ailleurs ne part
-jamais sans avoir été vu) ; un brouillon, qui ne part vers
+jamais sans avoir été vu) ; un formulaire écrit en JSON ou dans WhatsApp Manager, qui n'a pas d'écrans ici, se relit
+CHEZ META (`releverFormulaireJson` : `lireJsonDuFormulaire`, `lireSortiesDuFormulaire`), sa page dit ses écrans, ce qu'il
+renvoie et où, s'il appelle un serveur, sa garde porte l'empreinte de ce JSON, et le clic le relit puis le publie sans le
+réécrire ; au clic, une lecture ratée chez Meta est une panne (le oui reste reprenable), à la préparation un refus ; un brouillon, qui ne part vers
 personne, s'écrit directement ; les scénarios qui envoient un formulaire se lisent par la requête commune des blocs,
 `src/workflow/scenarios-du-bloc.pg.ts`, la même que pour l'e-mail ; la fonction `scenarios`), et les automations (B10
 livraison 7d, action `configuration_automation` : les MÊMES fonctions que l'écran Automation, extraites de

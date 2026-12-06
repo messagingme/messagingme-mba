@@ -756,6 +756,30 @@ export class PgWorkflowStore {
   }
 
   /**
+   * Renomme un scénario du Builder, de la console comme de l'API, en ligne ou non (lot « parité du lot 1 », point 4) : le
+   * NOM seul, comme le crayon de la liste des scénarios (`PATCH /workflows/:id`), sans toucher au graphe ni au brouillon.
+   * Le nom est unique par la règle des écritures de l'API (`nomPrisSousVerrou`), que la console n'applique pas : un
+   * doublon ferait refuser `/v1/sends` en `scenario_ambiguous` pour tous les deux. Rend l'ancien nom.
+   */
+  async renommerParApi(id: string, tenantId: string, nom: string): Promise<{ ancien: string } | 'inconnu' | { nomPris: string }> {
+    return enTransaction(this.pool, async (c) => {
+      const r = await c.query<{ name: string }>(
+        `select name from workflows where id = $1 and tenant_id = $2 and ${PUBLIC} and ${DU_BUILDER} for update`,
+        [id, tenantId],
+      );
+      const l = r.rows[0];
+      if (!l) return 'inconnu' as const;
+      const pris = await nomPrisSousVerrou(c, tenantId, nom, id, 'general');
+      if (pris) return { nomPris: pris };
+      await c.query(
+        `update workflows set name = $3, updated_at = now() where id = $1 and tenant_id = $2 and ${PUBLIC} and ${DU_BUILDER}`,
+        [id, tenantId, nom],
+      );
+      return { ancien: l.name };
+    });
+  }
+
+  /**
    * Ce qui lance ce scénario, pour ses départs (menu « Scénario », lot 2) : ses automations ALLUMÉES (déclencheur et bloc
    * de départ) et les campagnes actives (programmées, en cours, en pause) qui le lancent, à l'entrée ou par un étage.
    * Aucune lecture de `workflows` : `tenant_id = $1` sur chaque table lue. Un déclencheur inconnu en base est ignoré.

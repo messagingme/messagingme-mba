@@ -95,14 +95,28 @@ const ECRANS: ProprieteEntree = {
   },
 };
 const NOM: ProprieteEntree = { type: 'string', minLength: 1, description: 'The form name, unique in the WhatsApp account.' };
+/**
+ * La longueur d'un Flow JSON passé par la conversation (lot « parité du lot 1 », point 5) : le corps d'un appel MCP plafonne à
+ * 1 000 000 d'octets (le `bodyLimit` de l'API), qu'un JSON échappé et accentué atteint bien avant 1 000 000 de caractères ;
+ * la console en accepte 4 Mo (`FLOW_JSON_MAX_OCTETS`). Annoncée dans le schéma, appliquée par `flowJsonBorne`.
+ */
+export const LONGUEUR_MAX_FLOW_JSON_OUTIL = 300_000;
+/** Le Flow JSON d'un appel, refusé au-delà de la longueur annoncée, avec la raison et le chemin de la console. */
+function flowJsonBorne(v: unknown): unknown {
+  if (typeof v === 'string' && v.length > LONGUEUR_MAX_FLOW_JSON_OUTIL) {
+    throw new RefusOutil(`flow_json : ${LONGUEUR_MAX_FLOW_JSON_OUTIL} caractères au plus par cet outil (la taille d’un appel) : un formulaire plus grand s’écrit dans la console (Formulaires, éditeur JSON)`, 'invalid_args');
+  }
+  return v;
+}
 const FLOW_JSON: ProprieteEntree = {
-  type: 'string', minLength: 1,
+  type: 'string', minLength: 1, maxLength: LONGUEUR_MAX_FLOW_JSON_OUTIL,
   description: 'Instead of screens: the full Flow JSON of Meta, as text, sent to Meta as is. Use it for what screens cannot '
     + 'express (If, Switch, update_data lists that change with an earlier answer, navigate between screens). It must not call '
     + 'a server (no data_exchange, no data_api_version): there is no endpoint. Images are added in the console. Its answers '
     + 'are saved by the "Form" block of a scenario; an OptIn written here subscribes nobody to marketing. To attach it to '
-    + 'a template button, name its first screen FORM. It is published in the console (Forms), not by publish_whatsapp_form. '
-    + 'Meta refusals come back with their line.',
+    + 'a template button, name its first screen FORM. publish_whatsapp_form publishes it at the click of an administrator, its page '
+    + 'showing it as read at Meta. ' + LONGUEUR_MAX_FLOW_JSON_OUTIL + ' characters at most here (the size of a call); a bigger one '
+    + 'is written in the console. Meta refusals come back with their line.',
 };
 const CTA: ProprieteEntree = { type: 'string', minLength: 1, maxLength: 30, description: 'The label of the final button (cut at 30 characters; default "Envoyer").' };
 
@@ -304,7 +318,7 @@ export const OUTILS_FORMULAIRES: OutilMcp[] = [
       personneRequise(personne);
       if (args.flow_json !== undefined) {
         if (args.cta !== undefined) throw new RefusOutil('cta : il s’écrit dans le Flow JSON (Footer)', 'invalid_args');
-        return { formulaire: await chezMeta(() => creerFormulaireEnJson(deps.formulaires, tenantId, { name: args.name, flow_json: args.flow_json, screens: args.screens })) };
+        return { formulaire: await chezMeta(() => creerFormulaireEnJson(deps.formulaires, tenantId, { name: args.name, flow_json: flowJsonBorne(args.flow_json), screens: args.screens })) };
       }
       if (args.screens === undefined) throw new RefusOutil('screens ou flow_json requis', 'invalid_args');
       const ecrans = ecransDeLaRoute(args.screens);
@@ -338,7 +352,7 @@ export const OUTILS_FORMULAIRES: OutilMcp[] = [
       if (!f) throw new RefusOutil(FORMULAIRE_INCONNU_ICI, 'not_found');
       if (args.flow_json !== undefined) {
         if (args.name !== undefined || args.cta !== undefined) throw new RefusOutil('avec flow_json, ni name ni cta : tout s’écrit dans le Flow JSON', 'invalid_args');
-        return { formulaire: await chezMeta(() => modifierFormulaireEnJson(d, tenantId, id, { flow_json: args.flow_json, screens: args.screens })) };
+        return { formulaire: await chezMeta(() => modifierFormulaireEnJson(d, tenantId, id, { flow_json: flowJsonBorne(args.flow_json), screens: args.screens })) };
       }
       if (args.name === undefined || args.screens === undefined) throw new RefusOutil('name et screens requis, ou flow_json seul', 'invalid_args');
       // Son image ne revient pas par la conversation : la remplacer depuis ici l'effacerait.
@@ -386,7 +400,9 @@ export const OUTILS_FORMULAIRES: OutilMcp[] = [
     description:
       'Prepares publishing a DRAFT form at Meta: once published, it can reach contacts (a scenario, the Meta agent, the API) '
       + 'and it no longer changes. The page of the click shows what the contact will fill in, screen by screen, the contact '
-      + 'field each answer is saved in, and the scenarios that send it. ' + QUE_PREPARE,
+      + 'field each answer is saved in, and the scenarios that send it; for a form written in Flow JSON (or in WhatsApp '
+      + 'Manager), its content as read at Meta: its screens, what it returns and where, whether it calls a server. The click '
+      + 'reads Meta again and publishes nothing if the form changed since the page. ' + QUE_PREPARE,
     annotations: ecriture('Prepare publishing a WhatsApp form', false, false),
     entree: { type: 'object', properties: { form_id: FORMULAIRE }, required: ['form_id'], additionalProperties: false },
     ecran: () => LISTES.formulaires,

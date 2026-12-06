@@ -577,7 +577,8 @@ export const CHAMPS: Readonly<Record<string, Corps>> = {
   // Les scénarios, lus par leur schéma depuis la livraison 8c-5 de B10. Le nom sous `nom` : create_scenario le veut unique
   // dans l'espace (à la casse et aux espaces près), la console non. update_scenario le pose avec la recette entière : en
   // brouillon, jamais sur un scénario publié (Q7 de la 7g ; un envoi le vise par son nom), sans brouillon, sur un scénario de
-  // l'API ou de Claude seulement, qu'il publie ; un scénario de la console publié ne se renomme que dans la console.
+  // l'API ou de Claude seulement, qu'il publie ; le nom seul, de tout scénario (celui de la console compris), se change par
+  // rename_scenario (lot « parité du lot 1 », point 4).
   // Le brouillon de la console (un graphe) et celui de l'outil (une recette, `brouillon: true`) n'ont pas la même forme.
   'POST /workflows': { schema: corpsCreationScenario, noms: { name: 'nom' }, absents: { graph: GRAPHE_PAR_LA_RECETTE } },
   'PATCH /workflows/:id': { schema: corpsModificationScenario, noms: { name: 'nom' }, absents: { graph: GRAPHE_PAR_LA_RECETTE } },

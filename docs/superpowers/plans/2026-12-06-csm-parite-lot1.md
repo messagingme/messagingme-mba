@@ -87,6 +87,25 @@ figés dans des campagnes en cours (`ouverture_figee`, migration 0339), dont cha
 créé par Claude, publié au clic de Julien après lecture de la page, puis supprimé ; un scénario « Envoyer au MBA »
 seul, écrit puis supprimé.
 
+### Ce que la relecture de P2 a changé (aucun rouge)
+
+- Une attente avant le passage de main reste refusée, comme une attente avant un envoi : la description ne promet plus
+  le contraire, et un test le fige. La console, elle, l'accepte : l'écart va au backlog.
+- La doc publique de `/v1/scenarios` prend pour exemple de `unsendable_target` une attente avant tout envoi, et dit
+  qu'un passage de main s'écrit avec une ouverture nulle, que `/v1/sends` refuse.
+- La page d'un formulaire JSON lit le JSON une seule fois chez Meta (écrans et sorties d'une même version), lit chaque
+  écran sans le supposer bien formé, refuse un JSON qui porte la clé interne `_ref` (c'est elle qui décide où vont les
+  réponses), et dit « en voici le résumé » au lieu de prétendre tout montrer. Un texte changé seul chez Meta entre la
+  page et le clic est refusé, et un test le fige.
+- Meta muet au clic : « rien n'est parti, et ce bouton reste valable », recliquer suffit ; la même panne pendant la
+  publication laisse le oui reprenable.
+- `rename_scenario` : un changement de casse seul ne demande rien à l'application et n'écrit rien au journal ; la
+  description dit qu'un oui en attente qui nomme le scénario se prépare à nouveau.
+- Au backlog : nommer sur la page le serveur qu'appelle un formulaire (`endpoint_uri`) ; `update_scenario` peut faire
+  d'un scénario envoyable un passage de main pendant qu'une campagne d'avant le figeage (9d) le lance ; et un défaut
+  ancien, hors lot : `findByRef` cherche le `_ref` d'une réponse de formulaire sans le borner à l'espace du numéro qui
+  l'a reçue.
+
 ## Livraison P3 : Shopify et les connecteurs (points 3 et 6)
 
 **Point 3, importer les clients Shopify sans consentement WhatsApp.** La console importe toujours sans consentement

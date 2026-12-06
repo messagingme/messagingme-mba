@@ -50,6 +50,8 @@ const FILTREES: Record<string, (s: PgWorkflowStore) => Promise<unknown>> = {
   creerBrouillonParApi: (s) => s.creerBrouillonParApi('t1', 'nom', { nodes: [], edges: [] }),
   remplacerBrouillonParApi: (s) => s.remplacerBrouillonParApi('w1', 't1', 'nom', { nodes: [], edges: [] }, () => null),
   supprimerParApi: (s) => s.supprimerParApi('w1', 't1'),
+  // Le renommage de l'API (lot « parité du lot 1 », point 4) : les mêmes filtres que ses jumelles, unicité comprise.
+  renommerParApi: (s) => s.renommerParApi('w1', 't1', 'nom'),
   utilisationsDuScenario: (s) => s.utilisationsDuScenario('t1', 'w1'),
   graphesPublies: (s) => s.graphesPublies('t1', ['w1']),
   // Lot 3 : la publication programmée.

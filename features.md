@@ -7176,7 +7176,11 @@ chemin pour elle. Chacun devient un outil, qui appelle la fonction du bouton de 
   `duplicate_whatsapp_form`, `delete_whatsapp_form`) ; la liste relue chez Meta (`refresh_whatsapp_forms`). 🔴 Seul un
   formulaire publié part vers un contact : sa publication (`publish_whatsapp_form`) se fait au clic d'un administrateur,
   sur une page qui montre chaque écran tel que le contact le remplira et où chaque réponse s'écrit ; le retrait d'un
-  formulaire publié aussi. Une image se pose dans la console : un brouillon qui en porte s'y modifie.
+  formulaire publié aussi. Une image se pose dans la console : un brouillon qui en porte s'y modifie. Depuis le
+  2026-12-06, un formulaire écrit en JSON (ou dans WhatsApp Manager) se publie de la même façon : sa page le montre tel
+  que Meta le garde, relu à l'instant (ses écrans, ce qu'il renvoie et où, s'il appelle un serveur), et le clic le relit
+  et ne publie rien s'il a changé depuis. Un Flow JSON passe par Claude jusqu'à 300 000 caractères, au-delà par la
+  console.
 - **Les automations depuis Claude** (2026-11-30, formule Pro et au-delà, comme l'écran Automation) : les automations de
   l'écran, ce qui déclenche chacune, le scénario qu'elle lance et les actions d'agent qui peuvent la déclencher
   (`list_automations`) ; une automation créée, toujours éteinte (`create_automation`) ; réglée, éteinte ou renommée
@@ -7258,6 +7262,12 @@ chemin pour elle. Chacun devient un outil, qui appelle la fonction du bouton de 
   ce que la page montre s'est étoffé avant le clic (un outil qui le vise, un brouillon, un contact de plus en cours), le
   clic ne supprime rien et Claude prépare un nouveau bouton ; un contact sorti entre-temps ne l'empêche pas. Un scénario
   créé par Claude (`create_scenario`) ou par l'API se supprime directement, comme avant.
+- **Renommer un scénario, et le passage de main seul** (2026-12-06) : `rename_scenario` change le nom seul de tout
+  scénario du Builder, celui de la console compris, tout de suite comme le crayon de la liste des scénarios ; le nom reste
+  unique dans l'espace, et une application qui l'envoyait par son nom (`/v1/sends`) doit passer au nouveau nom ou à son
+  code. `create_scenario` écrit aussi un scénario qui ne fait que confier la conversation à l'agent de Meta (« Envoyer au
+  MBA ») ou à l'équipe, pour une automation à mot-clé ou le répondeur de l'espace : rien n'en part de lui-même, et un
+  envoi le refuse toujours.
 - **La médiathèque depuis Claude** (2026-12-01, formule Pro et au-delà, comme l'écran Paramètres > Médias) : ses fichiers,
   l'adresse publique d'une image et le stockage utilisé (`list_media`) ; un fichier déposé par son adresse publique, avec
   les contrôles de l'écran (`add_media`) ; un fichier qui ne sert plus, retiré (`delete_media`, refusé tant qu'un

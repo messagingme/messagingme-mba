@@ -6,6 +6,7 @@ import { MetaApiError } from '../src/meta/errors';
 import { envoisAuOuiInertes } from './routes-inertes';
 import { CSM, T, monter } from './mise-en-ligne-fixtures';
 import { FD, FP, IMAGE, brouillon, monterFormulaires } from './formulaire-faux';
+import { LONGUEUR_MAX_FLOW_JSON_OUTIL } from '../src/mcp/outils-formulaires';
 
 /**
  * LES OUTILS DES FORMULAIRES WHATSAPP (lot 1 du CSM virtuel, B10, livraison 7c) : lire les formulaires (jamais une image),
@@ -259,5 +260,19 @@ describe('les outils des formulaires WhatsApp (CSM, B10, livraison 7c)', () => {
     }
     expect(meta.appels).toEqual([]);
     expect(flows.appels).toEqual([]);
+  });
+});
+
+
+describe('flow_json par la conversation (lot « parité du lot 1 », point 5)', () => {
+  it('🔴 au-delà de la longueur annoncée, refusé avec la raison et le chemin de la console, avant tout appel chez Meta', async () => {
+    const { deps, meta } = monterOutils();
+    for (const nom of ['create_whatsapp_form', 'update_whatsapp_form']) {
+      expect((outil(nom).entree.properties as Record<string, { maxLength?: number }>).flow_json?.maxLength, nom).toBe(LONGUEUR_MAX_FLOW_JSON_OUTIL);
+    }
+    const long = JSON.stringify({ version: '7.2', screens: [{ id: 'A', data: { x: 'y'.repeat(LONGUEUR_MAX_FLOW_JSON_OUTIL) } }] });
+    await expect(outil('create_whatsapp_form').executer(deps, T, { name: 'Gros', flow_json: long }, CSM)).rejects.toThrow(/console/);
+    await expect(outil('update_whatsapp_form').executer(deps, T, { form_id: FD, flow_json: long }, CSM)).rejects.toThrow(/console/);
+    expect(meta.appels).toEqual([]);
   });
 });

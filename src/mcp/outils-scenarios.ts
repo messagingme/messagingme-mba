@@ -36,7 +36,7 @@ import {
   PAYS_CONDITION_MAX, SORTIES_AGENT_MAX,
 } from '../workflow/recette';
 import {
-  creerScenario, lireScenarioEnLecture, remplacerScenario, supprimerScenario, type DepsScenariosApi, type ResultatScenario,
+  creerScenario, lireScenarioEnLecture, remplacerScenario, renommerScenario, supprimerScenario, type DepsScenariosApi, type ResultatScenario,
 } from '../workflow/scenarios-api';
 // L'autonomie des outils d'agent qui visent un scénario publié par Claude (B10, livraison 7g-3, relecture).
 import { autonomieApresPublication } from './outil-d-agent';
@@ -225,7 +225,10 @@ const FORME_ETAPE = 'A step is an object with EXACTLY ONE of these forms. '
   + 'written and never empty. Never the contact\'s consent: a condition on it stays in the console. '
   + '(14) { "vers_mba": {} }: hands the conversation to Meta\'s agent (the "Send to MBA" block, nothing to set): it ends '
   + 'the scenario, and the agent answers the contact\'s last message at once, whoever answers the workspace; switched off '
-  + '(get_meta_agent), the conversation goes to the team instead. '
+  + '(get_meta_agent), the conversation goes to the team instead. A scenario that sends nothing and only hands over '
+  + '(vers_mba or humain, after actions or conditions; never after an attente, refused like a wait before a send) is '
+  + 'written with ouverture null, for an automation, the default responder or an AI agent tool to start it; a send (send_scenario_to_contact, launch_campaign, POST /v1/sends) '
+  + 'refuses it. '
   + `At most ${PROFONDEUR_MAX_RECETTE} steps deep, ${MAX_NODES} steps and ${MAX_FICHIERS_RECETTE} distinct files.`;
 
 const RECETTE: Record<'nom' | 'entree', ProprieteEntree> = {
@@ -374,7 +377,8 @@ export const OUTILS_SCENARIOS: OutilMcp[] = [
       + 'tools that target it, and the agent that carries each), test_link (it has a test link), contacts_in_progress '
       + '(contacts waiting in it for an answer or a wake-up) and drafts (the draft campaigns and draft ads that name it, '
       + 'which its deletion would leave without it). A recipe read here can still be refused by update_scenario '
-      + 'when nothing would leave at launch, e.g. one that begins with an attente (a console automation may).',
+      + 'when nothing would leave at launch, e.g. one that begins with an attente (a console automation may); a scenario that '
+      + 'only hands over (vers_mba or humain) is written all the same, with ouverture null.',
     annotations: lecture('Read a scenario'),
     entree: { type: 'object', properties: { scenario: SCENARIO }, required: ['scenario'], additionalProperties: false },
     async executer(deps, tenantId, args) {
@@ -645,8 +649,9 @@ export const OUTILS_SCENARIOS: OutilMcp[] = [
       + 'unchanged (the same step and the same steps after it); changed AND moved, or removed, it gets a new id and a contact '
       + 'waiting on it leaves the scenario: propose_go_live says so before a draft goes live, a direct replacement does not. '
       + 'Refused (unsendable_target) when nothing would leave at launch, e.g. a recipe that begins with an attente, even one '
-      + 'get_scenario read from a console automation. With brouillon, the name of a published scenario cannot change (a send '
-      + 'may target it by name), and the result reads the scenario back as get_scenario does: a published version that a '
+      + 'get_scenario read from a console automation; a recipe that only hands over (vers_mba or humain) is written, with '
+      + 'ouverture null. With brouillon, the name of a published scenario cannot change (a send '
+      + 'may target it by name; rename_scenario renames it at once), and the result reads the scenario back as get_scenario does: a published version that a '
       + 'recipe cannot say comes as graph, its draft rewritten all the same. ' + PUBLIE,
     annotations: ecriture('Replace a scenario', true, false),
     entree: {
@@ -671,6 +676,44 @@ export const OUTILS_SCENARIOS: OutilMcp[] = [
       ));
       // 🔴 Publié par Claude, personne ne l'a vu : les outils d'agent autonomes qui le visent perdent leur autonomie (relecture de la 7g-3).
       return options.brouillon ? vue : { ...vue, ...await autonomieApresPublication(deps.bibliothequeOutils, tenantId, vue.id) };
+    },
+  },
+  /*
+   * RENOMMER UN SCÉNARIO (lot « parité du lot 1 », point 4) : le crayon de la liste des scénarios de la console, pour tout
+   * scénario du Builder, celui de la console compris. Le nom seul, tout de suite, comme dans la console : il ne change ni
+   * ce qui part ni à qui. 🔴 Il casse en revanche un envoi par l'ancien NOM (`/v1/sends`), que l'outil dit.
+   */
+  {
+    ...ficheOutilMcp('rename_scenario'),
+    fonction: 'scenarios',
+    description: 'Renames a scenario of the Builder, made in the console or by Claude, published or not, at once, as the '
+      + 'pencil of the console Scenarios list does: only its name changes; its id, its scn_ code, what it sends and its '
+      + `draft stay. The name is unique in the workspace (case and edge spaces ignored), ${NOM_SCENARIO_MAX} characters at most. `
+      + 'An application that starts it BY ITS NAME through POST /v1/sends (target scenario) no longer finds it until it '
+      + 'switches to the new name or, better, to its scn_ code (a change of case alone still finds it; a_savoir says which). A '
+      + 'go-live waiting for a click that names it (publication, responder, deletion, a send) must be prepared again. '
+      + 'Returns the old and the new name.',
+    annotations: ecriture('Rename a scenario', true, false),
+    entree: {
+      type: 'object',
+      properties: {
+        scenario: SCENARIO,
+        nom: { type: 'string', minLength: 1, maxLength: NOM_SCENARIO_MAX, description: `The new name, unique in the workspace, ${NOM_SCENARIO_MAX} characters at most.` },
+      },
+      required: ['scenario', 'nom'],
+      additionalProperties: false,
+    },
+    ecran: () => LISTES.scenarios,
+    async executer(deps, tenantId, args, personne) {
+      const p = personneRequise(personne);
+      const ref = texteObligatoire(args, 'scenario', 100);
+      const r = valeurOuRefus(await renommerScenario(deps.scenariosApi, tenantId, ref, args.nom, 'mcp', { userId: p.userId, acces: null }));
+      return {
+        id: r.id, code: r.code, nom: r.nom, ancien_nom: r.ancienNom,
+        a_savoir: r.ancienNom.trim().toLowerCase() === r.nom.trim().toLowerCase()
+          ? 'Seule la casse change : un envoi par le nom le trouve toujours.'
+          : `Une application qui l’envoyait par son nom (« ${r.ancienNom} », POST /v1/sends) doit passer au nouveau nom, ou mieux à son code ${r.code}.`,
+      };
     },
   },
   {

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { creerScenario, lireScenario, remplacerScenario, supprimerScenario } from '../src/workflow/scenarios-api';
+import { creerScenario, lireScenario, remplacerScenario, renommerScenario, supprimerScenario } from '../src/workflow/scenarios-api';
 import type { WorkflowGraph } from '../src/workflow/graph';
 import {
   AGENT, APPEL, BOITE, FORMULAIRE_BROUILLON, FORMULAIRE_PUBLIE, MODELE_EMAIL, TENANT, depsScenarios as deps, recette, tpl,
@@ -79,9 +79,39 @@ describe('creerScenario', () => {
     expect(store.creerPublieParApi).not.toHaveBeenCalled();
   });
 
-  it('ce que l’envoi refuserait est refusé à l’écriture : une entrée qui n’envoie rien', async () => {
-    const { d } = deps();
-    expect(await creerScenario(d, TENANT, recette({ humain: {} }), 'api')).toMatchObject({ ok: false, statut: 422, code: 'unsendable_target' });
+  it('ce que l’envoi refuserait est refusé à l’écriture : une entrée qui n’envoie rien et ne passe pas la main', async () => {
+    const { d, store } = deps();
+    expect(await creerScenario(d, TENANT, recette({ action: [{ etiquette: 'vu' }] }), 'api')).toMatchObject({ ok: false, statut: 422, code: 'unsendable_target' });
+    expect(store.creerPublieParApi).not.toHaveBeenCalled();
+  });
+
+  it('🔴 un scénario qui échoue pour une AUTRE raison que « rien ne part » reste refusé, même s’il passe la main quelque part', async () => {
+    const { d, store } = deps();
+    // Une attente avant le modèle : il ne partirait pas au lancement ; son bouton « humain » ne le rend pas recevable.
+    const r = await creerScenario(d, TENANT, recette({
+      attente: { valeur: 2, unite: 'hours' },
+      suite: { template: { nom: 'relance', langue: 'fr' }, boutons: [{ texte: 'Oui', suite: { humain: {} } }, { texte: 'Non', suite: { humain: {} } }] },
+    }), 'api');
+    expect(r).toMatchObject({ ok: false, statut: 422, code: 'unsendable_target' });
+    expect(!r.ok && r.message).toMatch(/attente/);
+    expect(store.creerPublieParApi).not.toHaveBeenCalled();
+  });
+
+  it('une attente avant le passage de main est refusée, comme une attente avant un envoi (la description le dit)', async () => {
+    const { d, store } = deps();
+    const r = await creerScenario(d, TENANT, recette({ attente: { valeur: 1, unite: 'hours' }, suite: { humain: {} } }), 'api');
+    expect(r).toMatchObject({ ok: false, statut: 422, code: 'unsendable_target' });
+    expect(store.creerPublieParApi).not.toHaveBeenCalled();
+  });
+
+  it('🔴 un scénario de passage de main s’écrit, son ouverture nulle : « Envoyer au MBA » ou l’équipe, seuls ou après des actions (lot « parité du lot 1 », point 7)', async () => {
+    for (const entree of [{ vers_mba: {} }, { humain: {} }, { action: [{ etiquette: 'vu' }], suite: { vers_mba: {} } }]) {
+      const { d, store } = deps();
+      const r = await creerScenario(d, TENANT, recette(entree), 'api');
+      if (!r.ok) throw new Error(`${JSON.stringify(entree)} : ${r.message}`);
+      expect(r.valeur, JSON.stringify(entree)).toMatchObject({ publie: true, ouverture: null, recette: { entree } });
+      expect(store.creerPublieParApi).toHaveBeenCalledTimes(1);
+    }
   });
 
   it('un nom déjà pris : 409 avec l’id du scénario existant', async () => {
@@ -182,6 +212,46 @@ describe('lireScenario et supprimerScenario', () => {
     expect(await supprimerScenario(d, TENANT, c.valeur.code, 'mcp', { userId: 'u1', acces: 'oauth:o1' })).toMatchObject({ ok: true });
     expect(store.supprimerParApi).toHaveBeenLastCalledWith(c.valeur.id, TENANT);
     expect(journal).toHaveBeenLastCalledWith(TENANT, 'workflow.deleted', c.valeur.id, { origine: 'mcp' }, { userId: 'u1', acces: 'oauth:o1' });
+  });
+});
+
+/**
+ * RENOMMER (lot « parité du lot 1 », point 4) : le nom seul, de tout scénario du Builder, celui de la console compris et en
+ * ligne, comme le crayon de la console ; la règle d'unicité des écritures de l'API ; l'ancien nom au journal.
+ */
+describe('renommerScenario', () => {
+  it('🔴 un scénario de la console, en ligne : renommé, son graphe et son code intacts, l’ancien nom au journal', async () => {
+    const { d, store, journal } = deps();
+    const c = await creerScenario(d, TENANT, recette(), 'api');
+    if (!c.ok) throw new Error(c.message);
+    const avant = store.lignes.get(c.valeur.id)!;
+    store.lignes.set(c.valeur.id, { ...avant, origine: 'console' });
+    const r = await renommerScenario(d, TENANT, c.valeur.code, '  Relance de mars  ', 'mcp', { userId: 'u1', acces: null });
+    expect(r).toEqual({ ok: true, valeur: { id: c.valeur.id, code: c.valeur.code, nom: 'Relance de mars', ancienNom: 'Relance' } });
+    const apres = store.lignes.get(c.valeur.id)!;
+    expect([apres.name, apres.code, apres.graph, apres.draftGraph]).toEqual(['Relance de mars', avant.code, avant.graph, avant.draftGraph]);
+    expect(journal).toHaveBeenLastCalledWith(TENANT, 'workflow.renomme', c.valeur.id, { origine: 'mcp', ancien: 'Relance', nom: 'Relance de mars' }, { userId: 'u1', acces: null });
+  });
+
+  it('🔴 un nom déjà pris par un autre scénario (casse ignorée) : 409 avec son identifiant ; le sien, à la casse près, passe', async () => {
+    const { d } = deps();
+    const a = await creerScenario(d, TENANT, recette(), 'api');
+    const b = await creerScenario(d, TENANT, { ...recette(), nom: 'Bienvenue' }, 'api');
+    if (!a.ok || !b.ok) throw new Error('création');
+    expect(await renommerScenario(d, TENANT, b.valeur.id, 'RELANCE', 'mcp')).toMatchObject({ ok: false, statut: 409, code: 'scenario_name_taken', details: { id: a.valeur.id } });
+    expect(await renommerScenario(d, TENANT, a.valeur.id, 'RELANCE', 'mcp')).toMatchObject({ ok: true, valeur: { nom: 'RELANCE', ancienNom: 'Relance' } });
+  });
+
+  it('un nom vide ou trop long : refusé avant toute écriture ; un scénario d’ailleurs ou inconnu : introuvable', async () => {
+    const { d, store } = deps();
+    const c = await creerScenario(d, TENANT, recette(), 'api');
+    if (!c.ok) throw new Error(c.message);
+    for (const nom of ['   ', 'x'.repeat(121), 42]) {
+      expect(await renommerScenario(d, TENANT, c.valeur.id, nom, 'mcp'), String(nom)).toMatchObject({ ok: false, code: 'invalid_body', details: { chemin: 'nom' } });
+    }
+    expect(store.renommerParApi).not.toHaveBeenCalled();
+    expect(await renommerScenario(d, TENANT, 'scn_inconnu', 'Autre', 'mcp')).toMatchObject({ ok: false, statut: 404, code: 'scenario_not_found' });
+    expect(await renommerScenario(d, 'un-autre-espace', c.valeur.id, 'Autre', 'mcp')).toMatchObject({ ok: false, statut: 404, code: 'scenario_not_found' });
   });
 });
 

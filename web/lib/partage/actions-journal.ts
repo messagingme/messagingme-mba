@@ -25,6 +25,9 @@ const CATALOGUE_ACTIONS_AUDIT = {
   'workflow.programmation_annulee': ['Mise en ligne programmée annulée', 'Scheduled publication cancelled'],
   // Un scénario supprimé par l'API ou le MCP (spec 2026-11-02-scenarios-api) : le détail ne porte que l'origine.
   'workflow.deleted': ['Scénario supprimé', 'Scenario deleted'],
+  // Un scénario renommé par Claude (`rename_scenario`, lot « parité du lot 1 », point 4) : le détail porte l'origine, l'ancien
+  // et le nouveau nom (une application qui l'envoyait par son nom ne le trouve plus).
+  'workflow.renomme': ['Scénario renommé', 'Scenario renamed'],
   // Effacement irréversible : la trace ne porte que l'identifiant interne et le nombre de messages effacés.
   'conversation.effacee': ['Conversation effacée', 'Conversation erased'],
   // Le branchement d'un outil qui reçoit les signaux (lot 6 de l'API publique). Ni le libellé, ni la cible

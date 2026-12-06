@@ -626,7 +626,8 @@ export const ADRESSES: Readonly<Record<string, Decision>> = {
   'GET /workflows/:id': outil('get_scenario'),
   // Le brouillon (B4) : `update_scenario` avec `brouillon`, y compris sur un scénario de la console qu'une recette dit. Ce
   // qu'elle ne dit pas, comme à la création : à l'éditeur (`RESTE_A_L_EDITEUR`), ou au lot 7 (B10, livraison 8e).
-  'PATCH /workflows/:id': outil('update_scenario'),
+  // Le nom seul (lot « parité du lot 1 », point 4) : rename_scenario, pour tout scénario, celui de la console compris.
+  'PATCH /workflows/:id': outil('update_scenario', 'rename_scenario'),
   // La publication passe par le oui de mise en ligne (B2) : `propose_go_live` (action « publier »), puis le clic d'un admin.
   'POST /workflows/:id/publish': outil('propose_go_live'),
   // B10, livraison 7e-1, tranché en 7g-1. Le modèle d'un bloc : Claude le crée (create_template), puis la recette le nomme

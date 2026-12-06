@@ -1000,6 +1000,8 @@ describe('serveur MCP : cohérence du catalogue', () => {
       // dans la console prépare un oui de plus à chaque appel (B10, livraison 7g-6), comme `delete_widget` et `delete_agent`.
       create_scenario: [true, false, false],
       update_scenario: [true, true, false],
+      // Renommer (lot « parité du lot 1 », point 4) : le même nom une seconde fois ne change rien de plus.
+      rename_scenario: [true, true, false],
       delete_scenario: [true, false, false],
       // Au oui depuis B8 (2026-11-26) : chaque appel prépare un bouton de plus, et rien ne part avant le clic d'un admin.
       send_scenario_to_contact: [true, false, false],
@@ -1422,7 +1424,7 @@ const FONCTION_DES_OUTILS: Readonly<Record<string, string>> = {
   // Le consentement en masse (CSM, B10, livraison 7g-4) : l'action en masse de la liste des contacts, comme set_contact_field.
   set_contacts_consent: 'console',
   // Les scénarios par leur recette (2026-11-02) : la fonction qui garde les scénarios de la console.
-  get_scenario: 'scenarios', create_scenario: 'scenarios', update_scenario: 'scenarios', delete_scenario: 'scenarios',
+  get_scenario: 'scenarios', create_scenario: 'scenarios', update_scenario: 'scenarios', rename_scenario: 'scenarios', delete_scenario: 'scenarios',
   send_scenario_to_contact: 'scenarios',
   // Les versions et le oui de mise en ligne (CSM, B2 et B3) : la fonction qui garde les scénarios de la console. Lire un
   // oui (get_go_live) est ouvert à toutes les offres depuis B8 : un modèle envoyé à une personne s'y lit.

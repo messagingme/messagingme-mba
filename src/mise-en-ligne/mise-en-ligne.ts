@@ -430,6 +430,10 @@ export async function accepter(deps: DepsMisesEnLigne, tenant: string, id: strin
   if (l.etat === 'proposee') {
     if (l.expiree) return refus(409, EXPIREE, { code: 'expiree' });
     const r = await relever(deps, tenant, l.actions.map(demandeDe));
+    // Une lecture chez un tiers en panne (503, lot « parité du lot 1 ») n'est pas un changement : le bouton reste valable.
+    if (!r.ok && r.statut === 503) {
+      return refus(503, `${r.erreur} : rien n’est parti, et ce bouton reste valable. Recliquez dans un instant.`, { code: 'indisponible' });
+    }
     if (!r.ok) {
       return refus(409, `ce qui vous a été montré n’est plus possible : ${r.erreur}. Demandez à Claude de préparer à nouveau la mise en ligne.`, { code: 'impossible' });
     }

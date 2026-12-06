@@ -41,6 +41,15 @@ export function magasin() {
       return 'ok' as const;
     }),
     supprimerParApi: vi.fn(async () => 'ok' as const),
+    // Le renommage (lot « parité du lot 1 », point 4) : le nom seul, unique dans l'espace, comme `PgWorkflowStore`.
+    renommerParApi: vi.fn(async (id: string, tenantId: string, nom: string) => {
+      const l = lignes.get(id);
+      if (!l || l.tenantId !== tenantId) return 'inconnu' as const;
+      const pris = [...lignes.values()].find((x) => x.tenantId === tenantId && x.id !== id && x.name.trim().toLowerCase() === nom.trim().toLowerCase());
+      if (pris) return { nomPris: pris.id };
+      lignes.set(id, { ...l, name: nom });
+      return { ancien: l.name };
+    }),
     // Le brouillon (CSM, B4) : le graphe publié vide à la création ; au remplacement, le publié ne bouge pas, et un
     // brouillon de même forme que lui (positions mises à part) n'en est pas un, comme dans `PgWorkflowStore`.
     creerBrouillonParApi: vi.fn(async (tenantId: string, nom: string, graphe: WorkflowGraph) => {

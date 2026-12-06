@@ -96,13 +96,11 @@ describe('publier un formulaire WhatsApp au oui (CSM, B10, livraison 7c)', () =>
     expect(flows.lignes.get(FD)!.status).toBe('DRAFT');
   });
 
-  it('🔴 rien ne se prépare pour un formulaire inconnu ou d’un autre espace, déjà publié, ou construit hors d’ici (son contenu ne se montrerait pas)', async () => {
-    const { m, flows } = monterOui();
+  it('🔴 rien ne se prépare pour un formulaire inconnu ou d’un autre espace, ou déjà publié', async () => {
+    const { m } = monterOui();
     expect(await proposer(m.deps, AUTRE, CSM, publier())).toMatchObject({ ok: false, statut: 404 });
     expect(await proposer(m.deps, T, CSM, publier('pas-un-id'))).toMatchObject({ ok: false, statut: 404 });
     expect(await proposer(m.deps, T, CSM, publier(FP))).toMatchObject({ ok: false, statut: 409 });
-    flows.lignes.set('3333333333333333', brouillon({ id: '3333333333333333', ref: null, screens: null, fields: [], mapping: null }));
-    expect(await proposer(m.deps, T, CSM, publier('3333333333333333'))).toMatchObject({ ok: false, statut: 409, erreur: expect.stringContaining('console') });
   });
 
   it('🔴 une image remplacée dans la console entre la préparation et le clic : la page ne la montrait pas, l’empreinte du contenu la voit, rien n’est publié', async () => {
@@ -266,5 +264,114 @@ describe('retirer un formulaire publié au oui (CSM, B10, livraison 7c)', () => 
     const v = await reprendre(m.deps, T, r.valeur.id);
     expect(v.ok && v.valeur).toMatchObject({ etat: 'faite', actions: [{ resultat: { ok: true, etat: 'formulaire_deja_retire' } }] });
     expect(meta.appels).toEqual([`deprecate ${FP}`]);
+  });
+});
+
+
+/**
+ * UN FORMULAIRE ÉCRIT EN JSON (ou dans WhatsApp Manager) AU OUI (lot « parité du lot 1 », point 5) : son contenu ne vit que
+ * chez Meta. La page le relit LÀ-BAS et le montre, le clic le relit et ne publie que ce contenu-là, sans rien réécrire ; une
+ * lecture ratée au clic est une panne, et le oui reste reprenable.
+ */
+describe('publier au oui un formulaire écrit en JSON (lot « parité du lot 1 », point 5)', () => {
+  const FJ = '3333333333333333';
+  const ecran = (id: string, title?: string) => ({ id, ...(title ? { title } : {}), layout: { type: 'SingleColumnLayout', children: [] } });
+  /** Un écran qui renvoie une réponse : un champ nommé, repris par le `complete` de son pied. */
+  const ecranAvis = {
+    id: 'ACCUEIL', title: 'Votre avis',
+    layout: { type: 'SingleColumnLayout', children: [{ type: 'Form', name: 'form', children: [
+      { type: 'TextInput', name: 'avis', label: 'Votre avis' },
+      { type: 'Footer', label: 'Envoyer', 'on-click-action': { name: 'complete', payload: { avis: '${form.avis}' } } },
+    ] }] },
+  };
+  function monterJson() {
+    const b = monterOui();
+    b.flows.lignes.set(FJ, brouillon({ id: FJ, name: 'Avis libre', ref: null, screens: null, fields: [], mapping: null }));
+    b.meta.jsonGarde = { version: '7.2', screens: [ecranAvis, ecran('MERCI')] };
+    return b;
+  }
+
+  it('🔴 la page le résume tel que Meta le garde ; le clic le relit chez Meta et le publie, sans rien réécrire', async () => {
+    const { m, flows, meta } = monterJson();
+    flows.scenarios = ['Accueil'];
+    const r = await proposer(m.deps, T, CSM, publier(FJ));
+    if (!r.ok) throw new Error(r.erreur);
+    expect(r.valeur.recapitulatif).toEqual([
+      'Le formulaire « Avis libre » est publié chez Meta dès votre clic : il pourra partir vers vos contacts, et il ne se modifiera plus (pour le changer, on le duplique).',
+      'Il a été écrit en JSON (ou dans WhatsApp Manager) : en voici le résumé, lu chez Meta à l’instant ; s’il change d’ici votre clic, le clic ne publie rien.',
+      'Les scénarios « Accueil » l’envoient : chaque contact qu’ils atteignent le recevra tel que décrit ici.',
+      'Ses écrans, dans l’ordre : « Votre avis », « MERCI ».',
+      'Ce qu’il renvoie : « Votre avis ».',
+      'Ses réponses sans champ s’enregistrent là où le bloc « Formulaire » de chaque scénario qui l’envoie les range.',
+      'La publication ne se rattrape pas : un formulaire publié se retire, il ne revient pas en brouillon.',
+    ]);
+    meta.appels.splice(0);
+    const v = await accepter(m.deps, T, r.valeur.id, ADMIN);
+    expect(v.ok && v.valeur).toMatchObject({ etat: 'faite', actions: [{ resultat: { ok: true, etat: 'formulaire_publie' } }] });
+    // UNE lecture chez Meta par relevé (l'acceptation compare l'empreinte, l'exécution rejoue le relevé), puis la
+    // publication : jamais réécrit depuis une ligne d'ici, qui n'a pas son contenu.
+    expect(meta.appels).toEqual([`flowJson ${FJ}`, `flowJson ${FJ}`, `publish ${FJ}`]);
+    expect(meta.envoyes).toEqual([]);
+    expect(flows.lignes.get(FJ)!.status).toBe('PUBLISHED');
+  });
+
+  it('🔴 un détail changé chez Meta entre la page et le clic, invisible sur la page : l’empreinte le voit, le clic est refusé', async () => {
+    const { m, meta } = monterJson();
+    const r = await proposer(m.deps, T, CSM, publier(FJ));
+    if (!r.ok) throw new Error(r.erreur);
+    // Un texte dans un écran : les titres et les sorties restent, seule l'empreinte du JSON le voit.
+    meta.jsonGarde = { version: '7.2', screens: [ecranAvis, { ...ecran('MERCI'), layout: { type: 'SingleColumnLayout', children: [{ type: 'TextBody', text: 'Changé chez Meta' }] } }] };
+    expect(await accepter(m.deps, T, r.valeur.id, ADMIN)).toMatchObject({ ok: false, statut: 409, details: { code: 'modifiee' } });
+    expect(meta.appels.filter((a) => a.startsWith('publish'))).toEqual([]);
+  });
+
+  it('🔴 Meta muet à la préparation ou au clic : un refus qui dit de réessayer, et le bouton reste valable (un nouveau clic publie)', async () => {
+    const { m, flows, meta } = monterJson();
+    meta.refus = new Error('réseau coupé');
+    expect(await proposer(m.deps, T, CSM, publier(FJ))).toMatchObject({ ok: false, statut: 503 });
+    const r = await proposer(m.deps, T, CSM, publier(FJ));
+    if (!r.ok) throw new Error(r.erreur);
+    meta.refus = new Error('réseau coupé');
+    expect(await accepter(m.deps, T, r.valeur.id, ADMIN)).toMatchObject({ ok: false, statut: 503, details: { code: 'indisponible' }, erreur: expect.stringContaining('Recliquez') });
+    expect(flows.lignes.get(FJ)!.status).toBe('DRAFT');
+    const v = await accepter(m.deps, T, r.valeur.id, ADMIN);
+    expect(v.ok && v.valeur).toMatchObject({ etat: 'faite', actions: [{ resultat: { ok: true, etat: 'formulaire_publie' } }] });
+  });
+
+  it('🔴 Meta muet entre l’acceptation et l’exécution : une PANNE, le oui reste reprenable, et la reprise publie', async () => {
+    const { m, flows, meta } = monterJson();
+    const r = await proposer(m.deps, T, CSM, publier(FJ));
+    if (!r.ok) throw new Error(r.erreur);
+    // Après la préparation : la lecture de l'acceptation passe, celle de l'exécution tombe. Jamais un refus définitif.
+    const vraie = meta.flowJson.bind(meta);
+    let lectures = 0;
+    meta.flowJson = async (id: string) => { lectures += 1; if (lectures === 2) throw new Error('réseau coupé'); return vraie(id); };
+    const v = await accepter(m.deps, T, r.valeur.id, ADMIN);
+    expect(v.ok && v.valeur).toMatchObject({ etat: 'interrompue', actions: [{ resultat: null }] });
+    expect(flows.lignes.get(FJ)!.status).toBe('DRAFT');
+    const reprise = await reprendre(m.deps, T, r.valeur.id);
+    expect(reprise.ok && reprise.valeur).toMatchObject({ etat: 'faite', actions: [{ resultat: { ok: true, etat: 'formulaire_publie' } }] });
+  });
+
+  it('🔴 un JSON qui porte la clé interne « _ref » d’un formulaire du constructeur : refusé, ses réponses iraient au rangement d’un autre', async () => {
+    const { m, meta } = monterJson();
+    meta.jsonGarde = { version: '7.2', screens: [{ ...ecranAvis, layout: { type: 'SingleColumnLayout', children: [{ type: 'Footer', label: 'Envoyer', 'on-click-action': { name: 'complete', payload: { _ref: 'ref-autre', avis: '${form.avis}' } } }] } }] };
+    expect(await proposer(m.deps, T, CSM, publier(FJ))).toMatchObject({ ok: false, statut: 409, erreur: expect.stringContaining('_ref') });
+  });
+
+  it('un écran que Meta rend illisible se nomme « écran i » au lieu de casser la page', async () => {
+    const { m, meta } = monterJson();
+    meta.jsonGarde = { version: '7.2', screens: [null, ecran('MERCI')] };
+    const r = await proposer(m.deps, T, CSM, publier(FJ));
+    if (!r.ok) throw new Error(r.erreur);
+    expect(r.valeur.recapitulatif).toContain('Ses écrans, dans l’ordre : « écran 1 », « MERCI ».');
+  });
+
+  it('un formulaire qui appelle un serveur (fait dans WhatsApp Manager) : la page le dit', async () => {
+    const { m, meta } = monterJson();
+    meta.jsonGarde = { version: '7.2', data_api_version: '3.0', screens: [ecranAvis] };
+    const r = await proposer(m.deps, T, CSM, publier(FJ));
+    if (!r.ok) throw new Error(r.erreur);
+    expect(r.valeur.recapitulatif).toContain('Il appelle un serveur (data_exchange) : celui que son auteur a déclaré chez Meta, que Messaging Me ne fournit pas.');
   });
 });

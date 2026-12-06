@@ -4,6 +4,7 @@ import { Pool } from 'pg';
 import { pgSsl } from '../../src/db/ssl';
 import { PgWorkflowStore } from '../../src/workflow/store.pg';
 import type { WorkflowGraph } from '../../src/workflow/graph';
+import { resolveScenario } from '../../src/ids/resolve';
 
 const url = process.env.DATABASE_URL ?? '';
 
@@ -157,5 +158,24 @@ describe.skipIf(!url)('scénarios écrits par l’API (Postgres)', () => {
     const { id } = await store.insert(tenantId, 'console à garder', graphe('c'), 'general');
     expect(await store.supprimerParApi(id, tenantId)).toBe('console');
     expect(await store.supprimerParApi(id, autreTenantId)).toBe('inconnu');
+  });
+
+  it('🔴 renommer (lot « parité du lot 1 », point 4) : un scénario de la console en ligne, le nom seul, unique à la casse près ; /v1/sends ne le trouve plus par son ancien nom', async () => {
+    const { id } = await store.insert(tenantId, 'Accueil console', graphe('accueil'), 'general');
+    await store.publish(id, tenantId);
+    await store.update(id, tenantId, { graph: graphe('brouillon en cours') });
+    const avant = (await store.lireParApi(tenantId, id))!;
+    expect(avant.origine).toBe('console');
+    const autre = await store.creerPublieParApi(tenantId, 'Déjà pris', graphe('x'));
+    if ('nomPris' in autre) throw new Error('nom attendu libre');
+    expect(await store.renommerParApi(id, tenantId, '  déjà PRIS ')).toEqual({ nomPris: autre.id });
+    expect(await store.renommerParApi(id, autreTenantId, 'Ailleurs')).toBe('inconnu');
+    expect(await store.renommerParApi(id, tenantId, 'Accueil du printemps')).toEqual({ ancien: 'Accueil console' });
+    const apres = (await store.lireParApi(tenantId, id))!;
+    expect([apres.name, apres.code, apres.graph, apres.draftGraph, apres.origine]).toEqual(['Accueil du printemps', avant.code, avant.graph, avant.draftGraph, 'console']);
+    // La résolution de /v1/sends : l'ancien nom ne trouve plus rien, le nouveau et le code, si.
+    expect(await resolveScenario(tenantId, 'Accueil console', store, 'general')).toEqual({ ok: false, reason: 'not_found' });
+    expect(await resolveScenario(tenantId, 'accueil du printemps', store, 'general')).toMatchObject({ ok: true, value: { id } });
+    expect(await resolveScenario(tenantId, avant.code!, store, 'general')).toMatchObject({ ok: true, value: { id } });
   });
 });

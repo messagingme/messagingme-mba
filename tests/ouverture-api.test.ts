@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { ecartDOuverture, lireOuvertureFigee, ouvertureApi, ouvertureFigee } from '../src/workflow/ouverture-api';
+import { ecartDOuverture, lireOuvertureFigee, ouvertureApi, ouvertureFigee, RAISON_RIEN_NE_PART } from '../src/workflow/ouverture-api';
 import { scanOpening, entryNode } from '../src/workflow/engine';
 import { canalDOuverture } from '../src/workflow/store.pg';
 import type { WorkflowEdge, WorkflowGraph, WorkflowNode } from '../src/workflow/graph';
@@ -255,5 +255,17 @@ describe('🔴 l’ouverture figée d’une campagne de scénario (B10, livraiso
     expect(ecartDOuverture(figee, parcours('en', 'en')))
       .toBe('la campagne est figée sur un message RCS, avec le modèle « repli » (fr) à sa place quand le RCS ne joint pas le contact, '
         + 'et le scénario ouvre maintenant par un message RCS, avec le modèle « repli » (en) à sa place quand le RCS ne joint pas le contact');
+  });
+});
+
+
+describe('le passage de main seul (lot « parité du lot 1 », point 7)', () => {
+  it('🔴 l’ouverture partagée ne change pas : « Envoyer au MBA » ou l’équipe seuls ne s’ouvrent toujours pas, et un envoi les refuse', () => {
+    // 🔴 Reclasser ce parcours changerait l'ouverture figée des campagnes en cours (0339) : seule la garde d'écriture de la
+    // recette les laisse passer (`passeLaMain`, `src/workflow/scenarios-api.ts`).
+    for (const type of ['vers_mba', 'inbox'] as const) {
+      const g = { nodes: [{ id: 'n1', type, position: { x: 0, y: 0 }, data: {} }], edges: [] } as unknown as Parameters<typeof ouvertureApi>[0];
+      expect(ouvertureApi(g), type).toEqual({ ouverture: null, raison: RAISON_RIEN_NE_PART });
+    }
   });
 });

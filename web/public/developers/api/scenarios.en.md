@@ -194,7 +194,7 @@ _JSON_
 | 422 | `agent_unavailable` | The agent does not exist in the workspace, or it is inactive. |
 | 422 | `field_unknown` | A quoted field does not exist. |
 | 422 | `file_refused` | The file could not be read, or WhatsApp does not accept it. |
-| 422 | `unsendable_target` | The scenario could not go out (for example, it opens on the team, or its form does not exist or is not published), or a quoted mailbox, email template or declared call does not exist in the workspace. |
+| 422 | `unsendable_target` | The scenario could not go out (for example, a wait comes before any send, or its form does not exist or is not published), or a quoted mailbox, email template or declared call does not exist in the workspace. A scenario that only hands over (to the team, to the Meta agent) is written, with a null opening: a trigger starts it, Sends refuses it. |
 | 409 | `scenario_name_taken` | The name is taken: id gives the existing scenario. |
 
 > **Caution**

@@ -2240,7 +2240,7 @@ _JSON_
 | 422 | `agent_unavailable` | L’agent n’existe pas dans l’espace, ou il est inactif. |
 | 422 | `field_unknown` | Un champ cité n’existe pas. |
 | 422 | `file_refused` | Le fichier n’a pas pu être lu, ou WhatsApp ne l’accepte pas. |
-| 422 | `unsendable_target` | Le scénario ne pourrait pas partir (par exemple, il ouvre sur l’équipe, ou son formulaire n’existe pas ou n’est pas publié), ou une boîte d’envoi, un modèle d’e-mail ou un appel déclaré cité n’existe pas dans l’espace. |
+| 422 | `unsendable_target` | Le scénario ne pourrait pas partir (par exemple, une attente précède tout envoi, ou son formulaire n’existe pas ou n’est pas publié), ou une boîte d’envoi, un modèle d’e-mail ou un appel déclaré cité n’existe pas dans l’espace. Un scénario qui ne fait que passer la main (à l’équipe, à l’agent de Meta) s’écrit, avec une ouverture nulle : un déclencheur le lance, Envois le refuse. |
 | 409 | `scenario_name_taken` | Le nom est pris : id donne le scénario existant. |
 
 > **Attention**
@@ -5676,6 +5676,7 @@ Les outils marqués « connexion OAuth requise » agissent au nom d’une person
 | list_system_errors | mcp:read | Le journal des erreurs du système : les appels vers vos systèmes qui n’ont pas abouti. |
 | create_scenario | mcp:write connexion OAuth requise | Créer un scénario par sa recette (template et boutons, lien compris, messages à réponses rapides et fichier, questions et actions, attentes, formulaires WhatsApp, valeurs tirées d’un champ JSON, e-mails, appels API, fonctions JS, conditions, agent IA et ses sorties, équipe), publié aussitôt, ou en brouillon qu’un administrateur met en ligne d’un clic. |
 | update_scenario | mcp:write connexion OAuth requise | Remplacer un scénario, publié aussitôt s’il vient de l’API ou de Claude, ou en brouillon, console comprise, si personne ne l’a changé entre-temps. |
+| rename_scenario | mcp:write connexion OAuth requise | Renommer un scénario, celui de la console compris, tout de suite : seul son nom change (une application qui l’envoyait par son nom doit passer au nouveau, ou à son code). |
 | delete_scenario | mcp:write connexion OAuth requise | Supprimer un scénario si plus rien ne l’utilise : aussitôt s’il a été créé par l’API ou par Claude, au clic d’un administrateur s’il a été fait dans la console ou s’il est une copie, après avoir lu ce que la suppression coupe. |
 | send_scenario_to_contact | mcp:write connexion OAuth requise | Préparer le départ d’un scénario publié vers une personne, même hors de la fenêtre de 24 h, par son template d’ouverture : il part sur le clic d’un administrateur dans la console, une fois, avec les règles des envois (STOP, modèles du mois) ; l’accord de la personne est déclaré par le client. |
 | list_scenario_versions | mcp:read | Les versions publiées d’un scénario, la plus récente d’abord, et celle qui est en ligne. |

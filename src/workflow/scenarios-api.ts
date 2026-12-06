@@ -8,8 +8,8 @@ import type { Fonction } from '../offres/offres';
 import { corpsRefusFonction, STATUT_REFUS_OFFRE } from '../offres/refus';
 import { parseGraph, type WorkflowGraph } from './graph';
 import { mintNodeCodes } from './node-codes';
-import { ouvertureApi, type OuvertureApi } from './ouverture-api';
-import { empreinteRecette, lireRecette, referencesDe, type Etape, type Lu, type Recette } from './recette';
+import { RAISON_RIEN_NE_PART, ouvertureApi, type OuvertureApi } from './ouverture-api';
+import { NOM_SCENARIO_MAX, empreinteRecette, lireRecette, referencesDe, type Etape, type Lu, type Recette } from './recette';
 import { cleTemplateRecette, compilerRecette, decompilerGraphe, type ReferencesResolues, type TemplateResolu } from './recette-graphe';
 import type { LigneApi } from './store.pg';
 import { vueDuGraphe, type VueDuGraphe } from './vue-du-graphe';
@@ -19,8 +19,8 @@ import { SOCLE_FIELDS } from '../../web/lib/partage/champs';
 /**
  * CRÉER, RELIRE, REMPLACER ET SUPPRIMER UN SCÉNARIO PAR L'API OU LE MCP (spec
  * `docs/superpowers/specs/2026-11-02-scenarios-api-design.md`). Le seul chemin : `POST|GET|PUT|DELETE /v1/scenarios`
- * et les outils `create_scenario`, `get_scenario`, `update_scenario`, `delete_scenario` appellent ces quatre fonctions et
- * n'ont aucune logique à eux. Une route et un outil qui jugeraient différemment la même recette seraient le défaut
+ * et les outils `create_scenario`, `get_scenario`, `update_scenario`, `delete_scenario` appellent ces fonctions et n'ont
+ * aucune logique à eux ; `rename_scenario` (Claude seul, lot « parité du lot 1 ») appelle `renommerScenario`. Une route et un outil qui jugeraient différemment la même recette seraient le défaut
  * corrigé par `ouvertureApi`. Deux écarts voulus de Claude (B10, livraison 7g-6) : `get_scenario` lit par
  * `lireScenarioEnLecture`, la même lecture qui rend en vue ce que la recette ne dit pas au lieu de le refuser (et
  * `update_scenario` en brouillon, que seul Claude demande, rend cette lecture après son écriture) ; et
@@ -44,6 +44,8 @@ export interface MagasinScenariosApi {
   remplacerBrouillonParApi<R>(id: string, tenantId: string, nom: string, graphe: WorkflowGraph, controle: (l: LigneApi) => R | null):
     Promise<'ok' | 'inconnu' | { nomPris: string } | { refus: R }>;
   supprimerParApi(id: string, tenantId: string): Promise<'ok' | 'inconnu' | 'console' | { utilise: string[] }>;
+  /** Le nom seul, d'un scénario du Builder de toute origine (lot « parité du lot 1 », point 4). */
+  renommerParApi(id: string, tenantId: string, nom: string): Promise<{ ancien: string } | 'inconnu' | { nomPris: string }>;
 }
 
 export interface DepsScenariosApi {
@@ -87,7 +89,7 @@ export interface DepsScenariosApi {
   /** L'horloge du délai total de vérification ; absente : `Date.now`. */
   maintenant?: () => number;
   tenantCode(tenantId: string): Promise<string>;
-  journal(tenantId: string, action: 'workflow.published' | 'workflow.deleted', workflowId: string, details: Record<string, unknown>, auteur: Auteur): Promise<void>;
+  journal(tenantId: string, action: 'workflow.published' | 'workflow.deleted' | 'workflow.renomme', workflowId: string, details: Record<string, unknown>, auteur: Auteur): Promise<void>;
 }
 
 export type Origine = 'api' | 'mcp';
@@ -281,10 +283,22 @@ async function preparer(deps: DepsScenariosApi, tenantId: string, corps: unknown
   }
   const graphe = parseGraph(mintNodeCodes(compile.valeur, await deps.tenantCode(tenantId)));
   if (graphe === null) return echec('invalid_body', 'le scénario compilé est invalide');
-  // Ce que l'envoi refuserait est refusé à l'écriture : la même règle que `/v1/sends` et la console.
+  // Ce que l'envoi refuserait est refusé à l'écriture : la même règle que `/v1/sends` et la console. Sauf un scénario de
+  // PASSAGE DE MAIN (lot « parité du lot 1 », point 7) : rien n'en part au lancement, mais il confie le fil à l'agent de Meta
+  // ou à l'équipe, et la console le publie pour une automation à mot-clé ou le répondeur de l'espace. Il s'écrit, son
+  // ouverture nulle ; un envoi le refuse toujours (`/v1/sends`, `send_scenario_to_contact`, une campagne), par `ouvertureApi`.
+  // 🔴 Le parcours partagé de l'ouverture ne change PAS : il reclasserait des scénarios déjà figés dans des campagnes en
+  // cours (`ouverture_figee`, migration 0339), dont chaque contact suivant serait refusé.
   const ouverture = ouvertureApi(graphe);
-  if (ouverture.ouverture === null) return echec('unsendable_target', `ce scénario ne pourrait pas partir : ${ouverture.raison}`);
+  if (ouverture.ouverture === null && !passeLaMain(graphe, ouverture.raison)) {
+    return echec('unsendable_target', `ce scénario ne pourrait pas partir : ${ouverture.raison}`);
+  }
   return { ok: true, valeur: { recette, graphe } };
+}
+
+/** Un scénario dont rien ne part, mais qui passe la main : « Envoyer au MBA » (`vers_mba`) ou l'équipe (`inbox`). */
+function passeLaMain(g: WorkflowGraph, raison: string): boolean {
+  return raison === RAISON_RIEN_NE_PART && g.nodes.some((n) => n.type === 'vers_mba' || n.type === 'inbox');
 }
 
 type LigneLue = Pick<LigneApi, 'id' | 'code' | 'name' | 'origine' | 'graph' | 'draftGraph'>;
@@ -446,7 +460,7 @@ async function remplacerLeBrouillon(
     // 🔴 Le nom n'a pas de brouillon : l'écrire renommerait le scénario EN LIGNE, sans clic, et un envoi qui le vise par son
     // nom (`/v1/sends`, Make, Zapier) tomberait en 404 (relecture du lot D). Libre tant que rien n'est publié.
     if (l.graph.nodes.length > 0 && !memeNom(l.name, p.valeur.recette.nom)) {
-      return echec('invalid_body', `en brouillon, le nom d’un scénario en ligne ne change pas : gardez « ${l.name} » (un nouveau nom se donne dans la console)`, { chemin: 'nom' });
+      return echec('invalid_body', `en brouillon, le nom d’un scénario en ligne ne change pas : gardez « ${l.name} » (un nouveau nom se donne seul : rename_scenario depuis Claude, ou la console)`, { chemin: 'nom' });
     }
     return null;
   };
@@ -459,6 +473,30 @@ async function remplacerLeBrouillon(
   // publiée que la recette ne dit pas (relecture de la 7g-6 : Claude annonçait un échec, et un nouvel essai tombait en
   // `scenario_changed`). `/v1/scenarios` ne passe jamais `brouillon` : sa réponse ne change pas.
   return apres ? { ok: true, valeur: enLecture(apres) } : introuvable();
+}
+
+/**
+ * RENOMMER UN SCÉNARIO (lot « parité du lot 1 », point 4) : la console renomme tout scénario d'un `PATCH`, et l'API le
+ * refusait pour un scénario de la console (`scenario_managed_in_console`) ou en brouillon d'un scénario en ligne. Le nom
+ * seul, tout de suite comme dans la console, sous la règle de la recette (rogné, non vide, `NOM_SCENARIO_MAX`) et l'unicité
+ * des écritures de l'API. 🔴 Une application qui l'envoie par son NOM (`/v1/sends`, cible `scenario`) ne le trouve plus :
+ * l'outil le dit, et le journal garde l'ancien nom.
+ */
+export async function renommerScenario(
+  deps: DepsScenariosApi, tenantId: string, ref: string, nomBrut: unknown, origine: Origine, auteur: Auteur = ANONYME,
+): Promise<ResultatScenario<{ id: string; code: string; nom: string; ancienNom: string }>> {
+  const offre = await horsOffre(deps, tenantId);
+  if (offre) return offre;
+  const nom = typeof nomBrut === 'string' ? nomBrut.trim() : '';
+  if (nom === '') return echec('invalid_body', 'nom : vide', { chemin: 'nom' });
+  if (nom.length > NOM_SCENARIO_MAX) return echec('invalid_body', `nom : ${NOM_SCENARIO_MAX} caractères au plus`, { chemin: 'nom' });
+  const l = await deps.scenarios.lireParApi(tenantId, ref);
+  if (!l) return introuvable();
+  const r = await deps.scenarios.renommerParApi(l.id, tenantId, nom);
+  if (r === 'inconnu') return introuvable();
+  if ('nomPris' in r) return echec('scenario_name_taken', `un autre scénario de l’espace s’appelle déjà « ${nom} »`, { id: r.nomPris });
+  if (r.ancien !== nom) await deps.journal(tenantId, 'workflow.renomme', l.id, { origine, ancien: r.ancien, nom }, auteur);
+  return { ok: true, valeur: { id: l.id, code: l.code ?? '', nom, ancienNom: r.ancien } };
 }
 
 export async function supprimerScenario(

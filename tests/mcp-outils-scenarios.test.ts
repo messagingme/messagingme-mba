@@ -98,6 +98,18 @@ describe('les outils MCP des scénarios', () => {
     expect(await outil('delete_scenario').executer(deps, TENANT, { scenario: cree.id }, MOI)).toEqual({ id: cree.id, supprime: true });
   });
 
+  it('🔴 rename_scenario (lot « parité du lot 1 », point 4) : le nom seul, par id ou code, une personne requise ; il dit qu’un envoi par l’ancien nom ne trouve plus le scénario', async () => {
+    const { deps, store } = monter();
+    const cree = await outil('create_scenario').executer(deps, TENANT, recette(), MOI) as { id: string; code: string };
+    await expect(outil('rename_scenario').executer(deps, TENANT, { scenario: cree.code, nom: 'Relance de mars' }, null)).rejects.toThrow(RefusOutil);
+    const r = await outil('rename_scenario').executer(deps, TENANT, { scenario: cree.code, nom: 'Relance de mars' }, MOI) as Record<string, string>;
+    expect(r).toMatchObject({ id: cree.id, code: cree.code, nom: 'Relance de mars', ancien_nom: 'Relance' });
+    expect(r.a_savoir).toContain(cree.code);
+    expect(store.lignes.get(cree.id)!.name).toBe('Relance de mars');
+    expect(outil('rename_scenario').fonction).toBe('scenarios');
+    expect(outil('rename_scenario').entree.required).toEqual(['scenario', 'nom']);
+  });
+
   it('🔴 le schéma annoncé porte chaque borne que la lecture applique', () => {
     // Une borne appliquée sans être annoncée est une panne qu'aucune coopération du modèle ne peut éviter (règle du dépôt).
     const annonce = JSON.stringify([outil('create_scenario').entree, outil('create_scenario').description]);

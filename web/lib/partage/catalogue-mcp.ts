@@ -80,6 +80,7 @@ export const CATALOGUE_MCP = {
   create_scenario: { scope: 'mcp:write', exigePersonne: true },
   update_scenario: { scope: 'mcp:write', exigePersonne: true },
   delete_scenario: { scope: 'mcp:write', exigePersonne: true },
+  rename_scenario: { scope: 'mcp:write', exigePersonne: true },
   send_scenario_to_contact: { scope: 'mcp:write', exigePersonne: true },
   /**
    * L'éditeur de scénario (lot 1 du CSM virtuel, B10, livraison 7e-1) : la copie et l'annulation d'une publication

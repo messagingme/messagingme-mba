@@ -194,7 +194,7 @@ _JSON_
 | 422 | `agent_unavailable` | L’agent n’existe pas dans l’espace, ou il est inactif. |
 | 422 | `field_unknown` | Un champ cité n’existe pas. |
 | 422 | `file_refused` | Le fichier n’a pas pu être lu, ou WhatsApp ne l’accepte pas. |
-| 422 | `unsendable_target` | Le scénario ne pourrait pas partir (par exemple, il ouvre sur l’équipe, ou son formulaire n’existe pas ou n’est pas publié), ou une boîte d’envoi, un modèle d’e-mail ou un appel déclaré cité n’existe pas dans l’espace. |
+| 422 | `unsendable_target` | Le scénario ne pourrait pas partir (par exemple, une attente précède tout envoi, ou son formulaire n’existe pas ou n’est pas publié), ou une boîte d’envoi, un modèle d’e-mail ou un appel déclaré cité n’existe pas dans l’espace. Un scénario qui ne fait que passer la main (à l’équipe, à l’agent de Meta) s’écrit, avec une ouverture nulle : un déclencheur le lance, Envois le refuse. |
 | 409 | `scenario_name_taken` | Le nom est pris : id donne le scénario existant. |
 
 > **Attention**

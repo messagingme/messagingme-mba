@@ -54,6 +54,8 @@ const API: Record<string, (s: PgWorkflowStore) => Promise<unknown>> = {
   creerBrouillonParApi: (s) => s.creerBrouillonParApi('t1', 'nom', { nodes: [], edges: [] }),
   remplacerBrouillonParApi: (s) => s.remplacerBrouillonParApi('w1', 't1', 'nom', { nodes: [], edges: [] }, () => null),
   supprimerParApi: (s) => s.supprimerParApi('w1', 't1'),
+  // Le renommage (lot « parité du lot 1 », point 4) : le Builder seul, comme ses jumelles.
+  renommerParApi: (s) => s.renommerParApi('w1', 't1', 'nom'),
 };
 
 /**

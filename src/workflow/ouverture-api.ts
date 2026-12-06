@@ -25,6 +25,9 @@ export type OuvertureApi = (typeof OUVERTURES_API)[number];
 
 export type VerdictOuverture = { ouverture: OuvertureApi } | { ouverture: null; raison: string };
 
+/** Un parcours dont rien ne part au lancement : ni modèle, ni RCS, ni message de session avant sa fin. */
+export const RAISON_RIEN_NE_PART = 'rien ne part : ni template, ni bloc RCS, ni message avant la fin du parcours';
+
 export function ouvertureApi(graph: WorkflowGraph, depuis?: string): VerdictOuverture {
   if (graph.nodes.length === 0) {
     return { ouverture: null, raison: 'le scénario n’a aucun bloc publié : publiez-le avant de l’envoyer' };
@@ -54,7 +57,7 @@ export function ouvertureApi(graph: WorkflowGraph, depuis?: string): VerdictOuve
   if (scan.firstTemplate && String(scan.firstTemplate.data.templateName ?? '').trim() !== '') {
     return { ouverture: 'whatsapp_template' };
   }
-  return { ouverture: null, raison: 'rien ne part : ni template, ni bloc RCS, ni message avant la fin du parcours' };
+  return { ouverture: null, raison: RAISON_RIEN_NE_PART };
 }
 
 /**

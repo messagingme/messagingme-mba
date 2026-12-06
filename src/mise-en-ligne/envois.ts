@@ -45,6 +45,7 @@ import type { WebhookInput } from '../webhook-entrant/modele';
 import type { PgWebhookStore } from '../webhook-entrant/store.pg';
 import { modifierModeleEmail, supprimerBoite, supprimerModeleEmail, templatePatch, type RevocationGmail } from '../http/email';
 import { publierFormulaire, supprimerFormulaire, type FlowRouteDeps, type FlowsDep } from '../http/flows';
+import { appelleUnEndpoint, porteUnRefInterne, sortiesDuFlowJson } from '../meta/flow-sorties';
 import { supprimerWidget, type DepsGestionWidgets } from '../widgets/gestion';
 import { BAIL_PUBLICATION_MS, CAUSES_DE_PANNE, type PublicationMba } from '../mba/orchestration-publication';
 import { NOM_CONNECTEUR_RELAIS, outilsSansRetour, type Geste } from '../mba/publication';
@@ -580,6 +581,11 @@ export type EnvoiGarde =
   | {
     type: 'publication_formulaire'; nom: string; formulaire: string; formulaireNom: string; ecrans: EcranLisible[];
     cta: string | null; contenu: string; scenarios: string[];
+    /**
+     * Un formulaire écrit en JSON ou dans WhatsApp Manager (lot « parité du lot 1 », point 5) : son contenu ne vit que chez
+     * Meta, et la page le montre tel qu'elle l'y a lu ; `contenu` est alors l'empreinte de ce JSON et de son rangement.
+     */
+    json?: FormulaireJsonLu;
   }
   /** Un formulaire publié retiré (Meta le déprécie), et les scénarios qui l'envoient. */
   | { type: 'retrait_formulaire'; nom: string; formulaire: string; formulaireNom: string; scenarios: string[] }
@@ -1725,6 +1731,16 @@ async function executerEmail(
   return { ok: false, code: r.statut === 409 ? 'conflict' : 'not_found', message: `${r.erreur} : ce bouton n’a rien écrit` };
 }
 
+/** Ce que la page d'un formulaire JSON en montre, lu chez Meta (lot « parité du lot 1 », point 5). */
+export interface FormulaireJsonLu {
+  /** Ses écrans, dans l'ordre, par leur titre (ou leur identifiant). */
+  ecrans: string[];
+  /** Ce qu'il renvoie, et le champ où chaque réponse s'enregistre ; `null` : là où le bloc Formulaire d'un scénario la range. */
+  sorties: Array<{ cle: string; libelle: string; champ: string | null }>;
+  /** Il appelle un serveur (`data_exchange`) : un formulaire fait dans WhatsApp Manager peut le faire, Messaging Me n'en sert pas. */
+  appelleUnServeur: boolean;
+}
+
 const FORMULAIRE_INTROUVABLE = 'formulaire introuvable dans cet espace (list_whatsapp_forms)';
 /** L'identifiant d'un formulaire : celui de Meta, des chiffres. */
 const estIdFormulaire = (s: string): boolean => /^[0-9]{1,40}$/.test(s);
@@ -1737,13 +1753,13 @@ const empreinteDuContenu = (f: FlowRow): string =>
  * construit dans WhatsApp Manager ne se montrerait pas), lu comme Claude le lit, avec l'empreinte de son contenu entier
  * et les scénarios qui l'envoient.
  */
-async function releverPublicationFormulaire(deps: DepsEnvoisAuOui, tenant: string, formulaire: string): Promise<Issue<EnvoiGarde>> {
+async function releverPublicationFormulaire(
+  deps: DepsEnvoisAuOui, tenant: string, formulaire: string, auClic = false,
+): Promise<Issue<EnvoiGarde>> {
   const f = estIdFormulaire(formulaire) ? await deps.formulaires.flows.getById(formulaire, tenant) : null;
   if (!f) return refus(404, FORMULAIRE_INTROUVABLE);
   if (f.status === 'PUBLISHED') return refus(409, 'ce formulaire est déjà publié');
-  if (!f.screens || !f.ref) {
-    return refus(409, 'ce formulaire n’a pas été construit avec le constructeur (écrit en JSON, ou dans WhatsApp Manager) : la page du oui ne saurait montrer ce qu’il demande. Il se publie dans la console (Formulaires)');
-  }
+  if (!f.screens || !f.ref) return releverFormulaireJson(deps, tenant, f, auClic);
   return {
     ok: true,
     valeur: {
@@ -1751,6 +1767,49 @@ async function releverPublicationFormulaire(deps: DepsEnvoisAuOui, tenant: strin
       ecrans: ecransLisibles(f.screens, f.mapping ?? {}), cta: f.cta,
       contenu: empreinteDuContenu(f),
       scenarios: await deps.formulaires.flows.scenariosQuiEnvoient(tenant, formulaire),
+    },
+  };
+}
+
+/**
+ * LA PUBLICATION D'UN FORMULAIRE ÉCRIT EN JSON (lot « parité du lot 1 », point 5) : la console le publie sans le montrer ;
+ * le oui le relit CHEZ META, seul endroit où vit son contenu, UNE fois par relevé (`flowJson`, le JSON brut), en montre
+ * les écrans, ce qu'il renvoie, s'il appelle un serveur, et en garde l'empreinte : le clic relit Meta, et un JSON changé
+ * depuis rend le clic caduc. 🔴 Au clic, une lecture ratée chez Meta est une PANNE : elle lève, et le oui reste reprenable
+ * (leçon de la 7.5) ; à la préparation, un refus 503, que l'acceptation dit de recliquer. 🔴 Un JSON qui porte la clé
+ * interne `_ref` est refusé (relecture de P2) : c'est elle qui décide où vont ses réponses (`findByRef`), celles d'un
+ * autre formulaire, comme sa création le refuse depuis le 2026-12-04 (`porteUnRefInterne`).
+ */
+async function releverFormulaireJson(deps: DepsEnvoisAuOui, tenant: string, f: FlowRow, auClic: boolean): Promise<Issue<EnvoiGarde>> {
+  let json: unknown;
+  try {
+    json = await (await deps.formulaires.meta.flowClientForTenant(tenant)).flowJson(f.id);
+  } catch (err) {
+    if (auClic) throw err;
+    journaliser('warn', 'mise_en_ligne_formulaire_json_illisible', { tenantId: tenant, flowId: f.id, err });
+    return refus(503, 'Meta ne rend pas ce formulaire pour l’instant');
+  }
+  if (porteUnRefInterne(json)) {
+    return refus(409, 'ce formulaire porte la clé interne « _ref » d’un formulaire du constructeur (une copie faite dans WhatsApp Manager ?) : ses réponses iraient au rangement d’un autre formulaire. Retirez-la dans l’éditeur JSON de la console, puis publiez');
+  }
+  const brut = json !== null && typeof json === 'object' ? (json as Record<string, unknown>).screens : undefined;
+  const ecrans = (Array.isArray(brut) ? brut : []).map((s: unknown, i) => {
+    const e = s !== null && typeof s === 'object' ? (s as Record<string, unknown>) : {};
+    return typeof e.title === 'string' && e.title.trim() !== '' ? e.title : typeof e.id === 'string' ? e.id : `écran ${i + 1}`;
+  });
+  return {
+    ok: true,
+    valeur: {
+      type: 'publication_formulaire', nom: 'un formulaire publié', formulaire: f.id, formulaireNom: f.name,
+      ecrans: [], cta: null,
+      contenu: createHash('sha256').update(canonique({ json, mapping: f.mapping })).digest('hex'),
+      scenarios: await deps.formulaires.flows.scenariosQuiEnvoient(tenant, f.id),
+      json: {
+        ecrans,
+        // Sans `_ref`, aucune réponse n'a de champ ici : le bloc Formulaire d'un scénario les range (`lireSortiesDuFormulaire`).
+        sorties: sortiesDuFlowJson(json).map((s) => ({ cle: s.cle, libelle: s.libelle, champ: null })),
+        appelleUnServeur: appelleUnEndpoint(json),
+      },
     },
   };
 }
@@ -1785,9 +1844,15 @@ async function executerFormulaire(
   const f = await deps.formulaires.flows.getById(g.formulaire, tenant);
   if (!f) return publier ? { ok: false, code: 'not_found', message: `le formulaire n’existe plus : ${rien}` } : { ok: true, etat: 'formulaire_deja_retire' };
   if (publier && f.status === 'PUBLISHED') return { ok: true, etat: 'formulaire_deja_publie' };
-  const releve = publier ? await releverPublicationFormulaire(deps, tenant, g.formulaire) : await releverRetraitFormulaire(deps, tenant, g.formulaire);
+  const releve = publier ? await releverPublicationFormulaire(deps, tenant, g.formulaire, true) : await releverRetraitFormulaire(deps, tenant, g.formulaire);
   if (!releve.ok || canonique(releve.valeur) !== canonique(g)) return modifiee;
   try {
+    if (publier && g.json !== undefined) {
+      // Un formulaire JSON (lot « parité du lot 1 », point 5) : son contenu vit chez Meta, relu à l'instant par le relevé
+      // rejoué, et d'empreinte égale à celle de la page. Rien à réécrire : il se publie tel qu'il est là-bas.
+      const r = await publierFormulaire(deps.formulaires, tenant, g.formulaire);
+      return r.ok ? { ok: true, etat: 'formulaire_publie' } : { ok: false, code: 'not_found', message: `${r.erreur} : ${rien}` };
+    }
     if (publier) {
       // 🔴 Ce qui part est ce que la page a montré (relecture de la livraison 7c) : le brouillon de Meta est réécrit depuis
       // la ligne d'ici, celle dont l'empreinte est celle de la page (une ligne revenue à l'identique entre deux lectures ne
@@ -2711,6 +2776,24 @@ export function recapitulatifEnvoi(g: EnvoiGarde): string[] {
         ? [`Les scénarios ${scenariosNommes(g.scenarios)} l’envoient : leur bloc « Envoi de mail » s’arrêtera sur une erreur, sans rien envoyer, tant qu’un autre modèle n’est pas choisi.`]
         : []),
       'La suppression ne se rattrape pas.',
+    ];
+  }
+  if (g.type === 'publication_formulaire' && g.json !== undefined) {
+    const j = g.json;
+    const sansChamp = j.sorties.filter((s) => s.champ === null);
+    return [
+      `Le formulaire ${nomSur(g.formulaireNom)} est publié chez Meta dès votre clic : il pourra partir vers vos contacts, et il ne se modifiera plus (pour le changer, on le duplique).`,
+      'Il a été écrit en JSON (ou dans WhatsApp Manager) : en voici le résumé, lu chez Meta à l’instant ; s’il change d’ici votre clic, le clic ne publie rien.',
+      ...(g.scenarios.length > 0
+        ? [`Les scénarios ${scenariosNommes(g.scenarios)} l’envoient : chaque contact qu’ils atteignent le recevra tel que décrit ici.`]
+        : []),
+      `Ses écrans, dans l’ordre : ${j.ecrans.map(nomSur).join(', ')}.`,
+      j.sorties.length === 0
+        ? 'Il ne renvoie aucune réponse.'
+        : `Ce qu’il renvoie : ${j.sorties.map((s) => (s.champ === null ? nomSur(s.libelle) : `${nomSur(s.libelle)}, enregistré dans le champ ${nomSur(s.champ)}`)).join(' ; ')}.`,
+      ...(sansChamp.length > 0 ? ['Ses réponses sans champ s’enregistrent là où le bloc « Formulaire » de chaque scénario qui l’envoie les range.'] : []),
+      ...(j.appelleUnServeur ? ['Il appelle un serveur (data_exchange) : celui que son auteur a déclaré chez Meta, que Messaging Me ne fournit pas.'] : []),
+      'La publication ne se rattrape pas : un formulaire publié se retire, il ne revient pas en brouillon.',
     ];
   }
   if (g.type === 'publication_formulaire') {
