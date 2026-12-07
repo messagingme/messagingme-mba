@@ -147,6 +147,17 @@ export class PgIncidentsStore implements IncidentsStore {
       http_lent: `
         select process, methode, route, code, max_ms
           from http_latences where fenetre > ${QUART} and max_ms > 2000 order by max_ms desc limit 10`,
+      // QUI appelait (incident 12) : les espaces qui ont le plus chargé l'API ces quinze minutes, par durée cumulée,
+      // toutes copies confondues, avec leur nom (l'identifiant seul ne dit rien sur un téléphone).
+      http_par_espace: `
+        select h.espace, coalesce(t.name, '?') as nom, sum(h.requetes)::int as requetes,
+               round(sum(h.somme_ms) / 1000.0, 1) as cumul_s, max(h.max_ms) as max_ms,
+               (array_agg(h.route_max order by h.max_ms desc))[1] as route_max,
+               string_agg(distinct h.process, ' ') as copies
+          from http_espaces h left join tenants t on t.id::text = h.espace
+         where h.fenetre > ${QUART}
+         group by h.espace, t.name
+         order by sum(h.somme_ms) desc limit 8`,
       taches: `
         select process, tache, passes, echecs, sautees, round(somme_ms::numeric / nullif(passes, 0)) as moy_ms
           from taches_mesures where fenetre > now() - interval '1 hour' order by somme_ms desc limit 10`,

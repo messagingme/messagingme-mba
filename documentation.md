@@ -8531,6 +8531,12 @@ mesure chaque minute dans `http_latences` (fenêtres de cinq minutes, sous `NOM_
 - Rétention `RETENTION_LATENCES_JOURS`, purgée par le balayage de rétention du worker. Écriture et lecture au
   mieux : une mesure ne fait jamais tomber ce qu'elle mesure.
 - 🔴 Changer les bornes rend les lignes déjà en base incohérentes : vider la table dans le même déploiement.
+- **Et QUI appelait** (migration 0353) : le même crochet compte chaque requête AUTHENTIFIÉE sous l'espace de sa
+  SESSION (`req.auth.tenantId`, jamais celui de l'URL ; une requête anonyme n'y entre pas) dans `http_espaces` :
+  requêtes, durée cumulée, la plus longue et sa route, par fenêtre de cinq minutes et par copie
+  (`src/ops/http-espaces.ts`, `MAX_ESPACES_PAR_VIDAGE`, rétention `RETENTION_HTTP_ESPACES_JOURS`). Table à part,
+  parce que `http_latences` promet un nombre de lignes borné par celui des routes. Seul lecteur : l'instantané d'un
+  incident (`http_par_espace`, les huit espaces qui ont le plus chargé l'API en quinze minutes, avec leur nom).
 
 **Les tâches de fond des workers** (carte de `/ops/overview`, sur 24 h, migration 0207). Le registre des tâches
 (`src/worker/taches.ts`) mesure CHAQUE passe de CHAQUE tâche, réussie ou non, sans que la tâche y pense : une tâche

@@ -100,6 +100,8 @@ import { PgStockageStore } from './ops/stockage.pg';
 import { PgCreditsOpsStore } from './ops/credits.pg';
 import { creerSurveillanceWorkers } from './ops/surveillance-workers';
 import { MesureLatenceHttp } from './ops/latence-http';
+import { MesureHttpEspaces } from './ops/http-espaces';
+import { viderEspacesVersLaBase } from './ops/http-espaces.pg';
 import { PgWorkflowReportStore } from './workflow/reports.pg';
 import type { DepsScenariosApi } from './workflow/scenarios-api';
 import { verifierFichierDuBloc } from './meta/template-media';
@@ -418,7 +420,7 @@ async function main(): Promise<void> {
     transport, repo, recipientStore, integrationBatch, espacesBatch, signauxKlaviyo, espacesKlaviyo, emetteur, contactStore, fieldStore, inboxStore,
     adressesEvenements, envoisEvenements, espacesEvenements,
     settingsStore, flowStore, idempotencyStore, auditStore, erreursLivraison, echecsMessages, poolAttentesStore,
-    httpLatencesStore, mesuresTachesStore, mesuresFilesStore, santeStore, memoireWorkersStore, seuilsStore, nodeEventStore, trackedLinkStore, webhookStore, verrousCourts, compteurDebit, phoneStatusStore, opsStore, heartbeatStore, workflowStore,
+    httpLatencesStore, httpEspacesStore, mesuresTachesStore, mesuresFilesStore, santeStore, memoireWorkersStore, seuilsStore, nodeEventStore, trackedLinkStore, webhookStore, verrousCourts, compteurDebit, phoneStatusStore, opsStore, heartbeatStore, workflowStore,
     automationStore, agentStore, knowledgeStore, rechercheSemantique, toolCatalog, journalAppels, credits, reglagesCreditWhatsapp,
     lignesCreditWhatsapp, optionsCreditWhatsapp, estimerCreditCampagne, creditWhatsapp, conditionsCreditWhatsapp, agentSources, agentRequetes, essaisStore, essaisMbaStore, depotAide, emailAccounts, emailTemplates, emailResolver, wabaDeLEspace,
     numeroDelieStore, gardeNumeroDelie, gardeNumeroSuspendu, gardeCreditWhatsapp, esCredentialsStore, metaCredentials, metaFactory, connexionsPub, connexionPub, publicites,
@@ -1392,6 +1394,8 @@ async function main(): Promise<void> {
 
   // La durée de chaque requête, par route normalisée : mesurée par le serveur, vidée en base avec l'attente du pool.
   const mesureLatence = new MesureLatenceHttp();
+  // Et par espace authentifié (incident 12) : qui appelait, vidé au même rythme.
+  const mesureEspaces = new MesureHttpEspaces();
 
   // L'offre (lot 6) : la vue que lisent la console et l'outil MCP `get_plan`, et le magasin des réglages de `/ops`.
   const offresStore = new PgOffresStore(pool);
@@ -3152,6 +3156,7 @@ async function main(): Promise<void> {
      */
     alerter: (texte) => { void sendTelegram(`[mba-${NOM_API}] ${texte}`); },
     mesureLatence,
+    mesureEspaces,
     /**
      * 🔴 Surveillance de `/ops`, qui ouvre la lecture de toutes les conversations de tous les clients alors
      * que Fastify tourne sans journal d'accès. L'accès est nominatif et exige le second facteur ; ses refus
@@ -4928,10 +4933,20 @@ async function main(): Promise<void> {
    * processus, et sur un pool saturé ce vidage attendrait jusqu'au délai de connexion, rendant la saturation
    * invisible au moment exact où elle a lieu. Il compte donc pour une acquisition par minute, ce qui est vrai.
    */
-  const viderLatences = (): Promise<boolean> => viderLatencesVersLaBase(httpLatencesStore, mesureLatence, NOM_API, new Date(), (err) => {
-    // eslint-disable-next-line no-console
-    console.error('latences-http: écriture impossible:', messageDe(err));
-  });
+  const viderLatences = async (): Promise<boolean> => {
+    const [latences] = await Promise.all([
+      viderLatencesVersLaBase(httpLatencesStore, mesureLatence, NOM_API, new Date(), (err) => {
+        // eslint-disable-next-line no-console
+        console.error('latences-http: écriture impossible:', messageDe(err));
+      }),
+      // La charge par espace (incident 12), même rythme, même règle : une écriture en échec reprend ses lignes.
+      viderEspacesVersLaBase(httpEspacesStore, mesureEspaces, NOM_API, new Date(), (err) => {
+        // eslint-disable-next-line no-console
+        console.error('http-espaces: écriture impossible:', messageDe(err));
+      }),
+    ]);
+    return latences;
+  };
   /**
    * La surveillance des workers (`src/ops/surveillance-workers.ts`) : l'API est le seul processus qui ne dépend pas
    * d'eux, c'est donc elle qui prévient quand l'un se tait. Une alerte par épisode pour tout le service, même avec

@@ -2,6 +2,7 @@ import Fastify from 'fastify';
 import cors from '@fastify/cors';
 import type { SurveillanceOps } from './ops/tentatives';
 import { CODE_ABANDON, type MesureLatenceHttp } from './ops/latence-http';
+import type { MesureHttpEspaces } from './ops/http-espaces';
 import { creerAlerteConnexion } from './ops/alerte-connexion';
 import type { FastifyInstance, FastifyError, FastifyReply, FastifyRequest } from 'fastify';
 import { config } from './config';
@@ -236,6 +237,11 @@ export interface ServerDeps {
    * (`src/ops/latence-http.ts`). Absente (tests) : rien n'est mesuré.
    */
   mesureLatence?: MesureLatenceHttp;
+  /**
+   * La charge par espace authentifié (`src/ops/http-espaces.ts`, incident 12) : qui appelait, pas seulement quelle
+   * route. Mesurée au même instant que la latence, sous la même marque. Absente (tests) : rien n'est mesuré.
+   */
+  mesureEspaces?: MesureHttpEspaces;
   queue: Queue;
   /** Sonde de readiness (DB joignable ?). Optionnelle pour garder buildServer sans DB : absente (tests) ->
    *  /health répond 200 inconditionnel ; fournie (prod) -> /health = readiness (503 si elle rejette). */
@@ -1203,14 +1209,18 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
    * qu'aucune ne compte deux fois, si le handler répond quand même après l'abandon.
    */
   const mesureLatence = deps.mesureLatence;
-  if (mesureLatence) {
+  const mesureEspaces = deps.mesureEspaces;
+  if (mesureLatence || mesureEspaces) {
     // `onRequestAbort` ne reçoit que la requête : la réponse, qui porte le chronomètre, se retrouve par elle.
     const reponses = new WeakMap<FastifyRequest, FastifyReply>();
     const mesurees = new WeakSet<FastifyRequest>();
     const mesurer = (req: FastifyRequest, code: number, ms: number): void => {
       if (mesurees.has(req)) return;
       mesurees.add(req);
-      mesureLatence.enregistrer(req.method, req.routeOptions.url, code, ms);
+      mesureLatence?.enregistrer(req.method, req.routeOptions.url, code, ms);
+      // L'espace de la SESSION (posé par la garde), jamais celui de l'URL : une requête refusée vers un autre espace
+      // compte chez celui qui l'a faite. Une requête anonyme n'a pas d'espace et n'est pas comptée.
+      mesureEspaces?.enregistrer(req.auth?.tenantId, req.routeOptions.url, ms);
     };
     app.addHook('onRequest', async (req, reply) => { reponses.set(req, reply); });
     app.addHook('onResponse', async (req, reply) => { mesurer(req, reply.statusCode, reply.elapsedTime); });

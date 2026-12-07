@@ -31,7 +31,7 @@ describe.skipIf(!url)('incidents de santé (Postgres)', () => {
 
   it('🔴 chaque lecture de l’instantané tourne sur un vrai Postgres, sans aucune lecture illisible', async () => {
     const inst = await new PgIncidentsStore(pool, SCHEMA).lireInstantane();
-    for (const cle of ['files', 'jobs_lents', 'prets_par_groupe', 'base', 'verrous_en_attente', 'pool', 'http_lent', 'taches']) {
+    for (const cle of ['files', 'jobs_lents', 'prets_par_groupe', 'base', 'verrous_en_attente', 'pool', 'http_lent', 'http_par_espace', 'taches']) {
       expect(Array.isArray(inst[cle]), `${cle} : ${JSON.stringify(inst[cle])}`).toBe(true);
     }
     // La lecture de la base voit au moins sa propre connexion voisine du pool.

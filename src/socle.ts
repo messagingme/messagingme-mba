@@ -28,6 +28,7 @@ import { PgAuditStore } from './audit/store.pg';
 import { PgErreursLivraisonStore } from './ops/erreurs-livraison.pg';
 import { PgEchecsMessagesStore } from './delivery/echecs-messages.pg';
 import { PgPoolAttentesStore } from './ops/pool-attentes.pg';
+import { PgHttpEspacesStore } from './ops/http-espaces.pg';
 import { PgHttpLatencesStore } from './ops/latence-http.pg';
 import { PgMesuresFilesStore } from './ops/mesures-files.pg';
 import { PgSanteStore } from './ops/sante.pg';
@@ -287,6 +288,7 @@ export function construireSocle({ pool, queue, config }: DepsSocle) {
   const poolAttentesStore = new PgPoolAttentesStore(pool);
   // La latence HTTP : l'API l'écrit et la lit dans `/ops`, le worker la purge.
   const httpLatencesStore = new PgHttpLatencesStore(pool);
+  const httpEspacesStore = new PgHttpEspacesStore(pool);
   // La durée et les lignes des tâches de fond : les workers l'écrivent et la purgent, l'API la lit dans `/ops`.
   const mesuresTachesStore = new PgMesuresTachesStore(pool);
   // La latence des files heure par heure (refonte de /ops, lot 1) : le worker principal la relève et la purge, l'API la
@@ -838,7 +840,7 @@ export function construireSocle({ pool, queue, config }: DepsSocle) {
     clesGateway, provisionCle, accesCreditIa, dryRun, transport, repo, recipientStore, integrationBatch, espacesBatch, signauxKlaviyo, espacesKlaviyo, emetteur, contactStore, fieldStore,
     adressesEvenements, envoisEvenements, espacesEvenements,
     inboxStore, settingsStore, flowStore, idempotencyStore, auditStore, erreursLivraison, echecsMessages,
-    poolAttentesStore, httpLatencesStore, mesuresTachesStore, mesuresFilesStore, santeStore, memoireWorkersStore, seuilsStore, nodeEventStore, trackedLinkStore, webhookStore, verrousCourts, compteurDebit, phoneStatusStore, opsStore, heartbeatStore,
+    poolAttentesStore, httpLatencesStore, httpEspacesStore, mesuresTachesStore, mesuresFilesStore, santeStore, memoireWorkersStore, seuilsStore, nodeEventStore, trackedLinkStore, webhookStore, verrousCourts, compteurDebit, phoneStatusStore, opsStore, heartbeatStore,
     workflowStore, automationStore, agentStore, knowledgeStore, rechercheSemantique, toolCatalog, journalAppels,
     credits, reglagesCreditWhatsapp, creditWhatsapp, lignesCreditWhatsapp, optionsCreditWhatsapp, agentSources, agentRequetes, essaisStore, essaisMbaStore, depotAide, emailAccounts, emailTemplates, emailResolver,
     wabaDeLEspace, numeroDelieStore, gardeNumeroDelie, gardeNumeroSuspendu, numeroBloqueDeLEspace, gardeCreditWhatsapp, creditWhatsappBloque, ajustementCreditWhatsapp, conditionsCreditWhatsapp, alertesCreditWhatsapp, estimerCreditCampagne, esCredentialsStore, metaCredentials, metaFactory, listeDeLAgent,

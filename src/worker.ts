@@ -13,6 +13,7 @@ import { PgNumerosFournisStore, RETENTION_CODES_VERIFICATION_JOURS } from './otp
 import { PgRcsMediaStore, GRACE_SUPPRESSION_JOURS } from './rcs/media-store.pg';
 import { PgDocumentsContact, CONSERVATION_DOCUMENTS_JOURS } from './documents/store.pg';
 import { RETENTION_LATENCES_JOURS } from './ops/latence-http';
+import { RETENTION_HTTP_ESPACES_JOURS } from './ops/http-espaces';
 import { RETENTION_NUMEROS_EFFACES_JOURS, RETENTION_REFUS_ANS } from './crm/refus-effaces';
 import { MesureTaches, RETENTION_TACHES_JOURS } from './ops/mesure-taches';
 import { RETENTION_FILES_HEURES_JOURS } from './ops/mesures-files.pg';
@@ -286,7 +287,7 @@ export async function demarrerWorker(): Promise<void> {
     dryRun, transport, repo, recipientStore, integrationBatch, espacesBatch, signauxKlaviyo, espacesKlaviyo, emetteur, contactStore, fieldStore,
     adressesEvenements, envoisEvenements,
     inboxStore, settingsStore, flowStore, idempotencyStore, auditStore, erreursLivraison, echecsMessages,
-    poolAttentesStore, httpLatencesStore, mesuresTachesStore, mesuresFilesStore, memoireWorkersStore, seuilsStore, nodeEventStore, trackedLinkStore, webhookStore, verrousCourts, compteurDebit, phoneStatusStore, numeroDelieStore, opsStore,
+    poolAttentesStore, httpLatencesStore, httpEspacesStore, mesuresTachesStore, mesuresFilesStore, memoireWorkersStore, seuilsStore, nodeEventStore, trackedLinkStore, webhookStore, verrousCourts, compteurDebit, phoneStatusStore, numeroDelieStore, opsStore,
     heartbeatStore, workflowStore, automationStore, agentStore, knowledgeStore, rechercheSemantique, toolCatalog,
     journalAppels, credits, agentSources, agentRequetes, essaisStore, essaisMbaStore, depotAide, metaFactory, connexionsPub, connexionPub,
     publicites, clientPubs, clientCreationPubs, workflowRuntime, clesGateway, provisionCle, accesCreditIa, fil, listeDeLAgent, alerteCredit, numeroBloqueDeLEspace, creditWhatsappBloque, ajustementCreditWhatsapp, estimerCreditCampagne, offres,
@@ -2334,6 +2335,8 @@ export async function demarrerWorker(): Promise<void> {
       () => poolAttentesStore.purgeOlderThan(config.POOL_ATTENTES_RETENTION_DAYS));
     await etape('latences', `fenêtre(s) de latence HTTP effacée(s) (au-delà de ${RETENTION_LATENCES_JOURS} j)`,
       () => httpLatencesStore.purgeOlderThan(RETENTION_LATENCES_JOURS));
+    await etape('http-espaces', `fenêtre(s) de charge par espace effacée(s) (au-delà de ${RETENTION_HTTP_ESPACES_JOURS} j)`,
+      () => httpEspacesStore.purgeOlderThan(RETENTION_HTTP_ESPACES_JOURS));
     await etape('taches', `heure(s) de mesure des tâches effacée(s) (au-delà de ${RETENTION_TACHES_JOURS} j)`,
       () => mesuresTachesStore.purgeOlderThan(RETENTION_TACHES_JOURS));
     await etape('files', `heure(s) de latence des files effacée(s) (au-delà de ${RETENTION_FILES_HEURES_JOURS} j)`,
