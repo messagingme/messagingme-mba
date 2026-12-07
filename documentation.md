@@ -4407,7 +4407,10 @@ Les rendez-vous pris sur Calendly remontent sur la fiche du contact et déclench
   Une automation dont le scénario de relance est son scénario d'invitation est refusée (route, MCP et oui). Claude la crée
   (`create_automation`) et lit les décisions de sept jours (`get_calendly_state`, `follow_ups`, avec les publiées restées
   sans issue un quart d'heure) ; la console la montre et ne renvoie pas son réglage à l'enregistrement
-  (`web/lib/declencheur-a-envoyer.ts`), sans la créer. La duplication d'un scénario ne la copie pas.
+  (`web/lib/declencheur-a-envoyer.ts`), sans la créer. La duplication d'un scénario ne la copie pas. 🔴 Elle RETIENT son
+  scénario d'invitation (`UTILISATIONS`, `src/workflow/store.pg.ts`, l'identifiant de la configuration comparé en
+  minuscules) : sa suppression est refusée en la nommant, et `get_scenario` la liste (`used_by`). Retirer le bloc
+  d'invitation en publiant une nouvelle version l'éteint encore sans un mot.
 - **la purge** RGPD efface les `calendly_rdv` et les `calendly_relances` des fiches purgées (`purgerDans`).
 
 ### Les tables `google_*` (l'intégration Google Sheets)
@@ -6372,6 +6375,17 @@ l'activer, et d'ouvrir une recharge du crédit.
     lisent par la lecture du balayage (`contactsDusPourDate`), `ECHEANCES_MAX` au plus : une lecture tenue pour
     plafonnée (`estPlafonnee`, une marge sous la limite) dit « au moins » et ne nomme pas le prochain, la lecture
     n'étant pas triée.
+  - 🔴 **Les invitations en attente d'une relance Calendly** (`calendly_sans_rdv`) se comptent de même
+    (`src/calendly/echeances-relance.ts`), sous leur propre en-tête, 🔴 EN BASE et sans plafond
+    (`PgRelancesCalendlyStore.compterRelances`, les conditions du balayage) : les seuils se posent en JS sur l'heure
+    d'envoi (`seuilsDeRelance`), la requête compte par `count(*) filter`, et `compterEnMemoire` est son modèle mot pour
+    mot (faux des tests, parité vérifiée sur le banc). Pour chaque invitation, sa nouvelle échéance (l'envoi plus le
+    délai) : à venir et la prochaine (avec son heure d'avant quand l'ancienne était encore due et que le délai change),
+    tout juste passée (moins que la tolérance : la rafale d'un allumage, et ce que le plafond horaire de l'automation en
+    laissera), sans relance (passée au-delà alors que l'ancienne était due). Changer de bloc d'invitation ou quitter la
+    relance dit les invitations encore dues de l'ancienne règle. Ce sont des INVITATIONS : à l'échéance, le balayage écarte
+    encore qui a réservé, répondu STOP, été bloqué ou déjà été relancé, et la page le dit. Les relances suspendues gardent
+    l'échéance écrite à leur suspension et ne sont pas comptées.
   - **L'exécution court dans la requête du clic, sous un bail** (`execution_jeton`, `execution_bail`, 120 s renouvelées
     à chaque action) : deux exécutions ne courent jamais ensemble, chaque résultat s'écrit sous le jeton, une action
     refusée arrête la suite (`echouee`). Une panne rend le bail et laisse la mise en ligne acceptée : la page dit

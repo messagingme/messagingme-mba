@@ -1,7 +1,7 @@
 ---
 ecran: automations
 source_section: Automation (menu « Scénario » > Automation > Autres) | Rappels avant ou après une date (menu « Scénario » > Automation > Autres) | Automatisations (menu « Scénario », ex-« Flow ») | Calendly : relancer les invités qui n'ont pas réservé (pilote Calendly du CSM)
-source_empreinte: c65a61 | 08adbf | 814037 | ab86e2
+source_empreinte: c65a61 | 08adbf | 814037 | 229f17
 ---
 # Lancer un scénario tout seul, sans campagne
 
@@ -46,7 +46,8 @@ L'écran Scénario > Automation > Autres liste ce que vous avez monté : le nom 
   relit l'agenda chez Calendly : si son état n'est pas sûr (un compte débranché, des réservations encore en route),
   la relance attend, et repart dès qu'il l'est. Un contact qui a réservé depuis l'invitation, qui a un rendez-vous à
   venir, qui a répondu STOP ou qui est bloqué n'est pas relancé, et une automation ne relance un contact qu'une fois
-  tant qu'il n'a pas réservé. Seules comptent les réservations faites par un bouton de Messaging Me.
+  tant qu'il n'a pas réservé. Seules comptent les réservations faites par un bouton de Messaging Me. Le scénario qui
+  envoie l'invitation ne se supprime pas tant qu'une relance le vise : la suppression est refusée, et nomme la relance.
 
 Pour chaque automation, vous réglez aussi le délai avant de relancer le scénario pour un même contact : le
 délai par défaut (une heure, sept jours pour « la dernière analyse change », trente jours pour « le risque

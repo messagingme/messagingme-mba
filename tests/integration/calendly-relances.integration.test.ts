@@ -5,6 +5,7 @@ import { pgSsl } from '../../src/db/ssl';
 import { PgRelancesCalendlyStore } from '../../src/calendly/relances.pg';
 import { PgContactStore } from '../../src/crm/contact-store.pg';
 import type { ConfigRelance, Invitation } from '../../src/calendly/relance';
+import { compterEnMemoire, seuilsDeRelance } from '../../src/calendly/echeances-relance';
 import type { ExecuteurSql } from '../../src/queue/queue';
 
 const url = process.env.DATABASE_URL ?? '';
@@ -261,6 +262,45 @@ describe.skipIf(!url)('les relances Calendly en base', () => {
     expect((await m.resume(t1, new Date(0))).aRegarder.some((l) => l.etat === 'publiee')).toBe(false);
     await pool.query(`update calendly_relances set decide_le = now() - interval '20 minutes' where invitation_id = $1`, [c]);
     expect((await m.resume(t1, new Date(0))).aRegarder.some((l) => l.etat === 'publiee')).toBe(true);
+  });
+
+  it('🔴 le compte en base des invitations en attente (lot C) : la parité avec le modèle en mémoire, ses bornes, et rien hors du bloc, de l’espace, de la création, ni décidé par elle', async () => {
+    const bloc = { invitationWorkflowId: wfInvit, invitationNodeId: 'parite' };
+    const avant = (h: number, ms = 0) => new Date(base.getTime() - h * H - ms);
+    // Les bornes du balayage : échéance à l'instant (12 h), passée de la tolérance exacte (13 h), d'une milliseconde de plus.
+    const eligibles = [avant(1), avant(12), avant(13), avant(13, 1), avant(20), avant(25), avant(28)];
+    for (const at of eligibles) await mesure(t1, wfInvit, 'parite', '33600000881', at);
+    // Hors du compte : un autre bloc, une mesure qui n'est pas un envoi, une mesure anonymisée, une invitation antérieure à
+    // la création de l'automation, une invitation qu'elle a déjà décidée.
+    await mesure(t1, wfInvit, 'autre-parite', '33600000881', avant(2));
+    await mesure(t1, wfInvit, 'parite', '33600000881', avant(3), 'delivered');
+    await mesure(t1, wfInvit, 'parite', 'anonyme', avant(4));
+    await mesure(t1, wfInvit, 'parite', '33600000881', avant(31));
+    const decidee = await mesure(t1, wfInvit, 'parite', '33600000881', avant(5));
+    await m.ecrireDecision(t1, auto, { id: decidee, waId: '33600000881', le: avant(5) }, avant(-19), fiche, { etat: 'ignoree', motif: 'a_reserve' });
+    // Décidée par UNE AUTRE automation : elle reste en attente pour celle-ci.
+    const autreDecision = await mesure(t1, wfInvit, 'parite', '33600000881', avant(6));
+    await m.ecrireDecision(t1, autoAutre, { id: autreDecision, waId: '33600000881', le: avant(6) }, avant(-18), fiche, { etat: 'ignoree', motif: 'a_reserve' });
+    const enAttente = [...eligibles, avant(6)];
+    for (const [apresH, avantH] of [[12, 24], [12, null], [48, 24], [24, 24]] as const) {
+      const s = seuilsDeRelance(base.getTime(), H, apresH * H, avantH === null ? null : avantH * H);
+      expect(await m.compterRelances(t1, auto, bloc, s), `${apresH} h, avant ${avantH} h`).toEqual(compterEnMemoire(enAttente, s));
+    }
+    // Les mêmes nombres écrits en clair pour « 24 h, puis 12 h » : la parité ne passe pas si les deux se trompent ensemble.
+    expect(await m.compterRelances(t1, auto, bloc, seuilsDeRelance(base.getTime(), H, 12 * H, 24 * H)))
+      .toEqual({ aVenir: 2, aVenirDues: 2, aussitot: 2, perdues: 3, premiereAVenir: avant(6) });
+    // L'espace : une automation d'un autre espace qui viserait ce scénario ne compte rien de ses mesures, et cette
+    // automation n'est pas lue depuis un autre espace.
+    const wfT2 = (await pool.query<{ id: string }>(`insert into workflows (tenant_id, name) values ($1, 'Relance ailleurs') returning id`, [t2])).rows[0]!.id;
+    const autoT2 = (await pool.query<{ id: string }>(
+      `insert into automations (tenant_id, name, enabled, trigger_kind, trigger_config, workflow_id, created_at)
+       values ($1, 'Relance ailleurs', true, 'calendly_sans_rdv', $2, $3, $4) returning id`,
+      [t2, JSON.stringify(cfg), wfT2, il(30)],
+    )).rows[0]!.id;
+    const rien = { aVenir: 0, aVenirDues: 0, aussitot: 0, perdues: 0, premiereAVenir: null };
+    const s = seuilsDeRelance(base.getTime(), H, 12 * H, 24 * H);
+    expect(await m.compterRelances(t2, autoT2, bloc, s)).toEqual(rien);
+    expect(await m.compterRelances(t2, auto, bloc, s)).toEqual(rien);
   });
 
   it('🔴 la purge RGPD d’une fiche efface ses relances', async () => {

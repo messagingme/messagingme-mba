@@ -3501,6 +3501,9 @@ scénario, comment importer des contacts.
   allumée au oui d'un admin ; `get_calendly_state` dit, sur sept jours, ce que les relances ont décidé (parties, écartées
   et pourquoi, suspendues et leur cause) et liste celles à regarder. La console montre l'automation et ne touche pas à son
   réglage quand on l'enregistre ; elle ne la crée pas encore.
+- **Le scénario d'invitation est retenu** (2026-12-07) : tant qu'une relance vise le scénario qui envoie l'invitation, sa
+  suppression est refusée en nommant la relance, au lieu de l'éteindre sans un mot. Changer son délai ou son bloc
+  d'invitation, ou la quitter, passe par le oui d'un admin, dont la page dit ce que deviennent les invitations en attente.
 
 ## Google Sheets : les scénarios écrivent la ligne d'un contact (Tools > Intégrations > Google Sheets)
 
@@ -7511,6 +7514,12 @@ en ligne : un clic, sur une page qui dit exactement ce qui va se passer. Rien de
   ceux qui partiraient aussitôt le clic, ceux qui ne partiront plus, et les contacts déjà rappelés pour leur date, qui ne
   le seront pas une seconde fois. Quand le rappel change de déclencheur ou de champ, elle dit combien de rappels de
   l'ancienne règle ne partiront plus.
+- **La page d'une relance Calendly dit ce que deviennent les invitations en attente** (2026-12-07) : comptées à l'heure
+  de la préparation, combien d'invitations ont leur relance à venir et la prochaine (avec son heure d'avant quand le délai
+  change), combien ont leur échéance tout juste passée (au premier allumage, la rafale du clic, et ce que le plafond
+  horaire de l'automation en laissera partir), combien n'auront pas de relance ; et, quand la relance change de bloc
+  d'invitation ou de déclencheur, combien d'invitations de l'ancienne règle n'en auront plus. Chaque relance reste relue
+  juste avant de partir : un contact qui a réservé, répondu STOP, été bloqué ou déjà été relancé n'en reçoit pas.
 
 **Les versions d'un scénario.** Chaque publication d'un scénario est gardée comme version, celles faites dans la console
 comprises ; déplacer un bloc n'en est pas une. Claude les liste (`list_scenario_versions`) et peut revenir à l'une

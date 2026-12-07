@@ -151,6 +151,23 @@ describe.skipIf(!url)('scénarios écrits par l’API (Postgres)', () => {
     await pool.query(`update tenant_settings set repondeur_mode = 'equipe', repondeur_workflow_id = null where tenant_id = $1`, [tenantId]);
   });
 
+  it('🔴 une relance Calendly retient le scénario de son invitation, que sa suppression éteindrait en silence (pilote Calendly, lot C)', async () => {
+    const invit = await store.creerPublieParApi(tenantId, 'Invitation RDV', graphe('i')) as { id: string };
+    const relance = await store.creerPublieParApi(tenantId, 'Relance RDV', graphe('r')) as { id: string };
+    expect(await store.utilisationsDuScenario(tenantId, invit.id)).toEqual([]);
+    // L'identifiant en majuscules : la configuration le garde tel que donné, la relance le relit en minuscules.
+    await pool.query(
+      `insert into automations (tenant_id, name, enabled, trigger_kind, trigger_config, workflow_id)
+       values ($1, 'Sans RDV', false, 'calendly_sans_rdv', $2, $3)`,
+      [tenantId, JSON.stringify({ invitationWorkflowId: invit.id.toUpperCase(), invitationNodeId: 'n1', delai: 24, unite: 'heures' }), relance.id]);
+    expect(await store.utilisationsDuScenario(tenantId, invit.id)).toEqual(['la relance « Sans RDV », qui relance les invités de ce scénario']);
+    expect(await store.supprimerParApi(invit.id, tenantId)).toMatchObject({ utilise: expect.any(Array) });
+    expect(await store.lireParApi(tenantId, invit.id)).not.toBeNull();
+    // Le scénario qu'elle lance la retient par la règle de toute automation, une seule fois.
+    expect(await store.utilisationsDuScenario(tenantId, relance.id)).toEqual(['l’automation « Sans RDV »']);
+    expect(await store.utilisationsDuScenario(autreTenantId, invit.id)).toEqual([]);
+  });
+
   it('supprime un scénario de l’API libre, refuse un scénario de la console', async () => {
     const r = await store.creerPublieParApi(tenantId, 'Jetable', graphe('j')) as { id: string };
     expect(await store.supprimerParApi(r.id, tenantId)).toBe('ok');

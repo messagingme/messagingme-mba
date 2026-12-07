@@ -227,11 +227,19 @@ export interface AttachesDuScenario {
  *
  * 🔴 La ligne Shopify qui tient le scénario (lot 5) : `shopify_lignes.workflow_id` est en `on delete cascade` (0299), une
  * suppression emporterait l'automation en silence. Son nom vient de `NOM_DU_SCENARIO` (constantes du serveur, aucune saisie).
+ *
+ * 🔴 Une relance Calendly retient AUSSI le scénario qui envoie son invitation (pilote Calendly du CSM, lot C) : elle le vise
+ * dans sa configuration (`trigger_config->>'invitationWorkflowId'`, sans clé étrangère), et sa suppression l'éteindrait
+ * sans un mot. L'identifiant y est comparé en minuscules, comme `coerceConfigRelance` le relit, et `$2` passe par uuid
+ * avant le texte : la requête ne dépend pas de l'ordre de ses branches pour typer son paramètre.
  */
 const NOM_DE_LA_LIGNE = `case l.evenement ${Object.entries(NOM_DU_SCENARIO).map(([e, n]) => `when '${e}' then '${n}'`).join(' ')} end`;
 
 const UTILISATIONS = `
   select 'l’automation « ' || name || ' »' as u from automations where tenant_id = $1 and workflow_id = $2
+  union all
+  select 'la relance « ' || name || ' », qui relance les invités de ce scénario' from automations
+   where tenant_id = $1 and trigger_kind = 'calendly_sans_rdv' and lower(trigger_config->>'invitationWorkflowId') = $2::uuid::text
   union all
   select 'la campagne « ' || name || ' »' from campaigns
    where tenant_id = $1 and workflow_id = $2 and status in ('scheduled', 'running', 'paused')

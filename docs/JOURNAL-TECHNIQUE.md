@@ -5,6 +5,24 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-07 : pilote Calendly du CSM, lot C : le oui d'une relance dit ce que deviennent les invitations en attente
+
+- Construit la nuit du 2026-12-07, EMPILÉ sur A et B (plan `docs/superpowers/plans/2026-12-07-pilote-calendly-relance-au-oui.md`) :
+  la page que le lot B donne aux rappels de date, pour la relance des invités sans RDV, comme son cadrage le prévoyait.
+  Quand le clic laisse une relance allumée, la page compte, à l'heure de la préparation et hors de l'empreinte, les
+  invitations dont la relance est à venir (et la prochaine, avec son heure d'avant), celles dont l'échéance vient de passer
+  (la rafale du clic, et ce que le plafond horaire en laissera), celles qui n'auront pas de relance, et ce qu'une relance
+  quittée perd. Une relance retient aussi son scénario d'invitation (`UTILISATIONS`) : sa suppression est refusée.
+- Relecture indépendante : aucun 🔴, neuf 🟡. Le premier a changé la conception : la page lisait au plus 2 000 invitations
+  et, au-delà, taisait la rafale du clic (rejoué par le relecteur : 2 000 invitations récentes, 300 dues, la page disait
+  « au moins 2000 à venir », et le plafond horaire de 200 aurait laissé 100 relances en « non partie »). Le compte se fait
+  désormais EN BASE, sans plafond (`count(*) filter`), sur des seuils posés en JS, et un modèle en mémoire le suit mot pour
+  mot, comparé à la requête sur le banc. Corrigés aussi : la page compte des invitations et dit la relecture au départ (qui
+  a réservé, STOP, bloqué, déjà relancé), le plafond horaire de la rafale, le typage de `$2` dans `UTILISATIONS`
+  indépendant de l'ordre des branches, le magasin des relances déclaré avant son usage, les phrases, et les tests qui ne
+  voyaient pas certaines gardes. Dans le lot A, sa page disait d'une relance « une fois par date enregistrée » : corrigé
+  dans A avant son push. Les relances suspendues (la page ne les compte pas) au backlog.
+
 ## 2026-12-07 : pilote Calendly du CSM, lot B : la correction du client au oui
 
 - Construit la nuit du 2026-12-06 au 07 (plan `docs/superpowers/plans/2026-12-07-pilote-calendly-correction.md`), après

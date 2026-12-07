@@ -750,7 +750,7 @@ export const envoisAuOuiInertes: DepsEnvoisAuOui = {
   automations: {
     route: automationsInertes('envois.automations'), scenario: async () => null, champs: async () => [],
     antiRebondParDefautS: 3600, plafondParHeure: 200,
-    datesDuChamp: async () => [], fuseau: async () => 'Europe/Paris', toleranceMinutes: 60,
+    datesDuChamp: async () => [], fuseau: async () => 'Europe/Paris', toleranceMinutes: 60, compterRelances: async () => ({ aVenir: 0, aVenirDues: 0, aussitot: 0, perdues: 0, premiereAVenir: null }),
   },
   // Les scénarios faits dans la console (B10, livraison 7g-6).
   suppressionScenario: { route: editeurScenariosInerte('envois.suppressionScenario'), attaches: attachesInertes },

@@ -2600,6 +2600,8 @@ async function main(): Promise<void> {
     revoquer: (jeton) => revoquerGoogle(oauthGoogle, jeton),
     usages: async (email) => (await emailAccounts.boitesGmailDuCompte(email)) + (await googleConnexions.connexionsDuCompte(email)),
   };
+  /** Les relances des invités sans RDV : la page du oui les compte (lot C), la lecture de Claude les résume (lot A). */
+  const relancesCalendly = new PgRelancesCalendlyStore(pool);
   const misesEnLigne: DepsMisesEnLigne = {
     store: new PgMisesEnLigne(pool),
     scenarios: workflowStore,
@@ -2681,6 +2683,8 @@ async function main(): Promise<void> {
         )).map((c) => ({ valeur: c.valeur, dejaTirePour: c.dejaTirePour })),
         fuseau: async (t) => (await settingsStore.horairesEffectifs(t)).timezone,
         toleranceMinutes: config.AUTOMATION_DATE_TOLERANCE_MINUTES,
+        // Les invitations en attente d'une relance Calendly (lot C) : les conditions du balayage, sur le magasin entier.
+        compterRelances: (t, automationId, bloc, seuils) => relancesCalendly.compterRelances(t, automationId, bloc, seuils),
       },
       // La suppression d'un scénario de la console (B10, livraison 7g-6) : le MÊME câblage que les routes de l'éditeur, et
       // le dépôt du Builder, passé entier, pour ce qu'elle coupe.
@@ -4744,7 +4748,7 @@ async function main(): Promise<void> {
         // Et le résumé des relances des invités sans RDV (pilote Calendly du CSM, lot A), le magasin ENTIER lui aussi.
         calendly: {
           magasin: calendlyStore,
-          relances: new PgRelancesCalendlyStore(pool),
+          relances: relancesCalendly,
           disponible: calendlyBranchable(chiffrementPret, config.PUBLIC_API_URL),
         },
         // L'intégration Google Sheets (tâche 8) : la MÊME lecture que la carte (`src/google/lecture.ts`), le magasin ENTIER et

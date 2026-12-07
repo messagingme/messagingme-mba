@@ -3,6 +3,7 @@ import { MATCH_BY_WAID_SQL } from '../crm/contact-store.pg';
 import { enTransaction } from '../db/transaction';
 import type { ExecuteurSql } from '../queue/queue';
 import type { CompteAFiabiliser, ConfigRelance, Decision, FaitsDuContact, Invitation, MotifIgnore, Suspendue } from './relance';
+import type { ComptesRelance, SeuilsRelance } from './echeances-relance';
 
 /**
  * LES RELANCES CALENDLY EN BASE (`calendly_relances`, migration 0350 ; pilote Calendly du CSM, lot A). 🔴 Chaque requête
@@ -71,6 +72,36 @@ export class PgRelancesCalendlyStore {
       [tenantId, cfg.invitationWorkflowId, cfg.invitationNodeId, depuis, jusqua, automationId, limite],
     );
     return r.rows.map((l) => ({ id: l.id, waId: l.wa_id, le: l.at }));
+  }
+
+  /**
+   * Ce que deviennent les invitations du bloc encore sans décision, envoyées depuis `seuils.depuis` et jamais avant la
+   * création de l'automation (lot C) : comptées EN BASE, catégorie par catégorie, SANS plafond (une lecture bornée taisait
+   * la rafale du clic). Les mêmes conditions que `invitationsAEcheance`, le même index ; les seuils et leurs bornes sont
+   * ceux de `compterEnMemoire`, que la parité du banc compare. Sans règle d'avant (`ancienneDueDepuis` nul), `e.at >= null`
+   * n'est jamais vrai : rien n'est « dû » sous elle.
+   */
+  async compterRelances(
+    tenantId: string, automationId: string, bloc: Pick<ConfigRelance, 'invitationWorkflowId' | 'invitationNodeId'>,
+    seuils: SeuilsRelance,
+  ): Promise<ComptesRelance> {
+    const r = await this.pool.query<{ a_venir: number; a_venir_dues: number; aussitot: number; perdues: number; premiere: Date | null }>(
+      `select count(*) filter (where e.at > $6)::int as a_venir,
+              count(*) filter (where e.at > $6 and e.at >= $8)::int as a_venir_dues,
+              count(*) filter (where e.at <= $6 and e.at >= $7)::int as aussitot,
+              count(*) filter (where e.at < $7 and e.at >= $8)::int as perdues,
+              min(e.at) filter (where e.at > $6) as premiere
+         from workflow_node_events e
+         join automations a on a.id = $5 and a.tenant_id = $1
+        where e.tenant_id = $1 and e.workflow_id = $2 and e.node_id = $3 and e.kind = 'sent'
+          and e.wa_id <> 'anonyme'
+          and e.at >= greatest($4::timestamptz, a.created_at)
+          and not exists (select 1 from calendly_relances r where r.automation_id = $5 and r.invitation_id = e.id)`,
+      [tenantId, bloc.invitationWorkflowId, bloc.invitationNodeId, seuils.depuis, automationId, seuils.aVenirApres,
+        seuils.aussitotDepuis, seuils.ancienneDueDepuis],
+    );
+    const l = r.rows[0]!;
+    return { aVenir: l.a_venir, aVenirDues: l.a_venir_dues, aussitot: l.aussitot, perdues: l.perdues, premiereAVenir: l.premiere };
   }
 
   /**

@@ -5,6 +5,7 @@ import type { DepsEnvoisAuOui } from '../src/mise-en-ligne/envois';
 import type { WorkflowGraph } from '../src/workflow/graph';
 import type { Rayon } from '../src/workflow/rayon';
 import { LimiteOffreError } from '../src/offres/refus';
+import { compterEnMemoire } from '../src/calendly/echeances-relance';
 import { AUTRE, T, WF, WF2, graphe } from './mise-en-ligne-fixtures';
 
 /**
@@ -93,6 +94,8 @@ export function monterAutomations() {
   const store = new FauxAutomations();
   /** Les dates du champ « rdv » et ce qui a déjà tiré, que la page du oui compte (pilote Calendly du CSM, lot B). */
   const dates: Array<{ valeur: string; dejaTirePour: string | null }> = [];
+  /** Les invitations encore sans décision de relance, que la page du oui d'une relance compte (pilote Calendly, lot C). */
+  const invitations: Array<{ workflowId: string; nodeId: string; at: Date }> = [];
   store.lignes.set(A_ETEINTE, automation({
     id: A_ETEINTE, name: 'Demande RDV', triggerKind: 'keyword', triggerConfig: { keywords: ['rdv', 'Rendez-vous'], mode: 'contains' },
   }));
@@ -128,6 +131,10 @@ export function monterAutomations() {
       ? dates.filter((d) => d.valeur >= borneBasse) : []),
     fuseau: async () => 'Europe/Paris',
     toleranceMinutes: 60,
+    // Le modèle de la requête (`compterEnMemoire`), sur les invitations du bloc.
+    compterRelances: async (tenant, _a, bloc, seuils) => compterEnMemoire(tenant === T
+      ? invitations.filter((i) => i.workflowId === bloc.invitationWorkflowId && i.nodeId === bloc.invitationNodeId).map((i) => i.at)
+      : [], seuils),
   };
-  return { store, route, oui, graphes, dates };
+  return { store, route, oui, graphes, dates, invitations };
 }

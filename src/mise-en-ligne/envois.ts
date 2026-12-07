@@ -71,6 +71,7 @@ import type { ActionDeLEspace } from '../agent/actions.pg';
 import type { ConditionGroup } from '../workflow/conditions';
 import type { WorkflowGraph } from '../workflow/graph';
 import type { DateDuChamp } from '../automation/echeances';
+import type { ComptesRelance, SeuilsRelance } from '../calendly/echeances-relance';
 import { createHash } from 'node:crypto';
 import { connecteurHttp, modifierSystemeHttp, patchSchema, type AgentSourcesRouteDeps } from '../http/agent-sources';
 import { preparerPatchSource, verifierAdresseSource } from '../agent/source-configuration';
@@ -272,6 +273,14 @@ export interface DepsEnvoisAuOui {
     fuseau(tenantId: string): Promise<string>;
     /** La tolérance des rappels de date (`AUTOMATION_DATE_TOLERANCE_MINUTES`) : celle du balayage. */
     toleranceMinutes: number;
+    /**
+     * Ce que deviennent les invitations d'un bloc encore sans décision de relance, pour des seuils
+     * (`PgRelancesCalendlyStore.compterRelances`, compté en base sans plafond) : la page du oui d'une relance Calendly dit
+     * ce que le clic leur fait (pilote Calendly du CSM, lot C).
+     */
+    compterRelances(
+      tenantId: string, automationId: string, bloc: { invitationWorkflowId: string; invitationNodeId: string }, seuils: SeuilsRelance,
+    ): Promise<ComptesRelance>;
   };
   /**
    * La suppression d'un scénario fait dans la console (B10, livraison 7g-6) : le MÊME câblage que les routes de l'éditeur

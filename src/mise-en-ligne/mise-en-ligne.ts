@@ -23,9 +23,11 @@ import {
   ACTION_INCONNUE, estDemandeEnvoi, estEnvoiGarde, executerEnvoi, libelleEnvoi, personneDe, recapitulatifEnvoi, releverEnvoi,
   type ContexteExecution, type DemandeEnvoi, type DepsEnvoisAuOui, type EnvoiGarde,
 } from './envois';
-import { coerceConfigAvantDate } from '../automation/avant-date';
+import { coerceConfigAvantDate, minutesDuDelai } from '../automation/avant-date';
 import type { ReglageAutomation } from '../automation/reglage';
 import { borneBasseDesDates, echeancesDuOui, enteteEcheances, estPlafonnee, ligneRegleQuittee, lignesEcheances, rappelsAVenir } from '../automation/echeances';
+import { echeancesDesComptes, lignesRelances, seuilsDeRelance, type EcheancesRelance } from '../calendly/echeances-relance';
+import { coerceConfigRelance, type ConfigRelance } from '../calendly/relance';
 
 /**
  * LE OUI DE MISE EN LIGNE (lot 1 du CSM virtuel, B2, plan `docs/superpowers/plans/2026-11-24-csm-lot1-c-clic-et-versions.md`,
@@ -346,12 +348,61 @@ async function echeancesAuOui(
   }
 }
 
+/**
+ * Ce qu'un oui fait aux invitations en attente d'une relance Calendly (pilote Calendly du CSM, lot C) : la relance qui
+ * restera allumée après le clic, ou celle qu'il quitte. Comme les échéances des dates : comptées à la préparation, hors
+ * de l'empreinte, et une lecture qui échoue le dit sans bloquer la page.
+ */
+async function relancesAuOui(
+  deps: DepsMisesEnLigne, tenant: string, g: Extract<ActionGardee, { type: 'configuration_automation' }>,
+): Promise<string[]> {
+  const enRelance = (r: Omit<ReglageAutomation, 'name'>) =>
+    r.enabled && r.triggerKind === 'calendly_sans_rdv' ? coerceConfigRelance(r.triggerConfig) : null;
+  const avantBrut = enRelance(g.reglageDeDepart);
+  const apres = enRelance(g.reglage);
+  // La relance d'avant est QUITTÉE quand le clic change de déclencheur ou de bloc d'invitation : ses relances en attente ne
+  // partiront plus (un autre bloc a ses propres invitations, comptées comme pour un allumage).
+  const memeBloc = (x: ConfigRelance, y: ConfigRelance): boolean =>
+    x.invitationWorkflowId === y.invitationWorkflowId && x.invitationNodeId === y.invitationNodeId;
+  const quittee = avantBrut !== null && (apres === null || !memeBloc(avantBrut, apres)) ? avantBrut : null;
+  if (apres === null && quittee === null) return [];
+  const a = deps.envois.automations;
+  const delaiMs = (c: ConfigRelance): number => minutesDuDelai(c.delai, c.unite) * 60_000;
+  try {
+    const now = deps.maintenant();
+    const toleranceMs = a.toleranceMinutes * 60_000;
+    let ech: EcheancesRelance | null = null;
+    if (apres !== null) {
+      // Un autre bloc : ses invitations se comptent comme pour un allumage (aucune règle d'avant sur elles).
+      const avantMs = quittee === null && avantBrut !== null ? delaiMs(avantBrut) : null;
+      const seuils = seuilsDeRelance(now, toleranceMs, delaiMs(apres), avantMs);
+      ech = echeancesDesComptes(await a.compterRelances(tenant, g.automation, apres, seuils), seuils, delaiMs(apres), avantMs);
+    }
+    let quittees = 0;
+    if (quittee !== null) {
+      // Ses invitations encore dues : à délai inchangé, celles à venir et celles dans la tolérance.
+      const c = await a.compterRelances(tenant, g.automation, quittee, seuilsDeRelance(now, toleranceMs, delaiMs(quittee), null));
+      quittees = c.aVenir + c.aussitot;
+    }
+    if (ech === null && quittees === 0) return [];
+    const ctx = {
+      changement: apres !== null && quittee === null && avantBrut !== null,
+      nouveauBloc: apres !== null && quittee !== null,
+      plafondParHeure: g.plafondParHeure,
+    };
+    return lignesRelances(ech, quittees, await a.fuseau(tenant), ctx, now);
+  } catch (e) {
+    journaliser('warn', 'relances_au_oui_illisibles', { tenantId: tenant, automation: g.automation, erreur: e instanceof Error ? e.message : String(e) });
+    return ['Les relances en attente n’ont pas pu être comptées à la préparation.'];
+  }
+}
+
 async function recapitulatifDe(deps: DepsMisesEnLigne, tenant: string, gardees: readonly ActionGardee[]): Promise<string[]> {
   const lignes: string[] = [];
   for (const g of gardees) {
     switch (g.type) {
       case 'configuration_automation':
-        lignes.push(...recapitulatifEnvoi(g), ...(await echeancesAuOui(deps, tenant, g)));
+        lignes.push(...recapitulatifEnvoi(g), ...(await echeancesAuOui(deps, tenant, g)), ...(await relancesAuOui(deps, tenant, g)));
         break;
       case 'publier': {
         const perdus = await contactsEnCoursPerdus(deps, tenant, g.scenario, g.graphe);

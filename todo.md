@@ -1,5 +1,17 @@
 # todo.md : backlog
 
+## 🟡 Pilote Calendly du CSM, lot C (la page du oui d'une relance) : ce qui reste de la relecture (2026-12-07, aucun rouge)
+
+- Les relances suspendues ne sont pas comptées par la page, alors que le clic change leur sort : un délai raccourci
+  recalcule leur borne d'abandon (de 24 h à 1 h pour une relance passée de 24 h à 10 minutes, abandonnées à la passe
+  suivante) ; après un changement de bloc, elles restent lues par automation et peuvent encore partir ; après avoir quitté
+  la relance, elles restent `suspendue` pour toujours. Une ligne « N relances suspendues » quand il y en a.
+- Retirer le bloc d'invitation en publiant une nouvelle version du scénario éteint encore la relance sans un mot : la
+  publication ne regarde pas les relances qui visent ses blocs (`controlesDePublication`).
+- La description de `get_scenario` énumère `used_by` sans la relance (la changer impose `doc:md` et `vitrine:cas`).
+- La page compte des invitations : un même contact invité deux fois compte deux fois, et un contact qui a déjà réservé
+  aussi (la relecture au départ l'écarte, la page le dit sans le chiffrer).
+
 ## 🟡 Pilote Calendly du CSM, lot B (la correction au oui) : ce qui reste de la relecture (2026-12-07, aucun rouge)
 
 - Hors lot, déjà là avant : le balayage « avant ou après une date » lit au plus 500 candidats par automation et par
