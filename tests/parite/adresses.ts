@@ -79,7 +79,6 @@ export const RESTE_A_L_EDITEUR = {
   rangement_du_formulaire: { bloc: 'le rangement des réponses propre à un bloc Formulaire', raison: CONSENTEMENT },
   // Avant la 7g déjà, la décision 26 du menu « Scénario » (lot 2) : ce délai ne se règle que dans la console.
   delai_du_template: { bloc: 'le délai « pas de réponse » d’un template', raison: DECISION_Q1A },
-  bouton_de_lien: { bloc: 'un Message rapide à bouton de lien', raison: DECISION_Q1A },
   puis_sans_attendre: {
     bloc: 'la suite « Puis, sans attendre » d’un Message rapide à réponses rapides', raison: DECISION_Q1A,
   },

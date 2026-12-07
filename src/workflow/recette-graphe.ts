@@ -12,7 +12,7 @@ import {
   type EtapeAppelApi, type EtapeAttente, type EtapeEmail, type EtapeExtraire, type EtapeFonctionJs, type EtapeFormulaire,
   type EtapeMessage, type EtapeQuestion, type EtapeTemplate, type LigneMenu, type Lu, type Operation, type RefusRecette,
   type SourceRecette, type UniteAttente, ATTENTE_MAX_JOURS, CHAMPS_SANS_ADRESSE, empreinteRecette, lireRecette, OPERATIONS_MAX,
-  SOURCE_MAINTENANT, VALEUR_CHAMP_RECETTE_MAX,
+  SOURCE_MAINTENANT, VALEUR_CHAMP_RECETTE_MAX, LIEN_TEXTE_MAX,
   type ClauseCondition, type EtapeAgent, type EtapeCondition, type FamilleCondition, ATTRIBUTS_CONDITION, CHAMP_DERNIER_MESSAGE,
   CHAMP_LANGUE, CHAMP_PAYS, CLAUSES_FAMILLE_MAX, OPERATEURS_DATE, OPERATEURS_JSON, OPERATEURS_NOMBRE, OPERATEURS_OUI_NON,
   OPERATEURS_TEXTE, SORTIES_RESERVEES_AGENT,
@@ -681,8 +681,12 @@ function compilerTemplate(e: EtapeTemplate, chemin: string, cheminArbre: Chemin,
 
 function compilerMessage(e: EtapeMessage, chemin: string, cheminArbre: Chemin, profondeur: number, refs: ReferencesResolues, chantier: Chantier): Lu<string> {
   const reponses = e.reponses ?? [];
+  // Le bouton de lien : les trois clés que la console pose quand on coche sa case, et que le moteur lit (`actionOf`).
+  // Sans réponses rapides (la lecture les a refusées à côté), la signature reste celle d'un message simple, « [] ».
+  const lien = e.message.lien;
   const id = poser(chantier, cheminArbre, 'quick_message', profondeur, {
     body: e.message.texte, quickReplies: reponses.map((r) => r.texte), ...(e.message.fichier ? { imageUrl: e.message.fichier.url } : {}),
+    ...(lien ? { lienActif: true, lienTexte: lien.texte, lienUrl: lien.url } : {}),
   }, JSON.stringify(reponses.map((r) => r.texte)));
   const b = compilerBranches(id, reponses, (texte) => reponses.findIndex((r) => r.texte === texte), 'reponses', chemin, cheminArbre, profondeur, refs, chantier);
   if (!b.ok) return b;
@@ -1157,10 +1161,25 @@ function lireGraphe(g: WorkflowGraph, chemins: Map<string, WorkflowNode>, emprei
     }
 
     if (n.type === 'quick_message') {
-      if (n.data.lienActif === true) return indescriptible('un message à bouton de lien');
       const textes = Array.isArray(n.data.quickReplies) ? (n.data.quickReplies as unknown[]).map((q) => String(q ?? '').trim()) : [];
-      if (textes.some((t) => t === '')) return indescriptible('une réponse rapide vide');
       const fichier = String(n.data.imageUrl ?? '').trim();
+      if (n.data.lienActif === true) {
+        // Le bouton de lien (2026-12-07) : le moteur vide les réponses rapides d'un tel bloc, donc une réponse ou une
+        // sortie `btn:` à côté ne se décrit pas ; un libellé ou une adresse que la recette refuserait non plus.
+        const lien = { texte: String(n.data.lienTexte ?? '').trim(), url: String(n.data.lienUrl ?? '').trim() };
+        if (textes.some((t) => t !== '') || aretes.some((a) => a.sourceHandle !== undefined)) return indescriptible('un bouton de lien à côté de réponses rapides');
+        if (lien.texte === '' || lien.texte.length > LIEN_TEXTE_MAX || !/^https?:\/\/[^\s/]+\/?\S*$/.test(lien.url)) {
+          return indescriptible('un bouton de lien sans libellé, au libellé trop long, ou sans adresse http ou https');
+        }
+        const etape: EtapeMessage = { message: { texte: String(n.data.body ?? ''), ...(fichier !== '' ? { fichier: { url: fichier } } : {}), lien } };
+        if (libre[0]) {
+          const suite = lire(libre[0].target, [...ici, 's']);
+          if (!suite.ok) return suite;
+          etape.suite = suite.valeur;
+        }
+        return { ok: true, valeur: etape };
+      }
+      if (textes.some((t) => t === '')) return indescriptible('une réponse rapide vide');
       const etape: EtapeMessage = { message: { texte: String(n.data.body ?? ''), ...(fichier !== '' ? { fichier: { url: fichier } } : {}) } };
       const branches: Branche[] = [];
       for (const [i, texte] of textes.entries()) {

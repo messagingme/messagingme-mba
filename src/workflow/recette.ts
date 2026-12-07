@@ -52,7 +52,13 @@ export interface EtapeTemplate {
   si_clic?: Branche[];
 }
 export interface EtapeMessage {
-  message: { texte: string; fichier?: { url: string } };
+  /**
+   * `lien` : le bouton de lien du message rapide (le message interactif de WhatsApp à bouton de lien), au lieu de réponses rapides, que Meta exclut à
+   * côté ; dans la recette depuis le 2026-12-07 (essai 353 : sans lui, le CSM n'avait qu'un modèle de Meta pour inviter
+   * un client qui vient d'écrire). Le moteur l'envoie tel quel (`lienActif`, `lienTexte`, `lienUrl` du bloc), et un lien
+   * Calendly y reçoit de quoi rattacher la réservation au contact.
+   */
+  message: { texte: string; fichier?: { url: string }; lien?: { texte: string; url: string } };
   reponses?: Branche[];
   autre_reponse?: Etape;
   suite?: Etape;
@@ -222,6 +228,8 @@ export const MAX_BOUTONS_TEMPLATE = 10;
 export const LONGUEUR_CHAMP_MAX = 64;
 export const LONGUEUR_TEXTE_VARIABLE_MAX = 1024;
 export const LONGUEUR_URL_FICHIER_MAX = 2048;
+/** Meta : 20 caractères pour le libellé du bouton de lien d'un message interactif (`display_text`). */
+export const LIEN_TEXTE_MAX = 20;
 /** Chaque fichier se télécharge une fois à l'écriture pour être vérifié : leur nombre borne la durée de l'appel. */
 export const MAX_FICHIERS_RECETTE = 10;
 /** Les attributs de la fiche qu'une variable peut citer : le nom du profil WhatsApp et le numéro. */
@@ -345,6 +353,11 @@ const MESSAGE = z.object({
   texte: z.string(),
   fichier: z.object({
     url: z.string().trim().max(LONGUEUR_URL_FICHIER_MAX).regex(/^https:\/\/[^\s/]+\/?\S*$/),
+  }).strict().optional(),
+  // Les règles de `problemeLienBouton` (moteur), dites à l'écriture : un libellé, une adresse http ou https.
+  lien: z.object({
+    texte: z.string().trim().min(1).max(LIEN_TEXTE_MAX),
+    url: z.string().trim().max(LONGUEUR_URL_FICHIER_MAX).regex(/^https?:\/\/[^\s/]+\/?\S*$/),
   }).strict().optional(),
 }).strict();
 const AGENT = z.object({ agent_id: z.uuid() }).strict();
@@ -1039,15 +1052,21 @@ function lireEtape(brut: unknown, chemin: string, profondeur: number, compte: Co
 
   const m = lireAvec(MESSAGE, objet.message, `${chemin}.message`);
   if (!m.ok) return m;
-  const etape: EtapeMessage = { message: { texte: m.valeur.texte, ...(m.valeur.fichier ? { fichier: m.valeur.fichier } : {}) } };
+  const etape: EtapeMessage = {
+    message: {
+      texte: m.valeur.texte, ...(m.valeur.fichier ? { fichier: m.valeur.fichier } : {}), ...(m.valeur.lien ? { lien: m.valeur.lien } : {}),
+    },
+  };
   if (objet.reponses !== undefined) {
     const r = lireBranches(objet.reponses, `${chemin}.reponses`, MAX_REPONSES_RAPIDES, MAX_TEXTE_REPONSE_RAPIDE, profondeur, compte);
     if (!r.ok) return r;
     if (r.valeur.length > 0) etape.reponses = r.valeur;
   }
+  // Meta envoie un bouton de lien OU des réponses rapides (deux messages interactifs distincts) : jamais les deux.
+  if (etape.message.lien && etape.reponses) return refus(`${chemin}.reponses`, 'un message à bouton de lien n’a pas de réponses rapides : Meta envoie l’un ou l’autre');
   if (m.valeur.texte.trim() === '') return refus(`${chemin}.message.texte`, 'vide');
   // Meta borne le corps d'un interactif et la légende d'un fichier à 1 024 ; un texte simple à 4 096.
-  const plafond = etape.reponses || etape.message.fichier ? TEXTE_MAX_AVEC_FICHIER_OU_BOUTON : TEXTE_MAX_SIMPLE;
+  const plafond = etape.reponses || etape.message.fichier || etape.message.lien ? TEXTE_MAX_AVEC_FICHIER_OU_BOUTON : TEXTE_MAX_SIMPLE;
   if (m.valeur.texte.length > plafond) return refus(`${chemin}.message.texte`, `${plafond} caractères au plus`);
   // Un message sans réponse rapide n'attend pas le contact (`walk`, moteur) : sa seule suite est l'étape d'après.
   if (etape.reponses) {
@@ -1132,15 +1151,19 @@ const etapeDoc = z.union([
   }),
   z.strictObject({
     message: z.strictObject({
-      texte: z.string().min(1).max(TEXTE_MAX_SIMPLE).describe(`${TEXTE_MAX_SIMPLE} characters; ${TEXTE_MAX_AVEC_FICHIER_OU_BOUTON} with a file or quick replies.`),
+      texte: z.string().min(1).max(TEXTE_MAX_SIMPLE).describe(`${TEXTE_MAX_SIMPLE} characters; ${TEXTE_MAX_AVEC_FICHIER_OU_BOUTON} with a file, quick replies or a link button.`),
       fichier: z.strictObject({
         url: z.string().max(LONGUEUR_URL_FICHIER_MAX).describe('A public https address, read at each send: JPEG, PNG or GIF image, MP4 video, PDF.'),
       }).optional(),
+      lien: z.strictObject({
+        texte: z.string().min(1).max(LIEN_TEXTE_MAX).describe('The label of the button.'),
+        url: z.string().max(LONGUEUR_URL_FICHIER_MAX).describe('The http or https address the button opens. A Calendly booking link gets what attaches the booking to the contact.'),
+      }).optional().describe('ONE link button instead of quick replies (Meta sends one or the other): a message to a contact who has just written, e.g. a booking link, with no template, no Meta review and no consent to attest. The message does not wait: its next step is suite.'),
     }),
     reponses: z.array(brancheDoc.extend({ texte: z.string().min(1).max(MAX_TEXTE_REPONSE_RAPIDE) })).max(MAX_REPONSES_RAPIDES).optional()
-      .describe(`Up to ${MAX_REPONSES_RAPIDES} quick replies, distinct, in the order the contact sees them.`),
+      .describe(`Up to ${MAX_REPONSES_RAPIDES} quick replies, distinct, in the order the contact sees them; never with lien.`),
     autre_reponse: suiteDoc.optional().describe('With quick replies: the contact writes instead of tapping.'),
-    suite: suiteDoc.optional().describe('Without quick replies: the step played right after (the message does not wait).'),
+    suite: suiteDoc.optional().describe('Without quick replies (a plain message, or one with lien): the step played right after (the message does not wait).'),
   }),
   z.strictObject({
     agent: z.strictObject({ agent_id: z.uuid() }).describe('An active AI agent of the workspace; it holds the conversation and leaves it through one of its outputs. Without any output key, as before: its stop rules, the hand-over to a human and no reply end the scenario, no source, the cap and a failure go to the team.'),

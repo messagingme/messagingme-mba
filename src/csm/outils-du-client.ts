@@ -127,7 +127,10 @@ export const OUTILS_DU_CLIENT: readonly OutilDuClient[] = [
     famille: 'agenda',
     voie: 'direct',
     prevenir: 'Quand l’offre de l’espace l’inclut (le niveau qui s’en sert dit laquelle), par notre intégration native (Tools > Intégrations > '
-      + 'Calendly, depuis le 2026-12-04) : la personne y colle un jeton personnel, et les rendez-vous pris par le lien '
+      + 'Calendly, depuis le 2026-12-04 ; un compte Calendly GRATUIT suffit, dites-le d’emblée). La personne crée un jeton '
+      + 'personnel dans Calendly (menu de son profil > Developer > onglet Personal access tokens > « Create personal '
+      + 'access token » ; à l’étape « Portées du jeton », elle garde cochés Planification, Gestion des utilisateurs et '
+      + 'Webhooks) et le colle dans la console, jamais dans la conversation ; les rendez-vous pris par le lien '
       + 'envoyé dans un bouton de Messaging Me remontent sur la fiche (RDV pris, date, conseiller) et déclenchent les '
       + 'automations « RDV pris », « déplacé », « annulé », sans webhook à poser. Sinon, de lui-même, sur toutes les '
       + 'offres de Calendly, Free comprise, depuis le 2026-11-06 : une réservation, une annulation, '

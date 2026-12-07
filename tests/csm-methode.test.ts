@@ -124,13 +124,24 @@ describe('ce que la consigne nomme', () => {
       // La reprise après une coupure (décision de Julien du 2026-12-07, pilote Calendly du CSM) : relire avant de rejouer.
       'Lire l’espace, et le bilan de santé d’abord': [
         '`get_setup_state`', '`list_members`', '**Après une coupure**', '`list_automations`', '`get_go_live`', '`update_automation`',
+        // Essai 353 : le dessin d'un tiers perdu à la coupure, un état affirmé de mémoire.
+        'demandez à la personne comment il est réglé', '**Un état se lit au moment de l’affirmer**',
       ],
       'Mener l’entretien': [
         '`simulate_scenario`', '`get_scenario_test_link`', '`propose_go_live`', '« Activer sur WhatsApp »', '`get_go_live`',
         '`list_delivery_errors`', '`get_contact_journey`',
+        // Essai 353 : mis en ligne sans le clic (un agent, un répondeur), allumé à la main, permissions à élargir.
+        '`update_automation`', '`set_default_responder`', 'Rien ne part aux clients sans le clic de la personne',
+        'ne demandez jamais à la personne de', 'changer ses permissions', 'aucun outil qui écrit avant ce oui',
+        'ce que cessera de faire un objet existant', 'devinez rien de ce qu’elle sait', '`get_messages`',
       ],
-      'Faire ou faire faire': ['`get_plan`'],
-      'L’offre d’un niveau': ['`subscribe_pro`', '`get_plan`'],
+      'Construire un agent IA': ['en trois tours', '`test_agent`', '« je le mets en ligne sur votre numéro ? »', '`preview_site`', '`activate_agent`'],
+      'Les messages': ['message rapide', '`get_template_status`', 'il suffit d’écrire', '`set_incoming_webhook_secret`'],
+      'Faire ou faire faire': [
+        '`get_plan`', 'pas même dans', 'une option que vous proposez', 'dites-le une fois',
+        'branché dans Claude', 'son accord explicite', 'garde la main',
+      ],
+      'L’offre d’un niveau': ['`subscribe_pro`', '`get_plan`', '`list_templates`', '`create_template`', 'que Meta a gardée', '`regles-whatsapp`'],
       'Nommer les étiquettes et les champs': [
         '`list_tags`', '`list_fields`', `${LONGUEUR_NOM_MAX} caractères au plus`, ...CLES_RESERVEES.map((c) => `\`${c}\``),
       ],
@@ -138,6 +149,16 @@ describe('ce que la consigne nomme', () => {
       'Hors du catalogue': ['`contact_support`', 'la compétence `faq`'],
     };
     for (const [titre, mots] of Object.entries(attendus)) for (const mot of mots) expect(partie(titre), `${titre} : ${mot}`).toContain(mot);
+  });
+
+  it('🔴 l’essai 353 : vouvoyer sans condition, tout en français, la personne décide de ce qui part ; les prix de Meta lus, plus tus', () => {
+    const m = methode();
+    const debut = m.slice(0, m.indexOf('\n## '));
+    expect(debut).toContain('même si elle vous tutoie');
+    expect(debut).toContain('écrivez tout en français');
+    expect(debut).toContain('elle décide de');
+    // Décision de Julien du 2026-12-07 : la méthode s'aligne sur `regles-whatsapp`, qui exige le prix avant le modèle.
+    expect(m).not.toContain('ni ce que Meta facture');
   });
 });
 

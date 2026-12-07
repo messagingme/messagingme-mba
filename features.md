@@ -4095,6 +4095,12 @@ aussi tout faire depuis la console, sans Claude Code (2026-10-22, voir la carte 
   mène à une relance ou à l'équipe ; une Action pose ou retire des étiquettes et donne une valeur à des champs, ou
   les vide, jamais le consentement. Claude monte ainsi un parcours de qualification de leads, et relit de même un
   scénario de la console fait de ces blocs.
+  ✅ **Un message rapide à bouton de lien dans la recette** (2026-12-07, plan
+  `docs/superpowers/plans/2026-12-07-csm-lot2-corrections-essai-353.md`, B5) : le bouton qui ouvre une adresse (un
+  libellé de 20 caractères, une adresse http ou https), au lieu de réponses rapides, comme la case de la console.
+  Claude invite ainsi un client qui vient d'écrire, par exemple à prendre rendez-vous, sans modèle à faire approuver par
+  Meta ni accord marketing à attester ; un lien Calendly y reçoit de quoi rattacher la réservation au contact. Un
+  scénario de la console qui porte un tel bouton se relit désormais par sa recette.
   🔴 **Par l'API, toute écriture publie aussitôt**, sans brouillon : le scénario n'écrit à personne tant qu'un envoi
   ou le répondeur ne le lance pas. Un template encore en revue chez Meta fait refuser l'appel entier.
   ⚠️ **L'API ne modifie et ne supprime que ses propres scénarios** : un scénario dessiné dans la console reste à la

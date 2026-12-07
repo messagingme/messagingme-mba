@@ -113,13 +113,6 @@ const EXEMPLES: Readonly<Record<Entree, Exemple>> = {
       edges: [arete('t', 'h', 'btn:0'), ...(avec ? [arete('t', 'r', SORTIE_TIMEOUT)] : [])],
     }),
   },
-  bouton_de_lien: {
-    motif: 'un message à bouton de lien',
-    graphe: (avec) => ({
-      nodes: [bloc('m', 'quick_message', { body: 'Notre catalogue', ...(avec ? { lienActif: true, lienTexte: 'Voir', lienUrl: 'https://exemple.fr' } : {}) })],
-      edges: [],
-    }),
-  },
   puis_sans_attendre: {
     motif: 'une sortie de message inconnue',
     graphe: (avec) => ({

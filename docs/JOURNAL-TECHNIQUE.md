@@ -5,6 +5,39 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-07 : CSM virtuel, lot 2, les corrections de l'essai 353, livraison 1 : la méthode, les besoins et le bouton de lien dans la recette
+
+Plan `docs/superpowers/plans/2026-12-07-csm-lot2-corrections-essai-353.md` (A et B5). Écrit dans une copie à part, sur
+`origin/main`.
+
+- **L'essai 353** (2026-12-07, SANDBOX, Julien dans le rôle du client) a joué les sept besoins de la compétence
+  `accompagner` : ce que le CSM construit marche en vrai, mais il met en ligne sans le oui, devine au lieu de demander et
+  ouvre les outils du client sans accord. Rapport privé : `docs/prive/ESSAI-353-ECARTS.md`.
+- **La méthode** (`src/csm/methode.ts`) : rien ne part aux clients sans le clic de la personne (`propose_go_live`,
+  `update_automation` et `set_default_responder` préparent ; sur un refus de Claude Code, un oui dans la conversation et
+  une seule relance, jamais un changement de permissions) ; un agent IA se construit en trois tours (la solution, les
+  choix du client, le résultat montré par `test_agent`) ; demander au lieu de deviner, et lire un état au moment de
+  l'affirmer ; un outil du client ne s'ouvre qu'avec son accord ; un prix de Meta se dit lu dans l'outil, avec la date de
+  sa grille (décision 1 de Julien) ; vouvoiement sans condition, tout en français.
+- **Les besoins** : le niveau Simple de `agenda` envoie un message rapide à bouton de lien vers la page de réservation ;
+  Calendly : un compte gratuit suffit, le chemin du jeton et ses portées ; la relance de devis ouvre par le modèle (une
+  recette refuse une attente avant le premier envoi), son délai vit dans l'automation, et le webhook qui déclenche des
+  envois porte un secret ; le message d'absence ne recopie plus les horaires en dur.
+- **B5, le bouton de lien dans la recette** (`src/workflow/recette.ts`, `recette-graphe.ts`) : `message.lien` (un libellé
+  de 20 caractères au plus, une adresse http ou https), exclusif des réponses rapides, compile vers le bloc que la
+  console pose (`lienActif`, `lienTexte`, `lienUrl`) et se relit dans l'autre sens. Un bloc de la console à bouton de
+  lien, que `get_scenario` refusait de décrire, devient lisible et réécrivable en brouillon ; les empreintes des
+  recettes existantes ne bougent pas.
+- **Vérifié** : `tests/workflow-recette-lien.test.ts`, `tests/csm-recettes-serveur.test.ts` (chaque recette du catalogue
+  passe le validateur de `create_scenario`, qui aurait refusé l'ancienne relance) et la consigne de la méthode ; onze
+  mutations vues rouges, fichiers restaurés à l'empreinte. **Relecture indépendante** : aucun 🔴 ; une empreinte de
+  fiche d'aide restée périmée, corrigée ; onze 🟡, faits dans la livraison 2 (B6 du plan), dont la forme d'étape que
+  `create_scenario` annonce à Claude, qui ne dit pas encore `lien`, et la règle d'adresse du moteur, plus stricte que
+  celle de la recette.
+- **Piège du poste** : sous Git Bash, `ln -s` COPIE un dossier au lieu de le lier, et le `node_modules` partagé est en
+  retard sur le verrou (zod 4.4.3 contre 4.6.7) : `sdk-contrat` et `mcp-modeles-format` y sont rouges en local, et un SDK
+  régénéré avec lui est faux. La copie a reçu un vrai `npm ci`.
+
 ## 2026-12-07 : WooCommerce, lot 3 : le rattrapage des commandes passées, la preuve par UTM, les critères et les achats
 
 Plan `docs/superpowers/plans/2026-12-07-woocommerce-lot-3-rattrapage-segments-ventes.md` (et ses écarts). Écrit dans la

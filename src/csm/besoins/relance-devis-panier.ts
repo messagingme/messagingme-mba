@@ -27,12 +27,16 @@ const CONSTRUCTION_DU_DELAI = [
   `La condition « a écrit depuis le devis » compte ${DELAI_JOURS} jours, le délai de l’automation qui lance la relance (`
     + `« ${DELAI_JOURS} jours après » la date du devis). Un autre délai, celui que la personne a dit, se change aux deux `
     + 'endroits : sinon un client qui a répondu serait relancé, ou un client muet ne le serait pas.',
+  'Le délai vit dans l’automation de Messaging Me, jamais dans une passerelle : le logiciel (ou Make) appelle à chaque '
+    + 'devis envoyé, sans attendre ni relire les devis en attente (essai 353 : un Make réglé pour n’envoyer que les devis '
+    + 'de trois jours aurait doublé le délai).',
 ] as const;
 
 /**
- * La relance type : lancée par l'automation à l'échéance, elle ne part pas si le client a écrit depuis le devis,
- * attend les heures d'ouverture, puis envoie le modèle à trois réponses en un clic. La condition passe AVANT
- * l'attente : elle juge le délai exact, qu'une attente du week-end n'allonge pas.
+ * La relance type : lancée par l'automation à l'échéance, elle ne part pas si le client a écrit depuis le devis, puis
+ * envoie le modèle à trois réponses en un clic. 🔴 Sans attente des heures d'ouverture devant le modèle : un scénario
+ * dont une attente précède le premier envoi est refusé (`ouvertureApi`, la règle de la console), et la recette d'avant
+ * l'a été à l'essai 353. La relance part donc à l'heure de la date du devis, plus le délai.
  */
 const relanceDeDevis = (nom: string, modele: string, variables: Record<string, SourceRecette>): Recette => ({
   nom,
@@ -44,28 +48,25 @@ const relanceDeDevis = (nom: string, modele: string, variables: Record<string, S
       }],
     }],
     sinon: {
-      attente: { heures_ouvrees: true },
-      suite: {
-        template: { nom: modele, langue: 'fr', variables },
-        boutons: [
-          {
-            texte: 'Je valide le devis',
+      template: { nom: modele, langue: 'fr', variables },
+      boutons: [
+        {
+          texte: 'Je valide le devis',
+          suite: {
+            action: [{ etiquette: 'devis_accepte' }],
             suite: {
-              action: [{ etiquette: 'devis_accepte' }],
-              suite: {
-                message: { texte: 'Merci ! Nous revenons vers vous très vite pour la suite.' },
-                suite: { humain: {} },
-              },
+              message: { texte: 'Merci ! Nous revenons vers vous très vite pour la suite.' },
+              suite: { humain: {} },
             },
           },
-          { texte: 'J’ai une question', suite: { humain: {} } },
-          {
-            texte: 'Pas pour le moment',
-            suite: { message: { texte: 'C’est noté, merci de votre réponse. Nous restons à votre disposition.' } },
-          },
-        ],
-        autre_reponse: { humain: {} },
-      },
+        },
+        { texte: 'J’ai une question', suite: { humain: {} } },
+        {
+          texte: 'Pas pour le moment',
+          suite: { message: { texte: 'C’est noté, merci de votre réponse. Nous restons à votre disposition.' } },
+        },
+      ],
+      autre_reponse: { humain: {} },
     },
   },
 });
@@ -162,8 +163,8 @@ export const RELANCE_DEVIS_PANIER: Besoin = {
       prerequis: [{ quoi: 'Un numéro WhatsApp connecté', verifiePar: 'get_setup_state' }],
       outils: [
         'list_fields', 'create_field', 'list_templates', 'create_template', 'get_template_status', 'list_tags',
-        'get_business_hours', 'create_scenario', 'simulate_scenario', 'propose_go_live', 'list_automations',
-        'create_automation', 'update_automation',
+        'create_scenario', 'simulate_scenario', 'propose_go_live', 'list_automations', 'create_automation',
+        'update_automation',
       ],
       gestesDeLaPersonne: [
         'Après chaque devis envoyé, remplir « Devis envoyé le » sur la fiche du client, son nom compris, dans la '
@@ -185,7 +186,8 @@ export const RELANCE_DEVIS_PANIER: Besoin = {
           + 'vider l’arrête.',
         'Elle ne part pas si le client vous a écrit pendant le délai, ni si quelqu’un de l’équipe tient sa '
           + 'conversation au moment prévu.',
-        'Elle attend vos heures d’ouverture : due en dehors, elle part à la prochaine ouverture.',
+        'Elle part à l’heure de la date du devis, plus le délai, même le soir ou le week-end : un scénario ne peut pas '
+          + 'commencer par une attente.',
         'Une date déjà dépassée du délai ne relance rien : les devis anciens ne sont pas rattrapés.',
         'Un client sans nom sur sa fiche ne la reçoit pas : la variable du nom resterait vide.',
         'Meta décide de la catégorie du modèle : classé Marketing, il ne part qu’aux clients qui ont donné '
@@ -205,8 +207,8 @@ export const RELANCE_DEVIS_PANIER: Besoin = {
       prerequis: [{ quoi: 'Un numéro WhatsApp connecté', verifiePar: 'get_setup_state' }],
       outils: [
         'list_fields', 'create_field', 'list_incoming_webhooks', 'create_incoming_webhook',
-        'get_incoming_webhook', 'update_incoming_webhook', 'list_templates', 'create_template',
-        'get_template_status', 'list_tags', 'get_business_hours', 'create_scenario', 'simulate_scenario',
+        'get_incoming_webhook', 'update_incoming_webhook', 'set_incoming_webhook_secret', 'list_templates',
+        'create_template', 'get_template_status', 'list_tags', 'create_scenario', 'simulate_scenario',
         'propose_go_live', 'list_automations', 'create_automation', 'update_automation',
       ],
       gestesDeLaPersonne: [
@@ -214,6 +216,8 @@ export const RELANCE_DEVIS_PANIER: Besoin = {
           + 'plus souvent une passerelle comme Make, qui relit aussi le portable du client), pour qu’il l’appelle à '
           + 'chaque devis envoyé : le téléphone du client, son nom, la date et l’heure d’envoi, le numéro et le lien du '
           + 'devis.',
+        'Faire envoyer par la passerelle l’en-tête X-Webhook-Secret, avec le secret que le CSM pose sur le webhook : '
+          + 'sans lui, qui connaît l’adresse fait partir des relances.',
         'Envoyer un devis d’essai : le CSM lit ce que le logiciel a envoyé, puis range chaque valeur à sa place.',
         'Dire si les clients de ce logiciel ont accepté ses messages WhatsApp : le webhook le déclare en son nom.',
         'Si un devis est signé avant la relance, vider « Devis envoyé le » sur la fiche du client.',
@@ -234,8 +238,8 @@ export const RELANCE_DEVIS_PANIER: Besoin = {
         'Le webhook ne sait pas effacer une date : un devis signé n’arrête la relance que si vous videz la date '
           + 'sur la fiche, ou si le client vous a écrit.',
         'Le lien du devis part dans le message : quiconque le reçoit voit le devis.',
-        'Pour le reste, celles du niveau 2 : une relance par devis, vos heures d’ouverture, et la catégorie que '
-          + 'Meta donne au modèle.',
+        'Pour le reste, celles du niveau 2 : une relance par devis, l’heure de l’échéance, et la catégorie que Meta '
+          + 'donne au modèle.',
       ],
       fiche: 'recevoir-des-donnees-par-webhook',
       construction: CONSTRUCTION_DU_DELAI,

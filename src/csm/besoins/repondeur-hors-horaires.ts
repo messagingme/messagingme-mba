@@ -14,11 +14,15 @@ import type { Besoin, Niveau } from '../types';
  * dans la console seule, sans outil.
  */
 
-/** La réouverture, dite au contact : un exemple, que le CSM récrit avec les heures que `get_business_hours` relit. */
+/**
+ * La réouverture, dite au contact, SANS les horaires : écrits dans le texte, ils mentiraient dès que la personne les
+ * change dans la console (essai 353, 2026-12-07). Le CSM peut les écrire si la personne le veut, en lui disant de
+ * reprendre ce texte à chaque changement d'horaires.
+ */
 const MESSAGE_D_ABSENCE = 'Bonjour, merci pour votre message. Nous sommes fermés pour le moment : notre équipe '
-  + 'vous répondra dès la réouverture, du lundi au vendredi de 9 h à 18 h.';
+  + 'vous répondra dès la réouverture.';
 const REPRISE_A_L_OUVERTURE = 'Merci pour votre message. Notre équipe prend le relais et vous répondra dès la '
-  + 'réouverture, du lundi au vendredi de 9 h à 18 h.';
+  + 'réouverture.';
 
 /**
  * L'agent IA actif de l'espace (`list_agents`) : le CSM met son identifiant à la place de ce zéro, que

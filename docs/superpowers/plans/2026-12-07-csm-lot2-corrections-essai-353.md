@@ -74,6 +74,25 @@ produit décidés par Julien. La publication (livraison 9 du plan `2026-12-03-cs
   inviter un client qui vient d'écrire, avec la revue de Meta, le reclassement en marketing et l'accord exigé. La
   recette apprend `message.lien` (texte et adresse, exclusif des réponses rapides), dans les deux sens (écrire et
   relire), bornes annoncées dans le schéma. Le niveau « Simple » du besoin `agenda` s'en sert.
+- **B6. Les jaunes de la relecture de la livraison 1**, faits dans la livraison 2 :
+  1. la forme d'étape de `create_scenario` et `update_scenario` (`FORME_ETAPE`) et la page API des scénarios disent
+     `lien` ; « 1024 with a file, quick replies or a link button » ;
+  2. `lien` jugé à l'écriture par la règle du moteur (`problemeLienBouton` : port, adresse illisible, `{{`), dans la
+     recette et à la relecture ;
+  3. le test de borne vise `lien.texte` ; un bloc de la console à bouton de lien réécrit par Claude garde son id, son
+     code et sa place ;
+  4. `simulate_scenario` montre le bouton ;
+  5. le niveau Simple de `agenda` : la réservation ne se rattache que si l'intégration Calendly est branchée ;
+  6. le secret d'un webhook entrant : la personne clique « Générer un secret » dans la console (page Webhooks) et le
+     colle dans son outil ; le CSM ne le pose pas par `set_incoming_webhook_secret`, qui le ferait passer par la
+     conversation (règle A4) ;
+  7. le répondeur hors horaires : les trois textes qui supposent encore les horaires dans le message, et la consigne
+     « les écrire si la personne le veut » portée par la compétence, plus par un commentaire ;
+  8. la relance : la vraie raison (seule une recette refuse une attente d'ouverture), la relance part à l'heure notée
+     plus le délai, la ligne « le logiciel appelle » au niveau 3 seul ;
+  9. `preview_site` peut cacher une redirection : un aperçu à une seule page, ou à pages identiques, s'ouvre ;
+  10. avec B1 : le niveau « Agent à toute heure » passe par la page du oui, et l'étape 8 dit le libellé de chaque page ;
+  11. l'en-tête de `tests/csm-recettes-serveur.test.ts` dit ce que le test prouve, et ce qu'il ne prouve pas.
 
 ### C. L'essai de clôture, puis la publication
 
@@ -106,10 +125,11 @@ main, en C2.
 
 ## Méthode de livraison
 
-En direct pour A, B2, B3 et B4, parce que ce sont des textes de méthode tenus par des gardes, une lecture d'outil et une
-règle d'import qui ne fait que refuser : courts, réversibles par un commit, et la production n'emprunte pas A avant la
-publication. Implémenteur par lot pour B1, parce qu'il touche la mise en ligne, un chemin que la production emprunte
-(un clic qui fait répondre un robot aux clients) et qui porte des invariants (le oui ne sert qu'une fois, il expire,
-le dernier préparé remplace les autres). Une seule relecture indépendante en fin de lot. L'essai réel qui clôt le lot :
-C1, les besoins rejoués en configuration vierge sur la SANDBOX, dont un agent mis en ligne par la page du oui et vérifié
-sur le téléphone de Julien.
+En direct pour A, B2, B3, B4 et B5, parce que ce sont des textes de méthode tenus par des gardes, une lecture d'outil, une
+règle d'import qui ne fait que refuser et un bloc que le moteur envoie déjà : courts, réversibles par un commit, et la
+production n'emprunte pas A avant la publication. Implémenteur par lot pour B1, parce qu'il touche la mise en ligne, un
+chemin que la production emprunte (un clic qui fait répondre un robot aux clients) et qui porte des invariants (le oui
+ne sert qu'une fois, il expire, le dernier préparé remplace les autres). Deux livraisons, une relecture indépendante
+chacune : A et B5 d'abord (la méthode et la recette, qui vont ensemble : le besoin `agenda` écrit un bouton de lien),
+puis B1 à B4 (le produit). L'essai réel qui clôt le lot : C1, les besoins rejoués en configuration vierge sur la
+SANDBOX, dont un agent mis en ligne par la page du oui et vérifié sur le téléphone de Julien.

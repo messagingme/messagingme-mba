@@ -4124,14 +4124,21 @@ export interface operations {
                         }[];
                     } | {
                         message: {
-                            /** @description 4096 characters; 1024 with a file or quick replies. */
+                            /** @description 4096 characters; 1024 with a file, quick replies or a link button. */
                             texte: string;
                             fichier?: {
                                 /** @description A public https address, read at each send: JPEG, PNG or GIF image, MP4 video, PDF. */
                                 url: string;
                             };
+                            /** @description ONE link button instead of quick replies (Meta sends one or the other): a message to a contact who has just written, e.g. a booking link, with no template, no Meta review and no consent to attest. The message does not wait: its next step is suite. */
+                            lien?: {
+                                /** @description The label of the button. */
+                                texte: string;
+                                /** @description The http or https address the button opens. A Calendly booking link gets what attaches the booking to the contact. */
+                                url: string;
+                            };
                         };
-                        /** @description Up to 3 quick replies, distinct, in the order the contact sees them. */
+                        /** @description Up to 3 quick replies, distinct, in the order the contact sees them; never with lien. */
                         reponses?: {
                             texte: string;
                             /** @description Another step, of the same shape as entree: exactly one of template, message, agent, humain, vers_mba, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition. */
@@ -4143,7 +4150,7 @@ export interface operations {
                         autre_reponse?: {
                             [key: string]: unknown;
                         };
-                        /** @description Without quick replies: the step played right after (the message does not wait). */
+                        /** @description Without quick replies (a plain message, or one with lien): the step played right after (the message does not wait). */
                         suite?: {
                             [key: string]: unknown;
                         };
@@ -4771,14 +4778,21 @@ export interface operations {
                         }[];
                     } | {
                         message: {
-                            /** @description 4096 characters; 1024 with a file or quick replies. */
+                            /** @description 4096 characters; 1024 with a file, quick replies or a link button. */
                             texte: string;
                             fichier?: {
                                 /** @description A public https address, read at each send: JPEG, PNG or GIF image, MP4 video, PDF. */
                                 url: string;
                             };
+                            /** @description ONE link button instead of quick replies (Meta sends one or the other): a message to a contact who has just written, e.g. a booking link, with no template, no Meta review and no consent to attest. The message does not wait: its next step is suite. */
+                            lien?: {
+                                /** @description The label of the button. */
+                                texte: string;
+                                /** @description The http or https address the button opens. A Calendly booking link gets what attaches the booking to the contact. */
+                                url: string;
+                            };
                         };
-                        /** @description Up to 3 quick replies, distinct, in the order the contact sees them. */
+                        /** @description Up to 3 quick replies, distinct, in the order the contact sees them; never with lien. */
                         reponses?: {
                             texte: string;
                             /** @description Another step, of the same shape as entree: exactly one of template, message, agent, humain, vers_mba, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition. */
@@ -4790,7 +4804,7 @@ export interface operations {
                         autre_reponse?: {
                             [key: string]: unknown;
                         };
-                        /** @description Without quick replies: the step played right after (the message does not wait). */
+                        /** @description Without quick replies (a plain message, or one with lien): the step played right after (the message does not wait). */
                         suite?: {
                             [key: string]: unknown;
                         };

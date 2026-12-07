@@ -68,15 +68,13 @@ export const AGENDA: Besoin = {
   niveaux: [
     {
       titre: 'Simple',
-      solution: 'Le contact qui écrit « rendez-vous » (ou un autre mot que vous choisissez) reçoit un message avec '
-        + 'un bouton « Prendre rendez-vous » qui ouvre votre page de réservation.',
-      prerequis: [
-        { quoi: 'Un numéro WhatsApp connecté et actif', verifiePar: 'get_setup_state' },
-        { quoi: MODELES_QUI_PARTENT, verifiePar: 'get_setup_state' },
-      ],
+      solution: 'Le contact qui écrit « rendez-vous » (ou un autre mot que vous choisissez) reçoit aussitôt un message '
+        + 'avec un bouton « Prendre rendez-vous » qui ouvre votre page de réservation. Un message rapide, puisqu’il vient '
+        + 'd’écrire : ni modèle, ni revue de Meta, ni accord marketing à attester.',
+      prerequis: [{ quoi: 'Un numéro WhatsApp connecté et actif', verifiePar: 'get_setup_state' }],
       outils: [
-        'list_templates', 'create_template', 'list_automations', 'create_scenario', 'simulate_scenario',
-        'get_template_status', 'create_automation', 'propose_go_live', 'update_automation',
+        'list_automations', 'create_scenario', 'simulate_scenario', 'create_automation', 'propose_go_live',
+        'update_automation',
       ],
       gestesDeLaPersonne: [
         'Donner l’adresse de votre page de réservation (Calendly, Google Agenda ou l’outil de votre métier).',
@@ -92,11 +90,24 @@ export const AGENDA: Besoin = {
         'Le mot-clé ne comprend pas la demande : il part pour « je ne pourrai pas venir à mon rendez-vous », pas '
           + 'pour « je voudrais passer mardi ».',
         'Pendant qu’un membre de votre équipe tient la conversation, le mot-clé ne déclenche rien.',
-        'Le modèle passe d’abord la revue de Meta, en général quelques minutes, parfois quelques heures ; Meta peut '
-          + 'changer sa catégorie.',
+        'Le bouton répond à un client qui vient d’écrire. Inviter un client qui n’a pas écrit demande un modèle, que '
+          + 'Meta classe le plus souvent en marketing : il ne part alors qu’aux fiches qui ont donné leur accord.',
       ],
-      fiche: 'faire-approuver-un-modele',
-      recette: { nom: 'Prendre rendez-vous', entree: { template: { nom: 'prise_de_rdv', langue: 'fr' } } },
+      fiche: 'declencher-un-scenario-automatiquement',
+      // Essai 353 : l'invitation était un modèle, reclassé en marketing par Meta, donc muet pour un client sans accord.
+      construction: [
+        'L’adresse du bouton est un exemple : mettez celle de la page de réservation que la personne donne. Avec '
+          + 'Calendly, son lien de réservation : le bouton y ajoute de quoi rattacher le rendez-vous au contact.',
+      ],
+      recette: {
+        nom: 'Prendre rendez-vous',
+        entree: {
+          message: {
+            texte: 'Choisissez votre créneau en un clic :',
+            lien: { texte: 'Prendre rendez-vous', url: 'https://calendly.com/votre-page' },
+          },
+        },
+      },
       etiquettes: [],
       champs: [],
     },
@@ -158,8 +169,11 @@ export const AGENDA: Besoin = {
         'update_automation',
       ],
       gestesDeLaPersonne: [
-        'Avec Calendly : coller un jeton personnel dans Tools > Intégrations > Calendly (il ne passe jamais par le CSM), '
-          + 'et envoyer votre lien de réservation dans un bouton de Messaging Me.',
+        'Avec Calendly (un compte gratuit suffit) : créer un jeton personnel dans Calendly, menu de votre profil > '
+          + 'Developer > onglet Personal access tokens > « Create personal access token » ; à l’étape « Portées du '
+          + 'jeton », garder cochés Planification, Gestion des utilisateurs et Webhooks. Puis le coller dans Tools > '
+          + 'Intégrations > Calendly (il ne passe jamais par le CSM), et envoyer votre lien de réservation dans un bouton '
+          + 'de Messaging Me.',
         'Avec un autre agenda : brancher l’adresse donnée par le CSM sur votre agenda, de la façon qu’il vous indique pour votre outil (un '
           + 'écran, une commande ou une passerelle comme Make), pour les réservations et les annulations, et y faire '
           + 'demander le numéro de portable.',

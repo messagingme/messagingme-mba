@@ -65,7 +65,12 @@ la qualification des leads refaite autour de l'agent IA ; le septième besoin et
 plus Axonaut et Sellsy, avec ce que notre connecteur d'API y fait, et les passerelles Make et n8n qui répondent à la
 place d'un CRM qu'aucun de nos modes n'appelle). Le 2026-12-06 : les sept besoins relus par Julien (`227fa02de`), puis
 les douze jaunes de la relecture indépendante du code réglés (`9a3284e48`), la compétence `accompagner` en un `SKILL.md`
-court et neuf fichiers d'appui. Reste : un essai réel par besoin, puis la publication (livraison 9). La livraison 8,
+court et neuf fichiers d'appui. Le 2026-12-07, l'essai 353 a joué les sept besoins sur la SANDBOX (rapport privé
+`docs/prive/ESSAI-353-ECARTS.md`) : ce que le CSM construit marche, mais il met en ligne sans le oui, devine au lieu de
+demander et ouvre les outils du client sans accord. Ses corrections suivent le plan
+`docs/superpowers/plans/2026-12-07-csm-lot2-corrections-essai-353.md` : la méthode, les besoins et le bouton de lien
+dans la recette (A et B5) d'abord, puis le produit (B1 à B4), puis un essai en configuration vierge, puis la publication
+(livraison 9). La livraison 8,
 « Pourquoi un numéro britannique ? », est en ligne dans la FAQ de la vitrine depuis le 2026-12-04 (`fedd29491`) ;
 la compétence `faq` du plugin la recevra avec cette publication.
 
