@@ -822,6 +822,11 @@ accord qui n'était pas le sien. Et un déploiement en attente d'approbation TIE
 `deploiement-scaleway` (`cancel-in-progress: false`) : le suivant reste `pending` derrière lui, sans rien signaler,
 tant que Julien ne l'a pas approuvé ou rejeté. Avant d'en lancer un, `gh run list --workflow deploy-scaleway.yml` : un
 run `waiting` se règle d'abord, et Julien reçoit les deux liens.
+⚠️ **Un run figé `queued` SANS AUCUN JOB n'est pas un run en attente** (2026-12-07, run 47899901279, figé deux heures par
+GitHub). Ni « Cancel workflow » (« failed to cancel ») ni Claude (garde-fou) ne l'annulent, et il ne bloque pas un
+nouveau lancement, qui part aussitôt. Mais s'il se réveille, il redéploie SON commit, plus ancien : ne jamais
+l'approuver. Il se supprime par `gh api -X POST repos/messagingme/messagingme-mba/actions/runs/<id>/force-cancel`,
+lancé par Julien. Avant de lui demander un clic sur un run, lire ses jobs (`gh run view <id> --json status,jobs`).
 
 **Après un déploiement, les gestes qui restent à la main** (les mêmes qu'au temps du VPS) :
 - le contrôle de fumée public, `node scripts/fumee.mjs`, depuis le poste ;

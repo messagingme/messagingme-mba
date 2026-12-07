@@ -79,6 +79,11 @@ rafales du MCP, la console qui attend. Plan `docs/superpowers/plans/2026-12-07-b
 - Tests vérifiés dans les deux sens par onze mutations scriptées (empreinte md5 relue après chaque restauration). Une
   relecture indépendante : aucun rouge ; ses jaunes sur le lot lui-même (commentaires inexacts, le banc qui perdait ses
   lignes MCP, une expiration du budget invisible, deux trous de tests) corrigés avant le commit, les autres au backlog.
+- **En production le 2026-12-07** par le run 47921282875 (`migration=avant`, épinglé sur a29779fcc), qui emporte aussi
+  le lot J1 du journal d'audit (accord écrit de sa session) et la charge HTTP par espace de la session cloud avec sa
+  migration 0353, appliquée à 21:20:47 UTC et relue en base (colonnes, défauts, clé primaire conformes au fichier). La
+  copie neuve écrit `http_espaces` et n'a pas attendu son pool à ses premières minutes ; aucun appel MCP n'y était
+  encore passé. L'ancien run en file (47899901279, sans job, figé) n'a pas pu être annulé : `DEPLOY.md` dit quoi en faire.
 
 ## 2026-12-07 : le journal d'audit dit d'où et par où, et garde les connexions et le mot de passe (lot J1, migration 0351)
 
