@@ -5,7 +5,7 @@ import { FakeQueue } from './fake-queue';
 import { signSession } from '../src/auth/token';
 import type { UserAuthStore, EmailIdentity } from '../src/auth/store';
 import { GRILLE_DEFAUT } from '../src/stats/prix';
-import { remplacementInerte, sansPortailHubspot } from './hubspot';
+import { inactifsInerte, remplacementInerte, sansPortailHubspot } from './hubspot';
 import { champsInertes, journalMuet, metaInscriptionInerte, reglagesInertes, signupInerte, supportInerte } from './routes-inertes';
 import { verrousEnMemoire } from './verrous';
 import {
@@ -69,6 +69,7 @@ function reglages() {
     listerRequetesConnecteur: async () => [{ id: 'rq-1', label: 'Désabonner dans le CRM' }],
     hubspotPortalConnecte: sansPortailHubspot,
     remplacement: remplacementInerte,
+    inactifs: inactifsInerte,
     choixHubspot: async () => ({ analyse: true, passage: true, injoignable: true, reponse: false, modeles: false, workflows: false, automations: false, stop: true, valideLe: null }),
     reglages: {
       get: async () => ({

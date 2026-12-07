@@ -1,5 +1,21 @@
 # todo.md : backlog
 
+## 🟡 Contacts sans message depuis X jours : ce qui reste de la relecture (2026-12-07, un rouge sous condition corrigé dans le lot)
+
+- La lecture des fils de `purgerDans` (`src/crm/contact-store.pg.ts`) évalue `matchWaIdPredicat` pour chaque couple fiche
+  et conversation de l'espace : 3,3 s pour 200 fiches sur 10 027 conversations, mesuré en production le 2026-12-07. La
+  décomposition par égalité de `contactsInactifsSql` (chiffres du numéro, BSUID, puis `wa_id = any(...)`) la rendrait
+  linéaire. Elle sert aussi la suppression de la console et la purge RGPD : à faire avec leur test d'intégration.
+- Un contact qui n'a fait que RECEVOIR (campagnes), dont la conversation est partie plus tôt que X sous une conservation
+  plus courte (un Pro passé en Business), part avant X jours : seule l'activité reçue survit sur la fiche
+  (`derniere_activite_le`). Une date du dernier envoi sur la fiche le fermerait.
+- La fenêtre entre l'écriture d'un message entrant et celle de la date d'activité de la fiche (quelques millisecondes) :
+  une fiche choisie dans cet intervalle part avec ce message.
+- `GET .../settings/contacts-inactifs?jours=N` n'est pas compté parmi les routes coûteuses (33 ms mesurés sur 10 027
+  fiches) ; le passer sous `RATE_LIMIT_COUTEUX_PAR_MINUTE` s'il devient lourd.
+- Un X réglé plus long que la conservation suspend la règle sans prévenir l'équipe (seul Paramètres le dit) : un journal
+  ou une alerte au passage du balayage.
+
 ## 🟡 CSM virtuel, lot 2, les corrections de l'essai 353 (livraisons 1 et 2) : ce qui reste (2026-12-07, aucun rouge)
 
 - Laissé hors du lot par le plan : un aperçu de site (`preview_site`) qui signale « toutes les pages redirigent vers X »

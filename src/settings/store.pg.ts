@@ -168,7 +168,8 @@ const ChoixMessagePassageLu = z.union([
 type ColonneReglage =
   | 'hubspot_actif' | 'salesforce_actif' | 'mba_relais_cle_id' | 'agents_peuvent_prendre' | 'mention_ia_frequence'
   | 'optout_request_id' | 'mba_handoff_mode' | 'agent_transfert_mode' | 'timezone' | 'business_hours'
-  | 'control_handback_seconds' | 'hubspot_lists_enabled' | 'contacts_remplacer_anciens' | 'mba_handoff_message';
+  | 'control_handback_seconds' | 'hubspot_lists_enabled' | 'contacts_remplacer_anciens' | 'mba_handoff_message'
+  | 'contacts_inactifs_jours';
 
 /**
  * Le choix de « Qui répond au client », tel que `PgTenantSettingsStore.setRepondeur` l'écrit : une cible par mode, et
@@ -427,6 +428,21 @@ export class PgTenantSettingsStore {
 
   async setContactsRemplacerAnciens(tenantId: string, actif: boolean): Promise<void> {
     await this.poser(tenantId, 'contacts_remplacer_anciens', actif);
+  }
+
+  /**
+   * X de la règle « effacer les contacts sans message depuis X jours » (0352, 2026-12-07), `null` = éteinte : lu à part de
+   * `get`, par sa route et par `/ops`. Le magasin des contacts le relit dans la requête qui purge.
+   */
+  async contactsInactifsJours(tenantId: string): Promise<number | null> {
+    const r = await this.pool.query<{ v: number | null }>(
+      'select contacts_inactifs_jours as v from tenant_settings where tenant_id = $1', [tenantId],
+    );
+    return r.rows[0]?.v ?? null;
+  }
+
+  async setContactsInactifsJours(tenantId: string, jours: number | null): Promise<void> {
+    await this.poser(tenantId, 'contacts_inactifs_jours', jours);
   }
 
   /**

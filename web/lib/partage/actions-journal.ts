@@ -12,6 +12,10 @@ const CATALOGUE_ACTIONS_AUDIT = {
   // détail porte leur nombre, leurs identifiants internes et le chemin qui créait, jamais un numéro ni un nom.
   'contacts.remplaces': ['Contacts les plus anciens remplacés', 'Oldest contacts replaced'],
   'settings.contacts_remplacer_anciens': ['Remplacement des contacts les plus anciens réglé', 'Oldest contacts replacement set'],
+  // La règle « effacer les contacts sans message depuis X jours » (2026-12-07) : chaque lot du balayage horaire porte le
+  // nombre, les identifiants internes et X, jamais un numéro ni un nom ; le réglage porte X et sa valeur d'avant.
+  'contacts.inactifs_effaces': ['Contacts sans message effacés', 'Contacts without messages deleted'],
+  'settings.contacts_inactifs': ['Effacement des contacts sans message réglé', 'Deletion of contacts without messages set'],
   // L'appel de connecteur prévenu à chaque désabonnement (B10, livraison 1c), choisi au clic d'un admin : le détail porte
   // l'appel choisi et celui qu'il remplace, des identifiants, jamais une donnée de contact.
   'settings.poussee_optout': ['Appel prévenu des désabonnements choisi', 'Unsubscription push call chosen'],

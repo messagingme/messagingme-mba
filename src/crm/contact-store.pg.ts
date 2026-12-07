@@ -21,7 +21,7 @@ import { refusDesEtiquettesShopify, refusDesSegmentsShopify } from '../shopify/e
 import { refusDesSegmentsKlaviyo } from '../klaviyo/garde';
 import { COLONNES_ANALYSE_FICHE, analyseDeLaLigne, type AnalyseDeFiche, type LigneAnalyseFiche } from '../analysis/fiche';
 import { LimiteOffreError } from '../offres/refus';
-import { droitsDe, estOffre, offreRemplaceLesAnciens, type LimiteContacts } from '../offres/offres';
+import { droitsDe, estOffre, OFFRES_CONTACTS_INACTIFS, offreRemplaceLesAnciens, type LimiteContacts } from '../offres/offres';
 import { PACKS_BUSINESS_VIVANTS_SQL } from '../offres/packs-business.pg';
 import {
   affectationsDUpsert, ecritureDuConsentement, issueDeLaTransition, type AutoriteParWaId, type CompteDeLEcriture,
@@ -257,6 +257,42 @@ export function ficheActive(alias: string): string {
   return `${alias}.deleted_at is null and ${alias}.anonymized_at is null`;
 }
 const FICHE_ACTIVE = ficheActive('x');
+
+/**
+ * 🔴 LES CONTACTS SANS MESSAGE DEPUIS X JOURS (décision de Julien du 2026-12-07, plan
+ * `docs/superpowers/plans/2026-12-07-contacts-inactifs.md`) : les fiches actives de l'espace `$1`, créées il y a plus de X
+ * jours, dont aucune conversation n'a de message (reçu ou envoyé : une campagne écrit dans la conversation) depuis X jours.
+ * X vient du CTE `reglage` (une colonne `jours`) : le réglage de l'espace pour la purge, la saisie pour l'aperçu ; sans
+ * ligne, rien n'est choisi. Les conversations récentes se lisent UNE fois, puis s'excluent par égalité : les chiffres du
+ * numéro et le BSUID, la décomposition de `matchWaIdPredicat` (sa forme `'+' || wa_id` est comprise dans celle des
+ * chiffres). Elle laisse Postgres faire une jointure par hachage, au lieu d'évaluer le prédicat pour chaque couple
+ * contact et conversation récente.
+ * 🔴 Et la fiche garde sa propre date d'activité (`derniere_activite_le`, dernier message reçu ou clic, 0273), qui survit
+ * à la purge des conversations : un contact qui a écrit depuis X jours reste, même quand sa conversation est partie plus
+ * tôt (une conservation plus courte avant, celle du Pro d'un espace passé en Business ; relecture du lot).
+ */
+function contactsInactifsSql(reglage: string, colonnes: string): string {
+  return `with reglage as materialized (${reglage}),
+    recentes as materialized (
+      select distinct v.wa_id from conversations v cross join reglage g
+       where v.tenant_id = $1 and v.last_message_at >= now() - make_interval(days => g.jours)
+    )
+    select ${colonnes} from contacts x cross join reglage g
+     where x.tenant_id = $1 and ${FICHE_ACTIVE}
+       and x.created_at < now() - make_interval(days => g.jours)
+       and (x.derniere_activite_le is null or x.derniere_activite_le < now() - make_interval(days => g.jours))
+       and not exists (select 1 from recentes r where r.wa_id = regexp_replace(x.phone_e164, '[^0-9]', '', 'g'))
+       and not exists (select 1 from recentes r where r.wa_id = x.bsuid)`;
+}
+
+/** Ce qu'un lot de la règle des contacts sans message a purgé, rendu APRÈS le `commit` (`purgerInactifs`). */
+export interface InactifsPurges {
+  /** Les identifiants internes des fiches purgées : jamais leur numéro ni leur nom. */
+  ids: string[];
+  listeAgent: LigneDeLaListe[];
+  /** X, tel qu'il était réglé au moment du lot ; `null` quand rien n'a été purgé. */
+  jours: number | null;
+}
 
 /**
  * Résolution d'un contact à partir d'un `wa_id` : E.164 exact (`'+' || wa_id`), sinon chiffres nus, sinon BSUID ;
@@ -2456,6 +2492,62 @@ export class PgContactStore implements ContactStore {
       }
     }
     return fait.ids.length;
+  }
+
+  /**
+   * Les espaces où la règle des contacts sans message joue : réglée, et l'offre Business ou Entreprise
+   * (`OFFRES_CONTACTS_INACTIFS`). TOUS ESPACES, l'exception au filtre d'espace des purges : le balayage les parcourt.
+   */
+  async espacesAContactsInactifs(): Promise<string[]> {
+    const r = await this.pool.query<{ tenant_id: string }>(
+      `select s.tenant_id from tenant_settings s
+        where s.contacts_inactifs_jours is not null and offre_de_l_espace(s.tenant_id) = any($1::text[])
+        order by s.tenant_id`,
+      [OFFRES_CONTACTS_INACTIFS],
+    );
+    return r.rows.map((l) => l.tenant_id);
+  }
+
+  /** Combien de contacts la règle effacerait avec ce X (`contactsInactifsSql`) : la confirmation de Paramètres l'annonce. */
+  async compterInactifs(tenantId: string, jours: number): Promise<number> {
+    const r = await this.pool.query<{ n: number }>(
+      contactsInactifsSql('select $2::int as jours', 'count(*)::int as n'), [tenantId, Math.floor(jours)],
+    );
+    return r.rows[0]?.n ?? 0;
+  }
+
+  /**
+   * 🔴 UN LOT DE LA RÈGLE DES CONTACTS SANS MESSAGE (2026-12-07) : au plus `max` fiches, les plus anciennes d'abord, purgées
+   * par la purge existante, irréversible. Le réglage et l'offre se relisent DANS la requête qui choisit : une règle éteinte
+   * ou un espace redescendu en Pro ne purge plus rien, dès le lot suivant. Sous le verrou d'avis de `faireDeLaPlace`
+   * (`contacts-place:<espace>`) et dans une transaction : le remplacement des plus anciens et ce lot ne choisissent jamais
+   * la même fiche, et le choix se fait sur des fiches encore actives, verrouillées dès qu'elles sont choisies (une fiche
+   * qu'un message vient de toucher est relue à jour). Le retrait chez Meta et la trace sont à l'appelant, après le `commit`
+   * (`src/crm/contacts-inactifs.ts`).
+   * 🔴 `conservation` : celle des conversations de l'espace (`PgInboxStore.conservationJours`, `0` = jamais). Un X plus long
+   * ne purge RIEN (relecture du lot) : la conversation partie avant X jours, un contact qui n'a fait que recevoir serait
+   * effacé avant d'avoir passé X jours sans message. Paramètres le dit (« suspendue ») ; la règle reprend quand X redescend.
+   */
+  async purgerInactifs(tenantId: string, max: number, conservation: number): Promise<InactifsPurges> {
+    return enTransaction(this.pool, async (client) => {
+      await client.query(VERROU_PLACE_SQL, [tenantId]);
+      const choisies = await client.query<{ id: string; jours: number }>(
+        `${contactsInactifsSql(
+          `select s.contacts_inactifs_jours as jours from tenant_settings s
+            where s.tenant_id = $1 and s.contacts_inactifs_jours is not null and offre_de_l_espace($1::uuid) = any($3::text[])
+              and ($4::int = 0 or s.contacts_inactifs_jours <= $4::int)`,
+          'x.id, g.jours',
+        )}
+         order by x.created_at, x.id
+         limit $2
+         for update of x`,
+        [tenantId, Math.max(1, Math.floor(max)), OFFRES_CONTACTS_INACTIFS, Math.max(0, Math.floor(conservation))],
+      );
+      const ids = choisies.rows.map((l) => l.id);
+      if (ids.length === 0) return { ids, listeAgent: [], jours: null };
+      const { listeAgent } = await this.purgerDans(client, tenantId, ids);
+      return { ids, listeAgent, jours: choisies.rows[0]?.jours ?? null };
+    });
   }
 
 }

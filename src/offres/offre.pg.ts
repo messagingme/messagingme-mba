@@ -118,12 +118,12 @@ export class PgOffresStore implements SourceOffres {
       entreprise_contacts: number | null; entreprise_commission_pct: number | null;
       offre_business: boolean; business_utilisateurs: number | null; offre_business_essai_fin_le: Date | null;
       entreprise_commission_messages_pct: number | null; entreprise_plafond_ia_micro_eur: string | null;
-      contacts_remplacer_anciens: boolean | null; business_contacts: number | null;
+      contacts_remplacer_anciens: boolean | null; business_contacts: number | null; contacts_inactifs_jours: number | null;
     }>(
       `select t.offre_entreprise, t.entreprise_utilisateurs, s.conversation_retention_days,
               t.entreprise_contacts, t.entreprise_commission_pct, t.offre_business, t.business_utilisateurs, t.business_contacts,
               t.offre_business_essai_fin_le, t.entreprise_commission_messages_pct, t.entreprise_plafond_ia_micro_eur,
-              s.contacts_remplacer_anciens
+              s.contacts_remplacer_anciens, s.contacts_inactifs_jours
          from tenants t left join tenant_settings s on s.tenant_id = t.id
         where t.id = $1`,
       [tenantId],
@@ -137,6 +137,7 @@ export class PgOffresStore implements SourceOffres {
         businessEssaiFinLe: l.offre_business_essai_fin_le,
         commissionMessagesPct: l.entreprise_commission_messages_pct,
         remplacerAnciens: l.contacts_remplacer_anciens === true,
+        contactsInactifsJours: l.contacts_inactifs_jours ?? null,
         // En euros entiers à l'écran, en micro-euros en base (0268) : la colonne n'accepte que des euros ronds d'ici.
         plafondIaMoisEuros: l.entreprise_plafond_ia_micro_eur === null ? null : Math.round(Number(l.entreprise_plafond_ia_micro_eur) / 1_000_000),
       }
@@ -220,6 +221,13 @@ export class PgOffresStore implements SourceOffres {
           [tenantId, r.remplacerAnciens],
         );
       }
+      if (r.contactsInactifsJours !== undefined) {
+        await client.query(
+          `insert into tenant_settings (tenant_id, contacts_inactifs_jours, updated_at) values ($1, $2, now())
+           on conflict (tenant_id) do update set contacts_inactifs_jours = excluded.contacts_inactifs_jours, updated_at = now()`,
+          [tenantId, r.contactsInactifsJours],
+        );
+      }
       if (r.conservationJours === undefined) return true;
       await client.query(
         `insert into tenant_settings (tenant_id, conversation_retention_days, updated_at) values ($1, $2, now())
@@ -263,6 +271,11 @@ export interface EcritureEntreprise {
    * Business et en Entreprise (`offreRemplaceLesAnciens`), cochée ici comme dans Réglages.
    */
   remplacerAnciens?: boolean;
+  /**
+   * X de la règle « effacer les contacts sans message depuis X jours » (0352, 2026-12-07) : absent = inchangé, `null` =
+   * éteinte. Elle ne joue qu'en Business et en Entreprise, réglée ici comme dans Paramètres.
+   */
+  contactsInactifsJours?: number | null;
 }
 
 /** Ce que l'exploitant doit voir avant de poser ou de retirer une offre à la main (`PgOffresStore.alertes`). */
@@ -306,4 +319,6 @@ export interface ReglageEntreprise {
   plafondIaMoisEuros: number | null;
   /** L'option « le plus ancien laisse sa place » (0322, lot 2 du 2026-11-24), lue dans les réglages de l'espace. */
   remplacerAnciens: boolean;
+  /** X de la règle des contacts sans message (0352, 2026-12-07), `null` = éteinte, lu dans les réglages de l'espace. */
+  contactsInactifsJours: number | null;
 }

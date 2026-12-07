@@ -63,6 +63,20 @@ export function reglerRemplacementContacts(tenantId: string, actif: boolean): Pr
   return request(`/tenants/${tenantId}/settings/contacts-remplacer-anciens`, { method: 'PATCH', body: JSON.stringify({ actif }) });
 }
 
+/**
+ * La règle « effacer les contacts sans message depuis X jours » (2026-12-07) : X (`null` = éteinte), si l'offre de l'espace
+ * la permet (Business et Entreprise) et son plus grand X, la conservation des conversations. Avec `jours`, `aEffacer` : le
+ * nombre de contacts qui partiraient au passage suivant. Une API qui ne connaît pas la route rend 404 : la section ne
+ * s'affiche pas.
+ */
+export interface EtatContactsInactifs { jours: number | null; possible: boolean; max: number; aEffacer?: number }
+export function lireContactsInactifs(tenantId: string, jours?: number): Promise<EtatContactsInactifs> {
+  return request(`/tenants/${tenantId}/settings/contacts-inactifs${jours === undefined ? '' : `?jours=${jours}`}`);
+}
+export function reglerContactsInactifs(tenantId: string, jours: number | null): Promise<{ jours: number | null }> {
+  return request(`/tenants/${tenantId}/settings/contacts-inactifs`, { method: 'PATCH', body: JSON.stringify({ jours }) });
+}
+
 /** Rendre le numéro fourni à la fin du Pro, ou revenir sur ce choix (lot 6, B2b). */
 export function rendreNumero(tenantId: string, rendre: boolean): Promise<{ rendreNumero: boolean }> {
   return request(`/tenants/${tenantId}/offre/numero`, { method: 'PUT', body: JSON.stringify({ rendre }) });

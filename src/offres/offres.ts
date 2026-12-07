@@ -198,6 +198,14 @@ export const OFFRES_RCS: readonly Offre[] = (['base', 'pro', 'business', 'entrep
   .filter((o) => DROITS[o].fonctions.has('rcs'));
 
 /**
+ * Les offres où la règle « effacer les contacts sans message depuis X jours » joue (décision de Julien du 2026-12-07) :
+ * celles du plus ancien (`offreRemplaceLesAnciens`). La purge et le choix de ses espaces les lisent en SQL
+ * (`PgContactStore.purgerInactifs`), relues à chaque passage : un espace redescendu garde son réglage, sans effet.
+ */
+export const OFFRES_CONTACTS_INACTIFS: readonly Offre[] = (['base', 'pro', 'business', 'entreprise'] as const)
+  .filter(offreRemplaceLesAnciens);
+
+/**
  * La conservation de la Base ne s'applique que 30 jours après l'entrée en Base (spec § 7, lot 6, C) : la création de
  * l'espace, la fin de son dernier Pro, ou sa sortie de l'Entreprise (`tenants.entreprise_quittee_le`, migration 0221) ou
  * du Business (`tenants.business_quitte_le`, 0257). Depuis la spec Business, la même grâce vaut pour le Pro et le Business.

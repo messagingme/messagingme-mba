@@ -1,7 +1,7 @@
 ---
 description: Free, Pro, Business or Enterprise: what each Messaging Me plan opens, its limits, and how to change plan or manage the subscription.
 slug: choose-my-plan
-traduit_de: f38bdf
+traduit_de: 905f7b
 ---
 # Choose my plan
 
@@ -67,6 +67,12 @@ Enterprise, their number is agreed with you, or stays unlimited.
 the oldest contact makes room" lets each new contact in by permanently deleting your oldest contact, with its
 conversation, messages and analysis. No contact is protected. Before an import, the preview says how many of the oldest
 will be deleted.
+
+**On Business and Enterprise: delete contacts without messages.** In Settings, "Delete contacts without messages after a
+number of days" deletes, every hour and permanently, a contact whose conversation has neither received nor sent a
+message for that number of days, with its conversation, messages and analysis. A contact who receives your campaigns
+stays; an imported contact without a conversation goes that number of days after it arrived. Before you turn it on, the
+confirmation says how many contacts will go within the hour. The two settings add up.
 
 **Add 1,000 contacts on Pro.** On the Plan page, "Add 1,000 contacts" costs €20 excl. VAT a month with the monthly
 plan, €240 excl. VAT a year with the yearly one. The prorated amount until the end of your period is charged right away

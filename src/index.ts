@@ -3644,6 +3644,13 @@ async function main(): Promise<void> {
         ecrire: (tenant, actif) => settingsStore.setContactsRemplacerAnciens(tenant, actif),
         offreDe: async (tenant) => (await offresSansCache.offreDe(tenant)).offre,
       },
+      // Les contacts sans message depuis X jours (2026-12-07), bornés par la conservation que la purge applique.
+      inactifs: {
+        lire: (tenant) => settingsStore.contactsInactifsJours(tenant),
+        ecrire: (tenant, jours) => settingsStore.setContactsInactifsJours(tenant, jours),
+        conservation: (tenant) => inboxStore.conservationJours(tenant, config.CONVERSATION_RETENTION_DAYS),
+        compter: (tenant, jours) => contactStore.compterInactifs(tenant, jours),
+      },
       agents: agentStore,
     },
     // Import de listes HubSpot (3e source de campagne) : monté seulement si le canal service est configuré.

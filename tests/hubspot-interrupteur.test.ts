@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { remplacementInerte, sansPortailHubspot, avecPortailHubspot } from './hubspot';
+import { inactifsInerte, remplacementInerte, sansPortailHubspot, avecPortailHubspot } from './hubspot';
 import { buildServer } from '../src/server';
 import { FakeQueue } from './fake-queue';
 import { signSession } from '../src/auth/token';
@@ -41,6 +41,7 @@ function reglages(o: { portail?: SettingsRouteDeps['hubspotPortalConnecte']; ini
     ...reglagesInertes,
     hubspotPortalConnecte: o.portail ?? sansPortailHubspot,
     remplacement: remplacementInerte,
+    inactifs: inactifsInerte,
     choixHubspot: async () => ({ analyse: true, passage: true, injoignable: true, reponse: false, modeles: false, workflows: false, automations: false, stop: true, valideLe: null }),
     reglages: {
       ...reglagesDepInertes,

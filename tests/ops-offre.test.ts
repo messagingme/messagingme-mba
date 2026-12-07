@@ -26,7 +26,7 @@ const SANS_ALERTE: AlertesOffreManuelle = {
  * Les champs du Business (spec du 2026-10-27) d'un espace qui ne l'a jamais eu, et l'option « le plus ancien laisse sa
  * place » décochée (lot 2 du 2026-11-24).
  */
-const SANS_BUSINESS = { business: false, utilisateursBusiness: null, contactsBusiness: null, businessEssaiFinLe: null, remplacerAnciens: false } as const;
+const SANS_BUSINESS = { business: false, utilisateursBusiness: null, contactsBusiness: null, businessEssaiFinLe: null, remplacerAnciens: false, contactsInactifsJours: null } as const;
 /**
  * Les réglages de crédit du devis d'une Entreprise qui n'en a négocié aucun : la commission des messages WhatsApp (plan du
  * 2026-10-30, tâche 8) et le plafond de sécurité de l'IA (Entreprise illimitée, lot B).
@@ -74,6 +74,7 @@ class MagasinMemoire {
             commissionMessagesPct: r.commissionMessagesPct === undefined ? avant.commissionMessagesPct : r.commissionMessagesPct,
             plafondIaMoisEuros: r.plafondIaMoisEuros === undefined ? avant.plafondIaMoisEuros : r.plafondIaMoisEuros,
             remplacerAnciens: r.remplacerAnciens === undefined ? avant.remplacerAnciens : r.remplacerAnciens,
+            contactsInactifsJours: r.contactsInactifsJours === undefined ? avant.contactsInactifsJours : r.contactsInactifsJours,
           });
           return true;
         },
@@ -275,6 +276,26 @@ describe('la route d’exploitation /ops/offre/:tenantId', () => {
     await server.close();
   });
 
+  it('🔴 les contacts sans message depuis X jours (0352) : réglés sur un Business ou une Entreprise, écrits et tracés ; refusés ailleurs, éteints partout', async () => {
+    const { server, magasin } = monter();
+    const ok = await server.inject({ method: 'PUT', url: `/ops/offre/${T1}`, headers: ops, payload: { entreprise: true, utilisateurs: null, contactsInactifsJours: 30, note: '' } });
+    expect(ok.statusCode).toBe(200);
+    expect(magasin.ecritures.at(-1)!.reglage).toMatchObject({ contactsInactifsJours: 30 });
+    expect(magasin.reglages.get(T1)).toMatchObject({ contactsInactifsJours: 30 });
+    expect(magasin.audits.at(-1)!.detail).toMatchObject({ contactsInactifsJours: 30, contactsInactifsJoursAvant: null });
+    // Hors des bornes du CHECK : 400, rien d'écrit.
+    const avant = magasin.ecritures.length;
+    for (const jours of [0, 3651, 2.5]) {
+      expect((await server.inject({ method: 'PUT', url: `/ops/offre/${T1}`, headers: ops, payload: { entreprise: true, utilisateurs: null, contactsInactifsJours: jours, note: '' } })).statusCode).toBe(400);
+    }
+    // Ramené en Base avec la règle réglée : 400 ; éteinte (`null`), elle passe.
+    expect((await server.inject({ method: 'PUT', url: `/ops/offre/${T1}`, headers: ops, payload: { ...BASE, contactsInactifsJours: 7 } })).statusCode).toBe(400);
+    expect(magasin.ecritures).toHaveLength(avant);
+    expect((await server.inject({ method: 'PUT', url: `/ops/offre/${T1}`, headers: ops, payload: { ...BASE, contactsInactifsJours: null } })).statusCode).toBe(200);
+    expect(magasin.reglages.get(T1)).toMatchObject({ contactsInactifsJours: null });
+    await server.close();
+  });
+
   it('🔴 PUT pose le Business : écrit, cache vidé, puis les avis du numéro oubliés et le complément du crédit, dans cet ordre', async () => {
     const { server, magasin } = monter();
     magasin.reglages.set(T1, { ...SANS_BUSINESS, ...ENTREPRISE, entreprise: false });
@@ -346,7 +367,7 @@ describe('la route d’exploitation /ops/offre/:tenantId', () => {
       expect((await server.inject({ method: 'PUT', url: `/ops/offre/${T1}`, headers: ops, payload })).statusCode, payload.note).toBe(400);
     }
     // Un Business que l'Entreprise demandée fait tomber : la date n'a plus de Business où s'écrire.
-    magasin.reglages.set(T1, { ...ENTREPRISE, entreprise: false, business: true, utilisateursBusiness: null, contactsBusiness: null, businessEssaiFinLe: null, remplacerAnciens: false });
+    magasin.reglages.set(T1, { ...ENTREPRISE, entreprise: false, business: true, utilisateursBusiness: null, contactsBusiness: null, businessEssaiFinLe: null, remplacerAnciens: false, contactsInactifsJours: null });
     const versEntreprise = { entreprise: true, utilisateurs: null, businessEssaiFinLe: FIN, note: 'Entreprise et essai sur un Business' };
     expect((await server.inject({ method: 'PUT', url: `/ops/offre/${T1}`, headers: ops, payload: versEntreprise })).statusCode).toBe(400);
     expect(magasin.ecritures).toEqual([]);
@@ -361,7 +382,7 @@ describe('la route d’exploitation /ops/offre/:tenantId', () => {
 
   it('🔴 PUT retire le Business : la fin du numéro fourni est demandée, à la date du retrait, et ses packs de contacts résiliés', async () => {
     const { server, magasin } = monter();
-    magasin.reglages.set(T1, { ...ENTREPRISE, entreprise: false, business: true, utilisateursBusiness: null, contactsBusiness: null, businessEssaiFinLe: null, remplacerAnciens: false });
+    magasin.reglages.set(T1, { ...ENTREPRISE, entreprise: false, business: true, utilisateursBusiness: null, contactsBusiness: null, businessEssaiFinLe: null, remplacerAnciens: false, contactsInactifsJours: null });
     const avant = Date.now();
     const res = await server.inject({ method: 'PUT', url: `/ops/offre/${T1}`, headers: ops, payload: { entreprise: false, utilisateurs: null, business: false, note: 'fin de l’essai' } });
     expect(res.statusCode).toBe(200);
@@ -402,7 +423,7 @@ describe('la route d’exploitation /ops/offre/:tenantId', () => {
 
   it('PUT pose l’Entreprise sur un Business : le Business tombe avec ses packs, sans fin du numéro (l’Entreprise le couvre)', async () => {
     const { server, magasin } = monter();
-    magasin.reglages.set(T1, { ...ENTREPRISE, entreprise: false, business: true, utilisateursBusiness: 6, contactsBusiness: null, businessEssaiFinLe: null, remplacerAnciens: false });
+    magasin.reglages.set(T1, { ...ENTREPRISE, entreprise: false, business: true, utilisateursBusiness: 6, contactsBusiness: null, businessEssaiFinLe: null, remplacerAnciens: false, contactsInactifsJours: null });
     const res = await server.inject({ method: 'PUT', url: `/ops/offre/${T1}`, headers: ops, payload: { entreprise: true, utilisateurs: 20, note: 'devis Entreprise signé' } });
     expect(res.statusCode).toBe(200);
     expect(magasin.reglages.get(T1)).toMatchObject({ entreprise: true, business: false });
@@ -448,7 +469,7 @@ describe('la route d’exploitation /ops/offre/:tenantId', () => {
 
   it('🔴 la fin des packs du Business qui échoue (Stripe) n’annule pas le retrait : la réponse le dit (2026-11-26)', async () => {
     const { server, magasin } = monter();
-    magasin.reglages.set(T1, { ...ENTREPRISE, entreprise: false, business: true, utilisateursBusiness: null, contactsBusiness: null, businessEssaiFinLe: null, remplacerAnciens: false });
+    magasin.reglages.set(T1, { ...ENTREPRISE, entreprise: false, business: true, utilisateursBusiness: null, contactsBusiness: null, businessEssaiFinLe: null, remplacerAnciens: false, contactsInactifsJours: null });
     magasin.echec = 'packs';
     const res = await server.inject({ method: 'PUT', url: `/ops/offre/${T1}`, headers: ops, payload: { entreprise: false, utilisateurs: null, business: false, note: 'fin du Business' } });
     expect(res.statusCode).toBe(200);
@@ -501,6 +522,7 @@ describe('l’offre posée par l’exploitation, au journal des actions de l’e
         commissionMessagesPct: null, commissionMessagesPctAvant: null,
         plafondIaMoisEuros: null, plafondIaMoisEurosAvant: null,
         remplacerAnciens: false, remplacerAnciensAvant: false,
+        contactsInactifsJours: null, contactsInactifsJoursAvant: null,
       },
     }]);
     expect(JSON.stringify(magasin.audits)).not.toContain(BASE.note);

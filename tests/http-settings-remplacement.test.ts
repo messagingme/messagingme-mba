@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll } from 'vitest';
-import { sansPortailHubspot } from './hubspot';
+import { inactifsInerte, sansPortailHubspot } from './hubspot';
 import { buildServer } from '../src/server';
 import { FakeQueue } from './fake-queue';
 import { signSession } from '../src/auth/token';
@@ -45,6 +45,7 @@ function app(offre: Offre, initial = false) {
       ecrire: async (_t, actif) => { ecrits.push(actif); courant = actif; },
       offreDe: async () => offre,
     },
+    inactifs: inactifsInerte,
   };
   return { ecrits, audits, srv: buildServer({ queue: new FakeQueue(), auth: { users: noUsers, secret: SECRET }, settings }) };
 }

@@ -2,7 +2,7 @@
 description: Free, Pro, Business ou Entreprise : ce que chaque offre de Messaging Me ouvre, ses limites, et comment changer d'offre ou gérer l'abonnement.
 ecran: offre
 source_section: Offres (menu « Paramètres » > Offre)
-source_empreinte: 095268
+source_empreinte: c41a41
 publique: oui
 rubrique: demarrer-console
 rang: 1
@@ -74,6 +74,12 @@ reste sans limite.
 est plein, le contact le plus ancien laisse sa place » fait entrer chaque nouveau contact en effaçant définitivement votre
 contact le plus ancien, avec sa conversation, ses messages et son analyse. Aucun contact n'est protégé. Avant un import,
 l'aperçu dit combien des plus anciens seront effacés.
+
+**En Business et en Entreprise : effacer les contacts sans message.** Dans Paramètres, « Effacer les contacts sans
+message depuis un nombre de jours » efface chaque heure, définitivement, un contact dont la conversation n'a ni reçu ni
+envoyé de message depuis ce nombre de jours, avec sa conversation, ses messages et son analyse. Un contact qui reçoit vos
+campagnes reste ; un contact importé sans conversation part ce nombre de jours après son arrivée. Avant de l'activer, la
+confirmation dit combien de contacts partiront dans l'heure. Les deux réglages se cumulent.
 
 **Ajouter 1 000 contacts en formule Pro.** Sur la page Offre, « Ajouter 1 000 contacts » coûte 20 € HT par mois avec
 la formule mensuelle, 240 € HT par an avec l'annuelle. Le prorata jusqu'à la fin de votre période est facturé tout de

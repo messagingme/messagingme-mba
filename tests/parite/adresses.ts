@@ -514,6 +514,9 @@ export const ADRESSES: Readonly<Record<string, Decision>> = {
   // Le plus ancien laisse sa place (lot 2 du 2026-11-24) : le handler refuse le Pro (409).
   'GET /settings/contacts-remplacer-anciens': lot7('Contacts : le plus ancien laisse sa place'),
   'PATCH /settings/contacts-remplacer-anciens': lot7('Contacts : le plus ancien laisse sa place'),
+  // Les contacts sans message depuis X jours (2026-12-07), comme l'option voisine : le handler refuse le Pro (409).
+  'GET /settings/contacts-inactifs': lot7('Contacts : effacer ceux sans message depuis X jours'),
+  'PATCH /settings/contacts-inactifs': lot7('Contacts : effacer ceux sans message depuis X jours'),
   'PATCH /settings/control-handback': outil('update_inbox_settings'),
   'PATCH /settings/mba-handoff': outil('set_meta_agent_hand_off_mode'),
   // Le fuseau seul : set_business_hours le prend sans les jours (B10, livraison 6b).

@@ -1561,6 +1561,8 @@ function OffreEspace({ jeton, tenantId, nom, membres, onFermer }: { jeton: strin
   const [businessEssaiFin, setBusinessEssaiFin] = useState('');
   // Le plus ancien laisse sa place (lot 2 du 2026-11-24) : la même case que dans les Paramètres de l'espace.
   const [remplacerAnciens, setRemplacerAnciens] = useState(false);
+  // Les contacts sans message depuis X jours (0352, 2026-12-07) : la même règle que dans les Paramètres de l'espace ; vide = éteinte.
+  const [inactifs, setInactifs] = useState('');
   const [retraitConfirme, setRetraitConfirme] = useState(false);
   const [note, setNote] = useState('');
   const [envoi, setEnvoi] = useState(false);
@@ -1583,6 +1585,7 @@ function OffreEspace({ jeton, tenantId, nom, membres, onFermer }: { jeton: strin
     setBusinessEssai(r.businessEssaiFinLe != null);
     setBusinessEssaiFin(r.businessEssaiFinLe ? r.businessEssaiFinLe.slice(0, 10) : '');
     setRemplacerAnciens(r.remplacerAnciens === true);
+    setInactifs(r.contactsInactifsJours == null ? '' : String(r.contactsInactifsJours));
     setRetraitConfirme(false);
   };
 
@@ -1623,7 +1626,13 @@ function OffreEspace({ jeton, tenantId, nom, membres, onFermer }: { jeton: strin
     { entreprise: etat.entreprise, business: etat.business === true }, { entreprise, business },
     etat.alertes?.numeroFourniSansCouverture === true,
   );
+  // X de 1 à 3 650 (le CHECK de 0352), vide = éteinte ; hors Business et Entreprise, la règle part éteinte.
+  const inactifsSaisis = inactifs.trim() === '' ? null
+    : /^[0-9]{1,4}$/.test(inactifs.trim()) && Number(inactifs.trim()) >= 1 && Number(inactifs.trim()) <= 3650 ? Number(inactifs.trim()) : 'invalide';
+  const inactifsValides = !(entreprise || business) || inactifsSaisis !== 'invalide';
+  const inactifsEnvoyes = entreprise || business ? (inactifsSaisis === 'invalide' ? null : inactifsSaisis) : null;
   const pret = etat !== null && limiteValide && conservationValide && devisValide && businessValide && finEssaiValide && noteValide
+    && inactifsValides
     && (!coupeLeNumero || retraitConfirme) && !envoi;
   // Ce qui grise « Enregistrer », dit en clair sous la note : un bouton grisé sans raison laisse croire à une panne
   // (Julien, le 2026-11-02 : « je peux pas enregistrer !!!! », la note était vide).
@@ -1634,6 +1643,7 @@ function OffreEspace({ jeton, tenantId, nom, membres, onFermer }: { jeton: strin
     !finEssaiValide ? t('corrigez la date de fin de l’essai du Business', 'fix the end date of the Business trial') : '',
     !devisValide ? t('corrigez les champs du devis', 'fix the quote fields') : '',
     !conservationValide ? t('corrigez la durée de conservation', 'fix the retention') : '',
+    !inactifsValides ? t('corrigez le nombre de jours sans message', 'fix the number of days without messages') : '',
     coupeLeNumero && !retraitConfirme ? t('confirmez le retrait du numéro fourni', 'confirm the removal of the provided number') : '',
   ].filter(Boolean);
 
@@ -1665,6 +1675,8 @@ function OffreEspace({ jeton, tenantId, nom, membres, onFermer }: { jeton: strin
         // Ne part que s'il change, et décoché hors Business et Entreprise (le serveur refuserait la case cochée).
         ...((entreprise || business ? remplacerAnciens : false) !== (etat?.remplacerAnciens === true)
           ? { remplacerAnciens: entreprise || business ? remplacerAnciens : false } : {}),
+        // De même : ne part que si elle change, et éteinte hors Business et Entreprise (le serveur refuserait un X).
+        ...(inactifsEnvoyes !== (etat?.contactsInactifsJours ?? null) ? { contactsInactifsJours: inactifsEnvoyes } : {}),
         note: note.trim(),
       });
       remplir(r);
@@ -1804,6 +1816,16 @@ function OffreEspace({ jeton, tenantId, nom, membres, onFermer }: { jeton: strin
                 {t('Espace plein : le contact le plus ancien laisse sa place (purge irréversible : conversation, messages, analyse).',
                   'Full workspace: the oldest contact makes room (irreversible purge: conversation, messages, analysis).')}
               </span>
+            </label>
+          )}
+          {(entreprise || business) && (
+            <label className="grid gap-1" data-testid="offre-contacts-inactifs-ligne">
+              <span className="text-xs font-medium text-ink-500">
+                {t('Effacer les contacts sans message depuis tant de jours (vide = jamais ; purge irréversible, au passage horaire suivant ; l’effet réel s’arrête à la conservation des conversations)',
+                  'Delete contacts without messages for this many days (empty = never; irreversible purge, at the next hourly pass; the real effect stops at the conversation retention)')}
+              </span>
+              <input className={`${inputCls} w-32`} inputMode="numeric" value={inactifs} onChange={(e) => setInactifs(e.target.value)} data-testid="offre-contacts-inactifs" />
+              {!inactifsValides && <span className="text-xs text-danger-700">{t('Un entier de 1 à 3 650, ou vide.', 'A whole number from 1 to 3,650, or empty.')}</span>}
             </label>
           )}
           {coupeLeNumero && (

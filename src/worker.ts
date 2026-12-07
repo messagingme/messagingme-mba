@@ -201,6 +201,7 @@ import { commissionPour } from './offres/commission';
 import { DROITS } from './offres/offres';
 import { purgerJusquAEpuisement } from './lib/purge-par-lots';
 import { PURGE_CONVERSATIONS_PAR_LOT, BUDGET_PURGE_CONVERSATIONS_MS } from './inbox/store.pg';
+import { BUDGET_PURGE_CONTACTS_INACTIFS_MS, PURGE_CONTACTS_INACTIFS_PAR_LOT, purgerLesContactsInactifs } from './crm/contacts-inactifs';
 import { lireJobEntrant, traiterEntrantApplication } from './application/entrant';
 import { avanceDuParcours, type WorkflowAdvanceDeps } from './webhooks/workflow-advance';
 import { creerDejaRecu } from './application/entrant.pg';
@@ -2249,6 +2250,46 @@ export async function demarrerWorker(): Promise<void> {
     return n;
   };
   taches.programmer('retention-conversations', 60 * 60 * 1000, conversationSweep, { immediat: true, enEchec: echecDeBalayage('conversation-retention-sweep', 'sweeper:conversation-retention') });
+
+  /**
+   * 🔴 LES CONTACTS SANS MESSAGE DEPUIS X JOURS (décision de Julien du 2026-12-07, `src/crm/contacts-inactifs.ts`) : en
+   * Business et en Entreprise, un espace qui a réglé X voit effacer chaque contact dont aucune conversation n'a de message
+   * depuis X jours, avec sa conversation, ses messages et son analyse. Suspendue comme la purge des conversations tant que
+   * les agrégats ne sont pas à jour (`agregatsAJour`), pour la même raison : l'analyse part avec la conversation. Même
+   * rôle, donc (`TACHES_PAR_ROLE`). Après chaque lot, le retrait chez Meta et la trace de l'espace, chacun isolé.
+   */
+  const contactsInactifsSweep = async (): Promise<number | undefined> => {
+    // Le levier d'urgence de la purge des conversations (`CONVERSATION_RETENTION_DAYS` à 0) arrête aussi celle-ci : les deux
+    // effacent sans retour, un seul geste les suspend (relecture du lot).
+    if (!(config.CONVERSATION_RETENTION_DAYS > 0)) {
+      // eslint-disable-next-line no-console
+      console.warn('contacts-inactifs-sweep: SAUTE, la purge des conversations est arretee (CONVERSATION_RETENTION_DAYS).');
+      return undefined;
+    }
+    if (!agregatsAJour) {
+      // eslint-disable-next-line no-console
+      console.warn('contacts-inactifs-sweep: SAUTE, les agregats journaliers ne sont pas a jour.');
+      return undefined;
+    }
+    const n = await purgerLesContactsInactifs({
+      espaces: () => contactStore.espacesAContactsInactifs(),
+      // La conservation de l'espace, relue à chaque lot : un X qui la dépasse ne purge rien (`purgerInactifs`).
+      purger: async (tenant, max) => contactStore.purgerInactifs(tenant, max, await inboxStore.conservationJours(tenant, config.CONVERSATION_RETENTION_DAYS)),
+      apres: async (tenant, fait) => {
+        if (fait.listeAgent.length > 0) {
+          await tenter('contacts sans message : retrait chez Meta en échec', () => listeDeLAgent.oublierChezMeta(tenant, fait.listeAgent));
+        }
+        await tenter('contacts sans message : trace ignorée', () => auditStore.record(
+          tenant, { userId: null, email: null }, 'contacts.inactifs_effaces', { kind: 'tenant', id: tenant },
+          { nombre: fait.ids.length, contactIds: fait.ids, jours: fait.jours },
+        ));
+      },
+    }, { taille: PURGE_CONTACTS_INACTIFS_PAR_LOT, budgetMs: BUDGET_PURGE_CONTACTS_INACTIFS_MS });
+    // eslint-disable-next-line no-console
+    if (n > 0) console.log(`contacts-inactifs-sweep: ${n} contact(s) sans message effacé(s)`);
+    return n;
+  };
+  taches.programmer('retention-contacts-inactifs', 60 * 60 * 1000, contactsInactifsSweep, { immediat: true, enEchec: echecDeBalayage('contacts-inactifs-sweep', 'sweeper:contacts-inactifs') });
 
   /**
    * Les dernières tables qui grossissaient sans fin, en un balayage à étapes indépendantes (chacune son

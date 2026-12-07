@@ -344,16 +344,16 @@ describe.skipIf(!url)('l’offre calculée (0218)', () => {
   it('🔴 l’exploitation pose puis retire l’Entreprise, sa limite et sa conservation, sans toucher aux autres réglages', async () => {
     const t = await espace('itest-offre-ops');
     // Un espace sans ligne de réglages (7 sur 9 en production) : l'écriture la crée.
-    expect(await offres.lireEntreprise(t)).toEqual({ entreprise: false, utilisateurs: null, conservationJours: null, contacts: null, commissionPct: null, business: false, utilisateursBusiness: null, contactsBusiness: null, businessEssaiFinLe: null, commissionMessagesPct: null, plafondIaMoisEuros: null, remplacerAnciens: false });
+    expect(await offres.lireEntreprise(t)).toEqual({ entreprise: false, utilisateurs: null, conservationJours: null, contacts: null, commissionPct: null, business: false, utilisateursBusiness: null, contactsBusiness: null, businessEssaiFinLe: null, commissionMessagesPct: null, plafondIaMoisEuros: null, remplacerAnciens: false, contactsInactifsJours: null });
     expect(await offres.ecrireEntreprise(t, { entreprise: true, utilisateurs: 10, conservationJours: 365 })).toBe(true);
-    expect(await offres.lireEntreprise(t)).toEqual({ entreprise: true, utilisateurs: 10, conservationJours: 365, contacts: null, commissionPct: null, business: false, utilisateursBusiness: null, contactsBusiness: null, businessEssaiFinLe: null, commissionMessagesPct: null, plafondIaMoisEuros: null, remplacerAnciens: false });
+    expect(await offres.lireEntreprise(t)).toEqual({ entreprise: true, utilisateurs: 10, conservationJours: 365, contacts: null, commissionPct: null, business: false, utilisateursBusiness: null, contactsBusiness: null, businessEssaiFinLe: null, commissionMessagesPct: null, plafondIaMoisEuros: null, remplacerAnciens: false, contactsInactifsJours: null });
     expect((await offres.offreDe(t)).droits.limites.utilisateurs).toBe(10);
     // La conservation posée est celle que la vue affiche (relecture finale du lot 6).
     expect((await offres.offreDe(t)).droits.limites.conservationJours).toBe(365);
 
     await pool.query('update tenant_settings set agents_peuvent_prendre = true where tenant_id = $1', [t]);
     expect(await offres.ecrireEntreprise(t, { entreprise: false, utilisateurs: null, conservationJours: null })).toBe(true);
-    expect(await offres.lireEntreprise(t)).toEqual({ entreprise: false, utilisateurs: null, conservationJours: null, contacts: null, commissionPct: null, business: false, utilisateursBusiness: null, contactsBusiness: null, businessEssaiFinLe: null, commissionMessagesPct: null, plafondIaMoisEuros: null, remplacerAnciens: false });
+    expect(await offres.lireEntreprise(t)).toEqual({ entreprise: false, utilisateurs: null, conservationJours: null, contacts: null, commissionPct: null, business: false, utilisateursBusiness: null, contactsBusiness: null, businessEssaiFinLe: null, commissionMessagesPct: null, plafondIaMoisEuros: null, remplacerAnciens: false, contactsInactifsJours: null });
     expect((await offres.offreDe(t)).offre).toBe('base');
     const r = await pool.query<{ p: boolean }>('select agents_peuvent_prendre as p from tenant_settings where tenant_id = $1', [t]);
     expect(r.rows[0]!.p).toBe(true);
@@ -386,6 +386,14 @@ describe.skipIf(!url)('l’offre calculée (0218)', () => {
     expect(await offres.lireEntreprise(t)).toMatchObject({ remplacerAnciens: true, plafondIaMoisEuros: null });
     expect(await offres.ecrireEntreprise(t, { entreprise: true, utilisateurs: 5 })).toBe(true);
     expect(await offres.lireEntreprise(t)).toMatchObject({ remplacerAnciens: true });
+    // Les contacts sans message depuis X jours (0352, 2026-12-07) : de même, écrits sans toucher au reste ; absents,
+    // inchangés ; `null`, éteints.
+    expect(await offres.ecrireEntreprise(t, { entreprise: true, utilisateurs: 5, contactsInactifsJours: 30 })).toBe(true);
+    expect(await offres.lireEntreprise(t)).toMatchObject({ contactsInactifsJours: 30, remplacerAnciens: true });
+    expect(await offres.ecrireEntreprise(t, { entreprise: true, utilisateurs: 5 })).toBe(true);
+    expect(await offres.lireEntreprise(t)).toMatchObject({ contactsInactifsJours: 30 });
+    expect(await offres.ecrireEntreprise(t, { entreprise: true, utilisateurs: 5, contactsInactifsJours: null })).toBe(true);
+    expect(await offres.lireEntreprise(t)).toMatchObject({ contactsInactifsJours: null, remplacerAnciens: true });
   });
 
   it('🔴 les modèles du mois, comptés puis relus sur le VRAI compteur : la lecture ne dépend pas de l’horloge de la copie', async () => {
@@ -404,7 +412,7 @@ describe.skipIf(!url)('l’offre calculée (0218)', () => {
     const t = await espace('itest-offre-conservation');
     expect(await offres.ecrireEntreprise(t, { entreprise: true, utilisateurs: null, conservationJours: 0 })).toBe(true);
     expect(await offres.ecrireEntreprise(t, { entreprise: false, utilisateurs: null })).toBe(true);
-    expect(await offres.lireEntreprise(t)).toEqual({ entreprise: false, utilisateurs: null, conservationJours: 0, contacts: null, commissionPct: null, business: false, utilisateursBusiness: null, contactsBusiness: null, businessEssaiFinLe: null, commissionMessagesPct: null, plafondIaMoisEuros: null, remplacerAnciens: false });
+    expect(await offres.lireEntreprise(t)).toEqual({ entreprise: false, utilisateurs: null, conservationJours: 0, contacts: null, commissionPct: null, business: false, utilisateursBusiness: null, contactsBusiness: null, businessEssaiFinLe: null, commissionMessagesPct: null, plafondIaMoisEuros: null, remplacerAnciens: false, contactsInactifsJours: null });
   });
 
   it('🔴 un Pro vivant couvre le numéro dans etatDeLEspace, sur le vrai SQL : ni fin ni libération (lot 6, B1, vigilance 4)', async () => {

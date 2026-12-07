@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll } from 'vitest';
-import { remplacementInerte, sansPortailHubspot } from './hubspot';
+import { inactifsInerte, remplacementInerte, sansPortailHubspot } from './hubspot';
 import { GRILLE_DEFAUT } from '../src/stats/prix';
 import { buildServer } from '../src/server';
 import { FakeQueue } from './fake-queue';
@@ -131,6 +131,7 @@ describe('le mode de transfert de l’agent IA', () => {
         ...reglagesInertes,
         hubspotPortalConnecte: sansPortailHubspot,
         remplacement: remplacementInerte,
+        inactifs: inactifsInerte,
         choixHubspot: async () => ({ analyse: true, passage: true, injoignable: true, reponse: false, modeles: false, workflows: false, automations: false, stop: true, valideLe: null }),
         reglages: {
           ...reglagesDepInertes,

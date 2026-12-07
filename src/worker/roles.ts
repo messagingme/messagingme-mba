@@ -134,6 +134,9 @@ export const TACHES_PAR_ROLE: Record<string, Appartenance> = {
   'application-sommeil': 'principal',
   'agregats-analyse': 'principal',
   'retention-conversations': 'principal',
+  // Les contacts sans message depuis X jours (2026-12-07) : suspendus par le même drapeau en mémoire que la purge des
+  // conversations (`agregatsAJour`), ils restent donc dans le même processus qu'elle et que les agrégats.
+  'retention-contacts-inactifs': 'principal',
   'auto-relance-echecs': 'principal',
   'automations-avant-date': 'principal',
   // La relance des invités Calendly qui n'ont pas réservé (pilote Calendly du CSM, lot A), au pas du rappel de date.

@@ -26,3 +26,11 @@ export const remplacementInerte = {
   ecrire: async (): Promise<void> => {},
   offreDe: async (): Promise<'base'> => 'base',
 };
+
+/** La règle des contacts sans message, éteinte, pour les tests de Paramètres qui n'en parlent pas. */
+export const inactifsInerte = {
+  lire: async (): Promise<number | null> => null,
+  ecrire: async (): Promise<void> => {},
+  conservation: async (): Promise<number> => 90,
+  compter: async (): Promise<number> => 0,
+};

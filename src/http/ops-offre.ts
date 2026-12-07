@@ -118,6 +118,10 @@ const corpsSchema = z.object({
   plafondIaMoisEuros: z.number().int().min(1).max(1_000_000).nullable().optional(),
   // Le plus ancien laisse sa place (lot 2 du 2026-11-24) : absent = inchangé. Cochable en Business et en Entreprise.
   remplacerAnciens: z.boolean().optional(),
+  // Les contacts sans message depuis X jours (0352, 2026-12-07) : absent = inchangé, `null` = éteinte, les bornes du CHECK.
+  // Ici sans la borne de la conservation que Paramètres applique : l'exploitation la voit sur la même fiche, et l'effet réel
+  // reste le plus court des deux (la conversation part à la fin de sa conservation).
+  contactsInactifsJours: z.number().int().min(1).max(3650).nullable().optional(),
   note: z.string(),
 }).strict();
 
@@ -141,7 +145,7 @@ export function registerOpsOffre(app: FastifyInstance, deps: OpsOffreDeps, garde
     const lu = corpsSchema.safeParse(req.body ?? {});
     if (!lu.success) {
       return reply.code(400).send({
-        error: 'entreprise (booléen) et utilisateurs (entier positif ou null) requis, avec une note ; facultatifs, absents = inchangés : conservationJours (0 à 3650, ou null), contacts et contactsBusiness (entier positif, ou null), commissionPct (entier de 0 à 100, ou null), commissionMessagesPct (entier de 0 à 100, ou null), plafondIaMoisEuros (entier de 1 à 1 000 000, ou null)',
+        error: 'entreprise (booléen) et utilisateurs (entier positif ou null) requis, avec une note ; facultatifs, absents = inchangés : conservationJours (0 à 3650, ou null), contacts et contactsBusiness (entier positif, ou null), commissionPct (entier de 0 à 100, ou null), commissionMessagesPct (entier de 0 à 100, ou null), plafondIaMoisEuros (entier de 1 à 1 000 000, ou null), contactsInactifsJours (entier de 1 à 3650, ou null)',
       });
     }
     if (lu.data.entreprise && lu.data.business === true) {
@@ -168,6 +172,10 @@ export function registerOpsOffre(app: FastifyInstance, deps: OpsOffreDeps, garde
     if (lu.data.remplacerAnciens === true && !lu.data.entreprise && !businessApres) {
       return reply.code(400).send({ error: 'le remplacement des contacts les plus anciens demande un espace en Business ou en Entreprise' });
     }
+    // De même pour les contacts sans message : les régler demande un Business ou une Entreprise effectifs, les éteindre passe partout.
+    if (lu.data.contactsInactifsJours != null && !lu.data.entreprise && !businessApres) {
+      return reply.code(400).send({ error: 'l’effacement des contacts sans message demande un espace en Business ou en Entreprise' });
+    }
     const ecriture: EcritureEntreprise = {
       entreprise: lu.data.entreprise, utilisateurs: lu.data.utilisateurs,
       ...(lu.data.conservationJours !== undefined ? { conservationJours: lu.data.conservationJours } : {}),
@@ -181,6 +189,7 @@ export function registerOpsOffre(app: FastifyInstance, deps: OpsOffreDeps, garde
       ...(lu.data.commissionMessagesPct !== undefined ? { commissionMessagesPct: lu.data.commissionMessagesPct } : {}),
       ...(lu.data.plafondIaMoisEuros !== undefined ? { plafondIaMoisEuros: lu.data.plafondIaMoisEuros } : {}),
       ...(lu.data.remplacerAnciens !== undefined ? { remplacerAnciens: lu.data.remplacerAnciens } : {}),
+      ...(lu.data.contactsInactifsJours !== undefined ? { contactsInactifsJours: lu.data.contactsInactifsJours } : {}),
     };
     if (!(await deps.store.ecrireEntreprise(tenantId, ecriture))) return reply.code(404).send({ error: 'espace inconnu' });
     // L'état RELU, pour la réponse et la trace : un réglage absent n'a pas été écrit.
@@ -199,6 +208,7 @@ export function registerOpsOffre(app: FastifyInstance, deps: OpsOffreDeps, garde
       commissionMessagesPct: apres.commissionMessagesPct, commissionMessagesPctAvant: avant.commissionMessagesPct,
       plafondIaMoisEuros: apres.plafondIaMoisEuros, plafondIaMoisEurosAvant: avant.plafondIaMoisEuros,
       remplacerAnciens: apres.remplacerAnciens, remplacerAnciensAvant: avant.remplacerAnciens,
+      contactsInactifsJours: apres.contactsInactifsJours, contactsInactifsJoursAvant: avant.contactsInactifsJours,
     });
     const gestes = await jouerLesGestes(deps, tenantId, avant, apres);
     const alertes = await deps.store.alertes(tenantId);

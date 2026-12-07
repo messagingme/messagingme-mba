@@ -5969,6 +5969,18 @@ du 2026-10-27.
   rattrapage Shopify. Un nouveau client qui écrit entre donc toujours, en Business comme en Entreprise. L'aperçu d'un import CSV ou des clients Shopify dit combien des plus anciens seront effacés avant la
   confirmation, et chaque remplacement entre au journal des actions de l'espace (le nombre et les identifiants internes,
   jamais un numéro ni un nom). Un espace redescendu en Pro ou en Free garde la case, sans effet.
+- ✅ **En Business et en Entreprise, les contacts sans message depuis X jours peuvent s'effacer seuls** (décision de
+  Julien du 2026-12-07) : une règle éteinte par défaut, qu'un administrateur active dans Paramètres avec un nombre de jours
+  (de 1 à la durée de conservation des conversations de l'espace : 90 jours au plus en Business, la durée posée en
+  Entreprise), ou que nous réglons dans la fiche d'offre de `/ops`. Active, chaque heure, un contact dont la conversation
+  n'a ni reçu ni envoyé de message depuis X jours est effacé définitivement, avec sa conversation, ses messages et son
+  analyse ; une campagne écrit dans la conversation, donc un contact qui reçoit vos campagnes reste. Un contact importé
+  qui n'a jamais eu de conversation part X jours après son arrivée. La confirmation dit combien de contacts partiront
+  dans l'heure. Aucun contact n'est protégé, comme pour le plus ancien ; un contact qui avait dit STOP le reste s'il
+  revient. Les deux règles se cumulent : celle-ci fait le ménage en continu, le plus ancien ne joue que si l'espace est
+  encore plein. Chaque passage entre au journal des actions de l'espace (le nombre et les identifiants internes, jamais
+  un numéro ni un nom). Un espace redescendu en Pro ou en Free garde son réglage, sans effet. Claude ne la règle pas
+  (comme le plus ancien, elle reste dans Paramètres).
 - ✅ **Les widgets WhatsApp suivent l'offre** (décision de Julien, 2026-11-13) : un en formule Free, cinq en formule Pro, sans limite en
   Business et en Entreprise. Un espace qui en a plus que son offre n'en permet garde les siens, qui continuent de marcher ;
   seule la création d'un nouveau est refusée, avec le lien de l'offre qui la lève. La grille de la page Offre le montre.

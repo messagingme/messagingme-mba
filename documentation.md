@@ -5423,6 +5423,7 @@ automations, servis par le principal) : ça tient parce que `enqueue` crée sa f
 | `ops/dlq-sweep` | alerte Telegram sur les DLQ non vides |
 | `webhooks-muets` | toutes les 5 min et au démarrage, alerte Telegram quand au moins 5 jobs de la file `webhook` arrivent en 60 min sans aucun événement dans `webhook_events` ; un job fait seulement de notifications du compte (`CHAMPS_DU_COMPTE`, une connexion de numéro en envoie une dizaine) ne compte pas, un champ inconnu ou un payload sans `change` si. L'alerte n'est donnée qu'une fois par silence, mémoire perdue à chaque redémarrage |
 | `retention-conversations` | toutes les heures (`principal`), après les agrégats : lots de 500 (`PURGE_CONVERSATIONS_PAR_LOT`) enchaînés tant qu'ils sont pleins, dans un budget de 2 min par passe (`purgerJusquAEpuisement`), sans plafond journalier |
+| `retention-contacts-inactifs` | toutes les heures (`principal`), suspendue comme la précédente tant que les agrégats ne sont pas à jour : les contacts sans message depuis X jours des espaces qui l'ont réglée, par lots de 50 (`PURGE_CONTACTS_INACTIFS_PAR_LOT`) dans un budget de 2 min (§ offres, les contacts sans message) |
 | `veille-charge` | chaque minute (`principal`), quatre alertes Telegram, au plus une par clé toutes les 30 min (§ Surveillance) |
 | `consommation-vercel` | toutes les heures (`principal`), seulement avec `VERCEL_API_TOKEN` : le budget d'équipe de la passerelle d'IA, alertes à 80 % et 95 % (§ Surveillance) |
 | `compteurs-debit` | toutes les 5 min, efface les fenêtres échues des plafonds partagés (`compteurs_debit`) : une tentative de connexion sur une adresse inventée écrit une ligne, six heures de rafale en garderaient des millions |
@@ -5775,6 +5776,27 @@ sécurité : c'est un levier commercial, et une route ouverte à tort ne fuit au
   administrateur, 409 `offre_business_requise` hors Business et Entreprise, décocher passe toujours) et par la fiche
   d'offre de `/ops` (`remplacerAnciens`, tracée). Les aperçus le disent : l'import CSV rend `remplacement { nouveaux,
   placesLibres }` (la console extrapole sur la tête d'un gros fichier), les clients Shopify `effacements`.
+- 🔴 **Les contacts sans message depuis X jours** (décision de Julien du 2026-12-07, migration 0352
+  `tenant_settings.contacts_inactifs_jours`, nulle = éteinte, CHECK de 1 à 3 650 ; plan
+  `docs/superpowers/plans/2026-12-07-contacts-inactifs.md`) : en Business et en Entreprise (`OFFRES_CONTACTS_INACTIFS`,
+  les offres de `offreRemplaceLesAnciens`), le balayage horaire `retention-contacts-inactifs` efface chaque fiche active
+  créée il y a plus de X jours dont aucune conversation n'a de message depuis X jours (`last_message_at`, que l'envoi d'une
+  campagne avance aussi). Un seul choix, `contactsInactifsSql` (`src/crm/contact-store.pg.ts`), lu par l'aperçu
+  (`compterInactifs`) et la purge (`purgerInactifs`) : les conversations récentes lues une fois, puis exclues par égalité
+  sur les chiffres du numéro et sur le BSUID, la décomposition de `matchWaIdPredicat` qui permet une jointure par hachage.
+  `purgerInactifs` prend le verrou de `faireDeLaPlace` (`contacts-place:<espace>`) et relit le réglage et l'offre DANS la
+  requête qui choisit : une règle éteinte ou un espace redescendu ne purge plus rien dès le lot suivant. Puis `purgerDans`,
+  la purge existante. Le balayage (`src/crm/contacts-inactifs.ts`) enchaîne des lots de 50 par espace (la lecture des fils
+  de `purgerDans` coûte 3,3 s pour 200 fiches sur 10 027 conversations, mesuré, sous le verrou) dans un budget de
+  2 min ; après chaque lot, le retrait chez Meta de la liste de l'agent et la trace `contacts.inactifs_effaces` (le nombre,
+  les identifiants internes et X) ; un espace en échec n'arrête pas les autres. 🔴 Il est suspendu, comme la purge des
+  conversations, tant que les agrégats ne sont pas à jour (`agregatsAJour`), donc sur le même rôle. X se règle par `GET` et
+  `PATCH /tenants/:tenantId/settings/contacts-inactifs` (un administrateur, 409 `offre_business_requise` hors Business et
+  Entreprise, éteindre passe toujours, 400 `jours_hors_bornes` au-delà de la conservation de l'espace,
+  `PgInboxStore.conservationJours` ; `?jours=N` rend `aEffacer`) et par la fiche d'offre de `/ops`
+  (`contactsInactifsJours`, bornée par le CHECK seul : l'effet réel s'arrête à la conservation, puisque la conversation
+  part avant la fiche). Traces `settings.contacts_inactifs` et `ops.offre_posee`. Hors des outils MCP, comme l'option du
+  plus ancien (`lot7`, `tests/parite/adresses.ts`).
 - **Les limites se comptent là où l'on crée** : contacts dans `PgContactStore` (les trois insertions, sur le prédicat de
   l'offre ; `upsertFromInbound` ne vérifie rien, la porte passe avant lui), automations allumées sans propriétaire
   (`src/offres/automations.ts`, webhooks entrants compris), membres actifs et invitations (`src/offres/membres.ts`),

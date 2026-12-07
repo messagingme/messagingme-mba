@@ -11,6 +11,7 @@ import { inputClsAuto } from '@/lib/ui';
 import { BlockedContacts } from '@/components/BlockedContacts';
 import { Toggle } from '@/components/Toggle';
 import { RemplacementContacts } from '@/components/RemplacementContacts';
+import { ContactsInactifs } from '@/components/ContactsInactifs';
 import { ReglesAffectation } from '@/components/ReglesAffectation';
 import { Bouton } from '@/components/Bouton';
 import { IntroPage, TitrePage } from '@/components/TitrePage';
@@ -326,6 +327,9 @@ function Parametres({ tenantId }: { tenantId: string }) {
 
           {/* L'espace plein, en Business et en Entreprise : le plus ancien laisse sa place (lot 2 du 2026-11-24). */}
           <RemplacementContacts tenantId={tenantId} />
+
+          {/* Les contacts sans message depuis X jours, en Business et en Entreprise (2026-12-07). */}
+          <ContactsInactifs tenantId={tenantId} />
 
           {/* « VOS PRIX » A QUITTE CET ECRAN LE 2026-09-23 (lot 8, migration 0168). Il y a desormais UNE
               grille pour tous les espaces, reglee dans /ops : le client ne fixe plus, et ne voit plus, ce

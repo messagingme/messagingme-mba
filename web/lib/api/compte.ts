@@ -1012,6 +1012,8 @@ export interface OffreEntrepriseOps {
   plafondIaMoisEuros?: number | null;
   /** L'option « le plus ancien laisse sa place » (lot 2 du 2026-11-24) ; absente sur une API d'avant elle : lue décochée. */
   remplacerAnciens?: boolean;
+  /** X des contacts sans message (0352, 2026-12-07), `null` = éteinte ; absent sur une API d'avant elle : lu éteint. */
+  contactsInactifsJours?: number | null;
   /**
    * Ce que l'exploitant doit savoir avant de poser ou de retirer une offre à la main. Absent sur une API plus ancienne ;
    * `ligneCreditWhatsappSansCredit` aussi sur une API d'avant l'Entreprise illimitée.
@@ -1050,6 +1052,8 @@ export function ecrireOffreOps(sessionOps: string, tenantId: string, corps: {
   plafondIaMoisEuros?: number | null;
   /** Le plus ancien laisse sa place (lot 2 du 2026-11-24) : absent = inchangé ; coché hors Business et Entreprise : 400. */
   remplacerAnciens?: boolean;
+  /** Les contacts sans message depuis X jours : absent = inchangé, `null` = éteinte ; un X hors Business et Entreprise : 400. */
+  contactsInactifsJours?: number | null;
 }): Promise<OffreEntrepriseOps> {
   return appelOps(sessionOps, `/ops/offre/${encodeURIComponent(tenantId)}`, { method: 'PUT', corps });
 }

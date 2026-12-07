@@ -13,6 +13,7 @@ import { valideGrille, BORNES_GRILLE } from '../stats/prix';
 import { makeJournal, type AuditSink } from '../audit/journal';
 import { ConnecteurEnReveil } from '../crm/hubspot-service';
 import { offreRemplaceLesAnciens, type Offre } from '../offres/offres';
+import { joursInactifsMax } from '../crm/contacts-inactifs';
 
 /** Ce que les routes lisent et écrivent des réglages de l'espace. */
 export interface ReglagesDep {
@@ -77,6 +78,17 @@ export interface SettingsRouteDeps {
     lire(tenantId: string): Promise<boolean>;
     ecrire(tenantId: string, actif: boolean): Promise<void>;
     offreDe(tenantId: string): Promise<Offre>;
+  };
+  /**
+   * La règle « effacer les contacts sans message depuis X jours » (2026-12-07) : X (`null` = éteinte), son écriture, la
+   * conservation des conversations de l'espace qui la borne (`0` = jamais), et combien de contacts partiraient avec un X
+   * donné. L'offre se lit par `remplacement.offreDe` : les mêmes offres, relues sans cache.
+   */
+  inactifs: {
+    lire(tenantId: string): Promise<number | null>;
+    ecrire(tenantId: string, jours: number | null): Promise<void>;
+    conservation(tenantId: string): Promise<number>;
+    compter(tenantId: string, jours: number): Promise<number>;
   };
   agents: {
     /**
@@ -438,6 +450,50 @@ export function registerSettings(
       await makeJournal(deps.audit)(tenant, req, 'settings.contacts_remplacer_anciens', { kind: 'tenant', id: tenant }, { actif, actifAvant: avant });
     }
     return reply.code(200).send({ actif });
+  });
+
+  /**
+   * « EFFACER LES CONTACTS SANS MESSAGE DEPUIS X JOURS » (décision de Julien du 2026-12-07) : le balayage horaire du worker
+   * efface chaque contact dont aucune conversation n'a de message depuis X jours, irréversiblement
+   * (`src/crm/contacts-inactifs.ts`). Un administrateur, le Business et l'Entreprise seulement ; éteindre reste toujours
+   * possible. X va de 1 à la conservation des conversations de l'espace (`joursInactifsMax`). `?jours=N` ajoute
+   * `aEffacer`, le nombre de contacts qui partiraient au passage suivant : la confirmation l'annonce.
+   */
+  app.get('/tenants/:tenantId/settings/contacts-inactifs', opts, async (req, reply) => {
+    const tenant = espaceVerifie(req);
+    const [jours, offre, conservation] = await Promise.all([
+      deps.inactifs.lire(tenant), deps.remplacement.offreDe(tenant), deps.inactifs.conservation(tenant),
+    ]);
+    const max = joursInactifsMax(conservation);
+    const corps = { jours, possible: offreRemplaceLesAnciens(offre), max };
+    const demande = (req.query as { jours?: unknown } | undefined)?.jours;
+    if (demande === undefined) return reply.code(200).send(corps);
+    const n = typeof demande === 'string' && /^[0-9]{1,4}$/.test(demande) ? Number(demande) : NaN;
+    if (!(n >= 1 && n <= max)) return reply.code(400).send({ error: `jours : un nombre entier de 1 à ${max}`, code: 'jours_hors_bornes', max });
+    return reply.code(200).send({ ...corps, aEffacer: await deps.inactifs.compter(tenant, n) });
+  });
+
+  app.patch('/tenants/:tenantId/settings/contacts-inactifs', opts, async (req, reply) => {
+    const tenant = espaceVerifie(req);
+    const jours = (req.body as { jours?: unknown } | null)?.jours;
+    if (jours !== null && !(typeof jours === 'number' && Number.isInteger(jours))) {
+      return reply.code(400).send({ error: 'jours (nombre entier, ou null pour éteindre) requis' });
+    }
+    if (jours !== null) {
+      if (!offreRemplaceLesAnciens(await deps.remplacement.offreDe(tenant))) {
+        return reply.code(409).send({
+          error: 'L’effacement des contacts sans message est réservé aux offres Business et Entreprise.', code: 'offre_business_requise',
+        });
+      }
+      const max = joursInactifsMax(await deps.inactifs.conservation(tenant));
+      if (jours < 1 || jours > max) return reply.code(400).send({ error: `jours : un nombre entier de 1 à ${max}`, code: 'jours_hors_bornes', max });
+    }
+    const avant = await deps.inactifs.lire(tenant);
+    await deps.inactifs.ecrire(tenant, jours);
+    if (avant !== jours) {
+      await makeJournal(deps.audit)(tenant, req, 'settings.contacts_inactifs', { kind: 'tenant', id: tenant }, { jours, joursAvant: avant });
+    }
+    return reply.code(200).send({ jours });
   });
 
   app.patch('/tenants/:tenantId/settings/agents-peuvent-prendre', optsEncadrement, async (req, reply) => {

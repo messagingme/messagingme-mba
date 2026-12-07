@@ -5,6 +5,38 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-07 : effacer les contacts sans message depuis X jours (Business et Entreprise)
+
+Plan `docs/superpowers/plans/2026-12-07-contacts-inactifs.md`, décisions de Julien prises en cadrage le même jour. Écrit
+dans une copie à part, sur `origin/main`, en deux livraisons : C0, la migration 0352 seule ; C1, le code.
+
+- **Le besoin** : les conversations s'effaçaient déjà au-delà de la conservation de l'offre, mais la fiche restait et
+  comptait dans la limite. La règle efface la fiche avec sa conversation : au-delà de X jours sans message, reçu ou
+  envoyé ; sans conversation, X jours après la création. Business et Entreprise, cumulable avec le plus ancien, X de 1 à
+  la conservation de l'espace, réglée par l'administrateur (Paramètres) et par nous (`/ops`), personne d'épargné.
+- **Le choix des fiches** (`contactsInactifsSql`) lit les conversations récentes une fois et les exclut par égalité
+  (chiffres du numéro, BSUID) : la décomposition de `matchWaIdPredicat`, qui évite d'évaluer le prédicat pour chaque
+  couple contact et conversation. Le réglage et l'offre se relisent dans la requête qui purge, sous le verrou du plus
+  ancien, et la purge est `purgerDans`.
+- **Le balayage** horaire `retention-contacts-inactifs` (rôle `principal`) est suspendu, comme la purge des
+  conversations, tant que les agrégats ne sont pas à jour : l'analyse part avec la conversation.
+- **Vérifié** : `tests/contacts-inactifs.test.ts`, `tests/http-settings-inactifs.test.ts`, `tests/ops-offre.test.ts`,
+  `web/e2e/contacts-inactifs.spec.ts`, et `tests/integration/contacts-inactifs.integration.test.ts` sur le banc PGlite ;
+  sept mutations vues rouges (exclusion par BSUID, date de création, offre, conservation, date d'activité, remontée de
+  l'échec, enchaînement des lots), fichiers restaurés à l'empreinte.
+- **Relecture indépendante** : un 🔴 sous condition, corrigé dans le lot. Si la conservation des conversations raccourcit
+  sous X (un Entreprise redescendu, une conservation baissée dans `/ops`), la conversation part avant la fiche, qui
+  serait effacée avant X jours de silence : la purge ne joue plus quand X dépasse la conservation (Paramètres dit
+  « suspendue »), et la fiche garde sa date d'activité (`derniere_activite_le`), qui survit à la purge des
+  conversations. Corrigés aussi : le levier d'urgence (`CONVERSATION_RETENTION_DAYS` à 0) arrête cette purge, le choix
+  verrouille ses fiches, quatre `toEqual` de l'intégration de `/ops` qui auraient rougi en CI. Mesuré en production : la
+  lecture des fils de `purgerDans` coûte 3,3 s pour 200 fiches sur 10 027 conversations, d'où des lots de 50. Le reste
+  est au `todo.md`.
+- **En production le 2026-12-07** : la migration 0352 seule par le run 47879108120 (`migration=avant`, épinglé sur
+  `813b16791`, la production étant juste avant), relue en base point par point (entier nullable sans défaut, CHECK sous
+  son nom, de 1 à 3 650). Le choix des fiches exécuté à blanc (X = 30) sur les 24 espaces Business et Entreprise a
+  répondu en 33 ms au plus, 10 027 fiches comprises.
+
 ## 2026-12-07 : CSM virtuel, lot 2, les corrections de l'essai 353, livraison 2 : la page du oui pour un robot répondeur, le texte d'un modèle, les dates refusées à l'import, et les jaunes de la livraison 1
 
 Plan `docs/superpowers/plans/2026-12-07-csm-lot2-corrections-essai-353.md` (B1 à B4, B6, décisions 5 à 7). B2, B3 et
