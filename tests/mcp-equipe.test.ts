@@ -27,6 +27,10 @@ class FauxMembres {
     this.appels.push(`nom ${id} ${name}`);
     return tenant === T && this.lignes.some((l) => l.id === id) ? 'ok' : 'not_found';
   }
+  async getById(id: string): Promise<{ email: string; name: string | null; role: string } | null> {
+    const u = this.lignes.find((l) => l.id === id);
+    return u ? { email: u.email, name: u.name, role: u.role } : null;
+  }
   async setRole(tenant: string, id: string, role: string): Promise<UserMutation> {
     this.appels.push(`role ${id} ${role}`);
     return tenant === T && this.lignes.some((l) => l.id === id) ? 'ok' : 'not_found';
@@ -79,7 +83,7 @@ describe('les outils de l’équipe (CSM, B10, livraison 6c)', () => {
     expect(membres.appels).toEqual([]);
     expect(await outil('set_member_role').executer(deps, T, { member_id: LEA, role: 'agent' }, PERSONNE)).toEqual({ id: LEA, role: 'agent' });
     expect(membres.appels).toEqual([`role ${LEA} agent`]);
-    expect(journal).toEqual([{ action: 'utilisateur.role_change', userId: MOI, detail: { role: 'agent' } }]);
+    expect(journal).toEqual([{ action: 'utilisateur.role_change', userId: MOI, detail: { role: 'agent', roleAvant: 'manager' } }]);
     await expect(outil('set_member_role').executer(deps, T, { member_id: MOI, role: 'agent' }, PERSONNE)).rejects.toMatchObject({ code: 'invalid_args' });
     expect(membres.appels).toHaveLength(1);
   });

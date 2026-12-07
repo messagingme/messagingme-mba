@@ -91,10 +91,20 @@ export async function echeanceSession(token: string, secret: string): Promise<nu
 export interface ChoiceToken {
   email: string;
   comptes: Array<{ userId: string; tenantId: string; role: string }>;
+  /**
+   * Comment l'adresse a été prouvée avant le choix, et si le second facteur a été passé : la ligne `connexion.reussie`
+   * écrite au choix les reprend (lot J2 du journal d'audit). Facultatifs : un jeton signé par le code d'avant n'en a pas,
+   * et sa ligne dit alors `choix_espace`.
+   */
+  methode?: 'mot_de_passe' | 'google';
+  secondFacteur?: true;
 }
 
 export async function signChoice(c: ChoiceToken, secret: string, expiresIn = '5m'): Promise<string> {
-  return new SignJWT({ kind: 'choice', email: c.email, comptes: c.comptes })
+  return new SignJWT({
+    kind: 'choice', email: c.email, comptes: c.comptes,
+    ...(c.methode ? { methode: c.methode } : {}), ...(c.secondFacteur ? { secondFacteur: true } : {}),
+  })
     .setProtectedHeader({ alg: 'HS256' })
     .setIssuedAt()
     .setExpirationTime(expiresIn)
@@ -115,7 +125,11 @@ export async function verifyChoice(token: string, secret: string): Promise<Choic
         && typeof (c as { role?: unknown }).role === 'string',
     );
     if (comptes.length === 0) return null;
-    return { email: payload.email, comptes };
+    const methode = payload.methode === 'mot_de_passe' || payload.methode === 'google' ? payload.methode : undefined;
+    return {
+      email: payload.email, comptes,
+      ...(methode ? { methode } : {}), ...(payload.secondFacteur === true ? { secondFacteur: true as const } : {}),
+    };
   } catch {
     return null;
   }

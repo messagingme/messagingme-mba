@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import type { Guard } from '../auth/middleware';
 import { buildInstallUrl } from '../hubspot/install-link';
 import { espaceVerifie } from './scope';
+import { makeJournal, type AuditSink } from '../audit/journal';
 
 export interface HubspotInstallRouteDeps {
   /** Origine publique du connecteur (HUBSPOT_CONNECTOR_PUBLIC_URL). Vide -> 503. */
@@ -10,6 +11,8 @@ export interface HubspotInstallRouteDeps {
   serviceSecret: string;
   /** now() injectable pour les tests. */
   now?: () => number;
+  /** Le journal d'audit (lot J2) : qui a demandé le lien d'installation, et la portée facultative demandée. */
+  audit: AuditSink;
 }
 
 /**
@@ -27,6 +30,7 @@ const ALLOWED_GRANTS = new Set(['lists', 'agenda', 'devis']);
 export function registerHubspotInstall(app: FastifyInstance, deps: HubspotInstallRouteDeps, garde: Guard): void {
   const opts = { preHandler: garde };
   const now = deps.now ?? (() => Date.now());
+  const journal = makeJournal(deps.audit);
 
   app.post('/tenants/:tenantId/hubspot/install-link', opts, async (req, reply) => {
     const tenant = espaceVerifie(req);
@@ -44,6 +48,7 @@ export function registerHubspotInstall(app: FastifyInstance, deps: HubspotInstal
     if (!installUrl) {
       return reply.code(503).send({ error: 'connecteur HubSpot non configuré (URL publique ou secret manquant)' });
     }
+    await journal(tenant, req, 'hubspot.lien_installation', { kind: 'tenant', id: tenant }, grant === undefined ? {} : { portee: grant });
     return reply.code(200).send({ installUrl });
   });
 }

@@ -22,7 +22,7 @@ import { LISTES } from './ecran';
  */
 export interface DepsEquipeMcp {
   /** Le MÊME dépôt que Compte & équipe (`PgUserStore`, passé entier : ses méthodes lisent `this`). */
-  users: Pick<MembresDep, 'setName' | 'setRole' | 'setDisabled' | 'list'>;
+  users: Pick<MembresDep, 'setName' | 'setRole' | 'setDisabled' | 'list' | 'getById'>;
   /** Les groupes de l'Inbox (plan du 2026-12-02, lot 2) : le MÊME magasin que la carte Groupes de Compte & équipe. */
   groupes: GroupesMcpDep;
   /** Le MÊME journal que la route : un changement de rôle ou d'état, signé de la personne. */

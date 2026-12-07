@@ -64,6 +64,8 @@ const TEMPLATE_ENTRY_GRAPH: WorkflowGraph = {
 };
 
 interface Deps {
+  /** Le journal d'audit (lot J2) : absent, celui de `campagnesInertes`, qui ne retient rien. */
+  journal?: Array<{ action: string; userId: string | null; cible: { kind: string; id: string }; detail: unknown }>;
   ownsNumber?: boolean;
   ownsWorkflow?: boolean;
   workflowGraph?: WorkflowGraph; // override du graphe renvoyé (pour tester le bloc d'entrée non-template)
@@ -161,6 +163,7 @@ function appWith(repo: FakeRepo, d: Deps = {}) {
         listPhoneNumbers: async () => [{ id: 'pn1', displayPhoneNumber: '+33600000000', verifiedName: 'Demo' }],
       }),
       queue: d.queue ?? new FakeQueue(),
+      ...(d.journal ? { audit: async (_t: string, acteur: { userId: string | null }, action: string, cible: { kind: string; id: string }, detail?: unknown) => { d.journal!.push({ action, userId: acteur.userId, cible, detail }); } } : {}),
       modelesDuLancement: async () => d.modeles ?? null,
       creditDuLancement: async () => d.credit ?? null,
       ...(d.offre ? { offres: { offreDe: async () => ({ offre: d.offre!, droits: DROITS[d.offre!], retourEnBaseLe: null }) } } : {}),
@@ -1244,6 +1247,45 @@ describe('POST /campaigns : le plafond de destinataires', () => {
     const parIds = await app.inject({ method: 'POST', url: '/tenants/t1/campaigns', ...auth(), payload: { ...validBody, contactIds: ids(11) } });
     expect(tous.statusCode).toBe(201);
     expect(parIds.statusCode).toBe(422);
+    await app.close();
+  });
+});
+
+describe('🔴 le journal d’audit des campagnes (lot J2)', () => {
+  type Ligne = NonNullable<Deps['journal']>[number];
+  const cible = { kind: 'campagne', id: 'known' };
+
+  it('lancer, programmer, annuler la programmation, suspendre, arrêter, supprimer : une ligne chacun, signée', async () => {
+    const journal: Ligne[] = [];
+    const app = appWith(new FakeRepo(contacts), { journal, stopCalls: [], pauseCalls: [] });
+    const quand = new Date(Date.now() + 3_600_000).toISOString();
+    expect((await app.inject({ method: 'POST', url: '/tenants/t1/campaigns/known/run', ...auth() })).statusCode).toBe(202);
+    expect((await app.inject({ method: 'POST', url: '/tenants/t1/campaigns/known/run', ...auth(), payload: { scheduledAt: quand } })).statusCode).toBe(202);
+    expect((await app.inject({ method: 'POST', url: '/tenants/t1/campaigns/known/cancel-schedule', ...auth() })).statusCode).toBe(200);
+    expect((await app.inject({ method: 'POST', url: '/tenants/t1/campaigns/known/pause', ...auth() })).statusCode).toBe(200);
+    expect((await app.inject({ method: 'POST', url: '/tenants/t1/campaigns/known/stop', ...auth() })).statusCode).toBe(200);
+    expect((await app.inject({ method: 'DELETE', url: '/tenants/t1/campaigns/known', ...auth() })).statusCode).toBe(200);
+    expect(journal).toEqual([
+      { action: 'campagne.lancee', userId: 'u1', cible, detail: {} },
+      { action: 'campagne.programmee', userId: 'u1', cible, detail: { programmeeLe: quand } },
+      { action: 'campagne.programmation_annulee', userId: 'u1', cible, detail: {} },
+      { action: 'campagne.suspendue', userId: 'u1', cible, detail: {} },
+      { action: 'campagne.arretee', userId: 'u1', cible, detail: {} },
+      { action: 'campagne.supprimee', userId: 'u1', cible, detail: {} },
+    ]);
+    await app.close();
+  });
+
+  it('un geste refusé (inconnue, pas dans le bon état) ou d’un agent : aucune ligne', async () => {
+    const journal: Ligne[] = [];
+    const app = appWith(new FakeRepo(contacts), { journal, stopOk: false, cancelOk: false, pauseOk: false, deleteOk: false, pauseCalls: [] });
+    await app.inject({ method: 'POST', url: '/tenants/t1/campaigns/inconnue/run', ...auth() });
+    await app.inject({ method: 'POST', url: '/tenants/t1/campaigns/known/cancel-schedule', ...auth() });
+    await app.inject({ method: 'POST', url: '/tenants/t1/campaigns/known/pause', ...auth() });
+    await app.inject({ method: 'POST', url: '/tenants/t1/campaigns/known/stop', ...auth() });
+    await app.inject({ method: 'DELETE', url: '/tenants/t1/campaigns/known', ...auth() });
+    await app.inject({ method: 'POST', url: '/tenants/t1/campaigns/known/run', ...asAgent() });
+    expect(journal).toEqual([]);
     await app.close();
   });
 });

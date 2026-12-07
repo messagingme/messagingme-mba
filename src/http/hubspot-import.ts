@@ -4,6 +4,7 @@ import { ReconsentRequiredError } from '../crm/hubspot-service';
 import type { HubspotList } from '../crm/hubspot-service';
 import type { ImportReport } from '../crm/types';
 import { espaceVerifie, nonEmpty } from './scope';
+import { makeJournal, type AuditSink } from '../audit/journal';
 
 export interface HubspotImportRouteDeps {
   /**
@@ -15,6 +16,11 @@ export interface HubspotImportRouteDeps {
   fetchLists(tenantId: string, query?: string): Promise<HubspotList[]>;
   /** Importe une liste (opt-in accordé, source `hubspot_list`, mais un STOP reste un STOP ; tag HubSpot). `tags` = tag(s) réellement posé(s). Peut lever ReconsentRequiredError. */
   importList(tenantId: string, listId: string, listName: string): Promise<{ report: ImportReport; truncated: boolean; skippedNoPhone: number; tags: string[] }>;
+  /**
+   * Le journal d'audit (lot J2) : l'identifiant HubSpot de la liste et les nombres du rapport, jamais son nom (il peut nommer
+   * une personne) ni un contact.
+   */
+  audit: AuditSink;
 }
 
 /**
@@ -23,6 +29,7 @@ export interface HubspotImportRouteDeps {
  */
 export function registerHubspotImport(app: FastifyInstance, deps: HubspotImportRouteDeps, garde: Guard): void {
   const opts = { preHandler: garde };
+  const journal = makeJournal(deps.audit);
 
   app.get('/tenants/:tenantId/hubspot/lists', opts, async (req, reply) => {
     const tenant = espaceVerifie(req);
@@ -57,6 +64,10 @@ export function registerHubspotImport(app: FastifyInstance, deps: HubspotImportR
     const listName = nonEmpty(b.listName) ? b.listName.trim().slice(0, 120) : b.listId.trim();
     try {
       const { report, truncated, skippedNoPhone, tags } = await deps.importList(tenant, b.listId.trim(), listName);
+      // L'identifiant vient du corps : borné avant d'entrer dans `target_id`, que la rétention des contacts ne purge jamais.
+      await journal(tenant, req, 'hubspot.import', { kind: 'liste_hubspot', id: b.listId.trim().slice(0, 64) }, {
+        crees: report.created, misAJour: report.updated, ignores: report.skipped, sansTelephone: skippedNoPhone, tronque: truncated,
+      });
       return reply.code(200).send({ ...report, truncated, skippedNoPhone, tags });
     } catch (err) {
       if (err instanceof ReconsentRequiredError) {

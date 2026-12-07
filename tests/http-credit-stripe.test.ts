@@ -76,7 +76,9 @@ function paiement(o: {
   const retenus: Array<{ tenantId: string; livemode: boolean; customerId: string }> = [];
   const factureDemandee: Array<{ tenantId: string; sessionId: string }> = [];
   let connu = o.clientConnu ?? null;
+  const journal: Array<{ tenant: string; userId: string | null; action: string; detail: unknown }> = [];
   const deps: CreditPaiementRouteDeps = {
+    audit: async (tenant, acteur, action, _cible, detail) => { journal.push({ tenant, userId: acteur.userId, action, detail }); },
     stripe: o.stripe === 'aucun' ? null : o.stripe ?? {
       cle: CLE, livemode: true,
       prix: { refill_5: 'price_5', refill_10: 'price_10', refill_50: 'price_50', refill_100: 'price_100' },
@@ -97,13 +99,26 @@ function paiement(o: {
     },
   };
   const srv = buildServer({ queue: new FakeQueue(), auth: { users: noUsers, secret: SECRET_SESSION }, creditPaiement: deps });
-  return { srv, transport, retenus, factureDemandee };
+  return { srv, transport, retenus, factureDemandee, journal };
 }
 
 const payer = (srv: ReturnType<typeof buildServer>, corps: unknown, jeton = admin, tenant = T1) =>
   srv.inject({ method: 'POST', url: `/tenants/${tenant}/credit/paiement`, ...h(jeton), payload: JSON.stringify(corps) });
 
 describe('POST /tenants/:tenantId/credit/paiement', () => {
+  it('🔴 journal d’audit (lot J2) : l’achat ouvert laisse sa ligne, signée, avec son montant hors taxe ; un refus aucune', async () => {
+    const p = paiement();
+    expect((await payer(p.srv, { offre: 'refill_50' })).statusCode).toBe(200);
+    expect(p.journal).toHaveLength(1);
+    expect(p.journal[0]).toMatchObject({ tenant: T1, action: 'credit.paiement_ouvert' });
+    expect(typeof (p.journal[0]!.detail as { htCentimes?: unknown }).htCentimes).toBe('number');
+    await p.srv.close();
+    const ferme = paiement({ stripe: 'aucun' });
+    expect((await payer(ferme.srv, { offre: 'refill_50' })).statusCode).toBe(503);
+    expect(ferme.journal).toEqual([]);
+    await ferme.srv.close();
+  });
+
   it('ouvre une session et rend son adresse ; le client Stripe de l’espace est créé puis RETENU', async () => {
     const p = paiement();
     const r = await payer(p.srv, { offre: 'refill_50' });

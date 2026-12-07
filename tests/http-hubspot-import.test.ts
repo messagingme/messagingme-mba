@@ -21,8 +21,12 @@ const h = (t: string) => ({ headers: { 'content-type': 'application/json', autho
 const LIST: HubspotList = { listId: '1', name: 'Chauds', size: 3, processingType: 'DYNAMIC' };
 
 function app(over: Partial<HubspotImportRouteDeps> = {}) {
-  const cap = { fetchCalls: 0, imports: [] as Array<{ listId: string; listName: string }> };
+  const cap = {
+    fetchCalls: 0, imports: [] as Array<{ listId: string; listName: string }>,
+    journal: [] as Array<{ tenant: string; userId: string | null; action: string; cible: { kind: string; id: string }; detail: unknown }>,
+  };
   const deps: HubspotImportRouteDeps = {
+    audit: async (tenant, acteur, action, cible, detail) => { cap.journal.push({ tenant, userId: acteur.userId, action, cible, detail }); },
     listsAccess: async () => ({ enabled: true, paused: false }),
     fetchLists: async () => { cap.fetchCalls += 1; return [LIST]; },
     importList: async (_t, listId, listName) => { cap.imports.push({ listId, listName }); return { report: { created: 2, updated: 0, skipped: 0, errors: [] }, truncated: false, skippedNoPhone: 1, tags: [`HubSpot: ${listName}`] }; },
@@ -95,5 +99,26 @@ describe('POST /tenants/:t/hubspot/import', () => {
     const { server } = app();
     expect((await server.inject({ method: 'POST', url: '/tenants/t1/hubspot/import', ...h(agentTok), payload: { listId: '1' } })).statusCode).toBe(403);
     await server.close();
+  });
+
+  it('🔴 journal d’audit (lot J2) : un import réussi laisse sa ligne, signée, sans le nom de la liste ; un refus aucune', async () => {
+    const { server, cap } = app();
+    const res = await server.inject({ method: 'POST', url: '/tenants/t1/hubspot/import', ...h(adminTok), payload: { listId: '1', listName: 'Clients de Jean' } });
+    expect(res.statusCode).toBe(200);
+    expect(cap.journal).toEqual([{
+      tenant: 't1', userId: 'u1', action: 'hubspot.import', cible: { kind: 'liste_hubspot', id: '1' },
+      detail: { crees: 2, misAJour: 0, ignores: 0, sansTelephone: 1, tronque: false },
+    }]);
+    expect(JSON.stringify(cap.journal)).not.toContain('Jean');
+    await server.close();
+    // L'identifiant vient du corps : borné à 64 caractères avant d'entrer dans target_id, jamais purgé.
+    const long = app();
+    await long.server.inject({ method: 'POST', url: '/tenants/t1/hubspot/import', ...h(adminTok), payload: { listId: '9'.repeat(200) } });
+    expect(long.cap.journal.map((l) => l.cible.id)).toEqual(['9'.repeat(64)]);
+    await long.server.close();
+    const ferme = app({ listsAccess: async () => ({ enabled: false, paused: false }) });
+    await ferme.server.inject({ method: 'POST', url: '/tenants/t1/hubspot/import', ...h(adminTok), payload: { listId: '1' } });
+    expect(ferme.cap.journal).toEqual([]);
+    await ferme.server.close();
   });
 });

@@ -5,6 +5,38 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-07 : le journal d'audit garde les gestes de la console qui lui manquaient (lot J2, sans migration)
+
+Suite du lot J1 du même jour (plan `docs/superpowers/plans/2026-12-07-journal-audit-complet.md`), pour le RSSI de la MAAF.
+
+- **Les gestes qu'un auditeur demande ont leur ligne**, écrite à la ROUTE de la console après le succès, jamais dans la
+  fonction métier partagée avec le MCP (qui laisse déjà `mcp.ecriture`) : les campagnes (lancer, programmer, annuler la
+  programmation, suspendre, arrêter, supprimer ; une ligne par campagne, jamais par destinataire), un agent IA créé ou
+  supprimé (son libellé, lu avant la suppression), un contact bloqué ou débloqué, HubSpot (lien d'installation,
+  déconnexion par l'une ou l'autre porte, import d'une liste par son identifiant, jamais son nom), la page Offre
+  (paiement ou portail Stripe ouvert, sièges, packs de contacts, résiliation, Pro démarré, retour du numéro) et l'achat
+  de crédit ouvert, avec son montant hors taxe.
+- **Écart au plan** : le paiement s'écrit au clic, pas au webhook de Stripe. Le webhook n'a personne derrière (la ligne
+  n'aurait pas d'auteur), la confirmation vit déjà dans les tables d'abonnement et de crédit, et le traitement des
+  abonnements est le chemin de l'argent.
+- **Les précisions** : l'ancien rôle dans `utilisateur.role_change` (lu avant l'écriture, au mieux), l'accès dans
+  `mcp.ecriture` (`acces`, l'identifiant de la clé ou `oauth:<autorisation>`, la valeur du journal de l'API), le canal
+  dans la réponse de `get_audit_log` (jamais l'IP ni le navigateur, qui partiraient chez le fournisseur du modèle).
+- **Les jaunes de la relecture de J1** : la méthode de connexion et le second facteur voyagent dans le jeton de choix
+  d'espace signé (`connexion.reussie` les garde au choix, `choixEspace: true` ; un jeton d'avant dit `choix_espace`) ;
+  un inventaire des `signSession(` tient « `marquerConnexion` est le point unique »
+  (`tests/journal-connexion-inventaire.test.ts`) ; la doc dit que l'IP vue par `/mcp` depuis claude.ai est celle
+  d'Anthropic.
+- **Relecture indépendante : aucun rouge.** Jaunes repris : `tests/oauth-mcp.test.ts` attendait la ligne `mcp.ecriture`
+  d'avant (déjà vu par la suite entière et corrigé), la déconnexion HubSpot sans test (testée, et le détail dit si le
+  portail était relié), une phrase inexacte dans la description de `get_audit_log`, l'identifiant de liste HubSpot venu
+  du corps borné à 64 caractères avant d'entrer dans `target_id`. Les autres au backlog (`todo.md`, bloc J3 et J4).
+- **Vérifié** : typecheck, lint, auto-attaque, suite racine (trois fichiers en dépassement de délai sous la charge de la
+  suite entière, verts seuls), tests de la console qui lisent le catalogue ; quatorze mutations vues et restaurées à
+  l'empreinte (chaque ligne retirée, le portail pris pour un paiement, la méthode et le second facteur du jeton de choix,
+  l'ancien rôle, l'accès MCP, l'inventaire des sessions, la borne de l'identifiant). Aucune migration ; déploiement
+  `migration=aucune`.
+
 ## 2026-12-07 : CSM virtuel, lot 3, le banc : un client simulé rejoue un besoin avec le CSM, sans les gestes de Julien
 
 Plan `docs/superpowers/plans/2026-12-07-csm-lot3-banc.md`. Écrit le soir même, dans une copie à part sur `origin/main`,

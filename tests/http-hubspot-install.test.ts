@@ -21,8 +21,11 @@ beforeAll(async () => {
 const noUsers: UserAuthStore = { findIdentity: async (): Promise<EmailIdentity | null> => null };
 const h = (tok: string) => ({ headers: { 'content-type': 'application/json', authorization: `Bearer ${tok}` } });
 
+const journal: Array<{ tenant: string; userId: string | null; action: string; detail: unknown }> = [];
+
 function app(over: Partial<HubspotInstallRouteDeps> = {}) {
   const deps: HubspotInstallRouteDeps = {
+    audit: async (tenant, acteur, action, _cible, detail) => { journal.push({ tenant, userId: acteur.userId, action, detail }); },
     connectorPublicUrl: PUBLIC_URL,
     serviceSecret: SERVICE_SECRET,
     now: () => NOW,
@@ -93,6 +96,19 @@ describe('POST /tenants/:t/hubspot/install-link', () => {
     const res = await server.inject({ method: 'POST', url: '/tenants/t1/hubspot/install-link', ...h(adminTok), payload: JSON.stringify({ grant: 'contacts' }) });
     expect(res.statusCode).toBe(400);
     await server.close();
+  });
+
+  it('🔴 journal d’audit (lot J2) : le lien émis laisse sa ligne avec la portée demandée ; un lien refusé aucune', async () => {
+    journal.length = 0;
+    const server = app();
+    expect((await server.inject({ method: 'POST', url: '/tenants/t1/hubspot/install-link', ...h(adminTok), payload: { grant: 'lists' } })).statusCode).toBe(200);
+    expect(journal).toEqual([{ tenant: 't1', userId: 'u1', action: 'hubspot.lien_installation', detail: { portee: 'lists' } }]);
+    await server.close();
+    journal.length = 0;
+    const noUrl = app({ connectorPublicUrl: '' });
+    expect((await noUrl.inject({ method: 'POST', url: '/tenants/t1/hubspot/install-link', ...h(adminTok), payload: '{}' })).statusCode).toBe(503);
+    expect(journal).toEqual([]);
+    await noUrl.close();
   });
 
   it('connecteur non configuré (URL publique ou secret vide) -> 503', async () => {

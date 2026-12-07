@@ -290,6 +290,17 @@ describe('le blocage répond comme avant', () => {
   });
 });
 
+describe('🔴 le blocage entre au journal d’audit (lot J2)', () => {
+  it('bloquer puis débloquer : une ligne chacun, la fiche pour cible, aucun détail ; un contact inconnu, aucune', async () => {
+    const { server, releve } = contacts();
+    await appel(server, 'PATCH', '/contacts/c1/blocked', { blocked: true });
+    await appel(server, 'PATCH', '/contacts/c1/blocked', { blocked: false });
+    await appel(server, 'PATCH', '/contacts/c-inconnu/blocked', { blocked: true });
+    expect(releve.traces).toEqual([{ action: 'contact.bloque', detail: {} }, { action: 'contact.debloque', detail: {} }]);
+    await server.close();
+  });
+});
+
 describe('la fiche répond comme avant', () => {
   it('les corps de la console : une valeur, un champ vidé, une étiquette posée ou retirée, le nom, le consentement', async () => {
     const { server, releve } = contacts();

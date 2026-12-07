@@ -86,11 +86,16 @@ export function marquerConnexion(
   deps: { comptes?: Pick<ComptesAuthDep, 'touchLastLogin'>; journalCompte?: JournalCompte },
   userId: string,
   methode: MethodeConnexion,
-  secondFacteur = false,
+  options: { secondFacteur?: boolean; choixEspace?: boolean } = {},
 ): void {
   void deps.comptes?.touchLastLogin?.(userId)?.catch(() => {});
-  void deps.journalCompte?.(userId, 'connexion.reussie', secondFacteur ? { methode, secondFacteur } : { methode }, 'compte')
-    ?.catch(() => {});
+  const detail = {
+    methode,
+    ...(options.secondFacteur ? { secondFacteur: true } : {}),
+    // L'espace choisi parmi plusieurs après la preuve de l'adresse (`/auth/choose-workspace`).
+    ...(options.choixEspace ? { choixEspace: true } : {}),
+  };
+  void deps.journalCompte?.(userId, 'connexion.reussie', detail, 'compte')?.catch(() => {});
 }
 
 /** Une ligne sur le mot de passe, dans chaque espace de l'identité, sans bloquer la réponse. */

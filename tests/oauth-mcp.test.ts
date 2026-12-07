@@ -216,8 +216,9 @@ describe('la trace d’une écriture faite par /mcp (lot 1 du CSM virtuel, B0c)'
     await server.inject({ method: 'POST', url: '/mcp', headers: entetes(API, JETON.brut), payload: appeler('reply_in_open_window', args) });
     await server.inject({ method: 'POST', url: '/mcp', headers: entetes(API, CLE), payload: appeler('reply_in_open_window', args) });
     expect(traces.journal).toEqual([
-      { userId: 'u-admin', detail: { via: 'mcp', par: 'personne', autorisation: 'a1', ecran: '/inbox?c=cv1' } },
-      { userId: null, detail: { via: 'mcp', par: 'cle_api', ecran: '/inbox?c=cv1' } },
+      // L'accès (lot J2) : l'autorisation OAuth (`oauth:<id>`) ou l'identifiant de la clé, la valeur du journal de l'API.
+      { userId: 'u-admin', detail: { via: 'mcp', par: 'personne', acces: 'oauth:a1', autorisation: 'a1', ecran: '/inbox?c=cv1' } },
+      { userId: null, detail: { via: 'mcp', par: 'cle_api', acces: 'k1', ecran: '/inbox?c=cv1' } },
     ]);
     await server.close();
   });

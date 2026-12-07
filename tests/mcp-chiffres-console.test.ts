@@ -206,13 +206,13 @@ describe('les chiffres du reste de la console depuis Claude (CSM, B10, livraison
       compte: { journal: { list: async (t: string, o: unknown) => { appels.push({ quoi: 'journal', tenant: t, plus: o }); return [{ ...ENTREES[0]!, action: 'evenements.adresse_creee', detail: { url: URL_MAKE } }]; } } },
     } as unknown as DepsMcp;
     const message = { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'get_audit_log', arguments: {} } };
-    const parCle = JSON.stringify(await traiterMessage(serveur, { tenantId: T, scopes: ['mcp:read'], personne: null }, message));
+    const parCle = JSON.stringify(await traiterMessage(serveur, { tenantId: T, scopes: ['mcp:read'], personne: null, acces: 'k1' }, message));
     expect(parCle).toContain('outil inconnu ou non autorisé');
     expect(parCle).not.toContain(URL_MAKE);
     await expect(outil('get_audit_log').executer(deps, T, {}, null)).rejects.toMatchObject({ code: 'forbidden' });
     expect(appels).toEqual([]);
     // Au nom d'une personne : la même lecture que l'écran.
-    expect(JSON.stringify(await traiterMessage(serveur, { tenantId: T, scopes: ['mcp:read'], personne: PERSONNE }, message))).toContain('evenements.adresse_creee');
+    expect(JSON.stringify(await traiterMessage(serveur, { tenantId: T, scopes: ['mcp:read'], personne: PERSONNE, acces: 'oauth:a1' }, message))).toContain('evenements.adresse_creee');
     expect(appels).toHaveLength(1);
   });
 
@@ -439,9 +439,10 @@ describe('get_team_performance, get_roi_stats et get_reachability_stats', () => 
 describe('get_audit_log : le journal d’audit de l’espace', () => {
   it('🔴 la lecture de l’écran, appelée sur le dépôt lui-même : 50 entrées par défaut, et les filtres nettoyés', async () => {
     const { deps, appels } = monter();
-    // L'origine (IP, navigateur, canal) reste à la console : l'outil ne la rend pas tant que sa description ne le dit pas.
+    // Le canal part (lot J2) ; l'IP et le navigateur restent à la console : la réponse d'un outil part chez le fournisseur
+    // du modèle, et Claude n'a pas besoin de l'adresse d'un membre de l'équipe pour dire qui a fait quoi.
     expect(await appeler(deps, 'get_audit_log')).toEqual({
-      entries: ENTREES.map(({ ip: _ip, agentUtilisateur: _agent, canal: _canal, ...e }) => e),
+      entries: ENTREES.map(({ ip: _ip, agentUtilisateur: _agent, ...e }) => e),
     });
     await appeler(deps, 'get_audit_log', { limit: 500, target_id: ` ${C1} `, q: '   ', actor: 'admin', telephone: '+33611' });
     await appeler(deps, 'get_audit_log', { limit: 0 });

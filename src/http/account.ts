@@ -7,6 +7,7 @@ import { espaceVerifie } from './scope';
 import { ConnecteurEnReveil } from '../crm/hubspot-service';
 import { messageDe } from '../lib/erreur';
 import type { Fournisseur } from '../meta/credentials';
+import { makeJournal, type AuditSink } from '../audit/journal';
 
 // Ré-exportés : le serveur et les tests les importent par cette route.
 export type { PhoneNumberRecord, HubspotPortalLink } from '../account/types';
@@ -31,6 +32,8 @@ export interface AccountRouteDeps {
   /** Déconnexion complète : délie le portail HubSpot côté connecteur (mm-hubspot révoque le token si dernier tenant).
   *  Optionnel : absent si le canal service n'est pas configuré -> la route répond 503. À appeler avant le reset local. */
   disconnectHubspot?(tenantId: string): Promise<{ disconnected: boolean; revoked: boolean }>;
+  /** Le journal d'audit (lot J2) : la déconnexion complète de HubSpot, par l'une ou l'autre de ses deux portes. */
+  audit: AuditSink;
 }
 
 /** Ce que les routes lisent et écrivent du statut des numéros. */
@@ -220,6 +223,7 @@ export async function lireEtatDuCompte(deps: DepsEtatDuCompte, tenant: string): 
 
 export function registerAccount(app: FastifyInstance, deps: AccountRouteDeps, garde: Guard): void {
   const opts = { preHandler: garde };
+  const journal = makeJournal(deps.audit);
 
   /**
    * Déconnexion complète du portail, partagée par ses deux portes (celle d'un numéro, celle de l'espace). On délie
@@ -252,6 +256,7 @@ export function registerAccount(app: FastifyInstance, deps: AccountRouteDeps, ga
     const tenant = espaceVerifie(req);
     const r = await deconnecterPortail(tenant);
     if (!r.ok) return reply.code(r.code).send({ error: r.error });
+    await journal(tenant, req, 'hubspot.deconnecte', { kind: 'tenant', id: tenant }, { porte: 'espace', delie: r.disconnected });
     return reply.code(200).send({ hubspotConnected: false, disconnected: r.disconnected });
   });
 
@@ -276,6 +281,7 @@ export function registerAccount(app: FastifyInstance, deps: AccountRouteDeps, ga
       if (body.connected !== false) return reply.code(400).send({ error: 'disconnect impose connected:false' });
       const r = await deconnecterPortail(tenant);
       if (!r.ok) return reply.code(r.code).send({ error: r.error });
+      await journal(tenant, req, 'hubspot.deconnecte', { kind: 'tenant', id: tenant }, { porte: 'numero', delie: r.disconnected });
       return reply.code(200).send({ phoneNumberId, hubspotConnected: false, disconnected: r.disconnected });
     }
     const { updated, resumedFrom } = await deps.numeros.setHubspotConnected(phoneNumberId, tenant, body.connected);

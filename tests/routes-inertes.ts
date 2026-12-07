@@ -89,9 +89,11 @@ export const groupesMcpInertes: GroupesMcpDep = {
   poserReglesAffectation: neDevraitPasEtreAppelee('groupes.poserReglesAffectation'),
 };
 
-export const compteInerte: Pick<AccountRouteDeps, 'photoNumero' | 'hubspotPortal'> = {
+export const compteInerte: Pick<AccountRouteDeps, 'photoNumero' | 'hubspotPortal' | 'audit'> = {
   // Absente : pas de pastille.
   photoNumero: async () => null,
+  // Le journal (lot J2) n'est pas observé par défaut : un test qui le lit passe le sien.
+  audit: async () => {},
   // Aucun portail HubSpot relié.
   hubspotPortal: async () => ({ connected: false }),
 };
@@ -209,7 +211,9 @@ export const agentsInertes: Pick<AgentsRouteDeps, 'credits' | 'creditIa' | 'sess
 export const campagnesInertes: Pick<CampaignRouteDeps,
   'getMessagingLimitTier' | 'drafts' | 'contacts' | 'identifiantsDeTousLesContacts' | 'plafondDestinataires'
   | 'rcs' | 'emailTemplateBelongsToTenant' | 'webhookUsableByTenant' | 'defaultRatePerMinute' | 'plafondLePlusBas'
-  | 'modelesDuLancement' | 'creditDuLancement' | 'offres' | 'agents'> = {
+  | 'modelesDuLancement' | 'creditDuLancement' | 'offres' | 'agents' | 'audit'> = {
+  // Le journal (lot J2) n'est pas observé par défaut : un test qui le lit passe le sien.
+  audit: async () => {},
   // Absent : aucun palier connu, donc aucun avertissement.
   getMessagingLimitTier: async () => null,
   // Tout ouvert : une campagne à scénario est permise (lot 6, B2a).
@@ -911,6 +915,7 @@ export const mcpOffreInerte: Pick<DepsMcp, 'offre' | 'offres' | 'cles' | 'compte
       users: {
         setName: neDevraitPasEtreAppelee('compte.equipe.setName'), setRole: neDevraitPasEtreAppelee('compte.equipe.setRole'),
         setDisabled: neDevraitPasEtreAppelee('compte.equipe.setDisabled'), list: neDevraitPasEtreAppelee('compte.equipe.list'),
+        getById: neDevraitPasEtreAppelee('compte.equipe.getById'),
       },
       audit: neDevraitPasEtreAppelee('compte.equipe.audit'),
       groupes: groupesMcpInertes,

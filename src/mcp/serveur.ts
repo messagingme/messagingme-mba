@@ -55,6 +55,12 @@ export interface ContexteMcp {
    * derrière une clé d'API. Requise : un appelant qui l'oublierait ferait signer par personne en silence.
    */
   personne: PersonneMcp | null;
+  /**
+   * L'accès qui appelle, pour le journal (lot J2) : l'identifiant de la clé d'API, ou `oauth:<autorisation>`
+   * (`cleIdDe`, la même valeur que le journal de l'API publique). Requis : la ligne `mcp.ecriture` d'une clé doit dire
+   * laquelle, sinon deux clés d'un espace sont indiscernables.
+   */
+  acces: string;
 }
 
 function ok(id: string | number, result: unknown): ReponseRpc {
@@ -191,6 +197,8 @@ export async function traiterMessage(deps: DepsMcp, ctx: ContexteMcp, message: u
             {
               via: 'mcp',
               par: ctx.personne === null ? 'cle_api' : 'personne',
+              // L'accès : la clé (son identifiant, jamais son secret) ou l'autorisation OAuth.
+              acces: ctx.acces,
               // La séance : l'autorisation OAuth de la personne (celle qu'une révocation coupe), jamais le jeton.
               ...(ctx.personne === null ? {} : { autorisation: ctx.personne.autorisationId }),
               ...(ecran === undefined ? {} : { ecran }),

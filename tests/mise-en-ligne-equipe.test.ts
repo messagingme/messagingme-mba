@@ -199,7 +199,7 @@ describe('nommer administrateur, réactiver, retirer un membre au oui (CSM, B10,
     expect(v.ok && v.valeur).toMatchObject({ etat: 'faite', actions: [{ resultat: { ok: true, etat: 'admin_nomme' } }] });
     expect(membres.appels).toEqual([`role ${LEA} admin`]);
     expect(m.audit.filter((a) => a.action === 'utilisateur.role_change')).toEqual([
-      { action: 'utilisateur.role_change', userId: ADMIN.userId, detail: { role: 'admin' } },
+      { action: 'utilisateur.role_change', userId: ADMIN.userId, detail: { role: 'admin', roleAvant: 'agent' } },
     ]);
   });
 

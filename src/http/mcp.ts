@@ -2,7 +2,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { PreHandler } from '../auth/middleware';
 import { traiterMessage, erreurDeParsing, lotRefuse, VERSION_PROTOCOLE, type ContexteMcp } from '../mcp/serveur';
 import { OUTILS, type DepsMcp } from '../mcp/outils';
-import { compterOuRefuser, type ApiUsageGuard } from '../api/usage-guard';
+import { cleIdDe, compterOuRefuser, type ApiUsageGuard } from '../api/usage-guard';
 import { enTeteWwwAuthenticate } from '../oauth/metadonnees';
 import { PREFIXE_ACCES } from '../oauth/jetons';
 import { preciserRoute } from '../ops/latence-http';
@@ -51,7 +51,7 @@ export function registerMcp(app: FastifyInstance, deps: DepsMcp, prehandlers: Pr
     // 🔴 L'espace vient de la clé ou du jeton résolu, jamais d'un paramètre : impossible de désigner l'espace d'un autre.
     const tenantId = req.auth?.tenantId;
     if (!tenantId) return reply.code(401).send({ error: 'clé d’API requise' });
-    const ctx: ContexteMcp = { tenantId, scopes: req.apiScopes ?? [], personne: req.apiPersonne ?? null };
+    const ctx: ContexteMcp = { tenantId, scopes: req.apiScopes ?? [], personne: req.apiPersonne ?? null, acces: cleIdDe(req) };
 
     // Un message par requête, donc une unité : c'est le refus du lot JSON-RPC, plus bas, qui rend ce compte honnête.
     if (!await compterOuRefuser(usage, req, reply, 'mcp.call')) return reply;

@@ -111,8 +111,9 @@ const CATALOGUE_ACTIONS_AUDIT = {
   'settings.regles_affectation': ['Règles d’affectation et de visibilité de l’Inbox changées', 'Inbox assignment and visibility rules changed'],
   // Sur un compte existant seulement : une adresse inconnue n'a pas d'espace où écrire la tentative.
   'connexion.echouee': ['Connexion refusée', 'Sign-in failed'],
-  // Écrite dans l'espace ouvert, au point unique `marquerConnexion` : le détail dit la méthode (mot de passe, Google, choix
-  // ou changement d'espace, invitation acceptée) et si le second facteur a été passé.
+  // Écrite dans l'espace ouvert, au point unique `marquerConnexion` : le détail dit la méthode (mot de passe, Google,
+  // changement d'espace, invitation acceptée), si l'espace a été choisi parmi plusieurs (`choixEspace`) et si le second
+  // facteur a été passé. Un jeton de choix signé avant le lot J2 laisse la méthode `choix_espace`.
   'connexion.reussie': ['Connexion', 'Sign-in'],
   // Le mot de passe vaut pour toute l'identité : ces trois lignes s'écrivent dans chacun de ses espaces.
   'mot_de_passe.lien_demande': ['Lien de réinitialisation du mot de passe demandé', 'Password reset link requested'],
@@ -186,6 +187,35 @@ const CATALOGUE_ACTIONS_AUDIT = {
   'mise_en_ligne.acceptee': ['Mise en ligne acceptée d’un clic', 'Go-live accepted with one click'],
   'mise_en_ligne.faite': ['Mise en ligne faite', 'Go-live done'],
   'mise_en_ligne.echouee': ['Mise en ligne arrêtée par un refus', 'Go-live stopped by a refusal'],
+  // Lot J2 du journal d'audit complet (2026-12-07) : les gestes de la console qu'un auditeur demande et qui n'avaient pas
+  // de ligne. Depuis Claude, les mêmes gestes laissent déjà la leur (`mcp.ecriture`, l'outil pour cible).
+  // Les campagnes : la cible est la campagne ; le détail d'une programmation porte son heure, jamais un destinataire.
+  'campagne.lancee': ['Campagne lancée', 'Campaign launched'],
+  'campagne.programmee': ['Campagne programmée', 'Campaign scheduled'],
+  'campagne.programmation_annulee': ['Programmation d’une campagne annulée', 'Campaign schedule cancelled'],
+  'campagne.suspendue': ['Campagne suspendue', 'Campaign paused'],
+  'campagne.arretee': ['Campagne au fil de l’eau arrêtée', 'Ongoing campaign stopped'],
+  'campagne.supprimee': ['Campagne supprimée', 'Campaign deleted'],
+  // Un agent IA créé ou supprimé : le détail porte son libellé (celui de l'agent, jamais d'une personne de l'espace).
+  'agent.cree': ['Agent IA créé', 'AI agent created'],
+  'agent.supprime': ['Agent IA supprimé', 'AI agent deleted'],
+  // Bloquer coupe la relation avec un client : la cible est la fiche, le détail est vide (jamais le numéro).
+  'contact.bloque': ['Contact bloqué', 'Contact blocked'],
+  'contact.debloque': ['Contact débloqué', 'Contact unblocked'],
+  // HubSpot : l'installation se termine chez HubSpot, la ligne dit qui a demandé le lien (et la portée facultative).
+  'hubspot.lien_installation': ['Lien d’installation HubSpot demandé', 'HubSpot install link requested'],
+  'hubspot.deconnecte': ['HubSpot déconnecté de l’espace', 'HubSpot disconnected from the workspace'],
+  'hubspot.import': ['Liste HubSpot importée', 'HubSpot list imported'],
+  // Le paiement, au clic de l'administrateur : la confirmation de Stripe arrive ensuite par son webhook, sans personne
+  // derrière, et vit dans les tables d'abonnement et de crédit. Jamais un montant saisi, jamais une carte.
+  'offre.paiement_ouvert': ['Paiement de la formule Pro ouvert chez Stripe', 'Pro plan payment opened at Stripe'],
+  'offre.portail_ouvert': ['Espace de facturation Stripe ouvert', 'Stripe billing portal opened'],
+  'offre.sieges': ['Utilisateurs de la formule Pro changés', 'Pro plan seats changed'],
+  'offre.packs_contacts': ['Packs de contacts changés', 'Contact packs changed'],
+  'offre.resiliation': ['Résiliation de la formule Pro posée ou annulée', 'Pro plan cancellation set or withdrawn'],
+  'offre.pro_demarre': ['Formule Pro démarrée avant la fin de l’essai', 'Pro plan started before the end of the trial'],
+  'offre.numero_rendu': ['Retour du numéro à la fin de la formule Pro réglé', 'Number return at the end of the Pro plan set'],
+  'credit.paiement_ouvert': ['Achat de crédit IA ouvert chez Stripe', 'AI credit purchase opened at Stripe'],
 } as const satisfies Record<string, readonly [string, string]>;
 
 /** Une nouvelle action doit porter ses deux libellés avant de pouvoir être écrite. */

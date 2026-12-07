@@ -157,6 +157,8 @@ function compte(over: Partial<AccountRouteDeps> = {}) {
   const appels: string[] = [];
   const deps: AccountRouteDeps = {
     ...compteInerte,
+    // Le journal d'audit (lot J2) : noté dans les mêmes appels, après le connecteur et la base.
+    audit: async (tenant, acteur, action, _cible, detail) => { appels.push(`journal:${tenant}:${acteur.userId ?? '-'}:${action}:${JSON.stringify(detail)}`); },
     numeros: {
       getPhoneNumber: async () => null,
       saveStatus: async () => {},
@@ -179,7 +181,10 @@ describe('la déconnexion complète d’un espace SANS numéro', () => {
     const res = await srv.inject({ method: 'POST', url: URL_DECO, ...h(tok.admin), payload: {} });
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual({ hubspotConnected: false, disconnected: true });
-    expect(appels, 'l’ordre est l’anti-drift : jamais la base avant le connecteur').toEqual(['connecteur:t1', 'base:t1']);
+    // Le journal (lot J2) vient en dernier, après le succès des deux.
+    expect(appels, 'l’ordre est l’anti-drift : jamais la base avant le connecteur').toEqual([
+      'connecteur:t1', 'base:t1', 'journal:t1:u1:hubspot.deconnecte:{"porte":"espace","delie":true}',
+    ]);
     await srv.close();
   });
 

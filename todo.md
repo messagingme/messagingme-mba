@@ -42,15 +42,18 @@
 - Un rapport de séance reste dans `docs/prive/banc-csm/` ; ce qu'une séance laisse dans la SANDBOX (brouillons, boutons
   préparés, un agent repris et rallumé) se remet à la main, d'après la liste du rapport.
 
-## 🟠 Le journal d'audit complet, lots J2 à J4 (plan `docs/superpowers/plans/2026-12-07-journal-audit-complet.md`)
+## 🟠 Le journal d'audit complet, lots J3 et J4 (plan `docs/superpowers/plans/2026-12-07-journal-audit-complet.md`)
 
-J1 (origine, connexions, mot de passe) est livré le 2026-12-07. Restent : **J2** les gestes absents (campagnes, agent IA
-créé ou supprimé, blocage d'un contact, HubSpot, paiement, identifiant de la clé dans `mcp.ecriture`, ancien rôle),
-l'origine dans l'outil MCP `get_audit_log`, et les jaunes de la relecture de J1 (`choix_espace` perd la méthode et le
-second facteur ; aucun inventaire des `signSession(` ne tient « `marquerConnexion` est le point unique » ; l'IP vue par
-`/mcp` depuis claude.ai est celle d'Anthropic, à dire dans la doc) ; **J3** l'archive d'un an d'un espace supprimé, un déclencheur contre `UPDATE` et
-`DELETE`, l'export par période ; **J4** les textes : politique de confidentialité (IP 12 mois), Centre de confiance
-(« nominatif »), DPA v4.0, `features.md` et la fiche d'aide « Retrouver qui a fait quoi » (empreinte, page publique).
+J1 (origine, connexions, mot de passe) et J2 (les gestes de la console qui manquaient) sont livrés le 2026-12-07.
+Restent : **J3** l'archive d'un an d'un espace supprimé, un déclencheur contre `UPDATE` et `DELETE`, l'export par période ;
+**J4** les textes : politique de confidentialité (IP 12 mois), Centre de confiance (« nominatif »), DPA v4.0,
+`features.md` et la fiche d'aide « Retrouver qui a fait quoi » (empreinte, page publique).
+
+Jaunes de la relecture de J2, à faire avec J3 : « Reprendre » une campagne suspendue passe par `/run` et s'écrit
+« Campagne lancée » (`lancerCampagne` ignore le booléen de `resumeCampaign`, `src/campaign/lancement.ts`) ; le choix d'un
+espace après une connexion Google (`methode: 'google'` dans le jeton) n'a pas de test ; la section « Journal des
+actions » de `features.md` n'annonce pas les gestes de J2 et sa phrase « jamais la clé » se lit contre `acces` (avec
+J4, `tests/aide-proposer.test.ts` dans le même commit).
 
 ## 🟡 Budget de connexions par requête et mesure par outil MCP : ce qui reste de la relecture (2026-12-07, aucun rouge)
 

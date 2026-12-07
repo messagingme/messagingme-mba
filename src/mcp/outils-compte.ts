@@ -279,7 +279,9 @@ export const OUTILS_COMPTE: OutilMcp[] = [
     description:
       'The audit log of the workspace, most recent first, as the console Security > Audit trails page shows it: who did '
       + 'what and when. Each entry: its time (at), the address of the member who acted (actorEmail; null for the system or '
-      + 'an API key), the action (contact.purged, mcp.ecriture...), the kind and id of its target, and its details, which '
+      + 'an API key), the action (contact.purged, mcp.ecriture...), the kind and id of its target, the channel it came '
+      + 'through (canal: console, api, mcp, ops for Messaging Me, systeme; null on entries written before it was recorded), and '
+      + 'its details, which '
       + `never hold a contact's phone number or name; a list of more than ${LISTE_DU_DETAIL_MAX} values in the details is `
       + 'replaced by its count. limit: the 50 most recent by default, 100 at most; narrow with target_id (a contact id or '
       + 'another target), q (text searched in the action, the address and the target id), actor (part of the address of '
@@ -306,10 +308,11 @@ export const OUTILS_COMPTE: OutilMcp[] = [
         acteur: filtreDuJournal(args, 'actor'),
         telephone: filtreDuJournal(args, 'telephone'),
       });
-      // L'origine (IP, navigateur, canal, migration 0351) reste à l'écran de la console : sa place ici attend la
-      // description et la doc de l'outil (lot J2 du plan 2026-12-07-journal-audit-complet).
+      // Le canal part, l'adresse IP et le navigateur restent à l'écran de la console (lot J2) : la réponse d'un outil
+      // part chez le fournisseur du modèle, et l'IP d'un membre de l'équipe est une donnée personnelle dont Claude n'a pas
+      // besoin pour dire qui a fait quoi.
       return {
-        entries: entries.map(({ ip: _ip, agentUtilisateur: _agent, canal: _canal, ...e }) => ({ ...e, detail: detailBorne(e.detail) })),
+        entries: entries.map(({ ip: _ip, agentUtilisateur: _agent, ...e }) => ({ ...e, detail: detailBorne(e.detail) })),
       };
     },
   },

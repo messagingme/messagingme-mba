@@ -3636,11 +3636,26 @@ base ; les appelants ne refont ni ces défauts ni cette compatibilité.
   du livre blanc aurait sinon écrit l'IP d'un prospect au journal. Une route neuve d'utilisateur s'ajoute à la liste.
   L'IP et le navigateur sont vidés au bout de `AUDIT_ORIGINE_RETENTION_DAYS` (365, décision du 2026-12-07 : la
   fourchette haute de la CNIL), le reste de la ligne vit ses 730 jours (`effacerOrigine`, dans la purge quotidienne).
+  ⚠️ **Sur `/mcp`, l'IP d'un appel venu de claude.ai est celle d'Anthropic**, pas celle de la personne : le connecteur
+  appelle depuis les serveurs d'Anthropic. Seul Claude Code, ou un client MCP lancé sur le poste, montre l'IP du poste.
   🔴 **Les connexions réussies et les gestes sur le mot de passe y entrent** : `marquerConnexion`
   (`src/auth/comptes.ts`) est le point UNIQUE de toute session d'espace qui s'ouvre, et écrit `connexion.reussie`
-  dans l'espace ouvert (méthode, second facteur) ; `journaliserMotDePasse` écrit le lien demandé, la réinitialisation
+  dans l'espace ouvert (méthode, second facteur, espace choisi parmi plusieurs : la méthode et le second facteur
+  voyagent dans le jeton de choix signé) ; `journaliserMotDePasse` écrit le lien demandé, la réinitialisation
   et le changement dans CHAQUE espace de l'identité, sans les invitations en attente (`recordPourCompte`, une seule
-  requête). L'outil MCP `get_audit_log` ne rend pas encore l'origine (sa description ne la nomme pas).
+  requête). Un `signSession(` ajouté dans `src/` fait échouer `tests/journal-connexion-inventaire.test.ts` tant qu'il
+  ne dit pas s'il ouvre une connexion. L'outil MCP `get_audit_log` rend le CANAL, jamais l'IP ni le navigateur : sa
+  réponse part chez le fournisseur du modèle.
+  🔴 **LES GESTES DE LA CONSOLE QU'UN AUDITEUR DEMANDE ONT CHACUN LEUR LIGNE** (lot J2), écrite à la ROUTE après le succès,
+  jamais dans la fonction métier que la console partage avec le MCP (qui laisse déjà `mcp.ecriture`) : les campagnes
+  (lancer, programmer, annuler la programmation, suspendre, arrêter, supprimer), un agent IA créé ou supprimé (avec son
+  libellé, lu avant la suppression), un contact bloqué ou débloqué, HubSpot (lien d'installation, déconnexion par
+  l'une ou l'autre porte, import d'une liste par son identifiant, jamais son nom), la page Offre (paiement ou portail
+  Stripe ouvert, sièges, packs de contacts, résiliation, Pro démarré, retour du numéro) et l'achat de crédit ouvert.
+  ⚠️ **Le paiement CONFIRMÉ n'y est pas, et c'est voulu** : il arrive par le webhook de Stripe, sans personne derrière,
+  et vit dans les tables d'abonnement et de crédit ; le journal garde le geste et son auteur. `utilisateur.role_change`
+  porte l'ancien rôle (lu avant l'écriture, au mieux) ; `mcp.ecriture` porte l'accès (`acces`, la même valeur que le
+  journal de l'API : l'identifiant de la clé, ou `oauth:<autorisation>`).
   🔴 **LA RÈGLE « PAS DE DONNÉE PERSONNELLE » EST MÉCANIQUE, PLUS UNE CONVENTION** : `PgAuditStore.record` est
   le point de passage unique de toutes les écritures, et il FILTRE les clés interdites (`CLES_INTERDITES`)
   avant l'`insert`. Il filtre au lieu de lever, parce que lever ferait perdre la ligne entière, donc
@@ -6441,8 +6456,8 @@ l'activer, et d'ouvrir une recharge du crédit.
   de `web/app` et chaque paramètre au code de sa page. ⚠️ La fiche d'un contact n'a pas d'adresse : la page des contacts
   ne lit aucun paramètre.
 - 🔴 **Une écriture réussie par MCP laisse sa trace au journal d'audit** (lot 1 du CSM virtuel, B0c) : le serveur écrit
-  `mcp.ecriture` (cible : l'outil ; détail : `via: 'mcp'`, `par` une personne ou une clé, l'autorisation OAuth de la
-  personne, l'écran), jamais les arguments, qui peuvent porter des données de contact. Une lecture ou un refus ne laisse
+  `mcp.ecriture` (cible : l'outil ; détail : `via: 'mcp'`, `par` une personne ou une clé, `acces` l'identifiant de la clé
+  ou de l'autorisation, l'autorisation OAuth de la personne, l'écran), jamais les arguments, qui peuvent porter des données de contact. Une lecture ou un refus ne laisse
   rien. Best-effort par `tenter`, comme `makeJournal`. La dépendance `journal` de `DepsMcp` est REQUISE : un câblage qui
   l'oublierait ne compilerait pas (`tests/mcp-serveur.test.ts`, `tests/oauth-mcp.test.ts`).
 - **Un champ visé existe, un champ omis n'est pas touché** (lot 1 du CSM virtuel, B0d) : `set_contact_field` et les

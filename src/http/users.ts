@@ -208,12 +208,17 @@ export async function renommerMembre(
  * pleinement effet au plus tard à l'expiration ou à la reconnexion.
  */
 export async function changerRoleMembre(
-  deps: { users: Pick<MembresDep, 'setRole'>; audit: AuditSink | undefined }, tenant: string, userId: string, corps: unknown,
+  deps: { users: Pick<MembresDep, 'setRole' | 'getById'>; audit: AuditSink | undefined }, tenant: string, userId: string, corps: unknown,
   auteur: { auth?: { userId: string } },
 ): Promise<Issue<{ id: string; role: string }>> {
   const role = (corps as { role?: unknown } | null)?.role;
   if (typeof role !== 'string' || !ROLES.has(role)) return refus(400, 'role invalide (admin|manager|agent)');
   if (memeCompte(auteur.auth?.userId, userId)) return refus(400, 'vous ne pouvez pas changer votre propre rôle');
+  // L'ancien rôle, pour le journal (lot J2), lu AVANT l'écriture et au mieux : une lecture en panne laisse la ligne sans
+  // lui, jamais le changement refusé. `getById` n'est pas scopée à l'espace : sa valeur ne sert qu'après le succès de
+  // `setRole`, qui, lui, l'est (un compte d'un autre espace rend `not_found` et rien n'est écrit).
+  let avant: { role: string } | null = null;
+  try { avant = await deps.users.getById(userId); } catch { avant = null; }
   const result = await deps.users.setRole(tenant, userId, role);
   if (result === 'not_found') return refus(404, 'utilisateur inconnu');
   if (result === 'last_admin') return refus(409, 'au moins un administrateur est requis');
@@ -221,7 +226,7 @@ export async function changerRoleMembre(
     return refus(409, 'En Pro, tous les membres sont administrateurs : les rôles se règlent en Business.', { code: 'roles_en_business' });
   }
   // Après le succès, jamais avant : une intention refusée (404, 409) ferait du journal un registre de tentatives.
-  await makeJournal(deps.audit)(tenant, auteur, 'utilisateur.role_change', { kind: 'user', id: userId }, { role });
+  await makeJournal(deps.audit)(tenant, auteur, 'utilisateur.role_change', { kind: 'user', id: userId }, { role, roleAvant: avant?.role ?? null });
   return { ok: true, valeur: { id: userId, role } };
 }
 

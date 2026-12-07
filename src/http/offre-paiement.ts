@@ -7,6 +7,7 @@ import type { PeriodicitePro } from '../stripe/pro';
 import type { DemandeSieges } from '../stripe/sieges';
 import type { DemandePacks } from '../stripe/packs-contacts';
 import type { FactureEspace, TarifPro } from '../stripe/gestion-pro';
+import { makeJournal, type AuditSink } from '../audit/journal';
 
 /**
  * PAYER LE PRO DEPUIS LA CONSOLE (lot 6, livraison B1, tâche 10, spec § 6). Deux routes d'administrateur, sous le plafond
@@ -49,6 +50,11 @@ export interface OffrePaiementRouteDeps {
   factures(tenantId: string, payeur: string): Promise<Issue<{ factures: FactureEspace[]; plusSurStripe: boolean }>>;
   /** Le tarif réel du Pro vivant, lu sur son abonnement chez Stripe (`tarifDuPro`) : le prix de l'abonné, pas la grille. */
   tarif(tenantId: string, payeur: string): Promise<Issue<TarifPro>>;
+  /**
+   * Le journal d'audit (lot J2) : chaque geste d'écriture de cette page, au clic, après son succès. Ce que Stripe confirme
+   * ensuite arrive par le webhook, sans personne derrière, et vit dans les tables d'abonnement.
+   */
+  audit: AuditSink;
 }
 
 /** Le corps ne porte qu'une périodicité, jamais un prix ni un montant : une clé inconnue est refusée. */
@@ -71,6 +77,8 @@ export const corpsResiliationSchema = z.object({ resilier: z.boolean() }).strict
 
 export function registerOffrePaiement(app: FastifyInstance, deps: OffrePaiementRouteDeps, garde: Guard, limiteCouteuse: PreHandler): void {
   const couteux = gardeEtendue(garde, limiteCouteuse);
+  const journal = makeJournal(deps.audit);
+  const espace = (tenant: string) => ({ kind: 'tenant', id: tenant });
 
   app.post('/tenants/:tenantId/offre/paiement', couteux, async (req, reply) => {
     const tenant = espaceVerifie(req);
@@ -78,6 +86,8 @@ export function registerOffrePaiement(app: FastifyInstance, deps: OffrePaiementR
     if (!lu.success) return reply.code(400).send({ error: 'periodicite requise : mois ou an' });
     const r = await deps.ouvrir(tenant, lu.data.periodicite, req.auth?.userId ?? '');
     if (!r.ok) return reply.code(r.statut).send(corpsDuRefus(r));
+    // Un espace déjà Pro reçoit le portail à la place : la ligne dit lequel des deux s'est ouvert.
+    await journal(tenant, req, r.valeur.portail ? 'offre.portail_ouvert' : 'offre.paiement_ouvert', espace(tenant), { periodicite: lu.data.periodicite });
     return reply.code(200).send(r.valeur);
   });
 
@@ -85,6 +95,8 @@ export function registerOffrePaiement(app: FastifyInstance, deps: OffrePaiementR
     const tenant = espaceVerifie(req);
     const r = await deps.portail(tenant, req.auth?.userId ?? '');
     if (!r.ok) return reply.code(r.statut).send(corpsDuRefus(r));
+    // Carte, factures, résiliation se règlent chez Stripe : la ligne dit qui y est entré.
+    await journal(tenant, req, 'offre.portail_ouvert', espace(tenant));
     return reply.code(200).send(r.valeur);
   });
 
@@ -98,6 +110,7 @@ export function registerOffrePaiement(app: FastifyInstance, deps: OffrePaiementR
     if (!lu.success) return reply.code(400).send({ error: 'depuis et cible requis : un siège de plus ou de moins à la fois' });
     const r = await deps.sieges(tenant, lu.data, req.auth?.userId ?? '');
     if (!r.ok) return reply.code(r.statut).send(corpsDuRefus(r));
+    await journal(tenant, req, 'offre.sieges', espace(tenant), { depuis: lu.data.depuis, sieges: r.valeur.sieges });
     return reply.code(200).send(r.valeur);
   });
 
@@ -112,6 +125,10 @@ export function registerOffrePaiement(app: FastifyInstance, deps: OffrePaiementR
     if (!lu.success) return reply.code(400).send({ error: 'depuis et cible requis : un pack de plus ou de moins à la fois' });
     const r = await deps.packsContacts(tenant, lu.data, req.auth?.userId ?? '');
     if (!r.ok) return reply.code(r.statut).send(corpsDuRefus(r));
+    // Le premier pack d'un Business ouvre une page de paiement (`url`) : rien n'est encore payé, la ligne le dit.
+    await journal(tenant, req, 'offre.packs_contacts', espace(tenant), 'url' in r.valeur
+      ? { depuis: lu.data.depuis, cible: lu.data.cible, paiementOuvert: true }
+      : { depuis: lu.data.depuis, packs: r.valeur.packs });
     return reply.code(200).send(r.valeur);
   });
 
@@ -125,6 +142,7 @@ export function registerOffrePaiement(app: FastifyInstance, deps: OffrePaiementR
     if (!lu.success) return reply.code(400).send({ error: 'resilier requis : true ou false' });
     const r = await deps.resiliation(tenant, lu.data.resilier, req.auth?.userId ?? '');
     if (!r.ok) return reply.code(r.statut).send(corpsDuRefus(r));
+    await journal(tenant, req, 'offre.resiliation', espace(tenant), { resilier: lu.data.resilier, finPrevueLe: r.valeur.finPrevueLe });
     return reply.code(200).send(r.valeur);
   });
 
@@ -137,6 +155,7 @@ export function registerOffrePaiement(app: FastifyInstance, deps: OffrePaiementR
     const tenant = espaceVerifie(req);
     const r = await deps.demarrerPro(tenant, req.auth?.userId ?? '');
     if (!r.ok) return reply.code(r.statut).send(corpsDuRefus(r));
+    await journal(tenant, req, 'offre.pro_demarre', espace(tenant), { paye: r.valeur.paye });
     return reply.code(200).send(r.valeur);
   });
 
@@ -175,6 +194,7 @@ export function registerOffrePaiement(app: FastifyInstance, deps: OffrePaiementR
     if (!(await deps.rendreLeNumero(tenant, lu.data.rendre))) {
       return reply.code(409).send({ error: 'Cet espace n’a pas de formule Pro en cours : il n’y a pas de fin de formule Pro où rendre le numéro.', cause: 'aucun_pro' });
     }
+    await journal(tenant, req, 'offre.numero_rendu', espace(tenant), { rendre: lu.data.rendre });
     return reply.code(200).send({ rendreNumero: lu.data.rendre });
   });
 }

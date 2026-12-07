@@ -32,10 +32,12 @@ function monter(o: {
     packs: [] as Array<{ tenantId: string; depuis: number; cible: number; payeur: string }>,
     resiliations: [] as Array<{ tenantId: string; resilier: boolean; payeur: string }>, factures: [] as Array<{ tenantId: string; payeur: string }>,
     demarrages: [] as Array<{ tenantId: string; payeur: string }>,
+    journal: [] as Array<{ tenant: string; userId: string | null; action: string; detail: unknown }>,
   };
   const server = buildServer({
     queue: new FakeQueue(), auth: { users: personne, secret: SECRET },
     offrePaiement: {
+      audit: async (tenant, acteur, action, _cible, detail) => { cap.journal.push({ tenant, userId: acteur.userId, action, detail }); },
       ouvrir: o.ouvrir ?? (async (tenantId, periodicite, payeur) => {
         cap.ouvertures.push({ tenantId, periodicite, payeur });
         return { ok: true, valeur: { url: `https://checkout.stripe.com/c/pay/${periodicite}`, portail: false } };
@@ -302,6 +304,56 @@ describe('POST /tenants/:tenantId/offre/packs-contacts (2026-11-24)', () => {
     const r = await poster(server, '/tenants/t1/offre/packs-contacts', admin, { depuis: 1, cible: 0 });
     expect(r.statusCode).toBe(409);
     expect(r.json()).toMatchObject({ code: 'contacts_en_trop' });
+    await server.close();
+  });
+});
+
+describe('🔴 le journal d’audit de la page Offre (lot J2)', () => {
+  it('chaque geste réussi laisse sa ligne, signée de l’administrateur, sans montant saisi ni carte', async () => {
+    const { server, cap } = monter();
+    for (const [url, corps] of [
+      ['/tenants/t1/offre/paiement', { periodicite: 'an' }],
+      ['/tenants/t1/offre/portail', {}],
+      ['/tenants/t1/offre/sieges', { depuis: 1, cible: 2 }],
+      ['/tenants/t1/offre/packs-contacts', { depuis: 0, cible: 1 }],
+      ['/tenants/t1/offre/resiliation', { resilier: true }],
+      ['/tenants/t1/offre/pro/demarrer', {}],
+    ] as const) expect((await poster(server, url, admin, corps)).statusCode).toBe(200);
+    const rendre = await server.inject({
+      method: 'PUT', url: '/tenants/t1/offre/numero', headers: { authorization: `Bearer ${admin}`, 'content-type': 'application/json' }, payload: JSON.stringify({ rendre: true }),
+    });
+    expect(rendre.statusCode).toBe(200);
+    expect(cap.journal).toEqual([
+      { tenant: 't1', userId: 'u1', action: 'offre.paiement_ouvert', detail: { periodicite: 'an' } },
+      { tenant: 't1', userId: 'u1', action: 'offre.portail_ouvert', detail: {} },
+      { tenant: 't1', userId: 'u1', action: 'offre.sieges', detail: { depuis: 1, sieges: 2 } },
+      { tenant: 't1', userId: 'u1', action: 'offre.packs_contacts', detail: { depuis: 0, packs: 1 } },
+      { tenant: 't1', userId: 'u1', action: 'offre.resiliation', detail: { resilier: true, finPrevueLe: '2026-11-12T08:00:00.000Z' } },
+      { tenant: 't1', userId: 'u1', action: 'offre.pro_demarre', detail: { paye: true } },
+      { tenant: 't1', userId: 'u1', action: 'offre.numero_rendu', detail: { rendre: true } },
+    ]);
+    await server.close();
+  });
+
+  it('un espace déjà Pro reçoit le portail : la ligne dit « portail », pas « paiement » ; le premier pack d’un Business dit la page ouverte', async () => {
+    const { server, cap } = monter({
+      ouvrir: async () => ({ ok: true, valeur: { url: 'https://billing.stripe.com/p/session/x', portail: true } }),
+      packsContacts: async () => ({ ok: true, valeur: { url: 'https://checkout.stripe.com/c/1' } }),
+    });
+    await poster(server, '/tenants/t1/offre/paiement', admin, { periodicite: 'mois' });
+    await poster(server, '/tenants/t1/offre/packs-contacts', admin, { depuis: 0, cible: 1 });
+    expect(cap.journal.map((l) => [l.action, l.detail])).toEqual([
+      ['offre.portail_ouvert', { periodicite: 'mois' }],
+      ['offre.packs_contacts', { depuis: 0, cible: 1, paiementOuvert: true }],
+    ]);
+    await server.close();
+  });
+
+  it('un refus, ou un membre qui n’est pas administrateur : aucune ligne', async () => {
+    const { server, cap } = monter({ resiliation: async () => refus(409, 'Aucun Pro en cours.', { code: 'aucun_pro' }) });
+    expect((await poster(server, '/tenants/t1/offre/resiliation', admin, { resilier: true })).statusCode).toBe(409);
+    expect((await poster(server, '/tenants/t1/offre/paiement', agent, { periodicite: 'mois' })).statusCode).toBe(403);
+    expect(cap.journal).toEqual([]);
     await server.close();
   });
 });

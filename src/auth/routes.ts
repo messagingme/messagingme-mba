@@ -114,13 +114,17 @@ async function suiteDeConnexion(deps: AuthRouteDeps, etape: EtapeConnexion, opti
   // Un seul espace : on y va, sans écran de plus.
   if (autres.length === 0) {
     const token = await signSession({ userId: premier.userId, tenantId: premier.tenantId, role: premier.role }, deps.secret);
-    marquerConnexion(deps, premier.userId, 'mot_de_passe', options.facteur !== undefined);
+    marquerConnexion(deps, premier.userId, 'mot_de_passe', { secondFacteur: options.facteur !== undefined });
     return { token, user: { email: etape.email, role: premier.role, tenantId: premier.tenantId } };
   }
   // Plusieurs espaces : on demande, choisir au hasard ferait entrer chez le mauvais client. 🔴 Aucun jeton de
   // session ici : un jeton de choix, court, qui ne vaut que pour `/auth/choose-workspace`.
+  // Cette suite ne sert qu'au mot de passe : pour un espace, une connexion Google ne passe jamais par ici.
   const choix = await signChoice(
-    { email: etape.email, comptes: etape.comptes.map((c) => ({ userId: c.userId, tenantId: c.tenantId, role: c.role })) },
+    {
+      email: etape.email, comptes: etape.comptes.map((c) => ({ userId: c.userId, tenantId: c.tenantId, role: c.role })),
+      methode: 'mot_de_passe', ...(options.facteur !== undefined ? { secondFacteur: true as const } : {}),
+    },
     deps.secret,
     ttlChoix,
   );
@@ -317,7 +321,8 @@ export function registerAuth(app: FastifyInstance, deps: AuthRouteDeps, garde: G
     if (!compte) return reply.code(403).send({ error: 'espace non autorisé pour cette adresse' });
 
     const token = await signSession({ userId: compte.userId, tenantId: compte.tenantId, role: compte.role }, deps.secret);
-    marquerConnexion(deps, compte.userId, 'choix_espace');
+    // La méthode et le second facteur viennent du jeton signé ; un jeton d'avant le lot J2 n'en a pas.
+    marquerConnexion(deps, compte.userId, choix.methode ?? 'choix_espace', { secondFacteur: choix.secondFacteur === true, choixEspace: true });
     return reply.code(200).send({ token, user: { email: choix.email, role: compte.role, tenantId: compte.tenantId } });
   });
 
@@ -383,7 +388,7 @@ export function registerAuth(app: FastifyInstance, deps: AuthRouteDeps, garde: G
       if (autres.length > 0) {
         // Plusieurs espaces : on demande, comme `/auth/login` ; Google ne prouve que l'adresse, pas l'espace voulu.
         const choix = await signChoice(
-          { email: entree.identite.email, comptes: actifs.map((c) => ({ userId: c.id, tenantId: c.tenantId, role: c.role })) },
+          { email: entree.identite.email, comptes: actifs.map((c) => ({ userId: c.id, tenantId: c.tenantId, role: c.role })), methode: 'google' },
           deps.secret,
         );
         return reply.code(200).send({

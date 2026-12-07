@@ -53,6 +53,8 @@ async function appUsers(audit: AuditSink) {
       ...membresDepInertes,
       list: async () => [],
       setRole: async () => 'ok',
+      // L'ancien rôle, lu avant l'écriture pour le journal (lot J2).
+      getById: async (id: string) => (id === 'u2' ? { email: 'u2@client.fr', name: null, role: 'agent' } : null),
       setDisabled: async () => 'ok',
       deleteUser: async () => 'ok',
       createPending: async () => ({ id: 'u-neuf', email: 'x@y.z', role: 'agent', tenantId: 't1', disabled: false, name: null, createdAt: new Date().toISOString(), lastLoginAt: null }) as never,
@@ -64,7 +66,7 @@ async function appUsers(audit: AuditSink) {
 }
 
 describe('les actions sur les COMPTES laissent une trace', () => {
-  it('🔴 un changement de rôle est journalisé, avec le rôle et RIEN d’autre', async () => {
+  it('🔴 un changement de rôle est journalisé, avec le rôle, l’ancien (lot J2), et RIEN d’autre', async () => {
     const h = harnais();
     const app = await appUsers(h.audit);
     const r = await app.inject({ method: 'PATCH', url: '/tenants/t1/users/u2/role', payload: { role: 'admin' } });
@@ -72,7 +74,7 @@ describe('les actions sur les COMPTES laissent une trace', () => {
     expect(h.lignes).toHaveLength(1);
     expect(h.lignes[0]!.action).toBe('utilisateur.role_change');
     expect(h.lignes[0]!.target).toEqual({ kind: 'user', id: 'u2' });
-    expect(h.lignes[0]!.detail).toEqual({ role: 'admin' });
+    expect(h.lignes[0]!.detail).toEqual({ role: 'admin', roleAvant: 'agent' });
     await app.close();
   });
 

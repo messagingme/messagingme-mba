@@ -1152,6 +1152,7 @@ async function main(): Promise<void> {
   };
 
   const paiementDeLaConsole: CreditPaiementRouteDeps = {
+    audit: auditSink,
     stripe: config.STRIPE_SECRET_KEY !== ''
       ? {
         cle: config.STRIPE_SECRET_KEY,
@@ -2264,6 +2265,7 @@ async function main(): Promise<void> {
    * avec d'autres garde-fous (plafond de destinataires, modèles du mois, groupe de l'espace).
    */
   const depsCampagnes = {
+    audit: auditSink,
     repo,
     queue,
     drafts: campaignDraftStore,
@@ -2916,6 +2918,7 @@ async function main(): Promise<void> {
   })();
 
   const depsAccount: NonNullable<DepsServeur['account']> = {
+    audit: auditSink,
     numeros: phoneStatusStore,
     hubspotPortal: lirePortailHubspot,
     /**
@@ -3139,6 +3142,7 @@ async function main(): Promise<void> {
       audit: auditSink,
     },
     offrePaiement: {
+      audit: auditSink,
       ouvrir: (tenant, periodicite, payeur) => ouvrirPro(proDeLaConsole, tenant, periodicite, payeur, 'offre'),
       portail: (tenant, payeur) => ouvrirPortailPro(proDeLaConsole, tenant, payeur),
       // Rendre le numéro fourni à la fin du Pro (lot 6, B2b).
@@ -3665,6 +3669,7 @@ async function main(): Promise<void> {
     ...(config.HUBSPOT_SERVICE_URL
       ? {
           hubspotImport: {
+            audit: auditSink,
             // Accès listes = réglage utilisateur + pause. La pause du toggle Synchronisation pose
             // campaigns_paused sans écraser hubspot_lists_enabled ; la route compose les deux.
             listsAccess: async (tenant: string) => {
@@ -3685,6 +3690,7 @@ async function main(): Promise<void> {
     // Émission du lien d'install/re-consentement HubSpot signé (admin-only). Vide si l'origine publique du connecteur
     // ou le secret ne sont pas configurés -> la route répond 503, le front garde son bouton.
     hubspotInstall: {
+      audit: auditSink,
       connectorPublicUrl: config.HUBSPOT_CONNECTOR_PUBLIC_URL,
       serviceSecret: config.HUBSPOT_SERVICE_SECRET,
     },

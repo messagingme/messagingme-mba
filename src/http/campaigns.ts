@@ -21,6 +21,7 @@ import { corpsDuRefus, refus, type Issue } from '../lib/issue';
 import type { DepsLancement } from '../campaign/lancement';
 import { raisonDuRenvoiFerme } from '../campaign/renvoi';
 import { objetOuNull } from '../webhooks/json';
+import { makeJournal, type AuditSink } from '../audit/journal';
 
 /**
  * Le corps de `POST /campaigns/:campaignId/run` (CSM, B10, livraison 8c-4), que la parité des champs compare à
@@ -156,6 +157,12 @@ export interface CampaignRouteDeps {
   modelesDuLancement(tenantId: string, campaignId: string): Promise<{ max: number; reste: number; demandes: number } | null>;
   /** Le Crédit WhatsApp au lancement (tâche 6) : `null` hors de la ligne ou en open bar (`DepsLancement`). */
   creditDuLancement(tenantId: string, campaignId: string): Promise<EstimationCredit | null>;
+  /**
+   * Le journal d'audit (lot J2) : lancer, programmer, suspendre, arrêter et supprimer une campagne y laissent leur ligne,
+   * après le succès seulement. Depuis Claude, l'outil laisse déjà la sienne (`mcp.ecriture`) : la ligne s'écrit ici, à
+   * la route de la console, jamais dans `lancerCampagne` que les deux partagent.
+   */
+  audit: AuditSink;
 }
 
 /**
@@ -253,6 +260,8 @@ export function registerCampaigns(app: FastifyInstance, deps: CampaignRouteDeps,
   const opts = { preHandler: garde };
   // Garde des routes coûteuses : la garde habituelle plus le plafond par espace (chaîne aplatie).
   const couteux = gardeEtendue(garde, limiteCouteuse);
+  const journal = makeJournal(deps.audit);
+  const cible = (campaignId: string) => ({ kind: 'campagne', id: campaignId });
 
   /**
    * Brouillons de composition : aucun effet d'envoi (un nom et l'état d'un écran), mais admin comme tout ce
@@ -370,6 +379,9 @@ export function registerCampaigns(app: FastifyInstance, deps: CampaignRouteDeps,
     const quand = lu.data.scheduledAt === undefined || lu.data.scheduledAt === null ? null : new Date(lu.data.scheduledAt);
     const issue = await lancerCampagne(deps, authTenant, campaignId, quand);
     if (issue.ok) {
+      await ('programmee' in issue
+        ? journal(authTenant, req, 'campagne.programmee', cible(campaignId), { programmeeLe: issue.programmee.toISOString() })
+        : journal(authTenant, req, 'campagne.lancee', cible(campaignId)));
       return 'programmee' in issue
         ? reply.code(202).send({ scheduled: true, campaignId, scheduledAt: issue.programmee.toISOString() })
         : reply.code(202).send({ enqueued: true, campaignId });
@@ -418,6 +430,7 @@ export function registerCampaigns(app: FastifyInstance, deps: CampaignRouteDeps,
     const ok = await deps.repo.pauseCampaign(campaignId, tenant);
     // 409 et pas 5xx : c'est un message destiné à l'opérateur (Cloudflare remplacerait le corps d'une 5xx).
     if (!ok) return reply.code(409).send({ error: "campagne non suspendable (elle n'est pas en cours d'envoi)" });
+    await journal(tenant, req, 'campagne.suspendue', cible(campaignId));
     return reply.code(200).send({ paused: true, campaignId });
   });
 
@@ -427,6 +440,7 @@ export function registerCampaigns(app: FastifyInstance, deps: CampaignRouteDeps,
     const authTenant = espaceVerifie(req);
     const ok = await deps.repo.cancelSchedule(campaignId, authTenant);
     if (!ok) return reply.code(404).send({ error: 'campagne non programmée' });
+    await journal(authTenant, req, 'campagne.programmation_annulee', cible(campaignId));
     return reply.code(200).send({ cancelled: true, campaignId });
   });
 
@@ -438,7 +452,9 @@ export function registerCampaigns(app: FastifyInstance, deps: CampaignRouteDeps,
     const tenant = espaceVerifie(req);
     const { campaignId } = req.params as { campaignId: string };
     const r = await arreterCampagne(deps, tenant, campaignId);
-    return r.ok ? reply.code(200).send(r.valeur) : reply.code(r.statut).send(corpsDuRefus(r));
+    if (!r.ok) return reply.code(r.statut).send(corpsDuRefus(r));
+    await journal(tenant, req, 'campagne.arretee', cible(campaignId));
+    return reply.code(200).send(r.valeur);
   });
 
   // Archivage : masque la campagne de la liste sans rien effacer. Les trois routes ci-dessous contrôlent
@@ -463,6 +479,8 @@ export function registerCampaigns(app: FastifyInstance, deps: CampaignRouteDeps,
     const tenant = espaceVerifie(req);
     const { campaignId } = req.params as { campaignId: string };
     const r = await supprimerCampagne(deps, tenant, campaignId);
-    return r.ok ? reply.code(200).send(r.valeur) : reply.code(r.statut).send(corpsDuRefus(r));
+    if (!r.ok) return reply.code(r.statut).send(corpsDuRefus(r));
+    await journal(tenant, req, 'campagne.supprimee', cible(campaignId));
+    return reply.code(200).send(r.valeur);
   });
 }

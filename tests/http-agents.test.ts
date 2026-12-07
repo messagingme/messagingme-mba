@@ -416,3 +416,30 @@ describe('GET /tenants/:tenantId/agents/:agentId/messages', () => {
     expect(appele).toBe(false);
   });
 });
+
+describe('🔴 le journal d’audit des agents IA (lot J2)', () => {
+  type Ligne = { action: string; userId: string | null; cible: { kind: string; id: string }; detail: unknown };
+  const journalDe = (lignes: Ligne[]): Partial<AgentsRouteDeps> => ({
+    audit: async (_t, acteur, action, cible, detail) => { lignes.push({ action, userId: acteur.userId, cible, detail }); },
+  });
+
+  it('créer puis supprimer un agent : deux lignes signées, avec le libellé de l’agent (lu avant la suppression)', async () => {
+    const lignes: Ligne[] = [];
+    const { srv } = app(undefined, journalDe(lignes));
+    expect((await srv.inject({ method: 'POST', url: '/tenants/t1/agents', ...h(adminTok), payload: { label: 'Accueil' } })).statusCode).toBe(201);
+    expect((await srv.inject({ method: 'DELETE', url: `/tenants/t1/agents/${AG1}`, ...h(adminTok) })).statusCode).toBe(204);
+    expect(lignes).toEqual([
+      { action: 'agent.cree', userId: 'u1', cible: { kind: 'agent', id: AG1 }, detail: { libelle: 'Accueil' } },
+      { action: 'agent.supprime', userId: 'u1', cible: { kind: 'agent', id: AG1 }, detail: { libelle: 'Conseiller séjours' } },
+    ]);
+  });
+
+  it('une création refusée (nom pris), une suppression d’un agent inconnu ou par un agent : aucune ligne', async () => {
+    const lignes: Ligne[] = [];
+    const { srv } = app(undefined, journalDe(lignes));
+    expect((await srv.inject({ method: 'POST', url: '/tenants/t1/agents', ...h(adminTok), payload: { label: 'pris' } })).statusCode).toBe(409);
+    expect((await srv.inject({ method: 'DELETE', url: `/tenants/t1/agents/${INCONNU}`, ...h(adminTok) })).statusCode).toBe(404);
+    expect((await srv.inject({ method: 'DELETE', url: `/tenants/t1/agents/${AG1}`, ...h(agentTok) })).statusCode).toBe(403);
+    expect(lignes).toEqual([]);
+  });
+});

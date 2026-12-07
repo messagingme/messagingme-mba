@@ -6,6 +6,7 @@ import type { AuthUser } from '../src/auth/store';
 import type { ActionCompte } from '../src/auth/comptes';
 import { contexteRequete, type ContexteRequete } from '../src/lib/contexte-requete';
 import { MfaEnMemoire, UtilisateursFaux, comptesDe, connecter } from './mfa';
+import { signChoice } from '../src/auth/token';
 
 /**
  * LES CONNEXIONS RÉUSSIES ET LES GESTES SUR LE MOT DE PASSE ENTRENT AU JOURNAL (lot J1 du plan 2026-12-07), sur le
@@ -73,9 +74,34 @@ describe('la connexion réussie entre au journal, avec son origine', () => {
     const { choiceToken } = choix.json<{ choiceToken: string }>();
     expect(connexions(appels)).toEqual([]);
     await app.inject({ method: 'POST', url: '/auth/choose-workspace', headers: { ...json, ...ORIGINE }, payload: { choiceToken, tenantId: 't-beta' } });
+    // La méthode qui a prouvé l'adresse voyage dans le jeton de choix (lot J2) : la ligne dit « mot de passe ».
     expect(connexions(appels)).toEqual([
-      { userId: 'u2', action: 'connexion.reussie', detail: { methode: 'choix_espace' }, portee: 'compte', contexte: VUE },
+      { userId: 'u2', action: 'connexion.reussie', detail: { methode: 'mot_de_passe', choixEspace: true }, portee: 'compte', contexte: VUE },
     ]);
+    await app.close();
+  });
+
+  it('🔴 à plusieurs espaces APRÈS le second facteur : la ligne écrite au choix le dit encore (lot J2)', async () => {
+    const { app, mfa, appels } = serveur([
+      { id: 'u1', tenantId: 't-alpha', email: 'a@b.co', role: 'agent', passwordHash: hashPasswordSync('pw') },
+      { id: 'u2', tenantId: 't-beta', email: 'a@b.co', role: 'agent', passwordHash: hashPasswordSync('pw') },
+    ]);
+    mfa.poserFacteur('a@b.co');
+    const apresCode = await connecter(app, mfa, 'a@b.co', 'pw');
+    const { choiceToken } = apresCode.json<{ choiceToken: string }>();
+    expect(typeof choiceToken).toBe('string');
+    await app.inject({ method: 'POST', url: '/auth/choose-workspace', headers: json, payload: { choiceToken, tenantId: 't-alpha' } });
+    expect(connexions(appels).map((a) => a.detail)).toEqual([{ methode: 'mot_de_passe', secondFacteur: true, choixEspace: true }]);
+    await app.close();
+  });
+
+  it('un jeton de choix signé avant le lot J2 (sans méthode) : la ligne dit « choix_espace », jamais un second facteur inventé', async () => {
+    const { app, appels } = serveur([
+      { id: 'u1', tenantId: 't-alpha', email: 'a@b.co', role: 'agent', passwordHash: hashPasswordSync('pw') },
+    ]);
+    const ancien = await signChoice({ email: 'a@b.co', comptes: [{ userId: 'u1', tenantId: 't-alpha', role: 'agent' }] }, SECRET);
+    await app.inject({ method: 'POST', url: '/auth/choose-workspace', headers: json, payload: { choiceToken: ancien, tenantId: 't-alpha' } });
+    expect(connexions(appels).map((a) => a.detail)).toEqual([{ methode: 'choix_espace', choixEspace: true }]);
     await app.close();
   });
 });

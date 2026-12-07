@@ -506,6 +506,8 @@ export function registerContacts(app: FastifyInstance, deps: ContactsRouteDeps, 
     const { contactId } = req.params as { contactId: string };
     const ok = await deps.contacts.setBlocked(tenant, contactId, bloque, req.auth?.userId ?? null);
     if (!ok) return reply.code(404).send({ error: 'contact inconnu' });
+    // Le journal d'audit (lot J2) : la fiche pour cible, aucun détail (jamais le numéro).
+    await journal(tenant, req, bloque ? 'contact.bloque' : 'contact.debloque', { kind: 'contact', id: contactId });
     return reply.code(200).send({ contactId, blocked: bloque });
   });
 

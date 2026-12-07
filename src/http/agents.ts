@@ -6,6 +6,7 @@ import type { ModeleProposable } from '../agent/modeles';
 import { creerAgent, manquesDeLAgent, modifierAgent, type DepsGestionAgents } from '../agent/gestion';
 import { corpsDuRefus } from '../lib/issue';
 import { espaceVerifie, estUuid } from './scope';
+import { makeJournal } from '../audit/journal';
 import type { ConsommationAgent } from '../agent/session-store';
 import type { LigneHistorique } from '../agent/credits';
 import type { EtatCreditIa } from '../agent/acces-credit';
@@ -97,6 +98,9 @@ export const corpsQuiRepond = z.discriminatedUnion('mode', [
 
 export function registerAgents(app: FastifyInstance, deps: AgentsRouteDeps, garde: Guard): void {
   const opts = { preHandler: garde };
+  // Le journal d'audit (lot J2) : la création et la suppression d'un agent IA, depuis la console. Le nom est celui de
+  // l'agent, que l'équipe a choisi, jamais celui d'un contact ; borné comme à la saisie.
+  const journal = makeJournal(deps.audit);
 
   /**
    * Le solde prépayé de l'espace, en lecture seulement : un client qui pourrait s'en ajouter n'aurait plus de
@@ -226,6 +230,7 @@ export function registerAgents(app: FastifyInstance, deps: AgentsRouteDeps, gard
     const tenant = espaceVerifie(req);
     const r = await creerAgent(deps, tenant, req.body);
     if (!r.ok) return reply.code(r.statut).send(corpsDuRefus(r));
+    await journal(tenant, req, 'agent.cree', { kind: 'agent', id: r.valeur.id }, { libelle: r.valeur.label });
     return reply.code(201).send({ agent: r.valeur });
   });
 
@@ -269,8 +274,11 @@ export function registerAgents(app: FastifyInstance, deps: AgentsRouteDeps, gard
     if (!estUuid(agentId)) return reply.code(404).send({ error: 'agent introuvable' });
     // Sans cette route, un agent créé avec un nom malheureux ne pouvait être ni renommé vers un nom occupé,
     // ni retiré : le workspace gardait une ligne morte pour toujours.
+    // Le nom se lit avant : après la suppression, la ligne du journal ne pourrait plus dire quel agent est parti.
+    const nom = (await deps.agents.complet(tenant, agentId).catch(() => null))?.label ?? null;
     const supprime = await deps.agents.remove(tenant, agentId);
     if (!supprime) return reply.code(404).send({ error: 'agent introuvable' });
+    await journal(tenant, req, 'agent.supprime', { kind: 'agent', id: agentId }, { libelle: nom });
     return reply.code(204).send();
   });
 }

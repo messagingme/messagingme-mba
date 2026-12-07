@@ -232,7 +232,7 @@ describe('get_contact : la fiche entière, par le numéro ou par l’identifiant
       journal: async () => {},
     } as unknown as DepsMcp;
     const message = { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'get_contact', arguments: { contact_id: C } } };
-    const reponse = JSON.stringify(await traiterMessage(serveur, { tenantId: T, scopes: ['mcp:read'], personne: null }, message));
+    const reponse = JSON.stringify(await traiterMessage(serveur, { tenantId: T, scopes: ['mcp:read'], personne: null, acces: 'k1' }, message));
     expect(reponse).toContain('summary_stale');
     expect(reponse).toContain('FR.123456789');
     expect(appels.map((a) => a.tenant)).toEqual([T, T, T]);

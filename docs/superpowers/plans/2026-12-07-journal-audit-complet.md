@@ -36,9 +36,16 @@ navigateur et son canal, et l'export CSV d'une période les contient.
 
 ## Lot J2 : les gestes qui manquent
 
-Campagnes (lancer, programmer, arrêter, supprimer), création et suppression d'un agent IA, blocage d'un contact,
-HubSpot (installation, déconnexion, import), paiement (abonnement, résiliation, achat de crédit, par le webhook
-Stripe), l'identifiant de la clé dans `mcp.ecriture`, l'ancien rôle dans `utilisateur.role_change`.
+Campagnes (lancer, programmer, annuler la programmation, suspendre, arrêter, supprimer), création et suppression
+d'un agent IA, blocage d'un contact, HubSpot (lien d'installation, déconnexion, import), la page Offre et l'achat de
+crédit, l'identifiant de l'accès dans `mcp.ecriture`, l'ancien rôle dans `utilisateur.role_change`, le canal dans
+`get_audit_log`, la méthode et le second facteur gardés au choix d'un espace, l'inventaire des `signSession(`.
+
+**Écart au plan, décidé à l'implémentation** : le paiement s'écrit au CLIC de l'administrateur, pas au webhook de
+Stripe. Le webhook ne connaît aucune personne (la ligne n'aurait pas d'auteur), la confirmation vit déjà dans les
+tables d'abonnement et de crédit, et le traitement des abonnements (plus de mille lignes, quatre produits) est le chemin
+de l'argent : y ajouter une écriture pour une trace sans auteur ne valait pas le risque. Les lignes s'écrivent à la
+ROUTE de la console, jamais dans la fonction métier qu'elle partage avec le MCP, qui laisse déjà `mcp.ecriture`.
 
 ## Lot J3 : rien ne disparaît
 

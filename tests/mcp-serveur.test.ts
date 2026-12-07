@@ -1903,7 +1903,8 @@ describe('serveur MCP : chaque écriture réussie laisse sa trace au journal d�
     await server.inject({ method: 'POST', url: '/mcp', ...auth(CLE_TOUT), payload: appeler('tag_conversation', { conversation_id: 'cv1', tags: ['chaud'] }) });
     expect(lignes).toEqual([{
       tenant: 't1', actor: { userId: null, email: null }, action: 'mcp.ecriture', target: { kind: 'outil', id: 'tag_conversation' },
-      detail: { via: 'mcp', par: 'cle_api', ecran: '/inbox?c=cv1' },
+      // L'accès (lot J2) : l'identifiant de la clé, jamais son secret.
+      detail: { via: 'mcp', par: 'cle_api', acces: 'k1', ecran: '/inbox?c=cv1' },
     }]);
     expect(JSON.stringify(lignes)).not.toContain('chaud');
     await server.close();

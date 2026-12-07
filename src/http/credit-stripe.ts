@@ -9,6 +9,7 @@ import { verifierSignatureStripe } from '../stripe/signature';
 import { ouvrirPaiement, RECHARGE_INDISPONIBLE, type DepsAchatCreditIa } from '../stripe/paiement';
 import { creerTraitementAbonnements, type DepsTraitementAbonnements } from '../stripe/traitement-abonnements';
 import { creerTraitementRecharge, type DepsTraitementRecharge } from '../stripe/traitement-recharge';
+import { makeJournal, type AuditSink } from '../audit/journal';
 
 /**
  * Recharger le crédit IA par Stripe : la route qui ouvre un paiement, et le webhook qui crédite.
@@ -31,6 +32,11 @@ export interface CreditPaiementRouteDeps extends DepsAchatCreditIa {
    * espace), `factureId` nul = Stripe n'en a pas émis. Requis : la route n'a pas d'autre source.
    */
   factures: { factureDe(tenantId: string, sessionId: string): Promise<{ factureId: string | null } | null> };
+  /**
+   * Le journal d'audit (lot J2) : l'achat ouvert, au clic, avec son montant hors taxe. Le crédit lui-même n'entre qu'au
+   * webhook signé de Stripe, dans le journal des mouvements de crédit.
+   */
+  audit: AuditSink;
 }
 
 /** Une session Checkout, telle que Stripe les nomme. Autre chose ne désigne aucun paiement : 404, sans lecture. */
@@ -60,6 +66,7 @@ const INDISPONIBLE = corpsDuRefus(RECHARGE_INDISPONIBLE);
 export function registerCreditPaiement(app: FastifyInstance, deps: CreditPaiementRouteDeps, garde: Guard, limiteCouteuse: PreHandler): void {
   // Admin (la garde) et plafond coûteux : chaque clic crée des objets chez Stripe.
   const couteux = gardeEtendue(garde, limiteCouteuse);
+  const journal = makeJournal(deps.audit);
 
   /**
    * Ouvre une session Checkout pour une offre et rend son adresse ; la console y redirige. Le corps ne porte qu'une
@@ -69,6 +76,7 @@ export function registerCreditPaiement(app: FastifyInstance, deps: CreditPaiemen
     const tenant = espaceVerifie(req);
     const r = await ouvrirPaiement(deps, tenant, req.body, req.auth?.userId ?? '', 'console');
     if (!r.ok) return reply.code(r.statut).send(corpsDuRefus(r));
+    await journal(tenant, req, 'credit.paiement_ouvert', { kind: 'tenant', id: tenant }, { htCentimes: r.valeur.htCentimes });
     return reply.code(200).send({ url: r.valeur.url });
   });
 
