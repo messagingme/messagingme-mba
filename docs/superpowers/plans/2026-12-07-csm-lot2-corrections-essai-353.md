@@ -58,8 +58,9 @@ produit décidés par Julien. La publication (livraison 9 du plan `2026-12-03-cs
 - **B1. La page du oui met un agent IA en répondeur** (décision 2). Depuis Claude, désigner un répondeur qui fait parler
   un robot (agent, scénario, agent de Meta) se PRÉPARE : le changement part au clic, avec un récapitulatif (qui répond,
   à quels messages, ce que devient l'équipe). « L'équipe répond » reste immédiat, comme éteindre une automation. La
-  console garde son geste direct : c'est déjà le clic d'un administrateur. ⚠️ Étendre la règle au scénario et à l'agent
-  de Meta suit la même logique que la décision ; à confirmer par Julien à la relecture du plan.
+  console garde son geste direct : c'est déjà le clic d'un administrateur. La règle vaut pour TOUS les robots, agent IA,
+  scénario et agent de Meta (décision de Julien du 2026-12-07, demandée après le besoin 5, où le CSM avait mis un
+  scénario en répondeur seul).
 - **B2. Le texte d'un modèle** (décision 4) : `get_template_status` rend, par langue, le corps avec ses variables,
   l'en-tête, le pied et les boutons (type, libellé, adresse).
 - **B3. Une date ambiguë refusée à l'import** (décision 3) : un champ date ou date et heure dont la valeur ne se
