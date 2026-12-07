@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Connect my WooCommerce store | Messaging Me Help</title>
-<meta name="description" content="Connect a WooCommerce store to WhatsApp from the console: the confirmation of the paid order, then the shipping notice.">
+<meta name="description" content="Connect WooCommerce to WhatsApp from the console: order confirmation, shipping notice, catch-up of past orders and the revenue your messages bring in.">
 <link rel="canonical" href="https://app.messagingme.fr/en/help/connect-my-woocommerce-store/">
 <link rel="alternate" hreflang="fr" href="https://app.messagingme.fr/aide/brancher-ma-boutique-woocommerce/">
 <link rel="alternate" hreflang="en" href="https://app.messagingme.fr/en/help/connect-my-woocommerce-store/">
@@ -16,7 +16,7 @@
 <meta property="og:locale:alternate" content="fr_FR">
 <meta property="og:site_name" content="Messaging Me">
 <meta property="og:title" content="Connect my WooCommerce store | Messaging Me Help">
-<meta property="og:description" content="Connect a WooCommerce store to WhatsApp from the console: the confirmation of the paid order, then the shipping notice.">
+<meta property="og:description" content="Connect WooCommerce to WhatsApp from the console: order confirmation, shipping notice, catch-up of past orders and the revenue your messages bring in.">
 <meta property="og:image" content="https://app.messagingme.fr/img/partage/developers-en.jpg?v=2">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -57,7 +57,7 @@
   {
    "@type": "HowTo",
    "name": "Connect my WooCommerce store",
-   "description": "Connect a WooCommerce store to WhatsApp from the console: the confirmation of the paid order, then the shipping notice.",
+   "description": "Connect WooCommerce to WhatsApp from the console: order confirmation, shipping notice, catch-up of past orders and the revenue your messages bring in.",
    "inLanguage": "en-US",
    "url": "https://app.messagingme.fr/en/help/connect-my-woocommerce-store/",
    "step": [
@@ -88,6 +88,20 @@
      "name": "Turn your messages on",
      "text": "One line per message, \"Order paid\" and \"Order shipped\": turn each on once Meta has approved it. Its text and the rest of its scenario are set by clicking its line.",
      "url": "https://app.messagingme.fr/en/help/connect-my-woocommerce-store/#etape-4"
+    },
+    {
+     "@type": "HowToStep",
+     "position": 5,
+     "name": "Catch up past orders",
+     "text": "In Tools > Integrations > WooCommerce, click \"Catch up\": a preview counts, writing nothing, the orders paid in the last 60 days (24 months with the Pro plan) and the records it would create. Then \"Start the catch-up\".",
+     "url": "https://app.messagingme.fr/en/help/connect-my-woocommerce-store/#etape-5"
+    },
+    {
+     "@type": "HowToStep",
+     "position": 6,
+     "name": "Target your customers by their purchases",
+     "text": "In Contacts, or in the audience of a campaign, expand WooCommerce: paid orders, amount spent, last order, products bought.",
+     "url": "https://app.messagingme.fr/en/help/connect-my-woocommerce-store/#etape-6"
     }
    ]
   }
@@ -426,9 +440,11 @@
     </nav>
     <article class="aide-article">
       <div class="aide-etape" id="etape-1"><div><h3>1. Type the store address</h3><p>In Tools &gt; Integrations, expand WooCommerce, type the address of your site, the one your customers visit, then "Connect the store".</p><details class="aide-detail"><summary>In detail</summary><p>If WordPress is installed in a folder, the address includes it (https://mystore.com/shop). A refusal says what to fix: permalinks set to "Plain" (pick another setting in Settings &gt; Permalinks), WooCommerce deactivated, or the WordPress API closed to visitors by a security plugin.</p></details></div><a class="aide-capture" href="/img/aide/brancher-ma-boutique-woocommerce/etape-1-en.webp?v=44ae4cc6" title="View the screenshot full size"><img src="/img/aide/brancher-ma-boutique-woocommerce/etape-1-en.webp?v=44ae4cc6" alt="Step 1: Type the store address" width="1280" height="800" loading="lazy"></a></div>
-      <div class="aide-etape" id="etape-2"><div><h3>2. Approve in WordPress</h3><p>The "Approve" screen of your WordPress opens: logged in as an administrator, check that it names your Messaging Me workspace, then click "Approve". The card then shows the store, its connection date and "The store's orders reach Messaging Me."</p><details class="aide-detail"><summary>In detail</summary><p>The link is valid for 30 minutes. A security email goes to your store's address.</p></details></div><a class="aide-capture" href="/img/aide/brancher-ma-boutique-woocommerce/etape-2-en.webp?v=c1049cf7" title="View the screenshot full size"><img src="/img/aide/brancher-ma-boutique-woocommerce/etape-2-en.webp?v=c1049cf7" alt="Step 2: Approve in WordPress" width="1280" height="800" loading="lazy"></a></div>
+      <div class="aide-etape" id="etape-2"><div><h3>2. Approve in WordPress</h3><p>The "Approve" screen of your WordPress opens: logged in as an administrator, check that it names your Messaging Me workspace, then click "Approve". The card then shows the store, its connection date and "The store's orders reach Messaging Me."</p><details class="aide-detail"><summary>In detail</summary><p>The link is valid for 30 minutes. A security email goes to your store's address.</p></details></div><a class="aide-capture" href="/img/aide/brancher-ma-boutique-woocommerce/etape-2-en.webp?v=866abaff" title="View the screenshot full size"><img src="/img/aide/brancher-ma-boutique-woocommerce/etape-2-en.webp?v=866abaff" alt="Step 2: Approve in WordPress" width="1280" height="800" loading="lazy"></a></div>
       <div class="aide-etape" id="etape-3"><div><h3>3. Confirm your customers' consent</h3><p>In Scenario &gt; Automation &gt; WooCommerce, tick the box: you confirm that your customers agreed to receive your WhatsApp messages. Your two standard messages then go to Meta for review, usually in a few minutes.</p></div><a class="aide-capture" href="/img/aide/brancher-ma-boutique-woocommerce/etape-3-en.webp?v=f5aa6385" title="View the screenshot full size"><img src="/img/aide/brancher-ma-boutique-woocommerce/etape-3-en.webp?v=f5aa6385" alt="Step 3: Confirm your customers' consent" width="1280" height="800" loading="lazy"></a></div>
       <div class="aide-etape" id="etape-4"><div><h3>4. Turn your messages on</h3><p>One line per message, "Order paid" and "Order shipped": turn each on once Meta has approved it. Its text and the rest of its scenario are set by clicking its line.</p><details class="aide-detail"><summary>In detail</summary><p>"Order paid" goes out for an order "Processing" or "Completed"; an order "On hold", paid by bank transfer, is not paid yet. "Order shipped" goes out when the order moves to "Completed".</p></details></div><a class="aide-capture" href="/img/aide/brancher-ma-boutique-woocommerce/etape-4-en.webp?v=ea6cd88c" title="View the screenshot full size"><img src="/img/aide/brancher-ma-boutique-woocommerce/etape-4-en.webp?v=ea6cd88c" alt="Step 4: Turn your messages on" width="1280" height="800" loading="lazy"></a></div>
+      <div class="aide-etape" id="etape-5"><div><h3>5. Catch up past orders</h3><p>In Tools &gt; Integrations &gt; WooCommerce, click "Catch up": a preview counts, writing nothing, the orders paid in the last 60 days (24 months with the Pro plan) and the records it would create. Then "Start the catch-up".</p><details class="aide-detail"><summary>In detail</summary><p>Each order joins the record of its phone; a buyer without a record gets one, opted in on the strength of your attestation, tagged "WooCommerce", within the places of your plan. A deleted contact is never recreated, and no message goes out. The catch-up runs in the background; the card tells where it stands.</p></details></div><a class="aide-capture" href="/img/aide/brancher-ma-boutique-woocommerce/etape-5-en.webp?v=48f4aa90" title="View the screenshot full size"><img src="/img/aide/brancher-ma-boutique-woocommerce/etape-5-en.webp?v=48f4aa90" alt="Step 5: Catch up past orders" width="1280" height="800" loading="lazy"></a></div>
+      <div class="aide-etape" id="etape-6"><div><h3>6. Target your customers by their purchases</h3><p>In Contacts, or in the audience of a campaign, expand WooCommerce: paid orders, amount spent, last order, products bought.</p><details class="aide-detail"><summary>In detail</summary><p>Performance Lab &gt; Quantitative &gt; WooCommerce says what your WhatsApp messages brought in: an order paid within 5 days of a send goes to it, and an order that came through the link of a template is proven. On a customer's record, the WooCommerce tab shows their orders; the AI agent reads there what it needs to answer "where is my order?".</p></details></div><a class="aide-capture" href="/img/aide/brancher-ma-boutique-woocommerce/etape-6-en.webp?v=da791167" title="View the screenshot full size"><img src="/img/aide/brancher-ma-boutique-woocommerce/etape-6-en.webp?v=da791167" alt="Step 6: Target your customers by their purchases" width="1280" height="800" loading="lazy"></a></div>
       <div class="aide-encadre"><strong>Good to know</strong> An order paid before the connection sends nothing, nor does a payment or a move to "Completed" older than 6 hours (after an outage, for example). Each message goes out once per order, even if WooCommerce sends it several times. Every 15 minutes, Messaging Me reads the store's orders again to catch up on anything missed. "Disconnect", in Tools &gt; Integrations &gt; WooCommerce, stops the messages; your contacts and their orders stay. Then delete the key the card names in WooCommerce &gt; Settings &gt; Advanced &gt; REST API.</div>
       <div class="aide-pied-page">
         <a class="aide-precedente" href="/en/help/write-to-google-sheets/">Previous: Write to Google Sheets</a>

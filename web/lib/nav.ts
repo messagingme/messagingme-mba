@@ -233,6 +233,20 @@ export function navSansShopify(items: NavEntree[], boutique: boolean): NavEntree
 }
 
 /**
+ * Performance Lab > Quantitatif, la page du chiffre que les envois ont rapporté (lot 3 de WooCommerce) : elle sert la
+ * boutique de l'espace, Shopify ou WooCommerce (une plateforme par espace), sous le nom de sa plateforme ; sans boutique,
+ * l'entrée disparaît comme `navSansShopify` la retire. Le reste de l'arbre ne bouge pas.
+ */
+export function navQuantiBoutique(items: NavEntree[], plateforme: 'shopify' | 'woocommerce' | null): NavEntree[] {
+  if (plateforme === null) return sansCles(items, ['quanti-shopify']);
+  if (plateforme === 'shopify') return items;
+  const renommer = (liste: NavEntree[]): NavEntree[] => liste.map((item) => (item.key === 'quanti-shopify'
+    ? { ...item, label: 'WooCommerce' }
+    : item.children ? { ...item, children: renommer(item.children) } : item));
+  return renommer(items);
+}
+
+/**
  * Scénario > Automation > HubSpot n'a de sens qu'avec un portail HubSpot relié (menu « Scénario », lot 7) : sans lui,
  * l'entrée disparaît. `portail` vient de la lecture des réglages ; une panne de cette lecture la cache aussi.
  */

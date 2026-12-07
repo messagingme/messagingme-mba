@@ -8,7 +8,19 @@ import { Bouton } from '@/components/Bouton';
 import { LigneShopify } from '@/components/LigneShopify';
 import { routeInconnue } from '@/lib/canaux-services';
 import { apercuRattrapageShopify, lancerRattrapageShopify, lireRattrapageShopify } from '@/lib/api-shopify';
+import { apercuRattrapageWoo, lancerRattrapageWoo, lireRattrapageWoo } from '@/lib/api-woocommerce';
 import type { ApercuRepriseVue, RepriseShopifyVue } from '@/lib/partage/reprise-shopify';
+
+/**
+ * La plateforme de la boutique (lot 3 de WooCommerce) : le MÊME écran, sur les routes de sa carte. Shopify garde ses
+ * identifiants de test d'avant ; WooCommerce prend les siens.
+ */
+export type PlateformeRattrapage = 'shopify' | 'woocommerce';
+const API = {
+  shopify: { apercu: apercuRattrapageShopify, lancer: lancerRattrapageShopify, lire: lireRattrapageShopify },
+  woocommerce: { apercu: apercuRattrapageWoo, lancer: lancerRattrapageWoo, lire: lireRattrapageWoo },
+} as const;
+const NOM: Readonly<Record<PlateformeRattrapage, string>> = { shopify: 'Shopify', woocommerce: 'WooCommerce' };
 
 /** Une reprise qui tourne encore : la carte la relit à ce rythme, jusqu'à sa fin. */
 const RELECTURE_MS = 10_000;
@@ -36,7 +48,9 @@ function useNombre() {
  * lot 5b ne crée aucune fiche et n'en rend pas les comptes (`fichesACreer`, `fichesCreees`) : sans eux, l'écran garde le
  * texte du lot 5, jamais une création promise qu'elle ne ferait pas.
  */
-export function ShopifyRattrapage({ tenantId, onLance }: { tenantId: string; onLance: (texte: string) => void }) {
+export function ShopifyRattrapage({ tenantId, onLance, plateforme = 'shopify' }: {
+  tenantId: string; onLance: (texte: string) => void; plateforme?: PlateformeRattrapage;
+}) {
   const t = useT();
   const nombre = useNombre();
   const { locale } = useLocale();
@@ -45,10 +59,10 @@ export function ShopifyRattrapage({ tenantId, onLance }: { tenantId: string; onL
   /** Un tour de relecture de plus : relancé à chaque lecture, même en panne, tant que la reprise tourne. */
   const [tour, setTour] = useState(0);
 
-  const relire = useCallback(() => lireRattrapageShopify(tenantId)
+  const relire = useCallback(() => API[plateforme].lire(tenantId)
     .then(setReprise)
     .catch((e: unknown) => { if (routeInconnue(e)) setReprise('absente'); })
-    .finally(() => setTour((n) => n + 1)), [tenantId]);
+    .finally(() => setTour((n) => n + 1)), [tenantId, plateforme]);
 
   useEffect(() => { void relire(); }, [relire]);
   const r = reprise !== null && reprise !== 'absente' ? reprise : null;
@@ -69,7 +83,7 @@ export function ShopifyRattrapage({ tenantId, onLance }: { tenantId: string; onL
     : `, ${nombre(comptes.fichesCreees, ['fiche d’acheteur créée', 'fiches d’acheteurs créées'], ['buyer record created', 'buyer records created'])}`;
 
   return (
-    <div data-testid="integration-shopify-rattrapage">
+    <div data-testid={`integration-${plateforme}-rattrapage`}>
       <LigneShopify
         libelle={r === null
           ? t(
@@ -78,12 +92,12 @@ export function ShopifyRattrapage({ tenantId, onLance }: { tenantId: string; onL
           )
           : t('Le rattrapage des commandes passées', 'The catch-up of past orders')}
         bouton={(
-          <Bouton type="button" taille="petite" variante="secondaire" className="w-full" disabled={vivante} onClick={() => setOuvert(true)} data-testid="integration-shopify-rattraper">
+          <Bouton type="button" taille="petite" variante="secondaire" className="w-full" disabled={vivante} onClick={() => setOuvert(true)} data-testid={`integration-${plateforme}-rattraper`}>
             {r === null ? t('Rattraper', 'Catch up') : t('Relancer', 'Run again')}
           </Bouton>
         )}
         detail={r !== null && comptes && (
-        <p className={r.statut === 'refuse' || r.statut === 'erreur' || r.interrompue ? 'text-danger' : 'text-ink-500'} data-testid="integration-shopify-rattrapage-etat">
+        <p className={r.statut === 'refuse' || r.statut === 'erreur' || r.interrompue ? 'text-danger' : 'text-ink-500'} data-testid={`integration-${plateforme}-rattrapage-etat`}>
           {r.interrompue
             ? t(`Le rattrapage lancé le ${date(r.commenceLe)} s’est interrompu : relancez-le.`, `The catch-up started on ${date(r.commenceLe)} stopped: run it again.`)
             : vivante
@@ -97,6 +111,7 @@ export function ShopifyRattrapage({ tenantId, onLance }: { tenantId: string; onL
       {ouvert && (
         <ApercuRattrapage
           tenantId={tenantId}
+          plateforme={plateforme}
           onClose={() => setOuvert(false)}
           onLance={(lancee) => {
             setOuvert(false);
@@ -112,8 +127,9 @@ export function ShopifyRattrapage({ tenantId, onLance }: { tenantId: string; onL
   );
 }
 
-function ApercuRattrapage({ tenantId, onClose, onLance }: {
+function ApercuRattrapage({ tenantId, plateforme, onClose, onLance }: {
   tenantId: string;
+  plateforme: PlateformeRattrapage;
   onClose: () => void;
   onLance: (reprise: RepriseShopifyVue) => void;
 }) {
@@ -126,17 +142,17 @@ function ApercuRattrapage({ tenantId, onClose, onLance }: {
 
   useEffect(() => {
     let vivant = true;
-    apercuRattrapageShopify(tenantId)
+    API[plateforme].apercu(tenantId)
       .then((a) => { if (vivant) setApercu(a); })
       .catch((e: unknown) => { if (vivant) setErreur(e instanceof Error ? e.message : t('Lecture impossible', 'Unable to read')); });
     return () => { vivant = false; };
-  }, [tenantId, t]);
+  }, [tenantId, plateforme, t]);
 
   const lancer = async (): Promise<void> => {
     setEnCours(true);
     setErreur(null);
     try {
-      onLance(await lancerRattrapageShopify(tenantId));
+      onLance(await API[plateforme].lancer(tenantId));
     } catch (e: unknown) {
       setErreur(e instanceof Error ? e.message : t('Lancement impossible', 'Unable to start'));
     } finally {
@@ -149,14 +165,17 @@ function ApercuRattrapage({ tenantId, onClose, onLance }: {
   const fichesACreer = apercu?.fichesACreer;
   const horsPlafond = apercu?.horsPlafond ?? 0;
   const places = apercu?.placesLibres ?? null;
+  const nom = NOM[plateforme];
+  // Les identifiants de la modale : ceux de Shopify d'avant le lot 3, ou ceux de WooCommerce.
+  const id = (suffixe: string) => `${plateforme}-rattrapage${suffixe}`;
   return (
     <Modale
       titre={t('Rattraper les commandes passées', 'Catch up past orders')}
       taille="moyenne"
-      testId="shopify-rattrapage"
+      testId={id('')}
       onClose={onClose}
       pied={apercu !== null && !rienALire ? (
-        <Bouton type="button" onClick={() => void lancer()} enCours={enCours} disabled={enCours} data-testid="shopify-rattrapage-lancer">
+        <Bouton type="button" onClick={() => void lancer()} enCours={enCours} disabled={enCours} data-testid={id('-lancer')}>
           {t('Lancer le rattrapage', 'Start the catch-up')}
         </Bouton>
       ) : undefined}
@@ -165,7 +184,7 @@ function ApercuRattrapage({ tenantId, onClose, onLance }: {
         {apercu === null && erreur === null && <p className="text-ink-500">{t('Lecture des commandes de la boutique…', 'Reading the store orders…')}</p>}
         {apercu !== null && (
           <>
-            <ul className="space-y-1 text-ink-900" data-testid="shopify-rattrapage-apercu">
+            <ul className="space-y-1 text-ink-900" data-testid={id('-apercu')}>
               <li className="font-medium">
                 {nombre(apercu.lues, ['commande payée créée', 'commandes payées créées'], ['paid order created', 'paid orders created'])}
                 {t(` depuis le ${formatDate(apercu.fenetreDebut, locale)}`, ` since ${formatDate(apercu.fenetreDebut, locale)}`)}
@@ -176,17 +195,17 @@ function ApercuRattrapage({ tenantId, onClose, onLance }: {
               </li>
               <li className="font-medium">{t(`${apercu.rattachables} à rattacher à une fiche de vos contacts`, `${apercu.rattachables} to attach to a record of your contacts`)}</li>
               {fichesACreer !== undefined && fichesACreer > 0 && (
-                <li className="font-medium" data-testid="shopify-rattrapage-fiches">
+                <li className="font-medium" data-testid={id('-fiches')}>
                   {nombre(
                     fichesACreer,
-                    ['fiche d’acheteur à créer : consentante sur la foi de votre attestation, étiquetée « Shopify »', 'fiches d’acheteurs à créer : consentantes sur la foi de votre attestation, étiquetées « Shopify »'],
-                    ['buyer record to create: opted in on the strength of your attestation, tagged “Shopify”', 'buyer records to create: opted in on the strength of your attestation, tagged “Shopify”'],
+                    [`fiche d’acheteur à créer : consentante sur la foi de votre attestation, étiquetée « ${nom} »`, `fiches d’acheteurs à créer : consentantes sur la foi de votre attestation, étiquetées « ${nom} »`],
+                    [`buyer record to create: opted in on the strength of your attestation, tagged “${nom}”`, `buyer records to create: opted in on the strength of your attestation, tagged “${nom}”`],
                   )}
                   {places !== null && t(` (votre offre laisse ${places} place${places > 1 ? 's' : ''})`, ` (your plan leaves ${places} place${places === 1 ? '' : 's'})`)}
                 </li>
               )}
               {apercu.remplitLesPlaces === true && (
-                <li className="text-danger" data-testid="shopify-rattrapage-places">
+                <li className="text-danger" data-testid={id('-places')}>
                   {t(
                     apercu.complet
                       ? 'Ces fiches prendraient les dernières places de votre offre : ensuite, un nouveau client qui vous écrirait le premier n’entrerait plus.'
@@ -196,7 +215,7 @@ function ApercuRattrapage({ tenantId, onClose, onLance }: {
                 </li>
               )}
               {horsPlafond > 0 && (
-                <li className="text-danger" data-testid="shopify-rattrapage-plafond">
+                <li className="text-danger" data-testid={id('-plafond')}>
                   {nombre(horsPlafond, ['au-delà de la limite de contacts de votre offre : non gardée', 'au-delà de la limite de contacts de votre offre : non gardées'], ['over your plan’s contact limit: not kept', 'over your plan’s contact limit: not kept'])}
                 </li>
               )}
@@ -223,7 +242,7 @@ function ApercuRattrapage({ tenantId, onClose, onLance }: {
               )}
             </ul>
             {!apercu.complet && (
-              <p className="text-ink-500" data-testid="shopify-rattrapage-partiel">
+              <p className="text-ink-500" data-testid={id('-partiel')}>
                 {t('La boutique a beaucoup de commandes : l’aperçu n’a pas tout lu. Le rattrapage, lui, lira tout.', 'The store has many orders: the preview did not read them all. The catch-up will read everything.')}
               </p>
             )}
@@ -233,35 +252,44 @@ function ApercuRattrapage({ tenantId, onClose, onLance }: {
               </p>
             )}
             {apercu.fenetre?.limite === 'free' && (
-              <p className="text-ink-500" data-testid="shopify-rattrapage-fenetre">
-                {t(
-                  'Avec l’offre Pro, et le droit read_all_orders sur l’app de la boutique, le rattrapage remonte jusqu’à 24 mois.',
-                  'With the Pro plan, and the read_all_orders scope on the store app, the catch-up goes back up to 24 months.',
-                )}
+              <p className="text-ink-500" data-testid={id('-fenetre')}>
+                {plateforme === 'woocommerce'
+                  ? t('Avec l’offre Pro, le rattrapage remonte jusqu’à 24 mois.', 'With the Pro plan, the catch-up goes back up to 24 months.')
+                  : t(
+                    'Avec l’offre Pro, et le droit read_all_orders sur l’app de la boutique, le rattrapage remonte jusqu’à 24 mois.',
+                    'With the Pro plan, and the read_all_orders scope on the store app, the catch-up goes back up to 24 months.',
+                  )}
               </p>
             )}
             {apercu.fenetre?.limite === 'sans_droit' && (
-              <p className="text-ink-500" data-testid="shopify-rattrapage-fenetre">
+              <p className="text-ink-500" data-testid={id('-fenetre')}>
                 {t(
                   'Pour remonter jusqu’à 24 mois, ajoutez le droit read_all_orders à l’app Messaging Me de la boutique, publiez sa nouvelle version, puis réinstallez-la.',
                   'To go back up to 24 months, add the read_all_orders scope to the Messaging Me app of the store, release its new version, then reinstall it.',
                 )}
               </p>
             )}
-            <p className="text-ink-500" data-testid="shopify-rattrapage-regle">
+            <p className="text-ink-500" data-testid={id('-regle')}>
               {fichesACreer === undefined
                 ? t(
                   'Aucune fiche n’est créée et aucun message ne part. Le rattrapage tourne en arrière-plan : quelques minutes pour la plupart des boutiques, plus d’une heure pour les très grandes.',
                   'No record is created and no message goes out. The catch-up runs in the background: a few minutes for most stores, over an hour for the largest.',
                 )
-                : t(
-                  'Aucun message ne part. Une fiche créée par le rattrapage est supprimée si WhatsApp ne trouve pas son numéro au premier envoi, et sa place revient. Le rattrapage tourne en arrière-plan : quelques minutes pour la plupart des boutiques, plus d’une heure pour les très grandes.',
-                  'No message goes out. A record the catch-up creates is deleted if WhatsApp does not find its number at the first message, and its place comes back. The catch-up runs in the background: a few minutes for most stores, over an hour for the largest.',
-                )}
+                : plateforme === 'woocommerce'
+                  // Le ménage du premier 131026 ne vise que les fiches nées de Shopify (`todo.md`, WooCommerce lot 2) :
+                  // la phrase qui le promet n'est pas dite pour WooCommerce.
+                  ? t(
+                    'Aucun message ne part. Le rattrapage tourne en arrière-plan : quelques minutes pour la plupart des boutiques, plus d’une heure pour les très grandes.',
+                    'No message goes out. The catch-up runs in the background: a few minutes for most stores, over an hour for the largest.',
+                  )
+                  : t(
+                    'Aucun message ne part. Une fiche créée par le rattrapage est supprimée si WhatsApp ne trouve pas son numéro au premier envoi, et sa place revient. Le rattrapage tourne en arrière-plan : quelques minutes pour la plupart des boutiques, plus d’une heure pour les très grandes.',
+                    'No message goes out. A record the catch-up creates is deleted if WhatsApp does not find its number at the first message, and its place comes back. The catch-up runs in the background: a few minutes for most stores, over an hour for the largest.',
+                  )}
             </p>
           </>
         )}
-        {erreur && <p className="text-danger" data-testid="shopify-rattrapage-erreur">{erreur}</p>}
+        {erreur && <p className="text-danger" data-testid={id('-erreur')}>{erreur}</p>}
       </div>
     </Modale>
   );

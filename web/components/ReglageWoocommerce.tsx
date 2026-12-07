@@ -12,6 +12,7 @@ import { routeInconnue } from '@/lib/canaux-services';
 import { useFermeture } from '@/lib/use-offre';
 import { TEXTE_ATTESTATION_SHOPIFY } from '@/lib/partage/shopify-messages';
 import { attesterWoo, debrancherWoo, demanderBranchementWoo, lireWoo, type EtatWooVue } from '@/lib/api-woocommerce';
+import { ShopifyRattrapage } from '@/components/ShopifyRattrapage';
 
 /** Tant qu'une demande est en cours (le marchand chez WordPress, puis la finalisation), la carte se relit à ce rythme. */
 const RELIRE_MS = 3_000;
@@ -161,6 +162,8 @@ function WooOuvert({ tenantId }: { tenantId: string }) {
               onChange={(e) => void attester(e.target.checked)} />
             <span>{TEXTE_ATTESTATION_SHOPIFY[locale === 'en' ? 'en' : 'fr']}</span>
           </label>
+          {/* Le rattrapage des commandes passées (lot 3) : le même écran que Shopify, sur les routes de cette carte. */}
+          <ShopifyRattrapage tenantId={tenantId} plateforme="woocommerce" onLance={(texte) => setMessage({ genre: 'ok', texte })} />
         </div>
       );
     }

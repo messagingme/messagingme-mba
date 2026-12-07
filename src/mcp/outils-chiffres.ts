@@ -580,12 +580,12 @@ export const OUTILS_CHIFFRES: OutilMcp[] = [
     // Toutes les offres, Free comprise (décision de Julien du 2026-10-28) : Free n'a pas de console, le chiffre est ici.
     fonction: null,
     description:
-      'The revenue that WhatsApp sends brought in over the period (default: the last 30 days), from the connected Shopify '
-      + 'store: orders paid within 5 days after a delivered message from a campaign (each by its name), a Shopify automation '
+      'The revenue that WhatsApp sends brought in over the period (default: the last 30 days), from the connected store '
+      + '(Shopify, or WooCommerce, read the same way, without checkout reminders): orders paid within 5 days after a delivered message from a campaign (each by its name), a Shopify automation '
       + '(abandoned checkout, order paid, order shipped: its reminder and the next steps of its scenario, one line each), a '
       + 'Builder scenario, an AI agent or the Meta Business Agent, each order credited to the last one. Per currency '
       + '(never add two currencies), gross (refunds and cancellations are not deducted), with the proven part: the reminded '
-      + 'checkout itself paid, or a visit that Shopify ties to a WhatsApp link by its UTM parameters. The rest is a match in '
+      + 'checkout itself paid, or a visit that the store ties to a WhatsApp link by its UTM parameters. The rest is a match in '
       + 'time, not a proven cause: present it as such. Also the abandoned checkouts reminded and recovered, and the amount '
       + 'recovered, by reminder date. Orders from the Shopify test gateway are returned apart and never counted. Only orders '
       + 'paid since the store was connected: from a contact already in the workspace, or, without one, through a campaign '
@@ -623,7 +623,8 @@ export const OUTILS_CHIFFRES: OutilMcp[] = [
           'Le chiffre des trois dernières heures peut encore bouger : une commande peut changer de source, ou apparaître, '
             + 'quand sa preuve par UTM arrive ; jamais après.',
           'commandes_de_test : la passerelle de test de Shopify, jamais comptée dans le chiffre.',
-          'Sans boutique Shopify branchée, rien ne s’enregistre : avant de conclure à un chiffre nul, get_shopify_state dit si '
+          'Sans boutique branchée (Shopify ou WooCommerce), rien ne s’enregistre : avant de conclure à un chiffre nul, '
+            + 'get_shopify_state ou get_woocommerce_state dit si '
             + 'une boutique l’est.',
         ],
       };
@@ -790,13 +791,13 @@ export const OUTILS_CHIFFRES: OutilMcp[] = [
     ...ficheOutilMcp('get_roi_stats'),
     fonction: 'statistiques',
     description:
-      'The return of the WhatsApp sends on the Shopify store over the period (default: the last 30 days), as the console\'s '
+      'The return of the WhatsApp sends on the store (Shopify or WooCommerce) over the period (default: the last 30 days), as the console\'s '
       + 'Shopify statistics show it: what the levers cost (campaigns, Shopify automations, scenarios, AI agent, Meta Business '
       + 'Agent; a message at '
       + 'its real cost on the credit line, otherwise at the estimated prices of the Statistics screen) against the gross '
       + 'revenue attributed to them (the rule of get_revenue_stats), the ROI in percent, per source, and the two cumulative '
       + 'series (revenue and cost) per maille for a chart. A cost in another currency than the store\'s is returned apart, '
-      + 'never added. Without a connected Shopify store, nothing is recorded (get_shopify_state).',
+      + 'never added. Without a connected store, nothing is recorded (get_shopify_state, get_woocommerce_state).',
     annotations: { title: 'Read the return of WhatsApp sends', readOnlyHint: true, openWorldHint: false },
     entree: { type: 'object', properties: { ...ENTREE_PERIODE }, additionalProperties: false },
     async executer(deps, tenantId, args) {

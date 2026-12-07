@@ -195,8 +195,10 @@ export function EtapeAudience({
             actif={audience.source === 'shopify'}
             desactive={importEnCours}
             onClick={() => choisirSource('shopify')}
-            libelle="Shopify"
-            icone={<span aria-hidden="true"><LogoShopify className="h-3.5 w-3.5" /></span>}
+            libelle={boutique?.plateforme === 'woocommerce' ? 'WooCommerce' : 'Shopify'}
+            icone={boutique?.plateforme === 'woocommerce'
+              ? <Icone nom="boutique" taille="petite" className="text-ink-500" />
+              : <span aria-hidden="true"><LogoShopify className="h-3.5 w-3.5" /></span>}
             aide={boutique?.coupeeLe ? `Boutique débranchée le ${formatDate(boutique.coupeeLe, 'fr')} : les filtres lisent les commandes déjà enregistrées.` : undefined}
             testId="audience-source-shopify"
           />

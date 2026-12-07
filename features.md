@@ -3559,8 +3559,25 @@ scénario, comment importer des contacts.
   relit les commandes modifiées de la boutique : ce qu'une panne a fait manquer part encore s'il a moins de 6 heures, et un
   webhook désactivé par WooCommerce est réactivé. La commande rejoint la fiche du client (segments, chiffre attribué).
 - ✅ **Des clés révoquées chez le marchand** débranchent la boutique ; les admins reçoivent un e-mail pour la rebrancher.
+- ✅ **Rattraper les commandes passées** (lot 3, 2026-12-07) : dans Tools > Intégrations > WooCommerce, « Rattraper », ou
+  par Claude (`preview_woocommerce_order_history`, puis `import_woocommerce_order_history`). Un aperçu compte d'abord sans
+  rien écrire ; le rattrapage relit ensuite en arrière-plan les commandes payées des 60 derniers jours (24 mois en Pro et
+  au-delà). Chaque commande rejoint la fiche de son numéro ; sans fiche, celle de l'acheteur (le téléphone de
+  facturation, jamais celui de la livraison) est créée, consentante sur la foi de l'attestation, étiquetée
+  « WooCommerce », dans les places de l'offre. Un contact supprimé n'est jamais recréé, un STOP est gardé, aucun message
+  ne part.
+- ✅ **Cibler par ce que les clients ont acheté** : les critères de commande (nombre, montant, dernière commande, produits
+  achetés) dans Contacts, l'audience des campagnes et `find_contacts`. Les critères propres à Shopify (collections,
+  étiquettes, segments Shopify) n'y sont pas.
+- ✅ **Le chiffre que les messages rapportent** (Performance Lab > Quantitatif) : une commande payée dans les 5 jours d'un
+  envoi lui revient ; venue par un lien tracé d'un modèle, elle est PROUVÉE (WooCommerce note la visite qui l'a amenée,
+  nos UTM la nomment), sans limite de délai.
+- ✅ **Les achats d'un client** : l'onglet de la fiche et de l'Inbox, et l'agent IA, qui répond à « où en est ma
+  commande ? » avec le numéro, le montant, les produits et la date d'expédition.
 - ✅ **Depuis Claude** : `connect_woocommerce` (le lien de l'écran « Approuver »), `get_woocommerce_state`,
-  `set_woocommerce_automation` (allumer, éteindre, attester sur le oui du marchand), `disconnect_woocommerce`.
+  `set_woocommerce_automation` (allumer, éteindre, attester sur le oui du marchand), `preview_woocommerce_order_history`,
+  `import_woocommerce_order_history` et `get_woocommerce_order_history` (le rattrapage), `disconnect_woocommerce` ;
+  `find_contacts`, `get_revenue_stats` et `get_shopify_purchases` lisent aussi une boutique WooCommerce.
 - **Débrancher** : les webhooks et les clés partent, les messages s'éteignent ; contacts et commandes restent. La clé REST
   se supprime chez WooCommerce (Réglages > Avancé > API REST), la carte dit son nom.
 

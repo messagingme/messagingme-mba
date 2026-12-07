@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { readFile } from 'node:fs/promises';
-import { accesAutorise, arbresNav, cheminDeNav, contientLaCle, fonctionDeLaPage, groupesAOuvrir, navPourOffre, navPourRole, navSansHubspot, navSansKlaviyo, navSansWoocommerce, navSansShopify, ongletDeLaPage, premiereDestination, ECRANS_FREE, ONGLETS, type NavEntree, type Onglet } from './nav';
+import { accesAutorise, arbresNav, cheminDeNav, contientLaCle, fonctionDeLaPage, groupesAOuvrir, navPourOffre, navPourRole, navQuantiBoutique, navSansHubspot, navSansKlaviyo, navSansWoocommerce, navSansShopify, ongletDeLaPage, premiereDestination, ECRANS_FREE, ONGLETS, type NavEntree, type Onglet } from './nav';
 
 /**
  * La chaîne d'ancêtres d'une page dans la barre de navigation.
@@ -190,6 +190,16 @@ describe('Quantitatif > Shopify', () => {
     // Le reste de l'arbre est rendu tel quel : mêmes entrées, mêmes adresses.
     const quanti = navSansShopify(perf, false).find((e) => e.key === 'quantitatif');
     expect(quanti?.children?.map((e) => e.href)).toEqual(['/dashboard', '/dashboard/couts', '/dashboard/funnel', '/dashboard/performance']);
+  });
+
+  it('🔴 lot 3 de WooCommerce : Quantitatif sert la boutique de l’espace sous le nom de sa plateforme ; sans boutique, rien', () => {
+    const perf = arbresNav(t).perf;
+    const cles = (items: NavEntree[]): string[] => items.flatMap((e) => [e.key, ...cles(e.children ?? [])]);
+    const entree = (items: NavEntree[]) => items.find((e) => e.key === 'quantitatif')?.children?.find((e) => e.key === 'quanti-shopify');
+    expect(navQuantiBoutique(perf, 'shopify')).toEqual(perf);
+    expect(entree(navQuantiBoutique(perf, 'woocommerce'))).toMatchObject({ label: 'WooCommerce', href: '/dashboard/shopify' });
+    expect(cles(navQuantiBoutique(perf, 'woocommerce'))).toEqual(cles(perf));
+    expect(cles(navQuantiBoutique(perf, null))).toEqual(cles(perf).filter((k) => k !== 'quanti-shopify'));
   });
 });
 

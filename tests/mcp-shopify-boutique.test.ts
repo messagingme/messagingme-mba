@@ -34,7 +34,8 @@ const ACHATS: AchatsShopifyVue = {
 };
 /** Ce que Claude reçoit de ACHATS : la projection en clés anglaises (relecture de la 7f-2). */
 const PROJETES = {
-  store: { name: 'Boutique', domain: DOMAINE, currency: 'EUR', orders_recorded_since: '2026-01-01', disconnected_at: null },
+  // `platform` (lot 3 de WooCommerce) : une vue d'une API plus ancienne, sans plateforme, se lit Shopify.
+  store: { platform: 'shopify', name: 'Boutique', domain: DOMAINE, currency: 'EUR', orders_recorded_since: '2026-01-01', disconnected_at: null },
   summary: { orders: 2, test_orders: 0, spent: '59.80', last_order_at: '2026-11-28T10:00:00.000Z' },
   brought_in_by_whatsapp: [{ currency: 'EUR', amount: '29.90', proven: '29.90', orders: 1 }],
   orders: [

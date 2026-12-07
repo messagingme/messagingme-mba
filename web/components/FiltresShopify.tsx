@@ -70,8 +70,11 @@ export function FiltresShopify({ tenantId, segments, onChange, suivi, ouvert: fo
       data-testid="filtres-shopify"
     >
       <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-2 text-xs text-ink-500 [&::-webkit-details-marker]:hidden" data-testid="filtres-shopify-titre">
-        <span aria-hidden="true"><LogoShopify className="h-3.5 w-3.5" /></span>
-        <span className="flex-1">Shopify</span>
+        {/* Une boutique WooCommerce (lot 3) : son nom, et l'icône générique d'une boutique (aucun logo de WooCommerce). */}
+        {boutique?.plateforme === 'woocommerce'
+          ? <Icone nom="boutique" taille="petite" className="text-ink-500" />
+          : <span aria-hidden="true"><LogoShopify className="h-3.5 w-3.5" /></span>}
+        <span className="flex-1">{boutique?.plateforme === 'woocommerce' ? 'WooCommerce' : 'Shopify'}</span>
         <Icone nom="deplier" taille="petite" className="text-ink-400 transition-transform duration-150 group-open/shopify:rotate-180" />
       </summary>
       <div className="flex flex-col gap-2 border-t border-ink-100 px-3 py-3">

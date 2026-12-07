@@ -1,7 +1,7 @@
 ---
-description: Connect a WooCommerce store to WhatsApp from the console: the confirmation of the paid order, then the shipping notice.
+description: Connect WooCommerce to WhatsApp from the console: order confirmation, shipping notice, catch-up of past orders and the revenue your messages bring in.
 slug: connect-my-woocommerce-store
-traduit_de: 99c9cb
+traduit_de: e52be2
 bouton_console: Connect WooCommerce in the console
 ---
 # Connect my WooCommerce store
@@ -31,6 +31,21 @@ approved it. Its text and the rest of its scenario are set by clicking its line.
 
 "Order paid" goes out for an order "Processing" or "Completed"; an order "On hold", paid by bank transfer, is not paid
 yet. "Order shipped" goes out when the order moves to "Completed".
+
+**5. Catch up past orders.** In Tools > Integrations > WooCommerce, click "Catch up": a preview counts, writing nothing,
+the orders paid in the last 60 days (24 months with the Pro plan) and the records it would create. Then "Start the
+catch-up".
+
+Each order joins the record of its phone; a buyer without a record gets one, opted in on the strength of your
+attestation, tagged "WooCommerce", within the places of your plan. A deleted contact is never recreated, and no message
+goes out. The catch-up runs in the background; the card tells where it stands.
+
+**6. Target your customers by their purchases.** In Contacts, or in the audience of a campaign, expand WooCommerce: paid
+orders, amount spent, last order, products bought.
+
+Performance Lab > Quantitative > WooCommerce says what your WhatsApp messages brought in: an order paid within 5 days of
+a send goes to it, and an order that came through the link of a template is proven. On a customer's record, the
+WooCommerce tab shows their orders; the AI agent reads there what it needs to answer "where is my order?".
 
 **Good to know.** An order paid before the connection sends nothing, nor does a payment or a move to "Completed" older
 than 6 hours (after an outage, for example). Each message goes out once per order, even if WooCommerce sends it several

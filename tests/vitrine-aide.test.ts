@@ -175,8 +175,9 @@ describe('le centre d’aide de la vitrine', () => {
     // Shopify enrichis, lot 5) ; 420 avec les six étapes de « Bien démarrer », dans les deux langues (2026-11-24).
     // 428 avec les quatre étapes des groupes de l'Inbox, dans les deux langues (2026-12-04) ; 436 avec les quatre de
     // « Brancher Calendly » (2026-12-05) ; 458 avec les onze des trois fiches Klaviyo, dans les deux langues (le même jour) ;
-    // 466 avec les quatre de « Brancher ma boutique WooCommerce », dans les deux langues (2026-12-07).
-    expect(vues).toBe(466);
+    // 466 avec les quatre de « Brancher ma boutique WooCommerce », dans les deux langues (2026-12-07) ; 470 avec ses deux
+    // étapes du lot 3 (le rattrapage, le ciblage), dans les deux langues (le même jour).
+    expect(vues).toBe(470);
   });
 
   it('chaque page de la vitrine mène au centre d’aide et au blog par « Ressources », au bureau et dans le burger, et à l’aide en pied de page', () => {

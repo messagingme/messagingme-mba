@@ -15,6 +15,7 @@ import { fmtMontant, libelleSource, lireVentes, type ChiffreVentesVue } from '@/
 import { fmtRoi, lireRoi, type RoiVue } from '@/lib/roi';
 import { lireJoignabilite, partDesExpediees, tauxJoignabilite, type JoignabiliteVue } from '@/lib/joignabilite-shopify';
 import { CourbeRoi } from '@/components/analytics/CourbeRoi';
+import { chargerSegments } from '@/lib/segments';
 
 /**
  * Analytics > Quantitatif > **Shopify** : ce que les envois WhatsApp ont rapporté sur la boutique (plan
@@ -56,6 +57,13 @@ function ShopifyInner({ session }: { session: Session }) {
   const [etat, setEtat] = useState<Etat>({ etat: 'chargement' });
   const [roi, setRoi] = useState<RoiVue | null>(null);
   const [joignabilite, setJoignabilite] = useState<JoignabiliteVue | null>(null);
+  // La boutique de l'espace peut être WooCommerce (lot 3) : la page la nomme, sans parler de paniers qu'elle n'a pas.
+  const [woo, setWoo] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    chargerSegments(session.tenantId).then((s) => { if (alive) setWoo(s?.boutique?.plateforme === 'woocommerce'); }).catch(() => {});
+    return () => { alive = false; };
+  }, [session.tenantId]);
 
   useEffect(() => {
     // Une réponse arrivée après un changement de période ne doit pas écraser celle de la période affichée.
@@ -95,12 +103,17 @@ function ShopifyInner({ session }: { session: Session }) {
   return (
     <div className="space-y-4">
       {/* La barre reste un enfant DIRECT de la page : elle est collante, et un conteneur à sa mesure la bornerait. */}
-      <RangeBar title={<TitrePage>{t('Shopify', 'Shopify')}</TitrePage>} range={range} onChange={setRange} />
+      <RangeBar title={<TitrePage>{woo ? 'WooCommerce' : t('Shopify', 'Shopify')}</TitrePage>} range={range} onChange={setRange} />
       <IntroPage>
-        {t(
-          'Ce que vos envois WhatsApp ont rapporté sur votre boutique Shopify : les commandes payées après un message, la part prouvée, et vos paniers relancés.',
-          'What your WhatsApp sends brought in on your Shopify store: orders paid after a message, the proven part, and your reminded checkouts.',
-        )}
+        {woo
+          ? t(
+            'Ce que vos envois WhatsApp ont rapporté sur votre boutique WooCommerce : les commandes payées après un message, et la part prouvée.',
+            'What your WhatsApp sends brought in on your WooCommerce store: orders paid after a message, and the proven part.',
+          )
+          : t(
+            'Ce que vos envois WhatsApp ont rapporté sur votre boutique Shopify : les commandes payées après un message, la part prouvée, et vos paniers relancés.',
+            'What your WhatsApp sends brought in on your Shopify store: orders paid after a message, the proven part, and your reminded checkouts.',
+          )}
       </IntroPage>
       {etat.etat === 'chargement' && <p className="text-sm text-ink-500">{t('Chargement des statistiques…', 'Loading statistics…')}</p>}
       {etat.etat === 'indisponible' && (

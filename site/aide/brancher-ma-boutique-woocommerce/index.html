@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Brancher ma boutique WooCommerce | Aide Messaging Me</title>
-<meta name="description" content="Brancher une boutique WooCommerce à WhatsApp depuis la console : la confirmation de la commande payée, puis l'avis d'expédition.">
+<meta name="description" content="Brancher WooCommerce à WhatsApp depuis la console : confirmation de commande, avis d'expédition, rattrapage des commandes passées et chiffre rapporté.">
 <link rel="canonical" href="https://app.messagingme.fr/aide/brancher-ma-boutique-woocommerce/">
 <link rel="alternate" hreflang="fr" href="https://app.messagingme.fr/aide/brancher-ma-boutique-woocommerce/">
 <link rel="alternate" hreflang="en" href="https://app.messagingme.fr/en/help/connect-my-woocommerce-store/">
@@ -16,7 +16,7 @@
 <meta property="og:locale:alternate" content="en_US">
 <meta property="og:site_name" content="Messaging Me">
 <meta property="og:title" content="Brancher ma boutique WooCommerce | Aide Messaging Me">
-<meta property="og:description" content="Brancher une boutique WooCommerce à WhatsApp depuis la console : la confirmation de la commande payée, puis l'avis d'expédition.">
+<meta property="og:description" content="Brancher WooCommerce à WhatsApp depuis la console : confirmation de commande, avis d'expédition, rattrapage des commandes passées et chiffre rapporté.">
 <meta property="og:image" content="https://app.messagingme.fr/img/partage/developpeurs.jpg?v=2">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -57,7 +57,7 @@
   {
    "@type": "HowTo",
    "name": "Brancher ma boutique WooCommerce",
-   "description": "Brancher une boutique WooCommerce à WhatsApp depuis la console : la confirmation de la commande payée, puis l'avis d'expédition.",
+   "description": "Brancher WooCommerce à WhatsApp depuis la console : confirmation de commande, avis d'expédition, rattrapage des commandes passées et chiffre rapporté.",
    "inLanguage": "fr-FR",
    "url": "https://app.messagingme.fr/aide/brancher-ma-boutique-woocommerce/",
    "step": [
@@ -88,6 +88,20 @@
      "name": "Allumer vos messages",
      "text": "Une ligne par message, « Commande payée » et « Commande expédiée » : allumez chacun quand Meta l'a validé. Son texte et la suite de son scénario se règlent en cliquant sa ligne.",
      "url": "https://app.messagingme.fr/aide/brancher-ma-boutique-woocommerce/#etape-4"
+    },
+    {
+     "@type": "HowToStep",
+     "position": 5,
+     "name": "Rattraper les commandes passées",
+     "text": "Dans Tools > Intégrations > WooCommerce, cliquez « Rattraper » : un aperçu compte, sans rien écrire, les commandes payées des 60 derniers jours (24 mois avec l'offre Pro) et les fiches qu'il créerait. Puis « Lancer le rattrapage ».",
+     "url": "https://app.messagingme.fr/aide/brancher-ma-boutique-woocommerce/#etape-5"
+    },
+    {
+     "@type": "HowToStep",
+     "position": 6,
+     "name": "Cibler vos clients par leurs achats",
+     "text": "Dans Contacts, ou dans l'audience d'une campagne, dépliez WooCommerce : commandes payées, montant dépensé, dernière commande, produits achetés.",
+     "url": "https://app.messagingme.fr/aide/brancher-ma-boutique-woocommerce/#etape-6"
     }
    ]
   }
@@ -426,9 +440,11 @@
     </nav>
     <article class="aide-article">
       <div class="aide-etape" id="etape-1"><div><h3>1. Taper l'adresse de la boutique</h3><p>Dans Tools &gt; Intégrations, dépliez WooCommerce, tapez l'adresse de votre site, celle que vos clients visitent, puis «&nbsp;Brancher la boutique&nbsp;».</p><details class="aide-detail"><summary>En détail</summary><p>Si WordPress est installé dans un dossier, l'adresse le porte (https://maboutique.fr/boutique). Un refus dit quoi corriger&nbsp;: les permaliens réglés sur «&nbsp;Simple&nbsp;» (choisissez un autre réglage dans Réglages &gt; Permaliens), WooCommerce désactivé, ou l'API de WordPress fermée aux visiteurs par une extension de sécurité.</p></details></div><a class="aide-capture" href="/img/aide/brancher-ma-boutique-woocommerce/etape-1.webp?v=2e290ef7" title="Voir la capture en grand"><img src="/img/aide/brancher-ma-boutique-woocommerce/etape-1.webp?v=2e290ef7" alt="Étape 1 : Taper l'adresse de la boutique" width="1280" height="800" loading="lazy"></a></div>
-      <div class="aide-etape" id="etape-2"><div><h3>2. Approuver dans WordPress</h3><p>L'écran «&nbsp;Approuver&nbsp;» de votre WordPress s'ouvre&nbsp;: connecté en administrateur, vérifiez qu'il nomme votre espace Messaging Me, puis cliquez «&nbsp;Approuver&nbsp;». La carte affiche ensuite la boutique, sa date de branchement et «&nbsp;Les commandes de la boutique arrivent à Messaging Me.&nbsp;»</p><details class="aide-detail"><summary>En détail</summary><p>Le lien vaut 30 minutes. Un e-mail de sécurité part à l'adresse de votre boutique.</p></details></div><a class="aide-capture" href="/img/aide/brancher-ma-boutique-woocommerce/etape-2.webp?v=79cab4ed" title="Voir la capture en grand"><img src="/img/aide/brancher-ma-boutique-woocommerce/etape-2.webp?v=79cab4ed" alt="Étape 2 : Approuver dans WordPress" width="1280" height="800" loading="lazy"></a></div>
+      <div class="aide-etape" id="etape-2"><div><h3>2. Approuver dans WordPress</h3><p>L'écran «&nbsp;Approuver&nbsp;» de votre WordPress s'ouvre&nbsp;: connecté en administrateur, vérifiez qu'il nomme votre espace Messaging Me, puis cliquez «&nbsp;Approuver&nbsp;». La carte affiche ensuite la boutique, sa date de branchement et «&nbsp;Les commandes de la boutique arrivent à Messaging Me.&nbsp;»</p><details class="aide-detail"><summary>En détail</summary><p>Le lien vaut 30 minutes. Un e-mail de sécurité part à l'adresse de votre boutique.</p></details></div><a class="aide-capture" href="/img/aide/brancher-ma-boutique-woocommerce/etape-2.webp?v=1efe6b05" title="Voir la capture en grand"><img src="/img/aide/brancher-ma-boutique-woocommerce/etape-2.webp?v=1efe6b05" alt="Étape 2 : Approuver dans WordPress" width="1280" height="800" loading="lazy"></a></div>
       <div class="aide-etape" id="etape-3"><div><h3>3. Attester le consentement de vos clients</h3><p>Dans Scénario &gt; Automation &gt; WooCommerce, cochez la case&nbsp;: vous attestez que vos clients ont accepté de recevoir vos messages WhatsApp. Vos deux messages standard partent alors en validation chez Meta, en général en quelques minutes.</p></div><a class="aide-capture" href="/img/aide/brancher-ma-boutique-woocommerce/etape-3.webp?v=0fdeffec" title="Voir la capture en grand"><img src="/img/aide/brancher-ma-boutique-woocommerce/etape-3.webp?v=0fdeffec" alt="Étape 3 : Attester le consentement de vos clients" width="1280" height="800" loading="lazy"></a></div>
       <div class="aide-etape" id="etape-4"><div><h3>4. Allumer vos messages</h3><p>Une ligne par message, «&nbsp;Commande payée&nbsp;» et «&nbsp;Commande expédiée&nbsp;»&nbsp;: allumez chacun quand Meta l'a validé. Son texte et la suite de son scénario se règlent en cliquant sa ligne.</p><details class="aide-detail"><summary>En détail</summary><p>«&nbsp;Commande payée&nbsp;» part pour une commande «&nbsp;En cours&nbsp;» ou «&nbsp;Terminée&nbsp;»&nbsp;; une commande «&nbsp;En attente&nbsp;», payée par virement, ne l'est pas encore. «&nbsp;Commande expédiée&nbsp;» part quand la commande passe en «&nbsp;Terminée&nbsp;».</p></details></div><a class="aide-capture" href="/img/aide/brancher-ma-boutique-woocommerce/etape-4.webp?v=02318640" title="Voir la capture en grand"><img src="/img/aide/brancher-ma-boutique-woocommerce/etape-4.webp?v=02318640" alt="Étape 4 : Allumer vos messages" width="1280" height="800" loading="lazy"></a></div>
+      <div class="aide-etape" id="etape-5"><div><h3>5. Rattraper les commandes passées</h3><p>Dans Tools &gt; Intégrations &gt; WooCommerce, cliquez «&nbsp;Rattraper&nbsp;»&nbsp;: un aperçu compte, sans rien écrire, les commandes payées des 60 derniers jours (24 mois avec l'offre Pro) et les fiches qu'il créerait. Puis «&nbsp;Lancer le rattrapage&nbsp;».</p><details class="aide-detail"><summary>En détail</summary><p>Chaque commande rejoint la fiche de son numéro&nbsp;; un acheteur sans fiche en reçoit une, consentante sur la foi de votre attestation, étiquetée «&nbsp;WooCommerce&nbsp;», dans les places de votre offre. Un contact supprimé n'est jamais recréé, et aucun message ne part. Le rattrapage tourne en arrière-plan&nbsp;; la carte dit où il en est.</p></details></div><a class="aide-capture" href="/img/aide/brancher-ma-boutique-woocommerce/etape-5.webp?v=b19148cc" title="Voir la capture en grand"><img src="/img/aide/brancher-ma-boutique-woocommerce/etape-5.webp?v=b19148cc" alt="Étape 5 : Rattraper les commandes passées" width="1280" height="800" loading="lazy"></a></div>
+      <div class="aide-etape" id="etape-6"><div><h3>6. Cibler vos clients par leurs achats</h3><p>Dans Contacts, ou dans l'audience d'une campagne, dépliez WooCommerce&nbsp;: commandes payées, montant dépensé, dernière commande, produits achetés.</p><details class="aide-detail"><summary>En détail</summary><p>Performance Lab &gt; Quantitatif &gt; WooCommerce dit ce que vos messages WhatsApp ont rapporté&nbsp;: une commande payée dans les 5 jours d'un envoi lui revient, et une commande venue par le lien d'un modèle est prouvée. Sur la fiche d'un client, l'onglet WooCommerce montre ses commandes&nbsp;; l'agent IA y lit de quoi répondre à «&nbsp;où en est ma commande&nbsp;?&nbsp;».</p></details></div><a class="aide-capture" href="/img/aide/brancher-ma-boutique-woocommerce/etape-6.webp?v=4ebb4e8e" title="Voir la capture en grand"><img src="/img/aide/brancher-ma-boutique-woocommerce/etape-6.webp?v=4ebb4e8e" alt="Étape 6 : Cibler vos clients par leurs achats" width="1280" height="800" loading="lazy"></a></div>
       <div class="aide-encadre"><strong>Bon à savoir</strong> Une commande payée avant le branchement ne fait rien partir, ni un paiement ou un passage en «&nbsp;Terminée&nbsp;» de plus de 6 heures (après une panne, par exemple). Chaque message part une fois par commande, même si WooCommerce l'envoie plusieurs fois. Toutes les 15 minutes, Messaging Me relit les commandes de la boutique pour rattraper ce qui aurait manqué. «&nbsp;Débrancher&nbsp;», dans Tools &gt; Intégrations &gt; WooCommerce, arrête les messages&nbsp;; vos contacts et leurs commandes restent. Supprimez ensuite la clé que la carte nomme dans WooCommerce &gt; Réglages &gt; Avancé &gt; API REST.</div>
       <div class="aide-pied-page">
         <a class="aide-precedente" href="/aide/ecrire-dans-google-sheets/">Précédent&nbsp;: Écrire dans Google Sheets</a>

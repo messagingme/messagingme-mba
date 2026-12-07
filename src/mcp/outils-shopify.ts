@@ -226,7 +226,7 @@ async function attester(deps: DepsMcp, tenantId: string, par: string | null): Pr
 function versAchats(v: AchatsShopifyVue, limite: number) {
   return {
     store: v.boutique === null ? null : {
-      name: v.boutique.nom, domain: v.boutique.domaine, currency: v.boutique.devise,
+      platform: v.boutique.plateforme ?? 'shopify', name: v.boutique.nom, domain: v.boutique.domaine, currency: v.boutique.devise,
       orders_recorded_since: v.boutique.commandesDepuis, disconnected_at: v.boutique.coupeeLe,
     },
     summary: { orders: v.resume.commandes, test_orders: v.resume.commandesTest, spent: v.resume.depense, last_order_at: v.resume.derniereLe },
@@ -786,8 +786,8 @@ export const OUTILS_SHOPIFY: OutilMcp[] = [
     ...ficheOutilMcp('get_shopify_purchases'),
     fonction: null,
     description:
-      'What the connected Shopify store knows of one contact, as the Shopify tab of the console contact record shows it. '
-      + 'store: name, domain, currency, orders_recorded_since (orders are recorded from that date: an older one comes from a '
+      'What the connected store (Shopify or WooCommerce) knows of one contact, as the store tab of the console contact record '
+      + 'shows it. store: platform (shopify or woocommerce), name, domain (the store address for WooCommerce), currency, orders_recorded_since (orders are recorded from that date: an older one comes from a '
       + 'previous connection or from the catch-up of past orders), disconnected_at (null while connected); store is null '
       + 'when the workspace has no store. summary: all their orders, test orders included, spent in the store currency '
       + '(refunds not deducted), last_order_at. brought_in_by_whatsapp, per currency: the amount of their orders attributed '

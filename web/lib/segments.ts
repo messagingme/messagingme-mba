@@ -36,6 +36,8 @@ export function suiviSegmentsDe(v: unknown): SuiviSegmentsVue | null {
   const boutons = boutonsDe(o.boutons);
   return {
     boutique: {
+      // La plateforme (lot 3 de WooCommerce) : absente d'une API plus ancienne, qui ne connaissait que Shopify.
+      ...(b.plateforme === 'shopify' || b.plateforme === 'woocommerce' ? { plateforme: b.plateforme } : {}),
       devise: typeof b.devise === 'string' ? b.devise : null,
       commandesDepuis: b.commandesDepuis,
       coupeeLe: typeof b.coupeeLe === 'string' ? b.coupeeLe : null,

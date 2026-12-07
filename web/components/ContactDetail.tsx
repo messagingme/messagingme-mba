@@ -270,9 +270,15 @@ export function ContactDetail({
    * liste : aucune requête de plus à l'ouverture d'une fiche. Une API qui ne répond pas : pas d'onglet.
    */
   const [avecBoutique, setAvecBoutique] = useState(false);
+  // L'onglet porte le nom de la plateforme de la boutique (lot 3 de WooCommerce) ; sa clé reste `shopify`.
+  const [boutiqueWoo, setBoutiqueWoo] = useState(false);
   useEffect(() => {
     let alive = true;
-    chargerSegments(tenantId).then((s) => { if (alive) setAvecBoutique(s?.boutique != null); }).catch(() => {});
+    chargerSegments(tenantId).then((s) => {
+      if (!alive) return;
+      setAvecBoutique(s?.boutique != null);
+      setBoutiqueWoo(s?.boutique?.plateforme === 'woocommerce');
+    }).catch(() => {});
     return () => { alive = false; };
   }, [tenantId]);
   // Plus de boutique (un autre espace) pendant que l'onglet est ouvert : retour sur « Fiche », sinon le panneau resterait
@@ -641,7 +647,7 @@ export function ContactDetail({
             onClick={() => setTab(cle)}
             className={`-mb-px shrink-0 border-b-2 px-3 py-1.5 transition-colors duration-150 ${tab === cle ? 'border-brand-500 font-medium text-brand-700' : 'border-transparent text-ink-500 hover:text-ink-900'}`}
           >
-            {t(...libelle)}
+            {cle === 'shopify' && boutiqueWoo ? 'WooCommerce' : t(...libelle)}
           </button>
         ))}
       </div>

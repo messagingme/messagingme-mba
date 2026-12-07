@@ -1,6 +1,6 @@
 ---
 name: woocommerce
-description: Connects the user's WooCommerce store to Messaging Me so that customers receive a WhatsApp message when an order is paid and when it moves to Completed - the merchant approves the connection on their own WordPress screen, no plugin to install and no key to copy, then attests the consent of their customers and turns each message on. Use when the user wants to connect WooCommerce or a WordPress shop, send WooCommerce order confirmations or completed order messages on WhatsApp, or check or cut the WooCommerce connection.
+description: Connects the user's WooCommerce store to Messaging Me so that customers receive a WhatsApp message when an order is paid and when it moves to Completed - the merchant approves the connection on their own WordPress screen, no plugin to install and no key to copy, then attests the consent of their customers and turns each message on. Use when the user wants to connect WooCommerce or a WordPress shop, send WooCommerce order confirmations or completed order messages on WhatsApp, catch up past WooCommerce orders into their contacts, target customers by what they bought, know what WhatsApp brought in on their store, or check or cut the WooCommerce connection.
 allowed-tools: mcp__plugin_messagingme_messagingme__get_woocommerce_state, mcp__plugin_messagingme_messagingme__get_setup_state, mcp__plugin_messagingme_messagingme__list_templates, mcp__plugin_messagingme_messagingme__get_template_status
 ---
 
@@ -50,6 +50,20 @@ Before the first call, tell the user in a few short lines what is coming:
   `order_completed`) and `active` true. An order paid before the connection sends nothing, nor a payment or a completion
   more than 6 hours old (after an outage, for example).
 - The text of a message and what follows it are changed in the console: Scenario > Automation > WooCommerce.
+
+## Catch up past orders, target, measure
+
+- Past orders do not reach the contact records by themselves. Offer the catch-up: `preview_woocommerce_order_history`
+  counts, writing nothing, the paid orders of the last 60 days (24 months on Pro and above), the records it would join and
+  the buyer records it would create within the places of the plan. Say the counts, and say it plainly when
+  `fills_free_places` is true. On the user's yes, `import_woocommerce_order_history` starts it in the background (with
+  `customers_consent_attested` true only if the merchant has just confirmed the consent themself); it sends no message.
+  `get_woocommerce_order_history` follows it.
+- Then `find_contacts` targets by orders, amount spent, last order and products bought, for a campaign
+  (`prepare_campaign`).
+- `get_revenue_stats` says what the WhatsApp sends brought in: an order paid within 5 days of a send goes to it, and an
+  order that came through the link of a template is proven. `get_shopify_purchases` reads the orders of one contact, for
+  a WooCommerce store too.
 
 ## Check or cut
 

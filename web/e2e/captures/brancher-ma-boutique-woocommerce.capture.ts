@@ -1,10 +1,11 @@
 import { test, expect } from '../aide/test';
-import { NAVIGATEUR, REGLAGES_DEMO, capturer, communs, langue, type Locale } from './donnees-demo';
+import { CONTACTS_DEMO, NAVIGATEUR, REGLAGES_DEMO, TAGS_DEMO, capturer, communs, langue, type Locale } from './donnees-demo';
 
 /**
  * « Brancher ma boutique WooCommerce » : l'adresse tapée dans le volet WooCommerce de Tools > Intégrations (étape 1), la
  * carte de la boutique branchée (étape 2), l'attestation à cocher dans Scénario > Automation > WooCommerce (étape 3), puis
- * les deux messages, l'un allumé avec sa bulle, l'autre prêt (étape 4). Les états sont ceux que rend la route
+ * les deux messages, l'un allumé avec sa bulle, l'autre prêt (étape 4), l'aperçu du rattrapage des commandes passées
+ * (étape 5) et le volet WooCommerce des filtres de Contacts (étape 6, lot 3). Les états sont ceux que rend la route
  * (`web/lib/api-woocommerce.ts`) ; rien n'est branché, rien n'est envoyé, la boutique est inventée. L'écran « Approuver »
  * de WordPress n'est pas capturé : il porte la marque de WooCommerce, qui ne paraît nulle part chez nous.
  */
@@ -49,6 +50,17 @@ const EN_SERVICE = (locale: Locale) => ({
   ],
 });
 
+/** L'aperçu du rattrapage (étape 5) : ce qu'il compte, sans rien écrire, sur 24 mois (offre Pro). */
+const APERCU_RATTRAPAGE = {
+  fenetreDebut: '2024-12-07T00:00:00.000Z', lues: 214, deja: 38, rattachables: 168, fichesACreer: 121, horsPlafond: 0, placesLibres: 4812,
+  remplitLesPlaces: false, sansFiche: 9, sansNumero: 31, ecartees: 6, complet: true, fenetre: { longue: true, limite: null },
+};
+/** Le suivi des commandes (étape 6) : la boutique WooCommerce, ses critères de commande, aucun critère propre à Shopify. */
+const SEGMENTS = {
+  boutique: { plateforme: 'woocommerce', devise: 'EUR', commandesDepuis: '2026-12-05T09:00:00.000Z', coupeeLe: null, rattrapeesDepuis: '2024-12-07T00:00:00.000Z' },
+  activiteCompleteDepuis: '2026-10-03', produits: true, collections: false, etiquettesShopify: false, segmentsShopify: false,
+};
+
 for (const locale of ['fr', 'en'] as Locale[]) {
   test.describe(locale, () => {
     test.use(NAVIGATEUR[locale]);
@@ -61,6 +73,17 @@ for (const locale of ['fr', 'en'] as Locale[]) {
         const chemin = new URL(req.url()).pathname;
         const json = (b: unknown) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(b) });
         if (chemin.endsWith('/integrations/woocommerce') && req.method() === 'GET') return json(etat);
+        if (chemin.endsWith('/integrations/woocommerce/commandes/apercu')) return json(APERCU_RATTRAPAGE);
+        if (chemin.endsWith('/integrations/woocommerce/commandes/rattrapage')) return json({ reprise: null });
+        if (chemin.endsWith('/contacts/segments/produits')) {
+          return json({ produits: [
+            { produitId: '41', sku: 'TS-BIO', titre: locale === 'fr' ? 'T-shirt coton bio' : 'Organic cotton T-shirt', varianteTitre: null, commandes: 57 },
+            { produitId: '42', sku: 'SW-01', titre: locale === 'fr' ? 'Sweat à capuche' : 'Hoodie', varianteTitre: null, commandes: 31 },
+          ] });
+        }
+        if (chemin.endsWith('/contacts/segments')) return json(SEGMENTS);
+        if (chemin.endsWith('/contacts') && req.method() === 'GET') return json({ contacts: CONTACTS_DEMO, total: 1284 });
+        if (chemin.endsWith('/tags')) return json({ tags: TAGS_DEMO });
         if (chemin.includes('/integrations/woocommerce')) return json({});
         if (chemin.endsWith('/automations')) return json({ automations: [] });
         if (chemin.endsWith('/workflows')) return json({ workflows: [] });
@@ -103,6 +126,21 @@ for (const locale of ['fr', 'en'] as Locale[]) {
       await section.getByTestId('automations-woocommerce-ligne-commande_payee').hover();
       await expect(section.getByTestId('automations-woocommerce-apercu-commande_payee')).toBeVisible();
       await capturer(page, CLE, 4, locale, section, 'haut', section.getByTestId('automations-woocommerce-ligne-commande_payee'));
+
+      // 5. Le rattrapage des commandes passées : l'aperçu compte, puis « Lancer le rattrapage ». Rien ne part.
+      await page.goto('/integrations#integration-woocommerce');
+      await page.getByTestId('integration-woocommerce-rattraper').click();
+      await expect(page.getByTestId('woocommerce-rattrapage-apercu')).toBeVisible();
+      await capturer(page, CLE, 5, locale, page.getByTestId('woocommerce-rattrapage'), 'haut', page.getByTestId('woocommerce-rattrapage-lancer'));
+
+      // 6. Contacts, le volet « WooCommerce » des filtres, déplié : au moins 2 commandes en 90 jours.
+      await page.goto('/contacts');
+      await page.getByTestId('contacts-toggle-filters').click();
+      await page.getByTestId('filtres-shopify-titre').click();
+      await page.getByTestId('filtre-commandes-min').fill('2');
+      await page.getByTestId('filtre-commandes-jours').fill('90');
+      await expect(page.getByTestId('filtres-shopify-titre')).toContainText('WooCommerce');
+      await capturer(page, CLE, 6, locale, page.getByTestId('filtres-shopify'), 'haut', page.getByTestId('filtre-commandes-min'));
     });
   });
 }

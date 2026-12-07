@@ -20,7 +20,7 @@ import { Icone } from './Icone';
 import { UtiliserAvecIA } from './UtiliserAvecIA';
 import { useT } from '@/lib/i18n';
 import { repeterAvecGigue } from '@/lib/poll';
-import { arbresNav, groupesAOuvrir, ongletDeLaPage, accesAutorise, navPourRole, navPourOffre, navSansHubspot, navSansKlaviyo, navSansShopify, navSansWoocommerce, fonctionDeLaPage, premiereDestination, type NavEntree, type Onglet } from '@/lib/nav';
+import { arbresNav, groupesAOuvrir, ongletDeLaPage, accesAutorise, navPourRole, navPourOffre, navQuantiBoutique, navSansHubspot, navSansKlaviyo, navSansShopify, navSansWoocommerce, fonctionDeLaPage, premiereDestination, type NavEntree, type Onglet } from '@/lib/nav';
 import { lireShopify } from '@/lib/api-shopify';
 import { KLAVIYO_BRANCHEMENT_EVENT, lireKlaviyo, type BranchementKlaviyo } from '@/lib/api-klaviyo';
 import { lireWoo } from '@/lib/api-woocommerce';
@@ -54,6 +54,8 @@ export const UNREAD_CHANGED_EVENT = 'mba:unread-changed';
  * Scénario > Automation > Shopify).
  */
 const BOUTIQUE_PAR_ESPACE = new Map<string, boolean>();
+/** Une boutique WooCommerce dans l'espace (branchée ou coupée, ses commandes restent) : Quantitatif la sert (lot 3). */
+const BOUTIQUE_WOO_PAR_ESPACE = new Map<string, boolean>();
 /** Un portail HubSpot relié par espace, lu une fois par chargement de la console (l'entrée Scénario > Automation > HubSpot). */
 const PORTAIL_PAR_ESPACE = new Map<string, boolean>();
 /**
@@ -92,6 +94,7 @@ export function AppShell({ active, fullBleed = false, pleineLargeur = false, fon
   const [unread, setUnread] = useState(0);
   /** L'espace a-t-il une boutique Shopify (connectée ou coupée) ? `null` tant que ce n'est pas lu : l'entrée reste cachée. */
   const [boutique, setBoutique] = useState<boolean | null>(null);
+  const [boutiqueWoo, setBoutiqueWoo] = useState<boolean | null>(null);
   /** Un portail HubSpot est-il relié à l'espace ? `null` tant que ce n'est pas lu : l'entrée reste cachée. */
   const [portail, setPortail] = useState<boolean | null>(null);
   /** Klaviyo est-il branché dans Tools > Intégrations ? `null` tant que ce n'est pas lu : l'entrée reste cachée. */
@@ -239,6 +242,19 @@ export function AppShell({ active, fullBleed = false, pleineLargeur = false, fon
       .catch(() => { if (alive) setBoutique(false); });
     return () => { alive = false; };
   }, [session, lireLaBoutique]);
+
+  // Sans boutique Shopify, une boutique WooCommerce (lot 3) : Quantitatif la sert sous son nom. Lue sur l'onglet Performance
+  // seulement, par la même porte ; une panne cache l'entrée.
+  useEffect(() => {
+    if (!session || !lireLaBoutique || onglet !== 'perf' || boutique !== false) return;
+    const connue = BOUTIQUE_WOO_PAR_ESPACE.get(session.tenantId);
+    if (connue !== undefined) { setBoutiqueWoo(connue); return; }
+    let alive = true;
+    lireWoo(session.tenantId)
+      .then((v) => { const b = v.boutique !== null; BOUTIQUE_WOO_PAR_ESPACE.set(session.tenantId, b); if (alive) setBoutiqueWoo(b); })
+      .catch(() => { if (alive) setBoutiqueWoo(false); });
+    return () => { alive = false; };
+  }, [session, lireLaBoutique, onglet, boutique]);
 
   // Scénario > Automation > HubSpot n'existe qu'avec un portail relié (menu « Scénario », lot 7). Lu sur la Console, par un
   // admin dont l'offre l'ouvre, dans les réglages de l'espace (`hubspotPortalConnecte`, comme l'écran Automation) : la
@@ -406,7 +422,7 @@ export function AppShell({ active, fullBleed = false, pleineLargeur = false, fon
     ),
     woo === true || active === 'automations-woocommerce',
   );
-  const NAV_DU_CORPS: Record<Onglet, NavEntree[]> = { console: consoleDuCorps, inbox: NAV_INBOX, perf: navSansShopify(NAV_PERF, boutique === true) };
+  const NAV_DU_CORPS: Record<Onglet, NavEntree[]> = { console: consoleDuCorps, inbox: NAV_INBOX, perf: navQuantiBoutique(NAV_PERF, boutique === true ? 'shopify' : boutiqueWoo === true ? 'woocommerce' : null) };
   // 🔴 FILTRÉ PAR RÔLE, PAR LA MÊME FONCTION QUE LA GARDE. Un manager ne doit pas voir une liste de dossiers
   // qui le renverraient tous à l'inbox : une porte annoncée et fermée est pire qu'une porte absente.
   // Puis MARQUÉ PAR L'OFFRE (lot 6) : un écran que l'offre n'ouvre pas reste dans la barre, grisé, et mène à `/offre`.

@@ -2,6 +2,7 @@
 
 import { request } from './http';
 import { lireApercu, type ApercuLigneShopify } from './api-shopify';
+import type { ApercuRepriseVue, RepriseShopifyVue } from './partage/reprise-shopify';
 import { estAutomationWoo, type AutomationWoo } from './partage/woocommerce-messages';
 
 /**
@@ -109,6 +110,23 @@ export async function demanderBranchementWoo(tenantId: string, adresse: string):
 export async function debrancherWoo(tenantId: string): Promise<{ cleARevoquer: string | null }> {
   const r = objet(await request<unknown>(base(tenantId), { method: 'DELETE' }));
   return { cleARevoquer: texte(r.cleARevoquer) };
+}
+
+/**
+ * LE RATTRAPAGE DES COMMANDES PASSÉES (lot 3) : l'aperçu lit la boutique sans rien écrire, le lancement inscrit le
+ * rattrapage (le worker le fait), l'état se relit. Les mêmes vues que Shopify (le moteur commun) ; une API plus ancienne
+ * rend 404, et l'écran n'en montre alors rien (`routeInconnue`).
+ */
+export function apercuRattrapageWoo(tenantId: string): Promise<ApercuRepriseVue> {
+  return request(`${base(tenantId)}/commandes/apercu`);
+}
+
+export async function lancerRattrapageWoo(tenantId: string): Promise<RepriseShopifyVue> {
+  return (await request<{ reprise: RepriseShopifyVue }>(`${base(tenantId)}/commandes/rattrapage`, { method: 'POST', body: '{}' })).reprise;
+}
+
+export async function lireRattrapageWoo(tenantId: string): Promise<RepriseShopifyVue | null> {
+  return (await request<{ reprise: RepriseShopifyVue | null }>(`${base(tenantId)}/commandes/rattrapage`)).reprise ?? null;
 }
 
 export async function attesterWoo(tenantId: string, coche: boolean, langue: 'fr' | 'en'): Promise<void> {

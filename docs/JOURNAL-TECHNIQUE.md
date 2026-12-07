@@ -5,6 +5,29 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-07 : WooCommerce, lot 3 : le rattrapage des commandes passées, la preuve par UTM, les critères et les achats
+
+Plan `docs/superpowers/plans/2026-12-07-woocommerce-lot-3-rattrapage-segments-ventes.md` (et ses écarts). Écrit dans la
+copie à part, sur `origin/main`.
+
+- **Le rattrapage** : le moteur du rattrapage Shopify (`src/shopify/reprise.ts`) devient commun par un adaptateur de
+  plateforme, sans changer le comportement de Shopify (ses 97 tests passent sans retouche) ; WooCommerce y branche le sien
+  (`src/woocommerce/reprise.ts`), sa file `woocommerce-reprise`, ses routes et trois outils de Claude. Les commandes se
+  lisent par `status=processing,completed,refunded` et `after`, mesurés sur la boutique d'essai.
+- **La preuve par UTM** : mesuré le jour même sur WooCommerce 11.3.1, l'API REST rend la source de la commande dans
+  `meta_data` (`_wc_order_attribution_utm_*`). La vente se prouve donc à la réception, sans relecture différée ; nos liens
+  tracés posent leurs UTM pour une boutique WooCommerce. `CAMPAGNE_DU_MODELE` écarte désormais les lignes
+  « WooCommerce · » (le jaune du lot 2, devenu atteignable).
+- **Les critères, le chiffre, les achats** : `suiviSegments`, la devise de la dépense et `achatsDuContact` lisent Shopify,
+  sinon WooCommerce ; la console nomme la plateforme (filtres, audience, onglet de la fiche, Quantitatif) ; une commande
+  « Terminée » note son expédition, que l'agent lit.
+- **Vérifié** : douze mutations vues rouges (et une de plus pour le correctif de la purge), fichiers restaurés à
+  l'empreinte ; le banc PGlite pour les intégrations (le lot, et celles de Shopify qu'il touche). **Relecture
+  indépendante** : un rouge, corrigé (la purge de 60 jours de `shopify_joignabilite` effaçait l'expédition des commandes
+  WooCommerce, faute de classement : l'agent aurait dit une commande non partie) ; puis un regard ciblé sur les trois
+  outils ajoutés après elle, et la console relue à part : aucun rouge, les jaunes au backlog.
+- **En production** : le serveur (`8a04109f3`) par le run 47814806082 (`migration=aucune`).
+
 ## 2026-12-07 : pilote Calendly du CSM, lot D : un rappel par date ET par réglage, et la reprise après une coupure
 
 - Les deux décisions de Julien du 2026-12-07 sur le lot B (plan `docs/superpowers/plans/2026-12-07-pilote-calendly-rappel-par-reglage.md`).

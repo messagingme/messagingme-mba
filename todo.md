@@ -169,6 +169,11 @@ effaçait l'expédition des commandes WooCommerce, que l'agent IA lit) est corri
   25 s de l'aperçu, qui se dit alors partiel au tour suivant ;
 - l'agent IA reçoit `#<id>` comme numéro d'une commande WooCommerce : faux avec une extension de numérotation (le numéro
   affiché n'est pas gardé en base).
+- (3b) la console lit la boutique WooCommerce pour Quantitatif après une lecture Shopify en ÉCHEC comme après une
+  lecture qui n'en trouve pas : une panne passagère de Shopify pourrait nommer « WooCommerce » un espace Shopify (la
+  lecture Woo devrait alors répondre avec une boutique, une plateforme par espace l'empêche) ;
+- (3b) le libellé « étiquetée « WooCommerce » » de l'aperçu du rattrapage n'est relié à `ETIQUETTE_WOO` par aucun test ;
+- (3b) les composants communs portent encore le nom de Shopify (`ShopifyRattrapage`, `LigneShopify`, `FiltresShopify`).
 
 ## 🟡 WooCommerce, lot 2 (temps 2a, le serveur) : ce qui reste de la relecture (2026-12-06)
 

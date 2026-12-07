@@ -4581,7 +4581,13 @@ de Claude arrivent avec l'annonce (2b), parce qu'un outil ajouté entre dans les
   `envoyerPremierBloc`), fiche née `woocommerce`, consentante sur la foi de l'attestation (source `woocommerce:<adresse>`),
   ligne de Campagnes « WooCommerce · commande payée · #57 », pont du parcours quand le bloc a une suite. La commande
   rejoint la fiche dans les tables communes (`shopify_commandes`, identifiant `wc:<id>`), et la vente s'attribue par
-  `choisirSource` (sans panier ni UTM). Le préfixe `WooCommerce · ` est une ligne technique pour le ROI
+  `choisirSource` (sans panier). La preuve par UTM se lit SUR LA COMMANDE, à la réception (`utmDeCommandeWoo` : les
+  métadonnées `_wc_order_attribution_utm_*` que l'API REST rend, mesuré sur WooCommerce 11.3.1) : nos UTM nomment un
+  modèle, la vente revient à sa dernière touche sur la fiche ou, sans fiche, à la dernière campagne de l'espace qui l'a
+  envoyé (`CAMPAGNE_DU_MODELE`, qui écarte les lignes `WooCommerce · `). Nos liens tracés posent leurs UTM pour une
+  boutique WooCommerce branchée comme pour Shopify (`getByCode`). Une commande « Terminée » note son expédition à sa date
+  de fin (`noterExpedition`) dans `shopify_joignabilite`, sans classement : hors de la carte de joignabilité Shopify, lue
+  par la fiche et l'agent IA, gardée 400 jours après l'expédition par `purger()`. Le préfixe `WooCommerce · ` est une ligne technique pour le ROI
   (`campagneLevier`), et `ligneDuMessage` lit aussi `woocommerce_lignes`. Une adresse très longue donne une clé d'envoi
   hachée (255 caractères au plus). Le premier 131026 ne supprime pas une fiche née de WooCommerce (le ménage ne vise que
   `shopify`).
@@ -4593,6 +4599,22 @@ de Claude arrivent avec l'annonce (2b), parce qu'un outil ajouté entre dans les
   `relecture`, la marque avancée jusqu'à la dernière commande servie, jamais au-delà d'une commande à reprendre. Un 401
   coupe la boutique une fois et prévient les admins (`woocommerce_cles_refusees`) ; un 403 (un pare-feu en rend de
   passagers) et toute panne laissent la marque, sans couper. Une liste de webhooks illisible ne fait rien recréer.
+- 🔴 **le rattrapage des commandes passées** (lot 3, `src/woocommerce/reprise.ts`) : l'adaptateur WooCommerce du MOTEUR
+  COMMUN de `src/shopify/reprise.ts` (`PlateformeReprise`, `LecteurCommande`, `rattacherAvec`, `apercuAvec`,
+  `lancerAvec`, `traiterAvec`, `cablerMoteurReprise`), qui porte seul les règles : un contact supprimé jamais recréé, la
+  limite de l'offre jamais dépassée, l'attestation et la boutique relues avant chaque écriture, le bail du job. L'adaptateur
+  ouvre la boutique (attestation en vigueur pour son adresse, clés lisibles, adresse de 255 caractères au plus, la borne
+  de `shopify_reprises.domaine`), lit les commandes payées (`commandesPayeesDepuis` : `status` processing, completed et
+  refunded, `after` en GMT, 50 par page, le curseur est le numéro de page) et lit une commande (`wc:<id>`, numéro du
+  message facturation puis livraison, la seule facturation fonde une fiche, aucun client de plateforme). La fenêtre est
+  celle de l'offre (60 jours en Free, 24 mois au-delà) : rien n'y est à demander. File `woocommerce-reprise` (worker),
+  même table `shopify_reprises` que Shopify (une plateforme par espace) ; fiches étiquetées `WooCommerce`, nées
+  `woocommerce`. `etatRepriseWoo` ne rend que le rattrapage de l'adresse branchée.
+- **la boutique de l'espace, pour les lectures des commandes** : `suiviSegments` (critères de commande, `plateforme`),
+  la devise de la dépense (`clausePlageCommandes`), `achatsDuContact` (fiche, Inbox, Claude, agent IA) lisent Shopify,
+  sinon WooCommerce. La route des segments cache pour WooCommerce les critères propres à Shopify (`collections`,
+  `etiquettesShopify`, `segmentsShopify` à faux) ; l'agent IA reçoit ses commandes sous la clé `woocommerce`, avec le
+  numéro `#<id>`.
 
 ## 6. Asynchrone, concurrence, idempotence
 
