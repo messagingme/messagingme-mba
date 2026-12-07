@@ -13,7 +13,7 @@ import type { GoogleIdentity } from './google';
 import { DuplicateEmailError } from '../user/store.pg';
 import { nomEspace, MESSAGE_NOM_ESPACE_INVALIDE } from '../user/nom-espace';
 import { journaliser } from '../lib/journal';
-import { marquerConnexion, type ComptesAuthDep } from './comptes';
+import { journaliserMotDePasse, marquerConnexion, type ComptesAuthDep, type JournalCompte } from './comptes';
 import { entrerParGoogle } from './entree-google';
 import { compterEssai, empreinteTentative, FILET_PAR_ADRESSE, verifierTentative, type ReglageEssais } from './tentatives';
 import { MIN_MOT_DE_PASSE } from '../../web/lib/partage/mot-de-passe';
@@ -30,10 +30,15 @@ export interface AuthRouteDeps extends MfaDeps {
    * `audit_log.tenant_id` est NOT NULL, une tentative sur une adresse inconnue n'a nulle part où s'écrire, et
    * l'écran doit le dire. Sûr sur ce chemin non authentifié grâce au frein placé avant (`compterEssai` : dix essais
    * par minute pour un réseau et une adresse, puis le défi au-delà du filet de l'adresse, refus avant la vérification
-   * du mot de passe). L'acteur est le compte visé ; le `detail`
-   * ne porte ni l'adresse ni l'IP (table jamais purgée, l'IP est une donnée personnelle), seulement la cause.
+   * du mot de passe). L'acteur est le compte visé ; le `detail` ne porte que la cause. L'IP et le navigateur de qui
+   * essaie sont posés par le store depuis le contexte de la requête (migration 0351) et vidés au bout de 12 mois.
    */
   auditConnexion?: (tenantId: string, userId: string, cause: 'mot_de_passe' | 'compte_desactive') => Promise<void>;
+  /**
+   * Le journal des connexions réussies et des gestes sur le mot de passe (lot J1 du plan 2026-12-07) ; absent : aucune
+   * trace. Câblé sur `PgAuditStore.recordPourCompte`, qui lit l'IP et le navigateur dans le contexte de la requête.
+   */
+  journalCompte?: JournalCompte;
   users: UserAuthStore;
   secret: string;
   /**
@@ -109,7 +114,7 @@ async function suiteDeConnexion(deps: AuthRouteDeps, etape: EtapeConnexion, opti
   // Un seul espace : on y va, sans écran de plus.
   if (autres.length === 0) {
     const token = await signSession({ userId: premier.userId, tenantId: premier.tenantId, role: premier.role }, deps.secret);
-    marquerConnexion(deps.comptes, premier.userId);
+    marquerConnexion(deps, premier.userId, 'mot_de_passe', options.facteur !== undefined);
     return { token, user: { email: etape.email, role: premier.role, tenantId: premier.tenantId } };
   }
   // Plusieurs espaces : on demande, choisir au hasard ferait entrer chez le mauvais client. 🔴 Aucun jeton de
@@ -312,7 +317,7 @@ export function registerAuth(app: FastifyInstance, deps: AuthRouteDeps, garde: G
     if (!compte) return reply.code(403).send({ error: 'espace non autorisé pour cette adresse' });
 
     const token = await signSession({ userId: compte.userId, tenantId: compte.tenantId, role: compte.role }, deps.secret);
-    marquerConnexion(deps.comptes, compte.userId);
+    marquerConnexion(deps, compte.userId, 'choix_espace');
     return reply.code(200).send({ token, user: { email: choix.email, role: compte.role, tenantId: compte.tenantId } });
   });
 
@@ -338,6 +343,7 @@ export function registerAuth(app: FastifyInstance, deps: AuthRouteDeps, garde: G
           createTenantWithAdmin: deps.comptes.createTenantWithAdmin.bind(deps.comptes),
           touchLastLogin: deps.comptes.touchLastLogin?.bind(deps.comptes),
         },
+        journalCompte: deps.journalCompte,
       },
       idToken,
       corps.ops === true ? undefined : 'console',
@@ -388,7 +394,7 @@ export function registerAuth(app: FastifyInstance, deps: AuthRouteDeps, garde: G
       const jwt = await signSession({ userId: existing.id, tenantId: existing.tenantId, role: existing.role }, deps.secret);
       // Après le contrôle `disabled` : un compte révoqué ne doit pas être crédité d'une connexion qui n'a pas eu
       // lieu.
-      marquerConnexion(deps.comptes, existing.id);
+      marquerConnexion(deps, existing.id, 'google');
       return reply.code(200).send({ token: jwt, user: { email: entree.identite.email, role: existing.role, tenantId: existing.tenantId }, isNew: false });
     }
     const cree = entree.comptes[0];
@@ -550,6 +556,7 @@ export function registerAuth(app: FastifyInstance, deps: AuthRouteDeps, garde: G
         const userId = await deps.comptes.compteAReinitialiser(email); // null si inconnue, sans mdp ou tout révoqué
         if (userId) {
           const raw = await deps.tokens.create('reset', userId, deps.resetTtlMs ?? 60 * 60 * 1000);
+          journaliserMotDePasse(deps, userId, 'mot_de_passe.lien_demande');
           // Envoi en fire-and-forget : la réponse ne dépend pas de la latence de Resend, qui trahirait une adresse
           // connue.
           void deps.sendEmail({
@@ -578,6 +585,7 @@ export function registerAuth(app: FastifyInstance, deps: AuthRouteDeps, garde: G
     const userId = await deps.tokens.consume('reset', token);
     if (!userId) return reply.code(400).send({ error: 'lien invalide ou expiré' });
     await deps.comptes.setPassword(userId, await hashPassword(password));
+    journaliserMotDePasse(deps, userId, 'mot_de_passe.reinitialise');
     return reply.code(200).send({ ok: true });
   });
 
@@ -682,7 +690,7 @@ export function registerAuth(app: FastifyInstance, deps: AuthRouteDeps, garde: G
     if (r.statut !== 'acceptee') return reply.code(400).send(INVITATION_INVALIDE);
     if (deps.pub) await apresEntree(deps.pub, { adresse: su.email, corps: req.body, nouvelle: false, prouvee: true, requete: req });
     const jwt = await signSession({ userId: r.userId, tenantId: su.tenantId, role: su.role }, deps.secret);
-    marquerConnexion(deps.comptes, r.userId);
+    marquerConnexion(deps, r.userId, 'invitation');
     return reply.code(200).send({ token: jwt, user: { email: su.email, role: su.role, tenantId: su.tenantId }, isNew: false });
   });
 
@@ -700,6 +708,7 @@ export function registerAuth(app: FastifyInstance, deps: AuthRouteDeps, garde: G
     const ok = await verifyPassword(current, hash ?? DUMMY_HASH);
     if (!hash || !ok) return reply.code(401).send({ error: 'mot de passe actuel incorrect' });
     await deps.comptes.setPassword(userId, await hashPassword(next));
+    journaliserMotDePasse(deps, userId, 'mot_de_passe.change');
     // L'écriture a posé l'époque des sessions : toutes celles de l'identité tombent, celle-ci comprise. Une session neuve,
     // signée APRÈS, garde connecté qui vient de changer son mot de passe ; la console la range (`web/app/compte`).
     const token = await signSession({ userId: auth.userId, tenantId: auth.tenantId, role: auth.role }, deps.secret);

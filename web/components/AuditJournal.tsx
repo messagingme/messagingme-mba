@@ -46,6 +46,11 @@ export function AuditJournal({ tenantId }: { tenantId: string }) {
   const cherche = filtre.q !== '' || filtre.acteur !== '' || filtre.telephone !== '';
 
   const libelleAction = (action: string): string => (ACTIONS_JOURNAL[action] ? t(...ACTIONS_JOURNAL[action]!) : action);
+  const CANAUX: Record<string, [string, string]> = {
+    console: ['Console', 'Console'], api: ['API', 'API'], mcp: ['Claude', 'Claude'], ops: ['Équipe Messaging Me', 'Messaging Me team'],
+    systeme: ['Système', 'System'],
+  };
+  const libelleCanal = (canal: string): string => (CANAUX[canal] ? t(...CANAUX[canal]!) : canal);
 
   useEffect(() => {
     let alive = true;
@@ -69,9 +74,10 @@ export function AuditJournal({ tenantId }: { tenantId: string }) {
       const entetes = [
         t('Date (ISO)', 'Date (ISO)'), t('Action', 'Action'), t('Auteur', 'Author'),
         t('Type de cible', 'Target type'), t('Cible', 'Target'), t('Détail', 'Detail'),
+        t('Canal', 'Channel'), t('Adresse IP', 'IP address'), t('Navigateur', 'Browser'),
       ];
       const lignes = lignesJournalCsv(toutes, {
-        action: libelleAction, oui: t('oui', 'yes'), non: t('non', 'no'), systeme: t('Système', 'System'),
+        action: libelleAction, oui: t('oui', 'yes'), non: t('non', 'no'), systeme: t('Système', 'System'), canal: libelleCanal,
       });
       downloadCsv(t('journal-des-actions.csv', 'action-log.csv'), toCsv(entetes, lignes));
     } catch (err) {
@@ -172,6 +178,12 @@ export function AuditJournal({ tenantId }: { tenantId: string }) {
               {/* Acteur absent = le système (webhook, balayage), pas un humain : le dire plutôt que laisser un blanc. */}
               <span className="text-ink-900">{e.actorEmail ?? t('Système', 'System')}</span>
               <span className="font-mono text-xs text-ink-500">{e.targetId}</span>
+              {/* D'où et par où (migration 0351) : rien sur les lignes d'avant, ni après 12 mois pour l'IP. */}
+              {(e.canal || e.ip) && (
+                <span className="text-xs text-ink-500" title={e.agentUtilisateur ?? undefined}>
+                  {[e.canal ? libelleCanal(e.canal) : null, e.ip].filter(Boolean).join(' · ')}
+                </span>
+              )}
               {Object.keys(e.detail).length > 0 && (
                 <span className="text-xs text-ink-500">{resumeDetail(e.detail, t('oui', 'yes'), t('non', 'no'))}</span>
               )}

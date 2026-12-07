@@ -104,7 +104,7 @@ const JOIGNABILITE_VIDE: JoignabiliteShopify = {
   expediees: 0, messagesLivres: 0, livrees: 0, supprimees: 0, sansNumero: 0, invalides: 0, enAttente: 0, pasLivrable: 0, testExpediees: 0,
 };
 const ENTREES: AuditEntry[] = [
-  { id: 'a1', at: '2026-10-01T10:00:00.000Z', actorEmail: 'admin@exemple.fr', action: 'contact.purged', targetKind: 'contact', targetId: C1, detail: { lot: 1 } },
+  { id: 'a1', at: '2026-10-01T10:00:00.000Z', actorEmail: 'admin@exemple.fr', action: 'contact.purged', targetKind: 'contact', targetId: C1, detail: { lot: 1 }, ip: '203.0.113.7', agentUtilisateur: 'Mozilla/5.0', canal: 'console' },
 ];
 
 type Appel = { quoi: string; tenant: string; range?: DateRange; plus?: unknown };
@@ -439,7 +439,10 @@ describe('get_team_performance, get_roi_stats et get_reachability_stats', () => 
 describe('get_audit_log : le journal d’audit de l’espace', () => {
   it('🔴 la lecture de l’écran, appelée sur le dépôt lui-même : 50 entrées par défaut, et les filtres nettoyés', async () => {
     const { deps, appels } = monter();
-    expect(await appeler(deps, 'get_audit_log')).toEqual({ entries: ENTREES });
+    // L'origine (IP, navigateur, canal) reste à la console : l'outil ne la rend pas tant que sa description ne le dit pas.
+    expect(await appeler(deps, 'get_audit_log')).toEqual({
+      entries: ENTREES.map(({ ip: _ip, agentUtilisateur: _agent, canal: _canal, ...e }) => e),
+    });
     await appeler(deps, 'get_audit_log', { limit: 500, target_id: ` ${C1} `, q: '   ', actor: 'admin', telephone: '+33611' });
     await appeler(deps, 'get_audit_log', { limit: 0 });
     expect(appels.map((a) => [a.tenant, a.plus])).toEqual([

@@ -22,6 +22,8 @@ export interface LibellesJournal {
   non: string;
   /** Acteur absent = le système (webhook, balayage), pas un humain. */
   systeme: string;
+  /** Le libellé d'un canal (`console`, `api`, `mcp`, `ops`, `systeme`), celui de l'écran. */
+  canal: (canal: string) => string;
 }
 
 /**
@@ -39,5 +41,8 @@ export function lignesJournalCsv(entries: readonly AuditEntry[], l: LibellesJour
     e.targetKind,
     e.targetId,
     resumeDetail(e.detail, l.oui, l.non),
+    e.canal ? l.canal(e.canal) : '',
+    e.ip ?? '',
+    e.agentUtilisateur ?? '',
   ]);
 }

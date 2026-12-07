@@ -1,5 +1,5 @@
 import type { GoogleIdentity } from './google';
-import { marquerConnexion, type CompteParAdresse, type ComptesAuthDep } from './comptes';
+import { marquerConnexion, type CompteParAdresse, type ComptesAuthDep, type JournalCompte } from './comptes';
 import { nomEspace } from '../user/nom-espace';
 import type { OrigineEspace } from '../user/store.pg';
 
@@ -8,6 +8,8 @@ type ComptesGoogle = Required<Pick<ComptesAuthDep, 'getByEmail'>> & Pick<Comptes
 export interface EntreeGoogleDeps {
   verifyGoogle(idToken: string): Promise<GoogleIdentity | null>;
   comptes: ComptesGoogle;
+  /** La ligne `connexion.reussie` d'un espace créé par Google ; absent (le consentement OAuth) : l'heure seule. */
+  journalCompte?: JournalCompte;
 }
 
 export type ResultatEntreeGoogle =
@@ -58,7 +60,7 @@ export async function entrerParGoogle(
     { email: identite.email, name: identite.name, passwordHash: null, langue },
     origine,
   );
-  marquerConnexion(deps.comptes, userId);
+  marquerConnexion(deps, userId, 'google');
   return {
     statut: 'ouverte',
     identite,

@@ -34,6 +34,10 @@ describe('câblage des purges de rétention', () => {
     expect(worker).toMatch(/purgerJusquAEpuisement\(\s*\(\) => inboxStore\.purgeConversationsOlderThan\(config\.CONVERSATION_RETENTION_DAYS\),\s*\{ taille: PURGE_CONVERSATIONS_PAR_LOT, budgetMs: BUDGET_PURGE_CONVERSATIONS_MS \},?\s*\)/);
   });
 
+  it('🔴 il vide l’IP et le navigateur du journal d’audit à leur échéance (12 mois, un engagement RGPD)', () => {
+    expect(worker).toMatch(/auditStore\.effacerOrigine\(\s*config\.AUDIT_ORIGINE_RETENTION_DAYS\s*\)/);
+  });
+
   it('et il purge toujours les payloads dormants des webhooks entrants (l’autre rétention)', () => {
     expect(worker).toMatch(/purgeStalePayloads\(\s*config\.WEBHOOK_PAYLOAD_RETENTION_DAYS\s*\)/);
   });

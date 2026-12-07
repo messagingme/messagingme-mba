@@ -1,5 +1,6 @@
 import type { Pool } from 'pg';
 import type { AuditAction } from '../../web/lib/partage/actions-journal';
+import { contexteRequete, type Canal } from '../lib/contexte-requete';
 
 export type { AuditAction } from '../../web/lib/partage/actions-journal';
 
@@ -7,8 +8,10 @@ export type { AuditAction } from '../../web/lib/partage/actions-journal';
  * Journal d'audit des actions sensibles.
  *
  * 🔴 En ajout seul : ce store n'expose ni update ni delete. Un journal modifiable ne prouve rien.
- * 🔴 Aucune donnée personnelle n'y entre : l'identifiant interne du contact, jamais son numéro ni son nom. Écrire le
- * numéro au moment d'une purge réinscrirait la personne dans une table faite pour ne jamais être modifiée.
+ * 🔴 Aucune donnée d'un CONTACT n'y entre : son identifiant interne, jamais son numéro ni son nom. Écrire le numéro au
+ * moment d'une purge réinscrirait la personne dans une table faite pour ne jamais être modifiée. Celles de l'UTILISATEUR
+ * qui agit, si : son adresse, et depuis la migration 0351 l'IP et le navigateur de sa requête, vidés au bout de
+ * `AUDIT_ORIGINE_RETENTION_DAYS` (`effacerOrigine`).
  */
 
 export interface AuditEntry {
@@ -20,6 +23,11 @@ export interface AuditEntry {
   targetKind: string;
   targetId: string;
   detail: Record<string, unknown>;
+  /** L'adresse du client ; vidée au bout de `AUDIT_ORIGINE_RETENTION_DAYS`, absente des lignes d'avant la migration 0351. */
+  ip: string | null;
+  agentUtilisateur: string | null;
+  /** Par où le geste est passé ; absent des lignes d'avant la migration 0351. */
+  canal: Canal | null;
 }
 
 /** Qui agit. `null` = le système (balayage, worker, webhook), pas un humain. */
@@ -81,10 +89,44 @@ export class PgAuditStore {
       // eslint-disable-next-line no-console
       console.error(`audit ${action} : champ(s) NON journalisé(s) car identifiant(s) : ${propre.refuses.join(', ')}`);
     }
+    // L'origine (IP, navigateur, canal) vient du contexte de la requête en cours, pas de l'appelant : aucun d'eux n'a à
+    // la transporter, et aucun ne peut l'oublier (`src/lib/contexte-requete.ts`).
+    const origine = contexteRequete();
     await this.pool.query(
-      `insert into audit_log (tenant_id, actor_user_id, actor_email, action, target_kind, target_id, detail)
-       values ($1, $2, $3, $4, $5, $6, $7)`,
-      [tenantId, actor.userId, actor.email, action, target.kind, target.id, JSON.stringify(propre.detail)],
+      `insert into audit_log (tenant_id, actor_user_id, actor_email, action, target_kind, target_id, detail,
+                              ip, agent_utilisateur, canal)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+      [tenantId, actor.userId, actor.email, action, target.kind, target.id, JSON.stringify(propre.detail),
+        origine.ip, origine.agentUtilisateur, origine.canal],
+    );
+  }
+
+  /**
+   * Une ligne au nom d'un COMPTE, l'adresse lue en base au moment de l'écriture : la connexion réussie s'écrit dans
+   * l'espace du compte (`portee: 'compte'`) ; un geste sur le mot de passe, qui vaut pour toute l'identité, dans chacun
+   * de ses espaces (`portee: 'identite'`), sans les invitations en attente. Une seule requête : rien ne peut s'intercaler
+   * entre la lecture des comptes et l'écriture.
+   */
+  async recordPourCompte(
+    userId: string,
+    action: AuditAction,
+    detail: Record<string, unknown>,
+    portee: 'compte' | 'identite',
+  ): Promise<void> {
+    const propre = detailSansDonneesPersonnelles(detail);
+    const origine = contexteRequete();
+    const comptes = portee === 'compte'
+      ? `select u.id, u.tenant_id, u.email from users u where u.id = $1`
+      : `select o.id, o.tenant_id, o.email from users u
+           join users o on o.identity_id = u.identity_id and not o.invitation_en_attente and o.disabled_at is null
+          where u.id = $1 and u.identity_id is not null
+         union
+         select u.id, u.tenant_id, u.email from users u where u.id = $1 and u.identity_id is null`;
+    await this.pool.query(
+      `insert into audit_log (tenant_id, actor_user_id, actor_email, action, target_kind, target_id, detail,
+                              ip, agent_utilisateur, canal)
+       select c.tenant_id, c.id, c.email, $2, 'user', c.id::text, $3, $4, $5, $6 from (${comptes}) c`,
+      [userId, action, JSON.stringify(propre.detail), origine.ip, origine.agentUtilisateur, origine.canal],
     );
   }
 
@@ -122,7 +164,7 @@ export class PgAuditStore {
     }
     params.push(limit);
     const res = await this.pool.query<Ligne>(
-      `select id, at, actor_email, action, target_kind, target_id, detail
+      `select id, at, actor_email, action, target_kind, target_id, detail, host(ip) as ip, agent_utilisateur, canal
          from audit_log where ${where.join(' and ')} order by at desc limit $${params.length}`,
       params,
     );
@@ -134,12 +176,33 @@ export class PgAuditStore {
       targetKind: r.target_kind,
       targetId: r.target_id,
       detail: r.detail ?? {},
+      ip: r.ip,
+      agentUtilisateur: r.agent_utilisateur,
+      canal: r.canal,
     }));
   }
 
   /**
-   * Purge les entrées plus vieilles que la rétention. Ce journal ne porte aucune donnée personnelle : la purge répond
-   * à la croissance, pas au RGPD.
+   * Vide l'adresse IP et le navigateur des lignes plus vieilles que `jours` (12 mois par défaut, la fourchette haute de
+   * la CNIL pour des journaux de sécurité), le reste de la ligne vivant sa rétention normale (`purgeOlderThan`). Par
+   * paquets, comme la purge : une première passe sur deux ans de lignes ne doit pas tenir la table d'un coup.
+   */
+  async effacerOrigine(jours: number, maxParPassage = 50_000): Promise<number> {
+    if (jours <= 0) return 0;
+    const res = await this.pool.query(
+      `update audit_log set ip = null, agent_utilisateur = null
+        where id in (select id from audit_log
+                      where at < now() - make_interval(days => $1)
+                        and (ip is not null or agent_utilisateur is not null)
+                      limit $2)`,
+      [Math.floor(jours), Math.max(1, maxParPassage)],
+    );
+    return res.rowCount ?? 0;
+  }
+
+  /**
+   * Purge les entrées plus vieilles que la rétention. L'IP et le navigateur sont partis avant (`effacerOrigine`) : il ne
+   * reste que l'adresse de l'auteur, gardée comme preuve, et la purge répond à la croissance.
    * 🔴 Rétention longue (deux ans par défaut) : ce journal prouve qu'une purge a eu lieu et qui l'a demandée, le
    * raccourcir effacerait l'attestation en gardant l'obligation.
    */
@@ -162,5 +225,7 @@ interface Ligne {
   target_kind: string;
   target_id: string;
   detail: Record<string, unknown> | null;
-
+  ip: string | null;
+  agent_utilisateur: string | null;
+  canal: Canal | null;
 }

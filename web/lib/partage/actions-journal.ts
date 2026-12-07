@@ -111,6 +111,13 @@ const CATALOGUE_ACTIONS_AUDIT = {
   'settings.regles_affectation': ['Règles d’affectation et de visibilité de l’Inbox changées', 'Inbox assignment and visibility rules changed'],
   // Sur un compte existant seulement : une adresse inconnue n'a pas d'espace où écrire la tentative.
   'connexion.echouee': ['Connexion refusée', 'Sign-in failed'],
+  // Écrite dans l'espace ouvert, au point unique `marquerConnexion` : le détail dit la méthode (mot de passe, Google, choix
+  // ou changement d'espace, invitation acceptée) et si le second facteur a été passé.
+  'connexion.reussie': ['Connexion', 'Sign-in'],
+  // Le mot de passe vaut pour toute l'identité : ces trois lignes s'écrivent dans chacun de ses espaces.
+  'mot_de_passe.lien_demande': ['Lien de réinitialisation du mot de passe demandé', 'Password reset link requested'],
+  'mot_de_passe.reinitialise': ['Mot de passe réinitialisé par lien', 'Password reset by link'],
+  'mot_de_passe.change': ['Mot de passe changé', 'Password changed'],
   'cle_api.creee': ['Clé d’API créée', 'API key created'],
   'cle_api.revoquee': ['Clé d’API révoquée', 'API key revoked'],
   'webhook.cree': ['Webhook entrant créé', 'Incoming webhook created'],

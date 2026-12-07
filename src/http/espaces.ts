@@ -1,7 +1,7 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { Guard, UserStateLoader } from '../auth/middleware';
-import { marquerConnexion, type ComptesAuthDep } from '../auth/comptes';
+import { marquerConnexion, type ComptesAuthDep, type JournalCompte } from '../auth/comptes';
 import { echeanceSession, signSession } from '../auth/token';
 import { espaceVerifie } from './scope';
 import { codeDEspace } from '../ids/code';
@@ -29,6 +29,8 @@ export interface EspacesRouteDeps {
   secret: string;
   /** L'adresse du compte de la session, puis tous les comptes de cette adresse. Absent : 503. */
   comptes?: Pick<ComptesAuthDep, 'getSessionUser' | 'getByEmail' | 'touchLastLogin'>;
+  /** La ligne `connexion.reussie` de l'espace ouvert par la bascule (`marquerConnexion`). */
+  journalCompte?: JournalCompte;
   /**
    * Le chargeur d'état que `makeRequireAuth` relit à chaque requête. Un compte qu'il refuserait (révoqué, ou espace
    * suspendu) n'est ni listé ni ouvert : la session neuve y serait refusée à son premier appel, et la personne ne
@@ -108,7 +110,7 @@ export function registerEspaces(app: FastifyInstance, deps: EspacesRouteDeps, ga
     // 404 et pas 403 : un espace étranger et un espace inexistant répondent la même chose.
     if (!lu || !cible) return reply.code(404).send({ error: 'espace introuvable' });
     const token = await signSession({ userId: cible.id, tenantId: cible.tenantId, role: cible.role }, deps.secret, echeance);
-    marquerConnexion(deps.comptes, cible.id);
+    marquerConnexion(deps, cible.id, 'changement_espace');
     // La forme exacte de `suiteDeConnexion` : la console l'enregistre comme une connexion.
     return reply.code(200).send({ token, user: { email: lu.email, role: cible.role, tenantId: cible.tenantId } });
   });

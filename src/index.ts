@@ -3180,6 +3180,9 @@ async function main(): Promise<void> {
         const email = (await userStore.getSessionUser(userId))?.email ?? null;
         await auditStore.record(tenant, { userId, email }, 'connexion.echouee', { kind: 'user', id: userId }, { cause });
       },
+      // Connexions réussies et gestes sur le mot de passe (lot J1 du plan 2026-12-07). Une flèche : le store est une
+      // classe, une méthode détachée perdrait son `this`.
+      journalCompte: (userId, action, detail, portee) => auditStore.recordPourCompte(userId, action, detail, portee),
       users: new PgUserAuthStore(pool),
       secret: config.AUTH_SECRET,
       // Re-vérif par requête : compte révoqué/supprimé -> 401 immédiat, rôle frais depuis la base.

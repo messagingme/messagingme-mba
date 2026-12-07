@@ -5,6 +5,39 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-07 : le journal d'audit dit d'où et par où, et garde les connexions et le mot de passe (lot J1, migration 0351)
+
+Demande de Julien pour le RSSI de la MAAF, après un audit de complétude du journal (`docs/prive/AUDIT-JOURNAL-AUDIT-2026-12-07.md`,
+non versionné : ni connexion réussie, ni geste sur le mot de passe, ni IP au journal). Plan
+`docs/superpowers/plans/2026-12-07-journal-audit-complet.md` ; décisions du jour : IP et navigateur gardés 12 mois, journal
+d'un espace supprimé archivé un an (lot J3).
+
+- **L'origine de chaque ligne** : migration 0351 (`ip inet`, `agent_utilisateur` borné à 400, `canal` dans une liste fermée,
+  contrôles ajoutés `not valid` puis validés) ; un `AsyncLocalStorage` posé par le premier crochet `onRequest`
+  (`src/lib/contexte-requete.ts`) et lu par `PgAuditStore.record`, donc aucun des appelants du journal ne change ;
+  l'effacement à 12 mois dans la purge quotidienne (`effacerOrigine`, `AUDIT_ORIGINE_RETENTION_DAYS`).
+- **Les connexions réussies** au point unique `marquerConnexion` (mot de passe, second facteur, choix et changement d'espace,
+  Google, invitation), **le mot de passe** (lien demandé, réinitialisé, changé) dans chaque espace de l'identité, par
+  `recordPourCompte` (une requête, l'adresse lue en base). En passant : le changement de mot de passe coupait déjà toutes
+  les sessions de la personne (l'époque des sessions, migration 0277), le bilan RSSI du matin le disait à tort absent.
+- **La console** montre le canal et l'IP (le navigateur au survol) et les exporte en CSV ; l'outil MCP `get_audit_log` ne
+  rend pas encore l'origine, faute de la nommer dans sa description (lot J2).
+- **Relecture indépendante : un rouge**, corrigé avant le push. Le canal valait « console », avec l'IP, pour tout chemin
+  inconnu : `POST /vitrine/livre-blanc` (module anonyme) écrit `contact.optin` dans le journal de SANDBOX, qui aurait
+  porté l'IP et le navigateur du prospect, un CONTACT, pour 12 mois, hors de portée de sa purge RGPD. Le canal se lit
+  désormais par une liste blanche (console, API, Claude, exploitation) ; tout le reste est le système, sans origine.
+  Jaunes repris : contrôles laissés `not valid` (les valider sous le verrou de l'ajout ne prouvait rien), commentaire de
+  la migration corrigé (le code sans elle répond 500 à la lecture du journal, pas seulement des lignes perdues), comptes
+  révoqués exclus des lignes d'identité, garde de câblage de l'effacement à 12 mois, canal en libellé dans le CSV, test
+  du différé vraiment sans `await`. Jaunes laissés au backlog (lot J2) : `choix_espace` perd la méthode et le second
+  facteur, aucun inventaire des `signSession(`, l'IP vue par `/mcp` est celle d'Anthropic depuis claude.ai.
+- **Vérifié** : les tests du contexte, du store et des routes de connexion sur le vrai `buildServer` (le crochet compris),
+  sept mutations vues et restaurées à l'empreinte (dont la liste blanche) ; le test d'intégration de la ligne par
+  identité et de l'effacement joué sur le banc PGlite (migration 0351 comprise), deux mutations SQL vues. Suite racine :
+  cinq fichiers rouges sous la charge de la suite entière, verts seuls (139 tests). La migration 0351 est poussée SEULE
+  (`6148bae10`) et déployée avant le code. Restent J2 (gestes manquants), J3 (archive et intégrité), J4 (textes publics,
+  `features.md` et la fiche « Retrouver qui a fait quoi »).
+
 ## 2026-12-07 : effacer les contacts sans message depuis X jours (Business et Entreprise)
 
 Plan `docs/superpowers/plans/2026-12-07-contacts-inactifs.md`, décisions de Julien prises en cadrage le même jour. Écrit

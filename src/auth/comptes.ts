@@ -64,10 +64,40 @@ export interface ComptesAuthDep {
   confirmerInscription?(jeton: string, espace: EspaceAConfirmer): Promise<ConfirmationInscription>;
 }
 
+/** Les lignes du journal d'audit écrites au nom d'un compte (`PgAuditStore.recordPourCompte`). */
+export type ActionCompte = 'connexion.reussie' | 'mot_de_passe.lien_demande' | 'mot_de_passe.reinitialise' | 'mot_de_passe.change';
+
 /**
- * Marque une connexion réussie sans bloquer sa réponse. Une écriture de suivi ne doit pas transformer une
- * connexion valide en refus quand la base est momentanément saturée.
+ * Écrit une ligne au nom d'un compte : dans son espace (`compte`), ou dans chaque espace de son identité (`identite`),
+ * pour un geste qui vaut pour toute l'identité (le mot de passe).
  */
-export function marquerConnexion(comptes: Pick<ComptesAuthDep, 'touchLastLogin'> | undefined, userId: string): void {
-  void comptes?.touchLastLogin?.(userId)?.catch(() => {});
+export type JournalCompte = (userId: string, action: ActionCompte, detail: Record<string, unknown>, portee: 'compte' | 'identite') => Promise<void>;
+
+/** Comment la session s'est ouverte : la colonne « détail » de la ligne `connexion.reussie`. */
+export type MethodeConnexion = 'mot_de_passe' | 'google' | 'choix_espace' | 'changement_espace' | 'invitation';
+
+/**
+ * Marque une connexion réussie sans bloquer sa réponse : l'heure de dernière connexion (page Équipe) et la ligne
+ * `connexion.reussie` du journal d'audit, dans l'espace ouvert. 🔴 Le point UNIQUE de toute session d'espace qui
+ * s'ouvre (`tests/journal-connexion.test.ts`). Une écriture de suivi ne doit pas transformer une connexion valide en
+ * refus quand la base est momentanément saturée.
+ */
+export function marquerConnexion(
+  deps: { comptes?: Pick<ComptesAuthDep, 'touchLastLogin'>; journalCompte?: JournalCompte },
+  userId: string,
+  methode: MethodeConnexion,
+  secondFacteur = false,
+): void {
+  void deps.comptes?.touchLastLogin?.(userId)?.catch(() => {});
+  void deps.journalCompte?.(userId, 'connexion.reussie', secondFacteur ? { methode, secondFacteur } : { methode }, 'compte')
+    ?.catch(() => {});
+}
+
+/** Une ligne sur le mot de passe, dans chaque espace de l'identité, sans bloquer la réponse. */
+export function journaliserMotDePasse(
+  deps: { journalCompte?: JournalCompte },
+  userId: string,
+  action: Exclude<ActionCompte, 'connexion.reussie'>,
+): void {
+  void deps.journalCompte?.(userId, action, {}, 'identite')?.catch(() => {});
 }

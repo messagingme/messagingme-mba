@@ -313,6 +313,11 @@ export const schema = z.object({
   /** Suppression des entrées du journal d'audit. Longue : c'est la preuve qu'une purge a eu lieu. */
   AUDIT_LOG_RETENTION_DAYS: z.coerce.number().default(730),
   /**
+   * L'IP et le navigateur d'une ligne du journal d'audit s'effacent avant la ligne : 12 mois, la fourchette haute que la
+   * CNIL recommande pour des journaux de sécurité (décision de Julien du 2026-12-07). 0 = jamais.
+   */
+  AUDIT_ORIGINE_RETENTION_DAYS: z.coerce.number().default(365),
+  /**
    * Suppression des échecs d'avance de scénario. Courte, à l'opposé du journal d'audit :
    * c'est de l'exploitation, on s'en sert dans les jours qui suivent la panne ou jamais.
    */

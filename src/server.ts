@@ -217,6 +217,7 @@ import { memoireDesPleines, type CompteurDebit } from './db/debit';
 import { CompteurDebitMemoire } from './db/debit.memoire';
 import { MESSAGE_OPERATIONS_LOURDES, PlafondPartage } from './auth/plafond-partage';
 import { journaliser } from './lib/journal';
+import { poserContexteRequete } from './lib/contexte-requete';
 import { CORPS_OPAQUE_5XX } from '../web/lib/partage/textes-serveur';
 
 export interface ServerDeps {
@@ -1175,6 +1176,13 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
    * (`tests/server-parametres-longs.test.ts`).
    */
   const app = Fastify({ logger: false, bodyLimit: 1_000_000, routerOptions: { maxParamLength: 500 } });
+
+  /**
+   * D'où et par où vient chaque requête (IP du client, navigateur, canal), pour le journal d'audit. Le PREMIER crochet,
+   * avant toute garde : une connexion refusée ou une écriture de `/ops` portent aussi leur origine
+   * (`src/lib/contexte-requete.ts`, `tests/journal-origine.test.ts`).
+   */
+  poserContexteRequete(app);
 
   /**
    * Les en-têtes de sécurité, sur chaque réponse. `onSend` est le dernier point du cycle avant l'envoi : il

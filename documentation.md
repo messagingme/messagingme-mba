@@ -3620,11 +3620,27 @@ base ; les appelants ne refont ni ces défauts ni cette compatibilité.
   `AVANCE_ECHECS_RETENTION_DAYS`. 🔴 La purge RGPD efface les lignes de la personne par `waIdsDeLaPersonne` (ses fils,
   les chiffres de sa fiche ET son BSUID, les trois formes que la lecture reconnaît) : une personne sans numéro dont la
   rétention a effacé le fil n'est plus désignée que par son BSUID.
-- `audit_log` : **AJOUT SEUL**, ni update ni delete, sinon il ne prouve rien. Il ne porte JAMAIS de donnée
-  personnelle, seulement l'identifiant interne du contact : y écrire le numéro au moment d'une suppression
-  annulerait la suppression. `actor_email` est DÉNORMALISÉ pour que l'historique reste lisible après le départ
+- `audit_log` : **AJOUT SEUL**, ni update ni delete, sinon il ne prouve rien. Il ne porte JAMAIS de donnée d'un
+  CONTACT, seulement son identifiant interne : y écrire le numéro au moment d'une suppression annulerait la
+  suppression. `actor_email` est DÉNORMALISÉ pour que l'historique reste lisible après le départ
   d'un collaborateur ; sans compte ni adresse, l'acteur est le système (une adresse sans compte est l'exploitation). Écriture best-effort : une panne de journal ne doit pas
   empêcher un client d'exercer son droit à l'effacement.
+  🔴 **CHAQUE LIGNE DIT D'OÙ ET PAR OÙ** (migration 0351) : `ip`, `agent_utilisateur` et `canal` (`console`, `api`,
+  `mcp`, `ops`, `systeme`) viennent du contexte de la requête (`src/lib/contexte-requete.ts`, un `AsyncLocalStorage`
+  posé par le PREMIER crochet `onRequest` de `src/server.ts`), lu par le store au moment d'écrire : aucun appelant ne
+  les transporte. L'IP est celle de Cloudflare (`ipIndicative`), mise à `null` si elle n'est pas une adresse (en
+  `inet`, elle ferait perdre la ligne). 🔴 **Le canal se lit par une LISTE BLANCHE** (`canalDuChemin`) : `/tenants`,
+  `/auth` et le consentement OAuth (console), `/v1` (api), `/mcp`, `/ops`. Tout autre chemin, et tout ce qui tourne hors
+  requête, vaut `systeme`, SANS IP ni navigateur : les routes publiques (vitrine, `/r` `/f` `/m`, `/w`, Shopify,
+  WooCommerce, Calendly, HubSpot, RCS) sont appelées par des machines ou par les CONTACTS d'un client, et le formulaire
+  du livre blanc aurait sinon écrit l'IP d'un prospect au journal. Une route neuve d'utilisateur s'ajoute à la liste.
+  L'IP et le navigateur sont vidés au bout de `AUDIT_ORIGINE_RETENTION_DAYS` (365, décision du 2026-12-07 : la
+  fourchette haute de la CNIL), le reste de la ligne vit ses 730 jours (`effacerOrigine`, dans la purge quotidienne).
+  🔴 **Les connexions réussies et les gestes sur le mot de passe y entrent** : `marquerConnexion`
+  (`src/auth/comptes.ts`) est le point UNIQUE de toute session d'espace qui s'ouvre, et écrit `connexion.reussie`
+  dans l'espace ouvert (méthode, second facteur) ; `journaliserMotDePasse` écrit le lien demandé, la réinitialisation
+  et le changement dans CHAQUE espace de l'identité, sans les invitations en attente (`recordPourCompte`, une seule
+  requête). L'outil MCP `get_audit_log` ne rend pas encore l'origine (sa description ne la nomme pas).
   🔴 **LA RÈGLE « PAS DE DONNÉE PERSONNELLE » EST MÉCANIQUE, PLUS UNE CONVENTION** : `PgAuditStore.record` est
   le point de passage unique de toutes les écritures, et il FILTRE les clés interdites (`CLES_INTERDITES`)
   avant l'`insert`. Il filtre au lieu de lever, parce que lever ferait perdre la ligne entière, donc

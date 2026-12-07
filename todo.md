@@ -1,5 +1,15 @@
 # todo.md : backlog
 
+## 🟠 Le journal d'audit complet, lots J2 à J4 (plan `docs/superpowers/plans/2026-12-07-journal-audit-complet.md`)
+
+J1 (origine, connexions, mot de passe) est livré le 2026-12-07. Restent : **J2** les gestes absents (campagnes, agent IA
+créé ou supprimé, blocage d'un contact, HubSpot, paiement, identifiant de la clé dans `mcp.ecriture`, ancien rôle),
+l'origine dans l'outil MCP `get_audit_log`, et les jaunes de la relecture de J1 (`choix_espace` perd la méthode et le
+second facteur ; aucun inventaire des `signSession(` ne tient « `marquerConnexion` est le point unique » ; l'IP vue par
+`/mcp` depuis claude.ai est celle d'Anthropic, à dire dans la doc) ; **J3** l'archive d'un an d'un espace supprimé, un déclencheur contre `UPDATE` et
+`DELETE`, l'export par période ; **J4** les textes : politique de confidentialité (IP 12 mois), Centre de confiance
+(« nominatif »), DPA v4.0, `features.md` et la fiche d'aide « Retrouver qui a fait quoi » (empreinte, page publique).
+
 ## 🟡 Contacts sans message depuis X jours : ce qui reste de la relecture (2026-12-07, un rouge sous condition corrigé dans le lot)
 
 - La lecture des fils de `purgerDans` (`src/crm/contact-store.pg.ts`) évalue `matchWaIdPredicat` pour chaque couple fiche

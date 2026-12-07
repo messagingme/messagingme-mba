@@ -306,7 +306,11 @@ export const OUTILS_COMPTE: OutilMcp[] = [
         acteur: filtreDuJournal(args, 'actor'),
         telephone: filtreDuJournal(args, 'telephone'),
       });
-      return { entries: entries.map((e) => ({ ...e, detail: detailBorne(e.detail) })) };
+      // L'origine (IP, navigateur, canal, migration 0351) reste à l'écran de la console : sa place ici attend la
+      // description et la doc de l'outil (lot J2 du plan 2026-12-07-journal-audit-complet).
+      return {
+        entries: entries.map(({ ip: _ip, agentUtilisateur: _agent, canal: _canal, ...e }) => ({ ...e, detail: detailBorne(e.detail) })),
+      };
     },
   },
 ];

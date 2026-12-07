@@ -268,6 +268,13 @@ export interface AuditEntry {
   targetKind: string;
   targetId: string;
   detail: Record<string, unknown>;
+  /**
+   * D'où et par où (migration 0351) : absents des lignes d'avant, et d'une API pas encore déployée. L'IP et le
+   * navigateur sont vidés au bout de 12 mois.
+   */
+  ip?: string | null;
+  agentUtilisateur?: string | null;
+  canal?: string | null;
 }
 
 /** Historique des actions sensibles de l'espace, du plus récent au plus ancien (admin). */
