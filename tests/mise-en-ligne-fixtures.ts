@@ -128,6 +128,14 @@ export class FauxMisesEnLigne {
     return l ? this.vue(l) : null;
   }
 
+  /**
+   * Exigé par le type du dépôt, et lu par `get_setup_state` seul : aucun test du cœur ne s'en sert, sa règle est prouvée
+   * en intégration sur le vrai Postgres (`ouvertes`, `tests/integration/mises-en-ligne.integration.test.ts`).
+   */
+  async ouvertes(): Promise<Array<{ id: string; libelle: string; expireLe: string }>> {
+    return [];
+  }
+
   /** La règle de `PgMisesEnLigne.trouverProposee` : proposée, pas échue, même personne, même empreinte, la plus récente. */
   async trouverProposee(tenant: string, par: string, empreinte: string): Promise<string | null> {
     const vivantes = [...this.lignes.values()].filter((l) => l.tenant === tenant && l.proposeePar === par && l.empreinte === empreinte

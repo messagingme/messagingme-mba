@@ -87,7 +87,7 @@ export type ActionGardee =
   | RepondeurGarde;
 
 export interface DepsMisesEnLigne {
-  store: Pick<PgMisesEnLigne, 'inserer' | 'lire' | 'accepter' | 'reclamer' | 'noterResultat' | 'prolonger' | 'terminer' | 'relacher' | 'trouverProposee' | 'remplacerProposees'>;
+  store: Pick<PgMisesEnLigne, 'inserer' | 'lire' | 'accepter' | 'reclamer' | 'noterResultat' | 'prolonger' | 'terminer' | 'relacher' | 'trouverProposee' | 'remplacerProposees' | 'ouvertes'>;
   /** Les scénarios de l'espace, système exclu (`PgWorkflowStore`, passé entier : ses méthodes lisent `this`). */
   scenarios: ScenariosAPublier & { getById(id: string, tenantId: string): Promise<WorkflowRow | null> };
   /** Les versions publiées (`PgVersionsScenario`, passé entier : ses méthodes lisent `this`). */

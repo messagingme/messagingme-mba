@@ -127,8 +127,10 @@ describe('ce que la consigne nomme', () => {
         '`get_setup_state`', '`list_members`', '**Après une coupure**', '`list_automations`', '`get_go_live`', '`update_automation`',
         // Essai 353 : le dessin d'un tiers perdu à la coupure, un état affirmé de mémoire.
         'demandez à la personne comment il est réglé', '**Un état se lit au moment de l’affirmer**',
-        // Le banc du lot 3, sans mémoire : une reprise neuve ne connaît pas l'identifiant du bouton d'hier.
-        'remplace celui qui attendrait encore',
+        // Le banc du lot 3, sans mémoire : une reprise neuve ne connaissait pas l'identifiant du bouton d'hier ; elle le
+        // lit désormais dans `get_setup_state` (plan `2026-12-07-boutons-en-attente.md`).
+        // La liste porte les boutons de tout l'espace (relecture du lot) : celui de la séance se reconnaît par `get_go_live`.
+        '`boutons_en_attente`', 'redonnez celui qui porte ce que', 'vérifié par `get_go_live`', 'remplace celui qui attendait',
       ],
       'Mener l’entretien': [
         '`simulate_scenario`', '`get_scenario_test_link`', '`propose_go_live`', '« Activer sur WhatsApp »', '`get_go_live`',

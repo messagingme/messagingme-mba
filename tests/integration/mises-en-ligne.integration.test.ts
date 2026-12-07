@@ -168,6 +168,40 @@ describe.skipIf(!url)('les mises en ligne (Postgres)', () => {
     await pool.query('delete from tenants where id = $1', [espace]);
   });
 
+  it('🔴 les boutons en attente : les ouvertes de l’espace seules, la plus récente d’abord, bornées, sans récapitulatif', async () => {
+    // Un espace à lui, comme le cas du répondeur : les autres cas laissent des propositions ouvertes dans `tenantId`.
+    const espace = (await pool.query<{ id: string }>(`insert into tenants (name) values ('itest-mel-ouvertes') returning id`)).rows[0]!.id;
+    const inserer = (libelle: string, tenant = espace, expireLe = new Date(Date.now() + 3_600_000)) => store().inserer(tenant, {
+      proposeePar: csm, autorisationId: autorisation, libelle, recapitulatif: ['Le modèle part, avec : « Claire »'],
+      actions: ACTIONS, empreinte: 'e1', expireLe,
+    });
+    const ancienne = await inserer('Publier les modifications');
+    const recente = await inserer('Activer sur WhatsApp');
+    const echue = await inserer('Allumer l’automation', espace, new Date(Date.now() - 1000));
+    const remplacee = await inserer('Faire répondre l’agent IA');
+    const acceptee = await inserer('Modifier l’automation');
+    const ailleurs = await inserer('Activer sur WhatsApp', autreTenant);
+    const ordre = [ancienne, recente, echue, remplacee, acceptee, ailleurs];
+    for (const [i, l] of ordre.entries()) {
+      await pool.query(`update mises_en_ligne set cree_le = now() - make_interval(mins => $2) where id = $1`, [l.id, ordre.length - i]);
+    }
+    // Remplacée : son expiration ramenée à sa création, comme `remplacerProposees` le fait.
+    await pool.query('update mises_en_ligne set expire_le = cree_le where id = $1', [remplacee.id]);
+    expect(await store().accepter(espace, acceptee.id, admin, 'e1')).toBe('ok');
+
+    const rendus = await store().ouvertes(espace, 10);
+    expect(rendus.map((b) => b.id)).toEqual([recente.id, ancienne.id]);
+    expect(rendus[0]).toMatchObject({ id: recente.id, libelle: 'Activer sur WhatsApp' });
+    expect(new Date(rendus[0]!.expireLe).getTime()).toBeGreaterThan(Date.now());
+    // Le libellé seul : rien du récapitulatif, qui peut nommer une personne.
+    expect(JSON.stringify(rendus)).not.toContain('Claire');
+    expect(await store().ouvertes(espace, 1)).toEqual([rendus[0]]);
+    const ailleursRendus = (await store().ouvertes(autreTenant, 10)).map((b) => b.id);
+    expect(ailleursRendus).toContain(ailleurs.id);
+    expect(ailleursRendus).not.toContain(recente.id);
+    await pool.query('delete from tenants where id = $1', [espace]);
+  });
+
   it('🔴 le clic, en une requête : une seule acceptation, pas échue, sur la même empreinte, dans son espace', async () => {
     const { id } = await proposer();
     expect(await store().accepter(tenantId, id, admin, 'autre')).toBe('modifiee');

@@ -304,6 +304,7 @@ describe('get_setup_state : « Bien démarrer », par le dépôt de la route (CS
       widgets: { gestion: { widgets: { lister: async () => [] } } },
       compte: { espace: { users: { getTenantName: async () => 'Espace' } } },
       demarrage: new FauxDemarrage(appels, etat),
+      misesEnLigne: { store: { ouvertes: async () => [] } },
     };
   }
 

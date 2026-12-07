@@ -5,6 +5,31 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-08 : les boutons en attente, lisibles par Claude (`get_setup_state`)
+
+Plan `docs/superpowers/plans/2026-12-07-boutons-en-attente.md`, écrit et livré la nuit du 7 au 8, sur la délégation de
+Julien (« t'as rien à faire cette nuit pour avancer le code ? »). Le banc du lot 3 du CSM l'a montré : une session
+reprise sans mémoire relisait l'espace et ne recréait rien, mais ne savait pas qu'un bouton attendait encore le clic de
+la veille (`get_go_live` exige l'identifiant, et aucun outil ne listait les pages du oui ouvertes).
+
+- **Ce qui change** : `get_setup_state` rend `boutons_en_attente`, les pages du oui encore ouvertes de l'espace
+  (`PgMisesEnLigne.ouvertes` : proposées, ni échues ni remplacées, les 10 plus récentes), sous les noms de l'outil qui
+  les a préparées (`go_live_id`, `bouton`, `lien`, `expire_le`), le libellé seul et jamais le récapitulatif, qui peut
+  nommer une personne. Lus à côté de l'étape suivante, comme `nom_espace` : ils ne la changent pas, et illisibles ils
+  valent `null` (le bilan de santé du CSM les fait relire). La méthode du CSM s'en sert à la reprise : redonner celui
+  qui porte ce qu'il préparait, vérifié par `get_go_live`, ou dire que le nouveau le remplace.
+- **Vérifié** : `npm run typecheck`, `npm run lint`, l'auto-attaque (2 719 sondes, aucune trouvaille), la suite entière
+  (les deux tests connus pour dépasser 5 s sous charge, verts seuls trois fois sur trois sur un poste calme), l'intégration
+  sur le banc PGlite (14 sur 14) ; chaque garde vérifiée dans les deux sens par script et empreinte (11 mutations,
+  filtre d'espace compris).
+- **Relu** : une relecture indépendante, aucun rouge (15 mutations de son côté, un `EXPLAIN ANALYZE` sur 60 000 lignes :
+  l'index de l'espace sert, 2,3 ms). Corrigés dans le lot : la méthode disait « redonnez le dernier » alors que la liste
+  porte les boutons de tout l'espace ; le bilan de santé ne faisait pas relire les boutons illisibles ; la description
+  promettait un bouton valable jusqu'à son échéance, alors qu'un clic est refusé dès que ce qu'il change a bougé ; les
+  noms du résultat recopiés à la main, désormais tirés de `boutonDuOui` ; une phrase fausse du plan sur la console.
+- **Reste** : le déploiement de l'API (`migration=aucune`, à l'approbation de Julien), puis la séance « reprise » du banc
+  rejouée, qui clôt le lot.
+
 ## 2026-12-07 : le journal d'audit garde les gestes de la console qui lui manquaient (lot J2, sans migration)
 
 Suite du lot J1 du même jour (plan `docs/superpowers/plans/2026-12-07-journal-audit-complet.md`), pour le RSSI de la MAAF.

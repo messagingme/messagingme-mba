@@ -14,6 +14,8 @@ import { creditPaieMeta, SOLDE_REPRISE_CREDIT_MICRO_EUR } from '../../web/lib/pa
 import type { FiliereNumero } from '../../web/lib/partage/parcours-numero';
 import { lireEtatLigne, tousGardentLApplication, type EtatLigne, type SourcesEtatLigne } from '../credit-whatsapp/etat-ligne';
 import type { EtatDemarrage } from '../demarrage/store.pg';
+import { ECRANS, adresseEcran } from './ecran';
+import type { boutonDuOui } from './bouton-du-oui';
 
 /**
  * OÙ EN EST LA MISE EN SERVICE D'UN ESPACE (lot 10, outil `get_setup_state`). La skill de mise en service du plugin
@@ -128,6 +130,15 @@ export interface BienDemarrer {
   bulle: boolean;
 }
 
+/** Combien de pages du oui ouvertes l'outil rend au plus, les plus récentes : la borne est annoncée dans sa description. */
+export const BOUTONS_EN_ATTENTE_MAX = 10;
+
+/**
+ * Une page du oui qui attend encore le clic d'un administrateur, sous les noms de l'outil qui l'a préparée : tirés de
+ * `boutonDuOui`, le compilateur les tient ensemble (relecture du lot).
+ */
+export type BoutonEnAttente = Pick<ReturnType<typeof boutonDuOui>, 'go_live_id' | 'bouton' | 'lien' | 'expire_le'>;
+
 /** La lecture de la checklist, telle quelle, sous les noms de l'outil : rien n'y est recalculé. */
 export function bienDemarrerDe(e: EtatDemarrage): BienDemarrer {
   return { numero: e.numero, outil: e.outil, scenario_ou_campagne: e.scenarioOuCampagne, agent: e.agent, bulle: e.bulle };
@@ -146,6 +157,12 @@ export interface EtatMiseEnService {
    * dit) ; elle n'arrête rien.
    */
   bien_demarrer?: BienDemarrer | null;
+  /**
+   * Les pages du oui encore ouvertes de l'espace (plan `2026-12-07-boutons-en-attente.md`) : une session reprise, sans
+   * l'identifiant d'un bouton de la veille, le retrouve ici au lieu d'en préparer un second sans le dire. Lues À CÔTÉ de
+   * l'étape suivante, comme `nom_espace` ; `null` : illisibles (le journal le dit), elles n'arrêtent rien.
+   */
+  boutons_en_attente?: BoutonEnAttente[] | null;
   offre: VueOffre['offre'] | null;
   credit_eur: number | null;
   /** Une Entreprise : le Crédit IA est illimité, facturé au contrat (`credit_eur` vaut alors null). */
@@ -310,6 +327,8 @@ export interface DepsMiseEnService {
   compte: { espace: { users: { getTenantName(tenantId: string): Promise<string | null> } } };
   /** La progression « Bien démarrer » : le MÊME dépôt que la route de la checklist (`PgDemarrageStore`, passé entier). */
   demarrage: { etat(tenantId: string): Promise<EtatDemarrage> };
+  /** Les pages du oui : le MÊME dépôt que les outils qui les préparent (`DepsMcp.misesEnLigne.store`, appelé sur son objet). */
+  misesEnLigne: { store: { ouvertes(tenantId: string, limite: number): Promise<Array<{ id: string; libelle: string; expireLe: string }>> } };
 }
 
 /**
@@ -326,10 +345,12 @@ function ou<T>(p: Promise<T>, tenantId: string, source: string): Promise<T | nul
 export async function lireMiseEnService(deps: DepsMiseEnService, tenantId: string): Promise<EtatMiseEnService> {
   const g = deps.agentIa.gestion;
   const wa = deps.agentIa.creditWhatsapp;
-  const [nomEspace, demarrage, offre, creditIa, numero, liste, reglages, widgets, soldeWhatsapp, etatLigne, numerosCredit, numeroAvecCarte] = await Promise.all([
+  const [nomEspace, demarrage, boutons, offre, creditIa, numero, liste, reglages, widgets, soldeWhatsapp, etatLigne, numerosCredit, numeroAvecCarte] = await Promise.all([
     ou(deps.compte.espace.users.getTenantName(tenantId), tenantId, 'espace'),
     // La checklist « Bien démarrer » (B10, livraison 7g-1), appelée sur son dépôt (il lit `this.pool`).
     ou(deps.demarrage.etat(tenantId), tenantId, 'bien_demarrer'),
+    // Les pages du oui ouvertes (plan `2026-12-07-boutons-en-attente.md`), appelées sur leur dépôt (il lit `this.pool`).
+    ou(deps.misesEnLigne.store.ouvertes(tenantId, BOUTONS_EN_ATTENTE_MAX), tenantId, 'boutons_en_attente'),
     ou(deps.offre.vue(tenantId), tenantId, 'offre'),
     ou(g.creditIa.etat(tenantId), tenantId, 'credit'),
     ou(deps.numero.etat(tenantId), tenantId, 'numero'),
@@ -357,5 +378,8 @@ export async function lireMiseEnService(deps: DepsMiseEnService, tenantId: strin
     ...(etatLigne !== null ? { etatLigne } : {}),
     ...(numerosCredit !== null ? { avecApplication: tousGardentLApplication(numerosCredit) } : {}),
     ...(numeroAvecCarte !== null ? { numeroAvecCarte } : {}),
-  }), bien_demarrer: demarrage === null ? null : bienDemarrerDe(demarrage) };
+  }), bien_demarrer: demarrage === null ? null : bienDemarrerDe(demarrage),
+  boutons_en_attente: boutons === null ? null : boutons.map((b) => ({
+    go_live_id: b.id, bouton: b.libelle, lien: adresseEcran(ECRANS.miseEnLigne(b.id)), expire_le: b.expireLe,
+  })) };
 }

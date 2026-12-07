@@ -111,6 +111,9 @@ describe('le bilan de santé, quel que soit le mode', () => {
     const e = resultat({ numero: null }, null, null);
     expect(e.avertissements).toEqual(['lecture_manquee:numero']);
     expect(bilanDeSante(e)).toEqual({ alertes: [], aRelire: ['numero', 'bien_demarrer', 'espace'] });
+    // Les boutons en attente illisibles (plan `2026-12-07-boutons-en-attente.md`) se relisent aussi ; absents, rien.
+    expect(bilanDeSante({ ...e, boutons_en_attente: null }).aRelire).toEqual(['numero', 'bien_demarrer', 'espace', 'boutons_en_attente']);
+    expect(bilanDeSante({ ...e, boutons_en_attente: [] }).aRelire).toEqual(['numero', 'bien_demarrer', 'espace']);
     // Le mode se lit sur ce qui a été lu : la checklist illisible laisse l'étape de l'outil.
     expect(etapeDeSeance(e)).toBe('pret');
   });

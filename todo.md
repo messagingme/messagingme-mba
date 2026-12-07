@@ -1,5 +1,17 @@
 # todo.md : backlog
 
+## 🟡 Les boutons en attente : ce que leur relecture a laissé (2026-12-08)
+
+- La compétence `mise-en-service` du plugin dit encore de relire `get_go_live` par son `go_live_id` plutôt que de
+  préparer un nouveau bouton (`plugin/skills/mise-en-service/SKILL.md`) : y nommer `boutons_en_attente` à la prochaine
+  publication du plugin (la livraison 9 du CSM, qui monte la version).
+- La description courte de `get_setup_state` (`web/lib/mcp-outils.ts`, doc de la console et vitrine) ne cite pas les
+  boutons en attente : la changer impose `doc:md`, `vitrine:cas` et la CI web, donc avec le prochain lot qui touche
+  `web/`.
+- `tests/mcp-fiches-import.test.ts` (l'import qui effacerait les plus anciens) et `tests/mcp-agent.test.ts` (les neuf
+  outils coûteux) passent en 2,5 à 3,3 s seuls et dépassent leur délai de 5 s dès que le poste est chargé : rougis deux
+  fois la nuit du 7 au 8 par une relecture ou un banc qui tournaient à côté. Les alléger ou leur donner un délai à eux.
+
 ## 🟡 CSM virtuel, lot 3, le banc : ce qu'il a révélé, et ce qu'il ne couvre pas (2026-12-07)
 
 - **Aucun outil ne liste les pages du oui en attente.** `get_go_live` exige l'identifiant : une session neuve (sans

@@ -83,7 +83,10 @@ const estConnu = (code: string): code is Avertissement => Object.hasOwn(PLACE_DE
 export interface BilanDeSante {
   /** Les avertissements à dire d'abord, tels que l'outil les rend et dans son ordre. */
   alertes: string[];
-  /** Les sources que l'outil n'a pas pu lire (`lecture_manquee:<source>`, la checklist, le nom de l'espace) : à relire. */
+  /**
+   * Les sources que l'outil n'a pas pu lire (`lecture_manquee:<source>`, la checklist, le nom de l'espace, les boutons en
+   * attente) : à relire.
+   */
   aRelire: string[];
 }
 
@@ -91,7 +94,9 @@ export interface BilanDeSante {
  * Le bilan de santé, à dire avant la demande de la personne, quel que soit le mode. Un avertissement que ce module ne
  * connaît pas (un serveur plus récent que la compétence) est une alerte : le taire serait pire que le dire en trop.
  */
-export function bilanDeSante(etat: Pick<EtatMiseEnService, 'avertissements' | 'bien_demarrer' | 'nom_espace'>): BilanDeSante {
+export function bilanDeSante(
+  etat: Pick<EtatMiseEnService, 'avertissements' | 'bien_demarrer' | 'nom_espace' | 'boutons_en_attente'>,
+): BilanDeSante {
   const alertes: string[] = [];
   const aRelire: string[] = [];
   for (const a of etat.avertissements) {
@@ -100,8 +105,9 @@ export function bilanDeSante(etat: Pick<EtatMiseEnService, 'avertissements' | 'b
     if (place === 'alerte') alertes.push(a);
     else if (place === 'relire') aRelire.push(source ?? code);
   }
-  // Deux lectures que l'outil rend à côté de ses avertissements, `null` quand elles ont échoué (`lireMiseEnService`).
+  // Les lectures que l'outil rend à côté de ses avertissements, `null` quand elles ont échoué (`lireMiseEnService`).
   if (etat.bien_demarrer === null) aRelire.push('bien_demarrer');
   if (etat.nom_espace === null) aRelire.push('espace');
+  if (etat.boutons_en_attente === null) aRelire.push('boutons_en_attente');
   return { alertes, aRelire };
 }

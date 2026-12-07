@@ -192,6 +192,21 @@ export class PgMisesEnLigne {
     return r.rows.map((l) => ({ id: l.id, libelle: l.libelle, change: ceQueChangeait(l.actions) }));
   }
 
+  /**
+   * Les pages du oui ENCORE OUVERTES de l'espace (`get_setup_state`, plan `2026-12-07-boutons-en-attente.md`) : proposées,
+   * ni échues ni remplacées (une remplacée a son expiration ramenée à sa création), la plus récente d'abord, `limite` au
+   * plus. Le libellé seul, jamais le récapitulatif ni les actions : ils peuvent nommer une personne.
+   */
+  async ouvertes(tenantId: string, limite: number): Promise<Array<{ id: string; libelle: string; expireLe: string }>> {
+    const r = await this.pool.query<{ id: string; libelle: string; expire_le: Date }>(
+      `select id, libelle, expire_le from mises_en_ligne
+        where tenant_id = $1 and etat = 'proposee' and expire_le > now()
+        order by cree_le desc, id desc limit $2`,
+      [tenantId, limite],
+    );
+    return r.rows.map((l) => ({ id: l.id, libelle: l.libelle, expireLe: l.expire_le.toISOString() }));
+  }
+
   /** Une mise en ligne de l'espace, ou `null` (inconnue, ou d'un autre espace). L'appelant a vérifié la forme de l'id. */
   async lire(tenantId: string, id: string): Promise<LigneMiseEnLigne | null> {
     const r = await this.pool.query<Ligne>(`select ${COLONNES} from mises_en_ligne where id = $1 and tenant_id = $2`, [id, tenantId]);

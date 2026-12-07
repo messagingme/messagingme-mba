@@ -796,6 +796,8 @@ export const mcpMisesEnLigneInertes: Pick<DepsMcp, 'misesEnLigne'> = {
       terminer: neDevraitPasEtreAppelee('misesEnLigne.terminer'), relacher: neDevraitPasEtreAppelee('misesEnLigne.relacher'),
       remplacerProposees: neDevraitPasEtreAppelee('misesEnLigne.remplacerProposees'),
       trouverProposee: neDevraitPasEtreAppelee('misesEnLigne.trouverProposee'),
+      // Une lecture (`get_setup_state`) : un espace inerte n'a aucune page du oui ouverte.
+      ouvertes: async () => [],
     },
     scenarios: { getById: async () => null, list: async () => [], publish: neDevraitPasEtreAppelee('misesEnLigne.publish'), programmer: neDevraitPasEtreAppelee('misesEnLigne.programmer') },
     versions: { lire: async () => null, lister: async () => [] },

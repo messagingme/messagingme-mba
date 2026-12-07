@@ -9211,7 +9211,11 @@ Ajouté par le lot 4 de l'API publique :
     assemble ce que les outils voisins lisent déjà (offre, crédit, numéro, agents et leurs manques, répondeur et la cible
     du mode qui répond, bulles), plus la checklist « Bien démarrer » de l'Accueil, par le dépôt de sa route
     (`PgDemarrageStore`, B10, livraison 7g-1), lue À CÔTÉ d'`etatMiseEnService`, qui ne la reçoit pas : sa panne rend
-    `null`, sans `lecture_manquee`, et aucune étape n'en dépend ; et il rend l'étape suivante avec ses outils (`OUTILS_DE_L_ETAPE`, un nom inconnu ne compile pas).
+    `null`, sans `lecture_manquee`, et aucune étape n'en dépend ; de même les pages du oui encore ouvertes de l'espace
+    (`boutons_en_attente`, `PgMisesEnLigne.ouvertes` : proposées, ni échues ni remplacées, les `BOUTONS_EN_ATTENTE_MAX`
+    plus récentes, sous les noms de l'outil qui les a préparées, le libellé seul et jamais le récapitulatif, qui peut
+    nommer une personne), pour qu'une session reprise sans l'identifiant d'un bouton de la veille le retrouve ; et il rend
+    l'étape suivante avec ses outils (`OUTILS_DE_L_ETAPE`, un nom inconnu ne compile pas).
     Trois règles le rendent sûr : 🔴 **un répondeur CHOISI n'est jamais défait** (agent de Meta, scénario,
     application, lus sur le mode ÉCRIT, même gelé par l'offre, qui le dit par `repondeur_gele_par_l_offre`) : il saute
     les étapes de l'agent IA et du répondeur ; 🔴 **une source en panne rend `null` et `lecture_manquee:<source>`**

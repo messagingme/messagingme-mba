@@ -1,7 +1,7 @@
 import { OUTILS } from '../src/mcp/outils';
 import { CATALOGUE_MCP } from '../web/lib/partage/catalogue-mcp';
 import { TYPES_ACTION, TYPES_ENVOI } from '../web/lib/partage/mise-en-ligne';
-import { AVERTISSEMENTS, OUTILS_DE_L_ETAPE, bienDemarrerDe, etatMiseEnService } from '../src/mcp/mise-en-service';
+import { AVERTISSEMENTS, OUTILS_DE_L_ETAPE, bienDemarrerDe, etatMiseEnService, type BoutonEnAttente } from '../src/mcp/mise-en-service';
 import { STATUT_PAR_CODE } from '../src/api/erreurs';
 import { OUTILS_SURS } from '../src/agent/reglages';
 import { CLES_RESERVEES } from '../src/agent/enchainement';
@@ -32,7 +32,8 @@ const nomsDuSchema = (s: unknown): string[] => {
 /**
  * Ce que la consigne peut nommer en code : ce que `tests/plugin.test.ts` reconnaît (les outils, leurs arguments et leurs
  * valeurs, les étapes et les avertissements de `get_setup_state`, ce qu'il rend, les outils sûrs, les codes de refus),
- * plus ce que le CSM déclare : le résultat entier de `get_setup_state` (son nom d'espace et « Bien démarrer »), les modes,
+ * plus ce que le CSM déclare : le résultat entier de `get_setup_state` (son nom d'espace, « Bien démarrer » et les
+ * boutons en attente), les modes,
  * les places au bilan, les actions de la mise en ligne, les noms réservés, la fiche de besoin, et du catalogue ses états,
  * ses identifiants et les noms que ses niveaux posent.
  */
@@ -48,6 +49,10 @@ export function nomsConnusDuCsm(catalogue: readonly Besoin[]): Set<string> {
       creditIa: { illimite: true, plafondAtteint: false },
     }),
     bien_demarrer: bienDemarrerDe({ numero: true, outil: false, scenarioOuCampagne: false, agent: false, bulle: false }),
+    // Les pages du oui ouvertes (plan `2026-12-07-boutons-en-attente.md`), lues à côté comme les deux précédents.
+    boutons_en_attente: [{
+      go_live_id: 'g', bouton: 'B', lien: 'https://console.messagingme.app/mise-en-ligne?id=g', expire_le: '2026-12-08T20:00:00.000Z',
+    } satisfies BoutonEnAttente],
   };
   const proprietes = (o: (typeof OUTILS)[number]) => (o.entree as { properties?: Record<string, { enum?: unknown[]; items?: { enum?: unknown[] } }> }).properties ?? {};
   const ecrits = catalogue.filter((b): b is BesoinEcrit => b.etat !== 'a_ecrire');

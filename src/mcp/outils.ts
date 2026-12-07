@@ -94,7 +94,7 @@ import type { VueOffre } from '../offres/vue';
 import type { SourceOffres } from '../offres/offre.pg';
 import { DROITS, type Fonction } from '../offres/offres';
 import { corpsRefusFonction } from '../offres/refus';
-import { OUTILS_DE_L_ETAPE, lireMiseEnService, type DepsMiseEnService } from './mise-en-service';
+import { BOUTONS_EN_ATTENTE_MAX, OUTILS_DE_L_ETAPE, lireMiseEnService, type DepsMiseEnService } from './mise-en-service';
 import type { ResumeContact } from '../crm/contact-history.pg';
 import { verdictWhatsApp } from '../../web/lib/partage/joignabilite';
 import { RAISONS_RISQUE } from '../../web/lib/partage/risque';
@@ -1604,7 +1604,13 @@ export const OUTILS: OutilMcp[] = [
       + 'started progress of the console Home (bien_demarrer: five true or false, ticked as its checklist ticks them: numero, '
       + 'a WhatsApp number attached, an unlinked one included; outil, a Shopify store connected or HubSpot on a number; '
       + 'scenario_ou_campagne, a scenario published or a campaign launched; agent, an AI agent active; bulle, a bubble '
-      + 'active; null when it could not be read; it never changes etape_suivante), and '
+      + 'active; null when it could not be read; it never changes etape_suivante), the yes pages still waiting for an '
+      + `administrator's click (boutons_en_attente, the ${BOUTONS_EN_ATTENTE_MAX} most recent, each with go_live_id, bouton, lien and `
+      + 'expire_le, as the tool that prepared it returned them; an expired or replaced page is not listed; null when they '
+      + 'could not be read; they never change etape_suivante): a session resumed without the id of an earlier button '
+      + 'finds it here, whoever prepared it (get_go_live tells what it does; a click is refused once what it changes has '
+      + 'moved, or after expire_le), and a new button for the same automation or for who answers the customer replaces '
+      + 'it, and '
       + 'etape_suivante with outils_suggeres: '
       + Object.entries(OUTILS_DE_L_ETAPE).map(([e, o]) => (o.length ? `${e} (${o.join(', ')})` : e)).join(', ') + '. '
       + 'activer_numero: the number is connected but Meta has not activated it: get_account_status tells where it stands '

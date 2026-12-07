@@ -1,7 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import {
-  AVERTISSEMENTS, OUTILS_DE_L_ETAPE, etatMiseEnService, lireMiseEnService, type DepsMiseEnService, type LecturesMiseEnService,
+  AVERTISSEMENTS, BOUTONS_EN_ATTENTE_MAX, OUTILS_DE_L_ETAPE, etatMiseEnService, lireMiseEnService, type DepsMiseEnService,
+  type LecturesMiseEnService,
 } from '../src/mcp/mise-en-service';
+import { ECRANS, adresseEcran } from '../src/mcp/ecran';
 import { AIDE_COMPTE_META_BUSINESS, AIDE_DEPANNAGE, AIDE_GUIDE, AIDE_NUMERO_FOURNI, AIDE_PAYER_META } from '../web/lib/partage/aide-connexion';
 import { CATALOGUE_MCP } from '../web/lib/partage/catalogue-mcp';
 import { OUTILS, type DepsMcp } from '../src/mcp/outils';
@@ -220,7 +222,11 @@ describe('l’étape suivante', () => {
 
 describe('la lecture, sur des faux', () => {
   function deps(o: {
-    panne?: 'numero' | 'agents' | 'credit' | 'espace' | 'bien_demarrer'; lus?: string[]; soldeWa?: number; illimite?: boolean; creditIa?: EtatCreditIa;
+    panne?: 'numero' | 'agents' | 'credit' | 'espace' | 'bien_demarrer' | 'boutons'; lus?: string[]; soldeWa?: number; illimite?: boolean; creditIa?: EtatCreditIa;
+    /** Les pages du oui ouvertes que le dépôt rend (plan `2026-12-07-boutons-en-attente.md`) ; par défaut, aucune. */
+    boutons?: Array<{ id: string; libelle: string; expireLe: string }>;
+    /** La borne demandée au dépôt, notée. */
+    limites?: number[];
     /** La checklist « Bien démarrer » (B10, livraison 7g-1) ; par défaut, le numéro seul. */
     demarrage?: EtatDemarrage;
     /** L'option du Crédit WhatsApp (lot B) : payée sans ligne, elle attend sa ligne. */
@@ -270,6 +276,18 @@ describe('la lecture, sur des faux', () => {
       compte: { espace: { users: { getTenantName: o.panne === 'espace' ? casse('espace') : lu('espace', 'Boutique d’essai') } } },
       // La checklist « Bien démarrer » (B10, livraison 7g-1) ; illisible quand le test la casse.
       demarrage: { etat: o.panne === 'bien_demarrer' ? casse('bien_demarrer') : lu('bien_demarrer', o.demarrage ?? DEMARRAGE_NUMERO) },
+      // Les pages du oui ouvertes : une classe dont la méthode lit `this`, comme le vrai dépôt (appelée sur son objet).
+      misesEnLigne: {
+        store: new (class {
+          constructor(private readonly lignes: Array<{ id: string; libelle: string; expireLe: string }>) {}
+          async ouvertes(t: string, limite: number) {
+            if (o.panne === 'boutons') throw new Error('panne boutons');
+            o.lus?.push(`boutons_en_attente:${t}`);
+            o.limites?.push(limite);
+            return this.lignes;
+          }
+        })(o.boutons ?? []),
+      },
     };
   }
 
@@ -277,9 +295,37 @@ describe('la lecture, sur des faux', () => {
     const lus: string[] = [];
     await lireMiseEnService(deps({ lus }), 't1');
     expect(lus.sort()).toEqual([
-      'agents:t1', 'bien_demarrer:t1', 'bulles:t1', 'credit:t1', 'espace:t1', 'lignes_credit:t1', 'manques:t1', 'numero:t1', 'numero_avec_carte:t1',
+      'agents:t1', 'bien_demarrer:t1', 'boutons_en_attente:t1', 'bulles:t1', 'credit:t1', 'espace:t1', 'lignes_credit:t1', 'manques:t1', 'numero:t1', 'numero_avec_carte:t1',
       'numeros_credit:t1', 'offre:t1', 'offre_ligne:t1', 'option_credit:t1', 'option_prenable:t1', 'repondeur:t1',
     ]);
+  });
+
+  it('🔴 les boutons en attente : ceux du dépôt, sous les noms de l’outil qui les a préparés, et la borne annoncée', async () => {
+    const id = '7e82ad0f-6bdf-4e70-bb1d-732d2242e6f6';
+    const limites: number[] = [];
+    const e = await lireMiseEnService(deps({ limites, boutons: [{ id, libelle: 'Activer sur WhatsApp', expireLe: '2026-12-08T20:46:00.000Z' }] }), 't1');
+    expect(e.boutons_en_attente).toEqual([{
+      go_live_id: id, bouton: 'Activer sur WhatsApp', lien: adresseEcran(ECRANS.miseEnLigne(id)), expire_le: '2026-12-08T20:46:00.000Z',
+    }]);
+    expect(e.boutons_en_attente![0]!.lien).toContain(`/mise-en-ligne?id=${id}`);
+    expect(limites).toEqual([BOUTONS_EN_ATTENTE_MAX]);
+    expect(CATALOGUE_MCP).toHaveProperty('get_setup_state');
+    expect(OUTILS.find((o) => o.nom === 'get_setup_state')!.description).toContain(`the ${BOUTONS_EN_ATTENTE_MAX} most recent`);
+    expect((await lireMiseEnService(deps(), 't1')).boutons_en_attente).toEqual([]);
+  });
+
+  it('🔴 les boutons en attente ne changent jamais l’étape suivante ; illisibles, ils valent null et n’arrêtent rien', async () => {
+    const id = '7e82ad0f-6bdf-4e70-bb1d-732d2242e6f6';
+    const [sans, avec, panne] = await Promise.all([
+      lireMiseEnService(deps(), 't1'),
+      lireMiseEnService(deps({ boutons: [{ id, libelle: 'Faire répondre l’agent IA', expireLe: '2026-12-08T20:46:00.000Z' }] }), 't1'),
+      lireMiseEnService(deps({ panne: 'boutons' }), 't1'),
+    ]);
+    expect([avec.etape_suivante, panne.etape_suivante]).toEqual([sans.etape_suivante, sans.etape_suivante]);
+    expect(avec.avertissements).toEqual(sans.avertissements);
+    expect(panne.avertissements).toEqual(sans.avertissements);
+    expect(panne.boutons_en_attente).toBeNull();
+    expect(panne.nom_espace).toBe('Boutique d’essai');
   });
 
   it('le nom de l’espace est rendu (B10, livraison 7e-2) ; illisible, il vaut null et n’arrête rien', async () => {
@@ -415,6 +461,7 @@ describe('l’outil get_setup_state', () => {
       widgets: { gestion: { widgets: { lister: async () => [] } } },
       compte: { espace: { users: { getTenantName: async () => 'Espace' } } },
       demarrage: { etat: async (t: string) => { lus.push(t); return DEMARRAGE_NUMERO; } },
+      misesEnLigne: { store: { ouvertes: async () => [] } },
     } satisfies DepsMiseEnService;
     const r = await outil!.executer(d as unknown as DepsMcp, 't1', {}, null) as { etape_suivante: string; bien_demarrer: unknown };
     expect(lus).toEqual(['t1', 't1']);
