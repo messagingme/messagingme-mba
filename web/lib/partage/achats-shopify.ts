@@ -49,7 +49,11 @@ export interface PanierShopifyVue {
 }
 
 export interface AchatsShopifyVue {
-  boutique: { nom: string | null; domaine: string; devise: string | null; commandesDepuis: string; coupeeLe: string | null } | null;
+  /**
+   * `plateforme` (lot 3 de WooCommerce) : absente d'une API plus ancienne, qui ne connaissait que Shopify. Pour une
+   * boutique WooCommerce, `domaine` est son adresse.
+   */
+  boutique: { plateforme?: 'shopify' | 'woocommerce'; nom: string | null; domaine: string; devise: string | null; commandesDepuis: string; coupeeLe: string | null } | null;
   /**
    * Toutes ses commandes, test compris, la dépense dans la devise de la boutique : la règle des filtres « Achats et
    * activité » qui ciblent ce client, pour que la fiche et le filtre disent le même nombre.

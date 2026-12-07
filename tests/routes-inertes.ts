@@ -46,6 +46,7 @@ import { offresToutOuvert, filiereApiSeule, aucunPremierMessage } from './gardes
 import type { DepsScenariosApi } from '../src/workflow/scenarios-api';
 import { depsScenarios } from './aide/scenarios-api';
 import type { DepsReprise } from '../src/shopify/reprise';
+import { plateformeWoo } from '../src/woocommerce/reprise';
 import type { DepsCollections } from '../src/shopify/collections';
 import type { DepsEtiquettes } from '../src/shopify/etiquettes';
 import type { DepsSynchroKlaviyo } from '../src/klaviyo/synchro';
@@ -1554,6 +1555,14 @@ export const mcpWoocommerceInerte: Pick<DepsMcp, 'woocommerce'> = {
       filiere: async () => null,
     },
     store: { compteurs: async () => ({}) },
+    // Le rattrapage (lot 3) : le moteur inerte de Shopify, aucune boutique WooCommerce, rien n'est lu.
+    reprise: {
+      moteur: repriseInerte,
+      plateforme: plateformeWoo({
+        store: { acces: async () => null, lire: async () => null, attestation: async () => null },
+        api: { commandesPayeesDepuis: neDevraitPasEtreAppelee('woocommerce.commandesPayeesDepuis') },
+      }),
+    },
   },
 };
 /** L'intégration Calendly de l'assistant (tâche 9 du plan Calendly) : aucun compte branché, l'instance sait brancher. */

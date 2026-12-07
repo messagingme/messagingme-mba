@@ -53,7 +53,7 @@ const ENTREPRISE = DROITS.entreprise.fonctions;
 const LE = new Date('2026-12-01T10:00:00Z');
 const LU = new Date('2026-11-20T08:00:00Z');
 const BOUTIQUE: NonNullable<SuiviSegments['boutique']> = {
-  devise: 'EUR', commandesDepuis: new Date('2026-10-01T00:00:00Z'), coupeeLe: null, collectionsLuesLe: LU, etiquettesSynchroLe: LU,
+  plateforme: 'shopify' as const, devise: 'EUR', commandesDepuis: new Date('2026-10-01T00:00:00Z'), coupeeLe: null, collectionsLuesLe: LU, etiquettesSynchroLe: LU,
 };
 const outil = (nom: string) => OUTILS.find((o) => o.nom === nom)!;
 const uuid = (n: number): string => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;

@@ -73,15 +73,18 @@ export const PASSAGE_REPRISE_MS = 120_000;
 export const schemaJobReprise = z.object({ tenantId: z.string().uuid(), repriseId: z.string().uuid() });
 export type JobReprise = z.infer<typeof schemaJobReprise>;
 
-/** Une commande lue chez Shopify, dans la forme du webhook (`./commandes-lues.ts` la convertit et la valide). */
-export interface CommandeLue { corps: CommandeShopify; lignesTronquees: boolean }
+/**
+ * Une commande lue chez la plateforme : chez Shopify, dans la forme du webhook (`./commandes-lues.ts` la convertit et la
+ * valide) ; chez WooCommerce, celle de son API REST (`src/woocommerce/reprise.ts`).
+ */
+export interface CommandeLue<C = CommandeShopify> { corps: C; lignesTronquees: boolean }
 
 /** Ce que Shopify a compté pour une requête (`extensions.cost`), journalisé pour régler la taille des pages. */
 export interface CoutRequete { demande: number | null; reel: number | null }
 
 /** Une page de commandes payées, ou la raison de son refus. */
-export type PageCommandes =
-  | { ok: true; commandes: CommandeLue[]; ecartees: number; suivant: string | null; cout?: CoutRequete }
+export type PageCommandes<C = CommandeShopify> =
+  | { ok: true; commandes: CommandeLue<C>[]; ecartees: number; suivant: string | null; cout?: CoutRequete }
   | { ok: false; code: 'acces_refuse' | 'passager' | 'trop_lourd'; message: string };
 
 /** Une commande déjà notée dans l'espace : sa fiche, et s'il faut lui ajouter ses lignes (fiche active, aucune ligne). */
@@ -151,6 +154,58 @@ export interface DepsReprise {
 }
 
 /**
+ * LE MOTEUR COMMUN À DEUX PLATEFORMES (intégration WooCommerce, lot 3, 2026-12-07). Le rattachement d'une page, l'aperçu,
+ * le lancement et le passage du job portent les règles rouges de l'en-tête, écrites UNE fois ; ce qui est propre à la
+ * plateforme passe par son adaptateur (`PlateformeReprise`) : ouvrir la boutique, lire une page, lire une commande, et ses
+ * phrases. Shopify passe `plateformeShopify(deps)`, le comportement d'avant ce lot ; WooCommerce passe la sienne
+ * (`src/woocommerce/reprise.ts`). Une plateforme par espace : la table `shopify_reprises` sert les deux.
+ */
+export type DepsMoteurReprise = Omit<DepsReprise, 'boutique' | 'jeton' | 'droits' | 'attestation' | 'lirePage'>;
+
+/** Ce que le moteur lit d'une commande de la plateforme. */
+export interface LecteurCommande<C> {
+  /** L'identifiant de la commande dans les tables communes (`wc:<id>` pour WooCommerce). */
+  id(c: C): string;
+  /** Le numéro du message (celui du webhook, livraison comprise), normalisé en E.164, ou `null`. */
+  numero(c: C, pays: string | null): string | null;
+  /** Le numéro de l'ACHETEUR, le seul qui fonde une fiche, ou `null`. */
+  acheteur(c: C, pays: string | null): string | null;
+  nom(c: C, numero: string, pays: string | null): string | null;
+  /** La date du paiement en millisecondes ; `NaN` si elle ne se lit pas. */
+  payeeLe(c: C): number;
+  details(c: C, devise: string | null, maintenant: () => number): DetailsCommande;
+  /** Le client de la plateforme, ou `null`. */
+  clientId(c: C): string | null;
+}
+
+/** La boutique ouverte pour lire : son adresse (le `domaine` de la reprise), son pays et sa devise. */
+export interface BoutiqueOuverte { domaine: string; pays: string | null; devise: string | null }
+
+export type OuvertureReprise<A> =
+  | { ok: true; boutique: BoutiqueOuverte; acces: A; toutHistorique: boolean }
+  | (RefusRattrapage & { statut: 409 | 503; nature: 'boutique' | 'refus' | 'passager' });
+
+export interface PlateformeReprise<C, A> {
+  /** Le préfixe des lignes de journal (`<nom>_reprise_cout`). */
+  nom: 'shopify' | 'woocommerce';
+  lecteur: LecteurCommande<C>;
+  /** La boutique branchée, l'attestation en vigueur, l'accès de lecture, ou ce qui les empêche (avant tout appel). */
+  ouvrir(tenantId: string): Promise<OuvertureReprise<A>>;
+  /** La boutique relue avant chaque écriture du job : son adresse et son état. */
+  boutique(tenantId: string): Promise<{ domaine: string; etat: string } | null>;
+  /** L'attestation EN VIGUEUR pour cette adresse, relue avant chaque écriture du job. */
+  attestation(tenantId: string, domaine: string): Promise<{ le: string } | null>;
+  lirePage(acces: A, p: { depuis: Date; apres: string | null; parPage: number; delaiMs: number }): Promise<PageCommandes<C>>;
+  sourceDuConsentement(domaine: string, a: { le: string }): string;
+  textes: {
+    coupee: string;
+    changee: string;
+    /** L'arrêt d'une reprise LONGUE dont l'accès ne lit plus tout l'historique. */
+    historiqueRetire: string;
+  };
+}
+
+/**
  * LE CÂBLAGE COMMUN de l'API (aperçu, lancement, état) et du worker (le job) : écrit une fois, pour qu'ils ne divergent
  * pas. Les magasins passent ENTIERS ou par une flèche : leurs méthodes lisent `this`. Le pool tient la transaction d'une
  * page (`ecrirePage`), dans laquelle les deux magasins écrivent par le client qu'elle leur passe.
@@ -165,9 +220,8 @@ export function cablerReprise(o: {
   /** L'offre effective de l'espace (le cache des offres). */
   offre: (tenantId: string) => Promise<Offre>;
 }): DepsReprise {
-  const joignabilite = new PgJoignabiliteStore(o.pool);
   return {
-    reprises: o.reprises,
+    ...cablerMoteurReprise({ ...o, ecriture: { etiquette: ETIQUETTE_SHOPIFY, neeDe: 'shopify' } }),
     boutique: async (tenantId) => {
       const a = await o.boutiques.acces(tenantId);
       if (!a) return null;
@@ -178,6 +232,25 @@ export function cablerReprise(o: {
     droits: (acces) => lireDroitsDeLApp(acces),
     attestation: (tenantId, domaine) => attestationEnVigueur({ store: o.boutiques }, tenantId, domaine),
     lirePage: (acces, p) => lirePageCommandes(acces, p),
+  };
+}
+
+/**
+ * Le câblage COMMUN aux plateformes : la base, les fiches, la transaction d'une page et la file. Seules l'étiquette et
+ * l'origine (`nee_de`) des fiches créées changent avec la plateforme ; le chemin reste celui de l'import des abonnés.
+ */
+export function cablerMoteurReprise(o: {
+  pool: Pool;
+  reprises: PgReprisesStore;
+  boutiques: Pick<PgShopifyStore, 'commandesConnues' | 'lierCommandeDans'>;
+  contacts: Pick<PgContactStore, 'fichesParNumeros' | 'numerosEnRefus' | 'effacementsDesNumeros' | 'placesContacts' | 'upsertManyByPhone'>;
+  enfiler: (job: JobReprise, quand: Date | undefined) => Promise<void>;
+  offre: (tenantId: string) => Promise<Offre>;
+  ecriture: { etiquette: string; neeDe: 'shopify' | 'woocommerce' };
+}): DepsMoteurReprise {
+  const joignabilite = new PgJoignabiliteStore(o.pool);
+  return {
+    reprises: o.reprises,
     commandesConnues: (tenantId, ids) => o.boutiques.commandesConnues(tenantId, ids),
     fichesParNumeros: (tenantId, numeros) => o.contacts.fichesParNumeros(tenantId, numeros),
     numerosEnRefus: (tenantId, numeros) => o.contacts.numerosEnRefus(tenantId, numeros),
@@ -196,10 +269,11 @@ export function cablerReprise(o: {
       let creees = 0;
       let crees = new Map<string, string>();
       if (p.fiches.length > 0) {
-        // 🔴 LE CHEMIN DE L'IMPORT DES ABONNÉS, pas une copie : consentante, étiquetée « Shopify », autorité `import` (un
-        // STOP n'est jamais levé ; un numéro de la liste de refus renaît en STOP), la limite de l'offre revérifiée.
+        // 🔴 LE CHEMIN DE L'IMPORT DES ABONNÉS, pas une copie : consentante, étiquetée par sa plateforme (« Shopify »,
+        // « WooCommerce »), autorité `import` (un STOP n'est jamais levé ; un numéro de la liste de refus renaît en STOP),
+        // la limite de l'offre revérifiée.
         const issues = await o.contacts.upsertManyByPhone({
-          tenantId, optInStatus: 'opted_in', optInSource: p.source, tags: [ETIQUETTE_SHOPIFY], autorite: 'import', neeDe: 'shopify',
+          tenantId, optInStatus: 'opted_in', optInSource: p.source, tags: [o.ecriture.etiquette], autorite: 'import', neeDe: o.ecriture.neeDe,
           contacts: p.fiches.map((f) => ({ phoneE164: f.numero, profileName: f.nom, fields: {} })),
         }, client);
         creees = issues.filter((i) => i === 'created').length;
@@ -298,12 +372,28 @@ export function repriseLongue(fenetreDebut: Date, lanceeLe: number): boolean {
  * l'a donnée et sa phrase se lisent dans son historique (`shopify_attestations`).
  */
 export function sourceDuConsentement(domaine: string, a: AttestationShopify): string {
-  return `rattrapage Shopify, attestation du ${a.le.slice(0, 10)} pour ${domaine}`;
+  return sourceDeRattrapage('Shopify', domaine, a.le);
 }
 
-function journaliserCout(tenantId: string, quoi: 'apercu' | 'rattrapage', parPage: number, cout: CoutRequete | undefined): void {
-  journaliser('info', 'shopify_reprise_cout', { tenantId, quoi, parPage, demande: cout?.demande ?? null, reel: cout?.reel ?? null });
+/** La même trace, pour la plateforme de la boutique (le moteur commun, WooCommerce compris). */
+export function sourceDeRattrapage(plateforme: 'Shopify' | 'WooCommerce', domaine: string, le: string): string {
+  return `rattrapage ${plateforme}, attestation du ${le.slice(0, 10)} pour ${domaine}`;
 }
+
+function journaliserCout(nom: 'shopify' | 'woocommerce', tenantId: string, quoi: 'apercu' | 'rattrapage', parPage: number, cout: CoutRequete | undefined): void {
+  journaliser('info', `${nom}_reprise_cout`, { tenantId, quoi, parPage, demande: cout?.demande ?? null, reel: cout?.reel ?? null });
+}
+
+/** Les commandes Shopify, lues comme le webhook les lit : le comportement d'avant le moteur commun. */
+export const LECTEUR_SHOPIFY: LecteurCommande<CommandeShopify> = {
+  id: (c) => String(c.id),
+  numero: (c, pays) => telephoneDeCommande(c, pays),
+  acheteur: (c, pays) => telephoneDeLAcheteur(c, pays),
+  nom: (c, numero, pays) => nomDeLAcheteur(c, numero, pays),
+  payeeLe: (c) => Date.parse(c.processed_at ?? ''),
+  details: (c, devise, maintenant) => detailsDeCommande(c, { devise }, maintenant),
+  clientId: (c) => (c.customer?.id ? String(c.customer.id) : null),
+};
 
 /**
  * L'aperçu SIMULE les créations d'une page à l'autre, sans rien écrire et sans rien garder au-delà de l'appel : les places
@@ -325,18 +415,27 @@ const numerosDe = (x: Numeros): string[] => [...new Set([x.numero, x.acheteur])]
  * lectures sont groupées par page, jamais une par commande.
  */
 export async function rattacher(
-  deps: Pick<DepsReprise, 'commandesConnues' | 'fichesParNumeros' | 'numerosEnRefus' | 'effacements' | 'commandesSansWhatsapp' | 'purgesAvantTrace' | 'places' | 'ecrirePage' | 'maintenant'>,
-  tenantId: string, commandes: readonly CommandeLue[], boutique: { pays: string | null; devise: string | null },
+  deps: DepsRattacher, tenantId: string, commandes: readonly CommandeLue[], boutique: { pays: string | null; devise: string | null },
   mode: { source: string } | { simulation: Simulation },
+): Promise<ComptesReprise> {
+  return rattacherAvec(LECTEUR_SHOPIFY, deps, tenantId, commandes, boutique, mode);
+}
+
+type DepsRattacher = Pick<DepsReprise, 'commandesConnues' | 'fichesParNumeros' | 'numerosEnRefus' | 'effacements' | 'commandesSansWhatsapp' | 'purgesAvantTrace' | 'places' | 'ecrirePage' | 'maintenant'>;
+
+/** `rattacher`, pour les commandes d'une plateforme quelconque, lues par son lecteur. */
+export async function rattacherAvec<C>(
+  lecteur: LecteurCommande<C>, deps: DepsRattacher, tenantId: string, commandes: readonly CommandeLue<C>[],
+  boutique: { pays: string | null; devise: string | null }, mode: { source: string } | { simulation: Simulation },
 ): Promise<ComptesReprise> {
   const comptes = { ...zero(), lues: commandes.length };
   if (commandes.length === 0) return comptes;
   const sim = 'simulation' in mode ? mode.simulation : null;
-  const connues = await deps.commandesConnues(tenantId, commandes.map((c) => String(c.corps.id)));
+  const connues = await deps.commandesConnues(tenantId, commandes.map((c) => lecteur.id(c.corps)));
   const numeros = new Map<string, Numeros>();
   for (const c of commandes) {
-    const id = String(c.corps.id);
-    if (!connues.has(id)) numeros.set(id, { numero: telephoneDeCommande(c.corps, boutique.pays), acheteur: telephoneDeLAcheteur(c.corps, boutique.pays) });
+    const id = lecteur.id(c.corps);
+    if (!connues.has(id)) numeros.set(id, { numero: lecteur.numero(c.corps, boutique.pays), acheteur: lecteur.acheteur(c.corps, boutique.pays) });
   }
   const tous = [...new Set([...numeros.values()].flatMap(numerosDe))];
   const fiches = tous.length > 0 ? await deps.fichesParNumeros(tenantId, tous) : new Map<string, string>();
@@ -350,12 +449,12 @@ export async function rattacher(
   const morts = aJuger.length > 0 ? await deps.commandesSansWhatsapp(tenantId, aJuger.map(([id]) => id)) : new Set<string>();
   // 🔴 Une commande payée avant la trace (ou à une date illisible) ne se juge pas sur elle : l'espace se lit une fois par
   // page, et seulement s'il y en a une à juger.
-  const payeeAvantTrace = (c: CommandeLue): boolean => {
-    const p = Date.parse(c.corps.processed_at ?? '');
+  const payeeAvantTrace = (c: CommandeLue<C>): boolean => {
+    const p = lecteur.payeeLe(c.corps);
     return Number.isNaN(p) || p < TRACE_DES_EFFACEMENTS_DEPUIS.getTime();
   };
   const idsAJuger = new Set(aJuger.map(([id]) => id));
-  const purgesAvantTrace = commandes.some((c) => idsAJuger.has(String(c.corps.id)) && payeeAvantTrace(c))
+  const purgesAvantTrace = commandes.some((c) => idsAJuger.has(lecteur.id(c.corps)) && payeeAvantTrace(c))
     ? await deps.purgesAvantTrace(tenantId)
     : false;
   // Une commande dont WhatsApp a refusé le numéro (celui de son message, `numero`) le dit pour toute commande qui le porte.
@@ -372,13 +471,13 @@ export async function rattacher(
    * illisible, devant une trace, vaut un paiement d'avant. Une commande payée APRÈS l'effacement est une nouvelle
    * commande : sa fiche se crée, comme le webhook l'aurait fait.
    */
-  const bloquee = (c: CommandeLue, x: Numeros): boolean => {
+  const bloquee = (c: CommandeLue<C>, x: Numeros): boolean => {
     const siens = numerosDe(x);
     if (siens.some((n) => enRefus.has(n) || numerosMorts.has(n))) return true;
     if (purgesAvantTrace && payeeAvantTrace(c)) return true;
     const effaceLe = siens.map((n) => effaces.get(n)?.getTime()).filter((t): t is number => t !== undefined);
     if (effaceLe.length === 0) return false;
-    const payeLe = Date.parse(c.corps.processed_at ?? '');
+    const payeLe = lecteur.payeeLe(c.corps);
     return Number.isNaN(payeLe) || Math.max(...effaceLe) >= payeLe;
   };
 
@@ -386,11 +485,11 @@ export async function rattacher(
   const refusees = new Set<string>();
   const liaisons: Liaison[] = [];
   const maintenant = deps.maintenant ?? Date.now;
-  const lier = (c: CommandeLue, vers: { contactId: string } | { numero: string }): void => {
+  const lier = (c: CommandeLue<C>, vers: { contactId: string } | { numero: string }): void => {
     if (sim !== null) return;
-    const details = detailsDeCommande(c.corps, { devise: boutique.devise }, maintenant);
+    const details = lecteur.details(c.corps, boutique.devise, maintenant);
     const lignes = details.lignes && c.lignesTronquees ? { ...details.lignes, tronquees: true } : details.lignes;
-    liaisons.push({ commandeId: String(c.corps.id), clientId: c.corps.customer?.id ? String(c.corps.customer.id) : null, details: { ...details, lignes }, ...vers });
+    liaisons.push({ commandeId: lecteur.id(c.corps), clientId: lecteur.clientId(c.corps), details: { ...details, lignes }, ...vers });
   };
   // La fiche qu'une commande rejoint : la première de ses numéros qui existe, ou que cette page (ou une page précédente de
   // l'aperçu) crée. Le rattachement à une fiche déjà là ne lit pas la trace : seule une CRÉATION la lit.
@@ -403,7 +502,7 @@ export async function rattacher(
     return null;
   };
   for (const c of commandes) {
-    const id = String(c.corps.id);
+    const id = lecteur.id(c.corps);
     const connue = connues.get(id);
     if (connue !== undefined) {
       comptes.deja += 1;
@@ -419,7 +518,7 @@ export async function rattacher(
     if (x.acheteur === null || bloquee(c, x)) { comptes.sansFiche += 1; continue; }
     // 🔴 La limite de contacts de l'offre n'est jamais dépassée : au-delà, la commande est comptée, rien n'est gardé.
     if (refusees.has(x.acheteur) || sim?.refusees.has(x.acheteur) || libres <= 0) { refusees.add(x.acheteur); comptes.horsPlafond += 1; continue; }
-    aCreer.set(x.acheteur, nomDeLAcheteur(c.corps, x.acheteur, boutique.pays));
+    aCreer.set(x.acheteur, lecteur.nom(c.corps, x.acheteur, boutique.pays));
     libres -= 1;
     comptes.rattachees += 1;
     lier(c, { numero: x.acheteur });
@@ -445,10 +544,9 @@ export async function rattacher(
  * l'app : identifiants, app désinstallée, droit `read_products` absent), `passager` (Shopify n'a pas répondu, réessayer).
  * L'attestation se lit AVANT tout appel à Shopify : sans elle, rien n'est lu.
  */
-async function ouvrir(deps: Pick<DepsReprise, 'boutique' | 'jeton' | 'droits' | 'attestation'>, tenantId: string): Promise<
-  | { ok: true; boutique: { domaine: string; pays: string | null; devise: string | null }; jeton: string; toutHistorique: boolean }
-  | (RefusRattrapage & { statut: 409 | 503; nature: 'boutique' | 'refus' | 'passager' })
-> {
+async function ouvrirShopify(
+  deps: Pick<DepsReprise, 'boutique' | 'jeton' | 'droits' | 'attestation'>, tenantId: string,
+): Promise<OuvertureReprise<AccesShopify>> {
   const b = await deps.boutique(tenantId);
   if (!b) return { ...refus(409, AUCUNE_BOUTIQUE), nature: 'boutique' };
   if (b.etat !== 'connectee') return { ...refus(409, BOUTIQUE_COUPEE), nature: 'boutique' };
@@ -460,7 +558,28 @@ async function ouvrir(deps: Pick<DepsReprise, 'boutique' | 'jeton' | 'droits' | 
   const d = await deps.droits({ domaine: b.domaine, jeton: j.jeton });
   if (!d.ok) return d.code === 'passager' ? { ...refus(503, d.message), nature: 'passager' } : { ...refus(409, d.message), nature: 'refus' };
   if (!d.droits.includes('read_products')) return { ...refus(409, SANS_READ_PRODUCTS), nature: 'refus' };
-  return { ok: true, boutique: { domaine: b.domaine, pays: b.pays, devise: b.devise }, jeton: j.jeton, toutHistorique: d.droits.includes('read_all_orders') };
+  return {
+    ok: true, boutique: { domaine: b.domaine, pays: b.pays, devise: b.devise }, acces: { domaine: b.domaine, jeton: j.jeton },
+    toutHistorique: d.droits.includes('read_all_orders'),
+  };
+}
+
+type AccesShopify = { domaine: string; jeton: string };
+
+/** L'adaptateur Shopify du moteur commun : ses dépendances d'avant le moteur, ses phrases, son lecteur de commandes. */
+export function plateformeShopify(
+  deps: Pick<DepsReprise, 'boutique' | 'jeton' | 'droits' | 'attestation' | 'lirePage'>,
+): PlateformeReprise<CommandeShopify, AccesShopify> {
+  return {
+    nom: 'shopify',
+    lecteur: LECTEUR_SHOPIFY,
+    ouvrir: (tenantId) => ouvrirShopify(deps, tenantId),
+    boutique: (tenantId) => deps.boutique(tenantId),
+    attestation: (tenantId, domaine) => deps.attestation(tenantId, domaine),
+    lirePage: (acces, p) => deps.lirePage(acces, p),
+    sourceDuConsentement: (domaine, a) => sourceDeRattrapage('Shopify', domaine, a.le),
+    textes: { coupee: BOUTIQUE_COUPEE, changee: BOUTIQUE_CHANGEE, historiqueRetire: READ_ALL_ORDERS_RETIRE },
+  };
 }
 
 /** Le refus d'une ouverture, rendu sans sa nature (qui ne sert qu'au job), sa cause gardée. */
@@ -473,7 +592,14 @@ const refusDOuverture = ({ statut, message, cause }: RefusRattrapage): RefusRatt
  * lues rend leurs comptes, dits partiels, plutôt qu'un refus.
  */
 export async function apercuReprise(deps: DepsReprise, tenantId: string): Promise<IssueRattrapage<ApercuRepriseVue>> {
-  const o = await ouvrir(deps, tenantId);
+  return apercuAvec(deps, plateformeShopify(deps), tenantId);
+}
+
+/** L'aperçu, pour la boutique d'une plateforme quelconque. */
+export async function apercuAvec<C, A>(
+  deps: DepsMoteurReprise, plateforme: PlateformeReprise<C, A>, tenantId: string,
+): Promise<IssueRattrapage<ApercuRepriseVue>> {
+  const o = await plateforme.ouvrir(tenantId);
   if (!o.ok) return refusDOuverture(o);
   const maintenant = deps.maintenant ?? Date.now;
   const debut = maintenant();
@@ -490,16 +616,16 @@ export async function apercuReprise(deps: DepsReprise, tenantId: string): Promis
   for (;;) {
     const reste = BUDGET_LECTURE_MS - (maintenant() - debut);
     if (reste <= 1_000) return { ok: true, valeur: vue(false) };
-    const page = await deps.lirePage({ domaine: o.boutique.domaine, jeton: o.jeton }, { depuis: fenetre, apres, parPage, delaiMs: Math.min(DELAI_PAGE_MS, reste) });
+    const page = await plateforme.lirePage(o.acces, { depuis: fenetre, apres, parPage, delaiMs: Math.min(DELAI_PAGE_MS, reste) });
     if (!page.ok) {
       if (page.code === 'trop_lourd' && parPage > 1) { parPage = Math.max(1, Math.floor(parPage / 2)); continue; }
       // Un accès refusé dit quoi régler, même après des pages lues ; une autre panne garde ce qui est déjà compté.
       if (pages > 0 && page.code !== 'acces_refuse') return { ok: true, valeur: vue(false) };
       return { ok: false, statut: page.code === 'acces_refuse' ? 409 : 503, message: page.message };
     }
-    if (pages === 0) journaliserCout(tenantId, 'apercu', parPage, page.cout);
+    if (pages === 0) journaliserCout(plateforme.nom, tenantId, 'apercu', parPage, page.cout);
     pages += 1;
-    const c = await rattacher(deps, tenantId, page.commandes, o.boutique, { simulation });
+    const c = await rattacherAvec(plateforme.lecteur, deps, tenantId, page.commandes, o.boutique, { simulation });
     for (const k of Object.keys(c) as Array<keyof ComptesReprise>) total[k] += c[k];
     total.ecartees += page.ecartees;
     if (page.suivant === null) return { ok: true, valeur: vue(true) };
@@ -527,7 +653,14 @@ function vueApercu(
  * refuserait tout lancement pendant 15 minutes.
  */
 export async function lancerReprise(deps: DepsReprise, tenantId: string, par: string | null): Promise<IssueRattrapage<RepriseShopifyVue>> {
-  const o = await ouvrir(deps, tenantId);
+  return lancerAvec(deps, plateformeShopify(deps), tenantId, par);
+}
+
+/** Le lancement, pour la boutique d'une plateforme quelconque. */
+export async function lancerAvec<C, A>(
+  deps: DepsMoteurReprise, plateforme: PlateformeReprise<C, A>, tenantId: string, par: string | null,
+): Promise<IssueRattrapage<RepriseShopifyVue>> {
+  const o = await plateforme.ouvrir(tenantId);
   if (!o.ok) return refusDOuverture(o);
   const maintenant = deps.maintenant ?? Date.now;
   const laFenetre = await fenetreDuRattrapage(deps, tenantId, o.toutHistorique);
@@ -569,9 +702,14 @@ export function vueReprise(r: Reprise, maintenant: number): RepriseShopifyVue {
  * Tenu, le bail ferait réenfiler chaque rejeu sans rien user, sans fin, et refuserait toute relance.
  */
 export async function traiterReprise(deps: DepsReprise, data: unknown): Promise<void> {
+  return traiterAvec(deps, plateformeShopify(deps), data);
+}
+
+/** Un passage du job, pour la boutique d'une plateforme quelconque. */
+export async function traiterAvec<C, A>(deps: DepsMoteurReprise, plateforme: PlateformeReprise<C, A>, data: unknown): Promise<void> {
   const j = schemaJobReprise.safeParse(data);
   if (!j.success) {
-    journaliser('warn', 'shopify_reprise_illisible', { erreur: j.error.issues[0]?.message ?? 'invalide' });
+    journaliser('warn', `${plateforme.nom}_reprise_illisible`, { erreur: j.error.issues[0]?.message ?? 'invalide' });
     return;
   }
   const { tenantId, repriseId } = j.data;
@@ -582,28 +720,28 @@ export async function traiterReprise(deps: DepsReprise, data: unknown): Promise<
     return;
   }
   try {
-    await passage(deps, j.data, prise.jeton, prise.reprise);
+    await passage(deps, plateforme, j.data, prise.jeton, prise.reprise);
   } catch (err) {
     await deps.reprises.relacher(repriseId, tenantId, prise.jeton).catch(() => undefined);
     throw err;
   }
 }
 
-async function passage(deps: DepsReprise, job: JobReprise, jeton: string, reprise: Reprise): Promise<void> {
+async function passage<C, A>(deps: DepsMoteurReprise, plateforme: PlateformeReprise<C, A>, job: JobReprise, jeton: string, reprise: Reprise): Promise<void> {
   const { tenantId, repriseId } = job;
   const finir = (statut: 'termine' | 'refuse' | 'erreur', erreur: string | null, ajout?: ComptesReprise) =>
     deps.reprises.finir(repriseId, tenantId, jeton, statut, erreur, ajout);
-  const o = await ouvrir(deps, tenantId);
+  const o = await plateforme.ouvrir(tenantId);
   if (!o.ok) {
     if (o.nature === 'passager') throw new Error(o.message);
     // Le lancement l'a exigée : absente ici, l'attestation a été retirée depuis.
     await finir(o.nature === 'boutique' ? 'erreur' : 'refuse', o.cause === 'attestation_absente' ? PHRASE_ATTESTATION_RETIREE : o.message);
     return;
   }
-  if (o.boutique.domaine !== reprise.domaine) { await finir('erreur', BOUTIQUE_CHANGEE); return; }
+  if (o.boutique.domaine !== reprise.domaine) { await finir('erreur', plateforme.textes.changee); return; }
   const maintenant = deps.maintenant ?? Date.now;
   // 🔴 Une reprise LONGUE sans `read_all_orders` : Shopify ne rendrait que 60 jours, en silence, et elle se dirait finie.
-  if (repriseLongue(reprise.fenetreDebut, reprise.commenceLe.getTime()) && !o.toutHistorique) { await finir('refuse', READ_ALL_ORDERS_RETIRE); return; }
+  if (repriseLongue(reprise.fenetreDebut, reprise.commenceLe.getTime()) && !o.toutHistorique) { await finir('refuse', plateforme.textes.historiqueRetire); return; }
   const debut = maintenant();
   let apres = reprise.curseur;
   let parPage = PAR_PAGE_REPRISE;
@@ -616,21 +754,23 @@ async function passage(deps: DepsReprise, job: JobReprise, jeton: string, repris
       await deps.reprises.relacher(repriseId, tenantId, jeton);
       return;
     }
-    const page = await deps.lirePage({ domaine: o.boutique.domaine, jeton: o.jeton }, { depuis: reprise.fenetreDebut, apres, parPage, delaiMs: DELAI_PAGE_MS });
+    const page = await plateforme.lirePage(o.acces, { depuis: reprise.fenetreDebut, apres, parPage, delaiMs: DELAI_PAGE_MS });
     if (!page.ok) {
       if (page.code === 'trop_lourd' && parPage > 1) { parPage = Math.max(1, Math.floor(parPage / 2)); continue; }
       if (page.code === 'acces_refuse') { await finir('refuse', page.message); return; }
       throw new Error(page.message);
     }
-    if (premiere) { journaliserCout(tenantId, 'rattrapage', parPage, page.cout); premiere = false; }
+    if (premiere) { journaliserCout(plateforme.nom, tenantId, 'rattrapage', parPage, page.cout); premiere = false; }
     // 🔴 La boutique relue avant d'écrire : coupée, effacée ou remplacée pendant le passage, on s'arrête sans rien écrire.
-    const b = await deps.boutique(tenantId);
-    if (!b || b.etat !== 'connectee') { await finir('erreur', BOUTIQUE_COUPEE); return; }
-    if (b.domaine !== reprise.domaine) { await finir('erreur', BOUTIQUE_CHANGEE); return; }
+    const b = await plateforme.boutique(tenantId);
+    if (!b || b.etat !== 'connectee') { await finir('erreur', plateforme.textes.coupee); return; }
+    if (b.domaine !== reprise.domaine) { await finir('erreur', plateforme.textes.changee); return; }
     // 🔴 L'attestation relue avant d'écrire : retirée pendant le passage, plus aucune fiche ne naît consentante sur sa foi.
-    const attestation = await deps.attestation(tenantId, reprise.domaine);
+    const attestation = await plateforme.attestation(tenantId, reprise.domaine);
     if (attestation === null) { await finir('refuse', PHRASE_ATTESTATION_RETIREE); return; }
-    const comptes = await rattacher(deps, tenantId, page.commandes, o.boutique, { source: sourceDuConsentement(reprise.domaine, attestation) });
+    const comptes = await rattacherAvec(plateforme.lecteur, deps, tenantId, page.commandes, o.boutique, {
+      source: plateforme.sourceDuConsentement(reprise.domaine, attestation),
+    });
     // La dernière page et la fin dans la MÊME écriture : un échec entre les deux ferait relire et recompter la page.
     if (page.suivant === null) { await finir('termine', null, comptes); return; }
     if (!(await deps.reprises.avancer(repriseId, tenantId, jeton, page.suivant, comptes))) return;

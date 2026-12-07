@@ -183,7 +183,8 @@ export interface SuiviSegmentsVue {
    * `rattrapeesDepuis` (lot 5) : le début de la fenêtre du dernier rattrapage terminé des commandes ; absent d'une API plus
    * ancienne, ou sans rattrapage.
    */
-  boutique: { devise: string | null; commandesDepuis: string; coupeeLe: string | null; rattrapeesDepuis?: string } | null;
+  /** `plateforme` : absente d'une API d'avant le lot 3 de WooCommerce, qui ne connaissait que Shopify. */
+  boutique: { plateforme?: 'shopify' | 'woocommerce'; devise: string | null; commandesDepuis: string; coupeeLe: string | null; rattrapeesDepuis?: string } | null;
   /** Depuis quand l'activité (message reçu, clic attribué) est complète ; avant, seul ce qui restait conservé. */
   activiteCompleteDepuis: string;
   /**

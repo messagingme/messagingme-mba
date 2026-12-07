@@ -413,6 +413,9 @@ Tools marked "OAuth connection required" act on behalf of a person: an API key d
 | connect_woocommerce | mcp:write OAuth connection required | Connect a WooCommerce store: the link to the WordPress Approve screen, opened as an administrator; no key goes through Claude. |
 | set_woocommerce_automation | mcp:write OAuth connection required | Turn a WooCommerce order message on or off (paid, completed), and attest the customers’ consent. |
 | get_woocommerce_state | mcp:read OAuth connection required | The WooCommerce store state: connected or not, its webhooks, the consent attestation, and its two order messages. |
+| preview_woocommerce_order_history | mcp:read OAuth connection required | Count, writing nothing, the paid orders of the WooCommerce store (60 days, or 24 months on Pro): already known, to attach, buyer records to create within the plan’s free places, without a record or a phone, left out. |
+| import_woocommerce_order_history | mcp:write OAuth connection required | Catch up the paid orders of the WooCommerce store (60 days, or 24 months on Pro): each one joins the record of its phone, or the one created for its buyer, opted in on the strength of the merchant’s attestation, with its amount and products; no message sent. |
+| get_woocommerce_order_history | mcp:read OAuth connection required | The state of the last WooCommerce orders catch-up: running, done or stopped, and its counts. |
 | disconnect_woocommerce | mcp:write OAuth connection required | Disconnect the WooCommerce store: its webhooks and keys go, the messages turn off, contacts and orders stay. |
 
 ### Calendly

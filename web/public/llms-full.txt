@@ -5733,6 +5733,9 @@ Les outils marqués « connexion OAuth requise » agissent au nom d’une person
 | connect_woocommerce | mcp:write connexion OAuth requise | Brancher une boutique WooCommerce : le lien de l’écran « Approuver » de WordPress, à ouvrir en administrateur ; aucune clé ne passe par Claude. |
 | set_woocommerce_automation | mcp:write connexion OAuth requise | Allumer ou éteindre un message de commande WooCommerce (payée, terminée), et attester le consentement des clients. |
 | get_woocommerce_state | mcp:read connexion OAuth requise | L’état de la boutique WooCommerce : branchée ou non, ses webhooks, l’attestation du consentement, et ses deux messages de commande. |
+| preview_woocommerce_order_history | mcp:read connexion OAuth requise | Compter, sans rien écrire, les commandes payées de la boutique WooCommerce (60 jours, ou 24 mois en formule Pro) : déjà connues, à rattacher, fiches d’acheteurs à créer dans les places de l’offre, sans fiche ou sans numéro, écartées. |
+| import_woocommerce_order_history | mcp:write connexion OAuth requise | Rattraper les commandes payées de la boutique WooCommerce (60 jours, ou 24 mois en formule Pro) : chacune rejoint la fiche de son numéro, ou celle créée pour son acheteur, consentante sur la foi de l’attestation du marchand, avec son montant et ses produits ; aucun message envoyé. |
+| get_woocommerce_order_history | mcp:read connexion OAuth requise | L’état du dernier rattrapage des commandes WooCommerce : en cours, terminé ou arrêté, et ses comptes. |
 | disconnect_woocommerce | mcp:write connexion OAuth requise | Débrancher la boutique WooCommerce : ses webhooks et ses clés partent, les messages s’éteignent, contacts et commandes restent. |
 
 ### Calendly

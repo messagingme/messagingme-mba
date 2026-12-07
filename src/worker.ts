@@ -43,6 +43,7 @@ import { FILE_KLAVIYO, cablerSynchroKlaviyo, relancerKlaviyoDues, traiterKlaviyo
 import { cablerTravailSheets, traiterTravailSheets } from './google/cablage-travail';
 import { FILE_GOOGLE_SHEETS } from './google/travail';
 import { PgWooStore } from './woocommerce/store.pg';
+import { FILE_REPRISE_WOO, cablerRepriseWoo, traiterRepriseWoo } from './woocommerce/reprise';
 import { FILE_WOO_BRANCHEMENT, finaliserBranchement, jobBranchementWoo } from './woocommerce/finalisation';
 import { creerWebhook, lireReglages, listerNosWebhooks, reactiverWebhook, sonderBoutique } from './woocommerce/api';
 import { PgKlaviyoStore } from './klaviyo/klaviyo.pg';
@@ -720,6 +721,21 @@ export async function demarrerWorker(): Promise<void> {
       baseApi: config.PUBLIC_API_URL,
     }, job.data);
   });
+
+  /**
+   * Le rattrapage des commandes WooCommerce passées (lot 3) : le MÊME câblage que l'API (`cablerRepriseWoo`), le moteur du
+   * rattrapage Shopify par l'adaptateur WooCommerce. Le job tient la reprise par un bail et se réenfile à son curseur.
+   */
+  const depsRepriseWoo = cablerRepriseWoo({
+    pool,
+    reprises: new PgReprisesStore(pool),
+    boutiques: new PgShopifyStore(pool, config.ENCRYPTION_KEY),
+    contacts: contactStore,
+    woo: wooStore,
+    enfiler: async (job, quand) => { await queue.enqueue(FILE_REPRISE_WOO, job, { groupId: job.tenantId, ...(quand ? { startAfter: quand } : {}) }); },
+    offre: async (t) => (await offres.offreDe(t)).offre,
+  });
+  await queue.work(FILE_REPRISE_WOO, async (data) => { await traiterRepriseWoo(depsRepriseWoo, data); });
 
   /**
    * L'issue d'un événement envoyé à l'agent de Meta, relue 20 s après, et une relance sur une panne passagère de Meta

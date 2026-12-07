@@ -161,7 +161,7 @@ describe('find_contacts', () => {
  * sans boutique, qui viserait sinon tout l'espace (« au plus 0 commande »).
  */
 describe('les segments de l’assistant', () => {
-  const BOUTIQUE = { devise: 'EUR', commandesDepuis: new Date('2026-11-03T10:00:00Z'), coupeeLe: null };
+  const BOUTIQUE = { plateforme: 'shopify' as const, devise: 'EUR', commandesDepuis: new Date('2026-11-03T10:00:00Z'), coupeeLe: null };
 
   it('les six critères, traduits dans le contrat commun', async () => {
     const { d } = deps({ boutique: BOUTIQUE });
@@ -427,7 +427,7 @@ describe('les segments de l’assistant', () => {
  * dans la réponse de `find_contacts`. Jamais mêlé au `tags` des étiquettes Messaging Me.
  */
 describe('les étiquettes Shopify de l’assistant', () => {
-  const BOUTIQUE_6B: SuiviSegments['boutique'] = { devise: 'EUR', commandesDepuis: new Date('2026-11-03T10:00:00Z'), coupeeLe: null };
+  const BOUTIQUE_6B: SuiviSegments['boutique'] = { plateforme: 'shopify' as const, devise: 'EUR', commandesDepuis: new Date('2026-11-03T10:00:00Z'), coupeeLe: null };
 
   it('🔴 traduites dans le contrat commun, à part des étiquettes Messaging Me du même mot', async () => {
     const { d } = deps({ boutique: BOUTIQUE_6B });
@@ -488,7 +488,7 @@ describe('les étiquettes Shopify de l’assistant', () => {
  * se juge en base (`tests/segments-shopify-refus.test.ts`).
  */
 describe('les segments Shopify de l’assistant', () => {
-  const BOUTIQUE_6C: SuiviSegments['boutique'] = { devise: 'EUR', commandesDepuis: new Date('2026-11-03T10:00:00Z'), coupeeLe: null };
+  const BOUTIQUE_6C: SuiviSegments['boutique'] = { plateforme: 'shopify' as const, devise: 'EUR', commandesDepuis: new Date('2026-11-03T10:00:00Z'), coupeeLe: null };
 
   it('🔴 traduits dans le contrat commun : ids et mode, « all » par défaut', async () => {
     const { d } = deps({ boutique: BOUTIQUE_6C });
@@ -531,7 +531,7 @@ describe('les segments Shopify de l’assistant', () => {
 });
 
 describe('order_vs_analysis (lot 7b) : la commande et la dernière analyse, en Entreprise', () => {
-  const BOUTIQUE: SuiviSegments['boutique'] = { devise: 'EUR', commandesDepuis: new Date('2026-11-03T10:00:00Z'), coupeeLe: null };
+  const BOUTIQUE: SuiviSegments['boutique'] = { plateforme: 'shopify' as const, devise: 'EUR', commandesDepuis: new Date('2026-11-03T10:00:00Z'), coupeeLe: null };
   it('traduit dans le contrat commun, avec les filtres d’analyse', async () => {
     const { d } = deps({ boutique: BOUTIQUE });
     expect(await lireCibleMcp({ order_vs_analysis: 'analyse_apres_commande' }, ENTREPRISE, d, T, { identifiants: true })).toEqual({

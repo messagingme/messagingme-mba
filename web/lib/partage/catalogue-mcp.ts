@@ -387,6 +387,9 @@ export const CATALOGUE_MCP = {
   connect_woocommerce: { scope: 'mcp:write', exigePersonne: true },
   set_woocommerce_automation: { scope: 'mcp:write', exigePersonne: true },
   disconnect_woocommerce: { scope: 'mcp:write', exigePersonne: true },
+  preview_woocommerce_order_history: { scope: 'mcp:read', exigePersonne: true },
+  import_woocommerce_order_history: { scope: 'mcp:write', exigePersonne: true },
+  get_woocommerce_order_history: { scope: 'mcp:read', exigePersonne: true },
   /**
    * L'intégration Calendly (tâche 9 du plan Calendly) : son état seul, au nom d'une personne comme la carte, réservée aux
    * admins. Brancher et débrancher restent dans la console : un jeton ne passe jamais par une conversation.

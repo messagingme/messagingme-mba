@@ -31,6 +31,8 @@ export const schemaCommandeWoo = z.object({
   billing: adresse,
   shipping: adresse,
   line_items: z.array(z.unknown()).nullish().catch(null),
+  // La source de la commande (lot 3, la preuve par UTM) : WooCommerce 8.5 et au-delà la note ici.
+  meta_data: z.array(z.unknown()).nullish().catch(null),
 });
 export type CommandeWoo = z.infer<typeof schemaCommandeWoo>;
 
@@ -106,6 +108,26 @@ export function valeursDeLaCommande(c: CommandeWoo, langue: string): Partial<Rec
     if (v !== null) out[cle] = v;
   }
   return out;
+}
+
+const PREFIXE_UTM = '_wc_order_attribution_utm_';
+const metaWoo = z.object({ key: z.string().max(200), value: z.unknown() });
+
+/**
+ * Les UTM de la visite qui a mené à la commande, tels que WooCommerce les note (lot 3, la preuve par UTM) : ses
+ * métadonnées `_wc_order_attribution_utm_source`, `_medium` et `_campaign`, que l'API REST rend dans `meta_data` (mesuré
+ * le 2026-12-07 sur WooCommerce 11.3.1). `null` sans aucune : une boutique d'avant la 8.5, ou qui n'en note pas. Une
+ * entrée illisible est sautée ; c'est `modeleDesUtm` qui dit ensuite si ce sont les NÔTRES.
+ */
+export function utmDeCommandeWoo(c: CommandeWoo): { source: string | null; medium: string | null; campaign: string | null } | null {
+  const lus = new Map<string, string>();
+  for (const brute of c.meta_data ?? []) {
+    const m = metaWoo.safeParse(brute);
+    if (!m.success || !m.data.key.startsWith(PREFIXE_UTM) || typeof m.data.value !== 'string') continue;
+    lus.set(m.data.key.slice(PREFIXE_UTM.length), m.data.value.slice(0, 512));
+  }
+  if (lus.size === 0) return null;
+  return { source: lus.get('source') ?? null, medium: lus.get('medium') ?? null, campaign: lus.get('campaign') ?? null };
 }
 
 /** L'identifiant de la commande dans les tables communes (`shopify_commandes`) : préfixé, jamais confondu avec Shopify. */

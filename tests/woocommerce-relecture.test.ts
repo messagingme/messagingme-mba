@@ -73,7 +73,8 @@ function monter(m: Monde): DepsRelectureWoo {
   const traitement: DepsTraitementWoo = {
     store: m,
     commandes: { lierCommande: async () => undefined },
-    ventes: { touches: async () => [], enregistrer: async () => 'enregistree' },
+    ventes: { touches: async () => [], enregistrer: async () => 'enregistree', derniereToucheDuModele: async () => null, derniereCampagneDuModele: async () => null },
+    joignabilite: { noterExpedition: async () => undefined },
     envoyer: async (_t, corps) => {
       m.envois.push(String((corps as { idempotencyKey: string }).idempotencyKey));
       return { statut: 201, corps: { sendId: 's', opening: 'whatsapp_template', recipientCount: 1, created: 1, matched: 0, skipped: [], skippedTotal: 0 } };

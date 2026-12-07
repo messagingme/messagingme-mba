@@ -38,7 +38,9 @@ import { saisieDeCreation as creationWidget, saisieDeModification as modificatio
 import { corpsBlocage, corpsEnMasse, corpsPurge, saisieDeContact } from '../../src/http/contacts';
 import { corpsApercuImport, saisieImportCsv } from '../../src/http/import';
 import { corpsCleKlaviyo, corpsSegmentsKlaviyo } from '../../src/http/klaviyo';
-import { corpsAttestation as corpsAttestationWoo, corpsDemande as corpsDemandeWoo, corpsLigne as corpsLigneWoo } from '../../src/http/woocommerce';
+import {
+  corpsAttestation as corpsAttestationWoo, corpsDemande as corpsDemandeWoo, corpsLigne as corpsLigneWoo, corpsRattrapageWoo,
+} from '../../src/http/woocommerce';
 import { saisieFicheOperateur } from '../../src/crm/editer-fiche-operateur';
 import type { Correspondance } from './schemas';
 
@@ -231,6 +233,8 @@ export const CHAMPS: Readonly<Record<string, Corps>> = {
     absents: { langue: 'la langue de la phrase historisée : la console envoie la sienne, Claude atteste dans la phrase française' },
   },
   'PUT /integrations/woocommerce/lignes/:evenement': { schema: corpsLigneWoo, noms: { actif: 'active' } },
+  // Le rattrapage (lot 3) : un corps vide ; l'attestation de l'outil passe par la route d'attestation.
+  'POST /integrations/woocommerce/commandes/rattrapage': { schema: corpsRattrapageWoo },
   // Le chantier Shopify à part est fini le 2026-11-26 : l'interrupteur d'une automation, son délai, et l'attestation.
   'PUT /integrations/shopify/lignes/:evenement': { schema: corpsLigne, noms: { actif: 'active', delaiMinutes: 'delay_minutes', agentId: 'agent_id' } },
   'PATCH /integrations/shopify/messages/:evenement': {

@@ -196,7 +196,7 @@ The tools of the MCP server, by family:
 - **Chat bubble**: `list_widgets`, `create_widget`, `update_widget`, `delete_widget`
 - **Shopify store**: `connect_shopify`, `set_shopify_message`, `get_shopify_state`, `preview_shopify_customers`, `import_shopify_customers`, `preview_shopify_order_history`, `import_shopify_order_history`, `get_shopify_order_history`, `sync_shopify_customer_tags`, `disconnect_shopify`, `resume_shopify_store`, `withdraw_shopify_consent`, `get_shopify_purchases`
 - **Klaviyo**: `get_klaviyo_state`, `connect_klaviyo`, `sync_klaviyo_segments`, `disconnect_klaviyo`
-- **WooCommerce store**: `connect_woocommerce`, `set_woocommerce_automation`, `get_woocommerce_state`, `disconnect_woocommerce`
+- **WooCommerce store**: `connect_woocommerce`, `set_woocommerce_automation`, `get_woocommerce_state`, `preview_woocommerce_order_history`, `import_woocommerce_order_history`, `get_woocommerce_order_history`, `disconnect_woocommerce`
 - **Calendly**: `get_calendly_state`
 - **Google Sheets**: `get_google_sheets_state`
 - **Webhooks**: `create_webhook_endpoint`, `list_webhook_endpoints`, `update_webhook_endpoint`, `delete_webhook_endpoint`, `send_test_event`, `get_webhook_deliveries`, `replay_webhook_delivery`, `replay_failed_deliveries`, `list_incoming_webhooks`, `get_incoming_webhook`, `create_incoming_webhook`, `update_incoming_webhook`, `delete_incoming_webhook`, `set_incoming_webhook_secret`, `erase_incoming_webhook_payload`

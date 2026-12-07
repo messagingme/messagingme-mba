@@ -101,7 +101,7 @@ function inject(
         ]; },
         count: async (_t: string, filters: ContactFilters) => { cap?.countFilters.push(filters); return 3; },
         idsForFilters: async (_t: string, filters: ContactFilters) => { cap?.idsFilters.push(filters); return ['c2', 'c3']; },
-        suiviSegments: async () => ({ boutique: { devise: 'EUR', commandesDepuis: new Date('2026-11-03T10:00:00Z'), coupeeLe: null } }),
+        suiviSegments: async () => ({ boutique: { plateforme: 'shopify' as const, devise: 'EUR', commandesDepuis: new Date('2026-11-03T10:00:00Z'), coupeeLe: null } }),
         placesContacts: async (_t: string, numeros: readonly string[]) => (contacts instanceof FakeContacts
           ? contacts.lirePlaces(numeros) : { limite: null, comptees: 0, presents: new Set<string>(), remplacer: false }),
         produitsVus: async (t: string, recherche: string | undefined, limite: number) => {
@@ -250,12 +250,25 @@ describe('POST /tenants/:tenantId/contacts/import', { timeout: 30_000 }, () => {
     expect(res.json()).toMatchObject({ segmentsShopify: true });
   });
 
+  it('🔴 WooCommerce (lot 3) : ses critères de commande, mais ni collections, ni étiquettes, ni segments Shopify', async () => {
+    const contacts = new FakeContacts();
+    const app = inject(contacts, new FakeFields());
+    Object.assign(contacts, {
+      suiviSegments: async () => ({ boutique: { plateforme: 'woocommerce' as const, devise: 'EUR', commandesDepuis: new Date('2026-12-05T09:00:00Z'), coupeeLe: null } }),
+    });
+    const res = await app.inject({ method: 'GET', url: '/tenants/t1/contacts/segments', headers: { authorization: `Bearer ${token}` } });
+    expect(res.json()).toMatchObject({
+      boutique: { plateforme: 'woocommerce', devise: 'EUR' }, produits: true, collections: false, etiquettesShopify: false, segmentsShopify: false,
+      boutons: { ecritSansCommande: 3, clicSansCommande: 3 },
+    });
+  });
+
   it('GET des segments : la boutique, ses dates de suivi et celle de l’activité, en texte', async () => {
     const app = inject(new FakeContacts(), new FakeFields());
     const res = await app.inject({ method: 'GET', url: '/tenants/t1/contacts/segments', headers: { authorization: `Bearer ${token}` } });
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual({
-      boutique: { devise: 'EUR', commandesDepuis: '2026-11-03T10:00:00.000Z', coupeeLe: null }, activiteCompleteDepuis: ACTIVITE_COMPLETE_DEPUIS,
+      boutique: { plateforme: 'shopify', devise: 'EUR', commandesDepuis: '2026-11-03T10:00:00.000Z', coupeeLe: null }, activiteCompleteDepuis: ACTIVITE_COMPLETE_DEPUIS,
       // 🔴 L'annonce de « a écrit », « a cliqué », « a cliqué sans jamais écrire » (lot 7c), avec la profondeur des réponses.
       reponsesCompletesDepuis: REPONSES_COMPLETES_DEPUIS,
       // 🔴 L'annonce des critères produit (lot 3) : sans elle, la console ne les propose pas.
@@ -299,7 +312,7 @@ describe('POST /tenants/:tenantId/contacts/import', { timeout: 30_000 }, () => {
     expect(cap.countFilters).toEqual([]);
     // Une panne des comptes : la réponse, garde de TOUS les critères de segment, reste ; seules les pastilles partent.
     Object.assign(contacts, {
-      suiviSegments: async () => ({ boutique: { devise: 'EUR', commandesDepuis: new Date('2026-11-03T10:00:00Z'), coupeeLe: null } }),
+      suiviSegments: async () => ({ boutique: { plateforme: 'shopify' as const, devise: 'EUR', commandesDepuis: new Date('2026-11-03T10:00:00Z'), coupeeLe: null } }),
       count: async () => { throw new Error('délai dépassé'); },
     });
     const panne = await lire();

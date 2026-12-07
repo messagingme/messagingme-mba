@@ -261,7 +261,8 @@ describe('buildContactWhere : les critères de segment', () => {
 
   it('la dépense somme la devise de la boutique actuelle, en numérique', () => {
     const { where, params } = ou(filtreSegment(S.depense, { min: 49.9 }));
-    expect(where).toContain('o.devise = coalesce((select b.devise from shopify_boutiques b where b.tenant_id = $1), o.devise)');
+    expect(where).toContain('o.devise = coalesce((select b.devise from shopify_boutiques b where b.tenant_id = $1), '
+      + '(select w.devise from woocommerce_boutiques w where w.tenant_id = $1), o.devise)');
     expect(where).toContain('having coalesce(sum(o.montant), 0) >= $2::numeric');
     expect(params).toEqual(['t1', 49.9]);
   });

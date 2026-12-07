@@ -6,6 +6,11 @@ import { LISTES } from './ecran';
 import { attesterWoo, couperWoo, demanderBranchement, etatWoo, type DepsGestionWoo, type EtatWoo } from '../woocommerce/gestion';
 import { apresAttestationWoo, etatDesLignesWoo, reglerLigneWoo, type DepsLignesWoo, type EtatLigneWoo } from '../woocommerce/lignes-gestion';
 import type { PgWooStore } from '../woocommerce/store.pg';
+import {
+  apercuRepriseWoo, etatRepriseWoo, lancerRepriseWoo, PHRASE_ATTESTATION_RATTRAPAGE_WOO_CLAUDE, type DepsRepriseWoo,
+} from '../woocommerce/reprise';
+import type { IssueRattrapage } from '../shopify/reprise';
+import type { RepriseShopifyVue } from '../../web/lib/partage/reprise-shopify';
 import { AUTOMATIONS_WOO, DONNEES_WOO, estAutomationWoo } from '../../web/lib/partage/woocommerce-messages';
 
 /**
@@ -24,7 +29,30 @@ export interface DepsWooMcp {
   lignes: DepsLignesWoo;
   /** Les issues des derniers jours (`compteurs`), le magasin ENTIER. */
   store: Pick<PgWooStore, 'compteurs'>;
+  /** Le rattrapage des commandes passées (lot 3) : le MÊME câblage que la carte de la console. */
+  reprise: DepsRepriseWoo;
 }
+
+/**
+ * Le refus d'un rattrapage, dans la voix de Claude quand l'attestation manque (la console dit, elle, où cocher). Une
+ * attestation absente devient la phrase qui dit de la demander au marchand, jamais d'y répondre pour lui.
+ */
+function valeurDuRattrapageWoo<T>(r: IssueRattrapage<T>): T {
+  if (r.ok) return r.valeur;
+  if (r.cause === 'attestation_absente') throw new RefusOutil(PHRASE_ATTESTATION_RATTRAPAGE_WOO_CLAUDE, 'conflict');
+  throw refusDuCoeur(r);
+}
+
+/** Un rattrapage des commandes, tel que le lancement et l'état le rendent (les noms de Shopify, le même moteur). */
+const versRattrapageWoo = (v: RepriseShopifyVue) => ({
+  status: v.statut, interrupted: v.interrompue, window_start: v.fenetreDebut, started_at: v.commenceLe, finished_at: v.finiLe,
+  counts: {
+    paid_orders_read: v.comptes.lues, attached: v.comptes.rattachees, records_created: v.comptes.fichesCreees ?? 0,
+    over_plan_limit: v.comptes.horsPlafond ?? 0, already_known: v.comptes.deja,
+    without_record: v.comptes.sansFiche, without_usable_phone: v.comptes.sansNumero,
+  },
+  error: v.erreur,
+});
 
 /** Les noms anglais des automations, ceux de l'entrée de `set_woocommerce_automation`. */
 const NOM_ANGLAIS = { commande_payee: 'order_paid', commande_expediee: 'order_completed' } as const;
@@ -186,6 +214,110 @@ export const OUTILS_WOOCOMMERCE: OutilMcp[] = [
       }
       journaliser('info', 'mcp_woocommerce_automation', { tenantId, userId: par, automation, active: args.active ?? null });
       return lireEtat(deps, tenantId);
+    },
+  },
+  {
+    ...ficheOutilMcp('preview_woocommerce_order_history'),
+    fonction: null,
+    description:
+      'Counts, before any catch-up, the paid orders (Processing, Completed or Refunded) created in the window of the '
+      + 'connected WooCommerce store: the last 24 months on a paid plan (Pro and above), the last 60 days on Free '
+      + '(window_start, longer_window). It says how many are already known (received live), how many would join a record '
+      + '(attachable: the record of the order\'s phone, billing then shipping, or the buyer record the catch-up creates), '
+      + 'how many buyer records it would create (records_to_create, one per billing phone, within the free places of the '
+      + 'plan: free_places, null when unlimited; fills_free_places is true when they would take the last places of the plan, '
+      + 'after which a new customer writing first could no longer get in: say it to the user before the catch-up), how many '
+      + 'orders the plan\'s contact limit would leave out (over_plan_limit), how many have a usable phone whose record is not '
+      + 'created (without_record: a contact deleted from the workspace after the order was paid, a phone that said STOP, or '
+      + 'a phone only on the shipping address, a gift recipient who never gets a record) or no usable mobile phone '
+      + '(without_usable_phone): counted, never kept, and how many were left out (never paid or unreadable). Writes nothing. '
+      + 'complete is false when the 25 seconds of the preview were not enough to read every order: the counts are then '
+      + 'partial, never a total. Refused without the merchant\'s consent attestation (consent_attested in '
+      + 'get_woocommerce_state: the created records are opted in on its strength; ask the merchant, then pass it with '
+      + 'import_woocommerce_order_history). Counts toward the workspace\'s heavy operations.',
+    annotations: { title: 'Count the WooCommerce orders to catch up', readOnlyHint: true, openWorldHint: true },
+    entree: { type: 'object', properties: {}, additionalProperties: false },
+    async executer(deps: DepsMcp, tenantId) {
+      const c = await deps.couteux.consommer(tenantId);
+      if (!c.accepte) throw refusDuPlafond(c.attenteMs);
+      const a = valeurDuRattrapageWoo(await apercuRepriseWoo(deps.woocommerce.reprise, tenantId));
+      return {
+        window_start: a.fenetreDebut, window: a.fenetre?.longue ? '24 months' : '60 days',
+        longer_window: a.fenetre?.longue ? null : 'a paid plan (Pro and above): the catch-up then reads 24 months',
+        paid_orders_read: a.lues, already_known: a.deja, attachable: a.rattachables,
+        records_to_create: a.fichesACreer ?? 0, over_plan_limit: a.horsPlafond ?? 0, free_places: a.placesLibres ?? null,
+        fills_free_places: a.remplitLesPlaces ?? false,
+        without_record: a.sansFiche, without_usable_phone: a.sansNumero, left_out: a.ecartees, complete: a.complet,
+      };
+    },
+  },
+  {
+    ...ficheOutilMcp('import_woocommerce_order_history'),
+    fonction: null,
+    description:
+      'Starts the catch-up of the paid orders created in the window of the connected WooCommerce store (24 months on a paid '
+      + 'plan, 60 days on Free: the same window as the preview), after preview_woocommerce_order_history and the user\'s yes. '
+      + 'An order already known keeps its record; an unknown order joins the active record of its phone (billing, then '
+      + 'shipping), with its amount and products, as a live order would have, or else the record of its buyer. When neither '
+      + 'has a record, the catch-up creates the BUYER\'s record (the billing phone, never the shipping one: a gift recipient '
+      + 'never gets in), one per phone, within the free places of the plan: opted in on the strength of the merchant\'s '
+      + 'consent attestation (its source names it), tagged WooCommerce, and the order joins it. No record is created '
+      + 'without a usable billing mobile phone, for a contact deleted from the workspace after the order was paid (a deleted '
+      + 'contact is never recreated by the catch-up), or for a phone that said STOP; beyond the plan\'s contact limit the '
+      + 'order is counted, never kept. It sends no message and attributes no revenue: find_contacts (orders, products, '
+      + 'amount spent) then sees these orders. It runs in the background, a few minutes for most stores and over an hour '
+      + 'for the largest: get_woocommerce_order_history follows it. Refused while another catch-up of the workspace is '
+      + 'running, or without the merchant\'s consent attestation (customers_consent_attested: ask the merchant, never answer '
+      + 'for them). Counts toward the workspace\'s heavy operations.',
+    annotations: { title: 'Catch up the WooCommerce orders', readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
+    entree: {
+      type: 'object',
+      properties: {
+        customers_consent_attested: {
+          type: 'boolean',
+          description: 'true ONLY once the merchant has confirmed themself, in this conversation, that the customers of their store '
+            + 'agreed to receive their WhatsApp messages, offers included: it records their attestation (who, when, the exact '
+            + 'wording) before the catch-up starts. Never answer for the merchant. Required once: the buyer records the '
+            + 'catch-up creates are opted in on its strength. As with set_woocommerce_automation, attesting also proposes the '
+            + 'two standard order messages to Meta (Utility templates, both automations staying off); false changes nothing here.',
+        },
+      },
+      additionalProperties: false,
+    },
+    ecran: () => LISTES.integrations,
+    async executer(deps: DepsMcp, tenantId, args, personne) {
+      if (args.customers_consent_attested !== undefined && typeof args.customers_consent_attested !== 'boolean') {
+        throw new RefusOutil('paramètre « customers_consent_attested » : true ou false', 'invalid_args');
+      }
+      const c = await deps.couteux.consommer(tenantId);
+      if (!c.accepte) throw refusDuPlafond(c.attenteMs);
+      const par = personne?.userId ?? null;
+      // L'attestation du marchand d'abord : sans elle, le rattrapage ne crée aucune fiche et se refuse.
+      if (args.customers_consent_attested === true) {
+        const a = await attesterWoo(deps.woocommerce.gestion, tenantId, { coche: true, langue: 'fr', origine: 'claude_code' }, par);
+        if (!a.ok) throw refusDuCoeur(a);
+        await apresAttestationWoo(deps.woocommerce.lignes, tenantId, true, par);
+      }
+      const r = valeurDuRattrapageWoo(await lancerRepriseWoo(deps.woocommerce.reprise, tenantId, par));
+      journaliser('info', 'mcp_woocommerce_rattrapage', { tenantId, userId: par, reprise: r.id });
+      return { ...versRattrapageWoo(r), next_step: 'get_woocommerce_order_history follows it: a few minutes for most stores, over an hour for the largest' };
+    },
+  },
+  {
+    ...ficheOutilMcp('get_woocommerce_order_history'),
+    fonction: null,
+    description:
+      'The last catch-up of the WooCommerce orders of the workspace: its status (en_attente, en_cours, termine, refuse, '
+      + 'erreur), interrupted when nothing moved for 15 minutes (import_woocommerce_order_history closes it and starts again), '
+      + 'the window read, when it started and finished, its counts (paid orders read, attached to a record, buyer records '
+      + 'created, left out over the plan\'s contact limit, already known, without a record, without a usable phone) and the '
+      + 'reason it stopped. started is false when none was ever started for the connected store.',
+    annotations: { title: 'Get the WooCommerce orders catch-up', readOnlyHint: true, openWorldHint: false },
+    entree: { type: 'object', properties: {}, additionalProperties: false },
+    async executer(deps: DepsMcp, tenantId) {
+      const r = await etatRepriseWoo(deps.woocommerce.reprise, tenantId);
+      if (!r) return { started: false, next_step: 'preview_woocommerce_order_history, then import_woocommerce_order_history once the user agrees' };
+      return { started: true, ...versRattrapageWoo(r) };
     },
   },
   {

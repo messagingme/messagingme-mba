@@ -318,9 +318,11 @@ export function registerImport(app: FastifyInstance, deps: ImportRouteDeps, gard
     const boutons = boutique === null ? undefined : await comptesDesBoutons(deps.contacts, tenantId);
     // La dernière commande face à la dernière analyse (lot 7b) : annoncée seulement avec une boutique ET la fonction `analyse`.
     const analyseCommandes = boutique !== null && (await deps.fonctions(tenantId)).has('analyse');
+    // Les critères propres à Shopify (collections, étiquettes, segments Shopify) : pas pour une boutique WooCommerce (lot 3).
+    const shopifySeul = boutique?.plateforme !== 'woocommerce';
     const vue: SuiviSegmentsVue = {
       boutique: boutique === null ? null : {
-        devise: boutique.devise, commandesDepuis: boutique.commandesDepuis.toISOString(), coupeeLe: boutique.coupeeLe?.toISOString() ?? null,
+        plateforme: boutique.plateforme, devise: boutique.devise, commandesDepuis: boutique.commandesDepuis.toISOString(), coupeeLe: boutique.coupeeLe?.toISOString() ?? null,
         // Le dernier rattrapage terminé des commandes (lot 5) : la note du volet dit depuis quand elles ont été relues.
         ...(boutique.rattrapage ? { rattrapeesDepuis: boutique.rattrapage.depuis.toISOString() } : {}),
       },
@@ -330,11 +332,11 @@ export function registerImport(app: FastifyInstance, deps: ImportRouteDeps, gard
       // Les critères produit (lot 3) : la console ne les propose qu'à une API qui le dit ici.
       produits: true,
       // Le critère de collection et la liste des collections lues (lot 6a) : de même.
-      collections: true,
+      collections: shopifySeul,
       // Le critère d'étiquette Shopify et la liste des étiquettes lues (lot 6b) : de même.
-      etiquettesShopify: true,
+      etiquettesShopify: shopifySeul,
       // Le critère de segment Shopify et la liste des segments lus (lot 6c) : de même.
-      segmentsShopify: true,
+      segmentsShopify: shopifySeul,
       // Le critère de segment Klaviyo et la liste des segments lus (lot B2 de Klaviyo) : de même.
       segmentsKlaviyo: true,
       ...(analyseCommandes ? { analyseCommandes: true } : {}),

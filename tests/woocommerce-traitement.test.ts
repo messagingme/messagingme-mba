@@ -67,10 +67,28 @@ class FauxCommandes {
 
 class FauxVentes {
   readonly enregistrees: VenteAEnregistrer[] = [];
-  constructor(private readonly t: Touche[] = []) {}
+  /** Les lectures par modèle demandées (la preuve par UTM) : `[fiche ou null, modèle]`. */
+  readonly parModele: Array<[string | null, string]> = [];
+  constructor(private readonly t: Touche[] = [], private readonly parModeleRend: Record<string, Touche> = {}) {}
   async touches(): Promise<Touche[]> { return this.t; }
   async enregistrer(_t: string, v: VenteAEnregistrer): Promise<'enregistree' | 'deja'> { this.enregistrees.push(v); return 'enregistree'; }
+  async derniereToucheDuModele(_t: string, contactId: string, modele: string): Promise<Touche | null> {
+    this.parModele.push([contactId, modele]);
+    return this.parModeleRend[`${contactId}:${modele}`] ?? null;
+  }
+  async derniereCampagneDuModele(_t: string, modele: string): Promise<Touche | null> {
+    this.parModele.push([null, modele]);
+    return this.parModeleRend[`campagne:${modele}`] ?? null;
+  }
 }
+
+/** Les métadonnées que WooCommerce note sur une commande venue d'une visite marquée (mesuré le 2026-12-07). */
+const utm = (source: string, medium: string, campaign: string) => ({ meta_data: [
+  { id: 11, key: '_wc_order_attribution_source_type', value: 'utm' },
+  { id: 12, key: '_wc_order_attribution_utm_source', value: source },
+  { id: 13, key: '_wc_order_attribution_utm_medium', value: medium },
+  { id: 14, key: '_wc_order_attribution_utm_campaign', value: campaign },
+] });
 
 const scenario = (e: AutomationWoo, suite: boolean): WorkflowRow => ({
   id: `wf-${e}`, tenantId: T, name: e, rayon: 'woocommerce', draftGraph: null,
@@ -113,8 +131,10 @@ function monter(o: {
   const ventes = o.ventes ?? new FauxVentes();
   const envois: Array<{ corps: Record<string, unknown>; options: Record<string, unknown> }> = [];
   const emails: Emission[] = [];
+  const expeditions: Array<[string, string, string | undefined]> = [];
   const deps: DepsTraitementWoo = {
     store, commandes, ventes,
+    joignabilite: { noterExpedition: async (t, id, le) => { expeditions.push([t, id, le?.toISOString()]); } },
     envoyer: async (_t, c, _compter, options) => {
       envois.push({ corps: c as Record<string, unknown>, options: options as unknown as Record<string, unknown> });
       if (o.envoyerLeve) throw new Error('panne');
@@ -127,7 +147,7 @@ function monter(o: {
     emails: { emettre: async (e) => { emails.push(e); return {}; } },
     pageOffre: 'https://console.test/offre',
   };
-  return { deps, store, commandes, ventes, envois, emails };
+  return { deps, store, commandes, ventes, envois, emails, expeditions };
 }
 
 describe('🔴 cas 1 : la même commande livrée plusieurs fois', () => {
@@ -293,5 +313,43 @@ describe('la commande et la vente', () => {
     const m = monter({ allumees: [] });
     await traiterCommandeWoo(m.deps, BOUTIQUE, corps({ billing: { first_name: 'A', phone: '0712345678', country: 'FR' } }), MAINTENANT);
     expect([m.commandes.liees, m.ventes.enregistrees]).toEqual([[], []]);
+  });
+
+  it('🔴 lot 3 : nos UTM sur la commande PROUVENT la vente, au modèle qu’ils nomment, même hors de la fenêtre', async () => {
+    const recente: Touche = { source: 'campagne', le: new Date(PAYEE - 3_600_000), campaignId: 'k1', modele: 'promo', lanceScenario: false };
+    const prouvee: Touche = { source: 'campagne', le: new Date(PAYEE - 20 * 86_400_000), campaignId: 'k-noel', modele: 'noel', lanceScenario: false };
+    const m = monter({ allumees: [], ventes: new FauxVentes([recente], { 'fiche-1:noel': prouvee }) });
+    await traiterCommandeWoo(m.deps, BOUTIQUE, corps(utm('whatsapp', 'messagingme', 'noel')), MAINTENANT);
+    expect(m.ventes.parModele).toEqual([['fiche-1', 'noel']]);
+    expect(m.ventes.enregistrees).toEqual([expect.objectContaining({ commandeId: 'wc:57', contactId: 'fiche-1', campaignId: 'k-noel', preuve: 'utm' })]);
+  });
+
+  it('🔴 lot 3 : les UTM d’un autre outil ne prouvent rien ; la vente reste à la dernière touche de la fenêtre', async () => {
+    const recente: Touche = { source: 'campagne', le: new Date(PAYEE - 3_600_000), campaignId: 'k1', modele: 'promo', lanceScenario: false };
+    const m = monter({ allumees: [], ventes: new FauxVentes([recente]) });
+    await traiterCommandeWoo(m.deps, BOUTIQUE, corps(utm('facebook', 'cpc', 'noel')), MAINTENANT);
+    expect(m.ventes.parModele).toEqual([]);
+    expect(m.ventes.enregistrees).toEqual([expect.objectContaining({ campaignId: 'k1', preuve: null })]);
+  });
+
+  it('🔴 lot 3 : sans fiche, nos UTM prouvent la dernière CAMPAGNE du modèle, la vente sans contact ; sans campagne, rien', async () => {
+    const campagne: Touche = { source: 'campagne', le: new Date(PAYEE - 86_400_000), campaignId: 'k-noel', modele: 'noel', lanceScenario: false };
+    const sansFiche = corps({ billing: { first_name: 'A', phone: '0712345678', country: 'FR' }, ...utm('whatsapp', 'messagingme', 'noel') });
+    const m = monter({ allumees: [], ventes: new FauxVentes([], { 'campagne:noel': campagne }) });
+    await traiterCommandeWoo(m.deps, BOUTIQUE, sansFiche, MAINTENANT);
+    expect(m.commandes.liees).toEqual([]);
+    expect(m.ventes.enregistrees).toEqual([expect.objectContaining({ commandeId: 'wc:57', contactId: null, campaignId: 'k-noel', preuve: 'utm' })]);
+    const rien = monter({ allumees: [], ventes: new FauxVentes() });
+    await traiterCommandeWoo(rien.deps, BOUTIQUE, sansFiche, MAINTENANT);
+    expect(rien.ventes.enregistrees).toEqual([]);
+  });
+
+  it('lot 3 : une commande « Terminée » note son expédition à sa date de fin, interrupteurs éteints compris ; payée seulement, non', async () => {
+    const m = monter({ allumees: [] });
+    await traiterCommandeWoo(m.deps, BOUTIQUE, corps({ status: 'completed', date_completed_gmt: '2026-12-06T15:30:00' }), MAINTENANT);
+    expect(m.expeditions).toEqual([[T, 'wc:57', '2026-12-06T15:30:00.000Z']]);
+    const payee = monter({ allumees: [] });
+    await traiterCommandeWoo(payee.deps, BOUTIQUE, corps(), MAINTENANT);
+    expect(payee.expeditions).toEqual([]);
   });
 });

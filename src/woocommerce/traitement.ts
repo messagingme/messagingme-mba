@@ -9,13 +9,15 @@ import type { TemplateParam } from '../crm/template';
 import type { SourceOffres } from '../offres/offre.pg';
 import { envoyerPremierBloc, pontSelonLOffre, type DepsEnvoiShopify, type IssueShopify } from '../shopify/envoi';
 import { choisirSource, FENETRE_ATTRIBUTION_JOURS } from '../shopify/attribution';
+import { modeleDesUtm } from '../links/utm';
 import { premierBloc, type LecturesPremierBloc } from '../shopify/premier-bloc';
 import type { PgShopifyStore } from '../shopify/store.pg';
 import type { PgVentesStore } from '../shopify/ventes.pg';
+import type { PgJoignabiliteStore } from '../shopify/joignabilite.pg';
 import { DONNEES_PAR_AUTOMATION_WOO, type AutomationWoo, type DonneeWoo } from '../../web/lib/partage/woocommerce-messages';
 import { prenomDeSecours } from '../../web/lib/partage/shopify-messages';
 import {
-  automationsDues, dateWoo, detailsDeCommandeWoo, idCommandeWoo, telephoneDeCommandeWoo, valeursDeLaCommande, type CommandeWoo,
+  automationsDues, dateWoo, detailsDeCommandeWoo, idCommandeWoo, telephoneDeCommandeWoo, utmDeCommandeWoo, valeursDeLaCommande, type CommandeWoo,
 } from './commande';
 import { nomDansCampagnesWoo, origineWoo } from './lignes';
 import { attestationEnVigueurWoo } from './lignes-gestion';
@@ -64,7 +66,9 @@ export interface DepsTraitementWoo {
   /** La fiche vivante d'un numéro E.164 dans l'espace, ou `null`. */
   ficheParTelephone(tenantId: string, e164: string): Promise<string | null>;
   /** Les ventes attribuées : les touches d'un contact, la vente figée. */
-  ventes: Pick<PgVentesStore, 'touches' | 'enregistrer'>;
+  ventes: Pick<PgVentesStore, 'touches' | 'enregistrer' | 'derniereToucheDuModele' | 'derniereCampagneDuModele'>;
+  /** L'expédition d'une commande (lot 3) : la fiche et l'agent IA disent « expédiée le ». */
+  joignabilite: Pick<PgJoignabiliteStore, 'noterExpedition'>;
   emails: { emettre(e: Emission): Promise<unknown> };
   /** La page Offre de la console, pour l'e-mail de la limite de contacts. */
   pageOffre: string;
@@ -98,6 +102,8 @@ export async function traiterCommandeWoo(
 ): Promise<ServiceWoo[]> {
   if (b.etat !== 'connectee') return [];
   const dues = automationsDues(c);
+  const expediee = dues.find((d) => d.automation === 'commande_expediee');
+  if (expediee !== undefined) await noterExpeditionAuMieux(deps, b, c, expediee.le);
   const payee = dues.find((d) => d.automation === 'commande_payee');
   if (payee !== undefined && payee.le >= b.commandesDepuis && maintenant - payee.le <= FRAICHEUR_MAX_MS) {
     await attribuerAuMieux(deps, b, c, payee.le);
@@ -164,6 +170,18 @@ async function servir(
   }
 }
 
+/**
+ * L'expédition de la commande (lot 3), à sa date de fin : la fiche et l'agent IA la disent. Au mieux, comme la commande sur
+ * la fiche : une panne se journalise, le message compte plus. Rejouée, elle garde la première date.
+ */
+async function noterExpeditionAuMieux(deps: DepsTraitementWoo, b: BoutiqueWoo, c: CommandeWoo, le: number): Promise<void> {
+  try {
+    await deps.joignabilite.noterExpedition(b.tenantId, idCommandeWoo(c), new Date(le));
+  } catch (err) {
+    journaliser('warn', 'woocommerce_expedition_non_notee', { tenantId: b.tenantId, erreur: messageDe(err) });
+  }
+}
+
 /** La commande sur la fiche du numéro, si elle existe : au mieux, une panne se journalise. */
 async function lierAuMieux(deps: DepsTraitementWoo, b: BoutiqueWoo, c: CommandeWoo, telephone: string, maintenant: number): Promise<void> {
   try {
@@ -175,22 +193,32 @@ async function lierAuMieux(deps: DepsTraitementWoo, b: BoutiqueWoo, c: CommandeW
 }
 
 /**
- * L'ATTRIBUTION D'UNE COMMANDE PAYÉE (`choisirSource`, la règle de Shopify, sans panier relancé ni preuve par UTM : ni
- * l'un ni l'autre n'existe chez WooCommerce au lot 2). Au mieux : une panne se journalise, la confirmation compte plus.
- * Rejouée (chaque `order.updated` des six premières heures), elle réécrit la même commande et trouve la vente déjà figée.
+ * L'ATTRIBUTION D'UNE COMMANDE PAYÉE (`choisirSource`, la règle de Shopify, sans panier relancé : il n'existe pas chez
+ * WooCommerce). La preuve par UTM (lot 3) se lit SUR LA COMMANDE, à la réception, sans relecture différée : WooCommerce y
+ * note la visite qui l'a amenée. Nos UTM nomment un modèle ; la vente revient à la dernière touche de ce modèle sur la
+ * fiche, ou, sans fiche, à la dernière CAMPAGNE de l'espace qui l'a envoyé (jamais une automation), comme chez Shopify.
+ * Sans fiche ni preuve, rien ne s'écrit. Au mieux : une panne se journalise, la confirmation compte plus. Rejouée (chaque
+ * `order.updated` des six premières heures), elle réécrit la même commande et trouve la vente déjà figée.
  */
 async function attribuerAuMieux(deps: DepsTraitementWoo, b: BoutiqueWoo, c: CommandeWoo, payeeLe: number): Promise<void> {
   try {
     const telephone = telephoneDeCommandeWoo(c);
     const contactId = telephone === null ? null : await deps.ficheParTelephone(b.tenantId, telephone);
-    if (contactId === null) return;
+    const modele = modeleDesUtm(utmDeCommandeWoo(c));
+    if (contactId === null && modele === null) return;
     const details = detailsDeCommandeWoo(c, payeeLe);
-    await deps.commandes.lierCommande(b.tenantId, idCommandeWoo(c), null, contactId, details);
+    if (contactId !== null) await deps.commandes.lierCommande(b.tenantId, idCommandeWoo(c), null, contactId, details);
     if (details.montant === null || details.devise === null) return;
     const jusqua = new Date(payeeLe);
     const filiereApplication = (await deps.filiere(b.tenantId)) === 'application';
-    const touches = await deps.ventes.touches(b.tenantId, contactId, new Date(payeeLe - FENETRE_ATTRIBUTION_JOURS * 86_400_000), jusqua, filiereApplication);
-    const vente = choisirSource({ payeeLe: jusqua, touches, panierRelance: null, toucheUtm: null });
+    const toucheUtm = modele === null ? null : contactId === null
+      ? await deps.ventes.derniereCampagneDuModele(b.tenantId, modele, jusqua, filiereApplication)
+      : await deps.ventes.derniereToucheDuModele(b.tenantId, contactId, modele, jusqua, filiereApplication);
+    if (contactId === null && toucheUtm === null) return;
+    const touches = contactId === null ? [] : await deps.ventes.touches(
+      b.tenantId, contactId, new Date(payeeLe - FENETRE_ATTRIBUTION_JOURS * 86_400_000), jusqua, filiereApplication,
+    );
+    const vente = choisirSource({ payeeLe: jusqua, touches, panierRelance: null, toucheUtm });
     if (vente !== null) {
       await deps.ventes.enregistrer(b.tenantId, {
         commandeId: idCommandeWoo(c), contactId, montant: details.montant, devise: details.devise, payeeLe: jusqua, test: false, ...vente,

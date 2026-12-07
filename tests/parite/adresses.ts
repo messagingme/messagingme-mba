@@ -170,6 +170,9 @@ export const ADRESSES: Readonly<Record<string, Decision>> = {
   'DELETE /integrations/woocommerce': outil('disconnect_woocommerce'),
   'POST /integrations/woocommerce/attestation': outil('set_woocommerce_automation'),
   'PUT /integrations/woocommerce/lignes/:evenement': outil('set_woocommerce_automation'),
+  'GET /integrations/woocommerce/commandes/apercu': outil('preview_woocommerce_order_history'),
+  'POST /integrations/woocommerce/commandes/rattrapage': outil('import_woocommerce_order_history'),
+  'GET /integrations/woocommerce/commandes/rattrapage': outil('get_woocommerce_order_history'),
   // Google Sheets (plan docs/superpowers/plans/2026-12-04-integration-google-sheets.md) : connecter un compte et choisir une
   // Sheet passent par les fenêtres de Google, dans la console ; l'état et les onglets arrivent à Claude avec la tâche 8.
   'GET /integrations/google-sheets': outil('get_google_sheets_state'),

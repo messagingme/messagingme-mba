@@ -5,6 +5,7 @@ import { makeJournal, type AuditSink } from '../audit/journal';
 import { espaceVerifie } from './scope';
 import { attesterWoo, couperWoo, demanderBranchement, etatWoo, type DepsGestionWoo, type IssueWoo } from '../woocommerce/gestion';
 import { apresAttestationWoo, etatDesLignesWoo, reglerLigneWoo, type DepsLignesWoo } from '../woocommerce/lignes-gestion';
+import { apercuRepriseWoo, etatRepriseWoo, lancerRepriseWoo, type DepsRepriseWoo } from '../woocommerce/reprise';
 import { estAutomationWoo } from '../../web/lib/partage/woocommerce-messages';
 
 /**
@@ -18,12 +19,15 @@ export interface WooRouteDeps {
   gestion: DepsGestionWoo;
   /** Les lignes des automations (lot 2) : leurs magasins passés ENTIERS. */
   lignes: DepsLignesWoo;
+  /** Le rattrapage des commandes passées (lot 3) : le MÊME câblage que le job du worker. */
+  reprise: DepsRepriseWoo;
   audit: AuditSink;
 }
 
 export const corpsDemande = z.object({ adresse: z.string().max(400) }).strict();
 export const corpsAttestation = z.object({ coche: z.boolean(), langue: z.enum(['fr', 'en']).optional() }).strict();
 export const corpsLigne = z.object({ actif: z.boolean() }).strict();
+export const corpsRattrapageWoo = z.object({}).strict();
 
 const CIBLE = { kind: 'integration', id: 'woocommerce' };
 
@@ -67,6 +71,29 @@ export function registerWoo(app: FastifyInstance, deps: WooRouteDeps, garde: Gua
     const r = await couperWoo(deps.gestion, tenant);
     if (r.ok) await journal(tenant, req, 'integration.debranchee', CIBLE, { quoi: 'boutique_debranchee' });
     return repondre(reply, r);
+  });
+
+  // LE RATTRAPAGE DES COMMANDES PASSÉES (lot 3) : l'aperçu lit la boutique sans rien écrire, le lancement inscrit la
+  // reprise et enfile son job (202, le worker la fait), l'état se relit. Sous le plafond des routes coûteuses, comme Shopify.
+  app.get('/tenants/:tenantId/integrations/woocommerce/commandes/apercu', optsLourds, async (req, reply) => {
+    const tenant = espaceVerifie(req);
+    const r = await apercuRepriseWoo(deps.reprise, tenant);
+    if (!r.ok) return reply.code(r.statut).send({ error: r.message });
+    return reply.code(200).send(r.valeur);
+  });
+
+  app.post('/tenants/:tenantId/integrations/woocommerce/commandes/rattrapage', optsLourds, async (req, reply) => {
+    const tenant = espaceVerifie(req);
+    if (!corpsRattrapageWoo.safeParse(req.body ?? {}).success) return reply.code(400).send({ error: 'Le lancement ne prend aucun champ.' });
+    const r = await lancerRepriseWoo(deps.reprise, tenant, req.auth?.userId ?? null);
+    if (!r.ok) return reply.code(r.statut).send({ error: r.message });
+    await journal(tenant, req, 'integration.modifiee', CIBLE, { quoi: 'rattrapage', reprise: r.valeur.id, depuis: r.valeur.fenetreDebut });
+    return reply.code(202).send({ reprise: r.valeur });
+  });
+
+  app.get('/tenants/:tenantId/integrations/woocommerce/commandes/rattrapage', opts, async (req, reply) => {
+    const tenant = espaceVerifie(req);
+    return reply.code(200).send({ reprise: await etatRepriseWoo(deps.reprise, tenant) });
   });
 
   app.post('/tenants/:tenantId/integrations/woocommerce/attestation', opts, async (req, reply) => {

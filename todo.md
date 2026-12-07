@@ -153,6 +153,23 @@ suppressions, les refus lisibles, l'import borné par appel, les listes bornées
   lecteur tourne hors du fil principal. Elle reprend celle de `lectureCsv`, qui en a un.
 - `get_meta_agent` lit les réglages chez Meta deux fois (l'état puis la complétude).
 
+## 🟡 WooCommerce, lot 3 (temps 3a, le serveur) : ce qui reste de la relecture (2026-12-07)
+
+Plan `docs/superpowers/plans/2026-12-07-woocommerce-lot-3-rattrapage-segments-ventes.md`. Le rouge (la purge de 60 jours
+effaçait l'expédition des commandes WooCommerce, que l'agent IA lit) est corrigé dans le lot ; restent :
+- le rattrapage pagine par numéro de page : une commande déjà lue qui sort du filtre (passée « Annulée ») entre deux
+  passages décale les pages et saute la première de la suivante, en silence ; un second rattrapage répare. Un curseur
+  « date de création et identifiant » le fermerait ;
+- une vente prouvée par UTM sans fiche à la réception, puis rattachée à la fiche née de l'envoi, garde son `commande_id`
+  après la purge RGPD de cette fiche (comme une vente Shopify « sans téléphone ») : anonymiser aussi les ventes des
+  commandes de la fiche avant de les supprimer ;
+- `etatReprise` (Shopify) ne compare pas l'adresse de la boutique, au contraire de `etatRepriseWoo` : un espace passé
+  d'une plateforme à l'autre verrait l'ancien rattrapage de l'autre ;
+- `lirePageWoo` ignore le délai que l'aperçu lui donne : une page lente (10 s par appel, deux essais) peut dépasser les
+  25 s de l'aperçu, qui se dit alors partiel au tour suivant ;
+- l'agent IA reçoit `#<id>` comme numéro d'une commande WooCommerce : faux avec une extension de numérotation (le numéro
+  affiché n'est pas gardé en base).
+
 ## 🟡 WooCommerce, lot 2 (temps 2a, le serveur) : ce qui reste de la relecture (2026-12-06)
 
 Plan `docs/superpowers/plans/2026-12-06-woocommerce-lot-2-messages-de-commande.md`. Le rouge (un envoi sans attestation
@@ -161,8 +178,6 @@ après un rebranchement sur une autre adresse) et quatre jaunes sont corrigés d
   sautée ; après une longue panne d'une grosse boutique (plus de 500 commandes), les plus récentes viennent en dernier et
   peuvent passer `trop_ancienne`. Une pagination par marque (`modified_after` relu à chaque page) le fermerait ;
 - une commande qui rend toujours `a_reessayer` bloque la relecture de sa boutique jusqu'à ses 6 heures ;
-- `CAMPAGNE_DU_MODELE` (`src/shopify/ventes.pg.ts`) n'exclut pas `WooCommerce · ` (inatteignable aujourd'hui : une
-  plateforme par espace, et la preuve par UTM est de Shopify) ;
 - aucune purge de `woocommerce_evenements` (Shopify purge `shopify_evenements`) ; croissance faible ;
 - chaque copie de l'API compte ses quinze tours : jusqu'à trois passes par quart d'heure avec trois copies (le verrou
   n'empêche que le chevauchement) ;

@@ -49,7 +49,10 @@ export interface DestinationLien {
   avecJeton: boolean;
   /** Le modèle WhatsApp du lien (`null` pour un message RCS) : la campagne de nos UTM (plan 2026-10-28, tâche 6a). */
   modele: string | null;
-  /** L'espace a une boutique Shopify branchée : alors seulement, la redirection porte nos UTM. */
+  /**
+   * L'espace a une boutique branchée, Shopify ou WooCommerce (lot 3 de WooCommerce, 2026-12-07) : alors seulement, la
+   * redirection porte nos UTM, que la plateforme relit sur la commande.
+   */
   boutique: boolean;
 }
 
@@ -141,7 +144,8 @@ export class PgTrackedLinkStore {
       template_language: string | null; card_index: number | null; button_index: number | null; avec_jeton: boolean;
     }>(
       `select l.tenant_id, l.destination, l.template_name, l.template_language, l.card_index, l.button_index, l.avec_jeton,
-              exists (select 1 from shopify_boutiques b where b.tenant_id = l.tenant_id and b.etat = 'connectee') as boutique
+              (exists (select 1 from shopify_boutiques b where b.tenant_id = l.tenant_id and b.etat = 'connectee')
+                or exists (select 1 from woocommerce_boutiques w where w.tenant_id = l.tenant_id and w.etat = 'connectee')) as boutique
          from tracked_links l where l.code = lower($1)`,
       [code],
     );

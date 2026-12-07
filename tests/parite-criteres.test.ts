@@ -16,7 +16,7 @@ import { CRITERES, EXEMPLES_MCP, FAMILLES_DE_CHAMPS } from './parite/criteres';
 const T = 'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d';
 const LU = new Date('2026-11-20T08:00:00Z');
 const BOUTIQUE: NonNullable<SuiviSegments['boutique']> = {
-  devise: 'EUR', commandesDepuis: new Date('2026-10-01T00:00:00Z'), coupeeLe: null, collectionsLuesLe: LU, etiquettesSynchroLe: LU,
+  plateforme: 'shopify' as const, devise: 'EUR', commandesDepuis: new Date('2026-10-01T00:00:00Z'), coupeeLe: null, collectionsLuesLe: LU, etiquettesSynchroLe: LU,
 };
 const deps = {
   contacts: { suiviSegments: async () => ({ boutique: BOUTIQUE }), etiquettesInconnues: async () => [] },

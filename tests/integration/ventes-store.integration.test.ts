@@ -5,6 +5,7 @@ import { pgSsl } from '../../src/db/ssl';
 import { PgVentesStore } from '../../src/shopify/ventes.pg';
 import { LIGNE_RELANCE_PANIER } from '../../src/shopify/attribution';
 import { PREFIXE_LIGNE_HUBSPOT } from '../../src/hubspot-workflow/envoi';
+import { nomDansCampagnesWoo } from '../../src/woocommerce/lignes';
 
 /**
  * Intégration du STORE DES VENTES (migration 0261, plan 2026-10-28, tâche 2). Ce qu'aucun faux ne prouve : quelles lignes de
@@ -213,7 +214,7 @@ describe.skipIf(!url)('le store des ventes', () => {
     expect(await store.derniereToucheDuModele(T, contact, 'autre', maintenant, false)).toBeNull();
   });
 
-  it('🔴 sans contact, la dernière CAMPAGNE de l’espace qui a envoyé le modèle, avant le paiement, hors lignes Shopify, [API] et HubSpot (2026-10-30)', async () => {
+  it('🔴 sans contact, la dernière CAMPAGNE de l’espace qui a envoyé le modèle, avant le paiement, hors lignes Shopify, [API], HubSpot et WooCommerce (2026-10-30, 2026-12-07)', async () => {
     await vider();
     await campagne('Ancienne', { modele: 'soldes', envoye: ilYA(24 * 30) });
     const recente = await campagne('Récente', { modele: 'soldes', envoye: ilYA(5) });
@@ -222,6 +223,8 @@ describe.skipIf(!url)('le store des ventes', () => {
     await campagne(LIGNE_RELANCE_PANIER, { modele: 'soldes', envoye: ilYA(1) });
     await campagne('[API] essai', { modele: 'soldes', envoye: ilYA(1) });
     await campagne(`${PREFIXE_LIGNE_HUBSPOT}workflow 1`, { modele: 'soldes', envoye: ilYA(1) });
+    // Une automation WooCommerce n'est pas une campagne : la preuve par UTM d'une commande sans fiche ne lui revient jamais.
+    await campagne(nomDansCampagnesWoo('commande_payee', '#12'), { modele: 'soldes', envoye: ilYA(1) });
     await campagne('Autre modèle', { modele: 'autre', envoye: ilYA(1) });
     expect(await store.derniereCampagneDuModele(T, 'soldes', maintenant, false)).toMatchObject({ source: 'campagne', campaignId: recente, modele: 'soldes' });
     expect(await store.derniereCampagneDuModele(T, 'inconnu', maintenant, false)).toBeNull();

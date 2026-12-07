@@ -1802,21 +1802,38 @@ export class PgContactStore implements ContactStore {
     return Number(res.rows[0]?.n ?? 0);
   }
 
-  /** Ce que l'espace permet de cibler en commandes (`SuiviSegments`) : sa boutique, branchée ou coupée, ou rien. */
+  /**
+   * Ce que l'espace permet de cibler en commandes (`SuiviSegments`) : sa boutique, branchée ou coupée, ou rien. Shopify,
+   * sinon WooCommerce (lot 3) : un espace n'a qu'une plateforme. Une boutique WooCommerce n'a ni collections ni étiquettes
+   * lues ; son rattrapage est celui du moteur commun.
+   */
   async suiviSegments(tenantId: string): Promise<SuiviSegments> {
     const res = await this.pool.query<{ devise: string | null; commandes_depuis: Date; coupee_le: Date | null; etat: string }>(
       `select devise, commandes_depuis, coupee_le, etat from shopify_boutiques where tenant_id = $1`,
       [tenantId],
     );
     const b = res.rows[0];
-    if (!b) return { boutique: null };
+    if (!b) {
+      const w = (await this.pool.query<{ devise: string | null; commandes_depuis: Date; coupee_le: Date | null; etat: string }>(
+        `select devise, commandes_depuis, coupee_le, etat from woocommerce_boutiques where tenant_id = $1`,
+        [tenantId],
+      )).rows[0];
+      if (!w) return { boutique: null };
+      const rattrapage = await this.dernierRattrapage(tenantId, w.commandes_depuis);
+      return {
+        boutique: {
+          plateforme: 'woocommerce', devise: w.devise, commandesDepuis: w.commandes_depuis, coupeeLe: w.etat === 'coupee' ? w.coupee_le : null,
+          ...(rattrapage ? { rattrapage } : {}),
+        },
+      };
+    }
     const [rattrapage, collectionsLuesLe, etiquettesSynchroLe] = await Promise.all([
       this.dernierRattrapage(tenantId, b.commandes_depuis), this.collectionsLuesLe(tenantId), this.etiquettesSynchroLe(tenantId),
     ]);
     // `coupee_le` ne vaut que pour une boutique coupée : un rebranchement la remet à nul, mais rien ne coûte de le redire.
     return {
       boutique: {
-        devise: b.devise, commandesDepuis: b.commandes_depuis, coupeeLe: b.etat === 'coupee' ? b.coupee_le : null,
+        plateforme: 'shopify', devise: b.devise, commandesDepuis: b.commandes_depuis, coupeeLe: b.etat === 'coupee' ? b.coupee_le : null,
         ...(rattrapage ? { rattrapage } : {}),
         ...(collectionsLuesLe ? { collectionsLuesLe } : {}),
         ...(etiquettesSynchroLe ? { etiquettesSynchroLe } : {}),

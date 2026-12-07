@@ -119,6 +119,7 @@ import { depotSandbox, soumissionHubspot } from './http/livre-blanc-vitrine';
 import type { ShopifyWebhooksRouteDeps } from './http/shopify-webhooks';
 import { PgShopifyStore } from './shopify/store.pg';
 import { PgWooStore } from './woocommerce/store.pg';
+import { FILE_REPRISE_WOO, cablerRepriseWoo } from './woocommerce/reprise';
 import type { DepsGestionWoo } from './woocommerce/gestion';
 import {
   commandesModifiees, creerWebhook as creerWebhookWoo, listerNosWebhooks, reactiverWebhook as reactiverWebhookWoo, sonderBoutique,
@@ -1992,6 +1993,19 @@ async function main(): Promise<void> {
     baseConsole: config.APP_URL,
   };
   /**
+   * Le rattrapage des commandes WooCommerce passées (lot 3) : le moteur du rattrapage Shopify, par l'adaptateur WooCommerce ;
+   * l'aperçu et le lancement ici, le job dans le worker, par le MÊME câblage (`cablerRepriseWoo`). Les magasins ENTIERS.
+   */
+  const repriseWoo = cablerRepriseWoo({
+    pool,
+    reprises: new PgReprisesStore(pool),
+    boutiques: shopifyStore,
+    contacts: contactStore,
+    woo: wooStore,
+    enfiler: async (job, quand) => { await queue.enqueue(FILE_REPRISE_WOO, job, { groupId: job.tenantId, ...(quand ? { startAfter: quand } : {}) }); },
+    offre: async (t) => (await offres.offreDe(t)).offre,
+  });
+  /**
    * Les lignes d'Automation > HubSpot (menu « Scénario », lot 6b) : l'écran, l'action des workflows, le circuit d'étape et
    * le balayage des rendez-vous lisent le MÊME magasin, passé entier (ses méthodes lisent `this.pool`).
    */
@@ -2144,7 +2158,7 @@ async function main(): Promise<void> {
    * mêmes ventes que Shopify ; leurs commandes dans les tables communes, par le magasin Shopify ENTIER.
    */
   const traitementWoo: DepsTraitementWoo = {
-    store: wooStore, commandes: shopifyStore, ventes: ventesStore, offres, emails: emetteurEmails,
+    store: wooStore, commandes: shopifyStore, ventes: ventesStore, joignabilite: joignabiliteStore, offres, emails: emetteurEmails,
     envoyer: traitementShopify.envoyer, filiere: traitementShopify.filiere, lectures: traitementShopify.lectures,
     ficheParTelephone: (tenant, e164) => traitementShopify.ficheParTelephone(tenant, e164), pageOffre: traitementShopify.pageOffre,
   };
@@ -4134,7 +4148,7 @@ async function main(): Promise<void> {
       traiter: (b, sujet, corps) => traiterWebhookShopify(traitementShopify, b, sujet, corps),
     } satisfies ShopifyWebhooksRouteDeps,
     // Tools > Intégrations > WooCommerce (lot 1) : l'état, la demande de branchement, le débranchement, l'attestation.
-    woocommerce: { gestion: gestionWoo, lignes: lignesWoo, audit: auditSink } satisfies WooRouteDeps,
+    woocommerce: { gestion: gestionWoo, lignes: lignesWoo, reprise: repriseWoo, audit: auditSink } satisfies WooRouteDeps,
     // Le retour de WooCommerce : le jeton à usage unique fait garder les clés, la finalisation part en file (worker).
     woocommercePubliques: {
       retour: { store: wooStore, enfiler: async (job) => { await queue.enqueue(FILE_WOO_BRANCHEMENT, job, { groupId: job.tenantId }); } },
@@ -4743,7 +4757,7 @@ async function main(): Promise<void> {
         // L'intégration Klaviyo (lot B2) : le MÊME câblage que la carte de la console.
         klaviyo: depsKlaviyo,
         // L'intégration WooCommerce (lot 2, temps 2b) : la MÊME gestion que la carte et l'écran Automation ; le magasin ENTIER.
-        woocommerce: { gestion: gestionWoo, lignes: lignesWoo, store: wooStore },
+        woocommerce: { gestion: gestionWoo, lignes: lignesWoo, store: wooStore, reprise: repriseWoo },
         // L'intégration Calendly (tâche 9) : la MÊME lecture que la carte, le magasin ENTIER (ses méthodes lisent `this`).
         // Et le résumé des relances des invités sans RDV (pilote Calendly du CSM, lot A), le magasin ENTIER lui aussi.
         calendly: {

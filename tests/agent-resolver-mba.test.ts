@@ -233,6 +233,19 @@ describe('résolveur maison (tâche 16)', () => {
     expect(JSON.stringify(r.contenu)).not.toMatch(/Soldes|utm|rapporte|paniers|attribution/);
   });
 
+  it('🔴 lot 3 de WooCommerce : sous la clé « woocommerce », chaque commande avec le numéro que voit le client', async () => {
+    const woo = {
+      ...(achats([commandeVue(4, { commandeId: 'wc:14', expedieeLe: '2026-12-07T09:00:00.000Z' })]) as Record<string, unknown>),
+      boutique: { plateforme: 'woocommerce', nom: 'Démo', domaine: 'https://woo.exemple.fr', devise: 'EUR', commandesDepuis: '2026-12-05T00:00:00.000Z', coupeeLe: null },
+    } as never;
+    const { resolveur } = harnais({ lireAchatsShopify: async () => woo });
+    const r = (await resolveur(appel('lire_contact'))).contenu as Record<string, { commandes: unknown[] }>;
+    expect(r.shopify).toBeUndefined();
+    expect(r.woocommerce?.commandes).toEqual([{
+      numero: '#14', payee_le: '2026-11-14T10:00:00.000Z', montant: '49.9 EUR', expediee_le: '2026-12-07T09:00:00.000Z', produits: ['2 × Sérum (30 ml)'],
+    }]);
+  });
+
   it('« lire_contact » sans boutique dans l’espace : aucune clé Shopify, pas même vide', async () => {
     const { resolveur } = harnais({ lireAchatsShopify: async () => achats([], false) });
     const r = await resolveur(appel('lire_contact'));

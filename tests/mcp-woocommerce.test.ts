@@ -5,6 +5,8 @@ import { RefusOutil } from '../src/mcp/saisie';
 import type { AttestationWoo, LigneWoo, VueBoutiqueWoo } from '../src/woocommerce/store.pg';
 import type { AutomationWoo } from '../web/lib/partage/woocommerce-messages';
 import { FauxCreation, FauxMenage, FauxParcours, FauxScenarios } from './shopify-lignes-faux';
+import { monterReprise } from './reprise-faux';
+import { plateformeWoo } from '../src/woocommerce/reprise';
 
 /**
  * LES QUATRE OUTILS WOOCOMMERCE DE CLAUDE (lot 2, temps 2b), sur les VRAIES fonctions de la gestion et des lignes, devant un
@@ -51,6 +53,7 @@ const BRANCHEE: VueBoutiqueWoo = {
 
 function monter(o: { shopify?: boolean; plafond?: boolean } = {}) {
   const store = new FauxMagasinWoo();
+  const moteur = monterReprise({});
   const creation = new FauxCreation();
   const consommer = vi.fn(async () => (o.plafond === true ? { accepte: false, attenteMs: 30_000 } : { accepte: true, attenteMs: 0 }));
   const woocommerce = {
@@ -64,9 +67,21 @@ function monter(o: { shopify?: boolean; plafond?: boolean } = {}) {
       creerModele: creation.creer, filiere: async () => 'api' as const,
     },
     store,
+    // Le rattrapage (lot 3) : le moteur des faux du rattrapage, l'adaptateur sur ce magasin (des clés lisibles), une
+    // boutique sans commande.
+    reprise: {
+      moteur: moteur.deps,
+      plateforme: plateformeWoo({
+        store: {
+          acces: async () => (store.vue === null ? null : { ...(await store.acces())!, cles: { cle: 'ck', secret: 'cs' } }),
+          lire: async () => store.vue, attestation: () => store.attestation(),
+        },
+        api: { commandesPayeesDepuis: async () => ({ ok: true as const, commandes: [], derniere: true }) },
+      }),
+    },
   };
   const deps = { woocommerce, couteux: { consommer } } as unknown as DepsMcp;
-  return { deps, store, creation, consommer };
+  return { deps, store, creation, consommer, moteur };
 }
 
 describe('les outils WooCommerce de Claude', () => {
@@ -120,5 +135,32 @@ describe('les outils WooCommerce de Claude', () => {
       disconnected: true, was_connected: true, key_to_revoke: 'Messaging Me, espace « Démo »',
     });
     expect(m.store.vue?.etat).toBe('coupee');
+  });
+
+  it('🔴 lot 3 : le rattrapage refusé sans l’attestation, dans la voix de Claude ; attesté par la personne, lancé ; son état se relit', async () => {
+    const m = monter();
+    m.store.vue = BRANCHEE;
+    expect(await outil('get_woocommerce_order_history').executer(m.deps, T, {}, personne)).toMatchObject({ started: false });
+    const refus = outil('import_woocommerce_order_history').executer(m.deps, T, {}, personne);
+    await expect(refus).rejects.toBeInstanceOf(RefusOutil);
+    await expect(refus).rejects.toThrow(/Posez-lui la question.*import_woocommerce_order_history.*customers_consent_attested/);
+    await expect(outil('preview_woocommerce_order_history').executer(m.deps, T, {}, personne)).rejects.toThrow(/Posez-lui la question/);
+    const lance = await outil('import_woocommerce_order_history').executer(m.deps, T, { customers_consent_attested: true }, personne);
+    expect(m.store.attestations).toEqual([expect.objectContaining({ adresse: ADRESSE, coche: true, par: 'u1', origine: 'claude_code' })]);
+    expect(lance).toMatchObject({ status: 'en_attente', next_step: expect.stringContaining('get_woocommerce_order_history') });
+    expect(m.moteur.trace.jobs).toHaveLength(1);
+    expect(await outil('get_woocommerce_order_history').executer(m.deps, T, {}, personne)).toMatchObject({ started: true, status: 'en_attente' });
+    expect(await outil('preview_woocommerce_order_history').executer(m.deps, T, {}, personne)).toMatchObject({
+      window: '24 months', longer_window: null, paid_orders_read: 0, complete: true,
+    });
+  });
+
+  it('lot 3 : le plafond des opérations lourdes refuse l’aperçu et l’import avant tout ; un drapeau faux refuse sans rien écrire', async () => {
+    const m = monter({ plafond: true });
+    m.store.vue = BRANCHEE;
+    await expect(outil('preview_woocommerce_order_history').executer(m.deps, T, {}, personne)).rejects.toBeInstanceOf(RefusOutil);
+    await expect(outil('import_woocommerce_order_history').executer(m.deps, T, { customers_consent_attested: true }, personne)).rejects.toBeInstanceOf(RefusOutil);
+    await expect(outil('import_woocommerce_order_history').executer(monter().deps, T, { customers_consent_attested: 'oui' }, personne)).rejects.toThrow(/true ou false/);
+    expect(m.store.attestations).toEqual([]);
   });
 });

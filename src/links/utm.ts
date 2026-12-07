@@ -1,8 +1,9 @@
 /**
  * LES UTM DE NOS LIENS TRACÉS (plan 2026-10-28, tâche 6a). La redirection d'un lien d'un modèle WhatsApp, pour un espace
- * qui a une boutique Shopify branchée, les ajoute à la destination ; Shopify les relit ensuite dans le parcours client
- * de la commande (`customerJourneySummary.lastVisit`), et c'est la preuve qu'une vente vient de notre message
- * (`src/shopify/preuve-utm.ts`). La campagne porte le NOM DU MODÈLE : un lien appartient au bouton d'un modèle, pas à
+ * qui a une boutique branchée (Shopify, ou WooCommerce depuis son lot 3), les ajoute à la destination ; Shopify les relit
+ * ensuite dans le parcours client de la commande (`customerJourneySummary.lastVisit`, `src/shopify/preuve-utm.ts`),
+ * WooCommerce dans la source qu'il note sur la commande (`utmDeCommandeWoo`), et c'est la preuve qu'une vente vient de
+ * notre message. La campagne porte le NOM DU MODÈLE : un lien appartient au bouton d'un modèle, pas à
  * un envoi. 🔴 Jamais un nom de l'infra dans ces valeurs : le marchand les lit dans ses rapports Shopify.
  */
 export const UTM_SOURCE = 'whatsapp';

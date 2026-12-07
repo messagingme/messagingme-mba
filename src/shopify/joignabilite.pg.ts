@@ -37,14 +37,16 @@ export class PgJoignabiliteStore {
 
   /**
    * La PREMIÈRE expédition d'une commande (un second colis ne la déplace pas). Une commande dont le paiement n'a pas été
-   * vu naît ici SANS classement : la carte ne la compte qu'une fois `orders/paid` arrivé (`noterCommande`).
+   * vu naît ici SANS classement : la carte ne la compte qu'une fois `orders/paid` arrivé (`noterCommande`). `le` : la date
+   * que la plateforme donne (WooCommerce, sa date de fin, lot 3) ; par défaut, maintenant. Une commande WooCommerce n'a
+   * jamais de classement : elle sert la fiche et l'agent IA, jamais la carte.
    */
-  async noterExpedition(tenantId: string, commandeId: string): Promise<void> {
+  async noterExpedition(tenantId: string, commandeId: string, le?: Date): Promise<void> {
     await this.pool.query(
-      `insert into shopify_joignabilite (tenant_id, commande_id, expediee_le) values ($1, $2, now())
+      `insert into shopify_joignabilite (tenant_id, commande_id, expediee_le) values ($1, $2, coalesce($3::timestamptz, now()))
        on conflict (tenant_id, commande_id) do update
          set expediee_le = coalesce(shopify_joignabilite.expediee_le, excluded.expediee_le)`,
-      [tenantId, commandeId],
+      [tenantId, commandeId, le ?? null],
     );
   }
 
@@ -90,12 +92,14 @@ export class PgJoignabiliteStore {
    * Le ménage, TOUS ESPACES (l'exception au filtre d'espace) : une commande jamais expédiée, ou jamais vue payée, à 60
    * jours ; toute ligne 400 jours après son expédition (la plus longue période lue), pas après son paiement : une
    * précommande payée il y a plus d'un an mais expédiée dans l'année se lit encore. Les campagnes reliées partent avec
-   * leur commande, ou à 400 jours quand elles n'en ont plus.
+   * leur commande, ou à 400 jours quand elles n'en ont plus. 🔴 Une commande WooCommerce (`wc:`, lot 3) n'a JAMAIS de
+   * classement : sa ligne ne sert que son expédition, lue par la fiche et l'agent IA, et vit donc 400 jours après elle ;
+   * purgée à 60 jours, l'agent dirait à un client que sa commande n'est pas partie.
    */
   async purger(): Promise<{ commandes: number; envois: number }> {
     const commandes = await this.pool.query(
       `delete from shopify_joignabilite
-        where ((expediee_le is null or classement is null) and cree_le < now() - interval '60 days')
+        where ((expediee_le is null or (classement is null and not starts_with(commande_id, 'wc:'))) and cree_le < now() - interval '60 days')
            or coalesce(expediee_le, cree_le) < now() - interval '400 days'`,
     );
     const envois = await this.pool.query(

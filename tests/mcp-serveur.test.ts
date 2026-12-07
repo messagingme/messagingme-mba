@@ -579,7 +579,7 @@ describe('serveur MCP : les outils', () => {
     const refuser = async (): Promise<never> => { throw new FiltreContactInvalide(phrase); };
     const { server } = app({
       contacts: {
-        suiviSegments: async () => ({ boutique: { devise: 'EUR', commandesDepuis: new Date('2026-11-03T10:00:00Z'), coupeeLe: null } }),
+        suiviSegments: async () => ({ boutique: { plateforme: 'shopify' as const, devise: 'EUR', commandesDepuis: new Date('2026-11-03T10:00:00Z'), coupeeLe: null } }),
         count: refuser, query: refuser,
       },
     });
@@ -1158,6 +1158,7 @@ describe('serveur MCP : cohérence du catalogue', () => {
       connect_woocommerce: [true, false, true],
       set_woocommerce_automation: [true, true, true],
       disconnect_woocommerce: [true, true, true],
+      import_woocommerce_order_history: [true, true, true],
       // Offres v2 : une clé de plus à chaque appel, rien chez un tiers ; le Pro ouvre une session chez Stripe à chaque appel.
       create_api_key: [true, false, false],
       subscribe_pro: [true, false, true],
@@ -1205,9 +1206,9 @@ describe('serveur MCP : cohérence du catalogue', () => {
       // Livraison 7.5 : l'envoi chez Meta se PRÉPARE (le oui d'un admin), rien ne sort de l'espace avant son clic.
       publish_meta_agent_tools: [true, false, false],
     });
-    // Une lecture ne touche personne hors de l'espace, à DIX-NEUF exceptions nommées : `preview_site` va lire un site tiers,
+    // Une lecture ne touche personne hors de l'espace, à VINGT exceptions nommées : `preview_site` va lire un site tiers,
     // `preview_shopify_customers` les clients de la boutique chez Shopify (lot 3), `preview_shopify_order_history` ses
-    // commandes (segments Shopify, lot 5), `get_account_status` relit le compte WhatsApp chez Meta (CSM, B7),
+    // commandes (segments Shopify, lot 5), `preview_woocommerce_order_history` celles d'une boutique WooCommerce (son lot 3), `get_account_status` relit le compte WhatsApp chez Meta (CSM, B7),
     // `get_contact_report` demande à Meta les tarifs qui chiffrent les envois d'une fiche (CSM, B10), `get_billing` lit
     // les factures et le tarif chez Stripe (CSM, B10, livraison 6a), et `get_template_stats` rend la facture de Meta
     // elle-même (CSM, B10, livraison 7f-1), quand `get_message_stats`, `get_campaign_stats` et `get_roi_stats` n'en tirent
@@ -1221,7 +1222,7 @@ describe('serveur MCP : cohérence du catalogue', () => {
       'get_meta_agent_business_info', 'get_meta_agent_publication', 'get_meta_agent_stats', 'get_template_stats', 'list_meta_agent_faq', 'list_meta_agent_files',
       'list_meta_agent_interactive_messages', 'list_meta_agent_skills', 'list_meta_agent_websites',
       'preview_meta_agent_faq_import',
-      'preview_shopify_customers', 'preview_shopify_order_history', 'preview_site',
+      'preview_shopify_customers', 'preview_shopify_order_history', 'preview_site', 'preview_woocommerce_order_history',
     ]);
   });
 

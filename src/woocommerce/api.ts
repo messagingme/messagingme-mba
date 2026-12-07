@@ -233,6 +233,27 @@ export async function commandesModifiees(
   return { ok: true, commandes: liste.data, derniere: liste.data.length < COMMANDES_PAR_PAGE };
 }
 
+/**
+ * Les commandes PAYÉES créées depuis `depuis` (lot 3, le rattrapage) : « En cours », « Terminée » et « Remboursée » (une
+ * vente a eu lieu, comme les statuts payés de Shopify), de la plus ancienne à la plus récente, page par page. `after` se
+ * lit en GMT (`dates_are_gmt`) et `status` se donne en liste : mesurés sur la boutique d'essai (WooCommerce 11.3) le
+ * 2026-12-07. Les pages font toujours `COMMANDES_PAR_PAGE` : le curseur du rattrapage est leur numéro.
+ */
+export async function commandesPayeesDepuis(
+  adresse: string, cles: ClesWoo, depuis: Date, page: number, appeler: typeof fetch = fetchPublic,
+): Promise<{ ok: true; commandes: unknown[]; derniere: boolean } | RefusWoo> {
+  const q = new URLSearchParams({
+    status: 'processing,completed,refunded', after: depuis.toISOString().slice(0, 19), dates_are_gmt: 'true',
+    orderby: 'date', order: 'asc', per_page: String(COMMANDES_PAR_PAGE), page: String(page),
+  });
+  const l = await appel(appeler, adresse, `/wc/v3/orders?${q.toString()}`, cles, { max: CORPS_COMMANDES_MAX });
+  if (!l.ok) return l;
+  if (l.statut !== 200) return refusDuStatut(l.statut);
+  const liste = z.array(z.unknown()).safeParse(l.corps);
+  if (!liste.success) return refus('panne', 'La boutique a rendu une liste de commandes illisible : réessayez dans un instant.');
+  return { ok: true, commandes: liste.data, derniere: liste.data.length < COMMANDES_PAR_PAGE };
+}
+
 /** Supprime un de nos webhooks ; déjà parti (404), c'est fait. */
 export async function supprimerWebhook(
   adresse: string, cles: ClesWoo, id: number, appeler: typeof fetch = fetchPublic,

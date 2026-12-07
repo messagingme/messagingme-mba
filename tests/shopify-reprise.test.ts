@@ -873,7 +873,7 @@ describe('le suivi des segments dit le dernier rattrapage terminé, au mieux', (
     expect(lus[0]).toEqual([T, new Date('2026-11-03T10:00:00Z')]);
     expect((await suivi([])).boutique).not.toHaveProperty('rattrapage');
     const sansTable = await suivi('absente');
-    expect(sansTable.boutique).toEqual({ devise: 'EUR', commandesDepuis: new Date('2026-11-03T10:00:00Z'), coupeeLe: null });
+    expect(sansTable.boutique).toEqual({ plateforme: 'shopify', devise: 'EUR', commandesDepuis: new Date('2026-11-03T10:00:00Z'), coupeeLe: null });
   });
 });
 

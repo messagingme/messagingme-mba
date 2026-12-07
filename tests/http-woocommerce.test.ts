@@ -6,6 +6,8 @@ import type { UserAuthStore, EmailIdentity } from '../src/auth/store';
 import type { WooRouteDeps } from '../src/http/woocommerce';
 import type { AccesWoo, AttestationWoo, LigneWoo, VueBoutiqueWoo } from '../src/woocommerce/store.pg';
 import { PHRASE_WOO_QR_CODE } from '../src/woocommerce/lignes-gestion';
+import { plateformeWoo } from '../src/woocommerce/reprise';
+import { monterReprise } from './reprise-faux';
 
 /**
  * Tools > Intégrations > WooCommerce (plan 2026-12-05, lot 1, tâche 5) : réservé aux admins, l'espace de la session,
@@ -39,6 +41,7 @@ function monter() {
   const espaces: string[] = [];
   let attestation: AttestationWoo | null = null;
   const lignes: LigneWoo[] = [];
+  const moteur = monterReprise({});
   const deps: WooRouteDeps = {
     gestion: {
       store: {
@@ -77,10 +80,19 @@ function monter() {
       creerModele: async () => { throw new Error('jamais ici'); },
       filiere: async () => 'application',
     },
+    // Le rattrapage (lot 3) : le moteur des faux du rattrapage, l'adaptateur sur ce magasin ; sa logique entière se joue
+    // dans `tests/woocommerce-reprise.test.ts`. L'attestation est celle que la route d'attestation pose.
+    reprise: {
+      moteur: moteur.deps,
+      plateforme: plateformeWoo({
+        store: { acces: async () => ACCES, lire: async () => VUE, attestation: async () => attestation },
+        api: { commandesPayeesDepuis: async () => ({ ok: true, commandes: [], derniere: true }) },
+      }),
+    },
     audit: async (_t, _acteur, action, _cible, detail) => { audit.push({ action, detail }); },
   };
   const app = buildServer({ queue: new FakeQueue(), auth: { users: noUsers, secret: SECRET }, woocommerce: deps });
-  return { app, audit, espaces };
+  return { app, audit, espaces, moteur };
 }
 
 describe('Tools > Intégrations > WooCommerce', () => {
@@ -138,5 +150,25 @@ describe('Tools > Intégrations > WooCommerce', () => {
     const off = await app.inject({ method: 'PUT', url, ...en(admin), payload: { actif: false } });
     expect(off.statusCode).toBe(200);
     expect(audit).toEqual([{ action: 'integration.modifiee', detail: { quoi: 'ligne', evenement: 'commande_payee', actif: false } }]);
+  });
+
+  it('🔴 lot 3 : le rattrapage, réservé aux admins ; refusé sans attestation ; lancé (202, journalisé, job enfilé) ; son état se relit', async () => {
+    const { app, audit, moteur } = monter();
+    const apercu = `${URL_T1}/commandes/apercu`;
+    const rattrapage = `${URL_T1}/commandes/rattrapage`;
+    expect((await app.inject({ method: 'GET', url: apercu, ...en(agent) })).statusCode).toBe(403);
+    expect((await app.inject({ method: 'POST', url: rattrapage, ...en(autreEspace), payload: {} })).statusCode).toBe(403);
+    const sans = await app.inject({ method: 'GET', url: apercu, ...en(admin) });
+    expect(sans.statusCode).toBe(409);
+    expect(sans.json().error).toMatch(/attestez/);
+    await app.inject({ method: 'POST', url: `${URL_T1}/attestation`, ...en(admin), payload: { coche: true } });
+    audit.length = 0;
+    expect((await app.inject({ method: 'GET', url: apercu, ...en(admin) })).json()).toMatchObject({ lues: 0, complet: true });
+    expect((await app.inject({ method: 'POST', url: rattrapage, ...en(admin), payload: { tout: true } })).statusCode).toBe(400);
+    const lance = await app.inject({ method: 'POST', url: rattrapage, ...en(admin), payload: {} });
+    expect(lance.statusCode).toBe(202);
+    expect(audit).toEqual([{ action: 'integration.modifiee', detail: { quoi: 'rattrapage', reprise: lance.json().reprise.id, depuis: lance.json().reprise.fenetreDebut } }]);
+    expect(moteur.trace.jobs).toHaveLength(1);
+    expect((await app.inject({ method: 'GET', url: rattrapage, ...en(admin) })).json()).toMatchObject({ reprise: { statut: 'en_attente' } });
   });
 });

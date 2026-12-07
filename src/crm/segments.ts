@@ -41,6 +41,11 @@ export const REPONSES_COMPLETES_DEPUIS = '2026-11-23';
  */
 export interface SuiviSegments {
   boutique: {
+    /**
+     * La plateforme de la boutique (lot 3 de WooCommerce) : une par espace. Les critères propres à Shopify (collections,
+     * étiquettes, segments Shopify) ne valent que pour `shopify`.
+     */
+    plateforme: 'shopify' | 'woocommerce';
     devise: string | null; commandesDepuis: Date; coupeeLe: Date | null; rattrapage?: { depuis: Date; le: Date };
     /**
      * La dernière lecture ABOUTIE des collections des produits achetés (lot 6a, migration 0314) ; absente sans lecture
@@ -93,9 +98,11 @@ const ilYA = (jours: string): string => `now() - ${jours}::int * interval '1 day
  */
 function clausePlageCommandes(mesure: string, p: PlageSurJours, add: (v: unknown) => string, deviseSeule: boolean, type: string): string {
   const periode = p.jours !== undefined ? ` and o.payee_le >= ${ilYA(add(p.jours))}` : '';
-  // La dépense ne somme que la devise de la boutique actuelle (une boutique remplacée peut en avoir eu une autre).
+  // La dépense ne somme que la devise de la boutique actuelle (une boutique remplacée peut en avoir eu une autre), Shopify
+  // ou WooCommerce (une plateforme par espace).
   const devise = deviseSeule
-    ? ' and o.devise = coalesce((select b.devise from shopify_boutiques b where b.tenant_id = $1), o.devise)'
+    ? ' and o.devise = coalesce((select b.devise from shopify_boutiques b where b.tenant_id = $1), '
+      + '(select w.devise from woocommerce_boutiques w where w.tenant_id = $1), o.devise)'
     : '';
   const de = `select o.contact_id from shopify_commandes o where o.tenant_id = $1${periode}${devise} group by o.contact_id`;
   if ((p.min ?? 0) > 0) {

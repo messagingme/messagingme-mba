@@ -1,6 +1,7 @@
 import type { Pool } from 'pg';
 import { PREFIXE_ENVOI_API } from '../api/cible-rcs';
 import { PREFIXE_LIGNE_HUBSPOT } from '../hubspot-workflow/envoi';
+import { PREFIXE_LIGNE_WOO } from '../woocommerce/lignes';
 import { ficheActive } from '../crm/contact-store.pg';
 import { BOUNDS_CTE, STATS_TZ, type DateRange } from '../stats/range';
 import { LIGNE_RELANCE_PANIER, PREFIXE_LIGNE_SHOPIFY, type SourceVente, type Touche, type VenteAttribuee } from './attribution';
@@ -105,7 +106,7 @@ const CAMPAGNE_DU_MODELE = `
   select k.id as campaign_id, max(r.sent_at) as le, (k.workflow_id is not null) as lance_scenario
     from campaigns k join campaign_recipients r on r.campaign_id = k.id
    where k.tenant_id = $1 and k.template_name = $2 and r.status = 'sent' and r.sent_at <= $3
-     and not (starts_with(k.name, $5) or starts_with(k.name, $6) or starts_with(k.name, $7))
+     and not (starts_with(k.name, $5) or starts_with(k.name, $6) or starts_with(k.name, $7) or starts_with(k.name, $8))
      and (r.delivery_status in ('delivered', 'read')
           or (r.delivery_status is distinct from 'failed' and ($4 or k.workflow_id is not null)))
    group by k.id
@@ -128,7 +129,7 @@ export class PgVentesStore {
   /** La dernière campagne de l'espace qui a envoyé ce modèle avant `jusqua`, sans contact (`CAMPAGNE_DU_MODELE`). */
   async derniereCampagneDuModele(tenantId: string, modele: string, jusqua: Date, filiereApplication: boolean): Promise<Touche | null> {
     const res = await this.pool.query<{ campaign_id: string; le: Date; lance_scenario: boolean }>(CAMPAGNE_DU_MODELE, [
-      tenantId, modele, jusqua, filiereApplication, PREFIXE_LIGNE_SHOPIFY, PREFIXE_ENVOI_API, PREFIXE_LIGNE_HUBSPOT,
+      tenantId, modele, jusqua, filiereApplication, PREFIXE_LIGNE_SHOPIFY, PREFIXE_ENVOI_API, PREFIXE_LIGNE_HUBSPOT, PREFIXE_LIGNE_WOO,
     ]);
     const r = res.rows[0];
     return r ? { source: 'campagne', le: r.le, campaignId: r.campaign_id, modele, lanceScenario: r.lance_scenario } : null;
@@ -296,10 +297,15 @@ export class PgVentesStore {
       [tenantId, contactId],
     );
     if (fiche.rows.length === 0) return null;
-    const boutique = await this.pool.query<{
-      nom: string | null; domaine: string; devise: string | null; commandes_depuis: Date; coupee_le: Date | null;
-    }>(
-      `select nom, domaine, devise, commandes_depuis, coupee_le from shopify_boutiques where tenant_id = $1`,
+    // La boutique de l'espace : Shopify, sinon WooCommerce (lot 3 ; une plateforme par espace). Ses commandes sont dans les
+    // MÊMES tables (`shopify_commandes`, identifiants `wc:` pour WooCommerce), ses ventes dans `ventes_attribuees`.
+    type LigneBoutique = { plateforme: 'shopify' | 'woocommerce'; nom: string | null; domaine: string; devise: string | null; commandes_depuis: Date; coupee_le: Date | null };
+    const boutique = await this.pool.query<LigneBoutique>(
+      `select 'shopify' as plateforme, nom, domaine, devise, commandes_depuis, coupee_le from shopify_boutiques where tenant_id = $1
+       union all
+       select 'woocommerce', nom, adresse, devise, commandes_depuis, coupee_le from woocommerce_boutiques where tenant_id = $1
+       order by 1
+       limit 1`,
       [tenantId],
     );
     const b = boutique.rows[0];
@@ -359,7 +365,8 @@ export class PgVentesStore {
     return {
       ...(etiquettesShopify ? { etiquettesShopify } : {}),
       boutique: {
-        nom: b.nom, domaine: b.domaine, devise: b.devise, commandesDepuis: b.commandes_depuis.toISOString(), coupeeLe: b.coupee_le?.toISOString() ?? null,
+        plateforme: b.plateforme, nom: b.nom, domaine: b.domaine, devise: b.devise, commandesDepuis: b.commandes_depuis.toISOString(),
+        coupeeLe: b.coupee_le?.toISOString() ?? null,
       },
       resume: {
         commandes: r?.commandes ?? 0, commandesTest: r?.commandes_test ?? 0, depense: r?.depense ?? '0', derniereLe: r?.derniere_le?.toISOString() ?? null,

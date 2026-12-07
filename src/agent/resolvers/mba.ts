@@ -176,7 +176,8 @@ async function analyseOuIndisponible(deps: DepsResolveurMba, ctx: { tenantId: st
 export const COMMANDES_POUR_LE_MODELE = 5;
 
 /**
- * 🔴 CE QUE L'AGENT VOIT DES ACHATS SHOPIFY (2026-11-23) : de quoi répondre à « où en est ma commande ? ». Les commandes
+ * 🔴 CE QUE L'AGENT VOIT DES ACHATS SHOPIFY OU WOOCOMMERCE (2026-11-23, WooCommerce au lot 3 le 2026-12-07) : de quoi
+ * répondre à « où en est ma commande ? ». Les commandes
  * récentes (paiement, montant, produits, expédition) et leur nombre. Ni l'attribution, ni le chiffre que WhatsApp a
  * rapporté, ni les paniers : de l'interne marchand, qui ne sert pas à répondre au client et partirait chez le fournisseur
  * du modèle. Sans boutique dans l'espace : rien, pas même une clé vide. Le lien de suivi du dernier colis est un champ de
@@ -184,10 +185,14 @@ export const COMMANDES_POUR_LE_MODELE = 5;
  */
 export function achatsPourLeModele(a: AchatsShopifyVue | null): Record<string, unknown> {
   if (a === null || a.boutique === null) return {};
+  // Une boutique WooCommerce (lot 3) : sous son nom, et chaque commande avec le numéro que voit son client (`#<id>`, celui
+  // de WooCommerce sans extension de numérotation ; l'identifiant Shopify, lui, n'est pas celui du client).
+  const woo = a.boutique.plateforme === 'woocommerce';
   return {
-    shopify: {
+    [woo ? 'woocommerce' : 'shopify']: {
       commandes_en_tout: a.resume.commandes,
       commandes: a.commandes.slice(0, COMMANDES_POUR_LE_MODELE).map((c) => ({
+        ...(woo && c.commandeId.startsWith('wc:') ? { numero: `#${c.commandeId.slice(3)}` } : {}),
         payee_le: c.payeeLe,
         montant: c.montant === null ? null : c.devise === null ? c.montant : `${c.montant} ${c.devise}`,
         expediee_le: c.expedieeLe ?? null,
