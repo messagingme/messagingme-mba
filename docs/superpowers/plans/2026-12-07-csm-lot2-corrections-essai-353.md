@@ -68,6 +68,12 @@ produit décidés par Julien. La publication (livraison 9 du plan `2026-12-03-cs
   (`2026-12-09 14:30`). Même chemin pour la console, l'API et `import_contacts`.
 - **B4. Comprendre le refus du mode automatique** de Claude Code sur `update_automation` (allumage préparé, jugé
   « destructif ») : relire les annotations de l'outil et sa description, corriger si un indice trompe.
+- **B5. La recette décrit le message rapide à bouton de lien** (trouvé en écrivant A5, 2026-12-07). La console sait
+  poser un message rapide dont le bouton ouvre une adresse (le moteur l'envoie déjà, et ce bouton rattache une
+  réservation Calendly au contact) ; la recette ne le décrit pas, si bien que le CSM n'avait qu'un modèle de Meta pour
+  inviter un client qui vient d'écrire, avec la revue de Meta, le reclassement en marketing et l'accord exigé. La
+  recette apprend `message.lien` (texte et adresse, exclusif des réponses rapides), dans les deux sens (écrire et
+  relire), bornes annoncées dans le schéma. Le niveau « Simple » du besoin `agenda` s'en sert.
 
 ### C. L'essai de clôture, puis la publication
 
