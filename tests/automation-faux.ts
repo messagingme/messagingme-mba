@@ -91,6 +91,8 @@ export class FauxAutomations {
  */
 export function monterAutomations() {
   const store = new FauxAutomations();
+  /** Les dates du champ « rdv » et ce qui a déjà tiré, que la page du oui compte (pilote Calendly du CSM, lot B). */
+  const dates: Array<{ valeur: string; dejaTirePour: string | null }> = [];
   store.lignes.set(A_ETEINTE, automation({
     id: A_ETEINTE, name: 'Demande RDV', triggerKind: 'keyword', triggerConfig: { keywords: ['rdv', 'Rendez-vous'], mode: 'contains' },
   }));
@@ -107,7 +109,7 @@ export function monterAutomations() {
     scenarioDuRayon: async (id, tenant, rayon) => tenant === T && rayon === 'general' && noms.has(id),
     graphesPublies: async (tenant, ids) => new Map(tenant === T ? ids.flatMap((id) => (graphes.has(id) ? [[id, graphes.get(id)!] as const] : [])) : []),
     actionsDeLEspace: async (tenant) => (tenant === T ? [{ id: ACTION, nom: 'résiliation', agentId: 'ag1', agent: 'Accueil' }] : []),
-    champsDeLEspace: async (tenant) => (tenant === T ? [{ key: 'rdv', type: 'datetime' }, { key: 'ville', type: 'text' }] : []),
+    champsDeLEspace: async (tenant) => (tenant === T ? [{ key: 'rdv', type: 'datetime' }, { key: 'ville', type: 'text' }, { key: 'relance_le', type: 'datetime' }] : []),
     analyseOuverte: async () => true,
     calendlyBranche: async (tenant) => tenant === T,
     blocDInvitation: async (tenant, wf, bloc) => {
@@ -118,9 +120,14 @@ export function monterAutomations() {
   const oui: DepsEnvoisAuOui['automations'] = {
     route,
     scenario: async (tenant, id) => (tenant === T && noms.has(id) ? { nom: noms.get(id)!, graphe: graphes.get(id)! } : null),
-    champs: async (tenant) => (tenant === T ? [{ key: 'rdv', label: 'Rendez-vous' }, { key: 'ville', label: 'Ville' }] : []),
+    champs: async (tenant) => (tenant === T ? [{ key: 'rdv', label: 'Rendez-vous' }, { key: 'ville', label: 'Ville' }, { key: 'relance_le', label: 'Relance le' }] : []),
     antiRebondParDefautS: 3600,
     plafondParHeure: 200,
+    // Les dates du champ « rdv » et ce qui a déjà tiré : réglables par le test (`dates`), vides par défaut.
+    datesDuChamp: async (tenant, _a, fieldKey, borneBasse) => (tenant === T && fieldKey === 'rdv'
+      ? dates.filter((d) => d.valeur >= borneBasse) : []),
+    fuseau: async () => 'Europe/Paris',
+    toleranceMinutes: 60,
   };
-  return { store, route, oui, graphes };
+  return { store, route, oui, graphes, dates };
 }

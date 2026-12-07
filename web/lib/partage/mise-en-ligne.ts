@@ -140,11 +140,12 @@ export type ResultatAction =
   | { ok: false; code: string; message: string; url?: string };
 
 /**
- * `proposee` : le bouton attend le clic ; `expiree` : 24 heures sont passées ; `en_cours` ; `interrompue` : une panne l'a
- * arrêtée, un nouveau clic la reprend après la dernière action faite ; `faite` ; `echouee` : une action a été refusée,
- * la suite n'est pas partie.
+ * `proposee` : le bouton attend le clic ; `expiree` : 24 heures sont passées ; `remplacee` : une demande plus récente règle
+ * la même automation (pilote Calendly du CSM, lot B : une correction rend la proposition précédente caduque) ; `en_cours` ;
+ * `interrompue` : une panne l'a arrêtée, un nouveau clic la reprend après la dernière action faite ; `faite` ; `echouee` :
+ * une action a été refusée, la suite n'est pas partie.
  */
-export type EtatVue = 'proposee' | 'expiree' | 'en_cours' | 'interrompue' | 'faite' | 'echouee';
+export type EtatVue = 'proposee' | 'expiree' | 'remplacee' | 'en_cours' | 'interrompue' | 'faite' | 'echouee';
 
 /** Jamais les graphes : ce qui sera publié est résumé par le récapitulatif, écrit par le serveur. */
 export interface VueMiseEnLigne {
@@ -161,4 +162,6 @@ export interface VueMiseEnLigne {
    * et un modèle envoyé n'ont que leur nom.
    */
   actions: Array<{ type: TypeAction; nom: string; scenario?: string; campagne?: string; conversation?: string; version?: number; resultat: ResultatAction | null }>;
+  /** À la préparation seulement : les propositions encore ouvertes que celle-ci a rendues caduques (la même automation). */
+  remplacees?: Array<{ id: string; libelle: string; change: string[] }>;
 }

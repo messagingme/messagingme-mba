@@ -1,5 +1,19 @@
 # todo.md : backlog
 
+## 🟡 Pilote Calendly du CSM, lot B (la correction au oui) : ce qui reste de la relecture (2026-12-07, aucun rouge)
+
+- Hors lot, déjà là avant : le balayage « avant ou après une date » lit au plus 500 candidats par automation et par
+  passage, sans ORDER BY (`contactsDusPourDate` dans `src/automation/store.pg.ts`, `src/automation/date-sweep.ts`), sur
+  une fenêtre de plus ou moins 24 h. Au-delà de 500 contacts datés en 48 h pour une même automation, les mêmes 500
+  lignes reviennent chaque minute et des rappels dus ne partent jamais ; la page du oui les compte pourtant « à venir ».
+- Préparer insère la proposition puis remplace les plus anciennes, en deux requêtes : une panne entre les deux laisse
+  l'ancien bouton valable (le nouveau lien n'a jamais été donné). Une seule requête (CTE) fermerait la fenêtre.
+- La lecture des dates de la page du oui n'est pas triée : plafonnée, elle dit « au moins » et tait le prochain rappel.
+  Trier sur la valeur du champ le nommerait (le coût de l'index est à mesurer sur un gros espace).
+- Le cadrage prévoyait la même page pour une relance Calendly (lot A) : changer le délai d'une relance allumée ne dit pas
+  encore combien d'invitations en attente voient leur relance bouger, ni celles qui ne partiront plus (leur nouvelle
+  échéance est déjà sortie de la fenêtre du balayage). À faire avec le prochain lot du pilote, une fois A et B en ligne.
+
 ## 🟡 Pilote Calendly du CSM, lot A (la relance des invités sans RDV) : ce qui reste de la relecture (2026-12-07, un rouge corrigé dans le lot)
 
 - Le plafond horaire de l'automation (200 par défaut, `AUTOMATION_MAX_FIRES_PER_HOUR`) jette en « non partie » les

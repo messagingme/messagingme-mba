@@ -80,6 +80,43 @@ describe.skipIf(!url)('les mises en ligne (Postgres)', () => {
     await pool.end();
   });
 
+  it('🔴 une correction remplace les propositions ouvertes de la même automation, et elles seules (pilote Calendly du CSM, lot B)', async () => {
+    const A = randomUUID();
+    const regle = (automation: string) =>
+      [{ type: 'configuration_automation', automation, nom: 'Rappel', change: ['le réglage de son déclencheur'] }] as unknown as ActionGardee[];
+    const inserer = (actions: ActionGardee[], tenant = tenantId, libelle = 'Changer l’automation') => store().inserer(tenant, {
+      proposeePar: csm, autorisationId: autorisation, libelle, recapitulatif: ['x'], actions, empreinte: 'e1',
+      expireLe: new Date(Date.now() + 3_600_000),
+    });
+    const ancienne = await inserer(regle(A), tenantId, 'Douze heures');
+    const autreAutomation = await inserer(regle(randomUUID()));
+    const autreEspace = await inserer(regle(A), autreTenant);
+    const publication = await inserer(ACTIONS);
+    const dejaAcceptee = await inserer(regle(A));
+    expect(await store().accepter(tenantId, dejaAcceptee.id, admin, 'e1')).toBe('ok');
+    const correction = await inserer(regle(A), tenantId, 'Deux heures');
+    // 🔴 Une préparation PLUS RÉCENTE que la correction (deux préparations simultanées) n'est jamais remplacée par elle.
+    const plusRecente = await inserer(regle(A), tenantId, 'Trois heures');
+    // Les heures de création posées une minute à part, dans l'ordre des insertions : deux insertions successives peuvent
+    // partager la même milliseconde sur le banc, et l'ordre du remplacement ne doit pas tenir au hasard des identifiants.
+    const ordre = [ancienne, autreAutomation, autreEspace, publication, dejaAcceptee, correction, plusRecente];
+    for (const [i, l] of ordre.entries()) {
+      await pool.query(`update mises_en_ligne set cree_le = now() - make_interval(mins => $2) where id = $1`, [l.id, ordre.length - i]);
+    }
+    expect(await store().remplacerProposees(tenantId, correction.id, [A]))
+      .toEqual([{ id: ancienne.id, libelle: 'Douze heures', change: ['le réglage de son déclencheur'] }]);
+    expect(await store().lire(tenantId, ancienne.id)).toMatchObject({ etat: 'proposee', expiree: true, remplacee: true });
+    // Le clic sur la remplacée échoue : elle est échue.
+    expect(await store().accepter(tenantId, ancienne.id, admin, 'e1')).toBe('expiree');
+    for (const intacte of [autreAutomation.id, publication.id, correction.id, plusRecente.id]) {
+      expect(await store().lire(tenantId, intacte), intacte).toMatchObject({ expiree: false, remplacee: false });
+    }
+    expect(await store().lire(autreTenant, autreEspace.id)).toMatchObject({ expiree: false, remplacee: false });
+    expect(await store().lire(tenantId, dejaAcceptee.id)).toMatchObject({ etat: 'acceptee', remplacee: false });
+    // Sans automation à régler, rien n'est touché.
+    expect(await store().remplacerProposees(tenantId, correction.id, [])).toEqual([]);
+  });
+
   it('🔴 le clic, en une requête : une seule acceptation, pas échue, sur la même empreinte, dans son espace', async () => {
     const { id } = await proposer();
     expect(await store().accepter(tenantId, id, admin, 'autre')).toBe('modifiee');
@@ -91,7 +128,8 @@ describe.skipIf(!url)('les mises en ligne (Postgres)', () => {
 
     const echue = await proposer(new Date(Date.now() - 1000));
     expect(await store().accepter(tenantId, echue.id, admin, 'e1')).toBe('expiree');
-    expect(await store().lire(tenantId, echue.id)).toMatchObject({ etat: 'proposee', expiree: true });
+    // 🔴 Échue d'elle-même (son échéance n'est pas son heure de création) : « expirée », jamais « remplacée ».
+    expect(await store().lire(tenantId, echue.id)).toMatchObject({ etat: 'proposee', expiree: true, remplacee: false });
   });
 
   it('🔴 le bail : un seul porteur, repris à l’échéance, et le jeton garde chaque écriture', async () => {

@@ -208,7 +208,9 @@ export const OUTILS_AUTOMATIONS: OutilMcp[] = [
       + 'on (enabled true), like any change of an automation that stays on except its name, is prepared, and ' + QUE_PREPARE
       + ' Turning it off (enabled false), renaming it or changing an automation that stays off changes at once. The trigger '
       + 'and the scenario of an automation with an attested marketing consent are changed in the console only. Returns the '
-      + 'automation, or the summary and go_live.',
+      + 'automation, or the summary and go_live. A new preparation for the same automation replaces the buttons still waiting '
+      + 'for it (go_live state "remplacee"): the new button carries ONLY its own changes, so changes meant to go together are '
+      + 'given in one call.',
     // Un réglage redonné ne change rien, mais une automation allumée prépare un nouveau oui à chaque appel.
     annotations: ecriture('Change an automation', false, false),
     entree: {

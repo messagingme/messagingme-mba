@@ -50,6 +50,14 @@ export interface LigneFausse {
   etat: 'proposee' | 'acceptee' | 'faite' | 'echouee'; expireLe: number; proposeePar: string; autorisationId: string | null;
   accepteePar: string | null; accepteeLe: number | null; jeton: string | null; bail: number | null; resultat: ResultatAction[];
   termineeLe: number | null;
+  /** L'heure de l'insertion (`cree_le`) : une proposition remplacée a son expiration ramenée à elle. */
+  creeLe: number;
+  /**
+   * L'ordre d'insertion. En base, deux préparations successives n'ont jamais le même `cree_le` (le `now()` de deux
+   * transactions) ; l'horloge du test, elle, ne bouge pas entre deux appels : c'est ce rang qui les départage, jamais le
+   * hasard des identifiants.
+   */
+  rang: number;
 }
 
 /** Le magasin en mémoire : les mêmes conditions que les requêtes de `PgMisesEnLigne`, sur une horloge du test. */
@@ -57,6 +65,7 @@ export class FauxMisesEnLigne {
   readonly lignes = new Map<string, LigneFausse>();
   readonly admins = new Set<string>([CSM.userId, ADMIN.userId, 'u-admin2']);
   readonly revoquees = new Set<string>();
+  private insertions = 0;
   constructor(private readonly horloge: { now: number }) {}
 
   private vue(l: LigneFausse): LigneMiseEnLigne {
@@ -65,6 +74,7 @@ export class FauxMisesEnLigne {
     return {
       id: l.id, libelle: l.libelle, recapitulatif: l.recapitulatif, actions: l.actions, empreinte: l.empreinte, etat: l.etat,
       expireLe: new Date(l.expireLe).toISOString(), expiree: l.etat === 'proposee' && l.expireLe <= now,
+      remplacee: l.etat === 'proposee' && l.expireLe === l.creeLe,
       enCours: l.etat === 'acceptee' && l.bail !== null && l.bail > now, proposeePar: l.proposeePar, accepteePar: l.accepteePar,
       accepteeLe: iso(l.accepteeLe), resultat: [...l.resultat], termineeLe: iso(l.termineeLe),
     };
@@ -83,9 +93,32 @@ export class FauxMisesEnLigne {
     this.lignes.set(id, {
       tenant, id, libelle: m.libelle, recapitulatif: m.recapitulatif, actions: commeEnBase(m.actions), empreinte: m.empreinte,
       etat: 'proposee', expireLe: m.expireLe.getTime(), proposeePar: m.proposeePar, autorisationId: m.autorisationId,
-      accepteePar: null, accepteeLe: null, jeton: null, bail: null, resultat: [], termineeLe: null,
+      accepteePar: null, accepteeLe: null, jeton: null, bail: null, resultat: [], termineeLe: null, creeLe: this.horloge.now,
+      rang: ++this.insertions,
     });
     return { id };
+  }
+
+  /**
+   * La règle de `PgMisesEnLigne.remplacerProposees` : les ouvertes de l'espace, autres que `nouvelle` et PLUS ANCIENNES
+   * qu'elle (`(cree_le, id)`), qui règlent l'une des automations ; chacune rend ce qu'elle changeait.
+   */
+  async remplacerProposees(
+    tenant: string, nouvelle: string, automations: readonly string[],
+  ): Promise<Array<{ id: string; libelle: string; change: string[] }>> {
+    const n = this.a(tenant, nouvelle);
+    if (automations.length === 0 || n === null) return [];
+    const out: Array<{ id: string; libelle: string; change: string[] }> = [];
+    for (const l of this.lignes.values()) {
+      if (l.tenant !== tenant || l.id === nouvelle || l.etat !== 'proposee' || l.expireLe <= this.horloge.now) continue;
+      const plusAncienne = l.creeLe < n.creeLe || (l.creeLe === n.creeLe && l.rang < n.rang);
+      if (!plusAncienne) continue;
+      const vise = l.actions.some((a) => a.type === 'configuration_automation' && automations.includes(a.automation));
+      if (!vise) continue;
+      l.expireLe = l.creeLe;
+      out.push({ id: l.id, libelle: l.libelle, change: l.actions.flatMap((a) => (a.type === 'configuration_automation' ? a.change : [])) });
+    }
+    return out;
   }
 
   async lire(tenant: string, id: string): Promise<LigneMiseEnLigne | null> {

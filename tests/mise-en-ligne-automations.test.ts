@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { accepter, proposer, reprendre } from '../src/mise-en-ligne/mise-en-ligne';
+import { heureEnMots } from '../src/automation/echeances';
 import type { DepsEnvoisAuOui } from '../src/mise-en-ligne/envois';
 import { envoisAuOuiInertes } from './routes-inertes';
 import { ADMIN, AUTRE, CSM, T, WF, WF2, monter } from './mise-en-ligne-fixtures';
@@ -36,6 +37,9 @@ describe('allumer ou changer une automation au oui (CSM, B10, livraison 7d)', ()
       'Pour un même contact, elle part une fois par date enregistrée.',
       'Au plus 200 déclenchements par heure : au-delà, les suivants de l’heure sont ignorés.',
       'Accord marketing attesté par admin@exemple.fr le lundi 2 novembre 2026 à 10:30 : chaque contact qu’elle touche est inscrit comme ayant donné son accord.',
+      // Les échéances que le clic déplace (pilote Calendly du CSM, lot B) : aucune date sur le champ dans ce montage.
+      `Les rappels de cette automation, comptés à la préparation (${heureEnMots(new Date(m.horloge.now), 'Europe/Paris')}) :`,
+      'Aucun rappel n’est prévu sur ce champ.',
     ]);
     expect(store.ecritures).toEqual([]);
     const v = await accepter(m.deps, T, r.valeur.id, ADMIN);
@@ -125,6 +129,18 @@ describe('allumer ou changer une automation au oui (CSM, B10, livraison 7d)', ()
     expect(await accepter(m.deps, T, r.valeur.id, ADMIN)).toMatchObject({ ok: false, statut: 409 });
     expect(store.ecritures).toEqual([]);
     expect(store.lignes.get(A_ETEINTE)!.enabled).toBe(false);
+  });
+
+  it('🔴 le MÊME réglage changé entre la préparation et le clic (une correction faite entre-temps) : l’ancien bouton ne la défait pas', async () => {
+    const { m, store } = monterOui();
+    const r = await proposer(m.deps, T, CSM, regler(A_ALLUMEE, {
+      triggerKind: 'avant_date', triggerConfig: { fieldKey: 'rdv', delai: 12, unite: 'heures', sens: 'avant' },
+    }));
+    if (!r.ok) throw new Error(r.erreur);
+    // L'écran règle le même déclencheur entre-temps : le bouton écrirait encore « 12 heures », mais il partait de « 2 jours ».
+    store.lignes.get(A_ALLUMEE)!.triggerConfig = { fieldKey: 'rdv', delai: 6, unite: 'heures', sens: 'avant' };
+    expect(await accepter(m.deps, T, r.valeur.id, ADMIN)).toMatchObject({ ok: false, statut: 409 });
+    expect(store.ecritures).toEqual([]);
   });
 
   it('🔴 un réglage changé entre le clic et l’exécution (la console, au même instant) : le relevé rejoué le voit, rien n’est écrit', async () => {

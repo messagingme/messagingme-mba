@@ -382,10 +382,24 @@ function relMs(amount: number | undefined, unit: TimeUnit | undefined): number {
 // --- Fuseau horaire (IANA), 100% pur via Intl ---
 
 /** Parts date/heure d'un instant dans un fuseau IANA. */
+/**
+ * Un formateur par fuseau, gardé : en construire un coûte ~50 µs, et la page du oui en lisait deux par date (5 000 dates
+ * bloquaient la boucle de l'API une demi-seconde). Un fuseau invalide lève à la construction : rien n'est gardé, il relève.
+ */
+const formateursParFuseau = new Map<string, Intl.DateTimeFormat>();
+function formateurDuFuseau(timeZone: string): Intl.DateTimeFormat {
+  let dtf = formateursParFuseau.get(timeZone);
+  if (dtf === undefined) {
+    dtf = new Intl.DateTimeFormat('en-US', {
+      timeZone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false,
+    });
+    formateursParFuseau.set(timeZone, dtf);
+  }
+  return dtf;
+}
+
 function zonedParts(date: Date, timeZone: string): { year: number; month: number; day: number; hour: number; minute: number; second: number } {
-  const dtf = new Intl.DateTimeFormat('en-US', {
-    timeZone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false,
-  });
+  const dtf = formateurDuFuseau(timeZone);
   const m: Record<string, string> = {};
   for (const p of dtf.formatToParts(date)) m[p.type] = p.value;
   // Intl peut rendre '24' à minuit selon l'environnement ; on normalise en 0.

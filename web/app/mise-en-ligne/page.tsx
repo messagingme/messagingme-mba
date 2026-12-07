@@ -234,6 +234,10 @@ function MiseEnLigneInner({ session }: { session: Session }) {
             </div>
           )}
 
+          {vue.etat === 'remplacee' && (
+            <p className="text-sm text-ink-700" data-testid="mise-en-ligne-remplacee">{t('Une demande plus récente règle la même automation : ce bouton est remplacé. Utilisez le dernier bouton que Claude vous a donné.', 'A more recent request sets the same automation: this button is replaced. Use the latest button Claude gave you.')}</p>
+          )}
+
           {vue.etat === 'expiree' && (
             <p className="text-sm text-ink-700">{t('Ce bouton a expiré : demandez à Claude de le préparer à nouveau.', 'This button has expired: ask Claude to prepare it again.')}</p>
           )}
@@ -273,7 +277,7 @@ function MiseEnLigneInner({ session }: { session: Session }) {
             </p>
           )}
 
-          {vue.etat !== 'proposee' && vue.etat !== 'expiree' && (
+          {vue.etat !== 'proposee' && vue.etat !== 'expiree' && vue.etat !== 'remplacee' && (
             <ul className="space-y-1 text-sm text-ink-700" data-testid="mise-en-ligne-actions">
               {vue.actions.map((a, i) => {
                 // Un paiement à faire chez Stripe, que l'administrateur règle lui-même.

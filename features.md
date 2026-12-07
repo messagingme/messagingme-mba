@@ -7501,6 +7501,16 @@ en ligne : un clic, sur une page qui dit exactement ce qui va se passer. Rien de
   qu'un e-mail ou un appel lit (une valeur fixe, montrée en clair, la date, le dernier message, une fonction JS, la réponse
   d'un appel, une extraction), la page le dit. Un appel, une boîte ou un modèle supprimé depuis se dit aussi : son bloc ne
   fera rien. Un appel changé dans Connecteurs API entre la page et le clic rend la page périmée : le clic est refusé.
+- **Une correction rend caduque la proposition précédente** (2026-12-07, pilote Calendly du CSM) : quand Claude prépare
+  un nouveau réglage pour une automation alors qu'un bouton encore ouvert en réglait déjà un, l'ancien bouton est
+  remplacé : sa page le dit, son clic est refusé, et Claude vous dit lequel ne sert plus et ce qu'il changeait (le
+  nouveau bouton ne porte que ses propres changements). Un bouton préparé avant un autre changement de l'automation est
+  refusé au clic, au lieu de défaire ce changement.
+- **La page d'un rappel « avant ou après une date » dit les échéances** (2026-12-07) : comptées à l'heure de la
+  préparation, qu'elle affiche, combien de rappels sont à venir et le prochain (avec son heure d'avant quand elle change),
+  ceux qui partiraient aussitôt le clic, ceux qui ne partiront plus, et les contacts déjà rappelés pour leur date, qui ne
+  le seront pas une seconde fois. Quand le rappel change de déclencheur ou de champ, elle dit combien de rappels de
+  l'ancienne règle ne partiront plus.
 
 **Les versions d'un scénario.** Chaque publication d'un scénario est gardée comme version, celles faites dans la console
 comprises ; déplacer un bloc n'en est pas une. Claude les liste (`list_scenario_versions`) et peut revenir à l'une

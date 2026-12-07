@@ -5,6 +5,23 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-07 : pilote Calendly du CSM, lot B : la correction du client au oui
+
+- Construit la nuit du 2026-12-06 au 07 (plan `docs/superpowers/plans/2026-12-07-pilote-calendly-correction.md`), après
+  le lot A : deux pièces de l'étape 3 du brief qui ne demandaient aucune décision. Une correction rend caduque la
+  proposition précédente sur la même automation (sans migration : l'expiration ramenée à la création, état `remplacee`),
+  et la page du oui d'un rappel de date dit les échéances que le clic déplace, comptées à la préparation et hors de
+  l'empreinte. L'état persistant du chantier (`noter_besoin`, lot 4 du plan du CSM) attend Julien.
+- Relecture indépendante : aucun 🔴, douze 🟡, onze corrigés dans le lot. Le bouton garde le réglage d'où il part (un
+  changement fait entre la préparation et le clic le rend « modifié » au lieu d'être défait, y compris à la reprise d'une
+  exécution coupée) ; une préparation ne remplace que les plus anciennes (deux préparations simultanées ne s'annulent
+  plus) ; le bouton remplacé est rendu avec ce qu'il changeait, et la consigne dit que le nouveau ne porte que ses propres
+  changements ; un ancien rappel passé sans partir n'est plus compté « déplacé » ; une lecture plafonnée tait le prochain ;
+  un en-tête dit l'heure de la préparation ; quitter « avant une date » ou changer de champ dit les rappels perdus ; la
+  marque `remplacee` est exacte ; `get_go_live` décrit l'état ; le formateur de fuseau est gardé en cache (5 000 dates
+  bloquaient la boucle de l'API une demi-seconde). Le douzième, d'avant le lot, au backlog. Mutations : chaque garde
+  retirée fait rougir son test, puis restaurée à l'identique.
+
 ## 2026-12-07 : pilote Calendly du CSM, lot A : la relance des invités qui n'ont pas réservé
 
 - Construit la nuit du 2026-12-06 au 07, Julien ayant demandé d'avancer en autonomie : le déclencheur `calendly_sans_rdv`

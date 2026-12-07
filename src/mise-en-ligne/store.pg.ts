@@ -24,6 +24,8 @@ export interface LigneMiseEnLigne {
   expireLe: string;
   /** Proposée et échue : le bouton ne sert plus. */
   expiree: boolean;
+  /** Proposée et remplacée par une demande plus récente sur la même automation (son expiration ramenée à sa création). */
+  remplacee: boolean;
   /** Acceptée et son bail court : une exécution est en cours. */
   enCours: boolean;
   proposeePar: string;
@@ -57,6 +59,7 @@ interface Ligne {
   etat: EtatEnBase;
   expire_le: Date;
   expiree: boolean;
+  remplacee: boolean;
   en_cours: boolean;
   proposee_par: string;
   acceptee_par: string | null;
@@ -82,6 +85,7 @@ const ACTIONS_SANS_CONTACT = `(select jsonb_agg(a - 'telephone' - 'valeurs' - 'd
 
 const COLONNES = `id, libelle, recapitulatif, actions, empreinte, etat, expire_le,
   (etat = 'proposee' and expire_le <= now()) as expiree,
+  (etat = 'proposee' and expire_le = cree_le) as remplacee,
   (etat = 'acceptee' and execution_bail is not null and execution_bail > now()) as en_cours,
   proposee_par, acceptee_par, acceptee_le, resultat, terminee_le`;
 
@@ -99,6 +103,7 @@ const vue = (l: Ligne): LigneMiseEnLigne => ({
   etat: l.etat,
   expireLe: l.expire_le.toISOString(),
   expiree: l.expiree,
+  remplacee: l.remplacee,
   enCours: l.en_cours,
   proposeePar: l.proposee_par,
   accepteePar: l.acceptee_par,
@@ -135,6 +140,37 @@ export class PgMisesEnLigne {
       [tenantId, proposeePar, empreinte],
     );
     return r.rows[0]?.id ?? null;
+  }
+
+  /**
+   * 🔴 UNE CORRECTION REND CADUQUE LA PROPOSITION PRÉCÉDENTE (pilote Calendly du CSM, lot B). Les propositions ENCORE
+   * OUVERTES de l'espace (proposées, pas échues) qui règlent l'une de ces automations, autres que `nouvelle`, expirent :
+   * leur expiration est ramenée à leur création, ce qui les dit remplacées (`remplacee`), sans colonne neuve. Une
+   * automation allumée ne change qu'au oui : sans cela, deux boutons (12 heures, puis la correction à 2 heures) restaient
+   * cliquables, et l'ancien pouvait régler ce que le client avait corrigé. Rend les remplacées.
+   */
+  async remplacerProposees(
+    tenantId: string, nouvelle: string, automations: readonly string[],
+  ): Promise<Array<{ id: string; libelle: string; change: string[] }>> {
+    if (automations.length === 0) return [];
+    // Seulement les PLUS ANCIENNES que `nouvelle` (création, puis identifiant) : deux préparations simultanées ne se
+    // rendent pas caduques l'une l'autre, la dernière insérée reste valable.
+    const r = await this.pool.query<{ id: string; libelle: string; actions: ActionGardee[] }>(
+      `update mises_en_ligne m set expire_le = m.cree_le
+        where m.tenant_id = $1 and m.id <> $2 and m.etat = 'proposee' and m.expire_le > now()
+          and (m.cree_le, m.id) < (select n.cree_le, n.id from mises_en_ligne n where n.id = $2 and n.tenant_id = $1)
+          and exists (
+            select 1 from jsonb_array_elements(m.actions) a
+             where a->>'type' = 'configuration_automation' and a->>'automation' = any($3::text[])
+          )
+        returning m.id, m.libelle, m.actions`,
+      [tenantId, nouvelle, [...automations]],
+    );
+    // Ce que la remplacée changeait : le nouveau bouton ne le reprend pas, l'outil le dit.
+    return r.rows.map((l) => ({
+      id: l.id, libelle: l.libelle,
+      change: l.actions.flatMap((a) => (a.type === 'configuration_automation' ? a.change : [])),
+    }));
   }
 
   /** Une mise en ligne de l'espace, ou `null` (inconnue, ou d'un autre espace). L'appelant a vérifié la forme de l'id. */

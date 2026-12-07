@@ -70,6 +70,7 @@ import { champFiche } from '../crm/champs-fiche';
 import type { ActionDeLEspace } from '../agent/actions.pg';
 import type { ConditionGroup } from '../workflow/conditions';
 import type { WorkflowGraph } from '../workflow/graph';
+import type { DateDuChamp } from '../automation/echeances';
 import { createHash } from 'node:crypto';
 import { connecteurHttp, modifierSystemeHttp, patchSchema, type AgentSourcesRouteDeps } from '../http/agent-sources';
 import { preparerPatchSource, verifierAdresseSource } from '../agent/source-configuration';
@@ -261,6 +262,16 @@ export interface DepsEnvoisAuOui {
     champs(tenantId: string): Promise<Array<{ key: string; label: string }>>;
     antiRebondParDefautS: number;
     plafondParHeure: number;
+    /**
+     * Les dates du champ d'une automation « avant ou après une date » à partir de `borneBasse`, avec ce qui a déjà tiré pour
+     * chacune (`PgAutomationStore.contactsDusPourDate`, `ECHEANCES_MAX` au plus) : la page du oui dit les échéances que le
+     * clic déplace (pilote Calendly du CSM, lot B).
+     */
+    datesDuChamp(tenantId: string, automationId: string, fieldKey: string, borneBasse: string): Promise<DateDuChamp[]>;
+    /** Le fuseau de l'espace : une date sans fuseau est une heure murale, elle n'est un instant que là-dedans. */
+    fuseau(tenantId: string): Promise<string>;
+    /** La tolérance des rappels de date (`AUTOMATION_DATE_TOLERANCE_MINUTES`) : celle du balayage. */
+    toleranceMinutes: number;
   };
   /**
    * La suppression d'un scénario fait dans la console (B10, livraison 7g-6) : le MÊME câblage que les routes de l'éditeur
@@ -627,6 +638,8 @@ export type EnvoiGarde =
     startNodeId: string | null; depart: string | null; conditionGroup: ConditionGroup | null;
     antiRebond: { secondes: number; parDefaut: boolean } | null;
     plafondParHeure: number; attestation: { email: string | null; le: string } | null; avertissement: string | null;
+    /** Le réglage d'où part le changement, sans le nom (pilote Calendly du CSM, lot B) : voir `releverConfigurationAutomation`. */
+    reglageDeDepart: Omit<ReglageAutomation, 'name'>;
   }
   /**
    * L'adresse d'un système connecté qui change (lot « parité du lot 1 », point 6) : 🔴 ce que la page montre, et que le clic
@@ -1997,6 +2010,10 @@ async function releverConfigurationAutomation(
       plafondParHeure: actuel.maxFiresPerHour ?? d.plafondParHeure,
       attestation: actuel.accordMarketing ? { email: actuel.accordMarketing.email, le: actuel.accordMarketing.le.toISOString() } : null,
       avertissement: avertir(reglage.triggerKind, actuel.startNodeId, scenario.graphe),
+      // 🔴 Le réglage d'où part le changement (sans le nom : un renommage ne change rien de ce qui part). Gardé, il entre dans
+      // l'empreinte et dans le relevé rejoué : un bouton préparé avant un autre changement de l'automation (une correction
+      // cliquée entre-temps) est refusé, au clic comme à la reprise d'une exécution coupée, au lieu de rejouer l'ancien réglage.
+      reglageDeDepart: (({ name: _nom, ...r }) => r)(avant),
     },
   };
 }

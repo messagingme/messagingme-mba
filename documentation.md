@@ -6350,6 +6350,28 @@ l'activer, et d'ouvrir une recharge du crédit.
     journal ; un brouillon retouché après le clic reste un brouillon.
   - **Une fois, 24 heures** : non cliquée, elle expire (la lecture le dit, rien ne s'écrit) ; un second clic rend le
     résultat sans rien refaire.
+  - 🔴 **Une correction rend caduque la proposition précédente** (pilote Calendly du CSM, lot B) : préparer une mise en
+    ligne qui règle une automation (`configuration_automation`) fait expirer aussitôt les propositions ENCORE OUVERTES de
+    l'espace qui règlent la même automation et sont PLUS ANCIENNES qu'elle (`remplacerProposees`, ordre `(cree_le, id)` :
+    deux préparations simultanées ne s'annulent jamais l'une l'autre, la plus récente survit). Leur expiration est ramenée
+    EXACTEMENT à leur création, ce que la vue lit `remplacee` (sans colonne neuve ; une proposition échue d'elle-même
+    reste `expiree`), le clic et la reprise le refusent (code `remplacee`), et l'outil qui prépare les nomme avec ce
+    qu'elles changeaient (`remplace`, `changeait`) : le nouveau bouton ne porte QUE ses propres changements. Sans cela,
+    deux boutons sur une automation allumée (dont l'état ne bouge qu'au oui) restaient cliquables, et l'ancien réglait ce
+    que le client avait corrigé.
+  - 🔴 **Le bouton garde le réglage d'où il part** (`reglageDeDepart`, sans le nom) : il entre dans l'empreinte et dans le
+    relevé rejoué, donc un changement de l'automation fait entre la préparation et le clic (par l'écran, ou par un autre
+    bouton cliqué entre-temps) rend le clic et la reprise « modifiés » au lieu de défaire ce changement. Une reprise qui
+    trouve le réglage montré déjà en place dit « déjà réglée » avant de rejouer le relevé.
+  - 🔴 **Les échéances d'une automation « avant ou après une date »** se comptent à la PRÉPARATION, dans le récapitulatif
+    seulement, sous un en-tête qui dit l'heure de la préparation (`src/automation/echeances.ts`) : à venir et le prochain
+    (avec son heure d'avant quand l'ancien rappel était encore dû ; un ancien rappel passé sans partir donne un rappel
+    neuf, pas un « déplacé »), aussitôt le clic, perdus, déjà rappelés pour leur date (le marqueur d'occurrence est la
+    date : pas de second rappel). Quitter « avant une date » ou changer de champ dit les rappels à venir de l'ancienne
+    règle qui ne partiront plus. Ils bougent avec l'heure : dans l'empreinte, chaque clic serait « modifié ». Les dates se
+    lisent par la lecture du balayage (`contactsDusPourDate`), `ECHEANCES_MAX` au plus : une lecture tenue pour
+    plafonnée (`estPlafonnee`, une marge sous la limite) dit « au moins » et ne nomme pas le prochain, la lecture
+    n'étant pas triée.
   - **L'exécution court dans la requête du clic, sous un bail** (`execution_jeton`, `execution_bail`, 120 s renouvelées
     à chaque action) : deux exécutions ne courent jamais ensemble, chaque résultat s'écrit sous le jeton, une action
     refusée arrête la suite (`echouee`). Une panne rend le bail et laisse la mise en ligne acceptée : la page dit

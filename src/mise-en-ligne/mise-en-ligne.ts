@@ -23,6 +23,9 @@ import {
   ACTION_INCONNUE, estDemandeEnvoi, estEnvoiGarde, executerEnvoi, libelleEnvoi, personneDe, recapitulatifEnvoi, releverEnvoi,
   type ContexteExecution, type DemandeEnvoi, type DepsEnvoisAuOui, type EnvoiGarde,
 } from './envois';
+import { coerceConfigAvantDate } from '../automation/avant-date';
+import type { ReglageAutomation } from '../automation/reglage';
+import { borneBasseDesDates, echeancesDuOui, enteteEcheances, estPlafonnee, ligneRegleQuittee, lignesEcheances, rappelsAVenir } from '../automation/echeances';
 
 /**
  * LE OUI DE MISE EN LIGNE (lot 1 du CSM virtuel, B2, plan `docs/superpowers/plans/2026-11-24-csm-lot1-c-clic-et-versions.md`,
@@ -70,7 +73,7 @@ export type ActionGardee =
   | EnvoiGarde;
 
 export interface DepsMisesEnLigne {
-  store: Pick<PgMisesEnLigne, 'inserer' | 'lire' | 'accepter' | 'reclamer' | 'noterResultat' | 'prolonger' | 'terminer' | 'relacher' | 'trouverProposee'>;
+  store: Pick<PgMisesEnLigne, 'inserer' | 'lire' | 'accepter' | 'reclamer' | 'noterResultat' | 'prolonger' | 'terminer' | 'relacher' | 'trouverProposee' | 'remplacerProposees'>;
   /** Les scénarios de l'espace, système exclu (`PgWorkflowStore`, passé entier : ses méthodes lisent `this`). */
   scenarios: ScenariosAPublier & { getById(id: string, tenantId: string): Promise<WorkflowRow | null> };
   /** Les versions publiées (`PgVersionsScenario`, passé entier : ses méthodes lisent `this`). */
@@ -96,6 +99,11 @@ export interface DepsMisesEnLigne {
 const INCONNUE = 'mise en ligne introuvable dans cet espace';
 const EXPIREE = 'ce bouton a expiré (24 heures après sa préparation) : demandez à Claude de préparer à nouveau la mise en ligne.';
 const MODIFIEE = 'ce qui vous a été montré a changé depuis : demandez à Claude de vous remontrer la mise en ligne.';
+const REMPLACEE = 'une demande plus récente règle la même automation : ce bouton est remplacé. Utilisez le dernier bouton que Claude vous a donné.';
+/** Le refus d'un bouton qui ne sert plus : remplacé par une demande plus récente, ou échu. */
+const refusEchu = (l: { remplacee: boolean }) => (l.remplacee
+  ? refus(409, REMPLACEE, { code: 'remplacee' })
+  : refus(409, EXPIREE, { code: 'expiree' }));
 const CLIC_RETIRE = 'l’administrateur qui a accepté ne l’est plus : rien d’autre n’a été fait.';
 const ACCES_REVOQUE = 'l’accès qui a préparé cette mise en ligne a été révoqué, ou sa personne retirée : rien d’autre n’a été fait.';
 const SCENARIO_INCONNU = 'scénario introuvable dans cet espace';
@@ -293,10 +301,58 @@ async function contactsEnCoursPerdus(deps: DepsMisesEnLigne, tenant: string, sce
     + `identifiant, retiré${s} ou modifié${s} et déplacé${s} : un contact qui y attend au moment du clic sort du scénario.`;
 }
 
+/**
+ * Les échéances qu'un oui déplace (pilote Calendly du CSM, lot B ; brief, étape 3) : une automation « avant ou après une
+ * date » qui restera allumée après le clic. Comptées à la PRÉPARATION, dans le récapitulatif seulement : elles bougent
+ * avec l'heure, et dans l'empreinte elles rendraient chaque clic « modifié ». Une lecture qui échoue ne bloque pas la page :
+ * elle le dit.
+ */
+async function echeancesAuOui(
+  deps: DepsMisesEnLigne, tenant: string, g: Extract<ActionGardee, { type: 'configuration_automation' }>,
+): Promise<string[]> {
+  const enRappel = (r: Omit<ReglageAutomation, 'name'>) =>
+    r.enabled && r.triggerKind === 'avant_date' ? coerceConfigAvantDate(r.triggerConfig) : null;
+  // Le réglage de départ est celui que le relevé vient de lire : la page part du même état que l'empreinte.
+  const avantBrut = enRappel(g.reglageDeDepart);
+  const apres = enRappel(g.reglage);
+  // La règle d'avant est QUITTÉE quand le clic change de déclencheur ou de champ : ses rappels à venir ne partiront plus.
+  const quittee = avantBrut !== null && (apres === null || avantBrut.fieldKey !== apres.fieldKey) ? avantBrut : null;
+  if (apres === null && quittee === null) return [];
+  const a = deps.envois.automations;
+  try {
+    const now = deps.maintenant();
+    const timeZone = await a.fuseau(tenant);
+    const lignes: string[] = [];
+    if (apres !== null) {
+      // Un autre champ : les rappels d'avant ne se comparent pas, c'est une règle neuve.
+      const avant = quittee === null ? avantBrut : null;
+      const regles = avant === null ? [apres] : [apres, avant];
+      const dates = await a.datesDuChamp(tenant, g.automation, apres.fieldKey, borneBasseDesDates(now, regles, a.toleranceMinutes));
+      const ech = echeancesDuOui({ dates, avant, apres, now, toleranceMinutes: a.toleranceMinutes, timeZone });
+      lignes.push(...lignesEcheances(ech, timeZone, avant !== null, estPlafonnee(dates.length), now));
+    }
+    if (quittee !== null) {
+      const anciennes = await a.datesDuChamp(tenant, g.automation, quittee.fieldKey, borneBasseDesDates(now, [quittee], a.toleranceMinutes));
+      const perdus = rappelsAVenir(anciennes, quittee, now, timeZone);
+      if (perdus > 0) {
+        if (lignes.length === 0) lignes.push(enteteEcheances(now, timeZone));
+        lignes.push(ligneRegleQuittee(perdus, estPlafonnee(anciennes.length)));
+      }
+    }
+    return lignes;
+  } catch (e) {
+    journaliser('warn', 'echeances_au_oui_illisibles', { tenantId: tenant, automation: g.automation, erreur: e instanceof Error ? e.message : String(e) });
+    return ['Les rappels à venir n’ont pas pu être comptés à la préparation.'];
+  }
+}
+
 async function recapitulatifDe(deps: DepsMisesEnLigne, tenant: string, gardees: readonly ActionGardee[]): Promise<string[]> {
   const lignes: string[] = [];
   for (const g of gardees) {
     switch (g.type) {
+      case 'configuration_automation':
+        lignes.push(...recapitulatifEnvoi(g), ...(await echeancesAuOui(deps, tenant, g)));
+        break;
       case 'publier': {
         const perdus = await contactsEnCoursPerdus(deps, tenant, g.scenario, g.graphe);
         // 🔴 Ce qui part vers un tiers se nomme au lieu du nombre de blocs (7g-8) : les appels, les e-mails, leurs données.
@@ -347,7 +403,6 @@ async function recapitulatifDe(deps: DepsMisesEnLigne, tenant: string, gardees: 
       case 'suppression_modele_email':
       case 'publication_formulaire':
       case 'retrait_formulaire':
-      case 'configuration_automation':
       case 'suppression_scenario':
       case 'suppression_widget':
       case 'publication_mba':
@@ -360,7 +415,7 @@ async function recapitulatifDe(deps: DepsMisesEnLigne, tenant: string, gardees: 
 }
 
 export function vueDe(l: LigneMiseEnLigne): VueMiseEnLigne {
-  const etat: EtatVue = l.etat === 'proposee' ? (l.expiree ? 'expiree' : 'proposee')
+  const etat: EtatVue = l.etat === 'proposee' ? (l.remplacee ? 'remplacee' : l.expiree ? 'expiree' : 'proposee')
     : l.etat === 'acceptee' ? (l.enCours ? 'en_cours' : 'interrompue')
       : l.etat;
   return {
@@ -410,7 +465,11 @@ export async function proposer(
     empreinte,
     expireLe: new Date(deps.maintenant() + DUREE_MISE_EN_LIGNE_MS),
   });
-  return lireVue(deps, tenant, id);
+  // Une correction rend caduque la proposition précédente sur la même automation (pilote Calendly du CSM, lot B).
+  const automations = gardees.flatMap((g) => (g.type === 'configuration_automation' ? [g.automation] : []));
+  const remplacees = await deps.store.remplacerProposees(tenant, id, automations);
+  const v = await lireVue(deps, tenant, id);
+  return v.ok && remplacees.length > 0 ? { ok: true, valeur: { ...v.valeur, remplacees } } : v;
 }
 
 /** Une mise en ligne de l'espace, telle que la page et l'outil la montrent. */
@@ -430,7 +489,7 @@ export async function accepter(deps: DepsMisesEnLigne, tenant: string, id: strin
   const l = await deps.store.lire(tenant, id);
   if (!l) return refus(404, INCONNUE);
   if (l.etat === 'proposee') {
-    if (l.expiree) return refus(409, EXPIREE, { code: 'expiree' });
+    if (l.expiree) return refusEchu(l);
     const r = await relever(deps, tenant, l.actions.map(demandeDe));
     // Une lecture chez un tiers en panne (503, lot « parité du lot 1 ») n'est pas un changement : le bouton reste valable.
     if (!r.ok && r.statut === 503) {
@@ -441,7 +500,8 @@ export async function accepter(deps: DepsMisesEnLigne, tenant: string, id: strin
     }
     const issue = await deps.store.accepter(tenant, id, admin.userId, empreinteDe(r.valeur));
     if (issue === 'inconnue') return refus(404, INCONNUE);
-    if (issue === 'expiree') return refus(409, EXPIREE, { code: 'expiree' });
+    // Remplacée entre la lecture et le clic : la relire pour dire laquelle des deux causes.
+    if (issue === 'expiree') return refusEchu((await deps.store.lire(tenant, id)) ?? { remplacee: false });
     if (issue === 'modifiee') return refus(409, MODIFIEE, { code: 'modifiee' });
     if (issue === 'ok') {
       await makeJournal(deps.audit)(tenant, { auth: admin }, 'mise_en_ligne.acceptee', { kind: 'mise_en_ligne', id }, {
@@ -466,7 +526,7 @@ export async function reprendre(deps: DepsMisesEnLigne, tenant: string, id: stri
   if (!l) return refus(404, INCONNUE);
   if (l.etat === 'proposee') {
     return l.expiree
-      ? refus(409, EXPIREE, { code: 'expiree' })
+      ? refusEchu(l)
       : refus(409, 'pas encore accepté : un administrateur de l’espace doit cliquer sur le bouton de la page du oui', { code: 'en_attente_du_clic' });
   }
   await executer(deps, tenant, id);

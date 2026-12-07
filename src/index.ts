@@ -200,6 +200,7 @@ import { gestionDesWidgetsEnBase, type DepsWidgets } from './widgets/gestion';
 import { etatDuScenario } from './workflow/store.pg';
 import { ATTENTE_REVEIL_COURT_A_L_ARRET_MS } from './workflow/reveil-court';
 import { enfilerEvenementAutomation, type AutomationEventJob } from './automation/event-job';
+import { BORNE_HAUTE_DES_DATES, ECHEANCES_MAX } from './automation/echeances';
 import type { ChampsFiche } from './campaign/build';
 import { RateLimiter } from './auth/rate-limit';
 import { resolveTenantCode } from './ids/tenant-code';
@@ -2673,6 +2674,13 @@ async function main(): Promise<void> {
         champs: (t) => fieldStore.list(t),
         antiRebondParDefautS: config.AUTOMATION_COOLDOWN_SECONDS,
         plafondParHeure: config.AUTOMATION_MAX_FIRES_PER_HOUR,
+        // Les échéances que le oui déplace (pilote Calendly du CSM, lot B) : les dates du champ et ce qui a déjà tiré, la
+        // MÊME lecture que le balayage des rappels de date (son magasin entier : ses méthodes lisent `this`).
+        datesDuChamp: async (t, automationId, fieldKey, borneBasse) => (await automationStore.contactsDusPourDate(
+          t, automationId, fieldKey, borneBasse, BORNE_HAUTE_DES_DATES, ECHEANCES_MAX,
+        )).map((c) => ({ valeur: c.valeur, dejaTirePour: c.dejaTirePour })),
+        fuseau: async (t) => (await settingsStore.horairesEffectifs(t)).timezone,
+        toleranceMinutes: config.AUTOMATION_DATE_TOLERANCE_MINUTES,
       },
       // La suppression d'un scénario de la console (B10, livraison 7g-6) : le MÊME câblage que les routes de l'éditeur, et
       // le dépôt du Builder, passé entier, pour ce qu'elle coupe.

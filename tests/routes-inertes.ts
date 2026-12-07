@@ -750,6 +750,7 @@ export const envoisAuOuiInertes: DepsEnvoisAuOui = {
   automations: {
     route: automationsInertes('envois.automations'), scenario: async () => null, champs: async () => [],
     antiRebondParDefautS: 3600, plafondParHeure: 200,
+    datesDuChamp: async () => [], fuseau: async () => 'Europe/Paris', toleranceMinutes: 60,
   },
   // Les scénarios faits dans la console (B10, livraison 7g-6).
   suppressionScenario: { route: editeurScenariosInerte('envois.suppressionScenario'), attaches: attachesInertes },
@@ -788,6 +789,7 @@ export const mcpMisesEnLigneInertes: Pick<DepsMcp, 'misesEnLigne'> = {
       reclamer: neDevraitPasEtreAppelee('misesEnLigne.reclamer'), noterResultat: neDevraitPasEtreAppelee('misesEnLigne.noterResultat'),
       prolonger: neDevraitPasEtreAppelee('misesEnLigne.prolonger'),
       terminer: neDevraitPasEtreAppelee('misesEnLigne.terminer'), relacher: neDevraitPasEtreAppelee('misesEnLigne.relacher'),
+      remplacerProposees: neDevraitPasEtreAppelee('misesEnLigne.remplacerProposees'),
       trouverProposee: neDevraitPasEtreAppelee('misesEnLigne.trouverProposee'),
     },
     scenarios: { getById: async () => null, list: async () => [], publish: neDevraitPasEtreAppelee('misesEnLigne.publish'), programmer: neDevraitPasEtreAppelee('misesEnLigne.programmer') },
