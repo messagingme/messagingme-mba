@@ -298,6 +298,21 @@ livraison). Écrit dans la copie à part, sur `origin/main`.
   corrigés dans le lot (l'attestation d'une autre adresse affichée comme valable, les noms français rendus par
   `get_woocommerce_state`, « un message par commande » faux, le montant annoncé dans les deux messages, la règle des six
   heures mal dite pour l'expédition, les libellés Shopify de l'éditeur de template...). Six mutations vues rouges.
+- **En production, 2b** : la console avec le push de `50c74601e` (CI racine et console vertes), l'API par le run
+  47695080203 (construit sur `50c74601e`, approuvé par Julien), le plugin 0.3.113 (run 47697273951). La page Scénario >
+  Automation > WooCommerce rend 200, la doc publique des outils les cite. La première passe de la relecture avait posé sa
+  marque la veille (la commande d'essai du lot 1, rattachée à la fiche par l'attribution).
+- **L'essai réel, le 2026-12-07, dans la SANDBOX**, sur `woo-test.messagingme.app`, au +33633921577 de Julien.
+  L'attestation cochée par Julien lui-même (le geste a été refusé à Claude par sa garde : c'est la déclaration du
+  marchand), les deux messages standard approuvés par Meta en 1 h 18 (Utility), les deux automations allumées par
+  `set_woocommerce_automation` (les outils de Claude, sur l'espace vérifié par `get_setup_state`). Passés : la commande
+  n° 14 payée reçoit sa confirmation, délivrée (« delivered » chez Meta), une seule fois malgré ses deux livraisons et une
+  troisième rejouée ; passée en « Terminée », son avis d'expédition ; Julien a reçu les deux. La n° 15, payée sept heures
+  plus tôt, est notée `trop_ancienne` sans message. Nos deux webhooks désactivés à la main, la n° 16 payée pendant la
+  coupure : la relecture, 13 minutes plus tard, a réactivé les deux webhooks, envoyé la confirmation et avancé sa marque.
+  Les commandes rejoignent la fiche (`wc:13`, `wc:14`), montant compris. Les commandes d'essai sont créées par un script PHP
+  dans le conteneur de la boutique (`wc_create_order`, `payment_complete`) ; WooCommerce livre ses webhooks par son Action
+  Scheduler, que l'essai lançait à la main (`ActionScheduler_QueueRunner`).
 
 ### 0348_woocommerce_automations
 
