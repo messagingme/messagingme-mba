@@ -105,6 +105,13 @@ describe('une page de l’API REST', () => {
     expect(await lirePageWoo(api({ ok: true, commandes: [], derniere: true }), acces, { depuis, apres: null })).toMatchObject({ ok: true, suivant: null });
   });
 
+  it('🔴 une commande au paiement à la livraison (« En cours », sans date de paiement) est lue, datée par sa création', async () => {
+    const cod = { ...brute(6, { payee: null }), status: 'processing', date_created_gmt: '2026-11-30T09:00:00' };
+    const p = await lirePageWoo(api({ ok: true, commandes: [cod], derniere: true }), acces, { depuis, apres: null });
+    expect(p).toMatchObject({ ok: true, ecartees: 0 });
+    if (p.ok) expect(LECTEUR_WOO.payeeLe(p.commandes[0]!.corps)).toBe(Date.UTC(2026, 10, 30, 9));
+  });
+
   it('🔴 une clé révoquée arrête le rattrapage ; une panne de la boutique se rejoue', async () => {
     expect(await lirePageWoo(api({ ok: false, cause: 'cles', message: 'révoquée' }), acces, { depuis, apres: null })).toEqual({ ok: false, code: 'acces_refuse', message: 'révoquée' });
     expect(await lirePageWoo(api({ ok: false, cause: 'panne', message: 'muette' }), acces, { depuis, apres: null })).toEqual({ ok: false, code: 'passager', message: 'muette' });

@@ -4561,8 +4561,9 @@ de Claude arrivent avec l'annonce (2b), parce qu'un outil ajouté entre dans les
 - **débrancher** (`DELETE .../integrations/woocommerce`) : nos webhooks supprimés chez la boutique au mieux, les clés
   effacées. Aucune API ne supprime la clé REST chez WooCommerce : son nom est rendu (`cleARevoquer`) pour que le marchand
   la supprime (WooCommerce > Réglages > Avancé > API REST).
-- **les automations (lot 2)** : « Commande payée » (un paiement daté, statut « En cours » ou « Terminée » ; « En attente »,
-  le virement, ne l'est pas) et « Commande expédiée » (statut « Terminée » ; aucun lien de suivi, l'extension est payante),
+- **les automations (lot 2)** : « Commande payée » (statut « En cours » ou « Terminée », daté par `datePaiementWoo` :
+  `date_paid`, sinon la création, car le paiement à la livraison passe « En cours » sans `date_paid`, mesuré à l'essai réel
+  du lot 3 ; « En attente », le virement, ne l'est pas) et « Commande expédiée » (statut « Terminée » ; aucun lien de suivi, l'extension est payante),
   une ligne chacune dans `woocommerce_lignes` sur un scénario du rayon 🔴 `woocommerce`, jamais celui de Shopify (type de
   lancement `evenement_woocommerce`, règle « encore voulu » propre : boutique branchée sur la même adresse et ligne
   allumée). La gestion (`src/woocommerce/lignes-gestion.ts`) reprend les aides de Shopify : premier bloc verrouillé,

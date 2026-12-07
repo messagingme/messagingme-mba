@@ -5,7 +5,7 @@ import {
 } from '../shopify/reprise';
 import type { ApercuRepriseVue, RepriseShopifyVue } from '../../web/lib/partage/reprise-shopify';
 import { commandesPayeesDepuis, type ClesWoo, type RefusWoo } from './api';
-import { dateWoo, detailsDeCommandeWoo, idCommandeWoo, lireCommandeWoo, telephoneDeCommandeWoo, type CommandeWoo } from './commande';
+import { datePaiementWoo, detailsDeCommandeWoo, idCommandeWoo, lireCommandeWoo, telephoneDeCommandeWoo, type CommandeWoo } from './commande';
 import { attestationEnVigueurWoo } from './lignes-gestion';
 import type { PgWooStore } from './store.pg';
 
@@ -64,7 +64,7 @@ export const LECTEUR_WOO: LecteurCommande<CommandeWoo> = {
   numero: (c) => telephoneDeCommandeWoo(c),
   acheteur: (c) => telephoneDeLAcheteurWoo(c),
   nom: (c) => nomDeLAcheteurWoo(c),
-  payeeLe: (c) => dateWoo(c.date_paid_gmt) ?? Number.NaN,
+  payeeLe: (c) => datePaiementWoo(c) ?? Number.NaN,
   details: (c, _devise, maintenant) => detailsDeCommandeWoo(c, maintenant()),
   clientId: () => null,
 };
@@ -91,7 +91,7 @@ export async function lirePageWoo(api: ApiRepriseWoo, acces: AccesLectureWoo, p:
   let ecartees = 0;
   for (const brute of r.commandes) {
     const c = lireCommandeWoo(brute);
-    if (c === null || dateWoo(c.date_paid_gmt) === null) { ecartees += 1; continue; }
+    if (c === null || datePaiementWoo(c) === null) { ecartees += 1; continue; }
     // Les lignes au-delà de `LIGNES_MAX` se disent déjà dans le détail (`lignesDeCommandeWoo`).
     commandes.push({ corps: c, lignesTronquees: false });
   }

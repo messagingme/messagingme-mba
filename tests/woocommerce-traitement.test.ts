@@ -352,4 +352,14 @@ describe('la commande et la vente', () => {
     await traiterCommandeWoo(payee.deps, BOUTIQUE, corps(), MAINTENANT);
     expect(payee.expeditions).toEqual([]);
   });
+
+  it('🔴 essai réel du lot 3 : une commande au paiement à la livraison reçoit sa confirmation ; créée avant le branchement, rien', async () => {
+    const cod = { status: 'processing', date_paid_gmt: null, date_created_gmt: '2026-12-06T14:00:00' };
+    const m = monter({ allumees: ['commande_payee'] });
+    expect(await traiterCommandeWoo(m.deps, BOUTIQUE, corps(cod), MAINTENANT)).toEqual([{ automation: 'commande_payee', issue: 'envoye' }]);
+    const avant = monter({ allumees: ['commande_payee'] });
+    expect(await traiterCommandeWoo(avant.deps, { ...BOUTIQUE, commandesDepuis: PAYEE + 1 }, corps(cod), MAINTENANT))
+      .toEqual([{ automation: 'commande_payee', issue: 'avant_branchement' }]);
+    expect(avant.envois).toEqual([]);
+  });
 });

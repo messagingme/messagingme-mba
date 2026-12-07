@@ -26,7 +26,17 @@ copie à part, sur `origin/main`.
   indépendante** : un rouge, corrigé (la purge de 60 jours de `shopify_joignabilite` effaçait l'expédition des commandes
   WooCommerce, faute de classement : l'agent aurait dit une commande non partie) ; puis un regard ciblé sur les trois
   outils ajoutés après elle, et la console relue à part : aucun rouge, les jaunes au backlog.
-- **En production** : le serveur (`8a04109f3`) par le run 47814806082 (`migration=aucune`).
+- **En production** : le serveur (`8a04109f3`) par le run 47814806082 (`migration=aucune`), puis la console, l'aide et
+  le plugin 0.3.114 (`d459a51c4`), et les descriptions de ciblage de Claude, qui ne disaient que Shopify (`1a903289c`).
+- **L'essai réel, le 2026-12-07, dans la SANDBOX** : le rattrapage depuis la carte de la console a lu 6 commandes, en a
+  rattaché 2 (dont une à une fiche créée, consentante, étiquetée « WooCommerce »), et n'a pas créé la fiche d'une commande
+  payée avant le 25 novembre (la trace des numéros effacés, dans un espace qui a purgé des contacts avant elle : la règle
+  de Shopify, vue jouer) ; le critère « au moins une commande » les trouve, dans la console et par `find_contacts`.
+  Puis une campagne au +33633921577 avec un bouton vers la boutique, et une commande passée par ce bouton depuis le
+  téléphone de Julien : 🔴 WooCommerce a bien noté nos UTM sur la commande (la visite par le lien), mais une commande au
+  PAIEMENT À LA LIVRAISON passe « En cours » SANS `date_paid` : ni confirmation, ni vente attribuée, alors que la fiche
+  d'aide promet le message pour toute commande « En cours ». Corrigé (`datePaiementWoo` : la création à défaut), vérifié
+  dans les deux sens.
 
 ## 2026-12-07 : pilote Calendly du CSM, lot D : un rappel par date ET par réglage, et la reprise après une coupure
 

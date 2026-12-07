@@ -17,7 +17,7 @@ import type { PgJoignabiliteStore } from '../shopify/joignabilite.pg';
 import { DONNEES_PAR_AUTOMATION_WOO, type AutomationWoo, type DonneeWoo } from '../../web/lib/partage/woocommerce-messages';
 import { prenomDeSecours } from '../../web/lib/partage/shopify-messages';
 import {
-  automationsDues, dateWoo, detailsDeCommandeWoo, idCommandeWoo, telephoneDeCommandeWoo, utmDeCommandeWoo, valeursDeLaCommande, type CommandeWoo,
+  automationsDues, datePaiementWoo, detailsDeCommandeWoo, idCommandeWoo, telephoneDeCommandeWoo, utmDeCommandeWoo, valeursDeLaCommande, type CommandeWoo,
 } from './commande';
 import { nomDansCampagnesWoo, origineWoo } from './lignes';
 import { attestationEnVigueurWoo } from './lignes-gestion';
@@ -117,7 +117,7 @@ async function servir(
   deps: DepsTraitementWoo, b: BoutiqueWoo, c: CommandeWoo, automation: AutomationWoo, le: number, maintenant: number,
 ): Promise<IssueCommandeWoo> {
   // Payée avant le branchement : rien ne s'écrit (le rattrapage du lot 3). L'expédition suit la même borne, par son paiement.
-  if (le < b.commandesDepuis || (dateWoo(c.date_paid_gmt) ?? le) < b.commandesDepuis) return 'avant_branchement';
+  if (le < b.commandesDepuis || (datePaiementWoo(c) ?? le) < b.commandesDepuis) return 'avant_branchement';
   const ligne = await deps.store.ligne(b.tenantId, automation);
   // Aucune ligne allumée : rien ne s'écrit, pas même une fiche (elle compterait dans la limite de l'offre).
   if (!ligne || !ligne.actif) return 'ligne_eteinte';

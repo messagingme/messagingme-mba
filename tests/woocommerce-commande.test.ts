@@ -65,6 +65,15 @@ describe('🔴 les automations dues', () => {
     expect(automationsDues(lue({ status: 'refunded' }))).toEqual([]);
   });
 
+  it('🔴 le paiement à la livraison (essai réel du lot 3) : « En cours » sans date de paiement, datée par sa création', () => {
+    const cree = Date.parse('2026-12-06T13:59:00Z');
+    expect(automationsDues(lue({ status: 'processing', date_paid_gmt: null, date_created_gmt: '2026-12-06T13:59:00' })))
+      .toEqual([{ automation: 'commande_payee', le: cree }]);
+    // « En attente » ne l'est jamais, même datée de sa création ; la date de paiement, quand elle existe, prime.
+    expect(automationsDues(lue({ status: 'on-hold', date_paid_gmt: null, date_created_gmt: '2026-12-06T13:59:00' }))).toEqual([]);
+    expect(automationsDues(lue({ date_created_gmt: '2026-12-01T10:00:00' }))).toEqual([{ automation: 'commande_payee', le: t }]);
+  });
+
   it('un produit numérique, payé et terminé au même instant : les deux', () => {
     const c = lue({ status: 'completed', date_completed_gmt: '2026-12-06T14:00:00' });
     expect(automationsDues(c)).toEqual([{ automation: 'commande_payee', le: t }, { automation: 'commande_expediee', le: t }]);

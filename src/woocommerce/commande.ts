@@ -21,6 +21,8 @@ export const schemaCommandeWoo = z.object({
   // Un texte chez WooCommerce ; une extension de numérotation peut y mettre des lettres (« WC-123 »).
   number: z.union([z.string(), z.number()]).transform(String).nullish().catch(null),
   status: z.string().min(1).max(40),
+  // La date de création : celle d'une commande « En cours » sans date de paiement (le paiement à la livraison).
+  date_created_gmt: texte,
   date_paid_gmt: texte,
   date_completed_gmt: texte,
   // La marque de la relecture de sûreté : elle avance jusqu'à la dernière commande lue.
@@ -55,13 +57,24 @@ export function dateWoo(v: string | null | undefined): number | null {
 }
 
 /**
- * Les automations que cette commande déclenche, avec l'instant de leur fait : payée (un paiement daté, statut « En cours »
- * ou « Terminée »), expédiée (statut « Terminée », daté par sa date de fin, à défaut par son paiement). Un produit
- * numérique, payé et terminé au même instant, déclenche les deux.
+ * 🔴 LA DATE DE PAIEMENT D'UNE COMMANDE PAYÉE, ou `null` : `date_paid`, sinon, pour une commande « En cours » ou
+ * « Terminée » qui n'en porte pas, sa date de CRÉATION. Mesuré à l'essai réel du lot 3 (2026-12-07, WooCommerce 11.3.1) :
+ * une commande au paiement à la livraison passe « En cours » sans `date_paid`, que WooCommerce ne pose qu'au paiement
+ * réel. Sans ce repli, elle ne recevait aucune confirmation, ce que la fiche d'aide promettait pour toute commande « En
+ * cours ». La création, et jamais la dernière modification : une vieille commande retouchée ne paraît jamais fraîche.
+ */
+export function datePaiementWoo(c: CommandeWoo): number | null {
+  return dateWoo(c.date_paid_gmt) ?? (STATUTS_PAYES.has(c.status) ? dateWoo(c.date_created_gmt) : null);
+}
+
+/**
+ * Les automations que cette commande déclenche, avec l'instant de leur fait : payée (statut « En cours » ou « Terminée »,
+ * datée par `datePaiementWoo`), expédiée (statut « Terminée », daté par sa date de fin, à défaut par son paiement). Un
+ * produit numérique, payé et terminé au même instant, déclenche les deux.
  */
 export function automationsDues(c: CommandeWoo): Array<{ automation: AutomationWoo; le: number }> {
   const dues: Array<{ automation: AutomationWoo; le: number }> = [];
-  const payee = dateWoo(c.date_paid_gmt);
+  const payee = datePaiementWoo(c);
   if (payee !== null && STATUTS_PAYES.has(c.status)) dues.push({ automation: 'commande_payee', le: payee });
   const terminee = dateWoo(c.date_completed_gmt) ?? payee;
   if (c.status === 'completed' && terminee !== null) dues.push({ automation: 'commande_expediee', le: terminee });
@@ -165,7 +178,7 @@ export function lignesDeCommandeWoo(c: CommandeWoo): LignesDeCommande {
 export function detailsDeCommandeWoo(c: CommandeWoo, maintenant: number): DetailsCommande {
   const montant = /^\d+(\.\d+)?$/.test(c.total) ? c.total : null;
   return {
-    payeeLe: new Date(dateWoo(c.date_paid_gmt) ?? maintenant),
+    payeeLe: new Date(datePaiementWoo(c) ?? maintenant),
     montant, devise: typeof c.currency === 'string' && /^[A-Z]{3}$/.test(c.currency) ? c.currency : null,
     test: false, lignes: lignesDeCommandeWoo(c),
   };
