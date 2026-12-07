@@ -27,13 +27,16 @@ le 2026-12-06 : P1, P2 (plugin 0.3.112) et P3. Restent ses trois essais réels (
 Puis le lot 2 (sa section, plus bas) : ses essais réels et sa publication. Les autres offres supérieures du plan de
 l'agent de Meta (`docs/superpowers/plans/2026-12-04-csm-lot7-agent-meta.md`) viendront plus tard.
 
-Le pilote Calendly du CSM (brief `docs/BRIEF-CLAUDE-CODE-CSM-INTEGRATEUR-2026-12-05.md`, chantier 2) a commencé la nuit
-du 2026-12-06 au 07, Julien ayant demandé d'avancer en autonomie : son lot A, la relance des invités qui n'ont pas
-réservé (plan `docs/superpowers/plans/2026-12-06-relance-calendly-sans-rdv.md`, spec du même jour, décisions prises
-d'après le brief et écrites dans la spec), est construit, testé et relu (un rouge corrigé). Restent : sa migration 0350 poussée seule et
-appliquée, puis le code et son déploiement (deux approbations de Julien), puis son essai réel (après l'essai 344). La
-suite du pilote : l'état du chantier du CSM et la correction (« finalement deux heures avant », étape 3 du brief), le
-formulaire de la console, le banc rejouable, puis une seconde source d'agenda.
+Le pilote Calendly du CSM (brief `docs/BRIEF-CLAUDE-CODE-CSM-INTEGRATEUR-2026-12-05.md`, chantier 2) est en
+production depuis le 2026-12-07 : la migration 0350 par le run 47775842480 (relue en base), les lots A, B et C par le run
+47787543915, le lot D par le run 47792394809. Lot A (`dea1eb1da`), la relance des invités qui n'ont pas réservé (plan
+`docs/superpowers/plans/2026-12-06-relance-calendly-sans-rdv.md`) ; lot B (`1b62c92ff`), la correction du client au oui (plan
+`docs/superpowers/plans/2026-12-07-pilote-calendly-correction.md`) ; lot C (`f4b040c85`), le oui d'une relance qui dit ce que
+deviennent les invitations en attente (plan `docs/superpowers/plans/2026-12-07-pilote-calendly-relance-au-oui.md`) ; lot D
+(`f72932b43`), les deux décisions de Julien du même jour : un rappel par date ET par réglage, et la reprise après une coupure
+dans la méthode du CSM, sans table d'état (plan `docs/superpowers/plans/2026-12-07-pilote-calendly-rappel-par-reglage.md`).
+Restent leurs essais réels, après l'essai 344 (354 à 357 dans `docs/prive/ESSAIS-REELS.md`, la reprise dans le 353). La
+suite du pilote : le formulaire de la console, le banc rejouable, puis une seconde source d'agenda.
 
 ## LE CSM VIRTUEL, LOT 0 : L'ONGLET ACTIVATION DE /OPS (EN PRODUCTION, UN ESSAI À FINIR)
 

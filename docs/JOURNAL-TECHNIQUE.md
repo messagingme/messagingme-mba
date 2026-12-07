@@ -30,6 +30,7 @@
   l'asymétrie connue, la garde « déjà rappelé sous l'ancienne règle » enfin testée, l'aller-retour du marqueur.
   L'avertissement de l'écran Automation au backlog. Mutations : chaque garde retirée fait rougir son test (vingt), puis
   restaurée à l'identique.
+- En production le 2026-12-07 par le run 47792394809 (`f72932b43`).
 
 ## 2026-12-07 : pilote Calendly du CSM, lot C : le oui d'une relance dit ce que deviennent les invitations en attente
 
@@ -48,6 +49,7 @@
   indépendant de l'ordre des branches, le magasin des relances déclaré avant son usage, les phrases, et les tests qui ne
   voyaient pas certaines gardes. Dans le lot A, sa page disait d'une relance « une fois par date enregistrée » : corrigé
   dans A avant son push. Les relances suspendues (la page ne les compte pas) au backlog.
+- En production le 2026-12-07 par le run 47787543915 (`f4b040c85`, avec A et B).
 
 ## 2026-12-07 : pilote Calendly du CSM, lot B : la correction du client au oui
 
@@ -65,6 +67,7 @@
   marque `remplacee` est exacte ; `get_go_live` décrit l'état ; le formateur de fuseau est gardé en cache (5 000 dates
   bloquaient la boucle de l'API une demi-seconde). Le douzième, d'avant le lot, au backlog. Mutations : chaque garde
   retirée fait rougir son test, puis restaurée à l'identique.
+- En production le 2026-12-07 par le run 47787543915 (`1b62c92ff`, avec A et C).
 
 ## 2026-12-07 : pilote Calendly du CSM, lot A : la relance des invités qui n'ont pas réservé
 
@@ -89,6 +92,10 @@
   lignes « trop tard » ni de suspensions réécrites chaque minute, le scénario d'invitation limité au Builder, la console
   qui ne renvoie plus un réglage lu à l'ouverture, l'index par fiche pour la cascade, et la surveillance Calendly qui
   demande le rattrapage AVANT de reposer l'abonnement actif. Les autres jaunes sont au `todo.md`.
+- En production le 2026-12-07 : la migration 0350 par le run 47775842480 (`migration=avant`, relue en base point par
+  point : colonnes, contraintes sous leur nom, cascades, index partiel exact, table vide), le code par le run
+  47787543915 (`dea1eb1da`, avec B et C ; workers relus en révision `f4b040c85`, santé 200, l'aide rechargée par le
+  déploiement).
 
 ## 2026-12-06 : Calendly, un RDV annulé ne ressuscite plus quand sa réservation est relivrée
 
