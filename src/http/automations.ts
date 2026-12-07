@@ -16,6 +16,7 @@ import { estDeclencheurCalendly } from '../../web/lib/partage/automations';
 import { espaceVerifie, estUuid, nonEmpty } from './scope';
 import type { WorkflowGraph } from '../workflow/graph';
 import { avertissementDeLAutomation } from '../workflow/fenetre-moteur';
+import { coerceConfigRelance, raisonConfigRelance } from '../calendly/relance';
 
 /**
  * L'avertissement de fenêtre d'une automation, qui ne fait JAMAIS tomber la liste (relecture de 2b-1) : il ne fait que
@@ -84,6 +85,24 @@ export interface AutomationRouteDeps {
    * « RDV pris, déplacé, annulé » ne partirait jamais (plan du 2026-12-04, jaune 7).
    */
   calendlyBranche(tenantId: string): Promise<boolean>;
+  /**
+   * Le bloc d'invitation d'une relance Calendly (`calendly_sans_rdv`, spec du 2026-12-06) : son scénario est-il de
+   * l'espace (tous rayons), et le bloc est-il dans sa version publiée OU son brouillon ? Le CSM prépare l'invitation en
+   * brouillon avant de la mettre en ligne, au même oui que la relance.
+   */
+  blocDInvitation(tenantId: string, workflowId: string, nodeId: string): Promise<'ok' | 'scenario_inconnu' | 'bloc_inconnu'>;
+}
+
+/**
+ * 🔴 Une relance Calendly ne part jamais par son propre scénario d'invitation : chaque relance serait une invitation de plus,
+ * relancée à son tour, sans fin. Jugée sur l'état EFFECTIF (le corps sur l'automation relue). Rend le refus, ou null.
+ */
+function boucleDeRelance(kind: AutomationTriggerKind, cfg: Record<string, unknown>, workflowId: string): string | null {
+  if (kind !== 'calendly_sans_rdv') return null;
+  const c = coerceConfigRelance(cfg);
+  return c !== null && c.invitationWorkflowId === workflowId.toLowerCase()
+    ? 'le scénario de relance doit être différent du scénario d’invitation : chaque relance serait une invitation de plus, relancée sans fin'
+    : null;
 }
 
 /**
@@ -210,6 +229,11 @@ function validateTriggerConfig(kind: AutomationTriggerKind, cfg: Record<string, 
     if (!estUuid(cfg.actionId)) return 'actionId requis pour un déclencheur « action de l’agent IA » (l’identifiant de l’action)';
     return null;
   }
+  if (kind === 'calendly_sans_rdv') {
+    // Le scénario et le bloc d'invitation, et un délai de 5 minutes à 30 jours : le même jugement que le balayage
+    // (`coerceConfigRelance`), donc une configuration acceptée ici est exploitable là-bas.
+    return raisonConfigRelance(cfg);
+  }
   if (kind === 'webhook') {
     // Fermé ici : les automations `webhook` sont possédées par un webhook entrant (écran Tools > Webhooks) et
     // exclues de cette liste. En créer une ici ferait une automation active que son écran ne montre pas.
@@ -235,8 +259,16 @@ async function validateTriggerReferences(
   if (kind === 'agent_action' && !(await deps.actionsDeLEspace(tenant)).some((a) => a.id === cfg.actionId)) {
     return 'actionId inconnu pour cet espace';
   }
-  if (estDeclencheurCalendly(kind) && !(await deps.calendlyBranche(tenant))) {
+  if ((estDeclencheurCalendly(kind) || kind === 'calendly_sans_rdv') && !(await deps.calendlyBranche(tenant))) {
     return 'aucun compte Calendly n’est branché sur cet espace : branchez-en un dans Tools > Intégrations > Calendly';
+  }
+  if (kind === 'calendly_sans_rdv') {
+    // Une configuration relue en base (une activation seule) se rejuge ici : elle a pu être écrite avant la règle.
+    const c = coerceConfigRelance(cfg);
+    if (c === null) return raisonConfigRelance(cfg);
+    const bloc = await deps.blocDInvitation(tenant, c.invitationWorkflowId, c.invitationNodeId);
+    if (bloc === 'scenario_inconnu') return 'invitationWorkflowId inconnu pour cet espace (list_scenarios)';
+    if (bloc === 'bloc_inconnu') return 'invitationNodeId absent du scénario d’invitation (ni dans sa version publiée, ni dans son brouillon)';
   }
   return null;
 }
@@ -385,6 +417,8 @@ export async function creerAutomation(
   if (!(await deps.scenarioDuRayon(input.workflowId, tenant, input.rayon))) return refus(400, SCENARIO_INCONNU);
   const reference = await validateTriggerReferences(tenant, input.triggerKind, input.triggerConfig, deps);
   if (reference) return refus(400, reference);
+  const relanceEnBoucle = boucleDeRelance(input.triggerKind, input.triggerConfig, input.workflowId);
+  if (relanceEnBoucle) return refus(400, relanceEnBoucle);
   const boucle = refuseIfLoopy(input.triggerKind, input.cooldownSeconds);
   if (boucle) return refus(400, boucle);
   const { id } = await deps.automations.create(tenant, { ...input, ...tamponAccord(parsed.accord, userId) });
@@ -408,9 +442,10 @@ export async function jugerModificationAutomation(
   if ('error' in parsed) return refus(400, parsed.error);
   // La case seule est une modification : cocher ou décocher sans renvoyer le déclencheur.
   if (Object.keys(parsed.input).length === 0 && parsed.accord === undefined) return refus(400, 'rien à modifier');
+  let visee: AutomationRow | null = null;
   if (parsed.input.workflowId !== undefined) {
     // Le scénario visé doit être du rayon de l'AUTOMATION, relu en base : le rayon ne se modifie pas.
-    const visee = await deps.automations.getById(id, tenant, RAYON_DE_L_ECRAN);
+    visee = await deps.automations.getById(id, tenant, RAYON_DE_L_ECRAN);
     if (!visee) return refus(404, AUTOMATION_INCONNUE);
     if (!(await deps.scenarioDuRayon(parsed.input.workflowId, tenant, visee.rayon))) return refus(400, SCENARIO_INCONNU);
   }
@@ -444,6 +479,17 @@ export async function jugerModificationAutomation(
       deps,
     );
     if (reference) return refus(400, reference);
+  }
+  // La relance Calendly et son scénario d'invitation : changer l'un ou l'autre se juge sur l'état effectif. Le type et la
+  // configuration voyagent ensemble (`parseBody`) ; un scénario seul se juge sur le type relu (`visee`).
+  const typeEffectif = parsed.input.triggerKind ?? visee?.triggerKind;
+  if (typeEffectif === 'calendly_sans_rdv') {
+    const actuel = visee ?? courant ?? await deps.automations.getById(id, tenant, RAYON_DE_L_ECRAN);
+    if (!actuel) return refus(404, AUTOMATION_INCONNUE);
+    const relanceEnBoucle = boucleDeRelance(
+      typeEffectif, parsed.input.triggerConfig ?? actuel.triggerConfig, parsed.input.workflowId ?? actuel.workflowId,
+    );
+    if (relanceEnBoucle) return refus(400, relanceEnBoucle);
   }
   if (verifieBoucle) {
     const kindEffectif = parsed.input.triggerKind ?? courant?.triggerKind;

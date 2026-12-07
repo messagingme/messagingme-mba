@@ -4381,8 +4381,34 @@ Les rendez-vous pris sur Calendly remontent sur la fiche du contact et déclench
   jeton relu ne couvre plus la même cible ou que `PUBLIC_API_URL` est vide ; un échec passe le compte `desactive`,
   signalé une fois au journal des erreurs système (source `calendly`). 🔴 Le rattrapage LIT sa demande et ne la solde
   qu'au bout (un échec la laisse) ; il lit `PAGES_PAR_PASSE` pages par passe, puis la demande avance au dernier RDV lu.
-  Une erreur sur un compte fait lever la passe : le worker alerte.
-- **la purge** RGPD efface les `calendly_rdv` des fiches purgées (`purgerDans`).
+  Une erreur sur un compte fait lever la passe : le worker alerte. 🔴 Un abonnement recréé : le rattrapage se demande
+  AVANT que l'abonnement passe actif, sinon la relance (ci-dessous) lirait un agenda « fiable » sur des réservations de
+  la coupure pas encore relues.
+- **la relance des invités sans RDV** (`calendly_sans_rdv`, migration 0350, `src/calendly/relance.ts` et
+  `relances.pg.ts` ; spec `docs/superpowers/specs/2026-12-06-relance-calendly-sans-rdv-design.md`) : « pas de RDV N après
+  l'invitation ». L'invitation est la mesure `sent` d'un bloc désigné d'un scénario du Builder (`invitationWorkflowId`,
+  `invitationNodeId` ; délai de 5 minutes à 30 jours) dans `workflow_node_events`, qu'écrivent le moteur et le premier bloc
+  d'une campagne : aucun point d'écriture sur les chemins d'envoi. Le balayage (minuterie `calendly-relances`, au pas du
+  rappel de date, rôle `principal`) regarde une invitation entre 2 minutes (le temps qu'une réservation de la dernière
+  minute arrive) et la tolérance des rappels de date après son échéance, jamais une invitation antérieure à la création de
+  l'automation ; au-delà, rien ne part ni ne s'écrit. Puis la première règle qui s'applique : fiche inconnue, bloquée,
+  désabonnée, RDV reçu depuis l'invitation (`recu_le`, la première réception), RDV actif ET à venir, 🔴 déjà relancée par
+  cette automation sans RDV reçu depuis (une relance par contact et par automation : une relance qui renvoie l'invitation,
+  ou deux automations qui se renvoient l'une à l'autre, ne bouclent pas) : écartée ; 🔴 sinon l'agenda doit être FIABLE,
+  relu chez Calendly juste avant (une fois par espace et par passe, avec le jeton de l'espace) : tous les comptes de
+  l'espace branchés, jeton accepté, abonnement actif chez nous et chez Calendly, aucun rattrapage en attente,
+  `retry_started_at` vide (sinon une livraison échouée est en cours de nouvel essai, une réservation peut être en route).
+  Pas fiable : SUSPENDUE avec sa cause, réévaluée chaque minute (réécrite seulement quand sa cause change), abandonnée
+  au-delà de son délai après l'échéance (`borneDeSuspensionMs`, d'une heure à 24 h). Fiable : 🔴 la décision et l'événement
+  `calendly_sans_rdv` s'écrivent dans la MÊME transaction (la ligne `calendly_relances`, clé automation et invitation, est
+  le claim ; un état final ne bouge plus). Le job (`lancerRelance`) relit la fiche juste avant de lancer (une réservation
+  faite depuis la décision l'écarte), ne relance pas une ligne qui n'est plus `publiee`, lance par `runAutomations`
+  (marqueur d'occurrence = l'invitation, ni anti-rebond ni autre automation) et écrit l'issue (`relancee`, `non_partie`).
+  Une automation dont le scénario de relance est son scénario d'invitation est refusée (route, MCP et oui). Claude la crée
+  (`create_automation`) et lit les décisions de sept jours (`get_calendly_state`, `follow_ups`, avec les publiées restées
+  sans issue un quart d'heure) ; la console la montre et ne renvoie pas son réglage à l'enregistrement
+  (`web/lib/declencheur-a-envoyer.ts`), sans la créer. La duplication d'un scénario ne la copie pas.
+- **la purge** RGPD efface les `calendly_rdv` et les `calendly_relances` des fiches purgées (`purgerDans`).
 
 ### Les tables `google_*` (l'intégration Google Sheets)
 

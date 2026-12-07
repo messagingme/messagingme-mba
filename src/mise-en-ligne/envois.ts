@@ -65,6 +65,7 @@ import {
 import { nomDuBloc } from '../workflow/aller-a';
 import { antiRebondParDefaut, type AutomationTriggerKind } from '../automation/match';
 import { coerceConfigAvantDate } from '../automation/avant-date';
+import { coerceConfigRelance } from '../calendly/relance';
 import { champFiche } from '../crm/champs-fiche';
 import type { ActionDeLEspace } from '../agent/actions.pg';
 import type { ConditionGroup } from '../workflow/conditions';
@@ -1968,6 +1969,12 @@ async function releverConfigurationAutomation(
     ? (await d.route.actionsDeLEspace(tenant)).find((a) => a.id === cfg.actionId) ?? null
     : null;
   const champ = reglage.triggerKind === 'avant_date' ? (await d.champs(tenant)).find((c) => c.key === cfg.fieldKey)?.label ?? null : null;
+  // La relance Calendly cite son invitation par les noms de l'écran : le scénario, et le bloc dans sa version publiée.
+  const relance = reglage.triggerKind === 'calendly_sans_rdv' ? coerceConfigRelance(cfg) : null;
+  const sInvitation = relance ? await d.scenario(tenant, relance.invitationWorkflowId) : null;
+  const invitation = relance
+    ? { scenario: sInvitation?.nom ?? null, bloc: sInvitation ? departNomme(sInvitation.graphe, relance.invitationNodeId) : null }
+    : null;
   const avant = reglageDe(actuel);
   return {
     ok: true,
@@ -1975,13 +1982,14 @@ async function releverConfigurationAutomation(
       type: 'configuration_automation', nom: actuel.enabled ? 'une automation modifiée' : 'une automation allumée', automation,
       automationNom: actuel.name, changements, reglage, allumage: !actuel.enabled,
       change: CHAMPS_DE_L_AUTOMATION.filter(([k]) => canonique(reglage[k]) !== canonique(avant[k])).map(([, n]) => n),
-      declencheur: declencheurEnMots(reglage.triggerKind, cfg, { action, champ }),
+      declencheur: declencheurEnMots(reglage.triggerKind, cfg, { action, champ, invitation }),
       scenarioNom: scenario.nom, publie: scenario.graphe.nodes.length > 0,
       startNodeId: actuel.startNodeId, conditionGroup: commeEnBase(actuel.conditionGroup),
       // Le bloc de départ par son nom, dans la version publiée : celle que l'automation lance.
       depart: departNomme(scenario.graphe, actuel.startNodeId),
-      // Le moteur n'applique pas d'anti-rebond à un rappel de date : il part une fois par date (`antiRebondParDefaut`).
-      antiRebond: reglage.triggerKind === 'avant_date'
+      // Le moteur n'applique pas d'anti-rebond à un rappel de date (une fois par date) ni à une relance Calendly (une fois
+      // par invitation) : `runAutomations`.
+      antiRebond: reglage.triggerKind === 'avant_date' || reglage.triggerKind === 'calendly_sans_rdv'
         ? null
         : reglage.cooldownSeconds !== null
           ? { secondes: reglage.cooldownSeconds, parDefaut: false }
@@ -2145,7 +2153,8 @@ function filtreDAnalyseEnMots(f: unknown): string {
  * passe par `nomSur` : un mot-clé, une étiquette ou un nom d'action ne ferment pas la citation.
  */
 function declencheurEnMots(
-  kind: AutomationTriggerKind, cfg: Record<string, unknown>, noms: { action: ActionDeLEspace | null; champ: string | null },
+  kind: AutomationTriggerKind, cfg: Record<string, unknown>,
+  noms: { action: ActionDeLEspace | null; champ: string | null; invitation: { scenario: string | null; bloc: string | null } | null },
 ): string {
   switch (kind) {
     case 'keyword': {
@@ -2183,6 +2192,14 @@ function declencheurEnMots(
     case 'calendly_rdv_pris': return 'un rendez-vous Calendly pris par un contact';
     case 'calendly_rdv_annule': return 'le rendez-vous Calendly d’un contact annulé';
     case 'calendly_rdv_deplace': return 'le rendez-vous Calendly d’un contact déplacé';
+    case 'calendly_sans_rdv': {
+      const c = coerceConfigRelance(cfg);
+      if (c === null) return 'une invitation Calendly restée sans rendez-vous';
+      const bloc = nomSur(noms.invitation?.bloc ?? c.invitationNodeId);
+      const scenario = noms.invitation?.scenario ? nomSur(noms.invitation.scenario) : 'supprimé';
+      return `aucun rendez-vous Calendly pris ${pluriel(c.delai, c.unite.replace(/s$/, ''))} après l’envoi du bloc ${bloc} du `
+        + `scénario ${scenario} : l’agenda est relu juste avant, et un état inconnu suspend la relance`;
+    }
   }
 }
 
@@ -2387,8 +2404,12 @@ function recapitulatifAutomation(g: Extract<EnvoiGarde, { type: 'configuration_a
         : `Elle ne part que pour les contacts qui remplissent au moins une de ses ${n} conditions, posées hors de l’écran Automation.`);
   }
   if (g.avertissement !== null) lignes.push(g.avertissement);
+  // Sans anti-rebond : un rappel de date part une fois par date, une relance Calendly une fois par contact (tant qu'il n'a
+  // pas réservé depuis, `dejaRelance`).
   lignes.push(g.antiRebond === null
-    ? 'Pour un même contact, elle part une fois par date enregistrée.'
+    ? g.reglage.triggerKind === 'calendly_sans_rdv'
+      ? 'Pour un même contact, elle ne relance qu’une fois, tant qu’il n’a pas réservé depuis.'
+      : 'Pour un même contact, elle part une fois par date enregistrée.'
     : g.antiRebond.secondes === 0
       ? 'Aucun anti-rebond : chaque déclenchement relance le scénario, même pour un contact qui vient de le recevoir.'
       : `Un même contact ne relance pas le scénario avant ${duree(g.antiRebond.secondes)}${g.antiRebond.parDefaut ? ' (le délai par défaut)' : ''}.`);

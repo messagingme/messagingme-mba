@@ -620,6 +620,50 @@ describe('runAutomations : le claim d’occurrence (avant_date)', () => {
 });
 
 /**
+ * LA RELANCE CALENDLY (pilote Calendly du CSM, lot A) : décidée par son balayage, lancée par le chemin commun. Une par
+ * invitation : le marqueur est l'invitation, comme la date d'un rappel ; ni anti-rebond (le balayage écarte déjà un contact
+ * relancé dans le délai), ni une autre automation de relance (l'événement désigne la sienne).
+ */
+describe('runAutomations : la relance Calendly (calendly_sans_rdv)', () => {
+  const RELANCE: AutomationEvent = { kind: 'calendly_sans_rdv', waId: '33611', automationId: 'a1', invitationId: 'inv-1' };
+  const autoRelance = (over: Partial<AutomationRow> = {}) => auto({ triggerKind: 'calendly_sans_rdv', triggerConfig: {}, ...over });
+
+  it('🔴 le marqueur d’occurrence est l’invitation : une seconde publication de la même ne démarre rien', async () => {
+    const vus: Array<string | undefined> = [];
+    const deja = new Set<string>();
+    const { deps, trace } = make([autoRelance()], {
+      automations: { markFired: async (_id, _wa, m) => { vus.push(m); if (deja.has(m ?? '')) return false; deja.add(m ?? ''); return true; } },
+    });
+    expect(await runAutomations('t1', RELANCE, deps)).toBe(1);
+    expect(await runAutomations('t1', RELANCE, deps)).toBe(0);
+    expect(vus).toEqual(['inv-1', 'inv-1']);
+    expect(trace.started).toHaveLength(1);
+  });
+
+  it('🔴 aucun anti-rebond : un contact tiré il y a une minute est relancé pour une AUTRE invitation', async () => {
+    let lu = 0;
+    const { deps, trace } = make([autoRelance({ cooldownSeconds: 3600 })], {
+      automations: { lastFiredAt: async () => { lu += 1; return new Date(T - 60_000); } },
+    });
+    expect(await runAutomations('t1', { ...RELANCE, invitationId: 'inv-2' }, deps)).toBe(1);
+    expect(lu).toBe(0);
+    expect(trace.started).toHaveLength(1);
+  });
+
+  it('seule l’automation désignée part, jamais une autre relance de l’espace', async () => {
+    const { deps, trace } = make([autoRelance({ id: 'a2' }), autoRelance()]);
+    expect(await runAutomations('t1', RELANCE, deps)).toBe(1);
+    expect(trace.fired).toEqual(['a1']);
+  });
+
+  it('un événement d’un autre type ne la lance pas', async () => {
+    const { deps, trace } = make([autoRelance()]);
+    expect(await runAutomations('t1', MSG, deps)).toBe(0);
+    expect(trace.started).toEqual([]);
+  });
+});
+
+/**
  * L'ACCORD D'UNE AUTOMATION ATTESTÉE (lot 3b du plan mm-hubspot du 2026-11-02, décision 8). Ce que ces tests tiennent :
  *  1. l'accord s'écrit, avec la source `automation:<id>`, pour une automation attestée SEULEMENT ;
  *  2. APRÈS l'anti-rebond, la condition et le plafond (jamais sur un contact que l'automation ne touche pas) ;

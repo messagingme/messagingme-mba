@@ -4,6 +4,7 @@ import type { DepsMcp, OutilMcp } from '../src/mcp/outils';
 import type { VueBranchement } from '../src/calendly/store.pg';
 import { CHAMPS_CALENDLY } from '../src/calendly/fiche';
 import { calendlyBranchable } from '../src/calendly/branchement';
+import type { ResumeRelances } from '../src/calendly/relances.pg';
 
 /**
  * L'OUTIL D'ÉTAT CALENDLY DE CLAUDE (tâche 9 du plan `2026-12-04-integration-calendly.md`) : la vue de la carte sous les
@@ -30,9 +31,20 @@ class MagasinEnMemoire {
   }
 }
 
-function monter(comptes: VueBranchement[], disponible = true) {
+/** Les relances, en mémoire, dont la méthode lit `this` comme le vrai magasin. */
+class RelancesEnMemoire {
+  depuis: Date[] = [];
+  constructor(private readonly r: ResumeRelances) {}
+  async resume(_tenantId: string, depuis: Date): Promise<ResumeRelances> {
+    this.depuis.push(depuis);
+    return this.r;
+  }
+}
+
+function monter(comptes: VueBranchement[], disponible = true, resume: ResumeRelances = { parEtat: [], aRegarder: [] }) {
   const magasin = new MagasinEnMemoire(comptes);
-  return { magasin, deps: { calendly: { magasin, disponible } } as unknown as DepsMcp };
+  const relances = new RelancesEnMemoire(resume);
+  return { magasin, relances, deps: { calendly: { magasin, relances, disponible } } as unknown as DepsMcp };
 }
 
 type Etat = {
@@ -83,6 +95,34 @@ describe('get_calendly_state', () => {
     const avecSecret = { ...compte(), jetonChiffre: 'SECRET-CHIFFRE', cleSignatureChiffree: 'SECRET-CLE' } as VueBranchement;
     const r = await outil.executer(monter([avecSecret]).deps, T, {}, personne as never);
     expect(JSON.stringify(r)).not.toMatch(/SECRET/);
+  });
+
+  it('les relances des invités sans RDV : sept jours par état et par motif, et celles à regarder, sous les noms de l’outil', async () => {
+    const m = monter([compte()], true, {
+      parEtat: [
+        { etat: 'relancee', motif: null, nombre: 4 },
+        { etat: 'ignoree', motif: 'a_reserve', nombre: 9 },
+        { etat: 'suspendue', motif: 'livraisons_en_retard', nombre: 1 },
+      ],
+      aRegarder: [{
+        automationId: 'a1', automationNom: 'Relance RDV', contactId: 'c1', contactNom: 'Léa', invitationLe: '2026-12-07T09:00:00.000Z',
+        echeanceLe: '2026-12-08T09:00:00.000Z', etat: 'suspendue', motif: 'livraisons_en_retard', tentatives: 3, decideLe: '2026-12-08T09:05:00.000Z',
+      }],
+    });
+    const avant = Date.now();
+    const r = await outil.executer(m.deps, T, {}, personne as never) as { follow_ups: { last_7_days: unknown[]; to_check: unknown[] } };
+    expect(r.follow_ups.last_7_days).toEqual([
+      { state: 'sent', reason: null, count: 4 },
+      { state: 'skipped', reason: 'booked_since_invitation', count: 9 },
+      { state: 'suspended', reason: 'deliveries_delayed', count: 1 },
+    ]);
+    expect(r.follow_ups.to_check).toEqual([{
+      automation_id: 'a1', automation_name: 'Relance RDV', contact_id: 'c1', contact_name: 'Léa', invited_at: '2026-12-07T09:00:00.000Z',
+      due_at: '2026-12-08T09:00:00.000Z', state: 'suspended', reason: 'deliveries_delayed', attempts: 3, decided_at: '2026-12-08T09:05:00.000Z',
+    }]);
+    // Sept jours, comptés depuis l'appel.
+    expect(avant - m.relances.depuis[0]!.getTime()).toBeGreaterThanOrEqual(7 * 86_400_000);
+    expect(avant - m.relances.depuis[0]!.getTime()).toBeLessThan(7 * 86_400_000 + 60_000);
   });
 
   it('une instance qui ne sait pas brancher le dit, et le calcul est celui de la carte', async () => {

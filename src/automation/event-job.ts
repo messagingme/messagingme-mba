@@ -98,6 +98,14 @@ export function parseAutomationEventJob(raw: unknown): AutomationEventJob | null
     if (automationId === '' || valeur === '') return null;
     return { tenantId: j.tenantId, event: { kind: 'avant_date', waId, automationId, valeur } };
   }
+  if (e.kind === 'calendly_sans_rdv') {
+    // L'automation et l'invitation sont exigées : sans la première, l'événement partirait sur toutes les relances de
+    // l'espace ; sans la seconde, la relance n'aurait plus de marqueur d'occurrence.
+    const automationId = typeof e.automationId === 'string' ? e.automationId.trim() : '';
+    const invitationId = typeof e.invitationId === 'string' ? e.invitationId.trim() : '';
+    if (automationId === '' || invitationId === '') return null;
+    return { tenantId: j.tenantId, event: { kind: 'calendly_sans_rdv', waId, automationId, invitationId } };
+  }
   if (e.kind === 'agent_action') {
     // L'action est le seul discriminant : un événement anonyme pourrait déclencher les automations d'une autre action.
     const actionId = typeof e.actionId === 'string' ? e.actionId.trim() : '';

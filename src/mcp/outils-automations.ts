@@ -9,6 +9,7 @@ import {
 } from '../http/automations';
 import { changementAuOui, reglageApres, refusPorteeAttestee } from '../automation/reglage';
 import { DELAI_MAX_MINUTES } from '../automation/avant-date';
+import { RELANCE_DELAI_MAX_MINUTES, RELANCE_DELAI_MIN_MINUTES } from '../calendly/relance';
 import { CLES_FILTRABLES } from '../crm/filtre-fiche';
 import type { Issue } from '../lib/issue';
 import { proposer } from '../mise-en-ligne/mise-en-ligne';
@@ -41,7 +42,10 @@ const DECLENCHEUR: ProprieteEntree = {
     + 'conversations, Enterprise plan), avant_date (a delay before or after a date stored on the contact), ctwa_ad (the contact '
     + 'comes from a WhatsApp ad), risque_eleve (the disengagement risk of a contact becomes high), agent_action (an AI agent '
     + 'triggers an action), calendly_rdv_pris, calendly_rdv_deplace or calendly_rdv_annule (a Calendly meeting of the contact '
-    + 'is booked, rescheduled or canceled; refused while no Calendly account is connected, in Tools > Integrations).',
+    + 'is booked, rescheduled or canceled; refused while no Calendly account is connected, in Tools > Integrations), '
+    + 'calendly_sans_rdv (the follow-up of an invitation: no Calendly meeting booked a delay after a block of an invitation '
+    + 'scenario was sent to the contact; the Calendly bookings are read again just before, and an unknown state suspends it, '
+    + 'with its reason in get_calendly_state).',
 };
 const CONFIG: ProprieteEntree = {
   type: 'object',
@@ -54,7 +58,10 @@ const CONFIG: ProprieteEntree = {
     + '(valeur: a score), is_true or is_false, and empty or not_empty for conversation_analyzed. avant_date: { fieldKey: a '
     + `date and time field (list_fields), delai: a whole number, unite: "minutes", "heures" or "jours", sens: "avant" or "apres" }, `
     + `${DELAI_MAX_MINUTES / (24 * 60)} days at most. ctwa_ad: { adId }, empty for any ad. agent_action: { actionId } (agent_actions `
-    + 'of list_automations).',
+    + 'of list_automations). calendly_sans_rdv: { invitationWorkflowId: the scenario that sends the invitation with the Calendly '
+    + 'link button (list_scenarios), invitationNodeId: its block that sends it (get_scenario), delai: a whole number, unite: '
+    + `"minutes", "heures" or "jours" }, from ${RELANCE_DELAI_MIN_MINUTES} minutes to ${RELANCE_DELAI_MAX_MINUTES / (24 * 60)} days; `
+    + 'the scenario of this automation is the follow-up, and must differ from the invitation scenario.',
 };
 const SCENARIO: ProprieteEntree = {
   type: 'string', format: 'uuid', minLength: 1, maxLength: 100,
@@ -64,7 +71,8 @@ const SCENARIO: ProprieteEntree = {
 const ANTI_REBOND: ProprieteEntree = {
   type: ['integer', 'null'], minimum: 0, maximum: 604800,
   description: 'How long a contact waits before it starts the scenario again for them (0: no delay, 7 days at most; at least '
-    + '3600 for the analysis triggers), or null for the default delay of the trigger. Not used by avant_date, which starts once per date.',
+    + '3600 for the analysis triggers), or null for the default delay of the trigger. Not used by avant_date, which starts once per '
+    + 'date, nor by calendly_sans_rdv, which starts once per invitation.',
 };
 
 /** Les clés de la config de chaque déclencheur, ceux que l'écran règle : une sortie de modèle, une clé inconnue est refusée. */
@@ -81,6 +89,7 @@ const CLES_DE_CONFIG: Readonly<Record<(typeof TYPES_CREABLES_ICI)[number], reado
   calendly_rdv_pris: [],
   calendly_rdv_annule: [],
   calendly_rdv_deplace: [],
+  calendly_sans_rdv: ['invitationWorkflowId', 'invitationNodeId', 'delai', 'unite'],
 };
 const CLES_DE_FILTRE = ['cle', 'op', 'valeur'];
 

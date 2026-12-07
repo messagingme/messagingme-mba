@@ -33,10 +33,13 @@ const h = (t: string) => ({ headers: { 'content-type': 'application/json', autho
 const VALID = { name: 'Demande RDV', triggerKind: 'keyword', triggerConfig: { keywords: ['rdv'] }, workflowId: 'wf1' };
 /** Une action d'agent IA de t1 (l'outil qui la porte), pour le déclencheur `agent_action`. */
 const ACTION_T1 = '0b7e2c1a-4d5e-4f60-8a9b-1c2d3e4f5a6b';
+/** Le scénario d'invitation d'une relance Calendly (`calendly_sans_rdv`), de t1. */
+const WF_INVIT = '5f0c1d2e-3a4b-4c5d-8e6f-7a8b9c0d1e2f';
+const RELANCE = { invitationWorkflowId: WF_INVIT, invitationNodeId: 'invit', delai: 24, unite: 'heures' };
 
 function app(
   over: Partial<AutomationsDep> = {},
-  refs: Partial<Pick<AutomationRouteDeps, 'actionsDeLEspace' | 'champsDeLEspace' | 'analyseOuverte' | 'graphesPublies' | 'calendlyBranche'>> = {},
+  refs: Partial<Pick<AutomationRouteDeps, 'actionsDeLEspace' | 'champsDeLEspace' | 'analyseOuverte' | 'graphesPublies' | 'calendlyBranche' | 'blocDInvitation' | 'scenarioDuRayon'>> = {},
 ) {
   const cap = {
     created: [] as Array<{ tenant: string; input: AutomationInput }>,
@@ -66,6 +69,11 @@ function app(
     analyseOuverte: async () => true,
     // Par défaut Calendly est branché sur t1 : le cas qui le débranche le dit.
     calendlyBranche: async (tenant) => tenant === 't1',
+    // Le scénario d'invitation d'une relance Calendly : wf-invit de t1, avec son bloc « invit ».
+    blocDInvitation: async (tenant, wf, bloc) => {
+      if (tenant !== 't1' || wf !== WF_INVIT) return 'scenario_inconnu';
+      return bloc === 'invit' ? 'ok' : 'bloc_inconnu';
+    },
     ...refs,
   };
   return { server: buildServer({ queue: new FakeQueue(), auth: { users: noUsers, secret: SECRET }, automations: deps }), cap };
@@ -167,6 +175,8 @@ describe('routes automations', () => {
       { ...VALID, triggerKind: 'calendly_rdv_pris', triggerConfig: {} },
       { ...VALID, triggerKind: 'calendly_rdv_deplace', triggerConfig: {} },
       { ...VALID, triggerKind: 'calendly_rdv_annule', triggerConfig: {} },
+      // La relance des invités sans RDV (pilote Calendly du CSM, lot A) : son scénario et son bloc d'invitation, un délai.
+      { ...VALID, triggerKind: 'calendly_sans_rdv', triggerConfig: RELANCE },
     ];
     for (const payload of ok) {
       const res = await server.inject({ method: 'POST', url: '/tenants/t1/automations', ...h(adminTok), payload });
@@ -200,6 +210,69 @@ describe('routes automations', () => {
     expect(post.json().error).toContain('Calendly');
     expect(cap.created).toEqual([]);
     expect(cap.updated).toEqual([]);
+    await server.close();
+  });
+
+  it('🔴 la relance Calendly : réglage, scénario et bloc d’invitation, compte branché, sinon rien n’est écrit', async () => {
+    const { server, cap } = app();
+    const relance = (cfg: Record<string, unknown>) => ({ ...VALID, triggerKind: 'calendly_sans_rdv', triggerConfig: cfg });
+    const cas: Array<[Record<string, unknown>, string]> = [
+      [{ ...RELANCE, invitationNodeId: '' }, 'invitationNodeId requis'],
+      [{ ...RELANCE, invitationWorkflowId: 'wf1' }, 'invitationWorkflowId requis'],
+      [{ ...RELANCE, delai: 4, unite: 'minutes' }, 'de 5 minutes'],
+      [{ ...RELANCE, invitationWorkflowId: '6a1b2c3d-4e5f-4061-8a7b-8c9d0e1f2a3b' }, 'invitationWorkflowId inconnu'],
+      [{ ...RELANCE, invitationNodeId: 'autre' }, 'invitationNodeId absent'],
+    ];
+    for (const [cfg, raison] of cas) {
+      const res = await server.inject({ method: 'POST', url: '/tenants/t1/automations', ...h(adminTok), payload: relance(cfg) });
+      expect(res.statusCode, JSON.stringify(cfg)).toBe(400);
+      expect(res.json().error).toContain(raison);
+    }
+    // 🔴 Une configuration VIDE (ce qu'enverrait un écran qui ne connaît pas le type) est refusée : jamais une relance
+    // silencieusement cassée en base.
+    const vide = await server.inject({ method: 'PATCH', url: '/tenants/t1/automations/a1', ...h(adminTok), payload: { triggerKind: 'calendly_sans_rdv', triggerConfig: {} } });
+    expect(vide.statusCode).toBe(400);
+    expect(vide.json().error).toContain('invitationWorkflowId requis');
+    // La configuration et le type voyagent ensemble : une modification qui les donne se juge pareil.
+    const patch = await server.inject({ method: 'PATCH', url: '/tenants/t1/automations/a1', ...h(adminTok), payload: { triggerKind: 'calendly_sans_rdv', triggerConfig: { ...RELANCE, invitationNodeId: 'autre' } } });
+    expect(patch.statusCode).toBe(400);
+    expect(cap.created).toEqual([]);
+    expect(cap.updated).toEqual([]);
+    await server.close();
+    const sansCalendly = app({}, { calendlyBranche: async () => false });
+    const refus = await sansCalendly.server.inject({ method: 'POST', url: '/tenants/t1/automations', ...h(adminTok), payload: relance(RELANCE) });
+    expect(refus.statusCode).toBe(400);
+    expect(refus.json().error).toContain('Calendly');
+    await sansCalendly.server.close();
+  });
+
+  it('🔴 une relance Calendly ne part jamais par son propre scénario d’invitation : ni à la création, ni en changeant l’un ou l’autre', async () => {
+    // WF_REL est le scénario de relance de l'automation existante. Chacun des deux scénarios est du Builder de t1 (donc
+    // ciblable par une automation) et porte un bloc « invit » (donc désignable pour invitation).
+    const WF_REL = '7b2c3d4e-5f60-4172-8a93-b4c5d6e7f809';
+    const ciblable = {
+      scenarioDuRayon: async (wf: string, tenant: string) => tenant === 't1' && (wf === 'wf1' || wf === WF_INVIT || wf === WF_REL),
+      blocDInvitation: async (tenant: string, wf: string, bloc: string) =>
+        (tenant === 't1' && (wf === WF_INVIT || wf === WF_REL) && bloc === 'invit' ? 'ok' as const : 'bloc_inconnu' as const),
+    };
+    const existante = {
+      id: 'a1', tenantId: 't1', name: 'Relance', enabled: false, triggerKind: 'calendly_sans_rdv' as const, triggerConfig: RELANCE,
+      conditionGroup: null, workflowId: WF_REL, startNodeId: null, cooldownSeconds: null, maxFiresPerHour: null, possedePar: null,
+      accordMarketing: null, rayon: 'general' as const,
+    };
+    const { server, cap } = app({ getById: async (id, _t, rayon) => (id === 'a1' && rayon === 'general' ? existante : null) }, ciblable);
+    const creation = await server.inject({ method: 'POST', url: '/tenants/t1/automations', ...h(adminTok), payload: { ...VALID, workflowId: WF_INVIT, triggerKind: 'calendly_sans_rdv', triggerConfig: RELANCE } });
+    // Le scénario seul, sur une relance existante : le type et la configuration relus.
+    const scenarioSeul = await server.inject({ method: 'PATCH', url: '/tenants/t1/automations/a1', ...h(adminTok), payload: { workflowId: WF_INVIT } });
+    // Le réglage seul (type et configuration) qui désigne pour invitation le scénario de relance relu.
+    const reglageSeul = await server.inject({ method: 'PATCH', url: '/tenants/t1/automations/a1', ...h(adminTok), payload: { triggerKind: 'calendly_sans_rdv', triggerConfig: { ...RELANCE, invitationWorkflowId: WF_REL } } });
+    expect([creation.statusCode, scenarioSeul.statusCode, reglageSeul.statusCode]).toEqual([400, 400, 400]);
+    for (const r of [creation, scenarioSeul, reglageSeul]) expect(r.json().error).toContain('différent du scénario d’invitation');
+    expect(cap.created).toEqual([]);
+    expect(cap.updated).toEqual([]);
+    // Un autre scénario de relance passe.
+    const ok = await server.inject({ method: 'PATCH', url: '/tenants/t1/automations/a1', ...h(adminTok), payload: { workflowId: 'wf1', name: 'Relance RDV' } });
+    expect(ok.statusCode).toBe(200);
     await server.close();
   });
 

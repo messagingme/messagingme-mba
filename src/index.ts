@@ -285,6 +285,8 @@ import { decryptSecret, encryptSecret } from './crypto/secretbox';
 import { FILE_KLAVIYO, cablerSynchroKlaviyo } from './klaviyo/synchro';
 import { PgKlaviyoStore } from './klaviyo/klaviyo.pg';
 import { PgCalendlyStore } from './calendly/store.pg';
+import { PgRelancesCalendlyStore } from './calendly/relances.pg';
+import { blocDansLeScenario } from './calendly/relance';
 import { fetchCalendly } from './calendly/api';
 import { calendlyBranchable } from './calendly/branchement';
 import { googleSheetsDisponible } from './google/lecture';
@@ -2481,6 +2483,12 @@ async function main(): Promise<void> {
     analyseOuverte: async (tenant) => (await offres.offreDe(tenant)).droits.fonctions.has('analyse'),
     // Les trois déclencheurs Calendly, seulement là où un compte est branché (plan du 2026-12-04). Le magasin entier.
     calendlyBranche: (tenant) => calendlyStore.espaceABranchement(tenant),
+    // La relance Calendly (spec du 2026-12-06) : le bloc d'invitation, dans le publié ou le brouillon d'un scénario du Builder
+    // de l'espace (celui que la console et la page du oui savent nommer).
+    blocDInvitation: async (tenant, wfId, nodeId) => {
+      const wf = await workflowStore.getById(wfId, tenant);
+      return blocDansLeScenario(wf?.rayon === 'general' ? wf : null, nodeId);
+    },
   } satisfies AutomationRouteDeps;
 
   /**
@@ -4725,7 +4733,12 @@ async function main(): Promise<void> {
         // L'intégration WooCommerce (lot 2, temps 2b) : la MÊME gestion que la carte et l'écran Automation ; le magasin ENTIER.
         woocommerce: { gestion: gestionWoo, lignes: lignesWoo, store: wooStore },
         // L'intégration Calendly (tâche 9) : la MÊME lecture que la carte, le magasin ENTIER (ses méthodes lisent `this`).
-        calendly: { magasin: calendlyStore, disponible: calendlyBranchable(chiffrementPret, config.PUBLIC_API_URL) },
+        // Et le résumé des relances des invités sans RDV (pilote Calendly du CSM, lot A), le magasin ENTIER lui aussi.
+        calendly: {
+          magasin: calendlyStore,
+          relances: new PgRelancesCalendlyStore(pool),
+          disponible: calendlyBranchable(chiffrementPret, config.PUBLIC_API_URL),
+        },
         // L'intégration Google Sheets (tâche 8) : la MÊME lecture que la carte (`src/google/lecture.ts`), le magasin ENTIER et
         // le MÊME cache de jetons d'accès que ses routes.
         googleSheets: {

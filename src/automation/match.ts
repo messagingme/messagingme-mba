@@ -31,6 +31,9 @@ import {
  * - `analyse_devient` : un champ de la dernière analyse se met à correspondre à un filtre (le sentiment devient
  *   négatif, l'urgence passe à 7 ou plus). Constaté à l'écriture de la copie sur la fiche, ancienne et nouvelle
  *   valeurs dans la même transaction, jamais par un balayage : un événement par analyse d'un contact.
+ * - `calendly_sans_rdv` : pas de RDV Calendly N après l'envoi d'un bloc d'invitation. Le balayage de la relance
+ *   (`src/calendly/relance.ts`) le lève, décision déjà prise (agenda fiable, contact éligible) : l'événement désigne son
+ *   automation et son invitation, comme un rappel de date.
  * - `agent_action` : un agent IA a déclenché une action (`src/agent/actions.ts`), au plus une fois par jour, par contact
  *   et par action. Se règle par l'identifiant de l'outil qui porte l'action, stable au renommage.
  */
@@ -182,7 +185,12 @@ export type AutomationEvent =
   /** Un agent IA a déclenché une action (`actionId` : l'outil qui la porte) dans la conversation de ce contact. */
   | { kind: 'agent_action'; waId: string; actionId: string }
   /** La fiche d'un contact a changé de RDV Calendly (pris, annulé, déplacé) : un seul déclencheur par changement. */
-  | { kind: 'calendly'; waId: string; declencheur: DeclencheurCalendly };
+  | { kind: 'calendly'; waId: string; declencheur: DeclencheurCalendly }
+  /**
+   * Une invitation sans RDV à son échéance (`calendly_sans_rdv`). `invitationId` (la mesure de l'envoi du bloc) est le
+   * marqueur d'occurrence : une relance par invitation, même si l'événement est publié deux fois.
+   */
+  | { kind: 'calendly_sans_rdv'; waId: string; automationId: string; invitationId: string };
 
 /**
  * Un filtre de dernière analyse écrit dans une config (`{cle, op, valeur}`), relu par la règle des filtres de
@@ -286,6 +294,10 @@ export function matchesTrigger(a: AutomationRow, ev: AutomationEvent): boolean {
     // L'échéance a été tranchée par le balayage (fuseau, tirs précédents) : la recalculer la ferait diverger,
     // l'événement désigne donc son automation.
     return a.id === ev.automationId;
+  }
+  if (a.triggerKind === 'calendly_sans_rdv') {
+    // Décidée par le balayage de la relance (agenda relu, contact éligible) : l'événement désigne son automation.
+    return ev.kind === 'calendly_sans_rdv' && a.id === ev.automationId;
   }
   if (estDeclencheurCalendly(a.triggerKind)) {
     // Aucune config : l'intégration n'émet qu'au changement de la fiche, et le déclencheur porte le changement.

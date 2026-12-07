@@ -1265,6 +1265,7 @@ function automationsInertes(nom: string): AutomationRouteDeps {
     },
     actionsDeLEspace: async () => [], champsDeLEspace: async () => [], scenarioDuRayon: async () => false,
     graphesPublies: async () => new Map(), analyseOuverte: async () => false, calendlyBranche: async () => false,
+    blocDInvitation: async () => 'scenario_inconnu',
   };
 }
 
@@ -1554,7 +1555,13 @@ export const mcpWoocommerceInerte: Pick<DepsMcp, 'woocommerce'> = {
   },
 };
 /** L'intégration Calendly de l'assistant (tâche 9 du plan Calendly) : aucun compte branché, l'instance sait brancher. */
-export const mcpCalendlyInerte: Pick<DepsMcp, 'calendly'> = { calendly: { magasin: { branchementsDeLEspace: async () => [] }, disponible: true } };
+export const mcpCalendlyInerte: Pick<DepsMcp, 'calendly'> = {
+  calendly: {
+    magasin: { branchementsDeLEspace: async () => [] },
+    relances: { resume: async () => ({ parEtat: [], aRegarder: [] }) },
+    disponible: true,
+  },
+};
 /** L'intégration Google Sheets de l'assistant (tâche 8 du plan Google Sheets) : aucun compte connecté, l'instance sait connecter. */
 export const mcpGoogleSheetsInerte: Pick<DepsMcp, 'googleSheets'> = {
   googleSheets: {

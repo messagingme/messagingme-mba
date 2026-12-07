@@ -161,8 +161,10 @@ import { fetchGet } from './lib/http-get';
 import { CLE_REFUS_GLOBAL } from './auth/plafond-global';
 import { decryptSecret, encryptSecret } from './crypto/secretbox';
 import { PgCalendlyStore } from './calendly/store.pg';
-import { fetchCalendly } from './calendly/api';
+import { fetchCalendly, lireAbonnement as lireAbonnementCalendly } from './calendly/api';
 import { surveillerComptes } from './calendly/surveillance';
+import { fiabiliteDeLAgenda, lancerRelance, lectureDAbonnement, runRelanceSweep } from './calendly/relance';
+import { PgRelancesCalendlyStore } from './calendly/relances.pg';
 import { DryRunSender } from './campaign/dry-run-sender';
 import type { MessageSender } from './campaign/engine';
 import type { Campaign } from './campaign/types';
@@ -488,6 +490,8 @@ export async function demarrerWorker(): Promise<void> {
   // boucler la file jusqu'à la DLQ. Un seul job en vol, donc des événements ordonnés : lui donner de la
   // concurrence exigera une clé de groupe `tenant:waId` à l'enfilement, sur tous les sites qui publient,
   // sinon deux événements du même contact démarreraient deux scénarios en parallèle.
+  // Les relances Calendly (pilote Calendly du CSM, lot A) : leur balayage (plus bas) et l'issue de leur lancement (ici).
+  const relancesCalendly = new PgRelancesCalendlyStore(pool);
   await queue.work(AUTOMATION_EVENT_QUEUE, async (data) => {
     const job = parseAutomationEventJob(data);
     if (!job) {
@@ -495,7 +499,21 @@ export async function demarrerWorker(): Promise<void> {
       console.error('automation-event: payload inexploitable, ignoré');
       return;
     }
-    await runAutomations(job.tenantId, job.event, automationRunnerDeps);
+    // Une relance Calendly relit la fiche juste avant (une réservation faite depuis la décision la retient), ne repart pas
+    // une fois traitée, et écrit sur sa ligne ce que le lancement commun en a fait (`lancerRelance`).
+    const ev = job.event;
+    if (ev.kind === 'calendly_sans_rdv') {
+      await lancerRelance({
+        relance: (t, a, i) => relancesCalendly.relance(t, a, i),
+        faitsDuContact: (t, w, le) => relancesCalendly.faitsDuContact(t, w, le),
+        ecarter: (t, a, i, m) => relancesCalendly.ecarter(t, a, i, m),
+        noterIssue: (t, a, i, issue) => relancesCalendly.noterIssue(t, a, i, issue),
+        // eslint-disable-next-line no-console
+        log: (m) => console.error(m),
+      }, job.tenantId, ev, () => runAutomations(job.tenantId, ev, automationRunnerDeps));
+    } else {
+      await runAutomations(job.tenantId, ev, automationRunnerDeps);
+    }
 
     // Les campagnes au fil de l'eau (plus bas) sont un autre consommateur du même événement, indépendant du
     // scénario, d'où un appel séparé plutôt qu'une branche dans `runAutomations`. Isolé dans son propre try :
@@ -2359,6 +2377,34 @@ export async function demarrerWorker(): Promise<void> {
     if (n > 0) console.log(`date-sweep: ${n} échéance(s) publiée(s)`);
   };
   taches.programmer('automations-avant-date', config.AUTOMATION_DATE_SWEEP_INTERVAL_MS, dateSweep, { immediat: true, enEchec: echecDeBalayage('date-sweep', 'sweeper:date') });
+
+  /**
+   * La relance des invités Calendly qui n'ont pas réservé (pilote Calendly du CSM, lot A, `src/calendly/relance.ts`) : au
+   * même pas que le rappel de date, et comme lui elle publie sans rien démarrer. 🔴 L'agenda de l'espace est relu chez
+   * Calendly JUSTE AVANT, avec le jeton de l'espace ; un état inconnu suspend la relance, avec sa cause. Les magasins entiers
+   * (leurs méthodes lisent `this.pool`).
+   */
+  const relanceSweep = async (): Promise<void> => {
+    const b = await runRelanceSweep({
+      magasin: relancesCalendly,
+      automations: (tenant) => automationStore.listEnabled(tenant, ['calendly_sans_rdv']),
+      fiabilite: (tenant) => fiabiliteDeLAgenda({
+        consoleOuverte: async (t) => (await offres.offreDe(t)).droits.fonctions.has('console'),
+        comptes: (t) => relancesCalendly.comptesAFiabiliser(t),
+        lireAbonnement: async (_t, c) => (c.abonnementUri === null
+          ? { ok: true, etat: 'absent', retryStartedAt: null }
+          : lectureDAbonnement(await lireAbonnementCalendly(fetchCalendly, decryptSecret(c.jetonChiffre, config.ENCRYPTION_KEY), c.abonnementUri))),
+      }, tenant),
+      // DANS la transaction de la décision (`ecrireDecision`) : une relance décidée est enfilée, ou rien ne l'est.
+      publier: (tenantId, event, transaction) => enfilerEvenementAutomation(queue, { tenantId, event } satisfies AutomationEventJob, undefined, transaction),
+      toleranceMinutes: config.AUTOMATION_DATE_TOLERANCE_MINUTES,
+      // eslint-disable-next-line no-console
+      log: (m) => console.warn(m),
+    });
+    // eslint-disable-next-line no-console
+    if (b.publiees + b.ignorees + b.suspendues + b.abandonnees > 0) console.log(`calendly-relance : ${b.publiees} publiée(s), ${b.ignorees} écartée(s), ${b.suspendues} suspendue(s), ${b.abandonnees} abandonnée(s)`);
+  };
+  taches.programmer('calendly-relances', config.AUTOMATION_DATE_SWEEP_INTERVAL_MS, relanceSweep, { immediat: true, enEchec: echecDeBalayage('calendly-relances', 'sweeper:calendly-relances') });
 
   /**
    * Le risque de désengagement, une fois par nuit et par espace : la tâche passe tous les quarts d'heure et

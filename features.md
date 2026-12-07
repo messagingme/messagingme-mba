@@ -3480,6 +3480,28 @@ scénario, comment importer des contacts.
 - **Débrancher** : les nouveaux rendez-vous de ce compte ne remontent plus dans l'espace ; les fiches gardent ce qu'elles
   ont reçu. Les boutons de lien de l'agent de Meta partent de chez Meta : ils ne portent pas la marque.
 
+## Calendly : relancer les invités qui n'ont pas réservé (pilote Calendly du CSM)
+
+- **La relance des invités sans rendez-vous** (2026-12-07, en production au déploiement qui la porte) : une automation
+  « pas de rendez-vous Calendly N après l'invitation » relance, par son scénario (un modèle avec le bouton Calendly),
+  chaque contact qui a reçu le bloc d'invitation d'un scénario du Builder (scénario, campagne) et n'a pas réservé dans le
+  délai (5 minutes à 30 jours, 24 heures dans la demande type). Une relance par contact et par automation, tant qu'il n'a
+  pas réservé depuis : une relance qui renvoie le bouton ne relance pas sans fin. L'automation ne relance pas les
+  invitations envoyées avant sa création ; une nouvelle campagne qui veut relancer ses invités a son automation.
+- **L'agenda relu juste avant** : chaque compte Calendly de l'espace doit être sûr (abonnement actif chez Calendly, aucune
+  livraison en souffrance, aucun rattrapage en cours, jeton accepté). Sinon la relance est suspendue, avec sa cause, et
+  repart dès que l'agenda redevient sûr ; abandonnée s'il ne l'est pas redevenu dans le délai de la relance (d'une heure
+  à un jour après l'échéance). Un contact qui a réservé depuis l'invitation (même s'il a annulé ensuite), qui a un
+  rendez-vous à venir, qui a répondu STOP ou qui est bloqué n'est jamais relancé ; la fiche se relit encore juste avant
+  l'envoi.
+- **Ce qui ne retient pas la relance** : une réservation faite sans passer par un bouton de Messaging Me (lien tapé dans
+  un texte, site, autre canal), que la carte Calendly compte comme ignorée ; une réservation chez un conseiller ou sur un
+  type de rendez-vous que les comptes branchés ne couvrent pas.
+- **Depuis Claude** : `create_automation` (type `calendly_sans_rdv` : le scénario et le bloc d'invitation, le délai),
+  allumée au oui d'un admin ; `get_calendly_state` dit, sur sept jours, ce que les relances ont décidé (parties, écartées
+  et pourquoi, suspendues et leur cause) et liste celles à regarder. La console montre l'automation et ne touche pas à son
+  réglage quand on l'enregistre ; elle ne la crée pas encore.
+
 ## Google Sheets : les scénarios écrivent la ligne d'un contact (Tools > Intégrations > Google Sheets)
 
 - ✅ **Connecter Google** (2026-12-05) : dans Tools > Intégrations > Google Sheets, un admin connecte un compte Google par

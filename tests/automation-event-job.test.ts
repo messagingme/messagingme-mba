@@ -27,6 +27,16 @@ describe('parseAutomationEventJob', () => {
     expect(parseAutomationEventJob({ tenantId: 't1', event: { kind: 'calendly', waId: '', declencheur: 'calendly_rdv_pris' } })).toBeNull();
   });
 
+  it('accepte une relance Calendly avec son automation et son invitation ; sans l’une ou l’autre, elle est écartée', () => {
+    const ev = { kind: 'calendly_sans_rdv', waId: '33611', automationId: ' a1 ', invitationId: ' inv-1 ' };
+    expect(parseAutomationEventJob({ tenantId: 't1', event: ev }))
+      .toEqual({ tenantId: 't1', event: { kind: 'calendly_sans_rdv', waId: '33611', automationId: 'a1', invitationId: 'inv-1' } });
+    // Sans automation, elle partirait sur toutes les relances de l'espace ; sans invitation, elle n'aurait plus de marqueur.
+    expect(parseAutomationEventJob({ tenantId: 't1', event: { ...ev, automationId: '' } })).toBeNull();
+    expect(parseAutomationEventJob({ tenantId: 't1', event: { ...ev, invitationId: undefined } })).toBeNull();
+    expect(parseAutomationEventJob({ tenantId: 't1', event: { ...ev, invitationId: 42 } })).toBeNull();
+  });
+
   it('accepte un tag posé', () => {
     expect(parseAutomationEventJob({ tenantId: 't1', event: { kind: 'tag_added', waId: '33611', tag: 'vip' } }))
       .toEqual({ tenantId: 't1', event: { kind: 'tag_added', waId: '33611', tag: 'vip' } });

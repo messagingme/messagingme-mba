@@ -1,7 +1,7 @@
 ---
 ecran: automations
-source_section: Automation (menu « Scénario » > Automation > Autres) | Rappels avant ou après une date (menu « Scénario » > Automation > Autres) | Automatisations (menu « Scénario », ex-« Flow »)
-source_empreinte: c65a61 | 08adbf | 814037
+source_section: Automation (menu « Scénario » > Automation > Autres) | Rappels avant ou après une date (menu « Scénario » > Automation > Autres) | Automatisations (menu « Scénario », ex-« Flow ») | Calendly : relancer les invités qui n'ont pas réservé (pilote Calendly du CSM)
+source_empreinte: c65a61 | 08adbf | 814037 | ab86e2
 ---
 # Lancer un scénario tout seul, sans campagne
 
@@ -40,6 +40,13 @@ L'écran Scénario > Automation > Autres liste ce que vous avez monté : le nom 
   contact en risque élevé, et le scénario part pour lui, une seule fois : un contact qui reste en risque élevé
   ne relance rien la nuit suivante, et un même contact ne relance pas le scénario avant 30 jours, même s'il
   ressort puis repasse en risque élevé.
+- **Pas de rendez-vous Calendly après une invitation** : la relance de ceux qui n'ont pas réservé. Elle se règle avec
+  Claude : le scénario et le bloc qui envoient l'invitation (le bouton Calendly), puis le délai, de 5 minutes à
+  30 jours ; l'écran la montre et garde son réglage quand vous l'enregistrez. Juste avant chaque relance, Messaging Me
+  relit l'agenda chez Calendly : si son état n'est pas sûr (un compte débranché, des réservations encore en route),
+  la relance attend, et repart dès qu'il l'est. Un contact qui a réservé depuis l'invitation, qui a un rendez-vous à
+  venir, qui a répondu STOP ou qui est bloqué n'est pas relancé, et une automation ne relance un contact qu'une fois
+  tant qu'il n'a pas réservé. Seules comptent les réservations faites par un bouton de Messaging Me.
 
 Pour chaque automation, vous réglez aussi le délai avant de relancer le scénario pour un même contact : le
 délai par défaut (une heure, sept jours pour « la dernière analyse change », trente jours pour « le risque

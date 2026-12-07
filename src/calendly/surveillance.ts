@@ -174,14 +174,17 @@ export async function surveillerComptes(deps: DepsSurveillanceCalendly, maintena
           await desactiver(409, 'Le jeton de ce compte Calendly ne couvre plus la même organisation ou le même conseiller : rebranchez-le dans Tools > Intégrations > Calendly.');
           continue;
         }
+        // 🔴 Le rattrapage se demande AVANT que l'abonnement neuf passe actif : entre les deux, la relance des invités sans RDV
+        // (`src/calendly/relance.ts`) lirait un agenda « fiable » alors que les réservations de la coupure ne sont pas relues ;
+        // et un arrêt entre les deux ne le demanderait jamais. Une demande dont la recréation échoue attend la passe suivante.
+        const reprise = compte.derniereReceptionLe ?? new Date(maintenant.getTime() - RATTRAPAGE_BRANCHEMENT_JOURS * JOUR_MS);
+        await deps.magasin.demanderRattrapage(compte.id, reprise);
         const pose = await poserAbonnementNeuf(deps, compte, jeton, c.compte);
         if (!pose.ok) {
           await desactiver(pose.statut, `Abonnement Calendly non recréé : ${pose.message}`);
           continue;
         }
         bilan.recrees += 1;
-        const reprise = compte.derniereReceptionLe ?? new Date(maintenant.getTime() - RATTRAPAGE_BRANCHEMENT_JOURS * JOUR_MS);
-        await deps.magasin.demanderRattrapage(compte.id, reprise);
       }
 
       // La demande est LUE, pas prise : elle ne se retire qu'au bout d'un rattrapage abouti.

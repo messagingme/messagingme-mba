@@ -135,6 +135,8 @@ export const TACHES_PAR_ROLE: Record<string, Appartenance> = {
   'retention-conversations': 'principal',
   'auto-relance-echecs': 'principal',
   'automations-avant-date': 'principal',
+  // La relance des invités Calendly qui n'ont pas réservé (pilote Calendly du CSM, lot A), au pas du rappel de date.
+  'calendly-relances': 'principal',
   'campagnes-gelees': 'principal',
   'campagnes-programmees': 'principal',
   'campagnes-reprise-plafond': 'principal',

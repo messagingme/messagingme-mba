@@ -5,6 +5,30 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-07 : pilote Calendly du CSM, lot A : la relance des invités qui n'ont pas réservé
+
+- Construit la nuit du 2026-12-06 au 07, Julien ayant demandé d'avancer en autonomie : le déclencheur `calendly_sans_rdv`
+  (« pas de RDV N après l'invitation »), sa table `calendly_relances` (0350), son balayage à la minute, la relecture de
+  l'agenda chez Calendly juste avant chaque relance (un état inconnu SUSPEND, avec sa cause), la validation (route, MCP,
+  oui), le résumé de `get_calendly_state`, la console qui montre l'automation et garde son réglage. Les décisions du
+  brouillon du 2026-12-06 sont tranchées d'après le brief dans la spec ; la question du rappel déjà donné à 24 h passe au
+  lot de la correction.
+- L'invitation est datée par la mesure `sent` du bloc (`workflow_node_events`), écrite par le moteur et par le premier
+  bloc d'une campagne : aucun point neuf sur les chemins d'envoi, dont l'inventaire (marque Calendly comprise) est déjà
+  tenu ailleurs. Le point d'enfilement neuf du worker est déclaré unitaire dans `tests/concurrence-files.test.ts` (une
+  échéance comme celle d'une date), et la lecture du scénario d'invitation, tous rayons (une campagne lance les trois),
+  dans `tests/inventaire-rayon-scenarios.test.ts`.
+- 🔴 La relecture indépendante a trouvé un rouge, corrigé avant tout push : une relance qui renvoie le bloc d'invitation
+  (un « Aller à » pour redonner le bouton) fait une invitation neuve chaque jour, et « déjà relancé dans le délai » ne la
+  voyait pas : un modèle facturé par jour et par non-réservant, sans fin (de même deux automations qui se renvoient l'une
+  à l'autre). La règle est devenue « une relance par contact et par automation, tant qu'il n'a pas réservé depuis ».
+  Corrigés dans le lot avec lui, parce qu'ils touchent la justesse des relances : la décision et l'enfilement dans la même
+  transaction (une relance ne se perdait plus en silence entre les deux), la fiche relue par le job juste avant le
+  lancement, un RDV passé jamais annulé qui n'est plus « en cours », la borne d'une suspendue rapportée au délai, plus de
+  lignes « trop tard » ni de suspensions réécrites chaque minute, le scénario d'invitation limité au Builder, la console
+  qui ne renvoie plus un réglage lu à l'ouverture, l'index par fiche pour la cascade, et la surveillance Calendly qui
+  demande le rattrapage AVANT de reposer l'abonnement actif. Les autres jaunes sont au `todo.md`.
+
 ## 2026-12-06 : Calendly, un RDV annulé ne ressuscite plus quand sa réservation est relivrée
 
 - Trouvé en préparant le pilote Calendly du CSM (cartographie du code contre le brief du 2026-12-05) : le rangement d'un

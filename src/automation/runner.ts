@@ -135,6 +135,7 @@ export function kindsFor(ev: AutomationEvent): AutomationTriggerKind[] {
   if (ev.kind === 'risque_eleve') return ['risque_eleve'];
   if (ev.kind === 'agent_action') return ['agent_action'];
   if (ev.kind === 'calendly') return [ev.declencheur];
+  if (ev.kind === 'calendly_sans_rdv') return ['calendly_sans_rdv'];
   // Une analyse sert deux déclencheurs : « conversation analysée » (chaque analyse) et « un champ devient »
   // (seulement quand la copie sur la fiche change). Branche explicite : un genre ajouté demain ne compile pas
   // tant qu'il n'a pas la sienne.
@@ -234,8 +235,9 @@ export async function runAutomations(
   for (const a of permises) {
     try {
       // Pas d'anti-rebond pour `avant_date` : l'unicité y est tenue par le marqueur d'occurrence, et l'anti-rebond
-      // empêcherait un rendez-vous reporté à l'intérieur du délai de redonner son rappel.
-      if (ev.kind !== 'avant_date') {
+      // empêcherait un rendez-vous reporté à l'intérieur du délai de redonner son rappel. Ni pour une relance Calendly :
+      // une par invitation (le marqueur), et le balayage écarte déjà un contact relancé dans le délai.
+      if (ev.kind !== 'avant_date' && ev.kind !== 'calendly_sans_rdv') {
         const last = await deps.automations.lastFiredAt(a.id, ev.waId);
         // Le défaut dépend du déclencheur : 30 jours pour « risque élevé » (`antiRebondParDefaut`).
         if (isInCooldown(last, a.cooldownSeconds, antiRebondParDefaut(a.triggerKind, deps.defaultCooldownSeconds), now())) continue;
@@ -293,7 +295,8 @@ export async function runAutomations(
       // 🔴 Pour `avant_date`, c'est un claim : si la file prend du retard, le balayage republie la même échéance,
       // et sans lui deux rappels facturés partiraient. Quand le scénario ne démarre pas, `clearFired` efface le
       // marqueur, et la tentative suivante regagne le claim.
-      if (!(await deps.automations.markFired(a.id, ev.waId, ev.kind === 'avant_date' ? ev.valeur : undefined))) {
+      const marqueur = ev.kind === 'avant_date' ? ev.valeur : ev.kind === 'calendly_sans_rdv' ? ev.invitationId : undefined;
+      if (!(await deps.automations.markFired(a.id, ev.waId, marqueur))) {
         // eslint-disable-next-line no-console
         console.log(`automation ${a.id} : rappel déjà tiré pour cette échéance chez ${ev.waId}, ignoré`);
         continue;

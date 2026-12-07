@@ -2313,6 +2313,8 @@ export class PgContactStore implements ContactStore {
       await client.query(`delete from klaviyo_profils where tenant_id = $1 and contact_id = any($2::uuid[])`, [tenantId, ids]);
       // Les RDV Calendly de la fiche (migration 0343) : l'heure, le conseiller et l'identifiant de chaque réservation.
       await client.query(`delete from calendly_rdv where tenant_id = $1 and contact_id = any($2::uuid[])`, [tenantId, ids]);
+      // Les relances Calendly de la fiche (migration 0350) : quand elle a été invitée, et ce que la relance en a décidé.
+      await client.query(`delete from calendly_relances where tenant_id = $1 and contact_id = any($2::uuid[])`, [tenantId, ids]);
 
       // La ligne de campagne reste (statut, horodatage, livraison) ; son numéro et ses variables partent :
       // `resolved_params` porte les valeurs injectées (typiquement le prénom), `variables` ce que l'intégrateur a

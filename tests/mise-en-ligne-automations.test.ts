@@ -94,6 +94,29 @@ describe('allumer ou changer une automation au oui (CSM, B10, livraison 7d)', ()
     ]);
   });
 
+  it('🔴 une relance Calendly se dit par son invitation (le bloc et le scénario par leurs noms), sans anti-rebond, et ne relance jamais par son propre scénario', async () => {
+    const { m } = monterOui();
+    const relance = { invitationWorkflowId: WF, invitationNodeId: 'r', delai: 24, unite: 'heures' };
+    const r = await proposer(m.deps, T, CSM, regler(A_ETEINTE, {
+      enabled: true, triggerKind: 'calendly_sans_rdv', triggerConfig: relance, workflowId: WF2, cooldownSeconds: null,
+    }));
+    if (!r.ok) throw new Error(r.erreur);
+    expect(r.valeur.recapitulatif).toContain(
+      'Ce qui la déclenche : aucun rendez-vous Calendly pris 24 heures après l’envoi du bloc « Accueil » du scénario « Qualification » : '
+      + 'l’agenda est relu juste avant, et un état inconnu suspend la relance.',
+    );
+    expect(r.valeur.recapitulatif.some((l) => /anti-rebond/i.test(l))).toBe(false);
+    // Une relance part une fois par contact, pas « une fois par date » (relecture du lot C).
+    expect(r.valeur.recapitulatif).toContain('Pour un même contact, elle ne relance qu’une fois, tant qu’il n’a pas réservé depuis.');
+    expect(r.valeur.recapitulatif.some((l) => l.includes('par date enregistrée'))).toBe(false);
+    // Son propre scénario d'invitation : refusé par la MÊME règle que l'écran.
+    const boucle = await proposer(m.deps, T, CSM, regler(A_ETEINTE, {
+      enabled: true, triggerKind: 'calendly_sans_rdv', triggerConfig: relance, workflowId: WF, cooldownSeconds: null,
+    }));
+    expect(boucle.ok).toBe(false);
+    if (!boucle.ok) expect(boucle.erreur).toContain('différent du scénario d’invitation');
+  });
+
   it('🔴 un réglage changé entre la préparation et le clic : rien n’est écrit, il faut un nouveau bouton', async () => {
     const { m, store } = monterOui();
     const r = await proposer(m.deps, T, CSM, regler(A_ETEINTE, { enabled: true }));

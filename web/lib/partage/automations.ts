@@ -11,6 +11,7 @@
 export const AUTOMATION_TRIGGER_KINDS = [
   'keyword', 'new_contact', 'tag_added', 'conversation_analyzed', 'hubspot_deal_stage', 'webhook', 'avant_date', 'ctwa_ad',
   'risque_eleve', 'analyse_devient', 'agent_action', 'calendly_rdv_pris', 'calendly_rdv_annule', 'calendly_rdv_deplace',
+  'calendly_sans_rdv',
 ] as const;
 export type AutomationTriggerKind = (typeof AUTOMATION_TRIGGER_KINDS)[number];
 
@@ -36,6 +37,7 @@ export const FENETRE_AU_DEPART: Readonly<Record<AutomationTriggerKind, 'ouverte'
   calendly_rdv_pris: 'fermee',
   calendly_rdv_annule: 'fermee',
   calendly_rdv_deplace: 'fermee',
+  calendly_sans_rdv: 'fermee',
 };
 
 /**
@@ -45,6 +47,7 @@ export const FENETRE_AU_DEPART: Readonly<Record<AutomationTriggerKind, 'ouverte'
 export const DECLENCHEURS_CALENDLY = ['calendly_rdv_pris', 'calendly_rdv_annule', 'calendly_rdv_deplace'] as const satisfies readonly AutomationTriggerKind[];
 export type DeclencheurCalendly = (typeof DECLENCHEURS_CALENDLY)[number];
 export const estDeclencheurCalendly = (k: string): k is DeclencheurCalendly => (DECLENCHEURS_CALENDLY as readonly string[]).includes(k);
+
 
 /**
  * Les opérateurs d'un « devient » : ceux des filtres de contacts, moins ceux qui ne décrivent pas un changement

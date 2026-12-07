@@ -31,8 +31,16 @@ Le lot « parité du lot 1 » (plan `docs/superpowers/plans/2026-12-06-csm-parit
 le 2026-12-06 : P1, P2 (plugin 0.3.112) et P3. Restent ses trois essais réels (350 à 352 dans
 `docs/prive/ESSAIS-REELS.md`), une fois le serveur MCP de la session reconnecté.
 
-Puis le lot 2 (sa section, plus bas) : ses essais réels et sa publication. Puis le pilote Calendly. Les autres offres
-supérieures du plan de l'agent de Meta (`docs/superpowers/plans/2026-12-04-csm-lot7-agent-meta.md`) viendront plus tard.
+Puis le lot 2 (sa section, plus bas) : ses essais réels et sa publication. Les autres offres supérieures du plan de
+l'agent de Meta (`docs/superpowers/plans/2026-12-04-csm-lot7-agent-meta.md`) viendront plus tard.
+
+Le pilote Calendly du CSM (brief `docs/BRIEF-CLAUDE-CODE-CSM-INTEGRATEUR-2026-12-05.md`, chantier 2) a commencé la nuit
+du 2026-12-06 au 07, Julien ayant demandé d'avancer en autonomie : son lot A, la relance des invités qui n'ont pas
+réservé (plan `docs/superpowers/plans/2026-12-06-relance-calendly-sans-rdv.md`, spec du même jour, décisions prises
+d'après le brief et écrites dans la spec), est construit, testé et relu (un rouge corrigé). Restent : sa migration 0350 poussée seule et
+appliquée, puis le code et son déploiement (deux approbations de Julien), puis son essai réel (après l'essai 344). La
+suite du pilote : l'état du chantier du CSM et la correction (« finalement deux heures avant », étape 3 du brief), le
+formulaire de la console, le banc rejouable, puis une seconde source d'agenda.
 
 ## LE CSM VIRTUEL, LOT 0 : L'ONGLET ACTIVATION DE /OPS (EN PRODUCTION, UN ESSAI À FINIR)
 

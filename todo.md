@@ -1,5 +1,25 @@
 # todo.md : backlog
 
+## 🟡 Pilote Calendly du CSM, lot A (la relance des invités sans RDV) : ce qui reste de la relecture (2026-12-07, un rouge corrigé dans le lot)
+
+- Le plafond horaire de l'automation (200 par défaut, `AUTOMATION_MAX_FIRES_PER_HOUR`) jette en « non partie » les
+  relances d'une campagne plus large, et ne se règle ni dans l'écran ni par Claude. Le balayage pourrait publier au plus
+  `plafond - déjà tirées dans l'heure` et garder le reste en attente ; la rafale (500 par passe) passe aussi devant les
+  autres événements de l'espace dans `automation-event` (confirmations « RDV pris » comprises).
+- `invitationsAEcheance` lit les mesures du scénario d'invitation sur la fenêtre de tolérance (une heure) par
+  `(tenant_id, workflow_id, at)`, puis filtre bloc et nature : mesurer sur un scénario de campagne, et poser au besoin un
+  index partiel `(tenant_id, workflow_id, node_id, at) where kind = 'sent'` (CONCURRENTLY).
+- Supprimer le scénario d'invitation, ou retirer son bloc, éteint la relance sans un mot : `UTILISATIONS`, `attaches`
+  (`src/workflow/store.pg.ts`) et `get_scenario.starts` ignorent `trigger_config->>'invitationWorkflowId'`.
+- Un bloc qui porte plusieurs envois fait plusieurs invitations (la seconde finit « déjà relancé », du bruit) ; un envoi
+  que Meta rapporte `failed` reste une invitation.
+- Le délai maximum (30 jours) plus la tolérance doit rester sous `NODE_EVENTS_ANONYMISATION_DAYS` (365 par défaut,
+  réglable) : au-delà, la mesure de l'invitation est anonymisée avant son échéance et la relance ne part jamais.
+- Le formulaire de la console (scénario et bloc d'invitation, délai), la carte Calendly qui montre les décisions, et le
+  besoin « agenda » du catalogue du CSM qui propose la relance (`src/csm/besoins/agenda.ts`, à relire par Julien).
+- Une relance par contact et par automation : un contact relancé qui n'a jamais réservé ne l'est plus par la même
+  automation, même réinvité des mois plus tard. Si un client veut relancer chaque campagne, une fenêtre est à décider.
+
 ## 🟡 Boîtes Gmail de Tools > SMTP email : laissé hors du lot (2026-12-06)
 
 Plan `docs/superpowers/plans/2026-12-06-gmail-smtp-email.md`.

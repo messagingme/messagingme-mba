@@ -110,6 +110,10 @@ export function monterAutomations() {
     champsDeLEspace: async (tenant) => (tenant === T ? [{ key: 'rdv', type: 'datetime' }, { key: 'ville', type: 'text' }] : []),
     analyseOuverte: async () => true,
     calendlyBranche: async (tenant) => tenant === T,
+    blocDInvitation: async (tenant, wf, bloc) => {
+      if (tenant !== T || !graphes.has(wf)) return 'scenario_inconnu';
+      return graphes.get(wf)!.nodes.some((n) => n.id === bloc) ? 'ok' : 'bloc_inconnu';
+    },
   };
   const oui: DepsEnvoisAuOui['automations'] = {
     route,

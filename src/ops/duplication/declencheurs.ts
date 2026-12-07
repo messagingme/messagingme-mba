@@ -11,7 +11,8 @@ import { clesDesClauses } from './graphe';
  *
  * Tout ce qui suit arrive ÉTEINT (la copie est inactive) et SANS attestation d'accord marketing : elle engage une
  * personne de l'espace source, la destination la redonnera en rallumant. Ne suivent pas :
- *  - un déclencheur lié à un objet de la source : webhook entrant, étape HubSpot, publicité CTWA, action d'agent, et
+ *  - un déclencheur lié à un objet de la source : webhook entrant, étape HubSpot, publicité CTWA, action d'agent, relance
+ *    Calendly (son scénario d'invitation), et
  *    toute automation possédée (lien de chaîne, publicité, widget : `possedePar`). Dans la destination, il viserait un
  *    objet qui n'existe pas ;
  *  - un « nouveau contact » quand la destination en a déjà un, allumé ou non : rallumés, les deux partiraient ;
@@ -52,6 +53,8 @@ export function copierDeclencheurs(duScenario: readonly AutomationRow[], deLaDes
       case 'hubspot_deal_stage':
       case 'ctwa_ad':
       case 'agent_action':
+      // La relance Calendly vise le scénario d'invitation de la source : dans la destination, il n'existe pas.
+      case 'calendly_sans_rdv':
         retirer('lie_a_la_source');
         continue;
       case 'new_contact':

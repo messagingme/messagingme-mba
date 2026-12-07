@@ -58,12 +58,14 @@ describe('copierDeclencheurs', () => {
       auto('h', { triggerKind: 'hubspot_deal_stage', triggerConfig: { stageId: '42' } }),
       auto('p', { triggerKind: 'ctwa_ad', triggerConfig: { adId: '99' } }),
       auto('g', { triggerKind: 'agent_action', triggerConfig: { actionId: 'act-1' } }),
+      // La relance Calendly vise le scénario d'invitation de la source (pilote Calendly du CSM, lot A).
+      auto('r', { triggerKind: 'calendly_sans_rdv', triggerConfig: { invitationWorkflowId: 'wf-src', invitationNodeId: 'b1', delai: 24, unite: 'heures' } }),
       auto('c', { triggerKind: 'keyword', possedePar: 'channelsme_link' }),
     ], []);
     expect(r.copies).toEqual([]);
     expect(r.retires.map((x) => [x.nom, x.raison])).toEqual([
       ['auto w', 'lie_a_la_source'], ['auto h', 'lie_a_la_source'], ['auto p', 'lie_a_la_source'], ['auto g', 'lie_a_la_source'],
-      ['auto c', 'lie_a_la_source'],
+      ['auto r', 'lie_a_la_source'], ['auto c', 'lie_a_la_source'],
     ]);
   });
 

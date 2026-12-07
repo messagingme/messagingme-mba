@@ -57,8 +57,12 @@ describe('l’enfilement pose le CLIENT comme clé de groupe', () => {
     // action de l'agent IA (`agent_action`), unitaire, un contact, une fois par jour et par action. Lot 6b du menu « Scénario » :
     // `index.ts` perd celui du changement d'étape d'un deal, dont la route sert désormais les lignes HubSpot par leur circuit.
     // L'intégration Calendly (2026-12-04) : un point dans l'API (la réception) et un dans le worker (le rattrapage), tous
-    // deux UNITAIRES : un changement de RDV d'une fiche publie au plus un événement, pour ce seul contact.
-    expect(sites).toEqual({ 'index.ts': 2, 'worker.ts': 3, 'socle.ts': 0, 'workflow/wiring.ts': 1, 'engagement/cablage.ts': 1, 'rcs/message-entrant.ts': 1 });
+    // deux UNITAIRES : un changement de RDV d'une fiche publie au plus un événement, pour ce seul contact. La relance
+    // Calendly (2026-12-06, pilote du CSM, lot A) : le quatrième du worker, une ÉCHÉANCE comme celle d'une date, unitaire au
+    // même titre (une invitation, un contact, au plus une relance, et jamais pour un contact déjà relancé dans le délai).
+    // Après une campagne d'invitations, son volume est celui des invitations, voulu par l'admin qui l'allume au oui, et
+    // borné par le plafond horaire de l'automation (`runAutomations`) ; chaque relance non partie le dit sur sa ligne.
+    expect(sites).toEqual({ 'index.ts': 2, 'worker.ts': 4, 'socle.ts': 0, 'workflow/wiring.ts': 1, 'engagement/cablage.ts': 1, 'rcs/message-entrant.ts': 1 });
     const masse = lire('engagement/cablage.ts');
     expect(masse).toMatch(/enfilerEvenementAutomation\(o\.file, \{ tenantId: t, event: \{ kind: 'risque_eleve', waId \} \}/);
     // Ni l'action en masse, ni l'import, ni l'API publique, ni le moteur de campagne n'enfilent.

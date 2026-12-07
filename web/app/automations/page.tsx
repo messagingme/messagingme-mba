@@ -13,6 +13,7 @@ import {
 import { listActionsAgent, type ActionAgentMenu } from '@/lib/api/integrations';
 import { lireCalendly } from '@/lib/api-calendly';
 import { estDeclencheurCalendly } from '@/lib/partage/automations';
+import { declencheurAEnvoyer } from '@/lib/declencheur-a-envoyer';
 import { useFermeture } from '@/lib/use-offre';
 import { nomDeLOffre, offreQuiOuvre } from '@/lib/offre';
 import { Bouton } from '@/components/Bouton';
@@ -206,6 +207,9 @@ function AutomationsInner({ session }: { session: Session }) {
     if (triggerKind === 'analyse_devient') return devient ? { cle: devient.key, op: devient.op, valeur: devient.value } : {};
     if (triggerKind === 'avant_date') return { fieldKey: dateField, delai, unite, sens: sensDate };
     if (triggerKind === 'agent_action') return { actionId };
+    // La relance Calendly (pilote Calendly du CSM, lot A) se règle par Claude : l'écran GARDE son réglage tel quel. Le
+    // renvoyer vide l'effacerait, et la route le refuserait (400) : jamais d'automation silencieusement cassée.
+    if (triggerKind === 'calendly_sans_rdv') return enEdition?.triggerKind === 'calendly_sans_rdv' ? enEdition.triggerConfig : {};
     if (triggerKind === 'hubspot_deal_stage') {
       const [pipelineId = '', stageId = ''] = dealStageKey.split('::');
       return { pipelineId, stageId, ...(etapeChoisie ? { stageLabel: etapeChoisie.label } : {}) };
@@ -275,13 +279,13 @@ function AutomationsInner({ session }: { session: Session }) {
     setError(null);
     try {
       if (enEdition) {
-        // Le type et la configuration partent ENSEMBLE (la route l'exige) ; l'état allumé ou éteint ne bouge pas.
+        // Le type et la configuration partent ENSEMBLE (la route l'exige), sauf un type réglé hors de l'écran et inchangé
+        // (`declencheurAEnvoyer`) ; l'état allumé ou éteint ne bouge pas.
         await updateAutomation(session.tenantId, enEdition.id, {
           name: name.trim(),
-          triggerKind,
-          triggerConfig: configDuDeclencheur(),
+          ...declencheurAEnvoyer(enEdition.triggerKind, triggerKind, configDuDeclencheur),
           workflowId,
-          ...(triggerKind !== 'avant_date' ? { cooldownSeconds: antiRebond } : {}),
+          ...(triggerKind !== 'avant_date' && triggerKind !== 'calendly_sans_rdv' ? { cooldownSeconds: antiRebond } : {}),
           // Cochée sur une automation déjà attestée, le serveur garde le tampon d'origine.
           accordMarketing,
         });
@@ -370,6 +374,15 @@ function AutomationsInner({ session }: { session: Session }) {
     if (a.triggerKind === 'calendly_rdv_pris') return t('un rendez-vous Calendly est pris', 'a Calendly meeting is booked');
     if (a.triggerKind === 'calendly_rdv_deplace') return t('un rendez-vous Calendly est déplacé', 'a Calendly meeting is rescheduled');
     if (a.triggerKind === 'calendly_rdv_annule') return t('un rendez-vous Calendly est annulé', 'a Calendly meeting is canceled');
+    if (a.triggerKind === 'calendly_sans_rdv') {
+      const c = a.triggerConfig as { invitationWorkflowId?: string; delai?: number; unite?: string };
+      const invitation = workflows.find((w) => w.id === c.invitationWorkflowId)?.name;
+      const unite = c.unite === 'minutes' ? ['minutes', 'minutes'] : c.unite === 'jours' ? ['jours', 'days'] : ['heures', 'hours'];
+      return t(
+        `aucun rendez-vous Calendly ${String(c.delai ?? '')} ${unite[0]} après l’invitation du scénario « ${invitation ?? 'supprimé'} »`,
+        `no Calendly meeting ${String(c.delai ?? '')} ${unite[1]} after the invitation of scenario "${invitation ?? 'deleted'}"`,
+      );
+    }
     if (a.triggerKind === 'agent_action') {
       const action = actionsAgent.find((x) => x.id === a.triggerConfig.actionId);
       if (action) return t(`l’agent IA ${action.agent} déclenche l’action « ${action.nom} »`, `AI agent ${action.agent} triggers the action “${action.nom}”`);
@@ -458,6 +471,10 @@ function AutomationsInner({ session }: { session: Session }) {
                   <option value="calendly_rdv_annule">{t('un rendez-vous Calendly est annulé', 'a Calendly meeting is canceled')}</option>
                 </>
               )}
+              {/* La relance Calendly (lot A du pilote) se crée par Claude pour l'instant : l'écran la montre et garde son réglage. */}
+              {enEdition?.triggerKind === 'calendly_sans_rdv' && (
+                <option value="calendly_sans_rdv">{t('pas de rendez-vous Calendly après une invitation', 'no Calendly meeting after an invitation')}</option>
+              )}
               {/* Offert dès qu'un agent IA porte une action (et toujours pour une automation qui en a déjà une). */}
               {(actionsAgent.length > 0 || triggerKind === 'agent_action') && (
                 <option value="agent_action">{t('un agent IA déclenche une action', 'an AI agent triggers an action')}</option>
@@ -533,6 +550,14 @@ function AutomationsInner({ session }: { session: Session }) {
                     'The contact has just written: the 24-hour window is open, so this scenario can start with a quick message, with no template to get approved.')}
               </p>
             </div>
+          )}
+          {triggerKind === 'calendly_sans_rdv' && (
+            <p className="mt-1 text-xs text-ink-500" data-testid="config-relance-calendly">
+              {t(
+                'Ce déclencheur se règle avec Claude (le scénario et le bloc d’invitation, le délai) : cet écran garde son réglage tel quel. L’agenda est relu juste avant chaque relance, et un état inconnu la suspend.',
+                'This trigger is set with Claude (the invitation scenario and block, the delay): this screen keeps its settings as they are. The calendar is read again just before each follow-up, and an unknown state suspends it.',
+              )}
+            </p>
           )}
           {triggerKind === 'avant_date' && (
             <div data-testid="config-avant-date">
@@ -739,7 +764,7 @@ function AutomationsInner({ session }: { session: Session }) {
           </div>
           {/* Le délai de relance d'un même contact : réglable ici, et plus seulement par l'API (décision 13). Pas pour
               « avant une date », dont l'unicité tient à l'occurrence de la date, pas à un délai. */}
-          {triggerKind !== 'avant_date' && (
+          {triggerKind !== 'avant_date' && triggerKind !== 'calendly_sans_rdv' && (
             <div>
               <label className="mb-1 block text-sm font-medium text-ink-900">{t('Pour un même contact, ne pas relancer avant', 'For the same contact, do not run again within')}</label>
               <select

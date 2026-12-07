@@ -24,6 +24,7 @@ const EXEMPLES: AutomationEvent[] = [
   { kind: 'calendly', waId: '1', declencheur: 'calendly_rdv_pris' },
   { kind: 'calendly', waId: '1', declencheur: 'calendly_rdv_annule' },
   { kind: 'calendly', waId: '1', declencheur: 'calendly_rdv_deplace' },
+  { kind: 'calendly_sans_rdv', waId: '1', automationId: 'a', invitationId: 'i' },
 ];
 
 describe('🔴 la fenêtre au départ, alignée sur le moteur des automations', () => {

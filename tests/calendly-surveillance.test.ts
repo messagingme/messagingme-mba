@@ -71,16 +71,18 @@ function monter(o: {
   };
   let c = o.compte ?? compte();
   let supprime = false;
+  /** L'ordre des écritures qui comptent pour la relance : la demande de rattrapage, puis l'abonnement actif. */
+  const ordre: string[] = [];
   const deps: DepsSurveillanceCalendly = {
     magasin: {
       async comptes() { return supprime ? [] : [c]; },
       async espacesDuCompte() { return o.espaces ?? ['t1']; },
       async jetonDuCompte() { return refuse ? null : { tenantId: 't1', jetonChiffre: 'chiffre:jeton' }; },
       async marquerJetonRefuse() { if (refuse) return false; refuse = true; return true; },
-      async poserAbonnement(_id, a) { c = { ...c, abonnementUri: a.uri, abonnementEtat: a.etat, cleSignatureChiffree: a.cleChiffree }; },
+      async poserAbonnement(_id, a) { ordre.push(`abonnement ${a.etat}`); c = { ...c, abonnementUri: a.uri, abonnementEtat: a.etat, cleSignatureChiffree: a.cleChiffree }; },
       async poserEtatAbonnement(_id, etat) { c = { ...c, abonnementEtat: etat }; },
       async supprimerCompte() { supprime = true; },
-      async demanderRattrapage(_id, depuis) { rattrapages.push(depuis); rattrapage = rattrapage && rattrapage < depuis ? rattrapage : depuis; },
+      async demanderRattrapage(_id, depuis) { ordre.push('rattrapage'); rattrapages.push(depuis); rattrapage = rattrapage && rattrapage < depuis ? rattrapage : depuis; },
       async lireRattrapage() { return rattrapage; },
       async solderRattrapage(_id, depuis) { if (rattrapage?.getTime() === depuis.getTime()) rattrapage = null; },
       async avancerRattrapage(_id, depuis, reprise) { if (rattrapage?.getTime() === depuis.getTime()) rattrapage = reprise; },
@@ -117,7 +119,7 @@ function monter(o: {
       async clore(i) { const d = journal[journal.length - 1]; if (d) d.statut = i.status; },
     },
   };
-  return { deps, appels, journal, rdvs, rattrapages, etat: () => c, supprime: () => supprime, rattrapage: () => rattrapage };
+  return { deps, appels, journal, rdvs, rattrapages, ordre, etat: () => c, supprime: () => supprime, rattrapage: () => rattrapage };
 }
 
 describe('surveillerComptes', () => {
@@ -147,6 +149,12 @@ describe('surveillerComptes', () => {
     expect(rattrapages[0]).toEqual(new Date('2026-12-01T00:00:00Z'));
     // Le rattrapage demandé s'est joué dans le même passage : l'invité marqué est rangé.
     expect(b.ranges).toBe(1);
+  });
+
+  it('🔴 le rattrapage se demande AVANT que l’abonnement recréé passe actif (sinon la relance lirait un agenda « fiable » trop tôt)', async () => {
+    const { deps, ordre } = monter({ etatAbonnement: 'disabled' });
+    await surveillerComptes(deps, MAINTENANT);
+    expect(ordre).toEqual(['rattrapage', 'abonnement actif']);
   });
 
   it('🔴 une recréation refusée par Calendly : le compte passe désactivé, signalé UNE fois au journal', async () => {
