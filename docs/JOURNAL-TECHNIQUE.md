@@ -92,6 +92,21 @@ besoin.
   même : la mémoire coupée, l'outil refusé qui disparaît de la liste du CSM, le dossier neutre qui ne charge plus le
   `CLAUDE.md` du poste.
 
+## 2026-12-07 : le budget de connexions partagé par espace pour le MCP, et une borne de 10 s (incident 18)
+
+Le budget par requête (a29779fcc, déployé à 21:22 UTC) n'a pas suffi : l'incident 18 a sonné sur la copie neuve à 21:37
+UTC (239 prises, 34 attentes, 832 ms), pendant une mise en service par Claude, et la minute de 21:56 a attendu jusqu'à
+502 ms sur un seul `list_agents`. Mesuré dans `http_latences` et `http_espaces` (la 0353 servait déjà) : un seul espace
+appelait.
+
+- **Deux causes.** La borne d'attente de 500 ms : `list_agents` lance quatre lectures par agent, et sa file expirait
+  d'un coup, partant sans place, en rafale. Et le parallélisme de Claude : cinq `get_agent`, trois `get_setup_state` et
+  les `list_*` à la fois, quatre connexions chacun, prennent les 12 du pool.
+- **Correctif** : les appels MCP d'un espace partagent un seul budget par copie (`rattacherAuBudgetDeLEspace`, appelé par
+  la route MCP après l'authentification) ; la borne passe à 10 s. La console garde un budget par requête.
+- Vérifié par mutation : la route MCP sans rattachement, le rattachement sans effet, la borne remise à 500 ms (trois
+  rouges, empreintes relues). Un test passe par la VRAIE route MCP (`registerMcp`), deux appels du même espace.
+
 ## 2026-12-07 : un budget de connexions par requête, et le temps de chaque outil MCP (incidents 12 à 14)
 
 Brief `messagingme-incidents/briefs/2026-12-07-mcp-pool-api.md` : le pool de 12 d'une copie de l'API plein pendant les

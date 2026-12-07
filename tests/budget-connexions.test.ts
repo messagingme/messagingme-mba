@@ -1,8 +1,12 @@
 import { describe, it, expect } from 'vitest';
 import Fastify from 'fastify';
+import type { FastifyRequest } from 'fastify';
 import {
-  Places, avecBudget, limiterParRequete, poserBudgetDeConnexions, LIMITE_PAR_REQUETE, type PoolAQuery,
+  Places, avecBudget, limiterParRequete, poserBudgetDeConnexions, rattacherAuBudgetDeLEspace, LIMITE_PAR_REQUETE, type PoolAQuery,
 } from '../src/db/budget-requete';
+import { registerMcp } from '../src/http/mcp';
+import type { DepsMcp } from '../src/mcp/outils';
+import { GardeUsageMemoire } from './aide/usage';
 import { pool } from '../src/db/pool';
 import { buildServer } from '../src/server';
 import { config } from '../src/config';
@@ -85,6 +89,23 @@ describe('la file de places', () => {
     libererPremier();
     await premier;
     expect(places.occupees).toBe(0);
+  });
+});
+
+describe('🔴 la borne par défaut est longue (incident 18)', () => {
+  it('une file de plus d’une demi-seconde reste dans le budget : rien ne part en rafale', async () => {
+    // À 500 ms, la file d'un `list_agents` expirait d'un coup et partait sans place, en rafale dans le pool.
+    const places = new Places(1);
+    let libererPremier!: () => void;
+    const premier = places.avec(() => new Promise<void>((fin) => { libererPremier = fin; }));
+    let secondParti = false;
+    const second = places.avec(async () => { secondParti = true; });
+    await new Promise((r) => setTimeout(r, 700));
+    expect(secondParti).toBe(false);
+    libererPremier();
+    await premier;
+    await second;
+    expect(secondParti).toBe(true);
   });
 });
 
@@ -240,5 +261,52 @@ describe('🔴 le câblage, sur le VRAI pool et le VRAI serveur', () => {
     expect((await app.inject({ method: 'GET', url: '/essai' })).statusCode).toBe(200);
     await app.close();
     expect(f.max).toBe(12);
+  });
+});
+
+describe('🔴 le budget partagé d’un espace, pour les appels MCP (incident 18)', () => {
+  it('deux requêtes du même espace puisent dans les mêmes places ; deux espaces, chacun les siennes', async () => {
+    const f = faussePool();
+    limiterParRequete(f.pool as unknown as PoolAQuery);
+    const lancer = (espace: string) => avecBudget(new Places(2), () => {
+      rattacherAuBudgetDeLEspace(espace);
+      return Array.from({ length: 3 }, () => f.pool.query('select 1'));
+    });
+    const memeEspace = [...lancer('espace-a'), ...lancer('espace-a')];
+    await new Promise((r) => setImmediate(r));
+    expect(f.enVol).toBe(2);
+    const autreEspace = lancer('espace-b');
+    await new Promise((r) => setImmediate(r));
+    expect(f.enVol).toBe(4);
+    await f.toutLiberer();
+    await Promise.all([...memeEspace, ...autreEspace]);
+  });
+
+  it('hors requête, le rattachement ne fait rien', () => {
+    expect(() => rattacherAuBudgetDeLEspace('espace-a')).not.toThrow();
+  });
+
+  it('🔴 sur la VRAIE route MCP : deux appels simultanés du même espace ne tiennent jamais plus que son budget', async () => {
+    const f = faussePool();
+    limiterParRequete(f.pool as unknown as PoolAQuery);
+    // Les rappels de l'abonnement lisent la base à chaque `tools/call` : deux lectures par appel, mesurées ici.
+    const deps = { numero: { abonnement: () => f.pool.query('abonnement').then(() => null), suiteDuPro: () => f.pool.query('suite').then(() => null) } } as unknown as DepsMcp;
+    const appeler = async (espace: string) => {
+      const app = Fastify();
+      poserBudgetDeConnexions(app, 1);
+      const garde = async (req: FastifyRequest): Promise<void> => {
+        (req as unknown as { auth: { tenantId: string } }).auth = { tenantId: espace };
+        (req as unknown as { apiScopes: string[] }).apiScopes = ['mcp:read'];
+      };
+      registerMcp(app, deps, [garde], new GardeUsageMemoire(), null);
+      return { app, reponses: [0, 1].map((i) => app.inject({ method: 'POST', url: '/mcp', payload: { jsonrpc: '2.0', id: i, method: 'tools/call', params: { name: 'list_agents' } } })) };
+    };
+    const { app, reponses } = await appeler('espace-route');
+    for (let tour = 0; tour < 20; tour += 1) await new Promise((r) => setImmediate(r));
+    expect(f.enVol, 'deux appels de l’espace, une seule place partagée').toBe(1);
+    await f.toutLiberer();
+    expect((await Promise.all(reponses)).map((r) => r.statusCode)).toEqual([200, 200]);
+    await app.close();
+    expect(f.max).toBe(1);
   });
 });

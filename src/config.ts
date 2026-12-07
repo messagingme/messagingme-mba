@@ -174,8 +174,8 @@ export const schema = z.object({
   DB_POOL_RECEPTION_MAX: z.coerce.number().int().min(1).default(4),
   /**
    * Le BUDGET DE CONNEXIONS D'UNE REQUÊTE HTTP de l'API (incidents 12 à 14, `src/db/budget-requete.ts`) : aucune requête ne
-   * tient plus de connexions du pool applicatif à la fois, ses requêtes SQL simples au-delà attendent leur tour (une
-   * demi-seconde au plus). Quatre : un appel qui en lance douze (`get_setup_state`) les fait en trois vagues de quelques
+   * tient plus de connexions du pool applicatif à la fois, ses requêtes SQL simples au-delà attendent leur tour (dix
+   * secondes au plus). Les appels MCP d'un même espace partagent ce budget (incident 18). Quatre : un appel qui en lance douze (`get_setup_state`) les fait en trois vagues de quelques
    * millisecondes, et un pool de 12 garde de la place pour deux autres requêtes au plus fort de la leur (hors transactions,
    * qui ne sont pas comptées ; `tests/deploy-scaleway.test.ts` tient le pool à trois budgets au moins). 0 désactive, le
    * levier d'urgence : une variable posée sur le conteneur `mba-api`, que le déploiement garde.

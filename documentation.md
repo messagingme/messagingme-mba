@@ -5559,16 +5559,18 @@ boucle) ne joue donc pas ses passes les plus tardives, rétentions comprises : e
 - 🔴 **AUCUNE REQUÊTE HTTP NE PREND PLUS DE `DB_CONNEXIONS_PAR_REQUETE` CONNEXIONS À LA FOIS** (4, `src/db/budget-requete.ts`) :
   un crochet `onRequest` pose un budget neuf dans le contexte asynchrone de chaque requête, et `pool.query` (enveloppé
   au point de création du pool, `src/db/pool.ts`) attend son tour au-delà. Une requête qui lance douze lectures les fait
-  par vagues de quatre ; le pool de 12 d'une copie garde de la place pour deux autres requêtes au plus fort de la leur,
-  hors transactions (le test du budget l'exige : pool d'au moins trois budgets). Seul `pool.query` est compté, jamais le client d'une transaction
-  (qui peut lancer un `pool.query` avant de se rendre), et l'attente est bornée à `ATTENTE_MAX_MS` (500 ms) : au-delà, la
-  requête SQL part sans place, si bien qu'une requête HTTP ne peut jamais se bloquer elle-même ; chaque expiration se
-  journalise (`budget_connexions_expire`, une fois par minute au plus), car l'attente du pool ne la voit pas. Une
-  minuterie posée pendant une requête garde le budget de celle-ci ; hors requête (workers, balayages), rien n'est
-  compté. Une route qui lance beaucoup de lectures lentes en parallèle (l'aperçu de `/ops`) va un peu moins vite.
-  0 désactive : une variable posée sur le conteneur `mba-api`, que le déploiement garde (fusion de
-  `environment_variables`). Pourquoi : un seul outil MCP remplissait le pool en une rafale et la console attendait
-  derrière, base et processeur au repos (incidents 12 à 14).
+  par vagues de quatre. 🔴 **Les appels MCP d'un même espace partagent UN budget** (`rattacherAuBudgetDeLEspace`, appelé
+  par la route MCP dès que l'espace est connu) : Claude lance plusieurs outils en parallèle, et un budget par appel lui
+  laissait prendre tout le pool (incident 18). Une session Claude ne tient donc jamais plus de 4 des 12 connexions d'une
+  copie ; la console garde un budget par requête. Seul `pool.query` est compté, jamais le client d'une transaction (qui
+  peut lancer un `pool.query` avant de se rendre), et l'attente est bornée à `ATTENTE_MAX_MS` (10 s) : au-delà, la
+  requête SQL part sans place, si bien qu'une requête ne peut jamais se bloquer elle-même. La borne est longue à
+  dessein : à 500 ms, la file d'un `list_agents` (quatre lectures par agent) expirait d'un coup et partait en rafale.
+  Chaque expiration se journalise (`budget_connexions_expire`, une fois par minute au plus), car l'attente du pool ne
+  la voit pas. Une minuterie posée pendant une requête garde le budget de celle-ci ; hors requête (workers,
+  balayages), rien n'est compté. Une route qui lance beaucoup de lectures lentes en parallèle (l'aperçu de `/ops`,
+  `list_agents`) va un peu moins vite. 0 désactive : une variable posée sur le conteneur `mba-api`, que le déploiement
+  garde (fusion de `environment_variables`). Le test du budget exige un pool d'au moins trois budgets.
 - **`DB_POOL_MAX`** est instancié **PAR PROCESS** : chaque worker le fixe dans `ops/scaleway/docker-compose.workers.yml`,
   chaque copie de l'API le reçoit de `ops/scaleway/conteneur-api.json` (le défaut de la configuration n'est qu'un
   repli). Ce qui mord est `max_connections` de la base, 200 dont 3 réservées : la somme des pools de tous les

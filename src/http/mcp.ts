@@ -6,6 +6,7 @@ import { cleIdDe, compterOuRefuser, type ApiUsageGuard } from '../api/usage-guar
 import { enTeteWwwAuthenticate } from '../oauth/metadonnees';
 import { PREFIXE_ACCES } from '../oauth/jetons';
 import { preciserRoute } from '../ops/latence-http';
+import { rattacherAuBudgetDeLEspace } from '../db/budget-requete';
 
 /** Les noms du catalogue, figé dans le code : seuls eux deviennent un motif de mesure. */
 const NOMS_OUTILS: ReadonlySet<string> = new Set(OUTILS.map((o) => o.nom));
@@ -51,6 +52,9 @@ export function registerMcp(app: FastifyInstance, deps: DepsMcp, prehandlers: Pr
     // 🔴 L'espace vient de la clé ou du jeton résolu, jamais d'un paramètre : impossible de désigner l'espace d'un autre.
     const tenantId = req.auth?.tenantId;
     if (!tenantId) return reply.code(401).send({ error: 'clé d’API requise' });
+    // 🔴 Les appels MCP d'un espace partagent un seul budget de connexions (`src/db/budget-requete.ts`, incident 18) :
+    // Claude lance plusieurs outils en parallèle, et un budget par appel laissait une session prendre tout le pool.
+    rattacherAuBudgetDeLEspace(tenantId);
     const ctx: ContexteMcp = { tenantId, scopes: req.apiScopes ?? [], personne: req.apiPersonne ?? null, acces: cleIdDe(req) };
 
     // Un message par requête, donc une unité : c'est le refus du lot JSON-RPC, plus bas, qui rend ce compte honnête.

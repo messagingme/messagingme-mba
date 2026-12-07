@@ -44,3 +44,10 @@ d'alerte `veille:pool:api-*` hors déploiement.
 ## Déploiement
 
 API seule, `migration=aucune`, après les déploiements déjà en file. Aucun écran ne change.
+
+## Suite : le budget partagé par espace pour le MCP (incident 18)
+
+Le budget par requête, en production, n'a pas suffi (incident 18, 21:37 UTC) : la borne de 500 ms laissait partir en
+rafale la file d'un `list_agents`, et Claude lance plusieurs outils à la fois. Correctif dans le même esprit, sans plafond
+du nombre d'appels : `rattacherAuBudgetDeLEspace` dans la route MCP (un budget par espace et par copie), borne à 10 s.
+Même méthode (implémenteur, tests vérifiés par mutation, un test sur la vraie route MCP), même essai réel (n° 359).

@@ -19,12 +19,20 @@ import { journaliser } from '../lib/journal';
  * comptée, elle pourrait attendre une place que seule sa propre fin libère. Le client d'une transaction n'est donc
  * jamais compté, et ses `client.query` ne passent pas par ici.
  *
- * 🔴 ET L'ATTENTE DANS LA FILE EST BORNÉE (`ATTENTE_MAX_MS`) : au-delà, la requête SQL part sans place. Le budget est une
- * politesse, jamais un verrou. Le cas qu'il ferme : une transaction qui tient un verrou de ligne et lance un `pool.query`,
- * pendant que les places de la même requête HTTP sont prises par des écritures qui attendent ce verrou. Sans borne, rien
- * ne se libérerait jamais ; avec elle, la requête retrouve au pire le comportement d'avant, une demi-seconde plus tard.
+ * 🔴 ET L'ATTENTE DANS LA FILE EST BORNÉE (`ATTENTE_MAX_MS`, 10 s) : au-delà, la requête SQL part sans place. Le budget
+ * est une politesse, jamais un verrou. Le cas qu'il ferme : une transaction qui tient un verrou de ligne et lance un
+ * `pool.query`, pendant que les places de son budget sont prises par des écritures qui attendent ce verrou. Sans borne,
+ * rien ne se libérerait jamais. ⚠️ La borne est LONGUE à dessein : à 500 ms (le premier réglage), la file d'un
+ * `list_agents` (quatre lectures par agent) expirait d'un coup et partait en rafale dans le pool, ce que le budget
+ * devait justement empêcher (incident 18).
  * Une expiration se journalise (`budget_connexions_expire`, une fois par minute et par copie au plus) : si elles
  * deviennent courantes, le budget ne protège plus rien, et l'attente du pool (`pool_attentes`) ne le verrait pas.
+ *
+ * 🔴 LES APPELS MCP D'UN MÊME ESPACE PARTAGENT UN SEUL BUDGET (`rattacherAuBudgetDeLEspace`, incident 18). Le budget par
+ * requête ne suffisait pas : Claude lance cinq à dix outils en parallèle, et huit appels à quatre connexions prennent
+ * tout le pool de 12. Rattaché à son espace dès que la route MCP le connaît, un appel puise dans les mêmes places que
+ * les autres appels de cet espace sur cette copie : une session Claude ne tient jamais plus du budget, quel que soit son
+ * parallélisme. La console garde un budget par requête : les personnes ne patientent pas derrière les machines.
  *
  * Le budget vit dans le contexte asynchrone de la requête : tout ce qu'elle lance, y compris sans l'attendre, en hérite,
  * jusqu'à une minuterie qu'elle aurait posée (elle garde alors les places de cette requête : ses lectures restent
@@ -35,7 +43,7 @@ import { journaliser } from '../lib/journal';
  * Ce qu'une requête SQL attend au plus son tour dans la file de sa requête HTTP. Une vague de lectures dure quelques
  * millisecondes (0,5 ms de base plus le réseau) : une attente de cet ordre ne vient que de requêtes lentes ou bloquées.
  */
-export const ATTENTE_MAX_MS = 500;
+export const ATTENTE_MAX_MS = 10_000;
 
 /**
  * Une file de places : au plus `max` travaux en cours, les suivants attendent leur tour, dans l'ordre d'arrivée, et au
@@ -94,11 +102,42 @@ function signalerExpiration(max: number, attenteMaxMs: number): void {
   journaliser('warn', 'budget_connexions_expire', { max, attenteMaxMs });
 }
 
-const budget = new AsyncLocalStorage<Places>();
+/**
+ * Le budget d'une requête : un porteur, pour que la route MCP puisse le remplacer par celui de son espace une fois
+ * l'espace connu (après l'authentification, qui puise dans le budget propre de la requête).
+ */
+interface Porteur { places: Places }
+
+const budget = new AsyncLocalStorage<Porteur>();
 
 /** Exécute `f` sous un budget : le crochet de requête, et les tests. */
 export function avecBudget<T>(places: Places, f: () => T): T {
-  return budget.run(places, f);
+  return budget.run({ places }, f);
+}
+
+/** Les budgets partagés des espaces, sur cette copie. Les budgets au repos sont retirés au-delà de cent entrées. */
+const parEspace = new Map<string, Places>();
+const ESPACES_GARDES = 100;
+
+function placesDeLEspace(tenantId: string, max: number): Places {
+  const connues = parEspace.get(tenantId);
+  if (connues) return connues;
+  if (parEspace.size >= ESPACES_GARDES) {
+    for (const [cle, p] of parEspace) if (p.occupees === 0 && p.enAttente === 0) parEspace.delete(cle);
+  }
+  const neuves = new Places(max);
+  parEspace.set(tenantId, neuves);
+  return neuves;
+}
+
+/**
+ * Rattache la requête en cours au budget partagé de son espace : ses requêtes SQL suivantes puisent dans les mêmes places
+ * que les autres requêtes rattachées de cet espace, sur cette copie. Sans budget dans le contexte (désactivé, hors
+ * requête), rien ne change. Les requêtes SQL déjà parties rendent leur place à l'ancien budget.
+ */
+export function rattacherAuBudgetDeLEspace(tenantId: string): void {
+  const porteur = budget.getStore();
+  if (porteur) porteur.places = placesDeLEspace(tenantId, porteur.places.max);
 }
 
 /** Marque d'un pool déjà limité : le test de câblage la lit sur le vrai pool, et une double pose est évitée. */
@@ -129,7 +168,7 @@ export function limiterParRequete(pool: PoolAQuery): void {
   if (marque[LIMITE_PAR_REQUETE]) return;
   const brut = (pool.query as (...args: unknown[]) => unknown).bind(pool);
   (pool as { query: (...args: unknown[]) => unknown }).query = (...args: unknown[]): unknown => {
-    const places = budget.getStore();
+    const places = budget.getStore()?.places;
     if (!places || !formePromesse(args)) return brut(...args);
     return places.avec(async () => brut(...args));
   };
@@ -143,6 +182,6 @@ export function limiterParRequete(pool: PoolAQuery): void {
 export function poserBudgetDeConnexions(app: FastifyInstance, max: number): void {
   if (max <= 0) return;
   app.addHook('onRequest', (_req, _reply, done) => {
-    budget.run(new Places(max), done);
+    budget.run({ places: new Places(max) }, done);
   });
 }
