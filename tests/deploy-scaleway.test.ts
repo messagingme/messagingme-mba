@@ -431,6 +431,11 @@ describe('le conteneur de l’API chez Scaleway et le budget de connexions', () 
     expect(CONTENEUR.max_scale).toBeGreaterThanOrEqual(CONTENEUR.min_scale);
     // Même règle que sur le VPS (`tests/budget-pooler.test.ts`) : un lot lourd ne doit pas prendre tout le pool.
     expect(Number(env.DB_POOL_MAX)).toBeGreaterThan(ECRITURES_EN_VOL * schema.shape.API_MAX_LOURDES_SIMULTANEES.parse(undefined));
+    // Le budget de connexions d'une requête (`src/db/budget-requete.ts`) : au plus fort de trois requêtes qui lancent chacune
+    // des dizaines de lectures, le pool les sert toutes les trois, et aucune ne peut le prendre seule.
+    const budget = schema.shape.DB_CONNEXIONS_PAR_REQUETE.parse(undefined);
+    expect(budget, 'à 0 le budget est désactivé').toBeGreaterThan(0);
+    expect(Number(env.DB_POOL_MAX), `pool de ${env.DB_POOL_MAX} pour un budget de ${budget} par requête`).toBeGreaterThanOrEqual(3 * budget);
     expect(Number(env.DB_POOL_RECEPTION_MAX)).toBeGreaterThanOrEqual(4);
     // Un nom fixe fondrait les attentes de pool de toutes les copies dans une seule courbe de `/ops` (lot 2c).
     expect(env.API_COPIE).toBe('auto');

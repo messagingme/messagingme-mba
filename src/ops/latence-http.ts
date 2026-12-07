@@ -22,6 +22,23 @@ export const ROUTE_INCONNUE = '(aucune route)';
 export const MAX_LIGNES_PAR_VIDAGE = 300;
 export const ROUTE_AU_DELA = '(au-delà du plafond)';
 
+/**
+ * Un motif plus précis que celui de la route, posé par son handler : `POST /mcp` porte tous les outils du MCP sous une
+ * seule adresse, et l'instantané d'un incident ne pouvait pas dire lequel était lent (incidents 12 à 14). Le handler y
+ * met `/mcp tools/call:<outil>`, pour un nom du catalogue SEULEMENT : un nom libre ferait exploser le nombre de lignes.
+ * Rangé à côté de la requête, sans la décorer : seules la route MCP et la mesure le connaissent.
+ */
+const routesPrecisees = new WeakMap<object, string>();
+
+export function preciserRoute(req: object, route: string): void {
+  routesPrecisees.set(req, route);
+}
+
+/** Le motif sous lequel une requête est mesurée : celui que son handler a précisé, sinon celui de sa route. */
+export function routeMesuree(req: { routeOptions: { url?: string } }): string | undefined {
+  return routesPrecisees.get(req) ?? req.routeOptions.url;
+}
+
 /** Le code d'une requête abandonnée par le client avant sa réponse (la convention de nginx). */
 export const CODE_ABANDON = 499;
 

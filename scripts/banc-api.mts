@@ -263,7 +263,7 @@ function veilleDuBanc(pool: Pool): () => Promise<void> {
 
 async function rapportServeur(pool: Pool): Promise<void> {
   dire('--- vu du serveur (http_latences de la derniere heure, /v1, /mcp et la reception) ---');
-  for (const l of (await new PgHttpLatencesStore(pool).lire(1)).filter((x) => x.route.startsWith('/v1') || x.route === '/mcp' || x.route === '/webhooks/meta').sort((a, b) => b.requetes - a.requetes)) {
+  for (const l of (await new PgHttpLatencesStore(pool).lire(1)).filter((x) => x.route.startsWith('/v1') || x.route === '/mcp' || x.route.startsWith('/mcp tools/call:') || x.route === '/webhooks/meta').sort((a, b) => b.requetes - a.requetes)) {
     dire(`${`${l.methode} ${l.route}`.padEnd(40)} ${l.code} | ${String(l.requetes).padStart(6)} req. | p50 <= ${l.p50Ms} ms | p95 <= ${l.p95Ms} ms | max ${l.maxMs} ms`);
   }
   dire('--- attente du pool (pool_attentes, derniere heure) ---');

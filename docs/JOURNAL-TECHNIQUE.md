@@ -5,6 +5,26 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-07 : un budget de connexions par requête, et le temps de chaque outil MCP (incidents 12 à 14)
+
+Brief `messagingme-incidents/briefs/2026-12-07-mcp-pool-api.md` : le pool de 12 d'une copie de l'API plein pendant les
+rafales du MCP, la console qui attend. Plan `docs/superpowers/plans/2026-12-07-budget-connexions-par-requete.md`.
+
+- **Mesuré avant de choisir.** Cockpit : la copie entre 4 et 17 % de processeur pendant l'incident 13, 4 à 32 % pendant le
+  14 ; la base à 10 %, 35 connexions stables. Le crible des 19 `pool.connect()` et des 101 transactions : aucune
+  connexion tenue pendant un appel extérieur sur un chemin chaud. L'incident 14 : 170 à 340 prises par minute, attentes de
+  72 à 99 ms, une seule rafale à 1,4 s, pour des requêtes de 0,5 ms. Le pool ne se remplissait pas de connexions tenues
+  longtemps, mais d'un seul appel qui en demandait des dizaines à la fois (`get_setup_state`).
+- **Décision de Julien** : pas de plafond du MCP par copie (brief, § 4.2) ; un budget par requête (`DB_CONNEXIONS_PAR_REQUETE`,
+  4) qui vaut pour toutes les routes et tous les outils, plus la mesure par outil (`/mcp tools/call:<outil>` dans
+  `http_latences` et `http_espaces`).
+- **L'invariant du budget** : seul `pool.query` est compté, jamais le client d'une transaction, et l'attente est bornée à
+  500 ms. Sans la borne, une transaction qui tient un verrou et lance un `pool.query` pendant que les places de sa propre
+  requête attendent ce verrou ne se débloquerait jamais.
+- Tests vérifiés dans les deux sens par onze mutations scriptées (empreinte md5 relue après chaque restauration). Une
+  relecture indépendante : aucun rouge ; ses jaunes sur le lot lui-même (commentaires inexacts, le banc qui perdait ses
+  lignes MCP, une expiration du budget invisible, deux trous de tests) corrigés avant le commit, les autres au backlog.
+
 ## 2026-12-07 : le journal d'audit dit d'où et par où, et garde les connexions et le mot de passe (lot J1, migration 0351)
 
 Demande de Julien pour le RSSI de la MAAF, après un audit de complétude du journal (`docs/prive/AUDIT-JOURNAL-AUDIT-2026-12-07.md`,

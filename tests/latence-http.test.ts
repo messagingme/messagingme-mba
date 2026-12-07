@@ -11,6 +11,14 @@ import {
 } from '../src/ops/latence-http';
 import { PgHttpLatencesStore, fenetreDe, viderLatencesVersLaBase } from '../src/ops/latence-http.pg';
 import type { Pool } from 'pg';
+import { sha256Hex } from '../src/lib/signature';
+import type { ApiKeyLookup } from '../src/auth/api-key-store.pg';
+import type { DepsMcp } from '../src/mcp/outils';
+import { outilAppele } from '../src/http/mcp';
+import { GardeUsageMemoire } from './aide/usage';
+import { cleApiDeTest, aucunJetonOauth } from './aide/cle-api';
+import { contactsV1Muets } from './aide/contacts-v1';
+import { MesureHttpEspaces } from '../src/ops/http-espaces';
 
 /**
  * LA LATENCE HTTP PAR ROUTE (audit de performance du 2026-10-02, § 11). Le SQL (fusion des tranches, agrégat entre
@@ -341,5 +349,47 @@ describe('🔴 le câblage', () => {
 
   it('le worker purge la table à sa rétention', () => {
     expect(WORKER).toContain('httpLatencesStore.purgeOlderThan(RETENTION_LATENCES_JOURS)');
+  });
+});
+
+describe('🔴 le temps de chaque outil MCP, sous son nom (incidents 12 à 14)', () => {
+  const CLE = cleApiDeTest('latence_mcp');
+  const cles: ApiKeyLookup = {
+    findActiveByHash: async (h: string) => (h === sha256Hex(CLE) ? { id: 'k1', tenantId: 't1', scopes: ['contacts:read'] } : null),
+    touchLastUsed: async () => { /* sans objet */ },
+  };
+  const appeler = async (corps: unknown): Promise<LigneLatence[]> => {
+    const mesure = new MesureLatenceHttp();
+    const app = buildServer({ queue: new FakeQueue(), usage: new GardeUsageMemoire(), mesureLatence: mesure, v1: { apiKeys: cles, oauth: aucunJetonOauth, contacts: contactsV1Muets(), mcp: {} as DepsMcp } });
+    const res = await app.inject({ method: 'POST', url: '/mcp', headers: { 'content-type': 'application/json', authorization: `Bearer ${CLE}` }, payload: corps as object });
+    expect(res.statusCode).toBe(200);
+    const lignes = mesure.vider();
+    await app.close();
+    return lignes;
+  };
+
+  it('un outil du catalogue est mesuré sous `/mcp tools/call:<outil>`, même refusé à cette clé', async () => {
+    const lignes = await appeler({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'get_setup_state', arguments: {} } });
+    expect(lignes.map((l) => `${l.methode} ${l.route} ${l.code}`)).toEqual(['POST /mcp tools/call:get_setup_state 200']);
+  });
+
+  it('la charge par espace range aussi l’appel sous le nom de l’outil', async () => {
+    const espaces = new MesureHttpEspaces();
+    const app = buildServer({ queue: new FakeQueue(), usage: new GardeUsageMemoire(), mesureEspaces: espaces, v1: { apiKeys: cles, oauth: aucunJetonOauth, contacts: contactsV1Muets(), mcp: {} as DepsMcp } });
+    await app.inject({ method: 'POST', url: '/mcp', headers: { 'content-type': 'application/json', authorization: `Bearer ${CLE}` }, payload: { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'get_setup_state' } } });
+    await app.close();
+    expect(espaces.vider()).toEqual([expect.objectContaining({ espace: 't1', requetes: 1, routeMax: '/mcp tools/call:get_setup_state' })]);
+  });
+
+  it('un nom inventé, et tout autre message, restent sous `/mcp` : pas une ligne par nom', async () => {
+    expect((await appeler({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'outil_invente_123' } }))[0]?.route).toBe('/mcp');
+    expect((await appeler({ jsonrpc: '2.0', id: 1, method: 'tools/list' }))[0]?.route).toBe('/mcp');
+  });
+
+  it('la lecture du nom ne lève sur aucune forme de message', () => {
+    expect(outilAppele({ method: 'tools/call', params: null })).toBeNull();
+    expect(outilAppele({ method: 'tools/call', params: 'get_setup_state' })).toBeNull();
+    expect(outilAppele({ method: 'tools/list', params: { name: 'get_setup_state' } })).toBeNull();
+    expect(outilAppele({ method: 'tools/call', params: { name: 'get_setup_state' } })).toBe('get_setup_state');
   });
 });

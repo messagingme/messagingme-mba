@@ -1,7 +1,7 @@
 import Fastify from 'fastify';
 import cors from '@fastify/cors';
 import type { SurveillanceOps } from './ops/tentatives';
-import { CODE_ABANDON, type MesureLatenceHttp } from './ops/latence-http';
+import { CODE_ABANDON, routeMesuree, type MesureLatenceHttp } from './ops/latence-http';
 import type { MesureHttpEspaces } from './ops/http-espaces';
 import { creerAlerteConnexion } from './ops/alerte-connexion';
 import type { FastifyInstance, FastifyError, FastifyReply, FastifyRequest } from 'fastify';
@@ -219,6 +219,7 @@ import { CompteurDebitMemoire } from './db/debit.memoire';
 import { MESSAGE_OPERATIONS_LOURDES, PlafondPartage } from './auth/plafond-partage';
 import { journaliser } from './lib/journal';
 import { poserContexteRequete } from './lib/contexte-requete';
+import { poserBudgetDeConnexions } from './db/budget-requete';
 import { CORPS_OPAQUE_5XX } from '../web/lib/partage/textes-serveur';
 
 export interface ServerDeps {
@@ -1191,6 +1192,13 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
   poserContexteRequete(app);
 
   /**
+   * Le budget de connexions de chaque requête (`src/db/budget-requete.ts`, incidents 12 à 14) : aucune requête ne prend plus
+   * de `DB_CONNEXIONS_PAR_REQUETE` connexions du pool à la fois, pour qu'un appel qui lance des dizaines de lectures ne
+   * fasse pas attendre la console. Posé tôt, avant toute garde : l'authentification lit aussi la base.
+   */
+  poserBudgetDeConnexions(app, config.DB_CONNEXIONS_PAR_REQUETE);
+
+  /**
    * Les en-têtes de sécurité, sur chaque réponse. `onSend` est le dernier point du cycle avant l'envoi : il
    * couvre toute réponse, y compris celles qu'un hook antérieur rend directement (refus de plafond de débit,
    * préalable CORS).
@@ -1217,10 +1225,12 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
     const mesurer = (req: FastifyRequest, code: number, ms: number): void => {
       if (mesurees.has(req)) return;
       mesurees.add(req);
-      mesureLatence?.enregistrer(req.method, req.routeOptions.url, code, ms);
+      // Le motif précisé par le handler s'il y en a un (l'outil appelé, sur `POST /mcp`), sinon celui de la route.
+      const route = routeMesuree(req);
+      mesureLatence?.enregistrer(req.method, route, code, ms);
       // L'espace de la SESSION (posé par la garde), jamais celui de l'URL : une requête refusée vers un autre espace
       // compte chez celui qui l'a faite. Une requête anonyme n'a pas d'espace et n'est pas comptée.
-      mesureEspaces?.enregistrer(req.auth?.tenantId, req.routeOptions.url, ms);
+      mesureEspaces?.enregistrer(req.auth?.tenantId, route, ms);
     };
     app.addHook('onRequest', async (req, reply) => { reponses.set(req, reply); });
     app.addHook('onResponse', async (req, reply) => { mesurer(req, reply.statusCode, reply.elapsedTime); });

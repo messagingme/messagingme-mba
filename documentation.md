@@ -5541,6 +5541,19 @@ boucle) ne joue donc pas ses passes les plus tardives, rétentions comprises : e
   l'ouvre pas. ⚠️ Sa taille borne le débit d'accusés (environ une instruction par aller-retour vers la base et par connexion) :
   sous une rafale qui le dépasse, l'attente approche le délai de connexion de 8 s, au-delà duquel la réception rend 500
   et Meta rejoue. Quatre au minimum, exigé par le test du budget (la mesure : `src/config.ts`).
+- 🔴 **AUCUNE REQUÊTE HTTP NE PREND PLUS DE `DB_CONNEXIONS_PAR_REQUETE` CONNEXIONS À LA FOIS** (4, `src/db/budget-requete.ts`) :
+  un crochet `onRequest` pose un budget neuf dans le contexte asynchrone de chaque requête, et `pool.query` (enveloppé
+  au point de création du pool, `src/db/pool.ts`) attend son tour au-delà. Une requête qui lance douze lectures les fait
+  par vagues de quatre ; le pool de 12 d'une copie garde de la place pour deux autres requêtes au plus fort de la leur,
+  hors transactions (le test du budget l'exige : pool d'au moins trois budgets). Seul `pool.query` est compté, jamais le client d'une transaction
+  (qui peut lancer un `pool.query` avant de se rendre), et l'attente est bornée à `ATTENTE_MAX_MS` (500 ms) : au-delà, la
+  requête SQL part sans place, si bien qu'une requête HTTP ne peut jamais se bloquer elle-même ; chaque expiration se
+  journalise (`budget_connexions_expire`, une fois par minute au plus), car l'attente du pool ne la voit pas. Une
+  minuterie posée pendant une requête garde le budget de celle-ci ; hors requête (workers, balayages), rien n'est
+  compté. Une route qui lance beaucoup de lectures lentes en parallèle (l'aperçu de `/ops`) va un peu moins vite.
+  0 désactive : une variable posée sur le conteneur `mba-api`, que le déploiement garde (fusion de
+  `environment_variables`). Pourquoi : un seul outil MCP remplissait le pool en une rafale et la console attendait
+  derrière, base et processeur au repos (incidents 12 à 14).
 - **`DB_POOL_MAX`** est instancié **PAR PROCESS** : chaque worker le fixe dans `ops/scaleway/docker-compose.workers.yml`,
   chaque copie de l'API le reçoit de `ops/scaleway/conteneur-api.json` (le défaut de la configuration n'est qu'un
   repli). Ce qui mord est `max_connections` de la base, 200 dont 3 réservées : la somme des pools de tous les
@@ -7821,8 +7834,8 @@ touche sert à l'appel de l'application WhatsApp, qui dit « appuyez sur 5 » av
   `APPEL_DE_L_APPLICATION`), et cet appel ne retient pas le numéro au remplacement ni à la reprise d'un numéro inutilisé
   (`APPEL_A_PU_LIVRER_SQL`, plus haut), lu sous un `for update` posé avant la lecture (READ COMMITTED : la lecture faite
   dans la même instruction verrait l'instantané d'avant le verrou).
-  ⚠️ Ces attentes de 25 s entrent dans `http_latences` sous la route `/mcp`, avec les autres outils : un p95 de `/mcp`
-  qui grimpe sur /ops ne dit pas une régression tant qu'on ne l'a pas lu par outil.
+  ⚠️ Ces attentes de 25 s entrent dans `http_latences` sous `/mcp tools/call:<outil>`, à part des autres outils (motif
+  précisé par la route MCP, plus haut) : un p95 de cet outil qui grimpe sur /ops ne dit pas une régression.
   **La connexion sans carte par le lien (lot 3v-2b).** La configuration du lien (`GET /embedded-signup/config`, garde
   `adminOuLien`) rend `solutionId` par la même règle que la console (`solutionDuPartenaire`) ; `/brancher` passe
   `parLaLigne="si-ouverte"` à `ParcoursNumero`, qui ouvre alors la fenêtre du partenaire en `apporte` (conditions
@@ -8517,7 +8530,9 @@ comptée au prix client, en dollars au taux du jour, ce qui majore ce que Vercel
 crochet `onResponse` (`src/server.ts`), ou `onRequestAbort` sous le code 499 quand le client l'abandonne avant sa
 réponse (ce sont les plus lentes, qu'`onResponse` ne voit jamais), sous le MOTIF de sa route (`req.routeOptions.url`, jamais l'adresse
 réelle ; une adresse qu'aucune route ne reconnaît tombe sous `(aucune route)`), par méthode et code de retour,
-dans des tranches de durée à bornes fixes (`BORNES_LATENCE_MS`, `src/ops/latence-http.ts`). Chaque copie vide sa
+dans des tranches de durée à bornes fixes (`BORNES_LATENCE_MS`, `src/ops/latence-http.ts`). Un handler peut préciser ce
+motif (`preciserRoute`) : `POST /mcp` range l'appel d'un outil du catalogue sous `/mcp tools/call:<outil>`, et un nom
+hors du catalogue (ou tout autre message) reste sous `/mcp`, pour que le nombre de lignes reste borné. Chaque copie vide sa
 mesure chaque minute dans `http_latences` (fenêtres de cinq minutes, sous `NOM_API`), comme l'attente du pool :
 `/ops` est servi par UNE copie et voit les autres par la table.
 - p50 et p95 se tirent des tranches ADDITIONNÉES entre copies et fenêtres, parce qu'un centile ne s'additionne

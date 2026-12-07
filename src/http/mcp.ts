@@ -1,10 +1,22 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { PreHandler } from '../auth/middleware';
 import { traiterMessage, erreurDeParsing, lotRefuse, VERSION_PROTOCOLE, type ContexteMcp } from '../mcp/serveur';
-import type { DepsMcp } from '../mcp/outils';
+import { OUTILS, type DepsMcp } from '../mcp/outils';
 import { compterOuRefuser, type ApiUsageGuard } from '../api/usage-guard';
 import { enTeteWwwAuthenticate } from '../oauth/metadonnees';
 import { PREFIXE_ACCES } from '../oauth/jetons';
+import { preciserRoute } from '../ops/latence-http';
+
+/** Les noms du catalogue, figé dans le code : seuls eux deviennent un motif de mesure. */
+const NOMS_OUTILS: ReadonlySet<string> = new Set(OUTILS.map((o) => o.nom));
+
+/** L'outil qu'appelle un message `tools/call`, s'il est du catalogue ; `null` pour tout autre message ou nom. */
+export function outilAppele(message: object): string | null {
+  const m = message as { method?: unknown; params?: unknown };
+  if (m.method !== 'tools/call' || typeof m.params !== 'object' || m.params === null) return null;
+  const nom = (m.params as { name?: unknown }).name;
+  return typeof nom === 'string' && NOMS_OUTILS.has(nom) ? nom : null;
+}
 
 /**
  * La route MCP : `POST /mcp`, un seul chemin, sans état, relayée par le front comme `/api/backend/*`.
@@ -57,6 +69,11 @@ export function registerMcp(app: FastifyInstance, deps: DepsMcp, prehandlers: Pr
     if (Array.isArray(corps)) {
       return reply.code(200).send(lotRefuse());
     }
+
+    // Le temps de chaque outil, sous son nom (incidents 12 à 14 : `POST /mcp` lent, sans dire lequel). Un nom hors du
+    // catalogue reste sous `/mcp` : la mesure ne doit pas compter une ligne par nom inventé.
+    const outil = outilAppele(corps);
+    if (outil !== null) preciserRoute(req, `/mcp tools/call:${outil}`);
 
     const reponse = await traiterMessage(deps, ctx, corps);
     // Notification : rien à répondre. 202 avec un corps vide, pas un 200 avec `null`, qu'un client lirait

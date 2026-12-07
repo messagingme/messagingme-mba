@@ -4,6 +4,7 @@ import { pgSsl } from './ssl';
 import { SONDE_TCP } from './sonde-tcp';
 import { MesureAttentePool, instrumenterPool, type PoolInstrumentable } from './attente-pool';
 import { ecouterErreursDuPool } from './erreurs-pool';
+import { limiterParRequete, type PoolAQuery } from './budget-requete';
 
 /**
  * URL du pool applicatif : le pooler en mode transaction (APP_DATABASE_URL, port 6543) s'il est défini, sinon
@@ -72,3 +73,9 @@ export const mesureAttenteReception = new MesureAttentePool();
 /** La mesure de l'attente, posée au point unique de création du pool : tous les stores en héritent (`attente-pool.ts`). */
 export const mesureAttentePool = new MesureAttentePool();
 instrumenterPool(pool as unknown as PoolInstrumentable, mesureAttentePool);
+
+/**
+ * Le budget de connexions d'une requête HTTP (`src/db/budget-requete.ts`), posé au même point unique : sans budget dans le
+ * contexte (worker, balayages), rien ne change. Le pool de la réception de Meta n'en a pas, il ne sert que l'enfilement.
+ */
+limiterParRequete(pool as unknown as PoolAQuery);

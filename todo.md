@@ -10,6 +10,20 @@ second facteur ; aucun inventaire des `signSession(` ne tient « `marquerConnexi
 `DELETE`, l'export par période ; **J4** les textes : politique de confidentialité (IP 12 mois), Centre de confiance
 (« nominatif »), DPA v4.0, `features.md` et la fiche d'aide « Retrouver qui a fait quoi » (empreinte, page publique).
 
+## 🟡 Budget de connexions par requête et mesure par outil MCP : ce qui reste de la relecture (2026-12-07, aucun rouge)
+
+- L'onglet Capacité de `/ops` : les lignes `/mcp tools/call:*` tombent dans le groupe `autres` (`groupeDeRoute`,
+  `src/ops/latence-http.ts`), limité à 15 lignes triées par p95 (`web/lib/latence-http.ts`) ; les outils lents par nature
+  (attentes de 25 s, appels au modèle) y poussent les routes de la console hors de l'écran. Un groupe `mcp` à part.
+- L'instantané d'incident (`http_lent`, `src/ops/incidents.pg.ts`, dix lignes au-delà de 2 s) : chaque outil lent a
+  désormais sa ligne et peut évincer la route qui fait l'incident. Un quota par groupe, ou les outils regroupés.
+- Le plafond de 300 lignes par vidage (`MAX_LIGNES_PAR_VIDAGE`) se partage avec les 294 outils : un client qui en appelle
+  beaucoup de distincts dans la minute peut replier les routes suivantes sous `(au-delà du plafond)`, `POST
+  /webhooks/meta` compris, que lit la veille de charge. Peu probable ; réserver les webhooks avant le plafond.
+- Le budget ralentit un peu les routes qui lancent des lectures lentes en parallèle (l'aperçu de `/ops`, neuf lectures
+  lourdes) : à surveiller dans l'onglet Capacité après le déploiement, rien à faire tant qu'aucune n'expire
+  (`budget_connexions_expire` dans les journaux).
+
 ## 🟡 Contacts sans message depuis X jours : ce qui reste de la relecture (2026-12-07, un rouge sous condition corrigé dans le lot)
 
 - La lecture des fils de `purgerDans` (`src/crm/contact-store.pg.ts`) évalue `matchWaIdPredicat` pour chaque couple fiche
