@@ -1264,16 +1264,24 @@ export const OUTILS_AGENT_META: OutilMcp[] = [
     fonction: 'agent_meta',
     description:
       'Switches the Meta Business Agent on or off at Meta, as the switch of the console Home does, with the same effect on '
-      + 'who answers customers. Switched on while the team answers (mode equipe, the default) or while the default '
-      + 'responder is gone, it BECOMES the workspace default responder and answers EVERY customer who writes, replies to '
-      + 'templates included; with another default responder (an AI agent, a scenario, an application), it stays on standby '
-      + 'and only takes the conversations a scenario sends it (its Send to MBA block). Switched off while it is the default '
-      + 'responder, the conversations go back to the team. Meta stops it on all its conversations, ongoing ones included; '
-      + 'switched on again, it only takes new ones. Say this to the person before the call. Returns its state, what was '
-      + 'done at Meta (applied; no_number or not_eligible when there is no agent to switch, and then only the workspace '
-      + 'flag and its default responder change), and responder: who answers customers after the call, as '
-      + 'set_default_responder names it (null if it could not be read).',
-    annotations: ecriture('Switch the Meta Business Agent on or off', true, true),
+      + 'who answers customers. 🔴 Switched on while nobody answers on their own (the team answers, mode equipe, the '
+      + 'default, or the default responder is gone), it would BECOME the workspace default responder and answer EVERY '
+      + 'customer who writes, replies to templates included: that is PREPARED, like set_default_responder in mode "mba". '
+      + 'This call then changes nothing, at Meta or here: it returns the summary and go_live, and the agent is switched on '
+      + 'and answers only when an administrator clicks the button of the go_live link in the console (Claude cannot click '
+      + 'it): show the summary, then give the link; it is refused when the agent cannot be switched on (no connected '
+      + 'number, or not opened by Meta). With another default responder (an AI agent, a scenario, an application), '
+      + 'switching it on happens at once: it stays on standby and only takes the conversations a scenario sends it (its '
+      + 'Send to MBA block). Switching it off happens at once: when it is the default responder, the conversations go back '
+      + 'to the team. Meta stops it on all its conversations, ongoing ones included; switched on again, it only takes new '
+      + 'ones. Say this to the person before the call. Response of a change made at once: its state, what was done at Meta '
+      + '(applied; no_number or not_eligible when there is no agent to switch, and then only the workspace flag changes), '
+      + 'and responder: who answers customers after the call, as set_default_responder names it (null if it could not be '
+      + 'read). Response of a prepared change: recapitulatif and go_live; after the click, get_go_live with its go_live_id '
+      + 'gives the result.',
+    // Monde ouvert : l'écriture part chez Meta. Non idempotente : allumé quand personne ne répond, chaque appel prépare un
+    // nouveau oui, qui remplace le précédent.
+    annotations: ecriture('Switch the Meta Business Agent on or off', false, true),
     entree: {
       type: 'object',
       properties: { enabled: { type: 'boolean', description: 'true switches it on, false switches it off.' } },
@@ -1282,12 +1290,26 @@ export const OUTILS_AGENT_META: OutilMcp[] = [
     },
     ecran: () => LISTES.accueil,
     async executer(deps, tenantId, args, personne) {
-      personneRequise(personne);
+      const p = personneRequise(personne);
       const enabled = args.enabled;
       if (typeof enabled !== 'boolean') throw new RefusOutil('paramètre « enabled » : un booléen', 'invalid_args');
       // Un numéro relié par 360dialog : la phrase des autres outils. Sans ce contrôle, l'éligibilité l'emballerait en « état
       // illisible, réessayez » (`appliquerActivation`), qu'aucun nouvel essai ne changerait.
       await refusSi360dialog(deps, tenantId);
+      // 🔴 Allumé quand personne ne répond (l'équipe, ou une cible disparue), il DEVIENDRAIT le répondeur et répondrait à
+      // tout le monde (la règle de `setMbaEnabled`) : un robot désigné depuis Claude, donc préparé au clic d'un
+      // administrateur (lot 2 du CSM virtuel, B1, décision de Julien du 2026-12-07), par le geste de `set_default_responder`
+      // en mode `mba`, qui allume chez Meta puis désigne : l'état final de l'interrupteur. Allumé en veille (un autre
+      // répondeur en place) et éteint : directs, comme l'équipe choisie depuis Claude.
+      if (enabled && modeEffectif(await deps.agentMeta.reglages.get(tenantId)) === 'equipe') {
+        const oui = valeurOuRefus(await proposer(deps.misesEnLigne, tenantId, p, [{ type: 'configuration_repondeur', choix: { mode: 'mba' } }]));
+        return {
+          recapitulatif: oui.recapitulatif,
+          go_live: boutonDuOui(oui),
+          a_savoir: `Rien n’a changé : un administrateur clique « ${oui.libelle} » dans la console, après avoir lu ce qui change. `
+            + 'Après le clic, get_go_live avec go_live_id dit ce qui a été fait.',
+        };
+      }
       let r: Awaited<ReturnType<typeof appliquerActivation>>;
       try {
         r = await chezMeta(() => appliquerActivation(activationPour(deps.agentMeta), tenantId, enabled));
@@ -1296,10 +1318,10 @@ export const OUTILS_AGENT_META: OutilMcp[] = [
         if (err instanceof MetaARefuse) throw new RefusOutil(META_A_REFUSE, 'conflict', { cause: 'meta_rejected' });
         throw err;
       }
-      // 🔴 Notre drapeau change aussi le répondeur (`setMbaEnabled`) : allumé en mode Équipe, l'agent devient le répondeur
-      // et répond à TOUT LE MONDE ; éteint quand il l'était, l'équipe reprend. Relu après le geste, comme la console relit
-      // sa carte ; sous une offre qui a l'agent de Meta (la seule où l'outil s'exécute), donc les scénarios, `sousLOffre`
-      // n'y change rien. Une relecture ratée ne fait pas passer pour raté un geste fait.
+      // 🔴 Notre drapeau change aussi le répondeur (`setMbaEnabled`) : éteint quand il l'était, l'équipe reprend (allumé
+      // quand personne ne répondait, il est passé par le oui ci-dessus). Relu après le geste, comme la console relit sa
+      // carte ; sous une offre qui a l'agent de Meta (la seule où l'outil s'exécute), donc les scénarios, `sousLOffre` n'y
+      // change rien. Une relecture ratée ne fait pas passer pour raté un geste fait.
       const responder = await deps.agentMeta.reglages.get(tenantId).then(modeEffectif, () => null);
       return { enabled: r.enabled, at_meta: VERS_CHEZ_META[r.chezMeta], phone_number_id: r.phoneNumberId, responder };
     },

@@ -96,8 +96,10 @@ export const AGENDA: Besoin = {
       fiche: 'declencher-un-scenario-automatiquement',
       // Essai 353 : l'invitation était un modèle, reclassé en marketing par Meta, donc muet pour un client sans accord.
       construction: [
-        'L’adresse du bouton est un exemple : mettez celle de la page de réservation que la personne donne. Avec '
-          + 'Calendly, son lien de réservation : le bouton y ajoute de quoi rattacher le rendez-vous au contact.',
+        'L’adresse du bouton est un exemple, que le serveur accepte : remplacez-la par la page de réservation que la '
+          + 'personne donne, ouverte d’abord pour voir qu’elle mène bien à la réservation, et écrite en entier (une '
+          + 'variable {{…}} y est refusée). Avec Calendly, son lien de réservation ; si l’intégration Calendly est '
+          + 'branchée (le niveau Suivi), le bouton y ajoute de quoi rattacher le rendez-vous au contact.',
       ],
       recette: {
         nom: 'Prendre rendez-vous',

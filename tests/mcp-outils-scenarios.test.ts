@@ -9,7 +9,7 @@ import {
   ETIQUETTE_MAX, LIGNES_EXTRACTION_MAX, LIGNES_MENU_MAX, LISTE_OPERATION_MAX, LONGUEUR_CHAMP_MAX, LONGUEUR_URL_FICHIER_MAX,
   MAX_BOUTONS_TEMPLATE, MAX_FICHIERS_RECETTE, MAX_TEXTE_BOUTON_TEMPLATE, NOM_SCENARIO_MAX, OPERATIONS_MAX, PROFONDEUR_MAX_RECETTE,
   REMPLIR_AVEC, SECONDES_ATTENTE_MAX, TEXTE_FORMULAIRE_MAX, TEXTE_QUESTION_MAX, TITRE_LIGNE_MAX, UNITES_ATTENTE, UNITES_ECHEANCE,
-  VALEUR_CHAMP_RECETTE_MAX, FORMES_ETAPE, schemaRecetteDoc,
+  VALEUR_CHAMP_RECETTE_MAX, FORMES_ETAPE, schemaRecetteDoc, LIEN_TEXTE_MAX,
 } from '../src/workflow/recette';
 import { MAX_NODES } from '../src/workflow/graph';
 import { SORTIE_MAX } from '../src/workflow/simulation';
@@ -143,6 +143,16 @@ describe('les outils MCP des scénarios', () => {
   it('🔴 chaque forme d’étape que la recette lit est dite au modèle (livraison 7.5 : « vers_mba » ne l’était pas)', () => {
     const forme = String(outil('create_scenario').entree.properties.entree!.description);
     for (const f of FORMES_ETAPE) expect(forme, `la forme « ${f} » manque à la description de create_scenario`).toContain(`{ "${f}"`);
+  });
+
+  it('🔴 la forme du message dit le bouton de lien (B6 du plan 2026-12-07, jaune 1) : sans elle, Claude réécrirait sans lui un bloc de la console', () => {
+    const forme = String(outil('create_scenario').entree.properties.entree!.description);
+    expect(forme).toContain('"fichier"?, "lien"? }');
+    expect(forme).toContain(`the button label (${LIEN_TEXTE_MAX} characters)`);
+    expect(forme).toContain('never with "reponses"');
+    expect(forme).toContain('no {{variable}}');
+    expect(forme).toContain('keep it when rewriting a step that has it');
+    expect(forme).toContain('with a file, quick replies or a link button');
   });
 
   it('🔴 relecture de la 7g-7 : les textes disent ce que la recette garantit, et ce qu’elle laisse au refus', () => {

@@ -161,6 +161,36 @@ describe('importContacts', () => {
   });
 
   /**
+   * LA DATE À LA FRANÇAISE (plan 2026-12-07, B3, décision de Julien). À l'essai 353, « 09/12/2026 14:30 » importé dans un
+   * champ date et heure était rangé brut, et le rappel de la veille ne partait jamais, sans une erreur nulle part.
+   */
+  it('🔴 une date illisible n’est pas rangée, le contact s’importe, et le rapport dit pourquoi et comment l’écrire', async () => {
+    const contacts = new FakeContactStore();
+    const userFields = new FakeFieldStore();
+    userFields.defs.push({ key: 'date_du_rdv', label: 'Date du RDV', type: 'datetime' }, { key: 'naissance', label: 'Naissance', type: 'date' });
+    const mapping: ColumnMapping = {
+      columns: { tel: { target: 'phone' }, rdv: { target: 'custom', key: 'date_du_rdv' }, ne: { target: 'custom', key: 'naissance' } },
+    };
+    const rows = [
+      { tel: '0612345678', rdv: '09/12/2026 14:30', ne: '1978-08-18' },
+      { tel: '0700000000', rdv: '2026-12-09 14:30', ne: 'le 18 août' },
+      { tel: '0700000001', rdv: '2026-12-09', ne: '' },
+    ];
+    const report = await importContacts({ rows, mapping, tenantId: 't1', optIn: false, autorite: 'import' }, { contacts, userFields });
+    expect(report.created).toBe(3);
+    expect(report.skipped).toBe(0);
+    expect(contacts.byPhone.get('t1|+33612345678')?.fields).toEqual({ naissance: '1978-08-18' });
+    expect(contacts.byPhone.get('t1|+33700000000')?.fields).toMatchObject({ date_du_rdv: expect.stringMatching(/^2026-12-09T14:30/) });
+    expect(contacts.byPhone.get('t1|+33700000000')?.fields).not.toHaveProperty('naissance');
+    expect(contacts.byPhone.get('t1|+33700000001')?.fields).toEqual({});
+    expect(report.errors).toEqual([
+      { line: 2, reason: '« rdv » : la date « 09/12/2026 14:30 » n’est pas rangée, son jour et son mois peuvent s’inverser ; écrivez-la 2026-12-09 14:30' },
+      { line: 3, reason: '« ne » : la date « le 18 août » n’est pas rangée, sa forme n’est pas lue ; écrivez-la 2026-12-09' },
+      { line: 4, reason: '« rdv » : la date « 2026-12-09 » n’est pas rangée, il manque l’heure ; écrivez-la 2026-12-09 14:30' },
+    ]);
+  });
+
+  /**
    * AUDIT-SCALE-2026-08-25.md, R9 : l'import faisait un aller-retour PAR LIGNE, en ligne dans le handler
    * HTTP. À 11 ms d'aller-retour mesurés, un fichier de 5000 lignes dépassait le timeout de 100 s de
    * Cloudflare, et l'opérateur voyait une erreur pendant que le serveur travaillait encore.

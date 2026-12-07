@@ -1,4 +1,5 @@
 import { texteDe } from '../lib/erreur';
+import { MetaApiError } from '../meta/errors';
 /**
  * Allumer ou éteindre l'agent de Meta, en une décision prise côté serveur, qui sait tout, tout le temps : laissé
  * au navigateur, avec une connaissance partielle (session, compte, état chez Meta), l'écran annonçait
@@ -36,9 +37,16 @@ export class EtatMetaIllisible extends Error {
 
 /** Meta a refusé l'écriture. Notre drapeau n'a pas bougé : l'écran continue de dire la vérité. */
 export class MetaARefuse extends Error {
+  /**
+   * Meta a répondu, et ce refus ne se réessaie pas (une `MetaApiError` en 4xx, non rejouable). Sinon (Meta injoignable ou
+   * débordé, une panne chez nous), l'écriture n'a pas abouti sans que Meta ait dit non : le oui d'un administrateur (B1)
+   * reste alors reprenable. La règle de la publication de l'agent de Meta (`src/mba/orchestration-publication.ts`).
+   */
+  readonly definitif: boolean;
   constructor(cause: unknown) {
     super(`Meta a refusé de changer l’état de l’agent : ${texteDe(cause)}`);
     this.name = 'MetaARefuse';
+    this.definitif = cause instanceof MetaApiError && !cause.retryable && cause.httpStatus < 500;
   }
 }
 

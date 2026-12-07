@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import type { CodeApi } from '../api/erreurs';
 import { MAX_NODES } from './graph';
-import { QUESTION_LIMITES, QUESTION_MAX_ROWS, QUESTION_UNITS, UNIT_MS, WAIT_MAX_MS, WAIT_UNITS } from './engine';
+import { QUESTION_LIMITES, QUESTION_MAX_ROWS, QUESTION_UNITS, UNIT_MS, WAIT_MAX_MS, WAIT_UNITS, problemeLienBouton } from './engine';
 import { LONGUEUR_MAX_ETIQUETTE } from '../crm/poser-etiquette';
 import { VALEUR_ACCEPTEE } from '../api/modele-envoi';
 import {
@@ -55,8 +55,8 @@ export interface EtapeMessage {
   /**
    * `lien` : le bouton de lien du message rapide (le message interactif de WhatsApp à bouton de lien), au lieu de réponses rapides, que Meta exclut à
    * côté ; dans la recette depuis le 2026-12-07 (essai 353 : sans lui, le CSM n'avait qu'un modèle de Meta pour inviter
-   * un client qui vient d'écrire). Le moteur l'envoie tel quel (`lienActif`, `lienTexte`, `lienUrl` du bloc), et un lien
-   * Calendly y reçoit de quoi rattacher la réservation au contact.
+   * un client qui vient d'écrire). Le moteur l'envoie tel quel (`lienActif`, `lienTexte`, `lienUrl` du bloc) ; quand
+   * l'intégration Calendly est branchée, un lien Calendly y reçoit de quoi rattacher la réservation au contact.
    */
   message: { texte: string; fichier?: { url: string }; lien?: { texte: string; url: string } };
   reponses?: Branche[];
@@ -230,6 +230,8 @@ export const LONGUEUR_TEXTE_VARIABLE_MAX = 1024;
 export const LONGUEUR_URL_FICHIER_MAX = 2048;
 /** Meta : 20 caractères pour le libellé du bouton de lien d'un message interactif (`display_text`). */
 export const LIEN_TEXTE_MAX = 20;
+/** Le refus d'une adresse de bouton de lien que le moteur n'enverrait pas (`problemeLienBouton`). */
+const ADRESSE_DU_LIEN = 'une adresse http ou https qui se lit, écrite en entier, sans variable {{…}}';
 /** Chaque fichier se télécharge une fois à l'écriture pour être vérifié : leur nombre borne la durée de l'appel. */
 export const MAX_FICHIERS_RECETTE = 10;
 /** Les attributs de la fiche qu'une variable peut citer : le nom du profil WhatsApp et le numéro. */
@@ -349,16 +351,24 @@ const TEMPLATE = z.object({
   langue: z.string().trim().regex(/^[a-z]{2,3}(_[A-Z]{2,3})?$/),
   variables: z.record(z.string().regex(/^[1-9][0-9]{0,2}$/), SOURCE).optional(),
 }).strict();
+/**
+ * Le bouton de lien d'un message rapide, aux règles du moteur (`problemeLienBouton`) dites à l'écriture : un libellé, une
+ * adresse http ou https qui se lit, écrite en entier. Une variable `{{champ}}` y est refusée : le moteur la remplace
+ * contact par contact, et refuse le message entier chez un contact sans ce champ, ce qu'aucune recette ne vérifie.
+ * Exporté pour la relecture d'un bloc de la console (`recette-graphe.ts`) : ce que la recette refuse ne s'y décrit pas.
+ */
+export const LIEN_RECETTE = z.object({
+  texte: z.string().trim().min(1).max(LIEN_TEXTE_MAX),
+  url: z.string().trim().max(LONGUEUR_URL_FICHIER_MAX).regex(/^https?:\/\/[^\s/]+\/?\S*$/),
+}).strict().superRefine((lien, ctx) => {
+  if (problemeLienBouton(lien) !== null) ctx.addIssue({ code: 'custom', path: ['url'], message: ADRESSE_DU_LIEN });
+});
 const MESSAGE = z.object({
   texte: z.string(),
   fichier: z.object({
     url: z.string().trim().max(LONGUEUR_URL_FICHIER_MAX).regex(/^https:\/\/[^\s/]+\/?\S*$/),
   }).strict().optional(),
-  // Les règles de `problemeLienBouton` (moteur), dites à l'écriture : un libellé, une adresse http ou https.
-  lien: z.object({
-    texte: z.string().trim().min(1).max(LIEN_TEXTE_MAX),
-    url: z.string().trim().max(LONGUEUR_URL_FICHIER_MAX).regex(/^https?:\/\/[^\s/]+\/?\S*$/),
-  }).strict().optional(),
+  lien: LIEN_RECETTE.optional(),
 }).strict();
 const AGENT = z.object({ agent_id: z.uuid() }).strict();
 const HUMAIN = z.object({ membre: z.uuid().optional(), groupe: z.uuid().optional() }).strict();
@@ -491,6 +501,8 @@ function phraseZod(i: z.core.$ZodIssue): string {
     case 'invalid_value': return `valeur non admise (${i.values.map(String).join(', ')})`;
     case 'invalid_format': return 'format invalide';
     case 'invalid_key': return 'clé invalide';
+    // Les seuls refus `custom` de ce fichier portent une phrase française (`LIEN_RECETTE`).
+    case 'custom': return i.message;
     default: return 'valeur invalide';
   }
 }
@@ -1157,7 +1169,7 @@ const etapeDoc = z.union([
       }).optional(),
       lien: z.strictObject({
         texte: z.string().min(1).max(LIEN_TEXTE_MAX).describe('The label of the button.'),
-        url: z.string().max(LONGUEUR_URL_FICHIER_MAX).describe('The http or https address the button opens. A Calendly booking link gets what attaches the booking to the contact.'),
+        url: z.string().max(LONGUEUR_URL_FICHIER_MAX).describe('The http or https address the button opens, written in full: no {{variable}}. With the Calendly integration connected, a Calendly booking link also gets what attaches the booking to the contact.'),
       }).optional().describe('ONE link button instead of quick replies (Meta sends one or the other): a message to a contact who has just written, e.g. a booking link, with no template, no Meta review and no consent to attest. The message does not wait: its next step is suite.'),
     }),
     reponses: z.array(brancheDoc.extend({ texte: z.string().min(1).max(MAX_TEXTE_REPONSE_RAPIDE) })).max(MAX_REPONSES_RAPIDES).optional()

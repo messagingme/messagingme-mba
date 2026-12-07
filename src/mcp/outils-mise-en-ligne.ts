@@ -71,32 +71,8 @@ export const vueOutil = (v: VueMiseEnLigne) => ({
   })),
 });
 
-/**
- * Le bouton d'un envoi au oui (B8), tel que l'outil qui le prépare le rend : l'identifiant, ce que dit le bouton, le
- * lien de la page et son échéance, et la consigne. Rien ne part avant le clic d'un admin, que Claude ne peut pas donner.
- */
-export function boutonDuOui(v: VueMiseEnLigne) {
-  const lien = adresseEcran(ECRANS.miseEnLigne(v.id));
-  return {
-    go_live_id: v.id,
-    bouton: v.libelle,
-    lien,
-    expire_le: v.expireLe,
-    // Une correction rend caduques les propositions encore ouvertes sur la même automation : leur lien ne sert plus.
-    ...(v.remplacees && v.remplacees.length > 0
-      ? {
-        remplace: v.remplacees.map((r) => ({ go_live_id: r.id, bouton: r.libelle, changeait: r.change })),
-        remplace_consigne: 'Dis à la personne que les boutons remplacés ne servent plus : seul ce lien règle l’automation. '
-          + 'Il ne porte QUE ses propres changements : ce que changeaient les boutons remplacés (changeait) n’est pas repris. '
-          + 'Pour le garder, prépare un seul bouton avec tous les changements.',
-      }
-      : {}),
-    consigne: `Écris ce lien EN ENTIER à la personne, seul sur sa ligne, en texte simple : ${lien} . Elle seule peut `
-      + `accepter : un administrateur de l’espace, connecté à la console, clique sur « ${v.libelle} » (24 heures pour le `
-      + 'faire). Rien ne part avant. Une fois cliqué, get_go_live (son go_live_id) rend le résultat ; pour une campagne ou '
-      + 'une suppression de contacts, launch_campaign ou delete_contacts le prennent aussi.',
-  };
-}
+/** Le bouton d'un envoi au oui, rendu par chaque outil qui prépare : `./bouton-du-oui.ts`, sans boucle d'imports. */
+export { boutonDuOui } from './bouton-du-oui';
 
 export const OUTILS_MISE_EN_LIGNE: OutilMcp[] = [
   {
@@ -136,8 +112,10 @@ export const OUTILS_MISE_EN_LIGNE: OutilMcp[] = [
       + 'answers whoever writes on WhatsApp and is not already handled, like set_default_responder in mode "scenario"; a '
       + 'scenario never published needs its "publier" in the same go-live). Everything is checked now, without writing. The '
       + 'page shows a summary written by the server; the button expires after 24 hours and works once. If the draft or '
-      + 'the responder changes before the click, the click is refused: prepare the go-live again. After the click, '
-      + 'get_go_live gives the result of each action.',
+      + 'the responder changes before the click, the click is refused: prepare the go-live again. A go-live with '
+      + '"repondeur" replaces the buttons still waiting that set the responder (go_live state "remplacee"), those of '
+      + 'set_default_responder included: the workspace has one responder. After the click, get_go_live gives the result of '
+      + 'each action.',
     annotations: ecriture('Prepare a go-live', false, false),
     entree: {
       type: 'object',
@@ -195,12 +173,13 @@ export const OUTILS_MISE_EN_LIGNE: OutilMcp[] = [
       + 'retry_campaign_recipient, the paid change prepared by change_plan_quantity, set_pro_cancellation or '
       + 'start_pro_now, the revocation prepared by revoke_api_key or revoke_authorized_app, or the team change prepared by '
       + 'invite_member, set_member_role, set_member_disabled or remove_member, or the number change prepared by '
-      + 'set_number_link or disconnect_number (its go_live_id); a '
+      + 'set_number_link or disconnect_number, or the responder prepared by set_default_responder (its go_live_id); a '
       + 'resultat paiement_a_regler, or a refusal with url, gives the Stripe page the '
       + 'administrator pays on. etat: '
       + '"proposee" (waiting for the click), '
-      + '"expiree" (the button expired: prepare it again), "remplacee" (a more recent preparation for the same automation '
-      + 'replaced it: only the latest go_live counts, and its expire_le is the time it was prepared), "en_cours", '
+      + '"expiree" (the button expired: prepare it again), "remplacee" (a more recent preparation for the same automation, '
+      + 'or for who answers the customer, replaced it: only the latest go_live counts, and its expire_le is the time it was '
+      + 'prepared), "en_cours", '
       + '"interrompue" (an outage stopped it: an '
       + 'administrator resumes it by clicking again on the same page), "faite", "echouee" (an action was refused: its '
       + 'resultat says why, and the following actions did not run). Each action has its resultat once run; a send to a '

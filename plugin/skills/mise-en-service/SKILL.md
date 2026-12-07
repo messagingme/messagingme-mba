@@ -319,6 +319,10 @@ whole list. `get_agent` lists the actions, `get_conversation` shows those trigge
 
 `set_default_responder` with `mode: "agent"` and the active agent's id. Only when `get_setup_state` asks for it: if a
 responder is already chosen (Meta's agent, a scenario, the user's application), never change it unless the user asks.
+Nothing changes yet: the call returns a summary and the link of a button. Show the summary, give the link, and ask the
+user (an administrator of the workspace) to click the button in the console; the agent answers customers from that
+click. Until then, `get_setup_state` still shows this step: read `get_go_live` with the `go_live_id` rather than
+preparing a new button, which would replace the one the user is about to click.
 
 ## poser_bulle: the WhatsApp chat bubble
 

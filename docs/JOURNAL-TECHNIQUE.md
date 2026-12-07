@@ -5,6 +5,56 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-07 : CSM virtuel, lot 2, les corrections de l'essai 353, livraison 2 : la page du oui pour un robot répondeur, le texte d'un modèle, les dates refusées à l'import, et les jaunes de la livraison 1
+
+Plan `docs/superpowers/plans/2026-12-07-csm-lot2-corrections-essai-353.md` (B1 à B4, B6, décisions 5 à 7). B2, B3 et
+B6 écrits dans une copie à part sur `bbb55dd71` ; B1 par un implémenteur dans la sienne, puis fusionné fichier par
+fichier.
+
+- **B1, la page du oui pour un robot répondeur** (décisions 2 et 5 de Julien) : depuis Claude, `set_default_responder`
+  en mode agent IA, scénario ou agent de Meta prépare une action `configuration_repondeur`
+  (`src/mise-en-ligne/repondeur.ts`) ; rien ne change avant le clic d'un administrateur, dont le bouton nomme l'effet
+  (« Faire répondre l'agent IA »…), et le récapitulatif dit qui répondra, à quels messages, ce que devient l'équipe.
+  `set_meta_agent_active` fait de même quand l'équipe répond, cas où l'agent de Meta répondrait à tous. Restent
+  immédiats : l'équipe, l'application (décision 6), l'allumage en veille et l'extinction de l'agent de Meta, et la
+  console. Une seule règle de jugement (`jugerChoix`, extrait de `choisirRepondeur`), à la préparation comme au clic ;
+  un nouveau bouton qui règle le répondeur remplace les anciens ; une panne de Meta laisse le oui reprenable, un refus
+  le clôt. Sans migration (les actions du oui sont en jsonb). La compétence `mise-en-service` du plugin le dit (0.3.115).
+- **B2, le texte d'un modèle** (décision 4) : `get_template_status` rend, par langue, le contenu que Meta a gardé (corps
+  et variables, en-tête, pied, boutons), lu dans la liste qui donne déjà la durée de validité et à la même règle : une
+  langue en retard ou une liste illisible rend `contenu: null`, jamais un contenu périmé. La méthode dit de le lire au
+  lieu de le faire recopier.
+- **B3, une date ambiguë refusée à l'import** (décision 3) : pour un champ date ou date et heure, une valeur que
+  `normaliserDate` refuse (jour, mois, année ; sans heure ; illisible) n'est plus rangée brute, le contact entre sans
+  elle et le rapport le dit à sa ligne, avec la forme à écrire. L'aperçu le dit avant (`datesRefuseesDe`, sur le mapping
+  proposé), Claude le lit (`refused_dates`), et l'écran d'import de la console l'affiche pour les colonnes encore
+  importées vers le même champ.
+- **B4** : conclu sans changement du produit, chaque écriture du MCP étant `destructiveHint: true` (décision du
+  2026-10-14) ; le remède est l'étape 8 de la méthode.
+- **B6, les onze jaunes de la relecture de la livraison 1** : la forme d'étape annoncée à Claude et la page API des
+  scénarios disent `lien` ; l'adresse du bouton se juge à l'écriture comme à la relecture par la règle du moteur
+  (`LIEN_RECETTE`, `problemeLienBouton` : une variable `{{champ}}` refusée, une adresse à variable de la console reste à
+  la console) ; `simulate_scenario` montre le bouton ; le secret d'un webhook entrant se génère dans la console
+  (« Générer un secret »), plus par `set_incoming_webhook_secret`, et une garde du catalogue le tient ; les niveaux qui
+  désignent un agent répondeur passent par le oui, garde comprise ; la méthode dit le libellé de chaque page du oui,
+  dérivé du code par un test ; le répondeur hors horaires et la relance de devis disent ce qu'ils font vraiment ;
+  `preview_site` peut cacher une redirection ; les tests visent la borne du libellé et figent l'id, le code et la place
+  d'un bloc de la console réécrit.
+- **Décisions de Julien du jour, contre la recommandation** : le répondeur « votre application » reste immédiat depuis
+  Claude, et la démo de la page Développeurs garde son « C'est en place » juste après `set_default_responder`.
+- **Rayon de souffle** : deux descriptions d'outil (B2, B3) donnaient une consigne à Claude, refusée par la règle du
+  répertoire (`tests/mcp-repertoire.test.ts`), réécrites en faits ; un test du serveur MCP figeait l'ancienne forme de
+  `get_template_status`. Hors du lot, `tests/mcp-calendly.test.ts` (lot A du pilote Calendly, le matin même) comparait
+  à la milliseconde un instant pris avant l'appel : rouge une fois sur trois, même seul ; il l'encadre désormais entre
+  avant et après l'appel (stable six fois sur six, trois mutations de la fenêtre rougissent).
+- **Vérifié** : les mutations dans les deux sens (19 puis 4 pour B1, 13 pour B2, B3 et B6, 3 pour le test Calendly),
+  chacune avec son symptôme, fichiers restaurés à l'empreinte ; le banc PGlite de la mise en ligne (13 sur 13) ; les
+  types, le lint, l'auto-attaque, la console entière et la suite racine, dont les seuls rouges sont des délais dépassés
+  sous charge, verts seuls. **Relecture indépendante** : aucun 🔴 (aucun robot ne répond sans le clic, aucune fuite
+  entre espaces, le remplacement des boutons joué sur PGlite en huit cas) ; douze 🟡 au backlog (`todo.md`). Non mesuré :
+  quels espaces ont des dates non ISO dans un champ date, la sonde en production ayant été refusée par le garde-fou du
+  mode automatique.
+
 ## 2026-12-07 : CSM virtuel, lot 2, les corrections de l'essai 353, livraison 1 : la méthode, les besoins et le bouton de lien dans la recette
 
 Plan `docs/superpowers/plans/2026-12-07-csm-lot2-corrections-essai-353.md` (A et B5). Écrit dans une copie à part, sur
@@ -37,6 +87,8 @@ Plan `docs/superpowers/plans/2026-12-07-csm-lot2-corrections-essai-353.md` (A et
 - **Piège du poste** : sous Git Bash, `ln -s` COPIE un dossier au lieu de le lier, et le `node_modules` partagé est en
   retard sur le verrou (zod 4.4.3 contre 4.6.7) : `sdk-contrat` et `mcp-modeles-format` y sont rouges en local, et un SDK
   régénéré avec lui est faux. La copie a reçu un vrai `npm ci`.
+- **En production** : le run 47858852125 (`migration=aucune`), l'API saine et les workers sur `bbb55dd71`. La
+  compétence n'étant pas publiée, la méthode n'agit qu'aux essais qui la chargent (C1 du plan).
 
 ## 2026-12-07 : WooCommerce, lot 3 : le rattrapage des commandes passées, la preuve par UTM, les critères et les achats
 

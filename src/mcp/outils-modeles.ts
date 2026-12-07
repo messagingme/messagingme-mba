@@ -90,6 +90,32 @@ export const ATTENTE_DUREE_MS = 3_000;
  * `null` et le défaut. Appelée sur une langue que la liste dit comme le statut (`listeEnRetard`), sa catégorie est la
  * même que celle de Meta.
  */
+/**
+ * 🔴 LE TEXTE D'UN MODÈLE RELU (plan `2026-12-07-csm-lot2-corrections-essai-353.md`, B2). À l'essai 353, le CSM devait
+ * demander au client de COPIER depuis la console le texte d'un modèle pour en changer un bouton, faute d'outil qui le
+ * rende ; et, après une coupure, il ne savait plus quelle variable remplissait quoi. Le texte vient de la MÊME liste que la
+ * durée (celle de `list_templates`) : en retard sur Meta, il vaut `null`, comme elle.
+ */
+interface ContenuRelu {
+  corps: string;
+  entete: { format: string; texte?: string } | null;
+  pied: string | null;
+  boutons: Array<{ type: string; texte: string; url?: string }>;
+  boutons_non_relus?: true;
+  carrousel?: true;
+}
+
+function contenuRelu(resume: TemplateSummary): ContenuRelu {
+  return {
+    corps: resume.body,
+    entete: resume.headerFormat ? { format: resume.headerFormat, ...(resume.headerText ? { texte: resume.headerText } : {}) } : null,
+    pied: resume.footer ?? null,
+    boutons: (resume.buttons ?? []).map((b) => ({ type: b.type, texte: b.text, ...(b.url ? { url: b.url } : {}) })),
+    ...(resume.boutonsNonRelus ? { boutons_non_relus: true as const } : {}),
+    ...(resume.isCarousel ? { carrousel: true as const } : {}),
+  };
+}
+
 function dureeRelue(resume: TemplateSummary): DureeRelue {
   const categorie = resume.category.toUpperCase();
   if (categorie !== 'UTILITY' && categorie !== 'MARKETING') {
@@ -448,7 +474,13 @@ export const OUTILS_MODELES: OutilMcp[] = [
       + `${DUREE_PAR_DEFAUT.MARKETING} (30 days) for MARKETING. message_send_ttl_default says whether it is that default. `
       + 'For another category: the period Meta gives, or null without one (message_send_ttl_default true). Both are null '
       + 'when that list is behind what Meta has just returned for the language (missing from it, or another status or '
-      + `category; the next call reads it again), or does not answer within ${ATTENTE_DUREE_MS / 1000} seconds.`,
+      + `category; the next call reads it again), or does not answer within ${ATTENTE_DUREE_MS / 1000} seconds. `
+      + 'And each language gives contenu, what the template says, read from that same list: corps (the body, with its '
+      + '{{1}}, {{2}}... in order), entete (its format, TEXT, IMAGE, VIDEO or DOCUMENT, with texte for a TEXT header; null '
+      + 'without a header), pied (the footer, or null) and boutons (each { type QUICK_REPLY, URL or FLOW, texte, url for a '
+      + 'URL button }, in Meta\'s order; boutons_non_relus true when a phone, copy-code, call or catalog button is shown '
+      + 'there as a quick reply; carrousel true for a carousel). contenu is null when the period is, for the same reasons. '
+      + 'A template\'s text is read here, as Meta keeps it, without copying it from the console.',
     annotations: lecture('Read a template status'),
     entree: {
       type: 'object',
@@ -477,7 +509,8 @@ export const OUTILS_MODELES: OutilMcp[] = [
         const resume = liste?.find((t) => t.name === r.name && t.language === l.language);
         const retard = liste !== null && listeEnRetard(resume, l);
         if (retard) enRetard = true;
-        return { ...l, ...(resume === undefined || retard ? DUREE_INCONNUE : dureeRelue(resume)) };
+        const inconnue = resume === undefined || retard;
+        return { ...l, ...(inconnue ? DUREE_INCONNUE : dureeRelue(resume)), contenu: inconnue ? null : contenuRelu(resume) };
       });
       // La liste dit autre chose que Meta à l'instant : elle s'oublie, et le prochain lecteur la relit (relecture de la 9g).
       if (enRetard) await oublierLaListe(deps, tenantId);

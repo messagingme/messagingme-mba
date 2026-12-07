@@ -11,8 +11,13 @@ import { TENANT, depsScenarios } from './aide/scenarios-api';
  * A10). `tests/csm-catalogue.test.ts` lit chaque recette (`lireRecette`) ; cela ne suffisait pas : la relance de devis
  * commençait par une attente des heures d'ouverture, lisible, mais refusée à l'écriture (« ce scénario ne pourrait pas
  * partir », `ouvertureApi`), et le CSM l'a découvert à l'essai 353, en quatre appels refusés. Ici, chaque recette va jusqu'au
- * bout de `creerScenario`, dans un faux espace qui connaît tout ce qu'elle nomme : les modèles (approuvés, avec ses boutons
- * et ses variables), les champs (au type que ses conditions demandent), les agents (avec les sorties qu'elle suit).
+ * bout de `creerScenario`, dans un faux espace bâti DEPUIS la recette : les modèles (approuvés, avec exactement ses boutons
+ * et ses variables), les champs (texte, sauf ceux d'une `duree`, en date et heure), les agents (avec exactement ses sorties).
+ * ⚠️ CE QU'IL PROUVE : les règles de structure du serveur (l'ouverture, l'attente avant un envoi, les bornes, les branches).
+ * CE QU'IL NE PROUVE PAS : qu'un vrai modèle ou un vrai agent de l'espace a ces boutons ou ces sorties (le faux les recopie ;
+ * le type des champs, lui, est tenu par `tests/csm-catalogue.test.ts`). Et une recette qui nommerait une condition `after`
+ * ou `before` sur une date, un champ nombre ou JSON, un formulaire, une boîte, un appel ou une Sheet hors des faux fixes de
+ * `depsScenarios` rougirait ici à tort : il faudrait alors l'apprendre au faux, pas assouplir la recette.
  */
 
 /** Les étapes d'une recette, à toute profondeur. */

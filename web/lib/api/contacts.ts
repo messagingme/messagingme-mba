@@ -356,6 +356,12 @@ export interface ImportPreview {
    * limite, ou l'API ne le dit pas encore.
    */
   effacements?: number;
+  /**
+   * Les dates que l'import refusera (plan 2026-12-07, B3) : par colonne vers un champ date ou date et heure, selon le
+   * mapping PROPOSÉ, le nombre de lignes de la tête envoyée et la phrase du premier cas. Absent : aucune, ou l'API ne le
+   * dit pas encore. Le rapport de l'import reste la vérité, ligne par ligne.
+   */
+  datesRefusees?: Array<{ colonne: string; champ: string; lignes: number; phrase: string }>;
 }
 
 /** Aperçu : renvoie les colonnes détectées + un mapping suggéré (même parsing que l'import), sur la seule

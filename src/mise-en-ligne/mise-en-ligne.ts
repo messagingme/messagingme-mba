@@ -23,6 +23,10 @@ import {
   ACTION_INCONNUE, estDemandeEnvoi, estEnvoiGarde, executerEnvoi, libelleEnvoi, personneDe, recapitulatifEnvoi, releverEnvoi,
   type ContexteExecution, type DemandeEnvoi, type DepsEnvoisAuOui, type EnvoiGarde,
 } from './envois';
+import {
+  QUITTE_MBA, executerRepondeur, heures, libelleRepondeur, quiRepond, recapitulatifRepondeur, releverRepondeur,
+  type DemandeRepondeur, type RepondeurGarde,
+} from './repondeur';
 import { coerceConfigAvantDate, minutesDuDelai } from '../automation/avant-date';
 import type { ReglageAutomation } from '../automation/reglage';
 import { borneBasseDesDates, echeancesDuOui, enteteEcheances, estPlafonnee, ligneRegleQuittee, lignesEcheances, rappelsAVenir } from '../automation/echeances';
@@ -57,22 +61,30 @@ export const ACTIONS_MAX = 10;
 /** Le bail d'une exécution, renouvelé à chaque action : une exécution tuée se reprend deux minutes après au pire. */
 export const BAIL_EXECUTION_S = 120;
 
-/** Ce que le CSM demande : une publication (`propose_go_live`), ou un envoi (B8, par ses outils). */
+/**
+ * Ce que le CSM demande : une publication (`propose_go_live`), un envoi (B8, par ses outils), ou un robot qui répondra au
+ * client (B1, `set_default_responder`, `./repondeur.ts`).
+ */
 export type DemandeAction =
   | { type: 'publier'; scenario: string }
   | { type: 'restaurer'; scenario: string; version: number }
   | { type: 'repondeur'; scenario: string; delaiHeures?: number }
-  | DemandeEnvoi;
+  | DemandeEnvoi
+  | DemandeRepondeur;
+
+/** Une demande SEULE dans sa mise en ligne, préparée par son outil : un envoi (B8), ou le répondeur de `set_default_responder` (B1). */
+const estSeule = (d: DemandeAction): d is DemandeEnvoi | DemandeRepondeur => d.type === 'configuration_repondeur' || estDemandeEnvoi(d);
 
 /** Une publication, le répondeur compris : ce que `propose_go_live` demande. */
-type DemandePublication = Exclude<DemandeAction, DemandeEnvoi>;
+type DemandePublication = Exclude<DemandeAction, DemandeEnvoi | DemandeRepondeur>;
 
 /** Ce qui est gardé de chaque action : ce qui a été montré, et qui partira tel quel. */
 export type ActionGardee =
   | { type: 'publier'; scenario: string; nom: string; graphe: WorkflowGraph }
   | { type: 'restaurer'; scenario: string; nom: string; version: number; publieeLe: string; graphe: WorkflowGraph }
   | { type: 'repondeur'; scenario: string; nom: string; delaiS: number }
-  | EnvoiGarde;
+  | EnvoiGarde
+  | RepondeurGarde;
 
 export interface DepsMisesEnLigne {
   store: Pick<PgMisesEnLigne, 'inserer' | 'lire' | 'accepter' | 'reclamer' | 'noterResultat' | 'prolonger' | 'terminer' | 'relacher' | 'trouverProposee' | 'remplacerProposees'>;
@@ -85,7 +97,10 @@ export interface DepsMisesEnLigne {
   };
   /** Le jugement des templates de bloc et le ménage : les dépendances de la publication de la console. */
   publication: DepsPublication;
-  /** « Qui répond au client » : le même réglage que la carte de l'Accueil et `set_default_responder`. */
+  /**
+   * « Qui répond au client » : le même réglage que la carte de l'Accueil et `set_default_responder`, pour l'action
+   * `repondeur` d'une publication et pour le robot que `set_default_responder` prépare (B1, `configuration_repondeur`).
+   */
   repondeur: DepsReglageRepondeur;
   /** Les envois au oui (B8) : le câblage des campagnes et de la suppression de contacts, les MÊMES objets que la console. */
   envois: DepsEnvoisAuOui;
@@ -101,7 +116,8 @@ export interface DepsMisesEnLigne {
 const INCONNUE = 'mise en ligne introuvable dans cet espace';
 const EXPIREE = 'ce bouton a expiré (24 heures après sa préparation) : demandez à Claude de préparer à nouveau la mise en ligne.';
 const MODIFIEE = 'ce qui vous a été montré a changé depuis : demandez à Claude de vous remontrer la mise en ligne.';
-const REMPLACEE = 'une demande plus récente règle la même automation : ce bouton est remplacé. Utilisez le dernier bouton que Claude vous a donné.';
+const REMPLACEE = 'une demande plus récente règle la même automation, ou qui répond au client : ce bouton est remplacé. Utilisez le '
+  + 'dernier bouton que Claude vous a donné.';
 /** Le refus d'un bouton qui ne sert plus : remplacé par une demande plus récente, ou échu. */
 const refusEchu = (l: { remplacee: boolean }) => (l.remplacee
   ? refus(409, REMPLACEE, { code: 'remplacee' })
@@ -126,20 +142,23 @@ interface Releve {
  */
 async function relever(deps: DepsMisesEnLigne, tenant: string, demandes: readonly DemandeAction[]): Promise<Issue<Releve>> {
   if (demandes.length === 0 || demandes.length > ACTIONS_MAX) return refus(400, `une mise en ligne porte de 1 à ${ACTIONS_MAX} actions`);
-  // Un envoi (B8) est SEUL dans sa mise en ligne : son bouton nomme un seul effet, et sa reprise ne mêle rien d'autre.
-  const envoi = demandes.find(estDemandeEnvoi);
-  if (envoi !== undefined) {
+  // Un envoi (B8), comme le répondeur de `set_default_responder` (B1), est SEUL dans sa mise en ligne : son bouton nomme un
+  // seul effet, et sa reprise ne mêle rien d'autre.
+  const seule = demandes.find(estSeule);
+  if (seule !== undefined) {
     if (demandes.length !== 1) return refus(400, 'un envoi est seul dans sa mise en ligne');
     const offre = await deps.repondeur.offres.offreDe(tenant);
-    // Ce que le scénario d'une campagne fait partir hors de WhatsApp (B10, livraison 9c) : nommé par les MÊMES dépôts que
-    // la page d'une publication (`tiers`).
-    const r = await releverEnvoi(deps.envois, tenant, offre.droits.fonctions, envoi, deps.maintenant(), deps.tiers);
+    // Ce que le scénario d'une campagne, ou le scénario répondeur, fait partir hors de WhatsApp (B10, livraison 9c) : nommé
+    // par les MÊMES dépôts que la page d'une publication (`tiers`).
+    const r = seule.type === 'configuration_repondeur'
+      ? await releverRepondeur(deps.repondeur, tenant, offre.droits.fonctions, seule.choix, deps.tiers)
+      : await releverEnvoi(deps.envois, tenant, offre.droits.fonctions, seule, deps.maintenant(), deps.tiers);
     return r.ok ? { ok: true, valeur: { gardees: [r.valeur], contexte: [] } } : r;
   }
   // L'offre, pour TOUTE action (publier, restaurer, répondeur : la fonction des scénarios, comme « Publier » de la
   // console) ; relue au clic aussi : un espace redescendu en Base depuis la préparation est refusé.
   if (!(await deps.repondeur.offres.offreDe(tenant)).droits.fonctions.has('scenarios')) return refusFonction('scenarios');
-  const publications = demandes.filter((d): d is DemandePublication => !estDemandeEnvoi(d));
+  const publications = demandes.filter((d): d is DemandePublication => !estSeule(d));
   const ordonnees = [...publications.filter((d) => d.type !== 'repondeur'), ...publications.filter((d) => d.type === 'repondeur')];
   const publiesIci = new Set<string>();
   const gardees: ActionGardee[] = [];
@@ -242,11 +261,15 @@ const demandeDe = (g: ActionGardee): DemandeAction => {
     case 'suppression_widget': return { type: 'suppression_widget', widget: g.widget };
     case 'publication_mba': return { type: 'publication_mba' };
     case 'configuration_connecteur': return { type: 'configuration_connecteur', systeme: g.systeme, changements: g.changements };
+    // Le délai d'un scénario, résolu à la préparation : le clic rejoue celui qui a été montré.
+    case 'configuration_repondeur': return { type: 'configuration_repondeur', choix: g.choix };
   }
 };
 
 /** Le bouton nomme l'effet (décision du 24 novembre) : « Activer sur WhatsApp » dès que le parcours répondra. */
 export function libelleDe(gardees: readonly ActionGardee[]): string {
+  const premiere = gardees.length === 1 ? gardees[0] : undefined;
+  if (premiere?.type === 'configuration_repondeur') return libelleRepondeur(premiere);
   const envoi = gardees.length === 1 && estEnvoiGarde(gardees[0]!) ? gardees[0] : undefined;
   if (envoi !== undefined && estEnvoiGarde(envoi)) return libelleEnvoi(envoi);
   if (gardees.some((g) => g.type === 'repondeur')) return 'Activer sur WhatsApp';
@@ -256,28 +279,16 @@ export function libelleDe(gardees: readonly ActionGardee[]): string {
 }
 
 const blocs = (g: WorkflowGraph): string => `${g.nodes.length} bloc${g.nodes.length > 1 ? 's' : ''}`;
-const heures = (s: number): string => {
-  const h = s / 3600;
-  return h >= 48 && h % 24 === 0 ? `${h / 24} jours` : `${h} heure${h > 1 ? 's' : ''}`;
-};
 const jour = (iso: string): string => new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(iso));
 
-/** Qui répond au client aujourd'hui, en mots : le récapitulatif dit ce que le clic remplace. */
-async function repondeurActuel(deps: DepsMisesEnLigne, tenant: string): Promise<string> {
-  const r = await deps.repondeur.reglages.get(tenant);
-  switch (r.repondeurMode) {
-    case 'agent': {
-      const a = r.repondeurAgentId === null ? null : await deps.repondeur.agents.complet(tenant, r.repondeurAgentId);
-      return a ? `l’agent IA « ${a.label} »` : 'un agent IA';
-    }
-    case 'scenario': {
-      const wf = r.repondeurWorkflowId === null ? null : await deps.scenarios.getById(r.repondeurWorkflowId, tenant);
-      return wf && wf.rayon === 'general' ? `le scénario « ${wf.name} »` : 'un scénario';
-    }
-    case 'mba': return 'l’agent de Meta';
-    case 'application': return 'votre application';
-    case 'equipe': return 'l’équipe';
-  }
+/**
+ * Qui répond au client aujourd'hui, en mots, et ce que le clic fait à l'agent de Meta : le récapitulatif dit ce que le
+ * clic remplace. Le mode qui s'applique sous l'offre (`quiRepond`, la règle du répondeur préparé de B1) ; quitter le mode
+ * `mba` vide la liste de l'agent de Meta, et la page le dit avant le clic (leçon de la livraison 7.3 du lot 7).
+ */
+async function repondeurActuel(deps: DepsMisesEnLigne, tenant: string): Promise<{ qui: string; quitteMba: boolean }> {
+  const [r, offre] = await Promise.all([deps.repondeur.reglages.get(tenant), deps.repondeur.offres.offreDe(tenant)]);
+  return { qui: await quiRepond(deps.repondeur, tenant, r, offre.droits.fonctions), quitteMba: r.repondeurMode === 'mba' };
 }
 
 const NOMS_DE_BLOC: Partial<Record<WorkflowNode['type'], [string, string]>> = {
@@ -421,9 +432,16 @@ async function recapitulatifDe(deps: DepsMisesEnLigne, tenant: string, gardees: 
           + `${part.length > 0 ? ` Il fait partir hors de WhatsApp ${part.join(' ; ')}.` : ''}${perdus === null ? '' : ` ${perdus}`}`);
         break;
       }
-      case 'repondeur':
+      case 'repondeur': {
+        const actuel = await repondeurActuel(deps, tenant);
         lignes.push(`Le scénario « ${g.nom} » répond à qui vous écrit sur WhatsApp sans être déjà pris en charge, au plus une `
-          + `fois toutes les ${heures(g.delaiS)} par contact. Aujourd’hui, c’est ${await repondeurActuel(deps, tenant)} qui répond.`);
+          + `fois toutes les ${heures(g.delaiS)} par contact. Aujourd’hui, c’est ${actuel.qui} qui répond.`);
+        if (actuel.quitteMba) lignes.push(QUITTE_MBA);
+        break;
+      }
+      // Le robot que `set_default_responder` prépare (B1) : tout est dans ce qui est gardé, relu au même moment.
+      case 'configuration_repondeur':
+        lignes.push(...recapitulatifRepondeur(g));
         break;
       case 'campagne':
       case 'suppression':
@@ -516,9 +534,11 @@ export async function proposer(
     empreinte,
     expireLe: new Date(deps.maintenant() + DUREE_MISE_EN_LIGNE_MS),
   });
-  // Une correction rend caduque la proposition précédente sur la même automation (pilote Calendly du CSM, lot B).
+  // Une correction rend caduque la proposition précédente sur la même automation (pilote Calendly du CSM, lot B), et sur le
+  // répondeur de l'espace, qui est UN (B1) : préparé par `set_default_responder` ou par l'action `repondeur` d'une publication.
   const automations = gardees.flatMap((g) => (g.type === 'configuration_automation' ? [g.automation] : []));
-  const remplacees = await deps.store.remplacerProposees(tenant, id, automations);
+  const repondeur = gardees.some((g) => g.type === 'configuration_repondeur' || g.type === 'repondeur');
+  const remplacees = await deps.store.remplacerProposees(tenant, id, { automations, repondeur });
   const v = await lireVue(deps, tenant, id);
   return v.ok && remplacees.length > 0 ? { ok: true, valeur: { ...v.valeur, remplacees } } : v;
 }
@@ -714,6 +734,10 @@ function fonctionDe(a: ActionGardee): Fonction | null {
     case 'repondeur':
     case 'envoi_scenario':
       return 'scenarios';
+    // Le robot que `set_default_responder` prépare (B1) : la fonction de son mode, comme `choisirRepondeur` la juge ; un agent
+    // IA répond dans toutes les offres.
+    case 'configuration_repondeur':
+      return a.choix.mode === 'mba' ? 'agent_meta' : a.choix.mode === 'scenario' ? 'scenarios' : null;
     default: {
       // Une action que cette version ne connaît pas (écrite par une image plus récente) : aucune fonction ici, et
       // `executerAction` la refuse fermée (`action_inconnue`). Le `never` refuse la compilation d'un type oublié plus haut.
@@ -727,6 +751,8 @@ function fonctionDe(a: ActionGardee): Fonction | null {
 async function executerAction(
   deps: DepsMisesEnLigne, tenant: string, a: ActionGardee, auteur: { auth: { userId: string } }, ctx: ContexteExecution,
 ): Promise<ResultatAction> {
+  // Le robot que `set_default_responder` prépare (B1), par le MÊME réglage que l'action `repondeur` ci-dessous.
+  if (a.type === 'configuration_repondeur') return executerRepondeur(deps.repondeur, tenant, a, auteur, deps.tiers);
   if (estEnvoiGarde(a)) return executerEnvoi(deps.envois, tenant, a, auteur, deps.audit, ctx);
   if (a.type === 'repondeur') {
     const r = await choisirRepondeur(deps.repondeur, tenant, { mode: 'scenario', workflowId: a.scenario, delaiS: a.delaiS },

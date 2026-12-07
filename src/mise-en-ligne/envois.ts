@@ -2504,8 +2504,11 @@ function lignesDuChangement(champ: 'Le sujet' | 'Le corps', a: string, b: string
 /** Les scénarios touchés, nommés. */
 const scenariosNommes = (s: readonly string[]): string => s.map(nomSur).join(', ');
 
-/** Un nom saisi (un webhook, un scénario, une campagne), entre guillemets, sans ce qui le ferait passer pour autre chose. */
-const nomSur = (s: string): string => `« ${s.replace(NOM_DEGUISE, '').replace(/\s{2,}/g, ' ').trim()} »`;
+/**
+ * Un nom saisi (un webhook, un scénario, une campagne, un agent IA), entre guillemets, sans ce qui le ferait passer pour
+ * autre chose. Le répondeur préparé par `set_default_responder` (B1) nomme sa cible par lui.
+ */
+export const nomSur = (s: string): string => `« ${s.replace(NOM_DEGUISE, '').replace(/\s{2,}/g, ' ').trim()} »`;
 /** Une durée en secondes, dite en jours, heures, minutes ou secondes entiers. */
 function duree(s: number): string {
   if (s % 86400 === 0) return pluriel(s / 86400, 'jour');

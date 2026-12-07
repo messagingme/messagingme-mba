@@ -17,6 +17,12 @@ produit décidés par Julien. La publication (livraison 9 du plan `2026-12-03-cs
 2. **Une page du oui pour mettre un agent IA en répondeur.** Le CSM ne peut plus le faire seul.
 3. **Une date ambiguë est refusée à l'import**, avec la forme à écrire. Pas d'option « format français ».
 4. **Le texte d'un modèle se lit depuis Claude** : corps, variables, en-tête, pied et boutons.
+5. **La page du oui vaut pour tous les robots** : agent IA, scénario, agent de Meta, y compris
+   `set_meta_agent_active` quand il ferait répondre l'agent de Meta à tous. L'équipe reste immédiate.
+6. **Le répondeur « votre application » reste immédiat** depuis Claude, comme l'équipe (contre la recommandation de le
+   passer au oui).
+7. **La démo de la page Développeurs de la vitrine reste telle quelle**, avec son « C'est en place » juste après
+   `set_default_responder` (contre la recommandation de la corriger).
 
 ## Livraisons
 
@@ -67,7 +73,11 @@ produit décidés par Julien. La publication (livraison 9 du plan `2026-12-03-cs
   normalise pas n'est plus rangé brut ; l'aperçu et le rapport le disent par ligne, avec la forme à écrire
   (`2026-12-09 14:30`). Même chemin pour la console, l'API et `import_contacts`.
 - **B4. Comprendre le refus du mode automatique** de Claude Code sur `update_automation` (allumage préparé, jugé
-  « destructif ») : relire les annotations de l'outil et sa description, corriger si un indice trompe.
+  « destructif ») : relire les annotations de l'outil et sa description, corriger si un indice trompe. **Conclu sans
+  changement du produit** : aucun indice ne trompe, chaque écriture du MCP porte `destructiveHint: true` par décision de
+  Julien du 2026-10-14 (la règle du répertoire de Claude, tenue par `tests/mcp-repertoire.test.ts`), donc le mode
+  automatique la juge destructive, allumage préparé compris. Le remède est dans la méthode (étape 8 : dire ce que
+  faisait l'appel, un oui dans la conversation, une seule relance, jamais un changement de permissions).
 - **B5. La recette décrit le message rapide à bouton de lien** (trouvé en écrivant A5, 2026-12-07). La console sait
   poser un message rapide dont le bouton ouvre une adresse (le moteur l'envoie déjà, et ce bouton rattache une
   réservation Calendly au contact) ; la recette ne le décrit pas, si bien que le CSM n'avait qu'un modèle de Meta pour

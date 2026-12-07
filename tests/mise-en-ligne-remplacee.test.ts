@@ -77,7 +77,7 @@ describe('une correction rend caduque la proposition précédente sur la même a
     const recente = await proposer(m.deps, T, CSM, regler(A_ALLUMEE, DEUX_HEURES));
     if (!recente.ok) throw new Error(recente.erreur);
     // Le remplacement de l'ancienne arrive en retard (sa requête passe après l'insertion de la récente) : il ne touche rien.
-    expect(await m.store.remplacerProposees(T, ancienne.valeur.id, [A_ALLUMEE])).toEqual([]);
+    expect(await m.store.remplacerProposees(T, ancienne.valeur.id, { automations: [A_ALLUMEE], repondeur: false })).toEqual([]);
     const vue = await lireVue(m.deps, T, recente.valeur.id);
     expect(vue.ok && vue.valeur.etat).toBe('proposee');
   });

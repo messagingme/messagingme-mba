@@ -163,6 +163,13 @@ export function CsvImport({ tenantId, requireTag = false, onImported, onBusyChan
 
   const includedCount = preview ? preview.headers.filter((h) => choices[h]?.include).length : 0;
   const hasPhone = preview ? preview.headers.some((h) => choices[h]?.include && choices[h]?.choice === 'phone') : false;
+  // Les dates que l'import refusera (plan 2026-12-07, B3) : l'aperçu les juge sur le mapping PROPOSÉ, où chaque colonne
+  // est importée ; ici, seulement celles que la personne importe encore vers le même champ.
+  const colonnesChoisies = preview ? buildMapping(preview.headers, choices).columns : {};
+  const datesRefusees = (preview?.datesRefusees ?? []).filter((d) => {
+    const m = colonnesChoisies[d.colonne];
+    return m?.target === 'custom' && m.key === d.champ;
+  });
 
   // Étape 1 : choisir le fichier. On lit juste les en-têtes et on enchaîne sur le mapping,
   // sans jamais afficher les données.
@@ -339,6 +346,18 @@ export function CsvImport({ tenantId, requireTag = false, onImported, onBusyChan
             `Your workspace is full: this import will permanently delete ${preview.estime ? 'about ' : ''}${preview.effacements} of your oldest contacts (their conversation, messages and analysis).`,
           )}
         </p>
+      )}
+      {datesRefusees.length > 0 && (
+        <div className="mt-4 text-sm text-danger" data-testid="import-dates-refusees">
+          {datesRefusees.map((d) => (
+            <p key={d.colonne}>
+              {t(
+                `${preview.estime ? 'Au moins ' : ''}${d.lignes} ligne${d.lignes > 1 ? 's' : ''} sans cette date (le contact est importé) : ${d.phrase}`,
+                `${preview.estime ? 'At least ' : ''}${d.lignes} row${d.lignes > 1 ? 's' : ''} without this date (the contact is imported): ${d.phrase}`,
+              )}
+            </p>
+          ))}
+        </div>
       )}
 
       <Bouton enCours={busy}

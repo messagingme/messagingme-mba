@@ -449,8 +449,12 @@ export const OUTILS_FICHES: OutilMcp[] = [
       + 'the first rows, the row count, the mapping it proposes (each column to phone, name, a custom field or ignore) '
       + 'and, when the workspace makes room for new contacts by deleting the oldest, how many new numbers the file '
       + 'carries, how many places are free and how many of the oldest contacts the import would delete for good '
-      + '(oldest_deleted, which import_contacts asks to accept). Then import_contacts, with this mapping or a corrected '
-      + 'one. ' + LOURDE,
+      + '(oldest_deleted, which import_contacts asks to accept). And refused_dates, for each column mapped to a date or '
+      + 'date and time field of the workspace: { column, field, rows: how many rows hold a date the import will NOT store '
+      + '(an ambiguous 09/12/2026, '
+      + 'a day without its time, an unreadable form), sentence: the line of the import report, which says how to write it '
+      + '(2026-12-09 14:30) }; the contact is still imported, without that date. Then import_contacts, with this mapping '
+      + 'or a corrected one. ' + LOURDE,
     annotations: lecture('Preview a contacts import'),
     entree: {
       type: 'object',
@@ -466,7 +470,7 @@ export const OUTILS_FICHES: OutilMcp[] = [
       await plafondCouteux(deps, tenantId);
       const r = await lectureCsv(() => apercuImport(deps.importCsv, tenantId, csv));
       if (!r.ok) throw refusDuCorps(r.statut, r.corps, 'aperçu impossible');
-      const { headers, sampleRows, rowCount, mapping, remplacement } = r.valeur;
+      const { headers, sampleRows, rowCount, mapping, remplacement, datesRefusees } = r.valeur;
       return {
         headers, sample_rows: sampleRows, row_count: rowCount, mapping: mappingEnListe(mapping),
         ...(remplacement ? {
@@ -474,6 +478,9 @@ export const OUTILS_FICHES: OutilMcp[] = [
             new_numbers: remplacement.nouveaux, free_places: remplacement.placesLibres,
             oldest_deleted: Math.max(0, remplacement.nouveaux - remplacement.placesLibres),
           },
+        } : {}),
+        ...(datesRefusees ? {
+          refused_dates: datesRefusees.map((d) => ({ column: d.colonne, field: d.champ, rows: d.lignes, sentence: d.phrase })),
         } : {}),
       };
     },

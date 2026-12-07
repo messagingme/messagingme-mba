@@ -4134,7 +4134,7 @@ export interface operations {
                             lien?: {
                                 /** @description The label of the button. */
                                 texte: string;
-                                /** @description The http or https address the button opens. A Calendly booking link gets what attaches the booking to the contact. */
+                                /** @description The http or https address the button opens, written in full: no {{variable}}. With the Calendly integration connected, a Calendly booking link also gets what attaches the booking to the contact. */
                                 url: string;
                             };
                         };
@@ -4788,7 +4788,7 @@ export interface operations {
                             lien?: {
                                 /** @description The label of the button. */
                                 texte: string;
-                                /** @description The http or https address the button opens. A Calendly booking link gets what attaches the booking to the contact. */
+                                /** @description The http or https address the button opens, written in full: no {{variable}}. With the Calendly integration connected, a Calendly booking link also gets what attaches the booking to the contact. */
                                 url: string;
                             };
                         };

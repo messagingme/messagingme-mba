@@ -27,7 +27,11 @@ const statut = OUTILS.find((o) => o.nom === 'get_template_status')!;
 /** Une langue telle que Meta la rend au statut d'un nom (`statutsDuNom`). */
 type StatutBrut = { name: string; language: string; status: string; category?: string; rejected_reason?: string };
 /** Une langue telle que Meta la rend dans la liste (`list`), sa durée comprise quand elle en a une. */
-type ModeleBrut = { id: string; name: string; language: string; status: string; category: string; message_send_ttl_seconds?: number };
+type ModeleBrut = {
+  id: string; name: string; language: string; status: string; category: string; message_send_ttl_seconds?: number;
+  /** Les composants de Meta (B2) ; absents, un corps « Bonjour ». */
+  components?: unknown[];
+};
 
 /**
  * `liste` : ce que la liste rend, une panne, ou `'jamais'` (une lecture qui ne répond pas). `evenements` : l'ordre des
@@ -45,7 +49,7 @@ function monter(o: { statuts: StatutBrut[]; liste: ModeleBrut[] | Error | 'jamai
     if (parNom) evenements.push('statut');
     const json = parNom
       ? { data: o.statuts }
-      : { data: (o.liste as ModeleBrut[]).map((m) => ({ ...m, components: [{ type: 'BODY', text: 'Bonjour' }] })) };
+      : { data: (o.liste as ModeleBrut[]).map((m) => ({ ...m, components: m.components ?? [{ type: 'BODY', text: 'Bonjour' }] })) };
     return { ok: true, status: 200, json: async () => json } as Response;
   };
   const client = new MetaTemplateClient('tok', 'v23.0', fetchMeta);
@@ -77,6 +81,8 @@ function monter(o: { statuts: StatutBrut[]; liste: ModeleBrut[] | Error | 'jamai
 type Langue = Record<string, unknown> & { language: string };
 const lire = async (deps: DepsMcp, args: Record<string, unknown> = { name: 'essai' }): Promise<Langue[]> =>
   ((await statut.executer(deps, T, args, null)) as { languages: Langue[] }).languages;
+/** Ce que le faux fetch rend pour chaque modèle de la liste : un corps « Bonjour », rien d'autre (B2, le texte relu). */
+const BONJOUR = { corps: 'Bonjour', entete: null, pied: null, boutons: [] };
 const duree = (l: Langue | undefined) => ({ secondes: l?.message_send_ttl_seconds, defaut: l?.message_send_ttl_default });
 
 describe('🔴 get_template_status rend la durée de validité de chaque langue (B10, livraison 9g)', () => {
@@ -96,11 +102,11 @@ describe('🔴 get_template_status rend la durée de validité de chaque langue 
     expect(await lire(deps)).toEqual([
       {
         language: 'fr', status: 'approved', category: 'utility', rejectedReason: null, paramHints: [],
-        message_send_ttl_seconds: 3_600, message_send_ttl_default: false,
+        message_send_ttl_seconds: 3_600, message_send_ttl_default: false, contenu: BONJOUR,
       },
       {
         language: 'en_US', status: 'pending', category: 'utility', rejectedReason: null, paramHints: [],
-        message_send_ttl_seconds: 21_600, message_send_ttl_default: false,
+        message_send_ttl_seconds: 21_600, message_send_ttl_default: false, contenu: BONJOUR,
       },
     ]);
     // Une lecture de la liste pour toutes les langues, celle de l'espace du jeton ; à jour, elle ne s'oublie pas.
@@ -220,7 +226,7 @@ describe('🔴 get_template_status rend la durée de validité de chaque langue 
     });
     expect(await lire(deps)).toEqual([{
       language: 'fr', status: 'pending', category: 'utility', rejectedReason: null, paramHints: [],
-      message_send_ttl_seconds: null, message_send_ttl_default: null,
+      message_send_ttl_seconds: null, message_send_ttl_default: null, contenu: null,
     }]);
     expect(oublis).toEqual([T]);
   });
@@ -234,7 +240,7 @@ describe('🔴 get_template_status rend la durée de validité de chaque langue 
       });
       expect(await lire(deps)).toEqual([{
         language: 'fr', status: 'rejected', category: 'utility', rejectedReason: 'INVALID_FORMAT', paramHints: [],
-        message_send_ttl_seconds: null, message_send_ttl_default: null,
+        message_send_ttl_seconds: null, message_send_ttl_default: null, contenu: null,
       }]);
       expect(listesLues).toEqual([T]);
       expect(oublis).toEqual([]);
@@ -267,7 +273,7 @@ describe('🔴 get_template_status rend la durée de validité de chaque langue 
       await unTour();
       expect(lues).toEqual([{
         language: 'fr', status: 'approved', category: 'utility', rejectedReason: null, paramHints: [],
-        message_send_ttl_seconds: null, message_send_ttl_default: null,
+        message_send_ttl_seconds: null, message_send_ttl_default: null, contenu: null,
       }]);
       expect(espion).toHaveBeenCalledWith('warn', 'mcp_modeles_duree_illisible', { tenantId: T, erreur: `liste des modèles non lue en ${ATTENTE_DUREE_MS} ms` });
       expect(oublis).toEqual([]);
@@ -315,5 +321,34 @@ describe('🔴 get_template_status rend la durée de validité de chaque langue 
 
   it('la parité des adresses le dit : get_template_status sert aussi GET /templates, dont la liste porte la durée', () => {
     expect(ADRESSES['GET /templates']).toEqual({ outils: ['list_templates', 'get_template_status'] });
+  });
+});
+
+describe('🔴 get_template_status rend le texte de chaque langue (plan 2026-12-07, B2)', () => {
+  it('le corps et ses variables, l’en-tête, le pied et les boutons, dans l’ordre de Meta, lus dans la même liste que la durée', async () => {
+    const { deps } = monter({
+      statuts: [{ name: 'essai', language: 'fr', status: 'APPROVED', category: 'UTILITY' }],
+      liste: [{
+        id: '1', name: 'essai', language: 'fr', status: 'APPROVED', category: 'UTILITY',
+        components: [
+          { type: 'HEADER', format: 'TEXT', text: 'Votre devis' },
+          { type: 'BODY', text: 'Bonjour {{1}}, votre devis n°{{2}} est toujours disponible.' },
+          { type: 'FOOTER', text: 'Messaging Me' },
+          { type: 'BUTTONS', buttons: [{ type: 'QUICK_REPLY', text: 'J’ai une question' }, { type: 'URL', text: 'Voir le devis', url: 'https://exemple.fr/devis' }] },
+        ],
+      }],
+    });
+    const [fr] = await lire(deps);
+    expect(fr!.contenu).toEqual({
+      corps: 'Bonjour {{1}}, votre devis n°{{2}} est toujours disponible.',
+      entete: { format: 'TEXT', texte: 'Votre devis' },
+      pied: 'Messaging Me',
+      boutons: [{ type: 'QUICK_REPLY', texte: 'J’ai une question' }, { type: 'URL', texte: 'Voir le devis', url: 'https://exemple.fr/devis' }],
+    });
+  });
+
+  it('la description le dit : le texte se lit ici, sans le recopier de la console (un fait, pas une consigne : règle du répertoire)', () => {
+    expect(statut.description).toContain('contenu');
+    expect(statut.description).toContain('A template\'s text is read here, as Meta keeps it, without copying it from the console.');
   });
 });

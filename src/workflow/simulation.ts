@@ -39,7 +39,7 @@ export type ReponseSimulee =
 /** Un effet que le parcours produirait. Ce qui sort de l'espace (e-mail, appel API) et un agent IA sont nommés, jamais joués. */
 export type EffetSimule =
   | { envoi: 'template'; nom: string; langue: string; boutons: string[] }
-  | { envoi: 'message'; texte: string; reponses: string[]; fichier?: string }
+  | { envoi: 'message'; texte: string; reponses: string[]; fichier?: string; lien?: { texte: string; url: string } }
   | { envoi: 'question'; texte: string; lignes: string[] }
   | { envoi: 'formulaire'; nom: string }
   | { etiquette: string }
@@ -172,7 +172,12 @@ function effetDe(a: WorkflowAction, bloc?: WorkflowNode): EffetSimule {
   switch (a.kind) {
     case 'sendTemplate': return { envoi: 'template', nom: a.templateName, langue: a.language, boutons: a.buttons.map((b) => b.text) };
     case 'sendQuickMessage':
-      return { envoi: 'message', texte: a.body, reponses: reponsesRapides(a.buttons.map((b) => b.text)).map((c) => c.texte), ...(a.mediaUrl ? { fichier: a.mediaUrl } : {}) };
+      return {
+        envoi: 'message', texte: a.body, reponses: reponsesRapides(a.buttons.map((b) => b.text)).map((c) => c.texte),
+        ...(a.mediaUrl ? { fichier: a.mediaUrl } : {}),
+        // Le bouton de lien (B6 du plan 2026-12-07) : montré tel que le bloc le porte, ses variables non remplacées.
+        ...(a.lien ? { lien: { texte: a.lien.texte, url: a.lien.url } } : {}),
+      };
     case 'sendQuestion': return { envoi: 'question', texte: a.body, lignes: a.rows.map((r) => r.title) };
     case 'sendFlow': return { envoi: 'formulaire', nom: a.flowName };
     case 'tag': return { etiquette: a.tag };

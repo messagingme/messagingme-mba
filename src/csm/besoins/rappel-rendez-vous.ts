@@ -190,15 +190,16 @@ const BRANCHE: Niveau = {
   outils: [
     'list_fields', 'create_field', 'list_templates', 'create_template', 'get_template_status', 'list_tags',
     'create_scenario', 'simulate_scenario', 'list_incoming_webhooks', 'create_incoming_webhook',
-    'set_incoming_webhook_secret', 'get_incoming_webhook', 'update_incoming_webhook', 'propose_go_live',
+    'get_incoming_webhook', 'update_incoming_webhook', 'propose_go_live',
     'get_go_live', 'create_automation', 'update_automation',
   ],
   gestesDeLaPersonne: [
     'Coller l’adresse du webhook dans son outil, ou dans Make, n8n ou Zapier entre les deux, pour chaque '
       + 'rendez-vous pris, déplacé ou annulé (méthode POST, corps JSON avec le portable, le nom, la date, l’heure et '
       + 'le statut).',
-    'Y coller aussi le secret du webhook, dans l’en-tête X-Webhook-Secret, quand l’outil sait en poser un (Make, '
-      + 'n8n et Zapier le savent).',
+    'Générer le secret du webhook dans la console (page Webhooks, le webhook, « Générer un secret », sous « Secret '
+      + '(facultatif) » ; il ne s’affiche qu’une fois) et le coller dans son outil, dans l’en-tête X-Webhook-Secret, '
+      + 'quand l’outil sait en poser un (Make, n8n et Zapier le savent).',
     'Prendre, puis annuler, un rendez-vous d’essai dans son outil : le CSM lit ce que l’outil envoie et range chaque '
       + 'valeur.',
     'Dire si l’outil recueille l’accord marketing de ces clients : le webhook ne le déclare que sur sa parole, et le '

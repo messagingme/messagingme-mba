@@ -101,17 +101,18 @@ const SUIVI_PAR_L_AGENT: Niveau = {
     },
     { quoi: 'Du crédit IA', verifiePar: 'get_credit' },
   ],
-  outils: ['get_agent', 'set_agent_tools', 'update_agent', 'test_agent', 'set_default_responder'],
+  outils: ['get_agent', 'set_agent_tools', 'update_agent', 'test_agent', 'set_default_responder', 'get_go_live'],
   gestesDeLaPersonne: [
     'Accepter que l’agent lise les commandes de ses clients pour leur répondre : celles du seul client qui écrit '
       + 'partent au modèle de l’agent.',
     'Valider la phrase qui ajoute le suivi de commande à l’objectif de l’agent : la lecture des commandes et cet '
       + 'objectif agissent aussitôt sur les vraies conversations, sans bouton.',
     'Recharger le crédit IA si le solde ne suffit pas : c’est un paiement, fait par la personne.',
-    'Demander elle-même que l’agent réponde à ses clients, s’il ne le fait pas déjà : ce réglage se fait sur sa '
-      + 'demande explicite, sans bouton.',
+    // Lot 2 du CSM, B1 : désigner un agent IA répondeur se prépare, et part au clic d'un administrateur.
+    'Si l’agent ne répond pas déjà à ses clients : cliquer, dans la console, le bouton « Faire répondre l’agent IA » '
+      + 'que le CSM prépare ; l’agent leur répond à partir de ce clic.',
   ],
-  auOui: [],
+  auOui: ['configuration_repondeur'],
   test: {
     comment: 'Deux messages essayés au bac à sable, chacun débité du crédit IA : « Où en est ma commande ? », où '
       + 'l’agent, qui n’y connaît aucun client, ne doit inventer aucune commande, et une question de retour que sa '

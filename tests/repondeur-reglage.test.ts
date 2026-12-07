@@ -4,7 +4,8 @@ import { FakeQueue } from './fake-queue';
 import { signSession } from '../src/auth/token';
 import type { EmailIdentity, UserAuthStore } from '../src/auth/store';
 import type { AgentsRouteDeps } from '../src/http/agents';
-import { choisirRepondeur, choixDeLAncienneForme, choixDeLAncienneFormeSousLOffre, lireRepondeur, type ChoixRepondeur, type DepsReglageRepondeur } from '../src/repondeur/reglage';
+import { choisirRepondeur, choixDeLAncienneForme, choixDeLAncienneFormeSousLOffre, jugerChoix, lireRepondeur, type ChoixRepondeur, type DepsReglageRepondeur } from '../src/repondeur/reglage';
+import { MetaApiError } from '../src/meta/errors';
 import { DROITS, type Offre } from '../src/offres/offres';
 import { creerListeDeLAgent, PAQUET_LISTE } from '../src/mba/liste';
 import { modifierAgent } from '../src/agent/gestion';
@@ -352,6 +353,30 @@ describe('choisirRepondeur : les refus n’écrivent RIEN', () => {
     expect(await choisir(refuse, { mode: 'mba' })).toMatchObject({ ok: false, statut: 409 });
     expect(refuse.journal).toEqual(['meta:eligible', 'meta:eligible', 'meta:allume']);
     expect(refuse.etat).toMatchObject({ mbaEnabled: false, repondeurMode: 'equipe' });
+  });
+
+  it('🔴 le code du refus sépare un « non » de Meta d’une question qui n’a pas abouti (le oui de B1 reprend la seconde)', async () => {
+    expect(await choisir(monter({ eligible: new Error('401') }), { mode: 'mba' }))
+      .toMatchObject({ ok: false, statut: 409, details: { code: 'meta_indisponible' } });
+    // Meta injoignable, ou débordé (un 5xx) : rien n'est écrit, et ce n'est pas un refus.
+    for (const panne of [new Error('ECONNRESET'), new MetaApiError(503, { message: 'Service unavailable' })]) {
+      expect(await choisir(monter({ chezMeta: panne }), { mode: 'mba' }), panne.message)
+        .toMatchObject({ ok: false, statut: 409, erreur: expect.stringMatching(/^Meta n’a pas répondu/), details: { code: 'meta_indisponible' } });
+    }
+    // Un 4xx que Meta ne rejouerait pas : un refus.
+    expect(await choisir(monter({ chezMeta: new MetaApiError(400, { message: 'Invalid parameter', code: 100 }) }), { mode: 'mba' }))
+      .toMatchObject({ ok: false, statut: 409, erreur: expect.stringMatching(/^Meta a refusé d’allumer son agent/), details: { code: 'meta_refuse' } });
+  });
+
+  it('jugerChoix juge sans rien écrire, ni chez Meta ni chez nous : ce que le choix écrirait, et le nom de sa cible', async () => {
+    const m = monter();
+    expect(await jugerChoix(m.deps, T, { mode: 'agent', agentId: AG }, m.etat))
+      .toEqual({ ok: true, valeur: { ecrit: { mode: 'agent', agentId: AG }, libelle: 'l’agent IA Léa', nom: 'Léa' } });
+    expect(await jugerChoix(m.deps, T, { mode: 'scenario', workflowId: WF }, m.etat))
+      .toMatchObject({ ok: true, valeur: { ecrit: { mode: 'scenario', workflowId: WF, delaiS: 86400 }, nom: 'Bienvenue' } });
+    expect(await jugerChoix(m.deps, T, { mode: 'mba' }, m.etat)).toMatchObject({ ok: true, valeur: { ecrit: { mode: 'mba' }, nom: null } });
+    expect(await jugerChoix(m.deps, T, { mode: 'scenario', workflowId: WF_VIDE }, m.etat)).toMatchObject({ ok: false, statut: 422 });
+    expect([m.journal, m.lignes]).toEqual([[], []]);
   });
 
   it('la cible supprimée entre la lecture et l’écriture : 404 lisible (clé étrangère), une autre panne remonte telle quelle', async () => {

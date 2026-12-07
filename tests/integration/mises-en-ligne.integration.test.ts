@@ -103,7 +103,7 @@ describe.skipIf(!url)('les mises en ligne (Postgres)', () => {
     for (const [i, l] of ordre.entries()) {
       await pool.query(`update mises_en_ligne set cree_le = now() - make_interval(mins => $2) where id = $1`, [l.id, ordre.length - i]);
     }
-    expect(await store().remplacerProposees(tenantId, correction.id, [A]))
+    expect(await store().remplacerProposees(tenantId, correction.id, { automations: [A], repondeur: false }))
       .toEqual([{ id: ancienne.id, libelle: 'Douze heures', change: ['le réglage de son déclencheur'] }]);
     expect(await store().lire(tenantId, ancienne.id)).toMatchObject({ etat: 'proposee', expiree: true, remplacee: true });
     // Le clic sur la remplacée échoue : elle est échue.
@@ -114,7 +114,58 @@ describe.skipIf(!url)('les mises en ligne (Postgres)', () => {
     expect(await store().lire(autreTenant, autreEspace.id)).toMatchObject({ expiree: false, remplacee: false });
     expect(await store().lire(tenantId, dejaAcceptee.id)).toMatchObject({ etat: 'acceptee', remplacee: false });
     // Sans automation à régler, rien n'est touché.
-    expect(await store().remplacerProposees(tenantId, correction.id, [])).toEqual([]);
+    expect(await store().remplacerProposees(tenantId, correction.id, { automations: [], repondeur: false })).toEqual([]);
+  });
+
+  it('🔴 un répondeur préparé remplace les propositions ouvertes qui règlent le répondeur, et elles seules (CSM, lot 2, B1)', async () => {
+    // Un espace à lui : les autres cas de ce fichier laissent des propositions ouvertes dans `tenantId`, dont un répondeur.
+    const espace = (await pool.query<{ id: string }>(`insert into tenants (name) values ('itest-mel-repondeur') returning id`)).rows[0]!.id;
+    const inserer = (actions: ActionGardee[], libelle: string, tenant = espace) => store().inserer(tenant, {
+      proposeePar: csm, autorisationId: autorisation, libelle, recapitulatif: ['x'], actions, empreinte: 'e1',
+      expireLe: new Date(Date.now() + 3_600_000),
+    });
+    const robot = (nom: string) => [{
+      type: 'configuration_repondeur', nom, choix: { mode: 'agent', agentId: randomUUID() },
+      avant: { mode: 'equipe', agentId: null, workflowId: null, adresseId: null, delaiS: 86400, mbaAllume: false },
+      aujourdhui: 'l’équipe', allumeMba: false, quitteMba: false, enLigne: null, tiers: [],
+    }] as unknown as ActionGardee[];
+    const graphe = { nodes: [], edges: [] };
+    const publicationEtRepondeur = [
+      { type: 'publier', scenario: randomUUID(), nom: 'Accueil', graphe },
+      { type: 'repondeur', scenario: randomUUID(), nom: 'Accueil', delaiS: 86400 },
+    ] as unknown as ActionGardee[];
+    const publicationSeule = [{ type: 'publier', scenario: randomUUID(), nom: 'Relance', graphe }] as unknown as ActionGardee[];
+    const automation = [{ type: 'configuration_automation', automation: randomUUID(), nom: 'Rappel', change: ['son nom'] }] as unknown as ActionGardee[];
+    const agentA = await inserer(robot('l’agent IA « A »'), 'Faire répondre l’agent IA');
+    const goLive = await inserer(publicationEtRepondeur, 'Activer sur WhatsApp');
+    const autre = await inserer(publicationSeule, 'Publier les modifications');
+    const auto = await inserer(automation, 'Modifier l’automation');
+    const ailleurs = await inserer(robot('l’agent IA « A »'), 'Faire répondre l’agent IA', autreTenant);
+    const agentB = await inserer(robot('l’agent IA « B »'), 'Faire répondre l’agent IA');
+    const ordre = [agentA, goLive, autre, auto, ailleurs, agentB];
+    for (const [i, l] of ordre.entries()) {
+      await pool.query(`update mises_en_ligne set cree_le = now() - make_interval(mins => $2) where id = $1`, [l.id, ordre.length - i]);
+    }
+    // Ce que chaque remplacée changeait, dit pour l'outil : le répondeur, et les publications d'une mise en ligne qui le portait.
+    const remplacees = await store().remplacerProposees(espace, agentB.id, { automations: [], repondeur: true });
+    expect([...remplacees].sort((a, b) => a.libelle.localeCompare(b.libelle))).toEqual([
+      { id: goLive.id, libelle: 'Activer sur WhatsApp', change: ['la publication du scénario « Accueil »', 'qui répond au client : le scénario « Accueil »'] },
+      { id: agentA.id, libelle: 'Faire répondre l’agent IA', change: ['qui répond au client : l’agent IA « A »'] },
+    ]);
+    for (const remplacee of [agentA.id, goLive.id]) {
+      expect(await store().lire(espace, remplacee), remplacee).toMatchObject({ etat: 'proposee', expiree: true, remplacee: true });
+    }
+    // Ni une publication sans répondeur, ni une automation, ni un autre espace, ni la nouvelle elle-même.
+    for (const intacte of [autre.id, auto.id, agentB.id]) {
+      expect(await store().lire(espace, intacte), intacte).toMatchObject({ expiree: false, remplacee: false });
+    }
+    expect(await store().lire(autreTenant, ailleurs.id)).toMatchObject({ expiree: false, remplacee: false });
+    // Une préparation qui ne règle pas le répondeur (une automation) laisse ouvert un répondeur plus ancien qu'elle.
+    const encore = await inserer(robot('l’agent IA « C »'), 'Faire répondre l’agent IA');
+    await pool.query(`update mises_en_ligne set cree_le = now() - interval '30 minutes' where id = $1`, [encore.id]);
+    expect(await store().remplacerProposees(espace, agentB.id, { automations: [randomUUID()], repondeur: false })).toEqual([]);
+    expect(await store().lire(espace, encore.id)).toMatchObject({ expiree: false, remplacee: false });
+    await pool.query('delete from tenants where id = $1', [espace]);
   });
 
   it('🔴 le clic, en une requête : une seule acceptation, pas échue, sur la même empreinte, dans son espace', async () => {

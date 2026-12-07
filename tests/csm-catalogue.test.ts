@@ -106,6 +106,14 @@ function defautsDuNiveau(n: Niveau): string[] {
   }
   if (n.etiquettes.length > 0 && !n.outils.includes('list_tags')) d.push('pose des étiquettes sans lire celles de l’espace (list_tags)');
   if (n.champs.length > 0 && !n.outils.includes('list_fields')) d.push('pose des champs sans lire ceux de l’espace (list_fields)');
+  // Le secret d'un webhook entrant se génère dans la console et se colle chez l'outil (plan 2026-12-07, B6, jaune 6) :
+  // `set_incoming_webhook_secret` le rendrait au CSM, donc le ferait passer par la conversation.
+  if (n.outils.includes('set_incoming_webhook_secret')) d.push('fait poser le secret d’un webhook par la conversation (set_incoming_webhook_secret)');
+  // Désigner un robot répondeur se prépare et part au clic d'un administrateur (lot 2, B1, décision 5 de Julien). Les
+  // niveaux du catalogue n'y désignent que des robots ; un niveau qui rendrait la main à l'équipe, immédiate, en sortirait.
+  if (n.outils.includes('set_default_responder') && !n.auOui.includes('configuration_repondeur')) {
+    d.push('désigne un répondeur sans la page du oui (configuration_repondeur)');
+  }
   if (n.recette !== undefined) {
     const poses = posesDeLaRecette(n.recette);
     for (const e of poses.etiquettes) if (!n.etiquettes.some((x) => x.nom === e)) d.push(`la recette type pose l’étiquette ${e} sans la déclarer`);
@@ -284,6 +292,18 @@ describe('la garde d’un besoin, prouvée sur un besoin de démonstration', () 
   it('🔴 un nom que rien ne lit : un geste n’existe que si quelque chose le lit', () => {
     const n = { outils: ['list_tags', ...SIMPLE.outils] as NomOutilMcp[], etiquettes: [{ nom: 'lead_chaud', luPar: '  ' }] };
     expect(defauts(avecNiveau(0, n))).toEqual(['niveau 1 : « lead_chaud » : rien ne le lit']);
+  });
+
+  it('🔴 un niveau qui désigne un agent répondeur passe par la page du oui (B1, décision 5 de Julien)', () => {
+    expect(defauts(avecNiveau(1, { outils: [...SUIVI.outils, 'set_default_responder'] as NomOutilMcp[] })))
+      .toEqual(['niveau 2 : désigne un répondeur sans la page du oui (configuration_repondeur)']);
+    expect(defauts(avecNiveau(1, { outils: [...SUIVI.outils, 'set_default_responder'] as NomOutilMcp[], auOui: [...SUIVI.auOui, 'configuration_repondeur'] })))
+      .toEqual([]);
+  });
+
+  it('🔴 le secret d’un webhook ne passe jamais par la conversation : la personne le génère dans la console (B6, jaune 6)', () => {
+    expect(defauts(avecNiveau(1, { outils: [...SUIVI.outils, 'set_incoming_webhook_secret'] as NomOutilMcp[] })))
+      .toEqual(['niveau 2 : fait poser le secret d’un webhook par la conversation (set_incoming_webhook_secret)']);
   });
 
   it('🔴 réutiliser avant de créer : poser des étiquettes ou des champs sans lire ceux de l’espace', () => {

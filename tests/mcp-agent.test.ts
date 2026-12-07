@@ -72,6 +72,9 @@ import { OUTILS_MISE_EN_LIGNE } from '../src/mcp/outils-mise-en-ligne';
 import { OUTILS_PREREQUIS } from '../src/mcp/outils-prerequis';
 import { OUTILS_FICHES } from '../src/mcp/outils-fiches';
 import { OUTILS_INBOX } from '../src/mcp/outils-inbox';
+import { accepter } from '../src/mise-en-ligne/mise-en-ligne';
+import { QUITTE_MBA } from '../src/mise-en-ligne/repondeur';
+import { ADMIN as ADMIN_CLIC, monter as monterOui } from './mise-en-ligne-fixtures';
 
 /**
  * LES OUTILS MCP DE L'AGENT IA ET DU CRÉDIT (lot 8a, livraison B), montés par `buildServer` derrière la vraie garde
@@ -442,6 +445,14 @@ function monter(o: Options & { usage?: GardeUsageMemoire } = {}) {
     },
   };
 
+  /**
+   * Le oui de mise en ligne (CSM, lot 2, B1) : son magasin en mémoire, et le MÊME répondeur que les outils, comme le câblage
+   * de `src/index.ts`. La personne du jeton prépare, un administrateur clique (`ADMIN_CLIC`).
+   */
+  const oui = monterOui();
+  oui.deps.repondeur = agentIa.repondeur;
+  oui.store.admins.add(PERSONNE);
+
   const mcp: CablageMcp = {
     ...mcpNumeroInerte,
     ...mcpAgentMetaInerte,
@@ -463,6 +474,7 @@ function monter(o: Options & { usage?: GardeUsageMemoire } = {}) {
     ...mcpFilInerte,
     ...mcpJournalMuet,
     ...mcpMisesEnLigneInertes,
+    misesEnLigne: oui.deps,
     estDesabonne: jamaisDesabonne,
     inbox: {
       ...mcpInerte,
@@ -516,7 +528,7 @@ function monter(o: Options & { usage?: GardeUsageMemoire } = {}) {
     agentKnowledge: connaissance,
     v1: { apiKeys: new FaussesCles(), oauth: new FauxJetons(), contacts: contactsV1Muets(), mcp },
   });
-  return { server, cap, agent: () => agent };
+  return { server, cap, agent: () => agent, oui };
 }
 
 type Serveur = ReturnType<typeof monter>['server'];
@@ -1320,71 +1332,137 @@ describe('les outils de l’agent appellent les fonctions de la console, dans l�
   });
 });
 
-describe('🔴 qui répond au client (lot 5, RC6) : set_default_responder et list_agents, par la fonction de la console', () => {
-  it('l’ANCIENNE forme { agent_id } désigne un agent ACTIF ; l’agent de Meta n’est plus éteint, mais quitte le rôle (sa liste vidée)', async () => {
-    const { server, cap } = monter({ statut: 'active', mbaAllume: true });
+/**
+ * 🔴 DEPUIS CLAUDE, UN ROBOT QUI RÉPONDRA AUX CLIENTS SE PRÉPARE (CSM, lot 2, B1, décision de Julien du 2026-12-07) : un agent
+ * IA, un scénario ou l'agent de Meta ne répond qu'au clic d'un administrateur sur la page du oui ; l'équipe et l'application
+ * restent immédiates. Le chemin complet : le vrai serveur MCP, la vraie fonction du répondeur, le oui en mémoire.
+ */
+describe('🔴 qui répond au client (lot 5, RC6 ; CSM, lot 2, B1) : set_default_responder et list_agents, par la fonction de la console', () => {
+  type Prepare = { mode: string; recapitulatif: string[]; go_live: { go_live_id: string; bouton: string; lien: string }; a_savoir: string };
+  /** Le clic d'un administrateur sur la page du oui : la route de la console, jamais un outil. */
+  const cliquer = async (m: ReturnType<typeof monter>, id: string) => {
+    const r = await accepter(m.oui.deps, 't1', id, ADMIN_CLIC);
+    if (!r.ok) throw new Error(r.erreur);
+    return r.valeur;
+  };
+
+  it('🔴 l’ANCIENNE forme { agent_id } PRÉPARE un agent ACTIF : rien ne change avant le clic ; au clic, l’agent de Meta reste allumé mais quitte le rôle (sa liste vidée)', async () => {
+    const m = monter({ statut: 'active', mbaAllume: true });
+    const { server, cap } = m;
     const r = await appeler(server, JETON.brut, 'set_default_responder', { agent_id: AG });
     expect(r.isError, r.texte).toBe(false);
-    expect(r.json()).toEqual({
-      mode: 'agent', agent_id: AG, workflow_id: null, adresse_id: null, delai_heures: 24, agent_de_meta_allume: false,
-      liste_meta: { retires: 2, refuses: 0 }, repondeur_agent_id: AG,
+    const oui = r.json() as Prepare;
+    expect(oui).toMatchObject({ mode: 'agent', go_live: { bouton: 'Faire répondre l’agent IA' } });
+    expect(oui.recapitulatif[0]).toMatch(/^L’agent IA « Conseiller » répond au client dès votre clic : à chaque nouveau contact/);
+    // Ce qu'il remplace, et ce que devient l'agent de Meta, dits avant le clic (leçon de la 7.3).
+    expect(oui.recapitulatif).toContain('Aujourd’hui, c’est l’agent de Meta qui répond.');
+    expect(oui.recapitulatif).toContain(QUITTE_MBA);
+    expect(oui.a_savoir).toMatch(/^Rien n’a changé : un administrateur clique « Faire répondre l’agent IA »/);
+    // Rien n'est écrit, ni chez nous ni chez Meta, et list_agents ne le dit pas répondeur.
+    expect([cap.repondeurs, cap.vidages, cap.allumages, cap.historique]).toEqual([[], [], [], []]);
+    expect((await appeler(server, JETON.brut, 'list_agents')).json().agents[0].repondeur).toBe(false);
+    // Le clic l'écrit, au nom de l'administrateur qui clique : aucun appel chez Meta, sa liste vidée.
+    expect(await cliquer(m, oui.go_live.go_live_id)).toMatchObject({
+      etat: 'faite', actions: [{ type: 'configuration_repondeur', resultat: { ok: true, etat: 'branche' } }],
     });
-    // Aucun appel chez Meta : allumé, l'agent de Meta reste disponible, en veille.
     expect(cap.allumages).toEqual([]);
     expect(cap.vidages).toEqual(['t1']);
     expect(cap.repondeurs).toEqual([AG]);
-    expect(cap.historique).toMatchObject([{ element: 'repondeur', origine: 'mcp', acteurId: PERSONNE, surfaceId: AG }]);
-    // Et list_agents le dit.
+    expect(cap.historique).toMatchObject([{ element: 'repondeur', origine: 'mcp', acteurId: ADMIN_CLIC.userId, surfaceId: AG }]);
     expect((await appeler(server, JETON.brut, 'list_agents')).json().agents).toEqual([
       { id: AG, label: 'Conseiller', status: 'active', nb_manques: 0, repondeur: true },
     ]);
+    // Déjà en place : l'outil le rend tout de suite, sans bouton ni écriture.
+    const encore = await appeler(server, JETON.brut, 'set_default_responder', { mode: 'agent', agent_id: AG });
+    expect(encore.json()).toEqual({
+      mode: 'agent', agent_id: AG, workflow_id: null, adresse_id: null, delai_heures: 24, agent_de_meta_allume: false,
+      liste_meta: { retires: 0, refuses: 0 }, repondeur_agent_id: AG,
+    });
+    expect(m.oui.store.lignes.size).toBe(1);
+    expect(cap.repondeurs).toEqual([AG]);
     await server.close();
   });
 
-  it('🔴 un agent en brouillon est refusé, sans rien éteindre ni écrire', async () => {
-    const { server, cap } = monter({ statut: 'draft', mbaAllume: true });
-    const r = await appeler(server, JETON.brut, 'set_default_responder', { agent_id: AG });
+  it('🔴 un agent en brouillon est refusé dès la préparation : aucun bouton, rien d’éteint ni d’écrit', async () => {
+    const m = monter({ statut: 'draft', mbaAllume: true });
+    const r = await appeler(m.server, JETON.brut, 'set_default_responder', { agent_id: AG });
     expect(r.isError).toBe(true);
     expect(r.texte).toMatch(/seul un agent actif peut répondre au client/);
-    expect([cap.allumages, cap.vidages, cap.repondeurs]).toEqual([[], [], []]);
-    await server.close();
+    expect([m.cap.allumages, m.cap.vidages, m.cap.repondeurs]).toEqual([[], [], []]);
+    expect(m.oui.store.lignes.size).toBe(0);
+    await m.server.close();
   });
 
-  it('ancienne forme : null = l’équipe quand l’agent de Meta est éteint ; un agent d’un autre espace est inconnu ; rien = refusé', async () => {
-    const { server, cap } = monter({ statut: 'active', repondeurAgentId: AG });
-    const r = await appeler(server, JETON.brut, 'set_default_responder', { agent_id: null });
+  it('ancienne forme : null = l’équipe quand l’agent de Meta est éteint, TOUT DE SUITE ; un agent d’un autre espace est inconnu ; rien = refusé', async () => {
+    const m = monter({ statut: 'active', repondeurAgentId: AG });
+    const r = await appeler(m.server, JETON.brut, 'set_default_responder', { agent_id: null });
     expect(r.json()).toMatchObject({ mode: 'equipe', repondeur_agent_id: null });
-    expect(cap.repondeurs).toEqual(['equipe']);
-    expect((await appeler(server, JETON_T2.brut, 'set_default_responder', { agent_id: AG })).texte).toBe('agent introuvable');
-    expect((await appeler(server, JETON.brut, 'set_default_responder', {})).isError).toBe(true);
-    expect(cap.repondeurs).toEqual(['equipe']);
-    await server.close();
+    expect(m.cap.repondeurs).toEqual(['equipe']);
+    expect((await appeler(m.server, JETON_T2.brut, 'set_default_responder', { agent_id: AG })).texte).toBe('agent introuvable');
+    expect((await appeler(m.server, JETON.brut, 'set_default_responder', {})).isError).toBe(true);
+    expect(m.cap.repondeurs).toEqual(['equipe']);
+    expect(m.oui.store.lignes.size).toBe(0);
+    await m.server.close();
   });
 
-  it('ancienne forme : null = l’agent de Meta quand il est allumé (en veille derrière l’agent IA)', async () => {
-    const { server, cap } = monter({ statut: 'active', repondeurAgentId: AG, mbaAllume: true });
-    expect((await appeler(server, JETON.brut, 'set_default_responder', { agent_id: null })).json()).toMatchObject({ mode: 'mba', agent_de_meta_allume: false });
-    expect(cap.repondeurs).toEqual(['mba']);
-    await server.close();
+  it('ancienne forme : null = l’agent de Meta quand il est allumé (en veille derrière l’agent IA) : préparé, il répond au clic', async () => {
+    const m = monter({ statut: 'active', repondeurAgentId: AG, mbaAllume: true });
+    const oui = (await appeler(m.server, JETON.brut, 'set_default_responder', { agent_id: null })).json() as Prepare;
+    expect(oui).toMatchObject({ mode: 'mba', go_live: { bouton: 'Faire répondre l’agent de Meta' } });
+    expect(oui.recapitulatif[0]).toMatch(/^L’agent de Meta, déjà allumé, répond au client dès votre clic : à toute personne qui écrit/);
+    expect(oui.recapitulatif).toContain('Aujourd’hui, c’est l’agent IA « Conseiller » qui répond.');
+    expect(m.cap.repondeurs).toEqual([]);
+    await cliquer(m, oui.go_live.go_live_id);
+    expect(m.cap.repondeurs).toEqual(['mba']);
+    expect(m.cap.allumages).toEqual([]);
+    await m.server.close();
   });
 
-  it('🔴 les quatre positions : un scénario publié et son délai en heures, l’agent de Meta allumé par le geste, l’équipe ; un mode inconnu est refusé', async () => {
-    const { server, cap } = monter({ statut: 'active' });
+  it('🔴 les cinq positions : un scénario publié et son délai, l’agent de Meta allumé AU CLIC, préparés ; l’équipe tout de suite ; un mode inconnu est refusé', async () => {
+    const m = monter({ statut: 'active' });
+    const { server, cap } = m;
     const s = await appeler(server, JETON.brut, 'set_default_responder', { mode: 'scenario', workflow_id: WF_MCP, delai_heures: 6 });
     expect(s.isError, s.texte).toBe(false);
-    expect(s.json()).toMatchObject({ mode: 'scenario', workflow_id: WF_MCP, delai_heures: 6, repondeur_agent_id: null });
-    const m = await appeler(server, JETON.brut, 'set_default_responder', { mode: 'mba' });
-    expect(m.json()).toMatchObject({ mode: 'mba', agent_de_meta_allume: true });
+    const scenario = s.json() as Prepare;
+    expect(scenario).toMatchObject({ mode: 'scenario', go_live: { bouton: 'Faire répondre le scénario' } });
+    expect(scenario.recapitulatif[0]).toContain('Le scénario « Bienvenue » répond au client dès votre clic');
+    expect(scenario.recapitulatif[0]).toContain('au plus une fois toutes les 6 heures par contact');
+    expect(cap.repondeurs).toEqual([]);
+    await cliquer(m, scenario.go_live.go_live_id);
+    expect(cap.repondeurs).toEqual([`${WF_MCP}/21600`]);
+    // L'agent de Meta éteint : le bouton dit qu'il l'allume, et rien ne part chez Meta avant le clic.
+    const mba = (await appeler(server, JETON.brut, 'set_default_responder', { mode: 'mba' })).json() as Prepare;
+    expect(mba).toMatchObject({ mode: 'mba', go_live: { bouton: 'Allumer l’agent de Meta et le faire répondre' } });
+    expect(mba.recapitulatif[0]).toMatch(/^L’agent de Meta s’allume chez Meta dès votre clic/);
+    expect(cap.allumages).toEqual([]);
+    await cliquer(m, mba.go_live.go_live_id);
     expect(cap.allumages).toEqual(['t1']);
+    // L'équipe : tout de suite, sans bouton ; quitter l'agent de Meta vide sa liste.
     expect((await appeler(server, JETON.brut, 'set_default_responder', { mode: 'equipe' })).json()).toMatchObject({ mode: 'equipe', liste_meta: { retires: 2, refuses: 0 } });
     expect((await appeler(server, JETON.brut, 'set_default_responder', { mode: 'robot' })).isError).toBe(true);
     expect((await appeler(server, JETON.brut, 'set_default_responder', { mode: 'scenario' })).isError).toBe(true);
-    // « application » (lot 12 B) : l'adresse est requise, et une adresse inconnue de l'espace est refusée sans rien écrire.
+    // « application » (lot 12 B) : tout de suite aussi ; l'adresse est requise, et une adresse inconnue est refusée sans rien écrire.
     expect((await appeler(server, JETON.brut, 'set_default_responder', { mode: 'application' })).isError).toBe(true);
     expect((await appeler(server, JETON.brut, 'set_default_responder', { mode: 'application', adresse_id: AG })).texte).toBe('adresse de webhook sortant introuvable');
     expect((await appeler(server, JETON_T2.brut, 'set_default_responder', { mode: 'scenario', workflow_id: WF_MCP })).texte).toBe('scénario introuvable');
     expect(cap.repondeurs).toEqual([`${WF_MCP}/21600`, 'mba', 'equipe']);
+    expect(m.oui.store.lignes.size).toBe(2);
     await server.close();
+  });
+
+  it('🔴 un second robot préparé remplace le premier bouton : son clic est refusé, le dernier passe', async () => {
+    const m = monter({ statut: 'active', mbaAllume: true });
+    const premier = (await appeler(m.server, JETON.brut, 'set_default_responder', { mode: 'agent', agent_id: AG })).json() as Prepare;
+    const second = await appeler(m.server, JETON.brut, 'set_default_responder', { mode: 'scenario', workflow_id: WF_MCP });
+    expect(second.json().go_live.remplace).toEqual([
+      { go_live_id: premier.go_live.go_live_id, bouton: 'Faire répondre l’agent IA', changeait: ['qui répond au client : l’agent IA « Conseiller »'] },
+    ]);
+    const ancien = await accepter(m.oui.deps, 't1', premier.go_live.go_live_id, ADMIN_CLIC);
+    expect(!ancien.ok && ancien.details).toMatchObject({ code: 'remplacee' });
+    expect(m.cap.repondeurs).toEqual([]);
+    await cliquer(m, second.json().go_live.go_live_id);
+    expect(m.cap.repondeurs).toEqual([`${WF_MCP}/86400`]);
+    await m.server.close();
   });
 
   it('🔴 désactiver l’agent répondeur par activate_agent lui retire le rôle', async () => {

@@ -14,7 +14,7 @@ import type { DepsPublication } from '../src/workflow/modeles-de-bloc';
 import {
   proposer, type ActionGardee, type DemandeAction, type DepsMisesEnLigne, type ResultatAction,
 } from '../src/mise-en-ligne/mise-en-ligne';
-import type { IssueAcceptation, LigneMiseEnLigne, Reclamation } from '../src/mise-en-ligne/store.pg';
+import { ceQueChangeait, type IssueAcceptation, type LigneMiseEnLigne, type Reclamation } from '../src/mise-en-ligne/store.pg';
 import { envoisAuOuiInertes, modelesDeBlocInertes } from './routes-inertes';
 import { RECAPITULATIF_EFFACE, type DepsEnvoisAuOui } from '../src/mise-en-ligne/envois';
 import type { AppelNomme } from '../src/mise-en-ligne/ce-qui-part';
@@ -101,22 +101,24 @@ export class FauxMisesEnLigne {
 
   /**
    * La règle de `PgMisesEnLigne.remplacerProposees` : les ouvertes de l'espace, autres que `nouvelle` et PLUS ANCIENNES
-   * qu'elle (`(cree_le, id)`), qui règlent l'une des automations ; chacune rend ce qu'elle changeait.
+   * qu'elle (`(cree_le, id)`), qui règlent l'une des automations, ou le répondeur (B1 : le robot de `set_default_responder`,
+   * ou l'action `repondeur` d'une publication) ; chacune rend ce qu'elle changeait, par la fonction du magasin.
    */
   async remplacerProposees(
-    tenant: string, nouvelle: string, automations: readonly string[],
+    tenant: string, nouvelle: string, cibles: { automations: readonly string[]; repondeur: boolean },
   ): Promise<Array<{ id: string; libelle: string; change: string[] }>> {
     const n = this.a(tenant, nouvelle);
-    if (automations.length === 0 || n === null) return [];
+    if ((cibles.automations.length === 0 && !cibles.repondeur) || n === null) return [];
     const out: Array<{ id: string; libelle: string; change: string[] }> = [];
     for (const l of this.lignes.values()) {
       if (l.tenant !== tenant || l.id === nouvelle || l.etat !== 'proposee' || l.expireLe <= this.horloge.now) continue;
       const plusAncienne = l.creeLe < n.creeLe || (l.creeLe === n.creeLe && l.rang < n.rang);
       if (!plusAncienne) continue;
-      const vise = l.actions.some((a) => a.type === 'configuration_automation' && automations.includes(a.automation));
+      const vise = l.actions.some((a) => (a.type === 'configuration_automation' && cibles.automations.includes(a.automation))
+        || (cibles.repondeur && (a.type === 'configuration_repondeur' || a.type === 'repondeur')));
       if (!vise) continue;
       l.expireLe = l.creeLe;
-      out.push({ id: l.id, libelle: l.libelle, change: l.actions.flatMap((a) => (a.type === 'configuration_automation' ? a.change : [])) });
+      out.push({ id: l.id, libelle: l.libelle, change: ceQueChangeait(l.actions) });
     }
     return out;
   }

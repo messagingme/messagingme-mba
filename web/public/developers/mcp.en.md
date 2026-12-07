@@ -177,7 +177,7 @@ Tools marked "OAuth connection required" act on behalf of a person: an API key d
 | delete_agent_action | mcp:write OAuth connection required | Delete an AI agent action. |
 | test_agent | mcp:write OAuth connection required | Try an AI agent on a mock conversation. Each try is charged to the credit. |
 | activate_agent | mcp:write OAuth connection required | Activate a complete AI agent, or deactivate it. It answers in a published scenario, or if chosen to answer the customer. |
-| set_default_responder | mcp:write OAuth connection required | Choose who answers the customer (a new contact, and every message nobody handles): Meta’s agent, an active AI agent, a published scenario, the team, or your app (an outgoing webhook address). Outside Meta’s agent mode, it stays on standby. |
+| set_default_responder | mcp:write OAuth connection required | Choose who answers the customer (a new contact, and every message nobody handles): Meta’s agent, an active AI agent, a published scenario, the team, or your app (an outgoing webhook address). A robot (Meta’s agent, an AI agent, a scenario) happens at the click of an admin; the team and your app, at once. Outside Meta’s agent mode, it stays on standby. |
 | set_transfer_mode | mcp:write OAuth connection required | Set what AI agents promise about team availability when they hand over. |
 | set_business_hours | mcp:write OAuth connection required | Set the workspace’s opening hours and time zone: the ones AI agents announce outside hours. |
 | get_business_hours | mcp:read | Read the workspace’s opening hours and time zone. |
@@ -252,7 +252,7 @@ Tools marked "OAuth connection required" act on behalf of a person: an API key d
 | add_meta_agent_file | mcp:write OAuth connection required | Add a document to the Meta Business Agent knowledge, from its address. |
 | delete_meta_agent_file | mcp:write OAuth connection required | Remove a document from the Meta Business Agent knowledge. |
 | update_meta_agent_settings | mcp:write OAuth connection required | Set the Meta Business Agent: phrases it never says, follow-up, hand-off message. |
-| set_meta_agent_active | mcp:write OAuth connection required | Switch the Meta Business Agent on or off; switched on while the team answers, it becomes the responder. |
+| set_meta_agent_active | mcp:write OAuth connection required | Switch the Meta Business Agent on or off; switched on while the team answers, it becomes the responder, at the click of an admin. |
 | get_meta_agent_budget | mcp:read | The Meta Business Agent cap: in tokens, the spend; in replies, each conversation. |
 | set_meta_agent_budget | mcp:write OAuth connection required | Set or remove the Meta Business Agent cap, in tokens (the spend) or in replies (per conversation). |
 | get_meta_agent_stats | mcp:read | The Meta Business Agent dashboard over 30 days: conversations, tools, messages. |

@@ -111,6 +111,7 @@ describe('get_calendly_state', () => {
     });
     const avant = Date.now();
     const r = await outil.executer(m.deps, T, {}, personne as never) as { follow_ups: { last_7_days: unknown[]; to_check: unknown[] } };
+    const apres = Date.now();
     expect(r.follow_ups.last_7_days).toEqual([
       { state: 'sent', reason: null, count: 4 },
       { state: 'skipped', reason: 'booked_since_invitation', count: 9 },
@@ -120,9 +121,10 @@ describe('get_calendly_state', () => {
       automation_id: 'a1', automation_name: 'Relance RDV', contact_id: 'c1', contact_name: 'Léa', invited_at: '2026-12-07T09:00:00.000Z',
       due_at: '2026-12-08T09:00:00.000Z', state: 'suspended', reason: 'deliveries_delayed', attempts: 3, decided_at: '2026-12-08T09:05:00.000Z',
     }]);
-    // Sept jours, comptés depuis l'appel.
-    expect(avant - m.relances.depuis[0]!.getTime()).toBeGreaterThanOrEqual(7 * 86_400_000);
-    expect(avant - m.relances.depuis[0]!.getTime()).toBeLessThan(7 * 86_400_000 + 60_000);
+    // Sept jours, comptés depuis l'appel : l'instant de l'appel tombe entre `avant` et `apres`. Comparer à `avant` seul
+    // exigeait la même milliseconde, et rougissait une fois sur trois sous charge (mesuré le 2026-12-07).
+    expect(m.relances.depuis[0]!.getTime()).toBeGreaterThanOrEqual(avant - 7 * 86_400_000);
+    expect(m.relances.depuis[0]!.getTime()).toBeLessThanOrEqual(apres - 7 * 86_400_000);
   });
 
   it('une instance qui ne sait pas brancher le dit, et le calcul est celui de la carte', async () => {

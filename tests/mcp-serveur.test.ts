@@ -968,8 +968,9 @@ describe('serveur MCP : cohérence du catalogue', () => {
       // Les actions de l'agent (2026-10-13) : modifier REMPLACE la cible, et sans action_id chaque appel en crée une.
       set_agent_action: [true, false, false],
       delete_agent_action: [true, true, false],
-      // Le répondeur (lot 5) : il peut éteindre l'agent de Meta chez Meta, pour tous les contacts de l'espace.
-      set_default_responder: [true, true, true],
+      // Le répondeur (lot 5) : l'équipe, tout de suite, fait taire l'agent de Meta chez Meta pour tous ses contacts ; un
+      // robot (CSM, lot 2, B1) prépare un nouveau oui à chaque appel, qui remplace le précédent.
+      set_default_responder: [true, false, true],
       buy_credit: [true, false, true],
       // La connexion du numéro (lot 3c) : un lien signé de plus à chaque appel. L'attente aussi depuis le lot 1 de l'aide
       // à la connexion (2026-11-09) : tant que rien n'a bougé, chaque réponse signe un lien neuf.
@@ -1193,7 +1194,9 @@ describe('serveur MCP : cohérence du catalogue', () => {
       delete_meta_agent_file: [true, true, true],
       // Livraison 7.3 : reposer les mêmes réglages, le même état ou le même plafond ne change plus rien ; chacun s'écrit chez Meta.
       update_meta_agent_settings: [true, true, true],
-      set_meta_agent_active: [true, true, true],
+      // L'interrupteur (CSM, lot 2, B1) : allumé quand personne ne répond, chaque appel prépare un nouveau oui, qui remplace
+      // le précédent ; en veille et éteint, il s'écrit chez Meta.
+      set_meta_agent_active: [true, false, true],
       set_meta_agent_budget: [true, true, true],
       // Livraison 7.4 : ses outils ne touchent que notre catalogue (Meta ne les voit qu'à l'envoi) ; créer deux fois fait
       // deux outils, ou refuse le second ; le mode de passage s'écrit chez Meta.
@@ -1627,13 +1630,15 @@ describe('serveur MCP : les modèles (lot 13, domaine 3)', () => {
     };
     const { server } = app({ offres: base, modeles: m.modeles });
     const statut = contenu(await server.inject({ method: 'POST', url: '/mcp', ...auth(CLE_LECTURE), payload: appeler('get_template_status', { name: 'commande_prete' }) }));
-    // La durée de validité (B10, livraison 9g) : celle de la liste de list_templates, sous le nom de create_template.
+    // La durée de validité (B10, livraison 9g) : celle de la liste de list_templates, sous le nom de create_template. Et
+    // le contenu que Meta a gardé (plan 2026-12-07, B2), lu dans la même liste : ici un corps seul.
     expect(JSON.parse(statut.texte)).toEqual({
       name: 'commande_prete',
       languages: [{
         language: 'fr', status: 'rejected', category: 'utility', rejectedReason: 'INVALID_FORMAT',
         paramHints: [{ position: 1, source: { type: 'field', key: 'prenom' } }],
         message_send_ttl_seconds: 3_600, message_send_ttl_default: false,
+        contenu: { corps: 'x', entete: null, pied: null, boutons: [] },
       }],
     });
     expect(indicesLus).toEqual(['t1:commande_prete:fr']);

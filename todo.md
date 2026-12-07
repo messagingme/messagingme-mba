@@ -1,5 +1,48 @@
 # todo.md : backlog
 
+## 🟡 CSM virtuel, lot 2, les corrections de l'essai 353 (livraisons 1 et 2) : ce qui reste (2026-12-07, aucun rouge)
+
+- Laissé hors du lot par le plan : un aperçu de site (`preview_site`) qui signale « toutes les pages redirigent vers X »
+  (il suit les redirections sans le dire, et range le contenu sous l'adresse d'origine) ; une relance unique par devis,
+  et non par contact ; la fiche publique « Brancher Calendly » et ses groupes de droits, avec l'accord de Julien.
+- B1, une reprise à moitié faite se dit « rien fait » (`src/mise-en-ligne/repondeur.ts`) : un agent IA répond, on prépare
+  « Allumer l'agent de Meta et le faire répondre », la coupure tombe entre l'allumage chez Meta et `setRepondeur` ; la
+  reprise conclut `modifiee`, alors que l'agent de Meta est allumé en veille. Pour un choix `mba`, accepter un relevé qui
+  ne diffère de la garde que par `allumeMba` et `avant.mbaAllume`, puis `choisirRepondeur` ; et le test.
+- B1, quitter le mode `mba` : si `toutRetirer` lève après `setRepondeur`, la reprise dit « branché » sans vider la liste de
+  l'agent de Meta, qui continue de parler à ses contacts à côté du nouveau robot (déjà là dans `choisirRepondeur`, la
+  console a le même défaut). Quand le réglage est déjà en place et que `quitteMba` vaut vrai, rejouer `toutRetirer` et
+  `reprendreLesFilsDeMeta`.
+- B1, l'équipe (ou l'application) choisie tout de suite, ou un réglage déjà en vigueur, n'expire pas un bouton de robot
+  encore ouvert : l'ancien lien reste cliquable 24 h (il faut toujours le clic d'un administrateur). Faire expirer les
+  boutons répondeur ouverts de l'espace sur ces chemins, et le dire dans `remplace`.
+- B1, `get_setup_state` ne voit pas le bouton en attente : l'étape reste `choisir_repondeur` jusqu'au clic, et un client
+  au plugin 0.3.114 ou sans plugin rappelle `set_default_responder`, dont chaque bouton remplace le précédent. Exposer
+  `repondeur.en_attente` (`go_live_id`, lien, expiration) et dire de redonner ce lien.
+- B1, 360dialog en mode `mba` : `set_default_responder` lève `CompteChez360dialog`, rendu en 503 « réessayez » sans fin ;
+  `refusSi360dialog` avant de préparer, comme `set_meta_agent_active`.
+- B1, l'ancienne forme `{ agent_id: null }` avec l'agent de Meta allumé est désormais préparée : qui s'en servait pour
+  faire taire l'agent IA le laisse répondre jusqu'au clic. Orienter la description vers `mode: "equipe"`.
+- B1, le bail de 120 s : quitter le mode `mba` avec une longue liste peut le dépasser, et la page dit « interrompue »
+  pendant que ça tourne (sans double effet) ; passer `ctx.prolonger`, comme `publication_mba`.
+- B1, un clic qui allume l'agent de Meta lit son éligibilité quatre fois chez Meta : sans danger, réductible.
+- B1, `PUT /tenants/:tenantId/repondeur` rend désormais `code` lors d'un refus à l'allumage, et « Meta n'a pas répondu »
+  pour Meta injoignable : sans effet sur la console, qui lit `error`.
+- B2, un bouton URL tracé revient avec notre adresse de redirection (`/r/<code>/{{1}}`) : `contenuRelu` lit la liste brute
+  de Meta, sans `rehabillerTemplates` ; ré-habiller par `tracked_links`, ou dire que le lien est suivi et sa destination.
+  Et une JSDoc orpheline (« LA DURÉE DE VALIDITÉ RELUE », séparée de `dureeRelue` par `ContenuRelu`).
+- B3, les avis de date partagent le plafond de 100 erreurs du rapport avec les vrais rejets : 150 dates refusées puis une
+  ligne sans téléphone, et le rapport ne porte plus cette ligne. Un compteur et un échantillon séparés.
+- B3, la phrase : « son jour et son mois peuvent s'inverser » même pour 13/05/1990 (dire « écrite jour/mois/année ») ; la
+  valeur citée entière (la tronquer) ; la console anglaise l'affiche en français.
+- B3, non mesuré : quels espaces ont des dates non ISO dans un champ date (rangées brutes par l'import d'avant), donc
+  verront leurs prochains imports refuser ces dates ; la sonde en lecture seule en production a été refusée par le
+  garde-fou du mode automatique, la commande est donnée à Julien. L'aperçu juge aussi le mapping PROPOSÉ : une colonne
+  envoyée vers un champ date qu'il n'avait pas proposé n'est pas annoncée (le rapport la dit).
+- La vitrine : les pages de cas d'usage disent « `set_default_responder` lui confie les conversations », sans le clic
+  (`support-ia-relais-humain`, `bulle-whatsapp-site-lovable`, `notifications-de-commande`, et l'anglais) ; la décision 7
+  ne couvre que la démo Développeurs : à faire trancher par Julien.
+
 ## 🟡 Pilote Calendly du CSM, lot D (un rappel par date et par réglage) : ce qui reste de la relecture (2026-12-07, aucun rouge)
 
 - L'écran Automation ne prévient pas : modifier le délai, le côté ou le champ d'un rappel allumé, depuis la console,

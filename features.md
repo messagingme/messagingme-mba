@@ -683,6 +683,13 @@ Agent : **Inbox** seule. Menu **Compte** en haut à droite (**toggle langue FR/E
   **Séparateur reconnu (2026-09-30)** : point-virgule (l'export d'Excel en français), tabulation, virgule ou
   barre, même quand des cellules portent des virgules (une adresse, des notes). Avant cette date, un tel fichier
   en point-virgule pouvait être lu comme une seule colonne, et l'import rejetait alors chaque ligne.
+  **Une date que l'import ne sait pas ranger est refusée, et dite** (2026-12-07, plan
+  `docs/superpowers/plans/2026-12-07-csm-lot2-corrections-essai-353.md`, B3, décision de Julien). Pour une colonne
+  importée vers un champ date ou date et heure, une valeur écrite jour, mois, année (03/12/2026, dont le jour et le
+  mois peuvent s'inverser), une date sans heure pour un champ date et heure, ou une forme illisible n'est plus rangée
+  telle quelle : le contact est importé sans cette date, et le compte rendu le dit à sa ligne, avec la forme à écrire
+  (2026-12-09 14:30, ou 2026-12-09). L'aperçu le dit avant l'import, en rouge sous les colonnes : combien de lignes,
+  et le premier cas. Même règle pour Claude (`preview_contacts_import`, `import_contacts`) et pour l'API.
 - ✅ **Fiche contact éditable** : sur la fiche, on **modifie ou supprime** la valeur de chaque champ perso en
   place, et on édite le **Nom** et le **Prénom**. Le **téléphone et le BSUID restent en lecture seule** (ce sont
   les identités qui routent les messages WhatsApp). Un champ « orphelin » (dont la définition a été supprimée)
@@ -4026,7 +4033,8 @@ aussi tout faire depuis la console, sans Claude Code (2026-10-22, voir la carte 
   de contacts de l'offre s'applique ; un numéro déjà connu met sa fiche à jour, un STOP reste un STOP). Aucun de ces
   gestes ne démarre d'automation. Il lit aussi un fichier CSV de contacts sans rien écrire, puis l'importe
   (`preview_contacts_import`, `import_contacts` : la même lecture que l'import de la console, l'accord toujours dit, et
-  depuis Claude un STOP reste un STOP même quand l'accord est déclaré ; la limite de l'offre vaut pour tout le fichier,
+  depuis Claude un STOP reste un STOP même quand l'accord est déclaré ; l'aperçu dit aussi les dates que l'import
+  refusera, colonne par colonne, avec la forme à écrire ; la limite de l'offre vaut pour tout le fichier,
   et sur un espace plein réglé pour que le plus ancien laisse sa place, un import qui effacerait des contacts est refusé
   avec leur nombre, puis ne passe qu'avec l'accord du client sur ce nombre) ;
   il liste les désabonnés, les messages qui ressemblent à une demande d'arrêt sans en être une nette (à relire, personne
@@ -4097,10 +4105,11 @@ aussi tout faire depuis la console, sans Claude Code (2026-10-22, voir la carte 
   scénario de la console fait de ces blocs.
   ✅ **Un message rapide à bouton de lien dans la recette** (2026-12-07, plan
   `docs/superpowers/plans/2026-12-07-csm-lot2-corrections-essai-353.md`, B5) : le bouton qui ouvre une adresse (un
-  libellé de 20 caractères, une adresse http ou https), au lieu de réponses rapides, comme la case de la console.
-  Claude invite ainsi un client qui vient d'écrire, par exemple à prendre rendez-vous, sans modèle à faire approuver par
-  Meta ni accord marketing à attester ; un lien Calendly y reçoit de quoi rattacher la réservation au contact. Un
-  scénario de la console qui porte un tel bouton se relit désormais par sa recette.
+  libellé de 20 caractères, une adresse http ou https écrite en entier, sans variable), au lieu de réponses rapides,
+  comme la case de la console. Claude invite ainsi un client qui vient d'écrire, par exemple à prendre rendez-vous, sans
+  modèle à faire approuver par Meta ni accord marketing à attester ; quand l'intégration Calendly est branchée, un lien
+  Calendly y reçoit de quoi rattacher la réservation au contact. Un scénario de la console qui porte un tel bouton se
+  relit par sa recette (une adresse à variable reste à la console), et la simulation montre le bouton.
   🔴 **Par l'API, toute écriture publie aussitôt**, sans brouillon : le scénario n'écrit à personne tant qu'un envoi
   ou le répondeur ne le lance pas. Un template encore en revue chez Meta fait refuser l'appel entier.
   ⚠️ **L'API ne modifie et ne supprime que ses propres scénarios** : un scénario dessiné dans la console reste à la
@@ -7018,8 +7027,10 @@ lit son tableau des 30 jours et lui donne ses outils, comme les onglets de la co
   qui annonce le passage à l'équipe (celui de Meta, le sien ou un texte à vous). Son audience ne se règle pas : elle
   suit le répondeur de l'espace.
 - **L'allumer ou l'éteindre**, comme l'interrupteur de l'Accueil, avec le même effet sur qui répond : allumé quand
-  l'équipe répond, il devient le répondeur de l'espace et répond à tous les clients ; avec un autre répondeur, il ne
-  prend que ce qu'un scénario lui confie. Éteint quand il répondait, l'équipe reprend.
+  l'équipe répond, il devient le répondeur de l'espace et répond à tous les clients. 🔴 Ce cas-là se fait au clic d'un
+  administrateur (2026-12-07, décision de Julien), comme tout robot que Claude ferait répondre : rien ne s'allume avant,
+  et la page dit ce qui change. Avec un autre répondeur, il s'allume tout de suite et ne prend que ce qu'un scénario lui
+  confie. Éteint quand il répondait, l'équipe reprend, tout de suite.
 - **Son plafond**, tenu par Meta sur le Business Manager qui paie et partagé par tous ses numéros : le lire, le poser
   ou le retirer, sur une période glissante d'un jour, 7, 14 ou 30 jours. En jetons, il borne la dépense ; en réponses,
   il ne borne que chaque conversation, pas la dépense. Claude ne remplace un plafond posé ailleurs (WhatsApp Manager),
@@ -7150,6 +7161,12 @@ chemin pour elle. Chacun devient un outil, qui appelle la fonction du bouton de 
   durée n'en envoie aucune, et Meta garde celle du modèle (mesuré le 2026-12-03 sur un modèle utility réglé à une
   heure, corrigé par Claude sans durée : il la garde pendant la validation comme après) ; à un changement de catégorie,
   l'outil dit toujours à Claude de donner la durée de la nouvelle catégorie.
+- **Claude lit le texte d'un modèle** (2026-12-07, toutes les offres ; plan
+  `docs/superpowers/plans/2026-12-07-csm-lot2-corrections-essai-353.md`, B2, décision de Julien) : `get_template_status`
+  rend aussi, langue par langue, le contenu que Meta a gardé : le corps et ses variables, l'en-tête (son format, et son
+  texte s'il en a un), le pied et les boutons (type, libellé, adresse d'un lien). Claude ne demande plus au client de
+  recopier le texte d'un modèle depuis l'écran Modèles. Un carrousel est signalé sans le détail de ses cartes ; comme
+  pour la durée, une langue que la liste n'a pas encore vue changer ne rend pas de contenu plutôt qu'un contenu périmé.
 - **Le blocage d'un contact** (`block_contact`) : comme la fiche, plus rien ne lui part et aucun robot ne prend sa
   conversation, ses messages restent enregistrés. `get_contact` et `search_contacts` disent s'il est bloqué : c'est là
   que Claude le retrouve pour le débloquer.
@@ -7267,6 +7284,14 @@ chemin pour elle. Chacun devient un outil, qui appelle la fonction du bouton de 
   reste allumée (son nom mis à part), se fait au clic d'un administrateur, sur une page qui dit en mots ce qui la
   déclenche, le scénario lancé, l'anti-rebond, le plafond horaire et l'attestation marketing. La case d'accord marketing
   se coche dans la console seule.
+- **Qui répond au client depuis Claude** (2026-12-07, décision de Julien) : `set_default_responder` règle « Qui répond au
+  client » comme la carte de l'Accueil. 🔴 Un robot qui répondrait seul aux clients (un agent IA, un scénario, l'agent de
+  Meta) se met en place au clic d'un administrateur, sur une page qui dit qui répondra, à quels messages, ce que devient
+  l'équipe, qui répond aujourd'hui, et ce qu'il advient de l'agent de Meta (allumé au clic s'il est éteint ; quitté, ses
+  contacts sont retirés de sa liste) ; le clic relit tout, et rien ne change si la cible ou le répondeur ont changé depuis.
+  Un bouton plus récent remplace ceux qui attendent encore, ceux d'une mise en ligne qui branche un scénario répondeur
+  compris : l'espace n'a qu'un répondeur. L'équipe et votre application changent tout de suite, comme un réglage déjà en
+  place. La console garde son geste direct : c'est déjà le clic d'un administrateur.
 - **L'éditeur de scénario depuis Claude** (2026-11-30, formule Pro et au-delà, comme le Builder) : dupliquer un scénario,
   la copie naissant en brouillon (`duplicate_scenario`) ; éprouver le code d'un bloc « Fonction JS » sur une valeur
   d'essai, dans le bac à sable du parcours (`test_js_function`) ; lire l'état chez Meta des modèles que nomme le brouillon,

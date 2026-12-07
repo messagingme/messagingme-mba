@@ -25,7 +25,9 @@ export const TYPES_ACTION = ['publier', 'restaurer', 'repondeur'] as const;
  * `delete_email_account`, `update_email_template`, `delete_email_template`, `publish_whatsapp_form`,
  * `delete_whatsapp_form`, `update_automation`, `delete_scenario`, `delete_widget`, `publish_meta_agent_tools`,
  * `update_connector_system` quand une adresse change), jamais par
- * `propose_go_live`, et chacun est SEUL dans sa mise en ligne.
+ * `propose_go_live`, et chacun est SEUL dans sa mise en ligne. Le robot qui répondra au client (lot 2 du CSM virtuel, B1 :
+ * un agent IA, un scénario ou l'agent de Meta désigné par `set_default_responder`, `configuration_repondeur`) suit la même
+ * règle, sans être un envoi : son relevé et son exécution vivent dans `src/mise-en-ligne/repondeur.ts`.
  */
 export const TYPES_ENVOI = [
   'campagne', 'suppression', 'consentement_contacts', 'modele', 'envoi_scenario', 'poussee_optout', 'effacement_messages', 'suppression_agent', 'renvoi_destinataire',
@@ -39,6 +41,7 @@ export const TYPES_ENVOI = [
   'suppression_widget',
   'publication_mba',
   'configuration_connecteur',
+  'configuration_repondeur',
 ] as const;
 export type TypeAction = (typeof TYPES_ACTION)[number] | (typeof TYPES_ENVOI)[number];
 
@@ -141,7 +144,8 @@ export type ResultatAction =
 
 /**
  * `proposee` : le bouton attend le clic ; `expiree` : 24 heures sont passées ; `remplacee` : une demande plus récente règle
- * la même automation (pilote Calendly du CSM, lot B : une correction rend la proposition précédente caduque) ; `en_cours` ;
+ * la même automation (pilote Calendly du CSM, lot B : une correction rend la proposition précédente caduque), ou qui répond
+ * au client (lot 2 du CSM virtuel, B1 : l'espace n'a qu'un répondeur) ; `en_cours` ;
  * `interrompue` : une panne l'a arrêtée, un nouveau clic la reprend après la dernière action faite ; `faite` ; `echouee` :
  * une action a été refusée, la suite n'est pas partie.
  */
@@ -162,6 +166,9 @@ export interface VueMiseEnLigne {
    * et un modèle envoyé n'ont que leur nom.
    */
   actions: Array<{ type: TypeAction; nom: string; scenario?: string; campagne?: string; conversation?: string; version?: number; resultat: ResultatAction | null }>;
-  /** À la préparation seulement : les propositions encore ouvertes que celle-ci a rendues caduques (la même automation). */
+  /**
+   * À la préparation seulement : les propositions encore ouvertes que celle-ci a rendues caduques (la même automation, ou
+   * le répondeur de l'espace), et ce que chacune changeait.
+   */
   remplacees?: Array<{ id: string; libelle: string; change: string[] }>;
 }

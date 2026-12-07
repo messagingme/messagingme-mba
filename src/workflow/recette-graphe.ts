@@ -12,7 +12,7 @@ import {
   type EtapeAppelApi, type EtapeAttente, type EtapeEmail, type EtapeExtraire, type EtapeFonctionJs, type EtapeFormulaire,
   type EtapeMessage, type EtapeQuestion, type EtapeTemplate, type LigneMenu, type Lu, type Operation, type RefusRecette,
   type SourceRecette, type UniteAttente, ATTENTE_MAX_JOURS, CHAMPS_SANS_ADRESSE, empreinteRecette, lireRecette, OPERATIONS_MAX,
-  SOURCE_MAINTENANT, VALEUR_CHAMP_RECETTE_MAX, LIEN_TEXTE_MAX,
+  SOURCE_MAINTENANT, VALEUR_CHAMP_RECETTE_MAX, LIEN_RECETTE,
   type ClauseCondition, type EtapeAgent, type EtapeCondition, type FamilleCondition, ATTRIBUTS_CONDITION, CHAMP_DERNIER_MESSAGE,
   CHAMP_LANGUE, CHAMP_PAYS, CLAUSES_FAMILLE_MAX, OPERATEURS_DATE, OPERATEURS_JSON, OPERATEURS_NOMBRE, OPERATEURS_OUI_NON,
   OPERATEURS_TEXTE, SORTIES_RESERVEES_AGENT,
@@ -1165,11 +1165,12 @@ function lireGraphe(g: WorkflowGraph, chemins: Map<string, WorkflowNode>, emprei
       const fichier = String(n.data.imageUrl ?? '').trim();
       if (n.data.lienActif === true) {
         // Le bouton de lien (2026-12-07) : le moteur vide les réponses rapides d'un tel bloc, donc une réponse ou une
-        // sortie `btn:` à côté ne se décrit pas ; un libellé ou une adresse que la recette refuserait non plus.
+        // sortie `btn:` à côté ne se décrit pas ; un libellé ou une adresse que la recette refuserait non plus, jugés par
+        // le MÊME schéma (`LIEN_RECETTE`), dont une adresse à variable `{{champ}}`, qui reste à la console.
         const lien = { texte: String(n.data.lienTexte ?? '').trim(), url: String(n.data.lienUrl ?? '').trim() };
         if (textes.some((t) => t !== '') || aretes.some((a) => a.sourceHandle !== undefined)) return indescriptible('un bouton de lien à côté de réponses rapides');
-        if (lien.texte === '' || lien.texte.length > LIEN_TEXTE_MAX || !/^https?:\/\/[^\s/]+\/?\S*$/.test(lien.url)) {
-          return indescriptible('un bouton de lien sans libellé, au libellé trop long, ou sans adresse http ou https');
+        if (!LIEN_RECETTE.safeParse(lien).success) {
+          return indescriptible('un bouton de lien que la recette refuserait (libellé, ou adresse http ou https écrite en entier)');
         }
         const etape: EtapeMessage = { message: { texte: String(n.data.body ?? ''), ...(fichier !== '' ? { fichier: { url: fichier } } : {}), lien } };
         if (libre[0]) {

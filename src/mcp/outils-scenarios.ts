@@ -33,7 +33,7 @@ import {
   VALEUR_CHAMP_RECETTE_MAX,
   AIDE_ANALYSE_CONDITION, CHAMP_DERNIER_MESSAGE, CHAMP_LANGUE, CHAMP_PAYS, CLAUSES_FAMILLE_MAX, DUREE_CONDITION_MAX_JOURS, FAMILLES_CONDITION_MAX,
   NOM_FAMILLE_MAX, OPERATEURS_DATE, OPERATEURS_JSON, OPERATEURS_LANGUE, OPERATEURS_NOMBRE, OPERATEURS_OUI_NON, OPERATEURS_TEXTE,
-  PAYS_CONDITION_MAX, SORTIES_AGENT_MAX,
+  PAYS_CONDITION_MAX, SORTIES_AGENT_MAX, LIEN_TEXTE_MAX,
 } from '../workflow/recette';
 import {
   creerScenario, lireScenarioEnLecture, remplacerScenario, renommerScenario, supprimerScenario, type DepsScenariosApi, type ResultatScenario,
@@ -144,12 +144,16 @@ const FORME_ETAPE = 'A step is an object with EXACTLY ONE of these forms. '
   + 'when the contact taps that link, each optional (a link without one wakes nothing, the scenario keeps waiting for a '
   + 'written answer). Only a link our redirection tracks wakes it (a template created with create_template or in the '
   + 'console; not one imported from Meta), and a tap does not reopen the 24-hour window. '
-  + '(2) { "message": { "texte", "fichier"? }, "reponses"?, "autre_reponse"?, "suite"? }: a free message within the 24-hour '
-  + `window. "texte": ${TEXTE_MAX_SIMPLE} characters, ${TEXTE_MAX_AVEC_FICHIER_OU_BOUTON} with a file or quick replies. "fichier": `
+  + '(2) { "message": { "texte", "fichier"?, "lien"? }, "reponses"?, "autre_reponse"?, "suite"? }: a free message within the '
+  + `24-hour window. "texte": ${TEXTE_MAX_SIMPLE} characters, ${TEXTE_MAX_AVEC_FICHIER_OU_BOUTON} with a file, quick replies or a link button. "fichier": `
   + `{ "url": a public https address (${LONGUEUR_URL_FICHIER_MAX} characters) of a JPEG, PNG or GIF image, an MP4 video or a PDF }, `
   + `read at each send and checked once now. "reponses": up to ${MAX_REPONSES_RAPIDES} quick replies { "texte", "suite" }, `
   + `${MAX_TEXTE_REPONSE_RAPIDE} characters each, distinct, in the order the contact sees them; with them, "autre_reponse" is `
   + 'the step when the contact writes. Without quick replies the message does not wait: "suite" is the next step. '
+  + `"lien": { "texte": the button label (${LIEN_TEXTE_MAX} characters), "url": the http or https address it opens, written in `
+  + 'full (no {{variable}}) }: ONE link button instead of quick replies, never with "reponses" (Meta sends one or the other), '
+  + 'e.g. a booking link for a contact who has just written: no template, no Meta review, no consent to attest. Read back '
+  + 'from the console too: keep it when rewriting a step that has it. The message does not wait: "suite" is the next step. '
   + '(3) { "agent": { "agent_id" }, "sorties"?, "si_humain"?, "sans_reponse"?, "sans_source"?, "si_plafond"?, "si_echec"? }: an '
   + 'active AI agent of the workspace (list_agents) holds the conversation and leaves it through one of its outputs. Without '
   + 'any output key, its stop rules, the hand-over to a human and no reply end the scenario, and no source, the cap and a '
@@ -391,7 +395,7 @@ export const OUTILS_SCENARIOS: OutilMcp[] = [
     ...ficheOutilMcp('simulate_scenario'),
     fonction: 'scenarios',
     description: 'Plays a scenario for a FICTITIOUS contact and sends nothing, calls no connector, writes nothing: returns '
-      + 'each step (the effects planned: messages, questions, tags, fields), what the scenario then waits for (the choices '
+      + 'each step (the effects planned: messages with their file or link button, questions, tags, fields), what the scenario then waits for (the choices '
       + 'offered, the no-answer delay), the exit each answer takes and the field it fills, and how it ends (fin.etat: '
       + 'equipe, termine, repondeur, agent_ia, agent_de_meta, autre_scenario, attend_une_reponse, reponse_impossible). '
       + 'version: "brouillon" or "publie"; absent, the draft when there is one, otherwise the published version. '

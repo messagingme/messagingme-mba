@@ -43,7 +43,9 @@ import { vueDeLOption, type CreditWhatsappRouteDeps } from '../http/credit-whats
 import { journaliser } from '../lib/journal';
 import { LIGNES_HISTORIQUE } from '../http/agents';
 import { estUuid } from '../http/scope';
-import { choisirRepondeur, choixDeLAncienneFormeSousLOffre, type ChoixRepondeur, type DepsReglageRepondeur } from '../repondeur/reglage';
+import { choisirRepondeur, choixDeLAncienneFormeSousLOffre, dejaEnVigueur, type ChoixRepondeur, type DepsReglageRepondeur } from '../repondeur/reglage';
+import { proposer } from '../mise-en-ligne/mise-en-ligne';
+import { boutonDuOui } from './bouton-du-oui';
 import { ECRANS, LISTES, adresseEcran, lire } from './ecran';
 import {
   DELAI_SCENARIO_HEURES_DEFAUT, DELAI_SCENARIO_HEURES_MAX, DELAI_SCENARIO_HEURES_MIN, MODES_REPONDEUR, estModeRepondeur, modeEffectif,
@@ -116,11 +118,12 @@ export interface DepsAgentMcp {
 /**
  * Ce que la description de chaque outil qui crée ou active un agent doit dire (spec, section 1) : un agent actif ne
  * parle à personne de lui-même, et un modèle qui l'ignorerait annoncerait à la personne un agent en service. Depuis le
- * lot 5, il parle aussi comme répondeur de l'espace, une fois désigné par `set_default_responder`.
+ * lot 5, il parle aussi comme répondeur de l'espace, une fois désigné : depuis le lot 2 du CSM virtuel (B1),
+ * `set_default_responder` le prépare et le clic d'un administrateur l'applique.
  */
 const SANS_SCENARIO_MUET = 'An active agent answers no customer on its own: it speaks in the AI Agent block of a '
-  + 'published scenario that contains it, or, once designated by set_default_responder, as the workspace\'s responder, '
-  + 'to any message nobody handles.';
+  + 'published scenario that contains it, or, once designated as the workspace\'s responder (set_default_responder '
+  + 'prepares it, the click of an administrator applies it), to any message nobody handles.';
 
 /**
  * 🔴 Désactiver coupe l'agent dans ses scénarios publiés, et lui retire le rôle de répondeur : les contacts en cours
@@ -882,26 +885,35 @@ export const OUTILS_AGENT: OutilMcp[] = [
     fonction: null,
     description:
       'Chooses WHO ANSWERS THE CUSTOMER in the workspace: a new contact, and any incoming message that no scenario, '
-      + 'keyword or human handles. mode "agent" (with agent_id): an ACTIVE AI agent answers (refused for a draft or a '
-      + 'deactivated agent: activate_agent comes first). mode "scenario" (with workflow_id): a PUBLISHED scenario of the '
-      + 'workspace starts (list_scenarios, publie = true), at most once every delai_heures for the same contact '
+      + 'keyword or human handles. 🔴 A ROBOT that would answer customers on its own (mode "agent", "scenario" or "mba") '
+      + 'is PREPARED: this call changes nothing, it returns the summary and go_live, and the change happens only when an '
+      + 'administrator clicks the button of the go_live link in the console (Claude cannot click it): show the summary, '
+      + 'then give the link. A new preparation replaces the buttons still waiting that set the responder (go_live state '
+      + '"remplacee"), those of '
+      + 'propose_go_live included. mode "equipe" and mode "application" change at once, like a choice already in place. '
+      + 'mode "agent" (with agent_id): an ACTIVE AI agent answers (refused for a draft or a deactivated agent: '
+      + 'activate_agent comes first). mode "scenario" (with workflow_id): a PUBLISHED scenario of the workspace starts '
+      + '(list_scenarios, publie = true), at most once every delai_heures for the same contact '
       + `(${DELAI_SCENARIO_HEURES_DEFAUT} by default, from ${DELAI_SCENARIO_HEURES_MIN} to ${DELAI_SCENARIO_HEURES_MAX}); in between, `
-      + 'the team. mode "mba": the Meta Business Agent, TURNED ON by this call if it is not (refused if it is not '
+      + 'the team. mode "mba": the Meta Business Agent, TURNED ON at the click if it is not (refused if it is not '
       + 'configured: a connected number and the agent opened by Meta). mode "equipe": nobody answers automatically, the '
       + 'conversation enters "To handle". mode "application" (with adresse_id): the application receives each message '
       + 'through the conversation.needs_reply event, sent to that endpoint (create_webhook_endpoint), and replies by '
       + 'POST /v1/messages/whatsapp without taking over the conversation; without a reply, nothing happens (no '
       + 'fallback). Outside mode "mba", the Meta Business Agent, if on, stays available but receives nothing on its own '
       + '(only the "Send to MBA" block of a scenario hands it a contact). 🔴 Leaving mode "mba" removes from the Meta '
-      + 'Business Agent\'s list all the contacts it holds (liste_meta counts them): it stops answering them, so this '
-      + 'change is the person\'s own decision, made at their explicit request. Former shape accepted: { agent_id } alone '
-      + '(an id = mode "agent"; null = "mba" if the Meta Business Agent is on, otherwise "equipe"). Response: mode, '
-      + 'agent_id, workflow_id, delai_heures, agent_de_meta_allume (this call turned it on), liste_meta ({ retires, '
-      + 'refuses }), and repondeur_agent_id (the AI agent responder, or null). list_agents tells which AI agent is the '
-      + 'responder. Mode "mba" requires the Business plan (or Entreprise), mode "scenario" the Pro plan: outside the plan, they are '
-      + 'refused with the plan link, and nothing is written.',
-    // Ouverte : elle peut allumer l'agent de Meta chez Meta, ou le faire taire pour tous ses contacts.
-    annotations: ecriture('Choose who answers the customer', true, true),
+      + 'Business Agent\'s list all the contacts it holds: it stops answering them, so this change is the person\'s own '
+      + 'decision, made at their explicit request (the summary of a prepared change says it). Former shape accepted: '
+      + '{ agent_id } alone (an id = mode "agent"; null = "mba" if the Meta Business Agent is on, otherwise "equipe"). '
+      + 'Response of a change made at once: mode, agent_id, workflow_id, delai_heures, agent_de_meta_allume (false: '
+      + 'turning it on is prepared), liste_meta ({ retires, refuses }), and repondeur_agent_id (the AI agent responder, or '
+      + 'null). Response of a prepared change: mode, recapitulatif and go_live; after the click, get_go_live with its '
+      + 'go_live_id gives the result. list_agents tells which AI agent is the responder. Mode "mba" requires the Business '
+      + 'plan (or Entreprise), mode "scenario" the Pro plan: outside the plan, they are refused with the plan link, and '
+      + 'nothing is written.',
+    // Ouverte : l'équipe, choisie tout de suite, fait taire l'agent de Meta pour tous ses contacts (sa liste vidée chez Meta).
+    // Non idempotente : un robot prépare un nouveau oui à chaque appel, qui remplace le précédent.
+    annotations: ecriture('Choose who answers the customer', false, true),
     entree: {
       type: 'object',
       properties: {
@@ -960,6 +972,18 @@ export const OUTILS_AGENT: OutilMcp[] = [
         choix = { mode: 'application', adresseId: texteObligatoire(args, 'adresse_id', 100) };
       } else {
         choix = { mode: args.mode };
+      }
+      // 🔴 Un robot qui répondrait seul aux clients (B1, décision de Julien du 2026-12-07) : préparé, au clic d'un
+      // administrateur, sauf s'il répond déjà (rien à faire). L'équipe et l'application restent directes.
+      if (choix.mode !== 'equipe' && choix.mode !== 'application' && !dejaEnVigueur(await reglage.reglages.get(tenantId), choix)) {
+        const oui = valeurOuRefus(await proposer(deps.misesEnLigne, tenantId, personneRequise(personne), [{ type: 'configuration_repondeur', choix }]));
+        return {
+          mode: choix.mode,
+          recapitulatif: oui.recapitulatif,
+          go_live: boutonDuOui(oui),
+          a_savoir: `Rien n’a changé : un administrateur clique « ${oui.libelle} » dans la console, après avoir lu ce qui change. `
+            + 'Après le clic, get_go_live avec go_live_id dit ce qui a été fait.',
+        };
       }
       const r = valeurOuRefus(await choisirRepondeur(reglage, tenantId, choix, auteur));
       return {

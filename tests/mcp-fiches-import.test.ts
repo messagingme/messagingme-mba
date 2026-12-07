@@ -130,6 +130,20 @@ describe('l’import, les listes de conformité et l’histoire d’une fiche de
     expect(contacts.places.at(-1)).toEqual({ tenant: T, numeros: ['+33612345678', '+33612345679'] });
   });
 
+  it('🔴 preview_contacts_import : les dates que l’import refusera, dites avant (plan 2026-12-07, B3)', async () => {
+    const { deps, champs } = monter();
+    champs.crees.push({ tenant: T, def: { key: 'date_du_rdv', label: 'Date du RDV', type: 'datetime' } });
+    const csv = 'Téléphone;Date du RDV\n0612345678;09/12/2026 14:30\n0612345679;2026-12-09 14:30\n0612345670;2026-12-10\n';
+    const r = await outil('preview_contacts_import').executer(deps, T, { csv }, MOI) as Record<string, unknown>;
+    expect(r.refused_dates).toEqual([{
+      column: 'Date du RDV', field: 'date_du_rdv', rows: 2,
+      sentence: '« Date du RDV » : la date « 09/12/2026 14:30 » n’est pas rangée, son jour et son mois peuvent s’inverser ; écrivez-la 2026-12-09 14:30',
+    }]);
+    // Sans colonne vers un champ date, rien n'est annoncé (ni relu).
+    const sans = await outil('preview_contacts_import').executer(deps, T, { csv: CSV }, MOI) as Record<string, unknown>;
+    expect(sans).not.toHaveProperty('refused_dates');
+  });
+
   it('🔴 import_contacts : l’autorité `import` même quand l’accord est déclaré (un STOP reste un STOP), la trace au nom de la personne', async () => {
     const { deps, contacts, audits, consommes } = monter();
     const r = await outil('import_contacts').executer(deps, T, { csv: CSV, opt_in: true, tags: ['salon'] }, MOI);

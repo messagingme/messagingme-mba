@@ -1,6 +1,6 @@
 import type { Pool } from 'pg';
 import { roleAdminEffectifSql } from '../offres/membres';
-import { DELAI_DE_REPRISE_INDIVIDUELLE_MS, RECAPITULATIF_EFFACE } from './envois';
+import { DELAI_DE_REPRISE_INDIVIDUELLE_MS, RECAPITULATIF_EFFACE, nomSur } from './envois';
 import type { ActionGardee, ResultatAction } from './mise-en-ligne';
 
 /**
@@ -24,7 +24,10 @@ export interface LigneMiseEnLigne {
   expireLe: string;
   /** Proposée et échue : le bouton ne sert plus. */
   expiree: boolean;
-  /** Proposée et remplacée par une demande plus récente sur la même automation (son expiration ramenée à sa création). */
+  /**
+   * Proposée et remplacée par une demande plus récente sur la même automation, ou sur le répondeur (son expiration ramenée à
+   * sa création).
+   */
   remplacee: boolean;
   /** Acceptée et son bail court : une exécution est en cours. */
   enCours: boolean;
@@ -94,6 +97,23 @@ const ADMIN_ACTIF = (colonne: string): string => `exists (select 1 from users u
   where u.id = ${colonne} and u.tenant_id = m.tenant_id and u.disabled_at is null and not u.invitation_en_attente
     and ${roleAdminEffectifSql('u')})`;
 
+/**
+ * Ce que changeait une proposition remplacée, en mots : le nouveau bouton ne le reprend pas, et l'outil qui prépare le dit
+ * (`changeait`). Les champs changés d'une automation ; le répondeur, et les publications d'une mise en ligne qui le portait.
+ */
+export function ceQueChangeait(actions: readonly ActionGardee[]): string[] {
+  return actions.flatMap((a) => {
+    switch (a.type) {
+      case 'configuration_automation': return a.change;
+      case 'configuration_repondeur': return [`qui répond au client : ${a.nom}`];
+      case 'repondeur': return [`qui répond au client : le scénario ${nomSur(a.nom)}`];
+      case 'publier': return [`la publication du scénario ${nomSur(a.nom)}`];
+      case 'restaurer': return [`le retour du scénario ${nomSur(a.nom)} à sa version ${a.version}`];
+      default: return [];
+    }
+  });
+}
+
 const vue = (l: Ligne): LigneMiseEnLigne => ({
   id: l.id,
   libelle: l.libelle,
@@ -144,15 +164,17 @@ export class PgMisesEnLigne {
 
   /**
    * 🔴 UNE CORRECTION REND CADUQUE LA PROPOSITION PRÉCÉDENTE (pilote Calendly du CSM, lot B). Les propositions ENCORE
-   * OUVERTES de l'espace (proposées, pas échues) qui règlent l'une de ces automations, autres que `nouvelle`, expirent :
-   * leur expiration est ramenée à leur création, ce qui les dit remplacées (`remplacee`), sans colonne neuve. Une
-   * automation allumée ne change qu'au oui : sans cela, deux boutons (12 heures, puis la correction à 2 heures) restaient
-   * cliquables, et l'ancien pouvait régler ce que le client avait corrigé. Rend les remplacées.
+   * OUVERTES de l'espace (proposées, pas échues), autres que `nouvelle`, qui règlent l'une de ces automations, ou le
+   * répondeur de l'espace quand `repondeur` (lot 2 du CSM virtuel, B1 : le robot de `set_default_responder`, ou l'action
+   * `repondeur` d'une publication ; l'espace n'en a qu'un), expirent : leur expiration est ramenée à leur création, ce qui
+   * les dit remplacées (`remplacee`), sans colonne neuve. Une automation allumée et le répondeur ne changent qu'au oui :
+   * sans cela, deux boutons (12 heures, puis la correction à 2 heures ; un agent, puis un autre) restaient cliquables, et
+   * l'ancien pouvait régler ce que le client avait corrigé. Rend les remplacées.
    */
   async remplacerProposees(
-    tenantId: string, nouvelle: string, automations: readonly string[],
+    tenantId: string, nouvelle: string, cibles: { automations: readonly string[]; repondeur: boolean },
   ): Promise<Array<{ id: string; libelle: string; change: string[] }>> {
-    if (automations.length === 0) return [];
+    if (cibles.automations.length === 0 && !cibles.repondeur) return [];
     // Seulement les PLUS ANCIENNES que `nouvelle` (création, puis identifiant) : deux préparations simultanées ne se
     // rendent pas caduques l'une l'autre, la dernière insérée reste valable.
     const r = await this.pool.query<{ id: string; libelle: string; actions: ActionGardee[] }>(
@@ -161,16 +183,13 @@ export class PgMisesEnLigne {
           and (m.cree_le, m.id) < (select n.cree_le, n.id from mises_en_ligne n where n.id = $2 and n.tenant_id = $1)
           and exists (
             select 1 from jsonb_array_elements(m.actions) a
-             where a->>'type' = 'configuration_automation' and a->>'automation' = any($3::text[])
+             where (a->>'type' = 'configuration_automation' and a->>'automation' = any($3::text[]))
+                or ($4::boolean and a->>'type' in ('configuration_repondeur', 'repondeur'))
           )
         returning m.id, m.libelle, m.actions`,
-      [tenantId, nouvelle, [...automations]],
+      [tenantId, nouvelle, [...cibles.automations], cibles.repondeur],
     );
-    // Ce que la remplacée changeait : le nouveau bouton ne le reprend pas, l'outil le dit.
-    return r.rows.map((l) => ({
-      id: l.id, libelle: l.libelle,
-      change: l.actions.flatMap((a) => (a.type === 'configuration_automation' ? a.change : [])),
-    }));
+    return r.rows.map((l) => ({ id: l.id, libelle: l.libelle, change: ceQueChangeait(l.actions) }));
   }
 
   /** Une mise en ligne de l'espace, ou `null` (inconnue, ou d'un autre espace). L'appelant a vérifié la forme de l'id. */

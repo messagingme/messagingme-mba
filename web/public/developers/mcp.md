@@ -177,7 +177,7 @@ Les outils marqués « connexion OAuth requise » agissent au nom d’une person
 | delete_agent_action | mcp:write connexion OAuth requise | Supprimer une action d’un agent IA. |
 | test_agent | mcp:write connexion OAuth requise | Essayer un agent IA sur une conversation fictive. Chaque essai est débité du crédit. |
 | activate_agent | mcp:write connexion OAuth requise | Activer un agent IA complet, ou le désactiver. Il répond dans un scénario publié, ou s’il est choisi pour répondre au client. |
-| set_default_responder | mcp:write connexion OAuth requise | Choisir qui répond au client (à un nouveau contact, et à tout message que personne ne tient) : l’agent de Meta, un agent IA actif, un scénario publié, l’équipe, ou votre application (une adresse de webhooks sortants). Hors du mode agent de Meta, celui-ci reste en veille. |
+| set_default_responder | mcp:write connexion OAuth requise | Choisir qui répond au client (à un nouveau contact, et à tout message que personne ne tient) : l’agent de Meta, un agent IA actif, un scénario publié, l’équipe, ou votre application (une adresse de webhooks sortants). Un robot (l’agent de Meta, un agent IA, un scénario) se fait au clic d’un admin ; l’équipe et votre application, tout de suite. Hors du mode agent de Meta, celui-ci reste en veille. |
 | set_transfer_mode | mcp:write connexion OAuth requise | Régler ce que les agents IA promettent de la disponibilité de l’équipe quand ils passent la main. |
 | set_business_hours | mcp:write connexion OAuth requise | Régler les heures d’ouverture de l’espace et son fuseau : celles que les agents IA annoncent hors des heures. |
 | get_business_hours | mcp:read | Lire les heures d’ouverture de l’espace et son fuseau. |
@@ -252,7 +252,7 @@ Les outils marqués « connexion OAuth requise » agissent au nom d’une person
 | add_meta_agent_file | mcp:write connexion OAuth requise | Déposer un document dans la connaissance de l’agent de Meta, depuis son adresse. |
 | delete_meta_agent_file | mcp:write connexion OAuth requise | Retirer un document de la connaissance de l’agent de Meta. |
 | update_meta_agent_settings | mcp:write connexion OAuth requise | Régler l’agent de Meta : phrases interdites, relance, message du passage à l’équipe. |
-| set_meta_agent_active | mcp:write connexion OAuth requise | Allumer ou éteindre l’agent de Meta ; allumé quand l’équipe répond, il devient le répondeur. |
+| set_meta_agent_active | mcp:write connexion OAuth requise | Allumer ou éteindre l’agent de Meta ; allumé quand l’équipe répond, il devient le répondeur, au clic d’un admin. |
 | get_meta_agent_budget | mcp:read | Le plafond de l’agent de Meta : en jetons, la dépense ; en réponses, chaque conversation. |
 | set_meta_agent_budget | mcp:write connexion OAuth requise | Poser ou retirer le plafond de l’agent de Meta, en jetons (la dépense) ou en réponses (par conversation). |
 | get_meta_agent_stats | mcp:read | Le tableau de l’agent de Meta sur 30 jours : conversations, outils, messages. |

@@ -2,7 +2,9 @@ import { z } from 'zod';
 import type { FastifyInstance } from 'fastify';
 import { apercuCsvHorsBoucle, parseCsvHorsBoucle } from '../crm/csv';
 import { recognizeColumns } from '../crm/recognize';
-import { importContacts } from '../crm/import';
+import { importContacts, phraseDateRefusee } from '../crm/import';
+import { validateFieldValue } from '../crm/fields';
+import { cleChampCsv } from '../../web/lib/partage/cle-champ';
 import { normalizePhone } from '../crm/phone';
 import type { ContactStore, ImportDeps } from '../crm/import';
 import type { ColumnMapping, ImportReport } from '../crm/types';
@@ -115,6 +117,27 @@ export function parseFilters(q: Record<string, unknown>): ContactFilters {
  * la garde de l'import (`placesContacts`, `verifierPlaceContacts`). Rien (aucune clé) sans l'option, sans limite, ou
  * sans colonne de téléphone : le fichier n'est alors pas relu.
  */
+/**
+ * 🔴 LES DATES QUE L'IMPORT REFUSERA, DITES À L'APERÇU (plan 2026-12-07, B3, décision de Julien : « l'aperçu refuse la
+ * date et dit d'écrire 2026-12-09 14:30 »). Par colonne vers un champ date ou date et heure de l'espace, la même règle
+ * que l'import (`validateFieldValue`, puis `phraseDateRefusee`). Le fichier ne se relit que s'il a une telle colonne.
+ */
+async function datesRefuseesDe(deps: DepsApercuImport, tenantId: string, csv: string, mapping: ColumnMapping): Promise<DateRefusee[]> {
+  const types = new Map((await deps.userFields.list(tenantId)).map((f) => [f.key, f.type] as const));
+  const colonnes = Object.entries(mapping.columns).flatMap(([colonne, c]) => {
+    if (c.target !== 'custom') return [];
+    const champ = cleChampCsv(colonne, c.key);
+    const type = types.get(champ);
+    return type === 'date' || type === 'datetime' ? [{ colonne, champ, type }] : [];
+  });
+  if (colonnes.length === 0) return [];
+  const { rows } = await parseCsvHorsBoucle(csv);
+  return colonnes.flatMap(({ colonne, champ, type }) => {
+    const refusees = rows.map((r) => (r[colonne] ?? '').trim()).filter((v) => v !== '' && !validateFieldValue(type, v));
+    return refusees.length === 0 ? [] : [{ colonne, champ, lignes: refusees.length, phrase: phraseDateRefusee(colonne, refusees[0]!, type) }];
+  });
+}
+
 async function effacementsDeLImport(
   deps: DepsApercuImport, tenantId: string, csv: string, mapping: ColumnMapping,
 ): Promise<{ remplacement?: { nouveaux: number; placesLibres: number } }> {
@@ -170,7 +193,7 @@ async function comptesDesBoutons(contacts: ContactsListeDep, tenantId: string): 
 }
 
 /** Ce dont l'aperçu d'un import a besoin : les places de l'offre, et le pays des numéros donnés sans indicatif. */
-export type DepsApercuImport = Pick<ImportRouteDeps, 'defaultCountry'> & { contacts: Pick<ContactsListeDep, 'placesContacts'> };
+export type DepsApercuImport = Pick<ImportRouteDeps, 'defaultCountry' | 'userFields'> & { contacts: Pick<ContactsListeDep, 'placesContacts'> };
 /** Ce dont un import a besoin : l'upsert et la garde de l'offre (`ImportDeps`), et le journal d'audit. */
 export type DepsImportCsv = ImportDeps & { audit: AuditSink };
 /** L'issue d'un aperçu ou d'un import : la valeur, ou le statut et le corps que la route rend et que l'outil traduit. */
@@ -178,7 +201,11 @@ export type IssueImport<T> = { ok: true; valeur: T } | { ok: false; statut: 400 
 /** Ce que l'aperçu montre : le CSV lu comme l'import le lira, le mapping proposé, et les effacements annoncés. */
 export type ApercuImport = Awaited<ReturnType<typeof apercuCsvHorsBoucle>> & {
   mapping: ColumnMapping; remplacement?: { nouveaux: number; placesLibres: number };
+  /** Les dates que l'import refusera (plan 2026-12-07, B3) : par colonne, le nombre de lignes et la phrase du premier cas. */
+  datesRefusees?: DateRefusee[];
 };
+/** Une colonne vers un champ date dont des valeurs ne se liront pas : combien de lignes, et ce que dit le rapport. */
+export interface DateRefusee { colonne: string; champ: string; lignes: number; phrase: string }
 /**
  * Un CSV : un texte qui ne soit pas fait que de blancs, passé TEL QUEL (rogné, un TSV dont la première cellule d'en-tête est
  * vide glisserait d'une colonne). Le `min(1)` dit au schéma JSON ce que la parité compare ; le refus d'un texte fait de
@@ -224,7 +251,8 @@ export async function apercuImport(deps: DepsApercuImport, tenantId: string, csv
   const apercu = await apercuCsvHorsBoucle(csv);
   if (apercu.headers.length === 0) return { ok: false, statut: 400, corps: { error: 'aucune colonne détectée (1re ligne = en-têtes)' } };
   const mapping = mappingFromHeaders(apercu.headers);
-  return { ok: true, valeur: { ...apercu, mapping, ...(await effacementsDeLImport(deps, tenantId, csv, mapping)) } };
+  const [effacements, dates] = await Promise.all([effacementsDeLImport(deps, tenantId, csv, mapping), datesRefuseesDe(deps, tenantId, csv, mapping)]);
+  return { ok: true, valeur: { ...apercu, mapping, ...effacements, ...(dates.length > 0 ? { datesRefusees: dates } : {}) } };
 }
 
 /**

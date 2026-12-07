@@ -1,5 +1,6 @@
 import { normalizePhone } from './phone';
 import { validateFieldValue, canonicalizeFieldValue } from './fields';
+import { normaliserDate } from './date-iso';
 import { estCleReservee } from './champs-fiche';
 import { cleChampCsv } from '../../web/lib/partage/cle-champ';
 import type { UserFieldStore } from './fields';
@@ -101,6 +102,19 @@ export interface ImportDeps {
   defaultCountry?: CountryCode;
 }
 
+/**
+ * La phrase d'une date refusée à l'import (plan 2026-12-07, B3) : la colonne, la valeur, pourquoi (la raison que
+ * `normaliserDate` rend, qui « ne vaut que parce que l'appelant la remonte »), et la forme à écrire.
+ */
+export function phraseDateRefusee(colonne: string, valeur: string, type: 'date' | 'datetime'): string {
+  const n = normaliserDate(valeur, type);
+  const pourquoi = n.ok ? 'sa forme n’est pas lue'
+    : n.raison === 'ambigu' ? 'son jour et son mois peuvent s’inverser'
+      : n.raison === 'sans_heure' ? 'il manque l’heure' : 'sa forme n’est pas lue';
+  const forme = type === 'datetime' ? '2026-12-09 14:30' : '2026-12-09';
+  return `« ${colonne} » : la date « ${valeur} » n’est pas rangée, ${pourquoi} ; écrivez-la ${forme}`;
+}
+
 type ColonneImport =
   | { header: string; target: 'phone' | 'name' | 'ignore' }
   | { header: string; target: 'custom'; key: string };
@@ -172,6 +186,7 @@ export async function importContacts(input: ImportInput, deps: ImportDeps): Prom
     let phoneRaw = '';
     let profileName: string | null = null;
     const fields: Record<string, string> = {};
+    const datesRefusees: string[] = [];
 
     for (const col of cols) {
       const val = (row[col.header] ?? '').trim();
@@ -184,9 +199,14 @@ export async function importContacts(input: ImportInput, deps: ImportDeps): Prom
       } else if (col.target === 'custom') {
         if (val && fields[col.key] === undefined && !clesJson.has(col.key)) {
           // Canonicalise selon le type déclaré ; une valeur non valide pour le type est conservée brute (l'import
-          // ne rejette pas une ligne sur un champ perso).
+          // ne rejette pas une ligne sur un champ perso)...
           const type = defsByKey.get(col.key)?.type ?? 'text';
-          fields[col.key] = validateFieldValue(type, val) ? canonicalizeFieldValue(type, val) : val;
+          if (validateFieldValue(type, val)) fields[col.key] = canonicalizeFieldValue(type, val);
+          // ... sauf une DATE (plan 2026-12-07, B3, décision de Julien) : rangée brute, « 09/12/2026 14:30 » ne
+          // déclenchait jamais rien (le balayage des rappels cherche une date ISO), et personne ne le savait. Elle
+          // n'est plus rangée, et le rapport dit pourquoi et comment l'écrire ; le contact, lui, s'importe.
+          else if (type === 'date' || type === 'datetime') datesRefusees.push(phraseDateRefusee(col.header, val, type));
+          else fields[col.key] = val;
         }
       }
       // 'ignore' -> rien
@@ -205,6 +225,7 @@ export async function importContacts(input: ImportInput, deps: ImportDeps): Prom
       continue;
     }
 
+    for (const phrase of datesRefusees) signaler(line, phrase);
     aEcrire.push({ phoneE164: p.e164, profileName, fields });
   }
 

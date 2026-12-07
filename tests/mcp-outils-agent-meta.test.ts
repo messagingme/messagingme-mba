@@ -7,8 +7,12 @@ import { OUTILS, type DepsMcp } from '../src/mcp/outils';
 import { RefusOutil } from '../src/mcp/saisie';
 import { MetaApiError } from '../src/meta/errors';
 import type { AgentSettings, BudgetAgent, BusinessInfo, Faq, InsightConversations, InsightEvenement, InsightOutil, MbaClient, Skill } from '../src/mba/client';
-import { ETAT_META_ILLISIBLE, META_A_REFUSE, SANS_ENTREPRISE, type MbaRouteDeps } from '../src/http/mba';
+import { ETAT_META_ILLISIBLE, META_A_REFUSE, SANS_ENTREPRISE, activationPour, type MbaRouteDeps } from '../src/http/mba';
 import type { ModeRepondeur } from '../src/repondeur/mode';
+import type { DepsReglageRepondeur } from '../src/repondeur/reglage';
+import { DROITS } from '../src/offres/offres';
+import { accepter } from '../src/mise-en-ligne/mise-en-ligne';
+import { ADMIN, monter as monterOui } from './mise-en-ligne-fixtures';
 import type { EssaiMba, EssaiMbaAEcrire } from '../src/mba/essais';
 import type { KnowledgeFile, Website } from '../src/mba/client';
 import type { CreationMessageInteractif, MessageInteractif, ModificationMessageInteractif } from '../src/mba/messages-interactifs';
@@ -197,6 +201,8 @@ interface Banc {
   drapeaux: boolean[];
   choixPassage: unknown[];
   wabasLus: string[];
+  /** Le oui de mise en ligne (CSM, lot 2, B1) : son magasin en mémoire, et le répondeur bâti sur le câblage de l'outil. */
+  oui: ReturnType<typeof monterOui>;
 }
 
 function banc(o: {
@@ -276,7 +282,31 @@ function banc(o: {
     },
     stats: { messagesEcritsParMba: o.messages ?? (async () => 42) },
   } satisfies MbaRouteDeps;
-  const b: Banc = { deps: {} as DepsMcp, meta, suppressions, essais, clientsOuverts, drapeaux, choixPassage, wabasLus, telechargements: [], refusTelechargement: null, contenu: Buffer.from('%PDF-1.7'), placeLibre: true, places: 0, plafondLibre: true, consommations: 0 };
+  // Le oui de mise en ligne (CSM, lot 2, B1) : le répondeur de la console, bâti sur le MÊME câblage que l'interrupteur de
+  // l'outil (`activationPour`), comme `repondeurDeLaConsole` dans `src/index.ts`. La personne prépare, un administrateur clique.
+  const oui = monterOui({ offre: 'business' });
+  const repondeurDuOui: DepsReglageRepondeur = {
+    agents: { complet: async () => null },
+    scenarios: { getById: async () => null, listResume: async () => [] },
+    reglages: {
+      get: async () => ({ ...(await agentMeta.reglages.get()), repondeurDelaiScenarioS: 86400 }),
+      setRepondeur: async (tenant, c) => {
+        expect(tenant).toBe(T);
+        repondeur.mode = c.mode;
+        repondeur.agentId = c.mode === 'agent' ? c.agentId : null;
+      },
+    },
+    gatewayDisponible: true,
+    activation: activationPour(agentMeta),
+    liste: { toutRetirer: async () => ({ retires: 0, refuses: 0 }) },
+    historique: { ecrire: async () => {} },
+    fils: { reprendreLesFilsDeMeta: async () => 0 },
+    offres: { offreDe: async () => ({ offre: 'business', droits: DROITS.business, retourEnBaseLe: null }) },
+    adresses: { lire: async () => null, lister: async () => [] },
+  };
+  oui.deps.repondeur = repondeurDuOui;
+  oui.store.admins.add(MOI);
+  const b: Banc = { deps: {} as DepsMcp, meta, suppressions, essais, clientsOuverts, drapeaux, choixPassage, wabasLus, telechargements: [], refusTelechargement: null, contenu: Buffer.from('%PDF-1.7'), placeLibre: true, places: 0, plafondLibre: true, consommations: 0, oui };
   const medias = {
     telecharger: async (url: string, plafond: number) => {
       expect(plafond).toBe(20 * 1024 * 1024);
@@ -286,7 +316,7 @@ function banc(o: {
     places: { prendre: () => { if (!b.placeLibre) return null; b.places += 1; return () => { b.places -= 1; }; } },
   };
   const couteux = { consommer: async (tenant: string) => { expect(tenant).toBe(T); b.consommations += 1; return { accepte: b.plafondLibre, attenteMs: 1000 }; } };
-  b.deps = { agentMeta, medias, couteux } as unknown as DepsMcp;
+  b.deps = { agentMeta, medias, couteux, misesEnLigne: oui.deps } as unknown as DepsMcp;
   return b;
 }
 
@@ -803,14 +833,35 @@ describe('les réglages, l’interrupteur, le plafond et le tableau (livraison 7
     expect(b.drapeaux).toEqual([false]);
   });
 
-  it('🔴 allumé quand l’équipe répond : la liste, le rollout, la consigne STOP, puis il devient le répondeur et répond à tous', async () => {
+  it('🔴 allumé quand l’équipe répond, il deviendrait le répondeur : PRÉPARÉ (CSM, lot 2, B1) ; au clic, la liste, le rollout, la consigne STOP, puis il répond à tous', async () => {
     const b = banc();
     b.meta.settings = { ...b.meta.settings!, rollout: { enabled: false } };
-    expect(await outil('set_meta_agent_active').executer(b.deps, T, { enabled: true }, PERSONNE))
-      .toEqual({ enabled: true, at_meta: 'applied', phone_number_id: PN, responder: 'mba' });
+    const prepare = await outil('set_meta_agent_active').executer(b.deps, T, { enabled: true }, PERSONNE) as {
+      recapitulatif: string[]; go_live: { go_live_id: string; bouton: string }; a_savoir: string;
+    };
+    expect(prepare.go_live.bouton).toBe('Allumer l’agent de Meta et le faire répondre');
+    expect(prepare.recapitulatif[0]).toMatch(/^L’agent de Meta s’allume chez Meta dès votre clic, et répond au client : à toute personne qui écrit/);
+    expect(prepare.recapitulatif).toContain('Aujourd’hui, c’est l’équipe qui répond.');
+    expect(prepare.a_savoir).toMatch(/^Rien n’a changé : un administrateur clique « Allumer l’agent de Meta et le faire répondre »/);
+    // Rien n'est écrit, ni chez Meta (la seule question posée : l'agent peut-il s'allumer ?) ni chez nous.
+    expect([b.drapeaux, ecrits(b, 'putSettings'), ecrits(b, 'createSkill')]).toEqual([[], [], []]);
+    expect(b.meta.settings).toMatchObject({ rollout: { enabled: false }, ai_audience: 'ALLOWLISTED_ONLY' });
+    // Le clic d'un administrateur : l'état final de l'interrupteur.
+    const clic = await accepter(b.oui.deps, T, prepare.go_live.go_live_id, ADMIN);
+    expect(clic.ok && clic.valeur).toMatchObject({ etat: 'faite', actions: [{ resultat: { ok: true, etat: 'branche' } }] });
     expect(b.meta.settings).toMatchObject({ rollout: { enabled: true }, ai_audience: 'EVERYONE' });
     expect(ecrits(b, 'createSkill')).toEqual([expect.stringContaining('arret-des-messages')]);
     expect(b.drapeaux).toEqual([true]);
+    expect(await b.deps.agentMeta.reglages.get(T)).toMatchObject({ mbaEnabled: true, repondeurMode: 'mba' });
+  });
+
+  it('🔴 allumé quand l’équipe répond mais l’agent ne peut pas s’allumer (aucun numéro, pas ouvert par Meta) : refusé à la préparation, sans bouton', async () => {
+    for (const b of [banc({ numero: null }), banc()]) {
+      b.meta.eligible = false;
+      const r = await refus(outil('set_meta_agent_active').executer(b.deps, T, { enabled: true }, PERSONNE));
+      expect(r.message).toMatch(/l’agent de Meta n’est pas disponible sur cet espace/);
+      expect([b.drapeaux, ecrits(b, 'putSettings'), b.oui.store.lignes.size]).toEqual([[], [], 0]);
+    }
   });
 
   it('avec un autre répondeur, allumé il reste en veille : la liste, et seuls les contacts qu’un scénario lui confie', async () => {
@@ -830,7 +881,9 @@ describe('les réglages, l’interrupteur, le plafond et le tableau (livraison 7
   });
 
   it('🔴 les descriptions disent ce que l’interrupteur et le plafond font vraiment', () => {
-    expect(outil('set_meta_agent_active').description).toContain('BECOMES the workspace default responder and answers EVERY customer');
+    expect(outil('set_meta_agent_active').description).toContain('it would BECOME the workspace default responder and answer EVERY customer');
+    expect(outil('set_meta_agent_active').description).toMatch(/that is PREPARED, like set_default_responder in mode "mba"/);
+    expect(outil('set_meta_agent_active').description).toContain('Say this to the person before the call.');
     for (const nom of ['get_meta_agent_budget', 'set_meta_agent_budget']) {
       const d = outil(nom).description;
       for (const mots of ['SPENDING cap', 'EACH conversation', 'NOT a spending cap', 'other workspaces included']) expect(d, `${nom} : ${mots}`).toContain(mots);
@@ -838,16 +891,16 @@ describe('les réglages, l’interrupteur, le plafond et le tableau (livraison 7
     expect(outil('set_meta_agent_budget').entree.properties.unit?.description).toContain('not a spending cap');
   });
 
-  it('sans agent à piloter (aucun numéro, numéro pas ouvert par Meta), seul notre drapeau change, et l’outil le dit', async () => {
-    const sans = banc({ numero: null });
+  it('sans agent à piloter (aucun numéro, numéro pas ouvert par Meta), allumé en veille : seul notre drapeau change, et l’outil le dit', async () => {
+    const sans = banc({ numero: null, repondeur: 'agent' });
     // Sans agent à piloter, la règle du drapeau joue quand même : l'outil rend le répondeur qui en résulte.
     expect(await outil('set_meta_agent_active').executer(sans.deps, T, { enabled: true }, PERSONNE))
-      .toEqual({ enabled: true, at_meta: 'no_number', phone_number_id: null, responder: 'mba' });
+      .toEqual({ enabled: true, at_meta: 'no_number', phone_number_id: null, responder: 'agent' });
     expect([sans.drapeaux, sans.clientsOuverts]).toEqual([[true], []]);
-    const b = banc();
+    const b = banc({ repondeur: 'agent' });
     b.meta.eligible = false;
     expect(await outil('set_meta_agent_active').executer(b.deps, T, { enabled: true }, PERSONNE))
-      .toEqual({ enabled: true, at_meta: 'not_eligible', phone_number_id: PN, responder: 'mba' });
+      .toEqual({ enabled: true, at_meta: 'not_eligible', phone_number_id: PN, responder: 'agent' });
     expect([b.drapeaux, ecrits(b, 'putSettings')]).toEqual([[true], []]);
   });
 

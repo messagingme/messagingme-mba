@@ -23,6 +23,9 @@ import type { Rayon } from '../workflow/rayon';
  * en posait la première moitié, `docs/superpowers/specs/2026-10-04-repondeur-par-defaut-design.md`). Quatre modes
  * (`src/repondeur/mode.ts`), et ce module est leur SEUL écrivain, pour ses deux portes : la carte de l'Accueil
  * (`PUT /tenants/:tenantId/repondeur`, et l'ancienne `PUT .../agents/repondeur`) et l'outil MCP `set_default_responder`.
+ * 🔴 Depuis Claude, un robot (agent IA, scénario, agent de Meta) ne s'écrit qu'au clic d'un administrateur sur la page du
+ * oui (B1, `src/mise-en-ligne/repondeur.ts`), qui appelle `choisirRepondeur` à son tour ; l'équipe et l'application restent
+ * directes. La console, elle, est déjà le geste d'un administrateur.
  *
  * Ce que chaque choix fait, dans cet ordre, et rien d'écrit sur un refus :
  *  - `mba` : l'agent de Meta doit être configurable (un numéro, et Meta l'a ouvert sur ce numéro) ; éteint, il est
@@ -106,7 +109,7 @@ export interface ReglageRepondeur {
 }
 
 const AGENT_INTROUVABLE = 'agent introuvable';
-const SCENARIO_INTROUVABLE = 'scénario introuvable';
+export const SCENARIO_INTROUVABLE = 'scénario introuvable';
 const ADRESSE_INTROUVABLE = 'adresse de webhook sortant introuvable';
 const ADRESSE_EN_PAUSE = 'seule une adresse active peut recevoir les messages : réactivez-la d’abord (Developers > Webhooks sortants).';
 const ADRESSE_HORS_OFFRE = 'cette adresse dépasse le nombre d’adresses de votre offre : elle ne reçoit plus rien. Désignez l’une des premières, ou passez à l’offre supérieure.';
@@ -123,10 +126,17 @@ function adressesQuiRecoivent<A extends { active: boolean }>(adresses: readonly 
 const PAS_DE_MODELE = 'les agents IA ne peuvent pas répondre sur cette instance (aucun modèle configuré) : choisissez un autre répondeur.';
 const PAS_ACTIF = 'seul un agent actif peut répondre au client : activez-le d’abord.';
 const PAS_PUBLIE = 'seul un scénario publié peut répondre au client : publiez-le d’abord.';
-const MBA_NON_CONFIGURE = 'l’agent de Meta n’est pas disponible sur cet espace : reliez un numéro WhatsApp et configurez l’agent d’abord.';
+export const MBA_NON_CONFIGURE = 'l’agent de Meta n’est pas disponible sur cet espace : reliez un numéro WhatsApp et configurez l’agent d’abord.';
 const DELAI_HORS_BORNES = `le délai du scénario va de ${DELAI_SCENARIO_MIN_S / 3600} h à ${DELAI_SCENARIO_MAX_S / 86400} jours.`;
 const ILLISIBLE = 'L’état de l’agent de Meta n’a pas pu être lu. Rien n’a été changé, réessayez dans un instant.';
 const META_REFUSE = 'Meta a refusé d’allumer son agent. Rien n’a été changé de notre côté.';
+const META_INJOIGNABLE = 'Meta n’a pas répondu à l’allumage de son agent (injoignable, ou une panne passagère). Rien n’a été changé, réessayez dans un instant.';
+/**
+ * Le code d'un refus dû à Meta illisible ou injoignable à l'allumage (`details.code`) : rien n'est écrit, et ce n'est pas un
+ * « non » de Meta. Le oui d'un administrateur (B1, `src/mise-en-ligne/repondeur.ts`) y lit une PANNE, qui laisse son bouton
+ * reprenable, là où un refus (`meta_refuse`, une cible qui ne peut plus répondre) le clôt.
+ */
+export const META_INDISPONIBLE = 'meta_indisponible';
 
 /**
  * Ce que la carte « Qui répond au client » de l'Accueil lit, en un appel (`GET /tenants/:tenantId/repondeur`).
@@ -216,26 +226,19 @@ function codeSql(err: unknown): string | null {
 }
 
 /**
- * Règle qui répond au client. Refuse une cible inconnue (404), un agent inactif ou un scénario non publié (422), une
- * instance sans modèle (422), un délai hors bornes (400), un agent de Meta qui n'est pas configurable (422) ; un état
- * de Meta illisible ou un refus de Meta à l'allumage (409) n'écrit rien.
+ * Ce qu'un choix écrirait, jugé SANS RIEN ÉCRIRE, ni chez Meta ni chez nous : `ecrit`, le réglage ; `libelle`, sa ligne de
+ * l'historique ; `nom`, le nom de la cible (l'agent IA, le scénario, l'adresse ; `null` pour l'agent de Meta et l'équipe).
+ * Refuse une cible inconnue (404), un agent inactif ou un scénario non publié (422), une instance sans modèle (422), un
+ * délai hors bornes (400). 🔴 La règle unique de ses trois portes : la carte de l'Accueil et l'outil MCP par
+ * `choisirRepondeur`, et le oui d'un administrateur (B1, `src/mise-en-ligne/repondeur.ts`), à la préparation et au clic.
+ * L'agent de Meta configurable ne se juge pas ici : la question part chez Meta, et seul son allumage la pose.
  */
-export async function choisirRepondeur(
-  deps: DepsReglageRepondeur, tenantId: string, choix: ChoixRepondeur, auteur: AuteurModification,
-): Promise<Issue<ReglageRepondeur>> {
-  // Le gel au retour en Base (lot 6, B2a) : refusé AVANT toute lecture ou écriture, ni chez Meta ni chez nous.
-  if (choix.mode === 'mba' || choix.mode === 'scenario') {
-    const fonction = choix.mode === 'mba' ? 'agent_meta' : 'scenarios';
-    if (!(await deps.offres.offreDe(tenantId)).droits.fonctions.has(fonction)) return refusFonction(fonction);
-  }
-  const avant = await deps.reglages.get(tenantId);
-  let ecrit: ChoixRepondeurEcrit;
-  let libelle: string;
+export async function jugerChoix(
+  deps: DepsReglageRepondeur, tenantId: string, choix: ChoixRepondeur, avant: { repondeurDelaiScenarioS: number },
+): Promise<Issue<{ ecrit: ChoixRepondeurEcrit; libelle: string; nom: string | null }>> {
   switch (choix.mode) {
     case 'equipe':
-      ecrit = { mode: 'equipe' };
-      libelle = 'l’équipe';
-      break;
+      return { ok: true, valeur: { ecrit: { mode: 'equipe' }, libelle: 'l’équipe', nom: null } };
     case 'agent': {
       // Identifiant mal formé : 404, sinon Postgres lèverait sur la colonne `uuid` (donc un 500).
       if (!estUuid(choix.agentId)) return refus(404, AGENT_INTROUVABLE);
@@ -243,9 +246,7 @@ export async function choisirRepondeur(
       const agent = await deps.agents.complet(tenantId, choix.agentId);
       if (!agent) return refus(404, AGENT_INTROUVABLE);
       if (agent.status !== 'active') return refus(422, PAS_ACTIF);
-      ecrit = { mode: 'agent', agentId: agent.id };
-      libelle = `l’agent IA ${agent.label}`;
-      break;
+      return { ok: true, valeur: { ecrit: { mode: 'agent', agentId: agent.id }, libelle: `l’agent IA ${agent.label}`, nom: agent.label } };
     }
     case 'scenario': {
       if (!estUuid(choix.workflowId)) return refus(404, SCENARIO_INTROUVABLE);
@@ -256,14 +257,17 @@ export async function choisirRepondeur(
       if (!wf || wf.rayon !== 'general') return refus(404, SCENARIO_INTROUVABLE);
       // « Publié » = le graphe en ligne porte au moins un bloc (la règle de `listPublies`) : sinon il ne jouerait rien.
       if (wf.graph.nodes.length === 0) return refus(422, PAS_PUBLIE);
-      ecrit = { mode: 'scenario', workflowId: wf.id, delaiS };
-      libelle = `le scénario ${wf.name} (au plus une fois toutes les ${heures(delaiS)} par contact)`;
-      break;
+      return {
+        ok: true,
+        valeur: {
+          ecrit: { mode: 'scenario', workflowId: wf.id, delaiS },
+          libelle: `le scénario ${wf.name} (au plus une fois toutes les ${heures(delaiS)} par contact)`,
+          nom: wf.name,
+        },
+      };
     }
     case 'mba':
-      ecrit = { mode: 'mba' };
-      libelle = 'l’agent de Meta';
-      break;
+      return { ok: true, valeur: { ecrit: { mode: 'mba' }, libelle: 'l’agent de Meta', nom: null } };
     case 'application': {
       if (!estUuid(choix.adresseId)) return refus(404, ADRESSE_INTROUVABLE);
       const a = await deps.adresses.lire(tenantId, choix.adresseId);
@@ -271,11 +275,27 @@ export async function choisirRepondeur(
       if (!a.active) return refus(422, ADRESSE_EN_PAUSE);
       const [toutes, o] = await Promise.all([deps.adresses.lister(tenantId), deps.offres.offreDe(tenantId)]);
       if (!adressesQuiRecoivent(toutes, o.droits.limites.adressesWebhook).some((x) => x.id === a.id)) return refus(422, ADRESSE_HORS_OFFRE);
-      ecrit = { mode: 'application', adresseId: a.id };
-      libelle = `votre application (${a.url})`;
-      break;
+      return { ok: true, valeur: { ecrit: { mode: 'application', adresseId: a.id }, libelle: `votre application (${a.url})`, nom: a.url } };
     }
   }
+}
+
+/**
+ * Règle qui répond au client. Refuse ce que `jugerChoix` refuse, et un agent de Meta qui n'est pas configurable (422) ;
+ * un état de Meta illisible ou un refus de Meta à l'allumage (409) n'écrit rien.
+ */
+export async function choisirRepondeur(
+  deps: DepsReglageRepondeur, tenantId: string, choix: ChoixRepondeur, auteur: AuteurModification,
+): Promise<Issue<ReglageRepondeur>> {
+  // Le gel au retour en Base (lot 6, B2a) : refusé AVANT toute lecture ou écriture, ni chez Meta ni chez nous.
+  if (choix.mode === 'mba' || choix.mode === 'scenario') {
+    const fonction = choix.mode === 'mba' ? 'agent_meta' : 'scenarios';
+    if (!(await deps.offres.offreDe(tenantId)).droits.fonctions.has(fonction)) return refusFonction(fonction);
+  }
+  const avant = await deps.reglages.get(tenantId);
+  const juge = await jugerChoix(deps, tenantId, choix, avant);
+  if (!juge.ok) return juge;
+  const { ecrit, libelle } = juge.valeur;
 
   // Déjà le réglage en vigueur (agent de Meta allumé s'il est choisi) : rien à faire, rien à journaliser.
   if (memeReglage(avant, ecrit)) {
@@ -294,9 +314,13 @@ export async function choisirRepondeur(
       if (r.chezMeta !== 'applique') return refus(422, MBA_NON_CONFIGURE);
       agentDeMetaAllume = true;
     } catch (err) {
-      // 4xx, jamais 5xx (Cloudflare remplacerait le corps). Rien n'a été écrit, ni chez Meta ni chez nous.
-      if (err instanceof EtatMetaIllisible) return refus(409, ILLISIBLE);
-      if (err instanceof MetaARefuse) return refus(409, META_REFUSE);
+      // 4xx, jamais 5xx (Cloudflare remplacerait le corps). Rien n'a été écrit, ni chez Meta ni chez nous. Le code sépare
+      // un « non » de Meta d'une question qui n'a pas abouti (illisible, injoignable) : le oui d'un administrateur (B1) clôt
+      // le premier, et reprend le second.
+      if (err instanceof EtatMetaIllisible) return refus(409, ILLISIBLE, { code: META_INDISPONIBLE });
+      if (err instanceof MetaARefuse) {
+        return err.definitif ? refus(409, META_REFUSE, { code: 'meta_refuse' }) : refus(409, META_INJOIGNABLE, { code: META_INDISPONIBLE });
+      }
       throw err;
     }
   }
@@ -329,8 +353,22 @@ export async function choisirRepondeur(
   return { ok: true, valeur: vue(ecrit, delaiApres, agentDeMetaAllume, liste) };
 }
 
-/** Le même réglage que celui en vigueur ? Le délai ne compte qu'en mode `scenario`. */
-function memeReglage(avant: ReglageDuRepondeur & { repondeurDelaiScenarioS: number }, ecrit: ChoixRepondeurEcrit): boolean {
+/**
+ * Ce choix est-il déjà le réglage en vigueur ? Le délai absent d'un scénario vaut celui en vigueur, comme à l'écriture.
+ * `set_default_responder` le demande avant de préparer un robot (B1) : un réglage déjà en place n'a rien à montrer, il passe
+ * par `choisirRepondeur`, qui ne l'écrit pas.
+ */
+export function dejaEnVigueur(avant: ReglageDuRepondeur & { repondeurDelaiScenarioS: number }, choix: ChoixRepondeur): boolean {
+  return memeReglage(avant, choix.mode === 'scenario'
+    ? { mode: 'scenario', workflowId: choix.workflowId, delaiS: choix.delaiS ?? avant.repondeurDelaiScenarioS }
+    : choix);
+}
+
+/**
+ * Le même réglage que celui en vigueur ? Le délai ne compte qu'en mode `scenario`. Le oui d'un administrateur (B1) le lit
+ * aussi : un bouton dont le réglage est déjà en place n'a rien à faire.
+ */
+export function memeReglage(avant: ReglageDuRepondeur & { repondeurDelaiScenarioS: number }, ecrit: ChoixRepondeurEcrit): boolean {
   if (avant.repondeurMode !== ecrit.mode) return false;
   switch (ecrit.mode) {
     case 'mba': return avant.mbaEnabled;

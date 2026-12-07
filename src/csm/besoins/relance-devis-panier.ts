@@ -27,16 +27,21 @@ const CONSTRUCTION_DU_DELAI = [
   `La condition « a écrit depuis le devis » compte ${DELAI_JOURS} jours, le délai de l’automation qui lance la relance (`
     + `« ${DELAI_JOURS} jours après » la date du devis). Un autre délai, celui que la personne a dit, se change aux deux `
     + 'endroits : sinon un client qui a répondu serait relancé, ou un client muet ne le serait pas.',
-  'Le délai vit dans l’automation de Messaging Me, jamais dans une passerelle : le logiciel (ou Make) appelle à chaque '
-    + 'devis envoyé, sans attendre ni relire les devis en attente (essai 353 : un Make réglé pour n’envoyer que les devis '
-    + 'de trois jours aurait doublé le délai).',
+  'Dites l’heure de la relance : elle part à l’heure notée pour le devis, plus le délai, même le soir ou le week-end '
+    + '(un devis noté à 21 h est relancé à 21 h). Une heure notée à la main peut être celle où relancer, 10 h par exemple.',
 ] as const;
+
+/** Le niveau branché seul : c'est un logiciel ou une passerelle qui appelle le webhook (essai 353). */
+const DELAI_DANS_L_AUTOMATION = 'Le délai vit dans l’automation de Messaging Me, jamais dans une passerelle : le logiciel '
+  + '(ou Make) appelle à chaque devis envoyé, sans attendre ni relire les devis en attente (essai 353 : un Make réglé pour '
+  + 'n’envoyer que les devis de trois jours aurait doublé le délai).';
 
 /**
  * La relance type : lancée par l'automation à l'échéance, elle ne part pas si le client a écrit depuis le devis, puis
- * envoie le modèle à trois réponses en un clic. 🔴 Sans attente des heures d'ouverture devant le modèle : un scénario
- * dont une attente précède le premier envoi est refusé (`ouvertureApi`, la règle de la console), et la recette d'avant
- * l'a été à l'essai 353. La relance part donc à l'heure de la date du devis, plus le délai.
+ * envoie le modèle à trois réponses en un clic. 🔴 Sans attente des heures d'ouverture devant le modèle : une RECETTE
+ * dont une attente précède le premier envoi est refusée (`ouvertureApi`), et celle d'avant l'a été à l'essai 353 ; la
+ * console, elle, publie un tel scénario pour une automation, mais le CSM écrit par la recette. La relance part donc à
+ * l'heure de la date du devis, plus le délai.
  */
 const relanceDeDevis = (nom: string, modele: string, variables: Record<string, SourceRecette>): Recette => ({
   nom,
@@ -186,8 +191,9 @@ export const RELANCE_DEVIS_PANIER: Besoin = {
           + 'vider l’arrête.',
         'Elle ne part pas si le client vous a écrit pendant le délai, ni si quelqu’un de l’équipe tient sa '
           + 'conversation au moment prévu.',
-        'Elle part à l’heure de la date du devis, plus le délai, même le soir ou le week-end : un scénario ne peut pas '
-          + 'commencer par une attente.',
+        'Elle part à l’heure notée pour le devis, plus le délai, même le soir ou le week-end : un devis noté à 21 h '
+          + 'est relancé à 21 h. Attendre l’ouverture n’est pas possible ici, une recette ne commençant pas par une '
+          + 'attente.',
         'Une date déjà dépassée du délai ne relance rien : les devis anciens ne sont pas rattrapés.',
         'Un client sans nom sur sa fiche ne la reçoit pas : la variable du nom resterait vide.',
         'Meta décide de la catégorie du modèle : classé Marketing, il ne part qu’aux clients qui ont donné '
@@ -207,7 +213,7 @@ export const RELANCE_DEVIS_PANIER: Besoin = {
       prerequis: [{ quoi: 'Un numéro WhatsApp connecté', verifiePar: 'get_setup_state' }],
       outils: [
         'list_fields', 'create_field', 'list_incoming_webhooks', 'create_incoming_webhook',
-        'get_incoming_webhook', 'update_incoming_webhook', 'set_incoming_webhook_secret', 'list_templates',
+        'get_incoming_webhook', 'update_incoming_webhook', 'list_templates',
         'create_template', 'get_template_status', 'list_tags', 'create_scenario', 'simulate_scenario',
         'propose_go_live', 'list_automations', 'create_automation', 'update_automation',
       ],
@@ -216,8 +222,9 @@ export const RELANCE_DEVIS_PANIER: Besoin = {
           + 'plus souvent une passerelle comme Make, qui relit aussi le portable du client), pour qu’il l’appelle à '
           + 'chaque devis envoyé : le téléphone du client, son nom, la date et l’heure d’envoi, le numéro et le lien du '
           + 'devis.',
-        'Faire envoyer par la passerelle l’en-tête X-Webhook-Secret, avec le secret que le CSM pose sur le webhook : '
-          + 'sans lui, qui connaît l’adresse fait partir des relances.',
+        'Générer le secret du webhook dans la console (page Webhooks, le webhook, « Générer un secret », sous '
+          + '« Secret (facultatif) » ; il ne s’affiche qu’une fois) et le faire envoyer par la passerelle dans l’en-tête '
+          + 'X-Webhook-Secret : sans lui, qui connaît l’adresse fait partir des relances.',
         'Envoyer un devis d’essai : le CSM lit ce que le logiciel a envoyé, puis range chaque valeur à sa place.',
         'Dire si les clients de ce logiciel ont accepté ses messages WhatsApp : le webhook le déclare en son nom.',
         'Si un devis est signé avant la relance, vider « Devis envoyé le » sur la fiche du client.',
@@ -242,7 +249,7 @@ export const RELANCE_DEVIS_PANIER: Besoin = {
           + 'donne au modèle.',
       ],
       fiche: 'recevoir-des-donnees-par-webhook',
-      construction: CONSTRUCTION_DU_DELAI,
+      construction: [...CONSTRUCTION_DU_DELAI, DELAI_DANS_L_AUTOMATION],
       recette: relanceDeDevis('Relance de devis avec son lien', 'relance_devis_lien', {
         1: { attribut: 'name' }, 2: { champ: 'numero_du_devis' }, 3: { champ: 'lien_du_devis' },
       }),

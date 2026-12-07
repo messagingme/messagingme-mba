@@ -1157,6 +1157,17 @@ d'une Question comme ses sorties. Les champs connus d'une recette sont ceux de l
 l'échéance, la fenêtre de 24 h est souvent close : une relance en message libre ou en Question n'atteint le contact
 que dans les 24 h de son dernier message, au-delà seul un template l'atteint (le moteur passe sinon à l'équipe).
 
+🔴 **Le message rapide à bouton de lien dans la recette** (plan `2026-12-07-csm-lot2-corrections-essai-353.md`, B5
+et B6) : `message.lien` (`texte`, `url`) compile vers le bloc `quick_message` que la console pose (`lienActif`,
+`lienTexte`, `lienUrl`, `quickReplies` vide), que le moteur envoie en message interactif à bouton d'adresse. Il exclut
+les réponses rapides (Meta envoie l'un ou l'autre) : sa suite est `suite`, jamais `autre_reponse`, et son texte prend
+le plafond d'un interactif. L'adresse se juge à l'écriture par la règle même du moteur (`problemeLienBouton`, dans
+`LIEN_RECETTE`) : http ou https, qui se lit, écrite en entier ; une variable `{{champ}}`, que le moteur remplace
+contact par contact et qui fait refuser le message entier chez un contact sans ce champ, est refusée. La relecture
+passe par le même schéma : un bloc de la console à adresse variable, ou à réponses rapides à côté du lien, reste à la
+console (`scenario_not_describable`). Réécrit, un tel bloc garde son id, son code et sa place (sa `signatureDe` est
+celle d'un message sans réponse), et `simulate_scenario` montre le bouton.
+
 🔴 **La simulation d'un parcours (lot 1 du CSM virtuel, B6)** : `simulate_scenario` (lecture, `src/mcp/outils-scenarios.ts`)
 joue le brouillon, sinon la version publiée, pour un contact fictif dont Claude écrit les réponses (`simulerParcours`,
 `src/workflow/simulation.ts`). La fonction est PURE : elle ne reçoit aucune dépendance, donc elle ne peut ni envoyer,
@@ -1481,6 +1492,25 @@ webhooks sortants, `repondeur_adresse_id`, 0224). Les invariants :
   la liste. Le geste laisse sa ligne `repondeur` dans l'historique des réglages. `GET /tenants/:tenantId/repondeur`
   rend ce que la carte lit en un appel (mode écrit et effectif, cibles, agent de Meta allumé et configurable, agents
   actifs, scénarios publiés). `GET /agents` et `list_agents` disent quel agent IA répond.
+- 🔴 **Depuis Claude, un robot ne répond qu'au clic d'un administrateur** (lot 2 du CSM virtuel, B1, décision de Julien du
+  2026-12-07). `set_default_responder` en mode `agent`, `scenario` ou `mba` prépare une mise en ligne
+  `configuration_repondeur` (`src/mise-en-ligne/repondeur.ts`), seule dans son oui ; `equipe`, `application` et un
+  réglage déjà en place (`dejaEnVigueur`) passent tout de suite par `choisirRepondeur`. La console garde son geste direct :
+  c'est déjà celui d'un administrateur. Le relevé juge le choix par `jugerChoix`, la règle de `choisirRepondeur` extraite
+  sans écriture, et, quand le clic allumerait l'agent de Meta, pose à Meta la question de `agentDeMetaConfigurable` (une
+  question qui n'aboutit pas rend un 503 : au clic, le bouton reste valable). La garde porte le réglage en vigueur, qui
+  répond aujourd'hui sous l'offre (`quiRepond`), l'empreinte du graphe en ligne d'un scénario (`sansDisposition`) et ce
+  qu'il fait partir hors de WhatsApp (`ceQuiPart`) : un répondeur, une cible ou un scénario changés depuis rendent le clic
+  caduc. La page dit qui répondra, à quels messages, ce que devient l'équipe, l'agent de Meta allumé au clic, et sa liste
+  vidée quand on quitte le mode `mba` (`QUITTE_MBA`, que l'action `repondeur` de `propose_go_live` dit aussi).
+  L'exécution dit « branché » quand le réglage montré est déjà en place (une reprise), rejoue le relevé, puis écrit par
+  `choisirRepondeur` au nom de l'administrateur qui clique. 🔴 Un refus de Meta à l'allumage porte son code
+  (`details.code`) : `meta_indisponible` (état illisible, Meta injoignable ou débordé, `MetaARefuse.definitif` faux) est
+  une PANNE, qui lève et laisse le oui reprenable ; `meta_refuse` (un 4xx que Meta ne rejoue pas) le clôt.
+  L'interrupteur depuis Claude (`set_meta_agent_active`) suit la même règle : allumé quand personne ne répond
+  (`modeEffectif` vaut `equipe`), il ferait de l'agent de Meta le répondeur (la règle de `setMbaEnabled` ci-dessous), donc
+  il prépare le même `configuration_repondeur` en mode `mba`, qui allume chez Meta puis désigne au clic : l'état final de
+  l'interrupteur. Allumé en veille (un autre répondeur en place) et éteint restent directs.
 - **L'interrupteur de l'agent de Meta suit deux règles, dans la même instruction que le drapeau**
   (`PgTenantSettingsStore.setMbaEnabled`) : allumer quand personne ne répond (mode `equipe`, ou une cible disparue)
   passe le mode à `mba`, la continuité d'avant RC6 ; éteindre en mode `mba` le passe à `equipe` (la console le fait
@@ -6377,7 +6407,8 @@ l'activer, et d'ouvrir une recharge du crédit.
   a été montré (le graphe d'un brouillon ou d'une version), l'empreinte de l'état relu, et un libellé et un récapitulatif
   ÉCRITS PAR LE SERVEUR (le CSM ne choisit pas les mots du bouton qui vaut accord). Trois actions : `publier` (le
   brouillon tel que montré), `restaurer` (republier une version), `repondeur` (le scénario répond, comme
-  `set_default_responder` en mode scénario). Les invariants :
+  `set_default_responder` en mode scénario). Le robot que `set_default_responder` prépare (`configuration_repondeur`,
+  B1) est une action de plus, seule dans son oui comme un envoi (§ 4.4, « QUI RÉPOND AU CLIENT »). Les invariants :
   - 🔴 **Le clic passe par une seule porte** : `POST /tenants/:tenantId/mises-en-ligne/:id/accepter`, sous la garde
     `admin` de la console. Aucun jeton OAuth ni clé d'API n'ouvre une route de la console (`verifySession`), une session
     d'observation y est en lecture seule, et aucun outil n'importe `accepter` (`tests/mcp-mise-en-ligne.test.ts`).
@@ -6396,7 +6427,10 @@ l'activer, et d'ouvrir une recharge du crédit.
     reste `expiree`), le clic et la reprise le refusent (code `remplacee`), et l'outil qui prépare les nomme avec ce
     qu'elles changeaient (`remplace`, `changeait`) : le nouveau bouton ne porte QUE ses propres changements. Sans cela,
     deux boutons sur une automation allumée (dont l'état ne bouge qu'au oui) restaient cliquables, et l'ancien réglait ce
-    que le client avait corrigé.
+    que le client avait corrigé. Le répondeur aussi (lot 2 du CSM virtuel, B1) : l'espace n'en a qu'un, donc une
+    préparation qui le règle (`configuration_repondeur`, ou une mise en ligne qui porte l'action `repondeur`) rend caduques
+    les propositions ouvertes plus anciennes qui le réglaient, l'une ou l'autre ; `ceQueChangeait` dit ce que chacune
+    changeait, ses publications comprises.
   - 🔴 **Le bouton garde le réglage d'où il part** (`reglageDeDepart`, sans le nom) : il entre dans l'empreinte et dans le
     relevé rejoué, donc un changement de l'automation fait entre la préparation et le clic (par l'écran, ou par un autre
     bouton cliqué entre-temps) rend le clic et la reprise « modifiés » au lieu de défaire ce changement. Une reprise qui
@@ -9146,7 +9180,10 @@ Ajouté par le lot 4 de l'API publique :
     `null`, et le journal le dit (`mcp_modeles_duree_illisible`). `statutsDuModele`, partagée avec `GET
     /v1/templates/{name}`, ne la porte pas. ⚠️ Une liste relue sans le champ (l'erreur 100 ci-dessus) et celle d'un
     compte 360dialog (`Template360dialogClient.list` la jette même quand 360dialog la renvoie) n'en portent aucune :
-    l'outil y dit le défaut de la catégorie (au backlog).
+    l'outil y dit le défaut de la catégorie (au backlog). Le CONTENU de chaque langue (plan 2026-12-07, B2) se lit dans
+    la même liste et suit la même règle : `contenuRelu` rend le corps, l'en-tête (format, texte), le pied et les boutons
+    (type, libellé, adresse), un carrousel signalé sans ses cartes ; une langue en retard ou une liste illisible rend
+    `contenu: null`, jamais un contenu périmé.
 
 ### Sur le code
 
@@ -9295,7 +9332,7 @@ avec elle) garde son test de parité.
 | `src/api/fiche.ts` -> `resoudreFiche` | 🔴 trouver la fiche d'une personne à partir des clés reçues par l'API publique. Une seconde résolution divergerait sur la règle multi-clés, et une personne aurait deux fiches |
 | `src/api/consentement.ts` -> `appliquerConsentement` | le consentement écrit par une machine, et sa ligne d'audit |
 | `src/api/erreurs.ts` | `STATUT_PAR_CODE` et `refuser` : la forme `{ error, code }` des erreurs de `/v1/contacts`, `/v1/sends`, `/v1/messages/whatsapp`, `/v1/messages/rcs`, des catalogues et de la garde de clé ; tout nouveau refus de l'API publique passe par là. 🔴 Toute réponse d'erreur JSON sous `/v1` porte un `code` de cette table : ce qu'aucune route ne nomme, le gestionnaire commun de `src/server.ts` le nomme (une erreur de Meta classée par `src/api/refus-meta.ts`, le même classement que les routes : `meta_auth_failed`, `rate_limited` si elle est passagère, sinon `meta_rejected` avec `metaCode` ; `internal_error` pour une panne ; `invalid_body` pour un refus de forme de Fastify ; `route_not_found` par la portée `/v1`) ; hors `/v1`, la console garde `{ error }` seul (`tests/v1-erreurs-code.test.ts`, dans les deux sens). ⚠️ Deux refus du routeur de Fastify passent avant tout gestionnaire et gardent leur code `FST_ERR_…` (adresse mal encodée, paramètre de plus de 500 caractères) : `todo.md` |
-| `src/crm/date-iso.ts` | normaliser une date venue d'un tiers, et REFUSER l'ambigu en le disant |
+| `src/crm/date-iso.ts` | normaliser une date venue d'un tiers, et REFUSER l'ambigu en le disant ; l'import CSV aussi (B3 du plan 2026-12-07) : une date qu'il ne range pas laisse le contact entrer sans elle, et `phraseDateRefusee` (`src/crm/import.ts`) la dit au rapport comme à l'aperçu (`datesRefuseesDe`, `src/http/import.ts`) |
 | `src/crm/contact-filters.ts` | les règles de filtrage des contacts (bornes, opérateurs, plafonds), et le refus d'un niveau de risque inconnu (`FiltreContactInvalide`, 400) |
 | `src/crm/csv.ts` -> `separateurCsv`, `parseCsv` | 🔴 le séparateur d'un CSV reçu d'un client, ESSAYÉ dans l'ordre (point-virgule, tabulation, virgule, barre) : le premier qui rend, sur les 50 premières rangées, un tableau régulier d'au moins deux colonnes l'emporte. Laissée seule, la devinette de papaparse prend la virgule dès que les cellules d'un fichier en point-virgule en portent assez (une réponse de FAQ, une adresse). L'import de contacts et son aperçu, l'import de FAQ de l'agent de Meta et la connaissance d'un agent y passent ; sans tableau régulier, `parseCsv` retombe sur la devinette et la connaissance lit du texte libre. Une seconde règle lirait le même fichier autrement selon l'écran. 🔴 `parseCsv` refuse AVANT la lecture, par `CsvTropGros` (un 400 lisible sur chacune de ses routes), deux formes qui tiendraient la boucle d'événements plusieurs secondes : plus de 1 048 576 lignes, lignes vides comprises (le maximum d'Excel ; fins de ligne `\n` et `\r` comptées à part, le plus grand l'emporte, puisque papaparse prend l'une, l'autre ou les deux), ou un en-tête de plus de 16 384 colonnes, le maximum d'Excel aussi. L'en-tête compté est la plus large des rangées jusqu'à la première non vide, parce que papaparse prend pour en-tête une première rangée de séparateurs seuls (il renomme ses doublons avant de sauter les vides). ⚠️ Ces bornes ne bornent PAS le temps de lecture : d'autres formes, sous elles, coûtent des secondes à des minutes (`todo.md`), d'où la lecture hors de la boucle (`src/lib/hors-boucle.ts`) : les routes appellent `parseCsvHorsBoucle`, jamais `parseCsv`. 🔴 Une cellule absente reste absente, ses lecteurs la lisent comme vide : compléter chaque rangée jusqu'à la largeur de l'en-tête coûtait en-têtes x rangées |
 | `web/lib/partage/cle-champ.ts` -> `slugify`, `cleChampCsv`, `CsvColumnMapping` | Le contrat unique des clés de champs de l'import CSV pour l'aperçu, la console et le serveur. Une clé explicite désigne exactement un champ ; absente ou vide, elle est dérivée de l'en-tête (minuscules, accents retirés, séparateurs `_`, repli `field`). `src/crm/import.ts` la résout une seule fois par colonne avant les collisions, les définitions et les valeurs. Les clés des champs fixes de la fiche restent écartées avec un avertissement dans le rapport. |

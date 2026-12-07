@@ -10,6 +10,7 @@ import { ESSAI_PRO_JOURS, PRIX_BUSINESS_HT_CENTIMES, PRIX_PRO_HT_CENTIMES } from
 import { CATALOGUE, LONGUEUR_NOM_MAX } from '../src/csm/catalogue';
 import { MODE_DE_L_ETAPE, PLACE_DE_L_AVERTISSEMENT } from '../src/csm/modes';
 import { NOMS_DES_MODES, SENS_DES_PLACES, methode, tableDesModes } from '../src/csm/methode';
+import { libelleDe, type ActionGardee } from '../src/mise-en-ligne/mise-en-ligne';
 import { OUTILS_DU_CLIENT, PASSERELLES } from '../src/csm/outils-du-client';
 import { BORNES_FICHE, SCHEMA_FICHE_BESOIN, ficheBesoinSchema, type FicheBesoin } from '../src/csm/fiche-besoin';
 import type { Besoin, BesoinEcrit, Niveau } from '../src/csm/types';
@@ -134,9 +135,22 @@ describe('ce que la consigne nomme', () => {
         '`update_automation`', '`set_default_responder`', 'Rien ne part aux clients sans le clic de la personne',
         'ne demandez jamais à la personne de', 'changer ses permissions', 'aucun outil qui écrit avant ce oui',
         'ce que cessera de faire un objet existant', 'devinez rien de ce qu’elle sait', '`get_messages`',
+        // B6, jaune 10 : le libellé de chaque page du oui, celui que la personne verra (B1 pour un robot répondeur).
+        '« Allumer l’automation »', '« Faire répondre l’agent IA »', '« Faire répondre l’agent de Meta »',
+        // Point 1 de B1 : allumer l'agent de Meta quand l'équipe répond se prépare aussi ; le dernier bouton remplace l'ancien.
+        '`set_meta_agent_active`', 'un nouveau bouton qui règle le répondeur remplace',
       ],
-      'Construire un agent IA': ['en trois tours', '`test_agent`', '« je le mets en ligne sur votre numéro ? »', '`preview_site`', '`activate_agent`'],
-      'Les messages': ['message rapide', '`get_template_status`', 'il suffit d’écrire', '`set_incoming_webhook_secret`'],
+      'Construire un agent IA': [
+        'en trois tours', '`test_agent`', '« je le mets en ligne sur votre numéro ? »', '`preview_site`', '`activate_agent`',
+        // Relecture de la livraison 1 (B6, jaune 9) : l'aperçu suit une redirection sans le dire.
+        'suit les', 'ouvrez alors',
+      ],
+      // B6, jaune 6 : le secret d'un webhook se génère dans la console, jamais par la conversation.
+      'Les messages': [
+        'message rapide', '`get_template_status`', 'il suffit d’écrire', '« Générer un secret »', 'ne le posez donc pas vous-même',
+        // Décision 4 de Julien (B2) : le texte d'un modèle se lit depuis Claude.
+        'ne demandez jamais à la personne de le recopier',
+      ],
       'Faire ou faire faire': [
         '`get_plan`', 'pas même dans', 'une option que vous proposez', 'dites-le une fois',
         'branché dans Claude', 'son accord explicite', 'garde la main',
@@ -439,5 +453,25 @@ describe('ce que la relecture du code du lot 2 a sorti des commentaires', () => 
 
   it('🔴 la méthode dit la borne du message au Support, celle que contact_support applique', () => {
     expect(methode()).toContain(`${MESSAGE_MAX} caractères`);
+  });
+
+  it('🔴 les libellés de bouton que la méthode cite sont ceux que les pages du oui montrent (B6, jaune 10), dérivés du code', () => {
+    const page = (g: Record<string, unknown>) => libelleDe([g as unknown as ActionGardee]);
+    const robot = (choix: Record<string, unknown>, allumeMba = false) => page({ type: 'configuration_repondeur', choix, allumeMba });
+    const libelles = [
+      page({ type: 'repondeur', scenario: 'x' }),
+      page({ type: 'configuration_automation', allumage: true }),
+      robot({ mode: 'agent', agentId: 'x' }),
+      robot({ mode: 'scenario', workflowId: 'x', delaiS: 3600 }),
+      robot({ mode: 'mba' }),
+      // `set_meta_agent_active` quand l'équipe répond (point 1 de B1) : le clic allume aussi l'agent chez Meta.
+      robot({ mode: 'mba' }, true),
+    ];
+    expect(libelles).toEqual([
+      'Activer sur WhatsApp', 'Allumer l’automation', 'Faire répondre l’agent IA', 'Faire répondre le scénario',
+      'Faire répondre l’agent de Meta', 'Allumer l’agent de Meta et le faire répondre',
+    ]);
+    const m = methode();
+    for (const l of libelles) expect(m, l).toContain(`« ${l} »`);
   });
 });

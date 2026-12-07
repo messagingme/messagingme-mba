@@ -235,7 +235,7 @@ function MiseEnLigneInner({ session }: { session: Session }) {
           )}
 
           {vue.etat === 'remplacee' && (
-            <p className="text-sm text-ink-700" data-testid="mise-en-ligne-remplacee">{t('Une demande plus récente règle la même automation : ce bouton est remplacé. Utilisez le dernier bouton que Claude vous a donné.', 'A more recent request sets the same automation: this button is replaced. Use the latest button Claude gave you.')}</p>
+            <p className="text-sm text-ink-700" data-testid="mise-en-ligne-remplacee">{t('Une demande plus récente règle la même automation, ou qui répond au client : ce bouton est remplacé. Utilisez le dernier bouton que Claude vous a donné.', 'A more recent request sets the same automation, or who answers the customer: this button is replaced. Use the latest button Claude gave you.')}</p>
           )}
 
           {vue.etat === 'expiree' && (

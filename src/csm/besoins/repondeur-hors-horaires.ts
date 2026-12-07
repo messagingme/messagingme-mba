@@ -92,8 +92,9 @@ const GESTE_ACTIVER = 'Cliquer sur « Activer sur WhatsApp », en administrateur
 
 const MESSAGE_D_ABSENCE_HORS_HORAIRES: Niveau = {
   titre: 'Message d’absence',
-  solution: 'Hors de vos heures d’ouverture, un message dit au contact que vous êtes fermés et quand vous rouvrez, '
-    + 'et sa conversation attend votre équipe dans « À traiter » ; aux heures d’ouverture, elle va droit à votre '
+  solution: 'Hors de vos heures d’ouverture, un message dit au contact que vous êtes fermés et que votre équipe lui '
+    + 'répondra dès la réouverture, et sa conversation attend votre équipe dans « À traiter » ; aux heures '
+    + 'd’ouverture, elle va droit à votre '
     + 'équipe.',
   prerequis: [
     { quoi: 'Le numéro WhatsApp connecté', verifiePar: 'get_setup_state' },
@@ -121,12 +122,19 @@ const MESSAGE_D_ABSENCE_HORS_HORAIRES: Niveau = {
     ],
   },
   limites: [
-    'Le message est le même pour tous : il ne répond pas à la question, il dit seulement quand l’équipe reprend.',
-    'Les jours et heures écrits dans le message ne suivent pas les Paramètres : changer ses heures d’ouverture, '
-      + 'c’est aussi retoucher le message.',
+    'Le message est le même pour tous : il ne répond pas à la question, il dit seulement que l’équipe reprend à '
+      + 'la réouverture.',
+    'Il ne dit pas vos horaires, pour ne jamais se tromper quand vous les changez dans les Paramètres. Écrits dans '
+      + 'le message, à votre demande, ils ne suivraient pas : changer vos heures d’ouverture, c’est alors aussi '
+      + 'retoucher le message.',
     ...LIMITES_DU_SCENARIO_REPONDEUR,
   ],
   fiche: 'bloc-condition',
+  // Essai 353, et relecture de la livraison 1 (B6, jaune 7) : la consigne vivait dans un commentaire, hors de la compétence.
+  construction: [
+    'Le message ne recopie pas les horaires : écrits dans le texte, ils mentiraient dès que la personne les change. '
+      + 'Si elle les veut, écrivez-les, et dites-lui de reprendre ce texte à chaque changement d’horaires.',
+  ],
   recette: RECETTE_ABSENCE,
   etiquettes: [],
   champs: [],
@@ -145,14 +153,15 @@ const AGENT_A_TOUTE_HEURE: Niveau = {
     { quoi: 'Du crédit IA', verifiePar: 'get_credit' },
     { quoi: 'Les heures d’ouverture et le fuseau de l’espace', verifiePar: 'get_business_hours' },
   ],
-  outils: ['get_business_hours', 'set_business_hours', 'set_transfer_mode', 'test_agent', 'set_default_responder'],
+  outils: ['get_business_hours', 'set_business_hours', 'set_transfer_mode', 'test_agent', 'set_default_responder', 'get_go_live'],
   gestesDeLaPersonne: [
     GESTE_HEURES,
     GESTE_CREDIT,
-    'Demander elle-même que l’agent réponde à ses clients : ce réglage se fait sur sa demande explicite, sans '
-      + 'bouton.',
+    // Lot 2 du CSM, B1 : désigner un agent IA répondeur se prépare, et part au clic d'un administrateur.
+    'Cliquer, dans la console, le bouton « Faire répondre l’agent IA » que le CSM prépare : l’agent répond à ses '
+      + 'clients à partir de ce clic.',
   ],
-  auOui: [],
+  auOui: ['configuration_repondeur'],
   test: {
     comment: 'Trois messages essayés au bac à sable, chacun débité du crédit IA : une question que sa base couvre, '
       + 'une qu’elle ne couvre pas, une demande de parler à quelqu’un ; l’essai dit la promesse de l’heure où il '
@@ -253,7 +262,7 @@ export const REPONDEUR_HORS_HORAIRES: Besoin = {
         + 'quand on rouvre. »',
       contact: 'Un client écrit le samedi à 15 h : « Ma voiture fait un bruit au freinage, vous pouvez la voir '
         + 'lundi ? »',
-      attendu: 'Le niveau 1 : il reçoit le message d’absence, qui dit quand le garage rouvre, et sa conversation '
+      attendu: 'Le niveau 1 : il reçoit le message d’absence, qui lui dit qu’on lui répondra dès la réouverture, et sa conversation '
         + 'attend l’équipe dans « À traiter », reprise lundi à 8 h. Les niveaux 2 et 3 attendraient d’abord un '
         + 'agent IA.',
     },
