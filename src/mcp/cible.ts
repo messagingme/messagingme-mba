@@ -141,23 +141,23 @@ function plageAnnoncee(o: { borne: 'integer' | 'number'; max: number; avecJours:
 export const CHAMPS_CIBLE_SEGMENTS: Record<string, ProprieteEntree> = {
   orders: plageAnnoncee({
     borne: 'integer', max: commandesMax, avecJours: true, unite: 'number of orders',
-    description: 'Shopify paid orders (test orders included, refunds not deducted), e.g. {"min":2,"within_days":90} for two '
-      + 'orders in 90 days, {"max":0} for no order. Needs the workspace Shopify store. "min":0 alone restricts nothing '
-      + 'and is refused.',
+    description: 'Paid orders of the workspace store, Shopify or WooCommerce (test orders included, refunds not deducted), '
+      + 'e.g. {"min":2,"within_days":90} for two orders in 90 days, {"max":0} for no order. Needs the workspace store. '
+      + '"min":0 alone restricts nothing and is refused.',
   }),
   spent: plageAnnoncee({
     borne: 'number', max: depenseMax, avecJours: true, unite: 'amount',
     description: 'Total of those paid orders, in the store currency (orders in another currency are left out), e.g. '
-      + '{"min":200,"within_days":365}. Needs the Shopify store. "min":0 alone is refused.',
+      + '{"min":200,"within_days":365}. Needs the store (Shopify or WooCommerce). "min":0 alone is refused.',
   }),
   days_since_last_order: plageAnnoncee({
     borne: 'integer', max: joursMax, avecJours: false, unite: 'number of days',
     description: 'Days since the last paid order; requires at least one order. {"min":180} for "nothing for 6 months", '
-      + '{"max":30} for "ordered this month". Needs the Shopify store.',
+      + '{"max":30} for "ordered this month". Needs the store (Shopify or WooCommerce).',
   }),
   bought: achatsAnnonces('Contacts whose paid orders include ALL these products, e.g. {"products":[{"product_id":"8801"}],'
-    + '"within_days":90}. Gift cards never match. Product ids and SKUs come from get_shopify_state (products_seen). Needs '
-    + 'the Shopify store.'),
+    + '"within_days":90}. Gift cards never match. Product ids and SKUs come from get_shopify_state (products_seen), or, for '
+    + 'a WooCommerce store, from WooCommerce (its product id, or the SKU). Needs the store (Shopify or WooCommerce).'),
   not_bought: achatsAnnonces('Contacts whose paid orders include NONE of these products. Only together with "bought": '
     + 'alone it would target almost the whole workspace, and it is refused.'),
   days_since_product: {
@@ -169,7 +169,7 @@ export const CHAMPS_CIBLE_SEGMENTS: Record<string, ProprieteEntree> = {
     },
     additionalProperties: false,
     description: 'Restock: the last paid purchase of ONE product ({"product_id"} or {"sku"}) between min and max days ago, '
-      + 'e.g. {"sku":"SER-30","min":60,"max":120}; requires a known purchase of it, at least one bound. Needs the Shopify store.',
+      + 'e.g. {"sku":"SER-30","min":60,"max":120}; requires a known purchase of it, at least one bound. Needs the store (Shopify or WooCommerce).',
   },
   collections: {
     type: 'object',
@@ -254,13 +254,13 @@ export const CHAMPS_CIBLE_SEGMENTS: Record<string, ProprieteEntree> = {
     type: 'boolean', enum: [true],
     description: 'One-click segment, the console button "Wrote without ordering": contacts who sent at least one message '
       + 'still known (a reaction or a button tap counts) and have no order recorded (live, or by a catch-up). true '
-      + 'only, no period; omit it otherwise. Needs the Shopify store.',
+      + 'only, no period; omit it otherwise. Needs the store (Shopify or WooCommerce).',
   },
   clicked_without_order: {
     type: 'boolean', enum: [true],
     description: 'One-click segment, the console button "Clicked without ordering": contacts who clicked a tracked link at '
       + 'least once and have no order recorded. Both buttons can match the same contact. true only, no period; omit it '
-      + 'otherwise. Needs the Shopify store.',
+      + 'otherwise. Needs the store (Shopify or WooCommerce).',
   },
   order_vs_analysis: {
     type: 'string', enum: [...RAPPORTS_ANALYSE_COMMANDE],
@@ -271,7 +271,7 @@ export const CHAMPS_CIBLE_SEGMENTS: Record<string, ProprieteEntree> = {
       + 'a complaint). A contact never analyzed is in none. In the console: "Order and latest conversation". Combine it with '
       + 'analysis and the order criteria: "a VIP unhappy about their purchase" is spent min, analysis sentiment negatif and '
       + 'analyse_apres_commande; "asked about delivery without ordering" has no intent of its own: the closest is analysis '
-      + 'intent information or achat with aucune_apres. Needs the Shopify store.',
+      + 'intent information or achat with aucune_apres. Needs the store (Shopify or WooCommerce).',
   },
   active_within_days: {
     ...JOURS,

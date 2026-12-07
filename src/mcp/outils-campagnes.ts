@@ -242,8 +242,8 @@ export const OUTILS_CAMPAGNES: OutilMcp[] = [
     fonction: 'console',
     description:
       'Finds the contacts of a target, the way the console\'s contact list filters them: tags (all or any), marketing '
-      + 'consent, Shopify orders (count, amount spent, days since the last one), Shopify products (bought, not bought, '
-      + 'days since the last purchase of one product), Shopify collections (bought in each of them, as they are in the '
+      + 'consent, the store orders, Shopify or WooCommerce (count, amount spent, days since the last one), its products '
+      + '(bought, not bought, days since the last purchase of one product), Shopify collections (bought in each of them, as they are in the '
       + 'store at the last reading, date given: collections_read_at), Shopify customer tags (the tags put on customers in '
       + 'Shopify, read by sync_shopify_customer_tags, date given: shopify_tags_synced_at; not the Messaging Me tags), the '
       + 'one-click "wrote without ordering" and "clicked without '
@@ -256,9 +256,10 @@ export const OUTILS_CAMPAGNES: OutilMcp[] = [
       + 'contact record (fields); an exclusion never targets alone. Criteria combine: "customers '
       + 'with two orders in 90 days" is orders {"min":2,"within_days":90}; "Belgian customers inactive for 3 months" is '
       + 'countries ["BE"] and inactive_for_days 90. Orders are the paid orders recorded since orders_recorded_since (in '
-      + 'the answer) and, after a catch-up of the order history (import_shopify_order_history), those created since '
-      + 'orders_backfilled_since; activity is complete since activity_complete_since. Orders exist only for a workspace with a '
-      + 'connected Shopify store (get_shopify_state): we know an order only because Shopify sends it. Without a store, '
+      + 'the answer) and, after a catch-up of the order history (import_shopify_order_history, '
+      + 'import_woocommerce_order_history), those created since orders_backfilled_since; activity is complete since '
+      + 'activity_complete_since. Orders exist only for a workspace with a connected store, Shopify or WooCommerce '
+      + '(get_shopify_state, get_woocommerce_state): we know an order only because the store sends it. Without a store, '
       + 'the orders criteria are refused: target by countries, activity or tags instead, and say so to the person. '
       + `Returns the total and up to ${MAX_CONTACTS_TROUVES} contacts per call (offset reads the next ones) with their country, and their `
       + 'latest analysis on the Enterprise plan. At least one criterion is required: there is no "everyone" target. '

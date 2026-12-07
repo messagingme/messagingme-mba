@@ -174,6 +174,10 @@ effaçait l'expédition des commandes WooCommerce, que l'agent IA lit) est corri
   lecture Woo devrait alors répondre avec une boutique, une plateforme par espace l'empêche) ;
 - (3b) le libellé « étiquetée « WooCommerce » » de l'aperçu du rattrapage n'est relié à `ETIQUETTE_WOO` par aucun test ;
 - (3b) les composants communs portent encore le nom de Shopify (`ShopifyRattrapage`, `LigneShopify`, `FiltresShopify`).
+- (essai réel) l'onglet WooCommerce de la fiche affiche une rubrique « Paniers abandonnés (7 derniers jours) » vide, qui
+  n'a pas de sens pour WooCommerce (aucun panier n'y est suivi) : la cacher pour cette plateforme ;
+- (essai réel) les outils de Claude n'ont aucun moyen de lister les produits déjà vus d'une boutique WooCommerce (le
+  `products_seen` de `get_shopify_state`) : le critère `bought` demande à l'utilisateur l'identifiant ou le SKU.
 
 ## 🟡 WooCommerce, lot 2 (temps 2a, le serveur) : ce qui reste de la relecture (2026-12-06)
 
