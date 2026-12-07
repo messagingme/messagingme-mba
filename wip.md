@@ -18,13 +18,9 @@
 | CI | lue job par job sur `gh run view <id> --json jobs`, jamais sur le code de sortie du watch ; un rouge `toomanyrequests` (Docker Hub) n'a rien vérifié ; un rouge `unauthorized` sur la connexion à Docker Hub = jeton expiré ou révoqué, ou secret absent (CLAUDE.md) |
 | Le récit | les lots déployés sont sortis de ce fichier le 2026-10-10, texte d'origine, vers [docs/JOURNAL-TECHNIQUE.md](docs/JOURNAL-TECHNIQUE.md) ; les essais dus vivent dans `docs/prive/ESSAIS-REELS.md`, les restes dans [todo.md](todo.md) |
 
-## LE CSM VIRTUEL : LES ESSAIS DE LA PARITÉ, PUIS LA PUBLICATION DU LOT 2 ET LE PILOTE CALENDLY (EN COURS)
+## LE CSM VIRTUEL : LA PUBLICATION DU LOT 2 ET LE PILOTE CALENDLY (EN COURS)
 
-Le lot « parité du lot 1 » (plan `docs/superpowers/plans/2026-12-06-csm-parite-lot1.md`) est en production entier depuis
-le 2026-12-06 : P1, P2 (plugin 0.3.112) et P3. Restent ses trois essais réels (350 à 352 dans
-`docs/prive/ESSAIS-REELS.md`), une fois le serveur MCP de la session reconnecté.
-
-Puis le lot 2 (sa section, plus bas) : ses essais réels et sa publication. Les autres offres supérieures du plan de
+Le lot 2 (sa section, plus bas) : ses essais réels et sa publication. Les autres offres supérieures du plan de
 l'agent de Meta (`docs/superpowers/plans/2026-12-04-csm-lot7-agent-meta.md`) viendront plus tard.
 
 Le pilote Calendly du CSM (brief `docs/BRIEF-CLAUDE-CODE-CSM-INTEGRATEUR-2026-12-05.md`, chantier 2) est en

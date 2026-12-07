@@ -138,6 +138,13 @@
 
 Les essais réels des trois livraisons (350 à 352 dans la liste privée) attendent le serveur MCP de la session
 reconnecté.
+- Essais réels 350 à 352 faits le 2026-12-07, le serveur MCP reconnecté : P1 sur la SANDBOX (une fiche exclue par
+  `exclude_contact_ids`, la page du oui à 1 contact sans clic, les échecs page par page égaux à la fiche de chaque
+  campagne) ; P2 (renommer, le seul « Envoyer au MBA » publié sans ouverture, un formulaire en Flow JSON publié puis retiré
+  par deux oui de Julien) ; P3 (le scope d'un connecteur écrit tout de suite, son adresse de jeton au oui et son hôte au
+  journal ; l'import Shopify sans consentement sur « Messaging Me demo », fiche et journal relus). Vu : un scénario renommé
+  ne reprend pas son nom quand un doublon d'avant la règle d'unicité le porte (« test2 » de la SANDBOX, devenu
+  « test2 (doublon) ») ; l'envoi par le nom refuse déjà un tel nom (409 `scenario_ambiguous`).
 
 ## 2026-12-06 : CSM virtuel, lot « parité du lot 1 » : P1 et P2 en production, le plugin 0.3.112
 
