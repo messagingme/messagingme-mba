@@ -269,6 +269,25 @@ test.describe('Réglages : boîtes email (Gmail)', () => {
     expect(autorisations[0]).toMatchObject({ boiteId: 'g1' });
   });
 
+  test('🔴 « Supprimer » reste dans la carte sur chaque ligne, même avec « Reconnecter » d’une boîte Gmail', async ({ page }) => {
+    // Les valeurs de l'écran où le défaut a été vu (essai réel 349) : des adresses longues élargissent la table.
+    await mockGmail(page, [
+      boiteGmail({ label: 'duplicataprobtp@gmail.com', username: 'duplicataprobtp@gmail.com', fromAddress: 'duplicataprobtp@gmail.com', verifiedAt: '2026-12-07T08:15:28.540Z' }),
+      baseAccount({ id: 'a2', label: 'SMTP Gmail julien', username: 'julien@messagingme.fr', fromAddress: 'julien@messagingme.fr', verifiedAt: '2026-11-30T12:59:29.171Z' }),
+    ], true);
+    await page.setViewportSize({ width: 1365, height: 900 });
+    await page.goto('/settings/email');
+    const carte = await page.locator('div.rounded-carte:has(table)').boundingBox();
+    expect(carte).not.toBeNull();
+    const boutons = page.getByRole('button', { name: 'Supprimer' });
+    await expect(boutons).toHaveCount(2);
+    for (let i = 0; i < 2; i += 1) {
+      const b = await boutons.nth(i).boundingBox();
+      expect(b).not.toBeNull();
+      expect(b!.x + b!.width).toBeLessThanOrEqual(carte!.x + carte!.width + 1);
+    }
+  });
+
   test('une boîte dont Google a retiré l’accès l’affiche', async ({ page }) => {
     await mockGmail(page, [boiteGmail({ accesRetireLe: '2026-12-06T09:00:00.000Z' })], true);
     await page.goto('/settings/email');

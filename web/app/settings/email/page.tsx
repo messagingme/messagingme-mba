@@ -196,7 +196,9 @@ function EmailAccountsInner({ session }: { session: Session }) {
         </div>
       )}
 
-      <div className="overflow-hidden rounded-carte border border-ink-200 bg-white">
+      {/* overflow-x-auto et non overflow-hidden : une colonne trop large défile au lieu de cacher un bouton (« Supprimer »
+          a disparu le 2026-12-07 quand « Reconnecter » s'est ajouté sur la ligne d'une boîte Gmail). */}
+      <div className="overflow-x-auto rounded-carte border border-ink-200 bg-white">
         <div className="border-b border-ink-100 px-5 py-3 text-sm font-semibold text-ink-900">{t('Boîtes', 'Mailboxes')} ({accounts.length})</div>
         {loading ? (
           <Squelette forme="lignes" className="px-5 py-6" />
@@ -234,7 +236,7 @@ function EmailAccountsInner({ session }: { session: Session }) {
                     )}
                   </td>
                   <td className="px-5 py-3">
-                    <div className="flex items-center justify-end gap-3">
+                    <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1">
                       {a.fournisseur === 'gmail' && (
                         <button onClick={() => void connecterGmail(a.id)} disabled={busy}
                           className={a.accesRetireLe ? 'font-semibold text-danger hover:underline' : 'text-ink-500 hover:text-ink-900'}>

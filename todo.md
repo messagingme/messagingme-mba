@@ -29,10 +29,8 @@ Plan `docs/superpowers/plans/2026-12-06-gmail-smtp-email.md`.
 - Les alias « Envoyer en tant que » de Gmail ne sont pas proposés : l'adresse d'envoi est celle du compte connecté.
 - Relecture du lot (aucun rouge ; quatre jaunes corrigés dans le lot : pas de reprise sur coupure réseau, reprises
   courtes, suppression d'une boîte SMTP sans déchiffrement, refus en 422) :
-  - Gmail connecté d'abord, puis Google Sheets sur le même compte : le client « code » de Sheets n'a pas de `prompt`,
-    Google ne lui rendra probablement pas de jeton (`sans_jeton`), et son conseil (retirer l'accès chez Google) couperait
-    les boîtes Gmail. À constater à l'essai réel 349 ; correctif possible : prêter à Sheets le jeton d'une boîte Gmail du
-    même compte quand ses droits couvrent `drive.file`, ou passer Sheets à la même redirection `prompt=consent`.
+  - La page du oui d'une suppression de boîte dit « la boîte se reconnecte depuis la console, avec son mot de passe »,
+    aussi pour une boîte Gmail, qui n'en a pas (relevé à l'essai réel 349).
   - Des jetons valides restent en base : une boîte supprimée sans révocation (compte encore utilisé) et l'ancien jeton
     d'une reconnexion. Google plafonne à 100 jetons par compte et par client, le plus ancien invalidé en silence (peut-être
     celui de Sheets) : effacer le jeton d'une boîte supprimée, révoquer l'ancien à la reconnexion s'il n'est plus partagé.

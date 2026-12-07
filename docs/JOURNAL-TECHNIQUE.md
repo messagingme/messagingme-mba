@@ -113,6 +113,23 @@ le modèle sur le même historique, ne le reproduisait pas : le modèle y rééc
   bloc agent prenait la parole sans message à traiter (il a écrit « ) »). Un bloc agent parle en entrant ; la relance
   est désormais suivie d'un bloc Question (24 h) qui attend la réponse avant de rendre la main à l'agent.
 
+## 2026-12-07 : Gmail dans Tools > SMTP email : les réglages Google posés, l'essai réel 349 passé, « Supprimer » rendu visible
+
+- Les réglages Google, faits par Julien et vérifiés d'ici quand c'était possible : API Gmail activée ; droits déclarés
+  (`gmail.send` sensible avec sa justification, et `drive.file`, `openid`, `userinfo.email`, que Sheets demandait sans
+  les avoir déclarés) ; les deux adresses de retour (la page d'autorisation de Google mène à la connexion pour chacune,
+  une adresse témoin non déclarée part en `authError`) ; le nom « Messaging Me » (lu sur la page de Google, au lieu de
+  « MM Business Agent »), la page d'accueil et la politique dans Branding. `GOOGLE_CLIENT_SECRET` était déjà posé sur
+  l'API et les deux workers (pour Sheets) : le bouton était visible dès le déploiement. Le paragraphe de confidentialité
+  est écrit, sa mise en ligne attend l'administrateur du site ; www.messagingme.fr a rendu une erreur 500 passagère à
+  tous les visiteurs ce matin-là.
+- L'essai réel 349 (SANDBOX, un compte gmail.com) : connexion, « Tester », un bloc e-mail à deux destinataires lancé par
+  le lien de test (le brut reçu, relu, ne porte aucun Bcc), reconnexion qui garde l'identifiant, Google Sheets connecté
+  APRÈS Gmail avec le même compte (accès durable obtenu : le jaune de la relecture ne se vérifie pas, retiré du
+  backlog), suppression par le oui de Claude sans révocation (Sheets s'en servait), puis Sheets débranché avec
+  révocation. Trouvé : « Supprimer » était coupé par la carte de Tools > SMTP email dès qu'une boîte Gmail ajoutait
+  « Reconnecter » ; corrigé (actions qui passent à la ligne, carte qui défile au lieu de masquer), un e2e le garde.
+
 ## 2026-12-06 : Gmail dans Tools > SMTP email (« Connecter Gmail »), en production (les réglages Google restent à poser)
 
 Demande de Julien : brancher une boîte Gmail dans Tools > SMTP email. Il a choisi le bouton « Connecter Gmail » (OAuth)

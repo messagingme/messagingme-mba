@@ -87,12 +87,12 @@ poussé en `f12220262` (revue finale de `972c776d2` : aucun rouge, ses jaunes da
 depuis le 2026-12-05 (run unique 47462760013, 0345 relue en base), et le plugin 0.3.108, qui porte sa ligne, est publié
 (run 47512470371). Reste l'essai réel (`docs/prive/ESSAIS-REELS.md`, 344).
 
-## GMAIL DANS TOOLS > SMTP EMAIL (EN PRODUCTION, RESTENT LES RÉGLAGES GOOGLE ET L'ESSAI RÉEL)
+## GMAIL DANS TOOLS > SMTP EMAIL (EN PRODUCTION, ESSAI RÉEL PASSÉ ; RESTENT LA VIDÉO ET LA VÉRIFICATION DE GOOGLE)
 
 Plan `docs/superpowers/plans/2026-12-06-gmail-smtp-email.md`. Migration 0349 et code en production le 2026-12-06 (runs
-47664976254 et 47679928709) ; le bouton reste caché jusqu'aux gestes de Julien côté Google (`docs/prive/google/gmail-verification.md` : le droit
-`gmail.send`, l'adresse de retour, `GOOGLE_CLIENT_SECRET` commun avec Google Sheets, le paragraphe de confidentialité,
-la vérification) et l'essai réel de la SANDBOX.
+47664976254 et 47679928709) ; réglages Google posés et essai réel 349 passé le 2026-12-07. Restent : le paragraphe de
+confidentialité en ligne (l'administrateur du site), puis la vidéo et la soumission au Centre de validation de Google
+(`docs/prive/google/gmail-verification.md`). D'ici là, les clients voient l'écran « application non validée ».
 
 ## L'INTÉGRATION GOOGLE SHEETS, POUR EDUSERVICES (EN PRODUCTION, RESTENT LES RÉGLAGES GOOGLE ET L'ESSAI RÉEL)
 
