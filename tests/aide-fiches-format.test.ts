@@ -226,6 +226,8 @@ describe('les fiches publiques', () => {
     'envoyer-les-evenements-whatsapp-a-klaviyo': ['parler-aux-clients', 25],
     // Google Sheets (2026-12-05) : les scénarios écrivent la ligne d'un contact, publiée sans capture d'abord, comme Calendly.
     'ecrire-dans-google-sheets': ['parler-aux-clients', 26],
+    // WooCommerce (2026-12-07) : les messages de commande, publiée avec ses captures après l'essai réel du lot 2.
+    'brancher-ma-boutique-woocommerce': ['parler-aux-clients', 27],
     // Le Crédit WhatsApp, à la vente le 2026-11-11 (aide à la connexion, lot 3v-2d), après la connexion du numéro.
     'payer-ses-messages-sans-carte-chez-meta': ['demarrer-console', 4],
     // Le mode op D, un numéro fourni par la fenêtre de Meta, avec sa vidéo (lot 6, 2026-11-13) : à côté du mode op A.

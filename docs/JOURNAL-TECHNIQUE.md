@@ -365,6 +365,12 @@ livraison). Écrit dans la copie à part, sur `origin/main`.
   Les commandes rejoignent la fiche (`wc:13`, `wc:14`), montant compris. Les commandes d'essai sont créées par un script PHP
   dans le conteneur de la boutique (`wc_create_order`, `payment_complete`) ; WooCommerce livre ses webhooks par son Action
   Scheduler, que l'essai lançait à la main (`ActionScheduler_QueueRunner`).
+- **L'annonce publique, le 2026-12-07** : la fiche « Brancher ma boutique WooCommerce » devient publique (rubrique « Parler
+  aux clients », rang 27), en quatre étapes avec leur capture dans les deux langues (`web/e2e/captures/`, la boutique
+  inventée), sa version anglaise (`connect-my-woocommerce-store`), et une carte WooCommerce sur la page Intégrations de la
+  vitrine, juste après Shopify, avec l'icône du panier : aucun logo WooCommerce, ni sur la carte ni sur une capture (l'écran
+  « Approuver » de WordPress, qui le porte, n'est pas capturé). L'introduction de la carte de la console disait encore que
+  les messages de commande « arrivent avec la prochaine version » : corrigée dans le même lot.
 
 ### 0348_woocommerce_automations
 

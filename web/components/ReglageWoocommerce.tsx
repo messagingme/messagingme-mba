@@ -201,8 +201,8 @@ function WooOuvert({ tenantId }: { tenantId: string }) {
     <div className="space-y-4" data-testid="integration-woocommerce">
       <p className="text-sm text-ink-700">
         {t(
-          'Branchez votre boutique WooCommerce par l’écran « Approuver » de votre WordPress, sans rien installer. Ses commandes arrivent à Messaging Me ; les messages de commande sur WhatsApp (confirmation, expédition) arrivent avec la prochaine version.',
-          'Connect your WooCommerce store through the "Approve" screen of your WordPress, with nothing to install. Its orders reach Messaging Me; order messages on WhatsApp (confirmation, shipping) come with the next release.',
+          'Branchez votre boutique WooCommerce par l’écran « Approuver » de votre WordPress, sans rien installer. Vos clients reçoivent ensuite sur WhatsApp la confirmation de leur commande payée, puis l’avis d’expédition.',
+          'Connect your WooCommerce store through the "Approve" screen of your WordPress, with nothing to install. Your customers then receive on WhatsApp the confirmation of their paid order, then the shipping notice.',
         )}
       </p>
       {corps}

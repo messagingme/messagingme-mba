@@ -18,13 +18,6 @@
 | CI | lue job par job sur `gh run view <id> --json jobs`, jamais sur le code de sortie du watch ; un rouge `toomanyrequests` (Docker Hub) n'a rien vérifié ; un rouge `unauthorized` sur la connexion à Docker Hub = jeton expiré ou révoqué, ou secret absent (CLAUDE.md) |
 | Le récit | les lots déployés sont sortis de ce fichier le 2026-10-10, texte d'origine, vers [docs/JOURNAL-TECHNIQUE.md](docs/JOURNAL-TECHNIQUE.md) ; les essais dus vivent dans `docs/prive/ESSAIS-REELS.md`, les restes dans [todo.md](todo.md) |
 
-## WOOCOMMERCE, LOT 2 : LES MESSAGES DE COMMANDE (EN COURS)
-
-Plan `docs/superpowers/plans/2026-12-06-woocommerce-lot-2-messages-de-commande.md`. La migration 0348 est en production
-(relue en base). Le serveur (2a), la console, les outils de Claude et le plugin 0.3.113 (2b) sont en production, et
-l'essai réel est passé le 2026-12-07 (journal). Reste l'annonce publique : la fiche d'aide rendue publique avec ses
-captures, sa version anglaise, et la carte WooCommerce de la page Intégrations de la vitrine.
-
 ## LE CSM VIRTUEL : LES ESSAIS DE LA PARITÉ, PUIS LA PUBLICATION DU LOT 2 ET LE PILOTE CALENDLY (EN COURS)
 
 Le lot « parité du lot 1 » (plan `docs/superpowers/plans/2026-12-06-csm-parite-lot1.md`) est en production entier depuis

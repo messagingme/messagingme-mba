@@ -33,8 +33,8 @@ describe('le centre d’aide de la vitrine', () => {
     // 49 avec « Envoyer un WhatsApp depuis un flow Klaviyo » (lot A de l'intégration Klaviyo, 2026-12-04) ; 50 avec
     // « Cibler un segment Klaviyo » (lot B, le même jour) ; 51 avec « Brancher Calendly » (le même jour) ; 52 avec
     // « Envoyer les événements WhatsApp à Klaviyo » (lot C de Klaviyo, le même jour) ; 53 avec « Écrire dans Google Sheets »
-    // (intégration Google Sheets, 2026-12-05).
-    expect(centre.length).toBe(53);
+    // (intégration Google Sheets, 2026-12-05) ; 54 avec « Brancher ma boutique WooCommerce » (2026-12-07).
+    expect(centre.length).toBe(54);
     // L’accueil, le guide du numéro et le dépannage (lot 4a), les pages composées de sources (4a-2), une page par fiche,
     // une par page Claude Code : dans chaque langue.
     expect(generees.length).toBe(2 * (1 + 2 + PAGES_SOURCES.length + centre.length + PAGES_CLAUDE.length));
@@ -174,8 +174,9 @@ describe('le centre d’aide de la vitrine', () => {
     // commandes des 60 derniers jours » de « Brancher ma boutique Shopify », dans les deux langues (2026-11-23, segments
     // Shopify enrichis, lot 5) ; 420 avec les six étapes de « Bien démarrer », dans les deux langues (2026-11-24).
     // 428 avec les quatre étapes des groupes de l'Inbox, dans les deux langues (2026-12-04) ; 436 avec les quatre de
-    // « Brancher Calendly » (2026-12-05) ; 458 avec les onze des trois fiches Klaviyo, dans les deux langues (le même jour).
-    expect(vues).toBe(458);
+    // « Brancher Calendly » (2026-12-05) ; 458 avec les onze des trois fiches Klaviyo, dans les deux langues (le même jour) ;
+    // 466 avec les quatre de « Brancher ma boutique WooCommerce », dans les deux langues (2026-12-07).
+    expect(vues).toBe(466);
   });
 
   it('chaque page de la vitrine mène au centre d’aide et au blog par « Ressources », au bureau et dans le burger, et à l’aide en pied de page', () => {

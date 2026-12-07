@@ -56,5 +56,7 @@
  {"fr":"Les rendez-vous pris sur Calendly remontent sur la fiche du contact et déclenchent vos messages WhatsApp&nbsp;: la confirmation, le rappel, la relance.","en":"Meetings booked on Calendly land on the contact’s record and trigger your WhatsApp messages: the confirmation, the reminder, the follow-up."},
  {"fr":"Le guide Calendly","en":"The Calendly guide"},
  {"fr":"Vos scénarios écrivent la ligne d’un contact dans une Sheet de votre Drive&nbsp;: ses réponses, son statut, son rendez-vous.","en":"Your scenarios write a contact’s row in a Sheet of your Drive: their answers, their status, their meeting."},
- {"fr":"Le guide Google Sheets","en":"The Google Sheets guide"}
+ {"fr":"Le guide Google Sheets","en":"The Google Sheets guide"},
+ {"fr":"Se branche à votre boutique WooCommerce sans rien installer&nbsp;: vos clients reçoivent sur WhatsApp la confirmation de leur commande payée, puis l’avis d’expédition.","en":"Connects to your WooCommerce store with nothing to install: your customers receive on WhatsApp the confirmation of their paid order, then the shipping notice."},
+ {"fr":"Le guide WooCommerce","en":"The WooCommerce guide"}
 ]
