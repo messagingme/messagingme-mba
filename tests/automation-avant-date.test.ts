@@ -1,5 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import { estDu, coerceConfigAvantDate, minutesDuDelai, DELAI_MAX_MINUTES } from '../src/automation/avant-date';
+import {
+  estDu, coerceConfigAvantDate, minutesDuDelai, DELAI_MAX_MINUTES, cleDuReglage, cleDeLaConfig, marqueurDuRappel,
+  marqueurAvantDate, dejaRappele, rappelePourLaDate,
+} from '../src/automation/avant-date';
 
 /**
  * Déclencheur « X avant la date d'un champ » : la décision, pour UN contact.
@@ -19,6 +22,8 @@ const base = {
   toleranceMinutes: 60,
   timeZone: TZ,
   dejaTirePour: null as string | null,
+  // Par date seule (le comportement d'avant le lot D) : les règles des dates se testent ici ; le réglage, plus bas.
+  reglage: null as string | null,
 };
 
 describe('le délai', () => {
@@ -157,5 +162,73 @@ describe('le sens : avant ou après la date', () => {
   it('sens ABSENT dans l’entrée -> se comporte comme `avant`', () => {
     // L'appelant historique (le balayage d'avant ce lot) ne passait pas ce champ.
     expect(estDu({ ...base, valeur: '2026-08-23T14:00' }).du).toBe(true);
+  });
+});
+
+describe('🔴 un rappel par date ET par réglage (lot D, décision de Julien du 2026-12-07)', () => {
+  // Rendez-vous à 14 h, rappel « 2 h avant » : il est dû maintenant (voir « le moment »).
+  const V = '2026-08-23T14:00';
+  const R2 = cleDuReglage('avant', 120, 'rdv');
+  const R24 = cleDuReglage('avant', 1440, 'rdv');
+  const enCours = { ...base, valeur: V, reglage: R2 };
+
+  it('🔴 même date, MÊME réglage : déjà tiré, jamais deux fois', () => {
+    expect(estDu({ ...enCours, dejaTirePour: marqueurDuRappel(V, R2) })).toEqual({ du: false, raison: 'deja_tire' });
+  });
+
+  it('🔴 même date, AUTRE délai : rappelé de nouveau, à la nouvelle heure', () => {
+    // Rappelé « 24 h avant » hier ; le réglage est passé à « 2 h avant » : la décision de Julien, un second rappel.
+    expect(estDu({ ...enCours, dejaTirePour: marqueurDuRappel(V, R24) }).du).toBe(true);
+  });
+
+  it('autre sens, autre champ : chacun est un autre réglage', () => {
+    expect(estDu({ ...enCours, dejaTirePour: marqueurDuRappel(V, cleDuReglage('apres', 120, 'rdv')) }).du).toBe(true);
+    expect(estDu({ ...enCours, dejaTirePour: marqueurDuRappel(V, cleDuReglage('avant', 120, 'autre')) }).du).toBe(true);
+  });
+
+  it('🔴 un marqueur d’AVANT le lot (la date seule) vaut pour tout réglage : aucun rappel déjà parti ne repart', () => {
+    expect(estDu({ ...enCours, dejaTirePour: V })).toEqual({ du: false, raison: 'deja_tire' });
+  });
+
+  it('🔴 rendez-vous REPORTÉ sous le même réglage : rappelé, comme avant le lot', () => {
+    expect(estDu({ ...enCours, dejaTirePour: marqueurDuRappel('2026-08-20T09:00', R2) }).du).toBe(true);
+    expect(estDu({ ...enCours, dejaTirePour: '2026-08-20T09:00' }).du).toBe(true);
+  });
+
+  it('par date seule (rendez-vous HubSpot, `reglage: null`) : un marqueur avec réglage compte pour sa date', () => {
+    expect(estDu({ ...enCours, reglage: null, dejaTirePour: marqueurDuRappel(V, R24) })).toEqual({ du: false, raison: 'deja_tire' });
+  });
+
+  it('🔴 24 heures et 1 jour sont le même réglage ; le sens absent vaut « avant »', () => {
+    const vingtQuatre = coerceConfigAvantDate({ fieldKey: 'rdv', delai: 24, unite: 'heures', sens: 'avant' })!;
+    const unJour = coerceConfigAvantDate({ fieldKey: 'rdv', delai: 1, unite: 'jours' })!;
+    expect(cleDeLaConfig(vingtQuatre)).toBe(R24);
+    expect(cleDeLaConfig(unJour)).toBe(R24);
+  });
+
+  it('les lectures du marqueur : la date, sous un réglage ou sans', () => {
+    expect(rappelePourLaDate(marqueurDuRappel(V, R24), V)).toBe(true);
+    expect(rappelePourLaDate(V, V)).toBe(true);
+    expect(rappelePourLaDate(marqueurDuRappel(V, R24), '2026-08-23T15:00')).toBe(false);
+    expect(rappelePourLaDate(null, V)).toBe(false);
+    expect(dejaRappele(marqueurDuRappel(V, R24), V, R2)).toBe(false);
+    expect(dejaRappele(marqueurDuRappel(V, R2), V, R2)).toBe(true);
+    // Une date qui en prolonge une autre n'est pas la même date.
+    expect(dejaRappele(marqueurDuRappel(V, R2), '2026-08-23T14:00:00', R2)).toBe(false);
+  });
+
+  it('🔴 aller-retour : le marqueur que le runner pose, relu par le balayage sous la même config, est « déjà tiré »', () => {
+    const cfg = { fieldKey: 'rdv', delai: 2, unite: 'heures', sens: 'avant' };
+    const marqueur = marqueurAvantDate(cfg, V);
+    expect(estDu({ ...enCours, reglage: cleDeLaConfig(coerceConfigAvantDate(cfg)!), dejaTirePour: marqueur }))
+      .toEqual({ du: false, raison: 'deja_tire' });
+    // Sous la config d'un autre champ, le même marqueur laisse partir.
+    const autre = coerceConfigAvantDate({ ...cfg, fieldKey: 'autre' })!;
+    expect(estDu({ ...enCours, reglage: cleDeLaConfig(autre), dejaTirePour: marqueur }).du).toBe(true);
+  });
+
+  it('🔴 le marqueur que le runner pose : la date et le réglage de la config ; une config illisible, la date seule', () => {
+    expect(marqueurAvantDate({ fieldKey: 'rdv', delai: 2, unite: 'heures', sens: 'avant' }, V)).toBe(`${V}|${R2}`);
+    expect(marqueurAvantDate({ fieldKey: 'rdv', delai: '1j' }, V)).toBe(V);
   });
 });

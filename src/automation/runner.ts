@@ -5,6 +5,7 @@ import type { SourceOffres } from '../offres/offre.pg';
 import type { AutomationRow, AutomationEvent, AutomationTriggerKind } from './match';
 import type { DemandeAutomatisme } from '../workflow/lancements';
 import { NumeroBloqueError } from '../meta/numero-delie';
+import { marqueurAvantDate } from './avant-date';
 import { CreditWhatsappRefus, CreditWhatsappRefusApresEffets } from '../credit-whatsapp/refus';
 import { messageDe } from '../lib/erreur';
 import { appliquerConsentement } from '../api/consentement';
@@ -294,8 +295,15 @@ export async function runAutomations(
       // mi-chemin (un envoi a pu partir). Sans marqueur, `markFired` enregistre et ne refuse jamais.
       // 🔴 Pour `avant_date`, c'est un claim : si la file prend du retard, le balayage republie la même échéance,
       // et sans lui deux rappels facturés partiraient. Quand le scénario ne démarre pas, `clearFired` efface le
-      // marqueur, et la tentative suivante regagne le claim.
-      const marqueur = ev.kind === 'avant_date' ? ev.valeur : ev.kind === 'calendly_sans_rdv' ? ev.invitationId : undefined;
+      // marqueur, et la tentative suivante regagne le claim. Le marqueur d'un rappel porte sa date ET le réglage de
+      // l'automation (lot D, `marqueurDuRappel`) : celui que le balayage compare (`estDu`). ⚠️ Le réglage se lit ICI, au
+      // tir, pas à la publication : une échéance publiée sous l'ancien réglage et consommée après un changement part une
+      // fois, marquée du nouveau, et ce nouveau réglage ne rappellera pas ce contact pour cette date. Un rappel manqué
+      // dans cette fenêtre (la file qui se vide pendant le clic), jamais un double : les échéances en vol d'une même date
+      // portent le même marqueur, et le claim les déduplique.
+      const marqueur = ev.kind === 'avant_date'
+        ? marqueurAvantDate(a.triggerConfig, ev.valeur)
+        : ev.kind === 'calendly_sans_rdv' ? ev.invitationId : undefined;
       if (!(await deps.automations.markFired(a.id, ev.waId, marqueur))) {
         // eslint-disable-next-line no-console
         console.log(`automation ${a.id} : rappel déjà tiré pour cette échéance chez ${ev.waId}, ignoré`);

@@ -284,12 +284,22 @@ export class PgAutomationStore {
    * conditionnel : `false` si ce marqueur est déjà stocké, pour qu'un événement republié avant d'être consommé
    * ne donne pas deux rappels facturés. Sans marqueur, elle reste inconditionnelle et rend `true` :
    * conditionnelle, `null is distinct from null` étant faux, plus aucun déclenchement répété ne passerait.
+   *
+   * 🔴 Un marqueur de rappel porte sa date ET son réglage (`<date>|<réglage>`, lot D, `avant-date.ts`). Un marqueur
+   * stocké d'avant le lot ne porte que la date : il vaut pour tout réglage, donc il refuse le claim d'un rappel de la MÊME
+   * date (une échéance publiée par l'ancien balayage, consommée après le déploiement, ne repart pas) : c'est la seconde
+   * comparaison, à la date du nouveau marqueur (`split_part` ne contient jamais `|`, donc seul un marqueur d'avant le lot
+   * peut l'égaler). `is distinct from` : un tir sans marqueur (`fired_for` null, d'un autre déclencheur avant un changement
+   * de type) ne refuse rien. ⚠️ Un retour arrière vers une image d'avant le lot relit ces marqueurs comme « pas tiré » :
+   * `DEPLOY.md` donne la requête à jouer avant.
    */
   async markFired(automationId: string, waId: string, marqueur?: string): Promise<boolean> {
     const res = await this.pool.query(
       `insert into automation_fires (automation_id, wa_id, fired_at, fired_for) values ($1, $2, now(), $3)
        on conflict (automation_id, wa_id) do update set fired_at = now(), fired_for = excluded.fired_for
-       where $3::text is null or automation_fires.fired_for is distinct from excluded.fired_for`,
+       where $3::text is null
+          or (automation_fires.fired_for is distinct from excluded.fired_for
+              and automation_fires.fired_for is distinct from split_part(excluded.fired_for, '|', 1))`,
       [automationId, waId, marqueur ?? null],
     );
     return (res.rowCount ?? 0) > 0;

@@ -1,4 +1,4 @@
-import { minutesDuDelai, type ConfigAvantDate } from './avant-date';
+import { minutesDuDelai, cleDeLaConfig, dejaRappele, rappelePourLaDate, type ConfigAvantDate } from './avant-date';
 import { parseInstant } from '../workflow/conditions';
 import { normaliserDate } from '../crm/date-iso';
 
@@ -7,16 +7,17 @@ import { normaliserDate } from '../crm/date-iso';
  * échéances seront déplacées »). Une automation « avant ou après une date » touchée par le clic : ce que sa nouvelle règle
  * fait des rappels, au moment de la préparation. Pur : les dates du champ et ce qui a déjà tiré sont lus ailleurs.
  *
- * Rien n'est « préparé » : le balayage recalcule chaque minute depuis le réglage, et le marqueur d'occurrence est la DATE
- * (`automation_fires.fired_for`). Un contact déjà rappelé pour une date ne l'est donc pas une seconde fois, même si la
- * nouvelle règle le placerait plus tard : la page le dit. Ce compte bouge avec l'heure : il n'entre JAMAIS dans l'empreinte
- * du oui (sinon le clic serait toujours « modifié »).
+ * Rien n'est « préparé » : le balayage recalcule chaque minute depuis le réglage, et le marqueur d'occurrence porte la DATE
+ * et le DERNIER RÉGLAGE (`automation_fires.fired_for`, lot D, `avant-date.ts`). Un contact déjà rappelé pour sa date sous
+ * un autre réglage l'est donc de nouveau, à la nouvelle heure ; sous le même réglage (ou avant le lot D), non : la page dit
+ * les deux. Ce compte bouge avec l'heure : il n'entre JAMAIS dans l'empreinte du oui (sinon le clic serait toujours
+ * « modifié »).
  */
 
 export interface DateDuChamp {
   /** La valeur du champ, telle qu'elle est stockée. */
   valeur: string;
-  /** La valeur pour laquelle ce contact a déjà été rappelé par cette automation. */
+  /** Le marqueur déjà posé pour ce contact par cette automation (sa date et son réglage, ou la date seule avant le lot D). */
   dejaTirePour: string | null;
 }
 
@@ -61,7 +62,9 @@ function instantDe(d: DateDuChamp, timeZone: string): number | null {
   return Number.isNaN(instant) ? null : instant;
 }
 
-const dejaTire = (d: DateDuChamp): boolean => d.dejaTirePour !== null && d.dejaTirePour === d.valeur;
+/** Déjà rappelé pour sa date SOUS CETTE RÈGLE (ou avant le lot D, ce qui vaut pour toute règle) : elle ne le rappelle pas. */
+const dejaTireSous = (d: DateDuChamp, regle: ConfigAvantDate): boolean =>
+  dejaRappele(d.dejaTirePour, d.valeur, cleDeLaConfig(regle));
 
 export interface EntreeEcheances {
   dates: readonly DateDuChamp[];
@@ -84,28 +87,40 @@ export interface Echeances {
   aussitot: number;
   /** Ceux qui ne partiront plus : leur nouvelle heure est passée au-delà de la tolérance, alors que l'ancienne était à venir. */
   perdus: number;
-  /** Les contacts déjà rappelés pour leur date, que la nouvelle règle aurait rappelés : ils ne le seront pas une seconde fois. */
+  /**
+   * Les contacts déjà rappelés pour leur date SOUS LA NOUVELLE RÈGLE (ou avant le lot D), qu'elle aurait rappelés : ils ne
+   * le seront pas de nouveau.
+   */
   dejaRappeles: number;
+  /**
+   * Parmi les rappels à venir et ceux qui partiraient aussitôt le clic : ceux qui vont à des contacts déjà rappelés pour leur
+   * date sous un AUTRE réglage, qui le seront donc de nouveau (lot D, décision de Julien du 2026-12-07).
+   */
+  secondsRappels: number;
 }
 
 export function echeancesDuOui(e: EntreeEcheances): Echeances {
   const tol = e.toleranceMinutes * 60_000;
-  const out: Echeances = { aVenir: 0, deplaces: 0, prochain: null, aussitot: 0, perdus: 0, dejaRappeles: 0 };
+  const out: Echeances = { aVenir: 0, deplaces: 0, prochain: null, aussitot: 0, perdus: 0, dejaRappeles: 0, secondsRappels: 0 };
   for (const d of e.dates) {
     const instant = instantDe(d, e.timeZone);
     if (instant === null) continue;
     const apres = heureDuRappel(instant, e.apres);
-    const avant = e.avant ? heureDuRappel(instant, e.avant) : null;
-    if (dejaTire(d)) {
-      // Déjà rappelé pour cette date : compté seulement si la nouvelle règle l'aurait rappelé (son heure n'est pas passée).
+    if (dejaTireSous(d, e.apres)) {
+      // Déjà rappelé pour cette date sous cette règle : compté seulement si elle l'aurait rappelé (son heure n'est pas passée).
       if (apres >= e.now - tol) out.dejaRappeles += 1;
       continue;
     }
+    // Déjà rappelé pour cette date sous un autre réglage : la nouvelle règle le rappelle de nouveau (lot D).
+    const second = rappelePourLaDate(d.dejaTirePour, d.valeur);
+    // L'heure de l'ancienne règle, si elle devait encore rappeler ce contact (pas déjà rappelé sous elle).
+    const avant = e.avant !== null && !dejaTireSous(d, e.avant) ? heureDuRappel(instant, e.avant) : null;
     // L'ancien rappel était-il encore dû (à venir, ou dans la tolérance) ? Passé sans partir (un rendez-vous pris moins
     // longtemps avant que le délai), il n'est pas « déplacé » : la nouvelle règle donne un rappel neuf.
     const ancienDu = avant !== null && avant >= e.now - tol;
     if (apres > e.now) {
       out.aVenir += 1;
+      if (second) out.secondsRappels += 1;
       const deplace = ancienDu && avant !== apres;
       if (deplace) out.deplaces += 1;
       if (out.prochain === null || apres < out.prochain.apres.getTime()) {
@@ -113,6 +128,7 @@ export function echeancesDuOui(e: EntreeEcheances): Echeances {
       }
     } else if (apres >= e.now - tol) {
       out.aussitot += 1;
+      if (second) out.secondsRappels += 1;
     } else if (avant !== null && avant > e.now) {
       out.perdus += 1;
     }
@@ -128,7 +144,7 @@ export function rappelsAVenir(dates: readonly DateDuChamp[], regle: ConfigAvantD
   let n = 0;
   for (const d of dates) {
     const instant = instantDe(d, timeZone);
-    if (instant !== null && !dejaTire(d) && heureDuRappel(instant, regle) > now) n += 1;
+    if (instant !== null && !dejaTireSous(d, regle) && heureDuRappel(instant, regle) > now) n += 1;
   }
   return n;
 }
@@ -171,11 +187,19 @@ export function lignesEcheances(
   if (ech.aussitot > 0) {
     lignes.push(`${au}${nombre(ech.aussitot, 'rappel partirait', 'rappels partiraient')} aussitôt le clic : ${ech.aussitot === 1 ? 'sa' : 'leur'} nouvelle heure est déjà passée, depuis peu.`);
   }
+  if (ech.secondsRappels > 0) {
+    // Un rappel par date ET par réglage (lot D, décision de Julien du 2026-12-07) : un message de plus pour chacun d'eux.
+    const un = ech.secondsRappels === 1;
+    lignes.push(`parmi ces rappels, ${au}${nombre(ech.secondsRappels, 'va à un contact déjà rappelé', 'vont à des contacts déjà rappelés')} pour ${un ? 'sa' : 'leur'} date sous un autre réglage : ${un ? 'il le sera' : 'ils le seront'} de nouveau.`);
+  }
   if (ech.perdus > 0) {
     lignes.push(`${au}${nombre(ech.perdus, 'rappel ne partira', 'rappels ne partiront')} pas : ${ech.perdus === 1 ? 'sa' : 'leur'} nouvelle heure est déjà passée, alors que l’ancienne était à venir.`);
   }
   if (ech.dejaRappeles > 0) {
-    lignes.push(`${au}${nombre(ech.dejaRappeles, 'contact déjà rappelé', 'contacts déjà rappelés')} pour ${ech.dejaRappeles === 1 ? 'sa' : 'leur'} date ne le ${ech.dejaRappeles === 1 ? 'sera' : 'seront'} pas une seconde fois.`);
+    // Sous ce même réglage, ou avant le lot D (un marqueur sans réglage vaut pour tous) : la ligne le dit, sans quoi elle
+    // contredirait celle des contacts rappelés de nouveau.
+    const un = ech.dejaRappeles === 1;
+    lignes.push(`${au}${nombre(ech.dejaRappeles, 'contact déjà rappelé', 'contacts déjà rappelés')} pour ${un ? 'sa' : 'leur'} date sous ce même réglage (ou avant que les rappels ne suivent leur réglage) ne le ${un ? 'sera' : 'seront'} pas de nouveau.`);
   }
   return lignes.map(majuscule);
 }

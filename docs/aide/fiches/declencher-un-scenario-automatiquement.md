@@ -1,7 +1,7 @@
 ---
 ecran: automations
 source_section: Automation (menu « Scénario » > Automation > Autres) | Rappels avant ou après une date (menu « Scénario » > Automation > Autres) | Automatisations (menu « Scénario », ex-« Flow ») | Calendly : relancer les invités qui n'ont pas réservé (pilote Calendly du CSM)
-source_empreinte: c65a61 | 08adbf | 814037 | 229f17
+source_empreinte: d95e51 | 11c8ab | 814037 | 229f17
 ---
 # Lancer un scénario tout seul, sans campagne
 
@@ -68,7 +68,9 @@ Trois de ces déclencheurs demandent une précision, parce qu'ils surprennent :
 **Sur le délai autour d'une date**, une échéance déjà passée n'envoie rien. Un rappel qui part en retard dit
 quelque chose de faux au client. Si la date change sur la fiche, le rappel repart sur la nouvelle. Et cela
 vaut aussi pour « après » : allumer l'automation ne rattrape pas les dates déjà dépassées, sinon tous vos
-contacts concernés partiraient d'un coup.
+contacts concernés partiraient d'un coup. Si vous changez le délai, le côté ou le champ d'un rappel, les contacts déjà
+prévenus pour leur date le sont de nouveau, à la nouvelle heure. Tant que le réglage ne change pas, personne n'est
+prévenu deux fois pour la même date.
 
 **Sur l'arrivée par une publicité**, le contact vient de vous écrire : la fenêtre de vingt-quatre heures est
 donc ouverte, et ce scénario peut commencer par un message rapide, sans modèle à faire approuver. C'est le

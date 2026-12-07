@@ -1,5 +1,17 @@
 # todo.md : backlog
 
+## 🟡 Pilote Calendly du CSM, lot D (un rappel par date et par réglage) : ce qui reste de la relecture (2026-12-07, aucun rouge)
+
+- L'écran Automation ne prévient pas : modifier le délai, le côté ou le champ d'un rappel allumé, depuis la console,
+  envoie un message de plus à chaque contact déjà rappelé dont la date est à venir, sans un mot à l'écran (seule la page
+  du oui de Claude le compte). Une phrase dans l'aide du formulaire (`web/app/automations/page.tsx`), vouvoiement, et un
+  grep des e2e sur le texte.
+- Le marqueur ne garde que le DERNIER réglage : deux changements dans l'heure (A, puis B, puis retour à A) rappellent de
+  nouveau sous A un contact déjà rappelé sous A. Les textes le disent ; garder la liste des réglages déjà partis pour une
+  date (`<date>|R1|R2`, `dejaRappele` par appartenance, le claim refusant un réglage présent) le fermerait.
+- Les rappels de rendez-vous HubSpot gardent un rappel par date : les aligner demande de changer avec eux leur clé
+  d'idempotence d'envoi (l'origine, par date), si Julien le veut.
+
 ## 🟡 Pilote Calendly du CSM, lot C (la page du oui d'une relance) : ce qui reste de la relecture (2026-12-07, aucun rouge)
 
 - Les relances suspendues ne sont pas comptées par la page, alors que le clic change leur sort : un délai raccourci

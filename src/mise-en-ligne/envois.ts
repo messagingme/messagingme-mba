@@ -2009,8 +2009,8 @@ async function releverConfigurationAutomation(
       startNodeId: actuel.startNodeId, conditionGroup: commeEnBase(actuel.conditionGroup),
       // Le bloc de départ par son nom, dans la version publiée : celle que l'automation lance.
       depart: departNomme(scenario.graphe, actuel.startNodeId),
-      // Le moteur n'applique pas d'anti-rebond à un rappel de date (une fois par date) ni à une relance Calendly (une fois
-      // par invitation) : `runAutomations`.
+      // Le moteur n'applique pas d'anti-rebond à un rappel de date (une fois par date et par réglage) ni à une relance
+      // Calendly (une fois par invitation) : `runAutomations`.
       antiRebond: reglage.triggerKind === 'avant_date' || reglage.triggerKind === 'calendly_sans_rdv'
         ? null
         : reglage.cooldownSeconds !== null
@@ -2430,12 +2430,12 @@ function recapitulatifAutomation(g: Extract<EnvoiGarde, { type: 'configuration_a
         : `Elle ne part que pour les contacts qui remplissent au moins une de ses ${n} conditions, posées hors de l’écran Automation.`);
   }
   if (g.avertissement !== null) lignes.push(g.avertissement);
-  // Sans anti-rebond : un rappel de date part une fois par date, une relance Calendly une fois par contact (tant qu'il n'a
-  // pas réservé depuis, `dejaRelance`).
+  // Sans anti-rebond : un rappel de date part une fois par date et par réglage (lot D, `marqueurDuRappel`), une relance
+  // Calendly une fois par contact (tant qu'il n'a pas réservé depuis, `dejaRelance`).
   lignes.push(g.antiRebond === null
     ? g.reglage.triggerKind === 'calendly_sans_rdv'
       ? 'Pour un même contact, elle ne relance qu’une fois, tant qu’il n’a pas réservé depuis.'
-      : 'Pour un même contact, elle part une fois par date enregistrée.'
+      : 'Pour un même contact, elle part une fois par date enregistrée et par réglage : un autre délai, sens ou champ le rappelle de nouveau.'
     : g.antiRebond.secondes === 0
       ? 'Aucun anti-rebond : chaque déclenchement relance le scénario, même pour un contact qui vient de le recevoir.'
       : `Un même contact ne relance pas le scénario avant ${duree(g.antiRebond.secondes)}${g.antiRebond.parDefaut ? ' (le délai par défaut)' : ''}.`);

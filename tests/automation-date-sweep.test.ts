@@ -55,6 +55,17 @@ describe('balayage des échéances', () => {
     expect(trace.publies).toEqual([{ waId: '33611', automationId: 'a1', valeur: '2026-08-23T14:00' }]);
   });
 
+  it('🔴 lot D : un contact rappelé sous un AUTRE délai est republié ; sous le même, ou avant le lot, jamais', async () => {
+    // L'automation est « 2 heures avant » sur « rdv » ; trois contacts ont le même rendez-vous à 14 h, déjà rappelés.
+    const { deps, trace } = make([auto()], [
+      { waId: '33601', valeur: '2026-08-23T14:00', dejaTirePour: '2026-08-23T14:00|avant:1440:rdv' },
+      { waId: '33602', valeur: '2026-08-23T14:00', dejaTirePour: '2026-08-23T14:00|avant:120:rdv' },
+      { waId: '33603', valeur: '2026-08-23T14:00', dejaTirePour: '2026-08-23T14:00' },
+    ]);
+    expect(await runDateSweep(deps)).toBe(1);
+    expect(trace.publies.map((p) => p.waId)).toEqual(['33601']);
+  });
+
   it('🔴 sens « après » : la FENÊTRE cherchée bascule de l’autre côté du présent', async () => {
     /**
      * C'est le piège de ce lot, et il est muet : la fenêtre SQL est centrée sur `maintenant + délai` pour

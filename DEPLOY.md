@@ -431,6 +431,16 @@ visibilite_agents <> 'entreprise' or visibilite_managers <> 'entreprise' or not 
 visibilite_managers_non_affectees`, en lecture, depuis la machine des workers). Rien à migrer : ce lot n'ajoute aucune
 colonne, et la console de ce lot, face à une API d'avant, cache les choix de visibilité et garde l'écran d'avant.
 
+## ⚠️ Retour arrière d'une image d'avant le rappel par réglage (pilote Calendly du CSM, lot D, 2026-12-07)
+
+Depuis ce lot, le marqueur d'un rappel de date porte sa date et son réglage (`automation_fires.fired_for` vaut
+`<date>|<réglage>`, `src/automation/avant-date.ts`). Une image d'avant ne le reconnaît pas : son balayage le lit comme
+« pas tiré », son claim le laisse passer, et chaque rappel parti dans l'heure qui précède le retour arrière (la tolérance
+du balayage) repartirait une fois. Avant d'y revenir, ramener ces marqueurs à leur date (commande pour Julien, depuis la
+machine des workers) : `update automation_fires set fired_for = split_part(fired_for, '|', 1) where strpos(fired_for,
+'|') > 0`. L'ancien code les lit alors comme tirés, et le nouveau, s'il revient, comme valant pour tout réglage : aucun
+double, dans un sens comme dans l'autre. Rien d'autre à migrer : ce lot n'ajoute aucune colonne.
+
 ## ⚠️ Le rechargement nginx n'est plus nécessaire depuis le 2026-10-03, mais s'il sert, il vient APRÈS le `healthy`
 
 Les routes de `mba.` et d'`api.` nomment `mba-api` par une variable, que nginx relit seul (résolveur de Docker,

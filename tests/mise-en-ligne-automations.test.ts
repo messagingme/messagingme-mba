@@ -34,7 +34,8 @@ describe('allumer ou changer une automation au oui (CSM, B10, livraison 7d)', ()
       'Ce qui la déclenche : 2 jours avant la date du champ « Rendez-vous » d’un contact.',
       'Le scénario qu’elle lance, pour le contact concerné : « Qualification ».',
       'Ce déclencheur lance le scénario sans que le client ait écrit : le bloc « Accueil » partirait hors de la fenêtre de 24 h et Meta le refuserait. Faites-le précéder d’un template.',
-      'Pour un même contact, elle part une fois par date enregistrée.',
+      // Un rappel par date ET par réglage (lot D, décision de Julien du 2026-12-07).
+      'Pour un même contact, elle part une fois par date enregistrée et par réglage : un autre délai, sens ou champ le rappelle de nouveau.',
       'Au plus 200 déclenchements par heure : au-delà, les suivants de l’heure sont ignorés.',
       'Accord marketing attesté par admin@exemple.fr le lundi 2 novembre 2026 à 10:30 : chaque contact qu’elle touche est inscrit comme ayant donné son accord.',
       // Les échéances que le clic déplace (pilote Calendly du CSM, lot B) : aucune date sur le champ dans ce montage.

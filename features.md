@@ -1677,7 +1677,7 @@ scénario : le formulaire est celui de Contenu > Templates, sans le nom, que le 
 - ✅ **Le délai de relance d'un même contact se règle à l'écran** (2026-10-02) : « Pour un même contact, ne pas
   relancer avant » : le délai par défaut du déclencheur (1 heure, 7 jours pour « la dernière analyse change »,
   30 jours pour « risque élevé »), ou 1 heure, 6 heures, 1 jour, 3 jours, 7 jours. Il n'existait jusque-là que
-  par l'API. Pas pour « avant ou après une date », qui part une fois par date.
+  par l'API. Pas pour « avant ou après une date », qui part une fois par date et par réglage.
 - ✅ **La case « J'atteste avoir l'accord marketing des contacts que cette automation touche »** (2026-11-02), dans le
   formulaire de toutes les automations, décochée par défaut. Cochée, elle est conservée avec le compte qui l'a cochée, son
   adresse et la date, que l'écran rappelle sous la case quand on rouvre l'automation (« Attestée par … le … ») ; la
@@ -3300,6 +3300,12 @@ scénario, comment importer des contacts.
 - ✅ **Un rendez-vous REPORTÉ redonne un rappel.** On retient pour quelle date on a déjà prévenu, pas
   seulement qu'on a prévenu : la date change, l'occurrence est neuve. Sans ça, un report laisserait le client
   sans rien, en silence.
+- ✅ **Un réglage changé redonne un rappel** (2026-12-07, pilote Calendly du CSM, lot D ; décision de Julien). On
+  retient aussi sous quel réglage on a prévenu (le délai, le côté, le champ) : passer de « 24 h avant » à « 2 h
+  avant » prévient de nouveau, à la nouvelle heure, les contacts déjà prévenus à 24 h, et la page du oui le compte
+  avant le clic (un message de plus pour chacun). Tant que le réglage ne change pas, personne n'est prévenu deux fois
+  pour la même date ; chaque changement prévient de nouveau, même un retour à un réglage précédent. ⚠️ Un contact
+  prévenu avant la mise en production de ce changement ne l'est pas de nouveau si le réglage change ensuite.
 - Les garde-fous habituels s'appliquent : contact bloqué, plafond horaire. Un parcours en cours ne bloque
   rien : il est CLOS et remplacé par le nouveau (2026-09-07).
 - **Si le scénario ne peut pas démarrer** (le fil est tenu par un opérateur à cet instant), le rappel est
@@ -7511,8 +7517,9 @@ en ligne : un clic, sur une page qui dit exactement ce qui va se passer. Rien de
   refusé au clic, au lieu de défaire ce changement.
 - **La page d'un rappel « avant ou après une date » dit les échéances** (2026-12-07) : comptées à l'heure de la
   préparation, qu'elle affiche, combien de rappels sont à venir et le prochain (avec son heure d'avant quand elle change),
-  ceux qui partiraient aussitôt le clic, ceux qui ne partiront plus, et les contacts déjà rappelés pour leur date, qui ne
-  le seront pas une seconde fois. Quand le rappel change de déclencheur ou de champ, elle dit combien de rappels de
+  ceux qui partiraient aussitôt le clic, ceux qui ne partiront plus, et les contacts déjà rappelés pour leur date : sous un
+  autre réglage, ils le seront de nouveau (2026-12-07, un rappel par réglage), et la page le dit ; sous le même réglage,
+  non. Quand le rappel change de déclencheur ou de champ, elle dit combien de rappels de
   l'ancienne règle ne partiront plus.
 - **La page d'une relance Calendly dit ce que deviennent les invitations en attente** (2026-12-07) : comptées à l'heure
   de la préparation, combien d'invitations ont leur relance à venir et la prochaine (avec son heure d'avant quand le délai

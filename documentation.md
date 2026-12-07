@@ -5376,6 +5376,18 @@ automations, servis par le principal) : ça tient parce que `enqueue` crée sa f
 | `retention-oauth` | toutes les 6 h (`principal`), efface les codes OAuth échus depuis une heure et les autorisations révoquées ou expirées depuis 30 jours, par paquets (`PgOauthStore.purger`), puis les clients enregistrés de plus de 30 jours qu'aucune autorisation vivante n'utilise (`PgOauthClientsStore.purger`) |
 | heartbeat | écrit `worker_heartbeat`, UNE LIGNE PAR RÔLE (clé = le rôle), lu par `/ops` pour voir un worker mort et par l'API pour alerter quand il se tait ; une ligne unique laisserait le survivant masquer la mort de l’autre |
 
+🔴 **UN RAPPEL DE DATE PART UNE FOIS PAR DATE ET PAR RÉGLAGE** (décision de Julien du 2026-12-07, pilote Calendly du
+CSM, lot D). Le marqueur d'occurrence (`automation_fires.fired_for`) s'écrit `<date>|<sens>:<délai en minutes>:<champ>`
+(`marqueurDuRappel`, `src/automation/avant-date.ts`) : le balayage (`estDu`, son `reglage`) et le claim du runner
+(`markFired`) le comparent, donc un autre délai, sens ou champ rappelle de nouveau, à sa nouvelle heure, les contacts
+déjà rappelés pour leur date ; tant que le réglage ne change pas, jamais deux fois (24 heures et 1 jour sont le même
+réglage). Le marqueur ne garde que le DERNIER réglage : revenir à un réglage précédent rappelle aussi. Un marqueur sans réglage
+(posé avant le lot, ou par le circuit des rendez-vous HubSpot, qui garde un rappel par date parce que sa clé
+d'idempotence est par date : `reglage: null`) vaut pour TOUT réglage, aux deux endroits ; le claim le lit en SQL
+(`split_part`), sinon une échéance publiée avant un déploiement repartirait après lui. Le réglage se lit au TIR (le
+runner) : une échéance en vol pendant un changement part une fois sous le nouveau marqueur, un rappel manqué possible,
+jamais un double. ⚠️ Un retour arrière vers une image d'avant ce lot : `DEPLOY.md` (la requête à jouer avant).
+
 🔴 **LE BALAYAGE DU RISQUE EST LE SEUL CHEMIN DE MASSE QUI ÉMET UN ÉVÉNEMENT D'AUTOMATION** (exception décidée,
 spec § 19, invariant 8). Ses bornes en sont la condition, et elles vivent au point d'émission
 (`src/engagement/balayage.ts`) : il n'émet que sur un PASSAGE en élevé, jamais chaque nuit où le contact y
@@ -6369,8 +6381,10 @@ l'activer, et d'ouvrir une recharge du crédit.
   - 🔴 **Les échéances d'une automation « avant ou après une date »** se comptent à la PRÉPARATION, dans le récapitulatif
     seulement, sous un en-tête qui dit l'heure de la préparation (`src/automation/echeances.ts`) : à venir et le prochain
     (avec son heure d'avant quand l'ancien rappel était encore dû ; un ancien rappel passé sans partir donne un rappel
-    neuf, pas un « déplacé »), aussitôt le clic, perdus, déjà rappelés pour leur date (le marqueur d'occurrence est la
-    date : pas de second rappel). Quitter « avant une date » ou changer de champ dit les rappels à venir de l'ancienne
+    neuf, pas un « déplacé »), aussitôt le clic, perdus, déjà rappelés pour leur date sous la nouvelle règle (ou avant
+    le lot D : pas de second rappel), et parmi les rappels à venir ou aussitôt ceux qui vont à des contacts déjà
+    rappelés pour leur date sous un autre réglage (`secondsRappels` : de nouveau, ni « déplacés » ni « perdus » ; le
+    marqueur porte la date et le réglage, § des balayages). Quitter « avant une date » ou changer de champ dit les rappels à venir de l'ancienne
     règle qui ne partiront plus. Ils bougent avec l'heure : dans l'empreinte, chaque clic serait « modifié ». Les dates se
     lisent par la lecture du balayage (`contactsDusPourDate`), `ECHEANCES_MAX` au plus : une lecture tenue pour
     plafonnée (`estPlafonnee`, une marge sous la limite) dit « au moins » et ne nomme pas le prochain, la lecture

@@ -60,6 +60,57 @@ export function coerceConfigAvantDate(cfg: Record<string, unknown>): ConfigAvant
   return { fieldKey, delai, unite: cfg.unite, sens: estSensDate(cfg.sens) ? cfg.sens : 'avant' };
 }
 
+/**
+ * 🔴 UN RAPPEL PAR DATE ET PAR RÉGLAGE (pilote Calendly du CSM, lot D ; décision de Julien du 2026-12-07). Le marqueur
+ * d'occurrence (`automation_fires.fired_for`) s'écrit `<date>|<réglage>` : tant que le réglage ne change pas, une date ne
+ * rappelle qu'une fois ; un autre délai, sens ou champ rappelle de nouveau, à sa nouvelle heure. Le marqueur ne garde que
+ * le DERNIER réglage : revenir à un réglage précédent rappelle aussi, comme tout changement. Un marqueur d'avant ce lot ne
+ * porte que la date : il vaut pour TOUT réglage, ici comme dans le claim (`markFired`), pour qu'aucun rappel déjà parti ne
+ * reparte au déploiement. Une date tirée ne contient jamais `|` (une valeur illisible n'est jamais tirée).
+ */
+const SEPARATEUR = '|';
+
+/** La clé d'un réglage : le sens, le délai en minutes (24 heures et 1 jour sont le même réglage) et le champ. */
+export function cleDuReglage(sens: SensDate, offsetMinutes: number, fieldKey: string): string {
+  return `${sens}:${offsetMinutes}:${fieldKey}`;
+}
+
+/** La clé du réglage d'une automation « avant ou après une date ». */
+export function cleDeLaConfig(cfg: ConfigAvantDate): string {
+  return cleDuReglage(cfg.sens, minutesDuDelai(cfg.delai, cfg.unite), cfg.fieldKey);
+}
+
+/** Le marqueur qu'un rappel pose : sa date et son réglage. */
+export function marqueurDuRappel(valeur: string, reglage: string): string {
+  return `${valeur}${SEPARATEUR}${reglage}`;
+}
+
+/**
+ * Le marqueur que le runner pose pour un rappel : la date et le réglage de l'automation, lus sur sa config au moment du
+ * tir. Une config devenue illisible (le balayage ne publie plus pour elle) retombe sur la date seule.
+ */
+export function marqueurAvantDate(triggerConfig: Record<string, unknown>, valeur: string): string {
+  const cfg = coerceConfigAvantDate(triggerConfig);
+  return cfg ? marqueurDuRappel(valeur, cleDeLaConfig(cfg)) : valeur;
+}
+
+/** Ce contact a-t-il été rappelé pour cette date, sous n'importe quel réglage ? */
+export function rappelePourLaDate(marqueur: string | null, valeur: string): boolean {
+  if (marqueur === null) return false;
+  const i = marqueur.indexOf(SEPARATEUR);
+  return (i < 0 ? marqueur : marqueur.slice(0, i)) === valeur;
+}
+
+/**
+ * Ce contact a-t-il déjà été rappelé pour cette date SOUS CE RÉGLAGE ? Un marqueur sans réglage (d'avant le lot D, ou posé
+ * par le circuit des rendez-vous HubSpot) vaut pour tout réglage. `reglage` null : par date seule (rendez-vous HubSpot).
+ */
+export function dejaRappele(marqueur: string | null, valeur: string, reglage: string | null): boolean {
+  if (marqueur === null || !rappelePourLaDate(marqueur, valeur)) return false;
+  const i = marqueur.indexOf(SEPARATEUR);
+  return i < 0 || reglage === null || marqueur.slice(i + 1) === reglage;
+}
+
 /** Pourquoi un contact n'est pas dû. Sert au journal : un déclencheur muet sans trace est indébogable. */
 export type RaisonNonDu = 'deja_tire' | 'pas_encore' | 'trop_tard' | 'date_illisible';
 
@@ -74,8 +125,13 @@ export interface EntreeDu {
   toleranceMinutes: number;
   /** Fuseau de l'espace : une date sans fuseau est une heure murale, elle ne devient un instant qu'ici. */
   timeZone: string;
-  /** Valeur pour laquelle ce contact a déjà été déclenché sur cette automation. null = jamais. */
+  /** Le marqueur déjà posé pour ce contact sur cette automation (`marqueurDuRappel`, ou la date seule). null = jamais. */
   dejaTirePour: string | null;
+  /**
+   * La clé du réglage en cours (`cleDeLaConfig`) : un contact rappelé pour cette date sous un AUTRE réglage l'est de
+   * nouveau. null : par date seule, ce que garde le circuit des rendez-vous HubSpot.
+   */
+  reglage: string | null;
 }
 
 export type ResultatDu =
@@ -83,13 +139,13 @@ export type ResultatDu =
   | { du: false; raison: RaisonNonDu };
 
 /**
- * Ce contact doit-il partir maintenant ? « Déjà tiré » compare la valeur de la date, pas un booléen : c'est
- * ce qui fait qu'un rendez-vous reporté redonne un rappel.
+ * Ce contact doit-il partir maintenant ? « Déjà tiré » compare la valeur de la date et le réglage, pas un booléen : un
+ * rendez-vous reporté redonne un rappel, un délai changé aussi (lot D).
  */
 export function estDu(e: EntreeDu): ResultatDu {
   // Comparaison sur la valeur stockée (canonicalisée à l'écriture) : deux formes de la même date ne font pas
   // deux occurrences.
-  if (e.dejaTirePour !== null && e.dejaTirePour === e.valeur) return { du: false, raison: 'deja_tire' };
+  if (dejaRappele(e.dejaTirePour, e.valeur, e.reglage)) return { du: false, raison: 'deja_tire' };
 
   // La valeur a pu être écrite avant que la normalisation existe, ou à la main : on ne suppose pas.
   if (!normaliserDate(e.valeur, 'datetime').ok) return { du: false, raison: 'date_illisible' };

@@ -72,7 +72,8 @@ const ANTI_REBOND: ProprieteEntree = {
   type: ['integer', 'null'], minimum: 0, maximum: 604800,
   description: 'How long a contact waits before it starts the scenario again for them (0: no delay, 7 days at most; at least '
     + '3600 for the analysis triggers), or null for the default delay of the trigger. Not used by avant_date, which starts once per '
-    + 'date, nor by calendly_sans_rdv, which starts once per invitation.',
+    + 'date and per setting (a new delay, direction or field reminds again, at the new time, the contacts already reminded for '
+    + 'their date), nor by calendly_sans_rdv, which starts once per invitation.',
 };
 
 /** Les clés de la config de chaque déclencheur, ceux que l'écran règle : une sortie de modèle, une clé inconnue est refusée. */

@@ -5,6 +5,32 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-07 : pilote Calendly du CSM, lot D : un rappel par date ET par réglage, et la reprise après une coupure
+
+- Les deux décisions de Julien du 2026-12-07 sur le lot B (plan `docs/superpowers/plans/2026-12-07-pilote-calendly-rappel-par-reglage.md`).
+  Décision 5, contre la recommandation : après « deux heures avant », un contact déjà rappelé à 24 h reçoit AUSSI le
+  rappel de 2 h. Le marqueur d'occurrence d'un rappel de date (`automation_fires.fired_for`) porte désormais la date et
+  le réglage (`<date>|<sens>:<délai en minutes>:<champ>`) ; le balayage (`estDu`) et le claim du runner (`markFired`) le
+  comparent, la page du oui compte les seconds rappels et les nomme, le récapitulatif dit « une fois par date enregistrée
+  et par réglage ». Décision 4 : après une coupure, le CSM relit l'espace (automations, décisions de relance, état d'un
+  bouton déjà montré) avant de rejouer quoi que ce soit, sans table d'état ; sa méthode le dit (`src/csm/methode.ts`).
+- Sans migration : un marqueur d'avant le lot (la date seule) vaut pour tout réglage, au balayage comme au claim (lu en
+  SQL), pour qu'aucune échéance publiée par l'ancien balayage ne reparte après le déploiement. Prix accepté : un contact
+  rappelé avant le déploiement ne l'est pas une seconde fois si le réglage change ensuite. Les rappels de rendez-vous
+  HubSpot gardent un rappel par date (leur clé d'idempotence d'envoi est par date).
+- Rayon de souffle : `tests/numero-delie-parcours.test.ts` attendait le marqueur à la date seule ; son attente suit (le
+  comportement qu'il garde, aucun second balayage, tient).
+- Relecture indépendante : aucun 🔴, neuf 🟡, huit corrigés dans le lot. Un retour arrière vers une image d'avant relirait
+  les nouveaux marqueurs comme « pas tiré » et doublerait les rappels de la dernière heure : `DEPLOY.md` donne la requête
+  qui les ramène à leur date, à jouer avant. Le marqueur ne garde que le DERNIER réglage, donc un retour à un réglage
+  précédent rappelle aussi : les textes ne promettent plus « jamais deux fois » mais « tant que le réglage ne change
+  pas ». Le réglage se lit au tir : une échéance en vol pendant un clic peut manquer son nouveau rappel, jamais partir
+  deux fois (dit dans le runner). Aussi : la puce périmée de la page du oui, les phrases (« de nouveau »), le claim
+  simplifié (`is distinct from` à la date du nouveau marqueur, sans clause redondante), trois cas de plus au banc dont
+  l'asymétrie connue, la garde « déjà rappelé sous l'ancienne règle » enfin testée, l'aller-retour du marqueur.
+  L'avertissement de l'écran Automation au backlog. Mutations : chaque garde retirée fait rougir son test (vingt), puis
+  restaurée à l'identique.
+
 ## 2026-12-07 : pilote Calendly du CSM, lot C : le oui d'une relance dit ce que deviennent les invitations en attente
 
 - Construit la nuit du 2026-12-07, EMPILÉ sur A et B (plan `docs/superpowers/plans/2026-12-07-pilote-calendly-relance-au-oui.md`) :

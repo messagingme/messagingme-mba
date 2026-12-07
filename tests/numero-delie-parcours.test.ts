@@ -13,6 +13,7 @@ import type { RecipientStore, CampaignStore } from '../src/campaign/engine';
 import type { Campaign, Recipient } from '../src/campaign/types';
 import { runAutomations, type AutomationRunnerDeps } from '../src/automation/runner';
 import { runDateSweep } from '../src/automation/date-sweep';
+import { cleDuReglage, marqueurDuRappel } from '../src/automation/avant-date';
 import type { AutomationRow, AutomationEvent } from '../src/automation/match';
 import { offresToutOuvert } from './gardes';
 import { plusAnciennesJamaisLues } from './gardes';
@@ -293,8 +294,9 @@ describe('automation sur un numéro délié, avec le vrai exécuteur', () => {
     });
 
     expect(await balayer()).toBe(1);
-    // Le tir est GARDÉ pour un rappel (`runner.ts`) : le balayage suivant ne republie rien.
-    expect(registre.t.get('a1|33611')).toBe('2026-08-23T14:00');
+    // Le tir est GARDÉ pour un rappel (`runner.ts`) : le balayage suivant ne republie rien. Son marqueur porte la date ET
+    // le réglage de l'automation (lot D du pilote Calendly : un rappel par date et par réglage).
+    expect(registre.t.get('a1|33611')).toBe(marqueurDuRappel('2026-08-23T14:00', cleDuReglage('avant', 120, 'rdv')));
     expect(await balayer()).toBe(0);
     expect(m.effets).toEqual([]);
   });

@@ -1,4 +1,4 @@
-import { coerceConfigAvantDate, minutesDuDelai, estDu } from './avant-date';
+import { coerceConfigAvantDate, minutesDuDelai, estDu, cleDeLaConfig } from './avant-date';
 import type { AutomationRow } from './match';
 import { texteDe } from '../lib/erreur';
 
@@ -92,6 +92,8 @@ export async function runDateSweep(deps: DateSweepDeps): Promise<number> {
             toleranceMinutes: deps.toleranceMinutes,
             timeZone,
             dejaTirePour: c.dejaTirePour,
+            // Un rappel par date ET par réglage (lot D) : le runner pose le même marqueur (`marqueurDuRappel`).
+            reglage: cleDeLaConfig(cfg),
           });
           if (!r.du) continue;
           await deps.publish(tenantId, { kind: 'avant_date', waId: c.waId, automationId: a.id, valeur: c.valeur });

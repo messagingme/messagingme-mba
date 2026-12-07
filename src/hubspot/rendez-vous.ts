@@ -81,6 +81,9 @@ async function servirLaLigne(
     const r = estDu({
       valeur: c.valeur, offsetMinutes: cfg.delaiMinutes, sens: cfg.sens, now: t, toleranceMinutes: d.toleranceMinutes, timeZone,
       dejaTirePour: c.dejaTirePour,
+      // Par date seule, comme avant le lot D des automations : la clé d'idempotence de l'envoi (l'origine) est par date, un
+      // second rappel sous un autre réglage y serait refusé. Les aligner se ferait avec elle.
+      reglage: null,
     });
     if (!r.du || !NUMERO.test(c.waId)) continue;
     const origine = origineHubspot({ famille: 'rdv', ligne: ligne.id, contact: c.waId, champ: cfg.fieldKey, date: c.valeur });

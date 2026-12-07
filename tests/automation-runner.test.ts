@@ -592,11 +592,24 @@ describe('runAutomations : le claim d’occurrence (avant_date)', () => {
   });
 
   it('🔴 le marqueur d’occurrence est bien la VALEUR de la date, pas juste « déjà tiré »', async () => {
-    // Sans lui, un rendez-vous REPORTÉ ne redonnerait aucun rappel : c'est la même ligne en base.
+    // Sans lui, un rendez-vous REPORTÉ ne redonnerait aucun rappel : c'est la même ligne en base. Cette config ne se lit
+    // pas (`delai: '1j'`) : le marqueur retombe sur la date seule.
     const vus: Array<string | undefined> = [];
     const { deps } = make([autoDate()], { automations: { markFired: async (_id, _wa, m) => { vus.push(m); return true; } } });
     await runAutomations('t1', AVANT_DATE, deps);
     expect(vus).toEqual(['2026-09-04']);
+  });
+
+  it('🔴 lot D : le marqueur porte la date ET le réglage de l’automation (24 heures et 1 jour sont le même)', async () => {
+    // Celui que le balayage compare (`estDu`) : sans le réglage, un délai changé ne redonnerait aucun rappel ; avec un
+    // réglage écrit autrement qu'au balayage, chaque minute republierait un rappel que le claim refuse.
+    const vus: Array<string | undefined> = [];
+    for (const [delai, unite] of [[24, 'heures'], [1, 'jours']] as const) {
+      const a = auto({ triggerKind: 'avant_date', triggerConfig: { fieldKey: 'rdv', delai, unite, sens: 'avant' } });
+      const { deps } = make([a], { automations: { markFired: async (_id, _wa, m) => { vus.push(m); return true; } } });
+      await runAutomations('t1', AVANT_DATE, deps);
+    }
+    expect(vus).toEqual(['2026-09-04|avant:1440:rdv', '2026-09-04|avant:1440:rdv']);
   });
 
   it('🔴 le RATTRAPAGE du balayage n’est pas cassé : scénario non démarré -> le marqueur est effacé', async () => {

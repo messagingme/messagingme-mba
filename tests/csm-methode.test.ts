@@ -121,7 +121,10 @@ describe('ce que la consigne nomme', () => {
       return m.slice(i, j < 0 ? undefined : j);
     };
     const attendus: Record<string, readonly string[]> = {
-      'Lire l’espace, et le bilan de santé d’abord': ['`get_setup_state`', '`list_members`'],
+      // La reprise après une coupure (décision de Julien du 2026-12-07, pilote Calendly du CSM) : relire avant de rejouer.
+      'Lire l’espace, et le bilan de santé d’abord': [
+        '`get_setup_state`', '`list_members`', '**Après une coupure**', '`list_automations`', '`get_go_live`', '`update_automation`',
+      ],
       'Mener l’entretien': [
         '`simulate_scenario`', '`get_scenario_test_link`', '`propose_go_live`', '« Activer sur WhatsApp »', '`get_go_live`',
         '`list_delivery_errors`', '`get_contact_journey`',
