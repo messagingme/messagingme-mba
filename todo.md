@@ -177,7 +177,11 @@ effaçait l'expédition des commandes WooCommerce, que l'agent IA lit) est corri
 - (essai réel) l'onglet WooCommerce de la fiche affiche une rubrique « Paniers abandonnés (7 derniers jours) » vide, qui
   n'a pas de sens pour WooCommerce (aucun panier n'y est suivi) : la cacher pour cette plateforme ;
 - (essai réel) les outils de Claude n'ont aucun moyen de lister les produits déjà vus d'une boutique WooCommerce (le
-  `products_seen` de `get_shopify_state`) : le critère `bought` demande à l'utilisateur l'identifiant ou le SKU.
+  `products_seen` de `get_shopify_state`) : le critère `bought` demande à l'utilisateur l'identifiant ou le SKU ;
+- (essai réel) Quantitatif affiche « Shopify » en titre le temps de lire la plateforme, puis « WooCommerce », et sa
+  rubrique « Paniers abandonnés » reste vide pour une boutique WooCommerce : la cacher, comme sur la fiche ;
+- (essai réel) l'essai de l'agent de Meta à « où en est ma commande ? » depuis un téléphone reste à faire sur un espace
+  dont il est le répondeur (la SANDBOX répond en mode « équipe ») ; sa lecture des achats est prouvée par le vrai code.
 
 ## 🟡 WooCommerce, lot 2 (temps 2a, le serveur) : ce qui reste de la relecture (2026-12-06)
 

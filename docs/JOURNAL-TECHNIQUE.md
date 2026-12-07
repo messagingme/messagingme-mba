@@ -36,7 +36,10 @@ copie à part, sur `origin/main`.
   téléphone de Julien : 🔴 WooCommerce a bien noté nos UTM sur la commande (la visite par le lien), mais une commande au
   PAIEMENT À LA LIVRAISON passe « En cours » SANS `date_paid` : ni confirmation, ni vente attribuée, alors que la fiche
   d'aide promet le message pour toute commande « En cours ». Corrigé (`datePaiementWoo` : la création à défaut), vérifié
-  dans les deux sens.
+  dans les deux sens, déployé (`ff96b58e2`, run 47826481599). La commande n° 20, repassée par une note : confirmation
+  délivrée, vente attribuée à la campagne d'essai et PROUVÉE (12,50 €), lue dans Quantitatif (« WooCommerce ») ; passée
+  en « Terminée » : avis d'expédition délivré, expédition notée à sa date, et la vue de l'agent de Meta (relue par le vrai
+  code, en lecture seule : la SANDBOX répond en mode « équipe ») donne `#20`, le montant, le produit et l'expédition.
 
 ## 2026-12-07 : pilote Calendly du CSM, lot D : un rappel par date ET par réglage, et la reprise après une coupure
 
