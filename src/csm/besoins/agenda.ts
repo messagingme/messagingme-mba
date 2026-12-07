@@ -86,7 +86,10 @@ export const AGENDA: Besoin = {
         outils: ['simulate_scenario', 'get_contact_journey', 'list_delivery_errors'],
       },
       limites: [
-        'Le rendez-vous se prend dans votre agenda : Messaging Me ne sait ni qui a réservé, ni pour quand.',
+        // Essai C1 (n° 358) : avec Calendly branché, la limite d'avant contredisait le rattachement que le bouton fait.
+        'Sans l’intégration Calendly, le rendez-vous reste dans votre agenda : Messaging Me ne sait ni qui a réservé, ni '
+          + 'pour quand. Branchée, la réservation faite depuis le bouton se rattache à la fiche du client (le niveau Suivi '
+          + 's’en sert).',
         'Le mot-clé ne comprend pas la demande : il part pour « je ne pourrai pas venir à mon rendez-vous », pas '
           + 'pour « je voudrais passer mardi ».',
         'Pendant qu’un membre de votre équipe tient la conversation, le mot-clé ne déclenche rien.',

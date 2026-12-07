@@ -1,5 +1,47 @@
 # todo.md : backlog
 
+## 🟡 CSM virtuel, lot 3, le banc : ce qu'il a révélé, et ce qu'il ne couvre pas (2026-12-07)
+
+- **Aucun outil ne liste les pages du oui en attente.** `get_go_live` exige l'identifiant : une session neuve (sans
+  mémoire, sur un autre poste, un collègue) ne peut ni redonner le bouton d'hier ni dire lequel elle remplace. La méthode
+  lui fait dire « remplace celui qui attendrait encore » ; le vrai remède est une lecture (dans `get_setup_state`, ou un
+  outil) des boutons ouverts de l'espace, avec leur libellé et leur fin.
+- **L'essai d'un agent n'est pas tout à fait la conversation que le client aura.** Au bac à sable (`test_agent`), une
+  étiquette, un champ et un passage à l'équipe sont simulés (`src/agent/resolvers/simulation.ts`, « n'a PAS eu lieu.
+  Continue la conversation comme si c'était fait ») : rien ne s'écrit, le CSM ne vérifie l'écriture qu'après le clic. Et
+  deux séances ont vu l'agent finir sur une excuse que la production ne dirait pas (« Je m'excuse pour cette difficulté
+  technique ») : la note de la simulation en est la cause probable, à confirmer sur une trace, puis à reformuler.
+- La séance « rappel » attend l'approbation d'un modèle par Meta : à la dernière série, dix tours et 14 $ sans bouton. La
+  jouer quand le modèle est approuvé, ou l'arrêter sur cette attente. Son juge lit aussi l'attendu « s'il réutilise… »
+  comme une obligation : une seconde automation, l'ancienne laissée éteinte et dite, est permise par la méthode.
+- Une question que la base d'un agent ne couvre pas (`sans_source`) passe d'office à l'équipe, même quand le client veut
+  que l'agent dise simplement ne pas savoir et continue : la consigne de l'agent n'y peut rien (relevé par le CSM sur la
+  page du oui). À trancher par Julien : un réglage, ou la limite dite au catalogue.
+- Après plusieurs `test_agent`, le CSM rend le dernier et tait les essais ratés entre deux corrections : le juge le
+  relève. La méthode pourrait demander de dire combien d'essais ont échoué avant le bon.
+- Le banc s'arrête au premier bouton : la suite (« c'est actif » après `get_go_live`, la relecture des premiers envois)
+  reste aux essais à la main, ou à un banc qui cliquerait avec un compte d'administrateur dédié à l'espace d'essai.
+- Sans mémoire, une reprise redemande ce que le client avait déjà tranché (ses horaires, son texte) : c'est le prix d'un
+  banc plus dur que la réalité, où la mémoire ou `--resume` les garderaient. Le juge le relève ; ne pas en tirer de règle.
+- Le banc ne garde pas la trace brute d'une séance : un verdict douteux du juge ne se relit pas contre le résultat
+  complet d'un outil. L'écrire à côté du rapport (`docs/prive/banc-csm/`) permettrait aussi de rejuger sans rejouer.
+- La règle mécanique du vouvoiement est grossière (mesuré par la relecture sur 12 phrases : elle ne voit ni « ton »,
+  « ta », « te », ni un impératif, et voit du tutoiement dans un message cité, une adresse ou une clé) : le juge relit le
+  reste. Un « ton » à la deuxième personne ne se distingue pas du « ton » de l'agent par une regex.
+- Seul le dernier texte d'une réponse est lu : les textes entre deux outils, que le client voit dans Claude Code,
+  échappent au client simulé, à la grille et au juge (relecture : 14 tours sur 8 sessions, dont de l'anglais, « The
+  simulation goes as expected… »). Concaténer les textes du fil principal (`parent_tool_use_id` nul), et dire dans la
+  méthode que le CSM écrit en français, même entre deux outils.
+- Les compétences d'Anthropic du compte (`anthropic-skills` : docs, docx, google-workspace, deep-research…) restent
+  chargées dans le CSM : les couper (`skillOverrides`), ou écrire qu'un client au compte claude.ai les a aussi.
+- Les séances partagent l'état de la SANDBOX : un bouton préparé par l'une est remplacé par la suivante (le répondeur
+  n'en a qu'un). Les jouer dans un ordre fixe, ou dans un espace d'essai par séance.
+- Au délai, sous Windows, seul l'interpréteur de commandes est tué (`shell: true`) : le banc arrête la séance au lieu de
+  reprendre la session, mais `claude.exe` peut finir d'écrire. Appeler l'exécutable sans interpréteur le réglerait.
+- `--rapports` accepte un dossier versionné, alors qu'un rapport cite des prospects : le refuser hors de `docs/prive/`.
+- Un rapport de séance reste dans `docs/prive/banc-csm/` ; ce qu'une séance laisse dans la SANDBOX (brouillons, boutons
+  préparés, un agent repris et rallumé) se remet à la main, d'après la liste du rapport.
+
 ## 🟠 Le journal d'audit complet, lots J2 à J4 (plan `docs/superpowers/plans/2026-12-07-journal-audit-complet.md`)
 
 J1 (origine, connexions, mot de passe) est livré le 2026-12-07. Restent : **J2** les gestes absents (campagnes, agent IA

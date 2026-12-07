@@ -127,6 +127,8 @@ describe('ce que la consigne nomme', () => {
         '`get_setup_state`', '`list_members`', '**Après une coupure**', '`list_automations`', '`get_go_live`', '`update_automation`',
         // Essai 353 : le dessin d'un tiers perdu à la coupure, un état affirmé de mémoire.
         'demandez à la personne comment il est réglé', '**Un état se lit au moment de l’affirmer**',
+        // Le banc du lot 3, sans mémoire : une reprise neuve ne connaît pas l'identifiant du bouton d'hier.
+        'remplace celui qui attendrait encore',
       ],
       'Mener l’entretien': [
         '`simulate_scenario`', '`get_scenario_test_link`', '`propose_go_live`', '« Activer sur WhatsApp »', '`get_go_live`',
@@ -139,11 +141,18 @@ describe('ce que la consigne nomme', () => {
         '« Allumer l’automation »', '« Faire répondre l’agent IA »', '« Faire répondre l’agent de Meta »',
         // Point 1 de B1 : allumer l'agent de Meta quand l'équipe répond se prépare aussi ; le dernier bouton remplace l'ancien.
         '`set_meta_agent_active`', 'un nouveau bouton qui règle le répondeur remplace',
+        // Le banc du lot 3 (essai C1 rejoué) : un seul niveau détaillé au répondeur ; des heures dites en UTC à la main.
+        'même celui que vous ne recommandez pas', 'jamais en UTC',
+        // Relecture du lot 3 : « seulement un prérequis manquant » contredisait les besoins à quatre niveaux.
+        'ne s’applique pas à elle',
       ],
       'Construire un agent IA': [
         'en trois tours', '`test_agent`', '« je le mets en ligne sur votre numéro ? »', '`preview_site`', '`activate_agent`',
         // Relecture de la livraison 1 (B6, jaune 9) : l'aperçu suit une redirection sans le dire.
         'suit les', 'ouvrez alors',
+        // Le banc du lot 3 : le bouton du répondeur préparé dans la foulée des essais, sans la question ; un agent repris
+        // sans le tour des choix ; un passage à l'équipe dit fait alors que le bac à sable le simule.
+        'même après un oui au plan', 'ses choix se relisent avec', 'est simulé, rien ne s’écrit',
       ],
       // B6, jaune 6 : le secret d'un webhook se génère dans la console, jamais par la conversation.
       'Les messages': [

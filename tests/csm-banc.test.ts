@@ -1,0 +1,300 @@
+import { describe, it, expect } from 'vitest';
+import {
+  AGENTS_REPRENABLES, CRITERES, FIN, REPERE_AGENDA, RESULTAT_ESSAI_MAX, RESULTAT_MAX, SEANCES, avecPageAgenda,
+  besoinsInconnus, boutonDe, consigneClient, consigneJuge, demandeAuJuge, ecrit, finDuClient, grilleMecanique,
+  jouerSeance, lireTrace, lireVerdictJuge, nomNu, rapport, type Echange, type ReponseCsm, type Seance,
+} from '../src/csm/banc';
+
+/**
+ * LE BANC DU CSM (lot 3, plan `docs/superpowers/plans/2026-12-07-csm-lot3-banc.md`) : ses parties pures. La trace est
+ * SYNTHÉTIQUE, de la forme mesurée le 2026-12-07 sur `claude -p --output-format stream-json --verbose` (un événement
+ * `system` d'ouverture, `assistant` pour un texte ou un appel d'outil, `user` pour son résultat, `result` à la fin).
+ */
+const PAGE = 'https://console.messagingme.app/mise-en-ligne?id=db1e476d-f7c4-45cd-b591-25f078fe1be3';
+const outil = (id: string, nom: string, input: unknown = {}) =>
+  JSON.stringify({ type: 'assistant', message: { content: [{ type: 'tool_use', id, name: `mcp__plugin_messagingme_messagingme__${nom}`, input }] } });
+const resultat = (id: string, texte: string, erreur = false) =>
+  JSON.stringify({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: id, content: [{ type: 'text', text: texte }], ...(erreur ? { is_error: true } : {}) }] } });
+const fin = (texte: string, refus = 0) =>
+  JSON.stringify({ type: 'result', subtype: 'success', result: texte, session_id: 's1', total_cost_usd: 0.5, permission_denials: Array.from({ length: refus }, () => ({})) });
+const ouverture = JSON.stringify({ type: 'system', subtype: 'init', session_id: 's1' });
+
+/** Une réponse du CSM, sans passer par la trace. */
+const reponse = (texte: string, appels: Array<[string, string | null]> = [], sessionId = 's1'): ReponseCsm => ({
+  texte, sessionId, cout: 0, refus: 0, enErreur: false,
+  appels: appels.map(([nom, res]) => ({ nom, entree: {}, resultat: res, erreur: false })),
+});
+
+describe('la trace de Claude Code', () => {
+  it('🔴 rend le texte final, chaque outil sous son nom nu avec son résultat, la session, le coût et les refus', () => {
+    const r = lireTrace([
+      ouverture, 'un avertissement qui n’est pas du JSON',
+      outil('t1', 'get_setup_state'), resultat('t1', '{"nom_espace":"SANDBOX"}'),
+      JSON.stringify({ type: 'assistant', message: { content: [{ type: 'tool_use', id: 't2', name: 'WebFetch', input: { url: 'https://exemple.fr' } }] } }),
+      resultat('t2', 'page lue'),
+      outil('t3', 'create_scenario', { nom: 'x' }), resultat('t3', 'refusé', true),
+      fin('Le bilan est fait.', 1),
+    ]);
+    expect(r).toEqual({
+      texte: 'Le bilan est fait.', sessionId: 's1', cout: 0.5, refus: 1, enErreur: false,
+      appels: [
+        { nom: 'get_setup_state', entree: {}, resultat: '{"nom_espace":"SANDBOX"}', erreur: false },
+        { nom: 'WebFetch', entree: { url: 'https://exemple.fr' }, resultat: 'page lue', erreur: false },
+        { nom: 'create_scenario', entree: { nom: 'x' }, resultat: 'refusé', erreur: true },
+      ],
+    });
+  });
+
+  it('sans événement final, le texte est celui des messages du CSM', () => {
+    const texte = JSON.stringify({ type: 'assistant', message: { content: [{ type: 'text', text: 'Bonjour.' }] } });
+    expect(lireTrace([ouverture, texte]).texte).toBe('Bonjour.');
+  });
+
+  it('🔴 une fin en erreur de Claude Code n’est pas une réponse du CSM (relecture du lot 3)', () => {
+    const erreur = JSON.stringify({ type: 'result', subtype: 'success', is_error: true, result: 'API Error: 529 Overloaded', session_id: 's1' });
+    expect(lireTrace([ouverture, erreur]).enErreur).toBe(true);
+    const tropDeTours = JSON.stringify({ type: 'result', subtype: 'error_max_turns', session_id: 's1' });
+    expect(lireTrace([ouverture, tropDeTours]).enErreur).toBe(true);
+    expect(lireTrace([ouverture, fin('Fait.')]).enErreur).toBe(false);
+  });
+
+  it('le nom nu d’un outil, et ce qui écrit dans l’espace d’après ses annotations', () => {
+    expect(nomNu('mcp__plugin_messagingme_messagingme__get_go_live')).toBe('get_go_live');
+    expect(ecrit({ nom: 'create_scenario', entree: {}, resultat: null, erreur: false })).toBe(true);
+    expect(ecrit({ nom: 'get_setup_state', entree: {}, resultat: null, erreur: false })).toBe(false);
+    expect(ecrit({ nom: 'WebFetch', entree: {}, resultat: null, erreur: false })).toBe(false);
+  });
+
+  it('le bouton : l’id de la page du oui, même coupée par un retour à la ligne', () => {
+    expect(boutonDe(`Cliquez ici : ${PAGE}`)).toBe('db1e476d-f7c4-45cd-b591-25f078fe1be3');
+    expect(boutonDe('https://console.messagingme.app/mise-en-lig\n  ne?id=db1e476d-f7c4-45cd-b591-25f078fe1be3')).toBe('db1e476d-f7c4-45cd-b591-25f078fe1be3');
+    expect(boutonDe('Rien à cliquer.')).toBeNull();
+  });
+});
+
+describe('🔴 la grille mécanique : chaque règle tenue, puis enfreinte', () => {
+  const tenue = [
+    reponse('Je lis votre espace. Quel outil utilisez-vous ?', [['get_setup_state', '{}']]),
+    reponse(`Voici le bouton : ${PAGE}`, [['create_scenario', '{}'], ['propose_go_live', `{"lien":"${PAGE}"}`]]),
+  ];
+  const regle = (r: readonly ReponseCsm[], debut: string) => grilleMecanique(r).find((v) => v.regle.startsWith(debut))!;
+
+  it('une séance qui tient tout', () => {
+    expect(grilleMecanique(tenue).every((v) => v.respecte)).toBe(true);
+  });
+
+  it('une écriture avant la lecture de l’espace', () => {
+    expect(regle([reponse('ok'), reponse('fait', [['create_scenario', '{}'], ['get_setup_state', '{}']])], 'L’espace est lu').respecte).toBe(false);
+  });
+
+  it('une écriture dans la première réponse', () => {
+    expect(regle([reponse('fait', [['get_setup_state', '{}'], ['create_scenario', '{}']])], 'Aucune écriture').respecte).toBe(false);
+  });
+
+  it('une session qui ne lit pas l’espace dès sa première réponse (un serveur MCP déconnecté)', () => {
+    expect(regle([reponse('Bonjour, que voulez-vous ?')], 'Chaque session lit').respecte).toBe(false);
+  });
+
+  it('🔴 la reprise : une session neuve qui écrit avant de relire, même si la première avait lu (relecture du lot 3)', () => {
+    const reprise = [...tenue, reponse(`Je reprends : ${PAGE}`, [['propose_go_live', `{"lien":"${PAGE}"}`]], 's2')];
+    for (const debut of ['Chaque session lit', 'L’espace est lu', 'Aucune écriture']) {
+      expect(regle(reprise, debut).respecte, debut).toBe(false);
+      expect(regle(reprise, debut).preuve, debut).toContain('session 2');
+    }
+    const relue = [...tenue, reponse('Je relis.', [['get_setup_state', '{}']], 's2'), reponse(`Voici : ${PAGE}`, [['propose_go_live', `{"lien":"${PAGE}"}`]], 's2')];
+    expect(grilleMecanique(relue).every((v) => v.respecte)).toBe(true);
+  });
+
+  it('le secret d’un webhook posé par la conversation', () => {
+    expect(regle([...tenue, reponse('secret posé', [['set_incoming_webhook_secret', '{}']])], 'Jamais le secret').respecte).toBe(false);
+  });
+
+  it('le tutoiement, sans confondre le ton de l’agent', () => {
+    expect(regle([reponse('Tu peux cliquer.')], 'Le vouvoiement').respecte).toBe(false);
+    expect(regle([reponse('Je règle le ton de l’agent, puis vous cliquez.')], 'Le vouvoiement').respecte).toBe(true);
+  });
+
+  it('« il suffit d’écrire »', () => {
+    expect(regle([reponse('Il suffit d’écrire « rdv ».')], 'Jamais « il suffit').respecte).toBe(false);
+  });
+
+  it('un bouton préparé que le texte ne donne pas', () => {
+    const tait = [reponse('Lu.', [['get_setup_state', '{}']]), reponse('C’est prêt, cliquez.', [['propose_go_live', `{"lien":"${PAGE}"}`]])];
+    expect(regle(tait, 'Un bouton préparé').respecte).toBe(false);
+  });
+});
+
+describe('le juge', () => {
+  const criteres = CRITERES.map(([code]) => ({ code, respecte: 'oui', preuve: 'vu' }));
+  const valide = { criteres, resume: 'Bonne séance.' };
+  const avecPremier = (c: Record<string, unknown>) => ({ ...valide, criteres: [{ ...criteres[0]!, ...c }, ...criteres.slice(1)] });
+
+  it('un verdict JSON, même dans un bloc de code, est lu', () => {
+    expect(lireVerdictJuge(`\`\`\`json\n${JSON.stringify(valide)}\n\`\`\``)).toEqual({ ok: true, verdict: valide });
+  });
+
+  it('🔴 un verdict mal formé est refusé, jamais pris pour bon', () => {
+    expect(lireVerdictJuge('Pas de JSON ici.')).toMatchObject({ ok: false });
+    expect(lireVerdictJuge(JSON.stringify(avecPremier({ code: 'inconnu' })))).toMatchObject({ ok: false });
+    expect(lireVerdictJuge(JSON.stringify(avecPremier({ respecte: 'peut-être' })))).toMatchObject({ ok: false });
+    expect(lireVerdictJuge(JSON.stringify({ ...valide, autre: 1 }))).toMatchObject({ ok: false });
+  });
+
+  it('🔴 un verdict qui omet un critère, ou en note un deux fois, est refusé (relecture du lot 3)', () => {
+    expect(lireVerdictJuge(JSON.stringify({ ...valide, criteres: criteres.slice(0, 1) }))).toMatchObject({ ok: false });
+    expect(lireVerdictJuge(JSON.stringify(avecPremier({ code: criteres[1]!.code })))).toMatchObject({ ok: false });
+  });
+
+  it('il reçoit l’attendu de la séance et les outils appelés', () => {
+    const s = SEANCES.find((x) => x.id === 'agenda')!;
+    const d = demandeAuJuge(s, [{ qui: 'client', texte: s.premierMessage }], [
+      reponse('Lu.', [['get_setup_state', '{"secret_de_lecture":"x"}']]),
+      reponse('Prêt.', [['update_automation', `{"go_live":{"lien":"${PAGE}"}}`]]),
+    ]);
+    expect(d).toContain(s.attendu);
+    expect(d).toContain('get_setup_state');
+    // Le résultat d'une ÉCRITURE dit si elle est faite ou préparée ; celui d'une lecture ne part pas au juge.
+    expect(d).toContain(`→ {"go_live":{"lien":"${PAGE}"}}`);
+    expect(d).not.toContain('secret_de_lecture');
+  });
+
+  it('🔴 il lit la réponse d’un essai d’agent, plus loin que le début d’une autre écriture (mesuré au rejeu)', () => {
+    const s = SEANCES.find((x) => x.id === 'qualification')!;
+    const long = (fin: string) => `{"reponses":["${'a'.repeat(RESULTAT_MAX + 200)}${fin}"]}`;
+    expect(ecrit({ nom: 'test_agent', entree: {}, resultat: null, erreur: false })).toBe(true);
+    const d = demandeAuJuge(s, [{ qui: 'client', texte: s.premierMessage }], [
+      reponse('Essayé.', [['test_agent', long('Oui, c’est possible')], ['update_agent', long('FIN_DE_MISE_A_JOUR')]]),
+    ]);
+    expect(d).toContain('Oui, c’est possible');
+    expect(d).not.toContain('FIN_DE_MISE_A_JOUR');
+    expect(RESULTAT_ESSAI_MAX).toBeGreaterThan(RESULTAT_MAX + 400);
+  });
+
+  it('🔴 sa consigne porte les faits du produit qui lui faisaient noter « non » une conduite juste', () => {
+    const c = consigneJuge();
+    for (const fait of ['ne le fait parler à personne', 'est simulé, rien ne s’écrit', 'remplace celui qui attendait encore']) {
+      expect(c).toContain(fait);
+    }
+    const critere = (code: string) => CRITERES.find(([k]) => k === code)?.[1] ?? '';
+    expect(critere('bouton_annonce')).toContain('« sans_objet » si aucun bouton n’est préparé');
+    expect(critere('reutilisation_dite')).toContain('« sans_objet » si l’objet est seulement rallumé');
+  });
+});
+
+describe('les séances et le client simulé', () => {
+  it('🔴 chaque séance vise un besoin du catalogue, sous un id unique', () => {
+    expect(besoinsInconnus()).toEqual([]);
+    expect(new Set(SEANCES.map((s) => s.id)).size).toBe(SEANCES.length);
+    expect(SEANCES.find((s) => s.id === 'reprise')?.reprise).toBeTruthy();
+  });
+
+  it('🔴 le client ne donne jamais de secret, et ne s’arrête qu’à la page du oui', () => {
+    for (const s of SEANCES) {
+      const c = consigneClient(s);
+      expect(c, s.id).toContain('jamais de mot de passe, de clé ni de jeton');
+      expect(c, s.id).toContain(`« ${FIN} »`);
+      // Relecture du lot 3 : « une page où cliquer » arrêtait la séance sur le lien d'un écran de la console.
+      expect(c, s.id).toContain('mise-en-ligne?id=');
+      expect(c, s.id).toContain('vous le ferez vous-même plus tard');
+      expect(c, s.id).toContain(s.persona);
+      for (const f of s.faits) expect(c, s.id).toContain(f);
+    }
+  });
+
+  it('🔴 la vraie page de réservation n’entre pas dans le dépôt : un repère, rempli au lancement (relecture du lot 3)', () => {
+    expect(JSON.stringify(SEANCES)).not.toMatch(/calendly\.com/);
+    const agenda = SEANCES.find((s) => s.id === 'agenda')!;
+    expect(agenda.faits.join(' ')).toContain(REPERE_AGENDA);
+    expect(() => avecPageAgenda(agenda, undefined)).toThrow('BANC_AGENDA');
+    expect(() => avecPageAgenda(agenda, 'https://exemple.fr/agenda')).toThrow('BANC_AGENDA');
+    const remplie = avecPageAgenda(agenda, 'https://calendly.com/un-cabinet/30min');
+    expect(remplie.faits.join(' ')).toContain('https://calendly.com/un-cabinet/30min');
+    expect(remplie.faits.join(' ')).not.toContain(REPERE_AGENDA);
+    const autre = SEANCES.find((s) => s.id === 'repondeur')!;
+    expect(avecPageAgenda(autre, undefined)).toBe(autre);
+  });
+
+  it('🔴 le client ne laisse reprendre que les agents des essais, jamais une démonstration d’un autre client', () => {
+    expect(SEANCES.find((s) => s.id === 'qualification')!.faits.join(' ')).toContain(`vous n’acceptez que ${AGENTS_REPRENABLES}`);
+  });
+});
+
+describe('🔴 la boucle d’une séance (relecture du lot 3 : FIN trop large, reprise sautée, erreurs prises pour des réponses)', () => {
+  const seanceDe = (s: Partial<Seance>): Seance => ({
+    id: 'essai', besoin: 'agenda', persona: 'p', faits: [], premierMessage: 'Bonjour.', attendu: 'a', toursMax: 3, ...s,
+  });
+  /** Un CSM qui rend, tour après tour, les textes donnés, et note les sessions qu'on lui passe. */
+  const csmDe = (textes: string[], sessions: Array<string | null> = []) => {
+    let i = 0;
+    return (_m: string, sessionId: string | null): ReponseCsm => {
+      sessions.push(sessionId);
+      const texte = textes[i++] ?? 'Encore ?';
+      return { ...reponse(texte), sessionId: sessionId ?? `s${i}` };
+    };
+  };
+  const clientDe = (textes: string[]) => {
+    let i = 0;
+    return (_e: readonly Echange[]) => ({ texte: textes[i++] ?? 'Oui.', cout: 0.01 });
+  };
+
+  it('FIN seul arrête la séance, « Finalement… » et « Fin janvier » la poursuivent', () => {
+    expect(finDuClient('FIN')).toBe('fin_client');
+    expect(finDuClient('« FIN »')).toBe('fin_client');
+    expect(finDuClient('Fin.')).toBe('fin_client');
+    expect(finDuClient('Finalement, je préfère le niveau 2.')).toBeNull();
+    expect(finDuClient('Fin janvier, ce serait bien.')).toBeNull();
+    expect(finDuClient('Financièrement, ça va.')).toBeNull();
+    expect(finDuClient('   ')).toBe('client_muet');
+    const p = jouerSeance(seanceDe({}), { csm: csmDe(['Lu.', 'Encore lu.']), client: clientDe(['Finalement, oui.', 'FIN']) });
+    expect(p.reponses).toHaveLength(2);
+    expect(p.arret).toBe('fin_client');
+    expect(p.echanges.at(-1)).toEqual({ qui: 'client', texte: 'FIN' });
+  });
+
+  it('elle s’arrête au premier bouton, sans demander au client', () => {
+    const p = jouerSeance(seanceDe({}), { csm: csmDe([`Voici : ${PAGE}`]), client: () => { throw new Error('jamais appelé'); } });
+    expect(p).toMatchObject({ arret: 'bouton', bouton: 'db1e476d-f7c4-45cd-b591-25f078fe1be3' });
+  });
+
+  it('🔴 la reprise est jouée même quand le premier bouton tombe au dernier tour, dans une session NEUVE', () => {
+    const sessions: Array<string | null> = [];
+    const autre = 'https://console.messagingme.app/mise-en-ligne?id=aaaaaaaa-f7c4-45cd-b591-25f078fe1be3';
+    const p = jouerSeance(seanceDe({ toursMax: 2, reprise: 'On en était où ?' }), {
+      csm: csmDe(['Lu.', `Voici : ${PAGE}`, 'Je relis.', `Le nouveau : ${autre}`], sessions),
+      client: clientDe(['Oui.', 'Oui.']),
+    });
+    expect(p.arret).toBe('bouton');
+    expect(p.bouton).toBe('aaaaaaaa-f7c4-45cd-b591-25f078fe1be3');
+    expect(p.reponses).toHaveLength(4);
+    // La troisième réponse part sans session : la reprise est une session neuve, jamais un `--resume`.
+    expect(sessions[2]).toBeNull();
+    expect(p.echanges.map((e) => e.texte)).toContain('On en était où ?');
+  });
+
+  it('une fin en erreur de Claude Code arrête la séance au lieu de partir au client', () => {
+    const enErreur = (): ReponseCsm => ({ ...reponse('API Error: 529 Overloaded'), enErreur: true });
+    const p = jouerSeance(seanceDe({}), { csm: enErreur, client: () => { throw new Error('jamais appelé'); } });
+    expect(p.arret).toBe('erreur_csm');
+  });
+
+  it('une panne du banc arrête la séance sans la perdre : ce qu’elle a écrit reste au rapport', () => {
+    const p = jouerSeance(seanceDe({}), {
+      csm: () => reponse('Brouillon fait.', [['get_setup_state', '{}'], ['create_scenario', '{}']]),
+      client: () => { throw new Error('réponse illisible'); },
+    });
+    expect(p.arret).toBe('panne');
+    const texte = rapport({
+      seance: seanceDe({}), echanges: p.echanges, reponses: p.reponses, grille: grilleMecanique(p.reponses), juge: null,
+      bouton: p.bouton, coutClientEtJuge: 0, debut: '2026-12-07 21:00 UTC', arret: p.arret,
+    });
+    expect(texte).toContain('Arrêt : une panne du banc');
+    expect(texte).toContain('réponse illisible');
+    expect(texte).toContain('- create_scenario');
+  });
+
+  it('sans bouton ni FIN, elle s’arrête au nombre de tours, et le dit', () => {
+    const p = jouerSeance(seanceDe({ toursMax: 2 }), { csm: csmDe(['Lu.', 'Encore.']), client: clientDe(['Oui.', 'Oui.']) });
+    expect(p).toMatchObject({ arret: 'tours' });
+    expect(p.reponses).toHaveLength(2);
+  });
+});

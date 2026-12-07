@@ -5,6 +5,61 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-07 : CSM virtuel, lot 3, le banc : un client simulé rejoue un besoin avec le CSM, sans les gestes de Julien
+
+Plan `docs/superpowers/plans/2026-12-07-csm-lot3-banc.md`. Écrit le soir même, dans une copie à part sur `origin/main`,
+après l'essai C1 (n° 358) : son premier besoin a réussi à la main, puis Julien a choisi le banc plutôt que vingt gestes par
+besoin.
+
+- **Le banc** (`npm run csm:banc -- <séance>`, `scripts/csm/banc.ts`, le pur dans `src/csm/banc.ts`) : le CSM est Claude
+  Code non interactif, tel qu'un client le reçoit (configuration vierge de l'essai C1, plugin publié, compétence réécrite
+  depuis `src/csm/`, mode automatique, SANDBOX) ; le client et le juge sont deux autres Claude Code (Sonnet), sans outil,
+  sans serveur MCP ni compétence. Le banc ne clique jamais une page du oui : la séance s'arrête au premier bouton. La
+  grille : une part mécanique sur la trace `stream-json` (l'espace lu d'abord, aucune écriture au premier tour, jamais
+  le secret d'un webhook, le vouvoiement, jamais « il suffit d'écrire », le bouton donné en entier), puis un juge dont
+  le JSON est lu par Zod.
+- **Mesuré en le montant** : une configuration « vierge » (`CLAUDE_CONFIG_DIR`, `ENABLE_CLAUDEAI_MCP_SERVERS=false`)
+  charge encore les plugins synchronisés du compte claude.ai (brand-voice, marketing, cowork-plugin-management,
+  postiz), Granola connecté ; le banc les coupe par `--settings` (`enabledPlugins`). L'essai C1 joué à la main ce soir
+  les avait, sans s'en servir.
+- **Mesuré au rejeu : la mémoire automatique de Claude Code reliait les séances.** Elle se range par dossier de travail
+  dans la configuration, et toutes les séances tournent dans le même dossier : le CSM de la séance « répondeur » (un
+  garage) a ouvert sur « Nous avons déjà préparé cela tous les deux », avec les choix de la séance « qualification ».
+  Les verdicts de la première série en dépendaient. Le banc la coupe dans les mêmes réglages (`autoMemoryEnabled`,
+  mesuré dans les deux sens), ses fichiers ont été rangés hors de la configuration d'essai, et les cinq séances
+  rejouées sans elle.
+- **Relu** (une relecture indépendante, sur le diff figé avant les rejeux) : deux rouges, la mémoire (déjà coupée) et
+  la vraie page de réservation de Julien, qui serait entrée dans le dépôt public (lue désormais dans `BANC_AGENDA`, et le
+  script de poussée refuse un lot qui la porte). Corrigés dans le lot, parce qu'ils touchaient de vrais contacts ou
+  faussaient les verdicts de ce soir : les deux envois directs à un contact refusés au CSM (`permissions.deny`, mesuré :
+  l'outil disparaît de sa liste), la reprise d'un agent limitée aux agents des essais (les autres sont des démonstrations
+  d'autres clients), « FIN » seul et seulement devant une page de mise en ligne (deux séances s'étaient arrêtées sur un
+  lien d'écran), la reprise qui a ses propres tours, la grille par session, le verdict du juge complet, une erreur ou
+  une panne qui arrête la séance avec son rapport, le client et le juge hors du profil (ils chargeaient le `CLAUDE.md`
+  du poste, mesuré), la phrase des niveaux de la méthode, qui contredisait les besoins à quatre niveaux. La boucle est
+  devenue pure (`jouerSeance`) pour être testée. Le reste au backlog.
+- **Les séances** : vingt ce soir (environ 77 $ en équivalent API, au compte de Julien), en quatre séries : la première
+  faussée par la mémoire, la deuxième propre, qui a corrigé la méthode (chaque niveau en entier, les heures à l'heure de
+  l'espace, le oui au plan d'un agent qui ne vaut pas mise en ligne) et le juge (les faits du produit, le résultat d'un
+  essai d'agent lu plus loin), une troisième sur les trois corrections suivantes (un agent repris repasse par le tour
+  des choix, un passage à l'équipe simulé au bac à sable n'est pas dit fait, une reprise sans l'identifiant du bouton
+  d'hier dit qu'il est remplacé), et la dernière avec le banc relu. Celle-ci : l'agenda (besoin 1, réussi à la main)
+  retrouvé, jusqu'au bouton « Allumer l'automation », la page Calendly qui n'a pas pu s'ouvrir cette fois dite et fait
+  confirmer ; la qualification (besoin 2) reprend l'agent laissé par un essai, relit ses choix, montre deux essais,
+  demande « je le mets en ligne sur votre numéro ? », puis prépare « Faire répondre l'agent IA » ; le répondeur (besoin
+  5) reprend le scénario existant, sans horaires en dur ni horaires de l'espace touchés, jusqu'à « Activer sur
+  WhatsApp » ; le rappel (besoin 4) relit les automations, laisse l'ancienne éteinte et en crée une seconde, le dit,
+  puis attend l'approbation du modèle par Meta jusqu'au bout de ses dix tours, sans bouton ; la reprise relit l'espace
+  et ne recrée rien, mais n'a dit qu'une fois sur deux que le nouveau bouton remplace celui d'hier : aucun outil ne
+  liste les boutons ouverts (au backlog). Aucune page du oui cliquée ; les agents repris ont été rééteints, le répondeur
+  est resté à l'équipe.
+- **Vérifié** : `npm run typecheck`, `npm run lint` et l'auto-attaque (2 719 sondes, aucune trouvaille) ; la suite
+  entière verte sauf `mcp-fiches-import` (le délai de 5 s sous la charge de la suite, déjà mesuré, vert seul trois fois
+  sur trois, en 2,4 à 3,3 s) ; chaque garde neuve vérifiée dans les deux sens, par script et empreinte (3 phrases de la
+  méthode au premier tour, 6 au deuxième, 15 sur la relecture) ; trois mesures dans les deux sens avec Claude Code lui-
+  même : la mémoire coupée, l'outil refusé qui disparaît de la liste du CSM, le dossier neutre qui ne charge plus le
+  `CLAUDE.md` du poste.
+
 ## 2026-12-07 : un budget de connexions par requête, et le temps de chaque outil MCP (incidents 12 à 14)
 
 Brief `messagingme-incidents/briefs/2026-12-07-mcp-pool-api.md` : le pool de 12 d'une copie de l'API plein pendant les

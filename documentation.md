@@ -8045,6 +8045,30 @@ et les documents depuis la 7.2, les réglages, l'interrupteur, le plafond et le 
 outils et le mode de passage à l'équipe depuis la 7.4 ; son assistant de configuration y est `exclue`, avec sa raison). `tests/parite-offres-superieures.test.ts`
 exige que chaque outil nommé existe et porte une fonction d'offre fermée au Pro, comme la route.
 
+### Le banc du CSM (lot 3 du CSM virtuel)
+
+`npm run csm:banc -- <séance> [--rapports <dossier>] [--sans-juge]` rejoue un besoin avec le CSM, sans les gestes de
+Julien (`scripts/csm/banc.ts` lance les processus ; les séances, la boucle et la grille sont dans `src/csm/banc.ts`). Le
+CSM est Claude Code non interactif tel qu'un client le reçoit : le plugin publié, la compétence `accompagner` réécrite
+depuis `src/csm/` avant la séance, le mode automatique, la configuration vierge de l'essai C1 (`BANC_DOSSIER`,
+`BANC_CONFIG`, connectée au compte de Julien et à la SANDBOX). Le client et le juge sont deux autres Claude Code
+(Sonnet), sans outil, sans serveur MCP ni compétence, dans un dossier neutre HORS du profil (`BANC_NEUTRE`, sinon ils
+chargent le `CLAUDE.md` du poste), leurs consignes passées en fichiers et chaque message sur l'entrée standard. La séance
+« agenda » lit sa page de réservation dans `BANC_AGENDA` : une vraie page Calendly, jamais écrite dans le dépôt. La
+grille a deux étages : une part mécanique sur la trace `stream-json` (les écritures se reconnaissent aux annotations des
+outils, `readOnlyHint` ; la lecture de l'espace d'abord se juge par session, une reprise en ouvrant une neuve), puis le
+juge, dont le JSON est lu par Zod, chaque critère une fois. Un rapport par séance va dans `docs/prive/banc-csm/`, avec
+la raison de son arrêt et ce que la séance a écrit dans la SANDBOX. 🔴 Le banc ne clique jamais une page du oui : la
+séance s'arrête au premier bouton rendu (le client ne dit « FIN » que devant une page de mise en ligne). 🔴 Il tourne
+sans personne sur un espace qui a de vrais contacts : les deux outils qui écrivent à un contact sans clic
+(`send_message`, `reply_in_open_window`) sont refusés au CSM (`permissions.deny`, mesuré : l'outil disparaît de sa liste).
+🔴 Une configuration vierge charge encore les plugins synchronisés depuis le compte claude.ai (brand-voice, marketing,
+cowork-plugin-management, postiz, et Granola connecté) : chaque appel les coupe par `--settings` (`enabledPlugins`).
+🔴 La mémoire automatique de Claude Code, rangée par dossier de travail dans la configuration, ferait d'une séance la
+suite de la précédente (le CSM d'une séance reprenait les choix d'une autre) : les mêmes réglages la coupent
+(`autoMemoryEnabled`), et une reprise ne retrouve l'état que dans l'espace. Hors CI : il tourne sur le poste, au
+compte de Julien.
+
 ---
 
 ## 10. Exploitation

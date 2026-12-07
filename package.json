@@ -27,6 +27,7 @@
     "sdk:construire": "tsc -p sdk/tsconfig.json",
     "plugin:generer": "tsx scripts/plugin/generer.ts",
     "csm:consigne": "tsx scripts/csm/consigne.ts",
+    "csm:banc": "tsx scripts/csm/banc.ts",
     "vitrine:entete": "tsx scripts/vitrine/entete.ts",
     "vitrine:guide-meta": "tsx scripts/vitrine/guide-meta.ts",
     "vitrine:cas": "tsx scripts/vitrine/cas.ts",

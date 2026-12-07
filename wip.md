@@ -70,8 +70,11 @@ court et neuf fichiers d'appui. Le 2026-12-07, l'essai 353 a joué les sept beso
 demander et ouvre les outils du client sans accord. Ses corrections suivent le plan
 `docs/superpowers/plans/2026-12-07-csm-lot2-corrections-essai-353.md` : la méthode, les besoins et le bouton de lien
 dans la recette (A et B5, en production le 2026-12-07, `bbb55dd71`), puis le produit (B1 à B4) et les jaunes de leur
-relecture (B6), livrés le même jour. Reste l'essai en configuration vierge (C1, essai 358 de `docs/prive/ESSAIS-REELS.md`),
-puis la publication (livraison 9). La livraison 8,
+relecture (B6), livrés le même jour. L'essai en configuration vierge (C1, essai 358 de `docs/prive/ESSAIS-REELS.md`) :
+le besoin 1 joué à la main et réussi, puis les besoins 2, 4, 5 et la reprise joués par le banc du lot 3 (plan
+`docs/superpowers/plans/2026-12-07-csm-lot3-banc.md`, rapports dans `docs/prive/banc-csm/`), dont les écarts ont
+corrigé la méthode le soir même. Reste un agent mis en ligne par la page du oui, cliqué et vérifié depuis le téléphone
+de Julien (le banc ne clique pas), puis la publication (livraison 9). La livraison 8,
 « Pourquoi un numéro britannique ? », est en ligne dans la FAQ de la vitrine depuis le 2026-12-04 (`fedd29491`) ;
 la compétence `faq` du plugin la recevra avec cette publication.
 
