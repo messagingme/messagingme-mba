@@ -35,10 +35,9 @@
   ligne sans téléphone, et le rapport ne porte plus cette ligne. Un compteur et un échantillon séparés.
 - B3, la phrase : « son jour et son mois peuvent s'inverser » même pour 13/05/1990 (dire « écrite jour/mois/année ») ; la
   valeur citée entière (la tronquer) ; la console anglaise l'affiche en français.
-- B3, non mesuré : quels espaces ont des dates non ISO dans un champ date (rangées brutes par l'import d'avant), donc
-  verront leurs prochains imports refuser ces dates ; la sonde en lecture seule en production a été refusée par le
-  garde-fou du mode automatique, la commande est donnée à Julien. L'aperçu juge aussi le mapping PROPOSÉ : une colonne
-  envoyée vers un champ date qu'il n'avait pas proposé n'est pas annoncée (le rapport la dit).
+- B3 : l'aperçu juge les dates sur le mapping PROPOSÉ : une colonne envoyée vers un champ date qu'il n'avait pas
+  proposé n'est pas annoncée (le rapport la dit). Mesuré le 2026-12-07 (Julien, lecture seule) : seule la SANDBOX avait
+  des valeurs non ISO dans un champ date, des notes en étoiles ; aucun client réel touché.
 - La vitrine : les pages de cas d'usage disent « `set_default_responder` lui confie les conversations », sans le clic
   (`support-ia-relais-humain`, `bulle-whatsapp-site-lovable`, `notifications-de-commande`, et l'anglais) ; la décision 7
   ne couvre que la démo Développeurs : à faire trancher par Julien.

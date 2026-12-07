@@ -54,6 +54,11 @@ fichier.
   entre espaces, le remplacement des boutons joué sur PGlite en huit cas) ; douze 🟡 au backlog (`todo.md`). Non mesuré :
   quels espaces ont des dates non ISO dans un champ date, la sonde en production ayant été refusée par le garde-fou du
   mode automatique.
+- **Mesuré après la relecture**, par Julien, en lecture seule dans `mba-worker` : un seul champ date porte des valeurs
+  non ISO, dans la SANDBOX (`envoye_le`, 3 sur 4, des notes en étoiles et non des dates) ; aucun client réel n'est
+  touché par B3.
+- **En production** : le run 47882735550 (`migration=aucune`, derrière celui de la 0352 d'un pair), l'API saine et
+  les workers sur `ffb0cb7ef` ; le plugin 0.3.115 publié (run 47884376826).
 
 ## 2026-12-07 : CSM virtuel, lot 2, les corrections de l'essai 353, livraison 1 : la méthode, les besoins et le bouton de lien dans la recette
 
