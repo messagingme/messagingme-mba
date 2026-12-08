@@ -78,6 +78,12 @@ const ACC_OBJECTIF_S = Number(process.env.BANC_ACC_OBJECTIF_S ?? 120);
 const ACC_ENTRANTS_PAR_S = Number(process.env.BANC_ACC_ENTRANTS_PAR_S ?? 2);
 const ACC_NUMEROS_PANNE = Number(process.env.BANC_ACC_NUMEROS ?? 6);
 const ACC_PANNE_MS = Number(process.env.BANC_ACC_DUREE_S ?? 1500) * 1000;
+/** L'outil MCP des appels de la famille `mcp` (`list_conversations` d'ordinaire ; `get_setup_state` pour l'outil « état complet »). */
+const MCP_OUTIL = process.env.BANC_MCP_OUTIL ?? 'list_conversations';
+/** Une seule famille au lieu du mélange (`mcp` pour mesurer le poids d'un outil seul). */
+const FAMILLE_SEULE = process.env.BANC_FAMILLE ?? '';
+/** Les paliers de l'épreuve `entrants` : messages reçus par seconde, `BANC_PALIER_S` chacun. */
+const ENTRANTS_PALIERS = (process.env.BANC_ENTRANTS_PALIERS ?? '5,10,20,40,80').split(',').map(Number).filter((n) => n > 0);
 /** Les numéros de la panne : un autre jeu que ceux des paliers, pour que leurs messages n'aient reçu aucun accusé. */
 const ACC_PREMIER_PANNE = 51;
 /** Le plus long qu'on attend une file avant de la lire : au-delà, ses restants se rapportent comme tels. */
@@ -150,7 +156,7 @@ async function appeler(famille: Famille, rang: number): Promise<void> {
     famille === 'lecture' ? { url: '/v1/conversations?limit=20', methode: 'GET', entetes: { authorization: `Bearer ${cle}` } }
       : famille === 'fiche' ? { url: '/v1/contacts', methode: 'POST', corps: { phone: ficheDe(rang, j), name: `Banc ${j}` }, entetes: json }
         : famille === 'lot' ? { url: '/v1/contacts/batch', methode: 'POST', corps: { contacts: Array.from({ length: 10 }, (_, k) => ({ phone: ficheDe(rang, (j + k) % FICHES), name: `Banc ${k}` })) }, entetes: json }
-          : { url: '/mcp', methode: 'POST', corps: { jsonrpc: '2.0', id: randomUUID(), method: 'tools/call', params: { name: 'list_conversations', arguments: {} } }, entetes: { ...json, accept: 'application/json, text/event-stream' } };
+          : { url: '/mcp', methode: 'POST', corps: { jsonrpc: '2.0', id: randomUUID(), method: 'tools/call', params: { name: MCP_OUTIL, arguments: {} } }, entetes: { ...json, accept: 'application/json, text/event-stream' } };
   const t0 = Date.now();
   try {
     const r = await fetch(`${API}${init.url}`, {
@@ -169,6 +175,7 @@ async function appeler(famille: Famille, rang: number): Promise<void> {
 
 const POIDS: Array<[Famille, number]> = [['lecture', 0.5], ['fiche', 0.25], ['lot', 0.1], ['mcp', 0.15]];
 const tirer = (): Famille => {
+  if (FAMILLE_SEULE !== '') return FAMILLE_SEULE as Famille;
   let x = Math.random();
   for (const [f, p] of POIDS) { if (x < p) return f; x -= p; }
   return 'lecture';
@@ -444,6 +451,8 @@ async function accuses(pool: Pool): Promise<void> {
     dire(`retard p50 ${st.p50} s, p95 ${st.p95} s, max ${st.max} s | dernier quart p95 ${dernierQuart.p95} s | en attente a la fin ${enFin} | vide ${Math.round(vidage / 1000)} s apres`);
     dire(`entrants ${ent.termines} | retard p95 ${ent.p95} s | reception p95 ${quantile(reception.map((m) => m.ms), 0.95)} ms, ${refus} refus | WAL ${await walEcritDepuis(pool, wal) ?? '?'} Mo`);
     if (balayages && apres) dire(`conversations lues en entier : ${apres.balayages - balayages.balayages} fois, ${apres.lignes - balayages.lignes} lignes`);
+    const debit = await debitSoutenu(pool, 'webhook-status', de, new Date(a.getTime() + vidage));
+    dire(`debit soutenu de la file : ${debit.max} accuses/s sur la meilleure minute, ${debit.moyen} accuses/s en moyenne sur les minutes pleines`);
     dire(tenu ? `TENU (p95 <= ${ACC_OBJECTIF_S} s, dernier quart compris)` : `NON TENU (objectif ${ACC_OBJECTIF_S} s)`);
   }
   await Promise.all(enVolAccuses);
@@ -456,6 +465,43 @@ async function accuses(pool: Pool): Promise<void> {
     ? `remise de l agent de Meta (update conversations par accuse) : ${remise.sansIndexMs} ms sans index, ${remise.avecIndexMs} ms avec un index partiel (transaction annulee)`
     : 'remise de l agent de Meta : mesure impossible');
   await attendre(65_000); // le dernier vidage de la mesure de l'API
+  await rapportServeur(pool);
+}
+
+/** Le débit de traitement d'une file, par minute de complétions : la meilleure, et la moyenne des minutes à plus de la moitié de la meilleure. */
+async function debitSoutenu(pool: Pool, file: string, de: Date, a: Date): Promise<{ max: number; moyen: number }> {
+  const r = await pool.query<{ n: string }>(
+    `select count(*)::text as n from ${SCHEMA_BOSS}.job where name = $1 and completed_on between $2 and $3
+      group by date_trunc('minute', completed_on) order by date_trunc('minute', completed_on)`, [file, de, a]);
+  const xs = r.rows.map((x) => Number(x.n));
+  const max = Math.max(0, ...xs);
+  const pleines = xs.filter((x) => x > max / 2);
+  return { max: Math.round(max / 6) / 10, moyen: pleines.length === 0 ? 0 : Math.round(pleines.reduce((t, x) => t + x, 0) / pleines.length / 6) / 10 };
+}
+
+/**
+ * Les messages reçus par paliers de débit (épreuve `entrants`, banc de la base du 2026-12-08) : à chaque palier, des
+ * messages entrants signés vers les espaces de `semer`, puis le retard de bout en bout de la file `webhook` (pg-boss)
+ * et la latence de la réception. Le verdict : le plus haut palier dont le p95 de bout en bout reste sous 5 s.
+ */
+async function entrants(pool: Pool): Promise<void> {
+  for (const n of ENTRANTS_PALIERS) {
+    mesures = [];
+    const de = await maintenantBase(pool);
+    dire(`=== ${n} messages recus/s pendant ${PALIER_MS / 1000} s ===`);
+    await rythmer(n, PALIER_MS, () => poster(webhookEntrant(1 + Math.floor(Math.random() * ESPACES))));
+    const a = await maintenantBase(pool);
+    const t0 = Date.now();
+    while (Date.now() - t0 < ACC_VIDAGE_MAX_MS && await enAttente(pool, SCHEMA_BOSS, 'webhook') > 0) await attendre(2_000);
+    const r = await retardFile(pool, SCHEMA_BOSS, 'webhook', de, a);
+    const reception = mesures.filter((m) => m.famille === 'reception');
+    const refus = reception.filter((m) => m.statut !== 200).length;
+    const debit = await debitSoutenu(pool, 'webhook', de, new Date(a.getTime() + (Date.now() - t0)));
+    dire(`recus ${reception.length} | traites ${r.termines}, ${r.restants} non termines | retard p50 ${r.p50} s, p95 ${r.p95} s, max ${r.max} s | reception p95 ${quantile(reception.map((m) => m.ms), 0.95)} ms, ${refus} refus | debit file ${debit.max}/s`);
+    dire(r.p95 <= 5 && refus === 0 && r.restants === 0 ? 'TENU (p95 <= 5 s)' : 'NON TENU');
+    await attendre(5_000);
+  }
+  await attendre(65_000);
   await rapportServeur(pool);
 }
 
@@ -510,6 +556,7 @@ async function main(): Promise<void> {
     else if (EPREUVE === 'plafond') await plafond(pool);
     else if (EPREUVE === 'accuses') await accuses(pool);
     else if (EPREUVE === 'panne') await panne(pool);
+    else if (EPREUVE === 'entrants') await entrants(pool);
     else throw new Error('BANC_EPREUVE : semer, paliers, statuts, plafond, accuses ou panne');
   } finally {
     await pool.end();

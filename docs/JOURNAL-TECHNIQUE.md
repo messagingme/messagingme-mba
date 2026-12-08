@@ -5,6 +5,67 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-08 : banc de la base, étape 0 (référence DB-DEV-M)
+
+- **Pourquoi** : choisir l'offre de base de la production chez Scaleway sur des mesures, pas sur la fiche. L'étape 0
+  rejoue l'offre ACTUELLE (DB-DEV-M, volume SBS 15K, PostgreSQL 17) avec le code du jour (`5e8c11343`, la tête de
+  `main`, analyse à 100 et mode nuit compris), pour que les étapes suivantes se comparent à elle.
+- **Le montage** (accord de Julien) : une base DB-DEV-M, une machine DEV1-M pour les trois workers aux réglages de la
+  production (`ops/scaleway/docker-compose.workers.yml`), une machine PRO2-XS pour la charge et UNE copie de l'API à
+  la taille du conteneur de production (0,56 processeur, 1 Go, pools 12 et 4), tout en `banc-` à Amsterdam sur un
+  réseau privé, `DRY_RUN=true`. Remplissage synthétique à la taille de la production relevée le jour même en lecture
+  seule : 20 espaces, 16 600 conversations, 18 600 contacts, 27 000 messages, 54 000 événements de webhook, 83 000
+  jobs pg-boss terminés, 10 200 fiches de connaissance vectorisées, 16 600 destinataires et envois de campagne ; base
+  de 473 Mo au départ, 848 Mo à la fin. Aucune donnée de production copiée. Épreuves de `scripts/banc-api.mts` ;
+  `pg_stat_activity` relevé chaque seconde, Cockpit pour la base, `pg_stat_statements` remis à zéro entre épreuves.
+- **Ce que le script gagne** : l'épreuve `entrants` (paliers de messages reçus par seconde, jugés sur le retard p95 de
+  la file `webhook`, seuil 5 s), le débit soutenu de la file lu dans pg-boss à la fin de `accuses` (meilleure minute
+  et moyenne des minutes pleines), et trois variables : `BANC_MCP_OUTIL` (l'outil appelé par la famille `mcp`),
+  `BANC_FAMILLE` (une seule famille d'appels) et `BANC_ENTRANTS_PALIERS`.
+- **Ce qui n'a pas tourné** : l'analyse des conversations et les tours d'agent (aucune clé de modèle sur le banc),
+  donc leurs connexions restent des estimations ; la coupure pendant un changement d'offre, mesurée au début de
+  l'étape 1 (base créée en DB-DEV-M puis montée).
+
+| Mesure | DB-DEV-M, code du 2026-12-08 |
+|---|---|
+| `max_connections` | 150 (3 réservées) ; connexions ouvertes 40 en moyenne, 49 au plus |
+| Accusés, 12 numéros à 80 messages/min (≈ 40/s) | p95 28,7 s, tenu |
+| Accusés, 20 numéros (≈ 67/s) | p95 139 s avec 2 entrants/s, non tenu ; 95 s sans entrants, tenu de justesse |
+| Accusés, 24 numéros (≈ 80/s) | p95 235 s, non tenu ; 32 numéros sautés (critère d'arrêt) |
+| Débit soutenu de la file des accusés | 55 à 62 par seconde ; limite vers 18 numéros à plein débit |
+| Messages reçus seuls | 20/s tenus (p95 0,4 s) ; 40/s non tenus (p95 10,7 s), la file plafonne vers 30/s |
+| Messages reçus sous 20 numéros d'accusés | 20/s tenus (p95 0,5 s) |
+| Réception par copie, sans worker | 400 accusés/s à p95 344 ms ; 800/s à 5,8 s ; 1 600/s, 7 536 erreurs |
+| API par copie, trafic mêlé, sous 300 ms | 50 à 75 appels/s (75/s : 316 ms) ; effondrement à 150/s |
+| API par copie, lecture seule | 100 appels/s à 296 ms ; 150/s à 8,4 s |
+| Outil MCP `get_setup_state` seul | 25 appels/s à 229 ms ; 50/s à 5,1 s ; trois à quatre fois une lecture |
+| Mixte au pic, 15 min (12 numéros, 2 entrants/s, 7 appels/s) | tout tenu : accusés 28,7 s, entrants 0,3 s, API 59 ms |
+| Panne de 10 min (12 numéros) | pic de 26 384 accusés en attente, résorbé 811 s après le pic, rattrapage à 57 à 61/s ; entrants retardés de la panne seule (p95 547 s), 0 refus sur 65 408 réceptions |
+| Connexions au travail, accusés | 1,5 en moyenne pour 40 à 55 accusés/s |
+| Connexions au travail, entrants | 1,3 en moyenne jusqu'à 30/s |
+| Connexions au travail, API | 4,8 en moyenne en paliers mêlés jusqu'à l'effondrement ; 2,6 sur `get_setup_state` |
+| Base, au pire | processeur 84 % (lecture à 150/s), 50 % pendant les accusés ; iowait 12 % ; 600 écritures disque/s ; mémoire libre jamais sous 46 % |
+| Prix mensuel HT | nœud 13,36 € et gestion 14,53 € (27,89 €), volume SBS 15K 1,49 € par 10 Go ; sauvegardes en sus, prix au Go non relu (base de 0,5 Go) |
+
+- **Ce qui sature, palier par palier** : jamais la base. L'API casse sur le processeur de SA copie (57 % pour un
+  plafond de 0,56 au palier de 150) ; les connexions qui attendent le pool viennent de là. La réception casse au-delà
+  de 400 accusés/s par copie sur son pool de 4 (36 842 prises sur pool plein). Les accusés plafonnent vers 60/s avec
+  la base à 50 % et 1,5 connexion au travail : le worker principal (un fil Node à 67 % en moyenne, à 100 % sur 15 %
+  des relevés, concurrence 4) et la latence des validations (attentes `WALWrite` et `WalSync` en tête) font la
+  limite, lecture des relevés et non preuve par mutation.
+- **Comparé à octobre** (DB-PRO2-XXS, concurrence 1, index posé à la main) : au moins 24 numéros et 80 accusés/s,
+  limite non atteinte ; ici vers 18 numéros et 60/s. L'API mêlée tenait 150 appels/s à 269 ms à la même taille de
+  copie ; ici l'effondrement arrive à 150 : le code du jour coûte plus de processeur par appel. Les deux écarts
+  mêlent l'offre et le code : l'étape 1 les sépare, même code, autre offre.
+- **Appris** : Cockpit relève les métriques de la base une fois par minute, donc `rate(...[1m])` rend une série
+  vide ; `[3m]` au moins. `psql -c '\watch 1'` refuse de tourner (requête vide) : la requête va dans un fichier.
+  `client_addr::text` porte le masque (`/32`), `host(client_addr)` non. Une machine supprimée avec
+  `with-block=true` emporte ses volumes SBS.
+- **Coût et ménage** : environ 2 h 55 de ressources, 0,56 € HT au catalogue (base 0,12 €, machine de charge 0,33 €,
+  machine des workers 0,06 €, adresses et volumes 0,05 €). Base, machines, volumes, adresses, groupe de sécurité,
+  réseau privé, VPC et jeton Cockpit supprimés ; l'API de Scaleway ne rend plus aucune ressource `banc-` ni volume du
+  jour, aucune sauvegarde ni instantané.
+
 ## 2026-12-08 : les automations HubSpot depuis Claude (lot 7 du CSM, livraison 7.9, plugin 0.3.121)
 
 Cinq outils Entreprise servent l'écran Automation > HubSpot : `list_hubspot_lines`, `get_hubspot_deal_stages`,
