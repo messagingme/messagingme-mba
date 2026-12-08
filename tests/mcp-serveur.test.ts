@@ -1180,6 +1180,10 @@ describe('serveur MCP : cohérence du catalogue', () => {
       create_hubspot_line: [true, false, false],
       set_hubspot_line: [true, true, true],
       delete_hubspot_line: [true, true, false],
+      // Les champs importés et les listes (livraison 7.10) : la liste des champs posée et l'import rejoués ne changent rien de
+      // plus ; tous deux passent par le connecteur HubSpot.
+      set_hubspot_fields: [true, true, true],
+      import_hubspot_list: [true, true, true],
       import_woocommerce_order_history: [true, true, true],
       // Offres v2 : une clé de plus à chaque appel, rien chez un tiers ; le Pro ouvre une session chez Stripe à chaque appel.
       create_api_key: [true, false, false],
@@ -1241,11 +1245,12 @@ describe('serveur MCP : cohérence du catalogue', () => {
     // une page tierce ; ses essais gardés, eux, se lisent chez nous. `get_google_sheets_state` lit chez Google, sur demande,
     // les onglets d'une Sheet choisie et leurs en-têtes (intégration Google Sheets, tâche 8), et `get_hubspot_state` le portail
     // et les boîtes de l'Inbox chez le connecteur HubSpot (lot 7, livraison 7.8) ; `get_hubspot_deal_stages` les étapes de vente
-    // chez le connecteur, et `list_hubspot_lines` le statut des templates chez Meta (7.9).
+    // chez le connecteur, et `list_hubspot_lines` le statut des templates chez Meta (7.9) ; `get_hubspot_fields` et
+    // `list_hubspot_lists` les propriétés et les listes du portail chez le connecteur (7.10).
     const lecturesEnMondeOuvert = OUTILS.filter((x) => x.annotations.readOnlyHint && x.annotations.openWorldHint).map((o) => o.nom);
     expect(lecturesEnMondeOuvert.sort()).toEqual([
-      'get_account_status', 'get_billing', 'get_contact_report', 'get_google_sheets_state', 'get_hubspot_deal_stages', 'get_hubspot_state', 'get_meta_agent', 'get_meta_agent_budget',
-      'get_meta_agent_business_info', 'get_meta_agent_publication', 'get_meta_agent_stats', 'get_template_stats', 'list_hubspot_lines', 'list_meta_agent_faq', 'list_meta_agent_files',
+      'get_account_status', 'get_billing', 'get_contact_report', 'get_google_sheets_state', 'get_hubspot_deal_stages', 'get_hubspot_fields', 'get_hubspot_state', 'get_meta_agent', 'get_meta_agent_budget',
+      'get_meta_agent_business_info', 'get_meta_agent_publication', 'get_meta_agent_stats', 'get_template_stats', 'list_hubspot_lines', 'list_hubspot_lists', 'list_meta_agent_faq', 'list_meta_agent_files',
       'list_meta_agent_interactive_messages', 'list_meta_agent_skills', 'list_meta_agent_websites',
       'preview_meta_agent_faq_import',
       'preview_shopify_customers', 'preview_shopify_order_history', 'preview_site', 'preview_woocommerce_order_history',
@@ -1416,6 +1421,8 @@ const FONCTION_DES_OUTILS: Readonly<Record<string, string>> = {
   set_hubspot_sync: 'console', disconnect_hubspot: 'console',
   // Les automations HubSpot (livraison 7.9) : l'Entreprise seule, comme leurs routes.
   list_hubspot_lines: 'crm', get_hubspot_deal_stages: 'crm', create_hubspot_line: 'crm', set_hubspot_line: 'crm', delete_hubspot_line: 'crm',
+  // Les champs importés et les listes (livraison 7.10) : l'Entreprise seule, comme leurs routes.
+  get_hubspot_fields: 'crm', set_hubspot_fields: 'crm', list_hubspot_lists: 'crm', import_hubspot_list: 'crm',
   tag_conversation: 'inbox', assign_conversation: 'inbox',
   // L'Inbox depuis Claude (B10, livraison 2a) : la fonction de l'Inbox, comme ses boutons.
   update_conversation: 'inbox', transcribe_message: 'inbox', get_inbox_settings: 'inbox', update_inbox_settings: 'inbox',

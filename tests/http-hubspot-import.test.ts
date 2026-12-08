@@ -22,14 +22,20 @@ const LIST: HubspotList = { listId: '1', name: 'Chauds', size: 3, processingType
 
 function app(over: Partial<HubspotImportRouteDeps> = {}) {
   const cap = {
-    fetchCalls: 0, imports: [] as Array<{ listId: string; listName: string }>,
+    fetchCalls: 0, imports: [] as Array<{ listId: string; listName: string }>, effacementsLus: 0,
     journal: [] as Array<{ tenant: string; userId: string | null; action: string; cible: { kind: string; id: string }; detail: unknown }>,
   };
   const deps: HubspotImportRouteDeps = {
     audit: async (tenant, acteur, action, cible, detail) => { cap.journal.push({ tenant, userId: acteur.userId, action, cible, detail }); },
     listsAccess: async () => ({ enabled: true, paused: false }),
     fetchLists: async () => { cap.fetchCalls += 1; return [LIST]; },
-    importList: async (_t, listId, listName) => { cap.imports.push({ listId, listName }); return { report: { created: 2, updated: 0, skipped: 0, errors: [] }, truncated: false, skippedNoPhone: 1, tags: [`HubSpot: ${listName}`] }; },
+    // Les deux temps de l'import (livraison 7.10) : la liste lue porte son identifiant, l'import le relit.
+    lireListe: async (_t, listId) => ({ contacts: [{ phone: `+3361234567${listId.length % 10}`, name: listId }], truncated: false, skippedNoPhone: 1 }),
+    effacements: async () => { cap.effacementsLus += 1; return 3; },
+    importerListe: async (_t, liste, listName) => {
+      cap.imports.push({ listId: liste.contacts[0]!.name ?? '', listName });
+      return { report: { created: 2, updated: 0, skipped: 0, errors: [] }, truncated: liste.truncated, skippedNoPhone: liste.skippedNoPhone, tags: [`HubSpot: ${listName}`] };
+    },
     ...over,
   };
   return { server: buildServer({ queue: new FakeQueue(), auth: { users: noUsers, secret: SECRET }, hubspotImport: deps }), cap };
@@ -90,7 +96,7 @@ describe('POST /tenants/:t/hubspot/import', () => {
     const pausedRes = await app({ listsAccess: async () => ({ enabled: true, paused: true }) }).server.inject({ method: 'POST', url: '/tenants/t1/hubspot/import', ...h(adminTok), payload: { listId: '1' } });
     expect(pausedRes.statusCode).toBe(409);
     expect(pausedRes.json<{ reason?: string }>().reason).toBe('paused');
-    const rec = app({ importList: async () => { throw new ReconsentRequiredError('u'); } });
+    const rec = app({ lireListe: async () => { throw new ReconsentRequiredError('u'); } });
     const res = await rec.server.inject({ method: 'POST', url: '/tenants/t1/hubspot/import', ...h(adminTok), payload: { listId: '1' } });
     expect(res.statusCode).toBe(409);
     expect(res.json<{ error: string }>().error).toBe('reconsent_required');
@@ -98,6 +104,14 @@ describe('POST /tenants/:t/hubspot/import', () => {
   it('agent -> 403', async () => {
     const { server } = app();
     expect((await server.inject({ method: 'POST', url: '/tenants/t1/hubspot/import', ...h(agentTok), payload: { listId: '1' } })).statusCode).toBe(403);
+    await server.close();
+  });
+  it('la console n’annonce pas les effacements du « plus ancien laisse sa place » : elle ne les compte pas (jaune au backlog, l’outil import_hubspot_list les exige)', async () => {
+    const { server, cap } = app();
+    const res = await server.inject({ method: 'POST', url: '/tenants/t1/hubspot/import', ...h(adminTok), payload: { listId: '1', listName: 'Chauds' } });
+    expect(res.statusCode).toBe(200);
+    expect(cap.effacementsLus).toBe(0);
+    expect(cap.imports).toEqual([{ listId: '1', listName: 'Chauds' }]);
     await server.close();
   });
 

@@ -19,6 +19,16 @@ import {
   GRANTS_HUBSPOT, REFUS_LIEN_HUBSPOT, estGrantHubspot, lienInstallationHubspot, type HubspotInstallRouteDeps,
 } from '../http/hubspot-install';
 import type { HubspotPortalLink } from '../account/types';
+import {
+  lireChampsDuPortail, poserListeChampsHubspot, type HubspotChampsRouteDeps, type RefusChampsHubspot,
+} from '../http/hubspot-champs';
+import {
+  importerListeHubspot, lireListesHubspot, type HubspotImportRouteDeps, type IssueImportListeHubspot, type ListesHubspotVue,
+} from '../http/hubspot-import';
+import { CHAMPS_HUBSPOT_MAX, cleChampHubspot, type ChampLibelle } from '../hubspot-workflow/champs';
+import { plafondCouteux, signataire } from './outils-agent';
+import { effacementsAcceptes } from './outils-fiches';
+import { LimiteOffreError, corpsRefusLimite } from '../offres/refus';
 
 /**
  * HUBSPOT DEPUIS CLAUDE (lot 7 du CSM virtuel, livraison 7.8, plan `docs/superpowers/plans/2026-12-08-csm-lot7-hubspot.md`) :
@@ -42,6 +52,10 @@ export interface DepsHubspotMcp {
   lignes: DepsLignesHubspot;
   /** Les étapes de vente du portail : la MÊME lecture que sa route (`depsHubspotPipelines`), null sans connecteur. */
   etapes: { fetchDealStages(tenantId: string): Promise<HubspotDealPipeline[]> } | null;
+  /** Les champs importés (livraison 7.10) : le MÊME objet que leur route (`depsHubspotChamps`), null sans connecteur. */
+  champs: HubspotChampsRouteDeps | null;
+  /** L'import des listes (livraison 7.10) : le MÊME objet que sa route (`depsHubspotImport`), null sans connecteur. */
+  listes: HubspotImportRouteDeps | null;
 }
 
 /** Le délai annoncé quand le connecteur se réveille (environ 16 s, `ConnecteurEnReveil`). */
@@ -612,6 +626,286 @@ export const OUTILS_HUBSPOT_LIGNES: OutilMcp[] = [
       if (!r.ok) throw refusDeLigne(r);
       journaliser('info', 'mcp_hubspot_ligne_supprimee', { tenantId, userId: personne?.userId ?? null });
       return { deleted: true };
+    },
+  },
+];
+
+/** Les objets d'un champ HubSpot, sous les noms de l'outil. */
+const OBJET_EN = { contact: 'contact', deal: 'deal', calcule: 'computed' } as const;
+const OBJET_FR = { contact: 'contact', deal: 'deal', computed: 'calcule' } as const;
+const estObjetEn = (x: unknown): x is keyof typeof OBJET_FR => typeof x === 'string' && Object.hasOwn(OBJET_FR, x);
+/** Au plus autant de propriétés du portail rendues par objet : un portail en compte des milliers. */
+export const PROPRIETES_RENDUES_MAX = 200;
+
+function champsDe(deps: DepsMcp): HubspotChampsRouteDeps {
+  if (deps.hubspot.champs === null) throw new RefusOutil(SANS_CONNECTEUR, 'unavailable');
+  return deps.hubspot.champs;
+}
+
+function listesDe(deps: DepsMcp): HubspotImportRouteDeps {
+  if (deps.hubspot.listes === null) throw new RefusOutil(SANS_CONNECTEUR, 'unavailable');
+  return deps.hubspot.listes;
+}
+
+/** Un portail que le connecteur ne connaît pas (aucun relié, ou délié) : ce n'est pas une panne. */
+const portailAbsent = (err: unknown): boolean => err instanceof HubspotServiceError
+  && ((err.status === 404 && err.code === 'tenant_not_connected') || (err.status === 409 && err.code === 'portal_disconnected'));
+
+/** Un refus des champs (fonctions partagées avec l'écran), avec sa phrase et sa cause. */
+function refusDesChamps(r: RefusChampsHubspot): RefusOutil {
+  const { error, code } = r.corps;
+  if (code === 'connecteur_en_reveil') return new RefusOutil(error, 'unavailable', { reessayerDansS: REVEIL_S, cause: code });
+  if (code === 'mise_a_jour_en_cours' || code === 'hubspot_indisponible') return new RefusOutil(error, 'unavailable', { cause: code });
+  if (code === 'reconsent_required') {
+    return new RefusOutil(`${error} connect_hubspot donne le lien, qu’un administrateur du portail approuve.`, 'conflict', { cause: code, ...(r.corps.reconsentUrl ? { action: r.corps.reconsentUrl } : {}) });
+  }
+  if (code === 'hubspot_non_relie') return new RefusOutil(NON_RELIE, 'conflict', { cause: code });
+  if (code === 'propriete_inconnue') {
+    const noms = (r.corps.champs ?? []).map((c) => `${c.objet}:${c.propriete}`).join(', ');
+    return new RefusOutil(`${error}${noms ? ` (${noms})` : ''}`, 'invalid_args', { cause: code });
+  }
+  return new RefusOutil(error, 'invalid_args');
+}
+
+/** Un champ choisi, sous les noms de l'outil, avec la clé du champ de fiche qu'il remplit. */
+function versChamp(c: ChampLibelle) {
+  return {
+    object: OBJET_EN[c.objet], property: c.propriete, label: c.libelle, field: cleChampHubspot(c.objet, c.propriete),
+    ...(c.debuts !== undefined ? { starts: c.debuts } : {}),
+  };
+}
+
+/** Un champ voulu, lu sans conversion : la fonction partagée le juge ensuite (bornes, doublons), comme pour l'écran. */
+function champVoulu(brut: unknown, i: number) {
+  const ici = `fields[${i}]`;
+  if (brut === null || typeof brut !== 'object' || Array.isArray(brut)) throw new RefusOutil(`${ici} : un objet { object, property }`, 'invalid_args');
+  const o = Object.fromEntries(Object.entries(brut));
+  const etranger = Object.keys(o).find((k) => !['object', 'property', 'starts'].includes(k));
+  if (etranger !== undefined) throw new RefusOutil(`${ici} : clé « ${etranger} » inconnue (object, property, starts)`, 'invalid_args');
+  if (!estObjetEn(o.object)) throw new RefusOutil(`${ici}.object : contact, deal ou computed`, 'invalid_args');
+  if (typeof o.property !== 'string') throw new RefusOutil(`${ici}.property : le nom interne d’une propriété (get_hubspot_fields)`, 'invalid_args');
+  // Les débuts ne choisissent que la pièce jointe du calculé `document` : ailleurs, le refus le dit au lieu du refus commun.
+  if (o.starts !== undefined && !(o.object === 'computed' && o.property === 'document')) {
+    throw new RefusOutil(`${ici}.starts : seulement sur le champ calculé document`, 'invalid_args');
+  }
+  return { objet: OBJET_FR[o.object], propriete: o.property, ...(o.starts !== undefined ? { debuts: o.starts } : {}) };
+}
+
+/** Les propriétés d'un objet du portail, filtrées par `query` (nom ou libellé) et bornées. */
+function proprietesRendues(liste: ReadonlyArray<{ nom: string; libelle: string; type: string }>, query: string | undefined) {
+  const q = query?.toLowerCase();
+  const gardees = q === undefined ? liste : liste.filter((p) => p.nom.toLowerCase().includes(q) || p.libelle.toLowerCase().includes(q));
+  return { total: gardees.length, items: gardees.slice(0, PROPRIETES_RENDUES_MAX).map((p) => ({ name: p.nom, label: p.libelle, type: p.type })) };
+}
+
+/** Le texte de recherche facultatif d'une lecture, refusé s'il n'en a pas la forme. */
+function rechercheDe(args: Record<string, unknown>): string | undefined {
+  const q = args.query;
+  if (q === undefined) return undefined;
+  if (typeof q !== 'string' || q.length > 100) throw new RefusOutil('paramètre « query » : un texte de 100 caractères au plus', 'invalid_args');
+  return q.trim() === '' ? undefined : q.trim();
+}
+
+export const OUTILS_HUBSPOT_DONNEES: OutilMcp[] = [
+  {
+    ...ficheOutilMcp('get_hubspot_fields'),
+    fonction: 'crm',
+    description:
+      'Reads the HubSpot fields imported into the workspace, as Tools > Integrations > HubSpot shows them: chosen (the '
+      + 'properties of the contact (object contact) and of the deal (deal), and the computed fields (computed), that the '
+      + 'HubSpot workflows write on the records; each fills the workspace field named by field, which templates and '
+      + 'automations use, e.g. as a variable source of set_hubspot_line; starts: the beginnings of file names that pick '
+      + `the attachment of the document field), max (${CHAMPS_HUBSPOT_MAX} at most), computed (the computed fields the portal `
+      + 'offers, available false when it cannot fill them), and the importable properties of the portal, per object '
+      + `(name, label, type), filtered by query (part of a name or label), ${PROPRIETES_RENDUES_MAX} at most each (total `
+      + 'says how many match). connected false: no portal is linked (connect_hubspot). Refused while the connector wakes '
+      + 'up or is being updated (try again), or when the portal must authorize again.',
+    annotations: { title: 'Read the HubSpot fields', readOnlyHint: true, openWorldHint: true },
+    entree: {
+      type: 'object',
+      properties: { query: { type: 'string', maxLength: 100, description: 'Part of a property name or label, to filter the importable properties.' } },
+      additionalProperties: false,
+    },
+    async executer(deps: DepsMcp, tenantId, args) {
+      const query = rechercheDe(args);
+      const r = await lireChampsDuPortail(champsDe(deps), tenantId);
+      if (!r.ok) {
+        if (r.corps.code === 'hubspot_non_relie') return { connected: false };
+        throw refusDesChamps(r);
+      }
+      const v = r.valeur;
+      return {
+        connected: true,
+        chosen: v.choisis.map(versChamp),
+        max: CHAMPS_HUBSPOT_MAX,
+        computed: v.calcules.map((k) => ({ property: k.cle, label: k.libelle, available: k.disponible, field: cleChampHubspot('calcule', k.cle) })),
+        properties: { contact: proprietesRendues(v.proprietes.contact, query), deal: proprietesRendues(v.proprietes.deal, query) },
+      };
+    },
+  },
+  {
+    ...ficheOutilMcp('set_hubspot_fields'),
+    fonction: 'crm',
+    description:
+      'Sets the HubSpot fields imported into the workspace, as Tools > Integrations > HubSpot does: fields is the WHOLE list '
+      + '(get_hubspot_fields gives the current one: add to it or remove from it, then send it all), '
+      + `${CHAMPS_HUBSPOT_MAX} at most, without duplicates, each { object: contact, deal or computed, property: its internal `
+      + 'name }; starts (5 at most, 40 characters each) only on the computed document field. Each chosen field becomes a '
+      + 'workspace field (hs_contact_, hs_deal_ or hs_calc_ followed by the property), created before the list is saved, '
+      + 'that the HubSpot workflows then fill on the records. A field left out is no longer filled; it stays on the '
+      + 'records and in the workspace fields. A property that does not exist in the portal, or cannot be imported, is '
+      + 'refused with its name, and the list is not saved. Returns the saved list.',
+    annotations: { title: 'Set the HubSpot fields', readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
+    entree: {
+      type: 'object',
+      properties: {
+        fields: {
+          type: 'array', maxItems: CHAMPS_HUBSPOT_MAX,
+          items: {
+            type: 'object',
+            properties: {
+              object: { type: 'string', enum: ['contact', 'deal', 'computed'], description: 'contact, deal or computed.' },
+              property: { type: 'string', minLength: 1, maxLength: 53, pattern: '^[a-z0-9_]+$', description: 'The internal name of the property (get_hubspot_fields), or of the computed field.' },
+              starts: {
+                type: 'array', maxItems: 5, items: { type: 'string', minLength: 1, maxLength: 40 },
+                description: 'Only on the computed document field: the beginnings of file names that pick the attachment.',
+              },
+            },
+            required: ['object', 'property'],
+            additionalProperties: false,
+          },
+          description: 'The whole list of fields to import, as it must be after the change.',
+        },
+      },
+      required: ['fields'],
+      additionalProperties: false,
+    },
+    ecran: () => LISTES.integrations,
+    async executer(deps: DepsMcp, tenantId, args, personne) {
+      const c = champsDe(deps);
+      if (!Array.isArray(args.fields) || args.fields.length > CHAMPS_HUBSPOT_MAX) {
+        throw new RefusOutil(`paramètre « fields » : la liste entière des champs, ${CHAMPS_HUBSPOT_MAX} au plus (get_hubspot_fields donne l’actuelle)`, 'invalid_args');
+      }
+      const voulus = args.fields.map(champVoulu);
+      const r = await poserListeChampsHubspot(c, tenantId, { champs: voulus });
+      if (!r.ok) throw refusDesChamps(r);
+      journaliser('info', 'mcp_hubspot_champs', { tenantId, userId: personne?.userId ?? null, nombre: r.choisis.length });
+      return { chosen: r.choisis.map(versChamp) };
+    },
+  },
+  {
+    ...ficheOutilMcp('list_hubspot_lists'),
+    fonction: 'crm',
+    description:
+      'The HubSpot lists of the linked portal (id, name, size, processing_type), to import one as contacts '
+      + '(import_hubspot_list); query filters them by name. available false says why they cannot be read: lists_off (the '
+      + 'lists feature is off: set_hubspot_features with lists true, Enterprise plan), paused (the HubSpot sync of a '
+      + 'number is paused: set_hubspot_sync with active true resumes it, for each paused number) or not_linked (no portal is linked: connect_hubspot). reconsent_required: '
+      + 'the portal must allow the reading of its lists (connect_hubspot with grant lists gives the link, reconsent_url '
+      + 'too).',
+    annotations: { title: 'List the HubSpot lists', readOnlyHint: true, openWorldHint: true },
+    entree: {
+      type: 'object',
+      properties: { query: { type: 'string', maxLength: 100, description: 'Part of a list name.' } },
+      additionalProperties: false,
+    },
+    async executer(deps: DepsMcp, tenantId, args) {
+      const query = rechercheDe(args);
+      let v: ListesHubspotVue;
+      try {
+        v = await lireListesHubspot(listesDe(deps), tenantId, query);
+      } catch (err) {
+        if (portailAbsent(err)) return { available: false, reason: 'not_linked' };
+        throw err;
+      }
+      if (!v.available) return { available: false, reason: v.reason === 'paused' ? 'paused' : 'lists_off' };
+      if ('reason' in v) return { available: true, reason: 'reconsent_required', reconsent_url: v.reconsentUrl, lists: [] };
+      return { available: true, lists: v.lists.map((l) => ({ id: l.listId, name: l.name, size: l.size, processing_type: l.processingType })) };
+    },
+  },
+  {
+    ...ficheOutilMcp('import_hubspot_list'),
+    fonction: 'crm',
+    description:
+      'Imports the contacts of a HubSpot list into the workspace, as the console does: each contact of the list with a '
+      + 'phone gets a record (a number already in the workspace is updated), tagged "HubSpot: <list name>" and opted in, '
+      + 'the consent being managed in HubSpot; a person who sent STOP stays unsubscribed, always. list_id and list_name '
+      + 'come from list_hubspot_lists (the name makes the tag; absent, the id); an unknown list is refused. The plan\'s '
+      + 'contact limit applies to the whole list (refused with the plan link). On a full Business or Enterprise workspace set so that the oldest '
+      + 'contact makes room, the import would delete the oldest contacts for good, with their conversations: it is then '
+      + 'refused with their number, and passes only with delete_oldest set to at least that number, the deletions the '
+      + 'user accepted. Starts no automation. Refused when the lists feature is off, the sync paused or the portal must '
+      + 'authorize again (list_hubspot_lists says which). Returns created, updated and skipped (with the line and reason '
+      + 'of each skipped one), skipped_no_phone (contacts of the list without a phone), truncated (the list has more than '
+      + '5,000 members: only the first 5,000 are read, and calling again reads the same ones), the tag and oldest_deleted. '
+      + 'Written to the audit log. Counts toward the workspace\'s heavy operations, capped per minute.',
+    annotations: { title: 'Import a HubSpot list', readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
+    entree: {
+      type: 'object',
+      properties: {
+        list_id: { type: 'string', pattern: '^\\d{1,20}$', description: 'The id of the list (digits, from list_hubspot_lists).' },
+        list_name: { type: 'string', minLength: 1, maxLength: 120, description: 'The name of the list (list_hubspot_lists): it makes the tag "HubSpot: <name>".' },
+        delete_oldest: { type: 'integer', minimum: 0, description: 'Only when the workspace makes room: how many of the oldest contacts the user accepts to delete for good (the number the refusal gave).' },
+      },
+      required: ['list_id'],
+      additionalProperties: false,
+    },
+    ecran: () => LISTES.contacts,
+    async executer(deps: DepsMcp, tenantId, args, personne) {
+      const userId = signataire(personne);
+      const listId = args.list_id;
+      if (typeof listId !== 'string' || !/^\d{1,20}$/.test(listId)) {
+        throw new RefusOutil('paramètre « list_id » : l’identifiant numérique d’une liste HubSpot (list_hubspot_lists)', 'invalid_args');
+      }
+      const nom = args.list_name;
+      if (nom !== undefined && (typeof nom !== 'string' || nom.trim() === '' || nom.length > 120)) {
+        throw new RefusOutil('paramètre « list_name » : le nom de la liste, 120 caractères au plus (list_hubspot_lists)', 'invalid_args');
+      }
+      const accepte = effacementsAcceptes(args.delete_oldest);
+      const l = listesDe(deps);
+      await plafondCouteux(deps, tenantId);
+      let r: IssueImportListeHubspot;
+      try {
+        r = await importerListeHubspot(l, tenantId, { listId, listName: nom }, { auth: { userId } }, accepte ?? 0);
+      } catch (err) {
+        // La limite de contacts de l'offre : le refus de la console (402), avec le lien de l'offre ; rien n'est écrit.
+        if (err instanceof LimiteOffreError) {
+          const c = corpsRefusLimite(err);
+          throw new RefusOutil(c.error, 'plan_limit', { cause: c.code, action: c.upgradeUrl });
+        }
+        if (portailAbsent(err)) throw new RefusOutil(NON_RELIE, 'conflict', { cause: 'hubspot_non_relie' });
+        // Le connecteur rend 404 `list_not_found` pour une liste supprimée ou un identifiant mal recopié.
+        if (err instanceof HubspotServiceError && err.status === 404) {
+          throw new RefusOutil('Cette liste HubSpot est introuvable : list_hubspot_lists donne les identifiants des listes du portail.', 'not_found', { cause: 'list_not_found' });
+        }
+        throw err;
+      }
+      if (!r.ok) {
+        const { corps } = r;
+        if (corps.effacements !== undefined) {
+          const n = corps.effacements;
+          throw new RefusOutil(
+            `Cet import effacerait pour de bon ${n === 1 ? 'le contact le plus ancien' : `les ${n} contacts les plus anciens`} `
+            + `de l’espace, avec ${n === 1 ? 'ses' : 'leurs'} conversations, pour faire de la place (l’espace est plein et le `
+            + `plus ancien y laisse sa place) : dites-le au client, et relancez avec delete_oldest: ${n} s’il l’accepte.`,
+            'conflict', { cause: 'effacements_a_accepter' },
+          );
+        }
+        if (corps.reason === 'paused') {
+          throw new RefusOutil('La synchronisation HubSpot d’un numéro est en pause : aucune liste ne s’importe. set_hubspot_sync avec active true la reprend, pour chaque numéro en pause.', 'conflict', { cause: 'paused' });
+        }
+        if (corps.error === 'reconsent_required') {
+          throw new RefusOutil('Le portail doit autoriser la lecture de ses listes : connect_hubspot avec grant lists donne le lien, qu’un administrateur du portail approuve.', 'conflict', { cause: 'reconsent_required', ...(corps.reconsentUrl ? { action: corps.reconsentUrl } : {}) });
+        }
+        if (r.statut === 409) throw new RefusOutil('Les listes HubSpot sont éteintes dans cet espace : set_hubspot_features avec lists true les allume (offre Entreprise).', 'conflict', { cause: 'lists_off' });
+        throw new RefusOutil(corps.error, 'invalid_args');
+      }
+      const v = r.valeur;
+      journaliser('info', 'mcp_hubspot_liste_importee', { tenantId, userId, crees: v.report.created, misAJour: v.report.updated, effaces: v.effaces });
+      return {
+        created: v.report.created, updated: v.report.updated, skipped: v.report.skipped, errors: v.report.errors,
+        skipped_no_phone: v.skippedNoPhone, truncated: v.truncated, tag: v.tags[0] ?? null, oldest_deleted: v.effaces,
+      };
     },
   },
 ];

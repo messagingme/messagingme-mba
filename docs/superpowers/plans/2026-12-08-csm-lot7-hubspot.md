@@ -123,9 +123,45 @@ qu'aucun contact ne soit dû dans la fenêtre (vérifié avant), puis supprimée
 
 | Outil | Route servie | Nature |
 |---|---|---|
-| `get_hubspot_fields` | `GET /hubspot/champs` | lecture |
-| `set_hubspot_fields` | `PUT /hubspot/champs` | écriture |
-| `list_hubspot_lists` | `GET /hubspot/lists` | lecture |
+| `get_hubspot_fields` | `GET /hubspot/champs` | lecture : la liste choisie (avec la clé du champ de fiche de chacun), les calculés, et les propriétés importables du portail, filtrées par `query` et bornées à 200 par objet |
+| `set_hubspot_fields` | `PUT /hubspot/champs` | écriture : la liste ENTIÈRE remplacée, comme l'écran |
+| `list_hubspot_lists` | `GET /hubspot/lists` | lecture : les listes du portail, ou `available: false` avec sa cause, sans appel au connecteur |
 | `import_hubspot_list` | `POST /hubspot/import` | écriture : comme la console, avec l'annonce et `delete_oldest` de `import_contacts` |
 
-Le détail, ses tests et son essai réel s'écrivent à l'ouverture de la livraison, sur la même méthode.
+Les MÊMES fonctions que l'écran. La lecture et la pose de la liste des champs sortent de la route en `lireChampsDuPortail`
+et `poserListeChampsHubspot` (`src/http/hubspot-champs.ts` : corps validé, libellés relus chez le connecteur, champs de
+fiche déclarés AVANT la pose, puis la pose), appelées par la route et par l'outil. L'import d'une liste se coupe en deux
+temps (`lireContactsListeHubspot`, puis `importerContactsListeHubspot`, `src/crm/hubspot-service.ts`), et
+`importerListeHubspot` (`src/http/hubspot-import.ts`) les enchaîne pour la route et pour l'outil (accès au réglage
+« listes » et à la pause, journal d'audit `hubspot.import`) : l'outil compte les effacements sur les MÊMES contacts qu'il
+importe. Le câblage sort les dépendances en constantes (`depsHubspotChamps`, `depsHubspotImport`), le même objet pour
+la route et pour l'outil.
+
+**L'annonce de l'import** (décision du 2026-11-24, « le plus ancien laisse sa place ») : sur un espace plein réglé ainsi,
+l'outil compte les numéros neufs de la liste (normalisés comme l'import les normalise, `numerosDeListeHubspot`) contre les
+places libres, par le calcul de l'import d'un CSV, sorti en `remplacementPour` (`src/crm/remplacement.ts`), et refuse
+tant que `delete_oldest` ne couvre pas ce nombre ; l'import compte parmi les opérations lourdes (`plafondCouteux`), et
+la limite de contacts de l'offre rend son refus avec le lien de l'offre. Un STOP reste un STOP (autorité `import`). La
+console garde son comportement, sans annonce (jaune au backlog, tenu par un test de la route).
+
+### Tests
+
+- `tests/mcp-hubspot-donnees.test.ts`, l'import câblé comme en production (le vrai compte, le vrai import, sur des
+  magasins en mémoire) : la liste lue (choisis avec leur clé, calculés, propriétés filtrées et bornées), un portail non
+  relié dit `connected: false`, le réveil, la mise à jour et la ré-autorisation dits ; la liste posée (déclarée AVANT la
+  pose, le type relu chez le connecteur, une propriété inconnue refusée avec son nom sans rien écrire, les formes et les
+  bornes de l'écran) ; les listes (`lists_off` et `paused` sans appel au connecteur, le lien de ré-autorisation, un portail
+  non relié) ; l'import (fiches consentantes sous l'autorité `import`, tag, journal signé ; refusé avec le nombre des plus
+  anciens effacés puis accepté avec `delete_oldest` ; la limite de l'offre sans l'option ; les refus d'accès ; le plafond
+  consommé AVANT la lecture ; les arguments faux refusés avant lui).
+- Les routes gardent leurs tests, réécrits sur les fonctions communes (`tests/http-hubspot-champs.test.ts`,
+  `tests/http-hubspot-import.test.ts`, `tests/crm-hubspot-import.test.ts`), et le câblage le sien
+  (`tests/hubspot-workflow-cablage.test.ts`).
+
+### Méthode de livraison
+
+**Implémenteur par livraison** (moi), une relecture indépendante et des mutations : l'import écrit des fiches
+consentantes et peut effacer les plus anciennes, et la liste des champs règle ce que les workflows HubSpot écrivent sur
+les fiches. L'essai réel, sur la SANDBOX : la liste des champs lue, un champ ajouté puis retiré (la liste d'origine rendue
+à l'identique et relue) ; les listes lues ; l'import d'une liste qui ne contient que des numéros de test, la fiche relue
+avec son tag (sans liste de ce genre au portail, l'import n'est essayé qu'avec l'accord de Julien).

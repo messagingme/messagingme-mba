@@ -7143,11 +7143,18 @@ la synchro en pause et la reprend, et déconnecte, comme Tools > Intégrations >
   Automation > HubSpot. Le premier message est un modèle approuvé, Service pour une étape ou un rendez-vous, chaque
   variable prise sur la fiche (les propriétés HubSpot importées, le nom, le téléphone, un texte fixe ou la date) ; la suite
   du scénario reste celle du builder, et un modèle qui déplacerait ses branches est refusé.
-- **Pas encore** : les champs importés et l'import d'une liste depuis Claude (livraison suivante).
+- **Les champs importés** (Entreprise) : Claude lit les champs HubSpot que les workflows écrivent sur les fiches (avec
+  le nom du champ de la fiche, que ses modèles et ses automations utilisent), cherche parmi les propriétés du portail, et
+  pose la liste entière, comme Tools > Intégrations > HubSpot. Chaque champ choisi devient un champ de l'espace ; un champ
+  retiré n'est plus rempli, et reste sur les fiches.
+- **L'import d'une liste** (Entreprise) : Claude lit les listes du portail et en importe une comme la console : des
+  fiches consentantes (le consentement est géré dans HubSpot), taggées « HubSpot: » suivi du nom de la liste ; un STOP
+  reste un STOP. Sur un espace plein où le plus ancien laisse sa place, Claude annonce combien des plus anciens contacts
+  l'import effacerait, et ne le lance qu'avec l'accord du client.
 
-**Statut** : écrit le 8 décembre 2026 (relier et régler, puis les automations), chaque partie en ligne au déploiement de
-l'API qui la porte. Le lien d'installation et les automations sont réservés à l'offre Entreprise, comme dans la console ;
-le reste suit l'offre de chaque fonction.
+**Statut** : écrit le 8 décembre 2026 (relier et régler, les automations, puis les champs et les listes), chaque partie en
+ligne au déploiement de l'API qui la porte. Le lien d'installation, les automations, les champs et les listes sont réservés
+à l'offre Entreprise, comme dans la console ; le reste suit l'offre de chaque fonction.
 
 ### Les chiffres de l'espace, pour les graphiques de Claude (2026-10-13)
 

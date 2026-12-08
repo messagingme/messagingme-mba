@@ -5069,6 +5069,16 @@ modifiés dans `/ops` (rétablir supprime la ligne), `emails_produit_interrupteu
   (champ de l'espace, nom ou téléphone, texte fixe, date ; jamais `variable`) ou des indices qui les couvrent toutes, et
   garde la suite du scénario (`suiteDeplacee`, partagée avec Shopify). Il publie aussitôt (une version programmée est
   annulée), recopie le bloc dans le brouillon et programme le ménage des templates remplacés.
+  Les champs importés et les listes (livraison 7.10, fonction `crm`) : `get_hubspot_fields`, `set_hubspot_fields`,
+  `list_hubspot_lists` et `import_hubspot_list`, sur les MÊMES fonctions que les routes (`lireChampsDuPortail` et
+  `poserListeChampsHubspot`, `src/http/hubspot-champs.ts` ; `lireListesHubspot` et `importerListeHubspot`,
+  `src/http/hubspot-import.ts`) et le MÊME câblage (`depsHubspotChamps`, `depsHubspotImport`). L'import se fait en deux
+  temps, les contacts de la liste lus chez le connecteur (`lireContactsListeHubspot`) puis importés
+  (`importerContactsListeHubspot`) : entre les deux, l'outil compte les effacements du « plus ancien laisse sa place » sur
+  ces MÊMES contacts (`remplacementPour`, le calcul de l'import d'un CSV, sur les numéros que l'import normalise,
+  `numerosDeListeHubspot`) et refuse tant que `delete_oldest` ne les couvre pas ; la console n'annonce rien (passe
+  `null`). L'import compte parmi les opérations lourdes depuis Claude, et la limite de l'offre y rend son refus avec le
+  lien de l'offre.
 - **La conversation lue et répondue depuis la carte HubSpot** (lot 2 de la reprise humaine,
   `src/http/hubspot-conversation.ts`, classe `signature-service`, montée avec `HUBSPOT_SERVICE_SECRET`). Trois routes
   que seul le connecteur appelle, signées comme `POST /hubspot/deal-stage` : `POST /hubspot/conversation/fil` (les
@@ -9519,6 +9529,7 @@ avec elle) garde son test de parité.
 | `src/http/mba.ts` -> `lireEtatMba`, `lireCompletionMba`, `lireFaq`, `lireSkill`, `extraireImportFaq`, `appliquerImportFaq`, `essayerMba`, `appliquerDepuisFormulaire`, `supprimerMessageInteractifAvecTrace` | les gestes des onglets de l'agent de Meta, que ses routes et ses outils de Claude (`src/mcp/outils-agent-meta.ts`) appellent tous deux, sur le MÊME câblage (`depsMba` de `src/index.ts`) ; un outil résout le numéro de l'espace côté serveur et n'en reçoit jamais, et un document qu'il dépose se télécharge par le chemin gardé de `add_media` (`deps.medias`) |
 | `src/http/hubspot-choix.ts` -> `choisirFonctionsHubspot` ; `src/http/hubspot-inbox.ts` -> `lireInboxHubspot`, `brancherInboxHubspot` ; `src/http/account.ts` -> `deconnecterPortailHubspot`, `basculerSynchroHubspot` ; `src/http/hubspot-install.ts` -> `lienInstallationHubspot` | les gestes HubSpot de la console, communs à leurs routes et aux outils de Claude (lot 7 du CSM, livraison 7.8) ; le câblage (`depsHubspotConnecteur`, `depsHubspotInstall`, `depsAccount`) sert les deux |
 | `src/hubspot/lignes-gestion.ts` -> `poserPremierMessage` ; `src/shopify/lignes-gestion.ts` -> `suiteDeplacee` | le premier message d'une automation HubSpot depuis Claude (lot 7, livraison 7.9), et la garde des branches d'un premier template, commune à Shopify et HubSpot |
+| `src/crm/remplacement.ts` -> `remplacementPour`, `effacementsDu` | combien des plus anciens contacts un import effacerait quand l'espace plein fait de la place : un seul calcul pour l'import d'un CSV (son aperçu, `import_contacts`) et celui d'une liste HubSpot (`import_hubspot_list`, livraison 7.10) |
 | `src/http/rcs-channel.ts` -> `activerCanalRcs` | l'activation du canal RCS, commune à la route de l'Accueil et à `connect_rcs_channel` (lot 7 du CSM, livraison 7.6) : la clé essayée chez smsmode, puis enregistrée chiffrée ; jamais rendue, le journal à l'appelant. Le câblage (`depsCanalRcs`, `src/index.ts`) sert les deux, et les outils RCS de Claude (`src/mcp/outils-rcs.ts`, fonction `rcs`) prennent la bibliothèque par le même magasin (`PgRcsMessageStore`) |
 | `src/mba/handoff.ts` -> `reglerModeHandoff`, `reconcilierHandoffSurHoraires` | le passage de main à l'agent de Meta : le choix en base, son application chez Meta et sa réconciliation (`mba_handoff_mode`, § 5) |
 | `src/flow/preparation.ts`, `src/flow/lifecycle.ts` | un formulaire WhatsApp : la préparation SANS écriture (écrans, mappings, champs CRM à assurer, rien de partiel sur un refus), puis l'ordre des effets chez Meta et en base (invariant 59) |

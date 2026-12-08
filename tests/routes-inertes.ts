@@ -1567,6 +1567,9 @@ export const mcpHubspotInerte: Pick<DepsMcp, 'hubspot'> = {
       menage: { lignes: { desModelesDAutomation: async () => [] }, programmerOubli: neDevraitPasEtreAppelee('hubspot.menage.programmerOubli') },
     },
     etapes: null,
+    // Les champs importés et les listes (livraison 7.10) : sans connecteur, leurs outils refusent avant tout appel.
+    champs: null,
+    listes: null,
   },
 };
 

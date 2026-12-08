@@ -10,6 +10,7 @@ import type { HubspotPortalLink, ModeTaches } from '../account/types';
 import { estAbandon, withRetry } from '../meta/http';
 import type { HttpTransport } from '../meta/http';
 import { importContacts } from './import';
+import { normalizePhone } from './phone';
 import type { ImportDeps } from './import';
 import type { ColumnMapping, ImportReport } from './types';
 import { CALCULES_HUBSPOT, CHAMPS_HUBSPOT_MAX, NOM_PROPRIETE_HUBSPOT, type ChampChoisi, type ChampLibelle, schemaDebutsDocument } from '../hubspot-workflow/champs';
@@ -387,31 +388,53 @@ export async function fetchHubspotLists(deps: ConnectorDeps, tenantId: string, q
   return res.lists ?? [];
 }
 
+/** Les contacts d'une liste HubSpot, tels que le connecteur les lit (`POST /service/lists/contacts`). */
+export interface ContactsDeListeHubspot {
+  contacts: Array<{ phone: string; name: string | null }>;
+  /** La liste dépassait ce que le connecteur lit : les suivants ne sont pas là. */
+  truncated: boolean;
+  /** Les contacts de la liste sans téléphone, laissés de côté par le connecteur. */
+  skippedNoPhone: number;
+}
+
+/** Ce que rend l'import d'une liste : le rapport, `truncated`, `skippedNoPhone` et le tag posé. */
+export interface ImportListeHubspot { report: ImportReport; truncated: boolean; skippedNoPhone: number; tags: string[] }
+
 /**
- * Importe les contacts d'une liste HubSpot, taggés « HubSpot: <nom> ». Ils arrivent `opted_in`, source
- * `hubspot_list` : le consentement est géré et prouvé dans HubSpot, et `optInAllows` exige un opt-in explicite
- * pour le marketing. 🔴 Sauf qui a dit STOP : il reste désabonné, la base refusant de lever le STOP
- * (autorité `import`, `src/crm/transition-consentement.ts`). Rend le rapport d'import, plus `truncated` et `skippedNoPhone`.
+ * Lit les contacts d'une liste HubSpot chez le connecteur, PREMIER temps de l'import (livraison 7.10 du CSM) : l'outil
+ * `import_hubspot_list` compte les effacements sur ces MÊMES contacts avant de les importer. Lève ReconsentRequiredError
+ * si la lecture des listes n'est pas accordée.
  */
-export async function importHubspotList(
-  connector: ConnectorDeps,
-  importDeps: ImportDeps,
-  tenantId: string,
-  listId: string,
-  listName: string,
-): Promise<{ report: ImportReport; truncated: boolean; skippedNoPhone: number; tags: string[] }> {
-  const data = await callService<{ contacts: Array<{ phone: string; name: string | null }>; truncated: boolean; skippedNoPhone: number }>(
-    connector,
-    '/service/lists/contacts',
-    { tenantId, listId },
-  );
-  const rows = data.contacts.map((c) => ({ phone: c.phone, name: c.name ?? '' }));
+export async function lireContactsListeHubspot(connector: ConnectorDeps, tenantId: string, listId: string): Promise<ContactsDeListeHubspot> {
+  return callService<ContactsDeListeHubspot>(connector, '/service/lists/contacts', { tenantId, listId });
+}
+
+/**
+ * Les numéros d'une liste, comme son import les normalise (`importContacts`, au pays par défaut des MÊMES dépendances) :
+ * ceux que le compte des effacements (`remplacementPour`) compare aux fiches de l'espace.
+ */
+export function numerosDeListeHubspot(liste: ContactsDeListeHubspot, importDeps: ImportDeps): string[] {
+  return liste.contacts
+    .map((c) => normalizePhone(c.phone, importDeps.defaultCountry ?? 'FR').e164)
+    .filter((n): n is string => typeof n === 'string' && n !== '');
+}
+
+/**
+ * Importe les contacts d'une liste HubSpot, SECOND temps : taggés « HubSpot: <nom> », ils arrivent `opted_in`, source
+ * `hubspot_list` : le consentement est géré et prouvé dans HubSpot, et `optInAllows` exige un opt-in explicite pour le
+ * marketing. 🔴 Sauf qui a dit STOP : il reste désabonné, la base refusant de lever le STOP (autorité `import`,
+ * `src/crm/transition-consentement.ts`). Rend le rapport d'import, plus `truncated` et `skippedNoPhone`.
+ */
+export async function importerContactsListeHubspot(
+  importDeps: ImportDeps, tenantId: string, liste: ContactsDeListeHubspot, listName: string,
+): Promise<ImportListeHubspot> {
+  const rows = liste.contacts.map((c) => ({ phone: c.phone, name: c.name ?? '' }));
   const mapping: ColumnMapping = { columns: { phone: { target: 'phone' }, name: { target: 'name' } } };
   // `tags` = source de vérité unique du tag posé : le front s'en sert pour filtrer, il doit correspondre exactement
   // à ce qui est stocké plutôt que d'être reconstruit côté front.
   const tags = [`HubSpot: ${listName}`];
   const report = await importContacts({ rows, mapping, tenantId, optIn: true, optInSource: 'hubspot_list', tags, autorite: 'import' }, importDeps);
-  return { report, truncated: data.truncated, skippedNoPhone: data.skippedNoPhone, tags };
+  return { report, truncated: liste.truncated, skippedNoPhone: liste.skippedNoPhone, tags };
 }
 
 /**

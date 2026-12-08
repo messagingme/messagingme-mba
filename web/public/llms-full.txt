@@ -5741,6 +5741,10 @@ Les outils marqués « connexion OAuth requise » agissent au nom d’une person
 | create_hubspot_line | mcp:write connexion OAuth requise | Créer une automation HubSpot éteinte, avec son scénario : une étape de vente, un rendez-vous ou un workflow. |
 | set_hubspot_line | mcp:write connexion OAuth requise | Poser le premier message d’une automation HubSpot, et l’allumer ou l’éteindre. |
 | delete_hubspot_line | mcp:write connexion OAuth requise | Supprimer une automation HubSpot : ses parcours s’arrêtent, son scénario reste. |
+| get_hubspot_fields | mcp:read connexion OAuth requise | Les champs HubSpot importés sur les fiches, et les propriétés du portail qu’on peut y ajouter. |
+| set_hubspot_fields | mcp:write connexion OAuth requise | Choisir les champs HubSpot importés sur les fiches : la liste entière, chaque champ créé dans l’espace. |
+| list_hubspot_lists | mcp:read connexion OAuth requise | Les listes du portail HubSpot, à importer comme contacts. |
+| import_hubspot_list | mcp:write connexion OAuth requise | Importer une liste HubSpot comme contacts, taggés et consentants ; un STOP reste un STOP. |
 
 ### RCS
 

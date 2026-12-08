@@ -35,7 +35,6 @@ const AUDIENCES_SEGMENT = lot7('les audiences publicitaires construites depuis u
 const CHANNELS_ME = lot7('Channels Me : connexion, liens, publications et demande d’activation');
 const SALESFORCE = lot7('le connecteur Salesforce');
 const BATCH = lot7('l’intégration Batch');
-const HUBSPOT = lot7('HubSpot : les listes à importer et la correspondance des champs (livraison 7.10)');
 const STATS = lot7('les statistiques des conversations et des parcours des offres supérieures');
 const RAPPORTS = lot7('les rapports programmés des parcours');
 const GROUPES = lot7('les groupes de l’Inbox (Compte & équipe) et leurs membres : servis dès leur livraison par list_groups, create_group, update_group et delete_group (plan du 2026-12-02, lot 2)');
@@ -160,12 +159,13 @@ export const OFFRES_SUPERIEURES: Readonly<Record<string, RouteOffreSuperieure>> 
   'POST /channels-me/activation-request': CHANNELS_ME,
 
   // HubSpot
-  'GET /hubspot/lists': HUBSPOT,
-  'POST /hubspot/import': HUBSPOT,
+  // Les listes à importer et les champs importés (livraison 7.10) : les MÊMES fonctions que la console.
+  'GET /hubspot/lists': outil('list_hubspot_lists'),
+  'POST /hubspot/import': outil('import_hubspot_list'),
   // Le lien d'installation (livraison 7.8) : l'Entreprise seule, comme sa route.
   'POST /hubspot/install-link': outil('connect_hubspot'),
-  'GET /hubspot/champs': HUBSPOT,
-  'PUT /hubspot/champs': HUBSPOT,
+  'GET /hubspot/champs': outil('get_hubspot_fields'),
+  'PUT /hubspot/champs': outil('set_hubspot_fields'),
   'GET /hubspot/deal-stages': outil('get_hubspot_deal_stages'),
 
   // l’agent de Meta (Meta Business Agent)

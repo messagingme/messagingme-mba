@@ -1,4 +1,5 @@
 import { FICHES_DE_L_APERCU, MAX_FICHES_PAR_CONSENTEMENT, ficheOutilMcp } from '../../web/lib/partage/catalogue-mcp';
+import { effacementsDu } from '../crm/remplacement';
 import type { AnnotationsMcp, OutilMcp } from './outils';
 import { RefusOutil, familleDuRefus, refusDuCoeur, texteObligatoire, valeurOuRefus } from './saisie';
 import { ecriture, LOURDE, personneRequise, plafondCouteux, signataire } from './outils-agent';
@@ -176,7 +177,7 @@ async function lectureCsv<T>(f: () => Promise<T>): Promise<T> {
 }
 
 /** Le nombre d'effacements que le client accepte (`delete_oldest`), s'il en donne un. */
-function effacementsAcceptes(v: unknown): number | undefined {
+export function effacementsAcceptes(v: unknown): number | undefined {
   if (v === undefined) return undefined;
   if (typeof v !== 'number' || !Number.isInteger(v) || v < 0) {
     throw new RefusOutil('delete_oldest : un entier positif, le nombre d’effacements que le client accepte', 'invalid_args');
@@ -476,7 +477,7 @@ export const OUTILS_FICHES: OutilMcp[] = [
         ...(remplacement ? {
           replacement: {
             new_numbers: remplacement.nouveaux, free_places: remplacement.placesLibres,
-            oldest_deleted: Math.max(0, remplacement.nouveaux - remplacement.placesLibres),
+            oldest_deleted: effacementsDu(remplacement),
           },
         } : {}),
         ...(datesRefusees ? {

@@ -421,6 +421,10 @@ Tools marked "OAuth connection required" act on behalf of a person: an API key d
 | create_hubspot_line | mcp:write OAuth connection required | Create a HubSpot automation, off, with its scenario: a deal stage, a meeting or a workflow. |
 | set_hubspot_line | mcp:write OAuth connection required | Set the first message of a HubSpot automation, and turn it on or off. |
 | delete_hubspot_line | mcp:write OAuth connection required | Delete a HubSpot automation: its journeys stop, its scenario stays. |
+| get_hubspot_fields | mcp:read OAuth connection required | The HubSpot fields imported onto the records, and the portal properties that can be added. |
+| set_hubspot_fields | mcp:write OAuth connection required | Choose the HubSpot fields imported onto the records: the whole list, each field created in the workspace. |
+| list_hubspot_lists | mcp:read OAuth connection required | The lists of the HubSpot portal, to import as contacts. |
+| import_hubspot_list | mcp:write OAuth connection required | Import a HubSpot list as contacts, tagged and opted in; a STOP stays a STOP. |
 
 ### RCS
 

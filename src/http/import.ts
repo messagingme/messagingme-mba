@@ -6,6 +6,7 @@ import { importContacts, phraseDateRefusee } from '../crm/import';
 import { validateFieldValue } from '../crm/fields';
 import { cleChampCsv } from '../../web/lib/partage/cle-champ';
 import { normalizePhone } from '../crm/phone';
+import { effacementsDu, remplacementPour } from '../crm/remplacement';
 import type { ContactStore, ImportDeps } from '../crm/import';
 import type { ColumnMapping, ImportReport } from '../crm/types';
 import type { AutoriteImport } from '../crm/transition-consentement';
@@ -143,15 +144,11 @@ async function effacementsDeLImport(
 ): Promise<{ remplacement?: { nouveaux: number; placesLibres: number } }> {
   const colonne = Object.entries(mapping.columns).find(([, c]) => c.target === 'phone')?.[0];
   if (colonne === undefined) return {};
-  const vide = await deps.contacts.placesContacts(tenantId, []);
-  if (!vide.remplacer || vide.limite === null) return {};
-  const { rows } = await parseCsvHorsBoucle(csv);
-  const numeros = [...new Set(rows
+  // Le calcul commun à l'import d'une liste HubSpot (`remplacementPour`) : le CSV n'est analysé qu'une fois l'option constatée.
+  const remplacement = await remplacementPour(deps.contacts, tenantId, async () => (await parseCsvHorsBoucle(csv)).rows
     .map((r) => normalizePhone(r[colonne] ?? '', deps.defaultCountry ?? 'FR').e164)
-    .filter((n): n is string => typeof n === 'string' && n !== ''))];
-  const p = await deps.contacts.placesContacts(tenantId, numeros);
-  if (p.limite === null) return {};
-  return { remplacement: { nouveaux: numeros.filter((n) => !p.presents.has(n)).length, placesLibres: p.limite - p.comptees } };
+    .filter((n): n is string => typeof n === 'string' && n !== ''));
+  return remplacement ? { remplacement } : {};
 }
 
 /**
@@ -160,8 +157,7 @@ async function effacementsDeLImport(
  * avant d'écrire (B10), le même que l'aperçu annonce.
  */
 export async function effacementsDeLImportPour(deps: DepsApercuImport, tenantId: string, csv: string, mapping: ColumnMapping): Promise<number> {
-  const { remplacement } = await effacementsDeLImport(deps, tenantId, csv, mapping);
-  return remplacement ? Math.max(0, remplacement.nouveaux - remplacement.placesLibres) : 0;
+  return effacementsDu((await effacementsDeLImport(deps, tenantId, csv, mapping)).remplacement);
 }
 
 export function mappingFromHeaders(headers: string[]): ColumnMapping {

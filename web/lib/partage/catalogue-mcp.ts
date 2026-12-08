@@ -395,6 +395,12 @@ export const CATALOGUE_MCP = {
   create_hubspot_line: { scope: 'mcp:write', exigePersonne: true },
   set_hubspot_line: { scope: 'mcp:write', exigePersonne: true },
   delete_hubspot_line: { scope: 'mcp:write', exigePersonne: true },
+  // Les champs importés et les listes HubSpot (livraison 7.10) : Tools > Intégrations > HubSpot et l'import d'une liste,
+  // l'Entreprise seule, au nom d'une personne.
+  get_hubspot_fields: { scope: 'mcp:read', exigePersonne: true },
+  set_hubspot_fields: { scope: 'mcp:write', exigePersonne: true },
+  list_hubspot_lists: { scope: 'mcp:read', exigePersonne: true },
+  import_hubspot_list: { scope: 'mcp:write', exigePersonne: true },
   /**
    * Le RCS (lot 7 du CSM, livraison 7.6) : le canal de l'Accueil et la bibliothèque de messages, l'Entreprise seule, au nom
    * d'une personne comme Klaviyo (la clé du fournisseur passe par `connect_rcs_channel`, essayée puis chiffrée, jamais rendue).

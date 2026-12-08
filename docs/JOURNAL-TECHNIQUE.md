@@ -5,6 +5,18 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-08 : les champs importés et les listes HubSpot depuis Claude (lot 7 du CSM, livraison 7.10, plugin 0.3.122)
+
+Quatre outils Entreprise : `get_hubspot_fields` et `set_hubspot_fields` servent la liste des champs HubSpot que les
+workflows écrivent sur les fiches (Tools > Intégrations > HubSpot), `list_hubspot_lists` et `import_hubspot_list`
+l'import d'une liste comme contacts. Les MÊMES fonctions que les routes, sorties de leurs handlers
+(`lireChampsDuPortail`, `poserListeChampsHubspot`, `lireListesHubspot`, `importerListeHubspot`), et le MÊME câblage
+(`depsHubspotChamps`, `depsHubspotImport`). L'import se coupe en deux temps (`lireContactsListeHubspot`, puis
+`importerContactsListeHubspot`) : entre les deux, l'outil compte sur ces MÊMES contacts les plus anciens qu'un espace
+plein effacerait, par le calcul de l'import CSV sorti en `remplacementPour` (`src/crm/remplacement.ts`), et exige
+`delete_oldest` comme `import_contacts`. La console garde son import sans annonce (jaune au backlog). Fin des outils
+HubSpot du lot 7. Relu par un relecteur indépendant : aucun rouge ; huit jaunes corrigés dans le lot (une liste inconnue dite introuvable, l’identifiant d’une liste réduit aux chiffres, la formule de l’aperçu CSV passée au calcul commun, la pause dite pour chaque numéro, la ré-autorisation reconnue sans son lien, les descriptions du plafond, de la troncature à 5 000 membres et du refus de pose, les débuts hors du document refusés pour leur cause), et le test qui manquait (les numéros comptés sont ceux que l’import vérifie) ; deux au backlog (le compte accepté n’est pas une borne sous le verrou, la parité avec la purge réelle). Vingt-sept mutations, chacune rouge, fichiers restaurés à l’identique.
+
 ## 2026-12-08 : banc de la base, étape 0 (référence DB-DEV-M)
 
 - **Pourquoi** : choisir l'offre de base de la production chez Scaleway sur des mesures, pas sur la fiche. L'étape 0

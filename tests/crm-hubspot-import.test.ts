@@ -1,5 +1,9 @@
 import { describe, it, expect } from 'vitest';
-import { fetchHubspotLists, importHubspotList, disconnectHubspot, flagContactUnreachable, ReconsentRequiredError, HubspotServiceError } from '../src/crm/hubspot-service';
+import {
+  fetchHubspotLists, lireContactsListeHubspot, importerContactsListeHubspot, numerosDeListeHubspot, disconnectHubspot, flagContactUnreachable,
+  ReconsentRequiredError, HubspotServiceError,
+} from '../src/crm/hubspot-service';
+import type { ImportDeps } from '../src/crm/import';
 import { signRequest } from '../src/lib/signature';
 import type { HttpTransport, HttpResponse } from '../src/meta/http';
 import type { ContactStore, ContactUpsert, LotContacts } from '../src/crm/import';
@@ -113,6 +117,14 @@ describe('flagContactUnreachable', () => {
   });
 });
 
+/**
+ * L'import d'une liste en DEUX TEMPS (livraison 7.10 du CSM) : les contacts lus chez le connecteur, puis importés. Composés
+ * ici comme la fonction commune de la route et de l'outil les compose (`importerListeHubspot`), pour garder les cas de
+ * l'ancienne fonction d'un seul tenant.
+ */
+const importHubspotList = async (c: ReturnType<typeof connector>, deps: ImportDeps, tenant: string, listId: string, listName: string) =>
+  importerContactsListeHubspot(deps, tenant, await lireContactsListeHubspot(c, tenant, listId), listName);
+
 describe('importHubspotList', () => {
   /**
    * ⚠️ CONTRAT INVERSÉ le 2026-08-15, sur décision explicite de Julien. Ce test exigeait l'inverse
@@ -160,5 +172,14 @@ describe('importHubspotList', () => {
     const contacts = new FakeContactStore();
     await expect(importHubspotList(connector(t), { contacts, userFields: new FakeFieldStore() }, 't1', 'L1', 'X')).rejects.toBeInstanceOf(ReconsentRequiredError);
     expect(contacts.upserts).toHaveLength(0);
+  });
+  it('les numéros d’une liste, normalisés comme l’import les normalise : un numéro illisible n’entre pas dans le compte', () => {
+    const liste = { contacts: [{ phone: '06 12 34 56 78', name: null }, { phone: '+33612345678', name: 'Jean' }, { phone: 'pas un numéro', name: null }], truncated: false, skippedNoPhone: 0 };
+    const deps = { contacts: new FakeContactStore(), userFields: new FakeFieldStore() };
+    expect(numerosDeListeHubspot(liste, deps)).toEqual(['+33612345678', '+33612345678']);
+    // Le pays par défaut des MÊMES dépendances que l'import : un numéro national se lit dans le pays de l'espace.
+    const belge = { contacts: [{ phone: '0470 12 34 56', name: null }], truncated: false, skippedNoPhone: 0 };
+    expect(numerosDeListeHubspot(belge, { ...deps, defaultCountry: 'BE' })).toEqual(['+32470123456']);
+    expect(numerosDeListeHubspot(belge, deps)).toEqual(['+33470123456']);
   });
 });

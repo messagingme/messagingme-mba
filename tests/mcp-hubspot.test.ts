@@ -150,6 +150,9 @@ function monter(o: Options = {}) {
     // Les automations (livraison 7.9) ont leurs propres tests (`tests/mcp-hubspot-lignes.test.ts`).
     lignes: mcpHubspotInerte.hubspot.lignes,
     etapes: null,
+    // Les champs et les listes (livraison 7.10) : `tests/mcp-hubspot-donnees.test.ts`.
+    champs: null,
+    listes: null,
   };
   return { deps: { hubspot } as unknown as DepsMcp, choix, ecrits, modes, allumages, branchements, rattrapages, journal, inbox, numeros };
 }

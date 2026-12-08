@@ -1,5 +1,16 @@
 # todo.md : backlog
 
+## 🟡 Les champs et les listes HubSpot depuis Claude : ce que la relecture de la 7.10 a laissé (2026-12-08)
+
+- Le nombre d'effacements que `delete_oldest` fait accepter (`import_hubspot_list`, et de même `import_contacts`) est compté
+  AVANT l'import, hors du verrou : deux imports simultanés sur les mêmes places libres font purger au second plus que ce
+  que son utilisateur a accepté ; une liste qui ne tient pas même tout purgé fait accepter N effacements puis refuse en
+  `plan_limit` sans rien purger ; `oldest_deleted` rend le compte d'avant, pas la purge. Correction durable : passer le
+  maximum accepté à `verifierPlaceContacts`, pour que `faireDeLaPlace` refuse au-delà sous le verrou et rende la purge faite.
+- Aucun test d'intégration ne compare le compte (`effacementsDu(remplacementPour(...))`) à la purge réelle après
+  `importerContactsListeHubspot` : la parité tient au test des numéros vérifiés et à la lecture de `faireDeLaPlace`. À
+  jouer sur le banc PGlite ou dans `tests/integration/`.
+
 ## 🟡 Les automations HubSpot depuis Claude : ce que la relecture de la 7.9 a laissé (2026-12-08)
 
 - `poserPremierMessage` (`src/hubspot/lignes-gestion.ts`) lit le scénario, publie, puis écrit le brouillon sans verrou,
@@ -14,8 +25,9 @@
 - L'écran d'import d'une liste dit « L'opt-in n'est jamais présumé » (`web/components/HubspotListImport.tsx`,
   `web/lib/api/compte.ts`), alors que le serveur crée les fiches consentantes (décision du 2026-08-15).
 - L'import d'une liste depuis la console peut purger les plus anciens contacts d'un espace plein qui a coché « le plus
-  ancien laisse sa place », sans l'annoncer, et il ne compte pas parmi les opérations lourdes. À reprendre avec
-  `import_hubspot_list` (livraison 7.10), qui annoncera et exigera `delete_oldest` comme `import_contacts`.
+  ancien laisse sa place », sans l'annoncer, et il ne compte pas parmi les opérations lourdes. Depuis Claude,
+  `import_hubspot_list` (livraison 7.10) l'annonce et exige `delete_oldest` ; l'écran peut lire le même compte
+  (`effacements`, `depsHubspotImport`) avant sa confirmation, comme l'aperçu d'un CSV.
 - Après une déconnexion complète, la boîte de l'Inbox HubSpot reste posée en base et `GET /hubspot/inbox` la rend encore ;
   un changement de boîte qui échoue peut laisser la base sur l'ancienne, débranchée chez HubSpot.
 - La pause de la synchro ne coupe pas les automations d'étape et de rendez-vous, et l'Accueil ne le dit pas (la

@@ -72,7 +72,7 @@ describe('le câblage de l’action de workflow HubSpot', () => {
  */
 describe('le câblage des champs HubSpot à importer', () => {
   const champs = (() => {
-    const debut = index.indexOf('hubspotChamps: {');
+    const debut = index.indexOf('const depsHubspotChamps = hubspotSuppression');
     const fin = index.indexOf('} satisfies HubspotChampsRouteDeps', debut);
     expect(debut).toBeGreaterThan(0);
     expect(fin).toBeGreaterThan(debut);
@@ -83,6 +83,12 @@ describe('le câblage des champs HubSpot à importer', () => {
     expect(champs).toContain('declarer: (t: string, champs: readonly ChampLibelle[]) => declarerChampsHubspot(fieldStore, t, champs),');
     expect(champs).toContain('lire: (t: string) => lireChampsHubspot(hubspotSuppression, t),');
     expect(champs).toContain('poser: (t: string, champs: readonly ChampChoisi[]) => poserChampsHubspot(hubspotSuppression, t, champs),');
+  });
+
+  it('le MÊME objet pour la route et pour Claude (livraison 7.10), comme l’import des listes', () => {
+    expect(index).toContain('...(depsHubspotChamps ? { hubspotChamps: depsHubspotChamps } : {}),');
+    expect(index).toContain('...(depsHubspotImport ? { hubspotImport: depsHubspotImport } : {}),');
+    expect(index).toContain('champs: depsHubspotChamps, listes: depsHubspotImport,');
   });
 });
 

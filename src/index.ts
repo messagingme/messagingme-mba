@@ -161,7 +161,12 @@ import { relancerPaniers, type DepsRelance } from './shopify/relance';
 import { effacerContacts } from './crm/effacement';
 import { signalDeLAccuse, signalDuClic } from './signaux/emetteur';
 import { plafondLePlusBas } from './campaign/pacing';
-import { fetchHubspotLists, importHubspotList, disconnectHubspot, fetchHubspotDealStages, lireHubspotPortal, poserModeTaches, lireChampsHubspot, poserChampsHubspot } from './crm/hubspot-service';
+import {
+  fetchHubspotLists, disconnectHubspot, fetchHubspotDealStages, lireHubspotPortal, poserModeTaches, lireChampsHubspot, poserChampsHubspot,
+  lireContactsListeHubspot, importerContactsListeHubspot, numerosDeListeHubspot,
+} from './crm/hubspot-service';
+import { effacementsDu, remplacementPour } from './crm/remplacement';
+import type { HubspotImportRouteDeps } from './http/hubspot-import';
 import { lireBoitesInbox, brancherInbox, debrancherInbox } from './crm/hubspot-service';
 import { PgInboxHubspotStore } from './hubspot/inbox';
 import { PgLignesHubspot } from './hubspot/lignes.pg';
@@ -3170,6 +3175,42 @@ async function main(): Promise<void> {
           fetchHubspotDealStages({ baseUrl: config.HUBSPOT_SERVICE_URL, secret: config.HUBSPOT_SERVICE_SECRET, transport }, tenant),
       }
     : null;
+  /**
+   * Les champs HubSpot à importer (lot 2 du 2026-11-02) : la liste vit chez le connecteur, les champs de fiche sont déclarés
+   * ici AVANT qu'elle y soit posée. Tenu par `tests/hubspot-workflow-cablage.test.ts`. Le MÊME objet pour la route et pour
+   * Claude (lot 7 du CSM, livraison 7.10).
+   */
+  const depsHubspotChamps = hubspotSuppression
+    ? {
+        lire: (t: string) => lireChampsHubspot(hubspotSuppression, t),
+        declarer: (t: string, champs: readonly ChampLibelle[]) => declarerChampsHubspot(fieldStore, t, champs),
+        poser: (t: string, champs: readonly ChampChoisi[]) => poserChampsHubspot(hubspotSuppression, t, champs),
+      } satisfies HubspotChampsRouteDeps
+    : null;
+  /**
+   * L'import des listes HubSpot (3e source de campagne) : le MÊME objet pour la route et pour Claude (livraison 7.10). Deux
+   * temps, les contacts de la liste lus puis importés ; entre les deux, l'outil compte les effacements du « plus ancien laisse
+   * sa place » (`remplacementPour`, le calcul de l'import d'un CSV) sur les numéros que l'import normalise, avec les MÊMES
+   * dépendances d'import (`importDepsHubspot`, son pays par défaut compris). Le magasin des contacts ENTIER : ses méthodes
+   * lisent `this`.
+   */
+  const importDepsHubspot = { contacts: contactStore, userFields: fieldStore };
+  const depsHubspotImport: HubspotImportRouteDeps | null = hubspotSuppression
+    ? {
+        audit: auditSink,
+        // Accès listes = réglage utilisateur + pause. La pause du toggle Synchronisation pose campaigns_paused sans écraser
+        // hubspot_lists_enabled ; la route compose les deux.
+        listsAccess: async (tenant: string) => {
+          const s = await settingsStore.get(tenant);
+          return { enabled: s.hubspotListsEnabled, paused: s.campaignsPaused };
+        },
+        fetchLists: (tenant: string, query?: string) => fetchHubspotLists(hubspotSuppression, tenant, query),
+        lireListe: (tenant, listId) => lireContactsListeHubspot(hubspotSuppression, tenant, listId),
+        effacements: async (tenant, liste) =>
+          effacementsDu(await remplacementPour(importDepsHubspot.contacts, tenant, async () => numerosDeListeHubspot(liste, importDepsHubspot))),
+        importerListe: (tenant, liste, listName) => importerContactsListeHubspot(importDepsHubspot, tenant, liste, listName),
+      }
+    : null;
   // Émission du lien d'install/re-consentement HubSpot signé (admin-only). Vide si l'origine publique du connecteur
   // ou le secret ne sont pas configurés -> la route répond 503, le front garde son bouton.
   const depsHubspotInstall: HubspotInstallRouteDeps = {
@@ -3759,23 +3800,9 @@ async function main(): Promise<void> {
       },
       agents: agentStore,
     },
-    // Import de listes HubSpot (3e source de campagne) : monté seulement si le canal service est configuré.
-    ...(config.HUBSPOT_SERVICE_URL
-      ? {
-          hubspotImport: {
-            audit: auditSink,
-            // Accès listes = réglage utilisateur + pause. La pause du toggle Synchronisation pose
-            // campaigns_paused sans écraser hubspot_lists_enabled ; la route compose les deux.
-            listsAccess: async (tenant: string) => {
-              const s = await settingsStore.get(tenant);
-              return { enabled: s.hubspotListsEnabled, paused: s.campaignsPaused };
-            },
-            fetchLists: (tenant: string, query?: string) => fetchHubspotLists({ baseUrl: config.HUBSPOT_SERVICE_URL, secret: config.HUBSPOT_SERVICE_SECRET, transport }, tenant, query),
-            importList: (tenant: string, listId: string, listName: string) =>
-              importHubspotList({ baseUrl: config.HUBSPOT_SERVICE_URL, secret: config.HUBSPOT_SERVICE_SECRET, transport }, { contacts: contactStore, userFields: fieldStore }, tenant, listId, listName),
-          },
-        }
-      : {}),
+    // Import de listes HubSpot (3e source de campagne) : monté seulement si le canal service est configuré ; le MÊME objet
+    // que l'outil `import_hubspot_list` (`depsHubspotImport`, plus haut).
+    ...(depsHubspotImport ? { hubspotImport: depsHubspotImport } : {}),
     // Étapes de deal : même canal service, mais aucun rapport avec le réglage « listes » (cf. la route) ; le MÊME objet que
     // l'outil `get_hubspot_deal_stages` (`depsHubspotPipelines`, plus haut).
     ...(depsHubspotPipelines ? { hubspotPipelines: depsHubspotPipelines } : {}),
@@ -3788,15 +3815,11 @@ async function main(): Promise<void> {
       ? {
           hubspotChoix: depsHubspotConnecteur.choix,
           hubspotInbox: depsHubspotConnecteur.inbox,
-          // Les champs HubSpot à importer (lot 2 du 2026-11-02) : la liste vit chez le connecteur, les champs de fiche
-          // sont déclarés ici AVANT qu'elle y soit posée. Tenu par `tests/hubspot-workflow-cablage.test.ts`.
-          hubspotChamps: {
-            lire: (t: string) => lireChampsHubspot(hubspotSuppression, t),
-            declarer: (t: string, champs: readonly ChampLibelle[]) => declarerChampsHubspot(fieldStore, t, champs),
-            poser: (t: string, champs: readonly ChampChoisi[]) => poserChampsHubspot(hubspotSuppression, t, champs),
-          } satisfies HubspotChampsRouteDeps,
         }
       : {}),
+    // Les champs HubSpot à importer : le MÊME objet que les outils `get_hubspot_fields` et `set_hubspot_fields`
+    // (`depsHubspotChamps`, plus haut), monté avec le connecteur.
+    ...(depsHubspotChamps ? { hubspotChamps: depsHubspotChamps } : {}),
     admin: {
       audit: auditSink,
       users: userStore,
@@ -4817,6 +4840,8 @@ async function main(): Promise<void> {
           connecteur: depsHubspotConnecteur, installation: depsHubspotInstall, compte: depsAccount,
           // Les automations HubSpot et les étapes de vente (livraison 7.9) : les MÊMES objets que leurs routes.
           lignes: depsLignesHubspot, etapes: depsHubspotPipelines,
+          // Les champs importés et les listes (livraison 7.10) : les MÊMES objets que leurs routes.
+          champs: depsHubspotChamps, listes: depsHubspotImport,
         },
         // L'intégration WooCommerce (lot 2, temps 2b) : la MÊME gestion que la carte et l'écran Automation ; le magasin ENTIER.
         woocommerce: { gestion: gestionWoo, lignes: lignesWoo, store: wooStore, reprise: repriseWoo },
