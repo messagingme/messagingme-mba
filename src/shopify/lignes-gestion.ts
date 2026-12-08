@@ -290,8 +290,27 @@ export async function lireModeles(deps: Pick<DepsLignesShopify, 'modeles'>, tena
 }
 
 /** Les réponses rapides d'un template, dans l'ordre : leurs index sont les branches `btn:<i>` du bloc. */
-const reponsesRapides = (boutons: ReadonlyArray<{ type: string; text: string }>): string[] =>
-  boutons.flatMap((b) => (b.type === 'QUICK_REPLY' ? [b.text] : []));
+/** Le texte de la réponse rapide au rang `i` parmi TOUS les boutons du template, ou null : c'est le rang que porte `btn:<i>`. */
+const reponseAuRang = (boutons: ReadonlyArray<{ type: string; text: string }>, i: number): string | null => {
+  const b = boutons[i];
+  return b !== undefined && b.type === 'QUICK_REPLY' ? b.text : null;
+};
+
+/**
+ * 🔴 LA SUITE DU SCÉNARIO EST GARDÉE quand un premier template change (Shopify, et les lignes HubSpot depuis la livraison 7.9
+ * du lot 7) : vrai si une flèche part d'une réponse rapide du bloc (`btn:<i>`) dont le texte n'est plus celui du nouveau
+ * template au MÊME RANG. 🔴 Le rang compte TOUS les boutons (`payloadsDesReponsesRapides`, le payload du clic) : comparer les
+ * seules réponses rapides, mises bout à bout, laissait passer un lien retiré devant elles, et chaque clic aurait pris la
+ * branche de la réponse voisine (relecture de la 7.9).
+ */
+export function suiteDeplacee(graphe: WorkflowGraph, bloc: WorkflowNode, boutons: ReadonlyArray<{ type: string; text: string }>): boolean {
+  const avant = Array.isArray(bloc.data.templateButtons) ? bloc.data.templateButtons as Array<{ type: string; text: string }> : [];
+  return graphe.edges.some((e) => {
+    if (e.source !== bloc.id || typeof e.sourceHandle !== 'string' || !e.sourceHandle.startsWith('btn:')) return false;
+    const i = Number(e.sourceHandle.slice(4));
+    return reponseAuRang(avant, i) !== reponseAuRang(boutons, i);
+  });
+}
 
 /**
  * Le graphe dont le bloc verrouillé reçoit ces données, à sa place ; `null` sans bloc verrouillé. 🔴 Seules les clés du
@@ -335,11 +354,7 @@ export async function brancherLePremierBloc(
   if (wf === null || wf.rayon !== 'shopify') return refus(409, 'Le scénario de cette automation est introuvable.');
   const bloc = blocVerrouille(wf.graph);
   if (bloc === null) return refus(409, 'Le scénario de cette automation n’a plus son premier bloc.');
-  const avant = reponsesRapides(Array.isArray(bloc.data.templateButtons) ? bloc.data.templateButtons as Array<{ type: string; text: string }> : []);
-  const apres = reponsesRapides(boutons);
-  const branche = wf.graph.edges.find((e) => e.source === bloc.id && typeof e.sourceHandle === 'string'
-    && e.sourceHandle.startsWith('btn:') && avant[Number(e.sourceHandle.slice(4))] !== apres[Number(e.sourceHandle.slice(4))]);
-  if (branche !== undefined) {
+  if (suiteDeplacee(wf.graph, bloc, boutons)) {
     return refus(409, `Les réponses rapides de « ${b.modele} » ne sont plus celles d’où part la suite du scénario : modifiez-le dans le builder.`);
   }
   const data = {

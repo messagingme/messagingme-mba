@@ -5060,6 +5060,15 @@ modifiés dans `/ops` (rétablir supprime la ligne), `emails_produit_interrupteu
   (`choixEnVigueur` rend aussi `passage` et `injoignable`), `create_tasks` ne part que donné. Chaque fonction s'allume en
   direct, sans page du oui (décision de Julien du 2026-12-08). La déconnexion par Claude se journalise `hubspot.deconnecte`,
   porte `claude`. Sans connecteur configuré, les outils refusent, comme les routes ne sont pas montées.
+  Les automations (livraison 7.9, fonction `crm`) : `list_hubspot_lines`, `get_hubspot_deal_stages`, `create_hubspot_line`,
+  `set_hubspot_line` et `delete_hubspot_line`, sur les MÊMES fonctions que l'écran (`etatDesLignes`, `creerLigne`,
+  `reglerLigne`, `supprimerLigne`) et le MÊME câblage (`depsLignesHubspot`, `depsHubspotPipelines`). Le premier message
+  (`poserPremierMessage`, `src/hubspot/lignes-gestion.ts`) reprend la mécanique de Shopify sur le rayon `hubspot` : le bloc
+  verrouillé d'une étape ou d'un rendez-vous, le template qui ouvre le scénario d'une ligne de workflow (sans marque). Il
+  exige un template APPROUVÉ, Service hors workflow (le circuit refuse un Marketing à chaque envoi), une source par variable
+  (champ de l'espace, nom ou téléphone, texte fixe, date ; jamais `variable`) ou des indices qui les couvrent toutes, et
+  garde la suite du scénario (`suiteDeplacee`, partagée avec Shopify). Il publie aussitôt (une version programmée est
+  annulée), recopie le bloc dans le brouillon et programme le ménage des templates remplacés.
 - **La conversation lue et répondue depuis la carte HubSpot** (lot 2 de la reprise humaine,
   `src/http/hubspot-conversation.ts`, classe `signature-service`, montée avec `HUBSPOT_SERVICE_SECRET`). Trois routes
   que seul le connecteur appelle, signées comme `POST /hubspot/deal-stage` : `POST /hubspot/conversation/fil` (les
@@ -9509,6 +9518,7 @@ avec elle) garde son test de parité.
 | `src/mba/connaissance.ts` -> `appliquerMutationConnaissance` | les écritures de connaissance de l'agent de Meta, communes à la console, à l'assistant et aux outils de Claude : véritable `agent_id` des consignes, lecture-fusion-écriture de la fiche d'activité, URL, identifiants opaques et politique d'historique après succès Meta |
 | `src/http/mba.ts` -> `lireEtatMba`, `lireCompletionMba`, `lireFaq`, `lireSkill`, `extraireImportFaq`, `appliquerImportFaq`, `essayerMba`, `appliquerDepuisFormulaire`, `supprimerMessageInteractifAvecTrace` | les gestes des onglets de l'agent de Meta, que ses routes et ses outils de Claude (`src/mcp/outils-agent-meta.ts`) appellent tous deux, sur le MÊME câblage (`depsMba` de `src/index.ts`) ; un outil résout le numéro de l'espace côté serveur et n'en reçoit jamais, et un document qu'il dépose se télécharge par le chemin gardé de `add_media` (`deps.medias`) |
 | `src/http/hubspot-choix.ts` -> `choisirFonctionsHubspot` ; `src/http/hubspot-inbox.ts` -> `lireInboxHubspot`, `brancherInboxHubspot` ; `src/http/account.ts` -> `deconnecterPortailHubspot`, `basculerSynchroHubspot` ; `src/http/hubspot-install.ts` -> `lienInstallationHubspot` | les gestes HubSpot de la console, communs à leurs routes et aux outils de Claude (lot 7 du CSM, livraison 7.8) ; le câblage (`depsHubspotConnecteur`, `depsHubspotInstall`, `depsAccount`) sert les deux |
+| `src/hubspot/lignes-gestion.ts` -> `poserPremierMessage` ; `src/shopify/lignes-gestion.ts` -> `suiteDeplacee` | le premier message d'une automation HubSpot depuis Claude (lot 7, livraison 7.9), et la garde des branches d'un premier template, commune à Shopify et HubSpot |
 | `src/http/rcs-channel.ts` -> `activerCanalRcs` | l'activation du canal RCS, commune à la route de l'Accueil et à `connect_rcs_channel` (lot 7 du CSM, livraison 7.6) : la clé essayée chez smsmode, puis enregistrée chiffrée ; jamais rendue, le journal à l'appelant. Le câblage (`depsCanalRcs`, `src/index.ts`) sert les deux, et les outils RCS de Claude (`src/mcp/outils-rcs.ts`, fonction `rcs`) prennent la bibliothèque par le même magasin (`PgRcsMessageStore`) |
 | `src/mba/handoff.ts` -> `reglerModeHandoff`, `reconcilierHandoffSurHoraires` | le passage de main à l'agent de Meta : le choix en base, son application chez Meta et sa réconciliation (`mba_handoff_mode`, § 5) |
 | `src/flow/preparation.ts`, `src/flow/lifecycle.ts` | un formulaire WhatsApp : la préparation SANS écriture (écrans, mappings, champs CRM à assurer, rien de partiel sur un refus), puis l'ordre des effets chez Meta et en base (invariant 59) |

@@ -85,7 +85,7 @@ import { OUTILS_SUPPRESSION, type DepsSuppressionMcp } from './outils-suppressio
 import { OUTILS_SHOPIFY } from './outils-shopify';
 import { OUTILS_KLAVIYO } from './outils-klaviyo';
 import { OUTILS_RCS, type DepsRcsMcp } from './outils-rcs';
-import { OUTILS_HUBSPOT, type DepsHubspotMcp } from './outils-hubspot';
+import { OUTILS_HUBSPOT, OUTILS_HUBSPOT_LIGNES, type DepsHubspotMcp } from './outils-hubspot';
 import { OUTILS_WOOCOMMERCE, type DepsWooMcp } from './outils-woocommerce';
 import { OUTILS_CALENDLY, type DepsEtatCalendly } from './outils-calendly';
 import { OUTILS_GOOGLE_SHEETS, type DepsEtatGoogleSheets } from './outils-google-sheets';
@@ -1684,6 +1684,7 @@ export const OUTILS: OutilMcp[] = [
   ...OUTILS_KLAVIYO,
   ...OUTILS_RCS,
   ...OUTILS_HUBSPOT,
+  ...OUTILS_HUBSPOT_LIGNES,
   ...OUTILS_WOOCOMMERCE,
   // L'intégration Calendly (tâche 9 du plan Calendly) : son état seul, `src/mcp/outils-calendly.ts`.
   ...OUTILS_CALENDLY,

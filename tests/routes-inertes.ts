@@ -1547,6 +1547,26 @@ export const mcpHubspotInerte: Pick<DepsMcp, 'hubspot'> = {
       enqueueHubspotCatchup: neDevraitPasEtreAppelee('hubspot.compte.enqueueHubspotCatchup'),
       audit: journalMuet,
     },
+    // Les automations (livraison 7.9) : aucune ligne, et aucun geste attendu.
+    lignes: {
+      lignes: {
+        lister: async () => [], lire: async () => null, creer: neDevraitPasEtreAppelee('hubspot.lignes.creer'),
+        etapeReglee: async () => false, allumer: neDevraitPasEtreAppelee('hubspot.lignes.allumer'),
+        supprimer: neDevraitPasEtreAppelee('hubspot.lignes.supprimer'),
+      },
+      workflows: {
+        insert: neDevraitPasEtreAppelee('hubspot.workflows.insert'), publish: neDevraitPasEtreAppelee('hubspot.workflows.publish'),
+        getById: async () => null, publicationProgrammee: async () => null, update: neDevraitPasEtreAppelee('hubspot.workflows.update'),
+      },
+      indices: { get: async () => [] },
+      parcours: { arreterParcours: neDevraitPasEtreAppelee('hubspot.parcours.arreterParcours') },
+      modeles: async () => [],
+      champs: async () => [],
+      choix: async () => ({ automations: false, workflows: false }),
+      ligneHubspot: async () => 'sans_numero',
+      menage: { lignes: { desModelesDAutomation: async () => [] }, programmerOubli: neDevraitPasEtreAppelee('hubspot.menage.programmerOubli') },
+    },
+    etapes: null,
   },
 };
 

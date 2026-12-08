@@ -5,6 +5,18 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-08 : les automations HubSpot depuis Claude (lot 7 du CSM, livraison 7.9, plugin 0.3.121)
+
+Cinq outils Entreprise servent l'écran Automation > HubSpot : `list_hubspot_lines`, `get_hubspot_deal_stages`,
+`create_hubspot_line`, `set_hubspot_line` et `delete_hubspot_line`, sur les MÊMES fonctions (`etatDesLignes`,
+`creerLigne`, `reglerLigne`, `supprimerLigne`) et le MÊME câblage (`depsLignesHubspot`, `depsHubspotPipelines`). Une
+fonction neuve, `poserPremierMessage`, pose le premier template d'une ligne comme `set_shopify_message` le fait pour
+Shopify : le bloc verrouillé d'une étape ou d'un rendez-vous, le template qui ouvre le scénario d'une ligne de workflow.
+Elle exige un template approuvé, Service hors workflow, une source par variable (ou des associations qui les couvrent
+toutes), et garde la suite du scénario (`suiteDeplacee`, extraite de Shopify et partagée). L'allumage part en direct
+(décision de Julien). `get_hubspot_state` rend désormais `paused_at` en ISO (jaune de l'essai 363). Reste au lot 7 pour
+HubSpot : les champs importés et les listes (livraison 7.10). Relu par un relecteur indépendant : aucun rouge ; cinq jaunes corrigés dans le lot (les champs de base acceptés comme source, un carrousel refusé, plus de dix variables refusées sur un workflow, la garde des branches lue au vrai rang du bouton, Shopify compris, un brouillon restructuré laissé tel quel), trois au backlog. Vingt mutations, chacune rouge, fichiers restaurés à l'identique.
+
 ## 2026-12-08 : HubSpot depuis Claude, relier, régler, couper (lot 7 du CSM, livraison 7.8, plugin 0.3.120)
 
 Six outils servent les routes HubSpot de la console restées ouvertes au Pro et le lien d'installation : `get_hubspot_state`,

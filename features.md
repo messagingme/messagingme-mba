@@ -7138,10 +7138,16 @@ la synchro en pause et la reprend, et déconnecte, comme Tools > Intégrations >
   et de rendez-vous continuent. La reprise rattrape les analyses manquées.
 - **La déconnexion** : l'espace est délié du portail, comme la « Déconnexion complète » de l'Accueil ; se reconnecter
   redemande l'accord dans HubSpot.
-- **Pas encore** : les automations HubSpot, les champs importés et l'import d'une liste depuis Claude (livraison suivante).
+- **Les automations HubSpot** (Entreprise) : Claude les liste, en crée (une étape de vente, un rendez-vous, ou un scénario
+  qu'un workflow HubSpot lance), pose leur premier message, les allume, les éteint et les supprime, comme l'écran
+  Automation > HubSpot. Le premier message est un modèle approuvé, Service pour une étape ou un rendez-vous, chaque
+  variable prise sur la fiche (les propriétés HubSpot importées, le nom, le téléphone, un texte fixe ou la date) ; la suite
+  du scénario reste celle du builder, et un modèle qui déplacerait ses branches est refusé.
+- **Pas encore** : les champs importés et l'import d'une liste depuis Claude (livraison suivante).
 
-**Statut** : écrit le 8 décembre 2026, en ligne au déploiement de l'API qui le porte. Le lien d'installation est réservé
-à l'offre Entreprise, comme dans la console ; le reste suit l'offre de chaque fonction.
+**Statut** : écrit le 8 décembre 2026 (relier et régler, puis les automations), chaque partie en ligne au déploiement de
+l'API qui la porte. Le lien d'installation et les automations sont réservés à l'offre Entreprise, comme dans la console ;
+le reste suit l'offre de chaque fonction.
 
 ### Les chiffres de l'espace, pour les graphiques de Claude (2026-10-13)
 

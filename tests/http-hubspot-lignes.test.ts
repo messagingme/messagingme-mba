@@ -46,7 +46,10 @@ function app(o: { offre?: Offre; lignes?: LigneHubspot[] } = {}) {
     },
     workflows: {
       insert: async () => ({ id: 'wf-1' }), publish: async () => scenario, getById: async () => scenario, publicationProgrammee: async () => null,
+      update: async () => { throw new Error('update ne devrait pas être appelée'); },
     },
+    // Le premier message (livraison 7.9) n'est pas servi par ces routes : son ménage n'est jamais appelé ici.
+    menage: { lignes: { desModelesDAutomation: async () => [] }, programmerOubli: async () => { throw new Error('programmerOubli ne devrait pas être appelée'); } },
     indices: { get: async () => [] },
     parcours: { arreterParcours: async () => 0 },
     modeles: async () => [],

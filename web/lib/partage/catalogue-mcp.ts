@@ -389,6 +389,12 @@ export const CATALOGUE_MCP = {
   set_hubspot_inbox: { scope: 'mcp:write', exigePersonne: true },
   set_hubspot_sync: { scope: 'mcp:write', exigePersonne: true },
   disconnect_hubspot: { scope: 'mcp:write', exigePersonne: true },
+  // Les automations HubSpot (livraison 7.9) : l'écran Automation > HubSpot, l'Entreprise seule, au nom d'une personne.
+  list_hubspot_lines: { scope: 'mcp:read', exigePersonne: true },
+  get_hubspot_deal_stages: { scope: 'mcp:read', exigePersonne: true },
+  create_hubspot_line: { scope: 'mcp:write', exigePersonne: true },
+  set_hubspot_line: { scope: 'mcp:write', exigePersonne: true },
+  delete_hubspot_line: { scope: 'mcp:write', exigePersonne: true },
   /**
    * Le RCS (lot 7 du CSM, livraison 7.6) : le canal de l'Accueil et la bibliothèque de messages, l'Entreprise seule, au nom
    * d'une personne comme Klaviyo (la clé du fournisseur passe par `connect_rcs_channel`, essayée puis chiffrée, jamais rendue).

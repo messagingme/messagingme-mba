@@ -1,12 +1,21 @@
 # todo.md : backlog
 
+## 🟡 Les automations HubSpot depuis Claude : ce que la relecture de la 7.9 a laissé (2026-12-08)
+
+- `poserPremierMessage` (`src/hubspot/lignes-gestion.ts`) lit le scénario, publie, puis écrit le brouillon sans verrou,
+  comme `set_shopify_message` : une retouche de l'écran Automation > HubSpot dans le même instant serait écrasée.
+- Une ligne dont le scénario ne s'ouvre pas par un bloc template est refusée (409) au lieu d'être réparée : prudent, à
+  revoir si un client la rencontre (l'écran ne fabrique pas de telle ligne).
+- `set_hubspot_line` plafonne la clé d'un champ source à 64 caractères (`sourceDe`, `src/mcp/outils-hubspot.ts`), une
+  limite posée à la main et non dérivée de la création d'un champ.
+
 ## 🟡 HubSpot : ce que la cartographie de la livraison 7.8 a relevé dans la console (2026-12-08)
 
 - L'écran d'import d'une liste dit « L'opt-in n'est jamais présumé » (`web/components/HubspotListImport.tsx`,
   `web/lib/api/compte.ts`), alors que le serveur crée les fiches consentantes (décision du 2026-08-15).
 - L'import d'une liste depuis la console peut purger les plus anciens contacts d'un espace plein qui a coché « le plus
   ancien laisse sa place », sans l'annoncer, et il ne compte pas parmi les opérations lourdes. À reprendre avec
-  `import_hubspot_list` (livraison 7.9), qui annoncera et exigera `delete_oldest` comme `import_contacts`.
+  `import_hubspot_list` (livraison 7.10), qui annoncera et exigera `delete_oldest` comme `import_contacts`.
 - Après une déconnexion complète, la boîte de l'Inbox HubSpot reste posée en base et `GET /hubspot/inbox` la rend encore ;
   un changement de boîte qui échoue peut laisser la base sur l'ancienne, débranchée chez HubSpot.
 - La pause de la synchro ne coupe pas les automations d'étape et de rendez-vous, et l'Accueil ne le dit pas (la

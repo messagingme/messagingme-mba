@@ -94,6 +94,13 @@ class FauxScenarios {
     return publie;
   }
   async getById(id: string, t: string) { const w = this.scenarios.get(id); return w && w.tenantId === t ? w : null; }
+  /** Le brouillon que le builder enregistre (le premier message de la livraison 7.9 y recopie son bloc). */
+  async update(id: string, t: string, patch: { name?: string; graph?: WorkflowGraph }) {
+    const w = this.scenarios.get(id);
+    if (!w || w.tenantId !== t) return { trouve: false, brouillon: false };
+    this.scenarios.set(id, { ...w, ...(patch.name !== undefined ? { name: patch.name } : {}), ...(patch.graph !== undefined ? { draftGraph: patch.graph } : {}) });
+    return { trouve: true, brouillon: patch.graph !== undefined || w.draftGraph !== null };
+  }
   async publicationProgrammee(id: string) { return this.programmes.has(id) ? { graphe: { nodes: [], edges: [] }, le: 'x', par: null } : null; }
   /** Le marchand écrit le template du premier bloc, et le publie. */
   ecrireTemplate(id: string, templateName: string) {
@@ -111,6 +118,7 @@ function banc(o: { champs?: Array<{ key: string; type: string }>; modeles?: Temp
   const arrets: Array<{ prefixe: string; motif: string }> = [];
   const deps: DepsLignesHubspot = {
     lignes, workflows, indices: new FauxIndices(),
+    menage: { lignes: { desModelesDAutomation: async () => [] }, programmerOubli: async () => {} },
     parcours: { arreterParcours: async (_t, cible, motif) => { if ('prefixe' in cible) arrets.push({ prefixe: cible.prefixe, motif }); return 0; } },
     modeles: async () => { if (o.modeles === 'panne') throw new Error('Meta indisponible'); return o.modeles ?? []; },
     champs: async () => (o.champs ?? [{ key: 'hs_date_rdv', type: 'datetime' }, { key: 'hs_ville', type: 'text' }]) as never,

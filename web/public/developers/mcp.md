@@ -416,6 +416,11 @@ Les outils marqués « connexion OAuth requise » agissent au nom d’une person
 | set_hubspot_inbox | mcp:write connexion OAuth requise | Brancher la ligne WhatsApp sur une boîte de l’Inbox HubSpot, ou la débrancher. |
 | set_hubspot_sync | mcp:write connexion OAuth requise | Mettre en pause ou reprendre la synchro HubSpot d’un numéro ; la reprise rattrape les analyses. |
 | disconnect_hubspot | mcp:write connexion OAuth requise | Déconnecter HubSpot : l’espace est délié du portail et ses numéros ne se synchronisent plus. |
+| list_hubspot_lines | mcp:read connexion OAuth requise | Les automations HubSpot : étape de vente, rendez-vous ou workflow, leur scénario, leur premier modèle et leur état. |
+| get_hubspot_deal_stages | mcp:read connexion OAuth requise | Les pipelines de vente du portail HubSpot et leurs étapes, pour régler une automation d’étape. |
+| create_hubspot_line | mcp:write connexion OAuth requise | Créer une automation HubSpot éteinte, avec son scénario : une étape de vente, un rendez-vous ou un workflow. |
+| set_hubspot_line | mcp:write connexion OAuth requise | Poser le premier message d’une automation HubSpot, et l’allumer ou l’éteindre. |
+| delete_hubspot_line | mcp:write connexion OAuth requise | Supprimer une automation HubSpot : ses parcours s’arrêtent, son scénario reste. |
 
 ### RCS
 

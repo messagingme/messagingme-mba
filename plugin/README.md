@@ -199,7 +199,7 @@ The tools of the MCP server, by family:
 - **Chat bubble**: `list_widgets`, `create_widget`, `update_widget`, `delete_widget`
 - **Shopify store**: `connect_shopify`, `set_shopify_message`, `get_shopify_state`, `preview_shopify_customers`, `import_shopify_customers`, `preview_shopify_order_history`, `import_shopify_order_history`, `get_shopify_order_history`, `sync_shopify_customer_tags`, `disconnect_shopify`, `resume_shopify_store`, `withdraw_shopify_consent`, `get_shopify_purchases`
 - **Klaviyo**: `get_klaviyo_state`, `connect_klaviyo`, `sync_klaviyo_segments`, `disconnect_klaviyo`
-- **HubSpot**: `get_hubspot_state`, `connect_hubspot`, `set_hubspot_features`, `set_hubspot_inbox`, `set_hubspot_sync`, `disconnect_hubspot`
+- **HubSpot**: `get_hubspot_state`, `connect_hubspot`, `set_hubspot_features`, `set_hubspot_inbox`, `set_hubspot_sync`, `disconnect_hubspot`, `list_hubspot_lines`, `get_hubspot_deal_stages`, `create_hubspot_line`, `set_hubspot_line`, `delete_hubspot_line`
 - **RCS**: `get_rcs_channel`, `connect_rcs_channel`, `disconnect_rcs_channel`, `list_rcs_messages`, `create_rcs_message`, `update_rcs_message`, `delete_rcs_message`
 - **WooCommerce store**: `connect_woocommerce`, `set_woocommerce_automation`, `get_woocommerce_state`, `preview_woocommerce_order_history`, `import_woocommerce_order_history`, `get_woocommerce_order_history`, `disconnect_woocommerce`
 - **Calendly**: `get_calendly_state`

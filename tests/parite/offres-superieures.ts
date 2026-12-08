@@ -35,7 +35,7 @@ const AUDIENCES_SEGMENT = lot7('les audiences publicitaires construites depuis u
 const CHANNELS_ME = lot7('Channels Me : connexion, liens, publications et demande d’activation');
 const SALESFORCE = lot7('le connecteur Salesforce');
 const BATCH = lot7('l’intégration Batch');
-const HUBSPOT = lot7('HubSpot : les automations, les listes à importer, la correspondance des champs et les étapes de vente (livraison 7.9)');
+const HUBSPOT = lot7('HubSpot : les listes à importer et la correspondance des champs (livraison 7.10)');
 const STATS = lot7('les statistiques des conversations et des parcours des offres supérieures');
 const RAPPORTS = lot7('les rapports programmés des parcours');
 const GROUPES = lot7('les groupes de l’Inbox (Compte & équipe) et leurs membres : servis dès leur livraison par list_groups, create_group, update_group et delete_group (plan du 2026-12-02, lot 2)');
@@ -139,10 +139,11 @@ export const OFFRES_SUPERIEURES: Readonly<Record<string, RouteOffreSuperieure>> 
   'DELETE /workflow-reports/:id': RAPPORTS,
 
   // HubSpot
-  'GET /hubspot/lignes': HUBSPOT,
-  'POST /hubspot/lignes': HUBSPOT,
-  'PUT /hubspot/lignes/:id': HUBSPOT,
-  'DELETE /hubspot/lignes/:id': HUBSPOT,
+  // Les automations HubSpot (livraison 7.9) : les MÊMES fonctions que l'écran Automation > HubSpot.
+  'GET /hubspot/lignes': outil('list_hubspot_lines'),
+  'POST /hubspot/lignes': outil('create_hubspot_line'),
+  'PUT /hubspot/lignes/:id': outil('set_hubspot_line'),
+  'DELETE /hubspot/lignes/:id': outil('delete_hubspot_line'),
 
   // Channels Me
   'GET /channels-me/connection': CHANNELS_ME,
@@ -165,7 +166,7 @@ export const OFFRES_SUPERIEURES: Readonly<Record<string, RouteOffreSuperieure>> 
   'POST /hubspot/install-link': outil('connect_hubspot'),
   'GET /hubspot/champs': HUBSPOT,
   'PUT /hubspot/champs': HUBSPOT,
-  'GET /hubspot/deal-stages': HUBSPOT,
+  'GET /hubspot/deal-stages': outil('get_hubspot_deal_stages'),
 
   // l’agent de Meta (Meta Business Agent)
   'GET /mba-budget': outil('get_meta_agent_budget'),

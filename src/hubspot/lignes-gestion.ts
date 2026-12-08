@@ -2,12 +2,18 @@ import { journaliser } from '../lib/journal';
 import { messageDe } from '../lib/erreur';
 import type { TemplateSummary } from '../meta/templates';
 import type { UserFieldDef } from '../crm/types';
-import type { WorkflowGraph } from '../workflow/graph';
+import type { WorkflowGraph, WorkflowNode } from '../workflow/graph';
 import type { PgWorkflowStore } from '../workflow/store.pg';
 import type { WorkflowExecutor } from '../workflow/executor';
 import { modeleDOuverture } from '../workflow/ouverture-api';
 import type { EtatLigneHubspot } from '../http/hubspot-conversation';
-import { grapheDUneLigne } from '../shopify/lignes-gestion';
+import { avecLePremierBloc, grapheDUneLigne, suiteDeplacee } from '../shopify/lignes-gestion';
+import { programmerMenage, type DepsMenage } from '../workflow/modeles-de-bloc';
+import { VALEUR_ACCEPTEE, modeleLuDe, verdictModele } from '../api/modele-envoi';
+import { LONGUEUR_TEXTE_VARIABLE_MAX } from '../workflow/recette';
+import { entreeDuGraphe } from '../../web/lib/partage/ouverture-scenario';
+import { SOCLE_FIELDS } from '../../web/lib/partage/champs';
+import { VARIABLES_WORKFLOW_MAX } from '../http/hubspot-workflow';
 import { blocVerrouille, premierBloc, type LecturesPremierBloc } from '../shopify/premier-bloc';
 import { prefixeHubspot } from './origine';
 import type { PgLignesHubspot } from './lignes.pg';
@@ -31,7 +37,9 @@ export interface DepsLignesHubspot {
   /** Le magasin des lignes, ENTIER (ses méthodes lisent `this`). */
   lignes: Pick<PgLignesHubspot, 'lister' | 'lire' | 'creer' | 'etapeReglee' | 'allumer' | 'supprimer'>;
   /** Le magasin des scénarios, ENTIER. */
-  workflows: Pick<PgWorkflowStore, 'insert' | 'publish' | 'getById' | 'publicationProgrammee'>;
+  workflows: Pick<PgWorkflowStore, 'insert' | 'publish' | 'getById' | 'publicationProgrammee' | 'update'>;
+  /** Le ménage des templates remplacés au premier message d'une ligne (`programmerMenage`), le MÊME que Shopify. */
+  menage: DepsMenage;
   /** Les indices des templates (`template_param_hints`), ENTIERS : ce que lit le premier bloc. */
   indices: LecturesPremierBloc['indices'];
   /** L'exécuteur des parcours, ENTIER. */
@@ -46,7 +54,7 @@ export interface DepsLignesHubspot {
   ligneHubspot(tenantId: string): Promise<EtatLigneHubspot>;
 }
 
-export type Refus = { ok: false; statut: 400 | 404 | 409; message: string; code?: string };
+export type Refus = { ok: false; statut: 400 | 404 | 409 | 422 | 503; message: string; code?: string };
 export type Issue<T> = { ok: true; valeur: T } | Refus;
 const refus = (statut: Refus['statut'], message: string, code?: string): Refus => ({ ok: false, statut, message, ...(code ? { code } : {}) });
 
@@ -187,4 +195,141 @@ export async function supprimerLigne(deps: DepsLignesHubspot, tenantId: string, 
   if (l === null || !(await deps.lignes.supprimer(tenantId, id))) return refus(404, REFUS_LIGNE_INCONNUE);
   await arreterLesParcours(deps, tenantId, l, 'ligne HubSpot supprimée');
   return { ok: true, valeur: null };
+}
+
+/**
+ * Une source de variable du premier message d'une ligne : ce qu'une ligne HubSpot sait remplir depuis la FICHE (décision 38 :
+ * la route y a écrit les champs `hs_*` avant). Jamais une donnée d'événement (`variable`), que ces lignes n'ont pas : le
+ * circuit refuserait chaque envoi (`donnee_manquante`).
+ */
+export type SourcePremierMessage =
+  | { type: 'field'; key: string }
+  | { type: 'attribute'; key: 'name' | 'phone' }
+  | { type: 'literal'; value: string }
+  | { type: 'now' };
+
+/** Un texte fixe : ce que Meta accepte à chaque envoi (`VALEUR_ACCEPTEE`), la borne de la recette. */
+export const TEXTE_FIXE_MAX = LONGUEUR_TEXTE_VARIABLE_MAX;
+
+export interface PremierMessagePose {
+  ligne: LigneHubspotVue;
+  /** Une version programmée du scénario attendait Meta : cette publication l'a annulée. */
+  programmationAnnulee: boolean;
+}
+
+/** Le bloc template qui ouvre le scénario d'une ligne de workflow (sans marque, décision 41), ou null. */
+function blocDOuverture(graphe: WorkflowGraph): WorkflowNode | null {
+  const e = entreeDuGraphe(graphe);
+  return e !== null && e.type === 'template' ? e : null;
+}
+
+/** Le bloc qui reçoit le premier message : le bloc verrouillé (étape, rendez-vous), ou le template d'ouverture (workflow). */
+const blocDuPremierMessage = (famille: FamilleLigneHubspot, graphe: WorkflowGraph): WorkflowNode | null =>
+  (famille === 'workflow' ? blocDOuverture(graphe) : blocVerrouille(graphe));
+
+/**
+ * Le brouillon reçoit-il le même bloc ? Le bloc verrouillé ne bouge pas (sa marque le tient). Celui d'une ligne de workflow, si
+ * le brouillon s'ouvre encore par le MÊME bloc et que ses branches suivent : un brouillon restructuré est laissé tel quel
+ * (relecture de la 7.9).
+ */
+function brouillonSuit(famille: FamilleLigneHubspot, brouillon: WorkflowGraph, blocPublie: string, boutons: ReadonlyArray<{ type: string; text: string }>): boolean {
+  if (famille !== 'workflow') return true;
+  const b = blocDOuverture(brouillon);
+  return b !== null && b.id === blocPublie && !suiteDeplacee(brouillon, b, boutons);
+}
+
+/** Le graphe dont ce bloc reçoit ces données, à sa place (la marque d'un bloc verrouillé reste posée par `avecLePremierBloc`). */
+function avecLePremierMessage(famille: FamilleLigneHubspot, graphe: WorkflowGraph, data: Record<string, unknown>): WorkflowGraph | null {
+  if (famille !== 'workflow') return avecLePremierBloc(graphe, data);
+  const bloc = blocDOuverture(graphe);
+  if (bloc === null) return null;
+  return { nodes: graphe.nodes.map((n) => (n.id === bloc.id ? { ...n, data: { ...n.data, ...data } } : n)), edges: graphe.edges };
+}
+
+/**
+ * LE PREMIER MESSAGE D'UNE LIGNE (lot 7 du CSM, livraison 7.9) : la mécanique de Shopify (`brancherLePremierBloc`) sur le
+ * rayon `hubspot`, pour l'outil `set_hubspot_line`. Une ligne d'étape ou de rendez-vous reçoit le template dans son bloc
+ * verrouillé, une ligne de workflow dans le template qui ouvre son scénario. Trois gardes :
+ * - le template est APPROUVÉ chez Meta, et Service pour une étape ou un rendez-vous (le circuit refuse un Marketing à chaque
+ *   envoi : ces lignes n'ont aucun accord marketing) ;
+ * - chaque variable a sa source, une fois, dans l'ordre ; sans `variables`, les associations de la console (les indices du
+ *   template) doivent les couvrir toutes ;
+ * - 🔴 la suite du scénario est gardée : un template dont les réponses rapides ne mènent plus aux mêmes branches est refusé.
+ * Le publié change aussitôt (une version programmée est annulée et le dit), le brouillon reçoit le même bloc, et le ménage
+ * des templates remplacés est programmé, comme pour Shopify. Rien n'est écrit sur un refus.
+ */
+export async function poserPremierMessage(
+  deps: DepsLignesHubspot, tenantId: string, id: string,
+  m: { modele: string; langue: string; variables?: readonly SourcePremierMessage[] },
+): Promise<Issue<PremierMessagePose>> {
+  const l = await deps.lignes.lire(tenantId, id);
+  if (l === null) return refus(404, REFUS_LIGNE_INCONNUE);
+  // La liste chez Meta d'abord : illisible, le geste est refusé AVANT toute écriture.
+  const liste = await lireModeles(deps, tenantId);
+  if (liste === null) return refus(503, 'La liste des templates n’a pas pu être lue chez Meta : réessayez dans un instant.');
+  const tpl = liste.find((t) => t.name === m.modele && t.language === m.langue);
+  if (tpl === undefined) return refus(422, `Le template « ${m.modele} » (${m.langue}) n’existe pas chez Meta pour cet espace.`);
+  const v = verdictModele(modeleLuDe(tpl), m.langue);
+  if (v.statut !== 'approuve') {
+    const pourquoi = v.statut === 'non_envoyable' ? v.raison
+      : v.statut === 'categorie_non_admise' ? `sa catégorie (${v.categorie}) ne part pas d’une ligne`
+        : `il n’est pas approuvé chez Meta (statut ${tpl.status})`;
+    return refus(409, `Le template « ${m.modele} » ne peut pas ouvrir cette ligne : ${pourquoi}.`);
+  }
+  if (tpl.isCarousel) return refus(422, `« ${m.modele} » est un carrousel : ses cartes se règlent dans le builder, pas ici.`);
+  if (l.famille === 'workflow' && v.variables > VARIABLES_WORKFLOW_MAX) {
+    return refus(422, `« ${m.modele} » a ${v.variables} variables : l'action de workflow HubSpot en envoie ${VARIABLES_WORKFLOW_MAX} au plus.`);
+  }
+  if (l.famille !== 'workflow' && v.categorie !== 'utility') {
+    return refus(422, `Une ligne d’étape ou de rendez-vous n’envoie qu’un template Service (Utility) : « ${m.modele} » est ${v.categorie}, et ces lignes n’ont aucun accord marketing.`);
+  }
+  // Les variables : une source par position, ou les associations de la console qui les couvrent toutes.
+  if (m.variables !== undefined) {
+    if (m.variables.length !== v.variables) {
+      return refus(400, `Le template « ${m.modele} » a ${v.variables} variable(s) : donnez une source pour chacune, dans l’ordre.`);
+    }
+    // Les champs de l'espace PLUS les champs de base (prénom, nom, e-mail), qui n'entrent dans `user_fields` qu'à leur
+    // première écriture : la même liste que la recette (`scenarios-api.ts`) et la cible (relecture de la 7.9).
+    const champs = m.variables.some((s) => s.type === 'field')
+      ? new Set([...(await deps.champs(tenantId)).map((c) => c.key), ...SOCLE_FIELDS.map((s) => s.key)]) : new Set<string>();
+    for (const [i, s] of m.variables.entries()) {
+      if (s.type === 'field' && !champs.has(s.key)) return refus(400, `Variable {{${i + 1}}} : le champ « ${s.key} » n’existe pas dans cet espace.`);
+      if (s.type === 'literal' && (s.value.trim() === '' || s.value.length > TEXTE_FIXE_MAX || !VALEUR_ACCEPTEE.test(s.value))) {
+        return refus(400, `Variable {{${i + 1}}} : un texte fixe non vide, sans retour à la ligne, sans tabulation ni plus de quatre espaces de suite (${TEXTE_FIXE_MAX} caractères au plus).`);
+      }
+    }
+  } else if (v.variables > 0) {
+    const indices = await deps.indices.get(tenantId, m.modele, m.langue);
+    const couvertes = new Set(indices.map((x) => x.position));
+    for (let p = 1; p <= v.variables; p += 1) {
+      if (!couvertes.has(p)) return refus(400, `Le template « ${m.modele} » a ${v.variables} variable(s) et la console n’associe rien à {{${p}}} : donnez les variables.`);
+    }
+  }
+  const wf = await deps.workflows.getById(l.workflowId, tenantId);
+  if (wf === null || wf.rayon !== 'hubspot') return refus(409, 'Le scénario de cette ligne est introuvable.');
+  const bloc = blocDuPremierMessage(l.famille, wf.graph);
+  if (bloc === null || bloc.type !== 'template') {
+    return refus(409, l.famille === 'workflow'
+      ? 'Le scénario de cette ligne ne commence pas par un template : modifiez-le dans le builder.'
+      : 'Le scénario de cette ligne n’a plus son premier bloc.');
+  }
+  const boutons = (tpl.buttons ?? []).map((x) => ({ type: x.type, text: x.text }));
+  if (suiteDeplacee(wf.graph, bloc, boutons)) {
+    return refus(409, `Les réponses rapides de « ${m.modele} » ne sont plus celles d’où part la suite du scénario : modifiez-le dans le builder.`);
+  }
+  const data = {
+    // Les cartes d'un carrousel suivent le template, comme au choix dans le constructeur : celles de l'ancien ne valent plus.
+    templateName: m.modele, language: m.langue, templateButtons: boutons, templateCards: [],
+    variables: (m.variables ?? []).map((source, i) => ({ position: i + 1, source })),
+  };
+  const publie = avecLePremierMessage(l.famille, wf.graph, data);
+  if (publie === null) return refus(409, 'Le scénario de cette ligne n’a plus son premier bloc.');
+  const programmee = await deps.workflows.publicationProgrammee(wf.id, tenantId);
+  await deps.workflows.publish(wf.id, tenantId, publie);
+  await programmerMenage(deps.menage, tenantId, 'hubspot', wf.graph, publie);
+  const brouillon = wf.draftGraph && brouillonSuit(l.famille, wf.draftGraph, bloc.id, boutons) ? avecLePremierMessage(l.famille, wf.draftGraph, data) : null;
+  if (brouillon !== null) await deps.workflows.update(wf.id, tenantId, { graph: brouillon });
+  const relue = await deps.lignes.lire(tenantId, id);
+  if (relue === null) return refus(404, REFUS_LIGNE_INCONNUE);
+  return { ok: true, valeur: { ligne: await vueDe(deps, tenantId, relue, liste), programmationAnnulee: programmee !== null } };
 }

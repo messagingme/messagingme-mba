@@ -8,6 +8,7 @@ import type { ChoixHubspotEcrit } from '../src/settings/store.pg';
 import type { LigneEspace } from '../src/hubspot/inbox';
 import type { Fonction } from '../src/offres/offres';
 import type { AuditSink } from '../src/audit/journal';
+import { mcpHubspotInerte } from './routes-inertes';
 
 /**
  * LES SIX OUTILS HUBSPOT DE CLAUDE (lot 7 du CSM virtuel, livraison 7.8), devant un portail, un choix, une Inbox et des
@@ -42,7 +43,8 @@ class FauxNumeros {
     const x = this.n.get(id);
     if (!x || x.tenant !== t) return { updated: false, resumedFrom: null };
     const resumedFrom = connected && x.pause !== null ? x.pause : null;
-    if (!connected && x.relie) x.pause = '2026-12-08T09:00:00.000Z';
+    // Le format que rend la base (`hubspot_paused_at` en texte) : l'outil le rend en ISO (essai 363).
+    if (!connected && x.relie) x.pause = '2026-12-08 09:00:00.123456+00';
     if (connected) x.pause = null;
     x.relie = connected;
     return { updated: true, resumedFrom };
@@ -145,6 +147,9 @@ function monter(o: Options = {}) {
       },
       audit,
     },
+    // Les automations (livraison 7.9) ont leurs propres tests (`tests/mcp-hubspot-lignes.test.ts`).
+    lignes: mcpHubspotInerte.hubspot.lignes,
+    etapes: null,
   };
   return { deps: { hubspot } as unknown as DepsMcp, choix, ecrits, modes, allumages, branchements, rattrapages, journal, inbox, numeros };
 }
@@ -301,6 +306,7 @@ describe('set_hubspot_sync', () => {
     const m = monter();
     expect(await outil('set_hubspot_sync').executer(m.deps, T, { active: false }, MOI)).toEqual({ phone_number_id: 'pn-1', active: false, catchup_triggered: false });
     expect(m.numeros.n.get('pn-1')).toMatchObject({ relie: false, pause: expect.any(String) });
+    expect(await outil('get_hubspot_state').executer(m.deps, T, {}, MOI)).toMatchObject({ sync: { active: false, paused_at: '2026-12-08T09:00:00.123Z' } });
     expect(await outil('set_hubspot_sync').executer(m.deps, T, { active: true }, MOI)).toEqual({ phone_number_id: 'pn-1', active: true, catchup_triggered: true });
     expect(m.rattrapages).toEqual([T]);
   });

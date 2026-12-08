@@ -75,18 +75,57 @@ Intégrations > HubSpot ; `set_hubspot_features` bascule une fonction sans effet
 `set_hubspot_sync` met en pause puis reprend ; `connect_hubspot` rend un lien, jamais cliqué. `disconnect_hubspot` ne se
 joue qu'avec l'accord de Julien : il révoque le jeton si l'espace est le dernier relié au portail.
 
-## Livraison 7.9 : les automations, les champs et les listes (Entreprise, `crm`)
+## Livraison 7.9 : les automations HubSpot (Entreprise, `crm`)
+
+Écrite le 2026-12-08 au soir, à l'ouverture de la livraison ; la fin de l'ancienne 7.9 (les champs et les listes) devient
+la 7.10, pour garder un lot que la relecture tient en une fois.
 
 | Outil | Route servie | Nature |
 |---|---|---|
-| `list_hubspot_lines` | `GET /hubspot/lignes`, `GET /hubspot/deal-stages` | lecture |
+| `list_hubspot_lines` | `GET /hubspot/lignes` | lecture : les lignes, leur scénario, leur premier modèle et son statut chez Meta |
+| `get_hubspot_deal_stages` | `GET /hubspot/deal-stages` | lecture : les pipelines et étapes de vente du portail |
 | `create_hubspot_line` | `POST /hubspot/lignes` | écriture : la ligne naît éteinte, son scénario publié |
-| `set_hubspot_line` | `PUT /hubspot/lignes/:id`, et le premier message de la ligne | écriture |
+| `set_hubspot_line` | `PUT /hubspot/lignes/:id`, et le premier message | écriture : premier message, puis interrupteur |
 | `delete_hubspot_line` | `DELETE /hubspot/lignes/:id` | écriture destructive |
+
+Les MÊMES fonctions que l'écran Automation > HubSpot (`etatDesLignes`, `creerLigne`, `reglerLigne`, `supprimerLigne`,
+`src/hubspot/lignes-gestion.ts`) ; le câblage (`src/index.ts`, annonce et plomberie) sort leurs dépendances en constante.
+L'allumage part en direct (décision 1 de Julien).
+
+**Le premier message** (`poserPremierMessage`, neuve, dans `lignes-gestion.ts`) : la mécanique de Shopify
+(`brancherLePremierBloc`) sur le rayon `hubspot`. Une ligne d'étape ou de rendez-vous reçoit le modèle dans son bloc
+verrouillé ; une ligne de workflow, dans le bloc template qui ouvre son scénario. Trois gardes, tenues par des tests :
+- le modèle est APPROUVÉ chez Meta, et de catégorie Service pour une étape ou un rendez-vous (le circuit refuse un
+  Marketing à chaque envoi, sans accord marketing possible sur ces lignes) ;
+- chaque variable du modèle a sa source, une fois : un champ de l'espace (les propriétés `hs_*` importées), le nom ou le
+  téléphone de la fiche, un texte fixe ou la date du jour ; jamais une donnée d'événement (`variable`), que ces lignes
+  n'ont pas ;
+- la suite du scénario est gardée : un modèle dont les réponses rapides ne mènent plus aux mêmes branches est refusé.
+La version en ligne change aussitôt, une version programmée est annulée et dite, le brouillon reçoit le même bloc, et le
+ménage des modèles remplacés est programmé (`programmerMenage`), comme pour Shopify.
+
+### Tests
+
+- `tests/mcp-hubspot-lignes.test.ts` : créer chaque famille (la ligne éteinte, la configuration jugée par `lireConfig`,
+  l'étape déjà réglée refusée) ; le premier message posé puis relu par `list_hubspot_lines`, chaque garde vue rouge ;
+  allumer refusé « à compléter » sans premier message, puis accepté ; éteindre et supprimer arrêtent les parcours ; une ligne
+  d'un autre espace est inconnue ; les étapes de vente lues, un portail non relié dit `connected: false`.
+- Les routes gardent leurs tests (`tests/http-hubspot-lignes.test.ts`, `tests/hubspot-lignes.test.ts`).
+
+### Méthode de livraison
+
+**Implémenteur par livraison** (moi), une relecture indépendante et des mutations : une ligne allumée écrit à des clients
+sans relecture, et le premier message republie un scénario en production. L'essai réel, sur la SANDBOX : une ligne de
+rendez-vous créée éteinte, son premier message posé avec un modèle Service approuvé, relue, allumée puis éteinte sans
+qu'aucun contact ne soit dû dans la fenêtre (vérifié avant), puis supprimée.
+
+## Livraison 7.10 : les champs importés et les listes (Entreprise, `crm`)
+
+| Outil | Route servie | Nature |
+|---|---|---|
 | `get_hubspot_fields` | `GET /hubspot/champs` | lecture |
 | `set_hubspot_fields` | `PUT /hubspot/champs` | écriture |
 | `list_hubspot_lists` | `GET /hubspot/lists` | lecture |
-| `import_hubspot_list` | `POST /hubspot/import` | écriture |
+| `import_hubspot_list` | `POST /hubspot/import` | écriture : comme la console, avec l'annonce et `delete_oldest` de `import_contacts` |
 
-Le premier message d'une ligne réutilise la mécanique de Shopify (`brancherLePremierBloc`, le bloc verrouillé), adaptée
-au rayon `hubspot` ; le détail, ses tests et son essai réel s'écrivent à l'ouverture de la livraison, sur la même méthode.
+Le détail, ses tests et son essai réel s'écrivent à l'ouverture de la livraison, sur la même méthode.

@@ -5735,6 +5735,11 @@ Tools marked "OAuth connection required" act on behalf of a person: an API key d
 | set_hubspot_inbox | mcp:write OAuth connection required | Plug the WhatsApp line into a HubSpot Inbox, or unplug it. |
 | set_hubspot_sync | mcp:write OAuth connection required | Pause or resume the HubSpot sync of a number; resuming catches the analyses up. |
 | disconnect_hubspot | mcp:write OAuth connection required | Disconnect HubSpot: the workspace is unlinked from the portal and its numbers stop syncing. |
+| list_hubspot_lines | mcp:read OAuth connection required | The HubSpot automations: deal stage, meeting or workflow, their scenario, their first template and their state. |
+| get_hubspot_deal_stages | mcp:read OAuth connection required | The deal pipelines of the HubSpot portal and their stages, to set a deal-stage automation. |
+| create_hubspot_line | mcp:write OAuth connection required | Create a HubSpot automation, off, with its scenario: a deal stage, a meeting or a workflow. |
+| set_hubspot_line | mcp:write OAuth connection required | Set the first message of a HubSpot automation, and turn it on or off. |
+| delete_hubspot_line | mcp:write OAuth connection required | Delete a HubSpot automation: its journeys stop, its scenario stays. |
 
 ### RCS
 

@@ -171,6 +171,7 @@ import { balayerRendezVous, type DepsRendezVous } from './hubspot/rendez-vous';
 import type { HubspotInboxRouteDeps } from './http/hubspot-inbox';
 import type { HubspotChoixRouteDeps } from './http/hubspot-choix';
 import type { HubspotInstallRouteDeps } from './http/hubspot-install';
+import type { DepsLignesHubspot } from './hubspot/lignes-gestion';
 import type { HubspotChampsRouteDeps } from './http/hubspot-champs';
 import type { HubspotEventRouteDeps } from './http/hubspot-events';
 import { etatLigneHubspot, type HubspotConversationDeps } from './http/hubspot-conversation';
@@ -3144,6 +3145,31 @@ async function main(): Promise<void> {
         } satisfies HubspotInboxRouteDeps,
       }
     : null;
+  /**
+   * Automation > HubSpot (menu « Scénario », lot 6b) : les lignes d'étape, de rendez-vous et de scénarios lancés par un
+   * workflow. Les magasins et l'exécuteur ENTIERS (leurs méthodes lisent `this`) ; les templates, la MÊME liste que le
+   * catalogue (une minute de cache) ; les interrupteurs de Tools > Intégrations et la ligne, relus à chaque lecture. Le MÊME
+   * objet pour les routes et pour Claude (lot 7 du CSM, livraison 7.9), avec le ménage des templates remplacés au premier
+   * message d'une ligne, le MÊME que Shopify.
+   */
+  const depsLignesHubspot: DepsLignesHubspot = {
+    lignes: lignesHubspot,
+    workflows: workflowStore,
+    indices: templateHintStore,
+    parcours: workflowRuntime.executor,
+    modeles: listerModeles,
+    champs: (t) => fieldStore.list(t),
+    choix: (t) => settingsStore.lireChoixHubspot(t),
+    ligneHubspot: async (t) => etatLigneHubspot(await phoneStatusStore.getPhoneNumber(t)),
+    menage: menageDesModeles,
+  };
+  // Les étapes de vente du portail (même canal service que l'import) : la MÊME lecture pour la route et pour Claude.
+  const depsHubspotPipelines = config.HUBSPOT_SERVICE_URL
+    ? {
+        fetchDealStages: (tenant: string) =>
+          fetchHubspotDealStages({ baseUrl: config.HUBSPOT_SERVICE_URL, secret: config.HUBSPOT_SERVICE_SECRET, transport }, tenant),
+      }
+    : null;
   // Émission du lien d'install/re-consentement HubSpot signé (admin-only). Vide si l'origine publique du connecteur
   // ou le secret ne sont pas configurés -> la route répond 503, le front garde son bouton.
   const depsHubspotInstall: HubspotInstallRouteDeps = {
@@ -3748,13 +3774,11 @@ async function main(): Promise<void> {
             importList: (tenant: string, listId: string, listName: string) =>
               importHubspotList({ baseUrl: config.HUBSPOT_SERVICE_URL, secret: config.HUBSPOT_SERVICE_SECRET, transport }, { contacts: contactStore, userFields: fieldStore }, tenant, listId, listName),
           },
-          // Étapes de deal : même canal service, mais aucun rapport avec le réglage « listes » (cf. la route).
-          hubspotPipelines: {
-            fetchDealStages: (tenant: string) =>
-              fetchHubspotDealStages({ baseUrl: config.HUBSPOT_SERVICE_URL, secret: config.HUBSPOT_SERVICE_SECRET, transport }, tenant),
-          },
         }
       : {}),
+    // Étapes de deal : même canal service, mais aucun rapport avec le réglage « listes » (cf. la route) ; le MÊME objet que
+    // l'outil `get_hubspot_deal_stages` (`depsHubspotPipelines`, plus haut).
+    ...(depsHubspotPipelines ? { hubspotPipelines: depsHubspotPipelines } : {}),
     // Le lien d'installation HubSpot : le MÊME objet que l'outil `connect_hubspot` (`depsHubspotInstall`, plus haut).
     hubspotInstall: depsHubspotInstall,
     // Le choix des fonctions HubSpot (lot 1bis) et l'Inbox : montés seulement avec un connecteur, les MÊMES objets que
@@ -4266,23 +4290,8 @@ async function main(): Promise<void> {
     // Automations : déclencher un scénario sur un événement (mot-clé, nouveau contact, tag ajouté). Le MÊME câblage que
     // les outils de Claude et le oui (B10, livraison 7d).
     automations: depsAutomations,
-    /**
-     * Automation > HubSpot (menu « Scénario », lot 6b) : les lignes d'étape, de rendez-vous et de scénarios lancés par un
-     * workflow. Les magasins et l'exécuteur ENTIERS (leurs méthodes lisent `this`) ; les templates, la MÊME liste que le
-     * catalogue (une minute de cache) ; les interrupteurs de Tools > Intégrations et la ligne, relus à chaque lecture.
-     */
-    hubspotLignes: {
-      gestion: {
-        lignes: lignesHubspot,
-        workflows: workflowStore,
-        indices: templateHintStore,
-        parcours: workflowRuntime.executor,
-        modeles: listerModeles,
-        champs: (t) => fieldStore.list(t),
-        choix: (t) => settingsStore.lireChoixHubspot(t),
-        ligneHubspot: async (t) => etatLigneHubspot(await phoneStatusStore.getPhoneNumber(t)),
-      },
-    },
+    // Automation > HubSpot (menu « Scénario », lot 6b) : le MÊME objet que les outils de Claude (`depsLignesHubspot`, plus haut).
+    hubspotLignes: { gestion: depsLignesHubspot },
     // Chaîne WhatsApp (Channels Me) : publier un post dont le bouton démarre un scénario.
     channelsMe: {
       connexions: channelsMeConnections,
@@ -4804,7 +4813,11 @@ async function main(): Promise<void> {
         // Le RCS (lot 7 du CSM, livraison 7.6) : le MÊME câblage que l'Accueil et la page Messages RCS.
         rcs: { canal: depsCanalRcs, messages: rcsMessageStore },
         // HubSpot (lot 7 du CSM, livraison 7.8) : les MÊMES objets que Tools > Intégrations > HubSpot et l'Accueil.
-        hubspot: { connecteur: depsHubspotConnecteur, installation: depsHubspotInstall, compte: depsAccount },
+        hubspot: {
+          connecteur: depsHubspotConnecteur, installation: depsHubspotInstall, compte: depsAccount,
+          // Les automations HubSpot et les étapes de vente (livraison 7.9) : les MÊMES objets que leurs routes.
+          lignes: depsLignesHubspot, etapes: depsHubspotPipelines,
+        },
         // L'intégration WooCommerce (lot 2, temps 2b) : la MÊME gestion que la carte et l'écran Automation ; le magasin ENTIER.
         woocommerce: { gestion: gestionWoo, lignes: lignesWoo, store: wooStore, reprise: repriseWoo },
         // L'intégration Calendly (tâche 9) : la MÊME lecture que la carte, le magasin ENTIER (ses méthodes lisent `this`).
