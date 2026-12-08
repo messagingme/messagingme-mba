@@ -10,6 +10,7 @@ import {
   MAX_BOUTONS_TEMPLATE, MAX_FICHIERS_RECETTE, MAX_TEXTE_BOUTON_TEMPLATE, NOM_SCENARIO_MAX, OPERATIONS_MAX, PROFONDEUR_MAX_RECETTE,
   REMPLIR_AVEC, SECONDES_ATTENTE_MAX, TEXTE_FORMULAIRE_MAX, TEXTE_QUESTION_MAX, TITRE_LIGNE_MAX, UNITES_ATTENTE, UNITES_ECHEANCE,
   VALEUR_CHAMP_RECETTE_MAX, FORMES_ETAPE, schemaRecetteDoc, LIEN_TEXTE_MAX,
+  RCS_BOUTONS_AVEC_IMAGE_MAX, RCS_BOUTONS_MAX, RCS_IMAGE_URL_MAX, RCS_LIBELLE_MAX, RCS_TEXTE_AVEC_IMAGE_MAX, RCS_TEXTE_RECETTE_MAX,
 } from '../src/workflow/recette';
 import { MAX_NODES } from '../src/workflow/graph';
 import { SORTIE_MAX } from '../src/workflow/simulation';
@@ -123,6 +124,8 @@ describe('les outils MCP des scénarios', () => {
       SECONDES_ATTENTE_MAX, ATTENTE_MAX_JOURS, TEXTE_FORMULAIRE_MAX, BOUTON_FORMULAIRE_MAX, LIGNES_EXTRACTION_MAX, CHEMIN_EXTRACTION_MAX,
       // L'E-mail, l'Appel API et la Fonction JS (B10, livraison 7g-8).
       DESTINATAIRES_EMAIL_MAX, ADRESSE_EMAIL_MAX, CODE_JS_MAX,
+      // Le message RCS (lot 7, livraison 7.7) : celles de la bibliothèque, et les champs de ses boutons.
+      RCS_TEXTE_RECETTE_MAX, RCS_TEXTE_AVEC_IMAGE_MAX, RCS_BOUTONS_MAX, RCS_BOUTONS_AVEC_IMAGE_MAX, RCS_IMAGE_URL_MAX, RCS_LIBELLE_MAX, 100, 500,
     ]) expect(annonce, String(borne)).toMatch(new RegExp(`(^|[^0-9])${borne}([^0-9]|$)`));
     for (const mot of [
       'https', 'template', 'message', 'agent', 'humain', 'boutons', 'reponses', 'autre_reponse', 'suite', 'fichier',
@@ -134,6 +137,8 @@ describe('les outils MCP des scénarios', () => {
       // 7g-8.
       'email', 'boite', 'modele', 'destinataires', 'adresse', 'list_email_accounts', 'list_email_templates', 'appel_api', 'appel_id',
       'list_connector_calls', 'fonction_js', 'code', SOURCE_MAINTENANT, 'test_js_function',
+      // 7.7.
+      'rcs', 'image', 'si_injoignable', 'reply', 'openUrl', 'dial', 'calendar', 'showLocation', 'requestLocation', 'get_rcs_channel',
     ]) {
       expect(annonce, mot).toContain(mot);
     }

@@ -34,6 +34,7 @@ import {
   AIDE_ANALYSE_CONDITION, CHAMP_DERNIER_MESSAGE, CHAMP_LANGUE, CHAMP_PAYS, CLAUSES_FAMILLE_MAX, DUREE_CONDITION_MAX_JOURS, FAMILLES_CONDITION_MAX,
   NOM_FAMILLE_MAX, OPERATEURS_DATE, OPERATEURS_JSON, OPERATEURS_LANGUE, OPERATEURS_NOMBRE, OPERATEURS_OUI_NON, OPERATEURS_TEXTE,
   PAYS_CONDITION_MAX, SORTIES_AGENT_MAX, LIEN_TEXTE_MAX,
+  RCS_BOUTONS_AVEC_IMAGE_MAX, RCS_BOUTONS_MAX, RCS_IMAGE_URL_MAX, RCS_LIBELLE_MAX, RCS_TEXTE_AVEC_IMAGE_MAX, RCS_TEXTE_RECETTE_MAX,
 } from '../workflow/recette';
 import {
   creerScenario, lireScenarioEnLecture, remplacerScenario, renommerScenario, supprimerScenario, type DepsScenariosApi, type ResultatScenario,
@@ -235,6 +236,20 @@ const FORME_ETAPE = 'A step is an object with EXACTLY ONE of these forms. '
   + '(vers_mba or humain, after actions or conditions; never after an attente, refused like a wait before a send) is '
   + 'written with ouverture null, for an automation, the default responder or an AI agent tool to start it; a send (send_scenario_to_contact, launch_campaign, POST /v1/sends) '
   + 'refuses it. '
+  + '(15) { "rcs": { "texte", "image"?, "boutons"? }, "reponses"?, "si_injoignable"?, "suite"? }: an RCS message, the "RCS message" '
+  + 'block of the console, sent through the RCS channel of the workspace (get_rcs_channel; Enterprise plan). '
+  + `"texte": ${RCS_TEXTE_RECETTE_MAX} characters, ${RCS_TEXTE_AVEC_IMAGE_MAX} with an image; a {{field}} is filled from the contact's `
+  + `record. "image": the https address of a JPEG, PNG or GIF header image (${RCS_IMAGE_URL_MAX} characters), which makes the message a card. `
+  + `"boutons": up to ${RCS_BOUTONS_MAX} buttons (${RCS_BOUTONS_AVEC_IMAGE_MAX} with an image), in the order the contact sees them, `
+  + 'each one of the six forms of create_rcs_message, without postbackData: { "kind": "reply", "text" }, { "kind": "openUrl", '
+  + '"text", "url" }, { "kind": "dial", "text", "phoneNumber" }, { "kind": "calendar", "text", "title" (100 characters), '
+  + '"description"? (500), "startAt", "endAt" (YYYY-MM-DDTHH:MM:SS, or a {{field}}) }, { "kind": "showLocation", "text", '
+  + `"latitude", "longitude", "label"? (100) }, { "kind": "requestLocation", "text" }; "text" ${RCS_LIBELLE_MAX} characters, never blank, two `
+  + 'reply buttons never with the same text. "reponses": one { "texte", "suite" } per reply button, "texte" being its exact '
+  + 'text; EVERY reply button needs one, if need be { "humain": {} }. "si_injoignable": the step when RCS cannot reach the '
+  + 'contact (a phone without RCS, a message not delivered), most often a WhatsApp template in its place. "suite": without '
+  + 'reply buttons, the step once the message is delivered; with them, the step when the contact writes instead of tapping. '
+  + 'A carousel stays in the console. '
   + `At most ${PROFONDEUR_MAX_RECETTE} steps deep, ${MAX_NODES} steps and ${MAX_FICHIERS_RECETTE} distinct files.`;
 
 const RECETTE: Record<'nom' | 'entree', ProprieteEntree> = {
@@ -370,7 +385,7 @@ export const OUTILS_SCENARIOS: OutilMcp[] = [
       + 'a draft, or whose published version a recipe cannot say), and brouillon, the draft waiting to be published, with '
       + 'its own recette and empreinte (null without draft; brouillonNonDecrit: a draft from the console that a recipe '
       + 'cannot say). What a recipe cannot say (a "Go to" step, branches that join, a carousel, a file awaited by a '
-      + 'question, a team hand-off aimed at both a member and a group, a condition on consent, RCS...) is read anyway, as a '
+      + 'question, a team hand-off aimed at both a member and a group, a condition on consent...) is read anyway, as a '
       + 'read-only view: graph (the published version) and draft_graph (the draft), null when a recipe says them. Each '
       + 'holds not_describable (why; only the console editor rewrites it, update_scenario cannot), entry (the id of the '
       + 'first block) and blocks: id, code (nod_), type, name, summary (its line in the console), content (what it does) '

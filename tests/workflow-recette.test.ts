@@ -143,6 +143,8 @@ describe('referencesDe', () => {
       groupes: [],
       // Les Sheets où écrit une Action (intégration Google Sheets) : aucune ici.
       sheets: [],
+      // Un bloc « Message RCS » (lot 7, livraison 7.7) : aucun ici.
+      rcs: false,
     });
   });
 });

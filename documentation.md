@@ -1110,7 +1110,7 @@ résout (casse et espaces aux bords ignorés), sous un verrou consultatif de l'e
 🔴 **Le remplacement est gardé par l'empreinte de la RECETTE, pas du graphe** : la console réenregistre un scénario à la
 simple ouverture (les positions bougent). L'empreinte (`empreinteRecette`) se calcule sur la recette relue
 (`decompilerGraphe`) et se contrôle sous le verrou de la ligne ; un brouillon de la console qui décrit une autre
-recette fait aussi refuser. Un graphe que la recette ne sait plus dire (bloc hors des quatre formes, branches qui se
+recette fait aussi refuser. Un graphe que la recette ne sait plus dire (bloc hors de ses formes, branches qui se
 rejoignent, bloc isolé) rend `scenario_not_describable`.
 
 `get_scenario`, lui, ne le refuse plus (B10, livraison 7g-6) : par la même lecture que l'API (`lectureDe`, que partagent
@@ -1176,6 +1176,20 @@ contact par contact et qui fait refuser le message entier chez un contact sans c
 passe par le même schéma : un bloc de la console à adresse variable, ou à réponses rapides à côté du lien, reste à la
 console (`scenario_not_describable`). Réécrit, un tel bloc garde son id, son code et sa place (sa `signatureDe` est
 celle d'un message sans réponse), et `simulate_scenario` montre le bouton.
+
+🔴 **Le message RCS dans la recette** (lot 7, livraison 7.7, plan `2026-12-08-csm-lot7-rcs.md`) : `rcs` (`texte`, `image`,
+`boutons`) compile vers le bloc `rcs_message` que la console pose en « Composer ici » (`rcsSource: 'libre'`, `text`,
+`imageUrl`, `suggestions` sans `postbackData`, que l'envoi pose puis renumérote, `normaliserPostbacks`). Ses sorties :
+`btn:<i>` par bouton Réponse (le rang parmi les SEULS boutons Réponse, la numérotation de l'envoi), `unreachable`
+(`si_injoignable`) et `sent` (`suite` : la remise sans bouton Réponse, la réponse écrite avec). Le contenu se juge par
+`lireContenuRcs`, aux bornes de la bibliothèque (`rcsSuggestionSchema` ; 2 000 caractères et 4 boutons avec une image ;
+un libellé jamais blanc) ; l'image sur sa forme seule, comme une carte de la bibliothèque (`url()`, en https, 255
+caractères), jamais téléchargée : c'est le fournisseur RCS qui la lit, et les bornes de `verifierFichier` sont celles de
+WhatsApp. Chaque bouton Réponse a sa suite, et deux n'ont jamais le même
+texte (une suite désigne le sien par son texte). La relecture passe par la même lecture : un bloc « Message
+enregistré » se relit comme le sien (son contenu est une copie) et se réécrit en « Composer ici » ; un contenu que
+l'écriture refuserait, une sortie libre ou inconnue restent à la console. L'offre se lit à l'écriture
+(`referencesDe(...).rcs`, la fonction `rcs`, Entreprise), comme pour les outils du canal et de la bibliothèque.
 
 🔴 **La simulation d'un parcours (lot 1 du CSM virtuel, B6)** : `simulate_scenario` (lecture, `src/mcp/outils-scenarios.ts`)
 joue le brouillon, sinon la version publiée, pour un contact fictif dont Claude écrit les réponses (`simulerParcours`,
@@ -8041,8 +8055,8 @@ geste laissé à la personne, ou une exclusion motivée, chacun avec sa raison ;
 partie », le type ne le permet pas et `tests/parite-adresses.test.ts` tient ce que le compilateur ne voit pas (de même
 pour les critères d'audience et les clés de requête lues). Ce que la recette d'un scénario ne dit pas est une décision
 écrite bloc par bloc, `RESTE_A_L_EDITEUR` (chacun avec sa raison : la décision Q1 (a) de la 7g, ou le consentement, qui
-n'entre jamais dans une recette ; le bloc RCS relève du lot 7, `OFFRES_SUPERIEURES` ; le bloc « Envoyer au MBA » s'y écrit
-`{ "vers_mba": {} }` depuis la livraison 7.5), et
+n'entre jamais dans une recette ; le bloc « Envoyer au MBA » s'y écrit `{ "vers_mba": {} }` depuis la livraison 7.5 du
+lot 7, le bloc « Message RCS » `{ "rcs": … }` depuis la 7.7), et
 `tests/parite-editeur.test.ts` lie chaque entrée à un graphe que `decompilerGraphe` refuse pour elle : le jour où la
 recette apprend l'un de ces blocs, le job `unit` rougit et dit de retirer l'entrée.
 L'inventaire

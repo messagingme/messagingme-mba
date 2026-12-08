@@ -4101,7 +4101,7 @@ export interface operations {
                         /** @description One branch per QUICK_REPLY button of the template, named by its exact text; every quick reply needs one. */
                         boutons?: {
                             texte: string;
-                            /** @description Another step, of the same shape as entree: exactly one of template, message, agent, humain, vers_mba, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition. */
+                            /** @description Another step, of the same shape as entree: exactly one of template, message, agent, humain, vers_mba, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition, rcs. */
                             suite: {
                                 [key: string]: unknown;
                             };
@@ -4117,7 +4117,7 @@ export interface operations {
                         /** @description The contact tapped a LINK (URL) button of the template: one branch per link button, named by its exact text, each optional. Only a link our redirection tracks wakes it (a template created in the console or through the API); a click does not reopen the 24-hour window. */
                         si_clic?: {
                             texte: string;
-                            /** @description Another step, of the same shape as entree: exactly one of template, message, agent, humain, vers_mba, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition. */
+                            /** @description Another step, of the same shape as entree: exactly one of template, message, agent, humain, vers_mba, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition, rcs. */
                             suite: {
                                 [key: string]: unknown;
                             };
@@ -4141,7 +4141,7 @@ export interface operations {
                         /** @description Up to 3 quick replies, distinct, in the order the contact sees them; never with lien. */
                         reponses?: {
                             texte: string;
-                            /** @description Another step, of the same shape as entree: exactly one of template, message, agent, humain, vers_mba, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition. */
+                            /** @description Another step, of the same shape as entree: exactly one of template, message, agent, humain, vers_mba, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition, rcs. */
                             suite: {
                                 [key: string]: unknown;
                             };
@@ -4164,7 +4164,7 @@ export interface operations {
                         sorties?: {
                             /** @description The code of a stop rule of the agent (get_agent), never humain, sans_source, plafond or echec. */
                             code: string;
-                            /** @description Another step, of the same shape as entree: exactly one of template, message, agent, humain, vers_mba, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition. */
+                            /** @description Another step, of the same shape as entree: exactly one of template, message, agent, humain, vers_mba, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition, rcs. */
                             suite: {
                                 [key: string]: unknown;
                             };
@@ -4227,7 +4227,7 @@ export interface operations {
                         menu?: {
                             titre: string;
                             description?: string;
-                            /** @description Another step, of the same shape as entree: exactly one of template, message, agent, humain, vers_mba, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition. */
+                            /** @description Another step, of the same shape as entree: exactly one of template, message, agent, humain, vers_mba, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition, rcs. */
                             suite: {
                                 [key: string]: unknown;
                             };
@@ -4487,6 +4487,66 @@ export interface operations {
                         }[];
                         /** @description No group is true. Absent: the scenario ends there. */
                         sinon?: {
+                            [key: string]: unknown;
+                        };
+                    } | {
+                        /** @description An RCS message (the "RCS message" block), sent through the RCS channel of the workspace (Enterprise plan). A carousel stays in the console. */
+                        rcs: {
+                            /** @description 3072 characters; 2000 with an image. A {{field}} is filled from the contact's record. */
+                            texte: string;
+                            /** @description The https address of a JPEG, PNG or GIF header image, which makes the message a card. */
+                            image?: string;
+                            /** @description Up to 11 buttons (4 with an image), in the order the contact sees them; two reply buttons never with the same text. */
+                            boutons?: ({
+                                /** @constant */
+                                kind: "reply";
+                                text: string;
+                            } | {
+                                /** @constant */
+                                kind: "openUrl";
+                                text: string;
+                                /** Format: uri */
+                                url: string;
+                            } | {
+                                /** @constant */
+                                kind: "dial";
+                                text: string;
+                                phoneNumber: string;
+                            } | {
+                                /** @constant */
+                                kind: "calendar";
+                                text: string;
+                                title: string;
+                                description?: string;
+                                startAt: string;
+                                endAt: string;
+                            } | {
+                                /** @constant */
+                                kind: "showLocation";
+                                text: string;
+                                latitude: number;
+                                longitude: number;
+                                label?: string;
+                            } | {
+                                /** @constant */
+                                kind: "requestLocation";
+                                text: string;
+                            })[];
+                        };
+                        /** @description One per reply button, texte being its exact text; every reply button needs one (if need be { "humain": {} }). */
+                        reponses?: {
+                            texte: string;
+                            /** @description Another step, of the same shape as entree: exactly one of template, message, agent, humain, vers_mba, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition, rcs. */
+                            suite: {
+                                [key: string]: unknown;
+                            };
+                        }[];
+                        /** @description RCS cannot reach the contact (a phone without RCS, a message not delivered): most often a WhatsApp template in its place. */
+                        si_injoignable?: {
+                            [key: string]: unknown;
+                        };
+                        /** @description Without reply buttons, the step once the message is delivered; with them, the step when the contact writes instead of tapping. */
+                        suite?: {
                             [key: string]: unknown;
                         };
                     };
@@ -4755,7 +4815,7 @@ export interface operations {
                         /** @description One branch per QUICK_REPLY button of the template, named by its exact text; every quick reply needs one. */
                         boutons?: {
                             texte: string;
-                            /** @description Another step, of the same shape as entree: exactly one of template, message, agent, humain, vers_mba, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition. */
+                            /** @description Another step, of the same shape as entree: exactly one of template, message, agent, humain, vers_mba, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition, rcs. */
                             suite: {
                                 [key: string]: unknown;
                             };
@@ -4771,7 +4831,7 @@ export interface operations {
                         /** @description The contact tapped a LINK (URL) button of the template: one branch per link button, named by its exact text, each optional. Only a link our redirection tracks wakes it (a template created in the console or through the API); a click does not reopen the 24-hour window. */
                         si_clic?: {
                             texte: string;
-                            /** @description Another step, of the same shape as entree: exactly one of template, message, agent, humain, vers_mba, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition. */
+                            /** @description Another step, of the same shape as entree: exactly one of template, message, agent, humain, vers_mba, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition, rcs. */
                             suite: {
                                 [key: string]: unknown;
                             };
@@ -4795,7 +4855,7 @@ export interface operations {
                         /** @description Up to 3 quick replies, distinct, in the order the contact sees them; never with lien. */
                         reponses?: {
                             texte: string;
-                            /** @description Another step, of the same shape as entree: exactly one of template, message, agent, humain, vers_mba, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition. */
+                            /** @description Another step, of the same shape as entree: exactly one of template, message, agent, humain, vers_mba, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition, rcs. */
                             suite: {
                                 [key: string]: unknown;
                             };
@@ -4818,7 +4878,7 @@ export interface operations {
                         sorties?: {
                             /** @description The code of a stop rule of the agent (get_agent), never humain, sans_source, plafond or echec. */
                             code: string;
-                            /** @description Another step, of the same shape as entree: exactly one of template, message, agent, humain, vers_mba, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition. */
+                            /** @description Another step, of the same shape as entree: exactly one of template, message, agent, humain, vers_mba, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition, rcs. */
                             suite: {
                                 [key: string]: unknown;
                             };
@@ -4881,7 +4941,7 @@ export interface operations {
                         menu?: {
                             titre: string;
                             description?: string;
-                            /** @description Another step, of the same shape as entree: exactly one of template, message, agent, humain, vers_mba, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition. */
+                            /** @description Another step, of the same shape as entree: exactly one of template, message, agent, humain, vers_mba, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition, rcs. */
                             suite: {
                                 [key: string]: unknown;
                             };
@@ -5141,6 +5201,66 @@ export interface operations {
                         }[];
                         /** @description No group is true. Absent: the scenario ends there. */
                         sinon?: {
+                            [key: string]: unknown;
+                        };
+                    } | {
+                        /** @description An RCS message (the "RCS message" block), sent through the RCS channel of the workspace (Enterprise plan). A carousel stays in the console. */
+                        rcs: {
+                            /** @description 3072 characters; 2000 with an image. A {{field}} is filled from the contact's record. */
+                            texte: string;
+                            /** @description The https address of a JPEG, PNG or GIF header image, which makes the message a card. */
+                            image?: string;
+                            /** @description Up to 11 buttons (4 with an image), in the order the contact sees them; two reply buttons never with the same text. */
+                            boutons?: ({
+                                /** @constant */
+                                kind: "reply";
+                                text: string;
+                            } | {
+                                /** @constant */
+                                kind: "openUrl";
+                                text: string;
+                                /** Format: uri */
+                                url: string;
+                            } | {
+                                /** @constant */
+                                kind: "dial";
+                                text: string;
+                                phoneNumber: string;
+                            } | {
+                                /** @constant */
+                                kind: "calendar";
+                                text: string;
+                                title: string;
+                                description?: string;
+                                startAt: string;
+                                endAt: string;
+                            } | {
+                                /** @constant */
+                                kind: "showLocation";
+                                text: string;
+                                latitude: number;
+                                longitude: number;
+                                label?: string;
+                            } | {
+                                /** @constant */
+                                kind: "requestLocation";
+                                text: string;
+                            })[];
+                        };
+                        /** @description One per reply button, texte being its exact text; every reply button needs one (if need be { "humain": {} }). */
+                        reponses?: {
+                            texte: string;
+                            /** @description Another step, of the same shape as entree: exactly one of template, message, agent, humain, vers_mba, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition, rcs. */
+                            suite: {
+                                [key: string]: unknown;
+                            };
+                        }[];
+                        /** @description RCS cannot reach the contact (a phone without RCS, a message not delivered): most often a WhatsApp template in its place. */
+                        si_injoignable?: {
+                            [key: string]: unknown;
+                        };
+                        /** @description Without reply buttons, the step once the message is delivered; with them, the step when the contact writes instead of tapping. */
+                        suite?: {
                             [key: string]: unknown;
                         };
                     };

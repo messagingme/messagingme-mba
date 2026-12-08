@@ -10,7 +10,8 @@ import { reglageSheets, type SourceColonne } from '../../web/lib/partage/action-
 import {
   ATTRIBUTS_RECETTE, type Attente, type Branche, type DestinataireEmail, type Echeance, type Etape, type EtapeAction,
   type EtapeAppelApi, type EtapeAttente, type EtapeEmail, type EtapeExtraire, type EtapeFonctionJs, type EtapeFormulaire,
-  type EtapeMessage, type EtapeQuestion, type EtapeTemplate, type LigneMenu, type Lu, type Operation, type RefusRecette,
+  type EtapeMessage, type EtapeQuestion, type EtapeRcs, type EtapeTemplate, type LigneMenu, type Lu, type Operation, type RefusRecette,
+  lireContenuRcs,
   type SourceRecette, type UniteAttente, ATTENTE_MAX_JOURS, CHAMPS_SANS_ADRESSE, empreinteRecette, lireRecette, OPERATIONS_MAX,
   SOURCE_MAINTENANT, VALEUR_CHAMP_RECETTE_MAX, LIEN_RECETTE,
   type ClauseCondition, type EtapeAgent, type EtapeCondition, type FamilleCondition, ATTRIBUTS_CONDITION, CHAMP_DERNIER_MESSAGE,
@@ -174,7 +175,8 @@ interface Chantier extends Omit<Appariement, 'interdits'> {
  * moteur vide les réponses). Son id est l'adresse de ce contact.
  */
 export function retientUnContact(n: WorkflowNode): boolean {
-  if (n.type === 'wait' || n.type === 'question' || n.type === 'template' || n.type === 'flow' || n.type === 'agent') return true;
+  // Un bloc RCS (livraison 7.7) attend la remise du message ou le clic d'un bouton Réponse (`runEnAttenteSur`).
+  if (n.type === 'wait' || n.type === 'question' || n.type === 'template' || n.type === 'flow' || n.type === 'agent' || n.type === 'rcs_message') return true;
   return n.type === 'quick_message' && n.data.lienActif !== true
     && Array.isArray(n.data.quickReplies) && n.data.quickReplies.some((q) => String(q ?? '').trim() !== '');
 }
@@ -207,6 +209,7 @@ function signatureDe(n: WorkflowNode): string {
     const textes = Array.isArray(n.data.quickReplies) ? (n.data.quickReplies as unknown[]).map((q) => String(q ?? '').trim()) : [];
     return JSON.stringify(textes);
   }
+  if (n.type === 'rcs_message') return JSON.stringify(reponsesRcsDuBloc(n));
   if (n.type === 'agent') return JSON.stringify([String(n.data.agentId ?? '').trim(), codesDuBloc(n)]);
   if (n.type === 'question') return signatureQuestion(questionRows(n).map((r) => r.title), delaiSansReponseMs(n) > 0);
   return '';
@@ -214,6 +217,12 @@ function signatureDe(n: WorkflowNode): string {
 
 /** Les sorties d'une Question : le titre de chaque ligne (un choix revient par position, `row:<i>`) et l'échéance. */
 const signatureQuestion = (titres: readonly string[], echeance: boolean): string => JSON.stringify([titres, echeance]);
+
+/** Le texte des boutons Réponse d'un bloc RCS, dans l'ordre où le contact les voit : le rang de chacun est sa sortie `btn:<i>`. */
+function reponsesRcsDuBloc(n: WorkflowNode): string[] {
+  const boutons = Array.isArray(n.data.suggestions) ? (n.data.suggestions as Array<{ kind?: unknown; text?: unknown }>) : [];
+  return boutons.filter((b) => b?.kind === 'reply').map((b) => String(b.text ?? '').trim());
+}
 
 /** Les codes des règles d'arrêt recopiées dans un bloc agent, tels quels et dans leur ordre : ceux de sa signature. */
 function codesDuBloc(n: WorkflowNode): unknown[] {
@@ -389,6 +398,7 @@ function compilerEtape(e: Etape, chemin: string, cheminArbre: Chemin, profondeur
   if ('appel_api' in e) return compilerAppelApi(e, chemin, cheminArbre, profondeur, refs, chantier);
   if ('fonction_js' in e) return compilerFonctionJs(e, chemin, cheminArbre, profondeur, refs, chantier);
   if ('template' in e) return compilerTemplate(e, chemin, cheminArbre, profondeur, refs, chantier);
+  if ('rcs' in e) return compilerRcs(e, chemin, cheminArbre, profondeur, refs, chantier);
   return compilerMessage(e, chemin, cheminArbre, profondeur, refs, chantier);
 }
 
@@ -675,6 +685,29 @@ function compilerTemplate(e: EtapeTemplate, chemin: string, cheminArbre: Chemin,
     const suite = compilerEtape(c.suite, `${chemin}.si_clic[${i}].suite`, [...cheminArbre, 'c', c.texte], profondeur + 1, refs, chantier);
     if (!suite.ok) return suite;
     relier(chantier, id, suite.valeur, handleClicLien(null, liens.find((l) => l.texte === c.texte)!.index));
+  }
+  return { ok: true, valeur: id };
+}
+
+/**
+ * Un message RCS (livraison 7.7) : le bloc que la console pose en « Composer ici » (`rcsSource: 'libre'`, `text`,
+ * `imageUrl`, `suggestions`, sans `postbackData` : l'envoi le pose), et ses sorties `btn:<i>` (le rang parmi les boutons
+ * Réponse), `unreachable` (« Non joignable en RCS ») et `sent` (« Envoyé »).
+ */
+function compilerRcs(e: EtapeRcs, chemin: string, cheminArbre: Chemin, profondeur: number, refs: ReferencesResolues, chantier: Chantier): Lu<string> {
+  const boutons = e.rcs.boutons ?? [];
+  const reponses = boutons.flatMap((b) => (b.kind === 'reply' ? [b.text.trim()] : []));
+  const id = poser(chantier, cheminArbre, 'rcs_message', profondeur, {
+    rcsSource: 'libre', text: e.rcs.texte, ...(e.rcs.image ? { imageUrl: e.rcs.image } : {}), ...(boutons.length > 0 ? { suggestions: boutons } : {}),
+  }, JSON.stringify(reponses));
+  const b = compilerBranches(id, e.reponses ?? [], (texte) => reponses.indexOf(texte), 'reponses', chemin, cheminArbre, profondeur, refs, chantier);
+  if (!b.ok) return b;
+  for (const [champ, poignee, pas] of [['si_injoignable', 'unreachable', 'u'], ['suite', 'sent', 's']] as const) {
+    const etape = e[champ];
+    if (!etape) continue;
+    const suite = compilerEtape(etape, `${chemin}.${champ}`, [...cheminArbre, pas], profondeur + 1, refs, chantier);
+    if (!suite.ok) return suite;
+    relier(chantier, id, suite.valeur, poignee);
   }
   return { ok: true, valeur: id };
 }
@@ -1157,6 +1190,43 @@ function lireGraphe(g: WorkflowGraph, chemins: Map<string, WorkflowNode>, emprei
         clics.push({ texte: l.texte, suite: suite.valeur });
       }
       if (clics.length > 0) etape.si_clic = clics;
+      return { ok: true, valeur: etape };
+    }
+
+    // Le bloc RCS (livraison 7.7) : son contenu relu par la MÊME lecture que l'écriture (`lireContenuRcs`), donc jamais une
+    // forme qu'elle refuserait ; un bloc « Message enregistré » se relit comme le sien, son contenu étant une copie.
+    if (n.type === 'rcs_message') {
+      const image = String(n.data.imageUrl ?? '').trim();
+      const contenu = lireContenuRcs({
+        texte: String(n.data.text ?? ''), ...(image !== '' ? { image } : {}),
+        ...(Array.isArray(n.data.suggestions) && n.data.suggestions.length > 0 ? { boutons: n.data.suggestions } : {}),
+      }, 'rcs');
+      if (!contenu.ok) return indescriptible(`un message RCS que la recette refuserait (${contenu.message})`);
+      if (libre.length > 0) return indescriptible('un message RCS dont une sortie n’est ni « Envoyé », ni « Non joignable », ni un bouton Réponse');
+      if (aretes.some((a) => a.sourceHandle !== 'sent' && a.sourceHandle !== 'unreachable' && !/^btn:\d+$/.test(a.sourceHandle ?? ''))) {
+        return indescriptible('une sortie de message RCS inconnue');
+      }
+      const etape: EtapeRcs = { rcs: contenu.valeur };
+      const textes = (contenu.valeur.boutons ?? []).flatMap((b) => (b.kind === 'reply' ? [b.text.trim()] : []));
+      const branches: Branche[] = [];
+      for (const [i, texte] of textes.entries()) {
+        const a = aretes.find((x) => x.sourceHandle === `btn:${i}`);
+        if (!a) return indescriptible('un bouton Réponse RCS sans suite');
+        const suite = lire(a.target, [...ici, 'r', texte]);
+        if (!suite.ok) return suite;
+        branches.push({ texte, suite: suite.valeur });
+      }
+      if (aretes.some((a) => /^btn:\d+$/.test(a.sourceHandle ?? '') && Number(a.sourceHandle!.slice(4)) >= textes.length)) {
+        return indescriptible('une sortie RCS pour un bouton Réponse qui n’existe plus');
+      }
+      if (branches.length > 0) etape.reponses = branches;
+      for (const [champ, poignee, pas] of [['si_injoignable', 'unreachable', 'u'], ['suite', 'sent', 's']] as const) {
+        const a = aretes.find((x) => x.sourceHandle === poignee);
+        if (!a) continue;
+        const suite = lire(a.target, [...ici, pas]);
+        if (!suite.ok) return suite;
+        etape[champ] = suite.valeur;
+      }
       return { ok: true, valeur: etape };
     }
 

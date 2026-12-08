@@ -25,8 +25,8 @@ export type RouteOffreSuperieure =
 const lot7 = (quoi: string): RouteOffreSuperieure => ({ quoi });
 const outil = (...outils: string[]): RouteOffreSuperieure => ({ outils });
 const exclue = (raison: string): RouteOffreSuperieure => ({ exclue: raison });
-// Le RCS (livraison 7.6) a ses outils ; son bloc de scénario, que la recette ne dit pas, attend la 7.7. Celui de l'agent de Meta
-// (« Envoyer au MBA ») y est entré avec la livraison 7.5 ; les autres blocs qu'elle ne dit pas sont laissés à l'éditeur
+// Le RCS a ses outils (livraison 7.6), et son bloc de scénario est dans la recette (7.7), comme celui de l'agent de Meta
+// (« Envoyer au MBA », livraison 7.5) ; les autres blocs qu'elle ne dit pas sont laissés à l'éditeur
 // (`RESTE_A_L_EDITEUR`, `tests/parite/adresses.ts`).
 // L'assistant de configuration de l'agent de Meta : chacune de ses opérations a son outil (livraisons 7.1 à 7.3).
 const MBA_ASSISTANT = exclue('l’assistant de configuration de l’agent de Meta : Claude en tient lieu, chacune de ses opérations ayant son outil, comme pour l’assistant de l’agent IA au lot 1');

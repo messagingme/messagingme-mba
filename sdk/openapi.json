@@ -6145,7 +6145,7 @@
                                     "type": "string"
                                   },
                                   "additionalProperties": {},
-                                  "description": "Another step, of the same shape as entree: exactly one of template, message, agent, humain, vers_mba, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition."
+                                  "description": "Another step, of the same shape as entree: exactly one of template, message, agent, humain, vers_mba, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition, rcs."
                                 }
                               },
                               "required": [
@@ -6189,7 +6189,7 @@
                                     "type": "string"
                                   },
                                   "additionalProperties": {},
-                                  "description": "Another step, of the same shape as entree: exactly one of template, message, agent, humain, vers_mba, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition."
+                                  "description": "Another step, of the same shape as entree: exactly one of template, message, agent, humain, vers_mba, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition, rcs."
                                 }
                               },
                               "required": [
@@ -6277,7 +6277,7 @@
                                     "type": "string"
                                   },
                                   "additionalProperties": {},
-                                  "description": "Another step, of the same shape as entree: exactly one of template, message, agent, humain, vers_mba, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition."
+                                  "description": "Another step, of the same shape as entree: exactly one of template, message, agent, humain, vers_mba, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition, rcs."
                                 }
                               },
                               "required": [
@@ -6345,7 +6345,7 @@
                                     "type": "string"
                                   },
                                   "additionalProperties": {},
-                                  "description": "Another step, of the same shape as entree: exactly one of template, message, agent, humain, vers_mba, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition."
+                                  "description": "Another step, of the same shape as entree: exactly one of template, message, agent, humain, vers_mba, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition, rcs."
                                 }
                               },
                               "required": [
@@ -6524,7 +6524,7 @@
                                     "type": "string"
                                   },
                                   "additionalProperties": {},
-                                  "description": "Another step, of the same shape as entree: exactly one of template, message, agent, humain, vers_mba, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition."
+                                  "description": "Another step, of the same shape as entree: exactly one of template, message, agent, humain, vers_mba, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition, rcs."
                                 }
                               },
                               "required": [
@@ -7437,6 +7437,249 @@
                         },
                         "required": [
                           "condition"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "rcs": {
+                            "type": "object",
+                            "properties": {
+                              "texte": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 3072,
+                                "description": "3072 characters; 2000 with an image. A {{field}} is filled from the contact's record."
+                              },
+                              "image": {
+                                "description": "The https address of a JPEG, PNG or GIF header image, which makes the message a card.",
+                                "type": "string",
+                                "maxLength": 255
+                              },
+                              "boutons": {
+                                "description": "Up to 11 buttons (4 with an image), in the order the contact sees them; two reply buttons never with the same text.",
+                                "maxItems": 11,
+                                "type": "array",
+                                "items": {
+                                  "anyOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "kind": {
+                                          "type": "string",
+                                          "const": "reply"
+                                        },
+                                        "text": {
+                                          "type": "string",
+                                          "minLength": 1,
+                                          "maxLength": 25
+                                        }
+                                      },
+                                      "required": [
+                                        "kind",
+                                        "text"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "kind": {
+                                          "type": "string",
+                                          "const": "openUrl"
+                                        },
+                                        "text": {
+                                          "type": "string",
+                                          "minLength": 1,
+                                          "maxLength": 25
+                                        },
+                                        "url": {
+                                          "type": "string",
+                                          "format": "uri"
+                                        }
+                                      },
+                                      "required": [
+                                        "kind",
+                                        "text",
+                                        "url"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "kind": {
+                                          "type": "string",
+                                          "const": "dial"
+                                        },
+                                        "text": {
+                                          "type": "string",
+                                          "minLength": 1,
+                                          "maxLength": 25
+                                        },
+                                        "phoneNumber": {
+                                          "type": "string",
+                                          "minLength": 1
+                                        }
+                                      },
+                                      "required": [
+                                        "kind",
+                                        "text",
+                                        "phoneNumber"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "kind": {
+                                          "type": "string",
+                                          "const": "calendar"
+                                        },
+                                        "text": {
+                                          "type": "string",
+                                          "minLength": 1,
+                                          "maxLength": 25
+                                        },
+                                        "title": {
+                                          "type": "string",
+                                          "minLength": 1,
+                                          "maxLength": 100
+                                        },
+                                        "description": {
+                                          "type": "string",
+                                          "maxLength": 500
+                                        },
+                                        "startAt": {
+                                          "type": "string",
+                                          "minLength": 1
+                                        },
+                                        "endAt": {
+                                          "type": "string",
+                                          "minLength": 1
+                                        }
+                                      },
+                                      "required": [
+                                        "kind",
+                                        "text",
+                                        "title",
+                                        "startAt",
+                                        "endAt"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "kind": {
+                                          "type": "string",
+                                          "const": "showLocation"
+                                        },
+                                        "text": {
+                                          "type": "string",
+                                          "minLength": 1,
+                                          "maxLength": 25
+                                        },
+                                        "latitude": {
+                                          "type": "number",
+                                          "minimum": -90,
+                                          "maximum": 90
+                                        },
+                                        "longitude": {
+                                          "type": "number",
+                                          "minimum": -180,
+                                          "maximum": 180
+                                        },
+                                        "label": {
+                                          "type": "string",
+                                          "maxLength": 100
+                                        }
+                                      },
+                                      "required": [
+                                        "kind",
+                                        "text",
+                                        "latitude",
+                                        "longitude"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "kind": {
+                                          "type": "string",
+                                          "const": "requestLocation"
+                                        },
+                                        "text": {
+                                          "type": "string",
+                                          "minLength": 1,
+                                          "maxLength": 25
+                                        }
+                                      },
+                                      "required": [
+                                        "kind",
+                                        "text"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  ]
+                                }
+                              }
+                            },
+                            "required": [
+                              "texte"
+                            ],
+                            "additionalProperties": false,
+                            "description": "An RCS message (the \"RCS message\" block), sent through the RCS channel of the workspace (Enterprise plan). A carousel stays in the console."
+                          },
+                          "reponses": {
+                            "description": "One per reply button, texte being its exact text; every reply button needs one (if need be { \"humain\": {} }).",
+                            "maxItems": 11,
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "texte": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 25
+                                },
+                                "suite": {
+                                  "type": "object",
+                                  "propertyNames": {
+                                    "type": "string"
+                                  },
+                                  "additionalProperties": {},
+                                  "description": "Another step, of the same shape as entree: exactly one of template, message, agent, humain, vers_mba, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition, rcs."
+                                }
+                              },
+                              "required": [
+                                "texte",
+                                "suite"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "si_injoignable": {
+                            "description": "RCS cannot reach the contact (a phone without RCS, a message not delivered): most often a WhatsApp template in its place.",
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string"
+                            },
+                            "additionalProperties": {}
+                          },
+                          "suite": {
+                            "description": "Without reply buttons, the step once the message is delivered; with them, the step when the contact writes instead of tapping.",
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string"
+                            },
+                            "additionalProperties": {}
+                          }
+                        },
+                        "required": [
+                          "rcs"
                         ],
                         "additionalProperties": false
                       }
@@ -8127,7 +8370,7 @@
                                     "type": "string"
                                   },
                                   "additionalProperties": {},
-                                  "description": "Another step, of the same shape as entree: exactly one of template, message, agent, humain, vers_mba, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition."
+                                  "description": "Another step, of the same shape as entree: exactly one of template, message, agent, humain, vers_mba, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition, rcs."
                                 }
                               },
                               "required": [
@@ -8171,7 +8414,7 @@
                                     "type": "string"
                                   },
                                   "additionalProperties": {},
-                                  "description": "Another step, of the same shape as entree: exactly one of template, message, agent, humain, vers_mba, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition."
+                                  "description": "Another step, of the same shape as entree: exactly one of template, message, agent, humain, vers_mba, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition, rcs."
                                 }
                               },
                               "required": [
@@ -8259,7 +8502,7 @@
                                     "type": "string"
                                   },
                                   "additionalProperties": {},
-                                  "description": "Another step, of the same shape as entree: exactly one of template, message, agent, humain, vers_mba, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition."
+                                  "description": "Another step, of the same shape as entree: exactly one of template, message, agent, humain, vers_mba, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition, rcs."
                                 }
                               },
                               "required": [
@@ -8327,7 +8570,7 @@
                                     "type": "string"
                                   },
                                   "additionalProperties": {},
-                                  "description": "Another step, of the same shape as entree: exactly one of template, message, agent, humain, vers_mba, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition."
+                                  "description": "Another step, of the same shape as entree: exactly one of template, message, agent, humain, vers_mba, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition, rcs."
                                 }
                               },
                               "required": [
@@ -8506,7 +8749,7 @@
                                     "type": "string"
                                   },
                                   "additionalProperties": {},
-                                  "description": "Another step, of the same shape as entree: exactly one of template, message, agent, humain, vers_mba, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition."
+                                  "description": "Another step, of the same shape as entree: exactly one of template, message, agent, humain, vers_mba, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition, rcs."
                                 }
                               },
                               "required": [
@@ -9419,6 +9662,249 @@
                         },
                         "required": [
                           "condition"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "rcs": {
+                            "type": "object",
+                            "properties": {
+                              "texte": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 3072,
+                                "description": "3072 characters; 2000 with an image. A {{field}} is filled from the contact's record."
+                              },
+                              "image": {
+                                "description": "The https address of a JPEG, PNG or GIF header image, which makes the message a card.",
+                                "type": "string",
+                                "maxLength": 255
+                              },
+                              "boutons": {
+                                "description": "Up to 11 buttons (4 with an image), in the order the contact sees them; two reply buttons never with the same text.",
+                                "maxItems": 11,
+                                "type": "array",
+                                "items": {
+                                  "anyOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "kind": {
+                                          "type": "string",
+                                          "const": "reply"
+                                        },
+                                        "text": {
+                                          "type": "string",
+                                          "minLength": 1,
+                                          "maxLength": 25
+                                        }
+                                      },
+                                      "required": [
+                                        "kind",
+                                        "text"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "kind": {
+                                          "type": "string",
+                                          "const": "openUrl"
+                                        },
+                                        "text": {
+                                          "type": "string",
+                                          "minLength": 1,
+                                          "maxLength": 25
+                                        },
+                                        "url": {
+                                          "type": "string",
+                                          "format": "uri"
+                                        }
+                                      },
+                                      "required": [
+                                        "kind",
+                                        "text",
+                                        "url"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "kind": {
+                                          "type": "string",
+                                          "const": "dial"
+                                        },
+                                        "text": {
+                                          "type": "string",
+                                          "minLength": 1,
+                                          "maxLength": 25
+                                        },
+                                        "phoneNumber": {
+                                          "type": "string",
+                                          "minLength": 1
+                                        }
+                                      },
+                                      "required": [
+                                        "kind",
+                                        "text",
+                                        "phoneNumber"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "kind": {
+                                          "type": "string",
+                                          "const": "calendar"
+                                        },
+                                        "text": {
+                                          "type": "string",
+                                          "minLength": 1,
+                                          "maxLength": 25
+                                        },
+                                        "title": {
+                                          "type": "string",
+                                          "minLength": 1,
+                                          "maxLength": 100
+                                        },
+                                        "description": {
+                                          "type": "string",
+                                          "maxLength": 500
+                                        },
+                                        "startAt": {
+                                          "type": "string",
+                                          "minLength": 1
+                                        },
+                                        "endAt": {
+                                          "type": "string",
+                                          "minLength": 1
+                                        }
+                                      },
+                                      "required": [
+                                        "kind",
+                                        "text",
+                                        "title",
+                                        "startAt",
+                                        "endAt"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "kind": {
+                                          "type": "string",
+                                          "const": "showLocation"
+                                        },
+                                        "text": {
+                                          "type": "string",
+                                          "minLength": 1,
+                                          "maxLength": 25
+                                        },
+                                        "latitude": {
+                                          "type": "number",
+                                          "minimum": -90,
+                                          "maximum": 90
+                                        },
+                                        "longitude": {
+                                          "type": "number",
+                                          "minimum": -180,
+                                          "maximum": 180
+                                        },
+                                        "label": {
+                                          "type": "string",
+                                          "maxLength": 100
+                                        }
+                                      },
+                                      "required": [
+                                        "kind",
+                                        "text",
+                                        "latitude",
+                                        "longitude"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "kind": {
+                                          "type": "string",
+                                          "const": "requestLocation"
+                                        },
+                                        "text": {
+                                          "type": "string",
+                                          "minLength": 1,
+                                          "maxLength": 25
+                                        }
+                                      },
+                                      "required": [
+                                        "kind",
+                                        "text"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  ]
+                                }
+                              }
+                            },
+                            "required": [
+                              "texte"
+                            ],
+                            "additionalProperties": false,
+                            "description": "An RCS message (the \"RCS message\" block), sent through the RCS channel of the workspace (Enterprise plan). A carousel stays in the console."
+                          },
+                          "reponses": {
+                            "description": "One per reply button, texte being its exact text; every reply button needs one (if need be { \"humain\": {} }).",
+                            "maxItems": 11,
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "texte": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 25
+                                },
+                                "suite": {
+                                  "type": "object",
+                                  "propertyNames": {
+                                    "type": "string"
+                                  },
+                                  "additionalProperties": {},
+                                  "description": "Another step, of the same shape as entree: exactly one of template, message, agent, humain, vers_mba, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition, rcs."
+                                }
+                              },
+                              "required": [
+                                "texte",
+                                "suite"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "si_injoignable": {
+                            "description": "RCS cannot reach the contact (a phone without RCS, a message not delivered): most often a WhatsApp template in its place.",
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string"
+                            },
+                            "additionalProperties": {}
+                          },
+                          "suite": {
+                            "description": "Without reply buttons, the step once the message is delivered; with them, the step when the contact writes instead of tapping.",
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string"
+                            },
+                            "additionalProperties": {}
+                          }
+                        },
+                        "required": [
+                          "rcs"
                         ],
                         "additionalProperties": false
                       }

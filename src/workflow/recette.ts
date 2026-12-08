@@ -14,6 +14,9 @@ import { MAX_DESTINATAIRES_EMAIL } from '../../web/lib/partage/blocs';
 import { BORNES_SHEETS, MODES_SHEETS, MOTIF_SPREADSHEET_ID, VALEURS_CALCULEES, type ModeSheets, type ValeurCalculee } from '../../web/lib/partage/action-sheets';
 import { CHAMP_MAINTENANT, DELAI_JS_MS, MAX_CODE_JS } from '../../web/lib/partage/fonction-js';
 import { MAX_FAMILLES_CONDITION } from './conditions';
+import { rcsSuggestionSchema } from '../rcs/schema';
+import type { RcsSuggestion } from '../rcs/types';
+import { RCS_TEXTE_MAX } from '../../web/lib/partage/rcs';
 import { CLES_FILTRABLES, lireFiltreFiche, operateursDuChamp } from '../crm/filtre-fiche';
 import { champFiche } from '../crm/champs-fiche';
 import { NOTE_MAX, NOTE_MIN } from '../../web/lib/partage/analyse';
@@ -96,6 +99,19 @@ export interface EtapeHumain { humain: { membre?: string; groupe?: string } }
  * aucun réglage et aucune sortie : la forme est un objet vide, terminale comme `humain`.
  */
 export interface EtapeVersMba { vers_mba: Record<string, never> }
+/** Un bouton d'un message RCS : une forme de la bibliothèque (`rcsSuggestionSchema`), sans `postbackData`, renuméroté à l'envoi. */
+export type BoutonRcs = RcsSuggestion extends infer B ? (B extends unknown ? Omit<B, 'postbackData'> : never) : never;
+/**
+ * Un message RCS (bloc « Message RCS », lot 7 du CSM virtuel, livraison 7.7), tel que la console l'écrit : un texte, une
+ * image d'en-tête facultative et des boutons de la bibliothèque. Trois sorties : `reponses` (une par bouton Réponse,
+ * désigné par son texte), `si_injoignable` (« Non joignable en RCS ») et `suite` (« Envoyé »).
+ */
+export interface EtapeRcs {
+  rcs: { texte: string; image?: string; boutons?: BoutonRcs[] };
+  reponses?: Branche[];
+  si_injoignable?: Etape;
+  suite?: Etape;
+}
 /** Une ligne du menu d'une Question : ce que le contact choisit, et la suite de ce choix. */
 export interface LigneMenu { titre: string; description?: string; suite: Etape }
 export type UniteEcheance = (typeof QUESTION_UNITS)[number];
@@ -212,7 +228,7 @@ export interface FamilleCondition { nom?: string; combiner?: 'any'; clauses: Cla
  */
 export interface EtapeCondition { condition: FamilleCondition[]; sinon?: Etape }
 export type Etape =
-  | EtapeTemplate | EtapeMessage | EtapeAgent | EtapeHumain | EtapeVersMba | EtapeQuestion | EtapeAction | EtapeAttente | EtapeFormulaire
+  | EtapeTemplate | EtapeMessage | EtapeAgent | EtapeHumain | EtapeVersMba | EtapeRcs | EtapeQuestion | EtapeAction | EtapeAttente | EtapeFormulaire
   | EtapeExtraire | EtapeEmail | EtapeAppelApi | EtapeFonctionJs | EtapeCondition;
 export interface Recette { nom: string; entree: Etape }
 
@@ -247,6 +263,16 @@ export const UNITES_ECHEANCE = QUESTION_UNITS;
 export const ECHEANCE_MAX_JOURS = WAIT_MAX_MS / UNIT_MS.days;
 /** Une Action : ses opérations, une étiquette (64 caractères, `poserEtiquette`), une valeur, une liste à retirer ou vider. */
 export const OPERATIONS_MAX = 10;
+/**
+ * Le bloc « Message RCS » (livraison 7.7) : 3 072 caractères (`RCS_TEXTE_MAX`), 2 000 avec une image (le texte d'une carte,
+ * `rcsCardSchema`) ; 11 boutons, 4 avec une image (ceux d'une carte) ; une image en `https://` de 255 caractères.
+ */
+export const RCS_TEXTE_RECETTE_MAX = RCS_TEXTE_MAX;
+export const RCS_TEXTE_AVEC_IMAGE_MAX = 2000;
+export const RCS_BOUTONS_MAX = 11;
+export const RCS_BOUTONS_AVEC_IMAGE_MAX = 4;
+export const RCS_IMAGE_URL_MAX = 255;
+export const RCS_LIBELLE_MAX = 25;
 export const ETIQUETTE_MAX = LONGUEUR_MAX_ETIQUETTE;
 export const VALEUR_CHAMP_RECETTE_MAX = 1000;
 export const LISTE_OPERATION_MAX = 20;
@@ -467,6 +493,7 @@ const CLES_ETAPE = {
   agent: ['agent', 'sorties', ...SORTIES_RESERVEES_AGENT.map((s) => s.cle)],
   humain: ['humain'],
   vers_mba: ['vers_mba'],
+  rcs: ['rcs', 'reponses', 'si_injoignable', 'suite'],
   question: ['question', 'menu', 'autre_reponse', 'suite', 'sans_reponse'],
   action: ['action', 'suite'],
   attente: ['attente', 'suite'],
@@ -944,6 +971,88 @@ function ecritureSheetPropre(e: z.infer<typeof ECRITURE_SHEET>): EcritureSheetRe
   };
 }
 
+/**
+ * Le contenu d'un message RCS : texte, image, boutons (chacun jugé par `rcsSuggestionSchema`, plus bas). L'image se juge
+ * comme celle d'une carte de la bibliothèque (`rcsCardSchema` : `url()`), en https : une adresse que l'envoi refuserait
+ * (`https://:80/x`) est refusée à l'écriture.
+ */
+const RCS = z.object({
+  texte: z.string(),
+  image: z.string().trim().max(RCS_IMAGE_URL_MAX).url().regex(/^https:\/\//).optional(),
+  boutons: z.array(z.unknown()).optional(),
+}).strict();
+
+/**
+ * Le contenu d'un message RCS, jugé comme la bibliothèque le juge : le texte (2 000 avec une image), chaque bouton par
+ * `rcsSuggestionSchema` (son `postbackData` est facultatif ici, et retiré : l'envoi le renumérote), 4 boutons avec une
+ * image ; deux boutons Réponse distincts, puisqu'une suite désigne le sien par son texte. Exportée : la relecture d'un
+ * bloc de la console passe par elle, pour ne rendre qu'une forme que l'écriture accepterait.
+ */
+export function lireContenuRcs(brut: unknown, chemin: string): Lu<EtapeRcs['rcs']> {
+  const r = lireAvec(RCS, brut, chemin);
+  if (!r.ok) return r;
+  const texte = r.valeur.texte.trim();
+  const image = r.valeur.image;
+  if (texte === '') return refus(`${chemin}.texte`, 'vide');
+  const maxTexte = image ? RCS_TEXTE_AVEC_IMAGE_MAX : RCS_TEXTE_RECETTE_MAX;
+  if (texte.length > maxTexte) return refus(`${chemin}.texte`, `${maxTexte} caractères au plus${image ? ' avec une image' : ''}`);
+  const bruts = r.valeur.boutons ?? [];
+  const maxBoutons = image ? RCS_BOUTONS_AVEC_IMAGE_MAX : RCS_BOUTONS_MAX;
+  if (bruts.length > maxBoutons) return refus(`${chemin}.boutons`, `${maxBoutons} boutons au plus${image ? ' avec une image' : ''}`);
+  const boutons: BoutonRcs[] = [];
+  const reponses = new Set<string>();
+  for (const [i, b] of bruts.entries()) {
+    const ici = `${chemin}.boutons[${i}]`;
+    if (b === null || typeof b !== 'object' || Array.isArray(b)) return refus(ici, 'un bouton attendu');
+    const lu = lireAvec(rcsSuggestionSchema, { postbackData: 'bouton', ...(b as Record<string, unknown>) }, ici);
+    if (!lu.ok) return lu;
+    const { postbackData: _p, ...bouton } = lu.valeur;
+    if (bouton.text.trim() === '') return refus(`${ici}.text`, 'vide');
+    if (bouton.kind === 'reply') {
+      const t = bouton.text.trim();
+      if (reponses.has(t)) return refus(`${ici}.text`, `le bouton Réponse « ${t} » figure deux fois`);
+      reponses.add(t);
+    }
+    boutons.push(bouton as BoutonRcs);
+  }
+  return { ok: true, valeur: { texte, ...(image ? { image } : {}), ...(boutons.length > 0 ? { boutons } : {}) } };
+}
+
+/**
+ * Un message RCS (livraison 7.7) : son contenu, une suite par bouton Réponse (chacun la sienne, rangées dans l'ordre des
+ * boutons : la recette relue est la même), « Non joignable » et « Envoyé ».
+ */
+function lireRcs(
+  objet: Record<string, unknown>, chemin: string, profondeur: number, compte: Compte,
+  lireSiPresente: (cle: string) => Lu<Etape | undefined>,
+): Lu<Etape> {
+  const c = lireContenuRcs(objet.rcs, `${chemin}.rcs`);
+  if (!c.ok) return c;
+  const etape: EtapeRcs = { rcs: c.valeur };
+  const textes = (c.valeur.boutons ?? []).flatMap((b) => (b.kind === 'reply' ? [b.text.trim()] : []));
+  if (objet.reponses !== undefined) {
+    const r = lireBranches(objet.reponses, `${chemin}.reponses`, RCS_BOUTONS_MAX, RCS_LIBELLE_MAX, profondeur, compte);
+    if (!r.ok) return r;
+    for (const [i, b] of r.valeur.entries()) {
+      if (!textes.includes(b.texte)) {
+        return refus(`${chemin}.reponses[${i}].texte`, `« ${b.texte} » n’est pas un bouton Réponse du message${textes.length > 0 ? ` (${textes.map((t) => `« ${t} »`).join(', ')})` : ' (il n’en a aucun)'}`);
+      }
+    }
+    if (r.valeur.length > 0) etape.reponses = [...r.valeur].sort((a, b) => textes.indexOf(a.texte) - textes.indexOf(b.texte));
+  }
+  const sans = textes.find((t) => !etape.reponses?.some((b) => b.texte === t));
+  if (sans !== undefined) {
+    return refus(`${chemin}.reponses`, `le bouton Réponse « ${sans} » n’a pas de suite : donnez-la dans « reponses » (au besoin { "humain": {} })`);
+  }
+  const injoignable = lireSiPresente('si_injoignable');
+  if (!injoignable.ok) return injoignable;
+  if (injoignable.valeur) etape.si_injoignable = injoignable.valeur;
+  const suite = lireSiPresente('suite');
+  if (!suite.ok) return suite;
+  if (suite.valeur) etape.suite = suite.valeur;
+  return { ok: true, valeur: etape };
+}
+
 function lireEtape(brut: unknown, chemin: string, profondeur: number, compte: Compte): Lu<Etape> {
   if (profondeur > PROFONDEUR_MAX_RECETTE) return refus(chemin, `profondeur de ${PROFONDEUR_MAX_RECETTE} étapes au plus`);
   if ((compte.etapes += 1) > MAX_NODES) return refus(chemin, `${MAX_NODES} étapes au plus`);
@@ -951,7 +1060,7 @@ function lireEtape(brut: unknown, chemin: string, profondeur: number, compte: Co
   const objet = brut as Record<string, unknown>;
   const formes = (Object.keys(CLES_ETAPE) as Forme[]).filter((f) => f in objet);
   if (formes.length !== 1) {
-    return refus(chemin, 'exactement une forme attendue parmi template, message, agent, humain, vers_mba, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition');
+    return refus(chemin, `exactement une forme attendue parmi ${FORMES_ETAPE.join(', ')}`);
   }
   const forme = formes[0]!;
   const permises: readonly string[] = CLES_ETAPE[forme];
@@ -976,6 +1085,7 @@ function lireEtape(brut: unknown, chemin: string, profondeur: number, compte: Co
     if (!v.ok) return v;
     return { ok: true, valeur: { vers_mba: {} } };
   }
+  if (forme === 'rcs') return lireRcs(objet, chemin, profondeur, compte, lireSiPresente);
   if (forme === 'question') return lireQuestion(objet, chemin, profondeur, compte, lireSiPresente);
   if (forme === 'action') {
     if (!Array.isArray(objet.action)) return refus(`${chemin}.action`, 'une liste d’opérations attendue');
@@ -1117,7 +1227,9 @@ export function lireRecette(brut: unknown): Lu<Recette> {
  * récursif (chaque référence doit se résoudre dans le document) : l'étape d'entrée est décrite en entier, une étape
  * imbriquée est un objet de la même forme. Les bornes sont les constantes de `lireRecette`, qui reste le seul juge.
  */
-const suiteDoc = z.record(z.string(), z.unknown()).describe('Another step, of the same shape as entree: exactly one of template, message, agent, humain, vers_mba, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition.');
+const suiteDoc = z.record(z.string(), z.unknown()).describe('Another step, of the same shape as entree: exactly one of template, message, agent, humain, vers_mba, question, action, attente, formulaire, extraire, email, appel_api, fonction_js, condition, rcs.');
+/** Un bouton du bloc RCS, tel que le contrat le décrit : les six formes de la bibliothèque, sans `postbackData` (l'envoi le pose). */
+const boutonRcsDoc = z.union(rcsSuggestionSchema.options.map((o: z.ZodObject) => o.omit({ postbackData: true }).strict()));
 /** Une condition (7g-9), telle que le contrat la décrit ; `lireClause` reste le seul juge. */
 const clauseDoc = z.union([
   z.strictObject({
@@ -1307,6 +1419,18 @@ const etapeDoc = z.union([
     })).min(1).max(FAMILLES_CONDITION_MAX).describe('Groups of conditions tested top to bottom: the contact takes the FIRST true one, otherwise sinon. Plays at once, waits for nothing.'),
     sinon: suiteDoc.optional().describe('No group is true. Absent: the scenario ends there.'),
   }),
+  z.strictObject({
+    rcs: z.strictObject({
+      texte: z.string().min(1).max(RCS_TEXTE_RECETTE_MAX).describe(`${RCS_TEXTE_RECETTE_MAX} characters; ${RCS_TEXTE_AVEC_IMAGE_MAX} with an image. A {{field}} is filled from the contact's record.`),
+      image: z.string().max(RCS_IMAGE_URL_MAX).optional().describe('The https address of a JPEG, PNG or GIF header image, which makes the message a card.'),
+      boutons: z.array(boutonRcsDoc).max(RCS_BOUTONS_MAX).optional()
+        .describe(`Up to ${RCS_BOUTONS_MAX} buttons (${RCS_BOUTONS_AVEC_IMAGE_MAX} with an image), in the order the contact sees them; two reply buttons never with the same text.`),
+    }).describe('An RCS message (the "RCS message" block), sent through the RCS channel of the workspace (Enterprise plan). A carousel stays in the console.'),
+    reponses: z.array(brancheDoc.extend({ texte: z.string().min(1).max(RCS_LIBELLE_MAX) })).max(RCS_BOUTONS_MAX).optional()
+      .describe('One per reply button, texte being its exact text; every reply button needs one (if need be { "humain": {} }).'),
+    si_injoignable: suiteDoc.optional().describe('RCS cannot reach the contact (a phone without RCS, a message not delivered): most often a WhatsApp template in its place.'),
+    suite: suiteDoc.optional().describe('Without reply buttons, the step once the message is delivered; with them, the step when the contact writes instead of tapping.'),
+  }),
 ]);
 export const schemaRecetteDoc = z.strictObject({
   nom: z.string().min(1).max(NOM_SCENARIO_MAX).describe('Unique in the workspace, case-insensitive.'),
@@ -1326,6 +1450,9 @@ export function sousEtapes(e: Etape): Etape[] {
   }
   if ('message' in e) {
     return [...(e.reponses ?? []).map((b) => b.suite), ...(e.autre_reponse ? [e.autre_reponse] : []), ...(e.suite ? [e.suite] : [])];
+  }
+  if ('rcs' in e) {
+    return [...(e.reponses ?? []).map((b) => b.suite), ...(e.si_injoignable ? [e.si_injoignable] : []), ...(e.suite ? [e.suite] : [])];
   }
   if ('question' in e) {
     return [
@@ -1355,6 +1482,8 @@ export function referencesDe(entree: Etape): {
   membres: string[]; groupes: string[];
   /** Les Sheets où écrit une Action (intégration Google Sheets) : choisies dans l'espace, ou refusées. */
   sheets: string[];
+  /** Un bloc « Message RCS » : la fonction `rcs` de l'offre (Entreprise), comme ses outils et sa bibliothèque. */
+  rcs: boolean;
 } {
   const templates = new Map<string, { nom: string; langue: string }>();
   const agents = new Set<string>();
@@ -1368,12 +1497,17 @@ export function referencesDe(entree: Etape): {
   const membres = new Set<string>();
   const groupes = new Set<string>();
   let attenteDatee = false;
+  let rcs = false;
   const visiter = (e: Etape): void => {
     if ('template' in e) {
       templates.set(`${e.template.nom}|${e.template.langue}`, { nom: e.template.nom, langue: e.template.langue });
       for (const s of Object.values(e.template.variables ?? {})) if ('champ' in s) champs.add(s.champ);
     } else if ('message' in e) {
       if (e.message.fichier) fichiers.add(e.message.fichier.url);
+    } else if ('rcs' in e) {
+      // Son image se juge sur sa forme, comme dans la bibliothèque (`lireContenuRcs`) : c'est le fournisseur RCS qui la
+      // télécharge, et les bornes de `verifierFichier` sont celles de WhatsApp.
+      rcs = true;
     } else if ('agent' in e) {
       agents.add(e.agent.agent_id);
     } else if ('humain' in e) {
@@ -1416,7 +1550,7 @@ export function referencesDe(entree: Etape): {
   visiter(entree);
   return { templates: [...templates.values()], agents: [...agents], champs: [...champs], fichiers: [...fichiers], formulaires: [...formulaires],
     boites: [...boites], modelesEmail: [...modelesEmail], appels: [...appels], attenteDatee, membres: [...membres], groupes: [...groupes],
-    sheets: [...sheets],
+    sheets: [...sheets], rcs,
   };
 }
 

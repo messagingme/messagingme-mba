@@ -7111,9 +7111,12 @@ enregistrés, comme l'Accueil et la page Contenu > Messages RCS.
 - **La bibliothèque** : un texte, une carte (image, titre, texte, boutons) ou un carrousel de 2 à 10 cartes, avec les six
   formes de bouton. Rien ne part à l'enregistrement. Supprimer un message ne touche aucun scénario, qui garde sa propre
   copie.
-- **Pas encore** : le bloc « Message RCS » d'un scénario ne s'écrit pas depuis Claude.
+- **Le bloc « Message RCS » d'un scénario** : Claude l'écrit et le relit comme la console le pose (texte, image, boutons,
+  une suite par bouton Réponse, « Non joignable » pour le repli sur WhatsApp, « Envoyé »), en brouillon comme en ligne.
+  Un bloc « Message enregistré » se relit aussi, son contenu étant une copie ; seul le carrousel reste à la console.
 
-**Statut** : écrit le 8 décembre 2026, en ligne au déploiement de l'API qui le porte. En Pro et en Business, ces outils
+**Statut** : écrit le 8 décembre 2026 (le canal et la bibliothèque, puis le bloc de scénario), chaque partie en ligne au
+déploiement de l'API qui la porte. En Pro et en Business, ces outils
 restent visibles et renvoient à l'offre Entreprise.
 
 ### Les chiffres de l'espace, pour les graphiques de Claude (2026-10-13)

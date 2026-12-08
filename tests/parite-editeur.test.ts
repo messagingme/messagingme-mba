@@ -24,12 +24,11 @@ type Entree = keyof typeof RESTE_A_L_EDITEUR;
 
 /**
  * Les types de bloc que la recette ne connaît pas du tout (son refus nomme le type), chacun à sa place : « Aller à » dans
- * `RESTE_A_L_EDITEUR` ; « Message RCS » à la livraison 7.7 du lot 7 (plan `docs/superpowers/plans/2026-12-08-csm-lot7-rcs.md`,
- * ses routes servies depuis la 7.6) ; les blocs retirés du produit, que la
+ * `RESTE_A_L_EDITEUR` ; les blocs retirés du produit, que la
  * palette ne pose plus (`tag` et `field`, avant le bloc Action ; `mba_handoff` et `mba_disable`, que le moteur traverse).
- * « Envoyer au MBA » (`vers_mba`) en est sorti avec la livraison 7.5 du lot 7 : la recette le dit.
+ * « Envoyer au MBA » (`vers_mba`) en est sorti avec la livraison 7.5 du lot 7, « Message RCS » avec la 7.7 : la recette les dit.
  */
-const TYPES_HORS_RECETTE: readonly string[] = ['aller_a', 'rcs_message', 'tag', 'field', 'mba_handoff', 'mba_disable'];
+const TYPES_HORS_RECETTE: readonly string[] = ['aller_a', 'tag', 'field', 'mba_handoff', 'mba_disable'];
 
 interface Exemple {
   /** Ce que `decompilerGraphe` dit du bloc en cause en refusant le graphe : la raison de l'entrée. */
@@ -155,14 +154,14 @@ describe('ce que la recette laisse à l’éditeur : chaque entrée, un graphe q
     }
   });
 
-  it('🔴 un type de bloc que la recette ne connaît pas a sa place : l’éditeur, le lot 7, ou retiré du produit', () => {
+  it('🔴 un type de bloc que la recette ne connaît pas a sa place : l’éditeur, ou retiré du produit', () => {
     const inconnus = WORKFLOW_NODE_TYPES.filter((t) => {
       const r = decompilerGraphe({ nodes: [BONJOUR, bloc('x', t)], edges: [arete('m', 'x')] });
       return !r.ok && r.message.includes(`un bloc de type « ${t} »`);
     });
     expect([...inconnus].sort(), 'La recette ne connaît pas un type de bloc neuf : apprenez-le-lui, ou décidez-le (une entrée de '
-      + 'RESTE_A_L_EDITEUR avec sa raison et son graphe, ou le lot 7) ; ou elle en a appris un : retirez-le d’ici et de sa '
-      + 'place (RESTE_A_L_EDITEUR, ou RCS dans tests/parite/offres-superieures.ts).').toEqual([...TYPES_HORS_RECETTE].sort());
+      + 'RESTE_A_L_EDITEUR avec sa raison et son graphe) ; ou elle en a appris un : retirez-le d’ici et de sa '
+      + 'place (RESTE_A_L_EDITEUR).').toEqual([...TYPES_HORS_RECETTE].sort());
     expect(Object.hasOwn(RESTE_A_L_EDITEUR, 'aller_a'), '« Aller à » reste à l’éditeur : sa place est son entrée').toBe(true);
   });
 

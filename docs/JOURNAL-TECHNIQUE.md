@@ -5,6 +5,21 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-08 : le bloc « Message RCS » dans la recette des scénarios (lot 7 du CSM, livraison 7.7)
+
+La recette de `create_scenario`, `update_scenario` et `/v1/scenarios` apprend le bloc « Message RCS » tel que la console
+le pose en « Composer ici » : `{ "rcs": { "texte", "image"?, "boutons"? }, "reponses"?, "si_injoignable"?, "suite"? }`,
+aux bornes de la bibliothèque (3 072 caractères, 2 000 et 4 boutons avec une image, 11 boutons, les six formes de bouton
+sans `postbackData`). Ses sorties sont celles de l'envoi : `btn:<i>` au rang parmi les seuls boutons Réponse
+(`normaliserPostbacks`), `unreachable` et `sent`. La relecture passe par la même lecture que l'écriture ; un bloc
+« Message enregistré » se relit comme le sien et se réécrit en « Composer ici ». L'offre `rcs` (Entreprise) se lit à
+l'écriture. Le contrat public (OpenAPI, SDK) et la description donnée à Claude disent la forme et ses bornes ;
+`rcs_message` sort des types de bloc que la recette ne connaît pas, et la table des offres supérieures ne garde plus
+rien du RCS pour le lot 7. Le plugin ne change pas. Onze mutations vues rouges.
+Relecture indépendante : aucun rouge ; corrigés dans la livraison, une adresse d'image que l'envoi refuserait (jugée
+désormais par `url()`, comme une carte de la bibliothèque) et un libellé de bouton fait d'espaces, qui rendait la recette
+inécrivable. Le typecheck a refusé une conversion de type du test du contrat, que vitest seul laissait passer.
+
 ## 2026-12-08 : le RCS en outils pour Claude, le canal et sa bibliothèque (lot 7 du CSM, livraison 7.6, plugin 0.3.119)
 
 Sept outils pour l'offre Entreprise (fonction `rcs`) servent les sept routes RCS que la table des offres supérieures

@@ -236,6 +236,11 @@ async function preparer(
     const offre = await horsOffre(deps, tenantId, 'groupes');
     if (offre) return offre;
   }
+  // Un bloc « Message RCS » : la fonction `rcs` (Entreprise), comme le canal, la bibliothèque et leurs outils (7.6).
+  if (noms.rcs) {
+    const offre = await horsOffre(deps, tenantId, 'rcs');
+    if (offre) return offre;
+  }
   const maintenant = deps.maintenant ?? Date.now;
   const [templates, indices, agents, champs, formulaires, fuseau, boites, modelesEmail, appels, membres, groupes, sheets] = await Promise.all([
     noms.templates.length > 0 ? deps.templates(tenantId) : Promise.resolve([]),

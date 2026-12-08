@@ -7,6 +7,9 @@
   silence). L'annonce est la plus prudente ; à aligner si un client MCP refuse un message que Zod accepterait.
 - La route `POST /rcs-messages` (et `PATCH`) rend 500 sur un nom déjà pris (`rcs_messages_tenant_name`) : l'outil le
   dit désormais, la console pas encore.
+- Une variable `{{champ}}` du texte d'un message ou d'un bloc RCS écrit par la recette n'est pas jugée contre les champs
+  de l'espace (relecture de la 7.7) : un nom faux part vide chez chaque contact (`renderText`). La juger comme les
+  `variables` d'un template, lues dans `champs`.
 
 ## 🟡 Le brouillon au modèle en attente : ce que la relecture a laissé (2026-12-08)
 
