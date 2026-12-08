@@ -6763,6 +6763,14 @@ aux étapes du numéro, il donne aussi les pages d'aide (le guide, le dépannage
 que Claude cite quand la personne hésite ou bloque (2026-11-11). Il dit aussi quels boutons attendent encore le clic d'un
 administrateur, avec leur adresse : une session reprise le lendemain redonne le bouton de la veille au lieu d'en
 préparer un autre sans le dire (2026-12-08).
+Depuis le 2026-12-08 (plugin 0.3.116), il porte aussi **le CSM**, la compétence `accompagner` : quand la personne dit
+un besoin dans ses mots (« je voudrais que mes clients prennent rendez-vous »), Claude fait d'abord le bilan de l'espace,
+pose ses questions, propose deux ou trois niveaux avec leurs limites et leur offre, construit en brouillon ce qu'elle
+choisit, le teste, et demande son oui avant tout ce qui part : publier un scénario, allumer une automation ou un
+répondeur, lancer une campagne passent par la page où un administrateur clique. Sept besoins sont au catalogue
+(prendre rendez-vous, qualifier ses prospects, relancer un devis ou un panier, rappeler un rendez-vous, répondre hors
+horaires, démarrer avec sa boutique Shopify, répondre avec les données du client) ; une demande hors du catalogue ne
+s'improvise pas : Claude tient sa fiche de besoin et propose d'écrire au Support.
 La page `/demarrer`, les pages développeurs de la vitrine et l'écran Serveur MCP montrent ses commandes ; un serveur
 déjà branché à la main à la même adresse est gardé par Claude Code, qui met celui du plugin de côté (aucun outil en
 double). Le plugin ne se met pas à jour tout seul chez les gens : la FAQ dit comment.

@@ -7,6 +7,7 @@ import {
 import { GUIDE_NUMERO, pagesDuCentre } from '../scripts/vitrine/aide-pages';
 import { DEPANNAGE } from '../scripts/vitrine/depannage-textes';
 import { PAGES_SOURCES } from '../scripts/vitrine/aide-sources-textes';
+import { dossierDuCsm } from '../scripts/plugin/generer';
 
 /**
  * LES PAGES D'AIDE QUE CLAUDE DONNE PENDANT LA CONNEXION EXISTENT (aide à la connexion, lot 1). Une adresse citée par un
@@ -55,11 +56,30 @@ describe('les pages d’aide citées pendant la connexion du numéro', () => {
     const lister = (dossier: string, extension: RegExp): string[] =>
       readdirSync(join(RACINE, dossier), { recursive: true, encoding: 'utf8' })
         .filter((f) => extension.test(f)).map((f) => join(RACINE, dossier, f));
-    const fichiers = [...lister('plugin', /\.(md|json)$/), ...lister(join('src', 'mcp'), /\.ts$/)];
+    // Sauf la compétence du CSM : générée depuis le catalogue, elle n'est pas tapée, et le cas suivant tient ses adresses.
+    const fichiers = [...lister('plugin', /\.(md|json)$/), ...lister(join('src', 'mcp'), /\.ts$/)]
+      .filter((f) => !f.startsWith(join(RACINE, 'plugin', 'skills', 'accompagner')));
     expect(fichiers.length).toBeGreaterThan(10);
     // Avec ou sans barre finale : « …/aide » est l'accueil du centre, tapé lui aussi (jaune 1 de la relecture du lot).
     const tapees = fichiers.flatMap((f) => [...readFileSync(f, 'utf8').matchAll(/\/(?:aide|en\/help)(?![a-z0-9-])[^\s)'"`]*/g)]
       .map((m) => `${f.slice(RACINE.length + 1)} : ${m[0]}`));
     expect(tapees).toEqual([]);
+  });
+
+  /**
+   * LA COMPÉTENCE DU CSM (livraison 9 du lot 2) cite la fiche d'aide de chaque niveau par son adresse, que le catalogue
+   * dérive de `VITRINE_AIDE` : elle n'est pas tapée. Chacune doit être une page du centre, au plan du site : une fiche
+   * renommée rend ce cas rouge avant la publication suivante (ses anciennes adresses redirigent, `site/vercel.json`).
+   */
+  it('🔴 chaque adresse d’aide de la compétence du CSM est une page du centre, au plan du site', () => {
+    const adresses = new Set(dossierDuCsm().flatMap((f) =>
+      [...f.contenu.matchAll(/https:\/\/[^\s)'"`<>]*\/(?:aide|en\/help)(?:\/[^\s)'"`<>]*)?/g)].map((m) => m[0].replace(/[.,;:]+$/, ''))));
+    expect(adresses.size).toBeGreaterThan(0);
+    for (const a of adresses) {
+      expect(a.startsWith(`${VITRINE_AIDE}/`) || a.startsWith(VITRINE_AIDE.replace('/aide', '/en/help')), a).toBe(true);
+      const chemin = new URL(a).pathname;
+      expect(existsSync(join(SITE, chemin, 'index.html')), a).toBe(true);
+      expect(plan, a).toContain(`<loc>${a}</loc>`);
+    }
   });
 });

@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 import { OUTILS, type DepsMcp } from '../src/mcp/outils';
 import { CATALOGUE_MCP } from '../web/lib/partage/catalogue-mcp';
 import { API_PUBLIQUE, AUTORISATION_CODEX, COMMANDE_DEMARRAGE, COMMANDES_CODEX, COMMANDES_PLUGIN, SERVEUR_PLUGIN_MCP } from '../web/lib/demarrer';
-import { AVERTISSEMENTS, OUTILS_DE_L_ETAPE, etatMiseEnService } from '../src/mcp/mise-en-service';
+import { AVERTISSEMENTS, OUTILS_DE_L_ETAPE, etatMiseEnService, type EtatMiseEnService } from '../src/mcp/mise-en-service';
 import { STATUT_PAR_CODE } from '../src/api/erreurs';
 import { OUTILS_SURS } from '../src/agent/reglages';
 import { QUOTAS_API_DEFAUT } from '../src/api/quotas';
@@ -126,8 +126,8 @@ describe('🔴 ce que la console et la vitrine font taper (lot 10, B) est ce que
 describe('les skills', () => {
   it('chacune a son nom, celui de son dossier, et une description', () => {
     // Les six écrites à la main (le connecteur Shopify depuis le 2026-10-21, WooCommerce au lot 2), puis les commandes de cas générées depuis le
-    // registre (lot 6 bis, livraison D).
-    expect(SKILLS.map((s) => s.nom).sort()).toEqual(['demarrer', 'faq', 'mise-en-service', 'regles-whatsapp', 'shopify', 'woocommerce', ...commandesPubliees()].sort());
+    // registre (lot 6 bis, livraison D), et la compétence du CSM générée depuis `src/csm/` (livraison 9 du lot 2 du CSM).
+    expect(SKILLS.map((s) => s.nom).sort()).toEqual(['accompagner', 'demarrer', 'faq', 'mise-en-service', 'regles-whatsapp', 'shopify', 'woocommerce', ...commandesPubliees()].sort());
     for (const s of SKILLS) {
       expect(s.champ('name'), s.nom).toBe(s.nom);
       expect((s.champ('description') ?? '').length, s.nom).toBeGreaterThan(40);
@@ -177,6 +177,13 @@ describe('les skills', () => {
     const sortieRattrapage = await OUTILS.find((o) => o.nom === 'get_shopify_order_history')!.executer(depsReprise, 't', {}, personne);
     const clesRendues = (o: unknown): string[] => (o !== null && typeof o === 'object')
       ? Object.entries(o).flatMap(([k, v]) => [k, ...clesRendues(Array.isArray(v) ? v[0] : v)]) : [];
+    // Ce que `get_setup_state` lit À CÔTÉ de l'étape (`lireMiseEnService`) : le nom de l'espace, « Bien démarrer » et les
+    // boutons en attente (plan 2026-12-07-boutons-en-attente.md), sous leur type, comme les rend l'outil.
+    const aCote: Pick<EtatMiseEnService, 'nom_espace' | 'bien_demarrer' | 'boutons_en_attente'> = {
+      nom_espace: 'Espace',
+      bien_demarrer: { numero: true, outil: false, scenario_ou_campagne: false, agent: false, bulle: false },
+      boutons_en_attente: [{ go_live_id: 'g', bouton: 'B', lien: 'https://console.messagingme.app/mise-en-ligne?id=g', expire_le: 'e' }],
+    };
     const exemple = etatMiseEnService({
       offre: { offre: 'free', fonctions: [] }, soldeMicroEur: 0,
       // Bloqué pour sa carte : l'exemple rend aussi `etapes_carte_meta`, que la skill nomme.
@@ -194,7 +201,7 @@ describe('les skills', () => {
     const valeurs = OUTILS.flatMap((o) => Object.values((o.entree as { properties?: Record<string, { enum?: unknown[]; items?: { enum?: unknown[] } }> }).properties ?? {})
       .flatMap((p) => [...(p.enum ?? []), ...(p.items?.enum ?? [])].filter((v): v is string => typeof v === 'string')));
     const connus = new Set<string>([
-      ...Object.keys(CATALOGUE_MCP), ...Object.keys(OUTILS_DE_L_ETAPE), ...AVERTISSEMENTS, ...clesRendues(exemple), ...clesRendues(sortieListe), ...clesRendues(sortieOption),
+      ...Object.keys(CATALOGUE_MCP), ...Object.keys(OUTILS_DE_L_ETAPE), ...AVERTISSEMENTS, ...clesRendues(exemple), ...clesRendues(aCote), ...clesRendues(sortieListe), ...clesRendues(sortieOption),
       ...clesRendues(sortieApercu), ...clesRendues(sortieRattrapage),
       ...arguments_, ...valeurs, ...OUTILS_SURS, ...Object.keys(STATUT_PAR_CODE),
     ]);

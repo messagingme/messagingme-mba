@@ -5,6 +5,23 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-08 : CSM virtuel, livraison 9 : la compétence `accompagner` publiée dans le plugin (0.3.116)
+
+La dernière livraison du lot 2 (plan `docs/superpowers/plans/2026-12-03-csm-lot2-savoir-faire.md`, « 9. La clôture et la
+publication »), préparée la nuit du 7 au 8 dans une copie à part et poussée après le dernier geste de l'essai 358.
+
+- **Ce qui change** : `npm run plugin:generer` écrit la compétence du CSM dans `plugin/skills/accompagner/` (`dossierDuCsm` :
+  son `SKILL.md` court et ses fichiers d'appui, depuis `src/csm/`, le dossier réécrit entier) ; `tests/plugin-csm.test.ts`
+  exige chaque fichier égal à sa génération, aucun fichier de plus, et des besoins tous relus. Le README du plugin la
+  nomme, la compétence `mise-en-service` cite `boutons_en_attente` pour une session reprise, la version monte à 0.3.116.
+  `npm run csm:consigne` reste le générateur des dossiers d'essai et refuse toujours `plugin/` : un seul écrivain.
+- **L'essai qui la débloquait** (n° 358, son dernier geste) : joué le 2026-12-08 au matin : la page « Faire répondre l'agent IA » de l'agent construit par le banc, cliquée par Julien, puis un message de son téléphone (une agence immobilière, des rappels de visite, démarrer d'ici deux semaines) ; l'agent s'annonce assistant automatique, répond à la question, note le besoin et le délai sur la fiche et passe la main à l'équipe. Un point : il a promis un agenda « mis à jour automatiquement », vrai seulement avec Calendly branché. SANDBOX remise (l'équipe en répondeur, l'agent éteint, la conversation rendue).
+- **Vérifié** : `npm run typecheck`, `npm run lint`, la suite racine, les tests du plugin ; chaque garde neuve vérifiée dans
+  les deux sens par script et empreinte (un fichier généré retouché, un fichier de trop, un besoin repassé en premier jet,
+  le README non régénéré), puis les sept de la relecture (une clé de toute forme, un premier jet publié, la table d'un seul tenant, l'index incomplet, une adresse d'aide inconnue, la mise en service sans outils, la consigne d'un seul tenant qui perd une famille).
+- **Relu** : une relecture indépendante, aucun rouge, mais un job `unit` qui aurait rougi sur `main` : la garde des adresses d'aide refusait celles de la compétence, générées et non tapées (elles se vérifient désormais au plan du site). Corrigés dans le lot : la table des outils du client découpée par famille (70 Ko, au-delà de ce que la lecture de Claude Code rend d'un coup : les CRM n'étaient pas lus) ; la promesse du README (« rien sans un clic » était faux pour les niveaux qui agissent sur le oui de la conversation) ; la description liée à WhatsApp et à Messaging Me ; la mise en service d'abord quand les outils ne sont pas autorisés ; la garde des clés (toute forme, `mba_` et `mbo_`) ; la génération faite avant de vider le dossier ; la garde de fin, qui aurait bloqué un futur premier jet ; un jargon interne et un délai faux (8 secondes, pas dix) publiés ; et `plugin.yml`, qui ne rejouait pas le test neuf.
+- **Publié** : le plugin après le déploiement de l'API qui porte `boutons_en_attente` (`bf96f0f76`), par `gh workflow run plugin.yml` juste après ce commit, l'API qui porte `boutons_en_attente` étant en production depuis le matin même (run 48015921246).
+
 ## 2026-12-08 : le journal d'audit ne se retouche plus, et celui d'un espace supprimé est archivé un an (lot J3, migration 0354)
 
 Suite des lots J1 et J2 du 2026-12-07 (plan `docs/superpowers/plans/2026-12-07-journal-audit-complet.md`).

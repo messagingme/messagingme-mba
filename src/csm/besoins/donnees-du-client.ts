@@ -88,7 +88,7 @@ const CRM_EN_LECTURE: Niveau = {
       + 'qui répond à sa place, montée par vous.',
     'Un client que le CRM ne retrouve pas par son numéro reste un inconnu : l’agent le dit, sans rien inventer.',
     'L’agent ne voit que les champs choisis dans la réponse de chaque appel : ce qui n’y est pas, il ne le sait pas.',
-    'Notre connecteur attend dix secondes au plus : un CRM plus lent laisse l’agent répondre sans ses données.',
+    'Notre connecteur attend 8 secondes par défaut (réglable de 1 à 30) : un CRM plus lent laisse l’agent répondre sans ses données.',
     'Chaque échange de l’agent consomme du crédit IA.',
   ],
   fiche: 'brancher-un-connecteur-api',
@@ -155,7 +155,7 @@ const OUTIL_MAISON: Niveau = {
     'Une API qui n’accepte ni jeton, ni en-tête, ni OAuth (identifiant et mot de passe, ou client et secret) ne se '
       + 'branche pas en direct : une '
       + 'passerelle qui répond, ou une route de plus.',
-    'Notre connecteur attend dix secondes au plus.',
+    'Notre connecteur attend 8 secondes par défaut (réglable de 1 à 30).',
     'Chaque échange de l’agent consomme du crédit IA.',
   ],
   fiche: 'brancher-un-connecteur-api',

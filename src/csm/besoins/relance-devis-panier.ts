@@ -33,8 +33,8 @@ const CONSTRUCTION_DU_DELAI = [
 
 /** Le niveau branché seul : c'est un logiciel ou une passerelle qui appelle le webhook (essai 353). */
 const DELAI_DANS_L_AUTOMATION = 'Le délai vit dans l’automation de Messaging Me, jamais dans une passerelle : le logiciel '
-  + '(ou Make) appelle à chaque devis envoyé, sans attendre ni relire les devis en attente (essai 353 : un Make réglé pour '
-  + 'n’envoyer que les devis de trois jours aurait doublé le délai).';
+  + '(ou Make) appelle à chaque devis envoyé, sans attendre ni relire les devis en attente (un Make réglé pour n’envoyer '
+  + 'que les devis de trois jours doublerait le délai).';
 
 /**
  * La relance type : lancée par l'automation à l'échéance, elle ne part pas si le client a écrit depuis le devis, puis

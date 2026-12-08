@@ -9263,6 +9263,18 @@ Ajouté par le lot 4 de l'API publique :
     serveur configuré à la main à la même adresse** (mesuré le 2026-10-13 dans son journal : « Suppressing plugin MCP
     server … duplicates manually-configured ») : les outils gardent alors le nom du serveur de la personne, et les
     `allowed-tools` du plugin ne s'appliquent plus. Rien n'est en double.
+    **La compétence du CSM, `accompagner`** (lot 2 du CSM virtuel, livraison 9) : `plugin/skills/accompagner/`, son
+    `SKILL.md` court (la méthode, les modes, l'index des besoins) et ses fichiers d'appui lus à la demande (la fiche de
+    besoin ; les règles des outils du client, puis un fichier par famille d'outils, `outils-du-client/<famille>.md` ; un
+    fichier par besoin), générés depuis `src/csm/` (catalogue, méthode, besoins) par `npm run plugin:generer`
+    (`dossierDuCsm`, généré puis écrit à la place du dossier entier) ; `tests/plugin-csm.test.ts` exige chaque fichier égal
+    à sa génération, aucun fichier de plus, et les besoins relus seuls (un premier jet ne se publie pas). Chaque fichier
+    reste sous 40 Ko (`tests/csm-methode.test.ts`) : la table d'un seul tenant (70 Ko) dépassait ce que l'outil de
+    lecture de Claude Code rend d'un coup. Les adresses d'aide qu'elle cite se vérifient au plan du site
+    (`tests/aide-connexion-adresses.test.ts`), et `plugin.yml` rejoue son test avant toute publication.
+    `npm run csm:consigne -- <dossier> [--premiers-jets]` reste le générateur des dossiers d'essai (le banc, une
+    configuration vierge) et refuse `plugin/` : un seul écrivain. Les noms en code qu'elle cite se vérifient comme ceux des
+    autres skills, plus ce que le catalogue déclare (`tests/csm-noms.ts`).
 56. **La durée de validité d'un modèle (`message_send_ttl_seconds`) a ses bornes dans `web/lib/partage/duree-validite.ts`**
     (plan du 2026-10-14) : la console y prend ses durées proposées, la route de la console (`parseTemplateFields`) et le
     format de Meta de l'API et de Claude (`schemaModeleMeta`, depuis la livraison 9a de B10 : `POST /v1/templates`,

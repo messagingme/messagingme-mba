@@ -1,5 +1,13 @@
 # todo.md : backlog
 
+## 🟡 Livraison 9 du CSM : ce que sa relecture a laissé (2026-12-08)
+
+- L'étape 8 de la méthode dit « Rien ne part aux clients sans le clic de la personne », mais certains niveaux agissent
+  dès le oui de la conversation (les outils et la consigne d'un agent qui répond déjà, `set_shopify_message` sur
+  l'attestation donnée, l'import des clients Shopify). Le README du plugin et `features.md` le disent juste désormais ;
+  la méthode, relue par Julien, se précise avec lui : « ce qui met en ligne passe par le clic ; un niveau sans bouton
+  agit dès le oui, et le plan le dit ».
+
 ## 🟡 Le banc du CSM, la relance de devis et les données du client (2026-12-08)
 
 - Un scénario en brouillon qui cite un modèle encore en attente chez Meta est refusé (séance `relance_devis`, dit par le

@@ -792,7 +792,7 @@ export const OUTILS_DU_CLIENT: readonly OutilDuClient[] = [
     nom: 'WooCommerce',
     famille: 'boutique',
     voie: 'direct',
-    prevenir: 'Branché par Messaging Me lui-même depuis le 2026-12-06 (lot 2) : la compétence `woocommerce`, ou Tools > '
+    prevenir: 'Branché par Messaging Me lui-même depuis le 2026-12-06 : la compétence `woocommerce`, ou Tools > '
       + 'Intégrations > WooCommerce, ouvre l’écran « Approuver » de WordPress, sans extension ni clé à copier ; « Commande '
       + 'payée » et « Commande expédiée » se règlent dans Scénario > Automation > WooCommerce. Pour un autre usage, ses '
       + 'commandes partent aussi en webhook (« WooCommerce », « Settings », « Advanced », '
@@ -1241,7 +1241,7 @@ export const PASSERELLES: readonly Passerelle[] = [
       + '(par webhook, comme celui de Calendly) part tout de suite.',
     repondre: 'Le module « Custom webhook », protégé par sa clé d’API (l’en-tête x-make-apikey : le mode « En-tête '
       + 'nommé » de notre connecteur), puis les modules de l’outil, puis « Webhook response » (« Status », « Body » en '
-      + 'JSON, l’en-tête Content-Type à application/json). Make attend 40 secondes, notre connecteur 10 : le chemin '
+      + 'JSON, l’en-tête Content-Type à application/json). Make attend 40 secondes, notre connecteur 8 par défaut : le chemin '
       + 'jusqu’à la réponse reste court.',
     sources: [
       lue('https://apps.make.com/http'),

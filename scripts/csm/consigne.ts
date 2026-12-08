@@ -7,7 +7,8 @@
  *
  * 🔴 L'OFFRE D'UN NIVEAU ET SON PRIX SE TIRENT DU CODE, ICI ET NULLE PART AILLEURS : l'offre par ses outils
  * (`offreDeLaCarte`, que `src/` ne peut pas importer), le prix par les constantes de l'offre (`src/offres/offres.ts`).
- * 🔴 Rien dans `plugin/` avant la livraison 9 : la publication du plugin emporte la tête de `main`.
+ * 🔴 Ce script n'écrit jamais dans `plugin/` : la compétence publiée s'y écrit par `npm run plugin:generer` seul
+ * (livraison 9), et une compétence d'essai posée là partirait avec la publication suivante, qui emporte la tête de `main`.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, relative, resolve } from 'node:path';
@@ -197,8 +198,33 @@ function sectionDeLaPasserelle(p: Passerelle): string[] {
   ];
 }
 
-/** La table des outils du client (`src/csm/outils-du-client.ts`), que les besoins renvoient lire. */
+/**
+ * La table des outils du client (`src/csm/outils-du-client.ts`), que les besoins renvoient lire, d'un seul tenant (la
+ * consigne). La compétence en fichiers la découpe (`fichiersDuCsm`) : ses règles, puis une famille par fichier.
+ */
 export function sectionDesOutils(): string[] {
+  return [
+    ...reglesDesOutils(),
+    ...FAMILLES_OUTIL.flatMap(familleDesOutils),
+    ...passerellesDesOutils(),
+  ];
+}
+
+/** Une famille d'outils, sous son titre. */
+function familleDesOutils(f: (typeof FAMILLES_OUTIL)[number]): string[] {
+  return [`### Les ${PLURIEL_DE_LA_FAMILLE[f]}`, '', ...OUTILS_DU_CLIENT.filter((o) => o.famille === f).flatMap(sectionDeLOutil)];
+}
+
+/** Les passerelles (Make, n8n, Zapier, Power Automate), sous leur titre. */
+function passerellesDesOutils(): string[] {
+  return ['### Les passerelles', '', ...PASSERELLES.flatMap(sectionDeLaPasserelle)];
+}
+
+/** Les fichiers d'une famille dans le dossier de la compétence, sous leur chemin. */
+const FICHIER_DE_LA_FAMILLE = (f: string): string => `outils-du-client/${f}.md`;
+
+/** Les règles communes de la table : ce qui vaut pour tout outil, avant ses familles. */
+function reglesDesOutils(): string[] {
   return [
     '## Les outils du client',
     '',
@@ -235,14 +261,6 @@ export function sectionDesOutils(): string[] {
     '  utilisable, la personne la fait écrire par son développeur, ou par son Claude ou son Codex ouvert dans le projet',
     '  de l’outil : deux routes suffisent, retrouver un client par son numéro et écrire une note.',
     '',
-    ...FAMILLES_OUTIL.flatMap((f) => [
-      `### Les ${PLURIEL_DE_LA_FAMILLE[f]}`,
-      '',
-      ...OUTILS_DU_CLIENT.filter((o) => o.famille === f).flatMap(sectionDeLOutil),
-    ]),
-    '### Les passerelles',
-    '',
-    ...PASSERELLES.flatMap(sectionDeLaPasserelle),
   ];
 }
 
@@ -296,9 +314,12 @@ export function consigneDuCsm(options: OptionsConsigne = {}): string {
  */
 function description(besoins: readonly Besoin[]): string {
   const veut = besoins.map((b) => b.titre.charAt(0).toLowerCase() + b.titre.slice(1)).join(', ');
+  // Liée à WhatsApp et à Messaging Me (relecture de la livraison 9) : « qualifier des leads » seul se déclencherait dans un
+  // projet sans rapport, et « comment faire quelque chose » chevauchait la FAQ, les règles et la mise en service.
   return 'Le CSM de Messaging Me, qui accompagne la personne d’une demande dite en une phrase jusqu’à ce qui tourne sur '
-    + `WhatsApp, en conseillant avant d’exécuter. À utiliser quand la personne ${veut === '' ? '' : `veut ${veut}, ou `}`
-    + 'demande comment faire quelque chose avec Messaging Me.';
+    + 'WhatsApp, en conseillant avant d’exécuter. À utiliser quand la personne veut mettre en place sur WhatsApp, avec '
+    + `Messaging Me, un besoin de ses clients${veut === '' ? '' : ` (${veut})`} ; pas pour connecter un numéro `
+    + '(mise-en-service), ni pour une question sur les règles de WhatsApp ou les offres (regles-whatsapp, faq).';
 }
 
 /** L'en-tête de chaque fichier de la compétence : d'où il vient, et qu'on ne le retouche pas. */
@@ -348,10 +369,33 @@ export function skillDuCsm(options: OptionsConsigne = {}): string {
     '## Les outils du client',
     '',
     `Un besoin qui s’appuie sur un outil que la personne a déjà (${FAMILLES_OUTIL.map((f) => MOT_DE_LA_FAMILLE[f]).join(', ')})`,
-    'se conseille selon cet outil : demandez lequel, et avec quelle offre, puis lisez sa ligne dans `outils-du-client.md`,',
-    'dans le dossier de cette compétence, avant de proposer un niveau.',
+    'se conseille selon cet outil : demandez lequel, et avec quelle offre, puis lisez `outils-du-client.md`, dans le',
+    'dossier de cette compétence (ses règles, et le fichier de chaque famille d’outils), avant de proposer un niveau.',
     '',
   ].join('\n');
+}
+
+/** Le titre de l'index des fichiers d'outils, à la fin des règles : la consigne d'un seul tenant ne le porte pas. */
+export const INDEX_DES_OUTILS = '## Les fichiers des outils';
+
+/**
+ * Les règles des outils du client, puis l'index de leurs fichiers : la table entière (70 Ko) dépassait ce que l'outil
+ * de lecture de Claude Code rend d'un coup, et les CRM, en fin de table, n'étaient pas lus (relecture de la livraison 9).
+ */
+function fichiersDesOutils(): FichierDeCompetence[] {
+  const index = [
+    INDEX_DES_OUTILS,
+    '',
+    'Lisez ces règles, puis le fichier de la famille de l’outil, dans le dossier de cette compétence :',
+    ...FAMILLES_OUTIL.map((f) => `- les ${PLURIEL_DE_LA_FAMILLE[f]} : \`${FICHIER_DE_LA_FAMILLE(f)}\` ;`),
+    `- les passerelles (Make, n8n, Zapier, Power Automate) : \`${FICHIER_DE_LA_FAMILLE('passerelles')}\`.`,
+    '',
+  ];
+  return [
+    { chemin: 'outils-du-client.md', contenu: [GENERE, '', ...reglesDesOutils(), ...index].join('\n') },
+    ...FAMILLES_OUTIL.map((f) => ({ chemin: FICHIER_DE_LA_FAMILLE(f), contenu: [GENERE, '', ...familleDesOutils(f)].join('\n') })),
+    { chemin: FICHIER_DE_LA_FAMILLE('passerelles'), contenu: [GENERE, '', ...passerellesDesOutils()].join('\n') },
+  ];
 }
 
 /** Un fichier de la compétence, son chemin dans son dossier. */
@@ -365,20 +409,21 @@ export function fichiersDuCsm(options: OptionsConsigne = {}): FichierDeCompetenc
   return [
     { chemin: 'SKILL.md', contenu: skillDuCsm(options) },
     { chemin: 'fiche-besoin.md', contenu: [GENERE, '', '# La fiche de besoin', '', ...sectionDeLaFiche(), ''].join('\n') },
-    { chemin: 'outils-du-client.md', contenu: [GENERE, '', ...sectionDesOutils()].join('\n') },
+    ...fichiersDesOutils(),
     ...besoinsDe(options).map((b) => ({ chemin: `besoins/${b.id}.md`, contenu: [GENERE, '', ...sectionDuBesoin(b, 'competence')].join('\n') })),
   ];
 }
 
 /**
- * Pourquoi le script refuse d'écrire dans ce dossier (lu depuis le dossier courant), ou `null`. 🔴 Rien dans `plugin/`
- * avant la livraison 9 : la publication du plugin emporte la tête de `main`, une compétence posée là partirait avec le
- * lot d'un pair ; la 9 l'y écrira par `scripts/plugin/generer.ts`.
+ * Pourquoi le script refuse d'écrire dans ce dossier (lu depuis le dossier courant), ou `null`. 🔴 Jamais dans
+ * `plugin/` : la compétence publiée s'y écrit par `scripts/plugin/generer.ts` seul (livraison 9), égale à sa génération
+ * (`tests/plugin-csm.test.ts`) ; une compétence d'essai (`--premiers-jets`) posée là partirait avec la publication
+ * suivante, qui emporte la tête de `main`.
  */
 export function refusDeLaCible(dossier: string): string | null {
   const dansPlugin = relative(resolve(RACINE, 'plugin'), resolve(dossier));
   return dansPlugin === '' || (!dansPlugin.startsWith('..') && !isAbsolute(dansPlugin))
-    ? 'rien dans plugin/ avant la livraison 9 (la publication emporte la tête de main)' : null;
+    ? 'jamais dans plugin/ : la compétence publiée s’y écrit par npm run plugin:generer seul' : null;
 }
 
 function main(): void {

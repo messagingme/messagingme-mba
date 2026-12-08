@@ -75,10 +75,11 @@ le besoin 1 joué à la main et réussi, puis les besoins 2, 4, 5 et la reprise 
 `docs/superpowers/plans/2026-12-07-csm-lot3-banc.md`, rapports dans `docs/prive/banc-csm/`), dont les écarts ont
 corrigé la méthode le soir même. La reprise sans mémoire ne retrouvait pas le bouton de la veille : `get_setup_state`
 rend désormais les boutons en attente (plan `docs/superpowers/plans/2026-12-07-boutons-en-attente.md`, poussé la nuit
-du 7 au 8), à déployer, puis la séance « reprise » du banc à rejouer. Reste un agent mis en ligne par la page du oui,
-cliqué et vérifié depuis le téléphone de Julien (le banc ne clique pas), puis la publication (livraison 9). La livraison 8,
-« Pourquoi un numéro britannique ? », est en ligne dans la FAQ de la vitrine depuis le 2026-12-04 (`fedd29491`) ;
-la compétence `faq` du plugin la recevra avec cette publication.
+du 7 au 8). Le 2026-12-08, l'agent mis en ligne par la page du oui, cliqué et vérifié depuis le téléphone de Julien
+(le dernier geste de l'essai 358), puis la LIVRAISON 9 : la compétence `accompagner` publiée dans le plugin 0.3.116
+(`plugin/skills/accompagner/`, par `npm run plugin:generer`), avec la livraison 8 (« Pourquoi un numéro britannique ? »,
+dans la FAQ de la vitrine depuis le 2026-12-04, `fedd29491`) dans sa compétence `faq`. Reste la séance « reprise » du
+banc, rejouée une fois les boutons en attente déployés.
 
 ## L'INTÉGRATION CALENDLY, POUR EDUSERVICES (EN PRODUCTION, RESTE L'ESSAI RÉEL)
 

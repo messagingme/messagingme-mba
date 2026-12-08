@@ -179,7 +179,8 @@ Each line leads to its page: the use case with its film and its code, or the doc
 - the Messaging Me MCP server (`https://api.messagingme.app/mcp`), authorized with OAuth: no key in your files;
 - `/messagingme:demarrer`, the setup entry point;
 - `/messagingme:rappels`: Appointment reminders, with the code to adapt in your app;
-- skills: the setup (`mise-en-service`), the Shopify store connection (`shopify`), the WhatsApp rules (`regles-whatsapp`) and the FAQ (`faq`).
+- skills: the setup (`mise-en-service`), the Shopify store connection (`shopify`), the WhatsApp rules (`regles-whatsapp`) and the FAQ (`faq`);
+- `accompagner`, an advisor that turns a need into a working WhatsApp setup: it asks before it guesses, proposes levels with their limits, builds what you choose, and asks your yes before anything goes live; publishing a scenario, switching on an automation or a responder, or launching a campaign takes one click of an administrator in the console.
 <!-- contenu:fin -->
 
 The tools of the MCP server, by family:
