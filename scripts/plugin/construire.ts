@@ -292,6 +292,15 @@ export const CONSTRUIRE: readonly FamilleCapacites[] = [
       },
       {
         texte: {
+          fr: 'Votre canal RCS branché par Claude, et vos messages RCS (carte, carrousel, boutons) rangés dans la bibliothèque, prêts pour vos campagnes.',
+          en: 'Your RCS channel connected by Claude, and your RCS messages (card, carousel, buttons) saved in the library, ready for your campaigns.',
+        },
+        icone: 'megaphone',
+        lien: { page: { fr: '/comparatif-rcs-sms-whatsapp/', en: '/en/rcs-sms-whatsapp-comparison/' } },
+        outils: ['connect_rcs_channel', 'create_rcs_message'],
+      },
+      {
+        texte: {
           fr: 'Votre boutique WooCommerce branchée par Claude, sans extension : confirmation de commande et message de commande terminée sur WhatsApp.',
           en: 'Your WooCommerce store connected by Claude, with no plugin: order confirmation and completed order message on WhatsApp.',
         },

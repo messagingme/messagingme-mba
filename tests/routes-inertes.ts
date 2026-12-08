@@ -1528,6 +1528,23 @@ export const klaviyoInerte: DepsSynchroKlaviyo = {
 /** Le connecteur Shopify (2026-10-21) : aucune boutique, et rien ne s'écrit. */
 /** L'intégration Klaviyo de l'assistant (lot B2) : rien de branché. */
 export const mcpKlaviyoInerte: Pick<DepsMcp, 'klaviyo'> = { klaviyo: klaviyoInerte };
+/** Le RCS de l'assistant (lot 7 du CSM, livraison 7.6) : aucun canal, une bibliothèque vide, et rien ne s'écrit. */
+export const mcpRcsInerte: Pick<DepsMcp, 'rcs'> = {
+  rcs: {
+    canal: {
+      agents: { etatPour: async () => null, desactiver: neDevraitPasEtreAppelee('rcs.canal.desactiver') },
+      verifier: neDevraitPasEtreAppelee('rcs.canal.verifier'),
+      activer: neDevraitPasEtreAppelee('rcs.canal.activer'),
+      audit: journalMuet,
+    },
+    messages: {
+      list: async () => [],
+      create: neDevraitPasEtreAppelee('rcs.messages.create'),
+      update: neDevraitPasEtreAppelee('rcs.messages.update'),
+      remove: neDevraitPasEtreAppelee('rcs.messages.remove'),
+    },
+  },
+};
 /** L'intégration WooCommerce de l'assistant (lot 2, temps 2b) : aucune boutique, et rien ne s'écrit. */
 export const mcpWoocommerceInerte: Pick<DepsMcp, 'woocommerce'> = {
   woocommerce: {

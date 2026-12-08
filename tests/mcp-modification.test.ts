@@ -10,7 +10,7 @@ import { OUTILS } from '../src/mcp/outils';
  * et un outil de modification ajouté demain doit choisir sa famille ici.
  */
 const PARTIELS = ['update_agent', 'set_agent_limits', 'update_widget', 'update_webhook_endpoint', 'update_field', 'update_contact', 'update_conversation', 'update_inbox_settings', 'update_agent_tool', 'update_knowledge', 'update_connector_system', 'update_connector_call', 'update_mcp_tool', 'update_incoming_webhook', 'update_email_account', 'update_email_template', 'update_automation', 'update_saved_segment', 'update_group', 'update_meta_agent_business_info', 'update_meta_agent_interactive_message', 'update_meta_agent_settings', 'update_meta_agent_tool'] as const;
-const REMPLACEMENTS = ['update_template', 'update_scenario', 'update_whatsapp_form', 'update_meta_agent_faq', 'update_meta_agent_skill'] as const;
+const REMPLACEMENTS = ['update_template', 'update_scenario', 'update_whatsapp_form', 'update_meta_agent_faq', 'update_meta_agent_skill', 'update_rcs_message'] as const;
 const description = (nom: string): string => OUTILS.find((o) => o.nom === nom)?.description.replace(/\s+/g, ' ') ?? '';
 
 describe('un champ omis, un champ vidé, un objet remplacé : chaque outil de modification le dit (B0d)', () => {

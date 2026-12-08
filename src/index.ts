@@ -237,6 +237,7 @@ import { prefixeEspace } from './lib/magasin-objets';
 import { typeFichier, urlFichier } from './medias/fichier';
 import { newMediaCode } from './ids/code';
 import { verifierCleRcs } from './rcs/channel-info';
+import type { RcsChannelRouteDeps } from './http/rcs-channel';
 import { fetchGet } from './lib/http-get';
 import { lireConsommationEquipe } from './agent/llm/consommation-equipe';
 import { creerLecteurCockpit } from './ops/cockpit';
@@ -3084,6 +3085,29 @@ async function main(): Promise<void> {
     ),
   };
 
+  /**
+   * Le canal RCS de l'Accueil : le MÊME câblage pour sa route et pour Claude (`connect_rcs_channel`, lot 7 du CSM,
+   * livraison 7.6), passé entier aux deux.
+   */
+  const depsCanalRcs: RcsChannelRouteDeps = {
+    audit: auditSink,
+    agents: workflowRuntime.rcsStack.agents,
+    verifier: (apiKey) => verifierCleRcs(fetchGet, apiKey),
+    activer: async (tenant, canal, apiKey) => {
+      // La clé est chiffrée ici, jamais stockée en clair. `client_token_enc` reste réservé au jour où un
+      // fournisseur signera ses rappels (Google le fait) ; smsmode ne signe pas.
+      // 🔴 Le `webhook_code` est le secret de l'adresse de rappel : lui seul dit à quel workspace appartient
+      // un appel non signé. Donc 128 bits, comme le code des webhooks entrants, jamais une valeur courte.
+      await workflowRuntime.rcsStack.agents.activer(
+        tenant,
+        canal,
+        encryptSecret(apiKey, config.ENCRYPTION_KEY),
+        encryptSecret(randomBytes(24).toString('hex'), config.ENCRYPTION_KEY),
+        `rcs-${randomBytes(16).toString('hex')}`,
+      );
+    },
+  };
+
   const app = buildServer({
     /**
      * 🔴 Le compteur des plafonds de débit, PARTAGÉ par toutes les copies de l'API (migration 0186). Oublié,
@@ -4179,24 +4203,7 @@ async function main(): Promise<void> {
       boutiques: wooStore,
       traiter: (b, commande) => traiterCommandeWoo(traitementWoo, b, commande, Date.now()),
     } satisfies WooWebhooksRouteDeps,
-    rcsChannel: {
-      audit: auditSink,
-      agents: workflowRuntime.rcsStack.agents,
-      verifier: (apiKey) => verifierCleRcs(fetchGet, apiKey),
-      activer: async (tenant, canal, apiKey) => {
-        // La clé est chiffrée ici, jamais stockée en clair. `client_token_enc` reste réservé au jour où un
-        // fournisseur signera ses rappels (Google le fait) ; smsmode ne signe pas.
-        // 🔴 Le `webhook_code` est le secret de l'adresse de rappel : lui seul dit à quel workspace appartient
-        // un appel non signé. Donc 128 bits, comme le code des webhooks entrants, jamais une valeur courte.
-        await workflowRuntime.rcsStack.agents.activer(
-          tenant,
-          canal,
-          encryptSecret(apiKey, config.ENCRYPTION_KEY),
-          encryptSecret(randomBytes(24).toString('hex'), config.ENCRYPTION_KEY),
-          `rcs-${randomBytes(16).toString('hex')}`,
-        );
-      },
-    },
+    rcsChannel: depsCanalRcs,
     /**
      * Rappels smsmode : rapports de livraison et réponses des contacts.
      * 🔴 Le tenant vient du code de l'URL (`parWebhookCode`), jamais du corps : smsmode ne signe pas ses
@@ -4777,6 +4784,8 @@ async function main(): Promise<void> {
         shopify: gestionShopify,
         // L'intégration Klaviyo (lot B2) : le MÊME câblage que la carte de la console.
         klaviyo: depsKlaviyo,
+        // Le RCS (lot 7 du CSM, livraison 7.6) : le MÊME câblage que l'Accueil et la page Messages RCS.
+        rcs: { canal: depsCanalRcs, messages: rcsMessageStore },
         // L'intégration WooCommerce (lot 2, temps 2b) : la MÊME gestion que la carte et l'écran Automation ; le magasin ENTIER.
         woocommerce: { gestion: gestionWoo, lignes: lignesWoo, store: wooStore, reprise: repriseWoo },
         // L'intégration Calendly (tâche 9) : la MÊME lecture que la carte, le magasin ENTIER (ses méthodes lisent `this`).

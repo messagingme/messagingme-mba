@@ -1,5 +1,13 @@
 # todo.md : backlog
 
+## 🟡 Le RCS depuis Claude : ce que la relecture a laissé (2026-12-08)
+
+- Le contenu annoncé à Claude (`CONTENU_RCS`, `src/mcp/outils-rcs.ts`) dit `additionalProperties: false` partout, alors
+  que `rcsOutboundSchema` retire une clé inconnue sans la refuser (des `suggestions` sur un carrousel partent en
+  silence). L'annonce est la plus prudente ; à aligner si un client MCP refuse un message que Zod accepterait.
+- La route `POST /rcs-messages` (et `PATCH`) rend 500 sur un nom déjà pris (`rcs_messages_tenant_name`) : l'outil le
+  dit désormais, la console pas encore.
+
 ## 🟡 Le brouillon au modèle en attente : ce que la relecture a laissé (2026-12-08)
 
 - **« Publier » de la console ne relit pas l'attente chez Meta** (`publierScenario`, `src/workflow/publier.ts`, que

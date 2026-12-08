@@ -24,7 +24,8 @@ type Entree = keyof typeof RESTE_A_L_EDITEUR;
 
 /**
  * Les types de bloc que la recette ne connaît pas du tout (son refus nomme le type), chacun à sa place : « Aller à » dans
- * `RESTE_A_L_EDITEUR` ; « Message RCS » au lot 7 (`OFFRES_SUPERIEURES`, `RCS`) ; les blocs retirés du produit, que la
+ * `RESTE_A_L_EDITEUR` ; « Message RCS » à la livraison 7.7 du lot 7 (plan `docs/superpowers/plans/2026-12-08-csm-lot7-rcs.md`,
+ * ses routes servies depuis la 7.6) ; les blocs retirés du produit, que la
  * palette ne pose plus (`tag` et `field`, avant le bloc Action ; `mba_handoff` et `mba_disable`, que le moteur traverse).
  * « Envoyer au MBA » (`vers_mba`) en est sorti avec la livraison 7.5 du lot 7 : la recette le dit.
  */

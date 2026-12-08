@@ -14,7 +14,7 @@ import * as catalogue from '../src/mcp/outils';
 import { API_SCOPES } from '../web/lib/partage/droits-api';
 import { cleApiDeTest, aucunJetonOauth } from './aide/cle-api';
 import { NumeroDelieError, MESSAGE_NUMERO_DELIE, NumeroSuspenduError, MESSAGE_NUMERO_SUSPENDU } from '../src/meta/numero-delie';
-import { mcpAgentInerte, mcpNumeroInerte, mcpAgentMetaInerte, mcpDerouleInerte, mcpPrerequisInerte, mcpEvenementsInertes, mcpChiffresInertes, mcpMessagesInertes, mcpOffreInerte, mcpCampagnesInertes, mcpChampsInertes, mcpFichesInertes, mcpInboxInertes, mcpAgentReglagesInertes, mcpConnecteursInertes, mcpAppelsInertes, mcpServeursMcpInertes, mcpSuppressionInerte, mcpShopifyInerte, mcpKlaviyoInerte, mcpWoocommerceInerte, mcpCalendlyInerte, mcpGoogleSheetsInerte, mcpFilInerte, mcpJournalMuet, mcpMisesEnLigneInertes, mcpInerte, mcpWidgetsInertes, scenariosApiInerte } from './routes-inertes';
+import { mcpAgentInerte, mcpNumeroInerte, mcpAgentMetaInerte, mcpDerouleInerte, mcpPrerequisInerte, mcpEvenementsInertes, mcpChiffresInertes, mcpMessagesInertes, mcpOffreInerte, mcpCampagnesInertes, mcpChampsInertes, mcpFichesInertes, mcpInboxInertes, mcpAgentReglagesInertes, mcpConnecteursInertes, mcpAppelsInertes, mcpServeursMcpInertes, mcpSuppressionInerte, mcpShopifyInerte, mcpKlaviyoInerte, mcpRcsInerte, mcpWoocommerceInerte, mcpCalendlyInerte, mcpGoogleSheetsInerte, mcpFilInerte, mcpJournalMuet, mcpMisesEnLigneInertes, mcpInerte, mcpWidgetsInertes, scenariosApiInerte } from './routes-inertes';
 import { creerPoseEtiquette, LONGUEUR_MAX_ETIQUETTE } from '../src/crm/poser-etiquette';
 import { DROITS } from '../src/offres/offres';
 import { MetaTemplateClient, type FetchLike, type TemplateSummary } from '../src/meta/templates';
@@ -153,6 +153,7 @@ function app(
     ...mcpSuppressionInerte,
     ...mcpShopifyInerte,
     ...mcpKlaviyoInerte,
+    ...mcpRcsInerte,
     ...mcpWoocommerceInerte,
     ...mcpCalendlyInerte,
     ...mcpGoogleSheetsInerte,
@@ -1154,6 +1155,13 @@ describe('serveur MCP : cohérence du catalogue', () => {
       connect_klaviyo: [true, true, true],
       sync_klaviyo_segments: [true, true, true],
       disconnect_klaviyo: [true, true, false],
+      // Le RCS (lot 7, livraison 7.6) : chaque connexion essaie la clé chez le fournisseur et pose une adresse de rappel neuve ;
+      // la déconnexion, la modification et la suppression rejouées ne changent rien de plus ; un message de plus à chaque création.
+      connect_rcs_channel: [true, false, true],
+      disconnect_rcs_channel: [true, true, false],
+      create_rcs_message: [true, false, false],
+      update_rcs_message: [true, true, false],
+      delete_rcs_message: [true, true, false],
       // L'intégration WooCommerce (lot 2b) : chaque demande ouvre un lien neuf chez la boutique ; régler et débrancher donnent
       // le même état ; les trois appellent la boutique ou Meta (les messages standard).
       connect_woocommerce: [true, false, true],
@@ -1384,6 +1392,9 @@ describe('🔴 get_contact cherche la fiche au format de la fiche (essai réel d
 // Lire les fils (lot 13) et y répondre dans la fenêtre de 24 h sont ouverts dans toutes les offres (décisions de Julien
 // du 2026-10-08) : seuls étiqueter et affecter, gestes d'équipe, restent dans l'offre de l'Inbox.
 const FONCTION_DES_OUTILS: Readonly<Record<string, string>> = {
+  // Le RCS (lot 7 du CSM, livraison 7.6) : l'Entreprise seule, comme ses routes.
+  get_rcs_channel: 'rcs', connect_rcs_channel: 'rcs', disconnect_rcs_channel: 'rcs', list_rcs_messages: 'rcs',
+  create_rcs_message: 'rcs', update_rcs_message: 'rcs', delete_rcs_message: 'rcs',
   tag_conversation: 'inbox', assign_conversation: 'inbox',
   // L'Inbox depuis Claude (B10, livraison 2a) : la fonction de l'Inbox, comme ses boutons.
   update_conversation: 'inbox', transcribe_message: 'inbox', get_inbox_settings: 'inbox', update_inbox_settings: 'inbox',

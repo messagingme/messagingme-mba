@@ -406,6 +406,18 @@ Les outils marqués « connexion OAuth requise » agissent au nom d’une person
 | sync_klaviyo_segments | mcp:write connexion OAuth requise | Choisir les segments Klaviyo suivis et les lire : leurs profils au mobile utilisable deviennent des contacts, ciblables en campagne. |
 | disconnect_klaviyo | mcp:write connexion OAuth requise | Débrancher Klaviyo : la clé, les segments suivis et leurs membres partent, les contacts créés restent. |
 
+### RCS
+
+| Outil | Droit | Ce qu’il fait |
+| --- | --- | --- |
+| get_rcs_channel | mcp:read connexion OAuth requise | L’état du canal RCS : connecté ou non, l’agent que voient les destinataires, son statut. Jamais la clé. |
+| connect_rcs_channel | mcp:write connexion OAuth requise | Connecter le canal RCS avec la clé du fournisseur, essayée avant d’être gardée, chiffrée, jamais rendue. |
+| disconnect_rcs_channel | mcp:write connexion OAuth requise | Déconnecter le canal RCS : plus aucun message RCS ne part, la bibliothèque reste. |
+| list_rcs_messages | mcp:read connexion OAuth requise | Les messages RCS enregistrés dans la bibliothèque : texte, carte ou carrousel, avec leurs boutons. |
+| create_rcs_message | mcp:write connexion OAuth requise | Enregistrer un message RCS dans la bibliothèque : un texte, une carte ou un carrousel. Rien ne part. |
+| update_rcs_message | mcp:write connexion OAuth requise | Remplacer le nom et le contenu d’un message RCS de la bibliothèque. |
+| delete_rcs_message | mcp:write connexion OAuth requise | Supprimer un message RCS de la bibliothèque : un scénario garde sa propre copie. |
+
 ### Boutique WooCommerce
 
 | Outil | Droit | Ce qu’il fait |

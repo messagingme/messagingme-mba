@@ -84,6 +84,7 @@ import { OUTILS_SERVEURS_MCP, type DepsServeursMcp } from './outils-serveurs-mcp
 import { OUTILS_SUPPRESSION, type DepsSuppressionMcp } from './outils-suppression';
 import { OUTILS_SHOPIFY } from './outils-shopify';
 import { OUTILS_KLAVIYO } from './outils-klaviyo';
+import { OUTILS_RCS, type DepsRcsMcp } from './outils-rcs';
 import { OUTILS_WOOCOMMERCE, type DepsWooMcp } from './outils-woocommerce';
 import { OUTILS_CALENDLY, type DepsEtatCalendly } from './outils-calendly';
 import { OUTILS_GOOGLE_SHEETS, type DepsEtatGoogleSheets } from './outils-google-sheets';
@@ -287,6 +288,11 @@ export interface DepsMcp extends DepsRepondre, DepsChampsMcp, DepsFichesMcp, Dep
   mbaPublication: PublicationMba;
   /** L'intégration Klaviyo (lot B2) : le MÊME câblage que la carte de la console (`cablerSynchroKlaviyo`). */
   klaviyo: DepsSynchroKlaviyo;
+  /**
+   * Le RCS (lot 7 du CSM, livraison 7.6) : le canal de l'Accueil et la bibliothèque de la page Messages RCS, les MÊMES
+   * objets que leurs routes (`depsCanalRcs`, `PgRcsMessageStore`, passés entiers).
+   */
+  rcs: DepsRcsMcp;
   /** L'intégration WooCommerce (lot 2, temps 2b) : la MÊME gestion que la carte et l'écran Automation de la console. */
   woocommerce: DepsWooMcp;
   /** L'intégration Calendly (tâche 9 du plan Calendly) : la MÊME lecture que la carte de la console. */
@@ -1670,6 +1676,7 @@ export const OUTILS: OutilMcp[] = [
   // Le connecteur Shopify (2026-10-21) : `src/mcp/outils-shopify.ts`.
   ...OUTILS_SHOPIFY,
   ...OUTILS_KLAVIYO,
+  ...OUTILS_RCS,
   ...OUTILS_WOOCOMMERCE,
   // L'intégration Calendly (tâche 9 du plan Calendly) : son état seul, `src/mcp/outils-calendly.ts`.
   ...OUTILS_CALENDLY,

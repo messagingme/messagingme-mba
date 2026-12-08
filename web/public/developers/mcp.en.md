@@ -406,6 +406,18 @@ Tools marked "OAuth connection required" act on behalf of a person: an API key d
 | sync_klaviyo_segments | mcp:write OAuth connection required | Choose the followed Klaviyo segments and read them: their profiles with a usable mobile become contacts, targetable in campaigns. |
 | disconnect_klaviyo | mcp:write OAuth connection required | Disconnect Klaviyo: the key, the followed segments and their members go, the contacts created stay. |
 
+### RCS
+
+| Tool | Scope | What it does |
+| --- | --- | --- |
+| get_rcs_channel | mcp:read OAuth connection required | The RCS channel state: connected or not, the agent the recipients see, its status. Never the key. |
+| connect_rcs_channel | mcp:write OAuth connection required | Connect the RCS channel with the provider key, tried before it is kept, encrypted, never returned. |
+| disconnect_rcs_channel | mcp:write OAuth connection required | Disconnect the RCS channel: no RCS message goes out anymore, the library stays. |
+| list_rcs_messages | mcp:read OAuth connection required | The RCS messages saved in the library: text, card or carousel, with their buttons. |
+| create_rcs_message | mcp:write OAuth connection required | Save an RCS message in the library: a text, a card or a carousel. Nothing is sent. |
+| update_rcs_message | mcp:write OAuth connection required | Replace the name and the content of an RCS message of the library. |
+| delete_rcs_message | mcp:write OAuth connection required | Delete an RCS message from the library: a scenario keeps its own copy. |
+
 ### WooCommerce store
 
 | Tool | Scope | What it does |

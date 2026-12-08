@@ -5,6 +5,17 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-08 : le RCS en outils pour Claude, le canal et sa bibliothèque (lot 7 du CSM, livraison 7.6, plugin 0.3.119)
+
+Sept outils pour l'offre Entreprise (fonction `rcs`) servent les sept routes RCS que la table des offres supérieures
+laissait au lot 7 : l'état du canal, sa connexion par la clé de smsmode (essayée, chiffrée, jamais rendue, comme
+`connect_klaviyo`), sa déconnexion directe (comme `disconnect_klaviyo` et le bouton de l'Accueil), et la bibliothèque de
+messages (texte, carte, carrousel). Les mêmes objets que la console : le câblage du canal sort en `depsCanalRcs`,
+l'activation en `activerCanalRcs`. Le schéma du contenu annoncé à Claude est tenu à Zod par la mise à plat de la parité
+des champs. Reste au lot 7 le bloc « Message RCS » de la recette (livraison 7.7). Sept mutations vues rouges. Relecture indépendante : aucun rouge ; corrigés dans la livraison, un nom déjà pris
+qui rendait une panne (désormais un refus qui le dit), le contenu stocké devenu illisible testé, la règle des lectures
+au nom d'une personne écrite juste ; au backlog, le schéma annoncé plus strict que Zod sur les clés inconnues.
+
 ## 2026-12-08 : le brouillon d'un scénario n'attend plus Meta, le bouton si (plugin 0.3.118)
 
 Décision de Julien le jour même, sur un constat du banc du CSM (séance `relance_devis`) : un scénario en brouillon qui

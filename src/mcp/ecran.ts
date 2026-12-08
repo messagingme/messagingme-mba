@@ -40,6 +40,8 @@ export const LISTES = {
   inbox: '/inbox',
   integrations: '/integrations',
   messagesShopify: '/automations/shopify',
+  /** La bibliothèque des messages RCS (lot 7 du CSM, livraison 7.6). */
+  messagesRcs: '/rcs-messages',
   modeles: '/templates',
   numero: '/connecter-whatsapp',
   offre: '/offre',

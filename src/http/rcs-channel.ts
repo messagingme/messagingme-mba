@@ -21,6 +21,20 @@ export interface RcsChannelRouteDeps {
 }
 
 /**
+ * L'activation du canal, pour la route de l'Accueil et pour Claude (`connect_rcs_channel`, lot 7 du CSM, livraison 7.6) :
+ * la clé essayée chez le fournisseur, puis enregistrée par `activer` (qui la chiffre). Ce qui revient ne porte jamais la
+ * clé ; le journal reste à l'appelant, qui sait qui a agi.
+ */
+export async function activerCanalRcs(
+  deps: Pick<RcsChannelRouteDeps, 'verifier' | 'activer'>, tenant: string, apiKey: string,
+): Promise<RcsChannelCheck> {
+  const cle = apiKey.trim();
+  const check = await deps.verifier(cle);
+  if (check.ok) await deps.activer(tenant, check.channel, cle);
+  return check;
+}
+
+/**
  * Activation du canal RCS d'un espace, depuis la page d'accueil. La clé n'est jamais relue par l'API (pas même
  * masquée) : l'écran montre ce qu'elle ouvre (agent, flux, quotas). Elle est vérifiée avant l'enregistrement,
  * car chez smsmode une clé de canal SMS passe l'authentification mais ne sert à rien en RCS.
@@ -42,13 +56,12 @@ export function registerRcsChannel(app: FastifyInstance, deps: RcsChannelRouteDe
     const apiKey = (req.body as { apiKey?: unknown } | null)?.apiKey;
     if (!nonEmpty(apiKey)) return reply.code(400).send({ error: 'apiKey requise' });
 
-    const check = await deps.verifier((apiKey as string).trim());
+    const check = await activerCanalRcs(deps, tenant, apiKey as string);
     if (!check.ok) {
       // 422 : une clé à corriger, pas une panne (un 5xx serait remplacé par la page d'erreur de Cloudflare).
       return reply.code(422).send({ error: check.detail, reason: check.reason });
     }
 
-    await deps.activer(tenant, check.channel, (apiKey as string).trim());
     await journal(tenant, req, 'rcs.canal_active', { kind: 'canal_rcs', id: tenant });
     return reply.code(200).send({ active: true, channel: check.channel });
   });

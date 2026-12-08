@@ -7099,6 +7099,23 @@ En Pro, ces outils restent visibles et renvoient à l'offre Business.
 
 **Statut** : écrit les 4 et 5 décembre 2026 ; chaque partie en ligne au déploiement de l'API qui la porte.
 
+### Le RCS depuis Claude (Entreprise, 2026-12-08)
+
+**À quoi ça sert.** Brancher le canal RCS et tenir sa bibliothèque de messages sans ouvrir la console : Claude lit si le
+canal est connecté, le connecte avec la clé du fournisseur, le coupe, et crée, modifie ou supprime les messages RCS
+enregistrés, comme l'Accueil et la page Contenu > Messages RCS.
+
+- **Le canal** : connecté ou non, et l'agent que voient les destinataires. La clé se donne dans la conversation : essayée
+  chez le fournisseur avant d'être gardée, chiffrée, jamais réaffichée ; une clé refusée (celle d'un canal SMS, une clé
+  fausse) ne change rien et dit pourquoi. La déconnexion part tout de suite, comme le bouton de l'Accueil.
+- **La bibliothèque** : un texte, une carte (image, titre, texte, boutons) ou un carrousel de 2 à 10 cartes, avec les six
+  formes de bouton. Rien ne part à l'enregistrement. Supprimer un message ne touche aucun scénario, qui garde sa propre
+  copie.
+- **Pas encore** : le bloc « Message RCS » d'un scénario ne s'écrit pas depuis Claude.
+
+**Statut** : écrit le 8 décembre 2026, en ligne au déploiement de l'API qui le porte. En Pro et en Business, ces outils
+restent visibles et renvoient à l'offre Entreprise.
+
 ### Les chiffres de l'espace, pour les graphiques de Claude (2026-10-13)
 
 **À quoi ça sert.** On demande à Claude « fais-moi un graphique de mes envois du mois » ou « comment évolue la

@@ -380,6 +380,17 @@ export const CATALOGUE_MCP = {
   disconnect_klaviyo: { scope: 'mcp:write', exigePersonne: true },
   sync_klaviyo_segments: { scope: 'mcp:write', exigePersonne: true },
   /**
+   * Le RCS (lot 7 du CSM, livraison 7.6) : le canal de l'Accueil et la bibliothèque de messages, l'Entreprise seule, au nom
+   * d'une personne comme Klaviyo (la clé du fournisseur passe par `connect_rcs_channel`, essayée puis chiffrée, jamais rendue).
+   */
+  get_rcs_channel: { scope: 'mcp:read', exigePersonne: true },
+  connect_rcs_channel: { scope: 'mcp:write', exigePersonne: true },
+  disconnect_rcs_channel: { scope: 'mcp:write', exigePersonne: true },
+  list_rcs_messages: { scope: 'mcp:read', exigePersonne: true },
+  create_rcs_message: { scope: 'mcp:write', exigePersonne: true },
+  update_rcs_message: { scope: 'mcp:write', exigePersonne: true },
+  delete_rcs_message: { scope: 'mcp:write', exigePersonne: true },
+  /**
    * L'intégration WooCommerce (lot 2, temps 2b) : les MÊMES gestes que la carte et l'écran Automation, au nom d'une personne,
    * comme Shopify, toutes les offres. Aucune clé ne passe par Claude : le marchand approuve chez WordPress.
    */

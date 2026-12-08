@@ -25,7 +25,7 @@ export type RouteOffreSuperieure =
 const lot7 = (quoi: string): RouteOffreSuperieure => ({ quoi });
 const outil = (...outils: string[]): RouteOffreSuperieure => ({ outils });
 const exclue = (raison: string): RouteOffreSuperieure => ({ exclue: raison });
-// Le RCS emporte au lot 7 son bloc de scénario, que la recette ne dit pas (B10, livraison 8e) ; celui de l'agent de Meta
+// Le RCS (livraison 7.6) a ses outils ; son bloc de scénario, que la recette ne dit pas, attend la 7.7. Celui de l'agent de Meta
 // (« Envoyer au MBA ») y est entré avec la livraison 7.5 ; les autres blocs qu'elle ne dit pas sont laissés à l'éditeur
 // (`RESTE_A_L_EDITEUR`, `tests/parite/adresses.ts`).
 // L'assistant de configuration de l'agent de Meta : chacune de ses opérations a son outil (livraisons 7.1 à 7.3).
@@ -36,7 +36,6 @@ const CHANNELS_ME = lot7('Channels Me : connexion, liens, publications et demand
 const SALESFORCE = lot7('le connecteur Salesforce');
 const BATCH = lot7('l’intégration Batch');
 const HUBSPOT = lot7('HubSpot : les automations, les listes à importer, le lien d’installation, la correspondance des champs et les étapes de vente');
-const RCS = lot7('le RCS : le canal et ses messages enregistrés ; et le bloc « Message RCS » d’un scénario, que la recette ne dit pas');
 const STATS = lot7('les statistiques des conversations et des parcours des offres supérieures');
 const RAPPORTS = lot7('les rapports programmés des parcours');
 const GROUPES = lot7('les groupes de l’Inbox (Compte & équipe) et leurs membres : servis dès leur livraison par list_groups, create_group, update_group et delete_group (plan du 2026-12-02, lot 2)');
@@ -55,14 +54,14 @@ export const OFFRES_SUPERIEURES: Readonly<Record<string, RouteOffreSuperieure>> 
   'GET /regles-affectation': REGLES_AFFECTATION,
   'PATCH /regles-affectation': REGLES_AFFECTATION,
 
-  // le RCS
-  'GET /rcs-messages': RCS,
-  'POST /rcs-messages': RCS,
-  'PATCH /rcs-messages/:id': RCS,
-  'DELETE /rcs-messages/:id': RCS,
-  'GET /rcs/channel': RCS,
-  'POST /rcs/channel': RCS,
-  'DELETE /rcs/channel': RCS,
+  // le RCS (livraison 7.6) : le canal de l'Accueil et la bibliothèque de messages
+  'GET /rcs-messages': outil('list_rcs_messages'),
+  'POST /rcs-messages': outil('create_rcs_message'),
+  'PATCH /rcs-messages/:id': outil('update_rcs_message'),
+  'DELETE /rcs-messages/:id': outil('delete_rcs_message'),
+  'GET /rcs/channel': outil('get_rcs_channel'),
+  'POST /rcs/channel': outil('connect_rcs_channel'),
+  'DELETE /rcs/channel': outil('disconnect_rcs_channel'),
 
   // l’intégration Batch
   'GET /integrations/batch': BATCH,
