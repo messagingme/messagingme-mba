@@ -1,7 +1,7 @@
 ---
 ecran: perf-synthese
 source_section: Analytics (menu Analytics)
-source_empreinte: 70c000
+source_empreinte: 78528a
 ---
 # Lire mes résultats dans le Performance Lab
 
@@ -14,7 +14,7 @@ engagement toute réaction du contact, un clic mais aussi une réponse : une cam
 n'a pas de lien tracé et fait pourtant réagir des gens.
 
 Le coût affiché est une **estimation, pas une facture**, et l'écran le dit : il se recalcule à partir des
-envois et des tarifs que Meta donne pour la période. Trois cases restent volontairement **vides** plutôt
+envois et des tarifs que Meta donne pour la période. Un message que Meta signale en échec n'y entre pas, puisqu'il ne le facture pas. Trois cases restent volontairement **vides** plutôt
 que d'afficher un zéro, avec leur raison au survol : le coût quand Meta ne donne aucun tarif, le nombre
 d'engagés quand rien ne permet de le rattacher à la campagne, et le rapport dès qu'un des deux manque. Un
 zéro affirmerait « ça n'a rien coûté » ou « personne n'a réagi ». Le tableau montre au plus cinquante

@@ -2615,7 +2615,9 @@ scénario : le formulaire est celui de Contenu > Templates, sans le nom, que le 
   🔴 **Le coût est une ESTIMATION, pas une facture, et l'écran le dit.** Aucun coût par campagne n'est
   stocké : il se recalcule (envois × votre prix pour la catégorie) à partir des tarifs que Meta rend pour la
   période, exactement comme le graphe de coût de l'onglet Quantitatif, avec lequel il partage sa population
-  d'envois et sa lecture des tarifs.
+  d'envois et sa lecture des tarifs. Un message que Meta signale en échec n'est pas compté, d'où qu'il parte
+  (campagne, scénario, Inbox, API, service) : Meta ne facture qu'un message livré. Un message sans accusé de Meta
+  reste compté.
   ⚠️ **Trois cases restent VIDES plutôt que d'afficher zéro**, et chacune dit pourquoi au survol : le coût
   quand Meta ne rend aucun tarif ou que la catégorie de l'envoi est inconnue (les envois, eux, sont comptés
   à part et annoncés) ; le nombre d'engagés quand rien ne permet de le rattacher à la campagne ; et le ratio

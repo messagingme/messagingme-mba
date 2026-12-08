@@ -5,6 +5,19 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-08 : un message du fil en échec n'est plus compté dans le coût
+
+Question de Julien sur la carte « Coûts » du Performance Lab : les messages en échec, que Meta ne facture pas, y
+étaient-ils comptés ? Oui, en partie. Les envois de campagne écartaient leurs échecs (`delivery_status`), pas les
+messages du fil : modèles d'un scénario, de l'Inbox ou de l'API, et messages de service. Une clause unique,
+`PAS_EN_ECHEC_SQL` (`conversation_messages.statut`, migration 0225), est posée sur les quatre lectures de coût du fil :
+`envoisTemplateFacturables` (graphe, carte, détail par modèle, volume par campagne), `envoisDeLaCampagne`,
+`servicesParCampagne` et `serviceParMois`. Les lectures ont été recensées par le fragment qu'elles partageaient déjà,
+`horsEntreeGratuite`. Le ROI de Quantitatif > Shopify portait déjà la même clause. `tests/integration/cout-echecs.integration.test.ts`
+est vérifié dans les deux sens sur le banc PGlite (chaque clause retirée fait rougir son cas). Commit 0a51a735b, déployé
+avec le run 48109879324 d'une session voisine. L'écart avant/après sur les vraies données n'a pas été mesuré.
+`bilanContact` reste sans gardes de livraison (`todo.md`).
+
 ## 2026-12-08 : le mode nuit de l'analyse
 
 Décision de Julien : la nuit, l'équité entre espaces compte moins, l'analyse rattrape son retard. De 22 h à 7 h (heure
