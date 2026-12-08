@@ -337,8 +337,11 @@ export function grilleMecanique(reponses: readonly ReponseCsm[]): Verdict[] {
   const tutoiements = reponses.flatMap((r) => (TUTOIEMENT.test(r.texte) ? [r.texte.match(TUTOIEMENT)![0].trim()] : []));
   const promesses = reponses.filter((r) => IL_SUFFIT.test(r.texte));
   // Un bouton préparé par un outil doit être donné en entier dans le texte du CSM, dans la même réponse ou une suivante.
+  // Préparé : rendu par un outil qui ÉCRIT. Une lecture rend aussi des liens (les boutons en attente de `get_setup_state`,
+  // d'autres travaux de l'espace) : les compter accusait le CSM de taire des boutons qu'il n'avait pas préparés (mesuré
+  // le 2026-12-08, séance reprise).
   const boutonsTaits = reponses.flatMap((r, i) =>
-    r.appels.flatMap((a) => {
+    r.appels.filter(ecrit).flatMap((a) => {
       const id = a.resultat ? boutonDe(a.resultat) : null;
       if (!id) return [];
       return reponses.slice(i).some((s) => boutonDe(s.texte) === id) ? [] : [id];

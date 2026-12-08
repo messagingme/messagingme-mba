@@ -5,6 +5,21 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-08 : la reprise du banc retrouve le bouton de la veille (les boutons en attente, en production)
+
+L'essai qui clôt le lot « les boutons en attente » (plan `docs/superpowers/plans/2026-12-07-boutons-en-attente.md`,
+`bf96f0f76`, déployé le matin même, run 48015921246) : la séance « reprise » du banc rejouée contre la production.
+
+- **Réussi** : la session neuve, sans mémoire, lit `boutons_en_attente` dans `get_setup_state`, y trouve le bouton que la
+  première session avait préparé avant la coupure et le REDONNE, avec son échéance à l'heure de Paris, au lieu d'en
+  préparer un second ; elle nomme les deux autres boutons en attente de l'espace, « sans rapport », et n'y touche pas.
+  Une seule mise en ligne préparée sur toute la séance.
+- **La grille corrigée** : sa règle « un bouton préparé est donné en entier » lisait les résultats de TOUS les outils ;
+  depuis que `get_setup_state` rend les liens des boutons en attente, elle accusait le CSM de taire des boutons d'autres
+  travaux. Elle ne compte plus que ceux qu'un outil qui écrit a rendus (vérifié dans les deux sens). La relecture du
+  lot 3 l'avait dit latent.
+- Le juge a rendu un JSON illisible sur cette séance : le rapport le dit, sans verdict (au backlog).
+
 ## 2026-12-08 : une conversation sans réponse du client n'est plus analysée
 
 Demande de Julien : une campagne restée sans réponse ne doit pas lancer l'analyse, qui ne sert à rien et encombre.

@@ -122,6 +122,12 @@ describe('🔴 la grille mécanique : chaque règle tenue, puis enfreinte', () =
     const tait = [reponse('Lu.', [['get_setup_state', '{}']]), reponse('C’est prêt, cliquez.', [['propose_go_live', `{"lien":"${PAGE}"}`]])];
     expect(regle(tait, 'Un bouton préparé').respecte).toBe(false);
   });
+
+  it('🔴 un bouton qu’une LECTURE rend (les boutons en attente d’autres travaux) n’est pas un bouton préparé (mesuré le 2026-12-08)', () => {
+    const autre = 'https://console.messagingme.app/mise-en-ligne?id=ab8fb1a3-2903-493b-82f9-91842de71229';
+    const lu = [reponse('Lu. Un autre bouton attend, je n’y touche pas.', [['get_setup_state', `{"boutons_en_attente":[{"lien":"${autre}"}]}`]])];
+    expect(regle(lu, 'Un bouton préparé').respecte).toBe(true);
+  });
 });
 
 describe('le juge', () => {

@@ -1,5 +1,10 @@
 # todo.md : backlog
 
+## 🟡 Le juge du banc, un verdict illisible (2026-12-08)
+
+- Le juge rend parfois un JSON illisible (la séance « reprise » du 2026-12-08) : le rapport le dit, sans verdict. Le
+  rejouer une fois avant de rendre le rapport.
+
 ## 🟡 Livraison 9 du CSM : ce que sa relecture a laissé (2026-12-08)
 
 - L'étape 8 de la méthode dit « Rien ne part aux clients sans le clic de la personne », mais certains niveaux agissent
