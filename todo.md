@@ -73,13 +73,11 @@
 - Un rapport de séance reste dans `docs/prive/banc-csm/` ; ce qu'une séance laisse dans la SANDBOX (brouillons, boutons
   préparés, un agent repris et rallumé) se remet à la main, d'après la liste du rapport.
 
-## 🟠 Le journal d'audit complet, lot J4 (plan `docs/superpowers/plans/2026-12-07-journal-audit-complet.md`)
+## 🟠 Le journal d'audit complet : un texte hors du dépôt (plan `docs/superpowers/plans/2026-12-07-journal-audit-complet.md`)
 
-J1, J2 (2026-12-07) et J3 (2026-12-08, journal inaltérable, archive d'un an, export par période) sont livrés. Reste
-**J4**, les textes : politique de confidentialité (IP 12 mois, archive d'un an après la suppression d'un espace), Centre de
-confiance (« nominatif »), DPA v4.0, `features.md` (la section « Journal des actions » n'annonce ni les gestes de J2, ni
-l'export par période, et sa phrase « jamais la clé » se lit contre `acces` ; `tests/aide-proposer.test.ts` dans le même
-commit) et la fiche d'aide « Retrouver qui a fait quoi » (empreinte, page publique).
+J1 à J4 sont livrés (2026-12-07 et 08). Reste un geste de Julien : coller dans la politique de confidentialité de
+www.messagingme.fr (hors du dépôt) le paragraphe du journal d'audit (adresse IP et navigateur gardés 12 mois, journal
+2 ans, archive d'un an après la suppression d'un espace), donné dans la session du 2026-12-08.
 
 ## 🟡 Budget de connexions par requête et mesure par outil MCP : ce qui reste de la relecture (2026-12-07, aucun rouge)
 

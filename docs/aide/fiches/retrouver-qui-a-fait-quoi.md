@@ -1,7 +1,7 @@
 ---
 ecran: securite-audit
 source_section: Journaux et traces (menu Sécurité)
-source_empreinte: 5bf9a6
+source_empreinte: ce573f
 ---
 # Retrouver qui a fait quoi, et pourquoi un message n'est pas parti
 
@@ -16,8 +16,17 @@ numéro WhatsApp ; et qui a exporté l'historique d'un contact. Et, depuis le 10
 sensibles** (une boîte d'envoi e-mail, le canal RCS, la mention « je suis une IA », le modèle ou la phrase
 d'un agent) et **les gestes de Messaging Me** sur votre espace (offre, verrou, crédit, clé du modèle, connexion
 publicitaire, risque recalculé, ouverture d'une consultation), signés de l'adresse de la personne qui a agi.
+Depuis décembre 2026, il garde aussi **les connexions réussies** et **les gestes sur le mot de passe**, et les gestes
+de la console qui lui manquaient : **les campagnes** (lancer, programmer, suspendre, reprendre, arrêter, supprimer),
+un **agent IA** créé ou supprimé, un **contact bloqué** ou débloqué, **HubSpot** (installation, déconnexion, import d'une
+liste), la **page Offre** (paiement, utilisateurs, packs de contacts, résiliation) et l'**achat de crédit IA**.
 
-Ce journal est fait pour ne jamais être modifié, et cela dicte ce qu'il contient :
+**Chaque ligne dit d'où et par où** : l'adresse IP et le navigateur de son auteur, effacés au bout de 12 mois, et son
+canal, la console, l'API, Claude, l'équipe Messaging Me ou le système. Une action faite depuis claude.ai montre l'adresse
+d'Anthropic, d'où part l'appel, pas la vôtre.
+
+**Personne ne peut modifier ni supprimer une ligne**, pas même notre code : la base le refuse. La ligne vit deux ans. Si
+votre espace est supprimé, son journal est archivé un an chez nous, puis effacé. Cela dicte aussi ce qu'il contient :
 
 - **Les contacts y figurent par identifiant interne, jamais par numéro.** Y écrire un numéro annulerait la
   suppression d'un contact, puisque la ligne, elle, ne s'efface pas.
@@ -53,6 +62,7 @@ Meta, ou la remontée des signaux vers l'outil branché dans Tools > Intégratio
 a répondu.
 
 **On cherche dans les deux** par mot-clé, par utilisateur ou par numéro de client, et les deux s'exportent
-en CSV. Une nuance dans le journal des actions : chercher par numéro passe par la fiche du contact, donc un
+en CSV. Le journal des actions s'exporte sur une période : choisissez « Du » et « au » à côté du bouton
+**Exporter en CSV** (100 000 lignes au plus ; au-delà, l'écran vous demande une période plus courte). Une nuance dans le journal des actions : chercher par numéro passe par la fiche du contact, donc un
 contact effacé ne s'y retrouve plus, même si ses actions y figurent toujours. L'écran le dit sous le
 résultat vide, pour que vous ne concluiez pas qu'il ne s'est rien passé.

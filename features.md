@@ -4818,6 +4818,19 @@ boîte par sous-menu.
     changé le modèle ou la phrase de mention d'un agent ; et les gestes de Messaging Me sur l'espace (offre posée,
     verrou, crédit ajouté, clé du modèle révoquée, connexion publicitaire, risque recalculé, ouverture d'une session
     de consultation), signés de l'adresse de la personne qui a agi. Jamais un mot de passe ni une clé.
+  - ✅ **D'où et par où, depuis le 2026-12-07** : chaque ligne dit l'adresse IP et le navigateur de son auteur (effacés au
+    bout de 12 mois, la ligne restant ses 2 ans) et son canal : la console, l'API, Claude, l'équipe Messaging Me, ou le
+    système. Les connexions réussies (avec leur méthode, et si le second facteur a été passé) et les gestes sur le mot de
+    passe (lien demandé, réinitialisé, changé) y entrent aussi. Ce que Claude écrit dit quelle clé ou quelle autorisation
+    l'a fait, jamais son secret.
+  - ✅ **Les gestes de la console qui manquaient, depuis le 2026-12-07** : les campagnes (lancer, programmer, annuler la
+    programmation, suspendre, reprendre, arrêter, supprimer), un agent IA créé ou supprimé, un contact bloqué ou débloqué,
+    HubSpot (lien d'installation, déconnexion, import d'une liste), la page Offre (paiement ou portail Stripe ouvert,
+    utilisateurs, packs de contacts, résiliation, formule Pro démarrée) et l'achat de crédit IA. Un changement de rôle
+    dit aussi l'ancien.
+  - 🔴 **Inaltérable, depuis le 2026-12-08** : une ligne ne se modifie ni ne se supprime, la base elle-même le refuse ;
+    seules l'adresse IP et le navigateur s'effacent à 12 mois, et la ligne entière à 2 ans. Le journal d'un espace
+    supprimé est archivé un an chez Messaging Me, avec la ligne qui dit qui l'a supprimé, puis effacé.
   - 🔴 **Ce qu'il ne contient JAMAIS**, et c'est vérifié à l'écriture par le produit lui-même : aucune adresse
     e-mail (sauf celle de l'auteur de l'action), aucun numéro, aucun texte de message, ni le code d'un
     webhook, ni le secret d'un connecteur, ni une clé d'API. Un champ interdit est retiré avant l'écriture, et
@@ -4848,7 +4861,8 @@ boîte par sous-menu.
   actions, chercher par numéro passe par la fiche du contact, donc **un contact effacé ne s'y retrouve plus**,
   même si ses actions y figurent toujours. L'écran le dit sous le résultat vide plutôt que de laisser croire
   qu'il ne s'est rien passé.
-- ✅ **Export CSV** des deux journaux.
+- ✅ **Export CSV** des deux journaux. Celui des actions se fait sur une période (« Du » et « au », à côté du bouton),
+  au-delà des 1 000 dernières lignes, jusqu'à 100 000 lignes.
 
 ## Les e-mails de Messaging Me aux administrateurs
 
@@ -7118,7 +7132,7 @@ restaient (spec offres v2, livraison 4).
   MCP, les webhooks ou la suppression de contacts se crée dans la console. La clé est montrée une fois, dans la réponse : Claude la range dans le `.env` du projet sous
   `MESSAGINGME_API_KEY`, jamais dans le code. Le plafond de l'offre s'applique (2 clés actives en Free, 10 en Pro, sans
   limite en Entreprise) : la clé de trop est refusée avec le lien de l'offre Pro, et révoquer une clé dans la console
-  libère une place. Le journal d'audit signe la personne et l'origine (« via Claude »), jamais la clé. La clé reste
+  libère une place. Le journal d'audit signe la personne et l'origine (« via Claude »), jamais le secret de la clé. La clé reste
   rattachée à cette connexion de Claude : un administrateur qui la révoque dans « Applications autorisées » révoque la
   clé avec elle (lot D de l'audit de sécurité, 2026-11-06).
 - **`subscribe_pro`** ouvre le paiement du Pro, au mois ou à l'année : Claude donne l'adresse de la page de paiement

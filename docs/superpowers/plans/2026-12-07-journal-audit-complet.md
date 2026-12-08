@@ -64,6 +64,12 @@ jaunes de la relecture de J2 (« Reprendre » s'écrit `campagne.reprise`, le ch
 Politique de confidentialité (IP gardée 12 mois, journaux techniques et leur durée), Centre de confiance (« nominatif »
 au lieu de « signé »), DPA v4.0 (l'archive d'un an après la fin du contrat), `documentation.md` et `features.md`.
 
+**Tel que fait** (2026-12-08) : le Centre de confiance (« nominatif et inaltérable », la ligne de l'IP et celle de
+l'archive dans le tableau des durées RGPD, leurs pages anglaises), le DPA v4.0 régénéré et redéposé dans le Drive
+(annexes A et B, article 12.2, historique), `features.md` et la fiche « Retrouver qui a fait quoi » (non publique, son
+empreinte), le sous-titre du journal dans la console. La politique de confidentialité vit sur www.messagingme.fr, hors
+du dépôt : son paragraphe est à coller par Julien.
+
 ## Déploiement
 
 J1 : la migration 0351 poussée seule et déployée (`migration=avant`), puis le code. J2 et J4 sans migration.

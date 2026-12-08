@@ -5,6 +5,24 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-08 : ce que le journal d'audit dit de lui-même, au Centre de confiance, au DPA, dans l'aide (lot J4, textes)
+
+Fin du chantier du journal d'audit (plan `docs/superpowers/plans/2026-12-07-journal-audit-complet.md`), pour le RSSI de la
+MAAF.
+
+- **Centre de confiance** : « un journal d'audit nominatif et inaltérable, avec l'adresse IP et le canal de chaque action,
+  exportable par période » remplace « daté et signé de son auteur » (une signature promettait un procédé
+  cryptographique qui n'existe pas) ; le tableau des durées RGPD gagne l'IP et le navigateur (12 mois) et le journal
+  d'un espace supprimé (1 an après la suppression). Pages anglaises régénérées par leur dictionnaire.
+- **DPA v4.0** (pas encore envoyé, donc sans changement de numéro) : données des utilisateurs, durées (annexe A),
+  fin du traitement (article 12.2 : le journal archivé un an comme preuve), mesures techniques (annexe B : nominatif,
+  inaltérable, IP et canal, export par période), historique ; régénéré et redéposé dans le dossier Drive « Securité »,
+  l'ancien mis à la corbeille.
+- **`features.md`** et la fiche « Retrouver qui a fait quoi » (non publique : aucune page de vitrine à régénérer, son
+  empreinte posée) : l'origine, les connexions et le mot de passe, les gestes de J2, l'inaltérabilité, l'archive, l'export
+  par période ; « jamais la clé » devient « jamais le secret de la clé ». Le sous-titre du journal dans la console aussi.
+- **Hors du dépôt** : la politique de confidentialité vit sur www.messagingme.fr ; son paragraphe est donné à Julien.
+
 ## 2026-12-08 : l'étape 8 de la méthode du CSM précisée (plugin 0.3.117)
 
 Décision de Julien le matin même, après la publication de la livraison 9 : « ce qui met en ligne passe par le clic ; un

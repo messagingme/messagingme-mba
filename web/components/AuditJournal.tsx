@@ -116,8 +116,8 @@ export function AuditJournal({ tenantId }: { tenantId: string }) {
           <h3 className="text-sm font-semibold text-ink-900">{t('Journal des actions', 'Action log')}</h3>
           <p className="text-xs text-ink-500">
             {t(
-              'Ajouts, suppressions, effacements et bascules de consentement. Les contacts y figurent par identifiant, jamais par numéro.',
-              'Additions, deletions, erasures and consent changes. Contacts appear by identifier, never by phone number.',
+              'Qui a fait quoi, quand, d’où et par où. Aucune ligne ne se modifie. Les contacts y figurent par identifiant, jamais par numéro.',
+              'Who did what, when, from where and through which channel. No line can be changed. Contacts appear by identifier, never by phone number.',
             )}
           </p>
         </div>
