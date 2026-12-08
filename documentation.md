@@ -445,6 +445,12 @@ unique, `horsEntreeGratuite` (`src/stats/entree-gratuite.ts`) ; les courbes de V
 délibérément. Un message sans ligne de
 tarif reste compté comme payant.
 
+🔴 **Toute lecture de COÛT exclut aussi un message en ÉCHEC**, parce que Meta ne facture qu'un message livré : un envoi
+de campagne par `delivery_status`, un message du fil (Inbox, scénario, API, service) par `conversation_messages.statut`
+(migration 0225), avec la clause `PAS_EN_ECHEC_SQL` de `src/stats/store.pg.ts` (le ROI de Quantitatif > Shopify porte la
+même, `src/shopify/cout-leviers.pg.ts`). Un message sans accusé reste compté. Seul le bilan d'un contact
+(`bilanContact`) ne porte pas encore les gardes de livraison, écart connu.
+
 ⚠️ **Le referral d'une publicité Click-to-WhatsApp n'arrive que sur le PREMIER message** après le clic. Ne pas
 le capter à l'arrivée, c'est perdre l'origine du lead définitivement. Il atterrit dans deux champs de contact
 (`pub_id`, `pub_titre`) plutôt que dans une colonne dédiée : l'origine devient ainsi filtrable, utilisable

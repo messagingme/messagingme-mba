@@ -207,8 +207,10 @@ export interface DashboardStats {
  * attribués), `null` si le contact n'a jamais reçu de campagne scénario. Ce `null` fait sortir la ligne d'un
  * filtre par campagne (`= any($5)` vaut NULL), alors qu'un filtre par template la garde : les deux sont voulus.
  *
- * Asymétrie réelle : un échec de livraison n'est suivi que côté campagne (`delivery_status`), un template de
- * scénario refusé après coup reste compté.
+ * 🔴 Un échec de livraison sort des DEUX branches, parce que Meta ne facture qu'un message livré : côté campagne par
+ * `delivery_status`, côté fil par `conversation_messages.statut` (0225). Le même filtre garde les messages de service
+ * (`serviceParMois`, `servicesParCampagne`) et la fiche d'une campagne (`envoisDeLaCampagne`) ; la clause vit dans
+ * `PAS_EN_ECHEC_SQL`, jamais recopiée. Un message sans accusé reste compté (absence = facturé, comme le tarif).
  *
  * L'attribution est optionnelle : sa sous-requête corrélée n'est servie par aucun index
  * (`cv.wa_id = regexp_replace(r3.to_e164, ...)`), et `getTemplateBreakdown`, qui jette la colonne, ne la paie
@@ -262,6 +264,12 @@ export const ATTRIBUTION_CAMPAGNE_SCENARIO = `(
 /** Sans attribution : la colonne existe pour aligner les deux branches du `union all`, et vaut null. */
 const SANS_ATTRIBUTION = 'null::uuid';
 
+/**
+ * Un message du fil (alias `m`) que Meta a dit en échec n'est pas facturé : la clause de chaque lecture de COÛT du fil.
+ * `is distinct from` garde le message sans accusé (`statut` nul), comme un message envoyé avant la 0225.
+ */
+const PAS_EN_ECHEC_SQL = "m.statut is distinct from 'failed'";
+
 const envoisTemplateFacturables = (attribution: string): string => `
   select r.sent_at as sent_at, c.template_name as name, c.category as category, c.id as campaign_id
   from campaign_recipients r join campaigns c on c.id = r.campaign_id, bounds b
@@ -276,6 +284,7 @@ const envoisTemplateFacturables = (attribution: string): string => `
   from conversation_messages m join conversations cv on cv.id = m.conversation_id, bounds b
   where cv.tenant_id = $1 and not cv.is_test and m.direction = 'out' and m.type = 'template'
     and m.template_name is not null and m.created_at >= b.start_ts and m.created_at < b.end_ts
+    and ${PAS_EN_ECHEC_SQL}
     -- Anti double-compte : template de campagne directe déjà compté par la branche du dessus (même wamid).
     and not exists (
       select 1 from campaign_recipients r2 join campaigns c2 on c2.id = r2.campaign_id
@@ -888,6 +897,7 @@ export class PgStatsStore {
           where cv.tenant_id = $1 and not cv.is_test and m.direction = 'out' and m.type = 'template'
             and m.template_name is not null
             and d.le is not null and m.created_at >= d.le
+            and ${PAS_EN_ECHEC_SQL}
             and not exists (
               select 1 from campaign_recipients r2 join campaigns c2 on c2.id = r2.campaign_id
               where c2.tenant_id = cv.tenant_id and r2.message_id = m.meta_message_id
@@ -1043,7 +1053,7 @@ export class PgStatsStore {
    * 🔴 Un message n'est imputé qu'à une seule campagne, la dernière reçue avant lui : deux fenêtres qui se
    * chevauchent factureraient sinon le message deux fois (un engagé, lui, peut créditer deux campagnes : une
    * personne n'est pas une dépense). Le filtre de service est celui de `serviceParMois` (sortant, WhatsApp, hors
-   * template, hors fil de test, 72 h gratuites exclues), qui doit rester d'accord avec ses autres lecteurs.
+   * template, hors fil de test, 72 h gratuites et échecs exclus), qui doit rester d'accord avec ses autres lecteurs.
    */
   async servicesParCampagne(tenantId: string, campaignIds: string[], range: DateRange): Promise<Map<string, number>> {
     if (campaignIds.length === 0) return new Map();
@@ -1080,6 +1090,7 @@ export class PgStatsStore {
           where cv.tenant_id = $1 and not cv.is_test and cv.contact_id is not null
             and m.created_at >= b.start_ts and m.created_at < b.end_ts
             and m.direction = 'out' and m.channel = 'whatsapp' and m.type is distinct from 'template'
+            and ${PAS_EN_ECHEC_SQL}
             and ${horsEntreeGratuite('m.meta_message_id', 'cv.tenant_id')}
        ),
        impute as (
@@ -1292,7 +1303,7 @@ export class PgStatsStore {
    * appartient au mois de départ.
    *
    * 🔴 Le filtre est celui des messages de service de la courbe et de sa ventilation (sortant, WhatsApp, hors
-   * template, hors fil de test), plus l'exclusion des 72 h gratuites que seules les lectures de coût portent.
+   * template, hors fil de test), plus l'exclusion des 72 h gratuites et des échecs que seules les lectures de coût portent.
    */
   async serviceParMois(tenantId: string, range: DateRange): Promise<{ mois: string; avantLaPeriode: number; dansLaPeriode: number }[]> {
     const { from, to } = range;
@@ -1312,6 +1323,7 @@ export class PgStatsStore {
         where cv.tenant_id = $1 and not cv.is_test
           and m.created_at >= c.depuis and m.created_at < c.end_ts
           and m.direction = 'out' and m.channel = 'whatsapp' and m.type is distinct from 'template'
+          and ${PAS_EN_ECHEC_SQL}
           and ${horsEntreeGratuite('m.meta_message_id', 'cv.tenant_id')}
         group by 1
         order by 1`,
