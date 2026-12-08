@@ -5,6 +5,22 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-08 : une conversation sans réponse du client n'est plus analysée
+
+Demande de Julien : une campagne restée sans réponse ne doit pas lancer l'analyse, qui ne sert à rien et encombre.
+Avant, tout message, sortant compris, remettait la conversation en `pending`, et le balayage l'analysait après
+l'inactivité : une campagne valait un appel au modèle par destinataire (sur notre clé Anthropic), une poussée HubSpot,
+un signal et un passage des automations « conversation analysée » ; et l'analyse d'un client déjà analysé était
+réécrite sur la seule base de la campagne.
+
+- `claimForAnalysis` passe en `done`, sans job, la conversation sans message entrant depuis `analyzed_at` ; une
+  réaction n'y compte pas (même règle que `dernierMessageDuClient`), un clic sur un bouton de modèle si. `analyzed_at`
+  n'avance pas : la réponse du client s'analyse avec la campagne qui la précède.
+- L'offre passe d'abord : un espace sans analyse garde `hors_offre`, et son écran « analyse non comprise dans votre
+  offre ». Une conversation sans réponse ni analyse affiche « pas encore analysée ».
+- Prouvé sur le banc PGlite dans les deux sens, et par clause : sans le correctif, sans l'exclusion des réactions, sans
+  la borne `analyzed_at`, chaque fois le cas qui la garde tombe.
+
 ## 2026-12-08 : CSM virtuel, livraison 9 : la compétence `accompagner` publiée dans le plugin (0.3.116)
 
 La dernière livraison du lot 2 (plan `docs/superpowers/plans/2026-12-03-csm-lot2-savoir-faire.md`, « 9. La clôture et la

@@ -38,11 +38,22 @@ export class PgConversationAnalysisStore {
    * conversation d'un tel espace passe en `hors_offre` au lieu de `queued`, l'offre lue en SQL (`offre_de_l_espace`, une
    * fois par conversation), et n'est pas rendue. Un nouveau message la remet en `pending` (`PgInboxStore`) ; passer dans
    * l'offre qui l'ouvre n'analyse donc jamais le passé en rafale.
+   *
+   * 🔴 SANS RÉPONSE DU CLIENT, PAS D'ANALYSE (décision de Julien du 2026-12-08) : une conversation où le client n'a rien
+   * écrit depuis la dernière analyse (une campagne, une notification, un scénario restés sans réponse) passe en `done`,
+   * sans appel au modèle ni job, donc sans poussée HubSpot, signal ni automation « conversation analysée ». `analyzed_at`
+   * n'avance pas : quand le client répond, l'analyse lit aussi nos messages qui l'ont précédé. Une réaction n'est pas une
+   * réponse (même règle que `dernierMessageDuClient`).
    */
   async claimForAnalysis(inactivityMs: number, limit: number): Promise<ClaimedConversation[]> {
     const res = await this.pool.query<{ id: string; tenant_id: string }>(
       `with candidates as (
-         select id, tenant_id from conversations
+         select id, tenant_id,
+                exists (select 1 from conversation_messages m
+                         where m.conversation_id = conversations.id and m.direction = 'in'
+                           and m.type is distinct from 'reaction'
+                           and m.created_at > coalesce(conversations.analyzed_at, '-infinity'::timestamptz)) as client_a_ecrit
+           from conversations
           where analysis_status = 'pending' and not is_test and last_message_at < now() - make_interval(secs => $1 / 1000.0)
           order by last_message_at asc
           limit $2
@@ -50,8 +61,9 @@ export class PgConversationAnalysisStore {
        ),
        marquees as (
          update conversations c
-            set analysis_status = case when o.offre = any($3::text[]) then 'hors_offre' else 'queued' end,
-                analysis_queued_at = case when o.offre = any($3::text[]) then c.analysis_queued_at else now() end
+            set analysis_status = case when o.offre = any($3::text[]) then 'hors_offre'
+                                       when not k.client_a_ecrit then 'done' else 'queued' end,
+                analysis_queued_at = case when o.offre = any($3::text[]) or not k.client_a_ecrit then c.analysis_queued_at else now() end
            from candidates k, lateral (select offre_de_l_espace(k.tenant_id) as offre) o
           where c.id = k.id
           returning c.id, c.tenant_id, c.analysis_status

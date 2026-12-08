@@ -1,7 +1,7 @@
 ---
 ecran: perf-synthese
 source_section: Analytics (menu Analytics)
-source_empreinte: 82d709
+source_empreinte: 70c000
 ---
 # Lire mes résultats dans le Performance Lab
 
@@ -81,7 +81,8 @@ toujours sur la totalité de la campagne choisie. « Délivrés » et « lus » 
 rendu aucun accusé, ce qui est le cas par construction d'une campagne qui envoie un scénario.
 
 **L'Analyse des conversations** montre ce que vos conversations disent, classées par une IA : sentiment,
-intention, action suggérée, taux de résolution, sujets fréquents. Tout y est cliquable : un chiffre ouvre la
+intention, action suggérée, taux de résolution, sujets fréquents. Seules les conversations où le client a écrit
+y entrent : une campagne restée sans réponse n'est pas analysée. Tout y est cliquable : un chiffre ouvre la
 liste des conversations concernées, une ligne ouvre une fiche avec le résumé et un bouton vers l'Inbox, et
 la liste s'exporte en CSV comme en PDF. L'écran annonce la durée pendant laquelle votre espace conserve ses
 conversations : au-delà, une conversation n'est plus consultable, donc une liste plus courte que la période

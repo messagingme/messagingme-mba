@@ -4779,6 +4779,14 @@ Une panne d'Anthropic de plus de cinq minutes épuise désormais les tentatives 
 au lieu d'une analyse par tour : pic de file d'échec et d'alertes, sans perte, la conversation restée `queued` étant
 remise en file par le balayage (`reclaimStaleQueued`, `src/analysis/sweep.ts`).
 
+🔴 **Seule une conversation où le client a écrit part en file** (2026-12-08, décision de Julien). `claimForAnalysis`
+(`src/analysis/store.pg.ts`) passe en `done`, sans job, celle qui n'a reçu aucun message entrant (une réaction exclue)
+depuis `analyzed_at` : une campagne de dix mille destinataires sans réponse ne coûte plus dix mille appels au modèle,
+ni autant de poussées HubSpot, de signaux et d'automations « conversation analysée ». `analyzed_at` n'avance pas, donc
+la réponse du client, quand elle vient, s'analyse avec les messages qui l'ont précédée. Corollaire assumé : un message
+de l'équipe envoyé APRÈS une analyse ne la refait pas seul, il entre dans la suivante. La règle passe après l'offre (un
+espace sans analyse garde `hors_offre`). Tenu par `tests/integration/analysis.integration.test.ts`.
+
 `automation-event` l'est aussi (2026-12-01), et reste notifiée : six boucles, un démarrage de scénario à la fois par
 espace. Une boucle qui tombait sur l'espace déjà servi revenait à vide (pg-boss rend le job en trop à la file), et un
 reste sous le seuil de rafale attendait le filet de 60 s : 325 s pour le plus vieux, mesuré pendant une campagne. Les

@@ -34,9 +34,20 @@ describe.skipIf(!url)('PgConversationAnalysisStore (Supabase)', () => {
       [tenantId, waId, o.ageMin ?? 0, o.status ?? 'pending', o.queuedAgeMin ?? null],
     )).rows[0]!.id;
 
+  /** Un message de la conversation, daté il y a `ilYaMin` minutes (maintenant par défaut). */
+  const message = (conv: string, direction: 'in' | 'out', type = 'text', ilYaMin = 0): Promise<unknown> =>
+    pool.query(
+      `insert into conversation_messages (conversation_id, direction, type, body, created_at)
+       values ($1, $2, $3, 'x', now() - make_interval(mins => $4))`,
+      [conv, direction, type, ilYaMin],
+    );
+  const statutDe = async (id: string): Promise<string> =>
+    (await pool.query<{ analysis_status: string }>(`select analysis_status from conversations where id = $1`, [id])).rows[0]!.analysis_status;
+
   it('claimForAnalysis : réclame le pending inactif, PAS le frais ni le done ; passe en queued', async () => {
     const store = new PgConversationAnalysisStore(pool);
     const oldPending = await insertConv('33600100001', { ageMin: 60, status: 'pending' });
+    await message(oldPending, 'in');
     const fresh = await insertConv('33600100002', { ageMin: 0, status: 'pending' });
     const done = await insertConv('33600100003', { ageMin: 60, status: 'done' });
 
@@ -47,6 +58,47 @@ describe.skipIf(!url)('PgConversationAnalysisStore (Supabase)', () => {
     expect(ids).not.toContain(done);
     const status = (await pool.query<{ analysis_status: string }>(`select analysis_status from conversations where id = $1`, [oldPending])).rows[0]!.analysis_status;
     expect(status).toBe('queued');
+  });
+
+  it('🔴 sans réponse du client, pas d’analyse : la campagne restée sans réponse passe en done sans être réclamée', async () => {
+    const store = new PgConversationAnalysisStore(pool);
+    const campagne = await insertConv('33600100070', { ageMin: 60 });
+    await message(campagne, 'out', 'template');
+    const reaction = await insertConv('33600100071', { ageMin: 60 });
+    await message(reaction, 'out', 'template');
+    await message(reaction, 'in', 'reaction'); // une réaction n'est pas une réponse
+    const reponse = await insertConv('33600100072', { ageMin: 60 });
+    await message(reponse, 'out', 'template');
+    await message(reponse, 'in', 'button'); // un clic sur un bouton du modèle, si
+
+    const ids = (await store.claimForAnalysis(25 * 60 * 1000, 1000)).map((c) => c.conversationId);
+    expect(ids).not.toContain(campagne);
+    expect(ids).not.toContain(reaction);
+    expect(ids).toContain(reponse);
+    expect(await statutDe(campagne)).toBe('done');
+    expect(await statutDe(reaction)).toBe('done');
+    expect(await statutDe(reponse)).toBe('queued');
+    // `analyzed_at` n'avance pas et `analysis_queued_at` reste vide : rien n'est parti en file.
+    const { rows } = await pool.query<{ analyzed_at: Date | null; analysis_queued_at: Date | null }>(
+      `select analyzed_at, analysis_queued_at from conversations where id = $1`, [campagne]);
+    expect(rows[0]).toEqual({ analyzed_at: null, analysis_queued_at: null });
+  });
+
+  it('🔴 un sortant après la dernière analyse ne la relance pas ; la réponse du client qui suit, si', async () => {
+    const store = new PgConversationAnalysisStore(pool);
+    const conv = await insertConv('33600100073', { ageMin: 60 });
+    await message(conv, 'in', 'text', 300); // la question du client, déjà analysée
+    await pool.query(`update conversations set analyzed_at = now() - interval '240 minutes' where id = $1`, [conv]);
+    await message(conv, 'out', 'template', 120); // une campagne, deux heures après l'analyse
+    expect((await store.claimForAnalysis(25 * 60 * 1000, 1000)).map((c) => c.conversationId)).not.toContain(conv);
+    expect(await statutDe(conv)).toBe('done');
+
+    await message(conv, 'in', 'text', 90); // le client répond à la campagne
+    await pool.query(`update conversations set analysis_status = 'pending' where id = $1`, [conv]);
+    expect((await store.claimForAnalysis(25 * 60 * 1000, 1000)).map((c) => c.conversationId)).toContain(conv);
+    // L'analyse lit la campagne ET la réponse : le sortant laissé de côté n'a pas avancé la fenêtre.
+    const ctx = await store.getContext(conv);
+    expect(ctx!.messages.map((m) => `${m.direction}:${m.type}`)).toEqual(['out:template', 'in:text']);
   });
 
   it('reclaimStaleQueued : ramène un queued bloqué en pending', async () => {
@@ -263,6 +315,7 @@ describe.skipIf(!url)('PgConversationAnalysisStore (Supabase)', () => {
          values ($1, '33600100050', now() - interval '60 minutes', 'x', 'pending') returning id`, [base],
       )).rows[0]!.id;
       const enEntreprise = await insertConv('33600100051', { ageMin: 60, status: 'pending' });
+      await message(enEntreprise, 'in'); // le client a écrit : sinon, pas d'analyse, quelle que soit l'offre
       const ids = (await store.claimForAnalysis(25 * 60 * 1000, 1000)).map((c) => c.conversationId);
       expect(ids).toContain(enEntreprise);
       expect(ids).not.toContain(enBase);
