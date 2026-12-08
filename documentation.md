@@ -3620,7 +3620,19 @@ base ; les appelants ne refont ni ces défauts ni cette compatibilité.
   `AVANCE_ECHECS_RETENTION_DAYS`. 🔴 La purge RGPD efface les lignes de la personne par `waIdsDeLaPersonne` (ses fils,
   les chiffres de sa fiche ET son BSUID, les trois formes que la lecture reconnaît) : une personne sans numéro dont la
   rétention a effacé le fil n'est plus désignée que par son BSUID.
-- `audit_log` : **AJOUT SEUL**, ni update ni delete, sinon il ne prouve rien. Il ne porte JAMAIS de donnée d'un
+- `audit_log` : **AJOUT SEUL**, ni update ni delete, sinon il ne prouve rien, et c'est tenu EN BASE depuis la migration
+  0354 : le déclencheur `journal_audit_garde` refuse toute modification (sauf vider l'IP et le navigateur, le reste de
+  la ligne identique) et toute suppression, sauf sous le drapeau de transaction `mba.purge_journal` (posé par
+  `purgeOlderThan` et `purgerArchive`, local à leur transaction) ou dans la cascade d'un espace supprimé, qui copie la
+  ligne dans `audit_log_archive` avant qu'elle parte. La suppression d'un espace y ajoute `espace.supprime` (l'exploitant,
+  son origine, les nombres purgés, jamais le nom) ; l'archive vit `AUDIT_ARCHIVE_RETENTION_DAYS` (365) après
+  l'archivage, son IP s'efface comme celle du journal, et rien ne s'y modifie non plus. ⚠️ C'est une garde contre le
+  CODE, pas contre le propriétaire de la table (le rôle de l'application peut désactiver un déclencheur) ; `TRUNCATE`
+  n'est pas gardé. Une écriture neuve qui modifie ou supprime une ligne du journal doit passer par une purge.
+  **La lecture** (`GET .../audit`) prend une période (`depuis` inclus, `jusqua` exclu, une date illisible est un 400) et
+  rend `suite`, la ligne de départ de la page suivante quand la page est pleine ; l'heure du curseur se RELIT en base
+  (celle de l'écran est coupée à la milliseconde, et les lignes d'une transaction ont la même). L'export CSV de la
+  console suit `suite`, 100 pages de 1 000 lignes au plus. Il ne porte JAMAIS de donnée d'un
   CONTACT, seulement son identifiant interne : y écrire le numéro au moment d'une suppression annulerait la
   suppression. `actor_email` est DÉNORMALISÉ pour que l'historique reste lisible après le départ
   d'un collaborateur ; sans compte ni adresse, l'acteur est le système (une adresse sans compte est l'exploitation). Écriture best-effort : une panne de journal ne doit pas

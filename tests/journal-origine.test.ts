@@ -129,11 +129,13 @@ describe('le store écrit l’origine sans que l’appelant la transporte', () =
   it('🔴 l’IP et le navigateur s’effacent à l’échéance, la ligne reste ; une échéance à 0 n’efface rien', async () => {
     const { pool, requetes } = faussePool();
     const store = new PgAuditStore(pool);
-    expect(await store.effacerOrigine(365)).toBe(3);
+    // Le journal, puis l'archive d'un espace supprimé (lot J3) : la fausse pool rend 3 à chaque requête.
+    expect(await store.effacerOrigine(365)).toBe(6);
     expect(requetes[0]!.sql).toMatch(/update audit_log set ip = null, agent_utilisateur = null/);
-    expect(requetes[0]!.sql).not.toMatch(/delete/i);
+    expect(requetes[1]!.sql).toMatch(/update audit_log_archive set ip = null, agent_utilisateur = null/);
+    for (const r of requetes) expect(r.sql).not.toMatch(/delete/i);
     expect(requetes[0]!.params[0]).toBe(365);
     expect(await store.effacerOrigine(0)).toBe(0);
-    expect(requetes).toHaveLength(1);
+    expect(requetes).toHaveLength(2);
   });
 });

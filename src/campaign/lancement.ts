@@ -35,7 +35,8 @@ export interface DepsLancement {
 
 export type IssueLancement =
   | { ok: true; programmee: Date }
-  | { ok: true; enfilee: true }
+  /** `reprise` : la campagne était suspendue, et ce lancement la reprend (le journal le dit, lot J3). */
+  | { ok: true; enfilee: true; reprise: boolean }
   | { ok: false; raison: 'inconnue' | 'date_passee' | 'non_programmable' }
   | { ok: false; raison: 'limite'; max: number; reste: number; demandes: number }
   | { ok: false; raison: 'credit_whatsapp'; manqueMicroEur: number; montantMicroEur: number };
@@ -83,7 +84,7 @@ export async function lancerCampagne(deps: DepsLancement, tenantId: string, camp
   // Reprise d'une campagne en pause : la pause est levée avant l'enfilement, parce que le job refuse de démarrer une
   // campagne en pause (garde de `campaignRunJob`, qui empêche un job enfilé avant la pause de la ressusciter). No-op sur
   // un brouillon, donc l'appel est inconditionnel.
-  await deps.repo.resumeCampaign(campaignId, tenantId);
+  const reprise = await deps.repo.resumeCampaign(campaignId, tenantId);
   // Deux lancements concurrents empilent deux jobs, et les deux tournent : rien ne déduplique la file. 🔴 Le claim
   // atomique par destinataire est le seul garde-fou contre le double envoi (pas contre le débit).
   try {
@@ -96,5 +97,5 @@ export async function lancerCampagne(deps: DepsLancement, tenantId: string, camp
     await deps.repo.pauseCampaign(campaignId, tenantId);
     throw err;
   }
-  return { ok: true, enfilee: true };
+  return { ok: true, enfilee: true, reprise };
 }

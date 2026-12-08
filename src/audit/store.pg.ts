@@ -1,6 +1,32 @@
 import type { Pool } from 'pg';
 import type { AuditAction } from '../../web/lib/partage/actions-journal';
 import { contexteRequete, type Canal } from '../lib/contexte-requete';
+import { enTransaction } from '../db/transaction';
+
+/**
+ * Le drapeau de transaction qui permet à une purge de rétention de supprimer des lignes du journal ou de son archive
+ * (migration 0354, `journal_audit_garde`). Local à la transaction : il tombe à son `commit`, et une connexion rendue au
+ * pool ne le garde pas.
+ */
+const DRAPEAU_PURGE = `select set_config('mba.purge_journal', 'on', true)`;
+
+/** Une page de la lecture du journal : la ligne de départ de la suivante, `(at, id)`, du plus récent au plus ancien. */
+export interface CurseurJournal { at: string; id: string }
+
+/** Ce que la lecture du journal accepte (`PgAuditStore.list`). */
+export interface OptionsLectureJournal {
+  limit?: number; targetId?: string; q?: string; acteur?: string; telephone?: string;
+  /** La période (lot J3) : `depuis` inclus, `jusqua` exclu. */
+  depuis?: Date; jusqua?: Date;
+  /** La page suivante : les lignes strictement plus anciennes que ce curseur, dans l'ordre `(at, id)`. */
+  avant?: CurseurJournal;
+}
+
+/** La taille d'une page lue : 200 par défaut, 1 000 au plus. La route la recalcule pour savoir s'il y a une suite. */
+export function limiteDuJournal(limit?: number): number {
+  // Entier : `limit 1.5` partirait tel quel à Postgres, qui le refuse (500).
+  return Math.min(Math.max(Math.floor(limit ?? 200), 1), 1000);
+}
 
 export type { AuditAction } from '../../web/lib/partage/actions-journal';
 
@@ -139,11 +165,8 @@ export class PgAuditStore {
    * `q` cherche dans ce qui est non personnel (action, email de l'acteur, identifiant de la cible), en `ilike` : la
    * table est petite et ses valeurs sont des identifiants.
    */
-  async list(
-    tenantId: string,
-    opts: { limit?: number; targetId?: string; q?: string; acteur?: string; telephone?: string } = {},
-  ): Promise<AuditEntry[]> {
-    const limit = Math.min(Math.max(opts.limit ?? 200, 1), 1000);
+  async list(tenantId: string, opts: OptionsLectureJournal = {}): Promise<AuditEntry[]> {
+    const limit = limiteDuJournal(opts.limit);
     const where = ['tenant_id = $1'];
     const params: unknown[] = [tenantId];
     const ajouter = (fragment: (n: number) => string, valeur: unknown): void => {
@@ -151,6 +174,17 @@ export class PgAuditStore {
       where.push(fragment(params.length));
     };
     if (opts.targetId) ajouter((n) => `target_id = $${n}`, opts.targetId);
+    if (opts.depuis) ajouter((n) => `at >= $${n}`, opts.depuis);
+    if (opts.jusqua) ajouter((n) => `at < $${n}`, opts.jusqua);
+    if (opts.avant) {
+      params.push(opts.avant.at, opts.avant.id);
+      // 🔴 L'heure du curseur se RELIT en base : celle que l'écran renvoie est coupée à la milliseconde, Postgres la garde
+      // à la microseconde, et les lignes d'une même transaction ont exactement la même. Comparer à l'heure coupée
+      // sauterait celles qui suivent la coupure. Celle de l'écran ne sert que si la ligne a disparu entre deux pages.
+      const nAt = params.length - 1;
+      const nId = params.length;
+      where.push(`(at, id) < (coalesce((select a.at from audit_log a where a.id = $${nId}::uuid and a.tenant_id = $1), $${nAt}::timestamptz), $${nId}::uuid)`);
+    }
     if (opts.acteur) ajouter((n) => `actor_email ilike '%' || $${n} || '%'`, opts.acteur);
     if (opts.q) ajouter((n) => `(action ilike '%' || $${n} || '%' or actor_email ilike '%' || $${n} || '%' or target_id ilike '%' || $${n} || '%')`, opts.q);
     // Le numéro se résout en contacts dans la même requête : un aller-retour préalable laisserait une fenêtre où le
@@ -165,7 +199,7 @@ export class PgAuditStore {
     params.push(limit);
     const res = await this.pool.query<Ligne>(
       `select id, at, actor_email, action, target_kind, target_id, detail, host(ip) as ip, agent_utilisateur, canal
-         from audit_log where ${where.join(' and ')} order by at desc limit $${params.length}`,
+         from audit_log where ${where.join(' and ')} order by at desc, id desc limit $${params.length}`,
       params,
     );
     return res.rows.map((r) => ({
@@ -189,15 +223,20 @@ export class PgAuditStore {
    */
   async effacerOrigine(jours: number, maxParPassage = 50_000): Promise<number> {
     if (jours <= 0) return 0;
-    const res = await this.pool.query(
-      `update audit_log set ip = null, agent_utilisateur = null
-        where id in (select id from audit_log
-                      where at < now() - make_interval(days => $1)
-                        and (ip is not null or agent_utilisateur is not null)
-                      limit $2)`,
-      [Math.floor(jours), Math.max(1, maxParPassage)],
-    );
-    return res.rowCount ?? 0;
+    let total = 0;
+    // Le journal, puis l'archive d'un espace supprimé (lot J3) : l'IP n'y vit pas plus longtemps que dans le journal.
+    for (const table of ['audit_log', 'audit_log_archive'] as const) {
+      const res = await this.pool.query(
+        `update ${table} set ip = null, agent_utilisateur = null
+          where id in (select id from ${table}
+                        where at < now() - make_interval(days => $1)
+                          and (ip is not null or agent_utilisateur is not null)
+                        limit $2)`,
+        [Math.floor(jours), Math.max(1, maxParPassage)],
+      );
+      total += res.rowCount ?? 0;
+    }
+    return total;
   }
 
   /**
@@ -208,12 +247,34 @@ export class PgAuditStore {
    */
   async purgeOlderThan(days: number, maxParPassage = 50_000): Promise<number> {
     if (days <= 0) return 0;
-    const res = await this.pool.query(
-      `delete from audit_log
-        where id in (select id from audit_log where at < now() - make_interval(days => $1) limit $2)`,
-      [Math.floor(days), Math.max(1, maxParPassage)],
-    );
-    return res.rowCount ?? 0;
+    // 🔴 Sous le drapeau de purge, dans SA transaction : hors de lui, le déclencheur de la migration 0354 refuse tout
+    // `delete` (une ligne du journal ne disparaît que par sa rétention).
+    return enTransaction(this.pool, async (client) => {
+      await client.query(DRAPEAU_PURGE);
+      const res = await client.query(
+        `delete from audit_log
+          where id in (select id from audit_log where at < now() - make_interval(days => $1) limit $2)`,
+        [Math.floor(days), Math.max(1, maxParPassage)],
+      );
+      return res.rowCount ?? 0;
+    });
+  }
+
+  /**
+   * Purge l'archive des espaces supprimés (lot J3) : une ligne y vit `jours` après son archivage (un an, décision de
+   * Julien du 2026-12-07), puis part, sous le même drapeau que la purge du journal.
+   */
+  async purgerArchive(jours: number, maxParPassage = 50_000): Promise<number> {
+    if (jours <= 0) return 0;
+    return enTransaction(this.pool, async (client) => {
+      await client.query(DRAPEAU_PURGE);
+      const res = await client.query(
+        `delete from audit_log_archive
+          where id in (select id from audit_log_archive where archive_le < now() - make_interval(days => $1) limit $2)`,
+        [Math.floor(jours), Math.max(1, maxParPassage)],
+      );
+      return res.rowCount ?? 0;
+    });
   }
 }
 

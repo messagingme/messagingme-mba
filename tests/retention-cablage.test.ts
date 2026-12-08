@@ -38,6 +38,10 @@ describe('câblage des purges de rétention', () => {
     expect(worker).toMatch(/auditStore\.effacerOrigine\(\s*config\.AUDIT_ORIGINE_RETENTION_DAYS\s*\)/);
   });
 
+  it('🔴 il purge l’archive du journal d’un espace supprimé un an après l’archivage (lot J3), jamais plus', () => {
+    expect(worker).toMatch(/auditStore\.purgerArchive\(\s*config\.AUDIT_ARCHIVE_RETENTION_DAYS\s*\)/);
+  });
+
   it('et il purge toujours les payloads dormants des webhooks entrants (l’autre rétention)', () => {
     expect(worker).toMatch(/purgeStalePayloads\(\s*config\.WEBHOOK_PAYLOAD_RETENTION_DAYS\s*\)/);
   });

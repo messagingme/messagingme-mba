@@ -17,13 +17,16 @@ const ecritures = requetes.filter((r) => /^(delete|update|insert)\b/i.test(r));
 
 describe('la purge d’un espace ne touche que cet espace', () => {
   it('garde de la garde : le balayage voit les écritures de la purge', () => {
-    // Le filet du numéro fourni, quatre `delete` aux clés fragiles, celui de l'espace, celui des identités, la trace.
-    expect(ecritures.length, 'une écriture échappe au balayage : c’est le test qui est cassé').toBe(8);
+    // Le filet du numéro fourni, quatre `delete` aux clés fragiles, celui de l'espace, celui des identités, la trace, et la
+    // dernière ligne du journal dans l'archive (lot J3).
+    expect(ecritures.length, 'une écriture échappe au balayage : c’est le test qui est cassé').toBe(9);
   });
 
-  it('🔴 chaque écriture porte l’espace, sauf les identités (relues pour CET espace) et la trace', () => {
+  it('🔴 chaque écriture porte l’espace, sauf les identités (relues pour CET espace) et les deux traces', () => {
     const autres = ecritures.filter((r) => !/\bwhere (tenant_id|id) = \$1\b/.test(r));
-    expect(autres).toHaveLength(2);
+    expect(autres).toHaveLength(3);
+    // La ligne archivée (lot J3) : une insertion pour CET espace (`$1`, l'espace purgé), jamais un `update` ni un `delete`.
+    expect(autres.find((r) => /^insert into audit_log_archive\b/.test(r))).toMatch(/values \(gen_random_uuid\(\), \$1::uuid,/);
     // Les identités : seulement celles relevées sur les comptes de cet espace, et qui n'ont plus aucun compte.
     const identites = autres.find((r) => /^delete from identities\b/.test(r));
     expect(identites).toMatch(/where i\.id = any\(\$1::uuid\[\]\) and not exists \(select 1 from users u where u\.identity_id = i\.id\)/);

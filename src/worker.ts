@@ -2325,6 +2325,8 @@ export async function demarrerWorker(): Promise<void> {
       () => auditStore.purgeOlderThan(config.AUDIT_LOG_RETENTION_DAYS));
     await etape('audit-origine', `IP et navigateur vidés du journal (au-delà de ${config.AUDIT_ORIGINE_RETENTION_DAYS} j)`,
       () => auditStore.effacerOrigine(config.AUDIT_ORIGINE_RETENTION_DAYS));
+    await etape('audit-archive', `ligne(s) du journal d’un espace supprimé effacée(s) (au-delà de ${config.AUDIT_ARCHIVE_RETENTION_DAYS} j après l’archivage)`,
+      () => auditStore.purgerArchive(config.AUDIT_ARCHIVE_RETENTION_DAYS));
     // Les échecs d'avance sont de l'exploitation, pas une preuve : ils se purgent sur leur propre rétention.
     await etape('avances', `échec(s) d’avance effacé(s) (au-delà de ${config.AVANCE_ECHECS_RETENTION_DAYS} j)`,
       () => erreursLivraison.purgeEchecsAvanceOlderThan(config.AVANCE_ECHECS_RETENTION_DAYS));

@@ -290,12 +290,17 @@ export function listAudit(
   tenantId: string,
   limit = 100,
   filtre: { q?: string; acteur?: string; telephone?: string } = {},
-): Promise<{ entries: AuditEntry[] }> {
+  page: { depuis?: string; jusqua?: string; avant?: { at: string; id: string } } = {},
+): Promise<{ entries: AuditEntry[]; suite?: { at: string; id: string } | null }> {
   const p = new URLSearchParams({ limit: String(limit) });
   // Un filtre vide n'est PAS envoyé : « contient la chaîne vide » est vrai partout, donc ne filtre rien, mais
   // il ferait croire à l'écran qu'une recherche est en cours.
   for (const [k, v] of Object.entries(filtre)) if (v && v.trim() !== '') p.set(k, v.trim());
-  return request<{ entries: AuditEntry[] }>(`/tenants/${tenantId}/audit?${p.toString()}`);
+  // La période et la page suivante (lot J3) : `suite`, rendue par l'API, est la ligne de départ de la page d'après.
+  if (page.depuis) p.set('depuis', page.depuis);
+  if (page.jusqua) p.set('jusqua', page.jusqua);
+  if (page.avant) { p.set('avantAt', page.avant.at); p.set('avantId', page.avant.id); }
+  return request<{ entries: AuditEntry[]; suite?: { at: string; id: string } | null }>(`/tenants/${tenantId}/audit?${p.toString()}`);
 }
 
 /** Une erreur de livraison, telle que le journal des erreurs la rend. */

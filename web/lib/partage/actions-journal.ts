@@ -167,6 +167,9 @@ const CATALOGUE_ACTIONS_AUDIT = {
   'ops.credit_ajoute': ['Crédit IA ajouté par Messaging Me', 'AI credit added by Messaging Me'],
   'ops.pub_connectee': ['Connexion publicitaire posée par Messaging Me', 'Ads connection set by Messaging Me'],
   'ops.risque_balaye': ['Risque de désengagement recalculé par Messaging Me', 'Disengagement risk recomputed by Messaging Me'],
+  // La suppression d'un espace (lot J3, migration 0354) : la dernière ligne de son journal, écrite dans l'archive d'un an
+  // (`audit_log_archive`) avec les nombres purgés, jamais le nom de l'espace.
+  'espace.supprime': ['Espace supprimé par Messaging Me', 'Workspace deleted by Messaging Me'],
   'ops.espace_observe': ['Espace observé par Messaging Me (lecture seule)', 'Workspace viewed by Messaging Me (read-only)'],
   'ops.numero_rattache': ['Numéro WhatsApp rattaché par Messaging Me', 'WhatsApp number connected by Messaging Me'],
   // Le Crédit WhatsApp (plan du 2026-10-30) : le détail porte l'identifiant Meta du numéro, jamais le numéro affiché.
@@ -194,6 +197,7 @@ const CATALOGUE_ACTIONS_AUDIT = {
   'campagne.programmee': ['Campagne programmée', 'Campaign scheduled'],
   'campagne.programmation_annulee': ['Programmation d’une campagne annulée', 'Campaign schedule cancelled'],
   'campagne.suspendue': ['Campagne suspendue', 'Campaign paused'],
+  'campagne.reprise': ['Campagne reprise', 'Campaign resumed'],
   'campagne.arretee': ['Campagne au fil de l’eau arrêtée', 'Ongoing campaign stopped'],
   'campagne.supprimee': ['Campagne supprimée', 'Campaign deleted'],
   // Un agent IA créé ou supprimé : le détail porte son libellé (celui de l'agent, jamais d'une personne de l'espace).

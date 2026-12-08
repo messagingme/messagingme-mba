@@ -14,7 +14,7 @@ import { objetOuNull } from '../webhooks/json';
 import type { AchatsShopifyVue } from '../../web/lib/partage/achats-shopify';
 import { FiltreContactInvalide, buildContactFilters, normalizeFieldFilters } from '../crm/contact-filters';
 import { makeJournal, type AuditSink } from '../audit/journal';
-import type { AuditEntry } from '../audit/store.pg';
+import { limiteDuJournal, type AuditEntry, type CurseurJournal, type OptionsLectureJournal } from '../audit/store.pg';
 import type { ListeDeLAgent, LigneDeLaListe } from '../mba/liste';
 import type { TravauxEnVol } from '../lib/en-vol';
 import { LimiteOffreError, STATUT_REFUS_OFFRE, corpsRefusLimite } from '../offres/refus';
@@ -85,7 +85,7 @@ export interface ContactsRouteDeps {
      * Lecture du journal. Séparée de l'écriture : le store est en ajout seul, et rien ici ne doit laisser croire
      * qu'une entrée se modifie.
      */
-    list(tenantId: string, opts: { limit?: number; targetId?: string; q?: string; acteur?: string; telephone?: string }): Promise<AuditEntry[]>;
+    list(tenantId: string, opts: OptionsLectureJournal): Promise<AuditEntry[]>;
   };
   /**
    * 🔴 Le journal des erreurs de livraison, séparé du journal d'actions : celui-ci porte les numéros (sans eux il
@@ -435,12 +435,49 @@ export const FILTRE_JOURNAL_MAX = 120;
 /** Les filtres du journal d'audit, tels que la route les reçoit dans sa requête : non fiables. */
 export interface FiltreDuJournal { limit?: unknown; targetId?: unknown; q?: unknown; acteur?: unknown; telephone?: unknown }
 
+/** La période et la page d'une lecture du journal (lot J3), telles que la route les reçoit : non fiables. */
+export interface PeriodeDuJournal { depuis?: unknown; jusqua?: unknown; avantAt?: unknown; avantId?: unknown }
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Lit la période et le curseur d'une lecture du journal. Une date illisible est un REFUS, jamais ignorée : l'export
+ * d'une période qui rendrait tout le journal faute d'avoir lu « depuis » se présenterait comme l'export demandé.
+ */
+export function lirePeriodeDuJournal(p: PeriodeDuJournal):
+  { ok: true; valeur: { depuis?: Date; jusqua?: Date; avant?: CurseurJournal } } | { ok: false; erreur: string } {
+  const date = (v: unknown): Date | null | undefined => {
+    if (v === undefined || v === '') return undefined;
+    // ISO 8601 strict (date, puis heure facultative) : `new Date` accepterait aussi « 1 » ou « December 1 ».
+    if (typeof v !== 'string' || v.length > 40 || !/^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d{1,6})?)?(Z|[+-]\d{2}:\d{2})?)?$/.test(v)) return null;
+    const d = new Date(v);
+    return Number.isNaN(d.getTime()) ? null : d;
+  };
+  const depuis = date(p.depuis);
+  const jusqua = date(p.jusqua);
+  const avantAt = date(p.avantAt);
+  if (depuis === null || jusqua === null || avantAt === null) return { ok: false, erreur: 'date illisible (ISO 8601 attendu)' };
+  if ((avantAt === undefined) !== (p.avantId === undefined || p.avantId === '')) return { ok: false, erreur: 'avantAt et avantId vont ensemble' };
+  if (avantAt !== undefined && (typeof p.avantId !== 'string' || !UUID.test(p.avantId))) return { ok: false, erreur: 'avantId illisible' };
+  return {
+    ok: true,
+    valeur: {
+      ...(depuis ? { depuis } : {}),
+      ...(jusqua ? { jusqua } : {}),
+      ...(avantAt ? { avant: { at: avantAt.toISOString(), id: String(p.avantId) } } : {}),
+    },
+  };
+}
+
 /**
  * Le journal d'audit de l'espace, du plus récent au plus ancien, lu comme l'écran Sécurité > Audit trails. Partagée par
  * `GET .../audit` et l'outil `get_audit_log` (B10, livraison 7f-1). Un filtre vide n'est pas transmis : une chaîne vide
  * chercherait « contient rien », donc tout.
  */
-export function lireJournalAudit(journal: ContactsRouteDeps['journal'], tenant: string, q: FiltreDuJournal): Promise<AuditEntry[]> {
+export function lireJournalAudit(
+  journal: ContactsRouteDeps['journal'], tenant: string, q: FiltreDuJournal,
+  periode: { depuis?: Date; jusqua?: Date; avant?: CurseurJournal } = {},
+): Promise<AuditEntry[]> {
   const limit = Number.isFinite(Number(q.limit)) ? Number(q.limit) : undefined;
   const texte = (v: unknown): string | undefined => (typeof v === 'string' && v.trim() !== '' ? v.trim().slice(0, FILTRE_JOURNAL_MAX) : undefined);
   const targetId = texte(q.targetId);
@@ -450,6 +487,7 @@ export function lireJournalAudit(journal: ContactsRouteDeps['journal'], tenant: 
     ...(texte(q.q) ? { q: texte(q.q)! } : {}),
     ...(texte(q.acteur) ? { acteur: texte(q.acteur)! } : {}),
     ...(texte(q.telephone) ? { telephone: texte(q.telephone)! } : {}),
+    ...periode,
   });
 }
 
@@ -676,7 +714,15 @@ export function registerContacts(app: FastifyInstance, deps: ContactsRouteDeps, 
    */
   app.get('/tenants/:tenantId/audit', optsEncadrement, async (req, reply) => {
     const tenant = espaceVerifie(req);
-    return reply.code(200).send({ entries: await lireJournalAudit(deps.journal, tenant, (req.query ?? {}) as FiltreDuJournal) });
+    const requete = (req.query ?? {}) as FiltreDuJournal & PeriodeDuJournal;
+    // La période et la page suivante (lot J3) : l'export d'une période relit le journal page après page, au-delà des
+    // 1 000 lignes d'une page, en suivant `suite` jusqu'à ce qu'elle soit nulle.
+    const periode = lirePeriodeDuJournal(requete);
+    if (!periode.ok) return reply.code(400).send({ error: periode.erreur });
+    const entries = await lireJournalAudit(deps.journal, tenant, requete, periode.valeur);
+    const limite = limiteDuJournal(Number.isFinite(Number(requete.limit)) ? Number(requete.limit) : undefined);
+    const derniere = entries.length === limite ? entries[entries.length - 1] : undefined;
+    return reply.code(200).send({ entries, suite: derniere ? { at: derniere.at, id: derniere.id } : null });
   });
 
   /**

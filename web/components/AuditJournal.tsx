@@ -6,7 +6,7 @@ import { useT, useLocale } from '@/lib/i18n';
 import { formatDate, hourMin } from '@/lib/day';
 import { cardCls, inputCls } from '@/lib/ui';
 import { toCsv, downloadCsv } from '@/lib/csv';
-import { resumeDetail, lignesJournalCsv } from '@/lib/journal';
+import { resumeDetail, lignesJournalCsv, bornesDePeriode, lireToutLeJournal } from '@/lib/journal';
 import { ACTIONS_JOURNAL } from '@/lib/partage/actions-journal';
 import { Bouton } from '@/components/Bouton';
 import { Squelette } from '@/components/Squelette';
@@ -31,8 +31,10 @@ const TONS: Record<string, string> = {
   'contact.optin': 'bg-succes-50 text-succes-800',
 };
 
-/** Ce que l'export va chercher, indépendamment des 100 dernières lignes affichées. Plafond serveur. */
+/** Une page de l'export : le plafond serveur. L'export relit le journal page après page (lot J3). */
 const LIMITE_EXPORT = 1000;
+/** Au plus 100 pages, donc 100 000 lignes : au-delà, l'écran demande une période plus courte. */
+const PAGES_EXPORT = 100;
 
 export function AuditJournal({ tenantId }: { tenantId: string }) {
   const t = useT();
@@ -40,6 +42,8 @@ export function AuditJournal({ tenantId }: { tenantId: string }) {
   const [entries, setEntries] = useState<AuditEntry[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [exportEnCours, setExportEnCours] = useState(false);
+  /** La période de l'export, au calendrier (`AAAA-MM-JJ`) ; vide = tout le journal. */
+  const [periode, setPeriode] = useState({ du: '', au: '' });
   /** Ce qui est TAPÉ, et ce qui est APPLIQUÉ. Séparés pour ne pas relancer une requête à chaque frappe. */
   const [saisie, setSaisie] = useState({ q: '', acteur: '', telephone: '' });
   const [filtre, setFiltre] = useState({ q: '', acteur: '', telephone: '' });
@@ -67,10 +71,27 @@ export function AuditJournal({ tenantId }: { tenantId: string }) {
    * comme le journal complet.
    */
   async function exporter(): Promise<void> {
-    setExportEnCours(true);
     setError(null);
+    const bornes = bornesDePeriode(periode.du, periode.au);
+    if (bornes === null) {
+      setError(t('Période illisible : la date de fin doit suivre la date de début.', 'Invalid period: the end date must follow the start date.'));
+      return;
+    }
+    setExportEnCours(true);
     try {
-      const { entries: toutes } = await listAudit(tenantId, LIMITE_EXPORT);
+      const lu = await lireToutLeJournal(
+        (avant) => listAudit(tenantId, LIMITE_EXPORT, {}, { ...bornes, ...(avant ? { avant } : {}) }),
+        { periode: bornes.depuis !== undefined || bornes.jusqua !== undefined, plafondPages: PAGES_EXPORT },
+      );
+      if ('ancienne' in lu) {
+        setError(t('L’export par période arrive dans quelques minutes : réessayez plus tard, ou exportez sans période.', 'Export by period arrives in a few minutes: try again later, or export without a period.'));
+        return;
+      }
+      if (lu.tronque) {
+        setError(t('Plus de 100 000 lignes : choisissez une période plus courte.', 'More than 100,000 lines: choose a shorter period.'));
+        return;
+      }
+      const toutes = lu.entries;
       const entetes = [
         t('Date (ISO)', 'Date (ISO)'), t('Action', 'Action'), t('Auteur', 'Author'),
         t('Type de cible', 'Target type'), t('Cible', 'Target'), t('Détail', 'Detail'),
@@ -79,7 +100,8 @@ export function AuditJournal({ tenantId }: { tenantId: string }) {
       const lignes = lignesJournalCsv(toutes, {
         action: libelleAction, oui: t('oui', 'yes'), non: t('non', 'no'), systeme: t('Système', 'System'), canal: libelleCanal,
       });
-      downloadCsv(t('journal-des-actions.csv', 'action-log.csv'), toCsv(entetes, lignes));
+      const suffixe = periode.du || periode.au ? `-${periode.du || 'debut'}-${periode.au || 'fin'}` : '';
+      downloadCsv(`${t('journal-des-actions', 'action-log')}${suffixe}.csv`, toCsv(entetes, lignes));
     } catch (err) {
       setError(err instanceof Error ? err.message : t('Export impossible', 'Export failed'));
     } finally {
@@ -101,15 +123,28 @@ export function AuditJournal({ tenantId }: { tenantId: string }) {
         </div>
         {/* `!entries` et non `entries === null` : une réponse sans `entries` (instance sans journal, coupure en
             vol) laisse `undefined`, et lire `.length` dessus fait tomber TOUTE la page Paramètres. */}
-        <Bouton variante="secondaire" taille="petite" enCours={exportEnCours}
-          type="button"
-          onClick={() => void exporter()}
-          disabled={exportEnCours || !entries || entries.length === 0}
-          data-testid="journal-export-csv"
-          className="shrink-0"
-        >
-          {exportEnCours ? t('Export…', 'Exporting…') : t('Exporter en CSV', 'Export to CSV')}
-        </Bouton>
+        <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+          {/* La période de l'export (lot J3) : vide, tout le journal. */}
+          <label className="flex items-center gap-1 text-xs text-ink-500">
+            {t('Du', 'From')}
+            <input type="date" className={`${inputCls} w-36`} data-testid="journal-du" value={periode.du}
+              onChange={(e) => setPeriode({ ...periode, du: e.target.value })} />
+          </label>
+          <label className="flex items-center gap-1 text-xs text-ink-500">
+            {t('au', 'to')}
+            <input type="date" className={`${inputCls} w-36`} data-testid="journal-au" value={periode.au}
+              onChange={(e) => setPeriode({ ...periode, au: e.target.value })} />
+          </label>
+          <Bouton variante="secondaire" taille="petite" enCours={exportEnCours}
+            type="button"
+            onClick={() => void exporter()}
+            // L'export relit le journal sans les filtres de la recherche : une recherche vide ne le grise pas.
+            disabled={exportEnCours || !entries}
+            data-testid="journal-export-csv"
+          >
+            {exportEnCours ? t('Export…', 'Exporting…') : t('Exporter en CSV', 'Export to CSV')}
+          </Bouton>
+        </div>
       </div>
 
       {/* La recherche. Trois champs plutôt qu'un seul, parce que ce sont trois questions différentes : « quoi »,

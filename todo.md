@@ -62,18 +62,13 @@
 - Un rapport de séance reste dans `docs/prive/banc-csm/` ; ce qu'une séance laisse dans la SANDBOX (brouillons, boutons
   préparés, un agent repris et rallumé) se remet à la main, d'après la liste du rapport.
 
-## 🟠 Le journal d'audit complet, lots J3 et J4 (plan `docs/superpowers/plans/2026-12-07-journal-audit-complet.md`)
+## 🟠 Le journal d'audit complet, lot J4 (plan `docs/superpowers/plans/2026-12-07-journal-audit-complet.md`)
 
-J1 (origine, connexions, mot de passe) et J2 (les gestes de la console qui manquaient) sont livrés le 2026-12-07.
-Restent : **J3** l'archive d'un an d'un espace supprimé, un déclencheur contre `UPDATE` et `DELETE`, l'export par période ;
-**J4** les textes : politique de confidentialité (IP 12 mois), Centre de confiance (« nominatif »), DPA v4.0,
-`features.md` et la fiche d'aide « Retrouver qui a fait quoi » (empreinte, page publique).
-
-Jaunes de la relecture de J2, à faire avec J3 : « Reprendre » une campagne suspendue passe par `/run` et s'écrit
-« Campagne lancée » (`lancerCampagne` ignore le booléen de `resumeCampaign`, `src/campaign/lancement.ts`) ; le choix d'un
-espace après une connexion Google (`methode: 'google'` dans le jeton) n'a pas de test ; la section « Journal des
-actions » de `features.md` n'annonce pas les gestes de J2 et sa phrase « jamais la clé » se lit contre `acces` (avec
-J4, `tests/aide-proposer.test.ts` dans le même commit).
+J1, J2 (2026-12-07) et J3 (2026-12-08, journal inaltérable, archive d'un an, export par période) sont livrés. Reste
+**J4**, les textes : politique de confidentialité (IP 12 mois, archive d'un an après la suppression d'un espace), Centre de
+confiance (« nominatif »), DPA v4.0, `features.md` (la section « Journal des actions » n'annonce ni les gestes de J2, ni
+l'export par période, et sa phrase « jamais la clé » se lit contre `acces` ; `tests/aide-proposer.test.ts` dans le même
+commit) et la fiche d'aide « Retrouver qui a fait quoi » (empreinte, page publique).
 
 ## 🟡 Budget de connexions par requête et mesure par outil MCP : ce qui reste de la relecture (2026-12-07, aucun rouge)
 

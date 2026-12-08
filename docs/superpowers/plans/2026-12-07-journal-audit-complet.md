@@ -54,6 +54,11 @@ ROUTE de la console, jamais dans la fonction métier qu'elle partage avec le MCP
 - Un déclencheur refuse `UPDATE` et `DELETE` sur `audit_log` hors des fonctions de purge.
 - L'export du journal par période, paginé côté serveur, au-delà des 1 000 dernières lignes.
 
+**Tel que fait** : l'archive se fait DANS le déclencheur (une ligne supprimée par la cascade d'un espace disparu y est
+copiée), donc aucun chemin de suppression ne peut l'oublier ; les purges passent par un drapeau de transaction
+(`mba.purge_journal`, `set_config` local) ; la seule modification permise vide l'IP et le navigateur. Avec les deux
+jaunes de la relecture de J2 (« Reprendre » s'écrit `campagne.reprise`, le choix d'espace après Google testé).
+
 ## Lot J4 : ce qu'on en dit
 
 Politique de confidentialité (IP gardée 12 mois, journaux techniques et leur durée), Centre de confiance (« nominatif »
@@ -61,5 +66,13 @@ au lieu de « signé »), DPA v4.0 (l'archive d'un an après la fin du contrat),
 
 ## Déploiement
 
-J1 : la migration 0351 poussée seule et déployée (`migration=avant`), puis le code. J3 a sa propre migration, même
-ordre. J2 et J4 sans migration.
+J1 : la migration 0351 poussée seule et déployée (`migration=avant`), puis le code. J2 et J4 sans migration.
+
+**J3 : la migration 0354 et son code dans UN push, déployés en `migration=avant`**, écart voulu à la règle « poussée
+seule » : seule, elle rendrait la CI rouge (le test de rétention de l'ancien code supprime sans le drapeau, et le
+déclencheur refuse), et bloquerait les pairs. Le déploiement applique la migration avant le `up` de l'API et des workers,
+donc le code neuf ne tourne jamais sans elle. Entre le push et le déploiement, un déploiement d'un pair en
+`migration=aucune` ferait tourner sans table deux étapes de la purge quotidienne (isolées par `etape`, une alerte) et
+ferait échouer une suppression d'espace APRÈS ses étapes chez les tiers (clé Vercel, agent de Meta, compte WhatsApp,
+numéro), donc un espace à moitié supprimé, rejouable une fois la migration appliquée. D'où : aucune suppression d'espace
+entre le push et le déploiement, déploiement dans la foulée du push, pairs prévenus.

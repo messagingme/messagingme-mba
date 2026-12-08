@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { lignesJournalCsv, resumeDetail } from './journal';
+import { bornesDePeriode, lignesJournalCsv, lireToutLeJournal, resumeDetail, type PageJournal } from './journal';
 import { ACTIONS_JOURNAL } from './partage/actions-journal';
 import { toCsv } from './csv';
 import type { AuditEntry } from './api';
@@ -85,5 +85,49 @@ describe('les limites de l’API changées depuis l’exploitation', () => {
     // La forme que `detailDuChangement` écrit côté serveur : ce qui a bougé, et sa valeur d'avant.
     expect(resumeDetail({ par: 'exploitation', envoisJour: 50000, envoisJourAvant: 'défaut' }, 'oui', 'non'))
       .toBe('par exploitation · envoisJour 50000 · envoisJourAvant défaut');
+  });
+});
+
+describe('🔴 l’export par période (lot J3)', () => {
+  it('les bornes : le début du premier jour, le début du lendemain du dernier (exclu), à l’heure locale de l’écran', () => {
+    expect(bornesDePeriode('', '')).toEqual({});
+    expect(bornesDePeriode('2026-12-01', '2026-12-07')).toEqual({
+      depuis: new Date('2026-12-01T00:00:00').toISOString(),
+      jusqua: new Date('2026-12-08T00:00:00').toISOString(),
+    });
+    // Un seul jour : du début de ce jour au début du lendemain.
+    expect(bornesDePeriode('2026-12-07', '2026-12-07')).toEqual({
+      depuis: new Date('2026-12-07T00:00:00').toISOString(),
+      jusqua: new Date('2026-12-08T00:00:00').toISOString(),
+    });
+    expect(bornesDePeriode('2026-12-01', '')).toEqual({ depuis: new Date('2026-12-01T00:00:00').toISOString() });
+    // La fin avant le début, ou une date illisible : refusé, jamais « tout le journal ».
+    expect(bornesDePeriode('2026-12-08', '2026-12-01')).toBeNull();
+    expect(bornesDePeriode('01/12/2026', '')).toBeNull();
+  });
+
+  const page = (n: number, suite: { at: string; id: string } | null | undefined): PageJournal => ({
+    entries: Array.from({ length: n }, (_, i) => entree({ id: `p${n}-${i}` })), ...(suite === undefined ? {} : { suite }),
+  });
+
+  it('relit le journal page après page en suivant `suite`, jusqu’à ce qu’elle soit nulle', async () => {
+    const demandes: Array<{ at: string; id: string } | undefined> = [];
+    const pages = [page(2, { at: 'a', id: '1' }), page(2, { at: 'b', id: '2' }), page(1, null)];
+    const lu = await lireToutLeJournal(async (avant) => { demandes.push(avant); return pages[demandes.length - 1]!; }, { periode: true, plafondPages: 10 });
+    expect(demandes).toEqual([undefined, { at: 'a', id: '1' }, { at: 'b', id: '2' }]);
+    expect(lu).toMatchObject({ tronque: false });
+    expect('entries' in lu && lu.entries).toHaveLength(5);
+  });
+
+  it('au-delà du plafond de pages : `tronque`, jamais un export partiel présenté comme complet', async () => {
+    const lu = await lireToutLeJournal(async () => page(2, { at: 'a', id: '1' }), { periode: false, plafondPages: 3 });
+    expect(lu).toMatchObject({ tronque: true });
+  });
+
+  it('🔴 une API d’avant le lot J3 (sans `suite`) : une période est refusée, un export sans période garde la page lue', async () => {
+    expect(await lireToutLeJournal(async () => page(2, undefined), { periode: true, plafondPages: 10 })).toEqual({ ancienne: true });
+    const sansPeriode = await lireToutLeJournal(async () => page(2, undefined), { periode: false, plafondPages: 10 });
+    expect(sansPeriode).toMatchObject({ tronque: false });
+    expect('entries' in sansPeriode && sansPeriode.entries).toHaveLength(2);
   });
 });

@@ -147,6 +147,15 @@ describe.skipIf(!url)('la purge d’un espace supprimé (RC8)', () => {
       await pool.query('delete from tenants where id = $1', [t]);
       await pool.query('delete from espaces_supprimes where tenant_id = $1', [t]);
     }
+    // L'archive du journal (lot J3) : la cascade y a copié les lignes des espaces de ce test ; elle ne se vide que sous le
+    // drapeau de purge, dans sa transaction.
+    const c = await pool.connect();
+    try {
+      await c.query('begin');
+      await c.query(`select set_config('mba.purge_journal', 'on', true)`);
+      await c.query('delete from audit_log_archive where tenant_id = any($1::uuid[])', [tenants]);
+      await c.query('commit');
+    } finally { c.release(); }
     await pool.query('delete from credits_offerts where tenant_id = any($1::uuid[])', [offres]);
     await pool.query('delete from numeros_fournis where numero = any($1::text[])', [numeros]);
     await pool.query('delete from identities where id = any($1::uuid[]) and not exists (select 1 from users u where u.identity_id = identities.id)', [identites]);
@@ -197,6 +206,10 @@ describe.skipIf(!url)('la purge d’un espace supprimé (RC8)', () => {
 
   it('🔴 la purge : l’espace et ses données partent, les clés fragiles ne la font pas échouer, la trace est écrite', async () => {
     const etapes = [{ etape: 'verrou' as const, etat: 'fait' as const, detail: null }];
+    // Une ligne de journal dans chacun des deux espaces (lot J3) : celle de A doit partir dans l'archive, celle de B rester.
+    for (const t of [A.id, B.id]) {
+      await pool.query(`insert into audit_log (tenant_id, action, target_kind, target_id) values ($1, 'contact.created', 'contact', 'itest-sup')`, [t]);
+    }
     const r = await magasin.purger(A.id, { par: 'exploitant@exemple.test', etapes });
     expect(r).toEqual({
       fait: true,
@@ -217,6 +230,16 @@ describe.skipIf(!url)('la purge d’un espace supprimé (RC8)', () => {
     expect(trace).toMatchObject({ nom: `itest-sup-a-${s}`, par: 'exploitant@exemple.test', etapes, comptes: { identitesEffacees: 1 } });
     expect(await creerPierreTombale(pool)(A.id)).toBe(true);
     expect(await creerPierreTombale(pool)(B.id)).toBe(false);
+
+    // 🔴 Le journal de A est ARCHIVÉ (lot J3, migration 0354), avec la ligne de sa suppression ; celui de B est intact.
+    expect(await existe('select 1 from audit_log where tenant_id = $1', [A.id])).toBe(false);
+    const archive = (await pool.query<{ action: string; actor_email: string | null; detail: Record<string, unknown> }>(
+      'select action, actor_email, detail from audit_log_archive where tenant_id = $1 order by at', [A.id],
+    )).rows;
+    expect(archive.map((l) => l.action)).toContain('contact.created');
+    expect(archive.at(-1)).toMatchObject({ action: 'espace.supprime', actor_email: 'exploitant@exemple.test', detail: { utilisateurs: 3, contacts: 1 } });
+    expect(await existe('select 1 from audit_log where tenant_id = $1', [B.id])).toBe(true);
+    expect(await existe('select 1 from audit_log_archive where tenant_id = $1', [B.id])).toBe(false);
   });
 
   it('🔴 les identités : l’orpheline effacée, la partagée et celle de l’exploitation gardées', async () => {

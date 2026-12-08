@@ -68,7 +68,7 @@ describe('lancerCampagne', () => {
 
   it('lancement immédiat : la pause est levée PUIS le run enfilé dans le groupe de l’espace', async () => {
     const { d, appels, enfiles } = deps();
-    expect(await lancerCampagne(d, 't', 'c', null)).toEqual({ ok: true, enfilee: true });
+    expect(await lancerCampagne(d, 't', 'c', null)).toEqual({ ok: true, enfilee: true, reprise: true });
     // Le crédit se lit AVANT la levée de pause : un refus ne doit rien avoir repris.
     expect(appels).toEqual(['appartient:c:t', 'credit:t:c', 'reprend:c:t']);
     expect(enfiles).toEqual([{ name: 'campaign-run', data: { campaignId: 'c' }, opts: { expireInSeconds: 900, groupId: 't' } }]);
@@ -97,7 +97,7 @@ describe('lancerCampagne', () => {
   it('le solde couvre l’estimation, ou l’espace est hors de la ligne : la campagne part', async () => {
     for (const credit of [{ montantMicroEur: 2_480_000, soldeMicroEur: 3_000_000, manqueMicroEur: 0 }, null]) {
       const { d, enfiles } = deps({ credit });
-      expect(await lancerCampagne(d, 't', 'c', null)).toEqual({ ok: true, enfilee: true });
+      expect(await lancerCampagne(d, 't', 'c', null)).toEqual({ ok: true, enfilee: true, reprise: true });
       expect(enfiles).toHaveLength(1);
     }
   });

@@ -46,3 +46,50 @@ export function lignesJournalCsv(entries: readonly AuditEntry[], l: LibellesJour
     e.agentUtilisateur ?? '',
   ]);
 }
+
+/** Une page du journal telle que l'API la rend : `suite` est absente sur une API d'avant le lot J3. */
+export interface PageJournal { entries: AuditEntry[]; suite?: { at: string; id: string } | null }
+
+/**
+ * Les bornes d'une période choisie au calendrier (`AAAA-MM-JJ`, l'heure locale de l'écran) : `depuis` le début du premier
+ * jour, `jusqua` le début du lendemain du dernier (exclu côté serveur), en ISO. `null` si une date est illisible ou si
+ * la fin précède le début. Une borne vide n'est pas envoyée.
+ */
+export function bornesDePeriode(du: string, au: string): { depuis?: string; jusqua?: string } | null {
+  const jour = (v: string): Date | null | undefined => {
+    if (v === '') return undefined;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return null;
+    const d = new Date(`${v}T00:00:00`);
+    return Number.isNaN(d.getTime()) ? null : d;
+  };
+  const debut = jour(du);
+  const fin = jour(au);
+  if (debut === null || fin === null) return null;
+  const lendemain = fin ? new Date(fin.getFullYear(), fin.getMonth(), fin.getDate() + 1) : undefined;
+  if (debut && lendemain && lendemain <= debut) return null;
+  return { ...(debut ? { depuis: debut.toISOString() } : {}), ...(lendemain ? { jusqua: lendemain.toISOString() } : {}) };
+}
+
+/**
+ * Relit le journal page après page (lot J3), en suivant `suite` jusqu'à ce qu'elle soit nulle, au plus `plafondPages`
+ * pages : au-delà, `tronque` le dit, et l'écran demande une période plus courte plutôt que de rendre un export partiel
+ * présenté comme complet. 🔴 Une API qui ne rend pas `suite` (d'avant le lot J3) ignore aussi la période : un export
+ * de période y rendrait les dernières lignes sous le nom de la période demandée, donc il est refusé (`ancienne`).
+ */
+export async function lireToutLeJournal(
+  lire: (avant?: { at: string; id: string }) => Promise<PageJournal>,
+  o: { periode: boolean; plafondPages: number },
+): Promise<{ entries: AuditEntry[]; tronque: boolean } | { ancienne: true }> {
+  const premiere = await lire();
+  if (premiere.suite === undefined) return o.periode ? { ancienne: true } : { entries: premiere.entries, tronque: false };
+  const entries = [...premiere.entries];
+  let suite = premiere.suite;
+  let pages = 1;
+  while (suite && pages < o.plafondPages) {
+    const page = await lire(suite);
+    entries.push(...page.entries);
+    suite = page.suite ?? null;
+    pages += 1;
+  }
+  return { entries, tronque: suite !== null && suite !== undefined };
+}

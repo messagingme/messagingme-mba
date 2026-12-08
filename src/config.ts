@@ -327,6 +327,11 @@ export const schema = z.object({
    */
   AUDIT_ORIGINE_RETENTION_DAYS: z.coerce.number().default(365),
   /**
+   * Le journal d'un espace supprimé, archivé à sa suppression (lot J3, migration 0354), vit ce nombre de jours après
+   * l'archivage : un an, décision de Julien du 2026-12-07. 0 = jamais purgé.
+   */
+  AUDIT_ARCHIVE_RETENTION_DAYS: z.coerce.number().default(365),
+  /**
    * Suppression des échecs d'avance de scénario. Courte, à l'opposé du journal d'audit :
    * c'est de l'exploitation, on s'en sert dans les jours qui suivent la panne ou jamais.
    */

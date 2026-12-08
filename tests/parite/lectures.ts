@@ -125,6 +125,12 @@ export const LECTURES: Readonly<Record<string, Readonly<Record<string, DecisionL
     acteur: outil('get_audit_log', 'actor'),
     targetId: outil('get_audit_log', 'target_id'),
     telephone: outil('get_audit_log', 'telephone'),
+    // L'export par période (lot J3) : la console relit le journal page après page pour un fichier CSV ; l'outil rend les
+    // dernières lignes et ses filtres, Claude n'exporte pas de fichier.
+    depuis: exclue('l’export CSV par période de la console ; get_audit_log rend les dernières lignes'),
+    jusqua: exclue('l’export CSV par période de la console ; get_audit_log rend les dernières lignes'),
+    avantAt: exclue('la page suivante de l’export CSV de la console'),
+    avantId: exclue('la page suivante de l’export CSV de la console'),
   },
   'GET /erreurs-livraison': {
     limit: outil('list_delivery_errors', 'limit'),

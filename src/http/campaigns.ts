@@ -381,7 +381,8 @@ export function registerCampaigns(app: FastifyInstance, deps: CampaignRouteDeps,
     if (issue.ok) {
       await ('programmee' in issue
         ? journal(authTenant, req, 'campagne.programmee', cible(campaignId), { programmeeLe: issue.programmee.toISOString() })
-        : journal(authTenant, req, 'campagne.lancee', cible(campaignId)));
+        // « Reprendre » une campagne suspendue passe par la même route : la ligne le dit.
+        : journal(authTenant, req, issue.reprise ? 'campagne.reprise' : 'campagne.lancee', cible(campaignId)));
       return 'programmee' in issue
         ? reply.code(202).send({ scheduled: true, campaignId, scheduledAt: issue.programmee.toISOString() })
         : reply.code(202).send({ enqueued: true, campaignId });

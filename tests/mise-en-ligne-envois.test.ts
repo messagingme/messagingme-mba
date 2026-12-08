@@ -21,7 +21,7 @@ vi.mock('../src/campaign/lancement', async (orig) => ({
     lancements.appels.push({ campagne, quand });
     if (lancements.panne) { const p = lancements.panne; lancements.panne = null; p(); throw new Error('coupure'); }
     if (lancements.apres) { const a = lancements.apres; lancements.apres = null; a(); }
-    return lancements.issue ?? (quand ? { ok: true, programmee: quand } : { ok: true, enfilee: true });
+    return lancements.issue ?? (quand ? { ok: true, programmee: quand } : { ok: true, enfilee: true, reprise: false });
   }),
 }));
 const effacements = vi.hoisted(() => ({

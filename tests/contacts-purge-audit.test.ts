@@ -4,6 +4,7 @@ import { FakeQueue } from './fake-queue';
 import { signSession } from '../src/auth/token';
 import type { UserAuthStore, EmailIdentity } from '../src/auth/store';
 import type { ContactsDep, ContactsRouteDeps } from '../src/http/contacts';
+import { limiteDuJournal } from '../src/audit/store.pg';
 import { creerTravauxEnVol } from '../src/lib/en-vol';
 
 /**
@@ -469,6 +470,36 @@ describe('recherche dans les journaux', () => {
     await server.inject({ method: 'GET', url: '/tenants/t1/audit?q=&acteur=%20%20', ...h(adminTok) });
     expect(filtresAudit[0]).not.toHaveProperty('q');
     expect(filtresAudit[0]).not.toHaveProperty('acteur');
+    await server.close();
+  });
+
+  it('🔴 la période et la page suivante (lot J3) : transmises au magasin, et `suite` rendue quand la page est pleine', async () => {
+    const { server, filtresAudit } = app();
+    const ID = '11111111-1111-4111-8111-111111111111';
+    const res = await server.inject({
+      method: 'GET', url: `/tenants/t1/audit?limit=1&depuis=2026-12-01T00:00:00.000Z&jusqua=2026-12-08T00:00:00.000Z&avantAt=2026-12-07T10:00:00.000Z&avantId=${ID}`, ...h(adminTok),
+    });
+    expect(res.statusCode).toBe(200);
+    expect(filtresAudit[0]).toMatchObject({
+      limit: 1, depuis: new Date('2026-12-01T00:00:00.000Z'), jusqua: new Date('2026-12-08T00:00:00.000Z'),
+      avant: { at: '2026-12-07T10:00:00.000Z', id: ID },
+    });
+    // Une page pleine (1 ligne pour 1 demandée) : la suite part de sa dernière ligne.
+    expect(res.json().suite).toEqual({ at: '2026-08-18T10:00:00.000Z', id: 'a1' });
+    // Une page incomplète (1 ligne pour 200) : plus de suite.
+    expect((await server.inject({ method: 'GET', url: '/tenants/t1/audit', ...h(adminTok) })).json().suite).toBeNull();
+    await server.close();
+  });
+
+  it('🔴 une date ou un curseur illisible est un REFUS (400), jamais ignoré : la période ne retomberait pas sur tout le journal', async () => {
+    const { server, filtresAudit } = app();
+    for (const q of ['depuis=hier', 'depuis=1', 'depuis=December%201', 'jusqua=2026-13-45', 'avantAt=2026-12-07T10:00:00.000Z', 'avantId=11111111-1111-4111-8111-111111111111', 'avantAt=2026-12-07T10:00:00.000Z&avantId=pas-un-uuid']) {
+      expect((await server.inject({ method: 'GET', url: `/tenants/t1/audit?${q}`, ...h(adminTok) })).statusCode, q).toBe(400);
+    }
+    expect(filtresAudit).toEqual([]);
+    // Une taille de page non entière se ramène à un entier : Postgres refuserait `limit 1.5`.
+    expect(limiteDuJournal(1.5)).toBe(1);
+    expect(limiteDuJournal(5000)).toBe(1000);
     await server.close();
   });
 

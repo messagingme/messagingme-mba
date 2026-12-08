@@ -66,6 +66,8 @@ const TEMPLATE_ENTRY_GRAPH: WorkflowGraph = {
 interface Deps {
   /** Le journal d'audit (lot J2) : absent, celui de `campagnesInertes`, qui ne retient rien. */
   journal?: Array<{ action: string; userId: string | null; cible: { kind: string; id: string }; detail: unknown }>;
+  /** La campagne était-elle suspendue au lancement (`resumeCampaign`) ? Défaut : non, un lancement ordinaire. */
+  reprise?: boolean;
   ownsNumber?: boolean;
   ownsWorkflow?: boolean;
   workflowGraph?: WorkflowGraph; // override du graphe renvoyé (pour tester le bloc d'entrée non-template)
@@ -139,7 +141,7 @@ function appWith(repo: FakeRepo, d: Deps = {}) {
         }),
         ...(d.sansPause ? {} : {
           pauseCampaign: async (id: string, tenant: string) => { d.pauseCalls?.push(`pause:${id}:${tenant}`); return d.pauseOk ?? true; },
-          resumeCampaign: async (id: string, tenant: string) => { d.pauseCalls?.push(`resume:${id}:${tenant}`); return true; },
+          resumeCampaign: async (id: string, tenant: string) => { d.pauseCalls?.push(`resume:${id}:${tenant}`); return d.reprise ?? false; },
         }),
         campaignBelongsTo: async (id: string, tenant: string) => id === 'known' && tenant === (d.campaignTenant ?? 't1'),
         getRunSizing: async () => (d.runSizing !== undefined ? d.runSizing : { ratePerMinute: null, pendingCount: 0 }),
@@ -1273,6 +1275,14 @@ describe('🔴 le journal d’audit des campagnes (lot J2)', () => {
       { action: 'campagne.arretee', userId: 'u1', cible, detail: {} },
       { action: 'campagne.supprimee', userId: 'u1', cible, detail: {} },
     ]);
+    await app.close();
+  });
+
+  it('🔴 « Reprendre » une campagne suspendue passe par /run : la ligne dit « reprise », pas « lancée »', async () => {
+    const journal: Ligne[] = [];
+    const app = appWith(new FakeRepo(contacts), { journal, reprise: true, pauseCalls: [] });
+    expect((await app.inject({ method: 'POST', url: '/tenants/t1/campaigns/known/run', ...auth() })).statusCode).toBe(202);
+    expect(journal.map((l) => l.action)).toEqual(['campagne.reprise']);
     await app.close();
   });
 

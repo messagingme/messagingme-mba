@@ -95,6 +95,27 @@ describe('la connexion réussie entre au journal, avec son origine', () => {
     await app.close();
   });
 
+  it('🔴 à plusieurs espaces APRÈS Google : la ligne écrite au choix dit « google » (lot J2, testé avec J3)', async () => {
+    const { app, appels } = serveur([agent], {
+      googleClientId: 'client',
+      verifyGoogle: async () => ({ email: 'a@b.co', name: null, emailVerified: true, sub: 'g1' }),
+      comptes: {
+        getByEmail: async () => [
+          { id: 'u1', tenantId: 't-alpha', tenantName: 'Alpha', role: 'agent', disabled: false },
+          { id: 'u2', tenantId: 't-beta', tenantName: 'Beta', role: 'agent', disabled: false },
+        ],
+        createTenantWithAdmin: async () => { throw new Error('aucune création attendue'); },
+      },
+    });
+    const g = await app.inject({ method: 'POST', url: '/auth/google', headers: json, payload: { idToken: 'X' } });
+    const { choiceToken } = g.json<{ choiceToken: string }>();
+    expect(typeof choiceToken).toBe('string');
+    expect(connexions(appels)).toEqual([]);
+    await app.inject({ method: 'POST', url: '/auth/choose-workspace', headers: json, payload: { choiceToken, tenantId: 't-beta' } });
+    expect(connexions(appels).map((a) => [a.userId, a.detail])).toEqual([['u2', { methode: 'google', choixEspace: true }]]);
+    await app.close();
+  });
+
   it('un jeton de choix signé avant le lot J2 (sans méthode) : la ligne dit « choix_espace », jamais un second facteur inventé', async () => {
     const { app, appels } = serveur([
       { id: 'u1', tenantId: 't-alpha', email: 'a@b.co', role: 'agent', passwordHash: hashPasswordSync('pw') },

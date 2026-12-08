@@ -4,6 +4,7 @@ import { vuDeMeta } from '../numero/liberation.pg';
 import { lienTableauStripe } from '../stripe/liens';
 import { estAdresseOps } from '../auth/middleware';
 import type { PgSalesforceStore } from '../salesforce/store.pg';
+import { contexteRequete } from '../lib/contexte-requete';
 import type { AbonnementStripe, BilanSuppression, ComptesPurges, EtapeJouee, IssuePurge } from './suppression-espace';
 
 /**
@@ -224,6 +225,15 @@ export class PgSuppressionEspaceStore {
       await client.query(
         `insert into espaces_supprimes (tenant_id, nom, cree_le, par, etapes, comptes) values ($1, $2, $3, $4, $5::jsonb, $6::jsonb)`,
         [tenantId, espace.name, espace.created_at, trace.par, JSON.stringify(trace.etapes), JSON.stringify(comptes)],
+      );
+      // La dernière ligne de son journal (lot J3) : la cascade de `delete from tenants` vient d'archiver les autres
+      // (déclencheur de la migration 0354), celle-ci dit qui l'a supprimé, d'où, et ce qui est parti. Jamais son nom
+      // (il peut nommer une personne) : il est dans `espaces_supprimes`.
+      const origine = contexteRequete();
+      await client.query(
+        `insert into audit_log_archive (id, tenant_id, at, actor_email, action, target_kind, target_id, detail, ip, agent_utilisateur, canal)
+         values (gen_random_uuid(), $1::uuid, now(), $2, 'espace.supprime', 'tenant', $1::text, $3::jsonb, $4::inet, $5, $6)`,
+        [tenantId, trace.par, JSON.stringify(comptes), origine.ip, origine.agentUtilisateur, origine.canal],
       );
       return { fait: true, comptes } as const;
     });

@@ -5,6 +5,42 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-08 : le journal d'audit ne se retouche plus, et celui d'un espace supprimé est archivé un an (lot J3, migration 0354)
+
+Suite des lots J1 et J2 du 2026-12-07 (plan `docs/superpowers/plans/2026-12-07-journal-audit-complet.md`).
+
+- **Inaltérable en base** (migration 0354, déclencheur `journal_audit_garde` sur `audit_log` et sur l'archive) : toute
+  modification est refusée, sauf vider l'IP et le navigateur le reste de la ligne identique (l'effacement à 12 mois) ;
+  toute suppression aussi, sauf sous le drapeau de transaction `mba.purge_journal` (les deux purges de rétention) ou dans
+  la cascade d'un espace supprimé. Une garde contre le code, pas contre le propriétaire de la table, et dite ainsi.
+- **L'archive d'un espace supprimé** (`audit_log_archive`, sans clé étrangère) : le déclencheur y copie chaque ligne que
+  la cascade de `delete from tenants` supprime, donc aucun chemin ne peut l'oublier ; la suppression y ajoute
+  `espace.supprime` (l'exploitant, son origine, les nombres purgés). Purgée un an après l'archivage
+  (`AUDIT_ARCHIVE_RETENTION_DAYS`), son IP effacée au même terme que celle du journal.
+- **L'export par période** : `GET .../audit` prend `depuis` et `jusqua` (une date illisible est un 400) et rend `suite` ;
+  la console a deux champs de date à côté de « Exporter en CSV » et suit les pages, 100 000 lignes au plus. Une API qui
+  ne rend pas `suite` (avant ce lot) fait refuser un export de période plutôt que de rendre les dernières lignes sous son
+  nom.
+- **Deux défauts vus avant de pousser** : le curseur de page comparait une heure coupée à la milliseconde à celle de
+  Postgres (à la microseconde), ce qui sautait les lignes d'une même transaction coupées par une page (l'heure se relit
+  désormais en base, test à la même heure) ; sur le banc, `new.archive_le` dans un `and` faisait échouer TOUTE
+  modification du journal (PL/pgSQL prépare l'expression entière : deux `if` imbriqués), et un paramètre servait à la
+  fois d'uuid et de texte.
+- **Les jaunes de J2** : « Reprendre » une campagne suspendue s'écrit `campagne.reprise` (`lancerCampagne` rend
+  `reprise`), le choix d'espace après Google est testé.
+- **Livré en un seul push avec sa migration**, déployé en `migration=avant` : seule, la migration rendait la CI rouge
+  (le test de rétention de l'ancien code supprime sans le drapeau).
+- **Relecture indépendante : aucun rouge.** Jaunes repris avant le push : le test unitaire de l'effacement de l'origine
+  attendait une seule requête (la suite entière l'avait vu aussi, avec l'inventaire des écritures de la suppression
+  d'espace et la table de parité des lectures, à qui la période a été déclarée), le commentaire de la migration et le plan
+  qui décrivaient la fenêtre trop gentiment (une suppression d'espace y laisserait un espace à moitié supprimé : aucune
+  suppression avant le déploiement), des dates non ISO acceptées, une taille de page non entière en 500, le bouton
+  d'export grisé par une recherche vide.
+- **Vérifié** : typecheck, lint (racine et console), auto-attaque, suite racine (deux fichiers en dépassement de délai
+  sous la charge, verts seuls), le banc PGlite (toutes les migrations, 27 tests du lot), quatorze mutations vues et
+  restaurées à l'empreinte. La mutation du curseur ne se voyait pas d'abord : le `now()` du banc n'a pas de microsecondes,
+  le test pose désormais une heure qui en a.
+
 ## 2026-12-08 : le banc du CSM joue aussi la relance de devis et les données du client
 
 Deux séances ajoutées au banc la nuit du 7 au 8 (`src/csm/banc.ts`), jouées une fois avec la méthode de la livraison 9 :
