@@ -5,6 +5,17 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-08 : le mode nuit de l'analyse
+
+Décision de Julien : la nuit, l'équité entre espaces compte moins, l'analyse rattrape son retard. De 22 h à 7 h (heure
+de Paris, `heureDeParis`), le balayage réclame 350 conversations au lieu de 100, et l'enfilement répartit un même espace
+sur trois groupes pg-boss (`groupeAnalyse`, choisi par la conversation : un repêchage retombe dans le même groupe) au lieu
+d'un. Un espace seul passe donc d'environ 1 400 à 4 000 analyses par heure ; 350 d'un seul espace, trois à la fois,
+passent en 5 min, sous le repêchage de 15 min. La garde statique de `tests/concurrence-files.test.ts` suit la nouvelle
+forme ; `tests/analysis-nuit.test.ts` tient les bornes horaires (hiver et été), le groupe du jour et les bornes du lot,
+deux mutations vues rouges. Les automations « conversation analysée » tournaient déjà la nuit, plus lentement : leur
+volume nocturne peut monter. Aucune migration.
+
 ## 2026-12-08 : le balayage d'analyse prend 100 conversations par tour au lieu de 20
 
 Décision de Julien, prise sur la simulation de la ville Scaleway : 15 campagnes de 10 000 destinataires à 10 % de

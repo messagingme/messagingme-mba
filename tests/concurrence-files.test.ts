@@ -77,10 +77,10 @@ describe('l’enfilement pose le CLIENT comme clé de groupe', () => {
       .toMatch(/enqueue\(AGENT_TURN_QUEUE,\s*job,\s*\{\s*groupId:\s*job\.tenantId\s*\}\)/);
   });
 
-  it('🔴 une analyse de conversation part avec son espace comme groupe', () => {
+  it('🔴 une analyse de conversation part avec son espace comme groupe (le jour ; la nuit, `tests/analysis-nuit.test.ts`)', () => {
     const src = sansCommentaires(lireWorker());
     expect(src, 'sans groupe, dix mille analyses d’un client passent avant la première de tous les autres')
-      .toMatch(/enqueue\('analyze-conversation',\s*\{ conversationId, tenantId \},\s*\{ groupId: tenantId \}\)/);
+      .toMatch(/enqueue\('analyze-conversation',\s*\{ conversationId, tenantId \},\s*\{ groupId: groupeAnalyse\(tenantId, conversationId, estNuitAnalyse\(new Date\(\)\)\) \}\)/);
   });
 
   it('la file réduite passée au câblage DÉCLARE les options', () => {

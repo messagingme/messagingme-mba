@@ -141,6 +141,7 @@ import { analyzeConversationJob } from './analysis/job';
 import { analyseDeLaConversation } from './analysis/fiche';
 import type { OnConversationAnalyzed } from './analysis/events';
 import { runAnalysisSweep } from './analysis/sweep';
+import { estNuitAnalyse, groupeAnalyse, NUIT_ANALYSE } from './analysis/nuit';
 import { AnthropicClient } from './analysis/llm-client';
 import { getEnrichment, getEtatPassage } from './analysis/enrichment';
 import { pushAnalysisJob } from './analysis/push-job';
@@ -1672,10 +1673,11 @@ export async function demarrerWorker(): Promise<void> {
       }
     };
 
-    // Groupe = l'espace : sur cette file, l'équité compte plus que le débit. Un client qui importe dix mille
-    // contacts déclenche dix mille analyses, qui sinon passeraient avant celles de tous les autres.
+    // Groupe = l'espace, le jour : sur cette file, l'équité compte plus que le débit. Un client qui importe dix mille
+    // contacts déclenche dix mille analyses, qui sinon passeraient avant celles de tous les autres. La nuit (22 h à 7 h,
+    // `src/analysis/nuit.ts`), personne n'attend derrière : l'espace se répartit sur trois groupes.
     const onConversationReady = (conversationId: string, tenantId: string): Promise<void> =>
-      queue.enqueue('analyze-conversation', { conversationId, tenantId }, { groupId: tenantId });
+      queue.enqueue('analyze-conversation', { conversationId, tenantId }, { groupId: groupeAnalyse(tenantId, conversationId, estNuitAnalyse(new Date())) });
     await queue.work('analyze-conversation', (data) =>
       analyzeConversationJob(data, {
         store: analysisStore,
@@ -1692,7 +1694,7 @@ export async function demarrerWorker(): Promise<void> {
         enqueue: onConversationReady,
         staleMs: config.CONVERSATION_ANALYSIS_STALE_MS,
         inactivityMs: config.CONVERSATION_INACTIVITY_MS,
-        batch: config.CONVERSATION_ANALYSIS_BATCH,
+        batch: estNuitAnalyse(new Date()) ? NUIT_ANALYSE.lot : config.CONVERSATION_ANALYSIS_BATCH,
         // eslint-disable-next-line no-console
         log: (m) => console.log(m),
         onError: (m, err) => {

@@ -4817,7 +4817,10 @@ de l'équipe envoyé APRÈS une analyse ne la refait pas seul, il entre dans la 
 espace sans analyse garde `hors_offre`). Les conversations sans réponse sont prises À PART, `SANS_REPONSE_PAR_TOUR` par
 tour : le lot `CONVERSATION_ANALYSIS_BATCH` ne compte que celles où le client a écrit, sinon une campagne muette passait
 devant chaque réponse (20 par tour de 5 minutes). Tenu par `tests/integration/analysis.integration.test.ts`. Le lot vaut
-100 par tour depuis le 2026-12-08 (décision de Julien) : 1 200 analyses par heure au plus, au lieu de 240.
+100 par tour depuis le 2026-12-08 (décision de Julien) : 1 200 analyses par heure au plus, au lieu de 240. **Mode nuit**
+(`src/analysis/nuit.ts`, même jour) : de 22 h à 7 h, heure de Paris, le balayage en réclame 350 et un même espace se
+répartit sur trois groupes pg-boss au lieu d'un, donc peut prendre les trois places : environ 4 000 analyses par heure.
+Le jour, le groupe reste l'espace (une analyse à la fois par client).
 
 `automation-event` l'est aussi (2026-12-01), et reste notifiée : six boucles, un démarrage de scénario à la fois par
 espace. Une boucle qui tombait sur l'espace déjà servi revenait à vide (pg-boss rend le job en trop à la file), et un
