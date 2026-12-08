@@ -13,6 +13,7 @@ import type { PostRow } from '../src/channels-me/post-store.pg';
 import { lienWaMe } from '../src/lib/wa-me';
 import { textePreRempli } from '../src/channels-me/jeton';
 import { ChannelsMeClient, ChannelsMeApiError } from '../src/channels-me/client';
+import { RateLimiter } from '../src/auth/rate-limit';
 import type { AutomationInput } from '../src/automation/store.pg';
 import {
   creerPublicationChannelsMe,
@@ -185,6 +186,8 @@ function app(over: Surcharges = {}) {
     }),
     getDisplayPhoneNumber,
     demanderActivation: over.demanderActivation ?? (async ({ message }) => { cap.demandes.push({ message }); }),
+    // Un plafond neuf par serveur, comme la route en créait un à chaque montage.
+    limiteurActivation: new RateLimiter(3, 60_000),
     // Depuis que la PHRASE route, elle doit etre unique et distinctive. Par defaut le faux dit « libre » et
     // « jamais vue » : chaque test qui veut exercer un refus le surcharge, ce qui rend le refus VISIBLE.
   };
@@ -894,7 +897,18 @@ describe('Channels Me : le cablage', () => {
     expect(bloc).toContain('client: channelsMeClient');
     expect(bloc).toContain('posts: channelsMePosts');
     expect(bloc).toContain('automations: automationStore');
-    const route = src.slice(src.indexOf('channelsMe: {'), src.indexOf('\n    },', src.indexOf('channelsMe: {')));
-    expect(route).toContain('publication: publicationChannelsMe');
+    // Le MÊME objet pour la route, les outils de Claude et la page du oui (livraison 7.11) : la constante porte la
+    // publication et le SEUL limiteur de la demande d'activation.
+    const debutDeps = src.indexOf('const depsChannelsMe: ChannelsMeRouteDeps = {');
+    expect(debutDeps).toBeGreaterThan(0);
+    const deps = src.slice(debutDeps, src.indexOf('\n  };', debutDeps));
+    expect(deps).toContain('publication: publicationChannelsMe');
+    expect(deps).toContain('limiteurActivation: new RateLimiter(3, 60_000)');
+    expect(src).toContain('    channelsMe: depsChannelsMe,');
+    // Les outils de Claude et la page du oui reçoivent le MÊME objet : une copie avec son propre limiteur couperait le
+    // plafond en deux, une autre publication contournerait l'unicité.
+    expect(src).toContain('        chaine: depsChannelsMe,');
+    expect(src).toContain('        publication: depsChannelsMe.publication,');
+    expect(src.match(/new RateLimiter\(3, 60_000\)/g) ?? []).toHaveLength(1);
   });
 });

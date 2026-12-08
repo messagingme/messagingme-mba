@@ -401,6 +401,16 @@ export const CATALOGUE_MCP = {
   set_hubspot_fields: { scope: 'mcp:write', exigePersonne: true },
   list_hubspot_lists: { scope: 'mcp:read', exigePersonne: true },
   import_hubspot_list: { scope: 'mcp:write', exigePersonne: true },
+  // La chaîne WhatsApp (lot 7 du CSM, livraison 7.11) : le menu Chaîne, au nom d'une personne ; un post part au oui.
+  get_channel_state: { scope: 'mcp:read', exigePersonne: true },
+  connect_channel: { scope: 'mcp:write', exigePersonne: true },
+  disconnect_channel: { scope: 'mcp:write', exigePersonne: true },
+  list_channel_links: { scope: 'mcp:read', exigePersonne: true },
+  create_channel_link: { scope: 'mcp:write', exigePersonne: true },
+  set_channel_link: { scope: 'mcp:write', exigePersonne: true },
+  list_channel_posts: { scope: 'mcp:read', exigePersonne: true },
+  prepare_channel_post: { scope: 'mcp:write', exigePersonne: true },
+  request_channel_activation: { scope: 'mcp:write', exigePersonne: true },
   /**
    * Le RCS (lot 7 du CSM, livraison 7.6) : le canal de l'Accueil et la bibliothèque de messages, l'Entreprise seule, au nom
    * d'une personne comme Klaviyo (la clé du fournisseur passe par `connect_rcs_channel`, essayée puis chiffrée, jamais rendue).

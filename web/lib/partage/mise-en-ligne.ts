@@ -24,7 +24,8 @@ export const TYPES_ACTION = ['publier', 'restaurer', 'repondeur'] as const;
  * `disconnect_number`, `update_incoming_webhook`, `delete_incoming_webhook`, `set_incoming_webhook_secret`,
  * `delete_email_account`, `update_email_template`, `delete_email_template`, `publish_whatsapp_form`,
  * `delete_whatsapp_form`, `update_automation`, `delete_scenario`, `delete_widget`, `publish_meta_agent_tools`,
- * `update_connector_system` quand une adresse change), jamais par
+ * `update_connector_system` quand une adresse change, `prepare_channel_post` : un post de chaîne part à tous ses abonnés),
+ * jamais par
  * `propose_go_live`, et chacun est SEUL dans sa mise en ligne. Le robot qui répondra au client (lot 2 du CSM virtuel, B1 :
  * un agent IA, un scénario ou l'agent de Meta désigné par `set_default_responder`, `configuration_repondeur`) suit la même
  * règle, sans être un envoi : son relevé et son exécution vivent dans `src/mise-en-ligne/repondeur.ts`.
@@ -39,6 +40,7 @@ export const TYPES_ENVOI = [
   'publication_formulaire', 'retrait_formulaire',
   'configuration_automation', 'suppression_scenario',
   'suppression_widget',
+  'publication_chaine',
   'publication_mba',
   'configuration_connecteur',
   'configuration_repondeur',
@@ -136,6 +138,10 @@ export type ResultatAction =
   | { ok: true; etat: 'mba_deja_publie' }
   /** Une bulle supprimée (B10, livraison 7e-2) par CETTE exécution, ou déjà (une reprise, l'écran Widgets). */
   | { ok: true; etat: 'bulle_supprimee' | 'bulle_deja_supprimee' }
+  /** Un post de la chaîne (lot 7 du CSM, livraison 7.11) publié par CETTE exécution, ou déjà paru (une reprise). */
+  | { ok: true; etat: 'post_publie' | 'post_deja_publie' }
+  /** Publié ou déjà paru, mais son bouton est resté éteint : il ne lance rien tant que `set_channel_link` ne le rallume pas. */
+  | { ok: true; etat: 'post_publie_bouton_eteint' }
   /**
    * Un refus. `url` : la facture d'un paiement qui attend (une carte qui demande une authentification), en https, que
    * l'administrateur règle sur sa page ; redemander un bouton facturerait l'ajout une seconde fois.

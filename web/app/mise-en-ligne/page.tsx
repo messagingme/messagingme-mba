@@ -184,6 +184,9 @@ function MiseEnLigneInner({ session }: { session: Session }) {
       case 'scenario_deja_supprime': return t('déjà supprimé : rien n’a été refait', 'already deleted: nothing was done again');
       case 'bulle_supprimee': return t('bulle supprimée', 'widget deleted');
       case 'bulle_deja_supprimee': return t('déjà supprimée : rien n’a été refait', 'already deleted: nothing was done again');
+      case 'post_publie': return t('publié sur la chaîne', 'posted on the channel');
+      case 'post_deja_publie': return t('déjà paru : rien n’a été republié', 'already posted: nothing was posted again');
+      case 'post_publie_bouton_eteint': return t('publié, mais son bouton est resté éteint : rallumez-le dans l’onglet Publications', 'posted, but its button stayed off: turn it back on in the Posts tab');
       case 'mba_publie': return t(`envoyé chez Meta : ${r.gestes} changement(s)`, `sent to Meta: ${r.gestes} change(s)`);
       case 'mba_deja_publie': return t('déjà chez Meta : rien n’a été renvoyé', 'already at Meta: nothing was sent again');
     }

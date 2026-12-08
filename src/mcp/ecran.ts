@@ -67,6 +67,8 @@ export const LISTES = {
   widgets: '/widgets',
   /** Paramètres > Médias : la médiathèque des scénarios et du RCS (B10, livraison 7e-2). */
   medias: '/parametres/medias',
+  /** Le menu Chaîne : la chaîne WhatsApp, ses liens et ses posts (lot 7 du CSM, livraison 7.11). */
+  chaine: '/chaine',
 } as const;
 
 /**

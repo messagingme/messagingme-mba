@@ -426,6 +426,20 @@ Les outils marqués « connexion OAuth requise » agissent au nom d’une person
 | list_hubspot_lists | mcp:read connexion OAuth requise | Les listes du portail HubSpot, à importer comme contacts. |
 | import_hubspot_list | mcp:write connexion OAuth requise | Importer une liste HubSpot comme contacts, taggés et consentants ; un STOP reste un STOP. |
 
+### Chaîne WhatsApp
+
+| Outil | Droit | Ce qu’il fait |
+| --- | --- | --- |
+| get_channel_state | mcp:read connexion OAuth requise | La chaîne WhatsApp : la connexion à Channels Me, l’organisation et ses chaînes, lues en direct. |
+| connect_channel | mcp:write connexion OAuth requise | Relier la chaîne WhatsApp : les identifiants Channels Me essayés, puis gardés chiffrés. |
+| disconnect_channel | mcp:write connexion OAuth requise | Débrancher la chaîne WhatsApp : les identifiants oubliés, les boutons déjà parus gardent leur effet. |
+| list_channel_links | mcp:read connexion OAuth requise | Les liens de la chaîne : chaque phrase, son scénario, son bouton et combien de personnes l’ont envoyée. |
+| create_channel_link | mcp:write connexion OAuth requise | Créer un lien de chaîne : une phrase qui lance un scénario, son bouton éteint jusqu’au premier post. |
+| set_channel_link | mcp:write connexion OAuth requise | Allumer ou éteindre le bouton « Discuter » d’un lien de chaîne. |
+| list_channel_posts | mcp:read connexion OAuth requise | Les posts parus sur la chaîne, avec leur statut lu en direct. |
+| prepare_channel_post | mcp:write connexion OAuth requise | Préparer un post de chaîne, publié à tous les abonnés au clic d’un administrateur. |
+| request_channel_activation | mcp:write connexion OAuth requise | Demander à l’équipe Messaging Me d’ouvrir la chaîne WhatsApp de l’espace. |
+
 ### RCS
 
 | Outil | Droit | Ce qu’il fait |

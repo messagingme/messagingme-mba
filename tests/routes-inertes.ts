@@ -766,6 +766,14 @@ export const envoisAuOuiInertes: DepsEnvoisAuOui = {
       modifier: neDevraitPasEtreAppelee('envois.widgets.modifier'), supprimer: neDevraitPasEtreAppelee('envois.widgets.supprimer'),
     },
   },
+  // Un post de la chaîne (lot 7 du CSM, livraison 7.11) : `tests/mise-en-ligne-chaine.test.ts`.
+  chaine: {
+    publication: {
+      preparer: neDevraitPasEtreAppelee('envois.chaine.preparer'), dejaParu: neDevraitPasEtreAppelee('envois.chaine.dejaParu'),
+      publier: neDevraitPasEtreAppelee('envois.chaine.publier'),
+    },
+    nomDuScenario: neDevraitPasEtreAppelee('envois.chaine.nomDuScenario'),
+  },
   // La publication de l'agent de Meta (lot 7 du CSM, livraison 7.5).
   agentMeta: {
     publication: { apercevoir: neDevraitPasEtreAppelee('envois.agentMeta.apercevoir'), publier: neDevraitPasEtreAppelee('envois.agentMeta.publier') },
@@ -1533,6 +1541,35 @@ export const mcpKlaviyoInerte: Pick<DepsMcp, 'klaviyo'> = { klaviyo: klaviyoIner
  * HubSpot inerte (lot 7 du CSM, livraison 7.8) : sans connecteur, ses outils refusent comme une instance sans HubSpot ; le
  * lien d'installation n'a ni adresse ni secret (refusé), et aucun geste du compte n'est attendu.
  */
+/**
+ * La chaîne WhatsApp (lot 7 du CSM, livraison 7.11) : aucune connexion, aucun lien, aucun post, et aucun geste attendu.
+ * Ses outils ont leurs propres tests (`tests/mcp-chaine.test.ts`).
+ */
+export const mcpChaineInerte: Pick<DepsMcp, 'chaine'> = {
+  chaine: {
+    connexions: {
+      get: async () => null, getSecrets: async () => null, upsert: neDevraitPasEtreAppelee('chaine.connexions.upsert'),
+      markVerified: neDevraitPasEtreAppelee('chaine.connexions.markVerified'), supprimer: neDevraitPasEtreAppelee('chaine.connexions.supprimer'),
+    },
+    client: {
+      getOrganisation: neDevraitPasEtreAppelee('chaine.client.getOrganisation'), listChannels: neDevraitPasEtreAppelee('chaine.client.listChannels'),
+      getMessages: neDevraitPasEtreAppelee('chaine.client.getMessages'),
+    },
+    liens: {
+      list: async () => [], byId: async () => null, conversationsParLien: async () => ({ parLien: [], partiel: false }),
+      allumerAutomation: neDevraitPasEtreAppelee('chaine.liens.allumerAutomation'), eteindreAutomation: neDevraitPasEtreAppelee('chaine.liens.eteindreAutomation'),
+    },
+    posts: { list: async () => [] },
+    publication: {
+      creerLien: neDevraitPasEtreAppelee('chaine.publication.creerLien'), preparer: neDevraitPasEtreAppelee('chaine.publication.preparer'),
+      dejaParu: neDevraitPasEtreAppelee('chaine.publication.dejaParu'), publier: neDevraitPasEtreAppelee('chaine.publication.publier'),
+    },
+    getDisplayPhoneNumber: async () => null,
+    demanderActivation: neDevraitPasEtreAppelee('chaine.demanderActivation'),
+    limiteurActivation: { take: () => true },
+  },
+};
+
 export const mcpHubspotInerte: Pick<DepsMcp, 'hubspot'> = {
   hubspot: {
     connecteur: null,

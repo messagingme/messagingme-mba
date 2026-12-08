@@ -202,6 +202,7 @@ import { PgChannelsMeLinkStore } from './channels-me/link-store.pg';
 import { PgChannelsMePostStore } from './channels-me/post-store.pg';
 import { ChannelsMeClient } from './channels-me/client';
 import { creerPublicationChannelsMe, type PublicationChannelsMeDeps } from './channels-me/publication';
+import type { ChannelsMeRouteDeps } from './http/channels-me';
 import { PgWidgetStore } from './widgets/store.pg';
 import { qrSvg } from './widgets/qr';
 import { retirerLeCompteApplication, servirLeCreditSiRelie, type DepsConnexionApplication } from './application/connexion';
@@ -2419,6 +2420,25 @@ async function main(): Promise<void> {
       (await phoneStatusStore.getPhoneNumber(tenant))?.displayPhoneNumber ?? null,
   } satisfies PublicationChannelsMeDeps;
   const publicationChannelsMe = creerPublicationChannelsMe(depsPublicationChannelsMe);
+  /**
+   * Chaîne WhatsApp (Channels Me) : le MÊME objet pour les routes du menu Chaîne, les outils de Claude et le geste
+   * « Publier sur la chaîne » de la page du oui (lot 7 du CSM, livraison 7.11). Le limiteur de la demande d'activation en
+   * fait partie : un seul plafond, la route et l'outil compris.
+   */
+  const depsChannelsMe: ChannelsMeRouteDeps = {
+    connexions: channelsMeConnections,
+    client: channelsMeClient,
+    liens: channelsMeLinks,
+    posts: channelsMePosts,
+    publication: publicationChannelsMe,
+    getDisplayPhoneNumber: (tenant) => depsPublicationChannelsMe.getDisplayPhoneNumber(tenant),
+    // Notification best-effort : `sendTelegram` ne lève jamais et est un no-op sans Telegram. Le jeton d'un
+    // lien n'apparaît nulle part dans ce message.
+    demanderActivation: async ({ tenantId, userId, message }) => {
+      await sendTelegram(`[engage-me] demande d’activation Channels Me\nespace ${tenantId}\nutilisateur ${userId ?? 'inconnu'}\n${message.slice(0, 500)}`);
+    },
+    limiteurActivation: new RateLimiter(3, 60_000),
+  };
 
   // Le courriel des formulaires de la vitrine à l'équipe : même envoi et même destinataire que le support. Le formulaire
   // de contact l'emploie, et le livre blanc en secours, quand HubSpot n'a pas reçu le prospect.
@@ -2719,6 +2739,11 @@ async function main(): Promise<void> {
       suppressionScenario: { route: depsEditeurScenarios, attaches: workflowStore },
       // La suppression d'une bulle (B10, livraison 7e-2) : la MÊME gestion que l'écran Widgets et ses outils.
       widgets: widgetsDeLaConsole.gestion,
+      // Un post de la chaîne (lot 7 du CSM, livraison 7.11) : la MÊME publication que le menu Chaîne et ses outils.
+      chaine: {
+        publication: depsChannelsMe.publication,
+        nomDuScenario: async (tenant, workflowId) => (await workflowStore.getById(workflowId, tenant))?.name ?? null,
+      },
       // La publication de l'agent de Meta (lot 7 du CSM, livraison 7.5) : la MÊME façade que l'onglet Outils (son verrou
       // compris), et ses outils tels que la console les liste, d'où viennent leur titre et leur risque.
       agentMeta: {
@@ -4315,20 +4340,9 @@ async function main(): Promise<void> {
     automations: depsAutomations,
     // Automation > HubSpot (menu « Scénario », lot 6b) : le MÊME objet que les outils de Claude (`depsLignesHubspot`, plus haut).
     hubspotLignes: { gestion: depsLignesHubspot },
-    // Chaîne WhatsApp (Channels Me) : publier un post dont le bouton démarre un scénario.
-    channelsMe: {
-      connexions: channelsMeConnections,
-      client: channelsMeClient,
-      liens: channelsMeLinks,
-      posts: channelsMePosts,
-      publication: publicationChannelsMe,
-      getDisplayPhoneNumber: (tenant) => depsPublicationChannelsMe.getDisplayPhoneNumber(tenant),
-      // Notification best-effort : `sendTelegram` ne lève jamais et est un no-op sans Telegram. Le jeton d'un
-      // lien n'apparaît nulle part dans ce message.
-      demanderActivation: async ({ tenantId, userId, message }) => {
-        await sendTelegram(`[engage-me] demande d’activation Channels Me\nespace ${tenantId}\nutilisateur ${userId ?? 'inconnu'}\n${message.slice(0, 500)}`);
-      },
-    },
+    // Chaîne WhatsApp (Channels Me) : publier un post dont le bouton démarre un scénario. Le MÊME objet que les outils de
+    // Claude et le geste de la page du oui (`depsChannelsMe`, plus haut).
+    channelsMe: depsChannelsMe,
     ops: {
       // Les gestes sur un espace laissent leur ligne dans SON journal des actions (lot 5).
       audit: auditSink,
@@ -4843,6 +4857,8 @@ async function main(): Promise<void> {
           // Les champs importés et les listes (livraison 7.10) : les MÊMES objets que leurs routes.
           champs: depsHubspotChamps, listes: depsHubspotImport,
         },
+        // La chaîne WhatsApp (lot 7 du CSM, livraison 7.11) : le MÊME objet que le menu Chaîne (`depsChannelsMe`).
+        chaine: depsChannelsMe,
         // L'intégration WooCommerce (lot 2, temps 2b) : la MÊME gestion que la carte et l'écran Automation ; le magasin ENTIER.
         woocommerce: { gestion: gestionWoo, lignes: lignesWoo, store: wooStore, reprise: repriseWoo },
         // L'intégration Calendly (tâche 9) : la MÊME lecture que la carte, le magasin ENTIER (ses méthodes lisent `this`).

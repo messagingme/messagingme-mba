@@ -47,6 +47,8 @@ import { modifierModeleEmail, supprimerBoite, supprimerModeleEmail, templatePatc
 import { publierFormulaire, supprimerFormulaire, type FlowRouteDeps, type FlowsDep } from '../http/flows';
 import { appelleUnEndpoint, porteUnRefInterne, sortiesDuFlowJson } from '../meta/flow-sorties';
 import { supprimerWidget, type DepsGestionWidgets } from '../widgets/gestion';
+import { lirePostChaine } from '../http/channels-me';
+import type { PublicationChannelsMe, ResultatPublication } from '../channels-me/publication';
 import { BAIL_PUBLICATION_MS, CAUSES_DE_PANNE, type PublicationMba } from '../mba/orchestration-publication';
 import { NOM_CONNECTEUR_RELAIS, outilsSansRetour, type Geste } from '../mba/publication';
 import type { OutilMbaVue } from '../../web/lib/partage/outils-mba';
@@ -298,6 +300,15 @@ export interface DepsEnvoisAuOui {
    */
   widgets: Pick<DepsGestionWidgets, 'widgets'>;
   /**
+   * La chaîne WhatsApp (lot 7 du CSM, livraison 7.11) : la MÊME publication que le menu Chaîne et ses outils
+   * (`depsChannelsMe`), pour le relevé (`preparer`, le texte final) et la publication (`publier`, avec l'unicité du oui) ;
+   * le nom du scénario d'un bouton, que le récapitulatif montre.
+   */
+  chaine: {
+    publication: Pick<PublicationChannelsMe, 'preparer' | 'dejaParu' | 'publier'>;
+    nomDuScenario(tenantId: string, workflowId: string): Promise<string | null>;
+  };
+  /**
    * Les révocations du compte (B10, livraison 6b) : les MÊMES dépôts que les pages Clés d'API et Applications autorisées
    * (`PgApiKeyStore`, `PgOauthStore`, passés entiers : leurs méthodes lisent `this`), et le MÊME journal.
    */
@@ -467,6 +478,11 @@ export type DemandeEnvoi =
    * bulle aurait un autre code, à reposer.
    */
   | { type: 'suppression_widget'; widget: string }
+  /**
+   * Publier un post sur la chaîne WhatsApp (lot 7 du CSM, livraison 7.11, décision de Julien du 2026-12-08) : il part à
+   * TOUS les abonnés, sans retour possible. `media` : une image en https publique ; `lien` : le lien de son bouton.
+   */
+  | { type: 'publication_chaine'; texte: string; media: string | null; lien: string | null }
   /**
    * Envoyer chez Meta les outils de l'agent de Meta (lot 7 du CSM virtuel, livraison 7.5), comme « Envoyer à Meta » de
    * l'onglet Outils : ce qui part est le plan que la page a montré, jamais davantage.
@@ -677,6 +693,14 @@ export type EnvoiGarde =
   /** Une bulle supprimée (B10, livraison 7e-2) : son nom, son code public (celui de la balise posée) et son allumage. */
   | { type: 'suppression_widget'; nom: string; widget: string; widgetNom: string; code: string; actif: boolean }
   /**
+   * Un post de la chaîne (lot 7 du CSM, livraison 7.11) : ce qui est demandé, et ce qui partira, relu chez nous
+   * (`preparer`) : le texte final (le lien `wa.me` du bouton ajouté), la phrase du bouton et le nom de son scénario.
+   */
+  | {
+    type: 'publication_chaine'; nom: string; texte: string; media: string | null; lien: string | null;
+    texteFinal: string; phrase: string | null; scenarioNom: string | null;
+  }
+  /**
    * La publication de l'agent de Meta (lot 7 du CSM virtuel, livraison 7.5) : le plan montré (les gestes de l'aperçu, dans
    * l'ordre d'exécution), le numéro, et le titre et le nom des outils écrits chez Meta qui agissent sans retour quand l'agent les
    * appelle (`irreversible` : ils envoient au client, ou effacent chez un tiers). Tout entre dans l'empreinte : un plan changé
@@ -723,6 +747,7 @@ const TYPES_D_ENVOI: ReadonlySet<string> = new Set([
   'publication_formulaire', 'retrait_formulaire',
   'configuration_automation', 'suppression_scenario',
   'suppression_widget',
+  'publication_chaine',
   'publication_mba',
   'configuration_connecteur',
 ]);
@@ -795,6 +820,11 @@ export async function releverEnvoi(
   }
   // Les bulles (B10, livraison 7e-2) : ouvertes à toutes les offres, comme l'écran Widgets et ses outils (`fonctionDe`).
   if (d.type === 'suppression_widget') return releverSuppressionWidget(deps, tenant, d.widget);
+  if (d.type === 'publication_chaine') {
+    // Le menu Chaîne est une fonction d'offre (`chaines`), comme ses routes et ses outils : relue au clic aussi (`fonctionDe`).
+    if (!fonctions.has('chaines')) return refusFonction('chaines');
+    return releverPublicationChaine(deps, tenant, d);
+  }
   if (d.type === 'configuration_connecteur') {
     // La page Connecteurs API est un module de la console, fermé en Free, comme ses outils : relu au clic aussi (`fonctionDe`).
     if (!fonctions.has('console')) return refusFonction('console');
@@ -2257,6 +2287,78 @@ async function executerSuppressionWidget(
 }
 
 /**
+ * Un post de la chaîne (lot 7 du CSM, livraison 7.11), relevé : le corps jugé comme l'écran le juge (`lirePostChaine`),
+ * puis les gardes de la publication et le texte final, SANS publier (`preparer`) : la connexion, le lien du bouton et son
+ * scénario publié, le numéro. Le récapitulatif montre ce texte final, celui qui partira.
+ */
+async function releverPublicationChaine(
+  deps: DepsEnvoisAuOui, tenant: string, d: Extract<DemandeEnvoi, { type: 'publication_chaine' }>,
+): Promise<Issue<EnvoiGarde>> {
+  const lu = lirePostChaine({ text: d.texte, ...(d.media !== null ? { mediaUrl: d.media } : {}), ...(d.lien !== null ? { linkId: d.lien } : {}) });
+  if (!lu.ok) return refus(400, 'Le post : un texte de 1 à 4096 caractères, une image à une adresse https publique, et le lien d’une chaîne (list_channel_links).');
+  const { text, mediaUrl, linkId } = lu.post;
+  const p = await deps.chaine.publication.preparer({ tenantId: tenant, text, linkId });
+  if (p.kind !== 'pret') return refus(p.kind === 'lien_inconnu' ? 400 : 409, REFUS_DU_POST_AU_OUI[p.kind]);
+  return {
+    ok: true,
+    valeur: {
+      type: 'publication_chaine', nom: 'un post sur la chaîne', texte: text, media: mediaUrl ?? null, lien: linkId ?? null,
+      texteFinal: p.texte, phrase: p.lien?.phrase ?? null,
+      scenarioNom: p.lien === null ? null : await deps.chaine.nomDuScenario(tenant, p.lien.workflowId),
+    },
+  };
+}
+
+/**
+ * Les refus d'un post au oui, dans les mots de la page du oui (qui vouvoie) : ceux du relevé et ceux de la publication.
+ * 🔴 Une réponse perdue renvoie vers la chaîne ELLE-MÊME : l'onglet Publications ne montre pas un post dont la trace n'a
+ * pas été écrite.
+ */
+const REFUS_DU_POST_AU_OUI: Readonly<Record<Exclude<ResultatPublication['kind'], 'publie'>, string>> = {
+  connexion_absente: 'La chaîne n’a pas de connexion enregistrée : reliez-la (connect_channel) avant de publier.',
+  lien_inconnu: 'Le lien du bouton est introuvable dans cet espace (list_channel_links).',
+  scenario_inconnu: 'Le scénario du lien n’existe plus.',
+  scenario_vide: 'Le scénario du lien n’a aucune version publiée : publiez-le avant le post.',
+  numero_absent: 'Aucun numéro WhatsApp n’est connecté : le lien du bouton ne peut pas être fabriqué.',
+  delivrance_ambigue: 'Channels Me n’a pas répondu à temps : impossible de savoir si le post est parti. Regardez la chaîne elle-même (dans WhatsApp, ou chez Channels Me) avant de demander un nouveau bouton : l’onglet Publications ne le montre pas.',
+  identifiants_refuses: 'Channels Me a refusé les identifiants de la chaîne : rien n’a été publié. Reliez-la de nouveau (connect_channel).',
+  publication_refusee: 'Channels Me a refusé la publication : rien n’a été publié. Vérifiez le texte et l’image, puis demandez un nouveau bouton.',
+};
+
+/** Publié, ou déjà paru : un bouton resté éteint se dit (il ne lance rien, `set_channel_link` le rallume), le reste se journalise. */
+function etatDuPost(etat: 'post_publie' | 'post_deja_publie', tenant: string, avertissements: readonly string[]): ResultatAction {
+  if (avertissements.length > 0) journaliser('warn', 'mise_en_ligne_chaine_avertissements', { tenantId: tenant, avertissements });
+  return avertissements.includes('automation_non_allumee') ? { ok: true, etat: 'post_publie_bouton_eteint' } : { ok: true, etat };
+}
+
+/**
+ * Publier un post par la MÊME fonction que le menu Chaîne (`publier`). 🔴 JAMAIS DEUX FOIS : Channels Me n'a pas de clé
+ * d'idempotence, et une exécution coupée après la publication et avant que son résultat soit noté se reprend. Dans cet
+ * ordre :
+ *   1. le post montré est-il DÉJÀ PARU depuis le clic (`dejaParu`) ? Cherché AVANT de rejouer le relevé : une reprise ne
+ *      doit jamais dire « rien n'a été publié » d'un post parti, ni pousser à redemander un bouton qui le republierait. Le
+ *      bouton et la trace d'un post trouvé sont réparés. Une chaîne illisible LÈVE (une panne : rien ne part, la mise en
+ *      ligne reste acceptée, un administrateur la reprend) ;
+ *   2. le relevé REJOUÉ : le post, son lien et son scénario montrés doivent être encore ceux-là ;
+ *   3. la publication. Le bail de l'exécution tient entre la recherche et la publication : aucune autre exécution du
+ *      MÊME oui ne peut publier dans l'intervalle.
+ */
+async function executerPublicationChaine(
+  deps: DepsEnvoisAuOui, tenant: string, g: Extract<EnvoiGarde, { type: 'publication_chaine' }>, ctx: ContexteExecution,
+): Promise<ResultatAction> {
+  const deja = await deps.chaine.publication.dejaParu({ tenantId: tenant, texte: g.texteFinal, depuis: ctx.accepteeLe, linkId: g.lien });
+  if (deja.paru) return etatDuPost('post_deja_publie', tenant, deja.avertissements);
+  const releve = await releverPublicationChaine(deps, tenant, { type: 'publication_chaine', texte: g.texte, media: g.media, lien: g.lien });
+  if (!releve.ok) return { ok: false, code: 'refuse', message: releve.erreur };
+  if (canonique(releve.valeur) !== canonique(g)) {
+    return { ok: false, code: 'modifiee', message: 'Le post, le lien de son bouton ou son scénario ont changé depuis votre clic : rien n’a été publié. Demandez à Claude un nouveau bouton.' };
+  }
+  const r = await deps.chaine.publication.publier({ tenantId: tenant, text: g.texte, mediaUrl: g.media ?? undefined, linkId: g.lien ?? undefined });
+  if (r.kind === 'publie') return etatDuPost('post_publie', tenant, r.avertissements);
+  return { ok: false, code: r.kind === 'delivrance_ambigue' ? 'ambigu' : 'refuse', message: REFUS_DU_POST_AU_OUI[r.kind] };
+}
+
+/**
  * La suppression d'un scénario (B10, livraison 7g-6), relue : un scénario du Builder DANS l'espace ; ce que la console
  * refuserait (`refusDeSuppression`), refusé avec sa phrase ; puis ce que la suppression coupe sans être refusée.
  * `enCoursMontre` : le nombre de contacts en cours que la page a montré, au clic et à l'exécution (absent à la préparation).
@@ -2789,6 +2891,7 @@ export function libelleEnvoi(g: EnvoiGarde): string {
   // Le bouton nomme le geste, le récapitulatif le scénario (un nom dépasserait la borne du libellé, 80, 0316).
   if (g.type === 'suppression_scenario') return 'Supprimer le scénario';
   if (g.type === 'suppression_widget') return 'Supprimer la bulle';
+  if (g.type === 'publication_chaine') return 'Publier sur la chaîne';
   if (g.type === 'publication_mba') return 'Envoyer les outils chez Meta';
   if (g.type === 'configuration_connecteur') return 'Changer l’adresse du système';
   const n = pluriel(g.etat.recipientCount, 'contact');
@@ -3084,6 +3187,16 @@ export function recapitulatifEnvoi(g: EnvoiGarde): string[] {
       `La bulle ${nomSur(g.widgetNom)} est supprimée dès votre clic : là où sa balise est posée, le script ne montre plus rien${g.actif ? '' : ' (elle était déjà éteinte)'}.`,
       'Les conversations déjà arrivées par elle restent, avec leur étiquette.',
       `La suppression ne se rattrape pas : une nouvelle bulle aurait un autre code que celui-ci (${g.code}), et sa balise serait à reposer sur le site.`,
+    ];
+  }
+  if (g.type === 'publication_chaine') {
+    return [
+      'Ce post part à TOUS les abonnés de la chaîne dès votre clic, et ne se reprend pas.',
+      `Le texte, tel qu’il partira : « ${g.texteFinal} »`,
+      ...(g.media !== null ? [`Avec l’image : ${g.media}`] : []),
+      ...(g.phrase !== null
+        ? [`Son bouton « Discuter » envoie « ${g.phrase} » et lance le scénario ${g.scenarioNom === null ? '(sans nom)' : nomSur(g.scenarioNom)} ; il s’allume avec le post.`]
+        : ['Sans bouton : le post ne démarre aucune conversation.']),
     ];
   }
   const e = g.etat;
@@ -3467,6 +3580,8 @@ export async function executerEnvoi(
   if (g.type === 'suppression_scenario') return executerSuppressionScenario(deps, tenant, g);
   // Les bulles (B10, livraison 7e-2), par la suppression de l'écran Widgets.
   if (g.type === 'suppression_widget') return executerSuppressionWidget(deps, tenant, g);
+  // La chaîne WhatsApp (lot 7 du CSM, livraison 7.11), par la publication du menu Chaîne, jamais deux fois.
+  if (g.type === 'publication_chaine') return executerPublicationChaine(deps, tenant, g, ctx);
   // L'agent de Meta (lot 7 du CSM virtuel, livraison 7.5), par la publication de l'onglet Outils, au nom de l'admin qui clique.
   if (g.type === 'publication_mba') return executerPublicationMba(deps, tenant, g, auteur, ctx);
   // Les systèmes connectés (lot « parité du lot 1 », point 6), par l'écriture de la page Connecteurs API, au nom de l'admin qui clique.

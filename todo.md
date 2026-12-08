@@ -1,5 +1,20 @@
 # todo.md : backlog
 
+## 🟡 La chaîne WhatsApp depuis Claude : ce que la relecture de la 7.11 a laissé (2026-12-08)
+
+- À MESURER à l’essai réel : l’unicité d'un post au oui (`dejaParu`, `src/channels-me/publication.ts`) suppose que
+  `GET messages` de Channels Me rende le texte envoyé à l'identique (adresse `wa.me` comprise, avec une image, un accent,
+  un emoji), que `published_at` soit rempli sur une publication immédiate, et que la liste reste complète au-delà d'une
+  centaine de messages (mesurée à 85 dans la spec). Si l'une tombe, une reprise après coupure republie.
+- Deux personnes qui préparent le même post obtiennent deux boutons : deux clics dans la même seconde publient deux fois
+  (deux baux, une lecture puis une écriture non atomiques). Le même post préparé deux fois par la MÊME personne rend un
+  seul bouton.
+- La route de la console, après une réponse perdue de Channels Me (`delivrance_ambigue`), dit de vérifier l'onglet
+  Publications, qui ne montre pas un post dont la trace n'a pas été écrite (la page du oui dit, elle, de regarder la
+  chaîne elle-même). Et ses refus tutoient sans accents, alors que la console vouvoie.
+- Au oui, une réponse perdue reste un refus terminal ; la traiter en panne (une reprise relirait la chaîne) laisserait
+  passer un message créé par Channels Me après notre délai et après la relecture. À trancher si le cas se présente.
+
 ## 🟡 Les champs et les listes HubSpot depuis Claude : ce que la relecture de la 7.10 a laissé (2026-12-08)
 
 - Le nombre d'effacements que `delete_oldest` fait accepter (`import_hubspot_list`, et de même `import_contacts`) est compté

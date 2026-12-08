@@ -5745,6 +5745,20 @@ Tools marked "OAuth connection required" act on behalf of a person: an API key d
 | list_hubspot_lists | mcp:read OAuth connection required | The lists of the HubSpot portal, to import as contacts. |
 | import_hubspot_list | mcp:write OAuth connection required | Import a HubSpot list as contacts, tagged and opted in; a STOP stays a STOP. |
 
+### WhatsApp channel
+
+| Tool | Scope | What it does |
+| --- | --- | --- |
+| get_channel_state | mcp:read OAuth connection required | The WhatsApp channel: the Channels Me connection, the organisation and its channels, read live. |
+| connect_channel | mcp:write OAuth connection required | Connect the WhatsApp channel: the Channels Me credentials tried, then kept encrypted. |
+| disconnect_channel | mcp:write OAuth connection required | Disconnect the WhatsApp channel: the credentials forgotten, the buttons already out keep working. |
+| list_channel_links | mcp:read OAuth connection required | The channel links: each phrase, its scenario, its button and how many people sent it. |
+| create_channel_link | mcp:write OAuth connection required | Create a channel link: a phrase that starts a scenario, its button off until the first post. |
+| set_channel_link | mcp:write OAuth connection required | Turn the "Chat" button of a channel link on or off. |
+| list_channel_posts | mcp:read OAuth connection required | The posts published on the channel, with their status read live. |
+| prepare_channel_post | mcp:write OAuth connection required | Prepare a channel post, published to every subscriber when an administrator clicks. |
+| request_channel_activation | mcp:write OAuth connection required | Ask the Messaging Me team to set up the WhatsApp channel of the workspace. |
+
 ### RCS
 
 | Tool | Scope | What it does |

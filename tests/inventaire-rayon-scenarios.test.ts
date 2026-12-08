@@ -65,6 +65,8 @@ const LIGNES_TOUS_RAYONS: Record<string, Record<string, string>> = {
   'src/index.ts': {
     'getWorkflowGraph: async (wfId, tenant) => (await workflowStore.getById(wfId, tenant))?.graph ?? null,':
       'le scénario d’une campagne : les trois rayons (Julien, 2026-11-26), comme `POLITIQUE_DE_LANCEMENT.campagne_scenario`',
+    'nomDuScenario: async (tenant, workflowId) => (await workflowStore.getById(workflowId, tenant))?.name ?? null,':
+      'le NOM du scénario du bouton d’un post de chaîne, affiché dans le récapitulatif du oui ; son état (publié, du bon rayon) est jugé par `scenarioEtat`, qui passe par `etatDuScenario` (livraison 7.11)',
   },
 };
 

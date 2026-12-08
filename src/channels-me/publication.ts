@@ -18,6 +18,8 @@ export interface ConnexionsPublicationChannelsMe {
 
 export interface ClientPublicationChannelsMe {
   createMessage(cx: Connexion, message: { text: string; mediaUrl?: string }): Promise<Message>;
+  /** Les messages de la chaîne : l'unicité d'une publication au oui les relit (`dejaParu`). */
+  getMessages(cx: Connexion): Promise<Message[]>;
 }
 
 export interface LiensPublicationChannelsMe {
@@ -85,6 +87,24 @@ export type ResultatPublication =
   | { kind: 'identifiants_refuses' }
   | { kind: 'publication_refusee' };
 
+/** Ce qu'une publication vérifie AVANT de publier, et le texte final qui partira (le bouton ajouté). */
+export type ResultatPreparation =
+  | { kind: 'pret'; texte: string; lien: LienRow | null }
+  | { kind: 'connexion_absente' }
+  | { kind: 'lien_inconnu' }
+  | { kind: 'scenario_inconnu' }
+  | { kind: 'scenario_vide' }
+  | { kind: 'numero_absent' };
+
+/**
+ * La marge sous l'instant d'unicité : l'horloge de Channels Me peut retarder sur la nôtre, et un post paru après le clic
+ * ne doit pas sembler paru avant lui.
+ */
+export const MARGE_UNICITE_MS = 10 * 60 * 1000;
+
+/** Deux textes de post égaux à l'espacement près : le fournisseur peut réécrire les fins de ligne. */
+const texteComparable = (t: string | null | undefined): string => (t ?? '').replace(/\s+/g, ' ').trim();
+
 export interface PublicationChannelsMe {
   creerLien(input: {
     tenantId: string;
@@ -93,6 +113,21 @@ export interface PublicationChannelsMe {
     phrase: string;
     maxParHeure: number | null;
   }): Promise<ResultatCreationLien>;
+  /**
+   * Les gardes d'une publication (connexion, lien, scénario publié, numéro) et le texte final, SANS publier : ce que la
+   * page du oui montre (lot 7 du CSM, livraison 7.11), par le MÊME calcul que `publier`.
+   */
+  preparer(input: { tenantId: string; text: string; linkId: string | undefined }): Promise<ResultatPreparation>;
+  /**
+   * 🔴 L'UNICITÉ D'UNE PUBLICATION AU OUI (lot 7 du CSM, livraison 7.11) : Channels Me n'a pas de clé d'idempotence, et une
+   * exécution de la page du oui coupée après la publication se reprend. Le post au texte final `texte` est-il déjà paru
+   * sur la chaîne depuis `depuis` (moins `MARGE_UNICITE_MS`) ? Trouvé, son bouton et sa trace sont réparés s'ils
+   * manquaient (`avertissements` : ce que la réparation n'a pas pu faire). Lève quand la chaîne est illisible ; sans
+   * connexion enregistrée, `paru: false` (le relevé dira pourquoi).
+   */
+  dejaParu(input: { tenantId: string; texte: string; depuis: string; linkId: string | null }): Promise<
+    { paru: false } | { paru: true; avertissements: AvertissementPublicationChannelsMe[] }
+  >;
   publier(input: {
     tenantId: string;
     text: string;
@@ -106,7 +141,64 @@ function estViolationUnique(err: unknown): boolean {
 }
 
 export function creerPublicationChannelsMe(deps: PublicationChannelsMeDeps): PublicationChannelsMe {
+  /** Les gardes d'une publication et son texte final, avec la connexion qui servira à publier (jamais rendue). */
+  const preparerAvecConnexion = async (input: { tenantId: string; text: string; linkId: string | undefined }) => {
+    const { tenantId, text, linkId } = input;
+    const connexion = await deps.connexions.getSecrets(tenantId);
+    if (connexion === null) return { kind: 'connexion_absente' as const };
+    if (linkId === undefined) return { kind: 'pret' as const, texte: text, lien: null, connexion };
+    const lien = await deps.liens.byId(tenantId, linkId);
+    if (lien === null) return { kind: 'lien_inconnu' as const };
+    const etat = await deps.scenarioEtat(tenantId, lien.workflowId);
+    if (etat === 'inconnu') return { kind: 'scenario_inconnu' as const };
+    if (etat !== 'ok') return { kind: 'scenario_vide' as const };
+    const url = lienWaMe(await deps.getDisplayPhoneNumber(tenantId), textePreRempli(lien.phrase));
+    if (url === null) return { kind: 'numero_absent' as const };
+    return { kind: 'pret' as const, texte: `${text}\n\n${url}`, lien, connexion };
+  };
+
+  /**
+   * 🔴 L'UNICITÉ D'UNE PUBLICATION AU OUI : un message au MÊME texte final (à l'espacement près), paru depuis `depuisIso`
+   * moins la marge, ou sans date de parution (dans le doute, rien ne repart) ; jamais un brouillon (nos posts partent en
+   * publication immédiate). Une lecture en échec LÈVE. Trouvé, c'est une reprise : le bouton du lien est rallumé et la
+   * trace écrite, comme la publication interrompue l'aurait fait (les deux sont idempotents ; la trace a son index unique).
+   */
+  const paruDepuis = async (
+    tenantId: string, connexion: Connexion, texte: string, depuisIso: string, linkId: string | null,
+  ): Promise<{ avertissements: AvertissementPublicationChannelsMe[] } | null> => {
+    const depuis = Date.parse(depuisIso) - MARGE_UNICITE_MS;
+    const messages = await deps.client.getMessages(connexion);
+    const trouve = messages.find((m) => m.is_draft !== true && texteComparable(m.text) === texteComparable(texte)
+      && (m.published_at == null || !(Date.parse(m.published_at) < depuis)));
+    if (trouve === undefined) return null;
+    const avertissements: AvertissementPublicationChannelsMe[] = [];
+    if (linkId !== null) {
+      try {
+        await deps.liens.allumerAutomation(tenantId, linkId);
+      } catch (err) {
+        journaliserDistantChannelsMe(tenantId, 'post_allumage', err);
+        avertissements.push('automation_non_allumee');
+      }
+    }
+    try {
+      await deps.posts.create(tenantId, { cmMessageId: String(trouve.id), linkId });
+    } catch (err) {
+      if (!estViolationUnique(err)) {
+        journaliserDistantChannelsMe(tenantId, 'post_trace', err);
+        avertissements.push('trace_manquante');
+      }
+    }
+    return { avertissements };
+  };
+
   return {
+    async dejaParu({ tenantId, texte, depuis, linkId }) {
+      const connexion = await deps.connexions.getSecrets(tenantId);
+      if (connexion === null) return { paru: false };
+      const r = await paruDepuis(tenantId, connexion, texte, depuis, linkId);
+      return r === null ? { paru: false } : { paru: true, avertissements: r.avertissements };
+    },
+
     async creerLien(input): Promise<ResultatCreationLien> {
       const { tenantId, workflowId, startNodeId, phrase, maxParHeure } = input;
 
@@ -152,25 +244,16 @@ export function creerPublicationChannelsMe(deps: PublicationChannelsMeDeps): Pub
       }
     },
 
+    preparer: async (input) => {
+      const p = await preparerAvecConnexion(input);
+      return p.kind === 'pret' ? { kind: 'pret', texte: p.texte, lien: p.lien } : p;
+    },
+
     async publier(input): Promise<ResultatPublication> {
-      const { tenantId, text, mediaUrl, linkId } = input;
-      const connexion = await deps.connexions.getSecrets(tenantId);
-      if (connexion === null) return { kind: 'connexion_absente' };
-
-      let lien: LienRow | null = null;
-      let texteDuPost = text;
-      if (linkId !== undefined) {
-        lien = await deps.liens.byId(tenantId, linkId);
-        if (lien === null) return { kind: 'lien_inconnu' };
-
-        const etat = await deps.scenarioEtat(tenantId, lien.workflowId);
-        if (etat === 'inconnu') return { kind: 'scenario_inconnu' };
-        if (etat !== 'ok') return { kind: 'scenario_vide' };
-
-        const url = lienWaMe(await deps.getDisplayPhoneNumber(tenantId), textePreRempli(lien.phrase));
-        if (url === null) return { kind: 'numero_absent' };
-        texteDuPost = `${text}\n\n${url}`;
-      }
+      const { tenantId, mediaUrl } = input;
+      const p = await preparerAvecConnexion(input);
+      if (p.kind !== 'pret') return p;
+      const { connexion, lien, texte: texteDuPost } = p;
 
       const avertissements: AvertissementPublicationChannelsMe[] = [];
       let publie: Message | null = null;

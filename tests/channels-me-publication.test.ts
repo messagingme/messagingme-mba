@@ -78,6 +78,12 @@ class FauxClientPublication {
     this.publications.push(message);
     return this.message;
   }
+
+  /** Les messages de la chaîne : relus seulement par une publication `unique` (la page du oui). */
+  async getMessages(): Promise<Message[]> {
+    this.ordre.push('lit');
+    return [];
+  }
 }
 
 class FauxPostsPublication {

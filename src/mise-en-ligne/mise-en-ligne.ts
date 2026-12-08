@@ -291,6 +291,7 @@ const demandeDe = (g: ActionGardee): DemandeAction => {
     // Le compte des contacts en cours que la page a montré : le clic le relit (relecture de la 7g-6, une baisse passe).
     case 'suppression_scenario': return { type: 'suppression_scenario', scenario: g.scenario, enCoursMontre: g.enCours };
     case 'suppression_widget': return { type: 'suppression_widget', widget: g.widget };
+    case 'publication_chaine': return { type: 'publication_chaine', texte: g.texte, media: g.media, lien: g.lien };
     case 'publication_mba': return { type: 'publication_mba' };
     case 'configuration_connecteur': return { type: 'configuration_connecteur', systeme: g.systeme, changements: g.changements };
     // Le délai d'un scénario, résolu à la préparation : le clic rejoue celui qui a été montré.
@@ -506,6 +507,7 @@ async function recapitulatifDe(deps: DepsMisesEnLigne, tenant: string, gardees: 
       case 'retrait_formulaire':
       case 'suppression_scenario':
       case 'suppression_widget':
+      case 'publication_chaine':
       case 'publication_mba':
       case 'configuration_connecteur':
         lignes.push(...recapitulatifEnvoi(g));
@@ -553,7 +555,8 @@ export async function proposer(
   // 🔴 Un envoi à une personne préparé deux fois (un appel rejoué) rend le MÊME bouton : deux boutons, ce seraient deux
   // clics possibles, donc deux envois. Le même, c'est la même personne qui prépare, sur la même empreinte, pas encore cliqué.
   const seule = gardees.length === 1 ? gardees[0] : undefined;
-  if (seule?.type === 'modele' || seule?.type === 'envoi_scenario') {
+  // Un post de chaîne aussi (lot 7 du CSM, livraison 7.11) : il part à tous les abonnés, deux boutons le publieraient deux fois.
+  if (seule?.type === 'modele' || seule?.type === 'envoi_scenario' || seule?.type === 'publication_chaine') {
     const deja = await deps.store.trouverProposee(tenant, personne.userId, empreinte);
     if (deja !== null) return lireVue(deps, tenant, deja);
   }
@@ -750,6 +753,9 @@ function fonctionDe(a: ActionGardee): Fonction | null {
     // Les systèmes connectés (lot « parité du lot 1 », point 6) : la page Connecteurs API, un module de la console.
     case 'configuration_connecteur':
       return 'console';
+    // La chaîne WhatsApp (lot 7 du CSM, livraison 7.11) : la fonction du menu Chaîne, comme ses routes et ses outils.
+    case 'publication_chaine':
+      return 'chaines';
     // L'e-mail (B10, livraison 7b) : la fonction de ses écrans (E-mail SMTP, Modèles), à partir de la formule Pro.
     case 'suppression_boite_email':
     case 'modification_modele_email':

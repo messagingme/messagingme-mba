@@ -6584,6 +6584,12 @@ toutes ses publications confondues (deux posts sur le même bouton envoient le m
 lequel a été vu) ; un message reçu bouton éteint est compté sans avoir rien démarré ; et quand la mesure est
 indisponible, l'écran n'affiche RIEN plutôt qu'un zéro, qui se lirait « ce bouton n'a rien produit ».
 
+**Depuis Claude** (Entreprise, comme le menu) : Claude lit la chaîne, la relie avec les identifiants Channels Me (essayés
+avant d'être gardés, jamais rendus), la débranche, crée des liens (bouton éteint jusqu'au premier post, chaque garde de
+phrase dite), allume ou éteint un bouton, liste les posts et leur statut, et demande l'ouverture d'une chaîne à l'équipe.
+**Un post part au oui** : Claude le prépare et montre le texte exact qui partira, un administrateur clique « Publier sur
+la chaîne » dans la console, et rien ne part sans ce clic ; un clic repris après une coupure ne publie jamais deux fois.
+
 ## Publicités Click-to-WhatsApp (menu Publicités)
 
 Créer une publicité Meta dont le bouton ouvre une conversation WhatsApp, et relier chaque prospect à un

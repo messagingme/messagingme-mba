@@ -86,6 +86,7 @@ import { OUTILS_SHOPIFY } from './outils-shopify';
 import { OUTILS_KLAVIYO } from './outils-klaviyo';
 import { OUTILS_RCS, type DepsRcsMcp } from './outils-rcs';
 import { OUTILS_HUBSPOT, OUTILS_HUBSPOT_DONNEES, OUTILS_HUBSPOT_LIGNES, type DepsHubspotMcp } from './outils-hubspot';
+import { OUTILS_CHAINE, type DepsChaineMcp } from './outils-chaine';
 import { OUTILS_WOOCOMMERCE, type DepsWooMcp } from './outils-woocommerce';
 import { OUTILS_CALENDLY, type DepsEtatCalendly } from './outils-calendly';
 import { OUTILS_GOOGLE_SHEETS, type DepsEtatGoogleSheets } from './outils-google-sheets';
@@ -299,6 +300,8 @@ export interface DepsMcp extends DepsRepondre, DepsChampsMcp, DepsFichesMcp, Dep
    * les MÊMES objets que leurs routes (`depsHubspotConnecteur`, `depsHubspotInstall`, `depsAccount`).
    */
   hubspot: DepsHubspotMcp;
+  /** La chaîne WhatsApp (lot 7 du CSM, livraison 7.11) : le MÊME objet que le menu Chaîne (`depsChannelsMe`). */
+  chaine: DepsChaineMcp;
   /** L'intégration WooCommerce (lot 2, temps 2b) : la MÊME gestion que la carte et l'écran Automation de la console. */
   woocommerce: DepsWooMcp;
   /** L'intégration Calendly (tâche 9 du plan Calendly) : la MÊME lecture que la carte de la console. */
@@ -1687,6 +1690,8 @@ export const OUTILS: OutilMcp[] = [
   ...OUTILS_HUBSPOT_LIGNES,
   // Les champs importés et les listes HubSpot (livraison 7.10).
   ...OUTILS_HUBSPOT_DONNEES,
+  // La chaîne WhatsApp (livraison 7.11).
+  ...OUTILS_CHAINE,
   ...OUTILS_WOOCOMMERCE,
   // L'intégration Calendly (tâche 9 du plan Calendly) : son état seul, `src/mcp/outils-calendly.ts`.
   ...OUTILS_CALENDLY,

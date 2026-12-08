@@ -14,7 +14,7 @@ import * as catalogue from '../src/mcp/outils';
 import { API_SCOPES } from '../web/lib/partage/droits-api';
 import { cleApiDeTest, aucunJetonOauth } from './aide/cle-api';
 import { NumeroDelieError, MESSAGE_NUMERO_DELIE, NumeroSuspenduError, MESSAGE_NUMERO_SUSPENDU } from '../src/meta/numero-delie';
-import { mcpAgentInerte, mcpNumeroInerte, mcpAgentMetaInerte, mcpDerouleInerte, mcpPrerequisInerte, mcpEvenementsInertes, mcpChiffresInertes, mcpMessagesInertes, mcpOffreInerte, mcpCampagnesInertes, mcpChampsInertes, mcpFichesInertes, mcpInboxInertes, mcpAgentReglagesInertes, mcpConnecteursInertes, mcpAppelsInertes, mcpServeursMcpInertes, mcpSuppressionInerte, mcpShopifyInerte, mcpKlaviyoInerte, mcpRcsInerte, mcpHubspotInerte, mcpWoocommerceInerte, mcpCalendlyInerte, mcpGoogleSheetsInerte, mcpFilInerte, mcpJournalMuet, mcpMisesEnLigneInertes, mcpInerte, mcpWidgetsInertes, scenariosApiInerte } from './routes-inertes';
+import { mcpAgentInerte, mcpNumeroInerte, mcpAgentMetaInerte, mcpDerouleInerte, mcpPrerequisInerte, mcpEvenementsInertes, mcpChiffresInertes, mcpMessagesInertes, mcpOffreInerte, mcpCampagnesInertes, mcpChampsInertes, mcpFichesInertes, mcpInboxInertes, mcpAgentReglagesInertes, mcpConnecteursInertes, mcpAppelsInertes, mcpServeursMcpInertes, mcpSuppressionInerte, mcpShopifyInerte, mcpKlaviyoInerte, mcpRcsInerte, mcpHubspotInerte, mcpChaineInerte, mcpWoocommerceInerte, mcpCalendlyInerte, mcpGoogleSheetsInerte, mcpFilInerte, mcpJournalMuet, mcpMisesEnLigneInertes, mcpInerte, mcpWidgetsInertes, scenariosApiInerte } from './routes-inertes';
 import { creerPoseEtiquette, LONGUEUR_MAX_ETIQUETTE } from '../src/crm/poser-etiquette';
 import { DROITS } from '../src/offres/offres';
 import { MetaTemplateClient, type FetchLike, type TemplateSummary } from '../src/meta/templates';
@@ -155,6 +155,7 @@ function app(
     ...mcpKlaviyoInerte,
     ...mcpRcsInerte,
     ...mcpHubspotInerte,
+    ...mcpChaineInerte,
     ...mcpWoocommerceInerte,
     ...mcpCalendlyInerte,
     ...mcpGoogleSheetsInerte,
@@ -1184,6 +1185,14 @@ describe('serveur MCP : cohérence du catalogue', () => {
       // plus ; tous deux passent par le connecteur HubSpot.
       set_hubspot_fields: [true, true, true],
       import_hubspot_list: [true, true, true],
+      // La chaîne WhatsApp (livraison 7.11) : relier essaie chez Channels Me ; chaque lien et chaque préparation sont neufs ;
+      // une demande d'activation prévient l'équipe à chaque appel.
+      connect_channel: [true, true, true],
+      disconnect_channel: [true, true, false],
+      create_channel_link: [true, false, false],
+      set_channel_link: [true, true, false],
+      prepare_channel_post: [true, false, false],
+      request_channel_activation: [true, false, false],
       import_woocommerce_order_history: [true, true, true],
       // Offres v2 : une clé de plus à chaque appel, rien chez un tiers ; le Pro ouvre une session chez Stripe à chaque appel.
       create_api_key: [true, false, false],
@@ -1249,8 +1258,8 @@ describe('serveur MCP : cohérence du catalogue', () => {
     // `list_hubspot_lists` les propriétés et les listes du portail chez le connecteur (7.10).
     const lecturesEnMondeOuvert = OUTILS.filter((x) => x.annotations.readOnlyHint && x.annotations.openWorldHint).map((o) => o.nom);
     expect(lecturesEnMondeOuvert.sort()).toEqual([
-      'get_account_status', 'get_billing', 'get_contact_report', 'get_google_sheets_state', 'get_hubspot_deal_stages', 'get_hubspot_fields', 'get_hubspot_state', 'get_meta_agent', 'get_meta_agent_budget',
-      'get_meta_agent_business_info', 'get_meta_agent_publication', 'get_meta_agent_stats', 'get_template_stats', 'list_hubspot_lines', 'list_hubspot_lists', 'list_meta_agent_faq', 'list_meta_agent_files',
+      'get_account_status', 'get_billing', 'get_channel_state', 'get_contact_report', 'get_google_sheets_state', 'get_hubspot_deal_stages', 'get_hubspot_fields', 'get_hubspot_state', 'get_meta_agent', 'get_meta_agent_budget',
+      'get_meta_agent_business_info', 'get_meta_agent_publication', 'get_meta_agent_stats', 'get_template_stats', 'list_channel_posts', 'list_hubspot_lines', 'list_hubspot_lists', 'list_meta_agent_faq', 'list_meta_agent_files',
       'list_meta_agent_interactive_messages', 'list_meta_agent_skills', 'list_meta_agent_websites',
       'preview_meta_agent_faq_import',
       'preview_shopify_customers', 'preview_shopify_order_history', 'preview_site', 'preview_woocommerce_order_history',
@@ -1423,6 +1432,10 @@ const FONCTION_DES_OUTILS: Readonly<Record<string, string>> = {
   list_hubspot_lines: 'crm', get_hubspot_deal_stages: 'crm', create_hubspot_line: 'crm', set_hubspot_line: 'crm', delete_hubspot_line: 'crm',
   // Les champs importés et les listes (livraison 7.10) : l'Entreprise seule, comme leurs routes.
   get_hubspot_fields: 'crm', set_hubspot_fields: 'crm', list_hubspot_lists: 'crm', import_hubspot_list: 'crm',
+  // La chaîne WhatsApp (livraison 7.11) : la fonction du menu Chaîne, comme ses routes.
+  get_channel_state: 'chaines', connect_channel: 'chaines', disconnect_channel: 'chaines', list_channel_links: 'chaines',
+  create_channel_link: 'chaines', set_channel_link: 'chaines', list_channel_posts: 'chaines', prepare_channel_post: 'chaines',
+  request_channel_activation: 'chaines',
   tag_conversation: 'inbox', assign_conversation: 'inbox',
   // L'Inbox depuis Claude (B10, livraison 2a) : la fonction de l'Inbox, comme ses boutons.
   update_conversation: 'inbox', transcribe_message: 'inbox', get_inbox_settings: 'inbox', update_inbox_settings: 'inbox',

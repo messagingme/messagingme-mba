@@ -5079,6 +5079,23 @@ modifiés dans `/ops` (rétablir supprime la ligne), `emails_produit_interrupteu
   `numerosDeListeHubspot`) et refuse tant que `delete_oldest` ne les couvre pas ; la console n'annonce rien (passe
   `null`). L'import compte parmi les opérations lourdes depuis Claude, et la limite de l'offre y rend son refus avec le
   lien de l'offre.
+- **La chaîne WhatsApp depuis Claude** (lot 7 du CSM, livraison 7.11, `src/mcp/outils-chaine.ts`, fonction `chaines`, au
+  nom d'une personne) : `get_channel_state`, `connect_channel`, `disconnect_channel`, `list_channel_links`,
+  `create_channel_link`, `set_channel_link`, `list_channel_posts`, `prepare_channel_post` et `request_channel_activation`,
+  sur les MÊMES fonctions que les routes du menu Chaîne, sorties de leurs handlers (`src/http/channels-me.ts` :
+  `lireConnexionChaine`, `essayerIdentifiantsChaine`, `listerLiensChaine`, `creerLienChaine`, `basculerLienChaine`,
+  `listerPostsChaine`, `lirePostChaine`, `refusDePublication`, `demanderActivationChaine`) et le MÊME objet
+  (`depsChannelsMe`, son limiteur de la demande d'activation compris). `connect_channel` essaie les identifiants avant de
+  les garder. Un post part AU OUI (décision de Julien du 2026-12-08) : le geste `publication_chaine` de la page du oui
+  (`src/mise-en-ligne/envois.ts`) relève le post par `preparer` (les gardes de la publication et le texte final, sans
+  publier, `src/channels-me/publication.ts`), puis publie au clic par `publier`. Channels Me n'ayant pas de clé
+  d'idempotence, l'exécution cherche d'abord le post sur la chaîne (`dejaParu`) : un message au MÊME texte final (à
+  l'espacement près, jamais un brouillon) paru depuis le clic moins `MARGE_UNICITE_MS`, ou sans date, rend
+  `post_deja_publie` et répare le bouton et la trace qu'une publication coupée n'a pas écrits ; cherché AVANT de rejouer le
+  relevé, pour qu'une reprise ne dise jamais « rien n'a été publié » d'un post parti. Une lecture en échec lève (une
+  panne : rien ne part, la mise en ligne reste à reprendre). Un bouton resté éteint se dit (`post_publie_bouton_eteint`).
+  Le même post préparé deux fois par la même personne rend le MÊME bouton (`proposer`). Le bouton d'un lien s'allume et
+  s'éteint en direct.
 - **La conversation lue et répondue depuis la carte HubSpot** (lot 2 de la reprise humaine,
   `src/http/hubspot-conversation.ts`, classe `signature-service`, montée avec `HUBSPOT_SERVICE_SECRET`). Trois routes
   que seul le connecteur appelle, signées comme `POST /hubspot/deal-stage` : `POST /hubspot/conversation/fil` (les
@@ -9530,6 +9547,7 @@ avec elle) garde son test de parité.
 | `src/http/hubspot-choix.ts` -> `choisirFonctionsHubspot` ; `src/http/hubspot-inbox.ts` -> `lireInboxHubspot`, `brancherInboxHubspot` ; `src/http/account.ts` -> `deconnecterPortailHubspot`, `basculerSynchroHubspot` ; `src/http/hubspot-install.ts` -> `lienInstallationHubspot` | les gestes HubSpot de la console, communs à leurs routes et aux outils de Claude (lot 7 du CSM, livraison 7.8) ; le câblage (`depsHubspotConnecteur`, `depsHubspotInstall`, `depsAccount`) sert les deux |
 | `src/hubspot/lignes-gestion.ts` -> `poserPremierMessage` ; `src/shopify/lignes-gestion.ts` -> `suiteDeplacee` | le premier message d'une automation HubSpot depuis Claude (lot 7, livraison 7.9), et la garde des branches d'un premier template, commune à Shopify et HubSpot |
 | `src/crm/remplacement.ts` -> `remplacementPour`, `effacementsDu` | combien des plus anciens contacts un import effacerait quand l'espace plein fait de la place : un seul calcul pour l'import d'un CSV (son aperçu, `import_contacts`) et celui d'une liste HubSpot (`import_hubspot_list`, livraison 7.10) |
+| `src/channels-me/publication.ts` -> `preparer`, `dejaParu` | les gardes d'un post de chaîne et son texte final, sans publier (ce que la page du oui montre), et la recherche d'un post déjà paru qui empêche une reprise de le publier deux fois : le geste `publication_chaine` (lot 7, livraison 7.11) |
 | `src/http/rcs-channel.ts` -> `activerCanalRcs` | l'activation du canal RCS, commune à la route de l'Accueil et à `connect_rcs_channel` (lot 7 du CSM, livraison 7.6) : la clé essayée chez smsmode, puis enregistrée chiffrée ; jamais rendue, le journal à l'appelant. Le câblage (`depsCanalRcs`, `src/index.ts`) sert les deux, et les outils RCS de Claude (`src/mcp/outils-rcs.ts`, fonction `rcs`) prennent la bibliothèque par le même magasin (`PgRcsMessageStore`) |
 | `src/mba/handoff.ts` -> `reglerModeHandoff`, `reconcilierHandoffSurHoraires` | le passage de main à l'agent de Meta : le choix en base, son application chez Meta et sa réconciliation (`mba_handoff_mode`, § 5) |
 | `src/flow/preparation.ts`, `src/flow/lifecycle.ts` | un formulaire WhatsApp : la préparation SANS écriture (écrans, mappings, champs CRM à assurer, rien de partiel sur un refus), puis l'ordre des effets chez Meta et en base (invariant 59) |

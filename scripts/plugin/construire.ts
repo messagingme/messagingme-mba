@@ -310,6 +310,15 @@ export const CONSTRUIRE: readonly FamilleCapacites[] = [
       },
       {
         texte: {
+          fr: 'Votre chaîne WhatsApp pilotée par Claude : un post dont le bouton « Discuter » lance un scénario, publié au clic d’un administrateur.',
+          en: 'Your WhatsApp channel run by Claude: a post whose "Chat" button starts a scenario, published when an administrator clicks.',
+        },
+        icone: 'megaphone',
+        lien: { outil: 'prepare_channel_post' },
+        outils: ['create_channel_link', 'prepare_channel_post'],
+      },
+      {
+        texte: {
           fr: 'Votre boutique WooCommerce branchée par Claude, sans extension : confirmation de commande et message de commande terminée sur WhatsApp.',
           en: 'Your WooCommerce store connected by Claude, with no plugin: order confirmation and completed order message on WhatsApp.',
         },

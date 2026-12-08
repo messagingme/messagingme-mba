@@ -32,9 +32,9 @@ const exclue = (raison: string): RouteOffreSuperieure => ({ exclue: raison });
 const MBA_ASSISTANT = exclue('l’assistant de configuration de l’agent de Meta : Claude en tient lieu, chacune de ses opérations ayant son outil, comme pour l’assistant de l’agent IA au lot 1');
 const PUBS = lot7('les publicités Click-to-WhatsApp : connexion du compte publicitaire, brouillons, vidéos, audiences, publication et cycle de vie');
 const AUDIENCES_SEGMENT = lot7('les audiences publicitaires construites depuis un segment de contacts : la création chez Meta et le suivi de leur poussée');
-const CHANNELS_ME = lot7('Channels Me : connexion, liens, publications et demande d’activation');
-const SALESFORCE = lot7('le connecteur Salesforce');
-const BATCH = lot7('l’intégration Batch');
+// Salesforce et Batch restent dans la console seule (décision de Julien du 2026-12-08, plan `docs/superpowers/plans/2026-12-08-csm-lot7-chaine.md`).
+const SALESFORCE = exclue('le connecteur Salesforce reste dans la console seule, sans outil pour Claude (décision de Julien du 2026-12-08)');
+const BATCH = exclue('l’intégration Batch reste dans la console seule, sans outil pour Claude (décision de Julien du 2026-12-08)');
 const STATS = lot7('les statistiques des conversations et des parcours des offres supérieures');
 const RAPPORTS = lot7('les rapports programmés des parcours');
 const GROUPES = lot7('les groupes de l’Inbox (Compte & équipe) et leurs membres : servis dès leur livraison par list_groups, create_group, update_group et delete_group (plan du 2026-12-02, lot 2)');
@@ -145,18 +145,19 @@ export const OFFRES_SUPERIEURES: Readonly<Record<string, RouteOffreSuperieure>> 
   'DELETE /hubspot/lignes/:id': outil('delete_hubspot_line'),
 
   // Channels Me
-  'GET /channels-me/connection': CHANNELS_ME,
-  'PUT /channels-me/connection': CHANNELS_ME,
-  'DELETE /channels-me/connection': CHANNELS_ME,
-  'POST /channels-me/connection/test': CHANNELS_ME,
-  'GET /channels-me/links': CHANNELS_ME,
-  'POST /channels-me/links': CHANNELS_ME,
-  'GET /channels-me/links/conversations': CHANNELS_ME,
-  'POST /channels-me/links/:id/disable': CHANNELS_ME,
-  'POST /channels-me/links/:id/enable': CHANNELS_ME,
-  'GET /channels-me/posts': CHANNELS_ME,
-  'POST /channels-me/posts': CHANNELS_ME,
-  'POST /channels-me/activation-request': CHANNELS_ME,
+  // La chaîne WhatsApp (livraison 7.11) : les MÊMES fonctions que le menu Chaîne ; un post part au oui.
+  'GET /channels-me/connection': outil('get_channel_state'),
+  'PUT /channels-me/connection': outil('connect_channel'),
+  'DELETE /channels-me/connection': outil('disconnect_channel'),
+  'POST /channels-me/connection/test': outil('connect_channel'),
+  'GET /channels-me/links': outil('list_channel_links'),
+  'POST /channels-me/links': outil('create_channel_link'),
+  'GET /channels-me/links/conversations': outil('list_channel_links'),
+  'POST /channels-me/links/:id/disable': outil('set_channel_link'),
+  'POST /channels-me/links/:id/enable': outil('set_channel_link'),
+  'GET /channels-me/posts': outil('list_channel_posts'),
+  'POST /channels-me/posts': outil('prepare_channel_post'),
+  'POST /channels-me/activation-request': outil('request_channel_activation'),
 
   // HubSpot
   // Les listes à importer et les champs importés (livraison 7.10) : les MÊMES fonctions que la console.
