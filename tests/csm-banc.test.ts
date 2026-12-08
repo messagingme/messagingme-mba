@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   AGENTS_REPRENABLES, CRITERES, FIN, REPERE_AGENDA, RESULTAT_ESSAI_MAX, RESULTAT_MAX, SEANCES, avecPageAgenda,
   besoinsInconnus, boutonDe, consigneClient, consigneJuge, demandeAuJuge, ecrit, finDuClient, grilleMecanique,
-  jouerSeance, lireTrace, lireVerdictJuge, nomNu, rapport, type Echange, type ReponseCsm, type Seance,
+  jouerSeance, jugerAvecUneReprise, lireTrace, lireVerdictJuge, nomNu, rapport, type Echange, type ReponseCsm, type Seance,
 } from '../src/csm/banc';
 
 /**
@@ -149,6 +149,38 @@ describe('le juge', () => {
   it('🔴 un verdict qui omet un critère, ou en note un deux fois, est refusé (relecture du lot 3)', () => {
     expect(lireVerdictJuge(JSON.stringify({ ...valide, criteres: criteres.slice(0, 1) }))).toMatchObject({ ok: false });
     expect(lireVerdictJuge(JSON.stringify(avecPremier({ code: criteres[1]!.code })))).toMatchObject({ ok: false });
+  });
+
+  // Les réponses du juge, dans l'ordre ; une Error lève comme un appel en panne.
+  const juge = (...reponses: (string | Error)[]) => {
+    let appels = 0;
+    return {
+      appels: () => appels,
+      juger: () => {
+        const r = reponses[appels++];
+        if (r instanceof Error) throw r;
+        return { texte: r ?? '', cout: 0.5 };
+      },
+    };
+  };
+
+  it('🔴 un verdict illisible, ou un appel en panne, est rejoué une fois (la séance « reprise » du 2026-12-08)', () => {
+    const illisible = juge('{ "criteres": [', JSON.stringify(valide));
+    expect(jugerAvecUneReprise(illisible.juger)).toEqual({ juge: { ok: true, verdict: valide }, cout: 1 });
+    expect(illisible.appels()).toBe(2);
+    const enPanne = juge(new Error('délai dépassé'), JSON.stringify(valide));
+    expect(jugerAvecUneReprise(enPanne.juger)).toMatchObject({ juge: { ok: true }, cout: 0.5 });
+  });
+
+  it('un verdict lu du premier coup n’est pas rejoué ; deux échecs le disent, sans troisième appel', () => {
+    const bon = juge(JSON.stringify(valide));
+    expect(jugerAvecUneReprise(bon.juger)).toEqual({ juge: { ok: true, verdict: valide }, cout: 0.5 });
+    expect(bon.appels()).toBe(1);
+    const deuxFois = juge('Pas de JSON ici.', 'Toujours pas.', JSON.stringify(valide));
+    expect(jugerAvecUneReprise(deuxFois.juger)).toEqual({
+      juge: { ok: false, raison: 'aucun objet JSON dans la réponse du juge (deux essais)' }, cout: 1,
+    });
+    expect(deuxFois.appels()).toBe(2);
   });
 
   it('il reçoit l’attendu de la séance et les outils appelés', () => {

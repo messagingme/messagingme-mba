@@ -5,6 +5,21 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-08 : le brouillon d'un scénario n'attend plus Meta, le bouton si (plugin 0.3.118)
+
+Décision de Julien le jour même, sur un constat du banc du CSM (séance `relance_devis`) : un scénario en brouillon qui
+envoyait un modèle encore en validation chez Meta était refusé en entier, et la construction attendait l'approbation.
+Le brouillon de Claude l'accepte désormais (`PENDING`, `IN_APPEAL`), sa forme jugée comme celle d'un approuvé ; une
+écriture qui publie le refuse toujours. La page du oui relit chez Meta, hors cache et en parallèle, chaque template
+d'une publication ou d'une restauration, à la préparation et au clic : en validation, le bouton est refusé (au clic, le
+même resservira) ; Meta injoignable rend 503 et garde le bouton. Les templates de bloc n'y passent pas : leur
+publication se programme, comme avant. La lecture du code a montré pourquoi la garde manquait : la page du oui ne
+jugeait que les templates de bloc, et un template créé à part (celui de Claude) serait parti en ligne en attente, chaque
+envoi refusé. Avec le lot, le juge du banc rejoué une fois quand son verdict est illisible. Relecture indépendante :
+aucun rouge ; quatre jaunes corrigés dans le lot (seule l'attente se juge, pour qu'une restauration de secours ne bute
+pas sur un template en pause ; le message du clic ; les lectures en parallèle ; un scénario mixte testé), trois au
+backlog, dont « Publier » de la console qui ne fait pas cette lecture. Six mutations vues rouges.
+
 ## 2026-12-08 : ce que le journal d'audit dit de lui-même, au Centre de confiance, au DPA, dans l'aide (lot J4, textes)
 
 Fin du chantier du journal d'audit (plan `docs/superpowers/plans/2026-12-07-journal-audit-complet.md`), pour le RSSI de la

@@ -100,6 +100,12 @@ export function modeleLuDe(t: TemplateSummary): ModeleLu & { statut: string; lan
   };
 }
 
+/**
+ * Les statuts d'un template que Meta n'a pas encore tranché (en validation, ou en appel d'un refus) : le brouillon d'un
+ * scénario les accepte, la mise en ligne au oui les attend (décision de Julien du 2026-12-08).
+ */
+export const EN_VALIDATION_CHEZ_META: ReadonlySet<string> = new Set(['PENDING', 'IN_APPEAL']);
+
 export function verdictModele(info: ModeleLu | null, langue: string): LectureModele {
   if (info === null || info.langue !== langue || info.statut !== 'APPROVED') return { statut: 'absent' };
   if (info.category === 'marketing' || info.category === 'utility') {

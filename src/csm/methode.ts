@@ -229,7 +229,7 @@ export function methode(): string {
     '',
     '## Les leçons du pilote',
     '',
-    '- Un modèle approuvé avant le bouton : un scénario dont un modèle attend Meta ne part qu’à son approbation. Lisez',
+    '- Un modèle qui attend Meta s’écrit déjà dans le brouillon ; le bouton attend son approbation. Lisez',
     '  `get_scenario_templates` (ou `get_template_status`) avant `propose_go_live`, et dites ce qui attend.',
     '- Une conversation d’essai finie à l’équipe se rend au répondeur : après un essai au téléphone qui a passé la main à',
     '  l’équipe, `control_conversation` avec `hand_back` la rend ; sinon le répondeur ne reprend pas ce numéro.',

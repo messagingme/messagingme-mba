@@ -1,6 +1,6 @@
 import type { CodeApi } from '../api/erreurs';
 import { STATUT_PAR_CODE } from '../api/erreurs';
-import { modeleLuDe, verdictModele } from '../api/modele-envoi';
+import { EN_VALIDATION_CHEZ_META, modeleLuDe, verdictModele } from '../api/modele-envoi';
 import { parseParamHints } from '../crm/template';
 import type { IndiceDuTemplate } from '../crm/template-hints.pg';
 import type { TemplateSummary } from '../meta/templates';
@@ -30,7 +30,8 @@ import { SOCLE_FIELDS } from '../../web/lib/partage/champs';
  * Sans option, TOUTE ÉCRITURE PUBLIE (décision de Julien pour l'API). Avec `brouillon` (lot 1 du CSM virtuel, B4), seule
  * la version de travail s'écrit, y compris sur un scénario de la console : rien ne la lance, et la mise en ligne
  * d'un admin la publie (`src/mise-en-ligne/`). Un template qui n'est pas approuvé fait refuser l'appel entier, rien
- * n'est enregistré.
+ * n'est enregistré ; sauf en brouillon, où un template encore en validation chez Meta s'écrit, et c'est sa mise en
+ * ligne au oui qui attend l'approbation (décision de Julien du 2026-12-08, `templateResolu`).
  */
 
 export type { LigneApi };
@@ -166,14 +167,20 @@ async function horsOffre(deps: DepsScenariosApi, tenantId: string, fonction: Fon
   return { ok: false, statut: STATUT_REFUS_OFFRE, code: corps.code, message: corps.error, details: { upgradeUrl: corps.upgradeUrl } };
 }
 
-/** Le template tel que la recette le juge : la lecture partagée de `/v1/sends` (`verdictModele`), jamais une règle voisine. */
-function templateResolu(t: TemplateSummary | undefined, indices: readonly IndiceDuTemplate[]): TemplateResolu {
+/**
+ * Le template tel que la recette le juge : la lecture partagée de `/v1/sends` (`verdictModele`), jamais une règle voisine.
+ * 🔴 EN BROUILLON, UN TEMPLATE EN VALIDATION CHEZ META S'ÉCRIT (décision de Julien du 2026-12-08) : sa forme se juge comme
+ * s'il était approuvé, et la mise en ligne au oui attend son approbation (`relever`, `src/mise-en-ligne/mise-en-ligne.ts`).
+ * Une écriture qui publie le refuse toujours : rien ne la garderait ensuite.
+ */
+function templateResolu(t: TemplateSummary | undefined, indices: readonly IndiceDuTemplate[], brouillon: boolean): TemplateResolu {
   if (!t) return { etat: 'absent' };
-  if (t.status !== 'APPROVED') return { etat: 'non_approuve', statut: t.status };
+  const enValidation = brouillon && EN_VALIDATION_CHEZ_META.has(t.status.trim().toUpperCase());
+  if (t.status !== 'APPROVED' && !enValidation) return { etat: 'non_approuve', statut: t.status };
   // Les réponses rapides d'un carrousel vivent dans ses cartes (`card:<i>:btn:<j>`), qu'une recette ne relie pas : un
   // clic n'aurait aucune suite et la conversation partirait à l'équipe sans rien recevoir.
   if (t.isCarousel) return { etat: 'non_envoyable', raison: 'c’est un carrousel, que les scénarios de l’API ne savent pas encore relier' };
-  const v = verdictModele(modeleLuDe(t), t.language);
+  const v = verdictModele(modeleLuDe(enValidation ? { ...t, status: 'APPROVED' } : t), t.language);
   if (v.statut === 'approuve') {
     const lus = indices
       .filter((i) => i.name === t.name && i.language === t.language)
@@ -187,10 +194,14 @@ function templateResolu(t: TemplateSummary | undefined, indices: readonly Indice
 
 /**
  * Lit la recette, va chercher ce qu'elle nomme, vérifie ses fichiers et la compile. Rien n'est écrit. `publieSansClic` :
- * l'écriture est de Claude et publie aussitôt, sans le clic d'un admin.
+ * l'écriture est de Claude et publie aussitôt, sans le clic d'un admin. `brouillon` : seule la version de travail
+ * s'écrira, et sa mise en ligne passera par le oui (un template en validation chez Meta y est accepté).
  */
-async function preparer(deps: DepsScenariosApi, tenantId: string, corps: unknown, precedent: WorkflowGraph | null, publieSansClic: boolean):
-  Promise<ResultatScenario<{ recette: Recette; graphe: WorkflowGraph }>> {
+async function preparer(
+  deps: DepsScenariosApi, tenantId: string, corps: unknown, precedent: WorkflowGraph | null,
+  ecriture: { publieSansClic: boolean; brouillon: boolean },
+): Promise<ResultatScenario<{ recette: Recette; graphe: WorkflowGraph }>> {
+  const { publieSansClic } = ecriture;
   const lu = lireRecette(corps);
   if (!lu.ok) return echec(lu.code, lu.message, { chemin: lu.chemin });
   const recette = lu.valeur;
@@ -243,7 +254,7 @@ async function preparer(deps: DepsScenariosApi, tenantId: string, corps: unknown
   const refs: ReferencesResolues = {
     templates: new Map(noms.templates.map(({ nom, langue }) => [
       cleTemplateRecette(nom, langue),
-      templateResolu(templates.find((t) => t.name === nom && t.language === langue), indices),
+      templateResolu(templates.find((t) => t.name === nom && t.language === langue), indices, ecriture.brouillon),
     ])),
     agents: new Map(agents.map((a) => [a.id, { actif: a.actif, label: a.label, sorties: a.sorties }])),
     // Les champs de base en plus de ceux de l'espace : ils n'entrent dans `user_fields` qu'à leur première écriture.
@@ -339,9 +350,10 @@ export async function creerScenario(
 ): Promise<ResultatScenario<VueScenario>> {
   const offre = await horsOffre(deps, tenantId);
   if (offre) return offre;
-  const p = await preparer(deps, tenantId, corps, null, origine === 'mcp' && options.brouillon !== true);
+  const enBrouillon = options.brouillon === true;
+  const p = await preparer(deps, tenantId, corps, null, { publieSansClic: origine === 'mcp' && !enBrouillon, brouillon: enBrouillon });
   if (!p.ok) return p;
-  if (options.brouillon === true) {
+  if (enBrouillon) {
     const brouillon = await deps.scenarios.creerBrouillonParApi(tenantId, p.valeur.recette.nom, p.valeur.graphe);
     if ('nomPris' in brouillon) return echec('scenario_name_taken', `un scénario de l’espace s’appelle déjà « ${p.valeur.recette.nom} »`, { id: brouillon.nomPris });
     // Rien n'est publié : aucune ligne au journal (l'enregistrement d'un brouillon de la console n'en écrit pas non plus).
@@ -404,7 +416,7 @@ export async function remplacerScenario(
   const avant = await deps.scenarios.lireParApi(tenantId, ref);
   if (!avant) return introuvable();
   if (avant.origine !== 'api') return echec('scenario_managed_in_console', 'ce scénario a été créé dans la console : seule la console le publie (Claude peut en écrire le brouillon)');
-  const p = await preparer(deps, tenantId, corps, avant.graph, origine === 'mcp');
+  const p = await preparer(deps, tenantId, corps, avant.graph, { publieSansClic: origine === 'mcp', brouillon: false });
   if (!p.ok) return p;
 
   // Le contrôle tourne SOUS LE VERROU de la ligne (`remplacerPublieParApi`) : entre la lecture d'avant et l'écriture, la
@@ -446,7 +458,7 @@ async function remplacerLeBrouillon(
 ): Promise<ResultatScenario<VueScenario>> {
   const avant = await deps.scenarios.lireParApi(tenantId, ref);
   if (!avant) return introuvable();
-  const p = await preparer(deps, tenantId, corps, versionDeTravail(avant), false);
+  const p = await preparer(deps, tenantId, corps, versionDeTravail(avant), { publieSansClic: false, brouillon: true });
   if (!p.ok) return p;
   const controle = (l: LigneApi): ResultatScenario<never> | null => {
     const travail = versionDeTravail(l);

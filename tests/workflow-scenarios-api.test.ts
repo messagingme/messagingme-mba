@@ -374,6 +374,52 @@ describe('le brouillon (CSM, B4)', () => {
     expect(lu).toMatchObject({ ok: true, valeur: { publie: false, recette: null } });
     expect(lu.ok && lu.valeur.brouillon?.empreinte).toBe(cree.valeur.brouillon?.empreinte);
   });
+
+  // Décision de Julien du 2026-12-08 : le brouillon s'écrit pendant que Meta valide le template, la mise en ligne au oui
+  // attend son approbation (`tests/mise-en-ligne.test.ts`). Le template `relance` en anglais est en revue (`PENDING`).
+  const enAnglais = () => recette({
+    template: { nom: 'relance', langue: 'en' },
+    boutons: [{ texte: 'Yes', suite: { humain: {} } }, { texte: 'No', suite: { humain: {} } }],
+  });
+  const QR = (text: string) => ({ type: 'QUICK_REPLY' as const, text });
+
+  it('🔴 un template en validation chez Meta s’écrit en brouillon, jamais dans une écriture qui publie', async () => {
+    const { d, store } = deps();
+    const r = await creerScenario(d, TENANT, enAnglais(), 'mcp', undefined, { brouillon: true });
+    if (!r.ok) throw new Error(r.message);
+    expect(store.creerBrouillonParApi).toHaveBeenCalledTimes(1);
+    expect(r.valeur.brouillon?.recette.entree).toMatchObject({ template: { nom: 'relance', langue: 'en' } });
+    // Sans brouillon, rien ne garderait la mise en ligne : refusé, par Claude comme par l'API.
+    for (const origine of ['mcp', 'api'] as const) {
+      expect(await creerScenario(d, TENANT, { ...enAnglais(), nom: `Publie ${origine}` }, origine), origine)
+        .toMatchObject({ ok: false, statut: 422, code: 'template_not_approved' });
+    }
+    expect(store.creerPublieParApi).not.toHaveBeenCalled();
+    // Remplacer le brouillon d'un scénario en ligne, aussi (l'autre porte de l'écriture en brouillon).
+    const cree = await creerScenario(d, TENANT, { ...recette(), nom: 'En ligne' }, 'api');
+    if (!cree.ok) throw new Error(cree.message);
+    expect((await remplacerScenario(d, TENANT, cree.valeur.id, { ...enAnglais(), nom: 'En ligne' }, cree.valeur.empreinte ?? undefined, 'mcp', undefined, { brouillon: true })).ok)
+      .toBe(true);
+  });
+
+  it('🔴 en appel d’un refus (IN_APPEAL), il s’écrit aussi ; refusé, en pause ou désactivé, il reste refusé', async () => {
+    const avecStatut = (statut: string) => deps({ templates: async () => [tpl('relance', 'fr', statut, [QR('Oui'), QR('Non')])] }).d;
+    expect((await creerScenario(avecStatut('IN_APPEAL'), TENANT, recette(), 'mcp', undefined, { brouillon: true })).ok).toBe(true);
+    for (const statut of ['REJECTED', 'PAUSED', 'DISABLED']) {
+      expect(await creerScenario(avecStatut(statut), TENANT, recette(), 'mcp', undefined, { brouillon: true }), statut)
+        .toMatchObject({ ok: false, code: 'template_not_approved', message: expect.stringContaining(statut) });
+    }
+  });
+
+  it('en validation, sa forme se juge comme celle d’un approuvé : un bouton inconnu ou une catégorie hors scénario sont refusés', async () => {
+    const { d } = deps();
+    const boutonInconnu = recette({ template: { nom: 'relance', langue: 'en' }, boutons: [{ texte: 'Maybe', suite: { humain: {} } }] });
+    expect(await creerScenario(d, TENANT, boutonInconnu, 'mcp', undefined, { brouillon: true }))
+      .toMatchObject({ ok: false, code: 'template_button_unknown' });
+    const authentification = { ...tpl('code', 'fr', 'PENDING'), category: 'AUTHENTICATION' } as TemplateSummary;
+    const r = await creerScenario(deps({ templates: async () => [authentification] }).d, TENANT, recette({ template: { nom: 'code', langue: 'fr' } }), 'mcp', undefined, { brouillon: true });
+    expect(r).toMatchObject({ ok: false, code: 'unsendable_target' });
+  });
 });
 
 /**

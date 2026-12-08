@@ -130,7 +130,9 @@ function valeurOuRefus<T>(r: ResultatScenario<T>): T {
 const FORME_ETAPE = 'A step is an object with EXACTLY ONE of these forms. '
   + '(1) { "template": { "nom", "langue", "variables"? }, "boutons"?, "autre_reponse"?, "si_echec"?, "si_clic"? }: sends an '
   + 'APPROVED template of the '
-  + 'workspace (create it first with create_template and wait for get_template_status to say approved). "variables" maps a '
+  + 'workspace (create it first with create_template; get_template_status says when Meta approves it). In a draft '
+  + '(brouillon: true), a template still pending at Meta is accepted too, and propose_go_live waits for its approval. '
+  + '"variables" maps a '
   + `template position ("1" for {{1}}) to { "champ": a field key (list_fields, ${LONGUEUR_CHAMP_MAX} characters) } or `
   + '{ "texte": fixed text, with no line break, no tab and at most four spaces in a row } or { "attribut": "name" | "phone" }; '
   + 'absent: the associations set in the console. A carousel template is refused. "boutons": a '

@@ -1133,7 +1133,10 @@ brouillon de la console enregistré entre la lecture et l'écriture fait refuser
 rend `scenario_not_describable`. La vue (`vueDe`) rend `publie`, la recette et l'empreinte publiées (nulles sans
 publication), et `brouillon` (sa recette et son empreinte), ou `brouillonNonDecrit` pour un brouillon de la console
 qu'une recette ne dit pas. Rien n'est écrit au journal : la publication, elle, passe par la mise en ligne
-(`propose_go_live`, action `publier`), qui l'y inscrit. 🔴 Le nom n'a pas de brouillon : en brouillon, celui d'un
+(`propose_go_live`, action `publier`), qui l'y inscrit. 🔴 En brouillon, un template en validation chez Meta
+(`EN_VALIDATION_CHEZ_META` : `PENDING`, `IN_APPEAL`) s'écrit, sa forme jugée comme celle d'un approuvé
+(`templateResolu`) ; une écriture qui publie le refuse toujours (`template_not_approved`), et c'est la mise en ligne au
+oui qui attend son approbation (§ « LE OUI DE MISE EN LIGNE »). 🔴 Le nom n'a pas de brouillon : en brouillon, celui d'un
 scénario publié ne change pas (refusé sur `nom`), sinon il serait renommé en ligne sans clic et un envoi `/v1/sends` qui
 le vise par son nom tomberait en 404 ; libre tant que rien n'est publié. 🔴 `/v1` garde son contrat (`versV1`,
 `src/http/v1-scenarios.ts`, tenu par `tests/v1-scenarios.test.ts`) : sa vue n'a ni `publie` ni `brouillon`, et un
@@ -6507,6 +6510,14 @@ l'activer, et d'ouvrir une recharge du crédit.
     empreinte). C'est le graphe GARDÉ qui part, par `publierScenario` (`src/workflow/publier.ts`), le service que
     « Publier » de la console appelle aussi : mêmes contrôles, même jugement des templates de bloc, même ménage, même
     journal ; un brouillon retouché après le clic reste un brouillon.
+  - 🔴 **Un template en validation chez Meta n'y passe pas** (décision de Julien du 2026-12-08, `modeleEnValidation`) :
+    chaque template d'une publication ou d'une restauration qui n'est pas un template de bloc se relit chez Meta hors de
+    tout cache (`statutModele`, en parallèle), à la préparation ET au clic. En validation : 409 `modele_en_validation`,
+    et au clic le même bouton resservira une fois le template approuvé. Statut illisible : 503, le bouton reste valable.
+    Seule l'attente se juge : refusé, en pause ou supprimé passe comme avant (une restauration de secours ne bute pas sur
+    un template sans rapport). C'est ce qui laisse le brouillon de Claude accepter un template en validation. Un template
+    de bloc n'y passe pas : `publierScenario` le juge et programme la mise en ligne tant qu'il est en validation.
+    ⚠️ « Publier » de la console ne fait PAS cette lecture (au backlog).
   - **Une fois, 24 heures** : non cliquée, elle expire (la lecture le dit, rien ne s'écrit) ; un second clic rend le
     résultat sans rien refaire.
   - 🔴 **Une correction rend caduque la proposition précédente** (pilote Calendly du CSM, lot B) : préparer une mise en

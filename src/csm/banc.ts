@@ -588,6 +588,28 @@ export function lireVerdictJuge(texte: string): { ok: true; verdict: VerdictJuge
   return lu.success ? { ok: true, verdict: lu.data } : { ok: false, raison: lu.error.issues[0]?.message ?? 'forme refusée' };
 }
 
+/**
+ * Le verdict du juge, rejoué UNE fois s'il est illisible (JSON cassé, forme refusée, appel en panne) : un rapport sans
+ * jugement ne sert à rien (la séance « reprise » du 2026-12-08). Le coût des deux appels compte.
+ */
+export function jugerAvecUneReprise(juger: () => { texte: string; cout: number }): {
+  juge: ReturnType<typeof lireVerdictJuge>; cout: number;
+} {
+  let cout = 0;
+  let juge: ReturnType<typeof lireVerdictJuge> = { ok: false, raison: 'non joué' };
+  for (let essai = 1; essai <= 2; essai++) {
+    try {
+      const j = juger();
+      cout += j.cout;
+      juge = lireVerdictJuge(j.texte);
+    } catch (err) {
+      juge = { ok: false, raison: err instanceof Error ? err.message : String(err) };
+    }
+    if (juge.ok) return { juge, cout };
+  }
+  return { juge: { ok: false, raison: `${juge.raison} (deux essais)` }, cout };
+}
+
 /** Le rapport d'une séance, en Markdown. */
 export function rapport(args: {
   seance: Seance; echanges: readonly Echange[]; reponses: readonly ReponseCsm[]; grille: readonly Verdict[];

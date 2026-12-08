@@ -1,29 +1,31 @@
 # todo.md : backlog
 
-## 🟡 Le juge du banc, un verdict illisible (2026-12-08)
+## 🟡 Le brouillon au modèle en attente : ce que la relecture a laissé (2026-12-08)
 
-- Le juge rend parfois un JSON illisible (la séance « reprise » du 2026-12-08) : le rapport le dit, sans verdict. Le
-  rejouer une fois avant de rendre le rapport.
+- **« Publier » de la console ne relit pas l'attente chez Meta** (`publierScenario`, `src/workflow/publier.ts`, que
+  `jugerPublication` ne fait juger que pour les templates de bloc) : un admin qui ouvre dans la console un brouillon de
+  Claude dont le template est encore en validation, et clique « Publier », le met en ligne, et chaque envoi est refusé
+  (sans bruit si ce scénario répond au client). Ce brouillon n'existait pas avant le lot. Le remède : la lecture de
+  `modeleEnValidation` dans `publierScenario`, avec les mêmes exemptions (un changement de la console, à décider).
+- **Un statut illisible pour une cause durable rend 503 « recliquez dans un instant »** : un espace sans compte WhatsApp
+  relié, ou un nom de template hors format, font rendre `null` à `statutModeleChezMeta` (`src/index.ts`). Rare (un
+  template existant suppose un compte relié) ; distinguer la panne de l'absence.
+- Le juge du banc rejoué une fois double aussi l'attente d'une panne durable (délai, authentification) : bénin, hors
+  production.
 
 ## 🟡 Le CSM publié : sa compétence au bord de sa limite (2026-12-08)
 
-- Le `SKILL.md` de `accompagner` fait 19 977 caractères pour une limite de 20 000 (`tests/csm-methode.test.ts`, ce que
+- Le `SKILL.md` de `accompagner` est au bord de sa limite de 20 000 caractères (`tests/csm-methode.test.ts`, ce que
   Claude Code garde attaché après une compaction) : la précision de l'étape 8 a déjà dû se raccourcir. Le prochain ajout à
   la méthode en déplace une partie dans un fichier d'appui.
 
-## 🟡 Le banc du CSM, la relance de devis et les données du client (2026-12-08)
+## 🟡 Le banc du CSM, les données du client (2026-12-08)
 
-- Un scénario en brouillon qui cite un modèle encore en attente chez Meta est refusé (séance `relance_devis`, dit par le
-  CSM, à confirmer dans le code de `create_scenario`) : la construction attend l'approbation, de quelques minutes à
-  quelques heures. À trancher : accepter le brouillon, la publication seule restant gardée.
 - La séance `donnees_client` corrigée n'est pas rejouée : la rejouer (le niveau « La fiche », les champs puis l'import,
   l'agent en trois tours).
 
 ## 🟡 Les boutons en attente : ce que leur relecture a laissé (2026-12-08)
 
-- La compétence `mise-en-service` du plugin dit encore de relire `get_go_live` par son `go_live_id` plutôt que de
-  préparer un nouveau bouton (`plugin/skills/mise-en-service/SKILL.md`) : y nommer `boutons_en_attente` à la prochaine
-  publication du plugin (la livraison 9 du CSM, qui monte la version).
 - La description courte de `get_setup_state` (`web/lib/mcp-outils.ts`, doc de la console et vitrine) ne cite pas les
   boutons en attente : la changer impose `doc:md`, `vitrine:cas` et la CI web, donc avec le prochain lot qui touche
   `web/`.

@@ -3,6 +3,7 @@ import type { WorkflowNode } from '../src/workflow/graph';
 import {
   accepter, libelleDe, lireVue, proposer, DUREE_MISE_EN_LIGNE_MS, type ActionGardee, type DemandeAction,
 } from '../src/mise-en-ligne/mise-en-ligne';
+import type { DepsPublication } from '../src/workflow/modeles-de-bloc';
 import { modelesDeBlocInertes } from './routes-inertes';
 import {
   ACTIVER, ADMIN, APPEL_DECLARE, AUTRE, BOITE_EMAIL, BROUILLON, CSM, MODELE_EMAIL, T, V1, WF, WF2, bloc, graphe, ligne, monter, proposee,
@@ -358,5 +359,130 @@ describe('le clic : une fois, sur ce qui a été montré', () => {
     const r = await accepter(m.deps, T, id, ADMIN);
     expect(r.ok && r.valeur.etat).toBe('faite');
     expect(m.rows.get(WF2)!.graph).toEqual(ancien);
+  });
+});
+
+/**
+ * 🔴 UN TEMPLATE QUI ATTEND META : LE BOUTON ATTEND SON APPROBATION (décision de Julien du 2026-12-08). Claude écrit le
+ * brouillon pendant la validation (`tests/workflow-scenarios-api.test.ts`) ; la préparation et le clic relisent le statut
+ * chez Meta, sinon le scénario partirait en ligne et chaque envoi serait refusé. Un template de bloc n'est pas relu ici :
+ * la publication le juge et programme sa mise en ligne, comme avant.
+ */
+describe('un template qui attend Meta : le bouton attend son approbation', () => {
+  const avecTemplate = graphe({ id: 't', type: 'template', position: { x: 0, y: 0 }, data: { templateName: 'relance', language: 'fr' } });
+  const PUBLIER: DemandeAction[] = [{ type: 'publier', scenario: WF }];
+  type Lu = Awaited<ReturnType<DepsPublication['statutModele']>>;
+  /** Le statut relu chez Meta, modifiable en cours de test ; chaque lecture comptée. */
+  const monterAvec = (statut: Lu) => {
+    const meta = { statut, lectures: 0 };
+    const m = monter({ publication: { statutModele: async () => { meta.lectures += 1; return meta.statut; } } });
+    m.rows.set(WF, ligne(WF, 'Qualification', V1, avecTemplate));
+    return { m, meta };
+  };
+  const approuve: Lu = { statut: 'approved', raison: null };
+
+  it('🔴 en validation à la préparation : refusé, rien n’est préparé, et le refus le dit', async () => {
+    for (const statut of ['pending', 'in_appeal']) {
+      const { m } = monterAvec({ statut, raison: null });
+      const r = await proposer(m.deps, T, CSM, PUBLIER);
+      expect(r, statut).toMatchObject({ ok: false, statut: 409, details: { code: 'modele_en_validation' } });
+      expect(!r.ok && r.erreur, statut).toContain('« relance » (fr) attend encore l’approbation de Meta');
+      expect(m.store.lignes.size, statut).toBe(0);
+    }
+    const { m } = monterAvec(approuve);
+    expect((await proposer(m.deps, T, CSM, PUBLIER)).ok).toBe(true);
+  });
+
+  it('🔴 approuvé à la préparation, repassé en validation avant le clic : le clic est refusé, rien ne part', async () => {
+    const { m, meta } = monterAvec(approuve);
+    const id = await proposee(m, PUBLIER);
+    // Un template modifié chez Meta repasse en validation.
+    meta.statut = { statut: 'pending', raison: null };
+    const r = await accepter(m.deps, T, id, ADMIN);
+    // Dit à part (relecture du lot) : rien de ce qui a été montré n'a changé, le même bouton resservira.
+    expect(r).toMatchObject({ ok: false, statut: 409, details: { code: 'modele_en_validation' } });
+    expect(!r.ok && r.erreur).toContain('attend encore l’approbation de Meta');
+    expect(!r.ok && r.erreur).toContain('ce bouton reste valable');
+    expect(m.publies).toEqual([]);
+    // Approuvé de nouveau, rien de ce qui a été montré n'a changé : le même bouton sert.
+    meta.statut = approuve;
+    expect(await accepter(m.deps, T, id, ADMIN)).toMatchObject({ ok: true, valeur: { etat: 'faite' } });
+    expect(m.publies).toEqual([{ id: WF, blocs: 1 }]);
+  });
+
+  it('🔴 Meta injoignable : 503 à la préparation ; au clic, rien ne part et le bouton reste valable', async () => {
+    const { m, meta } = monterAvec(null);
+    expect(await proposer(m.deps, T, CSM, PUBLIER)).toMatchObject({ ok: false, statut: 503 });
+    const leve = monter({ publication: { statutModele: async () => { throw new Error('réseau'); } } });
+    leve.rows.set(WF, ligne(WF, 'Qualification', V1, avecTemplate));
+    expect(await proposer(leve.deps, T, CSM, PUBLIER)).toMatchObject({ ok: false, statut: 503 });
+    meta.statut = approuve;
+    const id = await proposee(m, PUBLIER);
+    meta.statut = null;
+    expect(await accepter(m.deps, T, id, ADMIN)).toMatchObject({ ok: false, statut: 503, details: { code: 'indisponible' } });
+    expect(m.publies).toEqual([]);
+    meta.statut = approuve;
+    expect((await accepter(m.deps, T, id, ADMIN)).ok).toBe(true);
+    expect(m.publies).toHaveLength(1);
+  });
+
+  it('refusé, en pause, supprimé ou d’un statut inattendu : la garde ne juge que l’attente, ils passent comme avant', async () => {
+    // Relecture du lot : une restauration de secours ne bute pas sur un template sans rapport (l'envoi le juge, comme avant).
+    const cas: Lu[] = [{ statut: 'rejected', raison: 'INVALID_FORMAT' }, { statut: 'paused', raison: null }, 'inconnu', { statut: 'limit_exceeded', raison: null }];
+    for (const statut of cas) {
+      const { m } = monterAvec(statut);
+      expect((await proposer(m.deps, T, CSM, PUBLIER)).ok, JSON.stringify(statut)).toBe(true);
+    }
+  });
+
+  it('🔴 un scénario mixte : le template de bloc passe sans lecture, l’autre est jugé', async () => {
+    const lus: string[] = [];
+    const m = monter({
+      publication: {
+        lignes: {
+          ...modelesDeBlocInertes.publication.lignes,
+          desModeles: async () => [{ workflowId: WF, modele: 'promo', langue: 'fr', etat: 'en_validation', raison: null, creeLe: '2026-12-08T00:00:00.000Z', trancheLe: null }],
+        },
+        statutModele: async (_t, modele) => { lus.push(modele); return { statut: 'pending', raison: null }; },
+      },
+    });
+    const mixte = graphe(
+      { id: 'p', type: 'template', position: { x: 0, y: 0 }, data: { templateName: 'promo', language: 'fr' } },
+      { id: 't', type: 'template', position: { x: 0, y: 0 }, data: { templateName: 'relance', language: 'fr' } },
+    );
+    m.rows.set(WF, ligne(WF, 'Qualification', V1, mixte));
+    const r = await proposer(m.deps, T, CSM, PUBLIER);
+    expect(r).toMatchObject({ ok: false, statut: 409, details: { code: 'modele_en_validation' } });
+    expect(!r.ok && r.erreur).toContain('« relance »');
+    expect(lus).toEqual(['relance']);
+  });
+
+  it('🔴 une version restaurée est jugée de même', async () => {
+    const { m } = monterAvec({ statut: 'pending', raison: null });
+    m.rows.set(WF, ligne(WF, 'Qualification', V1, null));
+    m.ajouterVersion(WF, 1, avecTemplate);
+    expect(await proposer(m.deps, T, CSM, [{ type: 'restaurer', scenario: WF, version: 1 }]))
+      .toMatchObject({ ok: false, statut: 409, details: { code: 'modele_en_validation' } });
+  });
+
+  it('🔴 un template de bloc n’est pas relu au oui : la publication le juge et programme sa mise en ligne, comme avant', async () => {
+    let lectures = 0;
+    const m = monter({
+      publication: {
+        lignes: {
+          ...modelesDeBlocInertes.publication.lignes,
+          desModeles: async () => [{ workflowId: WF, modele: 'relance', langue: 'fr', etat: 'en_validation', raison: null, creeLe: '2026-12-08T00:00:00.000Z', trancheLe: null }],
+        },
+        // Illisible : relu par le oui, il ferait refuser la préparation (503).
+        statutModele: async () => { lectures += 1; return null; },
+      },
+    });
+    m.rows.set(WF, ligne(WF, 'Qualification', V1, avecTemplate));
+    const r = await proposer(m.deps, T, CSM, PUBLIER);
+    if (!r.ok) throw new Error(r.erreur);
+    expect(lectures).toBe(0);
+    expect((await accepter(m.deps, T, r.valeur.id, ADMIN)).ok).toBe(true);
+    // Programmée, pas publiée : le jugement de « Publier » n'a pas bougé.
+    expect(m.publies).toEqual([]);
   });
 });

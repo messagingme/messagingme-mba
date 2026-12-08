@@ -25,8 +25,8 @@ import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { z } from 'zod';
 import {
-  avecPageAgenda, consigneClient, consigneJuge, demandeAuClient, demandeAuJuge, grilleMecanique, jouerSeance, lireTrace,
-  lireVerdictJuge, rapport, seance, type ReponseCsm, type Seance,
+  avecPageAgenda, consigneClient, consigneJuge, demandeAuClient, demandeAuJuge, grilleMecanique, jouerSeance,
+  jugerAvecUneReprise, lireTrace, rapport, seance, type ReponseCsm, type Seance,
 } from '../../src/csm/banc';
 import { fichiersDuCsm, refusDeLaCible } from './consigne';
 
@@ -140,15 +140,11 @@ function main(): void {
     });
     const grille = grilleMecanique(partie.reponses);
     let coutTotal = partie.cout;
-    let juge: ReturnType<typeof lireVerdictJuge> | null = null;
+    let juge: ReturnType<typeof jugerAvecUneReprise>['juge'] | null = null;
     if (!args.includes('--sans-juge')) {
-      try {
-        const j = sansOutil(p.consigneJuge, demandeAuJuge(s, partie.echanges, partie.reponses), p.reglages);
-        coutTotal += j.cout;
-        juge = lireVerdictJuge(j.texte);
-      } catch (err) {
-        juge = { ok: false, raison: err instanceof Error ? err.message : String(err) };
-      }
+      const j = jugerAvecUneReprise(() => sansOutil(p.consigneJuge, demandeAuJuge(s, partie.echanges, partie.reponses), p.reglages));
+      coutTotal += j.cout;
+      juge = j.juge;
     }
     if (!existsSync(rapports)) mkdirSync(rapports, { recursive: true });
     const fichier = join(rapports, `${debut.replace(' UTC', '').replace(/[: ]/g, '-')}-${s.id}.md`);

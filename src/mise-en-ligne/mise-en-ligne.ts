@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { DELAI_SCENARIO_MAX_S, DELAI_SCENARIO_MIN_S } from '../../web/lib/partage/repondeur-modes';
 import type { EtatVue, ResultatAction, VueMiseEnLigne } from '../../web/lib/partage/mise-en-ligne';
+import { EN_VALIDATION_CHEZ_META } from '../api/modele-envoi';
 import { makeJournal, type AuditSink } from '../audit/journal';
 import { canonique } from '../campaign/confirmation';
 import { estUuid } from '../http/scope';
@@ -11,7 +12,7 @@ import { corpsRefusFonction, refusFonction } from '../offres/refus';
 import type { Fonction } from '../offres/offres';
 import { choisirRepondeur, type DepsReglageRepondeur } from '../repondeur/reglage';
 import type { WorkflowGraph, WorkflowNode } from '../workflow/graph';
-import type { DepsPublication } from '../workflow/modeles-de-bloc';
+import { modelesDuGraphe, type DepsPublication } from '../workflow/modeles-de-bloc';
 import { blocsQuiRetiennentPerdus } from '../workflow/recette-graphe';
 import { ceQuiPart, type DepsCeQuiPart } from './ce-qui-part';
 import { controlesDePublication } from '../workflow/publication';
@@ -130,6 +131,35 @@ const SCENARIO_INCONNU = 'scénario introuvable dans cet espace';
 const sansPositions = (g: WorkflowGraph): unknown => ({ edges: g.edges, nodes: g.nodes.map(({ position: _p, ...reste }) => reste) });
 const memeForme = (a: WorkflowGraph, b: WorkflowGraph): boolean => canonique(sansPositions(a)) === canonique(sansPositions(b));
 
+/** Le code du refus d'un template encore en validation : le clic le dit à part, le même bouton resservira. */
+const MODELE_EN_VALIDATION = 'modele_en_validation';
+
+/**
+ * 🔴 UN TEMPLATE EN VALIDATION CHEZ META NE SE MET PAS EN LIGNE AU OUI (décision de Julien du 2026-12-08). Claude écrit le
+ * brouillon d'un scénario dont un template attend Meta (`templateResolu`, `src/workflow/scenarios-api.ts`) : c'est le
+ * bouton qui attend l'approbation, relue chez Meta hors de tout cache à la préparation ET au clic (`relever`), sinon le
+ * scénario partirait en ligne et chaque envoi serait refusé (`statutQuiBloque`, `src/workflow/envois-bloc.ts`). Seule
+ * l'ATTENTE se juge ici : un template refusé, en pause ou supprimé passe comme avant (relecture du lot, une restauration
+ * de secours ne doit pas buter sur un template sans rapport). Un template de BLOC (une ligne de `modeles_de_bloc`) n'est
+ * pas lu : la publication le juge et PROGRAMME la mise en ligne tant qu'il est en validation (`jugerPublication`). Un
+ * statut illisible (Meta injoignable) : 503, et le bouton reste valable (`accepter`).
+ */
+async function modeleEnValidation(deps: DepsPublication, tenant: string, g: WorkflowGraph): Promise<Issue<never> | null> {
+  const paires = modelesDuGraphe(g);
+  if (paires.length === 0) return null;
+  const deBloc = new Set((await deps.lignes.desModeles(tenant, paires)).map((l) => `${l.modele}|${l.langue}`));
+  const lus = await Promise.all(paires.filter((p) => !deBloc.has(`${p.modele}|${p.langue}`))
+    .map(async (p) => ({ ...p, lu: await deps.statutModele(tenant, p.modele, p.langue).catch(() => null) })));
+  for (const { modele, langue, lu } of lus) {
+    const nom = `le template « ${modele} » (${langue})`;
+    if (lu === null) return refus(503, `${nom} ne se lit pas chez Meta pour le moment`);
+    if (lu !== 'inconnu' && EN_VALIDATION_CHEZ_META.has(lu.statut.trim().toUpperCase())) {
+      return refus(409, `${nom} attend encore l’approbation de Meta : la mise en ligne se prépare une fois qu’il est approuvé`, { code: MODELE_EN_VALIDATION });
+    }
+  }
+  return null;
+}
+
 interface Releve {
   gardees: ActionGardee[];
   /** L'état relu autour de chaque action (ce qui est en ligne, le répondeur actuel) : il entre dans l'empreinte. */
@@ -205,6 +235,8 @@ async function relever(deps: DepsMisesEnLigne, tenant: string, demandes: readonl
     // Meta, lui, se fait à l'exécution, comme à la publication.
     const controle = await controlesDePublication(gardee.graphe, wf.id, () => deps.scenarios.list(tenant, 'general'), 'general');
     if (controle !== null) return refus(422, `le scénario « ${wf.name} » ne peut pas être publié : ${controle.message}`, { code: controle.code });
+    const attente = await modeleEnValidation(deps.publication, tenant, gardee.graphe);
+    if (attente !== null) return attente;
     gardees.push(gardee);
     // 🔴 Ce que la page nomme de ce qui part (relecture de la 7g-8) : relu au clic avec le reste, un appel, une boîte ou un
     // modèle changé depuis la préparation (ses variables, sa méthode, son système) change l'empreinte, et le clic est refusé.
@@ -565,6 +597,11 @@ export async function accepter(deps: DepsMisesEnLigne, tenant: string, id: strin
     // Une lecture chez un tiers en panne (503, lot « parité du lot 1 ») n'est pas un changement : le bouton reste valable.
     if (!r.ok && r.statut === 503) {
       return refus(503, `${r.erreur} : rien n’est parti, et ce bouton reste valable. Recliquez dans un instant.`, { code: 'indisponible' });
+    }
+    // Un template encore en validation chez Meta (relecture du lot du 2026-12-08) : rien de ce qui a été montré n'a changé,
+    // et le même bouton resservira une fois le template approuvé.
+    if (!r.ok && r.details?.code === MODELE_EN_VALIDATION) {
+      return refus(409, `${r.erreur}. Rien n’est parti, et ce bouton reste valable : recliquez à ce moment-là.`, { code: MODELE_EN_VALIDATION });
     }
     if (!r.ok) {
       return refus(409, `ce qui vous a été montré n’est plus possible : ${r.erreur}. Demandez à Claude de préparer à nouveau la mise en ligne.`, { code: 'impossible' });
