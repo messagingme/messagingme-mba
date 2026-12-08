@@ -301,6 +301,15 @@ export const CONSTRUIRE: readonly FamilleCapacites[] = [
       },
       {
         texte: {
+          fr: 'Votre portail HubSpot relié par Claude : l’analyse de chaque conversation sur la fiche, les tâches, l’Inbox HubSpot et la réponse depuis la carte.',
+          en: 'Your HubSpot portal connected by Claude: each conversation’s analysis on the record, the tasks, the HubSpot Inbox and replies from the card.',
+        },
+        icone: 'addressBook',
+        lien: { page: { fr: '/solutions/deep-hubspot-integration/', en: '/en/solutions/deep-hubspot-integration/' } },
+        outils: ['connect_hubspot', 'set_hubspot_features'],
+      },
+      {
+        texte: {
           fr: 'Votre boutique WooCommerce branchée par Claude, sans extension : confirmation de commande et message de commande terminée sur WhatsApp.',
           en: 'Your WooCommerce store connected by Claude, with no plugin: order confirmation and completed order message on WhatsApp.',
         },

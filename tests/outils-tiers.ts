@@ -13,13 +13,14 @@
  * avec sa carte dans Tools > Intégrations et ses outils de Claude (`get_klaviyo_state`...), nommée comme Shopify, qui
  * n'a jamais été dans cette liste. La décision de Julien de la construire (« A, puis B, puis C », le même jour) l'emporte
  * sur celle du 2026-09-24, prise quand Klaviyo n'était qu'un outil du client parmi d'autres.
+ * HubSpot en est sorti le 2026-12-08 pour la même raison (lot 7 du CSM, livraison 7.8) : ses outils de Claude
+ * (`get_hubspot_state`...), décidés par Julien le même jour, portent son nom, que la page MCP montre forcément.
  */
 export const OUTILS_TIERS: ReadonlyArray<readonly [string, RegExp]> = [
   ['Batch', /(?<![/\w])batch(?!\w)/i],
   ['Brevo', /Brevo/i],
   ['Salesforce', /Salesforce|SFMC/],
   ['Splio', /Splio/i],
-  ['HubSpot', /HubSpot/i],
   ['Braze', /Braze/i],
   ['Zapier', /Zapier/i],
   ['smsmode', /smsmode/i],

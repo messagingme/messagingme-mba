@@ -380,6 +380,16 @@ export const CATALOGUE_MCP = {
   disconnect_klaviyo: { scope: 'mcp:write', exigePersonne: true },
   sync_klaviyo_segments: { scope: 'mcp:write', exigePersonne: true },
   /**
+   * HubSpot (lot 7 du CSM, livraison 7.8) : les MÊMES gestes que Tools > Intégrations > HubSpot et l'Accueil, au nom d'une
+   * personne comme Klaviyo et le RCS. Relier passe par le lien que l'outil rend et qu'un administrateur du portail approuve.
+   */
+  get_hubspot_state: { scope: 'mcp:read', exigePersonne: true },
+  connect_hubspot: { scope: 'mcp:write', exigePersonne: true },
+  set_hubspot_features: { scope: 'mcp:write', exigePersonne: true },
+  set_hubspot_inbox: { scope: 'mcp:write', exigePersonne: true },
+  set_hubspot_sync: { scope: 'mcp:write', exigePersonne: true },
+  disconnect_hubspot: { scope: 'mcp:write', exigePersonne: true },
+  /**
    * Le RCS (lot 7 du CSM, livraison 7.6) : le canal de l'Accueil et la bibliothèque de messages, l'Entreprise seule, au nom
    * d'une personne comme Klaviyo (la clé du fournisseur passe par `connect_rcs_channel`, essayée puis chiffrée, jamais rendue).
    */

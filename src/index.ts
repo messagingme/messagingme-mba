@@ -170,6 +170,7 @@ import { servirLigneHubspot, type DepsCircuitHubspot, type EvenementDeLigne } fr
 import { balayerRendezVous, type DepsRendezVous } from './hubspot/rendez-vous';
 import type { HubspotInboxRouteDeps } from './http/hubspot-inbox';
 import type { HubspotChoixRouteDeps } from './http/hubspot-choix';
+import type { HubspotInstallRouteDeps } from './http/hubspot-install';
 import type { HubspotChampsRouteDeps } from './http/hubspot-champs';
 import type { HubspotEventRouteDeps } from './http/hubspot-events';
 import { etatLigneHubspot, type HubspotConversationDeps } from './http/hubspot-conversation';
@@ -3108,6 +3109,49 @@ async function main(): Promise<void> {
     },
   };
 
+  /**
+   * HUBSPOT, LES MÊMES DÉPENDANCES POUR LES ROUTES ET POUR CLAUDE (lot 7 du CSM, livraison 7.8) : le choix des fonctions et
+   * l'Inbox (montés seulement avec un connecteur, qui lit le portail et pose le mode des tâches ; sans lui, leurs routes
+   * n'existent pas et leurs outils refusent), et le lien d'installation (toujours monté, 503 sans configuration).
+   */
+  const depsHubspotConnecteur = hubspotSuppression
+    ? {
+        choix: {
+          poserChoix: (t: string, c: ChoixHubspotEcrit) => settingsStore.poserChoixHubspot(t, c),
+          fonctions: async (t: string) => (await offres.offreDe(t)).droits.fonctions,
+          // `passage` et `injoignable` aussi : l'outil garde la valeur en vigueur d'un champ qu'il ne reçoit pas.
+          choixEnVigueur: async (t: string) => {
+            const [c, s] = await Promise.all([settingsStore.lireChoixHubspot(t), settingsStore.get(t)]);
+            return {
+              analyse: c.analyse, passage: c.passage, injoignable: c.injoignable, reponse: c.reponse, modeles: c.modeles,
+              workflows: c.workflows, automations: c.automations, stop: c.stop, listes: s.hubspotListsEnabled, valideLe: c.valideLe,
+            };
+          },
+          portail: lirePortailHubspot,
+          numeroPrincipal: (t: string) => phoneStatusStore.getPhoneNumber(t),
+          allumerSynchro: async (phoneNumberId: string, t: string) => { await phoneStatusStore.setHubspotConnected(phoneNumberId, t, true); },
+          poserModeTaches: (t: string, mode: ModeTaches) => poserModeTaches(hubspotSuppression, t, mode),
+        } satisfies HubspotChoixRouteDeps,
+        // Les conversations dans l'Inbox HubSpot (lot 1 de l'Inbox) : choisir la boîte où la ligne WhatsApp est branchée.
+        inbox: {
+          store: new PgInboxHubspotStore(pool),
+          fonctions: async (t: string) => (await offres.offreDe(t)).droits.fonctions,
+          connecteur: {
+            boites: (t: string) => lireBoitesInbox(hubspotSuppression, t),
+            brancher: (c: { tenantId: string; ligne: string; inboxId: string; nom: string }) => brancherInbox(hubspotSuppression, c),
+            debrancher: (c: { tenantId: string; ligne: string }) => debrancherInbox(hubspotSuppression, c),
+          },
+        } satisfies HubspotInboxRouteDeps,
+      }
+    : null;
+  // Émission du lien d'install/re-consentement HubSpot signé (admin-only). Vide si l'origine publique du connecteur
+  // ou le secret ne sont pas configurés -> la route répond 503, le front garde son bouton.
+  const depsHubspotInstall: HubspotInstallRouteDeps = {
+    audit: auditSink,
+    connectorPublicUrl: config.HUBSPOT_CONNECTOR_PUBLIC_URL,
+    serviceSecret: config.HUBSPOT_SERVICE_SECRET,
+  };
+
   const app = buildServer({
     /**
      * 🔴 Le compteur des plafonds de débit, PARTAGÉ par toutes les copies de l'API (migration 0186). Oublié,
@@ -3711,42 +3755,15 @@ async function main(): Promise<void> {
           },
         }
       : {}),
-    // Émission du lien d'install/re-consentement HubSpot signé (admin-only). Vide si l'origine publique du connecteur
-    // ou le secret ne sont pas configurés -> la route répond 503, le front garde son bouton.
-    hubspotInstall: {
-      audit: auditSink,
-      connectorPublicUrl: config.HUBSPOT_CONNECTOR_PUBLIC_URL,
-      serviceSecret: config.HUBSPOT_SERVICE_SECRET,
-    },
-    // Le choix des fonctions HubSpot (lot 1bis) : monté seulement avec un connecteur, qui lit le portail et pose le
-    // mode des tâches. Sans lui, la route n'existe pas (404) et l'écran garde « Connecter HubSpot ».
-    ...(hubspotSuppression
+    // Le lien d'installation HubSpot : le MÊME objet que l'outil `connect_hubspot` (`depsHubspotInstall`, plus haut).
+    hubspotInstall: depsHubspotInstall,
+    // Le choix des fonctions HubSpot (lot 1bis) et l'Inbox : montés seulement avec un connecteur, les MÊMES objets que
+    // leurs outils (`depsHubspotConnecteur`, plus haut). Sans lui, les routes n'existent pas (404) et l'écran garde
+    // « Connecter HubSpot ».
+    ...(hubspotSuppression && depsHubspotConnecteur
       ? {
-          hubspotChoix: {
-            poserChoix: (t: string, c: ChoixHubspotEcrit) => settingsStore.poserChoixHubspot(t, c),
-            fonctions: async (t: string) => (await offres.offreDe(t)).droits.fonctions,
-            choixEnVigueur: async (t: string) => {
-              const [c, s] = await Promise.all([settingsStore.lireChoixHubspot(t), settingsStore.get(t)]);
-              return {
-                analyse: c.analyse, reponse: c.reponse, modeles: c.modeles, workflows: c.workflows, automations: c.automations,
-                stop: c.stop, listes: s.hubspotListsEnabled, valideLe: c.valideLe,
-              };
-            },
-            portail: lirePortailHubspot,
-            numeroPrincipal: (t: string) => phoneStatusStore.getPhoneNumber(t),
-            allumerSynchro: async (phoneNumberId: string, t: string) => { await phoneStatusStore.setHubspotConnected(phoneNumberId, t, true); },
-            poserModeTaches: (t: string, mode: ModeTaches) => poserModeTaches(hubspotSuppression, t, mode),
-          } satisfies HubspotChoixRouteDeps,
-          // Les conversations dans l'Inbox HubSpot (lot 1 de l'Inbox) : choisir la boîte où la ligne WhatsApp est branchée.
-          hubspotInbox: {
-            store: new PgInboxHubspotStore(pool),
-            fonctions: async (t: string) => (await offres.offreDe(t)).droits.fonctions,
-            connecteur: {
-              boites: (t: string) => lireBoitesInbox(hubspotSuppression, t),
-              brancher: (c: { tenantId: string; ligne: string; inboxId: string; nom: string }) => brancherInbox(hubspotSuppression, c),
-              debrancher: (c: { tenantId: string; ligne: string }) => debrancherInbox(hubspotSuppression, c),
-            },
-          } satisfies HubspotInboxRouteDeps,
+          hubspotChoix: depsHubspotConnecteur.choix,
+          hubspotInbox: depsHubspotConnecteur.inbox,
           // Les champs HubSpot à importer (lot 2 du 2026-11-02) : la liste vit chez le connecteur, les champs de fiche
           // sont déclarés ici AVANT qu'elle y soit posée. Tenu par `tests/hubspot-workflow-cablage.test.ts`.
           hubspotChamps: {
@@ -4786,6 +4803,8 @@ async function main(): Promise<void> {
         klaviyo: depsKlaviyo,
         // Le RCS (lot 7 du CSM, livraison 7.6) : le MÊME câblage que l'Accueil et la page Messages RCS.
         rcs: { canal: depsCanalRcs, messages: rcsMessageStore },
+        // HubSpot (lot 7 du CSM, livraison 7.8) : les MÊMES objets que Tools > Intégrations > HubSpot et l'Accueil.
+        hubspot: { connecteur: depsHubspotConnecteur, installation: depsHubspotInstall, compte: depsAccount },
         // L'intégration WooCommerce (lot 2, temps 2b) : la MÊME gestion que la carte et l'écran Automation ; le magasin ENTIER.
         woocommerce: { gestion: gestionWoo, lignes: lignesWoo, store: wooStore, reprise: repriseWoo },
         // L'intégration Calendly (tâche 9) : la MÊME lecture que la carte, le magasin ENTIER (ses méthodes lisent `this`).

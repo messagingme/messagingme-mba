@@ -61,9 +61,8 @@ interface BlocDeLEditeur {
  * `tests/parite-editeur.test.ts` lie chaque entrée à un graphe minimal de la console que `decompilerGraphe` refuse pour
  * elle (`scenario_not_describable`), et le même graphe sans le bloc se décrit : le jour où la recette apprend l'un d'eux,
  * le test rougit et dit de retirer son entrée (et le bloc de la liste que nomme la description de `get_scenario`, qui en
- * cite une partie). Le bloc « Message RCS », que la recette ne dit pas non plus, n'est pas laissé à l'éditeur : il attend
- * le lot 7, où `OFFRES_SUPERIEURES` le nomme (`tests/parite/offres-superieures.ts`, `RCS`). L'envoi à l'agent de Meta
- * (« Envoyer au MBA ») y est entré avec la livraison 7.5 du lot 7 (`{ "vers_mba": {} }`).
+ * cite une partie). L'envoi à l'agent de Meta (« Envoyer au MBA ») y est entré avec la livraison 7.5 du lot 7
+ * (`{ "vers_mba": {} }`), le bloc « Message RCS » avec la 7.7 (`{ "rcs": … }`).
  */
 export const RESTE_A_L_EDITEUR = {
   // Le saut vers un bloc de n'importe quel scénario de l'espace, par son code public (RC5).
@@ -294,14 +293,15 @@ export const ADRESSES: Readonly<Record<string, Decision>> = {
   'GET /api-keys': outil('list_api_keys'),
   'DELETE /api-keys/:id': outil('revoke_api_key'),
 
-  // HubSpot, resté ouvert au Pro pour pouvoir débrancher (hubspotInbox, hubspotChoix, account, settings)
-  'GET /hubspot/inbox': lot7('HubSpot'),
-  'PUT /hubspot/inbox': lot7('HubSpot'),
-  'PUT /hubspot/choix': lot7('HubSpot'),
-  'POST /hubspot/deconnexion': lot7('HubSpot'),
-  'PATCH /phone-numbers/:phoneNumberId/hubspot': lot7('HubSpot'),
-  'PATCH /settings/hubspot-lists': lot7('HubSpot'),
-  'PATCH /settings/hubspot-actif': lot7('HubSpot'),
+  // HubSpot, resté ouvert au Pro pour pouvoir débrancher (hubspotInbox, hubspotChoix, account, settings) : ses outils au lot 7
+  // du CSM, livraison 7.8 (plan `docs/superpowers/plans/2026-12-08-csm-lot7-hubspot.md`), les MÊMES fonctions que ses routes.
+  'GET /hubspot/inbox': outil('get_hubspot_state'),
+  'PUT /hubspot/inbox': outil('set_hubspot_inbox'),
+  'PUT /hubspot/choix': outil('set_hubspot_features'),
+  'POST /hubspot/deconnexion': outil('disconnect_hubspot'),
+  'PATCH /phone-numbers/:phoneNumberId/hubspot': outil('set_hubspot_sync', 'disconnect_hubspot'),
+  'PATCH /settings/hubspot-lists': exclue('la route d’avant le lot 1bis, qu’aucun écran n’appelle plus : les listes se règlent par le choix des fonctions (`lists` de set_hubspot_features), qui juge l’offre, quand cette route ne la juge pas'),
+  'PATCH /settings/hubspot-actif': ecran('l’affichage du bloc HubSpot de l’Accueil (`hubspotActif`), qui ne relie ni ne coupe rien : get_hubspot_state dit l’état réel'),
 
   // L'offre et ses paiements (offre, creditPaiement, offrePaiement)
   'GET /offre': outil('get_plan'),

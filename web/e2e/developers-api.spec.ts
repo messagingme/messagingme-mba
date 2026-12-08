@@ -78,9 +78,10 @@ const COMMANDES: Partial<Record<CleDePage, number>> = { accueil: 1, quickstart: 
 
 /**
  * La copie de `tests/outils-tiers.ts` (un e2e ne lit pas `tests/`), Batch à part ci-dessous : `tests/outils-tiers-parite.test.ts`
- * exige les mêmes noms. Klaviyo en est sorti avec la liste racine (intégration livrée, lot B2) : la page MCP le nomme.
+ * exige les mêmes noms. Klaviyo en est sorti avec la liste racine (intégration livrée, lot B2) : la page MCP le nomme ;
+ * HubSpot aussi (ses outils de Claude, lot 7 du CSM, livraison 7.8).
  */
-const OUTILS_TIERS = /custom_id|Universal Channel|Brevo|Salesforce|SFMC|Splio|HubSpot|Braze|Zapier|smsmode|uchat/i;
+const OUTILS_TIERS = /custom_id|Universal Channel|Brevo|Salesforce|SFMC|Splio|Braze|Zapier|smsmode|uchat/i;
 
 test.describe('Developers : la documentation de l’API, page par page', () => {
   for (const p of PAGES_DOC) {

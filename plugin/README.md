@@ -132,6 +132,7 @@ Each line leads to its page: the use case with its film and its code, or the doc
 - [Your Shopify store connected by Claude: order confirmation, shipping notice, checkout reminder, and your subscribed customers imported.](https://app.messagingme.fr/en/solutions/shopify-stores/) (`connect_shopify`, `set_shopify_message`, `import_shopify_customers`)
 - [Your Klaviyo account connected by Claude: your Klaviyo segments become WhatsApp campaign audiences.](https://app.messagingme.fr/en/solutions/klaviyo/) (`connect_klaviyo`, `sync_klaviyo_segments`; Pro plan)
 - [Your RCS channel connected by Claude, and your RCS messages (card, carousel, buttons) saved in the library, ready for your campaigns.](https://app.messagingme.fr/en/rcs-sms-whatsapp-comparison/) (`connect_rcs_channel`, `create_rcs_message`; Enterprise plan)
+- [Your HubSpot portal connected by Claude: each conversation’s analysis on the record, the tasks, the HubSpot Inbox and replies from the card.](https://app.messagingme.fr/en/solutions/deep-hubspot-integration/) (`connect_hubspot`, `set_hubspot_features`; Enterprise plan)
 - [Your WooCommerce store connected by Claude, with no plugin: order confirmation and completed order message on WhatsApp.](https://app.messagingme.fr/en/integrations/) (`connect_woocommerce`, `set_woocommerce_automation`)
 - [Calendly connected to your workspace: Claude builds the WhatsApp confirmation and reminder of each meeting booked.](https://app.messagingme.fr/en/integrations/) (`get_calendly_state`, `create_automation`; Pro plan)
 - [Google Sheets connected to your workspace: Claude sets up the scenario that writes each contact’s row in your tracking Sheet.](https://app.messagingme.fr/en/integrations/) (`get_google_sheets_state`, `update_scenario`; Pro plan)
@@ -198,6 +199,7 @@ The tools of the MCP server, by family:
 - **Chat bubble**: `list_widgets`, `create_widget`, `update_widget`, `delete_widget`
 - **Shopify store**: `connect_shopify`, `set_shopify_message`, `get_shopify_state`, `preview_shopify_customers`, `import_shopify_customers`, `preview_shopify_order_history`, `import_shopify_order_history`, `get_shopify_order_history`, `sync_shopify_customer_tags`, `disconnect_shopify`, `resume_shopify_store`, `withdraw_shopify_consent`, `get_shopify_purchases`
 - **Klaviyo**: `get_klaviyo_state`, `connect_klaviyo`, `sync_klaviyo_segments`, `disconnect_klaviyo`
+- **HubSpot**: `get_hubspot_state`, `connect_hubspot`, `set_hubspot_features`, `set_hubspot_inbox`, `set_hubspot_sync`, `disconnect_hubspot`
 - **RCS**: `get_rcs_channel`, `connect_rcs_channel`, `disconnect_rcs_channel`, `list_rcs_messages`, `create_rcs_message`, `update_rcs_message`, `delete_rcs_message`
 - **WooCommerce store**: `connect_woocommerce`, `set_woocommerce_automation`, `get_woocommerce_state`, `preview_woocommerce_order_history`, `import_woocommerce_order_history`, `get_woocommerce_order_history`, `disconnect_woocommerce`
 - **Calendly**: `get_calendly_state`

@@ -559,6 +559,24 @@ describe('toggle HubSpot par numéro (PATCH .../hubspot)', () => {
     await server.close();
   });
 
+  it('🔴 les refus du corps, mot pour mot et dans leur ordre ; un champ en trop reste ignoré (livraison 7.8 : lu par corpsSynchroHubspot)', async () => {
+    const { server, hubspotCalls } = app();
+    const refus = async (payload: Record<string, unknown>) => {
+      const res = await server.inject({ method: 'PATCH', url, ...h(adminTok), payload });
+      return { code: res.statusCode, error: res.json<{ error?: string }>().error };
+    };
+    expect(await refus({ connected: 'yes' })).toEqual({ code: 400, error: 'connected requis (booléen)' });
+    expect(await refus({})).toEqual({ code: 400, error: 'connected requis (booléen)' });
+    expect(await refus({ action: 'nope' })).toEqual({ code: 400, error: 'connected requis (booléen)' });
+    expect(await refus({ connected: false, action: 'nope' })).toEqual({ code: 400, error: "action invalide ('pause' ou 'disconnect')" });
+    expect(await refus({ connected: false, action: null })).toEqual({ code: 400, error: "action invalide ('pause' ou 'disconnect')" });
+    expect(hubspotCalls).toEqual([]);
+    const ok = await server.inject({ method: 'PATCH', url, ...h(adminTok), payload: { connected: false, autre: 1 } });
+    expect(ok.statusCode).toBe(200);
+    expect(hubspotCalls).toEqual([{ id: 'PN1', tenant: 't1', connected: false }]);
+    await server.close();
+  });
+
   it('disconnect mais canal connecteur non configuré (dep absente) -> 503, aucun reset local', async () => {
     const { server, disconnectTenantCalls } = app({ disconnectHubspot: undefined });
     const res = await server.inject({ method: 'PATCH', url, ...h(adminTok), payload: { connected: false, action: 'disconnect' } });

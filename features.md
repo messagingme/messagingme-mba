@@ -7121,6 +7121,28 @@ enregistrés, comme l'Accueil et la page Contenu > Messages RCS.
 déploiement de l'API qui la porte. En Pro et en Business, ces outils
 restent visibles et renvoient à l'offre Entreprise.
 
+### HubSpot depuis Claude (2026-12-08)
+
+**À quoi ça sert.** Relier le portail HubSpot du client et régler ce qui passe entre Messaging Me et HubSpot sans ouvrir
+la console : Claude lit l'état (le portail, les fonctions, la synchro du numéro, l'Inbox HubSpot), donne le lien
+d'installation qu'un administrateur du portail approuve, allume ou éteint chaque fonction, branche l'Inbox HubSpot, met
+la synchro en pause et la reprend, et déconnecte, comme Tools > Intégrations > HubSpot et l'Accueil.
+
+- **Les fonctions** : l'analyse de chaque conversation sur la fiche, la tâche quand un client demande un humain, le
+  contact injoignable, la réponse depuis la carte HubSpot et ses modèles, l'action de workflow, les automations d'étape
+  et de rendez-vous, la case STOP, les listes en audience. Chacune s'allume tout de suite, comme dans la console ; l'offre
+  se juge à l'allumage. « Créer des tâches » vaut pour tout le portail, donc aussi pour les autres espaces qui le
+  partagent : Claude demande avant de le changer.
+- **L'Inbox HubSpot** : la ligne WhatsApp branchée sur une boîte du portail, changée ou débranchée.
+- **La synchro** : en pause, l'analyse, l'Inbox, l'action de workflow et les listes s'arrêtent ; les automations d'étape
+  et de rendez-vous continuent. La reprise rattrape les analyses manquées.
+- **La déconnexion** : l'espace est délié du portail, comme la « Déconnexion complète » de l'Accueil ; se reconnecter
+  redemande l'accord dans HubSpot.
+- **Pas encore** : les automations HubSpot, les champs importés et l'import d'une liste depuis Claude (livraison suivante).
+
+**Statut** : écrit le 8 décembre 2026, en ligne au déploiement de l'API qui le porte. Le lien d'installation est réservé
+à l'offre Entreprise, comme dans la console ; le reste suit l'offre de chaque fonction.
+
 ### Les chiffres de l'espace, pour les graphiques de Claude (2026-10-13)
 
 **À quoi ça sert.** On demande à Claude « fais-moi un graphique de mes envois du mois » ou « comment évolue la

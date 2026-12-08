@@ -1,4 +1,5 @@
 import type { FastifyInstance } from 'fastify';
+import { z } from 'zod';
 import type { Guard } from '../auth/middleware';
 import { computeAccountStatus, normalizeQuality, type AccountSignals, type QualityRating } from '../account/service';
 import type { PullResult, PhoneStatusPatch } from '../account/pull';
@@ -221,31 +222,63 @@ export async function lireEtatDuCompte(deps: DepsEtatDuCompte, tenant: string): 
   return body;
 }
 
+/**
+ * Déconnexion complète du portail, partagée par ses deux portes (celle d'un numéro, celle de l'espace) et par l'outil
+ * `disconnect_hubspot` (lot 7 du CSM, livraison 7.8). On délie le portail côté connecteur (qui révoque le token si dernier
+ * espace), puis on coupe en base seulement si l'appel a réussi : l'inverse laisserait mba « coupé » pendant que le portail
+ * pousse encore. Tous les numéros de l'espace passent coupés. Le journal d'audit reste à la porte, qui le signe.
+ */
+export async function deconnecterPortailHubspot(
+  deps: Pick<AccountRouteDeps, 'disconnectHubspot' | 'numeros'>, tenant: string,
+): Promise<{ ok: true; disconnected: boolean } | { ok: false; code: 502 | 503; error: string }> {
+  if (!deps.disconnectHubspot) return { ok: false, code: 503, error: 'canal de déconnexion HubSpot indisponible' };
+  let result: { disconnected: boolean; revoked: boolean };
+  try {
+    result = await deps.disconnectHubspot(tenant);
+  } catch (err) {
+    // eslint-disable-next-line no-console
+    console.error('disconnectHubspot (connecteur) échoué, reset local NON appliqué (anti-drift):', messageDe(err));
+    // 502 gardé : c'est notre panne (le connecteur est un service à nous, déjà rejoué par `withRetry`), et l'écran
+    // ne lit pas ce corps (il annule sa bascule optimiste). Le jour où il affichera `error`, ce code passe en 422.
+    return { ok: false, code: 502, error: 'échec de la déconnexion côté connecteur HubSpot' };
+  }
+  await deps.numeros.disconnectHubspotTenant(tenant);
+  return { ok: true, disconnected: result.disconnected };
+}
+
+/**
+ * La synchro HubSpot d'un numéro, coupée (pause) ou reprise, partagée par la route et par `set_hubspot_sync` (livraison
+ * 7.8). 🔴 Scopée espace en SQL : un admin ne peut pas basculer le numéro d'un autre client. Une reprise après pause
+ * déclenche le rattrapage, au mieux : un échec d'enfilement ne fait jamais échouer la bascule (les marques pending_catchup
+ * restent, un futur resume les rejouera, et le balayage du worker aussi).
+ */
+export async function basculerSynchroHubspot(
+  deps: Pick<AccountRouteDeps, 'numeros' | 'enqueueHubspotCatchup'>, tenant: string, phoneNumberId: string, connected: boolean,
+): Promise<{ updated: false } | { updated: true; catchupTriggered: boolean }> {
+  const { updated, resumedFrom } = await deps.numeros.setHubspotConnected(phoneNumberId, tenant, connected);
+  if (!updated) return { updated: false };
+  let catchupTriggered = false;
+  if (resumedFrom !== null) {
+    catchupTriggered = await deps.enqueueHubspotCatchup(tenant).then(() => true).catch((err) => {
+      // Journalisé (pas silencieux) : le filet de sécurité (sweep worker) rejouera les marques restées, donc pas
+      // de perte même si cet enqueue immédiat échoue.
+      // eslint-disable-next-line no-console
+      console.error('enqueueHubspotCatchup échoué (best-effort ; le sweep rattrapera):', messageDe(err));
+      return false;
+    });
+  }
+  return { updated: true, catchupTriggered };
+}
+
+/**
+ * Le corps de la bascule HubSpot d'un numéro : `connected`, et `action` facultative. Lu par ce schéma depuis la livraison
+ * 7.8 (la parité des champs le compare à l'outil), avec les MÊMES refus qu'à la main ; un champ en trop reste ignoré.
+ */
+export const corpsSynchroHubspot = z.object({ connected: z.boolean(), action: z.enum(['pause', 'disconnect']).optional() });
+
 export function registerAccount(app: FastifyInstance, deps: AccountRouteDeps, garde: Guard): void {
   const opts = { preHandler: garde };
   const journal = makeJournal(deps.audit);
-
-  /**
-   * Déconnexion complète du portail, partagée par ses deux portes (celle d'un numéro, celle de l'espace). On délie
-   * le portail côté connecteur (qui révoque le token si dernier espace), puis on coupe en base seulement si l'appel
-   * a réussi : l'inverse laisserait mba « coupé » pendant que le portail pousse encore. Tous les numéros de
-   * l'espace passent coupés.
-   */
-  async function deconnecterPortail(tenant: string): Promise<{ ok: true; disconnected: boolean } | { ok: false; code: 502 | 503; error: string }> {
-    if (!deps.disconnectHubspot) return { ok: false, code: 503, error: 'canal de déconnexion HubSpot indisponible' };
-    let result: { disconnected: boolean; revoked: boolean };
-    try {
-      result = await deps.disconnectHubspot(tenant);
-    } catch (err) {
-      // eslint-disable-next-line no-console
-      console.error('disconnectHubspot (connecteur) échoué, reset local NON appliqué (anti-drift):', messageDe(err));
-      // 502 gardé : c'est notre panne (le connecteur est un service à nous, déjà rejoué par `withRetry`), et l'écran
-      // ne lit pas ce corps (il annule sa bascule optimiste). Le jour où il affichera `error`, ce code passe en 422.
-      return { ok: false, code: 502, error: 'échec de la déconnexion côté connecteur HubSpot' };
-    }
-    await deps.numeros.disconnectHubspotTenant(tenant);
-    return { ok: true, disconnected: result.disconnected };
-  }
 
   /**
    * Déconnexion complète d'un espace sans numéro : un espace peut relier un portail sans numéro, et l'interrupteur
@@ -254,7 +287,7 @@ export function registerAccount(app: FastifyInstance, deps: AccountRouteDeps, ga
    */
   app.post('/tenants/:tenantId/hubspot/deconnexion', opts, async (req, reply) => {
     const tenant = espaceVerifie(req);
-    const r = await deconnecterPortail(tenant);
+    const r = await deconnecterPortailHubspot(deps, tenant);
     if (!r.ok) return reply.code(r.code).send({ error: r.error });
     await journal(tenant, req, 'hubspot.deconnecte', { kind: 'tenant', id: tenant }, { porte: 'espace', delie: r.disconnected });
     return reply.code(200).send({ hubspotConnected: false, disconnected: r.disconnected });
@@ -271,33 +304,23 @@ export function registerAccount(app: FastifyInstance, deps: AccountRouteDeps, ga
   app.patch('/tenants/:tenantId/phone-numbers/:phoneNumberId/hubspot', opts, async (req, reply) => {
     const tenant = espaceVerifie(req);
     const { phoneNumberId } = req.params as { phoneNumberId: string };
-    const body = (req.body ?? {}) as { connected?: unknown; action?: unknown };
-    if (typeof body.connected !== 'boolean') return reply.code(400).send({ error: 'connected requis (booléen)' });
-    if (body.action !== undefined && body.action !== 'pause' && body.action !== 'disconnect') {
-      return reply.code(400).send({ error: "action invalide ('pause' ou 'disconnect')" });
+    const lu = corpsSynchroHubspot.safeParse(req.body ?? {});
+    if (!lu.success) {
+      // Les refus d'avant le schéma, dans le même ordre : `connected` d'abord (Zod suit l'ordre des clés), puis `action`.
+      const champ = lu.error.issues[0]?.path[0];
+      return reply.code(400).send({ error: champ === 'action' ? "action invalide ('pause' ou 'disconnect')" : 'connected requis (booléen)' });
     }
-    // Déconnexion complète, uniquement en coupant : voir `deconnecterPortail`.
+    const body = lu.data;
+    // Déconnexion complète, uniquement en coupant : voir `deconnecterPortailHubspot`.
     if (body.action === 'disconnect') {
       if (body.connected !== false) return reply.code(400).send({ error: 'disconnect impose connected:false' });
-      const r = await deconnecterPortail(tenant);
+      const r = await deconnecterPortailHubspot(deps, tenant);
       if (!r.ok) return reply.code(r.code).send({ error: r.error });
       await journal(tenant, req, 'hubspot.deconnecte', { kind: 'tenant', id: tenant }, { porte: 'numero', delie: r.disconnected });
       return reply.code(200).send({ phoneNumberId, hubspotConnected: false, disconnected: r.disconnected });
     }
-    const { updated, resumedFrom } = await deps.numeros.setHubspotConnected(phoneNumberId, tenant, body.connected);
-    if (!updated) return reply.code(404).send({ error: 'numéro inconnu pour ce tenant' });
-    // Reprise après pause (resumedFrom non-null) -> déclenche le rattrapage. Au mieux : un échec d'enqueue ne fait
-    // jamais échouer le toggle (les marques pending_catchup restent, un futur resume les rejouera).
-    let catchupTriggered = false;
-    if (resumedFrom !== null) {
-      catchupTriggered = await deps.enqueueHubspotCatchup(tenant).then(() => true).catch((err) => {
-        // Journalisé (pas silencieux) : le filet de sécurité (sweep worker) rejouera les marques restées, donc pas
-        // de perte même si cet enqueue immédiat échoue.
-        // eslint-disable-next-line no-console
-        console.error('enqueueHubspotCatchup échoué (best-effort ; le sweep rattrapera):', messageDe(err));
-        return false;
-      });
-    }
-    return reply.code(200).send({ phoneNumberId, hubspotConnected: body.connected, catchupTriggered });
+    const r = await basculerSynchroHubspot(deps, tenant, phoneNumberId, body.connected);
+    if (!r.updated) return reply.code(404).send({ error: 'numéro inconnu pour ce tenant' });
+    return reply.code(200).send({ phoneNumberId, hubspotConnected: body.connected, catchupTriggered: r.catchupTriggered });
   });
 }

@@ -5725,6 +5725,17 @@ Tools marked "OAuth connection required" act on behalf of a person: an API key d
 | sync_klaviyo_segments | mcp:write OAuth connection required | Choose the followed Klaviyo segments and read them: their profiles with a usable mobile become contacts, targetable in campaigns. |
 | disconnect_klaviyo | mcp:write OAuth connection required | Disconnect Klaviyo: the key, the followed segments and their members go, the contacts created stay. |
 
+### HubSpot
+
+| Tool | Scope | What it does |
+| --- | --- | --- |
+| get_hubspot_state | mcp:read OAuth connection required | The HubSpot state: the linked portal, the features turned on, the number sync and the HubSpot Inbox. |
+| connect_hubspot | mcp:write OAuth connection required | The link that connects the HubSpot portal to the workspace, or makes it authorize again, approved by a portal administrator. |
+| set_hubspot_features | mcp:write OAuth connection required | Turn HubSpot features on or off: analysis, tasks, replies from the card, workflows, automations, STOP, lists. |
+| set_hubspot_inbox | mcp:write OAuth connection required | Plug the WhatsApp line into a HubSpot Inbox, or unplug it. |
+| set_hubspot_sync | mcp:write OAuth connection required | Pause or resume the HubSpot sync of a number; resuming catches the analyses up. |
+| disconnect_hubspot | mcp:write OAuth connection required | Disconnect HubSpot: the workspace is unlinked from the portal and its numbers stop syncing. |
+
 ### RCS
 
 | Tool | Scope | What it does |

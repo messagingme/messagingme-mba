@@ -49,6 +49,7 @@ export const FAMILLES_OUTILS: ReadonlyArray<{ readonly titre: string; readonly t
   { titre: 'Chat bubble', titreFr: 'Bulle WhatsApp', outils: ['list_widgets', 'create_widget', 'update_widget', 'delete_widget'] },
   { titre: 'Shopify store', titreFr: 'Boutique Shopify', outils: ['connect_shopify', 'set_shopify_message', 'get_shopify_state', 'preview_shopify_customers', 'import_shopify_customers', 'preview_shopify_order_history', 'import_shopify_order_history', 'get_shopify_order_history', 'sync_shopify_customer_tags', 'disconnect_shopify', 'resume_shopify_store', 'withdraw_shopify_consent', 'get_shopify_purchases'] },
   { titre: 'Klaviyo', titreFr: 'Klaviyo', outils: ['get_klaviyo_state', 'connect_klaviyo', 'sync_klaviyo_segments', 'disconnect_klaviyo'] },
+  { titre: 'HubSpot', titreFr: 'HubSpot', outils: ['get_hubspot_state', 'connect_hubspot', 'set_hubspot_features', 'set_hubspot_inbox', 'set_hubspot_sync', 'disconnect_hubspot'] },
   { titre: 'RCS', titreFr: 'RCS', outils: ['get_rcs_channel', 'connect_rcs_channel', 'disconnect_rcs_channel', 'list_rcs_messages', 'create_rcs_message', 'update_rcs_message', 'delete_rcs_message'] },
   { titre: 'WooCommerce store', titreFr: 'Boutique WooCommerce', outils: ['connect_woocommerce', 'set_woocommerce_automation', 'get_woocommerce_state', 'preview_woocommerce_order_history', 'import_woocommerce_order_history', 'get_woocommerce_order_history', 'disconnect_woocommerce'] },
   { titre: 'Calendly', titreFr: 'Calendly', outils: ['get_calendly_state'] },

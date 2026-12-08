@@ -85,6 +85,7 @@ import { OUTILS_SUPPRESSION, type DepsSuppressionMcp } from './outils-suppressio
 import { OUTILS_SHOPIFY } from './outils-shopify';
 import { OUTILS_KLAVIYO } from './outils-klaviyo';
 import { OUTILS_RCS, type DepsRcsMcp } from './outils-rcs';
+import { OUTILS_HUBSPOT, type DepsHubspotMcp } from './outils-hubspot';
 import { OUTILS_WOOCOMMERCE, type DepsWooMcp } from './outils-woocommerce';
 import { OUTILS_CALENDLY, type DepsEtatCalendly } from './outils-calendly';
 import { OUTILS_GOOGLE_SHEETS, type DepsEtatGoogleSheets } from './outils-google-sheets';
@@ -293,6 +294,11 @@ export interface DepsMcp extends DepsRepondre, DepsChampsMcp, DepsFichesMcp, Dep
    * objets que leurs routes (`depsCanalRcs`, `PgRcsMessageStore`, passés entiers).
    */
   rcs: DepsRcsMcp;
+  /**
+   * HubSpot (lot 7 du CSM, livraison 7.8) : le choix des fonctions, l'Inbox, le lien d'installation et les gestes du compte,
+   * les MÊMES objets que leurs routes (`depsHubspotConnecteur`, `depsHubspotInstall`, `depsAccount`).
+   */
+  hubspot: DepsHubspotMcp;
   /** L'intégration WooCommerce (lot 2, temps 2b) : la MÊME gestion que la carte et l'écran Automation de la console. */
   woocommerce: DepsWooMcp;
   /** L'intégration Calendly (tâche 9 du plan Calendly) : la MÊME lecture que la carte de la console. */
@@ -1677,6 +1683,7 @@ export const OUTILS: OutilMcp[] = [
   ...OUTILS_SHOPIFY,
   ...OUTILS_KLAVIYO,
   ...OUTILS_RCS,
+  ...OUTILS_HUBSPOT,
   ...OUTILS_WOOCOMMERCE,
   // L'intégration Calendly (tâche 9 du plan Calendly) : son état seul, `src/mcp/outils-calendly.ts`.
   ...OUTILS_CALENDLY,

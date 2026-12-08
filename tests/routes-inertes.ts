@@ -1529,6 +1529,27 @@ export const klaviyoInerte: DepsSynchroKlaviyo = {
 /** L'intégration Klaviyo de l'assistant (lot B2) : rien de branché. */
 export const mcpKlaviyoInerte: Pick<DepsMcp, 'klaviyo'> = { klaviyo: klaviyoInerte };
 /** Le RCS de l'assistant (lot 7 du CSM, livraison 7.6) : aucun canal, une bibliothèque vide, et rien ne s'écrit. */
+/**
+ * HubSpot inerte (lot 7 du CSM, livraison 7.8) : sans connecteur, ses outils refusent comme une instance sans HubSpot ; le
+ * lien d'installation n'a ni adresse ni secret (refusé), et aucun geste du compte n'est attendu.
+ */
+export const mcpHubspotInerte: Pick<DepsMcp, 'hubspot'> = {
+  hubspot: {
+    connecteur: null,
+    installation: { connectorPublicUrl: '', serviceSecret: '', audit: journalMuet },
+    compte: {
+      numeros: {
+        getPhoneNumber: async () => null,
+        saveStatus: neDevraitPasEtreAppelee('hubspot.compte.saveStatus'),
+        setHubspotConnected: neDevraitPasEtreAppelee('hubspot.compte.setHubspotConnected'),
+        disconnectHubspotTenant: neDevraitPasEtreAppelee('hubspot.compte.disconnectHubspotTenant'),
+      },
+      enqueueHubspotCatchup: neDevraitPasEtreAppelee('hubspot.compte.enqueueHubspotCatchup'),
+      audit: journalMuet,
+    },
+  },
+};
+
 export const mcpRcsInerte: Pick<DepsMcp, 'rcs'> = {
   rcs: {
     canal: {

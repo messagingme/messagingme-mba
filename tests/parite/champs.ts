@@ -38,6 +38,9 @@ import { saisieDeCreation as creationWidget, saisieDeModification as modificatio
 import { corpsBlocage, corpsEnMasse, corpsPurge, saisieDeContact } from '../../src/http/contacts';
 import { corpsApercuImport, saisieImportCsv } from '../../src/http/import';
 import { corpsCleKlaviyo, corpsSegmentsKlaviyo } from '../../src/http/klaviyo';
+import { corpsChoixHubspot } from '../../src/http/hubspot-choix';
+import { corpsInboxHubspot } from '../../src/http/hubspot-inbox';
+import { corpsSynchroHubspot } from '../../src/http/account';
 import {
   corpsAttestation as corpsAttestationWoo, corpsDemande as corpsDemandeWoo, corpsLigne as corpsLigneWoo, corpsRattrapageWoo,
 } from '../../src/http/woocommerce';
@@ -224,6 +227,18 @@ export const CHAMPS: Readonly<Record<string, Corps>> = {
   'DELETE /integrations/klaviyo': SANS_CORPS,
   'PUT /integrations/klaviyo/segments': { schema: corpsSegmentsKlaviyo, noms: { suivis: 'segments', 'suivis[]': 'segments[]' } },
   'POST /integrations/klaviyo/synchroniser': SANS_CORPS,
+  // HubSpot (lot 7, livraison 7.8) : le choix des fonctions et l'Inbox par leurs schémas, la synchro d'un numéro et la
+  // déconnexion. Un champ du choix omis par l'outil garde sa valeur en vigueur (`set_hubspot_features`).
+  'PUT /hubspot/choix': {
+    schema: corpsChoixHubspot,
+    noms: { analyse: 'analysis', passage: 'handover', injoignable: 'unreachable', reponse: 'reply', listes: 'lists', taches: 'create_tasks', modeles: 'templates' },
+  },
+  'PUT /hubspot/inbox': { schema: corpsInboxHubspot },
+  'POST /hubspot/deconnexion': SANS_CORPS,
+  'PATCH /phone-numbers/:phoneNumberId/hubspot': {
+    schema: corpsSynchroHubspot, noms: { connected: 'active' },
+    absents: { action: 'disconnect est l’outil disconnect_hubspot, et pause n’a pas d’effet propre (active: false met en pause)' },
+  },
   // WooCommerce (lot 2b) : l'adresse de la boutique, l'attestation et l'interrupteur d'une automation ; débrancher n'a pas
   // de corps. L'attestation et l'interrupteur passent par le même outil, `set_woocommerce_automation`.
   'POST /integrations/woocommerce': { schema: corpsDemandeWoo, noms: { adresse: 'store_url' } },

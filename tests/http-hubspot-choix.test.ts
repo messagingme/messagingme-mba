@@ -59,7 +59,7 @@ function app(o: {
       };
     },
     fonctions: async () => o.fonctions ?? ENTREPRISE,
-    choixEnVigueur: async () => ({ modeles: false, workflows: false, automations: false, stop: true, ...(o.avant ?? { analyse: false, reponse: false, listes: false }), valideLe: (o.premiere ?? true) ? null : new Date('2026-10-20T10:00:00.000Z') }),
+    choixEnVigueur: async () => ({ passage: false, injoignable: false, modeles: false, workflows: false, automations: false, stop: true, ...(o.avant ?? { analyse: false, reponse: false, listes: false }), valideLe: (o.premiere ?? true) ? null : new Date('2026-10-20T10:00:00.000Z') }),
     portail: async () => { if (o.reveil) throw new ConnecteurEnReveil(); return { connected: o.relie ?? true }; },
     numeroPrincipal: async () => (o.numero === undefined ? { id: 'pn1', hubspotConnected: false, hubspotPausedAt: null } : o.numero),
     allumerSynchro: async (numero, t) => { if (o.synchroEchoue) throw new Error('base'); b.synchros.push({ numero, t }); },

@@ -1,5 +1,22 @@
 # todo.md : backlog
 
+## 🟡 HubSpot : ce que la cartographie de la livraison 7.8 a relevé dans la console (2026-12-08)
+
+- L'écran d'import d'une liste dit « L'opt-in n'est jamais présumé » (`web/components/HubspotListImport.tsx`,
+  `web/lib/api/compte.ts`), alors que le serveur crée les fiches consentantes (décision du 2026-08-15).
+- L'import d'une liste depuis la console peut purger les plus anciens contacts d'un espace plein qui a coché « le plus
+  ancien laisse sa place », sans l'annoncer, et il ne compte pas parmi les opérations lourdes. À reprendre avec
+  `import_hubspot_list` (livraison 7.9), qui annoncera et exigera `delete_oldest` comme `import_contacts`.
+- Après une déconnexion complète, la boîte de l'Inbox HubSpot reste posée en base et `GET /hubspot/inbox` la rend encore ;
+  un changement de boîte qui échoue peut laisser la base sur l'ancienne, débranchée chez HubSpot.
+- La pause de la synchro ne coupe pas les automations d'étape et de rendez-vous, et l'Accueil ne le dit pas (la
+  description de `set_hubspot_sync` le dit).
+- Le bouton de ré-autorisation de l'Inbox HubSpot rend 402 à un espace Pro : la route du lien exige `crm`.
+- Aucun journal d'audit pour le choix des fonctions, l'Inbox, les champs, les lignes, la pause et la reprise (depuis
+  Claude, l'audit `mcp.ecriture` les trace).
+- `set_hubspot_features` lit le choix en vigueur, puis `choisirFonctionsHubspot` le relit : une bascule de la console entre
+  les deux (quelques millisecondes) serait écrasée pour les cinq champs que la route exige (relecture de la 7.8).
+
 ## 🟡 Le RCS depuis Claude : ce que la relecture a laissé (2026-12-08)
 
 - Le contenu annoncé à Claude (`CONTENU_RCS`, `src/mcp/outils-rcs.ts`) dit `additionalProperties: false` partout, alors

@@ -406,6 +406,17 @@ Les outils marqués « connexion OAuth requise » agissent au nom d’une person
 | sync_klaviyo_segments | mcp:write connexion OAuth requise | Choisir les segments Klaviyo suivis et les lire : leurs profils au mobile utilisable deviennent des contacts, ciblables en campagne. |
 | disconnect_klaviyo | mcp:write connexion OAuth requise | Débrancher Klaviyo : la clé, les segments suivis et leurs membres partent, les contacts créés restent. |
 
+### HubSpot
+
+| Outil | Droit | Ce qu’il fait |
+| --- | --- | --- |
+| get_hubspot_state | mcp:read connexion OAuth requise | L’état de HubSpot : le portail relié, les fonctions allumées, la synchro du numéro et l’Inbox HubSpot. |
+| connect_hubspot | mcp:write connexion OAuth requise | Le lien qui relie le portail HubSpot à l’espace, ou lui fait autoriser de nouveau, qu’un administrateur du portail approuve. |
+| set_hubspot_features | mcp:write connexion OAuth requise | Allumer ou éteindre les fonctions HubSpot : analyse, tâches, réponse depuis la carte, workflows, automations, STOP, listes. |
+| set_hubspot_inbox | mcp:write connexion OAuth requise | Brancher la ligne WhatsApp sur une boîte de l’Inbox HubSpot, ou la débrancher. |
+| set_hubspot_sync | mcp:write connexion OAuth requise | Mettre en pause ou reprendre la synchro HubSpot d’un numéro ; la reprise rattrape les analyses. |
+| disconnect_hubspot | mcp:write connexion OAuth requise | Déconnecter HubSpot : l’espace est délié du portail et ses numéros ne se synchronisent plus. |
+
 ### RCS
 
 | Outil | Droit | Ce qu’il fait |

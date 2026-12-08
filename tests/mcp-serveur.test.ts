@@ -14,7 +14,7 @@ import * as catalogue from '../src/mcp/outils';
 import { API_SCOPES } from '../web/lib/partage/droits-api';
 import { cleApiDeTest, aucunJetonOauth } from './aide/cle-api';
 import { NumeroDelieError, MESSAGE_NUMERO_DELIE, NumeroSuspenduError, MESSAGE_NUMERO_SUSPENDU } from '../src/meta/numero-delie';
-import { mcpAgentInerte, mcpNumeroInerte, mcpAgentMetaInerte, mcpDerouleInerte, mcpPrerequisInerte, mcpEvenementsInertes, mcpChiffresInertes, mcpMessagesInertes, mcpOffreInerte, mcpCampagnesInertes, mcpChampsInertes, mcpFichesInertes, mcpInboxInertes, mcpAgentReglagesInertes, mcpConnecteursInertes, mcpAppelsInertes, mcpServeursMcpInertes, mcpSuppressionInerte, mcpShopifyInerte, mcpKlaviyoInerte, mcpRcsInerte, mcpWoocommerceInerte, mcpCalendlyInerte, mcpGoogleSheetsInerte, mcpFilInerte, mcpJournalMuet, mcpMisesEnLigneInertes, mcpInerte, mcpWidgetsInertes, scenariosApiInerte } from './routes-inertes';
+import { mcpAgentInerte, mcpNumeroInerte, mcpAgentMetaInerte, mcpDerouleInerte, mcpPrerequisInerte, mcpEvenementsInertes, mcpChiffresInertes, mcpMessagesInertes, mcpOffreInerte, mcpCampagnesInertes, mcpChampsInertes, mcpFichesInertes, mcpInboxInertes, mcpAgentReglagesInertes, mcpConnecteursInertes, mcpAppelsInertes, mcpServeursMcpInertes, mcpSuppressionInerte, mcpShopifyInerte, mcpKlaviyoInerte, mcpRcsInerte, mcpHubspotInerte, mcpWoocommerceInerte, mcpCalendlyInerte, mcpGoogleSheetsInerte, mcpFilInerte, mcpJournalMuet, mcpMisesEnLigneInertes, mcpInerte, mcpWidgetsInertes, scenariosApiInerte } from './routes-inertes';
 import { creerPoseEtiquette, LONGUEUR_MAX_ETIQUETTE } from '../src/crm/poser-etiquette';
 import { DROITS } from '../src/offres/offres';
 import { MetaTemplateClient, type FetchLike, type TemplateSummary } from '../src/meta/templates';
@@ -154,6 +154,7 @@ function app(
     ...mcpShopifyInerte,
     ...mcpKlaviyoInerte,
     ...mcpRcsInerte,
+    ...mcpHubspotInerte,
     ...mcpWoocommerceInerte,
     ...mcpCalendlyInerte,
     ...mcpGoogleSheetsInerte,
@@ -1167,6 +1168,13 @@ describe('serveur MCP : cohérence du catalogue', () => {
       connect_woocommerce: [true, false, true],
       set_woocommerce_automation: [true, true, true],
       disconnect_woocommerce: [true, true, true],
+      // HubSpot (lot 7, livraison 7.8) : chaque lien est neuf, signé ici sans appel au connecteur ; régler les fonctions,
+      // l'Inbox et la déconnexion appellent le connecteur et donnent le même état rejoués ; la synchro ne touche que la base.
+      connect_hubspot: [true, false, false],
+      set_hubspot_features: [true, true, true],
+      set_hubspot_inbox: [true, true, true],
+      set_hubspot_sync: [true, true, false],
+      disconnect_hubspot: [true, true, true],
       import_woocommerce_order_history: [true, true, true],
       // Offres v2 : une clé de plus à chaque appel, rien chez un tiers ; le Pro ouvre une session chez Stripe à chaque appel.
       create_api_key: [true, false, false],
@@ -1226,10 +1234,11 @@ describe('serveur MCP : cohérence du catalogue', () => {
     // qu'une estimation, calculée chez nous depuis des tarifs en cache. Les cinq lectures de l'agent de Meta (lot 7 du CSM,
     // livraison 7.1) le lisent chez Meta, comme les trois listes de la 7.2, son plafond et son tableau (7.3), l'aperçu de son envoi (7.5), et l'aperçu d'un import de sa FAQ peut aller lire
     // une page tierce ; ses essais gardés, eux, se lisent chez nous. `get_google_sheets_state` lit chez Google, sur demande,
-    // les onglets d'une Sheet choisie et leurs en-têtes (intégration Google Sheets, tâche 8).
+    // les onglets d'une Sheet choisie et leurs en-têtes (intégration Google Sheets, tâche 8), et `get_hubspot_state` le portail
+    // et les boîtes de l'Inbox chez le connecteur HubSpot (lot 7, livraison 7.8).
     const lecturesEnMondeOuvert = OUTILS.filter((x) => x.annotations.readOnlyHint && x.annotations.openWorldHint).map((o) => o.nom);
     expect(lecturesEnMondeOuvert.sort()).toEqual([
-      'get_account_status', 'get_billing', 'get_contact_report', 'get_google_sheets_state', 'get_meta_agent', 'get_meta_agent_budget',
+      'get_account_status', 'get_billing', 'get_contact_report', 'get_google_sheets_state', 'get_hubspot_state', 'get_meta_agent', 'get_meta_agent_budget',
       'get_meta_agent_business_info', 'get_meta_agent_publication', 'get_meta_agent_stats', 'get_template_stats', 'list_meta_agent_faq', 'list_meta_agent_files',
       'list_meta_agent_interactive_messages', 'list_meta_agent_skills', 'list_meta_agent_websites',
       'preview_meta_agent_faq_import',
@@ -1395,6 +1404,10 @@ const FONCTION_DES_OUTILS: Readonly<Record<string, string>> = {
   // Le RCS (lot 7 du CSM, livraison 7.6) : l'Entreprise seule, comme ses routes.
   get_rcs_channel: 'rcs', connect_rcs_channel: 'rcs', disconnect_rcs_channel: 'rcs', list_rcs_messages: 'rcs',
   create_rcs_message: 'rcs', update_rcs_message: 'rcs', delete_rcs_message: 'rcs',
+  // HubSpot (lot 7 du CSM, livraison 7.8) : le Pro et au-delà comme ses routes, et le lien d'installation l'Entreprise seule
+  // (`crm`), comme sa route ; allumer une fonction juge en plus la sienne (`set_hubspot_features`).
+  get_hubspot_state: 'console', connect_hubspot: 'crm', set_hubspot_features: 'console', set_hubspot_inbox: 'console',
+  set_hubspot_sync: 'console', disconnect_hubspot: 'console',
   tag_conversation: 'inbox', assign_conversation: 'inbox',
   // L'Inbox depuis Claude (B10, livraison 2a) : la fonction de l'Inbox, comme ses boutons.
   update_conversation: 'inbox', transcribe_message: 'inbox', get_inbox_settings: 'inbox', update_inbox_settings: 'inbox',

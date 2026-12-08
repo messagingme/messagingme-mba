@@ -38,7 +38,7 @@ export interface HubspotInboxRouteDeps {
 /** L'offre : l'Inbox HubSpot sert à lire et répondre aux conversations, comme « Répondre depuis HubSpot ». */
 export const FONCTION_INBOX_HUBSPOT: Fonction = 'inbox';
 
-const corpsInbox = z.object({ inboxId: z.string().regex(/^\d{1,20}$/).nullable() }).strict();
+export const corpsInboxHubspot = z.object({ inboxId: z.string().regex(/^\d{1,20}$/).nullable() }).strict();
 
 /** Traduit un échec du connecteur en raison lisible ; null pour une panne qui doit rester une 5xx. */
 function raison(err: unknown): RaisonInbox | null {
@@ -54,55 +54,85 @@ function raison(err: unknown): RaisonInbox | null {
   return null;
 }
 
+/** Ce que lit la console de l'Inbox HubSpot : la boîte branchée, la ligne, les boîtes du portail ou la raison de leur absence. */
+export interface EtatInboxHubspot {
+  boite: string | null;
+  ligne: string | null;
+  boites: BoiteInbox[] | null;
+  affectation: boolean | null;
+  raison: RaisonInbox | null;
+}
+
+/**
+ * La lecture de l'Inbox, partagée par la route et par `get_hubspot_state` (lot 7 du CSM, livraison 7.8). Une raison lisible
+ * remplace les boîtes quand le connecteur ne les donne pas ; une panne inattendue LÈVE.
+ */
+export async function lireInboxHubspot(deps: HubspotInboxRouteDeps, tenant: string): Promise<EtatInboxHubspot> {
+  const [boite, l] = await Promise.all([deps.store.lireBoite(tenant), deps.store.ligne(tenant)]);
+  const ligne = ligneE164(l);
+  if (!ligne) return { boite, ligne: null, boites: null, affectation: null, raison: 'sans_numero' };
+  try {
+    // `affectation` (lot 3) : faux tant que le portail n'a pas autorisé l'affectation des fils, la console le propose.
+    const { boites, affectation } = await deps.connecteur.boites(tenant);
+    return { boite, ligne, boites, affectation, raison: null };
+  } catch (err) {
+    const r = raison(err);
+    if (r === null) throw err;
+    if (r === 'connecteur_indisponible') journaliser('error', 'hubspot_inbox_boites_illisibles', { err, tenantId: tenant });
+    return { boite, ligne, boites: null, affectation: null, raison: r };
+  }
+}
+
+export type IssueInboxHubspot =
+  | { ok: true; boite: string | null }
+  | { ok: false; statut: 402; corps: ReturnType<typeof corpsRefusFonction> }
+  | { ok: false; statut: 409 | 502; corps: { error: RaisonInbox } };
+
+/**
+ * Le branchement de la ligne WhatsApp sur une boîte (`inboxId`), ou son débranchement (`null`), partagé par la route et par
+ * `set_hubspot_inbox` (livraison 7.8). L'état local ne change qu'APRÈS la réponse du connecteur ; l'offre ne se juge qu'au
+ * branchement. Une panne inattendue LÈVE.
+ */
+export async function brancherInboxHubspot(deps: HubspotInboxRouteDeps, tenant: string, inboxId: string | null): Promise<IssueInboxHubspot> {
+  const [actuelle, l] = await Promise.all([deps.store.lireBoite(tenant), deps.store.ligne(tenant)]);
+  const ligne = ligneE164(l);
+  if (!ligne) return { ok: false, statut: 409, corps: { error: 'sans_numero' } };
+
+  try {
+    if (inboxId === null) {
+      if (actuelle !== null) await deps.connecteur.debrancher({ tenantId: tenant, ligne });
+      await deps.store.debrancher(tenant);
+      return { ok: true, boite: null };
+    }
+    if (actuelle === inboxId) return { ok: true, boite: inboxId };
+    // L'offre ne se juge qu'au branchement : un espace descendu d'offre doit pouvoir débrancher.
+    if (!(await deps.fonctions(tenant)).has(FONCTION_INBOX_HUBSPOT)) return { ok: false, statut: 402, corps: corpsRefusFonction(FONCTION_INBOX_HUBSPOT) };
+    // Changer de boîte : le connecteur refuse un second compte de canal pour la même ligne, on débranche d'abord.
+    if (actuelle !== null) await deps.connecteur.debrancher({ tenantId: tenant, ligne });
+    await deps.connecteur.brancher({ tenantId: tenant, ligne, inboxId, nom: `WhatsApp ${ligne}` });
+    await deps.store.brancher(tenant, inboxId);
+    return { ok: true, boite: inboxId };
+  } catch (err) {
+    const r = raison(err);
+    if (r === null) throw err;
+    journaliser(r === 'connecteur_indisponible' ? 'error' : 'warn', 'hubspot_inbox_branchement_impossible', { err, tenantId: tenant, raison: r });
+    return { ok: false, statut: r === 'connecteur_indisponible' ? 502 : 409, corps: { error: r } };
+  }
+}
+
 export function registerHubspotInbox(app: FastifyInstance, deps: HubspotInboxRouteDeps, garde: Guard): void {
   const opts = { preHandler: garde };
 
   app.get('/tenants/:tenantId/hubspot/inbox', opts, async (req, reply) => {
-    const tenant = espaceVerifie(req);
-    const [boite, l] = await Promise.all([deps.store.lireBoite(tenant), deps.store.ligne(tenant)]);
-    const ligne = ligneE164(l);
-    if (!ligne) return reply.code(200).send({ boite, ligne: null, boites: null, affectation: null, raison: 'sans_numero' satisfies RaisonInbox });
-    try {
-      // `affectation` (lot 3) : faux tant que le portail n'a pas autorisé l'affectation des fils, la console le propose.
-      const { boites, affectation } = await deps.connecteur.boites(tenant);
-      return reply.code(200).send({ boite, ligne, boites, affectation, raison: null });
-    } catch (err) {
-      const r = raison(err);
-      if (r === null) throw err;
-      if (r === 'connecteur_indisponible') journaliser('error', 'hubspot_inbox_boites_illisibles', { err, tenantId: tenant });
-      return reply.code(200).send({ boite, ligne, boites: null, affectation: null, raison: r });
-    }
+    return reply.code(200).send(await lireInboxHubspot(deps, espaceVerifie(req)));
   });
 
   app.put('/tenants/:tenantId/hubspot/inbox', opts, async (req, reply: FastifyReply) => {
     const tenant = espaceVerifie(req);
-    const parsed = corpsInbox.safeParse(req.body);
+    const parsed = corpsInboxHubspot.safeParse(req.body);
     if (!parsed.success) return reply.code(400).send({ error: 'corps invalide : inboxId (identifiant numérique de la boîte, ou null) est requis' });
-    const { inboxId } = parsed.data;
-
-    const [actuelle, l] = await Promise.all([deps.store.lireBoite(tenant), deps.store.ligne(tenant)]);
-    const ligne = ligneE164(l);
-    if (!ligne) return reply.code(409).send({ error: 'sans_numero' });
-
-    try {
-      if (inboxId === null) {
-        if (actuelle !== null) await deps.connecteur.debrancher({ tenantId: tenant, ligne });
-        await deps.store.debrancher(tenant);
-        return reply.code(200).send({ boite: null });
-      }
-      if (actuelle === inboxId) return reply.code(200).send({ boite: inboxId });
-      // L'offre ne se juge qu'au branchement : un espace descendu d'offre doit pouvoir débrancher.
-      if (!(await deps.fonctions(tenant)).has(FONCTION_INBOX_HUBSPOT)) return reply.code(402).send(corpsRefusFonction(FONCTION_INBOX_HUBSPOT));
-      // Changer de boîte : le connecteur refuse un second compte de canal pour la même ligne, on débranche d'abord.
-      if (actuelle !== null) await deps.connecteur.debrancher({ tenantId: tenant, ligne });
-      await deps.connecteur.brancher({ tenantId: tenant, ligne, inboxId, nom: `WhatsApp ${ligne}` });
-      await deps.store.brancher(tenant, inboxId);
-      return reply.code(200).send({ boite: inboxId });
-    } catch (err) {
-      const r = raison(err);
-      if (r === null) throw err;
-      journaliser(r === 'connecteur_indisponible' ? 'error' : 'warn', 'hubspot_inbox_branchement_impossible', { err, tenantId: tenant, raison: r });
-      return reply.code(r === 'connecteur_indisponible' ? 502 : 409).send({ error: r });
-    }
+    const r = await brancherInboxHubspot(deps, tenant, parsed.data.inboxId);
+    if (!r.ok) return reply.code(r.statut).send(r.corps);
+    return reply.code(200).send({ boite: r.boite });
   });
 }
