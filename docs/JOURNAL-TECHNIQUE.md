@@ -149,6 +149,10 @@ appelait.
   la route MCP après l'authentification) ; la borne passe à 10 s. La console garde un budget par requête.
 - Vérifié par mutation : la route MCP sans rattachement, le rattachement sans effet, la borne remise à 500 ms (trois
   rouges, empreintes relues). Un test passe par la VRAIE route MCP (`registerMcp`), deux appels du même espace.
+- **En production le 2026-12-08** par le run 47936968535 (`migration=aucune`, épinglé sur 4a043c290, après le lot J2 de
+  la session RSSI). L'incident 19 (00:20 UTC) était tombé sur la copie d'avant, au même motif (`list_agents`, `get_agent`,
+  `get_credit` d'un seul espace en même temps, 26 attentes sur 137, 948 ms). Copie neuve : aucune attente sur ses
+  premières 514 prises, mais aucune session Claude encore passée ; la preuve reste l'essai réel 359.
 
 ## 2026-12-07 : un budget de connexions par requête, et le temps de chaque outil MCP (incidents 12 à 14)
 
