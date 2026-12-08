@@ -101,6 +101,24 @@ describe.skipIf(!url)('PgConversationAnalysisStore (Supabase)', () => {
     expect(ctx!.messages.map((m) => `${m.direction}:${m.type}`)).toEqual(['out:template', 'in:text']);
   });
 
+  it('🔴 une campagne muette ne prend pas la place d’une réponse : elle est écartée hors du lot', async () => {
+    const store = new PgConversationAnalysisStore(pool);
+    // Plus anciennes que tout ce que la base de test peut porter : en tête de file, devant la réponse.
+    const muettes: string[] = [];
+    for (const waId of ['33600100074', '33600100075', '33600100076']) {
+      const id = await insertConv(waId, { ageMin: 10_000_000 });
+      await message(id, 'out', 'template', 10_000_000);
+      muettes.push(id);
+    }
+    const reponse = await insertConv('33600100077', { ageMin: 9_999_999 });
+    await message(reponse, 'in', 'text', 9_999_999);
+
+    // Un lot d'UNE conversation : il revient à la réponse, et les trois muettes sont écartées dans le même tour.
+    const ids = (await store.claimForAnalysis(25 * 60 * 1000, 1)).map((c) => c.conversationId);
+    expect(ids).toEqual([reponse]);
+    for (const id of muettes) expect(await statutDe(id)).toBe('done');
+  });
+
   it('reclaimStaleQueued : ramène un queued bloqué en pending', async () => {
     const store = new PgConversationAnalysisStore(pool);
     const stuck = await insertConv('33600100010', { status: 'queued', queuedAgeMin: 60 });

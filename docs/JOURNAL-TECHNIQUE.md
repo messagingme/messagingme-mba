@@ -61,6 +61,13 @@ réécrite sur la seule base de la campagne.
   offre ». Une conversation sans réponse ni analyse affiche « pas encore analysée ».
 - Prouvé sur le banc PGlite dans les deux sens, et par clause : sans le correctif, sans l'exclusion des réactions, sans
   la borne `analyzed_at`, chaque fois le cas qui la garde tombe.
+- **Mesuré en production après le déploiement (dffe22637, 09:50 UTC)** : sur les huit jours d'avant, environ 14 800 des
+  15 200 conversations analysées ne portaient aucun message du client (jusqu'à 4 700 par jour du 1er au 4 décembre) ;
+  depuis, chaque analyse partie porte un message du client.
+- **Même jour, suite** : les conversations sans réponse comptaient encore dans le lot de 20 par tour de 5 minutes, et
+  une campagne de 5 000 destinataires muets mettait 21 heures à s'écouler devant chaque client qui y répondait. Elles
+  sont désormais prises à part, 1 000 par tour (`SANS_REPONSE_PAR_TOUR`), et le lot ne compte plus que les réponses.
+  Test d'un lot de 1 derrière trois muettes plus anciennes, vu rouge sur la requête d'avant.
 
 ## 2026-12-08 : CSM virtuel, livraison 9 : la compétence `accompagner` publiée dans le plugin (0.3.116)
 

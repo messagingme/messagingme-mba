@@ -16,6 +16,22 @@ import { DROITS, type Offre } from '../offres/offres';
  */
 export const OFFRES_SANS_ANALYSE: readonly Offre[] = (Object.keys(DROITS) as Offre[]).filter((o) => !DROITS[o].fonctions.has('analyse'));
 
+/**
+ * Le client de la conversation `v` a écrit depuis sa dernière analyse. Une réaction n'est pas une réponse (même règle que
+ * `dernierMessageDuClient`). Servi par `conversation_messages_conv_idx` (conversation_id, created_at).
+ */
+const CLIENT_A_ECRIT_SQL = `exists (select 1 from conversation_messages m
+                where m.conversation_id = v.id and m.direction = 'in' and m.type is distinct from 'reaction'
+                  and m.created_at > coalesce(v.analyzed_at, '-infinity'::timestamptz))`;
+
+/**
+ * Conversations sans réponse écartées à chaque tour de balayage, HORS du lot de `CONVERSATION_ANALYSIS_BATCH` : les écarter
+ * ne coûte qu'une écriture, et comptées dans le lot, une campagne de 5 000 destinataires muets mettait 21 heures à
+ * s'écouler (20 par tour de 5 minutes), devant chaque client qui y répondait. Bornées pour qu'un tour reste une écriture
+ * courte : 12 000 par heure au rythme du balayage.
+ */
+export const SANS_REPONSE_PAR_TOUR = 1000;
+
 /** Une conversation réclamée pour analyse. */
 export interface ClaimedConversation {
   conversationId: string;
@@ -42,23 +58,28 @@ export class PgConversationAnalysisStore {
    * 🔴 SANS RÉPONSE DU CLIENT, PAS D'ANALYSE (décision de Julien du 2026-12-08) : une conversation où le client n'a rien
    * écrit depuis la dernière analyse (une campagne, une notification, un scénario restés sans réponse) passe en `done`,
    * sans appel au modèle ni job, donc sans poussée HubSpot, signal ni automation « conversation analysée ». `analyzed_at`
-   * n'avance pas : quand le client répond, l'analyse lit aussi nos messages qui l'ont précédé. Une réaction n'est pas une
-   * réponse (même règle que `dernierMessageDuClient`).
+   * n'avance pas : quand le client répond, l'analyse lit aussi nos messages qui l'ont précédé (`CLIENT_A_ECRIT_SQL`).
+   * Elles sont prises À PART, `SANS_REPONSE_PAR_TOUR` à la fois : `limit` ne compte que les conversations où le client a
+   * écrit, qu'aucune campagne muette ne fait plus attendre. Les deux prises sont disjointes par leur prédicat.
    */
   async claimForAnalysis(inactivityMs: number, limit: number): Promise<ClaimedConversation[]> {
+    const inactive = `v.analysis_status = 'pending' and not v.is_test and v.last_message_at < now() - make_interval(secs => $1 / 1000.0)`;
     const res = await this.pool.query<{ id: string; tenant_id: string }>(
-      `with candidates as (
-         select id, tenant_id,
-                exists (select 1 from conversation_messages m
-                         where m.conversation_id = conversations.id and m.direction = 'in'
-                           and m.type is distinct from 'reaction'
-                           and m.created_at > coalesce(conversations.analyzed_at, '-infinity'::timestamptz)) as client_a_ecrit
-           from conversations
-          where analysis_status = 'pending' and not is_test and last_message_at < now() - make_interval(secs => $1 / 1000.0)
-          order by last_message_at asc
-          limit $2
-          for update skip locked
+      `with sans_reponse as (
+         select v.id, v.tenant_id, false as client_a_ecrit from conversations v
+          where ${inactive} and not ${CLIENT_A_ECRIT_SQL}
+          order by v.last_message_at asc
+          limit $4
+          for update of v skip locked
        ),
+       avec_reponse as (
+         select v.id, v.tenant_id, true as client_a_ecrit from conversations v
+          where ${inactive} and ${CLIENT_A_ECRIT_SQL}
+          order by v.last_message_at asc
+          limit $2
+          for update of v skip locked
+       ),
+       candidates as (select * from sans_reponse union all select * from avec_reponse),
        marquees as (
          update conversations c
             set analysis_status = case when o.offre = any($3::text[]) then 'hors_offre'
@@ -69,7 +90,7 @@ export class PgConversationAnalysisStore {
           returning c.id, c.tenant_id, c.analysis_status
        )
        select id, tenant_id from marquees where analysis_status = 'queued'`,
-      [inactivityMs, limit, [...OFFRES_SANS_ANALYSE]],
+      [inactivityMs, limit, [...OFFRES_SANS_ANALYSE], SANS_REPONSE_PAR_TOUR],
     );
     return res.rows.map((r) => ({ conversationId: r.id, tenantId: r.tenant_id }));
   }
