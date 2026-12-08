@@ -5,6 +5,15 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-08 : le balayage d'analyse prend 100 conversations par tour au lieu de 20
+
+Décision de Julien, prise sur la simulation de la ville Scaleway : 15 campagnes de 10 000 destinataires à 10 % de
+réponses font 15 000 conversations à analyser, que 20 par tour de 5 minutes (240 par heure) écoulaient en 62 heures,
+devant tous les autres espaces Entreprise. `CONVERSATION_ANALYSIS_BATCH` passe à 100 : 1 200 par heure. Le worker
+d'analyse en fait environ 4 000 par heure (3 à la fois, 2,6 s chacune) ; un lot de 100 d'un seul espace, servi une
+analyse à la fois, passe en 4 min 20, sous le repêchage de 15 min. En aval, le même nombre d'appels au modèle, de
+poussées HubSpot et d'automations « conversation analysée », plus rapprochés. Aucune migration.
+
 ## 2026-12-08 : le bloc « Message RCS » dans la recette des scénarios (lot 7 du CSM, livraison 7.7)
 
 La recette de `create_scenario`, `update_scenario` et `/v1/scenarios` apprend le bloc « Message RCS » tel que la console

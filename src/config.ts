@@ -1122,8 +1122,13 @@ const constantes = {
   CONVERSATION_ANALYSIS_STALE_MS: 15 * 60 * 1000,
   /** Intervalle du balayage d'analyse (ms). Défaut 5 min. */
   CONVERSATION_ANALYSIS_SWEEP_INTERVAL_MS: 5 * 60 * 1000,
-  /** Nombre max de conversations réclamées par passage de balayage. */
-  CONVERSATION_ANALYSIS_BATCH: 20,
+  /**
+   * Nombre max de conversations réclamées par passage de balayage, parmi celles où le client a écrit : 100 par tour de
+   * 5 min, soit 1 200 analyses par heure (240 avec 20, jusqu'au 2026-12-08, décision de Julien). Borne haute : un lot
+   * d'un seul espace passe une analyse à la fois (2,6 s chacune, `groupConcurrency` 1), il doit tenir sous
+   * `CONVERSATION_ANALYSIS_STALE_MS` (15 min), sinon le repêchage remet en `pending` ce qui attend encore en file.
+   */
+  CONVERSATION_ANALYSIS_BATCH: 100,
   /** Cadence du filet de sécurité du rattrapage HubSpot : relance le rattrapage des marques restées sur un
    *  numéro reconnecté. Défaut 10 min : action rare, lecture légère, pas un chemin chaud. */
   HUBSPOT_CATCHUP_SWEEP_INTERVAL_MS: 10 * 60 * 1000,

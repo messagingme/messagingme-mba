@@ -4816,7 +4816,8 @@ la réponse du client, quand elle vient, s'analyse avec les messages qui l'ont p
 de l'équipe envoyé APRÈS une analyse ne la refait pas seul, il entre dans la suivante. La règle passe après l'offre (un
 espace sans analyse garde `hors_offre`). Les conversations sans réponse sont prises À PART, `SANS_REPONSE_PAR_TOUR` par
 tour : le lot `CONVERSATION_ANALYSIS_BATCH` ne compte que celles où le client a écrit, sinon une campagne muette passait
-devant chaque réponse (20 par tour de 5 minutes). Tenu par `tests/integration/analysis.integration.test.ts`.
+devant chaque réponse (20 par tour de 5 minutes). Tenu par `tests/integration/analysis.integration.test.ts`. Le lot vaut
+100 par tour depuis le 2026-12-08 (décision de Julien) : 1 200 analyses par heure au plus, au lieu de 240.
 
 `automation-event` l'est aussi (2026-12-01), et reste notifiée : six boucles, un démarrage de scénario à la fois par
 espace. Une boucle qui tombait sur l'espace déjà servi revenait à vide (pg-boss rend le job en trop à la file), et un
