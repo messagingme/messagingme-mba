@@ -2465,6 +2465,12 @@ Les colonnes citées sont celles dont le comportement dépend. La forme complèt
   avec `groupe_id`, ou `affectee_groupe` quand le groupe garde). Sans candidat, le groupe garde ; un groupe inconnu
   rend `groupe_inconnu` et n'écrit rien. Une campagne ne prend pas une conversation qu'un groupe garde
   (`assignerSiLibre`, `campagneAssignanteDuContact` : `assigned_group is null`).
+- **Le bloc « Assigner » s'écrit par l'éditeur OU par la recette** de Claude et de l'API (`{ humain: { membre } }` ou
+  `{ humain: { groupe } }`, jamais les deux, `src/workflow/recette-graphe.ts`). La recette pose les clés du panneau
+  (`assigneA` et `assigneNom`, ou `groupeA` et `groupeNom`) après avoir trouvé le membre actif ou le groupe dans les
+  listes du menu d'affectation (`membresPourAffectation`, `groupesPourAffectation`, lues par `preparer` seulement quand
+  un bloc les nomme) ; un groupe exige la fonction d'offre `groupes`. Elle relit ce qu'elle pose ; un bloc de la
+  console qui vise une personne ET un groupe reste à l'éditeur (parité `affectation_double`).
 - 🔴 **LES RÈGLES D'AFFECTATION SONT PURES ET UNIQUES** (`src/inbox/assignment.ts`) : `voit`, `peutEcrire`,
   `peutPrendre`, `peutReaffecter`, `cibleAutorisee`, sur une `PorteeActeur` (rôle effectif, groupes et collègues de
   l'acteur, règles de l'espace) que `PgInboxStore.porteeDe` lit en une requête. Les routes d'écriture, la liste (ses
