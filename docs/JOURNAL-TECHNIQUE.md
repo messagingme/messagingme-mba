@@ -781,6 +781,24 @@ sont faits le jour même sur la SANDBOX, l'état de départ relevé, puis retrou
   mauvais endroit. Règle : on ne change pas d'espace dans une console qu'une autre session utilise ; dans le Chrome de
   Julien, c'est lui qui change d'espace, et une relecture vérifie l'espace (le menu du compte) avant de conclure.
 
+## 2026-12-05 : les captures des trois fiches Klaviyo, et le logo de Google Sheets sur sa carte
+
+**Les captures** (`0a5c1d2e2`) : « Envoyer un WhatsApp depuis un flow Klaviyo », « Cibler un segment Klaviyo » et
+« Envoyer les événements WhatsApp à Klaviyo » ont une capture par étape, onze en tout, en français et en anglais, prises
+sur la console devant un serveur simulé (`web/e2e/captures/klaviyo-demo.ts`). Les écrans de Klaviyo lui-même (la clé
+privée, l'action Webhook, l'activité d'un profil) attendent un compte Klaviyo : ces étapes montrent l'écran de la
+console qui y mène (le chemin dans Klaviyo, le bloc à copier).
+- L'outil de capture gagne `contexte` et le cadre seul des cibles larges (`documentation.md`, modules partagés). Les
+  premières captures coupaient les lignes longues et faisaient entrer la barre de gauche ; aucune capture publiée ne
+  change.
+- Vérifié en ligne : chaque page porte ses captures, et l'image répond en WebP.
+
+**Le logo de Google Sheets** (`84bbe9037`) : la carte de Tools > Intégrations citait `/logos/google-sheets.svg`, un
+fichier jamais ajouté, d'où une image cassée chez chaque client (404 en production, vu sur une capture). Le fichier est
+le logo produit que Google sert lui-même (`fonts.gstatic.com`, `sheets_2020q4`), posé tel quel à l'accord de Julien.
+`tests/web-logos.test.ts` refuse désormais toute adresse `/logos/...` de la console sans son fichier : rouge sans le
+logo, vert avec. Vu ensuite sur la vraie carte, dans la console.
+
 ## 2026-12-05 : CSM virtuel, lot 7, livraison 7.5 : l'envoi des outils de l'agent de Meta au oui, et « Envoyer au MBA » dans la recette
 
 La dernière livraison de l'agent de Meta (`330d02690`, plan `docs/superpowers/plans/2026-12-04-csm-lot7-agent-meta.md`) :

@@ -112,8 +112,8 @@ l'ordre :
 2. Julien les pose : `node docs/prive/google/poser-google.cjs` (la machine des workers, `GOOGLE_CLIENT_ID` vérifié des
    deux côtés avant d'écrire), puis les trois secrets du conteneur `mba-api` dans la console de Scaleway, que le script
    attend. Claude vérifie ensuite la carte disponible.
-3. Le plugin 0.3.109 (sa ligne Google Sheets), publié quand la carte est disponible ; le logo officiel (accord de Julien),
-   la carte de la vitrine et les captures de la fiche.
+3. Le plugin 0.3.109 (sa ligne Google Sheets), publié quand la carte est disponible ; la carte de la vitrine et les
+   captures de la fiche (le logo officiel est sur la carte de la console depuis le 2026-12-05, `84bbe9037`).
 4. L'essai réel (`docs/prive/ESSAIS-REELS.md`, 345), puis la mise en service d'Eduservices (cadrage dans `docs/prive/`).
 
 ## LE CENTRE D'AIDE (EN COURS)

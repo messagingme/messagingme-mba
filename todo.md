@@ -435,8 +435,8 @@ faire avec le prochain lot de fonctionnalité ; ceux marqués (E) touchent la mi
 - Le « Nom WhatsApp » (`profile_name`) n'est pas une source : le moteur ne reçoit que `etat.fields`.
 - La fiche « Bloc Action » (FR, EN) annonce « six actions » : il y en a sept ; sa description ignore l'écriture dans une Sheet.
 - Le double essai `postmessage` puis origine de la console (`src/google/oauth.ts`) : élaguer après l'essai réel, avec son test.
-- Le logo officiel et la carte de la vitrine (`site/integrations/`), puis les captures de la fiche : à l'accord de Julien
-  pour le logo, avant la publication du plugin 0.3.109.
+- La carte de la vitrine (`site/integrations/`), puis les captures de la fiche, avant la publication du plugin 0.3.109.
+  Le logo officiel est posé dans la console (2026-12-05, `84bbe9037`, `web/public/logos/google-sheets.svg`).
 
 ## 🟡 Calendly, lot console (et jaunes du serveur) : ce qui reste de la revue finale (2026-12-04, aucun rouge)
 
