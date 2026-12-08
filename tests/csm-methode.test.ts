@@ -138,7 +138,9 @@ describe('ce que la consigne nomme', () => {
         '`simulate_scenario`', '`get_scenario_test_link`', '`propose_go_live`', '« Activer sur WhatsApp »', '`get_go_live`',
         '`list_delivery_errors`', '`get_contact_journey`',
         // Essai 353 : mis en ligne sans le clic (un agent, un répondeur), allumé à la main, permissions à élargir.
-        '`update_automation`', '`set_default_responder`', 'Rien ne part aux clients sans le clic de la personne',
+        '`update_automation`', '`set_default_responder`', 'Ce qui met en ligne passe par le clic de la personne',
+        // Décision de Julien du 2026-12-08 : un niveau sans bouton agit dès le oui de la conversation, et le plan le dit.
+        'Un niveau sans bouton agit dès le oui', 'le plan le dit, avant ce oui',
         'ne demandez jamais à la personne de', 'changer ses permissions', 'aucun outil qui écrit avant ce oui',
         'ce que cessera de faire un objet existant', 'devinez rien de ce qu’elle sait', '`get_messages`',
         // B6, jaune 10 : le libellé de chaque page du oui, celui que la personne verra (B1 pour un robot répondeur).

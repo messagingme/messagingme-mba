@@ -5,13 +5,11 @@
 - Le juge rend parfois un JSON illisible (la séance « reprise » du 2026-12-08) : le rapport le dit, sans verdict. Le
   rejouer une fois avant de rendre le rapport.
 
-## 🟡 Livraison 9 du CSM : ce que sa relecture a laissé (2026-12-08)
+## 🟡 Le CSM publié : sa compétence au bord de sa limite (2026-12-08)
 
-- L'étape 8 de la méthode dit « Rien ne part aux clients sans le clic de la personne », mais certains niveaux agissent
-  dès le oui de la conversation (les outils et la consigne d'un agent qui répond déjà, `set_shopify_message` sur
-  l'attestation donnée, l'import des clients Shopify). Le README du plugin et `features.md` le disent juste désormais ;
-  la méthode, relue par Julien, se précise avec lui : « ce qui met en ligne passe par le clic ; un niveau sans bouton
-  agit dès le oui, et le plan le dit ».
+- Le `SKILL.md` de `accompagner` fait 19 977 caractères pour une limite de 20 000 (`tests/csm-methode.test.ts`, ce que
+  Claude Code garde attaché après une compaction) : la précision de l'étape 8 a déjà dû se raccourcir. Le prochain ajout à
+  la méthode en déplace une partie dans un fichier d'appui.
 
 ## 🟡 Le banc du CSM, la relance de devis et les données du client (2026-12-08)
 

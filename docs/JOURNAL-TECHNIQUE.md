@@ -5,6 +5,14 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-08 : l'étape 8 de la méthode du CSM précisée (plugin 0.3.117)
+
+Décision de Julien le matin même, après la publication de la livraison 9 : « ce qui met en ligne passe par le clic ; un
+niveau sans bouton agit dès le oui, et le plan le dit ». L'étape 8 disait « Rien ne part aux clients sans le clic de la
+personne », faux pour les niveaux dont « ce qui part au oui » est « rien, aucun bouton » (les outils et la consigne d'un
+agent qui répond déjà, un message Shopify sur l'attestation du marchand). Le `SKILL.md` publié arrive à 19 977 caractères
+pour une limite de 20 000 : la phrase a perdu ses exemples (au backlog). Vérifié dans les deux sens ; publié en 0.3.117.
+
 ## 2026-12-08 : la reprise du banc retrouve le bouton de la veille (les boutons en attente, en production)
 
 L'essai qui clôt le lot « les boutons en attente » (plan `docs/superpowers/plans/2026-12-07-boutons-en-attente.md`,
