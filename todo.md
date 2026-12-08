@@ -1,5 +1,13 @@
 # todo.md : backlog
 
+## 🟡 Le banc du CSM, la relance de devis et les données du client (2026-12-08)
+
+- Un scénario en brouillon qui cite un modèle encore en attente chez Meta est refusé (séance `relance_devis`, dit par le
+  CSM, à confirmer dans le code de `create_scenario`) : la construction attend l'approbation, de quelques minutes à
+  quelques heures. À trancher : accepter le brouillon, la publication seule restant gardée.
+- La séance `donnees_client` corrigée n'est pas rejouée : la rejouer (le niveau « La fiche », les champs puis l'import,
+  l'agent en trois tours).
+
 ## 🟡 Les boutons en attente : ce que leur relecture a laissé (2026-12-08)
 
 - La compétence `mise-en-service` du plugin dit encore de relire `get_go_live` par son `go_live_id` plutôt que de

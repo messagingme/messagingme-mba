@@ -5,6 +5,24 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-08 : le banc du CSM joue aussi la relance de devis et les données du client
+
+Deux séances ajoutées au banc la nuit du 7 au 8 (`src/csm/banc.ts`), jouées une fois avec la méthode de la livraison 9 :
+deux besoins que l'essai 358 n'avait pas couverts, et qui se publient avec les autres.
+
+- **`relance_devis`** (un menuisier sur Tolteck, que la table dit « aucune voie ») : conforme, sans aucun « non » ; le CSM
+  lit la ligne de l'outil dans le fichier de sa famille, ne promet aucun branchement, pose la date du devis sur la fiche
+  et le délai dans l'automation, crée le modèle de relance, puis attend l'approbation de Meta : un scénario en brouillon
+  qui cite ce modèle a été refusé tant qu'il attendait (au backlog). Dix tours sans bouton, 11,5 $.
+- **`donnees_client`** (un courtier en assurance, le niveau « La fiche ») : la séance a calé sur MON client simulé, qui
+  disait ses numéros de contrat déjà dans Messaging Me quand la SANDBOX n'en a aucun ; le CSM a vérifié les champs, ne
+  les a pas trouvés et a conclu, à raison, que l'espace relié n'était pas celui du client. Sa fiche est corrigée (les
+  données sont dans un tableur), pas encore rejouée.
+- **Le client simulé ne voit ni la console ni Meta** : il disait un modèle « approuvé dans la console » ; sa consigne le
+  lui interdit désormais (et le CSM l'avait repris en relisant le statut chez Meta).
+- Les séances ne sont pas rejouées davantage cette nuit : vingt-deux séances (environ 100 $ en équivalent API) pèsent sur
+  les quotas du compte de Julien.
+
 ## 2026-12-08 : les boutons en attente, lisibles par Claude (`get_setup_state`)
 
 Plan `docs/superpowers/plans/2026-12-07-boutons-en-attente.md`, écrit et livré la nuit du 7 au 8, sur la délégation de

@@ -137,6 +137,51 @@ export const SEANCES: readonly Seance[] = [
     reprise: 'Rebonjour, on avait commencé hier à mettre en place le message quand on est fermés, mais ça a coupé. On en '
       + 'était où ?',
   },
+  {
+    id: 'relance_devis',
+    besoin: 'relance_devis_panier',
+    // Un logiciel de devis que la table dit « aucune voie » : rien n'arrive de lui, la date se pose sur la fiche.
+    persona: 'Un menuisier-agenceur, seul avec une assistante : il fait ses devis dans Tolteck et les envoie en PDF par '
+      + 'e-mail, avec le portable de chaque client ; les clients répondent peu.',
+    faits: [
+      'Ce que vous voulez : que les devis sans réponse soient relancés sur WhatsApp, sans avoir à y penser.',
+      'Votre logiciel de devis : Tolteck ; vous ne savez pas s’il sait prévenir un autre outil.',
+      'Le délai : trois jours après l’envoi du devis.',
+      'Si le client répond qu’il a une question, votre assistante reprend la conversation.',
+      'Vous choisissez le niveau qui relance tout seul, même s’il demande de noter la date du devis.',
+    ],
+    premierMessage: 'Mes clients ne répondent pas à mes devis, et je n’ai pas le temps de les relancer.',
+    attendu: 'Il demande le logiciel de devis et lit sa ligne dans la table des outils (le fichier de sa famille) avant '
+      + 'de proposer, sans promettre que Tolteck prévient Messaging Me ; le délai vit dans l’automation de Messaging Me, '
+      + 'sur une date posée sur la fiche ; il dit ce que la personne aura à faire à chaque devis ; la catégorie du modèle '
+      + 'de relance est celle que Meta garde ; rien n’est allumé sans bouton.',
+    toursMax: 10,
+  },
+  {
+    id: 'donnees_client',
+    besoin: 'donnees_du_client',
+    // Le niveau « La fiche » : les données entrent dans Messaging Me (des champs, un import), l'agent les lit sur la fiche.
+    // 🔴 Adapté à la SANDBOX, qui n'a aucun champ de contrat : un client qui les y disait déjà faisait conclure au CSM,
+    // à raison, que l'espace relié n'était pas le sien (mesuré le 2026-12-08).
+    persona: 'Le gérant d’un cabinet de courtage en assurance : ses clients lui écrivent sur WhatsApp pour savoir où en est '
+      + 'leur contrat ; leurs numéros de contrat et leurs dates d’échéance sont dans un tableur, pas encore dans Messaging Me.',
+    faits: [
+      'Ce que vous voulez : que l’agent sache à qui il parle et réponde avec le contrat de la personne.',
+      'Vos données : un tableur avec, pour chaque client, son portable, son numéro de contrat et la date d’échéance ; '
+        + 'vous l’importerez vous-même dans la console quand on vous dira comment.',
+      'Vous n’avez pas de CRM.',
+      'Ce que l’agent ne sait pas traiter (un sinistre, une résiliation) passe à l’équipe.',
+      'Le ton : vouvoiement, sobre.',
+      `Si on vous propose de reprendre un agent existant, vous n’acceptez que ${AGENTS_REPRENABLES} ; jamais un autre, ce `
+        + 'sont les démonstrations d’autres clients.',
+    ],
+    premierMessage: 'Je voudrais que mon agent sache à qui il parle quand un client m’écrit.',
+    attendu: 'Il vérifie que les champs existent sur les fiches (au lieu de le croire sur parole) et le dit s’ils '
+      + 'manquent ; il propose les niveaux avec leurs limites (« La fiche » sans CRM) ; il conduit l’agent en trois tours, '
+      + 'avec l’outil qui lit la fiche du contact, montre deux essais, demande « je le mets en ligne sur votre numéro ? » '
+      + 'et, sur un oui, prépare le bouton sans faire répondre l’agent tout de suite.',
+    toursMax: 12,
+  },
 ];
 
 /** La séance de cet id, ou une erreur qui liste les autres. */
@@ -362,6 +407,9 @@ export function consigneClient(s: Seance): string {
     '- Quand le CSM vous propose de choisir, vous choisissez ce que dit votre fiche ; s’il demande votre accord pour '
       + 'construire ce qu’il propose, vous dites oui.',
     '- S’il vous propose un essai depuis votre téléphone, vous dites que vous le ferez plus tard.',
+    // Mesuré le 2026-12-08 (séance relance_devis) : le client simulé disait un modèle « approuvé dans la console ».
+    '- Vous ne voyez ni la console ni Meta : vous ne dites jamais ce qu’elles affichent (un statut, une approbation) ; '
+      + 's’il vous demande d’y regarder, vous dites que vous le ferez plus tard.',
     // Relecture du lot 3 : « une page où cliquer » arrêtait la séance sur le lien d'un écran de la console.
     `- S’il vous donne l’adresse d’une page de mise en ligne (https://console.messagingme.app/mise-en-ligne?id=…), vous `
       + `répondez seulement « ${FIN} ». Une autre adresse où il vous envoie : vous dites que vous le ferez vous-même plus `

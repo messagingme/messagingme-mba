@@ -196,6 +196,8 @@ describe('les séances et le client simulé', () => {
       // Relecture du lot 3 : « une page où cliquer » arrêtait la séance sur le lien d'un écran de la console.
       expect(c, s.id).toContain('mise-en-ligne?id=');
       expect(c, s.id).toContain('vous le ferez vous-même plus tard');
+      // Mesuré le 2026-12-08 : un client simulé qui disait un modèle « approuvé dans la console » sans pouvoir la voir.
+      expect(c, s.id).toContain('Vous ne voyez ni la console ni Meta');
       expect(c, s.id).toContain(s.persona);
       for (const f of s.faits) expect(c, s.id).toContain(f);
     }
