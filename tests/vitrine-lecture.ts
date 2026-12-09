@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { estPrivee } from '../scripts/vitrine/privees';
 
 /**
  * LES LECTEURS DE LA VITRINE, partagés par les tests qui la lisent (`tests/vitrine-developpeurs.test.ts`,
@@ -14,12 +15,12 @@ export const ORIGINE_VITRINE = 'https://app.messagingme.fr';
 
 export const lire = (chemin: string): string => readFileSync(join(SITE, chemin), 'utf8');
 
-/** Les fichiers `.html` de la vitrine, en chemins relatifs à `site/`. */
+/** Les fichiers `.html` de la vitrine PUBLIQUE, en chemins relatifs à `site/` (sans les pages privées, `privees.ts`). */
 export function pagesHtml(dossier = SITE, prefixe = ''): string[] {
   return readdirSync(dossier).flatMap((nom) => {
     const complet = join(dossier, nom);
     const relatif = prefixe ? `${prefixe}/${nom}` : nom;
-    if (statSync(complet).isDirectory()) return pagesHtml(complet, relatif);
+    if (statSync(complet).isDirectory()) return estPrivee(`${relatif}/`) ? [] : pagesHtml(complet, relatif);
     return nom.endsWith('.html') ? [relatif] : [];
   });
 }

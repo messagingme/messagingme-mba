@@ -10,6 +10,7 @@
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { ENTREES } from '../../web/lib/registre-vitrine';
+import { estPrivee } from './privees';
 import { TEXTES_CARREFOUR } from './cas-textes';
 import { TEXTES_ATTENTE, TEXTES_SECTEURS } from './secteurs-textes';
 import { TEXTES_BOUTIQUES } from './boutique-textes';
@@ -142,7 +143,7 @@ function main(): void {
   const site = fileURLToPath(new URL('../../site/', import.meta.url));
   const pages = readdirSync(site, { recursive: true, encoding: 'utf8' })
     .map((p) => p.split('\\').join('/'))
-    .filter((p) => p.endsWith('.html'));
+    .filter((p) => p.endsWith('.html') && !estPrivee(p));
   let reecrites = 0;
   for (const chemin of pages) {
     const avant = readFileSync(site + chemin, 'utf8');
