@@ -8293,8 +8293,12 @@ unique sur les séances ouvertes), lue par l'espace ET la personne à chaque req
   page du oui s'ouvre, le clic reste le sien.
 - **Le guidage à l'écran** (4.4) : l'outil de séance `montrer` ouvre l'écran d'un REPÈRE et le panneau entoure son
   élément d'un cadre (`CadreRepere`, l'anneau de « Bien démarrer ») jusqu'au clic de la personne, deux minutes au plus.
-  🔴 Les repères vivent dans `src/csm/reperes.ts` (un écran de `CARTE_CONSOLE`, ou aucun pour la page du oui ouverte
-  avant par `emmener`, et un `data-testid` qui existe dans `web/`, ce que `tests/csm-reperes.test.ts` vérifie). Le
+  🔴 Les repères vivent dans `web/lib/partage/reperes-csm.ts`, lus par l'API et la console (un écran de
+  `CARTE_CONSOLE` et son adresse, ou aucun pour la page du oui ouverte avant par `emmener`, et un `data-testid` qui existe
+  dans `web/`, ce que `tests/csm-reperes.test.ts` vérifie). Une phrase du CSM liée à une zone (un lien Markdown vers
+  `repere:<clé>`, que la consigne lui apprend) devient un bouton du panneau d'où part une FLÈCHE vers la zone
+  (`FlecheRepere`), qu'il entoure : d'elle-même pour un message neuf dont la zone est sur l'écran affiché, au clic
+  sinon (l'écran de la zone s'ouvre d'abord). Une clé inconnue reste du texte : le panneau ne vise que la liste. Le
   cadre en cours survit au remontage du panneau (une variable du module, rattachée à l'espace, avec son échéance) :
   `montrer` change d'écran. Un outil fait dont l'adresse `ecran` est celle de l'écran affiché remonte le contenu de la
   page (`CSM_ECRAN_A_JOUR_EVENT`, la clé de `<main>` dans `AppShell`), qui relit ses données ; la coquille et le panneau

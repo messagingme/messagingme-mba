@@ -277,6 +277,65 @@ test.describe(`Le panneau du CSM (${AG})`, () => {
   const marquerLaPage = (page: Page) => page.evaluate(() => { document.querySelector('main')!.dataset.marque = 'avant'; });
   const pageMarquee = (page: Page) => page.evaluate(() => document.querySelector('main')?.dataset.marque ?? null);
 
+  test('🔴 une phrase du CSM liée à une zone de l’écran tire une flèche jusqu’à elle, et l’entoure', async ({ page }) => {
+    const c1 = client('c1', 'Où en est mon numéro ?');
+    // Une clé inconnue d'abord : elle reste du texte, et la flèche part de la première phrase liée CONNUE.
+    const texte = 'Voyez [ceci](repere:inconnu). Votre espace n’a pas encore de numéro : [branchez-le depuis l’Accueil](repere:brancher_numero).';
+    await monter(page, {
+      depart: seance([c1], { suite_due: true }),
+      pas: [ok(seance([c1, csm('m1', texte)]), false)],
+    });
+    await page.addInitScript(() => window.sessionStorage.setItem('mm.csm.ouvert', '1'));
+    await page.goto('/accueil');
+    const fleche = page.getByTestId('csm-fleche');
+    await expect(fleche).toBeVisible();
+    await expect(fleche).toHaveAttribute('data-cible', 'accueil-sans-numero');
+    await expect(page.getByTestId('csm-cadre')).toHaveAttribute('data-cible', 'accueil-sans-numero');
+    // La phrase liée est un bouton du message ; la flèche part d'elle.
+    await expect(page.locator('[data-fleche-source="m1:0"]')).toHaveText('branchez-le depuis l’Accueil');
+    // La clé inconnue : son libellé reste du texte, sans bouton.
+    await expect(page.getByTestId('csm-message-csm')).toContainText('Voyez ceci.');
+    await expect(page.locator('[data-repere="inconnu"]')).toHaveCount(0);
+    await page.getByTestId('accueil-sans-numero').click({ position: { x: 3, y: 3 } });
+    await expect(fleche).toHaveCount(0);
+  });
+
+  test('une phrase liée à une zone absente de l’écran ne pose rien d’office, et son clic le dit', async ({ page }) => {
+    const c1 = client('c1', 'Et l’activation ?');
+    // `activer-numero` ne s'affiche que pour un numéro branché non activé : l'espace simulé n'a pas de numéro.
+    const texte = 'Le numéro s’active [depuis l’Accueil](repere:activer_numero).';
+    await monter(page, {
+      depart: seance([c1], { suite_due: true }),
+      pas: [
+        ok(seance([c1, outil('o1', 'montrer', { emmener: '/accueil', montrer: 'accueil-sans-numero' })], { suite_due: true }), true),
+        ok(seance([c1, outil('o1', 'montrer', { emmener: '/accueil', montrer: 'accueil-sans-numero' }), csm('m1', texte)]), false),
+      ],
+    });
+    await page.addInitScript(() => window.sessionStorage.setItem('mm.csm.ouvert', '1'));
+    await page.goto('/accueil');
+    await expect(page.getByTestId('csm-message-csm')).toBeVisible();
+    // Le cadre de `montrer` reste : le message neuf ne l'a pas remplacé par un cadre invisible.
+    await expect(page.getByTestId('csm-cadre')).toHaveAttribute('data-cible', 'accueil-sans-numero');
+    await expect(page.getByTestId('csm-fleche')).toHaveCount(0);
+    await page.locator('[data-fleche-source="m1:0"]').click();
+    await expect(page.getByTestId('csm-note')).toContainText('pas affichée');
+    await expect(page).toHaveURL(/\/accueil$/);
+  });
+
+  test('🔴 une phrase liée à une zone d’un AUTRE écran : son clic l’ouvre, puis la flèche et le cadre la trouvent', async ({ page }) => {
+    const texte = 'Votre numéro se branche [depuis l’Accueil](repere:brancher_numero).';
+    await monter(page, { depart: seance([client('c1', 'Mon numéro ?'), csm('m1', texte)]) });
+    await page.addInitScript(() => window.sessionStorage.setItem('mm.csm.ouvert', '1'));
+    await page.goto('/campaigns');
+    // Un message déjà là au chargement ne tire pas sa flèche de lui-même.
+    await expect(page.locator('[data-fleche-source="m1:0"]')).toBeVisible();
+    await expect(page.getByTestId('csm-fleche')).toHaveCount(0);
+    await page.locator('[data-fleche-source="m1:0"]').click();
+    await expect(page).toHaveURL(/\/accueil$/);
+    await expect(page.getByTestId('csm-fleche')).toBeVisible();
+    await expect(page.getByTestId('csm-cadre')).toHaveAttribute('data-cible', 'accueil-sans-numero');
+  });
+
   test('🔴 un outil qui a écrit l’objet de l’écran affiché remet la page à jour sous les yeux', async ({ page }) => {
     const c1 = client('c1', 'Créez la campagne');
     await monter(page, {

@@ -4,8 +4,8 @@ import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useT } from '@/lib/i18n';
-import { segmentsFiche } from '@/lib/aide-fiche';
-import { blocsDuCsm } from '@/lib/csm-texte';
+import { blocsDuCsm, premierRepere, segmentsDuCsm } from '@/lib/csm-texte';
+import { repereCsm } from '@/lib/partage/reperes-csm';
 import { inputCls } from '@/lib/ui';
 import { ApiError } from '@/lib/http';
 import { CATALOGUE_MCP } from '@/lib/partage/catalogue-mcp';
@@ -15,6 +15,7 @@ import {
 } from '@/lib/api-csm';
 import { Bouton } from '@/components/Bouton';
 import { CadreRepere } from '@/components/CadreRepere';
+import { FlecheRepere } from '@/components/FlecheRepere';
 import { Icone } from '@/components/Icone';
 
 /**
@@ -97,13 +98,30 @@ type Erreur = { texte: string; action: 'credit' | 'reprendre' | 'nouvelle' | nul
 
 const attendre = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
-/** Le texte du CSM mis en forme (`blocsDuCsm` : paragraphes, listes à puces ou numérotées, titres ; gras et code) ; jamais du HTML. */
-function TexteDuCsm({ texte }: { texte: string }) {
-  const enLigne = (t: string) => segmentsFiche(t).map((s, j) => (
-    s.gras ? <strong key={j} className="font-semibold">{s.texte}</strong>
+/**
+ * Le texte du CSM mis en forme (`blocsDuCsm` : paragraphes, listes à puces ou numérotées, titres ; gras, code, et les
+ * phrases liées à une zone, `[phrase](repere:cle)`) ; jamais du HTML. Une phrase liée devient un bouton d'où part la
+ * flèche (`data-fleche-source`, numérotée dans l'ordre du message) ; une clé inconnue reste du texte.
+ */
+function TexteDuCsm({ texte, idMessage, onRepere, titre }: {
+  texte: string; idMessage: string; onRepere: (cle: string, source: string) => void; titre: string;
+}) {
+  let rang = 0;
+  const enLigne = (t: string) => segmentsDuCsm(t).map((s, j) => {
+    if (s.repere !== undefined && repereCsm(s.repere)) {
+      const source = `${idMessage}:${rang++}`;
+      const cle = s.repere;
+      return (
+        <button key={j} type="button" data-fleche-source={source} data-repere={cle} onClick={() => onRepere(cle, source)} title={titre}
+          className="rounded-controle font-medium text-brand-700 underline decoration-dotted underline-offset-2 hover:bg-brand-50">
+          {s.texte}
+        </button>
+      );
+    }
+    return s.gras ? <strong key={j} className="font-semibold">{s.texte}</strong>
       : s.code ? <code key={j} className="rounded-controle bg-ink-100 px-1 text-xs">{s.texte}</code>
-        : <Fragment key={j}>{s.texte}</Fragment>
-  ));
+        : <Fragment key={j}>{s.texte}</Fragment>;
+  });
   return (
     <>
       {blocsDuCsm(texte).map((b, i) => {
@@ -124,10 +142,31 @@ const PAS_PAR_RELANCE = 60;
  * panneau avec elle ; le module, lui, reste. Deux minutes au plus, comme le cadre lui-même.
  */
 const CADRE_MAX_MS = 120_000;
-const CADRE: { testid: string | null; jusqua: number; tenantId: string | null } = { testid: null, jusqua: 0, tenantId: null };
-/** Le cadre en cours DE CET ESPACE : un changement d'espace (navigation sans rechargement) ne l'emporte pas. */
-function cadreEnCours(tenantId: string): string | null {
-  return CADRE.testid !== null && CADRE.tenantId === tenantId && Date.now() < CADRE.jusqua ? CADRE.testid : null;
+const CADRE: { testid: string | null; source: string | null; jusqua: number; tenantId: string | null } = { testid: null, source: null, jusqua: 0, tenantId: null };
+type Cadre = { testid: string; source: string | null };
+/**
+ * Le cadre en cours DE CET ESPACE (un changement d'espace, navigation sans rechargement, ne l'emporte pas), et la phrase
+ * d'où part sa flèche (`null` : un `montrer`, sans flèche).
+ */
+function cadreEnCours(tenantId: string): Cadre | null {
+  return CADRE.testid !== null && CADRE.tenantId === tenantId && Date.now() < CADRE.jusqua ? { testid: CADRE.testid, source: CADRE.source } : null;
+}
+
+/** L'élément d'un `data-testid` est-il affiché sur la page ? */
+function affiche(testid: string): boolean {
+  const el = document.querySelector(`[data-testid="${CSS.escape(testid)}"]`);
+  const r = el?.getBoundingClientRect();
+  return r !== undefined && r.width > 0 && r.height > 0;
+}
+
+/** Le chemin d'un repère est-il celui de l'écran affiché (le même chemin, onglet et volet à part) ? */
+function surCetEcran(chemin: string | null): boolean {
+  if (chemin === null) return true;
+  try {
+    return new URL(chemin, window.location.origin).pathname === window.location.pathname;
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -165,10 +204,42 @@ export function PanneauCsm({ tenantId, ecranCle, onFermer }: { tenantId: string;
    */
   const traites = useRef<Set<string> | null>(null);
   /** Le bouton entouré (`montrer`) : repris d'une page à l'autre, puisque `emmener` remonte le panneau avec la coquille. */
-  const [cadre, setCadre] = useState<string | null>(() => cadreEnCours(tenantId));
+  const [cadre, setCadre] = useState<Cadre | null>(() => cadreEnCours(tenantId));
   /** Les outils dont l'écran affiché a été remis à jour (la ligne du fil le dit). */
   const [aJour, setAJour] = useState<ReadonlySet<string>>(() => new Set());
-  const finDuCadre = useCallback(() => { CADRE.testid = null; setCadre(null); }, []);
+  const finDuCadre = useCallback(() => { CADRE.testid = null; CADRE.source = null; setCadre(null); }, []);
+  const poserCadre = useCallback((testid: string, source: string | null) => {
+    Object.assign(CADRE, { testid, source, jusqua: Date.now() + CADRE_MAX_MS, tenantId });
+    setCadre({ testid, source });
+  }, [tenantId]);
+  /**
+   * Une phrase liée cliquée : la zone entourée et la flèche tirée ; si elle n'est pas sur cet écran, le sien s'ouvre d'abord
+   * (le cadre et la flèche suivent : le module les garde pendant que la coquille se remonte).
+   */
+  const montrerRepere = useCallback((cle: string, source: string) => {
+    const r = repereCsm(cle);
+    if (!r) return;
+    if (affiche(r.testid)) {
+      poserCadre(r.testid, source);
+      return;
+    }
+    if (r.chemin !== null && !surCetEcran(r.chemin)) {
+      poserCadre(r.testid, source);
+      router.push(r.chemin);
+      return;
+    }
+    // La zone n'est ni ici ni ailleurs (l'espace n'en a pas besoin, ou la page du oui est fermée) : le dire.
+    setNote(t('Cette zone n’est pas affichée sur cet écran.', 'This area is not shown on this screen.'));
+  }, [poserCadre, router, t]);
+  /** Une ligne brève du panneau (une zone absente de l'écran), qui s'efface d'elle-même. */
+  const [note, setNote] = useState<string | null>(null);
+  useEffect(() => {
+    if (note === null) return;
+    const fin = window.setTimeout(() => setNote(null), 6000);
+    return () => window.clearTimeout(fin);
+  }, [note]);
+  /** Les messages du CSM déjà vus : relus au premier chargement, leur flèche ne se tire pas d'elle-même à chaque page. */
+  const vusCsm = useRef<Set<string> | null>(null);
   /** L'outil dont l'écran affiché attend d'être rechargé (une saisie en cours sur la page l'a retenu), ou `null`. */
   const [aRecharger, setARecharger] = useState<string | null>(null);
   const rechargerLEcran = () => {
@@ -209,6 +280,19 @@ export function PanneauCsm({ tenantId, ecranCle, onFermer }: { tenantId: string;
     if (!vivant.current) return;
     setSeance(s);
     const faits = s.fil.filter((e): e is Extract<EntreeCsm, { role: 'outil' }> => e.role === 'outil' && e.etat === 'fait');
+    const messages = s.fil.filter((e): e is Extract<EntreeCsm, { role: 'csm' }> => e.role === 'csm');
+    if (vusCsm.current === null) vusCsm.current = new Set(messages.map((e) => e.id));
+    else {
+      for (const m of messages) {
+        if (vusCsm.current.has(m.id)) continue;
+        vusCsm.current.add(m.id);
+        // La première phrase liée du message neuf, trouvée comme le rendu la numérote, si sa zone est AFFICHÉE : la flèche
+        // se tire d'elle-même. Une zone absente de l'écran ne pose pas de cadre invisible (relecture de la 4.4 b).
+        const cle = premierRepere(m.texte, (c) => repereCsm(c) !== undefined);
+        const r = cle === null ? undefined : repereCsm(cle);
+        if (r && affiche(r.testid)) poserCadre(r.testid, `${m.id}:0`);
+      }
+    }
     if (traites.current === null) {
       traites.current = new Set(faits.map((e) => e.id));
       return;
@@ -218,12 +302,7 @@ export function PanneauCsm({ tenantId, ecranCle, onFermer }: { tenantId: string;
       if (vus.has(e.id)) continue;
       vus.add(e.id);
       if (e.emmener) router.push(e.emmener);
-      if (e.montrer) {
-        CADRE.testid = e.montrer;
-        CADRE.jusqua = Date.now() + CADRE_MAX_MS;
-        CADRE.tenantId = tenantId;
-        setCadre(e.montrer);
-      }
+      if (e.montrer) poserCadre(e.montrer, null);
       if (!e.erreur && e.ecran && estLEcranAffiche(e.ecran)) {
         if (saisieEnCours()) setARecharger(e.id);
         else {
@@ -232,7 +311,7 @@ export function PanneauCsm({ tenantId, ecranCle, onFermer }: { tenantId: string;
         }
       }
     }
-  }, [router, tenantId]);
+  }, [poserCadre, router]);
 
   /** Un pas après l'autre tant que la suite est due, et tant que le panneau est monté. */
   const avancer = useCallback(async (id: string) => {
@@ -323,6 +402,7 @@ export function PanneauCsm({ tenantId, ecranCle, onFermer }: { tenantId: string;
     try {
       if (seance?.ouverte) await fermerSeanceCsm(tenantId, seance.id);
       traites.current = null;
+      vusCsm.current = null;
       finDuCadre();
       const r = await ouvrirSeanceCsm(tenantId);
       recevoir(r.seance);
@@ -344,7 +424,8 @@ export function PanneauCsm({ tenantId, ecranCle, onFermer }: { tenantId: string;
 
   return (
     <div className="flex h-full min-h-0 flex-col" data-testid="panneau-csm">
-      {cadre && <CadreRepere testid={cadre} jusqua={CADRE.jusqua} onFini={finDuCadre} />}
+      {cadre && <CadreRepere testid={cadre.testid} jusqua={CADRE.jusqua} onFini={finDuCadre} />}
+      {cadre?.source && <FlecheRepere source={cadre.source} testid={cadre.testid} />}
       <div className="flex items-start gap-2 border-b border-ink-200 px-4 py-3">
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold text-ink-900">{t('Assistant IA de Messaging Me', 'Messaging Me AI assistant')}</p>
@@ -423,7 +504,7 @@ export function PanneauCsm({ tenantId, ecranCle, onFermer }: { tenantId: string;
           if (e.role === 'csm') {
             return (
               <div key={e.id} className="max-w-[85%] space-y-2 rounded-carte bg-ink-50 px-3 py-2 text-ink-900" data-testid="csm-message-csm">
-                <TexteDuCsm texte={e.texte} />
+                <TexteDuCsm texte={e.texte} idMessage={e.id} onRepere={montrerRepere} titre={t('Montrer sur l’écran', 'Show on screen')} />
               </div>
             );
           }
@@ -438,6 +519,7 @@ export function PanneauCsm({ tenantId, ecranCle, onFermer }: { tenantId: string;
             </p>
           );
         })}
+        {note && <p className="text-xs text-ink-500" data-testid="csm-note">{note}</p>}
         {travaille && (
           <p className="text-xs text-ink-500" data-testid="csm-travaille">
             {seance?.prochain_outil ? `${libelleOutil(seance.prochain_outil, t)}…` : t('Je réfléchis…', 'Thinking…')}

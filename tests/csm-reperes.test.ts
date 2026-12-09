@@ -27,6 +27,18 @@ describe('les repères du CSM', () => {
     }
   });
 
+  it('🔴 l’adresse d’un repère est celle de son écran, suivie au plus d’un onglet ou d’un volet', () => {
+    for (const r of REPERES) {
+      if (r.ecran === null) {
+        expect(r.chemin, r.cle).toBeNull();
+        continue;
+      }
+      const href = CARTE_CONSOLE.find((e) => e.cle === r.ecran)!.href;
+      expect(r.chemin?.startsWith(href), r.cle).toBe(true);
+      expect(r.chemin!.slice(href.length), r.cle).toMatch(/^(|[?#].*)$/);
+    }
+  });
+
   it('des clés uniques, en minuscules', () => {
     expect(new Set(REPERES.map((r) => r.cle)).size).toBe(REPERES.length);
     for (const r of REPERES) expect(r.cle).toMatch(/^[a-z]+(?:_[a-z]+)*$/);

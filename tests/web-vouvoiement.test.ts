@@ -59,6 +59,9 @@ function textesFrancais(fichier: string): { ligne: number; texte: string }[] {
       for (let p: ts.Node | undefined = n.parent; p; p = p.parent) {
         if (ts.isImportDeclaration(p) || ts.isExportDeclaration(p)) { technique = true; break; }
         if (ts.isPropertyAssignment(p) && rel(fichier) === CONSIGNES_AU_MODELE.fichier && CONSIGNES_AU_MODELE.proprietes.test(p.name.getText(sf))) { technique = true; break; }
+        // La valeur d'un `data-testid` rangée dans une propriété (les repères du CSM, `lib/partage/reperes-csm.ts`) : technique
+        // comme l'attribut lui-même, personne ne la lit (« mise-en-ligne-bouton » n'est pas un impératif).
+        if (ts.isPropertyAssignment(p) && p.name.getText(sf) === 'testid') { technique = true; break; }
         if (ts.isJsxAttribute(p)) {
           const nom = p.name.getText(sf);
           const balise = (p.parent.parent as ts.JsxOpeningLikeElement).tagName.getText(sf);

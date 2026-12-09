@@ -221,3 +221,12 @@ describe('emmener n’ouvre que la console', () => {
     expect(cheminDEmmener('https://evil.example/', APP)).toBeNull();
   });
 });
+
+describe('les phrases liées du CSM de la console', () => {
+  it('la consigne apprend au modèle à lier une phrase à une zone, avec une clé de repère réelle', () => {
+    const consigne = consigneDeLaConsole();
+    const lien = /\]\(repere:([a-z]+(?:_[a-z]+)*)\)/.exec(consigne);
+    expect(lien, 'la consigne montre la forme du lien').not.toBeNull();
+    expect(REPERES.map((r) => r.cle)).toContain(lien![1]);
+  });
+});

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { LARGEUR_GUIDAGE_MIN } from '@/components/FlecheRepere';
 
 /**
  * LE CADRE QUE LE CSM POSE AUTOUR D'UN BOUTON (lot 4 du CSM virtuel, livraison 4.4, outil `montrer`) : le même anneau que
@@ -24,7 +25,8 @@ export function CadreRepere({ testid, jusqua, onFini }: { testid: string; jusqua
   useEffect(() => {
     let premierVu = false;
     const tic = () => {
-      const el = element(testid);
+      // Sous 1024 px, le panneau couvre la page : un cadre s'y poserait sur une zone cachée (relecture de la 4.4 b).
+      const el = window.innerWidth >= LARGEUR_GUIDAGE_MIN ? element(testid) : null;
       const r = el ? el.getBoundingClientRect() : null;
       if (r !== null && !premierVu) {
         premierVu = true;

@@ -1,3 +1,5 @@
+import { segmentsFiche } from './aide-fiche';
+
 /**
  * LE TEXTE DU CSM, DÉCOUPÉ POUR LE PANNEAU (lot 4 du CSM virtuel, livraison 4.3). Le modèle écrit en Markdown léger, et une
  * liste y commence souvent sans ligne vide avant elle (« Voici : » puis « - un agent IA ») : le découpage des fiches d'aide
@@ -59,4 +61,42 @@ export function blocsDuCsm(texte: string): BlocCsm[] {
     }
   }
   return blocs;
+}
+
+/** Un morceau de ligne du texte du CSM : du texte, du gras, du code, ou une phrase liée à une zone de la console. */
+export type SegmentCsm = { texte: string; gras?: true; code?: true; repere?: string };
+
+/**
+ * Une phrase liée à une zone : `[personne ne répond](repere:choisir_repondeur)`. Le panneau en tire une flèche vers la zone
+ * (`web/lib/partage/reperes-csm.ts`) ; la clé est vérifiée par le panneau, jamais suivie comme une adresse.
+ */
+const LIEN_REPERE = /\[([^\]\n]{1,200})\]\(repere:([a-z]+(?:_[a-z]+)*)\)/g;
+
+/** Les morceaux d'une ligne : les phrases liées d'abord, puis le gras et le code du reste (`segmentsFiche`). */
+export function segmentsDuCsm(ligne: string): SegmentCsm[] {
+  const out: SegmentCsm[] = [];
+  let dernier = 0;
+  for (const m of ligne.matchAll(LIEN_REPERE)) {
+    const debut = m.index ?? 0;
+    if (debut > dernier) out.push(...segmentsFiche(ligne.slice(dernier, debut)));
+    out.push({ texte: m[1]!, repere: m[2]! });
+    dernier = debut + m[0].length;
+  }
+  if (dernier < ligne.length) out.push(...segmentsFiche(ligne.slice(dernier)));
+  return out;
+}
+
+/**
+ * La première phrase liée d'un message dont la clé est connue, dans l'ordre où le panneau les rend (blocs, puis lignes ou
+ * points, puis morceaux) : c'est elle que porte `data-fleche-source="<message>:0"`. Le même découpage que le rendu, sinon
+ * la flèche d'office viserait une source qu'aucun bouton ne porte (relecture de la 4.4 b).
+ */
+export function premierRepere(texte: string, connu: (cle: string) => boolean): string | null {
+  for (const b of blocsDuCsm(texte)) {
+    const lignes = b.type === 'titre' ? [b.texte] : b.type === 'texte' ? b.lignes : b.items;
+    for (const l of lignes) {
+      for (const s of segmentsDuCsm(l)) if (s.repere !== undefined && connu(s.repere)) return s.repere;
+    }
+  }
+  return null;
 }

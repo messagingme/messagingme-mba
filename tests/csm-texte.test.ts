@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { blocsDuCsm } from '../web/lib/csm-texte';
+import { blocsDuCsm, premierRepere, segmentsDuCsm } from '../web/lib/csm-texte';
 
 /**
  * LE TEXTE DU CSM DANS LE PANNEAU (lot 4, livraison 4.3) : le modèle colle ses listes au texte qui les annonce, et numérote
@@ -33,5 +33,33 @@ describe('le découpage du texte du CSM', () => {
       { type: 'puces', items: ['a'] },
       { type: 'texte', lignes: ['Fin.'] },
     ]);
+  });
+});
+
+describe('les phrases liées à une zone de la console', () => {
+  it('un lien `repere:` devient une phrase liée, entre du texte et du gras', () => {
+    expect(segmentsDuCsm('Aujourd’hui, [personne ne répond](repere:choisir_repondeur) : le mode est **équipe**.')).toEqual([
+      { texte: 'Aujourd’hui, ' },
+      { texte: 'personne ne répond', repere: 'choisir_repondeur' },
+      { texte: ' : le mode est ' },
+      { texte: 'équipe', gras: true },
+      { texte: '.' },
+    ]);
+  });
+
+  it('ni une adresse, ni une clé mal formée, ni un lien coupé ne deviennent une phrase liée', () => {
+    expect(segmentsDuCsm('[le site](https://exemple.fr)')).toEqual([{ texte: '[le site](https://exemple.fr)' }]);
+    expect(segmentsDuCsm('[x](repere:Choisir-Repondeur)')).toEqual([{ texte: '[x](repere:Choisir-Repondeur)' }]);
+    expect(segmentsDuCsm('[x](repere:choisir_repondeur')).toEqual([{ texte: '[x](repere:choisir_repondeur' }]);
+  });
+});
+
+describe('la première phrase liée d’un message, comme le panneau la rend', () => {
+  const connu = (cle: string) => cle === 'choisir_repondeur' || cle === 'brancher_numero';
+  it('saute une clé inconnue, un libellé vide, et suit l’ordre des blocs', () => {
+    expect(premierRepere('[x](repere:inconnu) puis [y](repere:brancher_numero)', connu)).toBe('brancher_numero');
+    expect(premierRepere('[](repere:choisir_repondeur) et rien', connu)).toBeNull();
+    expect(premierRepere('## [Le titre](repere:choisir_repondeur)\n- [un point](repere:brancher_numero)', connu)).toBe('choisir_repondeur');
+    expect(premierRepere('Rien de lié.', connu)).toBeNull();
   });
 });

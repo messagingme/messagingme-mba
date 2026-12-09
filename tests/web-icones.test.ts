@@ -58,6 +58,8 @@ describe('Les icônes de la console', () => {
       'components/ConversationAnalysisCard.tsx', 'components/analytics/PerformanceCourbe.tsx', 'components/analytics/CourbeRoi.tsx',
       // Maquettes de ce que le destinataire verra.
       'components/WhatsAppPreview.tsx', 'components/PubApercu.tsx',
+      // La flèche que le CSM tire d'une phrase du panneau vers une zone de l'écran : un tracé calculé, pas une icône.
+      'components/FlecheRepere.tsx',
     ]);
     const fautifs = SOURCES.filter((f) => !PERMIS.has(rel(f)) && /<svg\b/.test(code(f))).map(rel);
     expect(fautifs).toEqual([]);

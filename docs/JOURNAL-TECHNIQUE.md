@@ -5,6 +5,26 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-09 : la flèche du CSM de la console (lot 4 du CSM, livraison 4.4 b)
+
+Demandée par Julien pendant l'essai 369 : le CSM disait « personne ne répond automatiquement aux clients : le mode est
+équipe » sans montrer où cela se règle, faute d'un repère pour la carte « Qui répond au client » ; et Julien voulait
+« carrément une flèche » de la phrase jusqu'à la zone. Les repères passent dans `web/lib/partage/reperes-csm.ts`, lus par
+l'API et la console, avec l'adresse de leur écran ; « choisir qui répond » y entre. La consigne de la console apprend au
+modèle à lier une phrase à une zone, `[phrase](repere:cle)` : le panneau en fait un bouton d'où part une flèche
+(`FlecheRepere`, un tracé SVG relu toutes les 400 ms) jusqu'à la zone, qu'il entoure ; d'elle-même pour un message neuf
+dont la zone est sur l'écran affiché, au clic sinon, l'écran de la zone s'ouvrant d'abord. Une clé inconnue reste du
+texte. Relu par un relecteur indépendant : aucun rouge, six jaunes. Corrigés dans le lot : la flèche d'office trouve sa phrase par
+le même découpage que le rendu (`premierRepere` : une clé inconnue ou un libellé vide ne la font plus viser une source
+qu'aucun bouton ne porte), ne se pose que pour une zone AFFICHÉE (un cadre invisible remplaçait le cadre d'un `montrer`),
+le clic sur une zone absente le dit, la flèche se masque quand sa phrase a défilé hors du fil ou que la zone sort de la
+fenêtre, et ni flèche ni cadre sous 1024 px (la feuille du panneau couvre la page) ; la phrase liée annonce son effet
+au survol. Sans conséquence : une ancre du même écran ne renavigue pas, le cadre fait défiler la zone. Deux tests de
+garde corrigés, faux positifs de la livraison : l'exemple du lien dans le manuel lu comme un lien mort, et la valeur
+`mise-en-ligne-bouton` d'une propriété `testid` lue comme un impératif (le test du vouvoiement exempte désormais ces
+valeurs, comme l'attribut `data-testid`). Mutations : trois côté serveur et texte, cinq dans le panneau, chacune fait
+échouer son test.
+
 ## 2026-12-09 : le guidage à l'écran du CSM de la console (lot 4 du CSM, livraison 4.4)
 
 Quatrième livraison du lot 4 (plan `docs/superpowers/plans/2026-12-09-csm-lot4-agent-dans-la-console.md`). Le CSM montre
