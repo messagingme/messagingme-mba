@@ -2112,7 +2112,10 @@ l'éditeur de formulaires, où « Nom » vise `nom_de_famille` depuis le même j
 routée et s'affiche « Nom WhatsApp », `NOM_WHATSAPP`). Les listes qui LISENT un champ les proposent aussi : les
 variables d'un message (mail, RCS, modèles d'email : `emailVariableFields`, qui passe par `champsEcrivables`) et le
 destinataire « Variable » du bloc e-mail (`champsDestinataireEmail`, « Email » en tête). Le serveur les lit dans
-`contacts.fields` comme tout champ perso ; une fiche qui ne les a pas remplis rend du vide. ⚠️ L'import CSV envoie encore « Nom de famille » vers
+`contacts.fields` comme tout champ perso ; une fiche qui ne les a pas remplis rend du vide. Seuls les modèles d'email
+proposent en plus `lien_conversation` (option `avecLienConversation` de `emailVariableFields`, `SelecteurVariable` et
+`ChampCorpsVariables`) : les autres sélecteurs servent aussi aux messages du client, où l'adresse de la console n'a rien
+à faire (et le RCS en ferait un lien tracé). ⚠️ L'import CSV envoie encore « Nom de famille » vers
 `profile_name` (`src/crm/recognize.ts`).
 
 🔴 **Le modèle ne choisit jamais une cible.** Sur un connecteur API client, l'adresse est figée sur la source,

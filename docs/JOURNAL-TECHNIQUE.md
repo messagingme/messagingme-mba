@@ -5,6 +5,15 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-09 : le lien de la conversation dans le menu Variable des modèles d'email (`bc1ee15fc`)
+
+Demande de Julien : accéder, depuis le bouton « Variable » d'un modèle d'email, aux champs de base, aux champs créés et au
+lien de la conversation. Les champs y étaient déjà ; le lien manquait. Le serveur résolvait `{{lien_conversation}}` à
+l'envoi depuis le 2026-12-01, mais le sélecteur partagé le taisait volontairement (il sert aussi au RCS, à la Question,
+aux campagnes). Option `avecLienConversation`, passée par la seule page des modèles d'email ; test de parité avec
+`contactVars` vérifié dans les deux sens, menu vu en production. La fiche « Envoyer un e-mail depuis un scénario » (non
+publique) entre dans le bot d'aide au prochain déploiement de l'API.
+
 ## 2026-12-09 : joindre un fichier à une réponse de l'Inbox
 
 Demande de Julien : « il faut qu'on puisse envoyer une pièce jointe à partir de inbox ». Écrit, pas encore déployé ;
