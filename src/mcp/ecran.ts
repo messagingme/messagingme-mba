@@ -69,6 +69,8 @@ export const LISTES = {
   medias: '/parametres/medias',
   /** Le menu Chaîne : la chaîne WhatsApp, ses liens et ses posts (lot 7 du CSM, livraison 7.11). */
   chaine: '/chaine',
+  /** Analytics > Mes tableaux : les tableaux enregistrés d'un scénario (lot 7 du CSM, livraison 7.12). */
+  tableaux: '/dashboard/tableaux',
 } as const;
 
 /**

@@ -87,6 +87,7 @@ import { OUTILS_KLAVIYO } from './outils-klaviyo';
 import { OUTILS_RCS, type DepsRcsMcp } from './outils-rcs';
 import { OUTILS_HUBSPOT, OUTILS_HUBSPOT_DONNEES, OUTILS_HUBSPOT_LIGNES, type DepsHubspotMcp } from './outils-hubspot';
 import { OUTILS_CHAINE, type DepsChaineMcp } from './outils-chaine';
+import { OUTILS_PERFORMANCE_LAB, type DepsPerformanceLabMcp } from './outils-performance-lab';
 import { OUTILS_WOOCOMMERCE, type DepsWooMcp } from './outils-woocommerce';
 import { OUTILS_CALENDLY, type DepsEtatCalendly } from './outils-calendly';
 import { OUTILS_GOOGLE_SHEETS, type DepsEtatGoogleSheets } from './outils-google-sheets';
@@ -138,7 +139,7 @@ export type { ScopeMcp } from '../../web/lib/partage/catalogue-mcp';
 /** Les actions d'agent IA rendues par `get_conversation` : les plus récentes, la conversation en porte peu. */
 export const ACTIONS_DE_LA_CONVERSATION = 10;
 
-export interface DepsMcp extends DepsRepondre, DepsChampsMcp, DepsFichesMcp, DepsInboxMcp, DepsAgentReglagesMcp, DepsConnecteursMcp, DepsAppelsMcp, DepsServeursMcp, DepsScenariosMcp, DepsMiseEnLigneMcp, DepsPrerequisMcp {
+export interface DepsMcp extends DepsRepondre, DepsChampsMcp, DepsFichesMcp, DepsInboxMcp, DepsAgentReglagesMcp, DepsConnecteursMcp, DepsAppelsMcp, DepsServeursMcp, DepsScenariosMcp, DepsMiseEnLigneMcp, DepsPrerequisMcp, DepsPerformanceLabMcp {
   /** L'offre de l'espace (`OffresEnCache`, lot 6, B2a) : la fonction de chaque outil s'y vérifie avant de l'exécuter. */
   offres: SourceOffres;
   /**
@@ -1699,6 +1700,8 @@ export const OUTILS: OutilMcp[] = [
   ...OUTILS_GOOGLE_SHEETS,
   // Les chiffres de l'espace, pour les graphiques de Claude (2026-10-13) : leur fichier, `src/mcp/outils-chiffres.ts`.
   ...OUTILS_CHIFFRES,
+  // Le Performance Lab (lot 7 du CSM, livraison 7.12) : les conversations analysées, les compteurs d'un scénario et Mes tableaux.
+  ...OUTILS_PERFORMANCE_LAB,
   // La clé de l'application et le paiement du Pro, depuis Claude (spec offres v2) : leur fichier, `src/mcp/outils-offre.ts`.
   ...OUTILS_OFFRE,
   ...OUTILS_COMPTE,

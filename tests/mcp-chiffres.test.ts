@@ -213,11 +213,21 @@ describe('get_conversation_insights', () => {
           { jour: '2026-10-05', conversations: 2, satisfaction: 9, urgence: 2, mesurees: 1 },
           { jour: '2026-10-06', conversations: 12, satisfaction: 3, urgence: 4, mesurees: 9 },
         ],
+        // Le damier (livraison 7.12) : les cases telles quelles, les analyses sans les deux notes comptées à part.
+        getNuageQualitatif: async () => ({
+          points: [{ satisfaction: 9, urgence: 2, n: 1 }, { satisfaction: 3, urgence: 4, n: 9 }],
+          moyenne: { satisfaction: 3.6, urgence: 3.8 }, mesurees: 10, sansMesure: 4,
+        }),
+        listAnalyzed: async () => { throw new Error('la liste n’est pas lue par get_conversation_insights'); },
       },
     });
     const r = await appeler({ du: '2026-10-05', au: '2026-10-11', maille: 'semaine' });
     expect(r.series).toEqual([{ periode: '2026-10-05', conversations: 14, mesurees: 10, satisfaction: 3.6, urgence: 3.8 }]);
     expect(r.synthese.sentiment).toEqual({ positif: 5, neutre: 3, negatif: 2 });
+    expect(r.damier).toEqual({
+      cases: [{ satisfaction: 9, urgence: 2, conversations: 1 }, { satisfaction: 3, urgence: 4, conversations: 9 }],
+      moyenne: { satisfaction: 3.6, urgence: 3.8 }, mesurees: 10, sans_mesure: 4,
+    });
     // Une maille sans mesure ne vaut pas 0 : elle vaut null.
     expect(r.a_savoir.join(' ')).toMatch(/encore gardées \(90 jours\)/);
     const vide = await appeler({ du: '2026-10-12', au: '2026-10-12' });

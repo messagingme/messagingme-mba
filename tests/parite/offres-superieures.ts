@@ -35,8 +35,6 @@ const AUDIENCES_SEGMENT = lot7('les audiences publicitaires construites depuis u
 // Salesforce et Batch restent dans la console seule (décision de Julien du 2026-12-08, plan `docs/superpowers/plans/2026-12-08-csm-lot7-chaine.md`).
 const SALESFORCE = exclue('le connecteur Salesforce reste dans la console seule, sans outil pour Claude (décision de Julien du 2026-12-08)');
 const BATCH = exclue('l’intégration Batch reste dans la console seule, sans outil pour Claude (décision de Julien du 2026-12-08)');
-const STATS = lot7('les statistiques des conversations et des parcours des offres supérieures');
-const RAPPORTS = lot7('les rapports programmés des parcours');
 const GROUPES = lot7('les groupes de l’Inbox (Compte & équipe) et leurs membres : servis dès leur livraison par list_groups, create_group, update_group et delete_group (plan du 2026-12-02, lot 2)');
 const AIDE = lot7('le bot d’aide de la console et ses fiches');
 const REGLES_AFFECTATION = lot7('les deux règles de réaffectation de l’Inbox (Paramètres > Général) : servies dès leur livraison par get_inbox_settings et update_inbox_settings (agents_can_reassign, managers_outside_groups), plan du 2026-12-02, lot 3');
@@ -74,12 +72,13 @@ export const OFFRES_SUPERIEURES: Readonly<Record<string, RouteOffreSuperieure>> 
   'PUT /integrations/salesforce/reglages': SALESFORCE,
   'DELETE /integrations/salesforce': SALESFORCE,
 
-  // les statistiques des conversations et des parcours des offres supérieures
-  'GET /stats/workflow/:workflowId': STATS,
-  'GET /stats/conversations/jours': STATS,
-  'GET /stats/conversations': STATS,
-  'GET /stats/conversations/nuage': STATS,
-  'GET /stats/conversations/list': STATS,
+  // Les statistiques de l'Entreprise (livraison 7.12) : la synthèse, les journées et le damier par l'outil de l'analyse,
+  // déjà servi (`get_conversation_insights`), la liste et les compteurs d'un scénario par les outils du Performance Lab.
+  'GET /stats/workflow/:workflowId': outil('get_scenario_stats'),
+  'GET /stats/conversations/jours': outil('get_conversation_insights'),
+  'GET /stats/conversations': outil('get_conversation_insights'),
+  'GET /stats/conversations/nuage': outil('get_conversation_insights'),
+  'GET /stats/conversations/list': outil('list_analyzed_conversations'),
 
   // la publication de l’agent de Meta (livraison 7.5) : l'aperçu, et l'envoi au oui d'un admin
   'GET /mba-publication': outil('get_meta_agent_publication'),
@@ -132,10 +131,10 @@ export const OFFRES_SUPERIEURES: Readonly<Record<string, RouteOffreSuperieure>> 
   'POST /aide/recap': AIDE,
   'GET /aide/fiches/:cle': AIDE,
 
-  // les rapports programmés des parcours
-  'GET /workflow-reports': RAPPORTS,
-  'POST /workflow-reports': RAPPORTS,
-  'DELETE /workflow-reports/:id': RAPPORTS,
+  // Les tableaux enregistrés d'Analytics > Mes tableaux (livraison 7.12) : la route écrit avec ou sans `id`, deux outils.
+  'GET /workflow-reports': outil('list_scenario_reports'),
+  'POST /workflow-reports': outil('create_scenario_report', 'update_scenario_report'),
+  'DELETE /workflow-reports/:id': outil('delete_scenario_report'),
 
   // HubSpot
   // Les automations HubSpot (livraison 7.9) : les MÊMES fonctions que l'écran Automation > HubSpot.

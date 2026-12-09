@@ -4859,6 +4859,8 @@ async function main(): Promise<void> {
         },
         // La chaîne WhatsApp (lot 7 du CSM, livraison 7.11) : le MÊME objet que le menu Chaîne (`depsChannelsMe`).
         chaine: depsChannelsMe,
+        // Mes tableaux (lot 7 du CSM, livraison 7.12) : le MÊME magasin que leur route (`workflowReports`), passé entier.
+        tableaux: reportStore,
         // L'intégration WooCommerce (lot 2, temps 2b) : la MÊME gestion que la carte et l'écran Automation ; le magasin ENTIER.
         woocommerce: { gestion: gestionWoo, lignes: lignesWoo, store: wooStore, reprise: repriseWoo },
         // L'intégration Calendly (tâche 9) : la MÊME lecture que la carte, le magasin ENTIER (ses méthodes lisent `this`).

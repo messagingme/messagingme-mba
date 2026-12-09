@@ -2751,6 +2751,12 @@ scénario : le formulaire est celui de Contenu > Templates, sans le nom, que le 
   du destinataire (tout template validé depuis le 2026-09-02), un clic qui ne vient d'aucun message envoyé (la
   revue du template par Meta, un antivirus qui scanne l'adresse) n'est plus compté. Vu sur un tableau qui
   affichait trois clics sur un template jamais envoyé.
+- ✅ **Le Performance Lab depuis Claude** (2026-12-09, Entreprise, lot 7 du CSM, livraison 7.12) : Claude lit les
+  compteurs d'un scénario bloc par bloc sur une période (les mêmes que Mes tableaux, chacun avec sa clé), la liste des
+  conversations analysées (filtrable comme la table Quali : sentiment, intention, action suggérée, sujet ; 50 au plus)
+  et, avec la synthèse de l'analyse, le damier satisfaction x urgence. Il enregistre, renomme, remplace et supprime un
+  tableau de Mes tableaux, que toute l'équipe retrouve dans la console. Un tableau garde une sélection, jamais des
+  chiffres : ses mesures sont vérifiées contre la version publiée du scénario (un bloc qui envoie, une mesure qui existe).
 - ✅ **Créer un template sans quitter la campagne, et être prévenu quand Meta l'approuve** (2026-08-21) :
   après la soumission, l'écran **vérifie tout seul** l'avancement de la revue Meta (toutes les 15 s, et
   seulement quand l'onglet est au premier plan). Dès que le template est approuvé, il est **sélectionné

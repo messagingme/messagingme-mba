@@ -5,6 +5,23 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-09 : le Performance Lab depuis Claude (lot 7 du CSM, livraison 7.12, plugin 0.3.124)
+
+Les huit routes Entreprise (fonction `performance_lab`) qui n'avaient pas d'outil sont servies
+(`src/mcp/outils-performance-lab.ts`). `get_conversation_insights` servait déjà la synthèse et les journées de l'analyse :
+il rend en plus le damier satisfaction x urgence. `list_analyzed_conversations` lit la table Quali (`listAnalyzed`, ses
+filtres sur les MÊMES énumérations que la route, 50 au plus), `get_scenario_stats` les compteurs d'un scénario bloc par
+bloc (`getWorkflowNodeCounts` du câblage de la route), chacun avec sa clé, et `list`, `create`, `update` et
+`delete_scenario_report` les tableaux de Mes tableaux, sur le MÊME magasin que leur route, au nom d'une personne. Une clé
+de mesure est vérifiée avant l'écriture contre le graphe PUBLIÉ : un bloc qui envoie (tenu égal à `estMesurable` de la
+console par un test), une nature connue, un choix de la forme que le moteur enregistre (`btn:`, `row:`, `card:` ou
+`rempli` pour un bouton, `btn:`, `card:` ou `lien:` pour un lien), le fichier reçu sur une question qui l'attend
+seulement, et 200 caractères au plus, comme la route. Aucune décision de Julien : des lectures et des sélections d'écran.
+Relu par un relecteur indépendant : aucun rouge ; corrigés dans le lot, la forme du choix d'un clic, le fichier reçu sur
+une question qui ne l'attend pas, la clé bornée à 200 caractères, et un test qui fait relire les clés par les fonctions
+mêmes de l'écran (`groupesDuTableau`) ; un jaune au backlog. Vingt-six mutations, chacune rouge, fichiers restaurés à
+l'identique.
+
 ## 2026-12-08 : banc de la base, étape 1 (DB-PRO2-XXS)
 
 - **Pourquoi** : séparer ce que l'offre change de ce que le code change. Même code que l'étape 0 (`5e8c11343`), même

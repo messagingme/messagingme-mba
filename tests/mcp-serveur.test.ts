@@ -14,7 +14,7 @@ import * as catalogue from '../src/mcp/outils';
 import { API_SCOPES } from '../web/lib/partage/droits-api';
 import { cleApiDeTest, aucunJetonOauth } from './aide/cle-api';
 import { NumeroDelieError, MESSAGE_NUMERO_DELIE, NumeroSuspenduError, MESSAGE_NUMERO_SUSPENDU } from '../src/meta/numero-delie';
-import { mcpAgentInerte, mcpNumeroInerte, mcpAgentMetaInerte, mcpDerouleInerte, mcpPrerequisInerte, mcpEvenementsInertes, mcpChiffresInertes, mcpMessagesInertes, mcpOffreInerte, mcpCampagnesInertes, mcpChampsInertes, mcpFichesInertes, mcpInboxInertes, mcpAgentReglagesInertes, mcpConnecteursInertes, mcpAppelsInertes, mcpServeursMcpInertes, mcpSuppressionInerte, mcpShopifyInerte, mcpKlaviyoInerte, mcpRcsInerte, mcpHubspotInerte, mcpChaineInerte, mcpWoocommerceInerte, mcpCalendlyInerte, mcpGoogleSheetsInerte, mcpFilInerte, mcpJournalMuet, mcpMisesEnLigneInertes, mcpInerte, mcpWidgetsInertes, scenariosApiInerte } from './routes-inertes';
+import { mcpAgentInerte, mcpNumeroInerte, mcpAgentMetaInerte, mcpDerouleInerte, mcpPrerequisInerte, mcpEvenementsInertes, mcpChiffresInertes, mcpMessagesInertes, mcpOffreInerte, mcpCampagnesInertes, mcpChampsInertes, mcpFichesInertes, mcpInboxInertes, mcpAgentReglagesInertes, mcpConnecteursInertes, mcpAppelsInertes, mcpServeursMcpInertes, mcpSuppressionInerte, mcpShopifyInerte, mcpKlaviyoInerte, mcpRcsInerte, mcpHubspotInerte, mcpChaineInerte, mcpTableauxInerte, mcpWoocommerceInerte, mcpCalendlyInerte, mcpGoogleSheetsInerte, mcpFilInerte, mcpJournalMuet, mcpMisesEnLigneInertes, mcpInerte, mcpWidgetsInertes, scenariosApiInerte } from './routes-inertes';
 import { creerPoseEtiquette, LONGUEUR_MAX_ETIQUETTE } from '../src/crm/poser-etiquette';
 import { DROITS } from '../src/offres/offres';
 import { MetaTemplateClient, type FetchLike, type TemplateSummary } from '../src/meta/templates';
@@ -156,6 +156,7 @@ function app(
     ...mcpRcsInerte,
     ...mcpHubspotInerte,
     ...mcpChaineInerte,
+    ...mcpTableauxInerte,
     ...mcpWoocommerceInerte,
     ...mcpCalendlyInerte,
     ...mcpGoogleSheetsInerte,
@@ -1022,6 +1023,10 @@ describe('serveur MCP : cohérence du catalogue', () => {
       create_saved_segment: [true, false, false],
       update_saved_segment: [true, true, false],
       delete_saved_segment: [true, true, false],
+      // Mes tableaux (lot 7 du CSM, livraison 7.12) : comme les segments enregistrés, rien ne sort de l'espace.
+      create_scenario_report: [true, false, false],
+      update_scenario_report: [true, true, false],
+      delete_scenario_report: [true, true, false],
       // Un brouillon de plus à chaque appel, et rien ne part.
       prepare_campaign: [true, false, false],
       // Le menu Contenu et la création d'un contact (lot 1 du CSM virtuel, B10) : refaire le même geste ne change rien de
@@ -1475,6 +1480,9 @@ const FONCTION_DES_OUTILS: Readonly<Record<string, string>> = {
   retry_campaign_recipient: 'console',
   // Les segments enregistrés (CSM, B10, livraison 7g-5) : la fonction console, comme la liste des contacts qui les montre.
   list_saved_segments: 'console', create_saved_segment: 'console', update_saved_segment: 'console', delete_saved_segment: 'console',
+  // Le Performance Lab (lot 7 du CSM, livraison 7.12) : la fonction de leurs routes.
+  list_analyzed_conversations: 'performance_lab', get_scenario_stats: 'performance_lab', list_scenario_reports: 'performance_lab',
+  create_scenario_report: 'performance_lab', update_scenario_report: 'performance_lab', delete_scenario_report: 'performance_lab',
   // L'intégration Klaviyo (lot B2) : Pro et au-delà, comme ses routes (`toutes('console')`).
   get_klaviyo_state: 'console', connect_klaviyo: 'console', disconnect_klaviyo: 'console', sync_klaviyo_segments: 'console',
   // L'intégration Calendly (tâche 9 du plan Calendly) : Pro et au-delà, comme ses routes (`toutes('console')`).

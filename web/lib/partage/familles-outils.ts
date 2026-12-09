@@ -38,7 +38,7 @@ export const FAMILLES_OUTILS: ReadonlyArray<{ readonly titre: string; readonly t
     outils: [
       'list_conversations', 'get_conversation', 'get_messages', 'reply_in_open_window', 'send_message', 'control_conversation',
       'tag_conversation', 'assign_conversation', 'update_conversation', 'transcribe_message', 'get_message_media', 'get_inbox_settings',
-      'update_inbox_settings', 'erase_conversation_messages', 'get_conversation_insights',
+      'update_inbox_settings', 'erase_conversation_messages', 'get_conversation_insights', 'list_analyzed_conversations',
     ],
   },
   { titre: 'Templates', titreFr: 'Modèles', outils: ['list_templates', 'get_template_status', 'create_template', 'update_template', 'delete_template', 'send_template_to_contact', 'get_message_status'] },
@@ -66,6 +66,8 @@ export const FAMILLES_OUTILS: ReadonlyArray<{ readonly titre: string; readonly t
       // Les chiffres du reste de la console (B10, livraison 7f-1), le journal d'audit compris.
       'get_template_stats', 'get_error_stats', 'list_error_contacts', 'get_team_performance', 'get_roi_stats',
       'get_reachability_stats', 'get_audit_log',
+      // Les compteurs d'un scénario et Mes tableaux (lot 7 du CSM, livraison 7.12).
+      'get_scenario_stats', 'list_scenario_reports', 'create_scenario_report', 'update_scenario_report', 'delete_scenario_report',
     ],
   },
 ];

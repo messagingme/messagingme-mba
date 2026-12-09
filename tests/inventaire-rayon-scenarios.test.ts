@@ -51,6 +51,8 @@ const GETBYID_TOUS_RAYONS: Record<string, string> = {
   'src/workflow/lancements.ts': 'compare le rayon par `rayonAdmis`',
   'src/workflow/modeles-de-bloc.ts': 'écrire un template depuis le bloc d’un scénario, par identifiant dans l’espace : tous les rayons (les rayons Shopify et HubSpot s’en serviront aux lots 5 et 6)',
   'src/workflow/wiring.ts': 'la relecture du graphe d’un parcours, et l’origine d’un saut dont on lit le rayon',
+  // Lot 7 du CSM, livraison 7.12 : l'écran Mes tableaux liste les scénarios des trois rayons (`listWorkflows(..., 'tous')`).
+  'src/mcp/outils-performance-lab.ts': 'les compteurs et les tableaux d’un scénario de tout rayon, comme l’écran Mes tableaux',
 };
 
 /**

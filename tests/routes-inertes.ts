@@ -1171,6 +1171,8 @@ export const mcpChiffresInertes: Pick<DepsMcp, 'chiffres'> = {
     conversationStats: {
       getSummary: neDevraitPasEtreAppelee('chiffres.getSummary'),
       joursAnalyse: async () => [],
+      getNuageQualitatif: neDevraitPasEtreAppelee('chiffres.getNuageQualitatif'),
+      listAnalyzed: neDevraitPasEtreAppelee('chiffres.listAnalyzed'),
     },
     getCoutParCampagne: async () => ({ lignes: [], tronque: false, currency: null, hasRates: false }),
     getCoutIa: async () => ({ coutMicroEur: 0, parNature: ventilationVide(), mba: null, tokensEntree: 0, tokensSortie: 0, sessions: 0, tours: [], tronque: false }),
@@ -1545,6 +1547,14 @@ export const mcpKlaviyoInerte: Pick<DepsMcp, 'klaviyo'> = { klaviyo: klaviyoIner
  * La chaîne WhatsApp (lot 7 du CSM, livraison 7.11) : aucune connexion, aucun lien, aucun post, et aucun geste attendu.
  * Ses outils ont leurs propres tests (`tests/mcp-chaine.test.ts`).
  */
+/**
+ * Mes tableaux (lot 7 du CSM, livraison 7.12) : aucun tableau enregistré, et aucune écriture attendue. Ses outils ont leurs
+ * propres tests (`tests/mcp-performance-lab.test.ts`).
+ */
+export const mcpTableauxInerte: Pick<DepsMcp, 'tableaux'> = {
+  tableaux: { list: async () => [], save: neDevraitPasEtreAppelee('tableaux.save'), remove: neDevraitPasEtreAppelee('tableaux.remove') },
+};
+
 export const mcpChaineInerte: Pick<DepsMcp, 'chaine'> = {
   chaine: {
     connexions: {

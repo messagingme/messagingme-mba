@@ -1,7 +1,7 @@
 ---
 ecran: perf-synthese
 source_section: Analytics (menu Analytics)
-source_empreinte: 78528a
+source_empreinte: 94666f
 ---
 # Lire mes résultats dans le Performance Lab
 

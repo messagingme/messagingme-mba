@@ -286,7 +286,8 @@ Tools marked "OAuth connection required" act on behalf of a person: an API key d
 | get_inbox_settings | mcp:read | Who can take a conversation from the shared pool, the delay before the automation takes it back, who can reassign, and what each role sees. |
 | update_inbox_settings | mcp:write OAuth connection required | Set who can take a conversation, the handback delay, who can reassign and what each role sees; only what is given changes. |
 | erase_conversation_messages | mcp:write OAuth connection required | Prepare the erasure of the messages of a conversation; nothing goes before an admin clicks, and nothing brings them back. |
-| get_conversation_insights | mcp:read | What the analysis understood of conversations: sentiment, intents, resolution, topics, and satisfaction and urgency over time. |
+| get_conversation_insights | mcp:read | What the analysis understood of conversations: sentiment, intents, resolution, topics, satisfaction and urgency over time, and the satisfaction x urgency grid. |
+| list_analyzed_conversations | mcp:read | The analyzed conversations of the period, one by one: sentiment, intent, topic, summary and suggested action, with filters. |
 
 ### Templates
 
@@ -546,3 +547,8 @@ Tools marked "OAuth connection required" act on behalf of a person: an API key d
 | get_roi_stats | mcp:read | The return of WhatsApp sends on the Shopify store: what the levers cost against the revenue they brought in, the ROI per source and the two cumulative curves. |
 | get_reachability_stats | mcp:read | The WhatsApp reachability of shipped Shopify orders: delivered, contact deleted, no number, invalid number, pending or no deliverable message. |
 | get_audit_log | mcp:read OAuth connection required | The workspace audit log: who did what and when, filterable by target, text, author or number. |
+| get_scenario_stats | mcp:read | The counters of a scenario block by block over a period: sent, delivered, read, replies and clicks. |
+| list_scenario_reports | mcp:read | The saved reports of My reports: their scenario and the measures they show. |
+| create_scenario_report | mcp:write OAuth connection required | Save a report in My reports: a scenario and the measures to show. |
+| update_scenario_report | mcp:write OAuth connection required | Rename a saved report, or replace its scenario and measures. |
+| delete_scenario_report | mcp:write OAuth connection required | Delete a saved report, for the whole team. |

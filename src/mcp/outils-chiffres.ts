@@ -8,7 +8,9 @@ import type {
 import { round2, type CostSeries, type CoutParCampagne } from '../stats/cost';
 import type { CoutMessages } from '../stats/cout-messages';
 import type { CoutIa } from '../stats/cout-ia';
-import type { ConversationAnalysisSummary, JourAnalyse } from '../stats/conversation-stats.pg';
+import type {
+  AnalyzedConversationRow, AnalyzedConversationsFilter, ConversationAnalysisSummary, JourAnalyse, NuageQualitatif,
+} from '../stats/conversation-stats.pg';
 import { eurosDepuisMicro } from '../agent/devise';
 import { estUuid } from '../http/scope';
 import { adresseOffre } from '../offres/refus';
@@ -52,10 +54,15 @@ export interface DepsChiffresMcp {
     demandesEquipeParJour(tenantId: string, range: DateRange): Promise<DailyPoint[]>;
     actionsAgentParJour(tenantId: string, range: DateRange): Promise<ActionsAgentJour[]>;
   };
-  /** L'analyse des conversations de la console (`PgConversationStatsStore`). */
+  /**
+   * L'analyse des conversations de la console (`PgConversationStatsStore`, passé entier) : la synthèse, les journées et le
+   * damier pour `get_conversation_insights`, la liste pour `list_analyzed_conversations` (livraison 7.12).
+   */
   conversationStats: {
     getSummary(tenantId: string, range: DateRange): Promise<ConversationAnalysisSummary>;
     joursAnalyse(tenantId: string, range: DateRange): Promise<JourAnalyse[]>;
+    getNuageQualitatif(tenantId: string, range: DateRange): Promise<NuageQualitatif>;
+    listAnalyzed(tenantId: string, range: DateRange, filters: AnalyzedConversationsFilter): Promise<AnalyzedConversationRow[]>;
   };
   /** Les coûts de la route de la console (`src/stats/chiffrage.ts`). */
   getCostSeries(tenantId: string, range: DateRange, filter: FiltreCampagneOuTemplate): Promise<CostSeries>;
@@ -475,15 +482,20 @@ export const OUTILS_CHIFFRES: OutilMcp[] = [
       'What the analysis understood of the period\'s conversations: the number of analyzed conversations, sentiment '
       + '(positive, neutral, negative), intents, resolved conversations, who handled them, suggested actions and the '
       + 'most frequent topics; and, as a series per maille, the analyzed conversations and the average '
-      + 'satisfaction and urgency (out of 10). The series goes back up to 12 months (aggregates without personal '
-      + 'data); the summary covers what retention keeps. The same figures as the Analysis screen.',
+      + 'satisfaction and urgency (out of 10); and damier, the satisfaction x urgency grid: how many conversations carry '
+      + 'each pair of scores (cases), the average of the scored ones, and how many carry no score (sans_mesure). The '
+      + 'series goes back up to 12 months (aggregates without personal data); the summary and the grid cover what '
+      + 'retention keeps. The same figures as the Analysis screen. list_analyzed_conversations reads the conversations '
+      + 'one by one.',
     annotations: { title: 'Read the conversation analysis', readOnlyHint: true, openWorldHint: false },
     entree: { type: 'object', properties: { ...ENTREE_PERIODE }, additionalProperties: false },
     async executer(deps, tenantId, args) {
       const { range, maille } = lirePeriode(args);
       const c = deps.chiffres;
-      const [synthese, jours] = await Promise.all([
+      const [synthese, jours, nuage] = await Promise.all([
         c.conversationStats.getSummary(tenantId, range), c.conversationStats.joursAnalyse(tenantId, range),
+        // Le damier de la synthèse (`GET /stats/conversations/nuage`, livraison 7.12) : 121 cases au plus.
+        c.conversationStats.getNuageQualitatif(tenantId, range),
       ]);
       // Une moyenne se re-agrège par sa somme et son nombre de mesures, jamais en moyenne de moyennes (0155).
       const pond = (cle: 'satisfaction' | 'urgence'): DailyPoint[] => jours
@@ -515,8 +527,15 @@ export const OUTILS_CHIFFRES: OutilMcp[] = [
           sujets: synthese.topTopics,
         },
         series,
+        damier: {
+          cases: nuage.points.map((p) => ({ satisfaction: p.satisfaction, urgence: p.urgence, conversations: p.n })),
+          moyenne: nuage.moyenne,
+          mesurees: nuage.mesurees,
+          sans_mesure: nuage.sansMesure,
+        },
         a_savoir: [
           'satisfaction et urgence : sur 10, moyennes des conversations qui portent les notes (mesurees) ; null sans mesure.',
+          'damier : une case par couple de notes porté par au moins une conversation ; sans_mesure compte les analyses sans les deux notes, jamais placées en (0, 0).',
           synthese.retentionDays > 0
             ? `La synthèse couvre les conversations encore gardées (${synthese.retentionDays} jours) ; la série remonte plus loin.`
             : 'La synthèse couvre les conversations analysées de la période (aucune n’est effacée dans cet espace).',

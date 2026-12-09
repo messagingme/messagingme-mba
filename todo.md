@@ -1,5 +1,12 @@
 # todo.md : backlog
 
+## 🟡 Le Performance Lab depuis Claude : ce que la relecture de la 7.12 a laissé (2026-12-09)
+
+- **Le damier entraîne la synthèse dans sa panne.** `get_conversation_insights` lit désormais trois choses en parallèle
+  (synthèse, journées, damier) : si `getNuageQualitatif` échoue, l'outil entier échoue, quand la synthèse seule aurait pu
+  répondre. Même base, même nature de requête, donc une panne commune en pratique ; à rendre `damier: null` avec sa
+  cause seulement si une panne isolée se voit un jour.
+
 ## 🟡 La chaîne WhatsApp depuis Claude : ce que la relecture de la 7.11 a laissé (2026-12-08)
 
 - À MESURER à l’essai réel : l’unicité d'un post au oui (`dejaParu`, `src/channels-me/publication.ts`) suppose que

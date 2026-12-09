@@ -31,6 +31,16 @@ export const CATALOGUE_MCP = {
   get_roi_stats: { scope: 'mcp:read' },
   get_reachability_stats: { scope: 'mcp:read' },
   get_audit_log: { scope: 'mcp:read', exigePersonne: true },
+  /**
+   * Le Performance Lab (lot 7 du CSM, livraison 7.12) : la liste des conversations analysées et les compteurs d'un scénario,
+   * des lectures ; les tableaux de Mes tableaux, écrits au nom d'une personne, comme les segments enregistrés.
+   */
+  list_analyzed_conversations: { scope: 'mcp:read' },
+  get_scenario_stats: { scope: 'mcp:read' },
+  list_scenario_reports: { scope: 'mcp:read' },
+  create_scenario_report: { scope: 'mcp:write', exigePersonne: true },
+  update_scenario_report: { scope: 'mcp:write', exigePersonne: true },
+  delete_scenario_report: { scope: 'mcp:write', exigePersonne: true },
   search_contacts: { scope: 'mcp:read' },
   get_contact: { scope: 'mcp:read' },
   /** Bloquer un contact (2026-10-22) : une décision qui coupe la relation avec un client, signée d'une personne. */

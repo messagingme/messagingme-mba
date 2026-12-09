@@ -5606,7 +5606,8 @@ Les outils marqués « connexion OAuth requise » agissent au nom d’une person
 | get_inbox_settings | mcp:read | Qui peut prendre une conversation du pot commun, le délai avant que l’automatique reprenne la main, qui peut réaffecter, et ce que voit chaque rôle. |
 | update_inbox_settings | mcp:write connexion OAuth requise | Régler qui peut prendre une conversation, le délai de reprise, qui peut réaffecter et ce que voit chaque rôle ; seul ce qui est donné change. |
 | erase_conversation_messages | mcp:write connexion OAuth requise | Préparer l’effacement des messages d’une conversation ; rien ne part avant le clic d’un admin, et rien ne les rattrape. |
-| get_conversation_insights | mcp:read | Ce que l’analyse a compris des conversations : sentiment, intentions, résolution, sujets, et la satisfaction et l’urgence par maille. |
+| get_conversation_insights | mcp:read | Ce que l’analyse a compris des conversations : sentiment, intentions, résolution, sujets, la satisfaction et l’urgence par maille, et le damier satisfaction x urgence. |
+| list_analyzed_conversations | mcp:read | Les conversations analysées de la période, une par une : sentiment, intention, sujet, résumé et action suggérée, filtrables. |
 
 ### Modèles
 
@@ -5866,3 +5867,8 @@ Les outils marqués « connexion OAuth requise » agissent au nom d’une person
 | get_roi_stats | mcp:read | Le retour des envois WhatsApp sur la boutique Shopify : ce que les leviers ont coûté en face du chiffre qu’ils ont ramené, le ROI par source et les deux courbes cumulées. |
 | get_reachability_stats | mcp:read | La joignabilité WhatsApp des commandes Shopify expédiées : livrées, contact supprimé, sans numéro, numéro invalide, en attente ou sans message livrable. |
 | get_audit_log | mcp:read connexion OAuth requise | Le journal d’audit de l’espace : qui a fait quoi et quand, filtrable par cible, texte, auteur ou numéro. |
+| get_scenario_stats | mcp:read | Les compteurs d’un scénario bloc par bloc sur une période : envoyés, délivrés, lus, réponses et clics. |
+| list_scenario_reports | mcp:read | Les tableaux enregistrés de Mes tableaux : leur scénario et les mesures qu’ils montrent. |
+| create_scenario_report | mcp:write connexion OAuth requise | Enregistrer un tableau dans Mes tableaux : un scénario et les mesures à montrer. |
+| update_scenario_report | mcp:write connexion OAuth requise | Renommer un tableau enregistré, ou remplacer son scénario et ses mesures. |
+| delete_scenario_report | mcp:write connexion OAuth requise | Supprimer un tableau enregistré, pour toute l’équipe. |
