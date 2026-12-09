@@ -33,6 +33,8 @@ const ATTENDU: Record<string, string> = {
   mbaPublication: 'agent_meta', mbaOutils: 'agent_meta', mba: 'agent_meta',
   // L'assistant du MBA suit l'agent de Meta (Business), celui de l'agent IA suit les assistants (Pro, 2026-11-20).
   mbaAssistant: 'agent_meta', agentSetup: 'assistants', aide: 'aide',
+  // Le CSM de la console (lot 4, décision de Julien du 2026-12-09) : un assistant, comme celui de l'agent IA (Pro et au-delà).
+  csm: 'assistants',
   pubs: 'publicites', workflowReports: 'performance_lab', channelsMe: 'chaines', email: 'email',
   // Les groupes de l'Inbox (Compte & équipe, plan du 2026-12-02) : Business et Entreprise, où les rôles existent.
   groupes: 'groupes',

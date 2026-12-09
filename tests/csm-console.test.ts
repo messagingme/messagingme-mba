@@ -126,7 +126,7 @@ describe('les outils MCP du CSM de la console', () => {
       'prepare_contacts_deletion', 'disconnect_number', 'revoke_api_key', 'connect_shopify', 'connect_hubspot',
       'invite_member', 'rename_member', 'remove_member', 'set_member_role', 'set_member_disabled', 'create_api_key',
       'create_webhook_endpoint', 'update_webhook_endpoint', 'set_incoming_webhook_secret', 'create_mcp_server',
-      'update_email_account']) {
+      'update_email_account', 'send_message', 'reply_in_open_window']) {
       expect(NOMS_MCP.has(nom), `${nom} existe au serveur`).toBe(true);
       expect(jamaisDansLaConsole(nom), nom).toBe(true);
     }

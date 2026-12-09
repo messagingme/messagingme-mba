@@ -62,6 +62,9 @@ export const OUTILS_EVENEMENTS: OutilMcp[] = [
     ecran: () => LISTES.webhooks,
     async executer(deps: DepsMcp, tenantId, args, personne) {
       const p = personneRequise(personne);
+      // La personne de la console (son CSM, lot 4) n'a pas d'autorisation où rattacher l'adresse, et son secret ne passe
+      // pas par sa conversation : l'adresse se gère sur la page Webhooks (l'outil lui est aussi fermé, en amont).
+      if (p.autorisationId === null) throw new RefusOutil('une adresse de webhook se gère sur la page Webhooks de la console, pas par l’accompagnement', 'forbidden');
       const r = valeurOuRefus(await creerAdresse(deps.evenements.gestion, tenantId, args, p.autorisationId));
       await deps.evenements.audit(
         tenantId, { userId: p.userId, email: null }, 'evenements.adresse_creee',
@@ -273,6 +276,9 @@ export const OUTILS_EVENEMENTS: OutilMcp[] = [
       if (Object.keys(patch).length === 0 && !tourner) throw new RefusOutil('rien à modifier : types, description, active ou rotate_secret', 'invalid_args');
       const g = deps.evenements.gestion;
       const p = personneRequise(personne);
+      // La personne de la console (son CSM, lot 4) n'a pas d'autorisation où rattacher l'adresse, et son secret ne passe
+      // pas par sa conversation : l'adresse se gère sur la page Webhooks (l'outil lui est aussi fermé, en amont).
+      if (p.autorisationId === null) throw new RefusOutil('une adresse de webhook se gère sur la page Webhooks de la console, pas par l’accompagnement', 'forbidden');
       const auteur = { userId: p.userId, email: null };
       const cible = { kind: 'adresse_evenements', id };
       // La modification AVANT la rotation : un refus de la modification (la limite de l'offre) ne doit pas laisser derrière

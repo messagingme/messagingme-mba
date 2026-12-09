@@ -1,0 +1,144 @@
+import { beforeAll, describe, expect, it } from 'vitest';
+import { buildServer } from '../src/server';
+import { signSession } from '../src/auth/token';
+import type { EmailIdentity, UserAuthStore } from '../src/auth/store';
+import { FakeQueue } from './fake-queue';
+import { monter, reponse, T, U } from './csm-fixtures';
+
+/**
+ * LES ROUTES DE LA SÉANCE DU CSM DE LA CONSOLE (lot 4, livraison 4.2) : la garde d'admin, la séance de la personne
+ * connectée seulement, la validation des corps, et ce que chaque issue devient en HTTP. Le pas lui-même est éprouvé par
+ * `tests/csm-pas.test.ts`.
+ */
+
+const SECRET = 'test-secret';
+const AUTRE_ADMIN = '22222222-2222-4222-8222-222222222222';
+let adminTok = '';
+let autreAdminTok = '';
+let agentTok = '';
+let autreEspaceTok = '';
+beforeAll(async () => {
+  adminTok = await signSession({ userId: U, tenantId: T, role: 'admin' }, SECRET);
+  autreAdminTok = await signSession({ userId: AUTRE_ADMIN, tenantId: T, role: 'admin' }, SECRET);
+  agentTok = await signSession({ userId: 'u-agent', tenantId: T, role: 'agent' }, SECRET);
+  autreEspaceTok = await signSession({ userId: U, tenantId: '33333333-3333-4333-8333-333333333333', role: 'admin' }, SECRET);
+});
+const noUsers: UserAuthStore = { findIdentity: async (): Promise<EmailIdentity | null> => null };
+const h = (t: string) => ({ headers: { 'content-type': 'application/json', authorization: `Bearer ${t}` } });
+
+function app(o: Parameters<typeof monter>[0] = {}) {
+  const m = monter(o);
+  return { m, server: buildServer({ queue: new FakeQueue(), auth: { users: noUsers, secret: SECRET }, csm: m.deps }) };
+}
+
+async function ouvrirParLaRoute(server: ReturnType<typeof app>['server'], tok = adminTok): Promise<string> {
+  const r = await server.inject({ method: 'POST', url: `/tenants/${T}/csm/seance`, ...h(tok), payload: {} });
+  expect(r.statusCode).toBe(200);
+  return (r.json() as { seance: { id: string } }).seance.id;
+}
+
+describe('la séance de l’admin connecté', () => {
+  it('🔴 ouvrir deux fois rend la même séance ; un message puis un pas font répondre le CSM', async () => {
+    const { m, server } = app();
+    const id = await ouvrirParLaRoute(server);
+    expect(await ouvrirParLaRoute(server)).toBe(id);
+    const msg = await server.inject({ method: 'POST', url: `/tenants/${T}/csm/seance/${id}/message`, ...h(adminTok), payload: { texte: 'Je veux un agenda', ecran: { cle: 'accueil', chemin: '/accueil' } } });
+    expect(msg.statusCode).toBe(200);
+    expect(msg.json()).toMatchObject({ seance: { id, suite_due: true, fil: [{ role: 'client', texte: 'Je veux un agenda' }] } });
+    m.reponses.push(reponse('Bonjour, parlons de votre agenda.'));
+    const pas = await server.inject({ method: 'POST', url: `/tenants/${T}/csm/seance/${id}/pas`, ...h(adminTok), payload: { ecran: { cle: 'accueil', chemin: '/accueil' } } });
+    expect(pas.statusCode).toBe(200);
+    expect(pas.json()).toMatchObject({ suite: false, seance: { suite_due: false, budget: { sur_credit: false } } });
+    expect((pas.json() as { seance: { fil: Array<{ texte?: string }> } }).seance.fil.at(-1)?.texte).toBe('Bonjour, parlons de votre agenda.');
+    await server.close();
+  });
+
+  it('🔴 un membre qui n’est pas admin, ou l’admin d’un autre espace, n’ouvre rien', async () => {
+    const { server } = app();
+    for (const tok of [agentTok, autreEspaceTok]) {
+      const r = await server.inject({ method: 'POST', url: `/tenants/${T}/csm/seance`, ...h(tok), payload: {} });
+      expect(r.statusCode).toBeGreaterThanOrEqual(401);
+      expect(r.statusCode).toBeLessThan(500);
+    }
+    await server.close();
+  });
+
+  it('🔴 la séance d’un autre admin du même espace est introuvable, en lecture comme en écriture', async () => {
+    const { server } = app();
+    const id = await ouvrirParLaRoute(server);
+    for (const [methode, url, payload] of [
+      ['GET', `/tenants/${T}/csm/seance/${id}`, undefined],
+      ['POST', `/tenants/${T}/csm/seance/${id}/message`, { texte: 'coucou' }],
+      ['POST', `/tenants/${T}/csm/seance/${id}/pas`, {}],
+      ['POST', `/tenants/${T}/csm/seance/${id}/fermer`, {}],
+    ] as const) {
+      const r = await server.inject({ method: methode, url, ...h(autreAdminTok), ...(payload === undefined ? {} : { payload }) });
+      expect(r.statusCode, url).toBe(404);
+    }
+    await server.close();
+  });
+
+  it('un identifiant qui n’est pas un uuid est introuvable', async () => {
+    const { server } = app();
+    const r = await server.inject({ method: 'GET', url: `/tenants/${T}/csm/seance/pas-un-uuid`, ...h(adminTok) });
+    expect(r.statusCode).toBe(404);
+    await server.close();
+  });
+});
+
+describe('les corps refusés', () => {
+  it('un message vide, trop long ou avec une clé inconnue ; un accord incomplet', async () => {
+    const { server } = app();
+    const id = await ouvrirParLaRoute(server);
+    for (const payload of [{ texte: '   ' }, { texte: 'x'.repeat(4001) }, { texte: 'ok', autre: 1 }, {}]) {
+      const r = await server.inject({ method: 'POST', url: `/tenants/${T}/csm/seance/${id}/message`, ...h(adminTok), payload });
+      expect(r.statusCode, JSON.stringify(payload).slice(0, 40)).toBe(400);
+    }
+    const accord = await server.inject({ method: 'POST', url: `/tenants/${T}/csm/seance/${id}/accord`, ...h(adminTok), payload: { appel_id: 'a1' } });
+    expect(accord.statusCode).toBe(400);
+    const ecran = await server.inject({ method: 'POST', url: `/tenants/${T}/csm/seance/${id}/pas`, ...h(adminTok), payload: { ecran: { chemin: '' } } });
+    expect(ecran.statusCode).toBe(400);
+    await server.close();
+  });
+});
+
+describe('ce que chaque issue devient', () => {
+  it('un pas pendant un autre : 409 occupee', async () => {
+    const { m, server } = app();
+    const id = await ouvrirParLaRoute(server);
+    await server.inject({ method: 'POST', url: `/tenants/${T}/csm/seance/${id}/message`, ...h(adminTok), payload: { texte: 'Bonjour' } });
+    await m.seances.prendreBail(T, U, id, 150);
+    const r = await server.inject({ method: 'POST', url: `/tenants/${T}/csm/seance/${id}/pas`, ...h(adminTok), payload: {} });
+    expect(r.statusCode).toBe(409);
+    expect(r.json()).toMatchObject({ code: 'occupee' });
+    await server.close();
+  });
+
+  it('ni enveloppe ni crédit : 402 avec la cause ; un modèle en panne : 502', async () => {
+    const { m, server } = app({ plafondEuros: 0, acces: 'epuise' });
+    const id = await ouvrirParLaRoute(server);
+    await server.inject({ method: 'POST', url: `/tenants/${T}/csm/seance/${id}/message`, ...h(adminTok), payload: { texte: 'Bonjour' } });
+    const sansCredit = await server.inject({ method: 'POST', url: `/tenants/${T}/csm/seance/${id}/pas`, ...h(adminTok), payload: {} });
+    expect(sansCredit.statusCode).toBe(402);
+    expect(sansCredit.json()).toMatchObject({ code: 'credit' });
+    m.poserAcces('ok');
+    m.reponses.push(new Error('panne'));
+    const panne = await server.inject({ method: 'POST', url: `/tenants/${T}/csm/seance/${id}/pas`, ...h(adminTok), payload: {} });
+    expect(panne.statusCode).toBe(502);
+    expect(panne.json()).toMatchObject({ code: 'modele' });
+    await server.close();
+  });
+
+  it('un accord sans appel qui l’attende : 404 ; fermer, puis refermer : 204 puis 404', async () => {
+    const { server } = app();
+    const id = await ouvrirParLaRoute(server);
+    const accord = await server.inject({ method: 'POST', url: `/tenants/${T}/csm/seance/${id}/accord`, ...h(adminTok), payload: { appel_id: 'a1', accorde: true } });
+    expect(accord.statusCode).toBe(404);
+    const ferme = await server.inject({ method: 'POST', url: `/tenants/${T}/csm/seance/${id}/fermer`, ...h(adminTok), payload: {} });
+    expect(ferme.statusCode).toBe(204);
+    const encore = await server.inject({ method: 'POST', url: `/tenants/${T}/csm/seance/${id}/fermer`, ...h(adminTok), payload: {} });
+    expect(encore.statusCode).toBe(404);
+    expect(await ouvrirParLaRoute(server)).not.toBe(id);
+    await server.close();
+  });
+});

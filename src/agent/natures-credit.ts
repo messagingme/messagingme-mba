@@ -11,7 +11,7 @@
  * en dur.
  */
 
-export const NATURES_IA = ['agent', 'essai', 'connaissance', 'transcription', 'traduction', 'autre'] as const;
+export const NATURES_IA = ['agent', 'essai', 'connaissance', 'transcription', 'traduction', 'accompagnement', 'autre'] as const;
 export type NatureIa = (typeof NATURES_IA)[number];
 
 /** La note d'un essai, par porte. */
@@ -21,6 +21,9 @@ export const NOTE_ESSAI = {
 } as const;
 
 export const NOTE_TRANSCRIPTION = 'transcription d’un vocal';
+
+/** Un pas du CSM de la console payé par le crédit de l'espace, son enveloppe offerte épuisée (lot 4 du CSM). */
+export const NOTE_ACCOMPAGNEMENT = 'accompagnement dans la console';
 
 const PREFIXE_VECTORISATION = 'vectorisation de ';
 
@@ -43,10 +46,11 @@ export function natureDuMouvement(raison: string, note: string | null): NatureIa
   if (NOTES_ESSAI.has(note)) return 'essai';
   if (note.startsWith(PREFIXE_VECTORISATION)) return 'connaissance';
   if (note === NOTE_TRANSCRIPTION) return 'transcription';
+  if (note === NOTE_ACCOMPAGNEMENT) return 'accompagnement';
   return 'autre';
 }
 
 /** Une ventilation vide, chaque nature à zéro : l'écran affiche toutes les parts, même nulles. */
 export function ventilationVide(): Record<NatureIa, number> {
-  return { agent: 0, essai: 0, connaissance: 0, transcription: 0, traduction: 0, autre: 0 };
+  return { agent: 0, essai: 0, connaissance: 0, transcription: 0, traduction: 0, accompagnement: 0, autre: 0 };
 }

@@ -5,6 +5,36 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-09 : la séance du CSM de la console côté serveur (lot 4 du CSM, livraison 4.2, migration 0356)
+
+Deuxième livraison du lot 4 (plan `docs/superpowers/plans/2026-12-09-csm-lot4-agent-dans-la-console.md`), sans écran : la
+séance d'un admin avec le CSM existe côté serveur (`src/csm/console/`, `src/http/csm.ts`, module `csm`, garde admin,
+fonction `assistants`). Migration 0356 (`migration=avant`, deux tables neuves que rien d'autre ne lit) : `csm_seances`, une
+séance ouverte par admin et par espace (index partiel unique), son fil, sa fiche de besoin et son bail ; `csm_enveloppes`,
+ce que l'accompagnement a dépensé sur notre clé pour un espace. Le navigateur mène la boucle, un pas par requête : un pas
+fait soit les appels d'outils en attente (une minute au plus), soit un appel au modèle (80 s), sous le délai de
+Cloudflare, sous un bail à jeton (un seul pas à la fois, comme le verrou d'un run de campagne). Chaque appel d'outil est
+marqué avant de partir, et une marque sans résultat devient « inconnu », jamais rejouée. Les outils qui sortent vers une
+adresse prise dans la conversation attendent l'accord de l'admin (décidé à la relecture de la 4.1). Les outils MCP passent
+par `traiterMessage`, comme depuis Claude Code, au nom de l'admin (`PersonneMcp.autorisationId` devient `string | null`,
+`null` étant la console ; la clé d'API et l'adresse de webhook, qui s'y rattachent, refusent cette personne) et sous le
+plafond coûteux de la console ; le journal dit `via: 'csm'`. Qui paie : l'enveloppe offerte (`CSM_ENVELOPPE_EUROS`, 10 €
+par espace, une fois), réservée avant l'appel et soldée au coût brut, puis le crédit IA de l'espace au prix client (nature
+« accompagnement », gardée par `acces_credit_ia`), l'appel parti sur notre clé avec le cache automatique du Gateway
+(`cacheAuto`, ajouté au client sans rien changer pour les autres appelants). Le fil réduit ses anciens résultats et
+s'efface après 30 jours sans activité (le balayage de rétention du worker). Relu par un relecteur indépendant : aucun rouge. Corrigés dans le lot : la CI d'intégration qui serait devenue rouge (le
+test du coût de l'IA porte désormais un débit d'accompagnement), « NaN € » sur la carte des coûts de chaque client entre
+le push de la console et le déploiement de l'API (la part ne s'affiche que non nulle), et le cache : l'état de la séance
+écrit dans la consigne la faisait réécrire à chaque pas au prix fort, environ dix fois le coût mesuré au banc ; la
+consigne reste désormais identique (le texte et la date, une marque de cache après elle), l'écran voyage avec le message
+de la personne, et le fil ne se réduit qu'à un message neuf. Corrigés aussi : nos identifiants d'appel (deux appels au
+même identifiant du fournisseur faisaient partir le second sur l'accord du premier), la destination d'un accord montrée à
+part, un plafond de jetons sur la réponse, un appel coupé par son délai qui garde sa réservation, le solde de l'enveloppe
+sous un `try`, l'écran vérifié avant d'entrer dans le fil, un seul outil par pas (le délai de Cloudflare), une séance
+fermée qui n'accepte plus d'écriture, et les tests de l'exécuteur et des refus de la personne de la console. Décidé à la
+relecture, pour la 4.3 et avant que le panneau n'expose l'agent : l'accord aussi pour toute écriture qui suit une lecture
+de texte de tiers. Trois jaunes au backlog. Trente-deux mutations, chacune rouge (sept requêtes jouées sur le banc PGlite), fichiers restaurés à l’identique ; celle du bail, d’abord verte, a fait renforcer son test : un pas refusé pour son bail ne doit ni appeler le modèle ni réserver l’enveloppe.
+
 ## 2026-12-09 : le lien de la conversation dans le menu Variable des modèles d'email (`bc1ee15fc`)
 
 Demande de Julien : accéder, depuis le bouton « Variable » d'un modèle d'email, aux champs de base, aux champs créés et au

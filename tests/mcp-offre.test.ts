@@ -83,6 +83,13 @@ describe('les outils MCP d’une Free : la clé de son application et le Pro', (
     expect(parCle).not.toContain('subscribe_pro');
   });
 
+  it('🔴 create_api_key refuse la personne de la console (son CSM, sans autorisation OAuth) : rien n’est créé', async () => {
+    const { d, cap } = deps();
+    await expect(outil('create_api_key').executer(d, T, { name: 'Mon application' }, { userId: 'u1', autorisationId: null }))
+      .rejects.toThrow(/page Clés d’API/);
+    expect(cap.creations).toEqual([]);
+  });
+
   it('🔴 create_api_key : la clé rendue une fois, avec la variable où la ranger, et la description qui dit qu’elle passe par la conversation', async () => {
     const { d, cap } = deps();
     const r = await outil('create_api_key').executer(d, T, { name: 'Mon application' }, PERSONNE) as Record<string, unknown>;

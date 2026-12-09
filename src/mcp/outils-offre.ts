@@ -87,6 +87,12 @@ export const OUTILS_OFFRE: OutilMcp[] = [
     ecran: () => LISTES.cles,
     async executer(deps, tenantId, args, personne) {
       const p = personneRequise(personne);
+      // La personne de la console (son CSM, lot 4) n'a pas d'autorisation où rattacher la clé, et une clé rendue en clair
+      // ne passe pas par sa conversation : elle se crée sur la page Clés d'API (l'outil lui est aussi fermé, en amont).
+      if (p.autorisationId === null) {
+        throw new RefusOutil('une clé d’API se crée sur la page Clés d’API de la console, pas par l’accompagnement', 'forbidden');
+      }
+      const autorisationId = p.autorisationId;
       const nom = texteObligatoire(args, 'name', 100);
       const permis: readonly string[] = DROITS_PAR_CLAUDE;
       if (args.scopes !== undefined && (!Array.isArray(args.scopes) || !args.scopes.every((s) => typeof s === 'string' && permis.includes(s)))) {
@@ -96,7 +102,7 @@ export const OUTILS_OFFRE: OutilMcp[] = [
       const scopes = (args.scopes as string[] | undefined) ?? [...DROITS_CLE_APPLICATION];
       await plafondCouteux(deps, tenantId);
       const cle = valeurOuRefus(await creerCleApi(
-        deps.cles, tenantId, { name: nom, scopes }, { userId: p.userId, email: null }, { via: 'mcp', autorisationId: p.autorisationId },
+        deps.cles, tenantId, { name: nom, scopes }, { userId: p.userId, email: null }, { via: 'mcp', autorisationId },
       ));
       return { ...cle, variable: VARIABLE_CLE, montree_une_fois: true };
     },

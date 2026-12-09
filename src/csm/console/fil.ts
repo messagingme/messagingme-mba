@@ -1,0 +1,172 @@
+import { randomUUID } from 'node:crypto';
+import { z } from 'zod';
+import type { ChatMessage } from '../../agent/llm/chat-client';
+import { blocResultatOutil } from '../../agent/prompt';
+
+/**
+ * LE FIL D'UNE SÉANCE DU CSM DE LA CONSOLE (lot 4, livraison 4.2) : ce que la personne a écrit, ce que le CSM a répondu
+ * (son texte et les outils qu'il a appelés), et ce que chaque outil a rendu. Il vit en base (`csm_seances.fil`), le
+ * modèle le relit à chaque pas (`filVersMessages`), le panneau l'affiche sans les résultats (`vueDuFil`).
+ *
+ * 🔴 UN APPEL D'OUTIL EST MARQUÉ AVANT DE PARTIR (`en_cours`), et la marque ne s'efface qu'avec son résultat. Un pas qui
+ * trouve une marque sans résultat (la copie de l'API tuée en plein appel) n'y retouche pas : il inscrit « résultat
+ * inconnu », pour que le CSM relise l'espace au lieu de rejouer une écriture qui a peut-être eu lieu (CLAUDE.md, la
+ * transition faite de deux écritures se répare par sa marque).
+ *
+ * 🔴 L'ORDRE QUE LE MODÈLE EXIGE : après un message du CSM qui appelle des outils, un résultat par appel, avant tout autre
+ * message. Un message de la personne arrivé pendant ce temps annule d'abord les appels qui n'ont pas encore commencé
+ * (`annulerLesAppelsEnAttente`) : sinon l'appel suivant au modèle serait refusé.
+ */
+
+/** Ce qu'un appel d'outil est devenu. Les quatre derniers sont terminaux : son résultat part au modèle. */
+export const ETATS_APPEL = ['a_accorder', 'accorde', 'en_cours', 'fait', 'inconnu', 'refuse', 'annule'] as const;
+export type EtatAppel = (typeof ETATS_APPEL)[number];
+const TERMINAUX: ReadonlySet<EtatAppel> = new Set(['fait', 'inconnu', 'refuse', 'annule']);
+
+/**
+ * Les outils qui sortent vers une adresse prise dans la conversation : le pas s'arrête et attend l'accord de l'admin,
+ * comme Claude Code demande sa permission. Raison (relecture de la 4.1) : la séance lit du texte de tiers (les messages
+ * des contacts) et des données de contacts ; sans humain dans la boucle, une injection pourrait les faire sortir.
+ */
+export const OUTILS_QUI_SORTENT: ReadonlySet<string> = new Set(['preview_site', 'import_site', 'test_connector_system', 'test_connector_call']);
+
+/** Bornes du fil. Au-delà de `MAX_ENTREES`, la séance se ferme pour en ouvrir une autre (un fil sans fin coûte à chaque pas). */
+export const MAX_ENTREES = 600;
+export const TEXTE_CLIENT_MAX = 4000;
+/** Les appels au modèle qu'un message de la personne peut déclencher : au-delà, le CSM s'arrête et le dit. */
+export const MAX_PAS_PAR_MESSAGE = 40;
+/** Un résultat d'outil au-delà de cette longueur est tronqué, avec sa note : le CSM relit avec un filtre. */
+export const RESULTAT_MAX = 24_000;
+/** Les derniers résultats gardés entiers ; les plus anciens sont réduits à une ligne, en base comme pour le modèle. */
+export const RESULTATS_GARDES = 8;
+
+export const RESULTAT_REDUIT = 'Résultat lu plus tôt dans la séance, réduit : relisez-le si vous en avez besoin.';
+export const RESULTAT_INCONNU = 'Résultat inconnu : la séance a été interrompue pendant cet appel. Relisez l’espace avant de le'
+  + ' refaire, il a peut-être eu lieu.';
+export const RESULTAT_REFUSE = 'La personne a refusé cet appel : ne le refaites pas sans le lui redemander.';
+export const RESULTAT_ANNULE = 'Annulé : la personne a écrit avant que cet appel parte.';
+
+const appelSchema = z.object({ id: z.string(), outil: z.string(), arguments: z.string() });
+const entreeSchema = z.discriminatedUnion('role', [
+  z.object({ id: z.string(), role: z.literal('client'), texte: z.string(), ecran: z.string().nullable(), le: z.string() }),
+  z.object({
+    id: z.string(), role: z.literal('csm'), texte: z.string().nullable(), appels: z.array(appelSchema), le: z.string(),
+    // Ce que l'appel au modèle a coûté et lu du cache : la mesure de l'essai réel, relue en base.
+    usage: z.object({ entree: z.number(), caches: z.number(), dollars: z.number() }).optional(),
+  }),
+  z.object({
+    id: z.string(), role: z.literal('outil'), appel_id: z.string(), outil: z.string(), etat: z.enum(ETATS_APPEL),
+    resultat: z.string().nullable(), ecran: z.string().nullable(), erreur: z.boolean(), emmener: z.string().nullable(),
+    le: z.string(),
+  }),
+]);
+/** Le fil tel qu'il se relit en base : une ligne illisible est une panne, jamais un fil vide qui ferait tout oublier. */
+export const filSchema = z.array(entreeSchema);
+
+export type AppelDuCsm = z.infer<typeof appelSchema>;
+export type EntreeFil = z.infer<typeof entreeSchema>;
+export type EntreeOutil = Extract<EntreeFil, { role: 'outil' }>;
+
+export const nouvelId = (): string => randomUUID();
+
+/** L'appel d'un message du CSM, et ce qu'il est devenu (`null` : pas encore touché). */
+export interface AppelEnAttente { appel: AppelDuCsm; entree: EntreeOutil | null }
+
+/** Les appels du DERNIER message du CSM qui n'ont pas de résultat terminal, dans l'ordre où il les a faits. */
+export function appelsEnAttente(fil: readonly EntreeFil[]): AppelEnAttente[] {
+  let i = fil.length - 1;
+  while (i >= 0 && fil[i]!.role !== 'csm') i--;
+  if (i < 0) return [];
+  const csm = fil[i] as Extract<EntreeFil, { role: 'csm' }>;
+  const sorties = fil.slice(i + 1).filter((e): e is EntreeOutil => e.role === 'outil');
+  return csm.appels
+    .map((appel) => ({ appel, entree: sorties.find((s) => s.appel_id === appel.id) ?? null }))
+    .filter((a) => a.entree === null || !TERMINAUX.has(a.entree.etat));
+}
+
+/** L'appel qui attend l'accord de l'admin, s'il y en a un. */
+export function accordAttendu(fil: readonly EntreeFil[]): AppelEnAttente | null {
+  return appelsEnAttente(fil).find((a) => a.entree?.etat === 'a_accorder') ?? null;
+}
+
+/**
+ * Un pas a-t-il quelque chose à faire ? Oui s'il reste un appel à exécuter (ni attendu de l'admin), ou si le modèle doit
+ * répondre (le dernier mot est à la personne, ou aux outils). Non quand le CSM a parlé sans appeler d'outil : c'est au
+ * tour de la personne.
+ */
+export function suiteDue(fil: readonly EntreeFil[]): boolean {
+  const attente = appelsEnAttente(fil);
+  if (attente.length > 0) return attente.every((a) => a.entree?.etat !== 'a_accorder');
+  const dernier = fil[fil.length - 1];
+  return dernier !== undefined && dernier.role !== 'csm';
+}
+
+/** Un texte rendu au modèle : borné, avec la note de ce qui a été coupé. */
+export function tronquer(texte: string, max = RESULTAT_MAX): string {
+  if (texte.length <= max) return texte;
+  return `${texte.slice(0, max)}\n[… tronqué : ${texte.length - max} caractères de plus. Relisez avec un filtre ou une page.]`;
+}
+
+/** Réduit les résultats terminaux au-delà des `garder` derniers, en base comme pour le modèle. */
+export function reduireLesAnciens(fil: readonly EntreeFil[], garder = RESULTATS_GARDES): EntreeFil[] {
+  const indices = fil.flatMap((e, i) => (e.role === 'outil' && TERMINAUX.has(e.etat) && e.resultat !== RESULTAT_REDUIT ? [i] : []));
+  const aReduire = new Set(indices.slice(0, Math.max(0, indices.length - garder)));
+  return fil.map((e, i) => (aReduire.has(i) && e.role === 'outil' ? { ...e, resultat: RESULTAT_REDUIT } : e));
+}
+
+/** Annule les appels qui n'ont pas commencé (une marque `en_cours` laissée par une copie tuée devient « inconnu »). */
+export function annulerLesAppelsEnAttente(fil: readonly EntreeFil[], le: string): EntreeFil[] {
+  const attente = appelsEnAttente(fil);
+  if (attente.length === 0) return [...fil];
+  const termine = (a: AppelEnAttente): EntreeOutil => ({
+    id: a.entree?.id ?? nouvelId(), role: 'outil', appel_id: a.appel.id, outil: a.appel.outil,
+    etat: a.entree?.etat === 'en_cours' ? 'inconnu' : 'annule',
+    resultat: a.entree?.etat === 'en_cours' ? RESULTAT_INCONNU : RESULTAT_ANNULE,
+    ecran: null, erreur: true, emmener: null, le,
+  });
+  const remplaces = new Map(attente.filter((a) => a.entree !== null).map((a) => [a.entree!.id, termine(a)]));
+  const neufs = attente.filter((a) => a.entree === null).map(termine);
+  return [...fil.map((e) => remplaces.get(e.id) ?? e), ...neufs];
+}
+
+/**
+ * L'écran que la personne regardait quand elle a écrit, dit au modèle AVEC son message et jamais dans la consigne : la
+ * consigne reste identique d'un pas à l'autre, et le cache du Gateway la relit au dixième du prix. Le chemin a été
+ * vérifié (`cheminDeLaConsole`) avant d'entrer dans le fil.
+ */
+export const ligneDEcran = (chemin: string): string => `(Écran affiché quand la personne a écrit : ${chemin})`;
+
+/**
+ * Le fil tel que le modèle le relit. Un résultat d'outil part encadré comme une donnée (`blocResultatOutil`), jamais comme
+ * une consigne : il peut porter le texte d'un contact. Seuls les résultats terminaux partent : le modèle n'est appelé que
+ * quand tous les appels de son dernier message en ont un.
+ */
+export function filVersMessages(fil: readonly EntreeFil[]): ChatMessage[] {
+  return fil.flatMap((e): ChatMessage[] => {
+    if (e.role === 'client') return [{ role: 'user', content: e.ecran === null ? e.texte : `${e.texte}\n\n${ligneDEcran(e.ecran)}` }];
+    if (e.role === 'csm') {
+      return [{
+        role: 'assistant',
+        content: e.texte,
+        ...(e.appels.length === 0 ? {} : {
+          tool_calls: e.appels.map((a) => ({ id: a.id, type: 'function' as const, function: { name: a.outil, arguments: a.arguments } })),
+        }),
+      }];
+    }
+    if (!TERMINAUX.has(e.etat)) return [];
+    return [{ role: 'tool', tool_call_id: e.appel_id, content: blocResultatOutil(e.resultat ?? '') }];
+  });
+}
+
+/** Une entrée du fil telle que le panneau l'affiche : les textes, et de chaque outil son nom et son état, jamais son résultat. */
+export type VueEntree =
+  | { id: string; role: 'client' | 'csm'; texte: string; le: string }
+  | { id: string; role: 'outil'; outil: string; etat: EtatAppel; erreur: boolean; ecran: string | null; emmener: string | null; le: string };
+
+export function vueDuFil(fil: readonly EntreeFil[]): VueEntree[] {
+  return fil.flatMap((e): VueEntree[] => {
+    if (e.role === 'client') return [{ id: e.id, role: 'client', texte: e.texte, le: e.le }];
+    if (e.role === 'csm') return e.texte === null || e.texte.trim() === '' ? [] : [{ id: e.id, role: 'csm', texte: e.texte, le: e.le }];
+    return [{ id: e.id, role: 'outil', outil: e.outil, etat: e.etat, erreur: e.erreur, ecran: e.ecran, emmener: e.emmener, le: e.le }];
+  });
+}

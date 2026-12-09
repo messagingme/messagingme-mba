@@ -36,6 +36,8 @@ const ecran = (quoi: string): Decision => exclue(`plomberie d’écran : ${quoi}
 /** Une fonction d'une offre supérieure dont la route reste ouverte au Pro (pour débrancher, ou parce que le handler refuse). */
 const lot7 = (quoi: string): Decision => exclue(`${quoi} : offre Business ou Entreprise, au lot 7`);
 const ASSISTANT = exclue('l’assistant de construction de l’agent IA : exclu exprès du lot 1');
+/** La séance du CSM de la console (lot 4) : c'est le CSM lui-même, que Claude Code est déjà ; aucun outil ne la mène. */
+const CSM_DE_LA_CONSOLE = exclue('la séance du CSM de la console (lot 4) : Claude Code est lui-même le CSM, il n’a pas à en ouvrir une');
 const ICI_PAR_LE_LIEN = outil('start_whatsapp_connection');
 
 /** Les deux raisons qui laissent un bloc à l'éditeur, et aucune autre (`RESTE_A_L_EDITEUR`). */
@@ -474,6 +476,14 @@ export const ADRESSES: Readonly<Record<string, Decision>> = {
   'GET /stats/roi': outil('get_roi_stats'),
   'GET /stats/joignabilite': outil('get_reachability_stats'),
   'GET /stats/cost/campaigns/:campaignId': outil('get_campaign_stats'),
+
+  // Le CSM de la console (csm, lot 4)
+  'POST /csm/seance': CSM_DE_LA_CONSOLE,
+  'GET /csm/seance/:id': CSM_DE_LA_CONSOLE,
+  'POST /csm/seance/:id/message': CSM_DE_LA_CONSOLE,
+  'POST /csm/seance/:id/pas': CSM_DE_LA_CONSOLE,
+  'POST /csm/seance/:id/accord': CSM_DE_LA_CONSOLE,
+  'POST /csm/seance/:id/fermer': CSM_DE_LA_CONSOLE,
 
   // L'assistant de construction de l'agent IA (agentSetup)
   'GET /agents/:agentId/setup': ASSISTANT,

@@ -47,6 +47,8 @@ import { registerAgentCatalogue } from './http/agent-catalogue';
 import { registerMbaPublication } from './http/mba-publication';
 import { registerMbaOutils } from './http/mba-outils';
 import { registerMbaAssistant } from './http/mba-assistant';
+import { registerCsm, type CsmRouteDeps } from './http/csm';
+import { creerExecuteurCsm, executeurSansOutils } from './csm/console/executeur';
 import { registerHistorique } from './http/historique';
 import type { HistoriqueRouteDeps } from './http/historique';
 import type { MbaAssistantDeps } from './http/mba-assistant';
@@ -400,6 +402,12 @@ export interface ServerDeps {
   pubs?: PubsRouteDeps;
   /** L'assistant conversationnel du Meta Business Agent. Absent -> la route n'existe pas. */
   mbaAssistant?: MbaAssistantDeps;
+  /**
+   * Le CSM de la console (lot 4 du CSM virtuel), moins ses outils : `buildServer` les branche au montage sur le câblage
+   * du serveur MCP (`v1.mcp`) et son plafond coûteux, le MÊME que celui de Claude et de la console. Absent (le modèle
+   * vide) : les routes n'existent pas.
+   */
+  csm?: Omit<CsmRouteDeps, 'outils'>;
   /** L'historique des réglages, partagé par le MBA et les agents IA. */
   historique?: HistoriqueRouteDeps;
   agentSources?: AgentSourcesRouteDeps;
@@ -969,6 +977,12 @@ export function modulesDeRoutes(
     // d'un client, et le bouton Test rend la réponse entière.
     entree('agentRequetes', 'tenant', deps.agentRequetes, (app, d, g) => registerAgentRequetes(app, d, g.admin)),
     entree('agentSetup', 'tenant', deps.agentSetup, (app, d, g) => registerAgentSetup(app, d, g.admin), toutes('assistants')),
+    // Le CSM de la console : ses outils sont ceux du serveur MCP, sur son câblage et sous le plafond coûteux de la console ;
+    // sans câblage MCP (un serveur de test), chaque outil refuse au lieu de casser.
+    entree('csm', 'tenant', deps.csm, (app, d, g) => registerCsm(app, {
+      ...d,
+      outils: deps.v1?.mcp ? creerExecuteurCsm({ ...deps.v1.mcp, couteux: g.plafondCouteux }) : executeurSansOutils,
+    }, g.admin), toutes('assistants')),
     entree('agentTest', 'tenant', deps.agentTest, (app, d, g) => registerAgentTest(app, d, g.admin)),
     entree('media', 'tenant', deps.media, (app, d, g) => registerMedia(app, d, g.admin)),
     entree('tags', 'tenant', deps.tags, (app, d, g) => registerTags(app, d, g.admin)),

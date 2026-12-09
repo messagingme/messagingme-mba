@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import {
-  NATURES_IA, NOTE_ESSAI, NOTE_TRANSCRIPTION, natureDuMouvement, noteVectorisation, ventilationVide,
+  NATURES_IA, NOTE_ACCOMPAGNEMENT, NOTE_ESSAI, NOTE_TRANSCRIPTION, natureDuMouvement, noteVectorisation, ventilationVide,
 } from '../src/agent/natures-credit';
 
 describe('la nature d’un débit du crédit IA', () => {
@@ -17,6 +17,7 @@ describe('la nature d’un débit du crédit IA', () => {
     expect(natureDuMouvement('conso', noteVectorisation(1))).toBe('connaissance');
     expect(natureDuMouvement('conso', noteVectorisation(37))).toBe('connaissance');
     expect(natureDuMouvement('conso', NOTE_TRANSCRIPTION)).toBe('transcription');
+    expect(natureDuMouvement('conso', NOTE_ACCOMPAGNEMENT)).toBe('accompagnement');
     expect(natureDuMouvement('traduction', null)).toBe('traduction');
   });
 

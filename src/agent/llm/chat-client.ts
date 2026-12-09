@@ -24,6 +24,12 @@ export interface ChatMessage {
   tool_calls?: Array<{ id: string; type: 'function'; function: { name: string; arguments: string } }>;
   /** `tool` : identifiant de l'appel auquel ce message répond. */
   tool_call_id?: string;
+  /**
+   * Une marque de cache posée à la main sur ce message (Chat Completions du Gateway) : tout ce qui la précède, outils
+   * compris, se met en cache et se relit au dixième du prix. Le CSM de la console la pose sur sa consigne, stable d'un pas
+   * à l'autre ; absente, rien ne change.
+   */
+  cache_control?: { type: 'ephemeral' };
 }
 
 /**
@@ -137,6 +143,14 @@ export class GatewayChatClient {
     toolChoice?: string;
     /** Coupe l'appel. Sans lui, un fournisseur qui pend immobilise un slot de worker pendant des minutes. */
     signal?: AbortSignal;
+    /**
+     * Le cache automatique du Gateway (`providerOptions.gateway.caching: 'auto'`) : il pose lui-même les marques de cache
+     * chez les fournisseurs qui en demandent (Claude). Pour un appelant qui renvoie à chaque appel un long préfixe
+     * identique (le CSM de la console : sa consigne et ses outils, environ 50 000 jetons). Absent : rien ne change.
+     */
+    cacheAuto?: boolean;
+    /** Le plafond de jetons de la réponse (`max_tokens`) : une réponse qui s'étire ne dépasse pas le délai de l'appelant. */
+    maxTokens?: number;
   }): Promise<ReponseChat> {
     // Résolue ici, hors de `withRetry` : pas une lecture de base par rejeu pour une valeur qui ne change pas.
     const cle = await this.cleDe(input.tenantId);
@@ -147,6 +161,8 @@ export class GatewayChatClient {
           {
             model: input.modele,
             messages: input.messages,
+            ...(input.cacheAuto === true ? { providerOptions: { gateway: { caching: 'auto' } } } : {}),
+            ...(input.maxTokens !== undefined ? { max_tokens: input.maxTokens } : {}),
             // Forme Chat Completions : le schéma vit sous `function.parameters` (la forme Responses le met à la
             // racine) ; se tromper fait refuser le corps en 400.
             ...(input.outils?.length

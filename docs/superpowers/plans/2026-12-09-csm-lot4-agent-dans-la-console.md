@@ -28,9 +28,10 @@ Réglés par le cadrage ou par précédent, sans arbitrage :
   ferme l'accompagnement (comme `AGENT_AIDE_MODEL`).
 - **Réservé aux administrateurs**, dans les offres qui ont la fonction `assistants` (Pro, essai compris, et au-dessus) :
   l'agent écrit, et les écritures de la console sont aux admins. La Free n'a pas la console.
-- **L'enveloppe ne se récolte pas par script** : un espace n'atteint la console qu'avec un Pro (son essai exige une carte,
-  une fois par espace, `src/stripe/client.ts`) ou une offre payée, au contraire du crédit offert à la création, récolté en
-  septembre.
+- **L'enveloppe se récolte mal** : un espace n'atteint la console qu'avec un Pro (son essai exige une carte, une fois par
+  espace, `src/stripe/client.ts`) ou une offre payée. Une même carte peut pourtant ouvrir l'essai de plusieurs espaces
+  (relecture de la 4.2 : aucun contrôle par empreinte) ; la récolte coûte alors un compte et un passage par Stripe par
+  espace, et ne rapporte qu'un agent contraint, jamais du crédit. Un contrôle par empreinte de carte est au backlog.
 - **Le crédit du client paie par notre clé**, comme la transcription et la recherche (lot 6 C) : l'appel part sur la clé
   maison, `acces_credit_ia` le garde AVANT, et le coût au prix client est débité APRÈS (`prixClientMicroEur`, une nature
   `NATURES_IA` de plus). Aucune clé d'espace à ouvrir, et aucun repli silencieux de `gateway` sur notre clé.
@@ -59,9 +60,11 @@ l'enveloppe en base, et le passage au crédit IA s'éprouve sur la SANDBOX, l'en
 - **Une séance par admin et par espace**, en base : son fil (les messages tels que le modèle les relit), sa fiche de
   besoin (`ficheBesoinSchema`), l'écran que l'admin regardait, un bail. Effacée après 30 jours sans activité (le
   balayage du worker) ; l'effacement d'un espace l'emporte.
-- **Le navigateur mène la boucle, un pas par requête** : aucun pas ne dépasse la minute et demie, sous le délai de
-  Cloudflare, parce qu'un pas fait SOIT un appel au modèle, SOIT les appels d'outils en attente, arrêtés au-delà d'une
-  minute et repris au pas suivant. Un panneau fermé met la séance en pause ; rouvert, il la reprend.
+- **Le navigateur mène la boucle, un pas par requête** : aucun pas ne dépasse le délai de Cloudflare, parce qu'un pas
+  fait SOIT un appel d'outil en attente (un outil répond déjà dans le délai d'une requête), SOIT un appel au modèle
+  (80 s au plus, sa réponse bornée). Un panneau fermé met la séance en pause ; rouvert, il la reprend.
+- **Le cache** : la consigne reste identique d'un pas à l'autre, avec une marque de cache après elle ; l'écran affiché
+  voyage avec le message de la personne, le budget reste au panneau, et le fil ne se réduit qu'à un message neuf.
 - **Le bail** (pris et rendu avec un jeton, comme `src/campaign/run-lock.ts`) : un seul pas à la fois par séance ; un
   second rend 409 et le panneau relit l'état. Un appel d'outil est MARQUÉ avant de partir : un pas qui trouve une marque
   sans résultat (une copie tuée en plein appel) n'y retouche pas et inscrit « résultat inconnu, relisez l'espace ».
@@ -126,7 +129,14 @@ Chacune finit par sa relecture indépendante, sa vérification des tests dans le
   `ETATS_ACTION`, le lien de son écran, le bouton du oui). En tête : « Assistant IA de Messaging Me » et ce qui reste de
   l'enveloppe, ou « sur votre crédit IA ».
 - Le pilotage des pas : après un message, un pas après l'autre tant que la suite est due, l'activité dite en clair
-  (« Je crée le scénario… ») ; 409 relit l'état ; une route absente (404, 503) dit « pas encore ouvert ».
+  (« Je crée le scénario… ») ; 409 et 524 (le délai de Cloudflare) relisent l'état ; une route absente (404, 503) dit
+  « pas encore ouvert ».
+- L'accord dans le panneau : l'outil, sa destination à part (pour un essai de connecteur, l'adresse du système, lue côté
+  serveur), Autoriser ou Refuser.
+- 🔴 Côté serveur, avant que le panneau n'expose l'agent (relecture de la 4.2) : l'accord de l'admin aussi pour toute
+  ÉCRITURE qui suit une lecture de texte de tiers (les messages, les fiches et les webhooks reçus des contacts), tant que
+  cette lecture reste dans le contexte du modèle. Une injection glissée dans un message ne réécrit ainsi pas l'agent en
+  ligne sans un clic.
 - Poussé APRÈS le déploiement de la 4.2. Tests : e2e à API simulée (ouvrir, écrire, voir les pas, changer d'écran, le
   panneau reste), `web-formes`, `web-icones`, `aide:carte` si la barre change.
 - Essai réel : Julien ouvre le panneau sur la SANDBOX et va jusqu'à un brouillon construit par l'agent.

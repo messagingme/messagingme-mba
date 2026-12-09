@@ -43,6 +43,7 @@ import { creerChiffrage } from './stats/chiffrage';
 
 import { cacheCourt } from './lib/cache-court';
 import { journaliser } from './lib/journal';
+import { PgEnveloppeCsmStore, PgSeanceCsmStore } from './csm/console/seance-store.pg';
 import { PgUserAuthStore } from './auth/store';
 import { PgMfaStore } from './auth/mfa-store.pg';
 import { estAdresseOps } from './auth/middleware';
@@ -3902,6 +3903,32 @@ async function main(): Promise<void> {
     },
     // Les groupes de l'Inbox : le magasin passé entier, ses méthodes lisent `this`.
     groupes: { groupes: groupesStore, audit: auditSink },
+    /**
+     * Le CSM de la console (lot 4 du CSM virtuel). 🔴 Il passe par `gatewayAide`, notre clé : l'enveloppe offerte par espace
+     * (`CSM_ENVELOPPE_EUROS`) s'y paie, puis le crédit IA de l'espace paie au prix client, débité après l'appel (la MÊME
+     * facturation que la transcription). Ses outils se branchent au montage sur le câblage MCP (`buildServer`). Absent sans
+     * clé de modèle ou avec un modèle vide : les routes n'existent pas.
+     */
+    ...(gatewayAide && config.CSM_MODELE !== '' ? {
+      csm: {
+        seances: new PgSeanceCsmStore(pool),
+        budget: {
+          enveloppes: new PgEnveloppeCsmStore(pool),
+          plafondEuros: config.CSM_ENVELOPPE_EUROS,
+          facturation: {
+            acces: (t: string) => accesCreditIa.acces(t),
+            commissionPour: commissionDeLEspace,
+            tauxEurParDollar: config.EUR_PER_USD,
+            debiter: async (t: string, montant: number, note: string) => { await credits.debiter(t, montant, { note }); },
+          },
+        },
+        // Le client entier : `completer` lit `this` (CLAUDE.md, une méthode s'appelle sur son objet).
+        modele: gatewayAide,
+        nomDuModele: config.CSM_MODELE,
+        appUrl: config.APP_URL,
+        journaliser: (message: string, detail: Record<string, unknown>) => journaliser('error', message, detail),
+      },
+    } : {}),
     /**
      * L'assistant du Meta Business Agent.
      * 🔴 Il passe par `gatewayAide`, donc par notre clé (facturer l'apprentissage du produit se retourne

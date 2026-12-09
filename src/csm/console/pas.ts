@@ -1,0 +1,360 @@
+import type { ChatMessage, GatewayChatClient, ReponseChat } from '../../agent/llm/chat-client';
+import { besoinPourLaConsole, consigneDeLaConsole, famillePourLaConsole } from '../consigne';
+import { etatDuBudget, solderLePas, voieDuPas, type DepsBudgetCsm, type EtatBudgetCsm } from './budget';
+import type { AppelantCsm, ExecuteurOutilsCsm, ResultatOutilCsm } from './executeur';
+import {
+  accordAttendu, annulerLesAppelsEnAttente, appelsEnAttente, filVersMessages, MAX_ENTREES, MAX_PAS_PAR_MESSAGE, nouvelId,
+  OUTILS_QUI_SORTENT, reduireLesAnciens, RESULTAT_INCONNU, RESULTAT_REFUSE, suiteDue, tronquer, vueDuFil,
+  type AppelDuCsm, type AppelEnAttente, type EntreeFil, type EntreeOutil, type VueEntree,
+} from './fil';
+import {
+  ARGS_DE_SEANCE, cheminDEmmener, cheminDeLaConsole, outilsDeSeanceExposes, outilsDuCsmConsole, type NomOutilDeSeance,
+} from './outils';
+import type { ChangementSeance, SeanceCsm, SeanceCsmStore } from './seance-store.pg';
+
+/**
+ * UN PAS DU CSM DE LA CONSOLE (lot 4, livraison 4.2). Le navigateur mène la boucle, un pas par requête : un pas fait SOIT
+ * UN appel d'outil en attente, SOIT un appel au modèle (80 s au plus, sa réponse bornée). Un outil répond déjà dans le
+ * délai d'une requête (Claude Code les appelle par HTTP, derrière le même Cloudflare) : un seul par pas reste sous les
+ * 100 s de Cloudflare, et le panneau montre chaque outil à mesure. Un panneau fermé met la séance en pause.
+ *
+ * 🔴 LA CONSIGNE NE CHANGE PAS D'UN PAS À L'AUTRE (relecture de la 4.2) : le cache du Gateway relit les outils et la
+ * consigne au dixième du prix tant que ce préfixe est identique. Ce qui change (l'écran affiché) voyage avec le message de
+ * la personne, le budget reste au panneau, et le fil n'est réduit qu'à un message neuf, jamais entre deux pas.
+ *
+ * 🔴 SOUS BAIL : un seul pas à la fois par séance (`SeanceCsmStore.prendreBail`), chaque écriture le porte et le prolonge,
+ * et il se rend sur chaque sortie. Un pas qui le perd (une copie trop lente, reprise par une autre) n'écrit plus rien.
+ * 🔴 L'ACCORD AVANT LA SORTIE : un outil qui sort vers une adresse prise dans la conversation (`OUTILS_QUI_SORTENT`)
+ * s'arrête en `a_accorder`, et ne part que si l'admin l'accorde dans le panneau (`accorder`).
+ */
+
+export interface DepsPasCsm {
+  seances: SeanceCsmStore;
+  budget: DepsBudgetCsm;
+  /** Le client du Gateway sur NOTRE clé (`gatewayAide`) : le crédit du client paie après, par débit (`budget.ts`). */
+  modele: Pick<GatewayChatClient, 'completer'>;
+  nomDuModele: string;
+  outils: ExecuteurOutilsCsm;
+  /** L'adresse de la console (`APP_URL`), pour qu'`emmener` n'ouvre qu'elle. */
+  appUrl: string;
+  maintenant?: () => Date;
+  journaliser: (message: string, detail: Record<string, unknown>) => void;
+}
+
+/** L'écran que la personne regardait quand elle a écrit ou quand le pas est parti, tel que le panneau le dit. */
+export interface EcranAffiche {
+  cle: string | null;
+  chemin: string;
+}
+
+export type IssueCsm =
+  | { issue: 'ok'; suite: boolean }
+  | { issue: 'occupee' }
+  | { issue: 'introuvable' }
+  | { issue: 'pleine' }
+  | { issue: 'budget'; cause: 'credit' | 'plafond' }
+  | { issue: 'modele' };
+
+/** Le bail d'un pas : plus long qu'un pas (au plus une minute et demie), prolongé à chaque écriture. */
+export const BAIL_SECONDES = 150;
+/** Le plafond d'une réponse du modèle : une réponse qui s'étire ne dépasse pas le délai d'un pas. */
+export const SORTIE_MAX_JETONS = 4096;
+/** Le délai d'un appel au modèle : sous le délai de Cloudflare (100 s), le reste du pas compris. */
+export const DELAI_MODELE_MS = 80_000;
+/** L'espace pour le compte de qui l'appel part sur notre clé : aucun (le client du Gateway sans résolveur). */
+const AUCUN_ESPACE_PAYEUR = '';
+
+export const TEXTE_ARRET = 'Je m’arrête ici : j’ai déjà fait beaucoup de pas depuis votre dernier message. Dites-moi si je'
+  + ' continue, ou ce que vous voulez changer.';
+export const TEXTE_VIDE = 'Je n’ai rien à ajouter pour l’instant : dites-moi la suite.';
+
+/** Le bail perdu en cours de pas : plus rien ne s'écrit, la requête rend 409. */
+class BailPerdu extends Error {}
+
+const maintenantDe = (deps: DepsPasCsm): Date => (deps.maintenant ? deps.maintenant() : new Date());
+
+function remplacer(fil: readonly EntreeFil[], id: string, par: EntreeFil): EntreeFil[] {
+  return fil.map((e) => (e.id === id ? par : e));
+}
+
+/** Prend le bail, fait `faire` sous lui, le rend sur chaque sortie. */
+async function sousBail(
+  deps: DepsPasCsm, qui: AppelantCsm,
+  faire: (seance: SeanceCsm, ecrire: (c: ChangementSeance) => Promise<void>) => Promise<IssueCsm>,
+): Promise<IssueCsm> {
+  const jeton = await deps.seances.prendreBail(qui.tenantId, qui.userId, qui.seanceId, BAIL_SECONDES);
+  if (jeton === null) {
+    const s = await deps.seances.lire(qui.tenantId, qui.userId, qui.seanceId);
+    return s === null || !s.ouverte ? { issue: 'introuvable' } : { issue: 'occupee' };
+  }
+  try {
+    const seance = await deps.seances.lire(qui.tenantId, qui.userId, qui.seanceId);
+    if (seance === null || !seance.ouverte) return { issue: 'introuvable' };
+    const ecrire = async (c: ChangementSeance): Promise<void> => {
+      if (!(await deps.seances.ecrire(qui.tenantId, qui.seanceId, jeton, c, BAIL_SECONDES))) throw new BailPerdu();
+    };
+    return await faire(seance, ecrire);
+  } catch (err) {
+    if (err instanceof BailPerdu) return { issue: 'occupee' };
+    throw err;
+  } finally {
+    await deps.seances.rendreBail(qui.tenantId, qui.seanceId, jeton);
+  }
+}
+
+/**
+ * Le message de la personne : les appels qui n'ont pas commencé s'annulent (l'ordre que le modèle exige), les anciens
+ * résultats se réduisent (ici seulement : entre deux pas, le fil ne change qu'à sa fin, et le cache le relit), et le
+ * compte des pas repart. L'écran n'entre que vérifié : un chemin de la console, jamais un texte libre du corps.
+ */
+export async function ecrireMessage(deps: DepsPasCsm, qui: AppelantCsm, texte: string, ecran: EcranAffiche | null): Promise<IssueCsm> {
+  return sousBail(deps, qui, async (seance, ecrire) => {
+    if (seance.fil.length >= MAX_ENTREES) return { issue: 'pleine' };
+    const le = maintenantDe(deps).toISOString();
+    const chemin = ecran === null ? null : cheminDeLaConsole(ecran.chemin, deps.appUrl);
+    const fil = reduireLesAnciens([...annulerLesAppelsEnAttente(seance.fil, le), { id: nouvelId(), role: 'client' as const, texte, ecran: chemin, le }]);
+    await ecrire({ fil, pasDepuisMessage: 0 });
+    return { issue: 'ok', suite: true };
+  });
+}
+
+/** L'accord ou le refus de l'admin pour l'appel qui l'attend. */
+export async function accorder(deps: DepsPasCsm, qui: AppelantCsm, appelId: string, accorde: boolean): Promise<IssueCsm> {
+  return sousBail(deps, qui, async (seance, ecrire) => {
+    const a = accordAttendu(seance.fil);
+    if (a === null || a.entree === null || a.appel.id !== appelId) return { issue: 'introuvable' };
+    const entree: EntreeOutil = accorde
+      ? { ...a.entree, etat: 'accorde' }
+      : { ...a.entree, etat: 'refuse', resultat: RESULTAT_REFUSE, erreur: true };
+    await ecrire({ fil: remplacer(seance.fil, a.entree.id, entree) });
+    return { issue: 'ok', suite: true };
+  });
+}
+
+/** Un pas : les appels en attente, ou un appel au modèle, ou rien quand c'est au tour de la personne. */
+export async function unPas(deps: DepsPasCsm, qui: AppelantCsm): Promise<IssueCsm> {
+  return sousBail(deps, qui, async (seance, ecrire) => {
+    const attente = appelsEnAttente(seance.fil);
+    if (attente.length > 0) return executerLesAppels(deps, qui, seance, attente, ecrire);
+    if (!suiteDue(seance.fil)) return { issue: 'ok', suite: false };
+    return appelerLeModele(deps, seance, ecrire);
+  });
+}
+
+async function executerLesAppels(
+  deps: DepsPasCsm, qui: AppelantCsm, seance: SeanceCsm, attente: AppelEnAttente[], ecrire: (c: ChangementSeance) => Promise<void>,
+): Promise<IssueCsm> {
+  let fil = [...seance.fil];
+  for (const a of attente) {
+    if (a.entree?.etat === 'a_accorder') return { issue: 'ok', suite: false };
+    const le = maintenantDe(deps).toISOString();
+    // Une marque sans résultat : la copie qui faisait l'appel a été tuée. Il a peut-être eu lieu : on ne le rejoue pas.
+    if (a.entree?.etat === 'en_cours') {
+      fil = remplacer(fil, a.entree.id, { ...a.entree, etat: 'inconnu', resultat: RESULTAT_INCONNU, erreur: true, le });
+      await ecrire({ fil });
+      continue;
+    }
+    if (a.entree === null && OUTILS_QUI_SORTENT.has(a.appel.outil)) {
+      fil = [...fil, entreeOutil(a.appel, 'a_accorder', le)];
+      await ecrire({ fil });
+      return { issue: 'ok', suite: false };
+    }
+    // La marque, AVANT l'appel : un pas qui la retrouve sans résultat sait que l'appel est parti.
+    const marque: EntreeOutil = a.entree !== null ? { ...a.entree, etat: 'en_cours', le } : entreeOutil(a.appel, 'en_cours', le);
+    fil = a.entree !== null ? remplacer(fil, a.entree.id, marque) : [...fil, marque];
+    await ecrire({ fil });
+    const r = await executerUnAppel(deps, qui, a.appel);
+    const fait: EntreeOutil = {
+      ...marque, etat: 'fait', resultat: tronquer(r.texte), erreur: r.erreur, ecran: r.ecran, emmener: r.emmener ?? null,
+      le: maintenantDe(deps).toISOString(),
+    };
+    fil = remplacer(fil, marque.id, fait);
+    await ecrire(r.fiche !== undefined ? { fil, fiche: r.fiche } : { fil });
+    // Un seul outil par pas : le suivant part au pas suivant, sous le délai de Cloudflare.
+    return { issue: 'ok', suite: true };
+  }
+  return { issue: 'ok', suite: true };
+}
+
+function entreeOutil(appel: AppelDuCsm, etat: EntreeOutil['etat'], le: string): EntreeOutil {
+  return { id: nouvelId(), role: 'outil', appel_id: appel.id, outil: appel.outil, etat, resultat: null, ecran: null, erreur: false, emmener: null, le };
+}
+
+/** Ce qu'un appel rend au pas : le résultat, et pour un outil de séance l'écran à ouvrir ou la fiche notée. */
+type ResultatDuPas = ResultatOutilCsm & { emmener?: string; fiche?: unknown };
+
+const refus = (texte: string): ResultatDuPas => ({ texte, erreur: true, ecran: null });
+
+/** Les premières erreurs d'une validation, dites au modèle pour qu'il corrige (jamais le schéma entier). */
+function erreursDe(issues: ReadonlyArray<{ path: PropertyKey[]; message: string }>): string {
+  return issues.slice(0, 5).map((i) => `${i.path.map(String).join('.') || '(racine)'} : ${i.message}`).join(' ; ');
+}
+
+function estNomDeSeance(nom: string): nom is NomOutilDeSeance {
+  return Object.hasOwn(ARGS_DE_SEANCE, nom);
+}
+
+async function executerUnAppel(deps: DepsPasCsm, qui: AppelantCsm, appel: AppelDuCsm): Promise<ResultatDuPas> {
+  let args: Record<string, unknown>;
+  try {
+    const v: unknown = JSON.parse(appel.arguments === '' ? '{}' : appel.arguments);
+    if (typeof v !== 'object' || v === null || Array.isArray(v)) return refus('Arguments illisibles : un objet JSON est attendu.');
+    args = v as Record<string, unknown>;
+  } catch {
+    return refus('Arguments illisibles : un objet JSON est attendu.');
+  }
+  if (estNomDeSeance(appel.outil)) return outilDeSeance(deps, appel.outil, args);
+  if (!outilsDuCsmConsole().includes(appel.outil)) {
+    return refus(`Outil inconnu, ou fermé à l’accompagnement de la console : ${appel.outil}.`);
+  }
+  try {
+    return await deps.outils.appeler(qui, appel.outil, args);
+  } catch (err) {
+    deps.journaliser('csm_outil_en_panne', { err, tenantId: qui.tenantId, outil: appel.outil });
+    return refus('L’outil est en panne : réessayez plus tard, ou continuez sans lui.');
+  }
+}
+
+function outilDeSeance(deps: DepsPasCsm, nom: NomOutilDeSeance, args: Record<string, unknown>): ResultatDuPas {
+  switch (nom) {
+    case 'noter_besoin': {
+      const lu = ARGS_DE_SEANCE.noter_besoin.safeParse(args);
+      if (!lu.success) return refus(`Fiche refusée, rien n’a changé : ${erreursDe(lu.error.issues)}.`);
+      return { texte: 'Fiche notée : le panneau l’affiche à la personne.', erreur: false, ecran: null, fiche: lu.data };
+    }
+    case 'lire_besoin': {
+      const lu = ARGS_DE_SEANCE.lire_besoin.safeParse(args);
+      if (!lu.success) return refus(`Besoin inconnu : ${erreursDe(lu.error.issues)}.`);
+      return { texte: besoinPourLaConsole(lu.data.besoin) ?? 'Besoin inconnu.', erreur: false, ecran: null };
+    }
+    case 'lire_outils_du_client': {
+      const lu = ARGS_DE_SEANCE.lire_outils_du_client.safeParse(args);
+      if (!lu.success) return refus(`Famille inconnue : ${erreursDe(lu.error.issues)}.`);
+      return { texte: famillePourLaConsole(lu.data.famille), erreur: false, ecran: null };
+    }
+    case 'emmener': {
+      const lu = ARGS_DE_SEANCE.emmener.safeParse(args);
+      if (!lu.success) return refus(`Écran illisible : ${erreursDe(lu.error.issues)}.`);
+      const chemin = cheminDEmmener(lu.data.vers, deps.appUrl);
+      if (chemin === null) {
+        return refus('Rien ouvert : seule la console s’ouvre, par la clé d’un écran de la carte ou une adresse de la console.');
+      }
+      return { texte: `Écran ouvert à côté du panneau : ${chemin}.`, erreur: false, ecran: null, emmener: chemin };
+    }
+  }
+}
+
+/**
+ * La consigne du pas : celle de la console, et la date, rien d'autre. 🔴 Elle reste IDENTIQUE d'un pas à l'autre (le jour
+ * change une fois par jour) : la marque de cache posée sur elle fait relire au dixième du prix tout ce qui la précède,
+ * les schémas des outils compris (relecture de la 4.2 : l'état de la séance, écrit ici au centime, les faisait réécrire à
+ * chaque pas au prix fort).
+ */
+export function consigneDuPas(maintenant: Date): string {
+  return `${consigneDeLaConsole()}\n\nNous sommes le ${maintenant.toISOString().slice(0, 10)} (UTC).`;
+}
+
+/** Un appel au modèle coupé par son délai : il a pu être facturé, on ne sait pas combien. */
+const estCoupe = (err: unknown): boolean => err instanceof Error && (err.name === 'TimeoutError' || err.name === 'AbortError');
+
+async function appelerLeModele(
+  deps: DepsPasCsm, seance: SeanceCsm, ecrire: (c: ChangementSeance) => Promise<void>,
+): Promise<IssueCsm> {
+  const le = (): string => maintenantDe(deps).toISOString();
+  if (seance.pasDepuisMessage >= MAX_PAS_PAR_MESSAGE) {
+    await ecrire({ fil: [...seance.fil, { id: nouvelId(), role: 'csm', texte: TEXTE_ARRET, appels: [], le: le() }] });
+    return { issue: 'ok', suite: false };
+  }
+  const voie = await voieDuPas(deps.budget, seance.tenantId);
+  if (voie.voie === 'aucune') return { issue: 'budget', cause: voie.cause };
+  let reponse: ReponseChat;
+  try {
+    const messages: ChatMessage[] = [
+      { role: 'system', content: consigneDuPas(maintenantDe(deps)), cache_control: { type: 'ephemeral' } },
+      ...filVersMessages(seance.fil),
+    ];
+    reponse = await deps.modele.completer({
+      tenantId: AUCUN_ESPACE_PAYEUR,
+      modele: deps.nomDuModele,
+      messages,
+      outils: [...await deps.outils.lister(), ...outilsDeSeanceExposes()],
+      signal: AbortSignal.timeout(DELAI_MODELE_MS),
+      cacheAuto: true,
+      maxTokens: SORTIE_MAX_JETONS,
+    });
+  } catch (err) {
+    // Coupé par son délai, l'appel a pu être facturé : la réservation reste comptée (on ne sait pas combien il a coûté).
+    // Sinon, il n'a rien coûté : elle se rend. L'échec compte comme un pas : des relances ne tournent pas sans fin.
+    if (!estCoupe(err)) await solderLePas(deps.budget, seance.tenantId, voie, 0, deps.journaliser);
+    deps.journaliser('csm_modele_en_echec', { err, tenantId: seance.tenantId, seanceId: seance.id, coupe: estCoupe(err) });
+    await ecrire({ fil: seance.fil, pasDepuisMessage: seance.pasDepuisMessage + 1 });
+    return { issue: 'modele' };
+  }
+  await solderLePas(deps.budget, seance.tenantId, voie, reponse.usage.coutDollars, deps.journaliser);
+  // Nos identifiants, jamais ceux du fournisseur : deux appels au même identifiant feraient partir le second sur l'accord
+  // du premier (relecture de la 4.2). Le fil les garde, et le modèle les relit tels quels au pas suivant.
+  const appels: AppelDuCsm[] = reponse.appelsOutils.map((a) => ({ id: nouvelId(), outil: a.nom, arguments: a.argumentsJson }));
+  const texte = reponse.texte !== null && reponse.texte.trim() !== '' ? reponse.texte : (appels.length === 0 ? TEXTE_VIDE : null);
+  const usage = { entree: reponse.usage.tokensIn, caches: reponse.usage.tokensCaches, dollars: reponse.usage.coutDollars };
+  await ecrire({
+    fil: [...seance.fil, { id: nouvelId(), role: 'csm', texte, appels, le: le(), usage }],
+    pasDepuisMessage: seance.pasDepuisMessage + 1,
+  });
+  return { issue: 'ok', suite: appels.length > 0 };
+}
+/** Ce que le panneau lit d'une séance : le fil sans les résultats, la fiche, ce qui attend, et le budget. */
+export interface VueSeanceCsm {
+  id: string;
+  fil: VueEntree[];
+  fiche: unknown;
+  en_cours: boolean;
+  suite_due: boolean;
+  /**
+   * L'appel qui attend l'accord : son outil, ses arguments en JSON compact (bornés), et sa destination à part, l'adresse
+   * qu'il ouvrirait (`url`), qu'aucun remplissage des arguments ne pousse hors de la vue ; `null` quand l'appel n'en porte
+   * pas (un essai de connecteur : son adresse est celle du système, que le panneau nomme).
+   */
+  accord: { appel_id: string; outil: string; arguments: string; destination: string | null } | null;
+  budget: EtatBudgetCsm;
+  /** Fermée, elle n'accepte plus rien : le panneau en ouvre une neuve. */
+  ouverte: boolean;
+}
+
+/** Les arguments montrés à l'admin pour un accord : bornés (le modèle les a écrits). */
+const ARGUMENTS_MONTRES_MAX = 1000;
+
+/** L'adresse qu'un appel qui sort ouvrirait, lue dans ses arguments ; `null` sans `url` lisible. */
+function destinationDe(texte: string): string | null {
+  try {
+    const v: unknown = JSON.parse(texte);
+    const url = typeof v === 'object' && v !== null ? (v as { url?: unknown }).url : undefined;
+    return typeof url === 'string' ? url.slice(0, ARGUMENTS_MONTRES_MAX) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Les arguments en JSON compact avant d'être coupés : des espaces de remplissage ne poussent pas l'adresse hors de la vue. */
+function argumentsMontres(texte: string): string {
+  try {
+    return JSON.stringify(JSON.parse(texte)).slice(0, ARGUMENTS_MONTRES_MAX);
+  } catch {
+    return texte.slice(0, ARGUMENTS_MONTRES_MAX);
+  }
+}
+
+export async function vueDeLaSeance(deps: DepsPasCsm, seance: SeanceCsm): Promise<VueSeanceCsm> {
+  const a = accordAttendu(seance.fil);
+  return {
+    id: seance.id,
+    fil: vueDuFil(seance.fil),
+    fiche: seance.fiche ?? null,
+    en_cours: seance.bailJusqua !== null && seance.bailJusqua.getTime() > maintenantDe(deps).getTime(),
+    suite_due: suiteDue(seance.fil),
+    accord: a === null ? null : {
+      appel_id: a.appel.id, outil: a.appel.outil, arguments: argumentsMontres(a.appel.arguments), destination: destinationDe(a.appel.arguments),
+    },
+    budget: await etatDuBudget(deps.budget, seance.tenantId),
+    ouverte: seance.ouverte,
+  };
+}

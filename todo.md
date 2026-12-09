@@ -19,6 +19,16 @@
 - **Les cas types de la boutique Shopify disent « le CSM suit la compétence shopify »** (`src/csm/besoins/boutique-shopify.ts`) :
   la console les lit tels quels dans la recette, à côté de la ligne qui dit que ces niveaux se montent avec Claude Code. Le
   texte est commun à la compétence de Claude Code (identique octet pour octet) : à reformuler des deux côtés ensemble.
+
+## 🟡 Le CSM de la console, livraison 4.2 : ce que la relecture a laissé (2026-12-09)
+
+- **Un contact effacé reste jusqu'à 30 jours dans le fil d'une séance** (`csm_seances.fil`, ce que les outils en ont lu) :
+  la purge RGPD ne parcourt pas les séances. Les anciens résultats y sont réduits à une ligne à chaque message, la
+  séance s'efface après 30 jours sans activité ; une purge qui parcourrait les fils resterait à écrire.
+- **Une même carte ouvre l'essai Pro de plusieurs espaces**, donc leurs 10 € offerts (`src/stripe/client.ts`, aucun
+  contrôle par empreinte de carte). Décision de Julien : contrôler l'empreinte (Stripe la rend), ou accepter.
+- **Un outil qui répond en plus de 100 s** ferait dépasser le délai de Cloudflare à un pas (un pas n'exécute qu'un
+  outil) : le panneau traite le 524 comme un 409 (4.3), aucun outil connu ne le fait aujourd'hui.
 ## 🟡 Les publicités depuis Claude : ce que la relecture de la 7.14 a laissé (2026-12-09)
 
 - **La route de la pause porte encore le plafond des opérations coûteuses**, contre le principe écrit sur elle-même

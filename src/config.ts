@@ -622,6 +622,20 @@ export const schema = z.object({
    */
   ASSISTANT_PLAFOND_EUROS_MOIS: z.coerce.number().min(0).default(2),
   /**
+   * Le modèle du CSM de la console (lot 4 du CSM virtuel), un identifiant du Gateway. Vide : l'accompagnement est fermé,
+   * ses routes ne sont pas montées (le panneau dit qu'il n'est pas ouvert). Changer de modèle change le prix de chaque pas.
+   */
+  CSM_MODELE: z.string().default('anthropic/claude-sonnet-5.5'),
+  /**
+   * Ce que Messaging Me offre par espace pour l'accompagnement, en euros, une fois pour toutes (décision de Julien du
+   * 2026-12-09), sur notre clé et à part de `ASSISTANT_PLAFOND_EUROS_MOIS`. Au-delà, le crédit IA de l'espace paie au prix
+   * client. 🔴 Son 0 veut dire « rien d'offert » (le crédit du client paie dès le premier pas), l'INVERSE du 0 du plafond
+   * des assistants, qui retire le plafond : d'où un nom qui dit ce qui est offert, pas ce qui est borné.
+   */
+  CSM_ENVELOPPE_EUROS: z.coerce.number().min(0).default(10),
+  /** Les jours sans activité au-delà desquels une séance du CSM de la console est effacée (le balayage du worker). */
+  CSM_SEANCES_RETENTION_DAYS: z.coerce.number().int().min(1).default(30),
+  /**
    * Le plafond de sécurité de l'IA d'une Entreprise, en euros par mois de Paris (décision de Julien du 2026-11-02, plan
    * de l'Entreprise illimitée, lot B). Son Crédit IA est illimité et facturé au contrat, mais chaque appel nous est
    * facturé par Vercel au fil de l'eau : ce plafond arrête l'IA d'un espace qui s'emballe (un agent qui répond à un robot,

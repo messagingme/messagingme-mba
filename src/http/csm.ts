@@ -1,0 +1,115 @@
+import type { FastifyInstance, FastifyReply } from 'fastify';
+import { z } from 'zod';
+import type { Guard } from '../auth/middleware';
+import { TEXTE_CLIENT_MAX } from '../csm/console/fil';
+import {
+  accorder, ecrireMessage, unPas, vueDeLaSeance, type DepsPasCsm, type IssueCsm,
+} from '../csm/console/pas';
+import { espaceVerifie } from './scope';
+
+/**
+ * LA SÉANCE DU CSM DE LA CONSOLE (lot 4 du CSM virtuel, livraison 4.2) : la séance de l'admin connecté, dans son espace,
+ * sous la garde d'ADMIN (le CSM écrit, et les écritures de la console sont aux admins). Chaque requête lit la séance par
+ * l'espace ET la personne : un admin n'ouvre pas celle d'un autre. Le navigateur mène la boucle, un pas par requête
+ * (`/pas`), tant que la suite est due ; le oui reste le clic de l'admin sur la page du oui, qu'aucune route d'ici ne fait.
+ */
+export type CsmRouteDeps = DepsPasCsm;
+
+const idSchema = z.string().uuid();
+const ecranSchema = z.strictObject({
+  cle: z.string().max(64).nullable(),
+  chemin: z.string().min(1).max(400),
+});
+const corpsOuvrir = z.strictObject({ ecran: ecranSchema.optional() }).optional();
+const corpsMessage = z.strictObject({ texte: z.string().trim().min(1).max(TEXTE_CLIENT_MAX), ecran: ecranSchema.optional() });
+const corpsPas = z.strictObject({ ecran: ecranSchema.optional() }).optional();
+const corpsAccord = z.strictObject({ appel_id: z.string().min(1).max(200), accorde: z.boolean() });
+
+/** Ce qu'une issue qui n'est pas `ok` devient en HTTP. */
+function refuser(reply: FastifyReply, issue: Exclude<IssueCsm, { issue: 'ok' }>): FastifyReply {
+  switch (issue.issue) {
+    case 'occupee':
+      return reply.code(409).send({ error: 'le CSM travaille encore : la suite part dès qu’il a fini', code: 'occupee' });
+    case 'introuvable':
+      return reply.code(404).send({ error: 'séance introuvable ou fermée', code: 'introuvable' });
+    case 'pleine':
+      return reply.code(409).send({ error: 'la séance est longue : fermez-la pour en ouvrir une nouvelle', code: 'pleine' });
+    case 'budget':
+      return reply.code(402).send({
+        error: issue.cause === 'plafond'
+          ? 'le plafond de sécurité de l’IA de l’espace est atteint pour ce mois'
+          : 'l’accompagnement offert est épuisé et le crédit IA de l’espace est vide : rechargez-le pour continuer',
+        code: issue.cause,
+      });
+    case 'modele':
+      return reply.code(502).send({ error: 'le modèle ne répond pas : réessayez dans un instant', code: 'modele' });
+  }
+}
+
+export function registerCsm(app: FastifyInstance, deps: CsmRouteDeps, garde: Guard): void {
+  const opts = { preHandler: garde };
+
+  /** L'espace vérifié, la personne connectée et la séance de l'URL ; `null` quand la requête ne les porte pas. */
+  const qui = (req: { params: unknown; auth?: { userId?: string } }): { tenantId: string; userId: string; seanceId: string } | null => {
+    const userId = req.auth?.userId;
+    const id = idSchema.safeParse((req.params as { id?: unknown }).id);
+    if (!userId || !id.success) return null;
+    return { tenantId: espaceVerifie(req), userId, seanceId: id.data };
+  };
+
+  const vue = async (reply: FastifyReply, q: { tenantId: string; userId: string; seanceId: string }, extra: Record<string, unknown> = {}) => {
+    const s = await deps.seances.lire(q.tenantId, q.userId, q.seanceId);
+    if (s === null) return reply.code(404).send({ error: 'séance introuvable', code: 'introuvable' });
+    return reply.send({ seance: await vueDeLaSeance(deps, s), ...extra });
+  };
+
+  app.post('/tenants/:tenantId/csm/seance', opts, async (req, reply) => {
+    const tenantId = espaceVerifie(req);
+    const userId = req.auth?.userId;
+    if (!userId) return reply.code(401).send({ error: 'authentification requise' });
+    const corps = corpsOuvrir.safeParse(req.body ?? undefined);
+    if (!corps.success) return reply.code(400).send({ error: 'corps invalide' });
+    const s = await deps.seances.ouvrirOuReprendre(tenantId, userId);
+    return reply.send({ seance: await vueDeLaSeance(deps, s) });
+  });
+
+  app.get('/tenants/:tenantId/csm/seance/:id', opts, async (req, reply) => {
+    const q = qui(req);
+    if (q === null) return reply.code(404).send({ error: 'séance introuvable', code: 'introuvable' });
+    return vue(reply, q);
+  });
+
+  app.post('/tenants/:tenantId/csm/seance/:id/message', opts, async (req, reply) => {
+    const q = qui(req);
+    if (q === null) return reply.code(404).send({ error: 'séance introuvable', code: 'introuvable' });
+    const corps = corpsMessage.safeParse(req.body);
+    if (!corps.success) return reply.code(400).send({ error: `un message de 1 à ${TEXTE_CLIENT_MAX} caractères est attendu` });
+    const r = await ecrireMessage(deps, q, corps.data.texte, corps.data.ecran ?? null);
+    return r.issue === 'ok' ? vue(reply, q) : refuser(reply, r);
+  });
+
+  app.post('/tenants/:tenantId/csm/seance/:id/pas', opts, async (req, reply) => {
+    const q = qui(req);
+    if (q === null) return reply.code(404).send({ error: 'séance introuvable', code: 'introuvable' });
+    const corps = corpsPas.safeParse(req.body ?? undefined);
+    if (!corps.success) return reply.code(400).send({ error: 'corps invalide' });
+    const r = await unPas(deps, q);
+    return r.issue === 'ok' ? vue(reply, q, { suite: r.suite }) : refuser(reply, r);
+  });
+
+  app.post('/tenants/:tenantId/csm/seance/:id/accord', opts, async (req, reply) => {
+    const q = qui(req);
+    if (q === null) return reply.code(404).send({ error: 'séance introuvable', code: 'introuvable' });
+    const corps = corpsAccord.safeParse(req.body);
+    if (!corps.success) return reply.code(400).send({ error: 'appel_id et accorde attendus' });
+    const r = await accorder(deps, q, corps.data.appel_id, corps.data.accorde);
+    return r.issue === 'ok' ? vue(reply, q) : refuser(reply, r);
+  });
+
+  app.post('/tenants/:tenantId/csm/seance/:id/fermer', opts, async (req, reply) => {
+    const q = qui(req);
+    if (q === null) return reply.code(404).send({ error: 'séance introuvable', code: 'introuvable' });
+    const fermee = await deps.seances.fermer(q.tenantId, q.userId, q.seanceId);
+    return fermee ? reply.code(204).send() : reply.code(404).send({ error: 'séance introuvable ou déjà fermée', code: 'introuvable' });
+  });
+}

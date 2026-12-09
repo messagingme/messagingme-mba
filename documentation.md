@@ -8238,6 +8238,42 @@ suite de la précédente (le CSM d'une séance reprenait les choix d'une autre) 
 (`autoMemoryEnabled`), et une reprise ne retrouve l'état que dans l'espace. Hors CI : il tourne sur le poste, au
 compte de Julien.
 
+### Le CSM de la console (lot 4 du CSM virtuel)
+
+La séance d'un admin avec le CSM, dans la console : `src/csm/console/`, routes `src/http/csm.ts` (module `csm`, garde
+admin, fonction `assistants`), migration 0356. Une séance par admin et par espace (`csm_seances`, l'index partiel
+unique sur les séances ouvertes), lue par l'espace ET la personne à chaque requête. Plan :
+`docs/superpowers/plans/2026-12-09-csm-lot4-agent-dans-la-console.md`.
+
+- **La consigne** est celle de la compétence `accompagner` en variante `console` (`consigneDeLaConsole`,
+  `src/csm/consigne.ts`) ; la recette d'un besoin et la famille d'un outil se lisent à la demande. **Les outils MCP**
+  sont ceux que ses textes nomment et ceux de la mise en service (`outilsDuCsmConsole`, figés par
+  `tests/csm-console.test.ts`), sans effacement, déconnexion, révocation, connexion, geste sur les accès, secret ni
+  écriture à un contact sans clic ; ils passent par `traiterMessage`, comme depuis Claude Code, au nom de l'admin
+  (`autorisationId: null`, journal `via: 'csm'`, accès `csm:<séance>`), sous le plafond coûteux de la console. Les
+  outils de séance (`noter_besoin`, `lire_besoin`, `lire_outils_du_client`, `emmener`) sont exécutés par le pas.
+- **Le navigateur mène la boucle, un pas par requête** (`POST …/csm/seance/:id/pas`) : un pas fait soit UN appel
+  d'outil en attente (un outil répond dans le délai d'une requête), soit un appel au modèle (80 s au plus, réponse
+  bornée à `SORTIE_MAX_JETONS`), sous le délai de Cloudflare. 🔴 Un seul pas à la fois par séance : le bail (jeton et
+  échéance en base, prolongés à chaque écriture, rendus avec le jeton ; une séance fermée n'accepte plus d'écriture).
+  🔴 Un appel d'outil est marqué `en_cours` avant de partir : une marque sans résultat devient « inconnu », jamais
+  rejouée. Ses identifiants sont les nôtres, jamais ceux du fournisseur. 🔴 Les outils qui sortent vers une adresse
+  prise dans la conversation (`OUTILS_QUI_SORTENT`) s'arrêtent en `a_accorder` jusqu'au clic de l'admin
+  (`POST …/accord`), la destination montrée à part. Un message de la personne annule ce qui n'a pas commencé (l'ordre
+  que le modèle exige : un résultat par appel, avant tout message).
+- 🔴 **La consigne reste identique d'un pas à l'autre** (le texte de la console et la date), une marque de cache posée
+  après elle (`cache_control`) : les outils et elle se relisent au dixième du prix. L'écran affiché voyage avec le
+  message de la personne, vérifié (`cheminDeLaConsole`) ; le budget reste au panneau ; le fil ne se réduit qu'à un
+  message neuf. Chaque appel au modèle garde sa mesure dans le fil (`usage` : jetons lus, servis du cache, coût).
+- **Qui paie** (`src/csm/console/budget.ts`) : l'enveloppe offerte par espace, une fois (`CSM_ENVELOPPE_EUROS`, 10 €,
+  `csm_enveloppes`), réservée avant l'appel et soldée au coût brut ; épuisée, le crédit IA de l'espace, gardé par
+  `acces_credit_ia` et débité au prix client (nature « accompagnement », `NOTE_ACCOMPAGNEMENT`). L'appel part
+  toujours sur notre clé (`gatewayAide`), avec le cache automatique du Gateway (`cacheAuto`). Un appel coupé par son
+  délai garde sa réservation (il a pu être facturé) ; une panne la rend ; l'un comme l'autre compte comme un pas.
+- **Le fil** garde ses 8 derniers résultats d'outils entiers, réduit les plus anciens à une ligne en base, tronque un
+  résultat à 24 000 caractères, et s'efface après 30 jours sans activité (`CSM_SEANCES_RETENTION_DAYS`, le balayage
+  de rétention du worker). `CSM_MODELE` vide ferme l'accompagnement : les routes ne sont pas montées.
+
 ---
 
 ## 10. Exploitation

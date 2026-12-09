@@ -404,11 +404,14 @@ export type AnnotationsMcp = { title: string; openWorldHint: boolean } & (
  * La personne qui a autorisé un jeton OAuth (migration 0204), et cette autorisation. Une clé d'API n'en a pas.
  * 🔴 `autorisationId` est REQUIS (lot D de l'audit, migration 0282) : la clé d'API et l'adresse de webhook qu'un outil
  * crée s'y rattachent, et meurent quand un admin la révoque dans la console. Facultatif, un câblage qui l'oublierait
- * créerait en silence une clé qui survit à la révocation.
+ * créerait en silence une clé qui survit à la révocation. `null`, DIT et jamais omis : l'admin de la console derrière
+ * son CSM (lot 4 du CSM virtuel), qui n'a pas d'autorisation OAuth ; ce qu'il crée vit comme ce que crée la console
+ * (les magasins l'acceptent déjà), et les outils qui créent une clé ou une adresse lui sont de toute façon fermés
+ * (`jamaisDansLaConsole`).
  */
 export interface PersonneMcp {
   userId: string;
-  autorisationId: string;
+  autorisationId: string | null;
 }
 
 export interface OutilMcp {

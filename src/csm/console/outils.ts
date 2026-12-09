@@ -25,15 +25,19 @@ import { ficheBesoinSchema, SCHEMA_FICHE_BESOIN } from '../fiche-besoin';
  * - un outil qui fait passer un secret par la conversation, en entrée ou en sortie (une clé d'API, le secret de
  *   signature d'un webhook, le mot de passe d'une boîte d'envoi, un serveur MCP et sa clé) : dans la console, le fil vit
  *   en base et part au modèle, et la méthode veut qu'un secret se colle dans la console. Les niveaux qui en ont besoin se
- *   montent avec Claude Code. ⚠️ L'adresse d'un webhook entrant (`create_incoming_webhook`) entre, elle : elle est déjà
- *   sur l'écran Webhooks de l'admin, les besoins d'agenda et de relance en vivent, et le secret qui la protège, lui, ne
- *   passe jamais par la conversation.
+ *   montent avec Claude Code ;
+ * - un outil qui écrit à un contact sans le clic d'un admin (`send_message`, `reply_in_open_window`).
+ *
+ * ⚠️ L'adresse d'un webhook entrant (`create_incoming_webhook`) entre, elle : elle est déjà sur l'écran Webhooks de
+ * l'admin, les besoins d'agenda et de relance en vivent, et le secret qui la protège ne passe jamais par la conversation.
  */
 
 const NOMS_JAMAIS = new Set([
   'prepare_contacts_deletion', 'invite_member', 'rename_member', 'remove_member', 'set_member_role', 'set_member_disabled',
   'create_api_key', 'create_webhook_endpoint', 'update_webhook_endpoint', 'set_incoming_webhook_secret',
   'create_mcp_server', 'update_email_account',
+  // Écrire à un contact sans le clic d'un admin (le banc du lot 3 les refuse déjà au CSM, `permissions.deny`).
+  'send_message', 'reply_in_open_window',
 ]);
 
 /** Un outil que le CSM de la console n'a jamais : les préfixes qui défont ou connectent, et les noms de `NOMS_JAMAIS`. */

@@ -113,7 +113,9 @@ describe('prixClientMicroEur', () => {
  */
 describe('inventaire du coût brut', () => {
   const RACINE = fileURLToPath(new URL('../src/', import.meta.url));
-  const AUTORISES = ['agent/devise.ts', 'assistant/budget.ts', 'http/mba-assistant.ts'];
+  // Le CSM de la console (lot 4) : son enveloppe offerte est NOTRE dépense, comptée au coût brut comme les assistants ;
+  // passé l'enveloppe, son débit au crédit du client passe par `prixClientMicroEur`.
+  const AUTORISES = ['agent/devise.ts', 'assistant/budget.ts', 'http/mba-assistant.ts', 'csm/console/budget.ts'];
 
   function fichiers(dossier: string): string[] {
     return readdirSync(dossier, { withFileTypes: true }).flatMap((e) => {
@@ -123,7 +125,7 @@ describe('inventaire du coût brut', () => {
     });
   }
 
-  it('🔴 `microEurosDepuisDollars` n’est nommée que par devise.ts et les deux budgets assistants', () => {
+  it('🔴 `microEurosDepuisDollars` n’est nommée que par devise.ts, les deux budgets assistants et l’enveloppe du CSM', () => {
     const usagers = fichiers(RACINE)
       .filter((f) => readFileSync(f, 'utf8').includes('microEurosDepuisDollars'))
       .map((f) => f.slice(RACINE.length).split('\\').join('/'));

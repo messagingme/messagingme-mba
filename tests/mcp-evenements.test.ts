@@ -55,6 +55,14 @@ describe('les outils MCP des webhooks sortants', () => {
     expect(parCle).not.toContain('send_test_event');
   });
 
+  it('🔴 la personne de la console (son CSM, sans autorisation OAuth) ne crée ni ne modifie une adresse', async () => {
+    const { d, creees } = deps();
+    const console = { userId: 'u1', autorisationId: null };
+    await expect(outil('create_webhook_endpoint').executer(d, T, { url: 'https://app.client.fr/hook' }, console)).rejects.toThrow(/page Webhooks/);
+    await expect(outil('update_webhook_endpoint').executer(d, T, { id: '11111111-1111-4111-8111-111111111111', active: false }, console)).rejects.toThrow(/page Webhooks/);
+    expect(creees).toEqual([]);
+  });
+
   it('🔴 la création rend le secret une fois, et l’audit signe la personne et l’origine, sans le secret', async () => {
     const { d, audit, creees } = deps();
     const r = await outil('create_webhook_endpoint').executer(d, T, { url: 'https://app.client.fr/hook' }, { userId: 'u1', autorisationId: 'aut-1' }) as { secret: string; adresse: { types: string[] } };

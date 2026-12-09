@@ -46,8 +46,15 @@ const NATURES_AFFICHEES = [
   { cle: 'connaissance', fr: 'Préparation de la connaissance', en: 'Knowledge preparation' },
   { cle: 'transcription', fr: 'Transcription des vocaux', en: 'Voice message transcription' },
   { cle: 'traduction', fr: 'Traduction des conversations', en: 'Conversation translation' },
+  { cle: 'accompagnement', fr: 'Accompagnement dans la console', en: 'Onboarding assistant' },
   { cle: 'autre', fr: 'Autres', en: 'Other' },
 ] as const satisfies ReadonlyArray<{ cle: keyof NonNullable<CoutIa['parNature']>; fr: string; en: string }>;
+
+/**
+ * Les parts qui ne s'affichent que non nulles : « Autres », et l'accompagnement dans la console (lot 4 du CSM), qui ne
+ * coûte au crédit qu'une fois l'enveloppe offerte épuisée, et qu'une API plus ancienne ne rend pas encore (absente : 0).
+ */
+const PARTS_SI_NON_NULLES: ReadonlySet<string> = new Set(['autre', 'accompagnement']);
 
 /**
  * Le chiffre de la ligne « Coût de l'IA » : le crédit débité, plus le MBA estimé quand il y en a. 🔴 Avec le MBA, le
@@ -450,11 +457,11 @@ export function CarteCouts({ tenantId, range }: { tenantId: string; range: Stats
               {ia.parNature !== undefined && (
                 <table className="mt-2 w-full border-collapse" data-testid="cout-ia-parts">
                   <tbody>
-                    {NATURES_AFFICHEES.filter((n) => n.cle !== 'autre' || ia.parNature!.autre > 0).map((n) => (
+                    {NATURES_AFFICHEES.filter((n) => !PARTS_SI_NON_NULLES.has(n.cle) || (ia.parNature![n.cle] ?? 0) > 0).map((n) => (
                       <tr key={n.cle} className="border-b border-ink-50" data-testid={`cout-ia-part-${n.cle}`}>
                         <td className={TD}>{t(n.fr, n.en)}</td>
                         <td className={`${TD} text-right tabular-nums`}>
-                          {fmtCost(eurosDepuisMicro(ia.parNature![n.cle]), locale, 'EUR')}
+                          {fmtCost(eurosDepuisMicro(ia.parNature![n.cle] ?? 0), locale, 'EUR')}
                         </td>
                       </tr>
                     ))}

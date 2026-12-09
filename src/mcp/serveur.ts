@@ -61,6 +61,11 @@ export interface ContexteMcp {
    * laquelle, sinon deux clés d'un espace sont indiscernables.
    */
   acces: string;
+  /**
+   * Par où l'appel arrive, pour le journal : le serveur MCP (défaut), ou le CSM de la console (lot 4), qui appelle les
+   * mêmes outils sur le même chemin, au nom de l'admin dont la séance est ouverte (`acces` vaut alors `csm:<séance>`).
+   */
+  via?: 'mcp' | 'csm';
 }
 
 function ok(id: string | number, result: unknown): ReponseRpc {
@@ -195,12 +200,13 @@ export async function traiterMessage(deps: DepsMcp, ctx: ContexteMcp, message: u
             'mcp.ecriture',
             { kind: 'outil', id: outil.nom },
             {
-              via: 'mcp',
+              via: ctx.via ?? 'mcp',
               par: ctx.personne === null ? 'cle_api' : 'personne',
-              // L'accès : la clé (son identifiant, jamais son secret) ou l'autorisation OAuth.
+              // L'accès : la clé (son identifiant, jamais son secret), l'autorisation OAuth, ou la séance du CSM.
               acces: ctx.acces,
-              // La séance : l'autorisation OAuth de la personne (celle qu'une révocation coupe), jamais le jeton.
-              ...(ctx.personne === null ? {} : { autorisation: ctx.personne.autorisationId }),
+              // La séance : l'autorisation OAuth de la personne (celle qu'une révocation coupe), jamais le jeton. L'admin de
+              // la console derrière son CSM n'en a pas.
+              ...(ctx.personne === null || ctx.personne.autorisationId === null ? {} : { autorisation: ctx.personne.autorisationId }),
               ...(ecran === undefined ? {} : { ecran }),
             },
           ));

@@ -2,6 +2,7 @@ import { champDEntete } from './documents/entete';
 import { config } from './config';
 import { PgBossQueue } from './queue/pgboss';
 import { pool, mesureAttentePool } from './db/pool';
+import { PgSeanceCsmStore } from './csm/console/seance-store.pg';
 import { PgAudiencesPubStore } from './pubs/audiences.pg';
 import { creerTravailAudience } from './pubs/audience-poussee';
 import { creerEntretienAudiences } from './pubs/audience-entretien';
@@ -2338,6 +2339,9 @@ export async function demarrerWorker(): Promise<void> {
       () => echecsMessages.purgerAvant(config.AVANCE_ECHECS_RETENTION_DAYS));
     await etape('pool', `minute(s) d’attente du pool effacée(s) (au-delà de ${config.POOL_ATTENTES_RETENTION_DAYS} j)`,
       () => poolAttentesStore.purgeOlderThan(config.POOL_ATTENTES_RETENTION_DAYS));
+    // Les séances du CSM de la console (lot 4) : leur fil peut porter ce que les outils ont lu d'un contact.
+    await etape('csm', `séance(s) du CSM de la console effacée(s) (sans activité depuis ${config.CSM_SEANCES_RETENTION_DAYS} j)`,
+      () => new PgSeanceCsmStore(pool).purgerInactives(config.CSM_SEANCES_RETENTION_DAYS));
     await etape('latences', `fenêtre(s) de latence HTTP effacée(s) (au-delà de ${RETENTION_LATENCES_JOURS} j)`,
       () => httpLatencesStore.purgeOlderThan(RETENTION_LATENCES_JOURS));
     await etape('http-espaces', `fenêtre(s) de charge par espace effacée(s) (au-delà de ${RETENTION_HTTP_ESPACES_JOURS} j)`,
