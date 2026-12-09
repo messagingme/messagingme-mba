@@ -1,7 +1,7 @@
 ---
 ecran: securite-audit
 source_section: Journaux et traces (menu Sécurité)
-source_empreinte: ce573f
+source_empreinte: fdef9e
 ---
 # Retrouver qui a fait quoi, et pourquoi un message n'est pas parti
 
@@ -35,6 +35,13 @@ votre espace est supprimé, son journal est archivé un an chez nous, puis effac
   retiré avant l'écriture, et la ligne dit qu'il a été retiré plutôt que de le taire.
 - **Les échecs de connexion ne sont enregistrés que pour des comptes qui existent.** Une tentative sur une
   adresse inventée n'appartient à aucun espace, elle ne peut donc pas y figurer.
+
+**Vérifier un effacement**, sous le journal, répond à la personne qui vous demande si ses données ont bien été
+effacées. Saisissez son numéro : l'écran dit la date et l'heure de l'effacement, son **numéro d'effacement**, la ligne
+du journal qui porte ce même numéro, et que son numéro n'apparaît plus dans les tables vérifiées : fiches, conversations,
+parcours, événements reçus de Meta, échecs d'envoi, campagnes, liste de l'agent de Meta, paniers Shopify (ou qu'il est
+revenu depuis, s'il vous a réécrit). Il dit aussi quand il est sorti de nos sauvegardes, 7 jours après. Le numéro saisi n'est enregistré
+nulle part. La trace des effacements commence le 24 novembre 2026 et dure 25 mois.
 
 **Le journal des erreurs**, juste en dessous, répond à l'autre question, en deux parties.
 

@@ -81,6 +81,7 @@ describe.skipIf(!url)('les fiches d’acheteurs du rattrapage (Postgres)', () =>
     expect(await destinataires.ficheNeeDeShopifySansWhatsapp(wamid)).toEqual({ tenantId: ici, contactId: ficheId });
     await traiterSansWhatsapp({
       ficheASupprimer: (m) => destinataires.ficheNeeDeShopifySansWhatsapp(m), contacts, listeDeLAgent: { oublierChezMeta: async () => undefined },
+      audit: async () => undefined,
     }, { messageId: wamid });
   };
 

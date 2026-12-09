@@ -101,7 +101,7 @@ function contacts() {
       },
       applyEditsMany: async (_t, target, edits) => { releve.masse.push({ target, edits }); return { affected: 2, stopsGardes: 1 }; },
       contactIdsForTarget: async (_t, target) => { releve.cibles.push(target); return ['c1', 'c2']; },
-      purgeMany: async (_t, ids) => { releve.purges.push([...ids]); return { purges: ids.length, conversations: 3, messages: 9, analyses: 1, listeAgent: [] }; },
+      purgeMany: async (_t, ids) => { releve.purges.push([...ids]); return { purges: ids.length, conversations: 3, messages: 9, analyses: 1, listeAgent: [], effacement: 'eff-1' }; },
     },
     // Un champ socle absent se matérialise à la première écriture, comme en production (`defPourEcriture`).
     ensureSocleField: async (_t, key, label, type) => { if (!defs.some((d) => d.key === key)) defs.push({ key, label, type }); },
@@ -592,7 +592,7 @@ describe('la purge répond comme avant', () => {
     const { server, releve } = contacts();
     for (const target of [{ ids: ['c1', 'c2'] }, { filters: { tags: ['ancien'] }, excludeIds: ['c3'] }]) {
       expect(await appel(server, 'POST', '/contacts/purge', { target, confirm: 'SUPPRIMER' }))
-        .toEqual({ statut: 200, corps: { purges: 2, conversations: 3, messages: 9, analyses: 1 } });
+        .toEqual({ statut: 200, corps: { purges: 2, conversations: 3, messages: 9, analyses: 1, effacement: 'eff-1' } });
       expect(releve.cibles.at(-1)).toEqual(parseBulkTarget(target));
     }
     expect(releve.purges).toEqual([['c1', 'c2'], ['c1', 'c2']]);

@@ -2781,6 +2781,19 @@ Les colonnes citées sont celles dont le comportement dépend. La forme complèt
   purgé un contact AVANT (`anonymized_at` antérieure à `TRACE_DES_EFFACEMENTS_DEPUIS`), une commande payée avant cette
   date ne fonde aucune fiche au rattrapage, elle se rattache seulement (`purgesAvantTrace`, lot 7a), étape `numeros-effaces` du balayage de rétention, sur sa
   seule date toujours renseignée. 🔴 Sans la table, toute purge échoue en 42P01 : la migration part SEULE, avant le code.
+- 🔴 **Le numéro d'effacement et le certificat** (migration 0355, BLOQUANTE comme 0317 ; décision de Julien du
+  2026-12-09). `purgerDans` tire un UUID par purge, l'écrit à côté de chaque empreinte (`numeros_effaces.lot` ; une
+  seconde purge du même numéro prend le plus récent, comme sa date) et le rend (`BilanPurge.effacement`,
+  `RemplacementFait`, `InactifsPurges`). **Tout chemin de purge l'inscrit dans sa ligne du journal**, sous la clé
+  `effacement` (la clé `lot` y porte un NOMBRE de fiches) : la purge du mini-CRM, `DELETE /v1/contacts/{id}`, la mise en
+  ligne, `customers/redact` de Shopify (`effacerFiches`, `src/index.ts`), le ménage du premier 131026
+  (`src/shopify/sans-whatsapp.ts`), le remplacement des plus anciens (`src/socle.ts`) et les contacts sans message
+  (`src/worker.ts`). Un chemin de purge ajouté sans elle produit un effacement sans ligne de journal retrouvable.
+  `GET /tenants/:tenantId/contacts/effacement?numero=` (encadrement) rend le certificat
+  (`PgContactStore.certificatEffacement`) : la date et le numéro d'effacement par l'empreinte, la ligne du journal par
+  `detail->>'effacement'`, la recherche du numéro dans les tables que la purge vide (une table qu'elle vide en plus s'y
+  ajoute), le STOP gardé, et la sortie des sauvegardes (`JOURS_SAUVEGARDES`, 7). Le numéro saisi ne s'écrit nulle part.
+  Écran : Sécurité > Audit trails, « Vérifier un effacement » (`web/components/VerifierEffacement.tsx`).
 - 🔴 **Un consentement posé par l'API passe par `ecrireConsentementParId`**, qui n'écrit RIEN quand la valeur
   ne change pas : un outil qui renvoie `opted_out` à chaque appel ne repousse pas la date du désabonnement et
   n'écrit pas une ligne d'audit par appel. Sur une fiche déjà `opted_in`, un `opted_in` d'une autre source ne

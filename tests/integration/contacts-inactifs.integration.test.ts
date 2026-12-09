@@ -96,12 +96,12 @@ describe.skipIf(!url)('les contacts sans message depuis X jours', () => {
 
     const fait = await store.purgerInactifs(t, 200, CONSERVATION);
     // Les plus anciennes d'abord (`created_at`, puis `id`).
-    expect(fait).toEqual({ ids: [vieux, importe, bsuidSeul], listeAgent: [], jours: X });
+    expect(fait).toEqual({ ids: [vieux, importe, bsuidSeul], listeAgent: [], jours: X, effacement: expect.stringMatching(/^[0-9a-f-]{36}$/) });
     expect(await actives()).toEqual([campagne, recent, deuxFils].sort());
     // La purge existante : la conversation de la fiche purgée part avec elle, les autres restent.
     expect(await fils()).toEqual([chiffres(2), chiffres(5), 'itest-bsuid-inactif-5'].sort());
     // Rien de plus au passage suivant.
-    expect(await store.purgerInactifs(t, 200, CONSERVATION)).toEqual({ ids: [], listeAgent: [], jours: null });
+    expect(await store.purgerInactifs(t, 200, CONSERVATION)).toEqual({ ids: [], listeAgent: [], jours: null, effacement: null });
   });
 
   it('un lot s’arrête à sa taille, les plus anciennes d’abord ; le suivant reprend', async () => {

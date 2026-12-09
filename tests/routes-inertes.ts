@@ -281,7 +281,8 @@ export const contactsInertes: Pick<ContactsRouteDeps,
 };
 
 export const contactsDepInerte: Pick<ContactsDep,
-  'setBlocked' | 'listBlocked' | 'listeDesabonnes' | 'messagesARelire' | 'purgeMany' | 'contactIdsForTarget' | 'lignesAExporter'> = {
+  'setBlocked' | 'listBlocked' | 'listeDesabonnes' | 'messagesARelire' | 'purgeMany' | 'contactIdsForTarget' | 'lignesAExporter'
+  | 'certificatEffacement'> = {
   setBlocked: neDevraitPasEtreAppelee('setBlocked'),
   listBlocked: async () => [],
   listeDesabonnes: async () => [],
@@ -290,6 +291,8 @@ export const contactsDepInerte: Pick<ContactsDep,
   contactIdsForTarget: async () => [],
   // L'export CSV a son propre fichier (`tests/contacts-export.test.ts`).
   lignesAExporter: neDevraitPasEtreAppelee('lignesAExporter'),
+  // Le certificat d'effacement a son propre fichier (`tests/contacts-purge-audit.test.ts`).
+  certificatEffacement: neDevraitPasEtreAppelee('certificatEffacement'),
 };
 
 export const historiqueContactInerte: Pick<ContactsRouteDeps['contactHistory'], 'resumeContact'> = {

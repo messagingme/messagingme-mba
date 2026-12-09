@@ -9,7 +9,7 @@ import type { InactifsPurges } from '../src/crm/contact-store.pg';
  * (`tests/integration/contacts-inactifs.integration.test.ts`).
  */
 const lot = (n: number, jours = 30): InactifsPurges => ({
-  ids: Array.from({ length: n }, (_, i) => `c${i}`), listeAgent: [], jours: n > 0 ? jours : null,
+  ids: Array.from({ length: n }, (_, i) => `c${i}`), listeAgent: [], jours: n > 0 ? jours : null, effacement: n > 0 ? 'eff-1' : null,
 });
 
 function deps(lots: Record<string, Array<InactifsPurges | Error>>, o: { apresLeve?: boolean } = {}) {

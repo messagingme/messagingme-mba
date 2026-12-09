@@ -1,4 +1,5 @@
 import type { Pool, PoolClient } from 'pg';
+import { randomUUID } from 'node:crypto';
 import { prefixeE164 } from './phone';
 import { enTransaction } from '../db/transaction';
 import { PEREMPTION_WHATSAPP_MS } from '../../web/lib/partage/joignabilite';
@@ -141,6 +142,11 @@ export type NeeDe = 'shopify' | 'woocommerce';
 /** Ce que rend une purge (`purgeMany`) ; `listeAgent` : les lignes de la liste de l'agent de Meta, à retirer chez Meta. */
 export interface BilanPurge {
   purges: number; conversations: number; messages: number; analyses: number; listeAgent: LigneDeLaListe[];
+  /**
+   * Le NUMÉRO D'EFFACEMENT de la purge (certificat d'effacement, migration 0355) : écrit à côté de l'empreinte de chaque
+   * numéro effacé, l'appelant l'inscrit dans sa ligne du journal (`detail.effacement`). `null` quand rien n'était visé.
+   */
+  effacement: string | null;
 }
 
 /**
@@ -156,6 +162,8 @@ export interface RemplacementFait {
   contactIds: string[];
   chemin: CheminCreation;
   listeAgent: LigneDeLaListe[];
+  /** Le numéro d'effacement de la purge (`BilanPurge.effacement`), inscrit dans la trace. */
+  effacement: string | null;
 }
 
 /** Les fiches qu'une création vise : par numéro (les gardes de création) ou par `wa_id` (la porte de l'entrant). */
@@ -285,6 +293,21 @@ function contactsInactifsSql(reglage: string, colonnes: string): string {
        and not exists (select 1 from recentes r where r.wa_id = x.bsuid)`;
 }
 
+/**
+ * Le certificat d'effacement d'un numéro dans un espace (`PgContactStore.certificatEffacement`). `efface` : une purge a
+ * effacé une fiche qui portait ce numéro (depuis la migration 0317, le 2026-11-24, et dans la limite de sa rétention).
+ * `effacement` : le numéro d'effacement de la dernière purge, `null` pour une purge d'avant la migration 0355.
+ * `presences` : les lignes qui portent encore ce numéro, par table ; non nul quand la personne est revenue depuis.
+ */
+export interface CertificatEffacement {
+  efface: boolean;
+  effaceLe: Date | null;
+  effacement: string | null;
+  journal: { id: string; at: Date; action: string; contacts: number } | null;
+  presences: { table: string; lignes: number }[];
+  stopGarde: boolean;
+}
+
 /** Ce qu'un lot de la règle des contacts sans message a purgé, rendu APRÈS le `commit` (`purgerInactifs`). */
 export interface InactifsPurges {
   /** Les identifiants internes des fiches purgées : jamais leur numéro ni leur nom. */
@@ -292,6 +315,8 @@ export interface InactifsPurges {
   listeAgent: LigneDeLaListe[];
   /** X, tel qu'il était réglé au moment du lot ; `null` quand rien n'a été purgé. */
   jours: number | null;
+  /** Le numéro d'effacement du lot (`BilanPurge.effacement`) ; `null` quand rien n'a été purgé. */
+  effacement: string | null;
 }
 
 /**
@@ -2159,7 +2184,7 @@ export class PgContactStore implements ContactStore {
    * Transactionnel : une purge à moitié faite laisserait du contenu sans moyen de le retrouver.
    */
   async purgeMany(tenantId: string, ids: readonly string[]): Promise<BilanPurge> {
-    if (ids.length === 0) return { purges: 0, conversations: 0, messages: 0, analyses: 0, listeAgent: [] };
+    if (ids.length === 0) return { purges: 0, conversations: 0, messages: 0, analyses: 0, listeAgent: [], effacement: null };
     return enTransaction(this.pool, (client) => this.purgerDans(client, tenantId, ids));
   }
 
@@ -2168,6 +2193,7 @@ export class PgContactStore implements ContactStore {
    * 2026-11-24), qui choisit les fiches et les purge sous le même verrou, avec le même client.
    */
   private async purgerDans(client: PoolClient, tenantId: string, ids: readonly string[]): Promise<BilanPurge> {
+    const effacement = randomUUID();
     const purger = async (): Promise<BilanPurge> => {
       // Numéros des contacts visés, lus avant l'anonymisation : le cache RCS est indexé en E.164 (`+33…`), pas en wa_id.
       const cibles = await client.query<{
@@ -2209,13 +2235,18 @@ export class PgContactStore implements ContactStore {
       // STOP ou non, laisse l'empreinte de ce numéro et la date de l'effacement, pour que le rattrapage des commandes ne la
       // recrée jamais (décision de Julien du 2026-11-24). Dans la transaction, comme la liste de refus : une purge annulée
       // ne laisse aucune trace, une purge validée n'en oublie aucune. 🔴 BLOQUANTE : sans la table, toute purge échoue.
+      // Et le NUMÉRO D'EFFACEMENT de cette purge (migration 0355, certificat d'effacement du 2026-12-09) : le même dans la
+      // ligne du journal d'audit que l'appelant écrit, ce qui relie un numéro à l'opération qui l'a effacé. Un numéro
+      // effacé une seconde fois prend le numéro de la purge la plus récente, comme sa date.
       const effaces = [...new Set(e164)].map((tel) => empreinteRefus(tenantId, { tel }));
       if (effaces.length > 0) {
         await client.query(
-          `insert into numeros_effaces (tenant_id, empreinte, efface_le)
-           select $1::uuid, e, now() from unnest($2::text[]) as e
-           on conflict (tenant_id, empreinte) do update set efface_le = greatest(numeros_effaces.efface_le, excluded.efface_le)`,
-          [tenantId, effaces],
+          `insert into numeros_effaces (tenant_id, empreinte, efface_le, lot)
+           select $1::uuid, e, now(), $3::uuid from unnest($2::text[]) as e
+           on conflict (tenant_id, empreinte) do update set
+             lot = case when excluded.efface_le >= numeros_effaces.efface_le then excluded.lot else numeros_effaces.lot end,
+             efface_le = greatest(numeros_effaces.efface_le, excluded.efface_le)`,
+          [tenantId, effaces, effacement],
         );
       }
       // Les tables par `wa_id` portent les chiffres nus du numéro : on les dérive de la fiche, en plus des `wa_id` des
@@ -2430,7 +2461,7 @@ export class PgContactStore implements ContactStore {
           where tenant_id = $1 and id = any($2::uuid[]) and anonymized_at is null`,
         [tenantId, ids],
       );
-      return { purges: res.rowCount ?? 0, conversations: convIds.length, messages, analyses, listeAgent };
+      return { purges: res.rowCount ?? 0, conversations: convIds.length, messages, analyses, listeAgent, effacement };
     };
     return purger();
   }
@@ -2470,7 +2501,7 @@ export class PgContactStore implements ContactStore {
       );
       const { comptees, nouveaux: n } = r.rows[0] ?? { comptees: 0, nouveaux: 0 };
       const exces = comptees + n + sansNumero - limite.max;
-      if (exces <= 0) return { ids: [] as string[], listeAgent: [] as LigneDeLaListe[] };
+      if (exces <= 0) return { ids: [] as string[], listeAgent: [] as LigneDeLaListe[], effacement: null };
       if (n + sansNumero > limite.max) throw new LimiteOffreError(tenantId, 'contacts', limite.max, { offre: limite.offre });
       const choisies = await client.query<{ id: string }>(
         `select x.id from contacts x
@@ -2481,12 +2512,12 @@ export class PgContactStore implements ContactStore {
       );
       const ids = choisies.rows.map((l) => l.id);
       if (ids.length < exces) throw new LimiteOffreError(tenantId, 'contacts', limite.max, { offre: limite.offre });
-      const { listeAgent } = await this.purgerDans(client, tenantId, ids);
-      return { ids, listeAgent };
+      const { listeAgent, effacement } = await this.purgerDans(client, tenantId, ids);
+      return { ids, listeAgent, effacement };
     });
     if (fait.ids.length > 0 && this.apresRemplacement) {
       try {
-        await this.apresRemplacement({ tenantId, contactIds: fait.ids, chemin, listeAgent: fait.listeAgent });
+        await this.apresRemplacement({ tenantId, contactIds: fait.ids, chemin, listeAgent: fait.listeAgent, effacement: fait.effacement });
       } catch (err) {
         journaliser('error', 'contacts_remplaces_suite_impossible', { tenantId, nombre: fait.ids.length, chemin, erreur: messageDe(err) });
       }
@@ -2544,10 +2575,61 @@ export class PgContactStore implements ContactStore {
         [tenantId, Math.max(1, Math.floor(max)), OFFRES_CONTACTS_INACTIFS, Math.max(0, Math.floor(conservation))],
       );
       const ids = choisies.rows.map((l) => l.id);
-      if (ids.length === 0) return { ids, listeAgent: [], jours: null };
-      const { listeAgent } = await this.purgerDans(client, tenantId, ids);
-      return { ids, listeAgent, jours: choisies.rows[0]?.jours ?? null };
+      if (ids.length === 0) return { ids, listeAgent: [], jours: null, effacement: null };
+      const { listeAgent, effacement } = await this.purgerDans(client, tenantId, ids);
+      return { ids, listeAgent, jours: choisies.rows[0]?.jours ?? null, effacement };
     });
+  }
+
+  /**
+   * 🔴 LE CERTIFICAT D'EFFACEMENT D'UN NUMÉRO (décision de Julien du 2026-12-09, plan
+   * `docs/superpowers/plans/2026-12-09-certificat-effacement.md`) : ce que la base peut prouver, dans l'espace, pour un
+   * numéro qu'on nous donne. La date et le numéro d'effacement viennent de `numeros_effaces` (par l'empreinte, jamais le
+   * numéro en clair), la ligne du journal qui porte le même numéro d'effacement, et la recherche du numéro dans les
+   * tables que la purge vide (`purgerDans`) : toutes à zéro tant que personne ne l'a recréé. Lecture seule.
+   * Les tables comptées ici sont celles qu'un numéro désigne directement ; une table ajoutée à la purge s'ajoute ici.
+   */
+  async certificatEffacement(tenantId: string, numeroE164: string): Promise<CertificatEffacement> {
+    const empreinte = empreinteRefus(tenantId, { tel: numeroE164 });
+    const chiffres = numeroE164.replace(/[^0-9]/g, '');
+    const trace = (await this.pool.query<{ efface_le: Date; lot: string | null }>(
+      `select efface_le, lot from numeros_effaces where tenant_id = $1 and empreinte = $2`, [tenantId, empreinte],
+    )).rows[0] ?? null;
+    let journal: CertificatEffacement['journal'] = null;
+    if (trace?.lot) {
+      const l = (await this.pool.query<{ id: string; at: Date; action: string; lignes: number; nombre: number | null }>(
+        `select (array_agg(id order by at, id))[1]::text as id, min(at) as at, min(action) as action, count(*)::int as lignes,
+                max((detail->>'nombre')::int) as nombre
+           from audit_log where tenant_id = $1 and detail->>'effacement' = $2`,
+        [tenantId, trace.lot],
+      )).rows[0];
+      if (l && l.lignes > 0) journal = { id: l.id, at: l.at, action: l.action, contacts: l.nombre ?? l.lignes };
+    }
+    const presences = (await this.pool.query<{ table: string; lignes: number }>(
+      `select 'contacts' as table, count(*)::int as lignes from contacts where tenant_id = $1 and phone_e164 = $2
+       union all select 'conversations', count(*)::int from conversations where tenant_id = $1 and wa_id = $3
+       union all select 'parcours', count(*)::int from workflow_runs where tenant_id = $1 and wa_id = $3
+       union all select 'evenements_meta', count(*)::int from webhook_events
+          where (payload->>'from' = $3 or payload->>'recipient_id' = $3)
+            and phone_number_id in (select id from phone_numbers where tenant_id = $1)
+       union all select 'echecs', count(*)::int from echecs_messages where tenant_id = $1 and wa_id = $3
+       union all select 'campagnes', count(*)::int from campaign_recipients r
+          where r.to_e164 = $2 and r.campaign_id in (select id from campaigns where tenant_id = $1)
+       union all select 'liste_agent_meta', count(*)::int from mba_liste where tenant_id = $1 and wa_id = $3
+       union all select 'paniers_shopify', count(*)::int from shopify_paniers where tenant_id = $1 and telephone = $2`,
+      [tenantId, numeroE164, chiffres],
+    )).rows.map((r) => ({ table: r.table, lignes: r.lignes }));
+    const refus = (await this.pool.query<{ whatsapp_le: Date | null; rcs_le: Date | null }>(
+      `select whatsapp_le, rcs_le from refus_effaces where tenant_id = $1 and empreinte = $2`, [tenantId, empreinte],
+    )).rows[0] ?? null;
+    return {
+      efface: trace !== null,
+      effaceLe: trace?.efface_le ?? null,
+      effacement: trace?.lot ?? null,
+      journal,
+      presences,
+      stopGarde: refus !== null && (refus.whatsapp_le !== null || refus.rcs_le !== null),
+    };
   }
 
 }

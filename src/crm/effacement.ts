@@ -15,6 +15,7 @@ export interface DepsEffacement {
   contacts: {
     purgeMany(tenantId: string, ids: readonly string[]): Promise<{
       purges: number; conversations: number; messages: number; analyses: number; listeAgent: LigneDeLaListe[];
+      effacement: string | null;
     }>;
   };
   suppressionsDuJour: { consommer(tenantId: string, n: number): Promise<{ ok: true } | { ok: false; max: number }> };
@@ -22,7 +23,8 @@ export interface DepsEffacement {
   enVol: Pick<TravauxEnVol, 'suivre'>;
 }
 
-export interface BilanEffacement { purges: number; conversations: number; messages: number; analyses: number }
+/** `effacement` : le numéro d'effacement de la purge, que la route inscrit dans sa ligne du journal (certificat d'effacement). */
+export interface BilanEffacement { purges: number; conversations: number; messages: number; analyses: number; effacement: string | null }
 
 export type IssueEffacement =
   | { ok: false; max: number }

@@ -450,6 +450,7 @@ export const ADRESSES: Readonly<Record<string, Decision>> = {
   'GET /erreurs-livraison': outil('list_delivery_errors'),
   'GET /erreurs-systeme': outil('list_system_errors'),
   'POST /contacts/purge': outil('prepare_contacts_deletion', 'delete_contacts'),
+  'GET /contacts/effacement': exclue('le certificat d’effacement se lit dans la console (Sécurité > Audit trails) ; son outil Claude est au backlog (todo.md, 2026-12-09)'),
 
   // L'historique des réglages (historique)
   'GET /historique': outil('get_settings_history'),

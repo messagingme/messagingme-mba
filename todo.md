@@ -1,5 +1,19 @@
 # todo.md : backlog
 
+## 🟡 Le certificat d'effacement : ce qui reste hors du lot (2026-12-09)
+
+- **L'outil Claude du certificat** (`get_erasure_certificate`) : aujourd'hui la console seule (Sécurité > Audit trails).
+- **Les restes en clair au-delà de la purge**, à décider par Julien avant de promettre « tout est effacé sous 7 jours » :
+  la file `webhook` de pg-boss garde le corps brut de Meta (numéro et texte) 7 jours après traitement (défaut
+  `deleteAfterSeconds`, que la purge ne touche pas) ; `webhook_events` garde 30 jours les échos de nos envois et les
+  `messaging_handovers`, hors de portée de la purge. Ramener la première à 1 jour et la seconde à 7 jours serait un petit lot.
+- **Un index pour retrouver la ligne du journal** : `certificatEffacement` lit `audit_log` par `tenant_id` et
+  `detail->>'effacement'`, sans index dédié (balayage des 2 ans de l'espace, à chaque vérification). Index partiel
+  `(tenant_id, (detail->>'effacement')) where detail ? 'effacement'` en `CONCURRENTLY`, et le même `where` dans la requête,
+  si un gros espace le rend lent.
+- **Les tables que le certificat vérifie** (8) sont un sous-ensemble de celles que `purgerDans` vide : un test d'inventaire
+  dérivé de la purge éviterait la dérive.
+- **Un horodatage par un tiers** (RFC 3161) des lignes du journal, si un client exige une preuve opposable.
 ## 🟡 Les publicités depuis Claude : ce que la relecture de la 7.14 a laissé (2026-12-09)
 
 - **La route de la pause porte encore le plafond des opérations coûteuses**, contre le principe écrit sur elle-même

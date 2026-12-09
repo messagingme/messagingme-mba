@@ -65,7 +65,8 @@ describe('migration 0317', () => {
 
   it('🔴 chaque requête du magasin sur la trace nomme l’espace, sauf le balayage de rétention, que le worker appelle', () => {
     const requetes = [...MAGASIN.matchAll(/query(?:<[^>]*>)?\(\s*`([\s\S]*?)`/g)].map((m) => m[1]!).filter((r) => /numeros_effaces/.test(r));
-    expect(requetes).toHaveLength(3);
+    // Quatre : l'écriture de la purge, la lecture du rattrapage, le certificat d'effacement (2026-12-09) et la rétention.
+    expect(requetes).toHaveLength(4);
     const retention = requetes.filter((r) => /^\s*delete from numeros_effaces where efface_le < now\(\) - make_interval\(days => \$1::int\)\s*$/.test(r));
     expect(retention).toHaveLength(1);
     for (const r of requetes.filter((x) => !retention.includes(x))) expect(r, r).toMatch(/tenant_id = \$1|select \$1::uuid, e, now\(\)/);

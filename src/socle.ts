@@ -267,7 +267,7 @@ export function construireSocle({ pool, queue, config }: DepsSocle) {
       if (r.listeAgent.length > 0) await tenter('remplacement : retrait chez Meta en échec', () => listeDeLAgent.oublierChezMeta(r.tenantId, r.listeAgent));
       await tenter('remplacement : trace ignorée', () => auditStore.record(
         r.tenantId, { userId: null, email: null }, 'contacts.remplaces', { kind: 'tenant', id: r.tenantId },
-        { nombre: r.contactIds.length, contactIds: r.contactIds, chemin: r.chemin },
+        { nombre: r.contactIds.length, contactIds: r.contactIds, chemin: r.chemin, effacement: r.effacement },
       ));
     },
   );

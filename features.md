@@ -4845,6 +4845,15 @@ boîte par sous-menu.
     la ligne dit qu'il a été retiré plutôt que de le taire.
   - ⚠️ **Les échecs de connexion ne sont enregistrés que pour des comptes qui existent.** Une tentative sur une
     adresse inventée n'appartient à aucun espace et ne peut donc pas y figurer.
+- ✅ **Vérifier un effacement, depuis le 2026-12-09**, sous le journal des actions : un administrateur ou un manager saisit
+  le numéro d'une personne qui demande si ses données ont été effacées. L'écran dit la date et l'heure de l'effacement, son
+  **numéro d'effacement** (le même que dans la ligne du journal qui l'a fait, quel que soit le chemin : suppression à la
+  main, par l'API, par Claude, demande transmise par Shopify, remplacement des plus anciens, contacts sans message), la
+  ligne du journal, que le numéro n'apparaît plus dans les huit tables vérifiées (fiches, conversations, parcours, événements
+  reçus de Meta, échecs d'envoi, campagnes, liste de l'agent de Meta, paniers Shopify ; ou qu'il est revenu depuis), la date
+  où il est sorti des sauvegardes (7 jours après), et si son STOP reste gardé. Le numéro saisi n'est enregistré nulle
+  part : la recherche passe par son empreinte chiffrée. ⚠️ Un effacement d'avant le 24 novembre 2026 n'a pas de trace, un
+  effacement d'avant le 9 décembre 2026 n'a pas de numéro d'effacement, et la trace dure 25 mois.
 - ✅ **Journal des erreurs** (2026-09-02), juste en dessous, en deux moitiés qui ne répondent pas à la même
   question.
   - **Erreurs de livraison** : ce que Meta, ou pour un RCS le fournisseur RCS, a répondu quand un message

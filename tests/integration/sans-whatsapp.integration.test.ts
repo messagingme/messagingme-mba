@@ -152,12 +152,21 @@ describe.skipIf(!url)('la fiche née d’un envoi Shopify et le premier 131026 (
   it('🔴 le job de bout en bout : la fiche est purgée (anonymisée), un rejeu ne trouve plus rien', async () => {
     const c = await cas();
     const retraits: string[] = [];
+    const traces: Array<Record<string, unknown> | undefined> = [];
     const deps = {
       ficheASupprimer: (m: string) => destinataires.ficheNeeDeShopifySansWhatsapp(m),
       contacts,
       listeDeLAgent: { oublierChezMeta: async (t: string) => { retraits.push(t); } },
+      audit: async (_t: string, _a: unknown, _ac: unknown, _c: unknown, detail?: Record<string, unknown>) => { traces.push(detail); },
     };
     await traiterSansWhatsapp(deps, { messageId: c.wamid });
+    // 🔴 Le certificat d'effacement : le numéro d'effacement de la ligne du journal est celui écrit à côté de l'empreinte
+    // du numéro effacé, dans la même purge.
+    const lots = (await pool.query<{ lot: string | null }>('select lot::text as lot from numeros_effaces where tenant_id = $1', [ici])).rows;
+    expect(traces).toHaveLength(1);
+    expect(lots).toHaveLength(1);
+    expect(lots[0]!.lot).toMatch(/^[0-9a-f-]{36}$/);
+    expect(traces[0]?.effacement).toBe(lots[0]!.lot);
     const apres = (await pool.query<{ anonymized_at: Date | null; deleted_at: Date | null; phone_e164: string | null }>(
       'select anonymized_at, deleted_at, phone_e164 from contacts where id = $1', [c.contactId],
     )).rows[0]!;

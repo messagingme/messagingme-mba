@@ -21,15 +21,16 @@ const LIGNE: LigneDeLaListe = { contactId: 'c1' } as unknown as LigneDeLaListe;
 class Contacts {
   readonly purges: Array<{ tenantId: string; ids: readonly string[] }> = [];
   constructor(private readonly leve = false) {}
-  async purgeMany(tenantId: string, ids: readonly string[]): Promise<{ listeAgent: LigneDeLaListe[] }> {
+  async purgeMany(tenantId: string, ids: readonly string[]): Promise<{ listeAgent: LigneDeLaListe[]; effacement: string | null }> {
     if (this.leve) throw new Error('base en panne');
     this.purges.push({ tenantId, ids });
-    return { listeAgent: [LIGNE] };
+    return { listeAgent: [LIGNE], effacement: 'eff-1' };
   }
 }
 
-function monter(o: { fiche?: { tenantId: string; contactId: string } | null; purgeLeve?: boolean; metaLeve?: boolean } = {}) {
+function monter(o: { fiche?: { tenantId: string; contactId: string } | null; purgeLeve?: boolean; metaLeve?: boolean; auditLeve?: boolean } = {}) {
   const ordre: string[] = [];
+  const traces: unknown[][] = [];
   const contacts = new Contacts(o.purgeLeve === true);
   const gardes: string[] = [];
   const deps: DepsSansWhatsapp = {
@@ -41,8 +42,12 @@ function monter(o: { fiche?: { tenantId: string; contactId: string } | null; pur
         if (o.metaLeve) throw new Error('Meta en panne');
       },
     },
+    audit: async (...a) => {
+      if (o.auditLeve) throw new Error('journal en panne');
+      traces.push(a);
+    },
   };
-  return { deps, contacts, gardes, ordre };
+  return { deps, contacts, gardes, ordre, traces };
 }
 
 describe('le job : la garde décide, la purge efface', () => {
@@ -51,6 +56,21 @@ describe('le job : la garde décide, la purge efface', () => {
     await traiterSansWhatsapp(m.deps, { messageId: 'wamid.1' });
     expect(m.gardes).toEqual(['wamid.1']);
     expect(m.contacts.purges).toEqual([{ tenantId: 't1', ids: ['c1'] }]);
+    expect(m.ordre).toEqual(['meta:t1:1']);
+  });
+
+  it('🔴 la suppression laisse sa ligne au journal de l’espace, avec le numéro d’effacement de la purge (certificat)', async () => {
+    const m = monter();
+    await traiterSansWhatsapp(m.deps, { messageId: 'wamid.1' });
+    expect(m.traces).toEqual([[
+      't1', { userId: null, email: null }, 'contact.purged', { kind: 'contact', id: 'c1' },
+      { lot: 1, via: 'shopify_sans_whatsapp', effacement: 'eff-1' },
+    ]]);
+  });
+
+  it('un journal en panne ne lève pas : la fiche est effacée, le retrait chez Meta part quand même', async () => {
+    const m = monter({ auditLeve: true });
+    await expect(traiterSansWhatsapp(m.deps, { messageId: 'wamid.1' })).resolves.toBeUndefined();
     expect(m.ordre).toEqual(['meta:t1:1']);
   });
 

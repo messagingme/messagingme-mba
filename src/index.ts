@@ -2161,7 +2161,16 @@ async function main(): Promise<void> {
         { contacts: contactStore, suppressionsDuJour: { consommer: async () => ({ ok: true }) }, listeDeLAgent, enVol: travauxEnVol },
         tenant, ids,
       );
-      if (e.ok) e.retirerChezMeta();
+      if (!e.ok) return;
+      // La ligne du journal de l'espace (certificat d'effacement, 2026-12-09) : une demande transmise par Shopify, sans
+      // membre de l'équipe pour la signer. Au mieux : la fiche est déjà effacée.
+      for (const id of ids) {
+        await tenter('effacement Shopify : trace ignorée', () => auditSink(
+          tenant, { userId: null, email: null }, 'contact.purged', { kind: 'contact', id },
+          { lot: ids.length, via: 'shopify_redact', effacement: e.bilan.effacement },
+        ));
+      }
+      e.retirerChezMeta();
     },
     emails: emetteurEmails,
     pageOffre: `${config.APP_URL.trim().replace(/\/+$/, '')}/offre`,

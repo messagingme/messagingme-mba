@@ -71,7 +71,7 @@ describe.skipIf(!url)('le plus ancien laisse sa place', () => {
     const r = await store.upsertByPhoneReturningId({ tenantId: t, phoneE164: tel(4), profileName: null, fields: {}, optInStatus: 'unknown', chemin: 'console' });
     expect(r.created).toBe(true);
     expect(await actives()).toEqual([tel(2), tel(3), tel(4)]);
-    expect(traces).toEqual([{ tenantId: t, contactIds: [ids[1]], chemin: 'console', listeAgent: [] }]);
+    expect(traces).toEqual([{ tenantId: t, contactIds: [ids[1]], chemin: 'console', listeAgent: [], effacement: expect.stringMatching(/^[0-9a-f-]{36}$/) }]);
     // La purge existante : la fiche anonymisée, et son numéro dans la trace des numéros effacés (le rattrapage Shopify
     // ne la recréera pas).
     const p = await pool.query<{ anonymized_at: Date | null; phone_e164: string | null }>('select anonymized_at, phone_e164 from contacts where id = $1', [ids[1]]);
@@ -129,7 +129,7 @@ describe.skipIf(!url)('le plus ancien laisse sa place', () => {
     traces.length = 0;
     await store.creerFicheApi(t, { phoneE164: tel(4) });
     expect(await actives()).toEqual([tel(1), tel(2), tel(4)]);
-    expect(traces).toEqual([{ tenantId: t, contactIds: [entrant], chemin: 'api', listeAgent: [] }]);
+    expect(traces).toEqual([{ tenantId: t, contactIds: [entrant], chemin: 'api', listeAgent: [], effacement: expect.stringMatching(/^[0-9a-f-]{36}$/) }]);
   });
 
   it('🔴 l’entrant d’une Entreprise pleine, cochée, entre : le plus ancien laisse sa place (2026-11-25)', async () => {
@@ -140,7 +140,7 @@ describe.skipIf(!url)('le plus ancien laisse sa place', () => {
       traces.length = 0;
       expect(await store.inconnusRefuses(t, [waId(70)])).toBeNull();
       expect(await actives()).toEqual([tel(2), tel(3)]);
-      expect(traces).toEqual([{ tenantId: t, contactIds: [ids[1]], chemin: 'entrant', listeAgent: [] }]);
+      expect(traces).toEqual([{ tenantId: t, contactIds: [ids[1]], chemin: 'entrant', listeAgent: [], effacement: expect.stringMatching(/^[0-9a-f-]{36}$/) }]);
       // Décochée : l'inconnu est refusé, comme le Business.
       await pool.query('update tenant_settings set contacts_remplacer_anciens = false where tenant_id = $1', [t]);
       await remplir(store, [4]);
@@ -157,7 +157,7 @@ describe.skipIf(!url)('le plus ancien laisse sa place', () => {
     // Le plus ancien (1) écrit dans le même lot qu'un inconnu (70) : c'est le suivant (2) qui part.
     expect(await store.inconnusRefuses(t, [waId(1), waId(70)])).toBeNull();
     expect(await actives()).toEqual([tel(1), tel(3)]);
-    expect(traces).toEqual([{ tenantId: t, contactIds: [ids[2]], chemin: 'entrant', listeAgent: [] }]);
+    expect(traces).toEqual([{ tenantId: t, contactIds: [ids[2]], chemin: 'entrant', listeAgent: [], effacement: expect.stringMatching(/^[0-9a-f-]{36}$/) }]);
     // Décochée : l'inconnu est refusé, comme avant.
     await pool.query('update tenant_settings set contacts_remplacer_anciens = false where tenant_id = $1', [t]);
     await remplir(store, [4]);

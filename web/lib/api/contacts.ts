@@ -303,6 +303,26 @@ export function listAudit(
   return request<{ entries: AuditEntry[]; suite?: { at: string; id: string } | null }>(`/tenants/${tenantId}/audit?${p.toString()}`);
 }
 
+/**
+ * Le certificat d'effacement d'un numéro (2026-12-09) : la date et le numéro d'effacement de sa fiche, la ligne du
+ * journal qui le porte, et ce qu'il reste du numéro dans les tables que la suppression vide (`presences`, toutes à zéro
+ * sauf si la personne est revenue depuis).
+ */
+export interface CertificatEffacement {
+  numero: string;
+  efface: boolean;
+  effaceLe: string | null;
+  effacement: string | null;
+  journal: { id: string; at: string; action: string; contacts: number } | null;
+  presences: { table: string; lignes: number }[];
+  stopGarde: boolean;
+  sauvegardesJusquau: string | null;
+}
+
+export function certificatEffacement(tenantId: string, numero: string): Promise<CertificatEffacement> {
+  return request<CertificatEffacement>(`/tenants/${tenantId}/contacts/effacement?${new URLSearchParams({ numero }).toString()}`);
+}
+
 /** Une erreur de livraison, telle que le journal des erreurs la rend. */
 export interface ErreurLivraison {
   recipientId: string;

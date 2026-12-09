@@ -87,7 +87,7 @@ export function registerV1ContactsAdmin(app: FastifyInstance, deps: V1ContactsAd
     if (!await operationLourdeAcceptee(deps.couteux, t, reply)) return reply;
     const e = await effacerContacts(deps, t, [id]);
     if (!e.ok) return reply.code(STATUT_REFUS_OFFRE).send(corpsRefusLimite(new LimiteOffreError(t, 'suppressionsJour', e.max)));
-    await journal(t, req, 'contact.purged', { kind: 'contact', id }, { lot: 1, via: 'api' });
+    await journal(t, req, 'contact.purged', { kind: 'contact', id }, { lot: 1, via: 'api', effacement: e.bilan.effacement });
     // La réponse part d'abord, le retrait chez Meta ensuite, au mieux (voir `effacerContacts`).
     reply.code(200).send({ deleted: true, conversations: e.bilan.conversations, messages: e.bilan.messages });
     e.retirerChezMeta();

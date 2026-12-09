@@ -628,6 +628,7 @@ export async function demarrerWorker(): Promise<void> {
     ficheASupprimer: (messageId) => recipientStore.ficheNeeDeShopifySansWhatsapp(messageId),
     contacts: contactStore,
     listeDeLAgent,
+    audit: (tenant, actor, action, target, detail) => auditStore.record(tenant, actor, action, target, detail),
   };
   await queue.work(FILE_SANS_WHATSAPP, async (data) => { await traiterSansWhatsapp(depsSansWhatsapp, data); });
 
@@ -2284,7 +2285,7 @@ export async function demarrerWorker(): Promise<void> {
         }
         await tenter('contacts sans message : trace ignorée', () => auditStore.record(
           tenant, { userId: null, email: null }, 'contacts.inactifs_effaces', { kind: 'tenant', id: tenant },
-          { nombre: fait.ids.length, contactIds: fait.ids, jours: fait.jours },
+          { nombre: fait.ids.length, contactIds: fait.ids, jours: fait.jours, effacement: fait.effacement },
         ));
       },
     }, { taille: PURGE_CONTACTS_INACTIFS_PAR_LOT, budgetMs: BUDGET_PURGE_CONTACTS_INACTIFS_MS });

@@ -64,7 +64,7 @@ function monter(o: { quota?: number | null; couteux?: number; retrait?: () => Pr
           purgeMany: async (t, ids) => {
             traces.purges.push([...ids]);
             for (const id of ids) effacees.add(id);
-            return { purges: ids.length, conversations: 1, messages: 4, analyses: 1, listeAgent: [{ tenantId: t, waId: '33600000001' }] as never };
+            return { purges: ids.length, conversations: 1, messages: 4, analyses: 1, listeAgent: [{ tenantId: t, waId: '33600000001' }] as never, effacement: 'eff-1' };
           },
         },
         suppressionsDuJour: {
@@ -122,7 +122,7 @@ describe('la suppression RGPD par l’API', () => {
     expect([r.statusCode, r.json()]).toEqual([200, { deleted: true, conversations: 1, messages: 4 }]);
     expect(traces.purges).toEqual([[FICHE_T1]]);
     expect(effacees.has(FICHE_T1)).toBe(true);
-    expect(traces.audit).toEqual([{ action: 'contact.purged', detail: { lot: 1, via: 'api', acces: 'k1' } }]);
+    expect(traces.audit).toEqual([{ action: 'contact.purged', detail: { lot: 1, via: 'api', acces: 'k1', effacement: 'eff-1' } }]);
     expect(await enVol.attendre(1000)).toBe(0);
     expect(traces.retraits).toEqual(['t1']);
     await server.close();

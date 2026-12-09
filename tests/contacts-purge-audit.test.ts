@@ -49,7 +49,7 @@ function app(over: Partial<Omit<ContactsRouteDeps, 'contacts'>> & { contacts?: P
         ordre.push('purge');
         // `c1` était sur la liste de l'agent de Meta : sa ligne part dans la transaction, et elle est rendue.
         const listeAgent = ids.includes('c1') ? [{ waId: '33611223344', phoneNumberId: 'pn1', entreeId: 'e-c1' }] : [];
-        return { purges: ids.length, conversations: ids.length, messages: 12, analyses: 1, listeAgent };
+        return { purges: ids.length, conversations: ids.length, messages: 12, analyses: 1, listeAgent, effacement: 'eff-1' };
       },
       ...surContacts,
     },
@@ -122,7 +122,7 @@ describe('suppression d’un contact (la seule, et elle efface)', () => {
     const { server, purges } = app();
     const res = await server.inject({ method: 'POST', url, ...h(adminTok), payload: { target: { ids: ['c1', 'c2'] }, confirm: 'SUPPRIMER' } });
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toEqual({ purges: 2, conversations: 2, messages: 12, analyses: 1 });
+    expect(res.json()).toEqual({ purges: 2, conversations: 2, messages: 12, analyses: 1, effacement: 'eff-1' });
     expect(purges).toEqual([['c1', 'c2']]);
     await server.close();
   });
@@ -214,6 +214,14 @@ describe('journal d’audit', () => {
     const serialise = JSON.stringify(trace);
     expect(serialise).not.toMatch(/\+?\d{9,}/); // aucun numéro de téléphone, sous aucune forme
     expect(serialise.toLowerCase()).not.toContain('phone');
+    await server.close();
+  });
+
+  it('🔴 chaque ligne de la purge porte le numéro d’effacement de la purge (certificat d’effacement)', async () => {
+    const { server, journal } = app();
+    await server.inject({ method: 'POST', url, ...h(adminTok), payload: { target: { ids: ['c1', 'c2'] }, confirm: 'SUPPRIMER' } });
+    const lignes = journal.filter((t) => t.action === 'contact.purged');
+    expect(lignes.map((t) => t.detail)).toEqual([{ lot: 2, effacement: 'eff-1' }, { lot: 2, effacement: 'eff-1' }]);
     await server.close();
   });
 
@@ -547,6 +555,50 @@ describe('recherche dans les journaux', () => {
     for (const url of ['/tenants/t1/audit', '/tenants/t1/erreurs-livraison', '/tenants/t1/erreurs-systeme']) {
       expect((await server.inject({ method: 'GET', url, ...h(agentTok) })).statusCode, url).toBe(403);
     }
+    await server.close();
+  });
+});
+
+describe('le certificat d’effacement (2026-12-09)', () => {
+  const certificat = {
+    efface: true, effaceLe: new Date('2026-12-09T10:00:00.000Z'), effacement: 'eff-1',
+    journal: { id: 'a1', at: new Date('2026-12-09T10:00:00.100Z'), action: 'contact.purged', contacts: 2 },
+    presences: [{ table: 'contacts', lignes: 0 }], stopGarde: false,
+  };
+
+  it('🔴 lit le numéro SAISI sous sa forme E.164, et rend la date de sortie des sauvegardes', async () => {
+    const lus: Array<[string, string]> = [];
+    const { server } = app({ contacts: { certificatEffacement: async (t: string, n: string) => { lus.push([t, n]); return certificat; } } });
+    const res = await server.inject({ method: 'GET', url: '/tenants/t1/contacts/effacement?numero=06%2012%2034%2056%2078', ...h(adminTok) });
+    expect(res.statusCode).toBe(200);
+    expect(lus).toEqual([['t1', '+33612345678']]);
+    expect(res.json()).toMatchObject({
+      numero: '+33612345678', efface: true, effacement: 'eff-1', journal: { id: 'a1', contacts: 2 },
+      sauvegardesJusquau: '2026-12-16T10:00:00.000Z',
+    });
+    await server.close();
+  });
+
+  it('un numéro jamais effacé : aucune date de sauvegarde inventée', async () => {
+    const { server } = app({ contacts: { certificatEffacement: async () => ({ ...certificat, efface: false, effaceLe: null, effacement: null, journal: null }) } });
+    const res = await server.inject({ method: 'GET', url: '/tenants/t1/contacts/effacement?numero=%2B33612345678', ...h(adminTok) });
+    expect(res.json()).toMatchObject({ efface: false, sauvegardesJusquau: null });
+    await server.close();
+  });
+
+  it('🔴 un numéro illisible ou absent est un REFUS (400), sans lecture', async () => {
+    const lus: string[] = [];
+    const { server } = app({ contacts: { certificatEffacement: async (_t: string, n: string) => { lus.push(n); return certificat; } } });
+    for (const q of ['', '?numero=abc', '?numero=12', `?numero=${'9'.repeat(41)}`]) {
+      expect((await server.inject({ method: 'GET', url: `/tenants/t1/contacts/effacement${q}`, ...h(adminTok) })).statusCode, q).toBe(400);
+    }
+    expect(lus).toEqual([]);
+    await server.close();
+  });
+
+  it('🔴 réservé à l’encadrement, comme le journal', async () => {
+    const { server } = app({ contacts: { certificatEffacement: async () => certificat } });
+    expect((await server.inject({ method: 'GET', url: '/tenants/t1/contacts/effacement?numero=%2B33612345678', ...h(agentTok) })).statusCode).toBe(403);
     await server.close();
   });
 });

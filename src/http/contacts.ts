@@ -2,7 +2,8 @@ import { z } from 'zod';
 import type { FastifyInstance } from 'fastify';
 import { forbidNonAdmin, gardeEtendue } from '../auth/middleware';
 import type { Guard, PreHandler } from '../auth/middleware';
-import type { ContactRow, ContactFilters, BulkTarget, BulkEdits, IssueActionEnMasse, LigneAExporter } from '../crm/contact-store.pg';
+import type { ContactRow, ContactFilters, BulkTarget, BulkEdits, IssueActionEnMasse, LigneAExporter, CertificatEffacement } from '../crm/contact-store.pg';
+import { e164DepuisSaisie } from '../crm/phone';
 import type { UserFieldDef } from '../crm/types';
 import type { ContactHistory, ContactSend, ResumeContact } from '../crm/contact-history.pg';
 import type { CoutContact, NiveauEngagement } from '../stats/cost';
@@ -56,7 +57,10 @@ export interface ContactsDep extends ContactsEditionOperateur {
    */
   purgeMany(tenantId: string, ids: readonly string[]): Promise<{
     purges: number; conversations: number; messages: number; analyses: number; listeAgent: LigneDeLaListe[];
+    effacement: string | null;
   }>;
+  /** Le certificat d'effacement d'un numéro dans l'espace (`PgContactStore.certificatEffacement`). Lecture seule. */
+  certificatEffacement(tenantId: string, numeroE164: string): Promise<CertificatEffacement>;
   /** Résout une cible (ids ou filtres) en identifiants. Nécessaire à la purge, qui travaille par identifiants. */
   contactIdsForTarget(tenantId: string, target: BulkTarget): Promise<string[]>;
   /**
@@ -207,6 +211,9 @@ export function parseBulkTarget(raw: unknown): BulkTarget | null {
 /** Une liste d'étiquettes reçue du navigateur, nettoyée comme toute pose (`nettoyerEtiquettes`) et bornée à 50. */
 const asStringArray = (v: unknown): string[] =>
   Array.isArray(v) ? nettoyerEtiquettes(v.map(String), 50) : [];
+
+/** Combien de jours les sauvegardes de la base gardent une donnée effacée (instantanés quotidiens de Scaleway, DEPLOY.md). */
+export const JOURS_SAUVEGARDES = 7;
 
 /** La phrase d'une cible que `parseBulkTarget` ne sait pas lire. */
 const CIBLE_INVALIDE = 'cible invalide (target: { ids } ou { filters, excludeIds })';
@@ -726,6 +733,23 @@ export function registerContacts(app: FastifyInstance, deps: ContactsRouteDeps, 
   });
 
   /**
+   * 🔴 LE CERTIFICAT D'EFFACEMENT (décision de Julien du 2026-12-09) : pour un numéro qu'une personne nous donne, la date
+   * de l'effacement de sa fiche, son numéro d'effacement, la ligne du journal qui le porte, et la recherche du numéro dans
+   * les tables que la purge vide. Encadrement, comme le journal. Le numéro saisi ne s'écrit nulle part : la lecture passe
+   * par son empreinte, et la consultation ne laisse aucune ligne qui le porterait.
+   */
+  app.get('/tenants/:tenantId/contacts/effacement', optsEncadrement, async (req, reply) => {
+    const tenant = espaceVerifie(req);
+    const brut = (req.query as { numero?: unknown } | undefined)?.numero;
+    const numero = typeof brut === 'string' && brut.length <= 40 ? e164DepuisSaisie(brut) : null;
+    if (numero === null) return reply.code(400).send({ error: 'numéro de téléphone illisible' });
+    const c = await deps.contacts.certificatEffacement(tenant, numero);
+    // Les sauvegardes de la base gardent une fiche effacée 7 jours (DEPLOY.md) : le certificat le dit au lieu de le taire.
+    const sauvegardesJusquau = c.effaceLe ? new Date(c.effaceLe.getTime() + JOURS_SAUVEGARDES * 86_400_000) : null;
+    return reply.code(200).send({ numero, ...c, sauvegardesJusquau });
+  });
+
+  /**
    * Le journal des erreurs de livraison : ce que Meta a répondu quand un message n'est pas parti ou pas arrivé.
    * Lecture seule. Il porte les numéros, contrairement au journal des actions (« quel message » sans « à qui » ne
    * répond à rien) ; il se lit depuis les destinataires de campagne, les échecs de scénario et de messages libres,
@@ -781,7 +805,7 @@ export function registerContacts(app: FastifyInstance, deps: ContactsRouteDeps, 
     // tout ou rien, avant la moindre écriture, puis la purge.
     const e = await effacerContacts(deps, tenant, ids);
     if (!e.ok) return reply.code(STATUT_REFUS_OFFRE).send(corpsRefusLimite(new LimiteOffreError(tenant, 'suppressionsJour', e.max)));
-    for (const id of ids) await journal(tenant, req, 'contact.purged', { kind: 'contact', id }, { lot: ids.length });
+    for (const id of ids) await journal(tenant, req, 'contact.purged', { kind: 'contact', id }, { lot: ids.length, effacement: e.bilan.effacement });
     // La réponse part d'abord, le retrait chez Meta ensuite, au mieux (voir `effacerContacts`).
     reply.code(200).send(e.bilan);
     e.retirerChezMeta();

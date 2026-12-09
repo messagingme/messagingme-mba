@@ -3631,7 +3631,7 @@ export async function executerEnvoi(
     }
     // L'audit de la purge de la console, signé de l'admin qui a cliqué, au mieux : un journal en panne ne défait rien.
     const journal = makeJournal(audit);
-    for (const id of ids) await journal(tenant, auteur, 'contact.purged', { kind: 'contact', id }, { lot: ids.length, via: 'mise_en_ligne' });
+    for (const id of ids) await journal(tenant, auteur, 'contact.purged', { kind: 'contact', id }, { lot: ids.length, via: 'mise_en_ligne', effacement: e.bilan.effacement });
     // Le retrait chez l'agent de Meta part en fond, suivi (`effacerContacts`) : il ne retient pas le clic.
     e.retirerChezMeta();
     return { ok: true, etat: 'supprimes', contacts: e.bilan.purges, conversations: e.bilan.conversations, messages: e.bilan.messages };
