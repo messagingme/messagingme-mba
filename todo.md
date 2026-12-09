@@ -1,5 +1,34 @@
 # todo.md : backlog
 
+## 🟡 La pièce jointe de l'Inbox dans le CSM virtuel (demande de Julien, 2026-12-09)
+
+Le trombone « Joindre un fichier » de l'Inbox est en production (API 3b4ff4d5d, console 31c4dbe91) ; le CSM de la console
+n'en sait rien. À reprendre dans la session « Reprise CSM virtuel », lot 4 :
+- **Le CSM sait que le geste existe et y mène** : un client qui demande « comment envoyer mon devis en PDF à ce contact ? »
+  doit recevoir le chemin (Inbox, la conversation, le trombone, « Depuis l'ordinateur » ou « Depuis la médiathèque », la
+  légende, fenêtre de 24 h ouverte) et l'écran où aller, pas « c'est impossible ». Vérifier ce que lit sa consigne
+  (`src/csm/console/`) et sa connaissance : la fiche publique « Répondre dans l'Inbox » porte le geste depuis 31c4dbe91,
+  mais le bot d'aide ne l'a qu'au prochain déploiement de l'API (`aide:charger` sur l'image déployée).
+- **🔴 Le CSM n'envoie rien lui-même** : `send_message` et `reply_in_open_window` lui sont refusés
+  (`src/csm/console/outils.ts`, un outil qui écrit à un contact sans le clic d'un admin). Si on veut qu'il prépare l'envoi
+  d'un fichier, c'est un envoi au oui (le modèle de `send_template_to_contact`), à cadrer avec Julien, pas un retrait de la
+  liste des refus.
+- **Les besoins du catalogue** (`src/csm/besoins/`) : « relance devis / panier » peut proposer le PDF du devis par le bloc
+  « message rapide » (fichier de la médiathèque) pour un parcours, et le trombone pour un envoi ponctuel. Le dire dans le
+  besoin plutôt que de laisser le CSM l'improviser.
+- **Le banc du CSM** (lot 3) : un cas « envoyer une plaquette PDF à un client qui vient d'écrire » qui vérifie le chemin donné.
+
+## 🟡 La pièce jointe de l'Inbox : ce que la relecture a laissé (2026-12-09, aucun rouge)
+
+- **Sans numéro d'envoi, la route répond « fichier illisible »** (`prepareFichier` rend `null` sans numéro, comme sur un
+  échec passager du dépôt chez Meta) : dire « aucun numéro » (400) et « dépôt chez Meta impossible, réessayez » à part.
+- **La description de `list_media`** dit l'adresse « public for an image only » : un agent qui donne l'adresse d'un PDF à
+  un tiers lui donne un 404. La phrase est juste, mais un exemple d'usage (`send_message`) éviterait le piège.
+- **Un fichier déposé depuis l'ordinateur entre toujours dans la médiathèque** (et dans son quota) sans que la fenêtre le
+  dise à l'opérateur : une ligne sous les deux boutons.
+- **La bulle sortante** montre « [document : nom] » et la légende, pas la vignette : les médias sortants ne sont pas gardés
+  chez nous.
+
 ## 🟡 Le certificat d'effacement : ce qui reste hors du lot (2026-12-09)
 
 - **L'outil Claude du certificat** (`get_erasure_certificate`) : aujourd'hui la console seule (Sécurité > Audit trails).
