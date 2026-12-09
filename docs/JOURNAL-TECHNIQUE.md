@@ -5,6 +5,54 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-08 : banc de la base, étape 1 (DB-PRO2-XXS)
+
+- **Pourquoi** : séparer ce que l'offre change de ce que le code change. Même code que l'étape 0 (`5e8c11343`), même
+  copie d'API (0,56 processeur, 1 Go, pools 12 et 4), mêmes workers aux réglages de la production, même remplissage
+  synthétique (403 Mo au départ, 1 015 Mo à la fin), mêmes épreuves ; seule la base change : créée en DB-DEV-M, montée
+  en DB-PRO2-XXS (`rdb instance upgrade`) sous trafic, accord de Julien. Aucune donnée de production copiée.
+- **La coupure du changement d'offre** : six minutes entre la demande et la base prête, et pendant ce temps une sonde
+  chaque seconde (santé de l'API et `select 1`, délai 2 s) n'a vu que deux trous : 3 à 4 s où l'API et la base ne
+  répondaient plus, puis 1 à 2 s une minute plus tard. Les workers ont reçu `terminating connection due to
+  administrator command` et se sont reconnectés seuls, sans redémarrage.
+- **Ce que la montée ne change pas** : `max_connections` reste à 150, alors qu'une base CRÉÉE en DB-PRO2-XXS en
+  octobre en ouvrait 200 ; une copie d'API de plus ne vient donc pas avec l'offre, il faut poser le paramètre. Seul
+  `shared_buffers` suit l'offre (900 Mo à 1,9 Go) ; `effective_cache_size` ne bouge pas.
+
+| Mesure | DB-DEV-M (étape 0) | DB-PRO2-XXS (étape 1) |
+|---|---|---|
+| Accusés, 12 numéros (≈ 40/s) | p95 28,7 s, tenu | p95 28,7 s, tenu |
+| Accusés, 20 numéros (≈ 67/s) | p95 139 s avec entrants, non tenu | p95 28,7 s, tenu, entrants compris |
+| Accusés, 24 numéros (≈ 80/s) | p95 235 s, non tenu | p95 28,7 s, tenu |
+| Accusés, 32 numéros | sauté | p95 28,6 s, tenu ; seul et en mixte au pic |
+| Débit soutenu de la file des accusés | 55 à 62/s | 111/s en moyenne, 123/s sur la meilleure minute ; limite non atteinte |
+| Messages reçus seuls | 20/s tenus, 40/s non tenus | 60/s tenus (p95 0,1 s), plus haut palier joué |
+| Messages reçus sous 20 numéros d'accusés | 20/s tenus | 20/s tenus (p95 0,1 s) |
+| Réception par copie, sans worker | 400/s à 344 ms ; 800/s à 5,8 s | 400/s à 740 ms ; 800/s à 742 ms ; 1 600/s, 1 821 erreurs |
+| API par copie, trafic mêlé | 75/s à 316 ms ; effondrement à 150/s | 100/s à 56 ms ; 150/s à 202 ms ; 300/s à 902 ms sans erreur |
+| API par copie, lecture seule | 100/s à 296 ms | 150/s à 149 ms ; 200/s à 378 ms ; 400/s à 14 s |
+| Outil MCP `get_setup_state` seul | 25/s à 229 ms ; 50/s à 5,1 s | 50/s à 320 ms ; 75/s à 10,9 s |
+| Mixte au pic, 15 min | 12 numéros : tout tenu | 32 numéros, 2 entrants/s, 7 appels/s : tout tenu (accusés 28,6 s, API 34 ms) |
+| Panne de 10 min (12 numéros) | pic 26 384, résorbé 811 s après | pic 25 427, résorbé 123 s après, rattrapage vers 200/s |
+| Base, au pire | processeur 84 %, iowait 12 % | processeur 50 % (66 % au rattrapage), iowait 15 %, 1 139 écritures disque/s |
+| Connexions ouvertes | 40 en moyenne, 49 au plus | 40 en moyenne, 68 au plus |
+| Prix mensuel HT | 27,89 € + volume | nœud 42,56 € et gestion 37,74 € (80,30 €) + volume SBS 15K 1,49 € par 10 Go |
+
+- **Ce qui sature maintenant** : plus la base. Les accusés ne cassent plus jusqu'à 32 numéros, le worker principal
+  restant sous un processeur (97 % au plus, 18 % en moyenne) ; le palier suivant n'a pas été joué. L'API casse sur le
+  processeur de SA copie (60 % pour un plafond de 0,56), comme à l'étape 0, mais trois fois plus haut. Sur DB-DEV-M,
+  c'était donc la base qui limitait les accusés et l'API, et la latence des validations (`WALWrite`, `WalSync`)
+  restait en tête des attentes sans que le disque sature (iowait 15 % au pire).
+- **Réponse à la question de l'étape 2** : rien ne sature côté base, on s'arrête là pour la base ; ni DB-PRO2-XS ni
+  autre disque à tester. Les prochains plafonds sont la copie d'API et le worker des accusés, pas l'offre.
+- **Appris** : une montée d'offre de base ne rouvre pas `max_connections` (lire `pg_settings` après, ne pas croire la
+  fiche). Une commande `rdb instance get` pendant la montée rend une erreur au lieu d'un état : la boucle d'attente
+  doit la tolérer.
+- **Coût et ménage** : environ 2 h 45 de ressources, 0,70 € HT au catalogue (base 0,29 €, machine de charge 0,31 €,
+  machine des workers 0,06 €, adresses et volumes 0,04 €). Base, machines, volumes, adresses, groupe de sécurité,
+  réseau privé, VPC et jeton Cockpit supprimés ; l'API de Scaleway ne rend plus aucune ressource `banc-`, ni
+  sauvegarde ni instantané du banc.
+
 ## 2026-12-08 : la chaîne WhatsApp depuis Claude (lot 7 du CSM, livraison 7.11, plugin 0.3.123)
 
 Neuf outils Entreprise (fonction `chaines`) servent le menu Chaîne, piloté par Channels Me, sur les MÊMES fonctions que
