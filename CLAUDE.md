@@ -132,12 +132,10 @@ qu'une adresse privée : elle se lit par la machine des workers, jamais d'un pos
 silence. Même piège pour toute variable `NEXT_PUBLIC_*`.
 
 🔴 **UN ÉCRAN QUI APPELLE UNE ROUTE NEUVE CASSE DÈS LE PUSH, PAS AU DÉPLOIEMENT** (2026-09-21). Vercel publie
-la console à chaque `git push`, l'API attend sa revue finale et son déploiement : entre les deux, l'écran
-appelle une route que la production n'a pas. Vécu avec l'onglet « Outils » de l'agent de Meta, en 404 en
-production pendant plus d'une heure, pour un espace qui avait des outils publiés et à qui l'écran disait
-« Aucun outil ». La parade : pousser l'écran APRÈS le déploiement de l'API qui porte sa route, ou le faire
-tolérer l'absence de la route ; sinon, dire la fenêtre dans le plan et la réduire (revue finale et
-déploiement dans la foulée).
+la console à chaque `git push`, l'API attend sa revue et son déploiement : entre les deux, l'écran appelle une route
+que la production n'a pas. Même ordre pour une GARDE côté serveur que l'écran suppose (l'accord du CSM, 2026-12-09) :
+un écran qui tolère l'API d'avant expose ce que la garde protège. La parade : pousser l'écran APRÈS le déploiement de
+l'API, ou le faire tolérer l'absence de la route ; sinon, dire la fenêtre dans le plan et la réduire.
 
 🔴 **AUCUNE GARDE MÉCANIQUE NE BLOQUE UN DÉPLOIEMENT, et c'est décidé** (Julien, 2026-09-24). Le hook
 `~/.claude/hooks/deploiement-garde.js` (et sa configuration `.claude/deploy.json`) existe mais n'est branché
