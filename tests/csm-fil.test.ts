@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
-  accordAttendu, annulerLesAppelsEnAttente, appelsEnAttente, filSchema, filVersMessages, reduireLesAnciens, RESULTAT_ANNULE,
-  RESULTAT_INCONNU, RESULTAT_MAX, RESULTAT_REDUIT, RESULTATS_GARDES, suiteDue, tronquer, vueDuFil,
-  type EntreeFil, type EntreeOutil,
+  accordAttendu, annulerLesAppelsEnAttente, appelsEnAttente, filSchema, filVersMessages, LECTURES_DE_TIERS, raisonDAccord,
+  reduireLesAnciens, RESULTAT_ANNULE, RESULTAT_INCONNU, RESULTAT_MAX, RESULTAT_REDUIT, RESULTATS_GARDES, suiteDue,
+  texteDeTiersEnContexte, tronquer, vueDuFil, type EntreeFil, type EntreeOutil,
 } from '../src/csm/console/fil';
+import { outilsDuCsmConsole } from '../src/csm/console/outils';
 
 /**
  * LE FIL D'UNE SÉANCE DU CSM DE LA CONSOLE (lot 4, livraison 4.2) : les appels en attente, l'ordre que le modèle exige,
@@ -120,5 +121,41 @@ describe('le fil relu en base', () => {
   it('une ligne illisible est refusée, jamais lue comme un fil vide', () => {
     expect(filSchema.safeParse([{ id: 'x', role: 'inconnu' }]).success).toBe(false);
     expect(filSchema.safeParse([client('c1'), csm('m1', [['a1', 'x_y']]), outil('o1', 'a1', 'fait')]).success).toBe(true);
+  });
+});
+
+describe('l’accord après une lecture de tiers (relecture de la 4.2)', () => {
+  const lecture = (id: string, appel: string, outil: string, o: Partial<EntreeOutil> = {}): EntreeOutil =>
+    ({ id, role: 'outil', appel_id: appel, outil, etat: 'fait', resultat: 'Message du contact', ecran: null, erreur: false, emmener: null, le: LE, ...o });
+
+  it('chaque lecture de tiers est un outil de la console', () => {
+    const liste = outilsDuCsmConsole();
+    for (const nom of LECTURES_DE_TIERS) expect(liste, nom).toContain(nom);
+  });
+
+  it('le contexte porte une lecture de tiers tant qu’elle est entière et réussie', () => {
+    expect(texteDeTiersEnContexte([csm('m1', [['a1', 'get_messages']]), lecture('o1', 'a1', 'get_messages')])).toBe(true);
+    expect(texteDeTiersEnContexte([csm('m1', [['a1', 'get_messages']]), lecture('o1', 'a1', 'get_messages', { resultat: RESULTAT_REDUIT })])).toBe(false);
+    expect(texteDeTiersEnContexte([csm('m1', [['a1', 'get_messages']]), lecture('o1', 'a1', 'get_messages', { erreur: true })])).toBe(false);
+    expect(texteDeTiersEnContexte([csm('m1', [['a1', 'get_setup_state']]), lecture('o1', 'a1', 'get_setup_state')])).toBe(false);
+  });
+
+  it('une sortie attend toujours ; une écriture, seulement après une lecture de tiers ; une lecture ou un outil de séance, jamais', () => {
+    const lu = [csm('m1', [['a1', 'get_conversation']]), lecture('o1', 'a1', 'get_conversation')];
+    expect(raisonDAccord('preview_site', [])).toBe('sortie');
+    expect(raisonDAccord('create_scenario', [])).toBeNull();
+    expect(raisonDAccord('create_scenario', lu)).toBe('ecriture_apres_lecture');
+    expect(raisonDAccord('update_agent', lu)).toBe('ecriture_apres_lecture');
+    expect(raisonDAccord('get_contact', lu)).toBeNull();
+    expect(raisonDAccord('noter_besoin', lu)).toBeNull();
+    expect(raisonDAccord('emmener', lu)).toBeNull();
+  });
+
+  it('la réponse d’une API du client compte comme texte de tiers ; le site désigné par l’admin non, par décision', () => {
+    const essai = [csm('m1', [['a1', 'test_connector_call']]), lecture('o1', 'a1', 'test_connector_call')];
+    expect(raisonDAccord('attach_connector_call', essai)).toBe('ecriture_apres_lecture');
+    // `preview_site` attend déjà l'accord, l'adresse sous les yeux ; son texte ne redemande pas chaque écriture.
+    const site = [csm('m1', [['a1', 'preview_site']]), lecture('o1', 'a1', 'preview_site')];
+    expect(raisonDAccord('create_agent', site)).toBeNull();
   });
 });

@@ -4,8 +4,8 @@ import { etatDuBudget, solderLePas, voieDuPas, type DepsBudgetCsm, type EtatBudg
 import type { AppelantCsm, ExecuteurOutilsCsm, ResultatOutilCsm } from './executeur';
 import {
   accordAttendu, annulerLesAppelsEnAttente, appelsEnAttente, filVersMessages, MAX_ENTREES, MAX_PAS_PAR_MESSAGE, nouvelId,
-  OUTILS_QUI_SORTENT, reduireLesAnciens, RESULTAT_INCONNU, RESULTAT_REFUSE, suiteDue, tronquer, vueDuFil,
-  type AppelDuCsm, type AppelEnAttente, type EntreeFil, type EntreeOutil, type VueEntree,
+  raisonDAccord, reduireLesAnciens, RESULTAT_INCONNU, RESULTAT_REFUSE, suiteDue, tronquer, vueDuFil,
+  type AppelDuCsm, type AppelEnAttente, type EntreeFil, type EntreeOutil, type RaisonDAccord, type VueEntree,
 } from './fil';
 import {
   ARGS_DE_SEANCE, cheminDEmmener, cheminDeLaConsole, outilsDeSeanceExposes, outilsDuCsmConsole, type NomOutilDeSeance,
@@ -24,8 +24,9 @@ import type { ChangementSeance, SeanceCsm, SeanceCsmStore } from './seance-store
  *
  * 🔴 SOUS BAIL : un seul pas à la fois par séance (`SeanceCsmStore.prendreBail`), chaque écriture le porte et le prolonge,
  * et il se rend sur chaque sortie. Un pas qui le perd (une copie trop lente, reprise par une autre) n'écrit plus rien.
- * 🔴 L'ACCORD AVANT LA SORTIE : un outil qui sort vers une adresse prise dans la conversation (`OUTILS_QUI_SORTENT`)
- * s'arrête en `a_accorder`, et ne part que si l'admin l'accorde dans le panneau (`accorder`).
+ * 🔴 L'ACCORD DE L'ADMIN (`raisonDAccord`) : un outil qui sort vers une adresse prise dans la conversation, et toute
+ * écriture tant qu'une lecture de texte de tiers (un message, une fiche de contact) reste dans le contexte, s'arrêtent en
+ * `a_accorder`, et ne partent que si l'admin l'accorde dans le panneau (`accorder`).
  */
 
 export interface DepsPasCsm {
@@ -154,7 +155,7 @@ async function executerLesAppels(
       await ecrire({ fil });
       continue;
     }
-    if (a.entree === null && OUTILS_QUI_SORTENT.has(a.appel.outil)) {
+    if (a.entree === null && raisonDAccord(a.appel.outil, fil) !== null) {
       fil = [...fil, entreeOutil(a.appel, 'a_accorder', le)];
       await ecrire({ fil });
       return { issue: 'ok', suite: false };
@@ -314,8 +315,13 @@ export interface VueSeanceCsm {
    * qu'il ouvrirait (`url`), qu'aucun remplissage des arguments ne pousse hors de la vue ; `null` quand l'appel n'en porte
    * pas (un essai de connecteur : son adresse est celle du système, que le panneau nomme).
    */
-  accord: { appel_id: string; outil: string; arguments: string; destination: string | null } | null;
+  accord: { appel_id: string; outil: string; arguments: string; destination: string | null; raison: RaisonDAccord } | null;
   budget: EtatBudgetCsm;
+  /**
+   * L'outil que le prochain pas exécutera, pour que le panneau dise l'activité en clair (« Je crée le scénario… »)
+   * pendant qu'il tourne ; `null` quand le prochain pas appelle le modèle, ou s'arrêtera sur un accord.
+   */
+  prochain_outil: string | null;
   /** Fermée, elle n'accepte plus rien : le panneau en ouvre une neuve. */
   ouverte: boolean;
 }
@@ -334,17 +340,50 @@ function destinationDe(texte: string): string | null {
   }
 }
 
+/**
+ * Les essais de connecteur partent vers l'adresse du SYSTÈME, jamais vers une adresse de leurs arguments : leur destination se
+ * lit en base, et une `url` glissée dans les arguments ne la remplace pas à l'écran.
+ */
+const ESSAIS_DE_CONNECTEUR: ReadonlySet<string> = new Set(['test_connector_system', 'test_connector_call']);
+
+/** L'adresse d'un essai de connecteur, lue en base par l'exécuteur ; une lecture qui échoue ne cache pas l'accord. */
+async function destinationDuConnecteur(deps: DepsPasCsm, tenantId: string, appel: AppelDuCsm): Promise<string | null> {
+  try {
+    const v: unknown = JSON.parse(appel.arguments);
+    if (typeof v !== 'object' || v === null || Array.isArray(v)) return null;
+    const adresse = await deps.outils.destination(tenantId, appel.outil, v as Record<string, unknown>);
+    return adresse === null ? null : adresse.slice(0, ARGUMENTS_MONTRES_MAX);
+  } catch (err) {
+    deps.journaliser('csm_destination_illisible', { err, tenantId, outil: appel.outil });
+    return null;
+  }
+}
+
 /** Les arguments en JSON compact avant d'être coupés : des espaces de remplissage ne poussent pas l'adresse hors de la vue. */
 function argumentsMontres(texte: string): string {
+  let compact = texte;
   try {
-    return JSON.stringify(JSON.parse(texte)).slice(0, ARGUMENTS_MONTRES_MAX);
+    compact = JSON.stringify(JSON.parse(texte));
   } catch {
-    return texte.slice(0, ARGUMENTS_MONTRES_MAX);
+    // Des arguments illisibles se montrent tels quels.
   }
+  // Coupés, ils le DISENT : l'admin accorde ce qu'il voit, et le pas exécute les arguments entiers (relecture de la 4.3).
+  return compact.length <= ARGUMENTS_MONTRES_MAX ? compact
+    : `${compact.slice(0, ARGUMENTS_MONTRES_MAX)}… [${compact.length - ARGUMENTS_MONTRES_MAX} caractères de plus]`;
+}
+
+/** Le premier appel en attente, s'il part au prochain pas : accordé, ou sans accord à demander (le pas le prend dans l'ordre). */
+function prochainOutil(fil: readonly EntreeFil[]): string | null {
+  const a = appelsEnAttente(fil)[0];
+  if (a === undefined) return null;
+  const part = a.entree?.etat === 'accorde' || (a.entree === null && raisonDAccord(a.appel.outil, fil) === null);
+  return part ? a.appel.outil : null;
 }
 
 export async function vueDeLaSeance(deps: DepsPasCsm, seance: SeanceCsm): Promise<VueSeanceCsm> {
   const a = accordAttendu(seance.fil);
+  const destination = a === null ? null
+    : ESSAIS_DE_CONNECTEUR.has(a.appel.outil) ? await destinationDuConnecteur(deps, seance.tenantId, a.appel) : destinationDe(a.appel.arguments);
   return {
     id: seance.id,
     fil: vueDuFil(seance.fil),
@@ -352,9 +391,12 @@ export async function vueDeLaSeance(deps: DepsPasCsm, seance: SeanceCsm): Promis
     en_cours: seance.bailJusqua !== null && seance.bailJusqua.getTime() > maintenantDe(deps).getTime(),
     suite_due: suiteDue(seance.fil),
     accord: a === null ? null : {
-      appel_id: a.appel.id, outil: a.appel.outil, arguments: argumentsMontres(a.appel.arguments), destination: destinationDe(a.appel.arguments),
+      appel_id: a.appel.id, outil: a.appel.outil, arguments: argumentsMontres(a.appel.arguments), destination,
+      // Un appel en attente d'accord qui ne sort pas est une écriture après une lecture de tiers (`raisonDAccord`).
+      raison: raisonDAccord(a.appel.outil, seance.fil) ?? 'ecriture_apres_lecture',
     },
     budget: await etatDuBudget(deps.budget, seance.tenantId),
+    prochain_outil: prochainOutil(seance.fil),
     ouverte: seance.ouverte,
   };
 }

@@ -125,6 +125,8 @@ Chacune finit par sa relecture indépendante, sa vérification des tests dans le
 - Dans `AppShell` : un bouton « Me faire accompagner » dans l'en-tête (admin, fonction `assistants`) ; au-dessus de
   1024 px, une colonne à droite et l'écran qui se resserre ; en dessous, le mode réduit en surimpression, comme le
   panneau d'aide. Ouvert ou fermé se garde d'un écran à l'autre (`sessionStorage`), la séance se relit au serveur.
+  ⚠️ Changé à la relecture : la colonne au-delà de 1280 px seulement ; de 1024 à 1280 px, resserrer laissait 400 px à
+  la page (barre latérale comprise), donc un volet de même largeur posé sur le bord droit.
 - Les trois zones : la conversation, la fiche de besoin qui se remplit, le chantier (chaque action, son état
   `ETATS_ACTION`, le lien de son écran, le bouton du oui). En tête : « Assistant IA de Messaging Me » et ce qui reste de
   l'enveloppe, ou « sur votre crédit IA ».

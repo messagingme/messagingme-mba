@@ -1,0 +1,287 @@
+import { test, expect, type Page } from './aide/test';
+
+/**
+ * LE PANNEAU DU CSM DE LA CONSOLE (lot 4 du CSM virtuel, livraison 4.3), à API simulée. Ce que seul un test de bout en bout
+ * voit : le bouton est dans l'entête de n'importe quel écran pour un administrateur (et pour lui seul), le panneau mène les
+ * pas jusqu'au bout en disant l'activité, l'écran où le CSM emmène s'ouvre et le panneau le suit, un 409 « occupée » se
+ * relit puis reprend, l'accord part avec l'appel qu'il vise, et une route absente dit que l'accompagnement n'est pas ouvert.
+ */
+const AG = 't-e2e';
+const PRO = ['inbox', 'scenarios', 'statistiques', 'email', 'console', 'assistants'];
+const limites = (o: string) => ({
+  utilisateurs: o === 'free' ? 1 : 3, admins: o === 'free' ? 1 : null, contacts: o === 'free' ? 100 : null, envoisModelesMois: null,
+  automations: null, suppressionsJour: null, adressesWebhook: 5, journalWebhooksJours: 30, conservationJours: 90, commissionPct: 20,
+  badge: o === 'free', numeroInclus: o !== 'free',
+});
+const GRILLE = { free: { fonctions: [], limites: limites('free') }, pro: { fonctions: PRO, limites: limites('pro') }, entreprise: { fonctions: PRO, limites: limites('entreprise') } };
+const OFFRE = (o: string) => ({
+  offre: o, fonctions: o === 'free' ? [] : PRO, limites: limites(o),
+  usage: { envoisModelesMois: 0, contacts: 0, automations: 0, membres: 1 }, grille: GRILLE, upgradeUrl: 'https://console.e2e.test/offre',
+});
+
+type Entree = Record<string, unknown>;
+type Seance = Record<string, unknown> & { fil: Entree[] };
+const LE = '2026-12-09T10:00:00.000Z';
+const client = (id: string, texte: string): Entree => ({ id, role: 'client', texte, le: LE });
+const csm = (id: string, texte: string): Entree => ({ id, role: 'csm', texte, le: LE });
+const outil = (id: string, nom: string, o: Entree = {}): Entree => ({ id, role: 'outil', outil: nom, etat: 'fait', erreur: false, ecran: null, emmener: null, le: LE, ...o });
+const seance = (fil: Entree[], o: Record<string, unknown> = {}): Seance => ({
+  id: 's1', fil, fiche: null, en_cours: false, suite_due: false, accord: null,
+  budget: { offert_restant_eur: 10, sur_credit: false }, prochain_outil: null, ouverte: true, ...o,
+});
+
+type Pas = { status: number; body: unknown };
+
+async function monter(page: Page, o: {
+  role?: 'admin' | 'agent'; offre?: string; depart?: Seance; ouvrir?: 'absente'; apresMessage?: Seance; pas?: Pas[]; apresAccord?: Seance;
+  /** L'accord répond après ce délai : le temps de voir ses boutons désactivés. */
+  delaiAccord?: number;
+  /** Chaque pas rend `suite: true`, sans fin : la borne du panneau doit l'arrêter. */
+  pasSansFin?: boolean;
+} = {}) {
+  const vu = { messages: [] as unknown[], accords: [] as unknown[], lectures: 0, ouvertures: 0, pas: 0 };
+  let courante: Seance = o.depart ?? seance([]);
+  const pas = [...(o.pas ?? [])];
+  await page.addInitScript((r) => window.localStorage.setItem('mba.session', JSON.stringify({ token: 't', email: 'lea@e2e.test', role: r, tenantId: 't-e2e' })), o.role ?? 'admin');
+  await page.route('**/api/backend/**', async (route) => {
+    const req = route.request();
+    const url = req.url();
+    const json = (b: unknown, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(b) });
+    if (url.includes('/csm/seance')) {
+      if (url.endsWith('/csm/seance')) {
+        vu.ouvertures += 1;
+        if (o.ouvrir === 'absente') return json({ message: `Route POST:/tenants/${AG}/csm/seance not found`, error: 'Not Found', statusCode: 404 }, 404);
+        return json({ seance: courante });
+      }
+      if (url.endsWith('/message')) {
+        vu.messages.push(req.postDataJSON());
+        courante = o.apresMessage ?? courante;
+        return json({ seance: courante });
+      }
+      if (url.endsWith('/accord')) {
+        vu.accords.push(req.postDataJSON());
+        if (o.delaiAccord) await new Promise((r) => setTimeout(r, o.delaiAccord));
+        courante = o.apresAccord ?? courante;
+        return json({ seance: courante });
+      }
+      if (url.endsWith('/pas')) {
+        vu.pas += 1;
+        if (o.pasSansFin) return json({ seance: { ...courante, suite_due: true }, suite: true });
+        const p = pas.shift();
+        if (p === undefined) return json({ seance: { ...courante, suite_due: false }, suite: false });
+        if (p.status === 200) courante = (p.body as { seance: Seance }).seance;
+        return json(p.body, p.status);
+      }
+      vu.lectures += 1;
+      return json({ seance: courante });
+    }
+    if (url.endsWith('/me')) return json({ email: 'lea@e2e.test', name: 'Léa', role: o.role ?? 'admin' });
+    if (url.endsWith('/offre')) return json(OFFRE(o.offre ?? 'pro'));
+    // Les bouchons de l'Accueil, ceux de `accueil-bienvenue.spec.ts` : un espace sans numéro, rien de fait.
+    if (url.endsWith('/demarrage')) return json({ numero: false, outil: false, scenarioOuCampagne: false, agent: false, bulle: false });
+    if (url.endsWith('/account-status')) return json({ hasNumber: false, number: null });
+    if (url.endsWith('/conversations/unread-count') || url.includes('/unread-count')) return json({ count: 0 });
+    // L'écran Campagnes, où le CSM emmène : les bouchons dont il a besoin pour se rendre (comme `aide-console.spec.ts`).
+    if (url.includes('/contacts/count')) return json({ total: 0 });
+    if (url.includes('/contacts')) return json({ contacts: [], total: 0 });
+    if (url.includes('/template-params')) return json({ hints: [] });
+    if (url.includes('/campaign-drafts')) return json({ drafts: [] });
+    if (url.includes('/campaigns')) return json({ campaigns: [] });
+    if (url.includes('/phone-numbers')) return json({ phoneNumbers: [] });
+    if (url.includes('/templates')) return json({ templates: [] });
+    if (url.endsWith('/workflows')) return json({ workflows: [] });
+    if (url.includes('/user-fields')) return json({ fields: [] });
+    if (url.includes('/tags')) return json({ tags: [] });
+    if (url.endsWith('/settings')) return json({ mbaEnabled: false, hubspotListsEnabled: false, campaignsPaused: false, autoRetryEnabled: false, controlHandbackSeconds: null, mbaHandoffMode: null, timezone: 'Europe/Paris', businessHours: {} });
+    return json({});
+  });
+  return vu;
+}
+
+const ok = (s: Seance, suite: boolean): Pas => ({ status: 200, body: { seance: s, suite } });
+
+test.describe(`Le panneau du CSM (${AG})`, () => {
+  test('🔴 un message, les pas jusqu’au bout, l’écran où il emmène, et le panneau qui suit', async ({ page }) => {
+    const c1 = client('c1', 'Je veux un agent IA');
+    const lecture = outil('o1', 'get_setup_state');
+    const vu = await monter(page, {
+      apresMessage: seance([c1], { suite_due: true }),
+      pas: [
+        ok(seance([c1], { suite_due: true, prochain_outil: 'get_setup_state' }), true),
+        ok(seance([c1, lecture], { suite_due: true }), true),
+        ok(seance([c1, lecture, csm('m1', 'Je vous emmène sur vos campagnes.')], { suite_due: true, prochain_outil: 'emmener' }), true),
+        ok(seance([c1, lecture, csm('m1', 'Je vous emmène sur vos campagnes.'), outil('o2', 'emmener', { emmener: '/campaigns' })], { suite_due: true }), true),
+        ok(seance([c1, lecture, csm('m1', 'Je vous emmène sur vos campagnes.'), outil('o2', 'emmener', { emmener: '/campaigns' }), csm('m2', 'Voici vos campagnes.')]), false),
+      ],
+    });
+    await page.goto('/accueil');
+    await page.getByTestId('bouton-csm').click();
+    await expect(page.getByTestId('colonne-csm')).toBeVisible();
+    await expect(page.getByTestId('csm-budget')).toHaveText(/10,00 € restants/);
+    await page.getByTestId('csm-saisie').fill('Je veux un agent IA');
+    await page.getByTestId('csm-envoyer').click();
+    await expect.poll(() => vu.messages[0]).toEqual({ texte: 'Je veux un agent IA', ecran: { cle: 'accueil', chemin: '/accueil' } });
+    await expect(page).toHaveURL(/\/campaigns/);
+    // Le panneau a suivi l'écran : la coquille de Campagnes le remonte ouvert, il relit la séance au serveur.
+    await expect(page.getByTestId('colonne-csm')).toBeVisible();
+    await expect(page.getByTestId('csm-message-csm').last()).toHaveText('Voici vos campagnes.');
+    await expect(page.getByTestId('csm-outil').first()).toContainText('Je lis votre espace');
+    expect(vu.pas).toBe(5);
+  });
+
+  test('🔴 un 409 « occupée » se relit, puis la boucle reprend', async ({ page }) => {
+    const c1 = client('c1', 'Continuez');
+    const vu = await monter(page, {
+      depart: seance([c1], { suite_due: true, en_cours: true }),
+      pas: [
+        { status: 409, body: { error: 'le CSM travaille encore', code: 'occupee' } },
+        ok(seance([c1, csm('m1', 'Fait.')]), false),
+      ],
+    });
+    await page.addInitScript(() => window.sessionStorage.setItem('mm.csm.ouvert', '1'));
+    await page.goto('/accueil');
+    await expect(page.getByTestId('csm-message-csm')).toHaveText('Fait.');
+    expect(vu.lectures).toBeGreaterThanOrEqual(1);
+    await expect(page.getByTestId('csm-erreur')).toHaveCount(0);
+  });
+
+  test('🔴 l’accord montre la destination, et part avec l’appel qu’il vise', async ({ page }) => {
+    const c1 = client('c1', 'Lisez mon site');
+    const vu = await monter(page, {
+      depart: seance([c1], {
+        accord: { appel_id: 'a1', outil: 'preview_site', arguments: '{"url":"https://exemple.fr"}', destination: 'https://exemple.fr', raison: 'sortie' },
+      }),
+      apresAccord: seance([c1], { suite_due: true, prochain_outil: 'preview_site' }),
+      pas: [ok(seance([c1, outil('o1', 'preview_site'), csm('m1', 'Votre site parle de rendez-vous.')]), false)],
+    });
+    await page.addInitScript(() => window.sessionStorage.setItem('mm.csm.ouvert', '1'));
+    await page.goto('/accueil');
+    await expect(page.getByTestId('csm-accord')).toContainText('hors de Messaging Me');
+    await expect(page.getByTestId('csm-accord-destination')).toHaveText('https://exemple.fr');
+    await page.getByTestId('csm-accorder').click();
+    await expect.poll(() => vu.accords).toEqual([{ appel_id: 'a1', accorde: true }]);
+    await expect(page.getByTestId('csm-message-csm')).toHaveText('Votre site parle de rendez-vous.');
+    await expect(page.getByTestId('csm-accord')).toHaveCount(0);
+  });
+
+  test('pendant la réponse à un accord, ses deux boutons sont désactivés : un seul accord part', async ({ page }) => {
+    const c1 = client('c1', 'Lisez mon site');
+    const vu = await monter(page, {
+      depart: seance([c1], {
+        accord: { appel_id: 'a1', outil: 'preview_site', arguments: '{"url":"https://exemple.fr"}', destination: 'https://exemple.fr', raison: 'sortie' },
+      }),
+      apresAccord: seance([c1], { suite_due: true }),
+      delaiAccord: 1500,
+      pas: [ok(seance([c1, csm('m1', 'Lu.')]), false)],
+    });
+    await page.addInitScript(() => window.sessionStorage.setItem('mm.csm.ouvert', '1'));
+    await page.goto('/accueil');
+    await page.getByTestId('csm-accorder').click();
+    await expect(page.getByTestId('csm-accorder')).toBeDisabled();
+    await expect(page.getByTestId('csm-refuser')).toBeDisabled();
+    await page.getByTestId('csm-accorder').click({ force: true });
+    await expect(page.getByTestId('csm-message-csm')).toHaveText('Lu.');
+    expect(vu.accords).toHaveLength(1);
+    await expect(page.getByTestId('csm-erreur')).toHaveCount(0);
+  });
+
+  test('une boucle qui ne finit pas s’arrête à sa borne et le dit, avec « Réessayer »', async ({ page }) => {
+    const vu = await monter(page, { depart: seance([client('c1', 'Allez-y')], { suite_due: true }), pasSansFin: true });
+    await page.addInitScript(() => window.sessionStorage.setItem('mm.csm.ouvert', '1'));
+    await page.goto('/accueil');
+    await expect(page.getByTestId('csm-erreur')).toContainText('pause');
+    await expect(page.getByTestId('csm-erreur').getByRole('button', { name: 'Réessayer' })).toBeVisible();
+    expect(vu.pas).toBe(60);
+  });
+
+  test('une colonne qui resserre l’écran au-delà de 1280 px, un volet posé sur le bord en dessous', async ({ page }) => {
+    await monter(page);
+    await page.addInitScript(() => window.sessionStorage.setItem('mm.csm.ouvert', '1'));
+    const position = () => page.getByTestId('colonne-csm').evaluate((el) => getComputedStyle(el).position);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/accueil');
+    await expect.poll(position).toBe('sticky');
+    await page.setViewportSize({ width: 1100, height: 900 });
+    await expect.poll(position).toBe('fixed');
+    const largeur = await page.getByTestId('colonne-csm').evaluate((el) => el.getBoundingClientRect().width);
+    expect(largeur).toBe(384);
+  });
+
+  test('le texte du CSM se lit mis en forme : gras et listes, même collées à leur phrase, sans astérisques', async ({ page }) => {
+    // Le modèle colle sa liste à la phrase qui l'annonce et numérote ses étapes (`blocsDuCsm`).
+    const texte = 'Je vois **trois** pistes :\n- un agent IA\n- un scénario\n\n1. Brancher\n2. Tester';
+    await monter(page, { depart: seance([client('c1', 'Que proposez-vous ?'), csm('m1', texte)]) });
+    await page.addInitScript(() => window.sessionStorage.setItem('mm.csm.ouvert', '1'));
+    await page.goto('/accueil');
+    const message = page.getByTestId('csm-message-csm');
+    await expect(message.locator('strong')).toHaveText('trois');
+    await expect(message.locator('ul > li')).toHaveText(['un agent IA', 'un scénario']);
+    await expect(message.locator('ol > li')).toHaveText(['Brancher', 'Tester']);
+    await expect(message).not.toContainText('**');
+  });
+
+  test('le guide « Bien démarrer » s’efface sous le panneau ouvert, et revient à sa fermeture', async ({ page }) => {
+    await monter(page);
+    await page.addInitScript(() => {
+      window.sessionStorage.setItem('mba.guide', JSON.stringify({ parcours: 'agent', etape: 0, replie: false, fini: false }));
+      window.sessionStorage.setItem('mm.csm.ouvert', '1');
+    });
+    await page.goto('/accueil');
+    await expect(page.getByTestId('colonne-csm')).toBeVisible();
+    const guide = page.locator('[data-testid="guide-carte"], [data-testid="guide-pastille"]');
+    await expect(guide).toHaveCount(0);
+    await page.getByTestId('csm-fermer').click();
+    await expect(guide.first()).toBeVisible();
+  });
+
+  test('un parcours « Bien démarrer » lancé panneau ouvert ferme le panneau et montre sa carte', async ({ page }) => {
+    await monter(page);
+    await page.addInitScript(() => window.sessionStorage.setItem('mm.csm.ouvert', '1'));
+    await page.goto('/accueil');
+    await expect(page.getByTestId('colonne-csm')).toBeVisible();
+    // Ce que fait `lancerParcours` (la checklist « Bien démarrer ») : l'état dans l'onglet, puis l'événement.
+    await page.evaluate(() => {
+      window.sessionStorage.setItem('mba.guide', JSON.stringify({ parcours: 'agent', etape: 0, replie: false, fini: false }));
+      window.dispatchEvent(new CustomEvent('mba:guide', { detail: 'agent' }));
+    });
+    await expect(page.getByTestId('colonne-csm')).toHaveCount(0);
+    await expect(page.locator('[data-testid="guide-carte"], [data-testid="guide-pastille"]').first()).toBeVisible();
+    expect(await page.evaluate(() => window.sessionStorage.getItem('mm.csm.ouvert'))).toBeNull();
+  });
+
+  test('une route absente dit que l’accompagnement n’est pas encore ouvert', async ({ page }) => {
+    await monter(page, { ouvrir: 'absente' });
+    await page.addInitScript(() => window.sessionStorage.setItem('mm.csm.ouvert', '1'));
+    await page.goto('/accueil');
+    await expect(page.getByTestId('csm-erreur')).toContainText('pas encore ouvert');
+  });
+
+  test('fermé, il reste fermé d’un écran à l’autre ; ouvert, il reste ouvert', async ({ page }) => {
+    await monter(page);
+    await page.goto('/accueil');
+    await expect(page.getByTestId('colonne-csm')).toHaveCount(0);
+    await page.getByTestId('bouton-csm').click();
+    await expect(page.getByTestId('colonne-csm')).toBeVisible();
+    await page.reload();
+    await expect(page.getByTestId('colonne-csm')).toBeVisible();
+    await page.getByTestId('csm-fermer').click();
+    await expect(page.getByTestId('colonne-csm')).toHaveCount(0);
+    await page.reload();
+    await expect(page.getByTestId('bouton-csm')).toBeVisible();
+    await expect(page.getByTestId('colonne-csm')).toHaveCount(0);
+  });
+
+  test('un membre qui n’est pas administrateur n’a pas le bouton', async ({ page }) => {
+    await monter(page, { role: 'agent' });
+    await page.goto('/contacts');
+    await expect(page.getByTestId('onglets')).toBeVisible();
+    await expect(page.getByTestId('bouton-csm')).toHaveCount(0);
+  });
+
+  test('la Free n’a pas le bouton', async ({ page }) => {
+    await monter(page, { offre: 'free' });
+    await page.goto('/accueil');
+    await expect(page.getByTestId('onglets')).toBeVisible();
+    await expect(page.getByTestId('bouton-csm')).toHaveCount(0);
+  });
+});

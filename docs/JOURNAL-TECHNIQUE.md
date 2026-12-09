@@ -5,6 +5,37 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-09 : le panneau du CSM dans la console (lot 4 du CSM, livraison 4.3)
+
+Troisième livraison du lot 4 (plan `docs/superpowers/plans/2026-12-09-csm-lot4-agent-dans-la-console.md`), poussée après
+le déploiement de la 4.2 dont elle appelle les routes (run 48352375856, migration 0356 relue en base point par point :
+colonnes, contraintes et cascades, l'index partiel `where ouverte`, aucune ligne ; routes montées, 401 sans session). Le
+bouton « Me faire accompagner » est dans l'entête de chaque écran, pour un admin d'une offre qui a les assistants (la
+condition de « Bien démarrer », hors observation). Le panneau est monté une seule fois par la coquille : colonne à
+droite au-delà de 1280 px (l'écran se resserre), volet posé sur le bord de 1024 à 1280 px, feuille pleine largeur en
+dessous ; ouvert ou fermé se garde dans l'onglet ; tant qu'il est ouvert, le bouton d'aide monte dans l'entête et la
+carte « Bien démarrer » se masque, et un parcours lancé le ferme. Il mène les pas tant que la suite est due en disant
+l'activité (`prochain_outil`, ajouté à la vue), ouvre l'écran où le CSM emmène et le suit, relit puis reprend sur un 409
+« occupée » ou un 524, s'arrête à 60 pas en le disant, dit « pas encore ouvert » sur une route absente, montre la fiche
+de besoin, le chantier, la page du oui (dont le clic reste à l'admin) et l'accord avec l'adresse visée. Côté serveur, ce
+que la relecture de la 4.2 avait demandé avant d'exposer l'agent : toute écriture attend l'accord de l'admin tant
+qu'une lecture de texte de tiers (messages, fiches et noms de contacts, contenu reçu par un webhook, commandes, erreurs,
+réponse d'un appel du système du client) reste entière dans le contexte du modèle, pour qu'une injection glissée dans un
+message de contact ne réécrive pas l'agent sans un clic ; la destination d'un essai de connecteur se lit en base,
+jamais dans les arguments de l'appel. Relu par un relecteur indépendant : aucun rouge, neuf jaunes. Corrigés dans le
+lot : la réponse d'un appel du système du client comptée comme texte de tiers (elle porte ce que ses clients y ont
+écrit), les arguments coupés à l'accord qui le disent, les boutons de l'accord désactivés pendant sa réponse (un second
+clic rendait « séance introuvable »), la pause annoncée à la borne de la boucle, le texte du CSM découpé ligne à ligne
+(`blocsDuCsm` : une liste collée à sa phrase, des étapes numérotées), et la colonne qui laissait 400 px à la page entre
+1024 et 1280 px. Écarté par décision écrite : le site que l'admin désigne ne compte pas comme texte de tiers (sa lecture
+attend déjà son accord). Au backlog : le texte de tiers qui survit dans ce que le modèle en a dit après sa réduction, la
+navigation répétée par deux onglets. Seize mutations, chacune fait échouer son test : huit côté serveur et texte (dont
+l'accord après lecture, la destination prise dans les arguments, un serveur MCP pris pour un système), huit dans le
+panneau (la reprise au montage, la route absente, le bouton d'un non-admin, l'état non gardé, l'écran où il emmène, le
+double clic, la pause, la mise en page). La suite de bout en bout complète, rejouée sur la console construite avant les
+corrections de la relecture (qui ne touchent que le panneau ouvert) : 2 280 verts ; le panneau rejoué ensuite : 13 verts.
+Essai réel à jouer : n° 369 de `docs/prive/ESSAIS-REELS.md`.
+
 ## 2026-12-09 : la séance du CSM de la console côté serveur (lot 4 du CSM, livraison 4.2, migration 0356)
 
 Deuxième livraison du lot 4 (plan `docs/superpowers/plans/2026-12-09-csm-lot4-agent-dans-la-console.md`), sans écran : la

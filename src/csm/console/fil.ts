@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import type { ChatMessage } from '../../agent/llm/chat-client';
 import { blocResultatOutil } from '../../agent/prompt';
+import { CATALOGUE_MCP } from '../../../web/lib/partage/catalogue-mcp';
 
 /**
  * LE FIL D'UNE SÉANCE DU CSM DE LA CONSOLE (lot 4, livraison 4.2) : ce que la personne a écrit, ce que le CSM a répondu
@@ -29,6 +30,30 @@ const TERMINAUX: ReadonlySet<EtatAppel> = new Set(['fait', 'inconnu', 'refuse', 
  * des contacts) et des données de contacts ; sans humain dans la boucle, une injection pourrait les faire sortir.
  */
 export const OUTILS_QUI_SORTENT: ReadonlySet<string> = new Set(['preview_site', 'import_site', 'test_connector_system', 'test_connector_call']);
+
+/**
+ * Les lectures qui rendent un texte que des TIERS ont écrit : les messages et les fiches des contacts (un nom de profil
+ * WhatsApp compris), le contenu qu'un webhook a reçu, une commande. Une injection y passe ; tant qu'un de ces résultats
+ * reste entier dans le contexte du modèle, toute écriture attend l'accord de l'admin (relecture de la 4.2 : un message
+ * de contact ne doit pas pouvoir réécrire l'agent en ligne sans un clic). `tests/csm-fil.test.ts` exige chaque nom dans la
+ * liste des outils de la console.
+ * ⚠️ HORS DE LA LISTE, PAR DÉCISION (relecture de la 4.3) : `preview_site` et `import_site`. Le site est celui que l'admin
+ * désigne, et sa lecture attend déjà son accord, l'adresse sous les yeux ; compter son texte ferait redemander chaque
+ * écriture du parcours « un agent depuis mon site », le plus fréquent. Limite connue, écrite au manuel : un texte de tiers
+ * réduit à une ligne peut survivre dans ce que le modèle en a dit (ses messages, la fiche).
+ */
+export const LECTURES_DE_TIERS: ReadonlySet<string> = new Set([
+  'list_conversations', 'get_conversation', 'get_messages', 'get_contact', 'find_contacts', 'get_contact_journey',
+  'list_incoming_webhooks', 'get_incoming_webhook', 'get_shopify_purchases',
+  // Les erreurs d'envoi nomment le contact (son nom de profil, qu'il écrit lui-même) ; celles des systèmes du client peuvent
+  // reprendre ce qu'un contact a saisi.
+  'list_delivery_errors', 'list_system_errors',
+  // La réponse du système du client (une commande, une fiche) porte ce que ses propres clients y ont écrit.
+  'test_connector_call',
+]);
+
+/** Pourquoi un appel attend l'accord de l'admin : il sort, ou il écrit après une lecture de tiers. */
+export type RaisonDAccord = 'sortie' | 'ecriture_apres_lecture';
 
 /** Bornes du fil. Au-delà de `MAX_ENTREES`, la séance se ferme pour en ouvrir une autre (un fil sans fin coûte à chaque pas). */
 export const MAX_ENTREES = 600;
@@ -87,6 +112,24 @@ export function appelsEnAttente(fil: readonly EntreeFil[]): AppelEnAttente[] {
 /** L'appel qui attend l'accord de l'admin, s'il y en a un. */
 export function accordAttendu(fil: readonly EntreeFil[]): AppelEnAttente | null {
   return appelsEnAttente(fil).find((a) => a.entree?.etat === 'a_accorder') ?? null;
+}
+
+/** Le contexte du modèle porte-t-il encore une lecture de tiers réussie, entière (pas réduite à une ligne) ? */
+export function texteDeTiersEnContexte(fil: readonly EntreeFil[]): boolean {
+  return fil.some((e) => e.role === 'outil' && e.etat === 'fait' && !e.erreur && LECTURES_DE_TIERS.has(e.outil)
+    && e.resultat !== RESULTAT_REDUIT);
+}
+
+/**
+ * Pourquoi cet appel attend l'accord de l'admin, ou `null` : il sort vers une adresse prise dans la conversation, ou c'est
+ * une écriture (un outil MCP de portée `mcp:write`) alors qu'une lecture de tiers est encore dans le contexte. Les outils
+ * de séance n'écrivent rien chez le client (la fiche de la séance, l'écran à ouvrir) : jamais.
+ */
+export function raisonDAccord(outil: string, fil: readonly EntreeFil[]): RaisonDAccord | null {
+  if (OUTILS_QUI_SORTENT.has(outil)) return 'sortie';
+  const fiche: { scope?: string } | undefined = Object.hasOwn(CATALOGUE_MCP, outil)
+    ? (CATALOGUE_MCP as Record<string, { scope?: string }>)[outil] : undefined;
+  return fiche?.scope === 'mcp:write' && texteDeTiersEnContexte(fil) ? 'ecriture_apres_lecture' : null;
 }
 
 /**

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { creerExecuteurCsm, executeurSansOutils, resultatDeLaReponse } from '../src/csm/console/executeur';
+import { adresseDEssai, creerExecuteurCsm, executeurSansOutils, resultatDeLaReponse } from '../src/csm/console/executeur';
 import { outilsDuCsmConsole } from '../src/csm/console/outils';
 import type { DepsMcp } from '../src/mcp/outils';
 
@@ -52,5 +52,44 @@ describe('la liste des outils, telle que le modèle la reçoit', () => {
   it('sans câblage MCP, chaque outil refuse au lieu de casser', async () => {
     expect(await executeurSansOutils.lister()).toEqual([]);
     expect(await executeurSansOutils.appeler({ tenantId: 't', userId: 'u', seanceId: 's' }, 'get_setup_state', {})).toMatchObject({ erreur: true });
+  });
+});
+
+describe('l’adresse d’un essai de connecteur, lue en base', () => {
+  const SYS = '11111111-1111-4111-8111-111111111111';
+  const MCP = '22222222-2222-4222-8222-222222222222';
+  const APPEL = '33333333-3333-4333-8333-333333333333';
+  const lus: string[] = [];
+  const deps = {
+    systemesApi: {
+      sources: {
+        parId: async (t: string, id: string) => {
+          lus.push(`${t}:${id}`);
+          if (t !== 'esp') return null;
+          if (id === SYS) return { id, kind: 'http', baseUrl: 'https://api.client.example/v1/' };
+          if (id === MCP) return { id, kind: 'mcp', baseUrl: 'https://mcp.client.example' };
+          return null;
+        },
+      },
+    },
+    appelsApi: { requetes: { parId: async (t: string, id: string) => (t === 'esp' && id === APPEL ? { id, sourceId: SYS, chemin: '/commandes/{numero}' } : null) } },
+  } as unknown as DepsMcp;
+  const ex = creerExecuteurCsm(deps);
+
+  it('le système de l’espace, suivi du chemin demandé ou de celui de l’appel', async () => {
+    expect(await ex.destination('esp', 'test_connector_system', { system_id: SYS, path: '/sante' })).toBe('https://api.client.example/v1/sante');
+    expect(await ex.destination('esp', 'test_connector_system', { system_id: SYS })).toBe('https://api.client.example/v1/');
+    expect(await ex.destination('esp', 'test_connector_call', { call_id: APPEL })).toBe('https://api.client.example/v1/commandes/{numero}');
+  });
+
+  it('rien pour un autre espace, un serveur MCP, un identifiant qui n’en est pas un ou un autre outil', async () => {
+    lus.length = 0;
+    expect(await ex.destination('autre', 'test_connector_system', { system_id: SYS })).toBeNull();
+    expect(await ex.destination('esp', 'test_connector_system', { system_id: MCP })).toBeNull();
+    expect(await ex.destination('esp', 'test_connector_system', { system_id: 'pas-un-uuid' })).toBeNull();
+    expect(await ex.destination('autre', 'test_connector_call', { call_id: APPEL })).toBeNull();
+    expect(await ex.destination('esp', 'preview_site', { url: 'https://a.fr' })).toBeNull();
+    expect(lus).toEqual([`autre:${SYS}`, `esp:${MCP}`]);
+    expect(adresseDEssai('https://a.fr///', '///b')).toBe('https://a.fr/b');
   });
 });

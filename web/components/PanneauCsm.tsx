@@ -1,0 +1,432 @@
+'use client';
+
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useT } from '@/lib/i18n';
+import { segmentsFiche } from '@/lib/aide-fiche';
+import { blocsDuCsm } from '@/lib/csm-texte';
+import { inputCls } from '@/lib/ui';
+import { ApiError } from '@/lib/http';
+import { CATALOGUE_MCP } from '@/lib/partage/catalogue-mcp';
+import {
+  accorderAuCsm, ecrireAuCsm, fermerSeanceCsm, lireSeanceCsm, ouvrirSeanceCsm, pasDuCsm,
+  type EcranCsm, type EntreeCsm, type EtatActionCsm, type SeanceCsm,
+} from '@/lib/api-csm';
+import { Bouton } from '@/components/Bouton';
+import { Icone } from '@/components/Icone';
+
+/**
+ * LE PANNEAU DU CSM (lot 4 du CSM virtuel, livraison 4.3) : la séance de l'admin, à côté de l'écran qu'il regarde. Monté
+ * une seule fois par `AppShell` (une colonne à droite au-delà de 1024 px, une feuille en surimpression en dessous), il se
+ * remonte à chaque page : la séance vit au serveur, il la relit et reprend la boucle là où elle en était.
+ *
+ * 🔴 LE PANNEAU MÈNE LA BOUCLE, un pas par requête (`pasDuCsm`) tant que la suite est due : un appel d'outil, ou un appel
+ * au modèle. Démonté (l'admin change d'écran, ou le CSM l'emmène ailleurs), il cesse de la mener après la requête en vol ;
+ * le panneau de la page suivante la reprend, et attend la fin de ce pas-là (409 `occupee`). Il ne clique jamais à la place
+ * de l'admin : la mise en ligne reste le bouton de la page du oui, et un appel qui attend l'accord n'est accordé que par
+ * ses boutons à lui.
+ * ⚠️ 409 `occupee` et 524 (le délai de Cloudflare) relisent l'état et reprennent ; 409 `pleine` demande une séance neuve ;
+ * une route absente (404 sans code, 503) dit que l'accompagnement n'est pas encore ouvert.
+ */
+
+/** Ce que le panneau dit d'un outil, en clair ; un outil absent d'ici se dit par sa portée (lecture ou réglage). */
+const VERBES: Readonly<Record<string, readonly [string, string]>> = {
+  get_setup_state: ['Je lis votre espace', 'Reading your workspace'],
+  noter_besoin: ['Je note votre besoin', 'Noting your need'],
+  lire_besoin: ['Je relis la recette de ce besoin', 'Reading the recipe for this need'],
+  lire_outils_du_client: ['Je relis comment brancher votre outil', 'Reading how to connect your tool'],
+  emmener: ['J’ouvre l’écran à côté', 'Opening the screen next to this panel'],
+  create_scenario: ['Je crée le scénario', 'Creating the scenario'],
+  update_scenario: ['Je règle le scénario', 'Adjusting the scenario'],
+  simulate_scenario: ['Je teste le scénario', 'Testing the scenario'],
+  create_template: ['Je prépare un modèle de message', 'Preparing a message template'],
+  create_agent: ['Je crée l’agent IA', 'Creating the AI agent'],
+  update_agent: ['Je règle l’agent IA', 'Adjusting the AI agent'],
+  test_agent: ['J’essaie l’agent IA', 'Trying the AI agent'],
+  preview_site: ['Je lis votre site', 'Reading your website'],
+  import_site: ['J’importe votre site dans la connaissance de l’agent', 'Importing your website into the agent’s knowledge'],
+  propose_go_live: ['Je prépare le bouton de mise en ligne', 'Preparing the go-live button'],
+  create_automation: ['Je prépare une automation', 'Preparing an automation'],
+  update_automation: ['Je règle l’automation', 'Adjusting the automation'],
+  set_default_responder: ['Je règle qui répond', 'Setting who answers'],
+  create_field: ['Je crée un champ de fiche', 'Creating a contact field'],
+  test_connector_system: ['J’essaie votre système', 'Testing your system'],
+  test_connector_call: ['J’essaie l’appel de votre système', 'Testing the call to your system'],
+  get_messages: ['Je lis des messages de vos contacts', 'Reading your contacts’ messages'],
+  get_conversation: ['Je lis une conversation', 'Reading a conversation'],
+  list_conversations: ['Je lis vos conversations', 'Reading your conversations'],
+};
+
+function libelleOutil(outil: string, t: (fr: string, en?: string) => string): string {
+  const verbe = VERBES[outil];
+  if (verbe) return t(verbe[0], verbe[1]);
+  const fiche = Object.hasOwn(CATALOGUE_MCP, outil) ? (CATALOGUE_MCP as Record<string, { scope?: string }>)[outil] : undefined;
+  return fiche?.scope === 'mcp:write' ? t('Je fais un réglage dans votre espace', 'Making a change in your workspace')
+    : t('Je consulte votre espace', 'Looking at your workspace');
+}
+
+const ETAT_ACTION: Readonly<Record<EtatActionCsm, readonly [string, string]>> = {
+  propose: ['Proposé', 'Proposed'],
+  valide: ['Validé', 'Approved'],
+  construit: ['Construit', 'Built'],
+  teste: ['Testé', 'Tested'],
+  en_ligne: ['En ligne', 'Live'],
+};
+
+/** Le chemin d'une adresse de la console, pour l'ouvrir à côté du panneau ; une adresse d'ailleurs ne s'ouvre pas. */
+function cheminDe(adresse: string): string | null {
+  try {
+    const url = new URL(adresse, window.location.origin);
+    return url.origin === window.location.origin && !url.pathname.startsWith('//') ? `${url.pathname}${url.search}${url.hash}` : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Le code d'un refus de la route (`occupee`, `pleine`, `introuvable`, `credit`, `plafond`), absent pour une route absente. */
+function codeDuRefus(err: unknown): string | null {
+  if (!(err instanceof ApiError)) return null;
+  const corps = err.corps as { code?: unknown } | null | undefined;
+  return typeof corps?.code === 'string' ? corps.code : null;
+}
+
+type Erreur = { texte: string; action: 'credit' | 'reprendre' | 'nouvelle' | null };
+
+const attendre = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
+
+/** Le texte du CSM mis en forme (`blocsDuCsm` : paragraphes, listes à puces ou numérotées, titres ; gras et code) ; jamais du HTML. */
+function TexteDuCsm({ texte }: { texte: string }) {
+  const enLigne = (t: string) => segmentsFiche(t).map((s, j) => (
+    s.gras ? <strong key={j} className="font-semibold">{s.texte}</strong>
+      : s.code ? <code key={j} className="rounded-controle bg-ink-100 px-1 text-xs">{s.texte}</code>
+        : <Fragment key={j}>{s.texte}</Fragment>
+  ));
+  return (
+    <>
+      {blocsDuCsm(texte).map((b, i) => {
+        if (b.type === 'titre') return <p key={i} className="font-semibold">{enLigne(b.texte)}</p>;
+        if (b.type === 'puces') return <ul key={i} className="list-disc space-y-1 pl-5">{b.items.map((it, j) => <li key={j}>{enLigne(it)}</li>)}</ul>;
+        if (b.type === 'numeros') return <ol key={i} className="list-decimal space-y-1 pl-5">{b.items.map((it, j) => <li key={j}>{enLigne(it)}</li>)}</ol>;
+        return <p key={i}>{b.lignes.map((l, j) => <Fragment key={j}>{j > 0 && <br />}{enLigne(l)}</Fragment>)}</p>;
+      })}
+    </>
+  );
+}
+
+/** Combien de pas une relance enchaîne au plus avant de rendre la main (le serveur borne déjà les pas par message). */
+const PAS_PAR_RELANCE = 60;
+
+export function PanneauCsm({ tenantId, ecranCle, onFermer }: { tenantId: string; ecranCle: string; onFermer: () => void }) {
+  const t = useT();
+  const router = useRouter();
+  const [seance, setSeance] = useState<SeanceCsm | null>(null);
+  const [erreur, setErreur] = useState<Erreur | null>(null);
+  const [travaille, setTravaille] = useState(false);
+  const [texte, setTexte] = useState('');
+  /** Une réponse d'accord en vol : ses deux boutons se désactivent (un second clic rendrait un 404 trompeur). */
+  const [accordEnCours, setAccordEnCours] = useState(false);
+  /** Les écrans déjà ouverts par `emmener` : relus au premier chargement, ils ne se rouvrent pas à chaque page. */
+  const emmenes = useRef<Set<string> | null>(null);
+  const enMarche = useRef(false);
+  const vivant = useRef(true);
+  const bas = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    vivant.current = true;
+    return () => { vivant.current = false; };
+  }, []);
+
+  /** Le refus dit à l'écran, ou `null` pour un refus qui se relit (409 `occupee`, 524). */
+  const erreurDe = useCallback((err: unknown): Erreur | null => {
+    const statut = err instanceof ApiError ? err.status : 0;
+    const code = codeDuRefus(err);
+    const message = err instanceof Error && err.message ? err.message : t('Le CSM ne répond pas.', 'The assistant is not responding.');
+    if ((statut === 409 && code === 'occupee') || statut === 524) return null;
+    if (statut === 402) return { texte: message, action: 'credit' };
+    if (statut === 409 || (statut === 404 && code === 'introuvable')) return { texte: message, action: 'nouvelle' };
+    if (statut === 404 || statut === 503) {
+      return { texte: t('L’accompagnement n’est pas encore ouvert sur votre espace.', 'Guidance is not open on your workspace yet.'), action: null };
+    }
+    return { texte: message, action: 'reprendre' };
+  }, [t]);
+
+  /** La séance relue : ouvre à côté du panneau l'écran qu'un pas vient de demander (une seule fois chacun). */
+  const recevoir = useCallback((s: SeanceCsm) => {
+    if (!vivant.current) return;
+    setSeance(s);
+    const vus = emmenes.current;
+    if (vus === null) {
+      emmenes.current = new Set(s.fil.filter((e) => e.role === 'outil' && e.emmener !== null).map((e) => e.id));
+      return;
+    }
+    for (const e of s.fil) {
+      if (e.role === 'outil' && e.emmener !== null && !vus.has(e.id)) {
+        vus.add(e.id);
+        router.push(e.emmener);
+      }
+    }
+  }, [router]);
+
+  /** Un pas après l'autre tant que la suite est due, et tant que le panneau est monté. */
+  const avancer = useCallback(async (id: string) => {
+    if (enMarche.current) return;
+    enMarche.current = true;
+    setTravaille(true);
+    setErreur(null);
+    try {
+      let suite = true;
+      for (let i = 0; i < PAS_PAR_RELANCE && vivant.current && suite; i++) {
+        try {
+          const r = await pasDuCsm(tenantId, id);
+          recevoir(r.seance);
+          suite = r.suite;
+        } catch (err) {
+          const e = erreurDe(err);
+          if (e !== null) {
+            if (vivant.current) setErreur(e);
+            suite = false;
+            break;
+          }
+          // Un pas tourne déjà (l'écran précédent, un autre onglet), ou Cloudflare a coupé l'attente : relire, puis reprendre.
+          await attendre(2000);
+          const r = await lireSeanceCsm(tenantId, id);
+          recevoir(r.seance);
+          suite = r.seance.suite_due;
+        }
+      }
+      // Arrêtée à sa borne, la suite encore due : le dire, et proposer de continuer (relecture de la 4.3).
+      if (suite && vivant.current) setErreur({ texte: t('Je fais une pause après une longue série d’étapes.', 'I am pausing after a long series of steps.'), action: 'reprendre' });
+    } catch (err) {
+      if (vivant.current) setErreur(erreurDe(err) ?? { texte: t('Le CSM ne répond pas.', 'The assistant is not responding.'), action: 'reprendre' });
+    } finally {
+      enMarche.current = false;
+      if (vivant.current) setTravaille(false);
+    }
+  }, [erreurDe, recevoir, t, tenantId]);
+
+  // Au montage : la séance ouverte (créée s'il n'y en a pas), et la boucle reprise si la suite est due.
+  const demarrer = useRef<() => void>(() => undefined);
+  demarrer.current = () => {
+    ouvrirSeanceCsm(tenantId)
+      .then((r) => {
+        recevoir(r.seance);
+        if (r.seance.suite_due) void avancer(r.seance.id);
+      })
+      .catch((err: unknown) => {
+        if (vivant.current) setErreur(erreurDe(err) ?? { texte: t('Réessayez dans un instant.', 'Try again in a moment.'), action: null });
+      });
+  };
+  useEffect(() => { demarrer.current(); }, [tenantId]);
+
+  useEffect(() => { bas.current?.scrollIntoView({ block: 'end' }); }, [seance?.fil.length, travaille]);
+
+  const ecran = (): EcranCsm => ({ cle: ecranCle, chemin: `${window.location.pathname}${window.location.search}` });
+
+  const envoyer = async () => {
+    const message = texte.trim();
+    if (!seance || message === '' || travaille) return;
+    setTexte('');
+    try {
+      const r = await ecrireAuCsm(tenantId, seance.id, message, ecran());
+      recevoir(r.seance);
+      await avancer(r.seance.id);
+    } catch (err) {
+      setTexte(message);
+      setErreur(erreurDe(err) ?? { texte: t('Le CSM travaille encore : renvoyez dans un instant.', 'The assistant is still working: send again in a moment.'), action: null });
+    }
+  };
+
+  const repondreAccord = async (accorde: boolean) => {
+    if (!seance?.accord || accordEnCours) return;
+    setAccordEnCours(true);
+    let suivante: string | null = null;
+    try {
+      const r = await accorderAuCsm(tenantId, seance.id, seance.accord.appel_id, accorde);
+      recevoir(r.seance);
+      suivante = r.seance.id;
+    } catch (err) {
+      setErreur(erreurDe(err) ?? { texte: t('Réponse non prise en compte : réessayez.', 'Answer not recorded: try again.'), action: null });
+    } finally {
+      if (vivant.current) setAccordEnCours(false);
+    }
+    if (suivante !== null) await avancer(suivante);
+  };
+
+  const nouvelleSeance = async () => {
+    try {
+      if (seance?.ouverte) await fermerSeanceCsm(tenantId, seance.id);
+      emmenes.current = null;
+      const r = await ouvrirSeanceCsm(tenantId);
+      recevoir(r.seance);
+      setErreur(null);
+    } catch (err) {
+      setErreur(erreurDe(err) ?? { texte: t('Séance non ouverte : réessayez.', 'Session not opened: try again.'), action: null });
+    }
+  };
+
+  const fiche = seance?.fiche ?? null;
+  const niveau = fiche?.niveau_choisi != null ? fiche.niveaux_proposes?.[fiche.niveau_choisi - 1] : undefined;
+  const actions = (fiche?.actions ?? []).filter((a) => typeof a.quoi === 'string' && a.quoi !== '');
+  const ecrans = (fiche?.ecrans ?? []).filter((e) => typeof e.quoi === 'string' && typeof e.ou === 'string');
+  const questions = (fiche?.questions_ouvertes ?? []).filter((q) => typeof q === 'string' && q !== '');
+  // La page du oui : le dernier `propose_go_live` réussi, qu'on ouvre à côté du panneau ; le clic reste celui de l'admin.
+  const pageDuOui = [...(seance?.fil ?? [])].reverse()
+    .find((e) => e.role === 'outil' && e.outil === 'propose_go_live' && e.etat === 'fait' && !e.erreur && e.ecran !== null);
+  const cheminDuOui = pageDuOui && pageDuOui.role === 'outil' && pageDuOui.ecran ? cheminDe(pageDuOui.ecran) : null;
+
+  return (
+    <div className="flex h-full min-h-0 flex-col" data-testid="panneau-csm">
+      <div className="flex items-start gap-2 border-b border-ink-200 px-4 py-3">
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-semibold text-ink-900">{t('Assistant IA de Messaging Me', 'Messaging Me AI assistant')}</p>
+          {seance && (
+            <p className="text-xs text-ink-500" data-testid="csm-budget">
+              {seance.budget.sur_credit
+                ? t('Sur votre crédit IA', 'On your AI credit')
+                : t(`Accompagnement offert : ${seance.budget.offert_restant_eur.toFixed(2).replace('.', ',')} € restants`,
+                  `Free guidance: €${seance.budget.offert_restant_eur.toFixed(2)} left`)}
+            </p>
+          )}
+        </div>
+        <button type="button" onClick={() => void nouvelleSeance()} className="rounded-controle p-1.5 text-ink-500 hover:bg-ink-100" data-testid="csm-nouvelle">
+          <Icone nom="ajouter" taille="petite" titre={t('Nouvelle séance', 'New session')} />
+        </button>
+        <button type="button" onClick={onFermer} className="rounded-controle p-1.5 text-ink-500 hover:bg-ink-100" data-testid="csm-fermer">
+          <Icone nom="fermer" taille="petite" titre={t('Fermer le panneau', 'Close the panel')} />
+        </button>
+      </div>
+
+      {fiche && typeof fiche.demande === 'string' && (
+        <details className="border-b border-ink-200 px-4 py-2 text-sm" data-testid="csm-fiche">
+          <summary className="cursor-pointer font-medium text-ink-900">{t('Votre besoin', 'Your need')}</summary>
+          <p className="mt-1 text-ink-700">« {fiche.demande} »</p>
+          {niveau?.titre && <p className="mt-1 text-ink-700">{t('Solution choisie :', 'Chosen solution:')} {niveau.titre}</p>}
+          {questions.length > 0 && (
+            <ul className="mt-1 list-inside list-disc text-ink-500">{questions.map((q, i) => <li key={i}>{q}</li>)}</ul>
+          )}
+        </details>
+      )}
+
+      {(actions.length > 0 || cheminDuOui) && (
+        <div className="border-b border-ink-200 px-4 py-2 text-sm" data-testid="csm-chantier">
+          <p className="font-medium text-ink-900">{t('Le chantier', 'The work')}</p>
+          <ul className="mt-1 space-y-1">
+            {actions.map((a, i) => (
+              <li key={i} className="flex items-center gap-2 text-ink-700">
+                <span className="shrink-0 rounded-full bg-ink-100 px-2 py-0.5 text-xs text-ink-700">
+                  {a.etat && ETAT_ACTION[a.etat] ? t(ETAT_ACTION[a.etat][0], ETAT_ACTION[a.etat][1]) : t('Prévu', 'Planned')}
+                </span>
+                <span className="min-w-0 flex-1">{a.quoi}</span>
+              </li>
+            ))}
+          </ul>
+          {ecrans.length > 0 && (
+            <ul className="mt-2 space-y-0.5 text-xs text-ink-500">
+              {ecrans.map((e, i) => {
+                const chemin = e.ou ? cheminDe(e.ou) : null;
+                return <li key={i}>{e.quoi} : {chemin ? <Link href={chemin} className="text-brand-700 underline">{t('ouvrir', 'open')}</Link> : e.ou}</li>;
+              })}
+            </ul>
+          )}
+          {cheminDuOui && (
+            <Link href={cheminDuOui} className="mt-2 inline-block rounded-controle bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-700" data-testid="csm-oui">
+              {t('Ouvrir la page de mise en ligne', 'Open the go-live page')}
+            </Link>
+          )}
+        </div>
+      )}
+
+      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-3 text-sm" data-testid="csm-fil">
+        {seance && seance.fil.length === 0 && (
+          <p className="text-ink-500">
+            {t('Dites en une phrase ce que vous voulez mettre en place sur WhatsApp : je regarde votre espace, je vous propose des solutions, puis je les construis avec vous. Je suis une IA : relisez ce que je propose avant de le mettre en ligne.',
+              'Say in one sentence what you want to set up on WhatsApp: I look at your workspace, suggest solutions, then build them with you. I am an AI: review what I suggest before putting it live.')}
+          </p>
+        )}
+        {(seance?.fil ?? []).map((e: EntreeCsm) => {
+          if (e.role === 'client') {
+            return (
+              <div key={e.id} className="flex justify-end">
+                <p className="max-w-[85%] whitespace-pre-wrap rounded-carte bg-brand-50 px-3 py-2 text-ink-900" data-testid="csm-message-client">{e.texte}</p>
+              </div>
+            );
+          }
+          if (e.role === 'csm') {
+            return (
+              <div key={e.id} className="max-w-[85%] space-y-2 rounded-carte bg-ink-50 px-3 py-2 text-ink-900" data-testid="csm-message-csm">
+                <TexteDuCsm texte={e.texte} />
+              </div>
+            );
+          }
+          const lien = e.emmener ?? (e.ecran ? cheminDe(e.ecran) : null);
+          return (
+            <p key={e.id} className={`flex items-center gap-1.5 text-xs ${e.erreur ? 'text-danger-700' : 'text-ink-500'}`} data-testid="csm-outil">
+              <Icone nom={e.erreur ? 'attention' : e.etat === 'fait' ? 'valide' : 'chrono'} taille="petite" />
+              <span>{libelleOutil(e.outil, t)}</span>
+              {e.etat === 'refuse' && <span>{t('(refusé)', '(refused)')}</span>}
+              {lien && <Link href={lien} className="text-brand-700 underline">{t('voir', 'view')}</Link>}
+            </p>
+          );
+        })}
+        {travaille && (
+          <p className="text-xs text-ink-500" data-testid="csm-travaille">
+            {seance?.prochain_outil ? `${libelleOutil(seance.prochain_outil, t)}…` : t('Je réfléchis…', 'Thinking…')}
+          </p>
+        )}
+        <div ref={bas} />
+      </div>
+
+      {seance?.accord && (
+        <div className="border-t border-alerte-300 bg-alerte-50 px-4 py-3 text-sm" data-testid="csm-accord">
+          <p className="font-medium text-alerte-900">
+            {seance.accord.raison === 'sortie'
+              ? t('Le CSM veut appeler une adresse hors de Messaging Me :', 'The assistant wants to call an address outside Messaging Me:')
+              : t('Le CSM a lu des messages ou des fiches de vos contacts ; avant de faire ce réglage, il vous demande votre accord :',
+                'The assistant read your contacts’ messages or records; before making this change, it asks for your consent:')}
+          </p>
+          <p className="mt-1 text-ink-900">{libelleOutil(seance.accord.outil, t)}</p>
+          {seance.accord.destination && <p className="mt-1 break-all font-medium text-ink-900" data-testid="csm-accord-destination">{seance.accord.destination}</p>}
+          <details className="mt-1 text-xs text-ink-700">
+            <summary className="cursor-pointer">{t('Le détail', 'Details')}</summary>
+            <pre className="mt-1 max-h-32 overflow-auto whitespace-pre-wrap break-all" data-testid="csm-accord-arguments">{seance.accord.arguments}</pre>
+          </details>
+          <div className="mt-2 flex gap-2">
+            <Bouton taille="petite" onClick={() => void repondreAccord(true)} disabled={accordEnCours} enCours={accordEnCours} data-testid="csm-accorder">{t('Autoriser', 'Allow')}</Bouton>
+            <Bouton taille="petite" variante="secondaire" onClick={() => void repondreAccord(false)} disabled={accordEnCours} data-testid="csm-refuser">{t('Refuser', 'Refuse')}</Bouton>
+          </div>
+        </div>
+      )}
+
+      {erreur && (
+        <div className="border-t border-danger-200 bg-danger-50 px-4 py-2 text-sm text-danger-700" data-testid="csm-erreur">
+          <p>{erreur.texte}</p>
+          {erreur.action === 'credit' && <Link href="/offre?tab=credit" className="font-medium underline">{t('Recharger le crédit IA', 'Top up the AI credit')}</Link>}
+          {erreur.action === 'reprendre' && seance && (
+            <button type="button" className="font-medium underline" onClick={() => void avancer(seance.id)}>{t('Réessayer', 'Retry')}</button>
+          )}
+          {erreur.action === 'nouvelle' && (
+            <button type="button" className="font-medium underline" onClick={() => void nouvelleSeance()}>{t('Ouvrir une nouvelle séance', 'Open a new session')}</button>
+          )}
+        </div>
+      )}
+
+      <form className="flex gap-2 border-t border-ink-200 px-4 py-3" onSubmit={(ev) => { ev.preventDefault(); void envoyer(); }}>
+        <textarea
+          value={texte}
+          onChange={(ev) => setTexte(ev.target.value)}
+          onKeyDown={(ev) => { if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); void envoyer(); } }}
+          rows={2}
+          maxLength={4000}
+          placeholder={t('Votre message', 'Your message')}
+          className={`${inputCls} min-h-0 flex-1 resize-none`}
+          disabled={!seance || travaille || !seance.ouverte}
+          data-testid="csm-saisie"
+        />
+        <Bouton type="submit" taille="petite" disabled={!seance || travaille || texte.trim() === ''} data-testid="csm-envoyer">
+          {t('Envoyer', 'Send')}
+        </Bouton>
+      </form>
+    </div>
+  );
+}

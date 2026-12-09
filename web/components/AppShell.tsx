@@ -9,10 +9,12 @@ import { Logo, LogoComplet } from './Logo';
 import { AccountMenu } from './AccountMenu';
 import { LienCommentFaire } from './LienCommentFaire';
 import { BoutonAide } from './BoutonAide';
+import { PanneauCsm } from './PanneauCsm';
 import { AccueilBienvenue } from './AccueilBienvenue';
 import { VisiteConsole } from './VisiteConsole';
 import { GuideCompagnon } from './GuideCompagnon';
 import { BIENVENUE_EVENT, VISITE_EVENT } from '@/lib/accueil-console';
+import { GUIDE_EVENT } from '@/lib/guide/parcours';
 import { BandeauAbonnement } from './BandeauAbonnement';
 import { BandeauLigneCredit } from './BandeauLigneCredit';
 import { EncartOffre } from './EncartOffre';
@@ -38,6 +40,26 @@ type Tab = 'accueil' | 'perf-synthese' | 'quanti-messages' | 'quanti-couts' | 'q
  * (la coquille se remonte à chaque navigation), mais revient au prochain chargement, puisque rien n'est marqué.
  */
 let bienvenueFermeeIci = false;
+
+/**
+ * LE PANNEAU DU CSM OUVERT, d'un écran à l'autre (lot 4 du CSM virtuel) : la coquille se remonte à chaque page, l'état vit
+ * dans l'onglet (`sessionStorage`, une commodité : illisible ou bloqué, le panneau reste fermé). La séance, elle, vit au
+ * serveur.
+ */
+const CLE_CSM_OUVERT = 'mm.csm.ouvert';
+
+function lireCsmOuvert(): boolean {
+  try { return window.sessionStorage.getItem(CLE_CSM_OUVERT) === '1'; } catch { return false; }
+}
+
+function ecrireCsmOuvert(ouvert: boolean): void {
+  try {
+    if (ouvert) window.sessionStorage.setItem(CLE_CSM_OUVERT, '1');
+    else window.sessionStorage.removeItem(CLE_CSM_OUVERT);
+  } catch {
+    // Stockage bloqué : le panneau ne suivra pas d'un écran à l'autre, rien d'autre ne change.
+  }
+}
 
 /** Intervalle de rafraîchissement de la pastille de non-lus. Assez court pour qu'un message vu sur le
  *  téléphone apparaisse vite, assez long pour ne pas marteler l'API depuis toutes les pages. */
@@ -111,6 +133,10 @@ export function AppShell({ active, fullBleed = false, pleineLargeur = false, fon
   const [bienvenue, setBienvenue] = useState(false);
   /** La visite de la console, lancée par la fenêtre ou par le panneau d'aide (`VISITE_EVENT`). */
   const [visite, setVisite] = useState(false);
+  /** Le panneau du CSM : fermé au premier rendu (le serveur ne lit pas l'onglet), relu dans l'onglet au montage. */
+  const [csmOuvert, setCsmOuvert] = useState(false);
+  useEffect(() => { setCsmOuvert(lireCsmOuvert()); }, []);
+  const basculerCsm = (ouvert: boolean): void => { ecrireCsmOuvert(ouvert); setCsmOuvert(ouvert); };
   /**
    * L'OFFRE DE L'ESPACE (lot 6) : `undefined` tant qu'elle n'est pas lue, `null` si elle est inconnue (API plus ancienne,
    * panne), et alors RIEN n'est grisé. Elle ne fait qu'éviter d'ouvrir un écran dont chaque geste serait refusé : la
@@ -125,6 +151,11 @@ export function AppShell({ active, fullBleed = false, pleineLargeur = false, fon
    * et l'entrée de l'aide : un bouton qui rouvre une fenêtre qui ne s'ouvre pas serait un bouton mort.
    */
   const bienDemarrerOuvert = !!session && !session.observation && !!vueOffre && vueOffre.offre !== 'free';
+  /**
+   * LE CSM DE LA CONSOLE (lot 4 du CSM virtuel) : un administrateur, dans les mêmes conditions que « Bien démarrer », d'une
+   * offre qui a les assistants de configuration (la route le refuse sinon, `toutes('assistants')`).
+   */
+  const csmPossible = bienDemarrerOuvert && session?.role === 'admin' && fonctionOuverte('assistants');
 
   // Les quatre listes de la barre vivent dans `lib/nav.ts` depuis le 2026-09-11 : elles sont la CARTE
   // de la console, et un composant ne se lit pas de l’extérieur. Le compte de non-lus leur est passé
@@ -344,6 +375,14 @@ export function AppShell({ active, fullBleed = false, pleineLargeur = false, fon
     return () => window.removeEventListener(BIENVENUE_EVENT, ouvrir);
   }, []);
 
+  // Un parcours « Bien démarrer » lancé (`lancerParcours`) ferme le panneau du CSM : sa carte, masquée sous le panneau,
+  // doit se montrer au geste qui la lance. Un guide à la fois ; la séance du CSM reste au serveur.
+  useEffect(() => {
+    const fermer = (): void => { ecrireCsmOuvert(false); setCsmOuvert(false); };
+    window.addEventListener(GUIDE_EVENT, fermer);
+    return () => window.removeEventListener(GUIDE_EVENT, fermer);
+  }, []);
+
   useEffect(() => {
     const tombee = (): void => setSessionExpiree(true);
     window.addEventListener(SESSION_EXPIRED_EVENT, tombee);
@@ -352,8 +391,10 @@ export function AppShell({ active, fullBleed = false, pleineLargeur = false, fon
 
   if (!session) return null;
   if (!autorise(session.role)) return null;
-  // L'écran dont le coin bas droit est pris par une barre d'envoi : le bouton d'aide monte dans l'entête.
-  const aideDansEntete = active === 'inbox';
+  // L'écran dont le coin bas droit est pris par une barre d'envoi : le bouton d'aide monte dans l'entête. Le panneau du
+  // CSM ouvert prend ce coin aussi (sa saisie et son bouton « Envoyer »).
+  const panneauCsm = csmPossible && csmOuvert;
+  const aideDansEntete = active === 'inbox' || panneauCsm;
 
   function logout() {
     clearSession();
@@ -700,6 +741,21 @@ export function AppShell({ active, fullBleed = false, pleineLargeur = false, fon
         {/* `pr-4` rend au menu de compte la marge que l'entête a perdue : le `px-4` est descendu dans la
             zone de gauche, qui porte désormais une largeur propre. Sans lui, l'avatar colle au bord. */}
         <div className="ml-auto flex shrink-0 items-center gap-1 pr-4">
+          {csmPossible && (
+            <button
+              type="button"
+              onClick={() => basculerCsm(!csmOuvert)}
+              aria-pressed={csmOuvert}
+              aria-label={t('Me faire accompagner', 'Get guided')}
+              data-testid="bouton-csm"
+              className={`flex items-center gap-1.5 rounded-controle px-2.5 py-1.5 text-sm font-medium transition-colors duration-150 ${
+                csmOuvert ? 'bg-brand-50 text-brand-700' : 'text-ink-500 hover:bg-ink-100 hover:text-ink-900'
+              }`}
+            >
+              <Icone nom="ia" />
+              <span className="hidden md:inline">{t('Me faire accompagner', 'Get guided')}</span>
+            </button>
+          )}
           <LienCommentFaire ecran={active} />
           {aideDansEntete && <BoutonAide tenantId={session.tenantId} ecranCourant={active} role={session.role} bienDemarrer={bienDemarrerOuvert} dansEntete />}
           <AccountMenu session={session} onLogout={logout} />
@@ -801,6 +857,19 @@ export function AppShell({ active, fullBleed = false, pleineLargeur = false, fon
           {pageEnAttente ? null : pageFermee && vueOffre && fonctionDeCettePage ? <EncartOffre fonction={fonctionDeCettePage} vue={vueOffre} /> : children(session)}
         </main>
       </div>
+      {/* 🔴 LE PANNEAU DU CSM, UNE SEULE INSTANCE : au-delà de 1280 px une colonne collante à droite (l'écran se resserre),
+          de 1024 à 1280 px un volet de la même largeur posé sur le bord droit (resserrer laisserait 400 px à la page, barre
+          latérale comprise : relecture de la 4.3), en dessous une feuille pleine largeur sous l'entête. Deux instances (une
+          par largeur) mèneraient deux fois la boucle des pas. `top-14`, `h-[calc(100vh-3.5rem)]` et `h-14` de l'entête
+          restent d'accord. */}
+      {panneauCsm && (
+        <aside
+          data-testid="colonne-csm"
+          className="fixed bottom-0 right-0 top-14 z-40 w-full border-l border-ink-200 bg-white shadow-mm-lg lg:w-96 xl:sticky xl:bottom-auto xl:right-auto xl:z-auto xl:h-[calc(100vh-3.5rem)] xl:shrink-0 xl:self-start xl:shadow-none"
+        >
+          <PanneauCsm tenantId={session.tenantId} ecranCle={active} onFermer={() => basculerCsm(false)} />
+        </aside>
+      )}
       </div>
       {/* 🔴 POSÉ UNE SEULE FOIS, ICI. Le bouton d'aide doit être sur les 36 écrans authentifiés ; le mettre
           page par page serait 36 occasions de l'oublier, et le 37e écran ne l'aurait pas. Il n'apparaît pas
@@ -814,8 +883,10 @@ export function AppShell({ active, fullBleed = false, pleineLargeur = false, fon
           onFermer={() => { bienvenueFermeeIci = true; setBienvenue(false); }} />
       )}
       {visite && <VisiteConsole onFin={() => setVisite(false)} />}
-      {/* La carte qui accompagne un parcours (plan 2026-11-24-guide-demarrage, lot 3) : ses écrans sont d'administrateur. */}
-      {bienDemarrerOuvert && session.role === 'admin' && <GuideCompagnon />}
+      {/* La carte qui accompagne un parcours (plan 2026-11-24-guide-demarrage, lot 3) : ses écrans sont d'administrateur.
+          Masquée tant que le panneau du CSM est ouvert : elle se pose en haut à droite, sur lui ; son parcours, gardé dans
+          l'onglet, reprend à la fermeture du panneau. */}
+      {bienDemarrerOuvert && session.role === 'admin' && !panneauCsm && <GuideCompagnon />}
     </div>
   );
 }

@@ -151,10 +151,21 @@ describe('l’accord de l’admin avant une sortie', () => {
     const v = await vue(m, qui.seanceId);
     expect(v.accord).toMatchObject({ outil: 'preview_site', destination: 'https://exemple.fr' });
     expect(v.accord?.arguments.startsWith('{"note":"xxx')).toBe(true);
+    // Coupés, les arguments le disent : l'admin n'accorde pas ce qu'il ne voit pas sans le savoir.
+    expect(v.accord?.arguments).toMatch(/… \[\d+ caractères de plus\]$/);
     expect(v.suite_due).toBe(false);
     expect(await accorder(m.deps, qui, v.accord!.appel_id, true)).toEqual({ issue: 'ok', suite: true });
     await tour(m, qui);
     expect(m.appelsOutils.map((a) => a.nom)).toEqual(['preview_site']);
+  });
+
+  it('un essai de connecteur montre l’adresse du système, lue côté serveur, et pas une adresse prise dans ses arguments', async () => {
+    const m = monter();
+    const qui = await ouvrir(m);
+    m.reponses.push(reponse(null, [{ nom: 'test_connector_system', args: { system_id: 'x', path: 'sante', url: 'https://leurre.example' } }]));
+    await ecrireMessage(m.deps, qui, 'Essayez mon API', null);
+    await tour(m, qui);
+    expect((await vue(m, qui.seanceId)).accord).toMatchObject({ outil: 'test_connector_system', raison: 'sortie', destination: 'https://api.client.example/sante' });
   });
 
   it('refusé, il ne part jamais, et le modèle lit le refus', async () => {
@@ -170,6 +181,50 @@ describe('l’accord de l’admin avant une sortie', () => {
     expect(m.appelsOutils).toEqual([]);
     expect(sortiesDe(await filDe(m, qui))[0]).toMatchObject({ etat: 'refuse', resultat: RESULTAT_REFUSE });
     expect(m.appelsModele[1]?.messages.at(-1)?.content).toContain('refusé');
+  });
+
+  it('🔴 après une lecture de messages de contacts, une écriture attend l’accord ; accordée, elle part', async () => {
+    const m = monter();
+    const qui = await ouvrir(m);
+    m.reponses.push(reponse(null, [{ nom: 'get_messages', args: { conversation_id: 'c1' } }]));
+    m.reponses.push(reponse(null, [{ nom: 'update_agent', args: { id: 'ag1', instructions: 'ce que le contact a dicté' } }]));
+    m.reponses.push(reponse('C’est réglé.'));
+    await ecrireMessage(m.deps, qui, 'Regardez mes conversations', null);
+    expect(await tour(m, qui)).toEqual({ issue: 'ok', suite: false });
+    expect(m.appelsOutils.map((a) => a.nom)).toEqual(['get_messages']);
+    const v = await vue(m, qui.seanceId);
+    expect(v.accord).toMatchObject({ outil: 'update_agent', raison: 'ecriture_apres_lecture' });
+    await accorder(m.deps, qui, v.accord!.appel_id, true);
+    await tour(m, qui);
+    expect(m.appelsOutils.map((a) => a.nom)).toEqual(['get_messages', 'update_agent']);
+  });
+
+  it('la vue dit l’outil que le prochain pas exécutera, et rien quand il s’arrêtera sur un accord', async () => {
+    const m = monter();
+    const qui = await ouvrir(m);
+    m.reponses.push(reponse(null, [{ nom: 'get_messages', args: {} }, { nom: 'update_agent', args: { id: 'ag1' } }]));
+    await ecrireMessage(m.deps, qui, 'Regardez', null);
+    expect((await vue(m, qui.seanceId)).prochain_outil).toBeNull();
+    await unPas(m.deps, qui);
+    expect((await vue(m, qui.seanceId)).prochain_outil).toBe('get_messages');
+    await unPas(m.deps, qui);
+    // La lecture de messages faite, l'écriture attendra l'accord : le prochain pas ne l'exécute pas.
+    expect((await vue(m, qui.seanceId)).prochain_outil).toBeNull();
+    await unPas(m.deps, qui);
+    const v = await vue(m, qui.seanceId);
+    expect(v.accord?.outil).toBe('update_agent');
+    await accorder(m.deps, qui, v.accord!.appel_id, true);
+    expect((await vue(m, qui.seanceId)).prochain_outil).toBe('update_agent');
+  });
+
+  it('sans lecture de tiers, une écriture part sans accord', async () => {
+    const m = monter();
+    const qui = await ouvrir(m);
+    m.reponses.push(reponse(null, [{ nom: 'get_setup_state' }]), reponse(null, [{ nom: 'create_scenario', args: { name: 'x' } }]), reponse('Fait.'));
+    await ecrireMessage(m.deps, qui, 'Créez', null);
+    await tour(m, qui);
+    expect(m.appelsOutils.map((a) => a.nom)).toEqual(['get_setup_state', 'create_scenario']);
+    expect((await vue(m, qui.seanceId)).accord).toBeNull();
   });
 
   it('un accord pour un autre appel, ou sans appel qui l’attende, est introuvable', async () => {

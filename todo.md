@@ -29,6 +29,15 @@
   contrôle par empreinte de carte). Décision de Julien : contrôler l'empreinte (Stripe la rend), ou accepter.
 - **Un outil qui répond en plus de 100 s** ferait dépasser le délai de Cloudflare à un pas (un pas n'exécute qu'un
   outil) : le panneau traite le 524 comme un 409 (4.3), aucun outil connu ne le fait aujourd'hui.
+
+## 🟡 Le CSM de la console, livraison 4.3 : ce que la relecture a laissé (2026-12-09)
+
+- **Un texte de tiers réduit à une ligne peut survivre dans ce que le modèle en a dit** (ses messages, la fiche de
+  besoin) : l'accord ne le demande plus après la réduction (`texteDeTiersEnContexte`). Pour fermer : tenir la séance
+  « lue » jusqu'à sa fermeture dès la première lecture de tiers (chaque écriture redemanderait l'accord pour le reste de
+  la séance). Limite écrite au manuel.
+- **Deux onglets sur la même séance ouvrent deux fois l'écran où le CSM emmène** (chacun son `router.push`) : le bail
+  sérialise les pas, rien ne se fait deux fois côté serveur ; seule la navigation se répète.
 ## 🟡 Les publicités depuis Claude : ce que la relecture de la 7.14 a laissé (2026-12-09)
 
 - **La route de la pause porte encore le plafond des opérations coûteuses**, contre le principe écrit sur elle-même

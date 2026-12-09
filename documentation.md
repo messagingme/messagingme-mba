@@ -8257,10 +8257,17 @@ unique sur les séances ouvertes), lue par l'espace ET la personne à chaque req
   bornée à `SORTIE_MAX_JETONS`), sous le délai de Cloudflare. 🔴 Un seul pas à la fois par séance : le bail (jeton et
   échéance en base, prolongés à chaque écriture, rendus avec le jeton ; une séance fermée n'accepte plus d'écriture).
   🔴 Un appel d'outil est marqué `en_cours` avant de partir : une marque sans résultat devient « inconnu », jamais
-  rejouée. Ses identifiants sont les nôtres, jamais ceux du fournisseur. 🔴 Les outils qui sortent vers une adresse
-  prise dans la conversation (`OUTILS_QUI_SORTENT`) s'arrêtent en `a_accorder` jusqu'au clic de l'admin
-  (`POST …/accord`), la destination montrée à part. Un message de la personne annule ce qui n'a pas commencé (l'ordre
-  que le modèle exige : un résultat par appel, avant tout message).
+  rejouée. Ses identifiants sont les nôtres, jamais ceux du fournisseur. 🔴 **L'accord de l'admin** (`raisonDAccord`,
+  `src/csm/console/fil.ts`) : un outil qui sort vers une adresse prise dans la conversation (`OUTILS_QUI_SORTENT`), et
+  toute écriture (portée `mcp:write`) tant qu'une lecture de texte de tiers (`LECTURES_DE_TIERS` : messages, fiches et
+  noms de contacts, contenu reçu par un webhook, commandes, erreurs, réponse d'un appel du système du client) reste
+  entière dans le contexte du modèle, s'arrêtent en `a_accorder` jusqu'au clic de l'admin (`POST …/accord`) : une
+  injection glissée dans un message de contact ne réécrit pas l'agent sans un clic. ⚠️ Le site que l'admin désigne
+  (`preview_site`, `import_site`) n'en est pas, par décision : sa lecture attend déjà l'accord, l'adresse affichée.
+  ⚠️ Limite connue : un texte de tiers réduit à une ligne peut survivre dans ce que le modèle en a dit (ses messages, la
+  fiche). Les arguments montrés à l'accord sont coupés à 1 000 caractères, et le disent. La destination se montre à part ; celle d'un essai de connecteur se lit
+  en base (l'adresse du système, `destination` de l'exécuteur), jamais dans ses arguments. Un message de la personne
+  annule ce qui n'a pas commencé (l'ordre que le modèle exige : un résultat par appel, avant tout message).
 - 🔴 **La consigne reste identique d'un pas à l'autre** (le texte de la console et la date), une marque de cache posée
   après elle (`cache_control`) : les outils et elle se relisent au dixième du prix. L'écran affiché voyage avec le
   message de la personne, vérifié (`cheminDeLaConsole`) ; le budget reste au panneau ; le fil ne se réduit qu'à un
@@ -8273,6 +8280,16 @@ unique sur les séances ouvertes), lue par l'espace ET la personne à chaque req
 - **Le fil** garde ses 8 derniers résultats d'outils entiers, réduit les plus anciens à une ligne en base, tronque un
   résultat à 24 000 caractères, et s'efface après 30 jours sans activité (`CSM_SEANCES_RETENTION_DAYS`, le balayage
   de rétention du worker). `CSM_MODELE` vide ferme l'accompagnement : les routes ne sont pas montées.
+- **Le panneau** (`web/components/PanneauCsm.tsx`, client `web/lib/api-csm.ts`) : le bouton « Me faire accompagner »
+  de l'entête, pour un admin d'une offre qui a les assistants, hors observation (la condition de « Bien démarrer »).
+  🔴 `AppShell` le monte UNE fois : colonne collante à droite au-delà de 1280 px (l'écran se resserre), volet de même
+  largeur posé sur le bord de 1024 à 1280 px, feuille pleine largeur en dessous (deux instances mèneraient deux fois la
+  boucle) ; ouvert ou fermé se garde dans l'onglet (`sessionStorage`). Tant qu'il est ouvert, le bouton d'aide monte
+  dans l'entête et la carte « Bien démarrer » (`GuideCompagnon`) se masque ; un parcours lancé (`GUIDE_EVENT`) le ferme.
+  Le texte du CSM se découpe par `blocsDuCsm` (`web/lib/csm-texte.ts`). Il mène les pas tant que la suite est due, dit l'activité
+  (`prochain_outil` de la vue), ouvre l'écran où le CSM emmène ; démonté, il cesse après la requête en vol et le
+  panneau de la page suivante reprend (409 `occupee` et 524 relisent puis reprennent) ; arrêté à sa borne de 60 pas, il
+  le dit et propose de continuer. Route absente : « pas encore ouvert ». Il ne clique jamais à la place de l'admin : la page du oui s'ouvre, le clic reste le sien.
 
 ---
 

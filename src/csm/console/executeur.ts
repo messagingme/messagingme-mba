@@ -1,6 +1,8 @@
 import type { OutilExpose } from '../../agent/llm/chat-client';
 import type { DepsMcp } from '../../mcp/outils';
 import { traiterMessage, type ContexteMcp, type ReponseRpc } from '../../mcp/serveur';
+import { connecteurHttp } from '../../http/agent-sources';
+import { estUuid } from '../../http/scope';
 import { outilsDuCsmConsole } from './outils';
 
 /**
@@ -29,6 +31,17 @@ export interface ExecuteurOutilsCsm {
   /** Les outils MCP de la console, tels que le modèle les reçoit (leur schéma, celui que `tools/list` annonce). */
   lister(): Promise<OutilExpose[]>;
   appeler(qui: AppelantCsm, nom: string, args: Record<string, unknown>): Promise<ResultatOutilCsm>;
+  /**
+   * Où un essai de connecteur partirait, lu en base : l'adresse du système, suivie du chemin demandé (`test_connector_system`)
+   * ou de celui de l'appel enregistré (`test_connector_call`). Le panneau la montre avant l'accord ; `null` pour tout autre
+   * outil, ou un système introuvable dans l'espace (l'essai le refusera).
+   */
+  destination(tenantId: string, nom: string, args: Record<string, unknown>): Promise<string | null>;
+}
+
+/** L'adresse d'un système suivie d'un chemin, pour la lire : une seule barre entre les deux. */
+export function adresseDEssai(base: string, chemin: string): string {
+  return `${base.replace(/\/+$/, '')}/${chemin.replace(/^\/+/, '')}`;
 }
 
 const SCOPES: string[] = ['mcp:read', 'mcp:write'];
@@ -97,6 +110,24 @@ export function creerExecuteurCsm(deps: DepsMcp): ExecuteurOutilsCsm {
       const r = await traiterMessage(deps, contexte(qui), { jsonrpc: '2.0', id: compteur, method: 'tools/call', params: { name: nom, arguments: args } });
       return resultatDeLaReponse(r);
     },
+    async destination(tenantId, nom, args) {
+      const id = (cle: string): string | null => {
+        const v = args[cle];
+        return typeof v === 'string' && estUuid(v) ? v : null;
+      };
+      if (nom === 'test_connector_system') {
+        const systeme = id('system_id');
+        const s = systeme === null ? null : await connecteurHttp(deps.systemesApi, tenantId, systeme);
+        return s === null ? null : adresseDEssai(s.baseUrl, typeof args.path === 'string' ? args.path : '/');
+      }
+      if (nom === 'test_connector_call') {
+        const appel = id('call_id');
+        const r = appel === null ? null : await deps.appelsApi.requetes.parId(tenantId, appel);
+        const s = r === null ? null : await connecteurHttp(deps.systemesApi, tenantId, r.sourceId);
+        return s === null || r === null ? null : adresseDEssai(s.baseUrl, r.chemin);
+      }
+      return null;
+    },
   };
 }
 
@@ -104,4 +135,5 @@ export function creerExecuteurCsm(deps: DepsMcp): ExecuteurOutilsCsm {
 export const executeurSansOutils: ExecuteurOutilsCsm = {
   lister: async () => [],
   appeler: async () => ({ texte: 'Les outils de Messaging Me ne sont pas branchés sur ce serveur.', erreur: true, ecran: null }),
+  destination: async () => null,
 };
