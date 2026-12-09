@@ -5,6 +5,15 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-09 : banc de la base, la panne de 10 min relue
+
+Les « 811 s après le pic » de l'étape 0 (DB-DEV-M) ne se comparent pas aux 123 s de l'étape 1. Dans l'épreuve,
+l'émetteur des 12 numéros tourne 1 500 s à environ 43 accusés/s, et le worker est arrêté de 310 à 910 s. Sur DB-DEV-M,
+le rattrapage déborde la fin de l'émission. Jusqu'à 1 500 s, la file ne baisse que de 16/s nets, pour 59/s vidés en
+brut. Elle ne tombe ensuite à 61/s que parce que plus rien n'arrive. Sous émission continue, la résorption prendrait
+environ 1 300 s. Sur DB-PRO2-XXS, le rattrapage finit pendant l'émission (157/s nets, environ 200/s bruts) : les 123 s
+y sont un vrai chiffre sous charge. Le « rattrapage à 57 à 61/s » de l'étape 0 est donc le débit brut du worker.
+
 ## 2026-12-09 : les groupes, leurs règles et le bot d'aide sortent du lot 7 (lot 7 du CSM, livraison 7.13)
 
 Trois familles de la table des offres supérieures (`tests/parite/offres-superieures.ts`) attendaient encore le lot 7 alors
