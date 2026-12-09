@@ -14,6 +14,11 @@
 - **Les tables que le certificat vérifie** (8) sont un sous-ensemble de celles que `purgerDans` vide : un test d'inventaire
   dérivé de la purge éviterait la dérive.
 - **Un horodatage par un tiers** (RFC 3161) des lignes du journal, si un client exige une preuve opposable.
+## 🟡 Le CSM de la console, livraison 4.1 : ce que la relecture a laissé (2026-12-09)
+
+- **Les cas types de la boutique Shopify disent « le CSM suit la compétence shopify »** (`src/csm/besoins/boutique-shopify.ts`) :
+  la console les lit tels quels dans la recette, à côté de la ligne qui dit que ces niveaux se montent avec Claude Code. Le
+  texte est commun à la compétence de Claude Code (identique octet pour octet) : à reformuler des deux côtés ensemble.
 ## 🟡 Les publicités depuis Claude : ce que la relecture de la 7.14 a laissé (2026-12-09)
 
 - **La route de la pause porte encore le plafond des opérations coûteuses**, contre le principe écrit sur elle-même

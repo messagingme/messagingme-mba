@@ -9388,8 +9388,8 @@ Ajouté par le lot 4 de l'API publique :
     `DROITS`, la connexion MCP comme étape 1 avec la commande de Codex ; Claude le recopie au lieu d'écrire son intro, et
     `tests/plugin-readme.test.ts` refuse un autre nombre de contacts que celui de la grille. « Ce que vous pouvez construire » s'écrit de même dans
     `scripts/plugin/construire.ts`, publié dans les deux pages développeurs et le README du plugin : chaque ligne que
-    Claude fait seul cite ses outils, et l'étiquette d'offre s'en dérive (`offreDeLaCarte`, qui lit la `fonction` de
-    l'outil ; elle ne voit pas ce qu'un outil ouvert en Free y rend en moins, `get_message_stats` sans coût ni détail,
+    Claude fait seul cite ses outils, et l'étiquette d'offre s'en dérive (`offreDeLaCarte`, `src/offres/offre-des-outils.ts`,
+    qui lit la `fonction` de l'outil ; elle ne voit pas ce qu'un outil ouvert en Free y rend en moins, `get_message_stats` sans coût ni détail,
     donc sa ligne ne le promet pas) ; `tests/plugin-readme.test.ts` exige chaque famille d'outils citée par une ligne.
     ⚠️ Un push des seuls `.md` de `plugin/` ne lance pas la CI
     (`paths-ignore`) : `plugin.yml` rejoue ces tests avant toute publication. 🔴 **Ce que la console et la vitrine font
@@ -9403,7 +9403,8 @@ Ajouté par le lot 4 de l'API publique :
     **La compétence du CSM, `accompagner`** (lot 2 du CSM virtuel, livraison 9) : `plugin/skills/accompagner/`, son
     `SKILL.md` court (la méthode, les modes, l'index des besoins) et ses fichiers d'appui lus à la demande (la fiche de
     besoin ; les règles des outils du client, puis un fichier par famille d'outils, `outils-du-client/<famille>.md` ; un
-    fichier par besoin), générés depuis `src/csm/` (catalogue, méthode, besoins) par `npm run plugin:generer`
+    fichier par besoin), générés depuis `src/csm/` (catalogue, méthode, besoins ; l'assemblage dans `src/csm/consigne.ts`,
+    que l'agent de la console lit aussi en variante `console`, `consigneDeLaConsole`) par `npm run plugin:generer`
     (`dossierDuCsm`, généré puis écrit à la place du dossier entier) ; `tests/plugin-csm.test.ts` exige chaque fichier égal
     à sa génération, aucun fichier de plus, et les besoins relus seuls (un premier jet ne se publie pas). Chaque fichier
     reste sous 40 Ko (`tests/csm-methode.test.ts`) : la table d'un seul tenant (70 Ko) dépassait ce que l'outil de

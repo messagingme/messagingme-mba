@@ -11,7 +11,7 @@ import type { FamilleOutil } from './outils-du-client';
  * source : la compétence de Claude Code et la consigne des lots 3 et 4 en sont générées, jamais retouchées à la main.
  *
  * 🔴 AUCUNE OFFRE NI AUCUN PRIX ÉCRITS. L'offre d'un niveau se dérive de ses outils là où on l'affiche (`offreDeLaCarte`,
- * par le générateur de la livraison 2), et `src/` n'importe rien de `scripts/`. Ce que le type ne peut pas dire (un outil
+ * `src/offres/offre-des-outils.ts`, que la consigne lit), et `src/` n'importe rien de `scripts/`. Ce que le type ne peut pas dire (un outil
  * servi, un prérequis vérifié par une lecture, une fiche qui existe, un nom conforme), `tests/csm-catalogue.test.ts` le
  * tient sur chaque besoin du catalogue.
  */

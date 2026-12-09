@@ -5,6 +5,32 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-09 : la consigne et les outils du CSM de la console (lot 4 du CSM, livraison 4.1)
+
+Première livraison du lot 4 (plan `docs/superpowers/plans/2026-12-09-csm-lot4-agent-dans-la-console.md`), pure : ni route
+ni migration. L'assemblage de la consigne du CSM passe de `scripts/csm/consigne.ts` à `src/csm/consigne.ts`, et
+`offreDeLaCarte` de `scripts/vitrine/offres-outils.ts` à `src/offres/offre-des-outils.ts`, parce que l'agent de la console
+les lira en production et que `src/` n'importe rien de `scripts/` ; les deux fichiers de `scripts/` ré-exportent. La
+méthode prend une variante `console` (`methode(cible)`) : ni compétence à suivre, ni permission de Claude Code, ni outil
+branché dans Claude, la page du oui ouverte à côté du panneau ; le texte de Claude Code reste identique octet pour octet
+(`tests/plugin-csm.test.ts`, et la relecture l'a mesuré sur l'ancien code). `consigneDeLaConsole` porte la méthode, le
+panneau, la fiche tenue par `noter_besoin`, l'index des besoins et les règles des outils du client ; la recette d'un
+besoin et la famille d'un outil se lisent à la demande, et un niveau monté avec Claude Code (une boutique Shopify, les
+rappels par l'application) s'y propose sans se construire. La liste des outils MCP de la console se dérive de ses textes
+et des étapes de la mise en service (78 outils, figée par son test) et n'a jamais un effacement, une déconnexion, une
+révocation, une connexion, un geste sur les accès, ni un outil qui fait passer un secret par la conversation. Quatre
+outils de séance (`noter_besoin`, `lire_besoin`, `lire_outils_du_client`, `emmener`) annoncent leurs bornes, et `emmener`
+n'ouvre que la console. Relu par un relecteur indépendant : un rouge latent, corrigé dans le lot, `cheminDeLaConsole`
+laissait changer d'hôte par une tabulation ou un saut de ligne dans le chemin (`/\t/hote`, que le navigateur réduit en
+`//hote`) et par une double barre après l'origine, de quoi hameçonner un admin quand le panneau ouvrirait l'adresse (4.4) ;
+l'adresse se résout désormais sur l'origine de la console, sans caractère de contrôle ni chemin à deux barres. Corrigés
+aussi : les exclusions élargies (`delete_*`, `connect_*`, les membres, le serveur MCP, la boîte d'envoi) et la liste figée,
+les outils de la mise en service que la méthode faisait mener sans les donner, `emmener` à un seul paramètre, le lien de
+la fiche du numéro fourni, la lecture des fiches mémorisée. Décidé à la relecture : la séance (4.2) demandera l'accord
+de l'admin avant tout outil qui sort vers une adresse prise dans la conversation, parce qu'elle lit du texte de tiers et
+des données de contacts sans humain dans la boucle ; un jaune au backlog. Onze mutations, chacune rouge, fichiers
+restaurés à l'identique.
+
 ## 2026-12-09 : le pool de l'API à 20, deux copies au plus (incidents 20 et 21)
 
 Décision de Julien du 2026-12-09, après l'incident 21 (même pool de 12 rempli par la navigation de deux espaces dans la

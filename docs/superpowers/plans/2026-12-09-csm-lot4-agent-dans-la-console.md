@@ -71,10 +71,15 @@ l'enveloppe en base, et le passage au crédit IA s'éprouve sur la SANDBOX, l'en
 - **Le budget d'un pas** : l'enveloppe réserve une borne haute avant l'appel et solde au coût brut après (le modèle de
   `src/assistant/budget.ts`, sur un compteur unique par espace) ; quand elle ne peut plus réserver, `acces_credit_ia` doit
   dire `ok`, sinon le pas s'arrête et le panneau dit pourquoi (crédit épuisé, plafond d'une Entreprise).
-- **Les outils** : ceux que le catalogue et la méthode nomment, plus les lectures de la mise en service, sans aucun outil
-  d'effacement de données (contacts, conversations, messages) ; plus quatre outils de séance, hors MCP :
-  `noter_besoin` (la fiche, visible dans le panneau), `lire_besoin` (la recette d'un besoin, à la demande),
-  `montrer` (un repère de l'écran) et `emmener` (un écran de la carte ou l'adresse qu'un outil a rendue).
+- **Les outils** : ceux que le catalogue et la méthode nomment, plus ceux des étapes de la mise en service, sans aucun
+  effacement, déconnexion, révocation, connexion, geste sur les accès ni outil qui fait passer un secret par la
+  conversation ; plus cinq outils de séance, hors MCP : `noter_besoin` (la fiche, visible dans le panneau),
+  `lire_besoin` (la recette d'un besoin, à la demande), `lire_outils_du_client` (la table d'une famille), `emmener` (un
+  écran de la carte ou l'adresse qu'un outil a rendue) et, à la 4.4, `montrer` (un repère de l'écran).
+- **L'accord de l'admin avant toute sortie vers une adresse prise dans la conversation** (`preview_site`, `import_site`,
+  `test_connector_system`, `test_connector_call`) : le pas s'arrête, le panneau montre l'adresse, l'admin autorise ou
+  refuse, comme Claude Code demande sa permission. Raison (relecture de la 4.1) : la séance lit du texte de tiers (les
+  messages des contacts) et des données de contacts ; sans humain dans la boucle, une injection pourrait les faire sortir.
 
 ## Les livraisons
 
@@ -87,16 +92,20 @@ Chacune finit par sa relecture indépendante, sa vérification des tests dans le
 - La consigne de la console (`consigneDeLaConsole`) : la même méthode et le même catalogue résumé, sans ce qui ne vaut que
   dans Claude Code (un lien écrit en entier, la compétence `mise-en-service`), avec le panneau (montrer plutôt que décrire,
   la page du oui ouverte à côté) et les outils de séance.
-- `outilsDuCsmConsole()` : la liste dérivée de `CATALOGUE` et de la méthode. Tests : chaque nom existe dans `OUTILS`,
-  aucun outil d'effacement de données, la liste couvre chaque outil d'un niveau du catalogue.
-- Les schémas des quatre outils de séance, bornes annoncées dans le schéma (`tests/agent-setup-bornes.test.ts` fait foi
-  pour la règle).
+- `outilsDuCsmConsole()` : la liste dérivée de `CATALOGUE`, de la méthode et des étapes de la mise en service, figée par
+  son test. Un niveau monté avec Claude Code (une boutique Shopify, les rappels par l'application) se propose sans se
+  construire : ses outils n'entrent pas. Tests : chaque nom existe dans `OUTILS`, les exclusions, la liste couvre chaque
+  outil d'un niveau que la console mène.
+- Les schémas des outils de séance (`noter_besoin`, `lire_besoin`, `lire_outils_du_client`, `emmener`), bornes annoncées
+  dans le schéma (`tests/agent-setup-bornes.test.ts` fait foi pour la règle) ; `emmener` n'ouvre que la console.
 
 ### 4.2 La séance côté serveur
 
 - Migration (`avant`, rien ne la lit encore) : `csm_seances` et `csm_enveloppes` (un compteur unique par espace).
-- Le pas (`src/csm/console/pas.ts`) sur des dépendances injectées : le client du Gateway, l'exécuteur d'outils
-  (`traiterMessage`), le budget, le magasin. `PersonneMcp.autorisationId` en `string | null`, `via` au journal.
+- Le pas (`src/csm/console/pas.ts`) sur des dépendances injectées : le client du Gateway (cache automatique du Gateway,
+  `caching: 'auto'`, la consigne et les schémas pesant environ 50 000 jetons par pas), l'exécuteur d'outils
+  (`traiterMessage`), le budget, le magasin. `PersonneMcp.autorisationId` en `string | null`, `via` au journal. L'accord
+  de l'admin pour les outils qui sortent : le pas s'arrête sur eux, une route l'accorde ou le refuse.
 - Les routes (module `tenant`, garde admin, fonction `assistants`) : ouvrir ou reprendre sa séance, la lire, y écrire un
   message, faire un pas, la fermer. Le module entre dans `tests/parite/adresses.ts` par une exclusion (Claude Code est
   lui-même le CSM), et l'auto-attaque le voit.

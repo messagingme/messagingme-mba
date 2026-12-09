@@ -1,0 +1,215 @@
+import { describe, expect, it } from 'vitest';
+import { CARTE_CONSOLE } from '../src/aide/carte-console';
+import {
+  besoinPourLaConsole, besoinsDe, consigneDeLaConsole, famillePourLaConsole, FAMILLES_LISIBLES,
+} from '../src/csm/consigne';
+import {
+  ADRESSE_MAX, ARGS_DE_SEANCE, cheminDEmmener, cheminDeLaConsole, jamaisDansLaConsole, outilsDeSeanceExposes,
+  outilsDuCsmConsole, textesDuCsmConsole,
+} from '../src/csm/console/outils';
+import { methode } from '../src/csm/methode';
+import { OUTILS } from '../src/mcp/outils';
+import { OUTILS_DE_L_ETAPE } from '../src/mcp/mise-en-service';
+import { AIDE_NUMERO_FOURNI } from '../web/lib/partage/aide-connexion';
+
+/**
+ * LE CSM DE LA CONSOLE, SA CONSIGNE ET SES OUTILS (lot 4, livraison 4.1). La compétence de Claude Code, elle, est gardée
+ * octet pour octet par `tests/plugin-csm.test.ts` : la variante `console` de la méthode ne doit rien y changer.
+ */
+
+const NOMS_MCP = new Set(OUTILS.map((o) => o.nom));
+
+describe('la consigne de la console', () => {
+  const texte = consigneDeLaConsole();
+
+  it('porte la méthode en variante console, entière', () => {
+    expect(texte).toContain(methode('console'));
+  });
+
+  it('ne parle jamais comme Claude Code : ni compétence à suivre, ni permission à refuser, ni outil branché dans Claude', () => {
+    for (const phrase of [
+      'Si Claude Code refuse', 'suivez la compétence', 'dans le dossier de cette compétence', 'branché dans Claude',
+      'compétence `regles-whatsapp`', 'compétence `faq`', 'compétence `mise-en-service`',
+    ]) expect(texte, phrase).not.toContain(phrase);
+  });
+
+  it('nomme ses outils de séance', () => {
+    for (const nom of Object.keys(ARGS_DE_SEANCE)) expect(texte, nom).toContain(`\`${nom}\``);
+  });
+
+  it('donne l’adresse de la fiche du numéro fourni, que le modèle n’a nulle part ailleurs', () => {
+    expect(texte).toContain(AIDE_NUMERO_FOURNI.fr);
+  });
+
+  it('indexe chaque besoin relu par son identifiant, sans en porter la recette (elle se lit à la demande)', () => {
+    for (const b of besoinsDe()) {
+      expect(texte, b.id).toContain(`(\`${b.id}\`) : « ${b.declencheurs[0]} »`);
+      expect(texte, b.id).not.toContain(`### ${b.titre}`);
+    }
+  });
+
+  it('la méthode par défaut reste celle de Claude Code, et les deux variantes diffèrent', () => {
+    expect(methode()).toBe(methode('claude_code'));
+    expect(methode('console')).not.toBe(methode('claude_code'));
+    expect(methode('claude_code')).toContain('Si Claude Code refuse l’appel');
+  });
+});
+
+describe('la recette d’un besoin et la famille d’un outil, lues à la demande', () => {
+  it('chaque besoin relu se lit, un besoin inconnu rend null', () => {
+    for (const b of besoinsDe()) {
+      const r = besoinPourLaConsole(b.id);
+      expect(r, b.id).not.toBeNull();
+      expect(r, b.id).toContain(`### ${b.titre} (\`${b.id}\`)`);
+      if ((b.outilsDuClient ?? []).length > 0) expect(r, b.id).toContain('par `lire_outils_du_client`');
+    }
+    expect(besoinPourLaConsole('inconnu')).toBeNull();
+  });
+
+  it('un niveau mené par une compétence se dit sans elle : la mise en service est menée, le reste passe par Claude Code', () => {
+    const textes = besoinsDe().map((b) => besoinPourLaConsole(b.id) ?? '').join('\n');
+    expect(textes).not.toContain('le mène déjà : suivez-la');
+    for (const b of besoinsDe()) {
+      for (const n of b.niveaux) {
+        if (n.competence === undefined) continue;
+        const r = besoinPourLaConsole(b.id) ?? '';
+        expect(r, `${b.id} : ${n.titre}`).toContain(n.competence === 'mise-en-service'
+          ? 'la mise en service de l’espace'
+          : `le plugin Messaging Me (son guide « ${n.competence} »)`);
+      }
+    }
+  });
+
+  it('un niveau monté avec Claude Code ne porte ni ses outils ni sa recette : aucun outil à secret n’entre par lui', () => {
+    // `set_incoming_webhook_secret` n'est pas dans la liste : la méthode le nomme pour dire de NE PAS l'appeler, et
+    // `jamaisDansLaConsole` l'écarte de toute façon.
+    const tout = textesDuCsmConsole().join('\n');
+    for (const nom of ['create_api_key', 'create_webhook_endpoint', 'connect_shopify', 'send_test_event']) {
+      expect(tout, nom).not.toContain(`\`${nom}\``);
+    }
+  });
+
+  it('chaque famille, et les passerelles, se lisent', () => {
+    for (const f of FAMILLES_LISIBLES) expect(famillePourLaConsole(f).length, f).toBeGreaterThan(100);
+  });
+});
+
+describe('les outils MCP du CSM de la console', () => {
+  const liste = outilsDuCsmConsole();
+
+  it('sont figés : un outil n’y entre ni n’en sort sans que ce test, relu, le dise', () => {
+    expect(liste).toEqual([
+      'activate_agent', 'activate_number', 'add_agent_tool', 'add_knowledge', 'attach_connector_call', 'contact_support',
+      'control_conversation', 'create_agent', 'create_automation', 'create_connector_call', 'create_connector_system',
+      'create_contact', 'create_field', 'create_incoming_webhook', 'create_scenario', 'create_template',
+      'create_whatsapp_form', 'create_widget', 'find_contacts', 'get_account_status', 'get_agent', 'get_business_hours',
+      'get_calendly_state', 'get_contact', 'get_contact_journey', 'get_conversation', 'get_credit', 'get_go_live',
+      'get_incoming_webhook', 'get_messages', 'get_plan', 'get_scenario', 'get_scenario_templates', 'get_scenario_test_link',
+      'get_setup_state', 'get_shopify_purchases', 'get_shopify_state', 'get_template_status', 'import_contacts',
+      'import_document_text', 'import_site', 'list_agents', 'list_automations', 'list_connector_calls',
+      'list_connector_systems', 'list_conversations', 'list_delivery_errors', 'list_fields', 'list_incoming_webhooks',
+      'list_scenarios', 'list_system_errors', 'list_tags', 'list_templates', 'list_whatsapp_forms', 'preview_contacts_import',
+      'preview_site', 'propose_go_live', 'publish_whatsapp_form', 'request_number_code', 'send_template_to_contact',
+      'set_agent_tools', 'set_business_hours', 'set_default_responder', 'set_meta_agent_active', 'set_transfer_mode',
+      'simulate_scenario', 'start_whatsapp_connection', 'subscribe_pro', 'test_agent', 'test_connector_call',
+      'test_connector_system', 'update_agent', 'update_agent_tool', 'update_automation', 'update_connector_system',
+      'update_incoming_webhook', 'update_scenario', 'watch_whatsapp_connection',
+    ]);
+  });
+
+  it('existent tous au serveur MCP', () => {
+    for (const nom of liste) expect(NOMS_MCP.has(nom), nom).toBe(true);
+  });
+
+  it('écartent les effacements, déconnexions, révocations, connexions, gestes sur les accès et secrets', () => {
+    for (const nom of ['erase_conversation_messages', 'erase_incoming_webhook_payload', 'delete_contacts', 'delete_field',
+      'prepare_contacts_deletion', 'disconnect_number', 'revoke_api_key', 'connect_shopify', 'connect_hubspot',
+      'invite_member', 'rename_member', 'remove_member', 'set_member_role', 'set_member_disabled', 'create_api_key',
+      'create_webhook_endpoint', 'update_webhook_endpoint', 'set_incoming_webhook_secret', 'create_mcp_server',
+      'update_email_account']) {
+      expect(NOMS_MCP.has(nom), `${nom} existe au serveur`).toBe(true);
+      expect(jamaisDansLaConsole(nom), nom).toBe(true);
+    }
+    expect(jamaisDansLaConsole('create_scenario')).toBe(false);
+  });
+
+  it('couvrent chaque outil que nomme un niveau que la console mène (ce qu’il fait, son test, ses prérequis)', () => {
+    // `auOui` n'en est pas : ce sont les gestes de la page du oui (`DemandeAction['type']`), que seul le clic joue. Un
+    // niveau qu'une compétence de Claude Code mène (hors la mise en service) se monte avec Claude Code : la console le
+    // propose sans le construire, et ses outils à secret lui restent fermés.
+    for (const b of besoinsDe()) {
+      for (const n of b.niveaux) {
+        if (n.competence !== undefined && n.competence !== 'mise-en-service') continue;
+        const noms = [...n.outils, ...n.test.outils, ...n.prerequis.map((p) => p.verifiePar)];
+        for (const nom of noms) {
+          expect(jamaisDansLaConsole(nom), `${b.id} : ${nom} est exclu de la console`).toBe(false);
+          expect(liste, `${b.id} : ${nom}`).toContain(nom);
+        }
+      }
+    }
+  });
+
+  it('portent les outils de chaque étape de la mise en service, que la méthode de la console fait mener', () => {
+    for (const nom of Object.values(OUTILS_DE_L_ETAPE).flat()) expect(liste, nom).toContain(nom);
+  });
+});
+
+describe('les outils de séance', () => {
+  const exposes = outilsDeSeanceExposes();
+
+  it('sont quatre, aucun ne porte le nom d’un outil MCP, et chacun a un schéma objet', () => {
+    expect(exposes.map((o) => o.name)).toEqual(['noter_besoin', 'lire_besoin', 'lire_outils_du_client', 'emmener']);
+    for (const o of exposes) {
+      expect(NOMS_MCP.has(o.name), o.name).toBe(false);
+      expect((o.parameters as { type?: string }).type, o.name).toBe('object');
+      expect(o.parameters as object, o.name).not.toHaveProperty('$schema');
+    }
+  });
+
+  it('annoncent leurs bornes : les besoins, les familles, la longueur d’une adresse, et les écrans dans la description', () => {
+    const outil = (nom: string) => exposes.find((o) => o.name === nom);
+    const schema = (nom: string) => JSON.stringify(outil(nom)?.parameters);
+    for (const b of besoinsDe()) expect(schema('lire_besoin'), b.id).toContain(`"${b.id}"`);
+    for (const f of FAMILLES_LISIBLES) expect(schema('lire_outils_du_client'), f).toContain(`"${f}"`);
+    expect(schema('emmener')).toContain(`"maxLength":${ADRESSE_MAX}`);
+    expect(schema('emmener')).toContain('"required":["vers"]');
+    for (const e of CARTE_CONSOLE) expect(outil('emmener')?.description, e.cle).toContain(e.cle);
+  });
+
+  it('refusent ce que leur schéma refuse', () => {
+    expect(ARGS_DE_SEANCE.lire_besoin.safeParse({ besoin: 'inconnu' }).success).toBe(false);
+    expect(ARGS_DE_SEANCE.lire_besoin.safeParse({ besoin: besoinsDe()[0]!.id, autre: 1 }).success).toBe(false);
+    expect(ARGS_DE_SEANCE.emmener.safeParse({ vers: 'x'.repeat(ADRESSE_MAX + 1) }).success).toBe(false);
+    expect(ARGS_DE_SEANCE.emmener.safeParse({}).success).toBe(false);
+    expect(ARGS_DE_SEANCE.emmener.safeParse({ vers: 'accueil' }).success).toBe(true);
+  });
+});
+
+describe('emmener n’ouvre que la console', () => {
+  const APP = 'https://console.messagingme.app';
+
+  it('rend un chemin de la console', () => {
+    expect(cheminDeLaConsole('/scenarios/abc?x=1', APP)).toBe('/scenarios/abc?x=1');
+    expect(cheminDeLaConsole(`${APP}/mise-en-ligne?id=42#a`, APP)).toBe('/mise-en-ligne?id=42#a');
+    expect(cheminDeLaConsole(`  ${APP}/accueil  `, APP)).toBe('/accueil');
+  });
+
+  it('refuse tout autre hôte, et ce qui en changerait (mesuré à la relecture : contrôle, double barre)', () => {
+    for (const a of [
+      '//evil.example/x', '/\\evil.example', 'https://evil.example/x', 'javascript:alert(1)',
+      'https://console.messagingme.app.evil.example/', 'http://console.messagingme.app/accueil', 'accueil', '',
+      '/\t/evil.example/x', '/\n/evil.example/x', '/\r/evil.example/x', `${APP}//evil.example/x`, '/..//evil.example/x',
+      `${APP}/\t/evil.example`, '/accueil\u0000',
+    ]) {
+      expect(cheminDeLaConsole(a, APP), JSON.stringify(a)).toBeNull();
+    }
+  });
+
+  it('mène à un écran de la carte par sa clé, ou à une adresse de la console, jamais ailleurs', () => {
+    const accueil = CARTE_CONSOLE.find((e) => e.cle === 'accueil');
+    expect(cheminDEmmener('accueil', APP)).toBe(accueil?.href);
+    expect(cheminDEmmener(`${APP}/mise-en-ligne?id=7`, APP)).toBe('/mise-en-ligne?id=7');
+    expect(cheminDEmmener('ecran-inconnu', APP)).toBeNull();
+    expect(cheminDEmmener('https://evil.example/', APP)).toBeNull();
+  });
+});
