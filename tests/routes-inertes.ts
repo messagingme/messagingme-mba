@@ -1,4 +1,5 @@
 import type { AuditSink } from '../src/audit/journal';
+import { aucunePubDeRoute } from './pubs-fixtures';
 import { REGLES_PAR_DEFAUT } from '../src/inbox/assignment';
 import type { GroupesMcpDep } from '../src/mcp/outils-groupes';
 import type { DepsEnvoisAuOui } from '../src/mise-en-ligne/envois';
@@ -1551,6 +1552,22 @@ export const mcpKlaviyoInerte: Pick<DepsMcp, 'klaviyo'> = { klaviyo: klaviyoIner
  * Mes tableaux (lot 7 du CSM, livraison 7.12) : aucun tableau enregistré, et aucune écriture attendue. Ses outils ont leurs
  * propres tests (`tests/mcp-performance-lab.test.ts`).
  */
+/**
+ * Les publicités (lot 7 du CSM, livraison 7.14) : aucune connexion, aucune pub, aucun brouillon ; les gestes de la
+ * connexion lèvent, comme les écritures de `aucunePubDeRoute`. Ses outils ont leurs propres tests
+ * (`tests/mcp-publicites.test.ts`).
+ */
+export const mcpPublicitesInerte: Pick<DepsMcp, 'publicites'> = {
+  publicites: {
+    ...aucunePubDeRoute,
+    audit: journalMuet, configId: '', appId: '', graphVersion: 'v21.0',
+    connexions: { lire: async () => null },
+    etatCompte: async () => null,
+    connecter: neDevraitPasEtreAppelee('publicites.connecter'), actifsAccordes: neDevraitPasEtreAppelee('publicites.actifsAccordes'),
+    choisir: neDevraitPasEtreAppelee('publicites.choisir'), deconnecter: neDevraitPasEtreAppelee('publicites.deconnecter'),
+  },
+};
+
 export const mcpTableauxInerte: Pick<DepsMcp, 'tableaux'> = {
   tableaux: { list: async () => [], save: neDevraitPasEtreAppelee('tableaux.save'), remove: neDevraitPasEtreAppelee('tableaux.remove') },
 };

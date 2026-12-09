@@ -95,8 +95,10 @@ describe('câblage des publicités : le jeton ne touche jamais la base en clair'
     // Deux configurations Facebook Login for Business coexistent. Les confondre enverrait le client dans le
     // parcours WhatsApp au moment où il croit connecter ses publicités, et ne rapporterait aucun compte.
     const racine = SOURCES.find((s) => s.fichier === 'src/index.ts')?.texte ?? '';
-    const i = racine.indexOf('    pubs: {');
+    // Le bloc vit dans une constante depuis la livraison 7.14 (lot 7 du CSM) : le MÊME objet sert les routes et Claude.
+    const i = racine.indexOf('const depsPubs: PubsRouteDeps = {');
     expect(i, 'le bloc des publicités a disparu du câblage').toBeGreaterThan(-1);
     expect(racine.slice(i, i + 800)).toMatch(/configId: config\.META_ADS_CONFIG_ID/);
+    expect(racine, 'les routes ne reçoivent plus ce bloc').toContain('    pubs: depsPubs,');
   });
 });

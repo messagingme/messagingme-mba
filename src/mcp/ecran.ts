@@ -71,6 +71,8 @@ export const LISTES = {
   chaine: '/chaine',
   /** Analytics > Mes tableaux : les tableaux enregistrés d'un scénario (lot 7 du CSM, livraison 7.12). */
   tableaux: '/dashboard/tableaux',
+  /** Le menu Publicités : les pubs Click-to-WhatsApp et leurs brouillons (lot 7 du CSM, livraison 7.14). */
+  publicites: '/publicites',
 } as const;
 
 /**

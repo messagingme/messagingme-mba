@@ -5,6 +5,23 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-09 : les publicités depuis Claude (lot 7 du CSM, livraison 7.14, plugin 0.3.125), la fin du lot 7
+
+Douze outils servent le menu Publicités (`src/mcp/outils-publicites.ts`, fonction `publicites`, au nom d'une personne) :
+l'état de la connexion, la liste et la fiche des pubs avec leur entonnoir, la pause, le rangement, les audiences du compte
+et le suivi de celles d'un segment, et les brouillons. Décisions de Julien du jour (AskUserQuestion) : publier et relancer
+une pub restent des boutons de la console, la pause est directe ; créer une audience depuis un segment reste à la console ;
+Claude prépare des brouillons SANS visuel. Réglés par précédent : la connexion et la déconnexion restent à la console. Onze
+routes sortent donc par une exclusion qui cite la décision, et la table des offres supérieures n'a plus aucune route en
+attente : le lot 7 est fini. Les handlers des brouillons et des échecs chez Meta se vident dans des fonctions communes
+(`champsDuBrouillon`, `issueDeLEchecPub`, `BORNES_BROUILLON`), et le câblage sort en constante (`depsPubs`), le même objet
+pour la route et pour Claude. Un brouillon de Claude ne porte jamais `image` ni `video`, et le visuel posé par l'admin
+survit à ses modifications. Relu par un relecteur indépendant : aucun rouge ; corrigés dans le lot, le doublon d'audience
+jugé sur les deux listes entières, la date vérifiée au calendrier (`Date.parse` accepte un 31 février), la lecture qui rend
+budget et âge en nombres, la pause sortie du plafond des opérations coûteuses (c'est le bouton d'arrêt d'une dépense), un
+commentaire remis au-dessus de ce qu'il décrit ; quatre au backlog. Vingt et une mutations, chacune rouge, fichiers restaurés
+à l'identique.
+
 ## 2026-12-09 : banc de la base, la panne de 10 min relue
 
 Les « 811 s après le pic » de l'étape 0 (DB-DEV-M) ne se comparent pas aux 123 s de l'étape 1. Dans l'épreuve,

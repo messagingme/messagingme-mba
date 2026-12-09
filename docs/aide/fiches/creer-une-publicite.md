@@ -2,7 +2,7 @@
 description: Lancer une publicité Click-to-WhatsApp depuis Messaging Me : le compte publicitaire, le visuel, les audiences, qui répond, et l’entonnoir.
 ecran: publicites
 source_section: Publicités Click-to-WhatsApp (menu Publicités)
-source_empreinte: 3df984
+source_empreinte: 8ceacc
 publique: oui
 rubrique: parler-aux-clients
 rang: 12

@@ -88,6 +88,7 @@ import { OUTILS_RCS, type DepsRcsMcp } from './outils-rcs';
 import { OUTILS_HUBSPOT, OUTILS_HUBSPOT_DONNEES, OUTILS_HUBSPOT_LIGNES, type DepsHubspotMcp } from './outils-hubspot';
 import { OUTILS_CHAINE, type DepsChaineMcp } from './outils-chaine';
 import { OUTILS_PERFORMANCE_LAB, type DepsPerformanceLabMcp } from './outils-performance-lab';
+import { OUTILS_PUBLICITES, type DepsPublicitesMcp } from './outils-publicites';
 import { OUTILS_WOOCOMMERCE, type DepsWooMcp } from './outils-woocommerce';
 import { OUTILS_CALENDLY, type DepsEtatCalendly } from './outils-calendly';
 import { OUTILS_GOOGLE_SHEETS, type DepsEtatGoogleSheets } from './outils-google-sheets';
@@ -303,6 +304,8 @@ export interface DepsMcp extends DepsRepondre, DepsChampsMcp, DepsFichesMcp, Dep
   hubspot: DepsHubspotMcp;
   /** La chaîne WhatsApp (lot 7 du CSM, livraison 7.11) : le MÊME objet que le menu Chaîne (`depsChannelsMe`). */
   chaine: DepsChaineMcp;
+  /** Les publicités Click-to-WhatsApp (lot 7 du CSM, livraison 7.14) : le MÊME objet que le menu Publicités (`depsPubs`). */
+  publicites: DepsPublicitesMcp;
   /** L'intégration WooCommerce (lot 2, temps 2b) : la MÊME gestion que la carte et l'écran Automation de la console. */
   woocommerce: DepsWooMcp;
   /** L'intégration Calendly (tâche 9 du plan Calendly) : la MÊME lecture que la carte de la console. */
@@ -1702,6 +1705,8 @@ export const OUTILS: OutilMcp[] = [
   ...OUTILS_CHIFFRES,
   // Le Performance Lab (lot 7 du CSM, livraison 7.12) : les conversations analysées, les compteurs d'un scénario et Mes tableaux.
   ...OUTILS_PERFORMANCE_LAB,
+  // Les publicités Click-to-WhatsApp (lot 7 du CSM, livraison 7.14) : jamais créer, publier ni relancer.
+  ...OUTILS_PUBLICITES,
   // La clé de l'application et le paiement du Pro, depuis Claude (spec offres v2) : leur fichier, `src/mcp/outils-offre.ts`.
   ...OUTILS_OFFRE,
   ...OUTILS_COMPTE,

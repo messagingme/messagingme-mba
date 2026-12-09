@@ -203,6 +203,7 @@ import { PgChannelsMePostStore } from './channels-me/post-store.pg';
 import { ChannelsMeClient } from './channels-me/client';
 import { creerPublicationChannelsMe, type PublicationChannelsMeDeps } from './channels-me/publication';
 import type { ChannelsMeRouteDeps } from './http/channels-me';
+import type { PubsRouteDeps } from './http/pubs';
 import { PgWidgetStore } from './widgets/store.pg';
 import { qrSvg } from './widgets/qr';
 import { retirerLeCompteApplication, servirLeCreditSiRelie, type DepsConnexionApplication } from './application/connexion';
@@ -2800,6 +2801,34 @@ async function main(): Promise<void> {
   // Les dépendances de trois routes, sorties de l'appel à `buildServer` pour que le MCP reçoive les MÊMES objets
   // (lot 1 du CSM virtuel, B7) : jamais une recopie.
   type DepsServeur = Parameters<typeof buildServer>[0];
+  /**
+   * Les publicités Click-to-WhatsApp : le MÊME objet pour leurs routes et pour les outils de Claude (lot 7 du CSM,
+   * livraison 7.14). Le jeton reste dans `src/pubs/connexion.ts`, chiffré : ni la route ni l'outil ne le voient.
+   */
+  const depsPubs: PubsRouteDeps = {
+    audit: auditSink,
+    configId: config.META_ADS_CONFIG_ID,
+    appId: config.META_APP_ID,
+    graphVersion: config.META_GRAPH_VERSION,
+    connexions: connexionsPub,
+    // La connexion, du code échangé à la révocation : `src/pubs/connexion.ts`.
+    etatCompte: connexionPub.etatCompte,
+    connecter: connexionPub.connecter,
+    actifsAccordes: connexionPub.actifsAccordes,
+    choisir: connexionPub.choisir,
+    deconnecter: connexionPub.deconnecter,
+
+    publicites,
+    brouillons: brouillonsPub,
+    // Le scénario d'une publicité : l'espace, le Builder et une version publiée, lus comme ceux d'une chaîne et d'un widget.
+    scenarioEtat: async (tenant, wfId) => etatDuScenario(await workflowStore.getById(wfId, tenant)),
+    audiencesSegment: {
+      creer: (tenantId, v) => creerAudienceSegment(tenantId, v),
+      lister: (tenantId) => audiencesPub.lister(tenantId),
+    },
+    // Ces cas d'usage et l'accès au compte Meta sont possédés par `src/pubs/acces-publicitaire.ts`.
+    ...accesPublicitaire,
+  };
   const depsEmbeddedSignup: NonNullable<DepsServeur['embeddedSignup']> = (() => {
     const esClient = new MetaEmbeddedSignupClient(
       config.META_APP_ID, config.META_APP_SECRET, config.META_GRAPH_VERSION, config.META_STOCKAGE_LOCAL,
@@ -4135,30 +4164,7 @@ async function main(): Promise<void> {
      * `META_ADS_CONFIG_ID` vide : routes montées, l'échange répond 503 et l'écran l'annonce. La configuration
      * refuse de démarrer si cette variable est posée sans `ENCRYPTION_KEY`.
      */
-    pubs: {
-      audit: auditSink,
-      configId: config.META_ADS_CONFIG_ID,
-      appId: config.META_APP_ID,
-      graphVersion: config.META_GRAPH_VERSION,
-      connexions: connexionsPub,
-      // La connexion, du code échangé à la révocation : `src/pubs/connexion.ts`.
-      etatCompte: connexionPub.etatCompte,
-      connecter: connexionPub.connecter,
-      actifsAccordes: connexionPub.actifsAccordes,
-      choisir: connexionPub.choisir,
-      deconnecter: connexionPub.deconnecter,
-
-      publicites,
-      brouillons: brouillonsPub,
-      // Le scénario d'une publicité : l'espace, le Builder et une version publiée, lus comme ceux d'une chaîne et d'un widget.
-      scenarioEtat: async (tenant, wfId) => etatDuScenario(await workflowStore.getById(wfId, tenant)),
-      audiencesSegment: {
-        creer: (tenantId, v) => creerAudienceSegment(tenantId, v),
-        lister: (tenantId) => audiencesPub.lister(tenantId),
-      },
-      // Ces cas d'usage et l'accès au compte Meta sont possédés par `src/pubs/acces-publicitaire.ts`.
-      ...accesPublicitaire,
-    },
+    pubs: depsPubs,
     account: depsAccount,
     demarrage: { etat: (tenant) => demarrageStore.etat(tenant) },
     me: {
@@ -4861,6 +4867,8 @@ async function main(): Promise<void> {
         chaine: depsChannelsMe,
         // Mes tableaux (lot 7 du CSM, livraison 7.12) : le MÊME magasin que leur route (`workflowReports`), passé entier.
         tableaux: reportStore,
+        // Les publicités (lot 7 du CSM, livraison 7.14) : le MÊME objet que leurs routes (`depsPubs`).
+        publicites: depsPubs,
         // L'intégration WooCommerce (lot 2, temps 2b) : la MÊME gestion que la carte et l'écran Automation ; le magasin ENTIER.
         woocommerce: { gestion: gestionWoo, lignes: lignesWoo, store: wooStore, reprise: repriseWoo },
         // L'intégration Calendly (tâche 9) : la MÊME lecture que la carte, le magasin ENTIER (ses méthodes lisent `this`).

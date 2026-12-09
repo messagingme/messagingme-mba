@@ -319,6 +319,15 @@ export const CONSTRUIRE: readonly FamilleCapacites[] = [
       },
       {
         texte: {
+          fr: 'Vos publicités Click-to-WhatsApp suivies par Claude : les chiffres et l’entonnoir de chaque pub, la pause en un message, et des brouillons prêts pour la console.',
+          en: 'Your Click-to-WhatsApp ads followed by Claude: each ad’s figures and funnel, pausing in one message, and drafts ready for the console.',
+        },
+        icone: 'megaphone',
+        lien: { outil: 'create_ad_draft' },
+        outils: ['get_ad', 'pause_ad', 'create_ad_draft'],
+      },
+      {
+        texte: {
           fr: 'Votre boutique WooCommerce branchée par Claude, sans extension : confirmation de commande et message de commande terminée sur WhatsApp.',
           en: 'Your WooCommerce store connected by Claude, with no plugin: order confirmation and completed order message on WhatsApp.',
         },

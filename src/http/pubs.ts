@@ -172,7 +172,7 @@ const corpsAudienceSegment = z.object({
 const idMeta = z.string().regex(/^\d{1,40}$/);
 
 /** Combien d'audiences à inclure, et à exclure, au plus : une frontière d'hygiène, pas une limite de Meta. */
-const AUDIENCES_MAX = 20;
+export const AUDIENCES_MAX = 20;
 
 /**
  * Le formulaire de création, minimal. 🔴 `budgetTotal` et `fin` sont obligatoires : sans eux, une publicité
@@ -219,6 +219,15 @@ const corpsCreation = z.object({
 }).strict();
 
 /**
+ * Les longueurs d'un brouillon, une fois : le schéma de la route et celui de l'outil MCP qui écrit les brouillons
+ * (`create_ad_draft`, lot 7 du CSM, livraison 7.14) les lisent ici.
+ */
+export const BORNES_BROUILLON = {
+  nom: 120, texte: 1000, titre: 60, messagePreRempli: 200, accueil: 500, budgetTotal: 32, debut: 64, fin: 64, pays: 200,
+  ageMin: 8, ageMax: 8, tagQualification: 64,
+} as const;
+
+/**
  * Le corps d'un brouillon, permissif là où la création est stricte : aucun champ obligatoire, un brouillon garde
  * un travail incomplet ; la validation stricte reste sur `corpsCreation`, qui engage l'argent du client. Restent
  * bornés, parce que ce sont des frontières : les longueurs, l'énumération de la destination, la forme de
@@ -228,20 +237,20 @@ const corpsCreation = z.object({
  * 0187 ne les envoie pas, et ne doit pas les effacer en enregistrant.
  */
 const corpsBrouillon = z.object({
-  nom: z.string().max(120).default(''),
-  texte: z.string().max(1000).default(''),
-  titre: z.string().max(60).default(''),
-  messagePreRempli: z.string().max(200).default(''),
-  accueil: z.string().max(500).default(''),
-  budgetTotal: z.string().max(32).default(''),
-  debut: z.string().max(64).default(''),
-  fin: z.string().max(64).default(''),
-  pays: z.string().max(200).default(''),
-  ageMin: z.string().max(8).default(''),
-  ageMax: z.string().max(8).default(''),
+  nom: z.string().max(BORNES_BROUILLON.nom).default(''),
+  texte: z.string().max(BORNES_BROUILLON.texte).default(''),
+  titre: z.string().max(BORNES_BROUILLON.titre).default(''),
+  messagePreRempli: z.string().max(BORNES_BROUILLON.messagePreRempli).default(''),
+  accueil: z.string().max(BORNES_BROUILLON.accueil).default(''),
+  budgetTotal: z.string().max(BORNES_BROUILLON.budgetTotal).default(''),
+  debut: z.string().max(BORNES_BROUILLON.debut).default(''),
+  fin: z.string().max(BORNES_BROUILLON.fin).default(''),
+  pays: z.string().max(BORNES_BROUILLON.pays).default(''),
+  ageMin: z.string().max(BORNES_BROUILLON.ageMin).default(''),
+  ageMax: z.string().max(BORNES_BROUILLON.ageMax).default(''),
   destination: z.enum(['scenario', 'agent_meta']).default('scenario'),
   workflowId: z.string().uuid().nullable().default(null),
-  tagQualification: z.string().max(64).default(''),
+  tagQualification: z.string().max(BORNES_BROUILLON.tagQualification).default(''),
   image: z.object({
     type: z.enum(TYPES_VISUEL_PUB),
     base64: z.string().min(1).max(Math.ceil(TAILLE_VISUEL_PUB_MAX * 1.4)),
@@ -308,6 +317,27 @@ function refusDuBrouillon(c: z.infer<typeof corpsBrouillon>): string | null {
   return null;
 }
 
+/**
+ * Le corps d'un brouillon, lu comme ses deux routes le lisent : le schéma, ses refus (deux visuels, une audience incluse
+ * et exclue, les octets d'une image), puis sa conversion. L'outil MCP qui écrit les brouillons passe par ici (lot 7 du
+ * CSM, livraison 7.14), sans `image` ni `video` : absents, le magasin garde le visuel enregistré.
+ */
+export function champsDuBrouillon(corps: unknown): { ok: true; valeur: ChampsBrouillon } | { ok: false; erreur: string } {
+  const lu = corpsBrouillon.safeParse(corps);
+  if (!lu.success) return { ok: false, erreur: 'brouillon invalide' };
+  // Même lecture des octets qu'à la création : un brouillon n'est pas une porte dérobée pour écrire n'importe quoi en
+  // base. `image` absente ne passe pas ici : il n'y a pas d'octets neufs à juger, ceux qui sont déjà en base ont été lus
+  // à leur écriture.
+  const refus = refusDuBrouillon(lu.data) ?? (lu.data.image ? refusDuVisuel(lu.data.image.base64) : null);
+  if (refus !== null) return { ok: false, erreur: refus };
+  return { ok: true, valeur: versChamps(lu.data) };
+}
+
+/** Les phrases des refus qu'une route et un outil disent pareil. */
+export const PUB_INTROUVABLE = 'cette publicité n’existe pas';
+export const BROUILLON_INTROUVABLE = 'ce brouillon n’existe pas';
+export const REFUS_PUB_DIFFUSE = 'mettez d’abord cette publicité en pause : elle diffuse encore';
+
 /** Le chemin du morceau de vidéo : la seule route qui reçoit des octets bruts, et le parseur le vérifie. */
 const CHEMIN_MORCEAU_VIDEO = '/tenants/:tenantId/pubs/videos/:sessionId/morceaux';
 
@@ -340,15 +370,26 @@ const PANNE_OPAQUE = 'la demande n’a pas abouti : réessayez dans un instant.'
  * l'identifiant du compte, une erreur de notre base), il va au journal avec sa cause, jamais dans la réponse.
  */
 function repondreEchec(reply: FastifyReply, err: unknown, quoi: string, tenantId: string): FastifyReply {
-  if (err instanceof PasDeConnexionPub) return reply.code(409).send({ error: err.message, code: 'pas_connecte' });
-  if (err instanceof ConnexionPubIncomplete) return reply.code(409).send({ error: err.message, code: 'connexion_incomplete' });
+  const issue = issueDeLEchecPub(err, quoi, tenantId);
+  return reply.code(issue.statut).send({ error: issue.error, code: issue.code });
+}
+
+/**
+ * Ce qu'un échec de la connexion publicitaire ou de Meta devient, pour une route (`repondreEchec`) comme pour un outil
+ * MCP (lot 7 du CSM, livraison 7.14) : la même phrase, et le même journal.
+ */
+export function issueDeLEchecPub(
+  err: unknown, quoi: string, tenantId: string,
+): { statut: 409 | 422 | 502; error: string; code: 'pas_connecte' | 'connexion_incomplete' | 'refus_meta' | 'panne' } {
+  if (err instanceof PasDeConnexionPub) return { statut: 409, error: err.message, code: 'pas_connecte' };
+  if (err instanceof ConnexionPubIncomplete) return { statut: 409, error: err.message, code: 'connexion_incomplete' };
   if (estRefusDeMeta(err)) {
     // Le sous-code nomme le refus précis chez Meta : il va au journal, où l'on cherche pourquoi un essai a échoué.
     journaliser('warn', `publicités : ${quoi} refusé par Meta`, { tenantId, code: err.code, subcode: err.subcode, err });
-    return reply.code(422).send({ error: err.message, code: 'refus_meta' });
+    return { statut: 422, error: err.message, code: 'refus_meta' };
   }
   journaliser('error', `publicités : ${quoi} en échec`, { tenantId, err });
-  return reply.code(502).send({ error: PANNE_OPAQUE, code: 'panne' });
+  return { statut: 502, error: PANNE_OPAQUE, code: 'panne' };
 }
 
 export function registerPubs(app: FastifyInstance, deps: PubsRouteDeps, garde: Guard, limiteCouteuse: PreHandler): void {
@@ -495,20 +536,16 @@ export function registerPubs(app: FastifyInstance, deps: PubsRouteDeps, garde: G
     const tenantId = espaceVerifie(req);
     const { id } = req.params as { id: string };
     const b = await deps.brouillons.lire(tenantId, id);
-    if (b === null) return reply.code(404).send({ error: 'ce brouillon n’existe pas' });
+    if (b === null) return reply.code(404).send({ error: BROUILLON_INTROUVABLE });
     return reply.send({ brouillon: b });
   });
 
   app.post('/tenants/:tenantId/pubs/brouillons', optsBrouillon, async (req, reply) => {
     const tenantId = espaceVerifie(req);
     if (forbidNonAdmin(req, reply)) return;
-    const lu = corpsBrouillon.safeParse(req.body);
-    if (!lu.success) return reply.code(400).send({ error: 'brouillon invalide' });
-    // Même lecture des octets qu'à la création : un brouillon n'est pas une porte dérobée pour écrire n'importe
-    // quoi en base.
-    const refus = refusDuBrouillon(lu.data) ?? (lu.data.image ? refusDuVisuel(lu.data.image.base64) : null);
-    if (refus !== null) return reply.code(400).send({ error: refus });
-    const id = await deps.brouillons.creer(tenantId, versChamps(lu.data));
+    const c = champsDuBrouillon(req.body);
+    if (!c.ok) return reply.code(400).send({ error: c.erreur });
+    const id = await deps.brouillons.creer(tenantId, c.valeur);
     return reply.code(201).send({ id });
   });
 
@@ -516,14 +553,10 @@ export function registerPubs(app: FastifyInstance, deps: PubsRouteDeps, garde: G
     const tenantId = espaceVerifie(req);
     if (forbidNonAdmin(req, reply)) return;
     const { id } = req.params as { id: string };
-    const lu = corpsBrouillon.safeParse(req.body);
-    if (!lu.success) return reply.code(400).send({ error: 'brouillon invalide' });
-    // `image` absente ne passe pas ici : il n'y a pas d'octets neufs à juger, et ceux qui sont déjà en base ont
-    // été lus à leur écriture. Seul un visuel fourni se vérifie.
-    const refus = refusDuBrouillon(lu.data) ?? (lu.data.image ? refusDuVisuel(lu.data.image.base64) : null);
-    if (refus !== null) return reply.code(400).send({ error: refus });
-    const trouve = await deps.brouillons.mettreAJour(tenantId, id, versChamps(lu.data));
-    if (!trouve) return reply.code(404).send({ error: 'ce brouillon n’existe pas' });
+    const c = champsDuBrouillon(req.body);
+    if (!c.ok) return reply.code(400).send({ error: c.erreur });
+    const trouve = await deps.brouillons.mettreAJour(tenantId, id, c.valeur);
+    if (!trouve) return reply.code(404).send({ error: BROUILLON_INTROUVABLE });
     return reply.code(204).send();
   });
 
@@ -532,7 +565,7 @@ export function registerPubs(app: FastifyInstance, deps: PubsRouteDeps, garde: G
     if (forbidNonAdmin(req, reply)) return;
     const { id } = req.params as { id: string };
     const trouve = await deps.brouillons.supprimer(tenantId, id);
-    if (!trouve) return reply.code(404).send({ error: 'ce brouillon n’existe pas' });
+    if (!trouve) return reply.code(404).send({ error: BROUILLON_INTROUVABLE });
     return reply.code(204).send();
   });
 
@@ -846,7 +879,7 @@ export function registerPubs(app: FastifyInstance, deps: PubsRouteDeps, garde: G
     const tenantId = espaceVerifie(req);
     const { id } = req.params as { id: string };
     const vue = await deps.lirePub(tenantId, id);
-    if (vue === null) return reply.code(404).send({ error: 'cette publicité n’existe pas' });
+    if (vue === null) return reply.code(404).send({ error: PUB_INTROUVABLE });
     return reply.send(vue);
   });
 
@@ -887,10 +920,8 @@ export function registerPubs(app: FastifyInstance, deps: PubsRouteDeps, garde: G
       if (forbidNonAdmin(req, reply)) return;
       const { id } = req.params as { id: string };
       const issue = await deps.publicites.archiver(tenantId, id, archiver);
-      if (issue === 'introuvable') return reply.code(404).send({ error: 'cette publicité n’existe pas' });
-      if (issue === 'diffuse') {
-        return reply.code(409).send({ error: 'mettez d’abord cette publicité en pause : elle diffuse encore', code: 'diffuse' });
-      }
+      if (issue === 'introuvable') return reply.code(404).send({ error: PUB_INTROUVABLE });
+      if (issue === 'diffuse') return reply.code(409).send({ error: REFUS_PUB_DIFFUSE, code: 'diffuse' });
       await journal(tenantId, req, action, { kind: 'publicite', id }, {});
       return reply.send({ ok: true });
     });

@@ -14,7 +14,7 @@ import * as catalogue from '../src/mcp/outils';
 import { API_SCOPES } from '../web/lib/partage/droits-api';
 import { cleApiDeTest, aucunJetonOauth } from './aide/cle-api';
 import { NumeroDelieError, MESSAGE_NUMERO_DELIE, NumeroSuspenduError, MESSAGE_NUMERO_SUSPENDU } from '../src/meta/numero-delie';
-import { mcpAgentInerte, mcpNumeroInerte, mcpAgentMetaInerte, mcpDerouleInerte, mcpPrerequisInerte, mcpEvenementsInertes, mcpChiffresInertes, mcpMessagesInertes, mcpOffreInerte, mcpCampagnesInertes, mcpChampsInertes, mcpFichesInertes, mcpInboxInertes, mcpAgentReglagesInertes, mcpConnecteursInertes, mcpAppelsInertes, mcpServeursMcpInertes, mcpSuppressionInerte, mcpShopifyInerte, mcpKlaviyoInerte, mcpRcsInerte, mcpHubspotInerte, mcpChaineInerte, mcpTableauxInerte, mcpWoocommerceInerte, mcpCalendlyInerte, mcpGoogleSheetsInerte, mcpFilInerte, mcpJournalMuet, mcpMisesEnLigneInertes, mcpInerte, mcpWidgetsInertes, scenariosApiInerte } from './routes-inertes';
+import { mcpAgentInerte, mcpNumeroInerte, mcpAgentMetaInerte, mcpDerouleInerte, mcpPrerequisInerte, mcpEvenementsInertes, mcpChiffresInertes, mcpMessagesInertes, mcpOffreInerte, mcpCampagnesInertes, mcpChampsInertes, mcpFichesInertes, mcpInboxInertes, mcpAgentReglagesInertes, mcpConnecteursInertes, mcpAppelsInertes, mcpServeursMcpInertes, mcpSuppressionInerte, mcpShopifyInerte, mcpKlaviyoInerte, mcpRcsInerte, mcpHubspotInerte, mcpChaineInerte, mcpTableauxInerte, mcpPublicitesInerte, mcpWoocommerceInerte, mcpCalendlyInerte, mcpGoogleSheetsInerte, mcpFilInerte, mcpJournalMuet, mcpMisesEnLigneInertes, mcpInerte, mcpWidgetsInertes, scenariosApiInerte } from './routes-inertes';
 import { creerPoseEtiquette, LONGUEUR_MAX_ETIQUETTE } from '../src/crm/poser-etiquette';
 import { DROITS } from '../src/offres/offres';
 import { MetaTemplateClient, type FetchLike, type TemplateSummary } from '../src/meta/templates';
@@ -157,6 +157,7 @@ function app(
     ...mcpHubspotInerte,
     ...mcpChaineInerte,
     ...mcpTableauxInerte,
+    ...mcpPublicitesInerte,
     ...mcpWoocommerceInerte,
     ...mcpCalendlyInerte,
     ...mcpGoogleSheetsInerte,
@@ -1027,6 +1028,12 @@ describe('serveur MCP : cohérence du catalogue', () => {
       create_scenario_report: [true, false, false],
       update_scenario_report: [true, true, false],
       delete_scenario_report: [true, true, false],
+      // Les publicités (lot 7 du CSM, livraison 7.14) : la pause part chez Meta ; ranger et les brouillons restent dans l'espace.
+      pause_ad: [true, true, true],
+      set_ad_archived: [true, true, false],
+      create_ad_draft: [true, false, false],
+      update_ad_draft: [true, true, false],
+      delete_ad_draft: [true, true, false],
       // Un brouillon de plus à chaque appel, et rien ne part.
       prepare_campaign: [true, false, false],
       // Le menu Contenu et la création d'un contact (lot 1 du CSM virtuel, B10) : refaire le même geste ne change rien de
@@ -1263,8 +1270,8 @@ describe('serveur MCP : cohérence du catalogue', () => {
     // `list_hubspot_lists` les propriétés et les listes du portail chez le connecteur (7.10).
     const lecturesEnMondeOuvert = OUTILS.filter((x) => x.annotations.readOnlyHint && x.annotations.openWorldHint).map((o) => o.nom);
     expect(lecturesEnMondeOuvert.sort()).toEqual([
-      'get_account_status', 'get_billing', 'get_channel_state', 'get_contact_report', 'get_google_sheets_state', 'get_hubspot_deal_stages', 'get_hubspot_fields', 'get_hubspot_state', 'get_meta_agent', 'get_meta_agent_budget',
-      'get_meta_agent_business_info', 'get_meta_agent_publication', 'get_meta_agent_stats', 'get_template_stats', 'list_channel_posts', 'list_hubspot_lines', 'list_hubspot_lists', 'list_meta_agent_faq', 'list_meta_agent_files',
+      'get_account_status', 'get_ads_state', 'get_billing', 'get_channel_state', 'get_contact_report', 'get_google_sheets_state', 'get_hubspot_deal_stages', 'get_hubspot_fields', 'get_hubspot_state', 'get_meta_agent', 'get_meta_agent_budget',
+      'get_meta_agent_business_info', 'get_meta_agent_publication', 'get_meta_agent_stats', 'get_template_stats', 'list_ad_audiences', 'list_channel_posts', 'list_hubspot_lines', 'list_hubspot_lists', 'list_meta_agent_faq', 'list_meta_agent_files',
       'list_meta_agent_interactive_messages', 'list_meta_agent_skills', 'list_meta_agent_websites',
       'preview_meta_agent_faq_import',
       'preview_shopify_customers', 'preview_shopify_order_history', 'preview_site', 'preview_woocommerce_order_history',
@@ -1483,6 +1490,10 @@ const FONCTION_DES_OUTILS: Readonly<Record<string, string>> = {
   // Le Performance Lab (lot 7 du CSM, livraison 7.12) : la fonction de leurs routes.
   list_analyzed_conversations: 'performance_lab', get_scenario_stats: 'performance_lab', list_scenario_reports: 'performance_lab',
   create_scenario_report: 'performance_lab', update_scenario_report: 'performance_lab', delete_scenario_report: 'performance_lab',
+  // Les publicités (lot 7 du CSM, livraison 7.14) : la fonction de leurs routes.
+  get_ads_state: 'publicites', list_ads: 'publicites', get_ad: 'publicites', pause_ad: 'publicites', set_ad_archived: 'publicites',
+  list_ad_audiences: 'publicites', list_segment_audiences: 'publicites', list_ad_drafts: 'publicites', get_ad_draft: 'publicites',
+  create_ad_draft: 'publicites', update_ad_draft: 'publicites', delete_ad_draft: 'publicites',
   // L'intégration Klaviyo (lot B2) : Pro et au-delà, comme ses routes (`toutes('console')`).
   get_klaviyo_state: 'console', connect_klaviyo: 'console', disconnect_klaviyo: 'console', sync_klaviyo_segments: 'console',
   // L'intégration Calendly (tâche 9 du plan Calendly) : Pro et au-delà, comme ses routes (`toutes('console')`).

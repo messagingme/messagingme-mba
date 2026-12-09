@@ -5760,6 +5760,23 @@ Tools marked "OAuth connection required" act on behalf of a person: an API key d
 | prepare_channel_post | mcp:write OAuth connection required | Prepare a channel post, published to every subscriber when an administrator clicks. |
 | request_channel_activation | mcp:write OAuth connection required | Ask the Messaging Me team to set up the WhatsApp channel of the workspace. |
 
+### Ads
+
+| Tool | Scope | What it does |
+| --- | --- | --- |
+| get_ads_state | mcp:read OAuth connection required | The ad account connection: the account, the Page, the currency, and the account status at Meta. |
+| list_ads | mcp:read OAuth connection required | The Click-to-WhatsApp ads: their state, their Meta status, their spend and figures. |
+| get_ad | mcp:read OAuth connection required | One ad and its funnel: spend, impressions, clicks, leads, qualified, not handled. |
+| pause_ad | mcp:write OAuth connection required | Pause an ad: its spending stops. Publishing and resuming stay in the console. |
+| set_ad_archived | mcp:write OAuth connection required | Put an ad away from the list, or bring it back; refused while it can still spend. |
+| list_ad_audiences | mcp:read OAuth connection required | The custom audiences of the ad account, read at Meta, usable or not. |
+| list_segment_audiences | mcp:read OAuth connection required | The audiences built from a segment, and how their push to Meta went. |
+| list_ad_drafts | mcp:read OAuth connection required | The ad drafts, without their visual. |
+| get_ad_draft | mcp:read OAuth connection required | One ad draft, every field, without its visual. |
+| create_ad_draft | mcp:write OAuth connection required | Prepare an ad draft without a visual: an admin adds the image or video, then publishes in the console. |
+| update_ad_draft | mcp:write OAuth connection required | Change an ad draft; the visual an admin added stays. |
+| delete_ad_draft | mcp:write OAuth connection required | Delete an ad draft. |
+
 ### RCS
 
 | Tool | Scope | What it does |

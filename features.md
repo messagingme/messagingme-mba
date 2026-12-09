@@ -6704,6 +6704,14 @@ pause chez Meta) se range hors de la liste, dans un groupe « Archivées » repl
 🔴 **Une publicité qui diffuse ne s'archive pas** : on la met d'abord en pause, sinon on rangerait hors de sa vue
 une campagne qui dépense. Rien ne change chez Meta, rien n'est effacé.
 
+**Depuis Claude** (2026-12-09, Entreprise, lot 7 du CSM, livraison 7.14) : Claude lit la connexion et l'état du compte
+publicitaire, les publicités et l'entonnoir de chacune, les audiences du compte et le suivi de celles construites depuis
+un segment. Il met une publicité en pause (la dépense s'arrête), range une publicité en pause, et prépare des brouillons
+SANS visuel, qu'un administrateur rouvre dans le formulaire pour y ajouter l'image ou la vidéo ; le visuel qu'il y pose
+reste quand Claude modifie le brouillon. Créer, publier et relancer une publicité, créer une audience depuis un segment,
+connecter et déconnecter le compte restent des boutons de la console : ce sont eux qui font dépenser, envoient des
+numéros chez Meta, ou passent par la fenêtre de Facebook.
+
 **Ce qui reste dans le Gestionnaire de Meta** : la création des audiences, les questions rapides, le ciblage
 détaillé (centres d'intérêt, langues), les emplacements, les catégories spéciales, et toute modification d'une
 publicité déjà créée.

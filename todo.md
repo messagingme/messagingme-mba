@@ -1,5 +1,18 @@
 # todo.md : backlog
 
+## 🟡 Les publicités depuis Claude : ce que la relecture de la 7.14 a laissé (2026-12-09)
+
+- **La route de la pause porte encore le plafond des opérations coûteuses**, contre le principe écrit sur elle-même
+  (« la pause doit rester possible même quand tout va mal ») : dix lectures d'audiences dans la minute peuvent refuser
+  une pause depuis la console. L'outil `pause_ad` en est sorti ; à aligner la route, avec son test.
+- **Une pause ou un rangement faits par Claude n'écrivent pas `pubs.pausee` ni `pubs.archivee`** au journal d'audit
+  du produit : le serveur MCP journalise l'écriture sous son propre nom. L'écart habituel des outils, à reprendre si un
+  rapport d'audit par action le demande.
+- **`update_ad_draft` relit puis réécrit le brouillon sans verrou** : un admin qui enregistre le même brouillon dans la
+  même milliseconde verrait ses champs de texte écrasés (le visuel reste). Négligeable tant qu'on n'en voit pas.
+- **`maxLength` du schéma compte des points de code, le code des unités UTF-16** : un titre en émojis passe le schéma
+  puis le refus du code. Sans conséquence au-delà d'un refus lisible.
+
 ## 🟡 Le Performance Lab depuis Claude : ce que la relecture de la 7.12 a laissé (2026-12-09)
 
 - **Le damier entraîne la synthèse dans sa panne.** `get_conversation_insights` lit désormais trois choses en parallèle
@@ -24,6 +37,9 @@
 
 ## 🟡 Les champs et les listes HubSpot depuis Claude : ce que la relecture de la 7.10 a laissé (2026-12-08)
 
+- **`list_hubspot_lists` rend `size: null` pour chaque liste** (essai 365, 2026-12-09, le vrai portail de Messaging Me,
+  plus de cent listes) : la taille n'arrive pas, ou n'est pas lue au bon endroit de la réponse de HubSpot. À mesurer
+  sur la réponse brute avant de corriger ; l'import n'en dépend pas.
 - Le nombre d'effacements que `delete_oldest` fait accepter (`import_hubspot_list`, et de même `import_contacts`) est compté
   AVANT l'import, hors du verrou : deux imports simultanés sur les mêmes places libres font purger au second plus que ce
   que son utilisateur a accepté ; une liste qui ne tient pas même tout purgé fait accepter N effacements puis refuse en

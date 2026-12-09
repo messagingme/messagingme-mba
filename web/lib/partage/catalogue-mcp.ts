@@ -422,6 +422,22 @@ export const CATALOGUE_MCP = {
   prepare_channel_post: { scope: 'mcp:write', exigePersonne: true },
   request_channel_activation: { scope: 'mcp:write', exigePersonne: true },
   /**
+   * Les publicités Click-to-WhatsApp (lot 7 du CSM, livraison 7.14) : au nom d'une personne, lectures comprises, comme les
+   * autres intégrations. Créer, publier et relancer une pub n'ont pas d'outil (décision de Julien du 2026-12-09).
+   */
+  get_ads_state: { scope: 'mcp:read', exigePersonne: true },
+  list_ads: { scope: 'mcp:read', exigePersonne: true },
+  get_ad: { scope: 'mcp:read', exigePersonne: true },
+  pause_ad: { scope: 'mcp:write', exigePersonne: true },
+  set_ad_archived: { scope: 'mcp:write', exigePersonne: true },
+  list_ad_audiences: { scope: 'mcp:read', exigePersonne: true },
+  list_segment_audiences: { scope: 'mcp:read', exigePersonne: true },
+  list_ad_drafts: { scope: 'mcp:read', exigePersonne: true },
+  get_ad_draft: { scope: 'mcp:read', exigePersonne: true },
+  create_ad_draft: { scope: 'mcp:write', exigePersonne: true },
+  update_ad_draft: { scope: 'mcp:write', exigePersonne: true },
+  delete_ad_draft: { scope: 'mcp:write', exigePersonne: true },
+  /**
    * Le RCS (lot 7 du CSM, livraison 7.6) : le canal de l'Accueil et la bibliothèque de messages, l'Entreprise seule, au nom
    * d'une personne comme Klaviyo (la clé du fournisseur passe par `connect_rcs_channel`, essayée puis chiffrée, jamais rendue).
    */

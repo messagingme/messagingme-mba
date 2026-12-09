@@ -5107,6 +5107,22 @@ modifiés dans `/ops` (rétablir supprime la ligne), `emails_produit_interrupteu
   nature est connue ; un choix pour un clic, aucun ailleurs, sauf le fichier reçu et le STOP d'une réponse) ; le libellé
   enregistré est la clé, la console re-dérivant le sien à l'affichage. `get_conversation_insights` rend en plus le damier
   satisfaction x urgence (`getNuageQualitatif`).
+- **Les publicités depuis Claude** (lot 7 du CSM, livraison 7.14, `src/mcp/outils-publicites.ts`, fonction `publicites`, au
+  nom d'une personne) : `get_ads_state`, `list_ads`, `get_ad`, `pause_ad`, `set_ad_archived`, `list_ad_audiences`,
+  `list_segment_audiences`, et les brouillons `list_ad_drafts`, `get_ad_draft`, `create_ad_draft`, `update_ad_draft`,
+  `delete_ad_draft`, sur le MÊME objet que les routes du menu Publicités (`depsPubs`). Décisions de Julien du 2026-12-09 :
+  aucun outil ne crée, ne publie ni ne relance une publicité (ce qui fait dépenser), ni ne crée une audience depuis un
+  segment, ni ne dépose une vidéo ; la connexion et la déconnexion restent à la console (une fenêtre Facebook, et sans
+  connexion le bouton pause ne marche plus). Le corps d'un brouillon se lit par la MÊME fonction que ses deux routes
+  (`champsDuBrouillon`, `src/http/pubs.ts`), les bornes une fois (`BORNES_BROUILLON`) ; l'outil n'y met jamais `image` ni
+  `video`, et le magasin garde alors le visuel posé par l'admin. Une modification relit le brouillon et réécrit ses champs
+  de texte, que la route remplace toujours. Les champs prennent la forme que le formulaire relit (pays joints par des
+  virgules, date et heure `AAAA-MM-JJTHH:mm`, âge minimum d'Advantage+). Un échec chez Meta se traduit par la MÊME fonction
+  que les routes (`issueDeLEchecPub`). La pause vérifie d'abord la publicité (`lirePub`) : la bascule lève une erreur nue
+  sur un identifiant inconnu, que la route rend encore en panne opaque. Elle passe HORS du plafond des opérations
+  coûteuses, à la différence de sa route : c'est le bouton d'arrêt d'une dépense, et des lectures faites juste avant (les
+  audiences, qui le consomment) ne doivent jamais l'empêcher. Une date se vérifie au calendrier (`Date.parse` accepte un
+  31 février), et la lecture d'un brouillon rend budget et âge en nombres, comme l'outil les prend.
 - **La conversation lue et répondue depuis la carte HubSpot** (lot 2 de la reprise humaine,
   `src/http/hubspot-conversation.ts`, classe `signature-service`, montée avec `HUBSPOT_SERVICE_SECRET`). Trois routes
   que seul le connecteur appelle, signées comme `POST /hubspot/deal-stage` : `POST /hubspot/conversation/fil` (les

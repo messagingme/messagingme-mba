@@ -33,6 +33,7 @@ import { OUTILS_RCS } from '../src/mcp/outils-rcs';
 import { OUTILS_HUBSPOT, OUTILS_HUBSPOT_DONNEES, OUTILS_HUBSPOT_LIGNES } from '../src/mcp/outils-hubspot';
 import { OUTILS_CHAINE } from '../src/mcp/outils-chaine';
 import { OUTILS_PERFORMANCE_LAB } from '../src/mcp/outils-performance-lab';
+import { OUTILS_PUBLICITES } from '../src/mcp/outils-publicites';
 import { OUTILS_WOOCOMMERCE } from '../src/mcp/outils-woocommerce';
 import { OUTILS_CALENDLY } from '../src/mcp/outils-calendly';
 import { OUTILS_GOOGLE_SHEETS } from '../src/mcp/outils-google-sheets';
@@ -67,7 +68,7 @@ import { cleApiDeTest } from './aide/cle-api';
 import { contactsV1Muets } from './aide/contacts-v1';
 import { bornesDesChamps, bornesZod, champsDe, muettes, type Borne } from './aide/bornes-zod';
 import { jamaisDesabonne } from './consentement';
-import { creditIaPrepaye, creditWhatsappInerte, journalMuet, mcpNumeroInerte, mcpAgentMetaInerte, mcpDerouleInerte, mcpPrerequisInerte, mcpEvenementsInertes, mcpChiffresInertes, mcpMessagesInertes, mcpOffreInerte, mcpCampagnesInertes, mcpChampsInertes, mcpFichesInertes, mcpInboxInertes, mcpAgentReglagesInertes, mcpConnecteursInertes, mcpAppelsInertes, mcpServeursMcpInertes, mcpSuppressionInerte, mcpShopifyInerte, mcpKlaviyoInerte, mcpRcsInerte, mcpHubspotInerte, mcpChaineInerte, mcpTableauxInerte, mcpWoocommerceInerte, mcpCalendlyInerte, mcpGoogleSheetsInerte, mcpFilInerte, mcpJournalMuet, mcpMisesEnLigneInertes, mcpEtiquettesInertes, mcpInerte, mcpWidgetsInertes, scenariosApiInerte } from './routes-inertes';
+import { creditIaPrepaye, creditWhatsappInerte, journalMuet, mcpNumeroInerte, mcpAgentMetaInerte, mcpDerouleInerte, mcpPrerequisInerte, mcpEvenementsInertes, mcpChiffresInertes, mcpMessagesInertes, mcpOffreInerte, mcpCampagnesInertes, mcpChampsInertes, mcpFichesInertes, mcpInboxInertes, mcpAgentReglagesInertes, mcpConnecteursInertes, mcpAppelsInertes, mcpServeursMcpInertes, mcpSuppressionInerte, mcpShopifyInerte, mcpKlaviyoInerte, mcpRcsInerte, mcpHubspotInerte, mcpChaineInerte, mcpTableauxInerte, mcpPublicitesInerte, mcpWoocommerceInerte, mcpCalendlyInerte, mcpGoogleSheetsInerte, mcpFilInerte, mcpJournalMuet, mcpMisesEnLigneInertes, mcpEtiquettesInertes, mcpInerte, mcpWidgetsInertes, scenariosApiInerte } from './routes-inertes';
 import { SANS_MCP } from './outils-mcp';
 import { AUCUN_GESTE, GESTE_MUET } from './gestes';
 import { offresToutOuvert, filiereApiSeule, aucunPremierMessage } from './gardes';
@@ -476,6 +477,7 @@ function monter(o: Options & { usage?: GardeUsageMemoire } = {}) {
     ...mcpHubspotInerte,
     ...mcpChaineInerte,
     ...mcpTableauxInerte,
+    ...mcpPublicitesInerte,
     ...mcpWoocommerceInerte,
     ...mcpCalendlyInerte,
     ...mcpGoogleSheetsInerte,
@@ -593,6 +595,8 @@ const OUTILS_DU_NUMERO = new Set([
     ...OUTILS_AGENT_META,
     // Le Performance Lab et Mes tableaux (lot 7 du CSM, livraison 7.12) : `tests/mcp-performance-lab.test.ts`.
     ...OUTILS_PERFORMANCE_LAB,
+    // Les publicités (lot 7 du CSM, livraison 7.14) : `tests/mcp-publicites.test.ts`.
+    ...OUTILS_PUBLICITES,
   ].map((o) => o.nom),
   'block_contact',
   // Supprimer une bulle (B10, livraison 7e-2) : `tests/mise-en-ligne-widgets.test.ts`.

@@ -34,8 +34,12 @@ const exclue = (raison: string): RouteOffreSuperieure => ({ exclue: raison });
 // (`RESTE_A_L_EDITEUR`, `tests/parite/adresses.ts`).
 // L'assistant de configuration de l'agent de Meta : chacune de ses opérations a son outil (livraisons 7.1 à 7.3).
 const MBA_ASSISTANT = exclue('l’assistant de configuration de l’agent de Meta : Claude en tient lieu, chacune de ses opérations ayant son outil, comme pour l’assistant de l’agent IA au lot 1');
-const PUBS = lot7('les publicités Click-to-WhatsApp : connexion du compte publicitaire, brouillons, vidéos, audiences, publication et cycle de vie');
-const AUDIENCES_SEGMENT = lot7('les audiences publicitaires construites depuis un segment de contacts : la création chez Meta et le suivi de leur poussée');
+// Les publicités (livraison 7.14, décisions de Julien du 2026-12-09, plan `docs/superpowers/plans/2026-12-09-csm-lot7-publicites.md`).
+const PUB_CONNEXION = exclue('la connexion du compte publicitaire est une connexion Facebook (son code, puis le choix du compte et de la Page dans la fenêtre de Meta) : elle reste à la console, comme le lien d’installation de HubSpot');
+const PUB_DECONNEXION = exclue('la déconnexion du compte publicitaire reste à la console : sans connexion, le bouton pause d’une publicité qui diffuse ne marche plus, et l’écran le montre');
+const PUB_DEPENSE = exclue('créer, publier ou relancer une publicité fait dépenser le budget du client chez Meta, et la création exige un visuel : boutons de la console seule (décision de Julien du 2026-12-09) ; Claude prépare des brouillons sans visuel');
+const PUB_VIDEO = exclue('le dépôt d’une vidéo depuis l’ordinateur reste à la console : un brouillon de Claude n’a pas de visuel (décision de Julien du 2026-12-09)');
+const AUDIENCE_DEPUIS_SEGMENT = exclue('créer une audience depuis un segment envoie les numéros des contacts chez Meta : console seule (décision de Julien du 2026-12-09) ; Claude lit les audiences et leur poussée');
 // Salesforce et Batch restent dans la console seule (décision de Julien du 2026-12-08, plan `docs/superpowers/plans/2026-12-08-csm-lot7-chaine.md`).
 const SALESFORCE = exclue('le connecteur Salesforce reste dans la console seule, sans outil pour Claude (décision de Julien du 2026-12-08)');
 const BATCH = exclue('l’intégration Batch reste dans la console seule, sans outil pour Claude (décision de Julien du 2026-12-08)');
@@ -102,30 +106,30 @@ export const OFFRES_SUPERIEURES: Readonly<Record<string, RouteOffreSuperieure>> 
   'PUT /mba-outils/:outilId/actif': outil('reactivate_meta_agent_tool'),
 
   // les publicités Click-to-WhatsApp
-  'GET /pubs/connexion': PUBS,
-  'POST /pubs/connexion/echange': PUBS,
-  'POST /pubs/connexion/choix': PUBS,
-  'GET /pubs': PUBS,
-  'GET /pubs/brouillons': PUBS,
-  'GET /pubs/brouillons/:id': PUBS,
-  'POST /pubs/brouillons': PUBS,
-  'PUT /pubs/brouillons/:id': PUBS,
-  'DELETE /pubs/brouillons/:id': PUBS,
-  'POST /pubs/videos': PUBS,
-  'POST /pubs/videos/:sessionId/morceaux': PUBS,
-  'POST /pubs/videos/:sessionId/fin': PUBS,
-  'GET /pubs/videos/:videoId': PUBS,
-  'GET /pubs/audiences': PUBS,
-  'POST /pubs/audiences': AUDIENCES_SEGMENT,
-  'GET /pubs/audiences/listes': AUDIENCES_SEGMENT,
-  'POST /pubs': PUBS,
-  'POST /pubs/:id/publier': PUBS,
-  'GET /pubs/:id': PUBS,
-  'POST /pubs/:id/pause': PUBS,
-  'POST /pubs/:id/reprendre': PUBS,
-  'POST /pubs/:id/archiver': PUBS,
-  'POST /pubs/:id/desarchiver': PUBS,
-  'DELETE /pubs/connexion': PUBS,
+  'GET /pubs/connexion': outil('get_ads_state'),
+  'POST /pubs/connexion/echange': PUB_CONNEXION,
+  'POST /pubs/connexion/choix': PUB_CONNEXION,
+  'GET /pubs': outil('list_ads'),
+  'GET /pubs/brouillons': outil('list_ad_drafts'),
+  'GET /pubs/brouillons/:id': outil('get_ad_draft'),
+  'POST /pubs/brouillons': outil('create_ad_draft'),
+  'PUT /pubs/brouillons/:id': outil('update_ad_draft'),
+  'DELETE /pubs/brouillons/:id': outil('delete_ad_draft'),
+  'POST /pubs/videos': PUB_VIDEO,
+  'POST /pubs/videos/:sessionId/morceaux': PUB_VIDEO,
+  'POST /pubs/videos/:sessionId/fin': PUB_VIDEO,
+  'GET /pubs/videos/:videoId': PUB_VIDEO,
+  'GET /pubs/audiences': outil('list_ad_audiences'),
+  'POST /pubs/audiences': AUDIENCE_DEPUIS_SEGMENT,
+  'GET /pubs/audiences/listes': outil('list_segment_audiences'),
+  'POST /pubs': PUB_DEPENSE,
+  'POST /pubs/:id/publier': PUB_DEPENSE,
+  'GET /pubs/:id': outil('get_ad'),
+  'POST /pubs/:id/pause': outil('pause_ad'),
+  'POST /pubs/:id/reprendre': PUB_DEPENSE,
+  'POST /pubs/:id/archiver': outil('set_ad_archived'),
+  'POST /pubs/:id/desarchiver': outil('set_ad_archived'),
+  'DELETE /pubs/connexion': PUB_DECONNEXION,
 
   // l’assistant de configuration de l’agent de Meta
   'GET /mba/assistant': MBA_ASSISTANT,

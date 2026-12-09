@@ -441,6 +441,23 @@ Les outils marqués « connexion OAuth requise » agissent au nom d’une person
 | prepare_channel_post | mcp:write connexion OAuth requise | Préparer un post de chaîne, publié à tous les abonnés au clic d’un administrateur. |
 | request_channel_activation | mcp:write connexion OAuth requise | Demander à l’équipe Messaging Me d’ouvrir la chaîne WhatsApp de l’espace. |
 
+### Publicités
+
+| Outil | Droit | Ce qu’il fait |
+| --- | --- | --- |
+| get_ads_state | mcp:read connexion OAuth requise | La connexion du compte publicitaire : le compte, la Page, la devise, et l’état du compte chez Meta. |
+| list_ads | mcp:read connexion OAuth requise | Les publicités Click-to-WhatsApp : leur état, leur statut chez Meta, leur dépense et leurs chiffres. |
+| get_ad | mcp:read connexion OAuth requise | Une publicité et son entonnoir : dépense, impressions, clics, prospects, qualifiés, non pris en charge. |
+| pause_ad | mcp:write connexion OAuth requise | Mettre une publicité en pause : sa dépense s’arrête. Publier et relancer restent dans la console. |
+| set_ad_archived | mcp:write connexion OAuth requise | Ranger une publicité hors de la liste, ou l’y remettre ; refusé tant qu’elle peut dépenser. |
+| list_ad_audiences | mcp:read connexion OAuth requise | Les audiences personnalisées du compte publicitaire, lues chez Meta, utilisables ou non. |
+| list_segment_audiences | mcp:read connexion OAuth requise | Les audiences construites depuis un segment, et le suivi de leur poussée chez Meta. |
+| list_ad_drafts | mcp:read connexion OAuth requise | Les brouillons de publicité, sans leur visuel. |
+| get_ad_draft | mcp:read connexion OAuth requise | Un brouillon de publicité, chaque champ, sans son visuel. |
+| create_ad_draft | mcp:write connexion OAuth requise | Préparer un brouillon de publicité sans visuel : l’admin ajoute l’image ou la vidéo, puis publie dans la console. |
+| update_ad_draft | mcp:write connexion OAuth requise | Modifier un brouillon de publicité ; le visuel posé par l’admin reste. |
+| delete_ad_draft | mcp:write connexion OAuth requise | Supprimer un brouillon de publicité. |
+
 ### RCS
 
 | Outil | Droit | Ce qu’il fait |
