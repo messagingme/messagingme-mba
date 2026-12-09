@@ -11,7 +11,7 @@ Demandée par Julien pendant l'essai 369 : le CSM disait « personne ne répond 
 équipe » sans montrer où cela se règle, faute d'un repère pour la carte « Qui répond au client » ; et Julien voulait
 « carrément une flèche » de la phrase jusqu'à la zone. Les repères passent dans `web/lib/partage/reperes-csm.ts`, lus par
 l'API et la console, avec l'adresse de leur écran ; « choisir qui répond » y entre. La consigne de la console apprend au
-modèle à lier une phrase à une zone, `[phrase](repere:cle)` : le panneau en fait un bouton d'où part une flèche
+modèle à lier une phrase à une zone (un lien Markdown vers `repere:<clé>`) : le panneau en fait un bouton d'où part une flèche
 (`FlecheRepere`, un tracé SVG relu toutes les 400 ms) jusqu'à la zone, qu'il entoure ; d'elle-même pour un message neuf
 dont la zone est sur l'écran affiché, au clic sinon, l'écran de la zone s'ouvrant d'abord. Une clé inconnue reste du
 texte. Relu par un relecteur indépendant : aucun rouge, six jaunes. Corrigés dans le lot : la flèche d'office trouve sa phrase par
