@@ -1,4 +1,6 @@
 import { describe, it, expect, beforeAll } from 'vitest';
+import { existsSync, readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { routesDeConsole, type RouteDeConsole } from './parite/inventaire';
 import { ADRESSES } from './parite/adresses';
 import { OFFRES_SUPERIEURES } from './parite/offres-superieures';
@@ -12,6 +14,7 @@ import { DROITS } from '../src/offres/offres';
  * lot 7. Avec `ADRESSES`, chaque route de console a désormais une ligne quelque part, et une seule.
  */
 
+const RACINE = resolve(__dirname, '..');
 let routes: RouteDeConsole[] = [];
 beforeAll(async () => {
   routes = await routesDeConsole();
@@ -48,9 +51,28 @@ describe('les routes Business et Entreprise : chacune nommée, pour le lot 7', (
     const fautes = servies.flatMap(([cle, r]) => ('outils' in r ? r.outils : []).flatMap((nom) => {
       const o = OUTILS.find((x) => x.nom === nom);
       if (!o) return [`${cle} : l’outil ${nom} n’existe pas`];
-      if (o.fonction === null || DROITS.pro.fonctions.has(o.fonction)) return [`${cle} : ${nom} est ouvert au Pro, la route ne l’est pas`];
+      if (o.fonction === null || DROITS.pro.fonctions.has(o.fonction)) {
+        // L'exception écrite (livraison 7.13) : l'outil pose lui-même la garde, et un test le prouve.
+        const g = 'outils' in r ? r.ouvertAuPro : undefined;
+        if (g === undefined) return [`${cle} : ${nom} est ouvert au Pro, la route ne l’est pas`];
+        if (g.pourquoi.trim().length < 10) return [`${cle} : ${nom} est ouvert au Pro sans dire pourquoi`];
+        const test = existsSync(join(RACINE, g.test)) ? readFileSync(join(RACINE, g.test), 'utf8') : '';
+        if (!test.includes(`'${nom}'`) || !test.includes('plan_required')) return [`${cle} : ${g.test} ne prouve pas le refus de ${nom} hors offre`];
+      }
       return [];
     }));
     expect(fautes).toEqual([]);
+  });
+
+  it('🔴 l’exception d’un outil ouvert au Pro ne vaut que pour un outil qui l’est', () => {
+    // Une exception posée sur un outil fermé au Pro ne dirait plus rien de vrai : elle doit disparaître avec la raison.
+    const inutiles = Object.entries(OFFRES_SUPERIEURES)
+      .filter(([, r]) => 'outils' in r && r.ouvertAuPro !== undefined)
+      .filter(([, r]) => ('outils' in r ? r.outils : []).every((nom) => {
+        const o = OUTILS.find((x) => x.nom === nom);
+        return o !== undefined && o.fonction !== null && !DROITS.pro.fonctions.has(o.fonction);
+      }))
+      .map(([c]) => c);
+    expect(inutiles).toEqual([]);
   });
 });

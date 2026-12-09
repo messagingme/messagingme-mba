@@ -15,15 +15,19 @@
  * qu'un outil devra exposer (la route attend sa livraison), `outils`, les outils qui la servent, et `exclue`, une route
  * qu'aucun outil ne servira, avec sa raison (livraison 7.4). Le test exige que chaque outil nommé existe et porte une
  * fonction d'offre fermée au Pro, comme la route, et qu'une exclusion dise pourquoi.
+ * Une seule exception, écrite (livraison 7.13) : un outil OUVERT au Pro peut servir une route fermée quand il porte
+ * aussi des réglages du Pro et pose lui-même la garde de l'offre (`ouvertAuPro`) ; il dit pourquoi, et nomme le test qui
+ * prouve son refus hors offre (le test exige que ce fichier nomme l'outil et son refus `plan_required`).
  */
 
 export type RouteOffreSuperieure =
   | { readonly quoi: string }
-  | { readonly outils: readonly string[] }
+  | { readonly outils: readonly string[]; readonly ouvertAuPro?: { readonly pourquoi: string; readonly test: string } }
   | { readonly exclue: string };
 
 const lot7 = (quoi: string): RouteOffreSuperieure => ({ quoi });
 const outil = (...outils: string[]): RouteOffreSuperieure => ({ outils });
+const outilOuvertAuPro = (pourquoi: string, test: string, ...outils: string[]): RouteOffreSuperieure => ({ outils, ouvertAuPro: { pourquoi, test } });
 const exclue = (raison: string): RouteOffreSuperieure => ({ exclue: raison });
 // Le RCS a ses outils (livraison 7.6), et son bloc de scénario est dans la recette (7.7), comme celui de l'agent de Meta
 // (« Envoyer au MBA », livraison 7.5) ; les autres blocs qu'elle ne dit pas sont laissés à l'éditeur
@@ -35,21 +39,24 @@ const AUDIENCES_SEGMENT = lot7('les audiences publicitaires construites depuis u
 // Salesforce et Batch restent dans la console seule (décision de Julien du 2026-12-08, plan `docs/superpowers/plans/2026-12-08-csm-lot7-chaine.md`).
 const SALESFORCE = exclue('le connecteur Salesforce reste dans la console seule, sans outil pour Claude (décision de Julien du 2026-12-08)');
 const BATCH = exclue('l’intégration Batch reste dans la console seule, sans outil pour Claude (décision de Julien du 2026-12-08)');
-const GROUPES = lot7('les groupes de l’Inbox (Compte & équipe) et leurs membres : servis dès leur livraison par list_groups, create_group, update_group et delete_group (plan du 2026-12-02, lot 2)');
-const AIDE = lot7('le bot d’aide de la console et ses fiches');
-const REGLES_AFFECTATION = lot7('les deux règles de réaffectation de l’Inbox (Paramètres > Général) : servies dès leur livraison par get_inbox_settings et update_inbox_settings (agents_can_reassign, managers_outside_groups), plan du 2026-12-02, lot 3');
+// Le bot d'aide de la console (livraison 7.13) : comme les assistants de configuration, Claude en tient lieu.
+const AIDE = exclue('le bot d’aide de la console, son récapitulatif et ses fiches : Claude en tient lieu, comme pour les assistants de configuration ; le plugin porte la FAQ du produit, et les fiches publiques vivent dans le centre d’aide de la vitrine');
+// Les règles des groupes (livraison 7.13) : servies par les réglages de l'Inbox, qui portent aussi des réglages du Pro.
+const REGLES_POURQUOI = 'les deux règles des groupes vivent dans les réglages de l’Inbox, qui portent aussi des réglages du Pro : update_inbox_settings refuse de les écrire sans la fonction groupes, AVANT toute écriture ; get_inbox_settings les rend partout, sans effet en Pro, où il n’y a pas de groupe';
+const REGLES_TEST = 'tests/mcp-affectation-groupes.test.ts';
 
 export const OFFRES_SUPERIEURES: Readonly<Record<string, RouteOffreSuperieure>> = {
 
-  // les groupes de l’Inbox
-  'GET /groupes': GROUPES,
-  'POST /groupes': GROUPES,
-  'PATCH /groupes/:groupeId': GROUPES,
-  'DELETE /groupes/:groupeId': GROUPES,
-  'PUT /groupes/:groupeId/membres/:userId': GROUPES,
-  'DELETE /groupes/:groupeId/membres/:userId': GROUPES,
-  'GET /regles-affectation': REGLES_AFFECTATION,
-  'PATCH /regles-affectation': REGLES_AFFECTATION,
+  // Les groupes de l'Inbox (livraison 7.13) : leurs outils, fonction `groupes`, et les membres par la liste COMPLÈTE
+  // d'`update_group` (la console ajoute et retire un membre à la fois).
+  'GET /groupes': outil('list_groups'),
+  'POST /groupes': outil('create_group'),
+  'PATCH /groupes/:groupeId': outil('update_group'),
+  'DELETE /groupes/:groupeId': outil('delete_group'),
+  'PUT /groupes/:groupeId/membres/:userId': outil('update_group'),
+  'DELETE /groupes/:groupeId/membres/:userId': outil('update_group'),
+  'GET /regles-affectation': outilOuvertAuPro(REGLES_POURQUOI, REGLES_TEST, 'get_inbox_settings'),
+  'PATCH /regles-affectation': outilOuvertAuPro(REGLES_POURQUOI, REGLES_TEST, 'update_inbox_settings'),
 
   // le RCS (livraison 7.6) : le canal de l'Accueil et la bibliothèque de messages
   'GET /rcs-messages': outil('list_rcs_messages'),

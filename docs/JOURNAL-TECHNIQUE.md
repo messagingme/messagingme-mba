@@ -5,6 +5,18 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-09 : les groupes, leurs règles et le bot d'aide sortent du lot 7 (lot 7 du CSM, livraison 7.13)
+
+Trois familles de la table des offres supérieures (`tests/parite/offres-superieures.ts`) attendaient encore le lot 7 alors
+que leur sort était réglé. Les six routes des groupes de l'Inbox nomment leurs outils, déjà livrés (`list_groups`,
+`create_group`, `update_group`, `delete_group`, fonction `groupes`), les membres passant par la liste COMPLÈTE
+d'`update_group`. Les deux règles des groupes sont servies par `get_inbox_settings` et `update_inbox_settings`, ouverts au
+Pro pour leurs autres réglages : la table gagne une exception écrite (`ouvertAuPro`), qui dit pourquoi et nomme le test qui
+prouve le refus de l'offre (`tests/mcp-affectation-groupes.test.ts`, `plan_required` avant toute écriture) ; le test de
+parité l'exige, et refuse une exception posée sur un outil fermé au Pro. Le bot d'aide de la console sort par une
+exclusion : Claude en tient lieu, comme pour les assistants de configuration. Il ne reste au lot 7 que les publicités et
+les audiences d'un segment. Quatre mutations, chacune rouge, fichier restauré à l'identique.
+
 ## 2026-12-09 : le Performance Lab depuis Claude (lot 7 du CSM, livraison 7.12, plugin 0.3.124)
 
 Les huit routes Entreprise (fonction `performance_lab`) qui n'avaient pas d'outil sont servies
