@@ -82,6 +82,8 @@ const entreeSchema = z.discriminatedUnion('role', [
   z.object({
     id: z.string(), role: z.literal('outil'), appel_id: z.string(), outil: z.string(), etat: z.enum(ETATS_APPEL),
     resultat: z.string().nullable(), ecran: z.string().nullable(), erreur: z.boolean(), emmener: z.string().nullable(),
+    // Le repère que `montrer` entoure (4.4). Absent des fils écrits avant lui : il se relit `null`.
+    montrer: z.string().nullable().default(null),
     le: z.string(),
   }),
 ]);
@@ -165,7 +167,7 @@ export function annulerLesAppelsEnAttente(fil: readonly EntreeFil[], le: string)
     id: a.entree?.id ?? nouvelId(), role: 'outil', appel_id: a.appel.id, outil: a.appel.outil,
     etat: a.entree?.etat === 'en_cours' ? 'inconnu' : 'annule',
     resultat: a.entree?.etat === 'en_cours' ? RESULTAT_INCONNU : RESULTAT_ANNULE,
-    ecran: null, erreur: true, emmener: null, le,
+    ecran: null, erreur: true, emmener: null, montrer: null, le,
   });
   const remplaces = new Map(attente.filter((a) => a.entree !== null).map((a) => [a.entree!.id, termine(a)]));
   const neufs = attente.filter((a) => a.entree === null).map(termine);
@@ -204,12 +206,17 @@ export function filVersMessages(fil: readonly EntreeFil[]): ChatMessage[] {
 /** Une entrée du fil telle que le panneau l'affiche : les textes, et de chaque outil son nom et son état, jamais son résultat. */
 export type VueEntree =
   | { id: string; role: 'client' | 'csm'; texte: string; le: string }
-  | { id: string; role: 'outil'; outil: string; etat: EtatAppel; erreur: boolean; ecran: string | null; emmener: string | null; le: string };
+  | {
+    id: string; role: 'outil'; outil: string; etat: EtatAppel; erreur: boolean; ecran: string | null; emmener: string | null;
+    montrer: string | null; le: string;
+  };
 
 export function vueDuFil(fil: readonly EntreeFil[]): VueEntree[] {
   return fil.flatMap((e): VueEntree[] => {
     if (e.role === 'client') return [{ id: e.id, role: 'client', texte: e.texte, le: e.le }];
     if (e.role === 'csm') return e.texte === null || e.texte.trim() === '' ? [] : [{ id: e.id, role: 'csm', texte: e.texte, le: e.le }];
-    return [{ id: e.id, role: 'outil', outil: e.outil, etat: e.etat, erreur: e.erreur, ecran: e.ecran, emmener: e.emmener, le: e.le }];
+    return [{
+      id: e.id, role: 'outil', outil: e.outil, etat: e.etat, erreur: e.erreur, ecran: e.ecran, emmener: e.emmener, montrer: e.montrer, le: e.le,
+    }];
   });
 }

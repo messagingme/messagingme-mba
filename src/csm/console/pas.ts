@@ -11,6 +11,7 @@ import {
   ARGS_DE_SEANCE, cheminDEmmener, cheminDeLaConsole, outilsDeSeanceExposes, outilsDuCsmConsole, type NomOutilDeSeance,
 } from './outils';
 import type { ChangementSeance, SeanceCsm, SeanceCsmStore } from './seance-store.pg';
+import { cheminDuRepere, repere } from '../reperes';
 
 /**
  * UN PAS DU CSM DE LA CONSOLE (lot 4, livraison 4.2). Le navigateur mène la boucle, un pas par requête : un pas fait SOIT
@@ -166,7 +167,7 @@ async function executerLesAppels(
     await ecrire({ fil });
     const r = await executerUnAppel(deps, qui, a.appel);
     const fait: EntreeOutil = {
-      ...marque, etat: 'fait', resultat: tronquer(r.texte), erreur: r.erreur, ecran: r.ecran, emmener: r.emmener ?? null,
+      ...marque, etat: 'fait', resultat: tronquer(r.texte), erreur: r.erreur, ecran: r.ecran, emmener: r.emmener ?? null, montrer: r.montrer ?? null,
       le: maintenantDe(deps).toISOString(),
     };
     fil = remplacer(fil, marque.id, fait);
@@ -178,11 +179,14 @@ async function executerLesAppels(
 }
 
 function entreeOutil(appel: AppelDuCsm, etat: EntreeOutil['etat'], le: string): EntreeOutil {
-  return { id: nouvelId(), role: 'outil', appel_id: appel.id, outil: appel.outil, etat, resultat: null, ecran: null, erreur: false, emmener: null, le };
+  return {
+    id: nouvelId(), role: 'outil', appel_id: appel.id, outil: appel.outil, etat, resultat: null, ecran: null, erreur: false,
+    emmener: null, montrer: null, le,
+  };
 }
 
 /** Ce qu'un appel rend au pas : le résultat, et pour un outil de séance l'écran à ouvrir ou la fiche notée. */
-type ResultatDuPas = ResultatOutilCsm & { emmener?: string; fiche?: unknown };
+type ResultatDuPas = ResultatOutilCsm & { emmener?: string; montrer?: string; fiche?: unknown };
 
 const refus = (texte: string): ResultatDuPas => ({ texte, erreur: true, ecran: null });
 
@@ -241,6 +245,16 @@ function outilDeSeance(deps: DepsPasCsm, nom: NomOutilDeSeance, args: Record<str
         return refus('Rien ouvert : seule la console s’ouvre, par la clé d’un écran de la carte ou une adresse de la console.');
       }
       return { texte: `Écran ouvert à côté du panneau : ${chemin}.`, erreur: false, ecran: null, emmener: chemin };
+    }
+    case 'montrer': {
+      const lu = ARGS_DE_SEANCE.montrer.safeParse(args);
+      if (!lu.success) return refus(`Repère illisible : ${erreursDe(lu.error.issues)}.`);
+      const r = repere(lu.data.repere)!;
+      const chemin = cheminDuRepere(r);
+      return {
+        texte: chemin === null ? `Bouton entouré sur la page ouverte : ${r.quoi}.` : `Écran ouvert (${chemin}), bouton entouré : ${r.quoi}.`,
+        erreur: false, ecran: null, ...(chemin === null ? {} : { emmener: chemin }), montrer: r.testid,
+      };
     }
   }
 }

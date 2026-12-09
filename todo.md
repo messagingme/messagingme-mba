@@ -67,6 +67,15 @@ n'en sait rien. À reprendre dans la session « Reprise CSM virtuel », lot 4 :
   la séance). Limite écrite au manuel.
 - **Deux onglets sur la même séance ouvrent deux fois l'écran où le CSM emmène** (chacun son `router.push`) : le bail
   sérialise les pas, rien ne se fait deux fois côté serveur ; seule la navigation se répète.
+
+## 🟡 Le CSM de la console, livraison 4.4 : ce que la relecture a laissé (2026-12-09)
+
+- **Au téléphone, le cadre tombe sous la feuille du panneau** (moins de 1024 px, le panneau couvre la page) : `montrer` et
+  `emmener` agissent derrière lui. Pour fermer : rendre le cadre depuis `AppShell` (un événement du panneau) et refermer
+  la feuille au `montrer`, avec de quoi la rouvrir.
+- **Un `montrer` rendu pendant que la personne change de page à la main se perd** : l'ancien panneau, démonté, ignore la
+  séance, et le nouveau marque tout comme déjà traité au premier chargement. La ligne du fil reste, avec son lien.
+  Pour fermer : rejouer au montage le dernier `montrer` récent qui n'a pas été vu (les ids vus gardés dans le module).
 ## 🟡 Les publicités depuis Claude : ce que la relecture de la 7.14 a laissé (2026-12-09)
 
 - **La route de la pause porte encore le plafond des opérations coûteuses**, contre le principe écrit sur elle-même

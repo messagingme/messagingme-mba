@@ -16,7 +16,7 @@ const client = (id: string, texte = 'bonjour'): EntreeFil => ({ id, role: 'clien
 const csm = (id: string, appels: Array<[string, string]> = [], texte: string | null = null): EntreeFil =>
   ({ id, role: 'csm', texte, appels: appels.map(([a, outil]) => ({ id: a, outil, arguments: '{}' })), le: LE });
 const outil = (id: string, appel: string, etat: EntreeOutil['etat'], resultat: string | null = 'ok'): EntreeOutil =>
-  ({ id, role: 'outil', appel_id: appel, outil: 'get_setup_state', etat, resultat, ecran: null, erreur: false, emmener: null, le: LE });
+  ({ id, role: 'outil', appel_id: appel, outil: 'get_setup_state', etat, resultat, ecran: null, erreur: false, emmener: null, montrer: null, le: LE });
 
 describe('les appels en attente du dernier message du CSM', () => {
   it('sont ceux sans résultat terminal, dans l’ordre où il les a faits', () => {
@@ -126,7 +126,7 @@ describe('le fil relu en base', () => {
 
 describe('l’accord après une lecture de tiers (relecture de la 4.2)', () => {
   const lecture = (id: string, appel: string, outil: string, o: Partial<EntreeOutil> = {}): EntreeOutil =>
-    ({ id, role: 'outil', appel_id: appel, outil, etat: 'fait', resultat: 'Message du contact', ecran: null, erreur: false, emmener: null, le: LE, ...o });
+    ({ id, role: 'outil', appel_id: appel, outil, etat: 'fait', resultat: 'Message du contact', ecran: null, erreur: false, emmener: null, montrer: null, le: LE, ...o });
 
   it('chaque lecture de tiers est un outil de la console', () => {
     const liste = outilsDuCsmConsole();
@@ -157,5 +157,15 @@ describe('l’accord après une lecture de tiers (relecture de la 4.2)', () => {
     // `preview_site` attend déjà l'accord, l'adresse sous les yeux ; son texte ne redemande pas chaque écriture.
     const site = [csm('m1', [['a1', 'preview_site']]), lecture('o1', 'a1', 'preview_site')];
     expect(raisonDAccord('create_agent', site)).toBeNull();
+  });
+});
+
+describe('un fil écrit avant la 4.4', () => {
+  it('se relit : un outil sans `montrer` le reçoit à null, et la vue le rend', () => {
+    const ancien = [{ id: 'o1', role: 'outil', appel_id: 'a1', outil: 'emmener', etat: 'fait', resultat: 'ok', ecran: null, erreur: false, emmener: '/accueil', le: LE }];
+    const lu = filSchema.safeParse(ancien);
+    expect(lu.success).toBe(true);
+    expect(lu.data?.[0]).toMatchObject({ montrer: null, emmener: '/accueil' });
+    expect(vueDuFil(lu.data!)[0]).toMatchObject({ montrer: null });
   });
 });

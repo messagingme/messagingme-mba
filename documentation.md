@@ -8289,7 +8289,18 @@ unique sur les séances ouvertes), lue par l'espace ET la personne à chaque req
   Le texte du CSM se découpe par `blocsDuCsm` (`web/lib/csm-texte.ts`). Il mène les pas tant que la suite est due, dit l'activité
   (`prochain_outil` de la vue), ouvre l'écran où le CSM emmène ; démonté, il cesse après la requête en vol et le
   panneau de la page suivante reprend (409 `occupee` et 524 relisent puis reprennent) ; arrêté à sa borne de 60 pas, il
-  le dit et propose de continuer. Route absente : « pas encore ouvert ». Il ne clique jamais à la place de l'admin : la page du oui s'ouvre, le clic reste le sien.
+  le dit et propose de continuer. Route absente : « pas encore ouvert ». Il ne clique jamais à la place de l'admin : la
+  page du oui s'ouvre, le clic reste le sien.
+- **Le guidage à l'écran** (4.4) : l'outil de séance `montrer` ouvre l'écran d'un REPÈRE et le panneau entoure son
+  élément d'un cadre (`CadreRepere`, l'anneau de « Bien démarrer ») jusqu'au clic de la personne, deux minutes au plus.
+  🔴 Les repères vivent dans `src/csm/reperes.ts` (un écran de `CARTE_CONSOLE`, ou aucun pour la page du oui ouverte
+  avant par `emmener`, et un `data-testid` qui existe dans `web/`, ce que `tests/csm-reperes.test.ts` vérifie). Le
+  cadre en cours survit au remontage du panneau (une variable du module, rattachée à l'espace, avec son échéance) :
+  `montrer` change d'écran. Un outil fait dont l'adresse `ecran` est celle de l'écran affiché remonte le contenu de la
+  page (`CSM_ECRAN_A_JOUR_EVENT`, la clé de `<main>` dans `AppShell`), qui relit ses données ; la coquille et le panneau
+  restent. ⚠️ Un champ de la page en cours de saisie retient la remise à jour : le panneau propose « Recharger l'écran ».
+  ⚠️ Limite connue : une saisie non enregistrée qui n'a plus le focus (la personne écrit au panneau) disparaît au
+  remontage ; l'objet écrit par le CSM l'aurait de toute façon remplacée à l'enregistrement.
 
 ---
 

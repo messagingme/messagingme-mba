@@ -8,6 +8,7 @@ import {
   outilsDuCsmConsole, textesDuCsmConsole,
 } from '../src/csm/console/outils';
 import { methode } from '../src/csm/methode';
+import { REPERES } from '../src/csm/reperes';
 import { OUTILS } from '../src/mcp/outils';
 import { OUTILS_DE_L_ETAPE } from '../src/mcp/mise-en-service';
 import { AIDE_NUMERO_FOURNI } from '../web/lib/partage/aide-connexion';
@@ -157,8 +158,8 @@ describe('les outils MCP du CSM de la console', () => {
 describe('les outils de séance', () => {
   const exposes = outilsDeSeanceExposes();
 
-  it('sont quatre, aucun ne porte le nom d’un outil MCP, et chacun a un schéma objet', () => {
-    expect(exposes.map((o) => o.name)).toEqual(['noter_besoin', 'lire_besoin', 'lire_outils_du_client', 'emmener']);
+  it('sont cinq, aucun ne porte le nom d’un outil MCP, et chacun a un schéma objet', () => {
+    expect(exposes.map((o) => o.name)).toEqual(['noter_besoin', 'lire_besoin', 'lire_outils_du_client', 'emmener', 'montrer']);
     for (const o of exposes) {
       expect(NOMS_MCP.has(o.name), o.name).toBe(false);
       expect((o.parameters as { type?: string }).type, o.name).toBe('object');
@@ -174,6 +175,11 @@ describe('les outils de séance', () => {
     expect(schema('emmener')).toContain(`"maxLength":${ADRESSE_MAX}`);
     expect(schema('emmener')).toContain('"required":["vers"]');
     for (const e of CARTE_CONSOLE) expect(outil('emmener')?.description, e.cle).toContain(e.cle);
+    // `montrer` : chaque repère dans l'énumération du schéma ET dans la description, avec ce qu'il est.
+    for (const r of REPERES) {
+      expect(schema('montrer'), r.cle).toContain(`"${r.cle}"`);
+      expect(outil('montrer')?.description, r.cle).toContain(`${r.cle} (${r.quoi})`);
+    }
   });
 
   it('refusent ce que leur schéma refuse', () => {
@@ -182,6 +188,8 @@ describe('les outils de séance', () => {
     expect(ARGS_DE_SEANCE.emmener.safeParse({ vers: 'x'.repeat(ADRESSE_MAX + 1) }).success).toBe(false);
     expect(ARGS_DE_SEANCE.emmener.safeParse({}).success).toBe(false);
     expect(ARGS_DE_SEANCE.emmener.safeParse({ vers: 'accueil' }).success).toBe(true);
+    expect(ARGS_DE_SEANCE.montrer.safeParse({ repere: 'inconnu' }).success).toBe(false);
+    expect(ARGS_DE_SEANCE.montrer.safeParse({ repere: 'brancher_numero' }).success).toBe(true);
   });
 });
 

@@ -15,6 +15,8 @@ export type EntreeCsm =
     ecran: string | null;
     /** L'écran que le CSM ouvre à côté du panneau (`emmener`), un chemin de la console. */
     emmener: string | null;
+    /** Le `data-testid` du bouton que le CSM entoure d'un cadre (`montrer`, `src/csm/reperes.ts`). */
+    montrer?: string | null;
     le: string;
   };
 
@@ -54,6 +56,12 @@ export interface EcranCsm {
   cle: string | null;
   chemin: string;
 }
+
+/**
+ * L'écran affiché vient d'être écrit par le CSM (l'adresse `ecran` d'un outil fait) : la coquille remonte le contenu de la
+ * page, qui relit ses données. Un événement de fenêtre, comme la session expirée.
+ */
+export const CSM_ECRAN_A_JOUR_EVENT = 'mm:csm-ecran-a-jour';
 
 const base = (tenantId: string): string => `/tenants/${encodeURIComponent(tenantId)}/csm/seance`;
 const json = (corps: unknown): RequestInit => ({ method: 'POST', body: JSON.stringify(corps), headers: { 'content-type': 'application/json' } });

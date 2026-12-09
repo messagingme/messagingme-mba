@@ -153,6 +153,9 @@ Chacune finit par sa relecture indépendante, sa vérification des tests dans le
 - Après un pas qui a écrit, si l'écran affiché est celui d'un objet écrit (l'adresse `ecran` de l'outil), `AppShell`
   remonte le contenu de la page et le panneau le dit : aucun écran n'est retouché un par un.
 - Essai réel : l'agent emmène Julien au bouton de branchement du numéro, et un scénario écrit apparaît sur l'écran ouvert.
+- ⚠️ Fait ainsi : le cadre est un composant à part (`CadreRepere`), la carte « Bien démarrer » restant masquée sous le
+  panneau ouvert (4.3) ; la page du oui est un repère sans écran (son adresse vient de l'outil, `emmener` l'ouvre
+  d'abord) ; le branchement du numéro vise la carte de l'Accueil d'un espace sans numéro (`accueil-sans-numero`).
 
 ### 4.5 La mise en service dans `src/csm/` (les modes 1 et 2)
 

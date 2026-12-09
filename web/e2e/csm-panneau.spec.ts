@@ -38,6 +38,8 @@ async function monter(page: Page, o: {
   delaiAccord?: number;
   /** Chaque pas rend `suite: true`, sans fin : la borne du panneau doit l'arrêter. */
   pasSansFin?: boolean;
+  /** Un pas répond après ce délai : le temps de marquer l'écran avant qu'un outil ne l'écrive. */
+  delaiPas?: number;
 } = {}) {
   const vu = { messages: [] as unknown[], accords: [] as unknown[], lectures: 0, ouvertures: 0, pas: 0 };
   let courante: Seance = o.depart ?? seance([]);
@@ -66,6 +68,7 @@ async function monter(page: Page, o: {
       }
       if (url.endsWith('/pas')) {
         vu.pas += 1;
+        if (o.delaiPas) await new Promise((r) => setTimeout(r, o.delaiPas));
         if (o.pasSansFin) return json({ seance: { ...courante, suite_due: true }, suite: true });
         const p = pas.shift();
         if (p === undefined) return json({ seance: { ...courante, suite_due: false }, suite: false });
@@ -247,6 +250,91 @@ test.describe(`Le panneau du CSM (${AG})`, () => {
     await expect(page.getByTestId('colonne-csm')).toHaveCount(0);
     await expect(page.locator('[data-testid="guide-carte"], [data-testid="guide-pastille"]').first()).toBeVisible();
     expect(await page.evaluate(() => window.sessionStorage.getItem('mm.csm.ouvert'))).toBeNull();
+  });
+
+  test('🔴 montrer entoure le bouton d’un cadre, même après le changement d’écran, et le cadre s’efface au clic', async ({ page }) => {
+    const c1 = client('c1', 'Comment je branche mon numéro ?');
+    const montre = outil('o1', 'montrer', { emmener: '/accueil', montrer: 'accueil-sans-numero' });
+    await monter(page, {
+      depart: seance([c1], { suite_due: true }),
+      pas: [ok(seance([c1, montre, csm('m1', 'Cliquez dans le cadre.')]), false)],
+    });
+    await page.addInitScript(() => window.sessionStorage.setItem('mm.csm.ouvert', '1'));
+    // Parti de Campagnes : `montrer` ouvre l'Accueil, la coquille se remonte, et le cadre la suit.
+    await page.goto('/campaigns');
+    await expect(page).toHaveURL(/\/accueil$/);
+    const cadre = page.getByTestId('csm-cadre');
+    await expect(cadre).toBeVisible();
+    await expect(cadre).toHaveAttribute('data-cible', 'accueil-sans-numero');
+    const cible = await page.getByTestId('accueil-sans-numero').boundingBox();
+    const boite = await cadre.boundingBox();
+    expect(Math.abs((boite?.y ?? 0) - (cible?.y ?? 0))).toBeLessThan(2);
+    await page.getByTestId('accueil-sans-numero').click({ position: { x: 3, y: 3 } });
+    await expect(cadre).toHaveCount(0);
+  });
+
+  /** Marque l'élément `<main>` affiché : un remontage de la page le remplace, la marque disparaît avec lui. */
+  const marquerLaPage = (page: Page) => page.evaluate(() => { document.querySelector('main')!.dataset.marque = 'avant'; });
+  const pageMarquee = (page: Page) => page.evaluate(() => document.querySelector('main')?.dataset.marque ?? null);
+
+  test('🔴 un outil qui a écrit l’objet de l’écran affiché remet la page à jour sous les yeux', async ({ page }) => {
+    const c1 = client('c1', 'Créez la campagne');
+    await monter(page, {
+      depart: seance([c1], { suite_due: true }),
+      delaiPas: 1500,
+      pas: [ok(seance([c1, outil('o1', 'create_scenario', { ecran: '/campaigns' }), csm('m1', 'Créée.')]), false)],
+    });
+    await page.addInitScript(() => window.sessionStorage.setItem('mm.csm.ouvert', '1'));
+    await page.goto('/campaigns');
+    await expect(page.getByTestId('colonne-csm')).toBeVisible();
+    await marquerLaPage(page);
+    await expect(page.getByTestId('csm-ecran-a-jour')).toBeVisible();
+    // La page a été remontée (un nouvel élément `<main>`, qui relit ses données) ; la coquille et le panneau sont restés.
+    await expect.poll(() => pageMarquee(page)).toBeNull();
+    await expect(page.getByTestId('csm-message-csm')).toHaveText('Créée.');
+  });
+
+  test('pendant une saisie dans la page, l’écran écrit n’est pas remonté : le panneau propose de le recharger', async ({ page }) => {
+    const c1 = client('c1', 'Créez la campagne');
+    await monter(page, {
+      depart: seance([c1], { suite_due: true }),
+      delaiPas: 1500,
+      pas: [ok(seance([c1, outil('o1', 'create_scenario', { ecran: '/campaigns' }), csm('m1', 'Créée.')]), false)],
+    });
+    await page.addInitScript(() => window.sessionStorage.setItem('mm.csm.ouvert', '1'));
+    await page.goto('/campaigns');
+    await expect(page.getByTestId('colonne-csm')).toBeVisible();
+    await marquerLaPage(page);
+    // Un champ de la page, en cours de saisie : ce qui n'est pas enregistré ne doit pas disparaître sans un geste.
+    await page.evaluate(() => {
+      const champ = document.createElement('input');
+      champ.setAttribute('data-testid', 'champ-de-la-page');
+      document.querySelector('main')!.appendChild(champ);
+      champ.focus();
+    });
+    await page.getByTestId('champ-de-la-page').pressSequentially('pas encore enregistré');
+    await expect(page.getByTestId('csm-recharger-ecran')).toBeVisible();
+    expect(await pageMarquee(page)).toBe('avant');
+    await page.getByTestId('csm-recharger-ecran').click();
+    await expect.poll(() => pageMarquee(page)).toBeNull();
+    await expect(page.getByTestId('csm-ecran-a-jour')).toBeVisible();
+    await expect(page.getByTestId('csm-a-recharger')).toHaveCount(0);
+  });
+
+  test('un outil qui a écrit l’objet d’un AUTRE écran ne touche pas à la page affichée', async ({ page }) => {
+    const c1 = client('c1', 'Créez le scénario');
+    await monter(page, {
+      depart: seance([c1], { suite_due: true }),
+      delaiPas: 1500,
+      pas: [ok(seance([c1, outil('o1', 'create_scenario', { ecran: '/workflows/s1' }), csm('m1', 'Créé.')]), false)],
+    });
+    await page.addInitScript(() => window.sessionStorage.setItem('mm.csm.ouvert', '1'));
+    await page.goto('/campaigns');
+    await expect(page.getByTestId('colonne-csm')).toBeVisible();
+    await marquerLaPage(page);
+    await expect(page.getByTestId('csm-message-csm')).toHaveText('Créé.');
+    expect(await pageMarquee(page)).toBe('avant');
+    await expect(page.getByTestId('csm-ecran-a-jour')).toHaveCount(0);
   });
 
   test('une route absente dit que l’accompagnement n’est pas encore ouvert', async ({ page }) => {

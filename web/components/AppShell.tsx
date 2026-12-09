@@ -10,6 +10,7 @@ import { AccountMenu } from './AccountMenu';
 import { LienCommentFaire } from './LienCommentFaire';
 import { BoutonAide } from './BoutonAide';
 import { PanneauCsm } from './PanneauCsm';
+import { CSM_ECRAN_A_JOUR_EVENT } from '@/lib/api-csm';
 import { AccueilBienvenue } from './AccueilBienvenue';
 import { VisiteConsole } from './VisiteConsole';
 import { GuideCompagnon } from './GuideCompagnon';
@@ -137,6 +138,16 @@ export function AppShell({ active, fullBleed = false, pleineLargeur = false, fon
   const [csmOuvert, setCsmOuvert] = useState(false);
   useEffect(() => { setCsmOuvert(lireCsmOuvert()); }, []);
   const basculerCsm = (ouvert: boolean): void => { ecrireCsmOuvert(ouvert); setCsmOuvert(ouvert); };
+  /**
+   * La version du contenu de la page : le panneau du CSM la fait monter quand il vient d'écrire l'objet que l'écran
+   * affiche (4.4), et la page, remontée, relit ses données. La coquille et le panneau, eux, restent.
+   */
+  const [versionContenu, setVersionContenu] = useState(0);
+  useEffect(() => {
+    const remonter = (): void => setVersionContenu((v) => v + 1);
+    window.addEventListener(CSM_ECRAN_A_JOUR_EVENT, remonter);
+    return () => window.removeEventListener(CSM_ECRAN_A_JOUR_EVENT, remonter);
+  }, []);
   /**
    * L'OFFRE DE L'ESPACE (lot 6) : `undefined` tant qu'elle n'est pas lue, `null` si elle est inconnue (API plus ancienne,
    * panne), et alors RIEN n'est grisé. Elle ne fait qu'éviter d'ouvrir un écran dont chaque geste serait refusé : la
@@ -853,7 +864,7 @@ export function AppShell({ active, fullBleed = false, pleineLargeur = false, fon
             WhatsApp (l'option en vente, ou une ligne), l'offre déjà lue : hors vente, aucune lecture de plus (jaune 8). */}
         {session.role === 'admin' && (vueOffre?.offre === 'pro' || vueOffre?.offre === 'business') && vueOffre.ongletCreditWhatsapp
           && <BandeauLigneCredit tenantId={session.tenantId} />}
-        <main className={fullBleed ? 'w-full flex-1 lg:flex lg:min-h-0 lg:flex-col' : `mx-auto w-full ${pleineLargeur ? '' : 'max-w-liste '}flex-1 px-4 py-8 sm:px-6`}>
+        <main key={versionContenu} className={fullBleed ? 'w-full flex-1 lg:flex lg:min-h-0 lg:flex-col' : `mx-auto w-full ${pleineLargeur ? '' : 'max-w-liste '}flex-1 px-4 py-8 sm:px-6`}>
           {pageEnAttente ? null : pageFermee && vueOffre && fonctionDeCettePage ? <EncartOffre fonction={fonctionDeCettePage} vue={vueOffre} /> : children(session)}
         </main>
       </div>

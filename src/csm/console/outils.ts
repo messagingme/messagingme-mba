@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { CARTE_CONSOLE } from '../../aide/carte-console';
+import { REPERES } from '../reperes';
 import { OUTILS } from '../../mcp/outils';
 import { OUTILS_DE_L_ETAPE } from '../../mcp/mise-en-service';
 import type { OutilExpose } from '../../agent/llm/chat-client';
@@ -15,7 +16,8 @@ import { ficheBesoinSchema, SCHEMA_FICHE_BESOIN } from '../fiche-besoin';
  *   faire dans sa main. La liste se dérive, jamais d'une seconde liste écrite à côté : un niveau neuf du catalogue y fait
  *   entrer ses outils tout seul, et `tests/csm-console.test.ts` la fige, pour qu'aucun ajout n'y entre sans être relu ;
  * - les outils de séance, hors MCP, que le pas exécute lui-même (livraison 4.2) : la fiche de besoin, la recette d'un
- *   besoin et la famille d'un outil lues à la demande, et l'écran à ouvrir à côté du panneau (`montrer` vient à la 4.4).
+ *   besoin et la famille d'un outil lues à la demande, l'écran à ouvrir à côté du panneau (`emmener`), et le bouton à
+ *   entourer (`montrer`, livraison 4.4).
  *
  * 🔴 CE QUE LE CSM DE LA CONSOLE N'A JAMAIS, même si un texte le nommait :
  * - un effacement (`delete_*`, `erase_*`), une déconnexion, une révocation, une connexion (`connect_*` : une fenêtre de
@@ -94,6 +96,7 @@ export const ARGS_DE_SEANCE = {
   lire_besoin: z.strictObject({ besoin: z.enum(IDS_DES_BESOINS as [string, ...string[]]) }),
   lire_outils_du_client: z.strictObject({ famille: z.enum(FAMILLES_LISIBLES) }),
   emmener: z.strictObject({ vers: z.string().min(1).max(ADRESSE_MAX) }),
+  montrer: z.strictObject({ repere: z.enum(REPERES.map((r) => r.cle) as [string, ...string[]]) }),
 } as const;
 
 export type NomOutilDeSeance = keyof typeof ARGS_DE_SEANCE;
@@ -108,6 +111,8 @@ const DESCRIPTIONS_DE_SEANCE: Readonly<Record<NomOutilDeSeance, string>> = {
     + ' branche, ce qu’il sait faire, et ses pièges.',
   emmener: 'Ouvre un écran de la console à côté du panneau. `vers` : la clé d’un écran de la carte ('
     + `${CARTE_CONSOLE.map((e) => e.cle).join(', ')}), ou l’adresse de la console qu’un outil vient de rendre.`,
+  montrer: 'Ouvre l’écran d’un bouton que la personne doit cliquer elle-même, et l’entoure d’un cadre jusqu’à son clic. '
+    + `\`repere\` : ${REPERES.map((r) => `${r.cle} (${r.quoi})`).join(' ; ')}.`,
 };
 
 /** Le JSON Schema d'arguments, sans sa version (`$schema`), comme la fiche (`SCHEMA_FICHE_BESOIN`). */

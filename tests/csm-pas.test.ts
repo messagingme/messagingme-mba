@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ChatMessage } from '../src/agent/llm/chat-client';
 import { NOTE_ACCOMPAGNEMENT } from '../src/agent/natures-credit';
-import { MAX_PAS_PAR_MESSAGE, RESULTAT_INCONNU, RESULTAT_REFUSE, type EntreeFil, type EntreeOutil } from '../src/csm/console/fil';
+import { MAX_PAS_PAR_MESSAGE, RESULTAT_INCONNU, RESULTAT_REFUSE, vueDuFil, type EntreeFil, type EntreeOutil } from '../src/csm/console/fil';
 import {
   accorder, BAIL_SECONDES, ecrireMessage, SORTIE_MAX_JETONS, TEXTE_ARRET, unPas, vueDeLaSeance,
 } from '../src/csm/console/pas';
@@ -34,7 +34,7 @@ describe('un tour du CSM, à faux modèle', () => {
     // L'écran voyage avec le message de la personne, jamais dans la consigne (qui doit rester identique d'un pas à l'autre).
     expect(appel.messages[1]).toEqual({ role: 'user', content: 'Je veux un agenda\n\n(Écran affiché quand la personne a écrit : /accueil)' });
     expect(appel.messages[0]?.content).not.toContain('/accueil');
-    expect(appel.outils?.map((o) => o.name)).toEqual(['get_setup_state', 'noter_besoin', 'lire_besoin', 'lire_outils_du_client', 'emmener']);
+    expect(appel.outils?.map((o) => o.name)).toEqual(['get_setup_state', 'noter_besoin', 'lire_besoin', 'lire_outils_du_client', 'emmener', 'montrer']);
     const dernier = appelsDuDernierCsm(await filDe(m, qui));
     expect(dernier).toMatchObject({ texte: 'Bonjour, que voulez-vous mettre en place ?', appels: [], usage: { entree: 1000, caches: 0, dollars: 0.01 } });
   });
@@ -134,6 +134,26 @@ describe('un tour du CSM, à faux modèle', () => {
     await ecrireMessage(m.deps, qui, 'Ouvrez ce lien', null);
     await tour(m, qui);
     expect(sortiesDe(await filDe(m, qui))[0]).toMatchObject({ erreur: true, emmener: null });
+  });
+
+  it('montrer ouvre l’écran du repère et nomme son élément ; la page du oui reste celle qui est ouverte', async () => {
+    const m = monter();
+    const qui = await ouvrir(m);
+    m.reponses.push(reponse(null, [
+      { nom: 'montrer', args: { repere: 'recharger_credit_ia' } },
+      { nom: 'montrer', args: { repere: 'mettre_en_ligne' } },
+      { nom: 'montrer', args: { repere: 'inconnu' } },
+    ]));
+    m.reponses.push(reponse('Voilà.'));
+    await ecrireMessage(m.deps, qui, 'Où je recharge ?', null);
+    await tour(m, qui);
+    const [credit, oui, faux] = sortiesDe(await filDe(m, qui));
+    expect(credit).toMatchObject({ erreur: false, emmener: '/offre?tab=credit', montrer: 'credit-recharger' });
+    expect(oui).toMatchObject({ erreur: false, emmener: null, montrer: 'mise-en-ligne-bouton' });
+    expect(faux).toMatchObject({ erreur: true, emmener: null, montrer: null });
+    expect(m.appelsOutils).toEqual([]);
+    const vue = vueDuFil(await filDe(m, qui)).filter((e) => e.role === 'outil');
+    expect(vue[0]).toMatchObject({ montrer: 'credit-recharger', emmener: '/offre?tab=credit' });
   });
 });
 

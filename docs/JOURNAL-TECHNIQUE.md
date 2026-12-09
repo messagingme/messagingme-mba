@@ -5,6 +5,30 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-09 : le guidage à l'écran du CSM de la console (lot 4 du CSM, livraison 4.4)
+
+Quatrième livraison du lot 4 (plan `docs/superpowers/plans/2026-12-09-csm-lot4-agent-dans-la-console.md`). Le CSM montre
+les boutons que la personne doit cliquer elle-même : l'outil de séance `montrer` ouvre l'écran d'un repère et le panneau
+entoure son élément d'un cadre jusqu'au clic (deux minutes au plus), même quand l'écran change (le cadre survit au
+remontage du panneau). Les repères vivent dans `src/csm/reperes.ts` : brancher le numéro (la carte de l'Accueil d'un
+espace sans numéro), l'activer, recharger le crédit IA, brancher Shopify ou WooCommerce, et le bouton de la page du oui
+(un repère sans écran : la page s'ouvre d'abord par `emmener`, avec l'adresse que l'outil a rendue) ; chacun vise un
+écran de la carte et un `data-testid` que la console porte, ce qu'un test vérifie. La consigne de la console nomme
+`montrer` là où elle disait seulement d'ouvrir un écran. Quand un outil vient d'écrire l'objet que l'écran affiché montre
+(son adresse `ecran`), la coquille remonte le contenu de la page, qui relit ses données, et le panneau le dit
+(« écran à jour ») : aucun écran n'est retouché un par un. Le fil garde le repère montré (`montrer`, relu `null` dans un
+fil écrit avant). Relu par un relecteur indépendant : aucun rouge, huit
+jaunes. Corrigés dans le lot : un champ de la page en cours de saisie retient la remise à jour (le panneau propose
+« Recharger l'écran » au lieu d'effacer ce qui n'est pas enregistré), le cadre ne repart plus pour deux minutes à chaque
+page et ne survit plus à un changement d'espace ni à une séance neuve, le libellé de `montrer` dans le panneau, un
+commentaire périmé. Au backlog : au téléphone, le cadre tombe sous la feuille du panneau ; un `montrer` rendu pendant un
+changement de page à la main se perd. Huit mutations, chacune fait échouer son test : quatre côté serveur (l'écran du
+repère, le fil d'avant la 4.4, un repère sans élément, la vue qui perd le repère), quatre dans le panneau et la coquille
+(le cadre d'une page à l'autre, la clé de `<main>`, l'événement de remise à jour, la saisie en cours). Le premier test de
+la remise à jour ne mordait pas (la page Campagnes relit déjà sa liste plusieurs fois) : il vérifie désormais que
+l'élément `<main>` est remplacé. Suite de bout en bout complète : 2 286 verts sur la console construite avant la garde de
+saisie, qui ne touche que le panneau ; le panneau rejoué ensuite : 17 verts.
+
 ## 2026-12-09 : la pièce jointe de l'Inbox en production
 
 L'API d'abord (3b4ff4d5d, déploiement épinglé, run 48341716369, approuvé par Julien), la console ensuite (31c4dbe91,

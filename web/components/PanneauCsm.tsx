@@ -10,10 +10,11 @@ import { inputCls } from '@/lib/ui';
 import { ApiError } from '@/lib/http';
 import { CATALOGUE_MCP } from '@/lib/partage/catalogue-mcp';
 import {
-  accorderAuCsm, ecrireAuCsm, fermerSeanceCsm, lireSeanceCsm, ouvrirSeanceCsm, pasDuCsm,
+  accorderAuCsm, CSM_ECRAN_A_JOUR_EVENT, ecrireAuCsm, fermerSeanceCsm, lireSeanceCsm, ouvrirSeanceCsm, pasDuCsm,
   type EcranCsm, type EntreeCsm, type EtatActionCsm, type SeanceCsm,
 } from '@/lib/api-csm';
 import { Bouton } from '@/components/Bouton';
+import { CadreRepere } from '@/components/CadreRepere';
 import { Icone } from '@/components/Icone';
 
 /**
@@ -37,6 +38,7 @@ const VERBES: Readonly<Record<string, readonly [string, string]>> = {
   lire_besoin: ['Je relis la recette de ce besoin', 'Reading the recipe for this need'],
   lire_outils_du_client: ['Je relis comment brancher votre outil', 'Reading how to connect your tool'],
   emmener: ['J’ouvre l’écran à côté', 'Opening the screen next to this panel'],
+  montrer: ['J’entoure le bouton à cliquer', 'Highlighting the button to click'],
   create_scenario: ['Je crée le scénario', 'Creating the scenario'],
   update_scenario: ['Je règle le scénario', 'Adjusting the scenario'],
   simulate_scenario: ['Je teste le scénario', 'Testing the scenario'],
@@ -117,6 +119,37 @@ function TexteDuCsm({ texte }: { texte: string }) {
 /** Combien de pas une relance enchaîne au plus avant de rendre la main (le serveur borne déjà les pas par message). */
 const PAS_PAR_RELANCE = 60;
 
+/**
+ * Le bouton entouré, d'une page à l'autre : `montrer` ouvre l'écran du bouton, la navigation remonte la coquille et le
+ * panneau avec elle ; le module, lui, reste. Deux minutes au plus, comme le cadre lui-même.
+ */
+const CADRE_MAX_MS = 120_000;
+const CADRE: { testid: string | null; jusqua: number; tenantId: string | null } = { testid: null, jusqua: 0, tenantId: null };
+/** Le cadre en cours DE CET ESPACE : un changement d'espace (navigation sans rechargement) ne l'emporte pas. */
+function cadreEnCours(tenantId: string): string | null {
+  return CADRE.testid !== null && CADRE.tenantId === tenantId && Date.now() < CADRE.jusqua ? CADRE.testid : null;
+}
+
+/**
+ * Un champ de la page (hors du panneau) est-il en cours de saisie ? Remonter la page viderait ce qui n'est pas enregistré :
+ * le panneau propose alors de recharger l'écran au lieu de le faire (relecture de la 4.4).
+ */
+function saisieEnCours(): boolean {
+  const el = document.activeElement;
+  if (!(el instanceof HTMLElement) || el.closest('[data-testid="panneau-csm"]')) return false;
+  return el.isContentEditable || el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement;
+}
+
+/** L'adresse qu'un outil a rendue est-elle celle de l'écran affiché (le même chemin, requête et ancre à part) ? */
+function estLEcranAffiche(adresse: string): boolean {
+  try {
+    const url = new URL(adresse, window.location.origin);
+    return url.origin === window.location.origin && url.pathname === window.location.pathname;
+  } catch {
+    return false;
+  }
+}
+
 export function PanneauCsm({ tenantId, ecranCle, onFermer }: { tenantId: string; ecranCle: string; onFermer: () => void }) {
   const t = useT();
   const router = useRouter();
@@ -126,8 +159,24 @@ export function PanneauCsm({ tenantId, ecranCle, onFermer }: { tenantId: string;
   const [texte, setTexte] = useState('');
   /** Une réponse d'accord en vol : ses deux boutons se désactivent (un second clic rendrait un 404 trompeur). */
   const [accordEnCours, setAccordEnCours] = useState(false);
-  /** Les écrans déjà ouverts par `emmener` : relus au premier chargement, ils ne se rouvrent pas à chaque page. */
-  const emmenes = useRef<Set<string> | null>(null);
+  /**
+   * Les outils FAITS déjà traités (l'écran ouvert, le bouton entouré, l'écran remis à jour) : relus au premier chargement,
+   * ils ne se rejouent pas à chaque page.
+   */
+  const traites = useRef<Set<string> | null>(null);
+  /** Le bouton entouré (`montrer`) : repris d'une page à l'autre, puisque `emmener` remonte le panneau avec la coquille. */
+  const [cadre, setCadre] = useState<string | null>(() => cadreEnCours(tenantId));
+  /** Les outils dont l'écran affiché a été remis à jour (la ligne du fil le dit). */
+  const [aJour, setAJour] = useState<ReadonlySet<string>>(() => new Set());
+  const finDuCadre = useCallback(() => { CADRE.testid = null; setCadre(null); }, []);
+  /** L'outil dont l'écran affiché attend d'être rechargé (une saisie en cours sur la page l'a retenu), ou `null`. */
+  const [aRecharger, setARecharger] = useState<string | null>(null);
+  const rechargerLEcran = () => {
+    if (aRecharger === null) return;
+    window.dispatchEvent(new Event(CSM_ECRAN_A_JOUR_EVENT));
+    setAJour((a) => new Set(a).add(aRecharger));
+    setARecharger(null);
+  };
   const enMarche = useRef(false);
   const vivant = useRef(true);
   const bas = useRef<HTMLDivElement | null>(null);
@@ -151,22 +200,39 @@ export function PanneauCsm({ tenantId, ecranCle, onFermer }: { tenantId: string;
     return { texte: message, action: 'reprendre' };
   }, [t]);
 
-  /** La séance relue : ouvre à côté du panneau l'écran qu'un pas vient de demander (une seule fois chacun). */
+  /**
+   * La séance relue. Chaque outil fait pour la première fois : l'écran qu'il ouvre (`emmener`), le bouton qu'il entoure
+   * (`montrer`), et, s'il a écrit l'objet que l'écran affiché montre (son adresse `ecran`), la page remise à jour par la
+   * coquille (`CSM_ECRAN_A_JOUR_EVENT`) : aucun écran n'est retouché un par un.
+   */
   const recevoir = useCallback((s: SeanceCsm) => {
     if (!vivant.current) return;
     setSeance(s);
-    const vus = emmenes.current;
-    if (vus === null) {
-      emmenes.current = new Set(s.fil.filter((e) => e.role === 'outil' && e.emmener !== null).map((e) => e.id));
+    const faits = s.fil.filter((e): e is Extract<EntreeCsm, { role: 'outil' }> => e.role === 'outil' && e.etat === 'fait');
+    if (traites.current === null) {
+      traites.current = new Set(faits.map((e) => e.id));
       return;
     }
-    for (const e of s.fil) {
-      if (e.role === 'outil' && e.emmener !== null && !vus.has(e.id)) {
-        vus.add(e.id);
-        router.push(e.emmener);
+    const vus = traites.current;
+    for (const e of faits) {
+      if (vus.has(e.id)) continue;
+      vus.add(e.id);
+      if (e.emmener) router.push(e.emmener);
+      if (e.montrer) {
+        CADRE.testid = e.montrer;
+        CADRE.jusqua = Date.now() + CADRE_MAX_MS;
+        CADRE.tenantId = tenantId;
+        setCadre(e.montrer);
+      }
+      if (!e.erreur && e.ecran && estLEcranAffiche(e.ecran)) {
+        if (saisieEnCours()) setARecharger(e.id);
+        else {
+          window.dispatchEvent(new Event(CSM_ECRAN_A_JOUR_EVENT));
+          setAJour((a) => new Set(a).add(e.id));
+        }
       }
     }
-  }, [router]);
+  }, [router, tenantId]);
 
   /** Un pas après l'autre tant que la suite est due, et tant que le panneau est monté. */
   const avancer = useCallback(async (id: string) => {
@@ -256,7 +322,8 @@ export function PanneauCsm({ tenantId, ecranCle, onFermer }: { tenantId: string;
   const nouvelleSeance = async () => {
     try {
       if (seance?.ouverte) await fermerSeanceCsm(tenantId, seance.id);
-      emmenes.current = null;
+      traites.current = null;
+      finDuCadre();
       const r = await ouvrirSeanceCsm(tenantId);
       recevoir(r.seance);
       setErreur(null);
@@ -277,6 +344,7 @@ export function PanneauCsm({ tenantId, ecranCle, onFermer }: { tenantId: string;
 
   return (
     <div className="flex h-full min-h-0 flex-col" data-testid="panneau-csm">
+      {cadre && <CadreRepere testid={cadre} jusqua={CADRE.jusqua} onFini={finDuCadre} />}
       <div className="flex items-start gap-2 border-b border-ink-200 px-4 py-3">
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold text-ink-900">{t('Assistant IA de Messaging Me', 'Messaging Me AI assistant')}</p>
@@ -365,6 +433,7 @@ export function PanneauCsm({ tenantId, ecranCle, onFermer }: { tenantId: string;
               <Icone nom={e.erreur ? 'attention' : e.etat === 'fait' ? 'valide' : 'chrono'} taille="petite" />
               <span>{libelleOutil(e.outil, t)}</span>
               {e.etat === 'refuse' && <span>{t('(refusé)', '(refused)')}</span>}
+              {aJour.has(e.id) && <span data-testid="csm-ecran-a-jour">{t('· écran à jour', '· screen updated')}</span>}
               {lien && <Link href={lien} className="text-brand-700 underline">{t('voir', 'view')}</Link>}
             </p>
           );
@@ -376,6 +445,15 @@ export function PanneauCsm({ tenantId, ecranCle, onFermer }: { tenantId: string;
         )}
         <div ref={bas} />
       </div>
+
+      {aRecharger !== null && (
+        <div className="flex items-center gap-2 border-t border-ink-200 bg-ink-50 px-4 py-2 text-sm" data-testid="csm-a-recharger">
+          <p className="min-w-0 flex-1 text-ink-700">
+            {t('Le CSM a modifié l’écran à côté pendant que vous y écriviez.', 'The assistant changed the screen next to this panel while you were typing in it.')}
+          </p>
+          <Bouton taille="petite" variante="secondaire" onClick={rechargerLEcran} data-testid="csm-recharger-ecran">{t('Recharger l’écran', 'Reload the screen')}</Bouton>
+        </div>
+      )}
 
       {seance?.accord && (
         <div className="border-t border-alerte-300 bg-alerte-50 px-4 py-3 text-sm" data-testid="csm-accord">
