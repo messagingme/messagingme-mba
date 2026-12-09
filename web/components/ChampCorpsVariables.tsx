@@ -29,7 +29,7 @@ import type { DonneeEvenement } from '@/lib/shopify-lignes';
  * sur la fiche du contact). Deux contrats, un seul éditeur en dessous.
  */
 export function ChampCorpsVariables({
-  valeur, onChange, fields, label, placeholder, compact = false, testId, max, donnees = [],
+  valeur, onChange, fields, label, placeholder, compact = false, testId, max, donnees = [], avecLienConversation = false,
 }: {
   valeur: string;
   onChange: (v: string) => void;
@@ -48,6 +48,8 @@ export function ChampCorpsVariables({
    * le parcours d'événement remplit à l'envoi. Absentes ailleurs : un texte du Builder général n'en a pas.
    */
   donnees?: readonly DonneeEvenement[];
+  /** Propose « Lien de la conversation » dans le sélecteur (modèles d'email seulement, cf. `SelecteurVariable`). */
+  avecLienConversation?: boolean;
 }) {
   const t = useT();
   const editorRef = useRef<VariableBodyEditorHandle>(null);
@@ -56,7 +58,7 @@ export function ChampCorpsVariables({
   // Sert UNIQUEMENT à retrouver le libellé d'une variable pour l'afficher en chip. MÊME liste que le
   // sélecteur, sinon un `{{phone}}` inséré s'afficherait en brut au lieu de « Téléphone ».
   const variables = [
-    ...emailVariableFields(fields, t),
+    ...emailVariableFields(fields, t, { avecLienConversation }),
     ...donnees.map((d) => ({ key: `${d.source ?? 'shopify'}.${d.cle}`, label: t(...d.libelle) })),
   ];
   const trop = max !== undefined && valeur.length > max;
@@ -90,6 +92,7 @@ export function ChampCorpsVariables({
             testId={`${testId}-variable`}
             onInsert={(cle, libelle) => editorRef.current?.insertToken(`{{${cle}}}`, libelle)}
             donnees={donnees}
+            avecLienConversation={avecLienConversation}
           />
           <button
             type="button"

@@ -23,7 +23,7 @@ import type { DonneeEvenement } from '@/lib/shopify-lignes';
  * un champ d'une ligne, une zone de code HTML et un éditeur enrichi sans se dédoubler.
  */
 export function SelecteurVariable({
-  fields, onInsert, testId, ancrage = 'bas', className, donnees = [],
+  fields, onInsert, testId, ancrage = 'bas', className, donnees = [], avecLienConversation = false,
 }: {
   /** Champs bruts du tenant. Le filtrage `emailResolvableFields` est fait ICI : c'est la même règle partout
    *  (exclut les clés que le serveur ne sait pas résoudre, « Nom » et « WhatsApp ID »), et la centraliser
@@ -36,10 +36,13 @@ export function SelecteurVariable({
   /** Les données de l'événement d'un scénario Shopify (menu « Scénario », lot 5) : insérées en `{{shopify.<clé>}}` (ou
    *  `{{woocommerce.<clé>}}` pour une commande WooCommerce). */
   donnees?: readonly DonneeEvenement[];
+  /** Propose aussi « Lien de la conversation ». Seulement là où le texte part en e-mail (modèles d'email) : ailleurs
+   *  il partirait chez le client, voire en lien tracé RCS (`emailVariableFields`). */
+  avecLienConversation?: boolean;
 }) {
   const t = useT();
   const [ouvert, setOuvert] = useState(false);
-  const variables = emailVariableFields(fields, t);
+  const variables = emailVariableFields(fields, t, { avecLienConversation });
 
   return (
     <span className={`relative inline-block ${className ?? ''}`}>

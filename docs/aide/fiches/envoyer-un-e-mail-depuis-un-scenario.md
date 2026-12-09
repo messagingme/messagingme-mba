@@ -1,7 +1,7 @@
 ---
 ecran: email-templates
 source_section: E-mail (menu Tools > SMTP email, menu Contenu > Modèles d'email)
-source_empreinte: 40beef
+source_empreinte: 7b7479
 ---
 # Envoyer un e-mail depuis un scénario
 
@@ -36,8 +36,9 @@ reprennent le lendemain, et le journal des erreurs le signale.
 code montre le rendu du mail, à chaque frappe ; les variables y restent écrites `{{prenom}}`,
 elles prennent leur valeur à l'envoi. Le sujet et le corps
 acceptent des variables, insérées par le même bouton « Variable » que les modèles WhatsApp et les messages
-RCS, avec la même liste de champs de base et de champs à vous. Vous ne recopiez jamais un nom de variable à
-la main.
+RCS, avec la même liste de champs de base et de champs à vous. S'y ajoute **« Lien de la conversation »**, qui
+ouvre l'Inbox sur le fil du contact : pratique pour un mail au commercial, « répondez-lui ici ». Vous ne recopiez
+jamais un nom de variable à la main.
 
 **Dans le scénario**, le bloc « Envoi de mail » envoie depuis cette boîte, avec ces modèles : son mode d'emploi
 est dans sa fiche, « Le bloc Envoi de mail ».

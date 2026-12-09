@@ -143,6 +143,7 @@ function EmailTemplatesInner({ session }: { session: Session }) {
                 fields={fields}
                 testId="email-template-subject-variable"
                 ancrage="haut"
+                avecLienConversation
                 onInsert={(cle) => insererDans('subject', cle)}
               />
             </div>
@@ -165,6 +166,7 @@ function EmailTemplatesInner({ session }: { session: Session }) {
                   fields={fields}
                   testId="email-template-body-variable"
                   ancrage="haut"
+                  avecLienConversation
                   onInsert={(cle) => insererDans('body', cle)}
                 />
               </div>
@@ -203,6 +205,7 @@ function EmailTemplatesInner({ session }: { session: Session }) {
               label={t('Corps', 'Body')}
               testId="email-template-body"
               placeholder={t('Le corps du message…', 'The message body…')}
+              avecLienConversation
             />
           )}
           <div className="flex justify-end gap-2">

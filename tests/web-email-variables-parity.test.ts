@@ -59,6 +59,19 @@ describe('emailVariableFields', () => {
     expect(emailVariableFields([], t).map((f) => f.key)).not.toContain('lien_conversation');
   });
 
+  it('🔴 le propose quand la surface part en e-mail (modèles d’email, Julien 2026-12-09), résolu par le serveur', () => {
+    const out = emailVariableFields([champ('ville', 'Ville')], t, { avecLienConversation: true });
+    expect(out.map((f) => f.key)).toEqual(['profile_name', 'phone', 'lien_conversation', 'prenom', 'nom_de_famille', 'email', 'ville']);
+    expect(out.find((f) => f.key === 'lien_conversation')?.label).toBe('Lien de la conversation');
+    const vars = contactVars({ phone_e164: '+33600000001', bsuid: null, profile_name: null, fields: {}, lien_conversation: 'https://console.exemple/inbox?c=1' });
+    expect(vars.lien_conversation).toBe('https://console.exemple/inbox?c=1');
+  });
+
+  it('un champ perso rangé sous la clé réservée ne double jamais le lien (React exige des clés uniques)', () => {
+    const out = emailVariableFields([champ('lien_conversation', 'Faux lien')], t, { avecLienConversation: true });
+    expect(out.filter((f) => f.key === 'lien_conversation')).toEqual([expect.objectContaining({ label: 'Lien de la conversation' })]);
+  });
+
   it('🔴 TOUTE variable proposée est réellement résolue par le serveur (contrat vérifié sur contactVars)', () => {
     // Le vrai garde-fou : on confronte la liste proposée à ce que la table de substitution fournit VRAIMENT.
     // Sans lui, on peut re-proposer une clé qui laisse un blanc dans le mail envoyé au client, sans erreur.

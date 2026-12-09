@@ -925,9 +925,9 @@ En haut de l'onglet **Historique** d'une fiche contact, deux chiffres face à fa
   l'espace actuel. Les liens envoyés avant (e-mail de passage à l'équipe, tâche HubSpot) s'ouvrent comme avant, et ceux
   d'aujourd'hui portent l'espace eux aussi.
 - Le nom est réservé : aucun champ personnalisé ne peut s'appeler « Lien de la conversation » ni prendre sa clé (console,
-  API, import, formulaires, Claude), et une valeur rangée sous ce nom ne sort jamais dans un message. La variable n'est
-  proposée dans aucun sélecteur, ni dans ceux d'un modèle WhatsApp : ils servent aussi aux messages du client, et
-  l'adresse de la console ne lui est pas destinée. Elle se tape là où elle sert.
+  API, import, formulaires, Claude), et une valeur rangée sous ce nom ne sort jamais dans un message. La variable est
+  proposée par le bouton « Variable » des **modèles d'email** seulement (2026-12-09) : les autres sélecteurs, dont
+  ceux d'un modèle WhatsApp, servent aussi aux messages du client, et l'adresse de la console ne lui est pas destinée.
 
 ## Templates WhatsApp (menu Contenu)
 
@@ -1154,7 +1154,8 @@ de scénario envoie un mail à l'adresse portée par la fiche du contact.
   tourne ; les variables y restent écrites `{{champ}}`). Le sujet et le corps acceptent des
   **variables**, insérées par le **même bouton « Variable »**
   que les templates WhatsApp et les messages RCS, avec la même liste de champs de base et de
-  champs perso. On ne recopie jamais `{{prenom}}` à la main.
+  champs perso, plus le **lien de la conversation** (un mail au commercial, « répondez-lui ici »).
+  On ne recopie jamais `{{prenom}}` à la main.
 - ✅ **Le bloc « Envoi de mail » dans un scénario** : il est présenté **à part dans la palette
   et grisé tant qu'aucune boîte n'est connectée**, avec l'infobulle qui renvoie à Tools >
   SMTP email. Même doctrine que le bloc RCS : un bloc qui ne peut rien envoyer ne doit pas

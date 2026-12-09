@@ -1,5 +1,8 @@
 import type { ParamSource, UserFieldDef } from './api';
-import { SOCLE_FIELDS, SYSTEM_FIELD_KEYS as CLES_SYSTEME, SYSTEM_FIELD_LABELS, type SystemFieldKey } from './partage/champs';
+import {
+  CLE_LIEN_CONVERSATION, LIBELLE_LIEN_CONVERSATION, SOCLE_FIELDS, SYSTEM_FIELD_KEYS as CLES_SYSTEME, SYSTEM_FIELD_LABELS,
+  type SystemFieldKey,
+} from './partage/champs';
 
 /**
  * Champs de BASE (« système ») : toujours proposés comme source de variable, toujours présents dans Contenu > Champs,
@@ -116,9 +119,10 @@ export function champsDestinataireEmail(fields: UserFieldDef[], t: (fr: string, 
 const VARS_DE_BASE: Array<{ key: string; label: [string, string] }> = [
   { key: 'profile_name', label: ['Nom WhatsApp', 'WhatsApp name'] },
   { key: 'phone', label: ['Téléphone', 'Phone'] },
-  // 🔴 PAS `lien_conversation` : ce sélecteur sert AUSSI aux messages envoyés au client (RCS, Question, message rapide,
-  // campagne), où l'adresse de la console n'a rien à faire, et le RCS en ferait un lien tracé, qui ne se retire plus une
-  // fois envoyé. La variable se TAPE là où elle sert (un e-mail au commercial) ; le serveur la résout partout.
+  // 🔴 PAS `lien_conversation` par défaut : ce sélecteur sert AUSSI aux messages envoyés au client (RCS, Question, message
+  // rapide, campagne), où l'adresse de la console n'a rien à faire, et le RCS en ferait un lien tracé, qui ne se retire
+  // plus une fois envoyé. Seuls les modèles d'email le demandent (`avecLienConversation`) : un mail au commercial,
+  // « répondez-lui ici » (Julien, 2026-12-09).
 ];
 
 /**
@@ -133,14 +137,24 @@ const VARS_DE_BASE: Array<{ key: string; label: [string, string] }> = [
  * 🔴 Les champs SOCLE (Prénom, Nom, Email) y sont même jamais remplis (Julien, 2026-11-21) : `GET /user-fields` ne les
  * rend qu'après leur première écriture, et un espace neuf ne pouvait pas écrire « Bonjour {{prenom}} ». Le serveur les
  * lit dans `contacts.fields` comme tout champ perso. Même règle, et même libellé distinct, que `champsEcrivables`.
+ *
+ * `avecLienConversation` ajoute le lien de la conversation (`{{lien_conversation}}`), réservé aux surfaces dont le
+ * texte part en e-mail (les modèles d'email). Aucun champ perso ne peut porter sa clé (réservée), et le serveur le
+ * calcule APRÈS les champs libres : il est donc toujours ajouté, jamais dédoublonné.
  */
-export function emailVariableFields(fields: UserFieldDef[], t: (fr: string, en: string) => string): UserFieldDef[] {
-  const perso = emailResolvableFields(champsEcrivables(fields, t, { avecJson: true }));
+export function emailVariableFields(
+  fields: UserFieldDef[], t: (fr: string, en: string) => string, opts: { avecLienConversation?: boolean } = {},
+): UserFieldDef[] {
+  const perso = emailResolvableFields(champsEcrivables(fields, t, { avecJson: true }))
+    .filter((f) => f.key !== CLE_LIEN_CONVERSATION);
   const dejaLa = new Set(perso.map((f) => f.key));
   const base: UserFieldDef[] = VARS_DE_BASE
     .filter((v) => !dejaLa.has(v.key))
     .map((v) => ({ key: v.key, label: t(v.label[0], v.label[1]), type: 'text' as const }));
-  return [...base, ...perso];
+  const lien: UserFieldDef[] = opts.avecLienConversation
+    ? [{ key: CLE_LIEN_CONVERSATION, label: t(...LIBELLE_LIEN_CONVERSATION), type: 'text' }]
+    : [];
+  return [...base, ...lien, ...perso];
 }
 
 /**

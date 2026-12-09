@@ -73,6 +73,8 @@ test.describe('Contenu : modèles d’email', () => {
     // Renforcement : le menu liste des LIBELLÉS, il ne fait plus recopier la syntaxe à la main.
     await expect(page.getByTestId('email-template-subject-variable-prenom')).toHaveText('Prénom');
     await expect(page.getByText('{{prenom}}')).toHaveCount(0);
+    // Le lien de la conversation, proposé ICI seulement : un mail au commercial, « répondez-lui ici » (2026-12-09).
+    await expect(page.getByTestId('email-template-subject-variable-lien_conversation')).toHaveText('Lien de la conversation');
   });
 
   test('bascule HTML : le corps devient une zone de HTML brut (police mono)', async ({ page }) => {
