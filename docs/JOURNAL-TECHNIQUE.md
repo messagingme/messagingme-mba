@@ -41,6 +41,31 @@ budget et âge en nombres, la pause sortie du plafond des opérations coûteuses
 commentaire remis au-dessus de ce qu'il décrit ; quatre au backlog. Vingt et une mutations, chacune rouge, fichiers restaurés
 à l'identique.
 
+## 2026-12-09 : banc du worker sur DB-DEV-M (la base de production gardée)
+
+Question de Julien : sans changer la base, que gagne-t-on en réglant le worker ? Banc jetable à Amsterdam, base DB-DEV-M
+comme la production, données synthétiques, accusés de 20 à 32 numéros à 80 messages/min chacun (la demande, à 32 numéros,
+est d'environ 128 accusés/s), 2 entrants/s, cinq réglages l'un après l'autre. La concurrence des accusés est une constante
+du code (`WEBHOOK_STATUS_CONCURRENCY`, tenue sous `WEBHOOK_CONCURRENCY` par un test) : le banc remplace `src/config.ts`
+dans le conteneur, la production demanderait un commit.
+
+| Réglage | Débit soutenu des accusés | Tenu |
+|---|---|---|
+| 4 à la fois, 1 processus (la production) | 76/s, plafond atteint dès 24 numéros (p95 37 s) | 24 numéros |
+| 8 à la fois, 1 processus | 110/s | 32 numéros (p95 25 s) |
+| 16 à la fois, 1 processus | 126/s, la demande, plafond non atteint | 32 numéros |
+| 16 à la fois, 2 processus d'un processeur | 105/s | 32 numéros |
+| idem, `synchronous_commit` off pour le worker | 105/s | 32 numéros |
+
+- Sous `synchronous_commit` on, les sessions du worker passent 67 à 70 % de leur temps à attendre l'écriture du journal
+  de la base (`WALWrite`, `WalSync`) : monter la concurrence ne réduit pas l'attente, il en fait plus en parallèle, et la
+  base suit. Off, l'attente disparaît (83 % de calcul) mais rien n'est gagné : avec un processeur par processus, c'est le
+  worker qui limite. Deux processus font moins bien qu'un seul à deux processeurs.
+- Panne de 10 min rejouée sur 16 à la fois, émission continue de 12 numéros : pic de 26 114 accusés en attente, résorbé
+  316 s après le pic, contre environ 1 300 s estimées avec le réglage de production (entrée précédente).
+- À 16 à la fois sur DB-DEV-M, le débit dépasse celui de DB-PRO2-XXS au réglage de production (111/s, étape 1).
+- Ressources supprimées et vérifiées par l'API ; coût environ 0,59 € HT. Relevés dans `docs/prive/bancs/2026-12-09-worker/`.
+
 ## 2026-12-09 : banc de la base, la panne de 10 min relue
 
 Les « 811 s après le pic » de l'étape 0 (DB-DEV-M) ne se comparent pas aux 123 s de l'étape 1. Dans l'épreuve,
