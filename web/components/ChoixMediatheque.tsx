@@ -30,7 +30,8 @@ export function ChoixMediatheque({ tenantId, accepte, testIdPrefix, onChoisir, o
   accepte: Accepte;
   /** Le préfixe du champ qui l'ouvre : deux champs du même écran ne doivent pas partager leurs `data-testid`. */
   testIdPrefix: string;
-  onChoisir: (url: string) => void;
+  /** L'adresse du fichier, et sa fiche (son nom) pour l'écran qui veut le montrer. */
+  onChoisir: (url: string, fichier: FichierMediatheque) => void;
   onClose: () => void;
 }) {
   const t = useT();
@@ -85,7 +86,7 @@ export function ChoixMediatheque({ tenantId, accepte, testIdPrefix, onChoisir, o
               <li key={f.code}>
                 <button
                   type="button"
-                  onClick={() => { onChoisir(f.url); onClose(); }}
+                  onClick={() => { onChoisir(f.url, f); onClose(); }}
                   data-testid={`${testIdPrefix}-mediatheque-fichier`}
                   className="flex w-full items-center gap-3 rounded-controle px-2 py-2 text-left hover:bg-ink-50"
                 >

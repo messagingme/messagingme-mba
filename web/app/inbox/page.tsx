@@ -25,6 +25,7 @@ import { ContactDetail } from '@/components/ContactDetail';
 import { PieceJointeRecue } from '@/components/PieceJointeRecue';
 import { DUREE_MEDIA_RECU_JOURS_AFFICHEE, legendeDePieceJointe, natureDePieceJointe } from '@/lib/piece-jointe';
 import { InboxRcsPanel } from '@/components/InboxRcsPanel';
+import { InboxPieceJointe } from '@/components/InboxPieceJointe';
 import { InboxDossiers, libelleDossier, type DossierInbox } from '@/components/InboxDossiers';
 import { AffectationDuFil, BadgeAffectation, type AffectationFaite } from '@/components/InboxAffectation';
 import { apresAffectation, ouverteApresRechargement } from '@/lib/inbox-affectation';
@@ -1339,6 +1340,8 @@ function Thread({ session, conversation, dossier, peutPrendre, onSent, onRange, 
   const cibleLecture = cibleDeLecture(traduireRecus, locale);
   const [showTemplate, setShowTemplate] = useState(false);
   const [showScenario, setShowScenario] = useState(false);
+  /** « Joindre un fichier » (2026-12-09) : une image, une vidéo ou un PDF dans la fenêtre de 24 h. */
+  const [showPieceJointe, setShowPieceJointe] = useState(false);
   const [showRcs, setShowRcs] = useState(false);
   // Canal RCS allumé pour cet espace ? Déduit du dépôt d'agent côté serveur, comme dans les campagnes et le
   // builder. Éteint -> aucun bouton RCS : proposer un envoi qui finira en 422 n'aide personne.
@@ -1952,6 +1955,15 @@ function Thread({ session, conversation, dossier, peutPrendre, onSent, onRange, 
           >
             <Icone nom="scenario" />
           </button>
+          <button
+            onClick={() => setShowPieceJointe(true)}
+            title={t('Joindre un fichier', 'Attach a file')}
+            data-testid="inbox-joindre-fichier"
+            aria-label={t('Joindre un fichier', 'Attach a file')}
+            className="shrink-0 rounded-controle border border-ink-300 p-2 text-ink-500 transition-colors duration-150 hover:bg-ink-50"
+          >
+            <Icone nom="piece" />
+          </button>
           {rcsEnabled && (
             <button
               onClick={() => setShowRcs(true)}
@@ -2055,6 +2067,26 @@ function Thread({ session, conversation, dossier, peutPrendre, onSent, onRange, 
           onClose={() => setShowRcs(false)}
           onSent={async (resultat) => {
             setShowRcs(false);
+            if (resultat.journal === 'unrecorded') setJournalManquant(resultat.messageId);
+            await load().catch(() => {});
+            onSent();
+          }}
+        />
+      )}
+
+      {showPieceJointe && (
+        <InboxPieceJointe
+          tenantId={session.tenantId}
+          conversationId={conversation.id}
+          brouillon={text}
+          onClose={() => setShowPieceJointe(false)}
+          onSent={async (resultat, brouillonParti) => {
+            setShowPieceJointe(false);
+            // Le brouillon proposé comme légende est parti avec le fichier : la barre se vide. Vidé dans la fenêtre, il reste.
+            if (brouillonParti) {
+              setText('');
+              setTraduction(null);
+            }
             if (resultat.journal === 'unrecorded') setJournalManquant(resultat.messageId);
             await load().catch(() => {});
             onSent();

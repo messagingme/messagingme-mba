@@ -1,6 +1,6 @@
 ---
 slug: reply-in-the-inbox
-traduit_de: f4efb3
+traduit_de: 4804be
 ---
 # Reply to a customer in the Inbox
 
@@ -35,6 +35,12 @@ their own conversations and on those nobody has.
 incoming messages” switch shows their messages in yours, and the button that names their language (“Translate to
 Spanish”) translates your reply without sending anything. Each message sent from the Inbox carries the first name
 of whoever wrote it, under the bubble, next to the time.
+
+To send a photo, a video or a PDF (a quote, a brochure), click the paperclip on the left of the reply bar, “Attach a
+file”. Pick the file **from the computer** or **from the media library**: a file from the computer is stored there on
+the way, so you will find it next time. WhatsApp accepts a JPEG or PNG image up to 2 MB, an MP4 video or a PDF up to
+16 MB. The caption takes what you had started to write; edit it or clear it, then press Send. Like a message, a file
+only goes out if the customer wrote to you less than 24 hours ago.
 
 The “Translate incoming messages” switch, at the top of the conversation, shows messages in your console’s
 language. The setting applies to your browser only: a colleague can read the same thread in English while you read

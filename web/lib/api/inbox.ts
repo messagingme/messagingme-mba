@@ -671,6 +671,22 @@ export function replyConversation(
     body: JSON.stringify(redactionOrigine ? { text, redactionOrigine } : { text }),
   });
 }
+/**
+ * Envoie une PIÈCE JOINTE dans la fenêtre de 24 h (2026-12-09) : un fichier de la médiathèque de l'espace, par l'adresse que
+ * rend son dépôt ou sa liste, et sa légende. Le serveur le dépose chez Meta et le fait partir par le chemin de
+ * `send_message`, avec les gardes de la réponse texte.
+ */
+export function sendFileInConversation(
+  tenantId: string,
+  conversationId: string,
+  fichier: string,
+  legende: string,
+): Promise<ReponseEnvoiInteractif> {
+  return request(`/tenants/${tenantId}/conversations/${conversationId}/send-file`, {
+    method: 'POST',
+    body: JSON.stringify(legende.trim() !== '' ? { fichier, legende: legende.trim() } : { fichier }),
+  });
+}
 export interface SendTemplateInput {
   templateName: string;
   language: string;

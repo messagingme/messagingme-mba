@@ -2055,6 +2055,17 @@ scénario : le formulaire est celui de Contenu > Templates, sans le nom, que le 
 
 ## Inbox
 
+- **JOINDRE UN FICHIER À UNE RÉPONSE** (2026-12-09, demande de Julien, écrit, pas encore déployé). Fenêtre de 24 h
+  ouverte, le trombone de la barre de réponse (« Joindre un fichier ») ouvre une fenêtre : le fichier vient **de
+  l'ordinateur** (il entre alors dans la médiathèque, sous son quota) ou **de la médiathèque**. Une image JPEG ou PNG
+  (2 Mo), une vidéo MP4 ou un PDF (16 Mo). La **légende** reprend ce qui était tapé dans la barre, se corrige avant
+  l'envoi et part sous le fichier (1 024 caractères au plus, facultative). Le fichier part comme une réponse de
+  l'opérateur : il prend le fil, porte son prénom, et le fil affiche le genre et le nom du fichier
+  (« [document : Devis.pdf] ») puis la légende. Refusé fenêtre fermée (seul un modèle passe) et sur un numéro relié
+  par l'application WhatsApp Business, qui n'envoie que du texte.
+  Claude fait le même geste par `send_message`, avec l'adresse que `list_media` donne désormais pour chaque fichier,
+  vidéos et PDF compris.
+
 - **LA LOUPE ET LES JOURS DE LA LISTE** (2026-11-26, demande de Julien, en ligne). Au-dessus de la liste des conversations,
   un champ de recherche cherche un nom, un numéro (tapé avec ou sans « + » ni espaces) ou un mot du dernier
   message, dans le dossier ouvert. Tant qu'il n'est pas vidé, la liste ne montre que ce qui correspond,

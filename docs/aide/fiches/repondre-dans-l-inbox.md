@@ -1,7 +1,7 @@
 ---
 ecran: inbox
 source_section: Inbox
-source_empreinte: 3264ca
+source_empreinte: a19a7b
 publique: oui
 rubrique: parler-aux-clients
 rang: 1
@@ -41,6 +41,13 @@ personne n'a.
 l'interrupteur « Traduire les messages reçus » affiche ses messages dans la vôtre, et le bouton qui nomme sa
 langue (« Traduire en espagnol ») traduit votre réponse sans rien envoyer. Chaque message envoyé depuis l'Inbox
 porte le prénom de qui l'a écrit, sous la bulle, à côté de l'heure.
+
+Pour envoyer une photo, une vidéo ou un PDF (un devis, une plaquette), cliquez sur le trombone à gauche de la barre
+de réponse, « Joindre un fichier ». Choisissez le fichier **depuis l'ordinateur** ou **depuis la médiathèque** : un
+fichier de l'ordinateur y est rangé au passage, vous le retrouverez pour la prochaine fois. WhatsApp accepte une
+image JPEG ou PNG jusqu'à 2 Mo, une vidéo MP4 ou un PDF jusqu'à 16 Mo. La légende reprend ce que vous aviez commencé
+à écrire, corrigez-la ou videz-la, puis appuyez sur Envoyer. Comme un message, un fichier ne part que si le client
+vous a écrit il y a moins de 24 h.
 
 L'interrupteur « Traduire les messages reçus », en haut de la conversation, affiche les messages dans la langue
 de votre console. Le réglage vaut pour votre navigateur seulement : un collègue peut lire le même fil en anglais
