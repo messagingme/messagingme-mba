@@ -19,6 +19,10 @@ opération. Migration 0355 (`numeros_effaces.lot`) poussée seule (`750f42adf`),
   espaces) ; mutation de l'écriture du numéro d'effacement (`null::uuid`) : deux tests rouges, restauration vérifiée par
   empreinte md5. Relecture indépendante : 0 rouge, 5 jaunes, dont trois corrigés dans le lot (phrase fausse de la fiche
   d'aide, commentaire déplacé, renvoi vers un test inexistant) et deux au backlog (index du journal, inventaire des tables).
+- Déployé (`2d3df8f41`, run 48270772510). Essai réel dans la SANDBOX : un contact d'essai au numéro factice, supprimé au
+  clic de Julien (mise en ligne) ; la ligne du journal porte `effacement` `fe487c68-eb7a-4e8b-b7fe-083601f6b2cf`, et
+  `certificatEffacement`, joué par le vrai code dans `mba-worker`, rend ce numéro, la même ligne du journal et zéro ligne
+  dans les huit tables ; un numéro jamais effacé rend `efface: false`.
 
 ## 2026-12-09 : les publicités depuis Claude (lot 7 du CSM, livraison 7.14, plugin 0.3.125), la fin du lot 7
 
