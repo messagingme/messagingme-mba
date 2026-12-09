@@ -2055,7 +2055,7 @@ scénario : le formulaire est celui de Contenu > Templates, sans le nom, que le 
 
 ## Inbox
 
-- **JOINDRE UN FICHIER À UNE RÉPONSE** (2026-12-09, demande de Julien, écrit, pas encore déployé). Fenêtre de 24 h
+- **JOINDRE UN FICHIER À UNE RÉPONSE** (2026-12-09, demande de Julien, en ligne). Fenêtre de 24 h
   ouverte, le trombone de la barre de réponse (« Joindre un fichier ») ouvre une fenêtre : le fichier vient **de
   l'ordinateur** (il entre alors dans la médiathèque, sous son quota) ou **de la médiathèque**. Une image JPEG ou PNG
   (2 Mo), une vidéo MP4 ou un PDF (16 Mo). La **légende** reprend ce qui était tapé dans la barre, se corrige avant

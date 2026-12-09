@@ -5,6 +5,14 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-09 : la pièce jointe de l'Inbox en production
+
+L'API d'abord (3b4ff4d5d, déploiement épinglé, run 48341716369, approuvé par Julien), la console ensuite (31c4dbe91,
+poussée par un script dès le déploiement réussi, reportée par `merge-tree` sur une tête de `main` qui avait bougé, le
+contenu vérifié identique à celui testé). CI verte job par job : la console sur son commit, la racine sur la tête qui le
+contient (celle du commit, annulée par une poussée suivante). Aucune pièce jointe partie à ce jour (sonde en lecture
+seule) : l'essai réel 370 reste à faire. Le bot d'aide n'aura le paragraphe du trombone qu'au déploiement suivant de l'API.
+
 ## 2026-12-09 : le panneau du CSM dans la console (lot 4 du CSM, livraison 4.3)
 
 Troisième livraison du lot 4 (plan `docs/superpowers/plans/2026-12-09-csm-lot4-agent-dans-la-console.md`), poussée après
