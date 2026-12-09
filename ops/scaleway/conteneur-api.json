@@ -1,12 +1,12 @@
 {
   "min_scale": 1,
-  "max_scale": 3,
+  "max_scale": 2,
   "mvcpu_limit": 560,
   "memory_limit_bytes": 1000000000,
   "scaling_option": { "concurrent_requests_threshold": 35 },
   "liveness_probe": { "failure_threshold": 30, "interval": "10s", "timeout": "1s", "http": { "path": "/live" } },
   "environment_variables": {
-    "DB_POOL_MAX": "12",
+    "DB_POOL_MAX": "20",
     "DB_POOL_RECEPTION_MAX": "4",
     "API_COPIE": "auto",
     "API_PLAFOND_GLOBAL_PAR_10S": "3500"

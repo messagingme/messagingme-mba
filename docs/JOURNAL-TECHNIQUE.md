@@ -5,6 +5,19 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-09 : le pool de l'API à 20, deux copies au plus (incidents 20 et 21)
+
+Décision de Julien du 2026-12-09, après l'incident 21 (même pool de 12 rempli par la navigation de deux espaces dans la
+console, 11 à 12 % des prises en attente, 498 ms au plus, Postgres calme) : `DB_POOL_MAX` de 12 à 20 et `max_scale` de 3 à
+2 (`ops/scaleway/conteneur-api.json`), `min_scale` inchangé à 1. La 3e copie ne s'était jamais ouverte en un mois
+(onglet Capacité). Pourquoi pas 20 avec 3 copies : avec DB-DEV-M (150 connexions), le budget de
+`tests/deploy-scaleway.test.ts` ferait 2 × 3 × 24 + 45 = 189 sur 147 ; à 2 copies, 2 × 2 × 24 + 45 = 141. Une base
+DB-PRO2-XXS créée dans son offre (200 connexions) rendrait la 3e copie. Rejeu dans la maquette de la ville Scaleway
+(préréglage de l'incident 20, qui retrouve l'incident 21 sans retouche) : de 5 à 6 minutes en alerte par heure à
+aucune, attente la plus longue de 505 à 15 ms. La recommandation 3 des deux comptes rendus (libérer la connexion avant
+Meta dans `lireEtatDuCompte` et `lireRepondeur`) était déjà vraie : lectures simples hors transaction, aucune connexion
+tenue pendant l'appel distant.
+
 ## 2026-12-09 : le numéro d'effacement et le certificat d'effacement
 
 Décision de Julien du 2026-12-09 : pouvoir prouver à une personne que sa fiche a été effacée, quand, et par quelle

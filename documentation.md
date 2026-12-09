@@ -111,7 +111,7 @@ Chez Scaleway, à Amsterdam, sur le réseau privé `mm-prive` (172.16.0.0/22) :
 
 | Conteneur | Ce que c'est | Où |
 |---|---|---|
-| `mba-api` | Fastify : webhooks, API console, API publique v1, `/ops`, `/r/`, `/m/`, `/w/`, `/mcp` | conteneur serverless, port `:8095`, de 1 à 3 copies (`ops/scaleway/conteneur-api.json`) |
+| `mba-api` | Fastify : webhooks, API console, API publique v1, `/ops`, `/r/`, `/m/`, `/w/`, `/mcp` | conteneur serverless, port `:8095`, de 1 à 2 copies, pool de 20 chacune (`ops/scaleway/conteneur-api.json`, depuis les incidents 20 et 21 : avec DB-DEV-M, le budget de connexions ne permet pas 3 copies à 20) |
 | `mba-worker`, `mba-worker-analyse` | pg-boss (les files) plus une quinzaine de balayeurs. **Aucune adresse, personne ne les appelle** | machine `mm-workers` (`ops/scaleway/docker-compose.workers.yml`) |
 | `mba-application` | le service de la filière « application WhatsApp Business » | machine `mm-workers`, `:8090` sur son adresse privée, que l'API appelle |
 
