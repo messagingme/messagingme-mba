@@ -76,7 +76,7 @@ describe('la médiathèque depuis Claude (CSM, B10, livraison 7e-2)', () => {
       files: [
         { code: CODE, name: 'Carte.png', type: 'image/png', size_bytes: 72, created_at: '2026-11-30T09:00:00.000Z', url: `https://api.example/m/${CODE}.png` },
         // Un PDF n'est pas servi à son adresse `/m/` : la console l'ouvre sous session.
-        { code: 'zyxwvtsrqpnmkjhgfedcba9876', name: 'Tarifs.pdf', type: 'application/pdf', size_bytes: 72, created_at: '2026-11-30T09:00:00.000Z', url: null },
+        { code: 'zyxwvtsrqpnmkjhgfedcba9876', name: 'Tarifs.pdf', type: 'application/pdf', size_bytes: 72, created_at: '2026-11-30T09:00:00.000Z', url: 'https://api.example/m/zyxwvtsrqpnmkjhgfedcba9876.pdf' },
       ],
       used_bytes: 1234, quota_bytes: 100 * 1024 * 1024,
     });
@@ -92,11 +92,11 @@ describe('la médiathèque depuis Claude (CSM, B10, livraison 7e-2)', () => {
     expect(places).toEqual({ prises: 1, rendues: 1 });
   });
 
-  it('add_media : le nom donné l’emporte ; un fichier déjà là est rendu tel quel ; un PDF n’a pas d’adresse publique', async () => {
+  it('add_media : le nom donné l’emporte ; un fichier déjà là est rendu tel quel ; un PDF rend son adresse, celle que send_message prend', async () => {
     const { deps, depots } = monter({ fichier: { octets: PDF }, existant: true });
     const r = await outil('add_media').executer(deps, T, { url: 'https://cdn.client.fr/a.pdf', name: 'Tarifs 2027.pdf' }, CSM);
     expect(depots).toEqual([{ tenant: T, mime: 'application/pdf', taille: PDF.length, nom: 'Tarifs 2027.pdf' }]);
-    expect(r).toMatchObject({ file: { type: 'application/pdf', name: 'Tarifs 2027.pdf', url: null }, existing: true });
+    expect(r).toMatchObject({ file: { type: 'application/pdf', name: 'Tarifs 2027.pdf', url: expect.stringContaining('https://api.example/m/') }, existing: true });
   });
 
   it('🔴 add_media refuse comme l’écran, sans rien déposer : un MOV d’iPhone, une image trop lourde, un téléchargement refusé', async () => {

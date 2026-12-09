@@ -20,6 +20,7 @@ import { messageDeForme } from '../api/forme';
 import { MetaApiError } from '../meta/errors';
 import { parCause, type AuteurDuChangement } from '../inbox/evenements';
 import { NumeroBloqueError } from '../meta/numero-delie';
+import { FichierNonPrepare } from '../inbox/fichier-joint';
 import { CODE_REFUS_CREDIT, CreditWhatsappRefus } from '../credit-whatsapp/refus';
 import { e164DepuisSaisie } from '../crm/phone';
 import { LONGUEUR_MAX_ETIQUETTE, nettoyerEtiquettes, type PoseEtiquette } from '../crm/poser-etiquette';
@@ -1186,7 +1187,8 @@ export const OUTILS: OutilMcp[] = [
     fonction: null,
     description:
       'Sends a message in a conversation in META\'S FORMAT (the Cloud API message object, without recipient): text, '
-      + 'image, video, audio, document (media through a public https URL, link), location, reaction, or interactive '
+      + 'image, video, audio, document (media through a public https URL, link; the address of a file of the workspace\'s '
+      + 'media library, as list_media gives it, works too, videos and PDFs included), location, reaction, or interactive '
       + '(button: 3 reply buttons at most; list; cta_url: one link button; flow: opens a published WhatsApp Flow, by '
       + 'flow_id or flow_name, version 3, with a flow_token, navigate only; the answers come back in nfm_reply). ONLY '
       + 'within the 24-hour window '
@@ -1751,6 +1753,8 @@ async function reponseOuRefus(envoi: () => Promise<ResultatReponse>): Promise<Ex
     res = await envoi();
   } catch (err) {
     if (err instanceof NumeroBloqueError) throw new RefusOutil(err.message, 'conflict');
+    // Un fichier de la médiathèque qui n'a pas pu être déposé chez Meta : rien n'est parti, la phrase dit pourquoi.
+    if (err instanceof FichierNonPrepare) throw new RefusOutil(err.message, 'invalid_args');
     // Le Crédit WhatsApp a refusé : la phrase dit quoi faire (recharger), l'agent ne réessaie pas.
     // Une ligne inactive ou une place manquante ne se règle pas en rechargeant : c'est un état de l'option.
     if (err instanceof CreditWhatsappRefus) {

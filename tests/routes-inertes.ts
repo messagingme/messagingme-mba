@@ -339,7 +339,8 @@ export const COMPTEURS_VIDES = { tout: 0, aTraiter: 0, aTraiterNonLues: 0, urgen
 
 export const inboxInerte: Pick<InboxRouteDeps,
   'audit' | 'ouvrirConversation' | 'agentsPeuventPrendre' | 'takeControl' | 'filTenuParLApplication' | 'application' | 'ecrirePremier' | 'reprendreLaMain' | 'releaseControl'
-  | 'resolveTemplateParams' | 'sendRcsFromInbox' | 'categorieDuModele' | 'prepareCarousel' | 'startWorkflow'> = {
+  | 'resolveTemplateParams' | 'sendRcsFromInbox' | 'categorieDuModele' | 'prepareCarousel' | 'startWorkflow'
+  | 'envoyerMessage' | 'preparerFichier'> = {
   audit: journalMuet,
   ouvrirConversation: async () => null,
   // Absente : `false`, le comportement d'avant le réglage.
@@ -363,6 +364,9 @@ export const inboxInerte: Pick<InboxRouteDeps,
   // Absente : aucun carousel.
   prepareCarousel: async () => null,
   startWorkflow: async () => null,
+  // La pièce jointe (2026-12-09) : un banc qui ne l'essaie pas ne doit ni envoyer ni déposer.
+  envoyerMessage: neDevraitPasEtreAppelee('envoyerMessage'),
+  preparerFichier: async () => null,
 };
 
 export const inboxDepInerte: Pick<InboxDep,

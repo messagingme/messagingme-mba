@@ -276,7 +276,7 @@ Tools marked "OAuth connection required" act on behalf of a person: an API key d
 | get_conversation | mcp:read | Thread details, the member or group it is assigned to, and whether the 24 h window is open. |
 | get_messages | mcp:read | The last 50 messages of a thread, oldest first, and before to go further back; the received messages translated into French or English on request, from the AI credit. |
 | reply_in_open_window | mcp:write | Reply, only while the 24 h window is open; on a number linked by QR code, outside the window, a reply to a customer who wrote is queued; this number never writes first. |
-| send_message | mcp:write | Send within the 24-hour window an image, a document, a location, buttons, a list or a link button, in Meta’s format. |
+| send_message | mcp:write | Send within the 24-hour window an image, a document, a location, buttons, a list or a link button, in Meta’s format; a media library file is given by its address. |
 | control_conversation | mcp:write | Take over a thread, or hand it back to the automatic responder, which answers the next message. |
 | tag_conversation | mcp:write | Add tags to a thread’s contact. |
 | assign_conversation | mcp:write | Assign a thread to a member or a group, or release it. |
@@ -365,7 +365,7 @@ Tools marked "OAuth connection required" act on behalf of a person: an API key d
 | test_js_function | mcp:read OAuth connection required | Test a JS Function on a test value, in the scenario sandbox. |
 | get_scenario_templates | mcp:read | The state at Meta of the block templates a scenario names, and its scheduled publication. |
 | cancel_scheduled_publication | mcp:write OAuth connection required | Cancel the scheduled publication of a scenario. |
-| list_media | mcp:read | The media library: each file, the public address of an image, and the storage used. |
+| list_media | mcp:read | The media library: each file, its address to send it in a conversation, and the storage used. |
 | add_media | mcp:write OAuth connection required | Add a file to the media library from its public address, with the screen’s checks. |
 | delete_media | mcp:write OAuth connection required | Delete a media library file that is no longer used. |
 | propose_go_live | mcp:write OAuth connection required | Prepare a go-live (publish a draft, restore a version, set the responder): returns the link of the page where an administrator accepts it with one click; nothing happens before that click. |

@@ -9049,6 +9049,17 @@ Ajouté par le lot 4 de l'API publique :
    Meta dans `BORNES_META`), puis SEUL le type et son contenu partent (`corpsPourMeta`) par `MetaClient.sendMessage`,
    le destinataire étant celui de la fiche. Les médias ne passent que par une URL https (`link`) : Meta les cherche,
    rien ne transite chez nous. L'Inbox garde l'aperçu (`apercuDuMessage`) et le type.
+   🔴 **Sauf une adresse de la médiathèque de l'espace** (2026-12-09) : `envoyerMessage` (le câblage commun de
+   `POST /v1/messages`, `send_message` et de la pièce jointe de l'Inbox) la remplace par le fichier déposé chez Meta
+   (`mediaDeLaMediatheque`, `src/inbox/fichier-joint.ts`, sur `prepareFichier`), parce qu'une vidéo ou un PDF n'y ont
+   pas d'adresse publique : Meta accepterait le lien sans jamais livrer. Un dépôt impossible ou un genre différent du
+   type annoncé lève `FichierNonPrepare`, traduit en refus (`invalid_body` en 400, `invalid_args` côté Claude) ; rien
+   n'est parti. `list_media` rend donc l'adresse de chaque fichier, vidéos et PDF compris.
+   **La pièce jointe de l'Inbox** (`POST /tenants/:tenantId/conversations/:conversationId/send-file`, `corpsEnvoiFichier`) :
+   une adresse de la médiathèque et une légende ; l'origine `humain`, l'affectation vérifiée comme pour `.../reply`, et
+   les mêmes réponses (`repondreAuResultat`). 🔴 Le dépôt chez Meta vient APRÈS les refus qui se lisent d'avance
+   (conversation inconnue, filière application, fenêtre fermée) : un envoi refusé ne dépose rien. La trace dit le genre et
+   le nom du fichier, puis la légende (`messageDePieceJointe`).
 46. **Un modèle créé par l'API ou par Claude (lot 13, domaine 3) passe par la création de l'écran Modèles** :
    `creerUnModele` (`src/http/templates.ts`) porte les champs des liens, le compte WhatsApp, le flow publié et la
    soumission avec les liens tracés ; la route de la console, `POST /v1/templates` et `create_template` l'appellent.

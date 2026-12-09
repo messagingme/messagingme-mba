@@ -5,7 +5,7 @@ import {
 } from '../../src/http/shopify';
 import { corpsPacksSchema, corpsResiliationSchema, corpsRendreSchema, corpsSchema, corpsSiegesSchema } from '../../src/http/offre-paiement';
 import { corpsQuiRepond, corpsRepondeur } from '../../src/http/agents';
-import { corpsAffectation, corpsEnvoiModele, corpsLancementScenario, corpsReponse, corpsTranscription } from '../../src/http/inbox';
+import { corpsAffectation, corpsEnvoiFichier, corpsEnvoiModele, corpsLancementScenario, corpsReponse, corpsTranscription } from '../../src/http/inbox';
 import { CORPS_OPTION, CORPS_PLACES } from '../../src/http/credit-whatsapp';
 import { majSchema as majEmailsSchema } from '../../src/http/emails-moi';
 import { nomEspaceSchema } from '../../src/http/users';
@@ -411,6 +411,14 @@ export const CHAMPS: Readonly<Record<string, Corps>> = {
     absents: {
       redactionOrigine: 'ce que l’opérateur avait écrit avant de faire traduire à l’écran (POST .../traduire, exclue : le modèle qui '
         + 'pilote écrit lui-même dans la langue du contact) : une réponse de Claude n’a pas de brouillon d’origine à garder',
+    },
+  },
+  'POST /conversations/:conversationId/send-file': {
+    schema: corpsEnvoiFichier,
+    absents: {
+      fichier: 'l’adresse du fichier de la médiathèque, que send_message prend dans le message au format de Meta (message.<type>.link) : '
+        + 'une adresse de la médiathèque de l’espace y part déposée chez Meta comme ici (mediaDeLaMediatheque, src/inbox/fichier-joint.ts)',
+      legende: 'la légende du média, que send_message prend dans le message au format de Meta (message.<type>.caption, 1 024 caractères)',
     },
   },
   'POST /conversations/:conversationId/send-template': {

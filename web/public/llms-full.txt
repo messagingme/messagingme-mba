@@ -5596,7 +5596,7 @@ Les outils marqués « connexion OAuth requise » agissent au nom d’une person
 | get_conversation | mcp:read | Le détail d’un fil, à qui ou à quel groupe il est confié, et surtout si la fenêtre de 24 h est ouverte. |
 | get_messages | mcp:read | Les 50 derniers messages d’un fil, du plus ancien au plus récent, et before pour remonter plus loin ; les messages reçus traduits en français ou en anglais si on le demande, sur le crédit IA. |
 | reply_in_open_window | mcp:write | Répondre, uniquement si la fenêtre de 24 h est ouverte ; sur un numéro relié par QR code, hors de la fenêtre, la réponse à un client qui a écrit part en file ; ce numéro n’écrit jamais en premier. |
-| send_message | mcp:write | Envoyer dans la fenêtre de 24 h une image, un document, un lieu, des boutons, une liste ou un bouton lien, au format de Meta. |
+| send_message | mcp:write | Envoyer dans la fenêtre de 24 h une image, un document, un lieu, des boutons, une liste ou un bouton lien, au format de Meta ; un fichier de la médiathèque se donne par son adresse. |
 | control_conversation | mcp:write | Prendre la main sur un fil, ou la rendre au répondeur automatique, qui répondra au message suivant. |
 | tag_conversation | mcp:write | Poser des tags sur le contact d’un fil. |
 | assign_conversation | mcp:write | Confier un fil à un membre ou à un groupe, ou le libérer. |
@@ -5685,7 +5685,7 @@ Les outils marqués « connexion OAuth requise » agissent au nom d’une person
 | test_js_function | mcp:read connexion OAuth requise | Éprouver une Fonction JS sur une valeur d’essai, dans le bac à sable du scénario. |
 | get_scenario_templates | mcp:read | L’état chez Meta des modèles écrits depuis un bloc de l’éditeur que nomme un scénario, et sa publication programmée. |
 | cancel_scheduled_publication | mcp:write connexion OAuth requise | Annuler la publication programmée d’un scénario. |
-| list_media | mcp:read | La médiathèque : chaque fichier, l’adresse publique d’une image, et le stockage utilisé. |
+| list_media | mcp:read | La médiathèque : chaque fichier, son adresse pour l’envoyer dans une conversation, et le stockage utilisé. |
 | add_media | mcp:write connexion OAuth requise | Ajouter un fichier à la médiathèque par son adresse publique, avec les contrôles de l’écran. |
 | delete_media | mcp:write connexion OAuth requise | Supprimer un fichier de la médiathèque qui ne sert plus. |
 | propose_go_live | mcp:write connexion OAuth requise | Préparer une mise en ligne (publier un brouillon, restaurer une version, brancher le répondeur) : rend le lien de la page où un administrateur l’accepte d’un clic ; rien n’est fait avant ce clic. |

@@ -375,6 +375,8 @@ export const ADRESSES: Readonly<Record<string, Decision>> = {
   'POST /conversations/:conversationId/assignee/moi': outil('assign_conversation'),
   'PATCH /conversations/:conversationId/assignee': outil('assign_conversation'),
   'POST /conversations/:conversationId/reply': outil('reply_in_open_window', 'send_message'),
+  // La pièce jointe de l'Inbox (2026-12-09) : `send_message` envoie le même fichier par son adresse de la médiathèque.
+  'POST /conversations/:conversationId/send-file': outil('send_message'),
   'POST /conversations/:conversationId/send-rcs': lot7('le RCS'),
   'GET /conversations/:conversationId/template-params': ecran('les variables d’un modèle préremplies depuis la fiche, pour l’écran d’envoi'),
   'POST /conversations/:conversationId/send-template': outil('send_template_to_contact'),

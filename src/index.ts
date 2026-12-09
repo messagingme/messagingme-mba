@@ -310,6 +310,7 @@ import { creerJetonsGoogle, revoquerGoogle, type ConfigOauthGoogle } from './goo
 import type { RevocationGmail } from './http/email';
 import { traiterInvite, type DepsTraitementCalendly } from './calendly/traitement';
 import { creerMarqueurCalendly, marquerCorpsDeMessage } from './calendly/marque';
+import { mediaDeLaMediatheque } from './inbox/fichier-joint';
 import { resolutionPublique } from './lib/adresse-privee';
 import { FILE_EVENEMENTS_ENVOI, appelProduction } from './evenements/envoi';
 import type { DepsGestionEvenements } from './evenements/gestion';
@@ -900,8 +901,11 @@ async function main(): Promise<void> {
    * L'envoi d'un message au format de Meta (lot 13, domaine 2), le contenu déjà validé : le client de l'espace, comme
    * `sendReply` (donc ses gardes : numéro délié ou suspendu, jeton). Partagé par `POST /v1/messages` et `send_message`.
    */
-  const envoyerMessage = async (tenant: string, phoneNumberId: string, to: string, corps: Record<string, unknown>) => {
+  const envoyerMessage = async (tenant: string, phoneNumberId: string, to: string, brut: Record<string, unknown>) => {
     const client = await metaFactory.clientForTenant(tenant, phoneNumberId);
+    // 🔴 Un fichier de la médiathèque part déposé chez Meta, jamais par son adresse : une vidéo ou un PDF n'en ont pas de
+    // publique, et Meta accepterait le lien sans jamais livrer le message (`mediaDeLaMediatheque`).
+    const corps = await mediaDeLaMediatheque(workflowRuntime.prepareFichierDuBloc, tenant, brut);
     // Un bouton de lien Calendly part marqué pour le contact (`to`, son numéro), comme celui d'un scénario.
     const marque = await marquerCorpsDeMessage(corps, (url) => marqueurCalendly.parWaId(tenant, to, url));
     return (await client.sendMessage(to, marque)).messageId;
@@ -3516,6 +3520,9 @@ async function main(): Promise<void> {
       // Les dépendances de la réponse (fenêtre, désabonnement, envoi, trace, prise du fil) : `depsRepondre`, dont
       // `inbox`, le dépôt des conversations que les routes lisent aussi.
       ...depsRepondre,
+      // La pièce jointe de l'Inbox (2026-12-09) : l'envoi de `send_message`, et le dépôt d'un fichier de la médiathèque.
+      envoyerMessage,
+      preparerFichier: workflowRuntime.prepareFichierDuBloc,
       audit: auditSink,
       ouvrirConversation: ouvrirConversationInbox,
       // La prise d'une conversation du pot commun par un agent : le réglage de l'espace qui l'autorise.

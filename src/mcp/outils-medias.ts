@@ -40,9 +40,12 @@ const LIEUX: Readonly<Record<LieuUtilisation, string>> = {
   scenario: 'le scénario', message_rcs: 'le message RCS', campagne: 'la campagne', brouillon_campagne: 'le brouillon de campagne',
 };
 
-/** Seule une image a une adresse publique (`/m/`, en jpg, png ou gif) : une vidéo ou un PDF s'ouvrent dans la console. */
+/**
+ * L'adresse de chaque fichier, celle que `send_message` prend en `link` (2026-12-09) : l'envoi la reconnaît et dépose le
+ * fichier chez Meta (`mediaDeLaMediatheque`). Seule une image y est lisible publiquement (`/m/`, en jpg, png ou gif).
+ */
 const vue = (f: RcsMediaResume & { url: string }) => ({
-  code: f.code, name: f.nom, type: f.mime, size_bytes: f.taille, created_at: f.createdAt, url: f.mime.startsWith('image/') ? f.url : null,
+  code: f.code, name: f.nom, type: f.mime, size_bytes: f.taille, created_at: f.createdAt, url: f.url,
 });
 
 /** Le nom d'un fichier donné par son adresse et sans nom : la fin de son chemin, comme le nom d'un fichier de l'ordinateur. */
@@ -61,8 +64,8 @@ export const OUTILS_MEDIAS: OutilMcp[] = [
     description:
       'The workspace media library, as the console Settings > Media page shows it: the files that scenarios (quick '
       + 'message block) and RCS messages use. Each file: its code (for delete_media), its name, its type (image/jpeg, '
-      + 'image/png, image/gif, video/mp4 or application/pdf), its size in bytes, its date, and url, the public address of '
-      + 'an image (null for a video or a PDF, which the console opens). used_bytes and quota_bytes give the storage used and '
+      + 'image/png, image/gif, video/mp4 or application/pdf), its size in bytes, its date, and url, its address: to send '
+      + 'the file in a conversation, give it to send_message as link (public for an image only). used_bytes and quota_bytes give the storage used and '
       + 'the limit of the plan (null: no limit).',
     annotations: lecture('List the media library'),
     entree: { type: 'object', properties: {}, additionalProperties: false },
@@ -81,7 +84,7 @@ export const OUTILS_MEDIAS: OutilMcp[] = [
       + 'an iPhone MOV is refused with what to do) or a PDF (16 MB at most). The type is read from the file itself, never '
       + 'from its extension. A file already in the library (same content) is returned as it is (existing true). name: the '
       + 'file name shown in the console and, for a PDF, to the contact; absent, the end of the address. Counts toward the '
-      + 'heavy operations of the workspace and its storage quota. Returns the file, with the public address of an image.',
+      + 'heavy operations of the workspace and its storage quota. Returns the file, with its address (see list_media).',
     annotations: ecriture('Add a file to the media library', true, true),
     entree: {
       type: 'object',

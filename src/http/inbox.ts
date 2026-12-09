@@ -19,7 +19,8 @@ import { CreditEpuise, PlafondIaAtteint, RienATranscrire } from '../inbox/transc
 import { MediaTropGros } from '../meta/media';
 import { MediaExpire, enTetesMedia } from '../inbox/media-entrant';
 import { makeJournal, type AuditSink } from '../audit/journal';
-import { repondreDansLaFenetre, type ConversationsRepondre, type DepsRepondre } from '../inbox/repondre';
+import { repondreAvecUnMessage, repondreDansLaFenetre, type ConversationsRepondre, type DepsRepondre, type ResultatReponse } from '../inbox/repondre';
+import { FichierNonPrepare, LEGENDE_MAX, messageDePieceJointe, type PreparerFichier } from '../inbox/fichier-joint';
 import { PHRASE_FORMAT_APPLICATION, phraseApplicationIndisponible, phrasePremierMessage } from '../application/envoi';
 import { envoyerModeleDansLeFil, envoyerRcsDansLeFil, type IssueEnvoiOperateur } from '../inbox/envoi-operateur';
 import {
@@ -137,6 +138,10 @@ export interface InboxDep extends ConversationsRepondre {
 
 export interface InboxRouteDeps extends DepsRepondre {
   inbox: InboxDep;
+  /** L'envoi d'un message au format de Meta (`envoyerMessage` du câblage, celui de `send_message`) : la pièce jointe. */
+  envoyerMessage: (tenantId: string, phoneNumberId: string, to: string, corps: Record<string, unknown>) => Promise<string>;
+  /** Le dépôt chez Meta d'un fichier de la médiathèque (`prepareFichier`, le chemin du bloc « message rapide »). */
+  preparerFichier: PreparerFichier;
   /**
    * Prouve une fois la portée de la conversation et rend les seules lectures permises sur ce fil. Les routes de
    * lecture ne manipulent plus un identifiant nu après une garde séparée.
@@ -339,6 +344,15 @@ export const corpsAffectation = z.union([
 export const corpsReponse = z.object({
   text: texteNonBlanc,
   redactionOrigine: z.string().max(TEXTE_MAX_CARACTERES).refine((s) => s.length <= TEXTE_MAX_CARACTERES).trim().min(1).nullish(),
+});
+
+/**
+ * `POST .../send-file` : l'adresse d'un fichier de la médiathèque de l'espace (celle que rend son dépôt ou sa liste), et la
+ * légende qui l'accompagne, 1 024 caractères au plus (la borne de Meta), rognée ; vide ou absente, pas de légende.
+ */
+export const corpsEnvoiFichier = z.object({
+  fichier: z.string().trim().min(1).max(2000),
+  legende: z.string().trim().max(LEGENDE_MAX).transform((s) => (s === '' ? null : s)).nullish(),
 });
 
 /**
@@ -1027,6 +1041,44 @@ export function registerInbox(
     return reply.code(200).send({ conversationId, assignee });
   });
 
+  /**
+   * La réponse d'un envoi de l'opérateur dans la fenêtre de 24 h, texte (`.../reply`) ou pièce jointe (`.../send-file`) :
+   * mêmes codes et mêmes phrases pour les deux, l'écran s'en sert.
+   */
+  const repondreAuResultat = (reply: FastifyReply, tenant: string, res: ResultatReponse): FastifyReply => {
+    if ('refus' in res) {
+      if (res.refus.motif === 'conversation_inconnue') return reply.code(404).send({ error: 'conversation inconnue' });
+      if (res.refus.motif === 'aucun_numero') return reply.code(400).send({ error: 'aucun numéro pour ce tenant' });
+      /**
+       * Inatteignable depuis ces routes (le refus d'opt-out ne vise que l'origine machine), et écrit quand même :
+       * sans branche explicite, un motif futur sortirait sous le message « fenêtre fermée », une raison fausse.
+       */
+      if (res.refus.motif === 'contact_desabonne') {
+        return reply.code(409).send({ error: 'ce contact a demandé à ne plus recevoir de messages', code: 'contact_desabonne' });
+      }
+      // La filière application : le compte n'est pas relié, ou le service ne répond pas.
+      if (res.refus.motif === 'application_indisponible') {
+        return reply.code(409).send({ error: phraseApplicationIndisponible(res.refus.raison), code: 'whatsapp_app_unavailable' });
+      }
+      // Une pièce jointe (`.../send-file`) sur la filière application, qui n'envoie que du texte.
+      if (res.refus.motif === 'format_non_pris_en_charge') {
+        return reply.code(422).send({ error: PHRASE_FORMAT_APPLICATION, code: 'unsupported_on_whatsapp_app' });
+      }
+      // Inatteignable (un opérateur répond toujours directement, la porte « écrire en premier » ne sert que les machines),
+      // écrit pour la même raison que le refus d'opt-out.
+      if (res.refus.motif === 'premier_message') {
+        return reply.code(409).send({ error: phrasePremierMessage(res.refus.refus, 'api'), code: 'first_message_refused' });
+      }
+      // Hors fenêtre 24 h : Meta refuse le texte libre. Le message dit les deux chemins qui restent (template, ou
+      // RCS si le contact y est joignable). Le code `window_closed` ne bouge pas, l'écran s'en sert.
+      return reply.code(422).send({ error: 'Fenêtre de 24 h fermée : envoie un template, ou un message RCS si le contact y est joignable.', code: 'window_closed' });
+    }
+    // Inatteignable pour la même raison : un message en file, que le job enverra sans prendre le fil.
+    if ('differe' in res) return reply.code(202).send({ queuedId: res.differe.id, scheduledAt: res.differe.prevuLe });
+    invaliderCompteurs(tenant); // le fil passe cote humain : il entre dans « A traiter ».
+    return reply.code(200).send({ messageId: res.messageId, journal: res.journal });
+  };
+
   app.post('/tenants/:tenantId/conversations/:conversationId/reply', opts, async (req, reply) => {
     const tenant = espaceVerifie(req);
     const { conversationId } = req.params as { conversationId: string };
@@ -1050,38 +1102,43 @@ export function registerInbox(
 
     // « humain » : cette route n'est atteignable qu'avec un JWT de console, donc c'est toujours un opérateur
     // qui écrit. L'origine est posée et non déduite, cf. le commentaire de `repondreDansLaFenetre`.
-    const res = await repondreDansLaFenetre(deps, tenant, conversationId, text, req.auth?.userId ?? null, 'humain', redactionOrigine);
-    if ('refus' in res) {
-      if (res.refus.motif === 'conversation_inconnue') return reply.code(404).send({ error: 'conversation inconnue' });
-      if (res.refus.motif === 'aucun_numero') return reply.code(400).send({ error: 'aucun numéro pour ce tenant' });
-      /**
-       * Inatteignable depuis cette route (le refus d'opt-out ne vise que l'origine machine), et écrit quand même :
-       * sans branche explicite, un motif futur sortirait sous le message « fenêtre fermée », une raison fausse.
-       */
-      if (res.refus.motif === 'contact_desabonne') {
-        return reply.code(409).send({ error: 'ce contact a demandé à ne plus recevoir de messages', code: 'contact_desabonne' });
-      }
-      // La filière application : le compte n'est pas relié, ou le service ne répond pas.
-      if (res.refus.motif === 'application_indisponible') {
-        return reply.code(409).send({ error: phraseApplicationIndisponible(res.refus.raison), code: 'whatsapp_app_unavailable' });
-      }
-      // Inatteignable (cette route n'envoie que du texte), écrit pour la même raison que le refus d'opt-out.
-      if (res.refus.motif === 'format_non_pris_en_charge') {
-        return reply.code(422).send({ error: PHRASE_FORMAT_APPLICATION, code: 'unsupported_on_whatsapp_app' });
-      }
-      // Inatteignable (un opérateur répond toujours directement, la porte « écrire en premier » ne sert que les machines),
-      // écrit pour la même raison que le refus d'opt-out.
-      if (res.refus.motif === 'premier_message') {
-        return reply.code(409).send({ error: phrasePremierMessage(res.refus.refus, 'api'), code: 'first_message_refused' });
-      }
-      // Hors fenêtre 24 h : Meta refuse le texte libre. Le message dit les deux chemins qui restent (template, ou
-      // RCS si le contact y est joignable). Le code `window_closed` ne bouge pas, l'écran s'en sert.
-      return reply.code(422).send({ error: 'Fenêtre de 24 h fermée : envoie un template, ou un message RCS si le contact y est joignable.', code: 'window_closed' });
+    return repondreAuResultat(reply, tenant, await repondreDansLaFenetre(deps, tenant, conversationId, text, req.auth?.userId ?? null, 'humain', redactionOrigine));
+  });
+
+  /**
+   * UNE PIÈCE JOINTE DANS LA FENÊTRE DE 24 H (2026-12-09) : un fichier de la médiathèque de l'espace (image, vidéo MP4 ou
+   * PDF), déposé depuis le poste ou choisi dans la médiathèque par l'écran, avec sa légende. Les gardes de la réponse
+   * texte, par le chemin de `send_message` (`repondreAvecUnMessage`) : fenêtre, filière, prise du fil, trace.
+   * 🔴 Le fichier se dépose chez Meta APRÈS les refus qu'on sait lire d'avance (conversation, filière, fenêtre) : un envoi
+   * refusé ne doit pas laisser un dépôt pour rien.
+   */
+  app.post('/tenants/:tenantId/conversations/:conversationId/send-file', opts, async (req, reply) => {
+    const tenant = espaceVerifie(req);
+    const { conversationId } = req.params as { conversationId: string };
+    const lu = corpsEnvoiFichier.safeParse(objetOuNull(req.body) ?? {});
+    if (!lu.success) {
+      return reply.code(400).send({ error: lu.error.issues.some((i) => i.path[0] === 'fichier') ? 'fichier requis' : `legende invalide (${LEGENDE_MAX} caractères au plus)` });
     }
-    // Inatteignable pour la même raison : un message en file, que le job enverra sans prendre le fil.
-    if ('differe' in res) return reply.code(202).send({ queuedId: res.differe.id, scheduledAt: res.differe.prevuLe });
-    invaliderCompteurs(tenant); // le fil passe cote humain : il entre dans « A traiter ».
-    return reply.code(200).send({ messageId: res.messageId, journal: res.journal });
+    const { fichier, legende } = lu.data;
+
+    const refus = await refusAffectation(req, tenant, conversationId);
+    if (refus) return reply.code(403).send({ error: refus, code: 'assigned_to_other' });
+
+    const ctx = await deps.inbox.getConversationContext(conversationId, tenant);
+    if (ctx === null) return repondreAuResultat(reply, tenant, { refus: { motif: 'conversation_inconnue' } });
+    if ((await deps.application.filiere(tenant)) === 'application') return repondreAuResultat(reply, tenant, { refus: { motif: 'format_non_pris_en_charge' } });
+    if (!ctx.windowOpen) return repondreAuResultat(reply, tenant, { refus: { motif: 'fenetre_fermee' } });
+
+    let message;
+    try {
+      message = await messageDePieceJointe(deps.preparerFichier, tenant, fichier, legende ?? null);
+    } catch (err) {
+      if (err instanceof FichierNonPrepare) return reply.code(422).send({ error: err.message, code: 'fichier_illisible' });
+      throw err;
+    }
+    // « humain » : comme `.../reply`, seul un opérateur de la console atteint cette route.
+    return repondreAuResultat(reply, tenant,
+      await repondreAvecUnMessage(deps, deps.envoyerMessage, tenant, conversationId, message, req.auth?.userId ?? null, 'humain'));
   });
 
   /**

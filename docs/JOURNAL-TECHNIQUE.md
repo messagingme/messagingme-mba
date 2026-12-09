@@ -5,6 +5,22 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-09 : joindre un fichier à une réponse de l'Inbox
+
+Demande de Julien : « il faut qu'on puisse envoyer une pièce jointe à partir de inbox ». Écrit, pas encore déployé ;
+aucune migration.
+
+- **Ce qui existait** : la médiathèque (dépôt, quota, `prepareFichier` qui dépose un fichier chez Meta pour le bloc
+  « message rapide ») et l'envoi au format de Meta de `send_message` (`repondreAvecUnMessage`). Rien ne les reliait à
+  la barre de réponse. La route `.../send-file` et la fenêtre `InboxPieceJointe` les relient, sans second stockage.
+- **Le défaut trouvé en chemin** : `send_message` envoyait un média par son `link`, et `list_media` ne donnait pas
+  l'adresse d'une vidéo ou d'un PDF. Une adresse `/m/<code>.pdf` passée à la main aurait été acceptée par Meta puis
+  jamais livrée (ces fichiers n'ont pas d'adresse publique). `envoyerMessage` dépose désormais tout fichier de la
+  médiathèque de l'espace (`mediaDeLaMediatheque`), et `list_media` rend l'adresse de chaque fichier.
+- **Vérifié** : la garde « fenêtre fermée, rien de déposé » mutée (le test rougit) puis restaurée à l'identique (md5).
+- **Pas fait** : la bulle sortante montre le nom du fichier en texte, pas l'image elle-même (les médias sortants ne sont
+  pas gardés chez nous).
+
 ## 2026-12-09 : la consigne et les outils du CSM de la console (lot 4 du CSM, livraison 4.1)
 
 Première livraison du lot 4 (plan `docs/superpowers/plans/2026-12-09-csm-lot4-agent-dans-la-console.md`), pure : ni route

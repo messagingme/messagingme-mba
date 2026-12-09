@@ -1653,3 +1653,98 @@ describe('GET detail d’une conversation', () => {
     await a.close();
   });
 });
+
+/**
+ * LA PIÈCE JOINTE DE L'INBOX (2026-12-09) : un fichier de la médiathèque, déposé chez Meta puis envoyé par le chemin de
+ * `send_message`, avec les gardes de la réponse texte. 🔴 Rien ne se dépose quand l'envoi est refusé d'avance.
+ */
+describe('POST .../send-file', () => {
+  const PDF = 'https://api.example/m/0123456789abcdefghjkmnpqrs.pdf';
+  const url = '/tenants/t1/conversations/c1/send-file';
+
+  function banc(o: { fenetre?: boolean; filiere?: 'api' | 'application'; depot?: null } = {}) {
+    const depots: Array<[string, string]> = [];
+    const envois: Array<[string, string, string, Record<string, unknown>]> = [];
+    const traces: Array<[string, string, string | null, string, string | undefined, string | null | undefined]> = [];
+    const a = app({
+      inbox: {
+        getConversationContext: async (id) => (id === 'c1' ? { waId: '33611', windowOpen: o.fenetre ?? true, lastInboundAt: '2026-07-06T00:00:00.000Z' } : null),
+        recordOutbound: async (id, body, msgId, origine, type, _c, _n, sender) => { traces.push([id, body, msgId, origine, type, sender]); },
+      },
+      application: { filiere: async () => o.filiere ?? 'api', envoyer: async () => { throw new Error('pas d’envoi par l’application'); } },
+      preparerFichier: async (t, u) => {
+        depots.push([t, u]);
+        return o.depot === null ? null : { mediaId: 'mid-1', type: 'document', nom: 'Devis.pdf' };
+      },
+      envoyerMessage: async (t, pn, to, corps) => { envois.push([t, pn, to, corps]); return 'wamid.PJ'; },
+    });
+    return { a, depots, envois, traces };
+  }
+
+  it('dépose le fichier, l’envoie par son identifiant avec sa légende, et le trace au nom de l’opérateur', async () => {
+    const { a, depots, envois, traces } = banc();
+    const res = await a.inject({ method: 'POST', url, ...auth(), payload: { fichier: PDF, legende: ' Votre devis ' } });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({ messageId: 'wamid.PJ' });
+    expect(depots).toEqual([['t1', PDF]]);
+    expect(envois).toEqual([['t1', 'pn1', '33611', { type: 'document', document: { id: 'mid-1', caption: 'Votre devis', filename: 'Devis.pdf' } }]]);
+    expect(traces).toEqual([['c1', '[document : Devis.pdf]\nVotre devis', 'wamid.PJ', 'humain', 'document', 'u1']]);
+    await a.close();
+  });
+
+  it('une légende vide part sans légende', async () => {
+    const { a, envois } = banc();
+    const res = await a.inject({ method: 'POST', url, ...auth(), payload: { fichier: PDF, legende: '   ' } });
+    expect(res.statusCode).toBe(200);
+    expect(envois[0]?.[3]).toEqual({ type: 'document', document: { id: 'mid-1', filename: 'Devis.pdf' } });
+    await a.close();
+  });
+
+  it('🔴 fenêtre fermée : 422 window_closed, rien de déposé ni d’envoyé', async () => {
+    const { a, depots, envois } = banc({ fenetre: false });
+    const res = await a.inject({ method: 'POST', url, ...auth(), payload: { fichier: PDF } });
+    expect(res.statusCode).toBe(422);
+    expect(res.json()).toMatchObject({ code: 'window_closed' });
+    expect([depots, envois]).toEqual([[], []]);
+    await a.close();
+  });
+
+  it('🔴 filière application : 422 unsupported_on_whatsapp_app, rien de déposé', async () => {
+    const { a, depots } = banc({ filiere: 'application' });
+    const res = await a.inject({ method: 'POST', url, ...auth(), payload: { fichier: PDF } });
+    expect(res.statusCode).toBe(422);
+    expect(res.json()).toMatchObject({ code: 'unsupported_on_whatsapp_app' });
+    expect(depots).toEqual([]);
+    await a.close();
+  });
+
+  it('conversation inconnue : 404, rien de déposé', async () => {
+    const { a, depots } = banc();
+    const res = await a.inject({ method: 'POST', url: '/tenants/t1/conversations/nope/send-file', ...auth(), payload: { fichier: PDF } });
+    expect(res.statusCode).toBe(404);
+    expect(depots).toEqual([]);
+    await a.close();
+  });
+
+  it('un fichier qui ne se dépose pas (supprimé, d’un autre espace) : 422 fichier_illisible, rien d’envoyé', async () => {
+    const { a, envois } = banc({ depot: null });
+    const res = await a.inject({ method: 'POST', url, ...auth(), payload: { fichier: PDF } });
+    expect(res.statusCode).toBe(422);
+    expect(res.json()).toMatchObject({ code: 'fichier_illisible' });
+    expect(envois).toEqual([]);
+    await a.close();
+  });
+
+  it('une adresse hors médiathèque : 422, sans dépôt ; un corps sans fichier ou une légende trop longue : 400', async () => {
+    const { a, depots } = banc();
+    const ailleurs = await a.inject({ method: 'POST', url, ...auth(), payload: { fichier: 'https://ailleurs.example/a.pdf' } });
+    expect(ailleurs.statusCode).toBe(422);
+    expect(depots).toEqual([]);
+    const sans = await a.inject({ method: 'POST', url, ...auth(), payload: { legende: 'x' } });
+    expect(sans.statusCode).toBe(400);
+    expect(sans.json()).toMatchObject({ error: 'fichier requis' });
+    const longue = await a.inject({ method: 'POST', url, ...auth(), payload: { fichier: PDF, legende: 'x'.repeat(1025) } });
+    expect(longue.statusCode).toBe(400);
+    await a.close();
+  });
+});

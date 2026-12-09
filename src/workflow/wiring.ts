@@ -774,5 +774,5 @@ export function buildWorkflowRuntime(deps: WorkflowRuntimeDeps) {
   const lancements = creerLancements({ executor: workflowExecutor, scenarios: workflowStore, contacts: contactStore, offres });
 
   // `ecrituresDeFiche` : le rangement d'un formulaire par le bloc qui l'a envoyé écrit comme l'exécuteur, HubSpot compris.
-  return { executor: workflowExecutor, reveilCourt, lancements, runStore, templateVarInfo, prepareCarouselMedia, prepareHeaderMedia, buildEvalContext, rcsStack, agentSessions, envoyerTexteAgent, poserTagDepuisAgent, etiquettes, ecrituresDeFiche };
+  return { executor: workflowExecutor, reveilCourt, lancements, runStore, templateVarInfo, prepareCarouselMedia, prepareHeaderMedia, prepareFichierDuBloc, buildEvalContext, rcsStack, agentSessions, envoyerTexteAgent, poserTagDepuisAgent, etiquettes, ecrituresDeFiche };
 }
