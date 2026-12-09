@@ -1,0 +1,150 @@
+# CSM virtuel, lot 4 : l'agent dans la console, en texte
+
+Le CSM sort de Claude Code : un panneau de la console, ouvert à côté de chaque écran, où un administrateur dit son besoin
+en une phrase. L'agent lit l'espace, fait le bilan de santé, conseille un niveau du catalogue, construit en brouillon,
+montre à l'écran ce qu'il a fait et où le retoucher, puis donne le bouton de mise en ligne. Même savoir-faire que la
+compétence `accompagner` de Claude Code : une seule source, `src/csm/`.
+
+**Fini quand** (document des lots) : un client Pro démarre avec l'agent, sans humain, sur un des besoins du catalogue.
+
+## Décisions de Julien (2026-12-09, AskUserQuestion)
+
+1. **Le panneau suit partout, dès le texte** : ouvert à côté de chacun des écrans de la console, il montre les boutons
+   (halo), ouvre les pages, et la console se met à jour sous les yeux. Proposé : une page à lui d'abord, le panneau avec
+   la voix ; refusé.
+2. **Une enveloppe de 10 € par espace**, une fois, essai compris, sur NOTRE clé, à part des 2 € par mois de l'aide et des
+   assistants.
+3. **Épuisée, la séance continue sur le crédit IA de l'espace**, au prix client (la commission de l'offre), avec les mêmes
+   gardes que l'agent IA.
+
+La mesure qui les a portées : les 23 séances du banc du lot 3 (Claude Code, son modèle par défaut, tous nos outils,
+arrêtées au premier bouton) ont coûté de 1,09 € à 12,94 €, médiane 2,74 €, 20 sous 10 € (`docs/prive/banc-csm/`).
+
+Réglés par le cadrage ou par précédent, sans arbitrage :
+
+- **Le oui reste un clic d'admin** sur la page du oui (`/mise-en-ligne?id=`) : l'agent n'a aucun outil qui clique, et le
+  panneau ne clique jamais à sa place. Le panneau ouvre la page à côté de lui.
+- **Sonnet converse, Opus construit en arrière-plan** (cadrage). Les deux modèles se règlent par variable ; le modèle vide
+  ferme l'accompagnement (comme `AGENT_AIDE_MODEL`).
+- **Réservé aux administrateurs**, dans les offres qui ont la fonction `assistants` (Pro, essai compris, et au-dessus) :
+  l'agent écrit, et les écritures de la console sont aux admins. La Free n'a pas la console.
+- **L'enveloppe ne se récolte pas par script** : un espace n'atteint la console qu'avec un Pro (son essai exige une carte,
+  une fois par espace, `src/stripe/client.ts`) ou une offre payée, au contraire du crédit offert à la création, récolté en
+  septembre.
+- **Le crédit du client paie par notre clé**, comme la transcription et la recherche (lot 6 C) : l'appel part sur la clé
+  maison, `acces_credit_ia` le garde AVANT, et le coût au prix client est débité APRÈS (`prixClientMicroEur`, une nature
+  `NATURES_IA` de plus). Aucune clé d'espace à ouvrir, et aucun repli silencieux de `gateway` sur notre clé.
+- **L'agent dit qu'il est une IA** en tête du panneau (AI Act). Aucune voix au lot 4, donc rien à enregistrer.
+- **Les outils passent par le chemin du serveur MCP** (`traiterMessage` : gel de l'offre, filière application, clés
+  inconnues, écran, journal), au nom de l'admin de la console. Sa personne n'a pas d'autorisation OAuth :
+  `PersonneMcp.autorisationId` devient `string | null`, `null` étant la console, ce que les magasins des clés et des
+  adresses de webhook acceptent déjà ; le journal dit `via: 'csm'`.
+- **Le lien de rendez-vous de l'escalade vit dans une variable du serveur**, jamais dans le dépôt public.
+
+## Méthode de livraison
+
+**Implémenteur par lot + revue humaine du diff**, une relecture indépendante à la fin de chaque livraison, parce que le
+lot dépense de l'argent (notre clé, puis le crédit du client), écrit dans l'espace du client par les mêmes services que
+les outils, et touche la mise en page de tous les écrans : un défaut y coûte de l'argent, écrit chez un vrai client ou
+casse la console entière, ce qu'aucun test d'interface ne prouve. La boucle se teste à faux modèle, le panneau par l'e2e
+de la CI.
+
+**L'essai réel qui clôt le lot** : sur un espace Pro d'essai neuf, sans numéro, Julien ouvre le panneau et dit en une
+phrase un besoin du catalogue ; il suit l'agent, sans autre aide que le panneau, du branchement du numéro jusqu'au clic
+« Activer sur WhatsApp », puis écrit depuis son téléphone et reçoit la réponse prévue. On relit ensuite la dépense de
+l'enveloppe en base, et le passage au crédit IA s'éprouve sur la SANDBOX, l'enveloppe abaissée le temps de l'essai.
+
+## La séance, telle que le lot la construit
+
+- **Une séance par admin et par espace**, en base : son fil (les messages tels que le modèle les relit), sa fiche de
+  besoin (`ficheBesoinSchema`), l'écran que l'admin regardait, un bail. Effacée après 30 jours sans activité (le
+  balayage du worker) ; l'effacement d'un espace l'emporte.
+- **Le navigateur mène la boucle, un pas par requête** : aucun pas ne dépasse la minute et demie, sous le délai de
+  Cloudflare, parce qu'un pas fait SOIT un appel au modèle, SOIT les appels d'outils en attente, arrêtés au-delà d'une
+  minute et repris au pas suivant. Un panneau fermé met la séance en pause ; rouvert, il la reprend.
+- **Le bail** (pris et rendu avec un jeton, comme `src/campaign/run-lock.ts`) : un seul pas à la fois par séance ; un
+  second rend 409 et le panneau relit l'état. Un appel d'outil est MARQUÉ avant de partir : un pas qui trouve une marque
+  sans résultat (une copie tuée en plein appel) n'y retouche pas et inscrit « résultat inconnu, relisez l'espace ».
+- **Le contexte du modèle** : la consigne de la console, la ligne d'état (écran affiché, enveloppe ou crédit, date), puis
+  le fil ; les résultats d'outils anciens y sont réduits à une ligne, un résultat de plus de 24 Ko tronqué avec sa note,
+  et chaque résultat encadré comme une donnée, jamais comme une consigne.
+- **Le budget d'un pas** : l'enveloppe réserve une borne haute avant l'appel et solde au coût brut après (le modèle de
+  `src/assistant/budget.ts`, sur un compteur unique par espace) ; quand elle ne peut plus réserver, `acces_credit_ia` doit
+  dire `ok`, sinon le pas s'arrête et le panneau dit pourquoi (crédit épuisé, plafond d'une Entreprise).
+- **Les outils** : ceux que le catalogue et la méthode nomment, plus les lectures de la mise en service, sans aucun outil
+  d'effacement de données (contacts, conversations, messages) ; plus quatre outils de séance, hors MCP :
+  `noter_besoin` (la fiche, visible dans le panneau), `lire_besoin` (la recette d'un besoin, à la demande),
+  `montrer` (un repère de l'écran) et `emmener` (un écran de la carte ou l'adresse qu'un outil a rendue).
+
+## Les livraisons
+
+Chacune finit par sa relecture indépendante, sa vérification des tests dans les deux sens, puis son push.
+
+### 4.1 La consigne et les outils du CSM de la console (pur, sans route ni migration)
+
+- `consigneDuCsm` et `offreDeLaCarte` passent de `scripts/` à `src/csm/` ; `scripts/csm/consigne.ts` et la vitrine les
+  importent. La compétence `accompagner` régénérée est identique octet pour octet (aucune publication du plugin).
+- La consigne de la console (`consigneDeLaConsole`) : la même méthode et le même catalogue résumé, sans ce qui ne vaut que
+  dans Claude Code (un lien écrit en entier, la compétence `mise-en-service`), avec le panneau (montrer plutôt que décrire,
+  la page du oui ouverte à côté) et les outils de séance.
+- `outilsDuCsmConsole()` : la liste dérivée de `CATALOGUE` et de la méthode. Tests : chaque nom existe dans `OUTILS`,
+  aucun outil d'effacement de données, la liste couvre chaque outil d'un niveau du catalogue.
+- Les schémas des quatre outils de séance, bornes annoncées dans le schéma (`tests/agent-setup-bornes.test.ts` fait foi
+  pour la règle).
+
+### 4.2 La séance côté serveur
+
+- Migration (`avant`, rien ne la lit encore) : `csm_seances` et `csm_enveloppes` (un compteur unique par espace).
+- Le pas (`src/csm/console/pas.ts`) sur des dépendances injectées : le client du Gateway, l'exécuteur d'outils
+  (`traiterMessage`), le budget, le magasin. `PersonneMcp.autorisationId` en `string | null`, `via` au journal.
+- Les routes (module `tenant`, garde admin, fonction `assistants`) : ouvrir ou reprendre sa séance, la lire, y écrire un
+  message, faire un pas, la fermer. Le module entre dans `tests/parite/adresses.ts` par une exclusion (Claude Code est
+  lui-même le CSM), et l'auto-attaque le voit.
+- Variables : `CSM_MODELE` (vide ferme), `CSM_ENVELOPPE_EUROS` (10 ; 0 = rien d'offert, le crédit du client paie dès le
+  premier pas, l'inverse du 0 de `ASSISTANT_PLAFOND_EUROS_MOIS`, d'où son nom).
+- Tests : la boucle à faux modèle (texte seul, outils, outil hors liste refusé, plafond de pas après un message), le bail
+  (deux pas simultanés), la marque, le passage de l'enveloppe au crédit et l'arrêt sans crédit, l'isolation entre
+  espaces (`tests/scope-tenant.test.ts`), la rétention. Le débit relu en intégration sur la vraie base de la CI.
+- Déploiement : `migration=avant`. Essai : une sonde du vrai code sur la machine des workers joue un pas sur la SANDBOX
+  (lecture seule : `get_setup_state`), puis relit l'enveloppe en base.
+
+### 4.3 Le panneau
+
+- Dans `AppShell` : un bouton « Me faire accompagner » dans l'en-tête (admin, fonction `assistants`) ; au-dessus de
+  1024 px, une colonne à droite et l'écran qui se resserre ; en dessous, le mode réduit en surimpression, comme le
+  panneau d'aide. Ouvert ou fermé se garde d'un écran à l'autre (`sessionStorage`), la séance se relit au serveur.
+- Les trois zones : la conversation, la fiche de besoin qui se remplit, le chantier (chaque action, son état
+  `ETATS_ACTION`, le lien de son écran, le bouton du oui). En tête : « Assistant IA de Messaging Me » et ce qui reste de
+  l'enveloppe, ou « sur votre crédit IA ».
+- Le pilotage des pas : après un message, un pas après l'autre tant que la suite est due, l'activité dite en clair
+  (« Je crée le scénario… ») ; 409 relit l'état ; une route absente (404, 503) dit « pas encore ouvert ».
+- Poussé APRÈS le déploiement de la 4.2. Tests : e2e à API simulée (ouvrir, écrire, voir les pas, changer d'écran, le
+  panneau reste), `web-formes`, `web-icones`, `aide:carte` si la barre change.
+- Essai réel : Julien ouvre le panneau sur la SANDBOX et va jusqu'à un brouillon construit par l'agent.
+
+### 4.4 Le guidage à l'écran et la console à jour
+
+- `src/csm/reperes.ts` : les boutons que la personne doit cliquer (brancher le numéro, recharger le crédit, connecter
+  une boutique, la page du oui…), chacun son écran de `CARTE_CONSOLE` et son `data-testid` existant ; un test vérifie
+  les deux contre `web/`.
+- `montrer` et `emmener` s'exécutent dans le panneau : la page s'ouvre (`router.push`), puis le halo du compagnon de
+  guide (`GuideCompagnon`) entoure le bouton.
+- Après un pas qui a écrit, si l'écran affiché est celui d'un objet écrit (l'adresse `ecran` de l'outil), `AppShell`
+  remonte le contenu de la page et le panneau le dit : aucun écran n'est retouché un par un.
+- Essai réel : l'agent emmène Julien au bouton de branchement du numéro, et un scénario écrit apparaît sur l'écran ouvert.
+
+### 4.5 La mise en service dans `src/csm/` (les modes 1 et 2)
+
+- Le texte de la compétence `mise-en-service` devient une source de `src/csm/`, d'où la compétence se génère ; la
+  consigne de la console l'emploie pour brancher le numéro et prendre en main l'espace, avec montrer et emmener à la
+  place des liens. Plugin publié si la compétence change.
+- Essai réel : un espace neuf branché par le panneau seul.
+
+### 4.6 L'escalade, la doc, le banc, l'essai final
+
+- L'escalade : `contact_support` avec la fiche de besoin, et le lien de rendez-vous de la variable s'il est posé.
+- `features.md`, une fiche d'aide « Se faire accompagner », le manuel, la vitrine si elle en parle (une fonction livrée
+  embarque tout).
+- Le banc du lot 3 rejoue ses séances contre l'agent de la console ; la délégation de la construction à Opus n'entre que
+  si le banc montre que Sonnet construit mal.
+- L'essai réel qui clôt le lot (ci-dessus).
