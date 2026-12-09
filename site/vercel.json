@@ -101,6 +101,12 @@
       "permanent": false
     }
   ],
+  "rewrites": [
+    {
+      "source": "/maaf/api/devis/",
+      "destination": "https://maaf-proposition.vercel.app/api/devis"
+    }
+  ],
   "headers": [
     {
       "source": "/(.*)",
