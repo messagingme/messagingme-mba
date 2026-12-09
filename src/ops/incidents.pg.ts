@@ -1,6 +1,7 @@
 import type { Pool } from 'pg';
 import type { Instantane, IncidentsStore } from './incidents';
 import { BASE_QUEUES } from '../queue/names';
+import { FENETRE_HTTP_SANTE_HEURES } from './sante-lecture';
 import type { Rapport } from '../http/incidents-rapport';
 import type { Decision } from '../http/incidents-decision';
 
@@ -147,6 +148,18 @@ export class PgIncidentsStore implements IncidentsStore {
       http_lent: `
         select process, methode, route, code, max_ms
           from http_latences where fenetre > ${QUART} and max_ms > 2000 order by max_ms desc limit 10`,
+      // 🔴 LES 5xx, PAR ROUTE (incident 22, 2026-12-09) : la veille jugeait 1,3 % d'erreurs sur l'heure et l'instantané
+      // ne disait pas lesquelles, `http_lent` ne voyant que les requêtes de plus de 2 s (une 5xx rapide n'y entre
+      // jamais). Même fenêtre et même périmètre que le jugement (`partErreurs`, `src/ops/sante.ts` : l'heure, hors
+      // `/live` et `/ops`), le nombre de requêtes étant la somme des tranches, comme partout ailleurs.
+      http_erreurs: `
+        select process, methode, route, code, sum((select sum(n) from unnest(seaux) n))::int as requetes, max(max_ms) as max_ms,
+               to_char(min(fenetre) at time zone 'Europe/Paris', 'HH24:MI') as premiere, to_char(max(fenetre) at time zone 'Europe/Paris', 'HH24:MI') as derniere
+          from http_latences
+         where fenetre > now() - make_interval(hours => ${FENETRE_HTTP_SANTE_HEURES}) and code >= 500
+           and route <> '/live' and route <> '/ops' and route not like '/ops/%'
+         group by process, methode, route, code
+         order by requetes desc, route limit 10`,
       // QUI appelait (incident 12) : les espaces qui ont le plus chargé l'API ces quinze minutes, par durée cumulée,
       // toutes copies confondues, avec leur nom (l'identifiant seul ne dit rien sur un téléphone).
       http_par_espace: `

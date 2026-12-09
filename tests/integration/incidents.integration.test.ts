@@ -31,11 +31,34 @@ describe.skipIf(!url)('incidents de santé (Postgres)', () => {
 
   it('🔴 chaque lecture de l’instantané tourne sur un vrai Postgres, sans aucune lecture illisible', async () => {
     const inst = await new PgIncidentsStore(pool, SCHEMA).lireInstantane();
-    for (const cle of ['files', 'jobs_lents', 'prets_par_groupe', 'base', 'verrous_en_attente', 'pool', 'http_lent', 'http_par_espace', 'taches']) {
+    for (const cle of ['files', 'jobs_lents', 'prets_par_groupe', 'base', 'verrous_en_attente', 'pool', 'http_lent', 'http_erreurs', 'http_par_espace', 'taches']) {
       expect(Array.isArray(inst[cle]), `${cle} : ${JSON.stringify(inst[cle])}`).toBe(true);
     }
     // La lecture de la base voit au moins sa propre connexion voisine du pool.
     expect(inst.verrous_en_attente).toEqual([{ n: expect.any(Number) }]);
+  });
+
+  it('🔴 les 5xx de l’heure, par route : la somme des tranches, sans la sonde de vie ni /ops, ni ce qui sort de l’heure (incident 22)', async () => {
+    const P = 'itest-5xx';
+    const ins = (decalage: string, route: string, code: number, seaux: number[]) => pool.query(
+      `insert into http_latences (fenetre, process, methode, route, code, seaux, somme_ms, max_ms)
+       values (date_trunc('minute', now()) - $1::interval, $2, 'POST', $3, $4, $5, 100, 40)`,
+      [decalage, P, route, code, seaux],
+    );
+    try {
+      await ins('10 minutes', '/itest/meta', 502, [2, 1, 0]);
+      await ins('20 minutes', '/itest/meta', 502, [1, 0, 0]);
+      await ins('10 minutes', '/itest/ok', 200, [50, 0, 0]);
+      await ins('10 minutes', '/live', 503, [9, 0, 0]);
+      await ins('10 minutes', '/ops/itest', 502, [9, 0, 0]);
+      await ins('2 hours', '/itest/vieux', 500, [9, 0, 0]);
+      const inst = await new PgIncidentsStore(pool, SCHEMA).lireInstantane();
+      const lignes = (inst.http_erreurs as Array<{ process: string; route: string; code: number; requetes: number }>)
+        .filter((l) => l.process === P);
+      expect(lignes).toEqual([expect.objectContaining({ route: '/itest/meta', code: 502, requetes: 4, methode: 'POST', max_ms: 40 })]);
+    } finally {
+      await pool.query(`delete from http_latences where process = $1`, [P]);
+    }
   });
 
   it('🔴 les jobs prêts en retard, par groupe : l’espace tenu hors des lectures se distingue, un contact n’est jamais nommé', async () => {
