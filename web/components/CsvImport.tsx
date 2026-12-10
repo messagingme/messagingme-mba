@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useT } from '@/lib/i18n';
-import { previewImport, importCsv, type ImportReport, type ImportPreview, type ColumnMapping } from '@/lib/api';
+import { previewImport, importCsv, listUserFields, createUserField, ApiError, type ImportReport, type ImportPreview, type ColumnMapping, type UserFieldDef } from '@/lib/api';
 import { inputCls } from '@/lib/ui';
 import { Bouton } from '@/components/Bouton';
 import { Icone } from '@/components/Icone';
@@ -11,19 +11,23 @@ import { slugify } from '@/lib/partage/cle-champ';
 // --- Import CSV avec mapping des colonnes (composant partagé Contacts + Campagne) ---
 
 // Catégories proposées pour chaque colonne IMPORTÉE. phone/name = attributs standard ; les
-// autres presets et « custom » sont des champs perso (fields.<key>). L'inclusion (importer ou
-// non la colonne) est gérée à part par une case à cocher. Les CATEGORIES (avec labels traduits)
-// sont construites DANS CsvImport car useT() est inappelable au niveau module.
-const PRESET_KEYS = ['prenom', 'email', 'ville', 'societe'];
+// autres presets, les champs perso de l'espace (`champ:<clé>`) et « custom » (un champ créé à la volée)
+// sont des champs perso (fields.<key>). L'inclusion (importer ou non la colonne) est gérée à part par une
+// case à cocher. Les CATEGORIES (avec labels traduits) sont construites DANS CsvImport car useT() est
+// inappelable au niveau module.
+const PRESET_KEYS = ['prenom', 'nom_de_famille', 'email', 'ville', 'societe'];
+/** Préfixe de la valeur d'un champ perso EXISTANT dans le menu ; « custom » reste le champ créé à la volée. */
+const CHAMP = 'champ:';
 
 interface Choice {
   /** Importer cette colonne ? (case à cocher) */
   include: boolean;
   choice: string;
+  /** Le NOM du champ à créer (libellé), quand `choice === 'custom'` ; sa clé en est le slug. */
   customKey: string;
 }
 
-function initChoices(preview: ImportPreview): Record<string, Choice> {
+function initChoices(preview: ImportPreview, existants: ReadonlySet<string>): Record<string, Choice> {
   const out: Record<string, Choice> = {};
   for (const h of preview.headers) {
     const m = preview.mapping.columns[h] ?? { target: 'ignore' as const };
@@ -34,10 +38,13 @@ function initChoices(preview: ImportPreview): Record<string, Choice> {
     else if (m.target === 'custom') {
       const k = m.key ?? '';
       if (PRESET_KEYS.includes(k)) choice = k;
-      else customKey = k;
+      else if (existants.has(k)) choice = CHAMP + k;
+      // Le nom proposé pour le nouveau champ : l'en-tête (« Conseiller lien Calendly »), dont la clé est le slug, sauf
+      // si l'aperçu a proposé une autre clé, gardée telle quelle.
+      else customKey = k === '' || k === slugify(h) ? h : k;
     }
-    // Par défaut : on coche ce qui est reconnu (téléphone, nom, prénom, email, ville, société),
-    // on laisse décoché le reste (bruit CRM), à l'utilisateur de cocher ce qu'il veut garder.
+    // Par défaut : on coche ce qui est reconnu (téléphone, nom, prénom, email, ville, société, un champ perso
+    // qui existe déjà), on laisse décoché le reste (bruit CRM), à l'utilisateur de cocher ce qu'il veut garder.
     const include = choice !== 'custom';
     out[h] = { include, choice, customKey };
   }
@@ -52,7 +59,7 @@ function buildMapping(headers: string[], choices: Record<string, Choice>): Colum
     else if (c.choice === 'phone') columns[h] = { target: 'phone' };
     else if (c.choice === 'name') columns[h] = { target: 'name' };
     else if (c.choice === 'custom') columns[h] = { target: 'custom', key: c.customKey.trim() ? slugify(c.customKey) : slugify(h) };
-    else columns[h] = { target: 'custom', key: c.choice };
+    else columns[h] = { target: 'custom', key: c.choice.startsWith(CHAMP) ? c.choice.slice(CHAMP.length) : c.choice };
   }
   return { columns };
 }
@@ -78,11 +85,23 @@ export function CsvImport({ tenantId, requireTag = false, onImported, onBusyChan
     { value: 'phone', label: t('Téléphone', 'Phone') },
     { value: 'name', label: t('Nom', 'Name') },
     { value: 'prenom', label: t('Prénom', 'First name') },
+    { value: 'nom_de_famille', label: t('Nom de famille', 'Last name') },
     { value: 'email', label: t('Email', 'Email') },
     { value: 'ville', label: t('Ville', 'City') },
     { value: 'societe', label: t('Société', 'Company') },
-    { value: 'custom', label: t('Champ perso…', 'Custom field…') },
   ];
+  // Les champs perso de l'espace, proposés dans le menu de chaque colonne. Un champ JSON ne se remplit pas par un
+  // import (le serveur ignore sa colonne) : il n'est pas proposé. Un relevé en échec laisse le menu sans eux, et
+  // « Nouveau champ… » reste là.
+  const [champsPerso, setChampsPerso] = useState<UserFieldDef[]>([]);
+  useEffect(() => {
+    let vivant = true;
+    listUserFields(tenantId)
+      .then(({ fields }) => { if (vivant) setChampsPerso(fields.filter((f) => f.type !== 'json' && !PRESET_KEYS.includes(f.key))); })
+      .catch(() => { if (vivant) setChampsPerso([]); });
+    return () => { vivant = false; };
+  }, [tenantId]);
+  const clesExistantes = new Set(champsPerso.map((f) => f.key));
   const [csv, setCsv] = useState('');
   const [preview, setPreview] = useState<ImportPreview | null>(null);
   const [choices, setChoices] = useState<Record<string, Choice>>({});
@@ -111,7 +130,7 @@ export function CsvImport({ tenantId, requireTag = false, onImported, onBusyChan
       const p = await previewImport(tenantId, text);
       setCsv(text);
       setPreview(p);
-      setChoices(initChoices(p));
+      setChoices(initChoices(p, clesExistantes));
     } catch (err) {
       setError(err instanceof Error ? err.message : t('Analyse impossible', 'Analysis failed'));
     } finally {
@@ -133,6 +152,24 @@ export function CsvImport({ tenantId, requireTag = false, onImported, onBusyChan
     setReport(null);
     try {
       const mapping = buildMapping(preview.headers, choices);
+      // Un « Nouveau champ… » se crée d'abord sous le nom saisi : l'import le créerait seul, mais avec sa clé pour
+      // libellé (« conseiller_lien_calendly »). Un 409 (le champ existe déjà, ou c'est un champ de base) laisse l'import
+      // écrire sur la clé comme avant.
+      const nouveaux = new Map<string, string>();
+      for (const h of preview.headers) {
+        const c = choices[h];
+        if (!c?.include || c.choice !== 'custom') continue;
+        const libelle = c.customKey.trim() || h;
+        const cle = slugify(libelle);
+        if (!clesExistantes.has(cle) && !PRESET_KEYS.includes(cle)) nouveaux.set(cle, libelle);
+      }
+      for (const libelle of nouveaux.values()) {
+        try {
+          await createUserField(tenantId, { label: libelle, type: 'text' });
+        } catch (err) {
+          if (!(err instanceof ApiError && err.status === 409)) throw err;
+        }
+      }
       const r = await importCsv(tenantId, csv, optIn, normalizedTags, mapping);
       setReport(r);
       onImported({ report: r, tags: normalizedTags });
@@ -147,9 +184,9 @@ export function CsvImport({ tenantId, requireTag = false, onImported, onBusyChan
     setChoices((prev) => {
       const cur = prev[header] ?? { include: true, choice: 'custom', customKey: '' };
       const next: Choice = { ...cur, ...patch };
-      // En passant sur « Champ perso… », pré-remplir le nom du champ (slug de l'en-tête) pour
-      // qu'il soit éditable, plutôt qu'un champ vide.
-      if (patch.choice === 'custom' && next.customKey.trim() === '') next.customKey = slugify(header);
+      // En passant sur « Nouveau champ… », pré-remplir son nom (l'en-tête) pour qu'il soit éditable, plutôt
+      // qu'un champ vide.
+      if (patch.choice === 'custom' && next.customKey.trim() === '') next.customKey = header;
       return { ...prev, [header]: next };
     });
   }
@@ -273,7 +310,7 @@ export function CsvImport({ tenantId, requireTag = false, onImported, onBusyChan
           const samples = preview.sampleRows.map((r) => r[h]).filter((v) => v && v.trim()).slice(0, 2).join(' · ');
           const c = choices[h] ?? { include: false, choice: 'custom', customKey: '' };
           return (
-            <div key={h} className={`flex flex-wrap items-center gap-2 rounded-controle border p-2.5 ${c.include ? 'border-ink-200 bg-white' : 'border-ink-200 bg-ink-50 opacity-70'}`}>
+            <div key={h} data-testid="import-colonne" className={`flex flex-wrap items-center gap-2 rounded-controle border p-2.5 ${c.include ? 'border-ink-200 bg-white' : 'border-ink-200 bg-ink-50 opacity-70'}`}>
               <input
                 type="checkbox"
                 checked={c.include}
@@ -296,13 +333,22 @@ export function CsvImport({ tenantId, requireTag = false, onImported, onBusyChan
                     {CATEGORIES.map((cat) => (
                       <option key={cat.value} value={cat.value}>{cat.label}</option>
                     ))}
+                    {champsPerso.length > 0 && (
+                      <optgroup label={t('Vos champs perso', 'Your custom fields')}>
+                        {champsPerso.map((f) => (
+                          <option key={f.key} value={CHAMP + f.key}>{f.label}</option>
+                        ))}
+                      </optgroup>
+                    )}
+                    <option value="custom">{t('+ Nouveau champ…', '+ New field…')}</option>
                   </select>
                   {c.choice === 'custom' && (
                     <input
                       value={c.customKey}
                       onChange={(e) => setChoice(h, { customKey: e.target.value })}
-                      placeholder={t('nom du champ', 'field name')}
-                      className="w-32 shrink-0 rounded-controle border border-ink-300 px-2.5 py-1.5 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
+                      placeholder={t('nom du nouveau champ', 'new field name')}
+                      aria-label={t('Nom du nouveau champ', 'New field name')}
+                      className="w-44 shrink-0 rounded-controle border border-ink-300 px-2.5 py-1.5 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
                     />
                   )}
                 </>

@@ -5,6 +5,17 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-10 : l'import CSV propose les champs perso de l'espace, et en crée un à la volée
+
+Julien, sur un import Eduservices : « je veux charger sur un champ perso mais il ne me donne pas la liste des champs
+perso qui existent déjà, et il faut aussi que je puisse le créer à la volée ». « Champ perso… » n'offrait qu'une saisie
+libre de clé. Livré dans `web/components/CsvImport.tsx` seul : le menu de chaque colonne liste les champs perso de
+l'espace (`GET /user-fields`, sans les champs JSON, qu'un import ignore), pré-choisit celui dont la clé est celle que
+l'aperçu propose (la colonne est alors cochée), ajoute « Nom de famille » aux champs de base, et finit par « + Nouveau
+champ… », prérempli du nom de la colonne. Ce nouveau champ est créé sous ce nom (`POST /user-fields`) juste avant
+l'import, qui le créait seul jusque-là mais avec sa clé pour libellé ; un 409 (déjà là, ou champ de base) laisse l'import
+écrire sur la clé comme avant. Aucun changement serveur. Tenu par `web/e2e/contacts-import-champs-perso.spec.ts`.
+
 ## 2026-12-10 : le résultat d'« Essayer » remonte au CSM, et le geste demandé passe d'abord (lot 4 du CSM, livraison 4.4 f)
 
 Julien, pendant l'essai des connecteurs : « quand j'appuie sur Essayer, le mieux serait que le CSM voie lui-même le

@@ -657,8 +657,9 @@ Agent : **Inbox** seule. Menu **Compte** en haut à droite (**toggle langue FR/E
   contact (le numéro, sinon le BSUID). Un client qui **écrit** à l'entreprise crée automatiquement sa fiche (par
   numéro ou BSUID), opt-in « inconnu » (donc hors marketing tant qu'il n'a pas consenti).
 - ✅ **Import CSV** : on dépose le fichier (ou on colle le texte), puis on **coche colonne par colonne** ce qu'on
-  importe et on associe chacune à Téléphone, Nom, Prénom, Email, Ville, Société ou un champ perso (créé au
-  passage) ; deux valeurs d'exemple par colonne aident à choisir, et les colonnes reconnues sont pré-cochées. Le
+  importe et on associe chacune à Téléphone, Nom, Prénom, Nom de famille, Email, Ville, Société, un des champs perso
+  de l'espace (proposés dans le menu, pré-choisi quand il porte le nom de la colonne) ou un « + Nouveau champ… »,
+  créé au passage sous le nom saisi ; deux valeurs d'exemple par colonne aident à choisir, et les colonnes reconnues sont pré-cochées. Le
   téléphone est normalisé en E.164 et **une colonne Téléphone est obligatoire** (c'est la clé du contact). On pose
   l'opt-in et des tags pour tout le lot, et l'import rend un compte rendu (créés / mis à jour / ignorés, avec le
   motif des lignes en erreur).
