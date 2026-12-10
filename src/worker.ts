@@ -201,6 +201,12 @@ import { adressesPubliques } from './lib/adresses-publiques';
 import { creerPierreTombale } from './ops/espaces-supprimes.pg';
 import { PgAbonnementsOffreStore } from './offres/abonnements-offre.pg';
 import { commissionPour } from './offres/commission';
+import { transcrireMessage } from './inbox/transcrire';
+import { mediasRecusParEspace } from './inbox/media-entrant';
+import { DELAI_TRANSCRIPTION_AGENT_MS, transcrireVocauxPourAgent } from './agent/vocaux';
+import { FetchTransport } from './meta/http';
+import { MetaMediaClient } from './meta/media';
+import { Media360dialogClient } from './meta/media-360dialog';
 import { DROITS } from './offres/offres';
 import { purgerJusquAEpuisement } from './lib/purge-par-lots';
 import { PURGE_CONVERSATIONS_PAR_LOT, BUDGET_PURGE_CONVERSATIONS_MS } from './inbox/store.pg';
@@ -295,7 +301,7 @@ export async function demarrerWorker(): Promise<void> {
     publicites, clientPubs, clientCreationPubs, workflowRuntime, clesGateway, provisionCle, accesCreditIa, fil, listeDeLAgent, alerteCredit, numeroBloqueDeLEspace, creditWhatsappBloque, ajustementCreditWhatsapp, estimerCreditCampagne, offres,
     reglagesCreditWhatsapp, conditionsCreditWhatsapp, alertesCreditWhatsapp,
     emailsProduit, emetteurEmails, envoisResend, prevenirEquipe, lienConversation, quotaModeles, comptesApplication, clientApplication,
-    magasinObjets, conversionsMeta, issueEvenement,
+    magasinObjets, conversionsMeta, issueEvenement, metaCredentials,
   } = construireSocle({ pool, queue, config });
   // Chaque alerte Telegram qui cite un espace par son uuid le cite aussi par « Nom » (code) (2026-11-19).
   brancherLibelleur(creerLibelleurEspaces(pool));
@@ -2906,6 +2912,17 @@ export async function demarrerWorker(): Promise<void> {
       alerter: (m) => { alert('agent', m); },
     });
 
+    /**
+     * Les vocaux REÇUS se téléchargent par espace, comme dans l'API (`mediasRecus`, `src/index.ts`) : un numéro
+     * 360dialog avec SA clé, les autres avec le jeton Meta global.
+     */
+    const mediaClientAgent = new MetaMediaClient(config.META_ACCESS_TOKEN, config.META_APP_ID, config.META_GRAPH_VERSION);
+    const mediasRecusAgent = mediasRecusParEspace({
+      cle360dialog: (tenant) => metaCredentials.cle360dialog(tenant),
+      global: mediaClientAgent,
+      pour360dialog: (cle) => new Media360dialogClient(cle),
+    });
+
     const agentTurnDeps: RunTurnDeps = {
       sessions: agentSessions,
       brain: cerveau,
@@ -2930,6 +2947,29 @@ export async function demarrerWorker(): Promise<void> {
         const messages = await inboxStore.messagesDepuis(t, waId, depuis, MESSAGES_DE_CONTEXTE);
         return messages.map(entreeDeMemoire);
       },
+      // Les vocaux transcrits avant le tour (2026-12-10), par le module du bouton de l'Inbox : même crédit, même débit,
+      // même idempotence. Sans clé du Gateway ou sans modèle de transcription, rien : les vocaux restent `[audio]`.
+      ...(config.AI_GATEWAY_API_KEY && config.TRANSCRIPTION_MODELE ? {
+        transcrireVocaux: (t: string, waId: string, maintenant: number) => transcrireVocauxPourAgent({
+          vocauxSansTranscription: (t2, w, depuis, limite) => inboxStore.vocauxSansTranscription(t2, w, depuis, limite),
+          transcrire: (t2, messageId) => transcrireMessage({
+            messages: inboxStore,
+            media: mediasRecusAgent,
+            // 25 s et non les 120 s de l'Inbox : la passe précède la réponse de l'agent (`BUDGET_VOCAUX_MS`).
+            transport: new FetchTransport(DELAI_TRANSCRIPTION_AGENT_MS),
+            cle: config.AI_GATEWAY_API_KEY,
+            modele: config.TRANSCRIPTION_MODELE,
+            tailleMaxOctets: config.TRANSCRIPTION_TAILLE_MAX_KO * 1024,
+            facturation: {
+              acces: (t3) => accesCreditIa.acces(t3),
+              commissionPour: commissionDeLEspace,
+              tauxEurParDollar: config.EUR_PER_USD,
+              debiter: async (t3, montant, note) => { await credits.debiter(t3, montant, { note }); },
+            },
+          }, t2, messageId),
+        }, t, waId, maintenant),
+        // Le contrôle des propriétés en trop ne traverse pas un spread : posé sur l'objet intérieur (CLAUDE.md du dépôt).
+      } satisfies Partial<RunTurnDeps> : {}),
       // Écriture conditionnelle de l'échéance d'inactivité : un run tué en cours de tour ressusciterait sinon
       // avec une échéance, et le balayeur déclencherait la branche « pas de réponse » d'un parcours fermé exprès.
       majRun: async (t, runId, nodeId, state) => { await runStore.setStateSiEncoreSur(t, runId, nodeId, state); },
@@ -2973,7 +3013,7 @@ export async function demarrerWorker(): Promise<void> {
         alert('agent-turn', `tour d'agent en échec (session ${job.sessionId}, sortie ${res.sortie ?? '?'})`);
       }
       // Groupe = l'espace, avec un plafond par espace : un client bavard n'occupe pas toutes les places de la
-      // file (un tour peut attendre le modèle jusqu'à 120 s).
+      // file (un tour peut attendre le modèle jusqu'à 120 s, plus la transcription de ses vocaux, `BUDGET_VOCAUX_MS`).
     }, { concurrency: config.AGENT_TURN_CONCURRENCY, groupConcurrency: config.AGENT_TURN_GROUP_CONCURRENCY });
   } else {
     // eslint-disable-next-line no-console

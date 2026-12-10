@@ -288,7 +288,7 @@ import type { OpsSuppressionDeps } from './http/ops-suppression';
 import { creerDuplicationScenario } from './ops/duplication/service';
 import { PgDuplicationStore } from './ops/duplication/store.pg';
 import { CompteChez360dialog, TokenInvalidError } from './meta/credentials';
-import { lireMediaRecu } from './inbox/media-entrant';
+import { lireMediaRecu, mediasRecusParEspace } from './inbox/media-entrant';
 import { TAILLE_MAX_IMAGE_MCP } from './mcp/outils-inbox';
 import { membreListe } from './mcp/outils';
 import { ETAPES_CHEZ_META } from '../web/lib/partage/gestes-numero';
@@ -750,12 +750,11 @@ async function main(): Promise<void> {
   };
   // Les médias REÇUS, par espace : un numéro 360dialog se lit chez 360dialog avec sa clé, que notre jeton global ne
   // remplace pas ; les autres gardent le jeton global, comme avant.
-  const mediasRecus = {
-    telechargerEntrant: async (mediaId: string, tailleMaxOctets: number, tenant: string) => {
-      const cle = await metaCredentials.cle360dialog(tenant);
-      return cle ? new Media360dialogClient(cle).telechargerEntrant(mediaId, tailleMaxOctets) : mediaClient.telechargerEntrant(mediaId, tailleMaxOctets);
-    },
-  };
+  const mediasRecus = mediasRecusParEspace({
+    cle360dialog: (tenant) => metaCredentials.cle360dialog(tenant),
+    global: mediaClient,
+    pour360dialog: (cle) => new Media360dialogClient(cle),
+  });
   // La lecture des fils par l'API et par Claude (lot 13) : un magasin en lecture seule, filtré sur l'espace.
   const conversationsV1 = new PgConversationsV1(pool);
   /**

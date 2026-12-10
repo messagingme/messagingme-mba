@@ -1,5 +1,16 @@
 # todo.md : backlog
 
+## 🟡 Les vocaux de l'agent IA : la fonction à dire aux clients (2026-12-10)
+
+- L'agent IA transcrit et comprend les vocaux depuis le 2026-12-10 (journal). À dire dans `features.md` (section « Agent
+  IA », ce qui oblige à relire les cinq fiches qui la citent et leur empreinte) et dans la fiche de l'agent IA : la
+  transcription se paie sur le crédit IA (sans crédit, l'agent ne répond pas du tout, comme avant), et dans une
+  conversation tenue par l'agent la transcription apparaît sans clic dans l'Inbox. Puis `aide:charger`.
+- Relecture du 2026-12-10, jaunes laissés : deux tours concurrents peuvent transcrire le même vocal (le double est payé
+  sur NOTRE clé, le client n'est débité qu'une fois) ; un échec persistant (réponse illisible après facturation, délai
+  dépassé après traitement) se rejoue à chaque tour pendant 24 h, piste : noter l'échec sur le message ; la
+  transcription n'entre pas dans le budget de la conversation de l'agent (débitée à part).
+
 ## 🟡 La pièce jointe de l'Inbox dans le CSM virtuel (demande de Julien, 2026-12-09)
 
 Le trombone « Joindre un fichier » de l'Inbox est en production (API 3b4ff4d5d, console 31c4dbe91) ; le CSM de la console

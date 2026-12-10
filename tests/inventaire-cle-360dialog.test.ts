@@ -16,6 +16,8 @@ const AUTORISES: Record<string, string> = {
   'src/meta/factory.ts': 'envoi (`MetaClient`), modèles (`Template360dialogClient`) et Flows (`MetaFlowClient`) : chacun reçoit le fournisseur et parle à 360dialog',
   'src/workflow/wiring.ts': 'le téléversement des médias d’envoi : `Media360dialogClient` pour un compte 360dialog',
   'src/index.ts': 'les médias reçus (`Media360dialogClient`) et l’en-tête d’un modèle créé (médiathèque) pour un compte 360dialog',
+  'src/worker.ts': 'les vocaux reçus, transcrits avant un tour d’agent IA (`mediasRecusParEspace`, `Media360dialogClient`) pour un compte 360dialog',
+  'src/inbox/media-entrant.ts': 'la fonction des médias reçus par espace (`mediasRecusParEspace`) : elle reçoit `cle360dialog` de son appelant, l’API ou le worker',
 };
 
 const RACINE = resolve(__dirname, '..');

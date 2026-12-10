@@ -1453,7 +1453,8 @@ message : … N’écris jamais cette note au contact.] »), avec les valeurs du
 par le nom de la colonne, jamais découpées, écrites en DONNÉE (bornées à 300 caractères entiers, leurs crochets changés
 en parenthèses, en chaîne JSON, `valeursEnDonnee` : une valeur saisie ailleurs, le prénom d'un client Shopify, ne
 referme jamais la note pour en ouvrir une autre), et sans le nom du modèle (un nom interne que l'agent répéterait au
-contact) ; tout autre message garde l'entrée d'avant, au caractère près (`tests/agent-memoire.test.ts`, un différentiel
+contact) ; 🔴 un vocal REÇU et transcrit entre par sa transcription (`messagesDepuis` rend aussi `transcription`), plus
+par `[audio]` (2026-12-10) ; tout autre message garde l'entrée d'avant, au caractère près (`tests/agent-memoire.test.ts`, un différentiel
 sur des conversations engendrées, jusqu'à ce que le vrai cerveau envoie au modèle). 🔴 Et la note ne part jamais au
 contact : une réponse du modèle qui la recopie, en tête ou plus loin, la perd à la sortie unique du texte du cerveau
 (`sansNoteRecopiee`, `penserTrace`, la sœur de `ressembleAUnBlocOutil`), le reste part, rien s'il ne reste rien, et
@@ -7667,7 +7668,12 @@ la connaissance, rendu par l'outil : `SortieResolveur.coutDollars`), la traducti
 des fiches de connaissance (`balayerVectorisationPayee`, un appel par espace, seulement pour un espace dont l'accès
 est ouvert : `PgKnowledgeStore.fichesAVectoriser` le filtre en SQL par `acces_credit_ia`) et la transcription d'un
 vocal de l'Inbox (`DepsTranscrire.facturation`, refus en 402 : `CreditEpuise` sans solde, `PlafondIaAtteint` pour une
-Entreprise à son plafond). La recherche, la vectorisation et la
+Entreprise à son plafond), et par le même module celle des vocaux qu'un tour d'agent IA transcrit avant de lire la
+conversation (`transcrireVocauxPourAgent`, `src/agent/vocaux.ts` : les vocaux reçus des 24 dernières heures sans
+transcription, trois au plus ; bornée dans le temps, 25 s par transcription et aucune ne commençant au-delà de 25 s de
+passe, l'échéance du cerveau comptée APRÈS elle ; une panne laisse `[audio]` sans faire échouer le tour ; un crédit
+épuisé arrête le tour avant la passe, comme avant ; une transcription vide est faite, jamais repayée ; en mémoire, une
+transcription est coupée à 4 096 caractères). La recherche, la vectorisation et la
 transcription partent sur NOTRE clé et leur coût est DÉBITÉ (la vectorisation espace par espace, un espace en échec
 n'arrêtant pas les autres ; la transcription seulement si SON écriture a pris, `ecrireTranscription` n'écrivant que sur
 un message pas encore transcrit, donc deux clics simultanés ne paient qu'une fois) ; la passerelle le rend dans la réponse

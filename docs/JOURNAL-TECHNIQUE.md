@@ -5,6 +5,29 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-10 : l'agent IA comprend les vocaux
+
+Constat de Julien sur Eduservices : l'agent IA ne comprenait pas un message vocal. Sa mémoire lisait `body`, `[audio]`
+pour un vocal ; la transcription n'existait qu'au bouton de l'Inbox, et le commentaire de `src/inbox/transcrire.ts`
+annonçait pour l'agent une transcription automatique que rien ne faisait. Plan
+`docs/superpowers/plans/2026-12-10-vocaux-de-l-agent.md`.
+
+- Avant de lire la conversation, le tour transcrit les vocaux reçus des 24 dernières heures encore sans transcription,
+  trois au plus (`transcrireVocauxPourAgent`), par `transcrireMessage` : crédit IA de l'espace, débit au prix client,
+  idempotence. La mémoire lit la transcription d'un vocal reçu (`entreeDeMemoire`), coupée à 4 096 caractères. Une
+  panne garde `[audio]`.
+- Relecture indépendante : un rouge, corrigé dans le lot. L'échéance du cerveau (30 s) était prise en tête du tour, avant
+  la passe : un vocal long ou trois vocaux d'affilée la mangeaient, et le contact sortait par l'échec. Elle est
+  désormais comptée après la passe, elle-même bornée (`BUDGET_VOCAUX_MS`, transport de 25 s). Jaunes corrigés : une
+  transcription vide n'est plus repayée à chaque tour (`transcription is null`, la garde de l'écriture), le câblage du
+  worker tenu par un test. Les autres au backlog.
+- Le téléchargement des médias reçus par espace (360dialog avec sa clé) est devenu une fonction, `mediasRecusParEspace`
+  (`src/inbox/media-entrant.ts`), pour l'API et le worker. Le câblage du tour pose `satisfies Partial<RunTurnDeps>` sur
+  l'objet de son spread.
+- Tests : la passe (`tests/agent-vocaux.test.ts`), la mémoire et l'ordre dans le tour, vérifiés dans les deux sens ; la
+  requête en intégration (`tests/integration/agent-vocaux.integration.test.ts`), passée sur le banc PGlite, filtre
+  d'espace muté.
+
 ## 2026-12-10 : la doc du CSM de la console (lot 4 du CSM, livraison 4.6 b)
 
 Une fonction livrée embarque sa doc : `features.md` a sa section « Le CSM de la console : « Me faire accompagner » », et
@@ -8313,7 +8336,6 @@ la console, les 26 e2e de l'onglet sur la build de production ; les 4 nouveaux e
 devant la nouvelle consigne (se taire au tour des moments, recopier la liste) ; l'essai réel clôt le lot : refaire un
 entretien sur un agent de la SANDBOX, citer deux moments, répondre « 1 » puis « 1 aussi », recharger la page en cours.
 
-
 ## 2026-11-21 au 23 : les incidents de santé analysés
 
 - **Le 21, deux alertes reconstituées après coup** dans `pgboss.job` : `push-analysis` en retard à 10:33 (vingt jobs de
@@ -9954,8 +9976,6 @@ carte datait du lot 3v-2, quand la prise n'existait que dans la console. Design 
 - **Le montage** : la page de paiement Stripe (carte, cryptogramme, code promo) restait visible 1/6 de seconde dans les
   premières versions envoyées à Julien ; les cinq images sont effacées de la source, les versions exposées supprimées.
 - **Relecture** : aucun rouge ; trois jaunes corrigés avant le push, les autres au backlog.
-
-
 
 ## 2026-11-13 : la grille des formules réécrite, l'en-tête d'un modèle pris dans la médiathèque, « ligne de crédit » partout
 
@@ -12941,7 +12961,6 @@ répétition plus tard, aucune sandbox séparée. Console seule, aucune route ni
   remove mba`, les chemins titrés « Chemin 1 » pour ne pas doubler la numérotation des étapes.
 - e2e de la doc et de la page MCP sur un build de production local, suite de la console, tests racine ciblés.
 
-
 ## 2026-10-31 : le tunnel de la vitrine pose une quatrième question, celle du numéro
 
 Vitrine seule (`scripts/vitrine/tunnel-textes.ts`, pages régénérées), décision de Julien qui tranche le point « numéro
@@ -14149,7 +14168,6 @@ après « Connecter mon numéro » (« Me repérer dans la console » passe au r
   repris : la fin du parcours, l'agent IA, le bloc « Ce qui change » sorti du détail de la dernière étape, les boutons
   de la page anglaise, la connexion par le profil Facebook, le troisième droit demandé par Meta.
 
-
 ## 2026-10-26 : les six pages fonctionnalités pour les moteurs et les assistants IA (lot 3 du plan SEO et GEO)
 
 - **Titres de page** qui portent le mot-clé (« Chaînes WhatsApp pour les entreprises », « Analyse IA des conversations
@@ -14216,7 +14234,6 @@ rouge), le tarif ne devine plus le prix du Pro quand une ligne de siège n'est p
 n'affiche aucun montant avant la lecture du tarif (au lieu de celui de la grille, un instant), et le webhook lit la fin
 en dernier, au plus près de l'écriture. Quatre jaunes au backlog (`todo.md`), tous liés au jour d'un changement de tarif
 ou à des remises rares.
-
 
 ## 2026-10-26 : l'accueil de la vitrine pour les moteurs et les assistants IA (lot 2 du plan SEO et GEO)
 
@@ -14335,7 +14352,6 @@ migration, travaillés dans une copie à part (l'arbre partagé avait 121 commit
 - **Les fiches d'aide** : neuf relues (cinq publiques retraduites, leurs pages régénérées), treize empreintes posées ; les
   captures de « Choisir mon offre » (une quatrième étape, les factures), « Me repérer dans la console » et « Brancher ma
   boutique Shopify » refaites.
-
 
 ## 2026-10-26 : l'envoi d'un opérateur dans un fil et la recharge Stripe sortent des routes (lot C de l'audit de structure)
 
@@ -14619,7 +14635,6 @@ illimités ».
   `aide:charger` fait (157 lignes).
 - **Décidé le même jour, en construction** : la Free ne gère jamais plus de 100 contacts, quelle que soit leur origine
   (plan `docs/superpowers/plans/2026-10-25-free-100-contacts.md`).
-
 
 ## 2026-10-25 : le compte Meta Business, rien à préparer (la console, Claude, la fiche et le guide)
 
@@ -16481,7 +16496,6 @@ ou vide, l'en-tête fournit le slug (avec `field` en repli). L'import résout ch
 signaler les collisions, créer les définitions et écrire les valeurs. Le comportement des colonnes réservées et la
 priorité à la première valeur non vide restent inchangés. Pas de migration.
 
-
 ## 2026-10-13 : « SMTP email » dans Tools, l'offre et les factures dans le menu du compte
 
 - Demandes de Julien du jour : « Boîtes email », dans le menu du compte en haut à droite, devient « SMTP email » dans
@@ -16664,7 +16678,6 @@ codes d'une analyse, le motif d'une pastille et le nom de paramètre d'une Fonct
   (`latence-http`, `mcp-agent`), verts seuls trois fois sur trois et verts au passage complet suivant ; la référence
   (`0d202af0`, sans le lot) est verte. Aucune migration, aucun contrat HTTP changé.
 
-
 ## 2026-10-13 : le plugin Claude Code, publié et essayé ; livraison B (lot 10)
 
 - Le dépôt public et sa clé créés par Julien, la v0.1.0 publiée par `plugin.yml` (deux jobs verts, `833ec32`, huit
@@ -16752,7 +16765,6 @@ sont fermées par `6da9ca80`, `c233bd62` et `c3fa7a73` ; ce que les audits des 1
 dans `todo.md`. La documentation n'avait été mise à jour que par les deux commits du 2026-10-11 : le reste a été
 rattrapé le même soir.
 
-
 ## 2026-10-12 : la section développeurs de la vitrine (lot 18)
 
 Décisions de Julien en deux rondes de questions : une page pour les vibe coders (Claude Code, Cursor, Lovable), en
@@ -16802,7 +16814,6 @@ parti, le formulaire jamais, et l'écran n'en disait rien.
   le premier scan du lien de test avait figé un brouillon où le message rapide n'avait pas encore de texte, bloc qui
   bloque sans rien envoyer (« par historique », `walk`). Le bouton FLOW d'un modèle garde `navigate_screen: FORM`
   (`mapButton`, `src/meta/templates.ts`), même cause pour un flow importé.
-
 
 ## 2026-10-12 : le banc de l'API publique (lot 14, livraison B)
 
@@ -16913,7 +16924,6 @@ serveur et côté console, avec un test chargé de comparer les copies. Ils vive
 garde la validation métier et la traduction vers Meta ; la console garde ses traductions, icônes et canevas. Le test
 compare maintenant la règle unique à des résultats attendus. Aucun contrat HTTP, comportement ni stockage ne change.
 
-
 ## 2026-10-11 : l'orchestration de la publication Meta sort de la route
 
 La route `mba-publication` portait à la fois HTTP, calcul du plan, verrou distribué, contexte des gestes et classement
@@ -16921,7 +16931,6 @@ des échecs. `src/mba/orchestration-publication.ts` réunit désormais ce cycle 
 sans écriture, le clic recalcule sous verrou, chaque geste reçoit le même instantané typé et la prise est prolongée puis
 libérée dans tous les chemins. La route ne garde que l'authentification et la traduction de l'`Issue` en réponse HTTP.
 Le contrat public et l'ordre des appels à Meta ne changent pas ; aucune migration.
-
 
 ## 2026-10-10 : la traçabilité (lot 5 du bilan des audits)
 
@@ -16940,7 +16949,6 @@ Le journal des actions d'un espace ne voyait ni ses réglages sensibles ni ce qu
   désormais un libellé pour chaque action du serveur.
 - Aucune migration (`audit_log.action` est un texte libre). Écriture best-effort partout : un journal en panne ne fait
   échouer aucun réglage ni aucun geste (testé).
-
 
 ## 2026-10-10 : « Déconnecter le numéro », en production
 
@@ -20531,7 +20539,6 @@ les chantiers §3.1 et §3.3 éprouvés, le §3.5 trouvé et corrigé, les deux 
 tranché (l'autoscaling à Scaleway, pas sur le VPS), et ce que le jour J doit refaire : le budget de connexions
 sur la vraie base (mesuré, puis inscrit dans le test), le nom de chaque copie dans `/ops`, la vérification de la
 migration 0060, et le second banc rejoué sur la cible.
-
 
 ## 2026-10-03 : « Tester le scénario » ne marque plus la conversation, et ce que les essais ont appris de l'agent
 

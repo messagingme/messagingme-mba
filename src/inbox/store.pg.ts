@@ -2234,13 +2234,15 @@ export class PgInboxStore implements InboxStore {
   async messagesDepuis(
     tenantId: string, waId: string, depuis: string, limite: number,
   ): Promise<Array<{
-    direction: 'in' | 'out'; body: string; at: string; type: string | null; templateName: string | null;
+    direction: 'in' | 'out'; body: string; at: string; type: string | null; templateName: string | null; transcription: string | null;
   }>> {
     const res = await this.pool.query<{
       direction: 'in' | 'out'; body: string | null; created_at: Date; type: string | null; template_name: string | null;
+      transcription: string | null;
     }>(
-      `select direction, body, created_at, type, template_name from (
-         select m.direction, m.body, m.created_at, m.type, m.template_name
+      // `transcription` : ce qu'un vocal a dit, que la mémoire de l'agent lit à la place de `[audio]` (`entreeDeMemoire`).
+      `select direction, body, created_at, type, template_name, transcription from (
+         select m.direction, m.body, m.created_at, m.type, m.template_name, m.transcription
            from conversation_messages m
            join conversations c on c.id = m.conversation_id
           where c.tenant_id = $1 and c.wa_id = $2 and m.created_at >= $3::timestamptz
@@ -2252,8 +2254,32 @@ export class PgInboxStore implements InboxStore {
     );
     return res.rows.map((r) => ({
       direction: r.direction, body: r.body ?? '', at: r.created_at.toISOString(),
-      type: r.type, templateName: r.template_name,
+      type: r.type, templateName: r.template_name, transcription: r.transcription,
     }));
+  }
+
+  /**
+   * Les vocaux REÇUS d'un contact, encore sans transcription, depuis `depuis` : les plus récents d'abord, `limite` au
+   * plus. Ce que la passe d'avant un tour d'agent transcrit (`transcrireVocauxPourAgent`, `src/agent/vocaux.ts`).
+   * 🔴 `tenant_id` dans le `where`, comme `messagesDepuis` : la transcription d'un autre client partirait chez le
+   * fournisseur et dans le contexte de cet agent. Un vocal : un média audio (`media_mime`), ou le type `audio`.
+ * 🔴 `transcription is null`, comme la garde de `ecrireTranscription` : une transcription VIDE (un vocal muet) est faite,
+ * et la tenir pour « à refaire » la repayait à chaque tour (relecture du 2026-12-10).
+   */
+  async vocauxSansTranscription(tenantId: string, waId: string, depuis: string, limite: number): Promise<string[]> {
+    const res = await this.pool.query<{ id: string }>(
+      `select m.id
+         from conversation_messages m
+         join conversations c on c.id = m.conversation_id
+        where c.tenant_id = $1 and c.wa_id = $2 and m.created_at >= $3::timestamptz
+          and m.direction = 'in' and m.media_id is not null
+          and m.transcription is null
+          and (m.type = 'audio' or m.media_mime like 'audio/%')
+        order by m.created_at desc
+        limit $4::int`,
+      [tenantId, waId, depuis, Math.max(1, Math.floor(limite))],
+    );
+    return res.rows.map((r) => r.id);
   }
 
   /**

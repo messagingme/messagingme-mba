@@ -45,6 +45,12 @@ export interface RunTurnDeps {
    */
   lireConversation?(tenantId: string, waId: string, depuis: string): Promise<unknown[]>;
   /**
+   * Transcrit les vocaux récents du contact restés sans transcription (`transcrireVocauxPourAgent`,
+   * `src/agent/vocaux.ts`), juste AVANT `lireConversation` : la mémoire lit alors ce qu'ils ont dit au lieu de `[audio]`.
+   * Ne lève jamais. Absent (aucune clé du Gateway ou aucun modèle de transcription) : les vocaux restent `[audio]`.
+   */
+  transcrireVocaux?(tenantId: string, waId: string, maintenant: number): Promise<void>;
+  /**
    * L'accès de l'espace au Crédit IA (`PgAccesCreditIaStore`) : un solde prépayé positif, ou une Entreprise (illimitée)
    * sous son plafond de sécurité du mois. Absent : aucun plafond de workspace.
    */
@@ -324,6 +330,15 @@ export async function runTurn(job: AgentTurnJob, deps: RunTurnDeps): Promise<Res
     // sans mémoire, dégradé mais utilisable.
     let transcript: unknown[] = [];
     if (deps.lireConversation) {
+      // Les vocaux d'abord : leur transcription rangée, la lecture qui suit la trouve (`entreeDeMemoire`).
+      if (deps.transcrireVocaux) {
+        try {
+          await deps.transcrireVocaux(job.tenantId, job.waId, maintenant);
+        } catch (err) {
+          // eslint-disable-next-line no-console
+          console.error(`agent: vocaux non transcrits pour la session ${session.id}`, messageDe(err));
+        }
+      }
       try {
         transcript = await deps.lireConversation(job.tenantId, job.waId, new Date(maintenant - MEMOIRE_JOURS * 86_400_000).toISOString());
       } catch (err) {
@@ -331,11 +346,15 @@ export async function runTurn(job: AgentTurnJob, deps: RunTurnDeps): Promise<Res
         console.error(`agent: conversation illisible pour la session ${session.id}, tour sans mémoire`, messageDe(err));
       }
     }
+    // 🔴 L'échéance du cerveau part d'ICI, après la transcription des vocaux : prise en tête du tour, la passe la
+    // mangeait, et un vocal long faisait sortir la conversation par l'échec (relecture du 2026-12-10). `DEADLINE_MS`
+    // reste le budget du seul cerveau ; la passe a le sien (`BUDGET_VOCAUX_MS`, `src/agent/vocaux.ts`).
+    const debutCerveau = deps.now ? deps.now() : Date.now();
     decision = await deps.brain.penser({
       agentId: session.agentId,
       tenantId: job.tenantId,
       transcript,
-      deadline: maintenant + DEADLINE_MS,
+      deadline: debutCerveau + DEADLINE_MS,
       // Où en est ce tour : les identifiants que les outils exigent et les compteurs des plafonds. Le
       // cerveau réel lève s'il manque : un tour sans contexte exécuterait les outils d'une conversation dans une
       // autre.

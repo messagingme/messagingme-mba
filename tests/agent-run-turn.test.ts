@@ -386,6 +386,42 @@ describe('la MÉMOIRE du tour', () => {
     expect(vus[0]).toEqual([{ role: 'contact', texte: 'Vous livrez à Lyon ?', at: '2026-10-05T11:59:59.000Z' }]);
   });
 
+  it('🔴 les vocaux se transcrivent AVANT la lecture de la conversation (2026-12-10)', async () => {
+    // Après, la mémoire lirait encore `[audio]` : la transcription n'arriverait qu'au tour suivant.
+    const ordre: string[] = [];
+    const { deps } = make({
+      now: () => Date.parse('2026-12-10T12:00:00.000Z'),
+      transcrireVocaux: async (_t, waId, maintenant) => { ordre.push(`vocaux ${waId} ${new Date(maintenant).toISOString()}`); },
+      lireConversation: async () => { ordre.push('lecture'); return []; },
+    });
+    await runTurn(JOB, deps);
+    expect(ordre).toEqual([`vocaux ${JOB.waId} 2026-12-10T12:00:00.000Z`, 'lecture']);
+  });
+
+  it('🔴 le cerveau garde ses trente secondes, quelle que soit la durée de la passe des vocaux (relecture du 2026-12-10)', async () => {
+    // Prise en tête du tour, l'échéance était mangée par la transcription : un vocal long faisait sortir par l'échec.
+    let t = Date.parse('2026-12-10T12:00:00.000Z');
+    const echeances: number[] = [];
+    const { deps } = make({
+      now: () => t,
+      transcrireVocaux: async () => { t += 31_000; },
+      lireConversation: async () => [],
+      brain: { penser: async (i) => { echeances.push(i.deadline - t); return { texte: 'ok', sortie: null }; } },
+    });
+    await runTurn(JOB, deps);
+    expect(echeances).toEqual([30_000]);
+  });
+
+  it('une transcription des vocaux qui lève ne tue pas le tour', async () => {
+    const { deps, envois } = make({
+      transcrireVocaux: async () => { throw new Error('passerelle injoignable'); },
+      lireConversation: async () => [{ role: 'contact', texte: '[audio]' }],
+    });
+    const res = await runTurn(JOB, deps);
+    expect(res.fait).toBe('repondu');
+    expect(envois).toHaveLength(1);
+  });
+
   it('🔴 une lecture EN ÉCHEC ne tue pas le tour : l’agent parle sans mémoire', async () => {
     // Un tour mort laisse le contact sans réponse. Un tour sans mémoire est dégradé, mais il répond.
     const { deps, envois } = make({

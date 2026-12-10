@@ -27,6 +27,8 @@ export interface MessageDuFil {
   /** `conversation_messages.template_name` : il situe les valeurs dans le libellé du moteur des campagnes. */
   templateName: string | null;
   at: string;
+  /** Ce qu'un vocal a dit (`conversation_messages.transcription`), quand il a été transcrit. Absent : aucun. */
+  transcription?: string | null;
 }
 
 /** Une entrée de la mémoire : ce que le cerveau lit (`versMessages`, `dejaAnnonce`, `src/agent/brain.gateway.ts`). */
@@ -105,14 +107,28 @@ export function sansNoteRecopiee(texte: string | null): { texte: string | null; 
 }
 
 /**
- * L'entrée de mémoire d'un message du fil. 🔴 Hors d'un modèle envoyé, elle est EXACTEMENT celle d'avant la
- * livraison : le rôle par la direction, le corps tel quel, l'instant (le différentiel de
- * `tests/agent-memoire.test.ts` le tient).
+ * Le plafond d'une transcription en mémoire, celui d'un texte WhatsApp (4 096) : un vocal de dix minutes reviendrait sinon
+ * entier dans le contexte de chaque tour pendant trente jours (relecture du 2026-12-10). Coupé entre caractères entiers.
+ */
+export const TRANSCRIPTION_EN_MEMOIRE_MAX = 4096;
+function borneTranscription(texte: string): string {
+  const c = Array.from(texte);
+  return c.length > TRANSCRIPTION_EN_MEMOIRE_MAX ? `${c.slice(0, TRANSCRIPTION_EN_MEMOIRE_MAX - 1).join('')}…` : texte;
+}
+
+/**
+ * L'entrée de mémoire d'un message du fil. 🔴 Hors d'un modèle envoyé et d'un vocal reçu transcrit, elle est
+ * EXACTEMENT celle d'avant la livraison : le rôle par la direction, le corps tel quel, l'instant (le différentiel de
+ * `tests/agent-memoire.test.ts` le tient). Un vocal reçu transcrit entre par sa transcription (2026-12-10).
  */
 export function entreeDeMemoire(m: MessageDuFil): EntreeDeMemoire {
   const role = m.direction === 'in' ? 'contact' : 'agent';
   if (m.direction === 'out' && m.type === 'template') {
     return { role, texte: mentionDuModele(valeursDuLibelle(m.body, m.templateName)), at: m.at };
   }
+  // 🔴 Un vocal REÇU et transcrit entre par ce qu'il a dit : `body` n'en porte que `[audio]`, et l'agent répondait à
+  // côté (Eduservices, 2026-12-10). Sans transcription, rien ne change.
+  const dit = m.direction === 'in' ? (m.transcription ?? '').trim() : '';
+  if (dit !== '') return { role, texte: borneTranscription(dit), at: m.at };
   return { role, texte: m.body, at: m.at };
 }

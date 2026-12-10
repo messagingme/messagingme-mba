@@ -2,7 +2,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
-  DEBUT_DE_NOTE, VALEURS_MAX, entreeDeMemoire, mentionDuModele, sansNoteRecopiee, valeursDuLibelle, valeursEnDonnee,
+  DEBUT_DE_NOTE, VALEURS_MAX, entreeDeMemoire, TRANSCRIPTION_EN_MEMOIRE_MAX, mentionDuModele, sansNoteRecopiee, valeursDuLibelle, valeursEnDonnee,
   type EntreeDeMemoire, type MessageDuFil,
 } from '../src/agent/memoire';
 import { penserTrace, type ContexteAgentComplet, type ContexteTour, type GatewayBrainDeps } from '../src/agent/brain.gateway';
@@ -49,6 +49,29 @@ function sansLibelle(texte: string, nom: string | null): void {
   expect(texte).not.toMatch(/\[template\]/i);
   if (nom !== null) expect(texte).not.toContain(nom);
 }
+
+describe('la mémoire d’un vocal reçu : ce qu’il a dit, plus `[audio]` (2026-12-10)', () => {
+  it('🔴 un vocal reçu et transcrit entre par sa transcription', () => {
+    const e = entreeDeMemoire(fil({ direction: 'in', type: 'audio', body: '[audio]', transcription: '  Je suis en terminale, le commerce m’intéresse  ' }));
+    expect(e).toEqual({ role: 'contact', texte: 'Je suis en terminale, le commerce m’intéresse', at: AT });
+  });
+
+  it('un vocal pas encore transcrit (ou transcrit à vide) garde `[audio]`', () => {
+    expect(entreeDeMemoire(fil({ direction: 'in', type: 'audio', body: '[audio]', transcription: null })).texte).toBe('[audio]');
+    expect(entreeDeMemoire(fil({ direction: 'in', type: 'audio', body: '[audio]', transcription: '   ' })).texte).toBe('[audio]');
+  });
+
+  it('une transcription plus longue qu’un texte WhatsApp est coupée à 4 096 caractères entiers', () => {
+    const long = '😀'.repeat(5000);
+    const e = entreeDeMemoire(fil({ direction: 'in', type: 'audio', body: '[audio]', transcription: long }));
+    expect(Array.from(e.texte)).toHaveLength(TRANSCRIPTION_EN_MEMOIRE_MAX);
+    expect(e.texte.endsWith('…')).toBe(true);
+  });
+
+  it('un message SORTANT garde son corps, même s’il porte une transcription', () => {
+    expect(entreeDeMemoire(fil({ direction: 'out', body: 'Bonjour', transcription: 'autre chose' })).texte).toBe('Bonjour');
+  });
+});
 
 describe('la mémoire d’un modèle envoyé : une mention, jamais le libellé', () => {
   it('🔴 un modèle de scénario (« Template « nom » ») : la mention, sans valeurs, sans le nom', () => {
@@ -481,6 +504,17 @@ describe('🔴 la garde de sortie : une réponse qui recopie la note la perd ava
 });
 
 describe('le câblage du tour', () => {
+  it('🔴 les vocaux se transcrivent avant le tour quand le modèle de transcription est posé (2026-12-10)', () => {
+    // Sans ce câblage, toute la suite reste verte et l’agent ne comprend plus les vocaux, en silence.
+    const worker = readFileSync(resolve(__dirname, '../src/worker.ts'), 'utf8');
+    const debut = worker.indexOf('transcrireVocaux: (');
+    expect(debut).toBeGreaterThan(0);
+    expect(worker.slice(Math.max(0, debut - 300), debut)).toContain('config.TRANSCRIPTION_MODELE');
+    const bloc = worker.slice(debut, debut + 1500);
+    expect(bloc).toContain('inboxStore.vocauxSansTranscription(');
+    expect(bloc).toContain('transcrireMessage(');
+  });
+
   it('🔴 `lireConversation` construit la mémoire par `entreeDeMemoire`, plus par la ligne d’avant', () => {
     const worker = readFileSync(resolve(__dirname, '../src/worker.ts'), 'utf8');
     const debut = worker.indexOf('lireConversation: async');

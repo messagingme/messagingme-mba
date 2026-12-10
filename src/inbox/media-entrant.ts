@@ -92,7 +92,7 @@ export interface DepsLireMediaRecu {
     /** 🔴 Le message, relu dans l'espace appelant : c'est là que se joue l'isolation entre clients. */
     lireMessagePourTranscription(tenantId: string, messageId: string, conversationId?: string): Promise<MessageAvecMedia | null>;
   };
-  /** L'espace en troisième : un numéro 360dialog se lit avec SA clé (`mediasRecus`, `src/index.ts`). */
+  /** L'espace en troisième : un numéro 360dialog se lit avec SA clé (`mediasRecusParEspace`, plus bas). */
   media: { telechargerEntrant(mediaId: string, tailleMaxOctets: number, tenantId: string): Promise<{ bytes: Buffer; mime: string | null }> };
   tailleMaxOctets: number;
 }
@@ -116,4 +116,27 @@ export async function lireMediaRecu(
   });
   // Le mime du message d'abord : c'est celui que WhatsApp a annoncé, et Meta ne le rend pas toujours.
   return { bytes: f.bytes, mime: msg.mediaMime ?? f.mime, nom: msg.mediaNom };
+}
+
+/** Ce qui télécharge un média REÇU : celui d'un numéro donné (`MetaMediaClient`, `Media360dialogClient`). */
+interface TelechargeurDeMedia {
+  telechargerEntrant(mediaId: string, tailleMaxOctets: number): Promise<{ bytes: Buffer; mime: string | null }>;
+}
+
+/**
+ * Les médias REÇUS, par espace : un numéro 360dialog se lit chez 360dialog avec SA clé, que notre jeton global ne
+ * remplace pas ; les autres gardent le jeton global. UNE définition pour l'API (Inbox, transcription, lecture d'un
+ * fichier) et pour le worker (les vocaux transcrits avant un tour d'agent, `src/agent/vocaux.ts`).
+ */
+export function mediasRecusParEspace(deps: {
+  cle360dialog(tenantId: string): Promise<string | null>;
+  global: TelechargeurDeMedia;
+  pour360dialog(cle: string): TelechargeurDeMedia;
+}): DepsLireMediaRecu['media'] {
+  return {
+    telechargerEntrant: async (mediaId, tailleMaxOctets, tenantId) => {
+      const cle = await deps.cle360dialog(tenantId);
+      return (cle ? deps.pour360dialog(cle) : deps.global).telechargerEntrant(mediaId, tailleMaxOctets);
+    },
+  };
 }
