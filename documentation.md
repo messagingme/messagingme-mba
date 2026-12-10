@@ -8382,6 +8382,19 @@ unique sur les séances ouvertes), lue par l'espace ET la personne à chaque req
   l'écran affiché se pose toujours ; un cadre ne se reprend que sur la page où il était attendu. Une étape ne part que
   tant que sa page est affichée ; refusée autrement que par `non_demande` (un autre onglet, la route absente), elle
   repart à l'occasion suivante.
+- **L'escalade vers l'équipe** (4.6 a, `src/csm/console/escalade.ts`). Une demande au Support (`contact_support`) partie du
+  CSM de la console emporte la fiche de besoin de la séance, jointe par le pas après la demande du modèle (`avecLaFiche`,
+  `ficheEnTexte` de `src/csm/fiche-besoin.ts`), le tout dans la borne de l'outil (`MESSAGE_MAX`) : coupée, la fiche le
+  dit ; sans place, la demande part seule ; illisible, elle ne part pas et le journal le dit (`csm_fiche_non_jointe`). Le
+  fil garde les arguments du modèle ; l'accord de l'admin montre la fiche telle qu'elle partira (`fiche_jointe`,
+  `ficheJointe`, le même calcul que le pas), et ne l'annonce que si elle part. L'outil MCP ne change pas (Claude Code s'en
+  sert aussi). Partie, et `CSM_LIEN_RENDEZ_VOUS` posée (la page de réservation de l'équipe, sur le conteneur, jamais dans
+  le dépôt), l'entrée de l'outil porte `rendez_vous` et le panneau en fait un bouton (`csm-rendez-vous`, autre onglet) ;
+  l'affichage relit l'adresse du moment (changée ou retirée, les boutons suivent). Le modèle lit en tête du résultat que
+  le bouton s'affiche, sous son libellé (`LIBELLE_RENDEZ_VOUS`, le même au panneau et dans la méthode), jamais
+  l'adresse. La même vérification (`pageDeRendezVous`, `web/lib/partage/rendez-vous.ts` : https, un hôte et au besoin un
+  chemin, 500 caractères au plus) sert au démarrage (une adresse invalide est ignorée et dite au journal,
+  `csm_lien_rendez_vous_ignore`, jamais un refus de démarrer : `tests/config-guards.test.ts`), au pas et au panneau.
 
 ---
 

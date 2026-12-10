@@ -266,6 +266,11 @@ panneau et l'essai partent avec cette livraison.
 
 ### 4.6 L'escalade, la doc, le banc, l'essai final
 
+Trois livraisons, dans l'ordre : **4.6 a**, l'escalade (la fiche jointe par la console à `contact_support`, le lien de
+rendez-vous de `CSM_LIEN_RENDEZ_VOUS` en bouton du panneau, jamais dans le texte du modèle ; tenue par
+`tests/csm-escalade.test.ts` et `web/e2e/csm-panneau.spec.ts`) ; **4.6 b**, la doc (`features.md`, la fiche d'aide, le
+manuel) ; **4.6 c**, le banc rejoué contre le CSM de la console.
+
 - L'escalade : `contact_support` avec la fiche de besoin, et le lien de rendez-vous de la variable s'il est posé.
 - `features.md`, une fiche d'aide « Se faire accompagner », le manuel, la vitrine si elle en parle (une fonction livrée
   embarque tout).

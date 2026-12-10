@@ -23,6 +23,11 @@ export type EntreeCsm =
     emmener: string | null;
     /** Le `data-testid` du bouton que le CSM entoure d'un cadre (`montrer`, `src/csm/reperes.ts`). */
     montrer?: string | null;
+    /**
+     * La page de réservation de l'équipe, sous une demande au Support partie (4.6 a) ; absente d'une API d'avant. Le panneau
+     * ne l'ouvre que si elle est en https.
+     */
+    rendez_vous?: string | null;
     le: string;
   };
 
@@ -50,7 +55,11 @@ export interface SeanceCsm {
   fiche: FicheCsm | null;
   en_cours: boolean;
   suite_due: boolean;
-  accord: { appel_id: string; outil: string; arguments: string; destination: string | null; raison: 'sortie' | 'ecriture_apres_lecture' } | null;
+  accord: {
+    appel_id: string; outil: string; arguments: string; destination: string | null; raison: 'sortie' | 'ecriture_apres_lecture';
+    /** La fiche de besoin qui part avec une demande au Support (4.6 a), telle qu'elle partira ; absente d'une API d'avant. */
+    fiche_jointe?: string | null;
+  } | null;
   budget: { offert_restant_eur: number; sur_credit: boolean };
   /** L'outil que le prochain pas exécutera, pour dire l'activité en clair ; `null` : le modèle réfléchit. */
   prochain_outil: string | null;

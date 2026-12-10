@@ -292,6 +292,7 @@ import { lireMediaRecu } from './inbox/media-entrant';
 import { TAILLE_MAX_IMAGE_MCP } from './mcp/outils-inbox';
 import { membreListe } from './mcp/outils';
 import { ETAPES_CHEZ_META } from '../web/lib/partage/gestes-numero';
+import { pageDeRendezVous } from '../web/lib/partage/rendez-vous';
 import { creerOuvertureConversationInbox } from './inbox/ouverture';
 import { PgConversationsV1 } from './api/conversations-v1.pg';
 import type { DepsRepondre } from './inbox/repondre';
@@ -812,6 +813,12 @@ async function main(): Promise<void> {
   // (lot E de l'audit). Sans clé secrète, aucun défi, et un filet plein REFUSE la connexion du titulaire.
   const turnstile = config.TURNSTILE_SECRET_KEY ? creerVerificateurTurnstile(config.TURNSTILE_SECRET_KEY) : undefined;
   if (!turnstile) journaliser('warn', 'turnstile_inactif', { raison: 'TURNSTILE_SECRET_KEY vide : ni la demande d’un lien d’inscription ni la connexion n’ont de défi ; une adresse dont le filet est plein ne se connecte plus par mot de passe avant la fin de sa fenêtre' });
+  // La page de réservation de l'équipe (4.6 a) : posée mais pas en https, elle est ignorée (aucun bouton), jamais un refus
+  // de démarrer pour un bouton ; le journal le dit.
+  const lienRendezVousCsm = pageDeRendezVous(config.CSM_LIEN_RENDEZ_VOUS);
+  if (config.CSM_LIEN_RENDEZ_VOUS !== '' && lienRendezVousCsm === null) {
+    journaliser('warn', 'csm_lien_rendez_vous_ignore', { raison: 'CSM_LIEN_RENDEZ_VOUS n’est pas une adresse https complète (500 caractères au plus) : aucun bouton de rendez-vous' });
+  }
   /**
    * Le chiffrage : toutes les lectures de coût (statistiques, fiche contact, `/ops`), leur tarif Meta sous
    * micro-cache et la marge. Construit une fois, donc un cache de tarifs par process ; le worker, qui
@@ -3926,6 +3933,8 @@ async function main(): Promise<void> {
         modele: gatewayAide,
         nomDuModele: config.CSM_MODELE,
         appUrl: config.APP_URL,
+        // La page de réservation de l'équipe, sous une demande au Support (4.6 a) ; vide ou invalide : aucun bouton.
+        lienRendezVous: lienRendezVousCsm,
         journaliser: (message: string, detail: Record<string, unknown>) => journaliser('error', message, detail),
       },
     } : {}),

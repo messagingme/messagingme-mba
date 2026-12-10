@@ -84,6 +84,10 @@ const entreeSchema = z.discriminatedUnion('role', [
     resultat: z.string().nullable(), ecran: z.string().nullable(), erreur: z.boolean(), emmener: z.string().nullable(),
     // Le repère que `montrer` entoure (4.4). Absent des fils écrits avant lui : il se relit `null`.
     montrer: z.string().nullable().default(null),
+    // La page de réservation de l'équipe, sous une demande au Support partie (4.6 a) : sa présence dit qu'un bouton a été
+    // montré ; l'affichage relit l'adresse du moment (`vueDeLaSeance`). Absente des fils d'avant : `null`.
+    // ⚠️ Aucune règle de forme ici : une entrée refusée rendrait tout le fil illisible ; le pas et le panneau la vérifient.
+    rendez_vous: z.string().nullable().default(null),
     le: z.string(),
   }),
   // L'essai que la personne a fait dans la console (4.4 f) : son clic sur « Essayer », transmis par le panneau. Le texte
@@ -181,7 +185,7 @@ export function annulerLesAppelsEnAttente(fil: readonly EntreeFil[], le: string)
     id: a.entree?.id ?? nouvelId(), role: 'outil', appel_id: a.appel.id, outil: a.appel.outil,
     etat: a.entree?.etat === 'en_cours' ? 'inconnu' : 'annule',
     resultat: a.entree?.etat === 'en_cours' ? RESULTAT_INCONNU : RESULTAT_ANNULE,
-    ecran: null, erreur: true, emmener: null, montrer: null, le,
+    ecran: null, erreur: true, emmener: null, montrer: null, rendez_vous: null, le,
   });
   const remplaces = new Map(attente.filter((a) => a.entree !== null).map((a) => [a.entree!.id, termine(a)]));
   const neufs = attente.filter((a) => a.entree === null).map(termine);
@@ -312,7 +316,7 @@ export type VueEntree =
   | { id: string; role: 'tunnel'; etape: string; question: string | null; le: string }
   | {
     id: string; role: 'outil'; outil: string; etat: EtatAppel; erreur: boolean; ecran: string | null; emmener: string | null;
-    montrer: string | null; le: string;
+    montrer: string | null; rendez_vous: string | null; le: string;
   };
 
 export function vueDuFil(fil: readonly EntreeFil[]): VueEntree[] {
@@ -322,7 +326,8 @@ export function vueDuFil(fil: readonly EntreeFil[]): VueEntree[] {
     if (e.role === 'essai') return [{ id: e.id, role: 'essai', nom: e.nom, ok: e.ok, statut: e.statut, le: e.le }];
     if (e.role === 'tunnel') return [{ id: e.id, role: 'tunnel', etape: e.etape, question: e.question, le: e.le }];
     return [{
-      id: e.id, role: 'outil', outil: e.outil, etat: e.etat, erreur: e.erreur, ecran: e.ecran, emmener: e.emmener, montrer: e.montrer, le: e.le,
+      id: e.id, role: 'outil', outil: e.outil, etat: e.etat, erreur: e.erreur, ecran: e.ecran, emmener: e.emmener, montrer: e.montrer,
+      rendez_vous: e.rendez_vous, le: e.le,
     }];
   });
 }

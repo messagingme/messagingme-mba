@@ -1,5 +1,6 @@
 import { AIDE_NUMERO_FOURNI } from '../../web/lib/partage/aide-connexion';
 import { MESSAGE_MAX } from '../http/support';
+import { LIBELLE_RENDEZ_VOUS } from '../../web/lib/partage/rendez-vous';
 import { CLES_RESERVEES } from '../agent/enchainement';
 import { LONGUEUR_NOM_MAX } from './catalogue';
 import { MODE_DE_L_ETAPE, PLACE_DE_L_AVERTISSEMENT, type ModeDeSeance, type PlaceAuBilan } from './modes';
@@ -273,10 +274,19 @@ export function methode(cible: CibleCsm = 'claude_code'): string {
     '## Hors du catalogue',
     '',
     '- Un besoin que le catalogue ci-dessous ne couvre pas ne s’improvise pas. Dites-le, tenez la fiche de besoin, et',
-    '  proposez d’écrire au Support : avec l’accord de la personne, `contact_support`, la demande dans ses mots puis la',
-    `  fiche (le message tient en ${MESSAGE_MAX} caractères : abrégez la fiche s’il le faut). L’équipe propose un rendez-vous`,
-    '  en réponse quand elle le juge utile. N’écrivez ni n’envoyez rien d’autre',
-    '  pour ce besoin.',
+    ...(cc ? [
+      '  proposez d’écrire au Support : avec l’accord de la personne, `contact_support`, la demande dans ses mots puis la',
+      `  fiche (le message tient en ${MESSAGE_MAX} caractères : abrégez la fiche s’il le faut). L’équipe propose un rendez-vous`,
+      '  en réponse quand elle le juge utile. N’écrivez ni n’envoyez rien d’autre',
+      '  pour ce besoin.',
+    ] : [
+      // 4.6 a : la console joint la fiche elle-même, et montre le bouton de rendez-vous quand l'équipe en propose.
+      '  proposez d’écrire au Support : avec l’accord de la personne, `contact_support`, la demande dans ses mots ; la',
+      '  console y joint d’elle-même la fiche de besoin de la séance, ne la recopiez pas. Quand l’équipe propose des',
+      `  rendez-vous, le résultat vous dit que le panneau montre le bouton « ${LIBELLE_RENDEZ_VOUS.fr} » sous la`,
+      '  demande : dites-le-lui, sans écrire d’adresse ; sinon, l’équipe propose un rendez-vous en réponse quand elle le juge',
+      '  utile. N’écrivez ni n’envoyez rien d’autre pour ce besoin.',
+    ]),
     cc
       ? '- « Pourquoi un numéro britannique ? » se répond par la FAQ (la compétence `faq`) ; n’en dites pas le fond vous-même.'
       : '- « Pourquoi un numéro britannique ? » : n’en dites pas le fond vous-même ; donnez la fiche d’aide sur le numéro'

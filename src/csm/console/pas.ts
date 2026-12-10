@@ -16,6 +16,9 @@ import { cheminDuRepere, repere } from '../reperes';
 import { cibleDeLEcriture, gesteDeLEcriture } from './cibles';
 import { demandeLEssai } from '../../../web/lib/partage/cibles-console';
 import { accompagneLeTunnel } from '../../../web/lib/partage/tunnel-csm';
+import { avecLaFiche, ficheJointe, LIGNE_RENDEZ_VOUS, OUTIL_DE_L_ESCALADE } from './escalade';
+import { ficheBesoinSchema } from '../fiche-besoin';
+import { pageDeRendezVous } from '../../../web/lib/partage/rendez-vous';
 
 /**
  * UN PAS DU CSM DE LA CONSOLE (lot 4, livraison 4.2). Le navigateur mène la boucle, un pas par requête : un pas fait SOIT
@@ -44,6 +47,11 @@ export interface DepsPasCsm {
   outils: ExecuteurOutilsCsm;
   /** L'adresse de la console (`APP_URL`), pour qu'`emmener` n'ouvre qu'elle. */
   appUrl: string;
+  /**
+   * La page de réservation de l'équipe (`CSM_LIEN_RENDEZ_VOUS`, 4.6 a), ou `null` : sans elle, une demande au Support part
+   * sans bouton de rendez-vous, et l'équipe en propose un en réponse. Requise, pour qu'un câblage oublié ne compile pas.
+   */
+  lienRendezVous: string | null;
   maintenant?: () => Date;
   journaliser: (message: string, detail: Record<string, unknown>) => void;
 }
@@ -217,10 +225,10 @@ async function executerLesAppels(
     const marque: EntreeOutil = a.entree !== null ? { ...a.entree, etat: 'en_cours', le } : entreeOutil(a.appel, 'en_cours', le);
     fil = a.entree !== null ? remplacer(fil, a.entree.id, marque) : [...fil, marque];
     await ecrire({ fil });
-    const r = await executerUnAppel(deps, qui, a.appel);
+    const r = await executerUnAppel(deps, qui, a.appel, seance.fiche);
     const fait: EntreeOutil = {
       ...marque, etat: 'fait', resultat: tronquer(r.texte), erreur: r.erreur, ecran: r.ecran, emmener: r.emmener ?? null, montrer: r.montrer ?? null,
-      le: maintenantDe(deps).toISOString(),
+      rendez_vous: r.rendezVous ?? null, le: maintenantDe(deps).toISOString(),
     };
     fil = remplacer(fil, marque.id, fait);
     await ecrire(r.fiche !== undefined ? { fil, fiche: r.fiche } : { fil });
@@ -233,12 +241,15 @@ async function executerLesAppels(
 function entreeOutil(appel: AppelDuCsm, etat: EntreeOutil['etat'], le: string): EntreeOutil {
   return {
     id: nouvelId(), role: 'outil', appel_id: appel.id, outil: appel.outil, etat, resultat: null, ecran: null, erreur: false,
-    emmener: null, montrer: null, le,
+    emmener: null, montrer: null, rendez_vous: null, le,
   };
 }
 
-/** Ce qu'un appel rend au pas : le résultat, et pour un outil de séance l'écran à ouvrir ou la fiche notée. */
-type ResultatDuPas = ResultatOutilCsm & { emmener?: string; montrer?: string; fiche?: unknown };
+/**
+ * Ce qu'un appel rend au pas : le résultat, et pour un outil de séance l'écran à ouvrir ou la fiche notée ; pour une demande
+ * au Support partie, la page de réservation que le panneau montre (4.6 a).
+ */
+type ResultatDuPas = ResultatOutilCsm & { emmener?: string; montrer?: string; fiche?: unknown; rendezVous?: string };
 
 const refus = (texte: string): ResultatDuPas => ({ texte, erreur: true, ecran: null });
 
@@ -251,7 +262,7 @@ function estNomDeSeance(nom: string): nom is NomOutilDeSeance {
   return Object.hasOwn(ARGS_DE_SEANCE, nom);
 }
 
-async function executerUnAppel(deps: DepsPasCsm, qui: AppelantCsm, appel: AppelDuCsm): Promise<ResultatDuPas> {
+async function executerUnAppel(deps: DepsPasCsm, qui: AppelantCsm, appel: AppelDuCsm, fiche: unknown): Promise<ResultatDuPas> {
   let args: Record<string, unknown>;
   try {
     const v: unknown = JSON.parse(appel.arguments === '' ? '{}' : appel.arguments);
@@ -264,14 +275,25 @@ async function executerUnAppel(deps: DepsPasCsm, qui: AppelantCsm, appel: AppelD
   if (!outilsDuCsmConsole().includes(appel.outil)) {
     return refus(`Outil inconnu, ou fermé à l’accompagnement de la console : ${appel.outil}.`);
   }
+  const escalade = appel.outil === OUTIL_DE_L_ESCALADE;
+  // Une fiche notée mais illisible (une énumération du code a changé depuis) ne part pas : la demande part seule, et le
+  // journal le dit (relecture de la 4.6 a : elle disparaissait sans trace).
+  if (escalade && fiche !== null && fiche !== undefined && !ficheBesoinSchema.safeParse(fiche).success) {
+    deps.journaliser('csm_fiche_non_jointe', { tenantId: qui.tenantId, seanceId: qui.seanceId, raison: 'fiche illisible' });
+  }
   let r: ResultatOutilCsm;
   try {
-    r = await deps.outils.appeler(qui, appel.outil, args);
+    // 4.6 a : la demande au Support part avec la fiche de besoin de la séance, jointe ici ; le fil et l'accord gardent les
+    // arguments du modèle.
+    r = await deps.outils.appeler(qui, appel.outil, escalade ? avecLaFiche(args, fiche) : args);
   } catch (err) {
     deps.journaliser('csm_outil_en_panne', { err, tenantId: qui.tenantId, outil: appel.outil });
     return refus('L’outil est en panne : réessayez plus tard, ou continuez sans lui.');
   }
-  return avecSaCible(appel.outil, args, r);
+  const res = avecSaCible(appel.outil, args, r);
+  // Partie, et l'équipe propose des rendez-vous : le panneau montre le bouton sous la demande, le modèle le dit sans adresse.
+  const rendezVous = escalade && !res.erreur ? pageDeRendezVous(deps.lienRendezVous) : null;
+  return rendezVous === null ? res : { ...res, texte: `${LIGNE_RENDEZ_VOUS}\n${res.texte}`, rendezVous };
 }
 
 /**
@@ -477,9 +499,12 @@ export interface VueSeanceCsm {
   /**
    * L'appel qui attend l'accord : son outil, ses arguments en JSON compact (bornés), et sa destination à part, l'adresse
    * qu'il ouvrirait (`url`), qu'aucun remplissage des arguments ne pousse hors de la vue ; `null` quand l'appel n'en porte
-   * pas (un essai de connecteur : son adresse est celle du système, que le panneau nomme).
+   * pas (un essai de connecteur : son adresse est celle du système, que le panneau nomme). Pour une demande au Support,
+   * `fiche_jointe` : la fiche de besoin telle qu'elle partira avec, ou `null` si rien ne part avec (4.6 a).
    */
-  accord: { appel_id: string; outil: string; arguments: string; destination: string | null; raison: RaisonDAccord } | null;
+  accord: {
+    appel_id: string; outil: string; arguments: string; destination: string | null; raison: RaisonDAccord; fiche_jointe: string | null;
+  } | null;
   budget: EtatBudgetCsm;
   /**
    * L'outil que le prochain pas exécutera, pour que le panneau dise l'activité en clair (« Je crée le scénario… »)
@@ -550,7 +575,9 @@ export async function vueDeLaSeance(deps: DepsPasCsm, seance: SeanceCsm): Promis
     : ESSAIS_DE_CONNECTEUR.has(a.appel.outil) ? await destinationDuConnecteur(deps, seance.tenantId, a.appel) : destinationDe(a.appel.arguments);
   return {
     id: seance.id,
-    fil: vueDuFil(seance.fil),
+    // La page de réservation se relit à l'affichage (relecture de la 4.6 a) : changée ou retirée sur le conteneur, les
+    // boutons déjà montrés suivent, au lieu de garder l'ancienne adresse pendant la rétention de la séance.
+    fil: vueDuFil(seance.fil).map((e) => (e.role === 'outil' && e.rendez_vous !== null ? { ...e, rendez_vous: pageDeRendezVous(deps.lienRendezVous) } : e)),
     fiche: seance.fiche ?? null,
     en_cours: seance.bailJusqua !== null && seance.bailJusqua.getTime() > maintenantDe(deps).getTime(),
     suite_due: suiteDue(seance.fil),
@@ -558,6 +585,7 @@ export async function vueDeLaSeance(deps: DepsPasCsm, seance: SeanceCsm): Promis
       appel_id: a.appel.id, outil: a.appel.outil, arguments: argumentsMontres(a.appel.arguments), destination,
       // Un appel en attente d'accord qui ne sort pas est une écriture après une lecture de tiers (`raisonDAccord`).
       raison: raisonDAccord(a.appel.outil, seance.fil) ?? 'ecriture_apres_lecture',
+      fiche_jointe: a.appel.outil === OUTIL_DE_L_ESCALADE ? ficheJointe(a.appel.arguments, seance.fiche) : null,
     },
     budget: await etatDuBudget(deps.budget, seance.tenantId),
     prochain_outil: prochainOutil(seance.fil),

@@ -18,7 +18,7 @@ const client = (id: string, texte = 'bonjour'): EntreeFil => ({ id, role: 'clien
 const csm = (id: string, appels: Array<[string, string]> = [], texte: string | null = null): EntreeFil =>
   ({ id, role: 'csm', texte, appels: appels.map(([a, outil]) => ({ id: a, outil, arguments: '{}' })), le: LE });
 const outil = (id: string, appel: string, etat: EntreeOutil['etat'], resultat: string | null = 'ok'): EntreeOutil =>
-  ({ id, role: 'outil', appel_id: appel, outil: 'get_setup_state', etat, resultat, ecran: null, erreur: false, emmener: null, montrer: null, le: LE });
+  ({ id, role: 'outil', appel_id: appel, outil: 'get_setup_state', etat, resultat, ecran: null, erreur: false, emmener: null, montrer: null, rendez_vous: null, le: LE });
 
 describe('les appels en attente du dernier message du CSM', () => {
   it('sont ceux sans résultat terminal, dans l’ordre où il les a faits', () => {
@@ -128,7 +128,7 @@ describe('le fil relu en base', () => {
 
 describe('l’accord après une lecture de tiers (relecture de la 4.2)', () => {
   const lecture = (id: string, appel: string, outil: string, o: Partial<EntreeOutil> = {}): EntreeOutil =>
-    ({ id, role: 'outil', appel_id: appel, outil, etat: 'fait', resultat: 'Message du contact', ecran: null, erreur: false, emmener: null, montrer: null, le: LE, ...o });
+    ({ id, role: 'outil', appel_id: appel, outil, etat: 'fait', resultat: 'Message du contact', ecran: null, erreur: false, emmener: null, montrer: null, rendez_vous: null, le: LE, ...o });
 
   it('chaque lecture de tiers est un outil de la console', () => {
     const liste = outilsDuCsmConsole();

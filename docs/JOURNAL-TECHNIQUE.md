@@ -5,6 +5,21 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-10 : l'escalade vers l'équipe depuis la console (lot 4 du CSM, livraison 4.6 a)
+
+Décision de Julien du 2026-12-09 : une demande au Support part avec la fiche de besoin, et le lien de rendez-vous de
+l'équipe vit dans une variable du serveur, jamais dans le dépôt public. Livré : la console joint elle-même la fiche de la
+séance au message de `contact_support`, en texte lisible et dans la borne de l'outil (le modèle la recopiait et l'abrégeait
+de mémoire) ; `CSM_LIEN_RENDEZ_VOUS`, posée sur le conteneur, devient un bouton du panneau sous la demande partie, et le
+modèle le dit sans écrire d'adresse. La première version faisait refuser le démarrage de l'API en production à une adresse
+mal saisie : un bouton ne vaut pas une panne, elle est désormais ignorée et dite au journal. La relecture (aucun rouge,
+sept jaunes, tous corrigés avant le commit) : l'accord annonçait la fiche sans la montrer, et même quand il n'y en avait
+pas, alors qu'après une lecture de messages de tiers l'admin doit accorder ce qu'il voit (il voit désormais la fiche
+telle qu'elle partira) ; une fiche illisible disparaissait sans trace ; la racine d'un domaine était refusée en silence ;
+le libellé du bouton était écrit à trois endroits ; l'adresse restait figée dans le fil ; aucun test ne tenait « jamais un
+refus de démarrer » ; l'essai réel manquait (373). La 4.5, elle, est en production depuis ce jour (`e585fa589`, run
+48611672590, `/tunnel` en 401 sans session).
+
 ## 2026-12-10 : la page « Connecter WhatsApp » accompagnée par le CSM (lot 4 du CSM, livraison 4.5)
 
 Julien a tranché la manière : le CSM ne repose pas les questions du numéro dans le panneau, il accompagne la page, qui les

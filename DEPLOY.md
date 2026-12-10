@@ -13,6 +13,13 @@ déployée (étape « Charger les fiches d'aide de cette version »).
 - **Changer un secret** : Julien, dans le conteneur (variables secrètes, console de Scaleway) ET dans
   `/opt/messagingme/.env.prod` de la machine, puis les workers redémarrés : les deux partagent `ENCRYPTION_KEY` et
   `AUTH_SECRET`, et une différence casse le déchiffrement ou les sessions.
+- **La page de réservation de l'équipe** (`CSM_LIEN_RENDEZ_VOUS`, CSM de la console, 4.6 a) : une adresse https
+  (`https://hote/chemin`, ou la racine d'un domaine), 500 caractères au plus, posée par
+  Julien sur le conteneur `mba-api` SEULEMENT (seule l'API la lit ; jamais dans le dépôt, qui est public). Vide, le
+  panneau ne montre pas le bouton de rendez-vous sous une demande au Support, et l'équipe en propose un en réponse.
+  Une adresse qui n'est pas en https est ignorée (aucun bouton) et le journal de l'API le dit au démarrage
+  (`csm_lien_rendez_vous_ignore`) ; elle ne bloque jamais le démarrage. Changée ou retirée, les boutons déjà montrés
+  suivent : le panneau relit l'adresse du moment.
 - **Les conversions de nos publicités** (pixel, lot 2, `src/pub/`), allumées : `META_PIXEL_ID` (public,
   `430064039366684`) et `META_CAPI_TOKEN` vivent dans `/opt/messagingme/.env.prod` SEULEMENT (seuls les workers
   envoient ; l'API réserve sans elles). Un seul des deux : éteint, sans refus au démarrage. 🔴 `META_CAPI_TOKEN` est une

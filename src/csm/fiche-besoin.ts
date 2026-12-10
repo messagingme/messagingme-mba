@@ -102,3 +102,43 @@ export const SCHEMA_FICHE_BESOIN: Record<string, unknown> = (() => {
   return schema;
 })();
 
+/** L'état d'une action, dit comme le panneau le dit. */
+const ETAT_LISIBLE: Readonly<Record<(typeof ETATS_ACTION)[number], string>> = {
+  propose: 'proposée', valide: 'validée', construit: 'construite', teste: 'testée', en_ligne: 'en ligne',
+};
+
+/** En deçà, la place ne suffit pas à une fiche utile : on ne joint rien plutôt qu'un début de phrase. */
+const FICHE_TEXTE_MIN = 60;
+
+/**
+ * LA FICHE EN TEXTE, POUR L'ÉQUIPE (lot 4 du CSM, livraison 4.6 a, l'escalade) : la fiche de la séance, relue par son schéma
+ * (elle vient d'un modèle, stockée sans garde), dite en lignes que l'équipe lit sans outil. Elle part avec une demande au
+ * Support, à la suite du message du CSM, et doit tenir dans ce qui reste de sa borne : au-delà de `max` caractères, elle est
+ * coupée et le dit ; sous `FICHE_TEXTE_MIN`, ou illisible, ou absente, rien (le message part seul).
+ */
+export function ficheEnTexte(brut: unknown, max: number): string {
+  const lu = ficheBesoinSchema.safeParse(brut);
+  if (!lu.success || max < FICHE_TEXTE_MIN) return '';
+  const f = lu.data;
+  const puces = (titre: string, lignes: readonly string[]) => (lignes.length === 0 ? [] : [`${titre} :`, ...lignes.map((l) => `- ${l}`)]);
+  const choisi = f.niveau_choisi === null ? undefined : f.niveaux_proposes[f.niveau_choisi - 1];
+  const lignes = [
+    `Demande : ${f.demande}`,
+    `Besoin reconnu : ${f.besoin ?? 'hors du catalogue, ou pas encore reconnu'}`,
+    `Espace : ${f.contexte.espace ?? 'nom illisible'} (offre ${f.contexte.offre ?? 'illisible'}, étape ${f.contexte.etape}, mode ${f.mode})`,
+    ...puces('Alertes', f.contexte.alertes),
+    ...puces('Outils du client', f.outils_du_client.map((o) => `${o.outil} (${o.famille}${o.offre === null ? '' : `, ${o.offre}`})`)),
+    ...puces('Prérequis vérifiés', f.prerequis_verifies.map((p) => `${p.quoi} : ${p.rempli ? 'rempli' : 'non rempli'} (${p.verifie_par})`)),
+    ...puces('Niveaux proposés', f.niveaux_proposes.map((n, i) => `${i + 1}. ${n.titre} (offre ${n.offre}) : ${n.limites}`)),
+    `Niveau choisi : ${choisi === undefined ? 'aucun' : choisi.titre}`,
+    ...puces('Plan', f.plan),
+    ...puces('Actions', f.actions.map((a) => `${a.quoi} (${ETAT_LISIBLE[a.etat]})`)),
+    ...puces('Écrans', f.ecrans.map((e) => `${e.quoi} : ${e.ou}`)),
+    ...puces('Questions ouvertes', f.questions_ouvertes),
+  ];
+  const texte = lignes.join('\n');
+  if (texte.length <= max) return texte;
+  const fin = '\n[fiche coupée]';
+  return `${texte.slice(0, max - fin.length).trimEnd()}${fin}`;
+}
+

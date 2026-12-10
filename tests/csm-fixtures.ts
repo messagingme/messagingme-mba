@@ -137,6 +137,8 @@ export function monter(o: { plafondEuros?: number; acces?: 'ok' | 'epuise' | 'pl
   const journal: string[] = [];
   const deps: DepsPasCsm = {
     seances, budget, outils, nomDuModele: 'anthropic/claude-sonnet-5.5', appUrl: 'https://console.example',
+    // 4.6 a : sans page de réservation par défaut ; un test la pose sur `deps`.
+    lienRendezVous: null,
     maintenant: () => horloge,
     journaliser: (m) => { journal.push(m); },
     modele: {

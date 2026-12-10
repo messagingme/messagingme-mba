@@ -158,6 +158,14 @@ describe('gardes de config en production', () => {
     expect(schema.safeParse(prodEnv).success).toBe(true);
   });
 
+  it('🔴 la page de réservation de l’équipe ne fait JAMAIS refuser le démarrage, même mal saisie (4.6 a)', () => {
+    // Un bouton ne vaut pas une panne : une adresse invalide est ignorée et dite au journal (`src/index.ts`), jamais refusée ici.
+    asProd();
+    for (const lien of ['', 'https://rdv.exemple.test/equipe', 'http://rdv.exemple.test/equipe', 'n’importe quoi', `https://x.test/${'a'.repeat(600)}`]) {
+      expect(schema.safeParse({ ...prodEnv, CSM_LIEN_RENDEZ_VOUS: lien }).success, lien.slice(0, 40)).toBe(true);
+    }
+  });
+
   it('🔴 la ligne du partenaire : adresse https, émetteur et secret ensemble, ou aucun (plan du 2026-11-12)', () => {
     // Valeurs fabriquées : aucune vraie adresse ni vrai secret du partenaire dans le dépôt.
     asProd();

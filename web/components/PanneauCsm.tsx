@@ -7,6 +7,7 @@ import { useT } from '@/lib/i18n';
 import { blocsDuCsm, lienAOuvrir, segmentsDuCsm } from '@/lib/csm-texte';
 import { blocDuMessage, demandeLEssai, estUnGeste, PAGE_DU_OUI, zoneCsm } from '@/lib/partage/cibles-console';
 import { accompagneLeTunnel, CSM_TUNNEL_EVENT, PAGE_DU_TUNNEL, type EtapeAffichee } from '@/lib/partage/tunnel-csm';
+import { LIBELLE_RENDEZ_VOUS, pageDeRendezVous } from '@/lib/partage/rendez-vous';
 import { inputCls } from '@/lib/ui';
 import { ApiError, ECRITURE_REUSSIE_EVENT } from '@/lib/http';
 import { CATALOGUE_MCP } from '@/lib/partage/catalogue-mcp';
@@ -14,7 +15,7 @@ import {
   accorderAuCsm, CSM_ECRAN_A_JOUR_EVENT, CSM_ESSAI_EVENT, ecrireAuCsm, essaiAuCsm, fermerSeanceCsm, lireSeanceCsm, ouvrirSeanceCsm,
   pasDuCsm, tunnelAuCsm, type EcranCsm, type EntreeCsm, type EssaiCsm, type EtatActionCsm, type SeanceCsm,
 } from '@/lib/api-csm';
-import { Bouton } from '@/components/Bouton';
+import { Bouton, classesBouton } from '@/components/Bouton';
 import { CadreRepere } from '@/components/CadreRepere';
 import { FlecheRepere, LARGEUR_GUIDAGE_MIN } from '@/components/FlecheRepere';
 import { Icone } from '@/components/Icone';
@@ -57,6 +58,7 @@ const VERBES: Readonly<Record<string, readonly [string, string]>> = {
   create_field: ['Je crée un champ de fiche', 'Creating a contact field'],
   test_connector_system: ['J’essaie votre système', 'Testing your system'],
   test_connector_call: ['J’essaie l’appel de votre système', 'Testing the call to your system'],
+  contact_support: ['J’écris à l’équipe Messaging Me', 'Writing to the Messaging Me team'],
   get_messages: ['Je lis des messages de vos contacts', 'Reading your contacts’ messages'],
   get_conversation: ['Je lis une conversation', 'Reading a conversation'],
   list_conversations: ['Je lis vos conversations', 'Reading your conversations'],
@@ -790,21 +792,30 @@ export function PanneauCsm({ tenantId, ecranCle, onFermer }: { tenantId: string;
           }
           const lien = e.emmener ?? (e.ecran ? cheminDe(e.ecran) : null);
           const cible = e.montrer ?? null;
+          const rendezVous = pageDeRendezVous(e.rendez_vous);
           return (
-            // La ligne de l'action : d'elle part la flèche vers ce qu'elle a fait (4.4 c).
-            <p key={e.id} className={`flex items-center gap-1.5 text-xs ${e.erreur ? 'text-danger-700' : 'text-ink-500'}`} data-testid="csm-outil" data-fleche-source={`outil:${e.id}`}>
-              <Icone nom={e.erreur ? 'attention' : e.etat === 'fait' ? 'valide' : 'chrono'} taille="petite" />
-              <span>{libelleOutil(e.outil, t)}</span>
-              {e.etat === 'refuse' && <span>{t('(refusé)', '(refused)')}</span>}
-              {aJour.has(e.id) && <span data-testid="csm-ecran-a-jour">{t('· écran à jour', '· screen updated')}</span>}
-              {lien && cible === null && <Link href={lien} className="text-brand-700 underline">{t('voir', 'view')}</Link>}
-              {/* « voir » y ramène, l'élément entouré et la flèche tirée de cette ligne, comme au moment de l'action. */}
-              {lien && cible !== null && (
-                <button type="button" data-testid="csm-outil-voir" onClick={() => revoir(lien, cible, `outil:${e.id}`)} className="text-brand-700 underline">
-                  {t('voir', 'view')}
-                </button>
+            <Fragment key={e.id}>
+              {/* La ligne de l'action : d'elle part la flèche vers ce qu'elle a fait (4.4 c). */}
+              <p className={`flex items-center gap-1.5 text-xs ${e.erreur ? 'text-danger-700' : 'text-ink-500'}`} data-testid="csm-outil" data-fleche-source={`outil:${e.id}`}>
+                <Icone nom={e.erreur ? 'attention' : e.etat === 'fait' ? 'valide' : 'chrono'} taille="petite" />
+                <span>{libelleOutil(e.outil, t)}</span>
+                {e.etat === 'refuse' && <span>{t('(refusé)', '(refused)')}</span>}
+                {aJour.has(e.id) && <span data-testid="csm-ecran-a-jour">{t('· écran à jour', '· screen updated')}</span>}
+                {lien && cible === null && <Link href={lien} className="text-brand-700 underline">{t('voir', 'view')}</Link>}
+                {/* « voir » y ramène, l'élément entouré et la flèche tirée de cette ligne, comme au moment de l'action. */}
+                {lien && cible !== null && (
+                  <button type="button" data-testid="csm-outil-voir" onClick={() => revoir(lien, cible, `outil:${e.id}`)} className="text-brand-700 underline">
+                    {t('voir', 'view')}
+                  </button>
+                )}
+              </p>
+              {/* 4.6 a : la demande au Support partie, la page de réservation de l'équipe, en bouton, dans un autre onglet. */}
+              {rendezVous && (
+                <a href={rendezVous} target="_blank" rel="noopener noreferrer" data-testid="csm-rendez-vous" className={`self-start ${classesBouton('principal', 'petite')}`}>
+                  {t(LIBELLE_RENDEZ_VOUS.fr, LIBELLE_RENDEZ_VOUS.en)}
+                </a>
               )}
-            </p>
+            </Fragment>
           );
         })}
         {note && <p className="text-xs text-ink-500" data-testid="csm-note">{note}</p>}
@@ -835,9 +846,19 @@ export function PanneauCsm({ tenantId, ecranCle, onFermer }: { tenantId: string;
           </p>
           <p className="mt-1 text-ink-900">{libelleOutil(seance.accord.outil, t)}</p>
           {seance.accord.destination && <p className="mt-1 break-all font-medium text-ink-900" data-testid="csm-accord-destination">{seance.accord.destination}</p>}
+          {/* 4.6 a : ce qui part en plus du message, quand quelque chose part, et ce que c'est (relecture de la 4.6 a : l'admin
+              accorde ce qu'il voit, fiche comprise). */}
+          {seance.accord.fiche_jointe && (
+            <p className="mt-1 text-xs text-ink-700" data-testid="csm-accord-fiche">
+              {t('La fiche de besoin de cet accompagnement part avec la demande : elle est dans le détail.', 'The needs sheet of this session is sent with the request: it is in the details.')}
+            </p>
+          )}
           <details className="mt-1 text-xs text-ink-700">
             <summary className="cursor-pointer">{t('Le détail', 'Details')}</summary>
             <pre className="mt-1 max-h-32 overflow-auto whitespace-pre-wrap break-all" data-testid="csm-accord-arguments">{seance.accord.arguments}</pre>
+            {seance.accord.fiche_jointe && (
+              <pre className="mt-1 max-h-48 overflow-auto whitespace-pre-wrap break-words border-t border-alerte-300 pt-1" data-testid="csm-accord-fiche-texte">{seance.accord.fiche_jointe}</pre>
+            )}
           </details>
           <div className="mt-2 flex gap-2">
             <Bouton taille="petite" onClick={() => void repondreAccord(true)} disabled={accordEnCours} enCours={accordEnCours} data-testid="csm-accorder">{t('Autoriser', 'Allow')}</Bouton>

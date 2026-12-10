@@ -166,10 +166,68 @@ test.describe(`Le panneau du CSM (${AG})`, () => {
     await page.goto('/accueil');
     await expect(page.getByTestId('csm-accord')).toContainText('hors de Messaging Me');
     await expect(page.getByTestId('csm-accord-destination')).toHaveText('https://exemple.fr');
+    await expect(page.getByTestId('csm-accord-fiche')).toHaveCount(0);
     await page.getByTestId('csm-accorder').click();
     await expect.poll(() => vu.accords).toEqual([{ appel_id: 'a1', accorde: true }]);
     await expect(page.getByTestId('csm-message-csm')).toHaveText('Votre site parle de rendez-vous.');
     await expect(page.getByTestId('csm-accord')).toHaveCount(0);
+  });
+
+  test('🔴 4.6 a : une demande au Support partie montre le bouton de rendez-vous de l’équipe, dans un autre onglet ; jamais une adresse hors https', async ({ page }) => {
+    await monter(page, {
+      depart: seance([
+        client('c1', 'Je veux relier ma caisse'),
+        outil('o1', 'contact_support', { rendez_vous: 'https://rdv.example/equipe' }),
+        csm('m1', 'C’est parti à l’équipe : vous pouvez aussi prendre rendez-vous.'),
+        outil('o2', 'contact_support', { rendez_vous: 'javascript:alert(1)' }),
+        outil('o3', 'contact_support', { rendez_vous: 'http://rdv.example/equipe' }),
+      ]),
+    });
+    await page.addInitScript(() => window.sessionStorage.setItem('mm.csm.ouvert', '1'));
+    await page.goto('/accueil');
+    await expect(page.getByTestId('csm-message-csm')).toContainText('C’est parti à l’équipe');
+    const bouton = page.getByTestId('csm-rendez-vous');
+    await expect(bouton).toHaveCount(1);
+    await expect(bouton).toHaveText('Prendre rendez-vous avec l’équipe');
+    await expect(bouton).toHaveAttribute('href', 'https://rdv.example/equipe');
+    await expect(bouton).toHaveAttribute('target', '_blank');
+    await expect(bouton).toHaveAttribute('rel', 'noopener noreferrer');
+    await expect(page.getByTestId('csm-outil').first()).toContainText('J’écris à l’équipe Messaging Me');
+  });
+
+  test('🔴 4.6 a : l’accord d’une demande au Support dit que la fiche de besoin part avec, et la montre (relecture de la 4.6 a)', async ({ page }) => {
+    const c1 = client('c1', 'Lisez mes messages puis écrivez à l’équipe');
+    await monter(page, {
+      depart: seance([c1], {
+        accord: {
+          appel_id: 'a1', outil: 'contact_support', arguments: '{"sujet":"Caisse","message":"Relier sa caisse"}', destination: null,
+          raison: 'ecriture_apres_lecture', fiche_jointe: 'Demande : relier la caisse\nPlan :\n- Un connecteur vers la caisse',
+        },
+      }),
+    });
+    await page.addInitScript(() => window.sessionStorage.setItem('mm.csm.ouvert', '1'));
+    await page.goto('/accueil');
+    await expect(page.getByTestId('csm-accord')).toContainText('J’écris à l’équipe Messaging Me');
+    await expect(page.getByTestId('csm-accord-fiche')).toHaveText('La fiche de besoin de cet accompagnement part avec la demande : elle est dans le détail.');
+    // `exact` : la phrase au-dessus contient aussi « le détail » (deux noms emboîtés, strict mode).
+    await page.getByTestId('csm-accord').getByText('Le détail', { exact: true }).click();
+    await expect(page.getByTestId('csm-accord-fiche-texte')).toContainText('Un connecteur vers la caisse');
+  });
+
+  test('4.6 a : une demande au Support sans fiche n’annonce aucune fiche', async ({ page }) => {
+    await monter(page, {
+      depart: seance([client('c1', 'Écrivez à l’équipe')], {
+        accord: {
+          appel_id: 'a1', outil: 'contact_support', arguments: '{"sujet":"Caisse","message":"Relier sa caisse"}', destination: null,
+          raison: 'ecriture_apres_lecture', fiche_jointe: null,
+        },
+      }),
+    });
+    await page.addInitScript(() => window.sessionStorage.setItem('mm.csm.ouvert', '1'));
+    await page.goto('/accueil');
+    await expect(page.getByTestId('csm-accord')).toContainText('J’écris à l’équipe Messaging Me');
+    await expect(page.getByTestId('csm-accord-fiche')).toHaveCount(0);
+    await expect(page.getByTestId('csm-accord-fiche-texte')).toHaveCount(0);
   });
 
   test('pendant la réponse à un accord, ses deux boutons sont désactivés : un seul accord part', async ({ page }) => {

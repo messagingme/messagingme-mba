@@ -636,6 +636,14 @@ export const schema = z.object({
   /** Les jours sans activité au-delà desquels une séance du CSM de la console est effacée (le balayage du worker). */
   CSM_SEANCES_RETENTION_DAYS: z.coerce.number().int().min(1).default(30),
   /**
+   * La page de réservation de l'équipe (4.6 a), une adresse https : le panneau du CSM la montre en bouton sous une demande au
+   * Support partie. 🔴 Jamais dans le dépôt, qui est public (décision de Julien du 2026-12-09) : elle se pose sur le
+   * conteneur. Vide : pas de bouton, l'équipe propose un rendez-vous en réponse. Pas une adresse https (un hôte, et au
+   * besoin un chemin : `pageDeRendezVous`) : ignorée (aucun bouton) et
+   * dite au journal au démarrage (`csm_lien_rendez_vous_ignore`), jamais un refus de démarrer pour un bouton.
+   */
+  CSM_LIEN_RENDEZ_VOUS: z.string().trim().default(''),
+  /**
    * Le plafond de sécurité de l'IA d'une Entreprise, en euros par mois de Paris (décision de Julien du 2026-11-02, plan
    * de l'Entreprise illimitée, lot B). Son Crédit IA est illimité et facturé au contrat, mais chaque appel nous est
    * facturé par Vercel au fil de l'eau : ce plafond arrête l'IA d'un espace qui s'emballe (un agent qui répond à un robot,
