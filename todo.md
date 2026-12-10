@@ -68,6 +68,19 @@ n'en sait rien. À reprendre dans la session « Reprise CSM virtuel », lot 4 :
 - **Deux onglets sur la même séance ouvrent deux fois l'écran où le CSM emmène** (chacun son `router.push`) : le bail
   sérialise les pas, rien ne se fait deux fois côté serveur ; seule la navigation se répète.
 
+## 🟡 Le banc du CSM contre la console (4.6 c, en attente d'un essai qui le justifie)
+
+Décision de Julien du 2026-12-10 : ses essais réels d'abord ; le banc ne se construit que si l'un d'eux montre que
+Sonnet construit mal (la délégation de la construction à Opus en dépend). Ni le CSM de la console ni ses routes ne
+s'ouvrent sans une connexion d'administrateur, d'où deux voies, pesées le même jour :
+
+- **En production** : le vrai CSM dans l'image en service, sur la machine des workers, contre la SANDBOX, les sept
+  séances de `src/csm/banc.ts` jouées et jugées (client simulé et juge par le Gateway). Il faut sortir le câblage du CSM
+  de `src/index.ts` (un constructeur que le script réutilise) ; il crée de vrais objets dans la SANDBOX ; environ 20 à
+  60 € de modèle (médiane du banc du lot 3 : 2,74 € la séance) et une journée de travail.
+- **En local, outils simulés** : la consigne et le vrai modèle, des résultats d'outils inventés ; il juge la conversation
+  et le choix des outils, rien n'est écrit, quelques euros, une demi-journée ; il ne dit pas si la construction réussit.
+
 ## 🟡 Le CSM de la console, livraisons 4.4 f et 4.5 : ce qui reste (2026-12-10)
 
 La 4.5 a fermé six jaunes de la relecture de la 4.4 f (l'essai demandé avant un outil, les essais perdus, le brouillon

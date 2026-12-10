@@ -276,5 +276,7 @@ contre le CSM de la console.
 - `features.md`, une fiche d'aide « Se faire accompagner », le manuel, la vitrine si elle en parle (une fonction livrée
   embarque tout).
 - Le banc du lot 3 rejoue ses séances contre l'agent de la console ; la délégation de la construction à Opus n'entre que
-  si le banc montre que Sonnet construit mal.
+  si le banc montre que Sonnet construit mal. **Décision de Julien du 2026-12-10 : ses essais réels d'abord** (371 à 373,
+  puis l'essai final) ; pas de banc tant qu'un essai ne montre pas une construction ratée. Les voies et leur prix sont au
+  backlog (`todo.md`), prêtes si un essai le justifie.
 - L'essai réel qui clôt le lot (ci-dessus).
