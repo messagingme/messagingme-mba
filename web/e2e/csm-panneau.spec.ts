@@ -41,7 +41,8 @@ async function monter(page: Page, o: {
   /** Un pas répond après ce délai : le temps de marquer l'écran avant qu'un outil ne l'écrive. */
   delaiPas?: number;
 } = {}) {
-  const vu = { messages: [] as unknown[], accords: [] as unknown[], lectures: 0, ouvertures: 0, pas: 0 };
+  /** `instants` : quand chaque pas est demandé (la pause après une action montrée, 4.4 c). */
+  const vu = { messages: [] as unknown[], accords: [] as unknown[], lectures: 0, ouvertures: 0, pas: 0, instants: [] as number[] };
   let courante: Seance = o.depart ?? seance([]);
   const pas = [...(o.pas ?? [])];
   await page.addInitScript((r) => window.localStorage.setItem('mba.session', JSON.stringify({ token: 't', email: 'lea@e2e.test', role: r, tenantId: 't-e2e' })), o.role ?? 'admin');
@@ -68,6 +69,7 @@ async function monter(page: Page, o: {
       }
       if (url.endsWith('/pas')) {
         vu.pas += 1;
+        vu.instants.push(Date.now());
         if (o.delaiPas) await new Promise((r) => setTimeout(r, o.delaiPas));
         if (o.pasSansFin) return json({ seance: { ...courante, suite_due: true }, suite: true });
         const p = pas.shift();
@@ -127,7 +129,8 @@ test.describe(`Le panneau du CSM (${AG})`, () => {
     await expect(page).toHaveURL(/\/campaigns/);
     // Le panneau a suivi l'écran : la coquille de Campagnes le remonte ouvert, il relit la séance au serveur.
     await expect(page.getByTestId('colonne-csm')).toBeVisible();
-    await expect(page.getByTestId('csm-message-csm').last()).toHaveText('Voici vos campagnes.');
+    // L'action montrée reste trois secondes à l'écran avant le pas suivant (4.4 c) : la réponse arrive après.
+    await expect(page.getByTestId('csm-message-csm').last()).toHaveText('Voici vos campagnes.', { timeout: 15_000 });
     await expect(page.getByTestId('csm-outil').first()).toContainText('Je lis votre espace');
     expect(vu.pas).toBe(5);
   });
@@ -313,13 +316,71 @@ test.describe(`Le panneau du CSM (${AG})`, () => {
     });
     await page.addInitScript(() => window.sessionStorage.setItem('mm.csm.ouvert', '1'));
     await page.goto('/accueil');
-    await expect(page.getByTestId('csm-message-csm')).toBeVisible();
-    // Le cadre de `montrer` reste : le message neuf ne l'a pas remplacé par un cadre invisible.
+    await expect(page.getByTestId('csm-message-csm')).toBeVisible({ timeout: 15_000 });
+    // Le cadre de `montrer` reste, et sa flèche part de la ligne de l'outil (4.4 c) : le message neuf ne les a pas remplacés
+    // par un cadre invisible.
     await expect(page.getByTestId('csm-cadre')).toHaveAttribute('data-cible', 'accueil-sans-numero');
-    await expect(page.getByTestId('csm-fleche')).toHaveCount(0);
+    await expect(page.getByTestId('csm-fleche')).toHaveAttribute('data-cible', 'accueil-sans-numero');
     await page.locator('[data-fleche-source="m1:0"]').click();
     await expect(page.getByTestId('csm-note')).toContainText('pas affichée');
     await expect(page).toHaveURL(/\/accueil$/);
+  });
+
+  test('🔴 4.4 c : une écriture ouvre l’écran où elle se fait, entoure ce qu’elle a fait, tire la flèche de sa ligne, et laisse le temps de le voir', async ({ page }) => {
+    const c1 = client('c1', 'Branchez mon numéro');
+    // L'écriture telle que le pas l'a posée (son écran, sa cible) : la carte de l'Accueil d'un espace sans numéro.
+    const ecrit = outil('o1', 'request_number_code', { emmener: '/accueil', montrer: 'accueil-sans-numero' });
+    const vu = await monter(page, {
+      depart: seance([c1], { suite_due: true }),
+      pas: [ok(seance([c1, ecrit], { suite_due: true }), true), ok(seance([c1, ecrit, csm('m1', 'Le code arrive sur votre numéro.')]), false)],
+    });
+    await page.addInitScript(() => window.sessionStorage.setItem('mm.csm.ouvert', '1'));
+    await page.goto('/campaigns');
+    await expect(page).toHaveURL(/\/accueil$/);
+    await expect(page.getByTestId('csm-cadre')).toHaveAttribute('data-cible', 'accueil-sans-numero');
+    await expect(page.getByTestId('csm-fleche')).toHaveAttribute('data-cible', 'accueil-sans-numero');
+    await expect(page.locator('[data-fleche-source="outil:o1"]')).toBeVisible();
+    await expect(page.getByTestId('csm-message-csm')).toContainText('Le code arrive', { timeout: 15_000 });
+    // La pause : le pas suivant n'est parti qu'une fois l'action restée à l'écran (trois secondes), même à travers le
+    // changement d'écran qui remonte le panneau.
+    expect(vu.instants).toHaveLength(2);
+    expect(vu.instants[1]! - vu.instants[0]!).toBeGreaterThanOrEqual(2500);
+  });
+
+  test('🔴 4.4 c : une écriture ne quitte pas une page où la personne a saisi quelque chose, même sans le focus ; le « voir » reste', async ({ page }) => {
+    const c1 = client('c1', 'Branchez mon numéro');
+    const ecrit = outil('o1', 'request_number_code', { emmener: '/accueil', montrer: 'accueil-sans-numero' });
+    const vu = await monter(page, {
+      depart: seance([c1]),
+      apresMessage: seance([c1, client('c2', 'Et maintenant ?')], { suite_due: true }),
+      pas: [ok(seance([c1, client('c2', 'Et maintenant ?'), ecrit], { suite_due: true }), true), ok(seance([c1, client('c2', 'Et maintenant ?'), ecrit, csm('m1', 'Le code arrive.')]), false)],
+    });
+    await page.addInitScript(() => window.sessionStorage.setItem('mm.csm.ouvert', '1'));
+    // La page Support (son formulaire) : la personne y écrit, puis écrit au panneau, et le focus quitte la page.
+    await page.goto('/support');
+    await page.getByTestId('support-sujet').fill('Un brouillon à ne pas perdre');
+    await page.getByTestId('csm-saisie').fill('Et maintenant ?');
+    await page.getByTestId('csm-envoyer').click();
+    await expect(page.getByTestId('csm-message-csm')).toContainText('Le code arrive', { timeout: 15_000 });
+    // L'écran est resté, la saisie aussi ; la ligne de l'action porte son « voir ».
+    await expect(page).toHaveURL(/\/support$/);
+    await expect(page.getByTestId('support-sujet')).toHaveValue('Un brouillon à ne pas perdre');
+    await expect(page.getByTestId('csm-outil-voir')).toBeVisible();
+    expect(vu.pas).toBe(2);
+  });
+
+  test('🔴 4.4 c : le « voir » d’une action la remontre, son écran rouvert et sa flèche tirée de sa ligne', async ({ page }) => {
+    const ecrit = outil('o1', 'request_number_code', { emmener: '/accueil', montrer: 'accueil-sans-numero' });
+    await monter(page, { depart: seance([client('c1', 'Branchez mon numéro'), ecrit, csm('m1', 'C’est prêt.')]) });
+    await page.addInitScript(() => window.sessionStorage.setItem('mm.csm.ouvert', '1'));
+    await page.goto('/campaigns');
+    // Une action déjà là au chargement ne se rejoue pas d'elle-même.
+    await expect(page.getByTestId('csm-outil-voir')).toBeVisible();
+    await expect(page.getByTestId('csm-fleche')).toHaveCount(0);
+    await page.getByTestId('csm-outil-voir').click();
+    await expect(page).toHaveURL(/\/accueil$/);
+    await expect(page.getByTestId('csm-cadre')).toHaveAttribute('data-cible', 'accueil-sans-numero');
+    await expect(page.getByTestId('csm-fleche')).toHaveAttribute('data-cible', 'accueil-sans-numero');
   });
 
   test('🔴 une phrase liée à une zone d’un AUTRE écran : son clic l’ouvre, puis la flèche et le cadre la trouvent', async ({ page }) => {

@@ -26,6 +26,7 @@ import { EditeurFiltreAnalyse, type FiltreAnalyseValide } from '@/components/Edi
 import { champsPourOperateurs, decrireFiltreAnalyse, filtreAnalyseParDefaut } from '@/lib/champs-fiche';
 import { useChampsFiltrables } from '@/lib/use-champs-filtrables';
 import { OPERATEURS_CONVERSATION_ANALYSEE, OPERATEURS_DEVIENT } from '@/lib/api/integrations';
+import { TESTID_CSM } from '@/lib/partage/cibles-console';
 
 /**
  * SCÉNARIO > AUTOMATION > AUTRES (menu « Scénario », lot 7) : les automations qui lancent un scénario du Builder. Les
@@ -844,7 +845,7 @@ function AutomationsInner({ session }: { session: Session }) {
             </thead>
             <tbody>
               {items.map((a) => (
-                <tr key={a.id} className="border-b border-ink-50 last:border-0">
+                <tr key={a.id} data-testid={TESTID_CSM.automationLigne(a.id)} className="border-b border-ink-50 last:border-0">
                   <td className="px-4 py-2 font-medium text-ink-900">
                     {a.name}
                     {a.avertissementFenetre && (

@@ -27,6 +27,7 @@ import {
   FONCTIONS_OFFRE, NOMS_OFFRES, libelleFonction, nomDeLOffre, offreQuiOuvre,
   type FonctionOffre, type LimitesOffre, type NomOffre, type VueOffre,
 } from '@/lib/offre';
+import { TESTID_CSM } from '@/lib/partage/cibles-console';
 
 /**
  * L'OFFRE DE L'ESPACE (lot 6, tâche 7) : ce que l'espace consomme de ses limites, la grille des offres, et
@@ -349,7 +350,7 @@ function OffreInner({ session, vue, retour }: { session: Session; vue: VueOffre 
       </section>
 
       {suivante && (
-        <section className="flex flex-wrap items-center gap-3 rounded-carte border border-ink-200 bg-white p-5" data-testid="offre-passer">
+        <section className="flex flex-wrap items-center gap-3 rounded-carte border border-ink-200 bg-white p-5" data-testid={TESTID_CSM.passerAuPro}>
           <p className="min-w-0 flex-1 text-sm text-ink-500">
             {/* Les arguments du Pro resserré (spec offres v2, livraison 5) : ses contacts se lisent dans la grille du serveur, qui
                 peut encore les dire sans limite (une API plus ancienne que la console). */}

@@ -75,8 +75,8 @@ ce qui part à ses clients. Le but est son autonomie : à la fin, elle sait où 
 ## Mener l’entretien
 
 1. **Découvrir.** Laissez la personne dire sa demande dans ses mots, et notez-la telle quelle dans la fiche.
-   Reconnaissez le besoin du catalogue à ses déclencheurs, puis posez ses questions de découverte, une ou deux à la
-   fois. Quand le besoin s’appuie sur un outil qu’elle a déjà (son agenda), demandez lequel et avec quelle offre,
+   Reconnaissez le besoin du catalogue à ses déclencheurs, puis posez ses questions de découverte, une seule à la
+   fois (à deux, elle ne répond qu’à l’une). Quand le besoin s’appuie sur un outil qu’elle a déjà (son agenda), demandez lequel et avec quelle offre,
    notez-le dans la fiche, et lisez sa ligne dans « Les outils du client » avant de proposer quoi que ce soit. Ne
    devinez rien de ce qu’elle sait : l’adresse de son site, les pages à donner, son outil, le réglage d’un tiers.
 2. **Qualifier.** Vérifiez chaque prérequis par l’outil de lecture que le catalogue lui donne, jamais de mémoire ni
@@ -124,7 +124,7 @@ Un agent parle à la place de la personne : il se construit avec elle, en trois 
 son oui.
 
 1. La solution en une phrase, et ses niveaux.
-2. Ses choix, une ou deux questions à la fois : ce que l’agent doit savoir (l’adresse de son site, les pages à
+2. Ses choix, une question à la fois : ce que l’agent doit savoir (l’adresse de son site, les pages à
    donner, ses documents, sa FAQ), ses questions et leur formulation, son ton, ce qu’il fait de ce qu’il ne sait pas
    traiter, et qui reprend la conversation après lui.
 3. Le résultat montré : ses questions telles qu’il les pose et deux conversations d’essai (`test_agent`), puis

@@ -52,6 +52,17 @@ describe('les phrases liées à une zone de la console', () => {
     expect(segmentsDuCsm('[x](repere:Choisir-Repondeur)')).toEqual([{ texte: '[x](repere:Choisir-Repondeur)' }]);
     expect(segmentsDuCsm('[x](repere:choisir_repondeur')).toEqual([{ texte: '[x](repere:choisir_repondeur' }]);
   });
+
+  it('4.4 c : un lien `objet:` se garde entier, un uuid seul ; rien d’autre ne passe pour un objet', () => {
+    const id = '0f8c2a4e-1b3d-4c5e-8f9a-0b1c2d3e4f5a';
+    expect(segmentsDuCsm(`Voici [l’agent « Accueil »](objet:agent:${id}).`)).toEqual([
+      { texte: 'Voici ' }, { texte: 'l’agent « Accueil »', repere: `objet:agent:${id}` }, { texte: '.' },
+    ]);
+    // Un identifiant qui n'est pas un uuid, une majuscule, un sélecteur glissé : du texte.
+    for (const lien of ['[x](objet:agent:12)', `[x](objet:Agent:${id})`, `[x](objet:agent:${id}"])`, `[x](objet:agent:${id.toUpperCase()})`]) {
+      expect(segmentsDuCsm(lien), lien).toEqual([{ texte: lien }]);
+    }
+  });
 });
 
 describe('la première phrase liée d’un message, comme le panneau la rend', () => {

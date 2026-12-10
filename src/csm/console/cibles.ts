@@ -1,0 +1,171 @@
+import {
+  CHEMIN_CSM, estCleSure, estIdCsm, OBJETS_CSM, TESTID_CSM, TESTID_DES_REPERES, type CibleConsole, type OngletAgentCsm,
+} from '../../../web/lib/partage/cibles-console';
+
+/**
+ * 🔴 CHAQUE ACTION DU CSM MONTRÉE LÀ OÙ ELLE SE FAIT (lot 4 du CSM virtuel, livraison 4.4 c). La règle, de Julien à
+ * l'essai 369 : « quand l'agent fait quelque chose, il doit ouvrir l'écran où ça se fait et highlighter le plus
+ * possible ». Pour chaque outil d'écriture du CSM de la console : l'écran à ouvrir, et l'élément à y entourer, lus dans
+ * les arguments de l'appel ou dans son résultat ; l'objet lui-même d'abord, sinon sa section, sinon la page seule.
+ *
+ * `tests/csm-cibles.test.ts` exige, pour chaque outil d'écriture du CSM de la console (`outilsDuCsmConsole`), une cible
+ * ici ou une exclusion motivée dans `ECRITURES_SANS_CIBLE` ; et que chaque `data-testid` visé soit porté par la console.
+ * Un identifiant qui n'a pas la forme attendue n'est jamais visé : la page seule s'ouvre.
+ */
+
+/** Ce qu'une écriture montre, lu dans ses arguments et dans son résultat (`valeur`, le JSON que l'outil a rendu). */
+export type LecteurDeCible = (args: Record<string, unknown>, valeur: unknown) => CibleConsole;
+
+/** Une valeur au bout d'un chemin de clés, sans rien supposer de la forme du résultat. */
+function lu(v: unknown, ...chemin: readonly string[]): unknown {
+  let x = v;
+  for (const cle of chemin) {
+    if (typeof x !== 'object' || x === null || !Object.hasOwn(x, cle)) return undefined;
+    x = (x as Record<string, unknown>)[cle];
+  }
+  return x;
+}
+
+/** Le premier uuid trouvé parmi ces valeurs, ou `null`. */
+const uuid = (...v: unknown[]): string | null => v.find(estIdCsm) ?? null;
+/** La première clé sûre (code, nom, identifiant Meta) parmi ces valeurs, ou `null`. */
+const cle = (...v: unknown[]): string | null => v.find(estCleSure) ?? null;
+
+/** La page seule, quand rien de plus précis ne s'y désigne (un identifiant illisible). */
+const page = (chemin: string): CibleConsole => ({ chemin, testid: null });
+
+/** Une liste, la ligne de l'objet entourée si son identifiant se lit, la liste seule sinon. */
+const ligne = (chemin: string, testid: (id: string) => string, id: string | null): CibleConsole =>
+  (id === null ? page(chemin) : { chemin, testid: testid(id) });
+
+/**
+ * L'onglet de la fiche qu'un `update_agent` touche, dans l'ordre des onglets : la page n'en montre qu'un, le premier
+ * qu'il a changé. Le nom interne, le nom, le ton, la personnalité et la mention d'IA vivent dans « Identité et ton » ;
+ * les règles d'arrêt et de passage de main, dans « Outils » (la règle de passage est la description de l'outil
+ * « Passer la main ») ; le modèle, dans « Modèle ».
+ */
+function ongletDeLaFiche(args: Record<string, unknown>): OngletAgentCsm {
+  const touche = (...cles: string[]): boolean => cles.some((c) => args[c] !== undefined);
+  if (touche('label', 'nom', 'ton', 'personnalite', 'mention_ia_langue')) return 'identite';
+  if (touche('objectif')) return 'objectif';
+  if (touche('sorties', 'reglesTransfert')) return 'outils';
+  if (touche('modele')) return 'modele';
+  return 'identite';
+}
+
+/** Un onglet de la fiche de l'agent de l'appel (`agent_id`), son contenu entouré ; sans agent lisible, la liste. */
+const ongletDeLAgent = (onglet: OngletAgentCsm | ((args: Record<string, unknown>) => OngletAgentCsm)): LecteurDeCible => (args) => {
+  const a = uuid(args.agent_id);
+  if (a === null) return page(CHEMIN_CSM.agents);
+  const o = typeof onglet === 'function' ? onglet(args) : onglet;
+  return { chemin: CHEMIN_CSM.agent(a, o), testid: TESTID_CSM.agentContenu(a, o) };
+};
+
+/** Le système d'un connecteur, son cadre entouré (ses appels ne s'affichent qu'une fois le système déplié). */
+const systeme = (id: string | null): CibleConsole => ligne(CHEMIN_CSM.connecteurs, TESTID_CSM.connecteurSysteme, id);
+
+export const CIBLES_DES_ECRITURES: Readonly<Record<string, LecteurDeCible>> = {
+  // L'agent IA : créé, sa ligne dans la liste des agents (Julien : « dans la liste des agents il doit highlighter
+  // l'agent ») ; réglé, l'onglet de sa fiche où le réglage se fait.
+  create_agent: (_args, v) => ligne(CHEMIN_CSM.agents, TESTID_CSM.agentLigne, uuid(lu(v, 'agent', 'id'))),
+  update_agent: ongletDeLAgent(ongletDeLaFiche),
+  activate_agent: (args) => {
+    const a = uuid(args.agent_id);
+    return a === null ? page(CHEMIN_CSM.agents) : { chemin: CHEMIN_CSM.agent(a), testid: TESTID_CSM.agentActivation(a) };
+  },
+  // Ce que l'agent promet de l'équipe se règle dans l'onglet Outils (le réglage de « Passer la main »).
+  set_transfer_mode: ongletDeLAgent('outils'),
+  set_agent_tools: ongletDeLAgent('outils'),
+  add_agent_tool: ongletDeLAgent('outils'),
+  update_agent_tool: ongletDeLAgent('outils'),
+  attach_connector_call: ongletDeLAgent('outils'),
+  add_knowledge: ongletDeLAgent('connaissance'),
+  import_site: ongletDeLAgent('connaissance'),
+  import_document_text: ongletDeLAgent('connaissance'),
+
+  // Le scénario : sa ligne dans la liste, créé comme réglé. 🔴 Jamais son canevas ouvert d'office (relecture de la 4.4 c) :
+  // l'enregistrement automatique du builder renvoie le graphe entier sans version, et une retouche de la personne entre
+  // deux écritures du CSM écraserait la suivante en silence.
+  create_scenario: (_args, v) => ligne(CHEMIN_CSM.scenarios, TESTID_CSM.scenarioLigne, uuid(lu(v, 'id'))),
+  update_scenario: (args, v) => ligne(CHEMIN_CSM.scenarios, TESTID_CSM.scenarioLigne, uuid(lu(v, 'id'), lu(args, 'scenario', 'id'))),
+  // La page du oui et son bouton (les autres boutons du oui passent par la règle commune, `cibleDeLEcriture`).
+  propose_go_live: (_args, v) => {
+    const m = uuid(lu(v, 'id'), lu(v, 'go_live_id'));
+    return m === null ? page(CHEMIN_CSM.scenarios) : { chemin: CHEMIN_CSM.miseEnLigne(m), testid: TESTID_DES_REPERES.boutonDuOui };
+  },
+
+  // L'Accueil : qui répond (réglé tout de suite pour l'équipe et l'application), le numéro, l'agent de Meta.
+  set_default_responder: () => ({ chemin: CHEMIN_CSM.accueil, testid: TESTID_DES_REPERES.quiRepond }),
+  request_number_code: () => ({ chemin: CHEMIN_CSM.accueil, testid: TESTID_DES_REPERES.activerNumero }),
+  activate_number: () => ({ chemin: CHEMIN_CSM.accueil, testid: TESTID_CSM.carteNumero }),
+  set_meta_agent_active: () => ({ chemin: CHEMIN_CSM.accueil, testid: TESTID_CSM.carteAgentMeta }),
+
+  // Les connecteurs API : le cadre du système, qui porte ses appels.
+  create_connector_system: (_args, v) => systeme(uuid(lu(v, 'systeme', 'id'))),
+  update_connector_system: (args, v) => systeme(uuid(args.system_id, lu(v, 'systeme', 'id'))),
+  create_connector_call: (args, v) => systeme(uuid(args.system_id, lu(v, 'appel', 'sourceId'), lu(v, 'appel', 'source_id'))),
+
+  // Le branchement du numéro : ses étapes.
+  start_whatsapp_connection: () => ({ chemin: CHEMIN_CSM.numero, testid: TESTID_CSM.tunnelNumero }),
+
+  // Les contacts : la ligne du contact créé ; la liste, après un import.
+  create_contact: (_args, v) => ligne(CHEMIN_CSM.contacts, TESTID_CSM.contactLigne, uuid(lu(v, 'contact_id'))),
+  import_contacts: () => ({ chemin: CHEMIN_CSM.contacts, testid: TESTID_CSM.contactsListe }),
+
+  create_incoming_webhook: (_args, v) => ligne(CHEMIN_CSM.webhooks, TESTID_CSM.webhookLigne, uuid(lu(v, 'webhook_id'), lu(v, 'webhook', 'id'))),
+  update_incoming_webhook: (args, v) => ligne(CHEMIN_CSM.webhooks, TESTID_CSM.webhookLigne, uuid(args.webhook_id, lu(v, 'webhook', 'id'))),
+  create_whatsapp_form: (_args, v) => ligne(CHEMIN_CSM.formulaires, TESTID_CSM.formulaireCarte, cle(lu(v, 'formulaire', 'id'))),
+  publish_whatsapp_form: (args) => ligne(CHEMIN_CSM.formulaires, TESTID_CSM.formulaireCarte, cle(args.form_id)),
+  create_automation: (_args, v) => ligne(CHEMIN_CSM.automations, TESTID_CSM.automationLigne, uuid(lu(v, 'automation', 'id'))),
+  update_automation: (args, v) => ligne(CHEMIN_CSM.automations, TESTID_CSM.automationLigne, uuid(args.automation_id, lu(v, 'automation', 'id'))),
+  create_widget: (_args, v) => ligne(CHEMIN_CSM.widgets, TESTID_CSM.widgetCarte, cle(lu(v, 'widget', 'code'))),
+  // L'outil prend `template: { name, language }` ; son résultat les porte au premier niveau (relecture de la 4.4 c).
+  create_template: (args, v) => {
+    const nom = cle(lu(v, 'name'), lu(args, 'template', 'name'));
+    const langue = cle(lu(v, 'language'), lu(args, 'template', 'language'));
+    return nom === null || langue === null ? page(CHEMIN_CSM.modeles) : { chemin: CHEMIN_CSM.modeles, testid: TESTID_CSM.modeleLigne(nom, langue) };
+  },
+  create_field: (_args, v) => ligne(CHEMIN_CSM.champs, TESTID_CSM.champLigne, cle(lu(v, 'key'))),
+  set_business_hours: () => ({ chemin: CHEMIN_CSM.parametres, testid: TESTID_CSM.horaires }),
+
+  // La conversation : son en-tête, qui dit qui la tient ; le fil où le modèle part, quand l'outil le dit.
+  control_conversation: (args) => {
+    const c = uuid(args.conversation_id);
+    return c === null ? page(CHEMIN_CSM.inbox) : { chemin: CHEMIN_CSM.conversation(c), testid: TESTID_CSM.conversationEntete(c) };
+  },
+  send_template_to_contact: (_args, v) => {
+    const c = uuid(lu(v, 'conversation_id'));
+    return c === null ? page(CHEMIN_CSM.inbox) : { chemin: CHEMIN_CSM.conversation(c), testid: TESTID_CSM.conversationEntete(c) };
+  },
+  // Le passage au Pro se paie chez Stripe, par le lien rendu : l'Offre montre où il se fait.
+  subscribe_pro: () => ({ chemin: CHEMIN_CSM.offre, testid: TESTID_CSM.passerAuPro }),
+};
+
+/** Les écritures qui n'ouvrent rien, chacune avec sa raison (le test l'exige). */
+export const ECRITURES_SANS_CIBLE: Readonly<Record<string, string>> = {
+  contact_support: 'une demande au Support part par e-mail : aucun écran de la console ne la montre (la page Support est un formulaire d’envoi, sans liste)',
+  // Des essais et une attente, qui ne changent rien de visible (relecture de la 4.4 c) : les montrer ferait tourner
+  // l'écran et attendre trois secondes à chaque appel.
+  test_agent: 'un essai au bac à sable : ses conversations n’entrent pas dans l’onglet Tester de la console, il n’y aurait rien à entourer',
+  test_connector_system: 'un essai du système du client : rien ne change dans la console, et le résultat se lit dans le panneau',
+  test_connector_call: 'un essai d’un appel : rien ne change dans la console, et l’outil ne rend pas le système de l’appel',
+  watch_whatsapp_connection: 'une attente longue, appelée en boucle pendant le branchement : l’écran tournerait à chaque tour',
+};
+
+/**
+ * L'écran à ouvrir et l'élément à entourer après cette écriture réussie, ou `null` (un outil sans cible). 🔴 Une écriture
+ * qui a préparé un bouton du oui (`go_live`, l'allumage d'une automation, un robot qui répondrait, une publication…)
+ * montre d'abord CE bouton, sur sa page : c'est le geste qui reste à la personne, et rien n'a changé ailleurs avant lui.
+ */
+export function cibleDeLEcriture(outil: string, args: Record<string, unknown>, valeur: unknown): CibleConsole | null {
+  const lecteur = Object.hasOwn(CIBLES_DES_ECRITURES, outil) ? CIBLES_DES_ECRITURES[outil] : undefined;
+  if (lecteur === undefined) return null;
+  const oui = uuid(lu(valeur, 'go_live', 'go_live_id'));
+  if (oui !== null) return { chemin: CHEMIN_CSM.miseEnLigne(oui), testid: TESTID_DES_REPERES.boutonDuOui };
+  return lecteur(args, valeur);
+}
+
+/** Les types d'objets que le CSM lie dans son texte, tels que la consigne les lui présente. */
+export function objetsPourLaConsigne(): string {
+  return Object.entries(OBJETS_CSM).map(([type, o]) => `${type} (${o.quoi})`).join(', ');
+}

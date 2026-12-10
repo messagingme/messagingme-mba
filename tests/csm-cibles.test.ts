@@ -1,0 +1,168 @@
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { OUTILS } from '../src/mcp/outils';
+import { outilsDuCsmConsole } from '../src/csm/console/outils';
+import { CIBLES_DES_ECRITURES, cibleDeLEcriture, ECRITURES_SANS_CIBLE } from '../src/csm/console/cibles';
+import { OBJETS_CSM, TESTID_CSM, TESTID_DES_REPERES, zoneCsm } from '../web/lib/partage/cibles-console';
+
+/**
+ * CHAQUE ACTION DU CSM MONTRÉE LÀ OÙ ELLE SE FAIT (lot 4, livraison 4.4 c ; Julien à l'essai 369 : « quand l'agent fait
+ * quelque chose, il doit ouvrir l'écran où ça se fait et highlighter le plus possible »). Ce fichier tient la règle
+ * outil par outil : une écriture du CSM de la console a sa cible ou une exclusion motivée ; chaque élément visé est porté
+ * par la console, par la même fonction que la table ; chaque écran ouvert existe ; un identifiant qui n'est pas un uuid
+ * n'entre jamais dans un sélecteur.
+ */
+
+const WEB = join(__dirname, '..', 'web');
+function sources(dossier: string): string[] {
+  return readdirSync(dossier).flatMap((e) => {
+    const p = join(dossier, e);
+    if (statSync(p).isDirectory()) return sources(p);
+    return /\.tsx?$/.test(e) && !/\.(test|spec)\.ts$/.test(e) ? [p] : [];
+  });
+}
+const CODE = ['app', 'components'].flatMap((d) => sources(join(WEB, d))).map((f) => readFileSync(f, 'utf8')).join('\n');
+const page = (chemin: string): string => `web/app${chemin.split(/[?#]/)[0]}/page.tsx`;
+
+const ID = '0f8c2a4e-1b3d-4c5e-8f9a-0b1c2d3e4f5a';
+const OUI = '7d1e9b2c-3a4f-4b5c-9d6e-1f2a3b4c5d6e';
+
+/**
+ * Ce qu'une cible a le droit de viser : une entrée de `TESTID_CSM` (une valeur, ou ce qu'une fonction construit, ses
+ * paramètres remplacés par une clé sûre) ou la zone d'un repère (`csm-reperes.test.ts` vérifie qu'elle existe).
+ */
+const MOTIFS: RegExp[] = [
+  ...Object.values(TESTID_CSM).map((f) => {
+    const gabarit = typeof f === 'string' ? f : (f as (...x: string[]) => string)('\u0000', '\u0000');
+    return new RegExp(`^${gabarit.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\u0000/g, '[A-Za-z0-9_-]+')}$`);
+  }),
+  ...Object.values(TESTID_DES_REPERES).map((t) => new RegExp(`^${t}$`)),
+];
+const visable = (testid: string): boolean => MOTIFS.some((m) => m.test(testid));
+
+/** Des arguments et un résultat qui portent l'identifiant partout où une écriture le cherche d'ordinaire. */
+const ARGS = {
+  agent_id: ID, scenario: { id: ID }, conversation_id: ID, automation_id: ID, webhook_id: ID, system_id: ID, call_id: ID,
+  form_id: '1234567890', template: { name: 'relance_devis', language: 'fr' }, key: 'code_postal',
+};
+const VALEUR = {
+  id: ID, agent: { id: ID }, systeme: { id: ID }, appel: { sourceId: ID }, contact_id: ID, webhook_id: ID,
+  webhook: { id: ID }, formulaire: { id: '1234567890' }, automation: { id: ID }, widget: { code: 'w8k2p' }, key: 'code_postal',
+  conversation_id: ID, name: 'relance_devis', language: 'fr',
+};
+
+const ECRITURES_DE_LA_CONSOLE = (() => {
+  const console_ = new Set(outilsDuCsmConsole());
+  return (OUTILS as ReadonlyArray<{ nom: string; scope?: string }>).filter((o) => console_.has(o.nom) && o.scope === 'mcp:write').map((o) => o.nom).sort();
+})();
+
+describe('les cibles des écritures du CSM de la console', () => {
+  it('🔴 chaque outil d’écriture du CSM de la console a sa cible, ou une exclusion motivée, et jamais les deux', () => {
+    const avecCible = new Set(Object.keys(CIBLES_DES_ECRITURES));
+    const sans = new Set(Object.keys(ECRITURES_SANS_CIBLE));
+    expect(ECRITURES_DE_LA_CONSOLE.filter((n) => !avecCible.has(n) && !sans.has(n))).toEqual([]);
+    expect([...avecCible].filter((n) => sans.has(n))).toEqual([]);
+    // Ni outil inconnu, ni lecture : la table ne parle que des écritures que le CSM de la console peut faire.
+    const ecritures = new Set(ECRITURES_DE_LA_CONSOLE);
+    expect([...avecCible, ...sans].filter((n) => !ecritures.has(n))).toEqual([]);
+    for (const [nom, raison] of Object.entries(ECRITURES_SANS_CIBLE)) expect(raison.length, nom).toBeGreaterThan(20);
+  });
+
+  it('🔴 chaque cible ouvre un écran qui existe, et vise un élément que la table sait construire', () => {
+    for (const nom of Object.keys(CIBLES_DES_ECRITURES)) {
+      const c = cibleDeLEcriture(nom, ARGS, VALEUR);
+      expect(c, nom).not.toBeNull();
+      expect(existsSync(page(c!.chemin)), `${nom} : ${c!.chemin}`).toBe(true);
+      if (c!.testid !== null) expect(visable(c!.testid), `${nom} : ${c!.testid}`).toBe(true);
+    }
+  });
+
+  it('🔴 chaque clé que la table lit dans les arguments existe dans le schéma de son outil (relecture de la 4.4 c)', () => {
+    // Un lecteur qui lirait une clé que l'outil ne prend pas ne viserait jamais rien, en silence : `create_template` lisait
+    // `name` au premier niveau, l'outil prend `template: { name, language }`.
+    const proprietes = new Map((OUTILS as ReadonlyArray<{ nom: string; entree?: { properties?: Record<string, unknown> } }>)
+      .map((o) => [o.nom, new Set(Object.keys(o.entree?.properties ?? {}))]));
+    const fautes: string[] = [];
+    for (const [nom, lecteur] of Object.entries(CIBLES_DES_ECRITURES)) {
+      const lues = new Set<string>();
+      const args = new Proxy({}, { get: (_c, cle) => { if (typeof cle === 'string') lues.add(cle); return undefined; } });
+      lecteur(args as Record<string, unknown>, VALEUR);
+      const connues = proprietes.get(nom)!;
+      for (const c of lues) if (!connues.has(c)) fautes.push(`${nom} lit ${c}`);
+    }
+    expect(fautes).toEqual([]);
+  });
+
+  it('🔴 chaque `data-testid` de la table est porté par la console, par la même fonction', () => {
+    for (const cle of Object.keys(TESTID_CSM)) expect(CODE.includes(`TESTID_CSM.${cle}`), cle).toBe(true);
+  });
+
+  it('🔴 un identifiant qui n’est pas un uuid n’entre dans aucun sélecteur : la page seule s’ouvre', () => {
+    const piege = '"]<x>';
+    const args = Object.fromEntries(Object.keys(ARGS).map((k) => [k, piege]));
+    const valeur = {
+      id: piege, agent: { id: piege }, systeme: { id: piege }, appel: { sourceId: piege }, contact_id: piege, webhook_id: piege,
+      webhook: { id: piege }, formulaire: { id: piege }, automation: { id: piege }, widget: { code: piege }, key: piege,
+      conversation_id: piege, go_live: { go_live_id: piege },
+    };
+    for (const nom of Object.keys(CIBLES_DES_ECRITURES)) {
+      const c = cibleDeLEcriture(nom, args, valeur);
+      expect(c?.testid ?? '', nom).not.toContain(piege);
+      expect(c?.chemin ?? '', nom).not.toContain('<x>');
+    }
+  });
+
+  it('🔴 une écriture qui a préparé un bouton du oui montre CE bouton, sur sa page, avant tout le reste', () => {
+    const oui = { chemin: `/mise-en-ligne?id=${OUI}`, testid: 'mise-en-ligne-bouton' };
+    expect(cibleDeLEcriture('update_automation', { automation_id: ID }, { go_live: { go_live_id: OUI } })).toEqual(oui);
+    expect(cibleDeLEcriture('set_default_responder', { mode: 'agent' }, { go_live: { go_live_id: OUI } })).toEqual(oui);
+    // Sans bouton (l'équipe, l'application : réglées tout de suite), la carte « Qui répond au client ».
+    expect(cibleDeLEcriture('set_default_responder', { mode: 'equipe' }, { mode: 'equipe' })).toEqual({ chemin: '/accueil', testid: 'qui-repond' });
+    // Un outil hors de la table n'ouvre rien, même s'il rendait un bouton.
+    expect(cibleDeLEcriture('get_go_live', {}, { go_live: { go_live_id: OUI } })).toBeNull();
+  });
+
+  it('une écriture absente de la table n’ouvre rien', () => {
+    expect(cibleDeLEcriture('get_setup_state', ARGS, VALEUR)).toBeNull();
+    expect(cibleDeLEcriture('constructor', ARGS, VALEUR)).toBeNull();
+  });
+
+  it('l’agent : créé, sa ligne dans la liste ; réglé, l’onglet de ce qui a changé', () => {
+    expect(cibleDeLEcriture('create_agent', {}, { agent: { id: ID } })).toEqual({ chemin: '/agents', testid: `agent-ligne-${ID}` });
+    // 🔴 La cible nomme son agent : la fiche d'un autre agent ouverte au même onglet n'est pas entourée à sa place.
+    expect(cibleDeLEcriture('update_agent', { agent_id: ID, objectif: 'x' }, {})).toEqual({ chemin: `/agents?id=${ID}&tab=objectif`, testid: `agent-contenu-${ID}-objectif` });
+    expect(cibleDeLEcriture('update_agent', { agent_id: ID, reglesTransfert: 'x' }, {})?.chemin).toBe(`/agents?id=${ID}&tab=outils`);
+    expect(cibleDeLEcriture('import_site', { agent_id: ID }, {})?.testid).toBe(`agent-contenu-${ID}-connaissance`);
+    expect(cibleDeLEcriture('activate_agent', { agent_id: ID }, {})?.testid).toBe(`agent-activation-${ID}`);
+  });
+
+  it('le scénario se montre dans sa liste, jamais son canevas ouvert d’office ; le modèle, par la forme réelle de l’outil', () => {
+    expect(cibleDeLEcriture('update_scenario', { scenario: { id: ID } }, { id: ID })).toEqual({ chemin: '/workflows', testid: `scenario-ligne-${ID}` });
+    expect(cibleDeLEcriture('create_template', { template: { name: 'relance', language: 'fr' } }, { name: 'relance', language: 'fr' }))
+      .toEqual({ chemin: '/templates', testid: 'modele-ligne-relance-fr' });
+    expect(cibleDeLEcriture('control_conversation', { conversation_id: ID }, {})?.testid).toBe(`conversation-entete-${ID}`);
+    // Les essais et l'attente du branchement n'ouvrent rien.
+    for (const nom of ['test_agent', 'test_connector_call', 'test_connector_system', 'watch_whatsapp_connection']) expect(cibleDeLEcriture(nom, ARGS, VALEUR), nom).toBeNull();
+    expect(cibleDeLEcriture('create_agent', {}, {})).toEqual({ chemin: '/agents', testid: null });
+  });
+});
+
+describe('les objets que le CSM nomme dans son texte', () => {
+  it('🔴 chaque type ouvre un écran qui existe et vise un élément que la console porte', () => {
+    for (const [type, o] of Object.entries(OBJETS_CSM)) {
+      const c = o.cible(ID);
+      expect(existsSync(page(c.chemin)), type).toBe(true);
+      expect(c.testid === null || visable(c.testid), type).toBe(true);
+      expect(o.quoi.length, type).toBeGreaterThan(10);
+    }
+  });
+
+  it('un lien d’objet se lit entier, et rien d’autre : type connu, uuid seul', () => {
+    expect(zoneCsm(`objet:agent:${ID}`)).toEqual({ chemin: '/agents', testid: `agent-ligne-${ID}`, objet: true });
+    expect(zoneCsm('objet:agent:pas-un-uuid')).toBeUndefined();
+    expect(zoneCsm(`objet:inconnu:${ID}`)).toBeUndefined();
+    expect(zoneCsm(`objet:constructor:${ID}`)).toBeUndefined();
+    expect(zoneCsm('choisir_repondeur')).toEqual({ chemin: '/accueil', testid: 'qui-repond', objet: false });
+  });
+});

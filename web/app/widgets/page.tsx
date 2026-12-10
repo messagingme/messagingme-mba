@@ -22,6 +22,7 @@ import {
   type SaisieWidget, type Widget,
 } from '@/lib/widgets';
 import { APPARENCE_STANDARD } from '@/lib/partage/widgets';
+import { TESTID_CSM } from '@/lib/partage/cibles-console';
 
 /**
  * Widget WhatsApp : la bulle que le client pose sur son site. Le visiteur clique, WhatsApp s'ouvre avec un message
@@ -224,7 +225,7 @@ function CarteWidget({ widget: w, scenarios, personnalisable, onModifier, onBasc
   }
 
   return (
-    <li className={`${cardCls} space-y-4`} data-testid={`widget-${w.code}`}>
+    <li className={`${cardCls} space-y-4`} data-testid={TESTID_CSM.widgetCarte(w.code)}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h2 className="text-base font-semibold text-ink-900">{w.nom}</h2>

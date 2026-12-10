@@ -291,8 +291,13 @@ function budgetEnMicro(v: unknown): number {
  * langue de celle-ci (`fr`, `en`, ou `personnalisee` pour un texte écrit dans la console), qu'il peut choisir.
  */
 function vueAgent(a: AgentComplet): Record<string, unknown> {
+  // 🔴 SANS `reglesTransfert` (essai 369 du CSM, 2026-12-10) : le prompt ne le lit plus depuis le 2026-11-25, la règle de
+  // passage vit dans la description de l'outil « Passer la main » (`reglerPasserLaMain`, qu'écrit `update_agent`). Rendu
+  // vide, ce champ mort a fait dire au CSM que la règle manquait alors qu'elle était posée. La règle se lit sur l'outil
+  // « Passer la main » (`escalader`) : get_agent avec son tool_id rend sa description.
+  const { reglesTransfert: _regleMorte, ...fiche } = a.contenu;
   return {
-    id: a.id, label: a.label, status: a.status, modele: a.modele, fiche: a.contenu, fiche_version: a.ficheVersion,
+    id: a.id, label: a.label, status: a.status, modele: a.modele, fiche, fiche_version: a.ficheVersion,
     mention_ia: langueDeLaMention(a.mentionIa),
   };
 }

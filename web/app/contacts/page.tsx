@@ -41,6 +41,7 @@ import { downloadCsv, toCsv } from '@/lib/csv';
 // Le pied de liste est PARTAGÉ avec l'audience d'une campagne (`web/components/Pagination.tsx`) : une seule
 // pagination dans la console, donc une seule échelle de tailles.
 import { Pagination, type TaillePage } from '@/components/Pagination';
+import { TESTID_CSM } from '@/lib/partage/cibles-console';
 
 export default function ContactsPage() {
   return <AppShell active="contacts">{(session) => <ContactsInner session={session} />}</AppShell>;
@@ -752,7 +753,7 @@ function ContactsTable({ contacts, loading, onSelect, isRowChecked, onToggleRow,
       </div>
     );
   return (
-    <div className="overflow-x-auto rounded-carte border border-ink-200 bg-white">
+    <div data-testid={TESTID_CSM.contactsListe} className="overflow-x-auto rounded-carte border border-ink-200 bg-white">
       <table className="w-full min-w-[920px] text-sm">
         <thead className="bg-ink-50 text-left text-xs text-ink-500">
           <tr>
@@ -774,7 +775,7 @@ function ContactsTable({ contacts, loading, onSelect, isRowChecked, onToggleRow,
             const waId = waIdOf(c);
             const checked = isRowChecked(c.id);
             return (
-              <tr key={c.id} className={`transition-colors duration-150 hover:bg-brand-50 ${checked ? 'bg-brand-50/60' : ''}`}>
+              <tr key={c.id} data-testid={TESTID_CSM.contactLigne(c.id)} className={`transition-colors duration-150 hover:bg-brand-50 ${checked ? 'bg-brand-50/60' : ''}`}>
                 <td className="px-4 py-2.5" onClick={(e) => e.stopPropagation()}>
                   <input type="checkbox" checked={checked} onChange={() => onToggleRow(c.id)} aria-label={t('Sélectionner', 'Select')} className="h-4 w-4 rounded-controle border-ink-300 text-brand-600 focus:ring-brand-400" />
                 </td>

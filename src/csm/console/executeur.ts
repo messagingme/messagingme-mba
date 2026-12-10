@@ -18,6 +18,11 @@ export interface ResultatOutilCsm {
   texte: string;
   erreur: boolean;
   ecran: string | null;
+  /**
+   * Le résultat lui-même, relu du premier bloc de texte JSON (4.4 c) : la table des cibles y lit l'identifiant de l'objet
+   * écrit, pour que la console l'entoure. Jamais gardé dans le fil ; absent quand rien ne se relit.
+   */
+  valeur?: unknown;
 }
 
 /** Qui appelle : l'espace, l'admin, sa séance. */
@@ -78,16 +83,34 @@ export function resultatDeLaReponse(r: ReponseRpc): ResultatOutilCsm {
   const res = r.result as { content?: unknown; isError?: unknown } | null;
   const blocs = Array.isArray(res?.content) ? res.content as Array<{ type?: unknown; text?: unknown }> : [];
   let ecran: string | null = null;
+  let valeur: unknown;
+  let valeurLue = false;
   const textes: string[] = [];
   for (const b of blocs) {
     if (b.type === 'text' && typeof b.text === 'string') {
-      ecran = ecran ?? ecranDuBloc(b.text);
+      const ecranDeCeBloc = ecranDuBloc(b.text);
+      ecran = ecran ?? ecranDeCeBloc;
+      // Le premier bloc qui n'est pas celui de l'écran : le résultat de l'outil, en JSON d'ordinaire (4.4 c).
+      if (!valeurLue && ecranDeCeBloc === null) {
+        valeurLue = true;
+        valeur = jsonOuRien(b.text);
+      }
       textes.push(b.text);
     } else if (b.type === 'image') {
       textes.push('[une image, que la console montre à la personne]');
     }
   }
-  return { texte: textes.join('\n'), erreur: res?.isError === true, ecran };
+  const lu: ResultatOutilCsm = { texte: textes.join('\n'), erreur: res?.isError === true, ecran };
+  return valeur === undefined ? lu : { ...lu, valeur };
+}
+
+/** Un texte relu en JSON, ou `undefined` : un outil qui répond en phrases n'a pas d'objet à désigner. */
+function jsonOuRien(texte: string): unknown {
+  try {
+    return JSON.parse(texte) as unknown;
+  } catch {
+    return undefined;
+  }
 }
 
 let compteur = 0;

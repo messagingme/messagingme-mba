@@ -12,6 +12,7 @@ import {
 } from './outils';
 import type { ChangementSeance, SeanceCsm, SeanceCsmStore } from './seance-store.pg';
 import { cheminDuRepere, repere } from '../reperes';
+import { cibleDeLEcriture } from './cibles';
 
 /**
  * UN PAS DU CSM DE LA CONSOLE (lot 4, livraison 4.2). Le navigateur mène la boucle, un pas par requête : un pas fait SOIT
@@ -212,12 +213,31 @@ async function executerUnAppel(deps: DepsPasCsm, qui: AppelantCsm, appel: AppelD
   if (!outilsDuCsmConsole().includes(appel.outil)) {
     return refus(`Outil inconnu, ou fermé à l’accompagnement de la console : ${appel.outil}.`);
   }
+  let r: ResultatOutilCsm;
   try {
-    return await deps.outils.appeler(qui, appel.outil, args);
+    r = await deps.outils.appeler(qui, appel.outil, args);
   } catch (err) {
     deps.journaliser('csm_outil_en_panne', { err, tenantId: qui.tenantId, outil: appel.outil });
     return refus('L’outil est en panne : réessayez plus tard, ou continuez sans lui.');
   }
+  return avecSaCible(appel.outil, args, r);
+}
+
+/**
+ * 🔴 CHAQUE ACTION MONTRÉE LÀ OÙ ELLE SE FAIT (4.4 c, Julien à l'essai 369) : une écriture réussie ouvre l'écran où elle se
+ * fait et y fait entourer l'élément le plus précis (`cibles.ts`), sans attendre que le modèle y pense (il ne l'avait pas
+ * fait). Un refus, une lecture ou un outil sans cible n'ouvre rien. Le modèle lit une ligne qui le dit, en tête du résultat
+ * (la fin d'un long résultat est coupée) : il n'a pas à rouvrir l'écran, il en parle. ⚠️ Dite comme une intention
+ * (relecture de la 4.4 c) : le panneau la retient pendant une saisie dans la page, et au téléphone.
+ */
+function avecSaCible(outil: string, args: Record<string, unknown>, r: ResultatOutilCsm): ResultatDuPas {
+  if (r.erreur) return r;
+  const c = cibleDeLEcriture(outil, args, r.valeur);
+  if (c === null) return r;
+  const dit = c.testid === null
+    ? `La console ouvre l’écran de cette action à côté du panneau (${c.chemin}) ; la ligne de l’action porte aussi un « voir ».`
+    : `La console ouvre l’écran de cette action à côté du panneau (${c.chemin}) et y entoure ce qui a été fait ; la ligne de l’action porte aussi un « voir ».`;
+  return { ...r, texte: `${dit}\n${r.texte}`, emmener: c.chemin, ...(c.testid === null ? {} : { montrer: c.testid }) };
 }
 
 function outilDeSeance(deps: DepsPasCsm, nom: NomOutilDeSeance, args: Record<string, unknown>): ResultatDuPas {

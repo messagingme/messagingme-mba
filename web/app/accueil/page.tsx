@@ -47,6 +47,7 @@ import { Nd } from '@/components/Nd';
 import { HorsOffre } from '@/components/HorsOffre';
 import { useFermeture } from '@/lib/use-offre';
 import { PiloterDepuisClaude } from '@/components/PiloterDepuisClaude';
+import { TESTID_CSM } from '@/lib/partage/cibles-console';
 
 export default function AccueilPage() {
   return <AppShell active="accueil">{(session) => <AccueilInner session={session} />}</AppShell>;
@@ -637,7 +638,7 @@ function AccueilInner({ session }: { session: Session }) {
               ⚠️ Le chiffre de l'agent est DANS le cadre depuis le 2026-09-25 (Julien), plus en dessous. */}
           {/* Masquée pour un compte relié par 360dialog (livraison D) : l'agent de Meta ne s'y règle pas. */}
           {!est360 && consoleOuverte && (
-          <div data-testid="settings-card" className="flex flex-col rounded-carte border border-ink-200 bg-white p-5">
+          <div data-testid={TESTID_CSM.carteAgentMeta} className="flex flex-col rounded-carte border border-ink-200 bg-white p-5">
             <div className="mb-3 flex items-start gap-3">
               {/* Logo Meta Business Agent (produit Meta), et non notre logo MM : cette carte parle du MBA de Meta. */}
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -726,7 +727,7 @@ function AccueilInner({ session }: { session: Session }) {
             // Sans numéro, la carte de la mise en service est en tête de page (`accueil-sans-numero`).
             null
           ) : (
-            <div data-testid="numero-card" className="rounded-carte border border-ink-200 bg-white p-5">
+            <div data-testid={TESTID_CSM.carteNumero} className="rounded-carte border border-ink-200 bg-white p-5">
               <div className="mb-3 flex items-center justify-between">
                 <h3 className="text-sm font-semibold text-ink-900">{t('Numéro WhatsApp', 'WhatsApp number')}</h3>
                 {account && <PastilleNumero status={account.status} />}

@@ -127,6 +127,12 @@ class FauxJetons implements AccesOauthLookup {
   }
 }
 
+/** La fiche telle que les outils la rendent : sans `reglesTransfert`, champ mort que le prompt ne lit plus (essai 369). */
+function sansRegleMorte<F extends { reglesTransfert?: unknown }>(f: F): Omit<F, 'reglesTransfert'> {
+  const { reglesTransfert: _morte, ...reste } = f;
+  return reste;
+}
+
 const FICHE_COMPLETE = {
   ...ficheVide(),
   objectif: 'Cerner le besoin puis proposer un essai.',
@@ -774,7 +780,7 @@ describe('les outils de l’agent appellent les fonctions de la console, dans l�
     // Le modèle des agents de Claude Code, et non le défaut du serveur (`modele-config`) que garde la console.
     expect(cap.creations).toEqual([{ tenant: 't1', label: 'Accueil', modele: MODELE_AGENT_CLAUDE_CODE }]);
     expect(r.json().agent).toEqual({
-      id: AG_NEUF, label: 'Accueil', status: 'draft', modele: MODELE_AGENT_CLAUDE_CODE, fiche: ficheVide(), fiche_version: 1, mention_ia: 'fr',
+      id: AG_NEUF, label: 'Accueil', status: 'draft', modele: MODELE_AGENT_CLAUDE_CODE, fiche: sansRegleMorte(ficheVide()), fiche_version: 1, mention_ia: 'fr',
     });
     await server.close();
   });
@@ -1330,7 +1336,9 @@ describe('les outils de l’agent appellent les fonctions de la console, dans l�
     expect(liste.json()).toEqual({ agents: [{ id: AG, label: 'Conseiller', status: 'draft', nb_manques: 1, repondeur: false }] });
     expect(cap.lectures).toEqual(['t1']);
     const r = (await appeler(server, CLE_ECRITURE, 'get_agent', { agent_id: AG })).json();
-    expect(r.agent).toEqual({ id: AG, label: 'Conseiller', status: 'draft', modele: 'modele-config', fiche: FICHE_COMPLETE, fiche_version: 4, mention_ia: 'fr' });
+    // 🔴 Sans le champ mort `reglesTransfert` (essai 369) : la règle de passage se lit sur l'outil « Passer la main ».
+    expect(r.agent).toEqual({ id: AG, label: 'Conseiller', status: 'draft', modele: 'modele-config', fiche: sansRegleMorte(FICHE_COMPLETE), fiche_version: 4, mention_ia: 'fr' });
+    expect(r.agent.fiche).not.toHaveProperty('reglesTransfert');
     expect(r).toMatchObject({ transfer_mode: 'business_hours', connecteurs: 0, fiches_connaissance: 0 });
     // Chaque outil par son identité et son état (B10, livraison 7g-2) ; ses mots et sa cible avec tool_id.
     expect(r.outils).toEqual([{

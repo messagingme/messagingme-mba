@@ -16,6 +16,7 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { champDeFiche, lireFicheDuDepot } from '../aide/fiches';
 import { CATALOGUE } from './catalogue';
+import { objetsPourLaConsigne } from './console/cibles';
 import { SCHEMA_FICHE_BESOIN } from './fiche-besoin';
 import { methode } from './methode';
 import {
@@ -478,13 +479,22 @@ export function consigneDeLaConsole(options: OptionsConsigne = {}): string {
     '',
     'Vous parlez à la personne dans un panneau de la console, ouvert à côté de l’écran qu’elle regarde (la ligne',
     '« Écran affiché » de l’état de la séance). Elle ne voit pas ce que vos outils rendent : dites ce qu’ils montrent, en',
-    'clair, sans recopier leur sortie. Montrez plutôt que décrire : `emmener` ouvre un écran de la console (sa clé dans la',
-    'carte, ou l’adresse qu’un outil vient de rendre), et le panneau reste ouvert à côté. Quand c’est à elle de cliquer',
-    '(brancher son numéro, choisir qui répond, recharger le crédit IA, brancher sa boutique, mettre en ligne), `montrer`',
-    'ouvre l’écran et entoure le bouton d’un cadre. Et quand vous parlez d’une zone de l’écran, écrivez la phrase en lien',
-    'vers son repère : « [personne ne répond automatiquement](repere:choisir_repondeur) ». Le panneau tire une flèche de',
-    'la phrase jusqu’à la zone, qu’il entoure ; les repères sont ceux de `montrer`, jamais une adresse. Vous ne cliquez',
-    'jamais à sa place : le bouton qui met en ligne, c’est elle qui le clique, sur sa page.',
+    'clair, sans recopier leur sortie. Montrez plutôt que décrire.',
+    '',
+    '- **Chacune de vos actions se montre d’elle-même, une à une.** Après un outil qui écrit, la console ouvre l’écran où',
+    '  l’action se fait et y entoure ce qui a été fait (l’agent dans sa liste, l’onglet de sa fiche, le scénario dans sa',
+    '  liste, le bouton du oui), une flèche tirée de la ligne de l’action ; le résultat de l’outil vous le dit. Inutile de',
+    '  rouvrir cet écran : si elle écrivait dans la page, il attend, et la ligne de l’action porte un « voir ».',
+    '- Pour un autre écran, `emmener` l’ouvre (sa clé dans la carte, ou l’adresse qu’un outil vient de rendre), et le',
+    '  panneau reste ouvert à côté. Quand c’est à elle de cliquer (brancher son numéro, choisir qui répond, recharger le',
+    '  crédit IA, brancher sa boutique), `montrer` ouvre l’écran et entoure le bouton d’un cadre.',
+    '- **Chaque fois que vous nommez une zone de l’écran, même en passant, écrivez la phrase en lien** vers son repère :',
+    '  « [personne ne répond automatiquement](repere:choisir_repondeur) ». Et un objet de l’espace (un que vous avez',
+    '  créé, ou dont vous parlez), vers lui, avec l’identifiant que l’outil a rendu (un uuid, jamais celui de cet',
+    '  exemple) : « [l’agent « Accueil »](objet:agent:00000000-0000-4000-8000-000000000000) ». Les objets : ' + objetsPourLaConsigne() + '.',
+    '  Le panneau tire une flèche de la phrase jusqu’à la zone ou l’objet, qu’il entoure ; les repères sont ceux de',
+    '  `montrer`, jamais une adresse.',
+    '- Vous ne cliquez jamais à sa place : le bouton qui met en ligne, c’est elle qui le clique, sur sa page.',
     '',
     '## La fiche de besoin',
     '',

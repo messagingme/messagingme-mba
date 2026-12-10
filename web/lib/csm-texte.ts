@@ -67,10 +67,12 @@ export function blocsDuCsm(texte: string): BlocCsm[] {
 export type SegmentCsm = { texte: string; gras?: true; code?: true; repere?: string };
 
 /**
- * Une phrase liée à une zone : `[personne ne répond](repere:choisir_repondeur)`. Le panneau en tire une flèche vers la zone
- * (`web/lib/partage/reperes-csm.ts`) ; la clé est vérifiée par le panneau, jamais suivie comme une adresse.
+ * Une phrase liée à une zone : `[personne ne répond](repere:choisir_repondeur)`, ou à un objet de l'espace (4.4 c) :
+ * `[l'agent « Accueil »](objet:agent:<uuid>)`. Le panneau en tire une flèche vers la zone ou l'objet
+ * (`web/lib/partage/cibles-console.ts`) ; la clé est vérifiée par le panneau, jamais suivie comme une adresse. Celle d'un
+ * objet se garde entière (`objet:agent:<uuid>`) : un uuid seul, rien qui puisse sortir d'un sélecteur ni d'une adresse.
  */
-const LIEN_REPERE = /\[([^\]\n]{1,200})\]\(repere:([a-z]+(?:_[a-z]+)*)\)/g;
+const LIEN_REPERE = /\[([^\]\n]{1,200})\]\((?:repere:([a-z]+(?:_[a-z]+)*)|(objet:[a-z]+(?:_[a-z]+)*:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}))\)/g;
 
 /** Les morceaux d'une ligne : les phrases liées d'abord, puis le gras et le code du reste (`segmentsFiche`). */
 export function segmentsDuCsm(ligne: string): SegmentCsm[] {
@@ -79,7 +81,7 @@ export function segmentsDuCsm(ligne: string): SegmentCsm[] {
   for (const m of ligne.matchAll(LIEN_REPERE)) {
     const debut = m.index ?? 0;
     if (debut > dernier) out.push(...segmentsFiche(ligne.slice(dernier, debut)));
-    out.push({ texte: m[1]!, repere: m[2]! });
+    out.push({ texte: m[1]!, repere: m[2] ?? m[3]! });
     dernier = debut + m[0].length;
   }
   if (dernier < ligne.length) out.push(...segmentsFiche(ligne.slice(dernier)));

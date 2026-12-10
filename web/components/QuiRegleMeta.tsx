@@ -24,6 +24,7 @@ import {
   AVERTISSEMENT_APPLICATION, ISSUE_API, NUMERO_LIGNE_MIEN, PREREQUIS_LIGNE, QUESTION_LIGNE_NUMERO, QUESTION_PAIEMENT,
 } from '@/lib/questions-numero';
 import { useOffre } from '@/lib/use-offre';
+import { TESTID_CSM } from '@/lib/partage/cibles-console';
 
 /** Après un retour de Stripe : combien de fois, et tous les combien, on relit l'état. */
 const RELECTURES = 15;
@@ -472,7 +473,7 @@ export function QuiRegleMeta({ tenantId, admin, lieu, connecte = false, children
   if (lieu === 'connecter' && !connecte && !confirmee) {
     const decalage = formule ? 1 : 0;
     return (
-      <ol className="mt-6" data-testid="tunnel-numero">
+      <ol className="mt-6" data-testid={TESTID_CSM.tunnelNumero}>
         {formule && (
           <>
             <EtapeTunnel testid="tunnel-formule" numero={1} statut="fait" titre={formule} />

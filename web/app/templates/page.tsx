@@ -19,6 +19,7 @@ import { Squelette } from '@/components/Squelette';
 import { erreurDeChargement } from '@/lib/http';
 import { BarreDossiers, comptesDesOnglets, DeplacerVers, dossierCommun, useDossiers } from '@/components/BarreDossiers';
 import { ranger, SANS_DOSSIER } from '@/lib/api/dossiers';
+import { TESTID_CSM } from '@/lib/partage/cibles-console';
 
 export default function TemplatesPage() {
   return <AppShell active="templates">{(session) => <TemplatesInner session={session} />}</AppShell>;
@@ -231,7 +232,7 @@ function TemplatesInner({ session }: { session: Session }) {
               </thead>
               <tbody className="divide-y divide-ink-100">
                 {visibles.map((tpl) => (
-                  <tr key={`${tpl.name}-${tpl.language}`} className="hover:bg-ink-50">
+                  <tr key={`${tpl.name}-${tpl.language}`} data-testid={TESTID_CSM.modeleLigne(tpl.name, tpl.language)} className="hover:bg-ink-50">
                     {rangeable && (
                       <td className="w-10 px-3 py-2.5">
                         <input

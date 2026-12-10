@@ -5,6 +5,33 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-10 : chaque action du CSM montrée là où elle se fait (lot 4 du CSM, livraison 4.4 c)
+
+Essai 369 rejoué par Julien sur la SANDBOX, la flèche de la 4.4 b vue en production. Quatre constats, et sa règle : « quand
+l'agent fait quelque chose, il doit ouvrir l'écran où ça se fait et highlighter le plus possible », étape par étape. Le CSM
+a créé l'agent sans que rien ne s'ouvre ; à « c'est où que tu as créé l'agent ? », il a ouvert la liste des agents sans
+y désigner l'agent ; il a dit, à tort, que les règles de passage à l'équipe n'étaient pas enregistrées (`get_agent` lui
+montrait le champ mort `reglesTransfert`, vide, alors que la règle vit dans la description de l'outil « Passer la main ») ;
+il posait trois ou quatre questions à la fois, et Julien : « il faut les poser une par une, sinon le mec ne répond pas à
+toutes ». Livré : la table `src/csm/console/cibles.ts` donne, pour les 42 écritures du CSM de la console, l'écran et
+l'élément à entourer (37 cibles, et cinq exclusions motivées après la relecture : la demande au Support, l'essai d'un
+agent, les deux essais d'un connecteur, l'attente du branchement), et une règle commune montre d'abord le
+bouton du oui qu'une écriture a préparé ; le pas les pose sur la ligne de l'outil ; le panneau ouvre, entoure, tire la
+flèche de la ligne de l'action et laisse trois secondes avant le pas suivant ; les `data-testid` se construisent par
+`TESTID_CSM` (`web/lib/partage/cibles-console.ts`), posés sur quinze pages ; le CSM lie un objet dans son texte
+(`objet:<type>:<uuid>`) ; `get_agent` ne rend plus le champ mort ; la méthode demande une question à la fois (la
+compétence `accompagner` régénérée, 19 989 caractères sur 20 000, plugin 0.3.126). Inventaire relevé page par page par un
+agent d'exploration, avant la table. Relu par un relecteur indépendant : aucun rouge dans le code, un rouge de PROCÉDURE
+(le diff préparé pour la relecture était tiré contre un `origin/main` qui avait avancé : appliqué en plomberie, il aurait
+défait deux commits d'un pair sur la vitrine MAAF ; on ne commite jamais depuis lui), treize jaunes. Corrigés dans le lot :
+chaque cible nomme son objet (l'onglet ouvert d'un autre agent était entouré), le « voir » rouvre l'adresse exacte, le
+modèle de message s'entoure enfin (la table lisait `name` au premier niveau, l'outil prend `template`), un nouveau test
+vérifie chaque clé lue contre le schéma de l'outil (il a trouvé deux autres lectures mortes, `create_connector_system` et
+`create_field`), les essais et l'attente du branchement n'ouvrent plus rien, le scénario se montre dans sa liste (le
+builder ouvert d'office risquait d'écraser une écriture du CSM), une saisie faite dans la page retient l'écran même sans
+le focus, rien ne s'ouvre ni n'attend au téléphone, l'historique remplace au lieu d'empiler, la pause est bornée,
+la consigne et le repère du bouton du oui disent la même chose. Les autres jaunes sont au `todo.md`.
+
 ## 2026-12-09 : la flèche du CSM de la console (lot 4 du CSM, livraison 4.4 b)
 
 Demandée par Julien pendant l'essai 369 : le CSM disait « personne ne répond automatiquement aux clients : le mode est

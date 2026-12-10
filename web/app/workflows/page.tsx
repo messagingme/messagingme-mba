@@ -19,6 +19,7 @@ import { erreurDeChargement } from '@/lib/http';
 import { BarreDossiers, comptesDesOnglets, DeplacerVers, dossierCommun, useDossiers } from '@/components/BarreDossiers';
 import { ranger, SANS_DOSSIER } from '@/lib/api/dossiers';
 import type { Depart } from '@/lib/partage/fenetre-scenario';
+import { TESTID_CSM } from '@/lib/partage/cibles-console';
 
 export default function WorkflowsPage() {
   // Suspense : useSearchParams (deep-link ?open=) exige une frontière Suspense au build (Next 15).
@@ -371,7 +372,7 @@ function WorkflowsInner({ session }: { session: Session }) {
             </thead>
             <tbody>
               {visibles.map((w, i) => (
-                <tr key={w.id} className="border-b border-ink-50 last:border-0">
+                <tr key={w.id} data-testid={TESTID_CSM.scenarioLigne(w.id)} className="border-b border-ink-50 last:border-0">
                   <td className="w-10 px-3 py-3">
                     <input
                       type="checkbox"

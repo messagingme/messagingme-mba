@@ -23,6 +23,7 @@ import { useConfirmation } from '@/components/Confirmation';
 import { Squelette } from '@/components/Squelette';
 import { Nd } from '@/components/Nd';
 import { erreurDeChargement } from '@/lib/http';
+import { TESTID_CSM } from '@/lib/partage/cibles-console';
 
 /**
  * Tools > Webhooks : recevoir un JSON d'un outil tiers, en tirer des champs de contact, et déclencher un
@@ -195,7 +196,7 @@ function Liste({
           </thead>
           <tbody data-testid="liste-webhooks">
             {hooks.map((w) => (
-              <tr key={w.id} className="border-b border-ink-50 last:border-0">
+              <tr key={w.id} data-testid={TESTID_CSM.webhookLigne(w.id)} className="border-b border-ink-50 last:border-0">
                 <td className="px-5 py-2.5">
                   <button onClick={() => onOuvrir(w.id)} className="font-medium text-ink-900 hover:text-brand-600 hover:underline">{w.name}</button>
                 </td>

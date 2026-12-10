@@ -12,6 +12,7 @@ import { IntroPage, TitrePage } from '@/components/TitrePage';
 import { useConfirmation } from '@/components/Confirmation';
 import { Squelette } from '@/components/Squelette';
 import { useChargement } from '@/lib/use-chargement';
+import { TESTID_CSM } from '@/lib/partage/cibles-console';
 
 export default function FieldsPage() {
   return <AppShell active="fields">{(session) => <FieldsInner session={session} />}</AppShell>;
@@ -152,7 +153,7 @@ function FieldsInner({ session }: { session: Session }) {
             </thead>
             <tbody>
               {custom.map((f) => (
-                <tr key={f.key} className="border-b border-ink-50 last:border-0">
+                <tr key={f.key} data-testid={TESTID_CSM.champLigne(f.key)} className="border-b border-ink-50 last:border-0">
                   <td className="px-5 py-3"><code className="rounded-controle bg-ink-100 px-1.5 py-0.5 font-mono text-xs text-ink-500">{f.key}</code>{f.code && <div className="mt-0.5 font-mono text-xs text-ink-500" title={t('Code public (API)', 'Public code (API)')}>{f.code}</div>}</td>
                   <td className="px-5 py-3">
                     <input

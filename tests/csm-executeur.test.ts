@@ -14,7 +14,20 @@ describe('la réponse du serveur MCP, lue en résultat d’outil', () => {
       { type: 'text', text: '{"id":"s1"}' }, { type: 'text', text: '{"ecran":"https://console.example/scenarios/s1"}' },
       { type: 'text', text: 'Rappel : votre abonnement' },
     ], isError: false } });
-    expect(r).toEqual({ texte: '{"id":"s1"}\n{"ecran":"https://console.example/scenarios/s1"}\nRappel : votre abonnement', erreur: false, ecran: 'https://console.example/scenarios/s1' });
+    expect(r).toEqual({
+      texte: '{"id":"s1"}\n{"ecran":"https://console.example/scenarios/s1"}\nRappel : votre abonnement', erreur: false,
+      ecran: 'https://console.example/scenarios/s1', valeur: { id: 's1' },
+    });
+  });
+
+  it('4.4 c : le résultat se relit du premier bloc qui n’est pas l’écran, et seulement s’il est du JSON', () => {
+    const apresLEcran = resultatDeLaReponse({ jsonrpc: '2.0', id: 1, result: { content: [
+      { type: 'text', text: '{"ecran":"https://console.example/agents"}' }, { type: 'text', text: '{"agent":{"id":"a1"}}' },
+    ] } });
+    expect(apresLEcran.valeur).toEqual({ agent: { id: 'a1' } });
+    // Une phrase n'est pas un objet : rien à désigner, et la clé reste absente (le bloc JSON qui suit n'est pas relu).
+    expect(resultatDeLaReponse({ jsonrpc: '2.0', id: 1, result: { content: [{ type: 'text', text: 'Fait.' }, { type: 'text', text: '{"id":"x"}' }] } }))
+      .not.toHaveProperty('valeur');
   });
 
   it('un refus métier est une erreur, une panne JSON-RPC aussi, et une image se dit sans ses octets', () => {

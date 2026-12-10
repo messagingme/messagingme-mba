@@ -8305,6 +8305,28 @@ unique sur les séances ouvertes), lue par l'espace ET la personne à chaque req
   restent. ⚠️ Un champ de la page en cours de saisie retient la remise à jour : le panneau propose « Recharger l'écran ».
   ⚠️ Limite connue : une saisie non enregistrée qui n'a plus le focus (la personne écrit au panneau) disparaît au
   remontage ; l'objet écrit par le CSM l'aurait de toute façon remplacée à l'enregistrement.
+- **Chaque action montrée là où elle se fait** (4.4 c) : après une écriture réussie, le pas pose sur la ligne de l'outil
+  l'écran où elle se fait (`emmener`) et l'élément à y entourer (`montrer`), que la table `src/csm/console/cibles.ts` lit
+  dans les arguments de l'appel ou dans son résultat (relu en JSON par l'exécuteur, `valeur`, jamais gardé dans le fil) :
+  l'objet dans sa liste, l'onglet de la fiche d'un agent où le réglage se fait ; une écriture qui a préparé un bouton du
+  oui montre CE bouton, sur sa page. Un refus, une lecture, un outil sans cible n'ouvrent rien, ni les essais et
+  l'attente du branchement (`ECRITURES_SANS_CIBLE`, chacun sa raison). 🔴 Chaque cible NOMME son objet (son identifiant
+  dans le `data-testid`) : la fiche d'un autre agent ouverte au même onglet n'est jamais entourée à sa place. 🔴 Un
+  scénario se montre dans sa liste, jamais son canevas ouvert d'office : l'enregistrement automatique du builder renvoie
+  le graphe entier sans version, et une retouche entre deux écritures du CSM écraserait la suivante. Le modèle lit, en
+  tête du résultat, que la console ouvre l'écran et que la ligne porte un « voir ». Le panneau ouvre l'écran (remplacé
+  dans l'historique quand seul l'onglet change), entoure, tire la flèche de la ligne de l'action
+  (`data-fleche-source="outil:<id>"`), puis laisse l'action à l'écran trois secondes avant le pas suivant : une pause
+  tenue par le module, puisque l'écran ouvert remonte le panneau. Une écriture ne quitte jamais une page où la personne a
+  saisi quelque chose depuis son ouverture, même si elle écrit désormais au panneau (l'adresse de la saisie est notée par
+  le module), et rien ne s'ouvre ni n'attend sous 1024 px (le panneau couvre la page) ; le « voir » de la ligne y ramène
+  alors, cadre et flèche compris. `emmener` et `montrer`, que le modèle appelle lui-même, gardent leur geste. 🔴 Les
+  `data-testid` visés se construisent par `TESTID_CSM` (`web/lib/partage/cibles-console.ts`), que la page ET la table
+  emploient ; une valeur déjà visée par les e2e garde sa valeur. `tests/csm-cibles.test.ts` exige une cible ou une
+  exclusion motivée pour chaque écriture du CSM de la console, que chaque clé lue dans les arguments existe dans le
+  schéma de l'outil, que chaque entrée soit portée par la console, et qu'un identifiant mal formé (pas un uuid, ou une
+  clé hors de `[A-Za-z0-9_-]`) n'entre dans aucun sélecteur ni aucune adresse. Le CSM lie aussi dans son texte un objet
+  de l'espace (`objet:<type>:<uuid>`, les types de `OBJETS_CSM`), comme une zone.
 
 ---
 

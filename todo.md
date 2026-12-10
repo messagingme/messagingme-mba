@@ -68,6 +68,21 @@ n'en sait rien. À reprendre dans la session « Reprise CSM virtuel », lot 4 :
 - **Deux onglets sur la même séance ouvrent deux fois l'écran où le CSM emmène** (chacun son `router.push`) : le bail
   sérialise les pas, rien ne se fait deux fois côté serveur ; seule la navigation se répète.
 
+## 🟡 Le CSM de la console, livraison 4.4 c : ce que la relecture a laissé (2026-12-10, aucun rouge dans le code)
+
+- **Le builder ouvert pendant que le CSM réécrit le même brouillon** (préexistant) : l'enregistrement automatique envoie
+  le graphe entier sans version (`web/lib/api/scenarios.ts`), et se vide au démontage. La 4.4 c ne l'ouvre plus d'office
+  (le scénario se montre dans sa liste) ; pour fermer : passer l'`empreinte` dans le PATCH du builder (un 409 au lieu
+  d'écraser).
+- **Une ligne hors de la page affichée n'est pas entourée, sans note** : un contact créé hors de la première page de la
+  liste, un scénario dans un dossier filtré, un builder déjà ouvert. Pour fermer : une note du panneau quand la cible
+  n'apparaît pas dans les quelques secondes.
+- **L'Inbox et les Scénarios n'appliquent leur paramètre d'adresse qu'au montage** (`?c=`, `?open=`) : une conversation
+  ouverte reste affichée quand l'adresse passe à une autre. La cible nommant son objet, rien de faux n'est entouré.
+- **`CHEMIN_CSM` recopie `LISTES` et `ECRANS`** (`src/mcp/ecran.ts`) : deux listes d'adresses à tenir alignées.
+- **Les appels d'un connecteur ne s'entourent pas** : ils ne s'affichent qu'une fois leur système déplié ; le cadre du
+  système les porte. Un `?source=` qui le déplierait permettrait d'entourer l'appel.
+
 ## 🟡 Le CSM de la console, livraison 4.4 : ce que la relecture a laissé (2026-12-09)
 
 - **Au téléphone, le cadre tombe sous la feuille du panneau** (moins de 1024 px, le panneau couvre la page) : `montrer` et
@@ -179,8 +194,9 @@ n'en sait rien. À reprendre dans la session « Reprise CSM virtuel », lot 4 :
 ## 🟡 Le CSM publié : sa compétence au bord de sa limite (2026-12-08)
 
 - Le `SKILL.md` de `accompagner` est au bord de sa limite de 20 000 caractères (`tests/csm-methode.test.ts`, ce que
-  Claude Code garde attaché après une compaction) : la précision de l'étape 8 a déjà dû se raccourcir. Le prochain ajout à
-  la méthode en déplace une partie dans un fichier d'appui.
+  Claude Code garde attaché après une compaction) : la précision de l'étape 8 a déjà dû se raccourcir, et la règle « une
+  question à la fois » (4.4 c, 2026-12-10) l'a portée à 19 989. Le prochain ajout à la méthode en déplace une partie dans
+  un fichier d'appui.
 
 ## 🟡 Le banc du CSM, les données du client (2026-12-08)
 
@@ -1216,8 +1232,9 @@ test qui passe par le vrai `fetch` d'undici ; la pause de 60 s après un mot de 
 
 ## 🟡 « Quand passer la main » dans l'outil : la relecture du lot 2 (2026-11-25, aucun rouge)
 
-- `get_agent` (MCP) rend encore `fiche.reglesTransfert`, l'ancienne valeur ignorée, et pas la description de l'outil
-  « Passer la main » : une intégration qui écrit puis relit croit la règle inchangée.
+- `get_agent` (MCP) ne rend plus `fiche.reglesTransfert` (4.4 c, 2026-12-10), mais sa vue ne donne toujours pas la règle :
+  la description de l'outil « Passer la main » ne se lit qu'avec son `tool_id`. Sa description pourrait le dire (une
+  description changée régénère la doc et la vitrine).
 - Une réponse « jamais » ne désactive pas un « Passer la main » déjà actif : l'agent garde son ancienne règle.
 - « Jamais sans avoir demandé son nom, puis transférer » se lit comme « jamais » et ne pose rien.
 - `NOMS_DES_CHAMPS` (historique, `gestion.ts`) garde « règles de transfert » pour un champ désormais ignoré.

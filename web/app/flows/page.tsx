@@ -16,6 +16,7 @@ import { useConfirmation } from '@/components/Confirmation';
 import { Modale } from '@/components/Modale';
 import { Squelette } from '@/components/Squelette';
 import { erreurDeChargement } from '@/lib/http';
+import { TESTID_CSM } from '@/lib/partage/cibles-console';
 
 export default function FlowsPage() {
   return <AppShell active="flows">{(session) => <FlowsInner session={session} />}</AppShell>;
@@ -246,7 +247,7 @@ function FlowCard({ flow: f, onPreview, onEdit, onPublish, onDuplicate, onDelete
   // Miniature = écran 1 seulement (crop) ; pas de resolveLabel -> pas de badge de condition dans la miniature.
   const first = f.screens && f.screens.length > 0 ? f.screens[0] : undefined;
   return (
-    <div className="flex flex-col rounded-carte border border-ink-200 bg-white p-3 transition-colors duration-150 hover:border-brand-300">
+    <div data-testid={TESTID_CSM.formulaireCarte(f.id)} className="flex flex-col rounded-carte border border-ink-200 bg-white p-3 transition-colors duration-150 hover:border-brand-300">
       <button onClick={onPreview} title={t("Voir l’aperçu", 'View preview')} className="mb-2 block overflow-hidden rounded-carte border border-ink-100 bg-ink-50">
         <div className="pointer-events-none h-44 overflow-hidden">
           {first

@@ -77,6 +77,7 @@ import { InboxDetail } from '@/components/InboxDetail';
 import { EspaceDuLien } from '@/components/EspaceDuLien';
 import { modeEffectifDesReglages } from '@/lib/repondeur';
 import type { ReponseEnvoiInteractif } from '@/lib/partage/journal-sortant';
+import { TESTID_CSM } from '@/lib/partage/cibles-console';
 
 export default function InboxPage() {
   // Suspense : useSearchParams (deep-link ?c=, espace ?e=) exige une frontière Suspense au build (Next 15).
@@ -1668,7 +1669,7 @@ function Thread({ session, conversation, dossier, peutPrendre, onSent, onRange, 
           autres hors du cadre au lieu de passer à la ligne, ce qui ne se voit ni comme un débordement de
           page ni comme un chevauchement (les rectangles restent disjoints), donc aucune des deux gardes de
           largeur ne l'attraperait. */}
-      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-b border-ink-100 px-4 py-2.5">
+      <div data-testid={TESTID_CSM.conversationEntete(conversation.id)} className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-b border-ink-100 px-4 py-2.5">
         <div className="min-w-0">
           <span className="text-sm font-semibold">{conversation.profileName ?? `+${conversation.waId}`}</span>
           <span className="ml-2 font-mono text-xs text-ink-500">+{conversation.waId}</span>

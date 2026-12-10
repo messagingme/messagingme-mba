@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useT } from '@/lib/i18n';
 import { blocsDuCsm, premierRepere, segmentsDuCsm } from '@/lib/csm-texte';
-import { repereCsm } from '@/lib/partage/reperes-csm';
+import { zoneCsm } from '@/lib/partage/cibles-console';
 import { inputCls } from '@/lib/ui';
 import { ApiError } from '@/lib/http';
 import { CATALOGUE_MCP } from '@/lib/partage/catalogue-mcp';
@@ -15,7 +15,7 @@ import {
 } from '@/lib/api-csm';
 import { Bouton } from '@/components/Bouton';
 import { CadreRepere } from '@/components/CadreRepere';
-import { FlecheRepere } from '@/components/FlecheRepere';
+import { FlecheRepere, LARGEUR_GUIDAGE_MIN } from '@/components/FlecheRepere';
 import { Icone } from '@/components/Icone';
 
 /**
@@ -108,7 +108,7 @@ function TexteDuCsm({ texte, idMessage, onRepere, titre }: {
 }) {
   let rang = 0;
   const enLigne = (t: string) => segmentsDuCsm(t).map((s, j) => {
-    if (s.repere !== undefined && repereCsm(s.repere)) {
+    if (s.repere !== undefined && zoneCsm(s.repere)) {
       const source = `${idMessage}:${rang++}`;
       const cle = s.repere;
       return (
@@ -138,6 +138,14 @@ function TexteDuCsm({ texte, idMessage, onRepere, titre }: {
 const PAS_PAR_RELANCE = 60;
 
 /**
+ * Le temps qu'une action reste à l'écran avant le pas suivant (4.4 c, Julien : « guider step by step »). Tenu par le
+ * module, pas par le panneau : l'écran que l'action ouvre remonte la coquille, et le panneau de la page suivante, qui
+ * reprend la boucle, doit l'attendre lui aussi.
+ */
+const PAUSE_MONTRER_MS = 3000;
+const PAUSE: { jusqua: number } = { jusqua: 0 };
+
+/**
  * Le bouton entouré, d'une page à l'autre : `montrer` ouvre l'écran du bouton, la navigation remonte la coquille et le
  * panneau avec elle ; le module, lui, reste. Deux minutes au plus, comme le cadre lui-même.
  */
@@ -159,6 +167,19 @@ function affiche(testid: string): boolean {
   return r !== undefined && r.width > 0 && r.height > 0;
 }
 
+/**
+ * L'adresse d'un objet est-elle exactement celle de l'écran affiché, sa requête comprise (4.4 c) : la liste des agents et
+ * la fiche d'un agent partagent leur chemin, pas leur requête.
+ */
+function memeAdresse(chemin: string): boolean {
+  try {
+    const u = new URL(chemin, window.location.origin);
+    return u.pathname === window.location.pathname && u.search === window.location.search;
+  } catch {
+    return false;
+  }
+}
+
 /** Le chemin d'un repère est-il celui de l'écran affiché (le même chemin, onglet et volet à part) ? */
 function surCetEcran(chemin: string | null): boolean {
   if (chemin === null) return true;
@@ -174,10 +195,24 @@ function surCetEcran(chemin: string | null): boolean {
  * le panneau propose alors de recharger l'écran au lieu de le faire (relecture de la 4.4).
  */
 function saisieEnCours(): boolean {
-  const el = document.activeElement;
+  return estUnChampDeLaPage(document.activeElement);
+}
+
+/** Un champ de saisie de la page, hors du panneau. */
+function estUnChampDeLaPage(el: Element | null): boolean {
   if (!(el instanceof HTMLElement) || el.closest('[data-testid="panneau-csm"]')) return false;
   return el.isContentEditable || el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement;
 }
+
+const adresseAffichee = (): string => `${window.location.pathname}${window.location.search}`;
+
+/**
+ * L'adresse de la page où la personne a SAISI quelque chose, même sans le focus (relecture de la 4.4 c : elle écrit
+ * ensuite au panneau, et une écriture du CSM quittait la page, son formulaire à moitié rempli perdu). Tenue par le
+ * module : le panneau se remonte à chaque page, et l'oublie quand la page affichée n'est plus celle-là.
+ */
+const SAISIE: { adresse: string | null } = { adresse: null };
+const pageModifiee = (): boolean => SAISIE.adresse !== null && SAISIE.adresse === adresseAffichee();
 
 /** L'adresse qu'un outil a rendue est-elle celle de l'écran affiché (le même chemin, requête et ancre à part) ? */
 function estLEcranAffiche(adresse: string): boolean {
@@ -217,13 +252,16 @@ export function PanneauCsm({ tenantId, ecranCle, onFermer }: { tenantId: string;
    * (le cadre et la flèche suivent : le module les garde pendant que la coquille se remonte).
    */
   const montrerRepere = useCallback((cle: string, source: string) => {
-    const r = repereCsm(cle);
+    const r = zoneCsm(cle);
     if (!r) return;
     if (affiche(r.testid)) {
       poserCadre(r.testid, source);
       return;
     }
-    if (r.chemin !== null && !surCetEcran(r.chemin)) {
+    // Un objet (4.4 c) vit à une adresse précise, son onglet compris (`/agents` et la fiche `/agents?id=` sont deux écrans) ;
+    // une zone, sur le chemin de son écran.
+    const ailleurs = r.chemin !== null && (r.objet ? !memeAdresse(r.chemin) : !surCetEcran(r.chemin));
+    if (r.chemin !== null && ailleurs) {
       poserCadre(r.testid, source);
       router.push(r.chemin);
       return;
@@ -231,6 +269,14 @@ export function PanneauCsm({ tenantId, ecranCle, onFermer }: { tenantId: string;
     // La zone n'est ni ici ni ailleurs (l'espace n'en a pas besoin, ou la page du oui est fermée) : le dire.
     setNote(t('Cette zone n’est pas affichée sur cet écran.', 'This area is not shown on this screen.'));
   }, [poserCadre, router, t]);
+  /**
+   * Le « voir » d'une action (4.4 c) : ce qu'elle a fait entouré, la flèche tirée de sa ligne, son écran rouvert s'il n'est
+   * pas celui-ci, son adresse comprise (relecture de la 4.4 c : la fiche d'un autre agent au même onglet n'est pas la sienne).
+   */
+  const revoir = useCallback((chemin: string, testid: string, source: string) => {
+    poserCadre(testid, source);
+    if (!memeAdresse(chemin)) router.push(chemin);
+  }, [poserCadre, router]);
   /** Une ligne brève du panneau (une zone absente de l'écran), qui s'efface d'elle-même. */
   const [note, setNote] = useState<string | null>(null);
   useEffect(() => {
@@ -238,6 +284,17 @@ export function PanneauCsm({ tenantId, ecranCle, onFermer }: { tenantId: string;
     const fin = window.setTimeout(() => setNote(null), 6000);
     return () => window.clearTimeout(fin);
   }, [note]);
+  /** Une saisie dans la page, hors du panneau : notée avec son adresse, oubliée quand la page affichée en change (4.4 c). */
+  useEffect(() => {
+    if (SAISIE.adresse !== adresseAffichee()) SAISIE.adresse = null;
+    const noter = (e: Event) => { if (estUnChampDeLaPage(e.target as Element | null)) SAISIE.adresse = adresseAffichee(); };
+    document.addEventListener('input', noter, true);
+    document.addEventListener('change', noter, true);
+    return () => {
+      document.removeEventListener('input', noter, true);
+      document.removeEventListener('change', noter, true);
+    };
+  }, []);
   /** Les messages du CSM déjà vus : relus au premier chargement, leur flèche ne se tire pas d'elle-même à chaque page. */
   const vusCsm = useRef<Set<string> | null>(null);
   /** L'outil dont l'écran affiché attend d'être rechargé (une saisie en cours sur la page l'a retenu), ou `null`. */
@@ -288,8 +345,8 @@ export function PanneauCsm({ tenantId, ecranCle, onFermer }: { tenantId: string;
         vusCsm.current.add(m.id);
         // La première phrase liée du message neuf, trouvée comme le rendu la numérote, si sa zone est AFFICHÉE : la flèche
         // se tire d'elle-même. Une zone absente de l'écran ne pose pas de cadre invisible (relecture de la 4.4 b).
-        const cle = premierRepere(m.texte, (c) => repereCsm(c) !== undefined);
-        const r = cle === null ? undefined : repereCsm(cle);
+        const cle = premierRepere(m.texte, (c) => zoneCsm(c) !== undefined);
+        const r = cle === null ? undefined : zoneCsm(cle);
         if (r && affiche(r.testid)) poserCadre(r.testid, `${m.id}:0`);
       }
     }
@@ -301,8 +358,20 @@ export function PanneauCsm({ tenantId, ecranCle, onFermer }: { tenantId: string;
     for (const e of faits) {
       if (vus.has(e.id)) continue;
       vus.add(e.id);
-      if (e.emmener) router.push(e.emmener);
-      if (e.montrer) poserCadre(e.montrer, null);
+      // 4.4 c (Julien, essai 369) : chaque action ouvre l'écran où elle se fait, et la flèche part de SA ligne jusqu'à ce
+      // qu'elle entoure. Jamais pendant une saisie dans la page (en cours, ou faite depuis son ouverture : elle serait
+      // perdue), ni au téléphone pour une écriture (le panneau couvre la page : ni cadre ni flèche) ; le « voir » reste.
+      // `emmener` et `montrer`, que le modèle appelle pour montrer, gardent leur geste, seule la saisie en cours les retient.
+      const demande = e.outil === 'emmener' || e.outil === 'montrer';
+      const large = window.innerWidth >= LARGEUR_GUIDAGE_MIN;
+      const montrable = demande || (large && !pageModifiee());
+      if (e.emmener && montrable && !saisieEnCours()) {
+        // Le même écran, un autre onglet ou volet : remplacé, pour que « retour » ne rejoue pas chaque pas.
+        if (surCetEcran(e.emmener)) router.replace(e.emmener);
+        else router.push(e.emmener);
+      }
+      if (e.montrer && montrable) poserCadre(e.montrer, `outil:${e.id}`);
+      if ((e.emmener || e.montrer) && montrable && large) PAUSE.jusqua = Date.now() + PAUSE_MONTRER_MS;
       if (!e.erreur && e.ecran && estLEcranAffiche(e.ecran)) {
         if (saisieEnCours()) setARecharger(e.id);
         else {
@@ -322,6 +391,14 @@ export function PanneauCsm({ tenantId, ecranCle, onFermer }: { tenantId: string;
     try {
       let suite = true;
       for (let i = 0; i < PAS_PAR_RELANCE && vivant.current && suite; i++) {
+        // L'action montrée reste à l'écran le temps qu'on la voie (4.4 c) ; l'écran ouvert remonte le panneau, d'où la pause
+        // tenue par le module : le panneau de la page suivante l'attend aussi.
+        // Bornée : une horloge qui recule ne fige pas la boucle.
+        const reste = Math.min(PAUSE.jusqua - Date.now(), PAUSE_MONTRER_MS);
+        if (reste > 0) {
+          await attendre(reste);
+          if (!vivant.current) break;
+        }
         try {
           const r = await pasDuCsm(tenantId, id);
           recevoir(r.seance);
@@ -401,6 +478,7 @@ export function PanneauCsm({ tenantId, ecranCle, onFermer }: { tenantId: string;
   const nouvelleSeance = async () => {
     try {
       if (seance?.ouverte) await fermerSeanceCsm(tenantId, seance.id);
+      PAUSE.jusqua = 0;
       traites.current = null;
       vusCsm.current = null;
       finDuCadre();
@@ -509,13 +587,21 @@ export function PanneauCsm({ tenantId, ecranCle, onFermer }: { tenantId: string;
             );
           }
           const lien = e.emmener ?? (e.ecran ? cheminDe(e.ecran) : null);
+          const cible = e.montrer ?? null;
           return (
-            <p key={e.id} className={`flex items-center gap-1.5 text-xs ${e.erreur ? 'text-danger-700' : 'text-ink-500'}`} data-testid="csm-outil">
+            // La ligne de l'action : d'elle part la flèche vers ce qu'elle a fait (4.4 c).
+            <p key={e.id} className={`flex items-center gap-1.5 text-xs ${e.erreur ? 'text-danger-700' : 'text-ink-500'}`} data-testid="csm-outil" data-fleche-source={`outil:${e.id}`}>
               <Icone nom={e.erreur ? 'attention' : e.etat === 'fait' ? 'valide' : 'chrono'} taille="petite" />
               <span>{libelleOutil(e.outil, t)}</span>
               {e.etat === 'refuse' && <span>{t('(refusé)', '(refused)')}</span>}
               {aJour.has(e.id) && <span data-testid="csm-ecran-a-jour">{t('· écran à jour', '· screen updated')}</span>}
-              {lien && <Link href={lien} className="text-brand-700 underline">{t('voir', 'view')}</Link>}
+              {lien && cible === null && <Link href={lien} className="text-brand-700 underline">{t('voir', 'view')}</Link>}
+              {/* « voir » y ramène, l'élément entouré et la flèche tirée de cette ligne, comme au moment de l'action. */}
+              {lien && cible !== null && (
+                <button type="button" data-testid="csm-outil-voir" onClick={() => revoir(lien, cible, `outil:${e.id}`)} className="text-brand-700 underline">
+                  {t('voir', 'view')}
+                </button>
+              )}
             </p>
           );
         })}

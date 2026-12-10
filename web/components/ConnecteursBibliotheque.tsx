@@ -15,6 +15,7 @@ import { Bouton } from '@/components/Bouton';
 import { Icone } from '@/components/Icone';
 import { Squelette } from '@/components/Squelette';
 import { erreurDeChargement } from '@/lib/http';
+import { TESTID_CSM } from '@/lib/partage/cibles-console';
 
 /**
  * LA BIBLIOTHÈQUE DE SYSTÈMES du workspace (menu Tools).
@@ -130,7 +131,7 @@ export function ConnecteursBibliotheque({ tenantId }: { tenantId: string }) {
          * le système SUIVANT, collé sous « Ajouter un appel », se lisait comme un appel du système ouvert, et
          * les appels semblaient passer d'un système à l'autre selon celui qu'on dépliait.
          */
-        <div key={s.id} data-testid={`source-cadre-${s.id}`} className={`flex flex-col rounded-carte border transition-colors duration-150 ${
+        <div key={s.id} data-testid={TESTID_CSM.connecteurSysteme(s.id)} className={`flex flex-col rounded-carte border transition-colors duration-150 ${
           ouvert === s.id ? 'border-brand-500 bg-white' : 'border-ink-200 bg-white hover:bg-ink-50'
         }`}>
           {/* LA LIGNE : ce qu'on lit d'un coup d'oeil pour choisir. Le détail et les appels sont dessous, à

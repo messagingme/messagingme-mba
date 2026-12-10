@@ -157,6 +157,27 @@ Chacune finit par sa relecture indépendante, sa vérification des tests dans le
   panneau ouvert (4.3) ; la page du oui est un repère sans écran (son adresse vient de l'outil, `emmener` l'ouvre
   d'abord) ; le branchement du numéro vise la carte de l'Accueil d'un espace sans numéro (`accueil-sans-numero`).
 
+### 4.4 c Chaque action montrée là où elle se fait (Julien, essai 369, 2026-12-10)
+
+La règle : quand l'agent fait quelque chose, la console ouvre l'écran où ça se fait et entoure l'élément le plus précis
+possible (l'objet, sinon sa section, sinon la page), étape par étape. Vu à l'essai : l'agent créé sans que rien ne
+s'ouvre, puis la liste des agents ouverte sans que l'agent y soit désigné.
+
+- La cible de chaque écriture se DÉCLARE, outil par outil, dans `src/csm/console/cibles.ts` : l'écran à ouvrir et le
+  `data-testid` à entourer, lus dans les arguments ou le résultat. Les `data-testid` d'un objet se construisent par des
+  fonctions partagées (`web/lib/partage/cibles-console.ts`), employées par la page ET par la table : ils ne peuvent pas
+  diverger. Un test exige, pour chaque outil d'écriture du CSM de la console, une cible ou une exclusion motivée.
+- Le pas pose l'écran et la cible sur la ligne de l'outil (`emmener`, `montrer`), sans attendre que le modèle y pense ;
+  le panneau ouvre l'écran, entoure la cible et tire la flèche de la ligne de l'action jusqu'à elle, puis laisse chaque
+  action à l'écran quelques secondes avant le pas suivant. Rien ne s'ouvre pendant une saisie dans un formulaire de la
+  page : le lien « voir » de la ligne reste.
+- Le CSM lie la phrase qui nomme un objet de l'espace à lui (`[phrase](objet:type:id)`), comme les zones : le clic y
+  ramène, cadre et flèche compris.
+- `get_agent` ne montre plus le champ mort `reglesTransfert` : il a fait dire au CSM, à l'essai, que la règle de passage
+  à l'équipe manquait alors qu'elle était posée sur l'outil « Passer la main ».
+- Essai réel : Julien redemande un agent depuis son site ; chaque étape (l'agent dans la liste, son identité, sa base de
+  connaissance, ses outils, ses essais) s'ouvre et s'entoure sous ses yeux.
+
 ### 4.5 La mise en service dans `src/csm/` (les modes 1 et 2)
 
 - Le texte de la compétence `mise-en-service` devient une source de `src/csm/`, d'où la compétence se génère ; la

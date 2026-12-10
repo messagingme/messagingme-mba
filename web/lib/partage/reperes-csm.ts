@@ -46,7 +46,7 @@ export const REPERES_CSM: readonly RepereCsm[] = [
   },
   {
     cle: 'mettre_en_ligne', ecran: null, chemin: null, testid: 'mise-en-ligne-bouton',
-    quoi: 'le bouton de la page du oui, qui met en ligne ; ouvrez d’abord cette page (`emmener`, avec l’adresse que l’outil a rendue)',
+    quoi: 'le bouton de la page du oui, qui met en ligne ; la console ouvre cette page et l’entoure d’elle-même quand l’outil prépare la mise en ligne, `montrer` le remontre',
   },
 ];
 

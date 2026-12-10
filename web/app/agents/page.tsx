@@ -31,6 +31,7 @@ import { Bouton } from '@/components/Bouton';
 import { IntroPage, TitrePage } from '@/components/TitrePage';
 import { useConfirmation } from '@/components/Confirmation';
 import { Squelette } from '@/components/Squelette';
+import { TESTID_CSM, type OngletAgentCsm } from '@/lib/partage/cibles-console';
 
 /**
  * Le tarif d'un modèle, entre parenthèses, tel que Julien l'a demandé : le prix par million de jetons ENVOYÉS
@@ -71,8 +72,8 @@ const QUITTE_LE_ROLE = (t: (fr: string, en?: string) => string): string => t(
   'It is the one answering the customer: the messages nobody handles will go to the team.',
 );
 
-type Onglet = 'construction' | 'identite' | 'objectif' | 'connaissance' | 'outils' | 'perimetre' | 'modele'
-  | 'historique' | 'tester';
+/** Les onglets de la fiche : le type partagé avec le CSM, qui ouvre l'onglet où il vient d'écrire (4.4 c). */
+type Onglet = OngletAgentCsm;
 
 const ONGLETS: Onglet[] = ['construction', 'identite', 'objectif', 'connaissance', 'outils', 'perimetre',
   'modele', 'historique', 'tester'];
@@ -455,7 +456,8 @@ function Ecran({ tenantId }: { tenantId: string }) {
           {/* ⚠️ `min-w-0` : une piste `1fr` prend la largeur MINIMALE de son contenu comme plancher, et un
               panneau large (le tableau des appels d'outils, le journal) pousserait la grille et ferait
               déborder la page. Même geste que sur l'écran de l'agent de Meta. */}
-          <div className="min-w-0">
+          {/* Le contenu de l'onglet ouvert : ce que le CSM entoure quand il vient d'y écrire (4.4 c). */}
+          <div className="min-w-0" data-testid={TESTID_CSM.agentContenu(ouvert.id, onglet)}>
             {/* La conversation n'ecrit RIEN toute seule : elle rend une proposition, et c'est cet ecran qui
                 l'applique, par les memes routes que le formulaire et avec le meme verrou de version. */}
             {onglet === 'construction' && (
@@ -593,7 +595,7 @@ function Ecran({ tenantId }: { tenantId: string }) {
               className="flex items-center gap-2 rounded-controle border border-ink-200 pr-2 hover:bg-ink-50"
             >
               <button
-                data-testid={`agent-ligne-${a.id}`}
+                data-testid={TESTID_CSM.agentLigne(a.id)}
                 onClick={() => aller(a.id, ONGLET_PAR_DEFAUT)}
                 className="flex flex-1 items-center justify-between gap-3 px-3 py-2 text-left"
               >
@@ -719,7 +721,8 @@ function Activation({ agent, busy, onChange }: { agent: AgentComplet; busy: bool
   const t = useT();
   const actif = agent.status === 'active';
   return (
-    <div className="flex items-center gap-2">
+    // Ce que le CSM entoure quand il vient d'activer l'agent (4.4 c).
+    <div className="flex items-center gap-2" data-testid={TESTID_CSM.agentActivation(agent.id)}>
       <Pastille status={agent.status} />
       <Bouton variante="secondaire"
         data-testid="agent-activer"

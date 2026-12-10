@@ -5,7 +5,7 @@ import { MAX_PAS_PAR_MESSAGE, RESULTAT_INCONNU, RESULTAT_REFUSE, vueDuFil, type 
 import {
   accorder, BAIL_SECONDES, ecrireMessage, SORTIE_MAX_JETONS, TEXTE_ARRET, unPas, vueDeLaSeance,
 } from '../src/csm/console/pas';
-import { filDe, monter, ouvrir, reponse, T, tour, U, type Monte } from './csm-fixtures';
+import { AGENT_CREE, filDe, monter, ouvrir, reponse, T, tour, U, type Monte } from './csm-fixtures';
 
 /**
  * UN PAS DU CSM DE LA CONSOLE (lot 4, livraison 4.2), à faux modèle : la boucle, le bail, la marque, l'accord avant une
@@ -90,6 +90,31 @@ describe('un tour du CSM, à faux modèle', () => {
     expect(sorties.find((s) => s.outil === 'create_scenario')?.ecran).toBe('https://console.example/scenarios/s1');
     const appels = appelsDuDernierCsm(seance.fil.slice(0, seance.fil.findIndex((e) => e.role === 'outil'))).appels;
     expect(m.appelsModele[1]!.messages.filter((x): x is ChatMessage => x.role === 'tool').map((x) => x.tool_call_id)).toEqual(appels.map((a) => a.id));
+  });
+
+  it('🔴 4.4 c : une écriture réussie ouvre l’écran où elle se fait et y fait entourer l’objet ; un refus n’ouvre rien', async () => {
+    const m = monter();
+    const qui = await ouvrir(m);
+    m.reponses.push(reponse(null, [
+      { nom: 'get_setup_state' }, { nom: 'create_agent', args: { label: 'Accueil' } },
+      { nom: 'update_agent', args: { agent_id: AGENT_CREE, objectif: 'x' } },
+    ]));
+    m.reponses.push(reponse('C’est fait.'));
+    await ecrireMessage(m.deps, qui, 'Un agent', null);
+    await tour(m, qui);
+    const sorties = sortiesDe(await filDe(m, qui));
+    const cree = sorties.find((s) => s.outil === 'create_agent')!;
+    // Créé : sa ligne dans la liste des agents (Julien, essai 369).
+    expect(cree).toMatchObject({ etat: 'fait', erreur: false, emmener: '/agents', montrer: `agent-ligne-${AGENT_CREE}` });
+    // Le modèle lit que la console le montre, et que la ligne porte un « voir » : il n'a pas à rouvrir l'écran.
+    expect(cree.resultat?.startsWith(
+      'La console ouvre l’écran de cette action à côté du panneau (/agents) et y entoure ce qui a été fait ; la ligne de l’action porte aussi un « voir ».\n{"agent"',
+    )).toBe(true);
+    // Refusé : rien ne s'ouvre, rien ne s'entoure, et son texte reste celui de l'outil.
+    expect(sorties.find((s) => s.outil === 'update_agent')).toMatchObject({ etat: 'fait', erreur: true, emmener: null, montrer: null, resultat: 'agent introuvable' });
+    // Une lecture n'ouvre rien non plus.
+    expect(sorties.find((s) => s.outil === 'get_setup_state')).toMatchObject({ etat: 'fait', emmener: null, montrer: null });
+    expect(sorties.filter((s) => s.outil !== 'create_agent').every((s) => s.emmener === null && s.montrer === null)).toBe(true);
   });
 
   it('🔴 nos identifiants d’appel, jamais ceux du fournisseur : deux appels au même identifiant restent deux', async () => {

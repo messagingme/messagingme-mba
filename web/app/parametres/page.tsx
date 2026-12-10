@@ -16,6 +16,7 @@ import { ReglesAffectation } from '@/components/ReglesAffectation';
 import { Bouton } from '@/components/Bouton';
 import { IntroPage, TitrePage } from '@/components/TitrePage';
 import { Squelette } from '@/components/Squelette';
+import { TESTID_CSM } from '@/lib/partage/cibles-console';
 
 /**
  * 🔴 DEUX PAGES SOUS LA MÊME ADRESSE, SELON LE RÔLE (2026-09-19). Paramètres était réservé aux admins ; il
@@ -271,7 +272,7 @@ function Parametres({ tenantId }: { tenantId: string }) {
           </section>
 
           {/* Heures d'ouverture */}
-          <section className={cardCls} data-testid="param-hours">
+          <section className={cardCls} data-testid={TESTID_CSM.horaires}>
             <div className="mb-3 flex items-center justify-between">
               <div>
                 <h3 className="text-sm font-semibold text-ink-900">{t('Heures d’ouverture', 'Business hours')}</h3>

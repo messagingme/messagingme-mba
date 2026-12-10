@@ -12,6 +12,8 @@ import type { ChangementSeance, EnveloppeCsmStore, SeanceCsm, SeanceCsmStore } f
  */
 export const T = '5f0c1e2a-8b7d-4c3e-9a1f-2d6b7e8c9f01';
 export const U = '11111111-1111-4111-8111-111111111111';
+/** L'agent que le faux `create_agent` crée (4.4 c : sa ligne s'entoure dans la liste des agents). */
+export const AGENT_CREE = '2a3b4c5d-6e7f-4a8b-9c0d-1e2f3a4b5c6d';
 
 export class FauxSeances implements SeanceCsmStore {
   readonly lignes = new Map<string, SeanceCsm & { jeton: string | null }>();
@@ -109,9 +111,13 @@ export function monter(o: { plafondEuros?: number; acces?: 'ok' | 'epuise' | 'pl
     lister: async () => [{ name: 'get_setup_state', description: 'lit l’espace', parameters: { type: 'object', properties: {} } }],
     appeler: async (qui, nom, args) => {
       appelsOutils.push({ qui, nom, args });
-      return nom === 'create_scenario'
-        ? { texte: '{"id":"s1"}', erreur: false, ecran: 'https://console.example/scenarios/s1' }
-        : { texte: `{"outil":"${nom}"}`, erreur: false, ecran: null };
+      if (nom === 'create_scenario') return { texte: '{"id":"s1"}', erreur: false, ecran: 'https://console.example/scenarios/s1' };
+      // 4.4 c : un agent créé, son résultat relu (`valeur`) ; un réglage refusé.
+      if (nom === 'create_agent') {
+        return { texte: `{"agent":{"id":"${AGENT_CREE}"}}`, erreur: false, ecran: `https://console.example/agents?id=${AGENT_CREE}`, valeur: { agent: { id: AGENT_CREE } } };
+      }
+      if (nom === 'update_agent') return { texte: 'agent introuvable', erreur: true, ecran: null };
+      return { texte: `{"outil":"${nom}"}`, erreur: false, ecran: null };
     },
     destination: async (tenantId, nom, args) => (nom === 'test_connector_system' ? `https://api.client.example/${String(args.path ?? '')}` : null),
   };
