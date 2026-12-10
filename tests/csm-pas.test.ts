@@ -3,7 +3,7 @@ import type { ChatMessage } from '../src/agent/llm/chat-client';
 import { NOTE_ACCOMPAGNEMENT } from '../src/agent/natures-credit';
 import { MAX_PAS_PAR_MESSAGE, RESULTAT_INCONNU, RESULTAT_REFUSE, vueDuFil, type EntreeFil, type EntreeOutil } from '../src/csm/console/fil';
 import {
-  accorder, BAIL_SECONDES, ecrireMessage, SORTIE_MAX_JETONS, TEXTE_ARRET, unPas, vueDeLaSeance,
+  accorder, BAIL_SECONDES, ecrireMessage, questionsPosees, SORTIE_MAX_JETONS, TEXTE_ARRET, unPas, vueDeLaSeance,
 } from '../src/csm/console/pas';
 import { AGENT_CREE, filDe, monter, ouvrir, reponse, T, tour, U, type Monte } from './csm-fixtures';
 
@@ -420,5 +420,91 @@ describe('les bornes d’un tour', () => {
     expect(await unPas(m.deps, { ...qui, userId: '22222222-2222-4222-8222-222222222222' })).toEqual({ issue: 'introuvable' });
     expect(await unPas(m.deps, { ...qui, tenantId: '33333333-3333-4333-8333-333333333333' })).toEqual({ issue: 'introuvable' });
     expect(await ecrireMessage(m.deps, { ...qui, userId: '22222222-2222-4222-8222-222222222222' }, 'x', null)).toEqual({ issue: 'introuvable' });
+  });
+});
+
+describe('4.4 d : une question par message (Julien : « les questions une par une »)', () => {
+  const dernierTexte = async (m: Monte, qui: Awaited<ReturnType<typeof ouvrir>>) => appelsDuDernierCsm(await filDe(m, qui));
+
+  it('les questions se comptent en fin de phrase, hors code, adresses et citations', () => {
+    expect(questionsPosees('Je vous pose une seule question : quel ton ?\n- Vouvoiement ou tutoiement ?\n- Quel prénom ?')).toBe(3);
+    expect(questionsPosees('J’écarte `contact?demo=1` et https://exemple.fr/a?b=c . Quel est votre site ?')).toBe(1);
+    expect(questionsPosees('L’agent demandera « Quel est votre besoin ? ». Je le crée ?')).toBe(1);
+    expect(questionsPosees('**Quel niveau choisissez-vous ?**')).toBe(1);
+    expect(questionsPosees('Rien à demander.')).toBe(0);
+  });
+
+  it('🔴 un message qui pose plusieurs questions est réécrit une fois pour n’en poser qu’une, et les deux appels se comptent', async () => {
+    const m = monter();
+    const qui = await ouvrir(m);
+    m.reponses.push(reponse('Quel ton ?\n- Vouvoiement ?\n- Quel prénom ?'), reponse('Voulez-vous que l’agent vouvoie vos clients ?', [], 0.02));
+    await ecrireMessage(m.deps, qui, 'Un agent', null);
+    expect(await tour(m, qui)).toEqual({ issue: 'ok', suite: false });
+    expect(m.appelsModele).toHaveLength(2);
+    // La réécriture relit le MÊME préfixe (consigne, outils, fil), puis le brouillon et la règle : le cache sert.
+    const [premier, second] = m.appelsModele;
+    expect(second!.messages.slice(0, premier!.messages.length)).toEqual(premier!.messages);
+    expect(second!.outils).toEqual(premier!.outils);
+    expect(second!.messages.at(-2)).toEqual({ role: 'assistant', content: 'Quel ton ?\n- Vouvoiement ?\n- Quel prénom ?' });
+    expect(second!.messages.at(-1)).toMatchObject({ role: 'user' });
+    expect(String(second!.messages.at(-1)!.content)).toContain('UNE seule question par message');
+    expect(await dernierTexte(m, qui)).toMatchObject({ texte: 'Voulez-vous que l’agent vouvoie vos clients ?', appels: [], usage: { entree: 2000, dollars: 0.03 } });
+  });
+
+  it('une réécriture qui n’en pose pas moins, ou qui appelle un outil, laisse le brouillon ; son coût reste compté', async () => {
+    // Des réécritures qui DIFFÈRENT du brouillon : en garder une se verrait (trois questions, ou une question et un outil).
+    for (const reecrit of [reponse('Quel ton ? Quel prénom ? Quelle longueur ?'), reponse('Quel ton voulez-vous ?', [{ nom: 'get_setup_state' }])]) {
+      const m = monter();
+      const qui = await ouvrir(m);
+      m.reponses.push(reponse('Le ton ? Le prénom ?'), reecrit);
+      await ecrireMessage(m.deps, qui, 'Un agent', null);
+      expect(await tour(m, qui)).toEqual({ issue: 'ok', suite: false });
+      expect(await dernierTexte(m, qui)).toMatchObject({ texte: 'Le ton ? Le prénom ?', appels: [], usage: { dollars: 0.02 } });
+      expect(m.appelsOutils).toEqual([]);
+    }
+  });
+
+  it('un message à une seule question, ou qui appelle des outils, part sans réécriture ; une réécriture en panne laisse le brouillon', async () => {
+    const m = monter();
+    const qui = await ouvrir(m);
+    m.reponses.push(reponse('Quel est votre site ?'));
+    await ecrireMessage(m.deps, qui, 'Un agent', null);
+    await tour(m, qui);
+    expect(m.appelsModele).toHaveLength(1);
+    const m2 = monter();
+    const qui2 = await ouvrir(m2);
+    m2.reponses.push(reponse('Le ton ? Le prénom ?'), new Error('panne du Gateway'));
+    await ecrireMessage(m2.deps, qui2, 'Un agent', null);
+    expect(await tour(m2, qui2)).toEqual({ issue: 'ok', suite: false });
+    expect(await dernierTexte(m2, qui2)).toMatchObject({ texte: 'Le ton ? Le prénom ?', appels: [] });
+  });
+});
+
+describe('4.4 d : qui paie la réécriture (relecture de la 4.4 d)', () => {
+  it('🔴 réservée puis soldée comme un pas : l’enveloppe compte les deux appels, et une réécriture en panne rend sa réservation', async () => {
+    const m = monter();
+    const qui = await ouvrir(m);
+    m.reponses.push(reponse('Le ton ? Le prénom ?', [], 0.01), reponse('Quel ton voulez-vous ?', [], 0.02));
+    await ecrireMessage(m.deps, qui, 'Un agent', null);
+    await tour(m, qui);
+    expect(m.enveloppes.depenses.get(T)).toBe(30_000);
+    const m2 = monter();
+    const qui2 = await ouvrir(m2);
+    m2.reponses.push(reponse('Le ton ? Le prénom ?', [], 0.01), new Error('panne du Gateway'));
+    await ecrireMessage(m2.deps, qui2, 'Un agent', null);
+    await tour(m2, qui2);
+    expect(m2.enveloppes.depenses.get(T)).toBe(10_000);
+  });
+
+  it('🔴 l’enveloppe épuisée, les deux appels se débitent du crédit au prix client', async () => {
+    const m = monter({ plafondEuros: 10 });
+    m.enveloppes.depenses.set(T, 10_000_000);
+    const qui = await ouvrir(m);
+    m.reponses.push(reponse('Le ton ? Le prénom ?', [], 0.05), reponse('Quel ton voulez-vous ?', [], 0.05));
+    await ecrireMessage(m.deps, qui, 'Un agent', null);
+    await tour(m, qui);
+    expect(m.debits).toEqual([
+      { t: T, montant: 60_000, note: NOTE_ACCOMPAGNEMENT }, { t: T, montant: 60_000, note: NOTE_ACCOMPAGNEMENT },
+    ]);
   });
 });

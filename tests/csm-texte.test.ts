@@ -58,8 +58,10 @@ describe('les phrases liées à une zone de la console', () => {
     expect(segmentsDuCsm(`Voici [l’agent « Accueil »](objet:agent:${id}).`)).toEqual([
       { texte: 'Voici ' }, { texte: 'l’agent « Accueil »', repere: `objet:agent:${id}` }, { texte: '.' },
     ]);
-    // Un identifiant qui n'est pas un uuid, une majuscule, un sélecteur glissé : du texte.
-    for (const lien of ['[x](objet:agent:12)', `[x](objet:Agent:${id})`, `[x](objet:agent:${id}"])`, `[x](objet:agent:${id.toUpperCase()})`]) {
+    // Une clé (le champ d'une fiche) passe le découpage ; `zoneCsm` décide ensuite si le type l'accepte (4.4 e).
+    expect(segmentsDuCsm('le champ [budget](objet:champ:budget)')).toEqual([{ texte: 'le champ ' }, { texte: 'budget', repere: 'objet:champ:budget' }]);
+    // Un type en majuscules, un sélecteur glissé, un caractère hors de `[A-Za-z0-9_-]` : du texte.
+    for (const lien of [`[x](objet:Agent:${id})`, `[x](objet:agent:${id}"])`, '[x](objet:champ:a b)', '[x](objet:champ:-x)']) {
       expect(segmentsDuCsm(lien), lien).toEqual([{ texte: lien }]);
     }
   });

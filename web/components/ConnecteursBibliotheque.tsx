@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { useLocale, useT } from '@/lib/i18n';
 import { dateHeure } from '@/lib/day';
 import { cardCls, inputCls } from '@/lib/ui';
@@ -43,7 +44,18 @@ export function ConnecteursBibliotheque({ tenantId }: { tenantId: string }) {
    * les systemes a la suite. On arrivait donc sur un formulaire de creation coince entre ce qu'on a deja et
    * ce qu'on venait chercher. Ici : la liste, on clique, ca s'ouvre.
    */
-  const [ouvert, setOuvert] = useState<string | null>(null);
+  // `?source=<id>` déplie ce système (4.4 e) : le CSM y emmène, et entoure sa clé, son adresse ou son mode, même quand la
+  // page est déjà ouverte (l'adresse change sans remonter le composant).
+  // `?appel=<id>` déplie le système qui porte cet appel, une fois les appels lus (leur système vient avec eux).
+  const params = useSearchParams();
+  const sourceDemandee = params.get('source');
+  const appelDemande = params.get('appel');
+  const [systemeDeLAppel, setSystemeDeLAppel] = useState<Record<string, string>>({});
+  const [ouvert, setOuvert] = useState<string | null>(sourceDemandee);
+  useEffect(() => {
+    const cible = sourceDemandee ?? (appelDemande !== null ? systemeDeLAppel[appelDemande] ?? null : null);
+    if (cible !== null) setOuvert(cible);
+  }, [sourceDemandee, appelDemande, systemeDeLAppel]);
   const [ajout, setAjout] = useState(false);
   /**
    * 🔴 CE QUI SE SERT DE CHAQUE SYSTÈME, appels et scénarios (Julien, 2026-11-11). La ligne disait « 0 appel(s)
@@ -56,6 +68,7 @@ export function ConnecteursBibliotheque({ tenantId }: { tenantId: string }) {
   const chargerUsages = useCallback(async () => {
     try {
       const { requetes } = await listRequetes(tenantId);
+      setSystemeDeLAppel(Object.fromEntries((Array.isArray(requetes) ? requetes : []).map((r) => [r.id, r.sourceId])));
       const parSource: Record<string, { appels: number; scenarios: Set<string> }> = {};
       for (const r of Array.isArray(requetes) ? requetes : []) {
         const u = (parSource[r.sourceId] ??= { appels: 0, scenarios: new Set() });
@@ -152,7 +165,7 @@ export function ConnecteursBibliotheque({ tenantId }: { tenantId: string }) {
                   {s.status === 'active' ? t('Actif', 'Active') : s.status === 'draft' ? t('Brouillon', 'Draft') : t('Désactivé', 'Disabled')}
                 </span>
               </span>
-              <span className="mt-0.5 block truncate text-xs text-ink-500">{s.baseUrl}</span>
+              <span data-testid={TESTID_CSM.connecteurAdresse(s.id)} className="mt-0.5 block truncate text-xs text-ink-500">{s.baseUrl}</span>
             </span>
             {/* 🔴 QUI TAPE DEDANS, dès la liste : sans ce chiffre on croirait le système lié à l'agent d'où
                 on l'a vu, et on le supprimerait en cassant les autres. */}
@@ -177,7 +190,7 @@ export function ConnecteursBibliotheque({ tenantId }: { tenantId: string }) {
               est HORS du bouton de la ligne, qui déplie : un bouton dans un bouton n'est pas cliquable à part. */}
           <div className="shrink-0 pr-3">
             <Bouton variante="secondaire" taille="petite"
-              data-testid={`source-statut-${s.id}`}
+              data-testid={TESTID_CSM.connecteurActiver(s.id)}
               disabled={busy}
               onClick={() => agir(async () => { await patchSource(tenantId, s.id, { status: s.status === 'active' ? 'disabled' : 'active' }); })}
             >
@@ -218,7 +231,7 @@ export function ConnecteursBibliotheque({ tenantId }: { tenantId: string }) {
               {/* Les APPELS DE CE SYSTÈME, sous lui. C'est la suite logique du geste : on ne met pas au point
                   un appel sans regarder le système, et l'écran ne montre plus les appels des autres. */}
               <div className="border-t border-ink-200 pt-4">
-                <RequetesConnecteur tenantId={tenantId} sources={sources ?? []} sourceFiltre={s.id} onModif={chargerUsages} />
+                <RequetesConnecteur tenantId={tenantId} sources={sources ?? []} sourceFiltre={s.id} onModif={chargerUsages} appelOuvert={appelDemande} />
               </div>
             </div>
           )}
@@ -337,7 +350,7 @@ function Source({ source, busy, epreuve, onEprouver, onPatch, onModifier, onSupp
         {/* ⚠️ NI LE NOM NI L'ADRESSE ICI : ils sont dans la ligne qu'on vient de déplier, juste au-dessus.
             Les répéter donnait deux fois la même information et repoussait les boutons hors de vue. */}
         <div className="min-w-0">
-          <p className="text-xs text-ink-500">
+          <p className="text-xs text-ink-500" data-testid={TESTID_CSM.connecteurAuthentification(source.id)}>
             {source.authKind === 'none'
               ? t('Sans authentification', 'No authentication')
               : source.authKind === 'bearer'
@@ -504,19 +517,24 @@ function Source({ source, busy, epreuve, onEprouver, onPatch, onModifier, onSupp
                     : t(`Nouveau secret pour l’en-tête ${source.authHeaderName ?? ''}`, `New secret for header ${source.authHeaderName ?? ''}`)}
               <input
                 type="password" autoComplete="off" className={`${inputCls} mt-1`}
-                data-testid={`source-secret-${source.id}`}
+                data-testid={TESTID_CSM.connecteurCle(source.id)}
                 value={secret} onChange={(e) => setSecret(e.target.value)}
+                // Entrée enregistre aussi (4.4 e) : on colle, on valide, sans chercher le bouton.
+                onKeyDown={(e) => { if (e.key === 'Enter' && !occupe && secret.trim() !== '') { onPatch({ authSecret: secret.trim() }); setSecret(''); } }}
                 placeholder={source.aAuthentification ? '••••••••' : t('aucun secret enregistré', 'no secret stored')}
               />
             </label>
             <Bouton variante="secondaire"
+              data-testid={TESTID_CSM.connecteurCleEnregistrer(source.id)}
               disabled={occupe || secret.trim() === ''}
               title={secret.trim() === ''
                 ? t('Tapez le nouveau secret pour activer ce bouton.', 'Type the new secret to enable this button.')
                 : undefined}
               onClick={() => { onPatch({ authSecret: secret.trim() }); setSecret(''); }}
             >
-              {t('Remplacer', 'Replace')}
+              {/* Rien à remplacer tant qu'aucune clé n'est enregistrée (4.4 e, Julien : « j'ai enregistré la clé » alors que
+                  « Remplacer » n'avait pas été cliqué) : le bouton dit ce qu'il fait. */}
+              {source.aAuthentification ? t('Remplacer', 'Replace') : t('Enregistrer la clé', 'Save the key')}
             </Bouton>
           </div>
           {/* 🔴 Où ce secret partira, sous les yeux de la personne qui le colle (B10, livraison 4a) : l'adresse d'un système

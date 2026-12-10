@@ -211,8 +211,20 @@ const adresseAffichee = (): string => `${window.location.pathname}${window.locat
  * ensuite au panneau, et une écriture du CSM quittait la page, son formulaire à moitié rempli perdu). Tenue par le
  * module : le panneau se remonte à chaque page, et l'oublie quand la page affichée n'est plus celle-là.
  */
-const SAISIE: { adresse: string | null } = { adresse: null };
-const pageModifiee = (): boolean => SAISIE.adresse !== null && SAISIE.adresse === adresseAffichee();
+const SAISIE: { adresse: string | null; champs: Element[] } = { adresse: null, champs: [] };
+/**
+ * La page affichée porte-t-elle une saisie NON ENREGISTRÉE : un champ touché depuis son ouverture, encore à l'écran et
+ * encore rempli (4.4 e : la clé collée puis enregistrée vide son champ, et ne doit plus retenir l'écran de la suite).
+ */
+function pageModifiee(): boolean {
+  if (SAISIE.adresse === null || SAISIE.adresse !== adresseAffichee()) return false;
+  return SAISIE.champs.some((c) => {
+    if (!c.isConnected) return false;
+    if (c instanceof HTMLInputElement || c instanceof HTMLTextAreaElement) return c.value.trim() !== '';
+    if (c instanceof HTMLSelectElement) return true;
+    return (c.textContent ?? '').trim() !== '';
+  });
+}
 
 /** L'adresse qu'un outil a rendue est-elle celle de l'écran affiché (le même chemin, requête et ancre à part) ? */
 function estLEcranAffiche(adresse: string): boolean {
@@ -286,8 +298,13 @@ export function PanneauCsm({ tenantId, ecranCle, onFermer }: { tenantId: string;
   }, [note]);
   /** Une saisie dans la page, hors du panneau : notée avec son adresse, oubliée quand la page affichée en change (4.4 c). */
   useEffect(() => {
-    if (SAISIE.adresse !== adresseAffichee()) SAISIE.adresse = null;
-    const noter = (e: Event) => { if (estUnChampDeLaPage(e.target as Element | null)) SAISIE.adresse = adresseAffichee(); };
+    if (SAISIE.adresse !== adresseAffichee()) Object.assign(SAISIE, { adresse: null, champs: [] });
+    const noter = (e: Event) => {
+      const el = e.target as Element | null;
+      if (!estUnChampDeLaPage(el)) return;
+      if (SAISIE.adresse !== adresseAffichee()) Object.assign(SAISIE, { adresse: adresseAffichee(), champs: [] });
+      if (!SAISIE.champs.includes(el!)) SAISIE.champs.push(el!);
+    };
     document.addEventListener('input', noter, true);
     document.addEventListener('change', noter, true);
     return () => {
@@ -348,6 +365,14 @@ export function PanneauCsm({ tenantId, ecranCle, onFermer }: { tenantId: string;
         const cle = premierRepere(m.texte, (c) => zoneCsm(c) !== undefined);
         const r = cle === null ? undefined : zoneCsm(cle);
         if (r && affiche(r.testid)) poserCadre(r.testid, `${m.id}:0`);
+        // 4.4 e (Julien : « à ce moment-là il faut que tu réouvres le bon écran ») : la zone qu'un AUTRE écran montre s'ouvre et
+        // s'entoure d'elle-même, avec les gardes d'une écriture (une saisie dans la page, le téléphone). Une zone de CET écran
+        // qu'il n'affiche pas ne pose toujours rien (relecture de la 4.4 b : pas de cadre invisible).
+        else if (r && r.chemin !== null && (r.objet ? !memeAdresse(r.chemin) : !surCetEcran(r.chemin))
+          && window.innerWidth >= LARGEUR_GUIDAGE_MIN && !pageModifiee() && !saisieEnCours()) {
+          poserCadre(r.testid, `${m.id}:0`);
+          router.push(r.chemin);
+        }
       }
     }
     if (traites.current === null) {

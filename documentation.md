@@ -8277,6 +8277,10 @@ unique sur les séances ouvertes), lue par l'espace ET la personne à chaque req
   `acces_credit_ia` et débité au prix client (nature « accompagnement », `NOTE_ACCOMPAGNEMENT`). L'appel part
   toujours sur notre clé (`gatewayAide`), avec le cache automatique du Gateway (`cacheAuto`). Un appel coupé par son
   délai garde sa réservation (il a pu être facturé) ; une panne la rend ; l'un comme l'autre compte comme un pas.
+  🔴 **Une question par message** (4.4 d) : un message du CSM à la personne qui pose plus d'une question (`questionsPosees`,
+  les `?` de fin de phrase hors code, adresses et citations « ») se fait réécrire UNE fois sur le même préfixe en cache,
+  avec sa propre réservation ; une réécriture qui n'en pose pas moins, qui appelle un outil ou qui échoue laisse le
+  brouillon, et le coût des deux appels s'ajoute à l'usage du message.
 - **Le fil** garde ses 8 derniers résultats d'outils entiers, réduit les plus anciens à une ligne en base, tronque un
   résultat à 24 000 caractères, et s'efface après 30 jours sans activité (`CSM_SEANCES_RETENTION_DAYS`, le balayage
   de rétention du worker). `CSM_MODELE` vide ferme l'accompagnement : les routes ne sont pas montées.
@@ -8326,7 +8330,14 @@ unique sur les séances ouvertes), lue par l'espace ET la personne à chaque req
   exclusion motivée pour chaque écriture du CSM de la console, que chaque clé lue dans les arguments existe dans le
   schéma de l'outil, que chaque entrée soit portée par la console, et qu'un identifiant mal formé (pas un uuid, ou une
   clé hors de `[A-Za-z0-9_-]`) n'entre dans aucun sélecteur ni aucune adresse. Le CSM lie aussi dans son texte un objet
-  de l'espace (`objet:<type>:<uuid>`, les types de `OBJETS_CSM`), comme une zone.
+  de l'espace (`objet:<type>:<id>`, les types de `OBJETS_CSM` : un uuid, ou la clé d'un champ), comme une zone, jusqu'à
+  l'endroit précis d'un cadre (4.4 e) : la clé d'un système, son bouton d'enregistrement, son adresse, son
+  authentification, son bouton Activer ; un appel, son « Essayer » et ses valeurs d'essai ; un onglet d'agent ; un champ.
+  La bibliothèque des connecteurs déplie le système demandé (`?source=`) ou celui de l'appel demandé, ouvert en édition
+  (`?appel=`). Un message neuf dont le premier lien vise un AUTRE écran l'ouvre et l'entoure d'office, avec les gardes
+  d'une écriture ; une zone de l'écran affiché qu'il ne montre pas ne pose toujours rien. La saisie qui retient l'écran
+  est celle d'un champ touché depuis l'ouverture de la page, encore là et encore rempli : la clé enregistrée vide son
+  champ et ne retient plus rien.
 
 ---
 

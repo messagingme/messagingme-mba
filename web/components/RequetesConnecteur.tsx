@@ -16,6 +16,7 @@ import { Bouton } from '@/components/Bouton';
 import { erreurDeChargement } from '@/lib/http';
 import { Icone } from '@/components/Icone';
 import { libelleValeurSysteme } from '@/lib/valeurs-systeme';
+import { TESTID_CSM } from '@/lib/partage/cibles-console';
 
 /**
  * METTRE AU POINT UN APPEL vers le système du client, et l'ÉPROUVER avant de l'ouvrir aux agents.
@@ -77,7 +78,7 @@ function libelleUsage(outils: number, scenarios: number, t: ReturnType<typeof us
     : t(`utilisé par ${fr.join(' et ')}`, `used by ${en.join(' and ')}`);
 }
 
-export function RequetesConnecteur({ tenantId, sources, sourceFiltre, onModif }: {
+export function RequetesConnecteur({ tenantId, sources, sourceFiltre, onModif, appelOuvert }: {
   tenantId: string;
   sources: SourceAgent[];
   /**
@@ -89,6 +90,8 @@ export function RequetesConnecteur({ tenantId, sources, sourceFiltre, onModif }:
   sourceFiltre?: string;
   /** Après chaque écriture réussie : la ligne du système recompte ses appels et ses scénarios. */
   onModif?: () => void;
+  /** L'appel que l'adresse désigne (`?appel=`, 4.4 e) : il s'ouvre en édition, son « Essayer » à l'écran. */
+  appelOuvert?: string | null;
 }) {
   const t = useT();
   const [requetes, setRequetes] = useState<RequeteApi[] | null>(null);
@@ -98,6 +101,16 @@ export function RequetesConnecteur({ tenantId, sources, sourceFiltre, onModif }:
   const [erreur, setErreur] = useState<string | null>(null);
   const [edite, setEdite] = useState<string | null>(null);
   const [brouillon, setBrouillon] = useState<Brouillon | null>(null);
+  /** L'appel déjà ouvert pour l'adresse : une fois, pas à chaque relecture (la personne peut le refermer). */
+  const ouvertPourLAdresse = useRef<string | null>(null);
+  useEffect(() => {
+    if (!appelOuvert || ouvertPourLAdresse.current === appelOuvert) return;
+    const r = (requetes ?? []).find((x) => x.id === appelOuvert);
+    if (r === undefined) return;
+    ouvertPourLAdresse.current = appelOuvert;
+    setEdite(r.id);
+    setBrouillon(deLaRequete(r));
+  }, [appelOuvert, requetes]);
 
   const charger = useCallback(async () => {
     try {
@@ -177,7 +190,7 @@ export function RequetesConnecteur({ tenantId, sources, sourceFiltre, onModif }:
           )}
 
           {visibles.map((r) => (
-            <div key={r.id} className={`${cardCls} flex flex-col gap-2`} data-testid={`requete-${r.id}`}>
+            <div key={r.id} className={`${cardCls} flex flex-col gap-2`} data-testid={TESTID_CSM.appelConnecteur(r.id)}>
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <p className="text-sm font-medium text-ink-900">
                   <span className="mr-2 rounded-controle bg-ink-100 px-1.5 py-0.5 font-mono text-xs">{r.methode}</span>
@@ -376,6 +389,8 @@ function Editeur({ tenantId, requeteId, sources, champs, catalogue, brouillon, s
             onChange={(e) => maj({ chemin: e.target.value })} placeholder="/commandes/{{ref}}"
           />
         </label>
+        {/* Le « Essayer » de CET appel, que le CSM entoure (4.4 e) ; le bouton garde son propre `data-testid`. */}
+        <span className="inline-flex" data-testid={requeteId === null ? undefined : TESTID_CSM.appelEssayer(requeteId)}>
         <Bouton variante="secondaire" taille="petite" enCours={essai}
           data-testid="requete-essayer"
           // ⚠️ IL MANQUE SEULEMENT L'ADRESSE : le serveur assemble l'appel avec le MÊME code que l'exécution,
@@ -387,6 +402,7 @@ function Editeur({ tenantId, requeteId, sources, champs, catalogue, brouillon, s
         >
           {essai ? t('Essai…', 'Trying…') : t('Essayer', 'Try')}
         </Bouton>
+        </span>
       </div>
 
       {/**
@@ -484,7 +500,10 @@ function Editeur({ tenantId, requeteId, sources, champs, catalogue, brouillon, s
       )}
 
       {onglet === 'variables' && (
-        <OngletVariables brouillon={brouillon} maj={maj} champs={champs} catalogue={catalogue} />
+        // Les données envoyées et leurs valeurs d'essai, que le CSM entoure quand la personne doit en changer une (4.4 e).
+        <div data-testid={requeteId === null ? undefined : TESTID_CSM.appelValeurs(requeteId)}>
+          <OngletVariables brouillon={brouillon} maj={maj} champs={champs} catalogue={catalogue} />
+        </div>
       )}
       {onglet === 'url' && (
         <Paires

@@ -84,6 +84,43 @@ test.describe('Connecteurs : chaque appel chez son système', () => {
     await expect(page.getByTestId(`source-usage-${PROD}`)).not.toContainText('scénario');
   });
 
+  test('🔴 4.4 e : `?source=` déplie CE système, dont l’adresse, l’authentification et le champ de la clé sont désignables', async ({ page }) => {
+    await mock(page);
+    await page.goto(`/connecteurs?source=${ESSAI}`);
+    // Le système demandé est déplié, l'autre non.
+    await expect(page.getByTestId(`source-${ESSAI}`)).toBeVisible();
+    await expect(page.getByTestId(`source-${PROD}`)).toHaveCount(0);
+    await expect(page.getByTestId(`connecteur-adresse-${ESSAI}`)).toHaveText('https://webhook.example');
+    await expect(page.getByTestId(`connecteur-authentification-${ESSAI}`)).toContainText('ApiKey');
+    await expect(page.getByTestId(`source-secret-${ESSAI}`)).toBeVisible();
+  });
+
+  test('🔴 4.4 e : `?appel=` déplie le système de l’appel et l’ouvre en édition, son « Essayer » et ses valeurs d’essai désignables', async ({ page }) => {
+    await mock(page);
+    await page.goto(`/connecteurs?appel=${RQ_ESSAI}`);
+    await expect(page.getByTestId(`source-${ESSAI}`)).toBeVisible();
+    await expect(page.getByTestId(`appel-essayer-${RQ_ESSAI}`)).toBeVisible();
+    await expect(page.getByTestId(`appel-essayer-${RQ_ESSAI}`)).toContainText('Essayer');
+    await expect(page.getByTestId(`appel-valeurs-${RQ_ESSAI}`)).toBeVisible();
+    await expect(page.getByTestId(`source-${PROD}`)).toHaveCount(0);
+  });
+
+  test('🔴 4.4 e : sans clé enregistrée, le bouton dit « Enregistrer la clé », et Entrée enregistre', async ({ page }) => {
+    await mock(page);
+    const patches: unknown[] = [];
+    // La dernière route posée l'emporte : ce système-là n'a pas encore de clé.
+    await page.route('**/api/backend/**/agent-sources**', async (route) => {
+      if (route.request().method() === 'PATCH') { patches.push(route.request().postDataJSON()); return route.fulfill({ status: 200, contentType: 'application/json', body: '{}' }); }
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ sources: [{ ...SOURCES[1], aAuthentification: false }] }) });
+    });
+    await page.goto(`/connecteurs?source=${ESSAI}`);
+    await expect(page.getByTestId(`connecteur-cle-enregistrer-${ESSAI}`)).toHaveText('Enregistrer la clé');
+    await page.getByTestId(`source-secret-${ESSAI}`).fill('cle-d-essai');
+    await page.getByTestId(`source-secret-${ESSAI}`).press('Enter');
+    await expect.poll(() => patches.length).toBe(1);
+    expect(patches[0]).toMatchObject({ authSecret: 'cle-d-essai' });
+  });
+
   test('🔴 le bloc « Appel API » nomme le système de chaque appel', async ({ page }) => {
     await mock(page);
     await page.goto('/workflows?open=wf1');

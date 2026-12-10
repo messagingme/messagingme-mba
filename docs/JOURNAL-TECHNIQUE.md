@@ -5,6 +5,34 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-10 : pointer l'endroit précis du cadre, et chaque geste demandé (lot 4 du CSM, livraison 4.4 e)
+
+Suite de l'essai de la 4.4 c : Julien a fait brancher HubSpot à l'agent du site. Le CSM disait « son adresse est
+api.hubapi.com », « son mode est bearer », « ouvrez ce cadre et cherchez le champ de la clé », « lancez son test » sans
+rien pointer ; il racontait garder trois appels et poser trois outils sans les montrer ; son récapitulatif parlait de
+l'agent pendant que l'écran restait sur les connecteurs (la garde de saisie de la 4.4 c retenait l'écran : la clé tapée
+sur la page, même enregistrée, comptait comme une saisie en cours) ; et Julien croyait avoir enregistré sa clé alors que
+le bouton, « Remplacer », n'avait pas été cliqué (aucune clé à remplacer). Julien : « le jargon oui, mais pointe vers
+un endroit du cadre », « il faut ouvrir l'écran à ce moment-là ». Livré : les endroits d'un cadre comme objets liables
+(clé, enregistrement, adresse, authentification, Activer, appel, « Essayer », valeurs d'essai, onglets d'agent, champ
+par sa clé), `?source=` et `?appel=` dans la bibliothèque des connecteurs, l'ouverture d'office de l'écran que le
+premier lien d'un message vise, une saisie vidée qui ne retient plus l'écran, « Enregistrer la clé » et Entrée, le CSM
+qui relit la clé et active lui-même le système (les recettes ne le demandent plus à la personne), et la consigne qui
+exige qu'un geste demandé soit le lien vers son bouton exact. Reste (4.4 f) : le résultat d'un « Essayer » fait par la
+personne remonte au CSM, qui n'a pas le droit d'exécuter lui-même un appel POST.
+
+## 2026-12-10 : une question par message, tenue par le serveur (lot 4 du CSM, livraison 4.4 d)
+
+Essai réel de la 4.4 c, joué par Julien sur la SANDBOX dans une séance neuve, l'agent du site reconstruit de bout en bout :
+chaque écriture a posé sa cible (la ligne de l'agent dans la liste, ses onglets Base de connaissance, Outils et
+Identité, son bloc d'activation, la page du oui et son bouton), les essais n'ont rien ouvert, et le CSM a lié l'agent
+dans son texte. Mais il a écrit « Je vous pose une seule question : quel ton ? » suivi de trois sous-questions ; Julien :
+« les questions une par une putain ». Livré : la consigne de la console le dit avec ce contre-exemple, la méthode
+partagée dit « sans sous-questions » (compétence régénérée, 19 974 caractères, plugin 0.3.127), et le pas fait réécrire
+une fois un message qui pose plusieurs questions, sur le même préfixe en cache, le coût des deux appels compté ; une
+réécriture qui n'améliore rien laisse le brouillon. Quatre mutations, chacune vue (une première version du test ne
+voyait pas une réécriture gardée à tort : elle avait le texte du brouillon).
+
 ## 2026-12-10 : chaque action du CSM montrée là où elle se fait (lot 4 du CSM, livraison 4.4 c)
 
 Essai 369 rejoué par Julien sur la SANDBOX, la flèche de la 4.4 b vue en production. Quatre constats, et sa règle : « quand

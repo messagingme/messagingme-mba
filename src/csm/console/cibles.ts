@@ -61,8 +61,9 @@ const ongletDeLAgent = (onglet: OngletAgentCsm | ((args: Record<string, unknown>
   return { chemin: CHEMIN_CSM.agent(a, o), testid: TESTID_CSM.agentContenu(a, o) };
 };
 
-/** Le système d'un connecteur, son cadre entouré (ses appels ne s'affichent qu'une fois le système déplié). */
-const systeme = (id: string | null): CibleConsole => ligne(CHEMIN_CSM.connecteurs, TESTID_CSM.connecteurSysteme, id);
+/** Le système d'un connecteur, déplié (`?source=`, sa clé et ses appels à l'écran) et son cadre entouré. */
+const systeme = (id: string | null): CibleConsole =>
+  (id === null ? page(CHEMIN_CSM.connecteurs) : { chemin: CHEMIN_CSM.connecteur(id), testid: TESTID_CSM.connecteurSysteme(id) });
 
 export const CIBLES_DES_ECRITURES: Readonly<Record<string, LecteurDeCible>> = {
   // L'agent IA : créé, sa ligne dans la liste des agents (Julien : « dans la liste des agents il doit highlighter

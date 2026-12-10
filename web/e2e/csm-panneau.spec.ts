@@ -369,6 +369,36 @@ test.describe(`Le panneau du CSM (${AG})`, () => {
     expect(vu.pas).toBe(2);
   });
 
+  test('🔴 4.4 e : un message neuf qui nomme ce qu’un AUTRE écran montre l’ouvre et l’entoure d’office', async ({ page }) => {
+    const c1 = client('c1', 'Et mon numéro ?');
+    const texte = 'Votre numéro se branche [depuis l’Accueil](repere:brancher_numero).';
+    await monter(page, { depart: seance([c1], { suite_due: true }), pas: [ok(seance([c1, csm('m1', texte)]), false)] });
+    await page.addInitScript(() => window.sessionStorage.setItem('mm.csm.ouvert', '1'));
+    await page.goto('/campaigns');
+    await expect(page).toHaveURL(/\/accueil$/);
+    await expect(page.getByTestId('csm-cadre')).toHaveAttribute('data-cible', 'accueil-sans-numero');
+    await expect(page.getByTestId('csm-fleche')).toHaveAttribute('data-cible', 'accueil-sans-numero');
+  });
+
+  test('🔴 4.4 e : un champ vidé (une clé enregistrée) ne retient plus l’écran d’une écriture', async ({ page }) => {
+    const c1 = client('c1', 'Branchez mon numéro');
+    const ecrit = outil('o1', 'request_number_code', { emmener: '/accueil', montrer: 'accueil-sans-numero' });
+    await monter(page, {
+      depart: seance([c1]),
+      apresMessage: seance([c1, client('c2', 'C’est fait')], { suite_due: true }),
+      pas: [ok(seance([c1, client('c2', 'C’est fait'), ecrit], { suite_due: true }), true), ok(seance([c1, client('c2', 'C’est fait'), ecrit, csm('m1', 'Le code arrive.')]), false)],
+    });
+    await page.addInitScript(() => window.sessionStorage.setItem('mm.csm.ouvert', '1'));
+    await page.goto('/support');
+    // Tapé puis vidé, comme le champ d'une clé après « Enregistrer la clé » : plus rien à perdre.
+    await page.getByTestId('support-sujet').fill('une clé');
+    await page.getByTestId('support-sujet').fill('');
+    await page.getByTestId('csm-saisie').fill('C’est fait');
+    await page.getByTestId('csm-envoyer').click();
+    await expect(page).toHaveURL(/\/accueil$/, { timeout: 15_000 });
+    await expect(page.getByTestId('csm-cadre')).toHaveAttribute('data-cible', 'accueil-sans-numero');
+  });
+
   test('🔴 4.4 c : le « voir » d’une action la remontre, son écran rouvert et sa flèche tirée de sa ligne', async ({ page }) => {
     const ecrit = outil('o1', 'request_number_code', { emmener: '/accueil', montrer: 'accueil-sans-numero' });
     await monter(page, { depart: seance([client('c1', 'Branchez mon numéro'), ecrit, csm('m1', 'C’est prêt.')]) });

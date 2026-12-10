@@ -178,6 +178,37 @@ s'ouvre, puis la liste des agents ouverte sans que l'agent y soit désigné.
 - Essai réel : Julien redemande un agent depuis son site ; chaque étape (l'agent dans la liste, son identité, sa base de
   connaissance, ses outils, ses essais) s'ouvre et s'entoure sous ses yeux.
 
+### 4.4 d Une question par message, tenue par le serveur (Julien, essai de la 4.4 c, 2026-12-10)
+
+Vu à l'essai : « Je vous pose une seule question : quel ton ? » suivi de trois sous-questions. Julien : « les questions une
+par une ».
+
+- La consigne de la console l'écrit avec ce contre-exemple ; la méthode partagée dit « une seule à la fois, sans
+  sous-questions » (la compétence de Claude Code régénérée, sous ses 20 000 caractères).
+- Le pas compte les questions d'un message du CSM à la personne (les `?` de fin de phrase, hors code, adresses et
+  citations « ») ; plus d'une, il le fait réécrire une fois, sur le même préfixe en cache, pour n'en garder qu'une. Le
+  coût des deux appels est compté ; une réécriture qui n'en pose pas moins, ou qui appelle un outil, laisse le brouillon.
+- Essai réel : Julien redemande un agent ; chaque message ne pose qu'une question.
+
+### 4.4 e Pointer l'endroit précis du cadre, et chaque geste demandé (Julien, essai des connecteurs, 2026-12-10)
+
+Vu à l'essai : « son adresse est api.hubapi.com », « son mode est bearer », « ouvrez ce cadre et cherchez le champ de la
+clé », « lancez son test » : rien de tout cela ne pointait l'écran ; et « j'ai enregistré la clé » quand le bouton
+« Remplacer » n'avait pas été cliqué. Julien : « le jargon oui, mais pointe vers un endroit du cadre » ; « il faut ouvrir
+l'écran à ce moment-là, pas laisser le client le faire tout seul ».
+
+- Les objets que le CSM lie gagnent les endroits d'un cadre : la clé d'un système, son bouton d'enregistrement, son
+  adresse, son authentification, son bouton Activer ; un appel, son « Essayer » et ses valeurs d'essai ; les onglets d'un
+  agent ; un champ de la fiche, par sa clé. La bibliothèque des connecteurs déplie un système (`?source=`) ou l'appel
+  demandé, ouvert en édition (`?appel=`).
+- Un message neuf dont le premier lien nomme ce qu'un AUTRE écran montre l'ouvre et l'entoure d'office ; une saisie qui a
+  été vidée (la clé enregistrée) ne retient plus l'écran.
+- Le bouton dit « Enregistrer la clé » tant qu'aucune n'est enregistrée, et Entrée enregistre. Le CSM relit la clé et
+  active lui-même le système ; les recettes ne demandent plus à la personne de l'activer.
+- La consigne : tout ce qui est nommé et affiché se lie à son endroit ; un geste demandé est le lien vers LE bouton, sous
+  son libellé exact ; ce qui est raconté colle à ce qu'on voit (un objet gardé se lie, avec la raison de le garder).
+- Essai réel : Julien rejoue le branchement d'un CRM ; chaque geste qui lui revient s'ouvre et s'entoure.
+
 ### 4.5 La mise en service dans `src/csm/` (les modes 1 et 2)
 
 - Le texte de la compétence `mise-en-service` devient une source de `src/csm/`, d'où la compétence se génère ; la

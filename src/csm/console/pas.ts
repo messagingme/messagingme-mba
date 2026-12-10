@@ -1,4 +1,4 @@
-import type { ChatMessage, GatewayChatClient, ReponseChat } from '../../agent/llm/chat-client';
+import type { ChatMessage, GatewayChatClient, OutilExpose, ReponseChat } from '../../agent/llm/chat-client';
 import { besoinPourLaConsole, consigneDeLaConsole, famillePourLaConsole } from '../consigne';
 import { etatDuBudget, solderLePas, voieDuPas, type DepsBudgetCsm, type EtatBudgetCsm } from './budget';
 import type { AppelantCsm, ExecuteurOutilsCsm, ResultatOutilCsm } from './executeur';
@@ -16,9 +16,10 @@ import { cibleDeLEcriture } from './cibles';
 
 /**
  * UN PAS DU CSM DE LA CONSOLE (lot 4, livraison 4.2). Le navigateur mène la boucle, un pas par requête : un pas fait SOIT
- * UN appel d'outil en attente, SOIT un appel au modèle (80 s au plus, sa réponse bornée). Un outil répond déjà dans le
- * délai d'une requête (Claude Code les appelle par HTTP, derrière le même Cloudflare) : un seul par pas reste sous les
- * 100 s de Cloudflare, et le panneau montre chaque outil à mesure. Un panneau fermé met la séance en pause.
+ * UN appel d'outil en attente, SOIT un appel au modèle (80 s au plus, sa réponse bornée), suivi au besoin de sa réécriture
+ * à une seule question (4.4 d), bornée par ce qui reste du pas (`PAS_MAX_MS`). Un outil répond déjà dans le délai d'une
+ * requête (Claude Code les appelle par HTTP, derrière le même Cloudflare) : un seul par pas reste sous les 100 s de
+ * Cloudflare, et le panneau montre chaque outil à mesure. Un panneau fermé met la séance en pause.
  *
  * 🔴 LA CONSIGNE NE CHANGE PAS D'UN PAS À L'AUTRE (relecture de la 4.2) : le cache du Gateway relit les outils et la
  * consigne au dixième du prix tant que ce préfixe est identique. Ce qui change (l'écran affiché) voyage avec le message de
@@ -58,12 +59,20 @@ export type IssueCsm =
   | { issue: 'budget'; cause: 'credit' | 'plafond' }
   | { issue: 'modele' };
 
-/** Le bail d'un pas : plus long qu'un pas (au plus une minute et demie), prolongé à chaque écriture. */
+/** Le bail d'un pas : plus long qu'un pas (au plus une minute et demie, `PAS_MAX_MS`), prolongé à chaque écriture. */
 export const BAIL_SECONDES = 150;
 /** Le plafond d'une réponse du modèle : une réponse qui s'étire ne dépasse pas le délai d'un pas. */
 export const SORTIE_MAX_JETONS = 4096;
 /** Le délai d'un appel au modèle : sous le délai de Cloudflare (100 s), le reste du pas compris. */
 export const DELAI_MODELE_MS = 80_000;
+/**
+ * 🔴 Le temps d'un pas qui appelle le modèle, sa réécriture comprise (relecture de la 4.4 d) : sous les 100 s de Cloudflare
+ * et sous le bail. Deux appels de 80 s l'un après l'autre dépassaient les deux : le 524, puis le bail repris par un autre
+ * pas, et la réponse déjà payée perdue. La réécriture n'a que ce qui reste, et ne part pas s'il reste moins de
+ * `REECRITURE_MIN_MS`.
+ */
+export const PAS_MAX_MS = 90_000;
+const REECRITURE_MIN_MS = 10_000;
 /** L'espace pour le compte de qui l'appel part sur notre clé : aucun (le client du Gateway sans résolveur). */
 const AUCUN_ESPACE_PAYEUR = '';
 
@@ -300,19 +309,22 @@ async function appelerLeModele(
     await ecrire({ fil: [...seance.fil, { id: nouvelId(), role: 'csm', texte: TEXTE_ARRET, appels: [], le: le() }] });
     return { issue: 'ok', suite: false };
   }
+  const messages: ChatMessage[] = [
+    { role: 'system', content: consigneDuPas(maintenantDe(deps)), cache_control: { type: 'ephemeral' } },
+    ...filVersMessages(seance.fil),
+  ];
   const voie = await voieDuPas(deps.budget, seance.tenantId);
   if (voie.voie === 'aucune') return { issue: 'budget', cause: voie.cause };
   let reponse: ReponseChat;
+  const debut = Date.now();
+  let outils: OutilExpose[] = [];
   try {
-    const messages: ChatMessage[] = [
-      { role: 'system', content: consigneDuPas(maintenantDe(deps)), cache_control: { type: 'ephemeral' } },
-      ...filVersMessages(seance.fil),
-    ];
+    outils = [...await deps.outils.lister(), ...outilsDeSeanceExposes()];
     reponse = await deps.modele.completer({
       tenantId: AUCUN_ESPACE_PAYEUR,
       modele: deps.nomDuModele,
       messages,
-      outils: [...await deps.outils.lister(), ...outilsDeSeanceExposes()],
+      outils,
       signal: AbortSignal.timeout(DELAI_MODELE_MS),
       cacheAuto: true,
       maxTokens: SORTIE_MAX_JETONS,
@@ -329,13 +341,85 @@ async function appelerLeModele(
   // Nos identifiants, jamais ceux du fournisseur : deux appels au même identifiant feraient partir le second sur l'accord
   // du premier (relecture de la 4.2). Le fil les garde, et le modèle les relit tels quels au pas suivant.
   const appels: AppelDuCsm[] = reponse.appelsOutils.map((a) => ({ id: nouvelId(), outil: a.nom, arguments: a.argumentsJson }));
-  const texte = reponse.texte !== null && reponse.texte.trim() !== '' ? reponse.texte : (appels.length === 0 ? TEXTE_VIDE : null);
+  let texte = reponse.texte !== null && reponse.texte.trim() !== '' ? reponse.texte : (appels.length === 0 ? TEXTE_VIDE : null);
   const usage = { entree: reponse.usage.tokensIn, caches: reponse.usage.tokensCaches, dollars: reponse.usage.coutDollars };
+  // 🔴 UNE QUESTION PAR MESSAGE (4.4 d, Julien : « les questions une par une ») : un message à la personne qui en pose
+  // plusieurs se réécrit une fois avant d'être écrit au fil ; elle ne répond sinon qu'à l'une.
+  if (appels.length === 0 && texte !== null && questionsPosees(texte) > 1) {
+    const r = await reecrireAUneQuestion(deps, seance, messages, outils, texte, PAS_MAX_MS - (Date.now() - debut));
+    if (r !== null) {
+      usage.entree += r.usage.entree;
+      usage.caches += r.usage.caches;
+      usage.dollars += r.usage.dollars;
+      if (r.texte !== null) texte = r.texte;
+    }
+  }
   await ecrire({
     fil: [...seance.fil, { id: nouvelId(), role: 'csm', texte, appels, le: le(), usage }],
     pasDepuisMessage: seance.pasDepuisMessage + 1,
   });
   return { issue: 'ok', suite: appels.length > 0 };
+}
+
+/**
+ * Les questions qu'un message pose à la personne : les `?` de fin de phrase, hors de ce qu'il MONTRE tel quel (un bloc ou
+ * un morceau de code, une adresse, une citation « … », "…" ou “…”, une ligne `>` : une FAQ proposée, ce que l'agent
+ * dira). Un `?` dans `?demo=` n'en est pas un. ⚠️ Limite connue : une question suivie de puces SANS `?` (« quel ton :
+ * - vouvoiement - prénom ») compte pour une ; la consigne de la console la nomme.
+ */
+export function questionsPosees(texte: string): number {
+  const nu = texte.replace(/```[\s\S]*?```/g, ' ').replace(/`[^`\n]*`/g, ' ').replace(/https?:\/\/\S+/g, ' ')
+    .replace(/«[^»]*»/g, ' ').replace(/"[^"\n]*"/g, ' ').replace(/“[^”\n]*”/g, ' ').replace(/^>.*$/gm, ' ');
+  return (nu.match(/\?(?=[\s)\]*_"’”»]|$)/g) ?? []).length;
+}
+
+/** Ce que le modèle lit quand son message pose plusieurs questions : la règle, et rien d'autre à faire. */
+const CONSIGNE_UNE_QUESTION = 'Votre message ci-dessus pose plusieurs questions, et la règle est UNE seule question par message : '
+  + 'la personne ne répond sinon qu’à l’une. Réécrivez ce message en entier, avec la même information, en ne posant que la '
+  + 'question la plus utile maintenant (les autres viendront ensuite, une à une) ; sans liste de questions ni sous-questions, '
+  + 'sans appeler d’outil, et sans dire que vous le réécrivez. Ce que vous montrez (une FAQ proposée, ce que l’agent dira, '
+  + 'un modèle) se recopie tel quel, entre « ».';
+
+/**
+ * La réécriture d'un message qui pose plusieurs questions (4.4 d) : un appel de plus, sur le MÊME préfixe (consigne, outils
+ * et fil, relus en cache au dixième du prix), réservé et soldé comme celui d'un pas, sans compter dans `pasDepuisMessage` ;
+ * `null` si le temps qui reste au pas (`resteMs`) ou le budget ne le permettent pas, ou si la réservation ou l'appel
+ * échouent : le brouillon part tel quel, sa réponse déjà payée n'est jamais perdue. `texte` est `null` quand la réécriture
+ * n'en pose pas moins, ou appelle un outil.
+ */
+async function reecrireAUneQuestion(
+  deps: DepsPasCsm, seance: SeanceCsm, messages: ChatMessage[], outils: OutilExpose[], brouillon: string, resteMs: number,
+): Promise<{ texte: string | null; usage: { entree: number; caches: number; dollars: number } } | null> {
+  if (resteMs < REECRITURE_MIN_MS) return null;
+  let voie: Awaited<ReturnType<typeof voieDuPas>>;
+  try {
+    voie = await voieDuPas(deps.budget, seance.tenantId);
+  } catch (err) {
+    deps.journaliser('csm_reecriture_en_echec', { err, tenantId: seance.tenantId, seanceId: seance.id, coupe: false });
+    return null;
+  }
+  if (voie.voie === 'aucune') return null;
+  let r: ReponseChat;
+  try {
+    r = await deps.modele.completer({
+      tenantId: AUCUN_ESPACE_PAYEUR,
+      modele: deps.nomDuModele,
+      messages: [...messages, { role: 'assistant', content: brouillon }, { role: 'user', content: CONSIGNE_UNE_QUESTION }],
+      outils,
+      signal: AbortSignal.timeout(Math.min(DELAI_MODELE_MS, resteMs)),
+      cacheAuto: true,
+      maxTokens: SORTIE_MAX_JETONS,
+    });
+  } catch (err) {
+    if (!estCoupe(err)) await solderLePas(deps.budget, seance.tenantId, voie, 0, deps.journaliser);
+    deps.journaliser('csm_reecriture_en_echec', { err, tenantId: seance.tenantId, seanceId: seance.id, coupe: estCoupe(err) });
+    return null;
+  }
+  await solderLePas(deps.budget, seance.tenantId, voie, r.usage.coutDollars, deps.journaliser);
+  const usage = { entree: r.usage.tokensIn, caches: r.usage.tokensCaches, dollars: r.usage.coutDollars };
+  const texte = r.texte?.trim() ?? '';
+  const meilleur = texte !== '' && r.appelsOutils.length === 0 && questionsPosees(texte) < questionsPosees(brouillon);
+  return { texte: meilleur ? texte : null, usage };
 }
 /** Ce que le panneau lit d'une séance : le fil sans les résultats, la fiche, ce qui attend, et le budget. */
 export interface VueSeanceCsm {

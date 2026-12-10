@@ -47,7 +47,7 @@ Son outil : quand le besoin passe par son CRM, demandez quel outil la personne u
   - Du crédit IA : sans crédit, l’agent ne répond plus et passe la conversation à l’équipe (`get_credit`).
 - Ce que vous faites, dans l’ordre : `list_connector_systems`, `create_connector_system`, `test_connector_system`, `list_connector_calls`, `create_connector_call`, `test_connector_call`, `get_agent`, `attach_connector_call`, `update_agent_tool`, `test_agent`.
 - Ce que la personne fait :
-  - Créer la clé d’API dans son CRM, avec les seuls droits de lecture, à l’écran que le CSM indique pour son outil, puis la coller dans la console (Tools > Connecteurs API), jamais dans la conversation, et activer le système.
+  - Créer la clé d’API dans son CRM, avec les seuls droits de lecture, à l’écran que le CSM indique pour son outil, puis la coller dans la console (Tools > Connecteurs API), jamais dans la conversation, et l’enregistrer ; le CSM active ensuite le système.
   - Donner, pour l’essai, son propre numéro noté dans son CRM, jamais celui d’un vrai client : la réponse de l’essai passe sous les yeux du CSM.
   - Relire ce que chaque outil enverra avant son activation : il agit aussitôt sur les vraies conversations.
 - Ce qui part au oui : rien, aucun bouton.
@@ -91,7 +91,7 @@ Son outil : quand le besoin passe par son CRM, demandez quel outil la personne u
 - Ce que la personne fait :
   - Donner l’adresse de la documentation de son API, ou la demander à son développeur.
   - Sans API utilisable : faire écrire les deux routes, protégées par une clé, par son développeur ou par son Claude ou son Codex ouvert dans le projet de l’outil, puis les mettre en ligne.
-  - Créer la clé, la coller dans la console (Tools > Connecteurs API), jamais dans la conversation, et activer le système.
+  - Créer la clé, la coller dans la console (Tools > Connecteurs API), jamais dans la conversation, et l’enregistrer ; le CSM active ensuite le système.
 - Ce qui part au oui : rien, aucun bouton.
 - Le test : Le système éprouvé, puis la recherche essayée avec le numéro de la personne ; au bac à sable, ce que l’agent fait de la réponse. Après l’activation, les premières conversations relues. Ses outils : `test_connector_system`, `test_connector_call`, `test_agent`, `list_conversations`.
 - Ses limites :

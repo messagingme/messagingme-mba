@@ -70,9 +70,10 @@ export type SegmentCsm = { texte: string; gras?: true; code?: true; repere?: str
  * Une phrase liée à une zone : `[personne ne répond](repere:choisir_repondeur)`, ou à un objet de l'espace (4.4 c) :
  * `[l'agent « Accueil »](objet:agent:<uuid>)`. Le panneau en tire une flèche vers la zone ou l'objet
  * (`web/lib/partage/cibles-console.ts`) ; la clé est vérifiée par le panneau, jamais suivie comme une adresse. Celle d'un
- * objet se garde entière (`objet:agent:<uuid>`) : un uuid seul, rien qui puisse sortir d'un sélecteur ni d'une adresse.
+ * objet se garde entière (`objet:agent:<uuid>`, `objet:champ:<clé>`) : lettres, chiffres, `_` et `-` seuls, rien qui puisse
+ * sortir d'un sélecteur ni d'une adresse ; `zoneCsm` exige ensuite un uuid, ou une clé pour les objets qui en ont une.
  */
-const LIEN_REPERE = /\[([^\]\n]{1,200})\]\((?:repere:([a-z]+(?:_[a-z]+)*)|(objet:[a-z]+(?:_[a-z]+)*:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}))\)/g;
+const LIEN_REPERE = /\[([^\]\n]{1,200})\]\((?:repere:([a-z]+(?:_[a-z]+)*)|(objet:[a-z]+(?:_[a-z]+)*:[A-Za-z0-9][A-Za-z0-9_-]{0,79}))\)/g;
 
 /** Les morceaux d'une ligne : les phrases liées d'abord, puis le gras et le code du reste (`segmentsFiche`). */
 export function segmentsDuCsm(ligne: string): SegmentCsm[] {

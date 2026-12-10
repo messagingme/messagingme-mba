@@ -68,6 +68,17 @@ n'en sait rien. À reprendre dans la session « Reprise CSM virtuel », lot 4 :
 - **Deux onglets sur la même séance ouvrent deux fois l'écran où le CSM emmène** (chacun son `router.push`) : le bail
   sérialise les pas, rien ne se fait deux fois côté serveur ; seule la navigation se répète.
 
+## 🟡 Le CSM de la console, livraisons 4.4 d et 4.4 e : ce qui reste (2026-12-10)
+
+- **La fiche d'aide « Brancher un connecteur API »** ne dit pas qu'un système déclaré par l'assistant arrive sans clé : la
+  coller dans son cadre, puis « Enregistrer la clé » (ou Entrée). Fiche publique : vitrine, anglais et `aide:charger` (4.6).
+- **Une question suivie de puces SANS `?`** (« quel ton : - vouvoiement - prénom ») compte pour une : la garde de la 4.4 d
+  ne la voit pas, la consigne seule la tient. De même pour un message qui accompagne un appel d'outil.
+- **Une fois l'enveloppe épuisée, la réécriture à une question se paie sur le crédit du client**, même rejetée : c'est le
+  coût réel au prix documenté, mais c'est notre contrôle qualité. À trancher avec Julien si elle devient fréquente.
+- **La compétence `accompagner` est à 19 974 caractères sur 20 000** : le prochain ajout à `methode.ts` doit en sortir une
+  partie dans un fichier d'appui.
+
 ## 🟡 Le CSM de la console, livraison 4.4 c : ce que la relecture a laissé (2026-12-10, aucun rouge dans le code)
 
 - **Le builder ouvert pendant que le CSM réécrit le même brouillon** (préexistant) : l'enregistrement automatique envoie

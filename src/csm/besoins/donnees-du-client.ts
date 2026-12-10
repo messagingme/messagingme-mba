@@ -71,7 +71,8 @@ const CRM_EN_LECTURE: Niveau = {
   outils: OUTILS_DU_CONNECTEUR,
   gestesDeLaPersonne: [
     'Créer la clé d’API dans son CRM, avec les seuls droits de lecture, à l’écran que le CSM indique pour son outil, '
-      + 'puis la coller dans la console (Tools > Connecteurs API), jamais dans la conversation, et activer le système.',
+      + 'puis la coller dans la console (Tools > Connecteurs API), jamais dans la conversation, et l’enregistrer ; le CSM '
+      + 'active ensuite le système.',
     'Donner, pour l’essai, son propre numéro noté dans son CRM, jamais celui d’un vrai client : la réponse de l’essai '
       + 'passe sous les yeux du CSM.',
     'Relire ce que chaque outil enverra avant son activation : il agit aussitôt sur les vraies conversations.',
@@ -141,8 +142,8 @@ const OUTIL_MAISON: Niveau = {
     'Donner l’adresse de la documentation de son API, ou la demander à son développeur.',
     'Sans API utilisable : faire écrire les deux routes, protégées par une clé, par son développeur ou par son Claude '
       + 'ou son Codex ouvert dans le projet de l’outil, puis les mettre en ligne.',
-    'Créer la clé, la coller dans la console (Tools > Connecteurs API), jamais dans la conversation, et activer le '
-      + 'système.',
+    'Créer la clé, la coller dans la console (Tools > Connecteurs API), jamais dans la conversation, et l’enregistrer ; '
+      + 'le CSM active ensuite le système.',
   ],
   auOui: [],
   test: {

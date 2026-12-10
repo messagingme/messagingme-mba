@@ -164,5 +164,21 @@ describe('les objets que le CSM nomme dans son texte', () => {
     expect(zoneCsm(`objet:inconnu:${ID}`)).toBeUndefined();
     expect(zoneCsm(`objet:constructor:${ID}`)).toBeUndefined();
     expect(zoneCsm('choisir_repondeur')).toEqual({ chemin: '/accueil', testid: 'qui-repond', objet: false });
+    // 4.4 e : un endroit du cadre d'un système, son cadre déplié (Julien : « pointe vers un endroit du cadre »).
+    expect(zoneCsm(`objet:connecteur_cle:${ID}`)).toEqual({ chemin: `/connecteurs?source=${ID}`, testid: `source-secret-${ID}`, objet: true });
+    expect(zoneCsm(`objet:connecteur_adresse:${ID}`)?.testid).toBe(`connecteur-adresse-${ID}`);
+    expect(zoneCsm(`objet:connecteur_authentification:${ID}`)?.testid).toBe(`connecteur-authentification-${ID}`);
+    expect(zoneCsm(`objet:connecteur_activer:${ID}`)?.testid).toBe(`source-statut-${ID}`);
+    expect(zoneCsm(`objet:connecteur:${ID}`)?.chemin).toBe(`/connecteurs?source=${ID}`);
+    expect(zoneCsm(`objet:connecteur_cle_enregistrer:${ID}`)?.testid).toBe(`connecteur-cle-enregistrer-${ID}`);
+    // Un appel : la bibliothèque déplie son système et l'ouvre en édition (`?appel=`), son « Essayer » et ses valeurs d'essai.
+    expect(zoneCsm(`objet:appel:${ID}`)).toEqual({ chemin: `/connecteurs?appel=${ID}`, testid: `requete-${ID}`, objet: true });
+    expect(zoneCsm(`objet:appel_essayer:${ID}`)?.testid).toBe(`appel-essayer-${ID}`);
+    expect(zoneCsm(`objet:appel_valeurs:${ID}`)?.testid).toBe(`appel-valeurs-${ID}`);
+    // Les onglets d'un agent, et un champ de la fiche par sa CLÉ (pas un uuid), jamais par autre chose.
+    expect(zoneCsm(`objet:agent_outils:${ID}`)).toEqual({ chemin: `/agents?id=${ID}&tab=outils`, testid: `agent-contenu-${ID}-outils`, objet: true });
+    expect(zoneCsm('objet:champ:delai_de_demarrage')).toEqual({ chemin: '/fields', testid: 'champ-ligne-delai_de_demarrage', objet: true });
+    expect(zoneCsm('objet:agent:delai_de_demarrage')).toBeUndefined();
+    expect(zoneCsm('objet:champ:_cache')).toBeUndefined();
   });
 });

@@ -57,6 +57,19 @@ export const TESTID_CSM = {
   contactsListe: 'contacts-liste',
   /** Un système des connecteurs, sa ligne, son détail et ses appels. */
   connecteurSysteme: (id: string): string => `source-cadre-${id}`,
+  /** Dans le cadre d'un système (4.4 e, Julien : « pointe vers un endroit du cadre ») : le champ où coller sa clé, son
+   * adresse telle que sa ligne l'affiche, son mode d'authentification, et le bouton qui l'active. */
+  connecteurCle: (id: string): string => `source-secret-${id}`,
+  connecteurAdresse: (id: string): string => `connecteur-adresse-${id}`,
+  connecteurAuthentification: (id: string): string => `connecteur-authentification-${id}`,
+  connecteurActiver: (id: string): string => `source-statut-${id}`,
+  /** Le bouton qui enregistre la clé collée dans le cadre d'un système. */
+  connecteurCleEnregistrer: (id: string): string => `connecteur-cle-enregistrer-${id}`,
+  /** Un appel d'un système des connecteurs, dans le cadre déplié de son système. */
+  appelConnecteur: (id: string): string => `requete-${id}`,
+  /** Le bouton « Essayer » d'un appel ouvert, et ses données envoyées avec leurs valeurs d'essai. */
+  appelEssayer: (id: string): string => `appel-essayer-${id}`,
+  appelValeurs: (id: string): string => `appel-valeurs-${id}`,
   /** L'en-tête d'une conversation ouverte de l'Inbox (qui la tient). */
   conversationEntete: (id: string): string => `conversation-entete-${id}`,
   /** La carte du numéro WhatsApp de l'Accueil, quand l'espace en a un. */
@@ -103,6 +116,10 @@ export const CHEMIN_CSM = {
   champs: '/fields',
   contacts: '/contacts',
   connecteurs: '/connecteurs',
+  /** Le système déplié : sa clé, son mode, ses appels à l'écran (`?source=`, que lit la bibliothèque des connecteurs). */
+  connecteur: (id: string): string => `/connecteurs?source=${enc(id)}`,
+  /** L'appel d'un système : la bibliothèque déplie le système qui le porte (`?appel=`). */
+  appel: (id: string): string => `/connecteurs?appel=${enc(id)}`,
   inbox: '/inbox',
   conversation: (id: string): string => `/inbox?c=${enc(id)}`,
   parametres: '/parametres',
@@ -111,7 +128,7 @@ export const CHEMIN_CSM = {
 } as const;
 
 /**
- * Les objets que le CSM nomme dans son texte, `[phrase](objet:type:id)` (un uuid seul), et ce que chacun désigne : la
+ * Les objets que le CSM nomme dans son texte, `[phrase](objet:type:id)` (un uuid, ou la clé d'un champ), et ce que chacun désigne : la
  * consigne les liste d'ici (`quoi`), le panneau les ouvre et les entoure d'ici (`cible`).
  */
 export const OBJETS_CSM = {
@@ -132,8 +149,60 @@ export const OBJETS_CSM = {
     cible: (id: string): CibleConsole => ({ chemin: CHEMIN_CSM.webhooks, testid: TESTID_CSM.webhookLigne(id) }),
   },
   connecteur: {
-    quoi: 'un système des connecteurs API, son cadre dans la liste des connecteurs',
-    cible: (id: string): CibleConsole => ({ chemin: CHEMIN_CSM.connecteurs, testid: TESTID_CSM.connecteurSysteme(id) }),
+    quoi: 'un système des connecteurs API, son cadre déplié',
+    cible: (id: string): CibleConsole => ({ chemin: CHEMIN_CSM.connecteur(id), testid: TESTID_CSM.connecteurSysteme(id) }),
+  },
+  connecteur_cle: {
+    quoi: 'le champ du cadre d’un système où la personne colle sa clé (son jeton, son secret)',
+    cible: (id: string): CibleConsole => ({ chemin: CHEMIN_CSM.connecteur(id), testid: TESTID_CSM.connecteurCle(id) }),
+  },
+  connecteur_adresse: {
+    quoi: 'l’adresse d’un système, là où son cadre l’affiche',
+    cible: (id: string): CibleConsole => ({ chemin: CHEMIN_CSM.connecteur(id), testid: TESTID_CSM.connecteurAdresse(id) }),
+  },
+  connecteur_authentification: {
+    quoi: 'le mode d’authentification d’un système (jeton Bearer, en-tête, OAuth), là où son cadre l’affiche',
+    cible: (id: string): CibleConsole => ({ chemin: CHEMIN_CSM.connecteur(id), testid: TESTID_CSM.connecteurAuthentification(id) }),
+  },
+  connecteur_activer: {
+    quoi: 'le bouton qui active un système (ou le désactive)',
+    cible: (id: string): CibleConsole => ({ chemin: CHEMIN_CSM.connecteur(id), testid: TESTID_CSM.connecteurActiver(id) }),
+  },
+  connecteur_cle_enregistrer: {
+    quoi: 'le bouton qui enregistre la clé collée dans le cadre d’un système (rien n’est enregistré avant son clic)',
+    cible: (id: string): CibleConsole => ({ chemin: CHEMIN_CSM.connecteur(id), testid: TESTID_CSM.connecteurCleEnregistrer(id) }),
+  },
+  appel: {
+    quoi: 'un appel d’un système des connecteurs (son identifiant d’appel), dans le cadre de son système',
+    cible: (id: string): CibleConsole => ({ chemin: CHEMIN_CSM.appel(id), testid: TESTID_CSM.appelConnecteur(id) }),
+  },
+  appel_essayer: {
+    quoi: 'le bouton « Essayer » d’un appel, ouvert en édition sous son système',
+    cible: (id: string): CibleConsole => ({ chemin: CHEMIN_CSM.appel(id), testid: TESTID_CSM.appelEssayer(id) }),
+  },
+  appel_valeurs: {
+    quoi: 'les données qu’un appel envoie et leurs valeurs d’essai (un numéro à remplacer, par exemple)',
+    cible: (id: string): CibleConsole => ({ chemin: CHEMIN_CSM.appel(id), testid: TESTID_CSM.appelValeurs(id) }),
+  },
+  agent_outils: {
+    quoi: 'les outils d’un agent IA, dans l’onglet Outils de sa fiche',
+    cible: (id: string): CibleConsole => ({ chemin: CHEMIN_CSM.agent(id, 'outils'), testid: TESTID_CSM.agentContenu(id, 'outils') }),
+  },
+  agent_connaissance: {
+    quoi: 'la base de connaissance d’un agent IA, dans l’onglet de sa fiche',
+    cible: (id: string): CibleConsole => ({ chemin: CHEMIN_CSM.agent(id, 'connaissance'), testid: TESTID_CSM.agentContenu(id, 'connaissance') }),
+  },
+  agent_identite: {
+    quoi: 'l’identité et le ton d’un agent IA, dans l’onglet de sa fiche',
+    cible: (id: string): CibleConsole => ({ chemin: CHEMIN_CSM.agent(id, 'identite'), testid: TESTID_CSM.agentContenu(id, 'identite') }),
+  },
+  agent_objectif: {
+    quoi: 'l’objectif d’un agent IA, dans l’onglet de sa fiche',
+    cible: (id: string): CibleConsole => ({ chemin: CHEMIN_CSM.agent(id, 'objectif'), testid: TESTID_CSM.agentContenu(id, 'objectif') }),
+  },
+  champ: {
+    quoi: 'un champ de la fiche contact, par sa clé (pas un uuid), dans la liste des champs',
+    cible: (cle: string): CibleConsole => ({ chemin: CHEMIN_CSM.champs, testid: TESTID_CSM.champLigne(cle) }),
   },
   contact: {
     quoi: 'un contact, sa ligne dans la liste des contacts',
@@ -142,6 +211,9 @@ export const OBJETS_CSM = {
 } as const satisfies Readonly<Record<string, { quoi: string; cible: (id: string) => CibleConsole }>>;
 
 export type TypeObjetCsm = keyof typeof OBJETS_CSM;
+
+/** Les objets désignés par une CLÉ (`[A-Za-z0-9_-]`) plutôt que par un uuid : un champ se nomme par sa clé. */
+const OBJETS_A_CLE: ReadonlySet<string> = new Set<TypeObjetCsm>(['champ']);
 
 /** Une zone que le panneau sait entourer : sa page (`null` : celle qui est ouverte), son élément, et si c'est un objet. */
 export interface ZoneCsm {
@@ -163,7 +235,7 @@ export function zoneCsm(cle: string): ZoneCsm | undefined {
   if (m !== null) {
     const type = m[1]!;
     const id = m[2]!;
-    if (!Object.hasOwn(OBJETS_CSM, type) || !estIdCsm(id)) return undefined;
+    if (!Object.hasOwn(OBJETS_CSM, type) || !(OBJETS_A_CLE.has(type) ? estCleSure(id) : estIdCsm(id))) return undefined;
     const c = OBJETS_CSM[type as TypeObjetCsm].cible(id);
     return c.testid === null ? undefined : { chemin: c.chemin, testid: c.testid, objet: true };
   }

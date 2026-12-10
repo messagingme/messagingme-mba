@@ -242,7 +242,7 @@ const RETOUR: Niveau = {
   ],
   gestesDeLaPersonne: [
     'Avec l’API de son outil : y créer une clé, la coller dans la console (Tools > Connecteurs API), jamais dans '
-      + 'la conversation, puis activer le système. Avec Make, n8n ou Zapier : y monter le scénario qui reçoit la '
+      + 'la conversation, et l’enregistrer (le CSM active ensuite le système). Avec Make, n8n ou Zapier : y monter le scénario qui reçoit la '
       + 'réponse et met le rendez-vous à jour, puis donner son adresse de réception au CSM.',
     'Essayer chaque appel dans la console, sur un rendez-vous d’essai : un appel qui écrit modifie l’outil pour de '
       + 'vrai, il ne s’essaie pas depuis le CSM.',
