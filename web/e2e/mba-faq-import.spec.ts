@@ -164,15 +164,15 @@ test.describe('MBA Paramètres : import de FAQ', () => {
 
   test('🔴 mode fichier : une lecture qui atterrit après le clic ne fait PAS afficher l’aperçu du fichier précédent', async ({ page }) => {
     // L'entrelacement qui compte, et le seul moyen honnête de l'atteindre : la lecture d'un fichier est
-    // asynchrone, et on la RALENTIT ici de façon déterministe (doublure de `Blob.prototype.text`, une API du
-    // navigateur, pas du produit) pour qu'elle atterrisse forcément après le clic sur Analyser.
+    // asynchrone, et on la RALENTIT ici de façon déterministe (doublure de `Blob.prototype.arrayBuffer`, une API
+    // du navigateur, pas du produit, celle que lit `lireTexteCsv`) pour qu'elle atterrisse forcément après le clic.
     //
     // Sans la garde de séquence dans la lecture, la suite est : le champ affiche b.csv, l'aperçu décrit a.csv,
     // et le bouton de confirmation est actif. L'écran mentirait sur ce qu'il décrit, sur une base de
     // connaissance Meta qui n'a ni corbeille ni suppression en lot.
     await page.addInitScript(() => {
-      const vrai = Blob.prototype.text;
-      Blob.prototype.text = function lente(this: Blob): Promise<string> {
+      const vrai = Blob.prototype.arrayBuffer;
+      Blob.prototype.arrayBuffer = function lente(this: Blob): Promise<ArrayBuffer> {
         return new Promise((r) => { setTimeout(() => { void vrai.call(this).then(r); }, 900); });
       };
     });
