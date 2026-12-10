@@ -25,6 +25,8 @@ import {
 } from '@/lib/questions-numero';
 import { useOffre } from '@/lib/use-offre';
 import { TESTID_CSM } from '@/lib/partage/cibles-console';
+import { CSM_TUNNEL_EVENT } from '@/lib/partage/tunnel-csm';
+import { etapeDuPaiement, texteAffiche } from '@/lib/tunnel-annonce';
 
 /** Après un retour de Stripe : combien de fois, et tous les combien, on relit l'état. */
 const RELECTURES = 15;
@@ -421,6 +423,23 @@ export function QuiRegleMeta({ tenantId, admin, lieu, connecte = false, children
    * l'option, mais la suite, recharger (essai 263, Julien, 2026-11-16).
    */
   const surLaLigne = lieu === 'connecter' && connecte && lignePayee;
+
+  /**
+   * La première question de la page « Connecter WhatsApp », annoncée au panneau du CSM (4.5, décision de Julien : il
+   * accompagne la page question par question) quand ses DEUX RANGÉES sont à l'écran : l'état de la ligne lu, aucune voie
+   * prise ni reprise, pas de « Votre numéro, ou le nôtre ? » (relecture de la 4.5 : annoncée sans être affichée, le CSM
+   * entourait un bouton absent, et écrasait l'étape du parcours de la carte). Avec ce que chaque rangée affiche (le prix
+   * de la ligne, son état, ses avertissements) : le CSM n'en dit rien de mémoire. La suite de la carte est annoncée par le
+   * parcours du numéro ; celle de la ligne de crédit pas encore.
+   */
+  const annoncerPaiement = lieu === 'connecter' && !connecte && admin && vue !== undefined
+    && carte === null && numeroLigne === null && !carteActive && !confirmee;
+  const etatAffiche = `${etat ?? ''}|${vue?.enVente ?? ''}|${vue?.avecApplication ?? ''}|${offre ?? ''}|${grisee}`;
+  useEffect(() => {
+    if (!annoncerPaiement) return;
+    const detail = etapeDuPaiement(t, { carte: texteAffiche('carte-meta'), ligne: texteAffiche('rangee-ligne') });
+    window.dispatchEvent(new CustomEvent(CSM_TUNNEL_EVENT, { detail }));
+  }, [annoncerPaiement, etatAffiche, t]);
 
   /** Le contenu de la question : les retours de Stripe, puis les deux voies (ou le fil de la ligne), et l'erreur. */
   const contenu = (

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { blocsDuCsm, lienAOuvrir, liensDuCsm, premierRepere, segmentsDuCsm } from '../web/lib/csm-texte';
+import { blocDuMessage, estUnGeste, zoneCsm } from '../web/lib/partage/cibles-console';
 
 /**
  * LE TEXTE DU CSM DANS LE PANNEAU (lot 4, livraison 4.3) : le modèle colle ses listes au texte qui les annonce, et numérote
@@ -94,5 +95,19 @@ describe('4.4 f : le lien qu’un message neuf ouvre d’office (Julien : « par
     // Le rang compte les liens CONNUS, comme le rendu numérote ses boutons : une clé inconnue n'en prend pas.
     expect(lienAOuvrir(`[x](repere:inconnu) puis [« Essayer »](objet:appel_essayer:${A})`, connu, geste)).toEqual({ cle: `objet:appel_essayer:${A}`, rang: 0 });
     expect(premierRepere(`[a](objet:agent:${A}) [b](repere:mettre_en_ligne)`, connu)).toBe(`objet:agent:${A}`);
+  });
+
+  it('🔴 4.5 : les réponses d’une même question liées ensemble ouvrent leur bloc, jamais la première (relecture de la 4.5)', () => {
+    const vraiConnu = (cle: string) => zoneCsm(cle) !== undefined;
+    const question = 'Si vous avez fait de la publicité sur Facebook, c’est [« Oui »](objet:tunnel:compte-oui) ; sinon [« Non »](objet:tunnel:compte-non).';
+    expect(lienAOuvrir(question, vraiConnu, estUnGeste, blocDuMessage)).toEqual({ cle: 'objet:tunnel:compte', rang: 0 });
+    // Sans la règle des blocs, la première réponse était entourée : c'est ce que la relecture a refusé.
+    expect(lienAOuvrir(question, vraiConnu, estUnGeste)).toEqual({ cle: 'objet:tunnel:compte-oui', rang: 0 });
+    // Une seule réponse liée reste le geste à faire.
+    expect(lienAOuvrir('C’est sans doute [« Oui »](objet:tunnel:compte-oui).', vraiConnu, estUnGeste, blocDuMessage))
+      .toEqual({ cle: 'objet:tunnel:compte-oui', rang: 0 });
+    // La flèche part du premier lien du bloc, après une mention qui le précède.
+    const apres = 'Sur [la page](objet:tunnel:compte), choisissez [« Oui »](objet:tunnel:compte-oui) ou [« Non »](objet:tunnel:compte-non).';
+    expect(lienAOuvrir(apres, vraiConnu, estUnGeste, blocDuMessage)).toEqual({ cle: 'objet:tunnel:compte', rang: 1 });
   });
 });

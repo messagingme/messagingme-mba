@@ -1,4 +1,5 @@
 import { repereCsm } from './reperes-csm';
+import { blocDesAlternatives, depuisLaPersonne, estUnGesteDuTunnel, PAGE_DU_TUNNEL, ZONES_DU_TUNNEL, type EntreeLue } from './tunnel-csm';
 
 /**
  * CE QUE LA CONSOLE ENTOURE QUAND LE CSM A FAIT QUELQUE CHOSE (lot 4 du CSM virtuel, livraison 4.4 c). La règle, de Julien
@@ -128,7 +129,7 @@ export const CHEMIN_CSM = {
   inbox: '/inbox',
   conversation: (id: string): string => `/inbox?c=${enc(id)}`,
   parametres: '/parametres',
-  numero: '/connecter-whatsapp',
+  numero: PAGE_DU_TUNNEL,
   offre: '/offre',
 } as const;
 
@@ -218,12 +219,22 @@ export const OBJETS_CSM = {
     quoi: 'un contact, sa ligne dans la liste des contacts',
     cible: (id: string): CibleConsole => ({ chemin: CHEMIN_CSM.contacts, testid: TESTID_CSM.contactLigne(id) }),
   },
+  tunnel: {
+    quoi: 'une question de la page « Connecter WhatsApp », une de ses réponses ou un bouton de sa suite, par sa clé de zone'
+      + ' (pas un uuid) : l’étape que la page vous transmet donne les clés de ce qu’elle affiche',
+    cible: (cle: string): CibleConsole => ({
+      chemin: CHEMIN_CSM.numero, testid: Object.hasOwn(ZONES_DU_TUNNEL, cle) ? ZONES_DU_TUNNEL[cle]! : null,
+    }),
+  },
 } as const satisfies Readonly<Record<string, { quoi: string; cible: (id: string) => CibleConsole }>>;
 
 export type TypeObjetCsm = keyof typeof OBJETS_CSM;
 
-/** Les objets désignés par une CLÉ (`[A-Za-z0-9_-]`) plutôt que par un uuid : un champ se nomme par sa clé. */
-const OBJETS_A_CLE: ReadonlySet<string> = new Set<TypeObjetCsm>(['champ']);
+/**
+ * Les objets désignés par une CLÉ (`[A-Za-z0-9_-]`) plutôt que par un uuid : un champ se nomme par sa clé, une zone de la
+ * page « Connecter WhatsApp » aussi (4.5).
+ */
+const OBJETS_A_CLE: ReadonlySet<string> = new Set<TypeObjetCsm>(['champ', 'tunnel']);
 
 /**
  * Les objets qui désignent un GESTE de la personne (un champ à remplir, un bouton à cliquer), comme les repères : un message
@@ -259,7 +270,9 @@ export function zoneCsm(cle: string): ZoneCsm | undefined {
     const id = m[2]!;
     if (!Object.hasOwn(OBJETS_CSM, type) || !(OBJETS_A_CLE.has(type) ? estCleSure(id) : estIdCsm(id))) return undefined;
     const c = OBJETS_CSM[type as TypeObjetCsm].cible(id);
-    return c.testid === null ? undefined : { chemin: c.chemin, testid: c.testid, objet: true };
+    // 🔴 Une zone de la page « Connecter WhatsApp » vit sur le CHEMIN de la page, pas à une adresse précise (4.5) : ses
+    // réponses sont tenues par la page, et la rouvrir pour une requête différente (`?pro=recu`) les perdrait toutes.
+    return c.testid === null ? undefined : { chemin: c.chemin, testid: c.testid, objet: type !== 'tunnel' };
   }
   const r = repereCsm(cle);
   return r === undefined ? undefined : { chemin: r.chemin, testid: r.testid, objet: false };
@@ -268,7 +281,22 @@ export function zoneCsm(cle: string): ZoneCsm | undefined {
 /** La clé d'un lien (un repère, ou un objet) désigne-t-elle un geste de la personne plutôt qu'une simple mention ? */
 export function estUnGeste(cle: string): boolean {
   const m = CLE_OBJET.exec(cle);
-  return m === null ? repereCsm(cle) !== undefined : OBJETS_GESTES.has(m[1]!);
+  if (m === null) return repereCsm(cle) !== undefined;
+  // Une zone de la page du numéro : une réponse ou un bouton est un geste, la question elle-même une mention (4.5).
+  if (m[1] === 'tunnel') return estUnGesteDuTunnel(m[2]!);
+  return OBJETS_GESTES.has(m[1]!);
+}
+
+const ZONE_DU_TUNNEL_LIEE = /^objet:tunnel:(.+)$/;
+
+/**
+ * Le bloc qu'un message entoure quand il lie des alternatives de la page « Connecter WhatsApp » (deux réponses d'une même
+ * question, les deux rangées du paiement) : `objet:tunnel:<bloc>` et le rang du premier de ces liens, ou `null`
+ * (relecture de la 4.5 : entourer la première réponse choisirait pour la personne).
+ */
+export function blocDuMessage(cles: readonly string[]): { cle: string; rang: number } | null {
+  const b = blocDesAlternatives(cles.map((c) => ZONE_DU_TUNNEL_LIEE.exec(c)?.[1] ?? null));
+  return b === null ? null : { cle: `objet:tunnel:${b.bloc}`, rang: b.rang };
 }
 
 /**
@@ -278,4 +306,12 @@ export function estUnGeste(cle: string): boolean {
 export function lieLAppel(texte: string, requeteId: string): boolean {
   if (!estIdCsm(requeteId)) return false;
   return OBJETS_DE_L_APPEL.some((type) => texte.includes(`](objet:${type}:${requeteId})`));
+}
+
+/**
+ * Le CSM a-t-il demandé l'essai de cet appel ? Un de ses textes depuis la dernière entrée de la personne le lie
+ * (`depuisLaPersonne`, 4.5 : avant, seul son dernier texte comptait). La même règle au panneau et à la route.
+ */
+export function demandeLEssai(fil: readonly EntreeLue[], requeteId: string): boolean {
+  return depuisLaPersonne(fil).textes.some((t) => lieLAppel(t, requeteId));
 }

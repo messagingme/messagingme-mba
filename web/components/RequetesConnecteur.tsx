@@ -117,7 +117,9 @@ export function RequetesConnecteur({ tenantId, sources, sourceFiltre, onModif, a
   /** L'appel déjà ouvert pour l'adresse : une fois, pas à chaque relecture (la personne peut le refermer). */
   const ouvertPourLAdresse = useRef<string | null>(null);
   useEffect(() => {
-    if (!appelOuvert || ouvertPourLAdresse.current === appelOuvert) return;
+    // Une adresse sans appel remet la mémoire à zéro (4.5) : le même appel redemandé ensuite se rouvre.
+    if (!appelOuvert) { ouvertPourLAdresse.current = null; return; }
+    if (ouvertPourLAdresse.current === appelOuvert) return;
     const r = (requetes ?? []).find((x) => x.id === appelOuvert);
     if (r === undefined) return;
     ouvertPourLAdresse.current = appelOuvert;

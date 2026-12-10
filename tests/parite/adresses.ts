@@ -487,6 +487,9 @@ export const ADRESSES: Readonly<Record<string, Decision>> = {
   // L'essai fait dans la console, transmis à la séance (4.4 f) : Claude Code lit lui-même l'essai d'un appel qui lit
   // (`test_connector_call`), et celui d'un appel qui écrit, la personne le lui dit.
   'POST /csm/seance/:id/essai': CSM_DE_LA_CONSOLE,
+  // L'étape de la page « Connecter WhatsApp », transmise à la séance (4.5) : Claude Code pose lui-même les questions du
+  // numéro (la compétence `mise-en-service`), il n'accompagne pas une page.
+  'POST /csm/seance/:id/tunnel': CSM_DE_LA_CONSOLE,
 
   // L'assistant de construction de l'agent IA (agentSetup)
   'GET /agents/:agentId/setup': ASSISTANT,

@@ -451,6 +451,11 @@ fermer ces séances (commande pour Julien, depuis la machine des workers) : `upd
 ouverte and fil::text like '%"role":"essai"%'`. Le panneau en ouvre une neuve à la visite suivante ; rien d'autre à
 migrer, la livraison n'ajoute aucune colonne.
 
+**Depuis la 4.5, le fil porte aussi `"role":"tunnel"`** (l'étape de la page « Connecter WhatsApp » transmise au CSM), qu'une
+image de la 4.4 f refuse de la même façon. Un retour à la 4.4 f ferme celles qui portent l'un ou l'autre ; à une image
+d'avant la 4.4 f, la même commande convient : `update csm_seances set ouverte = false where ouverte and (fil::text like
+'%"role":"essai"%' or fil::text like '%"role":"tunnel"%')`.
+
 ## ⚠️ Le rechargement nginx n'est plus nécessaire depuis le 2026-10-03, mais s'il sert, il vient APRÈS le `healthy`
 
 Les routes de `mba.` et d'`api.` nomment `mba-api` par une variable, que nginx relit seul (résolveur de Docker,

@@ -200,3 +200,53 @@ describe('4.4 f : l’essai fait dans la console, transmis au CSM', () => {
     expect(autreAdmin.statusCode).toBe(404);
   });
 });
+
+describe('4.5 : l’étape de la page « Connecter WhatsApp », transmise au CSM', () => {
+  const corps = (o: Record<string, unknown> = {}) => ({
+    etape: 'application', deja: { compte: 'non' }, boutons: [],
+    question: { texte: 'Avez-vous déjà l’application WhatsApp Business ?', precision: null, reponses: [{ zone: 'application-oui', libelle: 'Oui' }, { zone: 'application-non', libelle: 'Non' }] },
+    ...o,
+  });
+
+  async function apresUnMessage(texteDuCsm: string) {
+    const { m, server } = app();
+    const id = await ouvrirParLaRoute(server);
+    await server.inject({ method: 'POST', url: `/tenants/${T}/csm/seance/${id}/message`, ...h(adminTok), payload: { texte: 'Mon numéro ?' } });
+    m.reponses.push(reponse(texteDuCsm));
+    await server.inject({ method: 'POST', url: `/tenants/${T}/csm/seance/${id}/pas`, ...h(adminTok), payload: {} });
+    return { m, server, id };
+  }
+
+  it('🔴 accompagnée, elle entre, et la vue ne porte que la question affichée', async () => {
+    const { server, id } = await apresUnMessage('La page vous demande votre compte : [« Non »](objet:tunnel:compte-non) si vous n’en avez pas.');
+    const r = await server.inject({ method: 'POST', url: `/tenants/${T}/csm/seance/${id}/tunnel`, ...h(adminTok), payload: corps() });
+    expect(r.statusCode).toBe(200);
+    expect(r.json()).toMatchObject({ seance: { suite_due: true, fil: expect.arrayContaining([{ id: expect.any(String), role: 'tunnel', etape: 'application', question: 'Avez-vous déjà l’application WhatsApp Business ?', le: expect.any(String) }]) } });
+  });
+
+  it('🔴 non accompagnée : 409 non_demande, et rien n’entre', async () => {
+    const { m, server, id } = await apresUnMessage('Votre espace est prêt.');
+    const avant = (await m.seances.lire(T, U, id))!.fil.length;
+    const r = await server.inject({ method: 'POST', url: `/tenants/${T}/csm/seance/${id}/tunnel`, ...h(adminTok), payload: corps() });
+    expect(r.statusCode).toBe(409);
+    expect(r.json()).toMatchObject({ code: 'non_demande' });
+    expect((await m.seances.lire(T, U, id))!.fil).toHaveLength(avant);
+  });
+
+  it('🔴 une zone hors de la liste, une étape inconnue, une réponse déjà donnée sous une clé inconnue ou un champ de trop : 400', async () => {
+    const { server, id } = await apresUnMessage('[« Non »](objet:tunnel:compte-non)');
+    const refuses = [
+      corps({ boutons: ['bouton-invente'] }),
+      corps({ question: { texte: 'x', precision: null, reponses: [{ zone: '../../admin', libelle: 'x' }] } }),
+      corps({ etape: 'etape-inventee' }),
+      corps({ deja: { __proto__x: 'oui' } }),
+      corps({ secret: 'x' }),
+    ];
+    for (const payload of refuses) {
+      const r = await server.inject({ method: 'POST', url: `/tenants/${T}/csm/seance/${id}/tunnel`, ...h(adminTok), payload });
+      expect(r.statusCode, JSON.stringify(payload).slice(0, 90)).toBe(400);
+    }
+    const autreAdmin = await server.inject({ method: 'POST', url: `/tenants/${T}/csm/seance/${id}/tunnel`, ...h(autreAdminTok), payload: corps() });
+    expect(autreAdmin.statusCode).toBe(404);
+  });
+});

@@ -2,10 +2,11 @@ import { describe, expect, it } from 'vitest';
 import type { ChatMessage } from '../src/agent/llm/chat-client';
 import { NOTE_ACCOMPAGNEMENT } from '../src/agent/natures-credit';
 import {
-  INTRO_ESSAI, MAX_PAS_PAR_MESSAGE, RESULTAT_INCONNU, RESULTAT_REFUSE, vueDuFil, type EntreeFil, type EntreeOutil, type EssaiConsole,
+  INTRO_ESSAI, INTRO_TUNNEL, MAX_PAS_PAR_MESSAGE, RESULTAT_INCONNU, RESULTAT_REFUSE, vueDuFil, type EntreeFil, type EntreeOutil,
+  type EssaiConsole, type EtapeTunnel,
 } from '../src/csm/console/fil';
 import {
-  accorder, BAIL_SECONDES, ecrireEssai, ecrireMessage, questionsPosees, SORTIE_MAX_JETONS, TEXTE_ARRET, unPas, vueDeLaSeance,
+  accorder, BAIL_SECONDES, ecrireEssai, ecrireMessage, ecrireTunnel, questionsPosees, SORTIE_MAX_JETONS, TEXTE_ARRET, unPas, vueDeLaSeance,
 } from '../src/csm/console/pas';
 import { AGENT_CREE, APPEL_QUI_ECRIT, filDe, monter, ouvrir, reponse, SYSTEME_CREE, T, tour, U, type Monte } from './csm-fixtures';
 
@@ -590,3 +591,55 @@ describe('4.4 f : le geste laissé à la personne, et l’essai qu’elle fait (
   });
 });
 
+
+describe('4.5 : la page du numéro accompagnée, et l’essai demandé avant un outil', () => {
+  const etape: EtapeTunnel = {
+    etape: 'compte', deja: {}, boutons: [],
+    question: { texte: 'Avez-vous un compte Meta Business ?', precision: 'L’ancien Business Manager.', reponses: [{ zone: 'compte-oui', libelle: 'Oui' }, { zone: 'compte-non', libelle: 'Non' }] },
+  };
+  const essaiPOST: EssaiConsole = {
+    requete_id: APPEL_QUI_ECRIT, nom: 'Créer la demande', non_enregistre: false, ok: true, statut: 201, duree_ms: 90,
+    erreur: null, methode: 'POST', adresse: 'https://crm.client.fr/demandes', apercu: '{}', chemins: [],
+  };
+
+  it('🔴 « Cliquez Essayer », un outil, puis « C’est noté » : l’essai part quand même (relecture de la 4.4 f)', async () => {
+    const m = monter();
+    const qui = await ouvrir(m);
+    m.reponses.push(reponse(`Cliquez [« Essayer »](objet:appel_essayer:${APPEL_QUI_ECRIT}).`, [{ nom: 'get_setup_state' }]));
+    m.reponses.push(reponse('C’est noté.'));
+    await ecrireMessage(m.deps, qui, 'Je l’essaie ?', null);
+    await tour(m, qui);
+    expect(await ecrireEssai(m.deps, qui, essaiPOST)).toEqual({ issue: 'ok', suite: true });
+  });
+
+  it('🔴 une étape de la page n’entre que si le CSM l’accompagne, et ne coûte rien sinon', async () => {
+    const m = monter();
+    const qui = await ouvrir(m);
+    m.reponses.push(reponse('Voici vos campagnes.'));
+    await ecrireMessage(m.deps, qui, 'Bonjour', null);
+    await tour(m, qui);
+    const avant = await filDe(m, qui);
+    expect(await ecrireTunnel(m.deps, qui, etape)).toEqual({ issue: 'non_demande' });
+    expect(await filDe(m, qui)).toEqual(avant);
+    expect(m.appelsModele).toHaveLength(1);
+  });
+
+  it('🔴 ouverte par le CSM (`emmener`), la page lui transmet son étape, qu’il lit encadrée comme une donnée', async () => {
+    const m = monter();
+    const qui = await ouvrir(m);
+    m.reponses.push(reponse('J’ouvre la page du numéro à côté.', [{ nom: 'emmener', args: { vers: '/connecter-whatsapp' } }]));
+    m.reponses.push(reponse('La page vous demande votre compte Meta Business.'));
+    await ecrireMessage(m.deps, qui, 'Je veux brancher mon numéro', null);
+    await tour(m, qui);
+    expect(sortiesDe(await filDe(m, qui))).toEqual([expect.objectContaining({ outil: 'emmener', emmener: '/connecter-whatsapp' })]);
+    expect(await ecrireTunnel(m.deps, qui, etape)).toEqual({ issue: 'ok', suite: true });
+    expect((await filDe(m, qui)).at(-1)).toMatchObject({ role: 'tunnel', etape: 'compte', question: 'Avez-vous un compte Meta Business ?' });
+    m.reponses.push(reponse('Si vous avez déjà fait de la publicité sur Facebook, c’est sans doute [« Oui »](objet:tunnel:compte-oui).'));
+    await tour(m, qui);
+    const lu = String(m.appelsModele[2]!.messages.at(-1)!.content);
+    expect(lu.startsWith(INTRO_TUNNEL)).toBe(true);
+    expect(lu).toContain('compte-non « Non »');
+    // Le texte de la page n'est pas un texte de tiers : une écriture qui suit n'attend pas d'accord.
+    expect((await vue(m, qui.seanceId)).accord).toBeNull();
+  });
+});

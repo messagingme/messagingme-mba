@@ -40,6 +40,10 @@ const NOMS_JAMAIS = new Set([
   'create_mcp_server', 'update_email_account',
   // Écrire à un contact sans le clic d'un admin (le banc du lot 3 les refuse déjà au CSM, `permissions.deny`).
   'send_message', 'reply_in_open_window',
+  // Le numéro se branche sur la page « Connecter WhatsApp », que le CSM accompagne (4.5, décision de Julien). Le lien de
+  // Claude Code choisirait la voie (un numéro fourni est payant) à la place de la personne, et son attente tiendrait le
+  // panneau occupé jusqu'à quinze minutes (relecture de la 4.5).
+  'start_whatsapp_connection', 'watch_whatsapp_connection',
 ]);
 
 /** Un outil que le CSM de la console n'a jamais : les préfixes qui défont ou connectent, et les noms de `NOMS_JAMAIS`. */

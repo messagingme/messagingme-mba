@@ -113,13 +113,17 @@ export function premierRepere(texte: string, connu: (cle: string) => boolean): s
 /**
  * Le lien qu'un message neuf ouvre d'office (4.4 f, Julien : « être précis, particulièrement si tu demandes au client de
  * faire des trucs ») : son premier lien de GESTE (un bouton, un champ), sinon son premier lien ; avec son rang, qui nomme
- * la phrase d'où part la flèche. `null` : aucun lien connu.
+ * la phrase d'où part la flèche. Un message qui lie des alternatives (deux réponses d'une même question) ouvre leur BLOC
+ * (`bloc`, relecture de la 4.5) : entourer la première choisirait pour la personne. `null` : aucun lien connu.
  */
 export function lienAOuvrir(
   texte: string, connu: (cle: string) => boolean, estUnGeste: (cle: string) => boolean,
+  bloc?: (cles: readonly string[]) => { cle: string; rang: number } | null,
 ): { cle: string; rang: number } | null {
   const liens = liensDuCsm(texte, connu);
   if (liens.length === 0) return null;
+  const desAlternatives = bloc?.(liens) ?? null;
+  if (desAlternatives !== null) return desAlternatives;
   const rang = Math.max(0, liens.findIndex(estUnGeste));
   return { cle: liens[rang]!, rang };
 }

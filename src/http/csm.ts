@@ -1,11 +1,12 @@
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import { z } from 'zod';
 import type { Guard } from '../auth/middleware';
-import { TEXTE_CLIENT_MAX, type EssaiConsole } from '../csm/console/fil';
+import { TEXTE_CLIENT_MAX, type EssaiConsole, type EtapeTunnel } from '../csm/console/fil';
 import {
-  accorder, ecrireEssai, ecrireMessage, unPas, vueDeLaSeance, type DepsPasCsm, type IssueCsm,
+  accorder, ecrireEssai, ecrireMessage, ecrireTunnel, unPas, vueDeLaSeance, type DepsPasCsm, type IssueCsm,
 } from '../csm/console/pas';
 import { estNomDeSecret, VALEUR_MASQUEE } from '../mcp/outils-appels';
+import { ETAPES_DU_TUNNEL, ZONES_DU_TUNNEL } from '../../web/lib/partage/tunnel-csm';
 import { espaceVerifie } from './scope';
 
 /**
@@ -59,6 +60,32 @@ function adresseMasquee(url: string): string {
   } catch {
     return 'adresse illisible';
   }
+}
+
+/** Une clé de zone de la page du numéro : de la liste fermée, sinon le modèle recevrait une clé qui n'entoure rien. */
+const zoneDuTunnel = z.string().max(60).refine((z) => Object.hasOwn(ZONES_DU_TUNNEL, z), 'zone inconnue');
+/**
+ * L'étape que la page « Connecter WhatsApp » affiche (4.5) : sa clé, ce que la personne y a déjà répondu (les clés de
+ * `reponsesDesQuestionsNumero`), la question affichée et ses réponses, ou les boutons de l'issue. Les textes sont ceux de
+ * la page, bornés ; ils viennent du navigateur, comme un message de la personne.
+ */
+export const corpsTunnel = z.strictObject({
+  etape: z.enum(ETAPES_DU_TUNNEL),
+  deja: z.partialRecord(
+    z.enum(['compte', 'application', 'numeroApplication', 'memeNumero', 'variante', 'deploiement', 'fournir', 'numero']),
+    z.string().max(40),
+  ),
+  question: z.strictObject({
+    texte: z.string().trim().min(1).max(500),
+    precision: z.string().max(1500).nullable(),
+    reponses: z.array(z.strictObject({ zone: zoneDuTunnel, libelle: z.string().max(200) })).min(1).max(6),
+  }).nullable(),
+  boutons: z.array(zoneDuTunnel).max(12),
+});
+
+function etapeDuCorps(c: z.infer<typeof corpsTunnel>): EtapeTunnel {
+  const deja = Object.fromEntries(Object.entries(c.deja).filter((e): e is [string, string] => typeof e[1] === 'string'));
+  return { etape: c.etape, deja, question: c.question, boutons: c.boutons };
 }
 
 function essaiDuCorps(c: z.infer<typeof corpsEssai>): EssaiConsole {
@@ -143,6 +170,16 @@ export function registerCsm(app: FastifyInstance, deps: CsmRouteDeps, garde: Gua
     const corps = corpsEssai.safeParse(req.body);
     if (!corps.success) return reply.code(400).send({ error: 'essai illisible' });
     const r = await ecrireEssai(deps, q, essaiDuCorps(corps.data));
+    return r.issue === 'ok' ? vue(reply, q) : refuser(reply, r);
+  });
+
+  // L'étape de la page « Connecter WhatsApp » (4.5) : elle n'entre que si le CSM accompagne la page.
+  app.post('/tenants/:tenantId/csm/seance/:id/tunnel', opts, async (req, reply) => {
+    const q = qui(req);
+    if (q === null) return reply.code(404).send({ error: 'séance introuvable', code: 'introuvable' });
+    const corps = corpsTunnel.safeParse(req.body);
+    if (!corps.success) return reply.code(400).send({ error: 'étape illisible' });
+    const r = await ecrireTunnel(deps, q, etapeDuCorps(corps.data));
     return r.issue === 'ok' ? vue(reply, q) : refuser(reply, r);
   });
 

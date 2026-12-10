@@ -22,6 +22,8 @@ import {
   type VarianteDeploiementNumero,
 } from '@/lib/parcours-numero';
 import { QrApplication } from '@/components/QrApplication';
+import { CSM_TUNNEL_EVENT, TESTID_TUNNEL } from '@/lib/partage/tunnel-csm';
+import { etapeAffichee } from '@/lib/tunnel-annonce';
 import {
   BULLE_WHATSAPP_BUSINESS, DEPLOIEMENT_SECOND, ETAPES_A_VENIR, ISSUE_API, ISSUE_FOURNI, ISSUE_FOURNI_APPLICATION, ISSUE_INSTALLER, LOGO_WHATSAPP_BUSINESS, PRIX_NUMERO_FOURNI,
   MAGASINS_APPLICATION, META_BUSINESS_URL, NOTE_CARTE_APPLICATION, NOTE_INSTALLER_APPLICATION, NUMERO_LIGNE_MIEN, PREREQUIS_LIGNE, QUESTION_APPLICATION,
@@ -137,6 +139,13 @@ export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, 
   const {
     compte, application: appli, numeroApplication: numeroAppli, memeNumero, deploiement, fournir, numero: numeroPerso,
   } = reponsesDesQuestionsNumero(questions);
+  /**
+   * L'étape affichée, annoncée au panneau du CSM (4.5, décision de Julien : il accompagne la page question par question).
+   * Un événement de fenêtre : la page ne connaît pas le panneau, qui la transmet quand il l'accompagne, une fois par étape.
+   */
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent(CSM_TUNNEL_EVENT, { detail: etapeAffichee(questions, choix, t) }));
+  }, [questions, choix, t]);
   /**
    * Chaque nouvelle question vient à l'écran (Julien, 2026-11-17, lot 4 : « on est obligé de scroller à la main ») : le
    * dernier élément de l'arbre, après chaque réponse, sans animation pour qui la refuse. Rien au chargement.
@@ -443,7 +452,7 @@ export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, 
       )}
       {deploiement === 'application' && (
         <Question
-          testid="question-fournir"
+          testid={TESTID_TUNNEL.question('fournir')}
           texte={QUESTION_FOURNIR.texte}
           precision={QUESTION_FOURNIR.precision}
           choisie={fournir}
@@ -464,7 +473,7 @@ export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, 
       )}
       {deploiement === 'api' && (
         <Question
-          testid="question-numero"
+          testid={TESTID_TUNNEL.question('numero')}
           texte={QUESTION_NUMERO.texte}
           precision={QUESTION_NUMERO.precision}
           choisie={numeroPerso}
@@ -495,7 +504,7 @@ export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, 
         // réponse en évidence, et une autre réponse change la suite.
         <div ref={arbre} className="mt-6 space-y-3">
           <Question
-            testid="question-compte"
+            testid={TESTID_TUNNEL.question('compte')}
             texte={QUESTION_COMPTE.texte}
             precision={QUESTION_COMPTE.precision}
             choisie={compte}
@@ -512,7 +521,7 @@ export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, 
           {compte === 'oui' ? issueApi(false) : compte !== null && (
             <>
               <Question
-                testid="question-application"
+                testid={TESTID_TUNNEL.question('application')}
                 texte={QUESTION_APPLICATION.texte}
                 precision={QUESTION_APPLICATION.precision}
                 choisie={appli}
@@ -539,7 +548,7 @@ export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, 
               {appli === 'oui' && (
                 <>
                   <Question
-                    testid="question-numero-application"
+                    testid={TESTID_TUNNEL.question('numero-application')}
                     texte={QUESTION_NUMERO_APPLICATION.texte}
                     precision={QUESTION_NUMERO_APPLICATION.precision}
                     choisie={numeroAppli}
@@ -547,7 +556,7 @@ export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, 
                   />
                   {numeroAppli === 'oui' && (
                     <Question
-                      testid="question-meme-numero"
+                      testid={TESTID_TUNNEL.question('meme-numero')}
                       texte={QUESTION_MEME_NUMERO.texte}
                       precision={QUESTION_MEME_NUMERO.precision}
                       choisie={memeNumero}
@@ -816,7 +825,7 @@ function QuestionDeploiement({ variante, choisie, choisir }: {
     { cle: 'api' as const, ...QUESTION_DEPLOIEMENT.api },
   ];
   return (
-    <div data-testid="question-deploiement" data-variante={variante} className="rounded-carte border border-ink-200 bg-white p-5">
+    <div data-testid={TESTID_TUNNEL.question('deploiement')} data-variante={variante} className="rounded-carte border border-ink-200 bg-white p-5">
       <div className="text-base font-semibold text-ink-900">{t(QUESTION_DEPLOIEMENT.texte.fr, QUESTION_DEPLOIEMENT.texte.en)}</div>
       <p className="mt-1 text-xs text-ink-500">{t(QUESTION_DEPLOIEMENT.precision.fr, QUESTION_DEPLOIEMENT.precision.en)}</p>
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
@@ -839,7 +848,7 @@ function QuestionDeploiement({ variante, choisie, choisir }: {
               variante={choisie === c.cle ? 'principal' : 'secondaire'}
               aria-pressed={choisie === c.cle}
               onClick={() => choisir(c.cle)}
-              data-testid={`question-deploiement-${c.cle}`}
+              data-testid={TESTID_TUNNEL.reponse('deploiement', c.cle)}
             >
               {t(c.libelle.fr, c.libelle.en)}
             </Bouton>

@@ -106,8 +106,9 @@ export function methode(cible: CibleCsm = 'claude_code'): string {
     ] : [
       `- **${M.brancher}** et **${M.prendre_en_main}** : menez l’étape que \`get_setup_state\` donne (\`etape_suivante\`),`,
       '  une à la fois. Ce qui revient à la personne (la fenêtre de Meta, un paiement, un code reçu par SMS) se fait sur',
-      '  son écran : montrez-lui le bouton (`montrer`) ou ouvrez l’écran (`emmener`), et dites ce qu’elle y fera. Les',
-      '  premiers scénarios passent par le catalogue, comme un projet.',
+      '  son écran : montrez-lui le bouton (`montrer`) ou ouvrez l’écran (`emmener`), et dites ce qu’elle y fera. Le numéro,',
+      '  lui, se branche sur sa page, que vous ouvrez (`emmener` vers `/connecter-whatsapp`) et accompagnez question par',
+      '  question (« Le numéro WhatsApp, sur sa page »). Les premiers scénarios passent par le catalogue, comme un projet.',
     ]),
     `- **${M.projet}** : un entretien de conseil sur un besoin précis, à partir du catalogue de solutions (plus bas).`,
     '- **Le mode change en route.** Une personne qui prend en main son espace et demande « et pour mon agenda ? » passe au',

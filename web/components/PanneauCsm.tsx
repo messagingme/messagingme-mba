@@ -5,13 +5,14 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useT } from '@/lib/i18n';
 import { blocsDuCsm, lienAOuvrir, segmentsDuCsm } from '@/lib/csm-texte';
-import { estUnGeste, lieLAppel, PAGE_DU_OUI, zoneCsm } from '@/lib/partage/cibles-console';
+import { blocDuMessage, demandeLEssai, estUnGeste, PAGE_DU_OUI, zoneCsm } from '@/lib/partage/cibles-console';
+import { accompagneLeTunnel, CSM_TUNNEL_EVENT, PAGE_DU_TUNNEL, type EtapeAffichee } from '@/lib/partage/tunnel-csm';
 import { inputCls } from '@/lib/ui';
 import { ApiError, ECRITURE_REUSSIE_EVENT } from '@/lib/http';
 import { CATALOGUE_MCP } from '@/lib/partage/catalogue-mcp';
 import {
   accorderAuCsm, CSM_ECRAN_A_JOUR_EVENT, CSM_ESSAI_EVENT, ecrireAuCsm, essaiAuCsm, fermerSeanceCsm, lireSeanceCsm, ouvrirSeanceCsm,
-  pasDuCsm, type EcranCsm, type EntreeCsm, type EssaiCsm, type EtatActionCsm, type SeanceCsm,
+  pasDuCsm, tunnelAuCsm, type EcranCsm, type EntreeCsm, type EssaiCsm, type EtatActionCsm, type SeanceCsm,
 } from '@/lib/api-csm';
 import { Bouton } from '@/components/Bouton';
 import { CadreRepere } from '@/components/CadreRepere';
@@ -155,14 +156,26 @@ const CADRE_MAX_MS = 120_000;
  * n'y est pas au lieu de l'attendre deux minutes en silence (relecture de la 4.4 e : un champ de base, un uuid inventé).
  */
 const CADRE_ABSENT_MS = 10_000;
-const CADRE: { testid: string | null; source: string | null; jusqua: number; tenantId: string | null } = { testid: null, source: null, jusqua: 0, tenantId: null };
+const CADRE: { testid: string | null; source: string | null; jusqua: number; tenantId: string | null; page: string | null } = {
+  testid: null, source: null, jusqua: 0, tenantId: null, page: null,
+};
 type Cadre = { testid: string; source: string | null };
+/** Le chemin seul d'une adresse de la console (sans requête ni ancre), ou `null`. */
+function cheminSeul(adresse: string): string | null {
+  try {
+    return new URL(adresse, window.location.origin).pathname;
+  } catch {
+    return null;
+  }
+}
 /**
- * Le cadre en cours DE CET ESPACE (un changement d'espace, navigation sans rechargement, ne l'emporte pas), et la phrase
- * d'où part sa flèche (`null` : un `montrer`, sans flèche).
+ * Le cadre en cours DE CET ESPACE (un changement d'espace, navigation sans rechargement, ne l'emporte pas) et DE CETTE PAGE
+ * (4.5, relecture de la 4.4 f : la personne partie d'elle-même sur un autre écran n'y emporte pas le cadre, ni sa note
+ * « pas affiché »), et la phrase d'où part sa flèche (`null` : un `montrer`, sans flèche).
  */
 function cadreEnCours(tenantId: string): Cadre | null {
-  return CADRE.testid !== null && CADRE.tenantId === tenantId && Date.now() < CADRE.jusqua ? { testid: CADRE.testid, source: CADRE.source } : null;
+  const ici = CADRE.page === null || CADRE.page === window.location.pathname;
+  return CADRE.testid !== null && CADRE.tenantId === tenantId && ici && Date.now() < CADRE.jusqua ? { testid: CADRE.testid, source: CADRE.source } : null;
 }
 
 /** L'élément d'un `data-testid` est-il affiché sur la page ? */
@@ -244,6 +257,32 @@ function pageModifiee(): boolean {
 /** Une écriture qui n'enregistre rien de la page : un essai, un aperçu, ou une route du CSM lui-même. */
 const ECRITURE_SANS_ENREGISTREMENT = /\/csm\/|\/(?:test|apercu|preview)(?:$|[/?])/;
 
+/**
+ * CE QUE LA CONSOLE A ANNONCÉ ET QUE LE PANNEAU N'A PAS ENCORE TRANSMIS (4.5) : le dernier essai d'un appel, et la dernière
+ * étape de la page « Connecter WhatsApp ». Tenus et écoutés par le MODULE, pas par le panneau (relecture de la 4.4 f) : un
+ * clic pendant que le CSM travaille, juste après un remontage, ou panneau fermé (au téléphone, sa feuille couvre la page)
+ * ne se perd plus ; le panneau suivant le transmet dès qu'il peut, s'il est toujours attendu. Un essai de plus de dix
+ * minutes ne part plus ; une étape ne part qu'une fois par séance.
+ */
+const EN_ATTENTE: {
+  essai: { e: EssaiCsm; le: number } | null; etape: EtapeAffichee | null; etapeTransmise: string | null; prevenir: (() => void) | null;
+} = { essai: null, etape: null, etapeTransmise: null, prevenir: null };
+const ESSAI_ATTENTE_MAX_MS = 10 * 60_000;
+if (typeof window !== 'undefined') {
+  window.addEventListener(CSM_ESSAI_EVENT, (ev) => {
+    const d = (ev as CustomEvent<EssaiCsm | undefined>).detail;
+    if (d === undefined) return;
+    EN_ATTENTE.essai = { e: d, le: Date.now() };
+    EN_ATTENTE.prevenir?.();
+  });
+  window.addEventListener(CSM_TUNNEL_EVENT, (ev) => {
+    const d = (ev as CustomEvent<EtapeAffichee | undefined>).detail;
+    if (d === undefined) return;
+    EN_ATTENTE.etape = d;
+    EN_ATTENTE.prevenir?.();
+  });
+}
+
 /** L'adresse qu'un outil a rendue est-elle celle de l'écran affiché (le même chemin, requête et ancre à part) ? */
 function estLEcranAffiche(adresse: string): boolean {
   try {
@@ -273,8 +312,10 @@ export function PanneauCsm({ tenantId, ecranCle, onFermer }: { tenantId: string;
   /** Les outils dont l'écran affiché a été remis à jour (la ligne du fil le dit). */
   const [aJour, setAJour] = useState<ReadonlySet<string>>(() => new Set());
   const finDuCadre = useCallback(() => { CADRE.testid = null; CADRE.source = null; setCadre(null); }, []);
-  const poserCadre = useCallback((testid: string, source: string | null) => {
-    Object.assign(CADRE, { testid, source, jusqua: Date.now() + CADRE_MAX_MS, tenantId });
+  /** `vers` : l'écran qui va s'ouvrir pour lui (son cadre l'y attend) ; sans lui, l'écran affiché. */
+  const poserCadre = useCallback((testid: string, source: string | null, vers?: string) => {
+    const page = vers === undefined ? window.location.pathname : cheminSeul(vers);
+    Object.assign(CADRE, { testid, source, jusqua: Date.now() + CADRE_MAX_MS, tenantId, page });
     setCadre({ testid, source });
   }, [tenantId]);
   /**
@@ -292,7 +333,7 @@ export function PanneauCsm({ tenantId, ecranCle, onFermer }: { tenantId: string;
     // une zone, sur le chemin de son écran.
     const ailleurs = r.chemin !== null && (r.objet ? !memeAdresse(r.chemin) : !surCetEcran(r.chemin));
     if (r.chemin !== null && ailleurs) {
-      poserCadre(r.testid, source);
+      poserCadre(r.testid, source, r.chemin);
       router.push(r.chemin);
       return;
     }
@@ -304,8 +345,9 @@ export function PanneauCsm({ tenantId, ecranCle, onFermer }: { tenantId: string;
    * pas celui-ci, son adresse comprise (relecture de la 4.4 c : la fiche d'un autre agent au même onglet n'est pas la sienne).
    */
   const revoir = useCallback((chemin: string, testid: string, source: string) => {
-    poserCadre(testid, source);
-    if (!memeAdresse(chemin)) router.push(chemin);
+    const ici = memeAdresse(chemin);
+    poserCadre(testid, source, ici ? undefined : chemin);
+    if (!ici) router.push(chemin);
   }, [poserCadre, router]);
   /** Une ligne brève du panneau (une zone absente de l'écran), qui s'efface d'elle-même. */
   const [note, setNote] = useState<string | null>(null);
@@ -363,6 +405,8 @@ export function PanneauCsm({ tenantId, ecranCle, onFermer }: { tenantId: string;
   const bas = useRef<HTMLDivElement | null>(null);
   /** La séance telle que relue en dernier : l'écouteur des essais (posé une fois) la lit (4.4 f). */
   const seanceLue = useRef<SeanceCsm | null>(null);
+  /** Transmet ce qui attend (`EN_ATTENTE`) ; posé plus bas, appelé à la fin de chaque boucle et après l'ouverture (4.5). */
+  const transmettreEnAttente = useRef<() => void>(() => undefined);
 
   useEffect(() => {
     vivant.current = true;
@@ -400,9 +444,10 @@ export function PanneauCsm({ tenantId, ecranCle, onFermer }: { tenantId: string;
         if (vusCsm.current.has(m.id)) continue;
         vusCsm.current.add(m.id);
         // Le lien du GESTE que le message demande d'abord (4.4 f, Julien : « particulièrement si tu demandes au client de faire
-        // des trucs »), sinon son premier lien, trouvé comme le rendu le numérote. Sa zone AFFICHÉE : la flèche se tire
-        // d'elle-même. Une zone absente de l'écran ne pose pas de cadre invisible (relecture de la 4.4 b).
-        const lien = lienAOuvrir(m.texte, (c) => zoneCsm(c) !== undefined, estUnGeste);
+        // des trucs »), sinon son premier lien, trouvé comme le rendu le numérote ; le bloc d'une question dont il lie
+        // plusieurs réponses (4.5). Sa zone AFFICHÉE : la flèche se tire d'elle-même. Une zone absente de l'écran ne pose
+        // pas de cadre invisible (relecture de la 4.4 b).
+        const lien = lienAOuvrir(m.texte, (c) => zoneCsm(c) !== undefined, estUnGeste, blocDuMessage);
         const r = lien === null ? undefined : zoneCsm(lien.cle);
         const source = `${m.id}:${lien?.rang ?? 0}`;
         if (r && affiche(r.testid)) poserCadre(r.testid, source);
@@ -413,7 +458,7 @@ export function PanneauCsm({ tenantId, ecranCle, onFermer }: { tenantId: string;
         else if (r && r.chemin !== null && (r.objet ? !memeAdresse(r.chemin) : !surCetEcran(r.chemin))
           && !s.suite_due && window.location.pathname !== PAGE_DU_OUI
           && window.innerWidth >= LARGEUR_GUIDAGE_MIN && !pageModifiee() && !saisieEnCours()) {
-          poserCadre(r.testid, source);
+          poserCadre(r.testid, source, r.chemin);
           router.push(r.chemin);
         }
       }
@@ -429,19 +474,26 @@ export function PanneauCsm({ tenantId, ecranCle, onFermer }: { tenantId: string;
       // 4.4 c (Julien, essai 369) : chaque action ouvre l'écran où elle se fait, et la flèche part de SA ligne jusqu'à ce
       // qu'elle entoure. Jamais pendant une saisie dans la page (en cours, ou faite depuis son ouverture : elle serait
       // perdue), ni au téléphone pour une écriture (le panneau couvre la page : ni cadre ni flèche) ; le « voir » reste.
-      // `emmener` et `montrer`, que le modèle appelle pour montrer, gardent leur geste, seule la saisie en cours les retient.
+      // `emmener` et `montrer`, que le modèle appelle pour montrer, gardent leur geste au téléphone. Rien ne QUITTE ni ne
+      // remonte une page qui porte une saisie non enregistrée (4.5, relecture de la 4.4 f : un brouillon déclaré s'y
+      // perdait) : l'écran attend, son cadre avec lui, et le « voir » de la ligne y ramène. Entourer un élément de l'écran
+      // affiché ne quitte rien : toujours (relecture de la 4.5, « cliquez Enregistrer » sur un formulaire modifié ne
+      // s'entourait plus).
       const demande = e.outil === 'emmener' || e.outil === 'montrer';
       const large = window.innerWidth >= LARGEUR_GUIDAGE_MIN;
       const montrable = demande || (large && !pageModifiee());
-      if (e.emmener && montrable && !saisieEnCours()) {
+      const ailleurs = typeof e.emmener === 'string' && !memeAdresse(e.emmener);
+      const retenu = ailleurs && (saisieEnCours() || pageModifiee());
+      const ouvert = Boolean(e.emmener) && montrable && !saisieEnCours() && !retenu;
+      if (ouvert && e.emmener) {
         // Le même écran, un autre onglet ou volet : remplacé, pour que « retour » ne rejoue pas chaque pas.
         if (surCetEcran(e.emmener)) router.replace(e.emmener);
         else router.push(e.emmener);
       }
-      if (e.montrer && montrable) poserCadre(e.montrer, `outil:${e.id}`);
-      if ((e.emmener || e.montrer) && montrable && large) PAUSE.jusqua = Date.now() + PAUSE_MONTRER_MS;
+      if (e.montrer && montrable && !retenu) poserCadre(e.montrer, `outil:${e.id}`, ouvert && e.emmener ? e.emmener : undefined);
+      if ((e.emmener || e.montrer) && montrable && !retenu && large) PAUSE.jusqua = Date.now() + PAUSE_MONTRER_MS;
       if (!e.erreur && e.ecran && estLEcranAffiche(e.ecran)) {
-        if (saisieEnCours()) setARecharger(e.id);
+        if (saisieEnCours() || pageModifiee()) setARecharger(e.id);
         else {
           window.dispatchEvent(new Event(CSM_ECRAN_A_JOUR_EVENT));
           setAJour((a) => new Set(a).add(e.id));
@@ -492,6 +544,8 @@ export function PanneauCsm({ tenantId, ecranCle, onFermer }: { tenantId: string;
     } finally {
       enMarche.current = false;
       if (vivant.current) setTravaille(false);
+      // Ce qui est arrivé pendant qu'il travaillait (un essai, une étape de la page du numéro) part maintenant.
+      transmettreEnAttente.current();
     }
   }, [erreurDe, recevoir, t, tenantId]);
 
@@ -502,6 +556,8 @@ export function PanneauCsm({ tenantId, ecranCle, onFermer }: { tenantId: string;
       .then((r) => {
         recevoir(r.seance);
         if (r.seance.suite_due) void avancer(r.seance.id);
+        // Rien à reprendre : ce qui attendait pendant que le panneau était fermé ou remontait part maintenant.
+        else transmettreEnAttente.current();
       })
       .catch((err: unknown) => {
         if (vivant.current) setErreur(erreurDe(err) ?? { texte: t('Réessayez dans un instant.', 'Try again in a moment.'), action: null });
@@ -544,35 +600,56 @@ export function PanneauCsm({ tenantId, ecranCle, onFermer }: { tenantId: string;
   };
 
   /**
-   * L'essai que la personne vient de faire (4.4 f, Julien : « le CSM voit lui-même le résultat ») : transmis quand le
-   * dernier message du CSM lie cet appel et qu'il ne travaille pas (le serveur vérifie la même règle), puis la boucle
-   * reprend et le CSM le lit. Sinon rien ne part : un essai qu'il n'a pas demandé ne lui coûte rien.
+   * Ce que la console a annoncé et qui attend (`EN_ATTENTE`) : l'essai que la personne vient de faire (4.4 f, Julien : « le
+   * CSM voit lui-même le résultat »), s'il l'a demandé ; puis l'étape de la page du numéro (4.5), s'il l'accompagne et ne
+   * l'a pas déjà reçue. Transmis dès qu'il ne travaille pas (le serveur vérifie les mêmes règles), puis la boucle reprend.
    */
-  const transmettreEssai = useRef<(e: EssaiCsm) => void>(() => undefined);
-  transmettreEssai.current = (e: EssaiCsm) => {
+  transmettreEnAttente.current = () => {
     const s = seanceLue.current;
-    if (s === null || !s.ouverte || enMarche.current) return;
-    const dernier = [...s.fil].reverse().find((x): x is Extract<EntreeCsm, { role: 'csm' }> => x.role === 'csm');
-    if (dernier === undefined || !lieLAppel(dernier.texte, e.requete_id)) return;
-    void (async () => {
-      try {
-        const r = await essaiAuCsm(tenantId, s.id, e);
-        recevoir(r.seance);
-        await avancer(r.seance.id);
-      } catch {
-        // Occupé, non demandé, ou la route pas encore déployée (la console part au push, l'API à son déploiement) : l'essai
-        // reste à l'écran, la personne peut le dire elle-même. Jamais une erreur qui bloquerait le panneau.
-        if (vivant.current) setNote(t('Le CSM n’a pas reçu cet essai : dites-lui ce qu’il a donné.', 'The assistant did not receive this test: tell it what it gave.'));
+    if (!vivant.current || s === null || !s.ouverte || enMarche.current) return;
+    const essai = EN_ATTENTE.essai;
+    if (essai !== null) {
+      EN_ATTENTE.essai = null;
+      if (Date.now() - essai.le <= ESSAI_ATTENTE_MAX_MS && demandeLEssai(s.fil, essai.e.requete_id)) {
+        void aLaSeance(() => essaiAuCsm(tenantId, s.id, essai.e), true);
+        return;
       }
-    })();
+    }
+    // L'étape d'une page qu'on n'affiche plus est périmée (relecture de la 4.5 : la page parcourue seule, puis l'Inbox, et
+    // l'écran du numéro retenu par une saisie, l'étape partait quand même) ; la page la réannonce à sa réouverture.
+    if (EN_ATTENTE.etape !== null && window.location.pathname !== PAGE_DU_TUNNEL) EN_ATTENTE.etape = null;
+    const etape = EN_ATTENTE.etape;
+    const cle = etape === null ? null : `${s.id}|${JSON.stringify([etape.etape, etape.deja])}`;
+    if (etape !== null && cle !== null && cle !== EN_ATTENTE.etapeTransmise && accompagneLeTunnel(s.fil)) {
+      EN_ATTENTE.etapeTransmise = cle;
+      // Refusée pour une autre raison que « plus attendue » (occupée par un autre onglet, la route pas encore déployée, le
+      // réseau) : elle repartira à la prochaine occasion (relecture de la 4.5 : elle ne repartait jamais, en silence).
+      void aLaSeance(() => tunnelAuCsm(tenantId, s.id, etape), false, (err) => {
+        if (codeDuRefus(err) !== 'non_demande' && EN_ATTENTE.etapeTransmise === cle) EN_ATTENTE.etapeTransmise = null;
+      });
+    }
+  };
+  /**
+   * Une transmission à la séance, puis la boucle. Un refus (occupée, plus attendue, ou la route pas encore déployée : la
+   * console part au push, l'API à son déploiement) ne bloque jamais le panneau ; un essai perdu le dit, pour que la personne
+   * le dise elle-même.
+   */
+  const aLaSeance = async (appel: () => Promise<{ seance: SeanceCsm }>, essai: boolean, siRefus?: (err: unknown) => void) => {
+    let r: { seance: SeanceCsm };
+    try {
+      r = await appel();
+    } catch (err) {
+      siRefus?.(err);
+      if (essai && vivant.current) setNote(t('Le CSM n’a pas reçu cet essai : dites-lui ce qu’il a donné.', 'The assistant did not receive this test: tell it what it gave.'));
+      return;
+    }
+    recevoir(r.seance);
+    await avancer(r.seance.id);
   };
   useEffect(() => {
-    const surEssai = (ev: Event) => {
-      const detail = (ev as CustomEvent<EssaiCsm | undefined>).detail;
-      if (detail !== undefined) transmettreEssai.current(detail);
-    };
-    window.addEventListener(CSM_ESSAI_EVENT, surEssai);
-    return () => window.removeEventListener(CSM_ESSAI_EVENT, surEssai);
+    const prevenir = () => transmettreEnAttente.current();
+    EN_ATTENTE.prevenir = prevenir;
+    return () => { if (EN_ATTENTE.prevenir === prevenir) EN_ATTENTE.prevenir = null; };
   }, []);
 
   const nouvelleSeance = async () => {
@@ -683,6 +760,18 @@ export function PanneauCsm({ tenantId, ecranCle, onFermer }: { tenantId: string;
             return (
               <div key={e.id} className="max-w-[85%] space-y-2 rounded-carte bg-ink-50 px-3 py-2 text-ink-900" data-testid="csm-message-csm">
                 <TexteDuCsm texte={e.texte} idMessage={e.id} onRepere={montrerRepere} titre={t('Montrer sur l’écran', 'Show on screen')} />
+              </div>
+            );
+          }
+          if (e.role === 'tunnel') {
+            // L'étape de la page du numéro transmise (4.5), du côté de la personne : la question que la page affiche.
+            return (
+              <div key={e.id} className="flex justify-end">
+                <p className="max-w-[85%] rounded-carte bg-brand-50 px-3 py-2 text-xs text-ink-700" data-testid="csm-tunnel">
+                  {e.question !== null
+                    ? t(`La page vous demande : « ${e.question} »`, `The page asks you: “${e.question}”`)
+                    : t('La page passe à l’étape suivante.', 'The page moves to the next step.')}
+                </p>
               </div>
             );
           }

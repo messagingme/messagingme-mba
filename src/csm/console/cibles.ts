@@ -106,9 +106,6 @@ export const CIBLES_DES_ECRITURES: Readonly<Record<string, LecteurDeCible>> = {
   update_connector_system: (args, v) => systeme(uuid(args.system_id, lu(v, 'systeme', 'id'))),
   create_connector_call: (args, v) => systeme(uuid(args.system_id, lu(v, 'appel', 'sourceId'), lu(v, 'appel', 'source_id'))),
 
-  // Le branchement du numéro : ses étapes.
-  start_whatsapp_connection: () => ({ chemin: CHEMIN_CSM.numero, testid: TESTID_CSM.tunnelNumero }),
-
   // Les contacts : la ligne du contact créé ; la liste, après un import.
   create_contact: (_args, v) => ligne(CHEMIN_CSM.contacts, TESTID_CSM.contactLigne, uuid(lu(v, 'contact_id'))),
   import_contacts: () => ({ chemin: CHEMIN_CSM.contacts, testid: TESTID_CSM.contactsListe }),
@@ -145,12 +142,12 @@ export const CIBLES_DES_ECRITURES: Readonly<Record<string, LecteurDeCible>> = {
 /** Les écritures qui n'ouvrent rien, chacune avec sa raison (le test l'exige). */
 export const ECRITURES_SANS_CIBLE: Readonly<Record<string, string>> = {
   contact_support: 'une demande au Support part par e-mail : aucun écran de la console ne la montre (la page Support est un formulaire d’envoi, sans liste)',
-  // Des essais et une attente, qui ne changent rien de visible (relecture de la 4.4 c) : les montrer ferait tourner
-  // l'écran et attendre trois secondes à chaque appel.
+  // Des essais, qui ne changent rien de visible (relecture de la 4.4 c) : les montrer ferait tourner l'écran et attendre
+  // trois secondes à chaque appel. Le branchement du numéro n'est plus dans la main du CSM de la console (4.5) : la page le
+  // mène, il l'accompagne.
   test_agent: 'un essai au bac à sable : ses conversations n’entrent pas dans l’onglet Tester de la console, il n’y aurait rien à entourer',
   test_connector_system: 'un essai du système du client : rien ne change dans la console, et le résultat se lit dans le panneau',
   test_connector_call: 'un essai d’un appel : rien ne change dans la console, et l’outil ne rend pas le système de l’appel',
-  watch_whatsapp_connection: 'une attente longue, appelée en boucle pendant le branchement : l’écran tournerait à chaque tour',
 };
 
 /**

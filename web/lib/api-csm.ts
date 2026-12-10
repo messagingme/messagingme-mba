@@ -1,5 +1,6 @@
 import { request } from './http';
 import type { ResultatTest } from './api-agent-requetes';
+import { corpsDuTunnel, type EtapeAffichee } from './partage/tunnel-csm';
 
 /**
  * LA SÉANCE DU CSM DE LA CONSOLE (lot 4 du CSM virtuel) : les routes de `src/http/csm.ts`, sous la session de l'admin. Le
@@ -12,6 +13,8 @@ export type EntreeCsm =
   | { id: string; role: 'csm'; texte: string; le: string }
   /** Un essai fait dans la console et transmis au CSM (4.4 f) : de quoi le dire en une ligne, jamais sa réponse. */
   | { id: string; role: 'essai'; nom: string; ok: boolean; statut: number | null; le: string }
+  /** Une étape de la page « Connecter WhatsApp », transmise pendant que le CSM l'accompagne (4.5) : la question affichée. */
+  | { id: string; role: 'tunnel'; etape: string; question: string | null; le: string }
   | {
     id: string; role: 'outil'; outil: string; etat: EtatAppelCsm; erreur: boolean;
     /** L'écran de ce que l'outil a fait, une adresse complète de la console. */
@@ -116,6 +119,13 @@ export const essaiAuCsm = (tenantId: string, id: string, e: EssaiCsm): Promise<{
     },
   }));
 };
+
+/**
+ * L'étape de la page « Connecter WhatsApp » transmise au CSM (4.5), ses textes bornés comme la route les attend
+ * (`corpsDuTunnel`) ; `non_demande` (409) dit qu'il n'accompagne pas la page.
+ */
+export const tunnelAuCsm = (tenantId: string, id: string, e: EtapeAffichee): Promise<{ seance: SeanceCsm }> =>
+  request(`${base(tenantId)}/${encodeURIComponent(id)}/tunnel`, json(corpsDuTunnel(e)));
 
 /** Un pas : un appel d'outil en attente, ou un appel au modèle. `suite` : un autre pas est dû. */
 export const pasDuCsm = (tenantId: string, id: string): Promise<{ seance: SeanceCsm; suite: boolean }> =>

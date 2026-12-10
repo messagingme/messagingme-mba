@@ -240,12 +240,29 @@ faire des trucs ». Et la relecture de la 4.4 e a laissé sept jaunes, qui parte
 - Essai réel : Julien rejoue l'essai d'un appel qui écrit ; il clique « Essayer », le CSM lit la réponse et enchaîne sans
   rien lui demander.
 
-### 4.5 La mise en service dans `src/csm/` (les modes 1 et 2)
+### 4.5 Le numéro dans la console : le CSM accompagne la page « Connecter WhatsApp », question par question
 
-- Le texte de la compétence `mise-en-service` devient une source de `src/csm/`, d'où la compétence se génère ; la
-  consigne de la console l'emploie pour brancher le numéro et prendre en main l'espace, avec montrer et emmener à la
-  place des liens. Plugin publié si la compétence change.
-- Essai réel : un espace neuf branché par le panneau seul.
+Décision de Julien (2026-12-10) : le CSM ne repose pas les questions du numéro dans le panneau. Il ouvre la page
+« Connecter WhatsApp », qui les pose déjà une à une (les mêmes que la vitrine et la compétence, tenues égales par un
+test), et à chaque question qu'elle affiche, il explique dans le panneau ce qu'elle veut dire, en mots simples, et entoure
+ce qu'il y a à cliquer. La personne répond sur la page, une seule fois. Les 🟡 de la relecture de la 4.4 f qui touchent le
+panneau et l'essai partent avec cette livraison.
+
+- **La question affichée, transmise.** Chaque question du tunnel (`Question` de `ParcoursNumero`, celle du déploiement,
+  « qui règle Meta », les cartes de la formule) s'annonce quand elle s'affiche : sa clé, son texte et ses réponses, tels
+  qu'affichés. Le panneau la transmet à la séance quand le CSM accompagne la page (son dernier message la lie, ou il
+  vient de l'ouvrir), sur le modèle de l'essai : une entrée du fil lue comme une donnée, la route qui revérifie, la route
+  absente tolérée. Le CSM répond aussitôt.
+- **Chaque question et chaque réponse désignables** par des repères partagés (`web/lib/partage/reperes-csm.ts`), leur
+  `data-testid` posé par la page : la flèche part de la phrase du CSM vers LA réponse. Un test exige que chaque repère du
+  tunnel soit porté par la page.
+- **Ce qu'il faut savoir pour expliquer, une seule source** (`src/csm/`) : les mots (compte Meta Business, application
+  WhatsApp Business, numéro fourni, coexistence), ce que décide chaque question, et ce qui ne se devine jamais (« Comment
+  voulez-vous utiliser WhatsApp ? » est à la personne). La compétence `mise-en-service` en génère le passage qu'elle
+  porte déjà, mot pour mot (tenu par un test) ; la consigne de la console l'emploie. Plugin publié s'il change.
+- **Après le numéro** : l'activation par Meta, l'agent, le répondeur et la bulle passent déjà par les outils de la
+  console ; la consigne nomme pour chaque étape son écran et son bouton, par leurs repères.
+- Essai réel : un espace neuf branché par le panneau seul (Julien).
 
 ### 4.6 L'escalade, la doc, le banc, l'essai final
 

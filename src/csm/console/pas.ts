@@ -4,8 +4,9 @@ import { etatDuBudget, solderLePas, voieDuPas, type DepsBudgetCsm, type EtatBudg
 import type { AppelantCsm, ExecuteurOutilsCsm, ResultatOutilCsm } from './executeur';
 import {
   accordAttendu, annulerLesAppelsEnAttente, appelsEnAttente, filVersMessages, MAX_ENTREES, MAX_PAS_PAR_MESSAGE, nouvelId,
-  raisonDAccord, reduireLesAnciens, RESULTAT_INCONNU, RESULTAT_REFUSE, suiteDue, texteDeLEssai, tronquer, vueDuFil,
-  type AppelDuCsm, type AppelEnAttente, type EntreeFil, type EntreeOutil, type EssaiConsole, type RaisonDAccord, type VueEntree,
+  raisonDAccord, reduireLesAnciens, RESULTAT_INCONNU, RESULTAT_REFUSE, suiteDue, texteDeLEssai, texteDuTunnel, tronquer, vueDuFil,
+  type AppelDuCsm, type AppelEnAttente, type EntreeFil, type EntreeOutil, type EssaiConsole, type EtapeTunnel, type RaisonDAccord,
+  type VueEntree,
 } from './fil';
 import {
   ARGS_DE_SEANCE, cheminDEmmener, cheminDeLaConsole, outilsDeSeanceExposes, outilsDuCsmConsole, type NomOutilDeSeance,
@@ -13,7 +14,8 @@ import {
 import type { ChangementSeance, SeanceCsm, SeanceCsmStore } from './seance-store.pg';
 import { cheminDuRepere, repere } from '../reperes';
 import { cibleDeLEcriture, gesteDeLEcriture } from './cibles';
-import { lieLAppel } from '../../../web/lib/partage/cibles-console';
+import { demandeLEssai } from '../../../web/lib/partage/cibles-console';
+import { accompagneLeTunnel } from '../../../web/lib/partage/tunnel-csm';
 
 /**
  * UN PAS DU CSM DE LA CONSOLE (lot 4, livraison 4.2). Le navigateur mène la boucle, un pas par requête : un pas fait SOIT
@@ -129,36 +131,40 @@ export async function ecrireMessage(deps: DepsPasCsm, qui: AppelantCsm, texte: s
 
 /**
  * L'essai que la personne vient de faire dans la console (4.4 f, Julien : « le CSM voit lui-même le résultat ») : il entre
- * comme un message d'elle, et le pas suivant le fait lire au modèle. 🔴 SEULEMENT S'IL L'A DEMANDÉ : le dernier message du
- * CSM lie cet appel (`lieLAppel`, la même règle que le panneau). Sinon rien n'entre, et aucun pas ne se paie.
+ * comme un message d'elle, et le pas suivant le fait lire au modèle. 🔴 SEULEMENT S'IL L'A DEMANDÉ : un texte du CSM depuis
+ * la dernière entrée de la personne lie cet appel (`demandeLEssai`, la même règle que le panneau). Sinon rien n'entre, et
+ * aucun pas ne se paie.
  */
 export async function ecrireEssai(deps: DepsPasCsm, qui: AppelantCsm, essai: EssaiConsole): Promise<IssueCsm> {
-  return ajouterDeLaPersonne(deps, qui, essai.requete_id, (le) => ({
+  return ajouterDeLaPersonne(deps, qui, (fil) => demandeLEssai(fil, essai.requete_id), (le) => ({
     id: nouvelId(), role: 'essai', requete_id: essai.requete_id, nom: essai.nom, ok: essai.ok, statut: essai.statut,
     resultat: texteDeLEssai(essai), le,
   }));
 }
 
-/** Le dernier message du CSM qui a parlé (un message sans texte n'appelle que des outils). */
-function dernierTexteDuCsm(fil: readonly EntreeFil[]): string | null {
-  for (let i = fil.length - 1; i >= 0; i--) {
-    const e = fil[i]!;
-    if (e.role === 'csm' && e.texte !== null && e.texte.trim() !== '') return e.texte;
-  }
-  return null;
+/**
+ * L'étape que la page « Connecter WhatsApp » affiche (4.5, décision de Julien : le CSM accompagne la page, question par
+ * question) : elle entre comme un geste de la personne, et le pas suivant la fait expliquer au modèle. 🔴 SEULEMENT S'IL
+ * ACCOMPAGNE LA PAGE (`accompagneLeTunnel`, la même règle que le panneau) : une page parcourue sans lui ne lui coûte rien.
+ */
+export async function ecrireTunnel(deps: DepsPasCsm, qui: AppelantCsm, etape: EtapeTunnel): Promise<IssueCsm> {
+  return ajouterDeLaPersonne(deps, qui, accompagneLeTunnel, (le) => ({
+    id: nouvelId(), role: 'tunnel', etape: etape.etape, question: etape.question?.texte ?? null, resultat: texteDuTunnel(etape), le,
+  }));
 }
 
 /**
- * Ce qui vient de la personne (un message, un essai) : les appels qui n'ont pas commencé s'annulent (l'ordre que le modèle
- * exige), les anciens résultats se réduisent (ici seulement : entre deux pas, le fil ne change qu'à sa fin, et le cache le
- * relit), et le compte des pas repart. `essaiDe` : l'appel dont l'essai n'entre que si le CSM l'a demandé.
+ * Ce qui vient de la personne (un message, un essai, une étape de la page du numéro) : les appels qui n'ont pas commencé
+ * s'annulent (l'ordre que le modèle exige), les anciens résultats se réduisent (ici seulement : entre deux pas, le fil ne
+ * change qu'à sa fin, et le cache le relit), et le compte des pas repart. `demande` : ce que le fil doit montrer pour que
+ * l'entrée soit attendue (un geste que le CSM n'a pas demandé n'entre pas) ; `null` pour un message.
  */
 async function ajouterDeLaPersonne(
-  deps: DepsPasCsm, qui: AppelantCsm, essaiDe: string | null, entree: (le: string) => EntreeFil,
+  deps: DepsPasCsm, qui: AppelantCsm, demande: ((fil: readonly EntreeFil[]) => boolean) | null, entree: (le: string) => EntreeFil,
 ): Promise<IssueCsm> {
   return sousBail(deps, qui, async (seance, ecrire) => {
     if (seance.fil.length >= MAX_ENTREES) return { issue: 'pleine' };
-    if (essaiDe !== null && !lieLAppel(dernierTexteDuCsm(seance.fil) ?? '', essaiDe)) return { issue: 'non_demande' };
+    if (demande !== null && !demande(seance.fil)) return { issue: 'non_demande' };
     const le = maintenantDe(deps).toISOString();
     const fil = reduireLesAnciens([...annulerLesAppelsEnAttente(seance.fil, le), entree(le)]);
     await ecrire({ fil, pasDepuisMessage: 0 });

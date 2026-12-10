@@ -42,10 +42,15 @@ const client = (id: string, texte: string): Entree => ({ id, role: 'client', tex
 const csm = (id: string, texte: string): Entree => ({ id, role: 'csm', texte, le: LE });
 const essai = (id: string): Entree => ({ id, role: 'essai', nom: 'Créer la demande', ok: true, statut: 201, le: LE });
 
-async function monter(page: Page, o: { dernier: string; apresEssai: Entree[]; apresMessage?: Entree[] }) {
+async function monter(page: Page, o: {
+  dernier: string; apresEssai: Entree[]; apresMessage?: Entree[];
+  /** Le CSM travaille encore au chargement : son premier pas dure ce temps, puis rend le message `dernier`. */
+  occupe?: number;
+}) {
   const vu = { essais: [] as unknown[], pas: 0 };
   const depart = [client('c1', 'On essaie ?'), csm('m1', o.dernier)];
-  let courante = seance(depart);
+  let courante = o.occupe === undefined ? seance(depart) : seance([client('c1', 'On essaie ?')], { suite_due: true });
+  let enTravail = o.occupe;
   /** Ce que le prochain pas ajoute : la réponse à l'essai, ou au message. */
   let apres: Entree[] = [];
   await page.addInitScript(() => {
@@ -70,6 +75,13 @@ async function monter(page: Page, o: { dernier: string; apresEssai: Entree[]; ap
       }
       if (url.endsWith('/pas')) {
         vu.pas += 1;
+        if (enTravail !== undefined) {
+          // Le pas en cours au chargement : la personne clique « Essayer » pendant qu'il tourne.
+          await new Promise((r) => setTimeout(r, enTravail));
+          enTravail = undefined;
+          courante = seance(depart);
+          return json({ seance: courante, suite: false });
+        }
         if (courante.suite_due) courante = seance([...courante.fil, ...apres]);
         return json({ seance: courante, suite: false });
       }
@@ -109,6 +121,21 @@ test.describe(`L’essai d’un appel remonte au CSM (${AG})`, () => {
     await expect(page.getByTestId('csm-message-csm').last()).toHaveText('La demande d-42 est créée : l’appel marche.');
   });
 
+  test('🔴 4.5 : un essai cliqué pendant que le CSM travaille part dès qu’il a fini, s’il le demande alors (relecture de la 4.4 f)', async ({ page }) => {
+    const vu = await monter(page, {
+      dernier: `Cliquez [« Essayer »](objet:appel_essayer:${RQ}) : je lirai la réponse.`,
+      apresEssai: [csm('m2', 'La demande d-42 est créée.')],
+      occupe: 4000,
+    });
+    await page.goto(`/connecteurs?appel=${RQ}`);
+    await expect(page.getByTestId('csm-travaille')).toBeVisible();
+    await page.getByTestId('requete-essayer').click();
+    // Rien ne part tant qu'il travaille ; à la fin de son pas, son message demande l'essai : il part alors.
+    expect(vu.essais).toEqual([]);
+    await expect.poll(() => vu.essais.length, { timeout: 15_000 }).toBe(1);
+    await expect(page.getByTestId('csm-message-csm').last()).toHaveText('La demande d-42 est créée.');
+  });
+
   test('un appel que le dernier message du CSM ne lie pas : son essai ne part pas', async ({ page }) => {
     const vu = await monter(page, { dernier: 'Votre système est branché.', apresEssai: [] });
     await page.goto(`/connecteurs?appel=${RQ}`);
@@ -137,6 +164,25 @@ test.describe(`L’essai d’un appel remonte au CSM (${AG})`, () => {
     await expect(page.locator('[data-saisie-non-enregistree]')).toHaveCount(1);
     await page.getByTestId('requete-enregistrer').click();
     await expect(page.locator('[data-saisie-non-enregistree]')).toHaveCount(0);
+  });
+
+  test('🔴 sur un écran aux changements non enregistrés, le bouton que le CSM montre s’entoure quand même : rien ne quitte la page (relecture de la 4.5)', async ({ page }) => {
+    const montre: Entree = { id: 'o1', role: 'outil', outil: 'montrer', etat: 'fait', erreur: false, ecran: null, emmener: null, montrer: 'requete-enregistrer', le: LE };
+    const vu = await monter(page, {
+      dernier: `Changez la méthode, puis [« Essayer »](objet:appel_essayer:${RQ}).`,
+      apresEssai: [montre, csm('m2', 'Bon : il reste à l’enregistrer.')],
+    });
+    await page.goto(`/connecteurs?appel=${RQ}`);
+    await page.getByTestId('requete-methode').selectOption('PUT');
+    // Le bouton est sur l'écran affiché : `montrer` l'ouvre à son adresse, la même.
+    const ici = new URL(page.url());
+    montre.emmener = `${ici.pathname}${ici.search}`;
+    await page.getByTestId('requete-essayer').click();
+    await expect.poll(() => (vu.essais[0] as { non_enregistre?: boolean } | undefined)?.non_enregistre).toBe(true);
+    await expect(page.getByTestId('csm-message-csm').last()).toHaveText('Bon : il reste à l’enregistrer.', { timeout: 15_000 });
+    await expect(page.getByTestId('csm-cadre')).toHaveAttribute('data-cible', 'requete-enregistrer');
+    await expect(page).toHaveURL(/\/connecteurs\?appel=/);
+    await expect(page.locator('[data-saisie-non-enregistree]')).toHaveCount(1);
   });
 
   test('🔴 un champ enregistré ne retient plus l’écran : l’écriture suivante du CSM l’ouvre', async ({ page }) => {

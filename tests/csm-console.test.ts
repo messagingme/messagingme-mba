@@ -112,9 +112,9 @@ describe('les outils MCP du CSM de la console', () => {
       'list_scenarios', 'list_system_errors', 'list_tags', 'list_templates', 'list_whatsapp_forms', 'preview_contacts_import',
       'preview_site', 'propose_go_live', 'publish_whatsapp_form', 'request_number_code', 'send_template_to_contact',
       'set_agent_tools', 'set_business_hours', 'set_default_responder', 'set_meta_agent_active', 'set_transfer_mode',
-      'simulate_scenario', 'start_whatsapp_connection', 'subscribe_pro', 'test_agent', 'test_connector_call',
+      'simulate_scenario', 'subscribe_pro', 'test_agent', 'test_connector_call',
       'test_connector_system', 'update_agent', 'update_agent_tool', 'update_automation', 'update_connector_system',
-      'update_incoming_webhook', 'update_scenario', 'watch_whatsapp_connection',
+      'update_incoming_webhook', 'update_scenario',
     ]);
   });
 
@@ -127,7 +127,7 @@ describe('les outils MCP du CSM de la console', () => {
       'prepare_contacts_deletion', 'disconnect_number', 'revoke_api_key', 'connect_shopify', 'connect_hubspot',
       'invite_member', 'rename_member', 'remove_member', 'set_member_role', 'set_member_disabled', 'create_api_key',
       'create_webhook_endpoint', 'update_webhook_endpoint', 'set_incoming_webhook_secret', 'create_mcp_server',
-      'update_email_account', 'send_message', 'reply_in_open_window']) {
+      'update_email_account', 'send_message', 'reply_in_open_window', 'start_whatsapp_connection', 'watch_whatsapp_connection']) {
       expect(NOMS_MCP.has(nom), `${nom} existe au serveur`).toBe(true);
       expect(jamaisDansLaConsole(nom), nom).toBe(true);
     }
@@ -151,7 +151,14 @@ describe('les outils MCP du CSM de la console', () => {
   });
 
   it('portent les outils de chaque étape de la mise en service, que la méthode de la console fait mener', () => {
-    for (const nom of Object.values(OUTILS_DE_L_ETAPE).flat()) expect(liste, nom).toContain(nom);
+    // Sauf le branchement du numéro : la page « Connecter WhatsApp » le mène, le CSM l'accompagne (4.5, relecture de la 4.5 :
+    // le lien de Claude Code choisirait la voie, son attente tiendrait le panneau).
+    const parLaPage = ['start_whatsapp_connection', 'watch_whatsapp_connection'];
+    expect(OUTILS_DE_L_ETAPE.connecter_numero).toEqual(expect.arrayContaining(parLaPage));
+    for (const nom of Object.values(OUTILS_DE_L_ETAPE).flat()) {
+      if (parLaPage.includes(nom)) expect(liste, nom).not.toContain(nom);
+      else expect(liste, nom).toContain(nom);
+    }
   });
 });
 

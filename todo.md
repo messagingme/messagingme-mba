@@ -68,33 +68,42 @@ n'en sait rien. À reprendre dans la session « Reprise CSM virtuel », lot 4 :
 - **Deux onglets sur la même séance ouvrent deux fois l'écran où le CSM emmène** (chacun son `router.push`) : le bail
   sérialise les pas, rien ne se fait deux fois côté serveur ; seule la navigation se répète.
 
-## 🟡 Le CSM de la console, livraison 4.4 f : ce que la relecture a laissé (2026-12-10, aucun rouge)
+## 🟡 Le CSM de la console, livraisons 4.4 f et 4.5 : ce qui reste (2026-12-10)
 
-À emporter avec la prochaine livraison de fonctionnalité du lot 4 ; l'essai réel de Julien dira lesquels mordent d'abord.
+La 4.5 a fermé six jaunes de la relecture de la 4.4 f (l'essai demandé avant un outil, les essais perdus, le brouillon
+déclaré devant un remontage, la mémoire de `?source=` et `?appel=`, la note « pas affiché » à tort, l'aperçu avant les
+chemins), et huit des douze de sa propre relecture (voir le journal). Restent :
 
-- **Un essai demandé peut ne pas partir, sans un mot** : la règle ne lit que le DERNIER texte du CSM. « Cliquez Essayer »
-  suivi d'un outil, puis « C'est noté » : le clic ne transmet rien (409 côté route, silence côté panneau). Pour fermer :
-  lire tous les textes du CSM depuis la dernière entrée de la personne (message ou essai), une seule fonction partagée par
-  la route et le panneau.
-- **D'autres essais se perdent sans note** : un clic pendant un pas ou la pause de 3 s (`enMarche`), juste après un
-  remontage (`seanceLue` encore nulle), ou panneau fermé (il est démonté) ; au téléphone, la feuille couvre la page, donc
-  la transmission ne marche jamais. Pour fermer : la note « dites-lui ce qu'il a donné » dans ces cas, et une file d'essai
-  tenue par le module pour le panneau fermé.
-- **Le brouillon déclaré ne protège pas d'un remontage de la page** (`CSM_ECRAN_A_JOUR_EVENT` ne lit que la saisie en
-  cours ; `emmener` et `montrer` ignorent la saisie) : un `update_connector_call` accordé pendant que l'appel porte des
-  changements non enregistrés les fait perdre. Pour fermer : `pageModifiee()` aussi devant le remontage.
+- **Les issues ne transmettent que des clés** : le prix d'un numéro fourni, `obtenir-numero` ou `payer-numero` (l'un OU
+  l'autre selon l'abonnement, annoncés ensemble), `fenetre-meta` annoncé avant l'attribution du numéro, la ligne et la
+  bulle du déploiement. Un geste lié mais non affiché ne s'entoure pas, en silence. Pour fermer : annoncer depuis le
+  composant qui rend ces boutons, ou filtrer par ce qui est affiché, et dire au CSM qu'un lien n'a rien entouré.
+- **Une recherche compte comme une saisie non enregistrée** (la loupe de l'Inbox, `role="searchbox"`) : elle retient
+  l'ouverture d'un écran par le CSM. Pour fermer : ne pas noter les champs de recherche dans `SAISIE` (`PanneauCsm`).
+- **Un `emmener` retenu se lit « Écran ouvert à côté du panneau »** (`pas.ts`) : le modèle croit la page ouverte. Pour
+  fermer : lui rendre que l'écran attend la personne.
+- **Pendant la fenêtre de Meta, un lien vers un autre écran quitte la page** (l'auto-guidage ignore la fenêtre ouverte) :
+  la connexion aboutit, mais la personne revient sur un autre écran. La consigne rend la main pendant la fenêtre ; pour
+  fermer mécaniquement : la page déclare la fenêtre ouverte comme un brouillon (`data-saisie-non-enregistree`).
+- **Une étape refusée repart à l'occasion suivante** (un message, la fin d'un tour, l'ouverture du panneau), pas
+  d'elle-même : si rien ne se passe, elle attend.
+- **Une étape annoncée peut partir vers la séance d'un autre espace**, changé sans rechargement sur la même page (rare :
+  le CSM du second doit déjà accompagner la page).
+- **(faible) Une étape annoncée au montage juste après `emmener`** annule un appel du même message qui attendait l'accord
+  (`annulerLesAppelsEnAttente`).
+- **Le plan 4.5 prévoyait une source unique des questions dans `src/csm/`**, et le passage que la compétence
+  `mise-en-service` en tirerait, tenu par un test : pas livré, à reprendre en 4.6.
+
+- **La voie de la ligne de crédit n'est pas accompagnée au-delà de sa carte** : la page annonce la question du paiement,
+  puis l'arbre de la carte chez Meta ; les étapes de la ligne (« Votre numéro, ou le nôtre ? », son option) ne sont ni
+  annoncées ni désignables.
 - **La liste des écritures « qui n'enregistrent rien » est incomplète** (`ECRITURE_SANS_ENREGISTREMENT`) : `/essai` d'une
   adresse, `js-test`, `test-link`, la lecture d'une conversation, `traduire`, `transcrire`, l'assistant, le bot d'aide,
   `/moi/accueil`. Une question au bot d'aide oublie un sujet tapé sur Support. Pour fermer : n'oublier que les champs du
   formulaire qui a écrit, ou une liste blanche des écritures qui enregistrent.
-- **Une adresse sans paramètre ne remet pas à zéro la mémoire de `?source=` et `?appel=`** : `?appel=A`, puis
-  `/connecteurs`, puis de nouveau `?appel=A` ne redéplie rien. Pour fermer : remettre la mémoire à `null` sans paramètre.
 - **Le geste est choisi même quand sa zone ne peut pas se montrer** : `appel_valeurs` vit dans l'onglet Données, que
   « Essayer » quitte ; `mettre_en_ligne` n'a pas de chemin. Pour fermer : préférer un geste dont la zone est affichée ou
   ouvrable, sinon la mention.
-- **La note « pas affiché » sort à tort** quand la personne a changé d'écran elle-même pendant les deux minutes d'un cadre.
-- **Dans le texte d'un essai, les chemins passent avant l'aperçu** : 200 chemins peuvent couper tout l'aperçu à 9 000
-  caractères. Pour fermer : l'aperçu d'abord, les chemins bornés ensuite.
 - **La consigne fait suivre « Geste qui reste… », une phrase lue dans un résultat d'outil** : un texte de tiers peut la
   contrefaire (portée bornée : des liens de la console, aucun clic) ; et `cle.consigne` de `create_connector_system` dit
   encore d'écrire l'adresse de la page, que le geste interdit. Pour fermer : une consigne console-aware dans `cleDe`, et

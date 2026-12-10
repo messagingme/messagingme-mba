@@ -3,7 +3,7 @@ import {
   accordAttendu, annulerLesAppelsEnAttente, appelsEnAttente, filSchema, filVersMessages, LECTURES_DE_TIERS, raisonDAccord,
   reduireLesAnciens, RESULTAT_ANNULE, RESULTAT_INCONNU, RESULTAT_MAX, RESULTAT_REDUIT, RESULTATS_GARDES, suiteDue,
   texteDeTiersEnContexte, tronquer, vueDuFil, type EntreeFil, type EntreeOutil,
-  APERCU_ESSAI_MAX, ESSAI_MAX, INTRO_ESSAI, texteDeLEssai, type EntreeEssai, type EssaiConsole,
+  APERCU_ESSAI_MAX, ESSAI_MAX, INTRO_ESSAI, INTRO_TUNNEL, texteDeLEssai, texteDuTunnel, type EntreeEssai, type EssaiConsole,
 } from '../src/csm/console/fil';
 import { blocResultatOutil } from '../src/agent/prompt';
 import { outilsDuCsmConsole } from '../src/csm/console/outils';
@@ -227,5 +227,50 @@ describe('l’essai fait dans la console (4.4 f)', () => {
   it('le panneau en voit le nom, l’issue et le statut, jamais le résultat ; il se relit en base', () => {
     expect(vueDuFil([essai('e1')])).toEqual([{ id: 'e1', role: 'essai', nom: 'Créer la demande', ok: true, statut: 201, le: LE }]);
     expect(filSchema.safeParse([essai('e1')]).success).toBe(true);
+  });
+});
+
+describe('l’étape de la page du numéro (4.5)', () => {
+  const tunnel = (id: string, resultat = 'Étape affichée : compte'): EntreeFil =>
+    ({ id, role: 'tunnel', etape: 'compte', question: 'Avez-vous un compte Meta Business ?', resultat, le: LE });
+
+  it('le modèle la lit après une phrase fixe, encadrée comme une donnée ; le panneau n’en voit que la question', () => {
+    const [m] = filVersMessages([tunnel('t1')]);
+    expect(m).toMatchObject({ role: 'user' });
+    expect(String(m!.content).startsWith(INTRO_TUNNEL)).toBe(true);
+    expect(String(m!.content)).toContain(blocResultatOutil('Étape affichée : compte'));
+    expect(vueDuFil([tunnel('t1')])).toEqual([{ id: 't1', role: 'tunnel', etape: 'compte', question: 'Avez-vous un compte Meta Business ?', le: LE }]);
+    expect(filSchema.safeParse([tunnel('t1')]).success).toBe(true);
+  });
+
+  it('elle n’est pas un texte de tiers (les textes de la page, les clics de la personne), et se réduit comme un résultat', () => {
+    expect(texteDeTiersEnContexte([client('c1'), tunnel('t1')])).toBe(false);
+    const fil: EntreeFil[] = [tunnel('t0'), ...Array.from({ length: RESULTATS_GARDES }, (_, i) => outil(`o${i}`, `a${i}`, 'fait')), tunnel('t1')];
+    const r = reduireLesAnciens(fil);
+    expect((r[0] as { resultat: string }).resultat).toBe(RESULTAT_REDUIT);
+    expect((r[r.length - 1] as { resultat: string }).resultat).not.toBe(RESULTAT_REDUIT);
+  });
+
+  it('son texte dit l’étape, ce qui est répondu, la question et les clés de ses réponses', () => {
+    const t = texteDuTunnel({
+      etape: 'application', deja: { compte: 'non' }, boutons: [],
+      question: { texte: 'Avez-vous déjà l’application WhatsApp Business ?', precision: 'L’application des professionnels.', reponses: [{ zone: 'application-oui', libelle: 'Oui' }] },
+    });
+    expect(t).toContain('Étape affichée : application');
+    expect(t).toContain('Déjà répondu sur la page : compte = non');
+    expect(t).toContain('application-oui « Oui »');
+    expect(texteDuTunnel({ etape: 'issue_api', deja: {}, question: null, boutons: ['choix-apporte'] })).toContain('Boutons affichés (clés de zone) : choix-apporte');
+  });
+});
+
+describe('l’essai : l’aperçu avant les chemins (4.5, relecture de la 4.4 f)', () => {
+  it('deux cents chemins ne coupent plus l’aperçu : il vient d’abord', () => {
+    const t = texteDeLEssai({
+      requete_id: '33333333-3333-4333-8333-333333333333', nom: 'x', non_enregistre: false, ok: true, statut: 200, duree_ms: 1,
+      erreur: null, methode: 'GET', adresse: 'https://a.example/x', apercu: '{"valeur":"VISIBLE"}',
+      chemins: Array.from({ length: 200 }, (_, i) => `chemin.${'z'.repeat(60)}.${i}`),
+    });
+    expect(t).toContain('VISIBLE');
+    expect(t.indexOf('Aperçu de la réponse')).toBeLessThan(t.indexOf('Chemins lus'));
   });
 });

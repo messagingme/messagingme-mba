@@ -59,7 +59,10 @@ export function ConnecteursBibliotheque({ tenantId }: { tenantId: string }) {
   const appliquee = useRef<string | null>(null);
   useEffect(() => {
     const demande = sourceDemandee !== null ? `source:${sourceDemandee}` : appelDemande !== null ? `appel:${appelDemande}` : null;
-    if (demande === null || appliquee.current === demande) return;
+    // Une adresse sans paramètre remet la mémoire à zéro (4.5, relecture de la 4.4 f) : `?appel=A`, `/connecteurs`, puis de
+    // nouveau `?appel=A` redéplie le système.
+    if (demande === null) { appliquee.current = null; return; }
+    if (appliquee.current === demande) return;
     const cible = sourceDemandee ?? systemeDeLAppel[appelDemande!] ?? null;
     // Le système d'un appel n'est connu qu'une fois les appels lus : on attend la relecture suivante.
     if (cible === null) return;

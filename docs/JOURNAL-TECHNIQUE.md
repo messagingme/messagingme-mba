@@ -5,6 +5,31 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-10 : la page « Connecter WhatsApp » accompagnée par le CSM (lot 4 du CSM, livraison 4.5)
+
+Julien a tranché la manière : le CSM ne repose pas les questions du numéro dans le panneau, il accompagne la page, qui les
+pose déjà une à une (« Sur la page »). Livré : la page annonce chaque étape affichée (la question du paiement, l'arbre des
+questions du numéro, les chemins choisis), le panneau la transmet quand le CSM accompagne la page (une entrée `tunnel` du
+fil, lue comme une donnée, la route qui revérifie), et chaque question, réponse et bouton se désigne par une clé de zone
+d'une liste fermée (`objet:tunnel:<clé>`), la page posant ses identifiants par une seule fonction. La consigne de la
+console dit d'ouvrir la page, d'expliquer chaque étape en mots simples, de lier la réponse et de ne jamais choisir pour la
+personne. Avec, des jaunes de la 4.4 f : la règle « demandé » lit tout ce que le CSM a dit depuis la dernière entrée de la
+personne ; l'essai et l'étape attendent le panneau (occupé, remonté, fermé) au lieu de se perdre ; l'aperçu d'un essai
+avant ses chemins ; une adresse sans paramètre remet à zéro la mémoire de `?source=` et `?appel=` ; un cadre ne se reprend
+que sur sa page ; rien ne quitte ni ne remonte une page qui porte une saisie non enregistrée. Reste au backlog : la suite
+de la voie de la ligne de crédit (seule sa carte est désignable), et les jaunes de la 4.4 f qui n'y touchaient pas.
+
+La relecture (aucun rouge, douze jaunes) a d'abord trouvé une régression de la livraison elle-même : `montrer` ne posait
+plus son cadre sur un écran modifié, exactement le « cliquez Enregistrer » d'un formulaire. Corrigés avant le commit, avec
+leurs tests vus dans les deux sens : le cadre de l'écran affiché toujours posé (seule la navigation attend) ; la question du
+paiement annoncée seulement quand ses deux rangées s'affichent, avec ce qu'elles disent (prix, état), au lieu d'écraser
+l'étape du parcours de la carte ; des réponses liées ensemble entourent la question, jamais la première ; le CSM de la
+console sans `start_whatsapp_connection` ni `watch_whatsapp_connection` (le lien de Claude Code choisissait la voie, son
+attente tenait le panneau jusqu'à quinze minutes), et la consigne alignée (le numéro par sa page, la main rendue pendant
+la fenêtre de Meta, la règle de l'essai) ; une étape périmée ne part plus d'une autre page ; une étape refusée repart ; la
+parité du corps avec le schéma de la route tenue par un test ; le retour arrière de `DEPLOY.md` ferme aussi les séances
+qui portent une étape. Le reste au backlog (`todo.md`).
+
 ## 2026-12-10 : l'import CSV propose les champs perso de l'espace, et en crée un à la volée
 
 Julien, sur un import Eduservices : « je veux charger sur un champ perso mais il ne me donne pas la liste des champs

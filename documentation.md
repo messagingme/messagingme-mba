@@ -8358,6 +8358,30 @@ unique sur les séances ouvertes), lue par l'espace ET la personne à chaque req
   la route absente (la console part au push, l'API à son déploiement) : l'essai non transmis se dit par une note, jamais
   une erreur. ⚠️ Une image de l'API antérieure à la 4.4 f ne relit pas une séance qui porte un essai (`filSchema` refuse
   le rôle) : la procédure de retour arrière est dans [DEPLOY.md](DEPLOY.md).
+- **La page « Connecter WhatsApp » accompagnée** (4.5, décision de Julien : le CSM ne repose pas les questions du numéro
+  dans le panneau, il accompagne la page question par question). La page annonce chaque étape affichée
+  (`CSM_TUNNEL_EVENT` : sa clé, ce qui est déjà répondu, la question et ses réponses avec leur clé de zone, ou les
+  boutons de l'issue ; `etapeAffichee` de `web/lib/tunnel-annonce.ts`, et la question du paiement par `QuiRegleMeta`). Le
+  panneau la transmet (`POST /tenants/:tenantId/csm/seance/:id/tunnel`) quand le CSM accompagne la page
+  (`accompagneLeTunnel` : depuis la dernière entrée de la personne, il en a lié une zone, ou l'a ouverte par `emmener`),
+  une fois par étape et par séance, règle que la route revérifie (409 `non_demande`). Entrée `tunnel` du fil, lue après
+  une phrase fixe (`INTRO_TUNNEL`) comme une donnée, réduite comme un résultat ; ce n'est pas un texte de tiers (les
+  textes de la page, les clics de la personne). Les zones (`ZONES_DU_TUNNEL`, `web/lib/partage/tunnel-csm.ts`) se lient
+  par `objet:tunnel:<clé>`, une liste fermée ; une zone du tunnel vit sur le CHEMIN de la page, jamais à une adresse
+  précise : la rouvrir perdrait les réponses, que la page tient. Les réponses d'une même question liées ensemble font
+  entourer la question entière (`blocDuMessage`) : le panneau ne choisit pas pour la personne. La question du paiement
+  n'est annoncée que quand ses deux rangées sont à l'écran, avec ce qu'elles affichent (`etapeDuPaiement`). Le CSM de la
+  console n'a ni `start_whatsapp_connection` ni `watch_whatsapp_connection` (`NOMS_JAMAIS`) : la page branche le numéro,
+  et le corps transmis s'écrit une seule fois (`corpsDuTunnel`), passé au schéma de la route pour chaque étape possible.
+- **Ce que la console annonce attend le panneau** (4.5). L'essai et l'étape du tunnel sont tenus et écoutés par le module
+  du panneau (`EN_ATTENTE`), et transmis dès que le CSM ne travaille pas : à l'ouverture du panneau, ou à la fin d'une
+  boucle. Un clic pendant un pas, après un remontage ou panneau fermé n'est plus perdu (un essai, dix minutes au plus).
+  « Demandé » (l'essai) et « accompagné » (la page) se lisent sur tout ce que le CSM a dit depuis la dernière entrée de la
+  personne (`depuisLaPersonne`), plus seulement sur son dernier texte. Rien ne quitte ni ne remonte une page qui porte
+  une saisie non enregistrée, `emmener` et `montrer` compris (le « voir » de la ligne y ramène), mais un cadre sur
+  l'écran affiché se pose toujours ; un cadre ne se reprend que sur la page où il était attendu. Une étape ne part que
+  tant que sa page est affichée ; refusée autrement que par `non_demande` (un autre onglet, la route absente), elle
+  repart à l'occasion suivante.
 
 ---
 
