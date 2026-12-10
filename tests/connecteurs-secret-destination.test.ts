@@ -10,7 +10,8 @@ import { describe, it, expect } from 'vitest';
 describe('la page Connecteurs API montre où part le secret', () => {
   it('🔴 la ligne de destination suit le champ du secret : l’adresse du jeton en OAuth, l’adresse de base sinon', () => {
     const page = readFileSync('web/components/ConnecteursBibliotheque.tsx', 'utf8');
-    const champ = page.indexOf('data-testid={`source-secret-${source.id}`}');
+    // Le champ du secret porte la cible que le CSM entoure (4.4 e) : sa valeur reste `source-secret-<id>`.
+    const champ = page.indexOf('data-testid={TESTID_CSM.connecteurCle(source.id)}');
     const destination = page.indexOf('data-testid={`source-secret-destination-${source.id}`}');
     expect(champ).toBeGreaterThan(-1);
     expect(destination).toBeGreaterThan(champ);
