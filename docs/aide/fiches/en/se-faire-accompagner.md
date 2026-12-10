@@ -1,0 +1,41 @@
+---
+description: Get guided by the console's AI assistant, which opens the right screens, highlights where to click and builds with you, from your need to going live.
+slug: get-guided-in-the-console
+traduit_de: 6e154f
+---
+# Get guided in the console
+
+The "Messaging Me AI assistant", at the top of the console's panel, is an AI that sets up with you what you want to do
+on WhatsApp: it looks at your workspace, suggests solutions and builds them with you, screen by screen. For
+administrators, with the Pro plan (trial included) and above.
+
+**1. Open it.** Click "Get guided", at the top right of any screen. The panel opens next to the screen, and stays there
+when you change page. Say in one sentence what you want: "I would like my customers to book appointments on WhatsApp".
+
+**2. Follow it.** The assistant asks one question at a time. When it talks about a screen, it opens it next to the panel
+and highlights the exact place to act, with an arrow drawn from its sentence. Each of its actions shows where it happens,
+and its line keeps a "view" link to go back there. "Your need", at the top of the panel, sums up the request and the
+chosen solution.
+
+**3. Stay in control.** The assistant never clicks for you: what makes a bot answer, publishes a scenario or turns on an
+automation waits for your click, on the page it opens; a change to an agent already live applies as soon as you say yes.
+
+- Before a change that follows reading your contacts' messages or records, or data from your tools, and before reading a
+  website or trying one of your systems, it asks for your consent ("Allow" or "Refuse") and shows the details of what
+  will be sent.
+- It deletes nothing on its own, connects no account, asks you for no key or password, and writes to no contact without
+  your click.
+
+**4. Special cases.** Three moments where the assistant works differently:
+
+- A test: when it has you click "Try" on a connector call, it reads the result itself.
+- The WhatsApp number: it opens "Connect WhatsApp" and guides you question by question; you are the one who answers.
+- A need it cannot cover: with your consent, it writes to the Messaging Me team, your need attached; the "Book a meeting
+  with the team" button shows when the team offers meetings.
+
+**What it costs.** Messaging Me offers €10 of guidance per workspace, once. Beyond that, the session continues on your
+workspace's AI credit, at your plan's price. Tests of your AI agent and the import of its knowledge, which it starts for
+you, are paid from that credit from the start, as when you start them yourself.
+
+**Start over.** The "+" button, at the top of the panel, opens a fresh session; a session with no activity is deleted
+after 30 days.

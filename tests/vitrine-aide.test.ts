@@ -33,8 +33,9 @@ describe('le centre d’aide de la vitrine', () => {
     // 49 avec « Envoyer un WhatsApp depuis un flow Klaviyo » (lot A de l'intégration Klaviyo, 2026-12-04) ; 50 avec
     // « Cibler un segment Klaviyo » (lot B, le même jour) ; 51 avec « Brancher Calendly » (le même jour) ; 52 avec
     // « Envoyer les événements WhatsApp à Klaviyo » (lot C de Klaviyo, le même jour) ; 53 avec « Écrire dans Google Sheets »
-    // (intégration Google Sheets, 2026-12-05) ; 54 avec « Brancher ma boutique WooCommerce » (2026-12-07).
-    expect(centre.length).toBe(54);
+    // (intégration Google Sheets, 2026-12-05) ; 54 avec « Brancher ma boutique WooCommerce » (2026-12-07) ; 55 avec
+    // « Se faire accompagner dans la console » (CSM de la console, 2026-12-10).
+    expect(centre.length).toBe(55);
     // L’accueil, le guide du numéro et le dépannage (lot 4a), les pages composées de sources (4a-2), une page par fiche,
     // une par page Claude Code : dans chaque langue.
     expect(generees.length).toBe(2 * (1 + 2 + PAGES_SOURCES.length + centre.length + PAGES_CLAUDE.length));
@@ -177,7 +178,8 @@ describe('le centre d’aide de la vitrine', () => {
     // « Brancher Calendly » (2026-12-05) ; 458 avec les onze des trois fiches Klaviyo, dans les deux langues (le même jour) ;
     // 466 avec les quatre de « Brancher ma boutique WooCommerce », dans les deux langues (2026-12-07) ; 470 avec ses deux
     // étapes du lot 3 (le rattrapage, le ciblage), dans les deux langues (le même jour).
-    expect(vues).toBe(470);
+    // 478 avec les huit de « Se faire accompagner dans la console », dans les deux langues (2026-12-10).
+    expect(vues).toBe(478);
   });
 
   it('chaque page de la vitrine mène au centre d’aide et au blog par « Ressources », au bureau et dans le burger, et à l’aide en pied de page', () => {

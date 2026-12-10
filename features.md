@@ -2811,6 +2811,44 @@ scénario : le formulaire est celui de Contenu > Templates, sans le nom, que le 
   « Tester le scénario » ne marque plus rien** (décision de Julien) : un essai compte désormais comme une vraie
   conversation. Seules les conversations marquées avant cette date restent écartées.
 
+## Le CSM de la console : « Me faire accompagner » (en haut à droite de chaque écran)
+
+Le bouton « Me faire accompagner », en haut à droite de chaque écran, ouvre à côté de l'écran le panneau d'un CSM
+virtuel : une IA qui mène la mise en place d'un besoin, du premier mot au bouton de mise en ligne. La personne dit en une
+phrase ce qu'elle veut faire sur WhatsApp ; le CSM regarde l'espace, propose des solutions du catalogue, puis les
+construit avec elle, écran par écran. Il le dit à l'ouverture d'une séance : c'est une IA, et ce qu'il propose se relit
+avant d'être mis en ligne.
+
+- **Qui y a droit** : les administrateurs d'un espace dont l'offre a les assistants de configuration (formule Pro, essai
+  compris, et au-dessus). Free n'a pas la console, donc pas le panneau.
+- **Ce qu'il coûte** : Messaging Me offre 10 € d'accompagnement par espace, une fois pour toutes, essai compris. Au-delà,
+  la séance continue sur le crédit IA de l'espace, au prix client de l'offre, avec les mêmes gardes que l'agent IA. Les
+  essais de l'agent IA et l'import de sa connaissance, qu'il lance pour vous, se paient sur ce crédit dès le départ,
+  comme quand vous les lancez vous-même.
+- **Il montre plutôt qu'il ne décrit** : il ouvre l'écran dont il parle, à côté du panneau, et entoure d'un cadre l'endroit
+  exact (le champ, le bouton), une flèche tirée de sa phrase. Chacune de ses actions s'ouvre là où elle se fait, et sa
+  ligne garde un « voir » qui y ramène. Il ne quitte jamais une page qui porte une saisie non enregistrée : l'écran
+  attend, et le « voir » y mène ensuite.
+- **Une question à la fois** : il ne pose qu'une question par message, et attend la réponse.
+- **Il ne clique jamais à votre place** : ce qui fait répondre un robot, publie un scénario ou allume une automation
+  attend votre clic, sur la page qu'il ouvre ; la retouche d'un agent déjà en ligne s'applique dès votre oui dans la
+  conversation. Avant un réglage qui suit la lecture de contenus venus de l'extérieur (messages ou fiches de vos
+  contacts, données reçues de vos outils), et avant de lire un site ou d'essayer directement un de vos systèmes, il
+  demande votre accord dans le panneau (« Autoriser » ou « Refuser »), avec le détail de ce qui partira.
+- **Les essais lui reviennent** : quand il vous fait cliquer « Essayer » sur un appel d'un connecteur, il lit lui-même le
+  résultat, sans vous demander ce que vous voyez.
+- **Le numéro WhatsApp se branche sur sa page** : il ouvre « Connecter WhatsApp » et l'accompagne question par question,
+  en expliquant chacune en mots simples et en entourant les réponses possibles ; il ne choisit jamais pour vous.
+- **Un besoin hors du catalogue part à l'équipe** : avec votre accord, il écrit au Support, et la fiche de besoin de la
+  séance part avec la demande. Quand l'équipe propose des rendez-vous, le bouton « Prendre rendez-vous avec l'équipe »
+  s'affiche sous la demande.
+- **Ce qu'il ne fait jamais** : effacer de lui-même, connecter ou déconnecter un compte, gérer les membres de l'espace, manier un
+  secret (une clé d'API, le secret d'un webhook, un serveur MCP), écrire à un contact sans votre clic.
+- **« Votre besoin »**, en tête du panneau, se tient à jour au fil de l'échange (la demande, la solution choisie, les
+  questions ouvertes) : c'est le récapitulatif de la séance.
+- **La séance** reprend là où elle en était d'un écran à l'autre ; le bouton « + » (« Nouvelle séance ») repart de zéro,
+  et une séance sans activité est effacée au bout de 30 jours.
+
 ## L'aide de la console (bouton flottant, sur tous les écrans)
 
 Un bouton rond en bas à droite de chaque écran connecté (sauf l'Inbox, où il est dans la barre du haut : en bas,
@@ -4364,6 +4402,11 @@ aussi tout faire depuis la console, sans Claude Code (2026-10-22, voir la carte 
 - ✅ **Déclarer un système** : un nom, une adresse de base en HTTPS, et son mode d'authentification (jeton,
   en-tête nommé, **identifiant et mot de passe (OAuth)**, **client et secret (OAuth)**, ou aucune). Le secret est chiffré chez nous et **n'est
   jamais réaffiché** : un champ laissé vide veut dire « inchangé ».
+- ✅ **Un système déclaré par un assistant arrive sans sa clé** (2026-12-10) : Claude Code ou le CSM de la console le
+  déclarent pour vous, en brouillon, mais un secret ne passe jamais par une conversation. On déplie le système, on colle
+  la clé dans « Nouveau jeton » (ou « Nouveau mot de passe », « Nouveau secret client »), puis « Enregistrer la clé » (ou
+  Entrée), et on le dit à l'assistant : il vérifie qu'elle est enregistrée, sans la lire, et active le système ; aucun
+  agent ne l'appelle avant.
 - ✅ **Identifiant et mot de passe (OAuth)** (2026-11-25) : pour un système qui délivre un jeton qui expire
   (Keycloak et ses pareils, `grant_type=password`). On déclare l'adresse du jeton (HTTPS, publique), le `client_id`,
   l'identifiant, un scope facultatif, et le mot de passe, chiffré comme les autres secrets. Messaging Me demande le

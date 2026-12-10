@@ -5,6 +5,23 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-10 : la doc du CSM de la console (lot 4 du CSM, livraison 4.6 b)
+
+Une fonction livrée embarque sa doc : `features.md` a sa section « Le CSM de la console : « Me faire accompagner » », et
+le centre d'aide sa fiche publique « Se faire accompagner dans la console » (rubrique « démarrer avec la console », rang
+3), en français et en anglais, avec une capture par étape tirée de la console réelle sur une séance simulée
+(`web/e2e/captures/se-faire-accompagner.capture.ts`, port 3100 : le 3000 était à une session voisine). La fiche des
+connecteurs dit désormais qu'un système déclaré par un assistant arrive sans sa clé (le jaune de la 4.4 d et e), ce que
+`features.md` dit aussi. Relu contre le code avant d'écrire : « n'écrit à aucun contact » était faux tel quel, car
+`send_template_to_contact` prépare un envoi ; la fiche dit « sans votre clic », la page du oui gardant ce clic. Le
+panneau s'intitule « Assistant IA de Messaging Me » mais son accord dit « Le CSM » : la fiche relie les deux noms dès sa
+première phrase (en anglais, où le panneau ne dit jamais « CSM », elle dit « l'assistant »). La relecture (aucun rouge,
+dix jaunes, tous corrigés avant le commit) a trouvé cinq phrases publiques plus larges que le code : les essais d'agent
+et l'import de connaissance se paient sur le crédit dès le départ, pas sur les 10 € ; une retouche d'agent déjà en ligne
+s'applique dès le oui ; l'accord ne vaut qu'avant un réglage qui suit une lecture de contenus extérieurs, et avant de
+lire un site ou d'essayer un système ; la clé d'un système se colle une fois le système déplié, dans « Nouveau jeton » ;
+« Nouvelle séance » n'est qu'un bouton « + ». La capture de l'escalade illustre désormais un besoin hors du catalogue.
+
 ## 2026-12-10 : l'escalade vers l'équipe depuis la console (lot 4 du CSM, livraison 4.6 a)
 
 Décision de Julien du 2026-12-09 : une demande au Support part avec la fiche de besoin, et le lien de rendez-vous de

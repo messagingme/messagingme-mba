@@ -2,7 +2,7 @@
 description: Brancher votre CRM ou votre boutique : déclarer le système, mettre au point un appel, l'essayer, puis le donner à un agent IA ou à un scénario.
 ecran: connecteurs
 source_section: Brancher vos systèmes : les connecteurs API (menu « Tools » > Connecteurs API)
-source_empreinte: 1691c1
+source_empreinte: 41f4bc
 publique: oui
 rubrique: parler-aux-clients
 rang: 13
@@ -20,6 +20,10 @@ de votre API, son authentification, puis « Brancher ».
 - L'authentification est un jeton (Bearer), un en-tête nommé, un identifiant et un mot de passe (OAuth), un client et
   son secret (OAuth), ou aucune. Le secret est chiffré chez nous et ne se réaffiche jamais, pas même pour nous : pour
   en changer, tapez le nouveau puis « Remplacer ».
+- Un système qu'un assistant (Claude Code, ou le CSM de la console) a déclaré pour vous arrive sans sa clé, en
+  brouillon : aucun secret ne passe par une conversation. Dépliez le système, collez la clé dans « Nouveau jeton » (ou
+  « Nouveau mot de passe », « Nouveau secret client »), puis « Enregistrer la clé » (ou Entrée), et dites-le à
+  l'assistant : il vérifie qu'elle est enregistrée, sans la lire, et active le système.
 - Avec « Identifiant et mot de passe (OAuth) », donnez aussi l'adresse du jeton, le client_id et l'identifiant :
   Messaging Me demande le jeton et le renouvelle tout seul.
 - Avec « Client et secret (OAuth) » (Salesforce, Zoho CRM, Sellsy), donnez l'adresse du jeton et le client_id, puis

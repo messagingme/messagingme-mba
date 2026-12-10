@@ -91,6 +91,9 @@ chemins), et huit des douze de sa propre relecture (voir le journal). Restent :
   le CSM du second doit déjà accompagner la page).
 - **(faible) Une étape annoncée au montage juste après `emmener`** annule un appel du même message qui attendait l'accord
   (`annulerLesAppelsEnAttente`).
+- **La fiche publique « Se faire accompagner » écrit « 10 € » et « 30 jours »**, valeurs de configuration
+  (`CSM_ENVELOPPE_EUROS`, `CSM_SEANCES_RETENTION_DAYS`) qu'aucun test ne relie à la fiche : changées sur le conteneur, la
+  page mentirait. Pour fermer : un test qui lit les défauts de `src/config.ts` dans la fiche, ou ne plus les écrire.
 - **Le plan 4.5 prévoyait une source unique des questions dans `src/csm/`**, et le passage que la compétence
   `mise-en-service` en tirerait, tenu par un test : pas livré, à reprendre en 4.6.
 
@@ -115,8 +118,6 @@ chemins), et huit des douze de sa propre relecture (voir le journal). Restent :
 
 ## 🟡 Le CSM de la console, livraisons 4.4 d et 4.4 e : ce qui reste (2026-12-10)
 
-- **La fiche d'aide « Brancher un connecteur API »** ne dit pas qu'un système déclaré par l'assistant arrive sans clé : la
-  coller dans son cadre, puis « Enregistrer la clé » (ou Entrée). Fiche publique : vitrine, anglais et `aide:charger` (4.6).
 - **Une question suivie de puces SANS `?`** (« quel ton : - vouvoiement - prénom ») compte pour une : la garde de la 4.4 d
   ne la voit pas, la consigne seule la tient. De même pour un message qui accompagne un appel d'outil.
 - **Une fois l'enveloppe épuisée, la réécriture à une question se paie sur le crédit du client**, même rejetée : c'est le

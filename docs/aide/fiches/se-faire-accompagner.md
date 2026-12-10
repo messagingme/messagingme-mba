@@ -1,0 +1,46 @@
+---
+description: Se faire accompagner par le CSM de la console, une IA qui ouvre les bons écrans, entoure où cliquer et construit avec vous, de votre besoin à la mise en ligne.
+ecran: accueil
+source_section: Le CSM de la console : « Me faire accompagner » (en haut à droite de chaque écran)
+source_empreinte: 6c108f
+publique: oui
+rubrique: demarrer-console
+rang: 3
+---
+# Se faire accompagner dans la console
+
+Le CSM de la console (l'« Assistant IA de Messaging Me » du panneau) est une IA qui met en place avec vous ce que vous
+voulez faire sur WhatsApp : il regarde votre espace, propose des solutions et les construit avec vous, écran par écran.
+Réservé aux administrateurs, formule Pro (essai compris) et au-dessus.
+
+**1. L'ouvrir.** Cliquez « Me faire accompagner », en haut à droite de n'importe quel écran. Le panneau s'ouvre à côté de
+l'écran, et y reste quand vous changez de page. Dites en une phrase ce que vous voulez : « Je voudrais que mes clients
+prennent rendez-vous sur WhatsApp ».
+
+**2. Le suivre.** Le CSM pose une question à la fois. Quand il parle d'un écran, il l'ouvre à côté du panneau et entoure
+l'endroit exact où agir, une flèche tirée de sa phrase. Chacune de ses actions s'affiche là où elle se fait, et sa ligne
+garde un « voir » pour y revenir. « Votre besoin », en tête du panneau, récapitule la demande et la solution choisie.
+
+**3. Garder la main.** Le CSM ne clique jamais à votre place : ce qui fait répondre un robot, publie un scénario ou allume
+une automation attend votre clic, sur la page qu'il ouvre ; la retouche d'un agent déjà en ligne s'applique dès votre oui.
+
+- Avant un réglage qui suit la lecture de messages ou de fiches de vos contacts, ou de données venues de vos outils, et
+  avant de lire un site ou d'essayer un de vos systèmes, il vous demande votre accord (« Autoriser » ou « Refuser ») et
+  montre le détail de ce qui partira.
+- Il n'efface rien de lui-même, ne connecte aucun compte, ne vous demande ni clé ni mot de passe, et n'écrit à aucun
+  contact sans votre clic.
+
+**4. Les cas particuliers.** Trois moments où le CSM s'y prend autrement :
+
+- Un essai : quand il vous fait cliquer « Essayer » sur un appel d'un connecteur, il lit lui-même le résultat.
+- Le numéro WhatsApp : il ouvre « Connecter WhatsApp » et vous accompagne question par question ; c'est vous qui
+  répondez.
+- Un besoin qu'il ne sait pas couvrir : avec votre accord, il écrit à l'équipe Messaging Me, votre besoin joint ; le
+  bouton « Prendre rendez-vous avec l'équipe » s'affiche quand l'équipe en propose.
+
+**Ce qu'il coûte.** Messaging Me offre 10 € d'accompagnement par espace, une fois pour toutes. Au-delà, la séance continue
+sur le crédit IA de votre espace, au prix de votre formule. Les essais de votre agent IA et l'import de sa connaissance,
+qu'il lance pour vous, se paient sur ce crédit dès le départ, comme quand vous les lancez vous-même.
+
+**Repartir de zéro.** Le bouton « + », en tête du panneau, ouvre une séance neuve ; une séance sans activité est effacée
+au bout de 30 jours.

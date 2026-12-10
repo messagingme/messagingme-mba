@@ -1,7 +1,7 @@
 ---
 description: Connect your CRM or shop: declare the system, set up a call, try it, then give it to an AI agent or a scenario.
 slug: connect-an-api-connector
-traduit_de: 0a14ae
+traduit_de: 821f4d
 ---
 # Connect an API connector
 
@@ -16,6 +16,10 @@ its authentication, then "Connect".
 - Authentication is a token (Bearer), a named header, a username and password (OAuth), a client ID and secret
   (OAuth), or none. The secret is encrypted on our side and is never shown again, not even to us: to change it, type
   the new one then "Replace".
+- A system an assistant (Claude Code, or the console's AI assistant) declared for you arrives without its key, as a
+  draft: no secret ever goes through a conversation. Expand the system, paste the key in "New token" (or "New password",
+  "New client secret"), then "Save the key" (or Enter), and tell the assistant: it checks that the key is saved, without
+  reading it, and activates the system.
 - With "Username and password (OAuth)", also give the token address, the client_id and the username: Messaging Me
   requests the token and renews it on its own.
 - With "Client ID and secret (OAuth)" (Salesforce, Zoho CRM, Sellsy), give the token address and the client_id, then

@@ -189,6 +189,8 @@ describe('les fiches publiques', () => {
     'me-reperer-dans-la-console': ['demarrer-console', 6],
     // « Bien démarrer » (2026-11-24, guide de démarrage) : la checklist de la console et son film, choisie par Julien.
     'bien-demarrer': ['demarrer-console', 2],
+    // Le CSM de la console (lot 4, livraison 4.6 b) : même rang que « Connecter mon numéro WhatsApp », juste après elle.
+    'se-faire-accompagner': ['demarrer-console', 3],
     'repondre-dans-l-inbox': ['parler-aux-clients', 1],
     // Les groupes de l'Inbox, rendus publics le 2026-12-04 (Julien : rien sur le site n'expliquait ce qu'est un groupe).
     'repartir-les-conversations-en-groupes': ['parler-aux-clients', 21],
