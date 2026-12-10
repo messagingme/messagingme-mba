@@ -98,6 +98,8 @@ async function monter(page: Page, o: {
     if (url.includes('/user-fields')) return json({ fields: [] });
     if (url.includes('/tags')) return json({ tags: [] });
     if (url.endsWith('/settings')) return json({ mbaEnabled: false, hubspotListsEnabled: false, campaignsPaused: false, autoRetryEnabled: false, controlHandbackSeconds: null, mbaHandoffMode: null, timezone: 'Europe/Paris', businessHours: {} });
+    // La page du oui (4.4 f) : une mise en ligne introuvable, que la page dit sans tomber.
+    if (url.includes('/mises-en-ligne/')) return json({ error: 'mise en ligne introuvable' }, 404);
     return json({});
   });
   return vu;
@@ -397,6 +399,61 @@ test.describe(`Le panneau du CSM (${AG})`, () => {
     await page.getByTestId('csm-envoyer').click();
     await expect(page).toHaveURL(/\/accueil$/, { timeout: 15_000 });
     await expect(page.getByTestId('csm-cadre')).toHaveAttribute('data-cible', 'accueil-sans-numero');
+  });
+
+  test('🔴 4.4 f : un message neuf ouvre d’office le lien du GESTE, avant une simple mention', async ({ page }) => {
+    const c1 = client('c1', 'Et maintenant ?');
+    // Le scénario est nommé d'abord (sa liste est sur /workflows) ; le geste demandé vient ensuite, sur l'Accueil.
+    const texte = 'Votre [scénario](objet:scenario:0f8c2a4e-1b3d-4c5e-8f9a-0b1c2d3e4f5a) est prêt ; il reste à [brancher votre numéro](repere:brancher_numero).';
+    await monter(page, { depart: seance([c1], { suite_due: true }), pas: [ok(seance([c1, csm('m1', texte)]), false)] });
+    await page.addInitScript(() => window.sessionStorage.setItem('mm.csm.ouvert', '1'));
+    await page.goto('/campaigns');
+    await expect(page).toHaveURL(/\/accueil$/);
+    await expect(page.getByTestId('csm-cadre')).toHaveAttribute('data-cible', 'accueil-sans-numero');
+    await expect(page.getByTestId('csm-fleche')).toHaveAttribute('data-cible', 'accueil-sans-numero');
+    await expect(page.locator('[data-fleche-source="m1:1"]')).toHaveText('brancher votre numéro');
+  });
+
+  test('🔴 4.4 f : un message qu’un outil suit n’ouvre rien d’office : l’outil ouvre son propre écran', async ({ page }) => {
+    const c1 = client('c1', 'Et maintenant ?');
+    const m1 = csm('m1', 'Il reste à [brancher votre numéro](repere:brancher_numero) ; je relis d’abord votre espace.');
+    const vu = await monter(page, {
+      depart: seance([c1], { suite_due: true }),
+      pas: [ok(seance([c1, m1], { suite_due: true, prochain_outil: 'get_setup_state' }), true), ok(seance([c1, m1, outil('o1', 'get_setup_state')]), false)],
+    });
+    await page.addInitScript(() => window.sessionStorage.setItem('mm.csm.ouvert', '1'));
+    await page.goto('/campaigns');
+    await expect(page.getByTestId('csm-outil')).toContainText('Je lis votre espace', { timeout: 15_000 });
+    expect(vu.pas).toBeGreaterThanOrEqual(2);
+    await expect(page).toHaveURL(/\/campaigns$/);
+  });
+
+  test('🔴 4.4 f : depuis la page du oui, un message n’emmène pas ailleurs', async ({ page }) => {
+    const c1 = client('c1', 'Je clique ?');
+    await monter(page, {
+      depart: seance([c1], { suite_due: true }),
+      pas: [ok(seance([c1, csm('m1', 'Avant, [branchez votre numéro](repere:brancher_numero).')]), false)],
+    });
+    await page.addInitScript(() => window.sessionStorage.setItem('mm.csm.ouvert', '1'));
+    await page.goto('/mise-en-ligne?id=0f8c2a4e-1b3d-4c5e-8f9a-0b1c2d3e4f5a');
+    await expect(page.getByTestId('csm-message-csm')).toBeVisible({ timeout: 15_000 });
+    // Une navigation d'office partirait à l'arrivée du message : une seconde suffit à la voir.
+    await page.waitForTimeout(1000);
+    await expect(page).toHaveURL(/\/mise-en-ligne\?id=/);
+  });
+
+  test('4.4 f : une zone ouverte d’office qui n’arrive pas à l’écran le dit, au lieu d’attendre en silence', async ({ page }) => {
+    const c1 = client('c1', 'Et l’activation ?');
+    // `activer-numero` ne s'affiche que pour un numéro branché non activé : l'espace simulé n'en a pas.
+    await monter(page, {
+      depart: seance([c1], { suite_due: true }),
+      pas: [ok(seance([c1, csm('m1', 'Le numéro s’active [depuis l’Accueil](repere:activer_numero).')]), false)],
+    });
+    await page.addInitScript(() => window.sessionStorage.setItem('mm.csm.ouvert', '1'));
+    await page.goto('/campaigns');
+    await expect(page).toHaveURL(/\/accueil$/);
+    await expect(page.getByTestId('csm-note')).toContainText('pas affiché', { timeout: 20_000 });
+    await expect(page.getByTestId('csm-cadre')).toHaveCount(0);
   });
 
   test('🔴 4.4 c : le « voir » d’une action la remontre, son écran rouvert et sa flèche tirée de sa ligne', async ({ page }) => {

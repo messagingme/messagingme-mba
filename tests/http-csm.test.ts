@@ -142,3 +142,61 @@ describe('ce que chaque issue devient', () => {
     await server.close();
   });
 });
+
+describe('4.4 f : l’essai fait dans la console, transmis au CSM', () => {
+  const REQ = '44444444-4444-4444-8444-444444444444';
+  const corps = (o: Record<string, unknown> = {}) => ({
+    requete_id: REQ, nom: 'Créer la demande', non_enregistre: false,
+    // L'aperçu porte une marque hors de l'alphabet d'un uuid : « d-42 » se trouvait par hasard dans l'identifiant aléatoire
+    // de la séance (« 12dd-420b »), et le test qui vérifie que la vue ne porte pas la réponse tombait une fois sur cent.
+    resultat: { ok: true, httpStatus: 201, dureeMs: 120, envoye: { url: 'https://moi:mdp@crm.client.fr/demandes?api_key=SECRET42&ville=Lyon', methode: 'POST' }, apercu: '{"id":"zq-quarante-deux"}', chemins: ['id'] },
+    ...o,
+  });
+
+  async function apresUnMessage(texteDuCsm: string) {
+    const { m, server } = app();
+    const id = await ouvrirParLaRoute(server);
+    await server.inject({ method: 'POST', url: `/tenants/${T}/csm/seance/${id}/message`, ...h(adminTok), payload: { texte: 'On essaie ?' } });
+    m.reponses.push(reponse(texteDuCsm));
+    await server.inject({ method: 'POST', url: `/tenants/${T}/csm/seance/${id}/pas`, ...h(adminTok), payload: {} });
+    return { m, server, id };
+  }
+
+  it('🔴 demandé par le dernier message, il entre ; l’adresse que le modèle lit a ses secrets masqués', async () => {
+    const { m, server, id } = await apresUnMessage(`Cliquez [« Essayer »](objet:appel_essayer:${REQ}).`);
+    const r = await server.inject({ method: 'POST', url: `/tenants/${T}/csm/seance/${id}/essai`, ...h(adminTok), payload: corps() });
+    expect(r.statusCode).toBe(200);
+    expect(r.json()).toMatchObject({ seance: { suite_due: true, fil: expect.arrayContaining([{ id: expect.any(String), role: 'essai', nom: 'Créer la demande', ok: true, statut: 201, le: expect.any(String) }]) } });
+    // La vue du panneau ne porte jamais le résultat lui-même.
+    expect(JSON.stringify(r.json())).not.toContain('zq-quarante-deux');
+    const fil = (await m.seances.lire(T, U, id))!.fil;
+    const essai = fil.at(-1) as { role: string; resultat: string };
+    expect(essai.resultat).toContain('zq-quarante-deux');
+    expect(essai.role).toBe('essai');
+    expect(essai.resultat).toContain('api_key=%E2%80%A2%E2%80%A2%E2%80%A2%E2%80%A2');
+    expect(essai.resultat).toContain('ville=Lyon');
+    expect(essai.resultat).not.toMatch(/SECRET42|moi:mdp/);
+  });
+
+  it('🔴 non demandé : 409 non_demande, et rien n’entre', async () => {
+    const { m, server, id } = await apresUnMessage('Votre système est prêt.');
+    const avant = (await m.seances.lire(T, U, id))!.fil.length;
+    const r = await server.inject({ method: 'POST', url: `/tenants/${T}/csm/seance/${id}/essai`, ...h(adminTok), payload: corps() });
+    expect(r.statusCode).toBe(409);
+    expect(r.json()).toMatchObject({ code: 'non_demande' });
+    expect((await m.seances.lire(T, U, id))!.fil).toHaveLength(avant);
+  });
+
+  it('🔴 un corps qui porterait les en-têtes ou le corps envoyés, ou un identifiant illisible, est refusé ; l’admin d’un autre espace n’y entre pas', async () => {
+    const { server, id } = await apresUnMessage(`Cliquez [« Essayer »](objet:appel_essayer:${REQ}).`);
+    const avecEntetes = corps({ resultat: { ok: true, envoye: { url: 'https://crm.client.fr/x', methode: 'POST', entetes: { Authorization: 'Bearer x' } } } });
+    for (const payload of [avecEntetes, corps({ requete_id: 'pas-un-uuid' }), corps({ resultat: { ok: true, apercu: 'x'.repeat(20_001) } }), corps({ secret: 'x' })]) {
+      const r = await server.inject({ method: 'POST', url: `/tenants/${T}/csm/seance/${id}/essai`, ...h(adminTok), payload });
+      expect(r.statusCode, JSON.stringify(payload).slice(0, 80)).toBe(400);
+    }
+    const ailleurs = await server.inject({ method: 'POST', url: `/tenants/${T}/csm/seance/${id}/essai`, ...h(autreEspaceTok), payload: corps() });
+    expect([403, 404]).toContain(ailleurs.statusCode);
+    const autreAdmin = await server.inject({ method: 'POST', url: `/tenants/${T}/csm/seance/${id}/essai`, ...h(autreAdminTok), payload: corps() });
+    expect(autreAdmin.statusCode).toBe(404);
+  });
+});

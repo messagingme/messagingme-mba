@@ -119,7 +119,9 @@ describe('les systèmes connectés des agents depuis Claude (CSM, B10, livraison
     expect(r.systeme).toMatchObject({ status: 'draft', aAuthentification: false });
     expect(r.cle.a_coller).toBe(true);
     expect(r.cle.page).toMatch(/\/connecteurs$/);
-    expect(r.cle.consigne).toMatch(/« CRM »[\s\S]*« Remplacer »[\s\S]*« Activer »[\s\S]*ne passe jamais par Claude/);
+    // 4.4 f : le bouton d'une première clé dit « Enregistrer la clé », et Claude active lui-même un système en brouillon.
+    expect(r.cle.consigne).toMatch(/« CRM »[\s\S]*« Enregistrer la clé »[\s\S]*update_connector_system[\s\S]*ne passe jamais par Claude/);
+    expect(r.cle.consigne).not.toMatch(/clique « Remplacer »/);
     expect(traces).toEqual([{ action: 'connecteur.cree', userId: 'u1', detail: { authKind: 'header', hote: 'crm.client.fr' } }]);
   });
 

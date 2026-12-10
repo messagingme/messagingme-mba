@@ -10,6 +10,7 @@ import { espaceVerifie, estUuid } from './scope';
 import { corpsDuRefus, refus, type Issue } from '../lib/issue';
 import { transportConnecteurHttp, type TransportConnecteurHttp } from '../agent/transport-connecteur-http';
 import { lecteurDEssai, materialiserFormulaire } from '../agent/corps-formulaire';
+import { ESSAI_DANS_LA_CONSOLE } from '../csm/console/cibles';
 
 /**
  * Les requêtes d'un connecteur : décrire un appel, l'éprouver, puis l'ouvrir aux agents. Décrire une requête,
@@ -468,7 +469,8 @@ export async function essayerAppel(
   const requete = await deps.requetes.parId(tenant, id);
   if (!requete) return refus(404, INTROUVABLE);
   if (options.lectureSeule === true && requete.methode !== 'GET') {
-    return refus(403, `un essai exécute l’appel pour de vrai : un appel ${requete.methode}, qui écrit chez le client, s’essaie dans la console (page Connecteurs API), sous les yeux de la personne`);
+    // `ESSAI_DANS_LA_CONSOLE` : le CSM de la console y reconnaît le geste à demander (son « Essayer », 4.4 f).
+    return refus(403, `un essai exécute l’appel pour de vrai : un appel ${requete.methode}, qui écrit chez le client, ${ESSAI_DANS_LA_CONSOLE} (page Connecteurs API), sous les yeux de la personne`);
   }
   return executerTest(deps, tenant, requete, parse.data.valeurs);
 }

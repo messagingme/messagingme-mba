@@ -484,6 +484,9 @@ export const ADRESSES: Readonly<Record<string, Decision>> = {
   'POST /csm/seance/:id/pas': CSM_DE_LA_CONSOLE,
   'POST /csm/seance/:id/accord': CSM_DE_LA_CONSOLE,
   'POST /csm/seance/:id/fermer': CSM_DE_LA_CONSOLE,
+  // L'essai fait dans la console, transmis à la séance (4.4 f) : Claude Code lit lui-même l'essai d'un appel qui lit
+  // (`test_connector_call`), et celui d'un appel qui écrit, la personne le lui dit.
+  'POST /csm/seance/:id/essai': CSM_DE_LA_CONSOLE,
 
   // L'assistant de construction de l'agent IA (agentSetup)
   'GET /agents/:agentId/setup': ASSISTANT,

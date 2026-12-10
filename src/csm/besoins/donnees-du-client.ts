@@ -27,7 +27,8 @@ const CRM_EN_LECTURE_POSE: Prerequis = {
 
 /** Les gestes du connecteur, communs aux niveaux qui branchent un outil du client. */
 const OUTILS_DU_CONNECTEUR = [
-  'list_connector_systems', 'create_connector_system', 'test_connector_system', 'list_connector_calls',
+  // `update_connector_system` : le CSM active lui-même le système une fois la clé enregistrée (relecture de la 4.4 e).
+  'list_connector_systems', 'create_connector_system', 'update_connector_system', 'test_connector_system', 'list_connector_calls',
   'create_connector_call', 'test_connector_call', 'get_agent', 'attach_connector_call', 'update_agent_tool',
   'test_agent',
 ] as const;

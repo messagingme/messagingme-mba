@@ -97,6 +97,13 @@ export function attenteDemandee(entete: string | null): number | undefined {
 export const SESSION_EXPIRED_EVENT = 'mba:session-expired';
 
 /**
+ * Événement « une écriture de la page a réussi » (un POST, PATCH, PUT ou DELETE rendu sans erreur), avec son chemin :
+ * le panneau du CSM y oublie les champs touchés de la page, enregistrés désormais (4.4 f), sauf pour ses propres routes et
+ * pour un essai, qui n'enregistre rien.
+ */
+export const ECRITURE_REUSSIE_EVENT = 'mm:ecriture-reussie';
+
+/**
  * Un 5xx sur une LECTURE est très majoritairement transitoire (pool Postgres saturé une fraction de seconde,
  * conteneur qui vient de redémarrer). Une seule reprise, après une courte pause, évite d'infliger un écran
  * d'erreur pour un hoquet. On ne rejoue QUE les requêtes idempotentes : rejouer un POST enverrait des messages
@@ -138,6 +145,16 @@ export type Refus401 = 'session' | 'etape' | 'code';
 
 export async function request<T>(path: string, init: RequestInit = {}, refus401: Refus401 = 'session'): Promise<T> {
   const method = (init.method ?? 'GET').toUpperCase();
+  const r = await requeteRejouee<T>(path, init, refus401, method);
+  // Une fenêtre sans `dispatchEvent` (le rendu serveur, les fenêtres simulées des tests de la console) n'a personne à
+  // prévenir : l'écriture a réussi, elle ne doit pas échouer pour un avis (relecture de la 4.4 f).
+  if (!RETRYABLE_METHODS.has(method) && typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+    window.dispatchEvent(new CustomEvent(ECRITURE_REUSSIE_EVENT, { detail: { chemin: path, methode: method } }));
+  }
+  return r;
+}
+
+async function requeteRejouee<T>(path: string, init: RequestInit, refus401: Refus401, method: string): Promise<T> {
   const canRetry = RETRYABLE_METHODS.has(method);
   try {
     return await attempt<T>(path, init, refus401);

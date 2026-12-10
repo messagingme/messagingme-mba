@@ -3,8 +3,11 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { OUTILS } from '../src/mcp/outils';
 import { outilsDuCsmConsole } from '../src/csm/console/outils';
-import { CIBLES_DES_ECRITURES, cibleDeLEcriture, ECRITURES_SANS_CIBLE } from '../src/csm/console/cibles';
-import { OBJETS_CSM, TESTID_CSM, TESTID_DES_REPERES, zoneCsm } from '../web/lib/partage/cibles-console';
+import {
+  CIBLES_DES_ECRITURES, cibleDeLEcriture, ECRITURES_SANS_CIBLE, ESSAI_DANS_LA_CONSOLE, GESTES_DES_ECRITURES, gesteDeLEcriture,
+} from '../src/csm/console/cibles';
+import { estUnGeste, lieLAppel, OBJETS_CSM, TESTID_CSM, TESTID_DES_REPERES, zoneCsm } from '../web/lib/partage/cibles-console';
+import { essayerAppel, type AgentRequetesRouteDeps } from '../src/http/agent-requetes';
 
 /**
  * CHAQUE ACTION DU CSM MONTRÉE LÀ OÙ ELLE SE FAIT (lot 4, livraison 4.4 c ; Julien à l'essai 369 : « quand l'agent fait
@@ -182,3 +185,81 @@ describe('les objets que le CSM nomme dans son texte', () => {
     expect(zoneCsm('objet:champ:_cache')).toBeUndefined();
   });
 });
+
+describe('4.4 f : le geste qu’une écriture laisse à la personne, et les liens qui le désignent', () => {
+  /** Les clés des liens d'un texte du CSM, telles que le panneau les lit (`repere:` retiré). */
+  const liensDe = (texte: string): string[] =>
+    [...texte.matchAll(/\]\((objet:[a-z_]+:[A-Za-z0-9_-]+|repere:[a-z_]+)\)/g)].map((m) => m[1]!.replace(/^repere:/, ''));
+  /** Pour chaque outil qui déclare un geste : des arguments, un résultat et un refus qui le font naître. */
+  const NAISSANCES: Record<string, [Record<string, unknown>, unknown, string | null]> = {
+    create_connector_system: [{}, { systeme: { id: ID }, cle: { a_coller: true } }, null],
+    update_connector_system: [{ system_id: ID }, { systeme: { id: ID }, cle: { a_coller: true } }, null],
+    create_connector_call: [{}, { appel: { id: ID, methode: 'POST' } }, null],
+    test_connector_call: [{ call_id: ID }, undefined, `un appel POST, qui écrit chez le client, ${ESSAI_DANS_LA_CONSOLE}`],
+  };
+
+  it('🔴 chaque geste déclaré vient d’un outil de la console, et chacun de ses liens est un geste que la console porte', () => {
+    expect(Object.keys(GESTES_DES_ECRITURES).sort()).toEqual(Object.keys(NAISSANCES).sort());
+    for (const [outil, [args, valeur, refus]] of Object.entries(NAISSANCES)) {
+      expect(outilsDuCsmConsole(), outil).toContain(outil);
+      const geste = gesteDeLEcriture(outil, args, valeur, refus);
+      expect(geste, outil).not.toBeNull();
+      const liens = liensDe(geste!);
+      expect(liens.length, outil).toBeGreaterThan(0);
+      for (const l of liens) {
+        const z = zoneCsm(l);
+        expect(z, `${outil} : ${l}`).toBeDefined();
+        expect(visable(z!.testid), `${outil} : ${l}`).toBe(true);
+        expect(estUnGeste(l), `${outil} : ${l}`).toBe(true);
+      }
+    }
+  });
+
+  it('🔴 chaque clé que le geste lit dans les arguments existe dans le schéma de son outil', () => {
+    const proprietes = new Map((OUTILS as ReadonlyArray<{ nom: string; entree?: { properties?: Record<string, unknown> } }>)
+      .map((o) => [o.nom, new Set(Object.keys(o.entree?.properties ?? {}))]));
+    const fautes: string[] = [];
+    for (const [nom, lecteur] of Object.entries(GESTES_DES_ECRITURES)) {
+      const lues = new Set<string>();
+      const args = new Proxy({}, { get: (_c, cle) => { if (typeof cle === 'string') lues.add(cle); return undefined; } });
+      const [, valeur, refus] = NAISSANCES[nom]!;
+      lecteur(args as Record<string, unknown>, valeur, refus);
+      for (const c of lues) if (!proprietes.get(nom)!.has(c)) fautes.push(`${nom} lit ${c}`);
+    }
+    expect(fautes).toEqual([]);
+  });
+
+  it('aucun geste quand rien ne reste à faire : une clé déjà là, un autre refus, un identifiant illisible', () => {
+    expect(gesteDeLEcriture('create_connector_system', {}, { systeme: { id: ID }, cle: { a_coller: false } }, null)).toBeNull();
+    expect(gesteDeLEcriture('create_connector_system', {}, { systeme: { id: ID }, cle: { a_coller: true } }, 'refusé')).toBeNull();
+    expect(gesteDeLEcriture('test_connector_call', { call_id: ID }, undefined, 'appel introuvable')).toBeNull();
+    expect(gesteDeLEcriture('test_connector_call', { call_id: ID }, undefined, null)).toBeNull();
+    expect(gesteDeLEcriture('create_connector_call', {}, { appel: { id: 'pas-un-uuid', methode: 'POST' } }, null)).toBeNull();
+    expect(gesteDeLEcriture('get_setup_state', {}, {}, null)).toBeNull();
+    // Un appel qui ne fait que lire : le CSM peut l'essayer lui-même.
+    expect(gesteDeLEcriture('create_connector_call', {}, { appel: { id: ID, methode: 'GET' } }, null)).toMatch(/faites-le vous-même/);
+  });
+
+  it('🔴 le refus d’essayer depuis Claude un appel qui écrit porte la phrase que le geste reconnaît', async () => {
+    const deps = { requetes: { parId: async () => ({ id: ID, methode: 'POST' }) } } as unknown as AgentRequetesRouteDeps;
+    const r = await essayerAppel(deps, OUI, ID, {}, { lectureSeule: true });
+    expect(r.ok).toBe(false);
+    expect(r.ok ? '' : r.erreur).toContain(ESSAI_DANS_LA_CONSOLE);
+  });
+
+  it('un geste se distingue d’une simple mention ; un appel lié se reconnaît à son identifiant exact', () => {
+    expect(estUnGeste('choisir_repondeur')).toBe(true);
+    expect(estUnGeste(`objet:appel_essayer:${ID}`)).toBe(true);
+    expect(estUnGeste(`objet:connecteur_cle:${ID}`)).toBe(true);
+    expect(estUnGeste(`objet:agent:${ID}`)).toBe(false);
+    expect(estUnGeste(`objet:appel:${ID}`)).toBe(false);
+    expect(lieLAppel(`Cliquez [« Essayer »](objet:appel_essayer:${ID}).`, ID)).toBe(true);
+    expect(lieLAppel(`Voici [l’appel](objet:appel:${ID}).`, ID)).toBe(true);
+    expect(lieLAppel(`Puis [« Enregistrer »](objet:appel_enregistrer:${ID}).`, ID)).toBe(true);
+    expect(lieLAppel(`Voici [l’appel](objet:appel:${ID}).`, OUI)).toBe(false);
+    expect(lieLAppel(`[le système](objet:connecteur:${ID})`, ID)).toBe(false);
+    expect(lieLAppel(`[x](objet:appel:${ID})`, 'pas-un-uuid')).toBe(false);
+    expect(zoneCsm(`objet:appel_enregistrer:${ID}`)).toEqual({ chemin: `/connecteurs?appel=${ID}`, testid: `appel-enregistrer-${ID}`, objet: true });
+  });
+});
+

@@ -166,6 +166,56 @@ export function cibleDeLEcriture(outil: string, args: Record<string, unknown>, v
   return lecteur(args, valeur);
 }
 
+/**
+ * La phrase du refus d'essayer, depuis Claude, un appel qui écrit (`essayerAppel`, `lectureSeule`) : la lecture du geste
+ * de `test_connector_call` la reconnaît. Un contrat entre ces deux textes, d'où une seule constante, ici : ce module ne
+ * tire que des modules partagés, et le refus l'importe.
+ */
+export const ESSAI_DANS_LA_CONSOLE = 's’essaie dans la console';
+
+/**
+ * 🔴 LE GESTE QU'UNE ÉCRITURE LAISSE À LA PERSONNE, AVEC LE LIEN EXACT À LUI ÉCRIRE (4.4 f, Julien : « la grande
+ * difficulté, c'est d'être fin [...] particulièrement si tu demandes au client de faire des trucs »). La consigne demandait
+ * déjà de lier chaque geste ; l'outil le dit au moment où le geste naît, identifiants compris, au lieu de compter sur le
+ * modèle pour les recopier. `refus` : le texte d'un outil qui a échoué, `null` sinon. `tests/csm-cibles.test.ts` exige
+ * que chaque lien écrit ici se résolve en une zone que la console porte.
+ */
+export type LecteurDeGeste = (args: Record<string, unknown>, valeur: unknown, refus: string | null) => string | null;
+
+/** La clé d'un système qui n'en a pas : son champ, puis son bouton. */
+function gesteDeLaCle(id: string | null, aColler: unknown): string | null {
+  if (id === null || aColler !== true) return null;
+  return `Geste qui reste à la personne : coller sa clé dans [le champ de la clé](objet:connecteur_cle:${id}), puis cliquer `
+    + `[« Enregistrer la clé »](objet:connecteur_cle_enregistrer:${id}). Écrivez-lui ces deux liens tels quels, jamais `
+    + 'l’adresse de la page : ils ouvrent l’écran et entourent le champ, puis le bouton. Relisez ensuite la clé avant d’activer le système.';
+}
+
+/** L'essai d'un appel : son « Essayer », après ses valeurs d'essai ; un appel qui écrit ne s'essaie que par la personne. */
+function gesteDEssai(id: string | null, methode: unknown): string | null {
+  if (id === null) return null;
+  const essayer = `[« Essayer »](objet:appel_essayer:${id})`;
+  const debut = methode === 'GET'
+    ? `Pour l’essayer, faites-le vous-même (test_connector_call), ou faites-lui cliquer ${essayer}`
+    : `Un appel qui écrit chez le client ne s’essaie que dans la console, par la personne : faites-lui cliquer ${essayer}`;
+  return `${debut}, après [ses valeurs d’essai](objet:appel_valeurs:${id}) s’il envoie des données. Son clic vous transmet `
+    + 'le résultat de lui-même : ne lui demandez pas ce qu’elle voit.';
+}
+
+export const GESTES_DES_ECRITURES: Readonly<Record<string, LecteurDeGeste>> = {
+  create_connector_system: (_args, v, refus) => (refus !== null ? null : gesteDeLaCle(uuid(lu(v, 'systeme', 'id')), lu(v, 'cle', 'a_coller'))),
+  update_connector_system: (args, v, refus) => (refus !== null ? null
+    : gesteDeLaCle(uuid(args.system_id, lu(v, 'systeme', 'id')), lu(v, 'cle', 'a_coller'))),
+  create_connector_call: (_args, v, refus) => (refus !== null ? null : gesteDEssai(uuid(lu(v, 'appel', 'id')), lu(v, 'appel', 'methode'))),
+  // Refusé parce que l'appel écrit (`lectureSeule`) : c'est la personne qui l'essaie, dans la console.
+  test_connector_call: (args, _v, refus) => (refus !== null && refus.includes(ESSAI_DANS_LA_CONSOLE) ? gesteDEssai(uuid(args.call_id), 'POST') : null),
+};
+
+/** Le geste que cette écriture laisse à la personne, en une phrase et ses liens, ou `null`. */
+export function gesteDeLEcriture(outil: string, args: Record<string, unknown>, valeur: unknown, refus: string | null): string | null {
+  const lecteur = Object.hasOwn(GESTES_DES_ECRITURES, outil) ? GESTES_DES_ECRITURES[outil] : undefined;
+  return lecteur === undefined ? null : lecteur(args, valeur, refus);
+}
+
 /** Les types d'objets que le CSM lie dans son texte, tels que la consigne les lui présente. */
 export function objetsPourLaConsigne(): string {
   return Object.entries(OBJETS_CSM).map(([type, o]) => `${type} (${o.quoi})`).join(', ');

@@ -98,7 +98,7 @@ const page = (): string => adresseEcran(LISTES.connecteurs);
 /** Une clé proposée à Claude : refusée, avec ce qu'il faut faire à la place. */
 const PHRASE_CLE = 'une clé, un jeton, un mot de passe ou un secret de client ne passe jamais par Claude : la personne le '
   + 'colle sur la page Connecteurs API de la console (le système déplié, « Nouveau jeton », « Nouveau mot de passe » ou '
-  + '« Nouveau secret client », puis « Remplacer »)';
+  + '« Nouveau secret client », puis « Enregistrer la clé », ou « Remplacer » si une clé l’était déjà)';
 const phraseCle = (inconnues: readonly string[]): string | undefined =>
   (inconnues.some((k) => /secret|key|cle|token|jeton|password|mot_de_passe/i.test(k)) ? PHRASE_CLE : undefined);
 
@@ -163,8 +163,10 @@ function cleDe(s: SourceVue): { a_coller: false } | { a_coller: true; page: stri
     a_coller: true, page: page(),
     consigne: `Écris ce lien EN ENTIER à la personne, seul sur sa ligne : ${page()} . Sur la page Connecteurs API, elle clique le `
       + `système « ${s.label} » pour le déplier, vérifie l'adresse affichée sous le champ (c'est là que la clé partira), colle `
-      + `sa clé dans ${champ} et clique « Remplacer », puis « Activer ». Aucun agent ne l'appelle avant ; la clé ne passe `
-      + 'jamais par Claude.',
+      + `sa clé dans ${champ} et clique « Enregistrer la clé » (le bouton ne dit « Remplacer » qu'une fois une clé enregistrée). `
+      + 'Relis-la ensuite (list_connector_systems, aAuthentification), puis active toi-même le système s’il est en brouillon '
+      + '(update_connector_system, status active) : aucun agent ne l’appelle avant. Un système désactivé ne se réactive qu’à '
+      + 'sa demande. La clé ne passe jamais par Claude.',
   };
 }
 

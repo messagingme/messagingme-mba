@@ -119,6 +119,40 @@ test.describe('Connecteurs : chaque appel chez son système', () => {
     await page.getByTestId(`source-secret-${ESSAI}`).press('Enter');
     await expect.poll(() => patches.length).toBe(1);
     expect(patches[0]).toMatchObject({ authSecret: 'cle-d-essai' });
+    // L'aide sous le champ nomme le même bouton (relecture de la 4.4 e : elle disait encore « Remplacer »).
+    await expect(page.getByTestId(`source-secret-aide-${ESSAI}`)).toContainText('« Enregistrer la clé »');
+  });
+
+  test('🔴 4.4 f : `?appel=` ne déplie qu’une fois : le système que la personne déplie ensuite reste ouvert après une écriture', async ({ page }) => {
+    await mock(page);
+    await page.goto(`/connecteurs?appel=${RQ_ESSAI}`);
+    // Le contenu d'un système (`source-<id>`) n'existe que déplié ; son cadre, toujours.
+    await expect(page.getByTestId(`source-${ESSAI}`)).toBeVisible();
+    await page.getByTestId(`source-ligne-${PROD}`).click();
+    await expect(page.getByTestId(`source-${PROD}`)).toBeVisible();
+    await page.getByTestId(`requete-editer-${RQ_PROD}`).click();
+    await page.getByTestId('requete-enregistrer').click();
+    // Après l'écriture, la page relit ses appels (et leurs systèmes) : l'adresse ne redéplie pas le système d'essai.
+    await page.waitForTimeout(800);
+    await expect(page.getByTestId(`source-${PROD}`)).toBeVisible();
+    await expect(page.getByTestId(`source-${ESSAI}`)).toHaveCount(0);
+  });
+
+  test('🔴 4.4 f : une clé déjà enregistrée ne se remplace pas par Entrée, seulement par « Remplacer »', async ({ page }) => {
+    await mock(page);
+    const patches: unknown[] = [];
+    await page.route('**/api/backend/**/agent-sources**', async (route) => {
+      if (route.request().method() === 'PATCH') { patches.push(route.request().postDataJSON()); return route.fulfill({ status: 200, contentType: 'application/json', body: '{}' }); }
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ sources: [SOURCES[1]] }) });
+    });
+    await page.goto(`/connecteurs?source=${ESSAI}`);
+    await expect(page.getByTestId(`connecteur-cle-enregistrer-${ESSAI}`)).toHaveText('Remplacer');
+    await page.getByTestId(`source-secret-${ESSAI}`).fill('une-autre-cle');
+    await page.getByTestId(`source-secret-${ESSAI}`).press('Enter');
+    await page.waitForTimeout(800);
+    expect(patches).toEqual([]);
+    await page.getByTestId(`connecteur-cle-enregistrer-${ESSAI}`).click();
+    await expect.poll(() => patches.length).toBe(1);
   });
 
   test('🔴 le bloc « Appel API » nomme le système de chaque appel', async ({ page }) => {

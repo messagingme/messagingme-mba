@@ -209,6 +209,37 @@ l'écran à ce moment-là, pas laisser le client le faire tout seul ».
   son libellé exact ; ce qui est raconté colle à ce qu'on voit (un objet gardé se lie, avec la raison de le garder).
 - Essai réel : Julien rejoue le branchement d'un CRM ; chaque geste qui lui revient s'ouvre et s'entoure.
 
+### 4.4 f Le résultat d'« Essayer » remonte au CSM, et le geste demandé passe d'abord (Julien, 2026-12-10)
+
+Vu à l'essai : après « cliquez Essayer », le CSM demandait à Julien ce qu'il voyait. Julien : « le mieux serait que le CSM
+voie lui-même le résultat » ; « la grande difficulté, c'est d'être fin [...] particulièrement si tu demandes au client de
+faire des trucs ». Et la relecture de la 4.4 e a laissé sept jaunes, qui partent avec cette livraison.
+
+- **L'essai transmis.** Quand le dernier message du CSM lie un appel (`appel`, `appel_essayer`, `appel_valeurs`) et que
+  la personne clique son « Essayer », le panneau transmet le résultat à une route de la séance (`/essai`) : le statut, la
+  durée, l'erreur, l'aperçu borné de la réponse, les chemins lus, l'adresse aux paramètres secrets masqués, jamais les
+  en-têtes ni le corps envoyé, et si l'écran porte des changements non enregistrés. Il entre au fil (une entrée `essai`),
+  que le modèle lit encadré comme une donnée et qui compte comme une lecture de tiers (une écriture qui suit attend
+  l'accord, comme après `test_connector_call`). Le CSM répond aussitôt. Rien ne part si le CSM travaille ou ne l'a pas
+  demandé.
+- **Le geste d'abord, et rien d'office hors de propos.** Un message neuf ouvre d'office son lien de GESTE (un repère, la
+  clé et son bouton, Activer, « Essayer », les valeurs d'essai, l'enregistrement d'un appel) avant toute autre mention ;
+  il n'ouvre rien quand un outil le suit, ni depuis la page du oui. Une cible qui n'arrive pas à l'écran le dit au lieu
+  d'attendre deux minutes.
+- **Le geste déclaré par l'outil, pas laissé à la consigne.** Une écriture qui laisse un geste à la personne le dit dans
+  son résultat, avec le lien exact à lui écrire : la clé d'un système sans clé, l'« Essayer » d'un appel qui écrit, et le
+  refus de `test_connector_call` pour un tel appel. Tenu par un test : chaque lien déclaré se résout en une zone que la
+  console porte.
+- **La saisie protégée.** L'éditeur d'un appel déclare son brouillon non enregistré (ses onglets démontent leurs champs,
+  « Essayer » compris) ; ailleurs, un champ texte touché retient l'écran jusqu'à la prochaine écriture réussie de la page,
+  et une case ou une liste ne le retient plus.
+- **Les jaunes de la 4.4 e.** « Remplacer » ne se dit plus là où rien n'est à remplacer (l'aide sous le champ, les
+  outils des connecteurs, `features.md`) ; Entrée ne remplace pas une clé déjà enregistrée ; `?source=` et `?appel=` ne
+  déplient qu'une fois ; le CSM n'active qu'un système en brouillon, jamais un système désactivé, et les recettes de
+  Claude Code l'activent aussi.
+- Essai réel : Julien rejoue l'essai d'un appel qui écrit ; il clique « Essayer », le CSM lit la réponse et enchaîne sans
+  rien lui demander.
+
 ### 4.5 La mise en service dans `src/csm/` (les modes 1 et 2)
 
 - Le texte de la compétence `mise-en-service` devient une source de `src/csm/`, d'où la compétence se génère ; la

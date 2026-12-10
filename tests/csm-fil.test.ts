@@ -3,7 +3,9 @@ import {
   accordAttendu, annulerLesAppelsEnAttente, appelsEnAttente, filSchema, filVersMessages, LECTURES_DE_TIERS, raisonDAccord,
   reduireLesAnciens, RESULTAT_ANNULE, RESULTAT_INCONNU, RESULTAT_MAX, RESULTAT_REDUIT, RESULTATS_GARDES, suiteDue,
   texteDeTiersEnContexte, tronquer, vueDuFil, type EntreeFil, type EntreeOutil,
+  APERCU_ESSAI_MAX, ESSAI_MAX, INTRO_ESSAI, texteDeLEssai, type EntreeEssai, type EssaiConsole,
 } from '../src/csm/console/fil';
+import { blocResultatOutil } from '../src/agent/prompt';
 import { outilsDuCsmConsole } from '../src/csm/console/outils';
 
 /**
@@ -167,5 +169,63 @@ describe('un fil écrit avant la 4.4', () => {
     expect(lu.success).toBe(true);
     expect(lu.data?.[0]).toMatchObject({ montrer: null, emmener: '/accueil' });
     expect(vueDuFil(lu.data!)[0]).toMatchObject({ montrer: null });
+  });
+});
+
+describe('l’essai fait dans la console (4.4 f)', () => {
+  const REQ = '33333333-3333-4333-8333-333333333333';
+  const base: EssaiConsole = {
+    requete_id: REQ, nom: 'Créer la demande', non_enregistre: false, ok: true, statut: 201, duree_ms: 340, erreur: null,
+    methode: 'POST', adresse: 'https://crm.client.fr/demandes?api_key=••••', apercu: '{"id":"d-42"}', chemins: ['id'],
+  };
+  const essai = (id: string, resultat = texteDeLEssai(base)): EntreeEssai =>
+    ({ id, role: 'essai', requete_id: REQ, nom: 'Créer la demande', ok: true, statut: 201, resultat, le: LE });
+
+  it('le modèle le lit comme un message de la personne : une phrase fixe, puis le résultat encadré comme une donnée', () => {
+    const [m] = filVersMessages([essai('e1')]);
+    expect(m!.role).toBe('user');
+    expect(m!.content).toMatch(/^La console vous transmet l’essai/);
+    expect(m!.content).toContain(blocResultatOutil(texteDeLEssai(base)));
+    // La phrase fixe ne porte rien de l'appel : le cache la relit à l'identique, et le texte du client reste dans le bloc.
+    expect(INTRO_ESSAI).not.toContain('Créer la demande');
+  });
+
+  it('son texte dit l’appel, ce qui est parti, la réponse, ses chemins et son aperçu ; un échec, sa raison', () => {
+    const t = texteDeLEssai(base);
+    expect(t).toContain(`Appel : « Créer la demande » (${REQ})`);
+    expect(t).toContain('Envoyé : POST https://crm.client.fr/demandes?api_key=••••');
+    expect(t).toContain('Réponse : HTTP 201, en 340 ms');
+    expect(t).toContain('Chemins lus dans la réponse (1) : id');
+    expect(t).toContain('{"id":"d-42"}');
+    expect(t).not.toMatch(/NON ENREGISTRÉS/);
+    const echec = texteDeLEssai({ ...base, ok: false, statut: null, erreur: 'le système n’a pas répondu', apercu: null, chemins: [] });
+    expect(echec).toContain('Échec : le système n’a pas répondu');
+    expect(texteDeLEssai({ ...base, non_enregistre: true })).toMatch(/NON ENREGISTRÉS[\s\S]*« Enregistrer »/);
+  });
+
+  it('il est borné : l’aperçu à son plafond, et le texte entier au sien', () => {
+    const long = texteDeLEssai({ ...base, apercu: 'x'.repeat(APERCU_ESSAI_MAX * 3), chemins: Array.from({ length: 200 }, (_, i) => `chemin.${'y'.repeat(200)}.${i}`) });
+    expect(long.length).toBeLessThanOrEqual(ESSAI_MAX + 200);
+    expect(long).toContain('tronqué');
+  });
+
+  it('il compte comme une lecture de tiers (la réponse du système du client) tant qu’il est entier', () => {
+    expect(texteDeTiersEnContexte([client('c1'), essai('e1')])).toBe(true);
+    expect(raisonDAccord('update_agent', [client('c1'), essai('e1')])).toBe('ecriture_apres_lecture');
+    expect(texteDeTiersEnContexte([client('c1'), essai('e1', RESULTAT_REDUIT)])).toBe(false);
+  });
+
+  it('il se réduit comme un résultat d’outil, et la suite est due après lui', () => {
+    const fil: EntreeFil[] = [...Array.from({ length: RESULTATS_GARDES }, (_, i) => outil(`o${i}`, `a${i}`, 'fait')), essai('e1')];
+    const vieux: EntreeFil[] = [essai('e0'), ...fil];
+    const r = reduireLesAnciens(vieux);
+    expect((r[0] as EntreeEssai).resultat).toBe(RESULTAT_REDUIT);
+    expect((r[r.length - 1] as EntreeEssai).resultat).not.toBe(RESULTAT_REDUIT);
+    expect(suiteDue([csm('m1', [], 'Cliquez Essayer'), essai('e1')])).toBe(true);
+  });
+
+  it('le panneau en voit le nom, l’issue et le statut, jamais le résultat ; il se relit en base', () => {
+    expect(vueDuFil([essai('e1')])).toEqual([{ id: 'e1', role: 'essai', nom: 'Créer la demande', ok: true, statut: 201, le: LE }]);
+    expect(filSchema.safeParse([essai('e1')]).success).toBe(true);
   });
 });

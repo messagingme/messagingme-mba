@@ -237,7 +237,7 @@ const RETOUR: Niveau = {
     verifiePar: 'list_automations',
   }],
   outils: [
-    'list_connector_systems', 'create_connector_system', 'list_connector_calls', 'create_connector_call',
+    'list_connector_systems', 'create_connector_system', 'update_connector_system', 'list_connector_calls', 'create_connector_call',
     'get_scenario', 'update_scenario', 'simulate_scenario', 'propose_go_live', 'get_go_live',
   ],
   gestesDeLaPersonne: [

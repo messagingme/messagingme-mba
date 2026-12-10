@@ -4,15 +4,16 @@ import { etatDuBudget, solderLePas, voieDuPas, type DepsBudgetCsm, type EtatBudg
 import type { AppelantCsm, ExecuteurOutilsCsm, ResultatOutilCsm } from './executeur';
 import {
   accordAttendu, annulerLesAppelsEnAttente, appelsEnAttente, filVersMessages, MAX_ENTREES, MAX_PAS_PAR_MESSAGE, nouvelId,
-  raisonDAccord, reduireLesAnciens, RESULTAT_INCONNU, RESULTAT_REFUSE, suiteDue, tronquer, vueDuFil,
-  type AppelDuCsm, type AppelEnAttente, type EntreeFil, type EntreeOutil, type RaisonDAccord, type VueEntree,
+  raisonDAccord, reduireLesAnciens, RESULTAT_INCONNU, RESULTAT_REFUSE, suiteDue, texteDeLEssai, tronquer, vueDuFil,
+  type AppelDuCsm, type AppelEnAttente, type EntreeFil, type EntreeOutil, type EssaiConsole, type RaisonDAccord, type VueEntree,
 } from './fil';
 import {
   ARGS_DE_SEANCE, cheminDEmmener, cheminDeLaConsole, outilsDeSeanceExposes, outilsDuCsmConsole, type NomOutilDeSeance,
 } from './outils';
 import type { ChangementSeance, SeanceCsm, SeanceCsmStore } from './seance-store.pg';
 import { cheminDuRepere, repere } from '../reperes';
-import { cibleDeLEcriture } from './cibles';
+import { cibleDeLEcriture, gesteDeLEcriture } from './cibles';
+import { lieLAppel } from '../../../web/lib/partage/cibles-console';
 
 /**
  * UN PAS DU CSM DE LA CONSOLE (lot 4, livraison 4.2). Le navigateur mène la boucle, un pas par requête : un pas fait SOIT
@@ -57,7 +58,9 @@ export type IssueCsm =
   | { issue: 'introuvable' }
   | { issue: 'pleine' }
   | { issue: 'budget'; cause: 'credit' | 'plafond' }
-  | { issue: 'modele' };
+  | { issue: 'modele' }
+  /** Un essai de la console que le dernier message du CSM n'a pas demandé (4.4 f) : rien n'entre, rien ne se paie. */
+  | { issue: 'non_demande' };
 
 /** Le bail d'un pas : plus long qu'un pas (au plus une minute et demie, `PAS_MAX_MS`), prolongé à chaque écriture. */
 export const BAIL_SECONDES = 150;
@@ -120,11 +123,44 @@ async function sousBail(
  * compte des pas repart. L'écran n'entre que vérifié : un chemin de la console, jamais un texte libre du corps.
  */
 export async function ecrireMessage(deps: DepsPasCsm, qui: AppelantCsm, texte: string, ecran: EcranAffiche | null): Promise<IssueCsm> {
+  const chemin = ecran === null ? null : cheminDeLaConsole(ecran.chemin, deps.appUrl);
+  return ajouterDeLaPersonne(deps, qui, null, (le) => ({ id: nouvelId(), role: 'client', texte, ecran: chemin, le }));
+}
+
+/**
+ * L'essai que la personne vient de faire dans la console (4.4 f, Julien : « le CSM voit lui-même le résultat ») : il entre
+ * comme un message d'elle, et le pas suivant le fait lire au modèle. 🔴 SEULEMENT S'IL L'A DEMANDÉ : le dernier message du
+ * CSM lie cet appel (`lieLAppel`, la même règle que le panneau). Sinon rien n'entre, et aucun pas ne se paie.
+ */
+export async function ecrireEssai(deps: DepsPasCsm, qui: AppelantCsm, essai: EssaiConsole): Promise<IssueCsm> {
+  return ajouterDeLaPersonne(deps, qui, essai.requete_id, (le) => ({
+    id: nouvelId(), role: 'essai', requete_id: essai.requete_id, nom: essai.nom, ok: essai.ok, statut: essai.statut,
+    resultat: texteDeLEssai(essai), le,
+  }));
+}
+
+/** Le dernier message du CSM qui a parlé (un message sans texte n'appelle que des outils). */
+function dernierTexteDuCsm(fil: readonly EntreeFil[]): string | null {
+  for (let i = fil.length - 1; i >= 0; i--) {
+    const e = fil[i]!;
+    if (e.role === 'csm' && e.texte !== null && e.texte.trim() !== '') return e.texte;
+  }
+  return null;
+}
+
+/**
+ * Ce qui vient de la personne (un message, un essai) : les appels qui n'ont pas commencé s'annulent (l'ordre que le modèle
+ * exige), les anciens résultats se réduisent (ici seulement : entre deux pas, le fil ne change qu'à sa fin, et le cache le
+ * relit), et le compte des pas repart. `essaiDe` : l'appel dont l'essai n'entre que si le CSM l'a demandé.
+ */
+async function ajouterDeLaPersonne(
+  deps: DepsPasCsm, qui: AppelantCsm, essaiDe: string | null, entree: (le: string) => EntreeFil,
+): Promise<IssueCsm> {
   return sousBail(deps, qui, async (seance, ecrire) => {
     if (seance.fil.length >= MAX_ENTREES) return { issue: 'pleine' };
+    if (essaiDe !== null && !lieLAppel(dernierTexteDuCsm(seance.fil) ?? '', essaiDe)) return { issue: 'non_demande' };
     const le = maintenantDe(deps).toISOString();
-    const chemin = ecran === null ? null : cheminDeLaConsole(ecran.chemin, deps.appUrl);
-    const fil = reduireLesAnciens([...annulerLesAppelsEnAttente(seance.fil, le), { id: nouvelId(), role: 'client' as const, texte, ecran: chemin, le }]);
+    const fil = reduireLesAnciens([...annulerLesAppelsEnAttente(seance.fil, le), entree(le)]);
     await ecrire({ fil, pasDepuisMessage: 0 });
     return { issue: 'ok', suite: true };
   });
@@ -239,7 +275,11 @@ async function executerUnAppel(deps: DepsPasCsm, qui: AppelantCsm, appel: AppelD
  * (la fin d'un long résultat est coupée) : il n'a pas à rouvrir l'écran, il en parle. ⚠️ Dite comme une intention
  * (relecture de la 4.4 c) : le panneau la retient pendant une saisie dans la page, et au téléphone.
  */
-function avecSaCible(outil: string, args: Record<string, unknown>, r: ResultatOutilCsm): ResultatDuPas {
+function avecSaCible(outil: string, args: Record<string, unknown>, r0: ResultatOutilCsm): ResultatDuPas {
+  // Le geste que l'action laisse à la personne, liens exacts compris (4.4 f), même sur un refus (l'essai d'un appel qui
+  // écrit revient à la personne) ; en tête lui aussi, sous la ligne de l'écran.
+  const geste = gesteDeLEcriture(outil, args, r0.valeur, r0.erreur ? r0.texte : null);
+  const r: ResultatOutilCsm = geste === null ? r0 : { ...r0, texte: `${geste}\n${r0.texte}` };
   if (r.erreur) return r;
   const c = cibleDeLEcriture(outil, args, r.valeur);
   if (c === null) return r;

@@ -70,6 +70,8 @@ export const TESTID_CSM = {
   /** Le bouton « Essayer » d'un appel ouvert, et ses données envoyées avec leurs valeurs d'essai. */
   appelEssayer: (id: string): string => `appel-essayer-${id}`,
   appelValeurs: (id: string): string => `appel-valeurs-${id}`,
+  /** Le bouton « Enregistrer » d'un appel ouvert en édition (4.4 f) : un essai fait sur des changements non enregistrés. */
+  appelEnregistrer: (id: string): string => `appel-enregistrer-${id}`,
   /** L'en-tête d'une conversation ouverte de l'Inbox (qui la tient). */
   conversationEntete: (id: string): string => `conversation-entete-${id}`,
   /** La carte du numéro WhatsApp de l'Accueil, quand l'espace en a un. */
@@ -98,8 +100,11 @@ export interface CibleConsole {
 }
 
 const enc = encodeURIComponent;
-/** La page du oui : un chemin seul, que le contrôle du vouvoiement ne prend pas pour l'impératif « mets-en ». */
-const PAGE_DU_OUI = '/mise-en-ligne';
+/**
+ * La page du oui : un chemin seul, que le contrôle du vouvoiement ne prend pas pour l'impératif « mets-en ». Le panneau
+ * n'en emmène jamais d'office (4.4 f) : son bouton est le geste qui reste.
+ */
+export const PAGE_DU_OUI = '/mise-en-ligne';
 
 /** Les adresses de la console que les cibles ouvrent ; un identifiant y entre encodé. */
 export const CHEMIN_CSM = {
@@ -184,6 +189,10 @@ export const OBJETS_CSM = {
     quoi: 'les données qu’un appel envoie et leurs valeurs d’essai (un numéro à remplacer, par exemple)',
     cible: (id: string): CibleConsole => ({ chemin: CHEMIN_CSM.appel(id), testid: TESTID_CSM.appelValeurs(id) }),
   },
+  appel_enregistrer: {
+    quoi: 'le bouton « Enregistrer » d’un appel ouvert en édition (rien de ce qui est changé à l’écran n’est gardé avant son clic)',
+    cible: (id: string): CibleConsole => ({ chemin: CHEMIN_CSM.appel(id), testid: TESTID_CSM.appelEnregistrer(id) }),
+  },
   agent_outils: {
     quoi: 'les outils d’un agent IA, dans l’onglet Outils de sa fiche',
     cible: (id: string): CibleConsole => ({ chemin: CHEMIN_CSM.agent(id, 'outils'), testid: TESTID_CSM.agentContenu(id, 'outils') }),
@@ -201,7 +210,8 @@ export const OBJETS_CSM = {
     cible: (id: string): CibleConsole => ({ chemin: CHEMIN_CSM.agent(id, 'objectif'), testid: TESTID_CSM.agentContenu(id, 'objectif') }),
   },
   champ: {
-    quoi: 'un champ de la fiche contact, par sa clé (pas un uuid), dans la liste des champs',
+    quoi: 'un champ CRÉÉ de la fiche contact (`list_fields`), par sa clé (pas un uuid), dans la liste des champs ; les champs'
+      + ' de base (prénom, nom, e-mail) n’y ont pas de ligne',
     cible: (cle: string): CibleConsole => ({ chemin: CHEMIN_CSM.champs, testid: TESTID_CSM.champLigne(cle) }),
   },
   contact: {
@@ -214,6 +224,18 @@ export type TypeObjetCsm = keyof typeof OBJETS_CSM;
 
 /** Les objets désignés par une CLÉ (`[A-Za-z0-9_-]`) plutôt que par un uuid : un champ se nomme par sa clé. */
 const OBJETS_A_CLE: ReadonlySet<string> = new Set<TypeObjetCsm>(['champ']);
+
+/**
+ * Les objets qui désignent un GESTE de la personne (un champ à remplir, un bouton à cliquer), comme les repères : un message
+ * neuf du CSM ouvre d'office le premier de ses liens de geste avant toute autre mention (4.4 f, Julien : « être précis,
+ * particulièrement si tu demandes au client de faire des trucs »).
+ */
+const OBJETS_GESTES: ReadonlySet<string> = new Set<TypeObjetCsm>([
+  'connecteur_cle', 'connecteur_cle_enregistrer', 'connecteur_activer', 'appel_essayer', 'appel_valeurs', 'appel_enregistrer',
+]);
+
+/** Les objets d'un appel : un lien vers l'un d'eux dans le dernier message du CSM lui fait attendre son essai (4.4 f). */
+const OBJETS_DE_L_APPEL = ['appel', 'appel_essayer', 'appel_valeurs', 'appel_enregistrer'] as const satisfies readonly TypeObjetCsm[];
 
 /** Une zone que le panneau sait entourer : sa page (`null` : celle qui est ouverte), son élément, et si c'est un objet. */
 export interface ZoneCsm {
@@ -241,4 +263,19 @@ export function zoneCsm(cle: string): ZoneCsm | undefined {
   }
   const r = repereCsm(cle);
   return r === undefined ? undefined : { chemin: r.chemin, testid: r.testid, objet: false };
+}
+
+/** La clé d'un lien (un repère, ou un objet) désigne-t-elle un geste de la personne plutôt qu'une simple mention ? */
+export function estUnGeste(cle: string): boolean {
+  const m = CLE_OBJET.exec(cle);
+  return m === null ? repereCsm(cle) !== undefined : OBJETS_GESTES.has(m[1]!);
+}
+
+/**
+ * Le texte du CSM lie-t-il CET appel (lui, son « Essayer », ses valeurs d'essai, son enregistrement) ? C'est la condition
+ * pour que son essai lui soit transmis (4.4 f), au panneau comme à la route : un essai qu'il n'a pas demandé ne lui coûte rien.
+ */
+export function lieLAppel(texte: string, requeteId: string): boolean {
+  if (!estIdCsm(requeteId)) return false;
+  return OBJETS_DE_L_APPEL.some((type) => texte.includes(`](objet:${type}:${requeteId})`));
 }

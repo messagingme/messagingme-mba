@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { blocsDuCsm, premierRepere, segmentsDuCsm } from '../web/lib/csm-texte';
+import { blocsDuCsm, lienAOuvrir, liensDuCsm, premierRepere, segmentsDuCsm } from '../web/lib/csm-texte';
 
 /**
  * LE TEXTE DU CSM DANS LE PANNEAU (lot 4, livraison 4.3) : le modèle colle ses listes au texte qui les annonce, et numérote
@@ -74,5 +74,25 @@ describe('la première phrase liée d’un message, comme le panneau la rend', (
     expect(premierRepere('[](repere:choisir_repondeur) et rien', connu)).toBeNull();
     expect(premierRepere('## [Le titre](repere:choisir_repondeur)\n- [un point](repere:brancher_numero)', connu)).toBe('choisir_repondeur');
     expect(premierRepere('Rien de lié.', connu)).toBeNull();
+  });
+});
+
+describe('4.4 f : le lien qu’un message neuf ouvre d’office (Julien : « particulièrement si tu demandes au client de faire des trucs »)', () => {
+  const A = '0f8c2a4e-1b3d-4c5e-8f9a-0b1c2d3e4f5a';
+  const connu = (cle: string) => cle.startsWith('objet:') || cle === 'mettre_en_ligne';
+  const geste = (cle: string) => cle === 'mettre_en_ligne' || cle.startsWith('objet:appel_essayer:');
+
+  it('le premier lien de GESTE passe avant une mention, et son rang nomme la phrase d’où part la flèche', () => {
+    const texte = `Votre [scénario](objet:scenario:${A}) partira : cliquez [« Mettre en ligne »](repere:mettre_en_ligne).`;
+    expect(lienAOuvrir(texte, connu, geste)).toEqual({ cle: 'mettre_en_ligne', rang: 1 });
+    expect(liensDuCsm(texte, connu)).toEqual([`objet:scenario:${A}`, 'mettre_en_ligne']);
+  });
+
+  it('sans geste, le premier lien ; sans lien connu, rien', () => {
+    expect(lienAOuvrir(`L’[agent](objet:agent:${A}) et l’[appel](objet:appel:${A}).`, connu, geste)).toEqual({ cle: `objet:agent:${A}`, rang: 0 });
+    expect(lienAOuvrir('[x](repere:inconnu), rien d’autre.', connu, geste)).toBeNull();
+    // Le rang compte les liens CONNUS, comme le rendu numérote ses boutons : une clé inconnue n'en prend pas.
+    expect(lienAOuvrir(`[x](repere:inconnu) puis [« Essayer »](objet:appel_essayer:${A})`, connu, geste)).toEqual({ cle: `objet:appel_essayer:${A}`, rang: 0 });
+    expect(premierRepere(`[a](objet:agent:${A}) [b](repere:mettre_en_ligne)`, connu)).toBe(`objet:agent:${A}`);
   });
 });

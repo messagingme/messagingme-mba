@@ -68,6 +68,42 @@ n'en sait rien. À reprendre dans la session « Reprise CSM virtuel », lot 4 :
 - **Deux onglets sur la même séance ouvrent deux fois l'écran où le CSM emmène** (chacun son `router.push`) : le bail
   sérialise les pas, rien ne se fait deux fois côté serveur ; seule la navigation se répète.
 
+## 🟡 Le CSM de la console, livraison 4.4 f : ce que la relecture a laissé (2026-12-10, aucun rouge)
+
+À emporter avec la prochaine livraison de fonctionnalité du lot 4 ; l'essai réel de Julien dira lesquels mordent d'abord.
+
+- **Un essai demandé peut ne pas partir, sans un mot** : la règle ne lit que le DERNIER texte du CSM. « Cliquez Essayer »
+  suivi d'un outil, puis « C'est noté » : le clic ne transmet rien (409 côté route, silence côté panneau). Pour fermer :
+  lire tous les textes du CSM depuis la dernière entrée de la personne (message ou essai), une seule fonction partagée par
+  la route et le panneau.
+- **D'autres essais se perdent sans note** : un clic pendant un pas ou la pause de 3 s (`enMarche`), juste après un
+  remontage (`seanceLue` encore nulle), ou panneau fermé (il est démonté) ; au téléphone, la feuille couvre la page, donc
+  la transmission ne marche jamais. Pour fermer : la note « dites-lui ce qu'il a donné » dans ces cas, et une file d'essai
+  tenue par le module pour le panneau fermé.
+- **Le brouillon déclaré ne protège pas d'un remontage de la page** (`CSM_ECRAN_A_JOUR_EVENT` ne lit que la saisie en
+  cours ; `emmener` et `montrer` ignorent la saisie) : un `update_connector_call` accordé pendant que l'appel porte des
+  changements non enregistrés les fait perdre. Pour fermer : `pageModifiee()` aussi devant le remontage.
+- **La liste des écritures « qui n'enregistrent rien » est incomplète** (`ECRITURE_SANS_ENREGISTREMENT`) : `/essai` d'une
+  adresse, `js-test`, `test-link`, la lecture d'une conversation, `traduire`, `transcrire`, l'assistant, le bot d'aide,
+  `/moi/accueil`. Une question au bot d'aide oublie un sujet tapé sur Support. Pour fermer : n'oublier que les champs du
+  formulaire qui a écrit, ou une liste blanche des écritures qui enregistrent.
+- **Une adresse sans paramètre ne remet pas à zéro la mémoire de `?source=` et `?appel=`** : `?appel=A`, puis
+  `/connecteurs`, puis de nouveau `?appel=A` ne redéplie rien. Pour fermer : remettre la mémoire à `null` sans paramètre.
+- **Le geste est choisi même quand sa zone ne peut pas se montrer** : `appel_valeurs` vit dans l'onglet Données, que
+  « Essayer » quitte ; `mettre_en_ligne` n'a pas de chemin. Pour fermer : préférer un geste dont la zone est affichée ou
+  ouvrable, sinon la mention.
+- **La note « pas affiché » sort à tort** quand la personne a changé d'écran elle-même pendant les deux minutes d'un cadre.
+- **Dans le texte d'un essai, les chemins passent avant l'aperçu** : 200 chemins peuvent couper tout l'aperçu à 9 000
+  caractères. Pour fermer : l'aperçu d'abord, les chemins bornés ensuite.
+- **La consigne fait suivre « Geste qui reste… », une phrase lue dans un résultat d'outil** : un texte de tiers peut la
+  contrefaire (portée bornée : des liens de la console, aucun clic) ; et `cle.consigne` de `create_connector_system` dit
+  encore d'écrire l'adresse de la page, que le geste interdit. Pour fermer : une consigne console-aware dans `cleDe`, et
+  « Geste qui reste » reconnu par sa position en tête, pas par sa phrase.
+- **« N'activer qu'un système en brouillon » n'est tenu que par la consigne** : `update_connector_system` réactive un
+  système coupé exprès si le modèle s'en écarte. Pour fermer : refuser `status: active` sur un `disabled` depuis la séance.
+- **Hors de l'éditeur d'un appel, une liste ou une case modifiée ne retient plus l'écran** (le compromis de la 4.4 f) :
+  d'autres formulaires gagneraient à déclarer leur brouillon comme l'éditeur d'un appel.
+
 ## 🟡 Le CSM de la console, livraisons 4.4 d et 4.4 e : ce qui reste (2026-12-10)
 
 - **La fiche d'aide « Brancher un connecteur API »** ne dit pas qu'un système déclaré par l'assistant arrive sans clé : la
@@ -85,14 +121,9 @@ n'en sait rien. À reprendre dans la session « Reprise CSM virtuel », lot 4 :
   le graphe entier sans version (`web/lib/api/scenarios.ts`), et se vide au démontage. La 4.4 c ne l'ouvre plus d'office
   (le scénario se montre dans sa liste) ; pour fermer : passer l'`empreinte` dans le PATCH du builder (un 409 au lieu
   d'écraser).
-- **Une ligne hors de la page affichée n'est pas entourée, sans note** : un contact créé hors de la première page de la
-  liste, un scénario dans un dossier filtré, un builder déjà ouvert. Pour fermer : une note du panneau quand la cible
-  n'apparaît pas dans les quelques secondes.
 - **L'Inbox et les Scénarios n'appliquent leur paramètre d'adresse qu'au montage** (`?c=`, `?open=`) : une conversation
   ouverte reste affichée quand l'adresse passe à une autre. La cible nommant son objet, rien de faux n'est entouré.
 - **`CHEMIN_CSM` recopie `LISTES` et `ECRANS`** (`src/mcp/ecran.ts`) : deux listes d'adresses à tenir alignées.
-- **Les appels d'un connecteur ne s'entourent pas** : ils ne s'affichent qu'une fois leur système déplié ; le cadre du
-  système les porte. Un `?source=` qui le déplierait permettrait d'entourer l'appel.
 
 ## 🟡 Le CSM de la console, livraison 4.4 : ce que la relecture a laissé (2026-12-09)
 

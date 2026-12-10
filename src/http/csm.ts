@@ -1,10 +1,11 @@
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import { z } from 'zod';
 import type { Guard } from '../auth/middleware';
-import { TEXTE_CLIENT_MAX } from '../csm/console/fil';
+import { TEXTE_CLIENT_MAX, type EssaiConsole } from '../csm/console/fil';
 import {
-  accorder, ecrireMessage, unPas, vueDeLaSeance, type DepsPasCsm, type IssueCsm,
+  accorder, ecrireEssai, ecrireMessage, unPas, vueDeLaSeance, type DepsPasCsm, type IssueCsm,
 } from '../csm/console/pas';
+import { estNomDeSecret, VALEUR_MASQUEE } from '../mcp/outils-appels';
 import { espaceVerifie } from './scope';
 
 /**
@@ -24,6 +25,51 @@ const corpsOuvrir = z.strictObject({ ecran: ecranSchema.optional() }).optional()
 const corpsMessage = z.strictObject({ texte: z.string().trim().min(1).max(TEXTE_CLIENT_MAX), ecran: ecranSchema.optional() });
 const corpsPas = z.strictObject({ ecran: ecranSchema.optional() }).optional();
 const corpsAccord = z.strictObject({ appel_id: z.string().min(1).max(200), accorde: z.boolean() });
+/**
+ * L'essai d'un appel fait dans la console (4.4 f) : ce que le panneau en transmet, jamais les en-têtes ni le corps envoyés.
+ * Les bornes suivent ce que la route d'essai rend (un aperçu de 20 000 caractères, 200 chemins) ; le texte que le modèle lit
+ * est borné ensuite (`texteDeLEssai`).
+ */
+const corpsEssai = z.strictObject({
+  requete_id: idSchema,
+  nom: z.string().trim().max(200),
+  non_enregistre: z.boolean(),
+  resultat: z.strictObject({
+    ok: z.boolean(),
+    erreur: z.string().max(2000).optional(),
+    httpStatus: z.number().int().min(100).max(599).optional(),
+    dureeMs: z.number().int().min(0).max(3_600_000).optional(),
+    envoye: z.strictObject({ url: z.string().max(4000), methode: z.string().max(10) }).optional(),
+    apercu: z.string().max(20_000).optional(),
+    chemins: z.array(z.string().max(300)).max(200).optional(),
+  }),
+});
+
+/**
+ * L'adresse d'un essai telle que le modèle la lit : ses paramètres au nom de secret masqués, comme `test_connector_call` la
+ * rend à Claude, et jamais d'identifiants glissés dans l'adresse elle-même.
+ */
+function adresseMasquee(url: string): string {
+  try {
+    const u = new URL(url);
+    for (const k of [...u.searchParams.keys()]) if (estNomDeSecret(k)) u.searchParams.set(k, VALEUR_MASQUEE);
+    u.username = '';
+    u.password = '';
+    return u.toString();
+  } catch {
+    return 'adresse illisible';
+  }
+}
+
+function essaiDuCorps(c: z.infer<typeof corpsEssai>): EssaiConsole {
+  const r = c.resultat;
+  return {
+    requete_id: c.requete_id, nom: c.nom, non_enregistre: c.non_enregistre, ok: r.ok,
+    statut: r.httpStatus ?? null, duree_ms: r.dureeMs ?? null, erreur: r.erreur ?? null,
+    methode: r.envoye?.methode ?? null, adresse: r.envoye ? adresseMasquee(r.envoye.url) : null,
+    apercu: r.apercu ?? null, chemins: r.chemins ?? [],
+  };
+}
 
 /** Ce qu'une issue qui n'est pas `ok` devient en HTTP. */
 function refuser(reply: FastifyReply, issue: Exclude<IssueCsm, { issue: 'ok' }>): FastifyReply {
@@ -43,6 +89,8 @@ function refuser(reply: FastifyReply, issue: Exclude<IssueCsm, { issue: 'ok' }>)
       });
     case 'modele':
       return reply.code(502).send({ error: 'le modèle ne répond pas : réessayez dans un instant', code: 'modele' });
+    case 'non_demande':
+      return reply.code(409).send({ error: 'le CSM n’a pas demandé cet essai : dites-lui ce qu’il a donné', code: 'non_demande' });
   }
 }
 
@@ -85,6 +133,16 @@ export function registerCsm(app: FastifyInstance, deps: CsmRouteDeps, garde: Gua
     const corps = corpsMessage.safeParse(req.body);
     if (!corps.success) return reply.code(400).send({ error: `un message de 1 à ${TEXTE_CLIENT_MAX} caractères est attendu` });
     const r = await ecrireMessage(deps, q, corps.data.texte, corps.data.ecran ?? null);
+    return r.issue === 'ok' ? vue(reply, q) : refuser(reply, r);
+  });
+
+  // L'essai que la personne vient de faire dans la console (4.4 f) : il n'entre que si le dernier message du CSM lie l'appel.
+  app.post('/tenants/:tenantId/csm/seance/:id/essai', opts, async (req, reply) => {
+    const q = qui(req);
+    if (q === null) return reply.code(404).send({ error: 'séance introuvable', code: 'introuvable' });
+    const corps = corpsEssai.safeParse(req.body);
+    if (!corps.success) return reply.code(400).send({ error: 'essai illisible' });
+    const r = await ecrireEssai(deps, q, essaiDuCorps(corps.data));
     return r.issue === 'ok' ? vue(reply, q) : refuser(reply, r);
   });
 

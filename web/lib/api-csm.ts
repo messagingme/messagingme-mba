@@ -1,4 +1,5 @@
 import { request } from './http';
+import type { ResultatTest } from './api-agent-requetes';
 
 /**
  * LA SÉANCE DU CSM DE LA CONSOLE (lot 4 du CSM virtuel) : les routes de `src/http/csm.ts`, sous la session de l'admin. Le
@@ -9,6 +10,8 @@ import { request } from './http';
 export type EntreeCsm =
   | { id: string; role: 'client'; texte: string; le: string }
   | { id: string; role: 'csm'; texte: string; le: string }
+  /** Un essai fait dans la console et transmis au CSM (4.4 f) : de quoi le dire en une ligne, jamais sa réponse. */
+  | { id: string; role: 'essai'; nom: string; ok: boolean; statut: number | null; le: string }
   | {
     id: string; role: 'outil'; outil: string; etat: EtatAppelCsm; erreur: boolean;
     /** L'écran de ce que l'outil a fait, une adresse complète de la console. */
@@ -63,6 +66,22 @@ export interface EcranCsm {
  */
 export const CSM_ECRAN_A_JOUR_EVENT = 'mm:csm-ecran-a-jour';
 
+/**
+ * La personne vient de cliquer « Essayer » sur un appel enregistré (4.4 f) : l'éditeur de l'appel l'annonce, le panneau le
+ * transmet au CSM si son dernier message lie cet appel. Un événement de fenêtre : l'éditeur ne connaît pas le panneau.
+ */
+export const CSM_ESSAI_EVENT = 'mm:csm-essai';
+export interface EssaiCsm {
+  requete_id: string;
+  nom: string;
+  /** L'écran portait des changements non enregistrés de l'appel : l'essai les a pris tels quels. */
+  non_enregistre: boolean;
+  resultat: ResultatTest;
+}
+
+/** L'aperçu de la réponse transmis au CSM : le serveur n'en garde pas plus pour le modèle. */
+const APERCU_TRANSMIS_MAX = 6000;
+
 const base = (tenantId: string): string => `/tenants/${encodeURIComponent(tenantId)}/csm/seance`;
 const json = (corps: unknown): RequestInit => ({ method: 'POST', body: JSON.stringify(corps), headers: { 'content-type': 'application/json' } });
 
@@ -75,6 +94,28 @@ export const lireSeanceCsm = (tenantId: string, id: string): Promise<{ seance: S
 
 export const ecrireAuCsm = (tenantId: string, id: string, texte: string, ecran: EcranCsm): Promise<{ seance: SeanceCsm }> =>
   request(`${base(tenantId)}/${encodeURIComponent(id)}/message`, json({ texte, ecran }));
+
+/**
+ * L'essai transmis au CSM : ce qu'il lui faut, jamais les en-têtes ni le corps envoyés (le serveur masque en plus les
+ * paramètres secrets de l'adresse) ; `occupee` ou `non_demande` (409) disent qu'il n'est pas entré.
+ */
+export const essaiAuCsm = (tenantId: string, id: string, e: EssaiCsm): Promise<{ seance: SeanceCsm }> => {
+  const r = e.resultat;
+  return request(`${base(tenantId)}/${encodeURIComponent(id)}/essai`, json({
+    requete_id: e.requete_id,
+    nom: e.nom.slice(0, 200),
+    non_enregistre: e.non_enregistre,
+    resultat: {
+      ok: r.ok,
+      ...(r.erreur !== undefined ? { erreur: r.erreur.slice(0, 2000) } : {}),
+      ...(r.httpStatus !== undefined ? { httpStatus: r.httpStatus } : {}),
+      ...(r.dureeMs !== undefined ? { dureeMs: Math.round(r.dureeMs) } : {}),
+      ...(r.envoye !== undefined ? { envoye: { url: r.envoye.url.slice(0, 4000), methode: r.envoye.methode.slice(0, 10) } } : {}),
+      ...(r.apercu !== undefined ? { apercu: r.apercu.slice(0, APERCU_TRANSMIS_MAX) } : {}),
+      ...(r.chemins !== undefined ? { chemins: r.chemins.slice(0, 200).map((c) => c.slice(0, 300)) } : {}),
+    },
+  }));
+};
 
 /** Un pas : un appel d'outil en attente, ou un appel au modèle. `suite` : un autre pas est dû. */
 export const pasDuCsm = (tenantId: string, id: string): Promise<{ seance: SeanceCsm; suite: boolean }> =>

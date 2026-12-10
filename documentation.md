@@ -8334,10 +8334,30 @@ unique sur les séances ouvertes), lue par l'espace ET la personne à chaque req
   l'endroit précis d'un cadre (4.4 e) : la clé d'un système, son bouton d'enregistrement, son adresse, son
   authentification, son bouton Activer ; un appel, son « Essayer » et ses valeurs d'essai ; un onglet d'agent ; un champ.
   La bibliothèque des connecteurs déplie le système demandé (`?source=`) ou celui de l'appel demandé, ouvert en édition
-  (`?appel=`). Un message neuf dont le premier lien vise un AUTRE écran l'ouvre et l'entoure d'office, avec les gardes
-  d'une écriture ; une zone de l'écran affiché qu'il ne montre pas ne pose toujours rien. La saisie qui retient l'écran
-  est celle d'un champ touché depuis l'ouverture de la page, encore là et encore rempli : la clé enregistrée vide son
-  champ et ne retient plus rien.
+  (`?appel=`), une fois par valeur de l'adresse. Un message neuf ouvre d'office, quand il vise un AUTRE écran et avec les
+  gardes d'une écriture, son premier lien de GESTE (`estUnGeste` : un repère, la clé d'un système et son bouton, Activer,
+  « Essayer », les valeurs d'essai, l'enregistrement d'un appel), sinon son premier lien ; jamais quand un outil le suit
+  (la séance a sa suite due), ni depuis la page du oui. Une zone de l'écran affiché qu'il ne montre pas ne pose toujours
+  rien, et un cadre dont l'élément n'arrive pas en dix secondes le dit dans le panneau. La saisie qui retient l'écran : un
+  brouillon que la page déclare (`data-saisie-non-enregistree`, que l'éditeur d'un appel pose tant que ses changements ne
+  sont pas enregistrés), ou un champ texte touché depuis l'ouverture de la page ou sa dernière écriture réussie
+  (`ECRITURE_REUSSIE_EVENT`, émis par `request` de `web/lib/http.ts` ; un essai, un aperçu et les routes du CSM n'enregistrent
+  rien), encore là et encore rempli ; une case ou une liste ne retient rien.
+- **Le geste qu'une écriture laisse à la personne** (4.4 f) se dit dans son résultat, en tête, liens exacts compris
+  (`GESTES_DES_ECRITURES`, `src/csm/console/cibles.ts`) : la clé d'un système sans clé (son champ, puis « Enregistrer la
+  clé »), l'« Essayer » d'un appel créé, et le refus d'essayer depuis Claude un appel qui écrit, reconnu à la phrase
+  `ESSAI_DANS_LA_CONSOLE` que ce refus importe. `tests/csm-cibles.test.ts` exige que chaque lien déclaré soit un geste qu'une
+  zone de la console porte.
+- **L'essai fait dans la console remonte au CSM** (4.4 f). Le clic sur « Essayer » d'un appel enregistré s'annonce
+  (`CSM_ESSAI_EVENT`, avec ses changements non enregistrés) ; le panneau le transmet
+  (`POST /tenants/:tenantId/csm/seance/:id/essai`) quand le dernier message du CSM lie cet appel (`lieLAppel`), règle que la
+  route revérifie (409 `non_demande`, rien n'entre ni ne se paie). Jamais les en-têtes ni le corps envoyés ; l'adresse a ses
+  paramètres secrets masqués et ses identifiants retirés. Il entre au fil comme une entrée `essai` : le modèle la lit après
+  une phrase fixe (`INTRO_ESSAI`, le cache), encadrée comme une donnée, bornée (`texteDeLEssai`) ; elle se réduit comme un
+  résultat d'outil et compte comme une lecture de tiers, donc une écriture qui la suit attend l'accord. Le panneau tolère
+  la route absente (la console part au push, l'API à son déploiement) : l'essai non transmis se dit par une note, jamais
+  une erreur. ⚠️ Une image de l'API antérieure à la 4.4 f ne relit pas une séance qui porte un essai (`filSchema` refuse
+  le rôle) : la procédure de retour arrière est dans [DEPLOY.md](DEPLOY.md).
 
 ---
 

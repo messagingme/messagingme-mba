@@ -3,6 +3,7 @@ import type { ReponseChat } from '../src/agent/llm/chat-client';
 import type { DepsBudgetCsm } from '../src/csm/console/budget';
 import type { AppelantCsm, ExecuteurOutilsCsm } from '../src/csm/console/executeur';
 import { unPas, type DepsPasCsm, type IssueCsm } from '../src/csm/console/pas';
+import { ESSAI_DANS_LA_CONSOLE } from '../src/csm/console/cibles';
 import type { ChangementSeance, EnveloppeCsmStore, SeanceCsm, SeanceCsmStore } from '../src/csm/console/seance-store.pg';
 
 /**
@@ -14,6 +15,10 @@ export const T = '5f0c1e2a-8b7d-4c3e-9a1f-2d6b7e8c9f01';
 export const U = '11111111-1111-4111-8111-111111111111';
 /** L'agent que le faux `create_agent` crée (4.4 c : sa ligne s'entoure dans la liste des agents). */
 export const AGENT_CREE = '2a3b4c5d-6e7f-4a8b-9c0d-1e2f3a4b5c6d';
+/** Le système que le faux `create_connector_system` déclare sans clé (4.4 f : le geste de la clé revient à la personne). */
+export const SYSTEME_CREE = '6b7c8d9e-0f1a-4b2c-8d3e-4f5a6b7c8d9e';
+/** Un appel du système, qui écrit (4.4 f : son essai revient à la personne, et son résultat au CSM). */
+export const APPEL_QUI_ECRIT = '7c8d9e0f-1a2b-4c3d-9e4f-5a6b7c8d9e0f';
 
 export class FauxSeances implements SeanceCsmStore {
   readonly lignes = new Map<string, SeanceCsm & { jeton: string | null }>();
@@ -117,6 +122,14 @@ export function monter(o: { plafondEuros?: number; acces?: 'ok' | 'epuise' | 'pl
         return { texte: `{"agent":{"id":"${AGENT_CREE}"}}`, erreur: false, ecran: `https://console.example/agents?id=${AGENT_CREE}`, valeur: { agent: { id: AGENT_CREE } } };
       }
       if (nom === 'update_agent') return { texte: 'agent introuvable', erreur: true, ecran: null };
+      // 4.4 f : un système déclaré sans clé (le geste de la clé revient à la personne) ; l'essai d'un appel qui écrit, refusé.
+      if (nom === 'create_connector_system') {
+        const valeur = { systeme: { id: SYSTEME_CREE, status: 'draft' }, cle: { a_coller: true, page: 'https://console.example/connecteurs', consigne: 'x' } };
+        return { texte: JSON.stringify(valeur), erreur: false, ecran: null, valeur };
+      }
+      if (nom === 'test_connector_call') {
+        return { texte: `un essai exécute l’appel pour de vrai : un appel POST, qui écrit chez le client, ${ESSAI_DANS_LA_CONSOLE} (page Connecteurs API)`, erreur: true, ecran: null };
+      }
       return { texte: `{"outil":"${nom}"}`, erreur: false, ecran: null };
     },
     destination: async (tenantId, nom, args) => (nom === 'test_connector_system' ? `https://api.client.example/${String(args.path ?? '')}` : null),

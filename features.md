@@ -7632,7 +7632,8 @@ chemin pour elle. Chacun devient un outil, qui appelle la fonction du bouton de 
   (`update_connector_system`, seul ce qui est donné change), l'éprouver par un appel réel (`test_connector_system`) et le
   supprimer (`delete_connector_system`, refusé tant que des outils actifs ou des appels en dépendent), chaque écriture
   au nom de la personne. 🔴 Sa clé ne passe jamais par Claude : le système se déclare en brouillon, et la personne colle
-  la clé sur la page Connecteurs API (le système déplié, « Nouveau jeton », puis « Remplacer »), puis clique « Activer » ;
+  la clé sur la page Connecteurs API (le système déplié, « Nouveau jeton », puis « Enregistrer la clé »), et Claude, qui la
+  relit, active le système (un système désactivé ne se réactive qu'à sa demande) ;
   un système actif sans clé est refusé, jusque dans la base. La page montre, sous le champ du secret, l'adresse vers
   laquelle il partira (l'adresse du jeton pour un mot de passe). Depuis Claude, l'adresse d'un système et celle de son
   jeton changent au clic d'un administrateur (lot « parité du lot 1 », 2026-12-06) : la page du oui montre l'ancienne et

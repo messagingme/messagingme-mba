@@ -5,6 +5,27 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-10 : le résultat d'« Essayer » remonte au CSM, et le geste demandé passe d'abord (lot 4 du CSM, livraison 4.4 f)
+
+Julien, pendant l'essai des connecteurs : « quand j'appuie sur Essayer, le mieux serait que le CSM voie lui-même le
+résultat au lieu de demander ce que je vois » ; puis « la grande difficulté, c'est d'être fin [...] particulièrement si tu
+demandes au client de faire des trucs ». Livré : l'essai d'un appel enregistré, transmis au CSM quand son dernier message
+lie cet appel (une entrée `essai` du fil, lue comme une donnée et comptée comme une lecture de tiers, jamais les en-têtes ni
+le corps envoyés, l'adresse masquée ; la route revérifie la demande) ; le geste qu'une écriture laisse à la personne dit
+dans son résultat, liens exacts compris (la clé d'un système, l'« Essayer » d'un appel, le refus d'essayer depuis Claude
+un appel qui écrit) ; l'ouverture d'office du lien de GESTE d'un message avant toute mention, jamais quand un outil suit
+ni depuis la page du oui, et une note quand la cible n'arrive pas. La relecture de la 4.4 e (aucun rouge) laissait sept
+jaunes, tous fermés ici : l'ouverture d'office sur une simple mention, les deux trous de la garde de saisie (un champ
+démonté par l'onglet Réponse ne retenait plus rien, une case cochée retenait toute la visite : l'éditeur d'un appel
+déclare désormais son brouillon, et une écriture réussie de la page oublie les champs touchés), « Remplacer » encore nommé
+par l'aide et les outils, Entrée qui remplaçait une clé déjà enregistrée, `?source=` et `?appel=` réappliqués à chaque
+relecture, le CSM qui pouvait réactiver un système désactivé, et une cible absente attendue deux minutes en silence.
+Vérifié : 16 mutations côté serveur et 10 côté console, chacune vue par son test (la garde qui oublie les champs après une
+écriture était masquée par une autre dans le même e2e : rejouée seule). La relecture de la 4.4 f : aucun rouge ; le
+premier jaune, la CI de la console rouge (quatre tests de `web/lib` simulent une fenêtre sans `dispatchEvent`), corrigé
+avant le push ; la procédure de retour arrière portée dans `DEPLOY.md` ; les onze autres au backlog. La suite complète a
+aussi trouvé la route oubliée de la table de parité, et un test de ma main instable (« d-42 » dans un uuid aléatoire).
+
 ## 2026-12-10 : pointer l'endroit précis du cadre, et chaque geste demandé (lot 4 du CSM, livraison 4.4 e)
 
 Suite de l'essai de la 4.4 c : Julien a fait brancher HubSpot à l'agent du site. Le CSM disait « son adresse est

@@ -17,6 +17,13 @@ import { erreurDeChargement } from '@/lib/http';
 import { Icone } from '@/components/Icone';
 import { libelleValeurSysteme } from '@/lib/valeurs-systeme';
 import { TESTID_CSM } from '@/lib/partage/cibles-console';
+import { CSM_ESSAI_EVENT, type EssaiCsm } from '@/lib/api-csm';
+
+/**
+ * L'attribut qu'un formulaire pose tant qu'il porte des changements non enregistrés (4.4 f) : le panneau du CSM ne quitte
+ * pas une page qui en porte un. Plus sûr qu'un champ touché, que ses onglets démontent (« Essayer » ouvre la Réponse).
+ */
+const NON_ENREGISTRE = 'data-saisie-non-enregistree';
 
 /**
  * METTRE AU POINT UN APPEL vers le système du client, et l'ÉPROUVER avant de l'ouvrir aux agents.
@@ -101,6 +108,12 @@ export function RequetesConnecteur({ tenantId, sources, sourceFiltre, onModif, a
   const [erreur, setErreur] = useState<string | null>(null);
   const [edite, setEdite] = useState<string | null>(null);
   const [brouillon, setBrouillon] = useState<Brouillon | null>(null);
+  /**
+   * Le brouillon tel qu'à son ouverture ou à son dernier enregistrement (4.4 f) : ce qui en diffère n'est pas gardé, et
+   * l'appel le déclare au panneau du CSM, qui ne quitte pas la page tant qu'il en porte.
+   */
+  const [reference, setReference] = useState<string | null>(null);
+  const nonEnregistre = edite !== null && brouillon !== null && JSON.stringify(brouillon) !== reference;
   /** L'appel déjà ouvert pour l'adresse : une fois, pas à chaque relecture (la personne peut le refermer). */
   const ouvertPourLAdresse = useRef<string | null>(null);
   useEffect(() => {
@@ -108,8 +121,10 @@ export function RequetesConnecteur({ tenantId, sources, sourceFiltre, onModif, a
     const r = (requetes ?? []).find((x) => x.id === appelOuvert);
     if (r === undefined) return;
     ouvertPourLAdresse.current = appelOuvert;
+    const b = deLaRequete(r);
     setEdite(r.id);
-    setBrouillon(deLaRequete(r));
+    setBrouillon(b);
+    setReference(JSON.stringify(b));
   }, [appelOuvert, requetes]);
 
   const charger = useCallback(async () => {
@@ -190,7 +205,8 @@ export function RequetesConnecteur({ tenantId, sources, sourceFiltre, onModif, a
           )}
 
           {visibles.map((r) => (
-            <div key={r.id} className={`${cardCls} flex flex-col gap-2`} data-testid={TESTID_CSM.appelConnecteur(r.id)}>
+            <div key={r.id} className={`${cardCls} flex flex-col gap-2`} data-testid={TESTID_CSM.appelConnecteur(r.id)}
+              {...(edite === r.id && nonEnregistre ? { [NON_ENREGISTRE]: 'oui' } : {})}>
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <p className="text-sm font-medium text-ink-900">
                   <span className="mr-2 rounded-controle bg-ink-100 px-1.5 py-0.5 font-mono text-xs">{r.methode}</span>
@@ -208,7 +224,12 @@ export function RequetesConnecteur({ tenantId, sources, sourceFiltre, onModif, a
               <div className="flex flex-wrap items-center gap-3 text-xs">
                 <button
                   data-testid={`requete-editer-${r.id}`}
-                  onClick={() => { setEdite((v) => (v === r.id ? null : r.id)); setBrouillon(deLaRequete(r)); }}
+                  onClick={() => {
+                    const b = deLaRequete(r);
+                    setEdite((v) => (v === r.id ? null : r.id));
+                    setBrouillon(b);
+                    setReference(JSON.stringify(b));
+                  }}
                   className="text-brand-600 hover:underline"
                 >
                   {edite === r.id ? t('Fermer', 'Close') : t('Modifier', 'Edit')}
@@ -233,8 +254,11 @@ export function RequetesConnecteur({ tenantId, sources, sourceFiltre, onModif, a
               {edite === r.id && brouillon && catalogue && (
                 <Editeur
                   tenantId={tenantId} requeteId={r.id} sources={sources} champs={champs} catalogue={catalogue}
-                  brouillon={brouillon} setBrouillon={setBrouillon} busy={busy}
-                  onEnregistrer={() => agir(async () => { await patchRequete(tenantId, r.id, brouillon); })}
+                  brouillon={brouillon} setBrouillon={setBrouillon} busy={busy} nonEnregistre={nonEnregistre}
+                  onEnregistrer={() => {
+                    const enregistre = JSON.stringify(brouillon);
+                    void agir(async () => { await patchRequete(tenantId, r.id, brouillon); }).then((ok) => { if (ok) setReference(enregistre); });
+                  }}
                 />
               )}
             </div>
@@ -272,8 +296,9 @@ function NouvelleRequete({ tenantId, sources, champs, catalogue, busy, sourcePar
       </button>
     );
   }
+  const nonEnregistre = JSON.stringify(brouillon) !== JSON.stringify(vide(defaut));
   return (
-    <div className={`${cardCls} flex flex-col gap-2`} data-testid="requete-nouvelle-form">
+    <div className={`${cardCls} flex flex-col gap-2`} data-testid="requete-nouvelle-form" {...(nonEnregistre ? { [NON_ENREGISTRE]: 'oui' } : {})}>
       {catalogue && (
         <Editeur
           tenantId={tenantId} requeteId={null} sources={sources} champs={champs} catalogue={catalogue}
@@ -288,10 +313,12 @@ function NouvelleRequete({ tenantId, sources, champs, catalogue, busy, sourcePar
 
 type Onglet = 'variables' | 'url' | 'corps' | 'entetes' | 'reponse';
 
-function Editeur({ tenantId, requeteId, sources, champs, catalogue, brouillon, setBrouillon, busy, onEnregistrer }: {
+function Editeur({ tenantId, requeteId, sources, champs, catalogue, brouillon, setBrouillon, busy, onEnregistrer, nonEnregistre = false }: {
   tenantId: string; requeteId: string | null; sources: SourceAgent[]; champs: string[];
   catalogue: CatalogueVariables; brouillon: Brouillon; setBrouillon: (b: Brouillon) => void;
   busy: boolean; onEnregistrer: () => void;
+  /** L'écran porte des changements de cet appel que « Enregistrer » n'a pas encore gardés (4.4 f). */
+  nonEnregistre?: boolean;
 }) {
   const t = useT();
   const [onglet, setOnglet] = useState<Onglet>('variables');
@@ -321,23 +348,30 @@ function Editeur({ tenantId, requeteId, sources, champs, catalogue, brouillon, s
 
   const essayer = async (): Promise<void> => {
     setEssai(true);
+    let r: ResultatTest;
     try {
       // 🔴 ON ÉPROUVE CE QUI EST À L'ÉCRAN, enregistré ou non. Avant, ce bouton exigeait un appel déjà en
       // base : créer le premier appel d'un client était donc impossible (enregistrer réclame un champ de
       // sortie, qui se coche dans la réponse d'un essai, qui réclamait un enregistrement). Et sur un appel
       // existant qu'on modifiait, il éprouvait la version STOCKÉE, donc une adresse que le client venait de
       // changer.
-      setResultat(await testerBrouillon(tenantId, {
+      r = await testerBrouillon(tenantId, {
         sourceId: brouillon.sourceId, methode: brouillon.methode, chemin: brouillon.chemin,
         parametres: brouillon.parametres, entetes: brouillon.entetes, corps: brouillon.corps,
         variables: brouillon.variables, valeursTest: brouillon.valeursTest,
-      }));
-      setOnglet('reponse');
+      });
     } catch (err) {
-      setResultat({ ok: false, erreur: err instanceof Error ? err.message : 'erreur' });
-      setOnglet('reponse');
+      r = { ok: false, erreur: err instanceof Error ? err.message : 'erreur' };
     } finally {
       setEssai(false);
+    }
+    setResultat(r);
+    setOnglet('reponse');
+    // 4.4 f (Julien : « le CSM voit lui-même le résultat ») : l'essai d'un appel enregistré s'annonce, et le panneau du CSM
+    // le lui transmet si son dernier message lie cet appel. Un appel pas encore créé n'a pas d'identifiant à lier.
+    if (requeteId !== null) {
+      const detail: EssaiCsm = { requete_id: requeteId, nom: brouillon.label, non_enregistre: nonEnregistre, resultat: r };
+      window.dispatchEvent(new CustomEvent(CSM_ESSAI_EVENT, { detail }));
     }
   };
 
@@ -532,6 +566,8 @@ function Editeur({ tenantId, requeteId, sources, champs, catalogue, brouillon, s
       )}
       {onglet === 'reponse' && <OngletReponse brouillon={brouillon} maj={maj} resultat={resultat} />}
 
+      {/* Le bouton que le CSM entoure quand un essai a porté sur des changements non enregistrés (4.4 f). */}
+      <span className="inline-flex self-start" data-testid={requeteId === null ? undefined : TESTID_CSM.appelEnregistrer(requeteId)}>
       <Bouton taille="petite"
         data-testid="requete-enregistrer"
         /**
@@ -548,10 +584,10 @@ function Editeur({ tenantId, requeteId, sources, champs, catalogue, brouillon, s
             'Saved as a draft: you will need to tick a field in the Response tab before opening it to an agent.')
           : ''}
         onClick={onEnregistrer}
-        className="self-start"
       >
         {t('Enregistrer', 'Save')}
       </Bouton>
+      </span>
     </div>
   );
 }

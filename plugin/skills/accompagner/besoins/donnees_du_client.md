@@ -45,7 +45,7 @@ Son outil : quand le besoin passe par son CRM, demandez quel outil la personne u
 - Les prérequis, chacun vérifié par sa lecture :
   - Un agent IA actif, qui répond à vos clients (`list_agents`).
   - Du crédit IA : sans crédit, l’agent ne répond plus et passe la conversation à l’équipe (`get_credit`).
-- Ce que vous faites, dans l’ordre : `list_connector_systems`, `create_connector_system`, `test_connector_system`, `list_connector_calls`, `create_connector_call`, `test_connector_call`, `get_agent`, `attach_connector_call`, `update_agent_tool`, `test_agent`.
+- Ce que vous faites, dans l’ordre : `list_connector_systems`, `create_connector_system`, `update_connector_system`, `test_connector_system`, `list_connector_calls`, `create_connector_call`, `test_connector_call`, `get_agent`, `attach_connector_call`, `update_agent_tool`, `test_agent`.
 - Ce que la personne fait :
   - Créer la clé d’API dans son CRM, avec les seuls droits de lecture, à l’écran que le CSM indique pour son outil, puis la coller dans la console (Tools > Connecteurs API), jamais dans la conversation, et l’enregistrer ; le CSM active ensuite le système.
   - Donner, pour l’essai, son propre numéro noté dans son CRM, jamais celui d’un vrai client : la réponse de l’essai passe sous les yeux du CSM.
@@ -87,7 +87,7 @@ Son outil : quand le besoin passe par son CRM, demandez quel outil la personne u
 - Les prérequis, chacun vérifié par sa lecture :
   - Un agent IA actif, qui répond à vos clients (`list_agents`).
   - Du crédit IA : sans crédit, l’agent ne répond plus et passe la conversation à l’équipe (`get_credit`).
-- Ce que vous faites, dans l’ordre : `list_connector_systems`, `create_connector_system`, `test_connector_system`, `list_connector_calls`, `create_connector_call`, `test_connector_call`, `get_agent`, `attach_connector_call`, `update_agent_tool`, `test_agent`.
+- Ce que vous faites, dans l’ordre : `list_connector_systems`, `create_connector_system`, `update_connector_system`, `test_connector_system`, `list_connector_calls`, `create_connector_call`, `test_connector_call`, `get_agent`, `attach_connector_call`, `update_agent_tool`, `test_agent`.
 - Ce que la personne fait :
   - Donner l’adresse de la documentation de son API, ou la demander à son développeur.
   - Sans API utilisable : faire écrire les deux routes, protégées par une clé, par son développeur ou par son Claude ou son Codex ouvert dans le projet de l’outil, puis les mettre en ligne.

@@ -90,16 +90,36 @@ export function segmentsDuCsm(ligne: string): SegmentCsm[] {
 }
 
 /**
- * La première phrase liée d'un message dont la clé est connue, dans l'ordre où le panneau les rend (blocs, puis lignes ou
- * points, puis morceaux) : c'est elle que porte `data-fleche-source="<message>:0"`. Le même découpage que le rendu, sinon
- * la flèche d'office viserait une source qu'aucun bouton ne porte (relecture de la 4.4 b).
+ * Les phrases liées d'un message dont la clé est connue, dans l'ordre où le panneau les rend (blocs, puis lignes ou points,
+ * puis morceaux) : la n-ième porte `data-fleche-source="<message>:<n>"`. Le même découpage que le rendu, sinon la flèche
+ * d'office viserait une source qu'aucun bouton ne porte (relecture de la 4.4 b).
  */
-export function premierRepere(texte: string, connu: (cle: string) => boolean): string | null {
+export function liensDuCsm(texte: string, connu: (cle: string) => boolean): string[] {
+  const out: string[] = [];
   for (const b of blocsDuCsm(texte)) {
     const lignes = b.type === 'titre' ? [b.texte] : b.type === 'texte' ? b.lignes : b.items;
     for (const l of lignes) {
-      for (const s of segmentsDuCsm(l)) if (s.repere !== undefined && connu(s.repere)) return s.repere;
+      for (const s of segmentsDuCsm(l)) if (s.repere !== undefined && connu(s.repere)) out.push(s.repere);
     }
   }
-  return null;
+  return out;
+}
+
+/** La première phrase liée d'un message dont la clé est connue (`<message>:0`), ou `null`. */
+export function premierRepere(texte: string, connu: (cle: string) => boolean): string | null {
+  return liensDuCsm(texte, connu)[0] ?? null;
+}
+
+/**
+ * Le lien qu'un message neuf ouvre d'office (4.4 f, Julien : « être précis, particulièrement si tu demandes au client de
+ * faire des trucs ») : son premier lien de GESTE (un bouton, un champ), sinon son premier lien ; avec son rang, qui nomme
+ * la phrase d'où part la flèche. `null` : aucun lien connu.
+ */
+export function lienAOuvrir(
+  texte: string, connu: (cle: string) => boolean, estUnGeste: (cle: string) => boolean,
+): { cle: string; rang: number } | null {
+  const liens = liensDuCsm(texte, connu);
+  if (liens.length === 0) return null;
+  const rang = Math.max(0, liens.findIndex(estUnGeste));
+  return { cle: liens[rang]!, rang };
 }

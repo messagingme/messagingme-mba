@@ -265,7 +265,7 @@ Son outil : quand le besoin passe par son agenda, demandez quel outil la personn
 - La solution : Le rappel du niveau 1 ou 2, et la réponse du client repart vers votre outil : quand il confirme ou annule, Messaging Me appelle l’API de votre agenda, ou Make, n8n ou Zapier qui la relaie, et le rendez-vous y est marqué confirmé ou libéré, sans ressaisie.
 - Les prérequis, chacun vérifié par sa lecture :
   - Le rappel déjà en ligne : le scénario de rappel publié et son automation allumée (`list_automations`).
-- Ce que vous faites, dans l’ordre : `list_connector_systems`, `create_connector_system`, `list_connector_calls`, `create_connector_call`, `get_scenario`, `update_scenario`, `simulate_scenario`, `propose_go_live`, `get_go_live`.
+- Ce que vous faites, dans l’ordre : `list_connector_systems`, `create_connector_system`, `update_connector_system`, `list_connector_calls`, `create_connector_call`, `get_scenario`, `update_scenario`, `simulate_scenario`, `propose_go_live`, `get_go_live`.
 - Ce que la personne fait :
   - Avec l’API de son outil : y créer une clé, la coller dans la console (Tools > Connecteurs API), jamais dans la conversation, et l’enregistrer (le CSM active ensuite le système). Avec Make, n8n ou Zapier : y monter le scénario qui reçoit la réponse et met le rendez-vous à jour, puis donner son adresse de réception au CSM.
   - Essayer chaque appel dans la console, sur un rendez-vous d’essai : un appel qui écrit modifie l’outil pour de vrai, il ne s’essaie pas depuis le CSM.

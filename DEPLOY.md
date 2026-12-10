@@ -441,6 +441,16 @@ machine des workers) : `update automation_fires set fired_for = split_part(fired
 '|') > 0`. L'ancien code les lit alors comme tirés, et le nouveau, s'il revient, comme valant pour tout réglage : aucun
 double, dans un sens comme dans l'autre. Rien d'autre à migrer : ce lot n'ajoute aucune colonne.
 
+## ⚠️ Retour arrière d'une image d'avant l'essai transmis au CSM (lot 4 du CSM, livraison 4.4 f, 2026-12-10)
+
+Depuis cette livraison, le fil d'une séance du CSM de la console peut porter une entrée `"role":"essai"` (le clic de la
+personne sur « Essayer », `src/csm/console/fil.ts`). Une image d'avant ne la relit pas : `filSchema` refuse le rôle, et
+`seance-store.pg.ts` lève une erreur, donc 500 à l'ouverture du panneau pour chaque admin dont la séance ouverte en porte
+une (et quelques 500 passagers pendant le déploiement lui-même, tant que d'anciennes copies tournent). Avant d'y revenir,
+fermer ces séances (commande pour Julien, depuis la machine des workers) : `update csm_seances set ouverte = false where
+ouverte and fil::text like '%"role":"essai"%'`. Le panneau en ouvre une neuve à la visite suivante ; rien d'autre à
+migrer, la livraison n'ajoute aucune colonne.
+
 ## ⚠️ Le rechargement nginx n'est plus nécessaire depuis le 2026-10-03, mais s'il sert, il vient APRÈS le `healthy`
 
 Les routes de `mba.` et d'`api.` nomment `mba-api` par une variable, que nginx relit seul (résolveur de Docker,

@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useLocale, useT } from '@/lib/i18n';
 import { dateHeure } from '@/lib/day';
@@ -52,9 +52,19 @@ export function ConnecteursBibliotheque({ tenantId }: { tenantId: string }) {
   const appelDemande = params.get('appel');
   const [systemeDeLAppel, setSystemeDeLAppel] = useState<Record<string, string>>({});
   const [ouvert, setOuvert] = useState<string | null>(sourceDemandee);
+  /**
+   * Le paramètre de l'adresse déjà appliqué (relecture de la 4.4 e) : une fois par valeur. La table des appels se relit
+   * après chaque action de la page, et le réappliquer refermait le système que la personne venait de déplier.
+   */
+  const appliquee = useRef<string | null>(null);
   useEffect(() => {
-    const cible = sourceDemandee ?? (appelDemande !== null ? systemeDeLAppel[appelDemande] ?? null : null);
-    if (cible !== null) setOuvert(cible);
+    const demande = sourceDemandee !== null ? `source:${sourceDemandee}` : appelDemande !== null ? `appel:${appelDemande}` : null;
+    if (demande === null || appliquee.current === demande) return;
+    const cible = sourceDemandee ?? systemeDeLAppel[appelDemande!] ?? null;
+    // Le système d'un appel n'est connu qu'une fois les appels lus : on attend la relecture suivante.
+    if (cible === null) return;
+    appliquee.current = demande;
+    setOuvert(cible);
   }, [sourceDemandee, appelDemande, systemeDeLAppel]);
   const [ajout, setAjout] = useState(false);
   /**
@@ -519,8 +529,11 @@ function Source({ source, busy, epreuve, onEprouver, onPatch, onModifier, onSupp
                 type="password" autoComplete="off" className={`${inputCls} mt-1`}
                 data-testid={TESTID_CSM.connecteurCle(source.id)}
                 value={secret} onChange={(e) => setSecret(e.target.value)}
-                // Entrée enregistre aussi (4.4 e) : on colle, on valide, sans chercher le bouton.
-                onKeyDown={(e) => { if (e.key === 'Enter' && !occupe && secret.trim() !== '') { onPatch({ authSecret: secret.trim() }); setSecret(''); } }}
+                // Entrée enregistre une PREMIÈRE clé (4.4 e) : on colle, on valide, sans chercher le bouton. Jamais une clé déjà
+                // enregistrée (relecture de la 4.4 e) : un secret ne se relit pas, la remplacer se fait d'un clic sur « Remplacer ».
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && !source.aAuthentification && !occupe && secret.trim() !== '') { onPatch({ authSecret: secret.trim() }); setSecret(''); }
+                }}
                 placeholder={source.aAuthentification ? '••••••••' : t('aucun secret enregistré', 'no secret stored')}
               />
             </label>
@@ -552,8 +565,8 @@ function Source({ source, busy, epreuve, onEprouver, onPatch, onModifier, onSupp
             {source.aAuthentification
               ? t('Ce champ part toujours vide : un secret ne se relit jamais, pas même par nous. Le vôtre est bien enregistré. Tapez le nouveau, puis « Remplacer ».',
                 'This field always starts empty: a secret is never read back, not even by us. Yours is stored. Type the new one, then “Replace”.')
-              : t('Aucun secret enregistré : tapez-en un, puis « Remplacer ».',
-                'No secret stored yet: type one, then “Replace”.')}
+              : t('Aucun secret enregistré : collez-le, puis « Enregistrer la clé ».',
+                'No secret stored yet: paste it, then “Save the key”.')}
           </p>
         </div>
       )}

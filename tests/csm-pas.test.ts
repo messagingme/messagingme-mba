@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { ChatMessage } from '../src/agent/llm/chat-client';
 import { NOTE_ACCOMPAGNEMENT } from '../src/agent/natures-credit';
-import { MAX_PAS_PAR_MESSAGE, RESULTAT_INCONNU, RESULTAT_REFUSE, vueDuFil, type EntreeFil, type EntreeOutil } from '../src/csm/console/fil';
 import {
-  accorder, BAIL_SECONDES, ecrireMessage, questionsPosees, SORTIE_MAX_JETONS, TEXTE_ARRET, unPas, vueDeLaSeance,
+  INTRO_ESSAI, MAX_PAS_PAR_MESSAGE, RESULTAT_INCONNU, RESULTAT_REFUSE, vueDuFil, type EntreeFil, type EntreeOutil, type EssaiConsole,
+} from '../src/csm/console/fil';
+import {
+  accorder, BAIL_SECONDES, ecrireEssai, ecrireMessage, questionsPosees, SORTIE_MAX_JETONS, TEXTE_ARRET, unPas, vueDeLaSeance,
 } from '../src/csm/console/pas';
-import { AGENT_CREE, filDe, monter, ouvrir, reponse, T, tour, U, type Monte } from './csm-fixtures';
+import { AGENT_CREE, APPEL_QUI_ECRIT, filDe, monter, ouvrir, reponse, SYSTEME_CREE, T, tour, U, type Monte } from './csm-fixtures';
 
 /**
  * UN PAS DU CSM DE LA CONSOLE (lot 4, livraison 4.2), à faux modèle : la boucle, le bail, la marque, l'accord avant une
@@ -508,3 +510,83 @@ describe('4.4 d : qui paie la réécriture (relecture de la 4.4 d)', () => {
     ]);
   });
 });
+
+describe('4.4 f : le geste laissé à la personne, et l’essai qu’elle fait (Julien : « le CSM voit lui-même le résultat »)', () => {
+  const essai: EssaiConsole = {
+    requete_id: APPEL_QUI_ECRIT, nom: 'Créer la demande', non_enregistre: false, ok: true, statut: 201, duree_ms: 120,
+    erreur: null, methode: 'POST', adresse: 'https://crm.client.fr/demandes', apercu: '{"id":"d-42"}', chemins: ['id'],
+  };
+
+  it('🔴 une écriture qui laisse un geste le dit avec ses liens exacts, même refusée (l’essai d’un appel qui écrit)', async () => {
+    const m = monter();
+    const qui = await ouvrir(m);
+    m.reponses.push(reponse(null, [
+      { nom: 'create_connector_system', args: { label: 'CRM' } }, { nom: 'test_connector_call', args: { call_id: APPEL_QUI_ECRIT } },
+    ]));
+    m.reponses.push(reponse('C’est prêt.'));
+    await ecrireMessage(m.deps, qui, 'Branchez mon CRM', null);
+    await tour(m, qui);
+    // L'essai sort vers le système du client : il attend l'accord de l'admin, puis part.
+    const attente = (await vue(m, qui.seanceId)).accord;
+    expect(attente?.outil).toBe('test_connector_call');
+    await accorder(m.deps, qui, attente!.appel_id, true);
+    await tour(m, qui);
+    const sorties = sortiesDe(await filDe(m, qui));
+    const systeme = sorties.find((s) => s.outil === 'create_connector_system')!;
+    expect(systeme.resultat).toContain(`[le champ de la clé](objet:connecteur_cle:${SYSTEME_CREE})`);
+    expect(systeme.resultat).toContain(`[« Enregistrer la clé »](objet:connecteur_cle_enregistrer:${SYSTEME_CREE})`);
+    // La ligne de l'écran d'abord, puis le geste, puis le texte de l'outil (la fin d'un long résultat est coupée).
+    expect(systeme.resultat?.indexOf('La console ouvre')).toBe(0);
+    expect(systeme.resultat!.indexOf('Geste qui reste')).toBeLessThan(systeme.resultat!.indexOf('{"systeme"'));
+    const refuse = sorties.find((s) => s.outil === 'test_connector_call')!;
+    expect(refuse).toMatchObject({ erreur: true, emmener: null, montrer: null });
+    expect(refuse.resultat).toContain(`[« Essayer »](objet:appel_essayer:${APPEL_QUI_ECRIT})`);
+    expect(refuse.resultat).toContain('Son clic vous transmet le résultat de lui-même');
+  });
+
+  it('🔴 un essai que le dernier message du CSM ne lie pas n’entre pas, et aucun pas ne se paie', async () => {
+    const m = monter();
+    const qui = await ouvrir(m);
+    m.reponses.push(reponse('Votre CRM est branché.'));
+    await ecrireMessage(m.deps, qui, 'Et maintenant ?', null);
+    await tour(m, qui);
+    const avant = await filDe(m, qui);
+    expect(await ecrireEssai(m.deps, qui, essai)).toEqual({ issue: 'non_demande' });
+    expect(await filDe(m, qui)).toEqual(avant);
+    expect(m.appelsModele).toHaveLength(1);
+  });
+
+  it('🔴 l’essai d’un appel que le dernier message lie entre au fil, et le modèle le lit aussitôt, encadré comme une donnée', async () => {
+    const m = monter();
+    const qui = await ouvrir(m);
+    m.reponses.push(reponse(`Cliquez [« Essayer »](objet:appel_essayer:${APPEL_QUI_ECRIT}).`));
+    await ecrireMessage(m.deps, qui, 'Je l’essaie ?', null);
+    await tour(m, qui);
+    expect(await ecrireEssai(m.deps, qui, essai)).toEqual({ issue: 'ok', suite: true });
+    const fil = await filDe(m, qui);
+    expect(fil.at(-1)).toMatchObject({ role: 'essai', requete_id: APPEL_QUI_ECRIT, nom: 'Créer la demande', ok: true, statut: 201 });
+    m.reponses.push(reponse('La demande d-42 est créée : l’appel marche.'));
+    expect(await tour(m, qui)).toEqual({ issue: 'ok', suite: false });
+    const lu = m.appelsModele[1]!.messages.at(-1)!;
+    expect(lu.role).toBe('user');
+    expect(String(lu.content).startsWith(INTRO_ESSAI)).toBe(true);
+    expect(String(lu.content)).toContain('Réponse : HTTP 201, en 120 ms');
+    // Le panneau le montre en une ligne, sans sa réponse.
+    expect(vueDuFil(await filDe(m, qui)).find((e) => e.role === 'essai')).toEqual({
+      id: expect.any(String), role: 'essai', nom: 'Créer la demande', ok: true, statut: 201, le: expect.any(String),
+    });
+  });
+
+  it('un essai pendant des appels en attente les annule d’abord, comme un message', async () => {
+    const m = monter();
+    const qui = await ouvrir(m);
+    m.reponses.push(reponse(`Essayez [cet appel](objet:appel:${APPEL_QUI_ECRIT}) ; je regarde votre espace.`, [{ nom: 'get_setup_state' }]));
+    await ecrireMessage(m.deps, qui, 'On essaie', null);
+    await unPas(m.deps, qui);
+    expect(await ecrireEssai(m.deps, qui, essai)).toEqual({ issue: 'ok', suite: true });
+    const fil = await filDe(m, qui);
+    expect(sortiesDe(fil)).toEqual([expect.objectContaining({ outil: 'get_setup_state', etat: 'annule' })]);
+    expect(fil.at(-1)).toMatchObject({ role: 'essai' });
+  });
+});
+
