@@ -656,7 +656,8 @@ Agent : **Inbox** seule. Menu **Compte** en haut à droite (**toggle langue FR/E
   WhatsApp ID), chacune remplie quand elle existe, et la **fiche** affiche en sous-titre celle qui identifie le
   contact (le numéro, sinon le BSUID). Un client qui **écrit** à l'entreprise crée automatiquement sa fiche (par
   numéro ou BSUID), opt-in « inconnu » (donc hors marketing tant qu'il n'a pas consenti).
-- ✅ **Import CSV** : on dépose le fichier (ou on colle le texte), puis on **coche colonne par colonne** ce qu'on
+- ✅ **Import CSV** : on dépose le fichier (UTF-8, ou le CSV Windows d'Excel : les accents arrivent intacts) ou on
+  colle le texte, puis on **coche colonne par colonne** ce qu'on
   importe et on associe chacune à Téléphone, Nom, Prénom, Nom de famille, Email, Ville, Société, un des champs perso
   de l'espace (proposés dans le menu, pré-choisi quand il porte le nom de la colonne) ou un « + Nouveau champ… »,
   créé au passage sous le nom saisi ; deux valeurs d'exemple par colonne aident à choisir, et les colonnes reconnues sont pré-cochées. Le

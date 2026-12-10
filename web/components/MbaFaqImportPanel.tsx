@@ -8,6 +8,7 @@ import { MbaFaqImportPreview } from './MbaFaqImportPreview';
 import { resumeImport } from '@/lib/mba-faq';
 import { importMbaFaq, previewMbaFaqImport, type MbaFaqPreview, type MbaFaqSource } from '@/lib/api-mba';
 import { Bouton } from '@/components/Bouton';
+import { lireTexteCsv } from '@/lib/lire-csv';
 
 /**
  * Chargement en lot d'un jeu de questions/réponses, en deux temps : on analyse, on montre, puis seulement on
@@ -174,7 +175,7 @@ export function MbaFaqImportPanel({ tenantId, phoneNumberId, onImported }: {
                 const monDepot = sequence.current;
                 setNomFichier(f?.name ?? '');
                 if (!f) { setCsv(''); return; }
-                void f.text().then((texte) => {
+                void lireTexteCsv(f).then((texte) => {
                   if (sequence.current !== monDepot) return; // un autre fichier a été déposé depuis
                   setCsv(texte);
                   invalider(); // le contenu vient de changer : tout aperçu en vol est périmé

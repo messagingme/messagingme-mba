@@ -7,6 +7,7 @@ import { inputCls } from '@/lib/ui';
 import { Bouton } from '@/components/Bouton';
 import { Icone } from '@/components/Icone';
 import { slugify } from '@/lib/partage/cle-champ';
+import { lireTexteCsv } from '@/lib/lire-csv';
 
 // --- Import CSV avec mapping des colonnes (composant partagé Contacts + Campagne) ---
 
@@ -142,7 +143,7 @@ export function CsvImport({ tenantId, requireTag = false, onImported, onBusyChan
     const file = e.target.files?.[0];
     if (!file) return;
     setFileName(file.name);
-    await analyze(await file.text());
+    await analyze(await lireTexteCsv(file));
   }
 
   async function submit() {

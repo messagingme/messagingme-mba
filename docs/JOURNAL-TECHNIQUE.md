@@ -30,6 +30,17 @@ la fenêtre de Meta, la règle de l'essai) ; une étape périmée ne part plus d
 parité du corps avec le schéma de la route tenue par un test ; le retour arrière de `DEPLOY.md` ferme aussi les séances
 qui portent une étape. Le reste au backlog (`todo.md`).
 
+## 2026-12-10 : un CSV d'Excel sous Windows garde ses accents à l'import
+
+Julien, sur le même import : « quand j'importe des accents, il me sort des lettres bizarres sur les prénoms, ça enregistre
+des � au lieu de é, ï ». La console lisait le fichier par `File.text()`, qui suppose toujours de l'UTF-8, alors qu'Excel
+sous Windows enregistre ses CSV en Windows-1252 : chaque lettre accentuée devenait « � », en-têtes compris (« Pr�nom »),
+et partait tel quel dans les fiches. `lireTexteCsv` (`web/lib/lire-csv.ts`) lit en UTF-8 strict et, seulement s'il
+échoue, en Windows-1252 ; il sert l'import des contacts et celui de la FAQ de l'agent de Meta, les deux seuls dépôts de
+CSV. Tenu par `web/lib/lire-csv.test.ts`, vérifié dans les deux sens (la lecture non stricte, celle de `File.text()`,
+le rend rouge). ⚠️ Les fiches déjà importées gardent leurs « � » : réimporter le fichier les met à jour, le numéro de
+téléphone servant de clé.
+
 ## 2026-12-10 : l'import CSV propose les champs perso de l'espace, et en crée un à la volée
 
 Julien, sur un import Eduservices : « je veux charger sur un champ perso mais il ne me donne pas la liste des champs
