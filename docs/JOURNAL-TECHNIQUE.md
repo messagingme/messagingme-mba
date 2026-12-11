@@ -5,6 +5,16 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-11 : un test des relances Calendly qui rougissait la CI à partir de midi
+
+La CI du commit de l'essai 373 a rougi sur `tests/integration/calendly-relances.integration.test.ts`, que ce commit ne
+touchait pas : le test date ses faits depuis un instant figé (`2026-12-08 12:00 UTC`), et son rendez-vous « actif, à
+venir » commençait 72 heures après, le 2026-12-11 à midi UTC. Passé midi, `rdvActif` (`debut >= now()`) le jugeait
+passé ; le test cassait avant son ménage, et le suivant héritait de ses lignes (« un RDV est arrivé depuis la relance »).
+La CI de 9fab790ef, une heure plus tôt, était verte sur le même code. Les débuts à venir se comptent désormais depuis
+maintenant, et le second test efface d'abord les lignes d'essai d'un précédent. Prouvé sur le banc PGlite dans les deux
+sens (deux échecs avant, dix sur dix après). Les autres dates figées de l'intégration sont passées et ne basculent plus.
+
 ## 2026-12-11 : le bilan de santé qui se tait, et la demande au Support signée par l'assistant (essai 373)
 
 L'essai 373, l'escalade vers l'équipe, a réussi : la demande est partie au Support avec la fiche de besoin en lignes

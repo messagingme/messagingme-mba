@@ -167,10 +167,14 @@ describe.skipIf(!url)('les relances Calendly en base', () => {
     expect(await m.faitsDuContact(t2, '33600000881', il(24))).toBeNull();
     expect(await m.faitsDuContact(t1, '33600000999', il(24))).toBeNull();
     // Un RDV reçu après l'invitation, puis annulé : il compte comme une réservation depuis l'invitation.
+    // 🔴 Le DÉBUT d'un RDV à venir se compte depuis MAINTENANT, jamais depuis `base` : `rdvActif` le compare à `now()`.
+    // Daté `il(-72)`, le RDV actif d'en dessous est devenu passé le 2026-12-11 à midi UTC, et la CI de tout le monde a
+    // rougi ce jour-là (deux tests : celui-ci, et le suivant par les lignes que ce test n'a plus effacées).
+    const aVenir = (heures: number) => new Date(Date.now() + heures * H);
     await pool.query(
       `insert into calendly_rdv (invite_uri, tenant_id, contact_id, compte_id, invite_id, debut, actif, recu_le)
        values ('https://api.calendly.com/scheduled_events/E/invitees/itest-rel-1', $1, $2, $3, 'r1', $4, false, $5)`,
-      [t1, fiche, compte, il(-48), il(20)],
+      [t1, fiche, compte, aVenir(48), il(20)],
     );
     expect(await m.faitsDuContact(t1, '33600000881', il(24))).toMatchObject({ rdvDepuisInvitation: true, rdvActif: false });
     // Pour une invitation postérieure à ce RDV, il ne compte plus ; un RDV actif pris AVANT, si.
@@ -178,7 +182,7 @@ describe.skipIf(!url)('les relances Calendly en base', () => {
     await pool.query(
       `insert into calendly_rdv (invite_uri, tenant_id, contact_id, compte_id, invite_id, debut, actif, recu_le)
        values ('https://api.calendly.com/scheduled_events/E/invitees/itest-rel-2', $1, $2, $3, 'r2', $4, true, $5)`,
-      [t1, fiche, compte, il(-72), il(40)],
+      [t1, fiche, compte, aVenir(72), il(40)],
     );
     expect(await m.faitsDuContact(t1, '33600000881', il(10))).toMatchObject({ rdvDepuisInvitation: false, rdvActif: true });
     await pool.query(`delete from calendly_rdv where invite_uri like 'https://api.calendly.com/scheduled_events/E/invitees/itest-rel-%'`);
@@ -193,6 +197,8 @@ describe.skipIf(!url)('les relances Calendly en base', () => {
   });
 
   it('🔴 « déjà relancé » : cette automation a relancé cette fiche (publiée ou partie), et aucun RDV n’est arrivé depuis', async () => {
+    // Les RDV d'essai d'un test précédent qui aurait échoué avant son ménage ne faussent pas celui-ci.
+    await pool.query(`delete from calendly_rdv where invite_uri like 'https://api.calendly.com/scheduled_events/E/invitees/itest-rel-%'`);
     const id = await mesure(t1, wfInvit, 'invit', '33600000881', il(24.9));
     await m.ecrireDecision(t1, autoAutre, { id, waId: '33600000881', le: il(24.9) }, il(0.9), fiche, { etat: 'publiee' });
     expect(await m.dejaRelance(t1, autoAutre, fiche)).toBe(true);
