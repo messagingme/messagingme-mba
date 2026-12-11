@@ -5,6 +5,16 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-10 : le lot 4 du CSM de la console livré, et son banc reporté aux essais réels
+
+Les livraisons 4.1 à 4.6 b du lot 4 (le CSM dans la console, le bouton « Me faire accompagner ») sont en production ou
+en ligne, chacune avec son entrée plus bas. La 4.6 c, un banc qui rejouerait le CSM de la console face à un client
+simulé, n'est pas construite : Julien a choisi ses essais réels d'abord (371 à 373), et le banc n'entre que si l'un
+d'eux montre une construction fausse (`todo.md`, section du banc). Un incident de vérification pendant le lot : le port
+3000 du poste était tenu par la console d'une autre session, et une suite e2e a tourné contre son code sans la moindre
+erreur. Les e2e du lot ont été rejoués, et ses captures prises, sur le port 3100, une fois vérifié que le serveur qui y
+écoutait était bien celui de la copie de travail.
+
 ## 2026-12-10 : l'agent IA comprend les vocaux
 
 Constat de Julien sur Eduservices : l'agent IA ne comprenait pas un message vocal. Sa mémoire lisait `body`, `[audio]`

@@ -18,10 +18,14 @@
 | CI | lue job par job sur `gh run view <id> --json jobs`, jamais sur le code de sortie du watch ; un rouge `toomanyrequests` (Docker Hub) n'a rien vérifié ; un rouge `unauthorized` sur la connexion à Docker Hub = jeton expiré ou révoqué, ou secret absent (CLAUDE.md) |
 | Le récit | les lots déployés sont sortis de ce fichier le 2026-10-10, texte d'origine, vers [docs/JOURNAL-TECHNIQUE.md](docs/JOURNAL-TECHNIQUE.md) ; les essais dus vivent dans `docs/prive/ESSAIS-REELS.md`, les restes dans [todo.md](todo.md) |
 
-## LE CSM VIRTUEL : LA PUBLICATION DU LOT 2 ET LE PILOTE CALENDLY (EN COURS)
+## LE CSM VIRTUEL : LES ESSAIS RÉELS DES LOTS LIVRÉS ET LE PILOTE CALENDLY (EN COURS)
 
-Le lot 2 (sa section, plus bas) : ses essais réels et sa publication. Les autres offres supérieures du plan de
-l'agent de Meta (`docs/superpowers/plans/2026-12-04-csm-lot7-agent-meta.md`) viendront plus tard.
+Le lot 2 (le savoir-faire, la compétence `accompagner` du plugin) est FINI le 2026-12-08, le lot 7 (les offres
+supérieures en outils) le 2026-12-09, et le lot 4, le CSM DANS la console (« Me faire accompagner »), est livré le
+2026-12-10 : ses livraisons 4.1 à 4.6 b sont en production ou en ligne. Leur récit est au
+[journal](docs/JOURNAL-TECHNIQUE.md), ce qu'ils font dans `features.md`. Restent les essais réels 371 à 373 de Julien
+(`docs/prive/ESSAIS-REELS.md`) ; la livraison 4.6 c (un banc pour le CSM de la console) ne se construit que si l'un
+d'eux montre une construction fausse (décision de Julien du 2026-12-10, `todo.md`).
 
 Le pilote Calendly du CSM (brief `docs/BRIEF-CLAUDE-CODE-CSM-INTEGRATEUR-2026-12-05.md`, chantier 2) est en
 production depuis le 2026-12-07 : la migration 0350 par le run 47775842480 (relue en base), les lots A, B et C par le run
@@ -40,46 +44,6 @@ En production depuis le 2026-12-04 au soir (run 47430905272). Ses décisions, pr
 revoir avec lui (plan `docs/superpowers/plans/2026-12-04-csm-lot0-activation.md`). L'essai réel 340 a fait ses deux
 premiers points (sonde du vrai code, aucun écart avec les comptes faits à la main) ; reste le troisième : Julien ouvre
 `/ops?tab=activation`.
-
-## LE CSM VIRTUEL, LOT 2 (EN COURS)
-
-Le lot 1 « tout en outils » est FERMÉ le 2026-12-03 : ses dernières livraisons (9d à 9g) sont en production depuis ce
-jour, leurs essais réels faits (`docs/prive/ESSAIS-REELS.md`, 332). Ce qui en reste est au `todo.md`, et rien ne rouvre
-le lot 1 : un constat nouveau va au backlog ou au lot 2. Son récit :
-[docs/JOURNAL-TECHNIQUE.md](docs/JOURNAL-TECHNIQUE.md), aux 2026-12-02 et 2026-12-03.
-
-Le lot 2, le savoir-faire (un catalogue de sept besoins, la méthode d'entretien, les trois modes, la fiche de besoin, la
-compétence `accompagner` publiée à la fin) : plan `docs/superpowers/plans/2026-12-03-csm-lot2-savoir-faire.md`, avec les
-décisions de Julien des 2026-12-03 et 04. Les livraisons 1 (le socle) et 2 (la méthode, la fiche de besoin, la compétence
-générée) sont sur main, et les premiers jets des sept besoins (les livraisons 3 à 7, « Démarrer avec sa boutique
-Shopify », décidé par Julien le 2026-12-03 au soir, et « Répondre avec les données du client », le 2026-12-04), à
-l'état `premier_jet`, aussi. Julien les relit sur
-https://claude.ai/artifact/SnuA7kRTmguFNLNGUVHcYW, et ses remarques se reportent dans `src/csm/besoins/`.
-
-Fait le 2026-12-04, pendant la relecture (décision 10 du plan) : la compétence générée remise en forme (des listes en
-puces, l'accord de « lue par »), la table des outils du client (`src/csm/outils-du-client.ts`) : agendas, formulaires,
-logiciels de devis et boutiques en ligne, lus à la source, chaque besoin qui en dépend y renvoyant ; et la date en
-français dans la confirmation de l'agenda et dans le rappel (« lundi 7 décembre à 14 h », `src/csm/date-lisible.ts`,
-joué dans le vrai bac à sable). Puis (décisions 11 et 12) : le catalogue neutre, qui parle du CSM et plus de Claude ;
-la qualification des leads refaite autour de l'agent IA ; le septième besoin et la famille CRM de la table (neuf CRM,
-plus Axonaut et Sellsy, avec ce que notre connecteur d'API y fait, et les passerelles Make et n8n qui répondent à la
-place d'un CRM qu'aucun de nos modes n'appelle). Le 2026-12-06 : les sept besoins relus par Julien (`227fa02de`), puis
-les douze jaunes de la relecture indépendante du code réglés (`9a3284e48`), la compétence `accompagner` en un `SKILL.md`
-court et neuf fichiers d'appui. Le 2026-12-07, l'essai 353 a joué les sept besoins sur la SANDBOX (rapport privé
-`docs/prive/ESSAI-353-ECARTS.md`) : ce que le CSM construit marche, mais il met en ligne sans le oui, devine au lieu de
-demander et ouvre les outils du client sans accord. Ses corrections suivent le plan
-`docs/superpowers/plans/2026-12-07-csm-lot2-corrections-essai-353.md` : la méthode, les besoins et le bouton de lien
-dans la recette (A et B5, en production le 2026-12-07, `bbb55dd71`), puis le produit (B1 à B4) et les jaunes de leur
-relecture (B6), livrés le même jour. L'essai en configuration vierge (C1, essai 358 de `docs/prive/ESSAIS-REELS.md`) :
-le besoin 1 joué à la main et réussi, puis les besoins 2, 4, 5 et la reprise joués par le banc du lot 3 (plan
-`docs/superpowers/plans/2026-12-07-csm-lot3-banc.md`, rapports dans `docs/prive/banc-csm/`), dont les écarts ont
-corrigé la méthode le soir même. La reprise sans mémoire ne retrouvait pas le bouton de la veille : `get_setup_state`
-rend désormais les boutons en attente (plan `docs/superpowers/plans/2026-12-07-boutons-en-attente.md`, poussé la nuit
-du 7 au 8). Le 2026-12-08, l'agent mis en ligne par la page du oui, cliqué et vérifié depuis le téléphone de Julien
-(le dernier geste de l'essai 358), puis la LIVRAISON 9 : la compétence `accompagner` publiée dans le plugin 0.3.116
-(`plugin/skills/accompagner/`, par `npm run plugin:generer`), avec la livraison 8 (« Pourquoi un numéro britannique ? »,
-dans la FAQ de la vitrine depuis le 2026-12-04, `fedd29491`) dans sa compétence `faq`. Reste la séance « reprise » du
-banc, rejouée une fois les boutons en attente déployés.
 
 ## L'INTÉGRATION CALENDLY, POUR EDUSERVICES (EN PRODUCTION, RESTE L'ESSAI RÉEL)
 
