@@ -49,6 +49,14 @@ describe('la consigne de la console', () => {
     }
   });
 
+  it('🔴 essai 374 (Julien : « raconte pas ta vie ») : une vérification réussie se tait, un repère interne ne se dit pas', () => {
+    expect(texte).toContain('**Ne dites que ce qui fait avancer la personne**');
+    expect(texte).toContain('Une\n  vérification réussie se tait');
+    expect(texte).toContain('le nom\n  d’un niveau, d’un besoin ou d’un mode du catalogue ne se dit jamais');
+    // La règle vit dans le panneau de la console : la compétence de Claude Code, à sa limite de taille, n'en reçoit rien.
+    expect(methode('claude_code')).not.toContain('Ne dites que ce qui fait avancer la personne');
+  });
+
   it('la méthode par défaut reste celle de Claude Code, et les deux variantes diffèrent', () => {
     expect(methode()).toBe(methode('claude_code'));
     expect(methode('console')).not.toBe(methode('claude_code'));

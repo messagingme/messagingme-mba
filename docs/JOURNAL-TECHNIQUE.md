@@ -5,6 +5,19 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-11 : le CSM de la console ne raconte plus ce qui ne demande rien (essai 374)
+
+L'essai 374, le rejeu des corrections du 371 par Julien, a validé les quatre flèches : l'entrée « Connecteurs API » du
+menu, les deux gestes « valeurs d'essai » et « Essayer », la ligne de l'outil rattaché, et son « Activer », que Julien a
+suivie pour l'activer. Un constat : le CSM racontait des vérifications sans objet (« il demande l'offre Pro, et votre
+espace est en Entreprise, donc rien à changer de ce côté », « l'espace n'a aucune alerte ») et nommait un niveau du
+catalogue (« Son outil maison ») ; Julien : « raconte pas ta vie, ça sert à rien de dire ça ». La consigne du panneau
+(`consigneDeLaConsole`) dit désormais qu'une vérification réussie se tait, que l'offre d'un niveau ne se dit que si elle
+dépasse celle de l'espace, et qu'un repère du catalogue ne se nomme jamais. La méthode partagée n'a pas bougé : la
+compétence `accompagner` du plugin est à sa limite de taille (backlog). Test : `tests/csm-console.test.ts`, vérifié dans
+les deux sens. Pendant l'essai, l'outil d'essai s'est retrouvé actif sur l'agent qui répond aux vrais prospects (activé
+par Julien, en suivant sa flèche) : désactivé, puis retiré avec l'appel et le système d'essai.
+
 ## 2026-12-11 : chaque flèche du CSM au bon endroit, les corrections de l'essai 371
 
 L'essai 371, joué par Julien sur la SANDBOX (« Branchez mon CRM pour que l'agent crée une demande », un CRM maison), a

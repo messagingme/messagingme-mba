@@ -92,6 +92,16 @@ s'ouvrent sans une connexion d'administrateur, d'où deux voies, pesées le mêm
 - **En local, outils simulés** : la consigne et le vrai modèle, des résultats d'outils inventés ; il juge la conversation
   et le choix des outils, rien n'est écrit, quelques euros, une demi-journée ; il ne dit pas si la construction réussit.
 
+## 🟡 Le CSM de la console, essai 374 : ce qui reste (2026-12-11)
+
+- **L'activation d'un outil d'agent depuis la console n'entre pas au journal d'audit** (`PUT …/:outilId/activation`,
+  `src/http/agent-tools.ts`) : à l'essai 374, l'outil d'essai s'est retrouvé actif sur l'agent qui répond aux vrais
+  prospects, et seule la question à Julien a dit qui l'avait activé. Qui met en ligne un outil qui écrit doit se lire au
+  journal, comme les écritures du CSM et de Claude.
+- **La règle « ne dites que ce qui fait avancer la personne » pour la compétence `accompagner` du plugin** : elle n'est
+  posée que dans le panneau de la console (`consigneDeLaConsole`), parce que le `SKILL.md` de la compétence est à sa limite
+  de taille ; elle irait dans un fichier d'appui.
+
 ## 🟡 Le CSM de la console, livraisons 4.4 f et 4.5 : ce qui reste (2026-12-10)
 
 La 4.5 a fermé six jaunes de la relecture de la 4.4 f (l'essai demandé avant un outil, les essais perdus, le brouillon
