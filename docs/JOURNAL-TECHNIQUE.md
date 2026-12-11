@@ -5,6 +5,18 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-11 : le bilan de santé qui se tait, et la demande au Support signée par l'assistant (essai 373)
+
+L'essai 373, l'escalade vers l'équipe, a réussi : la demande est partie au Support avec la fiche de besoin en lignes
+lisibles et le contexte de l'espace, et le bouton « Prendre rendez-vous avec l'équipe » s'est affiché (le lien Calendly
+posé par Julien sur le conteneur de l'API). Deux constats. Le CSM disait encore « Votre espace ne signale aucune alerte,
+et votre numéro WhatsApp est branché », malgré la règle du panneau posée le matin : la méthode, lue avant le panneau, lui
+demandait le bilan de santé d'abord. Sa variante console dit désormais que, sans alerte, le bilan se tait (la compétence
+du plugin, gardée octet pour octet, ne change pas). Et le courriel disait « Écrit par Claude au nom de la personne » :
+`contact_support` signe désormais de l'assistant de la console quand l'appel vient du CSM, une personne sans autorisation
+OAuth. Tests : `tests/csm-console.test.ts` et `tests/mcp-outils-prerequis.test.ts`, vérifiés dans les deux sens. Pour un
+prochain essai de l'escalade : « relier mon logiciel de caisse » n'est plus hors du catalogue, il faut un logiciel sans API.
+
 ## 2026-12-11 : le CSM de la console ne raconte plus ce qui ne demande rien (essai 374)
 
 L'essai 374, le rejeu des corrections du 371 par Julien, a validé les quatre flèches : l'entrée « Connecteurs API » du

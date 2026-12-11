@@ -182,13 +182,15 @@ export const OUTILS_PREREQUIS: OutilMcp[] = [
       const email = await s.getUserEmail(personne.userId).catch(() => null);
       const prioritaire = await s.prioritaire(tenantId).catch(() => false);
       const contexte = await contexteDeLEspace(deps, tenantId);
+      // Qui a écrit : sans autorisation OAuth, c'est l'assistant de la console (son CSM), pas Claude (essai 373).
+      const auteur = personne.autorisationId === null ? 'l’assistant IA de la console' : 'Claude';
       try {
         await s.sendSupport({
           tenantId,
           userId: personne.userId,
           email,
           subject: prioritaire ? `[Prioritaire, Business] ${sujet}` : sujet,
-          message: `${message}\n\n---\nÉcrit par Claude au nom de la personne. Contexte de l’espace, joint par le serveur :\n${contexte}`,
+          message: `${message}\n\n---\nÉcrit par ${auteur} au nom de la personne. Contexte de l’espace, joint par le serveur :\n${contexte}`,
         });
       } catch (err) {
         // Journaliser avant de masquer, comme la route : une panne de l'envoi et un bug rendraient sinon le même refus.

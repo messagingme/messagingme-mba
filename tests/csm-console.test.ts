@@ -57,6 +57,14 @@ describe('la consigne de la console', () => {
     expect(methode('claude_code')).not.toContain('Ne dites que ce qui fait avancer la personne');
   });
 
+  it('🔴 essai 373 : sans alerte, le bilan de santé se tait dans la MÉTHODE de la console, qui passait avant la règle du panneau', () => {
+    // Le CSM disait encore « Votre espace ne signale aucune alerte, et votre numéro WhatsApp est branché » : la méthode,
+    // lue avant le panneau, lui demandait le bilan d'abord. La variante console le dit là, la compétence ne change pas.
+    expect(methode('console')).toContain('**Sans alerte, n’en dites rien** : ni que vous lisez l’espace, ni ce qui va bien');
+    expect(methode('claude_code')).not.toContain('Sans alerte, n’en dites rien');
+    expect(methode('claude_code')).toContain('dites chaque alerte, ce qu’elle empêche et qui la\n  lève. Une lecture manquée se dit');
+  });
+
   it('la méthode par défaut reste celle de Claude Code, et les deux variantes diffèrent', () => {
     expect(methode()).toBe(methode('claude_code'));
     expect(methode('console')).not.toBe(methode('claude_code'));
