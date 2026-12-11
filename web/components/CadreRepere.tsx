@@ -19,7 +19,13 @@ function element(testid: string): HTMLElement | null {
   return r.width > 0 && r.height > 0 ? el : null;
 }
 
-export function CadreRepere({ testid, jusqua, onFini }: { testid: string; jusqua: number; onFini: () => void }) {
+/**
+ * `defiler` : le cadre fait défiler la page jusqu'à son élément à sa première apparition (le premier d'un message qui en
+ * entoure plusieurs, essai 371 ; deux défilements se disputeraient l'écran). `onFini` reçoit le `testid` du cadre servi.
+ */
+export function CadreRepere({ testid, jusqua, defiler = true, onFini }: {
+  testid: string; jusqua: number; defiler?: boolean; onFini: (testid: string) => void;
+}) {
   const [boite, setBoite] = useState<DOMRect | null>(null);
 
   useEffect(() => {
@@ -30,16 +36,16 @@ export function CadreRepere({ testid, jusqua, onFini }: { testid: string; jusqua
       const r = el ? el.getBoundingClientRect() : null;
       if (r !== null && !premierVu) {
         premierVu = true;
-        el!.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        if (defiler) el!.scrollIntoView({ block: 'center', behavior: 'smooth' });
       }
       setBoite((b) => (r === null ? null : b && b.top === r.top && b.left === r.left && b.width === r.width && b.height === r.height ? b : r));
     };
     tic();
     const minuteur = window.setInterval(tic, RELECTURE_MS);
-    const fin = window.setTimeout(onFini, Math.max(0, jusqua - Date.now()));
+    const fin = window.setTimeout(() => onFini(testid), Math.max(0, jusqua - Date.now()));
     // Le clic de la personne sur l'élément (écouté en capture, avant qu'il ne navigue) : le cadre a servi.
     const auClic = (e: MouseEvent) => {
-      if (e.target instanceof Element && e.target.closest(`[data-testid="${CSS.escape(testid)}"]`)) onFini();
+      if (e.target instanceof Element && e.target.closest(`[data-testid="${CSS.escape(testid)}"]`)) onFini(testid);
     };
     document.addEventListener('click', auClic, true);
     window.addEventListener('scroll', tic, true);
@@ -51,7 +57,7 @@ export function CadreRepere({ testid, jusqua, onFini }: { testid: string; jusqua
       window.removeEventListener('scroll', tic, true);
       window.removeEventListener('resize', tic);
     };
-  }, [testid, jusqua, onFini]);
+  }, [testid, jusqua, defiler, onFini]);
 
   if (boite === null) return null;
   return (

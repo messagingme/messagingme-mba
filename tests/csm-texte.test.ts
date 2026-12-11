@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { blocsDuCsm, lienAOuvrir, liensDuCsm, premierRepere, segmentsDuCsm } from '../web/lib/csm-texte';
+import { blocsDuCsm, GESTES_ENTOURES_MAX, lienAOuvrir, liensAOuvrir, liensDuCsm, premierRepere, segmentsDuCsm } from '../web/lib/csm-texte';
 import { blocDuMessage, estUnGeste, zoneCsm } from '../web/lib/partage/cibles-console';
 
 /**
@@ -109,5 +109,42 @@ describe('4.4 f : le lien qu’un message neuf ouvre d’office (Julien : « par
     // La flèche part du premier lien du bloc, après une mention qui le précède.
     const apres = 'Sur [la page](objet:tunnel:compte), choisissez [« Oui »](objet:tunnel:compte-oui) ou [« Non »](objet:tunnel:compte-non).';
     expect(lienAOuvrir(apres, vraiConnu, estUnGeste, blocDuMessage)).toEqual({ cle: 'objet:tunnel:compte', rang: 1 });
+  });
+});
+
+describe('essai 371 : une flèche par geste demandé (Julien : « ce qui serait top c’est qu’il y ait 2 flèches sur le même texte »)', () => {
+  const A = '0f8c2a4e-1b3d-4c5e-8f9a-0b1c2d3e4f5a';
+  const B = '7d1e9b2c-3a4f-4b5c-9d6e-1f2a3b4c5d6e';
+  const vraiConnu = (cle: string) => zoneCsm(cle) !== undefined;
+
+  it('🔴 chacun des gestes d’un message, dans l’ordre du texte, avec le rang de sa phrase ; le premier reste celui de la 4.4 f', () => {
+    const texte = `Faites l’essai.\n1. Regardez [les valeurs d’essai](objet:appel_valeurs:${A}) : tout y est.\n`
+      + `2. [Cliquez « Essayer »](objet:appel_essayer:${A}).`;
+    expect(liensAOuvrir(texte, vraiConnu, estUnGeste, blocDuMessage)).toEqual([
+      { cle: `objet:appel_valeurs:${A}`, rang: 0 }, { cle: `objet:appel_essayer:${A}`, rang: 1 },
+    ]);
+    expect(lienAOuvrir(texte, vraiConnu, estUnGeste, blocDuMessage)).toEqual({ cle: `objet:appel_valeurs:${A}`, rang: 0 });
+  });
+
+  it('une mention ne prend pas de flèche à côté d’un geste ; sans geste, la première mention seule ; sans lien, rien', () => {
+    const texte = `Votre [appel](objet:appel:${A}) est prêt : [cliquez « Essayer »](objet:appel_essayer:${A}).`;
+    expect(liensAOuvrir(texte, vraiConnu, estUnGeste)).toEqual([{ cle: `objet:appel_essayer:${A}`, rang: 1 }]);
+    expect(liensAOuvrir(`Par notre [connecteur d’API](objet:ecran:connecteurs) et votre [appel](objet:appel:${A}).`, vraiConnu, estUnGeste))
+      .toEqual([{ cle: 'objet:ecran:connecteurs', rang: 0 }]);
+    expect(liensAOuvrir('Rien de lié.', vraiConnu, estUnGeste)).toEqual([]);
+  });
+
+  it('un geste lié deux fois ne prend qu’une flèche, et un message en entoure trois au plus', () => {
+    const deux = `[Essayer](objet:appel_essayer:${A}), puis encore [Essayer](objet:appel_essayer:${A}).`;
+    expect(liensAOuvrir(deux, vraiConnu, estUnGeste)).toEqual([{ cle: `objet:appel_essayer:${A}`, rang: 0 }]);
+    const quatre = `[a](objet:connecteur_cle:${A}) [b](objet:connecteur_cle_enregistrer:${A}) [c](objet:appel_valeurs:${B}) `
+      + `[d](objet:appel_essayer:${B})`;
+    expect(GESTES_ENTOURES_MAX).toBe(3);
+    expect(liensAOuvrir(quatre, vraiConnu, estUnGeste).map((l) => l.rang)).toEqual([0, 1, 2]);
+  });
+
+  it('les réponses liées d’une même question gardent leur bloc, seul (4.5)', () => {
+    const question = 'C’est [« Oui »](objet:tunnel:compte-oui) ou [« Non »](objet:tunnel:compte-non).';
+    expect(liensAOuvrir(question, vraiConnu, estUnGeste, blocDuMessage)).toEqual([{ cle: 'objet:tunnel:compte', rang: 0 }]);
   });
 });

@@ -1,5 +1,6 @@
 import {
-  CHEMIN_CSM, estCleSure, estIdCsm, OBJETS_CSM, TESTID_CSM, TESTID_DES_REPERES, type CibleConsole, type OngletAgentCsm,
+  CHEMIN_CSM, cleDOutilDAgent, estCleSure, estIdCsm, OBJETS_CSM, TESTID_CSM, TESTID_DES_REPERES, type CibleConsole,
+  type OngletAgentCsm,
 } from '../../../web/lib/partage/cibles-console';
 
 /**
@@ -61,6 +62,19 @@ const ongletDeLAgent = (onglet: OngletAgentCsm | ((args: Record<string, unknown>
   return { chemin: CHEMIN_CSM.agent(a, o), testid: TESTID_CSM.agentContenu(a, o) };
 };
 
+/**
+ * UN outil d'un agent, sa ligne dans l'onglet Outils (essai 371, Julien : la flèche visait « le highlight de l'agent IA »,
+ * l'onglet entier) ; sans identifiant d'outil lisible, l'onglet. `outilId` : celui que l'écriture a posé, ou réglé.
+ */
+const outilDeLAgent = (lireOutil: (args: Record<string, unknown>, valeur: unknown) => string | null): LecteurDeCible => (args, valeur) => {
+  const a = uuid(args.agent_id);
+  if (a === null) return page(CHEMIN_CSM.agents);
+  const o = lireOutil(args, valeur);
+  return { chemin: CHEMIN_CSM.agent(a, 'outils'), testid: o === null ? TESTID_CSM.agentContenu(a, 'outils') : TESTID_CSM.outilLigne(o) };
+};
+/** L'outil qu'une écriture vient de poser : son identifiant dans le résultat (`outil.id`). */
+const outilPose = outilDeLAgent((_args, v) => uuid(lu(v, 'outil', 'id')));
+
 /** Le système d'un connecteur, déplié (`?source=`, sa clé et ses appels à l'écran) et son cadre entouré. */
 const systeme = (id: string | null): CibleConsole =>
   (id === null ? page(CHEMIN_CSM.connecteurs) : { chemin: CHEMIN_CSM.connecteur(id), testid: TESTID_CSM.connecteurSysteme(id) });
@@ -77,9 +91,10 @@ export const CIBLES_DES_ECRITURES: Readonly<Record<string, LecteurDeCible>> = {
   // Ce que l'agent promet de l'équipe se règle dans l'onglet Outils (le réglage de « Passer la main »).
   set_transfer_mode: ongletDeLAgent('outils'),
   set_agent_tools: ongletDeLAgent('outils'),
-  add_agent_tool: ongletDeLAgent('outils'),
-  update_agent_tool: ongletDeLAgent('outils'),
-  attach_connector_call: ongletDeLAgent('outils'),
+  // Un outil posé ou réglé : SA ligne, plus l'onglet entier (essai 371).
+  add_agent_tool: outilPose,
+  update_agent_tool: outilDeLAgent((args) => uuid(args.tool_id)),
+  attach_connector_call: outilPose,
   add_knowledge: ongletDeLAgent('connaissance'),
   import_site: ongletDeLAgent('connaissance'),
   import_document_text: ongletDeLAgent('connaissance'),
@@ -198,7 +213,22 @@ function gesteDEssai(id: string | null, methode: unknown): string | null {
     + 'le résultat de lui-même : ne lui demandez pas ce qu’elle voit.';
 }
 
+/**
+ * Un outil posé INACTIF sur un agent : son bouton « Activer », sur sa ligne (essai 371, Julien : « il faudrait vraiment que
+ * ça pointe vers le bouton « Activer » pour bien signifier au client que c'est à lui d'activer le truc »). Rien quand
+ * l'outil est déjà actif, ou que l'agent ou l'outil ne se lit pas.
+ */
+function gesteDActivation(agentId: string | null, valeur: unknown): string | null {
+  const outilId = uuid(lu(valeur, 'outil', 'id'));
+  if (agentId === null || outilId === null || lu(valeur, 'outil', 'actif') === true) return null;
+  return 'Geste qui reste à la personne, si c’est elle qui active l’outil : cliquer '
+    + `[« Activer »](objet:agent_outil_activer:${cleDOutilDAgent(agentId, outilId)}) sur sa ligne. Écrivez-lui ce lien tel `
+    + 'quel dès que vous lui dites que l’activation lui revient : il ouvre l’onglet Outils de l’agent et entoure LE bouton.';
+}
+
 export const GESTES_DES_ECRITURES: Readonly<Record<string, LecteurDeGeste>> = {
+  add_agent_tool: (args, v, refus) => (refus !== null ? null : gesteDActivation(uuid(args.agent_id), v)),
+  attach_connector_call: (args, v, refus) => (refus !== null ? null : gesteDActivation(uuid(args.agent_id), v)),
   create_connector_system: (_args, v, refus) => (refus !== null ? null : gesteDeLaCle(uuid(lu(v, 'systeme', 'id')), lu(v, 'cle', 'a_coller'))),
   update_connector_system: (args, v, refus) => (refus !== null ? null
     : gesteDeLaCle(uuid(args.system_id, lu(v, 'systeme', 'id')), lu(v, 'cle', 'a_coller'))),

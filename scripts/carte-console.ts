@@ -100,12 +100,39 @@ ${lignes}
 `;
 }
 
+/**
+ * LES ÉCRANS ET LEUR ADRESSE, POUR LA CONSOLE ET L'API ENSEMBLE (essai 371) : le lien d'un écran du texte du CSM
+ * (`objet:ecran:<clé>`) entoure son entrée du menu, et l'ouvre au besoin. La table partagée
+ * (`web/lib/partage/cibles-console.ts`) ne peut lire ni `web/lib/nav.ts` (absent de l'image de l'API) ni la carte du
+ * serveur (absente du build de Vercel) : elle reçoit sa propre émission, depuis la même source.
+ */
+export function ecransDeLaCarte(ecrans: EcranAide[]): Record<string, string> {
+  return Object.fromEntries(ecrans.map((e) => [e.cle, e.href]));
+}
+
+function rendreEcrans(ecrans: EcranAide[]): string {
+  const lignes = Object.entries(ecransDeLaCarte(ecrans)).map(([cle, href]) => `  ${JSON.stringify(cle)}: ${JSON.stringify(href)},`).join('\n');
+  return `/**
+ * LES ÉCRANS DE LA CONSOLE ET LEUR ADRESSE, ÉMIS. Ne pas éditer à la main : lancer \`npm run aide:carte\`.
+ *
+ * Sa source est la barre de navigation (\`web/lib/nav.ts\`), comme la carte du serveur (\`src/aide/carte-console.ts\`) ;
+ * partagée par l'API et la console, elle sert au lien d'un écran du texte du CSM (\`objet:ecran:<clé>\`).
+ * \`tests/aide-carte.test.ts\` la compare à sa génération.
+ */
+export const ECRANS_CONSOLE: Readonly<Record<string, string>> = {
+${lignes}
+};
+`;
+}
+
 const cible = fileURLToPath(new URL('../src/aide/carte-console.ts', import.meta.url));
+const cibleEcrans = fileURLToPath(new URL('../web/lib/partage/ecrans-console.ts', import.meta.url));
 // Écrit SEULEMENT quand le script est lancé pour lui-même : le test l'importe pour appeler
 // `construireCarte`, et une écriture à l'import réécrirait le fichier qu'il est censé vérifier.
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const ecrans = construireCarte();
   writeFileSync(cible, rendre(ecrans), 'utf8');
+  writeFileSync(cibleEcrans, rendreEcrans(ecrans), 'utf8');
   // eslint-disable-next-line no-console
   const par = (a: string) => ecrans.filter((e) => e.acces === a).length;
   console.log(`carte émise : ${ecrans.length} écrans, dont ${par('tous')} ouverts à tous et ${par('encadrement')} à l'encadrement`);

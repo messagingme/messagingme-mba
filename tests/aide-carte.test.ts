@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { construireCarte } from '../scripts/carte-console';
+import { construireCarte, ecransDeLaCarte } from '../scripts/carte-console';
 import { CARTE_CONSOLE } from '../src/aide/carte-console';
+import { ECRANS_CONSOLE } from '../web/lib/partage/ecrans-console';
 import { chargerCarte, carteVisiblePar, resoudre } from '../src/aide/carte';
 import { accesAutorise } from '../web/lib/nav';
 
@@ -22,6 +23,12 @@ describe('la carte émise', () => {
     // d'autre ne le signalerait : il resterait cohérent avec lui-même.
     expect(CARTE_CONSOLE, 'carte périmée : lancer `npm run aide:carte` et commiter le résultat')
       .toEqual(construireCarte());
+  });
+
+  it('🔴 la table des écrans que la console partage avec l’API correspond à la même barre (essai 371)', () => {
+    // Le lien d'un écran du texte du CSM ouvre l'adresse de cette table : périmée, il ouvrirait l'écran d'hier.
+    expect(ECRANS_CONSOLE, 'table périmée : lancer `npm run aide:carte` et commiter le résultat')
+      .toEqual(ecransDeLaCarte(construireCarte()));
   });
 
   it('elle couvre les quatre listes, le bloc Developers compris', () => {

@@ -120,10 +120,28 @@ export function lienAOuvrir(
   texte: string, connu: (cle: string) => boolean, estUnGeste: (cle: string) => boolean,
   bloc?: (cles: readonly string[]) => { cle: string; rang: number } | null,
 ): { cle: string; rang: number } | null {
+  return liensAOuvrir(texte, connu, estUnGeste, bloc)[0] ?? null;
+}
+
+/** Les gestes d'un même message entourés ensemble, au plus : au-delà, les flèches se croisent et ne guident plus. */
+export const GESTES_ENTOURES_MAX = 3;
+
+/**
+ * TOUS les liens qu'un message neuf ouvre d'office (essai 371, Julien : « ce qui serait top c'est qu'il y ait 2 flèches sur
+ * le même texte ») : chacun de ses gestes, dans l'ordre du texte, une fois chacun et trois au plus ; sans geste, sa
+ * première mention seule ; un bloc d'alternatives seul (4.5). Le premier décide de l'écran ouvert. Vide : aucun lien connu.
+ */
+export function liensAOuvrir(
+  texte: string, connu: (cle: string) => boolean, estUnGeste: (cle: string) => boolean,
+  bloc?: (cles: readonly string[]) => { cle: string; rang: number } | null,
+): { cle: string; rang: number }[] {
   const liens = liensDuCsm(texte, connu);
-  if (liens.length === 0) return null;
+  if (liens.length === 0) return [];
   const desAlternatives = bloc?.(liens) ?? null;
-  if (desAlternatives !== null) return desAlternatives;
-  const rang = Math.max(0, liens.findIndex(estUnGeste));
-  return { cle: liens[rang]!, rang };
+  if (desAlternatives !== null) return [desAlternatives];
+  const gestes: { cle: string; rang: number }[] = [];
+  liens.forEach((cle, rang) => {
+    if (gestes.length < GESTES_ENTOURES_MAX && estUnGeste(cle) && !gestes.some((g) => g.cle === cle)) gestes.push({ cle, rang });
+  });
+  return gestes.length > 0 ? gestes : [{ cle: liens[0]!, rang: 0 }];
 }

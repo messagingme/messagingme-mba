@@ -8336,24 +8336,33 @@ unique sur les séances ouvertes), lue par l'espace ET la personne à chaque req
   exclusion motivée pour chaque écriture du CSM de la console, que chaque clé lue dans les arguments existe dans le
   schéma de l'outil, que chaque entrée soit portée par la console, et qu'un identifiant mal formé (pas un uuid, ou une
   clé hors de `[A-Za-z0-9_-]`) n'entre dans aucun sélecteur ni aucune adresse. Le CSM lie aussi dans son texte un objet
-  de l'espace (`objet:<type>:<id>`, les types de `OBJETS_CSM` : un uuid, ou la clé d'un champ), comme une zone, jusqu'à
-  l'endroit précis d'un cadre (4.4 e) : la clé d'un système, son bouton d'enregistrement, son adresse, son
-  authentification, son bouton Activer ; un appel, son « Essayer » et ses valeurs d'essai ; un onglet d'agent ; un champ.
+  de l'espace (`objet:<type>:<id>`, les types de `OBJETS_CSM` : un uuid, la clé d'un champ ou d'un écran, ou la paire
+  `<uuid de l'agent>_<uuid de l'outil>` d'un outil d'agent), comme une zone, jusqu'à l'endroit précis d'un cadre (4.4 e) :
+  la clé d'un système, son bouton d'enregistrement, son adresse, son authentification, son bouton Activer ; un appel, son
+  « Essayer » et ses valeurs d'essai ; un onglet d'agent ; UN outil d'agent, sa ligne et son bouton « Activer » ; un champ ;
+  un ÉCRAN entier, par son entrée du menu (`objet:ecran:<clé de la carte>`, `nav-entree-<clé>`), qui s'entoure sur la vue
+  où l'on est. L'adresse d'un écran vient de `web/lib/partage/ecrans-console.ts`, ÉMIS par `npm run aide:carte` depuis la
+  barre comme la carte du serveur (la table partagée ne peut lire ni la barre, absente de l'image de l'API, ni la carte,
+  absente du build de Vercel) et comparé à sa génération par `tests/aide-carte.test.ts`.
   La bibliothèque des connecteurs déplie le système demandé (`?source=`) ou celui de l'appel demandé, ouvert en édition
-  (`?appel=`), une fois par valeur de l'adresse. Un message neuf ouvre d'office, quand il vise un AUTRE écran et avec les
-  gardes d'une écriture, son premier lien de GESTE (`estUnGeste` : un repère, la clé d'un système et son bouton, Activer,
-  « Essayer », les valeurs d'essai, l'enregistrement d'un appel), sinon son premier lien ; jamais quand un outil le suit
-  (la séance a sa suite due), ni depuis la page du oui. Une zone de l'écran affiché qu'il ne montre pas ne pose toujours
-  rien, et un cadre dont l'élément n'arrive pas en dix secondes le dit dans le panneau. La saisie qui retient l'écran : un
+  (`?appel=`), une fois par valeur de l'adresse. Un message neuf entoure CHACUN des gestes qu'il demande (`liensAOuvrir`,
+  trois au plus ; `estUnGeste` : un repère, la clé d'un système et son bouton, Activer, « Essayer », les valeurs d'essai,
+  l'enregistrement d'un appel, l'« Activer » d'un outil d'agent), sinon son premier lien, une flèche pour chacun, sur
+  l'écran du premier : un geste d'un autre écran attend son propre message. Quand ce premier vise un AUTRE écran, le
+  message l'ouvre d'office, avec les gardes d'une écriture ; jamais quand un outil le suit (la séance a sa suite due), ni
+  depuis la page du oui. Une zone de l'écran affiché qu'il ne montre pas ne pose toujours rien ; un cadre dont l'élément
+  n'arrive pas en dix secondes s'efface, et le panneau le dit quand aucun des cadres du message n'est arrivé. Chaque cadre
+  s'efface au clic sur son élément, seul. La saisie qui retient l'écran : un
   brouillon que la page déclare (`data-saisie-non-enregistree`, que l'éditeur d'un appel pose tant que ses changements ne
   sont pas enregistrés), ou un champ texte touché depuis l'ouverture de la page ou sa dernière écriture réussie
   (`ECRITURE_REUSSIE_EVENT`, émis par `request` de `web/lib/http.ts` ; un essai, un aperçu et les routes du CSM n'enregistrent
   rien), encore là et encore rempli ; une case ou une liste ne retient rien.
 - **Le geste qu'une écriture laisse à la personne** (4.4 f) se dit dans son résultat, en tête, liens exacts compris
   (`GESTES_DES_ECRITURES`, `src/csm/console/cibles.ts`) : la clé d'un système sans clé (son champ, puis « Enregistrer la
-  clé »), l'« Essayer » d'un appel créé, et le refus d'essayer depuis Claude un appel qui écrit, reconnu à la phrase
-  `ESSAI_DANS_LA_CONSOLE` que ce refus importe. `tests/csm-cibles.test.ts` exige que chaque lien déclaré soit un geste qu'une
-  zone de la console porte.
+  clé »), l'« Essayer » d'un appel créé, le refus d'essayer depuis Claude un appel qui écrit, reconnu à la phrase
+  `ESSAI_DANS_LA_CONSOLE` que ce refus importe, et l'« Activer » d'un outil d'agent posé ou rattaché inactif
+  (`add_agent_tool`, `attach_connector_call`, dont l'action entoure la ligne de l'outil, jamais l'onglet entier).
+  `tests/csm-cibles.test.ts` exige que chaque lien déclaré soit un geste qu'une zone de la console porte.
 - **L'essai fait dans la console remonte au CSM** (4.4 f). Le clic sur « Essayer » d'un appel enregistré s'annonce
   (`CSM_ESSAI_EVENT`, avec ses changements non enregistrés) ; le panneau le transmet
   (`POST /tenants/:tenantId/csm/seance/:id/essai`) quand le dernier message du CSM lie cet appel (`lieLAppel`), règle que la

@@ -9,6 +9,7 @@ import { raisonInappelable, type OutilAgent } from '@/lib/api-agent-tools';
 import { Bouton } from '@/components/Bouton';
 import { Icone } from '@/components/Icone';
 import { Risque } from './ReglagesOutil';
+import { TESTID_CSM } from '@/lib/partage/cibles-console';
 
 /** Le badge d'un outil posé : le même dessin et le même mot que la carte de « Quel outil ajouter ? » qui l'a posé. */
 export function badgeDeLOutil(o: OutilAgent): { signe: SigneOutil | null; mot: readonly [string, string] } {
@@ -51,7 +52,7 @@ export function LigneOutilAgent({ o, cible, busy, ouvert, onActiver, onModifier,
   const mort = raisonInappelable(o);
   const handler = String(o.binding.handler ?? '');
   return (
-    <li data-testid={`outil-ligne-${o.id}`} className="flex flex-col gap-2 px-4 py-3">
+    <li data-testid={TESTID_CSM.outilLigne(o.id)} className="flex flex-col gap-2 px-4 py-3">
       <div className="grid gap-2 sm:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_9rem_9rem] sm:items-center">
         <div className="min-w-0">
           <p className="truncate text-sm font-medium text-ink-900">{o.title}</p>
@@ -79,6 +80,7 @@ export function LigneOutilAgent({ o, cible, busy, ouvert, onActiver, onModifier,
         </span>
         <ActionsOutil
           prefixe="outil" cle={o.id} nom={o.title} pose actif={o.actif} activable={mort == null} busy={busy} ouvert={ouvert}
+          testidActiver={TESTID_CSM.outilActiver(o.id)}
           onActiver={onActiver} onModifier={onModifier} onRetirer={onRetirer}
         />
       </div>
@@ -94,9 +96,16 @@ export function LigneOutilAgent({ o, cible, busy, ouvert, onActiver, onModifier,
  * Un geste de « Toujours là » jamais posé (`pose` faux) n'a que « Activer » : il n'y a encore rien à modifier ni à
  * supprimer. Les identifiants de test se forment sur `prefixe` et `cle` (`outil-activer-<id>`, `toujours-activer-<geste>`).
  */
-export function ActionsOutil({ prefixe, cle, nom, pose, actif, activable, busy, ouvert, onActiver, onModifier, onRetirer }: {
+export function ActionsOutil({ prefixe, cle, nom, pose, actif, activable, busy, ouvert, testidActiver, repereActiver, onActiver, onModifier, onRetirer }: {
   prefixe: string;
   cle: string;
+  /** L'identifiant du bouton « Activer », quand le CSM le vise (`TESTID_CSM.outilActiver`, la même valeur) ; sinon formé sur `prefixe`. */
+  testidActiver?: string;
+  /**
+   * Le repère du CSM autour du bouton, quand le bouton garde un autre identifiant (« Toujours là » : `toujours-activer-<geste>`,
+   * que ses e2e visent) : une enveloppe qui le porte (relecture de l'essai 371).
+   */
+  repereActiver?: string;
   /** Le nom lisible de l'outil : un lecteur d'écran entend « Activer « Marquer urgent » », pas cinq « Activer ». */
   nom: string;
   pose: boolean;
@@ -110,19 +119,22 @@ export function ActionsOutil({ prefixe, cle, nom, pose, actif, activable, busy, 
   onRetirer: () => void;
 }) {
   const t = useT();
+  // ⚠️ PAS D'ACTIVATION D'UN OUTIL QUE LA LIGNE DÉCLARE MORT : le serveur la refuse déjà (409), et proposer un geste dont on
+  // vient d'écrire qu'il est impossible est le motif « offert-et-inerte ». La désactivation reste.
+  const bouton = (
+    <Bouton variante={actif ? 'secondaire' : 'principal'} taille="petite" data-testid={testidActiver ?? `${prefixe}-activer-${cle}`}
+      aria-label={actif ? t(`Désactiver « ${nom} »`, `Deactivate “${nom}”`) : t(`Activer « ${nom} »`, `Activate “${nom}”`)}
+      disabled={busy || (!actif && !activable)} onClick={() => onActiver(!actif)}>
+      {actif ? t('Désactiver', 'Deactivate') : t('Activer', 'Activate')}
+    </Bouton>
+  );
   return (
     <>
       <span className="flex items-center justify-between gap-2" data-testid={`${prefixe}-etat-${cle}`}>
         <span className={`rounded-controle px-1.5 py-0.5 text-xs ${actif ? 'bg-succes-100 text-succes-700' : 'bg-ink-100 text-ink-500'}`}>
           {actif ? t('Actif', 'Active') : t('Inactif', 'Inactive')}
         </span>
-        {/* ⚠️ PAS D'ACTIVATION D'UN OUTIL QUE LA LIGNE DÉCLARE MORT : le serveur la refuse déjà (409), et proposer un
-            geste dont on vient d'écrire qu'il est impossible est le motif « offert-et-inerte ». La désactivation reste. */}
-        <Bouton variante={actif ? 'secondaire' : 'principal'} taille="petite" data-testid={`${prefixe}-activer-${cle}`}
-          aria-label={actif ? t(`Désactiver « ${nom} »`, `Deactivate “${nom}”`) : t(`Activer « ${nom} »`, `Activate “${nom}”`)}
-          disabled={busy || (!actif && !activable)} onClick={() => onActiver(!actif)}>
-          {actif ? t('Désactiver', 'Deactivate') : t('Activer', 'Activate')}
-        </Bouton>
+        {repereActiver === undefined ? bouton : <span className="inline-flex" data-testid={repereActiver}>{bouton}</span>}
       </span>
       <span className="flex items-center gap-3 text-xs">
         {pose && (

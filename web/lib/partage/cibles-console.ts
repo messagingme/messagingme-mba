@@ -1,3 +1,4 @@
+import { ECRANS_CONSOLE } from './ecrans-console';
 import { repereCsm } from './reperes-csm';
 import { blocDesAlternatives, depuisLaPersonne, estUnGesteDuTunnel, PAGE_DU_TUNNEL, ZONES_DU_TUNNEL, type EntreeLue } from './tunnel-csm';
 
@@ -24,6 +25,17 @@ export const estIdCsm = (v: unknown): v is string => typeof v === 'string' && UU
 const SURE = /^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$/;
 export const estCleSure = (v: unknown): v is string => typeof v === 'string' && SURE.test(v);
 
+/**
+ * Un objet qui vit DANS un autre (l'outil d'un agent : son bouton est sur la fiche de l'agent) se nomme par deux uuid liés
+ * d'un `_` (essai 371), que le lien d'objet accepte tels quels : le premier ouvre la page, le second désigne l'élément.
+ */
+export function paireDIds(v: unknown): readonly [string, string] | null {
+  if (typeof v !== 'string') return null;
+  const [a, b, ...reste] = v.split('_');
+  return reste.length === 0 && estIdCsm(a) && estIdCsm(b) ? [a, b] : null;
+}
+export const cleDOutilDAgent = (agentId: string, outilId: string): string => `${agentId}_${outilId}`;
+
 /** Les onglets de la fiche d'un agent IA, tels que son adresse les nomme (`/agents?id=…&tab=…`). */
 export type OngletAgentCsm =
   | 'construction' | 'identite' | 'objectif' | 'connaissance' | 'outils' | 'perimetre' | 'modele' | 'historique' | 'tester';
@@ -39,6 +51,15 @@ export const TESTID_CSM = {
   agentContenu: (id: string, onglet: OngletAgentCsm): string => `agent-contenu-${id}-${onglet}`,
   /** L'état d'un agent IA et son bouton d'activation, dans l'en-tête de sa fiche. */
   agentActivation: (id: string): string => `agent-activation-${id}`,
+  /**
+   * Un outil d'un agent IA, sa ligne dans l'onglet Outils de sa fiche, et son bouton « Activer » (« Désactiver » une fois
+   * actif) : l'essai 371, Julien : « il faudrait vraiment que ça pointe vers le bouton « Activer » pour bien signifier au
+   * client que c'est à lui d'activer le truc ».
+   */
+  outilLigne: (id: string): string => `outil-ligne-${id}`,
+  outilActiver: (id: string): string => `outil-activer-${id}`,
+  /** L'entrée d'un écran dans le menu de la console, par sa clé de la carte (essai 371 : « la flèche devrait pointer vers Connecteurs API »). */
+  entreeDuMenu: (cle: string): string => `nav-entree-${cle}`,
   /** La ligne d'un scénario, dans la liste des scénarios. */
   scenarioLigne: (id: string): string => `scenario-ligne-${id}`,
   /** La ligne d'une automation. */
@@ -210,6 +231,30 @@ export const OBJETS_CSM = {
     quoi: 'l’objectif d’un agent IA, dans l’onglet de sa fiche',
     cible: (id: string): CibleConsole => ({ chemin: CHEMIN_CSM.agent(id, 'objectif'), testid: TESTID_CSM.agentContenu(id, 'objectif') }),
   },
+  agent_outil: {
+    quoi: 'UN outil d’un agent IA, sa ligne dans l’onglet Outils de sa fiche : « <uuid de l’agent>_<uuid de l’outil> »'
+      + ' (l’identifiant d’outil que rend l’outil qui l’a posé), jamais l’onglet entier pour parler d’un seul outil',
+    cible: (paire: string): CibleConsole => {
+      const p = paireDIds(paire);
+      return p === null ? { chemin: CHEMIN_CSM.agents, testid: null } : { chemin: CHEMIN_CSM.agent(p[0], 'outils'), testid: TESTID_CSM.outilLigne(p[1]) };
+    },
+  },
+  agent_outil_activer: {
+    quoi: 'le bouton « Activer » (« Désactiver » une fois actif) d’UN outil d’un agent IA, sur sa ligne :'
+      + ' « <uuid de l’agent>_<uuid de l’outil> » ; le lien de la phrase qui dit à la personne que c’est à elle de l’activer',
+    cible: (paire: string): CibleConsole => {
+      const p = paireDIds(paire);
+      return p === null ? { chemin: CHEMIN_CSM.agents, testid: null } : { chemin: CHEMIN_CSM.agent(p[0], 'outils'), testid: TESTID_CSM.outilActiver(p[1]) };
+    },
+  },
+  ecran: {
+    quoi: 'un ÉCRAN de la console entier, par sa clé de la carte (celles d’`emmener` : `connecteurs`, `agents`,'
+      + ' `campagnes`…), son entrée du menu entourée : pour parler d’une fonction en général (« notre connecteur d’API »),'
+      + ' jamais un objet qui y vit, qui n’est pas celui dont vous parlez',
+    cible: (cle: string): CibleConsole => (Object.hasOwn(ECRANS_CONSOLE, cle)
+      ? { chemin: ECRANS_CONSOLE[cle]!, testid: TESTID_CSM.entreeDuMenu(cle) }
+      : { chemin: CHEMIN_CSM.accueil, testid: null }),
+  },
   champ: {
     quoi: 'un champ CRÉÉ de la fiche contact (`list_fields`), par sa clé (pas un uuid), dans la liste des champs ; les champs'
       + ' de base (prénom, nom, e-mail) n’y ont pas de ligne',
@@ -232,9 +277,19 @@ export type TypeObjetCsm = keyof typeof OBJETS_CSM;
 
 /**
  * Les objets désignés par une CLÉ (`[A-Za-z0-9_-]`) plutôt que par un uuid : un champ se nomme par sa clé, une zone de la
- * page « Connecter WhatsApp » aussi (4.5).
+ * page « Connecter WhatsApp » aussi (4.5), un écran par sa clé de la carte (essai 371).
  */
-const OBJETS_A_CLE: ReadonlySet<string> = new Set<TypeObjetCsm>(['champ', 'tunnel']);
+const OBJETS_A_CLE: ReadonlySet<string> = new Set<TypeObjetCsm>(['champ', 'tunnel', 'ecran']);
+
+/** Les objets nommés par une PAIRE d'uuid (`paireDIds`) : l'outil d'un agent, sa ligne et son bouton (essai 371). */
+const OBJETS_A_PAIRE: ReadonlySet<string> = new Set<TypeObjetCsm>(['agent_outil', 'agent_outil_activer']);
+
+/**
+ * Les objets qui vivent sur le CHEMIN de leur écran, pas à une adresse précise : une zone de la page « Connecter
+ * WhatsApp » (ses réponses sont tenues par la page, la rouvrir pour une autre requête les perdrait, 4.5), et l'entrée
+ * d'un écran dans le menu (présente sur toutes ses vues, le système déplié d'un `?source=` compris).
+ */
+const OBJETS_SUR_LE_CHEMIN: ReadonlySet<string> = new Set<TypeObjetCsm>(['tunnel', 'ecran']);
 
 /**
  * Les objets qui désignent un GESTE de la personne (un champ à remplir, un bouton à cliquer), comme les repères : un message
@@ -243,6 +298,7 @@ const OBJETS_A_CLE: ReadonlySet<string> = new Set<TypeObjetCsm>(['champ', 'tunne
  */
 const OBJETS_GESTES: ReadonlySet<string> = new Set<TypeObjetCsm>([
   'connecteur_cle', 'connecteur_cle_enregistrer', 'connecteur_activer', 'appel_essayer', 'appel_valeurs', 'appel_enregistrer',
+  'agent_outil_activer',
 ]);
 
 /** Les objets d'un appel : un lien vers l'un d'eux dans le dernier message du CSM lui fait attendre son essai (4.4 f). */
@@ -268,11 +324,14 @@ export function zoneCsm(cle: string): ZoneCsm | undefined {
   if (m !== null) {
     const type = m[1]!;
     const id = m[2]!;
-    if (!Object.hasOwn(OBJETS_CSM, type) || !(OBJETS_A_CLE.has(type) ? estCleSure(id) : estIdCsm(id))) return undefined;
+    if (!Object.hasOwn(OBJETS_CSM, type)) return undefined;
+    const valide = OBJETS_A_PAIRE.has(type) ? paireDIds(id) !== null : OBJETS_A_CLE.has(type) ? estCleSure(id) : estIdCsm(id);
+    if (!valide) return undefined;
     const c = OBJETS_CSM[type as TypeObjetCsm].cible(id);
     // 🔴 Une zone de la page « Connecter WhatsApp » vit sur le CHEMIN de la page, pas à une adresse précise (4.5) : ses
-    // réponses sont tenues par la page, et la rouvrir pour une requête différente (`?pro=recu`) les perdrait toutes.
-    return c.testid === null ? undefined : { chemin: c.chemin, testid: c.testid, objet: type !== 'tunnel' };
+    // réponses sont tenues par la page, et la rouvrir pour une requête différente (`?pro=recu`) les perdrait toutes. Une
+    // entrée du menu aussi (essai 371) : elle s'entoure sur la vue où l'on est, sans la quitter.
+    return c.testid === null ? undefined : { chemin: c.chemin, testid: c.testid, objet: !OBJETS_SUR_LE_CHEMIN.has(type) };
   }
   const r = repereCsm(cle);
   return r === undefined ? undefined : { chemin: r.chemin, testid: r.testid, objet: false };

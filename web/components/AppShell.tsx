@@ -11,6 +11,7 @@ import { LienCommentFaire } from './LienCommentFaire';
 import { BoutonAide } from './BoutonAide';
 import { PanneauCsm } from './PanneauCsm';
 import { CSM_ECRAN_A_JOUR_EVENT } from '@/lib/api-csm';
+import { TESTID_CSM } from '@/lib/partage/cibles-console';
 import { AccueilBienvenue } from './AccueilBienvenue';
 import { VisiteConsole } from './VisiteConsole';
 import { GuideCompagnon } from './GuideCompagnon';
@@ -535,8 +536,12 @@ export function AppShell({ active, fullBleed = false, pleineLargeur = false, fon
             data-testid={`nav-verrou-${item.key}`}
             className={`flex items-center rounded-controle text-sm text-ink-400 transition-colors duration-150 hover:bg-ink-100 ${niveau === 1 ? 'gap-2.5 px-3 py-2' : 'gap-2 px-3 py-1.5'}`}
           >
-            {item.icone && <Icone nom={item.icone} taille="nav" />}
-            {item.label}
+            {/* L'entrée qu'entoure un lien d'écran du CSM, fermée par l'offre comprise (relecture de l'essai 371) : le
+                cadenas dit pourquoi, et l'entrée reste là où la chercher. Le lien garde son identifiant, que les e2e visent. */}
+            <span data-testid={TESTID_CSM.entreeDuMenu(item.key)} className={`inline-flex items-center ${niveau === 1 ? 'gap-2.5' : 'gap-2'}`}>
+              {item.icone && <Icone nom={item.icone} taille="nav" />}
+              {item.label}
+            </span>
             <Icone nom="cadenas" taille="petite" className="ml-auto" />
           </Link>
         ) : (
@@ -545,6 +550,8 @@ export function AppShell({ active, fullBleed = false, pleineLargeur = false, fon
             href={item.href!}
             onClick={() => setDrawerOpen(false)}
             data-nav={item.key}
+            // L'entrée qu'entoure un lien d'écran du CSM (`objet:ecran:<clé>`, essai 371) : sa clé est celle de la carte.
+            data-testid={TESTID_CSM.entreeDuMenu(item.key)}
             className={niveau === 1 ? itemCls(active === item.key) : subCls(active === item.key)}
           >
             {item.icone && <Icone nom={item.icone} taille="nav" />}

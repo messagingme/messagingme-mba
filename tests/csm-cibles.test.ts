@@ -7,6 +7,7 @@ import {
   CIBLES_DES_ECRITURES, cibleDeLEcriture, ECRITURES_SANS_CIBLE, ESSAI_DANS_LA_CONSOLE, GESTES_DES_ECRITURES, gesteDeLEcriture,
 } from '../src/csm/console/cibles';
 import { estUnGeste, lieLAppel, OBJETS_CSM, TESTID_CSM, TESTID_DES_REPERES, zoneCsm } from '../web/lib/partage/cibles-console';
+import { ECRANS_CONSOLE } from '../web/lib/partage/ecrans-console';
 import { essayerAppel, type AgentRequetesRouteDeps } from '../src/http/agent-requetes';
 
 /**
@@ -149,6 +150,16 @@ describe('les cibles des écritures du CSM de la console', () => {
     for (const nom of ['test_agent', 'test_connector_call', 'test_connector_system', 'watch_whatsapp_connection']) expect(cibleDeLEcriture(nom, ARGS, VALEUR), nom).toBeNull();
     expect(cibleDeLEcriture('create_agent', {}, {})).toEqual({ chemin: '/agents', testid: null });
   });
+
+  it('🔴 essai 371 : un outil posé ou réglé se montre par SA ligne, jamais l’onglet Outils entier', () => {
+    expect(cibleDeLEcriture('attach_connector_call', { agent_id: ID }, { outil: { id: OUI, actif: false } }))
+      .toEqual({ chemin: `/agents?id=${ID}&tab=outils`, testid: `outil-ligne-${OUI}` });
+    expect(cibleDeLEcriture('add_agent_tool', { agent_id: ID }, { outil: { id: OUI } })?.testid).toBe(`outil-ligne-${OUI}`);
+    expect(cibleDeLEcriture('update_agent_tool', { agent_id: ID, tool_id: OUI }, {})?.testid).toBe(`outil-ligne-${OUI}`);
+    // Sans identifiant d'outil lisible, l'onglet, comme avant ; sans agent, la liste.
+    expect(cibleDeLEcriture('add_agent_tool', { agent_id: ID }, {})?.testid).toBe(`agent-contenu-${ID}-outils`);
+    expect(cibleDeLEcriture('attach_connector_call', {}, { outil: { id: OUI } })).toEqual({ chemin: '/agents', testid: null });
+  });
 });
 
 describe('les objets que le CSM nomme dans son texte', () => {
@@ -184,6 +195,32 @@ describe('les objets que le CSM nomme dans son texte', () => {
     expect(zoneCsm('objet:agent:delai_de_demarrage')).toBeUndefined();
     expect(zoneCsm('objet:champ:_cache')).toBeUndefined();
   });
+
+  it('🔴 essai 371 : un écran par son entrée du menu, sur sa vue ; une clé que la carte n’a pas ne vise rien', () => {
+    expect(zoneCsm('objet:ecran:connecteurs')).toEqual({ chemin: '/connecteurs', testid: 'nav-entree-connecteurs', objet: false });
+    expect(zoneCsm('objet:ecran:api-docs')?.chemin).toBe('/developers/api');
+    expect(zoneCsm('objet:ecran:inventee')).toBeUndefined();
+    expect(zoneCsm(`objet:ecran:${ID}`)).toBeUndefined();
+    expect(estUnGeste('objet:ecran:connecteurs')).toBe(false);
+    // Chaque écran de la carte s'ouvre sur une page qui existe.
+    for (const cle of Object.keys(ECRANS_CONSOLE)) {
+      const z = zoneCsm(`objet:ecran:${cle}`);
+      expect(z, cle).toBeDefined();
+      expect(existsSync(page(z!.chemin!)), `${cle} : ${z!.chemin}`).toBe(true);
+    }
+  });
+
+  it('🔴 essai 371 : UN outil d’agent par sa ligne et son bouton « Activer », nommé par l’agent PUIS l’outil', () => {
+    expect(zoneCsm(`objet:agent_outil_activer:${ID}_${OUI}`))
+      .toEqual({ chemin: `/agents?id=${ID}&tab=outils`, testid: `outil-activer-${OUI}`, objet: true });
+    expect(zoneCsm(`objet:agent_outil:${ID}_${OUI}`)?.testid).toBe(`outil-ligne-${OUI}`);
+    expect(estUnGeste(`objet:agent_outil_activer:${ID}_${OUI}`)).toBe(true);
+    expect(estUnGeste(`objet:agent_outil:${ID}_${OUI}`)).toBe(false);
+    // Rien d'autre que deux uuid : un seul, trois, ou un morceau illisible ne visent rien.
+    expect(zoneCsm(`objet:agent_outil:${ID}`)).toBeUndefined();
+    expect(zoneCsm(`objet:agent_outil:${ID}_${OUI}_${ID}`)).toBeUndefined();
+    expect(zoneCsm(`objet:agent_outil_activer:${ID}_pas-un-uuid`)).toBeUndefined();
+  });
 });
 
 describe('4.4 f : le geste qu’une écriture laisse à la personne, et les liens qui le désignent', () => {
@@ -196,6 +233,9 @@ describe('4.4 f : le geste qu’une écriture laisse à la personne, et les lien
     update_connector_system: [{ system_id: ID }, { systeme: { id: ID }, cle: { a_coller: true } }, null],
     create_connector_call: [{}, { appel: { id: ID, methode: 'POST' } }, null],
     test_connector_call: [{ call_id: ID }, undefined, `un appel POST, qui écrit chez le client, ${ESSAI_DANS_LA_CONSOLE}`],
+    // Essai 371 : un outil rattaché inactif laisse son « Activer » à la personne.
+    add_agent_tool: [{ agent_id: ID }, { outil: { id: OUI, actif: false } }, null],
+    attach_connector_call: [{ agent_id: ID }, { outil: { id: OUI, actif: false } }, null],
   };
 
   it('🔴 chaque geste déclaré vient d’un outil de la console, et chacun de ses liens est un geste que la console porte', () => {
@@ -238,6 +278,12 @@ describe('4.4 f : le geste qu’une écriture laisse à la personne, et les lien
     expect(gesteDeLEcriture('get_setup_state', {}, {}, null)).toBeNull();
     // Un appel qui ne fait que lire : le CSM peut l'essayer lui-même.
     expect(gesteDeLEcriture('create_connector_call', {}, { appel: { id: ID, methode: 'GET' } }, null)).toMatch(/faites-le vous-même/);
+    // Essai 371 : un outil déjà actif, un agent illisible, un refus : aucun « Activer » à faire.
+    expect(gesteDeLEcriture('add_agent_tool', { agent_id: ID }, { outil: { id: OUI, actif: true } }, null)).toBeNull();
+    expect(gesteDeLEcriture('attach_connector_call', { agent_id: 'pas-un-uuid' }, { outil: { id: OUI } }, null)).toBeNull();
+    expect(gesteDeLEcriture('attach_connector_call', { agent_id: ID }, { outil: { id: OUI } }, 'refusé')).toBeNull();
+    expect(gesteDeLEcriture('attach_connector_call', { agent_id: ID }, { outil: { id: OUI, actif: false } }, null))
+      .toContain(`[« Activer »](objet:agent_outil_activer:${ID}_${OUI})`);
   });
 
   it('🔴 le refus d’essayer depuis Claude un appel qui écrit porte la phrase que le geste reconnaît', async () => {

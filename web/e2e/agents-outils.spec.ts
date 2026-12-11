@@ -203,6 +203,11 @@ test.describe('Agents IA : « Toujours là »', () => {
     await expect(page.getByTestId('toujours-etat-marquer_urgent')).toContainText('Actif');
     await expect(page.getByTestId('toujours-activer-marquer_urgent')).toHaveText('Désactiver');
     await expect(page.getByTestId('toujours-modifier-marquer_urgent')).toBeVisible();
+    // Posé, il se désigne comme un outil de la liste : sa ligne et son « Activer », que le CSM entoure (relecture de
+    // l'essai 371) ; le bouton garde l'identifiant que ce test vise.
+    await expect(page.getByTestId('toujours-ligne-marquer_urgent').getByTestId('outil-ligne-n1')).toBeVisible();
+    await expect(page.getByTestId('outil-activer-n1')).toHaveText('Désactiver');
+    await expect(page.getByTestId('outil-activer-n1').getByTestId('toujours-activer-marquer_urgent')).toBeVisible();
 
     await page.getByTestId('toujours-activer-marquer_urgent').click();
     await expect.poll(() => appels.at(-1)?.body, { timeout: 5000 }).toEqual({ valeur: false });

@@ -5,6 +5,36 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-11 : chaque flèche du CSM au bon endroit, les corrections de l'essai 371
+
+L'essai 371, joué par Julien sur la SANDBOX (« Branchez mon CRM pour que l'agent crée une demande », un CRM maison), a
+montré trois flèches qui ne visaient pas l'endroit exact, toutes pour la même raison : le CSM ne savait pas désigner ce
+dont il parlait, et se rabattait sur l'objet le plus proche. « Par notre connecteur d'API » visait le système HubSpot,
+déplié par un pas précédent, quand Julien venait de dire « CRM maison » : aucun objet ne désignait un ÉCRAN. « Regardez
+les valeurs d'essai, puis cliquez Essayer » ne tirait qu'une flèche : le panneau n'entourait que le premier geste.
+« L'outil creer_demande_crm » visait tout l'onglet Outils de l'agent : aucun objet ne désignait un outil d'agent ni son
+bouton « Activer », et l'action qui le rattache entourait l'onglet entier. Plan
+`docs/superpowers/plans/2026-12-11-csm-lot4-corrections-essai-371.md`.
+
+- Un écran se lie par son entrée du menu (`objet:ecran:<clé de la carte>`), son adresse lue dans une table émise par
+  `npm run aide:carte` dans `web/lib/partage/ecrans-console.ts` : la table partagée ne peut lire ni la barre (absente
+  de l'image de l'API) ni la carte du serveur (absente du build de Vercel).
+- Un outil d'agent se lie par la paire `<agent>_<outil>` : sa ligne, et son bouton « Activer », un geste.
+  `attach_connector_call` et `add_agent_tool` entourent la ligne de l'outil et rendent le lien exact de son « Activer »,
+  `update_agent_tool` entoure la ligne de l'outil réglé.
+- Un message entoure chacun des gestes qu'il demande, trois au plus, une flèche pour chacun, sur l'écran du premier
+  (`liensAOuvrir`) ; chaque cadre s'efface au clic sur son élément, seul. La consigne apprend les liens d'écran, la paire
+  d'un outil, et à lier TOUS les gestes demandés.
+- Relecture indépendante : aucun rouge, quatre jaunes corrigés dans le lot. Un outil « Toujours là » posé se désigne
+  aussi (sa ligne, et son « Activer » sous une enveloppe : le bouton garde l'identifiant que ses e2e visent) ; un cadre
+  a pour clé son élément et reçoit son défilement à sa création (l'effacement du premier ne fait plus sauter la page
+  pendant une saisie) ; l'entrée d'un écran fermé par l'offre porte aussi son repère ; la consigne dit qu'un geste d'un
+  autre écran va dans un message à lui.
+- Tests : `tests/csm-texte.test.ts`, `tests/csm-cibles.test.ts`, `tests/aide-carte.test.ts`, sept mutations attrapées ;
+  deux e2e dans `web/e2e/csm-essai.spec.ts` (deux cadres et deux flèches, l'entrée « Connecteurs API » du menu sans
+  quitter le système déplié), vérifiés dans les deux sens sur une console reconstruite, et la ligne d'un outil
+  « Toujours là » posé dans `web/e2e/agents-outils.spec.ts`. Le rejeu par Julien est l'essai 374.
+
 ## 2026-12-10 : le lot 4 du CSM de la console livré, et son banc reporté aux essais réels
 
 Les livraisons 4.1 à 4.6 b du lot 4 (le CSM dans la console, le bouton « Me faire accompagner ») sont en production ou

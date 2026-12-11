@@ -7,6 +7,7 @@ import { TOUJOURS_LA, type HandlerToujoursLa } from '@/lib/agent-outils';
 import { raisonInappelable, type ModeleOutil, type OutilAgent } from '@/lib/api-agent-tools';
 import { Bilingue, Risque } from './ReglagesOutil';
 import { ActionsOutil } from './LigneOutilAgent';
+import { TESTID_CSM } from '@/lib/partage/cibles-console';
 
 /**
  * « TOUJOURS LÀ » (RC4, décision de Julien du 2026-10-06) : les outils propres à l'agent IA, qui n'ont pas d'équivalent
@@ -50,7 +51,9 @@ export function ToujoursLa({ outils, catalogue, busy, ouvert, onBasculer, onModi
           const signe = signeDuHandler(handler);
           return (
             <li key={handler} data-testid={`toujours-ligne-${handler}`} className="flex flex-col gap-2 px-4 py-3">
-              <div className="flex flex-wrap items-start justify-between gap-3">
+              {/* Posé, l'outil se désigne aussi comme ceux de la liste : sa ligne et son « Activer », que le CSM entoure
+                  (relecture de l'essai 371). Les identifiants de cette section restent ceux que ses e2e visent. */}
+              <div className="flex flex-wrap items-start justify-between gap-3" data-testid={outil ? TESTID_CSM.outilLigne(outil.id) : undefined}>
                 <div className="min-w-0 flex-1">
                   <p className="flex items-center gap-2 text-sm font-medium text-ink-900">
                     {signe !== null && <IconeOutil signe={signe} className="text-ink-400" />}
@@ -79,6 +82,7 @@ export function ToujoursLa({ outils, catalogue, busy, ouvert, onBasculer, onModi
                     prefixe="toujours" cle={handler} nom={modele ? t(modele.titre.fr, modele.titre.en) : (outil?.title ?? handler)}
                     pose={outil !== undefined} actif={outil?.actif === true}
                     activable={mort == null} busy={busy} ouvert={outil !== undefined && ouvert === outil.id}
+                    repereActiver={outil ? TESTID_CSM.outilActiver(outil.id) : undefined}
                     onActiver={(v) => onBasculer(handler, outil, v)}
                     onModifier={() => { if (outil) onModifier(outil); }}
                     onRetirer={() => { if (outil) onRetirer(outil); }}

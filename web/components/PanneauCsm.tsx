@@ -4,7 +4,7 @@ import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useT } from '@/lib/i18n';
-import { blocsDuCsm, lienAOuvrir, segmentsDuCsm } from '@/lib/csm-texte';
+import { blocsDuCsm, liensAOuvrir, segmentsDuCsm } from '@/lib/csm-texte';
 import { blocDuMessage, demandeLEssai, estUnGeste, PAGE_DU_OUI, zoneCsm } from '@/lib/partage/cibles-console';
 import { accompagneLeTunnel, CSM_TUNNEL_EVENT, PAGE_DU_TUNNEL, type EtapeAffichee } from '@/lib/partage/tunnel-csm';
 import { LIBELLE_RENDEZ_VOUS, pageDeRendezVous } from '@/lib/partage/rendez-vous';
@@ -158,10 +158,18 @@ const CADRE_MAX_MS = 120_000;
  * n'y est pas au lieu de l'attendre deux minutes en silence (relecture de la 4.4 e : un champ de base, un uuid inventé).
  */
 const CADRE_ABSENT_MS = 10_000;
-const CADRE: { testid: string | null; source: string | null; jusqua: number; tenantId: string | null; page: string | null } = {
-  testid: null, source: null, jusqua: 0, tenantId: null, page: null,
+/**
+ * Les cadres en cours, et la flèche de chacun : plusieurs quand un message demande plusieurs gestes (essai 371, Julien :
+ * « ce qui serait top c'est qu'il y ait 2 flèches sur le même texte »), un seul pour une action, un « voir » ou un clic.
+ */
+const CADRE: { cadres: readonly Cadre[]; jusqua: number; tenantId: string | null; page: string | null } = {
+  cadres: [], jusqua: 0, tenantId: null, page: null,
 };
-type Cadre = { testid: string; source: string | null };
+/**
+ * `defiler` : posé à la création, sur le premier cadre d'un message (relecture de l'essai 371) ; tenu par le cadre et non
+ * par son rang, pour que l'effacement du premier ne remonte pas le suivant, qui ferait sauter la page pendant une saisie.
+ */
+type Cadre = { testid: string; source: string | null; defiler: boolean };
 /** Le chemin seul d'une adresse de la console (sans requête ni ancre), ou `null`. */
 function cheminSeul(adresse: string): string | null {
   try {
@@ -175,9 +183,9 @@ function cheminSeul(adresse: string): string | null {
  * (4.5, relecture de la 4.4 f : la personne partie d'elle-même sur un autre écran n'y emporte pas le cadre, ni sa note
  * « pas affiché »), et la phrase d'où part sa flèche (`null` : un `montrer`, sans flèche).
  */
-function cadreEnCours(tenantId: string): Cadre | null {
+function cadresEnCours(tenantId: string): readonly Cadre[] {
   const ici = CADRE.page === null || CADRE.page === window.location.pathname;
-  return CADRE.testid !== null && CADRE.tenantId === tenantId && ici && Date.now() < CADRE.jusqua ? { testid: CADRE.testid, source: CADRE.source } : null;
+  return CADRE.tenantId === tenantId && ici && Date.now() < CADRE.jusqua ? CADRE.cadres : [];
 }
 
 /** L'élément d'un `data-testid` est-il affiché sur la page ? */
@@ -310,16 +318,26 @@ export function PanneauCsm({ tenantId, ecranCle, onFermer }: { tenantId: string;
    */
   const traites = useRef<Set<string> | null>(null);
   /** Le bouton entouré (`montrer`) : repris d'une page à l'autre, puisque `emmener` remonte le panneau avec la coquille. */
-  const [cadre, setCadre] = useState<Cadre | null>(() => cadreEnCours(tenantId));
+  const [cadres, setCadres] = useState<readonly Cadre[]>(() => cadresEnCours(tenantId));
   /** Les outils dont l'écran affiché a été remis à jour (la ligne du fil le dit). */
   const [aJour, setAJour] = useState<ReadonlySet<string>>(() => new Set());
-  const finDuCadre = useCallback(() => { CADRE.testid = null; CADRE.source = null; setCadre(null); }, []);
-  /** `vers` : l'écran qui va s'ouvrir pour lui (son cadre l'y attend) ; sans lui, l'écran affiché. */
-  const poserCadre = useCallback((testid: string, source: string | null, vers?: string) => {
+  /** Un cadre servi (son élément cliqué, son échéance), ou tous (`testid` absent) : chacun s'efface seul (essai 371). */
+  const finDuCadre = useCallback((testid?: string) => {
+    const reste = (l: readonly Cadre[]): readonly Cadre[] => (testid === undefined ? [] : l.filter((c) => c.testid !== testid));
+    CADRE.cadres = reste(CADRE.cadres);
+    setCadres(reste);
+  }, []);
+  /** `vers` : l'écran qui va s'ouvrir pour eux (leurs cadres l'y attendent) ; sans lui, l'écran affiché. */
+  const poserCadres = useCallback((liste: readonly Omit<Cadre, 'defiler'>[], vers?: string) => {
     const page = vers === undefined ? window.location.pathname : cheminSeul(vers);
-    Object.assign(CADRE, { testid, source, jusqua: Date.now() + CADRE_MAX_MS, tenantId, page });
-    setCadre({ testid, source });
+    // Un élément, un cadre : deux liens vers le même élément n'en posent qu'un (sa clé de rendu est son `testid`).
+    const cadres = liste.filter((c, i) => liste.findIndex((d) => d.testid === c.testid) === i).map((c, i) => ({ ...c, defiler: i === 0 }));
+    Object.assign(CADRE, { cadres, jusqua: Date.now() + CADRE_MAX_MS, tenantId, page });
+    setCadres(cadres);
   }, [tenantId]);
+  const poserCadre = useCallback((testid: string, source: string | null, vers?: string) => {
+    poserCadres([{ testid, source }], vers);
+  }, [poserCadres]);
   /**
    * Une phrase liée cliquée : la zone entourée et la flèche tirée ; si elle n'est pas sur cet écran, le sien s'ouvre d'abord
    * (le cadre et la flèche suivent : le module les garde pendant que la coquille se remonte).
@@ -360,15 +378,20 @@ export function PanneauCsm({ tenantId, ecranCle, onFermer }: { tenantId: string;
   }, [note]);
   /** Un cadre dont l'élément n'arrive pas à l'écran le dit, au lieu d'attendre deux minutes (relecture de la 4.4 e). */
   useEffect(() => {
-    if (cadre === null) return;
+    if (cadres.length === 0) return;
     const verif = window.setTimeout(() => {
       // Au téléphone, le panneau couvre la page : aucun cadre ne s'y pose, il n'y a rien à dire.
-      if (window.innerWidth < LARGEUR_GUIDAGE_MIN || affiche(cadre.testid)) return;
-      setNote(t('Ce que je voulais vous montrer n’est pas affiché sur cet écran.', 'What I wanted to show you is not displayed on this screen.'));
-      finDuCadre();
+      if (window.innerWidth < LARGEUR_GUIDAGE_MIN) return;
+      const absents = cadres.filter((c) => !affiche(c.testid));
+      if (absents.length === 0) return;
+      // Un geste parmi d'autres qui n'arrive pas s'efface sans un mot : les flèches qui restent guident (essai 371).
+      if (absents.length === cadres.length) {
+        setNote(t('Ce que je voulais vous montrer n’est pas affiché sur cet écran.', 'What I wanted to show you is not displayed on this screen.'));
+      }
+      for (const c of absents) finDuCadre(c.testid);
     }, CADRE_ABSENT_MS);
     return () => window.clearTimeout(verif);
-  }, [cadre, finDuCadre, t]);
+  }, [cadres, finDuCadre, t]);
   /** Une saisie dans la page, hors du panneau : notée avec son adresse, oubliée quand la page affichée en change (4.4 c). */
   useEffect(() => {
     if (SAISIE.adresse !== adresseAffichee()) Object.assign(SAISIE, { adresse: null, champs: [] });
@@ -449,10 +472,14 @@ export function PanneauCsm({ tenantId, ecranCle, onFermer }: { tenantId: string;
         // des trucs »), sinon son premier lien, trouvé comme le rendu le numérote ; le bloc d'une question dont il lie
         // plusieurs réponses (4.5). Sa zone AFFICHÉE : la flèche se tire d'elle-même. Une zone absente de l'écran ne pose
         // pas de cadre invisible (relecture de la 4.4 b).
-        const lien = lienAOuvrir(m.texte, (c) => zoneCsm(c) !== undefined, estUnGeste, blocDuMessage);
-        const r = lien === null ? undefined : zoneCsm(lien.cle);
-        const source = `${m.id}:${lien?.rang ?? 0}`;
-        if (r && affiche(r.testid)) poserCadre(r.testid, source);
+        // Essai 371 (Julien : « 2 flèches sur le même texte ») : CHACUN des gestes que le message demande s'entoure, sa flèche
+        // tirée de sa phrase, sur l'écran du premier ; un geste d'un autre écran attend le message qui l'y mène.
+        const liens = liensAOuvrir(m.texte, (c) => zoneCsm(c) !== undefined, estUnGeste, blocDuMessage)
+          .flatMap((l) => { const z = zoneCsm(l.cle); return z === undefined ? [] : [{ rang: l.rang, z }]; });
+        const r = liens[0]?.z;
+        const cadresDuMessage = r === undefined ? []
+          : liens.filter((l) => l.z.chemin === r.chemin).map((l) => ({ testid: l.z.testid, source: `${m.id}:${l.rang}` }));
+        if (r && affiche(r.testid)) poserCadres(cadresDuMessage);
         // 4.4 e (Julien : « à ce moment-là il faut que tu réouvres le bon écran ») : la zone qu'un AUTRE écran montre s'ouvre et
         // s'entoure d'elle-même, avec les gardes d'une écriture (une saisie dans la page, le téléphone). Une zone de CET écran
         // qu'il n'affiche pas ne pose toujours rien (relecture de la 4.4 b : pas de cadre invisible). 4.4 f : jamais quand un
@@ -460,7 +487,7 @@ export function PanneauCsm({ tenantId, ecranCle, onFermer }: { tenantId: string;
         else if (r && r.chemin !== null && (r.objet ? !memeAdresse(r.chemin) : !surCetEcran(r.chemin))
           && !s.suite_due && window.location.pathname !== PAGE_DU_OUI
           && window.innerWidth >= LARGEUR_GUIDAGE_MIN && !pageModifiee() && !saisieEnCours()) {
-          poserCadre(r.testid, source, r.chemin);
+          poserCadres(cadresDuMessage, r.chemin);
           router.push(r.chemin);
         }
       }
@@ -502,7 +529,7 @@ export function PanneauCsm({ tenantId, ecranCle, onFermer }: { tenantId: string;
         }
       }
     }
-  }, [poserCadre, router]);
+  }, [poserCadre, poserCadres, router]);
 
   /** Un pas après l'autre tant que la suite est due, et tant que le panneau est monté. */
   const avancer = useCallback(async (id: string) => {
@@ -681,8 +708,11 @@ export function PanneauCsm({ tenantId, ecranCle, onFermer }: { tenantId: string;
 
   return (
     <div className="flex h-full min-h-0 flex-col" data-testid="panneau-csm">
-      {cadre && <CadreRepere testid={cadre.testid} jusqua={CADRE.jusqua} onFini={finDuCadre} />}
-      {cadre?.source && <FlecheRepere source={cadre.source} testid={cadre.testid} />}
+      {cadres.map((c) => (
+        // Seul le premier cadre d'un message fait défiler la page jusqu'à lui : deux défilements se disputeraient l'écran.
+        <CadreRepere key={c.testid} testid={c.testid} jusqua={CADRE.jusqua} defiler={c.defiler} onFini={finDuCadre} />
+      ))}
+      {cadres.map((c) => (c.source ? <FlecheRepere key={c.testid} source={c.source} testid={c.testid} /> : null))}
       <div className="flex items-start gap-2 border-b border-ink-200 px-4 py-3">
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold text-ink-900">{t('Assistant IA de Messaging Me', 'Messaging Me AI assistant')}</p>

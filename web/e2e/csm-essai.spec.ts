@@ -203,3 +203,47 @@ test.describe(`L’essai d’un appel remonte au CSM (${AG})`, () => {
     await expect(page.getByTestId('csm-cadre')).toHaveAttribute('data-cible', 'accueil-sans-numero');
   });
 });
+
+test.describe(`Essai 371 : chaque flèche au bon endroit (${AG})`, () => {
+  test('🔴 deux gestes demandés dans un message : deux cadres, deux flèches, chacune tirée de sa phrase', async ({ page }) => {
+    // Le message arrive APRÈS le chargement (`occupe`) : un message déjà là au chargement ne tire rien d'office.
+    await monter(page, {
+      dernier: `Faites l’essai.\n1. Regardez [les valeurs d’essai](objet:appel_valeurs:${RQ}).\n2. [Cliquez « Essayer »](objet:appel_essayer:${RQ}).`,
+      apresEssai: [],
+      occupe: 1500,
+    });
+    await page.goto(`/connecteurs?appel=${RQ}`);
+    await expect(page.getByTestId('csm-message-csm').last()).toContainText('Faites l’essai', { timeout: 15_000 });
+    const cadres = page.getByTestId('csm-cadre');
+    await expect(cadres).toHaveCount(2);
+    await expect(page.locator(`[data-testid="csm-cadre"][data-cible="appel-valeurs-${RQ}"]`)).toBeVisible();
+    await expect(page.locator(`[data-testid="csm-cadre"][data-cible="appel-essayer-${RQ}"]`)).toBeVisible();
+    await expect(page.getByTestId('csm-fleche')).toHaveCount(2);
+    await expect(page.locator(`[data-testid="csm-fleche"][data-cible="appel-essayer-${RQ}"]`)).toBeVisible();
+    // Deux pointes, deux identifiants : une page n'en porte jamais deux pareils.
+    const pointes = await page.locator('[data-testid="csm-fleche"] marker').evaluateAll((m) => m.map((e) => e.id));
+    expect(new Set(pointes).size).toBe(2);
+    // Le geste fait efface SON cadre, l'autre reste : les valeurs d'essai touchées (dans leur coin, sans rien y changer),
+    // puis « Essayer ». Pas l'inverse : l'essai bascule sur l'onglet de la réponse, qui masque les valeurs.
+    await page.getByTestId(`appel-valeurs-${RQ}`).click({ position: { x: 2, y: 2 } });
+    await expect(page.locator(`[data-testid="csm-cadre"][data-cible="appel-valeurs-${RQ}"]`)).toHaveCount(0);
+    await expect(page.locator(`[data-testid="csm-cadre"][data-cible="appel-essayer-${RQ}"]`)).toBeVisible();
+    await page.getByTestId('requete-essayer').click();
+    await expect(page.locator(`[data-testid="csm-cadre"][data-cible="appel-essayer-${RQ}"]`)).toHaveCount(0);
+  });
+
+  test('🔴 une fonction en général se montre par l’entrée de son écran dans le menu, sans quitter le système déplié', async ({ page }) => {
+    await monter(page, {
+      dernier: 'D’accord, un CRM maison : on le branche par notre [connecteur d’API](objet:ecran:connecteurs).',
+      apresEssai: [],
+      occupe: 1500,
+    });
+    await page.goto(`/connecteurs?source=${SYS}`);
+    await expect(page.getByTestId('csm-message-csm').last()).toContainText('CRM maison', { timeout: 15_000 });
+    await expect(page.getByTestId('csm-cadre')).toHaveAttribute('data-cible', 'nav-entree-connecteurs');
+    await expect(page.getByTestId('csm-fleche')).toHaveAttribute('data-cible', 'nav-entree-connecteurs');
+    // Le cadre entoure l'entrée « Connecteurs API » du menu, et la page reste sur le système déplié.
+    await expect(page.getByTestId('nav-entree-connecteurs')).toContainText('Connecteurs API');
+    await expect(page).toHaveURL(new RegExp(`/connecteurs\\?source=${SYS}$`));
+  });
+});

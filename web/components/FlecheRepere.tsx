@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 
 /**
  * LA FLÈCHE DU CSM (lot 4 du CSM virtuel, livraison 4.4) : tirée de la phrase liée du panneau
@@ -35,6 +35,8 @@ export function traceDeLaFleche(source: DOMRect, cible: DOMRect): { d: string; f
 
 export function FlecheRepere({ source, testid }: { source: string; testid: string }) {
   const [trace, setTrace] = useState<string | null>(null);
+  // Une pointe par flèche : plusieurs flèches à l'écran (essai 371) ne partagent pas un `id`, unique dans la page.
+  const pointe = `csm-pointe-${useId().replace(/[^A-Za-z0-9_-]/g, '')}`;
 
   useEffect(() => {
     const tic = () => {
@@ -65,11 +67,11 @@ export function FlecheRepere({ source, testid }: { source: string; testid: strin
     <svg aria-hidden="true" data-testid="csm-fleche" data-cible={testid}
       className="pointer-events-none fixed left-0 top-0 z-[46] h-screen w-screen overflow-visible text-brand-500">
       <defs>
-        <marker id="csm-pointe" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+        <marker id={pointe} viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
           <path d="M 0 0 L 10 5 L 0 10 z" fill="currentColor" />
         </marker>
       </defs>
-      <path d={trace} fill="none" stroke="currentColor" strokeWidth={2.5} strokeDasharray="6 4" markerEnd="url(#csm-pointe)" />
+      <path d={trace} fill="none" stroke="currentColor" strokeWidth={2.5} strokeDasharray="6 4" markerEnd={`url(#${pointe})`} />
     </svg>
   );
 }
