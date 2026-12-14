@@ -291,14 +291,18 @@ Meta s'il y est ; `'refuse'` est journalisé, le message reste. Sans `waId` ou d
 au-delà, rien n'est enregistré et l'administrateur est alerté que l'espace est plein. La règle se construit dans son
 propre lot (« la limite de la Free, toutes origines ») ; l'écho de l'application la suit.
 
-- [ ] Tests (sur le gabarit relevé à l'essai du lot 1) : écho texte vers une fiche existante, message sortant `humain`
+- [x] Tests (sur le gabarit relevé à l'essai du lot 1) : écho texte vers une fiche existante, message sortant `humain`
   PUIS reprise de la main ; écho vers un numéro jamais vu, `ficheDeLEcho` rend `'creee'` et la fiche n'a pas la marque de
   l'entrant (elle compte) ; écho à la limite d'une Free, rien d'enregistré et l'administrateur alerté ; écho redélivré (`dejaRecu` vrai),
   aucun appel ; `edit` et `revoke` ignorés ; un média enregistré sous `[image]` sans téléchargement ; reprise refusée,
   le message reste et rien ne lève ; un `smb_message_echoes` ne donne aucune bascule (`lireLesBascules` rend `[]`) ni
   `recordAgentMessage` ; un numéro délié, l'écho est écarté (le filtre `numeros-delies` couvre déjà `message_echoes`, à
   prouver par la réception composée).
-- [ ] Implémenter ; suites.
+- [x] Implémenter ; suites.
+  **Fait le 2026-12-14** (`src/webhooks/echos-coexistence.ts`), sur le signalement d'un client en coexistence. Deux écarts
+  au plan : la fiche passe par `upsertFromInbound` (la marque `ne_entrant` n'est plus lue depuis que toute fiche active
+  compte, 2026-11-25) et la limite par la porte des entrants (`EspacesPleins`), une seule règle pour les deux ; les tests
+  suivent le gabarit de la doc de Meta, aucun payload réel n'ayant été relevé au lot 1.
 
 ### Tâche 6 : quand Meta coupe
 

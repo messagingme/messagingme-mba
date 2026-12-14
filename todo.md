@@ -1,5 +1,20 @@
 # todo.md : backlog
 
+## 🟡 Les échos de l'application WhatsApp Business (coexistence) : ce que le lot du 2026-12-14 laisse ouvert
+
+`src/webhooks/echos-coexistence.ts` inscrit depuis le 2026-12-14 ce que le marchand tape dans son application. Restent :
+- **Le rattrapage des échos reçus avant** : ils sont entiers dans `webhook_events` (`source = 'standby'`, écho à plat avec
+  `from`, contrairement à celui de l'agent de Meta qui porte `message`), tant que la rétention les garde. Un script
+  ponctuel les rejouerait par `traiterEchosCoexistence` (idempotent par `dejaRecu`), espace par espace. Demandé par un
+  client sur la Free (deux numéros en coexistence) : le lui proposer.
+- Relecture du 2026-12-14, jaunes laissés : une panne entre la fiche et le message perd l'écho (étape isolée, aucun
+  rejeu) ; une reprise de main qui lève ou que Meta refuse n'est jamais retentée (une redélivrance est sautée par
+  `dejaRecu`) ; le message prend `now()` et non le `timestamp` de l'écho (un écho en retard remonte la conversation) ; un
+  écho en plein parcours d'événement prend le fil et l'arrête à son réveil (à trancher avec Julien) ; un document
+  s'inscrit `[document]` sans son nom ; `aucunEchoCoexistence` lève dans une étape isolée, donc un test qui enverrait un
+  écho par erreur resterait vert. À surveiller les premiers jours : une reprise de main sans écho tapé dans
+  l'application dirait que Meta renvoie aussi nos envois de l'API en `smb_message_echoes` (la doc dit que non).
+
 ## 🟡 Les vocaux de l'agent IA : la fonction à dire aux clients (2026-12-10)
 
 - L'agent IA transcrit et comprend les vocaux depuis le 2026-12-10 (journal). À dire dans `features.md` (section « Agent

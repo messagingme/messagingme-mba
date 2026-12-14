@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { handleWebhookJob, type WebhookJobDeps } from '../src/webhooks/handler';
 import type { InboundMessage } from '../src/webhooks/inbound';
-import { aucunEspacePlein, agentEteintALArrivee, aucunNumeroDelie, aucuneArriveePub, aucunRoutagePub, aucunSignalReponse, aucuneCorrectionDuDetenteur } from './webhook-fixtures';
+import { aucunEchoCoexistence, aucunEspacePlein, agentEteintALArrivee, aucunNumeroDelie, aucuneArriveePub, aucunRoutagePub, aucunSignalReponse, aucuneCorrectionDuDetenteur } from './webhook-fixtures';
 import { aucunStop, jamaisDesabonne } from './consentement';
 import { offresToutOuvert } from './gardes';
 
@@ -65,7 +65,7 @@ function toutesLesEtapes(inbox: ReturnType<typeof inboxQuiCompte>['inbox'], vus:
     inbox,
     numerosDelies: aucunNumeroDelie,
     espacesPleins: aucunEspacePlein,
-    inboundOptOut: aucunStop, detenteur: aucuneCorrectionDuDetenteur, listeALArrivee: agentEteintALArrivee,
+    inboundOptOut: aucunStop, detenteur: aucuneCorrectionDuDetenteur, listeALArrivee: agentEteintALArrivee, echosCoexistence: aucunEchoCoexistence,
     inboundContactUpsert: async (t) => { vus.push(`upsert:${t}`); return 'updated'; },
     signalReponse: async (t) => { vus.push(`signal:${t}`); },
     arriveesPub: { enregistrer: async (t) => { vus.push(`arrivee:${t}`); return 'ecrite'; } },
@@ -192,13 +192,15 @@ describe('le type tient ce que le rattachement suppose', () => {
     const base = { store: { insertEvent: async () => true } };
     const inbox = { phoneNumberTenant: async () => 't1', recordInbound: async () => ({ rouverte: false }) };
     // @ts-expect-error `inboundOptOut` manque : une dépendance de consentement n'est jamais optionnelle.
-    const sansStop: WebhookJobDeps = { ...base, inbox, arriveesPub: aucuneArriveePub, routagePub: aucunRoutagePub, signalReponse: aucunSignalReponse, numerosDelies: aucunNumeroDelie, detenteur: aucuneCorrectionDuDetenteur, listeALArrivee: agentEteintALArrivee };
+    const sansStop: WebhookJobDeps = { ...base, inbox, arriveesPub: aucuneArriveePub, routagePub: aucunRoutagePub, signalReponse: aucunSignalReponse, numerosDelies: aucunNumeroDelie, detenteur: aucuneCorrectionDuDetenteur, listeALArrivee: agentEteintALArrivee, echosCoexistence: aucunEchoCoexistence };
     // @ts-expect-error `detenteur` manque : sans lui, un `standby` ne corrigerait plus notre colonne (relecture du lot 4).
-    const sansDetenteur: WebhookJobDeps = { ...base, inbox, arriveesPub: aucuneArriveePub, routagePub: aucunRoutagePub, signalReponse: aucunSignalReponse, numerosDelies: aucunNumeroDelie, inboundOptOut: aucunStop, listeALArrivee: agentEteintALArrivee };
+    const sansDetenteur: WebhookJobDeps = { ...base, inbox, arriveesPub: aucuneArriveePub, routagePub: aucunRoutagePub, signalReponse: aucunSignalReponse, numerosDelies: aucunNumeroDelie, inboundOptOut: aucunStop, listeALArrivee: agentEteintALArrivee, echosCoexistence: aucunEchoCoexistence };
     // @ts-expect-error `listeALArrivee` manque : sans elle, la réponse texte d'un contact absent de la liste de l'agent à un modèle n'arriverait à personne.
     const sansListe: WebhookJobDeps = { ...base, inbox, arriveesPub: aucuneArriveePub, routagePub: aucunRoutagePub, signalReponse: aucunSignalReponse, numerosDelies: aucunNumeroDelie, inboundOptOut: aucunStop, detenteur: aucuneCorrectionDuDetenteur };
+    // @ts-expect-error `echosCoexistence` manque : ce que le marchand tape dans son application WhatsApp Business resterait au seul journal brut.
+    const sansEchos: WebhookJobDeps = { ...base, inbox, arriveesPub: aucuneArriveePub, routagePub: aucunRoutagePub, signalReponse: aucunSignalReponse, numerosDelies: aucunNumeroDelie, espacesPleins: aucunEspacePlein, inboundOptOut: aucunStop, detenteur: aucuneCorrectionDuDetenteur, listeALArrivee: agentEteintALArrivee };
     // @ts-expect-error une étape qui lit l'espace d'un entrant sans l'Inbox qui le rattache.
     const sansInbox: WebhookJobDeps = { ...base, triggers: { run: async () => 0 } };
-    expect([sansStop, sansDetenteur, sansListe, sansInbox]).toHaveLength(4);
+    expect([sansStop, sansDetenteur, sansListe, sansEchos, sansInbox]).toHaveLength(5);
   });
 });

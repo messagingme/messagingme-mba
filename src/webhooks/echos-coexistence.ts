@@ -1,0 +1,122 @@
+import { asArray, asRecord, texteNonVide } from './json';
+import { numeroBusinessDuChange, valeurEffective } from './change';
+import { texteDeLEcho } from './echo-interactif';
+import type { EspaceDuNumero } from './rattachement';
+import type { EspacesPleins } from './espace-plein';
+import { journaliser } from '../lib/journal';
+import { auteurDeLEnvoi, type AuteurDuChangement } from '../inbox/evenements';
+import type { OrigineMessage } from '../inbox/origine';
+
+/**
+ * CE QUE LE MARCHAND TAPE DANS SON APPLICATION WHATSAPP BUSINESS (coexistence, lot 2, tâche 5 du plan
+ * `docs/superpowers/plans/2026-10-24-coexistence.md`). Meta l'envoie sous `field: 'smb_message_echoes'`, à plat :
+ * `{from, to, id, timestamp, type, text: {body}}` (gabarit de la doc de Meta, `tests/webhooks-coexistence-abonnement.test.ts`).
+ * Ce n'est PAS l'écho de l'agent de Meta (`standby.message_echoes`, lu par `./handover.ts`), ni un message du client.
+ *
+ * Chaque écho devient un message sortant `humain` de la conversation (Inbox et API), puis le fil passe à l'équipe :
+ * l'agent IA et l'agent de Meta se retirent, comme quand un opérateur répond depuis la console. Un retrait (`revoke`), une
+ * modification (`edit`) ou une réaction sont journalisés, rien d'autre. Un inconnu devient une fiche qui compte dans la
+ * limite de l'offre ; à la limite (la même porte que les entrants, `./espace-plein.ts`), rien n'est enregistré et les
+ * administrateurs sont prévenus. Un média est enregistré sous sa légende ou son type entre crochets, sans téléchargement.
+ */
+
+/** Un écho du payload, avec l'espace de son numéro (`null` : numéro inconnu, ou aucun numéro lisible). */
+export interface EchoCoexistence {
+  tenantId: string | null;
+  phoneNumberId: string | undefined;
+  echo: Record<string, unknown>;
+}
+
+/** Les types qui ne sont pas un message à inscrire dans le fil. */
+const NON_MESSAGES = new Set(['edit', 'revoke', 'reaction']);
+
+export interface DepsEchosCoexistence {
+  /** Ce message est-il déjà dans une conversation de l'espace ? (`creerDejaRecu`) Une redélivrance ne refait rien. */
+  dejaRecu(tenantId: string, messageId: string): Promise<boolean>;
+  /** 🔴 La porte d'un espace plein, la même que les entrants : un inconnu n'y entre pas, pas même par un écho. */
+  espacesPleins: EspacesPleins;
+  /** La fiche du destinataire, créée s'il est inconnu (`upsertFromInbound` : consentement inconnu, un STOP n'est pas levé). */
+  ficheDuDestinataire(tenantId: string, waId: string): Promise<unknown>;
+  inbox: {
+    recordOutboundByWaId(tenantId: string, waId: string, msg: { body: string; messageId: string | null; type?: string; origine: OrigineMessage }): Promise<void>;
+  };
+  /** Le fil à l'équipe, le contact retiré de la liste de l'agent de Meta s'il y est (`ControleDuFil.reprendreLaMain`). */
+  reprendreLaMain(tenantId: string, waId: string, par: AuteurDuChangement): Promise<'pris' | 'refuse'>;
+}
+
+/** Les échos de l'application dans un payload, rattachés à leur espace par la lecture unique du job. */
+export async function lireLesEchosCoexistence(payload: unknown, espaceDe: EspaceDuNumero): Promise<EchoCoexistence[]> {
+  const echos: EchoCoexistence[] = [];
+  for (const entryRaw of asArray(asRecord(payload)['entry'])) {
+    for (const changeRaw of asArray(asRecord(entryRaw)['changes'])) {
+      const change = asRecord(changeRaw);
+      if (texteNonVide(change['field']) !== 'smb_message_echoes') continue;
+      const value = valeurEffective(change['value']);
+      const liste = asArray(value['message_echoes']);
+      if (liste.length === 0) continue;
+      const phoneNumberId = numeroBusinessDuChange(value);
+      let tenantId: string | null = null;
+      if (phoneNumberId) {
+        try {
+          tenantId = await espaceDe(phoneNumberId);
+        } catch (err) {
+          journaliser('error', 'echo_application_espace_illisible', { err, phoneNumberId });
+          continue;
+        }
+      }
+      for (const echo of liste) echos.push({ tenantId, phoneNumberId, echo: asRecord(echo) });
+    }
+  }
+  return echos;
+}
+
+/**
+ * Traite les échos, un par un : l'échec de l'un est journalisé et n'emporte pas les suivants. Isolé par l'appelant
+ * (`tenter`) : rien ici ne fait rejouer le job webhook partagé.
+ */
+export async function traiterEchosCoexistence(echos: readonly EchoCoexistence[], deps: DepsEchosCoexistence): Promise<void> {
+  for (const e of echos) {
+    try {
+      await traiterUnEcho(e, deps);
+    } catch (err) {
+      journaliser('error', 'echo_application_echec', { tenantId: e.tenantId, phoneNumberId: e.phoneNumberId ?? null, messageId: texteNonVide(e.echo['id']) ?? null, err });
+    }
+  }
+}
+
+async function traiterUnEcho({ tenantId, phoneNumberId, echo }: EchoCoexistence, deps: DepsEchosCoexistence): Promise<void> {
+  const messageId = texteNonVide(echo['id']) ?? null;
+  const type = texteNonVide(echo['type']) ?? 'unknown';
+  const waId = texteNonVide(echo['to']);
+  if (!tenantId || !waId || !messageId) {
+    journaliser('info', 'echo_application_inattribuable', { phoneNumberId: phoneNumberId ?? null, tenantId, messageId, aUnDestinataire: waId !== undefined });
+    return;
+  }
+  if (NON_MESSAGES.has(type)) {
+    journaliser('info', 'echo_application_ignore', { tenantId, messageId, type });
+    return;
+  }
+  if (await deps.dejaRecu(tenantId, messageId)) return;
+
+  // Une lecture en échec laisse passer, comme pour les entrants : une limite commerciale ne coupe jamais la réception.
+  const refus = await deps.espacesPleins.refuses(tenantId, [waId]).catch((err: unknown) => {
+    journaliser('warn', 'espace_plein_illisible', { tenantId, err });
+    return null;
+  });
+  if (refus?.waIds.has(waId)) {
+    journaliser('info', 'echo_application_ecarte_espace_plein', { tenantId, messageId });
+    await deps.espacesPleins.prevenir(tenantId, refus.limite).catch((err: unknown) => {
+      journaliser('error', 'espace_plein_alerte_impossible', { tenantId, err });
+    });
+    return;
+  }
+
+  await deps.ficheDuDestinataire(tenantId, waId);
+  // Le texte simple, sinon la légende d'une image, un lieu, un message interactif ; sinon le type entre crochets.
+  const body = texteNonVide(asRecord(echo['text'])['body']) ?? texteDeLEcho(echo) ?? `[${type}]`;
+  await deps.inbox.recordOutboundByWaId(tenantId, waId, { body, messageId, type, origine: 'humain' });
+  // Après l'écriture : le message reste inscrit même si Meta refuse de retirer le contact de la liste de son agent.
+  if ((await deps.reprendreLaMain(tenantId, waId, auteurDeLEnvoi('humain', null))) === 'refuse') {
+    journaliser('warn', 'echo_application_reprise_refusee', { tenantId, messageId });
+  }
+}

@@ -250,6 +250,17 @@ composant revient en `standby` (bouton `button_reply`, ligne `list_reply`, formu
 carrousel en `type: 'button'`), donc il reste à l'agent : ni automation ni avance de scénario ne le prend
 (`tests/webhook-triggers.test.ts`).
 
+🔴 **CE QUE LE MARCHAND TAPE DANS SON APPLICATION WHATSAPP BUSINESS (COEXISTENCE) S'ENREGISTRE AUSSI**, et c'est un
+autre écho : `field: 'smb_message_echoes'`, à plat (`{from, to, id, type, text}`), jamais sous `standby`. L'étape
+`echosCoexistence` de `handleWebhookJob` (`src/webhooks/echos-coexistence.ts`), requise avec `inbox`, en fait un message
+sortant `origine = 'humain'` de la conversation (Inbox et `GET /v1/conversations/{id}/messages`), puis reprend le fil pour
+l'équipe (`ControleDuFil.reprendreLaMain` : l'agent IA se tait, le contact quitte la liste de l'agent de Meta s'il y est ;
+un refus de Meta laisse le message inscrit). Un inconnu devient une fiche (`upsertFromInbound`, consentement inconnu) qui
+compte dans la limite de l'offre ; à la limite, la porte des entrants (`EspacesPleins`) écarte l'écho et prévient les
+administrateurs. Un écho déjà dans une conversation de l'espace ne refait rien (`creerDejaRecu`) ; `edit`, `revoke` et
+`reaction` ne sont que journalisés ; un média s'inscrit sous sa légende ou `[type]`, sans téléchargement. Du lot 1 de la
+coexistence au 2026-12-14, ces échos n'allaient qu'au journal brut (`webhook_events`, clé `standby:<wamid>`).
+
 ⚠️ **UNE CONSIGNE PART DANS LA FORME DE META, PAR L'ONGLET COMME PAR L'ASSISTANT** : `title` (slug), `description`
 (le QUAND, 1 024 au plus) et `skill` (le corps), typés `Skill` dans le contrat de connaissance et l'inventaire
 (`src/mba/connaissance.ts`, `src/mba/assistant/inventaire.ts`). Un `PUT` aux noms inconnus rend 200 et ne change rien (mesuré

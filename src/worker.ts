@@ -832,6 +832,9 @@ export async function demarrerWorker(): Promise<void> {
     }),
   };
 
+  // Un message déjà dans une conversation de l'espace : la filière application et les échos de la coexistence.
+  const dejaRecuDansLEspace = creerDejaRecu(pool);
+
   await queue.work('webhook', async (data) => {
     await handleWebhookJob(data, {
       store: eventStore,
@@ -963,6 +966,17 @@ export async function demarrerWorker(): Promise<void> {
         standbyPourNous: async (t) => standbyPourNous(modeEffectif(await settingsStore.get(t))),
         presents: (t, waIds) => listeDeLAgent.presents(t, waIds),
       },
+      /**
+       * Ce que le marchand tape dans son application WhatsApp Business (coexistence, `src/webhooks/echos-coexistence.ts`) :
+       * un message sortant `humain`, puis le fil à l'équipe. La porte d'un espace plein et la fiche sont celles des entrants.
+       */
+      echosCoexistence: {
+        dejaRecu: dejaRecuDansLEspace,
+        espacesPleins,
+        ficheDuDestinataire: (t, w) => contactStore.upsertFromInbound(t, w, null),
+        inbox: inboxStore,
+        reprendreLaMain: (t, w, par) => fil.reprendreLaMain(t, w, par),
+      },
       // Bascules de contrôle et messages de l'agent de Meta.
       handover: {
         // Une passation NEUVE de l'agent de Meta prévient aussi les admins par e-mail (lot 7) ; un `control_passed`
@@ -1065,7 +1079,7 @@ export async function demarrerWorker(): Promise<void> {
       return;
     }
     await traiterEntrantApplication(job, {
-      dejaRecu: creerDejaRecu(pool),
+      dejaRecu: dejaRecuDansLEspace,
       // La même porte que la file `webhook` : l'inconnu d'une Free pleine n'entre pas, son STOP seul est retenu.
       espacesPleins,
       inbox: inboxStore,

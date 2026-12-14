@@ -8,6 +8,7 @@ import type { DetenteurDuFil, SignalReponse } from '../src/webhooks/inbound';
 import type { NumerosDelies } from '../src/webhooks/numeros-delies';
 import type { EspacesPleins } from '../src/webhooks/espace-plein';
 import type { ListeALArrivee } from '../src/webhooks/standby-hors-liste';
+import type { DepsEchosCoexistence } from '../src/webhooks/echos-coexistence';
 import { extractInbound } from '../src/webhooks/inbound';
 import { rattacherLesEntrants, type EntrantRattache, type EspaceDuNumero } from '../src/webhooks/rattachement';
 
@@ -87,3 +88,17 @@ export const aucunRoutagePub: RoutagePubDeps = {
 export function entrantsDe(payload: unknown, espace: string | null | EspaceDuNumero = 't1'): Promise<EntrantRattache[]> {
   return rattacherLesEntrants(extractInbound(payload), typeof espace === 'function' ? espace : async () => espace);
 }
+
+/**
+ * Aucun écho de l'application WhatsApp Business (coexistence, `src/webhooks/echos-coexistence.ts`) : le test ne porte pas
+ * sur ce que le marchand tape dans son application, et le DIT. Chaque geste lève, et l'étape isolée le journaliserait : un
+ * test qui VÉRIFIE les échos câble les siens (`tests/webhooks-echos-coexistence.test.ts`).
+ */
+const pasDEcho = (): never => { throw new Error('aucunEchoCoexistence : aucun écho de l’application attendu'); };
+export const aucunEchoCoexistence: DepsEchosCoexistence = {
+  dejaRecu: async () => pasDEcho(),
+  espacesPleins: { refuses: async () => pasDEcho(), prevenir: async () => pasDEcho() },
+  ficheDuDestinataire: async () => pasDEcho(),
+  inbox: { recordOutboundByWaId: async () => pasDEcho() },
+  reprendreLaMain: async () => pasDEcho(),
+};

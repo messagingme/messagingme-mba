@@ -11,9 +11,10 @@ import { aucunStop } from './consentement';
 /**
  * LES DEUX CHAMPS DE LA COEXISTENCE, ABONNÉS AVANT D'ÊTRE LUS (plan `docs/superpowers/plans/2026-10-24-coexistence.md`,
  * tâche 2). Julien abonne l'app de Meta à `smb_message_echoes` (ce que le marchand tape dans son application WhatsApp
- * Business) et à `account_update` (dont les coupures) dès le lot 1 en production ; leurs lecteurs n'arrivent qu'au lot 2.
- * D'ici là, ces payloads traversent la réception SANS rien produire : ni entrant (un écho n'est pas un message du
- * client), ni message de l'agent de Meta, ni bascule du fil, ni erreur qui emporterait le job.
+ * Business) et à `account_update` (dont les coupures) dès le lot 1 en production. L'écho est lu depuis le 2026-12-14
+ * (`src/webhooks/echos-coexistence.ts`, détaillé dans `tests/webhooks-echos-coexistence.test.ts`) ; `account_update`
+ * traverse encore la réception SANS rien produire. Ni l'un ni l'autre n'est un entrant (un écho n'est pas un message du
+ * client), un message de l'agent de Meta, une bascule du fil ou une erreur qui emporterait le job.
  *
  * Les payloads sont ceux de la documentation de Meta, relevés le 2026-10-25 :
  *  - https://developers.facebook.com/docs/whatsapp/cloud-api/webhooks/reference/smb_message_echoes (texte, retrait,
@@ -90,7 +91,7 @@ const DESINSCRIT = {
 function reception() {
   const vu = {
     bruts: [] as string[], accuses: [] as string[], entrants: [] as string[], agent: [] as string[], escalades: [] as string[],
-    standby: [] as string[], delies: [] as string[][],
+    standby: [] as string[], delies: [] as string[][], sortants: [] as string[], reprises: [] as string[],
   };
   const deps: WebhookJobDeps = {
     store: { insertEvent: async (e: StoredEvent) => { vu.bruts.push(e.dedupKey); return true; } },
@@ -105,6 +106,13 @@ function reception() {
     espacesPleins: aucunEspacePlein,
     detenteur: { entrantEnStandby: async (_t, waId) => { vu.standby.push(waId); } },
     listeALArrivee: agentEteintALArrivee,
+    echosCoexistence: {
+      dejaRecu: async () => false,
+      espacesPleins: aucunEspacePlein,
+      ficheDuDestinataire: async () => 'existe',
+      inbox: { recordOutboundByWaId: async (_t, waId, m) => { vu.sortants.push(`${waId}:${m.origine}:${m.body}`); } },
+      reprendreLaMain: async (_t, waId) => { vu.reprises.push(waId); return 'pris'; },
+    },
     handover: {
       marquerEscalade: async (_t, waId) => { vu.escalades.push(waId); },
       recordAgentMessage: async (_t, waId, body) => { vu.agent.push(`${waId}:${body}`); },
@@ -115,18 +123,30 @@ function reception() {
 
 afterEach(() => { vi.restoreAllMocks(); });
 
-describe('smb_message_echoes et account_update, abonnés au lot 1, lus au lot 2', () => {
+describe('smb_message_echoes et account_update, abonnés au lot 1, l’écho lu au lot 2', () => {
   it('🔴 un écho de l’application (texte, retrait, modification) : ni entrant, ni message de l’agent de Meta, ni bascule, ni erreur', async () => {
     const erreurs = vi.spyOn(console, 'error').mockImplementation(() => {});
     for (const payload of [ECHO_TEXTE, ECHO_RETIRE, ECHO_MODIFIE]) {
       const { deps, vu } = reception();
       await expect(handleWebhookJob(payload, deps)).resolves.toBeUndefined();
       expect([vu.entrants, vu.agent, vu.escalades, vu.standby, vu.accuses]).toEqual([[], [], [], [], []]);
-      // Le journal brut le garde (il deviendra le gabarit des lecteurs du lot 2), et l'écart d'un numéro délié le voit.
+      // Le journal brut le garde, et l'écart d'un numéro délié le voit.
       expect(vu.bruts).toEqual([`standby:${payload.entry[0]!.changes[0]!.value.message_echoes[0]!.id}`]);
       expect(vu.delies).toEqual([[NUMERO_BUSINESS]]);
     }
     expect(erreurs).not.toHaveBeenCalled();
+  });
+
+  it('🔴 composé comme le worker : l’écho texte devient un message sortant humain et le fil passe à l’équipe ; retrait et modification, rien', async () => {
+    const texte = reception();
+    await handleWebhookJob(ECHO_TEXTE, texte.deps);
+    expect(texte.vu.sortants).toEqual(['16505551234:humain:Here\'s the info you requested! https://www.meta.com/quest/quest-3/']);
+    expect(texte.vu.reprises).toEqual(['16505551234']);
+    for (const payload of [ECHO_RETIRE, ECHO_MODIFIE]) {
+      const { deps, vu } = reception();
+      await handleWebhookJob(payload, deps);
+      expect([vu.sortants, vu.reprises]).toEqual([[], []]);
+    }
   });
 
   it('🔴 un account_update (la coupure d’une coexistence, une désinscription) : rien n’est écrit, rien ne lève', async () => {
@@ -134,7 +154,7 @@ describe('smb_message_echoes et account_update, abonnés au lot 1, lus au lot 2'
     for (const payload of [COUPURE, DESINSCRIT]) {
       const { deps, vu } = reception();
       await expect(handleWebhookJob(payload, deps)).resolves.toBeUndefined();
-      expect(vu).toEqual({ bruts: [], accuses: [], entrants: [], agent: [], escalades: [], standby: [], delies: [] });
+      expect(vu).toEqual({ bruts: [], accuses: [], entrants: [], agent: [], escalades: [], standby: [], delies: [], sortants: [], reprises: [] });
     }
     expect(erreurs).not.toHaveBeenCalled();
   });

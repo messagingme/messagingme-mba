@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { handleWebhookJob } from '../src/webhooks/handler';
 import { destinataireDuStatut, instantDuStatut, type AccuseDuStatut } from '../src/webhooks/delivery';
 import { processInbound, type InboundMessage } from '../src/webhooks/inbound';
-import { aucunEspacePlein, agentEteintALArrivee, aucunTarif, aucunEchecLibre, aucunAjustementCredit, aucuneArriveePub, aucunRoutagePub, aucunNumeroDelie, aucuneCorrectionDuDetenteur, entrantsDe } from './webhook-fixtures';
+import { aucunEchoCoexistence, aucunEspacePlein, agentEteintALArrivee, aucunTarif, aucunEchecLibre, aucunAjustementCredit, aucuneArriveePub, aucunRoutagePub, aucunNumeroDelie, aucuneCorrectionDuDetenteur, entrantsDe } from './webhook-fixtures';
 import { aucunStop } from './consentement';
 
 /**
@@ -123,7 +123,7 @@ describe('les entrants Meta passent au puits des signaux', () => {
       signalReponse: async (_t, m) => { vus.push(`${m.type}:${m.body}`); },
       numerosDelies: aucunNumeroDelie,
       espacesPleins: aucunEspacePlein,
-      inboundOptOut: aucunStop, detenteur: aucuneCorrectionDuDetenteur, listeALArrivee: agentEteintALArrivee,
+      inboundOptOut: aucunStop, detenteur: aucuneCorrectionDuDetenteur, listeALArrivee: agentEteintALArrivee, echosCoexistence: aucunEchoCoexistence,
     });
     expect(vus).toEqual(['button:Oui']);
   });

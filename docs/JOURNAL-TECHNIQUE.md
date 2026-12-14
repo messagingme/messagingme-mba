@@ -5,6 +5,19 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-14 : ce que le marchand tape dans son application WhatsApp Business entre enfin dans la conversation
+
+Un client sur la Free, deux numéros en coexistence, a écrit que ses réponses tapées dans l'application WhatsApp Business
+n'apparaissaient pas dans `GET /v1/conversations/{id}/messages`, et demandait si nous traitions `smb_message_echoes`.
+Nous recevions ces échos depuis le lot 1 de la coexistence (l'app de Meta y est abonnée) mais ne les lisions pas : leur
+lecteur était la tâche 5 du lot 2, jamais construite, alors que le tunnel propose la coexistence depuis novembre. Elle
+l'est (`src/webhooks/echos-coexistence.ts`) : chaque écho devient un message sortant `humain`, puis le fil passe à
+l'équipe ; un inconnu devient une fiche qui compte, la porte d'un espace plein l'écarte comme un entrant. L'étape est
+REQUISE avec `inbox` dans `WebhookJobDeps` : facultative, son oubli aurait reproduit le trou en silence. Tests :
+`tests/webhooks-echos-coexistence.test.ts` et la réception composée de `tests/webhooks-coexistence-abonnement.test.ts`,
+vérifiés dans les deux sens (étape du handler, reprise, porte et redélivrance retirées tour à tour). Les échos reçus avant
+restent au journal brut, sans rattrapage dans ce lot.
+
 ## 2026-12-11 : un test des relances Calendly qui rougissait la CI à partir de midi
 
 La CI du commit de l'essai 373 a rougi sur `tests/integration/calendly-relances.integration.test.ts`, que ce commit ne

@@ -1,0 +1,141 @@
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import { lireLesEchosCoexistence, traiterEchosCoexistence, type DepsEchosCoexistence } from '../src/webhooks/echos-coexistence';
+import { lireLesBascules } from '../src/webhooks/handover';
+import { ecarterLesNumerosDelies } from '../src/webhooks/numeros-delies';
+
+/**
+ * CE QUE LE MARCHAND TAPE DANS SON APPLICATION WHATSAPP BUSINESS (coexistence, lot 2, tâche 5 du plan
+ * `docs/superpowers/plans/2026-10-24-coexistence.md`). Signalé par un client le 2026-12-14 : ses réponses tapées dans
+ * l'application n'apparaissaient ni dans l'Inbox ni dans `GET /v1/conversations/{id}/messages`. Gabarit : la doc de Meta
+ * (`tests/webhooks-coexistence-abonnement.test.ts`).
+ */
+const NUMERO = '106540352242922';
+const CLIENT = '16505551234';
+const payload = (...echos: Array<Record<string, unknown>>) => ({
+  object: 'whatsapp_business_account',
+  entry: [{
+    id: '102290129340398',
+    changes: [{
+      value: {
+        messaging_product: 'whatsapp',
+        metadata: { display_phone_number: '15550783881', phone_number_id: NUMERO },
+        message_echoes: echos.map((e) => ({ from: '15550783881', to: CLIENT, timestamp: '1739321024', ...e })),
+      },
+      field: 'smb_message_echoes',
+    }],
+  }],
+});
+const texte = (id: string, body: string) => ({ id, type: 'text', text: { body } });
+
+function banc(o: { dejaRecus?: string[]; plein?: boolean; reprise?: 'pris' | 'refuse'; ecritureEnPanne?: string } = {}) {
+  const vu: string[] = [];
+  const deps: DepsEchosCoexistence = {
+    dejaRecu: async (_t, id) => (o.dejaRecus ?? []).includes(id),
+    espacesPleins: {
+      refuses: async (_t, waIds) => (o.plein ? { waIds: new Set(waIds), limite: 100 } : null),
+      prevenir: async (t, limite) => { vu.push(`prevenu:${t}:${limite}`); },
+    },
+    ficheDuDestinataire: async (t, w) => { vu.push(`fiche:${t}:${w}`); },
+    inbox: {
+      recordOutboundByWaId: async (t, w, m) => {
+        if (m.messageId === o.ecritureEnPanne) throw new Error('base indisponible');
+        vu.push(`sortant:${t}:${w}:${m.origine}:${m.type}:${m.body}`);
+      },
+    },
+    reprendreLaMain: async (t, w, par) => { vu.push(`reprise:${t}:${w}:${JSON.stringify(par)}`); return o.reprise ?? 'pris'; },
+  };
+  return { deps, vu };
+}
+const espaceDe = async (pn: string) => (pn === NUMERO ? 't1' : null);
+const traiter = async (p: unknown, deps: DepsEchosCoexistence) => traiterEchosCoexistence(await lireLesEchosCoexistence(p, espaceDe), deps);
+
+afterEach(() => { vi.restoreAllMocks(); });
+
+describe('les échos de l’application WhatsApp Business', () => {
+  it('🔴 un texte tapé dans l’application : la fiche, un message sortant humain, PUIS le fil à l’équipe', async () => {
+    const { deps, vu } = banc();
+    await traiter(payload(texte('wamid.A', 'Bonjour, votre chauffeur arrive')), deps);
+    expect(vu).toEqual([
+      `fiche:t1:${CLIENT}`,
+      `sortant:t1:${CLIENT}:humain:text:Bonjour, votre chauffeur arrive`,
+      `reprise:t1:${CLIENT}:{"collaborateur":null}`,
+    ]);
+  });
+
+  it('un écho redélivré (déjà dans une conversation de l’espace) ne refait rien', async () => {
+    const { deps, vu } = banc({ dejaRecus: ['wamid.A'] });
+    await traiter(payload(texte('wamid.A', 'déjà là'), texte('wamid.B', 'neuf')), deps);
+    expect(vu.filter((l) => l.startsWith('sortant'))).toEqual([`sortant:t1:${CLIENT}:humain:text:neuf`]);
+    expect(vu.filter((l) => l.startsWith('reprise'))).toHaveLength(1);
+  });
+
+  it('🔴 un inconnu à un espace plein : rien n’est enregistré, ni fiche, et les administrateurs sont prévenus', async () => {
+    const { deps, vu } = banc({ plein: true });
+    await traiter(payload(texte('wamid.A', 'Bonjour')), deps);
+    expect(vu).toEqual(['prevenu:t1:100']);
+  });
+
+  it('la porte d’un espace plein illisible laisse passer l’écho, comme un entrant', async () => {
+    const { deps, vu } = banc();
+    deps.espacesPleins.refuses = async () => { throw new Error('base indisponible'); };
+    await traiter(payload(texte('wamid.A', 'Bonjour')), deps);
+    expect(vu.filter((l) => l.startsWith('sortant'))).toEqual([`sortant:t1:${CLIENT}:humain:text:Bonjour`]);
+  });
+
+  it('un retrait, une modification ou une réaction : rien d’autre qu’une ligne de journal', async () => {
+    const { deps, vu } = banc();
+    await traiter(payload(
+      { id: 'wamid.R', type: 'revoke', revoke: { original_message_id: 'wamid.X' } },
+      { id: 'wamid.E', type: 'edit', edit: { original_message_id: 'wamid.X', message: { type: 'text', text: { body: 'corrigé' } } } },
+      { id: 'wamid.Q', type: 'reaction', reaction: { message_id: 'wamid.X', emoji: '👍' } },
+    ), deps);
+    expect(vu).toEqual([]);
+  });
+
+  it('un média : sa légende, sinon son type entre crochets, sans téléchargement', async () => {
+    const { deps, vu } = banc();
+    await traiter(payload(
+      { id: 'wamid.I', type: 'image', image: { caption: 'Votre reçu', id: '1' } },
+      { id: 'wamid.D', type: 'document', document: { id: '2', filename: 'facture.pdf' } },
+    ), deps);
+    expect(vu.filter((l) => l.startsWith('sortant'))).toEqual([
+      `sortant:t1:${CLIENT}:humain:image:Votre reçu`,
+      `sortant:t1:${CLIENT}:humain:document:[document]`,
+    ]);
+  });
+
+  it('🔴 Meta refuse de retirer le contact de la liste de son agent : le message reste inscrit, rien ne lève', async () => {
+    const { deps, vu } = banc({ reprise: 'refuse' });
+    await expect(traiter(payload(texte('wamid.A', 'Bonjour')), deps)).resolves.toBeUndefined();
+    expect(vu.some((l) => l.startsWith('sortant'))).toBe(true);
+  });
+
+  it('un écho en échec n’emporte pas les suivants du même payload', async () => {
+    const { deps, vu } = banc({ ecritureEnPanne: 'wamid.A' });
+    await traiter(payload(texte('wamid.A', 'perdu'), texte('wamid.B', 'gardé')), deps);
+    expect(vu.filter((l) => l.startsWith('sortant'))).toEqual([`sortant:t1:${CLIENT}:humain:text:gardé`]);
+  });
+
+  it('un numéro inconnu, ou un écho sans destinataire : journalisé, rien d’écrit', async () => {
+    const { deps, vu } = banc();
+    const inconnu = JSON.parse(JSON.stringify(payload(texte('wamid.A', 'x')))) as { entry: Array<{ changes: Array<{ value: { metadata: { phone_number_id: string } } }> }> };
+    inconnu.entry[0]!.changes[0]!.value.metadata.phone_number_id = '999';
+    await traiter(inconnu, deps);
+    await traiter(payload({ id: 'wamid.B', to: undefined, type: 'text', text: { body: 'x' } }), deps);
+    expect(vu).toEqual([]);
+  });
+
+  it('🔴 un écho de l’application n’est ni une bascule ni un message de l’agent de Meta, et l’écho de l’agent n’en est pas un', async () => {
+    expect(await lireLesBascules(payload(texte('wamid.A', 'x')), espaceDe)).toEqual([]);
+    const agent = {
+      entry: [{ changes: [{ field: 'standby', value: { metadata: { phone_number_id: NUMERO }, standby: { message_echoes: [{ id: 'wamid.M', message: { to: CLIENT, type: 'text', text: { body: 'agent' } } }] } } }] }],
+    };
+    expect(await lireLesEchosCoexistence(agent, espaceDe)).toEqual([]);
+  });
+
+  it('un numéro délié : l’écho est retiré du payload avant toute étape', () => {
+    const { payload: reste, ecartes } = ecarterLesNumerosDelies(payload(texte('wamid.A', 'x')), new Set([NUMERO]));
+    expect(ecartes).toEqual([{ phoneNumberId: NUMERO, elements: 1 }]);
+    expect(JSON.stringify(reste)).not.toContain('wamid.A');
+  });
+});

@@ -7,6 +7,7 @@ import { rangerParLesParcours, type RangementParLesParcours } from './rangement-
 import { processWorkflowAdvance } from './workflow-advance';
 import { processRemiseMbaEntrant, type RemiseMbaEntrantDeps } from './remise-mba-entrant';
 import { lireLesBascules, processHandovers } from './handover';
+import { lireLesEchosCoexistence, traiterEchosCoexistence, type DepsEchosCoexistence } from './echos-coexistence';
 import { processTriggers } from './triggers';
 import { processTestTokens } from './test-token';
 import { processArriveesPub, type ArriveesPubDeps } from './arrivees-pub';
@@ -131,7 +132,9 @@ interface EtapesRattachees {
  *    qui l'oublierait laisserait notre colonne contredire Meta. Elle lit enfin la liste de l'agent de Meta
  *    (`listeALArrivee`) : un `standby` d'un contact absent de la liste est pour nous (`./standby-hors-liste.ts`), et
  *    un câblage qui l'oublierait laisserait sans réponse, en silence, toute réponse texte à un modèle. Le numéro vers
- *    l'espace se lit dans `inbox` (`NumeroVersEspace`).
+ *    l'espace se lit dans `inbox` (`NumeroVersEspace`). Elle inscrit enfin ce que le marchand tape dans son application
+ *    WhatsApp Business (`echosCoexistence`, `./echos-coexistence.ts`) : facultative, un câblage qui l'oublierait les
+ *    laisserait au seul journal brut, ce qui est arrivé du lot 1 de la coexistence au 2026-12-14.
  * Les tests qui n'en parlent pas passent les fixtures de `tests/webhook-fixtures.ts` (`aucunTarif`, `aucunAjustementCredit`,
  * `aucuneArriveePub`, `aucunRoutagePub`, `aucunSignalAccuse`, `aucunSignalReponse`, `aucunNumeroDelie`,
  * `aucunEspacePlein`, `aucuneCorrectionDuDetenteur`, `agentEteintALArrivee`, `aucunStop`), qui disent leur
@@ -149,12 +152,12 @@ export type WebhookJobDeps = WebhookJobDepsCommunes
     ({
       inbox: InboxStore & NumeroVersEspace; arriveesPub: ArriveesPubDeps; routagePub: RoutagePubDeps; signalReponse: SignalReponse;
       numerosDelies: NumerosDelies; espacesPleins: EspacesPleins; inboundOptOut: InboundOptOut; detenteur: DetenteurDuFil;
-      listeALArrivee: ListeALArrivee;
+      listeALArrivee: ListeALArrivee; echosCoexistence: DepsEchosCoexistence;
     } & EtapesRattachees)
     | ({
       inbox?: undefined; arriveesPub?: undefined; routagePub?: undefined; signalReponse?: undefined;
       numerosDelies?: undefined; espacesPleins?: undefined; inboundOptOut?: undefined; detenteur?: undefined;
-      listeALArrivee?: undefined;
+      listeALArrivee?: undefined; echosCoexistence?: undefined;
     } & { [K in keyof EtapesRattachees]?: undefined })
   );
 
@@ -361,5 +364,13 @@ export async function handleWebhookJob(recu: unknown, deps: WebhookJobDeps): Pro
    */
   if (handover && espaceDe) {
     await tenter('handleWebhookJob: handover ignoré:', async () => processHandovers(await lireLesBascules(raw, espaceDe), handover));
+  }
+  /**
+   * Ce que le marchand tape dans son application WhatsApp Business (coexistence) : un message sortant `humain`, puis le fil
+   * à l'équipe. Isolé comme les bascules : un écho illisible n'emporte ni les statuts ni les entrants.
+   */
+  const { echosCoexistence } = deps;
+  if (echosCoexistence && espaceDe) {
+    await tenter('handleWebhookJob: écho de l’application ignoré:', async () => traiterEchosCoexistence(await lireLesEchosCoexistence(raw, espaceDe), echosCoexistence));
   }
 }

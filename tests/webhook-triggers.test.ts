@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { handleWebhookJob } from '../src/webhooks/handler';
 import { processTriggers } from '../src/webhooks/triggers';
-import { aucunEspacePlein, agentEteintALArrivee, aucuneArriveePub, aucunRoutagePub, aucunSignalReponse, aucunNumeroDelie, aucuneCorrectionDuDetenteur, entrantsDe } from './webhook-fixtures';
+import { aucunEchoCoexistence, aucunEspacePlein, agentEteintALArrivee, aucuneArriveePub, aucunRoutagePub, aucunSignalReponse, aucunNumeroDelie, aucuneCorrectionDuDetenteur, entrantsDe } from './webhook-fixtures';
 import { aucunStop } from './consentement';
 import type { AutomationEvent } from '../src/automation/match';
 import { CLICS_MBA } from './echos-mba-fixtures';
@@ -99,7 +99,7 @@ describe('handleWebhookJob : intégration des automations', () => {
       signalReponse: aucunSignalReponse,
       numerosDelies: aucunNumeroDelie,
       espacesPleins: aucunEspacePlein,
-      inboundOptOut: aucunStop, detenteur: aucuneCorrectionDuDetenteur, listeALArrivee: agentEteintALArrivee,
+      inboundOptOut: aucunStop, detenteur: aucuneCorrectionDuDetenteur, listeALArrivee: agentEteintALArrivee, echosCoexistence: aucunEchoCoexistence,
       inboundContactUpsert: async () => 'created',
       triggers: { run: async (_t, ev) => { seen.push(ev); return 1; } },
     });
@@ -116,7 +116,7 @@ describe('handleWebhookJob : intégration des automations', () => {
       signalReponse: aucunSignalReponse,
       numerosDelies: aucunNumeroDelie,
       espacesPleins: aucunEspacePlein,
-      inboundOptOut: aucunStop, detenteur: aucuneCorrectionDuDetenteur, listeALArrivee: agentEteintALArrivee,
+      inboundOptOut: aucunStop, detenteur: aucuneCorrectionDuDetenteur, listeALArrivee: agentEteintALArrivee, echosCoexistence: aucunEchoCoexistence,
       inboundContactUpsert: async () => 'updated',
       triggers: { run: async (_t, ev) => { seen.push(ev); return 1; } },
     });
@@ -140,7 +140,7 @@ describe('handleWebhookJob : intégration des automations', () => {
       signalReponse: aucunSignalReponse,
       numerosDelies: aucunNumeroDelie,
       espacesPleins: aucunEspacePlein,
-      inboundOptOut: aucunStop, detenteur: aucuneCorrectionDuDetenteur, listeALArrivee: agentEteintALArrivee,
+      inboundOptOut: aucunStop, detenteur: aucuneCorrectionDuDetenteur, listeALArrivee: agentEteintALArrivee, echosCoexistence: aucunEchoCoexistence,
       inboundContactUpsert: async () => 'created',
       triggers: { run: async (_t, ev) => { flags.push(ev.kind === 'message' && ev.isNewContact); return 1; } },
     });
@@ -157,7 +157,7 @@ describe('handleWebhookJob : intégration des automations', () => {
       signalReponse: aucunSignalReponse,
       numerosDelies: aucunNumeroDelie,
       espacesPleins: aucunEspacePlein,
-      inboundOptOut: aucunStop, detenteur: aucuneCorrectionDuDetenteur, listeALArrivee: agentEteintALArrivee,
+      inboundOptOut: aucunStop, detenteur: aucuneCorrectionDuDetenteur, listeALArrivee: agentEteintALArrivee, echosCoexistence: aucunEchoCoexistence,
       inboundContactUpsert: async () => 'updated',
       triggers: { run: async () => { throw new Error('base indisponible'); } },
     })).resolves.toBeUndefined();
@@ -173,7 +173,7 @@ describe('handleWebhookJob : intégration des automations', () => {
       signalReponse: aucunSignalReponse,
       numerosDelies: aucunNumeroDelie,
       espacesPleins: aucunEspacePlein,
-      inboundOptOut: aucunStop, detenteur: aucuneCorrectionDuDetenteur, listeALArrivee: agentEteintALArrivee,
+      inboundOptOut: aucunStop, detenteur: aucuneCorrectionDuDetenteur, listeALArrivee: agentEteintALArrivee, echosCoexistence: aucunEchoCoexistence,
       inboundContactUpsert: async () => 'updated',
     })).resolves.toBeUndefined();
   });
@@ -196,7 +196,7 @@ describe('handleWebhookJob : intégration des automations', () => {
       signalReponse: aucunSignalReponse,
       numerosDelies: aucunNumeroDelie,
       espacesPleins: aucunEspacePlein,
-      inboundOptOut: aucunStop, detenteur: aucuneCorrectionDuDetenteur, listeALArrivee: agentEteintALArrivee,
+      inboundOptOut: aucunStop, detenteur: aucuneCorrectionDuDetenteur, listeALArrivee: agentEteintALArrivee, echosCoexistence: aucunEchoCoexistence,
       workflowAdvance: { advance: async (_t, waId) => { advanced.push(waId); } },
       inboundContactUpsert: async () => 'updated',
       triggers: { run: async (_t, ev) => { triggered.push(ev.waId); return 1; } },
@@ -223,7 +223,7 @@ describe('handleWebhookJob : intégration des automations', () => {
       signalReponse: aucunSignalReponse,
       numerosDelies: aucunNumeroDelie,
       espacesPleins: aucunEspacePlein,
-      inboundOptOut: aucunStop, detenteur: aucuneCorrectionDuDetenteur, listeALArrivee: agentEteintALArrivee,
+      inboundOptOut: aucunStop, detenteur: aucuneCorrectionDuDetenteur, listeALArrivee: agentEteintALArrivee, echosCoexistence: aucunEchoCoexistence,
       workflowAdvance: { advance: async (_t, waId) => { advanced.push(waId); } },
       inboundContactUpsert: async () => 'updated',
       triggers: { run: async (_t, ev) => { triggered.push(ev.waId); return demarres; } },
@@ -267,7 +267,7 @@ describe('handleWebhookJob : intégration des automations', () => {
       signalReponse: aucunSignalReponse,
       numerosDelies: aucunNumeroDelie,
       espacesPleins: aucunEspacePlein,
-      inboundOptOut: aucunStop, detenteur: aucuneCorrectionDuDetenteur, listeALArrivee: agentEteintALArrivee,
+      inboundOptOut: aucunStop, detenteur: aucuneCorrectionDuDetenteur, listeALArrivee: agentEteintALArrivee, echosCoexistence: aucunEchoCoexistence,
       inboundContactUpsert: async () => 'updated',
       testTokens: {
         apresLAgent: (_t: string, _w: string, lancer: () => Promise<void>) => lancer(),
@@ -287,7 +287,7 @@ describe('handleWebhookJob : intégration des automations', () => {
       signalReponse: aucunSignalReponse,
       numerosDelies: aucunNumeroDelie,
       espacesPleins: aucunEspacePlein,
-      inboundOptOut: aucunStop, detenteur: aucuneCorrectionDuDetenteur, listeALArrivee: agentEteintALArrivee,
+      inboundOptOut: aucunStop, detenteur: aucuneCorrectionDuDetenteur, listeALArrivee: agentEteintALArrivee, echosCoexistence: aucunEchoCoexistence,
       inboundContactUpsert: async () => 'updated',
       testTokens: {
         apresLAgent: (_t: string, _w: string, lancer: () => Promise<void>) => lancer(),

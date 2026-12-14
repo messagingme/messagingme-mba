@@ -16,7 +16,7 @@ import { creerLancements } from '../src/workflow/lancements';
 import type { WorkflowGraph } from '../src/workflow/graph';
 import type { IssueRoutage } from '../src/pubs/routage';
 import { bancDuFil, type EtatDuFil, type OptionsBanc } from './banc-du-fil';
-import { aucunEspacePlein, agentEteintALArrivee, aucunNumeroDelie, aucunRoutagePub, aucunSignalReponse, aucuneArriveePub, entrantsDe } from './webhook-fixtures';
+import { aucunEchoCoexistence, aucunEspacePlein, agentEteintALArrivee, aucunNumeroDelie, aucunRoutagePub, aucunSignalReponse, aucuneArriveePub, entrantsDe } from './webhook-fixtures';
 import { aucunStop, jamaisDesabonne, aucunAccordEcrit, toujoursDAccord } from './consentement';
 import { avecGardesDEtatInertes, depsInertes } from './executeur-inerte';
 import { offresToutOuvert } from './gardes';
@@ -390,7 +390,7 @@ describe('décision 2 : une réponse de campagne « Inbox » arrive à l’équi
       }),
       remiseMbaEntrant: { remettre: b.fil.remettreSiPersonneNeSuit },
       detenteur: b.fil,
-      listeALArrivee: agentEteintALArrivee,
+      listeALArrivee: agentEteintALArrivee, echosCoexistence: aucunEchoCoexistence,
     };
     await handleWebhookJob(payload, deps);
     expect(b.appels, 'le fil est pris (le contact quitte la liste), puis jamais rendu à l’agent').toEqual([`retrait:${WA}`]);
@@ -447,7 +447,7 @@ describe('relecture du lot 4 : une réponse de campagne « Inbox » ne prend le 
       remiseMbaEntrant: { remettre: b.fil.remettreSiPersonneNeSuit },
       detenteur: b.fil,
       // La vraie liste du banc : un `standby` d'un contact qui y est reste un `standby`.
-      listeALArrivee: { standbyPourNous: async () => true, presents: (t, w) => b.liste.presents(t, w) },
+      listeALArrivee: { standbyPourNous: async () => true, presents: (t, w) => b.liste.presents(t, w) }, echosCoexistence: aucunEchoCoexistence,
     };
     return { deps, prises };
   }
