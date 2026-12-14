@@ -115,8 +115,8 @@ Then say that there are two ways to set up their WhatsApp account, each in a sho
 - **Keep their WhatsApp Business app**: we transform it slightly so that messages can be automated. They can still
   reply from the app on their phone, and also automate whatever they want with Messaging Me. The name and photo are
   set in the app, with no business name verified by Meta. A few app features stop (broadcast lists, the away message),
-  they must open the app at least every two weeks, and what they type there does not show in Messaging Me: the AI
-  agent does not see their replies. Meta bills what goes out from Messaging Me (what they type in the app stays free),
+  they must open the app at least every two weeks. What they type there shows in Messaging Me and hands the
+  conversation back to them: the AI agent steps back. Meta bills what goes out from Messaging Me (what they type in the app stays free),
   on their card: no credit line with the app.
 - **Create an API number directly**: a number connected through Meta to the official WhatsApp API, driven entirely by
   Messaging Me. Compared with the app: the display name is their business's name, reviewed by Meta; everything goes

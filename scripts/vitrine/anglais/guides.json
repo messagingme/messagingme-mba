@@ -700,8 +700,8 @@
     "en": "Open it at least every two weeks."
   },
   {
-    "fr": "Ce que vous tapez dans l’application n’apparaît pas encore dans Messaging&nbsp;Me&nbsp;: si un agent IA répond à vos clients, il ne voit pas vos réponses et peut répondre en même temps que vous.",
-    "en": "What you type in the app doesn’t show in Messaging&nbsp;Me yet: if an AI agent answers your customers, it doesn’t see your replies and may answer at the same time as you."
+    "fr": "Ce que vous tapez dans l’application apparaît aussi dans Messaging&nbsp;Me&nbsp;: dès que vous répondez depuis l’application, un agent IA qui répondait à ce client se retire.",
+    "en": "What you type in the app also shows in Messaging&nbsp;Me: as soon as you reply from the app, an AI agent that was answering this customer steps back."
   },
   {
     "fr": "Vos contacts et vos anciennes conversations restent dans l’application&nbsp;: Messaging&nbsp;Me ne les reprend pas.",

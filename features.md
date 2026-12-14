@@ -3340,8 +3340,9 @@ scénario, comment importer des contacts.
   portefeuille et le compte déjà créés, a abouti. Relancer la connexion termine donc le rattachement.
 - ✅ **Ce qui change dans l'application** : les messages qu'on y tape restent gratuits, ceux de Messaging Me sont
   facturés par Meta ; elle perd ses listes de diffusion, son catalogue, son message d'absence et ses étiquettes, ses
-  appareils liés sont déliés, et il faut l'ouvrir au moins toutes les deux semaines. Un agent IA ne voit pas ce qu'on y
-  tape, et peut répondre en même temps. Le nom et la photo du numéro se règlent dans l'application, et Meta se paie par
+  appareils liés sont déliés, et il faut l'ouvrir au moins toutes les deux semaines. Ce qu'on y tape entre dans la
+  conversation de Messaging Me (Inbox et API) et la passe à l'équipe : un agent IA se retire, comme après une réponse
+  depuis la console (2026-12-14). Le nom et la photo du numéro se règlent dans l'application, et Meta se paie par
   la carte : pas de ligne de crédit avec l'application. La bulle « Ce que ça change » de la carte de l'application
   (« Comment voulez-vous utiliser WhatsApp ? », 2026-11-17) le résume.
 - ⏳ **À venir (lot 2)** : les messages tapés dans l'application qui apparaissent dans Messaging Me, et la reprise d'une

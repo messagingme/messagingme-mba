@@ -1,7 +1,7 @@
 ---
 description: Garder votre application WhatsApp Business et relier le même numéro à Messaging Me, écran par écran, avec le compte Meta Business créé en chemin s'il manque.
 source_section: Garder son application WhatsApp Business (2026-10-25)
-source_empreinte: e7e9bb
+source_empreinte: 2fda4a
 publique: oui
 video: oui
 video_voie: claude
@@ -66,8 +66,9 @@ Les messages que vous y tapez restent gratuits ; ceux qui partent de Messaging M
 L'application perd ses listes de diffusion, son catalogue, son message d'absence et ses étiquettes, et ses appareils
 liés sont déliés. Ouvrez-la au moins toutes les deux semaines.
 
-Ce que vous tapez dans l'application n'apparaît pas encore dans Messaging Me. Si un agent IA répond à vos clients, il
-ne voit donc pas vos réponses : il peut répondre en même temps que vous.
+Ce que vous tapez dans l'application apparaît aussi dans Messaging Me, dans la conversation du client. Dès que vous
+répondez depuis l'application, la conversation vous revient : un agent IA qui répondait à ce client se retire, comme
+quand vous répondez depuis la console.
 
 Le nom et la photo de votre numéro se règlent dans l'application, sur votre téléphone. Et vous payez Meta avec votre
 carte : la ligne de crédit n'est pas possible avec l'application.

@@ -1,7 +1,7 @@
 ---
 description: Keep your WhatsApp Business app and connect the same number to Messaging Me, screen by screen, with the Meta Business account created along the way if needed.
 slug: keep-my-whatsapp-business-app
-traduit_de: 73f6eb
+traduit_de: e887a7
 bouton_claude: Keep my app from Claude Code, for free
 bouton_console: Keep my app in the console
 ---
@@ -58,8 +58,9 @@ The messages you type there stay free; those sent from Messaging Me are billed b
 lists, its catalog, its away message and its labels, and its linked devices are unlinked. Open it at least every two
 weeks.
 
-What you type in the app does not show in Messaging Me yet. If an AI agent answers your customers, it does not see
-your replies: it may answer at the same time as you.
+What you type in the app also shows in Messaging Me, in the customer's conversation. As soon as you reply from the
+app, the conversation comes back to you: an AI agent that was answering this customer steps back, as when you reply
+from the console.
 
 Your number’s name and photo are set in the app, on your phone. And you pay Meta with your card: the credit line is not
 possible with the app.
